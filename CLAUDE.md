@@ -99,6 +99,9 @@ described in [`docs/DESIGN.md`](docs/DESIGN.md#ui).
   `IronButton` and `ListRow`) and the `UiTokens` constants. If something is
   missing, add a token to `design_system/tokens.json` (or a style to the
   theme builder) and rerun `tools/build_ui_theme.gd`.
+- Build screens from the components in `scripts/ui/components/`
+  (`BvWindow`, `BvSlot`, `BvTooltip`, `BvList`…; see
+  [`docs/DESIGN.md`](docs/DESIGN.md#ui)). Don't style a screen by hand.
 - When a screen moves to the theme, add its scripts and scenes to
   `UI_FILES` in [`tests/test_ui_lint.gd`](tests/test_ui_lint.gd).
 - Never hand-edit `scripts/ui/ui_tokens.gd`, `ui/theme/brass_vellum.tres` or

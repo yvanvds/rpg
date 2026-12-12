@@ -65,6 +65,152 @@ const WELL := &"Well"
 ## A VBoxContainer of list rows, a hairline apart.
 const LIST_COLUMN := &"ListColumn"
 
+## The component variations (scripts/ui/components/), as [UiTokens constant
+## suffix, variation, base type, doc]. A variation's base comes before it.
+const COMPONENT_TYPES := [
+	["WINDOW_FRAME", &"WindowFrame", &"PanelContainer", "BvWindow: the brass frame, with no padding of its own."],
+	["WINDOW_TITLE_BAR", &"WindowTitleBar", &"PanelContainer", "BvWindow: the iron title bar with its rivets."],
+	["WINDOW_TITLE", &"WindowTitle", &"Label", "BvWindow: the title (title-md, accent text). Also a plain toast's title."],
+	["WINDOW_BODY", &"WindowBody", &"MarginContainer", "BvWindow: the body, space-5 padding."],
+	["WINDOW_FOOTER", &"WindowFooter", &"PanelContainer", "BvWindow: the footer strip under the body."],
+	["CLOSE_KNOB", &"CloseKnob", &"Button", "The round brass knob that closes a window."],
+	["FLUSH_COLUMN", &"FlushColumn", &"VBoxContainer", "A VBoxContainer with no gap."],
+	["TIGHT_ROW", &"TightRow", &"HBoxContainer", "An HBoxContainer with a space-2 gap (icon and text, key and label)."],
+	["STAT_ROWS", &"StatRows", &"VBoxContainer", "Tooltip stats, 2 px apart."],
+	["KEYCAP", &"Keycap", &"PanelContainer", "BvKeycap: the typewriter key."],
+	["KEYCAP_LABEL", &"KeycapLabel", &"Label", "BvKeycap: the key's name."],
+	["KEYHINT_LABEL", &"KeyhintLabel", &"Label", "BvKeyhint: the action beside the key."],
+	["SLOT", &"Slot", &"Button", "BvSlot: a common item's well, iron edge."],
+	["SLOT_UNCOMMON", &"SlotUncommon", &"Slot", "BvSlot: an uncommon item's well."],
+	["SLOT_RARE", &"SlotRare", &"Slot", "BvSlot: a rare item's well."],
+	["SLOT_EPIC", &"SlotEpic", &"Slot", "BvSlot: an epic item's well."],
+	["SLOT_LEGENDARY", &"SlotLegendary", &"Slot", "BvSlot: a legendary item's well."],
+	["SLOT_EMPTY", &"SlotEmpty", &"Slot", "BvSlot: an empty well."],
+	["SLOT_COUNT", &"SlotCount", &"Label", "BvSlot: the stack count."],
+	["SLOT_GRID", &"SlotGrid", &"GridContainer", "BvGrid: slots space-1 apart."],
+	["TOOLTIP_CARD", &"TooltipCard", &"PanelContainer", "BvTooltip: the card, with brass corner brackets."],
+	["ITEM_NAME_COMMON", &"ItemNameCommon", &"Label", "A common item's name (title-md)."],
+	["ITEM_NAME_UNCOMMON", &"ItemNameUncommon", &"Label", "An uncommon item's name."],
+	["ITEM_NAME_RARE", &"ItemNameRare", &"Label", "A rare item's name."],
+	["ITEM_NAME_EPIC", &"ItemNameEpic", &"Label", "An epic item's name."],
+	["ITEM_NAME_LEGENDARY", &"ItemNameLegendary", &"Label", "A legendary item's name."],
+	["TITLE_WARNING", &"TitleWarning", &"Label", "A warning toast's title (title-md, warning text)."],
+	["TITLE_DANGER", &"TitleDanger", &"Label", "A failure toast's title (title-md, danger text)."],
+	["BODY_MUTED", &"BodyMuted", &"Label", "Secondary text: body-sm in ink-muted (stat names, toast bodies, list asides)."],
+	["STAT_UP", &"StatUp", &"Label", "A bonus, always with a + sign."],
+	["STAT_DOWN", &"StatDown", &"Label", "A penalty, always with a − sign."],
+	["TOAST", &"Toast", &"PanelContainer", "BvToasts: a toast card."],
+	["TOAST_UNCOMMON", &"ToastUncommon", &"Toast", "BvToasts: an uncommon item's toast."],
+	["TOAST_RARE", &"ToastRare", &"Toast", "BvToasts: a rare item's toast."],
+	["TOAST_EPIC", &"ToastEpic", &"Toast", "BvToasts: an epic item's toast."],
+	["TOAST_LEGENDARY", &"ToastLegendary", &"Toast", "BvToasts: a legendary item's toast."],
+	["DIVIDER", &"Divider", &"Control", "BvDivider: brass line and diamond."],
+	["DIVIDER_VELLUM", &"DividerVellum", &"Divider", "BvDivider on parchment: ink-brown line, wax-red diamond."],
+	["PARCHMENT", &"Parchment", &"PanelContainer", "BvParchment: the vellum page (and its seal)."],
+	["PARCHMENT_TITLE", &"ParchmentTitle", &"Label", "BvParchment: the heading."],
+	["PARCHMENT_META", &"ParchmentMeta", &"Label", "BvParchment: who gave it, where, when."],
+	["PARCHMENT_BODY", &"ParchmentBody", &"Label", "BvParchment: the text."],
+	["OBJECTIVE", &"Objective", &"Label", "BvParchment: an open objective and its box."],
+	["OBJECTIVE_DONE", &"ObjectiveDone", &"Objective", "BvParchment: a done objective, struck through and crossed."],
+	["LIST_ITEM", &"ListItem", &"Button", "BvList: a row."],
+	["LIST_ITEM_SELECTED", &"ListItemSelected", &"ListItem", "BvList: the selected row's warm wash."],
+	["LIST_DIAMOND", &"ListDiamond", &"Panel", "BvList: the selected row's brass diamond."],
+	["LIST_TITLE", &"ListTitle", &"Label", "BvList: a row's title."],
+	["LIST_TITLE_SELECTED", &"ListTitleSelected", &"ListTitle", "BvList: the selected row's title."],
+	["MENU", &"Menu", &"VBoxContainer", "BvMenu: the centred stack, space-2 apart."],
+	["MENU_ITEM", &"MenuItem", &"Button", "BvMenu: an item; diamonds on both sides when active."],
+	["TAB_STRIP", &"TabStrip", &"PanelContainer", "BvTabs: the strip and its brass base line."],
+	["TAB_ROW", &"TabRow", &"HBoxContainer", "BvTabs: tabs 2 px apart."],
+	["TAB", &"Tab", &"Button", "BvTabs: a folder tab."],
+	["TAB_SELECTED", &"TabSelected", &"Tab", "BvTabs: the selected tab, joined to the body below."],
+]
+
+## The rarities, from the most common (ItemRarity).
+const RARITIES: Array[String] = ["common", "uncommon", "rare", "epic", "legendary"]
+## bundle.css --bv-rivet, as colour tokens and offsets; it fades out after
+## the last stop.
+const RIVET_STOPS := [["brass-100", 0.0], ["brass-300", 0.18], ["brass-500", 0.42], ["brass-900", 0.66]]
+const RIVET_FADE := 0.72
+const RIVET_SIZE := 9
+const RIVET_X := 11
+## .bv-window__titlebar: its own top highlight, its drop shadow
+## (0 3px 8px rgba(0,0,0,.5)) and its height.
+const TITLE_BAR_BEVEL_ALPHA := 0.10
+const TITLE_BAR_SHADOW_OFFSET := 3
+const TITLE_BAR_SHADOW_BLUR := 4
+const TITLE_BAR_SHADOW_ALPHA := 0.5
+const TITLE_BAR_HEIGHT := 46
+## .bv-window__title text-shadow (0 1px 0 rgba(0,0,0,.85)).
+const TITLE_SHADOW_ALPHA := 0.85
+## .bv-window__footer: an rgba(0,0,0,.22) ground, an rgba(0,0,0,.6) top
+## line and a brass-300 highlight at 12 %.
+const FOOTER_ALPHA := 0.22
+const FOOTER_LINE_ALPHA := 0.6
+const FOOTER_BEVEL_ALPHA := 0.12
+## .bv-iconbtn: a 30 px brass knob with a 14 px glyph, and its shadow
+## (0 2px 3px rgba(0,0,0,.6)).
+const KNOB_STOPS := [["brass-100", 0.0], ["brass-300", 0.25], ["brass-500", 0.62], ["brass-700", 1.0]]
+const KNOB_SIZE := 30
+const KNOB_GLYPH := 14
+const KNOB_SHADOW_OFFSET := 2
+const KNOB_SHADOW_BLUR := 2
+const KNOB_SHADOW_ALPHA := 0.6
+const KNOB_PRESS := 1
+## .bv-key: 26 px high, 7 px side padding, a 2 px brass ring, a face lit at
+## 50 % 35 %, its shadow (0 3px 4px rgba(0,0,0,.6)) and a highlight at
+## 12 %.
+const KEY_HEIGHT := 26
+const KEY_PADDING := 7
+const KEY_RING := 2
+const KEY_FACE := [["surface-300", 0.0], ["surface-well", 0.8]]
+const KEY_FACE_CENTER := Vector2(0.5, 0.35)
+const KEY_SHADOW_OFFSET := 3
+const KEY_SHADOW_BLUR := 2
+const KEY_SHADOW_ALPHA := 0.6
+const KEY_BEVEL_ALPHA := 0.12
+## .bv-keyhint text-shadow (0 1px 3px surface-0), as a soft outline.
+const KEYHINT_OUTLINE := 4
+const KEYHINT_OUTLINE_ALPHA := 0.6
+## .bv-slot: a 2 px edge, a face lit at 50 % 40 %, the rarity glow
+## (inset 0 0 14px -4px) and the selected outline (2 px, 2 px away).
+const SLOT_EDGE := 2
+const SLOT_FACE := [["surface-200", 0.0], ["surface-well", 0.75]]
+const SLOT_FACE_CENTER := Vector2(0.5, 0.4)
+const SLOT_GLOW := 10
+const SLOT_GLOW_ALPHA := 0.55
+const SLOT_SELECTED_WIDTH := 2
+const SLOT_SELECTED_OFFSET := 2
+## .bv-slot__count text-shadow: a dark halo.
+const SLOT_COUNT_OUTLINE := 4
+const SLOT_COUNT_OUTLINE_ALPHA := 0.9
+## .bv-cornered: 12 px brackets, 2 px thick, 3 px outside the box.
+const BRACKET_LENGTH := 12
+const BRACKET_WIDTH := 2
+const BRACKET_OUTSET := 3
+## .bv-divider__gem: an 8 px diamond.
+const DIVIDER_GEM := 8
+## .bv-parchment: lit at 50 % 45 %, vellum-100 to 55 %, its edge shade
+## (inset 0 0 40px) and inner line (inset 0 0 3px), both in ink-brown.
+const PARCHMENT_FACE := [["vellum-100", 0.55], ["vellum-300", 1.0]]
+const PARCHMENT_FACE_CENTER := Vector2(0.5, 0.45)
+const PARCHMENT_VIGNETTE := 40
+const PARCHMENT_VIGNETTE_ALPHA := 0.35
+const PARCHMENT_LINE_ALPHA := 0.5
+## .bv-seal: wax lit at 40 % 35 %, and its shadow (0 3px 6px rgba(0,0,0,.5)).
+const SEAL_STOPS := [["health-300", 0.0], ["wax-red", 0.45], ["health-700", 0.8]]
+const SEAL_CENTER := Vector2(0.4, 0.35)
+const SEAL_SHADOW_OFFSET := 3
+const SEAL_SHADOW_BLUR := 3
+const SEAL_SHADOW_ALPHA := 0.5
+## .bv-tab: 38 px high, 2 px apart; selected with a 2 px brass-300 top edge.
+const TAB_HEIGHT := 38
+const TAB_TOP_EDGE := 2
+const TAB_GAP := 2
+## .bv-stats rows are 2 px apart.
+const STAT_GAP := 2
+## .bv-menu__item: diamonds 8 px, space-4 from the text.
+const MENU_DIAMOND := 8
+
 ## bundle.css --bv-grain: fine noise, 180 px tiles, at 8 % opacity. The
 ## SVG turbulence there is noisy in its alpha too, which halves its
 ## strength; the opaque noise here is drawn at half the opacity to match.
@@ -310,6 +456,9 @@ static func tokens_script(tokens: Dictionary) -> String:
 	lines.append("const TYPE_WELL := &\"%s\"" % WELL)
 	lines.append("## A VBoxContainer of list rows, a hairline apart.")
 	lines.append("const TYPE_LIST_COLUMN := &\"%s\"" % LIST_COLUMN)
+	for entry in COMPONENT_TYPES:
+		lines.append("## %s" % entry[3])
+		lines.append("const TYPE_%s := &\"%s\"" % [entry[0], entry[1]])
 	return "\n".join(lines) + "\n"
 
 
@@ -398,6 +547,7 @@ class _ThemeBuild:
 		_tooltips()
 		_separators()
 		_containers()
+		_components()
 		return theme
 
 	# ------------------------------------------------------------ helpers
@@ -555,8 +705,8 @@ class _ThemeBuild:
 		theme.set_constant(&"line_separation", &"RichTextLabel", line_spacing("body"))
 
 	## A framed wood panel (bv-panel).
-	func panel_style() -> BvStyleBox:
-		var sb := _grained(_bv("panel"), true)
+	func panel_style(id := "panel") -> BvStyleBox:
+		var sb := _grained(_bv(id), true)
 		sb.fill_top = c("surface-200")
 		sb.fill_bottom = c("surface-100")
 		sb.fill_split = PANEL_FILL_SPLIT
@@ -845,3 +995,314 @@ class _ThemeBuild:
 			theme.set_constant(&"v_separation", type, space(3))
 		theme.set_type_variation(LIST_COLUMN, &"VBoxContainer")
 		theme.set_constant(&"separation", LIST_COLUMN, stroke("hair"))
+
+	# ------------------------------------------------------------ components
+
+	func _components() -> void:
+		for entry in COMPONENT_TYPES:
+			theme.set_type_variation(entry[1], entry[2])
+		theme.set_constant(&"separation", &"FlushColumn", 0)
+		theme.set_constant(&"separation", &"TightRow", space(2))
+		theme.set_constant(&"separation", &"StatRows", STAT_GAP)
+		_component_text()
+		_window()
+		_keycap()
+		_slots()
+		_cards()
+		_divider()
+		_parchment()
+		_list_items()
+		_menu()
+		_tabs()
+
+	## A gradient's [colours, offsets] from [[token, offset], …], each colour
+	## passed through [param tone].
+	func _stops(stops: Array, tone := Callable()) -> Array:
+		var colors := PackedColorArray()
+		var offsets := PackedFloat32Array()
+		for stop in stops:
+			var col := c(stop[0])
+			colors.append(tone.call(col) if tone.is_valid() else col)
+			offsets.append(stop[1])
+		return [colors, offsets]
+
+	func _radial(sb: BvStyleBox, stops: Array, center: Vector2, tone := Callable()) -> void:
+		var gradient := _stops(stops, tone)
+		sb.radial_colors = gradient[0]
+		sb.radial_offsets = gradient[1]
+		sb.radial_center = center
+
+	func _brackets(sb: BvStyleBox) -> void:
+		sb.bracket_top_color = c("brass-300")
+		sb.bracket_bottom_color = c("brass-500")
+		sb.bracket_length = BRACKET_LENGTH
+		sb.bracket_width = BRACKET_WIDTH
+		sb.bracket_outset = BRACKET_OUTSET
+
+	func _shadow_below(sb: BvStyleBox, alpha: float, offset: int, blur: int) -> void:
+		sb.shadow_color = Color(c("surface-0"), alpha)
+		sb.shadow_offset_y = offset
+		sb.shadow_blur = blur
+
+	## The focus ring for round controls.
+	func focus_ring_round() -> StyleBoxFlat:
+		var sb: StyleBoxFlat = focus_ring().duplicate()
+		_id(sb, "focus_ring_round")
+		sb.set_corner_radius_all(t.radius["radius-pill"])
+		return sb
+
+	func _rarity_type(prefix: String, rarity: String) -> StringName:
+		return StringName(prefix + ("" if rarity == "common" else rarity.capitalize()))
+
+	func _component_text() -> void:
+		_text_style(&"WindowTitle", "title-md", "accent-text")
+		theme.set_color(&"font_shadow_color", &"WindowTitle", Color(c("surface-0"), TITLE_SHADOW_ALPHA))
+		theme.set_constant(&"shadow_offset_x", &"WindowTitle", 0)
+		theme.set_constant(&"shadow_offset_y", &"WindowTitle", 1)
+		for rarity in RARITIES:
+			_text_style(StringName("ItemName" + rarity.capitalize()), "title-md", "rarity-" + rarity)
+		_text_style(&"TitleWarning", "title-md", "warning-text")
+		_text_style(&"TitleDanger", "title-md", "danger-text")
+		_text_style(&"BodyMuted", "body-sm", "ink-muted")
+		_text_style(&"StatUp", "body-sm", "success-text")
+		_text_style(&"StatDown", "body-sm", "danger-text")
+		_text_style(&"KeycapLabel", "label", "ink")
+		_text_style(&"KeyhintLabel", "label", "ink")
+		theme.set_color(&"font_outline_color", &"KeyhintLabel", Color(c("surface-0"), KEYHINT_OUTLINE_ALPHA))
+		theme.set_constant(&"outline_size", &"KeyhintLabel", KEYHINT_OUTLINE)
+		_text_style(&"SlotCount", "caption", "ink")
+		theme.set_color(&"font_outline_color", &"SlotCount", Color(c("surface-0"), SLOT_COUNT_OUTLINE_ALPHA))
+		theme.set_constant(&"outline_size", &"SlotCount", SLOT_COUNT_OUTLINE)
+		_text_style(&"ListTitle", "body", "ink")
+		_text_style(&"ListTitleSelected", "body", "accent-text")
+		_text_style(&"ParchmentTitle", "title-md", "vellum-ink")
+		_text_style(&"ParchmentMeta", "flavor", "vellum-ink-muted")
+		_text_style(&"ParchmentBody", "body-lg", "vellum-ink")
+		_text_style(&"Objective", "body", "vellum-ink")
+		theme.set_color(&"box_color", &"Objective", c("vellum-ink"))
+		theme.set_color(&"cross_color", &"Objective", Color(c("wax-red"), 0.0))
+		theme.set_color(&"strike_color", &"Objective", Color(c("wax-red"), 0.0))
+		_text_style(&"ObjectiveDone", "body", "vellum-ink-muted")
+		theme.set_color(&"box_color", &"ObjectiveDone", c("vellum-ink-muted"))
+		theme.set_color(&"cross_color", &"ObjectiveDone", c("wax-red"))
+		theme.set_color(&"strike_color", &"ObjectiveDone", c("wax-red"))
+
+	func _window() -> void:
+		var frame := panel_style("window_frame")
+		_margins(frame, stroke("frame"), stroke("frame"))
+		theme.set_stylebox(&"panel", &"WindowFrame", frame)
+
+		var bar := _grained(_bv("window_title_bar"))
+		bar.fill_top = c("iron-500")
+		bar.fill_bottom = c("iron-700")
+		bar.edge_bottom_color = c("brass-700")
+		bar.bevel_top_color = Color(c("brass-100"), TITLE_BAR_BEVEL_ALPHA)
+		_shadow_below(bar, TITLE_BAR_SHADOW_ALPHA, TITLE_BAR_SHADOW_OFFSET, TITLE_BAR_SHADOW_BLUR)
+		var rivet := _stops(RIVET_STOPS)
+		rivet[0].append(Color(c("brass-900"), 0.0))
+		rivet[1].append(RIVET_FADE)
+		bar.rivet_colors = rivet[0]
+		bar.rivet_offsets = rivet[1]
+		bar.rivet_size = RIVET_SIZE
+		bar.rivet_x = RIVET_X
+		_margins(bar, space(6), space(2))
+		theme.set_stylebox(&"panel", &"WindowTitleBar", bar)
+
+		for side in ["left", "top", "right", "bottom"]:
+			theme.set_constant(StringName("margin_" + side), &"WindowBody", space(5))
+
+		var footer := _bv("window_footer")
+		footer.fill_top = Color(c("surface-0"), FOOTER_ALPHA)
+		footer.fill_bottom = footer.fill_top
+		footer.edge_top_color = Color(c("surface-0"), FOOTER_LINE_ALPHA)
+		footer.bevel_top_color = Color(c("brass-300"), FOOTER_BEVEL_ALPHA)
+		_margins(footer, space(5), space(3))
+		theme.set_stylebox(&"panel", &"WindowFooter", footer)
+
+		var knob := {}
+		var m := floori((KNOB_SIZE - KNOB_GLYPH) / 2.0)
+		for state in ["normal", "hover", "pressed", "disabled"]:
+			var sb := _bv("close_knob_" + state)
+			_radial(sb, KNOB_STOPS, BvStyleBoxScript.RIVET_CENTER, func(col: Color) -> Color: return _state_color(col, state))
+			sb.corner_radius = t.radius["radius-pill"]
+			sb.border_width = stroke("hair")
+			sb.border_color = c("brass-900")
+			if state == "pressed":
+				sb.offset_y = KNOB_PRESS
+				sb.inset_color = Color(c("surface-0"), BUTTON_PRESS_ALPHA)
+				sb.inset_size = BUTTON_PRESS_INSET
+				_margins(sb, m, m, KNOB_PRESS)
+			else:
+				_shadow_below(sb, KNOB_SHADOW_ALPHA, KNOB_SHADOW_OFFSET, KNOB_SHADOW_BLUR)
+				_margins(sb, m, m)
+			knob[state] = sb
+		_button_type(&"CloseKnob", knob, c("on-brass"))
+		theme.set_stylebox(&"focus", &"CloseKnob", focus_ring_round())
+		theme.set_constant(&"icon_max_width", &"CloseKnob", KNOB_GLYPH)
+
+	func _keycap() -> void:
+		var key := _bv("keycap")
+		_radial(key, KEY_FACE, KEY_FACE_CENTER)
+		key.corner_radius = t.radius["radius-pill"]
+		key.border_width = KEY_RING
+		key.border_color = c("brass-500")
+		key.lip_color = c("brass-900")
+		key.lip_height = BUTTON_LIP
+		_shadow_below(key, KEY_SHADOW_ALPHA, KEY_SHADOW_OFFSET, KEY_SHADOW_BLUR)
+		key.bevel_top_color = Color(c("brass-100"), KEY_BEVEL_ALPHA)
+		key.content_margin_left = KEY_PADDING
+		key.content_margin_right = KEY_PADDING
+		theme.set_stylebox(&"panel", &"Keycap", key)
+
+	func _slots() -> void:
+		for rarity in RARITIES + ["empty"]:
+			var type := _rarity_type("Slot", rarity)
+			var edge := c("iron-500")
+			if rarity == "empty":
+				edge = c("iron-700")
+			elif rarity != "common":
+				edge = c("rarity-" + rarity)
+			var styles := {}
+			for state in ["normal", "hover", "pressed", "disabled"]:
+				var sb := _grained(_bv("slot_%s_%s" % [rarity, state]))
+				_radial(sb, SLOT_FACE, SLOT_FACE_CENTER)
+				sb.corner_radius = radius(1)
+				sb.border_width = SLOT_EDGE
+				sb.border_color = c("brass-300") if state in ["hover", "pressed"] and rarity != "empty" else edge
+				_inset(sb)
+				sb.ring_color = c("brass-900")
+				sb.ring_width = stroke("hair")
+				if not rarity in ["common", "empty"]:
+					sb.vignette_color = Color(edge, SLOT_GLOW_ALPHA)
+					sb.vignette_size = SLOT_GLOW
+				_margins(sb, SLOT_EDGE + space(1), SLOT_EDGE + space(1))
+				styles[state] = sb
+			_button_type(type, styles, c("ink"), "caption")
+		var selected := _flat("slot_selected", Color(c("brass-300"), 0.0))
+		selected.draw_center = false
+		selected.set_border_width_all(SLOT_SELECTED_WIDTH)
+		selected.border_color = c("brass-300")
+		selected.set_expand_margin_all(SLOT_SELECTED_OFFSET + SLOT_SELECTED_WIDTH)
+		selected.set_corner_radius_all(radius(1) + SLOT_SELECTED_OFFSET)
+		selected.anti_aliasing = true
+		theme.set_stylebox(&"selected", &"Slot", selected)
+		theme.set_constant(&"h_separation", &"SlotGrid", space(1))
+		theme.set_constant(&"v_separation", &"SlotGrid", space(1))
+
+	func _cards() -> void:
+		var card := tooltip_style("tooltip_card")
+		_brackets(card)
+		theme.set_stylebox(&"panel", &"TooltipCard", card)
+		for rarity in RARITIES:
+			var toast := tooltip_style("toast_" + rarity)
+			_brackets(toast)
+			if rarity != "common":
+				toast.border_color = c("rarity-" + rarity)
+			_margins(toast, space(4), space(3))
+			theme.set_stylebox(&"panel", _rarity_type("Toast", rarity), toast)
+
+	func _divider() -> void:
+		theme.set_constant(&"gem_size", &"Divider", DIVIDER_GEM)
+		var brass := {"line_color": "brass-700", "line_peak_color": "brass-500", "gem_light_color": "brass-100", "gem_color": "brass-500", "gem_shade_color": "brass-700", "gem_outline_color": "brass-900"}
+		for item in brass:
+			theme.set_color(StringName(item), &"Divider", c(brass[item]))
+		var vellum := {"line_color": "vellum-ink-muted", "line_peak_color": "vellum-ink-muted", "gem_light_color": "wax-red", "gem_color": "wax-red", "gem_shade_color": "wax-red"}
+		for item in vellum:
+			theme.set_color(StringName(item), &"DividerVellum", c(vellum[item]))
+		theme.set_color(&"gem_outline_color", &"DividerVellum", Color(c("wax-red"), 0.0))
+
+	func _parchment() -> void:
+		var page := _grained(_bv("parchment"))
+		_radial(page, PARCHMENT_FACE, PARCHMENT_FACE_CENTER)
+		page.corner_radius = radius(0)
+		_drop(page)
+		page.vignette_color = Color(c("vellum-ink-muted"), PARCHMENT_VIGNETTE_ALPHA)
+		page.vignette_size = PARCHMENT_VIGNETTE
+		page.inner_outline_color = Color(c("vellum-ink-muted"), PARCHMENT_LINE_ALPHA)
+		_margins(page, space(6), space(6))
+		page.content_margin_bottom = space(5)
+		theme.set_stylebox(&"panel", &"Parchment", page)
+		var seal := _bv("seal")
+		_radial(seal, SEAL_STOPS, SEAL_CENTER)
+		seal.corner_radius = t.radius["radius-pill"]
+		_shadow_below(seal, SEAL_SHADOW_ALPHA, SEAL_SHADOW_OFFSET, SEAL_SHADOW_BLUR)
+		theme.set_stylebox(&"seal", &"Parchment", seal)
+
+	func _list_items() -> void:
+		for selected in [false, true]:
+			var type := &"ListItemSelected" if selected else &"ListItem"
+			var styles := {}
+			for state in ["normal", "hover", "pressed", "disabled"]:
+				var sb := _bv("list_item_%s%s" % ["selected_" if selected else "", state])
+				sb.corner_radius = radius(1)
+				if selected:
+					sb.fill_top = Color(c("brass-300"), ROW_WASH_ALPHAS[0])
+					sb.fill_bottom = Color(c("brass-300"), ROW_WASH_ALPHAS[1])
+					sb.fill_horizontal = true
+				elif state in ["hover", "pressed"]:
+					sb.fill_top = c("surface-300")
+					sb.fill_bottom = sb.fill_top
+				sb.content_margin_left = space(6)
+				sb.content_margin_right = space(3)
+				sb.content_margin_top = space(2)
+				sb.content_margin_bottom = space(2)
+				styles[state] = sb
+			_button_type(type, styles, c("ink"), "body")
+		var diamond := _bv("list_diamond")
+		diamond.diamond_color = c("brass-300")
+		diamond.diamond_outline_color = c("brass-900")
+		diamond.diamond_size = DIAMOND_SIZE
+		theme.set_stylebox(&"panel", &"ListDiamond", diamond)
+
+	func _menu() -> void:
+		theme.set_constant(&"separation", &"Menu", space(2))
+		var pad := space(4) * 2 + MENU_DIAMOND
+		var styles := {}
+		for state in ["normal", "hover", "pressed", "disabled", "focus"]:
+			var sb := _bv("menu_item_" + state)
+			if state in ["hover", "pressed", "focus"]:
+				sb.diamond_color = c("brass-300")
+				sb.diamond_size = MENU_DIAMOND
+				sb.diamond_x = space(4) - floori(MENU_DIAMOND * (sqrt(2.0) - 1.0) / 2.0)
+				sb.diamond_mirror = true
+			if state == "focus":
+				sb.ring_color = c("aether-400")
+				sb.ring_width = FOCUS_WIDTH
+				sb.ring_offset = FOCUS_OFFSET
+				sb.corner_radius = radius(1)
+			_margins(sb, pad, space(2))
+			styles[state] = sb
+		_button_type(&"MenuItem", styles, c("ink-muted"), "title-md")
+		theme.set_stylebox(&"focus", &"MenuItem", styles.focus)
+		for state in ["hover_", "pressed_", "hover_pressed_", "focus_"]:
+			theme.set_color(StringName("font_%scolor" % state), &"MenuItem", c("accent-text"))
+		theme.set_color(&"font_disabled_color", &"MenuItem", c("ink-faint"))
+
+	func _tabs() -> void:
+		var strip := _bv("tab_strip")
+		strip.edge_bottom_color = c("brass-700")
+		_margins(strip, space(3), 0)
+		theme.set_stylebox(&"panel", &"TabStrip", strip)
+		theme.set_constant(&"separation", &"TabRow", TAB_GAP)
+		var v := floori((TAB_HEIGHT - t.styles["label"].line_height) / 2.0)
+		for selected in [false, true]:
+			var type := &"TabSelected" if selected else &"Tab"
+			var styles := {}
+			for state in ["normal", "hover", "pressed", "disabled"]:
+				var sb := _grained(_bv("tab_%s%s" % ["selected_" if selected else "", state]))
+				sb.fill_top = c("surface-100" if selected else "surface-200")
+				sb.fill_bottom = sb.fill_top
+				sb.corner_radius = radius(2)
+				sb.round_bottom = false
+				sb.border_width = stroke("hair")
+				sb.border_color = c("brass-700" if selected else "iron-500")
+				sb.edge_bottom_color = c("surface-100" if selected else "brass-700")
+				if selected:
+					sb.bevel_top_color = c("brass-300")
+					sb.bevel_top_width = TAB_TOP_EDGE
+				_margins(sb, space(4), v)
+				styles[state] = sb
+			_button_type(type, styles, c("accent-text" if selected else "ink-muted"))
+			if not selected:
+				for state in ["hover_", "hover_pressed_"]:
+					theme.set_color(StringName("font_%scolor" % state), type, c("ink"))

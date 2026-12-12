@@ -135,3 +135,78 @@ func _in_scroll(node: Node) -> bool:
 			return true
 		node = node.get_parent()
 	return false
+
+
+## The components page (UiComponentsPage), shown.
+func _components_page() -> UiComponentsPage:
+	_scene.page = &"components"
+	await wait_process_frames(4)
+	return _scene.find_child("Components", true, false)
+
+
+func test_page_down_and_page_up_switch_pages() -> void:
+	var columns: Control = _scene.find_child("Columns", true, false)
+	var components: Control = _scene.find_child("Components", true, false)
+	assert_true(columns.visible)
+	assert_false(components.visible)
+	for pressed in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = KEY_PAGEDOWN
+		event.pressed = pressed
+		get_viewport().push_input(event)
+	assert_eq(_scene.page, &"components")
+	assert_false(columns.visible)
+	assert_true(components.visible)
+	_scene.page = &"theme"
+	assert_true(columns.visible)
+	assert_not_null(_scene.find_child("PageHint", true, false) as BvKeyhint, "a key hint says how")
+
+
+func test_components_page_shows_every_component() -> void:
+	var page := await _components_page()
+	var found := {}
+	for control in _controls(page):
+		if control.is_visible_in_tree():
+			found[control.get_script().get_global_name() if control.get_script() else &""] = true
+	for cls in [&"BvWindow", &"BvTabs", &"BvSlot", &"BvGrid", &"BvTooltip", &"BvToasts", &"BvDivider", &"BvParchment", &"BvObjective", &"BvList", &"BvListRow", &"BvMenu", &"BvKeycap", &"BvKeyhint"]:
+		assert_true(found.has(cls), "a %s is shown" % cls)
+	var rarities := {}
+	for slot: BvSlot in page.find_children("*", "BvSlot", true, false):
+		if slot.is_visible_in_tree():
+			rarities[&"empty" if slot.is_empty() else slot.rarity] = true
+	for rarity in ItemRarity.ALL + [&"empty"]:
+		assert_true(rarities.has(rarity), "a %s slot" % rarity)
+	assert_eq(page.toasts.get_toasts().size(), 3)
+	assert_true(page.parchment.seal)
+	assert_true(page.parchment.get_objectives()[0].done, "a done objective")
+	var plain := 0
+	for divider: BvDivider in page.find_children("*", "BvDivider", true, false):
+		plain += 1 if divider.plain else 0
+	assert_gt(plain, 0, "a plain divider")
+	assert_eq(page.inventory.get_actions().size(), 2, "a footer")
+
+
+func test_components_fit_the_1080p_layout() -> void:
+	var page := await _components_page()
+	var screen := _scene.get_global_rect()
+	for control in _controls(page):
+		if control.is_visible_in_tree() and not control.top_level:
+			assert_true(screen.encloses(control.get_global_rect()), "%s fits on screen: %s" % [control.name, control.get_global_rect()])
+
+
+func test_components_page_opens_a_modal_and_shows_tooltips_on_focus() -> void:
+	var page := await _components_page()
+	page.find_child("OpenModal", true, false).pressed.emit()
+	await wait_process_frames(2)
+	assert_true(page.modal.visible)
+	assert_true(page.modal.get_scrim().visible)
+	page.modal.close()
+	var slot: BvSlot = page.grid.get_slots()[2]
+	slot.grab_focus()
+	await wait_process_frames(3)
+	assert_true(page.floating_tooltip.visible, "focus shows the tooltip at once")
+	assert_eq(page.floating_tooltip.get_target(), slot)
+	var tip_rect := page.floating_tooltip.get_global_rect()
+	assert_true(_scene.get_global_rect().encloses(tip_rect), "on screen")
+	assert_false(tip_rect.intersects(slot.get_global_rect()), "beside the slot")
+	assert_string_contains((page.floating_tooltip.find_child("TypeLine", true, false) as Label).text, "Uncommon", "the spirit charm is tier 2")

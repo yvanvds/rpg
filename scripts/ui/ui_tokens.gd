@@ -175,3 +175,113 @@ const TYPE_LIST_ROW := &"ListRow"
 const TYPE_WELL := &"Well"
 ## A VBoxContainer of list rows, a hairline apart.
 const TYPE_LIST_COLUMN := &"ListColumn"
+## BvWindow: the brass frame, with no padding of its own.
+const TYPE_WINDOW_FRAME := &"WindowFrame"
+## BvWindow: the iron title bar with its rivets.
+const TYPE_WINDOW_TITLE_BAR := &"WindowTitleBar"
+## BvWindow: the title (title-md, accent text). Also a plain toast's title.
+const TYPE_WINDOW_TITLE := &"WindowTitle"
+## BvWindow: the body, space-5 padding.
+const TYPE_WINDOW_BODY := &"WindowBody"
+## BvWindow: the footer strip under the body.
+const TYPE_WINDOW_FOOTER := &"WindowFooter"
+## The round brass knob that closes a window.
+const TYPE_CLOSE_KNOB := &"CloseKnob"
+## A VBoxContainer with no gap.
+const TYPE_FLUSH_COLUMN := &"FlushColumn"
+## An HBoxContainer with a space-2 gap (icon and text, key and label).
+const TYPE_TIGHT_ROW := &"TightRow"
+## Tooltip stats, 2 px apart.
+const TYPE_STAT_ROWS := &"StatRows"
+## BvKeycap: the typewriter key.
+const TYPE_KEYCAP := &"Keycap"
+## BvKeycap: the key's name.
+const TYPE_KEYCAP_LABEL := &"KeycapLabel"
+## BvKeyhint: the action beside the key.
+const TYPE_KEYHINT_LABEL := &"KeyhintLabel"
+## BvSlot: a common item's well, iron edge.
+const TYPE_SLOT := &"Slot"
+## BvSlot: an uncommon item's well.
+const TYPE_SLOT_UNCOMMON := &"SlotUncommon"
+## BvSlot: a rare item's well.
+const TYPE_SLOT_RARE := &"SlotRare"
+## BvSlot: an epic item's well.
+const TYPE_SLOT_EPIC := &"SlotEpic"
+## BvSlot: a legendary item's well.
+const TYPE_SLOT_LEGENDARY := &"SlotLegendary"
+## BvSlot: an empty well.
+const TYPE_SLOT_EMPTY := &"SlotEmpty"
+## BvSlot: the stack count.
+const TYPE_SLOT_COUNT := &"SlotCount"
+## BvGrid: slots space-1 apart.
+const TYPE_SLOT_GRID := &"SlotGrid"
+## BvTooltip: the card, with brass corner brackets.
+const TYPE_TOOLTIP_CARD := &"TooltipCard"
+## A common item's name (title-md).
+const TYPE_ITEM_NAME_COMMON := &"ItemNameCommon"
+## An uncommon item's name.
+const TYPE_ITEM_NAME_UNCOMMON := &"ItemNameUncommon"
+## A rare item's name.
+const TYPE_ITEM_NAME_RARE := &"ItemNameRare"
+## An epic item's name.
+const TYPE_ITEM_NAME_EPIC := &"ItemNameEpic"
+## A legendary item's name.
+const TYPE_ITEM_NAME_LEGENDARY := &"ItemNameLegendary"
+## A warning toast's title (title-md, warning text).
+const TYPE_TITLE_WARNING := &"TitleWarning"
+## A failure toast's title (title-md, danger text).
+const TYPE_TITLE_DANGER := &"TitleDanger"
+## Secondary text: body-sm in ink-muted (stat names, toast bodies, list asides).
+const TYPE_BODY_MUTED := &"BodyMuted"
+## A bonus, always with a + sign.
+const TYPE_STAT_UP := &"StatUp"
+## A penalty, always with a − sign.
+const TYPE_STAT_DOWN := &"StatDown"
+## BvToasts: a toast card.
+const TYPE_TOAST := &"Toast"
+## BvToasts: an uncommon item's toast.
+const TYPE_TOAST_UNCOMMON := &"ToastUncommon"
+## BvToasts: a rare item's toast.
+const TYPE_TOAST_RARE := &"ToastRare"
+## BvToasts: an epic item's toast.
+const TYPE_TOAST_EPIC := &"ToastEpic"
+## BvToasts: a legendary item's toast.
+const TYPE_TOAST_LEGENDARY := &"ToastLegendary"
+## BvDivider: brass line and diamond.
+const TYPE_DIVIDER := &"Divider"
+## BvDivider on parchment: ink-brown line, wax-red diamond.
+const TYPE_DIVIDER_VELLUM := &"DividerVellum"
+## BvParchment: the vellum page (and its seal).
+const TYPE_PARCHMENT := &"Parchment"
+## BvParchment: the heading.
+const TYPE_PARCHMENT_TITLE := &"ParchmentTitle"
+## BvParchment: who gave it, where, when.
+const TYPE_PARCHMENT_META := &"ParchmentMeta"
+## BvParchment: the text.
+const TYPE_PARCHMENT_BODY := &"ParchmentBody"
+## BvParchment: an open objective and its box.
+const TYPE_OBJECTIVE := &"Objective"
+## BvParchment: a done objective, struck through and crossed.
+const TYPE_OBJECTIVE_DONE := &"ObjectiveDone"
+## BvList: a row.
+const TYPE_LIST_ITEM := &"ListItem"
+## BvList: the selected row's warm wash.
+const TYPE_LIST_ITEM_SELECTED := &"ListItemSelected"
+## BvList: the selected row's brass diamond.
+const TYPE_LIST_DIAMOND := &"ListDiamond"
+## BvList: a row's title.
+const TYPE_LIST_TITLE := &"ListTitle"
+## BvList: the selected row's title.
+const TYPE_LIST_TITLE_SELECTED := &"ListTitleSelected"
+## BvMenu: the centred stack, space-2 apart.
+const TYPE_MENU := &"Menu"
+## BvMenu: an item; diamonds on both sides when active.
+const TYPE_MENU_ITEM := &"MenuItem"
+## BvTabs: the strip and its brass base line.
+const TYPE_TAB_STRIP := &"TabStrip"
+## BvTabs: tabs 2 px apart.
+const TYPE_TAB_ROW := &"TabRow"
+## BvTabs: a folder tab.
+const TYPE_TAB := &"Tab"
+## BvTabs: the selected tab, joined to the body below.
+const TYPE_TAB_SELECTED := &"TabSelected"

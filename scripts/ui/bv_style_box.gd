@@ -22,6 +22,17 @@ extends StyleBox
 @export var fill_horizontal := false
 ## Corner radius of the body, border and shadows, in pixels.
 @export var corner_radius := 0
+## Rounds the bottom corners too. Off for folder tabs, which join the body
+## below them.
+@export var round_bottom := true
+## A radial gradient (bundle.css radial-gradient(circle at …)): colour
+## stops from the centre out to the farthest corner. When set, it fills the
+## body instead of [member fill_top] and [member fill_bottom].
+@export var radial_colors := PackedColorArray()
+## Offsets (0 to 1) of [member radial_colors].
+@export var radial_offsets := PackedFloat32Array()
+## The centre of [member radial_colors], as a fraction of the box.
+@export var radial_center := Vector2(0.5, 0.5)
 
 @export_group("Edge")
 ## Width of a plain border, or of the brass frame when [member frame_colors]
@@ -36,10 +47,22 @@ extends StyleBox
 @export var frame_offsets := PackedFloat32Array()
 ## A 1 px line just inside the border.
 @export var inner_outline_color := Color(0, 0, 0, 0)
-## A 1 px highlight along the inside top edge (shadow-bevel).
+## A highlight along the inside top edge (shadow-bevel).
 @export var bevel_top_color := Color(0, 0, 0, 0)
+## Height of [member bevel_top_color], in pixels.
+@export var bevel_top_width := 1
 ## A 1 px shade along the inside bottom edge (shadow-bevel).
 @export var bevel_bottom_color := Color(0, 0, 0, 0)
+## A 1 px line along the outer top edge, over the border.
+@export var edge_top_color := Color(0, 0, 0, 0)
+## A 1 px line along the outer bottom edge, over the border.
+@export var edge_bottom_color := Color(0, 0, 0, 0)
+## An outline outside the box (bundle.css outline, or a 0 0 0 1px shadow).
+@export var ring_color := Color(0, 0, 0, 0)
+## Width of [member ring_color], in pixels; 0 turns it off.
+@export var ring_width := 0
+## Gap between the box and [member ring_color], in pixels.
+@export var ring_offset := 0
 
 @export_group("Inner shadows")
 ## Shadow falling from the inside top edge (shadow-inset).
@@ -84,6 +107,27 @@ extends StyleBox
 @export var diamond_size := 0
 ## Distance from the box's left edge to the diamond's left corner.
 @export var diamond_x := 0
+## A second diamond as far from the right edge (menu items).
+@export var diamond_mirror := false
+## Brass corner brackets (bundle.css .bv-cornered): colour of the top two.
+@export var bracket_top_color := Color(0, 0, 0, 0)
+## Colour of the bottom two brackets.
+@export var bracket_bottom_color := Color(0, 0, 0, 0)
+## Length of each bracket arm, in pixels; 0 turns them off.
+@export var bracket_length := 0
+## Thickness of each bracket arm, in pixels.
+@export var bracket_width := 0
+## How far outside the box the brackets sit, in pixels.
+@export var bracket_outset := 0
+## Rivets (bundle.css --bv-rivet) at both ends, vertically centred: the
+## radial gradient's colour stops.
+@export var rivet_colors := PackedColorArray()
+## Offsets (0 to 1) of [member rivet_colors].
+@export var rivet_offsets := PackedFloat32Array()
+## Diameter of a rivet, in pixels; 0 turns them off.
+@export var rivet_size := 0
+## Distance from the left and right edges to a rivet, in pixels.
+@export var rivet_x := 0
 
 @export_group("Offset")
 ## Moves everything down (a pressed plate), in pixels.
@@ -93,11 +137,17 @@ extends StyleBox
 const _FRAME_SEGMENTS := 24
 ## The CSS angle of the frame gradient.
 const _FRAME_ANGLE_DEG := 145.0
+## Rings and points per rounded corner of a radial gradient's mesh.
+const _RADIAL_RINGS := 12
+const _CORNER_POINTS := 8
+## Where a rivet's and a radial gradient's highlight sits (35 % 30 %).
+const RIVET_CENTER := Vector2(0.35, 0.3)
 
 
 func _get_draw_rect(rect: Rect2) -> Rect2:
-	var grow := maxf(shadow_blur, 0) + maxi(shadow_offset_y, lip_height) + absi(offset_y)
-	return rect.grow(grow)
+	var grow := maxf(shadow_blur, 0) + maxi(shadow_offset_y, lip_height)
+	grow = maxf(grow, maxi(bracket_outset, ring_offset + ring_width))
+	return rect.grow(grow + absi(offset_y))
 
 
 func _draw(ci: RID, rect: Rect2) -> void:
@@ -113,7 +163,10 @@ func _draw(ci: RID, rect: Rect2) -> void:
 		shadow.draw(ci, box)
 
 	var inner := box.grow(-border_width)
-	if fill_bottom.a > 0.0 or fill_top.a > 0.0:
+	if radial_colors.size() > 0:
+		_flat(radial_colors[radial_colors.size() - 1]).draw(ci, box)
+		draw_radial(ci, inner, maxf(corner_radius - border_width, 0), radial_colors, radial_offsets, radial_center, round_bottom)
+	elif fill_bottom.a > 0.0 or fill_top.a > 0.0:
 		_flat(fill_bottom if fill_split > 0.0 else fill_top).draw(ci, box)
 		_draw_gradient(ci, inner)
 	if grain_opacity > 0.0 and grain:
@@ -126,7 +179,8 @@ func _draw(ci: RID, rect: Rect2) -> void:
 	if inset_size > 0 and inset_color.a > 0.0:
 		_draw_edge_fade(ci, inner, SIDE_TOP, inset_size, inset_color)
 	if bevel_top_color.a > 0.0:
-		RenderingServer.canvas_item_add_rect(ci, Rect2(inner.position, Vector2(inner.size.x, 1)), bevel_top_color)
+		var top := inner.position + Vector2(0, 1 if edge_top_color.a > 0.0 and border_width == 0 else 0)
+		RenderingServer.canvas_item_add_rect(ci, Rect2(top, Vector2(inner.size.x, bevel_top_width)), bevel_top_color)
 	if bevel_bottom_color.a > 0.0:
 		RenderingServer.canvas_item_add_rect(ci, Rect2(inner.position + Vector2(0, inner.size.y - 1), Vector2(inner.size.x, 1)), bevel_bottom_color)
 	if inner_outline_color.a > 0.0:
@@ -146,8 +200,30 @@ func _draw(ci: RID, rect: Rect2) -> void:
 			border.border_color = border_color
 			border.draw(ci, box)
 
+	if edge_top_color.a > 0.0:
+		RenderingServer.canvas_item_add_rect(ci, Rect2(box.position, Vector2(box.size.x, 1)), edge_top_color)
+	if edge_bottom_color.a > 0.0:
+		RenderingServer.canvas_item_add_rect(ci, Rect2(box.position + Vector2(0, box.size.y - 1), Vector2(box.size.x, 1)), edge_bottom_color)
+
 	if diamond_size > 0 and diamond_color.a > 0.0:
-		_draw_diamond(ci, box)
+		_draw_diamond(ci, box, box.position.x + diamond_x)
+		if diamond_mirror:
+			_draw_diamond(ci, box, box.end.x - diamond_x - diamond_size * sqrt(2.0))
+	if rivet_size > 0 and rivet_colors.size() > 0:
+		var y := box.get_center().y - rivet_size * 0.5
+		for x in [box.position.x + rivet_x, box.end.x - rivet_x - rivet_size]:
+			draw_radial(ci, Rect2(x, y, rivet_size, rivet_size), rivet_size * 0.5, rivet_colors, rivet_offsets, RIVET_CENTER)
+	if bracket_length > 0 and bracket_width > 0:
+		_draw_brackets(ci, box.grow(bracket_outset))
+	if ring_width > 0 and ring_color.a > 0.0:
+		var ring := _flat(Color(0, 0, 0, 0))
+		ring.draw_center = false
+		ring.set_border_width_all(ring_width)
+		ring.border_color = ring_color
+		ring.set_expand_margin_all(ring_offset + ring_width)
+		ring.set_corner_radius_all(corner_radius + ring_offset if corner_radius > 0 else 0)
+		ring.anti_aliasing = corner_radius > 0
+		ring.draw(ci, box)
 
 
 ## A rounded StyleBoxFlat of this box's radius, filled with [param color].
@@ -155,6 +231,9 @@ func _flat(color: Color) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = color
 	sb.set_corner_radius_all(corner_radius)
+	if not round_bottom:
+		sb.corner_radius_bottom_left = 0
+		sb.corner_radius_bottom_right = 0
 	sb.anti_aliasing = corner_radius > 0
 	return sb
 
@@ -244,13 +323,90 @@ func _frame_color_at(p: Vector2, r: Rect2) -> Color:
 	return gradient_color(frame_colors, frame_offsets, t)
 
 
-func _draw_diamond(ci: RID, r: Rect2) -> void:
+## The four corner brackets just outside the box, [param r].
+func _draw_brackets(ci: RID, r: Rect2) -> void:
+	var l := float(bracket_length)
+	var w := float(bracket_width)
+	for corner in [[r.position, bracket_top_color, 1, 1], [Vector2(r.end.x, r.position.y), bracket_top_color, -1, 1], [Vector2(r.position.x, r.end.y), bracket_bottom_color, 1, -1], [r.end, bracket_bottom_color, -1, -1]]:
+		var p: Vector2 = corner[0]
+		var col: Color = corner[1]
+		var sx: int = corner[2]
+		var sy: int = corner[3]
+		if col.a <= 0.0:
+			continue
+		RenderingServer.canvas_item_add_rect(ci, Rect2(p, Vector2(l * sx, w * sy)).abs(), col)
+		RenderingServer.canvas_item_add_rect(ci, Rect2(p, Vector2(w * sx, l * sy)).abs(), col)
+
+
+func _draw_diamond(ci: RID, r: Rect2, left: float) -> void:
 	var half := diamond_size * sqrt(2.0) * 0.5
-	var c := Vector2(r.position.x + diamond_x + half, r.get_center().y)
+	var c := Vector2(left + half, r.get_center().y)
 	if diamond_outline_color.a > 0.0:
 		var o := half + 1.0
 		RenderingServer.canvas_item_add_polygon(ci, PackedVector2Array([c + Vector2(0, -o), c + Vector2(o, 0), c + Vector2(0, o), c + Vector2(-o, 0)]), PackedColorArray([diamond_outline_color]))
 	RenderingServer.canvas_item_add_polygon(ci, PackedVector2Array([c + Vector2(0, -half), c + Vector2(half, 0), c + Vector2(0, half), c + Vector2(-half, 0)]), PackedColorArray([diamond_color]))
+
+
+## Fills [param r], rounded by [param radius], with a radial gradient:
+## [param colors] at [param offsets] from [param center] (a fraction of
+## [param r]) out to the farthest corner, as CSS draws
+## radial-gradient(circle at …). It is a mesh of rings, so the colours blend
+## smoothly at any size.
+static func draw_radial(ci: RID, r: Rect2, radius: float, colors: PackedColorArray, offsets: PackedFloat32Array, center := Vector2(0.5, 0.5), rounded_bottom := true) -> void:
+	if r.size.x <= 0 or r.size.y <= 0 or colors.is_empty():
+		return
+	var outline := rounded_outline(r, radius, rounded_bottom)
+	var mid := r.get_center()
+	var focus := r.position + r.size * center
+	var far := 0.0
+	for corner in [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]:
+		far = maxf(far, focus.distance_to(corner))
+	var n := outline.size()
+	var points := PackedVector2Array()
+	var vertex_colors := PackedColorArray()
+	for ring in _RADIAL_RINGS + 1:
+		var s := float(ring) / _RADIAL_RINGS
+		for i in n:
+			var p := mid + (outline[i] - mid) * s
+			points.append(p)
+			vertex_colors.append(gradient_color(colors, offsets, focus.distance_to(p) / maxf(far, 0.001)))
+	var indices := PackedInt32Array()
+	for ring in _RADIAL_RINGS:
+		for i in n:
+			var a := ring * n + i
+			var b := ring * n + (i + 1) % n
+			var c := a + n
+			var d := b + n
+			if ring > 0:
+				indices.append_array([a, b, d])
+			indices.append_array([a, d, c])
+	RenderingServer.canvas_item_add_triangle_array(ci, indices, points, vertex_colors)
+
+
+## The outline of [param r] with corners rounded by [param radius]
+## (clamped to half the shorter side), clockwise from the top-left.
+static func rounded_outline(r: Rect2, radius: float, rounded_bottom := true) -> PackedVector2Array:
+	var rad := minf(radius, minf(r.size.x, r.size.y) * 0.5)
+	var points := PackedVector2Array()
+	var corners := [
+		[r.position + Vector2(rad, rad), 180.0, rad],
+		[Vector2(r.end.x - rad, r.position.y + rad), 270.0, rad],
+		[r.end - Vector2(rad, rad), 0.0, rad if rounded_bottom else 0.0],
+		[Vector2(r.position.x + rad, r.end.y - rad), 90.0, rad if rounded_bottom else 0.0],
+	]
+	for corner in corners:
+		var corner_rad: float = corner[2]
+		var centre: Vector2 = corner[0]
+		if corner_rad < 0.5:
+			# A square corner: the box's own corner.
+			var start: float = corner[1]
+			var dir := Vector2.from_angle(deg_to_rad(start + 45.0)) * sqrt(2.0) * rad
+			points.append(centre + dir)
+			continue
+		for i in _CORNER_POINTS + 1:
+			var angle := deg_to_rad(float(corner[1]) + 90.0 * i / _CORNER_POINTS)
+			points.append(centre + Vector2.from_angle(angle) * corner_rad)
+	return points
 
 
 ## The colour at [param t] of a gradient with [param colors] at

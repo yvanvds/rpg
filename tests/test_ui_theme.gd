@@ -118,3 +118,33 @@ func test_materials() -> void:
 	assert_eq(row_selected.border_width, 0, "not a coloured border")
 	assert_true(_theme.has_stylebox(&"panel", &"TooltipPanel"))
 	assert_true(_theme.has_stylebox(&"grabber", &"VScrollBar"))
+
+
+func test_every_component_variation_is_in_the_theme() -> void:
+	for entry in UiThemeBuilder.COMPONENT_TYPES:
+		assert_eq(_theme.get_type_variation_base(entry[1]), entry[2], "%s is a %s variation" % [entry[1], entry[2]])
+
+
+func test_component_materials_follow_the_tokens() -> void:
+	var bar: BvStyleBox = _theme.get_stylebox(&"panel", &"WindowTitleBar")
+	assert_eq(bar.fill_top, UiTokens.IRON_500, "an iron title bar")
+	assert_gt(bar.rivet_size, 0, "with rivets")
+	assert_eq(_theme.get_color(&"font_color", &"WindowTitle"), UiTokens.ACCENT_TEXT)
+	assert_eq(_theme.get_constant(&"margin_left", &"WindowBody"), UiTokens.SPACE_5)
+	var knob: BvStyleBox = _theme.get_stylebox(&"normal", &"CloseKnob")
+	assert_gt(knob.radial_colors.size(), 0, "a round brass knob")
+	assert_eq((_theme.get_stylebox(&"focus", &"CloseKnob") as StyleBoxFlat).border_color, UiTokens.AETHER_400)
+	var page: BvStyleBox = _theme.get_stylebox(&"panel", &"Parchment")
+	assert_eq(page.radial_colors[0], UiTokens.VELLUM_100)
+	assert_eq(page.corner_radius, UiTokens.RADIUS_0, "vellum is cut, not cast")
+	var rarities := {"Uncommon": UiTokens.RARITY_UNCOMMON, "Rare": UiTokens.RARITY_RARE, "Epic": UiTokens.RARITY_EPIC, "Legendary": UiTokens.RARITY_LEGENDARY}
+	for rarity in rarities:
+		var colour: Color = rarities[rarity]
+		assert_eq(_theme.get_color(&"font_color", StringName("ItemName" + rarity)), colour, "%s names" % rarity)
+		assert_eq((_theme.get_stylebox(&"normal", StringName("Slot" + rarity)) as BvStyleBox).border_color, colour, "%s slot edges" % rarity)
+	assert_eq(_theme.get_color(&"font_color", &"StatUp"), UiTokens.SUCCESS_TEXT)
+	assert_eq(_theme.get_color(&"font_color", &"StatDown"), UiTokens.DANGER_TEXT)
+	var card: BvStyleBox = _theme.get_stylebox(&"panel", &"TooltipCard")
+	assert_eq(card.bracket_top_color, UiTokens.BRASS_300, "brass corner brackets")
+	for type in [&"Slot", &"ListItem", &"MenuItem", &"Tab", &"TabSelected", &"CloseKnob"]:
+		assert_true(_theme.has_stylebox(&"focus", type), "%s has a focus ring" % type)

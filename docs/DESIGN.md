@@ -472,6 +472,12 @@ stats, properties and description. An instance holds all of it and is saved
 whole (`to_dict`/`from_dict`), so an item crafted at run time needs no entry
 in the data files. Items with the same id are the same kind of thing.
 
+**Rarity** (`ItemRarity`, `scripts/items/item_rarity.gd`): items have a
+tier, and the UI shows a rarity (slot edges, item name colours, the
+tooltip's type line). This is the one place that maps them: tier 1 is
+common, 2 uncommon, 3 rare, and an unknown tier is common. Epic and
+legendary are in the design system but no tier maps to them yet.
+
 **Inventory** (`Inventory`, `scripts/items/inventory.gd`): a list of stacks.
 Items with the same id stack, up to 99 to a slot; the player's pack has 24
 slots (`Player.inventory_slots`), an NPC's stores have no cap. Adding and
@@ -873,6 +879,66 @@ fantasy" look for the UI even though the 3D world is stylised low-poly.
   is reworked onto the components in its own issue.
 - **Glyphs** (`UiGlyphs`) are white 24 px line icons, tinted with a token
   colour when shown (`self_modulate`, or a Button's theme icon colours).
+- **Components** (`scripts/ui/components/`, each with a scene in
+  `scenes/ui/components/`) are the building blocks every screen is
+  assembled from. They are ports of `design_system/components/`, and like
+  the screens they take every look from theme variations
+  (`UiTokens.TYPE_*`, written by the theme builder), never from overrides.
+  Their children are built in code, so `BvWindow.new()` and an instanced
+  scene are the same.
+  - `BvWindow`: the brass-framed window. An iron title bar with rivets, the
+    title (`title-md`, accent text, title case, at most 3 words) and the
+    round brass close knob, always last. Optional `BvTabs` under the title
+    bar, the `body` (`space-5`) and an optional footer (`set_actions`: the
+    safe action as a ghost or iron button, then the primary brass one, last,
+    on the right). `open()` fades it in with the 8 px rise (instant with
+    reduced motion). The knob and Esc close it with no side effects and
+    emit `closed` once. A modal window is centred over a `scrim` that takes
+    the world's clicks, Tab and Shift+Tab go round inside it, and focus that
+    leaves comes back. A non-modal window closes on Esc when the focus is
+    inside it.
+  - `BvKeycap` and `BvKeyhint`: a typewriter key ("E", "Esc", "LB"), and
+    keys plus a one- or two-word action ("E  Talk").
+  - `BvSlot`: a 56 px well (72 px `large`) with the item's icon, a count
+    for stacks, and the rarity's edge and inner glow (common keeps the iron
+    edge). `selected` draws the brass outline, with the focus ring kept on
+    top. With no icon it is the empty variant: no icon, a darker edge.
+    `set_item` shows an `Item` with its tinted icon and its rarity.
+    `BvGrid` lays slots out in columns, `space-1` apart.
+  - `BvTooltip`: the item card. The name is in its rarity's colour, and the
+    type line always names the rarity in words ("Amulet · Uncommon").
+    Stats get `+` (`StatUp`) and `−`, U+2212 (`StatDown`), flavour text
+    goes in quotes, and there is a footer. Brass corner brackets, at most
+    300 px wide. `bind(control, fill)` shows it about 250 ms after the
+    mouse enters and at once on focus, beside the control, flipped to stay
+    on screen and never over the cursor (`placement`).
+  - `BvToasts`: the top-right stack. Each toast has an icon, an eyebrow, a
+    title and an optional body. Loot gets its rarity's edge and title
+    colour, and warnings and failures their own title colour. At most 3
+    show, newest on top. A toast slides in and stays 4 s (6 s for legendary
+    loot, paused while the mouse is on it), then fades. Toasts never hold
+    actions.
+  - `BvDivider`: a brass hairline with a centre diamond, or `plain`. On a
+    `BvParchment` it turns ink-brown with a wax-red diamond by itself.
+  - `BvParchment`: the vellum page, with a title, meta, text, objectives
+    (`BvObjective`: a done one is struck through in `wax-red` **and**
+    crossed in its box) and an optional wax seal. No buttons on parchment.
+  - `BvList`: selectable rows (`BvListRow`: title, italic meta, aside, an
+    optional leading 40 px slot). Up and down move the selection, Enter
+    (or a double click) emits `activated`, and the selected row has the
+    warm wash, a lit title and a brass diamond node. `BvMenu` is the
+    centred stack of large Cinzel items for the main and pause menus,
+    lit with a diamond on each side when hovered or focused.
+  - `BvTabs`: folder tabs (2–6, optionally with a count) that show one
+    panel at a time. The selected tab has a brass top edge and joins the
+    body. Left and right (wrapping) and Home and End switch tabs.
+
+  The materials they need are new layers of `BvStyleBox`: radial gradients
+  (slot faces, the knob, keycaps, vellum, the seal), rivets, corner
+  brackets, outer rings, edge lines, square-bottomed corners and mirrored
+  diamonds. Each focusable piece shows the `aether-400` focus ring. The
+  danger button, the sm and lg button sizes and the Bar, Dial, Hud, Field
+  and Dialogue components are still to come.
 - **Scaling**: the UI is laid out at 1920×1080 and stretched uniformly to
   the window (stretch mode `canvas_items`, aspect `expand`), so windows never
   reflow. The window opens at 1280×720. The `rpg/ui/scale` setting (0.8 to
@@ -893,6 +959,11 @@ wells, a tooltip card and the glyphs, all drawn by the theme. It is the
 visual check against the HTML previews in `design_system/components/`:
 
 ![UI showcase](images/ui_showcase.jpg)
+
+Page Down turns to its second page, every component with example content
+(run the scene with `-- --page=components` to start there):
+
+![UI components](images/ui_components.jpg)
 
 ## World
 

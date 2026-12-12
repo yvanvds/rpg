@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://scripts/debug/ui_showcase.gd" id="1_showcase"]
+[ext_resource type="Script" path="res://scripts/debug/ui_components_page.gd" id="2_components"]
 
 [node name="UiShowcase" type="Control"]
 layout_mode = 3
@@ -263,3 +264,14 @@ theme_type_variation = &"Well"
 custom_minimum_size = Vector2(56, 56)
 layout_mode = 2
 theme_type_variation = &"Well"
+
+[node name="Components" type="Control" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("2_components")

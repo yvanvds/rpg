@@ -15,7 +15,38 @@ const UI_FILES: Array[String] = [
 	"res://scripts/ui/ui_motion.gd",
 	"res://scripts/ui/ui_glyphs.gd",
 	"res://scripts/ui/ui_settings.gd",
+	"res://scripts/debug/ui_components_page.gd",
+	"res://scripts/items/item_rarity.gd",
+	"res://scripts/ui/components/bv_divider.gd",
+	"res://scripts/ui/components/bv_grid.gd",
+	"res://scripts/ui/components/bv_keycap.gd",
+	"res://scripts/ui/components/bv_keyhint.gd",
+	"res://scripts/ui/components/bv_list.gd",
+	"res://scripts/ui/components/bv_list_row.gd",
+	"res://scripts/ui/components/bv_menu.gd",
+	"res://scripts/ui/components/bv_objective.gd",
+	"res://scripts/ui/components/bv_parchment.gd",
+	"res://scripts/ui/components/bv_slot.gd",
+	"res://scripts/ui/components/bv_tabs.gd",
+	"res://scripts/ui/components/bv_toasts.gd",
+	"res://scripts/ui/components/bv_tooltip.gd",
+	"res://scripts/ui/components/bv_window.gd",
+	"res://scenes/ui/components/bv_divider.tscn",
+	"res://scenes/ui/components/bv_grid.tscn",
+	"res://scenes/ui/components/bv_keycap.tscn",
+	"res://scenes/ui/components/bv_keyhint.tscn",
+	"res://scenes/ui/components/bv_list.tscn",
+	"res://scenes/ui/components/bv_menu.tscn",
+	"res://scenes/ui/components/bv_parchment.tscn",
+	"res://scenes/ui/components/bv_slot.tscn",
+	"res://scenes/ui/components/bv_tabs.tscn",
+	"res://scenes/ui/components/bv_toasts.tscn",
+	"res://scenes/ui/components/bv_tooltip.tscn",
+	"res://scenes/ui/components/bv_window.tscn",
 ]
+## Every component (scripts/ui/components/, scenes/ui/components/) must be
+## in [constant UI_FILES].
+const COMPONENT_DIRS: Array[String] = ["res://scripts/ui/components/", "res://scenes/ui/components/"]
 const FIXTURES := "res://tests/fixtures/ui_lint/"
 
 const RULES := {
@@ -69,6 +100,13 @@ func test_ui_files_have_no_raw_values() -> void:
 	for path in UI_FILES:
 		assert_true(FileAccess.file_exists(path), "%s exists" % path)
 		assert_eq(violations(path), PackedStringArray(), path)
+
+
+func test_every_component_file_is_linted() -> void:
+	for dir in COMPONENT_DIRS:
+		for file in DirAccess.get_files_at(dir):
+			if file.get_extension() in ["gd", "tscn"]:
+				assert_has(UI_FILES, dir + file, "%s%s is in UI_FILES" % [dir, file])
 
 
 func test_catches_a_colour_literal() -> void:

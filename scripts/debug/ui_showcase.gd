@@ -4,9 +4,14 @@ extends Control
 ## tooltip card and the interface glyphs, all drawn by the default theme
 ## (docs/DESIGN.md, "UI"). It is the visual check against the HTML previews
 ## in design_system/components/. Nothing here overrides the theme.
+##
+## A second page (UiComponentsPage) shows the components built on the
+## theme. Page Down and Page Up switch pages; run the scene with
+## [code]-- --page=components[/code] to start on it.
 
 ## The button styles shown in the states grid, with a sample label.
 const STATE_TYPES := [[&"Button", "Equip"], [UiTokens.TYPE_IRON_BUTTON, "Compare"], [UiTokens.TYPE_GHOST_BUTTON, "Cancel"], [UiTokens.TYPE_LIST_ROW, "The missing escapement"]]
+const PAGES: Array[StringName] = [&"theme", &"components"]
 const STATES: Array[StringName] = [&"normal", &"hover", &"pressed", &"disabled", &"focus"]
 const QUESTS := [
 	"The missing escapement", "Ash on the mill wheel", "A letter for the smith",
@@ -21,6 +26,15 @@ const QUESTS := [
 @onready var _quest_rows: VBoxContainer = %QuestRows
 @onready var _add_button: Button = %AddButton
 @onready var _bag_slot: PanelContainer = %BagSlot
+@onready var _components: UiComponentsPage = %Components
+var _hint: BvKeyhint
+
+## The page shown: "theme" or "components".
+var page: StringName = &"theme":
+	set(value):
+		page = value if value in PAGES else PAGES[0]
+		if is_node_ready():
+			_show_page()
 
 
 func _ready() -> void:
@@ -34,7 +48,44 @@ func _ready() -> void:
 	_build_glyphs()
 	_build_quests()
 	_bag_slot.add_child(_glyph_rect("bag", UiTokens.INK_MUTED))
-	%EquipButton.grab_focus.call_deferred()
+	_hint = BvKeyhint.create(["PgUp", "PgDn"], "Turn page")
+	_hint.name = "PageHint"
+	add_child(_hint)
+	resized.connect(_place_hint)
+	_place_hint.call_deferred()
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--page="):
+			page = StringName(arg.trim_prefix("--page="))
+	_show_page()
+
+
+## Puts the page hint in the bottom margin, right-aligned with the panels.
+func _place_hint() -> void:
+	var hint_size := _hint.get_combined_minimum_size()
+	_hint.size = hint_size
+	_hint.position = Vector2(size.x - UiTokens.SPACE_7 - hint_size.x, size.y - (UiTokens.SPACE_7 + hint_size.y) * 0.5).floor()
+
+
+func _show_page() -> void:
+	_columns.visible = page == &"theme"
+	_components.visible = page == &"components"
+	if page == &"theme":
+		%EquipButton.grab_focus.call_deferred()
+	else:
+		_components.menu.focus_first.call_deferred()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not event is InputEventKey or not event.pressed or event.echo:
+		return
+	var step := 0
+	if event.keycode == KEY_PAGEDOWN:
+		step = 1
+	elif event.keycode == KEY_PAGEUP:
+		step = -1
+	if step != 0:
+		page = PAGES[posmod(PAGES.find(page) + step, PAGES.size())]
+		get_viewport().set_input_as_handled()
 
 
 func _build_states() -> void:
