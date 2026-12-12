@@ -1,0 +1,157 @@
+extends GutTest
+## Tests for NpcBrain (the NPC turn protocol), driven through FakeAiProvider.
+
+## Hooks that allow walking only, and record it.
+class WalkOnlyHooks:
+	extends NpcWorldHooks
+	var walked: Array[String] = []
+
+	func check_walk_to(_npc: Dictionary, _place_id: String) -> String:
+		return ""
+
+	func apply_walk_to(_npc: Dictionary, place_id: String) -> void:
+		walked.append(place_id)
+
+
+const NPC := {
+	"name": "Fizzwick",
+	"race": "gnome",
+	"personality": "Eccentric and proud of his patents.",
+}
+
+var _provider: FakeAiProvider
+var _hooks: WalkOnlyHooks
+var _brain: NpcBrain
+
+
+func before_each() -> void:
+	_provider = FakeAiProvider.new()
+	add_child_autofree(_provider)
+	_hooks = WalkOnlyHooks.new()
+	_brain = NpcBrain.new(NPC, _provider, NpcActionRegistry.create_default(_hooks))
+
+
+func _reply(value: Variant) -> void:
+	_provider.replies.append({"text": JSON.stringify(value)})
+
+
+func test_valid_reply_gives_speech_mood_and_accepted_actions() -> void:
+	_reply({
+		"speech": "Follow me to the forge!",
+		"mood": "happy",
+		"actions": [{"type": "walk_to", "target": "forge"}, {"type": "none"}],
+	})
+	var turn: NpcTurnResult = await _brain.take_turn("Show me your forge.")
+	assert_false(turn.fallback, turn.error)
+	assert_eq(turn.speech, "Follow me to the forge!")
+	assert_eq(turn.mood, "happy")
+	assert_eq(turn.accepted, [{"type": "walk_to", "target": "forge"}, {"type": "none"}])
+	assert_eq(turn.rejected, [])
+	assert_eq(_hooks.walked, ["forge"], "accepted actions are applied")
+
+
+func test_request_uses_smart_tier_schema_and_prompts() -> void:
+	_reply({"speech": "Hm?", "mood": "neutral", "actions": []})
+	await _brain.take_turn("Hello, what are you working on?")
+	var job: AiJob = _provider.received[0]
+	assert_eq(job.tier, AiProvider.TIER_SMART)
+	assert_eq(job.schema, NpcBrain.RESPONSE_SCHEMA)
+	assert_string_contains(job.system_prompt, "You are Fizzwick")
+	assert_string_contains(job.system_prompt, "Eccentric and proud of his patents.")
+	assert_string_contains(job.system_prompt, "\"type\": \"give_item\"", "the action list is in the prompt")
+	assert_string_contains(job.user_message, "Hello, what are you working on?")
+
+
+func test_unknown_action_type_is_rejected_with_a_reason() -> void:
+	_reply({"speech": "Abracadabra!", "mood": "curious", "actions": [{"type": "cast_fireball"}]})
+	var turn: NpcTurnResult = await _brain.take_turn("Do magic.")
+	assert_false(turn.fallback)
+	assert_eq(turn.accepted, [])
+	assert_eq(turn.rejected, [{"action": {"type": "cast_fireball"}, "reason": "unknown action type \"cast_fireball\""}])
+
+
+func test_action_with_bad_params_is_rejected_and_others_still_apply() -> void:
+	_reply({
+		"speech": "Here, and off I go.",
+		"mood": "neutral",
+		"actions": [
+			{"type": "give_item", "item_id": "cog", "count": -2},
+			{"type": "walk_to", "target": "forge"},
+		],
+	})
+	var turn: NpcTurnResult = await _brain.take_turn("Give me cogs.")
+	assert_eq(turn.accepted, [{"type": "walk_to", "target": "forge"}])
+	assert_eq(turn.rejected.size(), 1)
+	assert_eq(turn.rejected[0].action.type, "give_item")
+	assert_string_contains(turn.rejected[0].reason, "\"count\" must be a whole number")
+	assert_eq(_hooks.walked, ["forge"])
+
+
+func test_unsupported_world_action_is_dropped_not_applied() -> void:
+	_reply({"speech": "Take it.", "mood": "happy", "actions": [{"type": "give_item", "item_id": "cog"}]})
+	var turn: NpcTurnResult = await _brain.take_turn("Gift?")
+	assert_eq(turn.accepted, [])
+	assert_string_contains(turn.rejected[0].reason, NpcWorldHooks.NOT_SUPPORTED)
+
+
+func test_malformed_reply_falls_back() -> void:
+	_provider.replies.append({"text": "Well, hello there! {not json"})
+	var turn: NpcTurnResult = await _brain.take_turn("Hi")
+	assert_true(turn.fallback)
+	assert_eq(turn.speech, "Fizzwick seems lost in thought.")
+	assert_eq(turn.mood, "neutral")
+	assert_eq(turn.accepted, [])
+	assert_string_contains(turn.error, "not valid JSON")
+
+
+func test_empty_reply_falls_back() -> void:
+	_provider.replies.append({"text": ""})
+	var turn: NpcTurnResult = await _brain.take_turn("Hi")
+	assert_true(turn.fallback)
+	assert_eq(turn.speech, "Fizzwick seems lost in thought.")
+
+
+func test_reply_off_schema_falls_back() -> void:
+	_reply({"speech": "Grr.", "mood": "hangry", "actions": []})
+	var turn: NpcTurnResult = await _brain.take_turn("Hi")
+	assert_true(turn.fallback)
+	assert_string_contains(turn.error, "$.mood")
+
+
+func test_blank_speech_falls_back() -> void:
+	_reply({"speech": "   ", "mood": "happy", "actions": []})
+	var turn: NpcTurnResult = await _brain.take_turn("Hi")
+	assert_true(turn.fallback)
+	assert_eq(turn.error, "reply has no speech")
+
+
+func test_provider_error_falls_back() -> void:
+	_provider.replies.append({"error": "timed out after 60.0 s"})
+	var turn: NpcTurnResult = await _brain.take_turn("Hi")
+	assert_true(turn.fallback)
+	assert_eq(turn.error, "timed out after 60.0 s")
+
+
+func test_history_feeds_the_next_turn() -> void:
+	_reply({"speech": "Patented, every one.", "mood": "happy", "actions": []})
+	_reply({"speech": "Certainly not.", "mood": "annoyed", "actions": []})
+	await _brain.take_turn("Nice gears.")
+	await _brain.take_turn("Can I borrow one?")
+	assert_string_contains(_provider.received[1].user_message,
+			"Player: Nice gears.\nFizzwick: Patented, every one.")
+	assert_eq(_brain.history.size(), 4)
+
+
+func test_fallback_speech_is_not_remembered() -> void:
+	_provider.replies.append({"text": "oops"})
+	await _brain.take_turn("Hi")
+	assert_eq(_brain.history, [{"speaker": "player", "text": "Hi"}])
+
+
+func test_history_is_capped() -> void:
+	_brain.max_history = 3
+	for i in 3:
+		_reply({"speech": "Line %d" % i, "mood": "neutral", "actions": []})
+		await _brain.take_turn("Q%d" % i)
+	assert_eq(_brain.history.size(), 3)
+	assert_eq(_brain.history[-1].text, "Line 2")

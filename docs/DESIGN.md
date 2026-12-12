@@ -105,6 +105,58 @@ This is the core rule of the runtime AI integration.
 - The engine **validates each action** against the real game rules and the
   current state. Only valid actions are applied; invalid ones are dropped.
 
+### NPC turn protocol
+
+`NpcBrain` (`scripts/npc/`) runs one conversation turn: it builds the NPC's
+prompts (`NpcPromptBuilder`), asks the provider on the **smart** tier, and
+validates the reply. The NPC context is a plain Dictionary for now (`name`,
+`race`, `personality`, `backstory`, `goal`, `knows_about_player`), plus the
+recent conversation lines; the real NPC data format comes with the world
+content.
+
+**Response schema** (passed to the provider as JSON Schema):
+
+```json
+{
+  "speech": "string",
+  "mood": "neutral | happy | annoyed | angry | sad | afraid | curious",
+  "actions": [ { "type": "string", "...params": "..." } ]
+}
+```
+
+All three keys are required. An action's params are sibling keys of its
+`type`. They are deliberately **not** in the schema: each action's validator
+checks its own params, so one bad action is dropped on its own instead of
+failing the whole reply.
+
+**Starting actions** (`NpcActionRegistry`; each type registers a validator and
+an apply function):
+
+| Type          | Params                                          |
+|---------------|-------------------------------------------------|
+| `none`        | none                                            |
+| `refuse`      | `reason` (string)                               |
+| `walk_to`     | `target` (a named place id)                     |
+| `give_item`   | `item_id` (string), `count` (whole number ≥ 1, default 1) |
+| `offer_quest` | `quest_id` and/or `description` (string)        |
+
+Validation first checks the params' shape, then asks `NpcWorldHooks` whether
+the world allows it (does this place exist, does the NPC own this item). The
+systems behind those hooks do not exist yet, so the hooks answer "not
+supported yet" and `walk_to`, `give_item` and `offer_quest` are dropped for
+now. Unknown action types are dropped too. Every dropped action is logged with
+its reason and never applied.
+
+A turn's result is the speech, the mood, the accepted actions and the rejected
+actions with their reasons. A provider error, a timeout, a malformed or
+off-schema reply, or a blank `speech` never crashes: the turn falls back to a
+narration line such as "Fizzwick seems lost in thought."
+
+The debug scene `scenes/debug/npc_chat_debug.tscn` is the CLI bridge proof
+(see [First milestone](#first-milestone)): free-text chat with a hard-coded
+gnome tinkerer, switchable between the fake and the Claude CLI provider, with
+a spinner that keeps turning while a request runs.
+
 ## Real-time world, slow brain
 
 - The world runs in **real time**. An NPC's moment-to-moment behaviour is
