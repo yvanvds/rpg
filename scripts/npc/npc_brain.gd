@@ -20,6 +20,10 @@ extends RefCounted
 ## registry was made with the same memory), and each turn moves the
 ## attitude by the reply's attitude_delta (or its mood), bounded by the
 ## memory. A brain lives as long as one conversation.
+##
+## The prompt lists only the actions available to the NPC now
+## (NpcActionRegistry.describe_for_prompt), and what it knows of the
+## player's quests (NpcWorldHooks.quest_prompt_text).
 
 const MOODS: Array[String] = ["neutral", "happy", "annoyed", "angry", "sad", "afraid", "curious"]
 
@@ -98,8 +102,9 @@ func _init(id: String, world_data: NpcPromptBuilder.WorldDataScript, ai_provider
 ## provider streams (see AiProvider.request). It is only a preview: the
 ## returned turn's speech is the one to keep (it may be a fallback line).
 func take_turn(player_message: String, on_speech := Callable()) -> NpcTurnResult:
-	var system_prompt := NpcPromptBuilder.build_system_prompt(npc_id, world, registry.describe_for_prompt(),
-			memory, earlier_lines(), inventory)
+	var quests := registry.hooks.quest_prompt_text(npc) if registry.hooks != null else ""
+	var system_prompt := NpcPromptBuilder.build_system_prompt(npc_id, world, registry.describe_for_prompt(npc),
+			memory, earlier_lines(), inventory, quests)
 	var user_message := NpcPromptBuilder.build_user_message(npc, player_message, history)
 	var on_partial := Callable()
 	if on_speech.is_valid():
@@ -232,6 +237,13 @@ func _fall_back(turn: NpcTurnResult, why: String) -> NpcTurnResult:
 	turn.mood = "neutral"
 	push_warning("NPC %s: unusable AI reply (%s)" % [NpcPromptBuilder.npc_display_name(npc), why])
 	return turn
+
+
+## Adds a line to the conversation the NPC sees, for something the player
+## did rather than said ("(You accept the quest.)"); it is not added to
+## the memory.
+func note(text: String) -> void:
+	_remember("player", text)
 
 
 func _remember(speaker: String, text: String) -> void:

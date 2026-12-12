@@ -8,8 +8,9 @@ extends Node3D
 ## Each NPC carries the inventory its sheet lists (Npc.inventory).
 ##
 ## It also gives the NPC actions their world: [member world_hooks] answers
-## walk_to against the village's places and moves the NPC's body, and
-## give_item against the NPC's inventory, moving the items to the player's.
+## walk_to against the village's places and moves the NPC's body, give_item
+## against the NPC's inventory, moving the items to the player's, and the
+## quest actions through the village's QuestLog.
 ##
 ## It saves the NPCs with the SaveSystem autoload: their positions, goals and
 ## inventories as the "npcs" section of world.json, and each NPC's memory

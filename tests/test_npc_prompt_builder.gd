@@ -33,6 +33,52 @@ static func _full_memory(id: String) -> NpcMemory:
 	return memory
 
 
+## Hooks answering the quest actions from a QuestLog, as the village's do.
+class QuestHooks:
+	extends NpcWorldHooks
+	var quests: QuestLog
+
+	func _init(log: QuestLog) -> void:
+		quests = log
+
+	func quest_action_available(npc: Dictionary, type: String) -> bool:
+		return quests.action_available(str(npc.id), type)
+
+	func quest_prompt_text(npc: Dictionary) -> String:
+		return quests.prompt_text(str(npc.id))
+
+
+## The quest state that makes [param id]'s prompt longest: every other NPC
+## has the player talk with [param id] about something, at the longest
+## topic; and [param id] offered a quest (or, with [param accepted], the
+## player is on it) with the longest title and three objectives. Returns
+## the log.
+static func _busiest_quests(id: String, world: WorldDataScript, accepted: bool) -> QuestLog:
+	var stores := {}
+	for npc_id in world.npc_ids():
+		stores[npc_id] = Inventory.from_entries(world, world.get_npc(npc_id).get("inventory", []))
+	var log := QuestLog.new()
+	log.setup(world, Inventory.new(24), func(npc_id: String) -> Inventory: return stores[npc_id])
+	var reward := func(npc_id: String) -> Dictionary:
+		var stack: Dictionary = stores[npc_id].stacks()[0]
+		return {"item_id": stack.item.id, "count": float(mini(stack.count, QuestLog.MAX_REWARD_COUNT))}
+	var others := world.npc_ids().filter(func(other: String) -> bool: return other != id)
+	for other in others:
+		var quest := log.offer(other, {"title": "T".repeat(QuestLog.TITLE_MAX), "description": "D",
+				"objectives": [{"type": "talk", "npc_id": id, "topic": "t".repeat(QuestLog.TOPIC_MAX)}],
+				"reward": reward.call(other)})
+		log.accept(quest.id)
+	var own := log.offer(id, {"title": "T".repeat(QuestLog.TITLE_MAX), "description": "D", "objectives": [
+		{"type": "talk", "npc_id": others[0], "topic": "t".repeat(QuestLog.TOPIC_MAX)},
+		{"type": "fetch", "item_id": "spirit_amber", "count": float(QuestLog.MAX_FETCH_COUNT)},
+		{"type": "visit", "place_id": "crafting_bench"},
+	], "reward": reward.call(id)})
+	assert(own != null, "the busiest quest is a valid one")
+	if accepted:
+		log.accept(own.id)
+	return log
+
+
 func test_system_prompt_has_the_npc_identity_and_sheet() -> void:
 	var prompt := _prompt("ada")
 	assert_string_contains(prompt, "You are Ada, a 40-year-old gnome miller in Hamlet, a character in a role-playing game.")
@@ -175,6 +221,22 @@ func test_every_game_npc_prompt_has_lore_personality_goals_and_fits_the_budget()
 		assert_string_contains(full, memory.facts[-1].fact)
 		assert_string_contains(full, memory.summary)
 		assert_lt(full.length(), NpcPromptBuilder.CHAR_BUDGET, "%s's prompt with a full memory fits the budget" % id)
+
+		# And with the busiest quest state on top: its offer waiting, or the
+		# player on its quest; either way sent to it by every other NPC.
+		for accepted in [false, true]:
+			var quests := _busiest_quests(id, world, accepted)
+			var hooks := QuestHooks.new(quests)
+			var actions := NpcActionRegistry.create_default(hooks, memory).describe_for_prompt(npc)
+			var busiest := NpcPromptBuilder.build_system_prompt(id, world, actions, memory, memory.recent, null,
+					hooks.quest_prompt_text(npc))
+			gut.p("%s with a full memory and the busiest quests (%s): %d characters (quests: %d, actions: %d)"
+					% [id, "on its quest" if accepted else "its offer waiting", busiest.length(),
+					hooks.quest_prompt_text(npc).length(), actions.length()])
+			assert_string_contains(busiest, "The player's quests")
+			assert_string_contains(busiest, "complete_quest" if accepted else "accept_quest")
+			assert_lt(busiest.length(), NpcPromptBuilder.CHAR_BUDGET,
+					"%s's prompt with a full memory and the busiest quests fits the budget" % id)
 
 
 func test_user_message_has_the_player_message() -> void:

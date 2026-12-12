@@ -110,37 +110,27 @@ static func resolve_reply(reply: Dictionary, chosen: Dictionary, world: Object) 
 
 	outcome.consumed = _consumed(proposal.get("consumed"), chosen, outcome.notes)
 	outcome.budget = power_budget(outcome.consumed, world)
-	var top_tier := highest_tier(outcome.consumed, world)
+	_build_item(proposal, base_type, highest_tier(outcome.consumed, world), outcome)
+	return outcome
 
-	var item := Item.new()
-	item.kind = Item.KIND_ITEM
-	item.base_type = str(base_type.id)
-	item.display_name = _cut(str(proposal.get("name", "")).strip_edges(), NAME_MAX)
-	if item.display_name == "":
-		item.display_name = str(base_type.name)
-		outcome.notes.append("blank name: named it \"%s\"" % item.display_name)
-	item.description = _cut(str(proposal.get("description", "")).strip_edges(), DESCRIPTION_MAX)
-	var tint := str(proposal.get("tint", ""))
-	if _is_hex_colour(tint):
-		item.tint = Color.html(tint)
-	else:
-		item.tint = Color.html(str(base_type.tint))
-		outcome.notes.append("tint \"%s\" is not #rrggbb: used the base type's" % tint)
 
-	item.tier = maxi(top_tier, 1)
-	var proposed_tier: Variant = proposal.get("tier")
-	if proposed_tier is float or proposed_tier is int:
-		var wanted := int(proposed_tier)
-		if wanted > top_tier:
-			outcome.clamped = true
-			outcome.notes.append("tier %d capped at %d" % [wanted, item.tier])
-		else:
-			item.tier = maxi(wanted, 1)
-
-	item.stats = _stats(proposal.get("stats"), base_type.stats, outcome)
-	item.id = item_id_for(item.display_name)
-	outcome.item = item
-	outcome.success = true
+## An item of the base type [param proposal] names, held to a fixed
+## [param budget] and at most tier [param max_tier], as a CraftOutcome: what
+## a quest reward "crafted" by an NPC is (docs/DESIGN.md, "Quests"). The
+## proposal is cleaned as a craft's item is (see [method resolve_reply]):
+## stats the base type does not allow are dropped and the rest clamped to
+## the budget; the name, description and tint are cut or replaced. An
+## unknown base type is refused ([code]success: false[/code], the reason in
+## [code]notes[/code]). Nothing is consumed.
+static func item_within_budget(proposal: Variant, budget: int, max_tier: int, world: Object) -> CraftOutcome:
+	var outcome := CraftOutcome.new()
+	if not proposal is Dictionary:
+		return _refuse(outcome, "the item is not an object")
+	var base_type: Dictionary = world.get_base_type(str(proposal.get("base_type", "")))
+	if base_type.is_empty():
+		return _refuse(outcome, "unknown base type \"%s\"" % str(proposal.get("base_type", "")))
+	outcome.budget = budget
+	_build_item(proposal, base_type, max_tier, outcome)
 	return outcome
 
 
@@ -175,6 +165,41 @@ static func item_id_for(item_name: String) -> String:
 		slug = slug.replace("__", "_")
 	slug = slug.trim_prefix("_").trim_suffix("_")
 	return ID_PREFIX + (slug if slug != "" else "item")
+
+
+## Makes [param outcome]'s item from [param proposal], of [param base_type],
+## within [code]outcome.budget[/code] and at most tier [param top_tier], and
+## marks the outcome a success.
+static func _build_item(proposal: Dictionary, base_type: Dictionary, top_tier: int, outcome: CraftOutcome) -> void:
+	var item := Item.new()
+	item.kind = Item.KIND_ITEM
+	item.base_type = str(base_type.id)
+	item.display_name = _cut(str(proposal.get("name", "")).strip_edges(), NAME_MAX)
+	if item.display_name == "":
+		item.display_name = str(base_type.name)
+		outcome.notes.append("blank name: named it \"%s\"" % item.display_name)
+	item.description = _cut(str(proposal.get("description", "")).strip_edges(), DESCRIPTION_MAX)
+	var tint := str(proposal.get("tint", ""))
+	if _is_hex_colour(tint):
+		item.tint = Color.html(tint)
+	else:
+		item.tint = Color.html(str(base_type.tint))
+		outcome.notes.append("tint \"%s\" is not #rrggbb: used the base type's" % tint)
+
+	item.tier = maxi(top_tier, 1)
+	var proposed_tier: Variant = proposal.get("tier")
+	if proposed_tier is float or proposed_tier is int:
+		var wanted := int(proposed_tier)
+		if wanted > top_tier:
+			outcome.clamped = true
+			outcome.notes.append("tier %d capped at %d" % [wanted, item.tier])
+		else:
+			item.tier = maxi(wanted, 1)
+
+	item.stats = _stats(proposal.get("stats"), base_type.stats, outcome)
+	item.id = item_id_for(item.display_name)
+	outcome.item = item
+	outcome.success = true
 
 
 static func _refuse(outcome: CraftOutcome, reason: String) -> CraftOutcome:

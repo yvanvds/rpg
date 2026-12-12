@@ -12,13 +12,15 @@ extends RefCounted
 
 const WorldDataScript := preload("res://scripts/world/world_data.gd")
 
-## The most characters a system prompt may have, action list and memory
-## included (about 3,000 tokens). Tests hold every authored NPC to it, with
-## its memory filled to every cap. The NPC's world and sheet take about
-## 7,500 of it (keep the lore and sheets short to stay under); the memory
-## section is bounded by NpcMemory's caps and [constant MEMORY_RECENT_CHARS]
-## to about 4,000. See docs/DESIGN.md, "NPC memory".
-const CHAR_BUDGET := 12000
+## The most characters a system prompt may have, action list, memory and
+## quests included (about 3,500 tokens). Tests hold every authored NPC to
+## it, with its memory filled to every cap and the busiest quest state. The
+## NPC's world and sheet take about 7,500 of it (keep the lore and sheets
+## short to stay under); the memory section is bounded by NpcMemory's caps
+## and [constant MEMORY_RECENT_CHARS] to about 4,000; the quest actions and
+## the quest section (QuestLog.prompt_text) to about 1,900. See
+## docs/DESIGN.md, "NPC turn protocol".
+const CHAR_BUDGET := 14000
 ## The most characters of the memory's verbatim lines the prompt shows (the
 ## newest ones, timestamps and names included). Compaction keeps the recent layer under this anyway; this
 ## bounds it when compaction is behind or fails.
@@ -33,9 +35,11 @@ const MEMORY_LINE_CHARS := 300
 ## remembers of the player (null: nothing), and [param earlier_lines] the
 ## lines of its recent layer to show (those from before this conversation;
 ## see NpcBrain.earlier_lines). [param inventory] is what the NPC carries now
-## (Npc.inventory); null lists its sheet's "inventory".
+## (Npc.inventory); null lists its sheet's "inventory". [param quests] is
+## what the NPC knows of the player's quests (QuestLog.prompt_text).
 static func build_system_prompt(npc_id: String, world: WorldDataScript, action_list: String,
-		memory: NpcMemory = null, earlier_lines: Array = [], inventory: Inventory = null) -> String:
+		memory: NpcMemory = null, earlier_lines: Array = [], inventory: Inventory = null,
+		quests := "") -> String:
 	var npc := world.get_npc(npc_id)
 	var npc_name := npc_display_name(npc)
 	var village := world.village_of(npc)
@@ -76,6 +80,7 @@ static func build_system_prompt(npc_id: String, world: WorldDataScript, action_l
 		_add_section(parts, "A task you could ask a capable stranger to help with, when it comes up naturally",
 				npc.get("quest_seed", ""))
 	_add_section(parts, "What you know about the player", memory_text(npc, memory, earlier_lines))
+	_add_section(parts, "The player's quests (quest ids in parentheses)", quests)
 
 	parts.append("""How to answer: reply with one JSON object and nothing else:
 {"speech": "...", "mood": "...", "attitude_delta": 0, "actions": [...]}

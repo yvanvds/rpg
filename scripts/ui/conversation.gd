@@ -17,7 +17,18 @@ extends CanvasLayer
 ## a walk_to sets a goal the NPC walks to once the conversation is over, and
 ## a give_item moves the items into the player's pack at once, with a line
 ## in the transcript ("Marta Hollyhock gives you 2 × Bread.").
-## Rejected actions only go to the debug console. If the reply cannot be used
+## Rejected actions only go to the debug console.
+##
+## Quests (docs/DESIGN.md, "Quests") come out of the talk: an accepted
+## offer_quest shows a quest card above the input, with the title, the
+## description, the objectives, the reward, and Accept and Decline. The
+## player may also agree in words: the NPC's accept_quest accepts it. Talking
+## to an NPC hands over what active quests have the player bring to it
+## (QuestLog.hand_over), when the conversation opens and after each turn,
+## and the NPC's complete_objective and complete_quest move quests on and
+## give the reward; each with a line in the transcript.
+##
+## If the reply cannot be used
 ## (provider error, timeout), the NPC's fallback line is shown and the
 ## message is put back in the input, so Enter tries again.
 ##
@@ -41,6 +52,10 @@ signal closed(npc: Npc)
 signal turn_finished(turn: NpcTurnResult)
 ## Emitted while a reply streams in, each time more of its speech is shown.
 signal speech_streamed(speech_so_far: String)
+## Emitted when the quest card shows [param quest], an offer.
+signal quest_card_shown(quest: Quest)
+## Emitted when the player answers the offer [param quest] on the card.
+signal quest_answered(quest: Quest, accepted: bool)
 ## Emitted when, after a conversation closed, [param npc]'s memory starts
 ## compacting in the background (see NpcMemory.compacted for the end).
 signal memory_compaction_started(npc: Npc)
@@ -76,6 +91,11 @@ var brain: NpcBrain
 var busy := false
 ## True once the NPC has ended the conversation.
 var ended := false
+## The player's quests (the village's QuestLog), or null where there are
+## none.
+var quest_log: QuestLog
+## The offer on the quest card, or null when the card is hidden.
+var offered_quest: Quest
 
 ## The transcript, one BBCode paragraph per line.
 var _lines: PackedStringArray = []
@@ -94,6 +114,11 @@ var _mouse_mode_before := Input.MOUSE_MODE_VISIBLE
 @onready var _thinking_label: Label = %ThinkingLabel
 @onready var _message_input: LineEdit = %MessageInput
 @onready var _hint: Label = %HintLabel
+@onready var _quest_card: Control = %QuestCard
+@onready var _quest_title: Label = %QuestTitle
+@onready var _quest_details: Label = %QuestDetails
+@onready var _accept_button: Button = %AcceptButton
+@onready var _decline_button: Button = %DeclineButton
 
 
 func _enter_tree() -> void:
@@ -107,6 +132,9 @@ func _ready() -> void:
 	_message_input.text_submitted.connect(func(text: String) -> void:
 		_message_input.clear()
 		send_message(text))
+	_quest_card.hide()
+	_accept_button.pressed.connect(accept_offer)
+	_decline_button.pressed.connect(decline_offer)
 
 
 ## Whether a conversation is open.
@@ -130,6 +158,9 @@ func open(the_npc: Npc, the_player: Player) -> bool:
 	brain = NpcBrain.new(npc.npc_id, _world(), _provider(), NpcActionRegistry.create_default(hooks, npc.memory),
 			npc.memory)
 	brain.inventory = npc.inventory
+	# Duck-typed, for the same reason: VillageWorldHooks names NpcSpawner.
+	quest_log = hooks.call("get_quest_log") as QuestLog if hooks != null and hooks.has_method("get_quest_log") \
+			else null
 
 	var the_clock := _clock()
 	if the_clock != null:
@@ -157,6 +188,8 @@ func open(the_npc: Npc, the_player: Player) -> bool:
 	_message_input.clear()
 	_panel.show()
 	_message_input.grab_focus()
+	_hand_over()
+	_show_offer()
 	opened.emit(npc)
 	return true
 
@@ -176,6 +209,8 @@ func close() -> void:
 	_session += 1
 	npc = null
 	busy = false
+	offered_quest = null
+	_quest_card.hide()
 	_panel.hide()
 	_message_input.release_focus()
 	if is_instance_valid(the_npc):
@@ -201,6 +236,7 @@ func send_message(text: String) -> void:
 	brain.timeout_sec = timeout_sec
 	busy = true
 	_message_input.editable = false
+	_update_card_buttons()
 	_thinking_label.text = "%s is thinking…" % npc.display_name()
 	_thinking_label.show()
 	_append("[b]You:[/b] %s" % _escape(text))
@@ -232,9 +268,23 @@ func send_message(text: String) -> void:
 			var item_name := _world().item_name(action.item_id)
 			_append("[i]%s gives you %s.[/i]" % [_escape(npc.display_name()),
 					_escape(item_name if count == 1 else "%d × %s" % [count, item_name])])
+		elif action.type == NpcActionRegistry.ACCEPT_QUEST:
+			_on_accepted(_accepted_from_npc())
+		elif action.type == NpcActionRegistry.COMPLETE_OBJECTIVE:
+			var quest: Quest = quest_log.get_quest(str(action.quest_id)) if quest_log != null else null
+			if quest != null:
+				_append("[i]Quest \"%s\": you have talked with %s.[/i]" % [_escape(quest.title),
+						_escape(npc.display_name())])
+		elif action.type == NpcActionRegistry.COMPLETE_QUEST:
+			var quest: Quest = quest_log.get_quest(str(action.quest_id)) if quest_log != null else null
+			if quest != null:
+				_append("[i]Quest complete: %s. %s gives you %s.[/i]" % [_escape(quest.title),
+						_escape(npc.display_name()), _escape(quest.reward_text())])
 	for entry in turn.rejected:
 		print("[Conversation] %s: rejected %s: %s"
 				% [npc.display_name(), JSON.stringify(entry.action), entry.reason])
+	_hand_over()
+	_show_offer()
 
 	if turn.fallback:
 		print("[Conversation] %s: no usable reply (%s)" % [npc.display_name(), turn.error])
@@ -252,6 +302,48 @@ func send_message(text: String) -> void:
 ## The transcript as plain text.
 func get_transcript_text() -> String:
 	return _transcript.get_parsed_text()
+
+
+## Whether the quest card shows.
+func is_quest_card_shown() -> bool:
+	return _quest_card.visible
+
+
+## The quest card's title and details, as shown.
+func get_quest_card_text() -> String:
+	return "%s\n%s" % [_quest_title.text, _quest_details.text]
+
+
+## Accepts the offer on the quest card (its Accept button). Returns whether
+## it was accepted: not while the NPC is thinking, nor when the QuestLog
+## refuses (the reason goes in the transcript).
+func accept_offer() -> bool:
+	if offered_quest == null or busy or quest_log == null:
+		return false
+	var quest := offered_quest
+	var why := quest_log.check_accept(quest.id)
+	if why != "":
+		_append("[i]You cannot take this on now: %s.[/i]" % _escape(why))
+		return false
+	_on_accepted(quest, quest_log.accept(quest.id))
+	brain.note("(I accept your quest \"%s\".)" % quest.title)
+	_hand_over()
+	quest_answered.emit(quest, true)
+	return true
+
+
+## Declines the offer on the quest card (its Decline button): the offer is
+## forgotten, and the NPC sees that the player said no.
+func decline_offer() -> bool:
+	if offered_quest == null or busy or quest_log == null:
+		return false
+	var quest := offered_quest
+	quest_log.decline(quest.id)
+	_append("[i]You decline the quest \"%s\".[/i]" % _escape(quest.title))
+	brain.note("(I decline your quest \"%s\".)" % quest.title)
+	_show_offer()
+	quest_answered.emit(quest, false)
+	return true
 
 
 func _input(event: InputEvent) -> void:
@@ -289,6 +381,68 @@ func _compact_memory(the_npc: Npc) -> void:
 		return
 	memory_compaction_started.emit(the_npc)
 	the_npc.memory.compact(_provider(), the_npc.sheet, timeout_sec)
+
+
+## The quest the NPC's accept_quest just accepted: its active quest.
+func _accepted_from_npc() -> Quest:
+	return quest_log.active_quest_from(npc.npc_id) if quest_log != null else null
+
+
+## Shows that [param quest] was accepted, and what the giver handed over
+## for it ([param given], from QuestLog.accept; when null, its deliver
+## objectives' items).
+func _on_accepted(quest: Quest, given: Variant = null) -> void:
+	if quest == null:
+		return
+	_append("[i]You take on the quest \"%s\".[/i]" % _escape(quest.title))
+	var handed: Array = []
+	if given is Array:
+		handed = given
+	else:
+		for objective in quest.objectives:
+			if objective.type == Quest.DELIVER:
+				handed.append({"item_name": _world().item_name(objective.item_id), "count": int(objective.count)})
+	for entry in handed:
+		var item_name: String = entry.item.display_name if entry.has("item") else entry.item_name
+		_append("[i]%s gives you %s.[/i]" % [_escape(npc.display_name()), _escape(_count_text(item_name, entry.count))])
+	_show_offer()
+
+
+## Hands over what active quests have the player bring to this NPC.
+func _hand_over() -> void:
+	if quest_log == null or not is_open():
+		return
+	for entry in quest_log.hand_over(npc.npc_id):
+		_append("[i]You hand %s %s (%s).[/i]" % [_escape(npc.display_name()),
+				_escape(_count_text(entry.item.display_name, entry.count)), _escape(entry.quest.title)])
+
+
+## Shows the quest card for the NPC's offer, or hides it when there is none.
+func _show_offer() -> void:
+	var quest: Quest = quest_log.pending_offer(npc.npc_id) if quest_log != null and is_open() else null
+	var was := offered_quest
+	offered_quest = quest
+	_quest_card.visible = quest != null
+	if quest == null:
+		return
+	_quest_title.text = "Quest: %s" % quest.title
+	var lines := PackedStringArray([quest.description])
+	for objective in quest.objectives:
+		lines.append("•  " + Quest.objective_text(objective, _world()))
+	lines.append("Reward: " + quest.reward_text())
+	_quest_details.text = "\n".join(lines)
+	_update_card_buttons()
+	if was != quest:
+		quest_card_shown.emit(quest)
+
+
+func _update_card_buttons() -> void:
+	_accept_button.disabled = busy
+	_decline_button.disabled = busy
+
+
+static func _count_text(item_name: String, count: int) -> String:
+	return item_name if count == 1 else "%d × %s" % [count, item_name]
 
 
 func _end_by_npc(session: int) -> void:

@@ -9,19 +9,35 @@ extends RefCounted
 ## [method apply]. Unknown types are rejected.
 ##
 ## [method create_default] registers the starting set: none, refuse,
-## end_conversation, remember, walk_to, give_item and offer_quest. The last
-## three ask an NpcWorldHooks whether the world allows them; where the hooks
-## cannot answer (the plain NpcWorldHooks, and offer_quest everywhere for
-## now), they are rejected as "not supported yet". end_conversation changes no game state: whoever runs the
+## end_conversation, remember, walk_to, give_item, and the quest actions
+## offer_quest, accept_quest, complete_objective and complete_quest. walk_to,
+## give_item and the quest actions ask an NpcWorldHooks whether the world
+## allows them; where the hooks cannot answer (the plain NpcWorldHooks),
+## they are rejected as "not supported yet". end_conversation changes no game state: whoever runs the
 ## conversation (the Conversation UI) ends it when the action is accepted.
-## remember adds a fact about the player to the NPC's NpcMemory.
+## remember adds a fact about the player to the NPC's NpcMemory;
+## complete_quest adds one too, through remember's checks.
+##
+## An action may register when it is available: the prompt lists only the
+## actions available to the NPC now (accept_quest only while it has an
+## offer waiting, and so on), which keeps the prompt short. An action that
+## is not listed is still validated as usual if the model sends it.
 
 ## The action an NPC uses to end a conversation.
 const END_CONVERSATION := "end_conversation"
 ## The action an NPC uses to keep a fact about the player.
 const REMEMBER := "remember"
 
-## type name -> {"description": String, "validate": Callable, "apply": Callable}
+## The quest actions.
+const OFFER_QUEST := "offer_quest"
+const ACCEPT_QUEST := "accept_quest"
+const COMPLETE_OBJECTIVE := "complete_objective"
+const COMPLETE_QUEST := "complete_quest"
+
+## The hooks the world actions are checked against (create_default's).
+var hooks: NpcWorldHooks
+
+## type name -> {"description": String, "validate": Callable, "apply": Callable, "available": Callable}
 var _types := {}
 
 
@@ -31,9 +47,12 @@ var _types := {}
 ## [param validate] is [code]func(action: Dictionary, npc: Dictionary) -> String[/code]
 ## returning "" to accept or the reason to reject.
 ## [param apply] is [code]func(action: Dictionary, npc: Dictionary) -> void[/code].
+## [param available], when valid, is [code]func(npc: Dictionary) -> bool[/code]:
+## whether to list the action in that NPC's prompt now.
 func register(type_name: String, description: String, validate_fn: Callable,
-		apply_fn: Callable) -> void:
-	_types[type_name] = {"description": description, "validate": validate_fn, "apply": apply_fn}
+		apply_fn: Callable, available_fn := Callable()) -> void:
+	_types[type_name] = {"description": description, "validate": validate_fn, "apply": apply_fn,
+			"available": available_fn}
 
 
 func has_type(type_name: String) -> bool:
@@ -44,11 +63,14 @@ func type_names() -> Array:
 	return _types.keys()
 
 
-## The registered actions as a bulleted list, for the NPC's system prompt.
-func describe_for_prompt() -> String:
+## The registered actions as a bulleted list, for [param npc]'s system
+## prompt: those available to it now (every one when [param npc] is empty).
+func describe_for_prompt(npc := {}) -> String:
 	var lines := PackedStringArray()
 	for type_name in _types:
-		lines.append("- " + str(_types[type_name].description))
+		var available: Callable = _types[type_name].available
+		if npc.is_empty() or not available.is_valid() or available.call(npc):
+			lines.append("- " + str(_types[type_name].description))
 	return "\n".join(lines)
 
 
@@ -78,6 +100,7 @@ static func create_default(hooks: NpcWorldHooks = null, memory: NpcMemory = null
 		hooks = NpcWorldHooks.new()
 	var noop := func(_action: Dictionary, _npc: Dictionary) -> void: pass
 	var r := NpcActionRegistry.new()
+	r.hooks = hooks
 
 	r.register("none", "{\"type\": \"none\"}: do nothing besides talking",
 			func(_action: Dictionary, _npc: Dictionary) -> String: return "",
@@ -97,12 +120,7 @@ static func create_default(hooks: NpcWorldHooks = null, memory: NpcMemory = null
 			+ "keep something about the player in mind for good (their name, a promise, a deed, a kindness or "
 			+ "a wrong), when it is worth remembering; at most %d characters" % NpcMemory.MAX_FACT_CHARS,
 			func(action: Dictionary, _npc: Dictionary) -> String:
-				if not action.has("fact"):
-					return "missing \"fact\""
-				var err := NpcMemory.fact_shape_error(action.fact)
-				if err != "":
-					return err
-				return memory.check_fact(action.fact) if memory != null else "memory is " + NpcWorldHooks.NOT_SUPPORTED + " here",
+				return remember_error(action, memory),
 			func(action: Dictionary, _npc: Dictionary) -> void:
 				memory.add_fact(action.fact))
 
@@ -124,16 +142,56 @@ static func create_default(hooks: NpcWorldHooks = null, memory: NpcMemory = null
 			func(action: Dictionary, npc: Dictionary) -> void:
 				hooks.apply_give_item(npc, action.item_id, item_count(action)))
 
-	r.register("offer_quest",
-			"{\"type\": \"offer_quest\", \"quest_id\": \"<quest id>\"} or "
-			+ "{\"type\": \"offer_quest\", \"description\": \"<the task, in a sentence>\"}: offer the player a quest",
+	var quest_available := func(type_name: String) -> Callable:
+		return func(npc: Dictionary) -> bool: return hooks.quest_action_available(npc, type_name)
+	r.register(OFFER_QUEST,
+			"{\"type\": \"%s\", \"title\": \"<a few words>\", \"description\": \"<the task, a sentence or two>\", " % OFFER_QUEST
+			+ "\"objectives\": [<1 to 3>], \"reward\": <reward>}: offer the player a task when it fits; they say yes or no. "
+			+ "Objectives: {\"type\": \"fetch\", \"item_id\": \"<item or material>\", \"count\": <1-10>} (they bring it to you), "
+			+ "{\"type\": \"deliver\", \"item_id\": \"<item you own; you hand it over>\", \"npc_id\": \"<first name>\"}, "
+			+ "{\"type\": \"visit\", \"place_id\": \"<place id>\"}, "
+			+ "{\"type\": \"talk\", \"npc_id\": \"<first name>\", \"topic\": \"<what about>\"}. "
+			+ "Reward: {\"item_id\": \"<item you own>\", \"count\": <n>}, or a thing you make: {\"crafted\": "
+			+ "{\"base_type\": \"<e.g. trinket, amulet, tool, food>\", \"name\": \"...\", \"description\": \"...\", "
+			+ "\"tint\": \"#rrggbb\", \"stats\": {\"<e.g. luck>\": <n>}}}, stats adding up to at most %d" % QuestLog.REWARD_BUDGET,
 			func(action: Dictionary, npc: Dictionary) -> String:
-				var err := quest_param_error(action)
-				return err if err != "" else hooks.check_offer_quest(npc,
-						str(action.get("quest_id", "")), str(action.get("description", ""))),
+				return hooks.check_offer_quest(npc, action),
 			func(action: Dictionary, npc: Dictionary) -> void:
-				hooks.apply_offer_quest(npc, str(action.get("quest_id", "")),
-						str(action.get("description", ""))))
+				hooks.apply_offer_quest(npc, action),
+			quest_available.call(OFFER_QUEST))
+
+	r.register(ACCEPT_QUEST,
+			"{\"type\": \"%s\", \"quest_id\": \"<id>\"}: the player agreed in words to the quest you offered" % ACCEPT_QUEST,
+			func(action: Dictionary, npc: Dictionary) -> String:
+				var err := optional_string_param_error(action, "quest_id")
+				return err if err != "" else hooks.check_accept_quest(npc, str(action.get("quest_id", ""))),
+			func(action: Dictionary, npc: Dictionary) -> void:
+				hooks.apply_accept_quest(npc, str(action.get("quest_id", ""))),
+			quest_available.call(ACCEPT_QUEST))
+
+	r.register(COMPLETE_OBJECTIVE,
+			"{\"type\": \"%s\", \"quest_id\": \"<id>\"}: the player has talked with you about " % COMPLETE_OBJECTIVE
+			+ "what another's quest sent them to you for",
+			func(action: Dictionary, npc: Dictionary) -> String:
+				var err := string_param_error(action, "quest_id")
+				return err if err != "" else hooks.check_complete_objective(npc, action.quest_id),
+			func(action: Dictionary, npc: Dictionary) -> void:
+				hooks.apply_complete_objective(npc, action.quest_id),
+			quest_available.call(COMPLETE_OBJECTIVE))
+
+	r.register(COMPLETE_QUEST,
+			"{\"type\": \"%s\", \"quest_id\": \"<id>\"}: the player did all your quest asked; " % COMPLETE_QUEST
+			+ "the game gives them the reward",
+			func(action: Dictionary, npc: Dictionary) -> String:
+				var err := string_param_error(action, "quest_id")
+				return err if err != "" else hooks.check_complete_quest(npc, action.quest_id),
+			func(action: Dictionary, npc: Dictionary) -> void:
+				var fact := hooks.turn_in_fact(npc, action.quest_id)
+				hooks.apply_complete_quest(npc, action.quest_id)
+				# The NPC keeps it in mind, through remember's checks.
+				if fact != "" and remember_error({"fact": fact}, memory) == "":
+					memory.add_fact(fact),
+			quest_available.call(COMPLETE_QUEST))
 	return r
 
 
@@ -165,13 +223,17 @@ static func item_count(action: Dictionary) -> int:
 	return int(action.get("count", 1))
 
 
-## "" when the action names a quest id or describes the quest (or both).
-static func quest_param_error(action: Dictionary) -> String:
-	if not action.has("quest_id") and not action.has("description"):
-		return "needs \"quest_id\" or \"description\""
-	for key in ["quest_id", "description"]:
-		if action.has(key):
-			var err := string_param_error(action, key)
-			if err != "":
-				return err
-	return ""
+## "" when the remember [param action]'s "fact" may go into [param memory],
+## otherwise why not.
+static func remember_error(action: Dictionary, memory: NpcMemory) -> String:
+	if not action.has("fact"):
+		return "missing \"fact\""
+	var err := NpcMemory.fact_shape_error(action.fact)
+	if err != "":
+		return err
+	return memory.check_fact(action.fact) if memory != null else "memory is " + NpcWorldHooks.NOT_SUPPORTED + " here"
+
+
+## "" when the optional action[key] is absent or a non-blank string.
+static func optional_string_param_error(action: Dictionary, key: String) -> String:
+	return string_param_error(action, key) if action.has(key) else ""

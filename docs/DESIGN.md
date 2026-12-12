@@ -126,23 +126,36 @@ validates the reply. The prompt is built from an NPC id and the
 places (the ids `walk_to` targets), its faction, its own sheet, and its
 relationships to the other NPCs and factions, what it carries now (its
 [inventory](#items), as item ids with their names, the ids `give_item`
-takes), and what it remembers of the player ([NPC memory](#npc-memory)),
-plus the recent conversation lines. The
+takes), what it remembers of the player ([NPC memory](#npc-memory)), and
+what it knows of the player's [quests](#quests) (its own offer or quest under
+way, with each objective's progress, and what other NPCs' quests send the
+player to it for), plus the recent conversation lines. The
 sheet's secrets are in the prompt, marked as guarded: the NPC does not reveal
 them readily, but a player who earns its trust or coaxes cleverly may draw
 them out.
 
-A system prompt must stay under 12,000 characters
-(`NpcPromptBuilder.CHAR_BUDGET`, about 3,000 tokens); a test holds every
-authored NPC to it, both with no memory and with its memory filled to every
-cap. The budget was 8,000 until the NPC memory came in (#13). Without memory, the
-prompts of the four Mossbrook NPCs are 7,200 to 7,600 characters (items, #14,
-added the item names to what an NPC owns and a line of lore, about 120
-characters), and the memory section is bounded by its caps to about 3,850, so
-a full prompt is at most about 11,400. 12,000 leaves room for the
-sheets to grow a little; the alternative, squeezing the memory into the old
-8,000 alongside the sheets, would have left about 600 characters for it,
-too little for a summary and a few facts.
+A system prompt must stay under 14,000 characters
+(`NpcPromptBuilder.CHAR_BUDGET`, about 3,500 tokens); a test holds every
+authored NPC to it with no memory, with its memory filled to every cap, and
+with its memory full and the busiest quest state on top (its own offer
+waiting or the player on its quest, with the longest title and three
+objectives, and every other NPC's quest sending the player to it). The
+budget was 8,000 until the NPC memory came in (#13), then 12,000. Without
+memory, the prompts of the four Mossbrook NPCs are 7,200 to 7,600 characters
+(items, #14, added the item names to what an NPC owns and a line of lore,
+about 120 characters), and the memory section is bounded by its caps to about
+3,850, so a full prompt was at most about 11,400. **Quests (#16) raised it to
+14,000**: the structured `offer_quest` format alone is about 770 characters,
+and the quest section is bounded to about 1,100 (titles cut at 60, topics at
+80, at most three lines about other NPCs' quests), which put the busiest
+prompt at about 13,400. To keep the usual prompt small, the prompt lists
+**only the actions available to the NPC now** (`accept_quest` only while it
+has an offer waiting, `complete_quest` only while the player is on its
+quest, `complete_objective` only while a quest sends the player to talk with
+it, `offer_quest` only while the player is not on one of its quests), so an
+NPC with no quest business sees about 8,300 characters without memory. The
+alternative, squeezing quests into 12,000, would have meant cutting the
+memory caps or the sheets, which the NPCs' character depends on.
 
 **Response schema** (passed to the provider as JSON Schema):
 
@@ -175,7 +188,10 @@ an apply function):
 | `remember`    | `fact` (string, 1–140 characters): a fact about the player to keep for good |
 | `walk_to`     | `target` (a named place id)                     |
 | `give_item`   | `item_id` (string), `count` (whole number ≥ 1, default 1) |
-| `offer_quest` | `quest_id` and/or `description` (string)        |
+| `offer_quest` | `title`, `description` (strings), `objectives` (1–3), `reward`: see [Quests](#quests) |
+| `accept_quest` | `quest_id` (optional): the player agreed in words to the NPC's offer |
+| `complete_objective` | `quest_id`: the player had the talk another NPC's quest sent them for |
+| `complete_quest` | `quest_id`: the player did all the NPC's quest asked; the reward is given |
 
 Validation first checks the params' shape, then asks `NpcWorldHooks` whether
 the world allows it (does this place exist, does the NPC own this item). In
@@ -187,10 +203,11 @@ NPC must carry at least `count` of the item and the player's pack must have
 room for them; otherwise the action is dropped with the reason ("Marta
 Hollyhock has no "ember_shard"", "… has only 4 "bread", not 50", "the
 player's pack is full"). An accepted `give_item` moves the items from the
-NPC's inventory into the player's at once (see [Items](#items)). The system
-behind `offer_quest` does not exist yet, so it is answered "not supported
-yet" and dropped, as are `walk_to` and `give_item` where there is no map (the
-plain `NpcWorldHooks`, which the debug chat uses). `end_conversation` changes no
+NPC's inventory into the player's at once (see [Items](#items)). The quest
+actions are checked and applied by the village's `QuestLog` (see
+[Quests](#quests)). Where there is no map (the plain `NpcWorldHooks`, which
+the debug chat uses), `walk_to`, `give_item` and the quest actions are
+answered "not supported yet" and dropped. `end_conversation` changes no
 game state: the conversation UI closes when it is accepted. `remember` adds
 a core fact to the NPC's memory; it is rejected when the fact is not a
 string, is blank or longer than 140 characters, is one the NPC holds
@@ -290,6 +307,12 @@ Claude CLI provider, with a spinner that keeps turning while a request runs.
   conversation is over, and a `give_item` puts the items in the player's
   pack at once, with a line in the transcript ("Elowen Thistlewood gives you
   Healing salve."). Rejected actions go to the debug console only.
+- **Quests**: an accepted `offer_quest` shows a **quest card** above the
+  input (title, description, objectives, reward) with **Accept** and
+  **Decline**; the buttons are disabled while the NPC is thinking. Opening a
+  conversation and every turn hand over what active quests have the player
+  bring to that NPC; `accept_quest`, `complete_objective` and
+  `complete_quest` each add a line to the transcript (see [Quests](#quests)).
 - **Session context**: one brain per open conversation, so each prompt's user
   message carries the last exchanges of this conversation
   (`NpcBrain.history`, 12 lines). Earlier conversations reach the NPC
@@ -373,8 +396,10 @@ scripts; SQLite as an extra native dependency. Saves never go into the repo
     each a whole item and a count), `recipes` (the player's
     [recipe book](#crafting)), `pickups` (the gathered material pickups, by
     node path, and the day each was gathered), `npcs` (each NPC's position,
-    facing, goal, the place a reached goal holds it at, and its inventory);
-    later quests;
+    facing, goal, the place a reached goal holds it at, and its inventory),
+    `quests` (the [quests](#quests), offered, active, completed and failed,
+    each whole with its objectives' progress and its reward, and the number
+    the next quest id takes);
   - `npc_memory/<npc id>.json`: one per NPC, its [memory](#npc-memory).
 
   Every file is pretty-printed (tabs, one key per line) so the owner can read
@@ -384,7 +409,8 @@ scripts; SQLite as an extra native dependency. Saves never go into the repo
   the game's systems: each one registers a section of `world.json`
   (`register_section(name, save, load)`) or a directory of the slot
   (`register_directory(name, save, load)`). The village registers the clock,
-  the player, the player's inventory, the recipe book and the pickups, its
+  the player, the player's inventory, the recipe book, the pickups and the
+  quests, its
   `NpcSpawner` the NPCs and their memories. A system that
   registers after a save was loaded (the village is built after Continue)
   gets its part at once.
@@ -606,6 +632,81 @@ crafted items as inputs to other crafts; more than one item from one craft.
 ![The recipe book, opened from the bench](images/crafting_recipe_book.jpg)
 ![The crafted charm and spear in the pack, each in its own tint](images/crafting_inventory.jpg)
 
+## Quests
+
+Quests come out of conversation, not a dialogue tree: an NPC proposes one
+with the `offer_quest` action, and the engine checks it and owns its state
+from then on ([AI proposes, engine disposes](#ai-proposes-engine-disposes)).
+Hand-scripted quests were rejected.
+
+**Model** (`Quest`, `scripts/quests/quest.gd`): an id (`<giver>_<n>`, e.g.
+`marta_1`), the giver (an NPC id), a title, a description, a state
+(`offered`, `active`, `completed` or `failed`), 1 to 3 objectives and a
+reward. Objective types:
+
+| Type      | Params                                      | Done when |
+|-----------|---------------------------------------------|-----------|
+| `fetch`   | `item_id` (a material or item), `count` (1–10), `npc_id` (default: the giver) | the player talks to that NPC carrying them: they are handed over. Its progress is how many the pack holds. |
+| `deliver` | `item_id` (an item the giver owns), `count`, `npc_id` (another NPC) | the giver hands it over on accepting; done when the player talks to that NPC carrying it |
+| `visit`   | `place_id`                                  | the player comes within 6 m of the place's marker |
+| `talk`    | `npc_id` (another NPC), `topic`             | that NPC, in a conversation, proposes a validated `complete_objective` |
+
+There is no combat objective: fighting is rare and undesigned (an
+[open question](#open-questions)).
+
+**Offering** (`QuestLog`, `scripts/quests/quest_log.gd`, one per village):
+`offer_quest` carries `title`, `description`, `objectives` and `reward`. The
+reward is items from the NPC's inventory (`{"item_id", "count"}`, up to 10),
+or an item it makes for the player (`{"crafted": {base_type, name,
+description, tint, stats}}`), held to a small power budget of **20** (a tier-1
+craft's cap) and tier 1 by the crafting rules (`CraftingRules.item_within_budget`;
+see [Crafting](#crafting)); its id is `quest_<quest id>`. The engine checks
+the proposal: every target must exist (item and material ids, NPC ids, place
+ids; a name such as "Glowcap", "Elowen" or "the forest edge" is accepted for
+its id), fetch counts are 1 to 10, a deliver must be something the giver owns
+and go to another NPC, a talk must be with another NPC, and the giver must own
+the reward and what it hands over. An invalid proposal is rejected with the
+reason ("objective 1: unknown item "dragon_egg"") and dropped; the NPC's
+line still plays. Each NPC has at most one quest under way: while the
+player is on one of its quests, it cannot offer another, and a new offer
+replaces one the player has not answered. The quest giver's prompt carries
+its quest seed (see [World data](#world-data)); any NPC may offer quests, held
+to the same checks.
+
+**Accepting**: the offer shows as a quest card in the
+[conversation](#conversation), with Accept and Decline. Agreeing in words
+counts too: the NPC's next turn may propose `accept_quest`, checked against
+its waiting offer. On accepting, the reward items are taken from the giver
+and **held by the quest** (so the giver cannot give them away meanwhile), and
+anything to deliver goes into the pack. Declining forgets the offer, and the
+NPC's next turn sees "(I decline your quest …)".
+
+**Progress** comes from game events: the pack changing (a fetch's progress),
+talking to an NPC (what is to be brought to it changes hands, with a line in
+the transcript), coming near a place (the village checks four times a second
+and shows "<quest>: you reached <place>."), and validated
+`complete_objective` actions.
+
+**Turning in** happens by talking to the giver. Its prompt shows the quest
+with each objective's progress and says when every objective is done, and
+`complete_quest` is rejected until they all are, and when the pack has no
+room for the reward. When it is accepted, the reward goes into the pack
+(exactly once: the quest is then `completed`), and the giver keeps a core
+fact in its [memory](#npc-memory) ("Did the task I set them, "<title>", and
+got their reward"), through `remember`'s checks. Nothing fails a quest yet;
+`QuestLog.fail` gives a held reward back to the giver for when something
+does.
+
+**Quest log** (`QuestLogScreen`, `scenes/ui/quest_log_screen.tscn`): J opens
+and closes it (Esc closes it too; it does not open during a conversation).
+It lists the active quests, then the completed and failed ones, each with its
+giver, description, objectives (done ones marked "(done)" in green, a fetch
+with "2/3 in your pack") and reward. Quests are saved as the `quests` section of `world.json` (see
+[Save files](#save-files)).
+
+![Marta offers a quest of her own making: the quest card](images/quests_card.jpg)
+![The quest log, part way through: the glowcaps are in the pack](images/quests_log.jpg)
+
 ## Player character
 
 - A **blank slate**, created by the player.
@@ -629,7 +730,7 @@ crafted items as inputs to other crafts; more than one item from one craft.
   up to about 35 cm are walked up without jumping, and ramps up to 45°.
 - **Default keys:** WASD or arrows to move, Shift to sprint, Space to jump, E to
   interact, I for the [inventory](#items), B for the
-  [recipe book](#crafting), Esc to release the cursor and a
+  [recipe book](#crafting), J for the [quest log](#quests), Esc to release the cursor and a
   click to capture it again, F5 to save. Every
   input is an action in the project's Input Map; nothing hard-codes a key. The
   movement keys are bound by physical position, so AZERTY gets ZQSD.
@@ -822,6 +923,18 @@ The first milestone is a vertical slice.
    - 3–4 NPCs the player can talk to in free text;
    - one NPC can give a simple quest;
    - one crafting bench with AI-judged crafting.
+
+**Status (2026-12-12, after #16): playable.** Every item above is done:
+
+- [x] CLI bridge proof: `scenes/debug/npc_chat_debug.tscn` (#5, #6).
+- [x] Walk around Mossbrook in third person (`scenes/world/village.tscn`).
+- [x] Four NPCs to talk to in free text, who remember the player across
+  saves ([Conversation](#conversation), [NPC memory](#npc-memory)).
+- [x] Marta, the quest giver, offers a quest of her own making, which can be
+  accepted, done, saved part way and turned in for a reward
+  ([Quests](#quests)).
+- [x] The crafting bench with AI-judged crafting and a recipe book
+  ([Crafting](#crafting)).
 
 ## Tech choices
 

@@ -7,7 +7,8 @@ extends RefCounted
 ## is asked here. Every check in this base class answers
 ## [constant NOT_SUPPORTED] and the action is dropped: it is what an NPC
 ## outside the world gets (the debug chat). The village's VillageWorldHooks
-## overrides the methods it can answer (walk_to, give_item).
+## overrides the methods it can answer (walk_to, give_item, and the quest
+## actions through its QuestLog).
 ##
 ## A check returns "" when the action is allowed, otherwise the reason it is
 ## not. An apply method is only called for an action whose check returned "".
@@ -25,10 +26,47 @@ func check_give_item(_npc: Dictionary, _item_id: String, _count: int) -> String:
 	return "inventories are " + NOT_SUPPORTED
 
 
-## Can [param npc] offer this quest? [param quest_id] or
-## [param description] (or both) is non-empty.
-func check_offer_quest(_npc: Dictionary, _quest_id: String, _description: String) -> String:
+## Can [param npc] offer the quest [param proposal] (the offer_quest
+## action: title, description, objectives, reward; see QuestLog)?
+func check_offer_quest(_npc: Dictionary, _proposal: Dictionary) -> String:
 	return "quests are " + NOT_SUPPORTED
+
+
+## Can [param npc] take the player's word for its offered quest
+## [param quest_id] ("": the one it offered)?
+func check_accept_quest(_npc: Dictionary, _quest_id: String) -> String:
+	return "quests are " + NOT_SUPPORTED
+
+
+## Can [param npc] say the player has had the talk with it that the quest
+## [param quest_id] asks for?
+func check_complete_objective(_npc: Dictionary, _quest_id: String) -> String:
+	return "quests are " + NOT_SUPPORTED
+
+
+## Can [param npc] take its quest [param quest_id] as done and give the
+## reward?
+func check_complete_quest(_npc: Dictionary, _quest_id: String) -> String:
+	return "quests are " + NOT_SUPPORTED
+
+
+## The fact [param npc] keeps about the player when its quest
+## [param quest_id] is turned in; "" for none.
+func turn_in_fact(_npc: Dictionary, _quest_id: String) -> String:
+	return ""
+
+
+## What [param npc] knows of the player's quests, for its prompt; "" for
+## nothing.
+func quest_prompt_text(_npc: Dictionary) -> String:
+	return ""
+
+
+## Whether the quest action [param type] is worth listing in [param npc]'s
+## prompt now (accept_quest only with an offer waiting, and so on). Here:
+## only offer_quest, as before there were quests.
+func quest_action_available(_npc: Dictionary, type: String) -> bool:
+	return type == "offer_quest"
 
 
 func apply_walk_to(_npc: Dictionary, _place_id: String) -> void:
@@ -39,5 +77,17 @@ func apply_give_item(_npc: Dictionary, _item_id: String, _count: int) -> void:
 	pass
 
 
-func apply_offer_quest(_npc: Dictionary, _quest_id: String, _description: String) -> void:
+func apply_offer_quest(_npc: Dictionary, _proposal: Dictionary) -> void:
+	pass
+
+
+func apply_accept_quest(_npc: Dictionary, _quest_id: String) -> void:
+	pass
+
+
+func apply_complete_objective(_npc: Dictionary, _quest_id: String) -> void:
+	pass
+
+
+func apply_complete_quest(_npc: Dictionary, _quest_id: String) -> void:
 	pass

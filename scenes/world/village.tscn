@@ -65,6 +65,7 @@
 [ext_resource type="PackedScene" path="res://scenes/items/material_pickup.tscn" id="63_material_pickup"]
 [ext_resource type="PackedScene" path="res://scenes/ui/crafting_panel.tscn" id="64_crafting_panel"]
 [ext_resource type="PackedScene" path="res://scenes/ui/recipe_book_screen.tscn" id="65_recipe_book_screen"]
+[ext_resource type="PackedScene" path="res://scenes/ui/quest_log_screen.tscn" id="66_quest_log_screen"]
 
 [sub_resource type="Curve3D" id="Curve3D_1"]
 _data = {
@@ -822,6 +823,9 @@ unique_name_in_owner = true
 unique_name_in_owner = true
 
 [node name="RecipeBookScreen" parent="." instance=ExtResource("65_recipe_book_screen")]
+unique_name_in_owner = true
+
+[node name="QuestLogScreen" parent="." instance=ExtResource("66_quest_log_screen")]
 unique_name_in_owner = true
 
 [node name="Npcs" type="Node3D" parent="."]
