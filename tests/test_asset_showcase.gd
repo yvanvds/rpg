@@ -1,0 +1,82 @@
+extends GutTest
+## End-to-end test of the asset showcase scene: every model under
+## res://assets/ is laid out under the shared environment, in view of the
+## camera, and the characters cycle through idle, walk and run.
+
+const SCENE := preload("res://scenes/debug/asset_showcase.tscn")
+const MODEL_EXTENSIONS: Array[String] = ["glb", "gltf"]
+
+var _scene: Node3D
+
+
+func before_each() -> void:
+	_scene = SCENE.instantiate()
+	_scene.cycle_sec = 0.2
+	add_child_autofree(_scene)
+	await wait_physics_frames(2)
+
+
+## Model files under res://assets/, found independently of the scene's own
+## discovery code.
+func _model_files_on_disk() -> PackedStringArray:
+	var paths := PackedStringArray()
+	for pack in DirAccess.get_directories_at("res://assets/"):
+		for file in DirAccess.get_files_at("res://assets/" + pack):
+			if file.get_extension() in MODEL_EXTENSIONS:
+				paths.append("res://assets/%s/%s" % [pack, file])
+	return paths
+
+
+func test_every_model_is_shown_once() -> void:
+	var shown := PackedStringArray()
+	for model in _scene.models:
+		shown.append(model.get_meta(&"source_path"))
+	var on_disk := _model_files_on_disk()
+	assert_gt(on_disk.size(), 0)
+	for path in on_disk:
+		assert_eq(shown.count(path), 1, "%s is shown once" % path)
+	assert_eq(shown.size(), on_disk.size(), "nothing else is shown")
+
+
+func test_models_sit_on_the_ground_without_overlapping() -> void:
+	var boxes: Array[AABB] = []
+	for model in _scene.models:
+		var box: AABB = model.transform * _scene._local_aabb(model)
+		assert_almost_eq(box.position.y, 0.0, 0.01, "%s stands on the ground" % model.name)
+		for other in boxes:
+			assert_false(box.grow(-0.01).intersects(other), "%s overlaps another model" % model.name)
+		boxes.append(box)
+
+
+func test_scene_uses_the_shared_environment() -> void:
+	var env: WorldEnvironment = _scene.get_node("WorldEnvironment")
+	assert_eq(env.scene_file_path, "res://scenes/env/world_environment.tscn")
+	assert_not_null(env.environment.sky, "the environment has a sky")
+	assert_true(env.environment.fog_enabled, "the environment has fog")
+	assert_not_null(env.get_node_or_null("Sun") as DirectionalLight3D, "the environment has a sun")
+
+
+func test_every_model_is_in_view() -> void:
+	var camera: Camera3D = _scene.get_node("%Camera3D")
+	assert_true(camera.current)
+	for model in _scene.models:
+		var box: AABB = model.global_transform * _scene._local_aabb(model)
+		assert_true(camera.is_position_in_frustum(box.get_center()), "%s is in view" % model.name)
+
+
+func test_characters_cycle_through_idle_walk_and_run() -> void:
+	var players: Array[AnimationPlayer] = _scene.character_players
+	assert_eq(players.size(), CharacterAnimations.CHARACTER_SCENES.size(), "every character animates")
+	var expected := {}
+	for game_name in [&"idle", &"walk", &"run"]:
+		expected[String(CharacterAnimations.clip(game_name))] = true
+	var seen: Array[Dictionary] = []
+	for player in players:
+		seen.append({})
+	for step in 4:
+		for i in players.size():
+			assert_true(players[i].is_playing(), "%s is playing" % players[i].get_parent().name)
+			seen[i][players[i].current_animation] = true
+		await wait_seconds(_scene.cycle_sec + 0.05)
+	for i in players.size():
+		assert_eq_deep(seen[i], expected)

@@ -232,6 +232,41 @@ Crafting is **AI-judged**.
 - **Blender**, scripted and run headless via Python, may be used to recolour
   assets, kitbash (e.g. add steampunk parts to fantasy buildings), or model
   simple props.
+- **Starter set**: KayKit Adventurers (characters), KayKit Medieval Hexagon
+  (buildings, fences, props, trees, rocks) and Kenney Survival Kit (workbench,
+  anvil, tools, grass), under `assets/<pack>/` and listed in
+  [`CREDITS.md`](../CREDITS.md). Player and NPCs share the KayKit rig: one
+  skeleton with separate head, body, arm and leg meshes, which leaves room for
+  races as proportions plus swappable heads. Game code names animations
+  through `CharacterAnimations` (`scripts/characters/`), never by clip name.
+- **Scale**: 1 unit = 1 m. Characters are used as imported (about 2.3 m to the
+  top of the oversized head). Packs are brought to that scale in their
+  `.import` files (`nodes/root_scale`): KayKit Medieval Hexagon ×5, Kenney ×4,
+  so scenes place models at scale 1.
+
+### Palette and lighting
+
+The shared look lives in
+[`scenes/env/world_environment.tscn`](../scenes/env/world_environment.tscn);
+every outdoor scene instances it rather than setting up its own light.
+
+- **Sky**: procedural, mid blue at the top fading to a pale blue-grey horizon.
+  Ambient light comes mostly from the sky, so shadows read cool.
+- **Sun**: one warm (slightly yellow) directional light, about 50° up, with
+  soft shadows, shining from +X/+Z towards -X/-Z.
+- **Grading**: filmic tonemapping, contrast up 5%, saturation down 5%, and
+  light blue-grey distance fog. This mutes the packs' different base colours
+  towards one another.
+- **Palette**: wood browns, stone greys, blue roofs, and teal-leaning greens
+  for foliage (both KayKit and Kenney greens lean teal; Kenney's are lighter).
+  If a pack clashes, recolour its palette texture rather than adding
+  per-scene lighting tweaks.
+- No toon or outline shader for now.
+
+[`scenes/debug/asset_showcase.tscn`](../scenes/debug/asset_showcase.tscn) lays
+out every imported model under this environment:
+
+![Asset showcase](images/asset_showcase.jpg)
 
 ## World
 
