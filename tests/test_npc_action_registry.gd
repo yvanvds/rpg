@@ -30,7 +30,7 @@ const NPC := {"name": "Fizzwick"}
 
 func test_default_registry_has_the_starting_actions() -> void:
 	var r := NpcActionRegistry.create_default()
-	for t in ["none", "refuse", "walk_to", "give_item", "offer_quest"]:
+	for t in ["none", "refuse", "end_conversation", "walk_to", "give_item", "offer_quest"]:
 		assert_true(r.has_type(t), t)
 	var docs := r.describe_for_prompt()
 	assert_string_contains(docs, "\"type\": \"walk_to\", \"target\"")
@@ -41,6 +41,14 @@ func test_none_and_refuse_are_accepted() -> void:
 	var r := NpcActionRegistry.create_default()
 	assert_eq(r.validate({"type": "none"}, NPC), "")
 	assert_eq(r.validate({"type": "refuse", "reason": "Too busy."}, NPC), "")
+
+
+func test_end_conversation_is_accepted_and_described() -> void:
+	var r := NpcActionRegistry.create_default()
+	assert_eq(NpcActionRegistry.END_CONVERSATION, "end_conversation")
+	assert_eq(r.validate({"type": "end_conversation"}, NPC), "")
+	r.apply({"type": "end_conversation"}, NPC)  # Changes nothing; must not fail.
+	assert_string_contains(r.describe_for_prompt(), "{\"type\": \"end_conversation\"}: end the conversation")
 
 
 func test_unknown_type_is_rejected() -> void:

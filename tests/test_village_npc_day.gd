@@ -3,8 +3,9 @@ extends GutTest
 ## fast. The NPCs go where their schedules say as the hours pass (nobody sets
 ## the time); then the player, steered with the move and sprint actions,
 ## catches up with Marta as she walks home to the tavern for the evening,
-## sees the talk prompt, and presses the interact action: she stops and faces
-## the player, and walks on once the player leaves.
+## sees the talk prompt, and presses the interact action: the conversation
+## opens, and she stops and faces the player. The player closes it with Esc
+## and walks off, and she walks on.
 ##
 ## The GameClock autoload runs at one in-game day per minute and a half, and
 ## the game at twice its speed (Engine.time_scale).
@@ -117,6 +118,8 @@ func test_npcs_follow_the_clock_and_stop_to_talk() -> void:
 
 	await _send_action(&"interact")
 	assert_true(marta.is_talking(), "the interact action started a talk")
+	assert_true(_village.conversation.is_open(), "and opened the conversation")
+	assert_eq(_village.conversation.npc, marta)
 	await wait_physics_frames(30)
 	var stopped_at := marta.global_position
 	await wait_physics_frames(90)
@@ -124,12 +127,14 @@ func test_npcs_follow_the_clock_and_stop_to_talk() -> void:
 	var to_player := _flat(_player.global_position - marta.global_position).normalized()
 	assert_gt(marta.get_facing().dot(to_player), 0.95, "she faces the player")
 
-	# The player walks off; she goes on to the tavern.
+	# The player leaves the conversation and walks off; she goes on to the tavern.
+	await _send_action(&"ui_cancel")
+	assert_false(_village.conversation.is_open(), "Esc closed the conversation")
+	assert_false(marta.is_talking(), "closing the conversation ends the talk")
 	_player.look_toward(to_player)
 	Input.action_press(&"move_forward")
-	await wait_until(func() -> bool: return not marta.is_talking(), 10.0, "the talk ends")
+	await wait_physics_frames(30)
 	Input.action_release(&"move_forward")
-	assert_false(marta.is_talking(), "walking away ends the talk")
 	assert_true(await wait_until(func() -> bool: return _at_place(marta, "tavern"), 30.0, "Marta reaches the tavern"),
 			"she walks on to the tavern")
 	gut.p("Marta reached the tavern at %s." % _clock.format_time())

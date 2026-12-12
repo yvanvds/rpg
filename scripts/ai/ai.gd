@@ -26,8 +26,8 @@ func _ready() -> void:
 
 ## Sends a request to the active provider. See AiProvider.request.
 func request(system_prompt: String, user_message: String, tier := AiProvider.TIER_FAST,
-		schema := {}, timeout_sec := 0.0) -> AiResult:
-	return await provider.request(system_prompt, user_message, tier, schema, timeout_sec)
+		schema := {}, timeout_sec := 0.0, on_partial := Callable()) -> AiResult:
+	return await provider.request(system_prompt, user_message, tier, schema, timeout_sec, on_partial)
 
 
 ## Replaces the active provider (for example with a FakeAiProvider in tests).

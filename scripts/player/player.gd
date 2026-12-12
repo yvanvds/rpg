@@ -64,6 +64,9 @@ var camera_pitch := deg_to_rad(-15.0)
 var current_interactable: Interactable = null
 ## The game animation (CharacterAnimations name) playing now.
 var current_animation := &""
+## False while something else has the controls (a conversation): the player
+## stands still, ignores its actions and offers no interactable.
+var controls_enabled := true
 
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var _jump_requested := false
@@ -93,6 +96,8 @@ func _exit_tree() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if not controls_enabled:
+		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		rotate_camera(event.relative)
 	elif event.is_action_pressed(&"interact"):
@@ -113,9 +118,11 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	var input := Input.get_vector(&"move_left", &"move_right", &"move_forward", &"move_back")
+	var input := Vector2.ZERO
+	if controls_enabled:
+		input = Input.get_vector(&"move_left", &"move_right", &"move_forward", &"move_back")
 	var direction := PlayerMovement.camera_relative_direction(input, camera_yaw)
-	var speed := sprint_speed if Input.is_action_pressed(&"sprint") else walk_speed
+	var speed := sprint_speed if controls_enabled and Input.is_action_pressed(&"sprint") else walk_speed
 	var on_floor := is_on_floor()
 
 	var horizontal := Vector2(velocity.x, velocity.z).move_toward(
@@ -142,6 +149,14 @@ func _physics_process(delta: float) -> void:
 	if _message_time_left > 0.0:
 		_message_time_left -= delta
 		_message.visible = _message_time_left > 0.0
+
+
+## Gives the controls to the player ([param enabled] true) or takes them
+## away (false: see [member controls_enabled]).
+func set_controls_enabled(enabled: bool) -> void:
+	controls_enabled = enabled
+	_jump_requested = false
+	_update_interactable()
 
 
 ## Turns the camera by a mouse motion of [param relative] pixels.
@@ -283,9 +298,11 @@ func _play(animation: StringName) -> void:
 
 
 func _update_interactable() -> void:
-	var candidates := get_tree().get_nodes_in_group(Interactable.GROUP)
-	var nearest := Interactable.pick(global_position, get_facing(), candidates,
-			interact_range, deg_to_rad(interact_max_angle_deg))
+	var nearest: Interactable = null
+	if controls_enabled and is_inside_tree():
+		var candidates := get_tree().get_nodes_in_group(Interactable.GROUP)
+		nearest = Interactable.pick(global_position, get_facing(), candidates,
+				interact_range, deg_to_rad(interact_max_angle_deg))
 	if nearest != current_interactable:
 		current_interactable = nearest
 		interactable_changed.emit(nearest)

@@ -132,3 +132,24 @@ func test_freeing_the_provider_ends_pending_requests() -> void:
 	for b in boxes:
 		assert_not_null(b.result)
 		assert_string_contains(b.result.error, "shut down")
+
+
+func test_streamed_reply_is_revealed_through_on_partial() -> void:
+	_provider.replies = [{"text": "Well met, traveller of the long road.", "delay_sec": 0.4, "stream": true}]
+	var partials: Array[String] = []
+	var result: AiResult = await _provider.request("s", "m", AiProvider.TIER_FAST, {}, 0.0,
+			func(text: String) -> void: partials.append(text))
+	assert_true(result.ok, str(result))
+	assert_gt(partials.size(), 3, "revealed a little at a time")
+	for i in range(1, partials.size()):
+		assert_true(partials[i].begins_with(partials[i - 1]) and partials[i].length() > partials[i - 1].length())
+	assert_eq(partials[-1], result.text, "the whole text by the end")
+
+
+func test_reply_is_not_streamed_unless_asked() -> void:
+	_provider.replies = [{"text": "Hello there.", "delay_sec": 0.2}]
+	var partials: Array[String] = []
+	var result: AiResult = await _provider.request("s", "m", AiProvider.TIER_FAST, {}, 0.0,
+			func(text: String) -> void: partials.append(text))
+	assert_true(result.ok)
+	assert_eq(partials, [] as Array[String])

@@ -69,11 +69,24 @@ func _init(id: String, world_data: NpcPromptBuilder.WorldDataScript, ai_provider
 
 ## Runs one turn: the player says [param player_message], the NPC answers.
 ## Must be awaited.
-func take_turn(player_message: String) -> NpcTurnResult:
+##
+## [param on_speech], when valid, is called as
+## [code]func(speech_so_far: String)[/code] while the reply streams in, if the
+## provider streams (see AiProvider.request). It is only a preview: the
+## returned turn's speech is the one to keep (it may be a fallback line).
+func take_turn(player_message: String, on_speech := Callable()) -> NpcTurnResult:
 	var system_prompt := NpcPromptBuilder.build_system_prompt(npc_id, world, registry.describe_for_prompt())
 	var user_message := NpcPromptBuilder.build_user_message(npc, player_message, history)
+	var on_partial := Callable()
+	if on_speech.is_valid():
+		var shown := [""]
+		on_partial = func(json_so_far: String) -> void:
+			var speech := partial_speech(json_so_far)
+			if speech != shown[0]:
+				shown[0] = speech
+				on_speech.call(speech)
 	var result: AiResult = await provider.request(system_prompt, user_message,
-			AiProvider.TIER_SMART, RESPONSE_SCHEMA, timeout_sec)
+			AiProvider.TIER_SMART, RESPONSE_SCHEMA, timeout_sec, on_partial)
 	var turn := resolve(result)
 	_remember("player", player_message)
 	if not turn.fallback:
@@ -108,6 +121,51 @@ func resolve(result: AiResult) -> NpcTurnResult:
 		registry.apply(action, npc)
 		turn.accepted.append(action)
 	return turn
+
+
+## The "speech" string so far in [param json_so_far], the start of a reply
+## that is still streaming in: everything decoded after
+## [code]"speech": "[/code] up to its closing quote or the end of the text
+## (an escape sequence cut off at the end is left out). "" when the speech
+## has not started yet. Leading spaces are dropped. Pure.
+static func partial_speech(json_so_far: String) -> String:
+	var re := RegEx.create_from_string("\"speech\"\\s*:\\s*\"")
+	var found := re.search(json_so_far)
+	if found == null:
+		return ""
+	var out := ""
+	var i := found.get_end()
+	var n := json_so_far.length()
+	while i < n:
+		var c := json_so_far[i]
+		if c == "\"":
+			break
+		if c != "\\":
+			out += c
+			i += 1
+			continue
+		if i + 1 >= n:
+			break  # The escape is cut off.
+		var e := json_so_far[i + 1]
+		match e:
+			"n":
+				out += "\n"
+			"t":
+				out += "\t"
+			"r":
+				pass
+			"b", "f":
+				pass
+			"u":
+				if i + 6 > n:
+					break
+				out += char(json_so_far.substr(i + 2, 4).hex_to_int())
+				i += 6
+				continue
+			_:
+				out += e  # \" \\ \/
+		i += 2
+	return out.strip_edges(true, false)
 
 
 ## The line shown when the NPC's reply could not be used.

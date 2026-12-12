@@ -1,0 +1,317 @@
+extends GutTest
+## End-to-end: talking to an NPC in the village (scenes/world/village.tscn)
+## through the Conversation UI (scenes/ui/conversation.tscn), with a
+## FakeAiProvider. The interact action opens the conversation; Enter sends a
+## message and the scripted reply shows in the transcript; an accepted
+## walk_to moves the NPC once the conversation is closed; a provider timeout
+## gives the fallback line and leaves the UI usable; the game clock is paused
+## while the conversation is open; streamed speech shows before the turn is
+## done; the NPC can end the conversation.
+##
+## The GameClock autoload is held at 08:00 (Marta is at the tavern). Runs at
+## twice the game speed (Engine.time_scale), to keep the walks short.
+
+const SCENE := preload("res://scenes/world/village.tscn")
+const TIME_SCALE := 2.0
+const ARRIVAL_RADIUS := 3.0
+## Real seconds to allow for a walk or a turn.
+const TIMEOUT := 30.0
+
+var _village: Village
+var _spawner: NpcSpawner
+var _player: Player
+var _conversation: Conversation
+var _fake: FakeAiProvider
+var _marta: Npc
+var _clock: Node
+var _saved_clock := {}
+
+
+func before_all() -> void:
+	_clock = get_tree().root.get_node("GameClock")
+	_saved_clock = {"paused": _clock.paused, "hour": _clock.hour}
+	_clock.paused = true
+	_clock.set_time(8.0)
+	_village = SCENE.instantiate()
+	_player = _village.get_node("%Player")
+	_player.capture_mouse = false
+	add_child(_village)
+	_spawner = _village.get_node("Npcs")
+	_conversation = _village.conversation
+	_fake = FakeAiProvider.new()
+	add_child(_fake)
+	_conversation.provider = _fake
+	_marta = _spawner.get_npc("marta")
+	if not _village.is_navigation_ready():
+		await wait_for_signal(_village.navigation_ready, 30.0, "navigation mesh baked")
+	Engine.time_scale = TIME_SCALE
+	await wait_until(func() -> bool: return _marta.state == Npc.State.AT_PLACE, TIMEOUT, "Marta at the tavern")
+
+
+func after_all() -> void:
+	Engine.time_scale = 1.0
+	_conversation.close()
+	_clock.set_time(_saved_clock.hour)
+	_clock.paused = _saved_clock.paused
+	_village.free()
+	_fake.free()
+
+
+func before_each() -> void:
+	_conversation.close()
+	_conversation.timeout_sec = 0.0
+	_fake.replies.clear()
+	_clock.paused = true
+
+
+func _flat(v: Vector3) -> Vector3:
+	return Vector3(v.x, 0.0, v.z)
+
+
+## Puts the player 1.5 m in front of [param npc], facing it.
+func _stand_before(npc: Npc) -> void:
+	var offset := Vector3(0.0, 0.0, 1.5)
+	_player.global_position = npc.global_position + offset + Vector3.UP * 0.5
+	_player.velocity = Vector3.ZERO
+	_player.look_toward(-offset.normalized())
+	await wait_physics_frames(3)
+
+
+func _open_with(npc: Npc) -> void:
+	await _stand_before(npc)
+	assert_true(_conversation.open(npc, _player), "the conversation opens")
+
+
+func _send_action(action: StringName) -> void:
+	var event := InputEventAction.new()
+	event.action = action
+	event.pressed = true
+	Input.parse_input_event(event)
+	await wait_process_frames(2)
+	event = InputEventAction.new()
+	event.action = action
+	event.pressed = false
+	Input.parse_input_event(event)
+	await wait_process_frames(1)
+
+
+## Types [param text] into the message input and presses Enter.
+func _say(text: String) -> void:
+	var input: LineEdit = _conversation.get_node("%MessageInput")
+	assert_true(input.has_focus(), "the input has the focus")
+	input.text = text
+	var enter := InputEventKey.new()
+	enter.keycode = KEY_ENTER
+	enter.physical_keycode = KEY_ENTER
+	enter.pressed = true
+	Input.parse_input_event(enter)
+	await wait_process_frames(1)
+	enter = enter.duplicate()
+	enter.pressed = false
+	Input.parse_input_event(enter)
+	await wait_process_frames(1)
+
+
+func _reply(speech: String, mood := "neutral", actions := [], delay_sec := 0.3, stream := false) -> void:
+	_fake.replies.append({
+		"text": JSON.stringify({"speech": speech, "mood": mood, "actions": actions}),
+		"delay_sec": delay_sec,
+		"stream": stream,
+	})
+
+
+func _wait_turn() -> NpcTurnResult:
+	watch_signals(_conversation)
+	await wait_for_signal(_conversation.turn_finished, TIMEOUT, "the NPC answers")
+	return get_signal_parameters(_conversation, "turn_finished")[0]
+
+
+func test_the_interact_action_opens_the_conversation_and_esc_closes_it() -> void:
+	await _stand_before(_marta)
+	assert_eq(_player.current_interactable, _marta.interactable, "Marta is offered")
+	var panel: Control = _conversation.get_node("%Panel")
+	assert_false(panel.visible, "no conversation yet")
+
+	await _send_action(&"interact")
+	assert_true(_conversation.is_open(), "the interact action opened the conversation")
+	assert_eq(_conversation.npc, _marta)
+	assert_true(panel.visible, "the panel shows")
+	assert_eq(_conversation.get_node("%NameLabel").text, "Marta Hollyhock")
+	assert_eq(_conversation.get_node("%MoodLabel").text, "Mood: neutral")
+	assert_string_contains(_conversation.get_transcript_text(), "You approach Marta Hollyhock.")
+	assert_true(_marta.is_talking(), "she stops to talk")
+	assert_false(_player.controls_enabled, "the player's controls are taken")
+	assert_null(_player.current_interactable, "no interact prompt while talking")
+	assert_false(_player.get_node("%InteractPrompt").visible)
+	assert_true(_conversation.get_node("%MessageInput").has_focus(), "the input has the focus")
+	if DisplayServer.get_name() != "headless":
+		assert_eq(Input.mouse_mode, Input.MOUSE_MODE_VISIBLE, "the mouse is freed")
+
+	# Typing does not move the player.
+	var at := _player.global_position
+	Input.action_press(&"move_forward")
+	await wait_physics_frames(20)
+	Input.action_release(&"move_forward")
+	assert_lt(_flat(_player.global_position - at).length(), 0.05, "the player stands still")
+
+	await _send_action(&"ui_cancel")
+	assert_false(_conversation.is_open(), "Esc closed it")
+	assert_false(panel.visible)
+	assert_false(_marta.is_talking(), "she goes back to her day")
+	assert_true(_player.controls_enabled, "the player has the controls back")
+	await wait_physics_frames(3)
+	assert_eq(_player.current_interactable, _marta.interactable, "she is offered again")
+
+
+func test_a_message_gets_the_scripted_reply_and_walk_to_happens_after_closing() -> void:
+	await _open_with(_marta)
+	var thinking: Label = _conversation.get_node("%ThinkingLabel")
+	var input: LineEdit = _conversation.get_node("%MessageInput")
+	_reply("To the well? Aye, I was going that way. Off you go, I'll follow.", "happy", [
+		{"type": "walk_to", "target": "well"},
+		{"type": "give_item", "item_id": "ale", "count": 1},
+	], 0.5)
+
+	await _say("Could you meet me at the well?")
+	assert_true(_conversation.busy, "the turn is running")
+	assert_true(thinking.visible, "the thinking indicator shows")
+	assert_eq(thinking.text, "Marta Hollyhock is thinking…")
+	assert_false(input.editable, "no second message while she thinks")
+	assert_eq(input.text, "", "the input is cleared")
+	var turn := await _wait_turn()
+
+	assert_false(turn.fallback, turn.error)
+	assert_false(thinking.visible)
+	var transcript := _conversation.get_transcript_text()
+	assert_string_contains(transcript, "You: Could you meet me at the well?")
+	assert_string_contains(transcript, "Marta Hollyhock: To the well? Aye, I was going that way.")
+	assert_eq(_conversation.get_node("%MoodLabel").text, "Mood: happy")
+	assert_eq(_marta.current_animation, &"talk", "she gestures as she speaks")
+	assert_false(transcript.contains("give_item"), "rejected actions are not shown to the player")
+	assert_false(transcript.contains("not supported"), "rejected actions are not shown to the player")
+	assert_eq(turn.rejected.size(), 1, "give_item was rejected")
+	assert_true(input.editable, "the player can answer")
+	assert_eq(_fake.received[-1].tier, AiProvider.TIER_SMART, "dialogue uses the smart tier")
+
+	assert_eq(_marta.goal, {"type": "walk_to", "place": "well"}, "walk_to was accepted")
+	var stood_at := _marta.global_position
+	await wait_physics_frames(60)
+	assert_lt(_flat(_marta.global_position - stood_at).length(), 0.05,
+			"she waits for the conversation to end")
+
+	await _send_action(&"ui_cancel")
+	assert_true(await wait_until(func() -> bool:
+		return _marta.current_place == "well" and _marta.state == Npc.State.AT_PLACE \
+				and _flat(_marta.global_position - _village.get_place_position("well")).length() < ARRIVAL_RADIUS,
+		TIMEOUT, "Marta walks to the well"), "after the conversation she walked to the well")
+
+
+func test_a_timeout_gives_the_fallback_line_and_the_ui_stays_usable() -> void:
+	await _open_with(_marta)
+	_conversation.timeout_sec = 0.3
+	_fake.replies.append({"text": "{}", "delay_sec": 10.0})
+	var input: LineEdit = _conversation.get_node("%MessageInput")
+
+	await _say("Are you there?")
+	var turn := await _wait_turn()
+	assert_true(turn.fallback)
+	assert_string_contains(turn.error, "timed out")
+	assert_string_contains(_conversation.get_transcript_text(), "Marta Hollyhock seems lost in thought.")
+	assert_false(_conversation.busy)
+	assert_true(input.editable, "the input is usable again")
+	assert_eq(input.text, "Are you there?", "the message is back in the input, to retry")
+	assert_true(input.has_focus())
+
+	# Enter retries.
+	_reply("Sorry, love, miles away. What was that?", "neutral", [], 0.05)
+	await _say(input.text)
+	turn = await _wait_turn()
+	assert_false(turn.fallback, turn.error)
+	assert_string_contains(_conversation.get_transcript_text(), "Marta Hollyhock: Sorry, love, miles away.")
+
+
+func test_the_clock_is_paused_while_the_conversation_is_open() -> void:
+	_clock.paused = false
+	await _open_with(_marta)
+	var before: float = _clock.hour
+	assert_true(_clock.paused, "opening pauses the clock")
+	await wait_seconds(1.0)
+	assert_eq(_clock.hour, before, "no time passes while talking")
+	_conversation.close()
+	assert_false(_clock.paused, "closing restores it")
+	await wait_seconds(0.5)
+	assert_gt(_clock.hour, before, "time moves on again")
+
+	# A clock that was paused already stays paused.
+	_clock.paused = true
+	await _open_with(_marta)
+	_conversation.close()
+	assert_true(_clock.paused)
+	_clock.set_time(8.0)
+
+
+func test_streamed_speech_shows_before_the_turn_is_done() -> void:
+	await _open_with(_marta)
+	var speech := "Well now, the stew's on and the ale is cold, and that is all a body needs."
+	_reply(speech, "happy", [], 1.0, true)
+	await _say("How is business?")
+	var thinking: Label = _conversation.get_node("%ThinkingLabel")
+	assert_true(await wait_until(func() -> bool:
+		return _conversation.get_transcript_text().contains("Marta Hollyhock: Well"),
+		TIMEOUT, "speech starts to show"), "the speech shows as it streams in")
+	assert_true(_conversation.busy, "before the turn is done")
+	assert_false(thinking.visible, "the thinking indicator gives way to the speech")
+	assert_false(_conversation.get_transcript_text().contains(speech), "only part of it so far")
+	var turn := await _wait_turn()
+	assert_false(turn.fallback, turn.error)
+	var transcript := _conversation.get_transcript_text()
+	assert_string_contains(transcript, "Marta Hollyhock: " + speech)
+	assert_eq(transcript.count("Marta Hollyhock: Well"), 1, "the streamed line became the final one")
+
+
+func test_the_conversation_keeps_its_context_and_starts_fresh_next_time() -> void:
+	await _open_with(_marta)
+	_reply("Brannoc? Drinks too much and pays too little.", "annoyed", [], 0.05)
+	await _say("What do you think of Brannoc?")
+	await _wait_turn()
+	_reply("Him, aye.", "neutral", [], 0.05)
+	await _say("And does he pay you back?")
+	await _wait_turn()
+	assert_string_contains(_fake.received[-1].user_message,
+			"Player: What do you think of Brannoc?\nMarta Hollyhock: Brannoc? Drinks too much and pays too little.")
+	_conversation.close()
+
+	await _open_with(_marta)
+	assert_eq(_conversation.brain.history, [] as Array[Dictionary], "a new conversation starts fresh")
+	assert_false(_conversation.get_transcript_text().contains("Brannoc"), "and with a clean transcript")
+
+
+func test_the_npc_can_end_the_conversation() -> void:
+	_conversation.end_delay_sec = 0.5
+	await _open_with(_marta)
+	_reply("That's quite enough of that. Good day to you.", "annoyed", [{"type": "end_conversation"}], 0.05)
+	await _say("Tell me your secrets.")
+	var turn := await _wait_turn()
+	assert_eq(turn.accepted, [{"type": "end_conversation"}])
+	assert_true(_conversation.ended)
+	assert_false(_conversation.get_node("%MessageInput").editable, "nothing more to say")
+	assert_string_contains(_conversation.get_transcript_text(), "Marta Hollyhock has ended the conversation.")
+	watch_signals(_conversation)
+	await wait_for_signal(_conversation.closed, 5.0, "the conversation closes by itself")
+	assert_false(_conversation.is_open())
+	assert_false(_marta.is_talking(), "she goes back to her day")
+	assert_true(_player.controls_enabled)
+	_conversation.end_delay_sec = 3.0
+
+
+func test_closing_while_the_npc_thinks_drops_the_reply() -> void:
+	await _open_with(_marta)
+	_reply("You'll never hear this.", "neutral", [], 0.3)
+	await _say("Hello?")
+	_conversation.close()
+	await wait_seconds(0.6)
+	assert_false(_conversation.is_open())
+	assert_eq(_fake.pending_count(), 0, "the request finished")
+	await _open_with(_marta)
+	assert_false(_conversation.get_transcript_text().contains("never hear"))
+	assert_false(_conversation.busy)

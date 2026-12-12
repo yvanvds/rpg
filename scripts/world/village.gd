@@ -9,6 +9,9 @@ extends Node3D
 ## sibling regions (or scenes instanced as siblings), and the place and spawn
 ## lookups here search them all.
 ##
+## The village also holds the Conversation UI (scenes/ui/conversation.tscn)
+## that talking to an NPC opens.
+##
 ## On ready, the player is put at the player spawn, and the navigation mesh
 ## is baked from the areas' static colliders on a worker thread:
 ## [signal navigation_ready] tells when NPCs can find paths.
@@ -22,6 +25,7 @@ var _pending_bakes := 0
 
 @onready var player: Player = %Player
 @onready var player_spawn: Marker3D = %PlayerSpawn
+@onready var conversation: Conversation = %Conversation
 
 
 func _ready() -> void:

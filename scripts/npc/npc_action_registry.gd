@@ -8,10 +8,15 @@ extends RefCounted
 ## [method validate] checks it; only an action it accepts may be passed to
 ## [method apply]. Unknown types are rejected.
 ##
-## [method create_default] registers the starting set: none, refuse, walk_to,
-## give_item and offer_quest. The last three ask an NpcWorldHooks whether the
-## world allows them; until the systems behind those hooks exist, they are
-## rejected as "not supported yet".
+## [method create_default] registers the starting set: none, refuse,
+## end_conversation, walk_to, give_item and offer_quest. The last three ask an
+## NpcWorldHooks whether the world allows them; until the systems behind those
+## hooks exist, they are rejected as "not supported yet". end_conversation
+## changes no game state: whoever runs the conversation (the Conversation UI)
+## ends it when the action is accepted.
+
+## The action an NPC uses to end a conversation.
+const END_CONVERSATION := "end_conversation"
 
 ## type name -> {"description": String, "validate": Callable, "apply": Callable}
 var _types := {}
@@ -77,6 +82,11 @@ static func create_default(hooks: NpcWorldHooks = null) -> NpcActionRegistry:
 	r.register("refuse", "{\"type\": \"refuse\", \"reason\": \"<why>\"}: refuse what the player asked",
 			func(action: Dictionary, _npc: Dictionary) -> String:
 				return string_param_error(action, "reason"),
+			noop)
+
+	r.register(END_CONVERSATION, "{\"type\": \"%s\"}: end the conversation, when you will not " % END_CONVERSATION
+			+ "talk further (say your last words in \"speech\")",
+			func(_action: Dictionary, _npc: Dictionary) -> String: return "",
 			noop)
 
 	r.register("walk_to", "{\"type\": \"walk_to\", \"target\": \"<place id>\"}: walk to a named place",

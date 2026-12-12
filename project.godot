@@ -102,5 +102,6 @@ ai/models/fast="haiku"
 ai/models/smart="sonnet"
 ai/max_concurrent=2
 ai/timeout_sec=60.0
+ai/stream=true
 clock/real_minutes_per_day=24.0
 clock/start_hour=8.0

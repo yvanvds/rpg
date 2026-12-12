@@ -9,8 +9,9 @@ extends CharacterBody3D
 ## the place marker, and so on. A goal set with [method set_goal] (the
 ## walk_to action) overrides the schedule until it is reached; the NPC then
 ## stays at that place until the time of day changes. Talking ([method
-## start_talk], from the "Talk to <name>" interactable) stops it and turns
-## it to face the player until the player walks away.
+## start_talk], from the "Talk to <name>" interactable and the Conversation)
+## stops it and turns it to face the player until the talk ends or the
+## player walks away.
 ##
 ## The NPC follows a path from the village's navigation map; its
 ## NavigationAgent3D is there for avoidance: NPCs avoid each other, and the
@@ -247,6 +248,11 @@ func end_talk() -> void:
 
 func is_talking() -> bool:
 	return state == State.TALKING
+
+
+## Plays the talk gesture again from the start: the NPC is speaking.
+func talk_gesture() -> void:
+	_play(&"talk", true)
 
 
 func _physics_process(delta: float) -> void:

@@ -85,6 +85,18 @@ Therefore runtime AI calls must be:
   `--json-schema` when a schema is given). Never `--bare`: it turns off the
   OAuth login of a Claude subscription. The working dir is
   `user://ai_sandbox/`.
+- **Streaming**: a request may pass an `on_partial` callable; a provider that
+  can stream calls it with the reply so far while the request runs (callers
+  must not depend on it: the fake provider only streams scripted replies
+  marked `"stream": true`). For such requests `ClaudeCliProvider` runs the CLI
+  with `--output-format stream-json --verbose --include-partial-messages`
+  (`rpg/ai/stream`, on by default): with `--json-schema`, the reply arrives as
+  a `StructuredOutput` tool call whose JSON input streams in as
+  `input_json_delta` events, and the last line is the same `result` envelope
+  as `--output-format json`. `NpcBrain.partial_speech` reads the `speech`
+  string out of the incomplete JSON. Measured on the smart tier (Sonnet,
+  Claude Code 2.1.346): the first words show after about 1.2 s, the whole
+  reply after 3–4 s.
 - **Isolation findings** (Claude Code 2.1.346):
   - A `CLAUDE.md` in the working dir or any parent is loaded by default, even
     with `--system-prompt`. `--setting-sources ""` stops it. A live test
@@ -141,6 +153,7 @@ an apply function):
 |---------------|-------------------------------------------------|
 | `none`        | none                                            |
 | `refuse`      | `reason` (string)                               |
+| `end_conversation` | none: the NPC will not talk further        |
 | `walk_to`     | `target` (a named place id)                     |
 | `give_item`   | `item_id` (string), `count` (whole number ≥ 1, default 1) |
 | `offer_quest` | `quest_id` and/or `description` (string)        |
@@ -153,8 +166,9 @@ accepted `walk_to` becomes a goal on the NPC's body (see
 [NPCs in the village](#npcs-in-the-village)). The systems behind `give_item`
 and `offer_quest` do not exist yet, so those are answered "not supported yet"
 and dropped, as is `walk_to` where there is no map (the plain
-`NpcWorldHooks`, which the debug chat uses). Unknown action types are dropped
-too. Every dropped action is logged with its reason and never applied.
+`NpcWorldHooks`, which the debug chat uses). `end_conversation` changes no
+game state: the conversation UI closes when it is accepted. Unknown action
+types are dropped too. Every dropped action is logged with its reason and never applied.
 
 A turn's result is the speech, the mood, the accepted actions and the rejected
 actions with their reasons. A provider error, a timeout, a malformed or
@@ -176,6 +190,13 @@ Claude CLI provider, with a spinner that keeps turning while a request runs.
   - periodically, roughly once per in-game day.
 - During a conversation the world may **slow down or pause** around the player
   to hide latency. Dialogue text may **stream**.
+- **Decided: the game clock pauses** while a conversation is open; it is not
+  slowed. The rest of the world keeps running: NPCs nearby go on idling and
+  wandering about their places, but no schedule moves on, so nobody walks off
+  mid-sentence and the player does not lose half an hour to a slow reply. A
+  pause is also simpler to reason about than a slowed clock (no hour is ever
+  half-crossed during a talk). The clock goes back to how it was (running or
+  paused) when the conversation closes.
 
 ### NPCs in the village
 
@@ -212,9 +233,9 @@ Claude CLI provider, with a spinner that keeps turning while a request runs.
   unknown place is refused with a reason. This is what the `walk_to` action
   applies.
 - **Talking**: each NPC has an `Interactable` with the prompt "Talk to
-  <name>". For now, using it only stops the NPC and turns it to face the
-  player, until the player walks more than 4 m away; the conversation comes
-  later.
+  <name>". Using it opens the [conversation](#conversation): the NPC stops
+  and faces the player until the conversation ends (or the player ends up
+  more than 4 m away), then goes back to its schedule.
 - **Near the player**: a name label shows over an NPC's head within 10 m of
   the player. `Npc.distance_to_player()` and
   `NpcSpawner.npcs_near_player(radius)` are cheap, for picking the NPCs that
@@ -225,6 +246,34 @@ Claude CLI provider, with a spinner that keeps turning while a request runs.
 ## Conversation
 
 - The player types **free text** to NPCs. There are no dialogue-option menus.
+- **UI**: `Conversation` (`scenes/ui/conversation.tscn`, one per village)
+  opens when the player uses an NPC's "Talk to <name>". A panel on the right
+  shows the NPC's name and mood, a scrolling transcript and a text input.
+  Enter sends; Esc closes. While it is open the player's controls are taken
+  (typing does not walk), the mouse is freed, the camera swings 30° round the
+  player so the NPC is in view, and the game clock is paused (see
+  [Real-time world, slow brain](#real-time-world-slow-brain)).
+- **Turn flow**: each message is one `NpcBrain` turn on the smart tier, with
+  the NPC's context from the world data. "<name> is thinking…" shows until the
+  reply starts; the speech then **streams** into the transcript as it arrives,
+  and the NPC plays its talk gesture. The mood is shown when the turn is done.
+  Accepted actions are applied through the action registry with the village's
+  world hooks; a `walk_to` becomes a goal the NPC walks to once the
+  conversation is over. Rejected actions go to the debug console only.
+- **Session context**: one brain per open conversation, so each prompt carries
+  the last exchanges of this conversation (`NpcBrain.history`, 12 lines).
+  Nothing carries over to the next conversation yet (see
+  [NPC memory](#npc-memory)).
+- **Ending**: the player closes the panel, or the NPC proposes
+  `end_conversation` (its last words show, the input locks, and the panel
+  closes by itself after 3 s). The NPC then goes back to its schedule. A
+  reply still on its way when the player closes is not shown (its accepted
+  actions still happen).
+- **Failure**: on a provider error or timeout the NPC's fallback line ("Marta
+  Hollyhock seems lost in thought.") is shown and the message is put back in
+  the input, so Enter tries again. The game never waits on the AI.
+
+![Talking to Marta at the tavern: her reply streams in](images/village_conversation.jpg)
 
 ## NPC memory
 
