@@ -313,6 +313,13 @@ Crafting is **AI-judged**.
   skeleton with separate head, body, arm and leg meshes, which leaves room for
   races as proportions plus swappable heads. Game code names animations
   through `CharacterAnimations` (`scripts/characters/`), never by clip name.
+- **Mossbrook props** (`assets/mossbrook_props/`, CC0): the steampunk accents
+  (gears in three sizes, straight pipe, elbow, valve, boiler) and three
+  bushes. None of the free packs had brass gears or pipes, and their bushes
+  were textured leaf cards rather than flat low-poly, so these are modelled in
+  code by [`tools/generate_props.gd`](../tools/generate_props.gd), which writes
+  the `.glb` files. Change a model there and rerun it rather than editing the
+  `.glb`. They are built at 1 unit = 1 m, so they import at scale 1.
 - **Scale**: 1 unit = 1 m. Characters are used as imported (about 2.3 m to the
   top of the oversized head). Packs are brought to that scale in their
   `.import` files (`nodes/root_scale`): KayKit Medieval Hexagon ×5, Kenney ×4,
@@ -333,6 +340,8 @@ every outdoor scene instances it rather than setting up its own light.
   towards one another.
 - **Palette**: wood browns, stone greys, blue roofs, and teal-leaning greens
   for foliage (both KayKit and Kenney greens lean teal; Kenney's are lighter).
+  Steampunk accents are warm brass and copper with dark iron, not metallic, so
+  they read as painted props next to the wood.
   If a pack clashes, recolour its palette texture rather than adding
   per-scene lighting tweaks.
 - No toon or outline shader for now.
@@ -341,6 +350,13 @@ every outdoor scene instances it rather than setting up its own light.
 out every imported model under this environment:
 
 ![Asset showcase](images/asset_showcase.jpg)
+
+The Mossbrook props up close, and placed around Fizzwick's workshop in the
+village:
+
+![Mossbrook props](images/asset_showcase_props.jpg)
+
+![Fizzwick's workshop](images/village_workshop.jpg)
 
 ## World
 
@@ -405,11 +421,11 @@ the game's main scene. Its layout follows [`WORLD.md`](WORLD.md#the-map).
   the terrain is built, so authoring them needs only x and z. The ground and
   its collision are built at load (with the dressing, under a second), not
   stored.
-- **Dressing**: `Scatter` (`scripts/world/scatter.gd`) places grass, rocks
-  and trees over an area, keeping off roads, pads and river banks, with a fixed
-  seed so the layout never changes by itself. Copies are drawn with
-  `MultiMeshInstance3D`s in 64 m tiles; trees and rocks get a cylinder collider
-  each.
+- **Dressing**: `Scatter` (`scripts/world/scatter.gd`) places grass, bushes,
+  rocks and trees over an area, keeping off roads, pads and river banks, with a
+  fixed seed so the layout never changes by itself. Copies are drawn with
+  `MultiMeshInstance3D`s in 64 m tiles; trees, bushes and rocks get a cylinder
+  collider each. Gears, pipes and a boiler stand round Fizzwick's workshop.
 - **Boundaries** are natural, not invisible walls: outside the walkable area
   the ground climbs steeper than 45°, with the Elderwood on the hills to the
   north and woods all round; the river runs along the east side; a rockslide

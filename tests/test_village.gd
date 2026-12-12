@@ -120,6 +120,59 @@ func test_every_pair_of_places_is_connected_on_the_navigation_mesh() -> void:
 						"the path from %s reaches %s" % [ids[i], ids[j]])
 
 
+## Model files that make up each node under Mossbrook/Props: the node's own
+## scene, and the scene of its "Model" child for prop wrapper scenes.
+func _prop_models() -> Dictionary:
+	var models := {}
+	for prop: Node in _village.get_node("Mossbrook/Props").get_children():
+		var model := prop.get_node_or_null("Model")
+		models[prop] = model.scene_file_path if model else prop.scene_file_path
+	return models
+
+
+func test_the_workshop_has_steampunk_accents() -> void:
+	var workshop := _village.get_place_position("workshop")
+	var terrain: Terrain = _village.get_node("Mossbrook/Terrain")
+	var gears := 0
+	var pipes := 0
+	var boilers := 0
+	var models := _prop_models()
+	for prop: Node3D in models:
+		var file: String = models[prop].get_file()
+		if not models[prop].begins_with("res://assets/mossbrook_props/") or file.begins_with("bush"):
+			continue
+		var offset := prop.global_position - workshop
+		offset.y = 0.0
+		assert_lt(offset.length(), 18.0, "%s is by the workshop" % prop.name)
+		assert_almost_eq(prop.global_position.y, terrain.get_height(prop.global_position.x, prop.global_position.z),
+				0.01, "%s is on the ground" % prop.name)
+		if file.begins_with("gear"):
+			gears += 1
+		elif file.begins_with("pipe"):
+			pipes += 1
+		elif file.begins_with("boiler"):
+			boilers += 1
+	assert_gte(gears, 2, "gears by the workshop")
+	assert_gte(pipes, 2, "pipe pieces by the workshop")
+	assert_eq(boilers, 1, "a boiler by the workshop")
+
+
+func test_bushes_grow_in_the_village_off_the_paths() -> void:
+	var terrain: Terrain = _village.get_node("Mossbrook/Terrain")
+	var bushes: Scatter = _village.get_node("Mossbrook/Nature/Bushes")
+	for model in bushes.models:
+		assert_string_starts_with(model.resource_path, "res://assets/mossbrook_props/bush")
+	assert_gt(bushes.transforms.size(), 100, "bushes were scattered")
+	for t in bushes.transforms:
+		assert_true(terrain.is_clear(t.origin.x, t.origin.z, 0.0, true), "the bush at %s is off paths and pads" % t.origin)
+	var by_workshop := 0
+	var models := _prop_models()
+	for prop: Node3D in models:
+		if models[prop].begins_with("res://assets/mossbrook_props/bush"):
+			by_workshop += 1
+	assert_gte(by_workshop, 2, "hand-placed bushes")
+
+
 func test_every_npc_has_one_spawn_by_its_first_place() -> void:
 	assert_gt(_world_data().npcs.size(), 0, "the data has NPCs")
 	var spawns := NpcSpawn.all(_village)
