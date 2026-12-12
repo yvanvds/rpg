@@ -146,11 +146,15 @@ an apply function):
 | `offer_quest` | `quest_id` and/or `description` (string)        |
 
 Validation first checks the params' shape, then asks `NpcWorldHooks` whether
-the world allows it (does this place exist, does the NPC own this item). The
-systems behind those hooks do not exist yet, so the hooks answer "not
-supported yet" and `walk_to`, `give_item` and `offer_quest` are dropped for
-now. Unknown action types are dropped too. Every dropped action is logged with
-its reason and never applied.
+the world allows it (does this place exist, does the NPC own this item). In
+the village, `VillageWorldHooks` (from the village's `NpcSpawner`) answers
+`walk_to`: the target must be a place the map has a marker for, and an
+accepted `walk_to` becomes a goal on the NPC's body (see
+[NPCs in the village](#npcs-in-the-village)). The systems behind `give_item`
+and `offer_quest` do not exist yet, so those are answered "not supported yet"
+and dropped, as is `walk_to` where there is no map (the plain
+`NpcWorldHooks`, which the debug chat uses). Unknown action types are dropped
+too. Every dropped action is logged with its reason and never applied.
 
 A turn's result is the speech, the mood, the accepted actions and the rejected
 actions with their reasons. A provider error, a timeout, a malformed or
@@ -172,6 +176,51 @@ Claude CLI provider, with a spinner that keeps turning while a request runs.
   - periodically, roughly once per in-game day.
 - During a conversation the world may **slow down or pause** around the player
   to hide latency. Dialogue text may **stream**.
+
+### NPCs in the village
+
+- **Game clock**: the `GameClock` autoload (`scripts/world/game_clock.gd`)
+  keeps the in-game time of day and emits `hour_changed`,
+  `time_of_day_changed` and `day_changed`. One in-game day takes 24 real
+  minutes by default (`rpg/clock/real_minutes_per_day`); the game starts at
+  08:00 (`rpg/clock/start_hour`). Both can be set on the command line, after
+  `--`: `godot -- --day-minutes=2 --hour=17.5`. The clock follows
+  `Engine.time_scale`.
+- **Times of day** (`TimeOfDay`): morning 06:00–12:00, afternoon 12:00–18:00,
+  evening 18:00–22:00 and night 22:00–06:00, over midnight. An NPC's
+  schedule names a place for each.
+- **Sun**: `SunCycle` in the village turns the sun with the clock: it rises in
+  the east at 06:00, stands highest in the south at 13:00 and sets in the west
+  at 20:00. At night a dim, cool moonlight takes over and the sky, fog and
+  ambient light dim.
+- **Bodies**: the village's `NpcSpawner` puts one `Npc`
+  (`scenes/npc/npc.tscn`, a `CharacterBody3D`) at each NPC's spawn, with the
+  KayKit model its sheet names, so each NPC looks different. The models'
+  weapons and shields are hidden: villagers go unarmed, which also tells
+  Marta from the player (both Knights). The NPC bodies are outside the map's
+  areas, so they are not baked into the navigation mesh.
+- **Schedules**: an NPC walks (2 m/s) along a navigation path to the place
+  its schedule names for the time of day, then stands about there: it waits
+  4–10 s, then wanders (1 m/s) to another spot within 2 m of the marker.
+  Nothing moves until the navigation mesh is baked. NPCs avoid each other
+  with their `NavigationAgent3D`'s avoidance, and the player through a
+  `NavigationObstacle3D` on the player; an NPC that makes no headway for a
+  few seconds gives up where it is.
+- **Goals**: `Npc.set_goal({"type": "walk_to", "place": "<place id>"})`
+  overrides the schedule until the NPC gets there; it then stays at that
+  place until the time of day changes, when the schedule leads again. An
+  unknown place is refused with a reason. This is what the `walk_to` action
+  applies.
+- **Talking**: each NPC has an `Interactable` with the prompt "Talk to
+  <name>". For now, using it only stops the NPC and turns it to face the
+  player, until the player walks more than 4 m away; the conversation comes
+  later.
+- **Near the player**: a name label shows over an NPC's head within 10 m of
+  the player. `Npc.distance_to_player()` and
+  `NpcSpawner.npcs_near_player(radius)` are cheap, for picking the NPCs that
+  get LLM time.
+
+![Talking to Marta at the well, the tavern in the evening and the smithy at night](images/village_npcs.jpg)
 
 ## Conversation
 

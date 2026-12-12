@@ -6,6 +6,8 @@ extends GutTest
 ## the way.
 ##
 ## Runs at twice the game speed (Engine.time_scale), to keep the walk short.
+## The GameClock is held at 08:00, so the NPCs stay at their morning places,
+## none of them at the crafting bench.
 
 const SCENE := preload("res://scenes/world/village.tscn")
 ## The order the places are visited in.
@@ -16,13 +18,20 @@ const WAYPOINT_REACH := 0.8
 ## A place counts as reached within this many metres of its marker.
 const PLACE_REACH := 1.5
 const TIME_SCALE := 2.0
+const CLOCK_HOUR := 8.0
 
 var _village: Village
 var _player: Player
 var _walked := 0.0
+var _clock: Node
+var _saved_clock := {}
 
 
 func before_all() -> void:
+	_clock = get_tree().root.get_node("GameClock")
+	_saved_clock = {"paused": _clock.paused, "hour": _clock.hour}
+	_clock.paused = true
+	_clock.set_time(CLOCK_HOUR)
 	_village = SCENE.instantiate()
 	_player = _village.get_node("%Player")
 	_player.capture_mouse = false
@@ -36,6 +45,8 @@ func after_all() -> void:
 	Engine.time_scale = 1.0
 	Input.action_release(&"move_forward")
 	Input.action_release(&"sprint")
+	_clock.set_time(_saved_clock.hour)
+	_clock.paused = _saved_clock.paused
 	_village.free()
 
 

@@ -48,6 +48,8 @@
 [ext_resource type="PackedScene" path="res://assets/kaykit_medieval_hexagon/rock_single_C.gltf" id="46_rock_single_C"]
 [ext_resource type="PackedScene" path="res://assets/kenney_survival_kit/rock-a.glb" id="47_rock_a"]
 [ext_resource type="PackedScene" path="res://assets/kenney_survival_kit/rock-b.glb" id="48_rock_b"]
+[ext_resource type="Script" path="res://scripts/npc/npc_spawner.gd" id="49_npc_spawner"]
+[ext_resource type="Script" path="res://scripts/world/sun_cycle.gd" id="50_sun_cycle"]
 
 [sub_resource type="Curve3D" id="Curve3D_1"]
 _data = {
@@ -656,3 +658,10 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 150)
 [node name="Player" parent="." instance=ExtResource("10_player")]
 unique_name_in_owner = true
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.3, 150)
+
+[node name="Npcs" type="Node3D" parent="."]
+script = ExtResource("49_npc_spawner")
+
+[node name="SunCycle" type="Node" parent="." node_paths=PackedStringArray("world_environment")]
+script = ExtResource("50_sun_cycle")
+world_environment = NodePath("../WorldEnvironment")
