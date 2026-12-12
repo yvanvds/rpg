@@ -1,0 +1,14 @@
+<!-- @dsCard group="Forms" height=330 -->
+<div class="bv bv-stage">
+  <div class="bv-stack" style="max-width:360px;gap:16px">
+    <label class="bv-field"><span class="bv-label">Character name</span><input class="bv-input" value="Aldric Thorne"></label>
+    <label class="bv-field is-error"><span class="bv-label">Save name</span><input class="bv-input" aria-invalid="true" value="??"><span class="bv-hint">Use letters, numbers and spaces only.</span></label>
+    <label class="bv-field"><span class="bv-label">Difficulty</span><select class="bv-select"><option>Wanderer</option><option selected>Adventurer</option><option>Legend</option></select></label>
+    <label class="bv-field"><span class="bv-label">Music volume</span><input class="bv-range" type="range" min="0" max="100" value="70"></label>
+    <div class="bv-row" style="gap:24px">
+      <label class="bv-check"><input type="checkbox" checked><span class="bv-check__box"><span data-bv-icon="check"></span></span>Subtitles</label>
+      <label class="bv-toggle"><input type="checkbox" checked><span class="bv-toggle__track"></span>Auto-loot</label>
+    </div>
+  </div>
+</div>
+<script>BrassVellum.mountAll(document);</script>

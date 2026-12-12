@@ -1,0 +1,17 @@
+<!-- @dsCard group="Navigation" height=220 -->
+<div class="bv bv-stage">
+  <section class="bv-panel bv-window" style="max-width:480px">
+    <header class="bv-window__titlebar"><h2 class="bv-window__title">Journal</h2><button class="bv-iconbtn" aria-label="Close"><span data-bv-icon="close"></span></button></header>
+    <div class="bv-tabs" role="tablist" aria-label="Journal sections" style="margin-top:12px">
+      <button class="bv-tab" role="tab" aria-selected="true" aria-controls="t-q" id="tab-q">Quests</button>
+      <button class="bv-tab" role="tab" aria-selected="false" aria-controls="t-l" id="tab-l">Lore</button>
+      <button class="bv-tab" role="tab" aria-selected="false" aria-controls="t-b" id="tab-b">Bestiary</button>
+    </div>
+    <div class="bv-window__body">
+      <div class="bv-tabpanel" role="tabpanel" id="t-q" aria-labelledby="tab-q" style="padding-top:0">Three quests in progress.</div>
+      <div class="bv-tabpanel" role="tabpanel" id="t-l" aria-labelledby="tab-l" style="padding-top:0" hidden>Fourteen entries discovered.</div>
+      <div class="bv-tabpanel" role="tabpanel" id="t-b" aria-labelledby="tab-b" style="padding-top:0" hidden>No creatures catalogued yet.</div>
+    </div>
+  </section>
+</div>
+<script>BrassVellum.mountAll(document);</script>

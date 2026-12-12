@@ -1,0 +1,104 @@
+{
+  "manifestVersion": 3,
+  "name": "Brass & Vellum",
+  "namespace": "BrassVellum",
+  "files": [
+    "components/Bar/README.md",
+    "components/Button/README.md",
+    "components/Dial/README.md",
+    "components/Dialogue/README.md",
+    "components/Divider/README.md",
+    "components/Field/README.md",
+    "components/Hud/README.md",
+    "components/Keycap/README.md",
+    "components/List/README.md",
+    "components/Parchment/README.md",
+    "components/Slot/README.md",
+    "components/Tabs/README.md",
+    "components/Toast/README.md",
+    "components/Tooltip/README.md",
+    "components/Window/README.md",
+    "components/bundle.css",
+    "components/bundle.js",
+    "tokens.css"
+  ],
+  "libraries": [],
+  "components": [
+    {
+      "name": "Window",
+      "group": "Containers",
+      "summary": "The framed container for every non-HUD screen: a brass frame around a dark wood body, with an iron title bar, a close knob and an optional footer."
+    },
+    {
+      "name": "Button",
+      "group": "Actions",
+      "summary": "A machined brass plate that presses down 2px when clicked; the iron, danger and ghost variants cover every other action weight."
+    },
+    {
+      "name": "Bar",
+      "group": "HUD",
+      "summary": "A glass tube gauge for health, mana (aether), stamina and experience, with the label and numbers above the tube rather than on it."
+    },
+    {
+      "name": "Dial",
+      "group": "HUD",
+      "summary": "A brass-bezelled pressure gauge with a vellum face, a copper value arc and a wax-red needle — the system's main steampunk element."
+    },
+    {
+      "name": "Slot",
+      "group": "Inventory",
+      "summary": "A recessed well that holds one item or ability: inventory grids, equipment, hotbars, shop and loot lists."
+    },
+    {
+      "name": "Tooltip",
+      "group": "Inventory",
+      "summary": "The item and ability card that appears on hover or focus: rarity-coloured name, type line, stats, flavour text and value, with brass corner brackets."
+    },
+    {
+      "name": "Dialogue",
+      "group": "Conversation",
+      "summary": "The conversation panel for NPCs: a riveted porthole portrait, a brass nameplate, the NPC's line, numbered choices and a free-text field for talking to AI-drive…"
+    },
+    {
+      "name": "Tabs",
+      "group": "Navigation",
+      "summary": "Folder tabs that switch sections inside one Window; the selected tab joins the window body and carries a brass top edge."
+    },
+    {
+      "name": "Field",
+      "group": "Forms",
+      "summary": "Form controls set into recessed iron-bordered wells: text input, select, range slider, checkbox and lever toggle, each with a Cinzel label."
+    },
+    {
+      "name": "List",
+      "group": "Navigation",
+      "summary": "Selectable rows for quests, save files, shop stock and party members — plus bv-menu, the centred stack of large Cinzel items for the main and pause menus."
+    },
+    {
+      "name": "Parchment",
+      "group": "Containers",
+      "summary": "Aged vellum for anything the character reads in-world: quest pages, letters, books, notes, bounties and the map legend."
+    },
+    {
+      "name": "Toast",
+      "group": "Feedback",
+      "summary": "A short notification that slides in at the top right: items acquired, quest updates, level-ups, warnings."
+    },
+    {
+      "name": "Keycap",
+      "group": "Feedback",
+      "summary": "A typewriter-style key — dark face in a brass ring — for input prompts and hotkey labels."
+    },
+    {
+      "name": "Divider",
+      "group": "Containers",
+      "summary": "A brass hairline that fades at both ends, with a small brass diamond at its centre."
+    },
+    {
+      "name": "Hud",
+      "group": "HUD",
+      "summary": "How the always-on pieces sit on screen during play: portrait and vitals top-left, mechanical dials top-right, the hotbar bottom-centre in a framed panel, world…"
+    }
+  ],
+  "assetGroups": []
+}

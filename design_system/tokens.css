@@ -1,0 +1,148 @@
+/* Brass & Vellum — generated from tokens.json */
+:root, [data-theme="dusk"] {
+  --surface-0: #0b0907; /* Deepest ground: the game-world vignette behind windows, the stage of every preview. */
+  --surface-100: #16120e; /* Window and panel body (dark oiled wood). Default ground for ink, ink-muted, accent-text. */
+  --surface-200: #201a14; /* Raised areas inside a window: title bars, unselected tabs, toolbars. */
+  --surface-300: #2c241b; /* Hover and selected rows in lists and dialogue choices. */
+  --surface-well: #0e0b08; /* Recessed wells: inventory slots, inputs, bar tracks. Always paired with shadow-inset. */
+  --scrim: rgba(5, 4, 3, 0.72); /* Backdrop behind modal windows; dims the game world. */
+  --ink: #ece2cf; /* Primary text and numbers on surface-0 to surface-300 and surface-well. */
+  --ink-muted: #b3a58c; /* Secondary text, labels, stat names on surface-0 to surface-300 and surface-well. */
+  --ink-faint: #93866f; /* Placeholders, already-chosen dialogue options, timestamps on surface-0 to surface-200 and surface-well. Never for anything the player must read to act. */
+  --accent-text: var(--brass-300); /* Window titles, selected tabs, links and highlighted text on dark surfaces. */
+  --on-brass: var(--brass-900); /* Text and glyphs on brass plates: primary buttons, nameplates, round icon buttons. */
+  --brass-100: #f4dfa6; /* Specular highlight on brass: top edge of frames, rivet glints. */
+  --brass-300: #e3c27a; /* Lit brass: top of plates, corner brackets, the accent colour of the system. */
+  --brass-500: #b8893b; /* Brass mid-tone: plate bodies, frames, slider fills. */
+  --brass-700: #6e4f1f; /* Brass in shadow: lower frame edges, hairlines between sections. */
+  --brass-900: #2a1d0b; /* Darkest brass: outer outline of plates and frames, ink on brass (via on-brass). */
+  --copper-500: #b0643a; /* Secondary metal: dial value arcs, grips, pipework details. Use sparingly next to brass. */
+  --verdigris-500: #4f8f7d; /* Aged-copper patina: toggle 'on' state, steam/engineering accents. */
+  --iron-300: #8b867c; /* Control borders (inputs, checkboxes, empty slots) — 3:1+ on every dark surface. */
+  --iron-500: #4a4844; /* Iron plate top tone: secondary buttons, title bars, common slot edges. */
+  --iron-700: #2b2a28; /* Iron plate bottom tone and dark metal details. */
+  --aether-400: #7fc8d6; /* Keyboard focus ring (2px, offset 2px) and arcane/magic highlights. Never as body text colour. */
+  --health-300: #e0574a; /* Top (lit) tone of the health bar fill. */
+  --health-500: #b3261e; /* Health bar fill; danger button body (ink on it: 5.1:1). */
+  --health-700: #6b1510; /* Shadow tone of the danger button and dial needle. */
+  --mana-300: #6aa5e6; /* Top tone of the mana bar fill. */
+  --mana-500: #2a62a3; /* Mana bar fill. */
+  --stamina-300: #9cc65a; /* Top tone of the stamina bar fill. */
+  --stamina-500: #5e8f2f; /* Stamina bar fill. */
+  --xp-300: #f0d36a; /* Top tone of the experience bar fill. */
+  --xp-500: #c9a227; /* Experience bar fill. */
+  --danger-text: #e2674f; /* Errors, stat penalties (always with a − sign), hostile names, on surface-100 to surface-300 and surface-well. */
+  --success-text: #8fc46a; /* Stat bonuses (always with a + sign), completed objectives, on surface-100 to surface-300 and surface-well. */
+  --warning-text: #e8b04a; /* Warnings and skill-check tags in dialogue ([Persuade]), on surface-100 to surface-300. */
+  --rarity-common: #c9c3b6; /* Common item names on dark surfaces. Slots keep their iron edge for common items. */
+  --rarity-uncommon: #6cbf63; /* Uncommon item names and slot edges. */
+  --rarity-rare: #5a9be0; /* Rare item names and slot edges. */
+  --rarity-epic: #b97be0; /* Epic item names and slot edges. */
+  --rarity-legendary: #e8913a; /* Legendary item names, slot edges and loot toasts. */
+  --vellum-100: #efe3c8; /* Parchment ground: quest log pages, letters, books, maps, dial faces. */
+  --vellum-300: #d9c39a; /* Parchment edges and aged areas; the lower part of a dial face. */
+  --vellum-ink: #2a1f14; /* Text on vellum-100 and vellum-300. */
+  --vellum-ink-muted: #5a4630; /* Secondary text on vellum-100 (6.9:1) and vellum-300. */
+  --wax-red: #8e2a1c; /* Sealing wax, drop caps and the dial needle on vellum. Text on vellum-100 only (6.6:1). */
+  --shadow-drop: 0 2px 0 rgba(0, 0, 0, 0.85), 0 14px 36px rgba(0, 0, 0, 0.65); /* Windows, tooltips, toasts, dials: anything that floats over the world. */
+  --shadow-inset: inset 0 2px 6px rgba(0, 0, 0, 0.75), inset 0 0 0 1px rgba(0, 0, 0, 0.6); /* Recessed wells: slots, inputs, bar tracks. */
+  --shadow-bevel: inset 0 1px 0 rgba(255, 240, 200, 0.45), inset 0 -1px 0 rgba(0, 0, 0, 0.35); /* Raised metal plates: buttons, nameplates. Light always comes from above. */
+  --glow-aether: 0 0 14px rgba(127, 200, 214, 0.55); /* Magical emphasis only (an active spell slot, an enchanted item). */
+}
+:root {
+  --space-1: 4px; /* Gap between inventory slots, label-to-control gap. */
+  --space-2: 8px; /* Gap between icon and text, inside compact controls. */
+  --space-3: 12px; /* Gap between buttons, list row padding. */
+  --space-4: 16px; /* Tooltip and toast padding, title bar horizontal padding. */
+  --space-5: 24px; /* Window body padding, gap between sections. */
+  --space-6: 32px; /* Gap between windows; screen-edge margin for HUD. */
+  --space-7: 48px; /* Main menu spacing, full-screen window margins. */
+  --radius-0: 0px; /* Parchment and anything cut, not cast. */
+  --radius-1: 2px; /* Buttons, slots, inputs — machined edges. */
+  --radius-2: 4px; /* Windows, tooltips, tabs. */
+  --radius-3: 8px; /* Large framed panels only (dialogue box). */
+  --radius-pill: 999px; /* Bar tubes, keycaps, toggles. */
+  --radius-round: 50%; /* Portholes (portraits), dials, rivets, round icon buttons. */
+  --stroke-hair: 1px; /* Hairlines, control borders, tooltip edges. */
+  --stroke-frame: 4px; /* Brass window and panel frames. */
+  --layer-hud: 10; /* Always-on HUD: bars, hotbar, minimap. */
+  --layer-window: 100; /* Non-modal windows (inventory, quest log). */
+  --layer-modal: 500; /* Scrim plus modal window, dialogue. */
+  --layer-tooltip: 1000; /* Tooltips — above everything but toasts. */
+  --layer-toast: 1100; /* Notifications. */
+  --font-display: "Cinzel", "Trajan Pro", Georgia, serif;
+  --font-body: "EB Garamond", Garamond, Georgia, serif;
+  --text-title-xl: 600 44px/48px var(--font-display); /* Main menu title, chapter cards, death screen. */
+  --text-title-lg: 600 30px/36px var(--font-display); /* Full-screen window headings (character sheet, map). */
+  --text-title-md: 600 21px/26px var(--font-display); /* Window title bars, parchment headings, item names in tooltips. */
+  --text-label: 700 13px/16px var(--font-display); /* Buttons, tabs, field labels, nameplates, bar labels. Set in uppercase via CSS; write sentence case in markup. */
+  --text-body-lg: 400 20px/30px var(--font-body); /* NPC dialogue, book and letter text. */
+  --text-body: 400 17px/25px var(--font-body); /* Default UI text: descriptions, list titles, inputs. */
+  --text-body-sm: 400 15px/21px var(--font-body); /* Tooltip stats, list metadata, hints. */
+  --text-flavor: italic 400 16px/23px var(--font-body); /* Item flavour text, item type lines, NPC roles. */
+  --text-caption: 500 13px/18px var(--font-body); /* Smallest text: requirements, counts, footnotes. Never below 13px. */
+}
+.title-xl {
+  font-family: var(--font-display);
+  font-size: 44px;
+  line-height: 48px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+.title-lg {
+  font-family: var(--font-display);
+  font-size: 30px;
+  line-height: 36px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+.title-md {
+  font-family: var(--font-display);
+  font-size: 21px;
+  line-height: 26px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+.label {
+  font-family: var(--font-display);
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+.body-lg {
+  font-family: var(--font-body);
+  font-size: 20px;
+  line-height: 30px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.body {
+  font-family: var(--font-body);
+  font-size: 17px;
+  line-height: 25px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.body-sm {
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 21px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.flavor {
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 23px;
+  font-weight: 400;
+  letter-spacing: 0;
+  font-style: italic;
+}
+.caption {
+  font-family: var(--font-body);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  letter-spacing: 0;
+}

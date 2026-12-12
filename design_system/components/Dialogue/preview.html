@@ -1,0 +1,18 @@
+<!-- @dsCard group="Conversation" height=400 -->
+<div class="bv bv-stage">
+  <section class="bv-panel bv-dialogue" aria-label="Conversation with Mirela Voss">
+    <div class="bv-porthole"><div class="bv-portrait"><span data-bv-art="bust"></span></div></div>
+    <div class="bv-dialogue__main">
+      <div class="bv-nameplate">Mirela Voss <span class="bv-nameplate__role">clockwright</span></div>
+      <p class="bv-dialogue__text">You carry the escapement like a man carrying a sleeping child. Good. Most who come through that door have forgotten that gears can break.</p>
+      <ol class="bv-choices">
+        <li><button class="bv-choice is-active"><kbd class="bv-key">1</kbd><span>Who built it?</span></button></li>
+        <li><button class="bv-choice"><kbd class="bv-key">2</kbd><span class="bv-choice__tag">Persuade</span><span>The Guild will pay double if you fix it tonight.</span></button></li>
+        <li><button class="bv-choice is-seen"><kbd class="bv-key">3</kbd><span>Tell me about the Horologists again.</span></button></li>
+        <li><button class="bv-choice"><kbd class="bv-key">4</kbd><span class="bv-choice__tag bv-choice__tag--end">Leave</span><span>I'll come back later.</span></button></li>
+      </ol>
+      <form class="bv-dialogue__ask" onsubmit="return false"><input class="bv-input" aria-label="Say something to Mirela" placeholder="Or say something in your own words…"><button class="bv-btn bv-btn--sm"><span data-bv-icon="quill"></span>Speak</button></form>
+    </div>
+  </section>
+</div>
+<script>BrassVellum.mountAll(document);</script>
