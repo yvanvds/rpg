@@ -4,13 +4,16 @@ extends Node3D
 ## crafting bench, a door.
 ##
 ## Add an Interactable as a child of the thing, placed where the player should
-## stand near (in front of a bench, at an NPC's feet). The player shows
-## "[key] <get_prompt_text()>" for the nearest enabled one in front of them
-## within reach, and calls interact() when the interact action is pressed.
+## stand near (in front of a bench, at an NPC's feet). The player's world
+## prompt shows the interact key and [method get_prompt_verb] ("E  Talk"),
+## with [method get_prompt_name] under it ("Marta Hollyhock"), for the
+## nearest enabled one in front of them within reach, and calls interact()
+## when the interact action is pressed.
 ##
 ## To give it behaviour, either connect to [signal interacted], or extend this
-## class and override [method get_prompt_text] and [method interact]; an
-## override of interact() should call super(player) to keep the signal.
+## class and override [method get_prompt_verb], [method get_prompt_name] and
+## [method interact]; an override of interact() should call super(player) to
+## keep the signal.
 
 ## Every Interactable in the tree is in this group; the player looks there.
 const GROUP := &"interactable"
@@ -18,8 +21,11 @@ const GROUP := &"interactable"
 ## Emitted when [param player] uses this interactable.
 signal interacted(player: Node)
 
-## The verb phrase shown after the key, e.g. "Use workbench" or "Talk to Mira".
-@export var prompt_text := "Use"
+## The action shown after the key: one or two words, verb first, e.g.
+## "Use", "Talk" or "Gather".
+@export var prompt_verb := "Use"
+## What it is, shown under the action, e.g. "Workbench"; "" for nothing.
+@export var prompt_name := ""
 ## A disabled interactable is never offered to the player.
 @export var enabled := true
 
@@ -28,9 +34,14 @@ func _enter_tree() -> void:
 	add_to_group(GROUP)
 
 
-## The text the player's prompt shows for this interactable.
-func get_prompt_text() -> String:
-	return prompt_text
+## The action the player's prompt shows for this interactable.
+func get_prompt_verb() -> String:
+	return prompt_verb
+
+
+## The name the player's prompt shows under the action, or "".
+func get_prompt_name() -> String:
+	return prompt_name
 
 
 ## Uses this interactable. The player calls it when interact is pressed.

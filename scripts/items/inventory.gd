@@ -13,6 +13,10 @@ extends RefCounted
 
 ## Emitted whenever what is in the inventory changes.
 signal changed
+## Emitted after [method add] put [param count] of [param item] in, unless
+## it was told to keep quiet (a craft putting materials back). Loading a
+## save does not emit it. The player's HUD shows an "Item acquired" toast.
+signal added(item: Item, count: int)
 
 ## The most of one item a slot holds.
 const STACK_LIMIT := 99
@@ -99,8 +103,9 @@ func can_add(item: Item, count := 1) -> bool:
 
 
 ## Adds [param count] of [param item]: to its stacks first, then to new
-## slots. Adds nothing and returns false when they do not all fit.
-func add(item: Item, count := 1) -> bool:
+## slots. Adds nothing and returns false when they do not all fit. With
+## [param announce] false, [signal added] is not emitted.
+func add(item: Item, count := 1, announce := true) -> bool:
 	if item == null or count < 1 or not can_add(item, count):
 		return false
 	var left := count
@@ -116,6 +121,8 @@ func add(item: Item, count := 1) -> bool:
 		_stacks.append({"item": item, "count": moved})
 		left -= moved
 	changed.emit()
+	if announce:
+		added.emit(item, count)
 	return true
 
 

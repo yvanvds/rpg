@@ -1,8 +1,9 @@
 extends GutTest
 ## End-to-end tests of the player in scenes/debug/player_test.tscn, with
 ## physics stepping: input from the Input Map moves, sprints and jumps the
-## player, steps and the ramp are climbed, the wall pulls the camera in, and the
-## workbench is offered and used through the interact action.
+## player, steps and the ramp are climbed, the wall pulls the camera in, the
+## workbench is offered (the HUD's world prompt) and used through the
+## interact action, and a message is a toast.
 
 const SCENE := preload("res://scenes/debug/player_test.tscn")
 const MOVE_ACTIONS: Array[StringName] = [&"move_forward", &"move_back", &"move_left",
@@ -169,18 +170,20 @@ func test_scroll_zoom_stays_within_limits() -> void:
 
 func test_nothing_is_offered_far_from_the_bench() -> void:
 	assert_null(_player.current_interactable)
-	var prompt: Label = _scene.get_node("%Player/%InteractPrompt")
-	assert_false(prompt.visible)
+	assert_eq(_player.get_prompt(), {})
+	assert_false(_player.hud.is_prompt_visible())
 
 
 func test_near_the_bench_it_is_offered_and_interact_uses_it() -> void:
-	var prompt: Label = _scene.get_node("%Player/%InteractPrompt")
 	await _teleport(_bench.global_position + Vector3(0, 0, 1.0), Vector3.FORWARD)
 	assert_eq(_player.current_interactable, _bench)
-	assert_eq(_bench.get_prompt_text(), "Use workbench")
-	assert_true(prompt.visible, "the prompt shows")
-	assert_eq(prompt.text, "[%s] Use workbench" % Player.action_key_label(&"interact"))
 	assert_eq(Player.action_key_label(&"interact"), "E")
+	assert_eq(_player.get_prompt(), {"key": "E", "verb": "Use", "name": "Workbench"})
+	assert_true(_player.hud.is_prompt_visible(), "the prompt shows")
+	var hint := _player.hud.prompt_hint
+	assert_eq(hint.get_keycaps().map(func(k: BvKeycap) -> String: return k.key), ["E"], "one key, E")
+	assert_eq(hint.action, "Use")
+	assert_eq(_player.hud.prompt_name.text, "Workbench")
 
 	await _send_action(&"interact")
 	assert_eq(_bench.interact_count, 1, "interact used the bench once")
@@ -195,25 +198,24 @@ func test_bench_behind_the_player_is_not_offered() -> void:
 
 
 func test_walking_away_clears_the_prompt() -> void:
-	var prompt: Label = _scene.get_node("%Player/%InteractPrompt")
 	await _teleport(_bench.global_position + Vector3(0, 0, 1.0), Vector3.FORWARD)
 	assert_eq(_player.current_interactable, _bench)
 	await _teleport(Vector3.ZERO)
 	assert_null(_player.current_interactable)
-	assert_false(prompt.visible)
+	assert_false(_player.hud.is_prompt_visible())
 
 
-func test_a_message_shows_for_a_while_then_goes() -> void:
-	var label: Label = _scene.get_node("%Player/%Message")
-	assert_eq(_player.get_message(), "", "no message at first")
-	_player.show_message("Hello", 0.5)
-	assert_eq(_player.get_message(), "Hello")
-	assert_true(label.visible, "the message shows")
-	await wait_physics_frames(15)
-	assert_eq(_player.get_message(), "Hello", "still up before its time")
-	await wait_physics_frames(30)
-	assert_eq(_player.get_message(), "", "gone after its time")
-	assert_false(label.visible)
+func test_a_message_is_a_toast_that_goes_after_a_while() -> void:
+	var toasts := _player.hud.toasts
+	toasts.lifetime_sec = 0.3
+	assert_eq(_player.hud.last_toast(), {}, "no toast at first")
+	_player.show_message("Pack full", "Glowcap", "Make room, then gather it.", BvToasts.KIND_WARNING)
+	assert_eq(_player.hud.last_toast(), {"eyebrow": "Pack full", "title": "Glowcap", "body": "Make room, then gather it."})
+	var card := toasts.get_toasts()[0]
+	assert_eq(card.get_node("Row/Text/Title").theme_type_variation, UiTokens.TYPE_TITLE_WARNING)
+	assert_eq(_scene.find_children("Message", "Label", true, false), [], "no message label")
+	await wait_seconds(0.6)
+	assert_eq(_player.hud.last_toast(), {}, "gone after its time")
 
 
 func test_look_toward_turns_the_model_and_the_camera() -> void:

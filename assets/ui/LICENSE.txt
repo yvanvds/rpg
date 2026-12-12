@@ -1,0 +1,10 @@
+Brass & Vellum interface glyphs (icons/*.svg).
+
+Made for this project: tools/build_ui_theme.gd writes them from the glyph
+set in design_system/components/bundle.js (24 px grid, 1.75 px round
+stroke).
+
+License:
+CC0 1.0 Universal (CC0 1.0)
+Public Domain Dedication
+https://creativecommons.org/publicdomain/zero/1.0/

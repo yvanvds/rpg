@@ -179,7 +179,8 @@ shape = SubResource("BoxShape3D_bench")
 unique_name_in_owner = true
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.9)
 script = ExtResource("4_log")
-prompt_text = "Use workbench"
+prompt_verb = "Use"
+prompt_name = "Workbench"
 
 [node name="Player" parent="." instance=ExtResource("2_player")]
 unique_name_in_owner = true

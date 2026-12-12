@@ -66,8 +66,8 @@ const ARRIVE_DISTANCE := 0.3
 @export var wander_pause := Vector2(4.0, 10.0)
 
 @export_group("Player")
-## How far from the player, in metres, the name label shows.
-@export var name_label_range := 10.0
+## How far from the player, in metres, the nameplate shows.
+@export var nameplate_range := 10.0
 ## How far the player can walk off, in metres, before a talk ends.
 @export var talk_release_range := 4.0
 
@@ -77,7 +77,7 @@ var npc_id := ""
 var sheet: Dictionary = {}
 ## The map the NPC lives on: its places and navigation.
 var village: Village
-## The player, for talking, the name label and distance checks.
+## The player, for talking, the nameplate and distance checks.
 var player: Node3D
 ## The GameClock (or a stand-in with an "hour" property).
 var clock: Node
@@ -116,7 +116,8 @@ var _path_index := 0
 
 @onready var agent: NavigationAgent3D = $NavigationAgent3D
 @onready var interactable: Interactable = $Interactable
-@onready var name_label: Label3D = $NameLabel
+## The name and role over the NPC's head.
+@onready var nameplate: NpcNameplate = $Nameplate
 @onready var _visual: Node3D = $Visual
 
 
@@ -149,7 +150,7 @@ func _ready() -> void:
 			if item is Node3D:
 				item.visible = false
 	_animation_player = CharacterAnimations.find_player(model)
-	name_label.text = display_name()
+	nameplate.setup(display_name(), str(sheet.get("role", "")))
 	agent.max_speed = walk_speed
 	agent.velocity_computed.connect(func(v: Vector3) -> void: _safe_velocity = v)
 	_play(&"idle")
@@ -308,7 +309,7 @@ func _physics_process(delta: float) -> void:
 		desired = _think(delta)
 	_move(desired, delta)
 	_update_animation()
-	name_label.visible = distance_to_player() <= name_label_range
+	nameplate.visible = distance_to_player() <= nameplate_range
 
 
 ## Decides where to go this frame; returns the wanted horizontal velocity.

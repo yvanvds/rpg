@@ -178,7 +178,7 @@ func test_save_and_load_round_trip_the_clock_npcs_and_every_memory_exactly() -> 
 func test_continue_after_quitting_brings_back_what_marta_remembers() -> void:
 	_open_menu()
 	assert_true(_menu.continue_button.disabled, "no save yet: no Continue")
-	assert_eq(_menu.get_node("%SaveInfo").text, "No saved game yet.")
+	assert_eq(_menu.save_info.text, MainMenu.NO_SAVE)
 	_menu.new_game_button.pressed.emit()
 	assert_true(_saves.session_active, "New game starts a session")
 	assert_not_null(_village, "the village was started")
@@ -211,7 +211,7 @@ func test_continue_after_quitting_brings_back_what_marta_remembers() -> void:
 	_clock.set_time(8.0)
 	_open_menu()
 	assert_false(_menu.continue_button.disabled, "Continue is offered")
-	assert_string_contains(_menu.get_node("%SaveInfo").text, "Saved ")
+	assert_string_contains(_menu.save_info.text, "Saved ")
 	_menu.continue_button.pressed.emit()
 	assert_true(_saves.session_active)
 	await _wait_navigation()
@@ -239,7 +239,7 @@ func test_continue_after_quitting_brings_back_what_marta_remembers() -> void:
 	event.pressed = false
 	Input.parse_input_event(event)
 	await wait_process_frames(1)
-	assert_eq(_village.player.get_message(), "Game saved.")
+	assert_eq(_village.player.hud.last_toast().eyebrow, "Game saved")
 	on_disk = _read_json("npc_memory/marta.json")
 	assert_eq(on_disk.recent[-1].text, "Tamsin, the goose tamer!")
 
@@ -248,5 +248,5 @@ func test_outside_a_session_f5_does_not_save() -> void:
 	_start_village()
 	await _wait_navigation()
 	assert_false(_village.save_game())
-	assert_string_contains(_village.player.get_message(), "Saving is off")
+	assert_eq(_village.player.hud.last_toast().eyebrow, "Saving is off")
 	assert_false(_saves.has_save())

@@ -12,6 +12,10 @@ extends CharacterBody3D
 ## camera_zoom_out, capture_cursor and release_cursor. Mouse motion turns the
 ## camera while the cursor is captured.
 ##
+## The player's [Hud] (scenes/ui/hud.tscn) shows the world prompt for the
+## offered interactable and the toasts: what goes into the pack, and the
+## messages from [method show_message].
+##
 ## The player carries an [Inventory] (the pack), with
 ## [member inventory_slots] slots, and a [RecipeBook] of their inventions;
 ## the Village saves both.
@@ -58,8 +62,6 @@ signal interactable_changed(interactable: Interactable)
 @export var interact_range := 2.0
 ## How far off the way the player faces an interactable can be, in degrees.
 @export var interact_max_angle_deg := 70.0
-## How long a message from [method show_message] stays up, in seconds.
-@export var message_seconds := 3.0
 
 @export_group("Inventory")
 ## How many slots the pack has.
@@ -83,17 +85,17 @@ var recipe_book := RecipeBook.new()
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var _jump_requested := false
 var _animation_player: AnimationPlayer
-var _message_time_left := 0.0
 
 @onready var _visual: Node3D = %Visual
 @onready var _camera_pivot: Node3D = %CameraPivot
 @onready var _spring_arm: SpringArm3D = %SpringArm3D
-@onready var _prompt: Label = %InteractPrompt
-@onready var _message: Label = %Message
+## The world prompt and the toasts.
+@onready var hud: Hud = %Hud
 
 
 func _ready() -> void:
 	inventory.max_slots = inventory_slots
+	hud.watch_inventory(inventory)
 	_spring_arm.add_excluded_object(get_rid())
 	_spring_arm.spring_length = clampf(_spring_arm.spring_length, min_zoom, max_zoom)
 	_animation_player = CharacterAnimations.find_player(_visual)
@@ -159,9 +161,6 @@ func _physics_process(delta: float) -> void:
 	_update_animation()
 	_update_interactable()
 	_visual.visible = _spring_arm.get_hit_length() >= hide_model_within
-	if _message_time_left > 0.0:
-		_message_time_left -= delta
-		_message.visible = _message_time_left > 0.0
 
 
 ## Gives the controls to the player ([param enabled] true) or takes them
@@ -225,17 +224,12 @@ func load_state(data: Dictionary) -> void:
 	_apply_camera_rotation()
 
 
-## Shows [param text] at the top of the screen for [param seconds] (default:
-## [member message_seconds]): what happened when something was used.
-func show_message(text: String, seconds := -1.0) -> void:
-	_message.text = text
-	_message.visible = true
-	_message_time_left = seconds if seconds > 0.0 else message_seconds
-
-
-## The message on screen, or "" when there is none.
-func get_message() -> String:
-	return _message.text if _message.visible else ""
+## Tells the player what happened, in a toast (Hud.toast): [param eyebrow]
+## says what happened ("Pack full"), [param title] what it happened to,
+## [param body] what to do. [param kind] is BvToasts.KIND_WARNING or
+## BvToasts.KIND_DANGER, or none.
+func show_message(eyebrow: String, title := "", body := "", kind: StringName = &"") -> void:
+	hud.toast(eyebrow, title, body, kind)
 
 
 ## The horizontal direction the model faces.
@@ -253,12 +247,17 @@ func interact() -> bool:
 	return true
 
 
-## The prompt for the current interactable, e.g. "[E] Use workbench", or ""
-## when there is none.
-func get_prompt() -> String:
+## The world prompt for the current interactable,
+## [code]{"key": "E", "verb": "Talk", "name": "Marta Hollyhock"}[/code], or
+## {} when there is none.
+func get_prompt() -> Dictionary:
 	if current_interactable == null:
-		return ""
-	return "[%s] %s" % [action_key_label(&"interact"), current_interactable.get_prompt_text()]
+		return {}
+	return {
+		"key": action_key_label(&"interact"),
+		"verb": current_interactable.get_prompt_verb(),
+		"name": current_interactable.get_prompt_name(),
+	}
 
 
 ## The key bound to [param action] in the Input Map, as the player's keyboard
@@ -341,5 +340,8 @@ func _update_interactable() -> void:
 	if nearest != current_interactable:
 		current_interactable = nearest
 		interactable_changed.emit(nearest)
-	_prompt.text = get_prompt()
-	_prompt.visible = current_interactable != null
+	var prompt := get_prompt()
+	if prompt.is_empty():
+		hud.hide_prompt()
+	else:
+		hud.show_prompt(prompt.key, prompt.verb, prompt.name)

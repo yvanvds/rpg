@@ -232,9 +232,10 @@ func _apply(inventory: Inventory, outcome: CraftOutcome) -> bool:
 	return true
 
 
+## Puts [param taken] back, quietly: nothing new was acquired.
 func _put_back(inventory: Inventory, taken: Dictionary) -> void:
 	for id in taken:
-		inventory.add(Item.from_data(world, id), taken[id])
+		inventory.add(Item.from_data(world, id), taken[id], false)
 
 
 func _error(line: String, reason: String, outcome: CraftOutcome = null) -> CraftOutcome:

@@ -1,0 +1,5 @@
+[gd_scene format=3]
+
+[node name="Big" type="Label"]
+theme_override_font_sizes/font_size = 40
+text = "Lint fixture (tests/test_ui_lint.gd): a font-size override. Must fail."

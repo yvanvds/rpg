@@ -207,7 +207,7 @@ func test_the_crafting_bench_opens_the_crafting_panel() -> void:
 	var offset := bench.global_position - marker
 	offset.y = 0.0
 	assert_lt(offset.length(), 1.5, "the bench is at the crafting_bench place")
-	assert_eq(bench.get_prompt_text(), "Use crafting bench")
+	assert_eq([bench.get_prompt_verb(), bench.get_prompt_name()], ["Use", "Crafting bench"])
 	var player: Player = _village.get_node("%Player")
 	bench.interact(player)
 	assert_true(_village.crafting_panel.is_open(), "the crafting panel opens")

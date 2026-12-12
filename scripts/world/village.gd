@@ -76,6 +76,7 @@ func _ready() -> void:
 			func(id: String) -> bool: return get_place(id) != null,
 			clock)
 	quest_log_screen.setup(player, quest_log)
+	player.hud.watch_quests(quest_log)
 	var save_system := _save_system()
 	if save_system != null:
 		if clock != null:
@@ -113,16 +114,14 @@ func _physics_process(delta: float) -> void:
 
 
 ## Moves on the quests' visit objectives for the places the player is
-## within QuestLog.VISIT_RADIUS of (horizontally), and tells the player.
+## within QuestLog.VISIT_RADIUS of (horizontally); the HUD tells the player.
 func check_visits() -> void:
 	for place_id in quest_log.pending_visits():
 		var at := get_place_position(place_id)
 		var offset := player.global_position - at
 		offset.y = 0.0
 		if at != Vector3.INF and offset.length() <= QuestLog.VISIT_RADIUS:
-			for quest in quest_log.visit(place_id):
-				player.show_message("%s: you reached %s." % [quest.title,
-						str(get_node("/root/WorldData").get_place(place_id).get("name", place_id))])
+			quest_log.visit(place_id)
 
 
 ## Saves the game (the save_game action) and tells the player how it went.
@@ -131,10 +130,16 @@ func check_visits() -> void:
 func save_game() -> bool:
 	var save_system := _save_system()
 	if save_system == null or not save_system.session_active:
-		player.show_message("Saving is off: start the game from the main menu.")
+		player.show_message("Saving is off", "No game session", "Start the game from the main menu.",
+				BvToasts.KIND_WARNING)
 		return false
 	var err: Error = save_system.save_game()
-	player.show_message("Game saved." if err == OK else "Could not save the game (%s)." % error_string(err))
+	if err == OK:
+		var clock := get_node_or_null("/root/GameClock")
+		player.show_message("Game saved", "Day %d, %s" % [clock.day, clock.format_time()] if clock != null else "")
+	else:
+		player.show_message("Save failed", error_string(err), "Try again, or quit and check the disk.",
+				BvToasts.KIND_DANGER)
 	return err == OK
 
 

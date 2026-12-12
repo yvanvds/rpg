@@ -3,8 +3,8 @@ extends Interactable
 ## A material lying in the world for the player to gather
 ## (scenes/items/material_pickup.tscn; docs/DESIGN.md, "Items").
 ##
-## It shows the material's model, turning slowly, and offers
-## "Pick up <name>". Using it puts [member count] of the material in the
+## It shows the material's model, turning slowly, and offers "Gather" and
+## the material's name. Using it puts [member count] of the material in the
 ## player's inventory (Player.inventory) and the pickup disappears; when the
 ## pack is full it says so and stays. A gathered pickup grows back at the
 ## start of the next in-game day (GameClock.day_changed).
@@ -16,6 +16,9 @@ extends Interactable
 
 ## Every MaterialPickup in the tree is in this group.
 const PICKUP_GROUP := &"material_pickup"
+## The toast when the pack is full: what happened, and what to do.
+const PACK_FULL_EYEBROW := "Pack full"
+const PACK_FULL_BODY := "Make room, then gather it."
 
 ## The material's id (data/items/materials.json).
 @export var material_id := ""
@@ -87,14 +90,12 @@ func refresh() -> void:
 	visible = available
 
 
-func get_prompt_text() -> String:
-	if item == null:
-		return prompt_text
-	return "Pick up %s" % item.display_name
+func get_prompt_name() -> String:
+	return item.display_name if item != null else prompt_name
 
 
-## Puts the material in [param player]'s inventory and disappears, or tells
-## the player their pack is full.
+## Puts the material in [param player]'s inventory (whose added signal tells
+## the player) and disappears, or tells the player their pack is full.
 func interact(player: Node) -> void:
 	if not is_available():
 		return
@@ -103,13 +104,10 @@ func interact(player: Node) -> void:
 		return
 	if not inventory.add(item, count):
 		if player.has_method(&"show_message"):
-			player.show_message("Your pack is full.")
+			player.show_message(PACK_FULL_EYEBROW, item.display_name, PACK_FULL_BODY, BvToasts.KIND_WARNING)
 		return
 	taken_day = int(clock.day) if clock != null else 1
 	refresh()
-	if player.has_method(&"show_message"):
-		player.show_message("Picked up %s." % (item.display_name if count == 1
-				else "%d × %s" % [count, item.display_name]))
 	super(player)
 
 

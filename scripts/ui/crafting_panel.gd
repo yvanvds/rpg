@@ -16,7 +16,8 @@ extends CanvasLayer
 ## While it is open the player's controls are taken, the mouse is freed and
 ## the game clock is paused, as in a conversation. Esc closes it. A craft
 ## still running when it closes still finishes; the player is then told
-## what came of it with a message.
+## what came of it with a toast (the item's "Item acquired", or "Nothing
+## made").
 
 signal opened
 signal closed
@@ -267,9 +268,9 @@ func _finish(outcome: CraftOutcome) -> void:
 	if is_open():
 		_show_outcome(outcome)
 		refresh()
-	elif is_instance_valid(player):
-		player.show_message("You made %s." % outcome.item.display_name if outcome.success
-				else "Nothing came of your work at the bench.")
+	elif is_instance_valid(player) and not outcome.success:
+		# What was made is toasted when it goes into the pack.
+		player.show_message("Nothing made", "Crafting bench", "Nothing came of your work.", BvToasts.KIND_WARNING)
 	craft_finished.emit(outcome)
 
 

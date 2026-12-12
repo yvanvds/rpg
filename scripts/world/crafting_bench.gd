@@ -4,13 +4,15 @@ extends Interactable
 ## (scenes/ui/crafting_panel.tscn) for AI-judged crafting
 ## (docs/DESIGN.md, "Crafting").
 
-## Shown when there is no crafting panel to open (the bench outside the
+## The toast when there is no crafting panel to open (the bench outside the
 ## village scene).
-const NO_PANEL_MESSAGE := "There is nobody to tend the bench here."
+const NO_PANEL_EYEBROW := "Bench unattended"
+const NO_PANEL_BODY := "Nobody tends this bench here."
 
 
 func _init() -> void:
-	prompt_text = "Use crafting bench"
+	prompt_verb = "Use"
+	prompt_name = "Crafting bench"
 
 
 func interact(player: Node) -> void:
@@ -18,5 +20,5 @@ func interact(player: Node) -> void:
 	if panel != null:
 		panel.open()
 	elif player.has_method(&"show_message"):
-		player.show_message(NO_PANEL_MESSAGE)
+		player.show_message(NO_PANEL_EYEBROW, prompt_name, NO_PANEL_BODY, BvToasts.KIND_WARNING)
 	super(player)

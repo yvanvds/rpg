@@ -147,7 +147,7 @@ func test_the_interact_action_opens_the_conversation_and_esc_closes_it() -> void
 	assert_true(_marta.is_talking(), "she stops to talk")
 	assert_false(_player.controls_enabled, "the player's controls are taken")
 	assert_null(_player.current_interactable, "no interact prompt while talking")
-	assert_false(_player.get_node("%InteractPrompt").visible)
+	assert_false(_player.hud.is_prompt_visible())
 	assert_true(_conversation.get_node("%MessageInput").has_focus(), "the input has the focus")
 	if DisplayServer.get_name() != "headless":
 		assert_eq(Input.mouse_mode, Input.MOUSE_MODE_VISIBLE, "the mouse is freed")

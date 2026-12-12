@@ -6,9 +6,10 @@ const RANGE := 2.0
 const ANGLE := deg_to_rad(70.0)
 
 
-func _make(position: Vector3, prompt := "Use") -> Interactable:
+func _make(position: Vector3, verb := "Use", target := "") -> Interactable:
 	var interactable := Interactable.new()
-	interactable.prompt_text = prompt
+	interactable.prompt_verb = verb
+	interactable.prompt_name = target
 	add_child_autofree(interactable)
 	interactable.global_position = position
 	return interactable
@@ -19,9 +20,10 @@ func test_joins_the_interactable_group() -> void:
 	assert_true(interactable.is_in_group(Interactable.GROUP))
 
 
-func test_prompt_text_and_signal() -> void:
-	var interactable := _make(Vector3.ZERO, "Use workbench")
-	assert_eq(interactable.get_prompt_text(), "Use workbench")
+func test_prompt_verb_name_and_signal() -> void:
+	var interactable := _make(Vector3.ZERO, "Use", "Workbench")
+	assert_eq(interactable.get_prompt_verb(), "Use")
+	assert_eq(interactable.get_prompt_name(), "Workbench")
 	watch_signals(interactable)
 	var player := Node.new()
 	autofree(player)
