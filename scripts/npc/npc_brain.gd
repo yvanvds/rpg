@@ -64,6 +64,9 @@ var max_history := DEFAULT_MAX_HISTORY
 var timeout_sec := 0.0
 ## What the NPC remembers of the player, or null for no memory.
 var memory: NpcMemory
+## What the NPC carries now (Npc.inventory), for the prompt; null lists its
+## sheet's "inventory".
+var inventory: Inventory
 
 ## The lines of [member memory] added in this conversation (they are in the
 ## user message, so the system prompt leaves them out).
@@ -96,7 +99,7 @@ func _init(id: String, world_data: NpcPromptBuilder.WorldDataScript, ai_provider
 ## returned turn's speech is the one to keep (it may be a fallback line).
 func take_turn(player_message: String, on_speech := Callable()) -> NpcTurnResult:
 	var system_prompt := NpcPromptBuilder.build_system_prompt(npc_id, world, registry.describe_for_prompt(),
-			memory, earlier_lines())
+			memory, earlier_lines(), inventory)
 	var user_message := NpcPromptBuilder.build_user_message(npc, player_message, history)
 	var on_partial := Callable()
 	if on_speech.is_valid():

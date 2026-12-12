@@ -41,8 +41,16 @@ func test_system_prompt_has_the_npc_identity_and_sheet() -> void:
 	assert_string_contains(prompt, "What you know:\n- The mill wheel squeaks.")
 	assert_string_contains(prompt, "Your usual day:\nmorning at the mill, afternoon at the mill, "
 			+ "evening at the inn, night at the inn")
-	assert_string_contains(prompt, "What you own (item ids):\nflour x2")
+	assert_string_contains(prompt, "What you own (item id: name x count):\nflour: Flour x2")
 
+
+func test_the_prompt_lists_what_the_npc_carries_now() -> void:
+	var inventory := Inventory.from_entries(_world, [{"item_id": "loaf", "count": 3}, {"item_id": "flour", "count": 1}])
+	var prompt := NpcPromptBuilder.build_system_prompt("ada", _world, _actions, null, [], inventory)
+	assert_string_contains(prompt, "What you own (item id: name x count):\nloaf: Loaf x3, flour: Flour x1")
+	assert_false(prompt.contains("flour: Flour x2"), "not the sheet's inventory")
+	prompt = NpcPromptBuilder.build_system_prompt("ada", _world, _actions, null, [], Inventory.new())
+	assert_string_contains(prompt, "What you own (item id: name x count):\nNothing you could give away.")
 
 func test_system_prompt_has_the_world_village_and_faction() -> void:
 	var prompt := _prompt("ada")

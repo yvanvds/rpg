@@ -63,6 +63,13 @@ func test_valid_fixture_loads_and_resolves() -> void:
 	assert_eq(world.get_place("inn").village, "hamlet", "places know their village")
 	assert_eq(world.village_of(world.get_npc("ada")).name, "Hamlet")
 	assert_eq(world.get_npc("nobody"), {})
+	assert_eq(world.get_material("flour").tier, 1.0)
+	assert_eq(world.get_item("loaf").base_type, "food")
+	assert_eq(world.get_base_type("tool").usage, "main_hand")
+	assert_true(world.has_item("flour") and world.has_item("loaf"), "materials and items are items")
+	assert_false(world.has_item("tool"), "a base type is not an item")
+	assert_eq(world.item_name("flour"), "Flour")
+	assert_eq(world.item_name("nothing"), "nothing", "an unknown item is named by its id")
 
 
 func test_broken_fixture_reports_specific_errors() -> void:
@@ -77,6 +84,20 @@ func test_broken_fixture_reports_specific_errors() -> void:
 		"npcs/cy.json: inventory[0].count must be a whole number >= 1",
 		"npcs/cy.json: \"model\" names unknown model \"Wizard\" (no res://assets/kaykit_adventurers/Wizard.glb)",
 		"npcs/cy.json: a quest giver needs a \"quest_seed\"",
+		"npcs/ada.json: inventory[1].item_id names unknown item \"gold\"",
+		"items/base_types.json: base type \"tool\": unknown usage \"belt\" (expected one of main_hand)",
+		"items/base_types.json: base type \"tool\": unknown stat \"charm\"",
+		"items/base_types.json: base type \"tool\": mesh \"res://nope.glb\" does not exist",
+		"items/base_types.json: duplicate base type id \"tool\" (also in items/base_types.json)",
+		"items/base_types.json: base_types[2]: \"tint\" must be a colour such as \"#a8603e\"",
+		"items/materials.json: materials[1]: \"tier\" must be a whole number from 1 to 3",
+		"items/materials.json: material \"goo\": unknown property \"sticky\"",
+		"items/materials.json: material \"goo\": icon has no tint mask "
+				+ "\"res://assets/kenney_survival_kit/Textures/colormap_mask.png\"",
+		"items/items.json: duplicate item id \"flour\" (also in items/materials.json)",
+		"items/items.json: item \"cake\": unknown base type \"pastry\"",
+		"items/items.json: item \"pick\": base type \"tool\" has no stat \"luck\" (it has damage, charm)",
+		"items/items.json: item \"pick\": stat \"damage\" must be a number",
 	])
 	for e in expected:
 		assert_has(world.errors, e)
@@ -91,6 +112,7 @@ func test_missing_directory_is_reported() -> void:
 	var world := _load("res://tests/fixtures/world/does_not_exist")
 	assert_has(world.errors, "lore/world.json: file not found")
 	assert_has(world.errors, "npcs/: directory not found")
+	assert_has(world.errors, "items/materials.json: file not found")
 
 
 func test_world_doc_matches_the_data() -> void:

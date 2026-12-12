@@ -174,7 +174,7 @@ func test_a_message_gets_the_scripted_reply_and_walk_to_happens_after_closing() 
 	var input: LineEdit = _conversation.get_node("%MessageInput")
 	_reply("To the well? Aye, I was going that way. Off you go, I'll follow.", "happy", [
 		{"type": "walk_to", "target": "well"},
-		{"type": "give_item", "item_id": "ale", "count": 1},
+		{"type": "offer_quest", "description": "Fetch glowcaps."},
 	], 0.5)
 
 	await _say("Could you meet me at the well?")
@@ -192,9 +192,9 @@ func test_a_message_gets_the_scripted_reply_and_walk_to_happens_after_closing() 
 	assert_string_contains(transcript, "Marta Hollyhock: To the well? Aye, I was going that way.")
 	assert_eq(_conversation.get_node("%MoodLabel").text, "Mood: happy")
 	assert_eq(_marta.current_animation, &"talk", "she gestures as she speaks")
-	assert_false(transcript.contains("give_item"), "rejected actions are not shown to the player")
+	assert_false(transcript.contains("offer_quest"), "rejected actions are not shown to the player")
 	assert_false(transcript.contains("not supported"), "rejected actions are not shown to the player")
-	assert_eq(turn.rejected.size(), 1, "give_item was rejected")
+	assert_eq(turn.rejected.size(), 1, "offer_quest was rejected")
 	assert_true(input.editable, "the player can answer")
 	assert_eq(_fake.received[-1].tier, AiProvider.TIER_SMART, "dialogue uses the smart tier")
 

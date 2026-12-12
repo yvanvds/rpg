@@ -10,9 +10,9 @@ extends RefCounted
 ##
 ## [method create_default] registers the starting set: none, refuse,
 ## end_conversation, remember, walk_to, give_item and offer_quest. The last
-## three ask an NpcWorldHooks whether the world allows them; until the
-## systems behind those hooks exist, they are rejected as "not supported
-## yet". end_conversation changes no game state: whoever runs the
+## three ask an NpcWorldHooks whether the world allows them; where the hooks
+## cannot answer (the plain NpcWorldHooks, and offer_quest everywhere for
+## now), they are rejected as "not supported yet". end_conversation changes no game state: whoever runs the
 ## conversation (the Conversation UI) ends it when the action is accepted.
 ## remember adds a fact about the player to the NPC's NpcMemory.
 
@@ -115,7 +115,7 @@ static func create_default(hooks: NpcWorldHooks = null, memory: NpcMemory = null
 
 	r.register("give_item",
 			"{\"type\": \"give_item\", \"item_id\": \"<item id>\", \"count\": <whole number, default 1>}: "
-			+ "give the player items you own",
+			+ "give the player some of what you own (by its item id)",
 			func(action: Dictionary, npc: Dictionary) -> String:
 				var err := string_param_error(action, "item_id")
 				if err == "":

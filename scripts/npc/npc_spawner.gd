@@ -5,12 +5,15 @@ extends Node3D
 ## Village (scenes/world/village.tscn), outside its areas, so the NPCs'
 ## bodies are not baked into the navigation mesh.
 ##
-## It also gives the NPC actions their world: [member world_hooks] answers
-## walk_to against the village's places and moves the NPC's body.
+## Each NPC carries the inventory its sheet lists (Npc.inventory).
 ##
-## It saves the NPCs with the SaveSystem autoload: their positions and goals
-## as the "npcs" section of world.json, and each NPC's memory (Npc.memory)
-## as npc_memory/<id>.json.
+## It also gives the NPC actions their world: [member world_hooks] answers
+## walk_to against the village's places and moves the NPC's body, and
+## give_item against the NPC's inventory, moving the items to the player's.
+##
+## It saves the NPCs with the SaveSystem autoload: their positions, goals and
+## inventories as the "npcs" section of world.json, and each NPC's memory
+## (Npc.memory) as npc_memory/<id>.json.
 
 ## The NPC body scene.
 @export var npc_scene: PackedScene = preload("res://scenes/npc/npc.tscn")
@@ -96,6 +99,7 @@ func spawn_all() -> void:
 			continue
 		var npc: Npc = npc_scene.instantiate()
 		npc.setup(id, world.get_npc(id), village, village.get_node("%Player"), get_node_or_null("/root/GameClock"))
+		npc.inventory = Inventory.from_entries(world, world.get_npc(id).get("inventory", []))
 		add_child(npc)
 		npc.global_position = spawn.global_position
 		npc.face(-spawn.global_basis.z)

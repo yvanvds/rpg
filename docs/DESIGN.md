@@ -124,8 +124,10 @@ prompts (`NpcPromptBuilder`), asks the provider on the **smart** tier, and
 validates the reply. The prompt is built from an NPC id and the
 [world data](#world-data): the lore bible, the NPC's village and its named
 places (the ids `walk_to` targets), its faction, its own sheet, and its
-relationships to the other NPCs and factions, and what it remembers of the
-player ([NPC memory](#npc-memory)), plus the recent conversation lines. The
+relationships to the other NPCs and factions, what it carries now (its
+[inventory](#items), as item ids with their names, the ids `give_item`
+takes), and what it remembers of the player ([NPC memory](#npc-memory)),
+plus the recent conversation lines. The
 sheet's secrets are in the prompt, marked as guarded: the NPC does not reveal
 them readily, but a player who earns its trust or coaxes cleverly may draw
 them out.
@@ -134,9 +136,10 @@ A system prompt must stay under 12,000 characters
 (`NpcPromptBuilder.CHAR_BUDGET`, about 3,000 tokens); a test holds every
 authored NPC to it, both with no memory and with its memory filled to every
 cap. The budget was 8,000 until the NPC memory came in (#13). Without memory, the
-prompts of the four Mossbrook NPCs are 7,000 to 7,400 characters, and the
-memory section is bounded by its caps to about 3,850, so a full prompt is at
-most about 11,200. 12,000 leaves room for the
+prompts of the four Mossbrook NPCs are 7,200 to 7,600 characters (items, #14,
+added the item names to what an NPC owns and a line of lore, about 120
+characters), and the memory section is bounded by its caps to about 3,850, so
+a full prompt is at most about 11,400. 12,000 leaves room for the
 sheets to grow a little; the alternative, squeezing the memory into the old
 8,000 alongside the sheets, would have left about 600 characters for it,
 too little for a summary and a few facts.
@@ -179,10 +182,15 @@ the world allows it (does this place exist, does the NPC own this item). In
 the village, `VillageWorldHooks` (from the village's `NpcSpawner`) answers
 `walk_to`: the target must be a place the map has a marker for, and an
 accepted `walk_to` becomes a goal on the NPC's body (see
-[NPCs in the village](#npcs-in-the-village)). The systems behind `give_item`
-and `offer_quest` do not exist yet, so those are answered "not supported yet"
-and dropped, as is `walk_to` where there is no map (the plain
-`NpcWorldHooks`, which the debug chat uses). `end_conversation` changes no
+[NPCs in the village](#npcs-in-the-village)). It answers `give_item` too: the
+NPC must carry at least `count` of the item and the player's pack must have
+room for them; otherwise the action is dropped with the reason ("Marta
+Hollyhock has no "ember_shard"", "… has only 4 "bread", not 50", "the
+player's pack is full"). An accepted `give_item` moves the items from the
+NPC's inventory into the player's at once (see [Items](#items)). The system
+behind `offer_quest` does not exist yet, so it is answered "not supported
+yet" and dropped, as are `walk_to` and `give_item` where there is no map (the
+plain `NpcWorldHooks`, which the debug chat uses). `end_conversation` changes no
 game state: the conversation UI closes when it is accepted. `remember` adds
 a core fact to the NPC's memory; it is rejected when the fact is not a
 string, is blank or longer than 140 characters, is one the NPC holds
@@ -279,7 +287,9 @@ Claude CLI provider, with a spinner that keeps turning while a request runs.
   and the NPC plays its talk gesture. The mood is shown when the turn is done.
   Accepted actions are applied through the action registry with the village's
   world hooks; a `walk_to` becomes a goal the NPC walks to once the
-  conversation is over. Rejected actions go to the debug console only.
+  conversation is over, and a `give_item` puts the items in the player's
+  pack at once, with a line in the transcript ("Elowen Thistlewood gives you
+  Healing salve."). Rejected actions go to the debug console only.
 - **Session context**: one brain per open conversation, so each prompt's user
   message carries the last exchanges of this conversation
   (`NpcBrain.history`, 12 lines). Earlier conversations reach the NPC
@@ -359,8 +369,11 @@ scripts; SQLite as an extra native dependency. Saves never go into the repo
   - `meta.json`: `save_version`, `created` and `saved` (UTC, ISO 8601) and
     `play_time_sec`;
   - `world.json`: one key per system: `clock` (`day`, `hour`), `player`
-    (position, facing, camera), `npcs` (each NPC's position, facing, goal,
-    and the place a reached goal holds it at); later inventory and quests;
+    (position, facing, camera), `inventory` (the player's pack: its stacks,
+    each a whole item and a count), `pickups` (the gathered material
+    pickups, by node path, and the day each was gathered), `npcs` (each
+    NPC's position, facing, goal, the place a reached goal holds it at, and
+    its inventory); later quests;
   - `npc_memory/<npc id>.json`: one per NPC, its [memory](#npc-memory).
 
   Every file is pretty-printed (tabs, one key per line) so the owner can read
@@ -369,8 +382,9 @@ scripts; SQLite as an extra native dependency. Saves never go into the repo
 - **`SaveSystem` autoload** (`scripts/save/save_system.gd`). It does not know
   the game's systems: each one registers a section of `world.json`
   (`register_section(name, save, load)`) or a directory of the slot
-  (`register_directory(name, save, load)`). The village registers the clock
-  and the player, its `NpcSpawner` the NPCs and their memories. A system that
+  (`register_directory(name, save, load)`). The village registers the clock,
+  the player, the player's inventory and the pickups, its `NpcSpawner` the
+  NPCs and their memories. A system that
   registers after a save was loaded (the village is built after Continue)
   gets its part at once.
 - **Atomic**: a save is written whole into `<slot>.tmp/`, then swapped in:
@@ -390,6 +404,98 @@ scripts; SQLite as an extra native dependency. Saves never go into the repo
   when there is a save; it loads it), New game (starts afresh; the save on
   disk is overwritten by the next save) and Quit, with a line saying when
   the save was made and how long the game has been played.
+
+## Items
+
+Crafting and quests both need items. Every item gets its visuals from a fixed
+set of stock models and icons, so the runtime AI can never invent an item the
+game cannot draw.
+
+**Data** (`data/items/`, loaded and validated by `WorldData` with the rest of
+the [world data](#world-data)):
+
+- `base_types.json`: the **base item types**, a fixed list: blade, spear,
+  hammer, gauntlet, goggles, amulet, potion, gadget, tool, trinket and food.
+  Each has a `name`, a `description`, a `usage` hint (`main_hand`, `hands`,
+  `head`, `neck`, `pocket` or `consumable`, listed with their meanings under
+  `usages`), the `stats` keys its items may carry (from the file's `stats`
+  list: damage, reach, speed, defense, insight, warding, luck, efficiency,
+  healing, potency, nourishment), a stock `mesh`, an `icon` and a default
+  `tint`. Food was added to the issue's list for the tavern's stew and bread.
+- `materials.json`: 14 **materials** fitting the lore (oak branch, river reed,
+  river clay, flint, dried herbs, copper pipe, iron ingot, brass cog, spider
+  silk, glowcap, glowmoss, owl feather, ember shard, spirit amber), each with a
+  **tier** (1 to 3; `WorldData.MAX_TIER`), **properties** from the file's
+  `properties` list (sturdy, flexible, light, sharp, malleable, conductive,
+  mechanical, flammable, fiery, alchemical, luminous, arcane), a description,
+  a `mesh`, an `icon` and a `tint`. These are what the crafting
+  [power budget](#crafting) will weigh.
+- `items.json`: **ready-made items**, the NPCs' goods (healing salve, spirit
+  charm, horseshoe, glowcap stew, ale, bread): a base type, a name, a tier, a
+  tint, stats (only the base type's keys) and a description.
+
+Validation reports unknown usages, stats, properties and base types, tiers
+out of range, colours that are not `#rrggbb`, missing meshes, icons and icon
+masks, and ids used twice: materials and items share one id space, which is
+also what an NPC sheet's `inventory` names.
+
+**Instances** (`Item`, `scripts/items/item.gd`): a material or an item of a
+base type: `id`, `kind` (`material` or `item`), name, base type, tier, tint,
+stats, properties and description. An instance holds all of it and is saved
+whole (`to_dict`/`from_dict`), so an item crafted at run time needs no entry
+in the data files. Items with the same id are the same kind of thing.
+
+**Inventory** (`Inventory`, `scripts/items/inventory.gd`): a list of stacks.
+Items with the same id stack, up to 99 to a slot; the player's pack has 24
+slots (`Player.inventory_slots`), an NPC's stores have no cap. Adding and
+removing are all or nothing, so a full pack never takes half a gift. The
+village saves the pack as the `inventory` section of `world.json`.
+
+**Inventory screen** (`scenes/ui/inventory_screen.tscn`): I opens and closes
+it (Esc closes it too; it does not open during a conversation). A grid of the
+pack's slots, empty ones included, each with the item's tinted icon and its
+count; a slot's tooltip gives the name, tier, properties or stats and the
+description, and the slot under the mouse is described in full below the
+grid. The player's controls are taken while it is open.
+
+**Gathering**: 20 `MaterialPickup`s (`scenes/items/material_pickup.tscn`, an
+[interactable](#camera-and-controls)) under each area's `Pickups` node, placed
+by x and z and put on the ground by the terrain (`snap_to_ground`), with no
+collider, so the navigation mesh is not changed. They show the material's
+model, turning slowly, and offer "Pick up <name>"; using one adds it (one,
+or two or three of the common ones) to the pack and it disappears, or says
+"Your pack is full." and stays. A gathered pickup **grows back at the start
+of the next in-game day** (`GameClock.day_changed`); which ones are gathered,
+and on what day, is the `pickups` section of `world.json`. Where they lie is
+in [`WORLD.md`](WORLD.md#materials-and-goods): glowcaps in the ring of
+standing stones, reeds and clay on the riverbank, flint at the rockslide, an
+ember shard behind the survey stakes, and so on.
+
+**NPC inventories**: each `Npc` carries an `Inventory` filled from its
+sheet's `inventory`, saved with the NPC (the `npcs` section), and shown in its
+prompt as it is now. `give_item` is the second real NPC action (after
+`walk_to`): it is checked against what the NPC carries and the room in the
+pack, and moves the items (see [NPC turn protocol](#npc-turn-protocol)).
+
+**Visuals** (`ItemVisuals`, `scripts/items/item_visuals.gd`): a material is
+drawn with its own model and icon, an item with its base type's. The models
+are in `assets/mossbrook_items/` (CC0), generated by
+[`tools/generate_props.gd`](../tools/generate_props.gd), except the hammer
+and the tool, which are the Kenney Survival Kit's. Each generated model has
+one surface in white with a material named `tint`, which the item's tint
+replaces at run time; a model without one (the Kenney ones) is multiplied by
+the tint all over. The icons (`assets/mossbrook_items/icons/`, 128 px) are
+rendered from the models by
+[`tools/render_item_icons.gd`](../tools/render_item_icons.gd) in an offscreen
+viewport (it needs a renderer: `xvfb-run -a godot --path . -s
+tools/render_item_icons.gd`), each with a tint mask (`<icon>_mask.png`, white
+where the tint goes); `scenes/items/item_icon.gdshader` multiplies the tint
+in. So a tinted crafted item shows its tint both in the world and in its
+icon, from one model and one icon per base type.
+
+![Glowcaps in the ring of standing stones](images/items_pickup.jpg)
+![The inventory screen](images/items_inventory.jpg)
+![Elowen gives the player a healing salve](images/items_give.jpg)
 
 ## Crafting
 
@@ -429,8 +535,8 @@ Crafting is **AI-judged**.
   walks, and plays idle, walk or run by speed. Sprint, jump and gravity; steps
   up to about 35 cm are walked up without jumping, and ramps up to 45°.
 - **Default keys:** WASD or arrows to move, Shift to sprint, Space to jump, E to
-  interact, Esc to release the cursor and a click to capture it again, F5 to
-  save. Every
+  interact, I for the [inventory](#items), Esc to release the cursor and a
+  click to capture it again, F5 to save. Every
   input is an action in the project's Input Map; nothing hard-codes a key. The
   movement keys are bound by physical position, so AZERTY gets ZQSD.
 - **Interaction:** anything usable (NPCs, crafting benches, doors) carries an
@@ -471,6 +577,9 @@ Crafting is **AI-judged**.
   code by [`tools/generate_props.gd`](../tools/generate_props.gd), which writes
   the `.glb` files. Change a model there and rerun it rather than editing the
   `.glb`. They are built at 1 unit = 1 m, so they import at scale 1.
+- **Mossbrook items** (`assets/mossbrook_items/`, CC0): the stock models of
+  the base item types and the material shapes, and their icons, made by the
+  same generator and by `tools/render_item_icons.gd` (see [Items](#items)).
 - **Scale**: 1 unit = 1 m. Characters are used as imported (about 2.3 m to the
   top of the oversized head). Packs are brought to that scale in their
   `.import` files (`nodes/root_scale`): KayKit Medieval Hexagon ×5, Kenney ×4,
@@ -538,9 +647,11 @@ as one line naming the file.
   `secrets`, `goals` and `knows` (lists of strings), `relationships`
   (`{"npcs": {id: attitude}, "factions": {id: attitude}}`), `schedule` (a place
   id for each of `morning`, `afternoon`, `evening`, `night`), `inventory`
-  (`[{"item_id", "count"}]`), and optionally `model` (a KayKit Adventurers
-  stand-in body: `Knight`, `Mage`, `Rogue` or `Barbarian`) and `quest_giver`
-  with a `quest_seed` idea.
+  (`[{"item_id", "count"}]`, each id a material or an item from `items/`),
+  and optionally `model` (a KayKit Adventurers stand-in body: `Knight`,
+  `Mage`, `Rogue` or `Barbarian`) and `quest_giver` with a `quest_seed` idea.
+- `data/items/base_types.json`, `materials.json` and `items.json`: the base
+  item types, the materials and the ready-made items (see [Items](#items)).
 
 The first village is **Mossbrook**, in the realm of **Aerendel**, with four
 NPCs pulling in different directions over a vote on a crystal mine at the
@@ -588,6 +699,8 @@ starts it. Its layout follows [`WORLD.md`](WORLD.md#the-map).
   beside the well). `Village.get_place_position(id)` looks one up. Each NPC
   has an `NpcSpawn` by the place its schedule starts the day at, and the
   player starts at `PlayerSpawn`, at the village entrance, facing north.
+- **Material pickups**: each area's `Pickups` node holds the
+  [material pickups](#items) found there.
 - **Crafting bench**: the `crafting_bench` place has the Kenney workbench
   (`scenes/world/crafting_bench.tscn`), an `Interactable` that for now only
   says "The bench is not ready yet."

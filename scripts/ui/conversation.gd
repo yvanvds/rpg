@@ -14,7 +14,9 @@ extends CanvasLayer
 ## works, and the reply's speech appears as it streams in (when the provider
 ## streams), while the NPC plays its talk gesture. The NPC's accepted actions
 ## are applied through the action registry with the village's world hooks:
-## a walk_to sets a goal the NPC walks to once the conversation is over.
+## a walk_to sets a goal the NPC walks to once the conversation is over, and
+## a give_item moves the items into the player's pack at once, with a line
+## in the transcript ("Marta Hollyhock gives you 2 × Bread.").
 ## Rejected actions only go to the debug console. If the reply cannot be used
 ## (provider error, timeout), the NPC's fallback line is shown and the
 ## message is put back in the input, so Enter tries again.
@@ -127,6 +129,7 @@ func open(the_npc: Npc, the_player: Player) -> bool:
 	var hooks := npc.get_parent().get("world_hooks") as NpcWorldHooks
 	brain = NpcBrain.new(npc.npc_id, _world(), _provider(), NpcActionRegistry.create_default(hooks, npc.memory),
 			npc.memory)
+	brain.inventory = npc.inventory
 
 	var the_clock := _clock()
 	if the_clock != null:
@@ -223,6 +226,12 @@ func send_message(text: String) -> void:
 			npc.talk_gesture()
 	_live_line = -1
 	_show_mood(turn.mood)
+	for action in turn.accepted:
+		if action.type == "give_item":
+			var count := NpcActionRegistry.item_count(action)
+			var item_name := _world().item_name(action.item_id)
+			_append("[i]%s gives you %s.[/i]" % [_escape(npc.display_name()),
+					_escape(item_name if count == 1 else "%d × %s" % [count, item_name])])
 	for entry in turn.rejected:
 		print("[Conversation] %s: rejected %s: %s"
 				% [npc.display_name(), JSON.stringify(entry.action), entry.reason])

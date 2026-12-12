@@ -11,10 +11,18 @@ extends Node
 ## - `factions/<id>.json`: one faction each.
 ## - `places/<village id>.json`: a village and its named places.
 ## - `npcs/<id>.json`: one NPC sheet each.
+## - `items/base_types.json`: the base item types (each with its stock mesh,
+##   icon and default tint), the usage hints and the stat keys.
+## - `items/materials.json`: the materials, and the properties they may have.
+## - `items/items.json`: ready-made items (an NPC's goods), each of a base
+##   type.
 ##
 ## Validation checks required fields and their types, unique ids (an NPC's or
-## faction's id must also match its file name), and that every reference
-## resolves: an NPC's faction, relationships, schedule places and model.
+## faction's id must also match its file name; materials and items share one
+## id space), and that every reference resolves: an NPC's faction,
+## relationships, schedule places, model and inventory items; a base type's
+## usage, stats, mesh and icon; a material's properties, mesh and icon; an
+## item's base type and stats.
 ## Every problem is one line in [member errors], prefixed with the file it is
 ## in. The autoload reports them with push_error at startup; tests call
 ## [method load_dir] on a fixture directory and check [member errors].
@@ -26,11 +34,20 @@ const DEFAULT_DIR := "res://data"
 const TIMES_OF_DAY: Array[String] = ["morning", "afternoon", "evening", "night"]
 ## Where NPC "model" names point: the KayKit Adventurers stand-in bodies.
 const MODEL_DIR := "res://assets/kaykit_adventurers"
+const BASE_TYPES_FILE := "items/base_types.json"
+const MATERIALS_FILE := "items/materials.json"
+const ITEMS_FILE := "items/items.json"
+## Material and item tiers run from 1 to this.
+const MAX_TIER := 3
+## An icon's tint mask (white where the item's tint goes) is the icon's path
+## with this in place of ".png".
+const ICON_MASK_SUFFIX := "_mask.png"
 
 ## Field specs: field name -> kind. Kinds: "text" (non-blank string),
 ## "texts" (non-empty list of non-blank strings), "age" (whole number >= 0),
 ## "dict" (object), "list" (array), "string" (any string, may be empty),
-## "bool". A spec name ending in "?" is optional.
+## "bool", "tier" (whole number from 1 to [constant MAX_TIER]), "color" (an
+## HTML colour such as "#a8603e"). A spec name ending in "?" is optional.
 const LORE_FIELDS := {
 	"name": "text", "premise": "text", "balance": "text", "history": "text",
 	"magic_and_technology": "text", "tone": "text",
@@ -45,6 +62,21 @@ const NPC_FIELDS := {
 	"relationships": "dict", "schedule": "dict", "inventory": "list",
 	"faction?": "string", "model?": "text", "quest_giver?": "bool", "quest_seed?": "text",
 }
+const BASE_TYPES_FILE_FIELDS := {"usages": "dict", "stats": "dict", "base_types": "list"}
+const BASE_TYPE_FIELDS := {
+	"id": "text", "name": "text", "description": "text", "usage": "text", "stats": "texts",
+	"mesh": "text", "icon": "text", "tint": "color",
+}
+const MATERIALS_FILE_FIELDS := {"properties": "dict", "materials": "list"}
+const MATERIAL_FIELDS := {
+	"id": "text", "name": "text", "tier": "tier", "properties": "texts", "description": "text",
+	"mesh": "text", "icon": "text", "tint": "color",
+}
+const ITEMS_FILE_FIELDS := {"items": "list"}
+const ITEM_FIELDS := {
+	"id": "text", "name": "text", "base_type": "text", "tier": "tier", "tint": "color",
+	"stats": "dict", "description": "text",
+}
 
 ## The directory the data was loaded from.
 var data_dir := ""
@@ -58,6 +90,18 @@ var villages: Dictionary = {}
 var places: Dictionary = {}
 ## id -> NPC sheet, in file-name order.
 var npcs: Dictionary = {}
+## id -> base item type, in file order.
+var base_types: Dictionary = {}
+## Usage hint -> what it means (items/base_types.json "usages").
+var usages: Dictionary = {}
+## Stat key -> what it means (items/base_types.json "stats").
+var stats: Dictionary = {}
+## id -> material, in file order.
+var materials: Dictionary = {}
+## Material property -> what it means (items/materials.json "properties").
+var properties: Dictionary = {}
+## id -> ready-made item (items/items.json), in file order.
+var items: Dictionary = {}
 ## Every validation problem found by the last [method load_dir].
 var errors: PackedStringArray = []
 
@@ -81,6 +125,12 @@ func load_dir(dir: String) -> PackedStringArray:
 	villages = {}
 	places = {}
 	npcs = {}
+	base_types = {}
+	usages = {}
+	stats = {}
+	materials = {}
+	properties = {}
+	items = {}
 	errors = PackedStringArray()
 	_id_files = {}
 
@@ -100,6 +150,8 @@ func load_dir(dir: String) -> PackedStringArray:
 				and _check_id(file, village, "village", true):
 			_load_places(file, village)
 			villages[village.id] = village
+
+	_load_items()
 
 	var sheets := {}
 	for file in _json_files("npcs"):
@@ -135,6 +187,35 @@ func npc_ids() -> Array:
 	return npcs.keys()
 
 
+func get_base_type(id: String) -> Dictionary:
+	return base_types.get(id, {})
+
+
+func get_material(id: String) -> Dictionary:
+	return materials.get(id, {})
+
+
+## The ready-made item [param id] (items/items.json), or {}.
+func get_item(id: String) -> Dictionary:
+	return items.get(id, {})
+
+
+## Whether [param id] names a material or a ready-made item.
+func has_item(id: String) -> bool:
+	return materials.has(id) or items.has(id)
+
+
+## The name of the material or ready-made item [param id], or the id itself
+## when there is none.
+func item_name(id: String) -> String:
+	return str(materials.get(id, items.get(id, {})).get("name", id))
+
+
+## The tint mask of the icon at [param icon_path].
+static func icon_mask_path(icon_path: String) -> String:
+	return icon_path.get_basename() + ICON_MASK_SUFFIX
+
+
 ## The village an NPC lives in: the village of its first scheduled place,
 ## or {} when that is unknown.
 func village_of(npc: Dictionary) -> Dictionary:
@@ -145,6 +226,78 @@ func village_of(npc: Dictionary) -> Dictionary:
 			if not place.is_empty():
 				return get_village(place.village)
 	return {}
+
+
+func _load_items() -> void:
+	var data: Variant = _read_json(BASE_TYPES_FILE)
+	if data is Dictionary and _check_fields(BASE_TYPES_FILE, data, BASE_TYPES_FILE_FIELDS):
+		usages = data.usages
+		stats = data.stats
+		for entry in _entries(BASE_TYPES_FILE, data.base_types, "base_types", BASE_TYPE_FIELDS):
+			if not _check_id(BASE_TYPES_FILE, entry, "base type", false):
+				continue
+			var where := "%s: base type \"%s\"" % [BASE_TYPES_FILE, entry.id]
+			if not usages.has(entry.usage):
+				errors.append("%s: unknown usage \"%s\" (expected one of %s)"
+						% [where, entry.usage, ", ".join(usages.keys())])
+			for key in entry.stats:
+				if not stats.has(key):
+					errors.append("%s: unknown stat \"%s\"" % [where, key])
+			_check_visuals(where, entry)
+			base_types[entry.id] = entry
+
+	data = _read_json(MATERIALS_FILE)
+	if data is Dictionary and _check_fields(MATERIALS_FILE, data, MATERIALS_FILE_FIELDS):
+		properties = data.properties
+		for entry in _entries(MATERIALS_FILE, data.materials, "materials", MATERIAL_FIELDS):
+			if not _check_id(MATERIALS_FILE, entry, "item", false):
+				continue
+			var where := "%s: material \"%s\"" % [MATERIALS_FILE, entry.id]
+			for property in entry.properties:
+				if not properties.has(property):
+					errors.append("%s: unknown property \"%s\"" % [where, property])
+			_check_visuals(where, entry)
+			materials[entry.id] = entry
+
+	data = _read_json(ITEMS_FILE)
+	if data is Dictionary and _check_fields(ITEMS_FILE, data, ITEMS_FILE_FIELDS):
+		for entry in _entries(ITEMS_FILE, data.items, "items", ITEM_FIELDS):
+			if not _check_id(ITEMS_FILE, entry, "item", false):
+				continue
+			var where := "%s: item \"%s\"" % [ITEMS_FILE, entry.id]
+			var base_type := get_base_type(entry.base_type)
+			if base_type.is_empty():
+				errors.append("%s: unknown base type \"%s\"" % [where, entry.base_type])
+			for key in entry.stats:
+				if not base_type.is_empty() and not base_type.stats.has(key):
+					errors.append("%s: base type \"%s\" has no stat \"%s\" (it has %s)"
+							% [where, entry.base_type, key, ", ".join(base_type.stats)])
+				if not (entry.stats[key] is int or entry.stats[key] is float):
+					errors.append("%s: stat \"%s\" must be a number" % [where, key])
+			items[entry.id] = entry
+
+
+## The objects of the list [param list] (the [param key] field of
+## [param file]) whose fields check out against [param spec].
+func _entries(file: String, list: Array, key: String, spec: Dictionary) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for i in list.size():
+		var where := "%s: %s[%d]" % [file, key, i]
+		if not list[i] is Dictionary:
+			errors.append("%s must be an object" % where)
+		elif _check_fields(where, list[i], spec):
+			result.append(list[i])
+	return result
+
+
+## Checks that a base type's or material's mesh, icon and icon mask exist.
+func _check_visuals(where: String, entry: Dictionary) -> void:
+	for field in ["mesh", "icon"]:
+		if not ResourceLoader.exists(entry[field]):
+			errors.append("%s: %s \"%s\" does not exist" % [where, field, entry[field]])
+	var mask := icon_mask_path(entry.icon)
+	if ResourceLoader.exists(entry.icon) and not ResourceLoader.exists(mask):
+		errors.append("%s: icon has no tint mask \"%s\"" % [where, mask])
 
 
 func _load_places(file: String, village: Dictionary) -> void:
@@ -202,6 +355,8 @@ func _check_npc_refs(file: String, npc: Dictionary) -> void:
 			errors.append("%s: %s must be an object {\"item_id\", \"count\"}" % [file, where])
 			continue
 		_check_text(file, where + ".item_id", entry.get("item_id"))
+		if entry.get("item_id") is String and not has_item(entry.item_id):
+			errors.append("%s: %s.item_id names unknown item \"%s\"" % [file, where, entry.item_id])
 		var count: Variant = entry.get("count")
 		if not _is_whole(count) or count < 1:
 			errors.append("%s: %s.count must be a whole number >= 1" % [file, where])
@@ -258,6 +413,12 @@ static func _kind_problem(value: Variant, kind: String) -> String:
 		"bool":
 			if not value is bool:
 				return "must be true or false"
+		"tier":
+			if not _is_whole(value) or value < 1 or value > MAX_TIER:
+				return "must be a whole number from 1 to %d" % MAX_TIER
+		"color":
+			if not value is String or not Color.html_is_valid(value):
+				return "must be a colour such as \"#a8603e\""
 	return ""
 
 

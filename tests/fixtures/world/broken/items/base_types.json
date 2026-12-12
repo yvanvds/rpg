@@ -1,0 +1,36 @@
+{
+	"usages": {"main_hand": "held"},
+	"stats": {"damage": "hits"},
+	"base_types": [
+		{
+			"id": "tool",
+			"name": "Tool",
+			"description": "A tool.",
+			"usage": "belt",
+			"stats": ["damage", "charm"],
+			"mesh": "res://nope.glb",
+			"icon": "res://assets/mossbrook_items/icons/tool.png",
+			"tint": "#ffffff"
+		},
+		{
+			"id": "tool",
+			"name": "Tool again",
+			"description": "A second tool.",
+			"usage": "main_hand",
+			"stats": ["damage"],
+			"mesh": "res://assets/kenney_survival_kit/tool-pickaxe.glb",
+			"icon": "res://assets/mossbrook_items/icons/tool.png",
+			"tint": "#ffffff"
+		},
+		{
+			"id": "food",
+			"name": "Food",
+			"description": "Something to eat.",
+			"usage": "main_hand",
+			"stats": ["damage"],
+			"mesh": "res://assets/mossbrook_items/food.glb",
+			"icon": "res://assets/mossbrook_items/icons/food.png",
+			"tint": "brown"
+		}
+	]
+}

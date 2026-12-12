@@ -4,10 +4,10 @@ extends RefCounted
 ##
 ## The action validators only check an action's shape; whether the action is
 ## possible in the world (does this place exist, does the NPC own this item)
-## is asked here. The systems that answer those questions (places, inventory,
-## quests) do not exist yet, so every check in this base class answers
-## [constant NOT_SUPPORTED] and the action is dropped. Later systems subclass
-## this, or replace it, and override the methods they can answer.
+## is asked here. Every check in this base class answers
+## [constant NOT_SUPPORTED] and the action is dropped: it is what an NPC
+## outside the world gets (the debug chat). The village's VillageWorldHooks
+## overrides the methods it can answer (walk_to, give_item).
 ##
 ## A check returns "" when the action is allowed, otherwise the reason it is
 ## not. An apply method is only called for an action whose check returned "".

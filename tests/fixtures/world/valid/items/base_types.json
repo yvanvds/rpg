@@ -1,0 +1,26 @@
+{
+	"usages": {"main_hand": "held", "consumable": "eaten"},
+	"stats": {"damage": "hits", "nourishment": "fills"},
+	"base_types": [
+		{
+			"id": "tool",
+			"name": "Tool",
+			"description": "A tool.",
+			"usage": "main_hand",
+			"stats": ["damage"],
+			"mesh": "res://assets/kenney_survival_kit/tool-pickaxe.glb",
+			"icon": "res://assets/mossbrook_items/icons/tool.png",
+			"tint": "#ffffff"
+		},
+		{
+			"id": "food",
+			"name": "Food",
+			"description": "Something to eat.",
+			"usage": "consumable",
+			"stats": ["nourishment"],
+			"mesh": "res://assets/mossbrook_items/food.glb",
+			"icon": "res://assets/mossbrook_items/icons/food.png",
+			"tint": "#c08a4a"
+		}
+	]
+}

@@ -91,6 +91,10 @@ var current_place := ""
 var current_animation := &""
 ## What the NPC remembers of the player (saved by the NpcSpawner).
 var memory: NpcMemory
+## What the NPC carries: what it can give the player (give_item). The
+## NpcSpawner fills it from the sheet's "inventory"; it is saved with the
+## NPC's state.
+var inventory := Inventory.new()
 
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var _rng := RandomNumberGenerator.new()
@@ -228,8 +232,9 @@ func clear_goal() -> void:
 	_held_place = ""
 
 
-## Where the NPC is and what it is set on, for a save (SaveSystem):
-## [code]{"position": [x, y, z], "facing": radians, "goal": {...}, "held_place": id, "held_period": name}[/code].
+## Where the NPC is, what it is set on and what it carries, for a save
+## (SaveSystem): [code]{"position": [x, y, z], "facing": radians, "goal": {...},
+## "held_place": id, "held_period": name, "inventory": Inventory.to_dict()}[/code].
 ## The schedule and the clock decide the rest.
 func save_state() -> Dictionary:
 	return {
@@ -238,6 +243,7 @@ func save_state() -> Dictionary:
 		"goal": goal.duplicate(),
 		"held_place": _held_place,
 		"held_period": _held_period,
+		"inventory": inventory.to_dict(),
 	}
 
 
@@ -259,6 +265,8 @@ func load_state(data: Dictionary) -> void:
 		goal = {"type": GOAL_WALK_TO, "place": str(saved_goal.place)}
 	_held_place = str(data.get("held_place", ""))
 	_held_period = str(data.get("held_period", ""))
+	if data.get("inventory") is Dictionary:
+		inventory.load_dict(data.inventory)
 	current_place = ""
 	state = State.WAITING
 

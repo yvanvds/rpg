@@ -1,0 +1,35 @@
+{
+	"properties": {"powdery": "fine as dust"},
+	"materials": [
+		{
+			"id": "flour",
+			"name": "Flour",
+			"tier": 1,
+			"properties": ["powdery"],
+			"description": "Fine.",
+			"mesh": "res://assets/mossbrook_items/lump.glb",
+			"icon": "res://assets/mossbrook_items/icons/lump.png",
+			"tint": "#f0ead8"
+		},
+		{
+			"id": "grit",
+			"name": "Grit",
+			"tier": 4,
+			"properties": ["powdery"],
+			"description": "Too good.",
+			"mesh": "res://assets/mossbrook_items/lump.glb",
+			"icon": "res://assets/mossbrook_items/icons/lump.png",
+			"tint": "#808080"
+		},
+		{
+			"id": "goo",
+			"name": "Goo",
+			"tier": 2,
+			"properties": ["sticky"],
+			"description": "Sticky.",
+			"mesh": "res://assets/mossbrook_items/lump.glb",
+			"icon": "res://assets/kenney_survival_kit/Textures/colormap.png",
+			"tint": "#40a040"
+		}
+	]
+}

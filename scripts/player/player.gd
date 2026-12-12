@@ -11,6 +11,9 @@ extends CharacterBody3D
 ## move_back, move_left, move_right, sprint, jump, interact, camera_zoom_in,
 ## camera_zoom_out, capture_cursor and release_cursor. Mouse motion turns the
 ## camera while the cursor is captured.
+##
+## The player carries an [Inventory] (the pack), with
+## [member inventory_slots] slots; the Village saves it.
 
 ## Emitted when the interactable the player is offered changes (null: none).
 signal interactable_changed(interactable: Interactable)
@@ -57,6 +60,10 @@ signal interactable_changed(interactable: Interactable)
 ## How long a message from [method show_message] stays up, in seconds.
 @export var message_seconds := 3.0
 
+@export_group("Inventory")
+## How many slots the pack has.
+@export var inventory_slots := 24
+
 ## Camera yaw and pitch, in radians. Yaw 0 looks along -Z.
 var camera_yaw := 0.0
 var camera_pitch := deg_to_rad(-15.0)
@@ -67,6 +74,8 @@ var current_animation := &""
 ## False while something else has the controls (a conversation): the player
 ## stands still, ignores its actions and offers no interactable.
 var controls_enabled := true
+## What the player carries: the pack, [member inventory_slots] slots.
+var inventory := Inventory.new()
 
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var _jump_requested := false
@@ -81,6 +90,7 @@ var _message_time_left := 0.0
 
 
 func _ready() -> void:
+	inventory.max_slots = inventory_slots
 	_spring_arm.add_excluded_object(get_rid())
 	_spring_arm.spring_length = clampf(_spring_arm.spring_length, min_zoom, max_zoom)
 	_animation_player = CharacterAnimations.find_player(_visual)

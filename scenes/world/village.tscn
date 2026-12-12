@@ -61,6 +61,8 @@
 [ext_resource type="PackedScene" path="res://assets/mossbrook_props/bush_large.glb" id="59_bush_large"]
 [ext_resource type="PackedScene" path="res://assets/mossbrook_props/bush_berries.glb" id="60_bush_berries"]
 [ext_resource type="PackedScene" path="res://scenes/ui/conversation.tscn" id="61_conversation"]
+[ext_resource type="PackedScene" path="res://scenes/ui/inventory_screen.tscn" id="62_inventory_screen"]
+[ext_resource type="PackedScene" path="res://scenes/items/material_pickup.tscn" id="63_material_pickup"]
 
 [sub_resource type="Curve3D" id="Curve3D_1"]
 _data = {
@@ -708,6 +710,98 @@ transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -14.5, 0, 1)
 script = ExtResource("7_npc_spawn")
 npc_id = "marta"
 
+[node name="Pickups" type="Node3D" parent="Mossbrook"]
+
+[node name="GlowcapStones1" parent="Mossbrook/Pickups" instance=ExtResource("63_material_pickup") groups=["snap_to_ground"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -20, 0, -132)
+material_id = "glowcap"
+
+[node name="GlowcapStones2" parent="Mossbrook/Pickups" instance=ExtResource("63_material_pickup") groups=["snap_to_ground"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -17.5, 0, -134.5)
+material_id = "glowcap"
+
+[node name="GlowcapStones3" parent="Mossbrook/Pickups" instance=ExtResource("63_material_pickup") groups=["snap_to_ground"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -23, 0, -129.5)
+material_id = "glowcap"
+
+[node name="GlowmossFallenTree" parent="Mossbrook/Pickups" instance=ExtResource("63_material_pickup") groups=["snap_to_ground"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9, 0, -149)
+material_id = "glowmoss"
+
+[node name="GlowmossClearing" parent="Mossbrook/Pickups" instance=ExtResource("63_material_pickup") groups=["snap_to_ground"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -27, 0, -122)
+material_id = "glowmoss"
+
+[node name="OwlFeatherCampfire" parent="Mossbrook/Pickups" instance=ExtResource("63_material_pickup") groups=["snap_to_ground"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -13, 0, -118)
+material_id = "owl_feather"
+
+[node name="OwlFeatherPath" parent="Mossbrook/Pickups" instance=ExtResource("63_material_pickup") groups=["snap_to_ground"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 0, -146)
+material_id = "owl_feather"
+
+[node name="SpiderSilkWest" parent="Mossbrook/Pickups" instance=ExtResource("63_material_pickup") groups=["snap_to_ground"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -30, 0, -140)
+material_id = "spider_silk"
+
+[node name="SpiderSilkEast" parent="Mossbrook/Pickups" instance=ExtResource("63_material_pickup") groups=["snap_to_ground"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15, 0, -140)
+material_id = "spider_silk"
+
+[node name="EmberShardStakes" parent="Mossbrook/Pickups" instance=ExtResource("63_material_pickup") groups=["snap_to_ground"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.5, 0, -137)
+material_id = "ember_shard"
+
+[node name="OakBranchMeadowWest" parent="Mossbrook/Pickups" instance=ExtResource("63_material_pickup") groups=["snap_to_ground"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -45, 0, -95)
+material_id = "oak_branch"
+count = 2
+
+[node name="OakBranchMeadowEast" parent="Mossbrook/Pickups" instance=ExtResource("63_material_pickup") groups=["snap_to_ground"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 30, 0, -95)
+material_id = "oak_branch"
+count = 2
+
+[node name="OakBranchWestWoods" parent="Mossbrook/Pickups" instance=ExtResource("63_material_pickup") groups=["snap_to_ground"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -70, 0, 20)
+material_id = "oak_branch"
+count = 2
+
+[node name="OakBranchMill" parent="Mossbrook/Pickups" instance=ExtResource("63_material_pickup") groups=["snap_to_ground"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 50, 0, 110)
+material_id = "oak_branch"
+count = 2
+
+[node name="RiverReedNorth" parent="Mossbrook/Pickups" instance=ExtResource("63_material_pickup") groups=["snap_to_ground"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 95, 0, -40)
+material_id = "river_reed"
+count = 3
+
+[node name="RiverReedSouth" parent="Mossbrook/Pickups" instance=ExtResource("63_material_pickup") groups=["snap_to_ground"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 96, 0, 30)
+material_id = "river_reed"
+count = 3
+
+[node name="RiverClayMiddle" parent="Mossbrook/Pickups" instance=ExtResource("63_material_pickup") groups=["snap_to_ground"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 94, 0, 0)
+material_id = "river_clay"
+count = 2
+
+[node name="RiverClaySouth" parent="Mossbrook/Pickups" instance=ExtResource("63_material_pickup") groups=["snap_to_ground"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 93, 0, 90)
+material_id = "river_clay"
+count = 2
+
+[node name="FlintRockslideWest" parent="Mossbrook/Pickups" instance=ExtResource("63_material_pickup") groups=["snap_to_ground"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 0, 164)
+material_id = "flint"
+count = 2
+
+[node name="FlintRockslideEast" parent="Mossbrook/Pickups" instance=ExtResource("63_material_pickup") groups=["snap_to_ground"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3, 0, 165)
+material_id = "flint"
+count = 2
+
 [node name="PlayerSpawn" type="Marker3D" parent="Mossbrook" groups=["snap_to_ground"]]
 unique_name_in_owner = true
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 150)
@@ -717,6 +811,9 @@ unique_name_in_owner = true
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.3, 150)
 
 [node name="Conversation" parent="." instance=ExtResource("61_conversation")]
+unique_name_in_owner = true
+
+[node name="InventoryScreen" parent="." instance=ExtResource("62_inventory_screen")]
 unique_name_in_owner = true
 
 [node name="Npcs" type="Node3D" parent="."]

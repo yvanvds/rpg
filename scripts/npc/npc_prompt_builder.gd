@@ -32,9 +32,10 @@ const MEMORY_LINE_CHARS := 300
 ## NpcActionRegistry.describe_for_prompt(). [param memory] is what the NPC
 ## remembers of the player (null: nothing), and [param earlier_lines] the
 ## lines of its recent layer to show (those from before this conversation;
-## see NpcBrain.earlier_lines).
+## see NpcBrain.earlier_lines). [param inventory] is what the NPC carries now
+## (Npc.inventory); null lists its sheet's "inventory".
 static func build_system_prompt(npc_id: String, world: WorldDataScript, action_list: String,
-		memory: NpcMemory = null, earlier_lines: Array = []) -> String:
+		memory: NpcMemory = null, earlier_lines: Array = [], inventory: Inventory = null) -> String:
 	var npc := world.get_npc(npc_id)
 	var npc_name := npc_display_name(npc)
 	var village := world.village_of(npc)
@@ -70,8 +71,7 @@ static func build_system_prompt(npc_id: String, world: WorldDataScript, action_l
 	_add_section(parts, "Your neighbours and the factions, as you see them",
 			_relationships_text(npc, world))
 	_add_section(parts, "Your usual day", _schedule_text(npc, world))
-	_add_section(parts, "What you own (item ids)", ", ".join(npc.get("inventory", []).map(
-			func(e: Dictionary) -> String: return "%s x%d" % [e.item_id, int(e.count)])))
+	_add_section(parts, "What you own (item id: name x count)", inventory_text(npc, world, inventory))
 	if npc.get("quest_giver", false):
 		_add_section(parts, "A task you could ask a capable stranger to help with, when it comes up naturally",
 				npc.get("quest_seed", ""))
@@ -135,6 +135,24 @@ static func memory_text(npc: Dictionary, memory: NpcMemory, earlier_lines: Array
 		if not lines.is_empty():
 			parts.append("Your last talks with them, word for word (oldest first):\n" + "\n".join(lines))
 	return "\n\n".join(parts)
+
+
+## What the NPC owns, for the system prompt: "brass_cog: Brass cog x6, ..."
+## from [param inventory], or from the sheet's "inventory" when it is null.
+static func inventory_text(npc: Dictionary, world: WorldDataScript, inventory: Inventory = null) -> String:
+	var counts := {}
+	if inventory != null:
+		for stack in inventory.stacks():
+			counts[stack.item.id] = counts.get(stack.item.id, 0) + int(stack.count)
+		if counts.is_empty():
+			return "Nothing you could give away."
+	else:
+		for entry in npc.get("inventory", []):
+			counts[str(entry.item_id)] = counts.get(str(entry.item_id), 0) + int(entry.count)
+	var items := PackedStringArray()
+	for id in counts:
+		items.append("%s: %s x%d" % [id, world.item_name(id), counts[id]])
+	return ", ".join(items)
 
 
 ## The user message: the recent conversation and the player's new line.

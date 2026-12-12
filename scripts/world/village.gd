@@ -10,14 +10,17 @@ extends Node3D
 ## lookups here search them all.
 ##
 ## The village also holds the Conversation UI (scenes/ui/conversation.tscn)
-## that talking to an NPC opens.
+## that talking to an NPC opens, and the InventoryScreen
+## (scenes/ui/inventory_screen.tscn) the inventory action (I) opens. The
+## areas hold the material pickups ([MaterialPickup]).
 ##
 ## On ready, the player is put at the player spawn, and the navigation mesh
 ## is baked from the areas' static colliders on a worker thread:
 ## [signal navigation_ready] tells when NPCs can find paths.
 ##
-## The village saves the game clock and the player with the SaveSystem
-## autoload (the "clock" and "player" sections of world.json; the
+## The village saves the game clock, the player, the player's inventory and
+## which pickups are gathered with the SaveSystem autoload (the "clock",
+## "player", "inventory" and "pickups" sections of world.json; the
 ## NpcSpawner saves the NPCs), and saves the game on the save_game action
 ## (F5) in a game session.
 
@@ -25,7 +28,7 @@ extends Node3D
 ## picked it up.
 signal navigation_ready
 
-const SAVE_SECTIONS := ["clock", "player"]
+const SAVE_SECTIONS := ["clock", "player", "inventory", "pickups"]
 
 var _navigation_ready := false
 var _pending_bakes := 0
@@ -33,16 +36,20 @@ var _pending_bakes := 0
 @onready var player: Player = %Player
 @onready var player_spawn: Marker3D = %PlayerSpawn
 @onready var conversation: Conversation = %Conversation
+@onready var inventory_screen: InventoryScreen = %InventoryScreen
 
 
 func _ready() -> void:
 	spawn_player()
+	inventory_screen.setup(player)
 	var save_system := _save_system()
 	var clock := get_node_or_null("/root/GameClock")
 	if save_system != null:
 		if clock != null:
 			save_system.register_section("clock", clock.save_state, clock.load_state)
 		save_system.register_section("player", player.save_state, player.load_state)
+		save_system.register_section("inventory", player.inventory.to_dict, player.inventory.load_dict)
+		save_system.register_section("pickups", save_pickups, load_pickups)
 	var areas := get_areas()
 	_pending_bakes = areas.size()
 	for area in areas:
@@ -74,6 +81,30 @@ func save_game() -> bool:
 	var err: Error = save_system.save_game()
 	player.show_message("Game saved." if err == OK else "Could not save the game (%s)." % error_string(err))
 	return err == OK
+
+
+## Which pickups are gathered, for a save: [code]{pickup path: day gathered}[/code],
+## the paths relative to the village.
+func save_pickups() -> Dictionary:
+	var data := {}
+	for pickup in MaterialPickup.all(self):
+		if pickup.taken_day > 0:
+			data[str(get_path_to(pickup))] = pickup.taken_day
+	return data
+
+
+## Puts the pickups back as [method save_pickups] found them: those in
+## [param data] gathered (until the day after), the others there to pick up.
+func load_pickups(data: Dictionary) -> void:
+	for pickup in MaterialPickup.all(self):
+		var day: Variant = data.get(str(get_path_to(pickup)), 0)
+		pickup.taken_day = int(day) if day is float or day is int else 0
+		pickup.refresh()
+
+
+## The material pickups on the map, in tree order.
+func get_pickups() -> Array[MaterialPickup]:
+	return MaterialPickup.all(self)
 
 
 ## The map's areas: the NavigationRegion3D children of this node.
