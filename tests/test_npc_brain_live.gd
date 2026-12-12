@@ -3,19 +3,13 @@ extends LlmTest
 ## when `claude` is missing (see tests/llm_test.gd). Uses the owner's quota:
 ## one request.
 
-const NPC := {
-	"name": "Fizzwick Brassbottom",
-	"race": "gnome",
-	"personality": "Eccentric, quick-talking and proud of his patents.",
-	"goal": "Getting a steam-powered weather vane to stop pointing at the tavern.",
-}
 
 
 func test_one_turn_through_the_cli_passes_schema_validation() -> void:
 	var provider := ClaudeCliProvider.new()
 	provider.load_settings()
 	add_child_autofree(provider)
-	var brain := NpcBrain.new(NPC, provider)
+	var brain := NpcBrain.new("fizzwick", get_node("/root/WorldData"), provider)
 
 	var turn: NpcTurnResult = await brain.take_turn("Hello, what are you working on?")
 

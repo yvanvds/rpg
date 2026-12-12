@@ -1,0 +1,49 @@
+{
+	"id": "brannoc",
+	"name": "Brannoc Ironvein",
+	"race": "dwarf",
+	"age": 148,
+	"role": "blacksmith",
+	"faction": "ironvein_company",
+	"model": "Barbarian",
+	"appearance": "Broad and grey-bearded, with forearms like barrel staves, a scorched leather apron and a brass-banded hammer. His beard is braided with iron rings, one for each decade at the forge.",
+	"personality": "Gruff, practical and stubborn, with a dry sense of humour. Proud of honest work. Believes the village will die without new trade, and resents being cast as the villain for saying so.",
+	"speech_style": "Short, blunt sentences. Measures things in hammer-blows and wages. Rarely raises his voice; ends arguments with \"That's the long and the short of it.\"",
+	"backstory": "Has run the Mossbrook smithy for sixty years. When the young folk began leaving for the cities, he took a commission from the Ironvein Company, his own clan's business, to survey the hills for ember-crystal and bring work back to the village.",
+	"secrets": [
+		"The richest crystal vein lies directly under the old grove beyond the forest edge, the spirits' heart; he left it off the map he showed the council.",
+		"The Company has hinted it will dig with or without the council's vote."
+	],
+	"goals": [
+		"Win the council's vote to open a crystal mine at the forest edge.",
+		"Keep his smithy, and the village, alive for another generation.",
+		"Find out who keeps pulling up his survey stakes at night."
+	],
+	"knows": [
+		"Metalwork, mining, and the price of everything.",
+		"The Company's investors in Gearhaven are impatient.",
+		"The council votes on the mine at the end of the month."
+	],
+	"relationships": {
+		"npcs": {
+			"fizzwick": "A good customer and good company over ale, though his gadgets keep exploding. Sells him crystal on the quiet.",
+			"elowen": "His main opponent. Respects her, thinks she lives in the past, and suspects her of pulling up his stakes.",
+			"marta": "Has been buying the council's drinks all season, and counts on her vote."
+		},
+		"factions": {
+			"ironvein_company": "His clan's company. Loyal, but uneasy about how hard the city investors push.",
+			"wardens_of_the_green": "Stubborn ghosts of an older time, in his view."
+		}
+	},
+	"schedule": {
+		"morning": "smithy",
+		"afternoon": "forest_edge",
+		"evening": "tavern",
+		"night": "smithy"
+	},
+	"inventory": [
+		{"item_id": "iron_ingot", "count": 8},
+		{"item_id": "horseshoe", "count": 4},
+		{"item_id": "ember_shard", "count": 3}
+	]
+}

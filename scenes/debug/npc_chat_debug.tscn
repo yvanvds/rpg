@@ -58,6 +58,14 @@ custom_minimum_size = Vector2(32, 32)
 layout_mode = 2
 script = ExtResource("2_spin")
 
+[node name="NpcLabel" type="Label" parent="Margin/Layout/TopBar"]
+layout_mode = 2
+text = "NPC:"
+
+[node name="NpcSelect" type="OptionButton" parent="Margin/Layout/TopBar"]
+unique_name_in_owner = true
+layout_mode = 2
+
 [node name="ProviderLabel" type="Label" parent="Margin/Layout/TopBar"]
 layout_mode = 2
 text = "Provider:"

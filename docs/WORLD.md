@@ -1,0 +1,92 @@
+# The world: Aerendel and the village of Mossbrook
+
+A readable overview of the authored world, for the owner. The data under
+[`data/`](../data/) is the source of truth: this page summarises it and must be
+kept consistent with it (a GUT test checks that every name and id below exists
+in the data). The format is described in
+[DESIGN.md](DESIGN.md#world-data).
+
+## Aerendel
+
+An old realm of deep forests, river valleys and dwarf-delved mountains, where
+elves, dwarves, humans and gnomes have long lived side by side. High fantasy
+first, steampunk second: steam engines and brass gadgets are new, rare and much
+talked about.
+
+Long ago the **Elder Pact** bound the forest spirits to guard the land in
+return for respect. Forty years ago the gnome tinkerers of **Gearhaven**
+learned to fire their boilers with **ember-crystal**, a glowing stone found
+deep under old forests. Digging it out drives the spirits away. That is the
+quiet conflict at the heart of the first village: steam against the old magic,
+told with both whimsy and sadness.
+
+## Factions
+
+| Faction | In short | Wants |
+|---|---|---|
+| The Honourable Guild of Tinkerers | Gnome-founded inventors' guild from Gearhaven; patents and steam. | A steam pump in every village, a patent on every pump, one day a rail line to Gearhaven. |
+| The Ironvein Mining Company | Dwarf-run company mining ember-crystal, now pushed by city investors. | A crystal mine at the edge of the Elderwood, with the council's permission if possible. |
+| The Wardens of the Green | A dwindling order of hedge-wardens who keep the Elder Pact. | Keep the Elderwood whole and stop the last spirits from leaving. |
+
+## Mossbrook
+
+A small farming village on a slow river at the edge of the Elderwood. The
+village council meets in the tavern and must soon **vote on whether to allow a
+crystal mine** at the forest edge. Everyone has a stake in that vote.
+
+| Place id | Name | What is there |
+|---|---|---|
+| `square` | the village square | Cobbled heart of the village, notice board. |
+| `well` | the old well | Mossy well once blessed by a water spirit. |
+| `tavern` | The Tipsy Kettle | Marta's tavern and inn; the council meets in the back room. |
+| `smithy` | Brannoc's smithy | Stone smithy with a new chimney and a steam bellows. |
+| `workshop` | Fizzwick's workshop | Cluttered workshop with a steam-powered weather vane. |
+| `crafting_bench` | the crafting bench | Shared workbench beside the workshop, open to anyone. |
+| `herb_garden` | Elowen's herb garden | Walled garden and cottage; the wind chimes have gone silent. |
+| `forest_edge` | the forest edge | Standing stones, glowcap mushrooms, survey stakes; the path to the old grove. |
+
+## People
+
+**Fizzwick Brassbottom** (`fizzwick`): gnome, 63, tinkerer, Guild of Tinkerers.
+The whimsical inventor. Quick-talking, proud, calls everyone "my dear
+sprocket", feuds by letter over the self-winding spoon. Wants his weather vane
+to stop pointing at the tavern, a guild medal, and a smokeless boiler that would
+prove steam and spirits can get along. *Secrets:* the spoon was really his late
+apprentice's invention; he buys ember-crystal from Brannoc off the books.
+Morning in the workshop, afternoon at the crafting bench, evening in the tavern.
+
+**Brannoc Ironvein** (`brannoc`): dwarf, 148, blacksmith, Ironvein Company.
+Gruff, practical, believes the village dies without new trade. Wants the
+council to approve the mine, and wants to know who keeps pulling up his survey
+stakes. *Secrets:* the richest vein lies under the old grove, the spirits'
+heart, and he left it off the council's map; the Company may dig without the
+vote anyway. Smithy in the morning, forest edge in the afternoon, tavern in the
+evening.
+
+**Elowen Thistlewood** (`elowen`): elf, 312, hedge-warden and herbalist,
+Wardens of the Green. The grounded "industry versus old magic" story. Calm,
+watchful, grieving the spirits who have left. Wants to stop the mine and find
+someone she trusts to carry an offering to the old grove. *Secrets:* she is the
+one pulling up the survey stakes; her life is bound to the grove, and she will
+fade if it dies. Herb garden by day, forest edge in the afternoon and at night.
+
+**Marta Hollyhock** (`marta`): human, 47, tavern keeper and council member, no
+faction. Warm, shrewd, the village's gossip. **Quest giver**: she needs three
+glowcap mushrooms from the forest edge for her harvest stew (reward: a meal, a
+room, and gossip). *Secrets:* the tavern is deep in debt, she knows Brannoc is
+buying the council's drinks, and she has half-promised the Company her vote
+without telling Elowen. Tavern most of the day, the well in the afternoon.
+
+## Tensions
+
+- **The vote.** Brannoc counts on Marta's vote; Elowen trusts Marta to vote
+  against the mine; Marta has half-promised it to the Company.
+- **The stakes.** Brannoc suspects Elowen of pulling up his survey stakes; she
+  is, and he is hiding what the survey found under the grove.
+- **The crystal.** Fizzwick wants Elowen's blessing for a smokeless boiler,
+  while secretly buying the crystal whose mining would destroy her grove.
+- **Small debts.** Fizzwick owes Marta a bar tab and a fixed kettle.
+
+The NPC models are stand-ins from KayKit Adventurers (`model` in each sheet):
+Fizzwick uses Rogue, Brannoc Barbarian, Elowen Mage, Marta Knight. Races are
+plain strings; the playable race list is still an open question.

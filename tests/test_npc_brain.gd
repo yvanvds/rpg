@@ -13,11 +13,8 @@ class WalkOnlyHooks:
 		walked.append(place_id)
 
 
-const NPC := {
-	"name": "Fizzwick",
-	"race": "gnome",
-	"personality": "Eccentric and proud of his patents.",
-}
+const WorldDataScript := preload("res://scripts/world/world_data.gd")
+const FIXTURE_DIR := "res://tests/fixtures/world/valid"
 
 var _provider: FakeAiProvider
 var _hooks: WalkOnlyHooks
@@ -28,7 +25,9 @@ func before_each() -> void:
 	_provider = FakeAiProvider.new()
 	add_child_autofree(_provider)
 	_hooks = WalkOnlyHooks.new()
-	_brain = NpcBrain.new(NPC, _provider, NpcActionRegistry.create_default(_hooks))
+	var world: WorldDataScript = autofree(WorldDataScript.new())
+	world.load_dir(FIXTURE_DIR)
+	_brain = NpcBrain.new("ada", world, _provider, NpcActionRegistry.create_default(_hooks))
 
 
 func _reply(value: Variant) -> void:
@@ -50,14 +49,20 @@ func test_valid_reply_gives_speech_mood_and_accepted_actions() -> void:
 	assert_eq(_hooks.walked, ["forge"], "accepted actions are applied")
 
 
+func test_brain_holds_the_npc_sheet_from_the_world() -> void:
+	assert_eq(_brain.npc_id, "ada")
+	assert_eq(_brain.npc.name, "Ada")
+
+
 func test_request_uses_smart_tier_schema_and_prompts() -> void:
 	_reply({"speech": "Hm?", "mood": "neutral", "actions": []})
 	await _brain.take_turn("Hello, what are you working on?")
 	var job: AiJob = _provider.received[0]
 	assert_eq(job.tier, AiProvider.TIER_SMART)
 	assert_eq(job.schema, NpcBrain.RESPONSE_SCHEMA)
-	assert_string_contains(job.system_prompt, "You are Fizzwick")
-	assert_string_contains(job.system_prompt, "Eccentric and proud of his patents.")
+	assert_string_contains(job.system_prompt, "You are Ada")
+	assert_string_contains(job.system_prompt, "ADA_PERSONALITY")
+	assert_string_contains(job.system_prompt, "LORE_PREMISE_MARKER", "the prompt is built from the world data")
 	assert_string_contains(job.system_prompt, "\"type\": \"give_item\"", "the action list is in the prompt")
 	assert_string_contains(job.user_message, "Hello, what are you working on?")
 
@@ -98,7 +103,7 @@ func test_malformed_reply_falls_back() -> void:
 	_provider.replies.append({"text": "Well, hello there! {not json"})
 	var turn: NpcTurnResult = await _brain.take_turn("Hi")
 	assert_true(turn.fallback)
-	assert_eq(turn.speech, "Fizzwick seems lost in thought.")
+	assert_eq(turn.speech, "Ada seems lost in thought.")
 	assert_eq(turn.mood, "neutral")
 	assert_eq(turn.accepted, [])
 	assert_string_contains(turn.error, "not valid JSON")
@@ -108,7 +113,7 @@ func test_empty_reply_falls_back() -> void:
 	_provider.replies.append({"text": ""})
 	var turn: NpcTurnResult = await _brain.take_turn("Hi")
 	assert_true(turn.fallback)
-	assert_eq(turn.speech, "Fizzwick seems lost in thought.")
+	assert_eq(turn.speech, "Ada seems lost in thought.")
 
 
 func test_reply_off_schema_falls_back() -> void:
@@ -138,7 +143,7 @@ func test_history_feeds_the_next_turn() -> void:
 	await _brain.take_turn("Nice gears.")
 	await _brain.take_turn("Can I borrow one?")
 	assert_string_contains(_provider.received[1].user_message,
-			"Player: Nice gears.\nFizzwick: Patented, every one.")
+			"Player: Nice gears.\nAda: Patented, every one.")
 	assert_eq(_brain.history.size(), 4)
 
 

@@ -45,7 +45,7 @@ func test_typed_message_gets_a_reply_while_the_spinner_keeps_turning() -> void:
 
 	var log_text: String = _scene.get_node("%ConversationLog").get_parsed_text()
 	assert_string_contains(log_text, "You: Hello, what are you working on?")
-	assert_string_contains(log_text, "Fizzwick Brassbottom: " + turn.speech)
+	assert_string_contains(log_text, "%s: %s" % [_scene.brain.npc.name, turn.speech])
 	assert_string_contains(_scene.get_node("%MoodLabel").text, "Mood: happy")
 	var rejected: String = _scene.get_node("%RejectedList").get_parsed_text()
 	assert_string_contains(rejected, "walk_to")
@@ -68,3 +68,45 @@ func test_provider_dropdown_switches_provider() -> void:
 	select.select(0)
 	select.item_selected.emit(0)
 	assert_true(_scene.current_provider() is FakeAiProvider)
+
+
+func test_npc_picker_lists_every_npc_in_the_world_data() -> void:
+	var select: OptionButton = _scene.get_node("%NpcSelect")
+	var world: Node = get_tree().root.get_node("WorldData")
+	assert_eq(select.item_count, world.npc_ids().size())
+	for i in select.item_count:
+		assert_eq(select.get_item_text(i), world.get_npc(select.get_item_metadata(i)).name)
+	assert_eq(_scene.brain.npc_id, select.get_item_metadata(select.selected), "the first NPC is picked")
+
+
+func test_picking_each_npc_starts_a_conversation_with_that_npc() -> void:
+	_scene.fake_delay_sec = 0.0
+	var select: OptionButton = _scene.get_node("%NpcSelect")
+	var fake: FakeAiProvider = _scene.current_provider()
+	watch_signals(_scene)
+	for i in select.item_count:
+		var npc_id: String = select.get_item_metadata(i)
+		select.select(i)
+		select.item_selected.emit(i)
+		assert_eq(_scene.brain.npc_id, npc_id)
+		assert_eq(_scene.current_provider(), fake, "the provider is kept")
+		var npc: Dictionary = _scene.brain.npc
+		var log_label: RichTextLabel = _scene.get_node("%ConversationLog")
+		assert_string_contains(log_label.get_parsed_text(), "You find %s at" % npc.name)
+
+		_scene.get_node("%MessageInput").text = "Who are you?"
+		_scene.get_node("%SendButton").pressed.emit()
+		assert_true(select.disabled, "the NPC picker is locked during a turn")
+		var deadline := Time.get_ticks_msec() + 5000
+		while _scene.busy and Time.get_ticks_msec() < deadline:
+			await get_tree().process_frame
+		assert_false(_scene.busy)
+		assert_false(select.disabled)
+
+		var job: AiJob = fake.received[-1]
+		assert_string_contains(job.system_prompt, "You are %s," % npc.name)
+		assert_string_contains(job.system_prompt, npc.personality)
+		var log_text := log_label.get_parsed_text()
+		assert_string_contains(log_text, "%s: Well met, traveller! I'm %s." % [npc.name, npc.name])
+		assert_eq(log_text.count("You: Who are you?"), 1, "the log was cleared for the new NPC")
+	assert_signal_emit_count(_scene, "turn_finished", select.item_count)

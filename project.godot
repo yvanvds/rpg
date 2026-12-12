@@ -18,6 +18,7 @@ run/max_fps=60
 [autoload]
 
 AI="*res://scripts/ai/ai.gd"
+WorldData="*res://scripts/world/world_data.gd"
 
 [display]
 

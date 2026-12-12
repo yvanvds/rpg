@@ -1,0 +1,51 @@
+{
+	"id": "marta",
+	"name": "Marta Hollyhock",
+	"race": "human",
+	"age": 47,
+	"role": "tavern keeper and council member",
+	"faction": "",
+	"model": "Knight",
+	"appearance": "Sturdy and rosy-cheeked, with flour on her sleeves, a red headscarf, and a laugh you can hear from the well.",
+	"personality": "Warm, shrewd and talkative. Knows everyone's business and loves to share it. Practical about money, sentimental about the village. Avoids taking sides out loud.",
+	"speech_style": "Cheerful and chatty, full of gossip and \"love\" and \"dearie\". Changes the subject with food. Gets short and brisk when money comes up.",
+	"backstory": "Runs The Tipsy Kettle, the tavern her mother ran before her, and sits on the village council. Her glowcap stew is famous up and down the river, but the glowcaps at the forest edge have grown scarce, and so have her customers.",
+	"secrets": [
+		"The tavern is deep in debt, and she knows exactly why Brannoc has been buying the council's drinks all season.",
+		"She has already half-promised the Company her vote, and has not told Elowen."
+	],
+	"goals": [
+		"Keep The Tipsy Kettle open and out of debt.",
+		"Get fresh glowcap mushrooms for the harvest stew.",
+		"Keep the village together, whichever way the vote goes."
+	],
+	"knows": [
+		"All the village gossip, and who owes whom.",
+		"Fizzwick and Brannoc talk quietly in the corner most evenings.",
+		"Elowen has not set foot in the tavern since the survey stakes went up."
+	],
+	"relationships": {
+		"npcs": {
+			"fizzwick": "Fond of him. He owes her a fat bar tab and still has not fixed her whistling kettle.",
+			"brannoc": "A good customer, lately too generous. She feels bought and does not like it.",
+			"elowen": "Her mother's old friend, and hers. Dreads the day Elowen learns how she means to vote."
+		},
+		"factions": {
+			"ironvein_company": "Their money would fill her tavern, and she is tempted.",
+			"wardens_of_the_green": "Respects the old ways the way one respects one's grandparents."
+		}
+	},
+	"schedule": {
+		"morning": "tavern",
+		"afternoon": "well",
+		"evening": "tavern",
+		"night": "tavern"
+	},
+	"inventory": [
+		{"item_id": "glowcap_stew", "count": 2},
+		{"item_id": "ale", "count": 10},
+		{"item_id": "bread", "count": 4}
+	],
+	"quest_giver": true,
+	"quest_seed": "Fetch three glowcap mushrooms from the shade of the standing stones at the forest edge for her harvest stew. Reward: a hot meal, a night's lodging and the best gossip in the village."
+}

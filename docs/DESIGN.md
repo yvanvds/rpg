@@ -109,10 +109,15 @@ This is the core rule of the runtime AI integration.
 
 `NpcBrain` (`scripts/npc/`) runs one conversation turn: it builds the NPC's
 prompts (`NpcPromptBuilder`), asks the provider on the **smart** tier, and
-validates the reply. The NPC context is a plain Dictionary for now (`name`,
-`race`, `personality`, `backstory`, `goal`, `knows_about_player`), plus the
-recent conversation lines; the real NPC data format comes with the world
-content.
+validates the reply. The prompt is built from an NPC id and the
+[world data](#world-data): the lore bible, the NPC's village and its named
+places (the ids `walk_to` targets), its faction, its own sheet, and its
+relationships to the other NPCs and factions, plus the recent conversation
+lines. The sheet's secrets are in the prompt, marked as guarded: the NPC does
+not reveal them readily, but a player who earns its trust or coaxes cleverly
+may draw them out. A system prompt must stay under 8,000 characters
+(`NpcPromptBuilder.CHAR_BUDGET`, about 2,000 tokens); a test holds every
+authored NPC to it.
 
 **Response schema** (passed to the provider as JSON Schema):
 
@@ -153,9 +158,9 @@ off-schema reply, or a blank `speech` never crashes: the turn falls back to a
 narration line such as "Fizzwick seems lost in thought."
 
 The debug scene `scenes/debug/npc_chat_debug.tscn` is the CLI bridge proof
-(see [First milestone](#first-milestone)): free-text chat with a hard-coded
-gnome tinkerer, switchable between the fake and the Claude CLI provider, with
-a spinner that keeps turning while a request runs.
+(see [First milestone](#first-milestone)): free-text chat with any NPC from
+the world data, picked in a dropdown, switchable between the fake and the
+Claude CLI provider, with a spinner that keeps turning while a request runs.
 
 ## Real-time world, slow brain
 
@@ -290,6 +295,38 @@ out every imported model under this environment:
 
 - **One hand-authored map**, authored by Claude, **grown incrementally** over the
   course of the project.
+
+### World data
+
+The authoring AI writes the world as **JSON under `data/`** (not Godot `.tres`
+resources: JSON is easy to write, diff and review, and matches the save
+format). The `WorldData` autoload (`scripts/world/world_data.gd`) loads it at
+startup and validates it: required fields and their types, unique ids (an
+NPC's or faction's id matches its file name), and references that resolve
+(factions, relationships, schedule places, models). Each problem is reported
+as one line naming the file.
+
+- `data/lore/world.json`: the **lore bible**: `name`, `premise`, `balance`,
+  `history`, `magic_and_technology`, `tone`. It goes into every NPC prompt, so
+  it stays under 400 words.
+- `data/factions/<id>.json`: `id`, `name`, `summary` (one line), `description`,
+  `aims`.
+- `data/places/<village id>.json`: a village (`id`, `name`, `description`) and
+  its named `places`, each with a stable `id`, `name` and `description`. Place
+  ids are what `walk_to` targets and what the map places markers for.
+- `data/npcs/<id>.json`: `id`, `name`, `race` (a plain string: the race list is
+  an [open question](#open-questions)), `age`, `role`, `faction` (an id, or
+  `""` for none), `appearance`, `personality`, `speech_style`, `backstory`,
+  `secrets`, `goals` and `knows` (lists of strings), `relationships`
+  (`{"npcs": {id: attitude}, "factions": {id: attitude}}`), `schedule` (a place
+  id for each of `morning`, `afternoon`, `evening`, `night`), `inventory`
+  (`[{"item_id", "count"}]`), and optionally `model` (a KayKit Adventurers
+  stand-in body: `Knight`, `Mage`, `Rogue` or `Barbarian`) and `quest_giver`
+  with a `quest_seed` idea.
+
+The first village is **Mossbrook**, in the realm of **Aerendel**, with four
+NPCs pulling in different directions over a vote on a crystal mine at the
+forest edge. [`WORLD.md`](WORLD.md) is the readable overview.
 
 ## First milestone
 

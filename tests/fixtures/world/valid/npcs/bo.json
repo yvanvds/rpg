@@ -1,0 +1,39 @@
+{
+	"id": "bo",
+	"name": "Bo",
+	"race": "human",
+	"age": 40,
+	"role": "innkeeper",
+	"faction": "",
+	"appearance": "Small.",
+	"personality": "BO_PERSONALITY",
+	"speech_style": "Quick.",
+	"backstory": "Born here.",
+	"secrets": [
+		"BO_SECRET"
+	],
+	"goals": [
+		"BO_GOAL"
+	],
+	"knows": [
+		"The mill wheel squeaks."
+	],
+	"relationships": {
+		"npcs": {
+			"ada": "Her cousin."
+		},
+		"factions": {}
+	},
+	"schedule": {
+		"morning": "mill",
+		"afternoon": "mill",
+		"evening": "inn",
+		"night": "inn"
+	},
+	"inventory": [
+		{
+			"item_id": "flour",
+			"count": 2
+		}
+	]
+}

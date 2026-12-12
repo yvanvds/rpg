@@ -3,11 +3,11 @@ extends RefCounted
 ## One NPC's side of a conversation: the NPC turn protocol.
 ##
 ## [codeblock]
-## var brain := NpcBrain.new(npc_context, provider)
+## var brain := NpcBrain.new("fizzwick", WorldData, provider)
 ## var turn: NpcTurnResult = await brain.take_turn("Hello, what are you working on?")
 ## [/codeblock]
 ##
-## A turn builds the prompts (NpcPromptBuilder), asks the provider on the smart
+## A turn builds the prompts (NpcPromptBuilder) from the NPC's world data, asks the provider on the smart
 ## tier for a reply matching [constant RESPONSE_SCHEMA], then validates every
 ## proposed action with the NpcActionRegistry ("AI proposes, engine
 ## disposes", docs/DESIGN.md). Accepted actions are applied; rejected ones
@@ -39,7 +39,11 @@ const RESPONSE_SCHEMA := {
 
 const DEFAULT_MAX_HISTORY := 12
 
-## The NPC context (see NpcPromptBuilder).
+## The NPC's id in [member world].
+var npc_id: String
+## The world data the NPC's context comes from (scripts/world/world_data.gd).
+var world: NpcPromptBuilder.WorldDataScript
+## The NPC's sheet from [member world]; what the action validators see.
 var npc: Dictionary
 var provider: AiProvider
 var registry: NpcActionRegistry
@@ -52,9 +56,13 @@ var max_history := DEFAULT_MAX_HISTORY
 var timeout_sec := 0.0
 
 
-func _init(npc_context: Dictionary, ai_provider: AiProvider,
+## [param world_data] must hold an NPC with id [param id].
+func _init(id: String, world_data: NpcPromptBuilder.WorldDataScript, ai_provider: AiProvider,
 		action_registry: NpcActionRegistry = null) -> void:
-	npc = npc_context
+	npc_id = id
+	world = world_data
+	npc = world.get_npc(id)
+	assert(not npc.is_empty(), "no NPC \"%s\" in the world data" % id)
 	provider = ai_provider
 	registry = action_registry if action_registry != null else NpcActionRegistry.create_default()
 
@@ -62,7 +70,7 @@ func _init(npc_context: Dictionary, ai_provider: AiProvider,
 ## Runs one turn: the player says [param player_message], the NPC answers.
 ## Must be awaited.
 func take_turn(player_message: String) -> NpcTurnResult:
-	var system_prompt := NpcPromptBuilder.build_system_prompt(npc, registry.describe_for_prompt())
+	var system_prompt := NpcPromptBuilder.build_system_prompt(npc_id, world, registry.describe_for_prompt())
 	var user_message := NpcPromptBuilder.build_user_message(npc, player_message, history)
 	var result: AiResult = await provider.request(system_prompt, user_message,
 			AiProvider.TIER_SMART, RESPONSE_SCHEMA, timeout_sec)

@@ -1,0 +1,41 @@
+{
+	"id": "cy",
+	"name": "Cy",
+	"race": "gnome",
+	"age": 40,
+	"role": "miller",
+	"faction": "cult",
+	"appearance": "Small.",
+	"personality": "CY_PERSONALITY",
+	"speech_style": "Quick.",
+	"backstory": "Born here.",
+	"secrets": [
+		"CY_SECRET"
+	],
+	"goals": [
+		"CY_GOAL"
+	],
+	"knows": [
+		"The mill wheel squeaks."
+	],
+	"relationships": {
+		"npcs": {},
+		"factions": {
+			"guild": "Loyal."
+		}
+	},
+	"schedule": {
+		"morning": "mill",
+		"afternoon": "mill",
+		"evening": "moon",
+		"night": "inn"
+	},
+	"inventory": [
+		{
+			"item_id": "flour",
+			"count": 0
+		}
+	],
+	"model": "Wizard",
+	"quest_giver": true
+}

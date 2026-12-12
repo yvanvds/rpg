@@ -1,0 +1,17 @@
+{
+	"id": "hamlet",
+	"name": "Hamlet",
+	"description": "HAMLET_DESCRIPTION_MARKER.",
+	"places": [
+		{
+			"id": "inn",
+			"name": "the inn",
+			"description": "An inn."
+		},
+		{
+			"id": "mill",
+			"name": "the mill",
+			"description": "A mill."
+		}
+	]
+}
