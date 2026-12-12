@@ -50,6 +50,16 @@
 [ext_resource type="PackedScene" path="res://assets/kenney_survival_kit/rock-b.glb" id="48_rock_b"]
 [ext_resource type="Script" path="res://scripts/npc/npc_spawner.gd" id="49_npc_spawner"]
 [ext_resource type="Script" path="res://scripts/world/sun_cycle.gd" id="50_sun_cycle"]
+[ext_resource type="PackedScene" path="res://scenes/world/props/boiler.tscn" id="51_boiler"]
+[ext_resource type="PackedScene" path="res://scenes/world/props/gear_large.tscn" id="52_gear_large"]
+[ext_resource type="PackedScene" path="res://scenes/world/props/gear_medium.tscn" id="53_gear_medium"]
+[ext_resource type="PackedScene" path="res://scenes/world/props/pipe_straight.tscn" id="54_pipe_straight"]
+[ext_resource type="PackedScene" path="res://scenes/world/props/pipe_elbow.tscn" id="55_pipe_elbow"]
+[ext_resource type="PackedScene" path="res://scenes/world/props/pipe_valve.tscn" id="56_pipe_valve"]
+[ext_resource type="PackedScene" path="res://assets/mossbrook_props/gear_small.glb" id="57_gear_small"]
+[ext_resource type="PackedScene" path="res://assets/mossbrook_props/bush_small.glb" id="58_bush_small"]
+[ext_resource type="PackedScene" path="res://assets/mossbrook_props/bush_large.glb" id="59_bush_large"]
+[ext_resource type="PackedScene" path="res://assets/mossbrook_props/bush_berries.glb" id="60_bush_berries"]
 
 [sub_resource type="Curve3D" id="Curve3D_1"]
 _data = {
@@ -475,6 +485,36 @@ transform = Transform3D(0.342, 0, 0.9397, 0, 1, 0, -0.9397, 0, 0.342, 8.2, 0, -1
 [node name="SurveyStake5" parent="Mossbrook/Props" instance=ExtResource("38_survey_stake") groups=["snap_to_ground"]]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 11.6, 0, -131.8)
 
+[node name="WorkshopBoiler" parent="Mossbrook/Props" instance=ExtResource("51_boiler") groups=["snap_to_ground"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 23.5, 0, 25.4)
+
+[node name="WorkshopPipeElbow" parent="Mossbrook/Props" instance=ExtResource("55_pipe_elbow") groups=["snap_to_ground"]]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 24.6, 0, 26.4)
+
+[node name="WorkshopGearLarge" parent="Mossbrook/Props" instance=ExtResource("52_gear_large") groups=["snap_to_ground"]]
+transform = Transform3D(1, 0, 0, 0, 0.9903, -0.1392, 0, 0.1392, 0.9903, 19.5, 0, 23.55)
+
+[node name="WorkshopGearMedium" parent="Mossbrook/Props" instance=ExtResource("53_gear_medium") groups=["snap_to_ground"]]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 23, 0, 27.3)
+
+[node name="WorkshopPipe" parent="Mossbrook/Props" instance=ExtResource("54_pipe_straight") groups=["snap_to_ground"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 21, 0, 28.45)
+
+[node name="WorkshopValve" parent="Mossbrook/Props" instance=ExtResource("56_pipe_valve") groups=["snap_to_ground"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 22.6, 0, 28.45)
+
+[node name="BenchGear" parent="Mossbrook/Props" instance=ExtResource("57_gear_small") groups=["snap_to_ground"]]
+transform = Transform3D(0.866, 0, 0.5, 0, 1, 0, -0.5, 0, 0.866, 21.6, 0, 31.6)
+
+[node name="WorkshopBushNorth" parent="Mossbrook/Props" instance=ExtResource("58_bush_small") groups=["snap_to_ground"]]
+transform = Transform3D(0.766, 0, 0.6428, 0, 1, 0, -0.6428, 0, 0.766, 21.3, 0, 23.3)
+
+[node name="WorkshopBushSouthEast" parent="Mossbrook/Props" instance=ExtResource("59_bush_large") groups=["snap_to_ground"]]
+transform = Transform3D(0.866, 0, 0.5, 0, 1, 0, -0.5, 0, 0.866, 24.2, 0, 29)
+
+[node name="BenchBerries" parent="Mossbrook/Props" instance=ExtResource("60_bush_berries") groups=["snap_to_ground"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14.5, 0, 30.5)
+
 [node name="Nature" type="Node3D" parent="Mossbrook"]
 
 [node name="Elderwood" type="Node3D" parent="Mossbrook/Nature" node_paths=PackedStringArray("terrain")]
@@ -586,6 +626,22 @@ collision_radius = 1.1
 collision_height = 1.6
 max_slope_deg = 50
 sink = 0.25
+
+[node name="Bushes" type="Node3D" parent="Mossbrook/Nature" node_paths=PackedStringArray("terrain")]
+script = ExtResource("5_scatter")
+models = Array[PackedScene]([ExtResource("58_bush_small"), ExtResource("58_bush_small"), ExtResource("59_bush_large"), ExtResource("60_bush_berries")])
+terrain = NodePath("../../Terrain")
+area = Rect2(-130, -175, 275, 340)
+count = 140
+random_seed = 20
+min_distance = 6
+clearance = 2
+playable_only = true
+edge_margin = 1
+scale_range = Vector2(0.8, 1.15)
+collision_radius = 0.6
+collision_height = 1.2
+sink = 0.1
 
 [node name="Places" type="Node3D" parent="Mossbrook"]
 

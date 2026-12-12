@@ -1,0 +1,21 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/mossbrook_props/pipe_elbow.glb" id="1_model"]
+
+[sub_resource type="BoxShape3D" id="Shape_leg"]
+size = Vector3(0.8, 0.32, 0.32)
+
+[sub_resource type="BoxShape3D" id="Shape_riser"]
+size = Vector3(0.32, 1.16, 0.32)
+
+[node name="PipeElbow" type="StaticBody3D"]
+
+[node name="Model" parent="." instance=ExtResource("1_model")]
+
+[node name="Leg" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.4, 0.16, 0)
+shape = SubResource("Shape_leg")
+
+[node name="Riser" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.58, 0)
+shape = SubResource("Shape_riser")

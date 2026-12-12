@@ -59,10 +59,11 @@ func _ready() -> void:
 
 ## (Re)places the copies.
 func build() -> void:
+	# Freed now, not queued: a removed, queued child stays an orphan until the
+	# end of the frame, so a rebuild would leave the old layout dangling.
 	for child in get_children():
 		if child.has_meta(&"scatter_generated"):
-			remove_child(child)
-			child.queue_free()
+			child.free()
 	transforms.clear()
 	if terrain == null or models.is_empty():
 		return
