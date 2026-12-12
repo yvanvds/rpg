@@ -64,6 +64,8 @@ func test_every_model_is_in_view() -> void:
 		assert_true(camera.is_position_in_frustum(box.get_center()), "%s is in view" % model.name)
 
 
+## Drives the cycle one step at a time with the scene's own _process, so the
+## result does not depend on frame timing.
 func test_characters_cycle_through_idle_walk_and_run() -> void:
 	var players: Array[AnimationPlayer] = _scene.character_players
 	assert_eq(players.size(), CharacterAnimations.CHARACTER_SCENES.size(), "every character animates")
@@ -73,10 +75,24 @@ func test_characters_cycle_through_idle_walk_and_run() -> void:
 	var seen: Array[Dictionary] = []
 	for player in players:
 		seen.append({})
-	for step in 4:
+	_scene.set_process(false)
+	for step in _scene.CYCLE.size():
 		for i in players.size():
 			assert_true(players[i].is_playing(), "%s is playing" % players[i].get_parent().name)
 			seen[i][players[i].current_animation] = true
-		await wait_seconds(_scene.cycle_sec + 0.05)
+		_scene._process(_scene.cycle_sec)
 	for i in players.size():
 		assert_eq_deep(seen[i], expected)
+
+
+## The engine runs the cycle by itself: the step advances within a few cycles
+## and every character then plays the animation for the new step.
+func test_cycle_advances_while_the_scene_runs() -> void:
+	var start: int = _scene.cycle_step
+	var advanced: bool = await wait_until(func() -> bool: return _scene.cycle_step > start,
+			_scene.cycle_sec * 10.0)
+	assert_true(advanced, "the cycle step advanced")
+	var players: Array[AnimationPlayer] = _scene.character_players
+	for i in players.size():
+		var clip := String(CharacterAnimations.clip(_scene.current_animation_for(i)))
+		assert_eq(players[i].current_animation, clip, "%s plays the current step's clip" % players[i].get_parent().name)

@@ -31,9 +31,10 @@ const CYCLE: Array[StringName] = [&"idle", &"walk", &"run"]
 var models: Array[Node3D] = []
 ## The AnimationPlayer of each character, in CharacterAnimations order.
 var character_players: Array[AnimationPlayer] = []
+## How many times the characters have moved on to the next CYCLE entry.
+var cycle_step := 0
 
 var _cycle_time := 0.0
-var _cycle_step := 0
 
 @onready var _models_root: Node3D = %Models
 @onready var _camera: Camera3D = %Camera3D
@@ -49,13 +50,13 @@ func _process(delta: float) -> void:
 	_cycle_time += delta
 	if _cycle_time >= cycle_sec:
 		_cycle_time -= cycle_sec
-		_cycle_step += 1
+		cycle_step += 1
 		_play_cycle_step()
 
 
 ## The CYCLE entry that the character at [param index] plays right now.
 func current_animation_for(index: int) -> StringName:
-	return CYCLE[(_cycle_step + index) % CYCLE.size()]
+	return CYCLE[(cycle_step + index) % CYCLE.size()]
 
 
 ## Model paths under res://assets/, grouped by pack folder, sorted by name.
