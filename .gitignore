@@ -1,0 +1,7 @@
+# Godot 4 import cache and editor state; regenerated on import.
+# The *.import sidecar files next to assets ARE committed.
+.godot/
+
+# Saves live in user://, outside the repo. Ignore a local saves/ folder in
+# case anything ever writes one here.
+saves/

@@ -7,5 +7,4 @@ the asset.** See [`CLAUDE.md`](CLAUDE.md#asset-licensing) for the licensing rule
 
 | Asset / pack | Author | Source URL | Licence | Used for / path in repo |
 | ------------ | ------ | ---------- | ------- | ----------------------- |
-
-No assets have been imported yet.
+| GUT (Godot Unit Test) 9.7.1 (code, not art) | Butch Wesley (bitwes) and contributors | https://github.com/bitwes/Gut | MIT | Unit test framework, `addons/gut/` |

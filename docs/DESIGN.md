@@ -167,9 +167,14 @@ The first milestone is a vertical slice.
 
 ## Tech choices
 
-- **Godot 4.x**, standard (non-.NET) build.
+- **Godot 4.x**, standard (non-.NET) build. The project is on **Godot 4.8**
+  (4.8-stable), installed from the official Linux binary, not the Flatpak,
+  whose sandbox would block the game from spawning the host's `claude` CLI.
 - **GDScript**. Not C#, which would need the .NET build of Godot.
-- Godot is not installed yet; installing it is a later issue.
+- **Renderer**: Forward+, with V-Sync on and the frame rate capped at 60 to stay
+  light on the GPU.
+- **Tests**: [GUT](https://github.com/bitwes/Gut) 9.7.1 (MIT), vendored in
+  `addons/gut/`.
 
 ## Open questions
 

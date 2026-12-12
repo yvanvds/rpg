@@ -16,13 +16,55 @@ Pre-alpha. Nothing is playable yet.
 
 ## Prerequisites
 
-- [Godot](https://godotengine.org/) 4.x, the standard (non-.NET) build.
+- [Godot](https://godotengine.org/) 4.8, the standard (non-.NET) build, on your
+  `PATH` as `godot`. Use the official binary rather than the Flatpak: the
+  Flatpak sandbox stops the game from starting the host's `claude` CLI.
 - The [Claude Code](https://docs.anthropic.com/en/docs/claude-code) CLI, `claude`,
   on your `PATH` and logged in. The game uses it as its runtime AI.
 
 ## Running
 
-To be added once the Godot project exists.
+Import the project once after cloning (and after pulling new assets); this
+builds the `.godot/` cache, which is not committed:
+
+```sh
+godot --headless --import
+```
+
+Open the project in the editor:
+
+```sh
+godot --editor project.godot
+```
+
+Run the game without the editor (from the repo root):
+
+```sh
+godot
+```
+
+Run the unit tests ([GUT](https://github.com/bitwes/Gut)), headless:
+
+```sh
+godot --headless -s addons/gut/gut_cmdln.gd -gdir=res://tests -ginclude_subdirs -gexit
+```
+
+The tests can also be run from the GUT panel in the editor. The full set of
+gates a change must pass is listed in [`CLAUDE.md`](CLAUDE.md#gates).
+
+## Project layout
+
+| Path       | Contents                                                                 |
+| ---------- | ------------------------------------------------------------------------ |
+| `scenes/`  | Godot scenes (`.tscn`). `scenes/main.tscn` is the main scene.            |
+| `scripts/` | GDScript code.                                                           |
+| `assets/`  | Imported art, audio and fonts, with their `.import` sidecar files.        |
+| `data/`    | Authored world content (lore, places, factions, items, NPCs) as data files. |
+| `tests/`   | GUT unit tests (`test_*.gd`).                                            |
+| `addons/`  | Vendored third-party Godot add-ons, such as `addons/gut/`.               |
+
+Saves and other per-player runtime data are written to Godot's `user://`
+directory, outside the repo.
 
 ## Further reading
 

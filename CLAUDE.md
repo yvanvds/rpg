@@ -12,13 +12,46 @@ judgement. [`docs/DESIGN.md`](docs/DESIGN.md) is the source of truth for design
 decisions. Design changes get recorded there, in the same change that makes
 them; anything listed there under "Open questions" is not decided yet.
 
-## Workflow: issues first
+## Workflow
+
+### Issues first
 
 - All work starts as a GitHub issue, created from the issue templates and
   labelled `feature`, `enhancement`, `bug`, `chore`, `docs` or `blocked`.
 - Issues are then worked with `/work-issues`.
 - The issues and PRs are the project's record of what was done, when and why.
   Keep changes scoped to their issue; anything else you find becomes a new issue.
+
+### Branches
+
+- Integration branch: `main`.
+
+### Gates
+
+Run from the repo root, in this order. `godot` is the standard (non-.NET)
+Godot 4.8 binary on `PATH`. All commands are headless and need no display.
+
+1. **Import and script check.** Exits 0 only if the import succeeds and every
+   project script (outside `addons/`) parses:
+
+   ```sh
+   godot --headless --import && find . -name "*.gd" -not -path "./addons/*" -not -path "./.godot/*" -print0 | xargs -0 -n1 godot --headless --check-only -s
+   ```
+
+   `--import` alone exits 0 even when a script has parse errors, which is why
+   the `--check-only` pass is part of this gate.
+
+2. **Unit tests (GUT).** Runs every `test_*.gd` under `tests/`; exits non-zero
+   when a test fails:
+
+   ```sh
+   godot --headless -s addons/gut/gut_cmdln.gd -gdir=res://tests -ginclude_subdirs -gexit
+   ```
+
+   Run gate 1 first: on a fresh clone with no `.godot/` cache, GUT quits with
+   exit code 0 without running any tests.
+
+There is no formatter or linter gate yet, and no CI.
 
 ## Language and engine
 
