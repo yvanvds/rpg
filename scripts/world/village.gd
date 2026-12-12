@@ -10,17 +10,21 @@ extends Node3D
 ## lookups here search them all.
 ##
 ## The village also holds the Conversation UI (scenes/ui/conversation.tscn)
-## that talking to an NPC opens, and the InventoryScreen
-## (scenes/ui/inventory_screen.tscn) the inventory action (I) opens. The
-## areas hold the material pickups ([MaterialPickup]).
+## that talking to an NPC opens, the InventoryScreen
+## (scenes/ui/inventory_screen.tscn) the inventory action (I) opens, the
+## CraftingPanel (scenes/ui/crafting_panel.tscn) the crafting bench opens,
+## and the RecipeBookScreen (scenes/ui/recipe_book_screen.tscn) the
+## recipe_book action (B) opens. The areas hold the material pickups
+## ([MaterialPickup]).
 ##
 ## On ready, the player is put at the player spawn, and the navigation mesh
 ## is baked from the areas' static colliders on a worker thread:
 ## [signal navigation_ready] tells when NPCs can find paths.
 ##
-## The village saves the game clock, the player, the player's inventory and
-## which pickups are gathered with the SaveSystem autoload (the "clock",
-## "player", "inventory" and "pickups" sections of world.json; the
+## The village saves the game clock, the player, the player's inventory, the
+## player's recipe book and which pickups are gathered with the SaveSystem
+## autoload (the "clock", "player", "inventory", "recipes" and "pickups"
+## sections of world.json; the
 ## NpcSpawner saves the NPCs), and saves the game on the save_game action
 ## (F5) in a game session.
 
@@ -28,7 +32,7 @@ extends Node3D
 ## picked it up.
 signal navigation_ready
 
-const SAVE_SECTIONS := ["clock", "player", "inventory", "pickups"]
+const SAVE_SECTIONS := ["clock", "player", "inventory", "recipes", "pickups"]
 
 var _navigation_ready := false
 var _pending_bakes := 0
@@ -37,11 +41,15 @@ var _pending_bakes := 0
 @onready var player_spawn: Marker3D = %PlayerSpawn
 @onready var conversation: Conversation = %Conversation
 @onready var inventory_screen: InventoryScreen = %InventoryScreen
+@onready var crafting_panel: CraftingPanel = %CraftingPanel
+@onready var recipe_book_screen: RecipeBookScreen = %RecipeBookScreen
 
 
 func _ready() -> void:
 	spawn_player()
 	inventory_screen.setup(player)
+	recipe_book_screen.setup(player)
+	crafting_panel.setup(player, recipe_book_screen)
 	var save_system := _save_system()
 	var clock := get_node_or_null("/root/GameClock")
 	if save_system != null:
@@ -49,6 +57,7 @@ func _ready() -> void:
 			save_system.register_section("clock", clock.save_state, clock.load_state)
 		save_system.register_section("player", player.save_state, player.load_state)
 		save_system.register_section("inventory", player.inventory.to_dict, player.inventory.load_dict)
+		save_system.register_section("recipes", player.recipe_book.to_dict, player.recipe_book.load_dict)
 		save_system.register_section("pickups", save_pickups, load_pickups)
 	var areas := get_areas()
 	_pending_bakes = areas.size()

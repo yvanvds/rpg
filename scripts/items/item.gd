@@ -2,7 +2,7 @@ class_name Item
 extends RefCounted
 ## One kind of thing the player or an NPC can carry (docs/DESIGN.md, "Items"):
 ## a material, or an item of a base type (a ready-made item from
-## data/items/items.json now; crafted ones later).
+## data/items/items.json, or one crafted at the bench).
 ##
 ## An Item holds everything it is, so it is saved whole ([method to_dict])
 ## and an item crafted at run time needs no entry in the data files. Items

@@ -13,7 +13,8 @@ extends CharacterBody3D
 ## camera while the cursor is captured.
 ##
 ## The player carries an [Inventory] (the pack), with
-## [member inventory_slots] slots; the Village saves it.
+## [member inventory_slots] slots, and a [RecipeBook] of their inventions;
+## the Village saves both.
 
 ## Emitted when the interactable the player is offered changes (null: none).
 signal interactable_changed(interactable: Interactable)
@@ -76,6 +77,8 @@ var current_animation := &""
 var controls_enabled := true
 ## What the player carries: the pack, [member inventory_slots] slots.
 var inventory := Inventory.new()
+## The inventions the player has made at the crafting bench.
+var recipe_book := RecipeBook.new()
 
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var _jump_requested := false

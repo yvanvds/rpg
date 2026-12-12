@@ -370,10 +370,11 @@ scripts; SQLite as an extra native dependency. Saves never go into the repo
     `play_time_sec`;
   - `world.json`: one key per system: `clock` (`day`, `hour`), `player`
     (position, facing, camera), `inventory` (the player's pack: its stacks,
-    each a whole item and a count), `pickups` (the gathered material
-    pickups, by node path, and the day each was gathered), `npcs` (each
-    NPC's position, facing, goal, the place a reached goal holds it at, and
-    its inventory); later quests;
+    each a whole item and a count), `recipes` (the player's
+    [recipe book](#crafting)), `pickups` (the gathered material pickups, by
+    node path, and the day each was gathered), `npcs` (each NPC's position,
+    facing, goal, the place a reached goal holds it at, and its inventory);
+    later quests;
   - `npc_memory/<npc id>.json`: one per NPC, its [memory](#npc-memory).
 
   Every file is pretty-printed (tabs, one key per line) so the owner can read
@@ -383,8 +384,8 @@ scripts; SQLite as an extra native dependency. Saves never go into the repo
   the game's systems: each one registers a section of `world.json`
   (`register_section(name, save, load)`) or a directory of the slot
   (`register_directory(name, save, load)`). The village registers the clock,
-  the player, the player's inventory and the pickups, its `NpcSpawner` the
-  NPCs and their memories. A system that
+  the player, the player's inventory, the recipe book and the pickups, its
+  `NpcSpawner` the NPCs and their memories. A system that
   registers after a save was loaded (the village is built after Continue)
   gets its part at once.
 - **Atomic**: a save is written whole into `<slot>.tmp/`, then swapped in:
@@ -429,7 +430,7 @@ the [world data](#world-data)):
   `properties` list (sturdy, flexible, light, sharp, malleable, conductive,
   mechanical, flammable, fiery, alchemical, luminous, arcane), a description,
   a `mesh`, an `icon` and a `tint`. These are what the crafting
-  [power budget](#crafting) will weigh.
+  [power budget](#crafting) weighs.
 - `items.json`: **ready-made items**, the NPCs' goods (healing salve, spirit
   charm, horseshoe, glowcap stew, ale, bread): a base type, a name, a tier, a
   tint, stats (only the base type's keys) and a description.
@@ -499,19 +500,111 @@ icon, from one model and one icon per base type.
 
 ## Crafting
 
-Crafting is **AI-judged**.
+Crafting is **AI-judged**: the player describes what they try to make from the
+materials they have; the runtime AI judges whether it works and what comes
+out, and the engine holds the result to the game's rules
+([AI proposes, engine disposes](#ai-proposes-engine-disposes)).
 
-- The player describes what they try to make from the materials they have. The
-  runtime AI judges whether it works and what comes out.
-- Guardrails:
-  - **Power budget**: the tiers and properties of the input materials bound what
-    the output can be. The engine enforces the budget; the AI supplies
-    plausibility and flavour.
-  - **Canonization**: a successful invention is stored in a recipe registry so it
-    can be reproduced. The player builds up a recipe book of their discoveries.
-- Visuals: the AI must pick from a fixed set of **base item types** (e.g. blade,
-  spear, gauntlet, goggles, potion, gadget, ...), each with a stock mesh and
-  icon. Variation comes from the name, tint/material, stats and description.
+**At the bench**: using the village's crafting bench opens the crafting panel
+(`CraftingPanel`, `scenes/ui/crafting_panel.tscn`). It lists the
+[materials](#items) in the pack with a count to use for each, and the power
+budget of the choice; a text box for the intent ("wrap the brass cog in
+glowmoss and fix it to a goggle strap so I can see in the dark"); and Craft
+(or Enter). "The bench whirs and clanks…" shows while the AI judges; the game
+never waits on it. The result shows the AI's flavour text and, on success,
+the item made, its stats and what it used. While the panel is open the
+player's controls are taken, the mouse is freed and the game clock is paused,
+as in a [conversation](#conversation); Esc leaves. A craft still running when
+the panel closes still finishes, and a message says what came of it.
+
+**Judgement** (`Crafter`, `scripts/crafting/crafter.gd`): one request on the
+tier in `rpg/crafting/tier` (`smart` by default; `fast` works too), with its
+own prompt, separate from the NPCs': the system prompt gives the lore, the
+base item types (with their usage and allowed stats) and the stats' meanings,
+and how to judge; the user message gives the chosen materials (tier,
+properties, count, description), the power budget and the intent. Prompt and
+message together stay under 9,000 characters with every material chosen
+(`Crafter.CHAR_BUDGET`; about 7,500 now). The reply schema:
+
+```json
+{
+  "success": "bool",
+  "flavour_text": "string",
+  "item": {
+    "base_type": "string", "name": "string", "description": "string",
+    "tint": "#rrggbb", "tier": "number (optional)",
+    "stats": { "<stat>": "number" },
+    "consumed": [ { "material_id": "string", "count": "number" } ]
+  }
+}
+```
+
+`item` is left out on a failure. Measured on the smart tier (Sonnet): about
+4 s a judgement.
+
+**Power budget** (`CraftingRules`, `scripts/crafting/crafting_rules.gd`):
+each unit of a material is worth points by its tier, **4** for tier 1, **10**
+for tier 2 and **25** for tier 3; the budget is their sum, **capped at 20, 50
+or 120** by the highest tier among them. So a flint and two oak branches give
+12, a brass cog and a glowmoss 20, three iron ingots, two brass cogs and a
+glowmoss 60 capped at 50, an ember shard and two iron ingots 45. The budget
+is that of what the item **consumes**, not of everything chosen. An item's
+stats may add up to the budget, and its tier may be at most the highest tier
+consumed (by default it is that tier). The prompt states the budget; the
+engine enforces it.
+
+**Guardrails** (what the engine does with the AI's proposal):
+
+- A `base_type` that is not one of the [base types](#items), or a success
+  with no item: the attempt is **refused**, as a failure ("The bench whirs,
+  clanks and falls silent…"), and nothing is consumed.
+- Stat keys the base type does not allow, and values that are not positive
+  numbers, are dropped. Stats are rounded to whole numbers; a total **over
+  the budget is clamped**, not refused: every stat is scaled down in
+  proportion (rounded down), and one that comes to 0 is dropped. A tier above
+  the highest consumed is capped. The flavour text is kept.
+- `consumed` must be a subset of the chosen materials, in whole counts;
+  otherwise **everything chosen is consumed**.
+- The name is cut to 40 characters (blank: the base type's name), the
+  description to 240, the flavour text to 400; a tint that is not `#rrggbb`
+  becomes the base type's.
+- What the engine changed is logged to the debug console.
+
+**Failure rule**: on `success: false` the flavour text is shown and **the
+materials are kept**. This is deliberately forgiving for now, so that
+experimenting costs nothing but time; a provider error or an unusable reply
+also keeps them, and says to try again. A craft that would not fit in a full
+pack is undone, materials back in place.
+
+**What comes out**: a new `Item` of the base type, with the AI's name,
+description, tint and (clamped) stats, so it is drawn with the base type's
+model and icon in its own tint. Its id is `crafted_` and the name in snake
+case (`crafted_owlwatch_charm`); two different inventions with the same name
+get `_2`, `_3`…, so they never stack together. Items are saved whole, so a
+crafted item needs no entry in the data files.
+
+**Canonization: the recipe book** (`RecipeBook`,
+`scripts/crafting/recipe_book.gd`). A successful craft records a recipe: the
+materials chosen, the materials consumed, the item made (whole) and the
+intent. Recipes are found by their **key, the sorted multiset of the chosen
+material ids** (`brass_cog,glowmoss,glowmoss`); one key can hold more than
+one recipe (the same materials, another intent). When the chosen materials
+match a known recipe, the panel says "You know how to make <name>" with a
+Make button that crafts it at once **with no AI call** (it uses the recipe's
+consumed materials); Craft still asks the AI, to try another intent. The
+recipe book screen (`RecipeBookScreen`, `scenes/ui/recipe_book_screen.tscn`)
+lists every recipe with its icon, base type, tier, stats and materials: B
+opens it anywhere, read only; the panel's Recipe book button opens it at the
+bench, where each recipe has a Make button (enabled when the pack holds its
+materials). The book is the player's, saved per save slot as the `recipes`
+section of `world.json`.
+
+**Not yet**: crafting quality depending on player skill or the kind of bench;
+crafted items as inputs to other crafts; more than one item from one craft.
+
+![Crafting a charm at the bench: the AI's judgement](images/crafting_result.jpg)
+![The recipe book, opened from the bench](images/crafting_recipe_book.jpg)
+![The crafted charm and spear in the pack, each in its own tint](images/crafting_inventory.jpg)
 
 ## Player character
 
@@ -535,7 +628,8 @@ Crafting is **AI-judged**.
   walks, and plays idle, walk or run by speed. Sprint, jump and gravity; steps
   up to about 35 cm are walked up without jumping, and ramps up to 45°.
 - **Default keys:** WASD or arrows to move, Shift to sprint, Space to jump, E to
-  interact, I for the [inventory](#items), Esc to release the cursor and a
+  interact, I for the [inventory](#items), B for the
+  [recipe book](#crafting), Esc to release the cursor and a
   click to capture it again, F5 to save. Every
   input is an action in the project's Input Map; nothing hard-codes a key. The
   movement keys are bound by physical position, so AZERTY gets ZQSD.
@@ -702,8 +796,8 @@ starts it. Its layout follows [`WORLD.md`](WORLD.md#the-map).
 - **Material pickups**: each area's `Pickups` node holds the
   [material pickups](#items) found there.
 - **Crafting bench**: the `crafting_bench` place has the Kenney workbench
-  (`scenes/world/crafting_bench.tscn`), an `Interactable` that for now only
-  says "The bench is not ready yet."
+  (`scenes/world/crafting_bench.tscn`), an `Interactable` that opens the
+  [crafting panel](#crafting).
 - **Navigation**: each area's navigation mesh is baked from its static
   colliders when the map loads, on a worker thread (about 1.5 s), so it never
   goes stale; `Village.navigation_ready` says when paths can be found. Agents
@@ -714,7 +808,6 @@ starts it. Its layout follows [`WORLD.md`](WORLD.md#the-map).
   500.
 
 ![The village square](images/village_square.jpg)
-![The crafting bench's placeholder message](images/village_bench.jpg)
 ![The forest edge](images/village_forest_edge.jpg)
 
 ## First milestone

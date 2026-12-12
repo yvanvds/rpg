@@ -63,6 +63,8 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/conversation.tscn" id="61_conversation"]
 [ext_resource type="PackedScene" path="res://scenes/ui/inventory_screen.tscn" id="62_inventory_screen"]
 [ext_resource type="PackedScene" path="res://scenes/items/material_pickup.tscn" id="63_material_pickup"]
+[ext_resource type="PackedScene" path="res://scenes/ui/crafting_panel.tscn" id="64_crafting_panel"]
+[ext_resource type="PackedScene" path="res://scenes/ui/recipe_book_screen.tscn" id="65_recipe_book_screen"]
 
 [sub_resource type="Curve3D" id="Curve3D_1"]
 _data = {
@@ -814,6 +816,12 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.3, 150)
 unique_name_in_owner = true
 
 [node name="InventoryScreen" parent="." instance=ExtResource("62_inventory_screen")]
+unique_name_in_owner = true
+
+[node name="CraftingPanel" parent="." instance=ExtResource("64_crafting_panel")]
+unique_name_in_owner = true
+
+[node name="RecipeBookScreen" parent="." instance=ExtResource("65_recipe_book_screen")]
 unique_name_in_owner = true
 
 [node name="Npcs" type="Node3D" parent="."]
