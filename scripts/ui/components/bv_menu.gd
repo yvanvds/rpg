@@ -1,9 +1,11 @@
 class_name BvMenu
 extends VBoxContainer
 ## The centred stack of large Cinzel items for the main and pause menus
-## (design_system/components/List, .bv-menu). The item under the mouse or
-## focus is lit, with a brass diamond on each side. Items are one or two
-## words, the default action first.
+## (design_system/components/List, .bv-menu). The active item is lit, with
+## a brass diamond on each side: the focused one, and the mouse moves the
+## focus to the item it is over. Up and down move between the items that can
+## be chosen, wrapping round; a disabled item is skipped. Items are one or
+## two words, the default action first.
 
 ## Item [param id] was chosen.
 signal item_activated(id: StringName)
@@ -23,9 +25,19 @@ func add_item(text: String, id: StringName = &"", disabled := false) -> Button:
 	item.disabled = disabled
 	item.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	item.pressed.connect(func() -> void: item_activated.emit(id if id != &"" else StringName(text)))
+	item.mouse_entered.connect(func() -> void:
+		if not item.disabled:
+			item.grab_focus())
 	add_child(item)
-	_wrap_focus()
+	refresh_focus()
 	return item
+
+
+## Disables (or enables) [param item]; it is skipped by up and down while
+## disabled.
+func set_item_disabled(item: Button, disabled: bool) -> void:
+	item.disabled = disabled
+	refresh_focus()
 
 
 func get_items() -> Array[Button]:
@@ -44,13 +56,22 @@ func focus_first() -> void:
 			return
 
 
-## Up from the first item goes to the last, and down from the last to the
-## first.
-func _wrap_focus() -> void:
-	var items := get_items()
-	if items.size() < 2:
-		return
-	var first := items[0]
-	var last := items[items.size() - 1]
-	first.focus_neighbor_top = first.get_path_to(last)
-	last.focus_neighbor_bottom = last.get_path_to(first)
+## Links the items that can be chosen in a ring for up and down (up from
+## the first goes to the last), and makes the disabled ones unfocusable.
+## Call it after changing an item's disabled yourself.
+func refresh_focus() -> void:
+	var enabled: Array[Button] = []
+	for item in get_items():
+		item.focus_neighbor_top = NodePath()
+		item.focus_neighbor_bottom = NodePath()
+		if item.disabled:
+			if item.has_focus():
+				item.release_focus()
+			item.focus_mode = Control.FOCUS_NONE
+		else:
+			item.focus_mode = Control.FOCUS_ALL
+			enabled.append(item)
+	for i in enabled.size():
+		var item := enabled[i]
+		item.focus_neighbor_top = item.get_path_to(enabled[i - 1])
+		item.focus_neighbor_bottom = item.get_path_to(enabled[(i + 1) % enabled.size()])

@@ -277,12 +277,14 @@ Claude CLI provider, with a spinner that keeps turning while a request runs.
   place until the time of day changes, when the schedule leads again. An
   unknown place is refused with a reason. This is what the `walk_to` action
   applies.
-- **Talking**: each NPC has an `Interactable` with the prompt "Talk to
-  <name>". Using it opens the [conversation](#conversation): the NPC stops
+- **Talking**: each NPC has an `Interactable` with the prompt "Talk" and
+  its name. Using it opens the [conversation](#conversation): the NPC stops
   and faces the player until the conversation ends (or the player ends up
   more than 4 m away), then goes back to its schedule.
-- **Near the player**: a name label shows over an NPC's head within 10 m of
-  the player. `Npc.distance_to_player()` and
+- **Near the player**: a nameplate (`NpcNameplate`) shows over an NPC's
+  head within 10 m of the player: the name in Cinzel (`title-md`, in
+  `accent-text`) and the sheet's role under it in the flavour style, both
+  with a dark outline to read over the world. `Npc.distance_to_player()` and
   `NpcSpawner.npcs_near_player(radius)` are cheap, for picking the NPCs that
   get LLM time.
 
@@ -427,10 +429,17 @@ scripts; SQLite as an extra native dependency. Saves never go into the repo
   its own, and every test, is not a session, so it never touches the
   player's save; tests that save point the save system at a test-only
   folder (`user://test_saves/`).
-- **Main menu** (`scenes/ui/main_menu.tscn`, the main scene): Continue (only
-  when there is a save; it loads it), New game (starts afresh; the save on
-  disk is overwritten by the next save) and Quit, with a line saying when
-  the save was made and how long the game has been played.
+- **Main menu** (`scenes/ui/main_menu.tscn`, the main scene): the game's
+  title in `title-xl` Cinzel (there's no logo yet) over a `BvMenu`:
+  Continue (only when there is a save; it loads it), New game (starts
+  afresh; the save on disk is overwritten by the next save) and Quit. Under
+  it a line says when the save was made and how long the game has been
+  played, or why Continue can't be chosen. Up and down (keyboard or
+  gamepad) move the focus between the items that can be chosen, and the
+  focused one is lit. It sits on `surface-0`, or dims a world behind it
+  with the scrim (`over_world`).
+
+![Main menu](images/ui_main_menu.jpg)
 
 ## Items
 
@@ -495,9 +504,10 @@ grid. The player's controls are taken while it is open.
 [interactable](#camera-and-controls)) under each area's `Pickups` node, placed
 by x and z and put on the ground by the terrain (`snap_to_ground`), with no
 collider, so the navigation mesh is not changed. They show the material's
-model, turning slowly, and offer "Pick up <name>"; using one adds it (one,
-or two or three of the common ones) to the pack and it disappears, or says
-"Your pack is full." and stays. A gathered pickup **grows back at the start
+model, turning slowly, and offer "Gather" and the material's name; using one
+adds it (one, or two or three of the common ones) to the pack, with an "Item
+acquired" toast, and it disappears, or a "Pack full" toast says to make room
+and it stays. A gathered pickup **grows back at the start
 of the next in-game day** (`GameClock.day_changed`); which ones are gathered,
 and on what day, is the `pickups` section of `world.json`. Where they lie is
 in [`WORLD.md`](WORLD.md#materials-and-goods): glowcaps in the ring of
@@ -547,7 +557,8 @@ never waits on it. The result shows the AI's flavour text and, on success,
 the item made, its stats and what it used. While the panel is open the
 player's controls are taken, the mouse is freed and the game clock is paused,
 as in a [conversation](#conversation); Esc leaves. A craft still running when
-the panel closes still finishes, and a message says what came of it.
+the panel closes still finishes: the item made gets its "Item acquired"
+toast, and a failure a "Nothing made" toast.
 
 **Judgement** (`Crafter`, `scripts/crafting/crafter.gd`): one request on the
 tier in `rpg/crafting/tier` (`smart` by default; `fast` works too), with its
@@ -689,9 +700,10 @@ NPC's next turn sees "(I decline your quest …)".
 
 **Progress** comes from game events: the pack changing (a fetch's progress),
 talking to an NPC (what is to be brought to it changes hands, with a line in
-the transcript), coming near a place (the village checks four times a second
-and shows "<quest>: you reached <place>."), and validated
-`complete_objective` actions.
+the transcript), coming near a place (the village checks four times a
+second), and validated `complete_objective` actions. The HUD toasts a quest
+being accepted, each objective done ("Quest updated") and the quest being
+turned in.
 
 **Turning in** happens by talking to the giver. Its prompt shows the quest
 with each objective's progress and says when every objective is done, and
@@ -741,10 +753,12 @@ with "2/3 in your pack") and reward. Quests are saved as the `quests` section of
   input is an action in the project's Input Map; nothing hard-codes a key. The
   movement keys are bound by physical position, so AZERTY gets ZQSD.
 - **Interaction:** anything usable (NPCs, crafting benches, doors) carries an
-  `Interactable` node. The player is offered the nearest one in front of them
-  within 2 m, shown as "[E] Use workbench", and the interact action uses it.
-  What it did can be shown as a short message at the top of the screen
-  (`Player.show_message`).
+  `Interactable` node, with a verb (`prompt_verb`: "Talk", "Use",
+  "Gather") and a name (`prompt_name`: "Crafting bench"). The player is
+  offered the nearest one in front of them within 2 m, shown by the
+  [HUD](#ui)'s world prompt ("E  Use" with "Crafting bench" under it), and
+  the interact action uses it. What it did is told in a toast
+  (`Player.show_message(eyebrow, title, body, kind)`).
 - The controller is `scenes/player/player.tscn`; `scenes/debug/player_test.tscn`
   is a test ground with a ramp, steps, a wall and a test workbench.
 
@@ -927,8 +941,10 @@ fantasy" look for the UI even though the 3D world is stylised low-poly.
     optional leading 40 px slot). Up and down move the selection, Enter
     (or a double click) emits `activated`, and the selected row has the
     warm wash, a lit title and a brass diamond node. `BvMenu` is the
-    centred stack of large Cinzel items for the main and pause menus,
-    lit with a diamond on each side when hovered or focused.
+    centred stack of large Cinzel items for the main and pause menus. The
+    focused item is lit, with a diamond on each side, and the mouse moves
+    the focus, so one item is active. Up and down go round the items that
+    can be chosen; a disabled one can't take the focus.
   - `BvTabs`: folder tabs (2–6, optionally with a count) that show one
     panel at a time. The selected tab has a brass top edge and joins the
     body. Left and right (wrapping) and Home and End switch tabs.
@@ -939,6 +955,33 @@ fantasy" look for the UI even though the 3D world is stylised low-poly.
   diamonds. Each focusable piece shows the `aether-400` focus ring. The
   danger button, the sm and lg button sizes and the Bar, Dial, Hud, Field
   and Dialogue components are still to come.
+- **HUD** (`scenes/ui/hud.tscn`, `Hud`, in the player scene), following
+  `design_system/components/Hud`: no Window frames, and the centre third of
+  the screen kept clear except for the world prompt.
+  - The **world prompt** is one `BvKeyhint` centred below the middle of the
+    screen: the interact key and the interactable's verb, one or two words
+    ("E  Talk"), with its name in a small outlined line under it
+    (`PromptName`).
+  - **Toasts** are a `BvToasts` stack at the top right, on a canvas layer
+    above the windows. Each says what happened in the eyebrow and what it
+    happened to in the title, in a terse, in-world voice with no
+    exclamation marks or emoji. "Item acquired" (the icon, the name in its
+    rarity's colour, a count above one) comes from the pack's
+    `Inventory.added` signal, so gathering, `give_item`, crafting and quest
+    rewards are all told; a quiet add (a craft putting materials back) and
+    loading a save are not. "Quest accepted", "Quest updated" (with the
+    objective done) and "Quest completed" come from the `QuestLog`'s
+    signals. `Player.show_message` is a toast too ("Pack full", "Game
+    saved", "Saving is off"); warnings and failures get their title
+    colours. They fade per the motion rules.
+
+  Health, aether and stamina bars, dials, the hotbar, the minimap, the
+  pause menu and the settings window are still to come.
+
+![HUD: the world prompt at Marta, with her nameplate](images/ui_hud_prompt.jpg)
+
+![HUD: an "Item acquired" toast after gathering a glowcap](images/ui_hud_toast.jpg)
+
 - **Scaling**: the UI is laid out at 1920×1080 and stretched uniformly to
   the window (stretch mode `canvas_items`, aspect `expand`), so windows never
   reflow. The window opens at 1280×720. The `rpg/ui/scale` setting (0.8 to

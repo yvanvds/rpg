@@ -231,7 +231,8 @@ func test_marta_s_quest_from_offer_to_reward_across_a_save() -> void:
 	_player.velocity = Vector3.ZERO
 	await wait_seconds(0.6)
 	assert_true(quest.objectives[1].done, "reached the forest edge")
-	assert_eq(_player.get_message(), "Glowcaps for the stew: you reached the forest edge.")
+	assert_eq(_player.hud.last_toast(), {"eyebrow": Hud.QUEST_UPDATED, "title": "Glowcaps for the stew",
+			"body": "Done: Go to the forest edge"})
 
 	# Turn it in.
 	await _open(marta)

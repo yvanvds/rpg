@@ -182,7 +182,7 @@ func _do_objective(quest_id: String, index: int, save_part_way: bool) -> void:
 			_player.global_position = _village.get_place_position(objective.place_id) + Vector3(1.5, 1.0, 0.0)
 			_player.velocity = Vector3.ZERO
 			await wait_seconds(0.6)
-			gut.p("  %s" % _player.get_message())
+			gut.p("  %s" % _player.hud.last_toast())
 		Quest.TALK:
 			await _open(_npc(objective.npc_id))
 			var giver := NpcPromptBuilder.npc_display_name(_world().get_npc(
@@ -210,7 +210,7 @@ func _gather(material_id: String, count: int) -> void:
 		if pickup.material_id == material_id and pickup.is_available():
 			_player.global_position = pickup.global_position + Vector3(0.0, 0.6, 1.0)
 			pickup.interact(_player)
-			gut.p("  %s" % _player.get_message())
+			gut.p("  %s" % _player.hud.last_toast())
 	var missing := count - _player.inventory.count_of(material_id)
 	if missing > 0:
 		gut.p("  (not enough %s to gather in the village: the test adds %d)" % [material_id, missing])

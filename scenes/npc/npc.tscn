@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/npc/npc.gd" id="1_npc"]
 [ext_resource type="Script" path="res://scripts/npc/npc_interactable.gd" id="2_interactable"]
+[ext_resource type="Script" path="res://scripts/ui/npc_nameplate.gd" id="3_nameplate"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
 radius = 0.4
@@ -28,16 +29,10 @@ time_horizon_agents = 1.5
 max_speed = 2.0
 avoidance_enabled = true
 
-[node name="NameLabel" type="Label3D" parent="."]
+[node name="Nameplate" type="Node3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.55, 0)
 visible = false
-pixel_size = 0.004
-billboard = 1
-modulate = Color(1, 0.96, 0.85, 1)
-outline_modulate = Color(0, 0, 0, 0.8)
-text = "Name"
-font_size = 56
-outline_size = 12
+script = ExtResource("3_nameplate")
 
 [node name="Interactable" type="Node3D" parent="."]
 script = ExtResource("2_interactable")

@@ -80,6 +80,7 @@ const COMPONENT_TYPES := [
 	["KEYCAP", &"Keycap", &"PanelContainer", "BvKeycap: the typewriter key."],
 	["KEYCAP_LABEL", &"KeycapLabel", &"Label", "BvKeycap: the key's name."],
 	["KEYHINT_LABEL", &"KeyhintLabel", &"Label", "BvKeyhint: the action beside the key."],
+	["PROMPT_NAME", &"PromptName", &"Label", "The HUD's world prompt: what the keyhint acts on, under it (body-sm, with the keyhint's outline)."],
 	["SLOT", &"Slot", &"Button", "BvSlot: a common item's well, iron edge."],
 	["SLOT_UNCOMMON", &"SlotUncommon", &"Slot", "BvSlot: an uncommon item's well."],
 	["SLOT_RARE", &"SlotRare", &"Slot", "BvSlot: a rare item's well."],
@@ -1070,6 +1071,9 @@ class _ThemeBuild:
 		_text_style(&"KeyhintLabel", "label", "ink")
 		theme.set_color(&"font_outline_color", &"KeyhintLabel", Color(c("surface-0"), KEYHINT_OUTLINE_ALPHA))
 		theme.set_constant(&"outline_size", &"KeyhintLabel", KEYHINT_OUTLINE)
+		_text_style(&"PromptName", "body-sm", "ink-muted")
+		theme.set_color(&"font_outline_color", &"PromptName", Color(c("surface-0"), KEYHINT_OUTLINE_ALPHA))
+		theme.set_constant(&"outline_size", &"PromptName", KEYHINT_OUTLINE)
 		_text_style(&"SlotCount", "caption", "ink")
 		theme.set_color(&"font_outline_color", &"SlotCount", Color(c("surface-0"), SLOT_COUNT_OUTLINE_ALPHA))
 		theme.set_constant(&"outline_size", &"SlotCount", SLOT_COUNT_OUTLINE)

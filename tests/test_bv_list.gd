@@ -85,3 +85,40 @@ func test_menu_items_light_up_with_diamonds_and_activate() -> void:
 	menu.focus_first()
 	assert_true(go.has_focus())
 	assert_eq(menu.alignment, BoxContainer.ALIGNMENT_CENTER)
+
+
+func test_menu_up_and_down_skip_a_disabled_item_and_wrap() -> void:
+	var menu := BvMenu.new()
+	add_child_autofree(menu)
+	var first := menu.add_item("CONTINUE", &"continue", true)
+	var second := menu.add_item("NEW GAME", &"new_game")
+	var third := menu.add_item("QUIT", &"quit")
+	await wait_process_frames(1)
+	assert_eq(first.focus_mode, Control.FOCUS_NONE, "a disabled item can't take the focus")
+	menu.focus_first()
+	assert_true(second.has_focus(), "the first that can be chosen")
+	Keys.press(get_viewport(), KEY_DOWN)
+	assert_true(third.has_focus())
+	Keys.press(get_viewport(), KEY_DOWN)
+	assert_true(second.has_focus(), "wraps past the disabled one")
+	Keys.press(get_viewport(), KEY_UP)
+	assert_true(third.has_focus(), "and back")
+	menu.set_item_disabled(first, false)
+	assert_eq(first.focus_mode, Control.FOCUS_ALL)
+	Keys.press(get_viewport(), KEY_DOWN)
+	assert_true(first.has_focus(), "enabled again, it is in the ring")
+	menu.set_item_disabled(first, true)
+	assert_false(first.has_focus(), "disabling the focused item lets the focus go")
+
+
+func test_menu_the_mouse_moves_the_focus() -> void:
+	var menu := BvMenu.new()
+	add_child_autofree(menu)
+	var first := menu.add_item("CONTINUE", &"continue")
+	var second := menu.add_item("QUIT", &"quit")
+	menu.focus_first()
+	second.mouse_entered.emit()
+	assert_true(second.has_focus(), "one active item: the one under the mouse")
+	first.disabled = true
+	first.mouse_entered.emit()
+	assert_true(second.has_focus(), "a disabled item does not take it")

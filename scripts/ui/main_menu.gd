@@ -3,6 +3,12 @@ extends Control
 ## The main menu (scenes/ui/main_menu.tscn), the game's main scene:
 ## Continue, New game and Quit (docs/DESIGN.md, "Save files").
 ##
+## The game's title in title-xl Cinzel, then a BvMenu (design_system/
+## components/List): up and down move the focus, wrapping round, and the
+## focused item is lit. Under it a line about the save, or why Continue
+## can't be chosen. The menu sits on surface-0, or on the scrim when
+## [member over_world] (the world dimmed behind it).
+##
 ## Continue loads the save (SaveSystem) and starts the game; it is disabled
 ## when there is no save. New game starts afresh; the save on disk is
 ## overwritten by the next save. Both start a game session, so the game is
@@ -13,39 +19,64 @@ signal game_started(continued: bool)
 
 ## The scene a game is played in.
 const GAME_SCENE := "res://scenes/world/village.tscn"
+## The menu items' ids.
+const CONTINUE := &"continue"
+const NEW_GAME := &"new_game"
+const QUIT := &"quit"
+## Why Continue can't be chosen.
+const NO_SAVE := "No saved game yet."
+const LOAD_FAILED := "The saved game could not be loaded."
 
 ## Starts the game; replaces the menu with [constant GAME_SCENE] when not
 ## valid. Tests set it to build the game in their own tree.
 var game_starter := Callable()
+## Whether a world is behind the menu: it is dimmed with the scrim instead
+## of hidden behind surface-0.
+var over_world := false:
+	set(value):
+		over_world = value
+		if is_node_ready():
+			_backdrop.color = UiTokens.SCRIM if value else UiTokens.SURFACE_0
 
-@onready var continue_button: Button = %ContinueButton
-@onready var new_game_button: Button = %NewGameButton
-@onready var quit_button: Button = %QuitButton
-@onready var _save_info: Label = %SaveInfo
+var continue_button: Button
+var new_game_button: Button
+var quit_button: Button
+
+@onready var menu: BvMenu = %Menu
+@onready var save_info: Label = %SaveInfo
+@onready var _backdrop: ColorRect = %Backdrop
+@onready var _column: VBoxContainer = %Column
 
 
 func _ready() -> void:
+	over_world = over_world
+	_column.add_theme_constant_override(&"separation", UiTokens.SPACE_7)
+	continue_button = menu.add_item("CONTINUE", CONTINUE)
+	new_game_button = menu.add_item("NEW GAME", NEW_GAME)
+	quit_button = menu.add_item("QUIT", QUIT)
 	continue_button.pressed.connect(continue_game)
 	new_game_button.pressed.connect(new_game)
 	quit_button.pressed.connect(quit)
 	refresh()
 
 
-## Updates Continue and the save line from the save on disk.
+## Updates Continue and the save line from the save on disk, and focuses
+## the default action: Continue when there is a save, else New game.
 func refresh() -> void:
 	var save_system := _save_system()
 	var has_save: bool = save_system.has_save()
-	continue_button.disabled = not has_save
-	_save_info.text = save_info_text(save_system.read_meta()) if has_save else "No saved game yet."
-	(continue_button if has_save else new_game_button).grab_focus()
+	menu.set_item_disabled(continue_button, not has_save)
+	save_info.text = save_info_text(save_system.read_meta()) if has_save else NO_SAVE
+	menu.focus_first()
 
 
 ## Loads the save and starts the game. Returns whether it did.
 func continue_game() -> bool:
 	var save_system := _save_system()
 	if save_system.load_game() != OK:
-		_save_info.text = "The saved game could not be loaded."
-		continue_button.disabled = true
+		save_info.text = LOAD_FAILED
+		menu.set_item_disabled(continue_button, true)
+		menu.focus_first()
 		return false
 	_start(true)
 	return true
@@ -61,7 +92,7 @@ func quit() -> void:
 	_save_system().quit_game()
 
 
-## "Saved 2026-12-12 19:40, played 1:05" from a meta.json. Pure.
+## "Saved 2026-12-12 19:40 UTC, played 1:05" from a meta.json. Pure.
 static func save_info_text(meta: Dictionary) -> String:
 	var saved := str(meta.get("saved", "")).replace("T", " ").trim_suffix("Z")
 	var minutes := int(float(meta.get("play_time_sec", 0.0)) / 60.0)

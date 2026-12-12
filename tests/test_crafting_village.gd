@@ -276,7 +276,8 @@ func test_a_craft_still_running_when_the_panel_closes_still_finishes() -> void:
 	assert_true(_player.controls_enabled)
 	await wait_for_signal(_panel.craft_finished, TIMEOUT, "the judgement")
 	assert_eq(_player.inventory.count_of("crafted_glowmoss_goggles"), 1)
-	assert_eq(_player.get_message(), "You made Glowmoss goggles.")
+	var toast := _player.hud.last_toast()
+	assert_eq([toast.eyebrow, toast.title], [Hud.ITEM_ACQUIRED, "Glowmoss goggles"], "the goggles are toasted")
 
 
 func test_the_recipe_book_is_saved_and_loaded_with_the_game() -> void:

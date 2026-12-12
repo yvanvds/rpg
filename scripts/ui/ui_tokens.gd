@@ -199,6 +199,8 @@ const TYPE_KEYCAP := &"Keycap"
 const TYPE_KEYCAP_LABEL := &"KeycapLabel"
 ## BvKeyhint: the action beside the key.
 const TYPE_KEYHINT_LABEL := &"KeyhintLabel"
+## The HUD's world prompt: what the keyhint acts on, under it (body-sm, with the keyhint's outline).
+const TYPE_PROMPT_NAME := &"PromptName"
 ## BvSlot: a common item's well, iron edge.
 const TYPE_SLOT := &"Slot"
 ## BvSlot: an uncommon item's well.

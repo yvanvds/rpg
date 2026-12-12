@@ -113,7 +113,7 @@ func test_walk_from_the_entrance_to_every_place_and_use_the_bench() -> void:
 			_player.look_toward(_flat(bench.global_position - _player.global_position).normalized())
 			await wait_physics_frames(3)
 			assert_eq(_player.current_interactable, bench, "the bench is offered")
-			assert_eq(_player.get_prompt(), "[E] Use crafting bench")
+			assert_eq(_player.get_prompt(), {"key": "E", "verb": "Use", "name": "Crafting bench"})
 			await _send_action(&"interact")
 			assert_true(_village.crafting_panel.is_open(), "the crafting panel opens")
 			assert_false(_player.controls_enabled, "and has the controls")

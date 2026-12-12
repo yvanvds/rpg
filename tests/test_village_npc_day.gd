@@ -111,8 +111,8 @@ func test_npcs_follow_the_clock_and_stop_to_talk() -> void:
 	Input.action_release(&"move_forward")
 	Input.action_release(&"sprint")
 	assert_eq(_player.current_interactable, marta.interactable, "Marta is offered")
-	assert_eq(_player.get_prompt(), "[E] Talk to Marta Hollyhock")
-	assert_true(_player.get_node("%InteractPrompt").visible, "the prompt is on screen")
+	assert_eq(_player.get_prompt(), {"key": "E", "verb": "Talk", "name": "Marta Hollyhock"})
+	assert_true(_player.hud.is_prompt_visible(), "the prompt is on screen")
 	var to_tavern := _flat(marta.global_position - _village.get_place_position("tavern")).length()
 	assert_gt(to_tavern, ARRIVAL_RADIUS, "caught her on the way")
 

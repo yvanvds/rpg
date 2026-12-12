@@ -4,4 +4,4 @@
 
 [node name="MaterialPickup" type="Node3D"]
 script = ExtResource("1_pickup")
-prompt_text = "Pick up"
+prompt_verb = "Gather"

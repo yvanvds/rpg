@@ -1,6 +1,6 @@
 class_name NpcInteractable
 extends Interactable
-## The "Talk to <name>" interactable at an Npc's feet (its parent). Using it
+## The "Talk" interactable at an Npc's feet (its parent). Using it
 ## opens the Conversation (scenes/ui/conversation.tscn) with the NPC; where
 ## there is no Conversation in the tree, it only stops the NPC and turns it
 ## to face the player.
@@ -11,9 +11,13 @@ func get_npc() -> Npc:
 	return get_parent() as Npc
 
 
-func get_prompt_text() -> String:
+func _init() -> void:
+	prompt_verb = "Talk"
+
+
+func get_prompt_name() -> String:
 	var npc := get_npc()
-	return "Talk to " + (npc.display_name() if npc != null else "someone")
+	return npc.display_name() if npc != null else ""
 
 
 func interact(player: Node) -> void:

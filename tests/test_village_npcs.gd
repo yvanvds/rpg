@@ -97,8 +97,9 @@ func test_every_npc_spawns_at_its_spawn_with_its_own_body() -> void:
 		for slot in model.find_children("handslot*", "", true, false):
 			for item in slot.get_children():
 				assert_false(item.visible, "%s does not carry %s" % [id, item.name])
-		assert_eq(npc.name_label.text, sheet.name)
-		assert_eq(npc.interactable.get_prompt_text(), "Talk to " + sheet.name)
+		assert_eq(npc.nameplate.name_label.text, sheet.name)
+		assert_eq(npc.nameplate.role_label.text, sheet.role.left(1).to_upper() + sheet.role.substr(1), "%s's role" % id)
+		assert_eq([npc.interactable.get_prompt_verb(), npc.interactable.get_prompt_name()], ["Talk", sheet.name])
 		assert_true(npc.is_on_floor(), "%s stands on the ground" % id)
 		assert_false(_village.get_node("Mossbrook").is_ancestor_of(npc),
 				"%s is outside the area, so its body is not baked into the navigation mesh" % id)
@@ -220,16 +221,16 @@ func test_talking_stops_the_npc_and_turns_it_to_the_player() -> void:
 	assert_eq(elowen.state, Npc.State.WALKING, "she walks on")
 
 
-func test_name_label_shows_near_the_player_and_the_distance_helper() -> void:
+func test_nameplate_shows_near_the_player_and_the_distance_helper() -> void:
 	var marta := _spawner.get_npc("marta")
 	_put_player(marta.global_position + Vector3(0.0, 0.5, 5.0), Vector3.FORWARD)
 	await wait_physics_frames(2)
 	assert_almost_eq(marta.distance_to_player(), 5.0, 1.0)
-	assert_true(marta.name_label.visible, "the label shows 5 m away")
+	assert_true(marta.nameplate.visible, "the nameplate shows 5 m away")
 	assert_has(_spawner.npcs_near_player(8.0), marta)
 	_put_player(marta.global_position + Vector3(0.0, 0.5, 30.0), Vector3.FORWARD)
 	await wait_physics_frames(2)
-	assert_false(marta.name_label.visible, "the label hides 30 m away")
+	assert_false(marta.nameplate.visible, "the nameplate hides 30 m away")
 	assert_does_not_have(_spawner.npcs_near_player(8.0), marta)
 	var near := _spawner.npcs_near_player(1000.0)
 	assert_eq(near.size(), 4)

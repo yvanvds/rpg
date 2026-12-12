@@ -191,9 +191,11 @@ func test_walk_gather_and_see_them_in_the_inventory() -> void:
 		var pickup := _pickup(node_name)
 		assert_true(await _walk_to(pickup.global_position), "walked to %s" % node_name)
 		assert_eq(_player.current_interactable, pickup, "%s is offered" % node_name)
-		assert_eq(_player.get_prompt(), "[E] Pick up %s" % pickup.item.display_name)
+		assert_eq(_player.get_prompt(), {"key": "E", "verb": "Gather", "name": pickup.item.display_name})
+		var toasts := _player.hud.toasts.get_toasts().size()
 		await _send_action(&"interact")
-		assert_eq(_player.get_message(), "Picked up %s." % pickup.item.display_name)
+		assert_eq(_player.hud.last_toast(), {"eyebrow": Hud.ITEM_ACQUIRED, "title": pickup.item.display_name, "body": ""})
+		assert_eq(_player.hud.toasts.get_toasts().size(), mini(toasts + 1, BvToasts.MAX_VISIBLE), "one toast")
 		assert_false(pickup.visible, "%s is gone" % node_name)
 		assert_false(pickup.enabled, "%s is no longer offered" % node_name)
 		assert_eq(pickup.taken_day, 1)
@@ -238,7 +240,8 @@ func test_a_full_pack_leaves_the_pickup_where_it_is() -> void:
 	_player.inventory.add(Item.from_data(get_tree().root.get_node("WorldData"), "flint"))
 	var pickup := _pickup("GlowmossClearing")
 	pickup.interact(_player)
-	assert_eq(_player.get_message(), "Your pack is full.")
+	assert_eq(_player.hud.last_toast(), {"eyebrow": MaterialPickup.PACK_FULL_EYEBROW, "title": "Glowmoss",
+			"body": MaterialPickup.PACK_FULL_BODY})
 	assert_true(pickup.visible and pickup.enabled, "it stays")
 	assert_eq(_player.inventory.count_of("glowmoss"), 0)
 
