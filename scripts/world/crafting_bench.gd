@@ -1,9 +1,12 @@
 class_name CraftingBench
 extends Interactable
-## The shared crafting bench. Crafting itself is not built yet, so using the
-## bench only tells the player so.
+## The shared crafting bench: using it opens the village's CraftingPanel
+## (scenes/ui/crafting_panel.tscn) for AI-judged crafting
+## (docs/DESIGN.md, "Crafting").
 
-const PLACEHOLDER_MESSAGE := "The bench is not ready yet."
+## Shown when there is no crafting panel to open (the bench outside the
+## village scene).
+const NO_PANEL_MESSAGE := "There is nobody to tend the bench here."
 
 
 func _init() -> void:
@@ -11,6 +14,9 @@ func _init() -> void:
 
 
 func interact(player: Node) -> void:
-	if player.has_method(&"show_message"):
-		player.show_message(PLACEHOLDER_MESSAGE)
+	var panel := get_tree().get_first_node_in_group(CraftingPanel.GROUP) as CraftingPanel
+	if panel != null:
+		panel.open()
+	elif player.has_method(&"show_message"):
+		player.show_message(NO_PANEL_MESSAGE)
 	super(player)

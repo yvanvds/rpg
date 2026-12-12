@@ -12,8 +12,23 @@ class AllowAllHooks:
 	func check_give_item(_npc: Dictionary, _item_id: String, _count: int) -> String:
 		return ""
 
-	func check_offer_quest(_npc: Dictionary, _quest_id: String, _description: String) -> String:
+	func check_offer_quest(_npc: Dictionary, _proposal: Dictionary) -> String:
 		return ""
+
+	func check_accept_quest(_npc: Dictionary, _quest_id: String) -> String:
+		return ""
+
+	func check_complete_objective(_npc: Dictionary, _quest_id: String) -> String:
+		return ""
+
+	func check_complete_quest(_npc: Dictionary, _quest_id: String) -> String:
+		return ""
+
+	func turn_in_fact(_npc: Dictionary, quest_id: String) -> String:
+		return "Did my task %s" % quest_id
+
+	func quest_action_available(_npc: Dictionary, type: String) -> bool:
+		return type != "complete_objective"
 
 	func apply_walk_to(_npc: Dictionary, place_id: String) -> void:
 		applied.append(["walk_to", place_id])
@@ -21,8 +36,17 @@ class AllowAllHooks:
 	func apply_give_item(_npc: Dictionary, item_id: String, count: int) -> void:
 		applied.append(["give_item", item_id, count])
 
-	func apply_offer_quest(_npc: Dictionary, quest_id: String, description: String) -> void:
-		applied.append(["offer_quest", quest_id, description])
+	func apply_offer_quest(_npc: Dictionary, proposal: Dictionary) -> void:
+		applied.append(["offer_quest", proposal.get("title")])
+
+	func apply_accept_quest(_npc: Dictionary, quest_id: String) -> void:
+		applied.append(["accept_quest", quest_id])
+
+	func apply_complete_objective(_npc: Dictionary, quest_id: String) -> void:
+		applied.append(["complete_objective", quest_id])
+
+	func apply_complete_quest(_npc: Dictionary, quest_id: String) -> void:
+		applied.append(["complete_quest", quest_id])
 
 
 const NPC := {"name": "Fizzwick"}
@@ -30,7 +54,8 @@ const NPC := {"name": "Fizzwick"}
 
 func test_default_registry_has_the_starting_actions() -> void:
 	var r := NpcActionRegistry.create_default()
-	for t in ["none", "refuse", "walk_to", "give_item", "offer_quest"]:
+	for t in ["none", "refuse", "end_conversation", "walk_to", "give_item", "offer_quest", "accept_quest",
+			"complete_objective", "complete_quest"]:
 		assert_true(r.has_type(t), t)
 	var docs := r.describe_for_prompt()
 	assert_string_contains(docs, "\"type\": \"walk_to\", \"target\"")
@@ -41,6 +66,14 @@ func test_none_and_refuse_are_accepted() -> void:
 	var r := NpcActionRegistry.create_default()
 	assert_eq(r.validate({"type": "none"}, NPC), "")
 	assert_eq(r.validate({"type": "refuse", "reason": "Too busy."}, NPC), "")
+
+
+func test_end_conversation_is_accepted_and_described() -> void:
+	var r := NpcActionRegistry.create_default()
+	assert_eq(NpcActionRegistry.END_CONVERSATION, "end_conversation")
+	assert_eq(r.validate({"type": "end_conversation"}, NPC), "")
+	r.apply({"type": "end_conversation"}, NPC)  # Changes nothing; must not fail.
+	assert_string_contains(r.describe_for_prompt(), "{\"type\": \"end_conversation\"}: end the conversation")
 
 
 func test_unknown_type_is_rejected() -> void:
@@ -67,8 +100,9 @@ func test_bad_params_are_rejected() -> void:
 			"\"count\" must be a whole number")
 	assert_string_contains(r.validate({"type": "give_item", "item_id": "cog", "count": "two"}, NPC),
 			"\"count\" must be a whole number")
-	assert_eq(r.validate({"type": "offer_quest"}, NPC), "needs \"quest_id\" or \"description\"")
-	assert_string_contains(r.validate({"type": "offer_quest", "quest_id": ["x"]}, NPC), "must be a string")
+	assert_eq(r.validate({"type": "accept_quest", "quest_id": 3.0}, NPC), "\"quest_id\" must be a string, got 3.0")
+	assert_eq(r.validate({"type": "complete_quest"}, NPC), "missing \"quest_id\"")
+	assert_eq(r.validate({"type": "complete_objective", "quest_id": " "}, NPC), "\"quest_id\" is empty")
 
 
 func test_well_formed_actions_pass_when_hooks_allow() -> void:
@@ -76,8 +110,9 @@ func test_well_formed_actions_pass_when_hooks_allow() -> void:
 	assert_eq(r.validate({"type": "walk_to", "target": "forge"}, NPC), "")
 	assert_eq(r.validate({"type": "give_item", "item_id": "cog", "count": 2.0}, NPC), "")
 	assert_eq(r.validate({"type": "give_item", "item_id": "cog"}, NPC), "", "count defaults to 1")
-	assert_eq(r.validate({"type": "offer_quest", "description": "Find my spanner."}, NPC), "")
-	assert_eq(r.validate({"type": "offer_quest", "quest_id": "lost_spanner"}, NPC), "")
+	assert_eq(r.validate({"type": "offer_quest", "title": "The spanner"}, NPC), "", "the hooks check a proposal")
+	assert_eq(r.validate({"type": "accept_quest"}, NPC), "", "quest_id is optional")
+	assert_eq(r.validate({"type": "complete_quest", "quest_id": "fizzwick_1"}, NPC), "")
 
 
 func test_world_actions_are_not_supported_yet_by_default() -> void:
@@ -85,7 +120,10 @@ func test_world_actions_are_not_supported_yet_by_default() -> void:
 	for action in [
 		{"type": "walk_to", "target": "forge"},
 		{"type": "give_item", "item_id": "cog", "count": 1.0},
-		{"type": "offer_quest", "description": "Find my spanner."},
+		{"type": "offer_quest", "title": "The spanner"},
+		{"type": "accept_quest"},
+		{"type": "complete_objective", "quest_id": "a_1"},
+		{"type": "complete_quest", "quest_id": "a_1"},
 	]:
 		assert_string_contains(r.validate(action, NPC), NpcWorldHooks.NOT_SUPPORTED, str(action))
 
@@ -102,13 +140,48 @@ func test_apply_calls_the_hooks() -> void:
 	r.apply({"type": "walk_to", "target": "forge"}, NPC)
 	r.apply({"type": "give_item", "item_id": "cog", "count": 3.0}, NPC)
 	r.apply({"type": "give_item", "item_id": "gear"}, NPC)
-	r.apply({"type": "offer_quest", "quest_id": "lost_spanner"}, NPC)
+	r.apply({"type": "offer_quest", "title": "The spanner"}, NPC)
+	r.apply({"type": "accept_quest"}, NPC)
+	r.apply({"type": "complete_objective", "quest_id": "bo_1"}, NPC)
+	r.apply({"type": "complete_quest", "quest_id": "fizzwick_1"}, NPC)
 	assert_eq(hooks.applied, [
 		["walk_to", "forge"],
 		["give_item", "cog", 3],
 		["give_item", "gear", 1],
-		["offer_quest", "lost_spanner", ""],
+		["offer_quest", "The spanner"],
+		["accept_quest", ""],
+		["complete_objective", "bo_1"],
+		["complete_quest", "fizzwick_1"],
 	])
+
+
+func test_complete_quest_keeps_a_fact_through_the_remember_checks() -> void:
+	var memory := NpcMemory.new("fizzwick")
+	var r := NpcActionRegistry.create_default(AllowAllHooks.new(), memory)
+	r.apply({"type": "complete_quest", "quest_id": "fizzwick_1"}, NPC)
+	assert_eq(memory.facts.size(), 1)
+	assert_eq(memory.facts[0].fact, "Did my task fizzwick_1")
+	# A fact it holds already is not kept twice; nor is one when memory is full.
+	r.apply({"type": "complete_quest", "quest_id": "fizzwick_1"}, NPC)
+	assert_eq(memory.facts.size(), 1, "remember's checks apply")
+	for i in NpcMemory.MAX_FACTS + NpcMemory.FACT_OVERFLOW - 1:
+		memory.add_fact("fact %d" % i)
+	r.apply({"type": "complete_quest", "quest_id": "fizzwick_2"}, NPC)
+	assert_eq(memory.facts.size(), NpcMemory.MAX_FACTS + NpcMemory.FACT_OVERFLOW, "a full memory keeps no more")
+	# No memory (the debug chat): the quest still completes.
+	NpcActionRegistry.create_default(AllowAllHooks.new()).apply({"type": "complete_quest", "quest_id": "x"}, NPC)
+
+
+func test_the_prompt_lists_only_the_actions_available_to_the_npc() -> void:
+	var r := NpcActionRegistry.create_default(AllowAllHooks.new())
+	var docs := r.describe_for_prompt({"id": "fizzwick"})
+	assert_string_contains(docs, "\"type\": \"complete_quest\"")
+	assert_false(docs.contains("\"type\": \"complete_objective\""), "not available to this NPC now")
+	assert_string_contains(r.describe_for_prompt(), "\"type\": \"complete_objective\"", "with no NPC, every action")
+	# The plain hooks list offer_quest only, as before there were quests.
+	var plain := NpcActionRegistry.create_default().describe_for_prompt({"id": "fizzwick"})
+	assert_string_contains(plain, "\"type\": \"offer_quest\"")
+	assert_false(plain.contains("accept_quest"))
 
 
 func test_register_a_custom_action() -> void:

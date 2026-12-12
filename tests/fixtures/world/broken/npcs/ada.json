@@ -36,6 +36,10 @@
 		{
 			"item_id": "flour",
 			"count": 2
+		},
+		{
+			"item_id": "gold",
+			"count": 1
 		}
 	],
 	"model": "Mage",

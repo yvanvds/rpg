@@ -160,3 +160,31 @@ func test_history_is_capped() -> void:
 		await _brain.take_turn("Q%d" % i)
 	assert_eq(_brain.history.size(), 3)
 	assert_eq(_brain.history[-1].text, "Line 2")
+
+
+func test_partial_speech_reads_the_speech_so_far() -> void:
+	assert_eq(NpcBrain.partial_speech(""), "")
+	assert_eq(NpcBrain.partial_speech("{\"spe"), "")
+	assert_eq(NpcBrain.partial_speech("{\"speech\": \""), "")
+	assert_eq(NpcBrain.partial_speech("{\"speech\": \"Well met"), "Well met")
+	assert_eq(NpcBrain.partial_speech("{\"speech\":\"  Well met\", \"mood\": \"happy\""), "Well met")
+	assert_eq(NpcBrain.partial_speech("{\"mood\": \"sad\", \"speech\": \"Oh"), "Oh", "speech need not come first")
+	assert_eq(NpcBrain.partial_speech("{\"speech\": \"She said \\\"no\\\" twice"), "She said \"no\" twice")
+	assert_eq(NpcBrain.partial_speech("{\"speech\": \"Line one\\nline two"), "Line one\nline two")
+	assert_eq(NpcBrain.partial_speech("{\"speech\": \"caf\\u00e9!"), "café!")
+	assert_eq(NpcBrain.partial_speech("{\"speech\": \"cut \\"), "cut ", "a cut-off escape is left out")
+	assert_eq(NpcBrain.partial_speech("{\"speech\": \"cut \\u00"), "cut ", "a cut-off \\u escape is left out")
+
+
+func test_streamed_turn_shows_the_speech_as_it_arrives() -> void:
+	var reply := {"speech": "Gears, cogs and a great deal of patience.", "mood": "happy", "actions": []}
+	_provider.replies.append({"text": JSON.stringify(reply), "delay_sec": 0.4, "stream": true})
+	var seen: Array[String] = []
+	var turn: NpcTurnResult = await _brain.take_turn("What are you making?",
+			func(speech: String) -> void: seen.append(speech))
+	assert_false(turn.fallback, turn.error)
+	assert_gt(seen.size(), 2, "the speech came in pieces")
+	for i in range(1, seen.size()):
+		assert_true(seen[i].begins_with(seen[i - 1]) and seen[i] != seen[i - 1], "each piece extends the last")
+	assert_eq(seen[-1], reply.speech, "the whole speech by the end")
+	assert_eq(turn.speech, reply.speech)

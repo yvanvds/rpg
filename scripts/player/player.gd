@@ -11,6 +11,10 @@ extends CharacterBody3D
 ## move_back, move_left, move_right, sprint, jump, interact, camera_zoom_in,
 ## camera_zoom_out, capture_cursor and release_cursor. Mouse motion turns the
 ## camera while the cursor is captured.
+##
+## The player carries an [Inventory] (the pack), with
+## [member inventory_slots] slots, and a [RecipeBook] of their inventions;
+## the Village saves both.
 
 ## Emitted when the interactable the player is offered changes (null: none).
 signal interactable_changed(interactable: Interactable)
@@ -57,6 +61,10 @@ signal interactable_changed(interactable: Interactable)
 ## How long a message from [method show_message] stays up, in seconds.
 @export var message_seconds := 3.0
 
+@export_group("Inventory")
+## How many slots the pack has.
+@export var inventory_slots := 24
+
 ## Camera yaw and pitch, in radians. Yaw 0 looks along -Z.
 var camera_yaw := 0.0
 var camera_pitch := deg_to_rad(-15.0)
@@ -64,6 +72,13 @@ var camera_pitch := deg_to_rad(-15.0)
 var current_interactable: Interactable = null
 ## The game animation (CharacterAnimations name) playing now.
 var current_animation := &""
+## False while something else has the controls (a conversation): the player
+## stands still, ignores its actions and offers no interactable.
+var controls_enabled := true
+## What the player carries: the pack, [member inventory_slots] slots.
+var inventory := Inventory.new()
+## The inventions the player has made at the crafting bench.
+var recipe_book := RecipeBook.new()
 
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var _jump_requested := false
@@ -78,6 +93,7 @@ var _message_time_left := 0.0
 
 
 func _ready() -> void:
+	inventory.max_slots = inventory_slots
 	_spring_arm.add_excluded_object(get_rid())
 	_spring_arm.spring_length = clampf(_spring_arm.spring_length, min_zoom, max_zoom)
 	_animation_player = CharacterAnimations.find_player(_visual)
@@ -93,6 +109,8 @@ func _exit_tree() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if not controls_enabled:
+		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		rotate_camera(event.relative)
 	elif event.is_action_pressed(&"interact"):
@@ -113,9 +131,11 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	var input := Input.get_vector(&"move_left", &"move_right", &"move_forward", &"move_back")
+	var input := Vector2.ZERO
+	if controls_enabled:
+		input = Input.get_vector(&"move_left", &"move_right", &"move_forward", &"move_back")
 	var direction := PlayerMovement.camera_relative_direction(input, camera_yaw)
-	var speed := sprint_speed if Input.is_action_pressed(&"sprint") else walk_speed
+	var speed := sprint_speed if controls_enabled and Input.is_action_pressed(&"sprint") else walk_speed
 	var on_floor := is_on_floor()
 
 	var horizontal := Vector2(velocity.x, velocity.z).move_toward(
@@ -142,6 +162,14 @@ func _physics_process(delta: float) -> void:
 	if _message_time_left > 0.0:
 		_message_time_left -= delta
 		_message.visible = _message_time_left > 0.0
+
+
+## Gives the controls to the player ([param enabled] true) or takes them
+## away (false: see [member controls_enabled]).
+func set_controls_enabled(enabled: bool) -> void:
+	controls_enabled = enabled
+	_jump_requested = false
+	_update_interactable()
 
 
 ## Turns the camera by a mouse motion of [param relative] pixels.
@@ -172,6 +200,28 @@ func face(direction: Vector3) -> void:
 func look_toward(direction: Vector3) -> void:
 	face(direction)
 	camera_yaw = wrapf(PlayerMovement.yaw_facing(direction) + PI, -PI, PI)
+	_apply_camera_rotation()
+
+
+## Where the player is and looks, for a save (SaveSystem).
+func save_state() -> Dictionary:
+	return {
+		"position": [global_position.x, global_position.y, global_position.z],
+		"facing": _visual.rotation.y,
+		"camera_yaw": camera_yaw,
+		"camera_pitch": camera_pitch,
+	}
+
+
+## Puts the player back as [method save_state] found it.
+func load_state(data: Dictionary) -> void:
+	var at: Variant = data.get("position")
+	if at is Array and at.size() == 3:
+		global_position = Vector3(float(at[0]), float(at[1]), float(at[2]))
+		velocity = Vector3.ZERO
+	_visual.rotation.y = float(data.get("facing", _visual.rotation.y))
+	camera_yaw = float(data.get("camera_yaw", camera_yaw))
+	camera_pitch = float(data.get("camera_pitch", camera_pitch))
 	_apply_camera_rotation()
 
 
@@ -283,9 +333,11 @@ func _play(animation: StringName) -> void:
 
 
 func _update_interactable() -> void:
-	var candidates := get_tree().get_nodes_in_group(Interactable.GROUP)
-	var nearest := Interactable.pick(global_position, get_facing(), candidates,
-			interact_range, deg_to_rad(interact_max_angle_deg))
+	var nearest: Interactable = null
+	if controls_enabled and is_inside_tree():
+		var candidates := get_tree().get_nodes_in_group(Interactable.GROUP)
+		nearest = Interactable.pick(global_position, get_facing(), candidates,
+				interact_range, deg_to_rad(interact_max_angle_deg))
 	if nearest != current_interactable:
 		current_interactable = nearest
 		interactable_changed.emit(nearest)

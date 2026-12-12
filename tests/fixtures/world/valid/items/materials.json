@@ -1,0 +1,15 @@
+{
+	"properties": {"powdery": "fine as dust"},
+	"materials": [
+		{
+			"id": "flour",
+			"name": "Flour",
+			"tier": 1,
+			"properties": ["powdery"],
+			"description": "FLOUR_DESCRIPTION",
+			"mesh": "res://assets/mossbrook_items/lump.glb",
+			"icon": "res://assets/mossbrook_items/icons/lump.png",
+			"tint": "#f0ead8"
+		}
+	]
+}

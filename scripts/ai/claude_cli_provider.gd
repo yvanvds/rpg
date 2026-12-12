@@ -50,13 +50,25 @@ extends AiProvider
 ## the end before stderr, so a CLI writing over ~64 KiB to stderr would stall
 ## until the timeout kills it.
 ##
+## [b]Streaming.[/b] When a request passes an [code]on_partial[/code] callable
+## (see AiProvider.request) and [member streaming] is on, the CLI runs with
+## [code]--output-format stream-json --verbose --include-partial-messages[/code]
+## instead: one JSON event per line. The reader thread hands the bytes over as
+## they arrive, and [method _poll_job] turns the lines into partial replies
+## ([method parse_stream_line]). With a schema, the CLI delivers the reply as
+## a [code]StructuredOutput[/code] tool call, so the partials are the tool
+## input's JSON as it grows ([code]input_json_delta[/code] events); without
+## one, the reply text ([code]text_delta[/code]). The last line is a
+## [code]"type": "result"[/code] envelope, the same as the one
+## [code]--output-format json[/code] prints, and it makes the final result.
+## [code]--verbose[/code] is required with stream-json in print mode.
+##
 ## Future optimisation: one long-lived `claude` process per tier with
 ## [code]--input-format stream-json[/code] would skip the per-call start-up
-## cost, and [code]--output-format stream-json --include-partial-messages[/code]
-## would feed [signal AiProvider.partial_text] for streamed dialogue. Not done
-## yet: more complex than one process per call.
+## cost. Not done yet: more complex than one process per call.
 
 const SETTING_MODEL_PREFIX := "rpg/ai/models/"
+const SETTING_STREAM := "rpg/ai/stream"
 const DEFAULT_MODELS := {TIER_FAST: "haiku", TIER_SMART: "sonnet"}
 const DEFAULT_SANDBOX_DIR := "user://ai_sandbox"
 const SHELL := "/bin/sh"
@@ -72,6 +84,8 @@ var sandbox_dir := DEFAULT_SANDBOX_DIR
 var cli_name := "claude"
 ## The PATH to search; defaults to the game's own PATH.
 var path_env := OS.get_environment("PATH")
+## Stream replies to requests that ask for partials (see the class description).
+var streaming := true
 
 var _cli_path := ""
 var _reported_missing := false
@@ -79,19 +93,25 @@ var _reported_missing := false
 var _reaping: Array[Thread] = []
 
 
-## Reads the tier-to-model mapping from ProjectSettings
-## ("rpg/ai/models/fast", "rpg/ai/models/smart").
+## Reads the tier-to-model mapping ("rpg/ai/models/fast",
+## "rpg/ai/models/smart") and whether to stream ("rpg/ai/stream") from
+## ProjectSettings.
 func load_settings() -> void:
 	for tier in TIERS:
 		models[tier] = str(ProjectSettings.get_setting(SETTING_MODEL_PREFIX + tier, DEFAULT_MODELS[tier]))
+	streaming = bool(ProjectSettings.get_setting(SETTING_STREAM, true))
 
 
-## The CLI's arguments for one request (without the launcher).
+## The CLI's arguments for one request (without the launcher). With
+## [param stream], the output is a stream of JSON events (stream-json).
 static func build_cli_args(model: String, system_prompt: String, user_message: String,
-		schema := {}) -> PackedStringArray:
-	var args := PackedStringArray([
-		"-p",
-		"--output-format", "json",
+		schema := {}, stream := false) -> PackedStringArray:
+	var args := PackedStringArray(["-p"])
+	if stream:
+		args.append_array(["--output-format", "stream-json", "--verbose", "--include-partial-messages"])
+	else:
+		args.append_array(["--output-format", "json"])
+	args.append_array([
 		"--model", model,
 		"--system-prompt", system_prompt,
 		"--tools", "",
@@ -154,6 +174,48 @@ static func parse_output(stdout: String, exit_code: int, stderr: String,
 	return _result_from_reply(reply, schema, structured)
 
 
+## Reads one line of stream-json output into [param state], a Dictionary the
+## caller keeps per request (start it empty). Afterwards
+## [code]state.partial[/code] is the reply so far (with [param has_schema]
+## the structured output's JSON text, otherwise the reply text) and
+## [code]state.result[/code] the line of the final "result" envelope, once
+## it has come. Returns true when [code]state.partial[/code] grew. Pure.
+static func parse_stream_line(line: String, has_schema: bool, state: Dictionary) -> bool:
+	if not state.has("partial"):
+		state.partial = ""
+		state.result = ""
+	var json := JSON.new()
+	if line.strip_edges() == "" or json.parse(line) != OK or not json.data is Dictionary:
+		return false
+	var data: Dictionary = json.data
+	if data.get("type") == "result":
+		state.result = line
+		return false
+	if data.get("type") != "stream_event" or not data.get("event") is Dictionary:
+		return false
+	var event: Dictionary = data.event
+	match event.get("type"):
+		"content_block_start":
+			# A second structured-output call (after a rejected first one)
+			# starts the reply over.
+			var block: Variant = event.get("content_block")
+			if has_schema and block is Dictionary and block.get("type") == "tool_use" and state.partial != "":
+				state.partial = ""
+		"content_block_delta":
+			var delta: Variant = event.get("delta")
+			if not delta is Dictionary:
+				return false
+			var piece := ""
+			if has_schema and delta.get("type") == "input_json_delta":
+				piece = str(delta.get("partial_json", ""))
+			elif not has_schema and delta.get("type") == "text_delta":
+				piece = str(delta.get("text", ""))
+			if piece != "":
+				state.partial += piece
+				return true
+	return false
+
+
 func _start_job(job: AiJob) -> AiResult:
 	if _cli_path == "":
 		_cli_path = find_executable(cli_name, path_env)
@@ -168,20 +230,24 @@ func _start_job(job: AiJob) -> AiResult:
 	if DirAccess.make_dir_recursive_absolute(work_dir) != OK:
 		return AiResult.failure("cannot create the AI sandbox dir %s" % work_dir)
 
+	var stream := streaming and job.on_partial.is_valid()
 	var cli_args := build_cli_args(models.get(job.tier, ""), job.system_prompt,
-			job.user_message, job.schema)
+			job.user_message, job.schema, stream)
 	var proc := OS.execute_with_pipe(SHELL, build_launch_args(_cli_path, work_dir, cli_args), true)
 	if proc.is_empty():
 		return AiResult.failure("could not start %s" % _cli_path)
 
-	var output := {"stdout": PackedByteArray(), "stderr": PackedByteArray()}
+	var output := {"stdout": PackedByteArray(), "stderr": PackedByteArray(), "mutex": Mutex.new()}
 	var thread := Thread.new()
 	thread.start(_read_pipes.bind(proc.stdio, proc.stderr, output))
-	job.data = {"pid": proc.pid, "thread": thread, "output": output}
+	job.data = {"pid": proc.pid, "thread": thread, "output": output, "stream": stream,
+			"read": 0, "line": PackedByteArray(), "state": {}}
 	return null
 
 
 func _poll_job(job: AiJob) -> AiResult:
+	if job.data["stream"]:
+		_read_stream(job)
 	var thread: Thread = job.data["thread"]
 	if thread.is_alive():
 		return null
@@ -190,8 +256,44 @@ func _poll_job(job: AiJob) -> AiResult:
 		return null  # pipes closed, process not reaped yet
 	thread.wait_to_finish()
 	var output: Dictionary = job.data["output"]
-	return parse_output(output.stdout.get_string_from_utf8(), OS.get_process_exit_code(pid),
+	var stdout: String = output.stdout.get_string_from_utf8()
+	if job.data["stream"]:
+		_read_stream(job, true)
+		stdout = job.data["state"].get("result", "")
+	return parse_output(stdout, OS.get_process_exit_code(pid),
 			output.stderr.get_string_from_utf8(), job.schema)
+
+
+## Parses the stream-json lines that have arrived since the last call and
+## passes the reply so far on. [param flush]: the output is complete, so a
+## last line without a newline counts too.
+func _read_stream(job: AiJob, flush := false) -> void:
+	var output: Dictionary = job.data["output"]
+	var mutex: Mutex = output.mutex
+	mutex.lock()
+	var stdout: PackedByteArray = output.stdout
+	var fresh := stdout.slice(job.data["read"])
+	job.data["read"] = stdout.size()
+	mutex.unlock()
+	var pending: PackedByteArray = job.data["line"]
+	pending.append_array(fresh)
+	var state: Dictionary = job.data["state"]
+	var grew := false
+	var start := 0
+	while true:
+		var end := pending.find(10, start)  # '\n'
+		if end == -1:
+			break
+		grew = parse_stream_line(pending.slice(start, end).get_string_from_utf8(),
+				not job.schema.is_empty(), state) or grew
+		start = end + 1
+	pending = pending.slice(start)
+	if flush and not pending.is_empty():
+		grew = parse_stream_line(pending.get_string_from_utf8(), not job.schema.is_empty(), state) or grew
+		pending = PackedByteArray()
+	job.data["line"] = pending
+	if grew:
+		_emit_partial(job, state.partial)
 
 
 func _cancel_job(job: AiJob) -> void:
@@ -219,19 +321,27 @@ func _exit_tree() -> void:
 	_reaping.clear()
 
 
-## Worker thread: reads both pipes to the end, then closes them.
+## Worker thread: reads both pipes to the end, then closes them. stdout is
+## handed over as it arrives (under [code]output.mutex[/code]), for streaming.
 static func _read_pipes(stdio: FileAccess, stderr: FileAccess, output: Dictionary) -> void:
-	output.stdout = _read_all(stdio)
-	output.stderr = _read_all(stderr)
-	stdio.close()
-	stderr.close()
-
-
-static func _read_all(pipe: FileAccess) -> PackedByteArray:
-	var data := PackedByteArray()
+	var mutex: Mutex = output.mutex
 	while true:
-		var chunk := pipe.get_buffer(65536)
+		var chunk := stdio.get_buffer(65536)  # Returns what is there, or waits.
 		if chunk.is_empty():
 			break
-		data.append_array(chunk)
-	return data
+		mutex.lock()
+		var stdout: PackedByteArray = output.stdout
+		stdout.append_array(chunk)
+		output.stdout = stdout
+		mutex.unlock()
+	var err := PackedByteArray()
+	while true:
+		var chunk := stderr.get_buffer(65536)
+		if chunk.is_empty():
+			break
+		err.append_array(chunk)
+	stdio.close()
+	stderr.close()
+	mutex.lock()
+	output.stderr = err
+	mutex.unlock()

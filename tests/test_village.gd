@@ -3,7 +3,7 @@ extends GutTest
 ## physics running: place markers match the world data, every place can be
 ## reached from every other on the navigation mesh, NPC spawns sit by their
 ## first scheduled place, the player spawns on the ground and stays there, and
-## the crafting bench answers with its placeholder message.
+## the crafting bench opens the crafting panel.
 
 const SCENE := preload("res://scenes/world/village.tscn")
 ## How far, in metres, an NPC spawn may be from its first scheduled place.
@@ -43,8 +43,9 @@ func _place_ids_in_data() -> PackedStringArray:
 	return ids
 
 
-func test_main_scene_is_the_village() -> void:
-	assert_eq(ProjectSettings.get_setting("application/run/main_scene"), SCENE.resource_path)
+func test_the_main_menu_starts_the_village() -> void:
+	assert_eq(ProjectSettings.get_setting("application/run/main_scene"), "res://scenes/ui/main_menu.tscn")
+	assert_eq(MainMenu.GAME_SCENE, SCENE.resource_path)
 
 
 func test_village_uses_the_shared_environment() -> void:
@@ -200,7 +201,7 @@ func test_player_spawns_on_the_ground_at_the_entrance_and_stays_there() -> void:
 	assert_gt(player.get_facing().dot(Vector3.FORWARD), 0.99, "facing north, into the village")
 
 
-func test_crafting_bench_shows_its_placeholder_message() -> void:
+func test_the_crafting_bench_opens_the_crafting_panel() -> void:
 	var bench: CraftingBench = _village.get_node("Mossbrook/Props/CraftingBench/Interactable")
 	var marker := _village.get_place_position("crafting_bench")
 	var offset := bench.global_position - marker
@@ -209,7 +210,9 @@ func test_crafting_bench_shows_its_placeholder_message() -> void:
 	assert_eq(bench.get_prompt_text(), "Use crafting bench")
 	var player: Player = _village.get_node("%Player")
 	bench.interact(player)
-	assert_eq(player.get_message(), CraftingBench.PLACEHOLDER_MESSAGE)
+	assert_true(_village.crafting_panel.is_open(), "the crafting panel opens")
+	_village.crafting_panel.close()
+	assert_true(player.controls_enabled)
 
 
 func test_the_walkable_area_is_closed() -> void:

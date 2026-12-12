@@ -2,12 +2,19 @@ extends GutTest
 ## Tests for ClaudeCliProvider that need no real `claude`: command-line
 ## construction, parsing of captured CLI output (tests/fixtures/claude_cli/),
 ## and the process plumbing, run against a stand-in `claude` shell script.
+## stream_schema.jsonl is a captured stream-json run (Claude Code 2.1.346,
+## with a speech/mood schema), trimmed to the fields the provider reads.
 
 const FIXTURES := "res://tests/fixtures/claude_cli/"
 const SCHEMA := {
 	"type": "object",
 	"properties": {"answer": {"type": "integer"}},
 	"required": ["answer"],
+}
+const STREAM_SCHEMA := {
+	"type": "object",
+	"properties": {"speech": {"type": "string"}, "mood": {"type": "string"}},
+	"required": ["speech", "mood"],
 }
 const OWNER_RWX := FileAccess.UNIX_READ_OWNER | FileAccess.UNIX_WRITE_OWNER \
 		| FileAccess.UNIX_EXECUTE_OWNER
@@ -82,6 +89,19 @@ func test_cli_args_with_schema() -> void:
 	assert_lt(i, args.find("--"), "schema flag comes before the message")
 
 
+func test_cli_args_for_streaming() -> void:
+	var args := ClaudeCliProvider.build_cli_args("sonnet", "s", "m", SCHEMA, true)
+	assert_eq(args[args.find("--output-format") + 1], "stream-json")
+	assert_has(args, "--verbose", "print mode needs --verbose for stream-json")
+	assert_has(args, "--include-partial-messages")
+	assert_has(args, "--json-schema")
+	assert_has(args, "--setting-sources")
+	assert_eq(args[args.size() - 1], "m")
+	var plain := ClaudeCliProvider.build_cli_args("sonnet", "s", "m", SCHEMA)
+	assert_does_not_have(plain, "--include-partial-messages")
+	assert_does_not_have(plain, "--verbose")
+
+
 func test_launch_args_set_working_dir_and_stdin() -> void:
 	var cli_args := PackedStringArray(["-p", "x"])
 	var args := ClaudeCliProvider.build_launch_args("/usr/bin/claude", "/data/sandbox", cli_args)
@@ -148,6 +168,52 @@ func test_parse_nonzero_exit_with_success_envelope() -> void:
 
 # --- process plumbing, against a stand-in CLI --------------------------------
 
+# --- parsing stream-json output -------------------------------------------
+
+func test_parse_stream_fixture_grows_the_structured_output() -> void:
+	var state := {}
+	var partials: Array[String] = []
+	for line in _fixture("stream_schema.jsonl").split("\n"):
+		if ClaudeCliProvider.parse_stream_line(line, true, state):
+			partials.append(state.partial)
+	assert_gt(partials.size(), 20, "the reply came in many pieces")
+	for i in range(1, partials.size()):
+		assert_true(partials[i].begins_with(partials[i - 1]), "each partial extends the last")
+	assert_true(partials[0].begins_with("{\"speech\""), partials[0])
+	var final: Variant = JSON.parse_string(partials[-1])
+	assert_true(final is Dictionary, "the last partial is the complete JSON")
+	assert_ne(state.result, "", "the result envelope was found")
+	var result := ClaudeCliProvider.parse_output(state.result, 0, "", STREAM_SCHEMA)
+	assert_true(result.ok, str(result))
+	assert_eq(result.json, final, "the streamed JSON is the final structured output")
+	assert_string_contains(NpcBrain.partial_speech(partials[int(partials.size() / 2.0)]), "Welcome to the")
+
+
+func test_parse_stream_text_without_schema() -> void:
+	var state := {}
+	var lines := [
+		'{"type":"stream_event","event":{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Hel"}}}',
+		'{"type":"stream_event","event":{"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"{"}}}',
+		'not json at all',
+		'',
+		'{"type":"stream_event","event":{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"lo"}}}',
+	]
+	var grew: Array = lines.map(func(line: String) -> bool:
+		return ClaudeCliProvider.parse_stream_line(line, false, state))
+	assert_eq(grew, [true, false, false, false, true])
+	assert_eq(state.partial, "Hello")
+	assert_eq(state.result, "")
+
+
+func test_parse_stream_starts_over_on_a_second_structured_output_call() -> void:
+	var state := {}
+	var start := '{"type":"stream_event","event":{"type":"content_block_start","index":1,"content_block":{"type":"tool_use","name":"StructuredOutput","input":{}}}}'
+	var delta := '{"type":"stream_event","event":{"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"{\\"speech\\": \\"Hi"}}}'
+	for line in [start, delta, start, delta]:
+		ClaudeCliProvider.parse_stream_line(line, true, state)
+	assert_eq(state.partial, "{\"speech\": \"Hi")
+
+
 func test_missing_cli_is_reported_clearly() -> void:
 	var provider := ClaudeCliProvider.new()
 	provider.path_env = _dir.path_join("empty")
@@ -205,3 +271,41 @@ func test_two_concurrent_processes_both_complete() -> void:
 	await wait_until(func() -> bool: return boxes.all(func(b: Dictionary) -> bool: return b.result != null), 5.0)
 	assert_true(boxes.all(func(b: Dictionary) -> bool: return b.result != null and b.result.ok))
 	assert_lt((Time.get_ticks_msec() - start) / 1000.0, 0.95, "processes ran side by side")
+
+
+func test_streaming_request_passes_partials_on_before_the_reply_is_done() -> void:
+	var fixture := ProjectSettings.globalize_path(FIXTURES + "stream_schema.jsonl")
+	var provider := _provider_with_fake_cli(
+			"printf '%%s\\n' \"$@\" > \"%s/args.txt\"\nwhile IFS= read -r line; do printf '%%s\\n' \"$line\"; sleep 0.02; done < \"%s\""
+			% [_dir, fixture])
+	var partials: Array[String] = []
+	var finished := [false]
+	var partials_before_end := [0]
+	var on_partial := func(text: String) -> void:
+		partials.append(text)
+		if not finished[0]:
+			partials_before_end[0] = partials.size()
+	var result: AiResult = await provider.request("s", "m", AiProvider.TIER_SMART, STREAM_SCHEMA, 10.0, on_partial)
+	finished[0] = true
+	assert_true(result.ok, str(result))
+	var args := FileAccess.get_file_as_string(_dir.path_join("args.txt")).split("\n")
+	assert_eq(args[args.find("--output-format") + 1], "stream-json")
+	assert_gt(partials.size(), 5, "partials arrived as the CLI printed them")
+	assert_eq(partials_before_end[0], partials.size(), "all of them before the result")
+	assert_eq(JSON.parse_string(partials[-1]), result.json)
+	assert_string_contains(result.json.speech, "Hearth & Hollow")
+
+
+func test_no_streaming_without_a_partial_callback_or_when_turned_off() -> void:
+	var fixture := ProjectSettings.globalize_path(FIXTURES + "success_schema.json")
+	var provider := _provider_with_fake_cli(
+			"printf '%%s\\n' \"$@\" > \"%s/args.txt\"\ncat \"%s\"" % [_dir, fixture])
+	var result: AiResult = await provider.request("s", "m", AiProvider.TIER_SMART, SCHEMA, 10.0)
+	assert_true(result.ok, str(result))
+	var args := FileAccess.get_file_as_string(_dir.path_join("args.txt")).split("\n")
+	assert_eq(args[args.find("--output-format") + 1], "json")
+	provider.streaming = false
+	result = await provider.request("s", "m", AiProvider.TIER_SMART, SCHEMA, 10.0, func(_t: String) -> void: pass)
+	assert_true(result.ok, str(result))
+	args = FileAccess.get_file_as_string(_dir.path_join("args.txt")).split("\n")
+	assert_eq(args[args.find("--output-format") + 1], "json")

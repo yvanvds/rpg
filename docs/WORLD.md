@@ -95,6 +95,26 @@ room, and gossip). *Secrets:* the tavern is deep in debt, she knows Brannoc is
 buying the council's drinks, and she has half-promised the Company her vote
 without telling Elowen. Tavern most of the day, the well in the afternoon.
 
+## Materials and goods
+
+Fourteen materials ([`data/items/materials.json`](../data/items/materials.json)),
+tiers 1 (common) to 3 (rare). Most can be gathered round the village; they grow
+back every day.
+
+| Material | Tier | Where |
+|---|---|---|
+| Oak branch, River reed, River clay, Flint | 1 | The meadows and woods' edges, the east riverbank, the rockslide in the south pass. |
+| Glowcap, Glowmoss, Owl feather, Spider silk | 2 | The forest edge: glowcaps in the ring of standing stones, glowmoss by the fallen tree and the clearing, owl feathers by the warden's campfire, spider silk at the Elderwood's edge. |
+| Ember shard | 3 | One splinter of ember-crystal, behind Brannoc's survey stakes. |
+| Dried herbs, Copper pipe | 1 | Not gathered: Elowen and Fizzwick carry them. |
+| Iron ingot, Brass cog | 2 | Not gathered: Brannoc's and Fizzwick's stock. |
+| Spirit amber | 3 | Not to be found yet: the wardens never sell it. |
+
+The villagers' goods ([`data/items/items.json`](../data/items/items.json)):
+Elowen's healing salves and spirit charm, Brannoc's horseshoes, and Marta's
+glowcap stew, ale and bread. NPCs can give what they carry when asked
+(`give_item`).
+
 ## Tensions
 
 - **The vote.** Brannoc counts on Marta's vote; Elowen trusts Marta to vote

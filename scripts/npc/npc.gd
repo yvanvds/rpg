@@ -9,8 +9,9 @@ extends CharacterBody3D
 ## the place marker, and so on. A goal set with [method set_goal] (the
 ## walk_to action) overrides the schedule until it is reached; the NPC then
 ## stays at that place until the time of day changes. Talking ([method
-## start_talk], from the "Talk to <name>" interactable) stops it and turns
-## it to face the player until the player walks away.
+## start_talk], from the "Talk to <name>" interactable and the Conversation)
+## stops it and turns it to face the player until the talk ends or the
+## player walks away.
 ##
 ## The NPC follows a path from the village's navigation map; its
 ## NavigationAgent3D is there for avoidance: NPCs avoid each other, and the
@@ -88,6 +89,12 @@ var goal: Dictionary = {}
 var current_place := ""
 ## The game animation (CharacterAnimations name) playing now.
 var current_animation := &""
+## What the NPC remembers of the player (saved by the NpcSpawner).
+var memory: NpcMemory
+## What the NPC carries: what it can give the player (give_item). The
+## NpcSpawner fills it from the sheet's "inventory"; it is saved with the
+## NPC's state.
+var inventory := Inventory.new()
 
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var _rng := RandomNumberGenerator.new()
@@ -120,6 +127,8 @@ func setup(id: String, npc_sheet: Dictionary, map: Village, the_player: Node3D, 
 	village = map
 	player = the_player
 	clock = game_clock
+	memory = NpcMemory.new(id)
+	memory.clock = game_clock
 	name = id.capitalize().replace(" ", "")
 	_rng.seed = hash(id)
 
@@ -223,6 +232,45 @@ func clear_goal() -> void:
 	_held_place = ""
 
 
+## Where the NPC is, what it is set on and what it carries, for a save
+## (SaveSystem): [code]{"position": [x, y, z], "facing": radians, "goal": {...},
+## "held_place": id, "held_period": name, "inventory": Inventory.to_dict()}[/code].
+## The schedule and the clock decide the rest.
+func save_state() -> Dictionary:
+	return {
+		"position": [global_position.x, global_position.y, global_position.z],
+		"facing": _visual.rotation.y,
+		"goal": goal.duplicate(),
+		"held_place": _held_place,
+		"held_period": _held_period,
+		"inventory": inventory.to_dict(),
+	}
+
+
+## Puts the NPC back as [method save_state] found it. It then walks on to
+## where its goal or schedule wants it, from where it stands.
+func load_state(data: Dictionary) -> void:
+	var at: Variant = data.get("position")
+	if at is Array and at.size() == 3:
+		global_position = Vector3(float(at[0]), float(at[1]), float(at[2]))
+		velocity = Vector3.ZERO
+		_target = global_position
+		_path = PackedVector3Array()
+		_path_index = 0
+	if data.has("facing"):
+		_visual.rotation.y = float(data.facing)
+	goal = {}
+	var saved_goal: Variant = data.get("goal", {})
+	if saved_goal is Dictionary and not saved_goal.is_empty() and check_goal(saved_goal) == "":
+		goal = {"type": GOAL_WALK_TO, "place": str(saved_goal.place)}
+	_held_place = str(data.get("held_place", ""))
+	_held_period = str(data.get("held_period", ""))
+	if data.get("inventory") is Dictionary:
+		inventory.load_dict(data.inventory)
+	current_place = ""
+	state = State.WAITING
+
+
 ## Stops and faces [param talker] until it walks off (or [method end_talk]).
 func start_talk(talker: Node3D) -> void:
 	if state != State.TALKING:
@@ -247,6 +295,11 @@ func end_talk() -> void:
 
 func is_talking() -> bool:
 	return state == State.TALKING
+
+
+## Plays the talk gesture again from the start: the NPC is speaking.
+func talk_gesture() -> void:
+	_play(&"talk", true)
 
 
 func _physics_process(delta: float) -> void:

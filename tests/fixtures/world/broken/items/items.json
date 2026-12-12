@@ -1,0 +1,31 @@
+{
+	"items": [
+		{
+			"id": "flour",
+			"name": "Flour twice",
+			"base_type": "tool",
+			"tier": 1,
+			"tint": "#ffffff",
+			"stats": {},
+			"description": "Same id as a material."
+		},
+		{
+			"id": "cake",
+			"name": "Cake",
+			"base_type": "pastry",
+			"tier": 1,
+			"tint": "#ffffff",
+			"stats": {},
+			"description": "No such base type."
+		},
+		{
+			"id": "pick",
+			"name": "Pick",
+			"base_type": "tool",
+			"tier": 1,
+			"tint": "#ffffff",
+			"stats": {"luck": 2, "damage": "lots"},
+			"description": "Bad stats."
+		}
+	]
+}

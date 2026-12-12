@@ -115,6 +115,10 @@ func test_walk_from_the_entrance_to_every_place_and_use_the_bench() -> void:
 			assert_eq(_player.current_interactable, bench, "the bench is offered")
 			assert_eq(_player.get_prompt(), "[E] Use crafting bench")
 			await _send_action(&"interact")
-			assert_eq(_player.get_message(), CraftingBench.PLACEHOLDER_MESSAGE, "the placeholder message shows")
+			assert_true(_village.crafting_panel.is_open(), "the crafting panel opens")
+			assert_false(_player.controls_enabled, "and has the controls")
+			await _send_action(&"ui_cancel")
+			assert_false(_village.crafting_panel.is_open(), "Esc closes it")
+			assert_true(_player.controls_enabled, "the walk goes on")
 	gut.p("Walked %.0f m through %d places in %.1f s (at %.0fx speed)." % [
 			_walked, TOUR.size(), (Time.get_ticks_msec() - start) / 1000.0, TIME_SCALE])

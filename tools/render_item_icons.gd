@@ -1,0 +1,160 @@
+extends SceneTree
+## Renders the item icons: one per model a base type or material names in
+## data/items/ (docs/DESIGN.md, "Items"), written to the icon path the data
+## gives, with its tint mask beside it (the icon's name + "_mask.png": white
+## where the item's tint goes, black elsewhere).
+##
+## Each model is drawn in an offscreen viewport, turned a little and seen
+## from the front and above, under a soft key and fill light, on a
+## transparent background. Its tinted surfaces (material "tint") are drawn
+## white, so the tint can be multiplied in at run time
+## (scenes/items/item_icon.gdshader); a model without any is tinted all
+## over, so its mask is its whole silhouette.
+##
+## It needs a real renderer, not --headless. From the repo root:
+##
+##     xvfb-run -a godot --path . -s tools/render_item_icons.gd
+##     godot --headless --import
+
+const WorldDataScript := preload("res://scripts/world/world_data.gd")
+
+## The size of an icon, in pixels; it is rendered at twice that and scaled
+## down, for smooth edges.
+const ICON_SIZE := 128
+## How the model is turned before it is drawn; a long, thin model (lying
+## along x, more than [constant LONG_RATIO] times longer than it is wide or
+## tall) is turned further, to lie across the icon's diagonal.
+const MODEL_YAW_DEG := 30.0
+const LONG_MODEL_YAW_DEG := 58.0
+const LONG_RATIO := 2.5
+## Where the camera looks from (towards the model's centre).
+const VIEW_DIRECTION := Vector3(0.35, 0.8, 1.0)
+## Room round the model, as a fraction of the icon.
+const MARGIN := 0.08
+
+
+func _init() -> void:
+	var world: WorldDataScript = WorldDataScript.new()
+	world.load_dir(WorldDataScript.DEFAULT_DIR)
+	var jobs := {}
+	for entry in world.base_types.values() + world.materials.values():
+		jobs[entry.icon] = entry.mesh
+	world.free()
+	_render_all.call_deferred(jobs)
+
+
+func _render_all(jobs: Dictionary) -> void:
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(ICON_SIZE, ICON_SIZE) * 2
+	viewport.transparent_bg = true
+	viewport.own_world_3d = true
+	viewport.msaa_3d = Viewport.MSAA_8X
+	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(viewport)
+
+	var environment := Environment.new()
+	environment.background_mode = Environment.BG_CLEAR_COLOR
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_color = Color(0.85, 0.88, 0.95)
+	environment.ambient_light_energy = 0.55
+	environment.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	var world_environment := WorldEnvironment.new()
+	world_environment.environment = environment
+	viewport.add_child(world_environment)
+	var key := DirectionalLight3D.new()
+	key.light_energy = 0.75
+	key.light_color = Color(1.0, 0.96, 0.88)
+	viewport.add_child(key)
+	key.look_at_from_position(Vector3(-0.6, 1.0, 0.8), Vector3.ZERO)
+	var fill := DirectionalLight3D.new()
+	fill.light_energy = 0.25
+	viewport.add_child(fill)
+	fill.look_at_from_position(Vector3(1.0, 0.3, -0.4), Vector3.ZERO)
+	var camera := Camera3D.new()
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	viewport.add_child(camera)
+
+	for icon_path: String in jobs:
+		var model: Node3D = load(jobs[icon_path]).instantiate()
+		var size := ItemVisuals.local_aabb(model).size
+		var long := size.x > LONG_RATIO * maxf(size.y, size.z)
+		model.rotation.y = deg_to_rad(LONG_MODEL_YAW_DEG if long else MODEL_YAW_DEG)
+		viewport.add_child(model)
+		_frame(camera, model)
+		_set_pass(model, false)
+		var icon := await _grab(viewport)
+		_set_pass(model, true)
+		var mask := await _grab(viewport)
+		model.free()
+		_save(icon, icon_path)
+		_save(_mask_from(mask), WorldDataScript.icon_mask_path(icon_path))
+	quit()
+
+
+## Points [param camera] at [param model] so it fills the view.
+func _frame(camera: Camera3D, model: Node3D) -> void:
+	var box := model.transform * ItemVisuals.local_aabb(model)
+	var direction := VIEW_DIRECTION.normalized()
+	camera.look_at_from_position(box.get_center() + direction * 10.0, box.get_center())
+	var right := camera.global_basis.x
+	var up := camera.global_basis.y
+	var low := Vector2(INF, INF)
+	var high := Vector2(-INF, -INF)
+	for i in 8:
+		var corner := box.get_endpoint(i) - box.get_center()
+		var p := Vector2(corner.dot(right), corner.dot(up))
+		low = low.min(p)
+		high = high.max(p)
+	var middle := (low + high) / 2.0
+	camera.global_position += right * middle.x + up * middle.y
+	camera.size = maxf(high.x - low.x, high.y - low.y) / (1.0 - 2.0 * MARGIN)
+
+
+## Sets up [param model]'s surfaces for the icon (its own materials, the
+## tinted ones made white) or, with [param mask], for the mask (unshaded
+## white where the tint goes, black elsewhere).
+func _set_pass(model: Node3D, mask: bool) -> void:
+	var meshes := model.find_children("*", "MeshInstance3D", true, false)
+	var has_tint := false
+	for instance: MeshInstance3D in meshes:
+		for i in instance.mesh.get_surface_count():
+			var material := instance.mesh.surface_get_material(i)
+			has_tint = has_tint or (material != null and material.resource_name == ItemVisuals.TINT_MATERIAL)
+	for instance: MeshInstance3D in meshes:
+		for i in instance.mesh.get_surface_count():
+			var material := instance.mesh.surface_get_material(i)
+			var tinted := not has_tint or (material != null and material.resource_name == ItemVisuals.TINT_MATERIAL)
+			if not mask:
+				instance.set_surface_override_material(i, null)
+				continue
+			var flat := StandardMaterial3D.new()
+			flat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			flat.albedo_color = Color.WHITE if tinted else Color.BLACK
+			instance.set_surface_override_material(i, flat)
+
+
+func _grab(viewport: SubViewport) -> Image:
+	for _i in 3:
+		await RenderingServer.frame_post_draw
+	var image := viewport.get_texture().get_image()
+	image.resize(ICON_SIZE, ICON_SIZE, Image.INTERPOLATE_LANCZOS)
+	return image
+
+
+## The mask render as a greyscale image: white where the tint goes.
+func _mask_from(render: Image) -> Image:
+	var mask := Image.create(render.get_width(), render.get_height(), false, Image.FORMAT_L8)
+	for y in render.get_height():
+		for x in render.get_width():
+			var c := render.get_pixel(x, y)
+			mask.set_pixel(x, y, Color(c.r * c.a, c.r * c.a, c.r * c.a))
+	return mask
+
+
+func _save(image: Image, path: String) -> void:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path.get_base_dir()))
+	var err := image.save_png(path)
+	if err != OK:
+		push_error("could not write %s: %s" % [path, error_string(err)])
+	else:
+		print("wrote ", path)

@@ -11,6 +11,9 @@ var mood := "neutral"
 var accepted: Array[Dictionary] = []
 ## Actions that were dropped: [code]{"action": <as sent>, "reason": String}[/code].
 var rejected: Array[Dictionary] = []
+## How far the turn moved the NPC's attitude to the player (NpcMemory);
+## 0 without a memory.
+var attitude_delta := 0
 ## True when the reply could not be used (provider error, timeout, malformed
 ## or empty reply) and [member speech] is the fallback line.
 var fallback := false

@@ -100,6 +100,18 @@ func format_time() -> String:
 	return TimeOfDay.format(hour)
 
 
+## The clock for a save (SaveSystem): [code]{"day": int, "hour": float}[/code].
+func save_state() -> Dictionary:
+	return {"day": day, "hour": hour}
+
+
+## Sets the clock from [method save_state]'s data, emitting hour_changed and
+## time_of_day_changed as [method set_time] does.
+func load_state(data: Dictionary) -> void:
+	day = maxi(int(data.get("day", day)), 1)
+	set_time(float(data.get("hour", hour)))
+
+
 func _reach_hour(whole_hour: int, new_day: bool) -> void:
 	var old_period := get_time_of_day()
 	hour = whole_hour

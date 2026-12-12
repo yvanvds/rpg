@@ -16,6 +16,14 @@ extends Node
 ## in a FIFO queue. The provider keeps running while the scene tree is paused,
 ## since the world may pause around a conversation.
 ##
+## [b]Streaming.[/b] A request may pass an [code]on_partial[/code] callable,
+## [code]func(text_so_far: String)[/code]: a provider that can stream calls it
+## on the main thread, while the request is still running, with the reply so
+## far (for a request with a schema, the JSON text so far, which is not
+## valid JSON until it is complete). A provider that cannot stream never
+## calls it, so a caller must not depend on it. The final result still comes
+## back from [method request], checked as usual.
+##
 ## A subclass implements [method _start_job], [method _poll_job] and
 ## [method _cancel_job]. This base class does the queueing, the timeouts and
 ## the schema checks.
@@ -28,11 +36,6 @@ const TIERS := [TIER_FAST, TIER_SMART]
 
 const DEFAULT_TIMEOUT_SEC := 60.0
 const DEFAULT_MAX_CONCURRENT := 2
-
-## Reserved for streaming dialogue: emitted with the reply text so far while a
-## request is still running. No provider emits it yet.
-@warning_ignore("unused_signal")
-signal partial_text(job_id: int, text_so_far: String)
 
 ## How many jobs may run at once; the rest are queued.
 var max_concurrent := DEFAULT_MAX_CONCURRENT
@@ -54,8 +57,10 @@ func _init() -> void:
 ## [param schema] is a JSON Schema the reply must match; when it is empty the
 ## reply is free text. [param timeout_sec] counts from when the request starts
 ## running (not while it is queued); 0 or less means [member default_timeout_sec].
+## [param on_partial], when valid, receives the reply so far while it streams
+## (see the class description).
 func request(system_prompt: String, user_message: String, tier := TIER_FAST,
-		schema := {}, timeout_sec := 0.0) -> AiResult:
+		schema := {}, timeout_sec := 0.0, on_partial := Callable()) -> AiResult:
 	var job := AiJob.new()
 	job.id = _next_id
 	_next_id += 1
@@ -64,6 +69,7 @@ func request(system_prompt: String, user_message: String, tier := TIER_FAST,
 	job.tier = tier
 	job.schema = schema
 	job.timeout_sec = timeout_sec if timeout_sec > 0.0 else default_timeout_sec
+	job.on_partial = on_partial
 	_queue.append(job)
 	# The job's signal is only ever emitted deferred, so this await is always
 	# reached first.
@@ -142,6 +148,13 @@ static func _result_from_reply(reply_text: String, schema: Dictionary,
 	if mismatch != "":
 		return AiResult.failure("reply does not match the schema: %s" % mismatch, reply_text)
 	return AiResult.success(reply_text, value)
+
+
+## Passes the reply so far to the job's on_partial callable, if it has one.
+## Call it from [method _poll_job] (the main thread).
+func _emit_partial(job: AiJob, text_so_far: String) -> void:
+	if job.on_partial.is_valid():
+		job.on_partial.call(text_so_far)
 
 
 func _elapsed_sec(job: AiJob) -> float:

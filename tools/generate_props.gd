@@ -1,20 +1,28 @@
 extends SceneTree
 ## Generates the props in res://assets/mossbrook_props/: steampunk accents
-## (gears, pipe pieces, a valve and a boiler) and bushes, modelled in code as
-## flat-shaded low-poly meshes and written out as .glb files (docs/DESIGN.md,
-## "Art direction").
+## (gears, pipe pieces, a valve and a boiler) and bushes, and the item models
+## in res://assets/mossbrook_items/ (the base item types and the shapes the
+## materials are drawn with), modelled in code as flat-shaded low-poly meshes
+## and written out as .glb files (docs/DESIGN.md, "Art direction" and
+## "Items").
 ##
 ## The free packs checked had no brass gears or pipes, and their bushes were
 ## textured leaf cards rather than flat low-poly, so these are made here.
 ## Models are in metres (1 unit = 1 m) and stand on y = 0. The output is
 ## deterministic: running the script again rewrites the same models.
 ##
-## Run from the repo root, then reimport:
+## Item models have one or more surfaces in [constant TINT] (white), whose
+## material is named "tint": an item's tint colour replaces it at run time
+## (ItemVisuals), so one model serves every item of a base type.
+##
+## Run from the repo root, then reimport, and render the item icons again
+## when an item model changed (tools/render_item_icons.gd):
 ##
 ##     godot --headless -s tools/generate_props.gd
 ##     godot --headless --import
 
 const OUT_DIR := "res://assets/mossbrook_props/"
+const ITEMS_DIR := "res://assets/mossbrook_items/"
 
 ## Flat, unlit-looking colours from the shared palette: warm brass and copper
 ## next to the packs' wood browns, dark iron for axles and handwheels.
@@ -26,6 +34,18 @@ const VALVE_RED := Color(0.62, 0.2, 0.16)
 const LEAF_DARK := Color(0.24, 0.47, 0.33)
 const LEAF_LIGHT := Color(0.36, 0.58, 0.36)
 const BERRY_RED := Color(0.72, 0.16, 0.2)
+## The tinted parts of item models: white, in a material named "tint".
+const TINT := Color(1, 1, 1)
+const TINT_MATERIAL := "tint"
+## Item model accents.
+const WOOD := Color(0.48, 0.33, 0.2)
+const LEATHER := Color(0.3, 0.2, 0.14)
+const GLASS := Color(0.72, 0.84, 0.88)
+const CORK := Color(0.62, 0.46, 0.3)
+const STONE := Color(0.45, 0.44, 0.42)
+const STEM := Color(0.88, 0.86, 0.78)
+const CORD := Color(0.66, 0.55, 0.38)
+const DIAL := Color(0.9, 0.87, 0.78)
 
 ## One SurfaceTool per colour; each becomes a surface of the model's mesh.
 var _surfaces: Dictionary = {}
@@ -43,6 +63,16 @@ func _init() -> void:
 	_save("bush_small", _bush_small)
 	_save("bush_large", _bush_large)
 	_save("bush_berries", _bush_berries)
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(ITEMS_DIR))
+	# Base item types (data/items/base_types.json; the hammer and the tool
+	# are Kenney Survival Kit models).
+	for model_name in ["blade", "spear", "gauntlet", "goggles", "amulet", "potion", "gadget",
+			"trinket", "food"]:
+		_save(model_name, Callable(self, "_item_" + model_name), ITEMS_DIR)
+	# Material shapes (data/items/materials.json).
+	for model_name in ["lump", "stone", "ingot", "cog", "pipe", "crystal", "branch", "mushroom",
+			"moss", "herbs", "reeds", "spool", "feather"]:
+		_save(model_name, Callable(self, "_item_" + model_name), ITEMS_DIR)
 	quit()
 
 
@@ -180,6 +210,222 @@ func _bush_berries() -> void:
 		_lump(rng, BERRY_RED, p, Vector3.ONE * 0.05, 0)
 
 
+# --- Item models --------------------------------------------------------------
+# Hand-sized, lying on the ground or standing as they would be set down.
+
+
+## A sword lying along x, 1 m long: a tinted blade, a brass guard, a leather
+## grip and a brass pommel.
+func _item_blade() -> void:
+	var y := 0.03
+	var flat := Transform3D(Basis(Vector3.RIGHT, -PI / 2.0), Vector3(0.47, y - 0.008, 0))
+	_prism(TINT, flat, PackedVector2Array([Vector2(-0.35, -0.035), Vector2(0.3, -0.035),
+			Vector2(0.4, 0.0), Vector2(0.3, 0.035), Vector2(-0.35, 0.035)]), PackedVector2Array(),
+			0.0, 0.016)
+	_cube(BRASS, Vector3(0.1, y, 0), Vector3(0.02, 0.03, 0.1))
+	var along_x := Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(0, y, 0))
+	_cylinder(LEATHER, along_x, 0.022, -0.12, 0.08, 8)
+	_cylinder(BRASS, along_x, 0.03, -0.16, -0.12, 8)
+
+
+## A spear lying along x, 2 m long: a wooden shaft, a brass binding and a
+## tinted leaf-shaped head.
+func _item_spear() -> void:
+	var y := 0.03
+	var along_x := Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(0, y, 0))
+	_cylinder(WOOD, along_x, 0.022, -0.95, 0.72, 8)
+	_cylinder(IRON, along_x, 0.028, -0.98, -0.94, 8)
+	_cylinder(BRASS, along_x, 0.03, 0.68, 0.76, 8)
+	var flat := Transform3D(Basis(Vector3.RIGHT, -PI / 2.0), Vector3(0.9, y - 0.01, 0))
+	_prism(TINT, flat, PackedVector2Array([Vector2(-0.15, 0.0), Vector2(-0.05, -0.06),
+			Vector2(0.2, 0.0), Vector2(-0.05, 0.06)]), PackedVector2Array(), 0.0, 0.02)
+
+
+## A gauntlet lying on its palm, fingers along +x: a tinted cuff, hand and
+## fingers, with brass knuckle plates.
+func _item_gauntlet() -> void:
+	var along_x := Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(0, 0.07, 0))
+	_cylinder(TINT, along_x, 0.07, -0.2, 0.0, 10)
+	_cylinder(LEATHER, along_x, 0.075, -0.2, -0.17, 10)
+	_cube(TINT, Vector3(0.075, 0.05, 0), Vector3(0.075, 0.04, 0.065))
+	for i in 4:
+		var z := -0.048 + i * 0.032
+		var length := 0.09 - absf(i - 1.5) * 0.015
+		_cube(TINT, Vector3(0.15 + length / 2.0, 0.03, z), Vector3(length / 2.0, 0.02, 0.013))
+	_cube(TINT, Vector3(0.06, 0.03, 0.0825), Vector3(0.04, 0.02, 0.0175))
+	_cube(BRASS, Vector3(0.13, 0.095, 0), Vector3(0.02, 0.008, 0.06))
+	_cube(BRASS, Vector3(0.04, 0.095, 0), Vector3(0.02, 0.008, 0.05))
+
+
+## Goggles standing up, lenses to the front (+z): tinted rims, pale glass, a
+## brass bridge and a leather strap round the back.
+func _item_goggles() -> void:
+	for x in [-0.075, 0.075]:
+		var lens := Transform3D(Basis(), Vector3(x, 0.06, 0))
+		_ring(TINT, lens, 0.038, 0.058, -0.025, 0.025, 12)
+		_cylinder(GLASS, lens, 0.04, -0.01, 0.01, 12)
+		_cube(LEATHER, Vector3(x + signf(x) * 0.05, 0.06, -0.08), Vector3(0.012, 0.018, 0.06))
+	_cube(BRASS, Vector3(0, 0.07, 0), Vector3(0.025, 0.012, 0.012))
+	_cube(LEATHER, Vector3(0, 0.06, -0.15), Vector3(0.14, 0.018, 0.01))
+
+
+## An amulet lying flat: a brass chain loop and a tinted gem in a brass
+## setting.
+func _item_amulet() -> void:
+	var flat := Basis(Vector3.RIGHT, -PI / 2.0)
+	_ring(BRASS, Transform3D(flat, Vector3(0, 0, -0.06)), 0.085, 0.1, 0.0, 0.012, 16)
+	_ring(BRASS, Transform3D(flat, Vector3(0, 0, 0.07)), 0.045, 0.058, 0.0, 0.022, 8)
+	_cylinder(TINT, Transform3D(flat, Vector3(0, 0, 0.07)), 0.046, 0.0, 0.03, 8)
+
+
+## A round flask standing up: tinted contents, a glass neck and a cork.
+func _item_potion() -> void:
+	_lump(_rng(11), TINT, Vector3(0, 0.072, 0), Vector3(0.067, 0.067, 0.067), 1)
+	var up := Transform3D(Basis(Vector3.RIGHT, -PI / 2.0), Vector3.ZERO)
+	_cylinder(GLASS, up, 0.024, 0.12, 0.2, 8)
+	_cylinder(GLASS, up, 0.03, 0.19, 0.205, 8)
+	_cylinder(CORK, up, 0.02, 0.205, 0.24, 8)
+
+
+## A tinted box with a brass gear on its front, a dial on top and a little
+## iron antenna.
+func _item_gadget() -> void:
+	_cube(TINT, Vector3(0, 0.05, 0), Vector3(0.08, 0.05, 0.06))
+	_gear(BRASS, Transform3D(Basis(), Vector3(-0.025, 0.05, 0.07)), 0.03, 0.04, 8, 0.0, 0.016)
+	_cylinder(IRON, Transform3D(Basis(), Vector3(-0.025, 0.05, 0.06)), 0.008, 0.0, 0.03, 6)
+	var up := Transform3D(Basis(Vector3.RIGHT, -PI / 2.0), Vector3(0.035, 0, 0.0))
+	_cylinder(BRASS, up, 0.03, 0.1, 0.11, 10)
+	_cylinder(DIAL, up, 0.024, 0.11, 0.113, 10)
+	_cylinder(IRON, Transform3D(Basis(Vector3.RIGHT, -PI / 2.0), Vector3(-0.055, 0, -0.035)), 0.005, 0.1, 0.17, 6)
+	_lump(_rng(12), VALVE_RED, Vector3(-0.055, 0.175, -0.035), Vector3.ONE * 0.012, 0)
+
+
+## A charm: a tinted gem on a brass ring.
+func _item_trinket() -> void:
+	var up := Transform3D(Basis(Vector3.RIGHT, -PI / 2.0), Vector3.ZERO)
+	_ring(BRASS, up, 0.028, 0.042, 0.0, 0.014, 10)
+	_lump(_rng(13), TINT, Vector3(0, 0.045, 0), Vector3(0.035, 0.035, 0.035), 0)
+
+
+## Food on a wooden plate: a tinted loaf or helping.
+func _item_food() -> void:
+	var up := Transform3D(Basis(Vector3.RIGHT, -PI / 2.0), Vector3.ZERO)
+	_cylinder(WOOD, up, 0.13, 0.0, 0.016, 12)
+	_lump(_rng(14), TINT, Vector3(0, 0.055, 0), Vector3(0.09, 0.042, 0.065), 1)
+
+
+## A tinted lump of clay or ore, with a smaller one beside it.
+func _item_lump() -> void:
+	var rng := _rng(21)
+	_lump(rng, TINT, Vector3(0, 0.06, 0), Vector3(0.1, 0.06, 0.085), 1)
+	_lump(rng, TINT, Vector3(0.1, 0.035, 0.05), Vector3(0.045, 0.035, 0.04), 1)
+
+
+## Two sharp-faceted tinted stones.
+func _item_stone() -> void:
+	var rng := _rng(22)
+	_lump(rng, TINT, Vector3(0, 0.05, 0), Vector3(0.09, 0.05, 0.065), 0)
+	_lump(rng, TINT, Vector3(0.09, 0.03, 0.04), Vector3(0.05, 0.03, 0.035), 0)
+
+
+## A tinted ingot, 0.2 m long along x.
+func _item_ingot() -> void:
+	var along_x := Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(0, 0.025, 0))
+	_prism(TINT, along_x, PackedVector2Array([Vector2(-0.045, -0.025), Vector2(0.045, -0.025),
+			Vector2(0.032, 0.025), Vector2(-0.032, 0.025)]), PackedVector2Array(), -0.1, 0.1)
+
+
+## A small tinted cog standing on edge.
+func _item_cog() -> void:
+	var at := Transform3D(Basis(), Vector3(0, 0.075, 0))
+	_gear(TINT, at, 0.06, 0.075, 10, 0.022, 0.025)
+
+
+## A short tinted pipe along x, with brass flanges at both ends.
+func _item_pipe() -> void:
+	var along_x := Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(0, 0.042, 0))
+	_cylinder(TINT, along_x, 0.03, -0.13, 0.13, 10)
+	for z in [-0.14, 0.12]:
+		_cylinder(BRASS, along_x, 0.042, z, z + 0.02, 10)
+
+
+## A cluster of tinted crystals on a grey stone.
+func _item_crystal() -> void:
+	_lump(_rng(23), STONE, Vector3(0, 0.03, 0), Vector3(0.09, 0.035, 0.08), 0)
+	_crystal(TINT, Vector3(0, 0.02, 0), Vector3(0.1, 1, 0.05), 0.028, 0.16)
+	_crystal(TINT, Vector3(0.04, 0.02, 0.03), Vector3(0.6, 1, 0.3), 0.02, 0.1)
+	_crystal(TINT, Vector3(-0.04, 0.02, 0.02), Vector3(-0.6, 1, 0.2), 0.018, 0.09)
+	_crystal(TINT, Vector3(0.0, 0.02, -0.04), Vector3(0.1, 1, -0.7), 0.016, 0.08)
+
+
+## A tinted branch lying along x, with a twig and two leaves.
+func _item_branch() -> void:
+	var along_x := Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(0, 0.025, 0))
+	_cylinder(TINT, along_x, 0.025, -0.28, 0.26, 7)
+	var twig := Transform3D(Basis(Vector3.UP, PI / 2.0 - 0.6), Vector3(0.05, 0.02, 0))
+	_cylinder(TINT, twig, 0.013, 0.0, 0.16, 6)
+	var rng := _rng(24)
+	_lump(rng, LEAF_LIGHT, Vector3(0.14, 0.02, 0.1), Vector3(0.04, 0.012, 0.025), 0)
+	_lump(rng, LEAF_DARK, Vector3(0.3, 0.025, 0.0), Vector3(0.045, 0.012, 0.028), 0)
+
+
+## Two mushrooms with pale stems and tinted caps.
+func _item_mushroom() -> void:
+	var rng := _rng(25)
+	for m in [[Vector3.ZERO, 1.0], [Vector3(0.07, 0, 0.04), 0.7]]:
+		var at: Vector3 = m[0]
+		var s: float = m[1]
+		_cylinder(STEM, Transform3D(Basis(Vector3.RIGHT, -PI / 2.0), at), 0.016 * s, 0.0, 0.08 * s, 8)
+		_lump(rng, TINT, at + Vector3(0, 0.085 * s, 0), Vector3(0.06, 0.03, 0.06) * s, 1)
+
+
+## A grey stone with tinted moss on top.
+func _item_moss() -> void:
+	var rng := _rng(26)
+	_lump(rng, STONE, Vector3(0, 0.035, 0), Vector3(0.1, 0.035, 0.08), 0)
+	_lump(rng, TINT, Vector3(-0.02, 0.07, 0), Vector3(0.07, 0.025, 0.06), 1)
+	_lump(rng, TINT, Vector3(0.05, 0.06, 0.03), Vector3(0.045, 0.02, 0.04), 0)
+
+
+## A bundle of tinted leaves tied with cord, lying along x.
+func _item_herbs() -> void:
+	var rng := _rng(27)
+	for i in 3:
+		var z := (i - 1) * 0.035
+		_lump(rng, TINT, Vector3(0.03 + absf(z), 0.025, z), Vector3(0.13, 0.022, 0.03), 0)
+	_cylinder(WOOD, Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(0, 0.02, 0)), 0.012, -0.18, -0.05, 6)
+	_cylinder(CORD, Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(0, 0.025, 0)), 0.028, -0.09, -0.07, 8)
+
+
+## A bundle of tinted reeds tied with cord, lying along x.
+func _item_reeds() -> void:
+	for i in 5:
+		var z := (i - 2) * 0.014
+		var y := 0.013 + (i % 2) * 0.012
+		var along_x := Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(0, y, z))
+		_cylinder(TINT, along_x, 0.009, -0.28 + (i % 3) * 0.02, 0.27 - (i % 2) * 0.03, 6)
+	_cylinder(CORD, Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(0, 0.022, 0)), 0.022, -0.01, 0.01, 8)
+
+
+## A wooden spool wound with tinted thread, lying along x.
+func _item_spool() -> void:
+	var along_x := Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(0, 0.05, 0))
+	_cylinder(TINT, along_x, 0.04, -0.045, 0.045, 12)
+	for z in [-0.06, 0.045]:
+		_cylinder(WOOD, along_x, 0.05, z, z + 0.015, 12)
+
+
+## A tinted feather lying along x on its quill, the vane a little raised.
+## (At least 2 cm tall, so its bounding box is not too thin for the asset
+## showcase's overlap check.)
+func _item_feather() -> void:
+	var flat := Transform3D(Basis(Vector3.RIGHT, -PI / 2.0), Vector3(0.03, 0.012, 0))
+	_prism(TINT, flat, PackedVector2Array([Vector2(-0.12, 0.0), Vector2(-0.05, -0.035),
+			Vector2(0.1, -0.025), Vector2(0.16, 0.0), Vector2(0.08, 0.03), Vector2(-0.06, 0.03)]),
+			PackedVector2Array(), 0.0, 0.008)
+	_cylinder(STEM, Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(0, 0.012, 0)), 0.012, -0.15, 0.17, 6)
+
+
 # --- Primitives ---------------------------------------------------------------
 
 
@@ -231,6 +477,34 @@ func _lump(rng: RandomNumberGenerator, color: Color, centre: Vector3, size: Vect
 			_tri(color, a, b, c)
 
 
+## A six-sided crystal: a prism from [param base] along [param direction]
+## for 70% of [param length], then a point.
+func _crystal(color: Color, base: Vector3, direction: Vector3, radius: float, length: float) -> void:
+	var axis := direction.normalized()
+	var side := axis.cross(Vector3.FORWARD if absf(axis.z) < 0.9 else Vector3.RIGHT).normalized()
+	var other := axis.cross(side)
+	var top := base + axis * length * 0.7
+	var tip := base + axis * length
+	var ring: Array[Vector3] = []
+	for i in 6:
+		var a := TAU * i / 6.0
+		ring.append(side * cos(a) * radius + other * sin(a) * radius)
+	for i in 6:
+		var p := ring[i]
+		var q := ring[(i + 1) % 6]
+		var faces_out := (q - p).cross(axis).dot(p + q) > 0.0
+		if faces_out:
+			_quad(color, base + p, base + q, top + q, top + p)
+			_tri(color, top + p, top + q, tip)
+		else:
+			_quad(color, base + p, top + p, top + q, base + q)
+			_tri(color, top + p, tip, top + q)
+		if faces_out:
+			_tri(color, base, base + q, base + p)
+		else:
+			_tri(color, base, base + p, base + q)
+
+
 func _midpoint(points: Array[Vector3], cache: Dictionary, a: int, b: int) -> int:
 	var key := Vector2i(mini(a, b), maxi(a, b))
 	if not cache.has(key):
@@ -276,6 +550,11 @@ func _box(color: Color, at: Transform3D, from: Vector3, to: Vector3, half_height
 		Vector2(to.x, half_height), Vector2(from.x, half_height),
 	])
 	_prism(color, at, outline, PackedVector2Array(), from.z, to.z)
+
+
+## An axis-aligned box around [param centre], [param half] each way.
+func _cube(color: Color, centre: Vector3, half: Vector3) -> void:
+	_box(color, Transform3D(Basis(), centre), Vector3(-half.x, 0, -half.z), Vector3(half.x, 0, half.z), half.y)
 
 
 func _circle(radius: float, sides: int) -> PackedVector2Array:
@@ -372,7 +651,7 @@ func _tri(color: Color, a: Vector3, b: Vector3, c: Vector3) -> void:
 		st.add_vertex(p)
 
 
-func _save(model_name: String, build: Callable) -> void:
+func _save(model_name: String, build: Callable, dir := OUT_DIR) -> void:
 	_surfaces.clear()
 	build.call()
 	var mesh := ArrayMesh.new()
@@ -381,6 +660,8 @@ func _save(model_name: String, build: Callable) -> void:
 		st.index()
 		st.commit(mesh)
 		var material := StandardMaterial3D.new()
+		if color == TINT:
+			material.resource_name = TINT_MATERIAL
 		material.albedo_color = color
 		material.roughness = 0.7
 		material.metallic = 0.0
@@ -396,9 +677,9 @@ func _save(model_name: String, build: Callable) -> void:
 	var state := GLTFState.new()
 	var err := doc.append_from_scene(root, state)
 	if err == OK:
-		err = doc.write_to_filesystem(state, OUT_DIR + model_name + ".glb")
+		err = doc.write_to_filesystem(state, dir + model_name + ".glb")
 	root.free()
 	if err != OK:
 		push_error("could not write %s: %s" % [model_name, error_string(err)])
 	else:
-		print("wrote ", OUT_DIR, model_name, ".glb")
+		print("wrote ", dir, model_name, ".glb")

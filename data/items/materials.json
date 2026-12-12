@@ -1,0 +1,158 @@
+{
+	"properties": {
+		"sturdy": "strong and hard to break",
+		"flexible": "bends without breaking",
+		"light": "weighs next to nothing",
+		"sharp": "holds a cutting edge",
+		"malleable": "can be shaped or moulded",
+		"conductive": "carries heat and current",
+		"mechanical": "a made part of a machine",
+		"flammable": "burns readily",
+		"fiery": "holds heat and burns hot",
+		"alchemical": "useful in brews and salves",
+		"luminous": "gives off a soft light",
+		"arcane": "touched by the old wild magic"
+	},
+	"materials": [
+		{
+			"id": "oak_branch",
+			"name": "Oak branch",
+			"tier": 1,
+			"properties": ["sturdy", "flammable"],
+			"description": "A straight, seasoned branch of oak, fallen from the woods round the village.",
+			"mesh": "res://assets/mossbrook_items/branch.glb",
+			"icon": "res://assets/mossbrook_items/icons/branch.png",
+			"tint": "#7a5a3a"
+		},
+		{
+			"id": "river_reed",
+			"name": "River reed",
+			"tier": 1,
+			"properties": ["light", "flexible"],
+			"description": "Long, hollow reeds from the slow river's banks, good for weaving and for pipes.",
+			"mesh": "res://assets/mossbrook_items/reeds.glb",
+			"icon": "res://assets/mossbrook_items/icons/reeds.png",
+			"tint": "#a8b06a"
+		},
+		{
+			"id": "river_clay",
+			"name": "River clay",
+			"tier": 1,
+			"properties": ["malleable", "sturdy"],
+			"description": "Sticky red clay dug from the riverbank; it fires hard in a kiln.",
+			"mesh": "res://assets/mossbrook_items/lump.glb",
+			"icon": "res://assets/mossbrook_items/icons/lump.png",
+			"tint": "#a8603e"
+		},
+		{
+			"id": "flint",
+			"name": "Flint",
+			"tier": 1,
+			"properties": ["sharp", "sturdy"],
+			"description": "Dark flint from the rockslide in the south pass. It knaps to a keen edge and strikes sparks.",
+			"mesh": "res://assets/mossbrook_items/stone.glb",
+			"icon": "res://assets/mossbrook_items/icons/stone.png",
+			"tint": "#4e535c"
+		},
+		{
+			"id": "dried_herbs",
+			"name": "Dried herbs",
+			"tier": 1,
+			"properties": ["alchemical", "flammable"],
+			"description": "A bundle of yarrow, sage and woundwort, hung to dry in a hedge-warden's cottage.",
+			"mesh": "res://assets/mossbrook_items/herbs.glb",
+			"icon": "res://assets/mossbrook_items/icons/herbs.png",
+			"tint": "#7f9a52"
+		},
+		{
+			"id": "copper_pipe",
+			"name": "Copper pipe",
+			"tier": 1,
+			"properties": ["conductive", "malleable"],
+			"description": "A short length of copper pipe, salvaged from a boiler that did not survive its test.",
+			"mesh": "res://assets/mossbrook_items/pipe.glb",
+			"icon": "res://assets/mossbrook_items/icons/pipe.png",
+			"tint": "#c07a4a"
+		},
+		{
+			"id": "iron_ingot",
+			"name": "Iron ingot",
+			"tier": 2,
+			"properties": ["sturdy", "conductive"],
+			"description": "A bar of good dwarf-smelted iron from the Ironvein Company's mines.",
+			"mesh": "res://assets/mossbrook_items/ingot.glb",
+			"icon": "res://assets/mossbrook_items/icons/ingot.png",
+			"tint": "#71757c"
+		},
+		{
+			"id": "brass_cog",
+			"name": "Brass cog",
+			"tier": 2,
+			"properties": ["mechanical", "conductive"],
+			"description": "A small, finely cut brass cog of the kind gnome tinkerers use by the hundred.",
+			"mesh": "res://assets/mossbrook_items/cog.glb",
+			"icon": "res://assets/mossbrook_items/icons/cog.png",
+			"tint": "#d0a050"
+		},
+		{
+			"id": "spider_silk",
+			"name": "Spider silk",
+			"tier": 2,
+			"properties": ["light", "flexible", "sturdy"],
+			"description": "Silk from the great orb-weavers of the Elderwood's edge, finer than thread and stronger than rope.",
+			"mesh": "res://assets/mossbrook_items/spool.glb",
+			"icon": "res://assets/mossbrook_items/icons/spool.png",
+			"tint": "#ece8dc"
+		},
+		{
+			"id": "glowcap",
+			"name": "Glowcap",
+			"tier": 2,
+			"properties": ["luminous", "alchemical"],
+			"description": "A pale mushroom that glows faintly in the shade of the standing stones. Marta swears by it in stew.",
+			"mesh": "res://assets/mossbrook_items/mushroom.glb",
+			"icon": "res://assets/mossbrook_items/icons/mushroom.png",
+			"tint": "#9ee0cc"
+		},
+		{
+			"id": "glowmoss",
+			"name": "Glowmoss",
+			"tier": 2,
+			"properties": ["luminous", "arcane"],
+			"description": "Moss that shines green where the forest spirits linger. It dims and dies where they have left.",
+			"mesh": "res://assets/mossbrook_items/moss.glb",
+			"icon": "res://assets/mossbrook_items/icons/moss.png",
+			"tint": "#78e090"
+		},
+		{
+			"id": "owl_feather",
+			"name": "Owl feather",
+			"tier": 2,
+			"properties": ["light", "arcane"],
+			"description": "A soft barred feather shed by one of the Elderwood's grey owls, said to be the spirits' messengers.",
+			"mesh": "res://assets/mossbrook_items/feather.glb",
+			"icon": "res://assets/mossbrook_items/icons/feather.png",
+			"tint": "#b49a7a"
+		},
+		{
+			"id": "ember_shard",
+			"name": "Ember shard",
+			"tier": 3,
+			"properties": ["fiery", "arcane", "luminous"],
+			"description": "A splinter of ember-crystal, warm to the touch. It fires a boiler like nothing else, and the spirits flee where it is dug.",
+			"mesh": "res://assets/mossbrook_items/crystal.glb",
+			"icon": "res://assets/mossbrook_items/icons/crystal.png",
+			"tint": "#ec642c"
+		},
+		{
+			"id": "spirit_amber",
+			"name": "Spirit amber",
+			"tier": 3,
+			"properties": ["arcane", "luminous", "sturdy"],
+			"description": "Old amber from the heart of the Elderwood, with a light moving inside it. The wardens never sell it.",
+			"mesh": "res://assets/mossbrook_items/crystal.glb",
+			"icon": "res://assets/mossbrook_items/icons/crystal.png",
+			"tint": "#e8a838"
+		}
+	]
+}

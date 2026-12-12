@@ -9,28 +9,157 @@ extends Node3D
 ## sibling regions (or scenes instanced as siblings), and the place and spawn
 ## lookups here search them all.
 ##
+## The village also holds the Conversation UI (scenes/ui/conversation.tscn)
+## that talking to an NPC opens, the InventoryScreen
+## (scenes/ui/inventory_screen.tscn) the inventory action (I) opens, the
+## CraftingPanel (scenes/ui/crafting_panel.tscn) the crafting bench opens,
+## the RecipeBookScreen (scenes/ui/recipe_book_screen.tscn) the
+## recipe_book action (B) opens, and the QuestLogScreen
+## (scenes/ui/quest_log_screen.tscn) the quest_log action (J) opens. The
+## areas hold the material pickups ([MaterialPickup]).
+##
+## It holds the player's quests ([member quest_log]), checked against the
+## world data, the NPCs' and the player's inventories and the map's place
+## markers, and moves their visit objectives on when the player comes within
+## QuestLog.VISIT_RADIUS of a place.
+##
 ## On ready, the player is put at the player spawn, and the navigation mesh
 ## is baked from the areas' static colliders on a worker thread:
 ## [signal navigation_ready] tells when NPCs can find paths.
+##
+## The village saves the game clock, the player, the player's inventory, the
+## player's recipe book, which pickups are gathered and the quests with the
+## SaveSystem autoload (the "clock", "player", "inventory", "recipes",
+## "pickups" and "quests" sections of world.json; the
+## NpcSpawner saves the NPCs), and saves the game on the save_game action
+## (F5) in a game session.
 
 ## Emitted once the navigation mesh is baked and the navigation map has
 ## picked it up.
 signal navigation_ready
 
+const SAVE_SECTIONS := ["clock", "player", "inventory", "recipes", "pickups", "quests"]
+## How often, in seconds, the player's distance to the places quests send
+## them to is checked.
+const VISIT_CHECK_SEC := 0.25
+
+## The player's quests. Made before the NPCs' hooks need it; set up in
+## _ready.
+var quest_log := QuestLog.new()
+
 var _navigation_ready := false
 var _pending_bakes := 0
+var _visit_check_left := 0.0
 
 @onready var player: Player = %Player
 @onready var player_spawn: Marker3D = %PlayerSpawn
+@onready var conversation: Conversation = %Conversation
+@onready var inventory_screen: InventoryScreen = %InventoryScreen
+@onready var crafting_panel: CraftingPanel = %CraftingPanel
+@onready var recipe_book_screen: RecipeBookScreen = %RecipeBookScreen
+@onready var quest_log_screen: QuestLogScreen = %QuestLogScreen
+## The NpcSpawner (untyped: naming NpcSpawner here would make a preload
+## cycle through scenes/npc/npc.tscn).
+@onready var npc_spawner: Node3D = $Npcs
 
 
 func _ready() -> void:
 	spawn_player()
+	inventory_screen.setup(player)
+	recipe_book_screen.setup(player)
+	crafting_panel.setup(player, recipe_book_screen)
+	var clock := get_node_or_null("/root/GameClock")
+	quest_log.setup(get_node("/root/WorldData"), player.inventory,
+			func(id: String) -> Inventory:
+				var npc: Npc = npc_spawner.get_npc(id)
+				return npc.inventory if npc != null else null,
+			func(id: String) -> bool: return get_place(id) != null,
+			clock)
+	quest_log_screen.setup(player, quest_log)
+	var save_system := _save_system()
+	if save_system != null:
+		if clock != null:
+			save_system.register_section("clock", clock.save_state, clock.load_state)
+		save_system.register_section("player", player.save_state, player.load_state)
+		save_system.register_section("inventory", player.inventory.to_dict, player.inventory.load_dict)
+		save_system.register_section("recipes", player.recipe_book.to_dict, player.recipe_book.load_dict)
+		save_system.register_section("pickups", save_pickups, load_pickups)
+		save_system.register_section("quests", quest_log.to_dict, quest_log.load_dict)
 	var areas := get_areas()
 	_pending_bakes = areas.size()
 	for area in areas:
 		area.bake_finished.connect(_on_bake_finished, CONNECT_ONE_SHOT)
 		area.bake_navigation_mesh(true)
+
+
+func _exit_tree() -> void:
+	var save_system := _save_system()
+	if save_system != null:
+		for section in SAVE_SECTIONS:
+			save_system.unregister_section(section)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed(&"save_game"):
+		save_game()
+		get_viewport().set_input_as_handled()
+
+
+func _physics_process(delta: float) -> void:
+	_visit_check_left -= delta
+	if _visit_check_left <= 0.0:
+		_visit_check_left = VISIT_CHECK_SEC
+		check_visits()
+
+
+## Moves on the quests' visit objectives for the places the player is
+## within QuestLog.VISIT_RADIUS of (horizontally), and tells the player.
+func check_visits() -> void:
+	for place_id in quest_log.pending_visits():
+		var at := get_place_position(place_id)
+		var offset := player.global_position - at
+		offset.y = 0.0
+		if at != Vector3.INF and offset.length() <= QuestLog.VISIT_RADIUS:
+			for quest in quest_log.visit(place_id):
+				player.show_message("%s: you reached %s." % [quest.title,
+						str(get_node("/root/WorldData").get_place(place_id).get("name", place_id))])
+
+
+## Saves the game (the save_game action) and tells the player how it went.
+## Outside a game session (the village run on its own, or in a test) it
+## only says saving is off. Returns whether it saved.
+func save_game() -> bool:
+	var save_system := _save_system()
+	if save_system == null or not save_system.session_active:
+		player.show_message("Saving is off: start the game from the main menu.")
+		return false
+	var err: Error = save_system.save_game()
+	player.show_message("Game saved." if err == OK else "Could not save the game (%s)." % error_string(err))
+	return err == OK
+
+
+## Which pickups are gathered, for a save: [code]{pickup path: day gathered}[/code],
+## the paths relative to the village.
+func save_pickups() -> Dictionary:
+	var data := {}
+	for pickup in MaterialPickup.all(self):
+		if pickup.taken_day > 0:
+			data[str(get_path_to(pickup))] = pickup.taken_day
+	return data
+
+
+## Puts the pickups back as [method save_pickups] found them: those in
+## [param data] gathered (until the day after), the others there to pick up.
+func load_pickups(data: Dictionary) -> void:
+	for pickup in MaterialPickup.all(self):
+		var day: Variant = data.get(str(get_path_to(pickup)), 0)
+		pickup.taken_day = int(day) if day is float or day is int else 0
+		pickup.refresh()
+
+
+## The material pickups on the map, in tree order.
+func get_pickups() -> Array[MaterialPickup]:
+	return MaterialPickup.all(self)
 
 
 ## The map's areas: the NavigationRegion3D children of this node.
@@ -104,3 +233,7 @@ func _on_map_changed(map: RID) -> void:
 	NavigationServer3D.map_changed.disconnect(_on_map_changed)
 	_navigation_ready = true
 	navigation_ready.emit()
+
+
+func _save_system() -> Node:
+	return get_node_or_null("/root/SaveSystem")

@@ -85,6 +85,18 @@ Therefore runtime AI calls must be:
   `--json-schema` when a schema is given). Never `--bare`: it turns off the
   OAuth login of a Claude subscription. The working dir is
   `user://ai_sandbox/`.
+- **Streaming**: a request may pass an `on_partial` callable; a provider that
+  can stream calls it with the reply so far while the request runs (callers
+  must not depend on it: the fake provider only streams scripted replies
+  marked `"stream": true`). For such requests `ClaudeCliProvider` runs the CLI
+  with `--output-format stream-json --verbose --include-partial-messages`
+  (`rpg/ai/stream`, on by default): with `--json-schema`, the reply arrives as
+  a `StructuredOutput` tool call whose JSON input streams in as
+  `input_json_delta` events, and the last line is the same `result` envelope
+  as `--output-format json`. `NpcBrain.partial_speech` reads the `speech`
+  string out of the incomplete JSON. Measured on the smart tier (Sonnet,
+  Claude Code 2.1.346): the first words show after about 1.2 s, the whole
+  reply after 3–4 s.
 - **Isolation findings** (Claude Code 2.1.346):
   - A `CLAUDE.md` in the working dir or any parent is loaded by default, even
     with `--system-prompt`. `--setting-sources ""` stops it. A live test
@@ -112,12 +124,38 @@ prompts (`NpcPromptBuilder`), asks the provider on the **smart** tier, and
 validates the reply. The prompt is built from an NPC id and the
 [world data](#world-data): the lore bible, the NPC's village and its named
 places (the ids `walk_to` targets), its faction, its own sheet, and its
-relationships to the other NPCs and factions, plus the recent conversation
-lines. The sheet's secrets are in the prompt, marked as guarded: the NPC does
-not reveal them readily, but a player who earns its trust or coaxes cleverly
-may draw them out. A system prompt must stay under 8,000 characters
-(`NpcPromptBuilder.CHAR_BUDGET`, about 2,000 tokens); a test holds every
-authored NPC to it.
+relationships to the other NPCs and factions, what it carries now (its
+[inventory](#items), as item ids with their names, the ids `give_item`
+takes), what it remembers of the player ([NPC memory](#npc-memory)), and
+what it knows of the player's [quests](#quests) (its own offer or quest under
+way, with each objective's progress, and what other NPCs' quests send the
+player to it for), plus the recent conversation lines. The
+sheet's secrets are in the prompt, marked as guarded: the NPC does not reveal
+them readily, but a player who earns its trust or coaxes cleverly may draw
+them out.
+
+A system prompt must stay under 14,000 characters
+(`NpcPromptBuilder.CHAR_BUDGET`, about 3,500 tokens); a test holds every
+authored NPC to it with no memory, with its memory filled to every cap, and
+with its memory full and the busiest quest state on top (its own offer
+waiting or the player on its quest, with the longest title and three
+objectives, and every other NPC's quest sending the player to it). The
+budget was 8,000 until the NPC memory came in (#13), then 12,000. Without
+memory, the prompts of the four Mossbrook NPCs are 7,200 to 7,600 characters
+(items, #14, added the item names to what an NPC owns and a line of lore,
+about 120 characters), and the memory section is bounded by its caps to about
+3,850, so a full prompt was at most about 11,400. **Quests (#16) raised it to
+14,000**: the structured `offer_quest` format alone is about 770 characters,
+and the quest section is bounded to about 1,100 (titles cut at 60, topics at
+80, at most three lines about other NPCs' quests), which put the busiest
+prompt at about 13,400. To keep the usual prompt small, the prompt lists
+**only the actions available to the NPC now** (`accept_quest` only while it
+has an offer waiting, `complete_quest` only while the player is on its
+quest, `complete_objective` only while a quest sends the player to talk with
+it, `offer_quest` only while the player is not on one of its quests), so an
+NPC with no quest business sees about 8,300 characters without memory. The
+alternative, squeezing quests into 12,000, would have meant cutting the
+memory caps or the sheets, which the NPCs' character depends on.
 
 **Response schema** (passed to the provider as JSON Schema):
 
@@ -125,11 +163,16 @@ authored NPC to it.
 {
   "speech": "string",
   "mood": "neutral | happy | annoyed | angry | sad | afraid | curious",
+  "attitude_delta": "number (optional)",
   "actions": [ { "type": "string", "...params": "..." } ]
 }
 ```
 
-All three keys are required. An action's params are sibling keys of its
+`speech`, `mood` and `actions` are required. `attitude_delta` is how much the
+exchange changed how the NPC feels about the player; the engine rounds it and
+bounds it (see [NPC memory](#npc-memory)), and the prompt asks for a whole
+number from -10 to 10. It is a number rather than an integer in the schema so
+that a reply with `2.5` is not thrown away whole. An action's params are sibling keys of its
 `type`. They are deliberately **not** in the schema: each action's validator
 checks its own params, so one bad action is dropped on its own instead of
 failing the whole reply.
@@ -141,20 +184,36 @@ an apply function):
 |---------------|-------------------------------------------------|
 | `none`        | none                                            |
 | `refuse`      | `reason` (string)                               |
+| `end_conversation` | none: the NPC will not talk further        |
+| `remember`    | `fact` (string, 1–140 characters): a fact about the player to keep for good |
 | `walk_to`     | `target` (a named place id)                     |
 | `give_item`   | `item_id` (string), `count` (whole number ≥ 1, default 1) |
-| `offer_quest` | `quest_id` and/or `description` (string)        |
+| `offer_quest` | `title`, `description` (strings), `objectives` (1–3), `reward`: see [Quests](#quests) |
+| `accept_quest` | `quest_id` (optional): the player agreed in words to the NPC's offer |
+| `complete_objective` | `quest_id`: the player had the talk another NPC's quest sent them for |
+| `complete_quest` | `quest_id`: the player did all the NPC's quest asked; the reward is given |
 
 Validation first checks the params' shape, then asks `NpcWorldHooks` whether
 the world allows it (does this place exist, does the NPC own this item). In
 the village, `VillageWorldHooks` (from the village's `NpcSpawner`) answers
 `walk_to`: the target must be a place the map has a marker for, and an
 accepted `walk_to` becomes a goal on the NPC's body (see
-[NPCs in the village](#npcs-in-the-village)). The systems behind `give_item`
-and `offer_quest` do not exist yet, so those are answered "not supported yet"
-and dropped, as is `walk_to` where there is no map (the plain
-`NpcWorldHooks`, which the debug chat uses). Unknown action types are dropped
-too. Every dropped action is logged with its reason and never applied.
+[NPCs in the village](#npcs-in-the-village)). It answers `give_item` too: the
+NPC must carry at least `count` of the item and the player's pack must have
+room for them; otherwise the action is dropped with the reason ("Marta
+Hollyhock has no "ember_shard"", "… has only 4 "bread", not 50", "the
+player's pack is full"). An accepted `give_item` moves the items from the
+NPC's inventory into the player's at once (see [Items](#items)). The quest
+actions are checked and applied by the village's `QuestLog` (see
+[Quests](#quests)). Where there is no map (the plain `NpcWorldHooks`, which
+the debug chat uses), `walk_to`, `give_item` and the quest actions are
+answered "not supported yet" and dropped. `end_conversation` changes no
+game state: the conversation UI closes when it is accepted. `remember` adds
+a core fact to the NPC's memory; it is rejected when the fact is not a
+string, is blank or longer than 140 characters, is one the NPC holds
+already, or the memory is full (see [NPC memory](#npc-memory)), and where
+there is no memory (the debug chat). Unknown action
+types are dropped too. Every dropped action is logged with its reason and never applied.
 
 A turn's result is the speech, the mood, the accepted actions and the rejected
 actions with their reasons. A provider error, a timeout, a malformed or
@@ -176,6 +235,13 @@ Claude CLI provider, with a spinner that keeps turning while a request runs.
   - periodically, roughly once per in-game day.
 - During a conversation the world may **slow down or pause** around the player
   to hide latency. Dialogue text may **stream**.
+- **Decided: the game clock pauses** while a conversation is open; it is not
+  slowed. The rest of the world keeps running: NPCs nearby go on idling and
+  wandering about their places, but no schedule moves on, so nobody walks off
+  mid-sentence and the player does not lose half an hour to a slow reply. A
+  pause is also simpler to reason about than a slowed clock (no hour is ever
+  half-crossed during a talk). The clock goes back to how it was (running or
+  paused) when the conversation closes.
 
 ### NPCs in the village
 
@@ -212,9 +278,9 @@ Claude CLI provider, with a spinner that keeps turning while a request runs.
   unknown place is refused with a reason. This is what the `walk_to` action
   applies.
 - **Talking**: each NPC has an `Interactable` with the prompt "Talk to
-  <name>". For now, using it only stops the NPC and turns it to face the
-  player, until the player walks more than 4 m away; the conversation comes
-  later.
+  <name>". Using it opens the [conversation](#conversation): the NPC stops
+  and faces the player until the conversation ends (or the player ends up
+  more than 4 m away), then goes back to its schedule.
 - **Near the player**: a name label shows over an NPC's head within 10 m of
   the player. `Npc.distance_to_player()` and
   `NpcSpawner.npcs_near_player(radius)` are cheap, for picking the NPCs that
@@ -225,37 +291,421 @@ Claude CLI provider, with a spinner that keeps turning while a request runs.
 ## Conversation
 
 - The player types **free text** to NPCs. There are no dialogue-option menus.
+- **UI**: `Conversation` (`scenes/ui/conversation.tscn`, one per village)
+  opens when the player uses an NPC's "Talk to <name>". A panel on the right
+  shows the NPC's name and mood, a scrolling transcript and a text input.
+  Enter sends; Esc closes. While it is open the player's controls are taken
+  (typing does not walk), the mouse is freed, the camera swings 30° round the
+  player so the NPC is in view, and the game clock is paused (see
+  [Real-time world, slow brain](#real-time-world-slow-brain)).
+- **Turn flow**: each message is one `NpcBrain` turn on the smart tier, with
+  the NPC's context from the world data. "<name> is thinking…" shows until the
+  reply starts; the speech then **streams** into the transcript as it arrives,
+  and the NPC plays its talk gesture. The mood is shown when the turn is done.
+  Accepted actions are applied through the action registry with the village's
+  world hooks; a `walk_to` becomes a goal the NPC walks to once the
+  conversation is over, and a `give_item` puts the items in the player's
+  pack at once, with a line in the transcript ("Elowen Thistlewood gives you
+  Healing salve."). Rejected actions go to the debug console only.
+- **Quests**: an accepted `offer_quest` shows a **quest card** above the
+  input (title, description, objectives, reward) with **Accept** and
+  **Decline**; the buttons are disabled while the NPC is thinking. Opening a
+  conversation and every turn hand over what active quests have the player
+  bring to that NPC; `accept_quest`, `complete_objective` and
+  `complete_quest` each add a line to the transcript (see [Quests](#quests)).
+- **Session context**: one brain per open conversation, so each prompt's user
+  message carries the last exchanges of this conversation
+  (`NpcBrain.history`, 12 lines). Earlier conversations reach the NPC
+  through its [memory](#npc-memory), in the system prompt.
+- **Ending**: the player closes the panel, or the NPC proposes
+  `end_conversation` (its last words show, the input locks, and the panel
+  closes by itself after 3 s). The NPC then goes back to its schedule. A
+  reply still on its way when the player closes is not shown (its accepted
+  actions still happen). Its effect on the NPC's memory is split: the
+  player's line is remembered, and so are a `remember` and the attitude
+  change, because the NPC did hear what the player said; but the NPC's own
+  speech is not, because the player never heard it, and the NPC must not
+  later refer to words the player never saw.
+- **Failure**: on a provider error or timeout the NPC's fallback line ("Marta
+  Hollyhock seems lost in thought.") is shown and the message is put back in
+  the input, so Enter tries again. The game never waits on the AI.
+
+![Talking to Marta at the tavern: her reply streams in](images/village_conversation.jpg)
 
 ## NPC memory
 
-NPCs remember the player across sessions; their memory is persisted in save
-files. Memory has three layers:
+NPCs remember the player across sessions; their memory is persisted in
+[save files](#save-files), one file per NPC. Each `Npc` in the village holds
+an `NpcMemory` (`scripts/npc/npc_memory.gd`). Memory has three layers:
 
-1. **Recent**: the last few interactions, kept verbatim.
-2. **Rolling summary**: older history. When the recent layer passes a size
-   threshold, the runtime LLM rewrites the summary to fold older interactions
-   in (compaction).
-3. **Core facts**: a few permanent facts and the NPC's overall attitude toward
-   the player. Never compacted.
+1. **Recent**: the last interactions, kept verbatim. Every exchange of a
+   conversation (the player's line and the NPC's speech) is added with the
+   game time it happened at (`{"speaker", "text", "day", "time"}`). A turn
+   that fell back (provider error) adds nothing: the player sends the line
+   again.
+2. **Rolling summary**: older history, in the NPC's own words, first person.
+   When the recent layer holds more than **1,500 characters** of text
+   (`rpg/memory/recent_threshold_chars`), its oldest lines are folded into
+   the summary, enough to bring it down to half the threshold, by a
+   **fast-tier** call that rewrites the summary from the old summary and
+   those lines; they are then dropped from the recent layer. Compaction runs
+   **in the background after a conversation closes**, never during one. A
+   failed call changes nothing, and the next close tries again. The summary
+   is at most **1,000 characters** (longer replies are cut).
+3. **Core facts and attitude**: up to **8 facts** about the player, which the
+   NPC adds itself with the `remember` action (at most **140 characters**
+   each), and an **attitude** from -100 (hostile) to 100 (devoted), 0 for a
+   stranger, with a label (hostile ≤ -60, wary ≤ -20, neutral, friendly ≥ 20,
+   devoted ≥ 60). Facts are never folded into the summary. A 9th or 10th
+   fact may wait; the next compaction (which then runs even without lines to
+   fold) asks the model which are the least important and forgets those, or
+   the oldest if its answer is unusable. Beyond 10, `remember` is refused
+   until then. The attitude moves each turn by the reply's `attitude_delta`,
+   rounded and **bounded to ±10 per turn**; when a reply has none, the mood
+   nudges it (happy +1, annoyed -1, angry -2). The NPC's mood at the end of
+   the last exchange is kept too.
+
+**In the prompt**, under "What you know about the player": the attitude and
+label, the last mood, the facts, the summary, and the newest verbatim lines
+from earlier conversations (oldest first, with their game time) that fit in
+**1,200 characters**, each cut at 300. Lines of the current conversation are
+left out there, since they are in the user message. With all caps full the
+section is about 3,850 characters (see the
+[prompt budget](#npc-turn-protocol)).
+
+**Entry format.** A line or a fact may carry an optional `source` (an NPC
+id): who it was heard from, when it was not first-hand. Nothing sets it yet;
+it is there so that gossip fits in without a save migration.
 
 **Gossip**: NPCs can pass facts to each other. Each passed fact is tagged with
 its source. Facts may distort as they spread; this is a feature, not a bug.
 
+## Save files
+
+**Decided (2026-12-12): plain JSON files under Godot's `user://` directory.**
+Godot `.tres` resources were rejected as less readable and able to embed
+scripts; SQLite as an extra native dependency. Saves never go into the repo
+(`user://` is outside it, and `saves/` is in `.gitignore` in case).
+
+- **Layout**: a slot is a folder, `user://saves/<slot>/` (one slot, `main`,
+  for now):
+  - `meta.json`: `save_version`, `created` and `saved` (UTC, ISO 8601) and
+    `play_time_sec`;
+  - `world.json`: one key per system: `clock` (`day`, `hour`), `player`
+    (position, facing, camera), `inventory` (the player's pack: its stacks,
+    each a whole item and a count), `recipes` (the player's
+    [recipe book](#crafting)), `pickups` (the gathered material pickups, by
+    node path, and the day each was gathered), `npcs` (each NPC's position,
+    facing, goal, the place a reached goal holds it at, and its inventory),
+    `quests` (the [quests](#quests), offered, active, completed and failed,
+    each whole with its objectives' progress and its reward, and the number
+    the next quest id takes);
+  - `npc_memory/<npc id>.json`: one per NPC, its [memory](#npc-memory).
+
+  Every file is pretty-printed (tabs, one key per line) so the owner can read
+  and hand-edit it. Floats are written at full precision, so a load gives
+  back exactly what was saved.
+- **`SaveSystem` autoload** (`scripts/save/save_system.gd`). It does not know
+  the game's systems: each one registers a section of `world.json`
+  (`register_section(name, save, load)`) or a directory of the slot
+  (`register_directory(name, save, load)`). The village registers the clock,
+  the player, the player's inventory, the recipe book, the pickups and the
+  quests, its
+  `NpcSpawner` the NPCs and their memories. A system that
+  registers after a save was loaded (the village is built after Continue)
+  gets its part at once.
+- **Atomic**: a save is written whole into `<slot>.tmp/`, then swapped in:
+  the old slot is renamed to `<slot>.old/`, the new one renamed into place,
+  and the old one deleted. A crash before the swap leaves the previous save
+  as it was; a crash between the two renames is undone the next time the
+  slot is used.
+- **Versions**: `save_version` is 1. A save from a newer version is refused;
+  an older one is brought up to date by the migrations registered in
+  `SaveSystem.migrations` (none yet).
+- **When**: on quit (closing the window) and on F5 (the `save_game` action),
+  but only in a **game session**, started from the main menu. A scene run on
+  its own, and every test, is not a session, so it never touches the
+  player's save; tests that save point the save system at a test-only
+  folder (`user://test_saves/`).
+- **Main menu** (`scenes/ui/main_menu.tscn`, the main scene): Continue (only
+  when there is a save; it loads it), New game (starts afresh; the save on
+  disk is overwritten by the next save) and Quit, with a line saying when
+  the save was made and how long the game has been played.
+
+## Items
+
+Crafting and quests both need items. Every item gets its visuals from a fixed
+set of stock models and icons, so the runtime AI can never invent an item the
+game cannot draw.
+
+**Data** (`data/items/`, loaded and validated by `WorldData` with the rest of
+the [world data](#world-data)):
+
+- `base_types.json`: the **base item types**, a fixed list: blade, spear,
+  hammer, gauntlet, goggles, amulet, potion, gadget, tool, trinket and food.
+  Each has a `name`, a `description`, a `usage` hint (`main_hand`, `hands`,
+  `head`, `neck`, `pocket` or `consumable`, listed with their meanings under
+  `usages`), the `stats` keys its items may carry (from the file's `stats`
+  list: damage, reach, speed, defense, insight, warding, luck, efficiency,
+  healing, potency, nourishment), a stock `mesh`, an `icon` and a default
+  `tint`. Food was added to the issue's list for the tavern's stew and bread.
+- `materials.json`: 14 **materials** fitting the lore (oak branch, river reed,
+  river clay, flint, dried herbs, copper pipe, iron ingot, brass cog, spider
+  silk, glowcap, glowmoss, owl feather, ember shard, spirit amber), each with a
+  **tier** (1 to 3; `WorldData.MAX_TIER`), **properties** from the file's
+  `properties` list (sturdy, flexible, light, sharp, malleable, conductive,
+  mechanical, flammable, fiery, alchemical, luminous, arcane), a description,
+  a `mesh`, an `icon` and a `tint`. These are what the crafting
+  [power budget](#crafting) weighs.
+- `items.json`: **ready-made items**, the NPCs' goods (healing salve, spirit
+  charm, horseshoe, glowcap stew, ale, bread): a base type, a name, a tier, a
+  tint, stats (only the base type's keys) and a description.
+
+Validation reports unknown usages, stats, properties and base types, tiers
+out of range, colours that are not `#rrggbb`, missing meshes, icons and icon
+masks, and ids used twice: materials and items share one id space, which is
+also what an NPC sheet's `inventory` names.
+
+**Instances** (`Item`, `scripts/items/item.gd`): a material or an item of a
+base type: `id`, `kind` (`material` or `item`), name, base type, tier, tint,
+stats, properties and description. An instance holds all of it and is saved
+whole (`to_dict`/`from_dict`), so an item crafted at run time needs no entry
+in the data files. Items with the same id are the same kind of thing.
+
+**Inventory** (`Inventory`, `scripts/items/inventory.gd`): a list of stacks.
+Items with the same id stack, up to 99 to a slot; the player's pack has 24
+slots (`Player.inventory_slots`), an NPC's stores have no cap. Adding and
+removing are all or nothing, so a full pack never takes half a gift. The
+village saves the pack as the `inventory` section of `world.json`.
+
+**Inventory screen** (`scenes/ui/inventory_screen.tscn`): I opens and closes
+it (Esc closes it too; it does not open during a conversation). A grid of the
+pack's slots, empty ones included, each with the item's tinted icon and its
+count; a slot's tooltip gives the name, tier, properties or stats and the
+description, and the slot under the mouse is described in full below the
+grid. The player's controls are taken while it is open.
+
+**Gathering**: 20 `MaterialPickup`s (`scenes/items/material_pickup.tscn`, an
+[interactable](#camera-and-controls)) under each area's `Pickups` node, placed
+by x and z and put on the ground by the terrain (`snap_to_ground`), with no
+collider, so the navigation mesh is not changed. They show the material's
+model, turning slowly, and offer "Pick up <name>"; using one adds it (one,
+or two or three of the common ones) to the pack and it disappears, or says
+"Your pack is full." and stays. A gathered pickup **grows back at the start
+of the next in-game day** (`GameClock.day_changed`); which ones are gathered,
+and on what day, is the `pickups` section of `world.json`. Where they lie is
+in [`WORLD.md`](WORLD.md#materials-and-goods): glowcaps in the ring of
+standing stones, reeds and clay on the riverbank, flint at the rockslide, an
+ember shard behind the survey stakes, and so on.
+
+**NPC inventories**: each `Npc` carries an `Inventory` filled from its
+sheet's `inventory`, saved with the NPC (the `npcs` section), and shown in its
+prompt as it is now. `give_item` is the second real NPC action (after
+`walk_to`): it is checked against what the NPC carries and the room in the
+pack, and moves the items (see [NPC turn protocol](#npc-turn-protocol)).
+
+**Visuals** (`ItemVisuals`, `scripts/items/item_visuals.gd`): a material is
+drawn with its own model and icon, an item with its base type's. The models
+are in `assets/mossbrook_items/` (CC0), generated by
+[`tools/generate_props.gd`](../tools/generate_props.gd), except the hammer
+and the tool, which are the Kenney Survival Kit's. Each generated model has
+one surface in white with a material named `tint`, which the item's tint
+replaces at run time; a model without one (the Kenney ones) is multiplied by
+the tint all over. The icons (`assets/mossbrook_items/icons/`, 128 px) are
+rendered from the models by
+[`tools/render_item_icons.gd`](../tools/render_item_icons.gd) in an offscreen
+viewport (it needs a renderer: `xvfb-run -a godot --path . -s
+tools/render_item_icons.gd`), each with a tint mask (`<icon>_mask.png`, white
+where the tint goes); `scenes/items/item_icon.gdshader` multiplies the tint
+in. So a tinted crafted item shows its tint both in the world and in its
+icon, from one model and one icon per base type.
+
+![Glowcaps in the ring of standing stones](images/items_pickup.jpg)
+![The inventory screen](images/items_inventory.jpg)
+![Elowen gives the player a healing salve](images/items_give.jpg)
+
 ## Crafting
 
-Crafting is **AI-judged**.
+Crafting is **AI-judged**: the player describes what they try to make from the
+materials they have; the runtime AI judges whether it works and what comes
+out, and the engine holds the result to the game's rules
+([AI proposes, engine disposes](#ai-proposes-engine-disposes)).
 
-- The player describes what they try to make from the materials they have. The
-  runtime AI judges whether it works and what comes out.
-- Guardrails:
-  - **Power budget**: the tiers and properties of the input materials bound what
-    the output can be. The engine enforces the budget; the AI supplies
-    plausibility and flavour.
-  - **Canonization**: a successful invention is stored in a recipe registry so it
-    can be reproduced. The player builds up a recipe book of their discoveries.
-- Visuals: the AI must pick from a fixed set of **base item types** (e.g. blade,
-  spear, gauntlet, goggles, potion, gadget, ...), each with a stock mesh and
-  icon. Variation comes from the name, tint/material, stats and description.
+**At the bench**: using the village's crafting bench opens the crafting panel
+(`CraftingPanel`, `scenes/ui/crafting_panel.tscn`). It lists the
+[materials](#items) in the pack with a count to use for each, and the power
+budget of the choice; a text box for the intent ("wrap the brass cog in
+glowmoss and fix it to a goggle strap so I can see in the dark"); and Craft
+(or Enter). "The bench whirs and clanks…" shows while the AI judges; the game
+never waits on it. The result shows the AI's flavour text and, on success,
+the item made, its stats and what it used. While the panel is open the
+player's controls are taken, the mouse is freed and the game clock is paused,
+as in a [conversation](#conversation); Esc leaves. A craft still running when
+the panel closes still finishes, and a message says what came of it.
+
+**Judgement** (`Crafter`, `scripts/crafting/crafter.gd`): one request on the
+tier in `rpg/crafting/tier` (`smart` by default; `fast` works too), with its
+own prompt, separate from the NPCs': the system prompt gives the lore, the
+base item types (with their usage and allowed stats) and the stats' meanings,
+and how to judge; the user message gives the chosen materials (tier,
+properties, count, description), the power budget and the intent. Prompt and
+message together stay under 9,000 characters with every material chosen
+(`Crafter.CHAR_BUDGET`; about 7,500 now). The reply schema:
+
+```json
+{
+  "success": "bool",
+  "flavour_text": "string",
+  "item": {
+    "base_type": "string", "name": "string", "description": "string",
+    "tint": "#rrggbb", "tier": "number (optional)",
+    "stats": { "<stat>": "number" },
+    "consumed": [ { "material_id": "string", "count": "number" } ]
+  }
+}
+```
+
+`item` is left out on a failure. Measured on the smart tier (Sonnet): about
+4 s a judgement.
+
+**Power budget** (`CraftingRules`, `scripts/crafting/crafting_rules.gd`):
+each unit of a material is worth points by its tier, **4** for tier 1, **10**
+for tier 2 and **25** for tier 3; the budget is their sum, **capped at 20, 50
+or 120** by the highest tier among them. So a flint and two oak branches give
+12, a brass cog and a glowmoss 20, three iron ingots, two brass cogs and a
+glowmoss 60 capped at 50, an ember shard and two iron ingots 45. The budget
+is that of what the item **consumes**, not of everything chosen. An item's
+stats may add up to the budget, and its tier may be at most the highest tier
+consumed (by default it is that tier). The prompt states the budget; the
+engine enforces it.
+
+**Guardrails** (what the engine does with the AI's proposal):
+
+- A `base_type` that is not one of the [base types](#items), or a success
+  with no item: the attempt is **refused**, as a failure ("The bench whirs,
+  clanks and falls silent…"), and nothing is consumed.
+- Stat keys the base type does not allow, and values that are not positive
+  numbers, are dropped. Stats are rounded to whole numbers; a total **over
+  the budget is clamped**, not refused: every stat is scaled down in
+  proportion (rounded down), and one that comes to 0 is dropped. A tier above
+  the highest consumed is capped. The flavour text is kept.
+- `consumed` must be a subset of the chosen materials, in whole counts;
+  otherwise **everything chosen is consumed**.
+- The name is cut to 40 characters (blank: the base type's name), the
+  description to 240, the flavour text to 400; a tint that is not `#rrggbb`
+  becomes the base type's.
+- What the engine changed is logged to the debug console.
+
+**Failure rule**: on `success: false` the flavour text is shown and **the
+materials are kept**. This is deliberately forgiving for now, so that
+experimenting costs nothing but time; a provider error or an unusable reply
+also keeps them, and says to try again. A craft that would not fit in a full
+pack is undone, materials back in place.
+
+**What comes out**: a new `Item` of the base type, with the AI's name,
+description, tint and (clamped) stats, so it is drawn with the base type's
+model and icon in its own tint. Its id is `crafted_` and the name in snake
+case (`crafted_owlwatch_charm`); two different inventions with the same name
+get `_2`, `_3`…, so they never stack together. Items are saved whole, so a
+crafted item needs no entry in the data files.
+
+**Canonization: the recipe book** (`RecipeBook`,
+`scripts/crafting/recipe_book.gd`). A successful craft records a recipe: the
+materials chosen, the materials consumed, the item made (whole) and the
+intent. Recipes are found by their **key, the sorted multiset of the chosen
+material ids** (`brass_cog,glowmoss,glowmoss`); one key can hold more than
+one recipe (the same materials, another intent). When the chosen materials
+match a known recipe, the panel says "You know how to make <name>" with a
+Make button that crafts it at once **with no AI call** (it uses the recipe's
+consumed materials); Craft still asks the AI, to try another intent. The
+recipe book screen (`RecipeBookScreen`, `scenes/ui/recipe_book_screen.tscn`)
+lists every recipe with its icon, base type, tier, stats and materials: B
+opens it anywhere, read only; the panel's Recipe book button opens it at the
+bench, where each recipe has a Make button (enabled when the pack holds its
+materials). The book is the player's, saved per save slot as the `recipes`
+section of `world.json`.
+
+**Not yet**: crafting quality depending on player skill or the kind of bench;
+crafted items as inputs to other crafts; more than one item from one craft.
+
+![Crafting a charm at the bench: the AI's judgement](images/crafting_result.jpg)
+![The recipe book, opened from the bench](images/crafting_recipe_book.jpg)
+![The crafted charm and spear in the pack, each in its own tint](images/crafting_inventory.jpg)
+
+## Quests
+
+Quests come out of conversation, not a dialogue tree: an NPC proposes one
+with the `offer_quest` action, and the engine checks it and owns its state
+from then on ([AI proposes, engine disposes](#ai-proposes-engine-disposes)).
+Hand-scripted quests were rejected.
+
+**Model** (`Quest`, `scripts/quests/quest.gd`): an id (`<giver>_<n>`, e.g.
+`marta_1`), the giver (an NPC id), a title, a description, a state
+(`offered`, `active`, `completed` or `failed`), 1 to 3 objectives and a
+reward. Objective types:
+
+| Type      | Params                                      | Done when |
+|-----------|---------------------------------------------|-----------|
+| `fetch`   | `item_id` (a material or item), `count` (1–10), `npc_id` (default: the giver) | the player talks to that NPC carrying them: they are handed over. Its progress is how many the pack holds. |
+| `deliver` | `item_id` (an item the giver owns), `count`, `npc_id` (another NPC) | the giver hands it over on accepting; done when the player talks to that NPC carrying it |
+| `visit`   | `place_id`                                  | the player comes within 6 m of the place's marker |
+| `talk`    | `npc_id` (another NPC), `topic`             | that NPC, in a conversation, proposes a validated `complete_objective` |
+
+There is no combat objective: fighting is rare and undesigned (an
+[open question](#open-questions)).
+
+**Offering** (`QuestLog`, `scripts/quests/quest_log.gd`, one per village):
+`offer_quest` carries `title`, `description`, `objectives` and `reward`. The
+reward is items from the NPC's inventory (`{"item_id", "count"}`, up to 10),
+or an item it makes for the player (`{"crafted": {base_type, name,
+description, tint, stats}}`), held to a small power budget of **20** (a tier-1
+craft's cap) and tier 1 by the crafting rules (`CraftingRules.item_within_budget`;
+see [Crafting](#crafting)); its id is `quest_<quest id>`. The engine checks
+the proposal: every target must exist (item and material ids, NPC ids, place
+ids; a name such as "Glowcap", "Elowen" or "the forest edge" is accepted for
+its id), fetch counts are 1 to 10, a deliver must be something the giver owns
+and go to another NPC, a talk must be with another NPC, and the giver must own
+the reward and what it hands over. An invalid proposal is rejected with the
+reason ("objective 1: unknown item "dragon_egg"") and dropped; the NPC's
+line still plays. Each NPC has at most one quest under way: while the
+player is on one of its quests, it cannot offer another, and a new offer
+replaces one the player has not answered. The quest giver's prompt carries
+its quest seed (see [World data](#world-data)); any NPC may offer quests, held
+to the same checks.
+
+**Accepting**: the offer shows as a quest card in the
+[conversation](#conversation), with Accept and Decline. Agreeing in words
+counts too: the NPC's next turn may propose `accept_quest`, checked against
+its waiting offer. On accepting, the reward items are taken from the giver
+and **held by the quest** (so the giver cannot give them away meanwhile), and
+anything to deliver goes into the pack. Declining forgets the offer, and the
+NPC's next turn sees "(I decline your quest …)".
+
+**Progress** comes from game events: the pack changing (a fetch's progress),
+talking to an NPC (what is to be brought to it changes hands, with a line in
+the transcript), coming near a place (the village checks four times a second
+and shows "<quest>: you reached <place>."), and validated
+`complete_objective` actions.
+
+**Turning in** happens by talking to the giver. Its prompt shows the quest
+with each objective's progress and says when every objective is done, and
+`complete_quest` is rejected until they all are, and when the pack has no
+room for the reward. When it is accepted, the reward goes into the pack
+(exactly once: the quest is then `completed`), and the giver keeps a core
+fact in its [memory](#npc-memory) ("Did the task I set them, "<title>", and
+got their reward"), through `remember`'s checks. Nothing fails a quest yet;
+`QuestLog.fail` gives a held reward back to the giver for when something
+does.
+
+**Quest log** (`QuestLogScreen`, `scenes/ui/quest_log_screen.tscn`): J opens
+and closes it (Esc closes it too; it does not open during a conversation).
+It lists the active quests, then the completed and failed ones, each with its
+giver, description, objectives (done ones marked "(done)" in green, a fetch
+with "2/3 in your pack") and reward. Quests are saved as the `quests` section of `world.json` (see
+[Save files](#save-files)).
+
+![Marta offers a quest of her own making: the quest card](images/quests_card.jpg)
+![The quest log, part way through: the glowcaps are in the pack](images/quests_log.jpg)
 
 ## Player character
 
@@ -279,7 +729,9 @@ Crafting is **AI-judged**.
   walks, and plays idle, walk or run by speed. Sprint, jump and gravity; steps
   up to about 35 cm are walked up without jumping, and ramps up to 45°.
 - **Default keys:** WASD or arrows to move, Shift to sprint, Space to jump, E to
-  interact, Esc to release the cursor and a click to capture it again. Every
+  interact, I for the [inventory](#items), B for the
+  [recipe book](#crafting), J for the [quest log](#quests), Esc to release the cursor and a
+  click to capture it again, F5 to save. Every
   input is an action in the project's Input Map; nothing hard-codes a key. The
   movement keys are bound by physical position, so AZERTY gets ZQSD.
 - **Interaction:** anything usable (NPCs, crafting benches, doors) carries an
@@ -320,6 +772,9 @@ Crafting is **AI-judged**.
   code by [`tools/generate_props.gd`](../tools/generate_props.gd), which writes
   the `.glb` files. Change a model there and rerun it rather than editing the
   `.glb`. They are built at 1 unit = 1 m, so they import at scale 1.
+- **Mossbrook items** (`assets/mossbrook_items/`, CC0): the stock models of
+  the base item types and the material shapes, and their icons, made by the
+  same generator and by `tools/render_item_icons.gd` (see [Items](#items)).
 - **Scale**: 1 unit = 1 m. Characters are used as imported (about 2.3 m to the
   top of the oversized head). Packs are brought to that scale in their
   `.import` files (`nodes/root_scale`): KayKit Medieval Hexagon ×5, Kenney ×4,
@@ -387,9 +842,11 @@ as one line naming the file.
   `secrets`, `goals` and `knows` (lists of strings), `relationships`
   (`{"npcs": {id: attitude}, "factions": {id: attitude}}`), `schedule` (a place
   id for each of `morning`, `afternoon`, `evening`, `night`), `inventory`
-  (`[{"item_id", "count"}]`), and optionally `model` (a KayKit Adventurers
-  stand-in body: `Knight`, `Mage`, `Rogue` or `Barbarian`) and `quest_giver`
-  with a `quest_seed` idea.
+  (`[{"item_id", "count"}]`, each id a material or an item from `items/`),
+  and optionally `model` (a KayKit Adventurers stand-in body: `Knight`,
+  `Mage`, `Rogue` or `Barbarian`) and `quest_giver` with a `quest_seed` idea.
+- `data/items/base_types.json`, `materials.json` and `items.json`: the base
+  item types, the materials and the ready-made items (see [Items](#items)).
 
 The first village is **Mossbrook**, in the realm of **Aerendel**, with four
 NPCs pulling in different directions over a vote on a crystal mine at the
@@ -398,7 +855,8 @@ forest edge. [`WORLD.md`](WORLD.md) is the readable overview.
 ### The map
 
 The village map is [`scenes/world/village.tscn`](../scenes/world/village.tscn),
-the game's main scene. Its layout follows [`WORLD.md`](WORLD.md#the-map).
+where the game is played; the main menu (see [Save files](#save-files))
+starts it. Its layout follows [`WORLD.md`](WORLD.md#the-map).
 
 ![Mossbrook from above](images/village_top_down.jpg)
 
@@ -436,9 +894,11 @@ the game's main scene. Its layout follows [`WORLD.md`](WORLD.md#the-map).
   beside the well). `Village.get_place_position(id)` looks one up. Each NPC
   has an `NpcSpawn` by the place its schedule starts the day at, and the
   player starts at `PlayerSpawn`, at the village entrance, facing north.
+- **Material pickups**: each area's `Pickups` node holds the
+  [material pickups](#items) found there.
 - **Crafting bench**: the `crafting_bench` place has the Kenney workbench
-  (`scenes/world/crafting_bench.tscn`), an `Interactable` that for now only
-  says "The bench is not ready yet."
+  (`scenes/world/crafting_bench.tscn`), an `Interactable` that opens the
+  [crafting panel](#crafting).
 - **Navigation**: each area's navigation mesh is baked from its static
   colliders when the map loads, on a worker thread (about 1.5 s), so it never
   goes stale; `Village.navigation_ready` says when paths can be found. Agents
@@ -449,7 +909,6 @@ the game's main scene. Its layout follows [`WORLD.md`](WORLD.md#the-map).
   500.
 
 ![The village square](images/village_square.jpg)
-![The crafting bench's placeholder message](images/village_bench.jpg)
 ![The forest edge](images/village_forest_edge.jpg)
 
 ## First milestone
@@ -464,6 +923,18 @@ The first milestone is a vertical slice.
    - 3–4 NPCs the player can talk to in free text;
    - one NPC can give a simple quest;
    - one crafting bench with AI-judged crafting.
+
+**Status (2026-12-12, after #16): playable.** Every item above is done:
+
+- [x] CLI bridge proof: `scenes/debug/npc_chat_debug.tscn` (#5, #6).
+- [x] Walk around Mossbrook in third person (`scenes/world/village.tscn`).
+- [x] Four NPCs to talk to in free text, who remember the player across
+  saves ([Conversation](#conversation), [NPC memory](#npc-memory)).
+- [x] Marta, the quest giver, offers a quest of her own making, which can be
+  accepted, done, saved part way and turned in for a reward
+  ([Quests](#quests)).
+- [x] The crafting bench with AI-judged crafting and a recipe book
+  ([Crafting](#crafting)).
 
 ## Tech choices
 
@@ -488,4 +959,3 @@ settled, move the decision into the relevant section above.
 - **Combat design**: combat exists but is rare. Nothing is designed yet.
 - **Race list**: the exact set of playable races (including whether there is a
   clockwork/automaton race).
-- **Save files**: the save-file format and location.

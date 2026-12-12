@@ -1,0 +1,58 @@
+{
+	"items": [
+		{
+			"id": "healing_salve",
+			"name": "Healing salve",
+			"base_type": "potion",
+			"tier": 1,
+			"tint": "#6aa860",
+			"stats": {"healing": 15},
+			"description": "Elowen's green salve of woundwort and beeswax, in a stoppered flask. It takes the sting out of cuts and burns."
+		},
+		{
+			"id": "spirit_charm",
+			"name": "Spirit charm",
+			"base_type": "amulet",
+			"tier": 2,
+			"tint": "#78e090",
+			"stats": {"warding": 3},
+			"description": "A sliver of glowmoss-light set in wood and bound with silver wire. The wardens give it to those the spirits should know."
+		},
+		{
+			"id": "horseshoe",
+			"name": "Horseshoe",
+			"base_type": "trinket",
+			"tier": 1,
+			"tint": "#71757c",
+			"stats": {"luck": 1},
+			"description": "A new iron horseshoe from Brannoc's forge. Nailed over a door, it is said to keep bad luck out."
+		},
+		{
+			"id": "glowcap_stew",
+			"name": "Glowcap stew",
+			"base_type": "food",
+			"tier": 1,
+			"tint": "#a87a48",
+			"stats": {"nourishment": 30, "healing": 5},
+			"description": "A bowl of Marta's harvest stew: barley, roots and glowcap mushrooms. It warms you to the toes."
+		},
+		{
+			"id": "ale",
+			"name": "Ale",
+			"base_type": "potion",
+			"tier": 1,
+			"tint": "#c88a2c",
+			"stats": {"healing": 1},
+			"description": "A flask of the Tipsy Kettle's brown ale, brewed in the tavern's own cellar."
+		},
+		{
+			"id": "bread",
+			"name": "Bread",
+			"base_type": "food",
+			"tier": 1,
+			"tint": "#c89058",
+			"stats": {"nourishment": 15},
+			"description": "A crusty loaf baked with flour from Mossbrook's windmill."
+		}
+	]
+}

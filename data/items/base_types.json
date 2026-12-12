@@ -1,0 +1,135 @@
+{
+	"usages": {
+		"main_hand": "held in the hand: a weapon or a tool",
+		"hands": "worn on the hands",
+		"head": "worn on the head",
+		"neck": "worn round the neck",
+		"pocket": "carried: a gadget or a charm that works from a pocket",
+		"consumable": "eaten or drunk, used up"
+	},
+	"stats": {
+		"damage": "how hard it hits",
+		"reach": "how far it reaches",
+		"speed": "how quick it is to use",
+		"defense": "how well it protects",
+		"insight": "how much it helps to notice and understand things",
+		"warding": "how well it keeps off harm, spirits and curses",
+		"luck": "how much it tips chance your way",
+		"efficiency": "how much it speeds up work",
+		"healing": "how much it heals",
+		"potency": "how strong its effect is",
+		"nourishment": "how filling it is"
+	},
+	"base_types": [
+		{
+			"id": "blade",
+			"name": "Blade",
+			"description": "A sword, dagger or knife.",
+			"usage": "main_hand",
+			"stats": ["damage", "speed"],
+			"mesh": "res://assets/mossbrook_items/blade.glb",
+			"icon": "res://assets/mossbrook_items/icons/blade.png",
+			"tint": "#c8ccd2"
+		},
+		{
+			"id": "spear",
+			"name": "Spear",
+			"description": "A spear, pike or long-hafted weapon.",
+			"usage": "main_hand",
+			"stats": ["damage", "reach"],
+			"mesh": "res://assets/mossbrook_items/spear.glb",
+			"icon": "res://assets/mossbrook_items/icons/spear.png",
+			"tint": "#b8bcc2"
+		},
+		{
+			"id": "hammer",
+			"name": "Hammer",
+			"description": "A hammer or mallet, for smithing or for fighting.",
+			"usage": "main_hand",
+			"stats": ["damage", "efficiency"],
+			"mesh": "res://assets/kenney_survival_kit/tool-hammer.glb",
+			"icon": "res://assets/mossbrook_items/icons/hammer.png",
+			"tint": "#ffffff"
+		},
+		{
+			"id": "gauntlet",
+			"name": "Gauntlet",
+			"description": "A glove or gauntlet.",
+			"usage": "hands",
+			"stats": ["defense", "damage"],
+			"mesh": "res://assets/mossbrook_items/gauntlet.glb",
+			"icon": "res://assets/mossbrook_items/icons/gauntlet.png",
+			"tint": "#8f949b"
+		},
+		{
+			"id": "goggles",
+			"name": "Goggles",
+			"description": "Goggles, spectacles or a lens to look through.",
+			"usage": "head",
+			"stats": ["insight", "defense"],
+			"mesh": "res://assets/mossbrook_items/goggles.glb",
+			"icon": "res://assets/mossbrook_items/icons/goggles.png",
+			"tint": "#c99a4c"
+		},
+		{
+			"id": "amulet",
+			"name": "Amulet",
+			"description": "An amulet, pendant or charm worn on a chain.",
+			"usage": "neck",
+			"stats": ["warding", "luck"],
+			"mesh": "res://assets/mossbrook_items/amulet.glb",
+			"icon": "res://assets/mossbrook_items/icons/amulet.png",
+			"tint": "#5aa3c8"
+		},
+		{
+			"id": "potion",
+			"name": "Potion",
+			"description": "A potion, tonic or drink in a flask.",
+			"usage": "consumable",
+			"stats": ["healing", "potency"],
+			"mesh": "res://assets/mossbrook_items/potion.glb",
+			"icon": "res://assets/mossbrook_items/icons/potion.png",
+			"tint": "#c84a5a"
+		},
+		{
+			"id": "gadget",
+			"name": "Gadget",
+			"description": "A clockwork or steam-driven contraption.",
+			"usage": "pocket",
+			"stats": ["efficiency", "insight"],
+			"mesh": "res://assets/mossbrook_items/gadget.glb",
+			"icon": "res://assets/mossbrook_items/icons/gadget.png",
+			"tint": "#7a5a3c"
+		},
+		{
+			"id": "tool",
+			"name": "Tool",
+			"description": "A pick, saw, sickle or other working tool.",
+			"usage": "main_hand",
+			"stats": ["efficiency", "speed"],
+			"mesh": "res://assets/kenney_survival_kit/tool-pickaxe.glb",
+			"icon": "res://assets/mossbrook_items/icons/tool.png",
+			"tint": "#ffffff"
+		},
+		{
+			"id": "trinket",
+			"name": "Trinket",
+			"description": "A small keepsake, charm or curio.",
+			"usage": "pocket",
+			"stats": ["luck", "warding"],
+			"mesh": "res://assets/mossbrook_items/trinket.glb",
+			"icon": "res://assets/mossbrook_items/icons/trinket.png",
+			"tint": "#9a6ac8"
+		},
+		{
+			"id": "food",
+			"name": "Food",
+			"description": "A meal, a loaf or something else to eat.",
+			"usage": "consumable",
+			"stats": ["nourishment", "healing"],
+			"mesh": "res://assets/mossbrook_items/food.glb",
+			"icon": "res://assets/mossbrook_items/icons/food.png",
+			"tint": "#c08a4a"
+		}
+	]
+}

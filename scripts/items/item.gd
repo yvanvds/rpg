@@ -1,0 +1,148 @@
+class_name Item
+extends RefCounted
+## One kind of thing the player or an NPC can carry (docs/DESIGN.md, "Items"):
+## a material, or an item of a base type (a ready-made item from
+## data/items/items.json, or one crafted at the bench).
+##
+## An Item holds everything it is, so it is saved whole ([method to_dict])
+## and an item crafted at run time needs no entry in the data files. Items
+## with the same [member id] are the same kind of thing and stack in an
+## Inventory.
+##
+## [codeblock]
+## var glowcap := Item.from_data(WorldData, "glowcap")
+## var saved := glowcap.to_dict()
+## var again := Item.from_dict(saved)
+## [/codeblock]
+
+const KIND_MATERIAL := "material"
+const KIND_ITEM := "item"
+const KINDS: Array[String] = [KIND_MATERIAL, KIND_ITEM]
+
+## What it is, e.g. "glowcap" or "healing_salve"; the stacking key.
+var id := ""
+## [constant KIND_MATERIAL] or [constant KIND_ITEM].
+var kind := KIND_MATERIAL
+## The name shown to the player.
+var display_name := ""
+## The base type's id (data/items/base_types.json); "" for a material.
+var base_type := ""
+## 1 to WorldData.MAX_TIER.
+var tier := 1
+## The colour its model and icon are tinted with.
+var tint := Color.WHITE
+## Stat key -> number (a float, as JSON gives it); only an item's base
+## type's stats (none for materials).
+var stats := {}
+## A material's property tags (data/items/materials.json); [] for an item.
+var properties: Array[String] = []
+var description := ""
+
+
+## The material or ready-made item [param item_id] of [param world] (the
+## WorldData autoload or a loaded scripts/world/world_data.gd), or null when
+## there is none.
+static func from_data(world: Object, item_id: String) -> Item:
+	var item := Item.new()
+	item.id = item_id
+	var material: Dictionary = world.get_material(item_id)
+	var data: Dictionary = material if not material.is_empty() else world.get_item(item_id)
+	if data.is_empty():
+		return null
+	item.kind = KIND_MATERIAL if not material.is_empty() else KIND_ITEM
+	item.display_name = str(data.name)
+	item.base_type = str(data.get("base_type", ""))
+	item.tier = int(data.tier)
+	item.tint = Color.html(str(data.tint))
+	for key in data.get("stats", {}):
+		item.stats[str(key)] = float(data.stats[key])
+	for property in data.get("properties", []):
+		item.properties.append(str(property))
+	item.description = str(data.description)
+	return item
+
+
+## The item as plain JSON data, for a save. [method from_dict] reads it back.
+func to_dict() -> Dictionary:
+	var data := {
+		"id": id,
+		"kind": kind,
+		"name": display_name,
+		"tier": tier,
+		"tint": "#" + tint.to_html(false),
+		"description": description,
+	}
+	if kind == KIND_MATERIAL:
+		data.properties = properties.duplicate()
+	else:
+		data.base_type = base_type
+		data.stats = stats.duplicate()
+	return data
+
+
+## The item [method to_dict] saved, or null (with an error) when
+## [param data] is not one.
+static func from_dict(data: Variant) -> Item:
+	var problem := dict_problem(data)
+	if problem != "":
+		push_error("Item: cannot read %s: %s" % [JSON.stringify(data), problem])
+		return null
+	var item := Item.new()
+	item.id = data.id
+	item.kind = data.kind
+	item.display_name = data.name
+	item.tier = int(data.tier)
+	item.tint = Color.html(data.tint)
+	item.description = str(data.get("description", ""))
+	item.base_type = str(data.get("base_type", ""))
+	var saved_stats: Variant = data.get("stats", {})
+	if saved_stats is Dictionary:
+		for key in saved_stats:
+			if saved_stats[key] is int or saved_stats[key] is float:
+				item.stats[str(key)] = float(saved_stats[key])
+	var saved_properties: Variant = data.get("properties", [])
+	if saved_properties is Array:
+		for property in saved_properties:
+			item.properties.append(str(property))
+	return item
+
+
+## Why [param data] is not an item [method to_dict] made, or "".
+static func dict_problem(data: Variant) -> String:
+	if not data is Dictionary:
+		return "not an object"
+	for key in ["id", "name"]:
+		if not data.get(key) is String or data[key].strip_edges() == "":
+			return "no \"%s\"" % key
+	if not data.get("kind") in KINDS:
+		return "\"kind\" must be one of %s" % ", ".join(KINDS)
+	if not (data.get("tier") is int or data.get("tier") is float):
+		return "no \"tier\""
+	if not data.get("tint") is String or not Color.html_is_valid(data.tint):
+		return "no \"tint\""
+	if data.kind == KIND_ITEM and (not data.get("base_type") is String or data.base_type == ""):
+		return "an item needs a \"base_type\""
+	return ""
+
+
+## "Glowcap (tier 2)\nluminous, alchemical\nA pale mushroom…": the
+## tooltip text.
+func tooltip_text() -> String:
+	var lines := PackedStringArray(["%s (tier %d)" % [display_name, tier]])
+	var details := detail_text()
+	if details != "":
+		lines.append(details)
+	if description != "":
+		lines.append(description)
+	return "\n".join(lines)
+
+
+## A material's properties, or an item's stats ("healing 15"), as one line.
+func detail_text() -> String:
+	if kind == KIND_MATERIAL:
+		return ", ".join(properties)
+	var parts := PackedStringArray()
+	for key in stats:
+		var value: Variant = stats[key]
+		parts.append("%s %s" % [key, str(int(value)) if float(value) == floorf(float(value)) else str(value)])
+	return ", ".join(parts)

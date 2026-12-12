@@ -1,0 +1,13 @@
+{
+	"items": [
+		{
+			"id": "loaf",
+			"name": "Loaf",
+			"base_type": "food",
+			"tier": 1,
+			"tint": "#c89058",
+			"stats": {"nourishment": 10},
+			"description": "LOAF_DESCRIPTION"
+		}
+	]
+}
