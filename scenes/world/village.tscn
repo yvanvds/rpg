@@ -1,0 +1,667 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/world/terrain/terrain_pad.gd" id="1_terrain_pad"]
+[ext_resource type="Script" path="res://scripts/world/terrain/terrain_path.gd" id="2_terrain_path"]
+[ext_resource type="Script" path="res://scripts/world/terrain/terrain_river.gd" id="3_terrain_river"]
+[ext_resource type="Script" path="res://scripts/world/terrain/terrain.gd" id="4_terrain"]
+[ext_resource type="Script" path="res://scripts/world/scatter.gd" id="5_scatter"]
+[ext_resource type="Script" path="res://scripts/world/place.gd" id="6_place"]
+[ext_resource type="Script" path="res://scripts/world/npc_spawn.gd" id="7_npc_spawn"]
+[ext_resource type="Script" path="res://scripts/world/village.gd" id="8_village"]
+[ext_resource type="PackedScene" path="res://scenes/env/world_environment.tscn" id="9_world_environment"]
+[ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="10_player"]
+[ext_resource type="PackedScene" path="res://scenes/world/props/tavern.tscn" id="11_tavern"]
+[ext_resource type="PackedScene" path="res://scenes/world/props/smithy.tscn" id="12_smithy"]
+[ext_resource type="PackedScene" path="res://scenes/world/props/home_b.tscn" id="13_home_b"]
+[ext_resource type="PackedScene" path="res://scenes/world/props/market.tscn" id="14_market"]
+[ext_resource type="PackedScene" path="res://scenes/world/props/home_a.tscn" id="15_home_a"]
+[ext_resource type="PackedScene" path="res://scenes/world/props/windmill.tscn" id="16_windmill"]
+[ext_resource type="PackedScene" path="res://scenes/world/props/well.tscn" id="17_well"]
+[ext_resource type="PackedScene" path="res://scenes/world/props/notice_board.tscn" id="18_notice_board"]
+[ext_resource type="PackedScene" path="res://scenes/world/crafting_bench.tscn" id="19_crafting_bench"]
+[ext_resource type="PackedScene" path="res://scenes/world/props/anvil.tscn" id="20_anvil"]
+[ext_resource type="PackedScene" path="res://scenes/world/props/grindstone.tscn" id="21_grindstone"]
+[ext_resource type="PackedScene" path="res://scenes/world/props/barrel.tscn" id="22_barrel"]
+[ext_resource type="PackedScene" path="res://scenes/world/props/crate_big.tscn" id="23_crate_big"]
+[ext_resource type="PackedScene" path="res://scenes/world/props/crate_small.tscn" id="24_crate_small"]
+[ext_resource type="PackedScene" path="res://scenes/world/props/wheelbarrow.tscn" id="25_wheelbarrow"]
+[ext_resource type="PackedScene" path="res://scenes/world/props/fence.tscn" id="26_fence"]
+[ext_resource type="PackedScene" path="res://scenes/world/props/boulder.tscn" id="27_boulder"]
+[ext_resource type="PackedScene" path="res://scenes/world/props/log.tscn" id="28_log"]
+[ext_resource type="PackedScene" path="res://assets/kaykit_medieval_hexagon/sack.gltf" id="29_sack"]
+[ext_resource type="PackedScene" path="res://assets/kenney_survival_kit/tool-hammer.glb" id="30_tool_hammer"]
+[ext_resource type="PackedScene" path="res://assets/kenney_survival_kit/tool-pickaxe.glb" id="31_tool_pickaxe"]
+[ext_resource type="PackedScene" path="res://assets/kenney_survival_kit/resource-wood.glb" id="32_resource_wood"]
+[ext_resource type="PackedScene" path="res://assets/kenney_survival_kit/chest.glb" id="33_chest"]
+[ext_resource type="PackedScene" path="res://assets/kenney_survival_kit/campfire-pit.glb" id="34_campfire_pit"]
+[ext_resource type="PackedScene" path="res://assets/kenney_survival_kit/grass-large.glb" id="35_grass_large"]
+[ext_resource type="PackedScene" path="res://assets/kenney_survival_kit/grass.glb" id="36_grass"]
+[ext_resource type="PackedScene" path="res://scenes/world/props/standing_stone.tscn" id="37_standing_stone"]
+[ext_resource type="PackedScene" path="res://scenes/world/props/survey_stake.tscn" id="38_survey_stake"]
+[ext_resource type="PackedScene" path="res://assets/kaykit_medieval_hexagon/tree_single_A.gltf" id="39_tree_single_A"]
+[ext_resource type="PackedScene" path="res://assets/kaykit_medieval_hexagon/tree_single_B.gltf" id="40_tree_single_B"]
+[ext_resource type="PackedScene" path="res://assets/kaykit_medieval_hexagon/trees_A_medium.gltf" id="41_trees_A_medium"]
+[ext_resource type="PackedScene" path="res://assets/kenney_survival_kit/tree.glb" id="42_tree"]
+[ext_resource type="PackedScene" path="res://assets/kenney_survival_kit/tree-tall.glb" id="43_tree_tall"]
+[ext_resource type="PackedScene" path="res://assets/kenney_survival_kit/tree-autumn.glb" id="44_tree_autumn"]
+[ext_resource type="PackedScene" path="res://assets/kaykit_medieval_hexagon/rock_single_A.gltf" id="45_rock_single_A"]
+[ext_resource type="PackedScene" path="res://assets/kaykit_medieval_hexagon/rock_single_C.gltf" id="46_rock_single_C"]
+[ext_resource type="PackedScene" path="res://assets/kenney_survival_kit/rock-a.glb" id="47_rock_a"]
+[ext_resource type="PackedScene" path="res://assets/kenney_survival_kit/rock-b.glb" id="48_rock_b"]
+[ext_resource type="Script" path="res://scripts/npc/npc_spawner.gd" id="49_npc_spawner"]
+[ext_resource type="Script" path="res://scripts/world/sun_cycle.gd" id="50_sun_cycle"]
+
+[sub_resource type="Curve3D" id="Curve3D_1"]
+_data = {
+"points": PackedVector3Array(0, 0, 0, 0, 0, 0, 112, 0, -230, 0, 0, 0, 0, 0, 0, 104, 0, -150, 0, 0, 0, 0, 0, 0, 112, 0, -80, 0, 0, 0, 0, 0, 0, 106, 0, -10, 0, 0, 0, 0, 0, 0, 114, 0, 60, 0, 0, 0, 0, 0, 0, 107, 0, 130, 0, 0, 0, 0, 0, 0, 112, 0, 230),
+"tilts": PackedFloat32Array(0, 0, 0, 0, 0, 0, 0)
+}
+point_count = 7
+
+[sub_resource type="Curve3D" id="Curve3D_2"]
+_data = {
+"points": PackedVector3Array(0, 0, 0, 0, 0, 0, 0, 0, 215, 0, 0, 0, 0, 0, 0, 0, 0, 150, 0, 0, 0, 0, 0, 0, -5, 0, 120, 0, 0, 0, 0, 0, 0, -3, 0, 90, 0, 0, 0, 0, 0, 0, 4, 0, 62, 0, 0, 0, 0, 0, 0, 2, 0, 32, 0, 0, 0, 0, 0, 0, 0, 0, 12),
+"tilts": PackedFloat32Array(0, 0, 0, 0, 0, 0, 0)
+}
+point_count = 7
+
+[sub_resource type="Curve3D" id="Curve3D_3"]
+_data = {
+"points": PackedVector3Array(0, 0, 0, 0, 0, 0, -1, 0, -12, 0, 0, 0, 0, 0, 0, -6, 0, -35, 0, 0, 0, 0, 0, 0, -13, 0, -60, 0, 0, 0, 0, 0, 0, -15, 0, -85, 0, 0, 0, 0, 0, 0, -10, 0, -110, 0, 0, 0, 0, 0, 0, -8, 0, -135, 0, 0, 0, 0, 0, 0, -6, 0, -160, 0, 0, 0, 0, 0, 0, -5, 0, -168),
+"tilts": PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0)
+}
+point_count = 8
+
+[sub_resource type="Curve3D" id="Curve3D_4"]
+_data = {
+"points": PackedVector3Array(0, 0, 0, 0, 0, 0, -11, 0, -2, 0, 0, 0, 0, 0, 0, -16.5, 0, -2),
+"tilts": PackedFloat32Array(0, 0)
+}
+point_count = 2
+
+[sub_resource type="Curve3D" id="Curve3D_5"]
+_data = {
+"points": PackedVector3Array(0, 0, 0, 0, 0, 0, 11, 0, -3, 0, 0, 0, 0, 0, 0, 18.5, 0, -4),
+"tilts": PackedFloat32Array(0, 0)
+}
+point_count = 2
+
+[sub_resource type="Curve3D" id="Curve3D_6"]
+_data = {
+"points": PackedVector3Array(0, 0, 0, 0, 0, 0, 2, 0, 30, 0, 0, 0, 0, 0, 0, 10, 0, 28, 0, 0, 0, 0, 0, 0, 16.5, 0, 26, 0, 0, 0, 0, 0, 0, 17.5, 0, 32.5),
+"tilts": PackedFloat32Array(0, 0, 0, 0)
+}
+point_count = 4
+
+[sub_resource type="Curve3D" id="Curve3D_7"]
+_data = {
+"points": PackedVector3Array(0, 0, 0, 0, 0, 0, -13, 0, -60, 0, 0, 0, 0, 0, 0, -22.75, 0, -59, 0, 0, 0, 0, 0, 0, -25, 0, -59),
+"tilts": PackedFloat32Array(0, 0, 0)
+}
+point_count = 3
+
+[sub_resource type="Curve3D" id="Curve3D_8"]
+_data = {
+"points": PackedVector3Array(0, 0, 0, 0, 0, 0, 4, 0, 62, 0, 0, 0, 0, 0, 0, 25, 0, 60, 0, 0, 0, 0, 0, 0, 45, 0, 64, 0, 0, 0, 0, 0, 0, 58, 0, 66),
+"tilts": PackedFloat32Array(0, 0, 0, 0)
+}
+point_count = 4
+
+[sub_resource type="Curve3D" id="Curve3D_9"]
+_data = {
+"points": PackedVector3Array(0, 0, 0, 0, 0, 0, -3, 0, 90, 0, 0, 0, 0, 0, 0, -22, 0, 86, 0, 0, 0, 0, 0, 0, -38, 0, 84),
+"tilts": PackedFloat32Array(0, 0, 0)
+}
+point_count = 3
+
+[sub_resource type="NavigationMesh" id="NavigationMesh_area"]
+geometry_parsed_geometry_type = 1
+cell_size = 0.25
+cell_height = 0.25
+agent_height = 2.0
+agent_radius = 0.5
+agent_max_climb = 0.25
+agent_max_slope = 45.0
+filter_ledge_spans = true
+filter_baking_aabb = AABB(-132, -5, -177, 279, 45, 344)
+
+[node name="Village" type="Node3D"]
+script = ExtResource("8_village")
+
+[node name="WorldEnvironment" parent="." instance=ExtResource("9_world_environment")]
+
+[node name="Mossbrook" type="NavigationRegion3D" parent="."]
+navigation_mesh = SubResource("NavigationMesh_area")
+
+[node name="Terrain" type="Node3D" parent="Mossbrook"]
+script = ExtResource("4_terrain")
+
+[node name="River" type="Path3D" parent="Mossbrook"]
+curve = SubResource("Curve3D_1")
+script = ExtResource("3_terrain_river")
+
+[node name="Roads" type="Node3D" parent="Mossbrook"]
+
+[node name="MainRoad" type="Path3D" parent="Mossbrook/Roads"]
+curve = SubResource("Curve3D_2")
+script = ExtResource("2_terrain_path")
+width = 3.5
+surface = 1
+
+[node name="ForestPath" type="Path3D" parent="Mossbrook/Roads"]
+curve = SubResource("Curve3D_3")
+script = ExtResource("2_terrain_path")
+width = 3
+surface = 1
+
+[node name="TavernLane" type="Path3D" parent="Mossbrook/Roads"]
+curve = SubResource("Curve3D_4")
+script = ExtResource("2_terrain_path")
+width = 2.5
+surface = 1
+
+[node name="SmithyLane" type="Path3D" parent="Mossbrook/Roads"]
+curve = SubResource("Curve3D_5")
+script = ExtResource("2_terrain_path")
+width = 2.5
+surface = 1
+
+[node name="WorkshopLane" type="Path3D" parent="Mossbrook/Roads"]
+curve = SubResource("Curve3D_6")
+script = ExtResource("2_terrain_path")
+width = 2.5
+surface = 1
+
+[node name="GardenLane" type="Path3D" parent="Mossbrook/Roads"]
+curve = SubResource("Curve3D_7")
+script = ExtResource("2_terrain_path")
+width = 2
+surface = 1
+
+[node name="MillTrack" type="Path3D" parent="Mossbrook/Roads"]
+curve = SubResource("Curve3D_8")
+script = ExtResource("2_terrain_path")
+width = 2
+surface = 1
+
+[node name="FieldTrack" type="Path3D" parent="Mossbrook/Roads"]
+curve = SubResource("Curve3D_9")
+script = ExtResource("2_terrain_path")
+width = 2
+surface = 1
+
+[node name="Ground" type="Node3D" parent="Mossbrook"]
+
+[node name="Square" type="Marker3D" parent="Mossbrook/Ground"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.25, 0)
+script = ExtResource("1_terrain_pad")
+radius = 12
+blend = 8
+surface = 2
+
+[node name="HerbGarden" type="Marker3D" parent="Mossbrook/Ground"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -28.5, 1.05, -62)
+script = ExtResource("1_terrain_pad")
+size = Vector2(11.5, 11.5)
+blend = 5
+surface = 3
+
+[node name="ForestClearing" type="Marker3D" parent="Mossbrook/Ground"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12, 1.3, -130)
+script = ExtResource("1_terrain_pad")
+radius = 15
+blend = 8
+
+[node name="Entrance" type="Marker3D" parent="Mossbrook/Ground"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.3, 150)
+script = ExtResource("1_terrain_pad")
+radius = 8
+blend = 8
+
+[node name="SouthPass" type="Marker3D" parent="Mossbrook/Ground"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.3, 185)
+script = ExtResource("1_terrain_pad")
+size = Vector2(9, 50)
+blend = 6
+
+[node name="FieldEast" type="Marker3D" parent="Mossbrook/Ground"]
+transform = Transform3D(0.9903, 0, 0.1392, 0, 1, 0, -0.1392, 0, 0.9903, 40, 0, 45)
+script = ExtResource("1_terrain_pad")
+size = Vector2(30, 22)
+blend = 4
+surface = 4
+flatten = false
+
+[node name="FieldMill" type="Marker3D" parent="Mossbrook/Ground"]
+transform = Transform3D(0.9962, 0, -0.0872, 0, 1, 0, 0.0872, 0, 0.9962, 45, 0, 88)
+script = ExtResource("1_terrain_pad")
+size = Vector2(28, 24)
+blend = 4
+surface = 4
+flatten = false
+
+[node name="FieldWest" type="Marker3D" parent="Mossbrook/Ground"]
+transform = Transform3D(0.9781, 0, 0.2079, 0, 1, 0, -0.2079, 0, 0.9781, -40, 0, 62)
+script = ExtResource("1_terrain_pad")
+size = Vector2(24, 30)
+blend = 4
+surface = 4
+flatten = false
+
+[node name="FieldSouthWest" type="Marker3D" parent="Mossbrook/Ground"]
+transform = Transform3D(0.9945, 0, -0.1045, 0, 1, 0, 0.1045, 0, 0.9945, -38, 0, 104)
+script = ExtResource("1_terrain_pad")
+size = Vector2(30, 22)
+blend = 4
+surface = 4
+flatten = false
+
+[node name="FieldNorth" type="Marker3D" parent="Mossbrook/Ground"]
+transform = Transform3D(0.9976, 0, 0.0698, 0, 1, 0, -0.0698, 0, 0.9976, 32, 0, -58)
+script = ExtResource("1_terrain_pad")
+size = Vector2(30, 20)
+blend = 4
+surface = 4
+flatten = false
+
+[node name="Buildings" type="Node3D" parent="Mossbrook"]
+
+[node name="Tavern" parent="Mossbrook/Buildings" instance=ExtResource("11_tavern")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -20, 1.2, -2)
+
+[node name="Smithy" parent="Mossbrook/Buildings" instance=ExtResource("12_smithy")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 22, 1.5, -4)
+
+[node name="Workshop" parent="Mossbrook/Buildings" instance=ExtResource("13_home_b")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 20, 1.55, 26)
+
+[node name="Market" parent="Mossbrook/Buildings" instance=ExtResource("14_market")]
+transform = Transform3D(-0.7071, 0, -0.7071, 0, 1, 0, 0.7071, 0, -0.7071, 15, 1.6, 15)
+
+[node name="HerbCottage" parent="Mossbrook/Buildings" instance=ExtResource("15_home_a")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -37, 1.05, -62)
+
+[node name="Windmill" parent="Mossbrook/Buildings" instance=ExtResource("16_windmill")]
+transform = Transform3D(0.866, 0, -0.5, 0, 1, 0, 0.5, 0, 0.866, 62, 0.9, 66)
+
+[node name="HouseNorthWest" parent="Mossbrook/Buildings" instance=ExtResource("13_home_b")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 1, -21)
+
+[node name="HouseNorthEast" parent="Mossbrook/Buildings" instance=ExtResource("15_home_a")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9, 1.35, -20)
+
+[node name="HouseSouthWest" parent="Mossbrook/Buildings" instance=ExtResource("15_home_a")]
+transform = Transform3D(-0.7071, 0, 0.7071, 0, 1, 0, -0.7071, 0, -0.7071, -17, 1.05, 17)
+
+[node name="HouseWest" parent="Mossbrook/Buildings" instance=ExtResource("13_home_b")]
+transform = Transform3D(-0.1736, 0, 0.9848, 0, 1, 0, -0.9848, 0, -0.1736, -30, 1.15, 8)
+
+[node name="HouseByTheRoad" parent="Mossbrook/Buildings" instance=ExtResource("15_home_a")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -12, 0.8, 40)
+
+[node name="Props" type="Node3D" parent="Mossbrook"]
+
+[node name="Well" parent="Mossbrook/Props" instance=ExtResource("17_well") groups=["snap_to_ground"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 0, -3)
+
+[node name="NoticeBoard" parent="Mossbrook/Props" instance=ExtResource("18_notice_board") groups=["snap_to_ground"]]
+transform = Transform3D(0.9397, 0, 0.342, 0, 1, 0, -0.342, 0, 0.9397, -6, 0, 2.5)
+
+[node name="CraftingBench" parent="Mossbrook/Props" instance=ExtResource("19_crafting_bench") groups=["snap_to_ground"]]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 19.5, 0, 32.5)
+
+[node name="Anvil" parent="Mossbrook/Props" instance=ExtResource("20_anvil") groups=["snap_to_ground"]]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 17.5, 0, -10)
+
+[node name="Grindstone" parent="Mossbrook/Props" instance=ExtResource("21_grindstone") groups=["snap_to_ground"]]
+transform = Transform3D(0.342, 0, -0.9397, 0, 1, 0, 0.9397, 0, 0.342, 18, 0, 2)
+
+[node name="SmithyBarrel" parent="Mossbrook/Props" instance=ExtResource("22_barrel") groups=["snap_to_ground"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24.5, 0, 3)
+
+[node name="TavernBarrel1" parent="Mossbrook/Props" instance=ExtResource("22_barrel") groups=["snap_to_ground"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -16.5, 0, 2.8)
+
+[node name="TavernBarrel2" parent="Mossbrook/Props" instance=ExtResource("22_barrel") groups=["snap_to_ground"]]
+transform = Transform3D(0.766, 0, 0.6428, 0, 1, 0, -0.6428, 0, 0.766, -16.3, 0, 4)
+
+[node name="TavernCrate" parent="Mossbrook/Props" instance=ExtResource("23_crate_big") groups=["snap_to_ground"]]
+transform = Transform3D(0.9659, 0, 0.2588, 0, 1, 0, -0.2588, 0, 0.9659, -16.8, 0, -7.5)
+
+[node name="WorkshopCrate1" parent="Mossbrook/Props" instance=ExtResource("23_crate_big") groups=["snap_to_ground"]]
+transform = Transform3D(0.9848, 0, 0.1736, 0, 1, 0, -0.1736, 0, 0.9848, 22.5, 0, 21.2)
+
+[node name="WorkshopCrate2" parent="Mossbrook/Props" instance=ExtResource("24_crate_small") groups=["snap_to_ground"]]
+transform = Transform3D(0.8192, 0, 0.5736, 0, 1, 0, -0.5736, 0, 0.8192, 23.6, 0, 21.4)
+
+[node name="WorkshopCrate3" parent="Mossbrook/Props" instance=ExtResource("24_crate_small") groups=["snap_to_ground"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 22.6, 0, 21.3)
+
+[node name="WorkshopBarrel" parent="Mossbrook/Props" instance=ExtResource("22_barrel") groups=["snap_to_ground"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16.6, 0, 22.4)
+
+[node name="WorkshopWheelbarrow" parent="Mossbrook/Props" instance=ExtResource("25_wheelbarrow") groups=["snap_to_ground"]]
+transform = Transform3D(0.866, 0, 0.5, 0, 1, 0, -0.5, 0, 0.866, 13.5, 0, 33.5)
+
+[node name="MarketCrate1" parent="Mossbrook/Props" instance=ExtResource("23_crate_big") groups=["snap_to_ground"]]
+transform = Transform3D(0.9397, 0, 0.342, 0, 1, 0, -0.342, 0, 0.9397, 9.5, 0, 17.5)
+
+[node name="MarketCrate2" parent="Mossbrook/Props" instance=ExtResource("24_crate_small") groups=["snap_to_ground"]]
+transform = Transform3D(0.6428, 0, 0.766, 0, 1, 0, -0.766, 0, 0.6428, 10.2, 0, 18.6)
+
+[node name="MillWheelbarrow" parent="Mossbrook/Props" instance=ExtResource("25_wheelbarrow") groups=["snap_to_ground"]]
+transform = Transform3D(-0.342, 0, 0.9397, 0, 1, 0, -0.9397, 0, -0.342, 57, 0, 70)
+
+[node name="MillCrate" parent="Mossbrook/Props" instance=ExtResource("23_crate_big") groups=["snap_to_ground"]]
+transform = Transform3D(0.9659, 0, 0.2588, 0, 1, 0, -0.2588, 0, 0.9659, 66.5, 0, 62)
+
+[node name="EntranceSign" parent="Mossbrook/Props" instance=ExtResource("18_notice_board") groups=["snap_to_ground"]]
+transform = Transform3D(0.9397, 0, -0.342, 0, 1, 0, 0.342, 0, 0.9397, 3.5, 0, 146)
+
+[node name="EntranceFenceWest" parent="Mossbrook/Props" instance=ExtResource("26_fence") groups=["snap_to_ground"]]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -6.6, 0, 152)
+
+[node name="EntranceFenceEast" parent="Mossbrook/Props" instance=ExtResource("26_fence") groups=["snap_to_ground"]]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 6.6, 0, 152)
+
+[node name="GardenFenceN1" parent="Mossbrook/Props" instance=ExtResource("26_fence") groups=["snap_to_ground"]]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -31.37, 0, -67.75)
+
+[node name="GardenFenceN2" parent="Mossbrook/Props" instance=ExtResource("26_fence") groups=["snap_to_ground"]]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -25.63, 0, -67.75)
+
+[node name="GardenFenceS1" parent="Mossbrook/Props" instance=ExtResource("26_fence") groups=["snap_to_ground"]]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -31.37, 0, -56.25)
+
+[node name="GardenFenceS2" parent="Mossbrook/Props" instance=ExtResource("26_fence") groups=["snap_to_ground"]]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -25.63, 0, -56.25)
+
+[node name="GardenFenceE" parent="Mossbrook/Props" instance=ExtResource("26_fence") groups=["snap_to_ground"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -22.75, 0, -64.87)
+
+[node name="GardenBarrel" parent="Mossbrook/Props" instance=ExtResource("22_barrel") groups=["snap_to_ground"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -33.2, 0, -57.4)
+
+[node name="RockslideWest" parent="Mossbrook/Props" instance=ExtResource("27_boulder") groups=["snap_to_ground"]]
+transform = Transform3D(0.9397, 0, 0.342, 0, 1, 0, -0.342, 0, 0.9397, -3.5, 0, 184)
+
+[node name="RockslideEast" parent="Mossbrook/Props" instance=ExtResource("27_boulder") groups=["snap_to_ground"]]
+transform = Transform3D(0.8192, 0, -0.5736, 0, 1, 0, 0.5736, 0, 0.8192, 4, 0, 187)
+
+[node name="RockslideMiddle" parent="Mossbrook/Props" instance=ExtResource("27_boulder") groups=["snap_to_ground"]]
+transform = Transform3D(0.2394, 0, 0.6578, 0, 0.7, 0, -0.6578, 0, 0.2394, 0.5, 0, 180)
+
+[node name="FallenTree" parent="Mossbrook/Props" instance=ExtResource("28_log") groups=["snap_to_ground"]]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -6.5, 0, -152)
+
+[node name="Sack1" parent="Mossbrook/Props" instance=ExtResource("29_sack") groups=["snap_to_ground"]]
+transform = Transform3D(0.866, 0, 0.5, 0, 1, 0, -0.5, 0, 0.866, 10.8, 0, 17)
+
+[node name="Sack2" parent="Mossbrook/Props" instance=ExtResource("29_sack") groups=["snap_to_ground"]]
+transform = Transform3D(0.1736, 0, 0.9848, 0, 1, 0, -0.9848, 0, 0.1736, 11.2, 0, 18)
+
+[node name="MillSack1" parent="Mossbrook/Props" instance=ExtResource("29_sack") groups=["snap_to_ground"]]
+transform = Transform3D(0.9848, 0, 0.1736, 0, 1, 0, -0.1736, 0, 0.9848, 65.2, 0, 63.4)
+
+[node name="MillSack2" parent="Mossbrook/Props" instance=ExtResource("29_sack") groups=["snap_to_ground"]]
+transform = Transform3D(0.5, 0, 0.866, 0, 1, 0, -0.866, 0, 0.5, 65.8, 0, 64.2)
+
+[node name="GardenSack" parent="Mossbrook/Props" instance=ExtResource("29_sack") groups=["snap_to_ground"]]
+transform = Transform3D(0.9397, 0, 0.342, 0, 1, 0, -0.342, 0, 0.9397, -32.8, 0, -66.2)
+
+[node name="Hammer" parent="Mossbrook/Props" instance=ExtResource("30_tool_hammer") groups=["snap_to_ground"]]
+transform = Transform3D(0.342, 0, 0.9397, 0, 1, 0, -0.9397, 0, 0.342, 16.6, 0, -11.2)
+
+[node name="Pickaxe" parent="Mossbrook/Props" instance=ExtResource("31_tool_pickaxe") groups=["snap_to_ground"]]
+transform = Transform3D(0.9397, 0, -0.342, 0, 1, 0, 0.342, 0, 0.9397, 25, 0, 2)
+
+[node name="BenchWood" parent="Mossbrook/Props" instance=ExtResource("32_resource_wood") groups=["snap_to_ground"]]
+transform = Transform3D(0.9659, 0, 0.2588, 0, 1, 0, -0.2588, 0, 0.9659, 20.6, 0, 34.6)
+
+[node name="BenchChest" parent="Mossbrook/Props" instance=ExtResource("33_chest") groups=["snap_to_ground"]]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 21, 0, 30.4)
+
+[node name="WardenCampfire" parent="Mossbrook/Props" instance=ExtResource("34_campfire_pit") groups=["snap_to_ground"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15.5, 0, -121)
+
+[node name="Herbs1" parent="Mossbrook/Props" instance=ExtResource("35_grass_large") groups=["snap_to_ground"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -32.6, 0, -66)
+
+[node name="Herbs2" parent="Mossbrook/Props" instance=ExtResource("36_grass") groups=["snap_to_ground"]]
+transform = Transform3D(0.682, 0, 0.7314, 0, 1, 0, -0.7314, 0, 0.682, -30.2, 0, -66)
+
+[node name="Herbs3" parent="Mossbrook/Props" instance=ExtResource("35_grass_large") groups=["snap_to_ground"]]
+transform = Transform3D(-0.0698, 0, 0.9976, 0, 1, 0, -0.9976, 0, -0.0698, -32.6, 0, -63.4)
+
+[node name="Herbs4" parent="Mossbrook/Props" instance=ExtResource("36_grass") groups=["snap_to_ground"]]
+transform = Transform3D(-0.7771, 0, 0.6293, 0, 1, 0, -0.6293, 0, -0.7771, -30.2, 0, -63.4)
+
+[node name="Herbs5" parent="Mossbrook/Props" instance=ExtResource("35_grass_large") groups=["snap_to_ground"]]
+transform = Transform3D(-0.9903, 0, -0.1392, 0, 1, 0, 0.1392, 0, -0.9903, -32.6, 0, -60.8)
+
+[node name="Herbs6" parent="Mossbrook/Props" instance=ExtResource("36_grass") groups=["snap_to_ground"]]
+transform = Transform3D(-0.5736, 0, -0.8192, 0, 1, 0, 0.8192, 0, -0.5736, -30.2, 0, -60.8)
+
+[node name="StandingStone1" parent="Mossbrook/Props" instance=ExtResource("37_standing_stone") groups=["snap_to_ground"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14.9772, 0, -130.6541)
+
+[node name="StandingStone2" parent="Mossbrook/Props" instance=ExtResource("37_standing_stone") groups=["snap_to_ground"]]
+transform = Transform3D(0.2924, 0, 0.9563, 0, 1, 0, -0.9563, 0, 0.2924, -18.6541, 0, -126.9772)
+
+[node name="StandingStone3" parent="Mossbrook/Props" instance=ExtResource("37_standing_stone") groups=["snap_to_ground"]]
+transform = Transform3D(-0.829, 0, 0.5592, 0, 1, 0, -0.5592, 0, -0.829, -23.677, 0, -128.323)
+
+[node name="StandingStone4" parent="Mossbrook/Props" instance=ExtResource("37_standing_stone") groups=["snap_to_ground"]]
+transform = Transform3D(-0.7771, 0, -0.6293, 0, 1, 0, 0.6293, 0, -0.7771, -25.0228, 0, -133.3459)
+
+[node name="StandingStone5" parent="Mossbrook/Props" instance=ExtResource("37_standing_stone") groups=["snap_to_ground"]]
+transform = Transform3D(0.3746, 0, -0.9272, 0, 1, 0, 0.9272, 0, 0.3746, -21.3459, 0, -137.0228)
+
+[node name="StandingStone6" parent="Mossbrook/Props" instance=ExtResource("37_standing_stone") groups=["snap_to_ground"]]
+transform = Transform3D(0.9962, 0, 0.0872, 0, 1, 0, -0.0872, 0, 0.9962, -16.323, 0, -135.677)
+
+[node name="SurveyStake1" parent="Mossbrook/Props" instance=ExtResource("38_survey_stake") groups=["snap_to_ground"]]
+transform = Transform3D(0.9848, 0, 0.1736, 0, 1, 0, -0.1736, 0, 0.9848, -2, 0, -139)
+
+[node name="SurveyStake2" parent="Mossbrook/Props" instance=ExtResource("38_survey_stake") groups=["snap_to_ground"]]
+transform = Transform3D(0.866, 0, 0.5, 0, 1, 0, -0.5, 0, 0.866, 1.4, 0, -137.2)
+
+[node name="SurveyStake3" parent="Mossbrook/Props" instance=ExtResource("38_survey_stake") groups=["snap_to_ground"]]
+transform = Transform3D(0.6428, 0, 0.766, 0, 1, 0, -0.766, 0, 0.6428, 4.8, 0, -135.4)
+
+[node name="SurveyStake4" parent="Mossbrook/Props" instance=ExtResource("38_survey_stake") groups=["snap_to_ground"]]
+transform = Transform3D(0.342, 0, 0.9397, 0, 1, 0, -0.9397, 0, 0.342, 8.2, 0, -133.6)
+
+[node name="SurveyStake5" parent="Mossbrook/Props" instance=ExtResource("38_survey_stake") groups=["snap_to_ground"]]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 11.6, 0, -131.8)
+
+[node name="Nature" type="Node3D" parent="Mossbrook"]
+
+[node name="Elderwood" type="Node3D" parent="Mossbrook/Nature" node_paths=PackedStringArray("terrain")]
+script = ExtResource("5_scatter")
+models = Array[PackedScene]([ExtResource("39_tree_single_A"), ExtResource("40_tree_single_B"), ExtResource("41_trees_A_medium"), ExtResource("42_tree"), ExtResource("43_tree_tall"), ExtResource("43_tree_tall")])
+terrain = NodePath("../../Terrain")
+area = Rect2(-200, -200, 400, 62)
+count = 700
+random_seed = 11
+min_distance = 4
+clearance = 2
+collision_radius = 0.45
+collision_height = 5
+max_slope_deg = 65
+
+[node name="WestWoods" type="Node3D" parent="Mossbrook/Nature" node_paths=PackedStringArray("terrain")]
+script = ExtResource("5_scatter")
+models = Array[PackedScene]([ExtResource("39_tree_single_A"), ExtResource("40_tree_single_B"), ExtResource("41_trees_A_medium"), ExtResource("42_tree"), ExtResource("43_tree_tall"), ExtResource("44_tree_autumn")])
+terrain = NodePath("../../Terrain")
+area = Rect2(-200, -200, 75, 400)
+count = 330
+random_seed = 12
+min_distance = 5
+clearance = 2
+collision_radius = 0.45
+collision_height = 5
+max_slope_deg = 65
+
+[node name="EastWoods" type="Node3D" parent="Mossbrook/Nature" node_paths=PackedStringArray("terrain")]
+script = ExtResource("5_scatter")
+models = Array[PackedScene]([ExtResource("39_tree_single_A"), ExtResource("40_tree_single_B"), ExtResource("41_trees_A_medium"), ExtResource("42_tree"), ExtResource("43_tree_tall")])
+terrain = NodePath("../../Terrain")
+area = Rect2(128, -200, 72, 400)
+count = 280
+random_seed = 13
+min_distance = 5
+clearance = 2
+collision_radius = 0.45
+collision_height = 5
+max_slope_deg = 65
+
+[node name="SouthWoods" type="Node3D" parent="Mossbrook/Nature" node_paths=PackedStringArray("terrain")]
+script = ExtResource("5_scatter")
+models = Array[PackedScene]([ExtResource("39_tree_single_A"), ExtResource("40_tree_single_B"), ExtResource("41_trees_A_medium"), ExtResource("42_tree"), ExtResource("43_tree_tall"), ExtResource("44_tree_autumn")])
+terrain = NodePath("../../Terrain")
+area = Rect2(-200, 140, 400, 60)
+count = 300
+random_seed = 14
+min_distance = 5
+clearance = 3
+collision_radius = 0.45
+collision_height = 5
+max_slope_deg = 65
+
+[node name="MeadowTrees" type="Node3D" parent="Mossbrook/Nature" node_paths=PackedStringArray("terrain")]
+script = ExtResource("5_scatter")
+models = Array[PackedScene]([ExtResource("39_tree_single_A"), ExtResource("40_tree_single_B"), ExtResource("42_tree"), ExtResource("44_tree_autumn")])
+terrain = NodePath("../../Terrain")
+area = Rect2(-130, -138, 275, 278)
+count = 180
+random_seed = 15
+min_distance = 9
+clearance = 4
+collision_radius = 0.45
+collision_height = 5
+playable_only = true
+edge_margin = 2
+
+[node name="Grass" type="Node3D" parent="Mossbrook/Nature" node_paths=PackedStringArray("terrain")]
+script = ExtResource("5_scatter")
+models = Array[PackedScene]([ExtResource("36_grass"), ExtResource("35_grass_large")])
+terrain = NodePath("../../Terrain")
+area = Rect2(-130, -175, 275, 340)
+count = 3000
+random_seed = 16
+min_distance = 1.2
+clearance = 0.6
+playable_only = true
+cast_shadow = false
+visibility_range = 90
+scale_range = Vector2(0.8, 1.3)
+sink = 0.05
+
+[node name="Stones" type="Node3D" parent="Mossbrook/Nature" node_paths=PackedStringArray("terrain")]
+script = ExtResource("5_scatter")
+models = Array[PackedScene]([ExtResource("45_rock_single_A"), ExtResource("46_rock_single_C")])
+terrain = NodePath("../../Terrain")
+area = Rect2(-130, -175, 275, 340)
+count = 90
+random_seed = 17
+min_distance = 6
+clearance = 1.5
+playable_only = true
+scale_range = Vector2(0.6, 1.0)
+collision_radius = 0.55
+collision_height = 1
+
+[node name="Boulders" type="Node3D" parent="Mossbrook/Nature" node_paths=PackedStringArray("terrain")]
+script = ExtResource("5_scatter")
+models = Array[PackedScene]([ExtResource("47_rock_a"), ExtResource("48_rock_b")])
+terrain = NodePath("../../Terrain")
+area = Rect2(-200, -200, 400, 400)
+count = 70
+random_seed = 18
+min_distance = 10
+clearance = 3
+scale_range = Vector2(0.8, 1.3)
+collision_radius = 1.1
+collision_height = 1.6
+max_slope_deg = 50
+sink = 0.25
+
+[node name="Places" type="Node3D" parent="Mossbrook"]
+
+[node name="Square" type="Marker3D" parent="Mossbrook/Places" groups=["snap_to_ground"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 0, 5)
+script = ExtResource("6_place")
+place_id = "square"
+
+[node name="Well" type="Marker3D" parent="Mossbrook/Places" groups=["snap_to_ground"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 0, 0.2)
+script = ExtResource("6_place")
+place_id = "well"
+
+[node name="Tavern" type="Marker3D" parent="Mossbrook/Places" groups=["snap_to_ground"]]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -15, 0, -2)
+script = ExtResource("6_place")
+place_id = "tavern"
+
+[node name="Smithy" type="Marker3D" parent="Mossbrook/Places" groups=["snap_to_ground"]]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 16.5, 0, -4)
+script = ExtResource("6_place")
+place_id = "smithy"
+
+[node name="Workshop" type="Marker3D" parent="Mossbrook/Places" groups=["snap_to_ground"]]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 15.5, 0, 26)
+script = ExtResource("6_place")
+place_id = "workshop"
+
+[node name="CraftingBench" type="Marker3D" parent="Mossbrook/Places" groups=["snap_to_ground"]]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 17.4, 0, 32.5)
+script = ExtResource("6_place")
+place_id = "crafting_bench"
+
+[node name="HerbGarden" type="Marker3D" parent="Mossbrook/Places" groups=["snap_to_ground"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -26, 0, -59.5)
+script = ExtResource("6_place")
+place_id = "herb_garden"
+
+[node name="ForestEdge" type="Marker3D" parent="Mossbrook/Places" groups=["snap_to_ground"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10, 0, -126)
+script = ExtResource("6_place")
+place_id = "forest_edge"
+
+[node name="NpcSpawns" type="Node3D" parent="Mossbrook"]
+
+[node name="Fizzwick" type="Marker3D" parent="Mossbrook/NpcSpawns" groups=["snap_to_ground"]]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 15, 0, 23.5)
+script = ExtResource("7_npc_spawn")
+npc_id = "fizzwick"
+
+[node name="Brannoc" type="Marker3D" parent="Mossbrook/NpcSpawns" groups=["snap_to_ground"]]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 16, 0, -8)
+script = ExtResource("7_npc_spawn")
+npc_id = "brannoc"
+
+[node name="Elowen" type="Marker3D" parent="Mossbrook/NpcSpawns" groups=["snap_to_ground"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -26.5, 0, -62.5)
+script = ExtResource("7_npc_spawn")
+npc_id = "elowen"
+
+[node name="Marta" type="Marker3D" parent="Mossbrook/NpcSpawns" groups=["snap_to_ground"]]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -14.5, 0, 1)
+script = ExtResource("7_npc_spawn")
+npc_id = "marta"
+
+[node name="PlayerSpawn" type="Marker3D" parent="Mossbrook" groups=["snap_to_ground"]]
+unique_name_in_owner = true
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 150)
+
+[node name="Player" parent="." instance=ExtResource("10_player")]
+unique_name_in_owner = true
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.3, 150)
+
+[node name="Npcs" type="Node3D" parent="."]
+script = ExtResource("49_npc_spawner")
+
+[node name="SunCycle" type="Node" parent="." node_paths=PackedStringArray("world_environment")]
+script = ExtResource("50_sun_cycle")
+world_environment = NodePath("../WorldEnvironment")

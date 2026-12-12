@@ -56,7 +56,7 @@ gates a change must pass is listed in [`CLAUDE.md`](CLAUDE.md#gates).
 
 | Path       | Contents                                                                 |
 | ---------- | ------------------------------------------------------------------------ |
-| `scenes/`  | Godot scenes (`.tscn`). `scenes/main.tscn` is the main scene.            |
+| `scenes/`  | Godot scenes (`.tscn`). `scenes/world/village.tscn` is the main scene.   |
 | `scripts/` | GDScript code.                                                           |
 | `assets/`  | Imported art, audio and fonts, with their `.import` sidecar files.        |
 | `data/`    | Authored world content (lore, places, factions, items, NPCs) as data files. |

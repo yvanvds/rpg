@@ -1,0 +1,19 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/kaykit_medieval_hexagon/building_tavern_blue.gltf" id="1_model"]
+[ext_resource type="Script" path="res://scripts/world/terrain/terrain_pad.gd" id="2_pad"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_body"]
+size = Vector3(5.4, 7, 6.0)
+
+[node name="Tavern" type="StaticBody3D"]
+
+[node name="Model" parent="." instance=ExtResource("1_model")]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.04, 3.5, -0.18)
+shape = SubResource("BoxShape3D_body")
+
+[node name="Plot" type="Marker3D" parent="."]
+script = ExtResource("2_pad")
+radius = 6.0

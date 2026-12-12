@@ -1,0 +1,49 @@
+{
+	"id": "fizzwick",
+	"name": "Fizzwick Brassbottom",
+	"race": "gnome",
+	"age": 63,
+	"role": "tinkerer",
+	"faction": "tinkerers_guild",
+	"model": "Rogue",
+	"appearance": "Small and round, with wild white hair, soot-smudged brass goggles pushed up on his forehead, and a leather apron bristling with tiny tools. Smells faintly of oil and burnt toast.",
+	"personality": "Eccentric, quick-talking and proud. Easily distracted by any clever mechanism. Warm underneath and generous with tea, but touchy about credit for his inventions.",
+	"speech_style": "Fast, full of exclamations and half-finished technical tangents. Calls people \"my dear sprocket\" and refers to his patents by number.",
+	"backstory": "Came from Gearhaven twenty years ago as the guild's man in the valley and never left. Feuds by letter with Grindle, a tinkerer in the next village, over who invented the self-winding spoon.",
+	"secrets": [
+		"The self-winding spoon was really invented by his late apprentice, Tibb; he filed the patent in his own name and has felt guilty ever since.",
+		"He buys ember-crystal from Brannoc off the books, which is why some of his inventions explode."
+	],
+	"goals": [
+		"Get his steam-powered weather vane to stop pointing at the tavern.",
+		"Win a guild medal, so Gearhaven finally takes him seriously.",
+		"Build a smokeless boiler, to prove steam and the forest spirits can get along."
+	],
+	"knows": [
+		"Everything about steam, clockwork and patents.",
+		"Brannoc sends Company letters with the morning coach almost every day.",
+		"Elowen's wind chimes went silent the week the survey stakes went up."
+	],
+	"relationships": {
+		"npcs": {
+			"brannoc": "His supplier and drinking companion. Admires the steam bellows; uneasy about the mine, but loves the crystal.",
+			"elowen": "Fond of her and a little afraid of her. Wants her blessing for his smokeless boiler; she thinks him a noisy fool.",
+			"marta": "Owes her a long bar tab and keeps promising to fix her whistling kettle. Her stew is the only thing that stops him working."
+		},
+		"factions": {
+			"tinkerers_guild": "A loyal member who feels forgotten out in the countryside.",
+			"ironvein_company": "Needs their crystal, dislikes their manners."
+		}
+	},
+	"schedule": {
+		"morning": "workshop",
+		"afternoon": "crafting_bench",
+		"evening": "tavern",
+		"night": "workshop"
+	},
+	"inventory": [
+		{"item_id": "brass_cog", "count": 6},
+		{"item_id": "copper_pipe", "count": 2},
+		{"item_id": "ember_shard", "count": 1}
+	]
+}

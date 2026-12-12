@@ -1,0 +1,7 @@
+{
+	"id": "other",
+	"name": "The Test Guild",
+	"summary": "A guild for tests.",
+	"description": "GUILD_DESCRIPTION_MARKER.",
+	"aims": "Pass every test."
+}

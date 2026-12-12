@@ -1,0 +1,132 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/debug/npc_chat_debug.gd" id="1_chat"]
+[ext_resource type="Script" path="res://scripts/debug/spinner.gd" id="2_spin"]
+
+[node name="NpcChatDebug" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_chat")
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.11, 0.1, 0.09, 1)
+
+[node name="Margin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 12
+
+[node name="Layout" type="VBoxContainer" parent="Margin"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="TopBar" type="HBoxContainer" parent="Margin/Layout"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Title" type="Label" parent="Margin/Layout/TopBar"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "CLI bridge debug: NPC chat"
+
+[node name="ThinkingLabel" type="Label" parent="Margin/Layout/TopBar"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+text = "thinking…"
+
+[node name="Spinner" type="Control" parent="Margin/Layout/TopBar"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(32, 32)
+layout_mode = 2
+script = ExtResource("2_spin")
+
+[node name="NpcLabel" type="Label" parent="Margin/Layout/TopBar"]
+layout_mode = 2
+text = "NPC:"
+
+[node name="NpcSelect" type="OptionButton" parent="Margin/Layout/TopBar"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="ProviderLabel" type="Label" parent="Margin/Layout/TopBar"]
+layout_mode = 2
+text = "Provider:"
+
+[node name="ProviderSelect" type="OptionButton" parent="Margin/Layout/TopBar"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Body" type="HSplitContainer" parent="Margin/Layout"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="ConversationLog" type="RichTextLabel" parent="Margin/Layout/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+bbcode_enabled = true
+scroll_following = true
+selection_enabled = true
+
+[node name="SidePanel" type="VBoxContainer" parent="Margin/Layout/Body"]
+custom_minimum_size = Vector2(320, 0)
+layout_mode = 2
+
+[node name="MoodLabel" type="Label" parent="Margin/Layout/Body/SidePanel"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Mood: -"
+
+[node name="AcceptedHeader" type="Label" parent="Margin/Layout/Body/SidePanel"]
+layout_mode = 2
+text = "Accepted actions"
+
+[node name="AcceptedList" type="RichTextLabel" parent="Margin/Layout/Body/SidePanel"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+bbcode_enabled = true
+selection_enabled = true
+
+[node name="RejectedHeader" type="Label" parent="Margin/Layout/Body/SidePanel"]
+layout_mode = 2
+text = "Rejected actions"
+
+[node name="RejectedList" type="RichTextLabel" parent="Margin/Layout/Body/SidePanel"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+bbcode_enabled = true
+selection_enabled = true
+
+[node name="InputRow" type="HBoxContainer" parent="Margin/Layout"]
+layout_mode = 2
+
+[node name="MessageInput" type="LineEdit" parent="Margin/Layout/InputRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "Say something to the NPC and press Enter"
+
+[node name="SendButton" type="Button" parent="Margin/Layout/InputRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Send"

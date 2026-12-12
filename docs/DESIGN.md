@@ -61,6 +61,40 @@ Therefore runtime AI calls must be:
 - **infrequent**;
 - spent mainly on NPCs that are **near or relevant to the player**.
 
+### Implementation
+
+- **Interface**: `AiProvider` (`scripts/ai/ai_provider.gd`).
+  `await provider.request(system_prompt, message, tier, schema, timeout)`
+  returns an `AiResult` (`ok`, `text`, `json`, `error`, `duration_sec`).
+  Failures (CLI errors, non-zero exits, timeouts, schema mismatches) come back
+  as `ok = false` with a readable error, never as a crash. At most 2 requests
+  run at once; the rest are queued. Providers keep running while the scene tree
+  is paused.
+- **`AI` autoload** (`scripts/ai/ai.gd`) holds the active provider. Project
+  settings under `rpg/ai/` pick it (`provider`: `claude_cli` or `fake`), map
+  the tiers to CLI model aliases (`models/fast` = `haiku`, `models/smart` =
+  `sonnet`), and set the concurrency cap and default timeout.
+- Every structured reply is checked against its JSON Schema by the engine
+  (`JsonSchemaLite`), even when the provider enforced it already.
+- `FakeAiProvider` returns canned or scripted replies, for tests and offline
+  play.
+- `ClaudeCliProvider` runs one `claude -p` per request, through
+  `/bin/sh -c 'cd <sandbox> && exec claude ... </dev/null'`, with
+  `--output-format json --model <alias> --system-prompt <text> --tools ""
+  --no-session-persistence --strict-mcp-config --setting-sources ""` (and
+  `--json-schema` when a schema is given). Never `--bare`: it turns off the
+  OAuth login of a Claude subscription. The working dir is
+  `user://ai_sandbox/`.
+- **Isolation findings** (Claude Code 2.1.346):
+  - A `CLAUDE.md` in the working dir or any parent is loaded by default, even
+    with `--system-prompt`. `--setting-sources ""` stops it. A live test
+    (`tests/test_claude_cli_live.gd`) checks this with a canary word.
+  - The user-level `~/.claude/CLAUDE.md` is **not verified** yet (issue #19).
+    It belongs to the `user` setting source, which `--setting-sources ""`
+    excludes.
+  - Without stdin redirected from `/dev/null`, `claude -p` waits 3 s for stdin
+    on every call.
+
 ## AI proposes, engine disposes
 
 This is the core rule of the runtime AI integration.
@@ -70,6 +104,67 @@ This is the core rule of the runtime AI integration.
   actions are things like `give_item`, `offer_quest`, `walk_to` or `refuse`.
 - The engine **validates each action** against the real game rules and the
   current state. Only valid actions are applied; invalid ones are dropped.
+
+### NPC turn protocol
+
+`NpcBrain` (`scripts/npc/`) runs one conversation turn: it builds the NPC's
+prompts (`NpcPromptBuilder`), asks the provider on the **smart** tier, and
+validates the reply. The prompt is built from an NPC id and the
+[world data](#world-data): the lore bible, the NPC's village and its named
+places (the ids `walk_to` targets), its faction, its own sheet, and its
+relationships to the other NPCs and factions, plus the recent conversation
+lines. The sheet's secrets are in the prompt, marked as guarded: the NPC does
+not reveal them readily, but a player who earns its trust or coaxes cleverly
+may draw them out. A system prompt must stay under 8,000 characters
+(`NpcPromptBuilder.CHAR_BUDGET`, about 2,000 tokens); a test holds every
+authored NPC to it.
+
+**Response schema** (passed to the provider as JSON Schema):
+
+```json
+{
+  "speech": "string",
+  "mood": "neutral | happy | annoyed | angry | sad | afraid | curious",
+  "actions": [ { "type": "string", "...params": "..." } ]
+}
+```
+
+All three keys are required. An action's params are sibling keys of its
+`type`. They are deliberately **not** in the schema: each action's validator
+checks its own params, so one bad action is dropped on its own instead of
+failing the whole reply.
+
+**Starting actions** (`NpcActionRegistry`; each type registers a validator and
+an apply function):
+
+| Type          | Params                                          |
+|---------------|-------------------------------------------------|
+| `none`        | none                                            |
+| `refuse`      | `reason` (string)                               |
+| `walk_to`     | `target` (a named place id)                     |
+| `give_item`   | `item_id` (string), `count` (whole number ≥ 1, default 1) |
+| `offer_quest` | `quest_id` and/or `description` (string)        |
+
+Validation first checks the params' shape, then asks `NpcWorldHooks` whether
+the world allows it (does this place exist, does the NPC own this item). In
+the village, `VillageWorldHooks` (from the village's `NpcSpawner`) answers
+`walk_to`: the target must be a place the map has a marker for, and an
+accepted `walk_to` becomes a goal on the NPC's body (see
+[NPCs in the village](#npcs-in-the-village)). The systems behind `give_item`
+and `offer_quest` do not exist yet, so those are answered "not supported yet"
+and dropped, as is `walk_to` where there is no map (the plain
+`NpcWorldHooks`, which the debug chat uses). Unknown action types are dropped
+too. Every dropped action is logged with its reason and never applied.
+
+A turn's result is the speech, the mood, the accepted actions and the rejected
+actions with their reasons. A provider error, a timeout, a malformed or
+off-schema reply, or a blank `speech` never crashes: the turn falls back to a
+narration line such as "Fizzwick seems lost in thought."
+
+The debug scene `scenes/debug/npc_chat_debug.tscn` is the CLI bridge proof
+(see [First milestone](#first-milestone)): free-text chat with any NPC from
+the world data, picked in a dropdown, switchable between the fake and the
+Claude CLI provider, with a spinner that keeps turning while a request runs.
 
 ## Real-time world, slow brain
 
@@ -81,6 +176,51 @@ This is the core rule of the runtime AI integration.
   - periodically, roughly once per in-game day.
 - During a conversation the world may **slow down or pause** around the player
   to hide latency. Dialogue text may **stream**.
+
+### NPCs in the village
+
+- **Game clock**: the `GameClock` autoload (`scripts/world/game_clock.gd`)
+  keeps the in-game time of day and emits `hour_changed`,
+  `time_of_day_changed` and `day_changed`. One in-game day takes 24 real
+  minutes by default (`rpg/clock/real_minutes_per_day`); the game starts at
+  08:00 (`rpg/clock/start_hour`). Both can be set on the command line, after
+  `--`: `godot -- --day-minutes=2 --hour=17.5`. The clock follows
+  `Engine.time_scale`.
+- **Times of day** (`TimeOfDay`): morning 06:00–12:00, afternoon 12:00–18:00,
+  evening 18:00–22:00 and night 22:00–06:00, over midnight. An NPC's
+  schedule names a place for each.
+- **Sun**: `SunCycle` in the village turns the sun with the clock: it rises in
+  the east at 06:00, stands highest in the south at 13:00 and sets in the west
+  at 20:00. At night a dim, cool moonlight takes over and the sky, fog and
+  ambient light dim.
+- **Bodies**: the village's `NpcSpawner` puts one `Npc`
+  (`scenes/npc/npc.tscn`, a `CharacterBody3D`) at each NPC's spawn, with the
+  KayKit model its sheet names, so each NPC looks different. The models'
+  weapons and shields are hidden: villagers go unarmed, which also tells
+  Marta from the player (both Knights). The NPC bodies are outside the map's
+  areas, so they are not baked into the navigation mesh.
+- **Schedules**: an NPC walks (2 m/s) along a navigation path to the place
+  its schedule names for the time of day, then stands about there: it waits
+  4–10 s, then wanders (1 m/s) to another spot within 2 m of the marker.
+  Nothing moves until the navigation mesh is baked. NPCs avoid each other
+  with their `NavigationAgent3D`'s avoidance, and the player through a
+  `NavigationObstacle3D` on the player; an NPC that makes no headway for a
+  few seconds gives up where it is.
+- **Goals**: `Npc.set_goal({"type": "walk_to", "place": "<place id>"})`
+  overrides the schedule until the NPC gets there; it then stays at that
+  place until the time of day changes, when the schedule leads again. An
+  unknown place is refused with a reason. This is what the `walk_to` action
+  applies.
+- **Talking**: each NPC has an `Interactable` with the prompt "Talk to
+  <name>". For now, using it only stops the NPC and turns it to face the
+  player, until the player walks more than 4 m away; the conversation comes
+  later.
+- **Near the player**: a name label shows over an NPC's head within 10 m of
+  the player. `Npc.distance_to_player()` and
+  `NpcSpawner.npcs_near_player(radius)` are cheap, for picking the NPCs that
+  get LLM time.
+
+![Talking to Marta at the well, the tavern in the evening and the smithy at night](images/village_npcs.jpg)
 
 ## Conversation
 
@@ -130,7 +270,27 @@ Crafting is **AI-judged**.
 
 ## Camera and controls
 
-- **Third-person, over the shoulder.**
+- **Third-person, over the shoulder.** The camera sits on a `SpringArm3D`
+  behind and slightly right of the player's head, so walls pull it in instead
+  of being clipped; when it is pulled into the character, the character hides.
+  Mouse look with a captured cursor, pitch clamped, scroll wheel zoom within
+  limits.
+- **Movement is relative to the camera.** The character turns to face where it
+  walks, and plays idle, walk or run by speed. Sprint, jump and gravity; steps
+  up to about 35 cm are walked up without jumping, and ramps up to 45°.
+- **Default keys:** WASD or arrows to move, Shift to sprint, Space to jump, E to
+  interact, Esc to release the cursor and a click to capture it again. Every
+  input is an action in the project's Input Map; nothing hard-codes a key. The
+  movement keys are bound by physical position, so AZERTY gets ZQSD.
+- **Interaction:** anything usable (NPCs, crafting benches, doors) carries an
+  `Interactable` node. The player is offered the nearest one in front of them
+  within 2 m, shown as "[E] Use workbench", and the interact action uses it.
+  What it did can be shown as a short message at the top of the screen
+  (`Player.show_message`).
+- The controller is `scenes/player/player.tscn`; `scenes/debug/player_test.tscn`
+  is a test ground with a ramp, steps, a wall and a test workbench.
+
+![Player test scene: walking, climbing steps, camera against the wall, workbench prompt](images/player_test.jpg)
 
 ## Art direction
 
@@ -146,11 +306,135 @@ Crafting is **AI-judged**.
 - **Blender**, scripted and run headless via Python, may be used to recolour
   assets, kitbash (e.g. add steampunk parts to fantasy buildings), or model
   simple props.
+- **Starter set**: KayKit Adventurers (characters), KayKit Medieval Hexagon
+  (buildings, fences, props, trees, rocks) and Kenney Survival Kit (workbench,
+  anvil, tools, grass), under `assets/<pack>/` and listed in
+  [`CREDITS.md`](../CREDITS.md). Player and NPCs share the KayKit rig: one
+  skeleton with separate head, body, arm and leg meshes, which leaves room for
+  races as proportions plus swappable heads. Game code names animations
+  through `CharacterAnimations` (`scripts/characters/`), never by clip name.
+- **Scale**: 1 unit = 1 m. Characters are used as imported (about 2.3 m to the
+  top of the oversized head). Packs are brought to that scale in their
+  `.import` files (`nodes/root_scale`): KayKit Medieval Hexagon ×5, Kenney ×4,
+  so scenes place models at scale 1.
+
+### Palette and lighting
+
+The shared look lives in
+[`scenes/env/world_environment.tscn`](../scenes/env/world_environment.tscn);
+every outdoor scene instances it rather than setting up its own light.
+
+- **Sky**: procedural, mid blue at the top fading to a pale blue-grey horizon.
+  Ambient light comes mostly from the sky, so shadows read cool.
+- **Sun**: one warm (slightly yellow) directional light, about 50° up, with
+  soft shadows, shining from +X/+Z towards -X/-Z.
+- **Grading**: filmic tonemapping, contrast up 5%, saturation down 5%, and
+  light blue-grey distance fog. This mutes the packs' different base colours
+  towards one another.
+- **Palette**: wood browns, stone greys, blue roofs, and teal-leaning greens
+  for foliage (both KayKit and Kenney greens lean teal; Kenney's are lighter).
+  If a pack clashes, recolour its palette texture rather than adding
+  per-scene lighting tweaks.
+- No toon or outline shader for now.
+
+[`scenes/debug/asset_showcase.tscn`](../scenes/debug/asset_showcase.tscn) lays
+out every imported model under this environment:
+
+![Asset showcase](images/asset_showcase.jpg)
 
 ## World
 
 - **One hand-authored map**, authored by Claude, **grown incrementally** over the
   course of the project.
+
+### World data
+
+The authoring AI writes the world as **JSON under `data/`** (not Godot `.tres`
+resources: JSON is easy to write, diff and review, and matches the save
+format). The `WorldData` autoload (`scripts/world/world_data.gd`) loads it at
+startup and validates it: required fields and their types, unique ids (an
+NPC's or faction's id matches its file name), and references that resolve
+(factions, relationships, schedule places, models). Each problem is reported
+as one line naming the file.
+
+- `data/lore/world.json`: the **lore bible**: `name`, `premise`, `balance`,
+  `history`, `magic_and_technology`, `tone`. It goes into every NPC prompt, so
+  it stays under 400 words.
+- `data/factions/<id>.json`: `id`, `name`, `summary` (one line), `description`,
+  `aims`.
+- `data/places/<village id>.json`: a village (`id`, `name`, `description`) and
+  its named `places`, each with a stable `id`, `name` and `description`. Place
+  ids are what `walk_to` targets and what the map places markers for.
+- `data/npcs/<id>.json`: `id`, `name`, `race` (a plain string: the race list is
+  an [open question](#open-questions)), `age`, `role`, `faction` (an id, or
+  `""` for none), `appearance`, `personality`, `speech_style`, `backstory`,
+  `secrets`, `goals` and `knows` (lists of strings), `relationships`
+  (`{"npcs": {id: attitude}, "factions": {id: attitude}}`), `schedule` (a place
+  id for each of `morning`, `afternoon`, `evening`, `night`), `inventory`
+  (`[{"item_id", "count"}]`), and optionally `model` (a KayKit Adventurers
+  stand-in body: `Knight`, `Mage`, `Rogue` or `Barbarian`) and `quest_giver`
+  with a `quest_seed` idea.
+
+The first village is **Mossbrook**, in the realm of **Aerendel**, with four
+NPCs pulling in different directions over a vote on a crystal mine at the
+forest edge. [`WORLD.md`](WORLD.md) is the readable overview.
+
+### The map
+
+The village map is [`scenes/world/village.tscn`](../scenes/world/village.tscn),
+the game's main scene. Its layout follows [`WORLD.md`](WORLD.md#the-map).
+
+![Mossbrook from above](images/village_top_down.jpg)
+
+- **Size**: the walkable area is about 275 × 340 m, about two minutes' walk
+  (3 m/s) from the entrance in the south to the forest edge in the north.
+- **Structure**: the root (`Village`, `scripts/world/village.gd`) holds the
+  shared environment, the player and the map's **areas**. An area is a
+  `NavigationRegion3D` holding everything it is made of: its terrain, roads,
+  buildings, props, dressing, place markers and NPC spawns. There is one area,
+  `Mossbrook`; more areas are added as sibling regions (or scenes instanced as
+  siblings), and the place and spawn lookups search them all.
+- **Ground**: a `Terrain` (`scripts/world/terrain/`) is a flat-shaded,
+  vertex-coloured grid of 2 m cells with gentle noise. It conforms to the
+  features authored in its area: `TerrainPad`s level and paint a patch
+  (building plots, the cobbled square, the garden, fields, a pass through the
+  hills), `TerrainPath`s paint roads, and a `TerrainRiver` carves its bed and
+  shows its water. Each building scene under `scenes/world/props/` carries its
+  own pad, so a moved building takes its level plot with it. Nodes in the
+  `snap_to_ground` group (markers, spawns, props) are put on the ground when
+  the terrain is built, so authoring them needs only x and z. The ground and
+  its collision are built at load (with the dressing, under a second), not
+  stored.
+- **Dressing**: `Scatter` (`scripts/world/scatter.gd`) places grass, rocks
+  and trees over an area, keeping off roads, pads and river banks, with a fixed
+  seed so the layout never changes by itself. Copies are drawn with
+  `MultiMeshInstance3D`s in 64 m tiles; trees and rocks get a cylinder collider
+  each.
+- **Boundaries** are natural, not invisible walls: outside the walkable area
+  the ground climbs steeper than 45°, with the Elderwood on the hills to the
+  north and woods all round; the river runs along the east side; a rockslide
+  closes the south road's pass, and a fallen tree lies across the path into the
+  Elderwood. Both are where later areas can connect.
+- **Places**: one `Place` marker (`scripts/world/place.gd`) per place id in
+  `data/places/`, standing where an NPC would stand (in front of a door,
+  beside the well). `Village.get_place_position(id)` looks one up. Each NPC
+  has an `NpcSpawn` by the place its schedule starts the day at, and the
+  player starts at `PlayerSpawn`, at the village entrance, facing north.
+- **Crafting bench**: the `crafting_bench` place has the Kenney workbench
+  (`scenes/world/crafting_bench.tscn`), an `Interactable` that for now only
+  says "The bench is not ready yet."
+- **Navigation**: each area's navigation mesh is baked from its static
+  colliders when the map loads, on a worker thread (about 1.5 s), so it never
+  goes stale; `Village.navigation_ready` says when paths can be found. Agents
+  are 0.5 m in radius and 2 m tall, climb 25 cm and slopes up to 45°.
+- **Cost**: at 1920 × 1080 with V-Sync off and no frame cap, a frame takes
+  1.5 to 1.9 ms (about 520 to 660 fps; under 1 ms of it on the GPU) on an RTX
+  5070 Laptop GPU, against 16.7 ms at the 60 fps cap. Draw calls stay under
+  500.
+
+![The village square](images/village_square.jpg)
+![The crafting bench's placeholder message](images/village_bench.jpg)
+![The forest edge](images/village_forest_edge.jpg)
 
 ## First milestone
 

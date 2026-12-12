@@ -1,0 +1,47 @@
+{
+	"id": "mossbrook",
+	"name": "Mossbrook",
+	"description": "A small farming village on a slow river at the edge of the Elderwood: timber houses with blue slate roofs, a cobbled square with an old well, a smithy whose new chimney smokes all day, and a crooked workshop that sometimes whistles. The village council meets in the tavern and must soon vote on whether to allow a crystal mine at the forest edge.",
+	"places": [
+		{
+			"id": "square",
+			"name": "the village square",
+			"description": "The cobbled heart of Mossbrook, with a notice board covered in council notices and lost-goat posters."
+		},
+		{
+			"id": "well",
+			"name": "the old well",
+			"description": "A mossy stone well in the square, said to have been blessed by a water spirit that has long gone quiet."
+		},
+		{
+			"id": "tavern",
+			"name": "The Tipsy Kettle",
+			"description": "Marta's tavern and inn: warm, loud, and smelling of stew. The council meets in its back room."
+		},
+		{
+			"id": "smithy",
+			"name": "Brannoc's smithy",
+			"description": "A stone smithy with a new brass-banded chimney and a steam-driven bellows."
+		},
+		{
+			"id": "workshop",
+			"name": "Fizzwick's workshop",
+			"description": "A crooked, cluttered workshop full of gears, pipes and half-finished inventions, with a steam-powered weather vane on the roof."
+		},
+		{
+			"id": "crafting_bench",
+			"name": "the crafting bench",
+			"description": "A sturdy shared workbench under an awning beside the workshop, free for anyone who wants to make something."
+		},
+		{
+			"id": "herb_garden",
+			"name": "Elowen's herb garden",
+			"description": "A walled garden and cottage by the forest path, full of herbs and wind chimes that have gone strangely silent."
+		},
+		{
+			"id": "forest_edge",
+			"name": "the forest edge",
+			"description": "Where the fields meet the Elderwood: old standing stones, glowcap mushrooms in their shade, and fresh survey stakes from the Ironvein Company. The path beyond leads to the old grove."
+		}
+	]
+}

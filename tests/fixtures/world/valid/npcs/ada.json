@@ -1,0 +1,45 @@
+{
+	"id": "ada",
+	"name": "Ada",
+	"race": "gnome",
+	"age": 40,
+	"role": "miller",
+	"faction": "guild",
+	"appearance": "Small.",
+	"personality": "ADA_PERSONALITY",
+	"speech_style": "Quick.",
+	"backstory": "Born here.",
+	"secrets": [
+		"ADA_SECRET"
+	],
+	"goals": [
+		"ADA_GOAL"
+	],
+	"knows": [
+		"The mill wheel squeaks."
+	],
+	"relationships": {
+		"npcs": {
+			"bo": "BO_ATTITUDE: her cousin."
+		},
+		"factions": {
+			"guild": "Loyal.",
+			"order": "ORDER_ATTITUDE."
+		}
+	},
+	"schedule": {
+		"morning": "mill",
+		"afternoon": "mill",
+		"evening": "inn",
+		"night": "inn"
+	},
+	"inventory": [
+		{
+			"item_id": "flour",
+			"count": 2
+		}
+	],
+	"model": "Mage",
+	"quest_giver": true,
+	"quest_seed": "ADA_QUEST_SEED"
+}

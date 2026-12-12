@@ -1,0 +1,64 @@
+extends GutTest
+## Which interactable the player is offered: the nearest enabled one within
+## reach and in front of them.
+
+const RANGE := 2.0
+const ANGLE := deg_to_rad(70.0)
+
+
+func _make(position: Vector3, prompt := "Use") -> Interactable:
+	var interactable := Interactable.new()
+	interactable.prompt_text = prompt
+	add_child_autofree(interactable)
+	interactable.global_position = position
+	return interactable
+
+
+func test_joins_the_interactable_group() -> void:
+	var interactable := _make(Vector3.ZERO)
+	assert_true(interactable.is_in_group(Interactable.GROUP))
+
+
+func test_prompt_text_and_signal() -> void:
+	var interactable := _make(Vector3.ZERO, "Use workbench")
+	assert_eq(interactable.get_prompt_text(), "Use workbench")
+	watch_signals(interactable)
+	var player := Node.new()
+	autofree(player)
+	interactable.interact(player)
+	assert_signal_emitted_with_parameters(interactable, "interacted", [player])
+
+
+func test_picks_the_nearest_in_front() -> void:
+	var far := _make(Vector3(0, 0, -1.8))
+	var near := _make(Vector3(0.3, 0, -1.0))
+	assert_eq(Interactable.pick(Vector3.ZERO, Vector3.FORWARD, [far, near], RANGE, ANGLE), near)
+
+
+func test_ignores_out_of_range() -> void:
+	var far := _make(Vector3(0, 0, -2.5))
+	assert_null(Interactable.pick(Vector3.ZERO, Vector3.FORWARD, [far], RANGE, ANGLE))
+
+
+func test_range_is_horizontal() -> void:
+	var above := _make(Vector3(0, 3, -1))
+	assert_eq(Interactable.pick(Vector3.ZERO, Vector3.FORWARD, [above], RANGE, ANGLE), above)
+
+
+func test_ignores_what_is_behind() -> void:
+	var behind := _make(Vector3(0, 0, 1))
+	var beside := _make(Vector3(1.5, 0, 0.2))
+	assert_null(Interactable.pick(Vector3.ZERO, Vector3.FORWARD, [behind, beside], RANGE, ANGLE))
+	assert_eq(Interactable.pick(Vector3.ZERO, Vector3.BACK, [behind, beside], RANGE, ANGLE), behind)
+
+
+func test_ignores_disabled_ones() -> void:
+	var interactable := _make(Vector3(0, 0, -1))
+	interactable.enabled = false
+	assert_null(Interactable.pick(Vector3.ZERO, Vector3.FORWARD, [interactable], RANGE, ANGLE))
+
+
+func test_ignores_other_nodes() -> void:
+	var node := Node3D.new()
+	add_child_autofree(node)
+	assert_null(Interactable.pick(Vector3.ZERO, Vector3.FORWARD, [node], RANGE, ANGLE))

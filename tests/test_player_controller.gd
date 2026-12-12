@@ -1,0 +1,225 @@
+extends GutTest
+## End-to-end tests of the player in scenes/debug/player_test.tscn, with
+## physics stepping: input from the Input Map moves, sprints and jumps the
+## player, steps and the ramp are climbed, the wall pulls the camera in, and the
+## workbench is offered and used through the interact action.
+
+const SCENE := preload("res://scenes/debug/player_test.tscn")
+const MOVE_ACTIONS: Array[StringName] = [&"move_forward", &"move_back", &"move_left",
+		&"move_right", &"sprint"]
+
+var _scene: Node3D
+var _player: Player
+var _bench: Interactable
+
+
+func before_each() -> void:
+	_scene = SCENE.instantiate()
+	_player = _scene.get_node("%Player")
+	_player.capture_mouse = false
+	_bench = _scene.get_node("%Interactable")
+	add_child_autofree(_scene)
+	await wait_physics_frames(5)
+
+
+func after_each() -> void:
+	for action in MOVE_ACTIONS:
+		Input.action_release(action)
+
+
+func _send_action(action: StringName) -> void:
+	var event := InputEventAction.new()
+	event.action = action
+	event.pressed = true
+	Input.parse_input_event(event)
+	await wait_process_frames(2)
+	event = InputEventAction.new()
+	event.action = action
+	event.pressed = false
+	Input.parse_input_event(event)
+	await wait_process_frames(1)
+
+
+func _teleport(position: Vector3, facing := Vector3.FORWARD) -> void:
+	_player.global_position = position
+	_player.velocity = Vector3.ZERO
+	_player.face(facing)
+	await wait_physics_frames(5)
+
+
+func test_player_starts_on_the_floor_idle() -> void:
+	assert_true(_player.is_on_floor())
+	assert_almost_eq(_player.global_position.y, 0.0, 0.05)
+	assert_eq(_player.current_animation, &"idle")
+	assert_true(_player.get_facing().is_equal_approx(Vector3.FORWARD), "faces away from the camera")
+
+
+func test_forward_input_moves_forward_and_walks() -> void:
+	var start := _player.global_position
+	Input.action_press(&"move_forward")
+	await wait_physics_frames(60)
+	var moved := _player.global_position - start
+	assert_lt(moved.z, -2.0, "moved forward (-Z) about walk speed for a second")
+	assert_almost_eq(moved.x, 0.0, 0.05, "did not drift sideways")
+	assert_eq(_player.current_animation, &"walk")
+	assert_almost_eq(_player.get_facing().dot(Vector3.FORWARD), 1.0, 0.01, "faces forward")
+
+
+func test_movement_follows_the_camera_yaw() -> void:
+	_player.rotate_camera(Vector2(-PI / 2 / _player.mouse_sensitivity, 0))
+	assert_almost_eq(_player.camera_yaw, PI / 2, 0.001)
+	var start := _player.global_position
+	Input.action_press(&"move_forward")
+	await wait_physics_frames(40)
+	var moved := _player.global_position - start
+	assert_lt(moved.x, -1.0, "camera turned left: forward is -X")
+	assert_almost_eq(moved.z, 0.0, 0.05)
+	assert_gt(_player.get_facing().dot(Vector3.LEFT), 0.95, "the model turned to face -X")
+
+
+func test_sprint_is_faster_and_runs() -> void:
+	Input.action_press(&"move_forward")
+	Input.action_press(&"sprint")
+	var start := _player.global_position
+	await wait_physics_frames(60)
+	assert_lt(_player.global_position.z - start.z, -5.0, "sprinted about sprint speed for a second")
+	assert_eq(_player.current_animation, &"run")
+
+
+func test_releasing_input_stops_and_idles() -> void:
+	Input.action_press(&"move_forward")
+	await wait_physics_frames(30)
+	Input.action_release(&"move_forward")
+	await wait_physics_frames(20)
+	assert_almost_eq(Vector2(_player.velocity.x, _player.velocity.z).length(), 0.0, 0.01)
+	assert_eq(_player.current_animation, &"idle")
+
+
+func test_jump_leaves_and_returns_to_the_floor() -> void:
+	await _send_action(&"jump")
+	await wait_physics_frames(10)
+	assert_false(_player.is_on_floor(), "in the air after jumping")
+	assert_gt(_player.global_position.y, 0.5, "rose")
+	await wait_physics_frames(90)
+	assert_true(_player.is_on_floor(), "landed")
+	assert_almost_eq(_player.global_position.y, 0.0, 0.05, "back on the ground")
+
+
+func test_walks_up_the_steps() -> void:
+	await _teleport(Vector3(6, 0, 0))
+	Input.action_press(&"move_forward")
+	await wait_physics_frames(100)
+	assert_almost_eq(_player.global_position.y, 1.0, 0.05, "on the platform at the top of the steps")
+	assert_lt(_player.global_position.z, -3.0)
+	assert_true(_player.is_on_floor())
+
+
+func test_walks_up_the_ramp() -> void:
+	await _teleport(Vector3(-6, 0, 1))
+	Input.action_press(&"move_forward")
+	await wait_physics_frames(180)
+	assert_almost_eq(_player.global_position.y, 2.736, 0.05, "on the platform at the top of the ramp")
+	assert_true(_player.is_on_floor())
+
+
+func test_the_wall_stops_the_player() -> void:
+	await _teleport(Vector3(0, 0, 4), Vector3.BACK)
+	Input.action_press(&"move_back")
+	await wait_physics_frames(60)
+	assert_lt(_player.global_position.z, 5.75 - 0.39, "did not walk into the wall")
+
+
+func test_the_wall_pulls_the_camera_in() -> void:
+	var camera: Camera3D = _scene.get_node("%Player/%Camera3D")
+	assert_gt(camera.global_position.z, 3.0, "camera starts behind the player")
+	await _teleport(Vector3(0, 0, 4.5))
+	await wait_physics_frames(5)
+	var arm: SpringArm3D = _scene.get_node("%Player/%SpringArm3D")
+	assert_lt(arm.get_hit_length(), arm.spring_length, "the arm is shortened")
+	assert_lt(camera.global_position.z, 5.75, "the camera stays in front of the wall")
+	assert_true(_scene.get_node("%Player/%Visual").visible, "the model shows while the camera is clear of it")
+	await _teleport(Vector3(0, 0, 5.3))
+	assert_lt(camera.global_position.z, 5.75, "backed against the wall, the camera stays in front of it")
+	assert_false(_scene.get_node("%Player/%Visual").visible, "the model hides when the camera is inside it")
+	await _teleport(Vector3.ZERO)
+	assert_almost_eq(arm.get_hit_length(), arm.spring_length, 0.001, "the arm extends again")
+	assert_true(_scene.get_node("%Player/%Visual").visible, "the model shows again")
+
+
+func test_camera_pitch_is_clamped() -> void:
+	_player.rotate_camera(Vector2(0, 100000))
+	assert_almost_eq(_player.camera_pitch, deg_to_rad(_player.min_pitch_deg), 0.0001)
+	_player.rotate_camera(Vector2(0, -100000))
+	assert_almost_eq(_player.camera_pitch, deg_to_rad(_player.max_pitch_deg), 0.0001)
+
+
+func test_scroll_zoom_stays_within_limits() -> void:
+	var start := _player.get_zoom()
+	await _send_action(&"camera_zoom_in")
+	assert_almost_eq(_player.get_zoom(), start - _player.zoom_step, 0.001, "zoom in action")
+	await _send_action(&"camera_zoom_out")
+	assert_almost_eq(_player.get_zoom(), start, 0.001, "zoom out action")
+	for i in 40:
+		_player.zoom(-_player.zoom_step)
+	assert_almost_eq(_player.get_zoom(), _player.min_zoom, 0.001)
+	for i in 40:
+		_player.zoom(_player.zoom_step)
+	assert_almost_eq(_player.get_zoom(), _player.max_zoom, 0.001)
+
+
+func test_nothing_is_offered_far_from_the_bench() -> void:
+	assert_null(_player.current_interactable)
+	var prompt: Label = _scene.get_node("%Player/%InteractPrompt")
+	assert_false(prompt.visible)
+
+
+func test_near_the_bench_it_is_offered_and_interact_uses_it() -> void:
+	var prompt: Label = _scene.get_node("%Player/%InteractPrompt")
+	await _teleport(_bench.global_position + Vector3(0, 0, 1.0), Vector3.FORWARD)
+	assert_eq(_player.current_interactable, _bench)
+	assert_eq(_bench.get_prompt_text(), "Use workbench")
+	assert_true(prompt.visible, "the prompt shows")
+	assert_eq(prompt.text, "[%s] Use workbench" % Player.action_key_label(&"interact"))
+	assert_eq(Player.action_key_label(&"interact"), "E")
+
+	await _send_action(&"interact")
+	assert_eq(_bench.interact_count, 1, "interact used the bench once")
+	assert_eq(_bench.last_player, _player)
+
+
+func test_bench_behind_the_player_is_not_offered() -> void:
+	await _teleport(_bench.global_position + Vector3(0, 0, 1.0), Vector3.BACK)
+	assert_null(_player.current_interactable)
+	await _send_action(&"interact")
+	assert_eq(_bench.interact_count, 0)
+
+
+func test_walking_away_clears_the_prompt() -> void:
+	var prompt: Label = _scene.get_node("%Player/%InteractPrompt")
+	await _teleport(_bench.global_position + Vector3(0, 0, 1.0), Vector3.FORWARD)
+	assert_eq(_player.current_interactable, _bench)
+	await _teleport(Vector3.ZERO)
+	assert_null(_player.current_interactable)
+	assert_false(prompt.visible)
+
+
+func test_a_message_shows_for_a_while_then_goes() -> void:
+	var label: Label = _scene.get_node("%Player/%Message")
+	assert_eq(_player.get_message(), "", "no message at first")
+	_player.show_message("Hello", 0.5)
+	assert_eq(_player.get_message(), "Hello")
+	assert_true(label.visible, "the message shows")
+	await wait_physics_frames(15)
+	assert_eq(_player.get_message(), "Hello", "still up before its time")
+	await wait_physics_frames(30)
+	assert_eq(_player.get_message(), "", "gone after its time")
+	assert_false(label.visible)
+
+
+func test_look_toward_turns_the_model_and_the_camera() -> void:
+	_player.look_toward(Vector3.RIGHT)
+	assert_gt(_player.get_facing().dot(Vector3.RIGHT), 0.99, "the model faces +X")
+	var camera: Camera3D = _scene.get_node("%Player/%Camera3D")
+	var view := -camera.global_basis.z
+	view.y = 0.0
+	assert_gt(view.normalized().dot(Vector3.RIGHT), 0.99, "the camera looks the same way")

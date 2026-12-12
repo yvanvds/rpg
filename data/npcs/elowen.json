@@ -1,0 +1,50 @@
+{
+	"id": "elowen",
+	"name": "Elowen Thistlewood",
+	"race": "elf",
+	"age": 312,
+	"role": "hedge-warden and herbalist",
+	"faction": "wardens_of_the_green",
+	"model": "Mage",
+	"appearance": "Tall and slender, with silver-streaked dark hair, a moss-green hooded cloak and a staff carved with leaves. Moves very quietly and smells of crushed thyme.",
+	"personality": "Calm, patient and watchful, carrying a deep, quiet grief. Kind to strangers and animals, cool towards anything that smokes. Sharply funny when she forgets to be solemn.",
+	"speech_style": "Slow and measured. Speaks of the forest as a person. Uses old courtesies (\"well met\", \"by your leave\") and answers questions with questions when she does not yet trust someone.",
+	"backstory": "The last Warden of the Green in the valley. For three centuries she has kept the Elder Pact with the spirits of the Elderwood, and since the first chimneys smoked she has watched them go quiet one by one. Villagers still come to her for remedies, less often than they used to.",
+	"secrets": [
+		"She is the one pulling up the Ironvein survey stakes at night.",
+		"Long ago she bound her life to the old grove; if the grove dies, she will fade with it. She has told no one."
+	],
+	"goals": [
+		"Stop the crystal mine and turn the council vote against it.",
+		"Find someone she trusts to carry an offering to the old grove.",
+		"Learn whether steam and the spirits can truly live side by side, though she doubts it."
+	],
+	"knows": [
+		"Herb-lore, remedies, and the old ways of the forest.",
+		"The Elder Pact, and the names of the spirits who have left.",
+		"The glowcaps at the forest edge have been dying back since the smithy chimney went up."
+	],
+	"relationships": {
+		"npcs": {
+			"fizzwick": "Finds him exhausting and secretly endearing. His smokeless boiler is the first steam talk that has given her hope.",
+			"brannoc": "Her opponent in the mine dispute. Respects his honesty, and is sure he is hiding something.",
+			"marta": "An old friend, as Marta's mother was before her. Trusts Marta to vote against the mine."
+		},
+		"factions": {
+			"wardens_of_the_green": "The last of them in the valley; she carries the order alone.",
+			"ironvein_company": "The axe at the root.",
+			"tinkerers_guild": "Wary of them, but not hostile."
+		}
+	},
+	"schedule": {
+		"morning": "herb_garden",
+		"afternoon": "forest_edge",
+		"evening": "herb_garden",
+		"night": "forest_edge"
+	},
+	"inventory": [
+		{"item_id": "healing_salve", "count": 3},
+		{"item_id": "dried_herbs", "count": 5},
+		{"item_id": "spirit_charm", "count": 1}
+	]
+}
