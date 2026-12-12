@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+env:
+  # The Godot version CI runs, as a godotengine/godot release tag without the
+  # "-stable" suffix. This is the one place it is pinned: keep it in step with
+  # docs/DESIGN.md "Tech choices" and project.godot config/features.
+  GODOT_VERSION: "4.8"
+  # CI has no `claude` CLI; tests that need it skip themselves (see CLAUDE.md).
+  RPG_SKIP_LLM_TESTS: "1"
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  gates:
+    name: Import and GUT tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Cache Godot
+        id: cache-godot
+        uses: actions/cache@v6
+        with:
+          path: ~/godot
+          key: godot-${{ env.GODOT_VERSION }}-stable-linux-x86_64
+
+      - name: Download Godot
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          name="Godot_v${GODOT_VERSION}-stable_linux.x86_64"
+          mkdir -p ~/godot
+          cd ~/godot
+          curl -fsSL -o "$name.zip" "$base/$name.zip"
+          curl -fsSL -o SHA512-SUMS.txt "$base/SHA512-SUMS.txt"
+          grep " $name.zip\$" SHA512-SUMS.txt | sha512sum -c -
+          unzip -q "$name.zip"
+          mv "$name" godot
+          rm "$name.zip" SHA512-SUMS.txt
+
+      - name: Put Godot on PATH
+        run: |
+          echo "$HOME/godot" >> "$GITHUB_PATH"
+
+      - name: Godot version
+        run: godot --version
+
+      # The gate commands below match CLAUDE.md "## Workflow" > Gates.
+      - name: "Gate 1: import and script check"
+        run: |
+          godot --headless --import && find . -name "*.gd" -not -path "./addons/*" -not -path "./.godot/*" -print0 | xargs -0 -n1 godot --headless --check-only -s
+
+      - name: "Gate 2: unit tests (GUT)"
+        run: |
+          report="$RUNNER_TEMP/gut.xml"
+          godot --headless -s addons/gut/gut_cmdln.gd -gdir=res://tests -ginclude_subdirs -gexit -gjunit_xml_file="$report"
+          # GUT exits 0 when it runs no tests at all (e.g. a missing import
+          # cache), so a zero-test run must fail here.
+          tests=$(grep -oP '<testsuites [^>]*\btests="\K[0-9]+' "$report" || echo 0)
+          echo "GUT ran $tests test(s)."
+          if [ "$tests" -eq 0 ]; then
+            echo "::error::GUT ran no tests."
+            exit 1
+          fi

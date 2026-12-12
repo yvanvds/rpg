@@ -49,9 +49,26 @@ Godot 4.8 binary on `PATH`. All commands are headless and need no display.
    ```
 
    Run gate 1 first: on a fresh clone with no `.godot/` cache, GUT quits with
-   exit code 0 without running any tests.
+   exit code 0 without running any tests. GUT also skips, with only a warning,
+   a test script that fails to parse; gate 1 is what catches that.
 
-There is no formatter or linter gate yet, and no CI.
+There is no formatter or linter gate yet.
+
+### CI
+
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs both gates on every
+pull request and on every push to `main`, on `ubuntu-latest`. It also fails
+when GUT ran zero tests. The Godot version CI uses is pinned in that file's
+`GODOT_VERSION`; when the project moves to a new Godot version, change it there
+and in [`docs/DESIGN.md`](docs/DESIGN.md#tech-choices) together.
+
+### Tests that need the runtime AI
+
+Tests that call the real `claude` CLI cannot run in CI. Such a test script
+extends `LlmTest` ([`tests/llm_test.gd`](tests/llm_test.gd)) instead of
+`GutTest`, which skips the whole script when `claude` is not on `PATH`, or when
+`RPG_SKIP_LLM_TESTS` is set to anything other than empty or `0`. CI sets
+`RPG_SKIP_LLM_TESTS=1`; set it locally to skip them too.
 
 ## Language and engine
 
