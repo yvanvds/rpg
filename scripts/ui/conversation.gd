@@ -25,8 +25,11 @@ extends CanvasLayer
 ## The NPC then goes back to its schedule.
 ##
 ## The brain lives as long as one conversation: within it the NPC sees the
-## last exchanges (NpcBrain.history); nothing is remembered across
-## conversations yet.
+## last exchanges (NpcBrain.history). Across conversations it remembers the
+## player through its NpcMemory (Npc.memory): every exchange is added to it,
+## and the remember action and the reply's attitude_delta change it. When a
+## conversation closes and the memory has grown past its threshold, it is
+## compacted in the background (a fast-tier call), never while talking.
 
 ## Emitted when a conversation with [param npc] starts.
 signal opened(npc: Npc)
@@ -36,6 +39,9 @@ signal closed(npc: Npc)
 signal turn_finished(turn: NpcTurnResult)
 ## Emitted while a reply streams in, each time more of its speech is shown.
 signal speech_streamed(speech_so_far: String)
+## Emitted when, after a conversation closed, [param npc]'s memory starts
+## compacting in the background (see NpcMemory.compacted for the end).
+signal memory_compaction_started(npc: Npc)
 
 ## The village holds one Conversation in this group; NpcInteractable looks
 ## there.
@@ -119,7 +125,8 @@ func open(the_npc: Npc, the_player: Player) -> bool:
 	# The NpcSpawner's hooks (untyped: naming NpcSpawner here would make a
 	# preload cycle through scenes/npc/npc.tscn).
 	var hooks := npc.get_parent().get("world_hooks") as NpcWorldHooks
-	brain = NpcBrain.new(npc.npc_id, _world(), _provider(), NpcActionRegistry.create_default(hooks))
+	brain = NpcBrain.new(npc.npc_id, _world(), _provider(), NpcActionRegistry.create_default(hooks, npc.memory),
+			npc.memory)
 
 	var the_clock := _clock()
 	if the_clock != null:
@@ -154,11 +161,15 @@ func open(the_npc: Npc, the_player: Player) -> bool:
 ## Ends the conversation: the NPC goes back to its schedule (or walks where
 ## it agreed to go), the player gets the controls back and the clock runs
 ## again. A turn still running is dropped: its speech is not shown (its
-## accepted actions still happen).
+## accepted actions still happen, and so do the remember and attitude
+## changes; see NpcBrain.abandon_turn). Then the NPC's memory is compacted
+## in the background if it needs it.
 func close() -> void:
 	if not is_open():
 		return
 	var the_npc := npc
+	if busy and brain != null:
+		brain.abandon_turn()
 	_session += 1
 	npc = null
 	busy = false
@@ -173,6 +184,7 @@ func close() -> void:
 		the_clock.paused = _clock_was_paused
 	Input.mouse_mode = _mouse_mode_before
 	closed.emit(the_npc)
+	_compact_memory(the_npc)
 
 
 ## Says [param text] to the NPC and shows the reply. Ignored when no
@@ -259,6 +271,15 @@ func _on_speech(speech_so_far: String, session: int) -> void:
 		_lines[_live_line] = line
 	_render()
 	speech_streamed.emit(speech_so_far)
+
+
+## Starts compacting [param the_npc]'s memory if it has grown past its
+## threshold; it runs on in the background.
+func _compact_memory(the_npc: Npc) -> void:
+	if not is_instance_valid(the_npc) or the_npc.memory == null or not the_npc.memory.needs_compaction():
+		return
+	memory_compaction_started.emit(the_npc)
+	the_npc.memory.compact(_provider(), the_npc.sheet, timeout_sec)
 
 
 func _end_by_npc(session: int) -> void:

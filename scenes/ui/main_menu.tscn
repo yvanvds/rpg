@@ -1,0 +1,73 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/main_menu.gd" id="1_main_menu"]
+
+[sub_resource type="LabelSettings" id="LabelSettings_title"]
+font_size = 56
+font_color = Color(1, 0.88, 0.6, 1)
+
+[sub_resource type="LabelSettings" id="LabelSettings_small"]
+font_size = 15
+font_color = Color(0.8, 0.76, 0.68, 1)
+
+[node name="MainMenu" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_main_menu")
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.09, 0.075, 0.06, 1)
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Items" type="VBoxContainer" parent="Center"]
+custom_minimum_size = Vector2(320, 0)
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="Title" type="Label" parent="Center/Items"]
+layout_mode = 2
+text = "Mossbrook"
+label_settings = SubResource("LabelSettings_title")
+horizontal_alignment = 1
+
+[node name="ContinueButton" type="Button" parent="Center/Items"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+text = "Continue"
+
+[node name="NewGameButton" type="Button" parent="Center/Items"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+text = "New game"
+
+[node name="QuitButton" type="Button" parent="Center/Items"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+text = "Quit"
+
+[node name="SaveInfo" type="Label" parent="Center/Items"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "No saved game yet."
+label_settings = SubResource("LabelSettings_small")
+horizontal_alignment = 1

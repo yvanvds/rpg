@@ -15,10 +15,17 @@ extends Node3D
 ## On ready, the player is put at the player spawn, and the navigation mesh
 ## is baked from the areas' static colliders on a worker thread:
 ## [signal navigation_ready] tells when NPCs can find paths.
+##
+## The village saves the game clock and the player with the SaveSystem
+## autoload (the "clock" and "player" sections of world.json; the
+## NpcSpawner saves the NPCs), and saves the game on the save_game action
+## (F5) in a game session.
 
 ## Emitted once the navigation mesh is baked and the navigation map has
 ## picked it up.
 signal navigation_ready
+
+const SAVE_SECTIONS := ["clock", "player"]
 
 var _navigation_ready := false
 var _pending_bakes := 0
@@ -30,11 +37,43 @@ var _pending_bakes := 0
 
 func _ready() -> void:
 	spawn_player()
+	var save_system := _save_system()
+	var clock := get_node_or_null("/root/GameClock")
+	if save_system != null:
+		if clock != null:
+			save_system.register_section("clock", clock.save_state, clock.load_state)
+		save_system.register_section("player", player.save_state, player.load_state)
 	var areas := get_areas()
 	_pending_bakes = areas.size()
 	for area in areas:
 		area.bake_finished.connect(_on_bake_finished, CONNECT_ONE_SHOT)
 		area.bake_navigation_mesh(true)
+
+
+func _exit_tree() -> void:
+	var save_system := _save_system()
+	if save_system != null:
+		for section in SAVE_SECTIONS:
+			save_system.unregister_section(section)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed(&"save_game"):
+		save_game()
+		get_viewport().set_input_as_handled()
+
+
+## Saves the game (the save_game action) and tells the player how it went.
+## Outside a game session (the village run on its own, or in a test) it
+## only says saving is off. Returns whether it saved.
+func save_game() -> bool:
+	var save_system := _save_system()
+	if save_system == null or not save_system.session_active:
+		player.show_message("Saving is off: start the game from the main menu.")
+		return false
+	var err: Error = save_system.save_game()
+	player.show_message("Game saved." if err == OK else "Could not save the game (%s)." % error_string(err))
+	return err == OK
 
 
 ## The map's areas: the NavigationRegion3D children of this node.
@@ -108,3 +147,7 @@ func _on_map_changed(map: RID) -> void:
 	NavigationServer3D.map_changed.disconnect(_on_map_changed)
 	_navigation_ready = true
 	navigation_ready.emit()
+
+
+func _save_system() -> Node:
+	return get_node_or_null("/root/SaveSystem")

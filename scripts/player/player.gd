@@ -190,6 +190,28 @@ func look_toward(direction: Vector3) -> void:
 	_apply_camera_rotation()
 
 
+## Where the player is and looks, for a save (SaveSystem).
+func save_state() -> Dictionary:
+	return {
+		"position": [global_position.x, global_position.y, global_position.z],
+		"facing": _visual.rotation.y,
+		"camera_yaw": camera_yaw,
+		"camera_pitch": camera_pitch,
+	}
+
+
+## Puts the player back as [method save_state] found it.
+func load_state(data: Dictionary) -> void:
+	var at: Variant = data.get("position")
+	if at is Array and at.size() == 3:
+		global_position = Vector3(float(at[0]), float(at[1]), float(at[2]))
+		velocity = Vector3.ZERO
+	_visual.rotation.y = float(data.get("facing", _visual.rotation.y))
+	camera_yaw = float(data.get("camera_yaw", camera_yaw))
+	camera_pitch = float(data.get("camera_pitch", camera_pitch))
+	_apply_camera_rotation()
+
+
 ## Shows [param text] at the top of the screen for [param seconds] (default:
 ## [member message_seconds]): what happened when something was used.
 func show_message(text: String, seconds := -1.0) -> void:

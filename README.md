@@ -56,7 +56,7 @@ gates a change must pass is listed in [`CLAUDE.md`](CLAUDE.md#gates).
 
 | Path       | Contents                                                                 |
 | ---------- | ------------------------------------------------------------------------ |
-| `scenes/`  | Godot scenes (`.tscn`). `scenes/world/village.tscn` is the main scene.   |
+| `scenes/`  | Godot scenes (`.tscn`). `scenes/ui/main_menu.tscn` is the main scene; it starts `scenes/world/village.tscn`. |
 | `scripts/` | GDScript code.                                                           |
 | `assets/`  | Imported art, audio and fonts, with their `.import` sidecar files.        |
 | `data/`    | Authored world content (lore, places, factions, items, NPCs) as data files. |
@@ -64,7 +64,7 @@ gates a change must pass is listed in [`CLAUDE.md`](CLAUDE.md#gates).
 | `addons/`  | Vendored third-party Godot add-ons, such as `addons/gut/`.               |
 
 Saves and other per-player runtime data are written to Godot's `user://`
-directory, outside the repo.
+directory (`user://saves/`, as JSON), outside the repo.
 
 ## Further reading
 

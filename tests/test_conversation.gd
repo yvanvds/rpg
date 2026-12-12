@@ -6,7 +6,9 @@ extends GutTest
 ## walk_to moves the NPC once the conversation is closed; a provider timeout
 ## gives the fallback line and leaves the UI usable; the game clock is paused
 ## while the conversation is open; streamed speech shows before the turn is
-## done; the NPC can end the conversation.
+## done; the NPC can end the conversation; the NPC remembers the player in
+## the next conversation, and its memory is compacted once the conversation
+## has closed.
 ##
 ## The GameClock autoload is held at 08:00 (Marta is at the tavern). Runs at
 ## twice the game speed (Engine.time_scale), to keep the walks short.
@@ -62,6 +64,9 @@ func before_each() -> void:
 	_conversation.timeout_sec = 0.0
 	_fake.replies.clear()
 	_clock.paused = true
+	for npc in _spawner.get_npcs():
+		npc.memory.clear()
+		npc.memory.recent_threshold_chars = NpcMemory.DEFAULT_RECENT_THRESHOLD
 
 
 func _flat(v: Vector3) -> Vector3:
@@ -269,7 +274,7 @@ func test_streamed_speech_shows_before_the_turn_is_done() -> void:
 	assert_eq(transcript.count("Marta Hollyhock: Well"), 1, "the streamed line became the final one")
 
 
-func test_the_conversation_keeps_its_context_and_starts_fresh_next_time() -> void:
+func test_the_conversation_keeps_its_context_and_remembers_it_next_time() -> void:
 	await _open_with(_marta)
 	_reply("Brannoc? Drinks too much and pays too little.", "annoyed", [], 0.05)
 	await _say("What do you think of Brannoc?")
@@ -282,8 +287,75 @@ func test_the_conversation_keeps_its_context_and_starts_fresh_next_time() -> voi
 	_conversation.close()
 
 	await _open_with(_marta)
-	assert_eq(_conversation.brain.history, [] as Array[Dictionary], "a new conversation starts fresh")
+	assert_eq(_conversation.brain.history, [] as Array[Dictionary], "a new conversation starts afresh")
 	assert_false(_conversation.get_transcript_text().contains("Brannoc"), "and with a clean transcript")
+	_reply("You asked me about Brannoc before.", "neutral", [], 0.05)
+	await _say("Hello again.")
+	await _wait_turn()
+	assert_string_contains(_fake.received[-1].system_prompt,
+			"Player: What do you think of Brannoc?\n[day %d, 08:00] Marta Hollyhock: Brannoc? Drinks too much" % _clock.day,
+			"but she remembers the last one")
+	assert_false(_fake.received[-1].user_message.contains("Brannoc"), "as memory, not as this conversation")
+
+
+func test_remember_and_attitude_change_her_memory() -> void:
+	await _open_with(_marta)
+	_fake.replies.append({"text": JSON.stringify({"speech": "Tamsin, is it? I'll remember that.", "mood": "happy",
+			"attitude_delta": 99, "actions": [{"type": "remember", "fact": "Their name is Tamsin."},
+			{"type": "remember", "fact": ""}]}), "delay_sec": 0.05})
+	await _say("I'm Tamsin.")
+	var turn := await _wait_turn()
+	assert_eq(turn.accepted.size(), 1)
+	assert_eq(turn.rejected.size(), 1, "the empty fact is dropped")
+	assert_false(_conversation.get_transcript_text().contains("Their name is"), "the fact is not shown")
+	assert_eq(_marta.memory.facts.map(func(f: Dictionary) -> String: return f.fact), ["Their name is Tamsin."])
+	assert_eq(_marta.memory.attitude, NpcMemory.MAX_ATTITUDE_DELTA, "clamped per turn")
+
+
+func test_closing_while_she_thinks_keeps_what_she_heard_but_not_her_unseen_reply() -> void:
+	await _open_with(_marta)
+	_fake.replies.append({"text": JSON.stringify({"speech": "UNSEEN_REPLY", "mood": "happy", "attitude_delta": 3,
+			"actions": [{"type": "remember", "fact": "Their name is Tamsin."}]}), "delay_sec": 0.3})
+	await _say("I'm Tamsin. Bye!")
+	_conversation.close()
+	await wait_until(func() -> bool: return _fake.pending_count() == 0, 5.0, "the reply arrives anyway")
+	await wait_process_frames(2)
+	assert_eq(_marta.memory.facts.size(), 1, "she heard the name")
+	assert_eq(_marta.memory.attitude, 3)
+	var said := _marta.memory.recent.map(func(l: Dictionary) -> String: return l.text)
+	assert_eq(said, ["I'm Tamsin. Bye!"], "the reply the player never saw is not remembered")
+
+
+func test_the_memory_is_compacted_after_the_conversation_closes_not_during_it() -> void:
+	var memory := _marta.memory
+	memory.recent_threshold_chars = 200
+	memory.add_fact("Their name is Tamsin.")
+	var facts_before := memory.facts.duplicate(true)
+	watch_signals(_conversation)
+	await _open_with(_marta)
+	for i in 3:
+		_reply("A long answer, number %d, about the price of ale and the state of the roads to the south." % i,
+				"neutral", [], 0.05)
+		await _say("A long question, number %d, about the mine, the forest and everything else in between." % i)
+		await _wait_turn()
+	assert_gt(memory.recent_chars(), memory.recent_threshold_chars, "past the threshold")
+	assert_true(memory.needs_compaction())
+	assert_eq(_fake.received.filter(func(j: AiJob) -> bool: return j.tier == AiProvider.TIER_FAST), [],
+			"no compaction while the conversation is open")
+	assert_signal_not_emitted(_conversation, "memory_compaction_started")
+	var lines_before := memory.recent.size()
+
+	_fake.replies.append({"text": JSON.stringify({"summary": "COMPACTED_SUMMARY", "drop_facts": []}), "delay_sec": 0.1})
+	watch_signals(memory)
+	_conversation.close()
+	assert_signal_emitted_with_parameters(_conversation, "memory_compaction_started", [_marta])
+	await wait_for_signal(memory.compacted, 5.0, "the compaction")
+	assert_signal_emitted_with_parameters(memory, "compacted", [true])
+	assert_eq(_fake.received[-1].tier, AiProvider.TIER_FAST, "a fast-tier call")
+	assert_eq(memory.summary, "COMPACTED_SUMMARY", "the summary is the fake model's")
+	assert_lt(memory.recent.size(), lines_before, "the recent layer shrank")
+	assert_lte(memory.recent_chars(), memory.recent_threshold_chars / 2)
+	assert_eq(memory.facts, facts_before, "core facts are untouched")
 
 
 func test_the_npc_can_end_the_conversation() -> void:

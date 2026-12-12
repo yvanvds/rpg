@@ -89,6 +89,8 @@ var goal: Dictionary = {}
 var current_place := ""
 ## The game animation (CharacterAnimations name) playing now.
 var current_animation := &""
+## What the NPC remembers of the player (saved by the NpcSpawner).
+var memory: NpcMemory
 
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var _rng := RandomNumberGenerator.new()
@@ -121,6 +123,8 @@ func setup(id: String, npc_sheet: Dictionary, map: Village, the_player: Node3D, 
 	village = map
 	player = the_player
 	clock = game_clock
+	memory = NpcMemory.new(id)
+	memory.clock = game_clock
 	name = id.capitalize().replace(" ", "")
 	_rng.seed = hash(id)
 
@@ -222,6 +226,41 @@ func set_goal(new_goal: Dictionary) -> String:
 func clear_goal() -> void:
 	goal = {}
 	_held_place = ""
+
+
+## Where the NPC is and what it is set on, for a save (SaveSystem):
+## [code]{"position": [x, y, z], "facing": radians, "goal": {...}, "held_place": id, "held_period": name}[/code].
+## The schedule and the clock decide the rest.
+func save_state() -> Dictionary:
+	return {
+		"position": [global_position.x, global_position.y, global_position.z],
+		"facing": _visual.rotation.y,
+		"goal": goal.duplicate(),
+		"held_place": _held_place,
+		"held_period": _held_period,
+	}
+
+
+## Puts the NPC back as [method save_state] found it. It then walks on to
+## where its goal or schedule wants it, from where it stands.
+func load_state(data: Dictionary) -> void:
+	var at: Variant = data.get("position")
+	if at is Array and at.size() == 3:
+		global_position = Vector3(float(at[0]), float(at[1]), float(at[2]))
+		velocity = Vector3.ZERO
+		_target = global_position
+		_path = PackedVector3Array()
+		_path_index = 0
+	if data.has("facing"):
+		_visual.rotation.y = float(data.facing)
+	goal = {}
+	var saved_goal: Variant = data.get("goal", {})
+	if saved_goal is Dictionary and not saved_goal.is_empty() and check_goal(saved_goal) == "":
+		goal = {"type": GOAL_WALK_TO, "place": str(saved_goal.place)}
+	_held_place = str(data.get("held_place", ""))
+	_held_period = str(data.get("held_period", ""))
+	current_place = ""
+	state = State.WAITING
 
 
 ## Stops and faces [param talker] until it walks off (or [method end_talk]).

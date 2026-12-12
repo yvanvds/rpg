@@ -43,8 +43,9 @@ func _place_ids_in_data() -> PackedStringArray:
 	return ids
 
 
-func test_main_scene_is_the_village() -> void:
-	assert_eq(ProjectSettings.get_setting("application/run/main_scene"), SCENE.resource_path)
+func test_the_main_menu_starts_the_village() -> void:
+	assert_eq(ProjectSettings.get_setting("application/run/main_scene"), "res://scenes/ui/main_menu.tscn")
+	assert_eq(MainMenu.GAME_SCENE, SCENE.resource_path)
 
 
 func test_village_uses_the_shared_environment() -> void:

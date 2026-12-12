@@ -14,8 +14,23 @@ func before_each() -> void:
 	_world.load_dir(FIXTURE_DIR)
 
 
-func _prompt(npc_id: String, knows: Array = []) -> String:
-	return NpcPromptBuilder.build_system_prompt(npc_id, _world, _actions, knows)
+func _prompt(npc_id: String, memory: NpcMemory = null, earlier: Array = []) -> String:
+	return NpcPromptBuilder.build_system_prompt(npc_id, _world, _actions, memory, earlier)
+
+
+## A memory filled to every cap: the most facts of the longest length, the
+## longest summary, and more verbatim lines than the prompt shows.
+static func _full_memory(id: String) -> NpcMemory:
+	var memory := NpcMemory.new(id)
+	memory.attitude = NpcMemory.ATTITUDE_MIN
+	memory.summary = "S".repeat(NpcMemory.SUMMARY_MAX_CHARS)
+	for i in NpcMemory.MAX_FACTS + NpcMemory.FACT_OVERFLOW:
+		memory.facts.append({"fact": str(i).repeat(NpcMemory.MAX_FACT_CHARS).left(NpcMemory.MAX_FACT_CHARS),
+				"day": 999, "time": "23:59"})
+	for i in 40:
+		memory.recent.append({"speaker": "player" if i % 2 == 0 else "npc", "text": "word ".repeat(12 + i % 5),
+				"day": 999, "time": "23:59"})
+	return memory
 
 
 func test_system_prompt_has_the_npc_identity_and_sheet() -> void:
@@ -68,14 +83,58 @@ func test_npc_without_faction_has_no_faction_section() -> void:
 
 func test_what_the_npc_knows_about_the_player() -> void:
 	assert_string_contains(_prompt("ada"), "What you know about the player:\nNothing; you have not met before.")
-	assert_string_contains(_prompt("ada", ["Helped fix the boiler.", "Is an elf."]),
-			"What you know about the player:\n- Helped fix the boiler.\n- Is an elf.")
+	assert_string_contains(_prompt("ada", NpcMemory.new("ada")),
+			"What you know about the player:\nNothing; you have not met before.", "an empty memory")
+
+	var memory := NpcMemory.new("ada")
+	memory.attitude = 25
+	memory.last_mood = "happy"
+	memory.facts.append({"fact": "Helped fix the boiler.", "day": 1, "time": "09:00"})
+	memory.facts.append({"fact": "Is an elf.", "day": 1, "time": "09:05"})
+	memory.summary = "SUMMARY_MARKER"
+	var earlier := [
+		{"speaker": "player", "text": "Nice gears.", "day": 2, "time": "10:30"},
+		{"speaker": "npc", "text": "Patented, every one.", "day": 2, "time": "10:30"},
+	]
+	var prompt := _prompt("ada", memory, earlier)
+	assert_string_contains(prompt, "What you know about the player:\nHow you feel about them: friendly "
+			+ "(25, from -100 hostile to 100 devoted). You were happy when you last spoke with them.")
+	assert_string_contains(prompt, "What you hold on to about them:\n- Helped fix the boiler.\n- Is an elf.")
+	assert_string_contains(prompt, "Your earlier dealings with them, as you remember them:\nSUMMARY_MARKER")
+	assert_string_contains(prompt, "Your last talks with them, word for word (oldest first):\n"
+			+ "[day 2, 10:30] Player: Nice gears.\n[day 2, 10:30] Ada: Patented, every one.")
+	assert_true(prompt.find("What you know about the player") < prompt.find("How to answer"))
+
+
+func test_the_prompt_shows_only_the_newest_remembered_lines_that_fit() -> void:
+	var memory := NpcMemory.new("ada")
+	var earlier := []
+	for i in 30:
+		earlier.append({"speaker": "player", "text": "LINE_%02d %s" % [i, "x".repeat(90)], "day": 1, "time": "08:00"})
+	var prompt := _prompt("ada", memory, earlier)
+	assert_string_contains(prompt, "LINE_29", "the newest line is shown")
+	assert_false(prompt.contains("LINE_00"), "the oldest ones are left out")
+	var shown := 0
+	for i in 30:
+		if prompt.contains("LINE_%02d" % i):
+			shown += 1
+	assert_gt(shown, 1)
+	var block := prompt.get_slice("Your last talks with them, word for word (oldest first):\n", 1).get_slice("\n\n", 0)
+	assert_lte(block.length(), NpcPromptBuilder.MEMORY_RECENT_CHARS, "within the cap")
+	assert_true(prompt.find("LINE_28") < prompt.find("LINE_29"), "oldest first")
+
+	earlier = [{"speaker": "npc", "text": "y".repeat(1000), "day": 1, "time": "08:00"}]
+	prompt = _prompt("ada", memory, earlier)
+	assert_string_contains(prompt, "y".repeat(NpcPromptBuilder.MEMORY_LINE_CHARS - 1) + "…", "a long line is cut")
+	assert_false(prompt.contains("y".repeat(NpcPromptBuilder.MEMORY_LINE_CHARS)))
 
 
 func test_system_prompt_describes_the_reply_format_and_actions() -> void:
 	var prompt := NpcPromptBuilder.build_system_prompt("ada", _world, "- ACTION_LIST_MARKER")
 	assert_string_contains(prompt, "\"speech\"")
 	assert_string_contains(prompt, "\"mood\"")
+	assert_string_contains(prompt, "\"attitude_delta\"")
+	assert_string_contains(prompt, "from -10 to 10")
 	assert_string_contains(prompt, "\"actions\"")
 	assert_string_contains(prompt, ", ".join(NpcBrain.MOODS))
 	assert_string_contains(prompt, "- ACTION_LIST_MARKER")
@@ -99,6 +158,15 @@ func test_every_game_npc_prompt_has_lore_personality_goals_and_fits_the_budget()
 		for other in npc.relationships.npcs:
 			assert_string_contains(prompt, world.get_npc(other).name)
 		assert_lt(prompt.length(), NpcPromptBuilder.CHAR_BUDGET, "%s's prompt fits the budget" % id)
+
+		# With the memory filled to every cap, it still fits.
+		var memory := _full_memory(id)
+		var full := NpcPromptBuilder.build_system_prompt(id, world, _actions, memory, memory.recent)
+		gut.p("%s with a full memory: %d characters (memory section: %d)" % [id, full.length(),
+				NpcPromptBuilder.memory_text(npc, memory, memory.recent).length()])
+		assert_string_contains(full, memory.facts[-1].fact)
+		assert_string_contains(full, memory.summary)
+		assert_lt(full.length(), NpcPromptBuilder.CHAR_BUDGET, "%s's prompt with a full memory fits the budget" % id)
 
 
 func test_user_message_has_the_player_message() -> void:

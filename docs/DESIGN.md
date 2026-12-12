@@ -124,12 +124,22 @@ prompts (`NpcPromptBuilder`), asks the provider on the **smart** tier, and
 validates the reply. The prompt is built from an NPC id and the
 [world data](#world-data): the lore bible, the NPC's village and its named
 places (the ids `walk_to` targets), its faction, its own sheet, and its
-relationships to the other NPCs and factions, plus the recent conversation
-lines. The sheet's secrets are in the prompt, marked as guarded: the NPC does
-not reveal them readily, but a player who earns its trust or coaxes cleverly
-may draw them out. A system prompt must stay under 8,000 characters
-(`NpcPromptBuilder.CHAR_BUDGET`, about 2,000 tokens); a test holds every
-authored NPC to it.
+relationships to the other NPCs and factions, and what it remembers of the
+player ([NPC memory](#npc-memory)), plus the recent conversation lines. The
+sheet's secrets are in the prompt, marked as guarded: the NPC does not reveal
+them readily, but a player who earns its trust or coaxes cleverly may draw
+them out.
+
+A system prompt must stay under 12,000 characters
+(`NpcPromptBuilder.CHAR_BUDGET`, about 3,000 tokens); a test holds every
+authored NPC to it, both with no memory and with its memory filled to every
+cap. The budget was 8,000 until the NPC memory came in (#13). Without memory, the
+prompts of the four Mossbrook NPCs are 7,000 to 7,400 characters, and the
+memory section is bounded by its caps to about 3,850, so a full prompt is at
+most about 11,200. 12,000 leaves room for the
+sheets to grow a little; the alternative, squeezing the memory into the old
+8,000 alongside the sheets, would have left about 600 characters for it,
+too little for a summary and a few facts.
 
 **Response schema** (passed to the provider as JSON Schema):
 
@@ -137,11 +147,16 @@ authored NPC to it.
 {
   "speech": "string",
   "mood": "neutral | happy | annoyed | angry | sad | afraid | curious",
+  "attitude_delta": "number (optional)",
   "actions": [ { "type": "string", "...params": "..." } ]
 }
 ```
 
-All three keys are required. An action's params are sibling keys of its
+`speech`, `mood` and `actions` are required. `attitude_delta` is how much the
+exchange changed how the NPC feels about the player; the engine rounds it and
+bounds it (see [NPC memory](#npc-memory)), and the prompt asks for a whole
+number from -10 to 10. It is a number rather than an integer in the schema so
+that a reply with `2.5` is not thrown away whole. An action's params are sibling keys of its
 `type`. They are deliberately **not** in the schema: each action's validator
 checks its own params, so one bad action is dropped on its own instead of
 failing the whole reply.
@@ -154,6 +169,7 @@ an apply function):
 | `none`        | none                                            |
 | `refuse`      | `reason` (string)                               |
 | `end_conversation` | none: the NPC will not talk further        |
+| `remember`    | `fact` (string, 1–140 characters): a fact about the player to keep for good |
 | `walk_to`     | `target` (a named place id)                     |
 | `give_item`   | `item_id` (string), `count` (whole number ≥ 1, default 1) |
 | `offer_quest` | `quest_id` and/or `description` (string)        |
@@ -167,7 +183,11 @@ accepted `walk_to` becomes a goal on the NPC's body (see
 and `offer_quest` do not exist yet, so those are answered "not supported yet"
 and dropped, as is `walk_to` where there is no map (the plain
 `NpcWorldHooks`, which the debug chat uses). `end_conversation` changes no
-game state: the conversation UI closes when it is accepted. Unknown action
+game state: the conversation UI closes when it is accepted. `remember` adds
+a core fact to the NPC's memory; it is rejected when the fact is not a
+string, is blank or longer than 140 characters, is one the NPC holds
+already, or the memory is full (see [NPC memory](#npc-memory)), and where
+there is no memory (the debug chat). Unknown action
 types are dropped too. Every dropped action is logged with its reason and never applied.
 
 A turn's result is the speech, the mood, the accepted actions and the rejected
@@ -260,15 +280,19 @@ Claude CLI provider, with a spinner that keeps turning while a request runs.
   Accepted actions are applied through the action registry with the village's
   world hooks; a `walk_to` becomes a goal the NPC walks to once the
   conversation is over. Rejected actions go to the debug console only.
-- **Session context**: one brain per open conversation, so each prompt carries
-  the last exchanges of this conversation (`NpcBrain.history`, 12 lines).
-  Nothing carries over to the next conversation yet (see
-  [NPC memory](#npc-memory)).
+- **Session context**: one brain per open conversation, so each prompt's user
+  message carries the last exchanges of this conversation
+  (`NpcBrain.history`, 12 lines). Earlier conversations reach the NPC
+  through its [memory](#npc-memory), in the system prompt.
 - **Ending**: the player closes the panel, or the NPC proposes
   `end_conversation` (its last words show, the input locks, and the panel
   closes by itself after 3 s). The NPC then goes back to its schedule. A
   reply still on its way when the player closes is not shown (its accepted
-  actions still happen).
+  actions still happen). Its effect on the NPC's memory is split: the
+  player's line is remembered, and so are a `remember` and the attitude
+  change, because the NPC did hear what the player said; but the NPC's own
+  speech is not, because the player never heard it, and the NPC must not
+  later refer to words the player never saw.
 - **Failure**: on a provider error or timeout the NPC's fallback line ("Marta
   Hollyhock seems lost in thought.") is shown and the message is put back in
   the input, so Enter tries again. The game never waits on the AI.
@@ -277,18 +301,95 @@ Claude CLI provider, with a spinner that keeps turning while a request runs.
 
 ## NPC memory
 
-NPCs remember the player across sessions; their memory is persisted in save
-files. Memory has three layers:
+NPCs remember the player across sessions; their memory is persisted in
+[save files](#save-files), one file per NPC. Each `Npc` in the village holds
+an `NpcMemory` (`scripts/npc/npc_memory.gd`). Memory has three layers:
 
-1. **Recent**: the last few interactions, kept verbatim.
-2. **Rolling summary**: older history. When the recent layer passes a size
-   threshold, the runtime LLM rewrites the summary to fold older interactions
-   in (compaction).
-3. **Core facts**: a few permanent facts and the NPC's overall attitude toward
-   the player. Never compacted.
+1. **Recent**: the last interactions, kept verbatim. Every exchange of a
+   conversation (the player's line and the NPC's speech) is added with the
+   game time it happened at (`{"speaker", "text", "day", "time"}`). A turn
+   that fell back (provider error) adds nothing: the player sends the line
+   again.
+2. **Rolling summary**: older history, in the NPC's own words, first person.
+   When the recent layer holds more than **1,500 characters** of text
+   (`rpg/memory/recent_threshold_chars`), its oldest lines are folded into
+   the summary, enough to bring it down to half the threshold, by a
+   **fast-tier** call that rewrites the summary from the old summary and
+   those lines; they are then dropped from the recent layer. Compaction runs
+   **in the background after a conversation closes**, never during one. A
+   failed call changes nothing, and the next close tries again. The summary
+   is at most **1,000 characters** (longer replies are cut).
+3. **Core facts and attitude**: up to **8 facts** about the player, which the
+   NPC adds itself with the `remember` action (at most **140 characters**
+   each), and an **attitude** from -100 (hostile) to 100 (devoted), 0 for a
+   stranger, with a label (hostile ≤ -60, wary ≤ -20, neutral, friendly ≥ 20,
+   devoted ≥ 60). Facts are never folded into the summary. A 9th or 10th
+   fact may wait; the next compaction (which then runs even without lines to
+   fold) asks the model which are the least important and forgets those, or
+   the oldest if its answer is unusable. Beyond 10, `remember` is refused
+   until then. The attitude moves each turn by the reply's `attitude_delta`,
+   rounded and **bounded to ±10 per turn**; when a reply has none, the mood
+   nudges it (happy +1, annoyed -1, angry -2). The NPC's mood at the end of
+   the last exchange is kept too.
+
+**In the prompt**, under "What you know about the player": the attitude and
+label, the last mood, the facts, the summary, and the newest verbatim lines
+from earlier conversations (oldest first, with their game time) that fit in
+**1,200 characters**, each cut at 300. Lines of the current conversation are
+left out there, since they are in the user message. With all caps full the
+section is about 3,850 characters (see the
+[prompt budget](#npc-turn-protocol)).
+
+**Entry format.** A line or a fact may carry an optional `source` (an NPC
+id): who it was heard from, when it was not first-hand. Nothing sets it yet;
+it is there so that gossip fits in without a save migration.
 
 **Gossip**: NPCs can pass facts to each other. Each passed fact is tagged with
 its source. Facts may distort as they spread; this is a feature, not a bug.
+
+## Save files
+
+**Decided (2026-12-12): plain JSON files under Godot's `user://` directory.**
+Godot `.tres` resources were rejected as less readable and able to embed
+scripts; SQLite as an extra native dependency. Saves never go into the repo
+(`user://` is outside it, and `saves/` is in `.gitignore` in case).
+
+- **Layout**: a slot is a folder, `user://saves/<slot>/` (one slot, `main`,
+  for now):
+  - `meta.json`: `save_version`, `created` and `saved` (UTC, ISO 8601) and
+    `play_time_sec`;
+  - `world.json`: one key per system: `clock` (`day`, `hour`), `player`
+    (position, facing, camera), `npcs` (each NPC's position, facing, goal,
+    and the place a reached goal holds it at); later inventory and quests;
+  - `npc_memory/<npc id>.json`: one per NPC, its [memory](#npc-memory).
+
+  Every file is pretty-printed (tabs, one key per line) so the owner can read
+  and hand-edit it. Floats are written at full precision, so a load gives
+  back exactly what was saved.
+- **`SaveSystem` autoload** (`scripts/save/save_system.gd`). It does not know
+  the game's systems: each one registers a section of `world.json`
+  (`register_section(name, save, load)`) or a directory of the slot
+  (`register_directory(name, save, load)`). The village registers the clock
+  and the player, its `NpcSpawner` the NPCs and their memories. A system that
+  registers after a save was loaded (the village is built after Continue)
+  gets its part at once.
+- **Atomic**: a save is written whole into `<slot>.tmp/`, then swapped in:
+  the old slot is renamed to `<slot>.old/`, the new one renamed into place,
+  and the old one deleted. A crash before the swap leaves the previous save
+  as it was; a crash between the two renames is undone the next time the
+  slot is used.
+- **Versions**: `save_version` is 1. A save from a newer version is refused;
+  an older one is brought up to date by the migrations registered in
+  `SaveSystem.migrations` (none yet).
+- **When**: on quit (closing the window) and on F5 (the `save_game` action),
+  but only in a **game session**, started from the main menu. A scene run on
+  its own, and every test, is not a session, so it never touches the
+  player's save; tests that save point the save system at a test-only
+  folder (`user://test_saves/`).
+- **Main menu** (`scenes/ui/main_menu.tscn`, the main scene): Continue (only
+  when there is a save; it loads it), New game (starts afresh; the save on
+  disk is overwritten by the next save) and Quit, with a line saying when
+  the save was made and how long the game has been played.
 
 ## Crafting
 
@@ -328,7 +429,8 @@ Crafting is **AI-judged**.
   walks, and plays idle, walk or run by speed. Sprint, jump and gravity; steps
   up to about 35 cm are walked up without jumping, and ramps up to 45°.
 - **Default keys:** WASD or arrows to move, Shift to sprint, Space to jump, E to
-  interact, Esc to release the cursor and a click to capture it again. Every
+  interact, Esc to release the cursor and a click to capture it again, F5 to
+  save. Every
   input is an action in the project's Input Map; nothing hard-codes a key. The
   movement keys are bound by physical position, so AZERTY gets ZQSD.
 - **Interaction:** anything usable (NPCs, crafting benches, doors) carries an
@@ -447,7 +549,8 @@ forest edge. [`WORLD.md`](WORLD.md) is the readable overview.
 ### The map
 
 The village map is [`scenes/world/village.tscn`](../scenes/world/village.tscn),
-the game's main scene. Its layout follows [`WORLD.md`](WORLD.md#the-map).
+where the game is played; the main menu (see [Save files](#save-files))
+starts it. Its layout follows [`WORLD.md`](WORLD.md#the-map).
 
 ![Mossbrook from above](images/village_top_down.jpg)
 
@@ -537,4 +640,3 @@ settled, move the decision into the relevant section above.
 - **Combat design**: combat exists but is rare. Nothing is designed yet.
 - **Race list**: the exact set of playable races (including whether there is a
   clockwork/automaton race).
-- **Save files**: the save-file format and location.

@@ -9,14 +9,17 @@ extends RefCounted
 ## [method apply]. Unknown types are rejected.
 ##
 ## [method create_default] registers the starting set: none, refuse,
-## end_conversation, walk_to, give_item and offer_quest. The last three ask an
-## NpcWorldHooks whether the world allows them; until the systems behind those
-## hooks exist, they are rejected as "not supported yet". end_conversation
-## changes no game state: whoever runs the conversation (the Conversation UI)
-## ends it when the action is accepted.
+## end_conversation, remember, walk_to, give_item and offer_quest. The last
+## three ask an NpcWorldHooks whether the world allows them; until the
+## systems behind those hooks exist, they are rejected as "not supported
+## yet". end_conversation changes no game state: whoever runs the
+## conversation (the Conversation UI) ends it when the action is accepted.
+## remember adds a fact about the player to the NPC's NpcMemory.
 
 ## The action an NPC uses to end a conversation.
 const END_CONVERSATION := "end_conversation"
+## The action an NPC uses to keep a fact about the player.
+const REMEMBER := "remember"
 
 ## type name -> {"description": String, "validate": Callable, "apply": Callable}
 var _types := {}
@@ -69,7 +72,8 @@ func apply(action: Dictionary, npc: Dictionary) -> void:
 
 ## A registry with the starting actions, checked against [param hooks]
 ## (a plain NpcWorldHooks, which supports nothing yet, when null).
-static func create_default(hooks: NpcWorldHooks = null) -> NpcActionRegistry:
+## remember facts go to [param memory]; without one, remember is rejected.
+static func create_default(hooks: NpcWorldHooks = null, memory: NpcMemory = null) -> NpcActionRegistry:
 	if hooks == null:
 		hooks = NpcWorldHooks.new()
 	var noop := func(_action: Dictionary, _npc: Dictionary) -> void: pass
@@ -88,6 +92,19 @@ static func create_default(hooks: NpcWorldHooks = null) -> NpcActionRegistry:
 			+ "talk further (say your last words in \"speech\")",
 			func(_action: Dictionary, _npc: Dictionary) -> String: return "",
 			noop)
+
+	r.register(REMEMBER, "{\"type\": \"%s\", \"fact\": \"<one fact about the player>\"}: " % REMEMBER
+			+ "keep something about the player in mind for good (their name, a promise, a deed, a kindness or "
+			+ "a wrong), when it is worth remembering; at most %d characters" % NpcMemory.MAX_FACT_CHARS,
+			func(action: Dictionary, _npc: Dictionary) -> String:
+				if not action.has("fact"):
+					return "missing \"fact\""
+				var err := NpcMemory.fact_shape_error(action.fact)
+				if err != "":
+					return err
+				return memory.check_fact(action.fact) if memory != null else "memory is " + NpcWorldHooks.NOT_SUPPORTED + " here",
+			func(action: Dictionary, _npc: Dictionary) -> void:
+				memory.add_fact(action.fact))
 
 	r.register("walk_to", "{\"type\": \"walk_to\", \"target\": \"<place id>\"}: walk to a named place",
 			func(action: Dictionary, npc: Dictionary) -> String:
