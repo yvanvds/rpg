@@ -216,7 +216,25 @@ Crafting is **AI-judged**.
 
 ## Camera and controls
 
-- **Third-person, over the shoulder.**
+- **Third-person, over the shoulder.** The camera sits on a `SpringArm3D`
+  behind and slightly right of the player's head, so walls pull it in instead
+  of being clipped; when it is pulled into the character, the character hides.
+  Mouse look with a captured cursor, pitch clamped, scroll wheel zoom within
+  limits.
+- **Movement is relative to the camera.** The character turns to face where it
+  walks, and plays idle, walk or run by speed. Sprint, jump and gravity; steps
+  up to about 35 cm are walked up without jumping, and ramps up to 45°.
+- **Default keys:** WASD or arrows to move, Shift to sprint, Space to jump, E to
+  interact, Esc to release the cursor and a click to capture it again. Every
+  input is an action in the project's Input Map; nothing hard-codes a key. The
+  movement keys are bound by physical position, so AZERTY gets ZQSD.
+- **Interaction:** anything usable (NPCs, crafting benches, doors) carries an
+  `Interactable` node. The player is offered the nearest one in front of them
+  within 2 m, shown as "[E] Use workbench", and the interact action uses it.
+- The controller is `scenes/player/player.tscn`; `scenes/debug/player_test.tscn`
+  is a test ground with a ramp, steps, a wall and a test workbench.
+
+![Player test scene: walking, climbing steps, camera against the wall, workbench prompt](images/player_test.jpg)
 
 ## Art direction
 

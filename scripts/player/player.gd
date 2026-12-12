@@ -1,0 +1,266 @@
+class_name Player
+extends CharacterBody3D
+## The third-person player (docs/DESIGN.md, "Camera and controls").
+##
+## Moves relative to the camera, turns the model to face where it goes, and
+## plays idle, walk or run by speed. The camera sits over the shoulder on a
+## SpringArm3D, so walls pull it in instead of being clipped. The player
+## offers the nearest Interactable in front of them and uses it on interact.
+##
+## Every input comes from the Input Map (project.godot): move_forward,
+## move_back, move_left, move_right, sprint, jump, interact, camera_zoom_in,
+## camera_zoom_out, capture_cursor and release_cursor. Mouse motion turns the
+## camera while the cursor is captured.
+
+## Emitted when the interactable the player is offered changes (null: none).
+signal interactable_changed(interactable: Interactable)
+
+@export_group("Movement")
+## Walking speed, in m/s.
+@export var walk_speed := 3.0
+## Speed while sprint is held, in m/s.
+@export var sprint_speed := 6.5
+## How fast the player reaches the target speed on the ground, in m/s².
+@export var acceleration := 25.0
+## How much the player can steer in the air, in m/s².
+@export var air_acceleration := 6.0
+## Upward speed of a jump, in m/s.
+@export var jump_velocity := 5.0
+## How quickly the model turns to face the movement direction.
+@export var turn_speed := 12.0
+## The tallest step, in metres, the player walks up without jumping.
+@export var max_step_height := 0.35
+
+@export_group("Camera")
+## Radians the camera turns per pixel of mouse motion.
+@export var mouse_sensitivity := 0.003
+## How far the camera may look down, in degrees (negative is down).
+@export_range(-89.0, 0.0) var min_pitch_deg := -70.0
+## How far the camera may look up, in degrees.
+@export_range(0.0, 89.0) var max_pitch_deg := 30.0
+## Closest and farthest camera distance, in metres.
+@export var min_zoom := 1.5
+@export var max_zoom := 7.0
+## Metres one scroll wheel notch zooms.
+@export var zoom_step := 0.5
+## Capture the mouse cursor when the player enters the scene.
+@export var capture_mouse := true
+## Hide the model when a wall pulls the camera closer than this, in metres,
+## so the camera does not show the inside of the character's head.
+@export var hide_model_within := 0.8
+
+@export_group("Interaction")
+## How far away, horizontally, an interactable can be offered, in metres.
+@export var interact_range := 2.0
+## How far off the way the player faces an interactable can be, in degrees.
+@export var interact_max_angle_deg := 70.0
+
+## Camera yaw and pitch, in radians. Yaw 0 looks along -Z.
+var camera_yaw := 0.0
+var camera_pitch := deg_to_rad(-15.0)
+## The interactable the prompt is showing, or null.
+var current_interactable: Interactable = null
+## The game animation (CharacterAnimations name) playing now.
+var current_animation := &""
+
+var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
+var _jump_requested := false
+var _animation_player: AnimationPlayer
+
+@onready var _visual: Node3D = %Visual
+@onready var _camera_pivot: Node3D = %CameraPivot
+@onready var _spring_arm: SpringArm3D = %SpringArm3D
+@onready var _prompt: Label = %InteractPrompt
+
+
+func _ready() -> void:
+	_spring_arm.add_excluded_object(get_rid())
+	_spring_arm.spring_length = clampf(_spring_arm.spring_length, min_zoom, max_zoom)
+	_animation_player = CharacterAnimations.find_player(_visual)
+	_apply_camera_rotation()
+	_play(&"idle")
+	if capture_mouse:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _exit_tree() -> void:
+	if capture_mouse:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		rotate_camera(event.relative)
+	elif event.is_action_pressed(&"interact"):
+		interact()
+	elif event.is_action_pressed(&"jump"):
+		_jump_requested = true
+	elif event.is_action_pressed(&"camera_zoom_in"):
+		zoom(-zoom_step)
+	elif event.is_action_pressed(&"camera_zoom_out"):
+		zoom(zoom_step)
+	elif event.is_action_pressed(&"release_cursor"):
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	elif event.is_action_pressed(&"capture_cursor"):
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	else:
+		return
+	get_viewport().set_input_as_handled()
+
+
+func _physics_process(delta: float) -> void:
+	var input := Input.get_vector(&"move_left", &"move_right", &"move_forward", &"move_back")
+	var direction := PlayerMovement.camera_relative_direction(input, camera_yaw)
+	var speed := sprint_speed if Input.is_action_pressed(&"sprint") else walk_speed
+	var on_floor := is_on_floor()
+
+	var horizontal := Vector2(velocity.x, velocity.z).move_toward(
+			Vector2(direction.x, direction.z) * speed,
+			(acceleration if on_floor else air_acceleration) * delta)
+	velocity.x = horizontal.x
+	velocity.z = horizontal.y
+	if on_floor and _jump_requested:
+		velocity.y = jump_velocity
+	elif not on_floor:
+		velocity.y -= _gravity * delta
+	_jump_requested = false
+
+	if on_floor and velocity.y <= 0.0:
+		_step_up(delta)
+	move_and_slide()
+
+	if direction.length_squared() > 0.01:
+		_visual.rotation.y = lerp_angle(_visual.rotation.y,
+				PlayerMovement.yaw_facing(direction), 1.0 - exp(-turn_speed * delta))
+	_update_animation()
+	_update_interactable()
+	_visual.visible = _spring_arm.get_hit_length() >= hide_model_within
+
+
+## Turns the camera by a mouse motion of [param relative] pixels.
+func rotate_camera(relative: Vector2) -> void:
+	camera_yaw = wrapf(camera_yaw - relative.x * mouse_sensitivity, -PI, PI)
+	camera_pitch = clampf(camera_pitch - relative.y * mouse_sensitivity,
+			deg_to_rad(min_pitch_deg), deg_to_rad(max_pitch_deg))
+	_apply_camera_rotation()
+
+
+## Moves the camera [param amount] metres farther away (negative: closer),
+## within min_zoom and max_zoom.
+func zoom(amount: float) -> void:
+	_spring_arm.spring_length = clampf(_spring_arm.spring_length + amount, min_zoom, max_zoom)
+
+
+## The camera distance the player asked for; walls may pull it closer.
+func get_zoom() -> float:
+	return _spring_arm.spring_length
+
+
+## Turns the model to face [param direction] at once.
+func face(direction: Vector3) -> void:
+	_visual.rotation.y = PlayerMovement.yaw_facing(direction)
+
+
+## The horizontal direction the model faces.
+func get_facing() -> Vector3:
+	var facing := _visual.global_basis.z
+	facing.y = 0.0
+	return facing.normalized()
+
+
+## Uses the current interactable, if there is one. Returns whether it did.
+func interact() -> bool:
+	if current_interactable == null:
+		return false
+	current_interactable.interact(self)
+	return true
+
+
+## The prompt for the current interactable, e.g. "[E] Use workbench", or ""
+## when there is none.
+func get_prompt() -> String:
+	if current_interactable == null:
+		return ""
+	return "[%s] %s" % [action_key_label(&"interact"), current_interactable.get_prompt_text()]
+
+
+## The key bound to [param action] in the Input Map, as the player's keyboard
+## layout labels it, or the action name when no key is bound.
+static func action_key_label(action: StringName) -> String:
+	for event in InputMap.action_get_events(action):
+		var key := event as InputEventKey
+		if key == null:
+			continue
+		var keycode := key.keycode
+		if key.physical_keycode != KEY_NONE:
+			keycode = key.physical_keycode
+			# The headless display server has no keyboard layout to ask.
+			if DisplayServer.get_name() != "headless":
+				keycode = DisplayServer.keyboard_get_keycode_from_physical(keycode)
+		return OS.get_keycode_string(keycode)
+	return String(action)
+
+
+func _apply_camera_rotation() -> void:
+	_camera_pivot.rotation = Vector3(camera_pitch, camera_yaw, 0.0)
+
+
+## Lifts the player onto a step in the way, when the step is low enough to walk
+## up and there is room to stand on it. CharacterBody3D does not do this
+## itself: it would treat the step's edge as a wall.
+func _step_up(delta: float) -> void:
+	var motion := Vector3(velocity.x, 0.0, velocity.z) * delta
+	if motion.length_squared() < 1e-8:
+		return
+	var hit := KinematicCollision3D.new()
+	if not test_move(global_transform, motion, hit):
+		return
+	if hit.get_normal().angle_to(Vector3.UP) <= floor_max_angle:
+		return  # A slope: move_and_slide() walks up it.
+	var lift := Vector3.UP * max_step_height
+	if test_move(global_transform, lift):
+		return  # No headroom.
+	var raised := global_transform.translated(lift)
+	if test_move(raised, motion):
+		return  # Still blocked when raised: a wall, not a step.
+	var ahead := raised.translated(motion)
+	var landing := KinematicCollision3D.new()
+	if not test_move(ahead, -lift, landing):
+		return  # Nothing to stand on.
+	if landing.get_normal().angle_to(Vector3.UP) > floor_max_angle:
+		return
+	global_position = ahead.origin + landing.get_travel()
+
+
+func _update_animation() -> void:
+	var speed := Vector2(velocity.x, velocity.z).length()
+	var animation := PlayerMovement.animation_for_speed(speed, walk_speed, sprint_speed)
+	_play(animation)
+	if _animation_player == null:
+		return
+	# Match the feet to the ground speed, roughly.
+	match animation:
+		&"walk":
+			_animation_player.speed_scale = clampf(speed / walk_speed, 0.6, 1.4)
+		&"run":
+			_animation_player.speed_scale = clampf(speed / sprint_speed, 0.7, 1.3)
+		_:
+			_animation_player.speed_scale = 1.0
+
+
+func _play(animation: StringName) -> void:
+	if animation == current_animation or _animation_player == null:
+		return
+	if CharacterAnimations.play(_animation_player, animation, 0.2):
+		current_animation = animation
+
+
+func _update_interactable() -> void:
+	var candidates := get_tree().get_nodes_in_group(Interactable.GROUP)
+	var nearest := Interactable.pick(global_position, get_facing(), candidates,
+			interact_range, deg_to_rad(interact_max_angle_deg))
+	if nearest != current_interactable:
+		current_interactable = nearest
+		interactable_changed.emit(nearest)
+	_prompt.text = get_prompt()
+	_prompt.visible = current_interactable != null

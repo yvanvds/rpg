@@ -1,0 +1,185 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/env/world_environment.tscn" id="1_env"]
+[ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2_player"]
+[ext_resource type="PackedScene" path="res://assets/kenney_survival_kit/workbench.glb" id="3_bench"]
+[ext_resource type="Script" path="res://scripts/debug/log_interactable.gd" id="4_log"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_grass"]
+albedo_color = Color(0.45, 0.6, 0.3, 1)
+roughness = 1.0
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_stone"]
+albedo_color = Color(0.62, 0.6, 0.56, 1)
+roughness = 1.0
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_Ground"]
+size = Vector3(60, 1, 60)
+
+[sub_resource type="BoxMesh" id="BoxMesh_Ground"]
+material = SubResource("StandardMaterial3D_grass")
+size = Vector3(60, 1, 60)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_Wall"]
+size = Vector3(10, 4, 0.5)
+
+[sub_resource type="BoxMesh" id="BoxMesh_Wall"]
+material = SubResource("StandardMaterial3D_stone")
+size = Vector3(10, 4, 0.5)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_Ramp"]
+size = Vector3(3, 0.2, 8)
+
+[sub_resource type="BoxMesh" id="BoxMesh_Ramp"]
+material = SubResource("StandardMaterial3D_stone")
+size = Vector3(3, 0.2, 8)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_RampPlatform"]
+size = Vector3(3, 2.736, 3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_RampPlatform"]
+material = SubResource("StandardMaterial3D_stone")
+size = Vector3(3, 2.736, 3)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_Step1"]
+size = Vector3(3, 0.25, 0.6)
+
+[sub_resource type="BoxMesh" id="BoxMesh_Step1"]
+material = SubResource("StandardMaterial3D_stone")
+size = Vector3(3, 0.25, 0.6)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_Step2"]
+size = Vector3(3, 0.5, 0.6)
+
+[sub_resource type="BoxMesh" id="BoxMesh_Step2"]
+material = SubResource("StandardMaterial3D_stone")
+size = Vector3(3, 0.5, 0.6)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_Step3"]
+size = Vector3(3, 0.75, 0.6)
+
+[sub_resource type="BoxMesh" id="BoxMesh_Step3"]
+material = SubResource("StandardMaterial3D_stone")
+size = Vector3(3, 0.75, 0.6)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_Step4"]
+size = Vector3(3, 1, 0.6)
+
+[sub_resource type="BoxMesh" id="BoxMesh_Step4"]
+material = SubResource("StandardMaterial3D_stone")
+size = Vector3(3, 1, 0.6)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_StepPlatform"]
+size = Vector3(3, 1, 3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_StepPlatform"]
+material = SubResource("StandardMaterial3D_stone")
+size = Vector3(3, 1, 3)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_bench"]
+size = Vector3(1.3, 1.15, 1.2)
+
+[node name="PlayerTest" type="Node3D"]
+
+[node name="WorldEnvironment" parent="." instance=ExtResource("1_env")]
+
+[node name="Level" type="Node3D" parent="."]
+
+[node name="Ground" type="StaticBody3D" parent="Level"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Level/Ground"]
+shape = SubResource("BoxShape3D_Ground")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Level/Ground"]
+mesh = SubResource("BoxMesh_Ground")
+
+[node name="Wall" type="StaticBody3D" parent="Level"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 6)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Level/Wall"]
+shape = SubResource("BoxShape3D_Wall")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Level/Wall"]
+mesh = SubResource("BoxMesh_Wall")
+
+[node name="Ramp" type="StaticBody3D" parent="Level"]
+transform = Transform3D(1, 0, 0, 0, 0.9396926, -0.3420201, 0, 0.3420201, 0.9396926, -6, 1.274, -3.793)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Level/Ramp"]
+shape = SubResource("BoxShape3D_Ramp")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Level/Ramp"]
+mesh = SubResource("BoxMesh_Ramp")
+
+[node name="RampPlatform" type="StaticBody3D" parent="Level"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 1.368, -9)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Level/RampPlatform"]
+shape = SubResource("BoxShape3D_RampPlatform")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Level/RampPlatform"]
+mesh = SubResource("BoxMesh_RampPlatform")
+
+[node name="Step1" type="StaticBody3D" parent="Level"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 0.125, -0.8)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Level/Step1"]
+shape = SubResource("BoxShape3D_Step1")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Level/Step1"]
+mesh = SubResource("BoxMesh_Step1")
+
+[node name="Step2" type="StaticBody3D" parent="Level"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 0.25, -1.4)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Level/Step2"]
+shape = SubResource("BoxShape3D_Step2")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Level/Step2"]
+mesh = SubResource("BoxMesh_Step2")
+
+[node name="Step3" type="StaticBody3D" parent="Level"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 0.375, -2)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Level/Step3"]
+shape = SubResource("BoxShape3D_Step3")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Level/Step3"]
+mesh = SubResource("BoxMesh_Step3")
+
+[node name="Step4" type="StaticBody3D" parent="Level"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 0.5, -2.6)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Level/Step4"]
+shape = SubResource("BoxShape3D_Step4")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Level/Step4"]
+mesh = SubResource("BoxMesh_Step4")
+
+[node name="StepPlatform" type="StaticBody3D" parent="Level"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 0.5, -4.4)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Level/StepPlatform"]
+shape = SubResource("BoxShape3D_StepPlatform")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Level/StepPlatform"]
+mesh = SubResource("BoxMesh_StepPlatform")
+
+[node name="Workbench" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -10)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Workbench"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.06, 0.575, 0)
+shape = SubResource("BoxShape3D_bench")
+
+[node name="Model" parent="Workbench" instance=ExtResource("3_bench")]
+
+[node name="Interactable" type="Node3D" parent="Workbench"]
+unique_name_in_owner = true
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.9)
+script = ExtResource("4_log")
+prompt_text = "Use workbench"
+
+[node name="Player" parent="." instance=ExtResource("2_player")]
+unique_name_in_owner = true

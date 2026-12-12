@@ -1,0 +1,65 @@
+class_name Interactable
+extends Node3D
+## Something the player can use with the interact action: an NPC to talk to, a
+## crafting bench, a door.
+##
+## Add an Interactable as a child of the thing, placed where the player should
+## stand near (in front of a bench, at an NPC's feet). The player shows
+## "[key] <get_prompt_text()>" for the nearest enabled one in front of them
+## within reach, and calls interact() when the interact action is pressed.
+##
+## To give it behaviour, either connect to [signal interacted], or extend this
+## class and override [method get_prompt_text] and [method interact]; an
+## override of interact() should call super(player) to keep the signal.
+
+## Every Interactable in the tree is in this group; the player looks there.
+const GROUP := &"interactable"
+
+## Emitted when [param player] uses this interactable.
+signal interacted(player: Node)
+
+## The verb phrase shown after the key, e.g. "Use workbench" or "Talk to Mira".
+@export var prompt_text := "Use"
+## A disabled interactable is never offered to the player.
+@export var enabled := true
+
+
+func _enter_tree() -> void:
+	add_to_group(GROUP)
+
+
+## The text the player's prompt shows for this interactable.
+func get_prompt_text() -> String:
+	return prompt_text
+
+
+## Uses this interactable. The player calls it when interact is pressed.
+func interact(player: Node) -> void:
+	interacted.emit(player)
+
+
+## The interactable the player should be offered: the nearest enabled one
+## within [param max_range] metres of [param origin], measured horizontally,
+## and no more than [param max_angle] radians off [param facing]. Returns null
+## when there is none.
+static func pick(origin: Vector3, facing: Vector3, candidates: Array, max_range: float,
+		max_angle: float) -> Interactable:
+	var flat_facing := Vector3(facing.x, 0.0, facing.z).normalized()
+	var best: Interactable = null
+	var best_distance := INF
+	for candidate in candidates:
+		var interactable := candidate as Interactable
+		if interactable == null or not interactable.enabled or not interactable.is_inside_tree():
+			continue
+		var offset := interactable.global_position - origin
+		offset.y = 0.0
+		var distance := offset.length()
+		if distance > max_range or distance >= best_distance:
+			continue
+		# Something right at the player's feet counts as in front of them.
+		if distance > 0.01 and flat_facing != Vector3.ZERO \
+				and flat_facing.angle_to(offset / distance) > max_angle:
+			continue
+		best = interactable
+		best_distance = distance
+	return best
