@@ -1,0 +1,14 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/kaykit_medieval_hexagon/crate_A_big.gltf" id="1_model"]
+
+[sub_resource type="BoxShape3D" id="Shape_body"]
+size = Vector3(1.05, 1.05, 1.05)
+
+[node name="CrateBig" type="StaticBody3D"]
+
+[node name="Model" parent="." instance=ExtResource("1_model")]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.525, 0)
+shape = SubResource("Shape_body")

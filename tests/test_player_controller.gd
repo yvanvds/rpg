@@ -201,3 +201,25 @@ func test_walking_away_clears_the_prompt() -> void:
 	await _teleport(Vector3.ZERO)
 	assert_null(_player.current_interactable)
 	assert_false(prompt.visible)
+
+
+func test_a_message_shows_for_a_while_then_goes() -> void:
+	var label: Label = _scene.get_node("%Player/%Message")
+	assert_eq(_player.get_message(), "", "no message at first")
+	_player.show_message("Hello", 0.5)
+	assert_eq(_player.get_message(), "Hello")
+	assert_true(label.visible, "the message shows")
+	await wait_physics_frames(15)
+	assert_eq(_player.get_message(), "Hello", "still up before its time")
+	await wait_physics_frames(30)
+	assert_eq(_player.get_message(), "", "gone after its time")
+	assert_false(label.visible)
+
+
+func test_look_toward_turns_the_model_and_the_camera() -> void:
+	_player.look_toward(Vector3.RIGHT)
+	assert_gt(_player.get_facing().dot(Vector3.RIGHT), 0.99, "the model faces +X")
+	var camera: Camera3D = _scene.get_node("%Player/%Camera3D")
+	var view := -camera.global_basis.z
+	view.y = 0.0
+	assert_gt(view.normalized().dot(Vector3.RIGHT), 0.99, "the camera looks the same way")

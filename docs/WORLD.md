@@ -45,6 +45,24 @@ crystal mine** at the forest edge. Everyone has a stake in that vote.
 | `herb_garden` | Elowen's herb garden | Walled garden and cottage; the wind chimes have gone silent. |
 | `forest_edge` | the forest edge | Standing stones, glowcap mushrooms, survey stakes; the path to the old grove. |
 
+## The map
+
+The map ([`scenes/world/village.tscn`](../scenes/world/village.tscn)) lays the
+village out along one road running north. You arrive from the south, at the
+village **entrance** between two fences; behind you a rockslide has closed the
+road through the hills. The road runs north past fields and a windmill to the
+cobbled **square** (`square`) with the old **well** (`well`) and a market. The
+Tipsy Kettle (`tavern`) stands on the west side of the square and Brannoc's
+**smithy** (`smithy`), with its anvil outside, on the east side. South-east of
+the square, a lane leads to Fizzwick's **workshop** (`workshop`), with the
+shared **crafting bench** (`crafting_bench`) beside it. From the square the
+forest path runs north through the meadows, past Elowen's cottage and fenced
+**herb garden** (`herb_garden`), to the **forest edge** (`forest_edge`): a
+clearing with a ring of standing stones, a warden's campfire and a line of
+survey stakes, where the path enters the Elderwood and is blocked by a fallen
+tree. The slow river runs along the east side; wooded hills close the valley
+all round.
+
 ## People
 
 **Fizzwick Brassbottom** (`fizzwick`): gnome, 63, tinkerer, Guild of Tinkerers.

@@ -54,6 +54,8 @@ signal interactable_changed(interactable: Interactable)
 @export var interact_range := 2.0
 ## How far off the way the player faces an interactable can be, in degrees.
 @export var interact_max_angle_deg := 70.0
+## How long a message from [method show_message] stays up, in seconds.
+@export var message_seconds := 3.0
 
 ## Camera yaw and pitch, in radians. Yaw 0 looks along -Z.
 var camera_yaw := 0.0
@@ -66,11 +68,13 @@ var current_animation := &""
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var _jump_requested := false
 var _animation_player: AnimationPlayer
+var _message_time_left := 0.0
 
 @onready var _visual: Node3D = %Visual
 @onready var _camera_pivot: Node3D = %CameraPivot
 @onready var _spring_arm: SpringArm3D = %SpringArm3D
 @onready var _prompt: Label = %InteractPrompt
+@onready var _message: Label = %Message
 
 
 func _ready() -> void:
@@ -135,6 +139,9 @@ func _physics_process(delta: float) -> void:
 	_update_animation()
 	_update_interactable()
 	_visual.visible = _spring_arm.get_hit_length() >= hide_model_within
+	if _message_time_left > 0.0:
+		_message_time_left -= delta
+		_message.visible = _message_time_left > 0.0
 
 
 ## Turns the camera by a mouse motion of [param relative] pixels.
@@ -159,6 +166,26 @@ func get_zoom() -> float:
 ## Turns the model to face [param direction] at once.
 func face(direction: Vector3) -> void:
 	_visual.rotation.y = PlayerMovement.yaw_facing(direction)
+
+
+## Turns the model to face [param direction] and puts the camera behind it.
+func look_toward(direction: Vector3) -> void:
+	face(direction)
+	camera_yaw = wrapf(PlayerMovement.yaw_facing(direction) + PI, -PI, PI)
+	_apply_camera_rotation()
+
+
+## Shows [param text] at the top of the screen for [param seconds] (default:
+## [member message_seconds]): what happened when something was used.
+func show_message(text: String, seconds := -1.0) -> void:
+	_message.text = text
+	_message.visible = true
+	_message_time_left = seconds if seconds > 0.0 else message_seconds
+
+
+## The message on screen, or "" when there is none.
+func get_message() -> String:
+	return _message.text if _message.visible else ""
 
 
 ## The horizontal direction the model faces.

@@ -236,6 +236,8 @@ Crafting is **AI-judged**.
 - **Interaction:** anything usable (NPCs, crafting benches, doors) carries an
   `Interactable` node. The player is offered the nearest one in front of them
   within 2 m, shown as "[E] Use workbench", and the interact action uses it.
+  What it did can be shown as a short message at the top of the screen
+  (`Player.show_message`).
 - The controller is `scenes/player/player.tscn`; `scenes/debug/player_test.tscn`
   is a test ground with a ramp, steps, a wall and a test workbench.
 
@@ -327,6 +329,63 @@ as one line naming the file.
 The first village is **Mossbrook**, in the realm of **Aerendel**, with four
 NPCs pulling in different directions over a vote on a crystal mine at the
 forest edge. [`WORLD.md`](WORLD.md) is the readable overview.
+
+### The map
+
+The village map is [`scenes/world/village.tscn`](../scenes/world/village.tscn),
+the game's main scene. Its layout follows [`WORLD.md`](WORLD.md#the-map).
+
+![Mossbrook from above](images/village_top_down.jpg)
+
+- **Size**: the walkable area is about 275 × 340 m, about two minutes' walk
+  (3 m/s) from the entrance in the south to the forest edge in the north.
+- **Structure**: the root (`Village`, `scripts/world/village.gd`) holds the
+  shared environment, the player and the map's **areas**. An area is a
+  `NavigationRegion3D` holding everything it is made of: its terrain, roads,
+  buildings, props, dressing, place markers and NPC spawns. There is one area,
+  `Mossbrook`; more areas are added as sibling regions (or scenes instanced as
+  siblings), and the place and spawn lookups search them all.
+- **Ground**: a `Terrain` (`scripts/world/terrain/`) is a flat-shaded,
+  vertex-coloured grid of 2 m cells with gentle noise. It conforms to the
+  features authored in its area: `TerrainPad`s level and paint a patch
+  (building plots, the cobbled square, the garden, fields, a pass through the
+  hills), `TerrainPath`s paint roads, and a `TerrainRiver` carves its bed and
+  shows its water. Each building scene under `scenes/world/props/` carries its
+  own pad, so a moved building takes its level plot with it. Nodes in the
+  `snap_to_ground` group (markers, spawns, props) are put on the ground when
+  the terrain is built, so authoring them needs only x and z. The ground and
+  its collision are built at load (with the dressing, under a second), not
+  stored.
+- **Dressing**: `Scatter` (`scripts/world/scatter.gd`) places grass, rocks
+  and trees over an area, keeping off roads, pads and river banks, with a fixed
+  seed so the layout never changes by itself. Copies are drawn with
+  `MultiMeshInstance3D`s in 64 m tiles; trees and rocks get a cylinder collider
+  each.
+- **Boundaries** are natural, not invisible walls: outside the walkable area
+  the ground climbs steeper than 45°, with the Elderwood on the hills to the
+  north and woods all round; the river runs along the east side; a rockslide
+  closes the south road's pass, and a fallen tree lies across the path into the
+  Elderwood. Both are where later areas can connect.
+- **Places**: one `Place` marker (`scripts/world/place.gd`) per place id in
+  `data/places/`, standing where an NPC would stand (in front of a door,
+  beside the well). `Village.get_place_position(id)` looks one up. Each NPC
+  has an `NpcSpawn` by the place its schedule starts the day at, and the
+  player starts at `PlayerSpawn`, at the village entrance, facing north.
+- **Crafting bench**: the `crafting_bench` place has the Kenney workbench
+  (`scenes/world/crafting_bench.tscn`), an `Interactable` that for now only
+  says "The bench is not ready yet."
+- **Navigation**: each area's navigation mesh is baked from its static
+  colliders when the map loads, on a worker thread (about 1.5 s), so it never
+  goes stale; `Village.navigation_ready` says when paths can be found. Agents
+  are 0.5 m in radius and 2 m tall, climb 25 cm and slopes up to 45°.
+- **Cost**: at 1920 × 1080 with V-Sync off and no frame cap, a frame takes
+  1.5 to 1.9 ms (about 520 to 660 fps; under 1 ms of it on the GPU) on an RTX
+  5070 Laptop GPU, against 16.7 ms at the 60 fps cap. Draw calls stay under
+  500.
+
+![The village square](images/village_square.jpg)
+![The crafting bench's placeholder message](images/village_bench.jpg)
+![The forest edge](images/village_forest_edge.jpg)
 
 ## First milestone
 
