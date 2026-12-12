@@ -61,6 +61,40 @@ Therefore runtime AI calls must be:
 - **infrequent**;
 - spent mainly on NPCs that are **near or relevant to the player**.
 
+### Implementation
+
+- **Interface**: `AiProvider` (`scripts/ai/ai_provider.gd`).
+  `await provider.request(system_prompt, message, tier, schema, timeout)`
+  returns an `AiResult` (`ok`, `text`, `json`, `error`, `duration_sec`).
+  Failures (CLI errors, non-zero exits, timeouts, schema mismatches) come back
+  as `ok = false` with a readable error, never as a crash. At most 2 requests
+  run at once; the rest are queued. Providers keep running while the scene tree
+  is paused.
+- **`AI` autoload** (`scripts/ai/ai.gd`) holds the active provider. Project
+  settings under `rpg/ai/` pick it (`provider`: `claude_cli` or `fake`), map
+  the tiers to CLI model aliases (`models/fast` = `haiku`, `models/smart` =
+  `sonnet`), and set the concurrency cap and default timeout.
+- Every structured reply is checked against its JSON Schema by the engine
+  (`JsonSchemaLite`), even when the provider enforced it already.
+- `FakeAiProvider` returns canned or scripted replies, for tests and offline
+  play.
+- `ClaudeCliProvider` runs one `claude -p` per request, through
+  `/bin/sh -c 'cd <sandbox> && exec claude ... </dev/null'`, with
+  `--output-format json --model <alias> --system-prompt <text> --tools ""
+  --no-session-persistence --strict-mcp-config --setting-sources ""` (and
+  `--json-schema` when a schema is given). Never `--bare`: it turns off the
+  OAuth login of a Claude subscription. The working dir is
+  `user://ai_sandbox/`.
+- **Isolation findings** (Claude Code 2.1.346):
+  - A `CLAUDE.md` in the working dir or any parent is loaded by default, even
+    with `--system-prompt`. `--setting-sources ""` stops it. A live test
+    (`tests/test_claude_cli_live.gd`) checks this with a canary word.
+  - The user-level `~/.claude/CLAUDE.md` is **not verified** yet (issue #19).
+    It belongs to the `user` setting source, which `--setting-sources ""`
+    excludes.
+  - Without stdin redirected from `/dev/null`, `claude -p` waits 3 s for stdin
+    on every call.
+
 ## AI proposes, engine disposes
 
 This is the core rule of the runtime AI integration.
