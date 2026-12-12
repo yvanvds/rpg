@@ -168,6 +168,7 @@ func test_scatter_is_deterministic_and_keeps_its_distances() -> void:
 	scatter.build()
 	assert_ne(scatter.transforms, first, "another seed gives another layout")
 	scatter.free()
+	assert_no_new_orphans("rebuilds free the copies they replace")
 
 
 func test_a_terrain_can_sit_anywhere() -> void:
