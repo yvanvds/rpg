@@ -1,0 +1,185 @@
+# Design
+
+This is the source of truth for what this project is building. Design decisions
+are recorded here; when a decision changes, update this document in the same
+change that implements it. Questions that are not yet settled are listed under
+[Open questions](#open-questions) and must not be treated as decided.
+
+## Vision
+
+- A **personal-experiment 3D RPG** in Godot, built to goof around in during the
+  evening. It is not commercial and not meant to be polished. Others may pick it
+  up, but that is secondary.
+- Focus: **exploration, crafting and questing**. Fighting can happen, but the
+  world is *not* filled with enemies.
+- Theme: **high fantasy first, steampunk second**. Steampunk is an accent: gnome
+  tinkerers, brass gadgets, smokestacks.
+- Tone: **deliberately mixed**, with whimsical and grounded side by side. For
+  example, eccentric inventors bickering over patents live in the same village
+  as a quiet story about forest spirits leaving as industry arrives.
+- The core idea of the experiment: **content is AI-generated**. NPCs make
+  decisions and hold conversations by querying an LLM.
+
+## Two AIs
+
+The project uses AI in two distinct roles.
+
+- **Authoring AI** (build time): Claude Code, working in this repo, creates the
+  world as data files: the lore bible, places, factions, items, and NPC
+  definitions (personality, backstory, secrets, relationships, goals). The owner
+  wants Claude to do all the work, world creation included.
+- **Runtime AI** (play time): the game queries an LLM during play for NPC
+  dialogue, NPC decisions, crafting judgement and memory compaction.
+
+The rich context written by the authoring AI is what keeps the runtime AI's
+output grounded in the world.
+
+## Runtime AI providers
+
+- The runtime AI sits behind a **pluggable provider interface**, so the player
+  can choose their own AI.
+- **The first (and for now only) provider is the local Claude Code CLI**
+  (`claude -p`, non-interactive), spawned by the game as a subprocess. Future
+  candidates: the Anthropic API, OpenAI-compatible endpoints, Ollama.
+- The CLI must be invoked:
+  - with **tools disabled**,
+  - with a **game-specific system prompt**,
+  - **without picking up this repo's project context** (such as `CLAUDE.md`),
+
+  so that the runtime AI only role-plays and never edits files.
+- **Model tiering**: a cheap, fast model (e.g. Haiku) for background NPC
+  decisions; a stronger model for dialogue.
+
+Constraints:
+
+- A CLI call takes **seconds**.
+- Background calls use up the owner's Claude subscription quota.
+
+Therefore runtime AI calls must be:
+
+- **asynchronous**: they never block the game loop;
+- **infrequent**;
+- spent mainly on NPCs that are **near or relevant to the player**.
+
+## AI proposes, engine disposes
+
+This is the core rule of the runtime AI integration.
+
+- The LLM **never mutates game state directly**.
+- It returns **structured JSON**, for example `{speech, mood, actions[]}`, where
+  actions are things like `give_item`, `offer_quest`, `walk_to` or `refuse`.
+- The engine **validates each action** against the real game rules and the
+  current state. Only valid actions are applied; invalid ones are dropped.
+
+## Real-time world, slow brain
+
+- The world runs in **real time**. An NPC's moment-to-moment behaviour is
+  ordinary game AI: navmesh movement, schedules, simple behaviours.
+- The LLM sets **goals**. It is consulted only at meaningful moments:
+  - when the player talks to the NPC;
+  - when a notable event happens near the NPC;
+  - periodically, roughly once per in-game day.
+- During a conversation the world may **slow down or pause** around the player
+  to hide latency. Dialogue text may **stream**.
+
+## Conversation
+
+- The player types **free text** to NPCs. There are no dialogue-option menus.
+
+## NPC memory
+
+NPCs remember the player across sessions; their memory is persisted in save
+files. Memory has three layers:
+
+1. **Recent**: the last few interactions, kept verbatim.
+2. **Rolling summary**: older history. When the recent layer passes a size
+   threshold, the runtime LLM rewrites the summary to fold older interactions
+   in (compaction).
+3. **Core facts**: a few permanent facts and the NPC's overall attitude toward
+   the player. Never compacted.
+
+**Gossip**: NPCs can pass facts to each other. Each passed fact is tagged with
+its source. Facts may distort as they spread; this is a feature, not a bug.
+
+## Crafting
+
+Crafting is **AI-judged**.
+
+- The player describes what they try to make from the materials they have. The
+  runtime AI judges whether it works and what comes out.
+- Guardrails:
+  - **Power budget**: the tiers and properties of the input materials bound what
+    the output can be. The engine enforces the budget; the AI supplies
+    plausibility and flavour.
+  - **Canonization**: a successful invention is stored in a recipe registry so it
+    can be reproduced. The player builds up a recipe book of their discoveries.
+- Visuals: the AI must pick from a fixed set of **base item types** (e.g. blade,
+  spear, gauntlet, goggles, potion, gadget, ...), each with a stock mesh and
+  icon. Variation comes from the name, tint/material, stats and description.
+
+## Player character
+
+- A **blank slate**, created by the player.
+- **Multiple races** from a high-fantasy set. A clockwork/automaton race is being
+  considered as the steampunk entry point (see
+  [Open questions](#open-questions)).
+- Asset approach: **one shared humanoid skeleton and animation set**. Races are
+  made from body proportions plus swappable heads, ears and colours.
+- NPCs may react differently to the player's race. This emerges from the runtime
+  prompts; it is not scripted.
+
+## Camera and controls
+
+- **Third-person, over the shoulder.**
+
+## Art direction
+
+- 3D at **modest fidelity**: "games from ~10 years ago are good enough". It must
+  stay **light on the GPU** (frame cap, simple shading).
+- **Flat-shaded, stylised low-poly.** This style was chosen because it lets
+  mixed free asset packs blend together. Unify them with a shared palette,
+  shared lighting, and optionally a toon/outline shader.
+- Assets: **free packs from the internet, CC0 preferred** (e.g. Quaternius,
+  KayKit, Kenney, Poly Haven). Mixing packs is expected. Licensing rules are in
+  [`CLAUDE.md`](../CLAUDE.md#asset-licensing); attribution goes in
+  [`CREDITS.md`](../CREDITS.md).
+- **Blender**, scripted and run headless via Python, may be used to recolour
+  assets, kitbash (e.g. add steampunk parts to fantasy buildings), or model
+  simple props.
+
+## World
+
+- **One hand-authored map**, authored by Claude, **grown incrementally** over the
+  course of the project.
+
+## First milestone
+
+The first milestone is a vertical slice.
+
+1. **CLI bridge proof** (before the village): a standalone proof that Godot can
+   spawn `claude -p`, send an NPC prompt, and receive and validate the JSON
+   response without freezing the game.
+2. **One small village**:
+   - walk around in third person;
+   - 3–4 NPCs the player can talk to in free text;
+   - one NPC can give a simple quest;
+   - one crafting bench with AI-judged crafting.
+
+## Tech choices
+
+- **Godot 4.x**, standard (non-.NET) build.
+- **GDScript**. Not C#, which would need the .NET build of Godot.
+- Godot is not installed yet; installing it is a later issue.
+
+## Open questions
+
+These are not decided. Do not resolve them without the owner; when one is
+settled, move the decision into the relevant section above.
+
+- **Live vs. pre-generated content**: how much world content is generated live
+  during play versus pre-generated at build time. The current lean is "a lot at
+  build time".
+- **Combat design**: combat exists but is rare. Nothing is designed yet.
+- **Race list**: the exact set of playable races (including whether there is a
+  clockwork/automaton race).
+- **Save files**: the save-file format and location.
