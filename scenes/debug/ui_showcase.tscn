@@ -1,0 +1,265 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/debug/ui_showcase.gd" id="1_showcase"]
+
+[node name="UiShowcase" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_showcase")
+
+[node name="Background" type="ColorRect" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Columns" type="HBoxContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="TypePanel" type="PanelContainer" parent="Columns"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 0.9
+
+[node name="Type" type="VBoxContainer" parent="Columns/TypePanel"]
+layout_mode = 2
+
+[node name="Heading" type="Label" parent="Columns/TypePanel/Type"]
+layout_mode = 2
+theme_type_variation = &"UiLabel"
+text = "Type styles"
+uppercase = true
+
+[node name="TitleXL" type="Label" parent="Columns/TypePanel/Type"]
+layout_mode = 2
+theme_type_variation = &"TitleXL"
+text = "The Clockwork Heir"
+
+[node name="TitleLG" type="Label" parent="Columns/TypePanel/Type"]
+layout_mode = 2
+theme_type_variation = &"TitleLG"
+text = "Character"
+
+[node name="TitleMD" type="Label" parent="Columns/TypePanel/Type"]
+layout_mode = 2
+theme_type_variation = &"TitleMD"
+text = "Inventory"
+
+[node name="UiLabel" type="Label" parent="Columns/TypePanel/Type"]
+layout_mode = 2
+theme_type_variation = &"UiLabel"
+text = "Equip"
+uppercase = true
+
+[node name="BodyLG" type="Label" parent="Columns/TypePanel/Type"]
+layout_mode = 2
+theme_type_variation = &"BodyLG"
+text = "The gears remember what the city forgot."
+autowrap_mode = 3
+
+[node name="Body" type="Label" parent="Columns/TypePanel/Type"]
+layout_mode = 2
+theme_type_variation = &"Body"
+text = "Deliver the escapement to the Guild of Horologists."
+autowrap_mode = 3
+
+[node name="BodySm" type="Label" parent="Columns/TypePanel/Type"]
+layout_mode = 2
+theme_type_variation = &"BodySm"
+text = "Damage 42–57 · Weight 0.40 · Value 1,280"
+
+[node name="Flavor" type="Label" parent="Columns/TypePanel/Type"]
+layout_mode = 2
+theme_type_variation = &"Flavor"
+text = "Forged in the heart of a dying engine."
+
+[node name="Caption" type="Label" parent="Columns/TypePanel/Type"]
+layout_mode = 2
+theme_type_variation = &"Caption"
+text = "Requires level 18"
+
+[node name="Separator" type="HSeparator" parent="Columns/TypePanel/Type"]
+layout_mode = 2
+
+[node name="TooltipHeading" type="Label" parent="Columns/TypePanel/Type"]
+layout_mode = 2
+theme_type_variation = &"UiLabel"
+text = "Tooltip"
+uppercase = true
+
+[node name="Tooltip" type="PanelContainer" parent="Columns/TypePanel/Type"]
+layout_mode = 2
+size_flags_horizontal = 0
+theme_type_variation = &"TooltipPanel"
+
+[node name="Card" type="VBoxContainer" parent="Columns/TypePanel/Type/Tooltip"]
+layout_mode = 2
+theme_type_variation = &"ListColumn"
+
+[node name="Name" type="Label" parent="Columns/TypePanel/Type/Tooltip/Card"]
+layout_mode = 2
+theme_type_variation = &"TitleMD"
+text = "Brass Escapement"
+
+[node name="TypeLine" type="Label" parent="Columns/TypePanel/Type/Tooltip/Card"]
+layout_mode = 2
+theme_type_variation = &"Flavor"
+text = "Rare clockwork part"
+
+[node name="Stats" type="Label" parent="Columns/TypePanel/Type/Tooltip/Card"]
+layout_mode = 2
+theme_type_variation = &"BodySm"
+text = "Precision 12 · Durability 40"
+
+[node name="Requirement" type="Label" parent="Columns/TypePanel/Type/Tooltip/Card"]
+layout_mode = 2
+theme_type_variation = &"Caption"
+text = "Requires level 18"
+
+[node name="ControlsPanel" type="PanelContainer" parent="Columns"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 1.3
+
+[node name="Controls" type="VBoxContainer" parent="Columns/ControlsPanel"]
+layout_mode = 2
+
+[node name="Heading" type="Label" parent="Columns/ControlsPanel/Controls"]
+layout_mode = 2
+theme_type_variation = &"TitleMD"
+text = "Buttons"
+
+[node name="Buttons" type="HFlowContainer" parent="Columns/ControlsPanel/Controls"]
+layout_mode = 2
+
+[node name="EquipButton" type="Button" parent="Columns/ControlsPanel/Controls/Buttons"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "EQUIP"
+
+[node name="CompareButton" type="Button" parent="Columns/ControlsPanel/Controls/Buttons"]
+layout_mode = 2
+theme_type_variation = &"IronButton"
+text = "COMPARE"
+
+[node name="CancelButton" type="Button" parent="Columns/ControlsPanel/Controls/Buttons"]
+layout_mode = 2
+theme_type_variation = &"GhostButton"
+text = "CANCEL"
+
+[node name="LockedButton" type="Button" parent="Columns/ControlsPanel/Controls/Buttons"]
+layout_mode = 2
+disabled = true
+text = "LOCKED"
+
+[node name="AddButton" type="Button" parent="Columns/ControlsPanel/Controls/Buttons"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "ADD"
+
+[node name="StatesHeading" type="Label" parent="Columns/ControlsPanel/Controls"]
+layout_mode = 2
+theme_type_variation = &"TitleMD"
+text = "States"
+
+[node name="States" type="GridContainer" parent="Columns/ControlsPanel/Controls"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="GlyphsHeading" type="Label" parent="Columns/ControlsPanel/Controls"]
+layout_mode = 2
+theme_type_variation = &"TitleMD"
+text = "Glyphs"
+
+[node name="Glyphs" type="HFlowContainer" parent="Columns/ControlsPanel/Controls"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="FieldsPanel" type="PanelContainer" parent="Columns"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="Fields" type="VBoxContainer" parent="Columns/FieldsPanel"]
+layout_mode = 2
+
+[node name="Heading" type="Label" parent="Columns/FieldsPanel/Fields"]
+layout_mode = 2
+theme_type_variation = &"TitleMD"
+text = "Fields and lists"
+
+[node name="NameLabel" type="Label" parent="Columns/FieldsPanel/Fields"]
+layout_mode = 2
+theme_type_variation = &"UiLabel"
+text = "Character name"
+uppercase = true
+
+[node name="NameEdit" type="LineEdit" parent="Columns/FieldsPanel/Fields"]
+layout_mode = 2
+placeholder_text = "Name your character"
+
+[node name="NotesLabel" type="Label" parent="Columns/FieldsPanel/Fields"]
+layout_mode = 2
+theme_type_variation = &"UiLabel"
+text = "Journal"
+uppercase = true
+
+[node name="Notes" type="TextEdit" parent="Columns/FieldsPanel/Fields"]
+custom_minimum_size = Vector2(0, 110)
+layout_mode = 2
+text = "Met the clockmaker at the mill. She wants copper for the boiler before the festival."
+wrap_mode = 1
+
+[node name="QuestsLabel" type="Label" parent="Columns/FieldsPanel/Fields"]
+layout_mode = 2
+theme_type_variation = &"UiLabel"
+text = "Quests"
+uppercase = true
+
+[node name="Quests" type="ScrollContainer" parent="Columns/FieldsPanel/Fields"]
+custom_minimum_size = Vector2(0, 250)
+layout_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="QuestRows" type="VBoxContainer" parent="Columns/FieldsPanel/Fields/Quests"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"ListColumn"
+
+[node name="SlotsLabel" type="Label" parent="Columns/FieldsPanel/Fields"]
+layout_mode = 2
+theme_type_variation = &"UiLabel"
+text = "Wells"
+uppercase = true
+
+[node name="Slots" type="HBoxContainer" parent="Columns/FieldsPanel/Fields"]
+layout_mode = 2
+
+[node name="BagSlot" type="PanelContainer" parent="Columns/FieldsPanel/Fields/Slots"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(56, 56)
+layout_mode = 2
+theme_type_variation = &"Well"
+
+[node name="EmptySlot" type="PanelContainer" parent="Columns/FieldsPanel/Fields/Slots"]
+custom_minimum_size = Vector2(56, 56)
+layout_mode = 2
+theme_type_variation = &"Well"
+
+[node name="EmptySlot2" type="PanelContainer" parent="Columns/FieldsPanel/Fields/Slots"]
+custom_minimum_size = Vector2(56, 56)
+layout_mode = 2
+theme_type_variation = &"Well"

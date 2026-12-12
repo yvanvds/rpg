@@ -813,6 +813,87 @@ village:
 
 ![Fizzwick's workshop](images/village_workshop.jpg)
 
+## UI
+
+The interface follows the **Brass & Vellum** design system in
+[`design_system/`](../design_system/README.md): cast brass, dark iron, oiled
+wood, wells and vellum, lit from above, set in Cinzel and EB Garamond. Its
+README holds the principles, colours, type, spacing, shapes, states and
+motion; its components are written for HTML and CSS and are the reference
+for how each screen should look. The owner chose this "realistic high
+fantasy" look for the UI even though the 3D world is stylised low-poly.
+
+- **Tokens are the source of truth.** `design_system/tokens.json` is mapped
+  into Godot by [`tools/build_ui_theme.gd`](../tools/build_ui_theme.gd)
+  (logic in `scripts/ui/ui_theme_builder.gd`), which writes three things:
+  - `scripts/ui/ui_tokens.gd`: `UiTokens`, one constant per token, named
+    after it (`surface-100` → `SURFACE_100`, `space-5` → `SPACE_5`;
+    references such as `accent-text` → `BRASS_300` stay references). A
+    radius in % is a fraction of the box. It also names the theme's type
+    variations (`TYPE_TITLE_XL`, `TYPE_IRON_BUTTON`…).
+  - `ui/theme/brass_vellum.tres`: the project's default theme
+    (`gui/theme/custom`).
+  - `assets/ui/icons/*.svg`: the interface glyphs, from
+    `design_system/components/bundle.js`.
+
+  After changing a token, rerun the tool, import, and commit its output. The
+  same tokens always give byte-identical files, and tests fail when the
+  committed files are out of date. `design_system/` has a `.gdignore`, so
+  Godot doesn't import its JSON, HTML or CSS; the tool reads the files
+  directly.
+- **Type** comes from the vendored variable fonts in `assets/fonts/` (SIL
+  OFL), never from the web. Each type style is a Label type variation named
+  after its token: `TitleXL`, `TitleLG`, `TitleMD`, `UiLabel`, `BodyLG`,
+  `Body` (the default font), `BodySm`, `Flavor` (italic) and `Caption`. They
+  use the token size, weight, letter spacing (rounded to whole pixels) and
+  line height (as `line_spacing`). EB Garamond uses lining, tabular figures;
+  Cinzel has neither. Godot themes can't change case, so a `UiLabel` Label
+  sets `uppercase = true` and button text is written in capitals. Cinzel
+  draws lower case as small capitals otherwise.
+- **Materials are StyleBoxes rebuilt from the tokens.** `BvStyleBox`
+  (`scripts/ui/bv_style_box.gd`) draws the layers of `bundle.css`: drop
+  shadow, a gradient body lit from above, fine-noise and wood-grain textures,
+  inset shadows, bevel lines, a border or the 145° brass frame, and the
+  selected-row diamond. The grain textures are procedural `NoiseTexture2D`s
+  stored in the theme. The theme provides:
+  - panels (`PanelContainer`, `Panel`): brass frame, dark wood, drop shadow;
+  - buttons: the brass plate (`Button`), `IronButton` and `GhostButton`, each
+    with normal, hover (brighter), pressed (moves down 2 px, the bevel
+    becomes an inset shadow), disabled (desaturated and darker) and focus
+    styles;
+  - wells: `LineEdit`, `TextEdit` and the `Well` PanelContainer variation;
+  - list rows: `ListRow`, a toggle Button (hover `surface-300`; selected = a
+    brass diamond and a warm wash, never a coloured border) in a
+    `ListColumn` VBox, plus `ItemList` and `PopupMenu`;
+  - scroll bars, tooltips (`TooltipPanel`, `TooltipLabel`), separators, and
+    `space-3` gaps in box, flow and grid containers.
+
+  The focus ring (2 px `aether-400`, 2 px out) is on every interactive
+  control. Existing screens get this look from the default theme. Each one
+  is reworked onto the components in its own issue.
+- **Glyphs** (`UiGlyphs`) are white 24 px line icons, tinted with a token
+  colour when shown (`self_modulate`, or a Button's theme icon colours).
+- **Scaling**: the UI is laid out at 1920×1080 and stretched uniformly to
+  the window (stretch mode `canvas_items`, aspect `expand`), so windows never
+  reflow. The window opens at 1280×720. The `rpg/ui/scale` setting (0.8 to
+  1.5, default 1.0) multiplies the scale. The `UiSettings` autoload applies
+  it at start and whenever settings change. A settings window is still to
+  come.
+- **Motion**: `UiMotion` has the standard timings: 100 ms for presses and
+  hovers, 240 ms for toggles and toasts, and a 160 ms fade plus 8 px rise
+  when a window opens. There's no bounce. With `rpg/ui/reduce_motion` on,
+  all motion is instant.
+- **No raw values in UI code**: UI scripts and scenes use the theme and
+  `UiTokens`, never a colour literal or a colour or font-size override
+  (`tests/test_ui_lint.gd`, see [`CLAUDE.md`](../CLAUDE.md#ui)).
+
+[`scenes/debug/ui_showcase.tscn`](../scenes/debug/ui_showcase.tscn) shows
+every type style, button variant and state, the fields, a list, panels,
+wells, a tooltip card and the glyphs, all drawn by the theme. It is the
+visual check against the HTML previews in `design_system/components/`:
+
+![UI showcase](images/ui_showcase.jpg)
+
 ## World
 
 - **One hand-authored map**, authored by Claude, **grown incrementally** over the

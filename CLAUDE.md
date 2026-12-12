@@ -82,8 +82,31 @@ The repo is **public**, so every committed asset must be redistributable.
 - **CC0 is preferred.**
 - **CC-BY is allowed**, provided a row is added to [`CREDITS.md`](CREDITS.md) in
   the **same commit** as the asset.
+- **Fonts may also be SIL OFL** (in `assets/fonts/`, with the licence text and
+  a `CREDITS.md` row).
 - **Never commit assets whose licence forbids redistribution** (e.g. raw Mixamo
   files).
+
+## UI
+
+The UI follows the Brass & Vellum design system
+([`design_system/README.md`](design_system/README.md)), mapped into Godot as
+described in [`docs/DESIGN.md`](docs/DESIGN.md#ui).
+
+- **No raw values in UI code.** Never write a colour literal (`Color(...)`,
+  `Color.RED`, `"#rrggbb"`) or a colour or font-size theme override in a UI
+  script or scene. Use the default theme (type variations such as `TitleMD`,
+  `IronButton` and `ListRow`) and the `UiTokens` constants. If something is
+  missing, add a token to `design_system/tokens.json` (or a style to the
+  theme builder) and rerun `tools/build_ui_theme.gd`.
+- When a screen moves to the theme, add its scripts and scenes to
+  `UI_FILES` in [`tests/test_ui_lint.gd`](tests/test_ui_lint.gd).
+- Never hand-edit `scripts/ui/ui_tokens.gd`, `ui/theme/brass_vellum.tres` or
+  `assets/ui/icons/`. They're generated:
+
+  ```sh
+  godot --headless -s tools/build_ui_theme.gd && godot --headless --import
+  ```
 
 ## Runtime data stays out of git
 

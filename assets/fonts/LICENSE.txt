@@ -1,0 +1,17 @@
+Fonts for the Brass & Vellum UI (design_system/README.md, "Typography").
+
+- Cinzel (Cinzel-Variable.ttf), by Natanael Gama and the Cinzel Project
+  Authors, https://github.com/NDISCOVER/Cinzel
+- EB Garamond (EBGaramond-Variable.ttf, EBGaramond-Italic-Variable.ttf), by
+  Georg Duffner, Octavio Pardo and the EB Garamond Project Authors,
+  https://github.com/octaviopardo/EBGaramond12
+
+Both were downloaded unchanged from the Google Fonts repository,
+https://github.com/google/fonts (ofl/cinzel and ofl/ebgaramond), and renamed.
+
+License:
+SIL Open Font License, Version 1.1
+https://openfontlicense.org
+
+The full licence texts, with each font's copyright line, are in
+OFL-Cinzel.txt and OFL-EBGaramond.txt.
