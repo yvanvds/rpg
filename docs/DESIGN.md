@@ -1107,6 +1107,15 @@ NPCs are still KayKit characters (see [Art direction](#art-direction)).
   walking base bodies take about 0.19 ms of GPU time a frame, 10 baked
   random characters about 0.23 ms, and 10 live blend-shaped ones about
   2.2 ms.
+- **Culling a live body** (#53): the renderer culls a skinned mesh by its
+  bones' bounds, which the mesh keeps for its unshaped vertices; blend shapes
+  do not move them. A shape that moves a whole part (height moves the eyes,
+  brows and lashes up to half a metre) leaves that part's bounds behind, so
+  in a close-up it was culled. `apply` therefore grows each live part's cull
+  box (`extra_cull_margin`) by `CharacterAppearance.cull_margin`: each
+  shape's furthest vertex move times its weight, summed, times the head
+  scale. A soft gear piece put on a live body gets the same. A baked part's
+  bounds fit its shaped vertices, so `bake` sets its margin back to 0.
 - **Animation** for the new rig: the Quaternius Universal Animation Library,
   retargeted at import (see [Art direction](#art-direction)). The player
   walks at 1.6 m/s, a brisk walk for the walk clip, and runs (sprints) at

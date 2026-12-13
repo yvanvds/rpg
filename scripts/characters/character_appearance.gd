@@ -71,6 +71,9 @@ const META_LEG_SCALES := &"character_appearance_leg_scales"
 const META_WEIGHTS := &"character_appearance_weights"
 
 static var _manifest := {}
+## Mesh -> {blend shape name: how far that shape moves the mesh's furthest
+## vertex at weight 1}, for [method cull_margin]. Filled per mesh as needed.
+static var _reaches := {}
 
 ## The race's id. Change it with [method set_race], which moves the
 ## sliders into the new race's ranges.
@@ -374,11 +377,15 @@ func apply(model: Node) -> bool:
 		elif mesh.name == EYE_MESH:
 			mesh.set_instance_shader_parameter(EYE_COLOR_PARAMETER, eye_color)
 	_fit_skeleton(skeleton, meshes, weights)
+	var bone_scale := 1.0
 	for slider in definitions.sliders:
 		if slider.has("bone"):
 			var bone := skeleton.find_bone(slider.bone)
 			if bone >= 0:
 				skeleton.set_bone_pose_scale(bone, Vector3.ONE * get_value(slider.id))
+				bone_scale = maxf(bone_scale, get_value(slider.id))
+	for mesh in meshes:
+		mesh.extra_cull_margin = cull_margin(mesh.mesh, weights) * bone_scale
 	skeleton.set_meta(META_WEIGHTS, weights)
 	CharacterGear.refit(model)
 	return true
@@ -410,10 +417,55 @@ static func applied_weights(model: Node) -> Dictionary:
 	return skeleton.get_meta(META_WEIGHTS, {}) if skeleton != null else {}
 
 
+## How far, at most, blend-shape weights [param weights] (shape name ->
+## weight) move any vertex of [param mesh] from where it is unshaped.
+##
+## The renderer culls a skinned mesh by its bones' bounds, which the mesh
+## keeps for its unshaped vertices: blend shapes do not move them. A shape
+## that moves a whole part, as height does the eyes, brows and lashes (#53),
+## leaves that part's bounds behind, and close up the camera can see the
+## part while its bounds are out of view, so it is culled. [method apply]
+## grows each live mesh's cull box by this much (its extra_cull_margin);
+## a baked mesh ([method bake_mesh]) has bounds for its shaped vertices and
+## needs none. The bound is each shape's furthest move times its weight,
+## summed, so it may be larger than the true move but never smaller.
+static func cull_margin(mesh: Mesh, weights: Dictionary) -> float:
+	var array_mesh := mesh as ArrayMesh
+	if array_mesh == null or array_mesh.get_blend_shape_count() == 0:
+		return 0.0
+	var reaches := shape_reaches(array_mesh)
+	var margin := 0.0
+	for shape: String in weights:
+		margin += absf(weights[shape]) * reaches.get(shape, 0.0)
+	return margin
+
+
+## Shape name -> how far that blend shape, at weight 1, moves [param mesh]'s
+## furthest vertex (over all its surfaces). Worked out once per mesh.
+static func shape_reaches(mesh: ArrayMesh) -> Dictionary:
+	if _reaches.has(mesh):
+		return _reaches[mesh]
+	var reaches := {}
+	for surface in mesh.get_surface_count():
+		var base: PackedVector3Array = mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]
+		var shapes := mesh.surface_get_blend_shape_arrays(surface)
+		for index in shapes.size():
+			# The shapes hold positions, not offsets, in both blend-shape modes.
+			var moved: PackedVector3Array = shapes[index][Mesh.ARRAY_VERTEX]
+			var furthest := 0.0
+			for i in mini(moved.size(), base.size()):
+				furthest = maxf(furthest, moved[i].distance_squared_to(base[i]))
+			var shape := String(mesh.get_blend_shape_name(index))
+			reaches[shape] = maxf(reaches.get(shape, 0.0), sqrt(furthest))
+	_reaches[mesh] = reaches
+	return reaches
+
+
 ## Replaces [param mesh_instance]'s mesh with a copy that has its current
 ## blend-shape mix baked in and no blend shapes, keeping its skinning,
 ## materials and levels of detail. A mesh without blend shapes is left
-## alone.
+## alone. The copy's bounds fit its shaped vertices, so the cull margin
+## [method apply] gave the mesh is dropped.
 static func bake_mesh(mesh_instance: MeshInstance3D) -> void:
 	var source := mesh_instance.mesh as ArrayMesh
 	if source == null or source.get_blend_shape_count() == 0:
@@ -432,6 +484,7 @@ static func bake_mesh(mesh_instance: MeshInstance3D) -> void:
 		baked.surface_set_name(surface, source.surface_get_name(surface))
 	baked.resource_name = source.resource_name
 	mesh_instance.mesh = baked
+	mesh_instance.extra_cull_margin = 0.0
 
 
 ## The levels of detail of [param mesh]'s [param surface], as

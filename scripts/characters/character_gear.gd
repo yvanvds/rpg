@@ -93,6 +93,8 @@ static func wear(model: Node, piece: GearPiece, tints: Variant = []) -> bool:
 				var index := mesh_instance.find_blend_shape_by_name(shape)
 				if index >= 0:
 					mesh_instance.set_blend_shape_value(index, weights[shape])
+			# The shapes move it away from its bounds; see CharacterAppearance.cull_margin.
+			mesh_instance.extra_cull_margin = CharacterAppearance.cull_margin(mesh, weights)
 		"rigid", "weapon":
 			var attachment := BoneAttachment3D.new()
 			attachment.bone_name = piece.bone

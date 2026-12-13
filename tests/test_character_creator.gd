@@ -263,6 +263,27 @@ func test_drag_turns_the_turntable_and_the_wheel_zooms_to_the_face() -> void:
 	assert_eq(_creator.zoom, 0.0, "zoom stops at the full body")
 
 
+## #53: in the face close-up of a dwarf (the race button pressed, as the
+## player does), the eyes, brows and lashes are in view and inside the boxes
+## the renderer culls them by, so they are drawn, not culled to red sockets.
+func test_the_dwarf_face_close_up_keeps_its_eyes_brows_and_lashes() -> void:
+	await _open()
+	_creator.race_buttons.dwarf.pressed.emit()
+	assert_eq(_creator.appearance.race, "dwarf")
+	_creator.set_zoom(1.0, true)
+	await wait_process_frames(2)
+	var skeleton: Skeleton3D = _creator.model.find_children("*", "Skeleton3D", true, false)[0]
+	for part in ["Eyes", "Eyebrows", "Eyelashes"]:
+		var mesh: MeshInstance3D = _creator.model.find_child(part, true, false)
+		var points: PackedVector3Array = GearClipping.posed(mesh, skeleton).positions
+		var middle := Vector3.ZERO
+		for point in points:
+			middle += point
+		middle = skeleton.global_transform * (middle / points.size())
+		assert_true(_creator.camera.is_position_in_frustum(middle), "%s in view" % part)
+		assert_lt(CullBox.overshoot(mesh, skeleton), 0.001, "%s inside its cull box" % part)
+
+
 func test_the_light_presets_move_the_sun() -> void:
 	await _open()
 	var sun: DirectionalLight3D = _creator.find_child("Sun", true, false)

@@ -322,6 +322,9 @@ func test_no_body_shows_through_the_chest_pieces_at_the_presets() -> void:
 			CharacterGear.wear(model, GearPiece.find(id))
 			for clip: StringName in [&"idle", &"walk"]:
 				CharacterAnimations.play(player, clip)
+				# Held still, so the frames GearClipping waits for do not play
+				# the clip on past the share (by the frame's time, which varies).
+				player.pause()
 				for share in [0.0, 0.25, 0.5, 0.75]:
 					player.seek(player.current_animation_length * share, true)
 					var hits: PackedVector3Array = await GearClipping.find(model, "chest", get_tree())
