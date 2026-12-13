@@ -1,6 +1,6 @@
 {
-	"usages": {"main_hand": "held", "consumable": "eaten"},
-	"stats": {"damage": "hits", "nourishment": "fills"},
+	"usages": {"main_hand": "held", "consumable": "eaten", "body": "worn on the body"},
+	"stats": {"damage": "hits", "nourishment": "fills", "defense": "protects"},
 	"base_types": [
 		{
 			"id": "tool",
@@ -21,6 +21,18 @@
 			"mesh": "res://assets/mossbrook_items/food.glb",
 			"icon": "res://assets/mossbrook_items/icons/food.png",
 			"tint": "#c08a4a"
+		},
+		{
+			"id": "tunic",
+			"name": "Tunic",
+			"description": "Worn on the body.",
+			"usage": "body",
+			"stats": ["defense"],
+			"mesh": "res://assets/gear/leather_jerkin.glb",
+			"icon": "res://assets/gear/icons/leather_jerkin.png",
+			"tint": "#7a5236",
+			"slot": "chest",
+			"gear": "leather_jerkin"
 		}
 	]
 }

@@ -1,10 +1,12 @@
 extends GutTest
 ## End-to-end: the player is the painterly base body in the village
 ## (scenes/world/village.tscn; docs/DESIGN.md, "Player character" and "Art
-## direction"), and the NPCs are still KayKit.
+## direction").
 ##
 ## - The player's model is the base body, about 1.8 m tall, standing on the
-##   ground, with its painterly materials, and NPCs keep their KayKit models.
+##   ground, with its painterly materials. The NPCs with a "body" are on the
+##   base body too (#41; test_npc_bodies_village.gd); the rest keep their
+##   KayKit models.
 ## - Walking and sprinting play walk and run at the playback speed that keeps
 ##   the feet on the ground, and a dwarf-shaped player plays them faster, to
 ##   match its shorter stride (#47).
@@ -115,7 +117,7 @@ func _frame(distance: float, look_height: float, angle := -25.0, camera_height :
 	_camera.current = true
 
 
-func test_the_player_is_the_base_body_and_npcs_stay_kaykit() -> void:
+func test_the_player_is_the_base_body_and_npcs_without_a_body_stay_kaykit() -> void:
 	assert_eq(_model().scene_file_path, CharacterAnimations.BASE_BODY_SCENE)
 	var meshes := _model().find_children("*", "MeshInstance3D", true, false)
 	var names := meshes.map(func(m: MeshInstance3D) -> String: return m.name)
@@ -125,9 +127,12 @@ func test_the_player_is_the_base_body_and_npcs_stay_kaykit() -> void:
 		var material := mesh.mesh.surface_get_material(0)
 		assert_true(material is ShaderMaterial, "%s has a painterly material" % mesh.name)
 	for npc in _spawner.get_npcs():
-		var npc_model: Node = npc.find_children("*", "Skeleton3D", true, false)[0].owner
-		assert_true(npc_model.scene_file_path in CharacterAnimations.CHARACTER_SCENES,
-				"%s is still a KayKit character" % npc.name)
+		var npc_model: Node = npc.get_node("Visual/Model")
+		if NpcBody.has_body(npc.sheet):
+			assert_eq(npc_model.scene_file_path, CharacterAnimations.BASE_BODY_SCENE, "%s is on the base body" % npc.name)
+		else:
+			assert_true(npc_model.scene_file_path in CharacterAnimations.CHARACTER_SCENES,
+					"%s is still a KayKit character" % npc.name)
 
 
 func test_the_player_stands_about_1_8_m_tall_on_the_ground() -> void:

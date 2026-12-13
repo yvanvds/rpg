@@ -1,7 +1,9 @@
 extends GutTest
 ## The NPCs in the village (scenes/world/village.tscn), loaded once with
 ## physics running: every NPC in the world data spawns at its spawn with its
-## own body; the schedule moves them as the clock changes; walk_to, through
+## own body: an NPC whose sheet has a "body" on the base body, baked, with
+## its gear on and no weapon; Fizzwick, who has none, on his KayKit model
+## (#41). The schedule moves them as the clock changes; walk_to, through
 ## the NPC action registry, moves an NPC to a real place and rejects an
 ## unknown one; talking stops an NPC and turns it to the player; the name
 ## label shows near the player.
@@ -90,12 +92,17 @@ func test_every_npc_spawns_at_its_spawn_with_its_own_body() -> void:
 		assert_lt(_flat_distance(_spawned_at[id], spawn.global_position), 0.01, "%s appears at its spawn" % id)
 		var sheet: Dictionary = _world_data().get_npc(id)
 		var model: Node = npc.get_node("Visual/Model")
-		assert_eq(model.scene_file_path, "%s/%s.glb" % [Npc.MODEL_DIR, sheet.model], "%s has its model" % id)
-		models[model.scene_file_path] = true
+		if NpcBody.has_body(sheet):
+			_assert_on_base_body(npc, model, sheet)
+			models[JSON.stringify(sheet.body)] = true
+		else:
+			assert_eq(model.scene_file_path, "%s/%s.glb" % [NpcBody.MODEL_DIR, sheet.model], "%s has its model" % id)
+			assert_null(npc.appearance)
+			models[model.scene_file_path] = true
+			for slot in model.find_children("handslot*", "", true, false):
+				for item in slot.get_children():
+					assert_false(item.visible, "%s does not carry %s" % [id, item.name])
 		assert_not_null(CharacterAnimations.find_player(model), "%s can be animated" % id)
-		for slot in model.find_children("handslot*", "", true, false):
-			for item in slot.get_children():
-				assert_false(item.visible, "%s does not carry %s" % [id, item.name])
 		assert_eq(npc.nameplate.name_label.text, sheet.name)
 		assert_eq(npc.nameplate.role_label.text, sheet.role.left(1).to_upper() + sheet.role.substr(1), "%s's role" % id)
 		assert_eq([npc.interactable.get_prompt_verb(), npc.interactable.get_prompt_name()], ["Talk", sheet.name])
@@ -103,6 +110,55 @@ func test_every_npc_spawns_at_its_spawn_with_its_own_body() -> void:
 		assert_false(_village.get_node("Mossbrook").is_ancestor_of(npc),
 				"%s is outside the area, so its body is not baked into the navigation mesh" % id)
 	assert_eq(models.size(), ids.size(), "each NPC looks different")
+
+
+func test_marta_elowen_and_brannoc_are_on_the_base_body_and_fizzwick_on_kaykit() -> void:
+	var races := {}
+	for id in ["marta", "elowen", "brannoc"]:
+		var npc := _spawner.get_npc(id)
+		assert_true(NpcBody.is_base_body(npc.get_node("Visual/Model")), "%s is on the base body" % id)
+		races[id] = npc.appearance.race if npc.appearance != null else ""
+	assert_eq(races, {"marta": "human", "elowen": "elf", "brannoc": "dwarf"})
+	var fizzwick := _spawner.get_npc("fizzwick")
+	assert_false(NpcBody.has_body(fizzwick.sheet), "Fizzwick is a gnome: no body yet")
+	assert_eq(fizzwick.get_node("Visual/Model").scene_file_path, "%s/Rogue.glb" % NpcBody.MODEL_DIR)
+	assert_true(fizzwick.equipment.is_empty())
+	var marta := _spawner.get_npc("marta")
+	assert_eq(CharacterGear.worn(marta.get_node("Visual/Model")).get("head"), GearPiece.find("headscarf"),
+			"Marta wears her red headscarf")
+	assert_eq(CharacterGear.get_tints(marta.get_node("Visual/Model"), "head").primary, Color.html("#a8352a"))
+
+
+## [param model] is [param npc]'s base body: baked to the sheet's body, with
+## each item of its equipment on as its gear piece, in the item's colours,
+## and no weapon.
+func _assert_on_base_body(npc: Npc, model: Node, sheet: Dictionary) -> void:
+	var id := npc.npc_id
+	assert_true(NpcBody.is_base_body(model), "%s is on the base body" % id)
+	assert_true(CharacterAppearance.is_baked(model), "%s's body is baked" % id)
+	assert_not_null(npc.appearance, "%s has its appearance" % id)
+	if npc.appearance == null:
+		return
+	assert_eq(npc.appearance.to_dict(), CharacterAppearance.from_dict(sheet.body).to_dict(), "%s looks as its sheet says" % id)
+	var body_mesh: MeshInstance3D = model.find_child("Body", true, false)
+	assert_eq(body_mesh.mesh.get_blend_shape_count(), 0, "%s's mesh is baked: no blend shapes" % id)
+	var worn := CharacterGear.worn(model)
+	var equipment: Dictionary = sheet.body.get("equipment", {})
+	assert_eq(worn.keys().size(), equipment.size(), "%s wears exactly its sheet's gear" % id)
+	for slot: String in equipment:
+		var item := npc.equipment.get_item(slot)
+		assert_not_null(item, "%s's %s is in its equipment" % [id, slot])
+		if item == null:
+			continue
+		assert_eq(item.id, equipment[slot])
+		var piece := ItemVisuals.gear_piece(item, _world_data())
+		assert_eq(worn.get(slot), piece, "%s wears the %s" % [id, item.display_name])
+		assert_eq(CharacterGear.get_tints(model, slot), piece.tints_from(item.gear_tints()), "in its colours")
+		assert_false(npc.inventory.has(item.id), "%s's worn %s is not in its inventory" % [id, item.id])
+		var gear_mesh := CharacterGear.piece_mesh(model, slot)
+		if piece.kind == "soft":
+			assert_eq(gear_mesh.mesh.get_blend_shape_count(), 0, "%s's %s is baked with the body" % [id, slot])
+	assert_false(worn.has("weapon"), "%s goes unarmed" % id)
 
 
 func test_npcs_go_to_their_morning_places() -> void:

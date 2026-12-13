@@ -107,6 +107,10 @@ func test_broken_fixture_reports_specific_errors() -> void:
 		"items/items.json: item \"visor\": \"tints\" has unknown channel \"glow\" (expected primary, secondary, trim)",
 		"items/items.json: item \"hood\": \"tints\" needs a \"primary\" colour",
 		"items/items.json: item \"plain\": give either \"tint\" or \"tints\"",
+		"npcs/ada.json: \"body.race\" names unknown race \"gnome\" (expected one of human, elf, dwarf)",
+		"npcs/eve.json: \"body.sliders\": slider \"height\" is 3, outside -1..1",
+		"npcs/eve.json: \"body.equipment.head\" names unknown item \"crown\"",
+		"npcs/eve.json: \"body.equipment.chest\" names \"hood\", which is worn in the head slot",
 	])
 	for e in expected:
 		assert_has(world.errors, e)
@@ -114,7 +118,61 @@ func test_broken_fixture_reports_specific_errors() -> void:
 		return e.begins_with("npcs/dee.json: invalid JSON at line"))
 	assert_eq(json_errors.size(), 1, "the malformed file is named: %s" % "\n".join(world.errors))
 	assert_eq(world.errors.size(), expected.size() + 1, "no other errors:\n" + "\n".join(world.errors))
-	assert_eq(world.npc_ids(), ["ada", "cy"], "files with field errors are left out")
+	assert_eq(world.npc_ids(), ["ada", "cy", "eve"], "files with field errors are left out")
+
+
+func test_a_valid_body_loads() -> void:
+	var world := _load(VALID_DIR)
+	assert_eq(world.errors, PackedStringArray())
+	var body: Dictionary = world.get_npc("bo").body
+	assert_eq(body.race, "human")
+	assert_eq(body.equipment, {"chest": "smock"})
+	assert_not_null(NpcBody.appearance(world.get_npc("bo")), "it reads as a CharacterAppearance")
+	assert_false(NpcBody.has_body(world.get_npc("ada")), "a body is optional")
+
+
+## The errors the body [param body] of an otherwise valid human NPC gets, in
+## the valid fixture's world (its "smock" is chest gear, its "loaf" food).
+func _body_errors(body: Dictionary) -> PackedStringArray:
+	var world := _load(VALID_DIR)
+	var npc: Dictionary = world.get_npc("bo").duplicate(true)
+	npc.body = body
+	world._check_body("npcs/bo.json", npc)
+	return world.errors
+
+
+func _valid_body() -> Dictionary:
+	return {"race": "human", "sliders": {"height": 0.5}, "skin_color": "#ffffff", "eye_color": "#6b4a2b"}
+
+
+func test_each_body_problem_is_one_line_naming_the_file() -> void:
+	assert_eq(_body_errors(_valid_body()), PackedStringArray(), "equipment, hair and hair colour are optional")
+	var body := _valid_body()
+	body.race = "elf"
+	assert_eq(_body_errors(body), PackedStringArray(["npcs/bo.json: \"body.race\" is \"elf\", but the NPC's \"race\" is \"human\""]))
+	body = _valid_body()
+	body.sliders = {"elf_ear_length": 0.5, "tail": 1, "weight": "heavy"}
+	assert_eq(_body_errors(body), PackedStringArray([
+		"npcs/bo.json: \"body.sliders\": slider \"elf_ear_length\" is not one of race \"human\"'s sliders",
+		"npcs/bo.json: \"body.sliders\": unknown slider \"tail\"",
+		"npcs/bo.json: \"body.sliders.weight\" must be a number",
+	]))
+	body = _valid_body()
+	body.erase("eye_color")
+	body.hair_color = "grey"
+	body.cape = true
+	assert_eq(_body_errors(body), PackedStringArray([
+		"npcs/bo.json: \"body\" has unknown field \"cape\" (expected race, sliders, skin_color, eye_color, hair, hair_color, equipment)",
+		"npcs/bo.json: \"body.eye_color\" must be a colour such as \"#a8603e\"",
+		"npcs/bo.json: \"body.hair_color\" must be a colour such as \"#a8603e\"",
+	]))
+	body = _valid_body()
+	body.equipment = {"feet": "smock", "head": "loaf", "weapon": "flour"}
+	assert_eq(_body_errors(body), PackedStringArray([
+		"npcs/bo.json: \"body.equipment.feet\": unknown slot \"feet\" (expected one of chest, head, weapon)",
+		"npcs/bo.json: \"body.equipment.head\" names \"loaf\", which is not worn",
+		"npcs/bo.json: \"body.equipment.weapon\" names \"flour\", which is not worn",
+	]))
 
 
 func test_missing_directory_is_reported() -> void:

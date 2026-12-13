@@ -5,8 +5,8 @@
 
 Writes, through fit_gear.fit(), each piece in PIECES to assets/gear/ (or
 DIR): a leather jerkin (to the hip, short sleeves) and an iron breastplate
-(sleeveless) for the chest; a cap, an open helmet and a full helm for the
-head; a sword and a hammer. They stand in until AI-generated gear (#42).
+(sleeveless) for the chest; a cap, a headscarf, an open helmet and a full
+helm for the head; a sword and a hammer. They stand in until AI-generated gear (#42).
 
 - The chest pieces are shells grown from the neutral base body's own faces
   (shell()): the body is cut along the pieces' planes (hems, sleeve ends),
@@ -80,6 +80,14 @@ CAP = {"gap": 0.008, "thickness": 0.004, "smooth": 12}
 # above the ears' top at the back.
 CAP_FRONT_ABOVE_BROWS = 0.035
 CAP_BACK_ABOVE_EARS = 0.0
+HEADSCARF = {"gap": 0.008, "thickness": 0.003, "smooth": 14}
+# The headscarf's edge runs from this far above the brows at the front to
+# this far below the ears' bottom at the nape, over the top of the ears. It
+# is knotted at the nape (a knot of this radius, metres), with two tails of
+# this length, width and thickness hanging from the knot.
+HEADSCARF_FRONT_ABOVE_BROWS = 0.02
+HEADSCARF_BACK_BELOW_EARS = 0.075
+KNOT = {"radius": 0.018, "tail": 0.06, "width": 0.032, "depth": 0.004}
 OPEN_HELMET = {"gap": 0.012, "thickness": 0.005, "smooth": 24}
 # Down to this far below the ears' bottom at the sides and back, and at the
 # front (ahead of the ears) to this far above the brows; a nasal (trim)
@@ -117,6 +125,10 @@ PIECES = {
     "cap": {
         "name": "Cap", "slot": "head", "zones": [], "hides": ["hair"], "finish": "cloth",
         "tints": {"primary": "#5d6b3c", "secondary": "#3f2a1c", "trim": "#b89255"},
+    },
+    "headscarf": {
+        "name": "Headscarf", "slot": "head", "zones": [], "hides": ["hair"], "finish": "cloth",
+        "tints": {"primary": "#a8352a", "secondary": "#6e231c", "trim": "#a8352a"},
     },
     "open_helmet": {
         "name": "Open helmet", "slot": "head", "zones": [], "hides": ["hair", "ears"], "finish": "metal",
@@ -585,6 +597,31 @@ def make_cap(body):
     return obj
 
 
+def make_headscarf(body):
+    edge = tilted_plane((body.front, body.brow_top + HEADSCARF_FRONT_ABOVE_BROWS),
+                        (body.back, body.ear_bottom - HEADSCARF_BACK_BELOW_EARS))
+
+    def painter(work):
+        # A hem band all along the edge, measured from where the wrap put it.
+        hem = distance_to_edge(work, lambda _midpoint: True)
+        paint(work, [lambda co: hem(co) - BAND], lambda c: 1 if hem(c) < BAND else 0)
+
+    obj = dome(body, "headscarf", [cloth("primary"), cloth("secondary"), cloth("trim")],
+               lambda c: above(edge, c), HEADSCARF, [edge], painter)
+    thicken(obj, HEADSCARF["thickness"])
+    # The knot (trim) at the nape, on the hem's lowest point at the back,
+    # with two tails hanging from it, splayed a little.
+    nape = min((v.co for v in obj.data.vertices if abs(v.co.x) < 0.01 and v.co.y > body.head_centre.y),
+               key=lambda co: co.z)
+    knot = nape + Vector((0.0, KNOT["radius"] * 0.6, KNOT["radius"] * 0.3))
+    add_part(obj, sphere(knot, KNOT["radius"]), 2)
+    for side in (-1.0, 1.0):
+        top = knot + Vector((side * KNOT["width"] * 0.3, 0.0, -KNOT["radius"] * 0.5))
+        bottom = top + Vector((side * KNOT["tail"] * 0.3, KNOT["tail"] * 0.12, -KNOT["tail"]))
+        add_part(obj, slab(top, bottom, KNOT["width"], KNOT["depth"]), 2)
+    return obj
+
+
 def make_open_helmet(body):
     bottom = body.ear_bottom - OPEN_HELMET_BELOW_EARS
     brow = body.brow_top + OPEN_HELMET_ABOVE_BROWS
@@ -766,6 +803,7 @@ MAKERS = {
     "leather_jerkin": make_jerkin,
     "iron_breastplate": make_breastplate,
     "cap": make_cap,
+    "headscarf": make_headscarf,
     "open_helmet": make_open_helmet,
     "full_helm": make_full_helm,
     "sword": make_sword,

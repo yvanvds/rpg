@@ -8,6 +8,15 @@
 			"tint": "#c89058",
 			"stats": {"nourishment": 10},
 			"description": "LOAF_DESCRIPTION"
+		},
+		{
+			"id": "smock",
+			"name": "Smock",
+			"base_type": "tunic",
+			"tier": 1,
+			"tints": {"primary": "#9c8466"},
+			"stats": {"defense": 1},
+			"description": "SMOCK_DESCRIPTION"
 		}
 	]
 }

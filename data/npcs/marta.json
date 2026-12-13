@@ -7,6 +7,20 @@
 	"faction": "",
 	"model": "Knight",
 	"appearance": "Sturdy and rosy-cheeked, with flour on her sleeves, a red headscarf, and a laugh you can hear from the well.",
+	"body": {
+		"race": "human",
+		"sliders": {
+			"height": -0.15, "weight": 0.45, "muscle": 0.2, "masculinity": -0.75, "chest": 0.35,
+			"shoulders": 0.1, "waist": 0.35, "hips": 0.4, "neck_thickness": 0.25,
+			"eye_size": 0.1, "nose_width": 0.2, "nose_tip": 0.2, "cheekbones": 0.2, "cheek_fullness": 0.6,
+			"jaw_width": 0.15, "chin_width": 0.1, "mouth_width": 0.25, "mouth_corners": 0.4, "lower_lip": 0.2
+		},
+		"skin_color": "#f8e2d8",
+		"eye_color": "#6b4a2b",
+		"hair": "",
+		"hair_color": "#6b4a2b",
+		"equipment": {"chest": "homespun_tunic", "head": "red_headscarf"}
+	},
 	"personality": "Warm, shrewd and talkative. Knows everyone's business and loves to share it. Practical about money, sentimental about the village. Avoids taking sides out loud.",
 	"speech_style": "Cheerful and chatty, full of gossip and \"love\" and \"dearie\". Changes the subject with food. Gets short and brisk when money comes up.",
 	"backstory": "Runs The Tipsy Kettle, the tavern her mother ran before her, and sits on the village council. Her glowcap stew is famous up and down the river, but the glowcaps at the forest edge have grown scarce, and so have her customers.",

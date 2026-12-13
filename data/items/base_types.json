@@ -173,6 +173,18 @@
 			"gear": "cap"
 		},
 		{
+			"id": "headscarf",
+			"name": "Headscarf",
+			"description": "A headscarf or kerchief of cloth, covering the hair and knotted at the nape.",
+			"usage": "head",
+			"stats": ["warding", "luck"],
+			"mesh": "res://assets/gear/headscarf.glb",
+			"icon": "res://assets/gear/icons/headscarf.png",
+			"tint": "#a8352a",
+			"slot": "head",
+			"gear": "headscarf"
+		},
+		{
 			"id": "helmet",
 			"name": "Helmet",
 			"description": "An open helmet with a nasal, covering the ears and leaving the face free.",

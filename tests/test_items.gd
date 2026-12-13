@@ -7,11 +7,12 @@ extends GutTest
 const WorldDataScript := preload("res://scripts/world/world_data.gd")
 const ITEMS_DIR := "res://assets/mossbrook_items/"
 const BASE_TYPE_IDS: Array[String] = ["blade", "spear", "hammer", "gauntlet", "goggles", "amulet",
-	"potion", "gadget", "tool", "trinket", "food", "jerkin", "breastplate", "cap", "helmet", "great_helm"]
+	"potion", "gadget", "tool", "trinket", "food", "jerkin", "breastplate", "cap", "headscarf",
+	"helmet", "great_helm"]
 ## Worn base type -> [slot, gear piece].
 const WORN := {
 	"blade": ["weapon", "sword"], "hammer": ["weapon", "hammer"], "jerkin": ["chest", "leather_jerkin"],
-	"breastplate": ["chest", "iron_breastplate"], "cap": ["head", "cap"], "helmet": ["head", "open_helmet"],
+	"breastplate": ["chest", "iron_breastplate"], "cap": ["head", "cap"], "headscarf": ["head", "headscarf"], "helmet": ["head", "open_helmet"],
 	"great_helm": ["head", "full_helm"],
 }
 

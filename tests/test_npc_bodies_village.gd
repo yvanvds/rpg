@@ -1,0 +1,196 @@
+extends GutTest
+## End-to-end: the NPCs on the base-body system in the village (#41;
+## scenes/world/village.tscn; docs/DESIGN.md, "NPCs in the village").
+##
+## - Marta, Elowen and Brannoc stand in the village on their own baked base
+##   bodies, in their gear; Fizzwick, a gnome, on his KayKit model. Their
+##   heights follow their sheets: Elowen, a tall elf, is the tallest of the
+##   three, and Brannoc, a dwarf, the shortest.
+## - A base-body NPC's walk plays at the speed that keeps its feet on the
+##   ground for its legs (CharacterAnimations.ground_speed_on): Brannoc's
+##   short legs step faster than Elowen's long ones.
+## - Talking to each opens the conversation with the NPC's own portrait,
+##   rendered from its new body (tools/render_npc_portraits.gd).
+##
+## Run with a display (xvfb-run at 1920×1080, not --headless) to also save
+## user://screenshots/npc_bodies_*.png: the four in the square, and a
+## conversation close-up with each.
+
+const SCENE := preload("res://scenes/world/village.tscn")
+const TIMEOUT := 30.0
+const BASE_BODY_NPCS: Array[String] = ["marta", "elowen", "brannoc"]
+## Where each stands in the line-up, in metres to the side of the square's
+## centre: shortest to tallest, Fizzwick at the end.
+const LINE_UP := {"brannoc": -1.8, "marta": -0.6, "elowen": 0.6, "fizzwick": 1.8}
+
+var _village: Village
+var _player: Player
+var _spawner: NpcSpawner
+var _conversation: Conversation
+var _fake: FakeAiProvider
+var _clock: Node
+var _saved := {}
+var _camera: Camera3D
+
+
+func before_all() -> void:
+	_clock = get_tree().root.get_node("GameClock")
+	_saved = {"paused": _clock.paused, "hour": _clock.hour}
+	_clock.paused = true
+	_clock.set_time(11.0)
+	_village = SCENE.instantiate()
+	_player = _village.get_node("%Player")
+	_player.capture_mouse = false
+	add_child(_village)
+	_spawner = _village.get_node("Npcs")
+	_conversation = _village.conversation
+	_fake = FakeAiProvider.new()
+	add_child(_fake)
+	_conversation.provider = _fake
+	await UnwatchedWaits.navigation(self, _village, TIMEOUT)
+
+
+func after_all() -> void:
+	_village.free()
+	_fake.free()
+	_clock.set_time(_saved.hour)
+	_clock.paused = _saved.paused
+
+
+func after_each() -> void:
+	_conversation.close()
+	if _camera != null:
+		_camera.queue_free()
+		_camera = null
+	_player.get_node("%Camera3D").current = true
+	for npc in _spawner.get_npcs():
+		npc.set_physics_process(true)
+
+
+func _terrain() -> Terrain:
+	return _village.get_node("Mossbrook/Terrain")
+
+
+## The horizontal direction towards the sun.
+func _sun_facing() -> Vector3:
+	var sun: DirectionalLight3D = _village.find_child("Sun", true, false)
+	var facing := sun.global_basis.z
+	facing.y = 0.0
+	return facing.normalized() if facing.length() > 0.1 else Vector3.BACK
+
+
+## Where [param npc]'s head bone is, in metres above its feet.
+func _head_height(npc: Npc) -> float:
+	var skeleton: Skeleton3D = npc.get_node("Visual/Model").find_children("*", "Skeleton3D", true, false)[0]
+	var bone := skeleton.find_bone(CharacterGear.HEAD_BONE)
+	if bone < 0:
+		bone = skeleton.find_bone("head")
+	return (skeleton.global_transform * skeleton.get_bone_global_pose(bone).origin).y - npc.global_position.y
+
+
+## Stands the four NPCs in a line in the open by the square, facing the
+## sun, held still (their schedules paused), and the player out of the way.
+func _line_up() -> Vector3:
+	var facing := _sun_facing()
+	var side := facing.cross(Vector3.UP).normalized()
+	var centre := _village.get_place_position("square") + facing * 4.0
+	for id: String in LINE_UP:
+		var npc := _spawner.get_npc(id)
+		npc.set_physics_process(false)
+		var at: Vector3 = centre + side * float(LINE_UP[id])
+		at.y = _terrain().get_height(at.x, at.z)
+		npc.global_position = at
+		npc.velocity = Vector3.ZERO
+		npc.face(facing)
+	_player.global_position = centre - facing * 6.0 + Vector3.UP * 0.3
+	_player.velocity = Vector3.ZERO
+	await wait_physics_frames(10)
+	return centre
+
+
+func test_three_npcs_stand_on_their_base_bodies_and_fizzwick_on_kaykit() -> void:
+	var centre := await _line_up()
+	for id in BASE_BODY_NPCS:
+		var npc := _spawner.get_npc(id)
+		var model := npc.get_node("Visual/Model")
+		assert_true(NpcBody.is_base_body(model), "%s is on the base body" % id)
+		assert_true(CharacterAppearance.is_baked(model), "%s is baked" % id)
+		assert_true(CharacterGear.worn(model).has("chest"), "%s wears a chest piece" % id)
+		assert_true(model.is_visible_in_tree(), "%s is shown" % id)
+	assert_eq(CharacterGear.worn(_spawner.get_npc("marta").get_node("Visual/Model")).get("head"),
+			GearPiece.find("headscarf"), "Marta in her headscarf")
+	var fizzwick := _spawner.get_npc("fizzwick")
+	assert_true(fizzwick.get_node("Visual/Model").scene_file_path in CharacterAnimations.CHARACTER_SCENES,
+			"Fizzwick stays KayKit")
+
+	var heights := {}
+	for id in BASE_BODY_NPCS:
+		heights[id] = _head_height(_spawner.get_npc(id))
+	gut.p("head heights: %s" % heights)
+	assert_gt(heights.elowen, heights.marta, "Elowen, a tall elf, stands taller than Marta")
+	assert_lt(heights.brannoc, heights.marta - 0.2, "Brannoc, a dwarf, is much shorter than Marta")
+	for id in BASE_BODY_NPCS:
+		var npc := _spawner.get_npc(id)
+		var over: float = npc.nameplate.global_position.y - npc.global_position.y - heights[id]
+		assert_between(over, 0.3, 0.8, "%s's nameplate floats just over the head, at its height" % id)
+
+	if _camera == null:
+		_camera = Camera3D.new()
+		_camera.fov = 40.0
+		_village.add_child(_camera)
+	var facing := _sun_facing()
+	_camera.global_position = centre + facing.rotated(Vector3.UP, deg_to_rad(-15.0)) * 6.0 + Vector3.UP * 1.3
+	_camera.look_at(centre + Vector3.UP * 0.9)
+	_camera.current = true
+	await _shot("line_up")
+
+
+func test_a_base_body_npc_walks_at_the_pace_of_its_legs() -> void:
+	var brannoc := _spawner.get_npc("brannoc")
+	var elowen := _spawner.get_npc("elowen")
+	var fizzwick := _spawner.get_npc("fizzwick")
+	var speed := brannoc.walk_speed
+	assert_gt(brannoc.animation_speed_scale(&"walk", speed), elowen.animation_speed_scale(&"walk", speed),
+			"the dwarf's short legs step faster")
+	assert_eq(fizzwick.animation_speed_scale(&"walk", speed), 1.0, "a KayKit walk keeps its own pace")
+	assert_eq(brannoc.animation_speed_scale(&"idle", 0.0), 1.0)
+
+
+func test_a_conversation_with_each_shows_its_own_portrait() -> void:
+	# Each at its own spawn, held still, and talked to there.
+	for npc in _spawner.get_npcs():
+		npc.set_physics_process(false)
+		npc.global_position = _village.get_npc_spawn(npc.npc_id).global_position
+		npc.velocity = Vector3.ZERO
+	for id: String in BASE_BODY_NPCS + ["fizzwick"]:
+		var npc := _spawner.get_npc(id)
+		var facing := _sun_facing()
+		var at := npc.global_position
+		npc.face(facing)
+		_player.global_position = at + facing * 1.4 + Vector3.UP * 0.3
+		_player.velocity = Vector3.ZERO
+		_player.look_toward(-facing)
+		await wait_physics_frames(10)
+		assert_true(_conversation.open(npc, _player), "the conversation with %s opens" % id)
+		var porthole: BvPorthole = _conversation.get_node("%Porthole")
+		assert_eq(porthole.texture.resource_path, NpcPortrait.path_for(id), "%s's own portrait" % id)
+		_player.zoom(-10.0)
+		await _shot("talk_" + id)
+		_conversation.close()
+	_player.zoom(2.0)
+
+
+func _shot(file: String) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var gut_layers := get_tree().root.find_children("GutLayer", "CanvasLayer", true, false)
+	for layer: CanvasLayer in gut_layers:
+		layer.visible = false
+	await wait_process_frames(3)
+	await RenderingServer.frame_post_draw
+	DirAccess.make_dir_recursive_absolute("user://screenshots")
+	var path := "user://screenshots/npc_bodies_%s.png" % file
+	get_viewport().get_texture().get_image().save_png(path)
+	for layer: CanvasLayer in gut_layers:
+		layer.visible = true
+	gut.p("screenshot: %s" % ProjectSettings.globalize_path(path))

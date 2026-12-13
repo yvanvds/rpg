@@ -5,7 +5,8 @@ extends GutTest
 ## - A soft piece takes the body's blend-shape weights, is baked with the
 ##   body and still animates.
 ## - Wearing a piece hides exactly its zones, and taking it off shows them
-##   again. The full helm hides hair, ears and face; the cap only hair.
+##   again. The full helm hides hair, ears and face; the cap and the
+##   headscarf only hair.
 ## - A weapon sits under the right-hand bone, with its grip at the grip
 ##   point, in the palm, the handle slanted across it (#56).
 ## - A held weapon closes the hand round its handle (a WeaponHold), and
@@ -31,7 +32,7 @@ extends GutTest
 ##   edge, however far the wrap onto the head lifted it (#60).
 
 const BASE_BODY := preload("res://scenes/characters/base_body.tscn")
-const PIECES := ["leather_jerkin", "iron_breastplate", "cap", "open_helmet", "full_helm", "sword", "hammer"]
+const PIECES := ["leather_jerkin", "iron_breastplate", "cap", "headscarf", "open_helmet", "full_helm", "sword", "hammer"]
 const CHEST_PIECES := ["leather_jerkin", "iron_breastplate"]
 const RACES := ["human", "elf", "dwarf"]
 const WEAPONS := ["sword", "hammer"]
@@ -234,6 +235,11 @@ func test_the_full_helm_hides_hair_ears_and_face_and_the_cap_only_hair() -> void
 	for mesh in face:
 		assert_true(mesh.visible, "the cap shows %s" % mesh.name)
 	assert_eq(_mesh("Body").get_instance_shader_parameter(&"hidden_zones"), 0, "the cap hides no body zone")
+
+	CharacterGear.wear(_model, GearPiece.find("headscarf"))
+	assert_true(CharacterGear.hides(_model, "hair"), "the headscarf hides the hair")
+	assert_false(CharacterGear.hides(_model, "ears"), "but not the ears: it covers only their tops")
+	assert_false(CharacterGear.hides(_model, "face"))
 
 	CharacterGear.wear(_model, GearPiece.find("open_helmet"))
 	assert_true(CharacterGear.hides(_model, "ears"))

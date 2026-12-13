@@ -1,8 +1,10 @@
 extends SceneTree
 ## Renders the NPC portraits for the conversation panel (NpcPortrait,
 ## docs/DESIGN.md, "Conversation"): each NPC in data/npcs/ as a
-## head-and-shoulders bust of its own 3D model (its sheet's "model", as Npc
-## loads it, unarmed), written to assets/mossbrook_portraits/<npc_id>.png,
+## head-and-shoulders bust of its own 3D model (built by NpcBody, as Npc
+## builds it: the base body shaped to its sheet's "body" and wearing its
+## gear, or its KayKit "model", unarmed), written to
+## assets/mossbrook_portraits/<npc_id>.png,
 ## and the silhouette an NPC without a portrait gets
 ## (assets/mossbrook_portraits/silhouette.png).
 ##
@@ -25,8 +27,11 @@ const SUPERSAMPLE := 2
 const MODEL_YAW_DEG := 18.0
 ## Where the idle clip is stopped, in seconds.
 const POSE_SEC := 0.4
-## The bust: from this far under the head bone to the top of the model.
+## The bust: from this far under the head bone to the top of the model. The
+## base body's head is smaller for its body than a KayKit model's, so its
+## bust is cut higher, to show the face as large.
 const BUST_BELOW_HEAD := 0.42
+const BASE_BODY_BUST_BELOW_HEAD := 0.26
 ## Room above the head and below the shoulders, as a fraction of the bust.
 const MARGIN := 0.1
 ## The camera: its field of view, and where it looks from (towards the
@@ -38,14 +43,15 @@ const GROUND_CENTER := Vector2(0.5, 0.3)
 ## The model the silhouette is cut from.
 const SILHOUETTE_MODEL := "Knight"
 
+var _world: WorldDataScript
+
 
 func _init() -> void:
-	var world: WorldDataScript = WorldDataScript.new()
-	world.load_dir(WorldDataScript.DEFAULT_DIR)
+	_world = WorldDataScript.new()
+	_world.load_dir(WorldDataScript.DEFAULT_DIR)
 	var jobs := {}
-	for npc_id: String in world.npc_ids():
-		jobs[NpcPortrait.path_for(npc_id)] = str(world.npcs[npc_id].get("model", Npc.DEFAULT_MODEL))
-	world.free()
+	for npc_id: String in _world.npc_ids():
+		jobs[NpcPortrait.path_for(npc_id)] = _world.npcs[npc_id]
 	_render_all.call_deferred(jobs)
 
 
@@ -91,26 +97,17 @@ func _render_all(jobs: Dictionary) -> void:
 	for path: String in jobs:
 		var image := await _render(viewport, camera, jobs[path], false)
 		_save(_over(ground, image), path)
-	var silhouette := await _render(viewport, camera, SILHOUETTE_MODEL, true)
+	var silhouette := await _render(viewport, camera, {"model": SILHOUETTE_MODEL}, true)
 	_save(_over(ground, silhouette), NpcPortrait.SILHOUETTE)
+	_world.free()
 	quit()
 
 
-## [param model_name]'s bust, on a transparent ground; with
+## The bust of the NPC of [param sheet], on a transparent ground; with
 ## [param silhouette], flat iron instead of its own materials.
-func _render(viewport: SubViewport, camera: Camera3D, model_name: String, silhouette: bool) -> Image:
-	var model_path := "%s/%s.glb" % [Npc.MODEL_DIR, model_name]
-	if not ResourceLoader.exists(model_path):
-		push_error("no model %s" % model_path)
-		model_path = "%s/%s.glb" % [Npc.MODEL_DIR, Npc.DEFAULT_MODEL]
-	var model: Node3D = load(model_path).instantiate()
-	# Unarmed, as the villagers go about (Npc).
-	for slot in model.find_children("handslot*", "", true, false):
-		for item in slot.get_children():
-			if item is Node3D:
-				item.visible = false
+func _render(viewport: SubViewport, camera: Camera3D, sheet: Dictionary, silhouette: bool) -> Image:
+	var model := NpcBody.build(sheet, NpcBody.equipment(sheet, _world), viewport)
 	model.rotation.y = deg_to_rad(MODEL_YAW_DEG)
-	viewport.add_child(model)
 	var player := CharacterAnimations.find_player(model)
 	if player != null and CharacterAnimations.play(player, &"idle"):
 		player.seek(POSE_SEC, true)
@@ -131,12 +128,16 @@ func _render(viewport: SubViewport, camera: Camera3D, model_name: String, silhou
 ## Points [param camera] at [param model]'s head and shoulders.
 func _frame(camera: Camera3D, model: Node3D) -> void:
 	var skeleton: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
-	var head := skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("head")).origin
+	# The KayKit rig's head bone is "head", the base body's "Head".
+	var bone := skeleton.find_bone("head")
+	if bone < 0:
+		bone = skeleton.find_bone(CharacterGear.HEAD_BONE)
+	var head := skeleton.global_transform * skeleton.get_bone_global_pose(bone).origin
 	var top := head.y
 	for instance: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		if instance.is_visible_in_tree():
 			top = maxf(top, (instance.global_transform * instance.get_aabb()).end.y)
-	var bottom := head.y - BUST_BELOW_HEAD
+	var bottom := head.y - (BASE_BODY_BUST_BELOW_HEAD if NpcBody.is_base_body(model) else BUST_BELOW_HEAD)
 	var height := (top - bottom) * (1.0 + 2.0 * MARGIN)
 	var centre := Vector3(head.x, (top + bottom) / 2.0, head.z)
 	var distance := height / 2.0 / tan(deg_to_rad(FOV_DEG) / 2.0)

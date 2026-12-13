@@ -64,6 +64,33 @@
 			"description": "A jerkin of oiled leather with brass-tipped lacing, cut to move in. Mossbrook's carters swear by them."
 		},
 		{
+			"id": "homespun_tunic",
+			"name": "Homespun tunic",
+			"base_type": "jerkin",
+			"tier": 1,
+			"tints": {"primary": "#9c8466", "secondary": "#5a3d27", "trim": "#c8b48a"},
+			"stats": {"defense": 1, "speed": 1},
+			"description": "A short-sleeved tunic of undyed homespun wool, laced at the neck and cut to stay out of the stewpot."
+		},
+		{
+			"id": "warden_jerkin",
+			"name": "Warden's jerkin",
+			"base_type": "jerkin",
+			"tier": 1,
+			"tints": {"primary": "#4f6b3a", "secondary": "#2f3a22", "trim": "#b89255"},
+			"stats": {"defense": 2, "speed": 2},
+			"description": "A jerkin of soft leather dyed moss-green and laced with cord. The Wardens of the Green have cut them so for centuries."
+		},
+		{
+			"id": "smiths_jerkin",
+			"name": "Smith's jerkin",
+			"base_type": "jerkin",
+			"tier": 1,
+			"tints": {"primary": "#4a3426", "secondary": "#2a1d15", "trim": "#b89255"},
+			"stats": {"defense": 4, "speed": 1},
+			"description": "A jerkin of thick, spark-scorched leather, cut off at the hip to keep clear of the anvil."
+		},
+		{
 			"id": "iron_breastplate",
 			"name": "Iron breastplate",
 			"base_type": "breastplate",
@@ -80,6 +107,15 @@
 			"tints": {"primary": "#5d6b3c", "secondary": "#3f2a1c", "trim": "#b89255"},
 			"stats": {"defense": 1, "luck": 1},
 			"description": "A snug cap of green felt, the kind every hedge-warden wears against the drizzle."
+		},
+		{
+			"id": "red_headscarf",
+			"name": "Red headscarf",
+			"base_type": "headscarf",
+			"tier": 1,
+			"tints": {"primary": "#a8352a", "secondary": "#6e231c", "trim": "#a8352a"},
+			"stats": {"warding": 1, "luck": 1},
+			"description": "A kerchief of red madder-dyed linen, knotted at the nape. Mossbrook's grandmothers say red keeps off the evil eye."
 		},
 		{
 			"id": "open_helmet",
