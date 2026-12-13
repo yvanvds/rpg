@@ -659,8 +659,12 @@ tools/render_item_icons.gd`), each with a tint mask (`<icon>_mask.png`, white
 where the tint goes); `scenes/items/item_icon.gdshader` multiplies the tint
 in. The tool renders each icon in a Godot process of its own, so an icon
 depends only on its own model: adding a base type or material rewrites only
-its own icon, not the others'. So a tinted crafted item shows its tint both in the world and in its
-icon, from one model and one icon per base type.
+its own icon, not the others' (#66). That byte-identical output is a
+convenience while iterating on one icon, not a requirement: an approved icon
+is not re-rendered unless its model changes (see
+[Asset lifecycle](#asset-lifecycle)). So a tinted crafted item shows its
+tint both in the world and in its icon, from one model and one icon per base
+type.
 
 A **gear** item is drawn as its gear piece, in its three colours. Its icon
 (`assets/gear/icons/<piece>.png`) is rendered by the same tool from the
@@ -1556,8 +1560,10 @@ What is there now:
   were textured leaf cards that did not match the flat-shaded starter set, so
   these are modelled in code by
   [`tools/generate_props.gd`](../tools/generate_props.gd), which writes the
-  `.glb` files. Change a model there and rerun it rather than editing the
-  `.glb`. They are built at 1 unit = 1 m, so they import at scale 1.
+  `.glb` files. Change a model there and rebuild only that model rather
+  than editing the `.glb`, and never rebuild an approved one unless its
+  issue says to (see [Asset lifecycle](#asset-lifecycle)). They are built
+  at 1 unit = 1 m, so they import at scale 1.
 - **Mossbrook items** (`assets/mossbrook_items/`, CC0): the stock models of
   the base item types and the material shapes, and their icons, made by the
   same generator and by `tools/render_item_icons.gd` (see [Items](#items)).
@@ -1600,6 +1606,65 @@ village:
 ![Mossbrook props](images/asset_showcase_props.jpg)
 
 ![Fizzwick's workshop](images/village_workshop.jpg)
+
+## Asset lifecycle
+
+Decided on 2026-12-13 (#72): **an asset we're satisfied with is approved,
+and an approved asset is never recreated.** Only an asset we're not
+satisfied with is rebuilt. The world is meant to be big enough to explore
+for days or weeks, which means thousands of models; a script that rebuilds
+everything it owns gets slower with every model, and every change to it
+risks moving assets nobody meant to change. Freezing approved assets makes
+the committed file the source of truth; the script stays as the record of
+how the asset was made.
+
+- **Who approves: Claude.** When the worker that builds an asset is
+  satisfied with it, after checking its renders by eye, the asset is
+  approved in the same commit. The owner does not approve assets by hand.
+  The owner reports problems seen in game; each report becomes an issue that
+  puts the named asset back to `draft` and rebuilds it.
+- **What is frozen**: an approved asset's authored content, its shape and
+  its paint. Derived steps may still rerun from the approved asset when what
+  they depend on changes: fitting a gear piece to the base body (its shape
+  keys and skin), item icons and NPC portraits. Rebuilding the base body
+  itself is a change to an approved asset (a new issue, with a reason), and
+  refitting every approved gear piece from its stored mesh is the expected
+  consequence.
+- **The manifest**, [`tools/asset_manifest.json`](../tools/asset_manifest.json),
+  lists every generated file (path, as `res://`) with the tool that made it
+  and its status, `draft` or `approved`; an entry may carry a `note`. Its
+  `hand_made` list names the hand-written files that share the generated
+  directories (licence files, the `ShaderMaterial`s). Hand-made and
+  third-party assets elsewhere (MPFB, KayKit, Kenney, Quaternius, fonts) are
+  out of its scope, and so are the UI theme files `tools/build_ui_theme.gd`
+  writes from the tokens (see [UI](#ui)). `tests/test_asset_manifest.gd`
+  fails when a file in a generated-asset directory (`assets/gear/`, `assets/mossbrook_props/`,
+  `assets/mossbrook_items/`, `assets/mossbrook_portraits/`,
+  `assets/characters/base_body/`) is not listed, or when the manifest names a
+  file that doesn't exist; `.import` files are ignored.
+- **At the start** every generated asset was marked `approved`, except the
+  amulet (`assets/mossbrook_items/amulet.glb`, its icon and its mask), which
+  has a known defect (#71) and is `draft`.
+- **The tools** don't enforce this yet: one-asset targeting and refusing to
+  overwrite an approved asset are #73. Until then, build only the asset in
+  hand where the tool allows it (`--only ID` for a gear piece,
+  `--icon=PATH` for an icon), and commit only its files, discarding
+  anything else a run rewrote.
+- **Byte-identical rebuilds** (#59, #66) are now only a convenience while
+  iterating on one asset, so that rebuilding it shows only the change you
+  made. They are not a requirement: an approved asset is not rebuilt, so
+  nothing depends on a rerun reproducing it.
+
+**Variation at scale** comes from a few scripts that make many assets, not
+from one script per model:
+
+- **Parametric families**: one script with many seeds (or parameter sets),
+  each result approved on its own and listed in the manifest as its own
+  asset.
+- **Modular kits**: parts that snap together (walls, roofs, pipes, fences)
+  into many buildings and props.
+- **Tints**: one model in many colours, as the items' tint and the gear
+  pieces' three channels already do.
 
 ## UI
 
@@ -1968,8 +2033,9 @@ The first milestone is a vertical slice.
     `--background --python`. It loads the user's
     preferences, not `--factory-startup`, so MPFB is enabled. Scripts take
     their settings from code or data files, never from a hand-edited
-    `.blend`, so a rerun gives the same result. Generated assets are
-    committed, as with `tools/generate_props.gd`.
+    `.blend`. Generated assets are committed, as with
+    `tools/generate_props.gd`, and listed in the
+    [asset manifest](#asset-lifecycle); an approved one is not rebuilt.
   - **Smoke test**: `tools/blender/run.sh tools/blender/smoke_mpfb.py`
     builds a default MPFB human with the game-engine rig, exports a `.glb`
     to a temporary directory and prints its counts (14,517 vertices,
@@ -1982,7 +2048,11 @@ The first milestone is a vertical slice.
     `.glb` is about 12 MB, as 95 blend shapes with normals (the local face
     shapes are stored sparse). A rerun writes the same bytes: the script
     writes its PNGs and manifest itself, and its occlusion rays follow a
-    fixed pattern. It fails when a face shape moves the cranium;
+    fixed pattern. Like the gear's (#59), that is only a convenience while
+    iterating, not a requirement: the base body is approved, and rebuilding
+    it takes an issue with a reason (see
+    [Asset lifecycle](#asset-lifecycle)). It fails when a face shape moves
+    the cranium;
     `--check-face-target NAME` adds an MPFB target as an extra face shape,
     to see that check fail.
   - **MPFB assets and licences**: the base mesh, its targets (the slider
@@ -2002,7 +2072,8 @@ The first milestone is a vertical slice.
     each pack's licence. MPFB's own code is GPL-3.0-or-later; it is a tool and is not
     shipped with the game.
   - **Gear**: `tools/blender/run.sh tools/blender/build_placeholder_gear.py`
-    rebuilds the placeholder pieces in `assets/gear/` (`--only ID` for one).
+    builds the placeholder pieces in `assets/gear/`; use `--only ID` to
+    build just the one you're working on, as the others are approved.
     It runs `fit_gear.py` on each, which can also fit a piece modelled
     elsewhere:
     `tools/blender/run.sh tools/blender/fit_gear.py --mesh FILE --spec FILE.json`.
