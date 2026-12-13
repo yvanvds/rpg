@@ -7,6 +7,7 @@ extends GutTest
 ## feet on the ground at the speeds CharacterAnimations gives.
 
 const PLAYER_SCENE := preload("res://scenes/player/player.tscn")
+const BASE_BODY_GLB := "res://assets/characters/base_body/base_body.glb"
 
 var _player: Player
 
@@ -78,6 +79,27 @@ func test_the_player_model_stands_1_7_to_1_9_m_tall() -> void:
 			bottom = minf(bottom, y)
 	assert_between(top - bottom, 1.7, 1.9, "height in metres")
 	assert_almost_eq(bottom, _player.global_position.y, 0.02, "the soles are at the player's origin")
+
+
+## Blender leaves the optional byteOffset out of sparse accessors; VTK's glTF
+## loader (the f3d thumbnailer in file managers) then drops them and crashes.
+## build_base_body.py writes it in (fill_sparse_byte_offsets(); #48).
+func test_the_glb_gives_every_sparse_accessor_a_byte_offset() -> void:
+	var data := FileAccess.get_file_as_bytes(BASE_BODY_GLB)
+	assert_eq(data.slice(0, 4).get_string_from_ascii(), "glTF", "a binary glTF")
+	assert_eq(data.slice(16, 20).get_string_from_ascii(), "JSON", "its first chunk is the JSON")
+	var gltf: Dictionary = JSON.parse_string(data.slice(20, 20 + data.decode_u32(12)).get_string_from_utf8())
+	var sparse := 0
+	var missing: Array[String] = []
+	for i in gltf.accessors.size():
+		var accessor: Dictionary = gltf.accessors[i]
+		if accessor.has("sparse"):
+			sparse += 1
+			for part in ["indices", "values"]:
+				if not accessor.sparse[part].has("byteOffset"):
+					missing.append("accessor %d %s" % [i, part])
+	assert_gt(sparse, 0, "the blend shapes are sparse accessors")
+	assert_eq(missing.size(), 0, "sparse parts without a byteOffset, e.g. %s" % [missing.slice(0, 3)])
 
 
 func test_the_collider_and_camera_fit_the_height() -> void:

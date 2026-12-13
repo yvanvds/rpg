@@ -5,3 +5,6 @@
 # Saves live in user://, outside the repo. Ignore a local saves/ folder in
 # case anything ever writes one here.
 saves/
+
+# Python bytecode, e.g. from the build-time Blender scripts in tools/blender/.
+__pycache__/

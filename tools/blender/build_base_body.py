@@ -15,7 +15,8 @@ underwear, and writes to assets/characters/base_body/ (or DIR):
   which the skin shader paints in.
   Every mesh carries the slider blend shapes (BODY_SLIDERS, FACE_SLIDERS and
   the race extras' RACE_SHAPES below; data/characters/sliders.json maps the
-  game's sliders onto them).
+  game's sliders onto them),
+  stored as sparse accessors (see fill_sparse_byte_offsets()).
 - blend_shapes.json: the blend shapes' manifest: each one's group (body or
   face) and how far it moves each bone's joint, which the mesh cannot carry
   (see CharacterAppearance in scripts/characters/).
@@ -933,6 +934,36 @@ def export_glb(path, rig, parts):
         export_tangents=False,
         export_extras=False,
     )
+    fill_sparse_byte_offsets(path)
+
+
+def fill_sparse_byte_offsets(path):
+    """Writes "byteOffset": 0 into every sparse accessor's indices and values
+    in the GLB at path. glTF makes the field optional (default 0) and Blender
+    leaves it out, but VTK's glTF loader (VTK 9.5, used by the f3d thumbnailer
+    in file managers) rejects such accessors and drops them, which shifts every
+    later accessor index and crashes it. Godot reads the file the same either
+    way."""
+    with open(path, "rb") as f:
+        data = f.read()
+    magic, version, _ = struct.unpack_from("<4sII", data, 0)
+    json_length, json_kind = struct.unpack_from("<I4s", data, 12)
+    if magic != b"glTF" or version != 2 or json_kind != b"JSON":
+        sys.exit(f"build_base_body.py: {path} is not a glTF 2.0 binary")
+    gltf = json.loads(data[20:20 + json_length])
+    other_chunks = data[20 + json_length:]
+
+    for accessor in gltf.get("accessors", []):
+        sparse = accessor.get("sparse")
+        if sparse:
+            sparse["indices"].setdefault("byteOffset", 0)
+            sparse["values"].setdefault("byteOffset", 0)
+
+    text = json.dumps(gltf, separators=(",", ":")).encode()
+    text += b" " * (-len(text) % 4)  # GLB pads the JSON chunk with spaces
+    header = struct.pack("<4sII", b"glTF", 2, 20 + len(text) + len(other_chunks))
+    with open(path, "wb") as f:
+        f.write(header + struct.pack("<I4s", len(text), b"JSON") + text + other_chunks)
 
 
 def main():
