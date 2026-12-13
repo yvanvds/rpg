@@ -650,7 +650,9 @@ rendered from the models by
 viewport (it needs a renderer: `xvfb-run -a godot --path . -s
 tools/render_item_icons.gd`), each with a tint mask (`<icon>_mask.png`, white
 where the tint goes); `scenes/items/item_icon.gdshader` multiplies the tint
-in. So a tinted crafted item shows its tint both in the world and in its
+in. The tool renders each icon in a Godot process of its own, so an icon
+depends only on its own model: adding a base type or material rewrites only
+its own icon, not the others'. So a tinted crafted item shows its tint both in the world and in its
 icon, from one model and one icon per base type.
 
 A **gear** item is drawn as its gear piece, in its three colours. Its icon
