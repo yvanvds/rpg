@@ -14,7 +14,8 @@ extends RefCounted
 ## CharacterAppearance and baked with its gear (CharacterAppearance.bake).
 ## An NPC without one (or whose body cannot be read) gets the KayKit
 ## Adventurers stand-in its "model" names, with the weapons and shields the
-## model comes holding hidden: villagers go about unarmed.
+## model comes holding hidden. A base-body NPC carries a weapon only when
+## its equipment fills the weapon slot (#69).
 
 ## Where the NPC "model" names point (the KayKit Adventurers bodies).
 const MODEL_DIR := "res://assets/kaykit_adventurers"
@@ -86,10 +87,15 @@ static func is_base_body(model: Node) -> bool:
 
 
 ## How high the top of [param model] (a baked base body) stands, in metres
-## above its feet: the top of its body mesh, or of its head piece.
+## above its feet: the top of its body mesh, or of its head piece. A held
+## weapon does not count: it is measured in the rest pose, where the hand
+## may hold it high, but it is carried pointing down.
 static func top(model: Node3D) -> float:
 	var height := 0.0
+	var weapon := CharacterGear.piece_node(model, "weapon")
 	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		if weapon != null and weapon.is_ancestor_of(mesh):
+			continue
 		var box := model.global_transform.affine_inverse() * mesh.global_transform * mesh.get_aabb()
 		height = maxf(height, box.end.y)
 	return height

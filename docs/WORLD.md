@@ -130,9 +130,9 @@ body (`body` in each sheet: their race, slider values, colours and worn
 gear, written together with their `appearance`): Marta is sturdy, in a
 homespun tunic and her red headscarf; Elowen tall and slender, in a
 moss-green warden's jerkin; Brannoc short and broad, in a scorched smith's
-jerkin. None of them carries a weapon. What their `appearance` names that
-the base body cannot show yet stays in the text only: hair (and Brannoc's
-braided grey beard), Brannoc's apron and hammer, and Elowen's long hooded
-cloak and staff. Fizzwick is a gnome, which is not a decided race yet, so he
+jerkin, with his smith's hammer in his hand (`weapon` slot). Marta and
+Elowen carry no weapon. What their `appearance` names that the base body
+cannot show yet stays in the text only: hair (and Brannoc's braided grey
+beard), Brannoc's apron, and Elowen's long hooded cloak and staff. Fizzwick is a gnome, which is not a decided race yet, so he
 stays on his KayKit Adventurers stand-in (`model`: Rogue). The race list
 beyond human, elf and dwarf is still an open question.

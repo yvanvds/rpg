@@ -13,7 +13,8 @@ extends GutTest
 ## - An NPC's give_item (FakeAiProvider) for something she carries moves it
 ##   into the player's pack; for something she lacks, or more than she has,
 ##   or into a full pack, it is rejected with a reason. So is the gear she
-##   wears (#41): it is not in her inventory.
+##   wears (#41), and Brannoc's hammer (#69): worn gear is not in the NPC's
+##   inventory.
 ##
 ## The GameClock is held at 08:00 (nobody at the forest edge; Marta at the
 ## tavern). Runs at twice the game speed, to keep the walks short.
@@ -337,6 +338,18 @@ func test_worn_gear_cannot_be_given() -> void:
 	assert_eq(_player.inventory.count_of("red_headscarf"), 0, "the player got nothing")
 	assert_eq(marta.equipment.get_item("head").id, "red_headscarf", "she still wears it")
 	assert_eq(CharacterGear.worn(marta.get_node("Visual/Model")).get("head"), GearPiece.find("headscarf"))
+	_conversation.close()
+	# Nor can Brannoc give the hammer in his hand (#69).
+	var brannoc := _spawner.get_npc("brannoc")
+	assert_eq(brannoc.equipment.get_item("weapon").id, "smiths_hammer", "Brannoc holds his hammer")
+	await _open_with(brannoc)
+	turn = await _say("Lend me that hammer.", "Here, take it.", [{"type": "give_item", "item_id": "smiths_hammer"}])
+	assert_eq(turn.accepted, [])
+	assert_eq(turn.rejected, [{"action": {"type": "give_item", "item_id": "smiths_hammer"},
+			"reason": "Brannoc Ironvein has no \"smiths_hammer\""}])
+	assert_eq(_player.inventory.count_of("smiths_hammer"), 0, "the player got nothing")
+	assert_eq(brannoc.equipment.get_item("weapon").id, "smiths_hammer", "he still holds it")
+	assert_eq(CharacterGear.worn(brannoc.get_node("Visual/Model")).get("weapon"), GearPiece.find("hammer"))
 	_conversation.close()
 
 

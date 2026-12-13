@@ -6,6 +6,11 @@ extends GutTest
 ##   bodies, in their gear; Fizzwick, a gnome, on his KayKit model. Their
 ##   heights follow their sheets: Elowen, a tall elf, is the tallest of the
 ##   three, and Brannoc, a dwarf, the shortest.
+## - Brannoc holds his smith's hammer in his right hand (#69), carried
+##   pointing down along the leg, clear of his body, standing in the line-up
+##   and walking through the village: the hammer's head stays below his hand
+##   and never points across the front of his hips. Marta and Elowen carry
+##   no weapon.
 ## - A base-body NPC's walk plays at the speed that keeps its feet on the
 ##   ground for its legs (CharacterAnimations.ground_speed_on): Brannoc's
 ##   short legs step faster than Elowen's long ones.
@@ -13,8 +18,8 @@ extends GutTest
 ##   rendered from its new body (tools/render_npc_portraits.gd).
 ##
 ## Run with a display (xvfb-run at 1920×1080, not --headless) to also save
-## user://screenshots/npc_bodies_*.png: the four in the square, and a
-## conversation close-up with each.
+## user://screenshots/npc_bodies_*.png: the four in the square, Brannoc
+## walking with his hammer, and a conversation close-up with each.
 
 const SCENE := preload("res://scenes/world/village.tscn")
 const TIMEOUT := 30.0
@@ -22,6 +27,10 @@ const BASE_BODY_NPCS: Array[String] = ["marta", "elowen", "brannoc"]
 ## Where each stands in the line-up, in metres to the side of the square's
 ## centre: shortest to tallest, Fizzwick at the end.
 const LINE_UP := {"brannoc": -1.8, "marta": -0.6, "elowen": 0.6, "fizzwick": 1.8}
+## The fist holds the handle: the hand's own faces are not checked.
+const HOLDING_ZONES: PackedStringArray = ["hands"]
+## How many moments of Brannoc's walk the hammer is checked at.
+const WALK_SAMPLES := 12
 
 var _village: Village
 var _player: Player
@@ -119,6 +128,18 @@ func test_three_npcs_stand_on_their_base_bodies_and_fizzwick_on_kaykit() -> void
 		assert_true(model.is_visible_in_tree(), "%s is shown" % id)
 	assert_eq(CharacterGear.worn(_spawner.get_npc("marta").get_node("Visual/Model")).get("head"),
 			GearPiece.find("headscarf"), "Marta in her headscarf")
+	assert_eq(CharacterGear.worn(_spawner.get_npc("brannoc").get_node("Visual/Model")).get("weapon"),
+			GearPiece.find("hammer"), "Brannoc with his hammer")
+	for id in ["marta", "elowen"]:
+		assert_false(CharacterGear.worn(_spawner.get_npc(id).get_node("Visual/Model")).has("weapon"),
+				"%s carries no weapon" % id)
+	# Standing, he carries it pointing down and forwards, clear of the body.
+	var brannoc_model: Node3D = _spawner.get_npc("brannoc").get_node("Visual/Model")
+	var hits: Dictionary = await GearClipping.weapon_through(brannoc_model, get_tree(), HOLDING_ZONES)
+	assert_eq(hits, {}, "standing, the hammer is clear of Brannoc's body")
+	assert_lt(GearClipping.last_weapon_axis.y, -0.5, "carried pointing down")
+	assert_gt(GearClipping.last_weapon_axis.z, 0.3, "and forwards")
+	assert_gt(GearClipping.last_weapon_low, 0.02, "above the ground")
 	var fizzwick := _spawner.get_npc("fizzwick")
 	assert_true(fizzwick.get_node("Visual/Model").scene_file_path in CharacterAnimations.CHARACTER_SCENES,
 			"Fizzwick stays KayKit")
@@ -178,6 +199,58 @@ func test_a_conversation_with_each_shows_its_own_portrait() -> void:
 		await _shot("talk_" + id)
 		_conversation.close()
 	_player.zoom(2.0)
+
+
+## Last: it sends Brannoc off and the player away, which the line-up and
+## the conversations would otherwise see.
+func test_brannoc_walks_with_his_hammer_pointing_down() -> void:
+	var brannoc := _spawner.get_npc("brannoc")
+	var model: Node3D = brannoc.get_node("Visual/Model")
+	var skeleton: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
+	var piece := GearPiece.find("hammer")
+	_player.global_position = _village.get_place_position("square") + Vector3(0.0, 0.3, 30.0)
+	_player.velocity = Vector3.ZERO
+	brannoc.global_position = _village.get_npc_spawn("brannoc").global_position
+	brannoc.velocity = Vector3.ZERO
+	assert_eq(brannoc.set_goal({"type": "walk_to", "place": "forest_edge"}), "", "he sets off for the forest edge")
+	assert_true(await wait_until(func() -> bool:
+		return brannoc.state == Npc.State.WALKING and Vector2(brannoc.velocity.x, brannoc.velocity.z).length() > 1.5,
+		TIMEOUT, "Brannoc is walking"))
+	assert_eq(brannoc.current_animation, &"walk")
+	var lowest := INF
+	for i in WALK_SAMPLES:
+		await wait_physics_frames(3)
+		var hits: Dictionary = await GearClipping.weapon_through(model, get_tree(), HOLDING_ZONES)
+		var axis := GearClipping.last_weapon_axis
+		var label := "walking, sample %d" % i
+		assert_eq(hits, {}, "%s: the hammer is clear of his body" % label)
+		assert_lt(axis.y, -0.1, "%s: the hammer's head is below his hand" % label)
+		# The right hand is on the skeleton's -x side: +x points across the
+		# front of the body.
+		assert_lt(rad_to_deg(asin(axis.x)), rad_to_deg(WeaponHold.MAX_ACROSS) + 1.0,
+				"%s: not across the front of his hips (%.0f° in)" % [label, rad_to_deg(asin(axis.x))])
+		# The wrist keeps the end of the hammer's axis off the ground
+		# (WeaponHold.GROUND_CLEARANCE). The head's lower edge can still
+		# graze it at the back of the swing: #74.
+		var grip: Node3D = CharacterGear.piece_node(model, "weapon").get_node("Grip")
+		var hand := skeleton.get_bone_global_pose(skeleton.find_bone(CharacterGear.HAND_BONE))
+		var tip: Vector3 = hand * grip.transform.origin + axis * (piece.length - piece.grip_from_end)
+		lowest = minf(lowest, tip.y)
+	assert_gt(lowest, WeaponHold.GROUND_CLEARANCE - 0.01, "the hammer's end keeps off the ground")
+
+	# From his right, a little ahead, as he walks.
+	if _camera == null:
+		_camera = Camera3D.new()
+		_camera.fov = 40.0
+		_village.add_child(_camera)
+	var heading := Vector3(brannoc.velocity.x, 0.0, brannoc.velocity.z).normalized()
+	var right := heading.cross(Vector3.UP).normalized()
+	var at := brannoc.global_position + heading * 0.15
+	_camera.global_position = at + right * 1.9 + heading * 0.6 + Vector3.UP * 0.6
+	_camera.look_at(at + Vector3.UP * 0.6)
+	_camera.current = true
+	await _shot("brannoc_walking")
+	brannoc.clear_goal()
 
 
 func _shot(file: String) -> void:

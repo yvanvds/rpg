@@ -2,11 +2,12 @@ extends GutTest
 ## The NPCs in the village (scenes/world/village.tscn), loaded once with
 ## physics running: every NPC in the world data spawns at its spawn with its
 ## own body: an NPC whose sheet has a "body" on the base body, baked, with
-## its gear on and no weapon; Fizzwick, who has none, on his KayKit model
-## (#41). The schedule moves them as the clock changes; walk_to, through
-## the NPC action registry, moves an NPC to a real place and rejects an
-## unknown one; talking stops an NPC and turns it to the player; the name
-## label shows near the player.
+## its gear on; Fizzwick, who has none, on his KayKit model (#41). Brannoc
+## holds his smith's hammer in his right hand, in its colours; Marta and
+## Elowen carry no weapon (#69). The schedule moves them as the clock
+## changes; walk_to, through the NPC action registry, moves an NPC to a real
+## place and rejects an unknown one; talking stops an NPC and turns it to
+## the player; the name label shows near the player.
 ##
 ## The GameClock autoload is paused and set by hand. Runs at twice the game
 ## speed (Engine.time_scale), to keep the walks short.
@@ -131,7 +132,7 @@ func test_marta_elowen_and_brannoc_are_on_the_base_body_and_fizzwick_on_kaykit()
 
 ## [param model] is [param npc]'s base body: baked to the sheet's body, with
 ## each item of its equipment on as its gear piece, in the item's colours,
-## and no weapon.
+## and nothing else.
 func _assert_on_base_body(npc: Npc, model: Node, sheet: Dictionary) -> void:
 	var id := npc.npc_id
 	assert_true(NpcBody.is_base_body(model), "%s is on the base body" % id)
@@ -158,7 +159,35 @@ func _assert_on_base_body(npc: Npc, model: Node, sheet: Dictionary) -> void:
 		var gear_mesh := CharacterGear.piece_mesh(model, slot)
 		if piece.kind == "soft":
 			assert_eq(gear_mesh.mesh.get_blend_shape_count(), 0, "%s's %s is baked with the body" % [id, slot])
-	assert_false(worn.has("weapon"), "%s goes unarmed" % id)
+
+
+func test_brannoc_holds_his_hammer_and_marta_and_elowen_carry_no_weapon() -> void:
+	var brannoc := _spawner.get_npc("brannoc")
+	var model: Node3D = brannoc.get_node("Visual/Model")
+	var hammer := brannoc.equipment.get_item("weapon")
+	assert_not_null(hammer, "Brannoc's weapon slot is filled")
+	if hammer == null:
+		return
+	assert_eq(hammer.id, "smiths_hammer")
+	var piece := GearPiece.find("hammer")
+	assert_eq(CharacterGear.worn(model).get("weapon"), piece, "he holds the hammer")
+	var tints := CharacterGear.get_tints(model, "weapon")
+	assert_eq(tints, piece.tints_from(hammer.gear_tints()), "in the item's colours")
+	assert_eq(tints.primary, Color.html("#6f747a"), "the smith's hammer's grey head")
+	var attachment := CharacterGear.piece_node(model, "weapon") as BoneAttachment3D
+	assert_not_null(attachment, "on the hand bone")
+	if attachment != null:
+		assert_eq(attachment.bone_name, "RightHand", "in the right hand")
+	var skeleton: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
+	assert_true(skeleton.get_node_or_null(CharacterGear.HOLD_NODE) is WeaponHold, "his hand closes round it")
+	assert_false(brannoc.inventory.has("smiths_hammer"), "the worn hammer is not in his inventory")
+	for id in ["marta", "elowen"]:
+		var npc := _spawner.get_npc(id)
+		var body: Node3D = npc.get_node("Visual/Model")
+		assert_null(npc.equipment.get_item("weapon"), "%s's weapon slot is empty" % id)
+		assert_false(CharacterGear.worn(body).has("weapon"), "%s holds no weapon" % id)
+		var bones: Skeleton3D = body.find_children("*", "Skeleton3D", true, false)[0]
+		assert_null(bones.get_node_or_null(CharacterGear.HOLD_NODE), "%s's hand is open" % id)
 
 
 func test_npcs_go_to_their_morning_places() -> void:

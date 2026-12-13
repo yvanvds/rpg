@@ -20,7 +20,7 @@
 		"eye_color": "#8a8f96",
 		"hair": "",
 		"hair_color": "#8c8782",
-		"equipment": {"chest": "smiths_jerkin"}
+		"equipment": {"chest": "smiths_jerkin", "weapon": "smiths_hammer"}
 	},
 	"personality": "Gruff, practical and stubborn, with a dry sense of humour. Proud of honest work. Believes the village will die without new trade, and resents being cast as the villain for saying so.",
 	"speech_style": "Short, blunt sentences. Measures things in hammer-blows and wages. Rarely raises his voice; ends arguments with \"That's the long and the short of it.\"",

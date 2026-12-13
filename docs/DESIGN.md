@@ -274,13 +274,19 @@ Claude CLI provider, with a spinner that keeps turning while a request runs.
     is shaped to the body's `CharacterAppearance` and is baked with its gear,
     like the player's. Its walk plays at the speed that keeps the feet on
     the ground for its legs, as the player's does, and its nameplate floats
-    0.35 m over its head, whatever its height. Marta (human), Elowen (elf)
-    and Brannoc (dwarf) are.
+    0.35 m over its head, whatever its height (a held weapon does not
+    count). Marta (human), Elowen (elf) and Brannoc (dwarf) are.
   - An NPC without one (or whose `body` cannot be read) gets the KayKit
     model its sheet's `model` names (Knight by default), with the model's
     weapons and shields hidden. Fizzwick, a gnome, is: gnome is not a
     decided race (see [Open questions](#open-questions)).
-  - Villagers go unarmed: no sheet fills the `weapon` slot.
+  - A sheet's `body.equipment` may fill the `weapon` slot like any other
+    slot (#69); most villagers leave it empty for now. A worn weapon is held
+    in the right hand and carried as the player carries one when not
+    fighting: the hand closed round the handle, pointing down along the leg,
+    in the item's colours (see [Gear](#gear)). There is no stowed state: a
+    worn weapon is always shown in the hand. Brannoc carries his smith's
+    hammer.
   - Worn gear is not in the NPC's `inventory`, so `give_item` cannot give
     it (whether it should is an [open question](#open-questions)).
   - The NPC bodies are outside the map's areas, so they are not baked into
@@ -1984,3 +1990,12 @@ settled, move the decision into the relevant section above.
   the clockwork/automaton race.
 - **Gear and NPCs**: can an NPC `give_item` gear it is wearing, and is a gear
   item given to an NPC worn? (See [Gear](#gear).)
+- **NPC weapons on display**: is an NPC's weapon always shown, or can it be
+  stowed or sheathed (on the back or belt, or not shown) and drawn when
+  needed? There is no stowed state yet: for now a worn weapon is always shown
+  in the hand (see [NPCs in the village](#npcs-in-the-village)).
+- **Guards**: armed NPCs whose job is to carry weapons, and what that means
+  for their schedules and behaviour.
+- **Villagers under attack**: how villagers react if the player attacks
+  them. There is no combat against NPCs yet; this belongs with **Combat
+  design** above.
