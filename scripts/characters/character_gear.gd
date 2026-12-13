@@ -20,8 +20,11 @@ extends RefCounted
 ## - A [b]weapon[/b] goes on the right-hand bone (a BoneAttachment3D) with its
 ##   grip at the attachment's grip point: in the palm, between the wrist and
 ##   the knuckles, with the weapon's long axis across the palm from the
-##   little finger to the index finger and its widest direction along the
-##   hand ([method grip_transform]).
+##   little finger to the index finger, slanted towards the fingers, and its
+##   widest direction along the hand ([method grip_transform],
+##   [method held_transform]). A WeaponHold on the skeleton closes the hand
+##   round it and turns the wrist so it points down along the leg
+##   ([method carry_direction]).
 ##
 ## Wearing a piece hides the body zones it declares (and for a head piece
 ## the ears, the face and the hair, as it says); the painterly shader cuts
@@ -52,8 +55,14 @@ const LITTLE_KNUCKLE := &"RightLittleProximal"
 const MIDDLE_TIP := &"RightMiddleDistal"
 ## Where the grip lies from the wrist to the middle knuckle (a share), and
 ## how far towards the palm (metres): where a closed hand holds a handle.
-const GRIP_ALONG_HAND := 0.75
+const GRIP_ALONG_HAND := 0.85
 const GRIP_INTO_PALM := 0.025
+## How far a held weapon's handle slants across the fist, from square
+## across the palm towards the fingers (degrees): a closed hand holds a
+## handle diagonally, from the heel of the hand to the index finger's root.
+const HANDLE_SLANT := 40.0
+## The WeaponHold that closes the hand on a worn weapon, on the skeleton.
+const HOLD_NODE := "WeaponHold"
 ## The node each slot's piece is put under the skeleton as.
 const NODE_PREFIX := "Gear_"
 ## Meta on a piece's node: its GearPiece and its tints.
@@ -104,6 +113,9 @@ static func wear(model: Node, piece: GearPiece, tints: Variant = []) -> bool:
 				grip.name = "Grip"
 				grip.add_child(mesh_instance)
 				attachment.add_child(grip)
+				var hold := WeaponHold.new()
+				hold.name = HOLD_NODE
+				skeleton.add_child(hold)
 			else:
 				attachment.add_child(mesh_instance)
 			holder = attachment
@@ -129,6 +141,11 @@ static func take_off(model: Node, slot: String) -> void:
 		return
 	skeleton.remove_child(node)
 	node.free()
+	if slot == "weapon":
+		var hold := skeleton.get_node_or_null(HOLD_NODE)
+		if hold != null:
+			skeleton.remove_child(hold)
+			hold.free()
 	_update_hidden(skeleton)
 
 
@@ -256,6 +273,23 @@ static func grip_transform(skeleton: Skeleton3D) -> Transform3D:
 	return wrist.affine_inverse() * Transform3D(basis, point)
 
 
+## Where a weapon lies in the hand bone's space: at the grip point
+## ([method grip_transform]), its long axis slanted by
+## [constant HANDLE_SLANT] from across the palm towards the fingers.
+static func held_transform(skeleton: Skeleton3D) -> Transform3D:
+	# The grip's X is out of the back of the hand, Y across the palm (from
+	# the little finger to the index), Z along the hand to the fingers.
+	return grip_transform(skeleton) * Transform3D(Basis(Vector3.RIGHT, deg_to_rad(HANDLE_SLANT)), Vector3.ZERO)
+
+
+## Where [param piece] points when carried, in the skeleton's space (the
+## character faces +Z): forwards, GearPiece.carry_down below the
+## horizontal. The WeaponHold's wrist turns the weapon towards it.
+static func carry_direction(piece: GearPiece) -> Vector3:
+	var down := deg_to_rad(piece.carry_down)
+	return Vector3(0.0, -sin(down), cos(down))
+
+
 ## Where a rigid head piece goes in the head bone's space: the unshaped
 ## body's bind pose for the head (so the piece follows the head joint as the
 ## shapes move it), scaled and moved by the head fit of [param weights]
@@ -281,7 +315,15 @@ static func _place(skeleton: Skeleton3D, node: Node, piece: GearPiece) -> void:
 			mesh_instance.transform = head_transform(skeleton, CharacterAppearance.applied_weights(skeleton))
 		"weapon":
 			var grip: Node3D = node.get_node("Grip")
-			grip.transform = grip_transform(skeleton)
+			grip.transform = held_transform(skeleton)
+			var hold := skeleton.get_node_or_null(HOLD_NODE) as WeaponHold
+			if hold != null:
+				hold.handle_point = grip.transform.origin
+				hold.handle_axis = grip.transform.basis.y.normalized()
+				hold.handle_radius = piece.handle_radius()
+				hold.carry_direction = carry_direction(piece)
+				hold.reach = piece.length - piece.grip_from_end
+				hold.fit()
 
 
 static func _update_hidden(skeleton: Skeleton3D) -> void:

@@ -1162,6 +1162,8 @@ chest, head and weapon slots, in the item's colours (see
   hides the hair, the ears or the face.
 - Chest pieces stop at the hip for now: no long coats or robes.
 - Weapons are rigid and attach to the hand bone at a normalised grip point.
+  The hand closes round a held weapon's handle, and when not fighting it
+  carries the weapon pointing down along the leg (#56).
 - Whether an NPC can `give_item` gear it is wearing, and whether gear given to
   an NPC is worn, is an [open question](#open-questions).
 
@@ -1189,6 +1191,10 @@ kind:
   - **Convention**: grip at the origin; the long axis along +Y (glTF and
     Godot axes), from the grip to the tip; the widest direction across the
     weapon (a blade's edge) along ±Z.
+  - A weapon's spec may give its **carry**, `{"down": 50}`: carried, it
+    points forwards, that many degrees below the horizontal (50 when left
+    out). The sidecar keeps it. The sword's is 50; the shorter hammer's
+    is 55.
 
 The textures are baked in Cycles: the diffuse colour, ambient occlusion and
 a tint mask, flattened into soft painterly bands. The mask's R, G and B are
@@ -1228,11 +1234,29 @@ models seven CC0 pieces by script and fits each one:
     joint by the summed head fit of the applied weights. So it follows the
     head joint, the head-size bone scale and the cranium changes.
   - **Weapon**: a `BoneAttachment3D` on the right hand, with a `Grip` node
-    in the palm. The grip sits 75% of the way from the wrist to the middle
+    in the palm. The grip sits 85% of the way from the wrist to the middle
     knuckle and 2.5 cm towards the palm. The weapon's +Y runs across the
-    palm from the little knuckle to the index knuckle, and its +Z along the
-    hand. The weapons have no grip pose yet, so in idle they point forward.
-  - `apply` refits the head piece and the grip for a new look.
+    palm from the little knuckle to the index knuckle, slanted 40° towards
+    the fingers, as a closed hand holds a handle; its +Z runs along the
+    hand.
+  - **Holding** (#56): wearing a weapon also puts a `WeaponHold` on the
+    skeleton, a `SkeletonModifier3D` layered over whatever clip plays:
+    - The fingers close round the handle, its radius measured from the
+      mesh where it crosses the grip. All three joints of a finger bend
+      together until a phalanx meets the handle; that joint and the ones
+      before it stop, and the rest close on. The thumb closes over the
+      other side. The fist is worked out from the hand's rests, so it fits
+      any hand.
+    - Every frame, the wrist bends the fist towards the little finger (up
+      to 40°) or the thumb (up to 20°), so the weapon points as near as it
+      can to its carry. Standing, it comes within 15° of the carry; while
+      walking, it stays below the horizontal as the arm swings. It bends
+      no further than keeps the tip 5 cm off the ground under the feet, so
+      a dwarf holds the sword higher. The wrist does not twist the hand:
+      that turns a sword's guard into the thigh.
+    - In the animation library's idle and walk, the hand hangs with its
+      back to the thigh, so the fist holds the weapon clear of the leg.
+  - `apply` refits the head piece, the grip and the fist for a new look.
 - Wearing a piece sets the zones it hides on the body and underwear. Hiding
   the face also hides the eyes, brows and lashes. Hiding the hair hides any
   mesh on the skeleton named `Hair*`. Taking the piece off shows them again.
@@ -1254,8 +1278,19 @@ reported, not failed:
 - Any clipping on extreme bodies: the owner judges those from the
   screenshots.
 
-Known gaps: the weapons have no grip animation and pass through the thigh
-mid-walk. On extreme bodies, the full helm shows the jaw below its rim.
+The weapons get a check of their own (`GearClipping.weapon_through`): every
+edge of the held weapon is cast against the body, in the pose the
+`WeaponHold` gives the hand; the hand's own faces are skipped, since the
+fist holds the handle. At the three race presets, through idle, walk and
+run, neither weapon passes through the body or reaches the ground.
+
+Known gaps:
+
+- On extreme bodies, the full helm shows the jaw below its rim.
+- Running, the arm swings the hand up in front of the body, past what a
+  wrist can turn back, so the weapon swings forwards and up with it.
+  It stays clear of the body. Pointing it down would take an arm pose for
+  carrying while running.
 
 ![The three outfits, front and back, on the human, elf and dwarf presets (rows)](images/gear_presets.jpg)
 ![The player in the village wearing a crafted jerkin, an open helmet and a sword](images/equipment_village.jpg)

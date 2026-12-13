@@ -16,6 +16,9 @@ extends RefCounted
 ##   the piece's thickness. It is still covered.
 ## - A vertex with no hit either way is not under the piece (for example an
 ##   arm below a sleeve, or a thigh that swung out from under a hem).
+##
+## [method weapon_through] does the same for a held weapon: where its edges
+## cross the posed body.
 
 ## How far the rays look (metres).
 const OUTWARD := 0.04
@@ -27,6 +30,10 @@ const MARGIN := 0.05
 ## under the skin the piece's outer surface lies (metres).
 static var last_zones := PackedStringArray()
 static var last_depths := PackedFloat32Array()
+## For the last [method weapon_through]: the weapon's axis from its grip to
+## its tip, and the height of its lowest point (the skeleton's space).
+static var last_weapon_axis := Vector3.ZERO
+static var last_weapon_low := 0.0
 
 
 ## The body vertices of [param model] (a base-body instance wearing the
@@ -110,8 +117,18 @@ static func posed(mesh_instance: MeshInstance3D, skeleton: Skeleton3D) -> Dictio
 	normals.resize(vertices.size())
 	var skin := mesh_instance.skin
 	if skin == null:
-		# A rigid piece: its node's transform relative to the skeleton.
-		var placed := skeleton.global_transform.affine_inverse() * mesh_instance.global_transform
+		# A rigid piece: placed by the bone its BoneAttachment3D follows, in
+		# the skeleton's current pose (the attachment's own transform may
+		# not have caught up with it yet).
+		var placed := mesh_instance.transform
+		var node := mesh_instance.get_parent()
+		while node != null and not node is BoneAttachment3D:
+			placed = node.transform * placed
+			node = node.get_parent()
+		if node == null:
+			placed = skeleton.global_transform.affine_inverse() * mesh_instance.global_transform
+		else:
+			placed = skeleton.get_bone_global_pose(skeleton.find_bone(node.bone_name)) * placed
 		for i in vertices.size():
 			positions[i] = placed * vertices[i]
 			normals[i] = (placed.basis * vertex_normals[i]).normalized()
@@ -160,3 +177,61 @@ static func _cast(space: PhysicsDirectSpaceState3D, from: Vector3, direction: Ve
 	query.hit_back_faces = true
 	query.hit_from_inside = true
 	return space.intersect_ray(query)
+
+
+## Where the weapon [param model] holds passes through its body, in the
+## pose the skeleton is next drawn in: it awaits the skeleton's update, so
+## the hand's WeaponHold is in the pose, then a physics frame (await it;
+## seek a paused clip before it, not from inside the update). Every edge of
+## the weapon's mesh is cast against the posed body's faces outside
+## [param skip_zones]. Returns zone -> how many edges cross it. The
+## weapon's axis (grip to tip) and its lowest point, in the skeleton's
+## space, are left in last_weapon_axis and last_weapon_low.
+static func weapon_through(model: Node, tree: SceneTree, skip_zones: PackedStringArray) -> Dictionary:
+	var world := tree.root.world_3d
+	var skeleton: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
+	var body: MeshInstance3D = skeleton.find_child("Body", true, false)
+	var weapon := CharacterGear.piece_mesh(model, "weapon")
+	await skeleton.skeleton_updated
+	var skin := posed(body, skeleton)
+	var gear := posed(weapon, skeleton)
+	var grip := weapon.get_parent() as Node3D
+	var hand := skeleton.get_bone_global_pose(skeleton.find_bone(CharacterGear.HAND_BONE))
+	last_weapon_axis = (hand.basis * grip.transform.basis * weapon.transform.basis.y).normalized()
+	last_weapon_low = INF
+	for point: Vector3 in gear.positions:
+		last_weapon_low = minf(last_weapon_low, point.y)
+	var colors: PackedColorArray = body.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+	var names := GearPiece.zone_names()
+	var faces := PackedVector3Array()
+	var face_zones := PackedStringArray()
+	var indices: PackedInt32Array = skin.indices
+	for i in range(0, indices.size(), 3):
+		var zone := names[mini(int(floor(colors[indices[i]].a * 16.0)), names.size() - 1)]
+		if zone in skip_zones:
+			continue
+		faces.append_array([skin.positions[indices[i]], skin.positions[indices[i + 1]], skin.positions[indices[i + 2]]])
+		face_zones.append(zone)
+	var shape := ConcavePolygonShape3D.new()
+	shape.backface_collision = true
+	shape.set_faces(faces)
+	var body_rid := PhysicsServer3D.body_create()
+	PhysicsServer3D.body_set_mode(body_rid, PhysicsServer3D.BODY_MODE_STATIC)
+	PhysicsServer3D.body_add_shape(body_rid, shape.get_rid())
+	PhysicsServer3D.body_set_space(body_rid, world.space)
+	await tree.physics_frame
+	var space := PhysicsServer3D.space_get_direct_state(world.space)
+	var hits := {}
+	var edges: PackedInt32Array = gear.indices
+	for i in range(0, edges.size(), 3):
+		for k in 3:
+			var from: Vector3 = gear.positions[edges[i + k]]
+			var to: Vector3 = gear.positions[edges[i + (k + 1) % 3]]
+			var query := PhysicsRayQueryParameters3D.create(from, to)
+			query.hit_back_faces = true
+			var hit := space.intersect_ray(query)
+			if not hit.is_empty():
+				var zone := face_zones[hit.face_index]
+				hits[zone] = hits.get(zone, 0) + 1
+	PhysicsServer3D.free_rid(body_rid)
+	return hits

@@ -7,7 +7,13 @@ extends GutTest
 ## - Wearing a piece hides exactly its zones, and taking it off shows them
 ##   again. The full helm hides hair, ears and face; the cap only hair.
 ## - A weapon sits under the right-hand bone, with its grip at the grip
-##   point, in the palm.
+##   point, in the palm, the handle slanted across it (#56).
+## - A held weapon closes the hand round its handle (a WeaponHold), and
+##   taking it off opens it again (#56).
+## - Carried, a weapon points forwards and down, and through idle, walk and
+##   run at the race presets it never passes through the body nor reaches
+##   the ground (#56; GearClipping.weapon_through).
+## - A weapon's carry comes from its sidecar.
 ## - A head piece follows the head fit.
 ## - The tints reach the material.
 ## - The sidecars are valid, and every soft piece's skin matches the body's.
@@ -18,6 +24,11 @@ const BASE_BODY := preload("res://scenes/characters/base_body.tscn")
 const PIECES := ["leather_jerkin", "iron_breastplate", "cap", "open_helmet", "full_helm", "sword", "hammer"]
 const CHEST_PIECES := ["leather_jerkin", "iron_breastplate"]
 const RACES := ["human", "elf", "dwarf"]
+const WEAPONS := ["sword", "hammer"]
+## The fist holds the handle: the hand's own faces are not checked.
+const HOLDING_ZONES: PackedStringArray = ["hands"]
+## How many frames of each clip the weapon checks sample.
+const SHARES := 8
 ## Body zones whose contact with a piece is the arm meeting a sleeve's cuff
 ## or an armhole's rim as it moves. Those hits are reported, not failed.
 const OPENING_ZONES := ["shoulders", "upper_arms"]
@@ -222,7 +233,13 @@ func test_a_weapon_sits_in_the_right_hand_with_its_grip_at_the_grip_point() -> v
 		var mesh_instance := CharacterGear.piece_mesh(_model, "weapon")
 		assert_eq(mesh_instance.get_parent(), grip)
 		assert_eq(mesh_instance.transform, Transform3D.IDENTITY, "the mesh's origin is its grip")
-		assert_eq(grip.transform, CharacterGear.grip_transform(skeleton))
+		assert_eq(grip.transform, CharacterGear.held_transform(skeleton))
+		assert_eq(grip.transform.origin, CharacterGear.grip_transform(skeleton).origin, "at the grip point")
+		# The handle slants from across the palm towards the fingers.
+		var square := CharacterGear.grip_transform(skeleton).basis
+		var axis := grip.transform.basis.y.normalized()
+		assert_almost_eq(rad_to_deg(axis.angle_to(square.y)), CharacterGear.HANDLE_SLANT, 0.01, "%s slants in the fist" % id)
+		assert_gt(axis.dot(square.z), 0.0, "%s: towards the fingers" % id)
 
 		# The grip point lies in the palm: between the wrist and the
 		# knuckles, near the hand's middle line.
@@ -245,6 +262,117 @@ func test_a_weapon_sits_in_the_right_hand_with_its_grip_at_the_grip_point() -> v
 		assert_almost_eq(-low, piece.grip_from_end, 0.005, "%s: the grip lies grip_from_end above the pommel" % id)
 		assert_almost_eq(high - low, piece.length, 0.005, "%s: its length runs along +Y" % id)
 		assert_lt(-low, high, "%s: most of it lies past the grip" % id)
+
+
+func test_a_held_weapon_closes_the_hand_round_its_handle() -> void:
+	CharacterAppearance.preset("human").bake(_model)
+	var skeleton := _skeleton()
+	var player := CharacterAnimations.find_player(_model)
+	CharacterAnimations.play(player, &"idle")
+	player.pause()
+	var open := await _finger_ends(skeleton)
+	for id in WEAPONS:
+		var piece := GearPiece.find(id)
+		assert_true(CharacterGear.wear(_model, piece))
+		var hold := skeleton.get_node_or_null(CharacterGear.HOLD_NODE) as WeaponHold
+		assert_not_null(hold, "%s: a WeaponHold on the skeleton" % id)
+		assert_eq(skeleton.find_children("*", "WeaponHold", false, false).size(), 1, "only one")
+		assert_almost_eq(hold.handle_radius, piece.handle_radius(), 0.0001)
+		assert_between(piece.handle_radius(), 0.01, 0.025, "%s: a handle a hand can hold" % id)
+		var closed := await _finger_ends(skeleton)
+		var grip := CharacterGear.held_transform(skeleton)
+		for finger: String in closed:
+			# Each fingertip comes round to the handle: near its axis, and
+			# nearer than the open hand's.
+			var near := _distance_to_line(closed[finger], grip.origin, grip.basis.y.normalized())
+			var was := _distance_to_line(open[finger], grip.origin, grip.basis.y.normalized())
+			assert_lt(near, piece.handle_radius() + 0.04, "%s: the %s fingertip wraps round the handle" % [id, finger])
+			assert_lt(near, was, "%s: the %s finger is closed" % [id, finger])
+		CharacterGear.take_off(_model, "weapon")
+		assert_null(skeleton.get_node_or_null(CharacterGear.HOLD_NODE), "%s off: the hand lets go" % id)
+	var again := await _finger_ends(skeleton)
+	for finger: String in open:
+		assert_almost_eq(again[finger].distance_to(open[finger]), 0.0, 0.0005, "the %s finger opens again" % finger)
+
+
+## The fingertips (a tip past each finger's distal joint, as WeaponHold
+## reckons it) in the right hand bone's space, as the skeleton is next
+## drawn: with a WeaponHold on it, inside the skeleton's update (which a
+## skeleton without one may skip).
+func _finger_ends(skeleton: Skeleton3D) -> Dictionary:
+	await wait_process_frames(1)
+	if skeleton.get_node_or_null(CharacterGear.HOLD_NODE) != null:
+		await skeleton.skeleton_updated
+	var hand := skeleton.get_bone_global_pose(skeleton.find_bone("RightHand"))
+	var ends := {}
+	for finger in WeaponHold.FINGERS:
+		var middle := skeleton.get_bone_global_pose(skeleton.find_bone("Right%sIntermediate" % finger))
+		var distal := skeleton.get_bone_global_pose(skeleton.find_bone("Right%sDistal" % finger))
+		var tip := distal.origin + (distal.origin - middle.origin) * WeaponHold.TIP_SHARE
+		ends[finger] = hand.affine_inverse() * tip
+	await wait_process_frames(1)
+	return ends
+
+
+static func _distance_to_line(point: Vector3, origin: Vector3, direction: Vector3) -> float:
+	var offset := point - origin
+	return (offset - direction * offset.dot(direction)).length()
+
+
+func test_a_carried_weapon_points_forwards_and_down_and_clears_the_body() -> void:
+	for race in RACES:
+		var model: Node3D = BASE_BODY.instantiate()
+		add_child_autofree(model)
+		_model.visible = false
+		CharacterAppearance.preset(race).bake(model)
+		var player := CharacterAnimations.find_player(model)
+		for id in WEAPONS:
+			var piece := GearPiece.find(id)
+			CharacterGear.wear(model, piece)
+			var target := CharacterGear.carry_direction(piece)
+			for clip: StringName in [&"idle", &"walk", &"run"]:
+				CharacterAnimations.play(player, clip)
+				player.pause()
+				var lowest := INF
+				for i in SHARES:
+					player.seek(player.current_animation_length * i / float(SHARES), true)
+					var hits: Dictionary = await GearClipping.weapon_through(model, get_tree(), HOLDING_ZONES)
+					var label := "%s with the %s, %s at %d%%" % [race, id, clip, 100 * i / SHARES]
+					assert_eq(hits, {}, "%s: clear of the body" % label)
+					lowest = minf(lowest, GearClipping.last_weapon_low)
+					var axis := GearClipping.last_weapon_axis
+					if clip == &"idle":
+						# Standing, the wrist reaches the carry, or near it,
+						# unless that would put the tip on the ground (a
+						# dwarf's sword).
+						var grounded := GearClipping.last_weapon_low < WeaponHold.GROUND_CLEARANCE + 0.03
+						assert_true(rad_to_deg(axis.angle_to(target)) < 15.0 or grounded,
+								"%s: carried as its sidecar says (%.0f° off)" % [label, rad_to_deg(axis.angle_to(target))])
+						assert_lt(axis.y, -0.5, "%s: pointing down" % label)
+						assert_gt(axis.z, 0.3, "%s: and forwards" % label)
+					elif clip == &"walk":
+						assert_lt(axis.y, -0.1, "%s: below the horizontal as the arm swings" % label)
+				assert_gt(lowest, 0.02, "%s with the %s, %s: above the ground" % [race, id, clip])
+		model.visible = false
+
+
+func test_a_weapon_carry_comes_from_its_sidecar() -> void:
+	var sword: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/gear/sword.json"))
+	assert_eq(GearPiece.find("sword").carry_down, float(sword.carry.down))
+	assert_gt(GearPiece.find("hammer").carry_down, GearPiece.find("sword").carry_down, "the short hammer hangs lower")
+	var bare := sword.duplicate(true)
+	bare.erase("carry")
+	assert_eq(GearPiece.from_dict(bare).carry_down, GearPiece.DEFAULT_CARRY_DOWN, "no carry: the default")
+	var target := CharacterGear.carry_direction(GearPiece.find("sword"))
+	assert_almost_eq(rad_to_deg(asin(-target.y)), float(sword.carry.down), 0.01, "that far below the horizontal")
+	assert_gt(target.z, 0.0, "forwards")
+	for carry: Variant in [{"down": 120}, {"down": "low"}, {"out": 10}, "down"]:
+		var bad := sword.duplicate(true)
+		bad.carry = carry
+		assert_string_contains(GearPiece.dict_problem(bad), "carry", "%s is refused" % JSON.stringify(carry))
+	var cap: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/gear/cap.json"))
+	cap.carry = {"down": 30}
+	assert_string_contains(GearPiece.dict_problem(cap), "only a weapon")
 
 
 func test_a_head_piece_follows_the_head_fit() -> void:

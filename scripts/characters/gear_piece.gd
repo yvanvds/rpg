@@ -31,6 +31,9 @@ const FINISHES := {
 ## The body zones' names, in the order of their index, written by
 ## tools/blender/build_base_body.py.
 const ZONES_PATH := "res://assets/characters/base_body/zones.json"
+## A weapon's carry when its sidecar gives none (degrees below the
+## horizontal).
+const DEFAULT_CARRY_DOWN := 50.0
 ## The bone each kind goes on, as the build scripts name it (MPFB's rig);
 ## [member bone] is the skeleton's name for it.
 const BONE_MAP_PATH := "res://assets/characters/bone_maps/mpfb_game_engine.tres"
@@ -59,9 +62,15 @@ var bone := &""
 ## weapon's length (metres).
 var grip_from_end := 0.0
 var length := 0.0
+## How a weapon is carried when the hand is not fighting with it: pointing
+## forwards, this far below the horizontal (degrees; the sidecar's
+## "carry": {"down": ...}, or DEFAULT_CARRY_DOWN; see
+## CharacterGear.carry_direction).
+var carry_down := 0.0
 ## The shared mesh, with the piece's material ([method get_mesh]).
 var _mesh: Mesh
 var _skin: Skin
+var _handle_radius := -1.0
 var _path := ""
 
 
@@ -126,6 +135,8 @@ static func from_dict(data: Variant, dir := GEAR_DIR) -> GearPiece:
 		piece.bone = mapped if mapped != &"" else StringName(data.bone)
 	piece.grip_from_end = float(data.get("grip_from_end", 0.0))
 	piece.length = float(data.get("length", 0.0))
+	if piece.kind == "weapon":
+		piece.carry_down = float(data.get("carry", {}).get("down", DEFAULT_CARRY_DOWN))
 	piece._path = dir
 	return piece
 
@@ -157,6 +168,13 @@ static func dict_problem(data: Variant) -> String:
 					", ".join(CHANNELS)]
 	if KINDS[data.slot] != "soft" and not data.get("bone") is String:
 		return "a %s piece needs the \"bone\" it goes on" % data.slot
+	if data.has("carry"):
+		if data.slot != "weapon" or not data.carry is Dictionary:
+			return "only a weapon has a \"carry\", an object"
+		for key: Variant in data.carry:
+			var angle: Variant = data.carry[key]
+			if key != "down" or not (angle is float or angle is int) or absf(angle) > 90.0:
+				return "\"carry\" may hold only \"down\", an angle from -90 to 90 (degrees)"
 	return ""
 
 
@@ -182,6 +200,26 @@ func get_mesh() -> Mesh:
 	if _mesh == null:
 		_load_model()
 	return _mesh
+
+
+## A weapon's handle radius (metres): how far its surface reaches from the
+## long axis where it crosses the grip (the plane y = 0). Measured once.
+func handle_radius() -> float:
+	if _handle_radius < 0.0:
+		_handle_radius = 0.0
+		var mesh := get_mesh()
+		if mesh != null:
+			var arrays := mesh.surface_get_arrays(0)
+			var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+			for i in range(0, indices.size(), 3):
+				for k in 3:
+					var a := vertices[indices[i + k]]
+					var b := vertices[indices[i + (k + 1) % 3]]
+					if (a.y < 0.0) != (b.y < 0.0):
+						var cut := a.lerp(b, a.y / (a.y - b.y))
+						_handle_radius = maxf(_handle_radius, Vector2(cut.x, cut.z).length())
+	return _handle_radius
 
 
 ## A soft piece's skin, as its file has it (its bind names follow the base

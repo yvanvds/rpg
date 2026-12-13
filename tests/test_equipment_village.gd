@@ -8,6 +8,8 @@ extends GutTest
 ##   a sword put them in the worn slots (chest, head, weapon), out of the
 ##   pack; the player's model wears them at once, in their colours, with
 ##   the body zones, hair and ears they cover hidden.
+## - Standing in the village, the player's hand holds the sword and carries
+##   it pointing down and forwards, clear of the body.
 ## - Equipping a full helm swaps it with the helmet; Unequip with a full
 ##   pack is refused with a "Pack full" toast and the jerkin stays on.
 ## - A new look keeps the gear on; the equipment survives a save and a
@@ -254,6 +256,16 @@ func test_a_jerkin_crafted_in_chosen_colours_is_worn_with_a_helmet_and_a_sword()
 	await wait_process_frames(2)
 	_frame_player()
 	await _shot("village")
+
+	# Standing in the village, the hand closes round the sword and carries
+	# it pointing down, clear of the body (#56).
+	var skeleton: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
+	assert_not_null(skeleton.get_node_or_null(CharacterGear.HOLD_NODE), "the hand holds the sword")
+	assert_eq(_player.current_animation, &"idle")
+	var hits: Dictionary = await GearClipping.weapon_through(model, get_tree(), PackedStringArray(["hands"]))
+	assert_eq(hits, {}, "the sword is clear of the body")
+	assert_lt(GearClipping.last_weapon_axis.y, -0.5, "carried pointing down")
+	assert_gt(GearClipping.last_weapon_axis.z, 0.3, "and forwards")
 
 	# A full helm swaps with the helmet.
 	_add("full_helm")

@@ -122,10 +122,13 @@ PIECES = {
     "sword": {
         "name": "Sword", "slot": "weapon", "finish": "metal",
         "tints": {"primary": "#c3c8cc", "secondary": "#4a3324", "trim": "#b89255"},
+        "carry": {"down": 50},
     },
     "hammer": {
         "name": "Hammer", "slot": "weapon", "finish": "metal",
         "tints": {"primary": "#6f747a", "secondary": "#8a6440", "trim": "#b89255"},
+        # Shorter than the sword: it can hang lower.
+        "carry": {"down": 55},
     },
 }
 

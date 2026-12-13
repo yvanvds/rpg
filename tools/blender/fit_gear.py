@@ -38,7 +38,10 @@ The spec, a JSON object:
      "hides": ["hair"],           # head pieces: any of hair, ears, face
      "finish": "cloth",           # the game material: cloth or metal
      "tints": {"primary": "#7a5a3a", "secondary": "#4a3324", "trim": "#b08a55"},
-     "texture_size": 1024}        # optional, TEXTURE_SIZE by default
+     "texture_size": 1024,        # optional, TEXTURE_SIZE by default
+     "carry": {"down": 50}}       # weapons, optional: carried pointing
+                                  # forwards, this far below the horizontal
+                                  # (degrees; GearPiece.carry_down)
 
 tools/blender/build_placeholder_gear.py models the placeholder pieces and
 fits them through fit() below. Every setting is in this file or the spec;
@@ -68,6 +71,8 @@ SLOTS = {"chest": "soft", "head": "rigid", "weapon": "weapon"}
 HIDES = ("hair", "ears", "face")
 FINISHES = ("cloth", "metal")
 CHANNELS = ("primary", "secondary", "trim")
+# What a weapon's "carry" may give (degrees; the game's GearPiece.carry_down).
+CARRY = ("down",)
 # The bones rigid pieces and weapons go on (MPFB's names; the game maps
 # them through the bone map).
 BONES = {"rigid": "head", "weapon": "hand_r"}
@@ -586,6 +591,12 @@ def check_spec(spec):
     for channel in spec.get("tints", {}):
         if channel not in CHANNELS:
             fail(f"unknown tint channel \"{channel}\" (expected one of {', '.join(CHANNELS)})")
+    if "carry" in spec:
+        if spec["slot"] != "weapon" or not isinstance(spec["carry"], dict):
+            fail("only a weapon has a \"carry\", an object")
+        for key, angle in spec["carry"].items():
+            if key not in CARRY or not isinstance(angle, (int, float)) or abs(angle) > 90:
+                fail(f"\"carry\" may hold {', '.join(CARRY)}, each an angle from -90 to 90 (degrees)")
 
 
 def write_sidecar(path, spec, extra):
@@ -624,6 +635,8 @@ def fit(piece, spec, armature, body, out_dir):
     if kind == "weapon":
         grip, length = normalise_weapon(piece)
         extra = {"bone": BONES[kind], "grip_from_end": round(grip, 4), "length": round(length, 4)}
+        if "carry" in spec:
+            extra["carry"] = {key: spec["carry"][key] for key in CARRY if key in spec["carry"]}
     elif kind == "rigid":
         extra = {"bone": BONES[kind]}
     if kind != "weapon":
