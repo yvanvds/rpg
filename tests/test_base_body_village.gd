@@ -6,7 +6,8 @@ extends GutTest
 ## - The player's model is the base body, about 1.8 m tall, standing on the
 ##   ground, with its painterly materials, and NPCs keep their KayKit models.
 ## - Walking and sprinting play walk and run at the playback speed that keeps
-##   the feet on the ground.
+##   the feet on the ground, and a dwarf-shaped player plays them faster, to
+##   match its shorter stride (#47).
 ##
 ## Run with a display (xvfb-run at 1920×1080, not --headless) to also save the
 ## look-test screenshots to user://screenshots/base_body_*.png: standing by
@@ -171,6 +172,34 @@ func test_sprinting_plays_run_with_the_feet_keeping_pace() -> void:
 	assert_almost_eq(animation_player.speed_scale, speed / CharacterAnimations.ground_speed(&"Jog_Fwd"), 0.01)
 	await _frame(4.5, 1.0, -40.0)
 	await _shot("run")
+
+
+## A shorter body takes shorter strides, so it plays walk and run faster at
+## the same speed (#47). The model goes back to the default look after.
+func test_a_dwarf_shaped_player_plays_walk_and_run_to_its_stride() -> void:
+	var looks := CharacterAppearance.preset("dwarf")
+	assert_true(looks.apply(_model()))
+	await _stand_in_square()
+	var animation_player := CharacterAnimations.find_player(_model())
+	Input.action_press(&"move_forward")
+	await wait_physics_frames(45)
+	assert_eq(animation_player.current_animation, "Walk")
+	var speed := Vector2(_player.velocity.x, _player.velocity.z).length()
+	assert_almost_eq(speed, _player.walk_speed, 0.05, "the same walking speed as any body")
+	var walk_scale := speed / CharacterAnimations.ground_speed_on(animation_player, &"Walk")
+	assert_almost_eq(animation_player.speed_scale, walk_scale, 0.01, "walks at the dwarf's stride")
+	assert_gt(walk_scale, speed / CharacterAnimations.ground_speed(&"Walk") * 1.3,
+			"faster than the base body's legs walk")
+	await _frame(2.8, 0.7, -35.0)
+	await _shot("dwarf_walk")
+	Input.action_press(&"sprint")
+	await wait_physics_frames(40)
+	assert_eq(animation_player.current_animation, "Jog_Fwd")
+	speed = Vector2(_player.velocity.x, _player.velocity.z).length()
+	assert_almost_eq(animation_player.speed_scale,
+			speed / CharacterAnimations.ground_speed_on(animation_player, &"Jog_Fwd"), 0.01,
+			"runs at the dwarf's stride")
+	assert_true(CharacterAppearance.new().apply(_model()))
 
 
 func test_at_night() -> void:

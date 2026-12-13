@@ -47,10 +47,18 @@ const SKIN_TINT_PARAMETER := &"instance_tint"
 const EYE_MESH := "Eyes"
 const EYE_COLOR_PARAMETER := &"eye_color"
 const HIPS := &"Hips"
+## Each leg's hip, knee and ankle joints: thigh from the first to the
+## second, shin from the second to the third ([method leg_scales]).
+const LEG_CHAINS: Array[Array] = [
+	[&"LeftUpperLeg", &"LeftLowerLeg", &"LeftFoot"],
+	[&"RightUpperLeg", &"RightLowerLeg", &"RightFoot"],
+]
 ## Meta on the skeleton: its rests, skin and motion scale before the first
 ## apply, and whether the model is baked.
 const META_ORIGINAL := &"character_appearance_original"
 const META_BAKED := &"character_appearance_baked"
+## Meta on the skeleton: [method leg_scales], set by [method apply].
+const META_LEG_SCALES := &"character_appearance_leg_scales"
 
 static var _manifest := {}
 
@@ -323,8 +331,9 @@ static func _lods(mesh: ArrayMesh, surface: int) -> Dictionary:
 ## rest fixer made more than a translation) carries them into the
 ## skeleton's space. The rests' rotations stay, so the animations still fit;
 ## the bind poses are redone so the shaped mesh sits on the moved joints;
-## and the motion scale follows the hips' height, so the feet stay on the
-## ground.
+## the motion scale follows the hips' height, so the feet stay on the
+## ground; and the legs' scales ([method leg_scales]) are kept for the
+## clips' ground speeds.
 static func _fit_skeleton(skeleton: Skeleton3D, meshes: Array[MeshInstance3D], weights: Dictionary) -> void:
 	if not skeleton.has_meta(META_ORIGINAL):
 		var rests: Array[Transform3D] = []
@@ -390,9 +399,39 @@ static func _fit_skeleton(skeleton: Skeleton3D, meshes: Array[MeshInstance3D], w
 		var rest := fitted[bone] if parent < 0 else fitted[parent].affine_inverse() * fitted[bone]
 		skeleton.set_bone_rest(bone, rest)
 		skeleton.set_bone_pose_position(bone, rest.origin)
+	skeleton.set_meta(META_LEG_SCALES, _leg_scales(skeleton, global_rests, origins))
 	var hips := skeleton.find_bone(HIPS)
 	if hips >= 0 and global_rests[hips].origin.y > 0.0:
 		skeleton.motion_scale = original.motion_scale * origins[hips].y / global_rests[hips].origin.y
+
+
+## How long [param model]'s thighs (x) and shins (y) are next to the base
+## body's, averaged over both legs, as [method apply] left its joints. A
+## clip's stride, and so its ground speed, follows them
+## (CharacterAnimations.ground_speed_on). Vector2.ONE for a model no
+## appearance was applied to, or one with no skeleton.
+static func leg_scales(model: Node) -> Vector2:
+	var skeleton := _skeleton(model) if model != null else null
+	return skeleton.get_meta(META_LEG_SCALES, Vector2.ONE) if skeleton != null else Vector2.ONE
+
+
+## [method leg_scales] from the joints' original and fitted positions.
+static func _leg_scales(skeleton: Skeleton3D, original: Array[Transform3D], fitted: Array[Vector3]) -> Vector2:
+	var now := Vector2.ZERO
+	var before := Vector2.ZERO
+	for chain in LEG_CHAINS:
+		var joints: Array[int] = []
+		for name: StringName in chain:
+			joints.append(skeleton.find_bone(name))
+		if joints.has(-1):
+			continue
+		now += Vector2(fitted[joints[0]].distance_to(fitted[joints[1]]),
+				fitted[joints[1]].distance_to(fitted[joints[2]]))
+		before += Vector2(original[joints[0]].origin.distance_to(original[joints[1]].origin),
+				original[joints[1]].origin.distance_to(original[joints[2]].origin))
+	if before.x <= 0.0 or before.y <= 0.0:
+		return Vector2.ONE
+	return now / before
 
 
 ## Each bone's joint offset (mesh space) for these shape weights.

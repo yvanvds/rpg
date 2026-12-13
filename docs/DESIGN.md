@@ -937,9 +937,10 @@ KayKit characters (see [Art direction](#art-direction)).
     have go back to their defaults. `CharacterAppearance.preset(race)`
     starts from a race's preset; the creator (#38) decides when to offer it.
     Within a race's range there are still no guard rails.
-  - **The same clips for every race**, at the same movement speed. Matching
-    the walk and run playback speed to a body's stride, so a dwarf's feet do
-    not slide, is #47.
+  - **The same clips for every race**, at the same movement speed. The walk
+    and run play at the speed that matches the body's stride (#47; see
+    Animation below), so a dwarf, with its shorter legs, walks and runs with
+    quicker steps.
 
 ![The human, elf and dwarf presets side by side, and their faces](images/races.jpg)
 ![The dwarf preset walking (top) and running (bottom)](images/races_dwarf_moving.jpg)
@@ -965,8 +966,18 @@ KayKit characters (see [Art direction](#art-direction)).
   walks at 1.6 m/s, a brisk walk for the walk clip, and runs (sprints) at
   6.5 m/s on the jog clip; each plays at the speed at which its feet keep
   pace with the ground (`CharacterAnimations.GROUND_SPEEDS`), so they do not
-  slide. A body with other legs has another stride; scaling the playback
-  speed to it is #47.
+  slide. A body with other legs has another stride (#47):
+  `CharacterAnimations.ground_speed_on` scales a clip's ground speed by the
+  body's thigh and shin lengths next to the base body's
+  (`CharacterAppearance.leg_scales`), weighted per clip
+  (`STRIDE_THIGH_SHARES`). The clips keep their joint rotations on any body,
+  so a planted foot's speed is the sum of what the thigh's and the shin's
+  swing give it; the weights are fitted to the planted-foot speeds of 15
+  bodies, each within 9%. The hips' height alone does not do: it predicts
+  the walk but misses the jog by over 40%, where the thigh's swing works
+  against the shin's while the foot is down. The shortest legs the sliders
+  make (leg length and height both at −1) walk at about 3× the clip's
+  rate; the dwarf preset at about 2.5×.
 - **NPCs use the same system** (#41): the same body, sliders, races and gear
   (see [NPCs in the village](#npcs-in-the-village) and
   [World data](#world-data)).
