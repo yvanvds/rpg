@@ -1245,9 +1245,12 @@ models seven CC0 pieces by script and fits each one:
 - The head pieces are a sphere shrink-wrapped onto the head.
 - The painted bands (hems, cuffs, the lacing, the belt, rims, the eye slit
   and the crest) are cut into the finished shell before they are painted.
-  Each band edge is cut along a plane, or for the breastplate's rims along a
-  set distance from the shell's edge, so the edge is a smooth line across
-  the faces rather than a staircase of whole faces.
+  Each band edge is cut along a plane, or for the rims (the breastplate's,
+  and the open helmet's and full helm's) along a set distance from the
+  shell's edge, so the edge is a smooth line across the faces rather than a
+  staircase of whole faces. The helmets' rims are measured from the edge
+  where the wrap onto the head put it, not from the plane the sphere was cut
+  along: the wrap lifts the lower edge above that plane.
 
 **At run time** (`scripts/characters/`):
 
