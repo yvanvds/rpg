@@ -721,8 +721,24 @@ own prompt, separate from the NPCs': the system prompt gives the lore, the
 base item types (with their usage and allowed stats) and the stats' meanings,
 and how to judge; the user message gives the chosen materials (tier,
 properties, count, description), the power budget and the intent. Prompt and
-message together stay under 9,000 characters with every material chosen
-(`Crafter.CHAR_BUDGET`; about 8,700 now). The reply schema:
+message together stay under 12,000 characters (about 3,000 tokens) with
+every material chosen and the longest intent (`Crafter.CHAR_BUDGET`; a test
+holds the authored data to it). Each base type adds about 130 characters
+to the system prompt, and each material about 170 to that worst case. **The
+budget was 9,000 until #76**: the `staff` base type (#70) took the prompt
+to 9,003, and the staff's description had to be cut to fit. The prompt
+then stood at about 9,000 (6,240 system prompt, 2,770 user message with
+all 14 materials), and a craft of two materials at about 7,000. The budget
+was raised, rather than the lists made more compact or filtered: the
+prompt is still a small fraction of what the model reads well, a judgement
+takes about 4 s and most of that is writing the reply, so 3,000 more
+characters cost little time or money; compacting would have won a few
+hundred characters once; and the base types should not be filtered, because
+the AI chooses among all of them (the materials already are: only the
+chosen ones are listed). The 3,000 characters of headroom hold about 20
+more base types or materials. When the world outgrows that, the next step
+is to make the base-type list more compact (it repeats each usage's text
+on every line) before raising the budget again. The reply schema:
 
 ```json
 {
