@@ -1296,6 +1296,19 @@ models seven CC0 pieces by script and fits each one:
       and then the elbow opens until the forearm, too, is within 35° to
       45° of straight down. The arm still swings, less far, and the hand
       stays by the hip. The idle is left as it is, and the walk all but.
+    - And the weapon is kept from pointing across the front of the hips
+      (#63). As the run swings the arm forwards, the clip turns the palm
+      down, and the wrist alone would leave the weapon pointing up to
+      about 35° across the body, towards the other leg. So when it points
+      more than 15° in from the body's side plane, the upper arm turns
+      outwards (up to 30°) about the upright through the shoulder until
+      it doesn't.
+      That swings the hand out a little and the weapon's heading round
+      without lifting it: turning the arm about its own line, or rolling
+      the forearm, lifts it (the dwarf's weapon came above the
+      horizontal). It changes neither arm's angle from straight down, so
+      the eased swing above holds. The walk stays within 15° (about 11°
+      at most), so it is left as it is.
   - `apply` refits the head piece, the grip and the fist for a new look.
 - Wearing a piece sets the zones it hides on the body and underwear. Hiding
   the face also hides the eyes, brows and lashes. Hiding the hair hides any
@@ -1323,14 +1336,12 @@ edge of the held weapon is cast against the body, in the pose the
 `WeaponHold` gives the hand; the hand's own faces are skipped, since the
 fist holds the handle. At the three race presets, through idle, walk and
 run, neither weapon passes through the body or reaches the ground, and
-walking and running it stays below the horizontal.
+walking and running it stays below the horizontal and points no more than
+15° across the front of the hips.
 
 Known gaps:
 
 - On extreme bodies, the full helm shows the jaw below its rim.
-- Running, the weapon points forwards and down, but in part of the stride
-  (the arm swinging forwards) it also points across the front of the
-  hips, as the clip turns the palm down (#63).
 
 ![The three outfits, front and back, on the human, elf and dwarf presets (rows)](images/gear_presets.jpg)
 ![The player in the village wearing a crafted jerkin, an open helmet and a sword](images/equipment_village.jpg)

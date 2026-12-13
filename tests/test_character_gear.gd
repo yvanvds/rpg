@@ -14,7 +14,9 @@ extends GutTest
 ##   run at the race presets it never passes through the body nor reaches
 ##   the ground (#56; GearClipping.weapon_through). Walking and running it
 ##   stays below the horizontal as the arm swings: running, the arm's swing
-##   is eased in so the wrist can point it down (#58).
+##   is eased in so the wrist can point it down (#58). Nor, walking or
+##   running, does it point more than WeaponHold.MAX_ACROSS across the front
+##   of the hips (#63).
 ## - The arm's swing is kept up to its knee and eased in past it, never more
 ##   than its span further (#58).
 ## - A weapon's carry comes from its sidecar.
@@ -373,6 +375,10 @@ func test_a_carried_weapon_points_forwards_and_down_and_clears_the_body() -> voi
 						assert_gt(axis.z, 0.3, "%s: and forwards" % label)
 					else:
 						assert_lt(axis.y, -0.1, "%s: below the horizontal as the arm swings" % label)
+						# The right hand is on the skeleton's -x side: +x
+						# points across the front of the body.
+						assert_lt(rad_to_deg(asin(axis.x)), rad_to_deg(WeaponHold.MAX_ACROSS) + 1.0,
+								"%s: not across the front of the hips (%.0f° in)" % [label, rad_to_deg(asin(axis.x))])
 				assert_gt(lowest, 0.02, "%s with the %s, %s: above the ground" % [race, id, clip])
 		model.visible = false
 

@@ -20,6 +20,9 @@ extends SkeletonModifier3D
 ## - Before the wrist turns, the arm is kept low enough for it to point the
 ##   weapon down ([method carry_arm], #58): a clip that swings the upper arm
 ##   or the forearm far from straight down (a run) has its swing eased in.
+## - And the arm is turned outwards when the weapon would point across the
+##   front of the hips ([method keep_beside], #63): a run's forward swing
+##   turns the palm down, past what the wrist can bring back.
 ##
 ## The fist is worked out from the skeleton's rests ([method fit]), so it
 ## follows the hand's size and shape; CharacterGear calls fit again when the
@@ -64,6 +67,12 @@ const FOREARM_SPAN := deg_to_rad(10.0)
 ## The least bend the elbow keeps when it opens to lower the forearm
 ## (radians).
 const MIN_ELBOW_BEND := deg_to_rad(10.0)
+## How far across the front of the body, towards its middle, a carried
+## weapon may point (radians, from the body's side plane), and how far the
+## upper arm may turn outwards, about the upright through the shoulder, to
+## keep it there ([method keep_beside], #63).
+const MAX_ACROSS := deg_to_rad(15.0)
+const MAX_ARM_TURN := deg_to_rad(30.0)
 const UPPER_ARM := &"RightUpperArm"
 const FOREARM := &"RightLowerArm"
 
@@ -88,6 +97,9 @@ var _forearm := -1
 ## bends the wrist towards the little finger.
 var _palm := Vector3.BACK
 var _ulnar := 1.0
+## Across the body, from the right side towards the middle (the
+## skeleton's space).
+var _inward := Vector3.RIGHT
 
 
 ## Works the fist out from the skeleton's rests: [member handle_point],
@@ -102,6 +114,8 @@ func fit() -> void:
 	_forearm = skeleton.find_bone(FOREARM)
 	if _hand < 0:
 		return
+	if _upper_arm >= 0:
+		_inward = Vector3.RIGHT * (-1.0 if skeleton.get_bone_global_rest(_upper_arm).origin.x > 0.0 else 1.0)
 	var frame := hand_frame(skeleton)
 	var across: Vector3 = frame.across
 	var palm: Vector3 = frame.palm
@@ -143,7 +157,56 @@ func _process_modification() -> void:
 	# The skeleton puts the clip's poses back after each update, so this
 	# turns the clip's hand afresh every frame.
 	var pose := skeleton.get_bone_pose_rotation(_hand)
-	skeleton.set_bone_pose_rotation(_hand, pose * wrist_turn(skeleton, pose))
+	skeleton.set_bone_pose_rotation(_hand, pose * keep_beside(skeleton, pose))
+
+
+## The wrist's turn ([method wrist_turn]) for the hand's clip rotation
+## [param pose], with the arm first turned outwards, as far as it takes, so
+## the weapon points no more than [constant MAX_ACROSS] across the front of
+## the body (#63). A run's forward swing turns the palm down, and the wrist
+## alone would leave the weapon pointing across the hips. The upper arm
+## turns about the upright through the shoulder (up to
+## [constant MAX_ARM_TURN]): that swings the hand out and the weapon's
+## heading round without lifting it, where turning the arm about its own
+## line, or rolling the forearm, would lift it. A turn that would lift it
+## all the same, or no longer brings it nearer the side, is not taken.
+func keep_beside(skeleton: Skeleton3D, pose: Quaternion) -> Quaternion:
+	var turn := wrist_turn(skeleton, pose)
+	if _upper_arm < 0:
+		return turn
+	var axis := weapon_axis(skeleton, pose, turn)
+	var across := axis.dot(_inward)
+	if across <= sin(MAX_ACROSS):
+		return turn
+	# Outwards: the way that turns the weapon's heading away from the middle.
+	var outwards := -1.0 if Vector3.UP.cross(axis).dot(_inward) > 0.0 else 1.0
+	var clip := skeleton.get_bone_pose_rotation(_upper_arm)
+	var height := axis.y
+	var taken := 0.0
+	var trial := 0.0
+	while trial < MAX_ARM_TURN and across > sin(MAX_ACROSS):
+		trial = minf(trial + STEP, MAX_ARM_TURN)
+		skeleton.set_bone_pose_rotation(_upper_arm, clip)
+		_turn_bone(skeleton, _upper_arm, Quaternion(Vector3.UP, trial * outwards))
+		var trial_turn := wrist_turn(skeleton, pose)
+		axis = weapon_axis(skeleton, pose, trial_turn)
+		if axis.y > height + 0.001 or axis.dot(_inward) >= across:
+			break
+		taken = trial
+		turn = trial_turn
+		across = axis.dot(_inward)
+	skeleton.set_bone_pose_rotation(_upper_arm, clip)
+	if taken > 0.0:
+		_turn_bone(skeleton, _upper_arm, Quaternion(Vector3.UP, taken * outwards))
+	return turn
+
+
+## The weapon's axis, grip to tip, in the skeleton's space, for the hand's
+## clip rotation [param pose] and the wrist's [param turn].
+func weapon_axis(skeleton: Skeleton3D, pose: Quaternion, turn: Quaternion) -> Vector3:
+	var parent := skeleton.get_bone_parent(_hand)
+	var arm := skeleton.get_bone_global_pose(parent).basis.orthonormalized() if parent >= 0 else Basis.IDENTITY
+	return (arm * Basis(pose * turn) * handle_axis).normalized()
 
 
 ## Keeps the arm low enough for the wrist to point the weapon down (#58):
