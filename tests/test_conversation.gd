@@ -142,7 +142,7 @@ func test_the_interact_action_opens_the_conversation_and_esc_closes_it() -> void
 	assert_eq(_conversation.npc, _marta)
 	assert_true(panel.visible, "the panel shows")
 	assert_eq(_conversation.get_node("%NameLabel").text, "Marta Hollyhock")
-	assert_eq(_conversation.get_node("%MoodLabel").text, "Mood: neutral")
+	assert_eq(_conversation.get_node("%MoodLabel").text, "neutral")
 	assert_string_contains(_conversation.get_transcript_text(), "You approach Marta Hollyhock.")
 	assert_true(_marta.is_talking(), "she stops to talk")
 	assert_false(_player.controls_enabled, "the player's controls are taken")
@@ -170,7 +170,7 @@ func test_the_interact_action_opens_the_conversation_and_esc_closes_it() -> void
 
 func test_a_message_gets_the_scripted_reply_and_walk_to_happens_after_closing() -> void:
 	await _open_with(_marta)
-	var thinking: Label = _conversation.get_node("%ThinkingLabel")
+	var thinking: BvThinking = _conversation.get_node("%Thinking")
 	var input: LineEdit = _conversation.get_node("%MessageInput")
 	_reply("To the well? Aye, I was going that way. Off you go, I'll follow.", "happy", [
 		{"type": "walk_to", "target": "well"},
@@ -180,7 +180,7 @@ func test_a_message_gets_the_scripted_reply_and_walk_to_happens_after_closing() 
 	await _say("Could you meet me at the well?")
 	assert_true(_conversation.busy, "the turn is running")
 	assert_true(thinking.visible, "the thinking indicator shows")
-	assert_eq(thinking.text, "Marta Hollyhock is thinking…")
+	assert_eq(thinking.label, "Marta is thinking")
 	assert_false(input.editable, "no second message while she thinks")
 	assert_eq(input.text, "", "the input is cleared")
 	var turn := await _wait_turn()
@@ -190,7 +190,7 @@ func test_a_message_gets_the_scripted_reply_and_walk_to_happens_after_closing() 
 	var transcript := _conversation.get_transcript_text()
 	assert_string_contains(transcript, "You: Could you meet me at the well?")
 	assert_string_contains(transcript, "Marta Hollyhock: To the well? Aye, I was going that way.")
-	assert_eq(_conversation.get_node("%MoodLabel").text, "Mood: happy")
+	assert_eq(_conversation.get_node("%MoodLabel").text, "happy")
 	assert_eq(_marta.current_animation, &"talk", "she gestures as she speaks")
 	assert_false(transcript.contains("offer_quest"), "rejected actions are not shown to the player")
 	assert_false(transcript.contains("not supported"), "rejected actions are not shown to the player")
@@ -260,7 +260,7 @@ func test_streamed_speech_shows_before_the_turn_is_done() -> void:
 	var speech := "Well now, the stew's on and the ale is cold, and that is all a body needs."
 	_reply(speech, "happy", [], 1.0, true)
 	await _say("How is business?")
-	var thinking: Label = _conversation.get_node("%ThinkingLabel")
+	var thinking: BvThinking = _conversation.get_node("%Thinking")
 	assert_true(await wait_until(func() -> bool:
 		return _conversation.get_transcript_text().contains("Marta Hollyhock: Well"),
 		TIMEOUT, "speech starts to show"), "the speech shows as it streams in")

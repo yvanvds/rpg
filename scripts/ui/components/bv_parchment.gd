@@ -83,11 +83,17 @@ func get_objectives() -> Array[BvObjective]:
 	return result
 
 
-## Adds [param control] under the text (a divider, a map, an illustration).
-## Never a button.
+## Adds [param control] under the text, before the objectives (a divider,
+## a map, an illustration). Never a button.
 func add_content(control: Control) -> void:
 	_column.add_child(control)
-	_column.move_child(_objectives, -1)
+	_column.move_child(control, _objectives.get_index())
+
+
+## Adds [param control] after the objectives (a divider and a reward
+## line). Never a button.
+func add_footer(control: Control) -> void:
+	_column.add_child(control)
 
 
 ## Where the seal is drawn, in local coordinates.

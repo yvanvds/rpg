@@ -148,3 +148,24 @@ func test_component_materials_follow_the_tokens() -> void:
 	assert_eq(card.bracket_top_color, UiTokens.BRASS_300, "brass corner brackets")
 	for type in [&"Slot", &"ListItem", &"MenuItem", &"Tab", &"TabSelected", &"CloseKnob"]:
 		assert_true(_theme.has_stylebox(&"focus", type), "%s has a focus ring" % type)
+
+
+func test_dialogue_materials_follow_the_tokens() -> void:
+	var panel: BvStyleBox = _theme.get_stylebox(&"panel", &"Dialogue")
+	assert_eq(panel.corner_radius, UiTokens.RADIUS_3, "the dialogue box has the large corners")
+	assert_eq(panel.border_width, UiTokens.STROKE_FRAME, "and the brass frame")
+	var plate: BvStyleBox = _theme.get_stylebox(&"panel", &"Nameplate")
+	assert_eq([plate.fill_top, plate.fill_bottom], [UiTokens.BRASS_300, UiTokens.BRASS_500], "a brass nameplate")
+	assert_eq(_theme.get_color(&"font_color", &"NameplateName"), UiTokens.ON_BRASS)
+	assert_eq(_theme.get_color(&"font_color", &"NameplateRole"), UiTokens.ON_BRASS)
+	assert_eq(_theme.get_font_size(&"font_size", &"NameplateRole"), UiThemeBuilder.NAMEPLATE_ROLE_SIZE)
+	for type in [&"SmallButton", &"SmallIronButton"]:
+		var button := Button.new()
+		button.theme_type_variation = type
+		button.text = "SPEAK"
+		add_child_autofree(button)
+		assert_almost_eq(button.get_combined_minimum_size().y, float(UiThemeBuilder.BUTTON_SM_HEIGHT), 1.0, "%s is 32 px high" % type)
+		assert_eq(button.get_theme_font_size(&"font_size"), UiThemeBuilder.BUTTON_SM_FONT_SIZE)
+	assert_eq((_theme.get_stylebox(&"normal", &"SmallIronButton") as BvStyleBox).fill_top, UiTokens.IRON_500)
+	assert_eq(_theme.get_type_variation_base(&"SmallIronButton"), &"IronButton")
+	assert_eq((_theme.get_stylebox(&"panel", &"ThinkingDot") as StyleBoxFlat).bg_color, UiTokens.ACCENT_TEXT)

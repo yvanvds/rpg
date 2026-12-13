@@ -2,8 +2,9 @@ class_name BvTooltip
 extends PanelContainer
 ## The item card shown on hover or focus (design_system/components/Tooltip):
 ## the name in its rarity colour, a type line that always names the rarity
-## in words, a divider, stats (bonuses "+", penalties "−"), flavour text
-## in quotes and a footer, in a card with brass corner brackets, at most
+## in words, a divider, stats (bonuses "+", penalties "−"), details
+## (body-sm: tier, a material's properties), flavour text in quotes and a
+## footer, in a card with brass corner brackets, at most
 ## 300 px wide.
 ##
 ## A screen keeps one tooltip and [method bind]s it to its slots: it shows
@@ -20,6 +21,7 @@ var _name := Label.new()
 var _type := Label.new()
 var _divider := BvDivider.new()
 var _stats := VBoxContainer.new()
+var _details := Label.new()
 var _flavor := Label.new()
 var _footer := HBoxContainer.new()
 var _footer_left := Label.new()
@@ -51,6 +53,9 @@ func _init() -> void:
 	_stats.name = "Stats"
 	_stats.theme_type_variation = UiTokens.TYPE_STAT_ROWS
 	column.add_child(_stats)
+	_details.name = "Details"
+	_details.theme_type_variation = UiTokens.TYPE_BODY_SM
+	column.add_child(_details)
 	_flavor.name = "FlavorText"
 	_flavor.theme_type_variation = UiTokens.TYPE_FLAVOR
 	column.add_child(_flavor)
@@ -80,8 +85,9 @@ func _notification(what: int) -> void:
 
 ## Fills the card. [param stats] is a list of [name, value]: a number is a
 ## bonus or penalty and gets its sign ("+6", "−2"), a string is shown as it
-## is ("12–18"). [param flavor] is put in quotes.
-func set_item(item_name: String, type_text: String, item_rarity: StringName = ItemRarity.COMMON, stats: Array = [], flavor := "", footer_left := "", footer_right := "") -> void:
+## is ("12–18"). [param flavor] is put in quotes. [param details] is a
+## body-sm line under the stats (tier, properties).
+func set_item(item_name: String, type_text: String, item_rarity: StringName = ItemRarity.COMMON, stats: Array = [], flavor := "", footer_left := "", footer_right := "", details := "") -> void:
 	_rarity = ItemRarity.normalized(item_rarity)
 	_name.text = item_name
 	_name.theme_type_variation = StringName("ItemName" + ItemRarity.label(_rarity))
@@ -92,13 +98,46 @@ func set_item(item_name: String, type_text: String, item_rarity: StringName = It
 	for stat in stats:
 		_stats.add_child(_stat_row(str(stat[0]), stat[1]))
 	_stats.visible = not stats.is_empty()
-	_divider.visible = not stats.is_empty() or flavor != ""
+	_details.text = details
+	_details.visible = details != ""
+	_divider.visible = not stats.is_empty() or flavor != "" or details != ""
 	_flavor.text = "“%s”" % flavor if flavor != "" else ""
 	_flavor.visible = flavor != ""
 	_footer_left.text = footer_left
 	_footer_right.text = footer_right
 	_footer.visible = footer_left != "" or footer_right != ""
 	_fit()
+
+
+## Fills the card for [param item]: its name in its rarity's colour, the
+## type line (its base type's name, or "Material", and the rarity), its
+## stats with their signs, its tier and a material's properties as
+## details, and its description as flavour text. [param world] is the
+## WorldData autoload or a loaded world_data.gd.
+func set_game_item(item: Item, world: Object) -> void:
+	var type_text := "Material"
+	if item.kind != Item.KIND_MATERIAL:
+		type_text = str(world.get_base_type(item.base_type).get("name", item.base_type.capitalize()))
+	var stats := []
+	for key in item.stats:
+		stats.append([str(key).capitalize(), float(item.stats[key])])
+	var details := "Tier %d" % item.tier
+	if item.kind == Item.KIND_MATERIAL and not item.properties.is_empty():
+		details += " · " + ", ".join(item.properties)
+	set_item(item.display_name, type_text, ItemRarity.of(item), stats, item.description, "", "", details)
+
+
+## Every line of the card, top to bottom, as plain text (stats as
+## "Name Value").
+func get_text() -> String:
+	var lines := PackedStringArray([_name.text, _type.text])
+	for row in _stats.get_children():
+		if not row.is_queued_for_deletion():
+			lines.append("%s %s" % [row.get_node("Name").text, row.get_node("Value").text])
+	for label: Label in [_details, _flavor, _footer_left, _footer_right]:
+		if label.text != "":
+			lines.append(label.text)
+	return "\n".join(lines)
 
 
 ## The type line: "Two-handed polearm · Rare", or just "Rare".
@@ -242,7 +281,7 @@ func _release(target: Control) -> void:
 ## behind a label's wrapping.
 func _fit() -> void:
 	var natural := maxf(_footer.get_combined_minimum_size().x, _stats.get_combined_minimum_size().x)
-	for label: Label in [_name, _type, _flavor]:
+	for label: Label in [_name, _type, _details, _flavor]:
 		label.autowrap_mode = TextServer.AUTOWRAP_OFF
 		natural = maxf(natural, label.get_minimum_size().x)
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

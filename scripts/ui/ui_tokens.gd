@@ -275,6 +275,16 @@ const TYPE_LIST_DIAMOND := &"ListDiamond"
 const TYPE_LIST_TITLE := &"ListTitle"
 ## BvList: the selected row's title.
 const TYPE_LIST_TITLE_SELECTED := &"ListTitleSelected"
+## BvList: a row's title naming a common item, in its rarity colour.
+const TYPE_LIST_TITLE_COMMON := &"ListTitleCommon"
+## BvList: a row's title naming an uncommon item.
+const TYPE_LIST_TITLE_UNCOMMON := &"ListTitleUncommon"
+## BvList: a row's title naming a rare item.
+const TYPE_LIST_TITLE_RARE := &"ListTitleRare"
+## BvList: a row's title naming an epic item.
+const TYPE_LIST_TITLE_EPIC := &"ListTitleEpic"
+## BvList: a row's title naming a legendary item.
+const TYPE_LIST_TITLE_LEGENDARY := &"ListTitleLegendary"
 ## BvMenu: the centred stack, space-2 apart.
 const TYPE_MENU := &"Menu"
 ## BvMenu: an item; diamonds on both sides when active.
@@ -287,3 +297,21 @@ const TYPE_TAB_ROW := &"TabRow"
 const TYPE_TAB := &"Tab"
 ## BvTabs: the selected tab, joined to the body below.
 const TYPE_TAB_SELECTED := &"TabSelected"
+## A small brass plate (bv-btn--sm), 32 px high.
+const TYPE_SMALL_BUTTON := &"SmallButton"
+## A small iron plate, 32 px high.
+const TYPE_SMALL_IRON_BUTTON := &"SmallIronButton"
+## The conversation panel (Dialogue): a framed panel with large corners.
+const TYPE_DIALOGUE := &"Dialogue"
+## BvPorthole: the riveted brass bezel round a portrait.
+const TYPE_PORTHOLE := &"Porthole"
+## The brass nameplate over an NPC's line.
+const TYPE_NAMEPLATE := &"Nameplate"
+## The nameplate's name (label, on brass).
+const TYPE_NAMEPLATE_NAME := &"NameplateName"
+## The nameplate's role (italic, on brass).
+const TYPE_NAMEPLATE_ROLE := &"NameplateRole"
+## BvThinking: the three dots, 6 px apart.
+const TYPE_THINKING := &"Thinking"
+## BvThinking: one dot.
+const TYPE_THINKING_DOT := &"ThinkingDot"

@@ -1,0 +1,14 @@
+Mossbrook portraits: head-and-shoulders busts of the village NPCs for the
+conversation panel, and the silhouette for an NPC without a portrait.
+
+Made for this project: rendered by tools/render_npc_portraits.gd (run it with
+`xvfb-run -a godot --path . -s tools/render_npc_portraits.gd`) from the
+KayKit Adventurers models (CC0, see assets/kaykit_adventurers/).
+
+License:
+CC0 1.0 Universal (CC0 1.0)
+Public Domain Dedication
+https://creativecommons.org/publicdomain/zero/1.0/
+
+To the extent possible under law, the authors have waived all copyright and
+related or neighboring rights to these portraits.

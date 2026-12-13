@@ -294,27 +294,47 @@ Claude CLI provider, with a spinner that keeps turning while a request runs.
 
 - The player types **free text** to NPCs. There are no dialogue-option menus.
 - **UI**: `Conversation` (`scenes/ui/conversation.tscn`, one per village)
-  opens when the player uses an NPC's "Talk to <name>". A panel on the right
-  shows the NPC's name and mood, a scrolling transcript and a text input.
-  Enter sends; Esc closes. While it is open the player's controls are taken
+  opens when the player uses an NPC's "Talk to <name>". It is the design
+  system's Dialogue (see [UI](#ui)): a framed panel docked at the bottom
+  centre, at most 960 px wide, with the world visible above it. On the left
+  the NPC's portrait in a riveted porthole; on the right a brass nameplate
+  (name and role), the NPC's mood in words beside it, the player's last line
+  (small, muted), the NPC's line (`body-lg`), what just happened in italics
+  under it ("Marta Hollyhock gives you Bread."), and the free-text field
+  ("Say something in your own words…") with a Speak button. One line at a
+  time: the whole conversation, in order, is in the modal **History**
+  window (the History button; Esc closes the window, not the conversation).
+  There are no choices to pick from. Enter or Speak sends; Esc closes.
+  While it is open the player's controls are taken
   (typing does not walk), the mouse is freed, the camera swings 30° round the
   player so the NPC is in view, and the game clock is paused (see
   [Real-time world, slow brain](#real-time-world-slow-brain)).
 - **Turn flow**: each message is one `NpcBrain` turn on the smart tier, with
-  the NPC's context from the world data. "<name> is thinking…" shows until the
-  reply starts; the speech then **streams** into the transcript as it arrives,
-  and the NPC plays its talk gesture. The mood is shown when the turn is done.
+  the NPC's context from the world data. Until the reply starts the NPC's
+  line is the three-dot thinking indicator ("Marta is thinking"; the dots
+  stand still with reduced motion) and the field and buttons are disabled;
+  the speech then **streams** into the line as it arrives, and the NPC plays
+  its talk gesture. The mood is shown when the turn is done.
   Accepted actions are applied through the action registry with the village's
   world hooks; a `walk_to` becomes a goal the NPC walks to once the
   conversation is over, and a `give_item` puts the items in the player's
-  pack at once, with a line in the transcript ("Elowen Thistlewood gives you
-  Healing salve."). Rejected actions go to the debug console only.
-- **Quests**: an accepted `offer_quest` shows a **quest card** above the
-  input (title, description, objectives, reward) with **Accept** and
-  **Decline**; the buttons are disabled while the NPC is thinking. Opening a
-  conversation and every turn hand over what active quests have the player
-  bring to that NPC; `accept_quest`, `complete_objective` and
-  `complete_quest` each add a line to the transcript (see [Quests](#quests)).
+  pack at once, told under the line and in the history ("Elowen
+  Thistlewood gives you Healing salve."). Rejected actions go to the debug
+  console only.
+- **Quests**: an accepted `offer_quest` shows a **quest card** in the panel,
+  a `BvParchment` (title, "Offered by <giver>", description and reward,
+  objectives), with **Accept** (brass) and **Decline** (ghost) under it, off
+  the parchment; the buttons are disabled while the NPC is thinking. Opening
+  a conversation and every turn hand over what active quests have the
+  player bring to that NPC; `accept_quest`, `complete_objective` and
+  `complete_quest` are each told under the line and in the history (see
+  [Quests](#quests)).
+- **Portraits** (`NpcPortrait`): `assets/mossbrook_portraits/<npc_id>.png`,
+  264 px square busts on the porthole's dark ground, rendered from each
+  NPC's own model by `tools/render_npc_portraits.gd` (it needs a real
+  renderer: `xvfb-run -a godot --path . -s tools/render_npc_portraits.gd`).
+  An NPC without one gets `silhouette.png`. Painted portraits are a later
+  art task.
 - **Session context**: one brain per open conversation, so each prompt's user
   message carries the last exchanges of this conversation
   (`NpcBrain.history`, 12 lines). Earlier conversations reach the NPC
@@ -333,6 +353,8 @@ Claude CLI provider, with a spinner that keeps turning while a request runs.
   the input, so Enter tries again. The game never waits on the AI.
 
 ![Talking to Marta at the tavern: her reply streams in](images/village_conversation.jpg)
+
+![The History window: the whole conversation, in order](images/conversation_history.jpg)
 
 ## NPC memory
 
@@ -493,12 +515,20 @@ slots (`Player.inventory_slots`), an NPC's stores have no cap. Adding and
 removing are all or nothing, so a full pack never takes half a gift. The
 village saves the pack as the `inventory` section of `world.json`.
 
-**Inventory screen** (`scenes/ui/inventory_screen.tscn`): I opens and closes
-it (Esc closes it too; it does not open during a conversation). A grid of the
-pack's slots, empty ones included, each with the item's tinted icon and its
-count; a slot's tooltip gives the name, tier, properties or stats and the
-description, and the slot under the mouse is described in full below the
-grid. The player's controls are taken while it is open.
+**Inventory screen** (`scenes/ui/inventory_screen.tscn`, `InventoryScreen`): a
+[`BvWindow`](#ui) titled "Inventory". I opens and closes it, and Esc and the
+close knob close it too; it does not open while something else has the
+player's controls (a conversation, the recipe book), so only one of the two
+is open at a time. A `BvGrid` of the pack's 24 `BvSlot`s, 6 by 4, empty ones
+included as the empty variant, each with the item's tinted icon, its count
+and its rarity's edge. A `BvTooltip`, on hover and at once on focus, gives
+the name in its rarity's colour, the type line (the base type, or
+"Material", and the rarity in words), the stats with their signs, the tier
+and a material's properties in `body-sm`, and the description in quotes.
+The arrow keys and the d-pad move the selection (the focused slot, with the
+brass outline) through the grid, and the tooltip follows it. The footer
+counts the used slots ("17 / 24"). There are no item actions yet (no equip
+or drop). The player's controls are taken while it is open.
 
 **Gathering**: 20 `MaterialPickup`s (`scenes/items/material_pickup.tscn`, an
 [interactable](#camera-and-controls)) under each area's `Pickups` node, placed
@@ -537,7 +567,7 @@ in. So a tinted crafted item shows its tint both in the world and in its
 icon, from one model and one icon per base type.
 
 ![Glowcaps in the ring of standing stones](images/items_pickup.jpg)
-![The inventory screen](images/items_inventory.jpg)
+![The inventory: crafted goggles with their tooltip](images/items_inventory.jpg)
 ![Elowen gives the player a healing salve](images/items_give.jpg)
 
 ## Crafting
@@ -548,17 +578,31 @@ out, and the engine holds the result to the game's rules
 ([AI proposes, engine disposes](#ai-proposes-engine-disposes)).
 
 **At the bench**: using the village's crafting bench opens the crafting panel
-(`CraftingPanel`, `scenes/ui/crafting_panel.tscn`). It lists the
-[materials](#items) in the pack with a count to use for each, and the power
-budget of the choice; a text box for the intent ("wrap the brass cog in
-glowmoss and fix it to a goggle strap so I can see in the dark"); and Craft
-(or Enter). "The bench whirs and clanks…" shows while the AI judges; the game
-never waits on it. The result shows the AI's flavour text and, on success,
-the item made, its stats and what it used. While the panel is open the
-player's controls are taken, the mouse is freed and the game clock is paused,
-as in a [conversation](#conversation); Esc leaves. A craft still running when
-the panel closes still finishes: the item made gets its "Item acquired"
-toast, and a failure a "Nothing made" toast.
+(`CraftingPanel`, `scenes/ui/crafting_panel.tscn`), a `BvWindow` titled
+"Workbench". On the left a `BvGrid` of the [materials](#items) in the pack as
+`BvSlot`s (count, rarity edge and item card on hover or focus). Choosing a
+slot moves one of that material into the row of **chosen-material wells** on
+the right (at least four, clear when empty), where small iron − and +
+buttons set the count, up to what the pack holds; the grid's slot shows what
+is left, and is empty when all of it is in a well. Under the wells, the power
+budget of the choice. Then the intent: a labelled text area ("What are you
+trying to make?", with an example as placeholder, never as the label; Enter
+crafts, Shift+Enter is a new line). The footer has the brass **Craft** with
+a ghost **Clear** left of it; Craft is disabled, with the reason in the
+footer, while nothing is chosen or the intent is empty. While the AI judges,
+"The bench whirs and clanks…" shows with a gear glyph and the `BvThinking`
+dots (still with reduced motion), the inputs are disabled, and the game
+never waits on it. The result, under the intent: on success the item in a
+large slot beside its item card (a `BvTooltip`: name in its rarity's colour,
+type line with the rarity, signed stats, its description in quotes), with
+the AI's flavour text, "Its power was tempered by the materials." when the
+engine clamped it to the budget (see the guardrails below), and what it used; on a failure
+the flavour text and "Your materials are untouched.". While the panel is
+open the player's controls are taken, the mouse is freed and the game clock
+is paused, as in a [conversation](#conversation); Esc and the close knob
+leave. A craft still running when the panel closes still finishes: the item
+made gets its "Item acquired" toast (as every craft does), and a failure a
+"Nothing made" toast.
 
 **Judgement** (`Crafter`, `scripts/crafting/crafter.gd`): one request on the
 tier in `rpg/crafting/tier` (`smart` by default; `fast` works too), with its
@@ -632,21 +676,27 @@ materials chosen, the materials consumed, the item made (whole) and the
 intent. Recipes are found by their **key, the sorted multiset of the chosen
 material ids** (`brass_cog,glowmoss,glowmoss`); one key can hold more than
 one recipe (the same materials, another intent). When the chosen materials
-match a known recipe, the panel says "You know how to make <name>" with a
-Make button that crafts it at once **with no AI call** (it uses the recipe's
-consumed materials); Craft still asks the AI, to try another intent. The
+match a known recipe, a `BvList` row "Make <name>" (the item's slot, its name
+in its rarity's colour) above the intent crafts it at once **with no AI
+call** (it uses the recipe's consumed materials); Craft still asks the AI, to
+try another intent. The
 recipe book screen (`RecipeBookScreen`, `scenes/ui/recipe_book_screen.tscn`)
-lists every recipe with its icon, base type, tier, stats and materials: B
-opens it anywhere, read only; the panel's Recipe book button opens it at the
-bench, where each recipe has a Make button (enabled when the pack holds its
-materials). The book is the player's, saved per save slot as the `recipes`
+is a `BvWindow` titled "Recipe Book": on the left a `BvList` of every recipe
+(a slot with the item's icon, its name in its rarity's colour, its base type
+and materials), on the right the selected recipe's item card (a `BvTooltip`)
+and the materials it uses, each with how many the pack holds. Up and down
+move the selection. B opens it anywhere, read only, and B, Esc and the close
+knob close it; the Workbench's Recipe book button opens it at the bench, where
+the footer's Make button makes the selected recipe (enabled when the pack
+holds its materials, else the footer says what is missing). The book is the player's, saved per save slot as the `recipes`
 section of `world.json`.
 
 **Not yet**: crafting quality depending on player skill or the kind of bench;
 crafted items as inputs to other crafts; more than one item from one craft.
 
-![Crafting a charm at the bench: the AI's judgement](images/crafting_result.jpg)
-![The recipe book, opened from the bench](images/crafting_recipe_book.jpg)
+![The Workbench while the AI judges: the bench whirs and clanks](images/crafting_working.jpg)
+![Crafting a charm at the Workbench: the AI's judgement, with the item's card](images/crafting_result.jpg)
+![The recipe book, a recipe selected: its card and its materials](images/crafting_recipe_book.jpg)
 ![The crafted charm and spear in the pack, each in its own tint](images/crafting_inventory.jpg)
 
 ## Quests
@@ -716,14 +766,24 @@ got their reward"), through `remember`'s checks. Nothing fails a quest yet;
 does.
 
 **Quest log** (`QuestLogScreen`, `scenes/ui/quest_log_screen.tscn`): J opens
-and closes it (Esc closes it too; it does not open during a conversation).
-It lists the active quests, then the completed and failed ones, each with its
-giver, description, objectives (done ones marked "(done)" in green, a fetch
-with "2/3 in your pack") and reward. Quests are saved as the `quests` section of `world.json` (see
-[Save files](#save-files)).
+and closes it (Esc and the close knob close it too; it does not open during
+a conversation). It is a `BvWindow` titled "Journal" with two `BvTabs`:
+"Active" (with its count) and "Completed" (completed and failed quests). It
+opens on Active, or on Completed when nothing is under way but something is
+done. Each tab is a `BvList` of quests: the title, the giver and their
+village in italics ("Marta Hollyhock · Mossbrook") and the objectives done
+("1/2"). Beside it a `BvParchment` shows the selected quest: the title,
+"Given by <NPC>", the description (no drop cap: those are for letters and
+books), the objectives (a done one is struck through in wax red and crossed
+in its box; a fetch under way says "2/3 in your pack") and the reward line
+("(received)" once turned in). There are no buttons on the parchment. Up
+and down move the selection; left and right (keys or d-pad) and the shoulder
+buttons switch tabs. An empty tab says so in words ("No quests yet. Talk to
+the villagers — someone may need a hand."). Quests are saved as the `quests`
+section of `world.json` (see [Save files](#save-files)).
 
 ![Marta offers a quest of her own making: the quest card](images/quests_card.jpg)
-![The quest log, part way through: the glowcaps are in the pack](images/quests_log.jpg)
+![The Journal, part way through: the forest edge visited and struck through, the glowcaps still to find](images/quests_log.jpg)
 
 ## Player character
 
@@ -907,7 +967,8 @@ fantasy" look for the UI even though the 3D world is stylised low-poly.
     safe action as a ghost or iron button, then the primary brass one, last,
     on the right). `open()` fades it in with the 8 px rise (instant with
     reduced motion). The knob and Esc close it with no side effects and
-    emit `closed` once. A modal window is centred over a `scrim` that takes
+    emit `closed` once. `set_footer_note` puts a note (a slot count, a
+    reason) on the left of the footer. A modal window is centred over a `scrim` that takes
     the world's clicks, Tab and Shift+Tab go round inside it, and focus that
     leaves comes back. A non-modal window closes on Esc when the focus is
     inside it.
@@ -921,8 +982,9 @@ fantasy" look for the UI even though the 3D world is stylised low-poly.
     `BvGrid` lays slots out in columns, `space-1` apart.
   - `BvTooltip`: the item card. The name is in its rarity's colour, and the
     type line always names the rarity in words ("Amulet · Uncommon").
-    Stats get `+` (`StatUp`) and `−`, U+2212 (`StatDown`), flavour text
-    goes in quotes, and there is a footer. Brass corner brackets, at most
+    Stats get `+` (`StatUp`) and `−`, U+2212 (`StatDown`), details (tier,
+    a material's properties) are `body-sm`, flavour text goes in quotes,
+    and there is a footer. `set_game_item` fills it from an `Item`. Brass corner brackets, at most
     300 px wide. `bind(control, fill)` shows it about 250 ms after the
     mouse enters and at once on focus, beside the control, flipped to stay
     on screen and never over the cursor (`placement`).
@@ -936,9 +998,13 @@ fantasy" look for the UI even though the 3D world is stylised low-poly.
     `BvParchment` it turns ink-brown with a wax-red diamond by itself.
   - `BvParchment`: the vellum page, with a title, meta, text, objectives
     (`BvObjective`: a done one is struck through in `wax-red` **and**
-    crossed in its box) and an optional wax seal. No buttons on parchment.
+    crossed in its box), content after the objectives (`add_footer`: the
+    quest log's reward line) and an optional wax seal. No buttons on
+    parchment.
   - `BvList`: selectable rows (`BvListRow`: title, italic meta, aside, an
-    optional leading 40 px slot). Up and down move the selection, Enter
+    optional leading 40 px slot, `set_item_slot` for an `Item`; a
+    `title_rarity` puts the title in that rarity's colour,
+    `ListTitle<Rarity>`). Up and down move the selection, Enter
     (or a double click) emits `activated`, and the selected row has the
     warm wash, a lit title and a brass diamond node. `BvMenu` is the
     centred stack of large Cinzel items for the main and pause menus. The
@@ -952,9 +1018,19 @@ fantasy" look for the UI even though the 3D world is stylised low-poly.
   The materials they need are new layers of `BvStyleBox`: radial gradients
   (slot faces, the knob, keycaps, vellum, the seal), rivets, corner
   brackets, outer rings, edge lines, square-bottomed corners and mirrored
-  diamonds. Each focusable piece shows the `aether-400` focus ring. The
-  danger button, the sm and lg button sizes and the Bar, Dial, Hud, Field
-  and Dialogue components are still to come.
+  diamonds. Each focusable piece shows the `aether-400` focus ring.
+  - The Dialogue's parts (see [Conversation](#conversation)): the `Dialogue`
+    panel (the framed panel with `radius-3` corners), `BvPorthole` (a
+    132 px portrait cut to a circle in a 10 px bezel of the brass frame's
+    gradient, eight rivets and a gloss, all from theme textures), the
+    `Nameplate` (a small brass plate: `NameplateName` in `label`,
+    `NameplateRole` in italics, both on brass), `BvThinking` (three
+    accent dots that pulse one after the other, named in words for
+    assistive tech, still with reduced motion), and the small (32 px)
+    `SmallButton` and `SmallIronButton`.
+
+  The danger button, the lg button size and the Bar, Dial, Hud and Field
+  components are still to come.
 - **HUD** (`scenes/ui/hud.tscn`, `Hud`, in the player scene), following
   `design_system/components/Hud`: no Window frames, and the centre third of
   the screen kept clear except for the world prompt.
@@ -994,7 +1070,14 @@ fantasy" look for the UI even though the 3D world is stylised low-poly.
   all motion is instant.
 - **No raw values in UI code**: UI scripts and scenes use the theme and
   `UiTokens`, never a colour literal or a colour or font-size override
-  (`tests/test_ui_lint.gd`, see [`CLAUDE.md`](../CLAUDE.md#ui)).
+  (`tests/test_ui_lint.gd`, see [`CLAUDE.md`](../CLAUDE.md#ui)). The lint
+  scans every script and scene under `scenes/ui/`, `scripts/ui/`,
+  `scenes/debug/` and `scripts/debug/`, plus the few UI files that live
+  elsewhere (the player and NPC scenes for the HUD and nameplates, the
+  portrait, the rarity colours). Its exceptions are listed with a reason:
+  the theme machinery (`UiTokens`, the theme builder, `BvStyleBox`) and the
+  debug tools that are not game UI (the 3D asset showcase and player test
+  stages, the NPC chat debug tool).
 
 [`scenes/debug/ui_showcase.tscn`](../scenes/debug/ui_showcase.tscn) shows
 every type style, button variant and state, the fields, a list, panels,

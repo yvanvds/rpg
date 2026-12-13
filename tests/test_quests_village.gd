@@ -155,7 +155,7 @@ func test_marta_s_quest_from_offer_to_reward_across_a_save() -> void:
 	assert_eq(turn.rejected, [] as Array[Dictionary], "the offer is valid")
 	assert_true(_conversation.is_quest_card_shown(), "the quest card shows")
 	var card := _conversation.get_quest_card_text()
-	assert_string_contains(card, "Quest: Glowcaps for the stew")
+	assert_string_contains(card, "Glowcaps for the stew")
 	assert_string_contains(card, "Fetch three glowcaps from the standing stones")
 	assert_string_contains(card, "Bring 3 × Glowcap to Marta Hollyhock")
 	assert_string_contains(card, "Go to the forest edge")
@@ -181,8 +181,8 @@ func test_marta_s_quest_from_offer_to_reward_across_a_save() -> void:
 	assert_true(screen.is_open(), "J opens the quest log")
 	assert_false(_player.controls_enabled, "the player's controls are taken")
 	assert_string_contains(screen.get_text(), "Glowcaps for the stew")
-	assert_string_contains(screen.get_text(), "From Marta Hollyhock")
-	assert_string_contains(screen.get_text(), "• Bring 3 × Glowcap to Marta Hollyhock (0/3 in your pack)")
+	assert_string_contains(screen.get_text(), "Given by Marta Hollyhock")
+	assert_string_contains(screen.get_text(), "[ ] Bring 3 × Glowcap to Marta Hollyhock (0/3 in your pack)")
 	assert_string_contains(screen.get_text(), "Reward: 2 × Glowcap stew")
 
 	# Gather the glowcaps; the log follows the pack while it is open.
@@ -263,9 +263,10 @@ func test_marta_s_quest_from_offer_to_reward_across_a_save() -> void:
 	await wait_physics_frames(2)
 	assert_true(_village.quest_log_screen.open(), "the log opens")
 	var text := _village.quest_log_screen.get_text()
-	assert_string_contains(text, "Glowcaps for the stew (completed)")
-	assert_string_contains(text, "• Bring 3 × Glowcap to Marta Hollyhock (done)")
-	assert_string_contains(text, "• Go to the forest edge (done)")
+	assert_eq(_village.quest_log_screen.current_tab(), QuestLogScreen.COMPLETED, "on the Completed tab")
+	assert_string_contains(text, "Glowcaps for the stew — Marta Hollyhock · Mossbrook — 2/2")
+	assert_string_contains(text, "[x] Bring 3 × Glowcap to Marta Hollyhock")
+	assert_string_contains(text, "[x] Go to the forest edge")
 	assert_string_contains(text, "Reward: 2 × Glowcap stew (received)")
 	_village.quest_log_screen.close()
 

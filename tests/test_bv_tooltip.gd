@@ -125,3 +125,21 @@ func test_card_has_brass_corner_brackets() -> void:
 	assert_eq(style.bracket_top_color, UiTokens.BRASS_300)
 	assert_gt(style.bracket_length, 0)
 	assert_eq(tip.mouse_filter, Control.MOUSE_FILTER_IGNORE, "it never catches the mouse")
+
+
+func test_set_game_item_fills_the_card_from_an_item() -> void:
+	var world: Node = get_tree().root.get_node("WorldData")
+	var tip := _tooltip()
+	tip.set_game_item(Item.from_data(world, "glowcap"), world)
+	assert_eq(tip.find_child("Name", true, false).text, "Glowcap")
+	assert_eq(tip.find_child("TypeLine", true, false).text, "Material · Uncommon")
+	var details: Label = tip.find_child("Details", true, false)
+	assert_eq(details.text, "Tier 2 · luminous, alchemical", "tier and properties")
+	assert_eq(details.theme_type_variation, UiTokens.TYPE_BODY_SM, "in body-sm")
+	assert_false(tip.find_child("Stats", true, false).visible, "a material has no stats")
+	var salve := Item.from_data(world, "healing_salve")
+	tip.set_game_item(salve, world)
+	assert_eq(tip.find_child("TypeLine", true, false).text, "Potion · Common")
+	assert_eq(details.text, "Tier 1")
+	assert_eq(tip.get_text(), "\n".join(["Healing salve", "Potion · Common", "Healing +%d" % int(salve.stats.healing),
+			"Tier 1", "“%s”" % salve.description]))
