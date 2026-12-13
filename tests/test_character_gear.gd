@@ -19,6 +19,8 @@ extends GutTest
 ## - The sidecars are valid, and every soft piece's skin matches the body's.
 ## - At the three race presets, standing and mid-walk, no body shows through
 ##   a chest piece (GearClipping).
+## - The chest pieces' belt and hem bands end along a level line, not a
+##   staircase of whole faces (#57).
 
 const BASE_BODY := preload("res://scenes/characters/base_body.tscn")
 const PIECES := ["leather_jerkin", "iron_breastplate", "cap", "open_helmet", "full_helm", "sword", "hammer"]
@@ -29,6 +31,12 @@ const WEAPONS := ["sword", "hammer"]
 const HOLDING_ZONES: PackedStringArray = ["hands"]
 ## How many frames of each clip the weapon checks sample.
 const SHARES := 8
+## The heights the edge between a chest piece's body and its bottom band
+## (the breastplate's belt, the jerkin's hem band) may span, in metres. The
+## band is cut along a level plane, so only the thickness, pushed out along
+## the sloping normals, spreads it (2 to 3 mm). A band painted by whole
+## faces spans about a face (15 to 18 mm).
+const BAND_EDGE_SPREAD := 0.006
 ## Body zones whose contact with a piece is the arm meeting a sleeve's cuff
 ## or an armhole's rim as it moves. Those hits are reported, not failed.
 const OPENING_ZONES := ["shoulders", "upper_arms"]
@@ -436,6 +444,58 @@ func test_tints_reach_the_material() -> void:
 				used[2] += 1
 	for i in 3:
 		assert_gt(used[i], 20, "the mask's %s channel is painted" % GearPiece.CHANNELS[i])
+
+
+func test_the_chest_pieces_bottom_bands_end_along_a_level_line() -> void:
+	for id: String in CHEST_PIECES:
+		var heights := _band_edge_heights(GearPiece.find(id))
+		assert_gt(heights.size(), 50, "%s: the primary meets its bottom band" % id)
+		if heights.is_empty():
+			continue
+		heights.sort()
+		# The few slivers the cut leaves too thin to be told apart in the
+		# mask's texels are let off: 2% at each end.
+		var trim := heights.size() / 50
+		var spread := heights[heights.size() - 1 - trim] - heights[trim]
+		assert_lt(spread, BAND_EDGE_SPREAD, "%s: the bottom band's edge spans %.1f mm" % [id, spread * 1000.0])
+
+
+## The heights of the mesh edges between a primary face and a secondary
+## face in the lower third of [param piece] (the channel read from its tint
+## mask at each face's centre): where its body meets its bottom band.
+func _band_edge_heights(piece: GearPiece) -> PackedFloat32Array:
+	var mask: Image = load(GearPiece.GEAR_DIR + piece.id + "_mask.png").get_image()
+	var arrays := piece.get_mesh().surface_get_arrays(0)
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var bounds := AABB(vertices[0], Vector3.ZERO)
+	for vertex in vertices:
+		bounds = bounds.expand(vertex)
+	var low := bounds.position.y + bounds.size.y / 3.0
+	# Each edge, by its ends' positions (the file splits vertices along UV
+	# seams), and the channels of the faces on it.
+	var edges := {}
+	for i in range(0, indices.size(), 3):
+		var uv := (uvs[indices[i]] + uvs[indices[i + 1]] + uvs[indices[i + 2]]) / 3.0
+		var texel := Vector2i((uv * Vector2(mask.get_size())).floor()).clamp(Vector2i.ZERO, mask.get_size() - Vector2i.ONE)
+		var colour := mask.get_pixelv(texel)
+		var channel := 0 if colour.r > 0.5 else 1 if colour.g > 0.5 else -1
+		for k in 3:
+			var a := vertices[indices[i + k]]
+			var b := vertices[indices[i + (k + 1) % 3]]
+			var key := [a.snappedf(1e-5), b.snappedf(1e-5)]
+			if key[1] < key[0]:
+				key.reverse()
+			if not edges.has(key):
+				edges[key] = {}
+			edges[key][channel] = true
+	var heights := PackedFloat32Array()
+	for key: Array in edges:
+		var height: float = (key[0].y + key[1].y) / 2.0
+		if edges[key].has(0) and edges[key].has(1) and height < low:
+			heights.append(height)
+	return heights
 
 
 func test_no_body_shows_through_the_chest_pieces_at_the_presets() -> void:

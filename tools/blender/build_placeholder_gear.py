@@ -9,11 +9,11 @@ DIR): a leather jerkin (to the hip, short sleeves) and an iron breastplate
 head; a sword and a hammer. They stand in until AI-generated gear (#42).
 
 - The chest pieces are shells grown from the neutral base body's own faces
-  (shell()): the body is cut along the pieces' planes (hems, sleeve ends,
-  band edges), the faces of the zones a piece covers are kept, and the
-  shell is smoothed and pushed out to stay at least a gap away from the
-  body, in turns, so it drapes over the hollows (cloth) or tents over the
-  bumps (a plate, with more turns), then thickened.
+  (shell()): the body is cut along the pieces' planes (hems, sleeve ends),
+  the faces of the zones a piece covers are kept, and the shell is smoothed
+  and pushed out to stay at least a gap away from the body, in turns, so it
+  drapes over the hollows (cloth) or tents over the bumps (a plate, with
+  more turns), then thickened.
 - The head pieces are a sphere round the head, cut by their planes and
   shrink-wrapped onto it (dome()): each vertex moves towards the head's
   centre until it is a gap away from the body, then the same smoothing and
@@ -24,8 +24,11 @@ head; a sword and a hammer. They stand in until AI-generated gear (#42).
 
 Each face gets a channel material ("primary", "secondary" or "trim", which
 becomes the tint mask; anything else stays untinted) with a painted
-procedural colour. Every setting is in this file; nothing comes from a
-.blend.
+procedural colour. The painted bands (hems, cuffs, belts, rims, the eye
+slit) are cut into the finished shell first (paint()), along planes or a
+distance from its edge, so a band's edge is a smooth line through the faces
+rather than a staircase of whole faces. Every setting is in this file;
+nothing comes from a .blend.
 """
 
 import argparse
@@ -91,6 +94,11 @@ FULL_HELM = {"gap": 0.014, "thickness": 0.006, "smooth": 30}
 EYES_BELOW_BROWS = 0.03
 EYE_SLIT = {"height": 0.018, "width": 0.12, "edge": 0.008}
 CREST = 0.008
+# A vertex this close (metres) to a band's edge lies on it (cut_along()).
+CUT_SNAP = 1e-5
+# A band measured from a shell's edge is measured to points this far apart
+# (metres) along it (distance_to_edge()).
+EDGE_SAMPLE = 0.001
 # The sphere the head pieces are wrapped from.
 DOME_RADIUS = 0.24
 DOME_SEGMENTS = (64, 40)
@@ -268,6 +276,61 @@ def cut(work, planes):
         bmesh.ops.bisect_plane(work, geom=geometry, dist=1e-6, plane_co=point, plane_no=normal)
 
 
+def plane_value(plane):
+    """The signed distance from the plane [plane] ((point, normal))."""
+    point, normal = plane
+    return lambda co: (co - point).dot(normal)
+
+
+def cut_along(work, value):
+    """Cuts every face of the bmesh [work] along the line where value(point)
+    is 0: each edge it crosses is split where the value, read linearly
+    along the edge, is 0, and each face is split between the two new
+    vertices. So every face then lies wholly on one side of the line."""
+    values = {}
+    for vertex in work.verts:
+        v = value(vertex.co)
+        values[vertex] = 0.0 if abs(v) < CUT_SNAP else v
+    for edge in list(work.edges):
+        a, b = edge.verts
+        if values[a] * values[b] < 0.0:
+            _, vertex = bmesh.utils.edge_split(edge, a, values[a] / (values[a] - values[b]))
+            values[vertex] = 0.0
+    for face in list(work.faces):
+        on = [v for v in face.verts if values[v] == 0.0]
+        if len(on) == 2 and not any(on[1] in edge.verts for edge in on[0].link_edges):
+            bmesh.utils.face_split(face, on[0], on[1])
+
+
+def paint(work, bands, channel):
+    """Cuts the finished shell [work] along [bands], each a plane or a
+    function of a point that is 0 along a band's edge, then sets each
+    face's material index to channel(face centre). As every face lies on
+    one side of each band's edge, the painted edges run smooth."""
+    for band in bands:
+        cut_along(work, band if callable(band) else plane_value(band))
+    for face in work.faces:
+        face.material_index = channel(numpy.array(face.calc_center_median()))
+
+
+def distance_to_edge(work, keep_edge):
+    """A function giving the distance from a point to the boundary of the
+    bmesh [work], along its boundary edges for which keep_edge(midpoint) is
+    true (sampled every EDGE_SAMPLE)."""
+    points = []
+    for edge in work.edges:
+        if not edge.is_boundary or not keep_edge(numpy.array((edge.verts[0].co + edge.verts[1].co) / 2.0)):
+            continue
+        a, b = edge.verts[0].co, edge.verts[1].co
+        steps = max(1, int(math.ceil((b - a).length / EDGE_SAMPLE)))
+        points += [tuple(a.lerp(b, i / steps)) for i in range(steps + 1)]
+    tree = KDTree(len(points))
+    for i, point in enumerate(points):
+        tree.insert(point, i)
+    tree.balance()
+    return lambda point: tree.find(tuple(point))[2]
+
+
 def drop_faces(work, drop):
     """Deletes the faces of [work] for which drop(face) is true, and the
     vertices left loose."""
@@ -316,8 +379,12 @@ def settle(work, body, settings, gap_of=None):
         push_out(work, body, gap_of)
 
 
-def to_object(work, name):
+def to_object(work, name, materials):
     mesh = bpy.data.meshes.new(name)
+    # The materials go on first: the faces' material indices past them
+    # would be lost.
+    for material in materials:
+        mesh.materials.append(material)
     work.normal_update()
     work.to_mesh(mesh)
     work.free()
@@ -335,9 +402,10 @@ def to_object(work, name):
     return obj
 
 
-def shell(body, name, keep, settings, planes=(), gap_of=None):
-    """A shell from the body faces for which keep(face centre, face zones)
-    is true, after cutting the body along [planes]."""
+def shell(body, name, materials, keep, settings, planes=(), gap_of=None, painter=None):
+    """A shell with [materials] from the body faces for which keep(face
+    centre, face zones) is true, after cutting the body along [planes];
+    painter(work), if given, paints the finished shell."""
     work = bmesh.new()
     work.from_mesh(body.obj.data)
     zone = work.verts.layers.int.new("zone")
@@ -346,13 +414,16 @@ def shell(body, name, keep, settings, planes=(), gap_of=None):
     cut(work, planes)
     drop_faces(work, lambda face: not keep(numpy.array(face.calc_center_median()), {v[zone] for v in face.verts}))
     settle(work, body, settings, gap_of)
-    return to_object(work, name)
+    if painter:
+        painter(work)
+    return to_object(work, name, materials)
 
 
-def dome(body, name, keep, settings, planes=()):
-    """A head piece: a sphere round the head, cut along [planes], the faces
-    for which keep(face centre) is false dropped, and the rest wrapped onto
-    the head a gap away from it."""
+def dome(body, name, materials, keep, settings, planes=(), painter=None):
+    """A head piece with [materials]: a sphere round the head, cut along
+    [planes], the faces for which keep(face centre) is false dropped, and
+    the rest wrapped onto the head a gap away from it; painter(work), if
+    given, paints it."""
     work = bmesh.new()
     bmesh.ops.create_uvsphere(work, u_segments=DOME_SEGMENTS[0], v_segments=DOME_SEGMENTS[1], radius=DOME_RADIUS)
     bmesh.ops.translate(work, vec=body.head_centre, verts=work.verts)
@@ -365,32 +436,9 @@ def dome(body, name, keep, settings, planes=()):
             vertex.co = hit - towards * settings["gap"]
     settle(work, body, settings)
     bmesh.ops.recalc_face_normals(work, faces=work.faces)
-    return to_object(work, name)
-
-
-def paint_faces(obj, channel_of_face):
-    """Sets each face's material index to channel_of_face(centre)."""
-    for polygon in obj.data.polygons:
-        polygon.material_index = channel_of_face(numpy.array(polygon.center))
-
-
-def boundary_points(obj):
-    work = bmesh.new()
-    work.from_mesh(obj.data)
-    points = [tuple(v.co) for v in work.verts if v.is_boundary]
-    work.free()
-    return points
-
-
-def near(points, radius):
-    """A test for whether a point lies within [radius] of any of [points]."""
-    if not points:
-        return lambda _point: False
-    tree = KDTree(len(points))
-    for i, point in enumerate(points):
-        tree.insert(point, i)
-    tree.balance()
-    return lambda point: tree.find(tuple(point))[2] <= radius
+    if painter:
+        painter(work)
+    return to_object(work, name, materials)
 
 
 def thicken(obj, thickness):
@@ -436,15 +484,12 @@ def make_jerkin(body):
     arm = body.joint["lowerarm_l"] - body.joint["upperarm_l"]
     band_share = JERKIN_SLEEVE - BAND / float(numpy.linalg.norm(arm))
     lacing_top = body.joint["clavicle_l"][2] - LACING_BELOW_CLAVICLES
-    planes = [plane_z(hem), plane_z(hem + BAND), plane_x(LACING / 2.0), plane_x(-LACING / 2.0),
-              plane_z(lacing_top)]
-    for side in "lr":
-        planes += [arm_plane(body, side, JERKIN_SLEEVE), arm_plane(body, side, band_share)]
+    planes = [plane_z(hem)] + [arm_plane(body, side, JERKIN_SLEEVE) for side in "lr"]
+    bands = [plane_z(hem + BAND), plane_x(LACING / 2.0), plane_x(-LACING / 2.0), plane_z(lacing_top)]
+    bands += [arm_plane(body, side, band_share) for side in "lr"]
 
     def keep(centre, zones):
         return bool(zones & covered) and centre[2] > hem and arm_share(body, centre) < JERKIN_SLEEVE
-
-    obj = shell(body, "leather_jerkin", keep, JERKIN, planes)
 
     def channel(centre):
         if centre[2] < hem + BAND or arm_share(body, centre) > band_share:
@@ -453,8 +498,8 @@ def make_jerkin(body):
             return 2
         return 0
 
-    set_materials(obj, [leather("primary"), leather("secondary"), metal("trim")])
-    paint_faces(obj, channel)
+    obj = shell(body, "leather_jerkin", [leather("primary"), leather("secondary"), metal("trim")], keep, JERKIN,
+                planes, painter=lambda work: paint(work, bands, channel))
     thicken(obj, JERKIN["thickness"])
     return obj
 
@@ -470,16 +515,19 @@ def make_breastplate(body):
         # Front and back plates stand off; the sides, by the arms, less.
         return BREASTPLATE["gap"] + (BREASTPLATE_FRONT_GAP - BREASTPLATE["gap"]) * abs(normal.y)
 
-    obj = shell(body, "iron_breastplate", keep, BREASTPLATE, [plane_z(hem), plane_z(hem + BELT)], gap_of)
-    rim = near([p for p in boundary_points(obj) if p[2] > hem + 0.01], RIM)
+    def painter(work):
+        # The rim runs round the neck and armholes, not the hem.
+        rim = distance_to_edge(work, lambda midpoint: midpoint[2] > hem + 0.01)
 
-    def channel(centre):
-        if centre[2] < hem + BELT:
-            return 1
-        return 2 if rim(centre) else 0
+        def channel(centre):
+            if centre[2] < hem + BELT:
+                return 1
+            return 2 if rim(centre) < RIM else 0
 
-    set_materials(obj, [metal("primary"), leather("secondary"), metal("trim")])
-    paint_faces(obj, channel)
+        paint(work, [plane_z(hem + BELT), lambda co: rim(co) - RIM], channel)
+
+    obj = shell(body, "iron_breastplate", [metal("primary"), leather("secondary"), metal("trim")], keep,
+                BREASTPLATE, [plane_z(hem)], gap_of, painter)
     thicken(obj, BREASTPLATE["thickness"])
     return obj
 
@@ -505,9 +553,8 @@ def make_cap(body):
     edge = tilted_plane((body.front, body.brow_top + CAP_FRONT_ABOVE_BROWS),
                         (body.back, body.ear_top + CAP_BACK_ABOVE_EARS))
     band = (edge[0] + edge[1] * BAND, edge[1])
-    obj = dome(body, "cap", lambda c: above(edge, c), CAP, [edge, band])
-    set_materials(obj, [cloth("primary"), leather("secondary"), metal("trim")])
-    paint_faces(obj, lambda c: 0 if above(band, c) else 1)
+    obj = dome(body, "cap", [cloth("primary"), leather("secondary"), metal("trim")], lambda c: above(edge, c), CAP,
+               [edge], lambda work: paint(work, [band], lambda c: 0 if above(band, c) else 1))
     thicken(obj, CAP["thickness"])
     # A button on the crown.
     top = max(obj.data.vertices, key=lambda v: v.co.z).co
@@ -519,8 +566,8 @@ def make_open_helmet(body):
     bottom = body.ear_bottom - OPEN_HELMET_BELOW_EARS
     brow = body.brow_top + OPEN_HELMET_ABOVE_BROWS
     face = body.ear_front - 0.005
-    planes = [plane_z(bottom), plane_z(bottom + RIM), plane_z(brow), plane_z(brow + RIM),
-              plane_y(face), plane_y(face + RIM)]
+    planes = [plane_z(bottom), plane_z(brow), plane_y(face)]
+    bands = [plane_z(bottom + RIM), plane_z(brow + RIM), plane_y(face + RIM)]
 
     def keep(c):
         return c[2] > bottom and not (c[1] < face and c[2] < brow)
@@ -529,9 +576,8 @@ def make_open_helmet(body):
         rim = c[2] < bottom + RIM or (c[1] < face + RIM and c[2] < brow + RIM)
         return 1 if rim else 0
 
-    obj = dome(body, "open_helmet", keep, OPEN_HELMET, planes)
-    set_materials(obj, [metal("primary"), leather("secondary"), metal("trim")])
-    paint_faces(obj, channel)
+    obj = dome(body, "open_helmet", [metal("primary"), leather("secondary"), metal("trim")], keep, OPEN_HELMET,
+               planes, lambda work: paint(work, bands, channel))
     thicken(obj, OPEN_HELMET["thickness"])
     # The nasal: from the brim at the front down the nose, a gap off it.
     front = min((v.co for v in obj.data.vertices if abs(v.co.x) < 0.01 and abs(v.co.z - brow) < 0.01),
@@ -548,13 +594,13 @@ def make_full_helm(body):
     bottom = body.chin - 0.005
     slit = EYE_SLIT
     half = slit["height"] / 2.0
-    planes = [plane_z(bottom), plane_z(bottom + RIM),
-              plane_z(body.eyes - half), plane_z(body.eyes + half),
-              plane_z(body.eyes - half - slit["edge"]), plane_z(body.eyes + half + slit["edge"]),
-              plane_x(slit["width"] / 2.0), plane_x(-slit["width"] / 2.0),
-              plane_x(slit["width"] / 2.0 + slit["edge"]), plane_x(-slit["width"] / 2.0 - slit["edge"]),
-              plane_x(CREST / 2.0), plane_x(-CREST / 2.0)]
     crest_from = body.joint["head"][2] + 0.1
+    bands = [plane_z(bottom + RIM),
+             plane_z(body.eyes - half), plane_z(body.eyes + half),
+             plane_z(body.eyes - half - slit["edge"]), plane_z(body.eyes + half + slit["edge"]),
+             plane_x(slit["width"] / 2.0), plane_x(-slit["width"] / 2.0),
+             plane_x(slit["width"] / 2.0 + slit["edge"]), plane_x(-slit["width"] / 2.0 - slit["edge"]),
+             plane_x(CREST / 2.0), plane_x(-CREST / 2.0), plane_z(crest_from)]
 
     def channel(c):
         in_front = c[1] < body.ear_front - 0.01
@@ -566,10 +612,9 @@ def make_full_helm(body):
             return 2
         return 1 if c[2] < bottom + RIM else 0
 
-    obj = dome(body, "full_helm", lambda c: c[2] > bottom, FULL_HELM, planes)
-    set_materials(obj, [metal("primary"), metal("secondary"), metal("trim"),
-                        painted_material("slit", 0.06, 0.03, 20.0)])
-    paint_faces(obj, channel)
+    materials = [metal("primary"), metal("secondary"), metal("trim"), painted_material("slit", 0.06, 0.03, 20.0)]
+    obj = dome(body, "full_helm", materials, lambda c: c[2] > bottom, FULL_HELM, [plane_z(bottom)],
+               lambda work: paint(work, bands, channel))
     thicken(obj, FULL_HELM["thickness"])
     return obj
 

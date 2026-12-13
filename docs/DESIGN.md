@@ -1218,6 +1218,11 @@ models seven CC0 pieces by script and fits each one:
   They are smoothed, alternating with pushes outward, so they drape over
   hollows instead of following them, and then thickened.
 - The head pieces are a sphere shrink-wrapped onto the head.
+- The painted bands (hems, cuffs, the lacing, the belt, rims, the eye slit
+  and the crest) are cut into the finished shell before they are painted.
+  Each band edge is cut along a plane, or for the breastplate's rims along a
+  set distance from the shell's edge, so the edge is a smooth line across
+  the faces rather than a staircase of whole faces.
 
 **At run time** (`scripts/characters/`):
 
