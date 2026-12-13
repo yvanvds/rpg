@@ -419,13 +419,36 @@ def shell(body, name, materials, keep, settings, planes=(), gap_of=None, painter
     return to_object(work, name, materials)
 
 
+def uv_sphere(segments, radius):
+    """A UV sphere as a bmesh, its faces and edges in a fixed order.
+    bmesh.ops.create_uvsphere() gives the same vertices in the same order on
+    every call, but its faces and edges in a different order, and every
+    later cut, split and UV unwrap follows that order. So the faces are
+    sorted by their vertex indices (each starting at its lowest, keeping
+    its winding) and the sphere is rebuilt from them, its edges made in
+    that order."""
+    made = bmesh.new()
+    bmesh.ops.create_uvsphere(made, u_segments=segments[0], v_segments=segments[1], radius=radius)
+    made.verts.index_update()
+    faces = []
+    for face in made.faces:
+        loop = [v.index for v in face.verts]
+        start = loop.index(min(loop))
+        faces.append(loop[start:] + loop[:start])
+    work = bmesh.new()
+    verts = [work.verts.new(v.co) for v in made.verts]
+    for face in sorted(faces):
+        work.faces.new([verts[i] for i in face])
+    made.free()
+    return work
+
+
 def dome(body, name, materials, keep, settings, planes=(), painter=None):
     """A head piece with [materials]: a sphere round the head, cut along
     [planes], the faces for which keep(face centre) is false dropped, and
     the rest wrapped onto the head a gap away from it; painter(work), if
     given, paints it."""
-    work = bmesh.new()
-    bmesh.ops.create_uvsphere(work, u_segments=DOME_SEGMENTS[0], v_segments=DOME_SEGMENTS[1], radius=DOME_RADIUS)
+    work = uv_sphere(DOME_SEGMENTS, DOME_RADIUS)
     bmesh.ops.translate(work, vec=body.head_centre, verts=work.verts)
     cut(work, planes)
     drop_faces(work, lambda face: not keep(numpy.array(face.calc_center_median())))
