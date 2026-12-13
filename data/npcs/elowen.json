@@ -7,6 +7,21 @@
 	"faction": "wardens_of_the_green",
 	"model": "Mage",
 	"appearance": "Tall and slender, with silver-streaked dark hair, a moss-green hooded cloak and a staff carved with leaves. Moves very quietly and smells of crushed thyme.",
+	"body": {
+		"race": "elf",
+		"sliders": {
+			"height": 0.3, "weight": -0.6, "muscle": -0.3, "masculinity": -0.6, "chest": -0.1,
+			"shoulders": -0.3, "waist": -0.3, "leg_length": 0.3, "neck_length": 0.35, "neck_thickness": -0.35,
+			"brow_angle": 0.3, "eye_tilt": 0.35, "nose_length": 0.2, "nose_width": -0.3, "cheekbones": 0.6,
+			"cheek_fullness": -0.5, "jaw_width": -0.45, "chin_length": 0.3, "chin_width": -0.35,
+			"elf_ear_length": 0.75, "elf_ear_point": 0.85, "elf_ear_angle": 0.5
+		},
+		"skin_color": "#e6e0dc",
+		"eye_color": "#5d7f4a",
+		"hair": "",
+		"hair_color": "#3b2a1c",
+		"equipment": {"chest": "warden_jerkin", "weapon": "leafcarved_staff"}
+	},
 	"personality": "Calm, patient and watchful, carrying a deep, quiet grief. Kind to strangers and animals, cool towards anything that smokes. Sharply funny when she forgets to be solemn.",
 	"speech_style": "Slow and measured. Speaks of the forest as a person. Uses old courtesies (\"well met\", \"by your leave\") and answers questions with questions when she does not yet trust someone.",
 	"backstory": "The last Warden of the Green in the valley. For three centuries she has kept the Elder Pact with the spirits of the Elderwood, and since the first chimneys smoked she has watched them go quiet one by one. Villagers still come to her for remedies, less often than they used to.",

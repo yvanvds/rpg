@@ -24,7 +24,9 @@ extends RefCounted
 ##   widest direction along the hand ([method grip_transform],
 ##   [method held_transform]). A WeaponHold on the skeleton closes the hand
 ##   round it and turns the wrist so it points down along the leg
-##   ([method carry_direction]).
+##   ([method carry_direction]). A weapon carried upright (a staff, #70) is
+##   held like a walking staff instead, and slides in the fist so its foot
+##   is just off the ground ([method upright_slide]).
 ##
 ## Wearing a piece hides the body zones it declares (and for a head piece
 ## the ears, the face and the hair, as it says); the painterly shader cuts
@@ -63,6 +65,11 @@ const GRIP_INTO_PALM := 0.025
 const HANDLE_SLANT := 40.0
 ## The WeaponHold that closes the hand on a worn weapon, on the skeleton.
 const HOLD_NODE := "WeaponHold"
+## A weapon carried upright (#70): how far its lowest point stays above the
+## soles, standing in the hold, and how far below the end of its handle
+## the fist's middle stays (metres; about half a fist).
+const UPRIGHT_CLEARANCE := 0.04
+const UPRIGHT_FIST_ROOM := 0.05
 ## The node each slot's piece is put under the skeleton as.
 const NODE_PREFIX := "Gear_"
 ## Meta on a piece's node: its GearPiece and its tints.
@@ -284,10 +291,53 @@ static func held_transform(skeleton: Skeleton3D) -> Transform3D:
 
 ## Where [param piece] points when carried, in the skeleton's space (the
 ## character faces +Z): forwards, GearPiece.carry_down below the
-## horizontal. The WeaponHold's wrist turns the weapon towards it.
+## horizontal. The WeaponHold's wrist turns the weapon towards it. A weapon
+## carried upright points up, its head GearPiece.carry_lean forwards of
+## the vertical.
 static func carry_direction(piece: GearPiece) -> Vector3:
+	if piece.carry_upright:
+		var lean := deg_to_rad(piece.carry_lean)
+		return Vector3(0.0, cos(lean), sin(lean))
 	var down := deg_to_rad(piece.carry_down)
 	return Vector3(0.0, -sin(down), cos(down))
+
+
+## How far a weapon carried upright slides in the fist (#70), along its
+## long axis from its own grip towards its head, so that in [param hold]'s
+## upright hold, for [param skeleton]'s rests, its lowest point is
+## [constant UPRIGHT_CLEARANCE] above the soles; and how far the hold must
+## lower the wrist for that when the fist would slide past the handle
+## ([constant UPRIGHT_FIST_ROOM] short of its end). Returns
+## {"slide": metres, "drop": metres}. [param grip] is the Grip node's
+## transform in the hand bone's space.
+static func upright_slide(piece: GearPiece, skeleton: Skeleton3D, hold: WeaponHold, grip: Transform3D) -> Dictionary:
+	var placed := hold.upright_hand(skeleton) * grip
+	var rise := placed.basis.y.y
+	var lowest := INF
+	var mesh := piece.get_mesh()
+	if mesh == null or rise <= 0.0:
+		return {"slide": 0.0, "drop": 0.0}
+	for vertex: Vector3 in mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+		lowest = minf(lowest, (placed * vertex).y)
+	var slide := maxf((lowest - UPRIGHT_CLEARANCE) / rise, 0.0)
+	var most := piece.handle_length - piece.grip_from_end - UPRIGHT_FIST_ROOM
+	if piece.handle_length <= 0.0 or slide <= most:
+		return {"slide": slide, "drop": 0.0}
+	most = maxf(most, 0.0)
+	return {"slide": most, "drop": (slide - most) * rise}
+
+
+## [param piece]'s extent placed by [param placed]: the corners of its
+## mesh's convex hull, which the WeaponHold keeps off the ground (#74).
+static func weapon_extent(piece: GearPiece, placed: Transform3D) -> PackedVector3Array:
+	var points := PackedVector3Array()
+	var mesh := piece.get_mesh()
+	if mesh == null:
+		return points
+	var hull := mesh.create_convex_shape(true, false) as ConvexPolygonShape3D
+	for point in hull.points:
+		points.append(placed * point)
+	return points
 
 
 ## Where a rigid head piece goes in the head bone's space: the unshaped
@@ -323,7 +373,18 @@ static func _place(skeleton: Skeleton3D, node: Node, piece: GearPiece) -> void:
 				hold.handle_radius = piece.handle_radius()
 				hold.carry_direction = carry_direction(piece)
 				hold.reach = piece.length - piece.grip_from_end
+				hold.upright = piece.carry_upright
+				hold.upright_drop = 0.0
 				hold.fit()
+				if piece.carry_upright:
+					var slide := upright_slide(piece, skeleton, hold, grip.transform)
+					grip.get_node("Piece").position = Vector3(0.0, -slide.slide, 0.0)
+					hold.upright_drop = slide.drop
+					hold.handle_radius = piece.handle_radius_at(slide.slide)
+					hold.reach = piece.length - piece.grip_from_end - slide.slide
+					hold.fit()
+				var mesh_instance: MeshInstance3D = grip.get_node("Piece")
+				hold.extent = weapon_extent(piece, grip.transform * mesh_instance.transform)
 
 
 static func _update_hidden(skeleton: Skeleton3D) -> void:

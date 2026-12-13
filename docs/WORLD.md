@@ -125,6 +125,15 @@ glowcap stew, ale and bread. NPCs can give what they carry when asked
   while secretly buying the crystal whose mining would destroy her grove.
 - **Small debts.** Fizzwick owes Marta a bar tab and a fixed kettle.
 
-The NPC models are stand-ins from KayKit Adventurers (`model` in each sheet):
-Fizzwick uses Rogue, Brannoc Barbarian, Elowen Mage, Marta Knight. Races are
-plain strings; the playable race list is still an open question.
+Marta (human), Elowen (elf) and Brannoc (dwarf) are on the player's base
+body (`body` in each sheet: their race, slider values, colours and worn
+gear, written together with their `appearance`): Marta is sturdy, in a
+homespun tunic and her red headscarf; Elowen tall and slender, in a
+moss-green warden's jerkin, with her leaf-carved staff held upright in her
+hand (`weapon` slot, #70); Brannoc short and broad, in a scorched smith's
+jerkin, with his smith's hammer in his hand. Marta carries no weapon. What
+their `appearance` names that the base body cannot show yet stays in the
+text only: hair (and Brannoc's braided grey beard), Brannoc's apron, and
+Elowen's long hooded cloak. Fizzwick is a gnome, which is not a decided race yet, so he
+stays on his KayKit Adventurers stand-in (`model`: Rogue). The race list
+beyond human, elf and dwarf is still an open question.

@@ -57,6 +57,18 @@
 			"gear": "hammer"
 		},
 		{
+			"id": "staff",
+			"name": "Staff",
+			"description": "A staff or quarterstaff.",
+			"usage": "main_hand",
+			"stats": ["damage", "warding"],
+			"mesh": "res://assets/gear/staff.glb",
+			"icon": "res://assets/gear/icons/staff.png",
+			"tint": "#6e5035",
+			"slot": "weapon",
+			"gear": "staff"
+		},
+		{
 			"id": "gauntlet",
 			"name": "Gauntlet",
 			"description": "A glove or gauntlet.",
@@ -171,6 +183,18 @@
 			"tint": "#5d6b3c",
 			"slot": "head",
 			"gear": "cap"
+		},
+		{
+			"id": "headscarf",
+			"name": "Headscarf",
+			"description": "A headscarf or kerchief of cloth, covering the hair and knotted at the nape.",
+			"usage": "head",
+			"stats": ["warding", "luck"],
+			"mesh": "res://assets/gear/headscarf.glb",
+			"icon": "res://assets/gear/icons/headscarf.png",
+			"tint": "#a8352a",
+			"slot": "head",
+			"gear": "headscarf"
 		},
 		{
 			"id": "helmet",

@@ -264,14 +264,34 @@ Claude CLI provider, with a spinner that keeps turning while a request runs.
   the east at 06:00, stands highest in the south at 13:00 and sets in the west
   at 20:00. At night a dim, cool moonlight takes over and the sky, fog and
   ambient light dim.
-- **Bodies**: the village's `NpcSpawner` puts one `Npc`
-  (`scenes/npc/npc.tscn`, a `CharacterBody3D`) at each NPC's spawn, with the
-  KayKit model its sheet names, so each NPC looks different. The models'
-  weapons and shields are hidden: villagers go unarmed. The NPC bodies are outside the map's
-  areas, so they are not baked into the navigation mesh. **Planned** (#41):
-  NPCs move onto the player's [base-body system](#player-character), each
-  with the race, slider values, colours, hair and worn [gear](#gear) its
-  sheet gives, baked like the player's.
+- **Bodies** (#41): the village's `NpcSpawner` puts one `Npc`
+  (`scenes/npc/npc.tscn`, a `CharacterBody3D`) at each NPC's spawn, and
+  `NpcBody` builds its model, so each NPC looks different:
+  - An NPC whose sheet has a `body` is on the player's
+    [base-body system](#player-character): a fresh base body puts on the
+    [gear](#gear) of the body's `equipment` (`Npc.equipment`, an
+    `Equipment` filled by `Equipment.from_entries`, in each item's colours),
+    is shaped to the body's `CharacterAppearance` and is baked with its gear,
+    like the player's. Its walk plays at the speed that keeps the feet on
+    the ground for its legs, as the player's does, and its nameplate floats
+    0.35 m over its head, whatever its height (a held weapon does not
+    count). Marta (human), Elowen (elf) and Brannoc (dwarf) are.
+  - An NPC without one (or whose `body` cannot be read) gets the KayKit
+    model its sheet's `model` names (Knight by default), with the model's
+    weapons and shields hidden. Fizzwick, a gnome, is: gnome is not a
+    decided race (see [Open questions](#open-questions)).
+  - A sheet's `body.equipment` may fill the `weapon` slot like any other
+    slot (#69); most villagers leave it empty for now. A worn weapon is held
+    in the right hand and carried as the player carries one when not
+    fighting: the hand closed round the handle, pointing down along the leg,
+    in the item's colours (see [Gear](#gear)). A staff is carried upright
+    instead, like a walking staff (#70). There is no stowed state: a worn
+    weapon is always shown in the hand. Brannoc carries his smith's hammer,
+    and Elowen her leaf-carved staff.
+  - Worn gear is not in the NPC's `inventory`, so `give_item` cannot give
+    it (whether it should is an [open question](#open-questions)).
+  - The NPC bodies are outside the map's areas, so they are not baked into
+    the navigation mesh.
 - **Schedules**: an NPC walks (2 m/s) along a navigation path to the place
   its schedule names for the time of day, then stands about there: it waits
   4–10 s, then wanders (1 m/s) to another spot within 2 m of the marker.
@@ -296,6 +316,7 @@ Claude CLI provider, with a spinner that keeps turning while a request runs.
   get LLM time.
 
 ![Talking to Marta at the well, the tavern in the evening and the smithy at night](images/village_npcs.jpg)
+![Brannoc, Marta and Elowen on their base bodies next to Fizzwick on KayKit, a conversation with each, and Elowen standing and walking with her staff (tests/test_npc_bodies_village.gd)](images/npc_bodies.jpg)
 
 ## Conversation
 
@@ -338,7 +359,9 @@ Claude CLI provider, with a spinner that keeps turning while a request runs.
   [Quests](#quests)).
 - **Portraits** (`NpcPortrait`): `assets/mossbrook_portraits/<npc_id>.png`,
   264 px square busts on the porthole's dark ground, rendered from each
-  NPC's own model by `tools/render_npc_portraits.gd` (it needs a real
+  NPC's own model, built by `NpcBody` as the village builds it (a
+  base-body NPC's bust is cut higher, as its head is smaller for its body
+  than a KayKit model's), by `tools/render_npc_portraits.gd` (it needs a real
   renderer: `xvfb-run -a godot --path . -s tools/render_npc_portraits.gd`).
   An NPC without one gets `silhouette.png`. Painted portraits are a later
   art task.
@@ -491,8 +514,8 @@ game cannot draw.
 the [world data](#world-data)):
 
 - `base_types.json`: the **base item types**, a fixed list: blade, spear,
-  hammer, gauntlet, goggles, amulet, potion, gadget, tool, trinket, food,
-  jerkin, breastplate, cap, helmet and great helm.
+  hammer, staff, gauntlet, goggles, amulet, potion, gadget, tool, trinket, food,
+  jerkin, breastplate, cap, headscarf, helmet and great helm.
   Each has a `name`, a `description`, a `usage` hint (`main_hand`, `hands`,
   `head`, `body`, `neck`, `pocket` or `consumable`, listed with their
   meanings under `usages`), the `stats` keys its items may carry (from the
@@ -502,9 +525,9 @@ the [world data](#world-data)):
   tavern's stew and bread.
   - A **worn** base type also has a `slot` (`chest`, `head` or `weapon`)
     and a `gear` piece from `assets/gear/` ([Gear](#gear)) for that slot:
-    blade (the sword), hammer, jerkin (the leather jerkin), breastplate (the
-    iron breastplate), cap, helmet (the open helmet) and great helm (the
-    full helm). Its `mesh` is the piece's model, its icon is rendered from
+    blade (the sword), hammer, staff (#70), jerkin (the leather jerkin),
+    breastplate (the iron breastplate), cap, headscarf (#41), helmet (the
+    open helmet) and great helm (the full helm). Its `mesh` is the piece's model, its icon is rendered from
     the piece, and its `tint` is the piece's primary colour.
 - `materials.json`: 14 **materials** fitting the lore (oak branch, river reed,
   river clay, flint, dried herbs, copper pipe, iron ingot, brass cog, spider
@@ -517,7 +540,9 @@ the [world data](#world-data)):
 - `items.json`: **ready-made items**, the NPCs' goods (healing salve, spirit
   charm, horseshoe, glowcap stew, ale, bread) and ready-made gear (a leather
   jerkin, an iron breastplate, a felt cap, an open helmet, a full helm, an
-  iron sword and a smith's hammer): a base type, a name, a tier, a tint,
+  iron sword and a smith's hammer, and what the NPCs wear (#41): Marta's
+  homespun tunic and red headscarf, Elowen's warden's jerkin and
+  leaf-carved staff (#70) and Brannoc's smith's jerkin): a base type, a name, a tier, a tint,
   stats (only the base type's keys) and a description. Gear gives
   **`tints`** instead of `tint`: up to three colours, `primary`,
   `secondary` and `trim` (the primary is required).
@@ -632,7 +657,9 @@ rendered from the models by
 viewport (it needs a renderer: `xvfb-run -a godot --path . -s
 tools/render_item_icons.gd`), each with a tint mask (`<icon>_mask.png`, white
 where the tint goes); `scenes/items/item_icon.gdshader` multiplies the tint
-in. So a tinted crafted item shows its tint both in the world and in its
+in. The tool renders each icon in a Godot process of its own, so an icon
+depends only on its own model: adding a base type or material rewrites only
+its own icon, not the others'. So a tinted crafted item shows its tint both in the world and in its
 icon, from one model and one icon per base type.
 
 A **gear** item is drawn as its gear piece, in its three colours. Its icon
@@ -909,8 +936,10 @@ Decided on 2026-12-12. The base body is built and is the player's model
 (#35, a look test the owner judges), its body and face sliders and the
 baked appearance are built (#36), and so are the races (#37), the eye
 colour (#46), the character creator (#38) and gear fitting (#39).
-The player is the base body baked to the look made in the creator, and the
-NPCs are still KayKit characters (see [Art direction](#art-direction)).
+The player is the base body baked to the look made in the creator, and so
+are the NPCs of the playable races, each to the look its sheet gives (#41);
+an NPC of another race (Fizzwick, a gnome) is still a KayKit character (see
+[Art direction](#art-direction)).
 
 - **One parametric base body** for every humanoid: an MPFB (MakeHuman's
   Blender add-on) human, whose core assets are CC0, in underwear, on **one
@@ -1158,8 +1187,10 @@ NPCs are still KayKit characters (see [Art direction](#art-direction)).
   against the shin's while the foot is down. The shortest legs the sliders
   make (leg length and height both at −1) walk at about 3× the clip's
   rate; the dwarf preset at about 2.5×.
-- **NPCs use the same system** (#41): the same body, sliders, races and gear
-  (see [NPCs in the village](#npcs-in-the-village) and
+- **NPCs use the same system** (#41, built): the same body, sliders, races
+  and gear. An NPC sheet's `body` gives the look and the worn gear, the
+  spawner builds the NPC from it, baked like the player (see
+  [NPCs in the village](#npcs-in-the-village) and
   [World data](#world-data)).
 
 ![Eight appearances from the sliders debug scene: five random, all sliders at −1, all at +1, and a stocky one](images/character_sliders.jpg)
@@ -1188,7 +1219,9 @@ chest, head and weapon slots, in the item's colours (see
 - Chest pieces stop at the hip for now: no long coats or robes.
 - Weapons are rigid and attach to the hand bone at a normalised grip point.
   The hand closes round a held weapon's handle, and when not fighting it
-  carries the weapon pointing down along the leg (#56).
+  carries the weapon pointing down along the leg (#56). A weapon as tall as
+  its bearer (a staff) is carried upright instead, like a walking staff
+  (#70).
 - Whether an NPC can `give_item` gear it is wearing, and whether gear given to
   an NPC is worn, is an [open question](#open-questions).
 
@@ -1220,6 +1253,12 @@ kind:
     points forwards, that many degrees below the horizontal (50 when left
     out). The sidecar keeps it. The sword's is 50; the shorter hammer's
     is 55.
+  - Or `{"upright": 10}` (#70): carried upright like a walking staff, its
+    head leaning that many degrees forwards. The carry is chosen by the
+    piece, in its spec and sidecar, so any long-hafted piece can use it.
+    The staff's is 10. Such a weapon's sidecar also gives `handle_length`,
+    how far its handle runs from the grip end, as the hand slides along
+    it (below).
 
 The textures are baked in Cycles: the diffuse colour, ambient occlusion and
 a tint mask, flattened into soft painterly bands. The mask's R, G and B are
@@ -1227,17 +1266,19 @@ the primary, secondary and trim channels.
 
 **Placeholder gear.**
 [`tools/blender/build_placeholder_gear.py`](../tools/blender/build_placeholder_gear.py)
-models seven CC0 pieces by script and fits each one:
+models nine CC0 pieces by script and fits each one:
 
 | Piece | Slot | Hides | How it is modelled |
 |---|---|---|---|
 | Leather jerkin | chest | torso, shoulders | Cut from the body's faces, with short sleeves; it stops at the hip. Lacing, hem and cuff bands. |
 | Iron breastplate | chest | torso | Sleeveless, with a belt and rims. |
 | Cap | head | hair | — |
+| Headscarf | head | hair | Covers the tops of the ears; a hem band, and a knot with two tails at the nape (#41, for Marta). |
 | Open helmet | head | hair, ears | Has a nasal. |
 | Full helm | head | hair, ears, face | Has a painted eye slit. |
 | Sword | weapon | — | Modelled from primitives. |
 | Hammer | weapon | — | Modelled from primitives. |
+| Staff | weapon | — | About 1.6 m: a tapered wooden haft (primary) with a cloth wrap where the hand holds it, a knotted head with four leaves (secondary) round a crystal (trim). Carried upright (#70, for Elowen). |
 
 - The chest pieces are shells cut from the body's own faces along planes.
   They are smoothed, alternating with pushes outward, so they drape over
@@ -1284,9 +1325,11 @@ models seven CC0 pieces by script and fits each one:
       to 40°) or the thumb (up to 20°), so the weapon points as near as it
       can to its carry. Standing, it comes within 15° of the carry; while
       walking, it stays below the horizontal as the arm swings. It bends
-      no further than keeps the tip 5 cm off the ground under the feet, so
-      a dwarf holds the sword higher. The wrist does not twist the hand:
-      that turns a sword's guard into the thigh.
+      no further than keeps the weapon's lowest point 5 cm off the ground
+      under the feet, so a dwarf holds the sword higher. That point is the
+      lowest corner of the mesh's convex hull, not the end of its axis: a
+      hammer's head sticks out to the side of it (#74). The wrist does not
+      twist the hand: that turns a sword's guard into the thigh.
     - In the animation library's idle and walk, the hand hangs with its
       back to the thigh, so the fist holds the weapon clear of the leg.
     - Before the wrist bends, the arm is kept low enough for it (#58). The
@@ -1309,6 +1352,24 @@ models seven CC0 pieces by script and fits each one:
       horizontal). It changes neither arm's angle from straight down, so
       the eased swing above holds. The walk stays within 15° (about 11°
       at most), so it is left as it is.
+    - A weapon carried **upright** (#70) is held like a walking staff
+      instead, over every clip (idle, walk, run): the clip's arm is
+      replaced. The upper arm hangs 10° back and 30° out from straight
+      down. The hand turns so the weapon points up, leaning its carry
+      forwards, with the knuckles forwards and the palm's normal square
+      across the body, and the forearm turns with the hand, keeping the
+      wrist's rest bend. So the forearm rises forwards to a fist at about
+      chest height. Each frame the wrist goes to the same height above
+      the soles, ahead of and beside the shoulder wherever the clip puts
+      the shoulder, and the upper arm and elbow reach it (two-bone IK). So
+      as the body bobs the weapon stays put, and its foot never dips.
+    - The weapon slides along its axis in the fist so its lowest point is
+      4 cm above the soles. The fist stays 5 cm short of the handle's end
+      (`handle_length`), below the head; on a tall body, the wrist goes
+      lower instead. The fingers close on the haft where the fist holds
+      it. So the elf's fist is lower than the human's, and the dwarf's
+      staff stands well above his head. The 30° keeps the staff clear of
+      the run's swaying head and the dwarf's wide stance.
   - `apply` refits the head piece, the grip and the fist for a new look.
 - Wearing a piece sets the zones it hides on the body and underwear. Hiding
   the face also hides the eyes, brows and lashes. Hiding the hair hides any
@@ -1337,7 +1398,12 @@ edge of the held weapon is cast against the body, in the pose the
 fist holds the handle. At the three race presets, through idle, walk and
 run, neither weapon passes through the body or reaches the ground, and
 walking and running it stays below the horizontal and points no more than
-15° across the front of the hips.
+15° across the front of the hips. The staff stays upright through all
+three, clear of the body, its foot off the ground and the fist at about
+chest height (#70). A short-legged dwarf (Brannoc's build) walking keeps
+the hammer's head off the ground too (#74). The check casts only against
+the posed body, on a collision layer of its own, so a staff's foot near
+the ground does not meet the world.
 
 Known gaps:
 
@@ -1450,7 +1516,7 @@ cartoonish.
     body; the underwear's colour is its `tint`.
 
   The look test in the village, by day, walking, running, at night, a face
-  close-up and next to Marta (KayKit) for scale, rendered by
+  close-up and next to Marta (then KayKit) for scale, rendered by
   `tests/test_base_body_village.gd` under `xvfb-run`:
 
   ![Base body look test](images/base_body_look_test.jpg)
@@ -1478,9 +1544,10 @@ What is there now:
   (buildings, fences, props, trees, rocks) and Kenney Survival Kit (workbench,
   anvil, tools, grass), under `assets/<pack>/` and listed in
   [`CREDITS.md`](../CREDITS.md). The NPCs share the KayKit rig: one
-  skeleton with separate head, body, arm and leg meshes. They stand in until
-  the [base body](#player-character) replaces them (#41); the player already
-  uses it. Game code names
+  skeleton with separate head, body, arm and leg meshes. The
+  [base body](#player-character) has replaced them for the player and for
+  the NPCs of the playable races (#41); Fizzwick, a gnome, still uses one.
+  Game code names
   animations through `CharacterAnimations` (`scripts/characters/`), never by
   clip name.
 - **Mossbrook props** (`assets/mossbrook_props/`, CC0): the steampunk accents
@@ -1769,11 +1836,23 @@ as one line naming the file.
   id for each of `morning`, `afternoon`, `evening`, `night`), `inventory`
   (`[{"item_id", "count"}]`, each id a material or an item from `items/`),
   and optionally `model` (a KayKit Adventurers stand-in body: `Knight`,
-  `Mage`, `Rogue` or `Barbarian`) and `quest_giver` with a `quest_seed` idea.
-  **Planned** (#41): next to `appearance`, the sheet gets the NPC's look on
-  the [base body](#player-character): a race the body system knows, slider
-  values, colours, hair and worn gear. The authoring AI writes both together,
-  so the model and the text never contradict each other.
+  `Mage`, `Rogue` or `Barbarian`), `quest_giver` with a `quest_seed` idea,
+  and `body` (#41): the NPC's look on the [base body](#player-character).
+  - `body` is a `CharacterAppearance` dict (`race`, `sliders`,
+    `skin_color`, `eye_color`, and optionally `hair` and `hair_color`) plus
+    an optional `equipment`, `{slot: item id}` (`chest`, `head`, `weapon`).
+    The authoring AI writes it together with `appearance`, so the model and
+    the text the runtime AI reads agree. What the text names that the body
+    cannot show yet (hair, a beard, an apron, a long cloak) stays in the
+    text only.
+  - Validation, one line per problem naming the file: the body's race is
+    one of `characters/races.json` and the NPC's own `race`; each slider is
+    known, a number, and in the race's range (race-only sliders only for
+    their race); the colours are colours; only known fields; and each
+    equipment item is a ready-made item of a worn base type, in a known slot
+    that is its base type's.
+  - `model` stays as the fallback for an NPC without a `body`; an NPC with
+    one keeps it too.
 - `data/items/base_types.json`, `materials.json` and `items.json`: the base
   item types, the materials and the ready-made items (see [Items](#items)).
 
@@ -1946,3 +2025,12 @@ settled, move the decision into the relevant section above.
   the clockwork/automaton race.
 - **Gear and NPCs**: can an NPC `give_item` gear it is wearing, and is a gear
   item given to an NPC worn? (See [Gear](#gear).)
+- **NPC weapons on display**: is an NPC's weapon always shown, or can it be
+  stowed or sheathed (on the back or belt, or not shown) and drawn when
+  needed? There is no stowed state yet: for now a worn weapon is always shown
+  in the hand (see [NPCs in the village](#npcs-in-the-village)).
+- **Guards**: armed NPCs whose job is to carry weapons, and what that means
+  for their schedules and behaviour.
+- **Villagers under attack**: how villagers react if the player attacks
+  them. There is no combat against NPCs yet; this belongs with **Combat
+  design** above.

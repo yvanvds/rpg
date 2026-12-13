@@ -2,7 +2,8 @@ extends GutTest
 ## What the player wears (Equipment; docs/DESIGN.md, "Items"): equipping
 ## and unequipping move an item between the pack and its slot, all or
 ## nothing; a filled slot swaps; a full pack refuses to take gear off, with
-## a reason; the equipment saves and loads whole.
+## a reason; the equipment saves and loads whole. An NPC wears what its
+## sheet gives, without a pack (Equipment.from_entries).
 
 const WorldDataScript := preload("res://scripts/world/world_data.gd")
 
@@ -152,3 +153,17 @@ func test_a_broken_save_entry_is_skipped() -> void:
 			"weapon": Item.from_data(_world, "iron_sword").to_dict()}})
 	assert_push_error_count(2, "an unknown slot and an unreadable item")
 	assert_eq(again.worn().keys(), ["weapon"], "the rest loads")
+
+
+func test_an_npcs_equipment_is_worn_from_its_sheet_without_a_pack() -> void:
+	var worn := Equipment.from_entries(_world, {"chest": "homespun_tunic", "head": "red_headscarf"})
+	assert_eq(worn.get_item("chest").id, "homespun_tunic")
+	assert_eq(worn.get_item("head").id, "red_headscarf")
+	assert_null(worn.get_item("weapon"), "the weapon slot stays empty")
+	assert_eq(worn.world, _world)
+
+
+func test_an_npcs_equipment_leaves_out_what_does_not_fit() -> void:
+	var worn := Equipment.from_entries(_world, {"chest": "red_headscarf", "head": "crown", "feet": "smiths_jerkin"})
+	assert_push_error_count(3, "each misfit is an error")
+	assert_true(worn.is_empty(), "nothing is worn")

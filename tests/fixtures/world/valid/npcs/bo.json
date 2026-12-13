@@ -6,6 +6,15 @@
 	"role": "innkeeper",
 	"faction": "",
 	"appearance": "Small.",
+	"body": {
+		"race": "human",
+		"sliders": {"height": -0.4, "weight": 0.3, "masculinity": 0.5},
+		"skin_color": "#e6e0dc",
+		"eye_color": "#4f7a9a",
+		"hair": "",
+		"hair_color": "#8c8782",
+		"equipment": {"chest": "smock"}
+	},
 	"personality": "BO_PERSONALITY",
 	"speech_style": "Quick.",
 	"backstory": "Born here.",

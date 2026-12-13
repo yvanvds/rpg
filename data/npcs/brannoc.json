@@ -7,6 +7,21 @@
 	"faction": "ironvein_company",
 	"model": "Barbarian",
 	"appearance": "Broad and grey-bearded, with forearms like barrel staves, a scorched leather apron and a brass-banded hammer. His beard is braided with iron rings, one for each decade at the forge.",
+	"body": {
+		"race": "dwarf",
+		"sliders": {
+			"height": -0.7, "weight": 0.5, "muscle": 0.75, "masculinity": 0.8, "chest": 0.45,
+			"shoulders": 0.85, "waist": 0.4, "leg_length": -0.55, "arm_length": -0.35, "hand_size": 0.7,
+			"foot_size": 0.35, "neck_thickness": 0.7, "neck_length": -0.7, "head_size": 1.1, "dwarf_build": 1,
+			"brow_ridge": 0.35, "dwarf_brow": 0.75, "nose_width": 0.5, "nose_length": 0.3,
+			"cheek_fullness": 0.25, "jaw_width": 0.6
+		},
+		"skin_color": "#ecd6c8",
+		"eye_color": "#8a8f96",
+		"hair": "",
+		"hair_color": "#8c8782",
+		"equipment": {"chest": "smiths_jerkin", "weapon": "smiths_hammer"}
+	},
 	"personality": "Gruff, practical and stubborn, with a dry sense of humour. Proud of honest work. Believes the village will die without new trade, and resents being cast as the villain for saying so.",
 	"speech_style": "Short, blunt sentences. Measures things in hammer-blows and wages. Rarely raises his voice; ends arguments with \"That's the long and the short of it.\"",
 	"backstory": "Has run the Mossbrook smithy for sixty years. When the young folk began leaving for the cities, he took a commission from the Ironvein Company, his own clan's business, to survey the hills for ember-crystal and bring work back to the village.",

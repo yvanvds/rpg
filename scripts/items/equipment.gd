@@ -1,7 +1,8 @@
 class_name Equipment
 extends RefCounted
 ## What the player wears (docs/DESIGN.md, "Items"): one item in each gear
-## slot, chest, head and weapon (GearPiece.SLOTS).
+## slot, chest, head and weapon (GearPiece.SLOTS). An NPC wears what its
+## sheet gives ([method from_entries]).
 ##
 ## Only an item of a worn base type (one with a "slot" and a "gear" piece in
 ## data/items/base_types.json) goes in, in its base type's slot. Equipping
@@ -41,6 +42,24 @@ var _worn := {}
 
 func _init(world_data: Object = null) -> void:
 	world = world_data
+
+
+## Equipment wearing [param slots] ([code]{slot: item id}[/code], as an NPC
+## sheet's "body.equipment"), with the items from [param world]. The items
+## come from no pack: an NPC's worn gear is not in its inventory. A slot
+## that is not a gear slot, an unknown item, or an item that is not worn in
+## that slot is left out, with an error (WorldData reports them in the data).
+static func from_entries(world: Object, slots: Dictionary) -> Equipment:
+	var equipment := Equipment.new(world)
+	for slot: Variant in slots:
+		var item := Item.from_data(world, str(slots[slot]))
+		if item == null:
+			push_error("Equipment: unknown item %s" % JSON.stringify(slots[slot]))
+		elif not slot in SLOTS or equipment.slot_for(item) != slot:
+			push_error("Equipment: %s is not worn in the %s slot" % [item.id, JSON.stringify(slot)])
+		else:
+			equipment._worn[slot] = item
+	return equipment
 
 
 ## The item worn in [param slot], or null.

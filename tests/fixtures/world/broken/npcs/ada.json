@@ -6,6 +6,12 @@
 	"role": "miller",
 	"faction": "guild",
 	"appearance": "Small.",
+	"body": {
+		"race": "gnome",
+		"sliders": {},
+		"skin_color": "#ffffff",
+		"eye_color": "#6b4a2b"
+	},
 	"personality": "ADA_PERSONALITY",
 	"speech_style": "Quick.",
 	"backstory": "Born here.",

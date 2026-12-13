@@ -5,8 +5,9 @@
 
 Writes, through fit_gear.fit(), each piece in PIECES to assets/gear/ (or
 DIR): a leather jerkin (to the hip, short sleeves) and an iron breastplate
-(sleeveless) for the chest; a cap, an open helmet and a full helm for the
-head; a sword and a hammer. They stand in until AI-generated gear (#42).
+(sleeveless) for the chest; a cap, a headscarf, an open helmet and a full
+helm for the head; a sword, a hammer and a staff. They stand in until
+AI-generated gear (#42).
 
 - The chest pieces are shells grown from the neutral base body's own faces
   (shell()): the body is cut along the pieces' planes (hems, sleeve ends),
@@ -80,6 +81,14 @@ CAP = {"gap": 0.008, "thickness": 0.004, "smooth": 12}
 # above the ears' top at the back.
 CAP_FRONT_ABOVE_BROWS = 0.035
 CAP_BACK_ABOVE_EARS = 0.0
+HEADSCARF = {"gap": 0.008, "thickness": 0.003, "smooth": 14}
+# The headscarf's edge runs from this far above the brows at the front to
+# this far below the ears' bottom at the nape, over the top of the ears. It
+# is knotted at the nape (a knot of this radius, metres), with two tails of
+# this length, width and thickness hanging from the knot.
+HEADSCARF_FRONT_ABOVE_BROWS = 0.02
+HEADSCARF_BACK_BELOW_EARS = 0.075
+KNOT = {"radius": 0.018, "tail": 0.06, "width": 0.032, "depth": 0.004}
 OPEN_HELMET = {"gap": 0.012, "thickness": 0.005, "smooth": 24}
 # Down to this far below the ears' bottom at the sides and back, and at the
 # front (ahead of the ears) to this far above the brows; a nasal (trim)
@@ -103,6 +112,20 @@ EDGE_SAMPLE = 0.001
 DOME_RADIUS = 0.24
 DOME_SEGMENTS = (64, 40)
 
+# The staff (make_staff(), metres along its length from the foot): the
+# haft's radius at the foot and below the head, the wrap where the hand
+# holds it (from, to) and its radius, the knots of the head (centre,
+# radii), four leaves (base along the haft, tilt out from it in degrees,
+# turns round it, length, width, thickness) and the crystal on top.
+STAFF = {
+    "foot_radius": 0.0145, "head_radius": 0.019,
+    "wrap": (1.12, 1.38), "wrap_radius": 0.0205,
+    "knots": [((1.45, 0.006, 0.004), (0.045, 0.032, 0.03)), ((1.5, -0.006, -0.005), (0.035, 0.028, 0.03))],
+    "leaf_base": 1.47, "leaf_tilt": 35.0, "leaf_turns": (15.0, 105.0, 195.0, 285.0),
+    "leaf": (0.095, 0.04, 0.004),
+    "crystal": ((1.555, 0.0, 0.0), (0.045, 0.02, 0.02)),
+}
+
 PIECES = {
     "leather_jerkin": {
         "name": "Leather jerkin", "slot": "chest", "zones": ["torso", "shoulders"], "finish": "cloth",
@@ -117,6 +140,10 @@ PIECES = {
     "cap": {
         "name": "Cap", "slot": "head", "zones": [], "hides": ["hair"], "finish": "cloth",
         "tints": {"primary": "#5d6b3c", "secondary": "#3f2a1c", "trim": "#b89255"},
+    },
+    "headscarf": {
+        "name": "Headscarf", "slot": "head", "zones": [], "hides": ["hair"], "finish": "cloth",
+        "tints": {"primary": "#a8352a", "secondary": "#6e231c", "trim": "#a8352a"},
     },
     "open_helmet": {
         "name": "Open helmet", "slot": "head", "zones": [], "hides": ["hair", "ears"], "finish": "metal",
@@ -137,6 +164,12 @@ PIECES = {
         "tints": {"primary": "#6f747a", "secondary": "#8a6440", "trim": "#b89255"},
         # Shorter than the sword: it can hang lower.
         "carry": {"down": 55},
+    },
+    "staff": {
+        "name": "Staff", "slot": "weapon", "finish": "cloth",
+        "tints": {"primary": "#6e5035", "secondary": "#4f6b3a", "trim": "#a8d8a0"},
+        # As tall as its bearer: carried upright, like a walking staff (#70).
+        "carry": {"upright": 10},
     },
 }
 
@@ -585,6 +618,31 @@ def make_cap(body):
     return obj
 
 
+def make_headscarf(body):
+    edge = tilted_plane((body.front, body.brow_top + HEADSCARF_FRONT_ABOVE_BROWS),
+                        (body.back, body.ear_bottom - HEADSCARF_BACK_BELOW_EARS))
+
+    def painter(work):
+        # A hem band all along the edge, measured from where the wrap put it.
+        hem = distance_to_edge(work, lambda _midpoint: True)
+        paint(work, [lambda co: hem(co) - BAND], lambda c: 1 if hem(c) < BAND else 0)
+
+    obj = dome(body, "headscarf", [cloth("primary"), cloth("secondary"), cloth("trim")],
+               lambda c: above(edge, c), HEADSCARF, [edge], painter)
+    thicken(obj, HEADSCARF["thickness"])
+    # The knot (trim) at the nape, on the hem's lowest point at the back,
+    # with two tails hanging from it, splayed a little.
+    nape = min((v.co for v in obj.data.vertices if abs(v.co.x) < 0.01 and v.co.y > body.head_centre.y),
+               key=lambda co: co.z)
+    knot = nape + Vector((0.0, KNOT["radius"] * 0.6, KNOT["radius"] * 0.3))
+    add_part(obj, sphere(knot, KNOT["radius"]), 2)
+    for side in (-1.0, 1.0):
+        top = knot + Vector((side * KNOT["width"] * 0.3, 0.0, -KNOT["radius"] * 0.5))
+        bottom = top + Vector((side * KNOT["tail"] * 0.3, KNOT["tail"] * 0.12, -KNOT["tail"]))
+        add_part(obj, slab(top, bottom, KNOT["width"], KNOT["depth"]), 2)
+    return obj
+
+
 def make_open_helmet(body):
     bottom = body.ear_bottom - OPEN_HELMET_BELOW_EARS
     brow = body.brow_top + OPEN_HELMET_ABOVE_BROWS
@@ -762,14 +820,84 @@ def make_hammer(_body):
     return obj
 
 
+def cone_x(start, end, radius_start, radius_end, segments=12):
+    """A capped, tapered cylinder along X from x = start (radius_start) to
+    x = end (radius_end)."""
+    work = bmesh.new()
+    bmesh.ops.create_cone(work, cap_ends=True, segments=segments, radius1=radius_start, radius2=radius_end,
+                          depth=abs(end - start))
+    # The cone runs along Z from radius1 at -depth/2; turned about Y, +Z
+    # becomes +X.
+    bmesh.ops.rotate(work, cent=Vector(), matrix=Matrix.Rotation(math.pi / 2.0, 3, "Y"), verts=work.verts)
+    bmesh.ops.translate(work, vec=Vector(((start + end) / 2.0, 0.0, 0.0)), verts=work.verts)
+    return work
+
+
+def ellipsoid(centre, radii, subdivisions=2):
+    work = bmesh.new()
+    bmesh.ops.create_icosphere(work, subdivisions=subdivisions, radius=1.0)
+    bmesh.ops.scale(work, vec=Vector(radii), verts=work.verts)
+    bmesh.ops.translate(work, vec=Vector(centre), verts=work.verts)
+    return work
+
+
+def leaf(base, direction, normal, length, width, thickness):
+    """A flat leaf from [base] along [direction], [width] across at its
+    widest, [thickness] thick along [normal]: a pointed oval in outline."""
+    work = bmesh.new()
+    along = Vector(direction).normalized()
+    side = along.cross(Vector(normal)).normalized()
+    out = side.cross(along).normalized()
+    # (share of the length, share of the width) round the outline.
+    outline = [(0.0, 0.0), (0.2, 0.35), (0.45, 0.5), (0.7, 0.38), (1.0, 0.0), (0.7, -0.38), (0.45, -0.5),
+               (0.2, -0.35)]
+    layers = []
+    for lift in (thickness / 2.0, -thickness / 2.0):
+        layers.append([work.verts.new(Vector(base) + along * (t * length) + side * (w * width) + out * lift)
+                       for t, w in outline])
+    work.faces.new(layers[0])
+    work.faces.new(list(reversed(layers[1])))
+    count = len(outline)
+    for i in range(count):
+        j = (i + 1) % count
+        work.faces.new((layers[0][j], layers[0][i], layers[1][i], layers[1][j]))
+    bmesh.ops.recalc_face_normals(work, faces=work.faces)
+    return work
+
+
+def make_staff(_body):
+    """A walking staff about 1.6 m long, lying along +X from its foot: a
+    straight wooden haft (primary), thickening slightly towards the head,
+    with a cloth wrap where the hand holds it (secondary); a knotted head
+    (primary) with four leaves (secondary) round a crystal (trim)."""
+    obj = new_object("staff", [wood("primary"), cloth("secondary"), metal("trim")])
+    add_part(obj, cone_x(0.0, 1.44, STAFF["foot_radius"], STAFF["head_radius"]), 0)
+    add_part(obj, cylinder_x(*STAFF["wrap"], STAFF["wrap_radius"]), 1)
+    for centre, radii in STAFF["knots"]:
+        add_part(obj, ellipsoid(centre, radii), 0)
+    for turn in STAFF["leaf_turns"]:
+        angle = math.radians(turn)
+        out = Vector((0.0, math.cos(angle), math.sin(angle)))
+        direction = Vector((1.0, 0.0, 0.0)) * math.cos(math.radians(STAFF["leaf_tilt"])) \
+            + out * math.sin(math.radians(STAFF["leaf_tilt"]))
+        base = Vector((STAFF["leaf_base"], 0.0, 0.0)) + out * 0.02
+        add_part(obj, leaf(base, direction, out.cross(Vector((1.0, 0.0, 0.0))), *STAFF["leaf"]), 1)
+    add_part(obj, ellipsoid(*STAFF["crystal"], subdivisions=1), 2)
+    obj.matrix_world = Matrix.Translation((0.3, -0.2, 0.2)) @ Matrix.Rotation(math.radians(15.0), 4, "Y") \
+        @ Matrix.Rotation(math.radians(25.0), 4, "Z")
+    return obj
+
+
 MAKERS = {
     "leather_jerkin": make_jerkin,
     "iron_breastplate": make_breastplate,
     "cap": make_cap,
+    "headscarf": make_headscarf,
     "open_helmet": make_open_helmet,
     "full_helm": make_full_helm,
     "sword": make_sword,
     "hammer": make_hammer,
+    "staff": make_staff,
 }
 
 

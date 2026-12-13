@@ -18,6 +18,10 @@ extends CharacterBody3D
 ## player through the player's navigation obstacle. Nothing moves until the
 ## village's navigation mesh is baked.
 ##
+## Its model is built when it enters the tree (NpcBody): the base body
+## shaped to its sheet's "body" and wearing [member equipment], baked, or
+## for an NPC without a body the KayKit stand-in its sheet's "model" names.
+##
 ## Set up with [method setup] before it enters the tree; NpcSpawner does it.
 
 ## Emitted when the NPC reaches the place of a goal set with set_goal().
@@ -38,10 +42,6 @@ enum State {
 	TALKING,
 }
 
-## Where the NPC "model" names point (the KayKit Adventurers bodies).
-const MODEL_DIR := "res://assets/kaykit_adventurers"
-## The model used when the sheet names none.
-const DEFAULT_MODEL := "Knight"
 ## The one goal type there is so far.
 const GOAL_WALK_TO := "walk_to"
 ## How close, horizontally in metres, counts as at a path corner, and as at
@@ -68,6 +68,9 @@ const ARRIVE_DISTANCE := 0.3
 @export_group("Player")
 ## How far from the player, in metres, the nameplate shows.
 @export var nameplate_range := 10.0
+## How far over the top of a base-body NPC's head, in metres, the nameplate
+## floats. A KayKit NPC's stays where the scene puts it.
+@export var nameplate_above_head := 0.35
 ## How far the player can walk off, in metres, before a talk ends.
 @export var talk_release_range := 4.0
 
@@ -95,6 +98,13 @@ var memory: NpcMemory
 ## NpcSpawner fills it from the sheet's "inventory"; it is saved with the
 ## NPC's state.
 var inventory := Inventory.new()
+## What the NPC wears: the gear its sheet's "body" gives. The NpcSpawner
+## fills it (NpcBody.equipment). Worn gear is not in the inventory, so the
+## NPC cannot give it away.
+var equipment := Equipment.new()
+## How the NPC looks on the base body (its sheet's "body"), or null when it
+## is a KayKit stand-in. Set when it enters the tree.
+var appearance: CharacterAppearance = null
 
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var _rng := RandomNumberGenerator.new()
@@ -135,20 +145,11 @@ func setup(id: String, npc_sheet: Dictionary, map: Village, the_player: Node3D, 
 
 
 func _ready() -> void:
-	var model_name := str(sheet.get("model", DEFAULT_MODEL))
-	var model_path := "%s/%s.glb" % [MODEL_DIR, model_name]
-	if not ResourceLoader.exists(model_path):
-		push_error("Npc %s: no model %s" % [npc_id, model_path])
-		model_path = "%s/%s.glb" % [MODEL_DIR, DEFAULT_MODEL]
-	var model: Node3D = load(model_path).instantiate()
-	model.name = "Model"
-	_visual.add_child(model)
-	# The models come holding every weapon and shield of their class; the
-	# villagers go about unarmed, which also tells them from the player.
-	for slot in model.find_children("handslot*", "", true, false):
-		for item in slot.get_children():
-			if item is Node3D:
-				item.visible = false
+	var model := NpcBody.build(sheet, equipment, _visual)
+	if NpcBody.is_base_body(model):
+		appearance = NpcBody.appearance(sheet)
+		# Bodies differ in height, from a dwarf's to a tall elf's.
+		nameplate.position.y = NpcBody.top(model) + nameplate_above_head
 	_animation_player = CharacterAnimations.find_player(model)
 	nameplate.setup(display_name(), str(sheet.get("role", "")))
 	agent.max_speed = walk_speed
@@ -488,7 +489,24 @@ func _update_animation() -> void:
 		return  # Let the gesture finish.
 	_play(&"idle" if speed < PlayerMovement.IDLE_SPEED else &"walk")
 	if _animation_player != null:
-		_animation_player.speed_scale = clampf(speed / walk_speed, 0.6, 1.3) if current_animation == &"walk" else 1.0
+		_animation_player.speed_scale = animation_speed_scale(current_animation, speed)
+
+
+## The playback speed for [param animation] at a ground speed of
+## [param speed] m/s. On the base body, walking plays at the speed at
+## which the clip's feet keep pace with the ground for the NPC's legs
+## (CharacterAnimations.ground_speed_on), as the player's does; a KayKit
+## walk keeps near its own pace. Anything else plays at 1.0.
+func animation_speed_scale(animation: StringName, speed: float) -> float:
+	if animation != &"walk":
+		return 1.0
+	var natural := 0.0
+	if _animation_player != null:
+		natural = CharacterAnimations.ground_speed_on(_animation_player,
+				CharacterAnimations.clip_for(_animation_player, animation))
+	if natural <= 0.0:
+		return clampf(speed / walk_speed, 0.6, 1.3)
+	return clampf(speed / natural, 0.25, 4.0)
 
 
 func _play(animation: StringName, restart := false) -> void:

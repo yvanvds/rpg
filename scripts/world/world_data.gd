@@ -21,7 +21,7 @@ extends Node
 ## Validation checks required fields and their types, unique ids (an NPC's or
 ## faction's id must also match its file name; materials and items share one
 ## id space), and that every reference resolves: an NPC's faction,
-## relationships, schedule places, model and inventory items; a base type's
+## relationships, schedule places, model, inventory items and body; a base type's
 ## usage, stats, mesh and icon, and a worn one's slot and gear piece; a
 ## material's properties, mesh and icon; an item's base type, stats and
 ## colours ("tint", or "tints" for gear).
@@ -32,9 +32,15 @@ extends Node
 ## `characters/races.json`, which [CharacterSliders] and [CharacterRaces]
 ## load.
 ##
-## An NPC's race is a plain string here: which NPC races the body system
-## must know is #41 (the playable races are human, elf and dwarf; the rest
-## of the race list is an open question, docs/DESIGN.md).
+## An NPC's "race" is a plain string, so an NPC of a race the body system
+## does not know yet (a gnome: the race list is an open question,
+## docs/DESIGN.md) can still be in the world, on its KayKit "model". An NPC
+## on the base body has a "body": a CharacterAppearance dict
+## (CharacterAppearance.to_dict: race, sliders, colours, hair) plus its worn
+## "equipment" ([code]{slot: item id}[/code]). Its race must be one of
+## `characters/races.json` and the NPC's own "race", its sliders known and
+## in the race's range, and each item a ready-made item worn in that slot
+## (NpcBody builds the model from it).
 
 const DEFAULT_DIR := "res://data"
 const TIMES_OF_DAY: Array[String] = ["morning", "afternoon", "evening", "night"]
@@ -67,7 +73,11 @@ const NPC_FIELDS := {
 	"secrets": "texts", "goals": "texts", "knows": "texts",
 	"relationships": "dict", "schedule": "dict", "inventory": "list",
 	"faction?": "string", "model?": "text", "quest_giver?": "bool", "quest_seed?": "text",
+	"body?": "dict",
 }
+## The fields an NPC's "body" may have: CharacterAppearance.to_dict's, and
+## "equipment". "hair" and "hair_color" and "equipment" may be left out.
+const BODY_FIELDS: Array[String] = ["race", "sliders", "skin_color", "eye_color", "hair", "hair_color", "equipment"]
 const BASE_TYPES_FILE_FIELDS := {"usages": "dict", "stats": "dict", "base_types": "list"}
 const BASE_TYPE_FIELDS := {
 	"id": "text", "name": "text", "description": "text", "usage": "text", "stats": "texts",
@@ -416,6 +426,69 @@ func _check_npc_refs(file: String, npc: Dictionary) -> void:
 				% [file, npc.model, MODEL_DIR, npc.model])
 	if npc.get("quest_giver", false) and not npc.has("quest_seed"):
 		errors.append("%s: a quest giver needs a \"quest_seed\"" % file)
+	if npc.has("body"):
+		_check_body(file, npc)
+
+
+## Checks an NPC's "body" (see the class description): one line per
+## problem.
+func _check_body(file: String, npc: Dictionary) -> void:
+	var body: Dictionary = npc.body
+	var races := CharacterRaces.get_default()
+	var sliders := CharacterSliders.get_default()
+	for key: Variant in body:
+		if not str(key) in BODY_FIELDS:
+			errors.append("%s: \"body\" has unknown field \"%s\" (expected %s)" % [file, key, ", ".join(BODY_FIELDS)])
+
+	var race: Variant = body.get("race")
+	if not race is String or not races.has_race(race):
+		errors.append("%s: \"body.race\" names unknown race %s (expected one of %s)"
+				% [file, JSON.stringify(race), ", ".join(races.ids())])
+		race = null
+	elif race != npc.race:
+		errors.append("%s: \"body.race\" is \"%s\", but the NPC's \"race\" is \"%s\"" % [file, race, npc.race])
+
+	var values: Variant = body.get("sliders")
+	if not values is Dictionary:
+		errors.append("%s: \"body.sliders\" must be an object of slider id -> value" % file)
+	else:
+		for id: Variant in values:
+			var value: Variant = values[id]
+			if not (value is int or value is float):
+				errors.append("%s: \"body.sliders.%s\" must be a number" % [file, id])
+			elif not sliders.has_slider(str(id)):
+				errors.append("%s: \"body.sliders\": unknown slider \"%s\"" % [file, id])
+			elif race != null:
+				var problem := CharacterAppearance.value_problem(sliders, str(id), value, races, race)
+				if problem != "":
+					errors.append("%s: \"body.sliders\": %s" % [file, problem])
+
+	for field in ["skin_color", "eye_color", "hair_color"]:
+		if field == "hair_color" and not body.has(field):
+			continue
+		var problem := _kind_problem(body.get(field), "color")
+		if problem != "":
+			errors.append("%s: \"body.%s\" %s" % [file, field, problem])
+	if body.has("hair") and not body.hair is String:
+		errors.append("%s: \"body.hair\" must be a string" % file)
+
+	var worn: Variant = body.get("equipment", {})
+	if not worn is Dictionary:
+		errors.append("%s: \"body.equipment\" must be an object of slot -> item id" % file)
+		return
+	for slot: Variant in worn:
+		var where := "\"body.equipment.%s\"" % slot
+		var item_id: Variant = worn[slot]
+		if not str(slot) in GearPiece.SLOTS:
+			errors.append("%s: %s: unknown slot \"%s\" (expected one of %s)" % [file, where, slot, ", ".join(GearPiece.SLOTS)])
+		elif not item_id is String or not has_item(item_id):
+			errors.append("%s: %s names unknown item %s" % [file, where, JSON.stringify(item_id)])
+		else:
+			var item_slot := str(get_base_type(str(get_item(item_id).get("base_type", ""))).get("slot", ""))
+			if item_slot == "":
+				errors.append("%s: %s names \"%s\", which is not worn" % [file, where, item_id])
+			elif item_slot != slot:
+				errors.append("%s: %s names \"%s\", which is worn in the %s slot" % [file, where, item_id, item_slot])
 
 
 ## Checks [param data] against [param spec]; returns false when an error

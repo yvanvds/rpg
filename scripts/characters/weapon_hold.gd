@@ -24,6 +24,14 @@ extends SkeletonModifier3D
 ##   front of the hips ([method keep_beside], #63): a run's forward swing
 ##   turns the palm down, past what the wrist can bring back.
 ##
+## A weapon carried [member upright] (a staff, #70) is held instead like a
+## walking staff, whatever the clip does with the arm ([method hold_upright]):
+## the upper arm hangs by the side, the forearm rises forwards to a fist at
+## about chest height, thumb up, and the weapon stands in it, its head
+## along [member carry_direction]. The fist keeps a fixed height above the
+## soles, so the weapon's foot stays where CharacterGear put it, just off
+## the ground, as the body bobs.
+##
 ## The fist is worked out from the skeleton's rests ([method fit]), so it
 ## follows the hand's size and shape; CharacterGear calls fit again when the
 ## look changes. Every frame, the finger and thumb rotations replace the
@@ -53,8 +61,8 @@ const STEP := deg_to_rad(2.0)
 ## thumb (radial) (radians).
 const MAX_ULNAR := deg_to_rad(40.0)
 const MAX_RADIAL := deg_to_rad(20.0)
-## How far above the soles (the skeleton's y = 0) the weapon's tip keeps
-## (metres): the wrist bends no further than that.
+## How far above the soles (the skeleton's y = 0) the weapon's lowest
+## point keeps (metres): the wrist bends no further than that.
 const GROUND_CLEARANCE := 0.05
 ## The arm's carry (#58): how far from straight down the upper arm and the
 ## forearm may swing (radians). Up to the knee the clip's swing is kept;
@@ -72,9 +80,13 @@ const MIN_ELBOW_BEND := deg_to_rad(10.0)
 ## upper arm may turn outwards, about the upright through the shoulder, to
 ## keep it there ([method keep_beside], #63).
 const MAX_ACROSS := deg_to_rad(15.0)
-const MAX_ARM_TURN := deg_to_rad(30.0)
+const MAX_ARM_TURN := deg_to_rad(26.0)
 const UPPER_ARM := &"RightUpperArm"
 const FOREARM := &"RightLowerArm"
+## The upright hold ([method hold_upright], #70): how far the upper arm
+## hangs back from straight down, and out from the side (radians).
+const UPRIGHT_ARM_BACK := deg_to_rad(10.0)
+const UPRIGHT_ARM_OUT := deg_to_rad(30.0)
 
 ## The handle's radius (metres).
 var handle_radius := 0.016
@@ -84,9 +96,21 @@ var handle_point := Vector3.ZERO
 var handle_axis := Vector3.RIGHT
 ## How far the weapon reaches past its grip (metres).
 var reach := 0.0
+## The weapon's extent, in the hand bone's rest space: the corners of its
+## mesh's convex hull (CharacterGear sets these). Whichever is lowest is the
+## point the wrist keeps off the ground (#74). Empty, the end of the
+## handle's axis ([member reach] past [member handle_point]) stands in.
+var extent := PackedVector3Array()
 ## Where the weapon should point, in the skeleton's space (a unit vector;
-## CharacterGear.carry_direction).
+## CharacterGear.carry_direction). Carried upright, where its head points.
 var carry_direction := Vector3.DOWN
+## Whether the weapon is carried upright, like a walking staff
+## ([method hold_upright]).
+var upright := false
+## How far the upright hold lowers the wrist below where the hanging arm
+## and rising forearm put it (metres): CharacterGear lowers it when the
+## hand would otherwise slide up past the handle.
+var upright_drop := 0.0
 
 ## Bone index -> the local pose rotation it holds (fingers and thumb).
 var _poses := {}
@@ -100,6 +124,15 @@ var _ulnar := 1.0
 ## Across the body, from the right side towards the middle (the
 ## skeleton's space).
 var _inward := Vector3.RIGHT
+## The upright hold, worked out by [method fit]: the hand's and the
+## forearm's rotations in the skeleton's space, the forearm's direction
+## at that rotation, the wrist's offset from the shoulder and its height
+## above the soles, and the side the elbow bends towards.
+var _upright_hand := Basis.IDENTITY
+var _upright_forearm := Basis.IDENTITY
+var _upright_forearm_axis := Vector3.DOWN
+var _upright_wrist := Vector3.ZERO
+var _upright_pole := Vector3.DOWN
 
 
 ## Works the fist out from the skeleton's rests: [member handle_point],
@@ -126,6 +159,51 @@ func fit() -> void:
 	# Towards the little finger, the across axis (little to index) turns
 	# towards the fingers.
 	_ulnar = 1.0 if (Quaternion(palm, 0.3) * across).dot(frame.along) > 0.0 else -1.0
+	if upright:
+		_fit_upright(skeleton, frame.along)
+
+
+## Works the upright hold out from the skeleton's rests (#70). The hand
+## turns so the weapon points along [member carry_direction], the palm's
+## normal square across the body and the knuckles ([param along], the
+## hand's wrist-to-knuckle axis) forwards; the forearm turns with it, so
+## the wrist keeps its rest bend. The upper arm hangs
+## [constant UPRIGHT_ARM_BACK] back and [constant UPRIGHT_ARM_OUT] out
+## from straight down, and the forearm rises from the elbow as the hand's
+## turn needs: the wrist lands where that puts it.
+func _fit_upright(skeleton: Skeleton3D, along: Vector3) -> void:
+	if _upper_arm < 0 or _forearm < 0:
+		return
+	var up := carry_direction.normalized()
+	var axis := handle_axis.normalized()
+	var from := Basis(axis, _palm, axis.cross(_palm))
+	for side in [1.0, -1.0]:
+		var across: Vector3 = (_inward - up * _inward.dot(up)).normalized() * side
+		_upright_hand = (Basis(up, across, up.cross(across)) * from.inverse()).orthonormalized()
+		if (_upright_hand * along).z > 0.0:
+			break
+	var hand_rest := skeleton.get_bone_rest(_hand)
+	_upright_forearm = (_upright_hand * hand_rest.basis.orthonormalized().inverse()).orthonormalized()
+	_upright_forearm_axis = (_upright_forearm * hand_rest.origin).normalized()
+	var shoulder := skeleton.get_bone_global_rest(_upper_arm).origin
+	var elbow := skeleton.get_bone_global_rest(_forearm).origin
+	var wrist := skeleton.get_bone_global_rest(_hand).origin
+	var outward := -_inward.x
+	var hang := Vector3(outward * sin(UPRIGHT_ARM_OUT), -cos(UPRIGHT_ARM_OUT) * cos(UPRIGHT_ARM_BACK),
+			-cos(UPRIGHT_ARM_OUT) * sin(UPRIGHT_ARM_BACK))
+	_upright_pole = hang
+	_upright_wrist = hang * shoulder.distance_to(elbow) + _upright_forearm_axis * elbow.distance_to(wrist)
+	_upright_wrist.y += shoulder.y
+
+
+## The hand bone's transform in the skeleton's space in the upright hold,
+## for the skeleton's rests (the wrist where the hold puts it, before
+## [member upright_drop]).
+func upright_hand(skeleton: Skeleton3D) -> Transform3D:
+	var shoulder := skeleton.get_bone_global_rest(_upper_arm).origin
+	var scale := skeleton.get_bone_global_rest(_hand).basis.get_scale()
+	return Transform3D(_upright_hand.scaled_local(scale),
+			Vector3(shoulder.x + _upright_wrist.x, _upright_wrist.y, shoulder.z + _upright_wrist.z))
 
 
 ## The hand's axes in its bone's rest space, from the knuckles' rests:
@@ -153,11 +231,56 @@ func _process_modification() -> void:
 		return
 	for bone: int in _poses:
 		skeleton.set_bone_pose_rotation(bone, _poses[bone])
+	if upright:
+		hold_upright(skeleton)
+		return
 	carry_arm(skeleton)
 	# The skeleton puts the clip's poses back after each update, so this
 	# turns the clip's hand afresh every frame.
 	var pose := skeleton.get_bone_pose_rotation(_hand)
 	skeleton.set_bone_pose_rotation(_hand, pose * keep_beside(skeleton, pose))
+
+
+## Holds the weapon upright, like a walking staff (#70), over whatever the
+## clip does with the arm: the wrist goes [member upright_drop] below the
+## hold's height above the soles, ahead of and beside the shoulder as
+## [method fit] worked out, wherever the clip has the shoulder; the upper
+## arm and the elbow reach it (two-bone IK, the elbow bending back and
+## out as the hanging arm does), and the forearm and the hand turn to the
+## hold's rotations. So the fist keeps its height as the body bobs, and the
+## weapon's foot stays off the ground. A wrist out of reach is reached
+## for as far as the arm goes.
+func hold_upright(skeleton: Skeleton3D) -> void:
+	if _upper_arm < 0 or _forearm < 0:
+		return
+	var shoulder := skeleton.get_bone_global_pose(_upper_arm).origin
+	var elbow := skeleton.get_bone_global_pose(_forearm).origin
+	var wrist := skeleton.get_bone_global_pose(_hand).origin
+	var upper := shoulder.distance_to(elbow)
+	var fore := elbow.distance_to(wrist)
+	var target := Vector3(shoulder.x + _upright_wrist.x, _upright_wrist.y - upright_drop, shoulder.z + _upright_wrist.z)
+	var reach := target - shoulder
+	var line := reach.normalized()
+	var distance := clampf(reach.length(), absf(upper - fore) + 0.001, upper + fore - 0.001)
+	var along := (upper * upper - fore * fore + distance * distance) / (2.0 * distance)
+	var out := sqrt(maxf(upper * upper - along * along, 0.0))
+	var bend := _upright_pole - line * _upright_pole.dot(line)
+	if bend.length_squared() < 0.000001:
+		bend = Vector3.BACK.cross(line)
+	var new_elbow := shoulder + line * along + bend.normalized() * out
+	var new_wrist := shoulder + line * distance
+	_turn_bone(skeleton, _upper_arm, Quaternion((elbow - shoulder).normalized(), (new_elbow - shoulder).normalized()))
+	var swing := Quaternion(_upright_forearm_axis, (new_wrist - new_elbow).normalized())
+	_set_global_rotation(skeleton, _forearm, Basis(swing) * _upright_forearm)
+	_set_global_rotation(skeleton, _hand, _upright_hand)
+
+
+## Sets [param bone]'s pose rotation so that its rotation in the
+## skeleton's space is [param basis].
+static func _set_global_rotation(skeleton: Skeleton3D, bone: int, basis: Basis) -> void:
+	var parent := skeleton.get_bone_parent(bone)
+	var frame := skeleton.get_bone_global_pose(parent).basis.get_rotation_quaternion() if parent >= 0 else Quaternion.IDENTITY
+	skeleton.set_bone_pose_rotation(bone, (frame.inverse() * basis.get_rotation_quaternion()).normalized())
 
 
 ## The wrist's turn ([method wrist_turn]) for the hand's clip rotation
@@ -283,12 +406,21 @@ func wrist_turn(skeleton: Skeleton3D, pose: Quaternion) -> Quaternion:
 	if handle.length_squared() < 0.000001 or aim.length_squared() < 0.000001:
 		return Quaternion.IDENTITY
 	var bend := clampf(handle.signed_angle_to(aim, _palm) * _ulnar, -MAX_RADIAL, MAX_ULNAR)
-	# Less bend while the tip would reach the ground under the feet.
+	# Less bend while any part of the weapon would reach the ground under
+	# the feet.
 	var hand := skeleton.get_bone_global_pose(_hand)
-	var tip := handle_point + handle_axis * reach
-	while bend > -MAX_RADIAL and (hand * (Quaternion(_palm, bend * _ulnar) * tip)).y < GROUND_CLEARANCE:
+	var points := extent if not extent.is_empty() else PackedVector3Array([handle_point + handle_axis * reach])
+	while bend > -MAX_RADIAL and lowest(hand * Transform3D(Basis(Quaternion(_palm, bend * _ulnar))), points) < GROUND_CLEARANCE:
 		bend = maxf(bend - STEP, -MAX_RADIAL)
 	return Quaternion(_palm, bend * _ulnar)
+
+
+## The height of the lowest of [param points] placed by [param placed].
+static func lowest(placed: Transform3D, points: PackedVector3Array) -> float:
+	var low := INF
+	for point in points:
+		low = minf(low, (placed * point).y)
+	return low
 
 
 ## Closes one finger round the handle, in the plane through its knuckle

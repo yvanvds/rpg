@@ -1,0 +1,45 @@
+{
+	"id": "eve",
+	"name": "Eve",
+	"race": "human",
+	"age": 30,
+	"role": "weaver",
+	"faction": "",
+	"appearance": "Tall.",
+	"body": {
+		"race": "human",
+		"sliders": {
+			"height": 3,
+			"weight": 0.2
+		},
+		"skin_color": "#ffffff",
+		"eye_color": "#6b4a2b",
+		"equipment": {
+			"chest": "hood",
+			"head": "crown"
+		}
+	},
+	"personality": "EVE_PERSONALITY",
+	"speech_style": "Slow.",
+	"backstory": "Born here.",
+	"secrets": [
+		"EVE_SECRET"
+	],
+	"goals": [
+		"EVE_GOAL"
+	],
+	"knows": [
+		"The loom is old."
+	],
+	"relationships": {
+		"npcs": {},
+		"factions": {}
+	},
+	"schedule": {
+		"morning": "mill",
+		"afternoon": "mill",
+		"evening": "inn",
+		"night": "inn"
+	},
+	"inventory": []
+}

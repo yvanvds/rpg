@@ -41,7 +41,14 @@ The spec, a JSON object:
      "texture_size": 1024,        # optional, TEXTURE_SIZE by default
      "carry": {"down": 50}}       # weapons, optional: carried pointing
                                   # forwards, this far below the horizontal
-                                  # (degrees; GearPiece.carry_down)
+                                  # (degrees; GearPiece.carry_down); or
+                                  # {"upright": 10}: carried upright like a
+                                  # walking staff, its head leaning this far
+                                  # forwards (GearPiece.carry_upright)
+
+A weapon carried upright also gets "handle_length" in its sidecar: how far
+its handle (the thin run from the grip end) reaches, as the game slides the
+hand along it to the height of the bearer's hold.
 
 tools/blender/build_placeholder_gear.py models the placeholder pieces and
 fits them through fit() below. Every setting is in this file or the spec;
@@ -71,8 +78,9 @@ SLOTS = {"chest": "soft", "head": "rigid", "weapon": "weapon"}
 HIDES = ("hair", "ears", "face")
 FINISHES = ("cloth", "metal")
 CHANNELS = ("primary", "secondary", "trim")
-# What a weapon's "carry" may give (degrees; the game's GearPiece.carry_down).
-CARRY = ("down",)
+# What a weapon's "carry" may give, one of them (degrees; the game's
+# GearPiece.carry_down and carry_lean).
+CARRY = ("down", "upright")
 # The bones rigid pieces and weapons go on (MPFB's names; the game maps
 # them through the bone map).
 BONES = {"rigid": "head", "weapon": "hand_r"}
@@ -352,7 +360,8 @@ def normalise_weapon(piece):
     """Moves and turns [piece] to the weapon convention: the grip at the
     origin, the long axis along Blender's +Z (glTF's +Y) from the grip to
     the tip, the widest direction across it along Blender's -Y (glTF's +Z).
-    Returns the grip's distance from the grip end and the weapon's length."""
+    Returns the grip's distance from the grip end, the weapon's length and
+    the handle's length from the grip end."""
     mesh = piece.data
     points = surface_samples(mesh, WEAPON_SAMPLES)
     centre = points.mean(axis=0)
@@ -407,7 +416,7 @@ def normalise_weapon(piece):
     local = (points - grip) @ rotation.T
     piece.matrix_world = piece.matrix_world.Identity(4)
     body_build.set_coords(mesh, local)
-    return grip_from_end, length
+    return grip_from_end, length, stop * slice_length
 
 
 # --- Textures -----------------------------------------------------------------------
@@ -597,6 +606,8 @@ def check_spec(spec):
         for key, angle in spec["carry"].items():
             if key not in CARRY or not isinstance(angle, (int, float)) or abs(angle) > 90:
                 fail(f"\"carry\" may hold {', '.join(CARRY)}, each an angle from -90 to 90 (degrees)")
+        if len(spec["carry"]) != 1:
+            fail(f"\"carry\" holds one of {', '.join(CARRY)}")
 
 
 def write_sidecar(path, spec, extra):
@@ -633,10 +644,12 @@ def fit(piece, spec, armature, body, out_dir):
     piece.name = piece.data.name = piece_id
     extra = {}
     if kind == "weapon":
-        grip, length = normalise_weapon(piece)
+        grip, length, handle = normalise_weapon(piece)
         extra = {"bone": BONES[kind], "grip_from_end": round(grip, 4), "length": round(length, 4)}
         if "carry" in spec:
             extra["carry"] = {key: spec["carry"][key] for key in CARRY if key in spec["carry"]}
+            if "upright" in spec["carry"]:
+                extra["handle_length"] = round(handle, 4)
     elif kind == "rigid":
         extra = {"bone": BONES[kind]}
     if kind != "weapon":

@@ -5,7 +5,9 @@ extends Node3D
 ## Village (scenes/world/village.tscn), outside its areas, so the NPCs'
 ## bodies are not baked into the navigation mesh.
 ##
-## Each NPC carries the inventory its sheet lists (Npc.inventory).
+## Each NPC carries the inventory its sheet lists (Npc.inventory), and
+## wears the gear its sheet's "body" gives (Npc.equipment; NpcBody builds
+## its model from them).
 ##
 ## It also gives the NPC actions their world: [member world_hooks] answers
 ## walk_to against the village's places and moves the NPC's body, give_item
@@ -101,6 +103,7 @@ func spawn_all() -> void:
 		var npc: Npc = npc_scene.instantiate()
 		npc.setup(id, world.get_npc(id), village, village.get_node("%Player"), get_node_or_null("/root/GameClock"))
 		npc.inventory = Inventory.from_entries(world, world.get_npc(id).get("inventory", []))
+		npc.equipment = NpcBody.equipment(world.get_npc(id), world)
 		add_child(npc)
 		npc.global_position = spawn.global_position
 		npc.face(-spawn.global_basis.z)

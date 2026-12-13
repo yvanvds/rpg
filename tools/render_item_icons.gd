@@ -16,6 +16,14 @@ extends SceneTree
 ## the piece's own tint mask, unshaded: R, G and B where the primary,
 ## secondary and trim channels go. A weapon is laid on its side first.
 ##
+## Each icon is rendered in a Godot process of its own (this script, run
+## again with "-- --icon=<icon path>"). In one process, an icon's pixels
+## depend on what the run drew before it: the renderer's draw order for
+## surfaces at the same depth follows the shader and material IDs handed
+## out earlier, which shifts anti-aliased edges and z-fighting. A process
+## per icon makes each icon depend only on its own model, so a change in
+## data/items/ rewrites only the icons it touches.
+##
 ## It needs a real renderer, not --headless. From the repo root:
 ##
 ##     xvfb-run -a godot --path . -s tools/render_item_icons.gd
@@ -36,6 +44,8 @@ const LONG_RATIO := 2.5
 const VIEW_DIRECTION := Vector3(0.35, 0.8, 1.0)
 ## Room round the model, as a fraction of the icon.
 const MARGIN := 0.08
+## The user argument that makes a run render just one icon.
+const ICON_ARG := "--icon="
 
 
 func _init() -> void:
@@ -45,10 +55,39 @@ func _init() -> void:
 	for entry in world.base_types.values() + world.materials.values():
 		jobs[entry.icon] = {"mesh": entry.mesh, "gear": entry.get("gear", "")}
 	world.free()
-	_render_all.call_deferred(jobs)
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with(ICON_ARG):
+			var icon_path := arg.trim_prefix(ICON_ARG)
+			if not jobs.has(icon_path):
+				push_error("no base type or material has the icon %s" % icon_path)
+				quit(1)
+				return
+			_render.call_deferred(icon_path, jobs[icon_path])
+			return
+	_render_all(jobs.keys())
 
 
-func _render_all(jobs: Dictionary) -> void:
+## Renders each icon in [param icon_paths] in a process of its own, with the
+## arguments this run was started with, in path order.
+func _render_all(icon_paths: Array) -> void:
+	icon_paths.sort()
+	var failed := 0
+	for icon_path: String in icon_paths:
+		var output := []
+		var args := OS.get_cmdline_args() + PackedStringArray(["--", ICON_ARG + icon_path])
+		var code := OS.execute(OS.get_executable_path(), args, output, true)
+		for line: String in output:
+			for text in line.split("\n", false):
+				if text.begins_with("wrote ") or code != 0:
+					print(text)
+		if code != 0:
+			push_error("rendering %s failed (exit code %d)" % [icon_path, code])
+			failed += 1
+	quit(1 if failed > 0 else 0)
+
+
+## Renders one icon and its mask, then quits.
+func _render(icon_path: String, job: Dictionary) -> void:
 	var viewport := SubViewport.new()
 	viewport.size = Vector2i(ICON_SIZE, ICON_SIZE) * 2
 	viewport.transparent_bg = true
@@ -79,29 +118,28 @@ func _render_all(jobs: Dictionary) -> void:
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	viewport.add_child(camera)
 
-	for icon_path: String in jobs:
-		var gear: String = jobs[icon_path].gear
-		var piece := GearPiece.find(gear) if gear != "" else null
-		var model: Node3D = _gear_model(piece) if piece != null else load(jobs[icon_path].mesh).instantiate()
-		var size := _model_box(model).size
-		var long := size.x > LONG_RATIO * maxf(size.y, size.z)
-		model.rotation.y = deg_to_rad(LONG_MODEL_YAW_DEG if long else MODEL_YAW_DEG)
-		viewport.add_child(model)
-		_frame(camera, model)
-		if piece != null:
-			_set_gear_pass(model, piece, false)
-		else:
-			_set_pass(model, false)
-		var icon := await _grab(viewport)
-		if piece != null:
-			_set_gear_pass(model, piece, true)
-		else:
-			_set_pass(model, true)
-		var mask := await _grab(viewport)
-		model.free()
-		_save(icon, icon_path)
-		_save(_mask_from(mask, piece != null), WorldDataScript.icon_mask_path(icon_path))
-	quit()
+	var gear: String = job.gear
+	var piece := GearPiece.find(gear) if gear != "" else null
+	var model: Node3D = _gear_model(piece) if piece != null else load(job.mesh).instantiate()
+	var size := _model_box(model).size
+	var long := size.x > LONG_RATIO * maxf(size.y, size.z)
+	model.rotation.y = deg_to_rad(LONG_MODEL_YAW_DEG if long else MODEL_YAW_DEG)
+	viewport.add_child(model)
+	_frame(camera, model)
+	if piece != null:
+		_set_gear_pass(model, piece, false)
+	else:
+		_set_pass(model, false)
+	var icon := await _grab(viewport)
+	if piece != null:
+		_set_gear_pass(model, piece, true)
+	else:
+		_set_pass(model, true)
+	var mask := await _grab(viewport)
+	model.free()
+	var ok := _save(icon, icon_path)
+	ok = _save(_mask_from(mask, piece != null), WorldDataScript.icon_mask_path(icon_path)) and ok
+	quit(0 if ok else 1)
 
 
 ## [param piece]'s mesh in a holder; a weapon (long along +Y) laid along x.
@@ -209,10 +247,11 @@ func _mask_from(render: Image, channels := false) -> Image:
 	return mask
 
 
-func _save(image: Image, path: String) -> void:
+func _save(image: Image, path: String) -> bool:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path.get_base_dir()))
 	var err := image.save_png(path)
 	if err != OK:
 		push_error("could not write %s: %s" % [path, error_string(err)])
-	else:
-		print("wrote ", path)
+		return false
+	print("wrote ", path)
+	return true
