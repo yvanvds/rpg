@@ -1,0 +1,77 @@
+{
+	"_comment": "Style blocks and framing presets for the AI asset pipeline (docs/ASSET_PIPELINE.md). A batch entry names one of each; generate_images.py builds its prompt as the framing's template with the entry's prompt as {subject}, then the style block. Style blocks describe the look in our own words and never name a game, studio or artist: batch.py rejects any prompt that contains a forbidden term. view_yaw_deg is how far the framing turns the subject from facing the camera, which cleanup_generated.py undoes; fov_deg is the camera field of view images_to_3d.py tells Pixal3D, so it never has to estimate one.",
+	"style_blocks": {
+		"painterly_v1": {
+			"text": "Stylised hand-painted look for a 3D game asset: simplified chunky forms with a clear, readable silhouette and slightly exaggerated proportions, surfaces painted with broad visible brush strokes, soft colour gradients and painted-in highlights and shading, a warm, slightly saturated palette, matte finish, no photographic texture, no fine noise or pores."
+		}
+	},
+	"framing_presets": {
+		"prop_3q": {
+			"kinds": ["prop", "gear", "creature"],
+			"template": "A single {subject}, shown whole and centred, seen in a three-quarter view from slightly above.",
+			"lighting": "Even, flat, shadowless studio lighting on a plain light grey background, with nothing else in the image, no ground shadow, no text and no watermark. Shot with a long lens, so there is very little perspective distortion.",
+			"width": 1024,
+			"height": 1024,
+			"view_yaw_deg": 35,
+			"fov_deg": 20
+		},
+		"weapon_side": {
+			"kinds": ["weapon"],
+			"template": "A single {subject}, lying flat and shown whole in a straight side view, its length running horizontally across the image, centred.",
+			"lighting": "Even, flat, shadowless studio lighting on a plain light grey background, with nothing else in the image, no ground shadow, no text and no watermark. Shot with a long lens, so there is very little perspective distortion.",
+			"width": 1024,
+			"height": 1024,
+			"view_yaw_deg": 0,
+			"fov_deg": 20
+		},
+		"character_apose": {
+			"kinds": ["creature"],
+			"template": "A single {subject}, standing in an A-pose with the arms held straight and angled down away from the body, feet slightly apart, full body from head to feet, seen from the front.",
+			"lighting": "Even, flat, shadowless studio lighting on a plain light grey background, with nothing else in the image, no ground shadow, no text and no watermark. Shot with a long lens, so there is very little perspective distortion.",
+			"width": 1024,
+			"height": 1024,
+			"view_yaw_deg": 0,
+			"fov_deg": 20
+		},
+		"hair_on_mannequin_3q": {
+			"kinds": ["hair", "beard"],
+			"template": "A head-and-shoulders bust of a smooth, featureless, bald mannequin with a simple neutral face and simple ears, made of matte pale blue-grey material, wearing {subject}. The bust is turned in a three-quarter view, 35 degrees to the viewer's left, centred, the whole head and the hair fully in the frame. The hair is painted in neutral warm grey tones, light and dark, with no other colour, so it can be tinted later.",
+			"lighting": "Even, flat, shadowless studio lighting on a plain light grey background, with nothing else in the image, no ground shadow, no text and no watermark. Shot with a long lens, so there is very little perspective distortion.",
+			"width": 1024,
+			"height": 1024,
+			"view_yaw_deg": 35,
+			"fov_deg": 20
+		}
+	},
+	"forbidden_terms": [
+		"in the style of",
+		"style of",
+		"inspired by",
+		"trending on",
+		"artstation",
+		"unreal engine",
+		"octane render",
+		"guild wars",
+		"arenanet",
+		"warcraft",
+		"blizzard entertainment",
+		"hearthstone",
+		"overwatch",
+		"fortnite",
+		"league of legends",
+		"riot games",
+		"pixar",
+		"disney",
+		"dreamworks",
+		"ghibli",
+		"miyazaki",
+		"zelda",
+		"nintendo",
+		"final fantasy",
+		"square enix",
+		"rutkowski",
+		"artgerm",
+		"mucha",
+		"frazetta"
+	]
+}

@@ -11,3 +11,8 @@ __pycache__/
 
 # Logs and state of tools/run_llm_tests.sh, the weekly live-LLM test run.
 .llm-test-runs/
+
+# Raw outputs of the AI asset pipeline (images, raw models, contact sheets;
+# docs/ASSET_PIPELINE.md). Only the cleaned assets in assets/generated/ are
+# committed.
+asset_runs/
