@@ -308,6 +308,17 @@ const ROW_MIN_HEIGHT := 48
 const SELECTION_ALPHA := 0.3
 ## Scroll bar track and grabber thickness.
 const SCROLL_THICKNESS := 10
+## .bv-range: an 8 px pill track in a bordered well, filled with brass-500
+## up to the value, and a 20 px brass knob lit at 35 % 30 % (the close
+## knob's stops) with a hairline brass-900 edge and its shadow
+## (0 2px 3px rgba(0,0,0,.6)).
+const RANGE_TRACK := 8
+const RANGE_KNOB := 20
+const RANGE_KNOB_CENTER := Vector2(0.35, 0.3)
+## The knob's texture: the knob, centred across and RANGE_KNOB_TOP from the
+## top, with room for its shadow below.
+const RANGE_TEXTURE := Vector2i(24, 26)
+const RANGE_KNOB_TOP := 2
 
 
 # ---------------------------------------------------------------- Tokens
@@ -590,6 +601,7 @@ class _ThemeBuild:
 		_inputs()
 		_lists()
 		_scroll_bars()
+		_sliders()
 		_tooltips()
 		_separators()
 		_containers()
@@ -996,6 +1008,62 @@ class _ThemeBuild:
 				theme.set_stylebox(StringName(state), type, grabbers[state])
 			for icon in [&"increment", &"increment_highlight", &"increment_pressed", &"decrement", &"decrement_highlight", &"decrement_pressed"]:
 				theme.set_icon(icon, type, _empty_icon())
+
+	## The range slider (.bv-range) on HSlider.
+	func _sliders() -> void:
+		var track := well_style("range_track", true)
+		track.corner_radius = t.radius["radius-pill"]
+		_margins(track, 0, floori(RANGE_TRACK / 2.0))
+		var fill := _flat("range_fill", c("brass-500"))
+		fill.set_corner_radius_all(t.radius["radius-pill"])
+		fill.set_border_width_all(stroke("hair"))
+		fill.border_color = c("brass-700")
+		fill.anti_aliasing = true
+		theme.set_stylebox(&"slider", &"HSlider", track)
+		theme.set_stylebox(&"grabber_area", &"HSlider", fill)
+		theme.set_stylebox(&"grabber_area_highlight", &"HSlider", fill)
+		theme.set_stylebox(&"focus", &"HSlider", focus_ring())
+		theme.set_icon(&"grabber", &"HSlider", _range_knob("normal"))
+		theme.set_icon(&"grabber_highlight", &"HSlider", _range_knob("hover"))
+		theme.set_icon(&"grabber_disabled", &"HSlider", _range_knob("disabled"))
+		theme.set_constant(&"center_grabber", &"HSlider", 0)
+		# The knob sits above its shadow: move the texture down so the knob,
+		# not the texture, is centred on the track.
+		theme.set_constant(&"grabber_offset", &"HSlider", floori(RANGE_TEXTURE.y / 2.0) - RANGE_KNOB_TOP - floori(RANGE_KNOB / 2.0))
+
+	## The range knob in [param state] ("normal", "hover" or "disabled"): an
+	## SVG of the knob's radial face, edge and shadow, from the tokens.
+	func _range_knob(state: String) -> DPITexture:
+		var tone := func(col: Color) -> Color: return _state_color(col, state)
+		var r := RANGE_KNOB / 2.0
+		var centre := Vector2(RANGE_TEXTURE.x / 2.0, RANGE_KNOB_TOP + r)
+		# radial-gradient(circle at 35% 30%) reaches the box's farthest corner.
+		var light := centre - Vector2(r, r) + RANGE_KNOB_CENTER * RANGE_KNOB
+		var reach := light.distance_to(centre + Vector2(r, r))
+		var stops := ""
+		for stop in KNOB_STOPS:
+			stops += "<stop offset=\"%s\" stop-color=\"#%s\"/>" % [_svg_number(stop[1]), tone.call(c(stop[0])).to_html(false)]
+		var hair := stroke("hair")
+		var blur := KNOB_SHADOW_BLUR * 1.5
+		var shadow_r := r + blur
+		var svg := "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"%d\" height=\"%d\" viewBox=\"0 0 %d %d\">" \
+				% [RANGE_TEXTURE.x, RANGE_TEXTURE.y, RANGE_TEXTURE.x, RANGE_TEXTURE.y] \
+				+ "<defs><radialGradient id=\"shadow\" cx=\"%s\" cy=\"%s\" r=\"%s\" gradientUnits=\"userSpaceOnUse\">" \
+				% [_svg_number(centre.x), _svg_number(centre.y + KNOB_SHADOW_OFFSET), _svg_number(shadow_r)] \
+				+ "<stop offset=\"%s\" stop-color=\"#000000\" stop-opacity=\"%s\"/><stop offset=\"1\" stop-color=\"#000000\" stop-opacity=\"0\"/></radialGradient>" \
+				% [_svg_number((r - blur) / shadow_r), _svg_number(KNOB_SHADOW_ALPHA)] \
+				+ "<radialGradient id=\"face\" cx=\"%s\" cy=\"%s\" r=\"%s\" gradientUnits=\"userSpaceOnUse\">%s</radialGradient></defs>" \
+				% [_svg_number(light.x), _svg_number(light.y), _svg_number(reach), stops] \
+				+ "<circle cx=\"%s\" cy=\"%s\" r=\"%s\" fill=\"url(#shadow)\"/>" \
+				% [_svg_number(centre.x), _svg_number(centre.y + KNOB_SHADOW_OFFSET), _svg_number(shadow_r)] \
+				+ "<circle cx=\"%s\" cy=\"%s\" r=\"%s\" fill=\"url(#face)\" stroke=\"#%s\" stroke-width=\"%d\"/></svg>" \
+				% [_svg_number(centre.x), _svg_number(centre.y), _svg_number(r - hair / 2.0), tone.call(c("brass-900")).to_html(false), hair]
+		var tex := DPITexture.create_from_string(svg)
+		return _id(tex, "range_knob_" + state)
+
+	## [param v] for an SVG attribute, to a thousandth.
+	static func _svg_number(v: float) -> String:
+		return String.num(v, 3)
 
 	func _empty_icon() -> Texture2D:
 		if not _empty_tex:

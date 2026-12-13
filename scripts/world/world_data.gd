@@ -12,7 +12,8 @@ extends Node
 ## - `places/<village id>.json`: a village and its named places.
 ## - `npcs/<id>.json`: one NPC sheet each.
 ## - `items/base_types.json`: the base item types (each with its stock mesh,
-##   icon and default tint), the usage hints and the stat keys.
+##   icon and default tint, and for gear the slot it is worn in and its
+##   gear piece), the usage hints and the stat keys.
 ## - `items/materials.json`: the materials, and the properties they may have.
 ## - `items/items.json`: ready-made items (an NPC's goods), each of a base
 ##   type.
@@ -21,8 +22,9 @@ extends Node
 ## faction's id must also match its file name; materials and items share one
 ## id space), and that every reference resolves: an NPC's faction,
 ## relationships, schedule places, model and inventory items; a base type's
-## usage, stats, mesh and icon; a material's properties, mesh and icon; an
-## item's base type and stats.
+## usage, stats, mesh and icon, and a worn one's slot and gear piece; a
+## material's properties, mesh and icon; an item's base type, stats and
+## colours ("tint", or "tints" for gear).
 ## Every problem is one line in [member errors], prefixed with the file it is
 ## in. The autoload reports them with push_error at startup; tests call
 ## [method load_dir] on a fixture directory and check [member errors].
@@ -69,7 +71,7 @@ const NPC_FIELDS := {
 const BASE_TYPES_FILE_FIELDS := {"usages": "dict", "stats": "dict", "base_types": "list"}
 const BASE_TYPE_FIELDS := {
 	"id": "text", "name": "text", "description": "text", "usage": "text", "stats": "texts",
-	"mesh": "text", "icon": "text", "tint": "color",
+	"mesh": "text", "icon": "text", "tint": "color", "slot?": "text", "gear?": "text",
 }
 const MATERIALS_FILE_FIELDS := {"properties": "dict", "materials": "list"}
 const MATERIAL_FIELDS := {
@@ -78,8 +80,8 @@ const MATERIAL_FIELDS := {
 }
 const ITEMS_FILE_FIELDS := {"items": "list"}
 const ITEM_FIELDS := {
-	"id": "text", "name": "text", "base_type": "text", "tier": "tier", "tint": "color",
-	"stats": "dict", "description": "text",
+	"id": "text", "name": "text", "base_type": "text", "tier": "tier", "tint?": "color",
+	"tints?": "dict", "stats": "dict", "description": "text",
 }
 
 ## The directory the data was loaded from.
@@ -253,6 +255,7 @@ func _load_items() -> void:
 				if not stats.has(key):
 					errors.append("%s: unknown stat \"%s\"" % [where, key])
 			_check_visuals(where, entry)
+			_check_gear(where, entry)
 			base_types[entry.id] = entry
 
 	data = _read_json(MATERIALS_FILE)
@@ -283,6 +286,7 @@ func _load_items() -> void:
 							% [where, entry.base_type, key, ", ".join(base_type.stats)])
 				if not (entry.stats[key] is int or entry.stats[key] is float):
 					errors.append("%s: stat \"%s\" must be a number" % [where, key])
+			_check_item_tints(where, entry, base_type)
 			items[entry.id] = entry
 
 
@@ -307,6 +311,43 @@ func _check_visuals(where: String, entry: Dictionary) -> void:
 	var mask := icon_mask_path(entry.icon)
 	if ResourceLoader.exists(entry.icon) and not ResourceLoader.exists(mask):
 		errors.append("%s: icon has no tint mask \"%s\"" % [where, mask])
+
+
+## Checks a base type's "slot" and "gear": both or neither, a known slot,
+## and a gear piece in assets/gear/ (GearPiece) for that slot.
+func _check_gear(where: String, entry: Dictionary) -> void:
+	if not entry.has("slot") and not entry.has("gear"):
+		return
+	if not entry.has("slot") or not entry.has("gear"):
+		errors.append("%s: a worn base type needs both \"slot\" and \"gear\"" % where)
+		return
+	if not entry.slot in GearPiece.SLOTS:
+		errors.append("%s: unknown slot \"%s\" (expected one of %s)" % [where, entry.slot, ", ".join(GearPiece.SLOTS)])
+		return
+	if not entry.gear in GearPiece.ids():
+		errors.append("%s: unknown gear piece \"%s\" (no %s%s.json)" % [where, entry.gear, GearPiece.GEAR_DIR, entry.gear])
+		return
+	var piece := GearPiece.find(entry.gear)
+	if piece != null and piece.slot != entry.slot:
+		errors.append("%s: gear piece \"%s\" is worn on the %s, not the %s"
+				% [where, entry.gear, piece.slot, entry.slot])
+
+
+## Checks a ready-made item's colours: a "tint", or "tints" (primary,
+## secondary, trim) for an item of a worn base type.
+func _check_item_tints(where: String, entry: Dictionary, base_type: Dictionary) -> void:
+	if entry.has("tint") == entry.has("tints"):
+		errors.append("%s: give either \"tint\" or \"tints\"" % where)
+	if not entry.has("tints"):
+		return
+	var problem := Item.tints_problem(entry.tints)
+	if problem != "":
+		errors.append("%s: \"tints\" %s" % [where, problem])
+	elif not entry.tints.has("primary"):
+		errors.append("%s: \"tints\" needs a \"primary\" colour" % where)
+	if not base_type.is_empty() and not base_type.has("slot"):
+		errors.append("%s: \"tints\" is only for gear, and base type \"%s\" is not worn"
+				% [where, entry.base_type])
 
 
 func _load_places(file: String, village: Dictionary) -> void:

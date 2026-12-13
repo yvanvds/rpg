@@ -26,6 +26,42 @@
 			"tint": "#ffffff",
 			"stats": {"luck": 2, "damage": "lots"},
 			"description": "Bad stats."
+		},
+		{
+			"id": "dyed_pick",
+			"name": "Dyed pick",
+			"base_type": "tool",
+			"tier": 1,
+			"tints": {"primary": "#ffffff"},
+			"stats": {},
+			"description": "Colours for something that is not worn."
+		},
+		{
+			"id": "visor",
+			"name": "Visor",
+			"base_type": "hat",
+			"tier": 1,
+			"tint": "#ffffff",
+			"tints": {"primary": "#000000", "glow": "#ff0000"},
+			"stats": {},
+			"description": "Both a tint and tints, and an unknown channel."
+		},
+		{
+			"id": "hood",
+			"name": "Hood",
+			"base_type": "hat",
+			"tier": 1,
+			"tints": {"secondary": "#000000"},
+			"stats": {},
+			"description": "No primary colour."
+		},
+		{
+			"id": "plain",
+			"name": "Plain",
+			"base_type": "tool",
+			"tier": 1,
+			"stats": {},
+			"description": "No colour at all."
 		}
 	]
 }

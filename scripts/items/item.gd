@@ -18,6 +18,9 @@ extends RefCounted
 const KIND_MATERIAL := "material"
 const KIND_ITEM := "item"
 const KINDS: Array[String] = [KIND_MATERIAL, KIND_ITEM]
+## A gear item's tint channels (GearPiece.CHANNELS): the primary is
+## [member tint]; the others are [member tints].
+const CHANNELS: Array[String] = ["primary", "secondary", "trim"]
 
 ## What it is, e.g. "glowcap" or "healing_salve"; the stacking key.
 var id := ""
@@ -29,8 +32,13 @@ var display_name := ""
 var base_type := ""
 ## 1 to WorldData.MAX_TIER.
 var tier := 1
-## The colour its model and icon are tinted with.
+## The colour its model and icon are tinted with; for gear, the primary
+## channel.
 var tint := Color.WHITE
+## A gear item's other tint channels: "secondary" and "trim" -> Color. A
+## channel left out takes the gear piece's own colour. Empty for an item
+## with a single tint. [method gear_tints] gives all of them.
+var tints := {}
 ## Stat key -> number (a float, as JSON gives it); only an item's base
 ## type's stats (none for materials).
 var stats := {}
@@ -53,7 +61,7 @@ static func from_data(world: Object, item_id: String) -> Item:
 	item.display_name = str(data.name)
 	item.base_type = str(data.get("base_type", ""))
 	item.tier = int(data.tier)
-	item.tint = Color.html(str(data.tint))
+	item.read_tints(data)
 	for key in data.get("stats", {}):
 		item.stats[str(key)] = float(data.stats[key])
 	for property in data.get("properties", []):
@@ -77,6 +85,12 @@ func to_dict() -> Dictionary:
 	else:
 		data.base_type = base_type
 		data.stats = stats.duplicate()
+	if not tints.is_empty():
+		var channels := {}
+		var colours := gear_tints()
+		for channel: String in colours:
+			channels[channel] = "#" + (colours[channel] as Color).to_html(false)
+		data.tints = channels
 	return data
 
 
@@ -92,7 +106,7 @@ static func from_dict(data: Variant) -> Item:
 	item.kind = data.kind
 	item.display_name = data.name
 	item.tier = int(data.tier)
-	item.tint = Color.html(data.tint)
+	item.read_tints(data)
 	item.description = str(data.get("description", ""))
 	item.base_type = str(data.get("base_type", ""))
 	var saved_stats: Variant = data.get("stats", {})
@@ -119,9 +133,55 @@ static func dict_problem(data: Variant) -> String:
 	if not (data.get("tier") is int or data.get("tier") is float):
 		return "no \"tier\""
 	if not data.get("tint") is String or not Color.html_is_valid(data.tint):
-		return "no \"tint\""
+		if tints_problem(data.get("tints")) != "" or not data.tints.has("primary"):
+			return "no \"tint\""
 	if data.kind == KIND_ITEM and (not data.get("base_type") is String or data.base_type == ""):
 		return "an item needs a \"base_type\""
+	return ""
+
+
+## The colours of a gear item, by channel: "primary" ([member tint]) and
+## the [member tints] it has.
+func gear_tints() -> Dictionary:
+	var result := {"primary": tint}
+	for channel in CHANNELS:
+		if tints.has(channel) and channel != "primary":
+			result[channel] = tints[channel]
+	return result
+
+
+## Sets the tints from [param data] (a data file's item or a saved item):
+## its "tints" object ({"primary", "secondary", "trim"}, each "#rrggbb")
+## where it has one, else its single "tint", which becomes the primary.
+## A channel that is not a colour is left out.
+func read_tints(data: Dictionary) -> void:
+	tints = {}
+	var single: Variant = data.get("tint")
+	if single is String and Color.html_is_valid(single):
+		tint = Color.html(single)
+	var channels: Variant = data.get("tints")
+	if not channels is Dictionary:
+		return
+	for channel: Variant in channels:
+		var colour: Variant = channels[channel]
+		if not channel in CHANNELS or not colour is String or not Color.html_is_valid(colour):
+			continue
+		if channel == "primary":
+			tint = Color.html(colour)
+		else:
+			tints[channel] = Color.html(colour)
+
+
+## Why [param channels] is not a "tints" object (channel -> "#rrggbb"), or
+## "".
+static func tints_problem(channels: Variant) -> String:
+	if not channels is Dictionary:
+		return "must be an object of %s colours" % ", ".join(CHANNELS)
+	for channel: Variant in channels:
+		if not channel in CHANNELS:
+			return "has unknown channel %s (expected %s)" % [JSON.stringify(channel), ", ".join(CHANNELS)]
+		if not channels[channel] is String or not Color.html_is_valid(channels[channel]):
+			return "\"%s\" must be a colour such as \"#a8603e\"" % channel
 	return ""
 
 

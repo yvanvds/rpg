@@ -1,0 +1,253 @@
+class_name GearPiece
+extends RefCounted
+## One gear piece's model and metadata (docs/DESIGN.md, "Gear"), from
+## assets/gear/: the sidecar <id>.json that tools/blender/fit_gear.py
+## writes next to the piece's <id>.glb, albedo and tint mask.
+##
+## [codeblock]
+## var piece := GearPiece.find("leather_jerkin")
+## CharacterGear.wear(model, piece)
+## [/codeblock]
+##
+## A piece is one of three kinds, by its slot: [b]soft[/b] (chest), skinned
+## to the base body's rig and carrying the body's blend shapes; [b]rigid[/b]
+## (head), in the neutral head's space, put on the head bone; and
+## [b]weapon[/b], with its grip at the origin and its long axis along +Y
+## from the grip to the tip (the widest direction across it along ±Z). The
+## pieces are loaded once and shared.
+
+const GEAR_DIR := "res://assets/gear/"
+const SLOTS: Array[String] = ["chest", "head", "weapon"]
+const KINDS := {"chest": "soft", "head": "rigid", "weapon": "weapon"}
+## What a head piece may hide besides body zones.
+const HIDES: Array[String] = ["hair", "ears", "face"]
+const CHANNELS: Array[String] = ["primary", "secondary", "trim"]
+## The game material each finish starts from; the piece's albedo and tint
+## mask go into a copy of it.
+const FINISHES := {
+	"cloth": "res://assets/gear/gear_cloth.tres",
+	"metal": "res://assets/gear/gear_metal.tres",
+}
+## The body zones' names, in the order of their index, written by
+## tools/blender/build_base_body.py.
+const ZONES_PATH := "res://assets/characters/base_body/zones.json"
+## A weapon's carry when its sidecar gives none (degrees below the
+## horizontal).
+const DEFAULT_CARRY_DOWN := 50.0
+## The bone each kind goes on, as the build scripts name it (MPFB's rig);
+## [member bone] is the skeleton's name for it.
+const BONE_MAP_PATH := "res://assets/characters/bone_maps/mpfb_game_engine.tres"
+
+static var _pieces := {}
+static var _zones := PackedStringArray()
+
+var id := ""
+var name := ""
+## "chest", "head" or "weapon".
+var slot := ""
+## "soft", "rigid" or "weapon" (from the slot).
+var kind := ""
+## The body zones the piece hides (zone_names()).
+var zones := PackedStringArray()
+## For a head piece: which of hair, ears and face it hides.
+var hides := PackedStringArray()
+## "cloth" or "metal": the game material it starts from.
+var finish := "cloth"
+## The default tints: channel ("primary", "secondary", "trim") -> Color.
+var tints := {}
+## The skeleton bone a rigid piece or a weapon goes on ("" for a soft
+## piece).
+var bone := &""
+## A weapon's grip: how far it lies from the weapon's grip end, and the
+## weapon's length (metres).
+var grip_from_end := 0.0
+var length := 0.0
+## How a weapon is carried when the hand is not fighting with it: pointing
+## forwards, this far below the horizontal (degrees; the sidecar's
+## "carry": {"down": ...}, or DEFAULT_CARRY_DOWN; see
+## CharacterGear.carry_direction).
+var carry_down := 0.0
+## The shared mesh, with the piece's material ([method get_mesh]).
+var _mesh: Mesh
+var _skin: Skin
+var _handle_radius := -1.0
+var _path := ""
+
+
+## The piece [param piece_id] from assets/gear/, or null (with an error)
+## when it is missing or its sidecar is not valid. Loaded once.
+static func find(piece_id: String) -> GearPiece:
+	if _pieces.has(piece_id):
+		return _pieces[piece_id]
+	var path := GEAR_DIR + piece_id + ".json"
+	if not FileAccess.file_exists(path):
+		push_error("GearPiece: no gear piece \"%s\" (%s)" % [piece_id, path])
+		return null
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	var piece := from_dict(data, GEAR_DIR)
+	if piece == null:
+		push_error("GearPiece: %s is not a valid gear piece: %s" % [path, dict_problem(data)])
+		return null
+	_pieces[piece_id] = piece
+	return piece
+
+
+## Every piece in assets/gear/, by id, sorted.
+static func ids() -> PackedStringArray:
+	var found := PackedStringArray()
+	for file in DirAccess.get_files_at(GEAR_DIR):
+		if file.ends_with(".json"):
+			found.append(file.get_basename())
+	found.sort()
+	return found
+
+
+## The body zones' names, in the order of their index (the bit each has in
+## the shader's hidden_zones).
+static func zone_names() -> PackedStringArray:
+	if _zones.is_empty():
+		var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(ZONES_PATH))
+		if data is Dictionary and data.get("zones") is Array:
+			_zones = PackedStringArray(data.zones)
+		else:
+			push_error("GearPiece: cannot read %s" % ZONES_PATH)
+	return _zones
+
+
+## The piece [param data] (a sidecar) describes, with its files in
+## [param dir], or null when it is not valid ([method dict_problem]).
+static func from_dict(data: Variant, dir := GEAR_DIR) -> GearPiece:
+	if dict_problem(data) != "":
+		return null
+	var piece := GearPiece.new()
+	piece.id = data.id
+	piece.name = data.name
+	piece.slot = data.slot
+	piece.kind = KINDS[piece.slot]
+	piece.zones = PackedStringArray(data.get("zones", []))
+	piece.hides = PackedStringArray(data.get("hides", []))
+	piece.finish = data.get("finish", "cloth")
+	for channel in CHANNELS:
+		piece.tints[channel] = Color.html(data.get("tints", {}).get(channel, "#ffffff"))
+	if data.has("bone"):
+		var bone_map: BoneMap = load(BONE_MAP_PATH)
+		var mapped := bone_map.find_profile_bone_name(data.bone)
+		piece.bone = mapped if mapped != &"" else StringName(data.bone)
+	piece.grip_from_end = float(data.get("grip_from_end", 0.0))
+	piece.length = float(data.get("length", 0.0))
+	if piece.kind == "weapon":
+		piece.carry_down = float(data.get("carry", {}).get("down", DEFAULT_CARRY_DOWN))
+	piece._path = dir
+	return piece
+
+
+## Why [param data] is not a valid sidecar, or "".
+static func dict_problem(data: Variant) -> String:
+	if not data is Dictionary:
+		return "not an object"
+	for field in ["id", "name", "slot", "mesh", "albedo", "mask"]:
+		if not data.get(field) is String or data[field] == "":
+			return "\"%s\" must be a non-empty string" % field
+	if not data.slot in SLOTS:
+		return "unknown slot \"%s\" (expected one of %s)" % [data.slot, ", ".join(SLOTS)]
+	var zone_list := zone_names()
+	for zone: Variant in data.get("zones", []):
+		if not zone in zone_list:
+			return "unknown body zone %s (expected one of %s)" % [JSON.stringify(zone), ", ".join(zone_list)]
+	for hidden: Variant in data.get("hides", []):
+		if not hidden in HIDES:
+			return "\"hides\" may hold %s, not %s" % [", ".join(HIDES), JSON.stringify(hidden)]
+	if not data.get("finish", "cloth") in FINISHES:
+		return "unknown finish %s" % JSON.stringify(data.get("finish"))
+	var tint_data: Variant = data.get("tints", {})
+	if not tint_data is Dictionary:
+		return "\"tints\" must be an object"
+	for channel: Variant in tint_data:
+		if not channel in CHANNELS or not tint_data[channel] is String or not Color.html_is_valid(tint_data[channel]):
+			return "tint %s must be one of %s, as a colour such as \"#a8603e\"" % [JSON.stringify(channel),
+					", ".join(CHANNELS)]
+	if KINDS[data.slot] != "soft" and not data.get("bone") is String:
+		return "a %s piece needs the \"bone\" it goes on" % data.slot
+	if data.has("carry"):
+		if data.slot != "weapon" or not data.carry is Dictionary:
+			return "only a weapon has a \"carry\", an object"
+		for key: Variant in data.carry:
+			var angle: Variant = data.carry[key]
+			if key != "down" or not (angle is float or angle is int) or absf(angle) > 90.0:
+				return "\"carry\" may hold only \"down\", an angle from -90 to 90 (degrees)"
+	return ""
+
+
+## The tints [param colors] gives, by channel, with the piece's own
+## defaults for any it leaves out: an Array of up to three Colors (primary,
+## secondary, trim) or a Dictionary by channel name.
+func tints_from(colors: Variant) -> Dictionary:
+	var result := tints.duplicate()
+	if colors is Array:
+		for i in mini(colors.size(), CHANNELS.size()):
+			result[CHANNELS[i]] = colors[i]
+	elif colors is Dictionary:
+		for channel: String in colors:
+			if channel in CHANNELS:
+				result[channel] = colors[channel]
+	return result
+
+
+## The piece's mesh with its material: a copy of the finish's material
+## with the piece's albedo and tint mask. Shared by every character that
+## wears it; null (with an error) if the model cannot be loaded.
+func get_mesh() -> Mesh:
+	if _mesh == null:
+		_load_model()
+	return _mesh
+
+
+## A weapon's handle radius (metres): how far its surface reaches from the
+## long axis where it crosses the grip (the plane y = 0). Measured once.
+func handle_radius() -> float:
+	if _handle_radius < 0.0:
+		_handle_radius = 0.0
+		var mesh := get_mesh()
+		if mesh != null:
+			var arrays := mesh.surface_get_arrays(0)
+			var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+			for i in range(0, indices.size(), 3):
+				for k in 3:
+					var a := vertices[indices[i + k]]
+					var b := vertices[indices[i + (k + 1) % 3]]
+					if (a.y < 0.0) != (b.y < 0.0):
+						var cut := a.lerp(b, a.y / (a.y - b.y))
+						_handle_radius = maxf(_handle_radius, Vector2(cut.x, cut.z).length())
+	return _handle_radius
+
+
+## A soft piece's skin, as its file has it (its bind names follow the base
+## body's); null for the other kinds.
+func get_skin() -> Skin:
+	if _mesh == null:
+		_load_model()
+	return _skin
+
+
+func _load_model() -> void:
+	var scene: PackedScene = load(_path + id + ".glb")
+	if scene == null:
+		push_error("GearPiece: cannot load %s%s.glb" % [_path, id])
+		return
+	var root := scene.instantiate()
+	var found := root.find_children("*", "MeshInstance3D", true, false)
+	if found.is_empty():
+		push_error("GearPiece: %s%s.glb has no mesh" % [_path, id])
+		root.free()
+		return
+	var source: MeshInstance3D = found[0]
+	_mesh = source.mesh.duplicate()
+	_skin = source.skin
+	root.free()
+	var material: ShaderMaterial = load(FINISHES[finish]).duplicate()
+	material.set_shader_parameter(&"albedo_texture", load(_path + id + "_albedo.png"))
+	material.set_shader_parameter(&"tint_mask", load(_path + id + "_mask.png"))
+	material.resource_name = id
+	for surface in _mesh.get_surface_count():
+		_mesh.surface_set_material(surface, material)

@@ -111,8 +111,8 @@ func set_item(item_name: String, type_text: String, item_rarity: StringName = It
 
 ## Fills the card for [param item]: its name in its rarity's colour, the
 ## type line (its base type's name, or "Material", and the rarity), its
-## stats with their signs, its tier and a material's properties as
-## details, and its description as flavour text. [param world] is the
+## stats with their signs, its tier and a material's properties (or how
+## gear is worn) as details, and its description as flavour text. [param world] is the
 ## WorldData autoload or a loaded world_data.gd.
 func set_game_item(item: Item, world: Object) -> void:
 	var type_text := "Material"
@@ -124,6 +124,9 @@ func set_game_item(item: Item, world: Object) -> void:
 	var details := "Tier %d" % item.tier
 	if item.kind == Item.KIND_MATERIAL and not item.properties.is_empty():
 		details += " · " + ", ".join(item.properties)
+	var slot := ItemVisuals.slot_of(item, world)
+	if Equipment.WORN_TEXT.has(slot):
+		details += " · " + Equipment.WORN_TEXT[slot]
 	set_item(item.display_name, type_text, ItemRarity.of(item), stats, item.description, "", "", details)
 
 

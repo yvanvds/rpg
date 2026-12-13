@@ -10,6 +10,11 @@
 // - Direct light falls off in a few soft bands instead of a smooth gradient,
 //   wraps a little past the terminator, and the terminator itself gets a warm
 //   tint, as if light scattered under the skin.
+// - Body zones: the build script stores each body vertex's zone in its
+//   vertex colour's alpha, as (index + 0.5) / 16 (assets/characters/
+//   base_body/zones.json); CharacterGear sets the zones a character's gear
+//   covers as a bit mask, per instance, and the surface is cut away there
+//   (painterly_hidden() is true). An alpha of 1 is no zone.
 // - A soft rim light on the lit side picks out the silhouette, and a small,
 //   hard-edged highlight reads as a painted catchlight.
 
@@ -38,10 +43,23 @@ uniform float rim_width : hint_range(0.0, 1.0) = 0.35;
 uniform float highlight_strength : hint_range(0.0, 2.0) = 0.0;
 uniform float highlight_size : hint_range(0.0, 1.0) = 0.12;
 
+// The body zones the character's gear covers: bit i hides zone i.
+instance uniform int hidden_zones = 0;
+const float ZONE_LEVELS = 16.0;
+
 varying float painted_ao;
+varying float zone_hidden;
 
 void vertex() {
 	painted_ao = COLOR.r;
+	int zone = int(floor(COLOR.a * ZONE_LEVELS));
+	zone_hidden = zone < int(ZONE_LEVELS) && ((hidden_zones >> zone) & 1) != 0 ? 1.0 : 0.0;
+}
+
+// Whether this fragment lies in a hidden body zone. Where a triangle spans a
+// hidden and a shown zone, the cut runs through its middle.
+bool painterly_hidden() {
+	return zone_hidden > 0.5;
 }
 
 float banded(float value) {

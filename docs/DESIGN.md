@@ -126,7 +126,10 @@ validates the reply. The prompt is built from an NPC id and the
 places (the ids `walk_to` targets), its faction, its own sheet, and its
 relationships to the other NPCs and factions, what it carries now (its
 [inventory](#items), as item ids with their names, the ids `give_item`
-takes), what it remembers of the player ([NPC memory](#npc-memory)), and
+takes), who the player appears to be (their race and build, and their
+name only once the NPC has learnt it; see
+[Player character](#player-character)), what it remembers of the player
+([NPC memory](#npc-memory)), and
 what it knows of the player's [quests](#quests) (its own offer or quest under
 way, with each objective's progress, and what other NPCs' quests send the
 player to it for), plus the recent conversation lines. The
@@ -155,7 +158,9 @@ quest, `complete_objective` only while a quest sends the player to talk with
 it, `offer_quest` only while the player is not on one of its quests), so an
 NPC with no quest business sees about 8,300 characters without memory. The
 alternative, squeezing quests into 12,000, would have meant cutting the
-memory caps or the sheets, which the NPCs' character depends on.
+memory caps or the sheets, which the NPCs' character depends on. The player's
+look and name (#55) add at most about 150 characters, which puts the busiest
+prompt at about 13,550.
 
 **Response schema** (passed to the provider as JSON Schema):
 
@@ -418,8 +423,14 @@ scripts; SQLite as an extra native dependency. Saves never go into the repo
   - `meta.json`: `save_version`, `created` and `saved` (UTC, ISO 8601) and
     `play_time_sec`;
   - `world.json`: one key per system: `clock` (`day`, `hour`), `player`
-    (position, facing, camera), `inventory` (the player's pack: its stacks,
-    each a whole item and a count), `recipes` (the player's
+    (position, facing, camera, and the name chosen in the
+    [character creator](#player-character)), `appearance` (the player's
+    look, `CharacterAppearance.to_dict`: race, slider values, skin, eye and
+    hair colours, hair id), `inventory` (the player's pack: its stacks,
+    each a whole item and a count), `equipment` (what the player wears:
+    each filled slot, `chest`, `head` or `weapon`, with its whole item,
+    colours included; a save without it loads with nothing worn),
+    `recipes` (the player's
     [recipe book](#crafting)), `pickups` (the gathered material pickups, by
     node path, and the day each was gathered), `npcs` (each NPC's position,
     facing, goal, the place a reached goal holds it at, and its inventory),
@@ -435,11 +446,14 @@ scripts; SQLite as an extra native dependency. Saves never go into the repo
   the game's systems: each one registers a section of `world.json`
   (`register_section(name, save, load)`) or a directory of the slot
   (`register_directory(name, save, load)`). The village registers the clock,
-  the player, the player's inventory, the recipe book, the pickups and the
-  quests, its
+  the player, the player's appearance, the player's inventory, the player's
+  equipment, the recipe book, the pickups and the quests, its
   `NpcSpawner` the NPCs and their memories. A system that
   registers after a save was loaded (the village is built after Continue)
-  gets its part at once.
+  gets its part at once. A new game starts from nothing, or from what the
+  character creator hands `new_game(start)`: the `player` section with the
+  name and the `appearance` section, which the village's player gets the
+  same way.
 - **Atomic**: a save is written whole into `<slot>.tmp/`, then swapped in:
   the old slot is renamed to `<slot>.old/`, the new one renamed into place,
   and the old one deleted. A crash before the swap leaves the previous save
@@ -455,8 +469,10 @@ scripts; SQLite as an extra native dependency. Saves never go into the repo
   folder (`user://test_saves/`).
 - **Main menu** (`scenes/ui/main_menu.tscn`, the main scene): the game's
   title in `title-xl` Cinzel (there's no logo yet) over a `BvMenu`:
-  Continue (only when there is a save; it loads it), New game (starts
-  afresh; the save on disk is overwritten by the next save) and Quit. Under
+  Continue (only when there is a save; it loads it), New game (opens the
+  [character creator](#player-character); its Confirm starts afresh, and
+  the save on disk is overwritten by the next save, while its Back leaves
+  the save alone) and Quit. Under
   it a line says when the save was made and how long the game has been
   played, or why Continue can't be chosen. Up and down (keyboard or
   gamepad) move the focus between the items that can be chosen, and the
@@ -475,13 +491,21 @@ game cannot draw.
 the [world data](#world-data)):
 
 - `base_types.json`: the **base item types**, a fixed list: blade, spear,
-  hammer, gauntlet, goggles, amulet, potion, gadget, tool, trinket and food.
+  hammer, gauntlet, goggles, amulet, potion, gadget, tool, trinket, food,
+  jerkin, breastplate, cap, helmet and great helm.
   Each has a `name`, a `description`, a `usage` hint (`main_hand`, `hands`,
-  `head`, `neck`, `pocket` or `consumable`, listed with their meanings under
-  `usages`), the `stats` keys its items may carry (from the file's `stats`
-  list: damage, reach, speed, defense, insight, warding, luck, efficiency,
-  healing, potency, nourishment), a stock `mesh`, an `icon` and a default
-  `tint`. Food was added to the issue's list for the tavern's stew and bread.
+  `head`, `body`, `neck`, `pocket` or `consumable`, listed with their
+  meanings under `usages`), the `stats` keys its items may carry (from the
+  file's `stats` list: damage, reach, speed, defense, insight, warding,
+  luck, efficiency, healing, potency, nourishment), a stock `mesh`, an
+  `icon` and a default `tint`. Food was added to the issue's list for the
+  tavern's stew and bread.
+  - A **worn** base type also has a `slot` (`chest`, `head` or `weapon`)
+    and a `gear` piece from `assets/gear/` ([Gear](#gear)) for that slot:
+    blade (the sword), hammer, jerkin (the leather jerkin), breastplate (the
+    iron breastplate), cap, helmet (the open helmet) and great helm (the
+    full helm). Its `mesh` is the piece's model, its icon is rendered from
+    the piece, and its `tint` is the piece's primary colour.
 - `materials.json`: 14 **materials** fitting the lore (oak branch, river reed,
   river clay, flint, dried herbs, copper pipe, iron ingot, brass cog, spider
   silk, glowcap, glowmoss, owl feather, ember shard, spirit amber), each with a
@@ -491,19 +515,33 @@ the [world data](#world-data)):
   a `mesh`, an `icon` and a `tint`. These are what the crafting
   [power budget](#crafting) weighs.
 - `items.json`: **ready-made items**, the NPCs' goods (healing salve, spirit
-  charm, horseshoe, glowcap stew, ale, bread): a base type, a name, a tier, a
-  tint, stats (only the base type's keys) and a description.
+  charm, horseshoe, glowcap stew, ale, bread) and ready-made gear (a leather
+  jerkin, an iron breastplate, a felt cap, an open helmet, a full helm, an
+  iron sword and a smith's hammer): a base type, a name, a tier, a tint,
+  stats (only the base type's keys) and a description. Gear gives
+  **`tints`** instead of `tint`: up to three colours, `primary`,
+  `secondary` and `trim` (the primary is required).
 
 Validation reports unknown usages, stats, properties and base types, tiers
 out of range, colours that are not `#rrggbb`, missing meshes, icons and icon
 masks, and ids used twice: materials and items share one id space, which is
-also what an NPC sheet's `inventory` names.
+also what an NPC sheet's `inventory` names. It also reports a worn base type
+with a `slot` but no `gear` (or the other way round), an unknown slot or
+gear piece, a piece for another slot, an item with both or neither of `tint`
+and `tints`, `tints` with an unknown channel or no primary, and `tints` on
+an item that is not worn.
 
 **Instances** (`Item`, `scripts/items/item.gd`): a material or an item of a
 base type: `id`, `kind` (`material` or `item`), name, base type, tier, tint,
-stats, properties and description. An instance holds all of it and is saved
-whole (`to_dict`/`from_dict`), so an item crafted at run time needs no entry
-in the data files. Items with the same id are the same kind of thing.
+stats, properties and description. A gear item also has `tints`, its
+secondary and trim colours; its `tint` is the primary (`gear_tints()` gives
+all three). An item with a single tint keeps working: the tint is its
+primary colour, and the gear piece's own colours fill the channels it leaves
+out. An instance holds all of it and is saved whole (`to_dict`/`from_dict`:
+a gear item's colours as `"tints": {"primary", "secondary", "trim"}` beside
+its `"tint"`; a channel that is not a colour is dropped on load), so an item
+crafted at run time needs no entry in the data files. Items with the same id
+are the same kind of thing.
 
 **Rarity** (`ItemRarity`, `scripts/items/item_rarity.gd`): items have a
 tier, and the UI shows a rarity (slot edges, item name colours, the
@@ -517,20 +555,48 @@ slots (`Player.inventory_slots`), an NPC's stores have no cap. Adding and
 removing are all or nothing, so a full pack never takes half a gift. The
 village saves the pack as the `inventory` section of `world.json`.
 
+**Equipment** (`Equipment`, `scripts/items/equipment.gd`; the player's
+`equipment`): three slots, chest, head and weapon, each holding one item of
+a worn base type. Equipping takes one of the item out of the pack and puts
+it in its base type's slot; unequipping puts it back. Both are all or
+nothing:
+
+- equipping into a filled slot swaps the two items, and is refused when the
+  pack has no room for the one taken off (taking the last of a stack frees
+  its slot, so a full pack can still swap);
+- unequipping into a full pack is refused;
+- a refusal comes back as the reason ("Your pack is full: make room to take
+  off the Leather jerkin."), which the player sees in a "Pack full" toast;
+- an item that is not gear cannot be equipped ("Bread cannot be worn.").
+
+`Player.equip` and `Player.unequip` do this, and the model **shows what is
+worn at once**: each slot's gear piece through `CharacterGear`, in the
+item's colours, hiding the body zones it covers, and the hair, ears and face
+as the piece says. A new look (`set_appearance`) keeps the gear on. The
+village saves the equipment as the `equipment` section of `world.json`.
+
 **Inventory screen** (`scenes/ui/inventory_screen.tscn`, `InventoryScreen`): a
 [`BvWindow`](#ui) titled "Inventory". I opens and closes it, and Esc and the
 close knob close it too; it does not open while something else has the
 player's controls (a conversation, the recipe book), so only one of the two
-is open at a time. A `BvGrid` of the pack's 24 `BvSlot`s, 6 by 4, empty ones
-included as the empty variant, each with the item's tinted icon, its count
-and its rarity's edge. A `BvTooltip`, on hover and at once on focus, gives
-the name in its rarity's colour, the type line (the base type, or
+is open at a time. On the left, under a "Worn" heading, the three worn
+slots (large `BvSlot`s named Chest, Head and Weapon under them); on the
+right, under "Pack", a `BvGrid` of the pack's 24 `BvSlot`s, 6 by 4, empty
+ones included as the empty variant, each with the item's tinted icon, its
+count and its rarity's edge. A `BvTooltip`, on hover and at once on focus,
+gives the name in its rarity's colour, the type line (the base type, or
 "Material", and the rarity in words), the stats with their signs, the tier
-and a material's properties in `body-sm`, and the description in quotes.
-The arrow keys and the d-pad move the selection (the focused slot, with the
-brass outline) through the grid, and the tooltip follows it. The footer
-counts the used slots ("17 / 24"). There are no item actions yet (no equip
-or drop). The player's controls are taken while it is open.
+and a material's properties (or, for gear, how it is worn: "Worn on the
+body", "Worn on the head", "Held in the hand") in `body-sm`, and the
+description in quotes. The arrow keys and the d-pad move the selection (the
+focused slot, with the brass outline) through the slots, and the tooltip
+follows it. The footer counts the used slots ("17 / 24") and has one
+action: **Equip** for a selected pack item that can be worn, **Unequip**
+for a selected worn slot that holds something, disabled otherwise.
+Double-clicking a slot does the same. There is no drop yet. The player's
+controls are taken while it is open.
+
+![The inventory: the jerkin, helmet and sword in the worn slots](images/equipment_inventory.jpg)
 
 **Gathering**: 20 `MaterialPickup`s (`scenes/items/material_pickup.tscn`, an
 [interactable](#camera-and-controls)) under each area's `Pickups` node, placed
@@ -555,10 +621,11 @@ pack, and moves the items (see [NPC turn protocol](#npc-turn-protocol)).
 **Visuals** (`ItemVisuals`, `scripts/items/item_visuals.gd`): a material is
 drawn with its own model and icon, an item with its base type's. The models
 are in `assets/mossbrook_items/` (CC0), generated by
-[`tools/generate_props.gd`](../tools/generate_props.gd), except the hammer
-and the tool, which are the Kenney Survival Kit's. Each generated model has
+[`tools/generate_props.gd`](../tools/generate_props.gd), except the tool,
+which is the Kenney Survival Kit's pickaxe, and the worn base types, which
+are their gear pieces (below). Each generated model has
 one surface in white with a material named `tint`, which the item's tint
-replaces at run time; a model without one (the Kenney ones) is multiplied by
+replaces at run time; a model without one (the Kenney one) is multiplied by
 the tint all over. The icons (`assets/mossbrook_items/icons/`, 128 px) are
 rendered from the models by
 [`tools/render_item_icons.gd`](../tools/render_item_icons.gd) in an offscreen
@@ -567,6 +634,13 @@ tools/render_item_icons.gd`), each with a tint mask (`<icon>_mask.png`, white
 where the tint goes); `scenes/items/item_icon.gdshader` multiplies the tint
 in. So a tinted crafted item shows its tint both in the world and in its
 icon, from one model and one icon per base type.
+
+A **gear** item is drawn as its gear piece, in its three colours. Its icon
+(`assets/gear/icons/<piece>.png`) is rendered by the same tool from the
+piece with its tints white, and its mask is the piece's own tint mask
+rendered unshaded: R, G and B where the primary, secondary and trim go. The
+icon shader then multiplies each channel by its own colour
+(`three_channels`); a one-channel icon is tinted as before.
 
 ![Glowcaps in the ring of standing stones](images/items_pickup.jpg)
 ![The inventory: crafted goggles with their tooltip](images/items_inventory.jpg)
@@ -613,7 +687,7 @@ base item types (with their usage and allowed stats) and the stats' meanings,
 and how to judge; the user message gives the chosen materials (tier,
 properties, count, description), the power budget and the intent. Prompt and
 message together stay under 9,000 characters with every material chosen
-(`Crafter.CHAR_BUDGET`; about 7,500 now). The reply schema:
+(`Crafter.CHAR_BUDGET`; about 8,700 now). The reply schema:
 
 ```json
 {
@@ -621,15 +695,19 @@ message together stay under 9,000 characters with every material chosen
   "flavour_text": "string",
   "item": {
     "base_type": "string", "name": "string", "description": "string",
-    "tint": "#rrggbb", "tier": "number (optional)",
+    "tint": "#rrggbb",
+    "tints": { "primary": "#rrggbb", "secondary": "#rrggbb", "trim": "#rrggbb" },
+    "tier": "number (optional)",
     "stats": { "<stat>": "number" },
     "consumed": [ { "material_id": "string", "count": "number" } ]
   }
 }
 ```
 
-`item` is left out on a failure. Measured on the smart tier (Sonnet): about
-4 s a judgement.
+`item` is left out on a failure, and `tints` when the item is not gear: the
+system prompt marks the worn base types "Gear." and asks for their three
+colours, following any the player names. Measured on the smart tier
+(Sonnet): about 4 s a judgement.
 
 **Power budget** (`CraftingRules`, `scripts/crafting/crafting_rules.gd`):
 each unit of a material is worth points by its tier, **4** for tier 1, **10**
@@ -657,6 +735,12 @@ engine enforces it.
 - The name is cut to 40 characters (blank: the base type's name), the
   description to 240, the flavour text to 400; a tint that is not `#rrggbb`
   becomes the base type's.
+- For gear (a worn base type), each of `tints`' channels that is missing or
+  not `#rrggbb` takes a consumed material's tint instead: the primary the
+  item's `tint` if that was good, else the first material's; the secondary
+  the second material's (or the first's); the trim the third's (or the
+  last's). A colour is never applied raw. `tints` on an item that is not
+  worn are dropped.
 - What the engine changed is logged to the debug console.
 
 **Failure rule**: on `success: false` the flavour text is shown and **the
@@ -666,8 +750,9 @@ also keeps them, and says to try again. A craft that would not fit in a full
 pack is undone, materials back in place.
 
 **What comes out**: a new `Item` of the base type, with the AI's name,
-description, tint and (clamped) stats, so it is drawn with the base type's
-model and icon in its own tint. Its id is `crafted_` and the name in snake
+description, tint (for gear, its three colours) and (clamped) stats, so it
+is drawn with the base type's model and icon in its own tint; gear can be
+[worn](#items) at once. Its id is `crafted_` and the name in snake
 case (`crafted_owlwatch_charm`); two different inventions with the same name
 get `_2`, `_3`…, so they never stack together. Items are saved whole, so a
 crafted item needs no entry in the data files.
@@ -700,6 +785,7 @@ crafted items as inputs to other crafts; more than one item from one craft.
 ![Crafting a charm at the Workbench: the AI's judgement, with the item's card](images/crafting_result.jpg)
 ![The recipe book, a recipe selected: its card and its materials](images/crafting_recipe_book.jpg)
 ![The crafted charm and spear in the pack, each in its own tint](images/crafting_inventory.jpg)
+![A jerkin crafted in the colours asked for: forge-red, laced in black, edged in gold](images/equipment_crafted.jpg)
 
 ## Quests
 
@@ -797,14 +883,34 @@ section of `world.json` (see [Save files](#save-files)).
   clockwork/automaton race as the steampunk entry point, are an
   [open question](#open-questions).
 - NPCs may react differently to the player's race. This emerges from the runtime
-  prompts; it is not scripted.
+  prompts; it is not scripted. The NPC's system prompt (#55) has a short
+  section, "The player, as you see them", built by
+  `NpcPromptBuilder.player_text` from the player's appearance and name:
+  - **Race**: "They are an elf." (the race's name from `races.json`).
+  - **Build**, only when it is unusual for the race: a height or weight slider
+    at least halfway from the race's preset to the end of the race's range
+    (`VISIBLE_TRAITS`, `VISIBLE_TRAIT_SHARE`) reads "unusually tall",
+    "short", "heavyset" or "slender" *for that race* ("They are a dwarf,
+    unusually tall for a dwarf.", though shorter than most humans). The face
+    sliders, colours and worn gear are not described yet.
+  - **Name**: given only once the NPC has learnt it, that is, when its
+    [memory](#npc-memory) holds the name as a whole word (in any case) in a
+    fact, the summary or a remembered line ("You have learnt their name:
+    Tamsin."); until then the prompt says "You do not know their name, unless
+    they tell you." A name told in the current conversation is in the user
+    message at once and in the system prompt from the next turn. The name is
+    cut at 32 characters, the creator's limit. A name that is also a common
+    word ("Hope") counts as learnt once the word is remembered: a slip
+    towards an NPC that knows the name, accepted for a simple rule.
+
+  No look (the plain base body) and no name leave the section out.
 
 Decided on 2026-12-12. The base body is built and is the player's model
 (#35, a look test the owner judges), its body and face sliders and the
-baked appearance are built (#36), and so are the races (#37) and the eye
-colour (#46); the creator
-and gear are still **planned**. The player is still the plain base body, and the NPCs are still
-KayKit characters (see [Art direction](#art-direction)).
+baked appearance are built (#36), and so are the races (#37), the eye
+colour (#46), the character creator (#38) and gear fitting (#39).
+The player is the base body baked to the look made in the creator, and the
+NPCs are still KayKit characters (see [Art direction](#art-direction)).
 
 - **One parametric base body** for every humanoid: an MPFB (MakeHuman's
   Blender add-on) human, whose core assets are CC0, in underwear, on **one
@@ -863,8 +969,29 @@ KayKit characters (see [Art direction](#art-direction)).
     than 5 cm behind the head joint) by more than 2 mm fails the build. So
     "face fullness" (MPFB's head-fat, which moves the back of the head) is
     left out, and the ear-size targets run at 0.7. **Head size is a bone
-    scale** (the `Head` bone, 0.85–1.2), so a helmet only has to follow that
-    one number.
+    scale** (the `Head` bone, 0.85–1.2). That is not the only thing that
+    changes the cranium, though: the height macro grows the whole head by
+    up to about 21% and shrinks it by up to 16%, and masculinity changes it
+    by about 4%. So the build script also fits each shape's change to the
+    cranium as a uniform scale about the head joint plus an offset, and
+    writes it to `blend_shapes.json` as the shape's `head` entry. A helmet
+    follows the bone scale and the sum of those fits (see [Gear](#gear)).
+  - **Body zones**: the build script tags every body and underwear vertex
+    with a zone in its vertex colour's alpha, as `(index + 0.5) / 16`. The
+    zones are head, face, ears, neck, torso, hips, shoulders, upper arms,
+    forearms, hands, thighs, shins and feet. The eyes, brows and lashes have
+    no zone (alpha 1). A vertex takes the zone of its strongest bone, with
+    some exceptions:
+    - The head's vertices split into ears (MPFB's ear group), face (in front
+      of the ears and below the brows' top + 2 cm) and head.
+    - The hips (root and pelvis) stay apart from the torso, so a chest piece
+      that stops at the hip hides only the torso.
+    - The upper arm's first 36% from the shoulder is "shoulders", so a short
+      sleeve hides it.
+
+    The zone names, in index order, are written to
+    `assets/characters/base_body/zones.json`. The painterly shader cuts
+    away the zones in its `hidden_zones` instance parameter (a bit mask).
   - **No guard rails**: any value within a slider's range is allowed, and
     nothing nudges it towards a "nice" one.
 - **`CharacterAppearance`**
@@ -873,9 +1000,16 @@ KayKit characters (see [Art direction](#art-direction)).
   the race's ranges), a skin colour (a multiplier on the skin texture, set per instance
   through the painterly shader's `instance_tint`), an eye colour (set per
   instance on the eyes, through the eye shader's `eye_color`, which colours
-  only the irises: #46) and a hair id (a placeholder until #43). Both
-  colours are per-instance shader parameters, so they cost no material of
-  their own and survive `bake`.
+  only the irises: #46), a hair id and a hair colour (#38; both placeholders
+  until #43: nothing shows the hair colour yet, and a save without it gets
+  the default). Both
+  shown colours are per-instance shader parameters, so they cost no material of
+  their own and survive `bake`. `set_color` keeps a colour at the 8 bits a
+  channel a save holds, so a saved look comes back exactly.
+  `randomize_sliders(rng, group)` and `reset_sliders(group)` (to the race's
+  preset) work on one slider group (a face group such as `face/nose`, or
+  `face` for all of them) or on every slider; `randomize_colors` and
+  `reset_colors` on the colours.
   `to_dict`/`from_dict` refuse an unknown race or slider, an out-of-range
   value or a malformed colour with a reason, as the game data does.
   `apply(model)` shapes a base-body instance live; `bake(model)` bakes it.
@@ -935,7 +1069,8 @@ KayKit characters (see [Art direction](#art-direction)).
     look as the new race allows: each slider moves to the nearest value in
     the new race's range, and the race-only sliders the new race does not
     have go back to their defaults. `CharacterAppearance.preset(race)`
-    starts from a race's preset; the creator (#38) decides when to offer it.
+    starts from a race's preset; the creator (#38) offers it on Reset,
+    and when a race is picked while the look is still the old race's preset.
     Within a race's range there are still no guard rails.
   - **The same clips for every race**, at the same movement speed. The walk
     and run play at the speed that matches the body's stride (#47; see
@@ -949,6 +1084,42 @@ KayKit characters (see [Art direction](#art-direction)).
   It has **no guard rails** against ugly results: making a good-looking
   character is part of the challenge. The look stays stylised through the
   materials, textures and base mesh, not by limiting the sliders.
+  `scenes/ui/character_creator.tscn` (`CharacterCreator`), between the main
+  menu and the village:
+  - **Preview**: the live, blend-shaped base body on a turntable in a
+    `SubViewport` of its own, with the shared world environment and a
+    `SunCycle` on a clock of its own. It fills the screen behind the
+    window, shifted so the character stands in the middle of the part the
+    window leaves free. Drag turns it; the wheel zooms from the full body
+    to a face close-up (framed from the posed head bone and the head size,
+    from a little below, as the idle pose tilts the head down). The view
+    bar under it picks the light (**Day**, the sun at 12:30, or
+    **Evening**, at 18:36) and jumps to **Body** or **Face**.
+  - **The window** ("Create Character", a `BvWindow`) has tabs: **Origin**
+    (the name, at most 32 characters, and the race: human, elf or dwarf),
+    **Body** and **Face** (one brass range slider per entry in
+    `sliders.json`, under its group's heading, the face in its
+    sub-groups; each group has Random and Reset), and **Colours** (skin,
+    eyes and hair, each a colour picker for any colour and a row of
+    swatches: the skin shades, eye colours and hair colours
+    `CharacterAppearance.random` picks from; Random and Reset). Under the
+    tabs, Randomise all and Reset all (every slider and the colours).
+    Only the sliders the race has show, each over the race's range, with
+    its value beside it.
+  - **Picking a race** keeps as much of the look as the new race allows
+    (`set_race`), except when the look is still the old race's preset:
+    then it becomes the new race's preset, so picking a race first shows
+    that race. The colours are kept either way.
+  - **Back** (or the close knob, or Esc) returns to the main menu and
+    creates nothing; the save on disk is left alone. **Confirm**, once
+    there is a name, starts a new game in a game session with the name and
+    the look (`SaveSystem.new_game(start)`) and opens the village. There
+    the player's `set_appearance` puts a fresh base body baked to the look
+    in place of the model, and the village saves it in the `appearance`
+    section; a load bakes it again.
+
+![The character creator: the human preset, a randomised elf on the Face tab, its face close-up with chosen colours, and the same elf in the village after Confirm](images/character_creator.jpg)
+
 - **Baked appearance**: outside the creator, the chosen appearance is baked
   into a fixed mesh, so a unique character costs no more to draw than a stock
   model (#36). `CharacterAppearance.bake(model)` replaces each part's mesh
@@ -961,6 +1132,15 @@ KayKit characters (see [Art direction](#art-direction)).
   walking base bodies take about 0.19 ms of GPU time a frame, 10 baked
   random characters about 0.23 ms, and 10 live blend-shaped ones about
   2.2 ms.
+- **Culling a live body** (#53): the renderer culls a skinned mesh by its
+  bones' bounds, which the mesh keeps for its unshaped vertices; blend shapes
+  do not move them. A shape that moves a whole part (height moves the eyes,
+  brows and lashes up to half a metre) leaves that part's bounds behind, so
+  in a close-up it was culled. `apply` therefore grows each live part's cull
+  box (`extra_cull_margin`) by `CharacterAppearance.cull_margin`: each
+  shape's furthest vertex move times its weight, summed, times the head
+  scale. A soft gear piece put on a live body gets the same. A baked part's
+  bounds fit its shaped vertices, so `bake` sets its margin back to 0.
 - **Animation** for the new rig: the Quaternius Universal Animation Library,
   retargeted at import (see [Art direction](#art-direction)). The player
   walks at 1.6 m/s, a brisk walk for the walk clip, and runs (sprints) at
@@ -988,14 +1168,18 @@ KayKit characters (see [Art direction](#art-direction)).
 
 ### Gear
 
-Decided on 2026-12-12; **planned** in #39 (fitting) and #40 (equipment
-slots). Today no item shows on the character.
+Decided on 2026-12-12. Fitting is **built** (#39): chest, head and weapon
+pieces that follow the body sliders, with placeholder pieces and a debug
+scene. **Equipment slots** that tie gear to items are built too (#40): a
+worn base type names its gear piece, and the player wears gear items in the
+chest, head and weapon slots, in the item's colours (see
+[Items](#items)).
 
 - Crafted gear **shows on the character**. The first slots are **chest, head
   and weapon**.
-- A gear piece is its base type's mesh plus **2–3 tint channels** (primary,
+- A gear piece is its base type's mesh plus **3 tint channels** (primary,
   secondary, trim), like dyes. This extends the single `tint` that
-  [items](#items) carry today.
+  [items](#items) carry: an item's tint is its primary.
 - Every soft gear piece carries the body sliders' shape keys, made in Blender
   with Surface Deform, so it fits any body the creator can make. The body and
   its gear are driven by the same slider weights.
@@ -1003,8 +1187,143 @@ slots). Today no item shows on the character.
   hides the hair, the ears or the face.
 - Chest pieces stop at the hip for now: no long coats or robes.
 - Weapons are rigid and attach to the hand bone at a normalised grip point.
+  The hand closes round a held weapon's handle, and when not fighting it
+  carries the weapon pointing down along the leg (#56).
 - Whether an NPC can `give_item` gear it is wearing, and whether gear given to
   an NPC is worn, is an [open question](#open-questions).
+
+**Fitting a piece.** [`tools/blender/fit_gear.py`](../tools/blender/fit_gear.py)
+takes a modelled piece (`--mesh`) and its spec (`--spec`: id, name, slot,
+zones, hides, finish and tints). It writes `assets/gear/<id>.glb`, a sidecar
+`<id>.json`, and `<id>_albedo.png` and `<id>_mask.png`. The slot decides the
+kind:
+
+- **Soft** (chest):
+  - Skin weights come from the base body through a Data Transfer, cleaned,
+    limited to 4 bones and normalised.
+  - The piece gets one shape key per body shape that moves it, race shapes
+    included, through Surface Deform on the shaped body. A shape that moves
+    the piece more than 1.5× as far as it moves the body (plus 5 mm) fails
+    the fit. So does a vertex more than 10 cm from the body.
+  - The piece's binds are the body's, in the body's order.
+- **Rigid** (head): left in the neutral head's space. The tool reports how
+  far each shape pushes the visible head out under the piece.
+- **Weapon**: the tool finds the long axis (from area-weighted samples of
+  the surface) and the grip end (the rounder end). The handle is the run
+  from that end that stays as thin as the narrowest slice. The weapon is
+  turned to the convention, and the sidecar gives `grip_from_end` and
+  `length`.
+  - **Convention**: grip at the origin; the long axis along +Y (glTF and
+    Godot axes), from the grip to the tip; the widest direction across the
+    weapon (a blade's edge) along ±Z.
+  - A weapon's spec may give its **carry**, `{"down": 50}`: carried, it
+    points forwards, that many degrees below the horizontal (50 when left
+    out). The sidecar keeps it. The sword's is 50; the shorter hammer's
+    is 55.
+
+The textures are baked in Cycles: the diffuse colour, ambient occlusion and
+a tint mask, flattened into soft painterly bands. The mask's R, G and B are
+the primary, secondary and trim channels.
+
+**Placeholder gear.**
+[`tools/blender/build_placeholder_gear.py`](../tools/blender/build_placeholder_gear.py)
+models seven CC0 pieces by script and fits each one:
+
+| Piece | Slot | Hides | How it is modelled |
+|---|---|---|---|
+| Leather jerkin | chest | torso, shoulders | Cut from the body's faces, with short sleeves; it stops at the hip. Lacing, hem and cuff bands. |
+| Iron breastplate | chest | torso | Sleeveless, with a belt and rims. |
+| Cap | head | hair | — |
+| Open helmet | head | hair, ears | Has a nasal. |
+| Full helm | head | hair, ears, face | Has a painted eye slit. |
+| Sword | weapon | — | Modelled from primitives. |
+| Hammer | weapon | — | Modelled from primitives. |
+
+- The chest pieces are shells cut from the body's own faces along planes.
+  They are smoothed, alternating with pushes outward, so they drape over
+  hollows instead of following them, and then thickened.
+- The head pieces are a sphere shrink-wrapped onto the head.
+- The painted bands (hems, cuffs, the lacing, the belt, rims, the eye slit
+  and the crest) are cut into the finished shell before they are painted.
+  Each band edge is cut along a plane, or for the breastplate's rims along a
+  set distance from the shell's edge, so the edge is a smooth line across
+  the faces rather than a staircase of whole faces.
+
+**At run time** (`scripts/characters/`):
+
+- `GearPiece` loads a piece from its sidecar, checks the sidecar, and
+  gives the mesh with a copy of its finish's material: `gear_cloth.tres` or
+  `gear_metal.tres`, on `scenes/characters/painterly_gear.gdshader`.
+- `CharacterGear` puts pieces on a base-body model, one per slot:
+  - **Soft**: a `MeshInstance3D` on the skeleton that uses the body's skin.
+    Its blend shapes take the weights `CharacterAppearance.apply` gives the
+    body. `bake` bakes it with the body, and a piece put on a baked model is
+    baked at once.
+  - **Rigid**: a `BoneAttachment3D` on the head. The piece is placed by the
+    unshaped body's head bind pose, then scaled and moved about the head
+    joint by the summed head fit of the applied weights. So it follows the
+    head joint, the head-size bone scale and the cranium changes.
+  - **Weapon**: a `BoneAttachment3D` on the right hand, with a `Grip` node
+    in the palm. The grip sits 85% of the way from the wrist to the middle
+    knuckle and 2.5 cm towards the palm. The weapon's +Y runs across the
+    palm from the little knuckle to the index knuckle, slanted 40° towards
+    the fingers, as a closed hand holds a handle; its +Z runs along the
+    hand.
+  - **Holding** (#56): wearing a weapon also puts a `WeaponHold` on the
+    skeleton, a `SkeletonModifier3D` layered over whatever clip plays:
+    - The fingers close round the handle, its radius measured from the
+      mesh where it crosses the grip. All three joints of a finger bend
+      together until a phalanx meets the handle; that joint and the ones
+      before it stop, and the rest close on. The thumb closes over the
+      other side. The fist is worked out from the hand's rests, so it fits
+      any hand.
+    - Every frame, the wrist bends the fist towards the little finger (up
+      to 40°) or the thumb (up to 20°), so the weapon points as near as it
+      can to its carry. Standing, it comes within 15° of the carry; while
+      walking, it stays below the horizontal as the arm swings. It bends
+      no further than keeps the tip 5 cm off the ground under the feet, so
+      a dwarf holds the sword higher. The wrist does not twist the hand:
+      that turns a sword's guard into the thigh.
+    - In the animation library's idle and walk, the hand hangs with its
+      back to the thigh, so the fist holds the weapon clear of the leg.
+  - `apply` refits the head piece, the grip and the fist for a new look.
+- Wearing a piece sets the zones it hides on the body and underwear. Hiding
+  the face also hides the eyes, brows and lashes. Hiding the hair hides any
+  mesh on the skeleton named `Hair*`. Taking the piece off shows them again.
+- The three tints are per-instance shader parameters (`tint_primary`,
+  `tint_secondary`, `tint_trim`), mixed in through the tint mask.
+
+**Debug scene.** `scenes/debug/gear_fitting.tscn` has a race picker, Random,
+Reset, Walk and one toggle per piece. Turning a piece on takes off the other
+piece in its slot.
+
+**Clipping.** The tests check that no body shows through a chest piece at
+the three race presets, standing and walking. The check (`GearClipping`,
+in `tests/`) skins the body and the piece on the CPU. A shown body vertex
+counts when the piece's outer surface lies under its skin. These cases are
+reported, not failed:
+
+- Where the arm meets a sleeve's cuff or an armhole as it moves (up to
+  about 2.5 cm deep, hidden by the arm).
+- Any clipping on extreme bodies: the owner judges those from the
+  screenshots.
+
+The weapons get a check of their own (`GearClipping.weapon_through`): every
+edge of the held weapon is cast against the body, in the pose the
+`WeaponHold` gives the hand; the hand's own faces are skipped, since the
+fist holds the handle. At the three race presets, through idle, walk and
+run, neither weapon passes through the body or reaches the ground.
+
+Known gaps:
+
+- On extreme bodies, the full helm shows the jaw below its rim.
+- Running, the arm swings the hand up in front of the body, past what a
+  wrist can turn back, so the weapon swings forwards and up with it.
+  It stays clear of the body. Pointing it down would take an arm pose for
+  carrying while running.
+
+![The three outfits, front and back, on the human, elf and dwarf presets (rows)](images/gear_presets.jpg)
+![The player in the village wearing a crafted jerkin, an open helmet and a sword](images/equipment_village.jpg)
 
 ## Camera and controls
 
@@ -1244,6 +1563,10 @@ fantasy" look for the UI, which the 3D world's move to
     becomes an inset shadow), disabled (desaturated and darker) and focus
     styles;
   - wells: `LineEdit`, `TextEdit` and the `Well` PanelContainer variation;
+  - range sliders (`HSlider`, #38, `.bv-range`): an 8 px pill track in a
+    bordered well, filled with `brass-500` up to the value, and a 20 px
+    brass knob lit at 35% 30% with its shadow, an SVG (`DPITexture`)
+    written from the tokens for its normal, hover and disabled states;
   - list rows: `ListRow`, a toggle Button (hover `surface-300`; selected = a
     brass diamond and a warm wash, never a coloured border) in a
     `ListColumn` VBox, plus `ItemList` and `PopupMenu`;
@@ -1578,6 +1901,12 @@ The first milestone is a vertical slice.
     (<https://static.makehumancommunity.org/assets/assetpacks.html>) lists
     each pack's licence. MPFB's own code is GPL-3.0-or-later; it is a tool and is not
     shipped with the game.
+  - **Gear**: `tools/blender/run.sh tools/blender/build_placeholder_gear.py`
+    rebuilds the placeholder pieces in `assets/gear/` (`--only ID` for one).
+    It runs `fit_gear.py` on each, which can also fit a piece modelled
+    elsewhere:
+    `tools/blender/run.sh tools/blender/fit_gear.py --mesh FILE --spec FILE.json`.
+    See [Gear](#gear).
 - **Tests**: [GUT](https://github.com/bitwes/Gut) 9.7.1 (MIT), vendored in
   `addons/gut/`.
 

@@ -146,7 +146,8 @@ func test_the_scan_covers_every_ui_script_and_scene() -> void:
 	var files := ui_files()
 	for path in ["res://scenes/ui/quest_log_screen.tscn", "res://scripts/ui/quest_log_screen.gd",
 			"res://scenes/ui/hud.tscn", "res://scripts/ui/npc_nameplate.gd", "res://scripts/ui/components/bv_parchment.gd",
-			"res://scenes/ui/components/bv_tabs.tscn", "res://scenes/debug/ui_showcase.tscn", "res://scenes/player/player.tscn"]:
+			"res://scenes/ui/components/bv_tabs.tscn", "res://scenes/debug/ui_showcase.tscn", "res://scenes/player/player.tscn",
+			"res://scenes/ui/character_creator.tscn", "res://scripts/ui/character_creator.gd"]:
 		assert_has(files, path)
 	for dir in ["res://scenes/ui/", "res://scripts/ui/", "res://scripts/ui/components/", "res://scenes/ui/components/"]:
 		for file in DirAccess.get_files_at(dir):

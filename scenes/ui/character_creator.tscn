@@ -1,0 +1,98 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/character_creator.gd" id="1_creator"]
+[ext_resource type="PackedScene" path="res://scenes/env/world_environment.tscn" id="2_env"]
+[ext_resource type="PackedScene" path="res://scenes/characters/base_body.tscn" id="3_body"]
+[ext_resource type="Script" path="res://scripts/world/sun_cycle.gd" id="4_sun_cycle"]
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_stand"]
+top_radius = 0.9
+bottom_radius = 0.95
+height = 0.06
+radial_segments = 48
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_ground"]
+size = Vector2(40, 40)
+
+[node name="CharacterCreator" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_creator")
+
+[node name="Preview" type="SubViewportContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+stretch = true
+
+[node name="Viewport" type="SubViewport" parent="Preview"]
+own_world_3d = true
+handle_input_locally = false
+msaa_3d = 2
+size = Vector2i(1920, 1080)
+render_target_update_mode = 4
+
+[node name="Stage" type="Node3D" parent="Preview/Viewport"]
+
+[node name="WorldEnvironment" parent="Preview/Viewport/Stage" instance=ExtResource("2_env")]
+
+[node name="Ground" type="MeshInstance3D" parent="Preview/Viewport/Stage"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.06, 0)
+mesh = SubResource("PlaneMesh_ground")
+
+[node name="Stand" type="MeshInstance3D" parent="Preview/Viewport/Stage"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.03, 0)
+mesh = SubResource("CylinderMesh_stand")
+
+[node name="Turntable" type="Node3D" parent="Preview/Viewport/Stage"]
+unique_name_in_owner = true
+
+[node name="BaseBody" parent="Preview/Viewport/Stage/Turntable" instance=ExtResource("3_body")]
+unique_name_in_owner = true
+
+[node name="Camera3D" type="Camera3D" parent="Preview/Viewport/Stage"]
+unique_name_in_owner = true
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 4)
+current = true
+fov = 30.0
+near = 0.05
+far = 200.0
+
+[node name="SunCycle" type="Node" parent="Preview/Viewport/Stage" node_paths=PackedStringArray("world_environment")]
+unique_name_in_owner = true
+script = ExtResource("4_sun_cycle")
+world_environment = NodePath("../WorldEnvironment")
+
+[node name="Ui" type="Control" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="ViewBar" type="HBoxContainer" parent="Ui"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -680.0
+offset_top = -80.0
+offset_right = -24.0
+offset_bottom = -32.0
+grow_horizontal = 2
+grow_vertical = 0
+alignment = 1

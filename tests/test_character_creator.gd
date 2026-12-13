@@ -1,0 +1,356 @@
+extends GutTest
+## The character creator (scenes/ui/character_creator.tscn; docs/DESIGN.md,
+## "Player character"): its window and tabs in the Brass & Vellum look, one
+## slider per definition, Randomise within the race's ranges, switching race
+## into the new ranges, Reset to the preset, the colours, the turntable and
+## zoom, and Confirm and Back. Saves go to a test-only folder; the village
+## side is in test_character_creator_village.gd.
+
+const SCENE := preload("res://scenes/ui/character_creator.tscn")
+const TEST_ROOT := "user://test_saves/character_creator"
+
+var _saves: Node
+var _saved_root := ""
+var _creator: CharacterCreator
+var _started := 0
+var _backed := 0
+
+
+func before_all() -> void:
+	_saves = get_tree().root.get_node("SaveSystem")
+	_saved_root = _saves.root_dir
+	_saves.root_dir = TEST_ROOT
+
+
+func after_all() -> void:
+	_saves.delete_slot()
+	_saves.end_session()
+	_saves.new_game()
+	_saves.root_dir = _saved_root
+
+
+func before_each() -> void:
+	_saves.delete_slot()
+	_saves.end_session()
+	_saves.new_game()
+	_started = 0
+	_backed = 0
+
+
+func after_each() -> void:
+	if is_instance_valid(_creator):
+		_creator.free()
+	_saves.end_session()
+
+
+func _open(seed_value := 1) -> CharacterCreator:
+	_creator = SCENE.instantiate()
+	_creator.game_starter = func() -> void: _started += 1
+	_creator.back_handler = func() -> void: _backed += 1
+	add_child(_creator)
+	_creator.rng.seed = seed_value
+	await wait_process_frames(1)
+	return _creator
+
+
+## Types [param text] into the focused control, as the keyboard would.
+func _type(text: String) -> void:
+	for i in text.length():
+		for pressed in [true, false]:
+			var event := InputEventKey.new()
+			event.unicode = text.unicode_at(i)
+			event.pressed = pressed
+			get_viewport().push_input(event)
+	await wait_process_frames(1)  # LineEdit tells text_changed deferred.
+
+
+func _model_shape(name: String) -> float:
+	var body: MeshInstance3D = _creator.model.find_child("Body", true, false)
+	return body.get_blend_shape_value(body.find_blend_shape_by_name(name))
+
+
+## Every slider of the current race is set and within the race's range;
+## Returns how many there are.
+func _assert_in_race_ranges(looks: CharacterAppearance, what: String) -> int:
+	var count := 0
+	for slider in looks.definitions.sliders:
+		var span := looks.races.slider_range(looks.race, slider.id)
+		var value := looks.get_value(slider.id)
+		assert_between(value, span[0], span[1], "%s: %s within %s's range" % [what, slider.id, looks.race])
+		if looks.races.applies(looks.race, slider.id):
+			count += 1
+	return count
+
+
+func test_the_window_tabs_and_controls_use_the_components_and_theme() -> void:
+	await _open()
+	assert_eq(_creator.window.title, CharacterCreator.TITLE)
+	assert_eq(_creator.window.theme_type_variation, UiTokens.TYPE_WINDOW_FRAME)
+	assert_eq(_creator.tabs.get_tabs().map(func(tab: Button) -> String: return tab.text),
+			["ORIGIN", "BODY", "FACE", "COLOURS"])
+	assert_eq(_creator.window.get_actions().map(func(b: Button) -> String: return b.text), ["BACK", "CONFIRM"])
+	assert_eq(_creator.window.get_actions()[1], _creator.confirm_button, "Confirm is the primary action, last")
+	assert_eq(_creator.race_buttons.keys(), ["human", "elf", "dwarf"])
+	for id: String in _creator.race_buttons:
+		assert_eq(_creator.race_buttons[id].theme_type_variation, UiTokens.TYPE_IRON_BUTTON)
+	assert_true(_creator.race_buttons.human.button_pressed, "human is picked to start")
+	assert_eq(_creator.appearance.to_dict(), CharacterAppearance.preset("human").to_dict(), "it starts at the preset")
+	assert_eq(_creator.slider_controls.size(), CharacterSliders.get_default().sliders.size(),
+			"one slider for every entry in sliders.json")
+	assert_eq(_creator.color_pickers.keys(), ["skin", "eye", "hair"])
+	assert_eq(_creator.light_buttons.keys(), ["Day", "Evening"])
+	var slider: HSlider = _creator.slider_controls.height
+	assert_not_null(slider.get_theme_icon(&"grabber"), "the brass knob")
+	assert_true(slider.get_theme_stylebox(&"slider") is BvStyleBox, "the track is a well")
+	assert_eq(_creator.get_viewport().gui_get_focus_owner(), _creator.name_edit, "the name takes the focus")
+
+
+func test_the_face_tab_has_a_section_per_face_group() -> void:
+	await _open()
+	var face: Control = _creator.tabs.get_panel(CharacterCreator.FACE)
+	var groups := face.get_node("Groups")
+	var names := groups.get_children().map(func(node: Node) -> String: return node.name)
+	assert_eq(names, ["face_brows", "face_eyes", "face_nose", "face_cheeks", "face_jaw", "face_chin",
+			"face_mouth", "face_ears"])
+	var body: Control = _creator.tabs.get_panel(CharacterCreator.BODY)
+	assert_eq(body.get_node("Groups").get_children().map(func(node: Node) -> String: return node.name), ["body"])
+
+
+func test_randomise_stays_within_the_races_ranges() -> void:
+	await _open(7)
+	for race: String in ["human", "elf", "dwarf"]:
+		assert_eq(_creator.set_race(race), "")
+		for i in 5:
+			_creator.randomize_group()
+			var count := _assert_in_race_ranges(_creator.appearance, "%s random %d" % [race, i])
+			assert_eq(_creator.appearance.to_dict().sliders.size(), count, "every slider %s has is set" % race)
+			for id: String in _creator.slider_controls:
+				var control: HSlider = _creator.slider_controls[id]
+				var span := _creator.appearance.races.slider_range(race, id)
+				assert_eq([control.min_value, control.max_value], [span[0], span[1]], "%s's control spans %s's range" % [id, race])
+
+
+func test_randomising_one_group_changes_only_its_sliders() -> void:
+	await _open(3)
+	_creator.set_race("elf")
+	var before := _creator.appearance.to_dict()
+	_creator.randomize_group("face/nose")
+	var after := _creator.appearance.to_dict()
+	for slider in _creator.appearance.definitions.sliders:
+		var was: float = before.sliders.get(slider.id, _creator.appearance.races.default_value("elf", slider.id))
+		if slider.group == "face/nose":
+			assert_ne(_creator.appearance.get_value(slider.id), was, "%s moved" % slider.id)
+		else:
+			assert_eq(_creator.appearance.get_value(slider.id), was, "%s stayed" % slider.id)
+	assert_eq(after.skin_color, before.skin_color, "a group's Random leaves the colours")
+	_assert_in_race_ranges(_creator.appearance, "elf nose")
+
+
+func test_switching_race_moves_the_sliders_into_the_new_ranges() -> void:
+	await _open(11)
+	_creator.randomize_group()
+	_creator.set_slider("height", 1.0)
+	_creator.set_slider("leg_length", 0.8)
+	_creator.set_slider("ear_size", 0.5)
+	assert_eq(_creator.set_race("dwarf"), "")
+	assert_eq(_creator.appearance.race, "dwarf")
+	assert_true(_creator.race_buttons.dwarf.button_pressed)
+	assert_false(_creator.race_buttons.human.button_pressed)
+	_assert_in_race_ranges(_creator.appearance, "human to dwarf")
+	assert_eq(_creator.appearance.get_value("height"), -0.5, "the tallest a dwarf can be")
+	assert_eq(_creator.appearance.get_value("leg_length"), 0.0, "the longest legs a dwarf can have")
+	assert_eq(_creator.appearance.get_value("ear_size"), 0.5, "what the dwarf allows is kept")
+	assert_eq(_creator.slider_controls.height.max_value, -0.5)
+	assert_eq(_creator.slider_controls.height.value, -0.5)
+	assert_true(_creator.slider_controls.dwarf_build.get_parent().visible, "the dwarf's extras show")
+	assert_false(_creator.slider_controls.elf_ear_length.get_parent().visible, "the elf's are hidden")
+
+	assert_eq(_creator.set_race("elf"), "")
+	_assert_in_race_ranges(_creator.appearance, "dwarf to elf")
+	assert_false(_creator.slider_controls.dwarf_build.get_parent().visible)
+	assert_true(_creator.slider_controls.elf_ear_length.get_parent().visible)
+	assert_false(_creator.appearance.to_dict().sliders.has("dwarf_build"), "the dwarf's extras go")
+	assert_almost_eq(_model_shape("height_neg"), 0.4, 0.0001, "the preview follows: the shortest elf")
+
+
+func test_picking_a_race_from_an_untouched_preset_gives_its_preset() -> void:
+	await _open()
+	_creator.set_color("eye", Color(UiTokens.AETHER_400))
+	_creator.set_race("dwarf")
+	var expected := CharacterAppearance.preset("dwarf").to_dict()
+	assert_eq(_creator.appearance.to_dict().sliders, expected.sliders)
+	assert_eq(_creator.appearance.to_dict().eye_color, "#" + Color(UiTokens.AETHER_400).to_html(false),
+			"the colours are kept")
+	assert_almost_eq(_model_shape("height_neg"), 0.6, 0.0001, "the preview is the dwarf")
+
+
+func test_reset_goes_back_to_the_race_preset() -> void:
+	await _open(5)
+	_creator.set_race("elf")
+	_creator.randomize_group()
+	var colours := _creator.appearance.to_dict()
+	_creator.reset_group("face/ears")
+	for slider in _creator.appearance.definitions.in_group("face/ears"):
+		assert_eq(_creator.appearance.get_value(slider.id), _creator.appearance.races.preset_value("elf", slider.id),
+				"%s back at the elf preset" % slider.id)
+	assert_ne(_creator.appearance.get_value("height"), CharacterAppearance.preset("elf").get_value("height"),
+			"other groups are left")
+	_creator.reset_group()
+	var preset := CharacterAppearance.preset("elf").to_dict()
+	assert_eq(_creator.appearance.to_dict(), preset, "Reset all: the elf preset, default colours")
+	assert_ne(colours.skin_color, preset.skin_color)
+	assert_true(_creator.appearance.is_preset())
+
+
+func test_sliders_colours_and_swatches_change_the_preview_live() -> void:
+	await _open()
+	var control: HSlider = _creator.slider_controls.nose_width
+	control.value = -0.75
+	assert_almost_eq(_creator.appearance.get_value("nose_width"), -0.75, 0.000001, "moving the slider sets the value")
+	assert_almost_eq(_model_shape("nose_width_neg"), 0.75, 0.0001, "and shapes the preview")
+	var row := control.get_parent()
+	assert_eq(row.get_node("Value").text, "-0.75")
+	_creator.slider_controls.head_size.value = 1.15
+	var skeleton: Skeleton3D = _creator.model.find_children("*", "Skeleton3D", true, false)[0]
+	assert_almost_eq(skeleton.get_bone_pose_scale(skeleton.find_bone("Head")).x, 1.15, 0.0001)
+
+	var swatches: Node = _creator.color_pickers.eye.get_parent().get_node("Swatches")
+	var blue: Button = swatches.get_child(2)
+	blue.pressed.emit()
+	assert_eq(_creator.appearance.eye_color, CharacterAppearance.swatches("eye")[2])
+	assert_eq(_creator.color_pickers.eye.color, _creator.appearance.eye_color, "the picker shows it")
+	var eyes: MeshInstance3D = _creator.model.find_child("Eyes", true, false)
+	assert_eq(eyes.get_instance_shader_parameter(&"eye_color"), _creator.appearance.eye_color)
+
+	_creator.color_pickers.skin.color_changed.emit(Color(UiTokens.BRASS_300))
+	var body: MeshInstance3D = _creator.model.find_child("Body", true, false)
+	assert_eq(_creator.appearance.skin_color.to_html(false), Color(UiTokens.BRASS_300).to_html(false))
+	assert_eq(body.get_instance_shader_parameter(&"instance_tint"), _creator.appearance.skin_color)
+	_creator.color_pickers.hair.color_changed.emit(Color(UiTokens.IRON_500))
+	assert_eq(_creator.appearance.to_dict().hair_color, "#" + Color(UiTokens.IRON_500).to_html(false))
+
+
+func test_drag_turns_the_turntable_and_the_wheel_zooms_to_the_face() -> void:
+	await _open()
+	var yaw := _creator.yaw
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	_creator.preview.gui_input.emit(press)
+	var drag := InputEventMouseMotion.new()
+	drag.button_mask = MOUSE_BUTTON_MASK_LEFT
+	drag.relative = Vector2(50, 0)
+	_creator.preview.gui_input.emit(drag)
+	assert_almost_eq(_creator.yaw, yaw + 50 * CharacterCreator.TURN_PER_PIXEL, 0.0001, "dragging turns it")
+	await wait_process_frames(2)
+	assert_almost_eq(_creator.turntable.rotation.y, _creator.yaw, 0.0001)
+
+	var full_body := _creator.camera.global_position.distance_to(_creator.turntable.global_position)
+	for i in 10:
+		var wheel := InputEventMouseButton.new()
+		wheel.button_index = MOUSE_BUTTON_WHEEL_UP
+		wheel.pressed = true
+		_creator.preview.gui_input.emit(wheel)
+	assert_almost_eq(_creator.zoom, 1.0, 0.0001, "ten notches: the face")
+	_creator.set_zoom(1.0, true)
+	var skeleton: Skeleton3D = _creator.model.find_children("*", "Skeleton3D", true, false)[0]
+	var head := skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("Head")).origin
+	var close := _creator.camera.global_position.distance_to(head)
+	assert_lt(close, 1.2, "the camera is close to the head")
+	assert_gt(full_body, 3.0, "and was back for the full body")
+	assert_true(_creator.camera.is_position_in_frustum(head), "the head is in view")
+	_creator.set_zoom(-1.0)
+	assert_eq(_creator.zoom, 0.0, "zoom stops at the full body")
+
+
+## #53: in the face close-up of a dwarf (the race button pressed, as the
+## player does), the eyes, brows and lashes are in view and inside the boxes
+## the renderer culls them by, so they are drawn, not culled to red sockets.
+func test_the_dwarf_face_close_up_keeps_its_eyes_brows_and_lashes() -> void:
+	await _open()
+	_creator.race_buttons.dwarf.pressed.emit()
+	assert_eq(_creator.appearance.race, "dwarf")
+	_creator.set_zoom(1.0, true)
+	await wait_process_frames(2)
+	var skeleton: Skeleton3D = _creator.model.find_children("*", "Skeleton3D", true, false)[0]
+	for part in ["Eyes", "Eyebrows", "Eyelashes"]:
+		var mesh: MeshInstance3D = _creator.model.find_child(part, true, false)
+		var points: PackedVector3Array = GearClipping.posed(mesh, skeleton).positions
+		var middle := Vector3.ZERO
+		for point in points:
+			middle += point
+		middle = skeleton.global_transform * (middle / points.size())
+		assert_true(_creator.camera.is_position_in_frustum(middle), "%s in view" % part)
+		assert_lt(CullBox.overshoot(mesh, skeleton), 0.001, "%s inside its cull box" % part)
+
+
+func test_the_light_presets_move_the_sun() -> void:
+	await _open()
+	var sun: DirectionalLight3D = _creator.find_child("Sun", true, false)
+	var day := sun.global_basis.z
+	_creator.light_buttons.Evening.pressed.emit()
+	assert_eq(_creator.light, "Evening")
+	assert_true(_creator.light_buttons.Evening.button_pressed)
+	assert_false(_creator.light_buttons.Day.button_pressed)
+	assert_lt(sun.global_basis.z.y, day.y, "the evening sun is lower")
+	assert_gt(sun.global_basis.z.y, 0.0, "but still up")
+
+
+func test_confirm_needs_a_name_then_starts_a_session_with_the_character() -> void:
+	await _open(9)
+	assert_true(_creator.confirm_button.disabled, "no name, no Confirm")
+	assert_eq(_creator.window.get_footer_note().text, CharacterCreator.NO_NAME)
+	assert_false(_creator.confirm())
+	assert_eq(_started, 0)
+	assert_false(_saves.session_active)
+
+	_creator.set_race("elf")
+	_creator.randomize_group()
+	await _type("  Wren Ashdown ")
+	assert_false(_creator.confirm_button.disabled)
+	assert_false(_creator.window.get_footer_note().visible)
+	watch_signals(_creator)
+	_creator.confirm_button.pressed.emit()
+	assert_signal_emitted(_creator, "confirmed")
+	assert_eq(_started, 1, "the game starts")
+	assert_true(_saves.session_active, "in a game session")
+	var start := _creator.start_state()
+	assert_eq(start.player, {"name": "Wren Ashdown"}, "the name, trimmed")
+	assert_eq(start.appearance, _creator.appearance.to_dict())
+	# A system that registers now (the village's player) gets the start.
+	var got := {}
+	_saves.register_section("appearance", func() -> Dictionary: return {}, func(data: Dictionary) -> void: got.merge(data))
+	_saves.unregister_section("appearance")
+	assert_eq(got, _creator.appearance.to_dict())
+
+
+func test_back_creates_nothing_and_leaves_the_save_untouched() -> void:
+	_saves.register_section("probe", func() -> Dictionary: return {"kept": true}, func(_d: Dictionary) -> void: pass)
+	assert_eq(_saves.save_game(), OK)
+	_saves.unregister_section("probe")
+	var files := {}
+	for file in ["meta.json", "world.json"]:
+		files[file] = FileAccess.get_file_as_string(_saves.slot_path().path_join(file))
+
+	await _open()
+	_creator.name_edit.text = "Nobody"
+	_creator.randomize_group()
+	watch_signals(_creator)
+	_creator.back_button.pressed.emit()
+	assert_signal_emitted(_creator, "backed_out")
+	assert_eq(_backed, 1, "back to the main menu")
+	assert_eq(_started, 0, "no game")
+	assert_false(_saves.session_active, "no session")
+	for file: String in files:
+		assert_eq(FileAccess.get_file_as_string(_saves.slot_path().path_join(file)), files[file], "%s untouched" % file)
+	var got := []
+	_saves.register_section("appearance", func() -> Dictionary: return {}, func(data: Dictionary) -> void: got.append(data))
+	_saves.unregister_section("appearance")
+	assert_eq(got, [], "nothing waits for the village")
+
+
+func test_the_close_knob_goes_back_too() -> void:
+	await _open()
+	_creator.window.get_close_button().pressed.emit()
+	assert_eq(_backed, 1)
+	assert_eq(_started, 0)

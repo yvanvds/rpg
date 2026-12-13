@@ -7,13 +7,15 @@ extends GutTest
 ## - A save and a load round-trip the clock, the player, the NPCs' positions
 ##   and goals and every NPC's memory layers exactly, in the documented
 ##   layout.
-## - New game, a talk in which Marta remembers the player's name, quitting
-##   (the window's close request saves), then Continue from a fresh menu:
-##   she still knows the name, and her next prompt carries it. F5 saves.
+## - New game (through the character creator), a talk in which Marta
+##   remembers the player's name, quitting (the window's close request
+##   saves), then Continue from a fresh menu: she still knows the name, and
+##   her next prompt carries it. F5 saves.
 ## - Outside a game session, F5 does not save.
 
 const SCENE := preload("res://scenes/world/village.tscn")
 const MENU_SCENE := preload("res://scenes/ui/main_menu.tscn")
+const CREATOR_SCENE := preload("res://scenes/ui/character_creator.tscn")
 const TEST_ROOT := "user://test_saves/save_game"
 const TIMEOUT := 30.0
 
@@ -22,6 +24,7 @@ var _clock: Node
 var _saved := {}
 var _village: Village
 var _menu: MainMenu
+var _creator: CharacterCreator
 var _fake: FakeAiProvider
 
 
@@ -61,8 +64,13 @@ func after_each() -> void:
 	_free_game()
 
 
-## Builds the village in the test's tree (what the menu's game starter does).
+## Builds the village in the test's tree (what the menu's and the creator's
+## game starter does), in place of the menu or the creator.
 func _start_village() -> void:
+	if is_instance_valid(_menu):
+		_menu.queue_free()
+	if is_instance_valid(_creator):
+		_creator.queue_free()
 	_village = SCENE.instantiate()
 	_village.get_node("%Player").capture_mouse = false
 	add_child(_village)
@@ -80,11 +88,17 @@ func _free_game() -> void:
 		_village.free()
 	if is_instance_valid(_menu):
 		_menu.free()
+	if is_instance_valid(_creator):
+		_creator.free()
 
 
 func _open_menu() -> void:
 	_menu = MENU_SCENE.instantiate()
 	_menu.game_starter = _start_village
+	_menu.creator_opener = func() -> void:
+		_creator = CREATOR_SCENE.instantiate()
+		_creator.game_starter = _start_village
+		add_child(_creator)
 	add_child(_menu)
 
 
@@ -180,7 +194,11 @@ func test_continue_after_quitting_brings_back_what_marta_remembers() -> void:
 	assert_true(_menu.continue_button.disabled, "no save yet: no Continue")
 	assert_eq(_menu.save_info.text, MainMenu.NO_SAVE)
 	_menu.new_game_button.pressed.emit()
-	assert_true(_saves.session_active, "New game starts a session")
+	assert_not_null(_creator, "New game opens the character creator")
+	assert_false(_saves.session_active, "which starts nothing yet")
+	_creator.name_edit.text = "Tamsin"
+	assert_true(_creator.confirm(), "Confirm starts the game")
+	assert_true(_saves.session_active, "in a session")
 	assert_not_null(_village, "the village was started")
 	await _wait_navigation()
 	var marta: Npc = _village.get_node("Npcs").get_npc("marta")

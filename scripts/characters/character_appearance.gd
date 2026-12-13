@@ -2,7 +2,7 @@ class_name CharacterAppearance
 extends RefCounted
 ## How one character looks (docs/DESIGN.md, "Player character"): a race
 ## (CharacterRaces), the body and face slider values (CharacterSliders), a
-## skin colour, an eye colour and a hair id.
+## skin colour, an eye colour, a hair id and a hair colour.
 ##
 ## [codeblock]
 ## var looks := CharacterAppearance.from_dict(saved)
@@ -34,6 +34,13 @@ const DEFAULT_EYE_COLOR := "#6b4a2b"
 ## Skin colours [method random] picks between, light to dark.
 const SKIN_RANGE: Array[String] = ["#ffffff", "#e6e0dc", "#b8aca4", "#7d716b", "#524944"]
 const EYE_COLORS: Array[String] = ["#6b4a2b", "#3b2a1c", "#4f7a9a", "#5d7f4a", "#8a8f96", "#9a7b3c"]
+## The hair colour. Nothing shows it until hair exists (#43); the creator
+## lets it be chosen and the save keeps it.
+const DEFAULT_HAIR_COLOR := "#4a3324"
+## Hair colours [method random] picks between: black, browns, auburn, red,
+## blond, flaxen and grey.
+const HAIR_COLORS: Array[String] = ["#1e1915", "#3b2a1c", "#4a3324", "#6b4a2b", "#7a3b22", "#a8542c",
+		"#b08a55", "#d8c08e", "#8c8782"]
 
 ## The blend shapes' manifest, written by tools/blender/build_base_body.py.
 const MANIFEST_PATH := "res://assets/characters/base_body/blend_shapes.json"
@@ -59,8 +66,14 @@ const META_ORIGINAL := &"character_appearance_original"
 const META_BAKED := &"character_appearance_baked"
 ## Meta on the skeleton: [method leg_scales], set by [method apply].
 const META_LEG_SCALES := &"character_appearance_leg_scales"
+## Meta on the skeleton: the blend-shape weights [method apply] set, so gear
+## put on later (CharacterGear) takes the same.
+const META_WEIGHTS := &"character_appearance_weights"
 
 static var _manifest := {}
+## Mesh -> {blend shape name: how far that shape moves the mesh's furthest
+## vertex at weight 1}, for [method cull_margin]. Filled per mesh as needed.
+static var _reaches := {}
 
 ## The race's id. Change it with [method set_race], which moves the
 ## sliders into the new race's ranges.
@@ -72,6 +85,7 @@ var skin_color := Color.html(DEFAULT_SKIN_COLOR)
 var eye_color := Color.html(DEFAULT_EYE_COLOR)
 ## The hair style's id; "" for none. Hair comes with the AI asset pipeline.
 var hair := ""
+var hair_color := Color.html(DEFAULT_HAIR_COLOR)
 ## The slider definitions this appearance is checked against.
 var definitions: CharacterSliders
 ## The races this appearance is checked against.
@@ -142,6 +156,7 @@ func to_dict() -> Dictionary:
 		"skin_color": "#" + skin_color.to_html(false),
 		"eye_color": "#" + eye_color.to_html(false),
 		"hair": hair,
+		"hair_color": "#" + hair_color.to_html(false),
 	}
 
 
@@ -160,6 +175,7 @@ static func from_dict(data: Variant, slider_definitions: CharacterSliders = null
 	looks.skin_color = Color.html(data.skin_color)
 	looks.eye_color = Color.html(data.eye_color)
 	looks.hair = data.get("hair", "")
+	looks.hair_color = Color.html(data.get("hair_color", DEFAULT_HAIR_COLOR))
 	return looks
 
 
@@ -186,6 +202,8 @@ static func dict_problem(data: Variant, slider_definitions: CharacterSliders = n
 			return "\"%s\" must be a colour such as \"#a8603e\"" % field
 	if data.has("hair") and not data.hair is String:
 		return "\"hair\" must be a string"
+	if data.has("hair_color") and (not data.hair_color is String or not Color.html_is_valid(data.hair_color)):
+		return "\"hair_color\" must be a colour such as \"#4a3324\""
 	return ""
 
 
@@ -213,20 +231,113 @@ static func _number(value: float) -> String:
 
 
 ## An appearance of race [param race_id] with every slider it has at a
-## random value in the race's range, and a random skin and eye colour.
+## random value in the race's range, and a random skin, eye and hair colour.
 static func random(rng: RandomNumberGenerator, race_id := DEFAULT_RACE,
 		slider_definitions: CharacterSliders = null, race_definitions: CharacterRaces = null) -> CharacterAppearance:
 	var looks := CharacterAppearance.new(slider_definitions, race_definitions)
 	looks.race = race_id
-	for slider in looks.definitions.sliders:
-		if looks.races.applies(race_id, slider.id):
-			var span := looks.races.slider_range(race_id, slider.id)
-			looks.sliders[slider.id] = rng.randf_range(span[0], span[1])
+	looks.randomize_sliders(rng)
+	looks.randomize_colors(rng)
+	return looks
+
+
+## Whether slider [param slider] (a definition) is in [param group]: its
+## own group, or a sub-group of it ("face" holds "face/eyes"). "" holds
+## every slider.
+static func in_group(slider: Dictionary, group: String) -> bool:
+	return group == "" or slider.group == group or slider.group.begins_with(group + "/")
+
+
+## Sets every slider of [param group] (every slider when "") that the race
+## has to a random value anywhere in the race's range.
+func randomize_sliders(rng: RandomNumberGenerator, group := "") -> void:
+	for slider in definitions.sliders:
+		if in_group(slider, group) and races.applies(race, slider.id):
+			var span := races.slider_range(race, slider.id)
+			sliders[slider.id] = rng.randf_range(span[0], span[1])
+
+
+## Puts every slider of [param group] (every slider when "") back at the
+## race's preset.
+func reset_sliders(group := "") -> void:
+	var preset: Dictionary = races.get_race(race).get("preset", {})
+	for slider in definitions.sliders:
+		if in_group(slider, group):
+			if preset.has(slider.id):
+				sliders[slider.id] = races.preset_value(race, slider.id)
+			else:
+				sliders.erase(slider.id)
+
+
+## Whether every slider is at the race's preset.
+func is_preset() -> bool:
+	for slider in definitions.sliders:
+		if get_value(slider.id) != races.preset_value(race, slider.id):
+			return false
+	return true
+
+
+## A random skin colour (between the [constant SKIN_RANGE] shades), eye
+## colour ([constant EYE_COLORS]) and hair colour ([constant HAIR_COLORS]).
+func randomize_colors(rng: RandomNumberGenerator) -> void:
 	var shade := rng.randf() * (SKIN_RANGE.size() - 1)
 	var step := mini(int(shade), SKIN_RANGE.size() - 2)
-	looks.skin_color = Color.html(SKIN_RANGE[step]).lerp(Color.html(SKIN_RANGE[step + 1]), shade - step)
-	looks.eye_color = Color.html(EYE_COLORS[rng.randi_range(0, EYE_COLORS.size() - 1)])
-	return looks
+	set_color("skin", Color.html(SKIN_RANGE[step]).lerp(Color.html(SKIN_RANGE[step + 1]), shade - step))
+	eye_color = Color.html(EYE_COLORS[rng.randi_range(0, EYE_COLORS.size() - 1)])
+	hair_color = Color.html(HAIR_COLORS[rng.randi_range(0, HAIR_COLORS.size() - 1)])
+
+
+## Colour [param kind]: "skin", "eye" or "hair".
+func get_color(kind: String) -> Color:
+	match kind:
+		"skin":
+			return skin_color
+		"eye":
+			return eye_color
+		"hair":
+			return hair_color
+	push_error("CharacterAppearance: unknown colour \"%s\"" % kind)
+	return skin_color
+
+
+## Sets colour [param kind] ("skin", "eye" or "hair") to [param color], at
+## the precision a save keeps (8 bits a channel, no alpha), so the look a
+## save gives back is this one exactly.
+func set_color(kind: String, color: Color) -> void:
+	var kept := Color.html(color.to_html(false))
+	match kind:
+		"skin":
+			skin_color = kept
+		"eye":
+			eye_color = kept
+		"hair":
+			hair_color = kept
+		_:
+			push_error("CharacterAppearance: unknown colour \"%s\"" % kind)
+
+
+## The default skin, eye and hair colours.
+func reset_colors() -> void:
+	skin_color = Color.html(DEFAULT_SKIN_COLOR)
+	eye_color = Color.html(DEFAULT_EYE_COLOR)
+	hair_color = Color.html(DEFAULT_HAIR_COLOR)
+
+
+## The colours the creator offers for [param which] ("skin", "eye" or
+## "hair"), as Colors.
+static func swatches(which: String) -> PackedColorArray:
+	var hexes: Array[String] = []
+	match which:
+		"skin":
+			hexes = SKIN_RANGE
+		"eye":
+			hexes = EYE_COLORS
+		"hair":
+			hexes = HAIR_COLORS
+	var colors := PackedColorArray()
+	for hex in hexes:
+		colors.append(Color.html(hex))
+	return colors
 
 
 ## Blend shape name -> weight, for every shape the sliders drive.
@@ -241,7 +352,9 @@ func shape_weights() -> Dictionary:
 
 ## Shapes [param model] (a base body instance) to this appearance: the
 ## blend-shape weights, the joints, the head size, the skin colour and the
-## eye colour. The colours are per-instance shader parameters, so they cost
+## eye colour. Gear it wears follows (CharacterGear): a soft piece's blend
+## shapes take the same weights, and the head piece and weapon are
+## refitted. The colours are per-instance shader parameters, so they cost
 ## no material of their own and survive [method bake].
 ## Returns false (with an error) if the model is baked or has no skeleton.
 func apply(model: Node) -> bool:
@@ -264,11 +377,17 @@ func apply(model: Node) -> bool:
 		elif mesh.name == EYE_MESH:
 			mesh.set_instance_shader_parameter(EYE_COLOR_PARAMETER, eye_color)
 	_fit_skeleton(skeleton, meshes, weights)
+	var bone_scale := 1.0
 	for slider in definitions.sliders:
 		if slider.has("bone"):
 			var bone := skeleton.find_bone(slider.bone)
 			if bone >= 0:
 				skeleton.set_bone_pose_scale(bone, Vector3.ONE * get_value(slider.id))
+				bone_scale = maxf(bone_scale, get_value(slider.id))
+	for mesh in meshes:
+		mesh.extra_cull_margin = cull_margin(mesh.mesh, weights) * bone_scale
+	skeleton.set_meta(META_WEIGHTS, weights)
+	CharacterGear.refit(model)
 	return true
 
 
@@ -280,25 +399,92 @@ func bake(model: Node) -> bool:
 		return false
 	var skeleton := _skeleton(model)
 	for mesh_instance in _meshes(skeleton):
-		var source := mesh_instance.mesh as ArrayMesh
-		if source == null or source.get_blend_shape_count() == 0:
-			continue
-		var blended := mesh_instance.bake_mesh_from_current_blend_shape_mix()
-		var baked := ArrayMesh.new()
-		for surface in source.get_surface_count():
-			var arrays := blended.surface_get_arrays(surface)
-			var flags := 0
-			var weights: Variant = arrays[Mesh.ARRAY_WEIGHTS]
-			if weights != null and weights.size() == arrays[Mesh.ARRAY_VERTEX].size() * 8:
-				flags |= Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS
-			baked.add_surface_from_arrays(source.surface_get_primitive_type(surface), arrays, [],
-					_lods(source, surface), flags)
-			baked.surface_set_material(surface, source.surface_get_material(surface))
-			baked.surface_set_name(surface, source.surface_get_name(surface))
-		baked.resource_name = source.resource_name
-		mesh_instance.mesh = baked
+		bake_mesh(mesh_instance)
 	skeleton.set_meta(META_BAKED, true)
 	return true
+
+
+## Whether [param model] is baked ([method bake]): its shapes are fixed.
+static func is_baked(model: Node) -> bool:
+	var skeleton := _skeleton(model)
+	return skeleton != null and skeleton.get_meta(META_BAKED, false)
+
+
+## The blend-shape weights the last [method apply] set on [param model]:
+## shape name -> weight; {} if none was applied.
+static func applied_weights(model: Node) -> Dictionary:
+	var skeleton := _skeleton(model)
+	return skeleton.get_meta(META_WEIGHTS, {}) if skeleton != null else {}
+
+
+## How far, at most, blend-shape weights [param weights] (shape name ->
+## weight) move any vertex of [param mesh] from where it is unshaped.
+##
+## The renderer culls a skinned mesh by its bones' bounds, which the mesh
+## keeps for its unshaped vertices: blend shapes do not move them. A shape
+## that moves a whole part, as height does the eyes, brows and lashes (#53),
+## leaves that part's bounds behind, and close up the camera can see the
+## part while its bounds are out of view, so it is culled. [method apply]
+## grows each live mesh's cull box by this much (its extra_cull_margin);
+## a baked mesh ([method bake_mesh]) has bounds for its shaped vertices and
+## needs none. The bound is each shape's furthest move times its weight,
+## summed, so it may be larger than the true move but never smaller.
+static func cull_margin(mesh: Mesh, weights: Dictionary) -> float:
+	var array_mesh := mesh as ArrayMesh
+	if array_mesh == null or array_mesh.get_blend_shape_count() == 0:
+		return 0.0
+	var reaches := shape_reaches(array_mesh)
+	var margin := 0.0
+	for shape: String in weights:
+		margin += absf(weights[shape]) * reaches.get(shape, 0.0)
+	return margin
+
+
+## Shape name -> how far that blend shape, at weight 1, moves [param mesh]'s
+## furthest vertex (over all its surfaces). Worked out once per mesh.
+static func shape_reaches(mesh: ArrayMesh) -> Dictionary:
+	if _reaches.has(mesh):
+		return _reaches[mesh]
+	var reaches := {}
+	for surface in mesh.get_surface_count():
+		var base: PackedVector3Array = mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]
+		var shapes := mesh.surface_get_blend_shape_arrays(surface)
+		for index in shapes.size():
+			# The shapes hold positions, not offsets, in both blend-shape modes.
+			var moved: PackedVector3Array = shapes[index][Mesh.ARRAY_VERTEX]
+			var furthest := 0.0
+			for i in mini(moved.size(), base.size()):
+				furthest = maxf(furthest, moved[i].distance_squared_to(base[i]))
+			var shape := String(mesh.get_blend_shape_name(index))
+			reaches[shape] = maxf(reaches.get(shape, 0.0), sqrt(furthest))
+	_reaches[mesh] = reaches
+	return reaches
+
+
+## Replaces [param mesh_instance]'s mesh with a copy that has its current
+## blend-shape mix baked in and no blend shapes, keeping its skinning,
+## materials and levels of detail. A mesh without blend shapes is left
+## alone. The copy's bounds fit its shaped vertices, so the cull margin
+## [method apply] gave the mesh is dropped.
+static func bake_mesh(mesh_instance: MeshInstance3D) -> void:
+	var source := mesh_instance.mesh as ArrayMesh
+	if source == null or source.get_blend_shape_count() == 0:
+		return
+	var blended := mesh_instance.bake_mesh_from_current_blend_shape_mix()
+	var baked := ArrayMesh.new()
+	for surface in source.get_surface_count():
+		var arrays := blended.surface_get_arrays(surface)
+		var flags := 0
+		var weights: Variant = arrays[Mesh.ARRAY_WEIGHTS]
+		if weights != null and weights.size() == arrays[Mesh.ARRAY_VERTEX].size() * 8:
+			flags |= Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS
+		baked.add_surface_from_arrays(source.surface_get_primitive_type(surface), arrays, [],
+				_lods(source, surface), flags)
+		baked.surface_set_material(surface, source.surface_get_material(surface))
+		baked.surface_set_name(surface, source.surface_get_name(surface))
+	baked.resource_name = source.resource_name
+	mesh_instance.mesh = baked
+	mesh_instance.extra_cull_margin = 0.0
 
 
 ## The levels of detail of [param mesh]'s [param surface], as
@@ -452,8 +638,38 @@ static func _joint_offsets(skeleton: Skeleton3D, weights: Dictionary) -> Array[V
 	return offsets
 
 
+## How [param weights] (shape name -> weight) scale and move the cranium,
+## beyond the head joint's own move (the manifest's head fits): {"scale":
+## the factor about the neutral head joint, "offset": a Vector3 in the
+## mesh's space}. A helmet follows it (CharacterGear).
+static func head_fit(weights: Dictionary) -> Dictionary:
+	var scale := 1.0
+	var offset := Vector3.ZERO
+	var manifest := manifest_shapes()
+	for shape: String in weights:
+		if manifest.has(shape) and manifest[shape].has("head"):
+			scale += manifest[shape].head.scale * weights[shape]
+			offset += manifest[shape].head.offset * weights[shape]
+	return {"scale": scale, "offset": offset}
+
+
+## The skin [param model]'s meshes had before the first [method apply]
+## (the unshaped body's bind poses), or the body mesh's skin if none was
+## applied; null if it has none.
+static func original_skin(model: Node) -> Skin:
+	var skeleton := _skeleton(model)
+	if skeleton == null:
+		return null
+	if skeleton.has_meta(META_ORIGINAL):
+		return skeleton.get_meta(META_ORIGINAL).skin
+	var body := skeleton.find_child(SKIN_MESH, true, false) as MeshInstance3D
+	return body.skin if body != null else null
+
+
 ## The build script's blend-shape manifest: shape name -> {"group": "body"
-## or "face", "bones": {skeleton bone name: joint offset}}. Loaded once.
+## or "face", "bones": {skeleton bone name: joint offset}, and when the
+## shape changes the cranium, "head": {"scale": its share, "offset":
+## Vector3}}. Loaded once.
 static func manifest_shapes() -> Dictionary:
 	if not _manifest.is_empty():
 		return _manifest
@@ -469,6 +685,10 @@ static func manifest_shapes() -> Dictionary:
 			var name := bone_map.find_profile_bone_name(source)
 			bones[name if name != &"" else StringName(source)] = Vector3(offset[0], offset[1], offset[2])
 		_manifest[shape] = {"group": data.shapes[shape].group, "bones": bones}
+		var head: Variant = data.shapes[shape].get("head")
+		if head is Dictionary:
+			_manifest[shape].head = {"scale": float(head.scale),
+					"offset": Vector3(head.offset[0], head.offset[1], head.offset[2])}
 	return _manifest
 
 
@@ -491,6 +711,8 @@ static func _parents_first(skeleton: Skeleton3D) -> Array[int]:
 
 
 static func _skeleton(model: Node) -> Skeleton3D:
+	if model == null:
+		return null
 	if model is Skeleton3D:
 		return model
 	var found := model.find_children("*", "Skeleton3D", true, false)

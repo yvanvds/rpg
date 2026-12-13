@@ -140,9 +140,12 @@ func end_session() -> void:
 
 
 ## Forgets the loaded save, for a fresh game: systems registering from now
-## on start from scratch. The slot on disk is overwritten by the next save.
-func new_game() -> void:
-	_loaded = {}
+## on start from scratch, or from [param start]
+## ([code]{section: Dictionary}[/code], as world.json holds them: the
+## character creator's player and appearance). The slot on disk is
+## overwritten by the next save.
+func new_game(start := {}) -> void:
+	_loaded = {} if start.is_empty() else {"world": start.duplicate(true), "directories": {}}
 	play_time_sec = 0.0
 	created = _now()
 

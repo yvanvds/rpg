@@ -67,6 +67,24 @@ func test_request_uses_smart_tier_schema_and_prompts() -> void:
 	assert_string_contains(job.user_message, "Hello, what are you working on?")
 
 
+func test_the_prompt_says_who_the_player_appears_to_be() -> void:
+	_brain.memory = NpcMemory.new("ada")
+	_brain.player_name = "Tamsin"
+	_brain.player_looks = CharacterAppearance.preset("dwarf")
+	_reply({"speech": "Morning.", "mood": "neutral", "actions": []})
+	_reply({"speech": "Tamsin, then.", "mood": "neutral", "actions": []})
+	await _brain.take_turn("Good morning.")
+	await _brain.take_turn("I'm Tamsin.")
+	assert_string_contains(_provider.received[0].system_prompt,
+			"The player, as you see them:\nThey are a dwarf. You do not know their name, unless they tell you.")
+	assert_false(_provider.received[0].system_prompt.contains("Tamsin"))
+	assert_false(_provider.received[1].system_prompt.contains("Tamsin"), "told only in this turn's line")
+	_reply({"speech": "Aye.", "mood": "neutral", "actions": []})
+	await _brain.take_turn("Nice mill.")
+	assert_string_contains(_provider.received[2].system_prompt,
+			"They are a dwarf. You have learnt their name: Tamsin.", "heard last turn, so remembered")
+
+
 func test_unknown_action_type_is_rejected_with_a_reason() -> void:
 	_reply({"speech": "Abracadabra!", "mood": "curious", "actions": [{"type": "cast_fireball"}]})
 	var turn: NpcTurnResult = await _brain.take_turn("Do magic.")

@@ -17,8 +17,17 @@ extends CharacterBody3D
 ## messages from [method show_message].
 ##
 ## The player carries an [Inventory] (the pack), with
-## [member inventory_slots] slots, and a [RecipeBook] of their inventions;
-## the Village saves both.
+## [member inventory_slots] slots, and a [RecipeBook] of their inventions,
+## and wears [Equipment] (chest, head and weapon): [method equip] and
+## [method unequip] move gear between the pack and the slots, and the
+## model shows what is worn (CharacterGear), in its colours. The Village
+## saves all three.
+##
+## The player's name and look come from the character creator
+## (CharacterCreator): [member character_name] is saved with the player
+## ([method save_state]), and [method set_appearance] shows the
+## [CharacterAppearance] baked on a fresh base body; the Village saves it in
+## the "appearance" section ([method appearance_state]).
 
 ## Emitted when the interactable the player is offered changes (null: none).
 signal interactable_changed(interactable: Interactable)
@@ -81,6 +90,13 @@ var controls_enabled := true
 var inventory := Inventory.new()
 ## The inventions the player has made at the crafting bench.
 var recipe_book := RecipeBook.new()
+## What the player wears: one item each in chest, head and weapon.
+var equipment := Equipment.new()
+## The name chosen in the character creator; "" for none.
+var character_name := ""
+## How the player looks ([method set_appearance]), or null for the plain
+## base body.
+var appearance: CharacterAppearance = null
 
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var _jump_requested := false
@@ -95,6 +111,10 @@ var _animation_player: AnimationPlayer
 
 func _ready() -> void:
 	inventory.max_slots = inventory_slots
+	if equipment.world == null:
+		equipment.world = get_node_or_null("/root/WorldData")
+	equipment.changed.connect(_show_gear)
+	_show_gear()
 	hud.watch_inventory(inventory)
 	_spring_arm.add_excluded_object(get_rid())
 	_spring_arm.spring_length = clampf(_spring_arm.spring_length, min_zoom, max_zoom)
@@ -209,6 +229,7 @@ func save_state() -> Dictionary:
 		"facing": _visual.rotation.y,
 		"camera_yaw": camera_yaw,
 		"camera_pitch": camera_pitch,
+		"name": character_name,
 	}
 
 
@@ -222,6 +243,80 @@ func load_state(data: Dictionary) -> void:
 	camera_yaw = float(data.get("camera_yaw", camera_yaw))
 	camera_pitch = float(data.get("camera_pitch", camera_pitch))
 	_apply_camera_rotation()
+	var saved_name: Variant = data.get("name")
+	if saved_name is String:
+		character_name = saved_name
+
+
+## The model: a base body instance, the first child of the visual.
+func get_model() -> Node3D:
+	return _visual.get_child(0) as Node3D
+
+
+## Shows [param looks]: a fresh base body, shaped to it and baked
+## (CharacterAppearance.bake), takes the model's place and goes on with the
+## animation. Returns false (and keeps the model) if it could not be baked.
+func set_appearance(looks: CharacterAppearance) -> bool:
+	var old := get_model()
+	var model: Node3D = load(CharacterAnimations.BASE_BODY_SCENE).instantiate()
+	model.name = "Shaped"
+	_visual.add_child(model)
+	if not looks.bake(model):
+		model.free()
+		return false
+	if old != null:
+		_visual.remove_child(old)
+		old.queue_free()
+	model.name = "Model"
+	_visual.move_child(model, 0)
+	appearance = looks
+	_show_gear()
+	_animation_player = CharacterAnimations.find_player(model)
+	var playing := current_animation
+	current_animation = &""
+	_play(playing if playing != &"" else &"idle")
+	return true
+
+
+## The appearance, for a save (SaveSystem): CharacterAppearance.to_dict, or
+## {} for the plain base body.
+func appearance_state() -> Dictionary:
+	return appearance.to_dict() if appearance != null else {}
+
+
+## Shows the appearance [method appearance_state] saved; {} leaves the
+## model as it is. An appearance that is not valid is refused with an
+## error, and the model stays.
+func load_appearance(data: Dictionary) -> void:
+	if data.is_empty():
+		return
+	var looks := CharacterAppearance.from_dict(data)
+	if looks != null:
+		set_appearance(looks)
+
+
+## Wears one [param item_id] from the pack (Equipment.equip): what its
+## slot held goes back in the pack. When it cannot, a toast says why and
+## nothing changes. Returns whether it did.
+func equip(item_id: String) -> bool:
+	var item := inventory.get_item(item_id)
+	var problem := equipment.equip(inventory, item_id)
+	if problem != "":
+		show_message(_refusal_eyebrow(problem, "Cannot wear"),
+				item.display_name if item != null else "", problem, BvToasts.KIND_WARNING)
+	return problem == ""
+
+
+## Takes off what [param slot] holds, into the pack (Equipment.unequip).
+## When the pack is full, a toast says so and it stays on. Returns whether
+## it did.
+func unequip(slot: String) -> bool:
+	var item := equipment.get_item(slot)
+	var problem := equipment.unequip(inventory, slot)
+	if problem != "":
+		show_message(_refusal_eyebrow(problem, "Cannot take off"),
+				item.display_name if item != null else "", problem, BvToasts.KIND_WARNING)
+	return problem == ""
 
 
 ## Tells the player what happened, in a toast (Hud.toast): [param eyebrow]
@@ -275,6 +370,32 @@ static func action_key_label(action: StringName) -> String:
 				keycode = DisplayServer.keyboard_get_keycode_from_physical(keycode)
 		return OS.get_keycode_string(keycode)
 	return String(action)
+
+
+## Shows what [member equipment] holds on the model: each slot's gear
+## piece, in the item's colours; an empty slot shows nothing.
+func _show_gear() -> void:
+	var model := get_model() if _visual != null and _visual.get_child_count() > 0 else null
+	if model == null or equipment.world == null:
+		return
+	var shown := CharacterGear.worn(model)
+	for slot in Equipment.SLOTS:
+		var item := equipment.get_item(slot)
+		var piece := ItemVisuals.gear_piece(item, equipment.world) if item != null else null
+		if piece == null:
+			if shown.has(slot):
+				CharacterGear.take_off(model, slot)
+			continue
+		var colours := piece.tints_from(item.gear_tints())
+		if shown.get(slot) == piece:
+			if CharacterGear.get_tints(model, slot) != colours:
+				CharacterGear.set_tints(model, slot, colours)
+		else:
+			CharacterGear.wear(model, piece, colours)
+
+
+static func _refusal_eyebrow(problem: String, otherwise: String) -> String:
+	return "Pack full" if problem.begins_with(Equipment.PACK_FULL_PREFIX) else otherwise
 
 
 func _apply_camera_rotation() -> void:
