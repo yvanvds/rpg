@@ -70,6 +70,20 @@ func test_divider_turns_ink_brown_on_parchment() -> void:
 	assert_eq(on_page.get_theme_color(&"line_color"), UiTokens.VELLUM_INK_MUTED)
 
 
+func test_content_goes_before_the_objectives_and_a_footer_after() -> void:
+	var page := _page()
+	page.add_objective("Find the nest")
+	var footer := Label.new()
+	footer.name = "Reward"
+	page.add_footer(footer)
+	var content := BvDivider.new()
+	content.name = "Content"
+	page.add_content(content)
+	page.set_objectives([{"text": "One"}, {"text": "Two", "done": true}])
+	var order := page.get_node("Page").get_children().map(func(child: Node) -> String: return child.name)
+	assert_eq(order.slice(-3), ["Content", "Objectives", "Reward"])
+
+
 func test_plain_divider_and_size() -> void:
 	var divider := BvDivider.new()
 	divider.plain = true

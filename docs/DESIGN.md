@@ -766,14 +766,24 @@ got their reward"), through `remember`'s checks. Nothing fails a quest yet;
 does.
 
 **Quest log** (`QuestLogScreen`, `scenes/ui/quest_log_screen.tscn`): J opens
-and closes it (Esc closes it too; it does not open during a conversation).
-It lists the active quests, then the completed and failed ones, each with its
-giver, description, objectives (done ones marked "(done)" in green, a fetch
-with "2/3 in your pack") and reward. Quests are saved as the `quests` section of `world.json` (see
-[Save files](#save-files)).
+and closes it (Esc and the close knob close it too; it does not open during
+a conversation). It is a `BvWindow` titled "Journal" with two `BvTabs`:
+"Active" (with its count) and "Completed" (completed and failed quests). It
+opens on Active, or on Completed when nothing is under way but something is
+done. Each tab is a `BvList` of quests: the title, the giver and their
+village in italics ("Marta Hollyhock · Mossbrook") and the objectives done
+("1/2"). Beside it a `BvParchment` shows the selected quest: the title,
+"Given by <NPC>", the description (no drop cap: those are for letters and
+books), the objectives (a done one is struck through in wax red and crossed
+in its box; a fetch under way says "2/3 in your pack") and the reward line
+("(received)" once turned in). There are no buttons on the parchment. Up
+and down move the selection; left and right (keys or d-pad) and the shoulder
+buttons switch tabs. An empty tab says so in words ("No quests yet. Talk to
+the villagers — someone may need a hand."). Quests are saved as the `quests`
+section of `world.json` (see [Save files](#save-files)).
 
 ![Marta offers a quest of her own making: the quest card](images/quests_card.jpg)
-![The quest log, part way through: the glowcaps are in the pack](images/quests_log.jpg)
+![The Journal, part way through: the forest edge visited and struck through, the glowcaps still to find](images/quests_log.jpg)
 
 ## Player character
 
@@ -988,7 +998,9 @@ fantasy" look for the UI even though the 3D world is stylised low-poly.
     `BvParchment` it turns ink-brown with a wax-red diamond by itself.
   - `BvParchment`: the vellum page, with a title, meta, text, objectives
     (`BvObjective`: a done one is struck through in `wax-red` **and**
-    crossed in its box) and an optional wax seal. No buttons on parchment.
+    crossed in its box), content after the objectives (`add_footer`: the
+    quest log's reward line) and an optional wax seal. No buttons on
+    parchment.
   - `BvList`: selectable rows (`BvListRow`: title, italic meta, aside, an
     optional leading 40 px slot, `set_item_slot` for an `Item`; a
     `title_rarity` puts the title in that rarity's colour,
@@ -1058,7 +1070,14 @@ fantasy" look for the UI even though the 3D world is stylised low-poly.
   all motion is instant.
 - **No raw values in UI code**: UI scripts and scenes use the theme and
   `UiTokens`, never a colour literal or a colour or font-size override
-  (`tests/test_ui_lint.gd`, see [`CLAUDE.md`](../CLAUDE.md#ui)).
+  (`tests/test_ui_lint.gd`, see [`CLAUDE.md`](../CLAUDE.md#ui)). The lint
+  scans every script and scene under `scenes/ui/`, `scripts/ui/`,
+  `scenes/debug/` and `scripts/debug/`, plus the few UI files that live
+  elsewhere (the player and NPC scenes for the HUD and nameplates, the
+  portrait, the rarity colours). Its exceptions are listed with a reason:
+  the theme machinery (`UiTokens`, the theme builder, `BvStyleBox`) and the
+  debug tools that are not game UI (the 3D asset showcase and player test
+  stages, the NPC chat debug tool).
 
 [`scenes/debug/ui_showcase.tscn`](../scenes/debug/ui_showcase.tscn) shows
 every type style, button variant and state, the fields, a list, panels,

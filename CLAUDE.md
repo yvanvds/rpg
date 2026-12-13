@@ -102,8 +102,13 @@ described in [`docs/DESIGN.md`](docs/DESIGN.md#ui).
 - Build screens from the components in `scripts/ui/components/`
   (`BvWindow`, `BvSlot`, `BvTooltip`, `BvList`…; see
   [`docs/DESIGN.md`](docs/DESIGN.md#ui)). Don't style a screen by hand.
-- When a screen moves to the theme, add its scripts and scenes to
-  `UI_FILES` in [`tests/test_ui_lint.gd`](tests/test_ui_lint.gd).
+- Every new UI file must pass the "no raw values" lint
+  ([`tests/test_ui_lint.gd`](tests/test_ui_lint.gd)). It scans every script
+  and scene under `scenes/ui/`, `scripts/ui/`, `scenes/debug/` and
+  `scripts/debug/`, so put UI files there. A UI file that has to live
+  elsewhere goes in its `EXTRA_FILES`. Don't add to its `EXCEPTIONS` (the
+  theme machinery and the debug tools that aren't game UI) to get a screen
+  past the lint.
 - Never hand-edit `scripts/ui/ui_tokens.gd`, `ui/theme/brass_vellum.tres` or
   `assets/ui/icons/`. They're generated:
 
