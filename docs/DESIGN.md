@@ -1507,19 +1507,27 @@ cartoonish.
   pipeline**. Scripted models come from headless Blender, driven by Python
   (see [Tech choices](#tech-choices)), or from Godot
   ([`tools/generate_props.gd`](../tools/generate_props.gd)). The AI asset
-  pipeline (**planned**, #42) runs:
-  1. Claude writes prompt batches: one fixed style block, neutral flat
-     lighting, a plain background and fixed framing (characters in an A-pose,
-     weapons lying flat in side view).
+  pipeline (#42; its tools are built, its first paid run is the owner's)
+  runs:
+  1. Claude writes prompt batches (`asset_batches/<batch>.json`): one fixed
+     style block, neutral flat lighting, a plain background and fixed
+     framing (characters in an A-pose, weapons lying flat in side view),
+     from `tools/asset_pipeline/styles.json`.
   2. Text-to-image (Z-Image Turbo) runs on a rented GPU (vast.ai), in one
      batched session.
-  3. The owner deletes the bad images.
+  3. The owner deletes the bad images, from a contact sheet.
   4. Image-to-3D (Pixal3D) turns the rest into models.
-  5. Creatures are rigged (UniRig or Puppeteer).
-  6. Headless Blender cleans up: decimate, LODs, re-baked textures, and
-     normalised scale, orientation and origin.
+  5. Creatures are rigged (UniRig; **planned**, a later issue).
+  6. Headless Blender cleans up (`tools/blender/cleanup_generated.py`):
+     decimate to a triangle budget per kind, LODs, a re-baked albedo, and
+     normalised scale, orientation and origin, into
+     `assets/generated/<batch>/`.
 
-  The models' licences are checked in #42 before the first run.
+  The runbook, the batch format and the scripts are in
+  [`ASSET_PIPELINE.md`](ASSET_PIPELINE.md); the models' licences are in
+  [AI pipeline licences](#ai-pipeline-licences). Raw outputs stay out of
+  git (`asset_runs/`); only cleaned assets are committed, with one
+  [`CREDITS.md`](../CREDITS.md) row per batch.
 - **Characters** are built on one parametric base body; see
   [Player character](#player-character) and [Gear](#gear).
 - **Painterly character materials** (#35): the base body is painted by a
@@ -1576,7 +1584,8 @@ cartoonish.
   idle and `use_item` the interact reach; the second Universal Animation
   Library has closer ones (a nod, eating and drinking) if they are wanted.
   The KayKit clips are not used on the base body. Options for later: video-guided animation with
-  Puppeteer and text-to-motion models (HY-Motion's licence may exclude the
+  Puppeteer (parts of which are non-commercial; see
+  [AI pipeline licences](#ai-pipeline-licences)) and text-to-motion models (HY-Motion's licence may exclude the
   EU). Game code keeps naming animations through `CharacterAnimations`, never by clip name.
 
 What is there now:
@@ -1609,6 +1618,105 @@ What is there now:
   about 1.8 m. Packs are brought to that scale in their
   `.import` files (`nodes/root_scale`): KayKit Medieval Hexagon ×5, Kenney ×4,
   so scenes place models at scale 1.
+
+### AI pipeline licences
+
+Read on 2026-12-13 for #42, from the LICENSE and NOTICE files and the
+Hugging Face model cards themselves, not the repo badges. The commit or
+model revision read is given for each. This is a record of what the files
+say, not legal advice.
+
+**Findings.** No licence the pipeline uses restricts a territory (the EU
+included), forbids commercial use, or claims what the models make: Z-Image
+Turbo is Apache-2.0 and Pixal3D MIT. But Pixal3D's default setup also
+downloads two models whose weights are **non-commercial**: RMBG-2.0,
+which its NOTICE does not mention, and MoGe-2, whose MIT code it lists but
+not its weights' licence. And Puppeteer's rigging is **non-commercial research
+and education only**. So (decided in #42):
+
+- the pipeline **never loads RMBG-2.0 or MoGe-2**: `images_to_3d.py` gives
+  Pixal3D the MIT BiRefNet weights for background removal (the default of
+  Pixal3D's own BiRefNet loader) and the framing preset's field of view
+  (Pixal3D's `--fov` path), and `setup_instance.sh` never fetches them;
+- creatures will be rigged with **UniRig**, not Puppeteer;
+- what the pipeline makes is the project's, and is committed as **CC0**,
+  like the other generated assets, with one `CREDITS.md` row per batch.
+
+The files:
+
+- **Z-Image Turbo** (text to image). Code: `Tongyi-MAI/Z-Image` `LICENSE`
+  (26f23ed), **Apache-2.0**, with no NOTICE file. Weights:
+  `Tongyi-MAI/Z-Image-Turbo` (f332072), model card `license: apache-2.0`;
+  the repo has no separate licence file. The weights bundle a Qwen3 text
+  encoder and a VAE whose config names `flux-dev`; Black Forest Labs'
+  `flux` README states that the FLUX.1 autoencoder weights are released
+  under Apache-2.0. No territory, commercial-use or output clause.
+- **Pixal3D** (image to 3D). Code: `TencentARC/Pixal3D` (f7cf384) `LICENSE`,
+  **MIT** (© 2026 Tencent), and `NOTICE`, which adds a non-binding
+  "Responsible Use" note (no non-consensual sexual content, content
+  involving minors, impersonation and the like) and lists third-party
+  components: TRELLIS.2, Direct3D-S2 and MoGe (MIT) and "dinov2"
+  (Apache-2.0). Weights: `TencentARC/Pixal3D` (b0cb2e1), the same MIT
+  `LICENSE` and a `NOTICE` without the Responsible Use note.
+  - **The EU block is gone.** The repo's first `LICENSE` (d42dcaa,
+    2026-05-12) allowed academic use only and said Pixal3D "IS NOT INTENDED
+    FOR USE WITHIN THE EUROPEAN UNION". Commit 5098ba1 (2026-05-20,
+    "update LICENSE") replaced it with MIT.
+  - **TRELLIS.2** (`microsoft/TRELLIS.2`, 75fbf01): MIT. Pixal3D's `main`
+    branch is built on its code. **Direct3D-S2** (`DreamTechAI/Direct3D-S2`,
+    a1cf235, `LICENSE.txt`): MIT; only Pixal3D's `paper` branch uses it.
+  - **The NOTICE does not cover every model Pixal3D downloads.** Its
+    `pipeline.json` and `inference.py` also load:
+    - **DINOv3** (`facebook/dinov3-vitl16-pretrain-lvd1689m`, ea8dc28,
+      gated; `inference.py` uses the ungated mirror
+      `camenduru/dinov3-vitl16-pretrain-lvd1689m`), under Meta's **DINOv3
+      License** (`LICENSE.md`, 2025-08-19), not Apache-2.0. Worldwide; for
+      users in the EEA the licensor is Meta Platforms Ireland. It allows
+      use, modification and redistribution, commercial use included, makes
+      the user the owner of derivatives they make, and claims nothing over
+      outputs. It forbids uses that break trade controls or relate to
+      "military or warfare purposes … or the development or use of guns or
+      illegal weapons", and is governed by Californian law. The
+      "dinov2" line in the NOTICE is MoGe's vendored DINOv2 code.
+    - **RMBG-2.0** (`briaai/RMBG-2.0`, 6a88d6a, gated), the background
+      remover named in `pipeline.json`: the Bria RMBG-2.0 licence, linked to
+      **CC BY-NC 4.0**; the gate form says the weights are "open source for
+      non commercial use only" and asks the user to acknowledge
+      "non commercial use to be Personal use / Academy / Non profit".
+      Pixal3D loads it whenever the pipeline is created, and runs it on any
+      input image without a real alpha channel. The original BiRefNet
+      weights (`ZhengPeng7/BiRefNet`, e2bf8e4) that the same loader
+      defaults to are **MIT**.
+    - **MoGe-2** (`Ruicheng/moge-2-vitl`, now `microsoft/moge-2-vitl`,
+      5d29d9b): code MIT, weights **CC BY-NC-SA 4.0**, "for non-commercial
+      use only" (MoGe README). `inference.py` uses it to estimate the camera
+      field of view, unless `--fov` is given.
+    - **NAF** (`valeoai/NAF`, 37f2dfc, fetched through `torch.hub`):
+      Apache-2.0.
+- **UniRig** (rigging). Code: `VAST-AI-Research/UniRig` (6793c66)
+  `LICENSE`, **MIT** (© 2025 VAST-AI-Research), but it vendors Michelangelo
+  code under **GPL-3.0** (`src/model/michelangelo/LICENSE`). Weights:
+  `VAST-AI/UniRig` (36842e2), model card `license: mit`. GPL-3.0 binds
+  redistributing the tool, which this project does not do; it does not
+  cover the rigs the tool outputs.
+- **Puppeteer** (rigging and video-guided animation). Code:
+  `Seed3D/Puppeteer` (1c0f9fc) `LICENSE`, **Apache-2.0**. Weights:
+  `Seed3D/Puppeteer` (d83b1b7), model card `license: apache-2.0`. Its
+  submodules are not Apache-2.0:
+  - **PartField** (skinning; NVIDIA License): "The Work and any derivative
+    works thereof only may be used or intended for use non-commercially …
+    for non-commercial research and educational purposes only";
+  - **Michelangelo** (skeleton): GPL-3.0;
+  - **CoTracker** (animation): CC BY-NC 4.0;
+  - **Video Depth Anything** (animation): the small model Apache-2.0, the
+    large one CC BY-NC 4.0;
+  - ptlflow: Apache-2.0.
+
+  So Puppeteer's rigging, which needs PartField, is limited to
+  non-commercial research and education, a narrower grant than
+  "personal use", and the pipeline does not use Puppeteer. Its
+  video-guided animation (see Animation, above) would need CoTracker, also
+  non-commercial.
 
 ### Palette and lighting
 
@@ -2163,6 +2271,15 @@ The first milestone is a vertical slice.
     change), and `fit_gear.py --mesh FILE --spec FILE.json` prepares and
     fits a piece modelled elsewhere. See [Gear](#gear) and
     [Asset lifecycle](#asset-lifecycle).
+- **AI asset pipeline** (#42): Python scripts in `tools/asset_pipeline/`
+  that run on a rented GPU (vast.ai): Z-Image Turbo for text to image,
+  Pixal3D for image to 3D, set up by `setup_instance.sh`; and
+  `tools/blender/cleanup_generated.py`, run locally through `run.sh`. Like
+  Blender, they are build-time tools and not a gate; their `--dry-run`s,
+  which need only Python's standard library, are covered by
+  `tests/test_asset_pipeline.gd`. The runbook is
+  [`ASSET_PIPELINE.md`](ASSET_PIPELINE.md); the licences are in
+  [AI pipeline licences](#ai-pipeline-licences).
 - **Tests**: [GUT](https://github.com/bitwes/Gut) 9.7.1 (MIT), vendored in
   `addons/gut/`. The live-LLM tests (scripts that extend `LlmTest`) are
   skipped in CI and run weekly on the owner's machine instead, from a systemd

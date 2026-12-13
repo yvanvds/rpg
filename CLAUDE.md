@@ -142,6 +142,12 @@ status (`draft` or `approved`), in
   in [`docs/DESIGN.md`](docs/DESIGN.md#tech-choices).
 - **Python is allowed only under `tools/`**, because Blender's API and the AI
   asset pipeline are Python-only. The game itself stays GDScript.
+- **The AI asset pipeline** (`tools/asset_pipeline/`, prompt batches in
+  `asset_batches/`) runs on a rented GPU, following the runbook
+  [`docs/ASSET_PIPELINE.md`](docs/ASSET_PIPELINE.md). Never rent a GPU or
+  spend money without the owner; `--dry-run` needs neither. Its raw outputs
+  (`asset_runs/`) are never committed; only the assets
+  `tools/blender/cleanup_generated.py` writes to `assets/generated/` are.
 
 ## Asset licensing
 

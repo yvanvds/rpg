@@ -14,6 +14,9 @@ const GENERATED_DIRS: Array[String] = [
 	"res://assets/mossbrook_items/",
 	"res://assets/mossbrook_portraits/",
 	"res://assets/characters/base_body/",
+	# The cleaned output of the AI asset pipeline (tools/blender/cleanup_generated.py),
+	# once a batch is committed.
+	"res://assets/generated/",
 ]
 const STATUSES: Array[String] = ["draft", "approved"]
 
@@ -76,9 +79,12 @@ func test_a_file_missing_from_the_manifest_is_caught() -> void:
 	assert_does_not_have(files, "res://assets/mossbrook_items/icons/amulet.png.import")
 
 
-## Every file under [param dir], recursively, less .import files.
+## Every file under [param dir], recursively, less .import files; none when
+## the directory is not there (yet).
 func _files_in(dir: String) -> Array[String]:
 	var out: Array[String] = []
+	if not DirAccess.dir_exists_absolute(dir):
+		return out
 	for file in DirAccess.get_files_at(dir):
 		if file.get_extension() != "import":
 			out.append(dir + file)

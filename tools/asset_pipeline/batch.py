@@ -1,0 +1,332 @@
+"""Prompt batches for the AI asset pipeline (docs/ASSET_PIPELINE.md): the
+batch format, its validation, and what every pipeline script shares.
+
+A batch is asset_batches/<batch>.json:
+
+    {
+        "batch": "hair_01",              # the file's name, without .json
+        "description": "…",
+        "assets": [
+            {
+                "id": "crop_side_part",  # [a-z][a-z0-9_]*, unique in the batch
+                "kind": "hair",          # a kind in kinds.json
+                "prompt": "…",           # the subject, in plain words
+                "style": "painterly_v1", # a style block in styles.json
+                "framing": "hair_on_mannequin_3q",  # a framing preset there
+                "variants": 4,           # images to make, 1 to 16
+                "seed": 1000,            # variant n (from 1) uses seed + n - 1
+                "size_m": 0.45,          # optional: the longest side, metres
+                "note": "…"              # optional: for people, not the model
+            }
+        ]
+    }
+
+Variant n of asset ID is the image <out>/<batch>/ID_n.png and the model
+<out>/<batch>/models/ID_n.glb. The raw outputs live under <out> (by default
+asset_runs/ in the repo, which git and Godot ignore); only the cleaned assets
+that tools/blender/cleanup_generated.py writes are committed.
+
+Standard library only, so --dry-run runs anywhere, without a GPU, and
+inside Blender's Python.
+"""
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import sys
+
+PIPELINE_DIR = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.abspath(os.path.join(PIPELINE_DIR, "..", ".."))
+STYLES_PATH = os.path.join(PIPELINE_DIR, "styles.json")
+KINDS_PATH = os.path.join(PIPELINE_DIR, "kinds.json")
+DEFAULT_OUT = os.path.join(REPO, "asset_runs")
+MANIFEST = "manifest.json"
+MODELS = "models"
+
+ID_PATTERN = re.compile(r"^[a-z][a-z0-9_]*$")
+MAX_ID = 48
+MAX_PROMPT = 600
+MAX_VARIANTS = 16
+MAX_SEED = 2 ** 31 - 1
+BATCH_KEYS = {"batch", "description", "assets"}
+ASSET_KEYS = {"id", "kind", "prompt", "style", "framing", "variants", "seed", "size_m", "note"}
+REQUIRED_ASSET_KEYS = ("id", "kind", "prompt", "style", "framing", "variants", "seed")
+
+
+class BatchError(Exception):
+    """A batch (or the pipeline's own config) that is not valid; [errors]
+    lists every problem found, one line each."""
+
+    def __init__(self, path, errors):
+        self.path = path
+        self.errors = errors
+        super().__init__("\n".join(f"{path}: {error}" for error in errors))
+
+
+def read_json(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except FileNotFoundError:
+        raise BatchError(path, ["no such file"])
+    except json.JSONDecodeError as e:
+        raise BatchError(path, [f"not valid JSON: {e.msg} (line {e.lineno}, column {e.colno})"])
+
+
+class Config:
+    """styles.json and kinds.json."""
+
+    def __init__(self, styles_path=STYLES_PATH, kinds_path=KINDS_PATH):
+        styles = read_json(styles_path)
+        kinds = read_json(kinds_path)
+        self.style_blocks = styles.get("style_blocks", {})
+        self.framings = styles.get("framing_presets", {})
+        self.forbidden = [term.lower() for term in styles.get("forbidden_terms", [])]
+        self.kinds = kinds.get("kinds", {})
+        errors = []
+        for name, block in self.style_blocks.items():
+            for term in self.forbidden_in(block.get("text", "")):
+                errors.append(f"style block \"{name}\" names \"{term}\"")
+        for name, framing in self.framings.items():
+            for key in ("template", "lighting"):
+                for term in self.forbidden_in(framing.get(key, "")):
+                    errors.append(f"framing preset \"{name}\" names \"{term}\"")
+            if framing.get("template", "").count("{subject}") != 1:
+                errors.append(f"framing preset \"{name}\": its template must hold {{subject}} once")
+            for kind in framing.get("kinds", []):
+                if kind not in self.kinds:
+                    errors.append(f"framing preset \"{name}\" names an unknown kind \"{kind}\"")
+        if errors:
+            raise BatchError(styles_path, errors)
+
+    def forbidden_in(self, text):
+        """The forbidden terms (names of games, studios and artists, and
+        "in the style of") in [text], matched whole-word, ignoring case."""
+        lowered = text.lower()
+        found = [term for term in self.forbidden
+                 if re.search(r"(?<![a-z0-9])" + re.escape(term) + r"(?![a-z0-9])", lowered)]
+        # "style of" inside "in the style of" is one mistake, not two.
+        return [term for term in found if not any(term != other and term in other for other in found)]
+
+    def prompt(self, asset):
+        """The full text-to-image prompt for [asset]: the framing's template
+        around the asset's prompt, the framing's lighting, then the style
+        block."""
+        framing = self.framings[asset["framing"]]
+        subject = asset["prompt"].strip().rstrip(".")
+        return " ".join([framing["template"].replace("{subject}", subject), framing["lighting"],
+                         self.style_blocks[asset["style"]]["text"]])
+
+
+class Batch:
+    def __init__(self, path, data, config):
+        self.path = path
+        self.name = data["batch"]
+        self.description = data.get("description", "")
+        self.assets = data["assets"]
+        self.config = config
+
+    def images(self):
+        """Every image the batch makes, in order: dicts with the asset, the
+        variant number (from 1), the seed, the file stem (ID_n) and the
+        prompt."""
+        out = []
+        for asset in self.assets:
+            prompt = self.config.prompt(asset)
+            for n in range(1, asset["variants"] + 1):
+                out.append({"asset": asset, "variant": n, "seed": asset["seed"] + n - 1,
+                            "stem": f"{asset['id']}_{n}", "prompt": prompt})
+        return out
+
+    def image(self, stem):
+        for image in self.images():
+            if image["stem"] == stem:
+                return image
+        return None
+
+    def run_dir(self, out):
+        return os.path.join(out, self.name)
+
+
+def load(path, config=None):
+    """The batch at [path], validated; raises BatchError listing every
+    problem."""
+    config = config or Config()
+    data = read_json(path)
+    errors = validate(data, config, os.path.splitext(os.path.basename(path))[0])
+    if errors:
+        raise BatchError(path, errors)
+    return Batch(path, data, config)
+
+
+def validate(data, config, expected_name):
+    """Every problem with the batch [data], as messages; empty when it is
+    valid."""
+    if not isinstance(data, dict):
+        return ["the batch must be a JSON object"]
+    errors = []
+    for key in sorted(set(data) - BATCH_KEYS):
+        errors.append(f"unknown key \"{key}\" (expected {', '.join(sorted(BATCH_KEYS))})")
+    if data.get("batch") != expected_name:
+        errors.append(f"\"batch\" is {json.dumps(data.get('batch'))}; it must be the file's name, "
+                      f"\"{expected_name}\"")
+    if "description" in data and not isinstance(data["description"], str):
+        errors.append("\"description\" must be a string")
+    assets = data.get("assets")
+    if not isinstance(assets, list) or not assets:
+        errors.append("\"assets\" must be a non-empty list")
+        return errors
+    seen = set()
+    for i, asset in enumerate(assets):
+        where = f"assets[{i}]"
+        if not isinstance(asset, dict):
+            errors.append(f"{where}: must be an object")
+            continue
+        if isinstance(asset.get("id"), str):
+            where = f"assets[{i}] ({asset['id']})"
+        errors.extend(f"{where}: {error}" for error in validate_asset(asset, config))
+        asset_id = asset.get("id")
+        if isinstance(asset_id, str):
+            if asset_id in seen:
+                errors.append(f"{where}: the id \"{asset_id}\" is used twice")
+            seen.add(asset_id)
+    return errors
+
+
+def _is_int(value):
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def validate_asset(asset, config):
+    errors = []
+    for key in sorted(set(asset) - ASSET_KEYS):
+        errors.append(f"unknown key \"{key}\" (expected {', '.join(sorted(ASSET_KEYS))})")
+    for key in REQUIRED_ASSET_KEYS:
+        if key not in asset:
+            errors.append(f"missing \"{key}\"")
+    asset_id = asset.get("id")
+    if "id" in asset and (not isinstance(asset_id, str) or not ID_PATTERN.match(asset_id)
+                          or len(asset_id) > MAX_ID):
+        errors.append(f"\"id\" {json.dumps(asset_id)} must be lower-case letters, digits and _, "
+                      f"starting with a letter, at most {MAX_ID} characters")
+    kind = asset.get("kind")
+    if "kind" in asset and kind not in config.kinds:
+        errors.append(f"unknown kind {json.dumps(kind)} (expected one of {', '.join(config.kinds)})")
+    prompt = asset.get("prompt")
+    if "prompt" in asset:
+        if not isinstance(prompt, str) or not prompt.strip():
+            errors.append("\"prompt\" must be a non-empty string")
+        else:
+            if len(prompt) > MAX_PROMPT:
+                errors.append(f"\"prompt\" is {len(prompt)} characters; at most {MAX_PROMPT}")
+            if "{" in prompt or "}" in prompt:
+                errors.append("\"prompt\" may not contain { or }")
+            for term in config.forbidden_in(prompt):
+                errors.append(f"\"prompt\" names \"{term}\": describe the look in our own words, "
+                              "never by a game, studio or artist")
+    style = asset.get("style")
+    if "style" in asset and style not in config.style_blocks:
+        errors.append(f"unknown style block {json.dumps(style)} "
+                      f"(expected one of {', '.join(config.style_blocks)})")
+    framing = asset.get("framing")
+    if "framing" in asset:
+        if framing not in config.framings:
+            errors.append(f"unknown framing preset {json.dumps(framing)} "
+                          f"(expected one of {', '.join(config.framings)})")
+        elif kind in config.kinds and kind not in config.framings[framing].get("kinds", []):
+            errors.append(f"framing preset \"{framing}\" is not for {kind} "
+                          f"(it is for {', '.join(config.framings[framing].get('kinds', []))})")
+    variants = asset.get("variants")
+    if "variants" in asset and (not _is_int(variants) or not 1 <= variants <= MAX_VARIANTS):
+        errors.append(f"\"variants\" {json.dumps(variants)} must be a whole number from 1 to {MAX_VARIANTS}")
+    seed = asset.get("seed")
+    if "seed" in asset and (not _is_int(seed) or not 0 <= seed or
+                            (_is_int(variants) and seed + max(variants, 1) - 1 > MAX_SEED)):
+        errors.append(f"\"seed\" {json.dumps(seed)} must be a whole number from 0 to {MAX_SEED} "
+                      "(less the variants)")
+    if "size_m" in asset:
+        size = asset["size_m"]
+        if isinstance(size, bool) or not isinstance(size, (int, float)) or not 0 < size <= 50:
+            errors.append(f"\"size_m\" {json.dumps(size)} must be a number of metres above 0, at most 50")
+    if "note" in asset and not isinstance(asset["note"], str):
+        errors.append("\"note\" must be a string")
+    return errors
+
+
+# --- Shared by the scripts ------------------------------------------------------
+
+
+def parser(description):
+    """An argparse parser with the arguments every pipeline script takes."""
+    p = argparse.ArgumentParser(description=description)
+    p.add_argument("batch", help="the batch file, e.g. asset_batches/hair_01.json")
+    p.add_argument("--out", default=DEFAULT_OUT,
+                   help="where the raw outputs go: <out>/<batch>/ (default: asset_runs/ in the repo)")
+    p.add_argument("--dry-run", action="store_true",
+                   help="validate the batch and print the plan; needs no GPU and writes nothing")
+    return p
+
+
+def load_or_exit(prog, path):
+    """load(), or exit with status 2 and every problem, one per line."""
+    try:
+        return load(path)
+    except BatchError as e:
+        lines = [f"{prog}: {e.path}: {error}" for error in e.errors]
+        lines.append(f"{prog}: the batch is not valid; nothing was done")
+        print("\n".join(lines), file=sys.stderr)
+        sys.exit(2)
+
+
+def ensure_dir(path):
+    """Creates [path]. A directory made under the repo's asset_runs/ gets a
+    .gdignore, so Godot never imports the raw outputs."""
+    os.makedirs(path, exist_ok=True)
+    root = os.path.abspath(DEFAULT_OUT)
+    if os.path.abspath(path).startswith(root) and os.path.isdir(root):
+        marker = os.path.join(root, ".gdignore")
+        if not os.path.exists(marker):
+            open(marker, "w").close()
+
+
+def read_manifest(run_dir):
+    """The run manifest generate_images.py writes, or an empty one."""
+    path = os.path.join(run_dir, MANIFEST)
+    if not os.path.exists(path):
+        return {"images": {}}
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def write_manifest(run_dir, manifest):
+    path = os.path.join(run_dir, MANIFEST)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(manifest, f, indent=1, sort_keys=True)
+        f.write("\n")
+    os.replace(tmp, path)
+
+
+def fingerprint(image, settings):
+    """What an image was made from: its prompt, seed and the generator's
+    settings. A rerun remakes an image only when this changes."""
+    text = json.dumps({"prompt": image["prompt"], "seed": image["seed"], **settings}, sort_keys=True)
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
+
+
+def kept_images(batch, run_dir):
+    """The batch's images that are in [run_dir] (the ones the owner kept),
+    in batch order."""
+    return [image for image in batch.images()
+            if os.path.exists(os.path.join(run_dir, image["stem"] + ".png"))]
+
+
+def summary(batch):
+    images = batch.images()
+    kinds = {}
+    for asset in batch.assets:
+        kinds[asset["kind"]] = kinds.get(asset["kind"], 0) + 1
+    return (f"batch {batch.name}: {len(batch.assets)} assets "
+            f"({', '.join(f'{n} {kind}' for kind, n in kinds.items())}), {len(images)} images")
