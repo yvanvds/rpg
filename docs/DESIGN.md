@@ -264,7 +264,10 @@ Claude CLI provider, with a spinner that keeps turning while a request runs.
   KayKit model its sheet names, so each NPC looks different. The models'
   weapons and shields are hidden: villagers go unarmed, which also tells
   Marta from the player (both Knights). The NPC bodies are outside the map's
-  areas, so they are not baked into the navigation mesh.
+  areas, so they are not baked into the navigation mesh. **Planned** (#41):
+  NPCs move onto the player's [base-body system](#player-character), each
+  with the race, slider values, colours, hair and worn [gear](#gear) its
+  sheet gives, baked like the player's.
 - **Schedules**: an NPC walks (2 m/s) along a navigation path to the place
   its schedule names for the time of day, then stands about there: it waits
   4–10 s, then wanders (1 m/s) to another spot within 2 m of the marker.
@@ -788,13 +791,59 @@ section of `world.json` (see [Save files](#save-files)).
 ## Player character
 
 - A **blank slate**, created by the player.
-- **Multiple races** from a high-fantasy set. A clockwork/automaton race is being
-  considered as the steampunk entry point (see
-  [Open questions](#open-questions)).
-- Asset approach: **one shared humanoid skeleton and animation set**. Races are
-  made from body proportions plus swappable heads, ears and colours.
+- **Races**: the first playable races are **human, elf and dwarf**. Human is
+  the base body as it is; an elf is taller and slimmer, with pointed ears; a
+  dwarf is short and broad, with short legs, and is the stress test for
+  everything that has to fit any body. Further races, among them a gnome and a
+  clockwork/automaton race as the steampunk entry point, are an
+  [open question](#open-questions).
 - NPCs may react differently to the player's race. This emerges from the runtime
   prompts; it is not scripted.
+
+Decided on 2026-12-12; **planned**, none of it is built yet. Today the player
+is the KayKit Knight (see [Art direction](#art-direction)).
+
+- **One parametric base body** for every humanoid: an MPFB (MakeHuman's
+  Blender add-on) human, whose core assets are CC0, in underwear, on **one
+  game rig** with one animation set. The look test that brings it into the
+  game with painterly materials is #35; the headless Blender and MPFB toolchain that builds it is #34.
+- **Body and face sliders** are blend shapes on that body (#36). Face sliders
+  never change the cranium. Head size is a bone scale, so a helmet only has to
+  follow that one number.
+- **Races are a preset, slider ranges and race extras** (elf ears, the dwarf's
+  shapes) on the same body (#37). Every race shares the one mesh, the one rig
+  and the one set of gear.
+- **A deep character creator** on New game (#38), with fine face sculpting.
+  It has **no guard rails** against ugly results: making a good-looking
+  character is part of the challenge. The look stays stylised through the
+  materials, textures and base mesh, not by limiting the sliders.
+- **Baked appearance**: outside the creator, the chosen appearance is baked
+  into a fixed mesh, so a unique character costs no more to draw than a stock
+  model (#36).
+- **Animation** for the new rig: see [Art direction](#art-direction).
+- **NPCs use the same system** (#41): the same body, sliders, races and gear
+  (see [NPCs in the village](#npcs-in-the-village) and
+  [World data](#world-data)).
+
+### Gear
+
+Decided on 2026-12-12; **planned** in #39 (fitting) and #40 (equipment
+slots). Today no item shows on the character.
+
+- Crafted gear **shows on the character**. The first slots are **chest, head
+  and weapon**.
+- A gear piece is its base type's mesh plus **2–3 tint channels** (primary,
+  secondary, trim), like dyes. This extends the single `tint` that
+  [items](#items) carry today.
+- Every soft gear piece carries the body sliders' shape keys, made in Blender
+  with Surface Deform, so it fits any body the creator can make. The body and
+  its gear are driven by the same slider weights.
+- Gear **hides the body zones it covers**. A head piece declares whether it
+  hides the hair, the ears or the face.
+- Chest pieces stop at the hip for now: no long coats or robes.
+- Weapons are rigid and attach to the hand bone at a normalised grip point.
+- Whether an NPC can `give_item` gear it is wearing, and whether gear given to
+  an NPC is worn, is an [open question](#open-questions).
 
 ## Camera and controls
 
@@ -826,31 +875,69 @@ section of `world.json` (see [Save files](#save-files)).
 
 ## Art direction
 
-- 3D at **modest fidelity**: "games from ~10 years ago are good enough". It must
-  stay **light on the GPU** (frame cap, simple shading).
-- **Flat-shaded, stylised low-poly.** This style was chosen because it lets
-  mixed free asset packs blend together. Unify them with a shared palette,
-  shared lighting, and optionally a toon/outline shader.
-- Assets: **free packs from the internet, CC0 preferred** (e.g. Quaternius,
-  KayKit, Kenney, Poly Haven). Mixing packs is expected. Licensing rules are in
-  [`CLAUDE.md`](../CLAUDE.md#asset-licensing); attribution goes in
-  [`CREDITS.md`](../CREDITS.md).
-- **Blender**, scripted and run headless via Python, may be used to recolour
-  assets, kitbash (e.g. add steampunk parts to fantasy buildings), or model
-  simple props.
+Changed on 2026-12-12 from the flat-shaded low-poly look of the free packs,
+which could not fill a whole world in one consistent style and read as too
+cartoonish.
+
+- **Painterly stylised realism.** Textures that look hand-painted, stylised
+  proportions, a strong palette and atmosphere. The quality bar is a
+  well-made MMO of around 2012, but the style is described in our own words
+  and copied from no one: no game's or artist's name ever goes into an asset
+  prompt.
+- **Target hardware: a laptop with a dedicated GPU.** Fidelity goes up from
+  the starter set, and the cost is managed with LODs, visibility ranges and
+  baked lighting and textures.
+- **Migrate one asset at a time.** The KayKit and Kenney assets described
+  below stay until something replaces them, so a mixed look is expected for
+  a while. There is no big-bang switch.
+- Licensing rules are in [`CLAUDE.md`](../CLAUDE.md#asset-licensing);
+  attribution goes in [`CREDITS.md`](../CREDITS.md).
+- **Free assets** (CC0 preferred, e.g. Quaternius, Poly Haven) only for
+  generic things such as rocks, trees and furniture, and only when they fit
+  the painterly look.
+- **Custom assets** are either modelled by scripts or made by the **AI asset
+  pipeline**. Scripted models come from headless Blender, driven by Python
+  (**planned**, #34), or, as now, from Godot
+  ([`tools/generate_props.gd`](../tools/generate_props.gd)). The AI asset
+  pipeline (**planned**, #42) runs:
+  1. Claude writes prompt batches: one fixed style block, neutral flat
+     lighting, a plain background and fixed framing (characters in an A-pose,
+     weapons lying flat in side view).
+  2. Text-to-image (Z-Image Turbo) runs on a rented GPU (vast.ai), in one
+     batched session.
+  3. The owner deletes the bad images.
+  4. Image-to-3D (Pixal3D) turns the rest into models.
+  5. Creatures are rigged (UniRig or Puppeteer).
+  6. Headless Blender cleans up: decimate, LODs, re-baked textures, and
+     normalised scale, orientation and origin.
+
+  The models' licences are checked in #42 before the first run.
+- **Characters** are built on one parametric base body; see
+  [Player character](#player-character) and [Gear](#gear).
+- **Animation**: no Mixamo; its files may not be redistributed (see
+  [`CLAUDE.md`](../CLAUDE.md#asset-licensing)). CC0 sources come first: the
+  Quaternius Universal Animation Library, and the KayKit clips retargeted to
+  the base body's rig. Options for later: video-guided animation with
+  Puppeteer and text-to-motion models (HY-Motion's licence may exclude the
+  EU). Game code keeps naming animations through `CharacterAnimations`, never by clip name.
+
+What is there now:
+
 - **Starter set**: KayKit Adventurers (characters), KayKit Medieval Hexagon
   (buildings, fences, props, trees, rocks) and Kenney Survival Kit (workbench,
   anvil, tools, grass), under `assets/<pack>/` and listed in
   [`CREDITS.md`](../CREDITS.md). Player and NPCs share the KayKit rig: one
-  skeleton with separate head, body, arm and leg meshes, which leaves room for
-  races as proportions plus swappable heads. Game code names animations
-  through `CharacterAnimations` (`scripts/characters/`), never by clip name.
+  skeleton with separate head, body, arm and leg meshes. They stand in until
+  the [base body](#player-character) replaces them. Game code names
+  animations through `CharacterAnimations` (`scripts/characters/`), never by
+  clip name.
 - **Mossbrook props** (`assets/mossbrook_props/`, CC0): the steampunk accents
   (gears in three sizes, straight pipe, elbow, valve, boiler) and three
   bushes. None of the free packs had brass gears or pipes, and their bushes
-  were textured leaf cards rather than flat low-poly, so these are modelled in
-  code by [`tools/generate_props.gd`](../tools/generate_props.gd), which writes
-  the `.glb` files. Change a model there and rerun it rather than editing the
+  were textured leaf cards that did not match the flat-shaded starter set, so
+  these are modelled in code by
+  [`tools/generate_props.gd`](../tools/generate_props.gd), which writes the
+  `.glb` files. Change a model there and rerun it rather than editing the
   `.glb`. They are built at 1 unit = 1 m, so they import at scale 1.
 - **Mossbrook items** (`assets/mossbrook_items/`, CC0): the stock models of
   the base item types and the material shapes, and their icons, made by the
@@ -862,7 +949,8 @@ section of `world.json` (see [Save files](#save-files)).
 
 ### Palette and lighting
 
-The shared look lives in
+This is the look of the village as it is now, with the starter set. The
+shared look lives in
 [`scenes/env/world_environment.tscn`](../scenes/env/world_environment.tscn);
 every outdoor scene instances it rather than setting up its own light.
 
@@ -901,7 +989,8 @@ wood, wells and vellum, lit from above, set in Cinzel and EB Garamond. Its
 README holds the principles, colours, type, spacing, shapes, states and
 motion; its components are written for HTML and CSS and are the reference
 for how each screen should look. The owner chose this "realistic high
-fantasy" look for the UI even though the 3D world is stylised low-poly.
+fantasy" look for the UI, which the 3D world's move to
+[painterly stylised realism](#art-direction) now brings closer.
 
 - **Tokens are the source of truth.** `design_system/tokens.json` is mapped
   into Godot by [`tools/build_ui_theme.gd`](../tools/build_ui_theme.gd)
@@ -1114,8 +1203,9 @@ as one line naming the file.
 - `data/places/<village id>.json`: a village (`id`, `name`, `description`) and
   its named `places`, each with a stable `id`, `name` and `description`. Place
   ids are what `walk_to` targets and what the map places markers for.
-- `data/npcs/<id>.json`: `id`, `name`, `race` (a plain string: the race list is
-  an [open question](#open-questions)), `age`, `role`, `faction` (an id, or
+- `data/npcs/<id>.json`: `id`, `name`, `race` (a plain string; the playable
+  races are human, elf and dwarf, and the rest of the race list is an
+  [open question](#open-questions)), `age`, `role`, `faction` (an id, or
   `""` for none), `appearance`, `personality`, `speech_style`, `backstory`,
   `secrets`, `goals` and `knows` (lists of strings), `relationships`
   (`{"npcs": {id: attitude}, "factions": {id: attitude}}`), `schedule` (a place
@@ -1123,6 +1213,10 @@ as one line naming the file.
   (`[{"item_id", "count"}]`, each id a material or an item from `items/`),
   and optionally `model` (a KayKit Adventurers stand-in body: `Knight`,
   `Mage`, `Rogue` or `Barbarian`) and `quest_giver` with a `quest_seed` idea.
+  **Planned** (#41): next to `appearance`, the sheet gets the NPC's look on
+  the [base body](#player-character): a race the body system knows, slider
+  values, colours, hair and worn gear. The authoring AI writes both together,
+  so the model and the text never contradict each other.
 - `data/items/base_types.json`, `materials.json` and `items.json`: the base
   item types, the materials and the ready-made items (see [Items](#items)).
 
@@ -1221,8 +1315,12 @@ The first milestone is a vertical slice.
   whose sandbox would block the game from spawning the host's `claude` CLI.
   CI pins the same version in `.github/workflows/ci.yml` (`GODOT_VERSION`).
 - **GDScript**. Not C#, which would need the .NET build of Godot.
-- **Renderer**: Forward+, with V-Sync on and the frame rate capped at 60 to stay
-  light on the GPU.
+- **Renderer**: Forward+, with V-Sync on and the frame rate capped at 60. The
+  target hardware is a laptop with a dedicated GPU (see
+  [Art direction](#art-direction)).
+- **Blender**, run headless from scripts, becomes a build-time tool for
+  making and cleaning up assets, with MPFB for the base body (**planned**,
+  #34). The game never needs it at run time.
 - **Tests**: [GUT](https://github.com/bitwes/Gut) 9.7.1 (MIT), vendored in
   `addons/gut/`.
 
@@ -1235,5 +1333,9 @@ settled, move the decision into the relevant section above.
   during play versus pre-generated at build time. The current lean is "a lot at
   build time".
 - **Combat design**: combat exists but is rare. Nothing is designed yet.
-- **Race list**: the exact set of playable races (including whether there is a
-  clockwork/automaton race).
+- **Race list**: the first races are decided (human, elf and dwarf; see
+  [Player character](#player-character)). Still open: which races come next,
+  including a **gnome** (Fizzwick, in `data/npcs/fizzwick.json`, is one) and
+  the clockwork/automaton race.
+- **Gear and NPCs**: can an NPC `give_item` gear it is wearing, and is a gear
+  item given to an NPC worn? (See [Gear](#gear).)
