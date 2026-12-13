@@ -1,0 +1,224 @@
+extends GutTest
+## The races (data/characters/races.json, CharacterRaces; docs/DESIGN.md,
+## "Player character"): human, elf and dwarf are a preset, slider ranges and
+## race extras on the one base body. Every preset lies within its race's
+## ranges and every range within the slider's own; an appearance is checked
+## against its race's ranges, and changing race moves the sliders into the
+## new race's ranges and resets the extras it does not have. The dwarf
+## preset stands 1.30-1.45 m tall, the elf preset taller than the human's.
+
+const BASE_BODY := preload("res://scenes/characters/base_body.tscn")
+const ELF_EARS: Array[String] = ["elf_ear_length", "elf_ear_point", "elf_ear_angle"]
+
+var _races: CharacterRaces
+var _sliders: CharacterSliders
+
+
+func before_each() -> void:
+	_sliders = CharacterSliders.get_default()
+	_races = CharacterRaces.load_file(CharacterRaces.DEFAULT_PATH)
+
+
+func test_the_races_file_is_valid() -> void:
+	assert_eq(_races.errors, PackedStringArray(), "no validation errors")
+	assert_eq(_races.ids(), PackedStringArray(["human", "elf", "dwarf"]))
+	assert_eq(_races.get_race("human").preset, {}, "the human is the base body as it is")
+	assert_eq(_races.get_race("human").ranges, {}, "with the full default ranges")
+	assert_eq(_races.get_race("elf").extras, ELF_EARS)
+	assert_eq(_races.get_race("dwarf").extras, ["dwarf_build", "dwarf_brow"])
+
+
+func test_every_preset_lies_within_its_ranges_and_every_range_within_the_sliders() -> void:
+	for race_id in _races.ids():
+		for slider in _sliders.sliders:
+			var span := _races.slider_range(race_id, slider.id)
+			var where := "%s %s" % [race_id, slider.id]
+			assert_true(span[0] >= slider.min and span[1] <= slider.max,
+					"%s: range %s within %s..%s" % [where, span, slider.min, slider.max])
+			var value := _races.preset_value(race_id, slider.id)
+			assert_true(value >= span[0] and value <= span[1], "%s: preset %s within %s" % [where, value, span])
+			var default := _races.default_value(race_id, slider.id)
+			assert_true(default >= span[0] and default <= span[1], "%s: default %s within %s" % [where, default, span])
+		var race := _races.get_race(race_id)
+		for id: String in race.preset:
+			assert_eq(CharacterAppearance.value_problem(_sliders, id, race.preset[id], _races, race_id), "",
+					"%s preset %s is a valid value" % [race_id, id])
+
+
+func test_race_extras_are_one_shape_sliders_only_their_race_has() -> void:
+	for slider in _sliders.sliders:
+		var one_shape: bool = slider.get("shapes", []).size() == 1
+		assert_eq(_races.is_race_only(slider.id), one_shape, "%s is race-only iff it has one shape" % slider.id)
+	for id in ELF_EARS:
+		assert_true(_races.applies("elf", id))
+		assert_false(_races.applies("human", id))
+		assert_false(_races.applies("dwarf", id))
+	assert_true(_races.applies("dwarf", "dwarf_build"))
+	assert_false(_races.applies("elf", "dwarf_build"))
+	assert_true(_races.applies("dwarf", "height"), "every race has the shared sliders")
+
+
+func test_bad_races_are_rejected_with_a_reason() -> void:
+	var cases := {
+		"range of \"height\" (-2..0) must lie within the slider's -1..1": _with_race({"ranges": {"height": [-2, 0]}}),
+		"preset of \"height\" (0.5) must lie within the race's range -1..0": _with_race({"ranges": {"height": [-1, 0]}, "preset": {"height": 0.5}}),
+		"range of \"height\": min must be below max": _with_race({"ranges": {"height": [0.5, 0.5]}}),
+		"preset of unknown slider \"tail\"": _with_race({"preset": {"tail": 1}}),
+		"preset of \"elf_ear_point\", which is another race's extra": _with_race({"preset": {"elf_ear_point": 1}}),
+		"extra \"wings\" is not a slider": _with_race({"extras": ["wings"]}),
+		"missing \"ranges\"": {"races": [_human(), {"id": "orc", "name": "Orc", "preset": {}, "extras": []}]},
+		"duplicate id": {"races": [_human(), _human()]},
+		"the default race \"human\" is missing": {"races": []},
+	}
+	for reason: String in cases:
+		var races := CharacterRaces.new()
+		races.read(cases[reason], "races.json")
+		assert_eq(races.errors.size(), 1, reason)
+		if races.errors.size() > 0:
+			assert_string_contains(races.errors[0], reason)
+	var good := CharacterRaces.new()
+	good.read(_with_race({"ranges": {"height": [-1, 0]}, "preset": {"height": -0.5}}), "races.json")
+	assert_eq(good.errors, PackedStringArray())
+
+
+func test_an_appearance_is_checked_against_its_races_ranges() -> void:
+	var dwarf := CharacterAppearance.preset("dwarf")
+	var tallest := _races.slider_range("dwarf", "height")[1]
+	assert_lt(tallest, 0.0)
+	assert_eq(dwarf.set_value("height", tallest), "", "the top of the dwarf's range")
+	assert_string_contains(dwarf.set_value("height", 0.0), "outside -1..-0.5 for race \"dwarf\"")
+	assert_eq(dwarf.get_value("height"), tallest, "a dwarf can't be set taller than its range")
+	assert_string_contains(dwarf.set_value("elf_ear_length", 0.5), "is not one of race \"dwarf\"'s sliders")
+	assert_string_contains(CharacterAppearance.new().set_value("dwarf_build", 1.0), "is not one of race \"human\"'s sliders")
+	var saved := {"race": "dwarf", "sliders": {"height": 0.3}, "skin_color": "#ffffff", "eye_color": "#6b4a2b"}
+	assert_string_contains(CharacterAppearance.dict_problem(saved), "outside -1..-0.5 for race \"dwarf\"")
+	saved.sliders = {"height": -0.7, "dwarf_build": 0.8}
+	assert_eq(CharacterAppearance.dict_problem(saved), "")
+	saved.race = "human"
+	assert_string_contains(CharacterAppearance.dict_problem(saved), "\"dwarf_build\" is not one of race \"human\"'s sliders")
+	saved.race = "gnome"
+	assert_string_contains(CharacterAppearance.dict_problem(saved), "unknown race \"gnome\" (expected one of human, elf, dwarf)")
+
+
+func test_a_missing_slider_starts_at_its_default_moved_into_the_race() -> void:
+	var dwarf := CharacterAppearance.new()
+	assert_eq(dwarf.set_race("dwarf"), "")
+	assert_eq(dwarf.get_value("height"), -0.5, "the default height, moved into the dwarf's range")
+	assert_eq(dwarf.get_value("dwarf_build"), 0.3)
+	assert_eq(dwarf.get_value("nose_width"), 0.0)
+
+
+func test_changing_race_moves_the_sliders_into_range_and_resets_the_extras() -> void:
+	var looks := CharacterAppearance.preset("elf")
+	for id in ELF_EARS:
+		assert_gt(looks.get_value(id), 0.0, "the elf preset has elf ears: %s" % id)
+	assert_eq(looks.set_value("jaw_width", -0.9), "")
+
+	assert_eq(looks.set_race("human"), "")
+	for id in ELF_EARS:
+		assert_eq(looks.get_value(id), 0.0, "the elf-only %s is reset" % id)
+		assert_false(looks.to_dict().sliders.has(id))
+	assert_eq(looks.get_value("jaw_width"), -0.9, "an in-range slider keeps its value")
+	assert_eq(looks.set_value("height", 0.8), "")
+	assert_eq(looks.set_value("leg_length", 0.6), "")
+	assert_eq(looks.set_value("head_size", 0.9), "")
+
+	assert_eq(looks.set_race("dwarf"), "")
+	assert_eq(looks.race, "dwarf")
+	assert_eq(looks.get_value("height"), -0.5, "too tall for a dwarf: moved to the top of the range")
+	assert_eq(looks.get_value("leg_length"), 0.0)
+	assert_eq(looks.get_value("head_size"), 0.95)
+	assert_eq(looks.get_value("jaw_width"), -0.9)
+	assert_eq(looks.get_value("dwarf_build"), 0.3, "the dwarf's extra starts at its range's bottom")
+	for id in ELF_EARS:
+		assert_eq(looks.get_value(id), 0.0)
+	assert_eq(CharacterAppearance.dict_problem(looks.to_dict()), "", "the result is a valid dwarf")
+
+	assert_string_contains(looks.set_race("troll"), "unknown race \"troll\"")
+	assert_eq(looks.race, "dwarf", "a refused race changes nothing")
+
+
+func test_random_stays_within_the_races_ranges() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 37
+	for race_id in _races.ids():
+		for i in 5:
+			var looks := CharacterAppearance.random(rng, race_id)
+			assert_eq(looks.race, race_id)
+			assert_eq(CharacterAppearance.dict_problem(looks.to_dict()), "", "a random %s is valid" % race_id)
+			for slider in _sliders.sliders:
+				if not _races.applies(race_id, slider.id):
+					assert_false(looks.sliders.has(slider.id), "a %s has no %s" % [race_id, slider.id])
+
+
+func test_the_dwarf_is_short_and_the_elf_tall() -> void:
+	var human := _standing_height(CharacterAppearance.preset("human"))
+	var elf := _standing_height(CharacterAppearance.preset("elf"))
+	var dwarf := _standing_height(CharacterAppearance.preset("dwarf"))
+	assert_between(dwarf, 1.30, 1.45, "the dwarf preset stands %.2f m tall" % dwarf)
+	assert_gt(elf, human, "the elf preset (%.2f m) is taller than the human (%.2f m)" % [elf, human])
+	var tall_dwarf := CharacterAppearance.preset("dwarf")
+	for id in ["height", "leg_length", "torso_length", "neck_length", "head_size"]:
+		tall_dwarf.set_value(id, _races.slider_range("dwarf", id)[1])
+	var tallest := _standing_height(tall_dwarf)
+	assert_lt(tallest, 1.6, "the tallest dwarf (%.2f m) is still short" % tallest)
+
+
+func test_the_race_extras_reshape_the_model() -> void:
+	var model: Node3D = BASE_BODY.instantiate()
+	add_child_autofree(model)
+	var body: MeshInstance3D = model.find_child("Body", true, false)
+	var elf := CharacterAppearance.preset("elf")
+	elf.apply(model)
+	for id in ELF_EARS:
+		assert_almost_eq(body.get_blend_shape_value(body.find_blend_shape_by_name(id)), elf.get_value(id), 0.0001)
+	var dwarf := CharacterAppearance.preset("dwarf")
+	dwarf.apply(model)
+	assert_almost_eq(body.get_blend_shape_value(body.find_blend_shape_by_name("dwarf_build")), 1.0, 0.0001)
+	for id in ELF_EARS:
+		assert_eq(body.get_blend_shape_value(body.find_blend_shape_by_name(id)), 0.0, "no elf ears on a dwarf")
+
+
+## How tall [param looks] stands: the baked, skinned base body's top minus
+## its bottom, at rest.
+func _standing_height(looks: CharacterAppearance) -> float:
+	var model: Node3D = BASE_BODY.instantiate()
+	add_child_autofree(model)
+	looks.bake(model)
+	var skeleton: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
+	var top := -INF
+	var bottom := INF
+	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		var binds: Array[Transform3D] = []
+		for bind in mesh.skin.get_bind_count():
+			var bone := mesh.skin.get_bind_bone(bind)
+			if bone < 0:
+				bone = skeleton.find_bone(mesh.skin.get_bind_name(bind))
+			binds.append(skeleton.get_bone_global_pose(bone) * mesh.skin.get_bind_pose(bind))
+		var arrays := mesh.mesh.surface_get_arrays(0)
+		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+		var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+		var per_vertex := bones.size() / vertices.size()
+		for i in vertices.size():
+			var point := Vector3.ZERO
+			for k in per_vertex:
+				var weight := weights[i * per_vertex + k]
+				if weight > 0.0:
+					point += binds[bones[i * per_vertex + k]] * vertices[i] * weight
+			top = maxf(top, point.y)
+			bottom = minf(bottom, point.y)
+	return top - bottom
+
+
+func _human() -> Dictionary:
+	return {"id": "human", "name": "Human", "preset": {}, "ranges": {}, "extras": []}
+
+
+## A file with the human, an elf (whose extra makes the elf ears race-only)
+## and a test race with [param fields] over an empty one.
+func _with_race(fields: Dictionary) -> Dictionary:
+	var race := {"id": "test", "name": "Test", "preset": {}, "ranges": {}, "extras": []}
+	race.merge(fields, true)
+	var elf := {"id": "elf", "name": "Elf", "preset": {}, "ranges": {}, "extras": ["elf_ear_point"]}
+	return {"races": [_human(), elf, race]}

@@ -27,9 +27,11 @@
 		{"id": "neck_thickness", "group": "body", "label": "Neck thickness", "shapes": ["neck_thickness_neg", "neck_thickness_pos"], "min": -1, "max": 1, "default": 0},
 		{"id": "neck_length", "group": "body", "label": "Neck length", "shapes": ["neck_length_neg", "neck_length_pos"], "min": -1, "max": 1, "default": 0},
 		{"id": "head_size", "group": "body", "label": "Head size", "bone": "Head", "min": 0.85, "max": 1.2, "default": 1},
+		{"id": "dwarf_build", "group": "body", "label": "Dwarven build", "shapes": ["dwarf_build"], "min": 0, "max": 1, "default": 0},
 		{"id": "brow_height", "group": "face/brows", "label": "Brow height", "shapes": ["brow_height_neg", "brow_height_pos"], "min": -1, "max": 1, "default": 0},
 		{"id": "brow_angle", "group": "face/brows", "label": "Brow angle", "shapes": ["brow_angle_neg", "brow_angle_pos"], "min": -1, "max": 1, "default": 0},
 		{"id": "brow_ridge", "group": "face/brows", "label": "Brow ridge", "shapes": ["brow_ridge_neg", "brow_ridge_pos"], "min": -1, "max": 1, "default": 0},
+		{"id": "dwarf_brow", "group": "face/brows", "label": "Heavy brow", "shapes": ["dwarf_brow"], "min": 0, "max": 1, "default": 0},
 		{"id": "eye_size", "group": "face/eyes", "label": "Eye size", "shapes": ["eye_size_neg", "eye_size_pos"], "min": -1, "max": 1, "default": 0},
 		{"id": "eye_spacing", "group": "face/eyes", "label": "Eye spacing", "shapes": ["eye_spacing_neg", "eye_spacing_pos"], "min": -1, "max": 1, "default": 0},
 		{"id": "eye_height", "group": "face/eyes", "label": "Eye height", "shapes": ["eye_height_neg", "eye_height_pos"], "min": -1, "max": 1, "default": 0},
@@ -56,6 +58,9 @@
 		{"id": "ear_size", "group": "face/ears", "label": "Ear size", "shapes": ["ear_size_neg", "ear_size_pos"], "min": -1, "max": 1, "default": 0},
 		{"id": "ear_angle", "group": "face/ears", "label": "Ear angle", "shapes": ["ear_angle_neg", "ear_angle_pos"], "min": -1, "max": 1, "default": 0},
 		{"id": "ear_rotation", "group": "face/ears", "label": "Ear rotation", "shapes": ["ear_rotation_neg", "ear_rotation_pos"], "min": -1, "max": 1, "default": 0},
-		{"id": "ear_lobes", "group": "face/ears", "label": "Ear lobes", "shapes": ["ear_lobes_neg", "ear_lobes_pos"], "min": -1, "max": 1, "default": 0}
+		{"id": "ear_lobes", "group": "face/ears", "label": "Ear lobes", "shapes": ["ear_lobes_neg", "ear_lobes_pos"], "min": -1, "max": 1, "default": 0},
+		{"id": "elf_ear_length", "group": "face/ears", "label": "Ear length", "shapes": ["elf_ear_length"], "min": 0, "max": 1, "default": 0},
+		{"id": "elf_ear_point", "group": "face/ears", "label": "Ear point", "shapes": ["elf_ear_point"], "min": 0, "max": 1, "default": 0},
+		{"id": "elf_ear_angle", "group": "face/ears", "label": "Ear tip angle", "shapes": ["elf_ear_angle"], "min": 0, "max": 1, "default": 0}
 	]
 }

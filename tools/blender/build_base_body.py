@@ -13,8 +13,9 @@ underwear, and writes to assets/characters/base_body/ (or DIR):
   (assets/characters/base_body/*.tres, see the .glb.import file). The Body and
   Underwear carry a per-vertex ambient-occlusion term in their vertex colour,
   which the skin shader paints in.
-  Every mesh carries the slider blend shapes (BODY_SLIDERS and FACE_SLIDERS
-  below; data/characters/sliders.json maps the game's sliders onto them).
+  Every mesh carries the slider blend shapes (BODY_SLIDERS, FACE_SLIDERS and
+  the race extras' RACE_SHAPES below; data/characters/sliders.json maps the
+  game's sliders onto them).
 - blend_shapes.json: the blend shapes' manifest: each one's group (body or
   face) and how far it moves each bone's joint, which the mesh cannot carry
   (see CharacterAppearance in scripts/characters/).
@@ -214,6 +215,78 @@ FACE_SLIDERS = {
     "ear_lobes": (both("ear-lobe-decr"), both("ear-lobe-incr")),
 }
 
+# --- Race extras ---------------------------------------------------------------
+#
+# One-shape sliders (0..1) that only some races have (data/characters/
+# races.json lists each race's extras): the shape at full weight, where the
+# shared sliders cannot reach. Each is MPFB targets with weights, or a
+# scripted sculpt ({"sculpt": name}, a function in SCULPTS below), and a
+# group, as above. The shape is named after the slider.
+
+
+def sculpt(name):
+    return {"sculpt": name}
+
+
+RACE_SHAPES = {
+    # The elf's ears (sculpted: MPFB's pointed-ear targets move the tip by 2 cm
+    # at most): longer, pointed, and swept back.
+    "elf_ear_length": ("face", sculpt("ear_length")),
+    "elf_ear_point": ("face", sculpt("ear_point")),
+    "elf_ear_angle": ("face", sculpt("ear_angle")),
+    # The dwarf's build: a broad, deep trunk, thick arms and legs, big hands
+    # and feet, a thick neck and shorter legs, beyond the shared sliders.
+    "dwarf_build": ("body", {"targets": {
+        "torso-scale-horiz-incr": 0.8,
+        "torso-scale-depth-incr": 0.8,
+        "measure-shoulder-dist-incr": 0.6,
+        "l-upperarm-scale-horiz-incr": 1.0, "r-upperarm-scale-horiz-incr": 1.0,
+        "l-upperarm-scale-depth-incr": 1.0, "r-upperarm-scale-depth-incr": 1.0,
+        "l-upperarm-muscle-incr": 0.6, "r-upperarm-muscle-incr": 0.6,
+        "l-lowerarm-scale-horiz-incr": 1.0, "r-lowerarm-scale-horiz-incr": 1.0,
+        "l-lowerarm-scale-depth-incr": 1.0, "r-lowerarm-scale-depth-incr": 1.0,
+        "l-upperleg-scale-horiz-incr": 0.7, "r-upperleg-scale-horiz-incr": 0.7,
+        "l-upperleg-scale-depth-incr": 0.7, "r-upperleg-scale-depth-incr": 0.7,
+        "l-lowerleg-scale-horiz-incr": 0.7, "r-lowerleg-scale-horiz-incr": 0.7,
+        "l-lowerleg-scale-depth-incr": 0.7, "r-lowerleg-scale-depth-incr": 0.7,
+        "upperlegs-height-decr": 0.6,
+        "lowerlegs-height-decr": 0.6,
+        "l-hand-scale-incr": 0.5, "r-hand-scale-incr": 0.5,
+        "l-hand-fingers-diameter-incr": 1.0, "r-hand-fingers-diameter-incr": 1.0,
+        "l-foot-scale-horiz-incr": 0.6, "r-foot-scale-horiz-incr": 0.6,
+        "neck-scale-horiz-incr": 0.6,
+        "neck-scale-depth-incr": 0.4,
+    }}),
+    # The dwarf's heavy, low brow, beyond the brow-ridge slider (sculpted:
+    # pushed further, MPFB's brow target makes a sharp shelf, and its
+    # forehead targets move the cranium).
+    "dwarf_brow": ("face", sculpt("brow")),
+}
+
+# The elf-ear sculpts work on the body vertices of MPFB's "ears" vertex group,
+# per side. An ear vertex's share of a sculpt grows from 0 at EAR_PIVOT (a
+# fraction of the ear's height, from its bottom) to 1 at its top, and from 0
+# where the ear joins the head to 1 EAR_ROOT_FALLOFF (metres) away from it, so
+# the root stays on the head. Lengths are in metres, at full weight.
+EAR_PIVOT = 0.45
+EAR_ROOT_FALLOFF = 0.006
+EAR_LENGTH = 0.045
+# The direction the ear grows in: up, a little back and out.
+EAR_LENGTH_DIRECTION = (0.15, 0.4, 1.0)
+EAR_POINT_PINCH = 0.75
+EAR_POINT_RISE = 0.012
+EAR_ANGLE_DEGREES = 25.0
+EAR_ANGLE_SWEEP = 0.025
+EAR_ANGLE_FLARE = 0.006
+
+# The brow sculpt pushes the body's face forward and down around the brow
+# line (the eyebrows' vertices), falling off with the distance d from it as
+# exp(-(d / BROW_FALLOFF)^2), so the ridge is smooth and runs on across the
+# bridge of the nose. Metres, at full weight.
+BROW_FALLOFF = 0.014
+BROW_FORWARD = 0.016
+BROW_DOWN = 0.005
+
 # The cranium, which no face shape may move by more than CRANIUM_TOLERANCE
 # (metres): the body vertices the head bone carries at least half of that lie
 # within CRANIUM_TOP of the crown, or more than CRANIUM_BEHIND behind the head
@@ -347,6 +420,147 @@ def macro_offsets(base, values):
     return offsets
 
 
+def smoothstep(values):
+    return values * values * (3.0 - 2.0 * values)
+
+
+def in_group(obj, name):
+    """Whether each vertex of [obj] has at least half weight in vertex group [name]."""
+    index = obj.vertex_groups[name].index
+    return numpy.array([any(g.group == index and g.weight > 0.5 for g in vertex.groups)
+                        for vertex in obj.data.vertices])
+
+
+class Subject:
+    """What the sculpts work on: the full body mesh at rest ([base], its
+    vertices), its rig and its proxies' vertices at rest ([proxies], by
+    name); the regions they need are worked out once, when first asked
+    for."""
+
+    def __init__(self, basemesh, base, rig, proxies):
+        self.basemesh = basemesh
+        self.base = base
+        self.rig = rig
+        self.proxies = proxies
+        self._ears = None
+        self._body = None
+
+    @property
+    def body(self):
+        if self._body is None:
+            self._body = in_group(self.basemesh, "body")
+        return self._body
+
+    @property
+    def ears(self):
+        if self._ears is None:
+            self._ears = ear_regions(self.basemesh, self.base, self.body)
+        return self._ears
+
+
+def ear_regions(basemesh, base, body):
+    """The two ears, for the ear sculpts: for each, its side (1 left, -1
+    right), its vertices on the full mesh and, per vertex, its height share
+    (0 at EAR_PIVOT, 1 at the ear's top) and root share (0 where the ear
+    joins the head, 1 from EAR_ROOT_FALLOFF away), and the ear's pivot and
+    top."""
+    mesh = basemesh.data
+    ear = in_group(basemesh, "ears") & body
+    edges = numpy.empty(len(mesh.edges) * 2, dtype=numpy.int64)
+    mesh.edges.foreach_get("vertices", edges)
+    first, second = edges.reshape(-1, 2).T
+    root = numpy.zeros(len(base), dtype=bool)
+    for here, there in ((first, second), (second, first)):
+        root[here[ear[here] & ~ear[there] & body[there]]] = True
+    regions = []
+    for side in (1.0, -1.0):
+        mine = ear & (base[:, 0] * side > 0.0)
+        indices = numpy.nonzero(mine)[0]
+        points = base[indices]
+        roots = base[root & mine]
+        distance = numpy.linalg.norm(points[:, None, :] - roots[None, :, :], axis=2).min(axis=1)
+        low, top = points[:, 2].min(), points[:, 2].max()
+        pivot = low + EAR_PIVOT * (top - low)
+        regions.append({
+            "side": side,
+            "indices": indices,
+            "points": points,
+            "height": numpy.clip((points[:, 2] - pivot) / (top - pivot), 0.0, 1.0),
+            "root": smoothstep(numpy.clip(distance / EAR_ROOT_FALLOFF, 0.0, 1.0)),
+            "pivot": numpy.array([points[:, 0].mean(), points[:, 1].mean(), pivot]),
+            "tip": points[numpy.argmax(points[:, 2])],
+        })
+    return regions
+
+
+def sculpt_ear_length(subject, offsets):
+    """The upper ear grows up, a little back and out."""
+    direction = numpy.array(EAR_LENGTH_DIRECTION, dtype=numpy.float64)
+    direction /= numpy.linalg.norm(direction)
+    for ear in subject.ears:
+        share = ear["height"] ** 1.5 * ear["root"]
+        offsets[ear["indices"]] += share[:, None] * EAR_LENGTH * direction * (ear["side"], 1.0, 1.0)
+
+
+def sculpt_ear_point(subject, offsets):
+    """The upper ear narrows (front to back) to its top, which rises a
+    little: a point."""
+    for ear in subject.ears:
+        share = ear["root"]
+        pinch = (ear["tip"][1] - ear["points"][:, 1]) * EAR_POINT_PINCH * ear["height"] ** 2 * share
+        offsets[ear["indices"], 1] += pinch
+        offsets[ear["indices"], 2] += EAR_POINT_RISE * ear["height"] ** 4 * share
+
+
+def sculpt_ear_angle(subject, offsets):
+    """The upper ear tilts back (about the ear's own sideways axis), its top
+    sweeps back (so a lengthened ear grows back as well as up) and it flares
+    out a little."""
+    angle = math.radians(EAR_ANGLE_DEGREES)
+    cosine, sine = math.cos(angle), math.sin(angle)
+    for ear in subject.ears:
+        share = ear["height"] * ear["root"]
+        relative = ear["points"] - ear["pivot"]
+        # Blender's back is +Y: the top (+Z) turns towards +Y.
+        turned_y = relative[:, 1] * cosine + relative[:, 2] * sine
+        turned_z = -relative[:, 1] * sine + relative[:, 2] * cosine
+        offsets[ear["indices"], 1] += (turned_y - relative[:, 1]) * share
+        offsets[ear["indices"], 2] += (turned_z - relative[:, 2]) * share
+        offsets[ear["indices"], 1] += EAR_ANGLE_SWEEP * ear["height"] ** 1.5 * ear["root"]
+        offsets[ear["indices"], 0] += ear["side"] * EAR_ANGLE_FLARE * ear["height"] ** 2 * ear["root"]
+
+
+def sculpt_brow(subject, offsets):
+    """A heavy, low brow: the face around the brow line pushed forward and
+    down."""
+    base = subject.base
+    brows = subject.proxies["Eyebrows"]
+    joint = subject.rig.data.bones["head"].head_local
+    # The front of the face near the brows (Blender's front is -Y).
+    near = subject.body & (base[:, 1] < joint.y - 0.03) \
+        & (numpy.abs(base[:, 2] - brows[:, 2].mean()) < 4.0 * BROW_FALLOFF)
+    indices = numpy.nonzero(near)[0]
+    distance = numpy.linalg.norm(base[indices][:, None, :] - brows[None, :, :], axis=2).min(axis=1)
+    share = numpy.exp(-(distance / BROW_FALLOFF) ** 2)
+    offsets[indices, 1] -= share * BROW_FORWARD
+    offsets[indices, 2] -= share * BROW_DOWN
+
+
+SCULPTS = {
+    "ear_length": sculpt_ear_length,
+    "ear_point": sculpt_ear_point,
+    "ear_angle": sculpt_ear_angle,
+    "brow": sculpt_brow,
+}
+
+
+def sculpt_offsets(subject, name):
+    """The vertex offsets of the scripted sculpt [name], on the full mesh."""
+    offsets = numpy.zeros_like(subject.base)
+    SCULPTS[name](subject, offsets)
+    return offsets
+
+
 def sample_shapes(basemesh, rig, proxies, face_extra):
     """Each slider shape as offsets from the base body: of the full body mesh's
     vertices, of each proxy's vertices and of each bone's joint. The rig and
@@ -379,13 +593,17 @@ def sample_shapes(basemesh, rig, proxies, face_extra):
         for slider, ends in sliders.items():
             for suffix, spec in zip(("_neg", "_pos"), ends):
                 specs[slider + suffix] = (group, spec)
+    specs.update(RACE_SHAPES)
     for name in face_extra:
         specs["check_" + name] = ("face", {"targets": {name: 1.0}})
 
     shapes = {}
+    subject = Subject(basemesh, base, rig, base_proxies)
     for name, (group, spec) in specs.items():
         if "macros" in spec:
             offsets = macro_offsets(base, spec["macros"])
+        elif "sculpt" in spec:
+            offsets = sculpt_offsets(subject, spec["sculpt"])
         else:
             offsets = target_offsets(basemesh, spec["targets"])
         offsets[:, 2] -= (base + offsets)[body, 2].min() - sole

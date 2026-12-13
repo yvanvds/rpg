@@ -1,8 +1,8 @@
 class_name CharacterAppearance
 extends RefCounted
-## How one character looks (docs/DESIGN.md, "Player character"): a race,
-## the body and face slider values (CharacterSliders), a skin colour, an eye
-## colour and a hair id.
+## How one character looks (docs/DESIGN.md, "Player character"): a race
+## (CharacterRaces), the body and face slider values (CharacterSliders), a
+## skin colour, an eye colour and a hair id.
 ##
 ## [codeblock]
 ## var looks := CharacterAppearance.from_dict(saved)
@@ -21,11 +21,12 @@ extends RefCounted
 ## keeps its skin and skeleton and animates as before, but can no longer be
 ## re-shaped: build a fresh instance for that.
 ##
-## No value within a slider's min..max is refused or nudged towards a
-## "nice" one: the creator has no guard rails.
+## The slider values are checked against the race's ranges: a race is a
+## preset, slider ranges and race extras on the one base body
+## ([method preset], [method set_race]). No value within the race's range is
+## refused or nudged towards a "nice" one: the creator has no guard rails.
 
-const RACES: Array[String] = ["human"]
-const DEFAULT_RACE := "human"
+const DEFAULT_RACE := CharacterRaces.DEFAULT_RACE
 ## The skin texture is light; the skin colour multiplies it, so these are
 ## multipliers, not skin tones.
 const DEFAULT_SKIN_COLOR := "#ffffff"
@@ -49,8 +50,11 @@ const META_BAKED := &"character_appearance_baked"
 
 static var _manifest := {}
 
+## The race's id. Change it with [method set_race], which moves the
+## sliders into the new race's ranges.
 var race := DEFAULT_RACE
-## Slider id -> value. A slider that is not here is at its default.
+## Slider id -> value. A slider that is not here is at its default, moved
+## into the race's range (CharacterRaces.default_value).
 var sliders := {}
 var skin_color := Color.html(DEFAULT_SKIN_COLOR)
 var eye_color := Color.html(DEFAULT_EYE_COLOR)
@@ -58,26 +62,61 @@ var eye_color := Color.html(DEFAULT_EYE_COLOR)
 var hair := ""
 ## The slider definitions this appearance is checked against.
 var definitions: CharacterSliders
+## The races this appearance is checked against.
+var races: CharacterRaces
 
 
-func _init(slider_definitions: CharacterSliders = null) -> void:
+func _init(slider_definitions: CharacterSliders = null, race_definitions: CharacterRaces = null) -> void:
 	definitions = slider_definitions if slider_definitions != null else CharacterSliders.get_default()
+	races = race_definitions if race_definitions != null else CharacterRaces.get_default()
 
 
-## The value of slider [param id]: its own, or the slider's default.
+## An appearance at race [param race_id]'s preset, or null (with an error)
+## for an unknown race.
+static func preset(race_id: String, slider_definitions: CharacterSliders = null,
+		race_definitions: CharacterRaces = null) -> CharacterAppearance:
+	var looks := CharacterAppearance.new(slider_definitions, race_definitions)
+	if not looks.races.has_race(race_id):
+		push_error("CharacterAppearance: unknown race \"%s\"" % race_id)
+		return null
+	looks.race = race_id
+	for id: String in looks.races.get_race(race_id).preset:
+		looks.sliders[id] = looks.races.preset_value(race_id, id)
+	return looks
+
+
+## The value of slider [param id]: its own, or its default for the race.
 func get_value(id: String) -> float:
 	if sliders.has(id):
 		return sliders[id]
-	return float(definitions.get_slider(id).get("default", 0.0))
+	return races.default_value(race, id)
 
 
 ## Sets slider [param id] to [param value]. Returns why it cannot (an
-## unknown slider, a value outside min..max), or "" when it did.
+## unknown slider, one the race does not have, a value outside the race's
+## range), or "" when it did.
 func set_value(id: String, value: float) -> String:
-	var problem := value_problem(definitions, id, value)
+	var problem := value_problem(definitions, id, value, races, race)
 	if problem == "":
 		sliders[id] = value
 	return problem
+
+
+## Changes the race to [param race_id], keeping as much of the look as the
+## new race allows: each slider moves to the nearest value in the new
+## race's range, and the race-only sliders the new race does not have go
+## back to their defaults. Returns why it cannot (an unknown race), or "".
+func set_race(race_id: String) -> String:
+	if not races.has_race(race_id):
+		return "unknown race \"%s\" (expected one of %s)" % [race_id, ", ".join(races.ids())]
+	race = race_id
+	for id: String in sliders.keys():
+		if not races.applies(race, id):
+			sliders.erase(id)
+		else:
+			var span := races.slider_range(race, id)
+			sliders[id] = clampf(sliders[id], span[0], span[1])
+	return ""
 
 
 func to_dict() -> Dictionary:
@@ -96,9 +135,10 @@ func to_dict() -> Dictionary:
 
 ## The appearance [param data] describes ([method to_dict]'s form), or null
 ## (with an error) when it is not valid; [method dict_problem] says why.
-static func from_dict(data: Variant, slider_definitions: CharacterSliders = null) -> CharacterAppearance:
-	var looks := CharacterAppearance.new(slider_definitions)
-	var problem := dict_problem(data, looks.definitions)
+static func from_dict(data: Variant, slider_definitions: CharacterSliders = null,
+		race_definitions: CharacterRaces = null) -> CharacterAppearance:
+	var looks := CharacterAppearance.new(slider_definitions, race_definitions)
+	var problem := dict_problem(data, looks.definitions, looks.races)
 	if problem != "":
 		push_error("CharacterAppearance: cannot read %s: %s" % [JSON.stringify(data), problem])
 		return null
@@ -112,19 +152,21 @@ static func from_dict(data: Variant, slider_definitions: CharacterSliders = null
 
 
 ## Why [param data] is not a valid appearance, or "".
-static func dict_problem(data: Variant, slider_definitions: CharacterSliders = null) -> String:
+static func dict_problem(data: Variant, slider_definitions: CharacterSliders = null,
+		race_definitions: CharacterRaces = null) -> String:
 	var definitions := slider_definitions if slider_definitions != null else CharacterSliders.get_default()
+	var races := race_definitions if race_definitions != null else CharacterRaces.get_default()
 	if not data is Dictionary:
 		return "not an object"
-	if not data.get("race") in RACES:
-		return "unknown race %s (expected one of %s)" % [JSON.stringify(data.get("race")), ", ".join(RACES)]
+	if not data.get("race") is String or not races.has_race(data.race):
+		return "unknown race %s (expected one of %s)" % [JSON.stringify(data.get("race")), ", ".join(races.ids())]
 	if not data.get("sliders") is Dictionary:
 		return "\"sliders\" must be an object"
 	for id: Variant in data.sliders:
 		var value: Variant = data.sliders[id]
 		if not (value is int or value is float):
 			return "slider \"%s\" must be a number" % id
-		var problem := value_problem(definitions, str(id), value)
+		var problem := value_problem(definitions, str(id), value, races, data.race)
 		if problem != "":
 			return problem
 	for field in ["skin_color", "eye_color"]:
@@ -135,13 +177,22 @@ static func dict_problem(data: Variant, slider_definitions: CharacterSliders = n
 	return ""
 
 
-## Why slider [param id] cannot be [param value], or "".
-static func value_problem(definitions: CharacterSliders, id: String, value: float) -> String:
+## Why slider [param id] cannot be [param value] for race [param race_id]
+## (in [param race_definitions], the default races if null), or "".
+static func value_problem(definitions: CharacterSliders, id: String, value: float,
+		race_definitions: CharacterRaces = null, race_id := DEFAULT_RACE) -> String:
+	var races := race_definitions if race_definitions != null else CharacterRaces.get_default()
 	var slider := definitions.get_slider(id)
 	if slider.is_empty():
 		return "unknown slider \"%s\"" % id
-	if not is_finite(value) or value < slider.min or value > slider.max:
-		return "slider \"%s\" is %s, outside %s..%s" % [id, _number(value), _number(slider.min), _number(slider.max)]
+	if not races.applies(race_id, id):
+		if races.has_race(race_id) and is_finite(value) and value == float(slider.default):
+			return ""
+		return "slider \"%s\" is not one of race \"%s\"'s sliders" % [id, race_id]
+	var span := races.slider_range(race_id, id)
+	if not is_finite(value) or value < span[0] or value > span[1]:
+		return "slider \"%s\" is %s, outside %s..%s" % [id, _number(value), _number(span[0]), _number(span[1])] \
+				+ ("" if span == PackedFloat64Array([slider.min, slider.max]) else " for race \"%s\"" % race_id)
 	return ""
 
 
@@ -149,12 +200,16 @@ static func _number(value: float) -> String:
 	return str(int(value)) if value == floorf(value) else str(value)
 
 
-## An appearance with every slider at a random value in its range, and a
-## random skin and eye colour.
-static func random(rng: RandomNumberGenerator, slider_definitions: CharacterSliders = null) -> CharacterAppearance:
-	var looks := CharacterAppearance.new(slider_definitions)
+## An appearance of race [param race_id] with every slider it has at a
+## random value in the race's range, and a random skin and eye colour.
+static func random(rng: RandomNumberGenerator, race_id := DEFAULT_RACE,
+		slider_definitions: CharacterSliders = null, race_definitions: CharacterRaces = null) -> CharacterAppearance:
+	var looks := CharacterAppearance.new(slider_definitions, race_definitions)
+	looks.race = race_id
 	for slider in looks.definitions.sliders:
-		looks.sliders[slider.id] = rng.randf_range(slider.min, slider.max)
+		if looks.races.applies(race_id, slider.id):
+			var span := looks.races.slider_range(race_id, slider.id)
+			looks.sliders[slider.id] = rng.randf_range(span[0], span[1])
 	var shade := rng.randf() * (SKIN_RANGE.size() - 1)
 	var step := mini(int(shade), SKIN_RANGE.size() - 2)
 	looks.skin_color = Color.html(SKIN_RANGE[step]).lerp(Color.html(SKIN_RANGE[step + 1]), shade - step)

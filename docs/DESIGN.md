@@ -800,9 +800,9 @@ section of `world.json` (see [Save files](#save-files)).
   prompts; it is not scripted.
 
 Decided on 2026-12-12. The base body is built and is the player's model
-(#35, a look test the owner judges), and its body and face sliders and the
-baked appearance are built (#36); the races, creator and gear are still
-**planned**. The player is still the plain base body, and the NPCs are still
+(#35, a look test the owner judges), its body and face sliders and the
+baked appearance are built (#36), and so are the races (#37); the creator
+and gear are still **planned**. The player is still the plain base body, and the NPCs are still
 KayKit characters (see [Art direction](#art-direction)).
 
 - **One parametric base body** for every humanoid: an MPFB (MakeHuman's
@@ -847,8 +847,9 @@ KayKit characters (see [Art direction](#art-direction)).
     negative value drives the first, a positive value the second. Each end
     is MPFB macro values (height, weight, muscle and gender run to MPFB's 0
     and 1) or MPFB targets with weights, listed in the build script's
-    `BODY_SLIDERS` and `FACE_SLIDERS`. A one-shape slider (0..1) is allowed
-    by the format, for race extras.
+    `BODY_SLIDERS` and `FACE_SLIDERS`. The exceptions are the race extras
+    (below): one-shape sliders, 0..1, whose one blend shape is named after
+    the slider.
   - **The joints move with the shapes**: the build script refits the rig to
     each shape and writes how far it moves each joint to
     `assets/characters/base_body/blend_shapes.json`. `CharacterAppearance`
@@ -867,19 +868,64 @@ KayKit characters (see [Art direction](#art-direction)).
     nothing nudges it towards a "nice" one.
 - **`CharacterAppearance`**
   ([`scripts/characters/character_appearance.gd`](../scripts/characters/character_appearance.gd))
-  holds one character's look: a race (`human` until #37), the slider
-  values, a skin colour (a multiplier on the skin texture, set per instance
+  holds one character's look: a race, the slider values (checked against
+  the race's ranges), a skin colour (a multiplier on the skin texture, set per instance
   through the painterly shader's `instance_tint`), an eye colour (kept, but
   not shown yet: #46) and a hair id (a placeholder until #43).
   `to_dict`/`from_dict` refuse an unknown race or slider, an out-of-range
   value or a malformed colour with a reason, as the game data does.
   `apply(model)` shapes a base-body instance live; `bake(model)` bakes it.
   The debug scene `scenes/debug/character_sliders.tscn` has the model,
-  plain generated sliders, Random and Reset, and a walk toggle; it is a test
-  bench, not the creator.
-- **Races are a preset, slider ranges and race extras** (elf ears, the dwarf's
-  shapes) on the same body (#37). Every race shares the one mesh, the one rig
-  and the one set of gear.
+  plain generated sliders, a race picker (which shows only the race's
+  sliders, within its ranges), Random and Reset (to the race's preset), and
+  a walk toggle; it is a test bench, not the creator.
+- **Races are a preset, slider ranges and race extras** on the same body
+  (#37), not models of their own: every race shares the one mesh, the one
+  rig, the one set of animations and the one set of gear.
+  [`data/characters/races.json`](../data/characters/races.json) gives each
+  race an id, a name, a `preset` (slider values; a slider left out is at its
+  default), `ranges` (`[min, max]` per slider, where the race's range is
+  narrower than the slider's own) and `extras` (its race-only sliders).
+  `CharacterRaces` loads and validates it against the sliders, and
+  `WorldData` reports its problems at startup: every range must lie within
+  the slider's own, every preset value within the race's range, and no race
+  may set another race's extra.
+  - **Human**: the base body as it is: an empty preset and the full ranges.
+  - **Elf**: taller (about 1.96 m) and slimmer, with higher cheekbones and
+    a narrower jaw, chin and nose; its ranges cut off the heavy end of
+    weight, muscle, shoulders, neck, brow ridge, nose width, cheeks, jaw
+    and chin width, and the short end of height and chin length, so an elf
+    face runs longer and finer. Its extras are the **elf ears**: length,
+    point and tip angle (`elf_ear_length`, `elf_ear_point`,
+    `elf_ear_angle`).
+  - **Dwarf**: short (the preset stands about 1.37 m; the height slider
+    stops at −0.5 and leg length at 0, so the tallest dwarf is about
+    1.52 m), broad-shouldered, heavy, with short legs and arms, big hands, a
+    thick, short neck and a larger head. Its extras are a **dwarven build**
+    (`dwarf_build`, 0.3–1 for a dwarf: a broad, deep trunk, thick arms and
+    legs, broader hands and feet, a thicker neck and shorter legs, beyond
+    the shared sliders) and a **heavy brow** (`dwarf_brow`).
+  - **The extras' shapes** are built by `build_base_body.py` (`RACE_SHAPES`):
+    the dwarven build from MPFB targets; the elf ears and the heavy brow are
+    sculpted by the script, because MPFB's pointed-ear targets move the tip
+    by 2 cm at most, its brow target makes a sharp shelf when pushed further
+    and its forehead targets move the cranium. The ear sculpts move only
+    the upper ear, fading out where it joins the head; the brow sculpt
+    pushes the face around the eyebrows forward and down, fading with the
+    distance from them. All of them keep to the cranium rule.
+  - **Changing race** (`CharacterAppearance.set_race`) keeps as much of the
+    look as the new race allows: each slider moves to the nearest value in
+    the new race's range, and the race-only sliders the new race does not
+    have go back to their defaults. `CharacterAppearance.preset(race)`
+    starts from a race's preset; the creator (#38) decides when to offer it.
+    Within a race's range there are still no guard rails.
+  - **The same clips for every race**, at the same movement speed. Matching
+    the walk and run playback speed to a body's stride, so a dwarf's feet do
+    not slide, is #47.
+
+![The human, elf and dwarf presets side by side, and their faces](images/races.jpg)
+![The dwarf preset walking (top) and running (bottom)](images/races_dwarf_moving.jpg)
+
 - **A deep character creator** on New game (#38), with fine face sculpting.
   It has **no guard rails** against ugly results: making a good-looking
   character is part of the challenge. The look stays stylised through the
@@ -1475,7 +1521,7 @@ The first milestone is a vertical slice.
     rebuilds `assets/characters/base_body/` (see
     [Player character](#player-character)), with the slider blend shapes
     and their joint manifest (`blend_shapes.json`). It takes about 25 s; the
-    `.glb` is about 11 MB, as 90 blend shapes with normals (the local face
+    `.glb` is about 12 MB, as 95 blend shapes with normals (the local face
     shapes are stored sparse). A rerun writes the same bytes: the script
     writes its PNGs and manifest itself, and its occlusion rays follow a
     fixed pattern. It fails when a face shape moves the cranium;

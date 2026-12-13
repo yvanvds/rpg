@@ -1,15 +1,19 @@
 extends GutTest
 ## End-to-end: the sliders debug scene (scenes/debug/character_sliders.tscn,
-## #36) builds one slider per entry in data/characters/sliders.json, moving
-## one reshapes the live model, and Random and Reset replace the whole
-## appearance.
+## #36, #37) builds one slider per entry in data/characters/sliders.json,
+## moving one reshapes the live model, Random and Reset replace the whole
+## appearance, and the race picker changes the race: the sliders move into
+## its ranges, and only the sliders it has are shown.
 ##
 ## Run with a display (xvfb-run at 1920×1080, not --headless) to also save
 ## screenshots to user://screenshots/: character_sliders_bodies.png and
 ## character_sliders_faces.png (a grid of 8 random and extreme appearances,
-## whole body and face) and character_sliders_walk.png (walk frames of one).
+## whole body and face), character_sliders_walk.png (walk frames of one),
+## races.png (the human, elf and dwarf presets side by side, whole body and
+## face) and races_dwarf_moving.png (walk and run frames of the dwarf).
 
 const SCENE := preload("res://scenes/debug/character_sliders.tscn")
+const BASE_BODY := preload("res://scenes/characters/base_body.tscn")
 const GRID_COLUMNS := 4
 const SHOTS := 8
 
@@ -33,14 +37,19 @@ func _weight(shape: String) -> float:
 
 func test_there_is_one_slider_per_definition() -> void:
 	var definitions := CharacterSliders.get_default()
+	var races := CharacterRaces.get_default()
 	assert_eq(_scene.controls.size(), definitions.sliders.size())
 	for slider in definitions.sliders:
 		assert_true(_scene.controls.has(slider.id), "a control for %s" % slider.id)
 		var control: HSlider = _scene.controls.get(slider.id)
 		if control != null:
-			assert_eq(control.min_value, float(slider.min))
-			assert_eq(control.max_value, float(slider.max))
+			var human := races.applies("human", slider.id)
+			assert_eq(control.get_parent().visible, human, "%s shown only if a human has it" % slider.id)
+			if human:
+				assert_eq(control.min_value, float(slider.min))
+				assert_eq(control.max_value, float(slider.max))
 	assert_true(_scene.get_slider_window().is_open())
+	assert_eq(_scene.race_picker.get_item_metadata(_scene.race_picker.selected), "human")
 
 
 func test_moving_a_slider_reshapes_the_model() -> void:
@@ -68,6 +77,84 @@ func test_random_and_reset_replace_the_appearance() -> void:
 	for id: String in _scene.controls:
 		assert_eq(_scene.appearance.get_value(id), float(CharacterSliders.get_default().get_slider(id).default))
 	assert_eq(_weight("height_pos"), 0.0)
+
+
+func test_the_race_picker_moves_the_sliders_into_the_races_ranges() -> void:
+	var races := CharacterRaces.get_default()
+	_scene.controls.height.value = 0.6
+	_select_race("elf")
+	assert_eq(_scene.appearance.race, "elf")
+	assert_true(_scene.controls.elf_ear_point.get_parent().visible, "an elf has elf ears")
+	assert_false(_scene.controls.dwarf_build.get_parent().visible)
+	assert_eq(_scene.controls.height.value, 0.6, "in the elf's range: kept")
+	_scene.controls.elf_ear_point.value = 0.9
+	assert_almost_eq(_weight("elf_ear_point"), 0.9, 0.0001)
+
+	_select_race("dwarf")
+	assert_eq(_scene.appearance.race, "dwarf")
+	var height: HSlider = _scene.controls.height
+	assert_eq(height.max_value, races.slider_range("dwarf", "height")[1], "the dwarf's height range")
+	assert_eq(height.value, height.max_value, "too tall for a dwarf: moved to the top of the range")
+	assert_false(_scene.controls.elf_ear_point.get_parent().visible, "a dwarf has no elf ears")
+	assert_eq(_weight("elf_ear_point"), 0.0, "and the model lost them")
+	assert_true(_scene.controls.dwarf_build.get_parent().visible)
+	height.value = 0.5
+	assert_eq(_scene.appearance.get_value("height"), height.max_value, "the control cannot go past the range")
+
+	var buttons: Array[Button] = _scene.get_slider_window().get_actions()
+	buttons[1].pressed.emit()
+	assert_eq(_scene.appearance.to_dict(), CharacterAppearance.preset("dwarf").to_dict(), "Reset: the dwarf preset")
+	buttons[0].pressed.emit()
+	assert_eq(_scene.appearance.race, "dwarf", "Random keeps the race")
+	assert_eq(CharacterAppearance.dict_problem(_scene.appearance.to_dict()), "")
+
+
+## The human, elf and dwarf presets side by side, then the dwarf walking and
+## running.
+func test_screenshot_of_the_races() -> void:
+	var presets: Array[Node3D] = []
+	var offsets := {"human": -0.8, "elf": 0.0, "dwarf": 0.8}
+	_scene.model.visible = false
+	for race_id: String in offsets:
+		var model: Node3D = BASE_BODY.instantiate()
+		_scene.add_child(model)
+		model.position.x = offsets[race_id]
+		assert_true(CharacterAppearance.preset(race_id).bake(model))
+		CharacterAnimations.play(CharacterAnimations.find_player(model), &"idle")
+		presets.append(model)
+	var shots: Array[Image] = []
+	shots.append(await _shot(Vector3(0.0, 1.15, 5.2), Vector3(0.0, 1.0, 0.0), 0.5))
+	for model in presets:
+		for other in presets:
+			other.visible = other == model
+		var skeleton: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
+		var head := skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("Head")).origin
+		shots.append(await _shot(head + Vector3(0.6, 0.1, 0.45), head + Vector3(0.0, 0.06, 0.0), 0.25))
+	if shots[0] != null:
+		_save_row(shots.slice(0, 1), "races_bodies")
+		_save_row(shots.slice(1), "races_faces")
+
+	for model in presets:
+		model.queue_free()
+	_scene.model.visible = true
+	_scene.use_appearance(CharacterAppearance.preset("dwarf"))
+	var animation_player := CharacterAnimations.find_player(_scene.model)
+	var frames: Array[Image] = []
+	for game_name: StringName in [&"walk", &"run"]:
+		CharacterAnimations.play(animation_player, game_name)
+		for i in GRID_COLUMNS:
+			animation_player.seek(animation_player.current_animation_length * i / GRID_COLUMNS, true)
+			frames.append(await _shot(Vector3(2.4, 0.8, 2.0), Vector3(0.0, 0.65, 0.0), 0.3))
+		assert_eq(animation_player.current_animation, String(CharacterAnimations.clip_for(animation_player, game_name)))
+	_save_grid(frames, "races_dwarf_moving")
+
+
+func _select_race(race_id: String) -> void:
+	var picker: OptionButton = _scene.race_picker
+	for index in picker.item_count:
+		if picker.get_item_metadata(index) == race_id:
+			picker.select(index)
+			picker.item_selected.emit(index)
 
 
 ## 8 appearances: random ones and the extremes, then a walk.
@@ -140,6 +227,18 @@ func _shot(from: Vector3, to: Vector3, width: float) -> Image:
 	ui.visible = true
 	var crop := int(image.get_width() * width)
 	return image.get_region(Rect2i((image.get_width() - crop) / 2, 0, crop, image.get_height()))
+
+
+## [param images] in one row, at full size.
+func _save_row(images: Array, file: String) -> void:
+	var cell: Vector2i = images[0].get_size()
+	var row := Image.create(cell.x * images.size(), cell.y, false, images[0].get_format())
+	for i in images.size():
+		row.blit_rect(images[i], Rect2i(Vector2i.ZERO, cell), Vector2i(i * cell.x, 0))
+	DirAccess.make_dir_recursive_absolute("user://screenshots")
+	var path := "user://screenshots/%s.png" % file
+	row.save_png(path)
+	gut.p("screenshot: %s" % ProjectSettings.globalize_path(path))
 
 
 func _save_grid(images: Array[Image], file: String) -> void:

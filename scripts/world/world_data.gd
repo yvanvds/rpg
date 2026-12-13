@@ -26,11 +26,13 @@ extends Node
 ## Every problem is one line in [member errors], prefixed with the file it is
 ## in. The autoload reports them with push_error at startup; tests call
 ## [method load_dir] on a fixture directory and check [member errors].
-## At startup it also reports the problems in `characters/sliders.json`,
-## which [CharacterSliders] loads.
+## At startup it also reports the problems in `characters/sliders.json` and
+## `characters/races.json`, which [CharacterSliders] and [CharacterRaces]
+## load.
 ##
-## Races are plain strings: the playable race list is an open question
-## (docs/DESIGN.md).
+## An NPC's race is a plain string here: which NPC races the body system
+## must know is #41 (the playable races are human, elf and dwarf; the rest
+## of the race list is an open question, docs/DESIGN.md).
 
 const DEFAULT_DIR := "res://data"
 const TIMES_OF_DAY: Array[String] = ["morning", "afternoon", "evening", "night"]
@@ -115,9 +117,10 @@ func _ready() -> void:
 	load_dir(DEFAULT_DIR)
 	for e in errors:
 		push_error("World data: " + e)
-	# The character sliders are loaded on their own (CharacterSliders), and
-	# checked here at startup like the rest of the data.
-	for e in CharacterSliders.get_default().errors:
+	# The character sliders and races are loaded on their own
+	# (CharacterSliders, CharacterRaces), and checked here at startup like the
+	# rest of the data.
+	for e in CharacterSliders.get_default().errors + CharacterRaces.get_default().errors:
 		push_error("World data: characters/" + e)
 
 
