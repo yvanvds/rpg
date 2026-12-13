@@ -1,7 +1,7 @@
 """Builds the player's base body (docs/DESIGN.md, "Player character" and
 "Art direction").
 
-    tools/blender/run.sh tools/blender/build_base_body.py [--out DIR]
+    tools/blender/run.sh tools/blender/build_base_body.py [--only base_body] [--force] [--out DIR]
 
 Creates a neutral MPFB human with lightly stylised proportions, on MPFB's
 game-engine rig, with low-poly eyes, eyebrows, eyelashes and simple scripted
@@ -31,10 +31,20 @@ underwear, and writes to assets/characters/base_body/ (or DIR):
   iris_mask() below); the eye shader multiplies the iris by the character's
   eye colour through it.
 
+The body is one asset, "base_body" (tools/asset_manifest.json,
+docs/DESIGN.md, "Asset lifecycle"): a run builds it only when one of its
+files is missing or draft, or when it is named (--only base_body, or
+--all), and refuses to overwrite it while it is approved without --force
+(tools/blender/asset_manifest.py). With --out outside the repo, the
+manifest is not read and the body is always built. Rebuilding the approved
+body is a change of its own; refit the gear afterwards
+(tools/blender/fit_gear.py --all --force).
+
 A face shape that moves the cranium (the top and back of the head) by more
 than CRANIUM_TOLERANCE fails the build, so a helmet only has to follow the
 head-size bone scale. --check-face-target NAME adds the MPFB target NAME as an
-extra face shape, to see that check fail.
+extra face shape, to see that check fail (use --out with a scratch
+directory, so the approved body is not in the way).
 
 Every setting is in this file; nothing comes from a .blend, so a rerun writes
 the same files. The source assets are MPFB's CC0 base mesh, targets and rig,
@@ -56,6 +66,9 @@ import bpy
 import numpy
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import asset_manifest  # noqa: E402
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 DEFAULT_OUT = os.path.join(REPO, "assets", "characters", "base_body")
@@ -374,6 +387,7 @@ def parse_args():
                         help="where to write the .glb and textures (default: %(default)s)")
     parser.add_argument("--check-face-target", metavar="NAME", action="append", default=[],
                         help="add MPFB target NAME as an extra face shape, to see the cranium check")
+    asset_manifest.add_arguments(parser)
     return parser.parse_args(argv)
 
 
@@ -1138,9 +1152,23 @@ def fill_sparse_byte_offsets(path):
         f.write(header + struct.pack("<I4s", len(text), b"JSON") + text + other_chunks)
 
 
+# The files the body is made of, in the output directory.
+FILES = ("base_body.glb", "blend_shapes.json", "zones.json", "skin_albedo.png", "eyes_albedo.png",
+         "eyes_iris_mask.png", "eyebrows_albedo.png", "eyelashes_albedo.png")
+ASSET_ID = "base_body"
+
+
 def main():
     args = parse_args()
     out_dir = os.path.abspath(args.out)
+    manifest = None
+    if out_dir == DEFAULT_OUT:
+        manifest = asset_manifest.Manifest()
+        owned = {ASSET_ID: [asset_manifest.res_path(os.path.join(out_dir, name)) for name in FILES]}
+        if not manifest.select("build_base_body.py", owned, args):
+            return
+    elif args.only and args.only != [ASSET_ID]:
+        sys.exit(f"build_base_body.py: no asset \"{args.only[0]}\" (expected {ASSET_ID})")
     os.makedirs(out_dir, exist_ok=True)
 
     bpy.ops.wm.read_homefile(use_empty=True)
@@ -1164,6 +1192,8 @@ def main():
     write_manifest(os.path.join(out_dir, "blend_shapes.json"), shapes, head_fits)
     write_zones(os.path.join(out_dir, "zones.json"))
     write_textures(out_dir)
+    if manifest is not None:
+        manifest.record(owned[ASSET_ID], asset_manifest.tool_path(__file__))
 
     top = max((rig.matrix_world @ v.co).z for v in parts["Body"].data.vertices)
     print(f"build_base_body: {len(parts['Body'].data.vertices)} body vertices, "

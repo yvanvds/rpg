@@ -16,19 +16,27 @@ extends SceneTree
 ## the piece's own tint mask, unshaded: R, G and B where the primary,
 ## secondary and trim channels go. A weapon is laid on its side first.
 ##
+## Each icon (with its mask) is an asset of its own
+## (tools/asset_manifest.json, docs/DESIGN.md, "Asset lifecycle"), named by
+## its file name (e.g. "amulet", "sword"). A run renders the icons named
+## with --only (an icon's name or its res:// path; --icon=PATH is the same),
+## every one with --all, or else only those missing or draft in the
+## manifest; it refuses to overwrite an approved icon without --force
+## (tools/asset_manifest.gd).
+##
 ## Each icon is rendered in a Godot process of its own (this script, run
-## again with "-- --icon=<icon path>"). In one process, an icon's pixels
-## depend on what the run drew before it: the renderer's draw order for
-## surfaces at the same depth follows the shader and material IDs handed
-## out earlier, which shifts anti-aliased edges and z-fighting. A process
-## per icon makes each icon depend only on its own model, so a change in
-## data/items/ rewrites only the icons it touches.
+## again with "-- --render-icon=<icon path>"). In one process, an icon's
+## pixels depend on what the run drew before it: the renderer's draw order
+## for surfaces at the same depth follows the shader and material IDs
+## handed out earlier, which shifts anti-aliased edges and z-fighting. A
+## process per icon makes each icon depend only on its own model.
 ##
 ## It needs a real renderer, not --headless. From the repo root:
 ##
-##     xvfb-run -a godot --path . -s tools/render_item_icons.gd
+##     xvfb-run -a godot --path . -s tools/render_item_icons.gd -- --only amulet
 ##     godot --headless --import
 
+const AssetManifest := preload("res://tools/asset_manifest.gd")
 const WorldDataScript := preload("res://scripts/world/world_data.gd")
 
 ## The size of an icon, in pixels; it is rendered at twice that and scaled
@@ -44,7 +52,10 @@ const LONG_RATIO := 2.5
 const VIEW_DIRECTION := Vector3(0.35, 0.8, 1.0)
 ## Room round the model, as a fraction of the icon.
 const MARGIN := 0.08
-## The user argument that makes a run render just one icon.
+## The user argument that makes a run render one icon, in the process
+## _render_all() starts for it.
+const RENDER_ARG := "--render-icon="
+## The same as --only PATH.
 const ICON_ARG := "--icon="
 
 
@@ -55,26 +66,73 @@ func _init() -> void:
 	for entry in world.base_types.values() + world.materials.values():
 		jobs[entry.icon] = {"mesh": entry.mesh, "gear": entry.get("gear", "")}
 	world.free()
-	for arg in OS.get_cmdline_user_args():
-		if arg.begins_with(ICON_ARG):
-			var icon_path := arg.trim_prefix(ICON_ARG)
+	var args := OS.get_cmdline_user_args()
+	for arg in args:
+		if arg.begins_with(RENDER_ARG):
+			var icon_path := arg.trim_prefix(RENDER_ARG)
 			if not jobs.has(icon_path):
 				push_error("no base type or material has the icon %s" % icon_path)
 				quit(1)
 				return
 			_render.call_deferred(icon_path, jobs[icon_path])
 			return
-	_render_all(jobs.keys())
+	var owned := icons(jobs.keys())
+	if owned.is_empty():
+		quit(1)
+		return
+	var manifest: RefCounted = AssetManifest.open()
+	var build: Variant = manifest.select("render_item_icons.gd", owned, _targets_as_names(args, owned))
+	if build == null:
+		quit(1)
+		return
+	var icon_paths: Array = []
+	for icon_name: String in build:
+		icon_paths.append(owned[icon_name][0])
+	_render_all(icon_paths, manifest)
+
+
+## Each icon in [param icon_paths] (which may name one twice), by its
+## name, to its files (the icon and its mask); empty, with an error, when
+## two icons share a name.
+static func icons(icon_paths: Array) -> Dictionary:
+	var sorted := icon_paths.duplicate()
+	sorted.sort()
+	var out := {}
+	for icon_path: String in sorted:
+		var icon_name := icon_path.get_file().get_basename()
+		if out.has(icon_name) and out[icon_name][0] != icon_path:
+			push_error("two icons are named %s: %s and %s" % [icon_name, out[icon_name][0], icon_path])
+			return {}
+		out[icon_name] = [icon_path, WorldDataScript.icon_mask_path(icon_path)]
+	return out
+
+
+## [param args] with each icon named by its path (--only PATH, --icon=PATH)
+## named by its name instead.
+static func _targets_as_names(args: PackedStringArray, owned: Dictionary) -> PackedStringArray:
+	var by_path := {}
+	for icon_name: String in owned:
+		by_path[owned[icon_name][0]] = icon_name
+	var out := PackedStringArray()
+	for arg in args:
+		if arg.begins_with(ICON_ARG):
+			arg = AssetManifest.ONLY_ARG + "=" + arg.trim_prefix(ICON_ARG)
+		for prefix in ["", AssetManifest.ONLY_ARG + "="]:
+			if arg.begins_with(prefix) and by_path.has(arg.trim_prefix(prefix)):
+				arg = prefix + by_path[arg.trim_prefix(prefix)]
+		out.append(arg)
+	return out
 
 
 ## Renders each icon in [param icon_paths] in a process of its own, with the
-## arguments this run was started with, in path order.
-func _render_all(icon_paths: Array) -> void:
-	icon_paths.sort()
+## arguments this run was started with, and lists what it wrote in
+## [param manifest].
+func _render_all(icon_paths: Array, manifest: RefCounted) -> void:
 	var failed := 0
+	var written: Array = []
 	for icon_path: String in icon_paths:
 		var output := []
-		var args := OS.get_cmdline_args() + PackedStringArray(["--", ICON_ARG + icon_path])
+		var args := OS.get_cmdline_args() + PackedStringArray(["--", RENDER_ARG + icon_path])
 		var code := OS.execute(OS.get_executable_path(), args, output, true)
 		for line: String in output:
 			for text in line.split("\n", false):
@@ -83,6 +141,9 @@ func _render_all(icon_paths: Array) -> void:
 		if code != 0:
 			push_error("rendering %s failed (exit code %d)" % [icon_path, code])
 			failed += 1
+		else:
+			written.append_array([icon_path, WorldDataScript.icon_mask_path(icon_path)])
+	manifest.record(written, "res://tools/render_item_icons.gd")
 	quit(1 if failed > 0 else 0)
 
 

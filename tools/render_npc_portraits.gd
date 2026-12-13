@@ -14,12 +14,25 @@ extends SceneTree
 ## radial gradient from iron-700 to surface-well, lit from above), so the
 ## bust reads the same inside the porthole and on its own.
 ##
+## Each portrait is an asset of its own (tools/asset_manifest.json,
+## docs/DESIGN.md, "Asset lifecycle"), named by the NPC's id, or
+## "silhouette". A run renders the portraits named with --only, every one
+## with --all, or else only those missing or draft in the manifest; it
+## refuses to overwrite an approved portrait without --force
+## (tools/asset_manifest.gd). The portraits a run renders share one
+## viewport, so a portrait may depend on those drawn before it in the same
+## run; one rendered alone depends only on its own NPC, and the others are
+## not touched.
+##
 ## It needs a real renderer, not --headless. From the repo root:
 ##
-##     xvfb-run -a godot --path . -s tools/render_npc_portraits.gd
+##     xvfb-run -a godot --path . -s tools/render_npc_portraits.gd -- --only marta
 ##     godot --headless --import
 
 const WorldDataScript := preload("res://scripts/world/world_data.gd")
+const AssetManifest := preload("res://tools/asset_manifest.gd")
+## The silhouette's name, as a target.
+const SILHOUETTE_ID := "silhouette"
 
 ## Rendered at twice the portrait size and scaled down, for smooth edges.
 const SUPERSAMPLE := 2
@@ -49,13 +62,22 @@ var _world: WorldDataScript
 func _init() -> void:
 	_world = WorldDataScript.new()
 	_world.load_dir(WorldDataScript.DEFAULT_DIR)
-	var jobs := {}
+	var owned := {}
 	for npc_id: String in _world.npc_ids():
-		jobs[NpcPortrait.path_for(npc_id)] = _world.npcs[npc_id]
-	_render_all.call_deferred(jobs)
+		owned[npc_id] = [NpcPortrait.path_for(npc_id)]
+	owned[SILHOUETTE_ID] = [NpcPortrait.SILHOUETTE]
+	var manifest: RefCounted = AssetManifest.open()
+	var build: Variant = manifest.select("render_npc_portraits.gd", owned, OS.get_cmdline_user_args())
+	if build == null:
+		_world.free()
+		quit(1)
+		return
+	_render_all.call_deferred(build, manifest)
 
 
-func _render_all(jobs: Dictionary) -> void:
+## Renders the portraits of [param ids] (NPC ids, or the silhouette's), one
+## after another, and lists what it wrote in [param manifest].
+func _render_all(ids: Array, manifest: RefCounted) -> void:
 	var size := NpcPortrait.SIZE * SUPERSAMPLE
 	var viewport := SubViewport.new()
 	viewport.size = Vector2i(size, size)
@@ -94,13 +116,20 @@ func _render_all(jobs: Dictionary) -> void:
 	viewport.add_child(camera)
 
 	var ground := _ground(size)
-	for path: String in jobs:
-		var image := await _render(viewport, camera, jobs[path], false)
-		_save(_over(ground, image), path)
-	var silhouette := await _render(viewport, camera, {"model": SILHOUETTE_MODEL}, true)
-	_save(_over(ground, silhouette), NpcPortrait.SILHOUETTE)
+	var written: Array = []
+	var ok := true
+	for id: String in ids:
+		var silhouette := id == SILHOUETTE_ID
+		var sheet: Dictionary = {"model": SILHOUETTE_MODEL} if silhouette else _world.npcs[id]
+		var path := NpcPortrait.SILHOUETTE if silhouette else NpcPortrait.path_for(id)
+		var image := await _render(viewport, camera, sheet, silhouette)
+		if _save(_over(ground, image), path):
+			written.append(path)
+		else:
+			ok = false
+	manifest.record(written, "res://tools/render_npc_portraits.gd")
 	_world.free()
-	quit()
+	quit(0 if ok else 1)
 
 
 ## The bust of the NPC of [param sheet], on a transparent ground; with
@@ -174,10 +203,11 @@ func _over(ground: Image, render: Image) -> Image:
 	return image
 
 
-func _save(image: Image, path: String) -> void:
+func _save(image: Image, path: String) -> bool:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path.get_base_dir()))
 	var err := image.save_png(path)
 	if err != OK:
 		push_error("could not write %s: %s" % [path, error_string(err)])
-	else:
-		print("wrote ", path)
+		return false
+	print("wrote ", path)
+	return true

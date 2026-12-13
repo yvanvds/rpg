@@ -1,7 +1,7 @@
 extends GutTest
 ## BvSlot, BvGrid, BvKeycap and BvKeyhint (scripts/ui/components/).
 
-const ICON := preload("res://assets/mossbrook_items/icons/blade.png")
+const ICON := preload("res://assets/gear/icons/sword.png")
 
 
 func _slot(texture: Texture2D = ICON, amount := 1, rarity: StringName = ItemRarity.COMMON) -> BvSlot:

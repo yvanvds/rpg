@@ -59,7 +59,7 @@
 		{
 			"id": "staff",
 			"name": "Staff",
-			"description": "A staff or quarterstaff.",
+			"description": "A staff or quarterstaff, for walking, warding or fighting.",
 			"usage": "main_hand",
 			"stats": ["damage", "warding"],
 			"mesh": "res://assets/gear/staff.glb",

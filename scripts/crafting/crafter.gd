@@ -26,9 +26,10 @@ const WorldDataScript := preload("res://scripts/world/world_data.gd")
 
 const SETTING_TIER := "rpg/crafting/tier"
 ## The most characters the system prompt and the user message may have
-## together, with every material chosen (about 2,000 tokens). A test holds
-## the authored data to it.
-const CHAR_BUDGET := 9000
+## together, with every material chosen (about 3,000 tokens). A test holds
+## the authored data to it. It was 9,000 until #76 (docs/DESIGN.md,
+## "Crafting").
+const CHAR_BUDGET := 12000
 ## The longest intent the player can type.
 const INTENT_MAX := 300
 

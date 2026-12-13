@@ -167,7 +167,7 @@ func test_every_item_model_faces_out_and_stands_on_the_ground() -> void:
 	for file in DirAccess.get_files_at(ITEMS_DIR):
 		if file.get_extension() == "glb":
 			names.append(file.get_basename())
-	assert_eq(names.size(), 22, "the item models generate_props.gd writes")
+	assert_eq(names.size(), 21, "the item models generate_props.gd writes")
 	for model_name in names:
 		var model: Node3D = load(ITEMS_DIR + model_name + ".glb").instantiate()
 		var inward := 0
@@ -201,11 +201,10 @@ func test_every_item_model_faces_out_and_stands_on_the_ground() -> void:
 
 ## Two faces of different colours lying in the same plane, facing the same
 ## way and overlapping z-fight: in the game, and in the icon and its mask
-## (#67, the gauntlet's open end). The amulet's are on its underside (#71).
+## (#67, the gauntlet's open end; #71, the amulet's underside).
 func test_no_item_model_has_overlapping_coplanar_faces_of_different_colours() -> void:
-	const KNOWN := ["amulet.glb"]
 	for file in DirAccess.get_files_at(ITEMS_DIR):
-		if file.get_extension() != "glb" or file in KNOWN:
+		if file.get_extension() != "glb":
 			continue
 		var model: Node3D = load(ITEMS_DIR + file).instantiate()
 		var surfaces: Array[PackedVector3Array] = []

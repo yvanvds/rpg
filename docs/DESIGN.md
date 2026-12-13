@@ -362,7 +362,11 @@ Claude CLI provider, with a spinner that keeps turning while a request runs.
   NPC's own model, built by `NpcBody` as the village builds it (a
   base-body NPC's bust is cut higher, as its head is smaller for its body
   than a KayKit model's), by `tools/render_npc_portraits.gd` (it needs a real
-  renderer: `xvfb-run -a godot --path . -s tools/render_npc_portraits.gd`).
+  renderer: `xvfb-run -a godot --path . -s tools/render_npc_portraits.gd --
+  --only <npc_id>`). It renders only the portraits it is given (see
+  [Asset lifecycle](#asset-lifecycle)), so a new NPC's portrait doesn't
+  churn the others'; one rendered alone was checked to come out the same
+  as in a run that drew others first (#73, which absorbed #68).
   An NPC without one gets `silhouette.png`. Painted portraits are a later
   art task.
 - **Session context**: one brain per open conversation, so each prompt's user
@@ -655,12 +659,16 @@ the tint all over. The icons (`assets/mossbrook_items/icons/`, 128 px) are
 rendered from the models by
 [`tools/render_item_icons.gd`](../tools/render_item_icons.gd) in an offscreen
 viewport (it needs a renderer: `xvfb-run -a godot --path . -s
-tools/render_item_icons.gd`), each with a tint mask (`<icon>_mask.png`, white
+tools/render_item_icons.gd -- --only <icon name>`), each with a tint mask (`<icon>_mask.png`, white
 where the tint goes); `scenes/items/item_icon.gdshader` multiplies the tint
 in. The tool renders each icon in a Godot process of its own, so an icon
 depends only on its own model: adding a base type or material rewrites only
-its own icon, not the others'. So a tinted crafted item shows its tint both in the world and in its
-icon, from one model and one icon per base type.
+its own icon, not the others' (#66). That byte-identical output is a
+convenience while iterating on one icon, not a requirement: an approved icon
+is not re-rendered unless its model changes (see
+[Asset lifecycle](#asset-lifecycle)). So a tinted crafted item shows its
+tint both in the world and in its icon, from one model and one icon per base
+type.
 
 A **gear** item is drawn as its gear piece, in its three colours. Its icon
 (`assets/gear/icons/<piece>.png`) is rendered by the same tool from the
@@ -713,8 +721,24 @@ own prompt, separate from the NPCs': the system prompt gives the lore, the
 base item types (with their usage and allowed stats) and the stats' meanings,
 and how to judge; the user message gives the chosen materials (tier,
 properties, count, description), the power budget and the intent. Prompt and
-message together stay under 9,000 characters with every material chosen
-(`Crafter.CHAR_BUDGET`; about 8,700 now). The reply schema:
+message together stay under 12,000 characters (about 3,000 tokens) with
+every material chosen and the longest intent (`Crafter.CHAR_BUDGET`; a test
+holds the authored data to it). Each base type adds about 130 characters
+to the system prompt, and each material about 170 to that worst case. **The
+budget was 9,000 until #76**: the `staff` base type (#70) took the prompt
+to 9,003, and the staff's description had to be cut to fit. The prompt
+then stood at about 9,000 (6,240 system prompt, 2,770 user message with
+all 14 materials), and a craft of two materials at about 7,000. The budget
+was raised, rather than the lists made more compact or filtered: the
+prompt is still a small fraction of what the model reads well, a judgement
+takes about 4 s and most of that is writing the reply, so 3,000 more
+characters cost little time or money; compacting would have won a few
+hundred characters once; and the base types should not be filtered, because
+the AI chooses among all of them (the materials already are: only the
+chosen ones are listed). The 3,000 characters of headroom hold about 20
+more base types or materials. When the world outgrows that, the next step
+is to make the base-type list more compact (it repeats each usage's text
+on every line) before raising the budget again. The reply schema:
 
 ```json
 {
@@ -1226,10 +1250,26 @@ chest, head and weapon slots, in the item's colours (see
   an NPC is worn, is an [open question](#open-questions).
 
 **Fitting a piece.** [`tools/blender/fit_gear.py`](../tools/blender/fit_gear.py)
-takes a modelled piece (`--mesh`) and its spec (`--spec`: id, name, slot,
-zones, hides, finish and tints). It writes `assets/gear/<id>.glb`, a sidecar
-`<id>.json`, and `<id>_albedo.png` and `<id>_mask.png`. The slot decides the
-kind:
+makes a piece in two steps (#73):
+
+1. **Prepare** (once, when the piece is modelled): from the modelled mesh
+   and its spec (id, name, slot, zones, hides, finish and tints), it turns
+   a weapon to the convention (below), unwraps the piece and bakes
+   `assets/gear/<id>_albedo.png` and `<id>_mask.png`, and keeps the
+   modelled piece, unfitted, as `assets/gear/src/<id>.glb` (with its UVs)
+   and `src/<id>.json` (its spec and a weapon's measures). These are the
+   piece's authored content: approved, they are frozen. `src/` has a
+   `.gdignore`, so Godot doesn't import it.
+2. **Fit** (rerunnable): from `src/`, it fits the piece to the base body
+   as it is now and writes `assets/gear/<id>.glb` and its sidecar
+   `<id>.json`. It never models the piece again or touches its textures,
+   so after a change to the base body every approved piece is refitted
+   with one command, `tools/blender/run.sh tools/blender/fit_gear.py --all
+   --force`.
+
+`fit_gear.py --mesh FILE --spec FILE.json` prepares and fits a piece
+modelled elsewhere; without `--mesh` it fits again pieces already in
+`src/`. The slot decides the kind:
 
 - **Soft** (chest):
   - Skin weights come from the base body through a Data Transfer, cleaned,
@@ -1266,7 +1306,8 @@ the primary, secondary and trim channels.
 
 **Placeholder gear.**
 [`tools/blender/build_placeholder_gear.py`](../tools/blender/build_placeholder_gear.py)
-models nine CC0 pieces by script and fits each one:
+models nine CC0 pieces by script, and prepares and fits each one through
+`fit_gear.py`:
 
 | Piece | Slot | Hides | How it is modelled |
 |---|---|---|---|
@@ -1556,8 +1597,10 @@ What is there now:
   were textured leaf cards that did not match the flat-shaded starter set, so
   these are modelled in code by
   [`tools/generate_props.gd`](../tools/generate_props.gd), which writes the
-  `.glb` files. Change a model there and rerun it rather than editing the
-  `.glb`. They are built at 1 unit = 1 m, so they import at scale 1.
+  `.glb` files. Change a model there and rebuild only that model rather
+  than editing the `.glb`, and never rebuild an approved one unless its
+  issue says to (see [Asset lifecycle](#asset-lifecycle)). They are built
+  at 1 unit = 1 m, so they import at scale 1.
 - **Mossbrook items** (`assets/mossbrook_items/`, CC0): the stock models of
   the base item types and the material shapes, and their icons, made by the
   same generator and by `tools/render_item_icons.gd` (see [Items](#items)).
@@ -1600,6 +1643,109 @@ village:
 ![Mossbrook props](images/asset_showcase_props.jpg)
 
 ![Fizzwick's workshop](images/village_workshop.jpg)
+
+## Asset lifecycle
+
+Decided on 2026-12-13 (#72): **an asset we're satisfied with is approved,
+and an approved asset is never recreated.** Only an asset we're not
+satisfied with is rebuilt. The world is meant to be big enough to explore
+for days or weeks, which means thousands of models; a script that rebuilds
+everything it owns gets slower with every model, and every change to it
+risks moving assets nobody meant to change. Freezing approved assets makes
+the committed file the source of truth; the script stays as the record of
+how the asset was made.
+
+- **Who approves: Claude.** When the worker that builds an asset is
+  satisfied with it, after checking its renders by eye, the asset is
+  approved in the same commit. The owner does not approve assets by hand.
+  The owner reports problems seen in game; each report becomes an issue that
+  puts the named asset back to `draft` and rebuilds it.
+- **What is frozen**: an approved asset's authored content, its shape and
+  its paint. Derived steps may still rerun from the approved asset when what
+  they depend on changes: fitting a gear piece to the base body (its shape
+  keys and skin), item icons and NPC portraits. Rebuilding the base body
+  itself is a change to an approved asset (a new issue, with a reason), and
+  refitting every approved gear piece from its stored mesh is the expected
+  consequence.
+- **The manifest**, [`tools/asset_manifest.json`](../tools/asset_manifest.json),
+  lists every generated file (path, as `res://`) with the tool that made it
+  and its status, `draft` or `approved`; an entry may carry a `note`. Its
+  `hand_made` list names the hand-written files that share the generated
+  directories (licence files, the `ShaderMaterial`s). Hand-made and
+  third-party assets elsewhere (MPFB, KayKit, Kenney, Quaternius, fonts) are
+  out of its scope, and so are the UI theme files `tools/build_ui_theme.gd`
+  writes from the tokens (see [UI](#ui)). `tests/test_asset_manifest.gd`
+  fails when a file in a generated-asset directory (`assets/gear/`, `assets/mossbrook_props/`,
+  `assets/mossbrook_items/`, `assets/mossbrook_portraits/`,
+  `assets/characters/base_body/`) is not listed, or when the manifest names a
+  file that doesn't exist; `.import` files are ignored.
+- **At the start** every generated asset was marked `approved`, except the
+  amulet (`assets/mossbrook_items/amulet.glb`, its icon and its mask), which
+  had a known defect (#71) and was `draft`: its gem and setting had
+  overlapping bottom caps. The gem now starts just above the setting's
+  bottom; the model was rebuilt on its own (the icon and mask came out
+  unchanged, the fault being on the underside) and all three were approved.
+- **The tools enforce it** (#73). Every asset tool (`tools/generate_props.gd`,
+  `tools/render_item_icons.gd`, `tools/render_npc_portraits.gd`,
+  `tools/blender/build_placeholder_gear.py`, `tools/blender/fit_gear.py`,
+  `tools/blender/build_base_body.py`) owns assets, each named by an id
+  (a model's, icon's or gear piece's file name, an NPC's id, `base_body`)
+  and made of the files it writes. The rules are in
+  [`tools/asset_manifest.gd`](../tools/asset_manifest.gd), which the unit
+  tests cover, and its Python twin `tools/blender/asset_manifest.py`:
+  - `--only ID` (repeatable) builds the assets named and writes nothing
+    else; `--all` builds every asset the tool owns. With neither, a run
+    builds only the assets with a file that is missing, not in the
+    manifest, or `draft`, and says which; when nothing is, it writes
+    nothing.
+  - A run that would overwrite an `approved` file without `--force` writes
+    nothing, names the asset and exits non-zero. `--force` is for an issue
+    that rebuilds an asset, and for rerunning a derived step on approved
+    assets (refitting the gear, re-rendering icons or portraits) when what
+    they depend on changed.
+  - A run lists each file it wrote that the manifest doesn't know as
+    `draft`. **Approving is a manual edit** of the manifest (`draft` to
+    `approved`), made after checking the renders by eye; no tool changes
+    a status, not even `--force`.
+  - The Blender scripts' `--out DIR` outside the repo (a scratch build)
+    doesn't read the manifest: it builds every asset named, or all of them.
+  - Each tool's commands are in its header; for example, the amulet's
+    model and icon:
+
+    ```sh
+    godot --headless -s tools/generate_props.gd -- --only amulet
+    xvfb-run -a godot --path . -s tools/render_item_icons.gd -- --only amulet
+    godot --headless --import
+    ```
+
+- **Derived files have their own entries.** A gear piece's modelled mesh
+  (`src/<id>.glb`, `src/<id>.json`) and textures are made by
+  `build_placeholder_gear.py` (or `fit_gear.py --mesh`); its fitted
+  `<id>.glb` and `<id>.json` by `fit_gear.py`. Icons and portraits are
+  their tools' own entries. So the tools can rerun a derived step on its
+  own, guarded by its own status.
+- **Migrating the gear** (#73): the approved pieces' modelled meshes were
+  made once by `build_placeholder_gear.py --all --force`, which wrote their
+  textures and sidecars byte for byte as before. Their fitted meshes, now
+  fitted from the stored `src/` mesh, differ only in normals rounded by the
+  round trip through a `.glb` (by at most 0.01; shapes, weights and
+  positions are the same), and the gear icons and the portraits of the
+  NPCs who wear gear were re-rendered from them (a few pixels at edges).
+- **Byte-identical rebuilds** (#59, #66) are now only a convenience while
+  iterating on one asset, so that rebuilding it shows only the change you
+  made. They are not a requirement: an approved asset is not rebuilt, so
+  nothing depends on a rerun reproducing it.
+
+**Variation at scale** comes from a few scripts that make many assets, not
+from one script per model:
+
+- **Parametric families**: one script with many seeds (or parameter sets),
+  each result approved on its own and listed in the manifest as its own
+  asset.
+- **Modular kits**: parts that snap together (walls, roofs, pipes, fences)
+  into many buildings and props.
+- **Tints**: one model in many colours, as the items' tint and the gear
+  pieces' three channels already do.
 
 ## UI
 
@@ -1968,8 +2114,9 @@ The first milestone is a vertical slice.
     `--background --python`. It loads the user's
     preferences, not `--factory-startup`, so MPFB is enabled. Scripts take
     their settings from code or data files, never from a hand-edited
-    `.blend`, so a rerun gives the same result. Generated assets are
-    committed, as with `tools/generate_props.gd`.
+    `.blend`. Generated assets are committed, as with
+    `tools/generate_props.gd`, and listed in the
+    [asset manifest](#asset-lifecycle); an approved one is not rebuilt.
   - **Smoke test**: `tools/blender/run.sh tools/blender/smoke_mpfb.py`
     builds a default MPFB human with the game-engine rig, exports a `.glb`
     to a temporary directory and prints its counts (14,517 vertices,
@@ -1982,9 +2129,15 @@ The first milestone is a vertical slice.
     `.glb` is about 12 MB, as 95 blend shapes with normals (the local face
     shapes are stored sparse). A rerun writes the same bytes: the script
     writes its PNGs and manifest itself, and its occlusion rays follow a
-    fixed pattern. It fails when a face shape moves the cranium;
+    fixed pattern. Like the gear's (#59), that is only a convenience while
+    iterating, not a requirement: the base body is approved, and rebuilding
+    it takes an issue with a reason (see
+    [Asset lifecycle](#asset-lifecycle)). It fails when a face shape moves
+    the cranium;
     `--check-face-target NAME` adds an MPFB target as an extra face shape,
-    to see that check fail.
+    to see that check fail (with `--out` a scratch directory). The body is
+    one asset, `base_body`: without `--only base_body --force` the script
+    leaves the approved body alone.
   - **MPFB assets and licences**: the base mesh, its targets (the slider
     shapes) and the built-in rigs with their weights, the game-engine rig
     included, ship inside the extension and are **CC0** (MakeHuman released
@@ -2001,12 +2154,15 @@ The first milestone is a vertical slice.
     (<https://static.makehumancommunity.org/assets/assetpacks.html>) lists
     each pack's licence. MPFB's own code is GPL-3.0-or-later; it is a tool and is not
     shipped with the game.
-  - **Gear**: `tools/blender/run.sh tools/blender/build_placeholder_gear.py`
-    rebuilds the placeholder pieces in `assets/gear/` (`--only ID` for one).
-    It runs `fit_gear.py` on each, which can also fit a piece modelled
-    elsewhere:
-    `tools/blender/run.sh tools/blender/fit_gear.py --mesh FILE --spec FILE.json`.
-    See [Gear](#gear).
+  - **Gear**: `tools/blender/run.sh tools/blender/build_placeholder_gear.py
+    --only ID` models, prepares and fits a placeholder piece in
+    `assets/gear/` (the others are approved, and the script refuses to
+    overwrite them without `--force`). `tools/blender/run.sh
+    tools/blender/fit_gear.py --all --force` refits every piece from
+    `assets/gear/src/` without modelling it again (after a base-body
+    change), and `fit_gear.py --mesh FILE --spec FILE.json` prepares and
+    fits a piece modelled elsewhere. See [Gear](#gear) and
+    [Asset lifecycle](#asset-lifecycle).
 - **Tests**: [GUT](https://github.com/bitwes/Gut) 9.7.1 (MIT), vendored in
   `addons/gut/`.
 

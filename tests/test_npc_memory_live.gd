@@ -11,6 +11,7 @@ extends LlmTest
 
 const SCENE := preload("res://scenes/world/village.tscn")
 const MENU_SCENE := preload("res://scenes/ui/main_menu.tscn")
+const CREATOR_SCENE := preload("res://scenes/ui/character_creator.tscn")
 const AiAutoload := preload("res://scripts/ai/ai.gd")
 const TEST_ROOT := "user://test_saves/memory_live"
 const PLAYER_NAME := "Corwin Ashdale"
@@ -23,6 +24,7 @@ var _saved := {}
 var _provider: AiProvider
 var _village: Village
 var _menu: MainMenu
+var _creator: CharacterCreator
 
 
 func before_all() -> void:
@@ -51,7 +53,13 @@ func after_all() -> void:
 	_provider.free()
 
 
+## Replaces the menu or the creator (queued: the village is started from
+## inside their own calls).
 func _start_village() -> void:
+	if is_instance_valid(_menu):
+		_menu.queue_free()
+	if is_instance_valid(_creator):
+		_creator.queue_free()
 	_village = SCENE.instantiate()
 	_village.get_node("%Player").capture_mouse = false
 	add_child(_village)
@@ -62,14 +70,44 @@ func _free_game() -> void:
 	if is_instance_valid(_village):
 		_village.conversation.close()
 		_village.free()
+	_free_screens()
+
+
+func _free_screens() -> void:
 	if is_instance_valid(_menu):
 		_menu.free()
+	if is_instance_valid(_creator):
+		_creator.free()
 
 
+## The main menu, wired as the game wires it but in the test's tree:
+## Continue builds the village, New game opens the creator.
 func _open_menu() -> void:
 	_menu = MENU_SCENE.instantiate()
 	_menu.game_starter = _start_village
+	_menu.creator_opener = _open_creator
 	add_child(_menu)
+
+
+## The creator, whose Confirm builds the village. Called from the menu's
+## New game, so the menu is freed later, by [method _start_village].
+func _open_creator() -> void:
+	_creator = CREATOR_SCENE.instantiate()
+	_creator.game_starter = _start_village
+	add_child(_creator)
+
+
+## New game, then the creator: the character gets the player's name and is
+## confirmed. The name reaches Marta's prompt only once she has learnt it
+## (NpcBrain.player_name), so her remembering it still needs her memory.
+func _new_game() -> void:
+	_open_menu()
+	_menu.new_game_button.pressed.emit()
+	assert_true(is_instance_valid(_creator) and _creator.is_inside_tree(), "New game opens the creator")
+	_creator.name_edit.text = PLAYER_NAME
+	_creator.name_edit.text_changed.emit(PLAYER_NAME)
+	assert_true(_creator.confirm(), "Confirm starts the game")
+	assert_not_null(_village, "and the village")
 
 
 func _marta() -> Npc:
@@ -110,8 +148,7 @@ func _print_transcript(title: String) -> void:
 
 func test_marta_remembers_the_player_after_a_quit_and_continue() -> void:
 	# First session.
-	_open_menu()
-	_menu.new_game()
+	_new_game()
 	await _talk_to_marta()
 	var turn := await _say("Good morning! My name is %s. Yesterday I pulled a drowning goat out of the river "
 			% PLAYER_NAME + "with my bare hands, and it bit me for my trouble.")
