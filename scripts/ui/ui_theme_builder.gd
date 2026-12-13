@@ -118,6 +118,11 @@ const COMPONENT_TYPES := [
 	["LIST_DIAMOND", &"ListDiamond", &"Panel", "BvList: the selected row's brass diamond."],
 	["LIST_TITLE", &"ListTitle", &"Label", "BvList: a row's title."],
 	["LIST_TITLE_SELECTED", &"ListTitleSelected", &"ListTitle", "BvList: the selected row's title."],
+	["LIST_TITLE_COMMON", &"ListTitleCommon", &"ListTitle", "BvList: a row's title naming a common item, in its rarity colour."],
+	["LIST_TITLE_UNCOMMON", &"ListTitleUncommon", &"ListTitle", "BvList: a row's title naming an uncommon item."],
+	["LIST_TITLE_RARE", &"ListTitleRare", &"ListTitle", "BvList: a row's title naming a rare item."],
+	["LIST_TITLE_EPIC", &"ListTitleEpic", &"ListTitle", "BvList: a row's title naming an epic item."],
+	["LIST_TITLE_LEGENDARY", &"ListTitleLegendary", &"ListTitle", "BvList: a row's title naming a legendary item."],
 	["MENU", &"Menu", &"VBoxContainer", "BvMenu: the centred stack, space-2 apart."],
 	["MENU_ITEM", &"MenuItem", &"Button", "BvMenu: an item; diamonds on both sides when active."],
 	["TAB_STRIP", &"TabStrip", &"PanelContainer", "BvTabs: the strip and its brass base line."],
@@ -1121,6 +1126,8 @@ class _ThemeBuild:
 		theme.set_constant(&"outline_size", &"SlotCount", SLOT_COUNT_OUTLINE)
 		_text_style(&"ListTitle", "body", "ink")
 		_text_style(&"ListTitleSelected", "body", "accent-text")
+		for rarity in RARITIES:
+			_text_style(StringName("ListTitle" + rarity.capitalize()), "body", "rarity-" + rarity)
 		_text_style(&"ParchmentTitle", "title-md", "vellum-ink")
 		_text_style(&"ParchmentMeta", "flavor", "vellum-ink-muted")
 		_text_style(&"ParchmentBody", "body-lg", "vellum-ink")

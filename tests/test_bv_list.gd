@@ -122,3 +122,21 @@ func test_menu_the_mouse_moves_the_focus() -> void:
 	first.disabled = true
 	first.mouse_entered.emit()
 	assert_true(second.has_focus(), "a disabled item does not take it")
+
+
+func test_a_row_can_name_an_item_in_its_rarity_colour() -> void:
+	var list := _list()
+	var world: Node = get_tree().root.get_node("WorldData")
+	var row := list.get_rows()[0]
+	row.title_rarity = ItemRarity.RARE
+	assert_eq(row.get_title_label().theme_type_variation, UiTokens.TYPE_LIST_TITLE_RARE)
+	assert_eq(row.get_title_label().get_theme_color(&"font_color"), UiTokens.RARITY_RARE)
+	list.select(0)
+	assert_eq(row.get_title_label().theme_type_variation, UiTokens.TYPE_LIST_TITLE_RARE, "selected, it keeps the colour")
+	assert_true(row.get_diamond().visible, "the diamond marks the selection")
+	row.title_rarity = &""
+	assert_eq(row.get_title_label().theme_type_variation, UiTokens.TYPE_LIST_TITLE_SELECTED, "plain again")
+	var slot := row.set_item_slot(Item.from_data(world, "glowcap"), world)
+	assert_eq(slot.theme_type_variation, UiTokens.TYPE_SLOT_UNCOMMON, "the item's rarity")
+	assert_not_null(slot.get_icon().material, "its tinted icon")
+	assert_eq(slot.custom_minimum_size, Vector2(BvListRow.SLOT_SIZE, BvListRow.SLOT_SIZE), "40 px")

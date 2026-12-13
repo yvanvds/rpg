@@ -58,6 +58,10 @@ const UI_FILES: Array[String] = [
 	"res://scenes/ui/conversation.tscn",
 	"res://scripts/ui/conversation.gd",
 	"res://scripts/npc/npc_portrait.gd",
+	"res://scenes/ui/inventory_screen.tscn",
+	"res://scripts/ui/inventory_screen.gd",
+	"res://scenes/ui/recipe_book_screen.tscn",
+	"res://scripts/ui/recipe_book_screen.gd",
 ]
 ## Every component (scripts/ui/components/, scenes/ui/components/) must be
 ## in [constant UI_FILES].

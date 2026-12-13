@@ -275,6 +275,16 @@ const TYPE_LIST_DIAMOND := &"ListDiamond"
 const TYPE_LIST_TITLE := &"ListTitle"
 ## BvList: the selected row's title.
 const TYPE_LIST_TITLE_SELECTED := &"ListTitleSelected"
+## BvList: a row's title naming a common item, in its rarity colour.
+const TYPE_LIST_TITLE_COMMON := &"ListTitleCommon"
+## BvList: a row's title naming an uncommon item.
+const TYPE_LIST_TITLE_UNCOMMON := &"ListTitleUncommon"
+## BvList: a row's title naming a rare item.
+const TYPE_LIST_TITLE_RARE := &"ListTitleRare"
+## BvList: a row's title naming an epic item.
+const TYPE_LIST_TITLE_EPIC := &"ListTitleEpic"
+## BvList: a row's title naming a legendary item.
+const TYPE_LIST_TITLE_LEGENDARY := &"ListTitleLegendary"
 ## BvMenu: the centred stack, space-2 apart.
 const TYPE_MENU := &"Menu"
 ## BvMenu: an item; diamonds on both sides when active.

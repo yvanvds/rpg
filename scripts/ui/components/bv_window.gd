@@ -5,7 +5,8 @@ extends PanelContainer
 ## an iron title bar with the title (title case, at most 3 words) and a
 ## close knob, optional tabs under the title bar, the body (space-5
 ## padding; put content in [member body]) and an optional footer with one
-## primary action on the right and the safe action left of it.
+## primary action on the right and the safe action left of it, and an
+## optional note on the left ("17 / 24").
 ##
 ## [method open] fades it in with an 8 px rise (instant with reduced
 ## motion). The close knob and Esc close it with no side effects and emit
@@ -49,6 +50,7 @@ var _close := Button.new()
 var _tabs_slot := VBoxContainer.new()
 var _footer := PanelContainer.new()
 var _footer_row := HBoxContainer.new()
+var _footer_note := Label.new()
 var _scrim := ColorRect.new()
 
 
@@ -100,6 +102,12 @@ func _init() -> void:
 	_footer_row.name = "Actions"
 	_footer_row.alignment = BoxContainer.ALIGNMENT_END
 	_footer.add_child(_footer_row)
+	_footer_note.name = "Note"
+	_footer_note.theme_type_variation = UiTokens.TYPE_BODY_MUTED
+	_footer_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_footer_note.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_footer_note.visible = false
+	_footer_row.add_child(_footer_note)
 
 	_scrim.name = "Scrim"
 	_scrim.color = UiTokens.SCRIM
@@ -140,9 +148,7 @@ func set_tabs(tabs: BvTabs) -> void:
 ## [primary] without a safe action. Write sentence case; buttons show
 ## capitals.
 func set_actions(primary_text: String, safe_text := "", safe_type: StringName = UiTokens.TYPE_GHOST_BUTTON) -> Array[Button]:
-	for child in _footer_row.get_children():
-		_footer_row.remove_child(child)
-		child.queue_free()
+	_remove_actions()
 	var buttons: Array[Button] = []
 	if safe_text != "":
 		var safe := Button.new()
@@ -160,6 +166,32 @@ func set_actions(primary_text: String, safe_text := "", safe_type: StringName = 
 	buttons.append(primary)
 	_footer.visible = true
 	return buttons
+
+
+## Removes the footer's buttons; the footer hides unless it has a note.
+func clear_actions() -> void:
+	_remove_actions()
+	_footer.visible = _footer_note.visible
+
+
+## Puts [param text] on the left of the footer (a slot count, a status);
+## an empty text removes it. Returns the note's label.
+func set_footer_note(text: String) -> Label:
+	_footer_note.text = text
+	_footer_note.visible = text != ""
+	_footer.visible = _footer_note.visible or not get_actions().is_empty()
+	return _footer_note
+
+
+func get_footer_note() -> Label:
+	return _footer_note
+
+
+func _remove_actions() -> void:
+	for child in _footer_row.get_children():
+		if child != _footer_note:
+			_footer_row.remove_child(child)
+			child.queue_free()
 
 
 ## The footer's buttons, left to right.

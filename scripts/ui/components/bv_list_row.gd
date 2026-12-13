@@ -32,8 +32,15 @@ const SLOT_SIZE := 40
 	set(value):
 		row_selected = value
 		theme_type_variation = UiTokens.TYPE_LIST_ITEM_SELECTED if value else UiTokens.TYPE_LIST_ITEM
-		_title.theme_type_variation = UiTokens.TYPE_LIST_TITLE_SELECTED if value else UiTokens.TYPE_LIST_TITLE
+		_style_title()
 		_diamond.visible = value
+## When set, the title names an item and is in this rarity's colour
+## (ItemRarity), selected or not: the selection still shows by the diamond
+## and the wash. Empty: the plain title, lit when selected.
+@export var title_rarity: StringName = &"":
+	set(value):
+		title_rarity = ItemRarity.normalized(value) if value != &"" else &""
+		_style_title()
 
 var _content := HBoxContainer.new()
 var _slot: BvSlot
@@ -103,6 +110,21 @@ func set_slot(texture: Texture2D, item_rarity: StringName = ItemRarity.COMMON, a
 	return _slot
 
 
+## Puts a 40 px slot showing [param item] (its tinted icon and rarity;
+## BvSlot.set_item) before the title. [param world] is the WorldData
+## autoload or a loaded world_data.gd.
+func set_item_slot(item: Item, world: Object, amount := 1) -> BvSlot:
+	set_slot(null)
+	_slot.set_item(item, amount, world)
+	_slot.custom_minimum_size = Vector2(SLOT_SIZE, SLOT_SIZE)
+	return _slot
+
+
+## The title label.
+func get_title_label() -> Label:
+	return _title
+
+
 ## The leading slot, or null.
 func get_slot() -> BvSlot:
 	return _slot
@@ -111,6 +133,13 @@ func get_slot() -> BvSlot:
 ## The selection diamond.
 func get_diamond() -> Control:
 	return _diamond
+
+
+func _style_title() -> void:
+	if title_rarity != &"":
+		_title.theme_type_variation = StringName("ListTitle" + ItemRarity.label(title_rarity))
+	else:
+		_title.theme_type_variation = UiTokens.TYPE_LIST_TITLE_SELECTED if row_selected else UiTokens.TYPE_LIST_TITLE
 
 
 ## Lays the content out inside the row's padding and makes the row tall

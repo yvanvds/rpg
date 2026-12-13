@@ -515,12 +515,20 @@ slots (`Player.inventory_slots`), an NPC's stores have no cap. Adding and
 removing are all or nothing, so a full pack never takes half a gift. The
 village saves the pack as the `inventory` section of `world.json`.
 
-**Inventory screen** (`scenes/ui/inventory_screen.tscn`): I opens and closes
-it (Esc closes it too; it does not open during a conversation). A grid of the
-pack's slots, empty ones included, each with the item's tinted icon and its
-count; a slot's tooltip gives the name, tier, properties or stats and the
-description, and the slot under the mouse is described in full below the
-grid. The player's controls are taken while it is open.
+**Inventory screen** (`scenes/ui/inventory_screen.tscn`, `InventoryScreen`): a
+[`BvWindow`](#ui) titled "Inventory". I opens and closes it, and Esc and the
+close knob close it too; it does not open while something else has the
+player's controls (a conversation, the recipe book), so only one of the two
+is open at a time. A `BvGrid` of the pack's 24 `BvSlot`s, 6 by 4, empty ones
+included as the empty variant, each with the item's tinted icon, its count
+and its rarity's edge. A `BvTooltip`, on hover and at once on focus, gives
+the name in its rarity's colour, the type line (the base type, or
+"Material", and the rarity in words), the stats with their signs, the tier
+and a material's properties in `body-sm`, and the description in quotes.
+The arrow keys and the d-pad move the selection (the focused slot, with the
+brass outline) through the grid, and the tooltip follows it. The footer
+counts the used slots ("17 / 24"). There are no item actions yet (no equip
+or drop). The player's controls are taken while it is open.
 
 **Gathering**: 20 `MaterialPickup`s (`scenes/items/material_pickup.tscn`, an
 [interactable](#camera-and-controls)) under each area's `Pickups` node, placed
@@ -559,7 +567,7 @@ in. So a tinted crafted item shows its tint both in the world and in its
 icon, from one model and one icon per base type.
 
 ![Glowcaps in the ring of standing stones](images/items_pickup.jpg)
-![The inventory screen](images/items_inventory.jpg)
+![The inventory: crafted goggles with their tooltip](images/items_inventory.jpg)
 ![Elowen gives the player a healing salve](images/items_give.jpg)
 
 ## Crafting
@@ -658,17 +666,21 @@ match a known recipe, the panel says "You know how to make <name>" with a
 Make button that crafts it at once **with no AI call** (it uses the recipe's
 consumed materials); Craft still asks the AI, to try another intent. The
 recipe book screen (`RecipeBookScreen`, `scenes/ui/recipe_book_screen.tscn`)
-lists every recipe with its icon, base type, tier, stats and materials: B
-opens it anywhere, read only; the panel's Recipe book button opens it at the
-bench, where each recipe has a Make button (enabled when the pack holds its
-materials). The book is the player's, saved per save slot as the `recipes`
+is a `BvWindow` titled "Recipe Book": on the left a `BvList` of every recipe
+(a slot with the item's icon, its name in its rarity's colour, its base type
+and materials), on the right the selected recipe's item card (a `BvTooltip`)
+and the materials it uses, each with how many the pack holds. Up and down
+move the selection. B opens it anywhere, read only, and B, Esc and the close
+knob close it; the panel's Recipe book button opens it at the bench, where
+the footer's Make button makes the selected recipe (enabled when the pack
+holds its materials, else the footer says what is missing). The book is the player's, saved per save slot as the `recipes`
 section of `world.json`.
 
 **Not yet**: crafting quality depending on player skill or the kind of bench;
 crafted items as inputs to other crafts; more than one item from one craft.
 
 ![Crafting a charm at the bench: the AI's judgement](images/crafting_result.jpg)
-![The recipe book, opened from the bench](images/crafting_recipe_book.jpg)
+![The recipe book, a recipe selected: its card and its materials](images/crafting_recipe_book.jpg)
 ![The crafted charm and spear in the pack, each in its own tint](images/crafting_inventory.jpg)
 
 ## Quests
@@ -929,7 +941,8 @@ fantasy" look for the UI even though the 3D world is stylised low-poly.
     safe action as a ghost or iron button, then the primary brass one, last,
     on the right). `open()` fades it in with the 8 px rise (instant with
     reduced motion). The knob and Esc close it with no side effects and
-    emit `closed` once. A modal window is centred over a `scrim` that takes
+    emit `closed` once. `set_footer_note` puts a note (a slot count, a
+    reason) on the left of the footer. A modal window is centred over a `scrim` that takes
     the world's clicks, Tab and Shift+Tab go round inside it, and focus that
     leaves comes back. A non-modal window closes on Esc when the focus is
     inside it.
@@ -943,8 +956,9 @@ fantasy" look for the UI even though the 3D world is stylised low-poly.
     `BvGrid` lays slots out in columns, `space-1` apart.
   - `BvTooltip`: the item card. The name is in its rarity's colour, and the
     type line always names the rarity in words ("Amulet · Uncommon").
-    Stats get `+` (`StatUp`) and `−`, U+2212 (`StatDown`), flavour text
-    goes in quotes, and there is a footer. Brass corner brackets, at most
+    Stats get `+` (`StatUp`) and `−`, U+2212 (`StatDown`), details (tier,
+    a material's properties) are `body-sm`, flavour text goes in quotes,
+    and there is a footer. `set_game_item` fills it from an `Item`. Brass corner brackets, at most
     300 px wide. `bind(control, fill)` shows it about 250 ms after the
     mouse enters and at once on focus, beside the control, flipped to stay
     on screen and never over the cursor (`placement`).
@@ -960,7 +974,9 @@ fantasy" look for the UI even though the 3D world is stylised low-poly.
     (`BvObjective`: a done one is struck through in `wax-red` **and**
     crossed in its box) and an optional wax seal. No buttons on parchment.
   - `BvList`: selectable rows (`BvListRow`: title, italic meta, aside, an
-    optional leading 40 px slot). Up and down move the selection, Enter
+    optional leading 40 px slot, `set_item_slot` for an `Item`; a
+    `title_rarity` puts the title in that rarity's colour,
+    `ListTitle<Rarity>`). Up and down move the selection, Enter
     (or a double click) emits `activated`, and the selected row has the
     warm wash, a lit title and a brass diamond node. `BvMenu` is the
     centred stack of large Cinzel items for the main and pause menus. The

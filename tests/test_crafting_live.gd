@@ -173,7 +173,8 @@ func test_gather_craft_two_inventions_and_make_one_again_from_the_recipe_book() 
 	await _use(bench, bench.global_basis.z * 0.8)
 	assert_true(_panel.open_recipe_book(), "the recipe book opens from the bench")
 	await _shot("recipe_book")
-	var make := _village.recipe_book_screen.get_make_button(made[0].id)
+	assert_true(_village.recipe_book_screen.select_recipe(made[0].id))
+	var make := _village.recipe_book_screen.get_make_button()
 	assert_not_null(make)
 	if make == null:
 		return

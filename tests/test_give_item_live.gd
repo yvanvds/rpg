@@ -93,5 +93,6 @@ func test_elowen_gives_the_player_a_healing_salve() -> void:
 	assert_true(_village.inventory_screen.open(), "the inventory opens")
 	assert_eq(_village.inventory_screen.get_slot_icon(0).texture.resource_path,
 			"res://assets/mossbrook_items/icons/potion.png", "the salve shows with the potion icon")
-	assert_string_contains(_village.inventory_screen.get_slots()[0].tooltip_text, "Healing salve")
+	_village.inventory_screen.select(0)
+	assert_string_contains(_village.inventory_screen.get_tooltip().get_text(), "Healing salve")
 	_village.inventory_screen.close()

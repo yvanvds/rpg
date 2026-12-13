@@ -145,3 +145,20 @@ func test_tabs_go_under_the_title_bar() -> void:
 	await wait_process_frames(2)
 	assert_almost_eq(tabs.get_global_rect().position.y, window.get_title_bar().get_global_rect().end.y, 1.0)
 	assert_lt(tabs.get_global_rect().end.y, window.body.get_global_rect().position.y + 1)
+
+
+func test_footer_note_sits_left_of_the_actions_and_survives_them() -> void:
+	var window := _window()
+	var note := window.set_footer_note("17 / 24")
+	assert_eq(note.text, "17 / 24")
+	assert_eq(note.theme_type_variation, UiTokens.TYPE_BODY_MUTED)
+	assert_eq(note.get_index(), 0, "the note comes before the buttons")
+	window.set_actions("Make")
+	assert_eq(window.get_actions().size(), 1)
+	assert_eq(window.get_footer_note(), note, "set_actions keeps the note")
+	assert_true(note.visible)
+	window.clear_actions()
+	assert_eq(window.get_actions().size(), 0)
+	assert_true(window.get_node("Column/Footer").visible, "the footer stays for the note")
+	window.set_footer_note("")
+	assert_false(window.get_node("Column/Footer").visible, "no note, no actions: no footer")
