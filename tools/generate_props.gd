@@ -298,12 +298,14 @@ func _item_goggles() -> void:
 
 
 ## An amulet lying flat: a brass chain loop and a tinted gem in a brass
-## setting.
+## setting. The gem is a little wider than the setting's hole, so it starts
+## just above the setting's bottom, or their bottom caps would overlap in one
+## plane and z-fight (#71).
 func _item_amulet() -> void:
 	var flat := Basis(Vector3.RIGHT, -PI / 2.0)
 	_ring(BRASS, Transform3D(flat, Vector3(0, 0, -0.06)), 0.085, 0.1, 0.0, 0.012, 16)
 	_ring(BRASS, Transform3D(flat, Vector3(0, 0, 0.07)), 0.045, 0.058, 0.0, 0.022, 8)
-	_cylinder(TINT, Transform3D(flat, Vector3(0, 0, 0.07)), 0.046, 0.0, 0.03, 8)
+	_cylinder(TINT, Transform3D(flat, Vector3(0, 0, 0.07)), 0.046, 0.002, 0.03, 8)
 
 
 ## A round flask standing up: tinted contents, a glass neck and a cork.

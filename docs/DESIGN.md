@@ -1665,7 +1665,10 @@ how the asset was made.
   file that doesn't exist; `.import` files are ignored.
 - **At the start** every generated asset was marked `approved`, except the
   amulet (`assets/mossbrook_items/amulet.glb`, its icon and its mask), which
-  has a known defect (#71) and is `draft`.
+  had a known defect (#71) and was `draft`: its gem and setting had
+  overlapping bottom caps. The gem now starts just above the setting's
+  bottom; the model was rebuilt on its own (the icon and mask came out
+  unchanged, the fault being on the underside) and all three were approved.
 - **The tools enforce it** (#73). Every asset tool (`tools/generate_props.gd`,
   `tools/render_item_icons.gd`, `tools/render_npc_portraits.gd`,
   `tools/blender/build_placeholder_gear.py`, `tools/blender/fit_gear.py`,
