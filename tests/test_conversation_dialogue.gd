@@ -57,8 +57,7 @@ func before_all() -> void:
 	add_child(_village)
 	_conversation = _village.conversation
 	_conversation.provider = _fake
-	if not _village.is_navigation_ready():
-		await wait_for_signal(_village.navigation_ready, TIMEOUT, "navigation mesh baked")
+	await UnwatchedWaits.navigation(self, _village, TIMEOUT)
 
 
 func after_all() -> void:

@@ -44,8 +44,7 @@ func before_all() -> void:
 	_fake = FakeAiProvider.new()
 	add_child(_fake)
 	_panel.provider = _fake
-	if not _village.is_navigation_ready():
-		await wait_for_signal(_village.navigation_ready, TIMEOUT, "navigation mesh baked")
+	await UnwatchedWaits.navigation(self, _village, TIMEOUT)
 
 
 func after_all() -> void:

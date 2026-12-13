@@ -39,8 +39,7 @@ func before_all() -> void:
 	_spawner = _village.get_node("Npcs")
 	for npc in _spawner.get_npcs():
 		_spawned_at[npc.npc_id] = npc.global_position
-	if not _village.is_navigation_ready():
-		await wait_for_signal(_village.navigation_ready, 30.0, "navigation mesh baked")
+	await UnwatchedWaits.navigation(self, _village, 30.0)
 	Engine.time_scale = TIME_SCALE
 
 

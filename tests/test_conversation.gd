@@ -45,8 +45,7 @@ func before_all() -> void:
 	add_child(_fake)
 	_conversation.provider = _fake
 	_marta = _spawner.get_npc("marta")
-	if not _village.is_navigation_ready():
-		await wait_for_signal(_village.navigation_ready, 30.0, "navigation mesh baked")
+	await UnwatchedWaits.navigation(self, _village, 30.0)
 	Engine.time_scale = TIME_SCALE
 	await wait_until(func() -> bool: return _marta.state == Npc.State.AT_PLACE, TIMEOUT, "Marta at the tavern")
 

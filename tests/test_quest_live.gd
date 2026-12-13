@@ -70,8 +70,7 @@ func _start_village() -> void:
 	_conversation = _village.conversation
 	_conversation.provider = _provider
 	_conversation.timeout_sec = REPLY_TIMEOUT - 10.0
-	if not _village.is_navigation_ready():
-		await wait_for_signal(_village.navigation_ready, 30.0, "navigation mesh baked")
+	await UnwatchedWaits.navigation(self, _village, 30.0)
 
 
 func _free_village() -> void:
@@ -107,12 +106,13 @@ func _close() -> void:
 
 
 func _say(text: String) -> NpcTurnResult:
-	watch_signals(_conversation)
+	# Not watched: the test frees this village (#54).
+	var reply := UnwatchedWaits.record_next(_conversation.turn_finished)
 	_conversation.send_message(text)
-	await wait_for_signal(_conversation.turn_finished, REPLY_TIMEOUT, "the reply")
-	if get_signal_parameters(_conversation, "turn_finished") == null:
+	var args: Variant = await UnwatchedWaits.next_emit(self, reply, REPLY_TIMEOUT, "the reply")
+	if args == null:
 		return NpcTurnResult.new()
-	var turn: NpcTurnResult = get_signal_parameters(_conversation, "turn_finished")[0]
+	var turn: NpcTurnResult = args[0]
 	assert_false(turn.fallback, turn.error)
 	if not turn.rejected.is_empty():
 		gut.p("  rejected: %s" % JSON.stringify(turn.rejected))
