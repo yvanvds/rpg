@@ -47,6 +47,14 @@ const RESPONSE_SCHEMA := {
 				"name": {"type": "string"},
 				"description": {"type": "string"},
 				"tint": {"type": "string"},
+				"tints": {
+					"type": "object",
+					"properties": {
+						"primary": {"type": "string"},
+						"secondary": {"type": "string"},
+						"trim": {"type": "string"},
+					},
+				},
 				"tier": {"type": "number"},
 				"stats": {"type": "object", "additionalProperties": {"type": "number"}},
 				"consumed": {
@@ -171,8 +179,8 @@ func build_system_prompt() -> String:
 	var types := PackedStringArray()
 	for id in world.base_types:
 		var t: Dictionary = world.base_types[id]
-		types.append("- %s: %s %s Usage: %s. Stats: %s." % [id, t.name, t.description,
-				world.usages.get(t.usage, t.usage), ", ".join(t.stats)])
+		types.append("- %s: %s %s Usage: %s. Stats: %s.%s" % [id, t.name, t.description,
+				world.usages.get(t.usage, t.usage), ", ".join(t.stats), " Gear." if t.has("slot") else ""])
 	parts.append("## Base item types (every crafted item is one of these)\n" + "\n".join(types))
 	var stat_lines := PackedStringArray()
 	for key in world.stats:
@@ -184,11 +192,12 @@ func build_system_prompt() -> String:
 - The power budget comes with each request. The stat values together must not exceed it, and the item's tier must not exceed the highest tier of the materials it uses. Spend most of the budget only when the materials suit the item very well; a rough or makeshift item gets far less.
 - "consumed" lists the materials used up (material id and count), a subset of those chosen; usually all of them.
 - name: a short, evocative name (at most %d characters). description: one or two sentences in the world's voice (at most %d characters). tint: the item's main colour as "#rrggbb", from its materials.
+- Gear (a type marked "Gear.") is worn and shows on the player, so also give "tints": "primary" (the main colour), "secondary" (linings, straps, the grip) and "trim" (rims, buckles, rivets), each "#rrggbb". Follow any colours the player asks for; otherwise take them from the materials.
 - flavour_text: one to three sentences, in the second person, on what happens at the bench, whether it works or not.""" % [CraftingRules.NAME_MAX, CraftingRules.DESCRIPTION_MAX])
 	parts.append("""## How to answer
 Reply with one JSON object and nothing else:
-{"success": true or false, "flavour_text": "...", "item": {"base_type": "<base type id>", "name": "...", "description": "...", "tint": "#rrggbb", "tier": <whole number>, "stats": {"<stat>": <number>}, "consumed": [{"material_id": "<id>", "count": <whole number>}]}}
-Leave "item" out when success is false.""")
+{"success": true or false, "flavour_text": "...", "item": {"base_type": "<base type id>", "name": "...", "description": "...", "tint": "#rrggbb", "tints": {"primary": "#rrggbb", "secondary": "#rrggbb", "trim": "#rrggbb"}, "tier": <whole number>, "stats": {"<stat>": <number>}, "consumed": [{"material_id": "<id>", "count": <whole number>}]}}
+Leave "item" out when success is false, and "tints" out when the item is not gear.""")
 	return "\n\n".join(parts)
 
 

@@ -11,6 +11,11 @@ extends SceneTree
 ## (scenes/items/item_icon.gdshader); a model without any is tinted all
 ## over, so its mask is its whole silhouette.
 ##
+## A worn base type (one with a "gear" piece, docs/DESIGN.md, "Gear") is
+## drawn as its gear piece (GearPiece) with its tints white, and its mask is
+## the piece's own tint mask, unshaded: R, G and B where the primary,
+## secondary and trim channels go. A weapon is laid on its side first.
+##
 ## It needs a real renderer, not --headless. From the repo root:
 ##
 ##     xvfb-run -a godot --path . -s tools/render_item_icons.gd
@@ -38,7 +43,7 @@ func _init() -> void:
 	world.load_dir(WorldDataScript.DEFAULT_DIR)
 	var jobs := {}
 	for entry in world.base_types.values() + world.materials.values():
-		jobs[entry.icon] = entry.mesh
+		jobs[entry.icon] = {"mesh": entry.mesh, "gear": entry.get("gear", "")}
 	world.free()
 	_render_all.call_deferred(jobs)
 
@@ -75,25 +80,73 @@ func _render_all(jobs: Dictionary) -> void:
 	viewport.add_child(camera)
 
 	for icon_path: String in jobs:
-		var model: Node3D = load(jobs[icon_path]).instantiate()
-		var size := ItemVisuals.local_aabb(model).size
+		var gear: String = jobs[icon_path].gear
+		var piece := GearPiece.find(gear) if gear != "" else null
+		var model: Node3D = _gear_model(piece) if piece != null else load(jobs[icon_path].mesh).instantiate()
+		var size := _model_box(model).size
 		var long := size.x > LONG_RATIO * maxf(size.y, size.z)
 		model.rotation.y = deg_to_rad(LONG_MODEL_YAW_DEG if long else MODEL_YAW_DEG)
 		viewport.add_child(model)
 		_frame(camera, model)
-		_set_pass(model, false)
+		if piece != null:
+			_set_gear_pass(model, piece, false)
+		else:
+			_set_pass(model, false)
 		var icon := await _grab(viewport)
-		_set_pass(model, true)
+		if piece != null:
+			_set_gear_pass(model, piece, true)
+		else:
+			_set_pass(model, true)
 		var mask := await _grab(viewport)
 		model.free()
 		_save(icon, icon_path)
-		_save(_mask_from(mask), WorldDataScript.icon_mask_path(icon_path))
+		_save(_mask_from(mask, piece != null), WorldDataScript.icon_mask_path(icon_path))
 	quit()
+
+
+## [param piece]'s mesh in a holder; a weapon (long along +Y) laid along x.
+func _gear_model(piece: GearPiece) -> Node3D:
+	var holder := Node3D.new()
+	var instance := MeshInstance3D.new()
+	instance.name = "Piece"
+	instance.mesh = piece.get_mesh()
+	if piece.kind == "weapon":
+		instance.rotation.z = -PI / 2.0
+	holder.add_child(instance)
+	return holder
+
+
+## [param model]'s box in its own space. A gear piece's is that of its
+## vertices: a soft piece's mesh box also holds every blend shape's reach.
+func _model_box(model: Node3D) -> AABB:
+	var instance := model.get_node_or_null("Piece") as MeshInstance3D
+	if instance == null:
+		return ItemVisuals.local_aabb(model)
+	var vertices := PackedVector3Array()
+	for surface in instance.mesh.get_surface_count():
+		vertices.append_array(instance.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX])
+	var box := AABB(instance.transform * vertices[0], Vector3.ZERO)
+	for vertex in vertices:
+		box = box.expand(instance.transform * vertex)
+	return box
+
+
+## Sets up a gear piece for the icon (its own material, tints white) or,
+## with [param mask], for the mask (its tint mask, unshaded).
+func _set_gear_pass(model: Node3D, piece: GearPiece, mask: bool) -> void:
+	var instance: MeshInstance3D = model.get_node("Piece")
+	if not mask:
+		instance.material_override = null
+		return
+	var flat := StandardMaterial3D.new()
+	flat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	flat.albedo_texture = load(GearPiece.GEAR_DIR + piece.id + "_mask.png")
+	instance.material_override = flat
 
 
 ## Points [param camera] at [param model] so it fills the view.
 func _frame(camera: Camera3D, model: Node3D) -> void:
-	var box := model.transform * ItemVisuals.local_aabb(model)
+	var box := model.transform * _model_box(model)
 	var direction := VIEW_DIRECTION.normalized()
 	camera.look_at_from_position(box.get_center() + direction * 10.0, box.get_center())
 	var right := camera.global_basis.x
@@ -141,13 +194,18 @@ func _grab(viewport: SubViewport) -> Image:
 	return image
 
 
-## The mask render as a greyscale image: white where the tint goes.
-func _mask_from(render: Image) -> Image:
-	var mask := Image.create(render.get_width(), render.get_height(), false, Image.FORMAT_L8)
+## The mask render as a greyscale image (white where the tint goes) or,
+## with [param channels], as an RGB one (the gear's three channels).
+func _mask_from(render: Image, channels := false) -> Image:
+	var mask := Image.create(render.get_width(), render.get_height(), false,
+			Image.FORMAT_RGB8 if channels else Image.FORMAT_L8)
 	for y in render.get_height():
 		for x in render.get_width():
 			var c := render.get_pixel(x, y)
-			mask.set_pixel(x, y, Color(c.r * c.a, c.r * c.a, c.r * c.a))
+			if channels:
+				mask.set_pixel(x, y, Color(c.r * c.a, c.g * c.a, c.b * c.a))
+			else:
+				mask.set_pixel(x, y, Color(c.r * c.a, c.r * c.a, c.r * c.a))
 	return mask
 
 

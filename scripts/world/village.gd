@@ -28,19 +28,19 @@ extends Node3D
 ## [signal navigation_ready] tells when NPCs can find paths.
 ##
 ## The village saves the game clock, the player (with their name), the
-## player's look, the player's inventory, the player's recipe book, which
-## pickups are gathered and the quests with the SaveSystem autoload (the
-## "clock", "player", "appearance", "inventory", "recipes", "pickups" and
-## "quests" sections of world.json; a new game starts from the character
-## creator's "player" and "appearance"; the
-## NpcSpawner saves the NPCs), and saves the game on the save_game action
-## (F5) in a game session.
+## player's look, the player's inventory, what the player wears, the
+## player's recipe book, which pickups are gathered and the quests with the
+## SaveSystem autoload (the "clock", "player", "appearance", "inventory",
+## "equipment", "recipes", "pickups" and "quests" sections of world.json;
+## a new game starts from the character creator's "player" and
+## "appearance"; the NpcSpawner saves the NPCs), and saves the game on the
+## save_game action (F5) in a game session.
 
 ## Emitted once the navigation mesh is baked and the navigation map has
 ## picked it up.
 signal navigation_ready
 
-const SAVE_SECTIONS := ["clock", "player", "appearance", "inventory", "recipes", "pickups", "quests"]
+const SAVE_SECTIONS := ["clock", "player", "appearance", "inventory", "equipment", "recipes", "pickups", "quests"]
 ## How often, in seconds, the player's distance to the places quests send
 ## them to is checked.
 const VISIT_CHECK_SEC := 0.25
@@ -86,6 +86,7 @@ func _ready() -> void:
 		save_system.register_section("player", player.save_state, player.load_state)
 		save_system.register_section("appearance", player.appearance_state, player.load_appearance)
 		save_system.register_section("inventory", player.inventory.to_dict, player.inventory.load_dict)
+		save_system.register_section("equipment", player.equipment.to_dict, player.equipment.load_dict)
 		save_system.register_section("recipes", player.recipe_book.to_dict, player.recipe_book.load_dict)
 		save_system.register_section("pickups", save_pickups, load_pickups)
 		save_system.register_section("quests", quest_log.to_dict, quest_log.load_dict)

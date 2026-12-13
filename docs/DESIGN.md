@@ -422,7 +422,10 @@ scripts; SQLite as an extra native dependency. Saves never go into the repo
     [character creator](#player-character)), `appearance` (the player's
     look, `CharacterAppearance.to_dict`: race, slider values, skin, eye and
     hair colours, hair id), `inventory` (the player's pack: its stacks,
-    each a whole item and a count), `recipes` (the player's
+    each a whole item and a count), `equipment` (what the player wears:
+    each filled slot, `chest`, `head` or `weapon`, with its whole item,
+    colours included; a save without it loads with nothing worn),
+    `recipes` (the player's
     [recipe book](#crafting)), `pickups` (the gathered material pickups, by
     node path, and the day each was gathered), `npcs` (each NPC's position,
     facing, goal, the place a reached goal holds it at, and its inventory),
@@ -438,8 +441,8 @@ scripts; SQLite as an extra native dependency. Saves never go into the repo
   the game's systems: each one registers a section of `world.json`
   (`register_section(name, save, load)`) or a directory of the slot
   (`register_directory(name, save, load)`). The village registers the clock,
-  the player, the player's appearance, the player's inventory, the recipe
-  book, the pickups and the quests, its
+  the player, the player's appearance, the player's inventory, the player's
+  equipment, the recipe book, the pickups and the quests, its
   `NpcSpawner` the NPCs and their memories. A system that
   registers after a save was loaded (the village is built after Continue)
   gets its part at once. A new game starts from nothing, or from what the
@@ -483,13 +486,21 @@ game cannot draw.
 the [world data](#world-data)):
 
 - `base_types.json`: the **base item types**, a fixed list: blade, spear,
-  hammer, gauntlet, goggles, amulet, potion, gadget, tool, trinket and food.
+  hammer, gauntlet, goggles, amulet, potion, gadget, tool, trinket, food,
+  jerkin, breastplate, cap, helmet and great helm.
   Each has a `name`, a `description`, a `usage` hint (`main_hand`, `hands`,
-  `head`, `neck`, `pocket` or `consumable`, listed with their meanings under
-  `usages`), the `stats` keys its items may carry (from the file's `stats`
-  list: damage, reach, speed, defense, insight, warding, luck, efficiency,
-  healing, potency, nourishment), a stock `mesh`, an `icon` and a default
-  `tint`. Food was added to the issue's list for the tavern's stew and bread.
+  `head`, `body`, `neck`, `pocket` or `consumable`, listed with their
+  meanings under `usages`), the `stats` keys its items may carry (from the
+  file's `stats` list: damage, reach, speed, defense, insight, warding,
+  luck, efficiency, healing, potency, nourishment), a stock `mesh`, an
+  `icon` and a default `tint`. Food was added to the issue's list for the
+  tavern's stew and bread.
+  - A **worn** base type also has a `slot` (`chest`, `head` or `weapon`)
+    and a `gear` piece from `assets/gear/` ([Gear](#gear)) for that slot:
+    blade (the sword), hammer, jerkin (the leather jerkin), breastplate (the
+    iron breastplate), cap, helmet (the open helmet) and great helm (the
+    full helm). Its `mesh` is the piece's model, its icon is rendered from
+    the piece, and its `tint` is the piece's primary colour.
 - `materials.json`: 14 **materials** fitting the lore (oak branch, river reed,
   river clay, flint, dried herbs, copper pipe, iron ingot, brass cog, spider
   silk, glowcap, glowmoss, owl feather, ember shard, spirit amber), each with a
@@ -499,19 +510,33 @@ the [world data](#world-data)):
   a `mesh`, an `icon` and a `tint`. These are what the crafting
   [power budget](#crafting) weighs.
 - `items.json`: **ready-made items**, the NPCs' goods (healing salve, spirit
-  charm, horseshoe, glowcap stew, ale, bread): a base type, a name, a tier, a
-  tint, stats (only the base type's keys) and a description.
+  charm, horseshoe, glowcap stew, ale, bread) and ready-made gear (a leather
+  jerkin, an iron breastplate, a felt cap, an open helmet, a full helm, an
+  iron sword and a smith's hammer): a base type, a name, a tier, a tint,
+  stats (only the base type's keys) and a description. Gear gives
+  **`tints`** instead of `tint`: up to three colours, `primary`,
+  `secondary` and `trim` (the primary is required).
 
 Validation reports unknown usages, stats, properties and base types, tiers
 out of range, colours that are not `#rrggbb`, missing meshes, icons and icon
 masks, and ids used twice: materials and items share one id space, which is
-also what an NPC sheet's `inventory` names.
+also what an NPC sheet's `inventory` names. It also reports a worn base type
+with a `slot` but no `gear` (or the other way round), an unknown slot or
+gear piece, a piece for another slot, an item with both or neither of `tint`
+and `tints`, `tints` with an unknown channel or no primary, and `tints` on
+an item that is not worn.
 
 **Instances** (`Item`, `scripts/items/item.gd`): a material or an item of a
 base type: `id`, `kind` (`material` or `item`), name, base type, tier, tint,
-stats, properties and description. An instance holds all of it and is saved
-whole (`to_dict`/`from_dict`), so an item crafted at run time needs no entry
-in the data files. Items with the same id are the same kind of thing.
+stats, properties and description. A gear item also has `tints`, its
+secondary and trim colours; its `tint` is the primary (`gear_tints()` gives
+all three). An item with a single tint keeps working: the tint is its
+primary colour, and the gear piece's own colours fill the channels it leaves
+out. An instance holds all of it and is saved whole (`to_dict`/`from_dict`:
+a gear item's colours as `"tints": {"primary", "secondary", "trim"}` beside
+its `"tint"`; a channel that is not a colour is dropped on load), so an item
+crafted at run time needs no entry in the data files. Items with the same id
+are the same kind of thing.
 
 **Rarity** (`ItemRarity`, `scripts/items/item_rarity.gd`): items have a
 tier, and the UI shows a rarity (slot edges, item name colours, the
@@ -525,20 +550,48 @@ slots (`Player.inventory_slots`), an NPC's stores have no cap. Adding and
 removing are all or nothing, so a full pack never takes half a gift. The
 village saves the pack as the `inventory` section of `world.json`.
 
+**Equipment** (`Equipment`, `scripts/items/equipment.gd`; the player's
+`equipment`): three slots, chest, head and weapon, each holding one item of
+a worn base type. Equipping takes one of the item out of the pack and puts
+it in its base type's slot; unequipping puts it back. Both are all or
+nothing:
+
+- equipping into a filled slot swaps the two items, and is refused when the
+  pack has no room for the one taken off (taking the last of a stack frees
+  its slot, so a full pack can still swap);
+- unequipping into a full pack is refused;
+- a refusal comes back as the reason ("Your pack is full: make room to take
+  off the Leather jerkin."), which the player sees in a "Pack full" toast;
+- an item that is not gear cannot be equipped ("Bread cannot be worn.").
+
+`Player.equip` and `Player.unequip` do this, and the model **shows what is
+worn at once**: each slot's gear piece through `CharacterGear`, in the
+item's colours, hiding the body zones it covers, and the hair, ears and face
+as the piece says. A new look (`set_appearance`) keeps the gear on. The
+village saves the equipment as the `equipment` section of `world.json`.
+
 **Inventory screen** (`scenes/ui/inventory_screen.tscn`, `InventoryScreen`): a
 [`BvWindow`](#ui) titled "Inventory". I opens and closes it, and Esc and the
 close knob close it too; it does not open while something else has the
 player's controls (a conversation, the recipe book), so only one of the two
-is open at a time. A `BvGrid` of the pack's 24 `BvSlot`s, 6 by 4, empty ones
-included as the empty variant, each with the item's tinted icon, its count
-and its rarity's edge. A `BvTooltip`, on hover and at once on focus, gives
-the name in its rarity's colour, the type line (the base type, or
+is open at a time. On the left, under a "Worn" heading, the three worn
+slots (large `BvSlot`s named Chest, Head and Weapon under them); on the
+right, under "Pack", a `BvGrid` of the pack's 24 `BvSlot`s, 6 by 4, empty
+ones included as the empty variant, each with the item's tinted icon, its
+count and its rarity's edge. A `BvTooltip`, on hover and at once on focus,
+gives the name in its rarity's colour, the type line (the base type, or
 "Material", and the rarity in words), the stats with their signs, the tier
-and a material's properties in `body-sm`, and the description in quotes.
-The arrow keys and the d-pad move the selection (the focused slot, with the
-brass outline) through the grid, and the tooltip follows it. The footer
-counts the used slots ("17 / 24"). There are no item actions yet (no equip
-or drop). The player's controls are taken while it is open.
+and a material's properties (or, for gear, how it is worn: "Worn on the
+body", "Worn on the head", "Held in the hand") in `body-sm`, and the
+description in quotes. The arrow keys and the d-pad move the selection (the
+focused slot, with the brass outline) through the slots, and the tooltip
+follows it. The footer counts the used slots ("17 / 24") and has one
+action: **Equip** for a selected pack item that can be worn, **Unequip**
+for a selected worn slot that holds something, disabled otherwise.
+Double-clicking a slot does the same. There is no drop yet. The player's
+controls are taken while it is open.
+
+![The inventory: the jerkin, helmet and sword in the worn slots](images/equipment_inventory.jpg)
 
 **Gathering**: 20 `MaterialPickup`s (`scenes/items/material_pickup.tscn`, an
 [interactable](#camera-and-controls)) under each area's `Pickups` node, placed
@@ -563,10 +616,11 @@ pack, and moves the items (see [NPC turn protocol](#npc-turn-protocol)).
 **Visuals** (`ItemVisuals`, `scripts/items/item_visuals.gd`): a material is
 drawn with its own model and icon, an item with its base type's. The models
 are in `assets/mossbrook_items/` (CC0), generated by
-[`tools/generate_props.gd`](../tools/generate_props.gd), except the hammer
-and the tool, which are the Kenney Survival Kit's. Each generated model has
+[`tools/generate_props.gd`](../tools/generate_props.gd), except the tool,
+which is the Kenney Survival Kit's pickaxe, and the worn base types, which
+are their gear pieces (below). Each generated model has
 one surface in white with a material named `tint`, which the item's tint
-replaces at run time; a model without one (the Kenney ones) is multiplied by
+replaces at run time; a model without one (the Kenney one) is multiplied by
 the tint all over. The icons (`assets/mossbrook_items/icons/`, 128 px) are
 rendered from the models by
 [`tools/render_item_icons.gd`](../tools/render_item_icons.gd) in an offscreen
@@ -575,6 +629,13 @@ tools/render_item_icons.gd`), each with a tint mask (`<icon>_mask.png`, white
 where the tint goes); `scenes/items/item_icon.gdshader` multiplies the tint
 in. So a tinted crafted item shows its tint both in the world and in its
 icon, from one model and one icon per base type.
+
+A **gear** item is drawn as its gear piece, in its three colours. Its icon
+(`assets/gear/icons/<piece>.png`) is rendered by the same tool from the
+piece with its tints white, and its mask is the piece's own tint mask
+rendered unshaded: R, G and B where the primary, secondary and trim go. The
+icon shader then multiplies each channel by its own colour
+(`three_channels`); a one-channel icon is tinted as before.
 
 ![Glowcaps in the ring of standing stones](images/items_pickup.jpg)
 ![The inventory: crafted goggles with their tooltip](images/items_inventory.jpg)
@@ -621,7 +682,7 @@ base item types (with their usage and allowed stats) and the stats' meanings,
 and how to judge; the user message gives the chosen materials (tier,
 properties, count, description), the power budget and the intent. Prompt and
 message together stay under 9,000 characters with every material chosen
-(`Crafter.CHAR_BUDGET`; about 7,500 now). The reply schema:
+(`Crafter.CHAR_BUDGET`; about 8,700 now). The reply schema:
 
 ```json
 {
@@ -629,15 +690,19 @@ message together stay under 9,000 characters with every material chosen
   "flavour_text": "string",
   "item": {
     "base_type": "string", "name": "string", "description": "string",
-    "tint": "#rrggbb", "tier": "number (optional)",
+    "tint": "#rrggbb",
+    "tints": { "primary": "#rrggbb", "secondary": "#rrggbb", "trim": "#rrggbb" },
+    "tier": "number (optional)",
     "stats": { "<stat>": "number" },
     "consumed": [ { "material_id": "string", "count": "number" } ]
   }
 }
 ```
 
-`item` is left out on a failure. Measured on the smart tier (Sonnet): about
-4 s a judgement.
+`item` is left out on a failure, and `tints` when the item is not gear: the
+system prompt marks the worn base types "Gear." and asks for their three
+colours, following any the player names. Measured on the smart tier
+(Sonnet): about 4 s a judgement.
 
 **Power budget** (`CraftingRules`, `scripts/crafting/crafting_rules.gd`):
 each unit of a material is worth points by its tier, **4** for tier 1, **10**
@@ -665,6 +730,12 @@ engine enforces it.
 - The name is cut to 40 characters (blank: the base type's name), the
   description to 240, the flavour text to 400; a tint that is not `#rrggbb`
   becomes the base type's.
+- For gear (a worn base type), each of `tints`' channels that is missing or
+  not `#rrggbb` takes a consumed material's tint instead: the primary the
+  item's `tint` if that was good, else the first material's; the secondary
+  the second material's (or the first's); the trim the third's (or the
+  last's). A colour is never applied raw. `tints` on an item that is not
+  worn are dropped.
 - What the engine changed is logged to the debug console.
 
 **Failure rule**: on `success: false` the flavour text is shown and **the
@@ -674,8 +745,9 @@ also keeps them, and says to try again. A craft that would not fit in a full
 pack is undone, materials back in place.
 
 **What comes out**: a new `Item` of the base type, with the AI's name,
-description, tint and (clamped) stats, so it is drawn with the base type's
-model and icon in its own tint. Its id is `crafted_` and the name in snake
+description, tint (for gear, its three colours) and (clamped) stats, so it
+is drawn with the base type's model and icon in its own tint; gear can be
+[worn](#items) at once. Its id is `crafted_` and the name in snake
 case (`crafted_owlwatch_charm`); two different inventions with the same name
 get `_2`, `_3`…, so they never stack together. Items are saved whole, so a
 crafted item needs no entry in the data files.
@@ -708,6 +780,7 @@ crafted items as inputs to other crafts; more than one item from one craft.
 ![Crafting a charm at the Workbench: the AI's judgement, with the item's card](images/crafting_result.jpg)
 ![The recipe book, a recipe selected: its card and its materials](images/crafting_recipe_book.jpg)
 ![The crafted charm and spear in the pack, each in its own tint](images/crafting_inventory.jpg)
+![A jerkin crafted in the colours asked for: forge-red, laced in black, edged in gold](images/equipment_crafted.jpg)
 
 ## Quests
 
@@ -1063,13 +1136,16 @@ NPCs are still KayKit characters (see [Art direction](#art-direction)).
 
 Decided on 2026-12-12. Fitting is **built** (#39): chest, head and weapon
 pieces that follow the body sliders, with placeholder pieces and a debug
-scene. Equipment slots that tie gear to items are **planned** (#40).
+scene. **Equipment slots** that tie gear to items are built too (#40): a
+worn base type names its gear piece, and the player wears gear items in the
+chest, head and weapon slots, in the item's colours (see
+[Items](#items)).
 
 - Crafted gear **shows on the character**. The first slots are **chest, head
   and weapon**.
-- A gear piece is its base type's mesh plus **2–3 tint channels** (primary,
+- A gear piece is its base type's mesh plus **3 tint channels** (primary,
   secondary, trim), like dyes. This extends the single `tint` that
-  [items](#items) carry today.
+  [items](#items) carry: an item's tint is its primary.
 - Every soft gear piece carries the body sliders' shape keys, made in Blender
   with Surface Deform, so it fits any body the creator can make. The body and
   its gear are driven by the same slider weights.
@@ -1173,6 +1249,7 @@ Known gaps: the weapons have no grip animation and pass through the thigh
 mid-walk. On extreme bodies, the full helm shows the jaw below its rim.
 
 ![The three outfits, front and back, on the human, elf and dwarf presets (rows)](images/gear_presets.jpg)
+![The player in the village wearing a crafted jerkin, an open helmet and a sword](images/equipment_village.jpg)
 
 ## Camera and controls
 

@@ -53,6 +53,69 @@
 			"tint": "#c89058",
 			"stats": {"nourishment": 15},
 			"description": "A crusty loaf baked with flour from Mossbrook's windmill."
+		},
+		{
+			"id": "leather_jerkin",
+			"name": "Leather jerkin",
+			"base_type": "jerkin",
+			"tier": 1,
+			"tints": {"primary": "#7a5236", "secondary": "#3f2a1c", "trim": "#b89255"},
+			"stats": {"defense": 3, "speed": 1},
+			"description": "A jerkin of oiled leather with brass-tipped lacing, cut to move in. Mossbrook's carters swear by them."
+		},
+		{
+			"id": "iron_breastplate",
+			"name": "Iron breastplate",
+			"base_type": "breastplate",
+			"tier": 2,
+			"tints": {"primary": "#8d9196", "secondary": "#5a3d27", "trim": "#b89255"},
+			"stats": {"defense": 8, "warding": 2},
+			"description": "A plate of Ironvein iron hammered to the chest's curve, on a broad leather belt."
+		},
+		{
+			"id": "felt_cap",
+			"name": "Felt cap",
+			"base_type": "cap",
+			"tier": 1,
+			"tints": {"primary": "#5d6b3c", "secondary": "#3f2a1c", "trim": "#b89255"},
+			"stats": {"defense": 1, "luck": 1},
+			"description": "A snug cap of green felt, the kind every hedge-warden wears against the drizzle."
+		},
+		{
+			"id": "open_helmet",
+			"name": "Open helmet",
+			"base_type": "helmet",
+			"tier": 2,
+			"tints": {"primary": "#8d9196", "secondary": "#5a3d27", "trim": "#b89255"},
+			"stats": {"defense": 5, "insight": 1},
+			"description": "A round iron helmet with a nasal, its leather lining worn soft by an earlier head."
+		},
+		{
+			"id": "full_helm",
+			"name": "Full helm",
+			"base_type": "great_helm",
+			"tier": 2,
+			"tints": {"primary": "#7f858c", "secondary": "#4a4f55", "trim": "#b89255"},
+			"stats": {"defense": 7, "warding": 2},
+			"description": "A closed iron helm with a narrow eye slit, heavy on the shoulders and loud inside."
+		},
+		{
+			"id": "iron_sword",
+			"name": "Iron sword",
+			"base_type": "blade",
+			"tier": 2,
+			"tints": {"primary": "#c3c8cc", "secondary": "#4a3324", "trim": "#b89255"},
+			"stats": {"damage": 8, "speed": 3},
+			"description": "A plain, well-balanced arming sword from Brannoc's forge, its grip wound in dark leather."
+		},
+		{
+			"id": "smiths_hammer",
+			"name": "Smith's hammer",
+			"base_type": "hammer",
+			"tier": 1,
+			"tints": {"primary": "#6f747a", "secondary": "#8a6440", "trim": "#b89255"},
+			"stats": {"damage": 5, "efficiency": 3},
+			"description": "A heavy cross-peen hammer on an ash haft, as good on an anvil as on a skull."
 		}
 	]
 }

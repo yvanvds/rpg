@@ -1,12 +1,19 @@
 extends GutTest
 ## The item data (data/items/), the Item class and how items look
 ## (ItemVisuals, the models in res://assets/mossbrook_items/ and their
-## icons): docs/DESIGN.md, "Items".
+## icons, and gear drawn as its gear piece in up to three tints):
+## docs/DESIGN.md, "Items".
 
 const WorldDataScript := preload("res://scripts/world/world_data.gd")
 const ITEMS_DIR := "res://assets/mossbrook_items/"
 const BASE_TYPE_IDS: Array[String] = ["blade", "spear", "hammer", "gauntlet", "goggles", "amulet",
-	"potion", "gadget", "tool", "trinket", "food"]
+	"potion", "gadget", "tool", "trinket", "food", "jerkin", "breastplate", "cap", "helmet", "great_helm"]
+## Worn base type -> [slot, gear piece].
+const WORN := {
+	"blade": ["weapon", "sword"], "hammer": ["weapon", "hammer"], "jerkin": ["chest", "leather_jerkin"],
+	"breastplate": ["chest", "iron_breastplate"], "cap": ["head", "cap"], "helmet": ["head", "open_helmet"],
+	"great_helm": ["head", "full_helm"],
+}
 
 var _world: WorldDataScript
 
@@ -89,7 +96,7 @@ func test_a_crafted_item_needs_no_data_entry() -> void:
 			"tier": 3, "tint": "#40c0ff", "stats": {"damage": 9}, "description": "It hums."})
 	assert_not_null(crafted)
 	assert_eq(crafted.tooltip_text(), "Sparkblade (tier 3)\ndamage 9\nIt hums.")
-	assert_eq(ItemVisuals.mesh_path(crafted, _world), "res://assets/mossbrook_items/blade.glb")
+	assert_eq(ItemVisuals.mesh_path(crafted, _world), "res://assets/gear/sword.glb")
 
 
 func test_unreadable_items_are_refused() -> void:
@@ -124,9 +131,9 @@ func test_a_tinted_item_model_takes_its_tint_on_the_tint_surfaces_only() -> void
 
 
 func test_a_model_without_tint_surfaces_is_tinted_all_over() -> void:
-	var hammer := Item.from_dict({"id": "redhammer", "kind": "item", "name": "Red hammer", "base_type": "hammer",
+	var pick := Item.from_dict({"id": "redpick", "kind": "item", "name": "Red pick", "base_type": "tool",
 			"tier": 1, "tint": "#ff0000"})
-	var model := ItemVisuals.make_model(hammer, _world)
+	var model := ItemVisuals.make_model(pick, _world)
 	add_child_autofree(model)
 	for instance: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		for i in instance.mesh.get_surface_count():
@@ -188,3 +195,117 @@ func test_every_item_model_faces_out_and_stands_on_the_ground() -> void:
 		assert_almost_eq(box.position.y, 0.0, 0.01, "%s stands on y = 0" % model_name)
 		assert_lt(maxf(box.size.x, maxf(box.size.y, box.size.z)), 2.1, "%s is hand-sized" % model_name)
 		model.free()
+
+
+func test_worn_base_types_name_their_slot_and_gear_piece_and_the_rest_are_not_worn() -> void:
+	for id in BASE_TYPE_IDS:
+		var base_type: Dictionary = _world.get_base_type(id)
+		if WORN.has(id):
+			assert_eq([base_type.get("slot"), base_type.get("gear")], WORN[id], "%s is worn" % id)
+			var piece := GearPiece.find(base_type.gear)
+			assert_eq(piece.slot, base_type.slot, "%s's piece goes in its slot" % id)
+			assert_eq(base_type.mesh, "res://assets/gear/%s.glb" % piece.id, "%s is drawn as its piece" % id)
+			assert_eq(base_type.tint, "#" + piece.tints.primary.to_html(false), "%s's tint is the piece's primary" % id)
+		else:
+			assert_false(base_type.has("slot") or base_type.has("gear"), "%s is not worn" % id)
+
+
+func test_the_ready_made_gear_items_have_three_colours() -> void:
+	for id in ["leather_jerkin", "iron_breastplate", "felt_cap", "open_helmet", "full_helm", "iron_sword",
+			"smiths_hammer"]:
+		var item := Item.from_data(_world, id)
+		assert_not_null(item, id)
+		assert_ne(ItemVisuals.slot_of(item, _world), "", "%s is worn" % id)
+		assert_eq(item.gear_tints().keys(), ["primary", "secondary", "trim"], "%s has three colours" % id)
+	var jerkin := Item.from_data(_world, "leather_jerkin")
+	assert_eq(jerkin.tint.to_html(false), "7a5236", "the primary is the tint")
+	assert_eq(jerkin.tints.secondary.to_html(false), "3f2a1c")
+	assert_eq(jerkin.tints.trim.to_html(false), "b89255")
+
+
+func test_a_gear_item_round_trips_its_three_colours() -> void:
+	var jerkin := Item.from_dict({"id": "crafted_red_jerkin", "kind": "item", "name": "Red jerkin",
+			"base_type": "jerkin", "tier": 1, "tint": "#aa2020",
+			"tints": {"primary": "#aa2020", "secondary": "#202020", "trim": "#d0a050"}})
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(jerkin.to_dict()))
+	assert_eq(saved.tint, "#aa2020", "the primary is also the tint, for anything that reads one colour")
+	assert_eq(saved.tints, {"primary": "#aa2020", "secondary": "#202020", "trim": "#d0a050"})
+	var again := Item.from_dict(saved)
+	assert_eq(again.to_dict(), jerkin.to_dict())
+	assert_eq(again.gear_tints(), {"primary": Color.html("#aa2020"), "secondary": Color.html("#202020"),
+			"trim": Color.html("#d0a050")})
+
+
+func test_a_saved_item_with_bad_colours_keeps_only_the_good_ones() -> void:
+	var item := Item.from_dict({"id": "x", "kind": "item", "name": "X", "base_type": "jerkin", "tier": 1,
+			"tint": "#112233", "tints": {"secondary": "not a colour", "trim": 7, "glow": "#ffffff"}})
+	assert_eq(item.gear_tints(), {"primary": Color.html("#112233")}, "nothing raw gets through")
+
+
+func test_an_old_single_tint_item_still_looks_the_same() -> void:
+	# A potion saved before gear had colours: one tint, a one-channel icon.
+	var salve := Item.from_dict({"id": "healing_salve", "kind": "item", "name": "Healing salve",
+			"base_type": "potion", "tier": 1, "tint": "#6aa860", "stats": {"healing": 15}})
+	assert_eq(salve.gear_tints(), {"primary": Color.html("#6aa860")}, "the tint is the primary colour")
+	assert_false(salve.to_dict().has("tints"), "and it saves as it was")
+	var rect: TextureRect = autofree(TextureRect.new())
+	ItemVisuals.setup_icon(rect, salve, _world)
+	var shader_material := rect.material as ShaderMaterial
+	assert_eq(shader_material.get_shader_parameter(&"tint"), Color.html("#6aa860"), "tinted as before")
+	assert_ne(shader_material.get_shader_parameter(&"three_channels"), true, "through its one-channel mask")
+	assert_eq(rect.texture.resource_path, "res://assets/mossbrook_items/icons/potion.png")
+
+	# A blade crafted before blades were worn: its tint becomes the sword's primary.
+	var old_blade := Item.from_dict({"id": "crafted_sparkblade", "kind": "item", "name": "Sparkblade",
+			"base_type": "blade", "tier": 3, "tint": "#40c0ff", "stats": {"damage": 9}})
+	var colours := ItemVisuals.gear_colours(old_blade, _world)
+	var sword := GearPiece.find("sword")
+	assert_eq(colours.primary, Color.html("#40c0ff"), "its tint is the primary")
+	assert_eq(colours.secondary, sword.tints.secondary, "the piece's own secondary")
+	assert_eq(colours.trim, sword.tints.trim, "and trim")
+
+
+func test_a_gear_icon_is_tinted_per_channel() -> void:
+	var jerkin := Item.from_data(_world, "leather_jerkin")
+	jerkin.tint = Color.html("#aa2020")
+	jerkin.tints = {"secondary": Color.html("#202020")}
+	var rect: TextureRect = autofree(TextureRect.new())
+	ItemVisuals.setup_icon(rect, jerkin, _world)
+	assert_eq(rect.texture.resource_path, "res://assets/gear/icons/leather_jerkin.png")
+	var shader_material := rect.material as ShaderMaterial
+	assert_true(shader_material.get_shader_parameter(&"three_channels"))
+	assert_eq(shader_material.get_shader_parameter(&"tint"), Color.html("#aa2020"), "primary")
+	assert_eq(shader_material.get_shader_parameter(&"tint_secondary"), Color.html("#202020"), "secondary")
+	assert_eq(shader_material.get_shader_parameter(&"tint_trim"), GearPiece.find("leather_jerkin").tints.trim,
+			"a channel the item leaves out is the piece's")
+	var mask := (shader_material.get_shader_parameter(&"tint_mask") as Texture2D).get_image()
+	var channels := [0, 0, 0]
+	for y in range(0, mask.get_height(), 2):
+		for x in range(0, mask.get_width(), 2):
+			var c := mask.get_pixel(x, y)
+			for i in 3:
+				channels[i] += 1 if [c.r, c.g, c.b][i] > 0.5 and [c.r, c.g, c.b].max() == [c.r, c.g, c.b][i] else 0
+	assert_gt(channels[0], 0, "the mask marks a primary area")
+	assert_gt(channels[1] + channels[2], 0, "and a secondary or trim area")
+
+
+func test_every_gear_icon_has_a_three_channel_mask() -> void:
+	for id in WORN:
+		var icon: String = _world.get_base_type(id).icon
+		var mask: Image = load(WorldDataScript.icon_mask_path(icon)).get_image()
+		var coloured := false
+		for y in range(0, mask.get_height(), 2):
+			for x in range(0, mask.get_width(), 2):
+				var c := mask.get_pixel(x, y)
+				coloured = coloured or absf(c.r - c.g) > 0.5 or absf(c.g - c.b) > 0.5
+		assert_true(coloured, "%s's mask has more than one channel" % id)
+
+
+func test_a_gear_item_model_is_its_piece_in_its_colours() -> void:
+	var helmet := Item.from_data(_world, "open_helmet")
+	var model := ItemVisuals.make_model(helmet, _world, 0.3)
+	add_child_autofree(model)
+	var piece: MeshInstance3D = model.find_child("Piece", true, false)
+	assert_eq(piece.mesh, GearPiece.find("open_helmet").get_mesh(), "the gear piece's mesh")
+	assert_eq(piece.get_instance_shader_parameter(&"tint_primary"), helmet.tint)
+	assert_eq(piece.get_instance_shader_parameter(&"tint_trim"), helmet.tints.trim)

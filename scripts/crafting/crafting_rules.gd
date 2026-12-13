@@ -90,6 +90,9 @@ static func clean_counts(counts: Dictionary) -> Dictionary:
 ## - The name and description are cut to [constant NAME_MAX] and
 ##   [constant DESCRIPTION_MAX]; a blank name becomes the base type's name;
 ##   a tint that is not "#rrggbb" becomes the base type's.
+## - For a worn base type (gear), the proposal's "tints" (primary, secondary,
+##   trim): a channel that is missing or not "#rrggbb" takes a consumed
+##   material's tint instead ([method gear_tints]). Never a raw value.
 ## The outcome's item id is [method item_id_for] the name; the recipe book
 ## may change it to keep ids unique.
 static func resolve_reply(reply: Dictionary, chosen: Dictionary, world: Object) -> CraftOutcome:
@@ -110,7 +113,8 @@ static func resolve_reply(reply: Dictionary, chosen: Dictionary, world: Object) 
 
 	outcome.consumed = _consumed(proposal.get("consumed"), chosen, outcome.notes)
 	outcome.budget = power_budget(outcome.consumed, world)
-	_build_item(proposal, base_type, highest_tier(outcome.consumed, world), outcome)
+	_build_item(proposal, base_type, highest_tier(outcome.consumed, world), outcome,
+			material_tints(outcome.consumed, world))
 	return outcome
 
 
@@ -167,10 +171,58 @@ static func item_id_for(item_name: String) -> String:
 	return ID_PREFIX + (slug if slug != "" else "item")
 
 
+## The tints of the materials in [param counts], in its order (unknown ids
+## left out).
+static func material_tints(counts: Dictionary, world: Object) -> Array[Color]:
+	var result: Array[Color] = []
+	for id in counts:
+		var material: Dictionary = world.get_material(str(id))
+		if not material.is_empty():
+			result.append(Color.html(str(material.tint)))
+	return result
+
+
+## The gear colours for [param item] (of a worn base type) from the AI's
+## [param proposed] "tints" ({"primary", "secondary", "trim"}, each
+## "#rrggbb"): a channel that is missing or not a colour takes the tint of
+## a material in [param materials] instead: the primary the item's own
+## [code]tint[/code] if the proposal gave a good one, else the first
+## material's; the secondary the second material's (or the first's); the
+## trim the third's (or the last's). With no materials, a missing secondary
+## or trim is left to the gear piece. Sets [code]item.tint[/code] (the
+## primary) and [code]item.tints[/code]; what it replaced goes in
+## [param notes].
+static func gear_tints(item: Item, proposed: Variant, tint_was_valid: bool, materials: Array[Color],
+		notes: PackedStringArray) -> void:
+	var channels: Dictionary = proposed if proposed is Dictionary else {}
+	if proposed != null and not proposed is Dictionary:
+		notes.append("tints %s is not an object: used the materials' tints" % JSON.stringify(proposed))
+	item.tints = {}
+	for i in Item.CHANNELS.size():
+		var channel: String = Item.CHANNELS[i]
+		var value: Variant = channels.get(channel)
+		if value is String and _is_hex_colour(value):
+			if channel == "primary":
+				item.tint = Color.html(value)
+			else:
+				item.tints[channel] = Color.html(value)
+			continue
+		if value != null:
+			notes.append("tint %s %s is not #rrggbb: replaced" % [channel, JSON.stringify(value)])
+		if channel == "primary":
+			if not tint_was_valid and not materials.is_empty():
+				item.tint = materials[0]
+				notes.append("no primary tint: used the first material's")
+		elif not materials.is_empty():
+			item.tints[channel] = materials[mini(i, materials.size() - 1)]
+
+
 ## Makes [param outcome]'s item from [param proposal], of [param base_type],
 ## within [code]outcome.budget[/code] and at most tier [param top_tier], and
-## marks the outcome a success.
-static func _build_item(proposal: Dictionary, base_type: Dictionary, top_tier: int, outcome: CraftOutcome) -> void:
+## marks the outcome a success. [param materials] are the consumed
+## materials' tints, for a gear item's channels the proposal leaves out.
+static func _build_item(proposal: Dictionary, base_type: Dictionary, top_tier: int, outcome: CraftOutcome,
+		materials: Array[Color] = []) -> void:
 	var item := Item.new()
 	item.kind = Item.KIND_ITEM
 	item.base_type = str(base_type.id)
@@ -180,11 +232,17 @@ static func _build_item(proposal: Dictionary, base_type: Dictionary, top_tier: i
 		outcome.notes.append("blank name: named it \"%s\"" % item.display_name)
 	item.description = _cut(str(proposal.get("description", "")).strip_edges(), DESCRIPTION_MAX)
 	var tint := str(proposal.get("tint", ""))
+	var worn := base_type.has("slot")
 	if _is_hex_colour(tint):
 		item.tint = Color.html(tint)
 	else:
 		item.tint = Color.html(str(base_type.tint))
-		outcome.notes.append("tint \"%s\" is not #rrggbb: used the base type's" % tint)
+		if not worn:
+			outcome.notes.append("tint \"%s\" is not #rrggbb: used the base type's" % tint)
+	if worn:
+		gear_tints(item, proposal.get("tints"), _is_hex_colour(tint), materials, outcome.notes)
+	elif proposal.has("tints"):
+		outcome.notes.append("tints dropped: a %s is not worn" % base_type.id)
 
 	item.tier = maxi(top_tier, 1)
 	var proposed_tier: Variant = proposal.get("tier")

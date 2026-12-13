@@ -1,9 +1,11 @@
 class_name InventoryScreen
 extends CanvasLayer
 ## The inventory screen (scenes/ui/inventory_screen.tscn): what the player
-## carries (docs/DESIGN.md, "Items"), as a Brass & Vellum window
-## (BvWindow "Inventory") holding a BvGrid of the pack's BvSlots, 6 columns
-## by 4 rows, empty slots included.
+## carries and wears (docs/DESIGN.md, "Items"), as a Brass & Vellum window
+## (BvWindow "Inventory"): on the left the three worn slots (chest, head and
+## weapon, large BvSlots under a "Worn" heading, each named under it), on
+## the right a BvGrid of the pack's BvSlots, 6 columns by 4 rows, empty
+## slots included.
 ##
 ## The inventory action (I) opens and closes it; Esc and the close knob
 ## close it too. It cannot open while something else has the player's
@@ -16,25 +18,36 @@ extends CanvasLayer
 ## stats with their signs, the tier and a material's properties, and the
 ## description in quotes. The arrow keys and the d-pad move the selection
 ## (the focused slot) through the grid. The footer counts the used slots
-## ("17 / 24"). There are no item actions yet.
+## ("17 / 24") and has one action: Equip for a selected pack item that can
+## be worn (it goes in its slot, and what the slot held comes back to the
+## pack), Unequip for a selected worn slot (refused with a toast when the
+## pack is full); disabled for anything else. Double-clicking a slot does
+## the same.
 
 signal opened
 signal closed
 
 const COLUMNS := 6
 const TITLE := "Inventory"
+const EQUIP_TEXT := "Equip"
+const UNEQUIP_TEXT := "Unequip"
 
 ## The world data item visuals come from; null uses the WorldData autoload.
 var world: Node
 ## The player whose pack this shows.
 var player: Player
-## The selected (focused) slot, or -1.
+## The selected (focused) pack slot, or -1.
 var selected := -1
+## The selected (focused) worn slot ("chest", "head" or "weapon"), or "".
+var selected_worn := ""
 
 var _mouse_mode_before := Input.MOUSE_MODE_VISIBLE
 var _window: BvWindow
 var _grid: BvGrid
 var _tooltip: BvTooltip
+## slot name -> its BvSlot.
+var _worn_slots := {}
+var _action: Button
 
 
 func _ready() -> void:
@@ -44,19 +57,31 @@ func _ready() -> void:
 	_window.hide()
 	_window.closed.connect(_on_window_closed)
 	add_child(_window)
-	_grid = BvGrid.create(COLUMNS)
-	_grid.name = "Grid"
-	_window.body.add_child(_grid)
 	_tooltip = BvTooltip.new()
 	_tooltip.name = "Tooltip"
 	add_child(_tooltip)
 	_tooltip.hide()
+	var content := HBoxContainer.new()
+	content.name = "Content"
+	_window.body.add_child(content)
+	content.add_child(_build_worn())
+	var pack := VBoxContainer.new()
+	pack.name = "Pack"
+	pack.add_child(_heading("PackHeading", "Pack"))
+	_grid = BvGrid.create(COLUMNS)
+	_grid.name = "Grid"
+	pack.add_child(_grid)
+	content.add_child(pack)
+	_action = _window.set_actions(EQUIP_TEXT)[0]
+	_action.name = "EquipButton"
+	_window.primary_pressed.connect(use_selected)
 
 
 ## Shows [param the_player]'s pack.
 func setup(the_player: Player) -> void:
 	player = the_player
 	player.inventory.changed.connect(_on_inventory_changed)
+	player.equipment.changed.connect(_on_inventory_changed)
 
 
 func is_open() -> bool:
@@ -73,6 +98,7 @@ func open() -> bool:
 	_mouse_mode_before = Input.mouse_mode
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	selected = 0
+	selected_worn = ""
 	refresh()
 	_centre_window()
 	_window.open()
@@ -94,7 +120,7 @@ func toggle() -> void:
 		open()
 
 
-## Rebuilds the slots from the pack.
+## Rebuilds the slots from the pack and the worn slots from the equipment.
 func refresh() -> void:
 	_tooltip.hide()
 	for slot in _grid.get_slots():
@@ -114,10 +140,17 @@ func refresh() -> void:
 			slot.accessibility_name = stack.item.display_name
 			_tooltip.bind(slot, _fill_tooltip.bind(i))
 		slot.focus_entered.connect(_on_slot_focused.bind(i))
+		slot.gui_input.connect(_on_slot_input.bind(slot))
 		_grid.add_child(slot)
+	for slot_name: String in Equipment.SLOTS:
+		_fill_worn_slot(slot_name)
 	_window.set_footer_note(slot_count_text())
-	if is_open() and selected >= 0:
+	if is_open() and selected_worn != "":
+		select_worn(selected_worn)
+	elif is_open() and selected >= 0:
 		select(mini(selected, slot_count - 1))
+	else:
+		_update_action()
 
 
 ## The footer's count: the used slots and the pack's size ("17 / 24").
@@ -133,10 +166,48 @@ func slot_count_text() -> String:
 func select(index: int) -> void:
 	var slots := get_slots()
 	selected = index if index >= 0 and index < slots.size() else -1
-	for i in slots.size():
-		slots[i].selected = i == selected
+	if selected >= 0:
+		selected_worn = ""
+	_mark_selection()
 	if selected >= 0 and is_open() and not slots[selected].has_focus():
 		slots[selected].grab_focus()
+
+
+## Selects the worn slot [param slot_name] ("chest", "head" or "weapon"):
+## it takes the focus, so its tooltip shows when it holds something.
+func select_worn(slot_name: String) -> void:
+	if not _worn_slots.has(slot_name):
+		return
+	selected_worn = slot_name
+	selected = -1
+	_mark_selection()
+	var slot: BvSlot = _worn_slots[slot_name]
+	if is_open() and not slot.has_focus():
+		slot.grab_focus()
+
+
+## Does the footer's action for the selection: equips the selected pack
+## item, or takes off what the selected worn slot holds (Player.equip,
+## Player.unequip: a refusal is a toast). Returns whether it did.
+func use_selected() -> bool:
+	if player == null:
+		return false
+	if selected_worn != "":
+		return player.equipment.get_item(selected_worn) != null and player.unequip(selected_worn)
+	var item := _selected_item()
+	if item == null or player.equipment.slot_for(item) == "":
+		return false
+	return player.equip(item.id)
+
+
+## The worn slots: slot name -> BvSlot.
+func get_worn_slots() -> Dictionary:
+	return _worn_slots
+
+
+## The footer's Equip / Unequip button.
+func get_action_button() -> Button:
+	return _action
 
 
 ## The slots, in order (empty ones included).
@@ -178,8 +249,111 @@ func _fill_tooltip(tip: BvTooltip, index: int) -> void:
 		tip.set_game_item(stacks[index].item, _world())
 
 
+func _fill_worn_tooltip(tip: BvTooltip, slot_name: String) -> void:
+	var item := player.equipment.get_item(slot_name) if player != null else null
+	if item != null:
+		tip.set_game_item(item, _world())
+
+
 func _on_slot_focused(index: int) -> void:
 	select(index)
+
+
+func _on_worn_slot_focused(slot_name: String) -> void:
+	select_worn(slot_name)
+
+
+## A double click on a slot uses it, as the footer's action does.
+func _on_slot_input(event: InputEvent, slot: BvSlot) -> void:
+	var click := event as InputEventMouseButton
+	if click == null or not click.double_click or not click.pressed or click.button_index != MOUSE_BUTTON_LEFT:
+		return
+	if not slot.has_focus():
+		slot.grab_focus()
+	use_selected()
+	get_viewport().set_input_as_handled()
+
+
+func _build_worn() -> Control:
+	var column := VBoxContainer.new()
+	column.name = "Worn"
+	column.add_child(_heading("WornHeading", "Worn"))
+	for slot_name in Equipment.SLOTS:
+		var cell := VBoxContainer.new()
+		cell.name = slot_name.capitalize()
+		cell.theme_type_variation = UiTokens.TYPE_FLUSH_COLUMN
+		var label := Label.new()
+		label.name = "Label"
+		label.theme_type_variation = UiTokens.TYPE_CAPTION
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.text = Equipment.SLOT_NAMES[slot_name]
+		cell.add_child(label)
+		column.add_child(cell)
+		_fill_worn_slot(slot_name, cell)
+	return column
+
+
+## Puts a new BvSlot for the worn slot [param slot_name] in its cell, with
+## what is worn there and, when it holds something, its tooltip.
+func _fill_worn_slot(slot_name: String, cell: Control = null) -> void:
+	var old: BvSlot = _worn_slots.get(slot_name)
+	if cell == null:
+		cell = old.get_parent()
+	var slot := BvSlot.create(null, 1, ItemRarity.COMMON, true)
+	slot.name = "Slot"
+	var item := player.equipment.get_item(slot_name) if player != null else null
+	if item != null:
+		slot.set_item(item, 1, _world())
+		slot.accessibility_name = "%s: %s" % [Equipment.SLOT_NAMES[slot_name], item.display_name]
+		_tooltip.bind(slot, _fill_worn_tooltip.bind(slot_name))
+	else:
+		slot.accessibility_name = "%s: empty" % Equipment.SLOT_NAMES[slot_name]
+	slot.focus_entered.connect(_on_worn_slot_focused.bind(slot_name))
+	slot.gui_input.connect(_on_slot_input.bind(slot))
+	if old != null:
+		cell.remove_child(old)
+		old.queue_free()
+	cell.add_child(slot)
+	cell.move_child(slot, 0)
+	_worn_slots[slot_name] = slot
+
+
+func _selected_item() -> Item:
+	var stacks := player.inventory.stacks() if player != null else [] as Array[Dictionary]
+	return stacks[selected].item if selected >= 0 and selected < stacks.size() else null
+
+
+## Marks the selected slot (the brass outline) and sets the action.
+func _mark_selection() -> void:
+	var slots := get_slots()
+	for i in slots.size():
+		slots[i].selected = i == selected
+	for slot_name: String in _worn_slots:
+		_worn_slots[slot_name].selected = slot_name == selected_worn
+	_update_action()
+
+
+## The footer's action follows the selection: Unequip on a filled worn
+## slot, Equip on a pack item that can be worn, else Equip, disabled.
+func _update_action() -> void:
+	if _action == null:
+		return
+	if selected_worn != "":
+		_action.text = UNEQUIP_TEXT.to_upper()
+		_action.disabled = player == null or player.equipment.get_item(selected_worn) == null
+		return
+	_action.text = EQUIP_TEXT.to_upper()
+	var item := _selected_item()
+	_action.disabled = item == null or player.equipment.slot_for(item) == ""
+
+
+static func _heading(node_name: String, text: String) -> Label:
+	var label := Label.new()
+	label.name = node_name
+	label.theme_type_variation = UiTokens.TYPE_UI_LABEL
+	label.uppercase = true
+	label.text = text
+	return label
 
 
 func _on_window_closed() -> void:

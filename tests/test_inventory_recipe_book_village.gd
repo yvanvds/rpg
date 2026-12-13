@@ -6,9 +6,10 @@ extends GutTest
 ##
 ## - The inventory is a BvWindow of 24 BvSlots, 6 by 4: stacks show their
 ##   counts, empty slots are the empty variant, the footer counts the used
-##   slots. A tier-2 item has the uncommon edge, and its tooltip's type line
-##   says "Uncommon". The arrow keys move the selection and the tooltip
-##   follows the focus. I, Esc and the close knob close it.
+##   slots and has the Equip action. A tier-2 item has the uncommon edge,
+##   and its tooltip's type line says "Uncommon". The arrow keys move the
+##   selection and the tooltip follows the focus. I, Esc and the close knob
+##   close it.
 ## - The recipe book is a BvWindow with a BvList of every recipe (name in
 ##   its rarity's colour, base type and materials) and a detail pane: the
 ##   item card and the materials with how many the pack holds. Opened with
@@ -186,7 +187,9 @@ func test_the_inventory_is_a_window_of_24_slots_with_counts_and_a_footer_count()
 		assert_eq(slots[i].theme_type_variation, UiTokens.TYPE_SLOT_EMPTY, "slot %d is the empty variant" % i)
 	assert_eq(window.get_footer_note().text, "3 / 24")
 	assert_true(window.get_footer_note().is_visible_in_tree(), "the count is in the footer")
-	assert_eq(window.get_actions().size(), 0, "no item actions yet")
+	assert_eq(window.get_actions(), [_inventory.get_action_button()] as Array[Button], "one item action")
+	assert_eq(_inventory.get_action_button().text, "EQUIP")
+	assert_true(_inventory.get_action_button().disabled, "a feather cannot be worn")
 
 	# The footer follows the pack.
 	_add("bread")

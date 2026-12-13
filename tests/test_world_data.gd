@@ -98,6 +98,15 @@ func test_broken_fixture_reports_specific_errors() -> void:
 		"items/items.json: item \"cake\": unknown base type \"pastry\"",
 		"items/items.json: item \"pick\": base type \"tool\" has no stat \"luck\" (it has damage, charm)",
 		"items/items.json: item \"pick\": stat \"damage\" must be a number",
+		"items/base_types.json: base type \"helm\": gear piece \"sword\" is worn on the weapon, not the head",
+		"items/base_types.json: base type \"cloak\": unknown slot \"back\" (expected one of chest, head, weapon)",
+		"items/base_types.json: base type \"boots\": a worn base type needs both \"slot\" and \"gear\"",
+		"items/base_types.json: base type \"hat\": unknown gear piece \"nope\" (no res://assets/gear/nope.json)",
+		"items/items.json: item \"dyed_pick\": \"tints\" is only for gear, and base type \"tool\" is not worn",
+		"items/items.json: item \"visor\": give either \"tint\" or \"tints\"",
+		"items/items.json: item \"visor\": \"tints\" has unknown channel \"glow\" (expected primary, secondary, trim)",
+		"items/items.json: item \"hood\": \"tints\" needs a \"primary\" colour",
+		"items/items.json: item \"plain\": give either \"tint\" or \"tints\"",
 	])
 	for e in expected:
 		assert_has(world.errors, e)

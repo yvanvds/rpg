@@ -1,0 +1,154 @@
+extends GutTest
+## What the player wears (Equipment; docs/DESIGN.md, "Items"): equipping
+## and unequipping move an item between the pack and its slot, all or
+## nothing; a filled slot swaps; a full pack refuses to take gear off, with
+## a reason; the equipment saves and loads whole.
+
+const WorldDataScript := preload("res://scripts/world/world_data.gd")
+
+var _world: WorldDataScript
+var _pack: Inventory
+var _equipment: Equipment
+
+
+func before_all() -> void:
+	_world = WorldDataScript.new()
+	_world.load_dir(WorldDataScript.DEFAULT_DIR)
+
+
+func after_all() -> void:
+	_world.free()
+
+
+func before_each() -> void:
+	_pack = Inventory.new(4)
+	_equipment = Equipment.new(_world)
+
+
+func _add(id: String, count := 1) -> void:
+	assert_true(_pack.add(Item.from_data(_world, id), count), "%d × %s in the pack" % [count, id])
+
+
+## Fills the pack's free slots with different materials.
+func _fill_pack() -> void:
+	for id in ["flint", "oak_branch", "river_reed", "river_clay"]:
+		if _pack.used_slots() < _pack.max_slots:
+			_add(id)
+	assert_eq(_pack.used_slots(), _pack.max_slots, "the pack is full")
+
+
+func test_equip_and_unequip_move_the_item_between_the_pack_and_its_slot() -> void:
+	_add("leather_jerkin")
+	_add("open_helmet")
+	_add("iron_sword")
+	watch_signals(_equipment)
+	assert_eq(_equipment.equip(_pack, "leather_jerkin"), "")
+	assert_false(_pack.has("leather_jerkin"), "out of the pack")
+	assert_eq(_equipment.get_item("chest").id, "leather_jerkin", "into the chest slot")
+	assert_signal_emitted(_equipment, "changed")
+	assert_eq(_equipment.equip(_pack, "open_helmet"), "")
+	assert_eq(_equipment.equip(_pack, "iron_sword"), "")
+	assert_eq(_equipment.get_item("head").id, "open_helmet")
+	assert_eq(_equipment.get_item("weapon").id, "iron_sword")
+	assert_true(_pack.is_empty())
+
+	assert_eq(_equipment.unequip(_pack, "head"), "")
+	assert_null(_equipment.get_item("head"), "the slot is empty")
+	assert_eq(_pack.count_of("open_helmet"), 1, "the helmet is back in the pack")
+	assert_eq(_equipment.unequip(_pack, "head"), "Nothing is worn there.")
+
+
+func test_taking_gear_off_into_a_full_pack_is_refused_with_a_reason() -> void:
+	_add("leather_jerkin")
+	assert_eq(_equipment.equip(_pack, "leather_jerkin"), "")
+	_fill_pack()
+	var before := _pack.to_dict()
+	var problem := _equipment.unequip(_pack, "chest")
+	assert_eq(problem, "Your pack is full: make room to take off the Leather jerkin.")
+	assert_true(problem.begins_with(Equipment.PACK_FULL_PREFIX))
+	assert_eq(_equipment.unequip_problem(_pack, "chest"), problem, "said before trying, too")
+	assert_eq(_equipment.get_item("chest").id, "leather_jerkin", "it stays on")
+	assert_eq(_pack.to_dict(), before, "the pack is as it was")
+
+
+func test_equipping_into_a_filled_slot_swaps_the_items() -> void:
+	_add("open_helmet")
+	_add("full_helm")
+	assert_eq(_equipment.equip(_pack, "open_helmet"), "")
+	assert_eq(_equipment.equip(_pack, "full_helm"), "")
+	assert_eq(_equipment.get_item("head").id, "full_helm", "the new one is worn")
+	assert_eq(_pack.count_of("open_helmet"), 1, "the old one is back in the pack")
+	assert_false(_pack.has("full_helm"))
+
+
+func test_a_swap_with_a_full_pack_works_when_the_new_item_frees_its_slot() -> void:
+	_add("open_helmet")
+	assert_eq(_equipment.equip(_pack, "open_helmet"), "")
+	_add("full_helm")
+	_fill_pack()
+	assert_eq(_equipment.equip(_pack, "full_helm"), "", "the full helm's slot takes the open helmet")
+	assert_eq(_equipment.get_item("head").id, "full_helm")
+	assert_eq(_pack.count_of("open_helmet"), 1)
+
+
+func test_a_swap_with_no_room_for_the_old_item_is_refused() -> void:
+	_add("open_helmet")
+	assert_eq(_equipment.equip(_pack, "open_helmet"), "")
+	_add("full_helm", 2)  # Taking one of two frees no slot.
+	_fill_pack()
+	var before := _pack.to_dict()
+	assert_eq(_equipment.equip_problem(_pack, "full_helm"),
+			"Your pack is full: make room to take off the Open helmet.")
+	assert_eq(_equipment.equip(_pack, "full_helm"), "Your pack is full: make room to take off the Open helmet.")
+	assert_eq(_equipment.get_item("head").id, "open_helmet", "nothing changed")
+	assert_eq(_pack.to_dict(), before)
+
+
+func test_only_gear_can_be_equipped() -> void:
+	_add("bread")
+	_add("glowcap")
+	assert_eq(_equipment.equip(_pack, "bread"), "Bread cannot be worn.")
+	assert_eq(_equipment.equip(_pack, "glowcap"), "Glowcap cannot be worn.")
+	assert_eq(_equipment.equip(_pack, "iron_sword"), "It is not in your pack.")
+	assert_true(_equipment.is_empty())
+	assert_eq(_pack.count_of("bread"), 1)
+
+
+func test_equipping_from_a_stack_takes_one() -> void:
+	_add("iron_sword", 3)
+	assert_eq(_equipment.equip(_pack, "iron_sword"), "")
+	assert_eq(_pack.count_of("iron_sword"), 2)
+	assert_eq(_equipment.get_item("weapon").id, "iron_sword")
+
+
+func test_the_equipment_saves_and_loads_whole_with_its_colours() -> void:
+	var jerkin := Item.from_data(_world, "leather_jerkin")
+	jerkin.id = "crafted_red_jerkin"
+	jerkin.tint = Color.html("#aa2020")
+	jerkin.tints = {"secondary": Color.html("#202020"), "trim": Color.html("#d0a050")}
+	_pack.add(jerkin)
+	_add("iron_sword")
+	_equipment.equip(_pack, "crafted_red_jerkin")
+	_equipment.equip(_pack, "iron_sword")
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(_equipment.to_dict()))
+	assert_eq(saved.slots.keys(), ["chest", "weapon"])
+
+	var again := Equipment.new(_world)
+	watch_signals(again)
+	again.load_dict(saved)
+	assert_signal_emitted(again, "changed")
+	assert_eq(again.get_item("chest").to_dict(), _equipment.get_item("chest").to_dict(), "the jerkin, whole")
+	assert_eq(again.get_item("chest").gear_tints(), jerkin.gear_tints(), "in its colours")
+	assert_eq(again.get_item("weapon").id, "iron_sword")
+	assert_null(again.get_item("head"))
+
+	again.load_dict({})
+	assert_true(again.is_empty(), "an empty section is nothing worn")
+
+
+func test_a_broken_save_entry_is_skipped() -> void:
+	var again := Equipment.new(_world)
+	again.load_dict({"slots": {"feet": Item.from_data(_world, "iron_sword").to_dict(), "head": {"id": "x"},
+			"weapon": Item.from_data(_world, "iron_sword").to_dict()}})
+	assert_push_error_count(2, "an unknown slot and an unreadable item")
+	assert_eq(again.worn().keys(), ["weapon"], "the rest loads")

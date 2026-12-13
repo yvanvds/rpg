@@ -3,6 +3,7 @@
 		"main_hand": "held in the hand: a weapon or a tool",
 		"hands": "worn on the hands",
 		"head": "worn on the head",
+		"body": "worn on the body, over the chest",
 		"neck": "worn round the neck",
 		"pocket": "carried: a gadget or a charm that works from a pocket",
 		"consumable": "eaten or drunk, used up"
@@ -27,9 +28,11 @@
 			"description": "A sword, dagger or knife.",
 			"usage": "main_hand",
 			"stats": ["damage", "speed"],
-			"mesh": "res://assets/mossbrook_items/blade.glb",
-			"icon": "res://assets/mossbrook_items/icons/blade.png",
-			"tint": "#c8ccd2"
+			"mesh": "res://assets/gear/sword.glb",
+			"icon": "res://assets/gear/icons/sword.png",
+			"tint": "#c3c8cc",
+			"slot": "weapon",
+			"gear": "sword"
 		},
 		{
 			"id": "spear",
@@ -47,9 +50,11 @@
 			"description": "A hammer or mallet, for smithing or for fighting.",
 			"usage": "main_hand",
 			"stats": ["damage", "efficiency"],
-			"mesh": "res://assets/kenney_survival_kit/tool-hammer.glb",
-			"icon": "res://assets/mossbrook_items/icons/hammer.png",
-			"tint": "#ffffff"
+			"mesh": "res://assets/gear/hammer.glb",
+			"icon": "res://assets/gear/icons/hammer.png",
+			"tint": "#6f747a",
+			"slot": "weapon",
+			"gear": "hammer"
 		},
 		{
 			"id": "gauntlet",
@@ -130,6 +135,66 @@
 			"mesh": "res://assets/mossbrook_items/food.glb",
 			"icon": "res://assets/mossbrook_items/icons/food.png",
 			"tint": "#c08a4a"
+		},
+		{
+			"id": "jerkin",
+			"name": "Jerkin",
+			"description": "A jerkin, tunic or padded coat of cloth or leather, short-sleeved and stopping at the hip.",
+			"usage": "body",
+			"stats": ["defense", "speed"],
+			"mesh": "res://assets/gear/leather_jerkin.glb",
+			"icon": "res://assets/gear/icons/leather_jerkin.png",
+			"tint": "#7a5236",
+			"slot": "chest",
+			"gear": "leather_jerkin"
+		},
+		{
+			"id": "breastplate",
+			"name": "Breastplate",
+			"description": "A breastplate or cuirass of metal or boiled leather, sleeveless and belted.",
+			"usage": "body",
+			"stats": ["defense", "warding"],
+			"mesh": "res://assets/gear/iron_breastplate.glb",
+			"icon": "res://assets/gear/icons/iron_breastplate.png",
+			"tint": "#8d9196",
+			"slot": "chest",
+			"gear": "iron_breastplate"
+		},
+		{
+			"id": "cap",
+			"name": "Cap",
+			"description": "A cap, coif or close hat of cloth or leather.",
+			"usage": "head",
+			"stats": ["defense", "luck"],
+			"mesh": "res://assets/gear/cap.glb",
+			"icon": "res://assets/gear/icons/cap.png",
+			"tint": "#5d6b3c",
+			"slot": "head",
+			"gear": "cap"
+		},
+		{
+			"id": "helmet",
+			"name": "Helmet",
+			"description": "An open helmet with a nasal, covering the ears and leaving the face free.",
+			"usage": "head",
+			"stats": ["defense", "insight"],
+			"mesh": "res://assets/gear/open_helmet.glb",
+			"icon": "res://assets/gear/icons/open_helmet.png",
+			"tint": "#8d9196",
+			"slot": "head",
+			"gear": "open_helmet"
+		},
+		{
+			"id": "great_helm",
+			"name": "Great helm",
+			"description": "A closed helm covering the whole head and face, with an eye slit.",
+			"usage": "head",
+			"stats": ["defense", "warding"],
+			"mesh": "res://assets/gear/full_helm.glb",
+			"icon": "res://assets/gear/icons/full_helm.png",
+			"tint": "#7f858c",
+			"slot": "head",
+			"gear": "full_helm"
 		}
 	]
 }

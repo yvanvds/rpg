@@ -31,6 +31,53 @@
 			"mesh": "res://assets/mossbrook_items/food.glb",
 			"icon": "res://assets/mossbrook_items/icons/food.png",
 			"tint": "brown"
+		},
+		{
+			"id": "helm",
+			"name": "Helm",
+			"description": "Worn on the head, but its piece is a sword.",
+			"usage": "main_hand",
+			"stats": ["damage"],
+			"mesh": "res://assets/kenney_survival_kit/tool-pickaxe.glb",
+			"icon": "res://assets/mossbrook_items/icons/tool.png",
+			"tint": "#ffffff",
+			"slot": "head",
+			"gear": "sword"
+		},
+		{
+			"id": "cloak",
+			"name": "Cloak",
+			"description": "No such slot.",
+			"usage": "main_hand",
+			"stats": ["damage"],
+			"mesh": "res://assets/kenney_survival_kit/tool-pickaxe.glb",
+			"icon": "res://assets/mossbrook_items/icons/tool.png",
+			"tint": "#ffffff",
+			"slot": "back",
+			"gear": "cape"
+		},
+		{
+			"id": "boots",
+			"name": "Boots",
+			"description": "A gear piece but no slot.",
+			"usage": "main_hand",
+			"stats": ["damage"],
+			"mesh": "res://assets/kenney_survival_kit/tool-pickaxe.glb",
+			"icon": "res://assets/mossbrook_items/icons/tool.png",
+			"tint": "#ffffff",
+			"gear": "cap"
+		},
+		{
+			"id": "hat",
+			"name": "Hat",
+			"description": "No such gear piece.",
+			"usage": "main_hand",
+			"stats": ["damage"],
+			"mesh": "res://assets/kenney_survival_kit/tool-pickaxe.glb",
+			"icon": "res://assets/mossbrook_items/icons/tool.png",
+			"tint": "#ffffff",
+			"slot": "head",
+			"gear": "nope"
 		}
 	]
 }

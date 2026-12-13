@@ -181,3 +181,62 @@ func test_a_failure_keeps_the_ai_flavour_text() -> void:
 	assert_false(outcome.success)
 	assert_eq(outcome.flavour_text, "The reeds will not burn hot.")
 	assert_eq(outcome.consumed, {})
+
+
+## A successful reply for a jerkin of spider silk and an iron ingot, with
+## [param tints] (left out when null) and [param tint].
+func _jerkin_reply(tints: Variant, tint := "#aa2020") -> Dictionary:
+	var item := {"base_type": "jerkin", "name": "Red silk jerkin", "description": "Silk over a mail of rings.",
+			"tint": tint, "stats": {"defense": 10}, "consumed": [{"material_id": "spider_silk", "count": 1},
+				{"material_id": "iron_ingot", "count": 1}]}
+	if tints != null:
+		item.tints = tints
+	return _reply(item)
+
+
+const JERKIN_CHOSEN := {"spider_silk": 1, "iron_ingot": 1}
+
+
+func test_a_crafted_gear_item_keeps_three_proposed_colours() -> void:
+	var outcome := CraftingRules.resolve_reply(_jerkin_reply({"primary": "#aa2020", "secondary": "#202020",
+			"trim": "#d0a050"}), JERKIN_CHOSEN, _world)
+	assert_true(outcome.success)
+	assert_eq(outcome.item.gear_tints(), {"primary": Color.html("#aa2020"), "secondary": Color.html("#202020"),
+			"trim": Color.html("#d0a050")}, "the AI's colours, as proposed")
+	assert_eq(outcome.notes, PackedStringArray(), "nothing to change")
+	var saved := Item.from_dict(JSON.parse_string(JSON.stringify(outcome.item.to_dict())))
+	assert_eq(saved.gear_tints(), outcome.item.gear_tints(), "and they are saved with it")
+
+
+func test_invalid_gear_colours_are_replaced_by_the_materials_never_applied_raw() -> void:
+	var silk := Color.html(_world.get_material("spider_silk").tint)
+	var iron := Color.html(_world.get_material("iron_ingot").tint)
+	var outcome := CraftingRules.resolve_reply(_jerkin_reply({"primary": "#aa2020", "secondary": "black",
+			"trim": 42}), JERKIN_CHOSEN, _world)
+	assert_true(outcome.success, "bad colours do not spoil the craft")
+	assert_eq(outcome.item.tint, Color.html("#aa2020"), "the good primary is kept")
+	assert_eq(outcome.item.tints.secondary, iron, "a bad secondary: the second material's tint")
+	assert_eq(outcome.item.tints.trim, iron, "a bad trim: the last material's tint")
+	assert_eq(outcome.notes.size(), 2, "both replacements are logged: %s" % "\n".join(outcome.notes))
+
+	# Missing altogether, and no good tint either: the materials' tints.
+	outcome = CraftingRules.resolve_reply(_jerkin_reply(null, "crimson"), JERKIN_CHOSEN, _world)
+	assert_eq(outcome.item.gear_tints(), {"primary": silk, "secondary": iron, "trim": iron})
+	outcome = CraftingRules.resolve_reply(_jerkin_reply("red and gold"), JERKIN_CHOSEN, _world)
+	assert_eq(outcome.item.tint, Color.html("#aa2020"), "tints that are not an object: the tint is the primary")
+	assert_eq(outcome.item.tints, {"secondary": iron, "trim": iron})
+
+	# "#rgb" and "#rrggbbaa" are colours to Godot, but not "#rrggbb".
+	outcome = CraftingRules.resolve_reply(_jerkin_reply({"primary": "#f00", "secondary": "#ff000080"}),
+			JERKIN_CHOSEN, _world)
+	assert_eq(outcome.item.tint, Color.html("#aa2020"), "a short primary: the tint")
+	assert_eq(outcome.item.tints.secondary, iron)
+
+
+func test_colours_for_an_item_that_is_not_worn_are_dropped() -> void:
+	var outcome := CraftingRules.resolve_reply(_reply({"tints": {"primary": "#000000", "secondary": "#ffffff"}}),
+			CHOSEN, _world)
+	assert_true(outcome.success)
+	assert_eq(outcome.item.tint.to_html(false), "78e090", "the one tint")
+	assert_eq(outcome.item.tints, {}, "goggles are not worn: no channels")
+	assert_false(outcome.item.to_dict().has("tints"))

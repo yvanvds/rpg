@@ -192,6 +192,31 @@ func test_the_prompt_carries_the_lore_the_materials_the_base_types_and_the_budge
 	assert_string_contains(message, "\"goggles to see in the dark\"")
 
 
+func test_the_prompt_marks_gear_and_asks_for_its_three_colours() -> void:
+	var system := _crafter.build_system_prompt()
+	for id in _world.base_types:
+		var line: String = Array(system.split("\n")).filter(func(l: String) -> bool: return l.begins_with("- %s: " % id))[0]
+		assert_eq(line.ends_with(" Gear."), _world.base_types[id].has("slot"), "%s is marked gear only if worn" % id)
+	assert_string_contains(system, "\"tints\": {\"primary\": \"#rrggbb\", \"secondary\": \"#rrggbb\", \"trim\": \"#rrggbb\"}")
+	assert_eq(Crafter.RESPONSE_SCHEMA.properties.item.properties.tints.properties.keys(),
+			["primary", "secondary", "trim"], "the reply schema has the three channels")
+
+
+func test_a_crafted_jerkin_comes_out_in_the_colours_asked_for() -> void:
+	_pack.add(Item.from_data(_world, "spider_silk"), 1)
+	_fake.replies.append({"text": JSON.stringify({"success": true, "flavour_text": "You weave and dye.",
+			"item": {"base_type": "jerkin", "name": "Crimson jerkin", "description": "Silk dyed crimson.",
+				"tint": "#a02028", "tints": {"primary": "#a02028", "secondary": "#1c1c24", "trim": "#d0a050"},
+				"stats": {"defense": 6, "speed": 4}, "consumed": [{"material_id": "spider_silk", "count": 1}]}})})
+	var outcome := await _crafter.craft(_pack, _book, {"spider_silk": 1}, "a crimson jerkin with gold trim")
+	assert_true(outcome.success, str(outcome))
+	var made := _pack.get_item("crafted_crimson_jerkin")
+	assert_eq(ItemVisuals.slot_of(made, _world), "chest", "it is worn on the chest")
+	assert_eq(made.gear_tints(), {"primary": Color.html("#a02028"), "secondary": Color.html("#1c1c24"),
+			"trim": Color.html("#d0a050")})
+	assert_eq(RecipeBook.make_item(_book.recipes()[0]).gear_tints(), made.gear_tints(), "the recipe keeps them")
+
+
 func test_the_prompt_stays_within_its_budget_with_every_material_chosen() -> void:
 	var all := {}
 	for id in _world.materials:
