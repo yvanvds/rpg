@@ -1,13 +1,23 @@
 """Models the placeholder gear and fits it to the base body (docs/DESIGN.md,
 "Gear").
 
-    tools/blender/run.sh tools/blender/build_placeholder_gear.py [--out DIR] [--only ID]
+    tools/blender/run.sh tools/blender/build_placeholder_gear.py [--only ID]... [--all] [--force] [--out DIR]
 
-Writes, through fit_gear.fit(), each piece in PIECES to assets/gear/ (or
-DIR): a leather jerkin (to the hip, short sleeves) and an iron breastplate
-(sleeveless) for the chest; a cap, a headscarf, an open helmet and a full
-helm for the head; a sword, a hammer and a staff. They stand in until
-AI-generated gear (#42).
+Models each piece in PIECES and writes it, through fit_gear.prepare() and
+fit_gear.fit_from_src(), to assets/gear/ (or DIR): its modelled mesh and
+spec in src/, its textures, and the fitted piece and its sidecar. It builds
+the pieces named with --only, every one with --all, or else only those with
+a file missing or draft in tools/asset_manifest.json, and refuses to
+overwrite an approved file without --force (docs/DESIGN.md, "Asset
+lifecycle"). To fit approved pieces again after the base body changed, run
+fit_gear.py, which does not model them again. With --out outside the repo's
+assets/gear/, the manifest is not read: every piece named, or every one, is
+built.
+
+The pieces: a leather jerkin (to the hip, short sleeves) and an iron
+breastplate (sleeveless) for the chest; a cap, a headscarf, an open helmet
+and a full helm for the head; a sword, a hammer and a staff. They stand in
+until AI-generated gear (#42).
 
 - The chest pieces are shells grown from the neutral base body's own faces
   (shell()): the body is cut along the pieces' planes (hems, sleeve ends),
@@ -45,6 +55,7 @@ from mathutils.bvhtree import BVHTree
 from mathutils.kdtree import KDTree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import asset_manifest  # noqa: E402
 import fit_gear  # noqa: E402
 
 # Shell and dome settings (metres): the gap kept to the body, the cloth or
@@ -178,9 +189,9 @@ def parse_args():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     parser = argparse.ArgumentParser(prog="build_placeholder_gear.py")
     parser.add_argument("--out", metavar="DIR", default=fit_gear.DEFAULT_OUT,
-                        help="where to write the pieces (default: %(default)s)")
-    parser.add_argument("--only", metavar="ID", action="append", default=[],
-                        help="build only this piece (repeatable)")
+                        help="where to write the pieces (default: %(default)s); elsewhere, the manifest is not "
+                             "read and every piece named, or every piece, is built")
+    asset_manifest.add_arguments(parser)
     return parser.parse_args(argv)
 
 
@@ -904,16 +915,28 @@ MAKERS = {
 def main():
     args = parse_args()
     out_dir = os.path.abspath(args.out)
-    for piece_id in args.only:
-        if piece_id not in PIECES:
-            sys.exit(f"build_placeholder_gear.py: unknown piece \"{piece_id}\" (expected one of {', '.join(PIECES)})")
-    for piece_id, spec in PIECES.items():
-        if args.only and piece_id not in args.only:
-            continue
+    src_dir = os.path.join(out_dir, fit_gear.SRC)
+    files = {piece_id: fit_gear.piece_files(piece_id, out_dir, src_dir) for piece_id in PIECES}
+    in_repo = out_dir == fit_gear.DEFAULT_OUT
+    manifest = asset_manifest.Manifest() if in_repo else None
+    if manifest is not None:
+        owned = {piece_id: [asset_manifest.res_path(f) for f in sum(files[piece_id], [])] for piece_id in PIECES}
+        build = manifest.select("build_placeholder_gear.py", owned, args)
+    else:
+        for piece_id in args.only:
+            if piece_id not in PIECES:
+                sys.exit(f"build_placeholder_gear.py: no asset \"{piece_id}\" (expected one of {', '.join(PIECES)})")
+        build = [piece_id for piece_id in PIECES if piece_id in args.only or not args.only]
+    for piece_id in build:
         bpy.ops.wm.read_homefile(use_empty=True)
         body = Body()
         piece = MAKERS[piece_id](body)
-        fit_gear.fit(piece, dict(spec, id=piece_id), body.armature, body.obj, out_dir)
+        fit_gear.prepare(piece, dict(PIECES[piece_id], id=piece_id), out_dir, src_dir)
+        fit_gear.fit_from_src(piece_id, out_dir, src_dir)
+        if manifest is not None:
+            modelled, fitted = files[piece_id]
+            manifest.record([asset_manifest.res_path(f) for f in modelled], asset_manifest.tool_path(__file__))
+            manifest.record([asset_manifest.res_path(f) for f in fitted], asset_manifest.tool_path(fit_gear.__file__))
 
 
 if __name__ == "__main__":

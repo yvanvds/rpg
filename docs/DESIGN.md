@@ -362,7 +362,11 @@ Claude CLI provider, with a spinner that keeps turning while a request runs.
   NPC's own model, built by `NpcBody` as the village builds it (a
   base-body NPC's bust is cut higher, as its head is smaller for its body
   than a KayKit model's), by `tools/render_npc_portraits.gd` (it needs a real
-  renderer: `xvfb-run -a godot --path . -s tools/render_npc_portraits.gd`).
+  renderer: `xvfb-run -a godot --path . -s tools/render_npc_portraits.gd --
+  --only <npc_id>`). It renders only the portraits it is given (see
+  [Asset lifecycle](#asset-lifecycle)), so a new NPC's portrait doesn't
+  churn the others'; one rendered alone was checked to come out the same
+  as in a run that drew others first (#73, which absorbed #68).
   An NPC without one gets `silhouette.png`. Painted portraits are a later
   art task.
 - **Session context**: one brain per open conversation, so each prompt's user
@@ -655,7 +659,7 @@ the tint all over. The icons (`assets/mossbrook_items/icons/`, 128 px) are
 rendered from the models by
 [`tools/render_item_icons.gd`](../tools/render_item_icons.gd) in an offscreen
 viewport (it needs a renderer: `xvfb-run -a godot --path . -s
-tools/render_item_icons.gd`), each with a tint mask (`<icon>_mask.png`, white
+tools/render_item_icons.gd -- --only <icon name>`), each with a tint mask (`<icon>_mask.png`, white
 where the tint goes); `scenes/items/item_icon.gdshader` multiplies the tint
 in. The tool renders each icon in a Godot process of its own, so an icon
 depends only on its own model: adding a base type or material rewrites only
@@ -1230,10 +1234,26 @@ chest, head and weapon slots, in the item's colours (see
   an NPC is worn, is an [open question](#open-questions).
 
 **Fitting a piece.** [`tools/blender/fit_gear.py`](../tools/blender/fit_gear.py)
-takes a modelled piece (`--mesh`) and its spec (`--spec`: id, name, slot,
-zones, hides, finish and tints). It writes `assets/gear/<id>.glb`, a sidecar
-`<id>.json`, and `<id>_albedo.png` and `<id>_mask.png`. The slot decides the
-kind:
+makes a piece in two steps (#73):
+
+1. **Prepare** (once, when the piece is modelled): from the modelled mesh
+   and its spec (id, name, slot, zones, hides, finish and tints), it turns
+   a weapon to the convention (below), unwraps the piece and bakes
+   `assets/gear/<id>_albedo.png` and `<id>_mask.png`, and keeps the
+   modelled piece, unfitted, as `assets/gear/src/<id>.glb` (with its UVs)
+   and `src/<id>.json` (its spec and a weapon's measures). These are the
+   piece's authored content: approved, they are frozen. `src/` has a
+   `.gdignore`, so Godot doesn't import it.
+2. **Fit** (rerunnable): from `src/`, it fits the piece to the base body
+   as it is now and writes `assets/gear/<id>.glb` and its sidecar
+   `<id>.json`. It never models the piece again or touches its textures,
+   so after a change to the base body every approved piece is refitted
+   with one command, `tools/blender/run.sh tools/blender/fit_gear.py --all
+   --force`.
+
+`fit_gear.py --mesh FILE --spec FILE.json` prepares and fits a piece
+modelled elsewhere; without `--mesh` it fits again pieces already in
+`src/`. The slot decides the kind:
 
 - **Soft** (chest):
   - Skin weights come from the base body through a Data Transfer, cleaned,
@@ -1270,7 +1290,8 @@ the primary, secondary and trim channels.
 
 **Placeholder gear.**
 [`tools/blender/build_placeholder_gear.py`](../tools/blender/build_placeholder_gear.py)
-models nine CC0 pieces by script and fits each one:
+models nine CC0 pieces by script, and prepares and fits each one through
+`fit_gear.py`:
 
 | Piece | Slot | Hides | How it is modelled |
 |---|---|---|---|
@@ -1645,11 +1666,52 @@ how the asset was made.
 - **At the start** every generated asset was marked `approved`, except the
   amulet (`assets/mossbrook_items/amulet.glb`, its icon and its mask), which
   has a known defect (#71) and is `draft`.
-- **The tools** don't enforce this yet: one-asset targeting and refusing to
-  overwrite an approved asset are #73. Until then, build only the asset in
-  hand where the tool allows it (`--only ID` for a gear piece,
-  `--icon=PATH` for an icon), and commit only its files, discarding
-  anything else a run rewrote.
+- **The tools enforce it** (#73). Every asset tool (`tools/generate_props.gd`,
+  `tools/render_item_icons.gd`, `tools/render_npc_portraits.gd`,
+  `tools/blender/build_placeholder_gear.py`, `tools/blender/fit_gear.py`,
+  `tools/blender/build_base_body.py`) owns assets, each named by an id
+  (a model's, icon's or gear piece's file name, an NPC's id, `base_body`)
+  and made of the files it writes. The rules are in
+  [`tools/asset_manifest.gd`](../tools/asset_manifest.gd), which the unit
+  tests cover, and its Python twin `tools/blender/asset_manifest.py`:
+  - `--only ID` (repeatable) builds the assets named and writes nothing
+    else; `--all` builds every asset the tool owns. With neither, a run
+    builds only the assets with a file that is missing, not in the
+    manifest, or `draft`, and says which; when nothing is, it writes
+    nothing.
+  - A run that would overwrite an `approved` file without `--force` writes
+    nothing, names the asset and exits non-zero. `--force` is for an issue
+    that rebuilds an asset, and for rerunning a derived step on approved
+    assets (refitting the gear, re-rendering icons or portraits) when what
+    they depend on changed.
+  - A run lists each file it wrote that the manifest doesn't know as
+    `draft`. **Approving is a manual edit** of the manifest (`draft` to
+    `approved`), made after checking the renders by eye; no tool changes
+    a status, not even `--force`.
+  - The Blender scripts' `--out DIR` outside the repo (a scratch build)
+    doesn't read the manifest: it builds every asset named, or all of them.
+  - Each tool's commands are in its header; for example, the amulet's
+    model and icon:
+
+    ```sh
+    godot --headless -s tools/generate_props.gd -- --only amulet
+    xvfb-run -a godot --path . -s tools/render_item_icons.gd -- --only amulet
+    godot --headless --import
+    ```
+
+- **Derived files have their own entries.** A gear piece's modelled mesh
+  (`src/<id>.glb`, `src/<id>.json`) and textures are made by
+  `build_placeholder_gear.py` (or `fit_gear.py --mesh`); its fitted
+  `<id>.glb` and `<id>.json` by `fit_gear.py`. Icons and portraits are
+  their tools' own entries. So the tools can rerun a derived step on its
+  own, guarded by its own status.
+- **Migrating the gear** (#73): the approved pieces' modelled meshes were
+  made once by `build_placeholder_gear.py --all --force`, which wrote their
+  textures and sidecars byte for byte as before. Their fitted meshes, now
+  fitted from the stored `src/` mesh, differ only in normals rounded by the
+  round trip through a `.glb` (by at most 0.01; shapes, weights and
+  positions are the same), and the gear icons and the portraits of the
+  NPCs who wear gear were re-rendered from them (a few pixels at edges).
 - **Byte-identical rebuilds** (#59, #66) are now only a convenience while
   iterating on one asset, so that rebuilding it shows only the change you
   made. They are not a requirement: an approved asset is not rebuilt, so
@@ -2054,7 +2116,9 @@ The first milestone is a vertical slice.
     [Asset lifecycle](#asset-lifecycle)). It fails when a face shape moves
     the cranium;
     `--check-face-target NAME` adds an MPFB target as an extra face shape,
-    to see that check fail.
+    to see that check fail (with `--out` a scratch directory). The body is
+    one asset, `base_body`: without `--only base_body --force` the script
+    leaves the approved body alone.
   - **MPFB assets and licences**: the base mesh, its targets (the slider
     shapes) and the built-in rigs with their weights, the game-engine rig
     included, ship inside the extension and are **CC0** (MakeHuman released
@@ -2071,13 +2135,15 @@ The first milestone is a vertical slice.
     (<https://static.makehumancommunity.org/assets/assetpacks.html>) lists
     each pack's licence. MPFB's own code is GPL-3.0-or-later; it is a tool and is not
     shipped with the game.
-  - **Gear**: `tools/blender/run.sh tools/blender/build_placeholder_gear.py`
-    builds the placeholder pieces in `assets/gear/`; use `--only ID` to
-    build just the one you're working on, as the others are approved.
-    It runs `fit_gear.py` on each, which can also fit a piece modelled
-    elsewhere:
-    `tools/blender/run.sh tools/blender/fit_gear.py --mesh FILE --spec FILE.json`.
-    See [Gear](#gear).
+  - **Gear**: `tools/blender/run.sh tools/blender/build_placeholder_gear.py
+    --only ID` models, prepares and fits a placeholder piece in
+    `assets/gear/` (the others are approved, and the script refuses to
+    overwrite them without `--force`). `tools/blender/run.sh
+    tools/blender/fit_gear.py --all --force` refits every piece from
+    `assets/gear/src/` without modelling it again (after a base-body
+    change), and `fit_gear.py --mesh FILE --spec FILE.json` prepares and
+    fits a piece modelled elsewhere. See [Gear](#gear) and
+    [Asset lifecycle](#asset-lifecycle).
 - **Tests**: [GUT](https://github.com/bitwes/Gut) 9.7.1 (MIT), vendored in
   `addons/gut/`.
 

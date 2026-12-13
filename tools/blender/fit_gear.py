@@ -1,10 +1,37 @@
 """Fits a gear piece to the base body (docs/DESIGN.md, "Gear").
 
-    tools/blender/run.sh tools/blender/fit_gear.py --mesh FILE --spec FILE.json [--out DIR]
+    tools/blender/run.sh tools/blender/fit_gear.py [--only ID]... [--all] [--force] [--out DIR] [--src DIR]
+    tools/blender/run.sh tools/blender/fit_gear.py --mesh FILE --spec FILE.json [--force] [--out DIR]
 
-Takes a gear mesh modelled around the neutral base body (a .glb, .gltf or
-.obj, in the body's space: 1 unit = 1 m, the feet at the origin; the first
-mesh in the file) and a spec (below), and writes to assets/gear/ (or DIR):
+A piece is made in two steps. prepare() takes the modelled piece (a mesh
+around the neutral base body, in the body's space: 1 unit = 1 m, the feet at
+the origin) and its spec (below), turns a weapon to the weapon convention,
+unwraps it, bakes its textures, and writes the modelled piece to
+assets/gear/src/ (or DIR/src):
+
+- src/<id>.glb: the modelled mesh, with its UVs, not fitted.
+- src/<id>.json: its spec, and a weapon's measures (grip, length, handle).
+- <id>_albedo.png and <id>_mask.png (in assets/gear/): its textures (below).
+
+fit() then fits that modelled piece to the base body as it is now, and
+writes to assets/gear/ (or DIR) the piece's <id>.glb and its sidecar
+<id>.json. Only fit() depends on the base body, so after the body changes
+every piece is fitted again from src/, without modelling it again and
+without touching its textures (docs/DESIGN.md, "Asset lifecycle"):
+
+    tools/blender/run.sh tools/blender/fit_gear.py --all --force
+
+Without --mesh, this script fits again the pieces in src/: those named
+with --only, every one with --all, or else only those whose fitted files
+are missing or draft in tools/asset_manifest.json. It refuses to overwrite
+an approved file without --force (tools/blender/asset_manifest.py). With
+--mesh FILE --spec FILE.json, it prepares and fits a piece modelled
+elsewhere (a .glb, .gltf or .obj; the first mesh in the file), the way
+build_placeholder_gear.py does its own. With --out outside the repo's
+assets/gear/, the manifest is not read: every piece named, or every one, is
+fitted.
+
+The files:
 
 - <id>.glb: the piece. Soft pieces (slot "chest") are skinned to the base
   body's rig: their skin weights are copied from the body (a Data Transfer
@@ -17,7 +44,7 @@ mesh in the file) and a spec (below), and writes to assets/gear/ (or DIR):
   the head bone (by its bind pose), so they follow the head-size bone scale
   and the shapes' head fits (blend_shapes.json).
   Weapons (slot "weapon") are moved and turned to the weapon convention
-  (normalise_weapon()): the grip at the origin, the long axis along glTF's
+  by prepare() (normalise_weapon(), so src/<id>.glb is turned already): the grip at the origin, the long axis along glTF's
   +Y from the grip to the tip, and the widest direction across the weapon
   along glTF's ±Z.
 - <id>_albedo.png: the painterly colour, baked from the mesh's materials
@@ -51,7 +78,7 @@ its handle (the thin run from the grip end) reaches, as the game slides the
 hand along it to the height of the bearer's hold.
 
 tools/blender/build_placeholder_gear.py models the placeholder pieces and
-fits them through fit() below. Every setting is in this file or the spec;
+prepares and fits them through prepare() and fit_from_src() below. Every setting is in this file or the spec;
 nothing comes from a .blend.
 """
 
@@ -66,6 +93,7 @@ import bpy
 import numpy
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import asset_manifest  # noqa: E402
 import build_base_body as body_build  # noqa: E402
 
 REPO = body_build.REPO
@@ -73,6 +101,8 @@ BODY_GLB = os.path.join(REPO, "assets", "characters", "base_body", "base_body.gl
 ZONES_JSON = os.path.join(REPO, "assets", "characters", "base_body", "zones.json")
 MANIFEST_JSON = os.path.join(REPO, "assets", "characters", "base_body", "blend_shapes.json")
 DEFAULT_OUT = os.path.join(REPO, "assets", "gear")
+# The modelled pieces (prepare()), under the gear directory.
+SRC = "src"
 
 SLOTS = {"chest": "soft", "head": "rigid", "weapon": "weapon"}
 HIDES = ("hair", "ears", "face")
@@ -129,11 +159,20 @@ GRIP_MAX_FROM_END = 0.11
 def parse_args():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     parser = argparse.ArgumentParser(prog="fit_gear.py")
-    parser.add_argument("--mesh", required=True, help="the gear mesh (.glb, .gltf or .obj), in the body's space")
-    parser.add_argument("--spec", required=True, help="the piece's spec (JSON)")
+    parser.add_argument("--mesh", help="a piece modelled elsewhere (.glb, .gltf or .obj), in the body's space, "
+                                       "to prepare and fit (with --spec)")
+    parser.add_argument("--spec", help="that piece's spec (JSON)")
     parser.add_argument("--out", metavar="DIR", default=DEFAULT_OUT,
-                        help="where to write the piece (default: %(default)s)")
-    return parser.parse_args(argv)
+                        help="where to write the pieces (default: %(default)s); elsewhere, the manifest is not "
+                             "read and every piece named, or every piece, is fitted")
+    parser.add_argument("--src", metavar="DIR", help="where the modelled pieces are (default: OUT/src)")
+    asset_manifest.add_arguments(parser)
+    args = parser.parse_args(argv)
+    if (args.mesh is None) != (args.spec is None):
+        parser.error("--mesh and --spec go together")
+    if args.mesh is not None and (args.only or args.all):
+        parser.error("--mesh fits the piece its --spec names; leave out --only and --all")
+    return args
 
 
 def fail(message):
@@ -630,32 +669,82 @@ def write_sidecar(path, spec, extra):
         out.write(json.dumps(data, indent="\t") + "\n")
 
 
-def fit(piece, spec, armature, body, out_dir):
-    """Fits [piece] (a mesh object around the neutral body, with its
-    channel materials) as [spec] says and writes its files to [out_dir].
-    [armature] and [body] are load_body()'s."""
+def piece_files(piece_id, out_dir, src_dir):
+    """The files a piece is made of, as (modelled, fitted): the modelled
+    mesh and its spec in [src_dir], and its painted textures, which only
+    modelling writes; and the fitted mesh and sidecar, which every fit
+    rewrites."""
+    modelled = [os.path.join(src_dir, f"{piece_id}.glb"), os.path.join(src_dir, f"{piece_id}.json"),
+                os.path.join(out_dir, f"{piece_id}_albedo.png"), os.path.join(out_dir, f"{piece_id}_mask.png")]
+    fitted = [os.path.join(out_dir, f"{piece_id}.glb"), os.path.join(out_dir, f"{piece_id}.json")]
+    return modelled, fitted
+
+
+def prepare(piece, spec, out_dir, src_dir):
+    """Finishes the modelled [piece] (a mesh object around the neutral body,
+    with its channel materials) as [spec] says, before any fitting: a weapon
+    is turned to the weapon convention, the piece is unwrapped and its
+    textures are baked into [out_dir], and the piece is written to
+    [src_dir] as <id>.glb (the mesh, with its UVs) and <id>.json (its spec,
+    and a weapon's measures), which is what fit_from_src() fits."""
     check_spec(spec)
     os.makedirs(out_dir, exist_ok=True)
-    kind = SLOTS[spec["slot"]]
+    os.makedirs(src_dir, exist_ok=True)
     piece_id = spec["id"]
     activate(piece)
     with bpy.context.temp_override(object=piece, active_object=piece):
         bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
     piece.name = piece.data.name = piece_id
+    src = {"_comment": "Generated by tools/blender/fit_gear.py; do not edit. The modelled piece "
+                       "(fitted again from here by fit_gear.py).",
+           "spec": spec}
+    if SLOTS[spec["slot"]] == "weapon":
+        grip, length, handle = normalise_weapon(piece)
+        src["weapon"] = {"grip_from_end": grip, "length": length, "handle_length": handle}
+    ensure_uvs(piece)
+    bake_textures(piece, spec.get("texture_size", TEXTURE_SIZE), out_dir, piece_id)
+    export_piece(os.path.join(src_dir, f"{piece_id}.glb"), piece, None)
+    with open(os.path.join(src_dir, f"{piece_id}.json"), "w") as out:
+        out.write(json.dumps(src, indent="\t") + "\n")
+
+
+def fit_from_src(piece_id, out_dir, src_dir):
+    """Fits the piece [piece_id] that prepare() wrote to [src_dir] to the
+    base body, in a fresh scene, and writes <id>.glb and <id>.json to
+    [out_dir]. Its textures are not touched."""
+    with open(os.path.join(src_dir, f"{piece_id}.json")) as f:
+        src = json.load(f)
+    bpy.ops.wm.read_homefile(use_empty=True)
+    armature, body = load_body()
+    piece = import_mesh(os.path.join(src_dir, f"{piece_id}.glb"))
+    fit(piece, src, armature, body, out_dir)
+
+
+def fit(piece, src, armature, body, out_dir):
+    """Fits [piece] (a piece prepare() wrote, read back) as its [src] says
+    and writes its mesh and sidecar to [out_dir]. [armature] and [body] are
+    load_body()'s."""
+    spec = src["spec"]
+    check_spec(spec)
+    os.makedirs(out_dir, exist_ok=True)
+    kind = SLOTS[spec["slot"]]
+    piece_id = spec["id"]
+    piece.name = piece.data.name = piece_id
+    piece.data.materials.clear()
+    piece.data.materials.append(bpy.data.materials.get(piece_id) or bpy.data.materials.new(piece_id))
     extra = {}
     if kind == "weapon":
-        grip, length, handle = normalise_weapon(piece)
-        extra = {"bone": BONES[kind], "grip_from_end": round(grip, 4), "length": round(length, 4)}
+        measures = src["weapon"]
+        extra = {"bone": BONES[kind], "grip_from_end": round(measures["grip_from_end"], 4),
+                 "length": round(measures["length"], 4)}
         if "carry" in spec:
             extra["carry"] = {key: spec["carry"][key] for key in CARRY if key in spec["carry"]}
             if "upright" in spec["carry"]:
-                extra["handle_length"] = round(handle, 4)
+                extra["handle_length"] = round(measures["handle_length"], 4)
     elif kind == "rigid":
         extra = {"bone": BONES[kind]}
     if kind != "weapon":
         check_reach(piece, body)
-    ensure_uvs(piece)
-    bake_textures(piece, spec.get("texture_size", TEXTURE_SIZE), out_dir, piece_id)
     report = ""
     if kind == "soft":
         skin_to_body(piece, armature, body)
@@ -693,12 +782,44 @@ def import_mesh(path):
 
 def main():
     args = parse_args()
-    with open(args.spec) as f:
-        spec = json.load(f)
-    bpy.ops.wm.read_homefile(use_empty=True)
-    armature, body = load_body()
-    piece = import_mesh(os.path.abspath(args.mesh))
-    fit(piece, spec, armature, body, os.path.abspath(args.out))
+    out_dir = os.path.abspath(args.out)
+    src_dir = os.path.abspath(args.src) if args.src else os.path.join(out_dir, SRC)
+    manifest = asset_manifest.Manifest() if out_dir == DEFAULT_OUT else None
+    tool = asset_manifest.tool_path(__file__)
+    if args.mesh is not None:
+        # A piece modelled elsewhere: prepared and fitted, like a placeholder.
+        with open(args.spec) as f:
+            spec = json.load(f)
+        check_spec(spec)
+        piece_id = spec["id"]
+        modelled, fitted = piece_files(piece_id, out_dir, src_dir)
+        if manifest is not None:
+            args.only = [piece_id]
+            owned = {piece_id: [asset_manifest.res_path(f) for f in modelled + fitted]}
+            manifest.select("fit_gear.py", owned, args)
+        bpy.ops.wm.read_homefile(use_empty=True)
+        prepare(import_mesh(os.path.abspath(args.mesh)), spec, out_dir, src_dir)
+        fit_from_src(piece_id, out_dir, src_dir)
+        if manifest is not None:
+            manifest.record([asset_manifest.res_path(f) for f in modelled + fitted], tool)
+        return
+
+    # Fit again the pieces modelled before, from what prepare() wrote.
+    pieces = sorted(f[:-len(".json")] for f in os.listdir(src_dir) if f.endswith(".json")) \
+        if os.path.isdir(src_dir) else []
+    if manifest is not None:
+        owned = {piece_id: [asset_manifest.res_path(f) for f in piece_files(piece_id, out_dir, src_dir)[1]]
+                 for piece_id in pieces}
+        build = manifest.select("fit_gear.py", owned, args)
+    else:
+        for piece_id in args.only:
+            if piece_id not in pieces:
+                fail(f"no modelled piece \"{piece_id}\" in {src_dir}")
+        build = [piece_id for piece_id in pieces if piece_id in args.only or not args.only]
+    for piece_id in build:
+        fit_from_src(piece_id, out_dir, src_dir)
+        if manifest is not None:
+            manifest.record([asset_manifest.res_path(f) for f in piece_files(piece_id, out_dir, src_dir)[1]], tool)
 
 
 if __name__ == "__main__":

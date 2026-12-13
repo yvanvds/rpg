@@ -15,11 +15,18 @@ extends SceneTree
 ## material is named "tint": an item's tint colour replaces it at run time
 ## (ItemVisuals), so one model serves every item of a base type.
 ##
-## Run from the repo root, then reimport, and render the item icons again
-## when an item model changed (tools/render_item_icons.gd):
+## Each model is an asset of its own (tools/asset_manifest.json,
+## docs/DESIGN.md, "Asset lifecycle"), named by its file name. A run builds
+## the models named with --only, every one with --all, or else only those
+## missing or draft in the manifest; it refuses to overwrite an approved
+## model without --force (tools/asset_manifest.gd). Run from the repo root,
+## then reimport, and render the model's item icon again when an item model
+## changed (tools/render_item_icons.gd):
 ##
-##     godot --headless -s tools/generate_props.gd
+##     godot --headless -s tools/generate_props.gd -- --only amulet
 ##     godot --headless --import
+
+const AssetManifest := preload("res://tools/asset_manifest.gd")
 
 const OUT_DIR := "res://assets/mossbrook_props/"
 const ITEMS_DIR := "res://assets/mossbrook_items/"
@@ -51,29 +58,47 @@ const DIAL := Color(0.9, 0.87, 0.78)
 var _surfaces: Dictionary = {}
 
 
+## The props in OUT_DIR.
+const PROPS: Array[String] = ["gear_small", "gear_medium", "gear_large", "pipe_straight", "pipe_elbow",
+	"pipe_valve", "boiler", "bush_small", "bush_large", "bush_berries"]
+## The item models in ITEMS_DIR: the base item types
+## (data/items/base_types.json; the hammer and the tool are Kenney Survival
+## Kit models) and the material shapes (data/items/materials.json). Each is
+## made by its _item_<name>().
+const ITEMS: Array[String] = ["blade", "spear", "gauntlet", "goggles", "amulet", "potion", "gadget",
+	"trinket", "food",
+	"lump", "stone", "ingot", "cog", "pipe", "crystal", "branch", "mushroom", "moss", "herbs", "reeds",
+	"spool", "feather"]
+
+
 func _init() -> void:
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT_DIR))
-	_save("gear_small", _gear_small)
-	_save("gear_medium", _gear_medium)
-	_save("gear_large", _gear_large)
-	_save("pipe_straight", _pipe_straight)
-	_save("pipe_elbow", _pipe_elbow)
-	_save("pipe_valve", _pipe_valve)
-	_save("boiler", _boiler)
-	_save("bush_small", _bush_small)
-	_save("bush_large", _bush_large)
-	_save("bush_berries", _bush_berries)
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(ITEMS_DIR))
-	# Base item types (data/items/base_types.json; the hammer and the tool
-	# are Kenney Survival Kit models).
-	for model_name in ["blade", "spear", "gauntlet", "goggles", "amulet", "potion", "gadget",
-			"trinket", "food"]:
-		_save(model_name, Callable(self, "_item_" + model_name), ITEMS_DIR)
-	# Material shapes (data/items/materials.json).
-	for model_name in ["lump", "stone", "ingot", "cog", "pipe", "crystal", "branch", "mushroom",
-			"moss", "herbs", "reeds", "spool", "feather"]:
-		_save(model_name, Callable(self, "_item_" + model_name), ITEMS_DIR)
+	var owned := models()
+	var manifest: RefCounted = AssetManifest.open()
+	var build: Variant = manifest.select("generate_props.gd", owned, OS.get_cmdline_user_args())
+	if build == null:
+		quit(1)
+		return
+	var written: Array = []
+	for model_name: String in build:
+		var path: String = owned[model_name][0]
+		var maker := "_" + model_name if model_name in PROPS else "_item_" + model_name
+		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path.get_base_dir()))
+		if not _save(path, Callable(self, maker)):
+			quit(1)
+			return
+		written.append(path)
+	manifest.record(written, "res://tools/generate_props.gd")
 	quit()
+
+
+## Every model this script makes, by name, to its one file.
+static func models() -> Dictionary:
+	var out := {}
+	for model_name in PROPS:
+		out[model_name] = [OUT_DIR + model_name + ".glb"]
+	for model_name in ITEMS:
+		out[model_name] = [ITEMS_DIR + model_name + ".glb"]
+	return out
 
 
 # --- Models -------------------------------------------------------------------
@@ -654,7 +679,8 @@ func _tri(color: Color, a: Vector3, b: Vector3, c: Vector3) -> void:
 		st.add_vertex(p)
 
 
-func _save(model_name: String, build: Callable, dir := OUT_DIR) -> void:
+func _save(path: String, build: Callable) -> bool:
+	var model_name := path.get_file().get_basename()
 	_surfaces.clear()
 	build.call()
 	var mesh := ArrayMesh.new()
@@ -680,9 +706,10 @@ func _save(model_name: String, build: Callable, dir := OUT_DIR) -> void:
 	var state := GLTFState.new()
 	var err := doc.append_from_scene(root, state)
 	if err == OK:
-		err = doc.write_to_filesystem(state, dir + model_name + ".glb")
+		err = doc.write_to_filesystem(state, path)
 	root.free()
 	if err != OK:
-		push_error("could not write %s: %s" % [model_name, error_string(err)])
-	else:
-		print("wrote ", dir, model_name, ".glb")
+		push_error("could not write %s: %s" % [path, error_string(err)])
+		return false
+	print("wrote ", path)
+	return true

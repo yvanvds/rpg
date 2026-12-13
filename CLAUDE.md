@@ -86,13 +86,27 @@ status (`draft` or `approved`), in
 `tools/build_ui_theme.gd` writes are not assets in this sense; see "UI".)
 
 - **Build only the asset you're working on**, and commit only its files.
-- **Never regenerate an approved asset** unless its issue says to. Derived
-  files (gear fitting, icons, portraits) may be rebuilt from an approved
-  asset when what they depend on changes.
-- When you're satisfied with an asset you built, after checking its renders
-  by eye, mark it `approved` in the manifest in the same commit; until then
-  it stays `draft`. A new generated file gets its manifest entry in the
-  commit that adds it.
+  Every asset tool takes `--only ID` (repeatable), `--all` and `--force`
+  (after `--` for the Godot ones). Without a target it builds only the
+  assets that are missing or `draft` in the manifest; it refuses to
+  overwrite an `approved` asset without `--force`. For example:
+
+  ```sh
+  godot --headless -s tools/generate_props.gd -- --only amulet
+  xvfb-run -a godot --path . -s tools/render_item_icons.gd -- --only amulet
+  xvfb-run -a godot --path . -s tools/render_npc_portraits.gd -- --only marta
+  tools/blender/run.sh tools/blender/build_placeholder_gear.py --only staff
+  tools/blender/run.sh tools/blender/fit_gear.py --all --force   # refit every piece after a base-body change
+  godot --headless --import
+  ```
+
+- **Never regenerate an approved asset** unless its issue says to (that is
+  what `--force` is for). Derived files (gear fitting, icons, portraits)
+  may be rebuilt with `--force` from an approved asset when what they
+  depend on changes.
+- A tool adds each new file it writes to the manifest as `draft`. When
+  you're satisfied with an asset you built, after checking its renders by
+  eye, edit its entries to `approved` in the same commit; no tool approves.
 - **Never hand-edit generated output.**
 - **Blender** (4.2 LTS or newer, with the MPFB extension) is a build-time
   dependency, **not a gate**: CI never runs it, and the game never needs it.
