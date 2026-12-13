@@ -909,6 +909,20 @@ KayKit characters (see [Art direction](#art-direction)).
     (`dwarf_build`, 0.3–1 for a dwarf: a broad, deep trunk, thick arms and
     legs, broader hands and feet, a thicker neck and shorter legs, beyond
     the shared sliders) and a **heavy brow** (`dwarf_brow`).
+    - **Arms as long for its legs as a human's** (#49): in the idle pose a
+      dwarf's fingertips hang over the upper thigh, at the same share of
+      its hip height as a human's (about 0.87 against 0.88), for the
+      shortest and the tallest dwarf the ranges allow as well as the
+      preset. MPFB's height macro already shortens the arms with the body
+      (a little less than the legs), so arm length needs no extra link to
+      height. What made the arms too long was the dwarven build: MPFB's
+      arm `scale-horiz` targets scale along the arm, not across it, and
+      lengthened it by about a quarter, so the build now thickens the
+      arms with `scale-vert` and `scale-depth` instead.
+    - **The knee bend is decided**: in the idle stance a dwarf's knees bend
+      to about 150° against the human's 156° (#37). The owner reviewed it
+      and approved it (#49); it is part of the dwarf's look, not a fault to
+      fix.
   - **The extras' shapes** are built by `build_base_body.py` (`RACE_SHAPES`):
     the dwarven build from MPFB targets; the elf ears and the heavy brow are
     sculpted by the script, because MPFB's pointed-ear targets move the tip

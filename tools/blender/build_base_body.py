@@ -249,14 +249,17 @@ RACE_SHAPES = {
     "elf_ear_angle": ("face", sculpt("ear_angle")),
     # The dwarf's build: a broad, deep trunk, thick arms and legs, big hands
     # and feet, a thick neck and shorter legs, beyond the shared sliders.
+    # On the arms, MPFB's "scale-horiz" targets scale along the arm (they
+    # lengthen it by a quarter), so the arms thicken through "scale-vert"
+    # and "scale-depth", the two directions across it.
     "dwarf_build": ("body", {"targets": {
         "torso-scale-horiz-incr": 0.8,
         "torso-scale-depth-incr": 0.8,
         "measure-shoulder-dist-incr": 0.6,
-        "l-upperarm-scale-horiz-incr": 1.0, "r-upperarm-scale-horiz-incr": 1.0,
+        "l-upperarm-scale-vert-incr": 1.0, "r-upperarm-scale-vert-incr": 1.0,
         "l-upperarm-scale-depth-incr": 1.0, "r-upperarm-scale-depth-incr": 1.0,
         "l-upperarm-muscle-incr": 0.6, "r-upperarm-muscle-incr": 0.6,
-        "l-lowerarm-scale-horiz-incr": 1.0, "r-lowerarm-scale-horiz-incr": 1.0,
+        "l-lowerarm-scale-vert-incr": 1.0, "r-lowerarm-scale-vert-incr": 1.0,
         "l-lowerarm-scale-depth-incr": 1.0, "r-lowerarm-scale-depth-incr": 1.0,
         "l-upperleg-scale-horiz-incr": 0.7, "r-upperleg-scale-horiz-incr": 0.7,
         "l-upperleg-scale-depth-incr": 0.7, "r-upperleg-scale-depth-incr": 0.7,
