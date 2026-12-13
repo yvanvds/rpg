@@ -214,6 +214,8 @@ func open(the_npc: Npc, the_player: Player) -> bool:
 	brain = NpcBrain.new(npc.npc_id, _world(), _provider(), NpcActionRegistry.create_default(hooks, npc.memory),
 			npc.memory)
 	brain.inventory = npc.inventory
+	brain.player_name = player.character_name
+	brain.player_looks = player.appearance
 	# Duck-typed, for the same reason: VillageWorldHooks names NpcSpawner.
 	quest_log = hooks.call("get_quest_log") as QuestLog if hooks != null and hooks.has_method("get_quest_log") \
 			else null

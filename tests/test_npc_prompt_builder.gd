@@ -160,6 +160,81 @@ func test_what_the_npc_knows_about_the_player() -> void:
 	assert_true(prompt.find("What you know about the player") < prompt.find("How to answer"))
 
 
+## The preset look of race [param race_id], with [param values] (slider id
+## -> value) set on it.
+static func _looks(race_id: String, values := {}) -> CharacterAppearance:
+	var looks := CharacterAppearance.preset(race_id)
+	for id: String in values:
+		assert(looks.set_value(id, values[id]) == "", "%s's %s can be %s" % [race_id, id, values[id]])
+	return looks
+
+
+func test_the_prompt_names_the_race_the_npc_sees_for_every_race() -> void:
+	var expected := {"human": "a human", "elf": "an elf", "dwarf": "a dwarf"}
+	assert_eq(Array(CharacterRaces.get_default().ids()), expected.keys(), "every playable race is covered")
+	for race_id: String in expected:
+		var prompt := NpcPromptBuilder.build_system_prompt("ada", _world, _actions, null, [], null, "", "",
+				_looks(race_id))
+		assert_string_contains(prompt, "The player, as you see them:\nThey are %s." % expected[race_id],
+				"a %s player" % race_id)
+		for other: String in expected:
+			if other != race_id:
+				assert_false(prompt.contains("They are %s" % expected[other]), "%s is not %s" % [race_id, other])
+		assert_true(prompt.find("The player, as you see them") < prompt.find("What you know about the player"))
+
+
+func test_the_npc_sees_a_build_unusual_for_the_race() -> void:
+	assert_eq(NpcPromptBuilder.looks_text(_looks("human", {"height": 1.0})),
+			"They are a human, unusually tall for a human.")
+	assert_eq(NpcPromptBuilder.looks_text(_looks("human", {"height": -0.6, "weight": 0.8})),
+			"They are a human, unusually short and heavyset for a human.")
+	assert_eq(NpcPromptBuilder.looks_text(_looks("dwarf", {"height": -1.0, "weight": -0.4})),
+			"They are a dwarf, unusually short and slender for a dwarf.")
+	assert_eq(NpcPromptBuilder.looks_text(_looks("dwarf", {"height": -0.5})),
+			"They are a dwarf, unusually tall for a dwarf.", "tall for a dwarf, though shorter than a human")
+	assert_eq(NpcPromptBuilder.looks_text(_looks("elf", {"height": 0.3, "weight": -0.5})), "They are an elf.",
+			"a little off the preset is not unusual")
+	assert_eq(NpcPromptBuilder.looks_text(_looks("elf", {"height": 0.0})), "They are an elf.",
+			"a human's height is within an elf's usual")
+
+
+func test_the_name_is_given_only_once_the_npc_has_learnt_it() -> void:
+	var looks := _looks("elf")
+	var prompt := NpcPromptBuilder.build_system_prompt("ada", _world, _actions, null, [], null, "", "Tamsin", looks)
+	assert_string_contains(prompt, "The player, as you see them:\nThey are an elf. "
+			+ "You do not know their name, unless they tell you.")
+	assert_false(prompt.contains("Tamsin"), "no memory: the name is not handed over")
+
+	var memory := NpcMemory.new("ada")
+	memory.add_line("player", "Good morning. Tamsiner is my horse.")
+	memory.facts.append({"fact": "Travels with a horse.", "day": 1, "time": "09:00"})
+	memory.summary = "A polite elf came by."
+	assert_false(NpcPromptBuilder.knows_name(memory, "Tamsin"), "only the whole word counts")
+	prompt = NpcPromptBuilder.build_system_prompt("ada", _world, _actions, memory, memory.recent, null, "",
+			"Tamsin", looks)
+	assert_string_contains(prompt, "You do not know their name, unless they tell you.")
+	assert_false(prompt.contains("You have learnt their name"))
+
+	for where in ["line", "fact", "summary"]:
+		var learnt := NpcMemory.new("ada")
+		match where:
+			"line": learnt.add_line("player", "I'm tamsin, from over the hills.")
+			"fact": learnt.facts.append({"fact": "Their name is Tamsin.", "day": 1, "time": "09:00"})
+			"summary": learnt.summary = "Tamsin, an elf, asked about the mill."
+		assert_true(NpcPromptBuilder.knows_name(learnt, "Tamsin"), "the name in a remembered " + where)
+		prompt = NpcPromptBuilder.build_system_prompt("ada", _world, _actions, learnt, [], null, "", "Tamsin", looks)
+		assert_string_contains(prompt, "They are an elf. You have learnt their name: Tamsin.",
+				"learnt from a remembered " + where)
+		assert_false(prompt.contains("You do not know their name"))
+
+
+func test_without_a_look_or_a_name_there_is_no_player_section() -> void:
+	assert_false(_prompt("ada").contains("The player, as you see them"))
+	assert_eq(NpcPromptBuilder.player_text("  ", null), "")
+	assert_eq(NpcPromptBuilder.player_text("Tamsin", null), "You do not know their name, unless they tell you.")
+	assert_eq(NpcPromptBuilder.player_text("", _looks("dwarf")), "They are a dwarf.")
+
+
 func test_the_prompt_shows_only_the_newest_remembered_lines_that_fit() -> void:
 	var memory := NpcMemory.new("ada")
 	var earlier := []
@@ -228,13 +303,19 @@ func test_every_game_npc_prompt_has_lore_personality_goals_and_fits_the_budget()
 			var quests := _busiest_quests(id, world, accepted)
 			var hooks := QuestHooks.new(quests)
 			var actions := NpcActionRegistry.create_default(hooks, memory).describe_for_prompt(npc)
+			# The player's look with every visible trait, and the longest
+			# name, learnt.
+			var player_name := "N".repeat(NpcPromptBuilder.PLAYER_NAME_MAX_CHARS)
+			memory.summary = player_name + " " + memory.summary.substr(player_name.length() + 1)
 			var busiest := NpcPromptBuilder.build_system_prompt(id, world, actions, memory, memory.recent, null,
-					hooks.quest_prompt_text(npc))
+					hooks.quest_prompt_text(npc), player_name, _looks("human", {"height": 1.0, "weight": 1.0}))
 			gut.p("%s with a full memory and the busiest quests (%s): %d characters (quests: %d, actions: %d)"
 					% [id, "on its quest" if accepted else "its offer waiting", busiest.length(),
 					hooks.quest_prompt_text(npc).length(), actions.length()])
 			assert_string_contains(busiest, "The player's quests")
 			assert_string_contains(busiest, "complete_quest" if accepted else "accept_quest")
+			assert_string_contains(busiest, "unusually tall and heavyset for a human. You have learnt their name: "
+					+ player_name)
 			assert_lt(busiest.length(), NpcPromptBuilder.CHAR_BUDGET,
 					"%s's prompt with a full memory and the busiest quests fits the budget" % id)
 

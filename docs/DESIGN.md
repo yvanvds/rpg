@@ -126,7 +126,10 @@ validates the reply. The prompt is built from an NPC id and the
 places (the ids `walk_to` targets), its faction, its own sheet, and its
 relationships to the other NPCs and factions, what it carries now (its
 [inventory](#items), as item ids with their names, the ids `give_item`
-takes), what it remembers of the player ([NPC memory](#npc-memory)), and
+takes), who the player appears to be (their race and build, and their
+name only once the NPC has learnt it; see
+[Player character](#player-character)), what it remembers of the player
+([NPC memory](#npc-memory)), and
 what it knows of the player's [quests](#quests) (its own offer or quest under
 way, with each objective's progress, and what other NPCs' quests send the
 player to it for), plus the recent conversation lines. The
@@ -155,7 +158,9 @@ quest, `complete_objective` only while a quest sends the player to talk with
 it, `offer_quest` only while the player is not on one of its quests), so an
 NPC with no quest business sees about 8,300 characters without memory. The
 alternative, squeezing quests into 12,000, would have meant cutting the
-memory caps or the sheets, which the NPCs' character depends on.
+memory caps or the sheets, which the NPCs' character depends on. The player's
+look and name (#55) add at most about 150 characters, which puts the busiest
+prompt at about 13,550.
 
 **Response schema** (passed to the provider as JSON Schema):
 
@@ -878,7 +883,27 @@ section of `world.json` (see [Save files](#save-files)).
   clockwork/automaton race as the steampunk entry point, are an
   [open question](#open-questions).
 - NPCs may react differently to the player's race. This emerges from the runtime
-  prompts; it is not scripted.
+  prompts; it is not scripted. The NPC's system prompt (#55) has a short
+  section, "The player, as you see them", built by
+  `NpcPromptBuilder.player_text` from the player's appearance and name:
+  - **Race**: "They are an elf." (the race's name from `races.json`).
+  - **Build**, only when it is unusual for the race: a height or weight slider
+    at least halfway from the race's preset to the end of the race's range
+    (`VISIBLE_TRAITS`, `VISIBLE_TRAIT_SHARE`) reads "unusually tall",
+    "short", "heavyset" or "slender" *for that race* ("They are a dwarf,
+    unusually tall for a dwarf.", though shorter than most humans). The face
+    sliders, colours and worn gear are not described yet.
+  - **Name**: given only once the NPC has learnt it, that is, when its
+    [memory](#npc-memory) holds the name as a whole word (in any case) in a
+    fact, the summary or a remembered line ("You have learnt their name:
+    Tamsin."); until then the prompt says "You do not know their name, unless
+    they tell you." A name told in the current conversation is in the user
+    message at once and in the system prompt from the next turn. The name is
+    cut at 32 characters, the creator's limit. A name that is also a common
+    word ("Hope") counts as learnt once the word is remembered: a slip
+    towards an NPC that knows the name, accepted for a simple rule.
+
+  No look (the plain base body) and no name leave the section out.
 
 Decided on 2026-12-12. The base body is built and is the player's model
 (#35, a look test the owner judges), its body and face sliders and the

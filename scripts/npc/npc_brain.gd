@@ -23,7 +23,10 @@ extends RefCounted
 ##
 ## The prompt lists only the actions available to the NPC now
 ## (NpcActionRegistry.describe_for_prompt), and what it knows of the
-## player's quests (NpcWorldHooks.quest_prompt_text).
+## player's quests (NpcWorldHooks.quest_prompt_text). With
+## [member player_name] and [member player_looks], it says who the player
+## appears to be (NpcPromptBuilder.player_text): their race, and their name
+## only once the NPC has learnt it.
 
 const MOODS: Array[String] = ["neutral", "happy", "annoyed", "angry", "sad", "afraid", "curious"]
 
@@ -71,6 +74,12 @@ var memory: NpcMemory
 ## What the NPC carries now (Npc.inventory), for the prompt; null lists its
 ## sheet's "inventory".
 var inventory: Inventory
+## The player's name (Player.character_name), for the prompt; it is shown
+## only once [member memory] holds it. "" for none.
+var player_name := ""
+## How the player looks (Player.appearance), for the prompt; null says
+## nothing of it.
+var player_looks: CharacterAppearance
 
 ## The lines of [member memory] added in this conversation (they are in the
 ## user message, so the system prompt leaves them out).
@@ -104,7 +113,7 @@ func _init(id: String, world_data: NpcPromptBuilder.WorldDataScript, ai_provider
 func take_turn(player_message: String, on_speech := Callable()) -> NpcTurnResult:
 	var quests := registry.hooks.quest_prompt_text(npc) if registry.hooks != null else ""
 	var system_prompt := NpcPromptBuilder.build_system_prompt(npc_id, world, registry.describe_for_prompt(npc),
-			memory, earlier_lines(), inventory, quests)
+			memory, earlier_lines(), inventory, quests, player_name, player_looks)
 	var user_message := NpcPromptBuilder.build_user_message(npc, player_message, history)
 	var on_partial := Callable()
 	if on_speech.is_valid():

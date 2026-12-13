@@ -8,7 +8,8 @@ extends GutTest
 ## while the conversation is open; streamed speech shows before the turn is
 ## done; the NPC can end the conversation; the NPC remembers the player in
 ## the next conversation, and its memory is compacted once the conversation
-## has closed.
+## has closed; the NPC sees the player's race, and their name only once
+## told.
 ##
 ## The GameClock autoload is held at 08:00 (Marta is at the tavern). Runs at
 ## twice the game speed (Engine.time_scale), to keep the walks short.
@@ -310,6 +311,32 @@ func test_remember_and_attitude_change_her_memory() -> void:
 	assert_false(_conversation.get_transcript_text().contains("Their name is"), "the fact is not shown")
 	assert_eq(_marta.memory.facts.map(func(f: Dictionary) -> String: return f.fact), ["Their name is Tamsin."])
 	assert_eq(_marta.memory.attitude, NpcMemory.MAX_ATTITUDE_DELTA, "clamped per turn")
+
+
+func test_she_sees_the_player_s_race_and_learns_their_name_only_when_told() -> void:
+	var saved_name := _player.character_name
+	_player.character_name = "Tamsin"
+	assert_true(_player.set_appearance(CharacterAppearance.preset("elf")), "the player is an elf")
+	await _open_with(_marta)
+	_reply("Morning, stranger.", "neutral", [], 0.05)
+	await _say("Good morning.")
+	await _wait_turn()
+	var prompt: String = _fake.received[-1].system_prompt
+	assert_string_contains(prompt, "The player, as you see them:\nThey are an elf. "
+			+ "You do not know their name, unless they tell you.")
+	assert_false(prompt.contains("Tamsin"), "she has not been told the name")
+	_reply("Tamsin it is.", "happy", [], 0.05)
+	await _say("I'm Tamsin.")
+	await _wait_turn()
+	_conversation.close()
+
+	await _open_with(_marta)
+	_reply("Back again, Tamsin?", "happy", [], 0.05)
+	await _say("Hello again.")
+	await _wait_turn()
+	assert_string_contains(_fake.received[-1].system_prompt, "They are an elf. You have learnt their name: Tamsin.",
+			"she remembers being told")
+	_player.character_name = saved_name
 
 
 func test_closing_while_she_thinks_keeps_what_she_heard_but_not_her_unseen_reply() -> void:

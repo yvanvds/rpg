@@ -6,7 +6,9 @@ extends RefCounted
 ## any loaded instance of scripts/world/world_data.gd): the lore bible, the
 ## NPC's village and its named places, the NPC's faction, its own sheet
 ## (secrets included, marked as guarded), and its relationships to the other
-## NPCs and factions; and what it remembers of the player (NpcMemory).
+## NPCs and factions; who the player appears to be (their race and build,
+## and their name only once the NPC has learnt it); and what it remembers of
+## the player (NpcMemory).
 ##
 ## Recent conversation lines are [code]{"speaker": "player" or "npc", "text": String}[/code].
 
@@ -27,6 +29,15 @@ const CHAR_BUDGET := 14000
 const MEMORY_RECENT_CHARS := 1200
 ## The longest single remembered line the prompt shows; longer ones are cut.
 const MEMORY_LINE_CHARS := 300
+## The longest player name the prompt shows (the character creator's
+## limit); a longer one (a hand-edited save) is cut.
+const PLAYER_NAME_MAX_CHARS := 32
+## The sliders an NPC notices when the player is unusual for their race:
+## slider id -> [the word for far above the race's preset, far below].
+const VISIBLE_TRAITS := {"height": ["tall", "short"], "weight": ["heavyset", "slender"]}
+## How far from the race's preset towards the end of its range a slider
+## must be (0: at the preset, 1: at the end) for the NPC to notice it.
+const VISIBLE_TRAIT_SHARE := 0.5
 
 
 ## The system prompt for the NPC [param npc_id] in [param world]: who the NPC
@@ -37,9 +48,11 @@ const MEMORY_LINE_CHARS := 300
 ## see NpcBrain.earlier_lines). [param inventory] is what the NPC carries now
 ## (Npc.inventory); null lists its sheet's "inventory". [param quests] is
 ## what the NPC knows of the player's quests (QuestLog.prompt_text).
+## [param player_name] (Player.character_name) and [param player_looks]
+## (Player.appearance) are who the player is; see [method player_text].
 static func build_system_prompt(npc_id: String, world: WorldDataScript, action_list: String,
 		memory: NpcMemory = null, earlier_lines: Array = [], inventory: Inventory = null,
-		quests := "") -> String:
+		quests := "", player_name := "", player_looks: CharacterAppearance = null) -> String:
 	var npc := world.get_npc(npc_id)
 	var npc_name := npc_display_name(npc)
 	var village := world.village_of(npc)
@@ -79,6 +92,7 @@ static func build_system_prompt(npc_id: String, world: WorldDataScript, action_l
 	if npc.get("quest_giver", false):
 		_add_section(parts, "A task you could ask a capable stranger to help with, when it comes up naturally",
 				npc.get("quest_seed", ""))
+	_add_section(parts, "The player, as you see them", player_text(player_name, player_looks, memory))
 	_add_section(parts, "What you know about the player", memory_text(npc, memory, earlier_lines))
 	_add_section(parts, "The player's quests (quest ids in parentheses)", quests)
 
@@ -140,6 +154,63 @@ static func memory_text(npc: Dictionary, memory: NpcMemory, earlier_lines: Array
 		if not lines.is_empty():
 			parts.append("Your last talks with them, word for word (oldest first):\n" + "\n".join(lines))
 	return "\n\n".join(parts)
+
+
+## Who the player appears to be, for the system prompt: their race and, when
+## they are unusual for it, their build ([method looks_text]; nothing when
+## [param looks] is null), and whether the NPC knows their name. The name
+## itself is given only when [param memory] shows the NPC has learnt it
+## ([method knows_name]); "" when there is neither a look nor a name.
+static func player_text(player_name: String, looks: CharacterAppearance, memory: NpcMemory = null) -> String:
+	var parts := PackedStringArray()
+	if looks != null:
+		parts.append(looks_text(looks))
+	var shown_name := player_name.strip_edges().left(PLAYER_NAME_MAX_CHARS).strip_edges()
+	if shown_name != "":
+		if knows_name(memory, shown_name):
+			parts.append("You have learnt their name: %s." % shown_name)
+		else:
+			parts.append("You do not know their name, unless they tell you.")
+	return " ".join(parts)
+
+
+## What an NPC sees of [param looks]: "They are an elf." or, when a
+## [constant VISIBLE_TRAITS] slider is far from the race's preset, "They are
+## a dwarf, unusually short and slender for a dwarf."
+static func looks_text(looks: CharacterAppearance) -> String:
+	var race := looks.races.get_race(looks.race)
+	var race_name := _with_article(str(race.get("name", looks.race)).to_lower())
+	var traits := PackedStringArray()
+	for id: String in VISIBLE_TRAITS:
+		var typical := looks.races.preset_value(looks.race, id)
+		var span: Variant = looks.races.slider_range(looks.race, id)
+		var value := looks.get_value(id)
+		if value > typical and float(span[1]) > typical \
+				and (value - typical) / (float(span[1]) - typical) >= VISIBLE_TRAIT_SHARE:
+			traits.append(VISIBLE_TRAITS[id][0])
+		elif value < typical and float(span[0]) < typical \
+				and (typical - value) / (typical - float(span[0])) >= VISIBLE_TRAIT_SHARE:
+			traits.append(VISIBLE_TRAITS[id][1])
+	if traits.is_empty():
+		return "They are %s." % race_name
+	return "They are %s, unusually %s for %s." % [race_name, " and ".join(traits), race_name]
+
+
+## Whether [param memory] shows that the NPC has learnt [param player_name]:
+## it is in a fact, the summary or a remembered line (the player's or the
+## NPC's), as a whole word in any case. False without a memory.
+static func knows_name(memory: NpcMemory, player_name: String) -> bool:
+	if memory == null or player_name.strip_edges() == "":
+		return false
+	if _has_word(memory.summary, player_name):
+		return true
+	for fact in memory.facts:
+		if _has_word(str(fact.get("fact", "")), player_name):
+			return true
+	for line in memory.recent:
+		if _has_word(str(line.get("text", "")), player_name):
+			return true
+	return false
 
 
 ## What the NPC owns, for the system prompt: "brass_cog: Brass cog x6, ..."
@@ -217,6 +288,26 @@ static func _schedule_text(npc: Dictionary, world: WorldDataScript) -> String:
 			var place := world.get_place(str(schedule[time]))
 			items.append("%s at %s" % [time, place.get("name", schedule[time])])
 	return ", ".join(items)
+
+
+## Whether [param word] is in [param text], in any case, with no letter or
+## digit right before or after it.
+static func _has_word(text: String, word: String) -> bool:
+	var at := text.findn(word)
+	while at != -1:
+		var end := at + word.length()
+		if (at == 0 or not _is_word_char(text[at - 1])) and (end >= text.length() or not _is_word_char(text[end])):
+			return true
+		at = text.findn(word, at + 1)
+	return false
+
+
+static func _is_word_char(c: String) -> bool:
+	return c.to_upper() != c.to_lower() or c.is_valid_int() or c == "_"
+
+
+static func _with_article(noun: String) -> String:
+	return ("an " if noun.left(1) in ["a", "e", "i", "o", "u"] else "a ") + noun
 
 
 static func _bullets(items: Array) -> String:
