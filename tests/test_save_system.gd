@@ -90,6 +90,22 @@ func test_a_system_registering_after_the_load_gets_its_data() -> void:
 	assert_eq(fresh, {}, "after New game nothing is handed out")
 
 
+func test_a_new_game_can_start_from_given_sections() -> void:
+	assert_eq(_saves.save_game(), OK)
+	var before := FileAccess.get_file_as_string(_slot().path_join(_saves.WORLD_FILE))
+	var start := {"player": {"name": "Wren"}, "appearance": {"race": "elf"}}
+	_saves.new_game(start)
+	start.player.name = "changed later"
+	var got := {}
+	_saves.register_section("player", func() -> Dictionary: return {}, func(data: Dictionary) -> void: got.merge(data))
+	assert_eq(got, {"name": "Wren"}, "a system registering after the new game gets its start")
+	var clock := {}
+	_saves.register_section("clock", func() -> Dictionary: return {}, func(data: Dictionary) -> void: clock.merge(data))
+	assert_eq(clock, {}, "a section the start does not hold starts from scratch")
+	assert_eq(FileAccess.get_file_as_string(_slot().path_join(_saves.WORLD_FILE)), before,
+			"the save on disk is left until the next save")
+
+
 func test_a_crash_before_the_rename_leaves_the_previous_save_intact() -> void:
 	_saves.save_game()
 	var before: Dictionary = _saves.read_slot()

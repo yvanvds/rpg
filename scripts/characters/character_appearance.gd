@@ -2,7 +2,7 @@ class_name CharacterAppearance
 extends RefCounted
 ## How one character looks (docs/DESIGN.md, "Player character"): a race
 ## (CharacterRaces), the body and face slider values (CharacterSliders), a
-## skin colour, an eye colour and a hair id.
+## skin colour, an eye colour, a hair id and a hair colour.
 ##
 ## [codeblock]
 ## var looks := CharacterAppearance.from_dict(saved)
@@ -34,6 +34,13 @@ const DEFAULT_EYE_COLOR := "#6b4a2b"
 ## Skin colours [method random] picks between, light to dark.
 const SKIN_RANGE: Array[String] = ["#ffffff", "#e6e0dc", "#b8aca4", "#7d716b", "#524944"]
 const EYE_COLORS: Array[String] = ["#6b4a2b", "#3b2a1c", "#4f7a9a", "#5d7f4a", "#8a8f96", "#9a7b3c"]
+## The hair colour. Nothing shows it until hair exists (#43); the creator
+## lets it be chosen and the save keeps it.
+const DEFAULT_HAIR_COLOR := "#4a3324"
+## Hair colours [method random] picks between: black, browns, auburn, red,
+## blond, flaxen and grey.
+const HAIR_COLORS: Array[String] = ["#1e1915", "#3b2a1c", "#4a3324", "#6b4a2b", "#7a3b22", "#a8542c",
+		"#b08a55", "#d8c08e", "#8c8782"]
 
 ## The blend shapes' manifest, written by tools/blender/build_base_body.py.
 const MANIFEST_PATH := "res://assets/characters/base_body/blend_shapes.json"
@@ -72,6 +79,7 @@ var skin_color := Color.html(DEFAULT_SKIN_COLOR)
 var eye_color := Color.html(DEFAULT_EYE_COLOR)
 ## The hair style's id; "" for none. Hair comes with the AI asset pipeline.
 var hair := ""
+var hair_color := Color.html(DEFAULT_HAIR_COLOR)
 ## The slider definitions this appearance is checked against.
 var definitions: CharacterSliders
 ## The races this appearance is checked against.
@@ -142,6 +150,7 @@ func to_dict() -> Dictionary:
 		"skin_color": "#" + skin_color.to_html(false),
 		"eye_color": "#" + eye_color.to_html(false),
 		"hair": hair,
+		"hair_color": "#" + hair_color.to_html(false),
 	}
 
 
@@ -160,6 +169,7 @@ static func from_dict(data: Variant, slider_definitions: CharacterSliders = null
 	looks.skin_color = Color.html(data.skin_color)
 	looks.eye_color = Color.html(data.eye_color)
 	looks.hair = data.get("hair", "")
+	looks.hair_color = Color.html(data.get("hair_color", DEFAULT_HAIR_COLOR))
 	return looks
 
 
@@ -186,6 +196,8 @@ static func dict_problem(data: Variant, slider_definitions: CharacterSliders = n
 			return "\"%s\" must be a colour such as \"#a8603e\"" % field
 	if data.has("hair") and not data.hair is String:
 		return "\"hair\" must be a string"
+	if data.has("hair_color") and (not data.hair_color is String or not Color.html_is_valid(data.hair_color)):
+		return "\"hair_color\" must be a colour such as \"#4a3324\""
 	return ""
 
 
@@ -213,20 +225,113 @@ static func _number(value: float) -> String:
 
 
 ## An appearance of race [param race_id] with every slider it has at a
-## random value in the race's range, and a random skin and eye colour.
+## random value in the race's range, and a random skin, eye and hair colour.
 static func random(rng: RandomNumberGenerator, race_id := DEFAULT_RACE,
 		slider_definitions: CharacterSliders = null, race_definitions: CharacterRaces = null) -> CharacterAppearance:
 	var looks := CharacterAppearance.new(slider_definitions, race_definitions)
 	looks.race = race_id
-	for slider in looks.definitions.sliders:
-		if looks.races.applies(race_id, slider.id):
-			var span := looks.races.slider_range(race_id, slider.id)
-			looks.sliders[slider.id] = rng.randf_range(span[0], span[1])
+	looks.randomize_sliders(rng)
+	looks.randomize_colors(rng)
+	return looks
+
+
+## Whether slider [param slider] (a definition) is in [param group]: its
+## own group, or a sub-group of it ("face" holds "face/eyes"). "" holds
+## every slider.
+static func in_group(slider: Dictionary, group: String) -> bool:
+	return group == "" or slider.group == group or slider.group.begins_with(group + "/")
+
+
+## Sets every slider of [param group] (every slider when "") that the race
+## has to a random value anywhere in the race's range.
+func randomize_sliders(rng: RandomNumberGenerator, group := "") -> void:
+	for slider in definitions.sliders:
+		if in_group(slider, group) and races.applies(race, slider.id):
+			var span := races.slider_range(race, slider.id)
+			sliders[slider.id] = rng.randf_range(span[0], span[1])
+
+
+## Puts every slider of [param group] (every slider when "") back at the
+## race's preset.
+func reset_sliders(group := "") -> void:
+	var preset: Dictionary = races.get_race(race).get("preset", {})
+	for slider in definitions.sliders:
+		if in_group(slider, group):
+			if preset.has(slider.id):
+				sliders[slider.id] = races.preset_value(race, slider.id)
+			else:
+				sliders.erase(slider.id)
+
+
+## Whether every slider is at the race's preset.
+func is_preset() -> bool:
+	for slider in definitions.sliders:
+		if get_value(slider.id) != races.preset_value(race, slider.id):
+			return false
+	return true
+
+
+## A random skin colour (between the [constant SKIN_RANGE] shades), eye
+## colour ([constant EYE_COLORS]) and hair colour ([constant HAIR_COLORS]).
+func randomize_colors(rng: RandomNumberGenerator) -> void:
 	var shade := rng.randf() * (SKIN_RANGE.size() - 1)
 	var step := mini(int(shade), SKIN_RANGE.size() - 2)
-	looks.skin_color = Color.html(SKIN_RANGE[step]).lerp(Color.html(SKIN_RANGE[step + 1]), shade - step)
-	looks.eye_color = Color.html(EYE_COLORS[rng.randi_range(0, EYE_COLORS.size() - 1)])
-	return looks
+	set_color("skin", Color.html(SKIN_RANGE[step]).lerp(Color.html(SKIN_RANGE[step + 1]), shade - step))
+	eye_color = Color.html(EYE_COLORS[rng.randi_range(0, EYE_COLORS.size() - 1)])
+	hair_color = Color.html(HAIR_COLORS[rng.randi_range(0, HAIR_COLORS.size() - 1)])
+
+
+## Colour [param kind]: "skin", "eye" or "hair".
+func get_color(kind: String) -> Color:
+	match kind:
+		"skin":
+			return skin_color
+		"eye":
+			return eye_color
+		"hair":
+			return hair_color
+	push_error("CharacterAppearance: unknown colour \"%s\"" % kind)
+	return skin_color
+
+
+## Sets colour [param kind] ("skin", "eye" or "hair") to [param color], at
+## the precision a save keeps (8 bits a channel, no alpha), so the look a
+## save gives back is this one exactly.
+func set_color(kind: String, color: Color) -> void:
+	var kept := Color.html(color.to_html(false))
+	match kind:
+		"skin":
+			skin_color = kept
+		"eye":
+			eye_color = kept
+		"hair":
+			hair_color = kept
+		_:
+			push_error("CharacterAppearance: unknown colour \"%s\"" % kind)
+
+
+## The default skin, eye and hair colours.
+func reset_colors() -> void:
+	skin_color = Color.html(DEFAULT_SKIN_COLOR)
+	eye_color = Color.html(DEFAULT_EYE_COLOR)
+	hair_color = Color.html(DEFAULT_HAIR_COLOR)
+
+
+## The colours the creator offers for [param which] ("skin", "eye" or
+## "hair"), as Colors.
+static func swatches(which: String) -> PackedColorArray:
+	var hexes: Array[String] = []
+	match which:
+		"skin":
+			hexes = SKIN_RANGE
+		"eye":
+			hexes = EYE_COLORS
+		"hair":
+			hexes = HAIR_COLORS
+	var colors := PackedColorArray()
+	for hex in hexes:
+		colors.append(Color.html(hex))
+	return colors
 
 
 ## Blend shape name -> weight, for every shape the sliders drive.

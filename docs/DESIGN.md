@@ -418,7 +418,10 @@ scripts; SQLite as an extra native dependency. Saves never go into the repo
   - `meta.json`: `save_version`, `created` and `saved` (UTC, ISO 8601) and
     `play_time_sec`;
   - `world.json`: one key per system: `clock` (`day`, `hour`), `player`
-    (position, facing, camera), `inventory` (the player's pack: its stacks,
+    (position, facing, camera, and the name chosen in the
+    [character creator](#player-character)), `appearance` (the player's
+    look, `CharacterAppearance.to_dict`: race, slider values, skin, eye and
+    hair colours, hair id), `inventory` (the player's pack: its stacks,
     each a whole item and a count), `recipes` (the player's
     [recipe book](#crafting)), `pickups` (the gathered material pickups, by
     node path, and the day each was gathered), `npcs` (each NPC's position,
@@ -435,11 +438,14 @@ scripts; SQLite as an extra native dependency. Saves never go into the repo
   the game's systems: each one registers a section of `world.json`
   (`register_section(name, save, load)`) or a directory of the slot
   (`register_directory(name, save, load)`). The village registers the clock,
-  the player, the player's inventory, the recipe book, the pickups and the
-  quests, its
+  the player, the player's appearance, the player's inventory, the recipe
+  book, the pickups and the quests, its
   `NpcSpawner` the NPCs and their memories. A system that
   registers after a save was loaded (the village is built after Continue)
-  gets its part at once.
+  gets its part at once. A new game starts from nothing, or from what the
+  character creator hands `new_game(start)`: the `player` section with the
+  name and the `appearance` section, which the village's player gets the
+  same way.
 - **Atomic**: a save is written whole into `<slot>.tmp/`, then swapped in:
   the old slot is renamed to `<slot>.old/`, the new one renamed into place,
   and the old one deleted. A crash before the swap leaves the previous save
@@ -455,8 +461,10 @@ scripts; SQLite as an extra native dependency. Saves never go into the repo
   folder (`user://test_saves/`).
 - **Main menu** (`scenes/ui/main_menu.tscn`, the main scene): the game's
   title in `title-xl` Cinzel (there's no logo yet) over a `BvMenu`:
-  Continue (only when there is a save; it loads it), New game (starts
-  afresh; the save on disk is overwritten by the next save) and Quit. Under
+  Continue (only when there is a save; it loads it), New game (opens the
+  [character creator](#player-character); its Confirm starts afresh, and
+  the save on disk is overwritten by the next save, while its Back leaves
+  the save alone) and Quit. Under
   it a line says when the save was made and how long the game has been
   played, or why Continue can't be chosen. Up and down (keyboard or
   gamepad) move the focus between the items that can be chosen, and the
@@ -801,10 +809,10 @@ section of `world.json` (see [Save files](#save-files)).
 
 Decided on 2026-12-12. The base body is built and is the player's model
 (#35, a look test the owner judges), its body and face sliders and the
-baked appearance are built (#36), and so are the races (#37) and the eye
-colour (#46); the creator
-and gear are still **planned**. The player is still the plain base body, and the NPCs are still
-KayKit characters (see [Art direction](#art-direction)).
+baked appearance are built (#36), and so are the races (#37), the eye
+colour (#46) and the character creator (#38); gear is still **planned**.
+The player is the base body baked to the look made in the creator, and the
+NPCs are still KayKit characters (see [Art direction](#art-direction)).
 
 - **One parametric base body** for every humanoid: an MPFB (MakeHuman's
   Blender add-on) human, whose core assets are CC0, in underwear, on **one
@@ -873,9 +881,16 @@ KayKit characters (see [Art direction](#art-direction)).
   the race's ranges), a skin colour (a multiplier on the skin texture, set per instance
   through the painterly shader's `instance_tint`), an eye colour (set per
   instance on the eyes, through the eye shader's `eye_color`, which colours
-  only the irises: #46) and a hair id (a placeholder until #43). Both
-  colours are per-instance shader parameters, so they cost no material of
-  their own and survive `bake`.
+  only the irises: #46), a hair id and a hair colour (#38; both placeholders
+  until #43: nothing shows the hair colour yet, and a save without it gets
+  the default). Both
+  shown colours are per-instance shader parameters, so they cost no material of
+  their own and survive `bake`. `set_color` keeps a colour at the 8 bits a
+  channel a save holds, so a saved look comes back exactly.
+  `randomize_sliders(rng, group)` and `reset_sliders(group)` (to the race's
+  preset) work on one slider group (a face group such as `face/nose`, or
+  `face` for all of them) or on every slider; `randomize_colors` and
+  `reset_colors` on the colours.
   `to_dict`/`from_dict` refuse an unknown race or slider, an out-of-range
   value or a malformed colour with a reason, as the game data does.
   `apply(model)` shapes a base-body instance live; `bake(model)` bakes it.
@@ -935,7 +950,8 @@ KayKit characters (see [Art direction](#art-direction)).
     look as the new race allows: each slider moves to the nearest value in
     the new race's range, and the race-only sliders the new race does not
     have go back to their defaults. `CharacterAppearance.preset(race)`
-    starts from a race's preset; the creator (#38) decides when to offer it.
+    starts from a race's preset; the creator (#38) offers it on Reset,
+    and when a race is picked while the look is still the old race's preset.
     Within a race's range there are still no guard rails.
   - **The same clips for every race**, at the same movement speed. The walk
     and run play at the speed that matches the body's stride (#47; see
@@ -949,6 +965,42 @@ KayKit characters (see [Art direction](#art-direction)).
   It has **no guard rails** against ugly results: making a good-looking
   character is part of the challenge. The look stays stylised through the
   materials, textures and base mesh, not by limiting the sliders.
+  `scenes/ui/character_creator.tscn` (`CharacterCreator`), between the main
+  menu and the village:
+  - **Preview**: the live, blend-shaped base body on a turntable in a
+    `SubViewport` of its own, with the shared world environment and a
+    `SunCycle` on a clock of its own. It fills the screen behind the
+    window, shifted so the character stands in the middle of the part the
+    window leaves free. Drag turns it; the wheel zooms from the full body
+    to a face close-up (framed from the posed head bone and the head size,
+    from a little below, as the idle pose tilts the head down). The view
+    bar under it picks the light (**Day**, the sun at 12:30, or
+    **Evening**, at 18:36) and jumps to **Body** or **Face**.
+  - **The window** ("Create Character", a `BvWindow`) has tabs: **Origin**
+    (the name, at most 32 characters, and the race: human, elf or dwarf),
+    **Body** and **Face** (one brass range slider per entry in
+    `sliders.json`, under its group's heading, the face in its
+    sub-groups; each group has Random and Reset), and **Colours** (skin,
+    eyes and hair, each a colour picker for any colour and a row of
+    swatches: the skin shades, eye colours and hair colours
+    `CharacterAppearance.random` picks from; Random and Reset). Under the
+    tabs, Randomise all and Reset all (every slider and the colours).
+    Only the sliders the race has show, each over the race's range, with
+    its value beside it.
+  - **Picking a race** keeps as much of the look as the new race allows
+    (`set_race`), except when the look is still the old race's preset:
+    then it becomes the new race's preset, so picking a race first shows
+    that race. The colours are kept either way.
+  - **Back** (or the close knob, or Esc) returns to the main menu and
+    creates nothing; the save on disk is left alone. **Confirm**, once
+    there is a name, starts a new game in a game session with the name and
+    the look (`SaveSystem.new_game(start)`) and opens the village. There
+    the player's `set_appearance` puts a fresh base body baked to the look
+    in place of the model, and the village saves it in the `appearance`
+    section; a load bakes it again.
+
+![The character creator: the human preset, a randomised elf on the Face tab, its face close-up with chosen colours, and the same elf in the village after Confirm](images/character_creator.jpg)
+
 - **Baked appearance**: outside the creator, the chosen appearance is baked
   into a fixed mesh, so a unique character costs no more to draw than a stock
   model (#36). `CharacterAppearance.bake(model)` replaces each part's mesh
@@ -1244,6 +1296,10 @@ fantasy" look for the UI, which the 3D world's move to
     becomes an inset shadow), disabled (desaturated and darker) and focus
     styles;
   - wells: `LineEdit`, `TextEdit` and the `Well` PanelContainer variation;
+  - range sliders (`HSlider`, #38, `.bv-range`): an 8 px pill track in a
+    bordered well, filled with `brass-500` up to the value, and a 20 px
+    brass knob lit at 35% 30% with its shadow, an SVG (`DPITexture`)
+    written from the tokens for its normal, hover and disabled states;
   - list rows: `ListRow`, a toggle Button (hover `surface-300`; selected = a
     brass diamond and a warm wash, never a coloured border) in a
     `ListColumn` VBox, plus `ItemList` and `PopupMenu`;

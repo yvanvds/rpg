@@ -1,8 +1,8 @@
 extends GutTest
 ## The main menu (scenes/ui/main_menu.tscn) in the Brass & Vellum look: the
 ## title in title-xl, a BvMenu with Continue (disabled, with the reason
-## under it, when there is no save), New game and Quit, and up and down
-## moving the focus. Saves go to a test-only folder. Run with a display
+## under it, when there is no save), New game (which opens the character
+## creator) and Quit, and up and down moving the focus. Saves go to a test-only folder. Run with a display
 ## (xvfb-run at 1920×1080, not --headless) to also save a screenshot to
 ## user://screenshots/main_menu.png.
 
@@ -98,12 +98,22 @@ func test_with_a_save_continue_is_the_default_and_up_down_go_round_all_three() -
 	assert_eq(_focused(), _menu.quit_button, "up from Continue wraps to Quit")
 
 
-func test_enter_on_new_game_starts_a_game() -> void:
+func test_enter_on_new_game_opens_the_character_creator_and_starts_nothing() -> void:
+	assert_eq(_saves.save_game(), OK)
+	var meta := FileAccess.get_file_as_string(_saves.slot_path().path_join("meta.json"))
 	await _open()
+	_menu.menu.focus_first()
+	Keys.press(get_viewport(), KEY_DOWN)
+	assert_eq(_focused(), _menu.new_game_button)
+	var opened := [0]
+	_menu.creator_opener = func() -> void: opened[0] += 1
 	watch_signals(_menu)
 	Keys.press(get_viewport(), KEY_ENTER)
-	assert_signal_emitted_with_parameters(_menu, "game_started", [false])
-	_saves.end_session()
+	assert_signal_emitted(_menu, "creator_opened")
+	assert_eq(opened[0], 1, "the creator opens")
+	assert_signal_not_emitted(_menu, "game_started", "the creator starts the game, not the menu")
+	assert_false(_saves.session_active, "no session yet")
+	assert_eq(FileAccess.get_file_as_string(_saves.slot_path().path_join("meta.json")), meta, "the save is left alone")
 
 
 func _shot(file: String) -> void:

@@ -19,6 +19,12 @@ extends CharacterBody3D
 ## The player carries an [Inventory] (the pack), with
 ## [member inventory_slots] slots, and a [RecipeBook] of their inventions;
 ## the Village saves both.
+##
+## The player's name and look come from the character creator
+## (CharacterCreator): [member character_name] is saved with the player
+## ([method save_state]), and [method set_appearance] shows the
+## [CharacterAppearance] baked on a fresh base body; the Village saves it in
+## the "appearance" section ([method appearance_state]).
 
 ## Emitted when the interactable the player is offered changes (null: none).
 signal interactable_changed(interactable: Interactable)
@@ -81,6 +87,11 @@ var controls_enabled := true
 var inventory := Inventory.new()
 ## The inventions the player has made at the crafting bench.
 var recipe_book := RecipeBook.new()
+## The name chosen in the character creator; "" for none.
+var character_name := ""
+## How the player looks ([method set_appearance]), or null for the plain
+## base body.
+var appearance: CharacterAppearance = null
 
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var _jump_requested := false
@@ -209,6 +220,7 @@ func save_state() -> Dictionary:
 		"facing": _visual.rotation.y,
 		"camera_yaw": camera_yaw,
 		"camera_pitch": camera_pitch,
+		"name": character_name,
 	}
 
 
@@ -222,6 +234,55 @@ func load_state(data: Dictionary) -> void:
 	camera_yaw = float(data.get("camera_yaw", camera_yaw))
 	camera_pitch = float(data.get("camera_pitch", camera_pitch))
 	_apply_camera_rotation()
+	var saved_name: Variant = data.get("name")
+	if saved_name is String:
+		character_name = saved_name
+
+
+## The model: a base body instance, the first child of the visual.
+func get_model() -> Node3D:
+	return _visual.get_child(0) as Node3D
+
+
+## Shows [param looks]: a fresh base body, shaped to it and baked
+## (CharacterAppearance.bake), takes the model's place and goes on with the
+## animation. Returns false (and keeps the model) if it could not be baked.
+func set_appearance(looks: CharacterAppearance) -> bool:
+	var old := get_model()
+	var model: Node3D = load(CharacterAnimations.BASE_BODY_SCENE).instantiate()
+	model.name = "Shaped"
+	_visual.add_child(model)
+	if not looks.bake(model):
+		model.free()
+		return false
+	if old != null:
+		_visual.remove_child(old)
+		old.queue_free()
+	model.name = "Model"
+	_visual.move_child(model, 0)
+	appearance = looks
+	_animation_player = CharacterAnimations.find_player(model)
+	var playing := current_animation
+	current_animation = &""
+	_play(playing if playing != &"" else &"idle")
+	return true
+
+
+## The appearance, for a save (SaveSystem): CharacterAppearance.to_dict, or
+## {} for the plain base body.
+func appearance_state() -> Dictionary:
+	return appearance.to_dict() if appearance != null else {}
+
+
+## Shows the appearance [method appearance_state] saved; {} leaves the
+## model as it is. An appearance that is not valid is refused with an
+## error, and the model stays.
+func load_appearance(data: Dictionary) -> void:
+	if data.is_empty():
+		return
+	var looks := CharacterAppearance.from_dict(data)
+	if looks != null:
+		set_appearance(looks)
 
 
 ## Tells the player what happened, in a toast (Hud.toast): [param eyebrow]

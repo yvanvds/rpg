@@ -1,0 +1,299 @@
+extends GutTest
+## End-to-end: from the main menu's New game through the character creator
+## (scenes/ui/character_creator.tscn) into the village
+## (scenes/world/village.tscn), and back from a save (docs/DESIGN.md,
+## "Player character" and "Save files"). Saves go to a test-only folder.
+##
+## - New game opens the creator; a named, randomised elf with chosen colours
+##   is confirmed; the village's player has the name and the look, baked;
+##   the save holds the race, every slider value, the colours and the name;
+##   loading it gives back exactly the same CharacterAppearance, baked.
+## - Back from the creator returns to the menu, and the save is as it was.
+##
+## Run with a display (xvfb-run at 1920×1080, not --headless) to also save
+## screenshots to user://screenshots/character_creator_*.png: the creator
+## for each race, after Randomise, a face close-up, and the same character
+## in the village after Confirm.
+
+const MENU_SCENE := preload("res://scenes/ui/main_menu.tscn")
+const CREATOR_SCENE := preload("res://scenes/ui/character_creator.tscn")
+const VILLAGE_SCENE := preload("res://scenes/world/village.tscn")
+const TEST_ROOT := "user://test_saves/character_creator_village"
+const TIMEOUT := 30.0
+const NAME := "Wren Ashdown"
+
+var _saves: Node
+var _clock: Node
+var _saved := {}
+var _menu: MainMenu
+var _creator: CharacterCreator
+var _village: Village
+var _camera: Camera3D
+
+
+func before_all() -> void:
+	_saves = get_tree().root.get_node("SaveSystem")
+	_clock = get_tree().root.get_node("GameClock")
+	_saved = {"root": _saves.root_dir, "paused": _clock.paused, "hour": _clock.hour, "day": _clock.day}
+	_saves.root_dir = TEST_ROOT
+
+
+func after_all() -> void:
+	_saves.delete_slot()
+	_saves.end_session()
+	_saves.new_game()
+	_saves.root_dir = _saved.root
+	_clock.day = _saved.day
+	_clock.set_time(_saved.hour)
+	_clock.paused = _saved.paused
+
+
+func before_each() -> void:
+	_saves.delete_slot()
+	_saves.end_session()
+	_saves.new_game()
+	_clock.paused = true
+	_clock.day = 1
+	_clock.set_time(11.0)
+
+
+func after_each() -> void:
+	if is_instance_valid(_village):
+		await _wait_navigation()  # Freeing a village mid-bake would break the next one's.
+		_village.free()
+	for screen: Control in _screens():
+		screen.free()
+	_saves.end_session()
+
+
+func _screens() -> Array[Control]:
+	var result: Array[Control] = []
+	if is_instance_valid(_menu):
+		result.append(_menu)
+	if is_instance_valid(_creator):
+		result.append(_creator)
+	return result
+
+
+## The main menu, wired as the game wires it but in the test's tree: New
+## game opens the creator, Confirm builds the village, Back the menu again.
+func _open_menu() -> void:
+	_make_menu()
+	await wait_process_frames(1)
+
+
+func _make_menu() -> void:
+	_menu = MENU_SCENE.instantiate()
+	_menu.game_starter = _start_village
+	_menu.creator_opener = _open_creator
+	add_child(_menu)
+
+
+func _open_creator() -> void:
+	_menu.queue_free()
+	_creator = CREATOR_SCENE.instantiate()
+	_creator.game_starter = _start_village
+	_creator.back_handler = func() -> void:
+		_creator.queue_free()
+		_make_menu()
+	add_child(_creator)
+	_creator.rng.seed = 38
+
+
+func _start_village() -> void:
+	for screen in _screens():
+		screen.queue_free()
+	_village = VILLAGE_SCENE.instantiate()
+	_village.get_node("%Player").capture_mouse = false
+	add_child(_village)
+
+
+## Polls instead of wait_for_signal, which watches the village's signals:
+## GUT's signal watcher can then hang going over a freed village when it
+## clears after the test (#54).
+func _wait_navigation() -> void:
+	if not _village.is_navigation_ready():
+		var village := _village
+		await wait_until(func() -> bool: return village.is_navigation_ready(), TIMEOUT, "navigation mesh baked")
+
+
+func _skeleton(model: Node) -> Skeleton3D:
+	return model.find_children("*", "Skeleton3D", true, false)[0]
+
+
+## [param actual] is the appearance dictionary [param expected], with the
+## slider values equal up to the last bit a JSON round trip may change.
+func _assert_same_looks(actual: Dictionary, expected: Dictionary, what: String) -> void:
+	assert_eq(actual.race, expected.race, "%s: the race" % what)
+	for field in ["skin_color", "eye_color", "hair_color", "hair"]:
+		assert_eq(actual[field], expected[field], "%s: %s" % [what, field])
+	assert_eq(actual.sliders.keys(), expected.sliders.keys(), "%s: every slider" % what)
+	for id: String in expected.sliders:
+		assert_almost_eq(float(actual.sliders.get(id, INF)), float(expected.sliders[id]), 1e-12, "%s: %s" % [what, id])
+
+
+## The player's model is a fresh base body baked to [param looks].
+func _assert_baked(player: Player, looks: CharacterAppearance) -> void:
+	var model := player.get_model()
+	assert_eq(model.scene_file_path, CharacterAnimations.BASE_BODY_SCENE)
+	var skeleton := _skeleton(model)
+	assert_true(skeleton.get_meta(CharacterAppearance.META_BAKED, false), "the look is baked")
+	var body: MeshInstance3D = model.find_child("Body", true, false)
+	assert_eq(body.mesh.get_blend_shape_count(), 0, "no blend shapes left")
+	assert_almost_eq(skeleton.get_bone_pose_scale(skeleton.find_bone("Head")).x, looks.get_value("head_size"), 0.0001)
+	assert_eq(body.get_instance_shader_parameter(&"instance_tint"), looks.skin_color)
+	var eyes: MeshInstance3D = model.find_child("Eyes", true, false)
+	assert_eq(eyes.get_instance_shader_parameter(&"eye_color"), looks.eye_color)
+	assert_eq(player.get_model().get_index(), 0, "the model stays the visual's first child")
+	assert_not_null(CharacterAnimations.find_player(model), "and animates")
+
+
+func test_new_game_confirm_starts_the_village_with_the_character_and_the_save_gives_it_back() -> void:
+	await _open_menu()
+	_menu.new_game_button.pressed.emit()
+	await wait_process_frames(2)
+	assert_true(is_instance_valid(_creator) and _creator.is_inside_tree(), "New game opens the creator")
+	assert_false(_saves.session_active)
+
+	for race: String in ["human", "elf", "dwarf"]:
+		assert_eq(_creator.set_race(race), "")
+		assert_eq(_creator.appearance.to_dict().sliders, CharacterAppearance.preset(race).to_dict().sliders,
+				"an untouched look becomes the %s preset" % race)
+		await _shot("creator_%s" % race)
+
+	_creator.set_race("elf")
+	_creator.tabs.select(CharacterCreator.FACE)
+	_creator.randomize_group()
+	await _shot("creator_random")
+	_creator.tabs.select(CharacterCreator.COLOURS)
+	_creator.color_pickers.eye.get_parent().get_node("Swatches").get_child(2).pressed.emit()
+	_creator.color_pickers.hair.get_parent().get_node("Swatches").get_child(5).pressed.emit()
+	_creator.set_zoom(1.0)
+	await wait_seconds(0.8)
+	await _shot("creator_face")
+	_creator.tabs.select(CharacterCreator.ORIGIN)
+	_creator.name_edit.text = NAME
+	_creator.name_edit.text_changed.emit(NAME)
+	var looks := CharacterAppearance.from_dict(_creator.appearance.to_dict())
+	var chosen := _creator.appearance.to_dict()
+	assert_eq(chosen.race, "elf")
+	assert_eq(chosen.sliders.size(), _creator.slider_controls.keys().filter(
+			func(id: String) -> bool: return looks.races.applies("elf", id)).size(), "every elf slider is set")
+
+	_creator.confirm_button.pressed.emit()
+	assert_true(_saves.session_active, "Confirm starts a game session")
+	assert_not_null(_village, "and the village")
+	await _wait_navigation()
+	var player := _village.player
+	assert_eq(player.character_name, NAME)
+	_assert_same_looks(player.appearance.to_dict(), chosen, "the village's player")
+	_assert_baked(player, player.appearance)
+	await _stand_in_square()
+	await _frame(3.4, 1.0)
+	await _shot("creator_village")
+
+	# The save holds the name and the look.
+	assert_eq(_saves.save_game(), OK)
+	var world: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(_saves.slot_path().path_join("world.json")))
+	assert_eq(world.player.name, NAME)
+	_assert_same_looks(world.appearance, chosen, "world.json")
+	assert_eq(CharacterAppearance.dict_problem(world.appearance), "")
+
+	# A fresh start, then Continue's load: the same look, baked.
+	await _wait_navigation()
+	_village.free()
+	_saves.end_session()
+	_saves.new_game()
+	assert_eq(_saves.load_game(), OK)
+	_start_village()
+	player = _village.player
+	assert_eq(player.character_name, NAME, "the name comes back")
+	assert_not_null(player.appearance)
+	_assert_same_looks(player.appearance.to_dict(), chosen, "after loading")
+	_assert_baked(player, player.appearance)
+	assert_eq(player.appearance.to_dict(), CharacterAppearance.from_dict(world.appearance).to_dict(),
+			"exactly the appearance the save holds")
+
+
+func test_back_from_the_creator_returns_to_the_menu_and_leaves_the_save() -> void:
+	_saves.begin_session()
+	_start_village()
+	await _wait_navigation()
+	_village.player.character_name = "Old Hand"
+	assert_eq(_saves.save_game(), OK)
+	_saves.end_session()
+	_village.free()
+	_village = null
+	var files := {}
+	for file in ["meta.json", "world.json"]:
+		files[file] = FileAccess.get_file_as_string(_saves.slot_path().path_join(file))
+
+	await _open_menu()
+	assert_false(_menu.continue_button.disabled, "there is a save to continue")
+	_menu.new_game_button.pressed.emit()
+	await wait_process_frames(2)
+	_creator.name_edit.text = "Nobody"
+	_creator.randomize_group()
+	_creator.back_button.pressed.emit()
+	await wait_process_frames(2)
+	assert_true(is_instance_valid(_menu) and _menu.is_inside_tree(), "back at the menu")
+	assert_false(is_instance_valid(_creator) and _creator.is_inside_tree(), "the creator is gone")
+	assert_false(_saves.session_active, "no game started")
+	assert_null(_village, "no village")
+	for file: String in files:
+		assert_eq(FileAccess.get_file_as_string(_saves.slot_path().path_join(file)), files[file], "%s untouched" % file)
+	assert_false(_menu.continue_button.disabled, "Continue is still offered")
+	_menu.continue_button.pressed.emit()
+	assert_not_null(_village)
+	assert_eq(_village.player.character_name, "Old Hand", "and gives back the old game")
+
+
+## Puts the player in the open by the square's well, facing the sun so a
+## camera in front sees the lit side.
+func _stand_in_square() -> void:
+	var sun: DirectionalLight3D = _village.find_child("Sun", true, false)
+	var facing := sun.global_basis.z
+	facing.y = 0.0
+	facing = facing.normalized() if facing.length() > 0.1 else Vector3.BACK
+	var spot := _village.get_place_position("square") + facing * 4.0
+	var player := _village.player
+	player.global_position = spot + Vector3.UP * 0.3
+	player.velocity = Vector3.ZERO
+	player.look_toward(facing)
+	await wait_physics_frames(20)
+
+
+## A camera of the test's own, [param distance] metres in front of the
+## player and 25° round, looking at a point [param look_height] metres up.
+func _frame(distance: float, look_height: float) -> void:
+	if _camera == null or not is_instance_valid(_camera):
+		_camera = Camera3D.new()
+		_camera.fov = 40.0
+		_village.add_child(_camera)
+	var player := _village.player
+	var facing := player.get_facing().rotated(Vector3.UP, deg_to_rad(-25.0))
+	var target := player.global_position + Vector3.UP * look_height
+	_camera.global_position = player.global_position + facing * distance + Vector3.UP * look_height
+	_camera.look_at(target)
+	_camera.current = true
+
+
+func _shot(file: String) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var gut_layers := get_tree().root.find_children("GutLayer", "CanvasLayer", true, false)
+	for layer: CanvasLayer in gut_layers:
+		layer.visible = false
+	var hud: CanvasLayer = _village.player.hud if is_instance_valid(_village) else null
+	if hud != null:
+		hud.visible = false
+	await wait_process_frames(10)
+	await RenderingServer.frame_post_draw
+	DirAccess.make_dir_recursive_absolute("user://screenshots")
+	var path := "user://screenshots/character_creator_%s.png" % file.trim_prefix("creator_")
+	get_viewport().get_texture().get_image().save_png(path)
+	if hud != null:
+		hud.visible = true
+	for layer: CanvasLayer in gut_layers:
+		layer.visible = true
+	gut.p("screenshot: %s" % ProjectSettings.globalize_path(path))

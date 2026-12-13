@@ -9,16 +9,22 @@ extends Control
 ## can't be chosen. The menu sits on surface-0, or on the scrim when
 ## [member over_world] (the world dimmed behind it).
 ##
-## Continue loads the save (SaveSystem) and starts the game; it is disabled
-## when there is no save. New game starts afresh; the save on disk is
-## overwritten by the next save. Both start a game session, so the game is
-## saved on quit and with F5. Quit quits.
+## Continue loads the save (SaveSystem) and starts the game in a game
+## session, so the game is saved on quit and with F5; it is disabled when
+## there is no save. New game opens the character creator
+## (CharacterCreator), which starts a fresh game when its character is
+## confirmed; the save on disk is left alone until then, and overwritten by
+## the next save after. Quit quits.
 
-## Emitted when a game is started, [param continued] when from the save.
+## Emitted when a game is started from the save ([param continued] true).
 signal game_started(continued: bool)
+## Emitted when New game opens the character creator.
+signal creator_opened
 
 ## The scene a game is played in.
 const GAME_SCENE := "res://scenes/world/village.tscn"
+## The scene New game opens.
+const CREATOR_SCENE := "res://scenes/ui/character_creator.tscn"
 ## The menu items' ids.
 const CONTINUE := &"continue"
 const NEW_GAME := &"new_game"
@@ -30,6 +36,9 @@ const LOAD_FAILED := "The saved game could not be loaded."
 ## Starts the game; replaces the menu with [constant GAME_SCENE] when not
 ## valid. Tests set it to build the game in their own tree.
 var game_starter := Callable()
+## Opens the character creator; replaces the menu with
+## [constant CREATOR_SCENE] when not valid. Tests replace it.
+var creator_opener := Callable()
 ## Whether a world is behind the menu: it is dimmed with the scrim instead
 ## of hidden behind surface-0.
 var over_world := false:
@@ -82,10 +91,14 @@ func continue_game() -> bool:
 	return true
 
 
-## Starts a new game.
+## Opens the character creator for a new game. Nothing about the save
+## changes until the creator's character is confirmed.
 func new_game() -> void:
-	_save_system().new_game()
-	_start(false)
+	creator_opened.emit()
+	if creator_opener.is_valid():
+		creator_opener.call()
+	else:
+		get_tree().change_scene_to_file(CREATOR_SCENE)
 
 
 func quit() -> void:

@@ -60,6 +60,53 @@ func test_round_trips_through_to_dict_and_from_dict() -> void:
 	assert_eq(again.hair, "braids_01")
 
 
+func test_the_hair_colour_round_trips_and_defaults_when_left_out() -> void:
+	var looks := CharacterAppearance.new()
+	looks.set_color("hair", Color.html("#a8542c"))
+	var saved := looks.to_dict()
+	assert_eq(saved.hair_color, "#a8542c")
+	assert_eq(CharacterAppearance.from_dict(saved).hair_color, Color.html("#a8542c"))
+	assert_eq(CharacterAppearance.from_dict(_valid_dict()).hair_color, Color.html(CharacterAppearance.DEFAULT_HAIR_COLOR),
+			"a look saved without one gets the default")
+	assert_string_contains(CharacterAppearance.dict_problem(_with("hair_color", "auburn")), "\"hair_color\" must be a colour")
+
+
+func test_set_color_keeps_what_a_save_keeps() -> void:
+	var looks := CharacterAppearance.new()
+	var odd := Color(0.123456, 0.654321, 0.333333)
+	looks.set_color("skin", odd)
+	assert_eq(looks.skin_color, Color.html(odd.to_html(false)), "8 bits a channel")
+	assert_eq(CharacterAppearance.from_dict(looks.to_dict()).skin_color, looks.skin_color, "so a load gives it back exactly")
+	looks.set_color("eye", odd)
+	assert_eq(looks.get_color("eye"), looks.eye_color)
+	assert_eq(CharacterAppearance.swatches("hair").size(), CharacterAppearance.HAIR_COLORS.size())
+	assert_eq(CharacterAppearance.swatches("skin")[0], Color.html(CharacterAppearance.SKIN_RANGE[0]))
+
+
+func test_randomize_and_reset_work_on_one_group_or_all() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4
+	var looks := CharacterAppearance.preset("dwarf")
+	assert_true(looks.is_preset())
+	looks.randomize_sliders(rng, "face")
+	assert_false(looks.is_preset())
+	for slider in looks.definitions.sliders:
+		var span := looks.races.slider_range("dwarf", slider.id)
+		assert_between(looks.get_value(slider.id), span[0], span[1], slider.id)
+		if not String(slider.group).begins_with("face"):
+			assert_eq(looks.get_value(slider.id), looks.races.preset_value("dwarf", slider.id), "%s is not a face slider" % slider.id)
+	assert_false(looks.to_dict().sliders.has("elf_ear_length"), "only the dwarf's sliders")
+	looks.reset_sliders("face/nose")
+	for slider in looks.definitions.in_group("face/nose"):
+		assert_eq(looks.get_value(slider.id), looks.races.preset_value("dwarf", slider.id))
+	looks.reset_sliders()
+	assert_true(looks.is_preset())
+	assert_eq(looks.to_dict().sliders, CharacterAppearance.preset("dwarf").to_dict().sliders)
+	looks.randomize_colors(rng)
+	looks.reset_colors()
+	assert_eq(looks.to_dict(), CharacterAppearance.preset("dwarf").to_dict())
+
+
 func test_a_slider_left_out_is_at_its_default() -> void:
 	var looks := CharacterAppearance.from_dict(_valid_dict())
 	assert_eq(looks.get_value("height"), 0.5)

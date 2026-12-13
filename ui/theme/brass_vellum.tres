@@ -479,6 +479,52 @@ corner_radius_bottom_left = 999
 [sub_resource type="StyleBoxLine" id="separator_h"]
 color = Color(0.43137255, 0.30980393, 0.12156863, 1)
 
+[sub_resource type="DPITexture" id="range_knob_normal"]
+_source = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"26\" viewBox=\"0 0 24 26\"><defs><radialGradient id=\"shadow\" cx=\"12.0\" cy=\"14.0\" r=\"13.0\" gradientUnits=\"userSpaceOnUse\"><stop offset=\"0.538\" stop-color=\"#000000\" stop-opacity=\"0.6\"/><stop offset=\"1\" stop-color=\"#000000\" stop-opacity=\"0\"/></radialGradient><radialGradient id=\"face\" cx=\"9.0\" cy=\"8.0\" r=\"19.105\" gradientUnits=\"userSpaceOnUse\"><stop offset=\"0.0\" stop-color=\"#f4dfa6\"/><stop offset=\"0.25\" stop-color=\"#e3c27a\"/><stop offset=\"0.62\" stop-color=\"#b8893b\"/><stop offset=\"1.0\" stop-color=\"#6e4f1f\"/></radialGradient></defs><circle cx=\"12.0\" cy=\"14.0\" r=\"13.0\" fill=\"url(#shadow)\"/><circle cx=\"12.0\" cy=\"12.0\" r=\"9.5\" fill=\"url(#face)\" stroke=\"#2a1d0b\" stroke-width=\"1\"/></svg>"
+
+[sub_resource type="DPITexture" id="range_knob_disabled"]
+_source = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"26\" viewBox=\"0 0 24 26\"><defs><radialGradient id=\"shadow\" cx=\"12.0\" cy=\"14.0\" r=\"13.0\" gradientUnits=\"userSpaceOnUse\"><stop offset=\"0.538\" stop-color=\"#000000\" stop-opacity=\"0.6\"/><stop offset=\"1\" stop-color=\"#000000\" stop-opacity=\"0\"/></radialGradient><radialGradient id=\"face\" cx=\"9.0\" cy=\"8.0\" r=\"19.105\" gradientUnits=\"userSpaceOnUse\"><stop offset=\"0.0\" stop-color=\"#93918c\"/><stop offset=\"0.25\" stop-color=\"#827f78\"/><stop offset=\"0.62\" stop-color=\"#605b54\"/><stop offset=\"1.0\" stop-color=\"#383530\"/></radialGradient></defs><circle cx=\"12.0\" cy=\"14.0\" r=\"13.0\" fill=\"url(#shadow)\"/><circle cx=\"12.0\" cy=\"12.0\" r=\"9.5\" fill=\"url(#face)\" stroke=\"#151412\" stroke-width=\"1\"/></svg>"
+
+[sub_resource type="DPITexture" id="range_knob_hover"]
+_source = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"26\" viewBox=\"0 0 24 26\"><defs><radialGradient id=\"shadow\" cx=\"12.0\" cy=\"14.0\" r=\"13.0\" gradientUnits=\"userSpaceOnUse\"><stop offset=\"0.538\" stop-color=\"#000000\" stop-opacity=\"0.6\"/><stop offset=\"1\" stop-color=\"#000000\" stop-opacity=\"0\"/></radialGradient><radialGradient id=\"face\" cx=\"9.0\" cy=\"8.0\" r=\"19.105\" gradientUnits=\"userSpaceOnUse\"><stop offset=\"0.0\" stop-color=\"#fff1b3\"/><stop offset=\"0.25\" stop-color=\"#f5d284\"/><stop offset=\"0.62\" stop-color=\"#c79440\"/><stop offset=\"1.0\" stop-color=\"#775521\"/></radialGradient></defs><circle cx=\"12.0\" cy=\"14.0\" r=\"13.0\" fill=\"url(#shadow)\"/><circle cx=\"12.0\" cy=\"12.0\" r=\"9.5\" fill=\"url(#face)\" stroke=\"#2d1f0c\" stroke-width=\"1\"/></svg>"
+
+[sub_resource type="StyleBoxFlat" id="range_fill"]
+bg_color = Color(0.72156864, 0.5372549, 0.23137255, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.43137255, 0.30980393, 0.12156863, 1)
+corner_radius_top_left = 999
+corner_radius_top_right = 999
+corner_radius_bottom_right = 999
+corner_radius_bottom_left = 999
+
+[sub_resource type="StyleBox" id="range_track"]
+resource_local_to_scene = false
+resource_name = ""
+content_margin_left = 0.0
+content_margin_top = 4.0
+content_margin_right = 0.0
+content_margin_bottom = 4.0
+script = ExtResource("bv_style_box")
+fill_top = Color(0.05490196, 0.043137256, 0.03137255, 1)
+fill_bottom = Color(0.05490196, 0.043137256, 0.03137255, 1)
+corner_radius = 999
+radial_colors = PackedColorArray()
+radial_offsets = PackedFloat32Array()
+border_width = 1
+border_color = Color(0.54509807, 0.5254902, 0.4862745, 1)
+frame_colors = PackedColorArray()
+frame_offsets = PackedFloat32Array()
+inner_outline_color = Color(0, 0, 0, 0.6)
+inset_color = Color(0, 0, 0, 0.75)
+inset_size = 8
+grain = SubResource("grain")
+grain_opacity = 0.04
+rivet_colors = PackedColorArray()
+rivet_offsets = PackedFloat32Array()
+
 [sub_resource type="StyleBox" id="iron_button_disabled"]
 resource_local_to_scene = false
 resource_name = ""
@@ -2879,6 +2925,15 @@ HScrollBar/styles/scroll = SubResource("scroll_track_h")
 HScrollBar/styles/scroll_focus = SubResource("scroll_track_h")
 HSeparator/constants/separation = 12
 HSeparator/styles/separator = SubResource("separator_h")
+HSlider/constants/center_grabber = 0
+HSlider/constants/grabber_offset = 1
+HSlider/icons/grabber = SubResource("range_knob_normal")
+HSlider/icons/grabber_disabled = SubResource("range_knob_disabled")
+HSlider/icons/grabber_highlight = SubResource("range_knob_hover")
+HSlider/styles/focus = SubResource("focus_ring")
+HSlider/styles/grabber_area = SubResource("range_fill")
+HSlider/styles/grabber_area_highlight = SubResource("range_fill")
+HSlider/styles/slider = SubResource("range_track")
 IronButton/base_type = &"Button"
 IronButton/colors/font_color = Color(0.8901961, 0.7607843, 0.47843137, 1)
 IronButton/colors/font_disabled_color = Color(0.5110651, 0.4984475, 0.47091812, 1)
