@@ -1,0 +1,14 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://scenes/characters/painterly.gdshader" id="1_shader"]
+[ext_resource type="Texture2D" path="res://assets/characters/base_body/eyes_albedo.png" id="2_albedo"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_shader")
+shader_parameter/albedo_texture = ExtResource("2_albedo")
+shader_parameter/ao_strength = 0.0
+shader_parameter/scatter_strength = 0.0
+shader_parameter/rim_strength = 0.0
+shader_parameter/highlight_strength = 0.8
+shader_parameter/highlight_size = 0.3

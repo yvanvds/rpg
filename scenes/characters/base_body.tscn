@@ -1,0 +1,14 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/characters/base_body/base_body.glb" id="1_body"]
+[ext_resource type="AnimationLibrary" path="res://assets/quaternius_universal_animation_library/UAL1_Standard.glb" id="2_ual"]
+
+[node name="BaseBody" type="Node3D"]
+
+[node name="Model" parent="." instance=ExtResource("1_body")]
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+root_node = NodePath("../Model")
+libraries = {
+&"": ExtResource("2_ual")
+}

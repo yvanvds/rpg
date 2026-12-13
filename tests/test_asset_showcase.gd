@@ -22,8 +22,10 @@ func _model_files_on_disk() -> PackedStringArray:
 	var paths := PackedStringArray()
 	for pack in DirAccess.get_directories_at("res://assets/"):
 		for file in DirAccess.get_files_at("res://assets/" + pack):
-			if file.get_extension() in MODEL_EXTENSIONS:
-				paths.append("res://assets/%s/%s" % [pack, file])
+			var path := "res://assets/%s/%s" % [pack, file]
+			# A model file imported as an animation library is not a model.
+			if file.get_extension() in MODEL_EXTENSIONS and load(path) is PackedScene:
+				paths.append(path)
 	return paths
 
 

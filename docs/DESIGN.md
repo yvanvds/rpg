@@ -262,8 +262,7 @@ Claude CLI provider, with a spinner that keeps turning while a request runs.
 - **Bodies**: the village's `NpcSpawner` puts one `Npc`
   (`scenes/npc/npc.tscn`, a `CharacterBody3D`) at each NPC's spawn, with the
   KayKit model its sheet names, so each NPC looks different. The models'
-  weapons and shields are hidden: villagers go unarmed, which also tells
-  Marta from the player (both Knights). The NPC bodies are outside the map's
+  weapons and shields are hidden: villagers go unarmed. The NPC bodies are outside the map's
   areas, so they are not baked into the navigation mesh. **Planned** (#41):
   NPCs move onto the player's [base-body system](#player-character), each
   with the race, slider values, colours, hair and worn [gear](#gear) its
@@ -800,14 +799,32 @@ section of `world.json` (see [Save files](#save-files)).
 - NPCs may react differently to the player's race. This emerges from the runtime
   prompts; it is not scripted.
 
-Decided on 2026-12-12; **planned**, none of it is built yet. Today the player
-is the KayKit Knight (see [Art direction](#art-direction)).
+Decided on 2026-12-12. The base body is built and is the player's model
+(#35, a look test the owner judges); the sliders, races, creator, baked
+appearance and gear are still **planned**. The NPCs are still KayKit
+characters (see [Art direction](#art-direction)).
 
 - **One parametric base body** for every humanoid: an MPFB (MakeHuman's
   Blender add-on) human, whose core assets are CC0, in underwear, on **one
-  game rig** with one animation set. The look test that brings it into the
-  game with painterly materials is #35. The headless Blender and MPFB
-  toolchain that builds it is in place (#34; see [Tech choices](#tech-choices)).
+  game rig** with one animation set. Built (#35) by
+  [`tools/blender/build_base_body.py`](../tools/blender/build_base_body.py)
+  with the headless Blender and MPFB toolchain (#34; see
+  [Tech choices](#tech-choices)) into `assets/characters/base_body/`, and
+  used through `scenes/characters/base_body.tscn`:
+  - **Neutral**: MPFB's default macros (gender, age, weight, muscle and race
+    mix all in the middle), with height at 0.6, so it stands about 1.80 m.
+  - **Lightly stylised proportions**, as MPFB targets baked into the mesh: a
+    slightly larger head (the head-scale targets at 0.3–0.35) and hands
+    (hand-scale at 0.35), slightly larger eyes and feet, and a smaller,
+    simpler nose and mouth. The weights are in the script's `STYLE_TARGETS`.
+  - **Parts**: the body, low-poly eyes, eyebrows (eyebrow001) and eyelashes
+    (eyelashes01) from the CC0 MakeHuman system assets, and simple underwear
+    (a band top and shorts) cut from the body's own faces by the script, so
+    it carries the body's UVs and weights. No hair yet (it comes from the AI
+    asset pipeline). The look is in [Art direction](#art-direction).
+  - **Rig**: MPFB's game-engine rig (53 bones), exported at 1 unit = 1 m
+    facing +Z. The body's shape keys are baked for now; the sliders bring
+    them back (#36).
 - **Body and face sliders** are blend shapes on that body (#36). Face sliders
   never change the cranium. Head size is a bone scale, so a helmet only has to
   follow that one number.
@@ -821,7 +838,12 @@ is the KayKit Knight (see [Art direction](#art-direction)).
 - **Baked appearance**: outside the creator, the chosen appearance is baked
   into a fixed mesh, so a unique character costs no more to draw than a stock
   model (#36).
-- **Animation** for the new rig: see [Art direction](#art-direction).
+- **Animation** for the new rig: the Quaternius Universal Animation Library,
+  retargeted at import (see [Art direction](#art-direction)). The player
+  walks at 1.6 m/s, a brisk walk for the walk clip, and runs (sprints) at
+  6.5 m/s on the jog clip; each plays at the speed at which its feet keep
+  pace with the ground (`CharacterAnimations.GROUND_SPEEDS`), so they do not
+  slide.
 - **NPCs use the same system** (#41): the same body, sliders, races and gear
   (see [NPCs in the village](#npcs-in-the-village) and
   [World data](#world-data)).
@@ -915,10 +937,55 @@ cartoonish.
   The models' licences are checked in #42 before the first run.
 - **Characters** are built on one parametric base body; see
   [Player character](#player-character) and [Gear](#gear).
+- **Painterly character materials** (#35): the base body is painted by a
+  stylised texture plus a Godot shader, not by photo skin.
+  - **Texture**: `build_base_body.py` takes the mean of MPFB's young
+    light-skinned male and female skin textures, so it is neither, and runs a
+    Kuwahara filter over it twice (flat strokes of even colour that keep the
+    edges), takes the local contrast down to 75% (the shader does the
+    shading) and pulls the brightness into eight soft colour bands with a
+    little more saturation. The eyes get the same filter. The brows and
+    lashes keep only their alpha and get one dark colour from the material.
+    The knobs are the script's `KUWAHARA_RADIUS`, `CONTRAST`,
+    `COLOUR_BANDS`, `BAND_SOFTNESS` and `SATURATION`.
+  - **Painted occlusion**: the script casts rays from every body vertex and
+    stores the ambient occlusion in the vertex colour; the shader darkens the
+    albedo by it (`ao_strength`), so creases read as painted in.
+  - **Shader**: `scenes/characters/painterly.gdshader` (and
+    `painterly_cutout.gdshader` for the brows and lashes, sharing
+    `painterly.gdshaderinc`) replaces the lighting: direct light falls off in
+    a few soft bands (`bands`, `band_softness`), wraps a little past the
+    terminator (`wrap`), tints the terminator warm as if light scattered
+    under the skin (`scatter_color`, `scatter_strength`) and adds a soft rim
+    on the lit side (`rim_*`). Ambient light, shadows and fog come from the
+    [shared environment](#palette-and-lighting) as for everything else, so
+    it follows the day and night cycle.
+  - **Materials**: one `ShaderMaterial` per surface in
+    `assets/characters/base_body/` (`body_skin`, `underwear`, `eyes`,
+    `eyebrows`, `eyelashes`), which the `.glb`'s import settings put on its
+    surfaces. Tune the look there, in the editor, without rebuilding the
+    body; the underwear's colour is its `tint`.
+
+  The look test in the village, by day, walking, running, at night, a face
+  close-up and next to Marta (KayKit) for scale, rendered by
+  `tests/test_base_body_village.gd` under `xvfb-run`:
+
+  ![Base body look test](images/base_body_look_test.jpg)
 - **Animation**: no Mixamo; its files may not be redistributed (see
   [`CLAUDE.md`](../CLAUDE.md#asset-licensing)). CC0 sources come first: the
   Quaternius Universal Animation Library, and the KayKit clips retargeted to
-  the base body's rig. Options for later: video-guided animation with
+  the base body's rig. The base body uses the **Universal Animation Library**
+  (Standard, the in-place clips, CC0) in
+  `assets/quaternius_universal_animation_library/`, imported as an
+  animation library. Both it and the base body are retargeted at import
+  with a `BoneMap` onto Godot's `SkeletonProfileHumanoid`
+  (`assets/characters/bone_maps/`), with the silhouette fix on, so their
+  skeletons become `%GeneralSkeleton` with the profile's bone names and the
+  clips play on the body. Its clips loop by their `_Loop` name suffix. The
+  library has no gesture or "use item" clip, so `gesture` takes the talking
+  idle and `use_item` the interact reach; the second Universal Animation
+  Library has closer ones (a nod, eating and drinking) if they are wanted.
+  The KayKit clips are not used on the base body. Options for later: video-guided animation with
   Puppeteer and text-to-motion models (HY-Motion's licence may exclude the
   EU). Game code keeps naming animations through `CharacterAnimations`, never by clip name.
 
@@ -927,9 +994,10 @@ What is there now:
 - **Starter set**: KayKit Adventurers (characters), KayKit Medieval Hexagon
   (buildings, fences, props, trees, rocks) and Kenney Survival Kit (workbench,
   anvil, tools, grass), under `assets/<pack>/` and listed in
-  [`CREDITS.md`](../CREDITS.md). Player and NPCs share the KayKit rig: one
+  [`CREDITS.md`](../CREDITS.md). The NPCs share the KayKit rig: one
   skeleton with separate head, body, arm and leg meshes. They stand in until
-  the [base body](#player-character) replaces them. Game code names
+  the [base body](#player-character) replaces them (#41); the player already
+  uses it. Game code names
   animations through `CharacterAnimations` (`scripts/characters/`), never by
   clip name.
 - **Mossbrook props** (`assets/mossbrook_props/`, CC0): the steampunk accents
@@ -943,8 +1011,9 @@ What is there now:
 - **Mossbrook items** (`assets/mossbrook_items/`, CC0): the stock models of
   the base item types and the material shapes, and their icons, made by the
   same generator and by `tools/render_item_icons.gd` (see [Items](#items)).
-- **Scale**: 1 unit = 1 m. Characters are used as imported (about 2.3 m to the
-  top of the oversized head). Packs are brought to that scale in their
+- **Scale**: 1 unit = 1 m. Characters are used as imported: the KayKit NPCs
+  are about 2.3 m to the top of the oversized head, the player's base body
+  about 1.8 m. Packs are brought to that scale in their
   `.import` files (`nodes/root_scale`): KayKit Medieval Hexagon ×5, Kenney ×4,
   so scenes place models at scale 1.
 
@@ -1340,6 +1409,11 @@ The first milestone is a vertical slice.
     to a temporary directory and prints its counts (14,517 vertices,
     53 bones, 8 blend shapes, which are MPFB's macro targets). The `.glb`
     imports into Godot with a `Skeleton3D` and a skinned mesh.
+  - **Base body**: `tools/blender/run.sh tools/blender/build_base_body.py`
+    rebuilds `assets/characters/base_body/` (see
+    [Player character](#player-character)). A rerun writes the same bytes:
+    the script writes its PNGs itself, and its occlusion rays follow a fixed
+    pattern.
   - **MPFB assets and licences**: the base mesh, its targets (the slider
     shapes) and the built-in rigs with their weights, the game-engine rig
     included, ship inside the extension and are **CC0** (MakeHuman released
