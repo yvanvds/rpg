@@ -62,10 +62,11 @@ var _surfaces: Dictionary = {}
 const PROPS: Array[String] = ["gear_small", "gear_medium", "gear_large", "pipe_straight", "pipe_elbow",
 	"pipe_valve", "boiler", "bush_small", "bush_large", "bush_berries"]
 ## The item models in ITEMS_DIR: the base item types
-## (data/items/base_types.json; the hammer and the tool are Kenney Survival
-## Kit models) and the material shapes (data/items/materials.json). Each is
-## made by its _item_<name>().
-const ITEMS: Array[String] = ["blade", "spear", "gauntlet", "goggles", "amulet", "potion", "gadget",
+## (data/items/base_types.json; the weapons drawn as gear pieces and the
+## armour use their gear models, and the tool is a Kenney Survival Kit model)
+## and the material shapes (data/items/materials.json). Each is made by its
+## _item_<name>().
+const ITEMS: Array[String] = ["spear", "gauntlet", "goggles", "amulet", "potion", "gadget",
 	"trinket", "food",
 	"lump", "stone", "ingot", "cog", "pipe", "crystal", "branch", "mushroom", "moss", "herbs", "reeds",
 	"spool", "feather"]
@@ -237,20 +238,6 @@ func _bush_berries() -> void:
 
 # --- Item models --------------------------------------------------------------
 # Hand-sized, lying on the ground or standing as they would be set down.
-
-
-## A sword lying along x, 1 m long: a tinted blade, a brass guard, a leather
-## grip and a brass pommel.
-func _item_blade() -> void:
-	var y := 0.03
-	var flat := Transform3D(Basis(Vector3.RIGHT, -PI / 2.0), Vector3(0.47, y - 0.008, 0))
-	_prism(TINT, flat, PackedVector2Array([Vector2(-0.35, -0.035), Vector2(0.3, -0.035),
-			Vector2(0.4, 0.0), Vector2(0.3, 0.035), Vector2(-0.35, 0.035)]), PackedVector2Array(),
-			0.0, 0.016)
-	_cube(BRASS, Vector3(0.1, y, 0), Vector3(0.02, 0.03, 0.1))
-	var along_x := Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(0, y, 0))
-	_cylinder(LEATHER, along_x, 0.022, -0.12, 0.08, 8)
-	_cylinder(BRASS, along_x, 0.03, -0.16, -0.12, 8)
 
 
 ## A spear lying along x, 2 m long: a wooden shaft, a brass binding and a

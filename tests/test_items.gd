@@ -167,7 +167,7 @@ func test_every_item_model_faces_out_and_stands_on_the_ground() -> void:
 	for file in DirAccess.get_files_at(ITEMS_DIR):
 		if file.get_extension() == "glb":
 			names.append(file.get_basename())
-	assert_eq(names.size(), 22, "the item models generate_props.gd writes")
+	assert_eq(names.size(), 21, "the item models generate_props.gd writes")
 	for model_name in names:
 		var model: Node3D = load(ITEMS_DIR + model_name + ".glb").instantiate()
 		var inward := 0

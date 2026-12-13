@@ -81,7 +81,7 @@ func test_placement_flips_to_stay_on_screen_and_off_the_cursor() -> void:
 func test_floating_tooltip_stays_inside_the_viewport_near_an_edge() -> void:
 	var tip := _tooltip()
 	var screen := tip.get_viewport_rect()
-	var slot := BvSlot.create(preload("res://assets/mossbrook_items/icons/blade.png"))
+	var slot := BvSlot.create(preload("res://assets/gear/icons/sword.png"))
 	slot.position = Vector2(screen.end.x - 60, screen.end.y - 60)
 	add_child_autofree(slot)
 	tip.set_item("Spirit charm", "Amulet", ItemRarity.UNCOMMON, [["Warding", 3]], LONG_FLAVOR, "Tier 2")
@@ -95,7 +95,7 @@ func test_floating_tooltip_stays_inside_the_viewport_near_an_edge() -> void:
 
 func test_shows_after_a_delay_on_hover_and_at_once_on_focus() -> void:
 	var tip := _tooltip()
-	var slot := BvSlot.create(preload("res://assets/mossbrook_items/icons/blade.png"))
+	var slot := BvSlot.create(preload("res://assets/gear/icons/sword.png"))
 	slot.position = Vector2(100, 100)
 	add_child_autofree(slot)
 	var fills := []
