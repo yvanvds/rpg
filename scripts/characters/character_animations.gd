@@ -6,11 +6,23 @@ extends RefCounted
 ## Game code asks for a game name ("idle", "walk", ...) and never hard-codes a
 ## pack's clip name, so a different character pack only needs a new map here.
 ##
-## All characters are KayKit Adventurers (assets/kaykit_adventurers/). They
-## share one rig and one set of 76 clips; see CREDITS.md. The clips listed in
-## LOOPING are set to loop in each model's .glb.import file.
+## There are two rigs, each with its own map:
+##
+## - The NPCs are KayKit Adventurers (assets/kaykit_adventurers/), in
+##   CHARACTER_SCENES with the clips in CLIPS. They share one rig and one set
+##   of 76 clips; see CREDITS.md. The clips listed in LOOPING are set to loop
+##   in each model's .glb.import file.
+## - The player is the base body (BASE_BODY_SCENE, docs/DESIGN.md, "Player
+##   character"): the MPFB human from tools/blender/build_base_body.py, with
+##   the Quaternius Universal Animation Library's clips (BASE_BODY_CLIPS),
+##   retargeted at import onto Godot's SkeletonProfileHumanoid. Those clips
+##   loop by their "_Loop" name suffix, which the import strips.
+##
+## [method play] and [method clip_for] find the right map from the clips an
+## AnimationPlayer has ([method clips_for]), so callers never need to know
+## the rig.
 
-## Character model scenes. Player and NPCs all use these: one skeleton, with
+## KayKit character model scenes, used by the NPCs: one skeleton, with
 ## per-character head, body, arm and leg meshes.
 const CHARACTER_SCENES: Array[String] = [
 	"res://assets/kaykit_adventurers/Knight.glb",
@@ -33,6 +45,39 @@ const CLIPS := {
 	&"sit": &"Sit_Chair_Idle",
 }
 
+## The player's model: the base body, with an AnimationPlayer holding the
+## Quaternius Universal Animation Library.
+const BASE_BODY_SCENE := "res://scenes/characters/base_body.tscn"
+
+## Game animation name -> clip name in the Quaternius Universal Animation
+## Library, for the base body. The library has no gesture or use clip: both
+## take the nearest, "gesture" the talking idle (as KayKit's "talk" shares
+## its cheer) and "use_item" the interact reach.
+const BASE_BODY_CLIPS := {
+	&"idle": &"Idle",
+	&"walk": &"Walk",
+	&"run": &"Jog_Fwd",
+	&"interact": &"Interact",
+	&"gesture": &"Idle_Talking",
+	&"talk": &"Idle_Talking",
+	&"pick_up": &"PickUp_Table",
+	&"use_item": &"Interact",
+	&"sit": &"Sitting_Idle",
+}
+
+## The ground speed, in m/s, at which a moving clip's feet do not slide when
+## it plays at speed_scale 1, on the base body. From the library's
+## root-motion variant (Walk 1.3 m and Jog_Fwd 5.0 m per cycle), scaled by
+## the base body's hip height over the library mannequin's (0.955 / 0.917),
+## as the import's position-track normalisation scales them.
+const GROUND_SPEEDS := {
+	&"Walk": 1.015,
+	&"Jog_Fwd": 5.58,
+}
+
+## The clip maps, one per rig.
+const RIG_CLIPS: Array[Dictionary] = [CLIPS, BASE_BODY_CLIPS]
+
 ## Game animations every character must have.
 const REQUIRED: Array[StringName] = [&"idle", &"walk", &"run"]
 
@@ -40,16 +85,42 @@ const REQUIRED: Array[StringName] = [&"idle", &"walk", &"run"]
 const LOOPING: Array[StringName] = [&"idle", &"walk", &"run", &"sit"]
 
 
-## The clip name for a game animation name, or &"" if it is not mapped.
-static func clip(game_name: StringName) -> StringName:
-	return CLIPS.get(game_name, &"")
+## The clip name for a game animation name in [param clips] (a rig's map;
+## the KayKit one by default), or &"" if it is not mapped.
+static func clip(game_name: StringName, clips: Dictionary = CLIPS) -> StringName:
+	return clips.get(game_name, &"")
+
+
+## The clip map of the rig [param player] animates: the first map in
+## RIG_CLIPS whose REQUIRED clips the player all has, or {} if none fits.
+static func clips_for(player: AnimationPlayer) -> Dictionary:
+	for clips in RIG_CLIPS:
+		var fits := true
+		for game_name in REQUIRED:
+			fits = fits and player.has_animation(clip(game_name, clips))
+		if fits:
+			return clips
+	return {}
+
+
+## The clip name for a game animation name on [param player], in its rig's
+## map (see [method clips_for]), or &"" if it is not mapped or missing.
+static func clip_for(player: AnimationPlayer, game_name: StringName) -> StringName:
+	var clip_name := clip(game_name, clips_for(player))
+	return clip_name if clip_name != &"" and player.has_animation(clip_name) else &""
+
+
+## The ground speed, in m/s, at which [param clip_name] plays without the
+## feet sliding at speed_scale 1, or 0.0 when it is not known.
+static func ground_speed(clip_name: StringName) -> float:
+	return GROUND_SPEEDS.get(clip_name, 0.0)
 
 
 ## Plays a game animation on a character's AnimationPlayer. Returns false when
 ## the name is not mapped or the player has no such clip.
 static func play(player: AnimationPlayer, game_name: StringName, blend := -1.0) -> bool:
-	var clip_name := clip(game_name)
-	if clip_name == &"" or not player.has_animation(clip_name):
+	var clip_name := clip_for(player, game_name)
+	if clip_name == &"":
 		return false
 	player.play(clip_name, blend)
 	return true

@@ -262,9 +262,11 @@ Claude CLI provider, with a spinner that keeps turning while a request runs.
 - **Bodies**: the village's `NpcSpawner` puts one `Npc`
   (`scenes/npc/npc.tscn`, a `CharacterBody3D`) at each NPC's spawn, with the
   KayKit model its sheet names, so each NPC looks different. The models'
-  weapons and shields are hidden: villagers go unarmed, which also tells
-  Marta from the player (both Knights). The NPC bodies are outside the map's
-  areas, so they are not baked into the navigation mesh.
+  weapons and shields are hidden: villagers go unarmed. The NPC bodies are outside the map's
+  areas, so they are not baked into the navigation mesh. **Planned** (#41):
+  NPCs move onto the player's [base-body system](#player-character), each
+  with the race, slider values, colours, hair and worn [gear](#gear) its
+  sheet gives, baked like the player's.
 - **Schedules**: an NPC walks (2 m/s) along a navigation path to the place
   its schedule names for the time of day, then stands about there: it waits
   4–10 s, then wanders (1 m/s) to another spot within 2 m of the marker.
@@ -788,13 +790,196 @@ section of `world.json` (see [Save files](#save-files)).
 ## Player character
 
 - A **blank slate**, created by the player.
-- **Multiple races** from a high-fantasy set. A clockwork/automaton race is being
-  considered as the steampunk entry point (see
-  [Open questions](#open-questions)).
-- Asset approach: **one shared humanoid skeleton and animation set**. Races are
-  made from body proportions plus swappable heads, ears and colours.
+- **Races**: the first playable races are **human, elf and dwarf**. Human is
+  the base body as it is; an elf is taller and slimmer, with pointed ears; a
+  dwarf is short and broad, with short legs, and is the stress test for
+  everything that has to fit any body. Further races, among them a gnome and a
+  clockwork/automaton race as the steampunk entry point, are an
+  [open question](#open-questions).
 - NPCs may react differently to the player's race. This emerges from the runtime
   prompts; it is not scripted.
+
+Decided on 2026-12-12. The base body is built and is the player's model
+(#35, a look test the owner judges), its body and face sliders and the
+baked appearance are built (#36), and so are the races (#37) and the eye
+colour (#46); the creator
+and gear are still **planned**. The player is still the plain base body, and the NPCs are still
+KayKit characters (see [Art direction](#art-direction)).
+
+- **One parametric base body** for every humanoid: an MPFB (MakeHuman's
+  Blender add-on) human, whose core assets are CC0, in underwear, on **one
+  game rig** with one animation set. Built (#35) by
+  [`tools/blender/build_base_body.py`](../tools/blender/build_base_body.py)
+  with the headless Blender and MPFB toolchain (#34; see
+  [Tech choices](#tech-choices)) into `assets/characters/base_body/`, and
+  used through `scenes/characters/base_body.tscn`:
+  - **Neutral**: MPFB's default macros (gender, age, weight, muscle and race
+    mix all in the middle), with height at 0.6, so it stands about 1.80 m.
+  - **Lightly stylised proportions**, as MPFB targets baked into the mesh: a
+    slightly larger head (the head-scale targets at 0.3–0.35) and hands
+    (hand-scale at 0.35), slightly larger eyes and feet, and a smaller,
+    simpler nose and mouth. The weights are in the script's `STYLE_TARGETS`.
+  - **Parts**: the body, low-poly eyes, eyebrows (eyebrow001) and eyelashes
+    (eyelashes01) from the CC0 MakeHuman system assets, and simple underwear
+    (a band top and shorts) cut from the body's own faces by the script, so
+    it carries the body's UVs and weights. No hair yet (it comes from the AI
+    asset pipeline). The look is in [Art direction](#art-direction).
+  - **Rig**: MPFB's game-engine rig (53 bones), exported at 1 unit = 1 m
+    facing +Z. Every part (body, underwear, eyes, eyebrows, eyelashes)
+    carries the slider blend shapes below.
+- **Body and face sliders** are blend shapes on that body (#36), defined as
+  data in [`data/characters/sliders.json`](../data/characters/sliders.json)
+  (id, group, label, the blend shapes or bone it drives, min, max and
+  default), which `CharacterSliders` loads and validates (`WorldData`
+  reports its problems at startup):
+  - **Body** (15, plus head size): height, weight, muscle, feminine to
+    masculine, chest, shoulder width, waist, hips, torso length, leg length,
+    arm length, hand size, foot size, neck thickness and neck length.
+  - **Face** (30), in sub-groups: brows (height, angle, ridge), eyes (size,
+    spacing, height, tilt), nose (length, width, bridge, tip angle, nostrils,
+    depth), cheeks (cheekbones, fullness), jaw (width, angle), chin (length,
+    width, cleft, projection), mouth (width, height, corners, upper lip,
+    lower lip) and ears (size, angle, rotation, lobes). There is no eye-depth
+    slider: no MPFB target moves the eyeball, and pushing the lids alone
+    would push them through it.
+  - **Two-sided**: every shape slider runs from −1 to 1 and has two blend
+    shapes, `<id>_neg` and `<id>_pos`, the shapes at its two ends (MakeHuman's
+    "decr" and "incr" targets, which are not mirror images of each other); a
+    negative value drives the first, a positive value the second. Each end
+    is MPFB macro values (height, weight, muscle and gender run to MPFB's 0
+    and 1) or MPFB targets with weights, listed in the build script's
+    `BODY_SLIDERS` and `FACE_SLIDERS`. The exceptions are the race extras
+    (below): one-shape sliders, 0..1, whose one blend shape is named after
+    the slider.
+  - **The joints move with the shapes**: the build script refits the rig to
+    each shape and writes how far it moves each joint to
+    `assets/characters/base_body/blend_shapes.json`. `CharacterAppearance`
+    moves the skeleton's rests (and redoes the bind poses) to match, so
+    knees and elbows bend where the shaped body has them, and scales the
+    skeleton's motion scale with the hips' height. Every shape keeps the
+    soles where they were, so any body stands and walks on the ground.
+  - **Face sliders never change the cranium**: a face shape that moves the
+    top of the head (within 3.5 cm of the crown) or the back of it (more
+    than 5 cm behind the head joint) by more than 2 mm fails the build. So
+    "face fullness" (MPFB's head-fat, which moves the back of the head) is
+    left out, and the ear-size targets run at 0.7. **Head size is a bone
+    scale** (the `Head` bone, 0.85–1.2), so a helmet only has to follow that
+    one number.
+  - **No guard rails**: any value within a slider's range is allowed, and
+    nothing nudges it towards a "nice" one.
+- **`CharacterAppearance`**
+  ([`scripts/characters/character_appearance.gd`](../scripts/characters/character_appearance.gd))
+  holds one character's look: a race, the slider values (checked against
+  the race's ranges), a skin colour (a multiplier on the skin texture, set per instance
+  through the painterly shader's `instance_tint`), an eye colour (set per
+  instance on the eyes, through the eye shader's `eye_color`, which colours
+  only the irises: #46) and a hair id (a placeholder until #43). Both
+  colours are per-instance shader parameters, so they cost no material of
+  their own and survive `bake`.
+  `to_dict`/`from_dict` refuse an unknown race or slider, an out-of-range
+  value or a malformed colour with a reason, as the game data does.
+  `apply(model)` shapes a base-body instance live; `bake(model)` bakes it.
+  The debug scene `scenes/debug/character_sliders.tscn` has the model,
+  plain generated sliders, a race picker (which shows only the race's
+  sliders, within its ranges), Random and Reset (to the race's preset), and
+  a walk toggle; it is a test bench, not the creator.
+- **Races are a preset, slider ranges and race extras** on the same body
+  (#37), not models of their own: every race shares the one mesh, the one
+  rig, the one set of animations and the one set of gear.
+  [`data/characters/races.json`](../data/characters/races.json) gives each
+  race an id, a name, a `preset` (slider values; a slider left out is at its
+  default), `ranges` (`[min, max]` per slider, where the race's range is
+  narrower than the slider's own) and `extras` (its race-only sliders).
+  `CharacterRaces` loads and validates it against the sliders, and
+  `WorldData` reports its problems at startup: every range must lie within
+  the slider's own, every preset value within the race's range, and no race
+  may set another race's extra.
+  - **Human**: the base body as it is: an empty preset and the full ranges.
+  - **Elf**: taller (about 1.96 m) and slimmer, with higher cheekbones and
+    a narrower jaw, chin and nose; its ranges cut off the heavy end of
+    weight, muscle, shoulders, neck, brow ridge, nose width, cheeks, jaw
+    and chin width, and the short end of height and chin length, so an elf
+    face runs longer and finer. Its extras are the **elf ears**: length,
+    point and tip angle (`elf_ear_length`, `elf_ear_point`,
+    `elf_ear_angle`).
+  - **Dwarf**: short (the preset stands about 1.37 m; the height slider
+    stops at −0.5 and leg length at 0, so the tallest dwarf is about
+    1.52 m), broad-shouldered, heavy, with short legs and arms, big hands, a
+    thick, short neck and a larger head. Its extras are a **dwarven build**
+    (`dwarf_build`, 0.3–1 for a dwarf: a broad, deep trunk, thick arms and
+    legs, broader hands and feet, a thicker neck and shorter legs, beyond
+    the shared sliders) and a **heavy brow** (`dwarf_brow`).
+  - **The extras' shapes** are built by `build_base_body.py` (`RACE_SHAPES`):
+    the dwarven build from MPFB targets; the elf ears and the heavy brow are
+    sculpted by the script, because MPFB's pointed-ear targets move the tip
+    by 2 cm at most, its brow target makes a sharp shelf when pushed further
+    and its forehead targets move the cranium. The ear sculpts move only
+    the upper ear, fading out where it joins the head; the brow sculpt
+    pushes the face around the eyebrows forward and down, fading with the
+    distance from them. All of them keep to the cranium rule.
+  - **Changing race** (`CharacterAppearance.set_race`) keeps as much of the
+    look as the new race allows: each slider moves to the nearest value in
+    the new race's range, and the race-only sliders the new race does not
+    have go back to their defaults. `CharacterAppearance.preset(race)`
+    starts from a race's preset; the creator (#38) decides when to offer it.
+    Within a race's range there are still no guard rails.
+  - **The same clips for every race**, at the same movement speed. Matching
+    the walk and run playback speed to a body's stride, so a dwarf's feet do
+    not slide, is #47.
+
+![The human, elf and dwarf presets side by side, and their faces](images/races.jpg)
+![The dwarf preset walking (top) and running (bottom)](images/races_dwarf_moving.jpg)
+
+- **A deep character creator** on New game (#38), with fine face sculpting.
+  It has **no guard rails** against ugly results: making a good-looking
+  character is part of the challenge. The look stays stylised through the
+  materials, textures and base mesh, not by limiting the sliders.
+- **Baked appearance**: outside the creator, the chosen appearance is baked
+  into a fixed mesh, so a unique character costs no more to draw than a stock
+  model (#36). `CharacterAppearance.bake(model)` replaces each part's mesh
+  with a copy that has the shapes baked in and no blend shapes, keeping its
+  skinning, materials and levels of detail (the shapes leave the topology
+  alone, so the base body's simplified index lists still fit); the moved
+  joints and the head scale stay on the skeleton. A baked model animates as
+  before but cannot be re-shaped. Baking takes 60–100 ms per character, at
+  load time. Measured (#36, 1280×720 on the dev machine's laptop GPU): 10
+  walking base bodies take about 0.19 ms of GPU time a frame, 10 baked
+  random characters about 0.23 ms, and 10 live blend-shaped ones about
+  2.2 ms.
+- **Animation** for the new rig: the Quaternius Universal Animation Library,
+  retargeted at import (see [Art direction](#art-direction)). The player
+  walks at 1.6 m/s, a brisk walk for the walk clip, and runs (sprints) at
+  6.5 m/s on the jog clip; each plays at the speed at which its feet keep
+  pace with the ground (`CharacterAnimations.GROUND_SPEEDS`), so they do not
+  slide. A body with other legs has another stride; scaling the playback
+  speed to it is #47.
+- **NPCs use the same system** (#41): the same body, sliders, races and gear
+  (see [NPCs in the village](#npcs-in-the-village) and
+  [World data](#world-data)).
+
+![Eight appearances from the sliders debug scene: five random, all sliders at −1, all at +1, and a stocky one](images/character_sliders.jpg)
+![Walk frames of a random appearance: the knees bend where its long legs have them](images/character_sliders_walk.jpg)
+![One face with brown and with blue eyes: the eye colour changes the irises only](images/eye_colors.jpg)
+
+### Gear
+
+Decided on 2026-12-12; **planned** in #39 (fitting) and #40 (equipment
+slots). Today no item shows on the character.
+
+- Crafted gear **shows on the character**. The first slots are **chest, head
+  and weapon**.
+- A gear piece is its base type's mesh plus **2–3 tint channels** (primary,
+  secondary, trim), like dyes. This extends the single `tint` that
+  [items](#items) carry today.
+- Every soft gear piece carries the body sliders' shape keys, made in Blender
+  with Surface Deform, so it fits any body the creator can make. The body and
+  its gear are driven by the same slider weights.
+- Gear **hides the body zones it covers**. A head piece declares whether it
+  hides the hair, the ears or the face.
+- Chest pieces stop at the hip for now: no long coats or robes.
+- Weapons are rigid and attach to the hand bone at a normalised grip point.
+- Whether an NPC can `give_item` gear it is wearing, and whether gear given to
+  an NPC is worn, is an [open question](#open-questions).
 
 ## Camera and controls
 
@@ -826,43 +1011,134 @@ section of `world.json` (see [Save files](#save-files)).
 
 ## Art direction
 
-- 3D at **modest fidelity**: "games from ~10 years ago are good enough". It must
-  stay **light on the GPU** (frame cap, simple shading).
-- **Flat-shaded, stylised low-poly.** This style was chosen because it lets
-  mixed free asset packs blend together. Unify them with a shared palette,
-  shared lighting, and optionally a toon/outline shader.
-- Assets: **free packs from the internet, CC0 preferred** (e.g. Quaternius,
-  KayKit, Kenney, Poly Haven). Mixing packs is expected. Licensing rules are in
-  [`CLAUDE.md`](../CLAUDE.md#asset-licensing); attribution goes in
-  [`CREDITS.md`](../CREDITS.md).
-- **Blender**, scripted and run headless via Python, may be used to recolour
-  assets, kitbash (e.g. add steampunk parts to fantasy buildings), or model
-  simple props.
+Changed on 2026-12-12 from the flat-shaded low-poly look of the free packs,
+which could not fill a whole world in one consistent style and read as too
+cartoonish.
+
+- **Painterly stylised realism.** Textures that look hand-painted, stylised
+  proportions, a strong palette and atmosphere. The quality bar is a
+  well-made MMO of around 2012, but the style is described in our own words
+  and copied from no one: no game's or artist's name ever goes into an asset
+  prompt.
+- **Target hardware: a laptop with a dedicated GPU.** Fidelity goes up from
+  the starter set, and the cost is managed with LODs, visibility ranges and
+  baked lighting and textures.
+- **Migrate one asset at a time.** The KayKit and Kenney assets described
+  below stay until something replaces them, so a mixed look is expected for
+  a while. There is no big-bang switch.
+- Licensing rules are in [`CLAUDE.md`](../CLAUDE.md#asset-licensing);
+  attribution goes in [`CREDITS.md`](../CREDITS.md).
+- **Free assets** (CC0 preferred, e.g. Quaternius, Poly Haven) only for
+  generic things such as rocks, trees and furniture, and only when they fit
+  the painterly look.
+- **Custom assets** are either modelled by scripts or made by the **AI asset
+  pipeline**. Scripted models come from headless Blender, driven by Python
+  (see [Tech choices](#tech-choices)), or from Godot
+  ([`tools/generate_props.gd`](../tools/generate_props.gd)). The AI asset
+  pipeline (**planned**, #42) runs:
+  1. Claude writes prompt batches: one fixed style block, neutral flat
+     lighting, a plain background and fixed framing (characters in an A-pose,
+     weapons lying flat in side view).
+  2. Text-to-image (Z-Image Turbo) runs on a rented GPU (vast.ai), in one
+     batched session.
+  3. The owner deletes the bad images.
+  4. Image-to-3D (Pixal3D) turns the rest into models.
+  5. Creatures are rigged (UniRig or Puppeteer).
+  6. Headless Blender cleans up: decimate, LODs, re-baked textures, and
+     normalised scale, orientation and origin.
+
+  The models' licences are checked in #42 before the first run.
+- **Characters** are built on one parametric base body; see
+  [Player character](#player-character) and [Gear](#gear).
+- **Painterly character materials** (#35): the base body is painted by a
+  stylised texture plus a Godot shader, not by photo skin.
+  - **Texture**: `build_base_body.py` takes the mean of MPFB's young
+    light-skinned male and female skin textures, so it is neither, and runs a
+    Kuwahara filter over it twice (flat strokes of even colour that keep the
+    edges), takes the local contrast down to 75% (the shader does the
+    shading) and pulls the brightness into eight soft colour bands with a
+    little more saturation. The eyes get the same filter; then their irises
+    are made grey (their light and dark kept, their mean brightness at 0.8)
+    and an **iris mask** (`eyes_iris_mask.png`) marks them: the irises are
+    the saturated part of MakeHuman's eye texture (`IRIS_SATURATION`,
+    `IRIS_MASK_RADIUS`, `IRIS_BRIGHTNESS`). The brows and
+    lashes keep only their alpha and get one dark colour from the material.
+    The knobs are the script's `KUWAHARA_RADIUS`, `CONTRAST`,
+    `COLOUR_BANDS`, `BAND_SOFTNESS` and `SATURATION`.
+  - **Painted occlusion**: the script casts rays from every body vertex and
+    stores the ambient occlusion in the vertex colour; the shader darkens the
+    albedo by it (`ao_strength`), so creases read as painted in.
+  - **Shader**: `scenes/characters/painterly.gdshader` (and
+    `painterly_cutout.gdshader` for the brows and lashes and
+    `painterly_eye.gdshader` for the eyes, all sharing
+    `painterly.gdshaderinc`) replaces the lighting: direct light falls off in
+    a few soft bands (`bands`, `band_softness`), wraps a little past the
+    terminator (`wrap`), tints the terminator warm as if light scattered
+    under the skin (`scatter_color`, `scatter_strength`) and adds a soft rim
+    on the lit side (`rim_*`). Ambient light, shadows and fog come from the
+    [shared environment](#palette-and-lighting) as for everything else, so
+    it follows the day and night cycle.
+  - **Materials**: one `ShaderMaterial` per surface in
+    `assets/characters/base_body/` (`body_skin`, `underwear`, `eyes`,
+    `eyebrows`, `eyelashes`), which the `.glb`'s import settings put on its
+    surfaces. Tune the look there, in the editor, without rebuilding the
+    body; the underwear's colour is its `tint`.
+
+  The look test in the village, by day, walking, running, at night, a face
+  close-up and next to Marta (KayKit) for scale, rendered by
+  `tests/test_base_body_village.gd` under `xvfb-run`:
+
+  ![Base body look test](images/base_body_look_test.jpg)
+- **Animation**: no Mixamo; its files may not be redistributed (see
+  [`CLAUDE.md`](../CLAUDE.md#asset-licensing)). CC0 sources come first: the
+  Quaternius Universal Animation Library, and the KayKit clips retargeted to
+  the base body's rig. The base body uses the **Universal Animation Library**
+  (Standard, the in-place clips, CC0) in
+  `assets/quaternius_universal_animation_library/`, imported as an
+  animation library. Both it and the base body are retargeted at import
+  with a `BoneMap` onto Godot's `SkeletonProfileHumanoid`
+  (`assets/characters/bone_maps/`), with the silhouette fix on, so their
+  skeletons become `%GeneralSkeleton` with the profile's bone names and the
+  clips play on the body. Its clips loop by their `_Loop` name suffix. The
+  library has no gesture or "use item" clip, so `gesture` takes the talking
+  idle and `use_item` the interact reach; the second Universal Animation
+  Library has closer ones (a nod, eating and drinking) if they are wanted.
+  The KayKit clips are not used on the base body. Options for later: video-guided animation with
+  Puppeteer and text-to-motion models (HY-Motion's licence may exclude the
+  EU). Game code keeps naming animations through `CharacterAnimations`, never by clip name.
+
+What is there now:
+
 - **Starter set**: KayKit Adventurers (characters), KayKit Medieval Hexagon
   (buildings, fences, props, trees, rocks) and Kenney Survival Kit (workbench,
   anvil, tools, grass), under `assets/<pack>/` and listed in
-  [`CREDITS.md`](../CREDITS.md). Player and NPCs share the KayKit rig: one
-  skeleton with separate head, body, arm and leg meshes, which leaves room for
-  races as proportions plus swappable heads. Game code names animations
-  through `CharacterAnimations` (`scripts/characters/`), never by clip name.
+  [`CREDITS.md`](../CREDITS.md). The NPCs share the KayKit rig: one
+  skeleton with separate head, body, arm and leg meshes. They stand in until
+  the [base body](#player-character) replaces them (#41); the player already
+  uses it. Game code names
+  animations through `CharacterAnimations` (`scripts/characters/`), never by
+  clip name.
 - **Mossbrook props** (`assets/mossbrook_props/`, CC0): the steampunk accents
   (gears in three sizes, straight pipe, elbow, valve, boiler) and three
   bushes. None of the free packs had brass gears or pipes, and their bushes
-  were textured leaf cards rather than flat low-poly, so these are modelled in
-  code by [`tools/generate_props.gd`](../tools/generate_props.gd), which writes
-  the `.glb` files. Change a model there and rerun it rather than editing the
+  were textured leaf cards that did not match the flat-shaded starter set, so
+  these are modelled in code by
+  [`tools/generate_props.gd`](../tools/generate_props.gd), which writes the
+  `.glb` files. Change a model there and rerun it rather than editing the
   `.glb`. They are built at 1 unit = 1 m, so they import at scale 1.
 - **Mossbrook items** (`assets/mossbrook_items/`, CC0): the stock models of
   the base item types and the material shapes, and their icons, made by the
   same generator and by `tools/render_item_icons.gd` (see [Items](#items)).
-- **Scale**: 1 unit = 1 m. Characters are used as imported (about 2.3 m to the
-  top of the oversized head). Packs are brought to that scale in their
+- **Scale**: 1 unit = 1 m. Characters are used as imported: the KayKit NPCs
+  are about 2.3 m to the top of the oversized head, the player's base body
+  about 1.8 m. Packs are brought to that scale in their
   `.import` files (`nodes/root_scale`): KayKit Medieval Hexagon ×5, Kenney ×4,
   so scenes place models at scale 1.
 
 ### Palette and lighting
 
-The shared look lives in
+This is the look of the village as it is now, with the starter set. The
+shared look lives in
 [`scenes/env/world_environment.tscn`](../scenes/env/world_environment.tscn);
 every outdoor scene instances it rather than setting up its own light.
 
@@ -901,7 +1177,8 @@ wood, wells and vellum, lit from above, set in Cinzel and EB Garamond. Its
 README holds the principles, colours, type, spacing, shapes, states and
 motion; its components are written for HTML and CSS and are the reference
 for how each screen should look. The owner chose this "realistic high
-fantasy" look for the UI even though the 3D world is stylised low-poly.
+fantasy" look for the UI, which the 3D world's move to
+[painterly stylised realism](#art-direction) now brings closer.
 
 - **Tokens are the source of truth.** `design_system/tokens.json` is mapped
   into Godot by [`tools/build_ui_theme.gd`](../tools/build_ui_theme.gd)
@@ -1114,8 +1391,9 @@ as one line naming the file.
 - `data/places/<village id>.json`: a village (`id`, `name`, `description`) and
   its named `places`, each with a stable `id`, `name` and `description`. Place
   ids are what `walk_to` targets and what the map places markers for.
-- `data/npcs/<id>.json`: `id`, `name`, `race` (a plain string: the race list is
-  an [open question](#open-questions)), `age`, `role`, `faction` (an id, or
+- `data/npcs/<id>.json`: `id`, `name`, `race` (a plain string; the playable
+  races are human, elf and dwarf, and the rest of the race list is an
+  [open question](#open-questions)), `age`, `role`, `faction` (an id, or
   `""` for none), `appearance`, `personality`, `speech_style`, `backstory`,
   `secrets`, `goals` and `knows` (lists of strings), `relationships`
   (`{"npcs": {id: attitude}, "factions": {id: attitude}}`), `schedule` (a place
@@ -1123,6 +1401,10 @@ as one line naming the file.
   (`[{"item_id", "count"}]`, each id a material or an item from `items/`),
   and optionally `model` (a KayKit Adventurers stand-in body: `Knight`,
   `Mage`, `Rogue` or `Barbarian`) and `quest_giver` with a `quest_seed` idea.
+  **Planned** (#41): next to `appearance`, the sheet gets the NPC's look on
+  the [base body](#player-character): a race the body system knows, slider
+  values, colours, hair and worn gear. The authoring AI writes both together,
+  so the model and the text never contradict each other.
 - `data/items/base_types.json`, `materials.json` and `items.json`: the base
   item types, the materials and the ready-made items (see [Items](#items)).
 
@@ -1221,8 +1503,56 @@ The first milestone is a vertical slice.
   whose sandbox would block the game from spawning the host's `claude` CLI.
   CI pins the same version in `.github/workflows/ci.yml` (`GODOT_VERSION`).
 - **GDScript**. Not C#, which would need the .NET build of Godot.
-- **Renderer**: Forward+, with V-Sync on and the frame rate capped at 60 to stay
-  light on the GPU.
+- **Renderer**: Forward+, with V-Sync on and the frame rate capped at 60. The
+  target hardware is a laptop with a dedicated GPU (see
+  [Art direction](#art-direction)).
+- **Blender**, run headless from scripts, is a build-time tool for making
+  and cleaning up assets, with MPFB for the base body. The game never needs
+  it at run time, and CI never runs it: it is not a gate.
+  - **Versions**: Blender **4.2 LTS or newer** (the dev machine has 5.2.4
+    LTS) with the **MPFB 2.0.18** extension (build 20261010), installed from
+    extensions.blender.org into the user's Blender:
+    `blender --online-mode --command extension install --sync --enable mpfb`.
+  - **Convention**: scripts live in `tools/blender/*.py` and run through
+    [`tools/blender/run.sh`](../tools/blender/run.sh)
+    (`tools/blender/run.sh <script.py> [args…]`), which finds `blender`
+    (or `$BLENDER`), checks the minimum version and runs the script with
+    `--background --python`. It loads the user's
+    preferences, not `--factory-startup`, so MPFB is enabled. Scripts take
+    their settings from code or data files, never from a hand-edited
+    `.blend`, so a rerun gives the same result. Generated assets are
+    committed, as with `tools/generate_props.gd`.
+  - **Smoke test**: `tools/blender/run.sh tools/blender/smoke_mpfb.py`
+    builds a default MPFB human with the game-engine rig, exports a `.glb`
+    to a temporary directory and prints its counts (14,517 vertices,
+    53 bones, 8 blend shapes, which are MPFB's macro targets). The `.glb`
+    imports into Godot with a `Skeleton3D` and a skinned mesh.
+  - **Base body**: `tools/blender/run.sh tools/blender/build_base_body.py`
+    rebuilds `assets/characters/base_body/` (see
+    [Player character](#player-character)), with the slider blend shapes
+    and their joint manifest (`blend_shapes.json`). It takes about 25 s; the
+    `.glb` is about 12 MB, as 95 blend shapes with normals (the local face
+    shapes are stored sparse). A rerun writes the same bytes: the script
+    writes its PNGs and manifest itself, and its occlusion rays follow a
+    fixed pattern. It fails when a face shape moves the cranium;
+    `--check-face-target NAME` adds an MPFB target as an extra face shape,
+    to see that check fail.
+  - **MPFB assets and licences**: the base mesh, its targets (the slider
+    shapes) and the built-in rigs with their weights, the game-engine rig
+    included, ship inside the extension and are **CC0** (MakeHuman released
+    them as CC0 in 2020). So a rigged base body needs **no asset pack**. The
+    eyes, eyebrows, eyelashes, teeth, tongue and skins a presentable body
+    needs come from the **MakeHuman system assets** pack
+    (`makehuman_system_assets_cc0.zip`), whose 94 assets are all **CC0**; it
+    is installed on the dev machine (MPFB's "Load pack", into the
+    extension's user data). The optional packs are mixed: Skins 01–03,
+    Eyebrows 01, Eyelashes 01 and Underwear 01 and 04 are CC0, but others
+    are **CC-BY** (among them Bodyparts 02, 03 and 06, and Underwear 02 and
+    03), and using an asset from one needs a [`CREDITS.md`](../CREDITS.md)
+    row. The asset packs page
+    (<https://static.makehumancommunity.org/assets/assetpacks.html>) lists
+    each pack's licence. MPFB's own code is GPL-3.0-or-later; it is a tool and is not
+    shipped with the game.
 - **Tests**: [GUT](https://github.com/bitwes/Gut) 9.7.1 (MIT), vendored in
   `addons/gut/`.
 
@@ -1235,5 +1565,9 @@ settled, move the decision into the relevant section above.
   during play versus pre-generated at build time. The current lean is "a lot at
   build time".
 - **Combat design**: combat exists but is rare. Nothing is designed yet.
-- **Race list**: the exact set of playable races (including whether there is a
-  clockwork/automaton race).
+- **Race list**: the first races are decided (human, elf and dwarf; see
+  [Player character](#player-character)). Still open: which races come next,
+  including a **gnome** (Fizzwick, in `data/npcs/fizzwick.json`, is one) and
+  the clockwork/automaton race.
+- **Gear and NPCs**: can an NPC `give_item` gear it is wearing, and is a gear
+  item given to an NPC worn? (See [Gear](#gear).)

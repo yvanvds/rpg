@@ -24,8 +24,8 @@ extends CharacterBody3D
 signal interactable_changed(interactable: Interactable)
 
 @export_group("Movement")
-## Walking speed, in m/s.
-@export var walk_speed := 3.0
+## Walking speed, in m/s: a brisk walk for the base body's walk clip.
+@export var walk_speed := 1.6
 ## Speed while sprint is held, in m/s.
 @export var sprint_speed := 6.5
 ## How fast the player reaches the target speed on the ground, in m/s².
@@ -55,7 +55,7 @@ signal interactable_changed(interactable: Interactable)
 @export var capture_mouse := true
 ## Hide the model when a wall pulls the camera closer than this, in metres,
 ## so the camera does not show the inside of the character's head.
-@export var hide_model_within := 0.8
+@export var hide_model_within := 0.6
 
 @export_group("Interaction")
 ## How far away, horizontally, an interactable can be offered, in metres.
@@ -314,14 +314,23 @@ func _update_animation() -> void:
 	_play(animation)
 	if _animation_player == null:
 		return
-	# Match the feet to the ground speed, roughly.
-	match animation:
-		&"walk":
-			_animation_player.speed_scale = clampf(speed / walk_speed, 0.6, 1.4)
-		&"run":
-			_animation_player.speed_scale = clampf(speed / sprint_speed, 0.7, 1.3)
-		_:
-			_animation_player.speed_scale = 1.0
+	_animation_player.speed_scale = animation_speed_scale(animation, speed)
+
+
+## The playback speed for [param animation] at a ground speed of
+## [param speed] m/s: for walk and run, the speed at which the clip's feet
+## keep pace with the ground (CharacterAnimations.ground_speed), so they do
+## not slide; 1.0 for anything else.
+func animation_speed_scale(animation: StringName, speed: float) -> float:
+	if animation != &"walk" and animation != &"run":
+		return 1.0
+	var natural := 0.0
+	if _animation_player != null:
+		natural = CharacterAnimations.ground_speed(CharacterAnimations.clip_for(_animation_player, animation))
+	if natural <= 0.0:
+		# A clip with no measured speed: assume it was made for this speed.
+		natural = walk_speed if animation == &"walk" else sprint_speed
+	return clampf(speed / natural, 0.25, 2.0)
 
 
 func _play(animation: StringName) -> void:

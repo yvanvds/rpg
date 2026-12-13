@@ -1,0 +1,89 @@
+{
+	"races": [
+		{
+			"id": "human",
+			"name": "Human",
+			"preset": {},
+			"ranges": {},
+			"extras": []
+		},
+		{
+			"id": "elf",
+			"name": "Elf",
+			"preset": {
+				"height": 0.15,
+				"weight": -0.35,
+				"muscle": -0.2,
+				"shoulders": -0.2,
+				"waist": -0.2,
+				"leg_length": 0.3,
+				"neck_length": 0.3,
+				"neck_thickness": -0.3,
+				"brow_angle": 0.3,
+				"eye_tilt": 0.3,
+				"nose_width": -0.3,
+				"nose_length": 0.15,
+				"cheekbones": 0.5,
+				"cheek_fullness": -0.4,
+				"jaw_width": -0.4,
+				"chin_length": 0.3,
+				"chin_width": -0.3,
+				"elf_ear_length": 0.7,
+				"elf_ear_point": 0.8,
+				"elf_ear_angle": 0.5
+			},
+			"ranges": {
+				"height": [-0.4, 1],
+				"weight": [-1, 0.4],
+				"muscle": [-1, 0.6],
+				"shoulders": [-1, 0.5],
+				"neck_thickness": [-1, 0.4],
+				"brow_ridge": [-1, 0.4],
+				"nose_width": [-1, 0.5],
+				"cheek_fullness": [-1, 0.4],
+				"jaw_width": [-1, 0.4],
+				"chin_length": [-0.4, 1],
+				"chin_width": [-1, 0.4]
+			},
+			"extras": ["elf_ear_length", "elf_ear_point", "elf_ear_angle"]
+		},
+		{
+			"id": "dwarf",
+			"name": "Dwarf",
+			"preset": {
+				"height": -0.6,
+				"weight": 0.3,
+				"muscle": 0.4,
+				"chest": 0.3,
+				"shoulders": 0.6,
+				"waist": 0.3,
+				"leg_length": -0.5,
+				"arm_length": -0.4,
+				"hand_size": 0.5,
+				"foot_size": 0.3,
+				"neck_thickness": 0.5,
+				"neck_length": -0.6,
+				"head_size": 1.1,
+				"dwarf_build": 1,
+				"brow_ridge": 0.2,
+				"dwarf_brow": 0.6,
+				"nose_width": 0.4,
+				"nose_length": 0.2,
+				"cheek_fullness": 0.3,
+				"jaw_width": 0.5
+			},
+			"ranges": {
+				"height": [-1, -0.5],
+				"weight": [-0.4, 1],
+				"muscle": [-0.4, 1],
+				"shoulders": [-0.2, 1],
+				"leg_length": [-1, 0],
+				"arm_length": [-1, 0.3],
+				"neck_length": [-1, 0.2],
+				"head_size": [0.95, 1.2],
+				"dwarf_build": [0.3, 1]
+			},
+			"extras": ["dwarf_build", "dwarf_brow"]
+		}
+	]
+}

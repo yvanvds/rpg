@@ -60,7 +60,7 @@ func test_forward_input_moves_forward_and_walks() -> void:
 	Input.action_press(&"move_forward")
 	await wait_physics_frames(60)
 	var moved := _player.global_position - start
-	assert_lt(moved.z, -2.0, "moved forward (-Z) about walk speed for a second")
+	assert_lt(moved.z, -_player.walk_speed * 0.85, "moved forward (-Z) about walk speed for a second")
 	assert_almost_eq(moved.x, 0.0, 0.05, "did not drift sideways")
 	assert_eq(_player.current_animation, &"walk")
 	assert_almost_eq(_player.get_facing().dot(Vector3.FORWARD), 1.0, 0.01, "faces forward")
@@ -73,7 +73,7 @@ func test_movement_follows_the_camera_yaw() -> void:
 	Input.action_press(&"move_forward")
 	await wait_physics_frames(40)
 	var moved := _player.global_position - start
-	assert_lt(moved.x, -1.0, "camera turned left: forward is -X")
+	assert_lt(moved.x, -0.8, "camera turned left: forward is -X")
 	assert_almost_eq(moved.z, 0.0, 0.05)
 	assert_gt(_player.get_facing().dot(Vector3.LEFT), 0.95, "the model turned to face -X")
 
@@ -109,7 +109,7 @@ func test_jump_leaves_and_returns_to_the_floor() -> void:
 func test_walks_up_the_steps() -> void:
 	await _teleport(Vector3(6, 0, 0))
 	Input.action_press(&"move_forward")
-	await wait_physics_frames(100)
+	await wait_physics_frames(200)
 	assert_almost_eq(_player.global_position.y, 1.0, 0.05, "on the platform at the top of the steps")
 	assert_lt(_player.global_position.z, -3.0)
 	assert_true(_player.is_on_floor())
@@ -118,7 +118,7 @@ func test_walks_up_the_steps() -> void:
 func test_walks_up_the_ramp() -> void:
 	await _teleport(Vector3(-6, 0, 1))
 	Input.action_press(&"move_forward")
-	await wait_physics_frames(180)
+	await wait_physics_frames(360)
 	assert_almost_eq(_player.global_position.y, 2.736, 0.05, "on the platform at the top of the ramp")
 	assert_true(_player.is_on_floor())
 
@@ -127,7 +127,8 @@ func test_the_wall_stops_the_player() -> void:
 	await _teleport(Vector3(0, 0, 4), Vector3.BACK)
 	Input.action_press(&"move_back")
 	await wait_physics_frames(60)
-	assert_lt(_player.global_position.z, 5.75 - 0.39, "did not walk into the wall")
+	var radius: float = (_player.get_node("CollisionShape3D").shape as CylinderShape3D).radius
+	assert_lt(_player.global_position.z, 5.75 - (radius - 0.01), "did not walk into the wall")
 
 
 func test_the_wall_pulls_the_camera_in() -> void:

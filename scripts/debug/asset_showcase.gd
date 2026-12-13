@@ -60,7 +60,8 @@ func current_animation_for(index: int) -> StringName:
 
 
 ## Model paths under res://assets/, grouped by pack folder, sorted by name.
-## Character models come first, as their own group.
+## Character models come first, as their own group. A model file imported as
+## something other than a scene (an animation library) is not a model.
 static func find_model_paths() -> Array[PackedStringArray]:
 	var groups: Array[PackedStringArray] = [PackedStringArray(CharacterAnimations.CHARACTER_SCENES)]
 	var packs := Array(ResourceLoader.list_directory(ASSETS_ROOT))
@@ -74,6 +75,7 @@ static func find_model_paths() -> Array[PackedStringArray]:
 		for file: String in files:
 			var path := ASSETS_ROOT + pack + file
 			if file.get_extension().to_lower() in MODEL_EXTENSIONS \
+					and load(path) is PackedScene \
 					and path not in CharacterAnimations.CHARACTER_SCENES:
 				group.append(path)
 		if not group.is_empty():
