@@ -6,12 +6,13 @@ extends GutTest
 
 const WorldDataScript := preload("res://scripts/world/world_data.gd")
 const ITEMS_DIR := "res://assets/mossbrook_items/"
-const BASE_TYPE_IDS: Array[String] = ["blade", "spear", "hammer", "gauntlet", "goggles", "amulet",
+const BASE_TYPE_IDS: Array[String] = ["blade", "spear", "hammer", "staff", "gauntlet", "goggles", "amulet",
 	"potion", "gadget", "tool", "trinket", "food", "jerkin", "breastplate", "cap", "headscarf",
 	"helmet", "great_helm"]
 ## Worn base type -> [slot, gear piece].
 const WORN := {
-	"blade": ["weapon", "sword"], "hammer": ["weapon", "hammer"], "jerkin": ["chest", "leather_jerkin"],
+	"blade": ["weapon", "sword"], "hammer": ["weapon", "hammer"], "staff": ["weapon", "staff"],
+	"jerkin": ["chest", "leather_jerkin"],
 	"breastplate": ["chest", "iron_breastplate"], "cap": ["head", "cap"], "headscarf": ["head", "headscarf"], "helmet": ["head", "open_helmet"],
 	"great_helm": ["head", "full_helm"],
 }
@@ -279,7 +280,7 @@ func test_worn_base_types_name_their_slot_and_gear_piece_and_the_rest_are_not_wo
 
 func test_the_ready_made_gear_items_have_three_colours() -> void:
 	for id in ["leather_jerkin", "iron_breastplate", "felt_cap", "open_helmet", "full_helm", "iron_sword",
-			"smiths_hammer"]:
+			"smiths_hammer", "leafcarved_staff"]:
 		var item := Item.from_data(_world, id)
 		assert_not_null(item, id)
 		assert_ne(ItemVisuals.slot_of(item, _world), "", "%s is worn" % id)

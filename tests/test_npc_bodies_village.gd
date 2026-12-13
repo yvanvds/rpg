@@ -9,8 +9,11 @@ extends GutTest
 ## - Brannoc holds his smith's hammer in his right hand (#69), carried
 ##   pointing down along the leg, clear of his body, standing in the line-up
 ##   and walking through the village: the hammer's head stays below his hand
-##   and never points across the front of his hips. Marta and Elowen carry
-##   no weapon.
+##   and never points across the front of his hips. Marta carries no weapon.
+## - Elowen holds her leaf-carved staff in her right hand (#70), upright
+##   like a walking staff, clear of her body, standing in the line-up and
+##   walking through the village: its lowest point never goes below the
+##   ground under her feet.
 ## - A base-body NPC's walk plays at the speed that keeps its feet on the
 ##   ground for its legs (CharacterAnimations.ground_speed_on): Brannoc's
 ##   short legs step faster than Elowen's long ones.
@@ -18,8 +21,9 @@ extends GutTest
 ##   rendered from its new body (tools/render_npc_portraits.gd).
 ##
 ## Run with a display (xvfb-run at 1920×1080, not --headless) to also save
-## user://screenshots/npc_bodies_*.png: the four in the square, Brannoc
-## walking with his hammer, and a conversation close-up with each.
+## user://screenshots/npc_bodies_*.png: the four in the square, Elowen
+## standing and walking with her staff, Brannoc walking with his hammer,
+## and a conversation close-up with each.
 
 const SCENE := preload("res://scenes/world/village.tscn")
 const TIMEOUT := 30.0
@@ -29,7 +33,7 @@ const BASE_BODY_NPCS: Array[String] = ["marta", "elowen", "brannoc"]
 const LINE_UP := {"brannoc": -1.8, "marta": -0.6, "elowen": 0.6, "fizzwick": 1.8}
 ## The fist holds the handle: the hand's own faces are not checked.
 const HOLDING_ZONES: PackedStringArray = ["hands"]
-## How many moments of Brannoc's walk the hammer is checked at.
+## How many moments of a walk the weapon is checked at.
 const WALK_SAMPLES := 12
 
 var _village: Village
@@ -130,9 +134,10 @@ func test_three_npcs_stand_on_their_base_bodies_and_fizzwick_on_kaykit() -> void
 			GearPiece.find("headscarf"), "Marta in her headscarf")
 	assert_eq(CharacterGear.worn(_spawner.get_npc("brannoc").get_node("Visual/Model")).get("weapon"),
 			GearPiece.find("hammer"), "Brannoc with his hammer")
-	for id in ["marta", "elowen"]:
-		assert_false(CharacterGear.worn(_spawner.get_npc(id).get_node("Visual/Model")).has("weapon"),
-				"%s carries no weapon" % id)
+	assert_false(CharacterGear.worn(_spawner.get_npc("marta").get_node("Visual/Model")).has("weapon"),
+			"Marta carries no weapon")
+	assert_eq(CharacterGear.worn(_spawner.get_npc("elowen").get_node("Visual/Model")).get("weapon"),
+			GearPiece.find("staff"), "Elowen with her staff")
 	# Standing, he carries it pointing down and forwards, clear of the body.
 	var brannoc_model: Node3D = _spawner.get_npc("brannoc").get_node("Visual/Model")
 	var hits: Dictionary = await GearClipping.weapon_through(brannoc_model, get_tree(), HOLDING_ZONES)
@@ -140,6 +145,14 @@ func test_three_npcs_stand_on_their_base_bodies_and_fizzwick_on_kaykit() -> void
 	assert_lt(GearClipping.last_weapon_axis.y, -0.5, "carried pointing down")
 	assert_gt(GearClipping.last_weapon_axis.z, 0.3, "and forwards")
 	assert_gt(GearClipping.last_weapon_low, 0.02, "above the ground")
+	# Standing, she holds her staff upright beside her, its foot just off
+	# the ground.
+	var elowen_model: Node3D = _spawner.get_npc("elowen").get_node("Visual/Model")
+	hits = await GearClipping.weapon_through(elowen_model, get_tree(), HOLDING_ZONES)
+	assert_eq(hits, {}, "standing, the staff is clear of Elowen's body")
+	assert_gt(GearClipping.last_weapon_axis.y, 0.95, "held upright")
+	assert_between(GearClipping.last_weapon_low, 0.0, CharacterGear.UPRIGHT_CLEARANCE + 0.01,
+			"its foot just off the ground")
 	var fizzwick := _spawner.get_npc("fizzwick")
 	assert_true(fizzwick.get_node("Visual/Model").scene_file_path in CharacterAnimations.CHARACTER_SCENES,
 			"Fizzwick stays KayKit")
@@ -164,6 +177,12 @@ func test_three_npcs_stand_on_their_base_bodies_and_fizzwick_on_kaykit() -> void
 	_camera.look_at(centre + Vector3.UP * 0.9)
 	_camera.current = true
 	await _shot("line_up")
+	# Elowen and her staff, from her front right.
+	var elowen := _spawner.get_npc("elowen")
+	var right := facing.cross(Vector3.UP).normalized()
+	_camera.global_position = elowen.global_position + facing * 2.6 + right * 0.9 + Vector3.UP * 1.2
+	_camera.look_at(elowen.global_position + Vector3.UP * 0.95)
+	await _shot("elowen_standing")
 
 
 func test_a_base_body_npc_walks_at_the_pace_of_its_legs() -> void:
@@ -199,6 +218,48 @@ func test_a_conversation_with_each_shows_its_own_portrait() -> void:
 		await _shot("talk_" + id)
 		_conversation.close()
 	_player.zoom(2.0)
+
+
+## Last but one: it sends Elowen off and the player away, which the line-up
+## and the conversations would otherwise see.
+func test_elowen_walks_with_her_staff_upright() -> void:
+	var elowen := _spawner.get_npc("elowen")
+	var model: Node3D = elowen.get_node("Visual/Model")
+	_player.global_position = _village.get_place_position("square") + Vector3(0.0, 0.3, 30.0)
+	_player.velocity = Vector3.ZERO
+	elowen.set_physics_process(true)
+	elowen.global_position = _village.get_npc_spawn("elowen").global_position
+	elowen.velocity = Vector3.ZERO
+	assert_eq(elowen.set_goal({"type": "walk_to", "place": "square"}), "", "she sets off for the square")
+	assert_true(await wait_until(func() -> bool:
+		return elowen.state == Npc.State.WALKING and Vector2(elowen.velocity.x, elowen.velocity.z).length() > 1.0,
+		TIMEOUT, "Elowen is walking"))
+	assert_eq(elowen.current_animation, &"walk")
+	var lowest := INF
+	for i in WALK_SAMPLES:
+		await wait_physics_frames(3)
+		var hits: Dictionary = await GearClipping.weapon_through(model, get_tree(), HOLDING_ZONES)
+		var label := "walking, sample %d" % i
+		assert_eq(hits, {}, "%s: the staff is clear of her body" % label)
+		assert_gt(GearClipping.last_weapon_axis.y, 0.95, "%s: the staff stands upright in her hand" % label)
+		# The ground plane under her feet is the skeleton's y = 0.
+		assert_gt(GearClipping.last_weapon_low, 0.0, "%s: its foot is above the ground" % label)
+		lowest = minf(lowest, GearClipping.last_weapon_low)
+	assert_lt(lowest, CharacterGear.UPRIGHT_CLEARANCE + 0.01, "its foot stays near the ground")
+
+	# From her right, a little ahead, as she walks.
+	if _camera == null:
+		_camera = Camera3D.new()
+		_camera.fov = 40.0
+		_village.add_child(_camera)
+	var heading := Vector3(elowen.velocity.x, 0.0, elowen.velocity.z).normalized()
+	var right := heading.cross(Vector3.UP).normalized()
+	var at := elowen.global_position + heading * 0.15
+	_camera.global_position = at + right * 2.6 + heading * 0.8 + Vector3.UP * 0.9
+	_camera.look_at(at + Vector3.UP * 0.9)
+	_camera.current = true
+	await _shot("elowen_walking")
+	elowen.clear_goal()
 
 
 ## Last: it sends Brannoc off and the player away, which the line-up and

@@ -20,7 +20,7 @@
 		"eye_color": "#5d7f4a",
 		"hair": "",
 		"hair_color": "#3b2a1c",
-		"equipment": {"chest": "warden_jerkin"}
+		"equipment": {"chest": "warden_jerkin", "weapon": "leafcarved_staff"}
 	},
 	"personality": "Calm, patient and watchful, carrying a deep, quiet grief. Kind to strangers and animals, cool towards anything that smokes. Sharply funny when she forgets to be solemn.",
 	"speech_style": "Slow and measured. Speaks of the forest as a person. Uses old courtesies (\"well met\", \"by your leave\") and answers questions with questions when she does not yet trust someone.",

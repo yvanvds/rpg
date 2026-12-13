@@ -152,6 +152,15 @@
 			"tints": {"primary": "#6f747a", "secondary": "#8a6440", "trim": "#b89255"},
 			"stats": {"damage": 5, "efficiency": 3},
 			"description": "A heavy cross-peen hammer on an ash haft, as good on an anvil as on a skull."
+		},
+		{
+			"id": "leafcarved_staff",
+			"name": "Leaf-carved staff",
+			"base_type": "staff",
+			"tier": 1,
+			"tints": {"primary": "#6e5035", "secondary": "#4f6b3a", "trim": "#a8d8a0"},
+			"stats": {"damage": 2, "warding": 4},
+			"description": "A staff of dark hedge-oak, carved with leaves at its head round a sliver of green crystal and wrapped in moss-green cloth where the hand holds it."
 		}
 	]
 }

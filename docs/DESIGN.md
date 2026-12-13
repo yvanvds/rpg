@@ -284,9 +284,10 @@ Claude CLI provider, with a spinner that keeps turning while a request runs.
     slot (#69); most villagers leave it empty for now. A worn weapon is held
     in the right hand and carried as the player carries one when not
     fighting: the hand closed round the handle, pointing down along the leg,
-    in the item's colours (see [Gear](#gear)). There is no stowed state: a
-    worn weapon is always shown in the hand. Brannoc carries his smith's
-    hammer.
+    in the item's colours (see [Gear](#gear)). A staff is carried upright
+    instead, like a walking staff (#70). There is no stowed state: a worn
+    weapon is always shown in the hand. Brannoc carries his smith's hammer,
+    and Elowen her leaf-carved staff.
   - Worn gear is not in the NPC's `inventory`, so `give_item` cannot give
     it (whether it should is an [open question](#open-questions)).
   - The NPC bodies are outside the map's areas, so they are not baked into
@@ -315,7 +316,7 @@ Claude CLI provider, with a spinner that keeps turning while a request runs.
   get LLM time.
 
 ![Talking to Marta at the well, the tavern in the evening and the smithy at night](images/village_npcs.jpg)
-![Brannoc, Marta and Elowen on their base bodies next to Fizzwick on KayKit, and a conversation with each (tests/test_npc_bodies_village.gd)](images/npc_bodies.jpg)
+![Brannoc, Marta and Elowen on their base bodies next to Fizzwick on KayKit, a conversation with each, and Elowen standing and walking with her staff (tests/test_npc_bodies_village.gd)](images/npc_bodies.jpg)
 
 ## Conversation
 
@@ -513,7 +514,7 @@ game cannot draw.
 the [world data](#world-data)):
 
 - `base_types.json`: the **base item types**, a fixed list: blade, spear,
-  hammer, gauntlet, goggles, amulet, potion, gadget, tool, trinket, food,
+  hammer, staff, gauntlet, goggles, amulet, potion, gadget, tool, trinket, food,
   jerkin, breastplate, cap, headscarf, helmet and great helm.
   Each has a `name`, a `description`, a `usage` hint (`main_hand`, `hands`,
   `head`, `body`, `neck`, `pocket` or `consumable`, listed with their
@@ -524,9 +525,9 @@ the [world data](#world-data)):
   tavern's stew and bread.
   - A **worn** base type also has a `slot` (`chest`, `head` or `weapon`)
     and a `gear` piece from `assets/gear/` ([Gear](#gear)) for that slot:
-    blade (the sword), hammer, jerkin (the leather jerkin), breastplate (the
-    iron breastplate), cap, headscarf (#41), helmet (the open helmet) and
-    great helm (the full helm). Its `mesh` is the piece's model, its icon is rendered from
+    blade (the sword), hammer, staff (#70), jerkin (the leather jerkin),
+    breastplate (the iron breastplate), cap, headscarf (#41), helmet (the
+    open helmet) and great helm (the full helm). Its `mesh` is the piece's model, its icon is rendered from
     the piece, and its `tint` is the piece's primary colour.
 - `materials.json`: 14 **materials** fitting the lore (oak branch, river reed,
   river clay, flint, dried herbs, copper pipe, iron ingot, brass cog, spider
@@ -540,8 +541,8 @@ the [world data](#world-data)):
   charm, horseshoe, glowcap stew, ale, bread) and ready-made gear (a leather
   jerkin, an iron breastplate, a felt cap, an open helmet, a full helm, an
   iron sword and a smith's hammer, and what the NPCs wear (#41): Marta's
-  homespun tunic and red headscarf, Elowen's warden's jerkin and Brannoc's
-  smith's jerkin): a base type, a name, a tier, a tint,
+  homespun tunic and red headscarf, Elowen's warden's jerkin and
+  leaf-carved staff (#70) and Brannoc's smith's jerkin): a base type, a name, a tier, a tint,
   stats (only the base type's keys) and a description. Gear gives
   **`tints`** instead of `tint`: up to three colours, `primary`,
   `secondary` and `trim` (the primary is required).
@@ -1218,7 +1219,9 @@ chest, head and weapon slots, in the item's colours (see
 - Chest pieces stop at the hip for now: no long coats or robes.
 - Weapons are rigid and attach to the hand bone at a normalised grip point.
   The hand closes round a held weapon's handle, and when not fighting it
-  carries the weapon pointing down along the leg (#56).
+  carries the weapon pointing down along the leg (#56). A weapon as tall as
+  its bearer (a staff) is carried upright instead, like a walking staff
+  (#70).
 - Whether an NPC can `give_item` gear it is wearing, and whether gear given to
   an NPC is worn, is an [open question](#open-questions).
 
@@ -1250,6 +1253,12 @@ kind:
     points forwards, that many degrees below the horizontal (50 when left
     out). The sidecar keeps it. The sword's is 50; the shorter hammer's
     is 55.
+  - Or `{"upright": 10}` (#70): carried upright like a walking staff, its
+    head leaning that many degrees forwards. The carry is chosen by the
+    piece, in its spec and sidecar, so any long-hafted piece can use it.
+    The staff's is 10. Such a weapon's sidecar also gives `handle_length`,
+    how far its handle runs from the grip end, as the hand slides along
+    it (below).
 
 The textures are baked in Cycles: the diffuse colour, ambient occlusion and
 a tint mask, flattened into soft painterly bands. The mask's R, G and B are
@@ -1257,7 +1266,7 @@ the primary, secondary and trim channels.
 
 **Placeholder gear.**
 [`tools/blender/build_placeholder_gear.py`](../tools/blender/build_placeholder_gear.py)
-models eight CC0 pieces by script and fits each one:
+models nine CC0 pieces by script and fits each one:
 
 | Piece | Slot | Hides | How it is modelled |
 |---|---|---|---|
@@ -1269,6 +1278,7 @@ models eight CC0 pieces by script and fits each one:
 | Full helm | head | hair, ears, face | Has a painted eye slit. |
 | Sword | weapon | — | Modelled from primitives. |
 | Hammer | weapon | — | Modelled from primitives. |
+| Staff | weapon | — | About 1.6 m: a tapered wooden haft (primary) with a cloth wrap where the hand holds it, a knotted head with four leaves (secondary) round a crystal (trim). Carried upright (#70, for Elowen). |
 
 - The chest pieces are shells cut from the body's own faces along planes.
   They are smoothed, alternating with pushes outward, so they drape over
@@ -1340,6 +1350,24 @@ models eight CC0 pieces by script and fits each one:
       horizontal). It changes neither arm's angle from straight down, so
       the eased swing above holds. The walk stays within 15° (about 11°
       at most), so it is left as it is.
+    - A weapon carried **upright** (#70) is held like a walking staff
+      instead, over every clip (idle, walk, run): the clip's arm is
+      replaced. The upper arm hangs 10° back and 30° out from straight
+      down. The hand turns so the weapon points up, leaning its carry
+      forwards, with the knuckles forwards and the palm's normal square
+      across the body, and the forearm turns with the hand, keeping the
+      wrist's rest bend. So the forearm rises forwards to a fist at about
+      chest height. Each frame the wrist goes to the same height above
+      the soles, ahead of and beside the shoulder wherever the clip puts
+      the shoulder, and the upper arm and elbow reach it (two-bone IK). So
+      as the body bobs the weapon stays put, and its foot never dips.
+    - The weapon slides along its axis in the fist so its lowest point is
+      4 cm above the soles. The fist stays 5 cm short of the handle's end
+      (`handle_length`), below the head; on a tall body, the wrist goes
+      lower instead. The fingers close on the haft where the fist holds
+      it. So the elf's fist is lower than the human's, and the dwarf's
+      staff stands well above his head. The 30° keeps the staff clear of
+      the run's swaying head and the dwarf's wide stance.
   - `apply` refits the head piece, the grip and the fist for a new look.
 - Wearing a piece sets the zones it hides on the body and underwear. Hiding
   the face also hides the eyes, brows and lashes. Hiding the hair hides any
@@ -1368,7 +1396,11 @@ edge of the held weapon is cast against the body, in the pose the
 fist holds the handle. At the three race presets, through idle, walk and
 run, neither weapon passes through the body or reaches the ground, and
 walking and running it stays below the horizontal and points no more than
-15° across the front of the hips.
+15° across the front of the hips. The staff stays upright through all
+three, clear of the body, its foot off the ground and the fist at about
+chest height (#70). The check casts only against the posed body, on a
+collision layer of its own, so a staff's foot near the ground does not
+meet the world.
 
 Known gaps:
 

@@ -17,6 +17,7 @@ const OUTFITS := {
 	"jerkin_cap_sword": ["leather_jerkin", "cap", "sword"],
 	"breastplate_helmet_hammer": ["iron_breastplate", "open_helmet", "hammer"],
 	"jerkin_full_helm": ["leather_jerkin", "full_helm"],
+	"jerkin_staff": ["leather_jerkin", "staff"],
 }
 const RACES := ["human", "elf", "dwarf"]
 const COLUMNS := 4

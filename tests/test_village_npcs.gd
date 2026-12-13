@@ -3,8 +3,9 @@ extends GutTest
 ## physics running: every NPC in the world data spawns at its spawn with its
 ## own body: an NPC whose sheet has a "body" on the base body, baked, with
 ## its gear on; Fizzwick, who has none, on his KayKit model (#41). Brannoc
-## holds his smith's hammer in his right hand, in its colours; Marta and
-## Elowen carry no weapon (#69). The schedule moves them as the clock
+## holds his smith's hammer in his right hand, in its colours, carried down
+## along the leg (#69); Elowen her leaf-carved staff, held upright (#70);
+## Marta carries no weapon. The schedule moves them as the clock
 ## changes; walk_to, through the NPC action registry, moves an NPC to a real
 ## place and rejects an unknown one; talking stops an NPC and turns it to
 ## the player; the name label shows near the player.
@@ -161,7 +162,7 @@ func _assert_on_base_body(npc: Npc, model: Node, sheet: Dictionary) -> void:
 			assert_eq(gear_mesh.mesh.get_blend_shape_count(), 0, "%s's %s is baked with the body" % [id, slot])
 
 
-func test_brannoc_holds_his_hammer_and_marta_and_elowen_carry_no_weapon() -> void:
+func test_brannoc_holds_his_hammer_and_marta_carries_no_weapon() -> void:
 	var brannoc := _spawner.get_npc("brannoc")
 	var model: Node3D = brannoc.get_node("Visual/Model")
 	var hammer := brannoc.equipment.get_item("weapon")
@@ -181,13 +182,46 @@ func test_brannoc_holds_his_hammer_and_marta_and_elowen_carry_no_weapon() -> voi
 	var skeleton: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
 	assert_true(skeleton.get_node_or_null(CharacterGear.HOLD_NODE) is WeaponHold, "his hand closes round it")
 	assert_false(brannoc.inventory.has("smiths_hammer"), "the worn hammer is not in his inventory")
-	for id in ["marta", "elowen"]:
-		var npc := _spawner.get_npc(id)
-		var body: Node3D = npc.get_node("Visual/Model")
-		assert_null(npc.equipment.get_item("weapon"), "%s's weapon slot is empty" % id)
-		assert_false(CharacterGear.worn(body).has("weapon"), "%s holds no weapon" % id)
-		var bones: Skeleton3D = body.find_children("*", "Skeleton3D", true, false)[0]
-		assert_null(bones.get_node_or_null(CharacterGear.HOLD_NODE), "%s's hand is open" % id)
+	var hold := skeleton.get_node_or_null(CharacterGear.HOLD_NODE) as WeaponHold
+	if hold != null:
+		assert_false(hold.upright, "carried down along the leg, not upright")
+		assert_eq(hold.carry_direction, CharacterGear.carry_direction(piece))
+		assert_lt(hold.carry_direction.y, -0.5, "pointing down")
+	var marta := _spawner.get_npc("marta")
+	var body: Node3D = marta.get_node("Visual/Model")
+	assert_null(marta.equipment.get_item("weapon"), "Marta's weapon slot is empty")
+	assert_false(CharacterGear.worn(body).has("weapon"), "Marta holds no weapon")
+	var bones: Skeleton3D = body.find_children("*", "Skeleton3D", true, false)[0]
+	assert_null(bones.get_node_or_null(CharacterGear.HOLD_NODE), "Marta's hand is open")
+
+
+## Elowen's "staff carved with leaves" (#70): her leaf-carved staff, in
+## her right hand, in the item's colours, held upright like a walking staff.
+func test_elowen_holds_her_staff_upright() -> void:
+	var elowen := _spawner.get_npc("elowen")
+	var model: Node3D = elowen.get_node("Visual/Model")
+	var staff := elowen.equipment.get_item("weapon")
+	assert_not_null(staff, "Elowen's weapon slot is filled")
+	if staff == null:
+		return
+	assert_eq(staff.id, "leafcarved_staff")
+	var piece := GearPiece.find("staff")
+	assert_eq(CharacterGear.worn(model).get("weapon"), piece, "she holds the staff")
+	var tints := CharacterGear.get_tints(model, "weapon")
+	assert_eq(tints, piece.tints_from(staff.gear_tints()), "in the item's colours")
+	assert_eq(tints.secondary, Color.html("#4f6b3a"), "its moss-green wrap and leaves")
+	var attachment := CharacterGear.piece_node(model, "weapon") as BoneAttachment3D
+	assert_not_null(attachment, "on the hand bone")
+	if attachment != null:
+		assert_eq(attachment.bone_name, "RightHand", "in the right hand")
+	var skeleton: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
+	var hold := skeleton.get_node_or_null(CharacterGear.HOLD_NODE) as WeaponHold
+	assert_not_null(hold, "her hand closes round it")
+	if hold != null:
+		assert_true(hold.upright, "carried upright, like a walking staff")
+		assert_gt(hold.carry_direction.y, 0.9, "its head up")
+		assert_gt(hold.carry_direction.z, 0.0, "leaning a little forwards")
+	assert_false(elowen.inventory.has("leafcarved_staff"), "the worn staff is not in her inventory")
 
 
 func test_npcs_go_to_their_morning_places() -> void:

@@ -34,6 +34,9 @@ const ZONES_PATH := "res://assets/characters/base_body/zones.json"
 ## A weapon's carry when its sidecar gives none (degrees below the
 ## horizontal).
 const DEFAULT_CARRY_DOWN := 50.0
+## What a weapon's "carry" may hold, one of them: "down" (pointing down
+## along the leg) or "upright" (like a walking staff).
+const CARRIES: Array[String] = ["down", "upright"]
 ## The bone each kind goes on, as the build scripts name it (MPFB's rig);
 ## [member bone] is the skeleton's name for it.
 const BONE_MAP_PATH := "res://assets/characters/bone_maps/mpfb_game_engine.tres"
@@ -67,6 +70,15 @@ var length := 0.0
 ## "carry": {"down": ...}, or DEFAULT_CARRY_DOWN; see
 ## CharacterGear.carry_direction).
 var carry_down := 0.0
+## Or, for a weapon as tall as its bearer (a staff), carried upright like a
+## walking staff (#70): its head this far forwards of the vertical
+## (degrees; the sidecar's "carry": {"upright": ...}). carry_down is then 0.
+var carry_upright := false
+var carry_lean := 0.0
+## How far the handle runs from the grip end (metres): the sidecar gives it
+## for a weapon carried upright, whose hand slides along it to the height
+## of the hold (CharacterGear). 0 when not given.
+var handle_length := 0.0
 ## The shared mesh, with the piece's material ([method get_mesh]).
 var _mesh: Mesh
 var _skin: Skin
@@ -136,7 +148,13 @@ static func from_dict(data: Variant, dir := GEAR_DIR) -> GearPiece:
 	piece.grip_from_end = float(data.get("grip_from_end", 0.0))
 	piece.length = float(data.get("length", 0.0))
 	if piece.kind == "weapon":
-		piece.carry_down = float(data.get("carry", {}).get("down", DEFAULT_CARRY_DOWN))
+		var carry: Dictionary = data.get("carry", {})
+		piece.carry_upright = carry.has("upright")
+		if piece.carry_upright:
+			piece.carry_lean = float(carry.upright)
+		else:
+			piece.carry_down = float(carry.get("down", DEFAULT_CARRY_DOWN))
+	piece.handle_length = float(data.get("handle_length", 0.0))
 	piece._path = dir
 	return piece
 
@@ -173,8 +191,13 @@ static func dict_problem(data: Variant) -> String:
 			return "only a weapon has a \"carry\", an object"
 		for key: Variant in data.carry:
 			var angle: Variant = data.carry[key]
-			if key != "down" or not (angle is float or angle is int) or absf(angle) > 90.0:
-				return "\"carry\" may hold only \"down\", an angle from -90 to 90 (degrees)"
+			if not key in CARRIES or not (angle is float or angle is int) or absf(angle) > 90.0:
+				return "\"carry\" may hold one of %s, an angle from -90 to 90 (degrees)" % ", ".join(CARRIES)
+		if data.carry.size() != 1:
+			return "\"carry\" holds one of %s" % ", ".join(CARRIES)
+	var handle: Variant = data.get("handle_length", 0.0)
+	if not (handle is float or handle is int) or handle < 0.0:
+		return "\"handle_length\" must be a length (metres)"
 	return ""
 
 
@@ -206,20 +229,27 @@ func get_mesh() -> Mesh:
 ## long axis where it crosses the grip (the plane y = 0). Measured once.
 func handle_radius() -> float:
 	if _handle_radius < 0.0:
-		_handle_radius = 0.0
-		var mesh := get_mesh()
-		if mesh != null:
-			var arrays := mesh.surface_get_arrays(0)
-			var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-			var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
-			for i in range(0, indices.size(), 3):
-				for k in 3:
-					var a := vertices[indices[i + k]]
-					var b := vertices[indices[i + (k + 1) % 3]]
-					if (a.y < 0.0) != (b.y < 0.0):
-						var cut := a.lerp(b, a.y / (a.y - b.y))
-						_handle_radius = maxf(_handle_radius, Vector2(cut.x, cut.z).length())
+		_handle_radius = handle_radius_at(0.0)
 	return _handle_radius
+
+
+## How far a weapon's surface reaches from its long axis where it crosses
+## the plane y = [param at] (metres along the axis from the grip).
+func handle_radius_at(at: float) -> float:
+	var radius := 0.0
+	var mesh := get_mesh()
+	if mesh != null:
+		var arrays := mesh.surface_get_arrays(0)
+		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		for i in range(0, indices.size(), 3):
+			for k in 3:
+				var a := vertices[indices[i + k]]
+				var b := vertices[indices[i + (k + 1) % 3]]
+				if (a.y < at) != (b.y < at):
+					var cut := a.lerp(b, (at - a.y) / (b.y - a.y))
+					radius = maxf(radius, Vector2(cut.x, cut.z).length())
+	return radius
 
 
 ## A soft piece's skin, as its file has it (its bind names follow the base

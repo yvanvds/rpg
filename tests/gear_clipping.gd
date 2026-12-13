@@ -20,6 +20,10 @@ extends RefCounted
 ## [method weapon_through] does the same for a held weapon: where its edges
 ## cross the posed body.
 
+## The collision layer the posed body is put on for [method weapon_through]
+## (the last one, which the game does not use), so its rays meet only the
+## body, not the world round it (a staff's foot is near the ground).
+const WEAPON_CHECK_LAYER := 1 << 31
 ## How far the rays look (metres).
 const OUTWARD := 0.04
 const INWARD := 0.025
@@ -31,9 +35,11 @@ const MARGIN := 0.05
 static var last_zones := PackedStringArray()
 static var last_depths := PackedFloat32Array()
 ## For the last [method weapon_through]: the weapon's axis from its grip to
-## its tip, and the height of its lowest point (the skeleton's space).
+## its tip, the height of its lowest point and where the fist holds it
+## (the skeleton's space).
 static var last_weapon_axis := Vector3.ZERO
 static var last_weapon_low := 0.0
+static var last_weapon_grip := Vector3.ZERO
 
 
 ## The body vertices of [param model] (a base-body instance wearing the
@@ -185,8 +191,9 @@ static func _cast(space: PhysicsDirectSpaceState3D, from: Vector3, direction: Ve
 ## seek a paused clip before it, not from inside the update). Every edge of
 ## the weapon's mesh is cast against the posed body's faces outside
 ## [param skip_zones]. Returns zone -> how many edges cross it. The
-## weapon's axis (grip to tip) and its lowest point, in the skeleton's
-## space, are left in last_weapon_axis and last_weapon_low.
+## weapon's axis (grip to tip), its lowest point and its grip, in the
+## skeleton's space, are left in last_weapon_axis, last_weapon_low and
+## last_weapon_grip.
 static func weapon_through(model: Node, tree: SceneTree, skip_zones: PackedStringArray) -> Dictionary:
 	var world := tree.root.world_3d
 	var skeleton: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
@@ -198,6 +205,7 @@ static func weapon_through(model: Node, tree: SceneTree, skip_zones: PackedStrin
 	var grip := weapon.get_parent() as Node3D
 	var hand := skeleton.get_bone_global_pose(skeleton.find_bone(CharacterGear.HAND_BONE))
 	last_weapon_axis = (hand.basis * grip.transform.basis * weapon.transform.basis.y).normalized()
+	last_weapon_grip = hand * grip.transform.origin
 	last_weapon_low = INF
 	for point: Vector3 in gear.positions:
 		last_weapon_low = minf(last_weapon_low, point.y)
@@ -218,6 +226,8 @@ static func weapon_through(model: Node, tree: SceneTree, skip_zones: PackedStrin
 	var body_rid := PhysicsServer3D.body_create()
 	PhysicsServer3D.body_set_mode(body_rid, PhysicsServer3D.BODY_MODE_STATIC)
 	PhysicsServer3D.body_add_shape(body_rid, shape.get_rid())
+	PhysicsServer3D.body_set_collision_layer(body_rid, WEAPON_CHECK_LAYER)
+	PhysicsServer3D.body_set_collision_mask(body_rid, 0)
 	PhysicsServer3D.body_set_space(body_rid, world.space)
 	await tree.physics_frame
 	var space := PhysicsServer3D.space_get_direct_state(world.space)
@@ -227,7 +237,7 @@ static func weapon_through(model: Node, tree: SceneTree, skip_zones: PackedStrin
 		for k in 3:
 			var from: Vector3 = gear.positions[edges[i + k]]
 			var to: Vector3 = gear.positions[edges[i + (k + 1) % 3]]
-			var query := PhysicsRayQueryParameters3D.create(from, to)
+			var query := PhysicsRayQueryParameters3D.create(from, to, WEAPON_CHECK_LAYER)
 			query.hit_back_faces = true
 			var hit := space.intersect_ray(query)
 			if not hit.is_empty():

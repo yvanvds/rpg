@@ -57,6 +57,18 @@
 			"gear": "hammer"
 		},
 		{
+			"id": "staff",
+			"name": "Staff",
+			"description": "A staff or quarterstaff.",
+			"usage": "main_hand",
+			"stats": ["damage", "warding"],
+			"mesh": "res://assets/gear/staff.glb",
+			"icon": "res://assets/gear/icons/staff.png",
+			"tint": "#6e5035",
+			"slot": "weapon",
+			"gear": "staff"
+		},
+		{
 			"id": "gauntlet",
 			"name": "Gauntlet",
 			"description": "A glove or gauntlet.",
