@@ -806,7 +806,8 @@ is the KayKit Knight (see [Art direction](#art-direction)).
 - **One parametric base body** for every humanoid: an MPFB (MakeHuman's
   Blender add-on) human, whose core assets are CC0, in underwear, on **one
   game rig** with one animation set. The look test that brings it into the
-  game with painterly materials is #35; the headless Blender and MPFB toolchain that builds it is #34.
+  game with painterly materials is #35. The headless Blender and MPFB
+  toolchain that builds it is in place (#34; see [Tech choices](#tech-choices)).
 - **Body and face sliders** are blend shapes on that body (#36). Face sliders
   never change the cranium. Head size is a bone scale, so a helmet only has to
   follow that one number.
@@ -897,7 +898,7 @@ cartoonish.
   the painterly look.
 - **Custom assets** are either modelled by scripts or made by the **AI asset
   pipeline**. Scripted models come from headless Blender, driven by Python
-  (**planned**, #34), or, as now, from Godot
+  (see [Tech choices](#tech-choices)), or from Godot
   ([`tools/generate_props.gd`](../tools/generate_props.gd)). The AI asset
   pipeline (**planned**, #42) runs:
   1. Claude writes prompt batches: one fixed style block, neutral flat
@@ -1318,9 +1319,43 @@ The first milestone is a vertical slice.
 - **Renderer**: Forward+, with V-Sync on and the frame rate capped at 60. The
   target hardware is a laptop with a dedicated GPU (see
   [Art direction](#art-direction)).
-- **Blender**, run headless from scripts, becomes a build-time tool for
-  making and cleaning up assets, with MPFB for the base body (**planned**,
-  #34). The game never needs it at run time.
+- **Blender**, run headless from scripts, is a build-time tool for making
+  and cleaning up assets, with MPFB for the base body. The game never needs
+  it at run time, and CI never runs it: it is not a gate.
+  - **Versions**: Blender **4.2 LTS or newer** (the dev machine has 5.2.4
+    LTS) with the **MPFB 2.0.18** extension (build 20261010), installed from
+    extensions.blender.org into the user's Blender:
+    `blender --online-mode --command extension install --sync --enable mpfb`.
+  - **Convention**: scripts live in `tools/blender/*.py` and run through
+    [`tools/blender/run.sh`](../tools/blender/run.sh)
+    (`tools/blender/run.sh <script.py> [args…]`), which finds `blender`
+    (or `$BLENDER`), checks the minimum version and runs the script with
+    `--background --python`. It loads the user's
+    preferences, not `--factory-startup`, so MPFB is enabled. Scripts take
+    their settings from code or data files, never from a hand-edited
+    `.blend`, so a rerun gives the same result. Generated assets are
+    committed, as with `tools/generate_props.gd`.
+  - **Smoke test**: `tools/blender/run.sh tools/blender/smoke_mpfb.py`
+    builds a default MPFB human with the game-engine rig, exports a `.glb`
+    to a temporary directory and prints its counts (14,517 vertices,
+    53 bones, 8 blend shapes, which are MPFB's macro targets). The `.glb`
+    imports into Godot with a `Skeleton3D` and a skinned mesh.
+  - **MPFB assets and licences**: the base mesh, its targets (the slider
+    shapes) and the built-in rigs with their weights, the game-engine rig
+    included, ship inside the extension and are **CC0** (MakeHuman released
+    them as CC0 in 2020). So a rigged base body needs **no asset pack**. The
+    eyes, eyebrows, eyelashes, teeth, tongue and skins a presentable body
+    needs come from the **MakeHuman system assets** pack
+    (`makehuman_system_assets_cc0.zip`), whose 94 assets are all **CC0**; it
+    is installed on the dev machine (MPFB's "Load pack", into the
+    extension's user data). The optional packs are mixed: Skins 01–03,
+    Eyebrows 01, Eyelashes 01 and Underwear 01 and 04 are CC0, but others
+    are **CC-BY** (among them Bodyparts 02, 03 and 06, and Underwear 02 and
+    03), and using an asset from one needs a [`CREDITS.md`](../CREDITS.md)
+    row. The asset packs page
+    (<https://static.makehumancommunity.org/assets/assetpacks.html>) lists
+    each pack's licence. MPFB's own code is GPL-3.0-or-later; it is a tool and is not
+    shipped with the game.
 - **Tests**: [GUT](https://github.com/bitwes/Gut) 9.7.1 (MIT), vendored in
   `addons/gut/`.
 
