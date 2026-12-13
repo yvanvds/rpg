@@ -155,7 +155,7 @@ func test_marta_s_quest_from_offer_to_reward_across_a_save() -> void:
 	assert_eq(turn.rejected, [] as Array[Dictionary], "the offer is valid")
 	assert_true(_conversation.is_quest_card_shown(), "the quest card shows")
 	var card := _conversation.get_quest_card_text()
-	assert_string_contains(card, "Quest: Glowcaps for the stew")
+	assert_string_contains(card, "Glowcaps for the stew")
 	assert_string_contains(card, "Fetch three glowcaps from the standing stones")
 	assert_string_contains(card, "Bring 3 × Glowcap to Marta Hollyhock")
 	assert_string_contains(card, "Go to the forest edge")

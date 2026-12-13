@@ -1,0 +1,291 @@
+extends GutTest
+## End-to-end: the conversation panel as the Brass & Vellum Dialogue
+## (scenes/ui/conversation.tscn, design_system/components/Dialogue) in the
+## village (scenes/world/village.tscn), with a FakeAiProvider.
+##
+## Opening shows the NPC's portrait (by NPC id), the nameplate with its name
+## and role, its mood in words and an empty line, in a panel docked at the
+## bottom centre, at most 960 px wide. Sending shows the player's line and
+## the thinking indicator and disables the field and Speak; the reply
+## replaces the dots. The History window lists every line in order, and Esc
+## there closes the window, not the conversation. A quest offer is a
+## parchment card with the title, giver and objectives, and Accept and
+## Decline outside the parchment; Accept starts the quest.
+##
+## Run with a display (xvfb-run at 1920×1080, not --headless) to also save
+## screenshots to user://screenshots/dialogue_*.png. Saves go to a test-only
+## folder.
+
+const SCENE := preload("res://scenes/world/village.tscn")
+const TEST_ROOT := "user://test_saves/conversation_dialogue"
+const TIMEOUT := 30.0
+const MARTA_QUEST := {
+	"type": "offer_quest",
+	"title": "Glowcaps for the stew",
+	"description": "Fetch three glowcaps from the standing stones for my harvest stew.",
+	"objectives": [
+		{"type": "fetch", "item_id": "glowcap", "count": 3},
+		{"type": "visit", "place_id": "forest_edge"},
+	],
+	"reward": {"item_id": "glowcap_stew", "count": 2},
+}
+
+var _saves: Node
+var _clock: Node
+var _saved := {}
+var _fake: FakeAiProvider
+var _village: Village
+var _player: Player
+var _conversation: Conversation
+
+
+func before_all() -> void:
+	_saves = get_tree().root.get_node("SaveSystem")
+	_clock = get_tree().root.get_node("GameClock")
+	_saved = {"root": _saves.root_dir, "paused": _clock.paused, "hour": _clock.hour, "day": _clock.day}
+	_saves.root_dir = TEST_ROOT
+	_saves.delete_slot()
+	_saves.new_game()
+	_clock.paused = true
+	_clock.day = 1
+	_clock.set_time(8.0)  # Marta at the tavern.
+	_fake = FakeAiProvider.new()
+	add_child(_fake)
+	_village = SCENE.instantiate()
+	_player = _village.get_node("%Player")
+	_player.capture_mouse = false
+	add_child(_village)
+	_conversation = _village.conversation
+	_conversation.provider = _fake
+	if not _village.is_navigation_ready():
+		await wait_for_signal(_village.navigation_ready, TIMEOUT, "navigation mesh baked")
+
+
+func after_all() -> void:
+	_conversation.close()
+	_village.free()
+	_saves.delete_slot()
+	_saves.new_game()
+	_saves.root_dir = _saved.root
+	_clock.day = _saved.day
+	_clock.set_time(_saved.hour)
+	_clock.paused = _saved.paused
+	_fake.free()
+
+
+func before_each() -> void:
+	_conversation.close()
+	_fake.replies.clear()
+	ProjectSettings.set_setting(UiMotion.REDUCE_MOTION_SETTING, false)
+
+
+func after_each() -> void:
+	ProjectSettings.set_setting(UiMotion.REDUCE_MOTION_SETTING, false)
+
+
+func _npc(id: String) -> Npc:
+	return _village.get_node("Npcs").get_npc(id)
+
+
+func _open(npc: Npc) -> void:
+	_player.global_position = npc.global_position + Vector3(0.0, 0.5, 1.5)
+	_player.velocity = Vector3.ZERO
+	_player.look_toward(Vector3.FORWARD)
+	await wait_physics_frames(2)
+	assert_true(_conversation.open(npc, _player), "the conversation with %s opens" % npc.display_name())
+	await wait_process_frames(2)
+
+
+func _reply(speech: String, mood := "happy", actions := [], delay_sec := 0.3) -> void:
+	_fake.replies.append({"text": JSON.stringify({"speech": speech, "mood": mood, "actions": actions}),
+			"delay_sec": delay_sec})
+
+
+func _wait_turn() -> NpcTurnResult:
+	watch_signals(_conversation)
+	await wait_for_signal(_conversation.turn_finished, TIMEOUT, "the reply")
+	await wait_process_frames(2)
+	return get_signal_parameters(_conversation, "turn_finished")[0]
+
+
+func _node(unique_name: String) -> Node:
+	return _conversation.get_node("%" + unique_name)
+
+
+func _shot(file: String) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var gut_layers := get_tree().root.find_children("GutLayer", "CanvasLayer", true, false)
+	for layer: CanvasLayer in gut_layers:
+		layer.visible = false
+	await wait_process_frames(3)
+	await RenderingServer.frame_post_draw
+	DirAccess.make_dir_recursive_absolute("user://screenshots")
+	var path := "user://screenshots/dialogue_%s.png" % file
+	get_viewport().get_texture().get_image().save_png(path)
+	for layer: CanvasLayer in gut_layers:
+		layer.visible = true
+	gut.p("screenshot: %s" % ProjectSettings.globalize_path(path))
+
+
+func test_opening_shows_the_portrait_nameplate_mood_and_an_empty_line() -> void:
+	await _open(_npc("marta"))
+	var porthole: BvPorthole = _node("Porthole")
+	assert_eq(porthole.texture.resource_path, NpcPortrait.path_for("marta"), "Marta's own portrait")
+	assert_eq(_node("NameLabel").text, "Marta Hollyhock")
+	assert_true(_node("NameLabel").uppercase, "the nameplate is set in capitals")
+	assert_eq(_node("RoleLabel").text, "tavern keeper and council member", "her role, from the world data")
+	assert_true(_node("Nameplate").is_ancestor_of(_node("RoleLabel")), "on the nameplate")
+	assert_eq(_node("MoodLabel").text, "neutral", "the mood, in words")
+	assert_true(_node("MoodLabel").is_visible_in_tree())
+	assert_eq(_conversation.get_line_text(), "", "nothing said yet")
+	assert_false(_node("PlayerLine").visible, "nor by the player")
+	assert_false(_node("Thinking").visible)
+	assert_eq(_node("MessageInput").placeholder_text, "Say something in your own words…")
+	assert_true(_node("MessageInput").has_focus())
+	assert_false(_node("SpeakButton").disabled)
+
+	var panel: Control = _node("Panel")
+	var screen := panel.get_viewport_rect()
+	var rect := panel.get_global_rect()
+	assert_lte(rect.size.x, float(Conversation.PANEL_WIDTH), "at most 960 px wide")
+	assert_almost_eq(rect.get_center().x, screen.get_center().x, 1.0, "docked at the centre")
+	assert_gt(rect.end.y, screen.size.y - UiTokens.SPACE_7, "at the bottom")
+	assert_lt(rect.size.y, screen.size.y / 2.0, "the world stays visible above it")
+	assert_eq(panel.theme_type_variation, UiTokens.TYPE_DIALOGUE)
+
+	# Another NPC, another portrait.
+	_conversation.close()
+	await _open(_npc("fizzwick"))
+	assert_eq(porthole.texture.resource_path, NpcPortrait.path_for("fizzwick"))
+	assert_eq(_node("NameLabel").text, "Fizzwick Brassbottom")
+	assert_eq(_node("RoleLabel").text, "tinkerer")
+
+
+func test_sending_shows_the_thinking_dots_and_the_reply_replaces_them() -> void:
+	await _open(_npc("marta"))
+	await _shot("open")
+	var input: LineEdit = _node("MessageInput")
+	var thinking: BvThinking = _node("Thinking")
+	_reply("Stew's on, love. Sit yourself down.", "curious", [], 1.0)
+	input.text = "What's cooking tonight?"
+	(_node("SpeakButton") as Button).pressed.emit()
+	await wait_process_frames(2)
+
+	assert_true(_conversation.busy)
+	assert_true(thinking.is_visible_in_tree(), "the line becomes the thinking dots")
+	assert_eq(thinking.label, "Marta is thinking")
+	assert_true(thinking.is_animating(), "the dots pulse")
+	assert_eq(_conversation.get_line_text(), "", "no line while she thinks")
+	assert_false(input.editable, "the field is disabled")
+	assert_true(_node("SpeakButton").disabled, "and so is Speak")
+	assert_eq(input.text, "", "Speak sent what was typed")
+	assert_eq(_node("PlayerLine").text, "You: What's cooking tonight?", "the player's line shows above")
+	assert_true(_node("PlayerLine").visible)
+	await _shot("thinking")
+
+	await _wait_turn()
+	assert_false(thinking.visible, "the reply replaces the dots")
+	assert_eq(_conversation.get_line_text(), "Stew's on, love. Sit yourself down.")
+	assert_eq(_node("Line").theme_type_variation, UiTokens.TYPE_BODY_LG, "the NPC's line is body-lg")
+	assert_eq(_node("MoodLabel").text, "curious", "the mood, in words")
+	assert_true(input.editable)
+	assert_false(_node("SpeakButton").disabled)
+	assert_true(input.has_focus())
+	await _shot("reply")
+
+
+func test_the_thinking_dots_stand_still_with_reduced_motion() -> void:
+	ProjectSettings.set_setting(UiMotion.REDUCE_MOTION_SETTING, true)
+	await _open(_npc("marta"))
+	_reply("Hm.", "neutral", [], 0.5)
+	_conversation.send_message("Hello?")
+	await wait_process_frames(2)
+	var thinking: BvThinking = _node("Thinking")
+	assert_true(thinking.is_visible_in_tree())
+	assert_false(thinking.is_animating(), "no pulse")
+	for dot in thinking.get_dots():
+		assert_eq(dot.modulate.a, 1.0, "the dots stay lit")
+	await _wait_turn()
+
+
+func test_the_history_window_lists_every_line_in_order() -> void:
+	await _open(_npc("marta"))
+	_reply("Morning! Ale or stew?", "happy", [], 0.05)
+	_conversation.send_message("Good morning, Marta.")
+	await _wait_turn()
+	_reply("Stew it is. Mind, it's hot.", "neutral", [], 0.05)
+	_conversation.send_message("Stew, please.")
+	await _wait_turn()
+	assert_eq(_conversation.get_line_text(), "Stew it is. Mind, it's hot.", "the panel shows the last line only")
+	assert_false(_conversation.is_history_open())
+
+	(_node("HistoryButton") as Button).pressed.emit()
+	await wait_process_frames(2)
+	assert_true(_conversation.is_history_open(), "the History button opens it")
+	var window: BvWindow = _node("History")
+	assert_eq(window.title, "History")
+	assert_true(window.is_visible_in_tree())
+	var transcript := _conversation.get_transcript_text()
+	var lines := [
+		"You approach Marta Hollyhock.",
+		"You: Good morning, Marta.",
+		"Marta Hollyhock: Morning! Ale or stew?",
+		"You: Stew, please.",
+		"Marta Hollyhock: Stew it is. Mind, it's hot.",
+	]
+	var at := -1
+	for line in lines:
+		var found := transcript.find(line)
+		assert_gt(found, at, "\"%s\" comes next" % line)
+		at = found
+	assert_true(window.is_ancestor_of(_node("Transcript")), "the transcript is in the window")
+	await _shot("history")
+
+	var cancel := InputEventAction.new()
+	cancel.action = &"ui_cancel"
+	cancel.pressed = true
+	Input.parse_input_event(cancel)
+	await wait_process_frames(2)
+	assert_false(_conversation.is_history_open(), "Esc closes the window")
+	assert_true(_conversation.is_open(), "but not the conversation")
+	assert_true(_node("MessageInput").has_focus(), "the field has the focus back")
+
+
+func test_a_quest_offer_is_a_parchment_card_with_accept_and_decline_outside_it() -> void:
+	var marta := _npc("marta")
+	await _open(marta)
+	assert_false(_conversation.is_quest_card_shown())
+	_reply("Glowcaps, love. Three of them, from the stones.", "happy", [MARTA_QUEST], 0.1)
+	_conversation.send_message("Is there anything I can help you with?")
+	var turn := await _wait_turn()
+	assert_eq(turn.rejected, [] as Array[Dictionary], "the offer is valid")
+
+	assert_true(_conversation.is_quest_card_shown(), "the card shows")
+	var card: BvParchment = _node("QuestCard")
+	assert_true(card.is_visible_in_tree())
+	assert_eq(card.title, "Glowcaps for the stew")
+	assert_eq(card.meta, "Offered by Marta Hollyhock", "and who gives it")
+	var objectives := card.get_objectives().map(func(o: BvObjective) -> String: return o.text)
+	assert_eq(objectives, ["Bring 3 × Glowcap to Marta Hollyhock", "Go to the forest edge"], "its objectives")
+	assert_string_contains(card.text, "Reward: 2 × Glowcap stew")
+	var accept: Button = _node("AcceptButton")
+	var decline: Button = _node("DeclineButton")
+	for button in [accept, decline]:
+		assert_true(button.is_visible_in_tree())
+		assert_false(card.is_ancestor_of(button), "%s is not on the parchment" % button.text)
+	assert_eq(accept.theme_type_variation, &"", "Accept is the brass plate")
+	assert_eq(decline.theme_type_variation, UiTokens.TYPE_GHOST_BUTTON, "Decline is a ghost button")
+	assert_gt(accept.get_global_rect().position.y, card.get_global_rect().end.y - 1.0, "below the card")
+	assert_eq(_conversation.get_line_text(), "Glowcaps, love. Three of them, from the stones.")
+	await _shot("quest")
+
+	var quest := _village.quest_log.pending_offer("marta")
+	accept.pressed.emit()
+	await wait_process_frames(1)
+	assert_eq(quest.state, Quest.ACTIVE, "Accept starts the quest")
+	assert_false(_conversation.is_quest_card_shown())
+	assert_string_contains(_node("Narration").text, "You take on the quest \"Glowcaps for the stew\".",
+			"told under the line")
+	assert_string_contains(_conversation.get_transcript_text(), "You take on the quest \"Glowcaps for the stew\".")
+	_conversation.close()

@@ -294,27 +294,47 @@ Claude CLI provider, with a spinner that keeps turning while a request runs.
 
 - The player types **free text** to NPCs. There are no dialogue-option menus.
 - **UI**: `Conversation` (`scenes/ui/conversation.tscn`, one per village)
-  opens when the player uses an NPC's "Talk to <name>". A panel on the right
-  shows the NPC's name and mood, a scrolling transcript and a text input.
-  Enter sends; Esc closes. While it is open the player's controls are taken
+  opens when the player uses an NPC's "Talk to <name>". It is the design
+  system's Dialogue (see [UI](#ui)): a framed panel docked at the bottom
+  centre, at most 960 px wide, with the world visible above it. On the left
+  the NPC's portrait in a riveted porthole; on the right a brass nameplate
+  (name and role), the NPC's mood in words beside it, the player's last line
+  (small, muted), the NPC's line (`body-lg`), what just happened in italics
+  under it ("Marta Hollyhock gives you Bread."), and the free-text field
+  ("Say something in your own words…") with a Speak button. One line at a
+  time: the whole conversation, in order, is in the modal **History**
+  window (the History button; Esc closes the window, not the conversation).
+  There are no choices to pick from. Enter or Speak sends; Esc closes.
+  While it is open the player's controls are taken
   (typing does not walk), the mouse is freed, the camera swings 30° round the
   player so the NPC is in view, and the game clock is paused (see
   [Real-time world, slow brain](#real-time-world-slow-brain)).
 - **Turn flow**: each message is one `NpcBrain` turn on the smart tier, with
-  the NPC's context from the world data. "<name> is thinking…" shows until the
-  reply starts; the speech then **streams** into the transcript as it arrives,
-  and the NPC plays its talk gesture. The mood is shown when the turn is done.
+  the NPC's context from the world data. Until the reply starts the NPC's
+  line is the three-dot thinking indicator ("Marta is thinking"; the dots
+  stand still with reduced motion) and the field and buttons are disabled;
+  the speech then **streams** into the line as it arrives, and the NPC plays
+  its talk gesture. The mood is shown when the turn is done.
   Accepted actions are applied through the action registry with the village's
   world hooks; a `walk_to` becomes a goal the NPC walks to once the
   conversation is over, and a `give_item` puts the items in the player's
-  pack at once, with a line in the transcript ("Elowen Thistlewood gives you
-  Healing salve."). Rejected actions go to the debug console only.
-- **Quests**: an accepted `offer_quest` shows a **quest card** above the
-  input (title, description, objectives, reward) with **Accept** and
-  **Decline**; the buttons are disabled while the NPC is thinking. Opening a
-  conversation and every turn hand over what active quests have the player
-  bring to that NPC; `accept_quest`, `complete_objective` and
-  `complete_quest` each add a line to the transcript (see [Quests](#quests)).
+  pack at once, told under the line and in the history ("Elowen
+  Thistlewood gives you Healing salve."). Rejected actions go to the debug
+  console only.
+- **Quests**: an accepted `offer_quest` shows a **quest card** in the panel,
+  a `BvParchment` (title, "Offered by <giver>", description and reward,
+  objectives), with **Accept** (brass) and **Decline** (ghost) under it, off
+  the parchment; the buttons are disabled while the NPC is thinking. Opening
+  a conversation and every turn hand over what active quests have the
+  player bring to that NPC; `accept_quest`, `complete_objective` and
+  `complete_quest` are each told under the line and in the history (see
+  [Quests](#quests)).
+- **Portraits** (`NpcPortrait`): `assets/mossbrook_portraits/<npc_id>.png`,
+  264 px square busts on the porthole's dark ground, rendered from each
+  NPC's own model by `tools/render_npc_portraits.gd` (it needs a real
+  renderer: `xvfb-run -a godot --path . -s tools/render_npc_portraits.gd`).
+  An NPC without one gets `silhouette.png`. Painted portraits are a later
+  art task.
 - **Session context**: one brain per open conversation, so each prompt's user
   message carries the last exchanges of this conversation
   (`NpcBrain.history`, 12 lines). Earlier conversations reach the NPC
@@ -333,6 +353,8 @@ Claude CLI provider, with a spinner that keeps turning while a request runs.
   the input, so Enter tries again. The game never waits on the AI.
 
 ![Talking to Marta at the tavern: her reply streams in](images/village_conversation.jpg)
+
+![The History window: the whole conversation, in order](images/conversation_history.jpg)
 
 ## NPC memory
 
@@ -952,9 +974,19 @@ fantasy" look for the UI even though the 3D world is stylised low-poly.
   The materials they need are new layers of `BvStyleBox`: radial gradients
   (slot faces, the knob, keycaps, vellum, the seal), rivets, corner
   brackets, outer rings, edge lines, square-bottomed corners and mirrored
-  diamonds. Each focusable piece shows the `aether-400` focus ring. The
-  danger button, the sm and lg button sizes and the Bar, Dial, Hud, Field
-  and Dialogue components are still to come.
+  diamonds. Each focusable piece shows the `aether-400` focus ring.
+  - The Dialogue's parts (see [Conversation](#conversation)): the `Dialogue`
+    panel (the framed panel with `radius-3` corners), `BvPorthole` (a
+    132 px portrait cut to a circle in a 10 px bezel of the brass frame's
+    gradient, eight rivets and a gloss, all from theme textures), the
+    `Nameplate` (a small brass plate: `NameplateName` in `label`,
+    `NameplateRole` in italics, both on brass), `BvThinking` (three
+    accent dots that pulse one after the other, named in words for
+    assistive tech, still with reduced motion), and the small (32 px)
+    `SmallButton` and `SmallIronButton`.
+
+  The danger button, the lg button size and the Bar, Dial, Hud and Field
+  components are still to come.
 - **HUD** (`scenes/ui/hud.tscn`, `Hud`, in the player scene), following
   `design_system/components/Hud`: no Window frames, and the centre third of
   the screen kept clear except for the world prompt.

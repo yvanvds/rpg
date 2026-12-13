@@ -124,6 +124,15 @@ const COMPONENT_TYPES := [
 	["TAB_ROW", &"TabRow", &"HBoxContainer", "BvTabs: tabs 2 px apart."],
 	["TAB", &"Tab", &"Button", "BvTabs: a folder tab."],
 	["TAB_SELECTED", &"TabSelected", &"Tab", "BvTabs: the selected tab, joined to the body below."],
+	["SMALL_BUTTON", &"SmallButton", &"Button", "A small brass plate (bv-btn--sm), 32 px high."],
+	["SMALL_IRON_BUTTON", &"SmallIronButton", &"IronButton", "A small iron plate, 32 px high."],
+	["DIALOGUE", &"Dialogue", &"PanelContainer", "The conversation panel (Dialogue): a framed panel with large corners."],
+	["PORTHOLE", &"Porthole", &"Control", "BvPorthole: the riveted brass bezel round a portrait."],
+	["NAMEPLATE", &"Nameplate", &"PanelContainer", "The brass nameplate over an NPC's line."],
+	["NAMEPLATE_NAME", &"NameplateName", &"Label", "The nameplate's name (label, on brass)."],
+	["NAMEPLATE_ROLE", &"NameplateRole", &"Label", "The nameplate's role (italic, on brass)."],
+	["THINKING", &"Thinking", &"HBoxContainer", "BvThinking: the three dots, 6 px apart."],
+	["THINKING_DOT", &"ThinkingDot", &"Panel", "BvThinking: one dot."],
 ]
 
 ## The rarities, from the most common (ItemRarity).
@@ -211,6 +220,37 @@ const TAB_GAP := 2
 const STAT_GAP := 2
 ## .bv-menu__item: diamonds 8 px, space-4 from the text.
 const MENU_DIAMOND := 8
+## .bv-btn--sm: 32 px high, 12 px text.
+const BUTTON_SM_HEIGHT := 32
+const BUTTON_SM_FONT_SIZE := 12
+## .bv-dialogue: the large framed panel's corners.
+const DIALOGUE_RADIUS := 3
+## .bv-portrait: a 10 px brass bezel, its 1 px brass-900 inner line, and
+## the well lit at 50 % 30 %. .bv-portrait::after: a gloss lit at 35 % 20 %,
+## gone by 45 %. .bv-porthole::after: 6 px rivets, their stops in px of
+## their 3 px radius.
+const PORTHOLE_BEZEL := 10
+const PORTHOLE_WELL := [["iron-700", 0.0], ["surface-well", 1.0]]
+const PORTHOLE_WELL_CENTER := Vector2(0.5, 0.3)
+const PORTHOLE_GLOSS_CENTER := Vector2(0.35, 0.2)
+const PORTHOLE_GLOSS_REACH := 0.45
+const PORTHOLE_GLOSS_ALPHA := 0.22
+const PORTHOLE_RIVET := 6
+const PORTHOLE_RIVET_STOPS := [["brass-100", 1.0 / 3.0], ["brass-500", 1.6 / 3.0], ["brass-900", 2.6 / 3.0]]
+## Pixels of the gradient textures the porthole is drawn with.
+const PORTHOLE_TEXTURE := 64
+## .bv-nameplate: 5 px above and below the text, its shadow
+## (0 2px 4px rgba(0,0,0,.5)) and its text shadow (brass-100 at 45 %).
+## .bv-nameplate__role is 15 px.
+const NAMEPLATE_PAD_V := 5
+const NAMEPLATE_SHADOW_OFFSET := 2
+const NAMEPLATE_SHADOW_BLUR := 2
+const NAMEPLATE_SHADOW_ALPHA := 0.5
+const NAMEPLATE_TEXT_SHADOW_ALPHA := 0.45
+const NAMEPLATE_ROLE_SIZE := 15
+## .bv-thinking: 6 px dots, 6 px apart, in a 30 px line.
+const THINKING_DOT := 6
+const THINKING_HEIGHT := 30
 
 ## bundle.css --bv-grain: fine noise, 180 px tiles, at 8 % opacity. The
 ## SVG turbulence there is noisy in its alpha too, which halves its
@@ -1015,6 +1055,8 @@ class _ThemeBuild:
 		_list_items()
 		_menu()
 		_tabs()
+		_small_buttons()
+		_dialogue()
 
 	## A gradient's [colours, offsets] from [[token, offset], …], each colour
 	## passed through [param tone].
@@ -1310,3 +1352,103 @@ class _ThemeBuild:
 			if not selected:
 				for state in ["hover_", "hover_pressed_"]:
 					theme.set_color(StringName("font_%scolor" % state), type, c("ink"))
+
+	func _small_buttons() -> void:
+		var v := floori((BUTTON_SM_HEIGHT - t.styles["label"].line_height) / 2.0)
+		var plates := {
+			&"SmallButton": _plate("small_button", c("brass-300"), c("brass-500"), c("brass-900"), Color(0, 0, 0, 0)),
+			&"SmallIronButton": _plate("small_iron_button", c("iron-500"), c("iron-700"), c("brass-700"), Color(c("brass-100"), IRON_BEVEL_ALPHA)),
+		}
+		for type in plates:
+			for state in plates[type]:
+				var sb: BvStyleBox = plates[type][state]
+				_margins(sb, space(4), v, BUTTON_PRESS if state == "pressed" else 0)
+				theme.set_stylebox(StringName(state), type, sb)
+			theme.set_stylebox(&"hover_pressed", type, plates[type].pressed)
+			theme.set_font_size(&"font_size", type, BUTTON_SM_FONT_SIZE)
+
+	## A gradient texture of [param stops] ([[token, offset], …]),
+	## [constant PORTHOLE_TEXTURE] pixels square.
+	func _gradient_texture(id: String, stops: Array) -> GradientTexture2D:
+		var gradient := Gradient.new()
+		var colors := PackedColorArray()
+		var offsets := PackedFloat32Array()
+		for stop in stops:
+			colors.append(stop[0] if stop[0] is Color else c(stop[0]))
+			offsets.append(stop[1])
+		gradient.colors = colors
+		gradient.offsets = offsets
+		_id(gradient, id + "_gradient")
+		var tex := GradientTexture2D.new()
+		tex.gradient = gradient
+		tex.width = PORTHOLE_TEXTURE
+		tex.height = PORTHOLE_TEXTURE
+		return _id(tex, id)
+
+	## A radial gradient texture lit at [param center], reaching the
+	## farthest corner (radial-gradient(circle at …)) times [param reach].
+	func _radial_texture(id: String, stops: Array, center: Vector2, reach := 1.0) -> GradientTexture2D:
+		var tex := _gradient_texture(id, stops)
+		tex.fill = GradientTexture2D.FILL_RADIAL
+		tex.fill_from = center
+		var far := 0.0
+		for corner in [Vector2(0, 0), Vector2(1, 0), Vector2(0, 1), Vector2(1, 1)]:
+			far = maxf(far, center.distance_to(corner))
+		tex.fill_to = center + Vector2(far * reach, 0)
+		return tex
+
+	func _dialogue() -> void:
+		var panel := panel_style("dialogue")
+		panel.corner_radius = radius(DIALOGUE_RADIUS)
+		theme.set_stylebox(&"panel", &"Dialogue", panel)
+
+		# The porthole: the bezel is the brass frame's 145° gradient across
+		# the disc, the well and gloss radial gradients inside it.
+		var bezel := _gradient_texture("porthole_bezel", FRAME_STOPS)
+		var angle := deg_to_rad(145.0)
+		var dir := Vector2(sin(angle), -cos(angle))
+		var half := (absf(dir.x) + absf(dir.y)) * 0.5
+		bezel.fill_from = Vector2(0.5, 0.5) - dir * half
+		bezel.fill_to = Vector2(0.5, 0.5) + dir * half
+		theme.set_icon(&"bezel", &"Porthole", bezel)
+		theme.set_icon(&"well", &"Porthole", _radial_texture("porthole_well", PORTHOLE_WELL, PORTHOLE_WELL_CENTER))
+		var gloss := Color(c("vellum-100"), PORTHOLE_GLOSS_ALPHA)
+		theme.set_icon(&"gloss", &"Porthole", _radial_texture("porthole_gloss", [[gloss, 0.0], [Color(gloss, 0.0), 1.0]], PORTHOLE_GLOSS_CENTER, PORTHOLE_GLOSS_REACH))
+		var rivet_stops: Array = PORTHOLE_RIVET_STOPS.duplicate()
+		rivet_stops.append([Color(c("brass-900"), 0.0), 1.0])
+		theme.set_icon(&"rivet", &"Porthole", _radial_texture("porthole_rivet", rivet_stops, Vector2(0.5, 0.5), 0.5 / Vector2(0.5, 0.5).length()))
+		theme.set_color(&"line_color", &"Porthole", c("brass-900"))
+		theme.set_constant(&"bezel", &"Porthole", PORTHOLE_BEZEL)
+		theme.set_constant(&"rivet_size", &"Porthole", PORTHOLE_RIVET)
+		var shadow := _bv("porthole_shadow")
+		shadow.fill_top = c("brass-700")
+		shadow.fill_bottom = shadow.fill_top
+		shadow.corner_radius = t.radius["radius-pill"]
+		_drop(shadow)
+		theme.set_stylebox(&"shadow", &"Porthole", shadow)
+
+		var plate := _grained(_bv("nameplate"))
+		plate.fill_top = c("brass-300")
+		plate.fill_bottom = c("brass-500")
+		plate.corner_radius = radius(1)
+		plate.border_width = stroke("hair")
+		plate.border_color = c("brass-900")
+		_bevel(plate)
+		_shadow_below(plate, NAMEPLATE_SHADOW_ALPHA, NAMEPLATE_SHADOW_OFFSET, NAMEPLATE_SHADOW_BLUR)
+		_margins(plate, space(3), NAMEPLATE_PAD_V)
+		theme.set_stylebox(&"panel", &"Nameplate", plate)
+		for type in [&"NameplateName", &"NameplateRole"]:
+			_text_style(type, "label" if type == &"NameplateName" else "flavor", "on-brass")
+			theme.set_color(&"font_shadow_color", type, Color(c("brass-100"), NAMEPLATE_TEXT_SHADOW_ALPHA))
+			theme.set_constant(&"shadow_offset_x", type, 0)
+			theme.set_constant(&"shadow_offset_y", type, 1)
+		theme.set_font_size(&"font_size", &"NameplateRole", NAMEPLATE_ROLE_SIZE)
+
+		theme.set_constant(&"separation", &"Thinking", THINKING_DOT)
+		theme.set_constant(&"dot_size", &"Thinking", THINKING_DOT)
+		theme.set_constant(&"line_height", &"Thinking", THINKING_HEIGHT)
+		var dot := _flat("thinking_dot", c("accent-text"))
+		dot.set_corner_radius_all(t.radius["radius-pill"])
+		dot.anti_aliasing = true
+		theme.set_stylebox(&"panel", &"ThinkingDot", dot)
+

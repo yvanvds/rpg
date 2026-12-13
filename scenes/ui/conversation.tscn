@@ -1,54 +1,10 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/conversation.gd" id="1_conversation"]
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
-content_margin_left = 16.0
-content_margin_top = 12.0
-content_margin_right = 16.0
-content_margin_bottom = 12.0
-bg_color = Color(0.09, 0.075, 0.06, 0.88)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.72, 0.56, 0.3, 0.9)
-corner_radius_top_left = 6
-corner_radius_top_right = 6
-corner_radius_bottom_right = 6
-corner_radius_bottom_left = 6
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_card"]
-content_margin_left = 12.0
-content_margin_top = 8.0
-content_margin_right = 12.0
-content_margin_bottom = 8.0
-bg_color = Color(0.2, 0.15, 0.08, 0.95)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.95, 0.75, 0.35, 1)
-corner_radius_top_left = 4
-corner_radius_top_right = 4
-corner_radius_bottom_right = 4
-corner_radius_bottom_left = 4
-
-[sub_resource type="LabelSettings" id="LabelSettings_card_title"]
-font_size = 19
-font_color = Color(1, 0.85, 0.45, 1)
-
-[sub_resource type="LabelSettings" id="LabelSettings_card"]
-font_size = 15
-font_color = Color(0.93, 0.9, 0.82, 1)
-
-[sub_resource type="LabelSettings" id="LabelSettings_name"]
-font_size = 24
-font_color = Color(1, 0.88, 0.6, 1)
-
-[sub_resource type="LabelSettings" id="LabelSettings_small"]
-font_size = 15
-font_color = Color(0.8, 0.76, 0.68, 1)
+[ext_resource type="Script" path="res://scripts/ui/components/bv_porthole.gd" id="2_porthole"]
+[ext_resource type="Script" path="res://scripts/ui/components/bv_thinking.gd" id="3_thinking"]
+[ext_resource type="Script" path="res://scripts/ui/components/bv_parchment.gd" id="4_parchment"]
+[ext_resource type="Script" path="res://scripts/ui/components/bv_keyhint.gd" id="5_keyhint"]
 
 [node name="Conversation" type="CanvasLayer"]
 layer = 10
@@ -56,107 +12,167 @@ script = ExtResource("1_conversation")
 
 [node name="Panel" type="PanelContainer" parent="."]
 unique_name_in_owner = true
-anchors_preset = 3
-anchor_left = 1.0
+anchors_preset = 7
+anchor_left = 0.5
 anchor_top = 1.0
-anchor_right = 1.0
+anchor_right = 0.5
 anchor_bottom = 1.0
-offset_left = -644.0
-offset_top = -520.0
-offset_right = -24.0
+offset_left = -480.0
+offset_top = -24.0
+offset_right = 480.0
 offset_bottom = -24.0
-grow_horizontal = 0
+grow_horizontal = 2
 grow_vertical = 0
-theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+theme_type_variation = &"Dialogue"
 
-[node name="Layout" type="VBoxContainer" parent="Panel"]
-layout_mode = 2
-theme_override_constants/separation = 8
-
-[node name="Header" type="HBoxContainer" parent="Panel/Layout"]
-layout_mode = 2
-
-[node name="NameLabel" type="Label" parent="Panel/Layout/Header"]
+[node name="Row" type="HBoxContainer" parent="Panel"]
 unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Porthole" type="Control" parent="Panel/Row"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 0
+script = ExtResource("2_porthole")
+
+[node name="Main" type="VBoxContainer" parent="Panel/Row"]
 layout_mode = 2
 size_flags_horizontal = 3
+
+[node name="Header" type="HBoxContainer" parent="Panel/Row/Main"]
+layout_mode = 2
+theme_type_variation = &"TightRow"
+
+[node name="Nameplate" type="PanelContainer" parent="Panel/Row/Main/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 4
+theme_type_variation = &"Nameplate"
+
+[node name="NameRow" type="HBoxContainer" parent="Panel/Row/Main/Header/Nameplate"]
+layout_mode = 2
+theme_type_variation = &"TightRow"
+
+[node name="NameLabel" type="Label" parent="Panel/Row/Main/Header/Nameplate/NameRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 8
+theme_type_variation = &"NameplateName"
 text = "Name"
-label_settings = SubResource("LabelSettings_name")
+uppercase = true
 
-[node name="MoodLabel" type="Label" parent="Panel/Layout/Header"]
+[node name="RoleLabel" type="Label" parent="Panel/Row/Main/Header/Nameplate/NameRow"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Mood: neutral"
-label_settings = SubResource("LabelSettings_small")
+size_flags_vertical = 8
+theme_type_variation = &"NameplateRole"
+text = "role"
 
-[node name="Transcript" type="RichTextLabel" parent="Panel/Layout"]
+[node name="MoodLabel" type="Label" parent="Panel/Row/Main/Header"]
 unique_name_in_owner = true
 layout_mode = 2
-size_flags_vertical = 3
+theme_type_variation = &"Flavor"
+text = "neutral"
+
+[node name="Spacer" type="Control" parent="Panel/Row/Main/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+
+[node name="HistoryButton" type="Button" parent="Panel/Row/Main/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 4
 focus_mode = 0
-bbcode_enabled = true
-scroll_following = true
-theme_override_font_sizes/normal_font_size = 18
-theme_override_font_sizes/bold_font_size = 18
-theme_override_font_sizes/italics_font_size = 18
+theme_type_variation = &"SmallIronButton"
+text = "HISTORY"
 
-[node name="ThinkingLabel" type="Label" parent="Panel/Layout"]
+[node name="PlayerLine" type="Label" parent="Panel/Row/Main"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
-text = "thinking…"
-label_settings = SubResource("LabelSettings_small")
+theme_type_variation = &"BodyMuted"
+autowrap_mode = 3
 
-[node name="QuestCard" type="PanelContainer" parent="Panel/Layout"]
+[node name="Line" type="Label" parent="Panel/Row/Main"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"BodyLG"
+autowrap_mode = 3
+
+[node name="Thinking" type="HBoxContainer" parent="Panel/Row/Main"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_card")
+script = ExtResource("3_thinking")
 
-[node name="CardLayout" type="VBoxContainer" parent="Panel/Layout/QuestCard"]
-layout_mode = 2
-theme_override_constants/separation = 4
-
-[node name="QuestTitle" type="Label" parent="Panel/Layout/QuestCard/CardLayout"]
+[node name="Narration" type="Label" parent="Panel/Row/Main"]
 unique_name_in_owner = true
+visible = false
 layout_mode = 2
-text = "Quest"
-label_settings = SubResource("LabelSettings_card_title")
+theme_type_variation = &"Flavor"
 autowrap_mode = 3
 
-[node name="QuestDetails" type="Label" parent="Panel/Layout/QuestCard/CardLayout"]
+[node name="QuestOffer" type="VBoxContainer" parent="Panel/Row/Main"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+
+[node name="QuestCard" type="PanelContainer" parent="Panel/Row/Main/QuestOffer"]
 unique_name_in_owner = true
 layout_mode = 2
-label_settings = SubResource("LabelSettings_card")
-autowrap_mode = 3
+script = ExtResource("4_parchment")
 
-[node name="QuestButtons" type="HBoxContainer" parent="Panel/Layout/QuestCard/CardLayout"]
+[node name="QuestButtons" type="HBoxContainer" parent="Panel/Row/Main/QuestOffer"]
 layout_mode = 2
 alignment = 2
 
-[node name="AcceptButton" type="Button" parent="Panel/Layout/QuestCard/CardLayout/QuestButtons"]
+[node name="DeclineButton" type="Button" parent="Panel/Row/Main/QuestOffer/QuestButtons"]
 unique_name_in_owner = true
 layout_mode = 2
 focus_mode = 0
-text = "Accept"
+theme_type_variation = &"GhostButton"
+text = "DECLINE"
 
-[node name="DeclineButton" type="Button" parent="Panel/Layout/QuestCard/CardLayout/QuestButtons"]
+[node name="AcceptButton" type="Button" parent="Panel/Row/Main/QuestOffer/QuestButtons"]
 unique_name_in_owner = true
 layout_mode = 2
 focus_mode = 0
-text = "Decline"
+text = "ACCEPT"
 
-[node name="MessageInput" type="LineEdit" parent="Panel/Layout"]
+[node name="Ask" type="HBoxContainer" parent="Panel/Row/Main"]
+layout_mode = 2
+theme_type_variation = &"TightRow"
+
+[node name="MessageInput" type="LineEdit" parent="Panel/Row/Main/Ask"]
 unique_name_in_owner = true
 layout_mode = 2
-placeholder_text = "Say something…"
+size_flags_horizontal = 3
+placeholder_text = "Say something in your own words…"
 max_length = 400
 keep_editing_on_text_submit = true
-theme_override_font_sizes/font_size = 18
 
-[node name="HintLabel" type="Label" parent="Panel/Layout"]
+[node name="SpeakButton" type="Button" parent="Panel/Row/Main/Ask"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Enter: say it    Esc: leave"
-label_settings = SubResource("LabelSettings_small")
-horizontal_alignment = 2
+focus_mode = 0
+theme_type_variation = &"SmallButton"
+text = "SPEAK"
+
+[node name="Hints" type="HBoxContainer" parent="Panel/Row/Main"]
+layout_mode = 2
+alignment = 2
+
+[node name="SpeakHint" type="HBoxContainer" parent="Panel/Row/Main/Hints"]
+unique_name_in_owner = true
+layout_mode = 2
+script = ExtResource("5_keyhint")
+keys = PackedStringArray("Enter")
+action = "Speak"
+
+[node name="LeaveHint" type="HBoxContainer" parent="Panel/Row/Main/Hints"]
+unique_name_in_owner = true
+layout_mode = 2
+script = ExtResource("5_keyhint")
+keys = PackedStringArray("Esc")
+action = "Leave"

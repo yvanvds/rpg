@@ -3,30 +3,41 @@ extends CanvasLayer
 ## The conversation UI (scenes/ui/conversation.tscn): free-text talk with an
 ## NPC in the world (docs/DESIGN.md, "Conversation").
 ##
+## It is the design system's Dialogue (design_system/components/Dialogue): a
+## framed panel docked at the bottom centre, at most
+## [constant PANEL_WIDTH] px wide, with the world visible above it. On the
+## left the NPC's portrait in a riveted porthole (NpcPortrait, by NPC id);
+## on the right a brass nameplate with the NPC's name and role and its mood
+## in words beside it, the player's last line (small, muted), the NPC's
+## line, and the free-text field with a Speak button. One line at a time:
+## the whole conversation is in the History window (the History button).
+##
 ## [method open] starts a conversation with an Npc: the NPC stops and faces
 ## the player, the player's controls are taken away and the mouse is freed,
 ## and the game clock is paused (the world goes on around the player: other
-## NPCs keep idling, but nobody's schedule moves on). The panel shows the
-## NPC's name and mood, the transcript and a text input. Enter sends what the
-## player typed to the NPC's NpcBrain; Esc closes.
+## NPCs keep idling, but nobody's schedule moves on). Enter (or Speak) sends
+## what the player typed to the NPC's NpcBrain; Esc closes.
 ##
-## Each message is one NPC turn: "<name> is thinking…" shows while the AI
-## works, and the reply's speech appears as it streams in (when the provider
-## streams), while the NPC plays its talk gesture. The NPC's accepted actions
-## are applied through the action registry with the village's world hooks:
-## a walk_to sets a goal the NPC walks to once the conversation is over, and
-## a give_item moves the items into the player's pack at once, with a line
-## in the transcript ("Marta Hollyhock gives you 2 × Bread.").
-## Rejected actions only go to the debug console.
+## Each message is one NPC turn: while the AI works the NPC's line is the
+## three-dot thinking indicator ("Marta is thinking") and the field and
+## buttons are disabled; the reply's speech fills the line as it streams in
+## (when the provider streams), while the NPC plays its talk gesture. The
+## NPC's accepted actions are applied through the action registry with the
+## village's world hooks: a walk_to sets a goal the NPC walks to once the
+## conversation is over, and a give_item moves the items into the player's
+## pack at once, told under the line ("Marta Hollyhock gives you 2 ×
+## Bread.") and in the history. Rejected actions only go to the debug
+## console.
 ##
 ## Quests (docs/DESIGN.md, "Quests") come out of the talk: an accepted
-## offer_quest shows a quest card above the input, with the title, the
-## description, the objectives, the reward, and Accept and Decline. The
-## player may also agree in words: the NPC's accept_quest accepts it. Talking
-## to an NPC hands over what active quests have the player bring to it
-## (QuestLog.hand_over), when the conversation opens and after each turn,
-## and the NPC's complete_objective and complete_quest move quests on and
-## give the reward; each with a line in the transcript.
+## offer_quest shows a quest card in the panel, a parchment with the title,
+## the giver, the description, the objectives and the reward, with Accept
+## and Decline under it. The player may also agree in words: the NPC's
+## accept_quest accepts it. Talking to an NPC hands over what active quests
+## have the player bring to it (QuestLog.hand_over), when the conversation
+## opens and after each turn, and the NPC's complete_objective and
+## complete_quest move quests on and give the reward; each with a line
+## under the NPC's line and in the history.
 ##
 ## If the reply cannot be used
 ## (provider error, timeout), the NPC's fallback line is shown and the
@@ -71,6 +82,11 @@ const GROUP := &"conversation"
 ## degrees, so the NPC is not hidden behind the player's head.
 @export var camera_turn_deg := 30.0
 
+## .bv-dialogue: docked at the bottom centre, at most 960 px wide.
+const PANEL_WIDTH := 960
+## The History window's size.
+const HISTORY_SIZE := Vector2(720, 560)
+
 ## The AI provider the NPCs think with; null uses the `AI` autoload's.
 var provider: AiProvider
 ## Per-turn AI timeout in seconds; 0 or less uses the provider's default.
@@ -107,16 +123,27 @@ var _session := 0
 var _clock_was_paused := false
 var _mouse_mode_before := Input.MOUSE_MODE_VISIBLE
 
+## The narration under the NPC's line since the player last spoke.
+var _notes: PackedStringArray = []
+## The History window and the whole conversation in it, built in _ready.
+var _history: BvWindow
+var _transcript: RichTextLabel
+
 @onready var _panel: Control = %Panel
+@onready var _porthole: BvPorthole = %Porthole
 @onready var _name_label: Label = %NameLabel
+@onready var _role_label: Label = %RoleLabel
 @onready var _mood_label: Label = %MoodLabel
-@onready var _transcript: RichTextLabel = %Transcript
-@onready var _thinking_label: Label = %ThinkingLabel
+@onready var _player_line: Label = %PlayerLine
+@onready var _line: Label = %Line
+@onready var _thinking: BvThinking = %Thinking
+@onready var _narration: Label = %Narration
 @onready var _message_input: LineEdit = %MessageInput
-@onready var _hint: Label = %HintLabel
-@onready var _quest_card: Control = %QuestCard
-@onready var _quest_title: Label = %QuestTitle
-@onready var _quest_details: Label = %QuestDetails
+@onready var _speak_button: Button = %SpeakButton
+@onready var _history_button: Button = %HistoryButton
+@onready var _speak_hint: BvKeyhint = %SpeakHint
+@onready var _quest_offer: Control = %QuestOffer
+@onready var _quest_card: BvParchment = %QuestCard
 @onready var _accept_button: Button = %AcceptButton
 @onready var _decline_button: Button = %DeclineButton
 
@@ -128,13 +155,42 @@ func _enter_tree() -> void:
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_panel.hide()
-	_thinking_label.hide()
-	_message_input.text_submitted.connect(func(text: String) -> void:
-		_message_input.clear()
-		send_message(text))
-	_quest_card.hide()
+	_panel.custom_minimum_size.x = PANEL_WIDTH
+	(%Row as BoxContainer).add_theme_constant_override(&"separation", UiTokens.SPACE_5)
+	_thinking.hide()
+	_message_input.text_submitted.connect(_speak)
+	_speak_button.icon = UiGlyphs.texture("quill")
+	_speak_button.pressed.connect(func() -> void: _speak(_message_input.text))
+	_history_button.icon = UiGlyphs.texture("scroll")
+	_history_button.pressed.connect(open_history)
+	_quest_offer.hide()
 	_accept_button.pressed.connect(accept_offer)
 	_decline_button.pressed.connect(decline_offer)
+
+	_history = BvWindow.create("History", true)
+	_history.name = "History"
+	_history.hide()
+	_history.custom_minimum_size = HISTORY_SIZE
+	_history.closed.connect(_on_history_closed)
+	add_child(_history)
+	_history.owner = self
+	_history.unique_name_in_owner = true
+	var well := PanelContainer.new()
+	well.name = "Well"
+	well.theme_type_variation = UiTokens.TYPE_WELL
+	_history.body.add_child(well)
+	var margin := MarginContainer.new()
+	for side in [&"margin_left", &"margin_top", &"margin_right", &"margin_bottom"]:
+		margin.add_theme_constant_override(side, UiTokens.SPACE_3)
+	well.add_child(margin)
+	_transcript = RichTextLabel.new()
+	_transcript.name = "Transcript"
+	_transcript.bbcode_enabled = true
+	_transcript.scroll_following = true
+	_transcript.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	margin.add_child(_transcript)
+	_transcript.owner = self
+	_transcript.unique_name_in_owner = true
 
 
 ## Whether a conversation is open.
@@ -179,12 +235,18 @@ func open(the_npc: Npc, the_player: Player) -> bool:
 
 	_lines.clear()
 	_live_line = -1
+	_porthole.texture = NpcPortrait.load_for(npc.npc_id)
 	_name_label.text = npc.display_name()
+	_role_label.text = str(npc.sheet.get("role", "")).strip_edges()
+	_role_label.visible = _role_label.text != ""
+	_panel.accessibility_name = "Conversation with %s" % npc.display_name()
 	_show_mood("neutral")
 	_append("[i]You approach %s.[/i]" % _escape(npc.display_name()))
-	_hint.text = "Enter: say it    Esc: leave"
-	_thinking_label.hide()
-	_message_input.editable = true
+	_speak_hint.show()
+	_player_line.hide()
+	_show_line("")
+	_clear_notes()
+	_set_input_enabled(true)
 	_message_input.clear()
 	_panel.show()
 	_message_input.grab_focus()
@@ -210,7 +272,9 @@ func close() -> void:
 	npc = null
 	busy = false
 	offered_quest = null
-	_quest_card.hide()
+	_quest_offer.hide()
+	_history.close()
+	_thinking.hide()
 	_panel.hide()
 	_message_input.release_focus()
 	if is_instance_valid(the_npc):
@@ -235,10 +299,14 @@ func send_message(text: String) -> void:
 	var session := _session
 	brain.timeout_sec = timeout_sec
 	busy = true
-	_message_input.editable = false
+	_set_input_enabled(false)
 	_update_card_buttons()
-	_thinking_label.text = "%s is thinking…" % npc.display_name()
-	_thinking_label.show()
+	_player_line.text = "You: %s" % text
+	_player_line.show()
+	_clear_notes()
+	_line.hide()
+	_thinking.label = "%s is thinking" % _first_name(npc.display_name())
+	_thinking.show()
 	_append("[b]You:[/b] %s" % _escape(text))
 	_live_line = -1
 
@@ -247,7 +315,8 @@ func send_message(text: String) -> void:
 		return  # Closed meanwhile.
 
 	busy = false
-	_thinking_label.hide()
+	_thinking.hide()
+	_show_line(turn.speech, turn.fallback)
 	var line: String
 	if turn.fallback:
 		line = "[i]%s[/i]" % _escape(turn.speech)
@@ -266,20 +335,18 @@ func send_message(text: String) -> void:
 		if action.type == "give_item":
 			var count := NpcActionRegistry.item_count(action)
 			var item_name := _world().item_name(action.item_id)
-			_append("[i]%s gives you %s.[/i]" % [_escape(npc.display_name()),
-					_escape(item_name if count == 1 else "%d × %s" % [count, item_name])])
+			_narrate("%s gives you %s." % [npc.display_name(), _count_text(item_name, count)])
 		elif action.type == NpcActionRegistry.ACCEPT_QUEST:
 			_on_accepted(_accepted_from_npc())
 		elif action.type == NpcActionRegistry.COMPLETE_OBJECTIVE:
 			var quest: Quest = quest_log.get_quest(str(action.quest_id)) if quest_log != null else null
 			if quest != null:
-				_append("[i]Quest \"%s\": you have talked with %s.[/i]" % [_escape(quest.title),
-						_escape(npc.display_name())])
+				_narrate("Quest \"%s\": you have talked with %s." % [quest.title, npc.display_name()])
 		elif action.type == NpcActionRegistry.COMPLETE_QUEST:
 			var quest: Quest = quest_log.get_quest(str(action.quest_id)) if quest_log != null else null
 			if quest != null:
-				_append("[i]Quest complete: %s. %s gives you %s.[/i]" % [_escape(quest.title),
-						_escape(npc.display_name()), _escape(quest.reward_text())])
+				_narrate("Quest complete: %s. %s gives you %s." % [quest.title, npc.display_name(),
+						quest.reward_text()])
 	for entry in turn.rejected:
 		print("[Conversation] %s: rejected %s: %s"
 				% [npc.display_name(), JSON.stringify(entry.action), entry.reason])
@@ -293,25 +360,45 @@ func send_message(text: String) -> void:
 			return a.type == NpcActionRegistry.END_CONVERSATION):
 		_end_by_npc(session)
 	else:
-		_message_input.editable = true
-		_message_input.grab_focus()
+		_set_input_enabled(true)
+		if not _history.is_open():
+			_message_input.grab_focus()
 		_message_input.caret_column = _message_input.text.length()
 	turn_finished.emit(turn)
 
 
-## The transcript as plain text.
+## The transcript (the History window's), as plain text.
 func get_transcript_text() -> String:
 	return _transcript.get_parsed_text()
 
 
+## The NPC's line as shown, "" while it is thinking.
+func get_line_text() -> String:
+	return _line.text if _line.visible else ""
+
+
+## Opens the History window: every line of this conversation, in order.
+func open_history() -> void:
+	if is_open():
+		_history.open()
+
+
+func is_history_open() -> bool:
+	return _history.is_open()
+
+
 ## Whether the quest card shows.
 func is_quest_card_shown() -> bool:
-	return _quest_card.visible
+	return _quest_offer.visible
 
 
-## The quest card's title and details, as shown.
+## The quest card's text, as shown: the title, the giver, the description
+## and reward, and the objectives.
 func get_quest_card_text() -> String:
-	return "%s\n%s" % [_quest_title.text, _quest_details.text]
+	var lines := PackedStringArray([_quest_card.title, _quest_card.meta, _quest_card.text])
+	for objective in _quest_card.get_objectives():
+		lines.append(objective.text)
+	return "\n".join(lines)
 
 
 ## Accepts the offer on the quest card (its Accept button). Returns whether
@@ -323,7 +410,7 @@ func accept_offer() -> bool:
 	var quest := offered_quest
 	var why := quest_log.check_accept(quest.id)
 	if why != "":
-		_append("[i]You cannot take this on now: %s.[/i]" % _escape(why))
+		_narrate("You cannot take this on now: %s." % why)
 		return false
 	_on_accepted(quest, quest_log.accept(quest.id))
 	brain.note("(I accept your quest \"%s\".)" % quest.title)
@@ -339,7 +426,7 @@ func decline_offer() -> bool:
 		return false
 	var quest := offered_quest
 	quest_log.decline(quest.id)
-	_append("[i]You decline the quest \"%s\".[/i]" % _escape(quest.title))
+	_narrate("You decline the quest \"%s\"." % quest.title)
 	brain.note("(I decline your quest \"%s\".)" % quest.title)
 	_show_offer()
 	quest_answered.emit(quest, false)
@@ -347,7 +434,8 @@ func decline_offer() -> bool:
 
 
 func _input(event: InputEvent) -> void:
-	if is_open() and event.is_action_pressed(&"ui_cancel"):
+	# Esc in the History window closes the window (BvWindow), not the talk.
+	if is_open() and not _history.is_open() and event.is_action_pressed(&"ui_cancel"):
 		close()
 		get_viewport().set_input_as_handled()
 
@@ -362,7 +450,8 @@ func _process(_delta: float) -> void:
 func _on_speech(speech_so_far: String, session: int) -> void:
 	if session != _session or speech_so_far == "":
 		return
-	_thinking_label.hide()
+	_thinking.hide()
+	_show_line(speech_so_far)
 	var line := "[b]%s:[/b] %s" % [_escape(npc.display_name()), _escape(speech_so_far)]
 	if _live_line < 0:
 		_lines.append(line)
@@ -394,7 +483,7 @@ func _accepted_from_npc() -> Quest:
 func _on_accepted(quest: Quest, given: Variant = null) -> void:
 	if quest == null:
 		return
-	_append("[i]You take on the quest \"%s\".[/i]" % _escape(quest.title))
+	_narrate("You take on the quest \"%s\"." % quest.title)
 	var handed: Array = []
 	if given is Array:
 		handed = given
@@ -404,7 +493,7 @@ func _on_accepted(quest: Quest, given: Variant = null) -> void:
 				handed.append({"item_name": _world().item_name(objective.item_id), "count": int(objective.count)})
 	for entry in handed:
 		var item_name: String = entry.item.display_name if entry.has("item") else entry.item_name
-		_append("[i]%s gives you %s.[/i]" % [_escape(npc.display_name()), _escape(_count_text(item_name, entry.count))])
+		_narrate("%s gives you %s." % [npc.display_name(), _count_text(item_name, entry.count)])
 	_show_offer()
 
 
@@ -413,8 +502,8 @@ func _hand_over() -> void:
 	if quest_log == null or not is_open():
 		return
 	for entry in quest_log.hand_over(npc.npc_id):
-		_append("[i]You hand %s %s (%s).[/i]" % [_escape(npc.display_name()),
-				_escape(_count_text(entry.item.display_name, entry.count)), _escape(entry.quest.title)])
+		_narrate("You hand %s %s (%s)." % [npc.display_name(), _count_text(entry.item.display_name, entry.count),
+				entry.quest.title])
 
 
 ## Shows the quest card for the NPC's offer, or hides it when there is none.
@@ -422,15 +511,16 @@ func _show_offer() -> void:
 	var quest: Quest = quest_log.pending_offer(npc.npc_id) if quest_log != null and is_open() else null
 	var was := offered_quest
 	offered_quest = quest
-	_quest_card.visible = quest != null
+	_quest_offer.visible = quest != null
 	if quest == null:
 		return
-	_quest_title.text = "Quest: %s" % quest.title
-	var lines := PackedStringArray([quest.description])
+	_quest_card.title = quest.title
+	_quest_card.meta = "Offered by %s" % npc.display_name()
+	_quest_card.text = "%s\nReward: %s" % [quest.description, quest.reward_text()]
+	var objectives := []
 	for objective in quest.objectives:
-		lines.append("•  " + Quest.objective_text(objective, _world()))
-	lines.append("Reward: " + quest.reward_text())
-	_quest_details.text = "\n".join(lines)
+		objectives.append({"text": Quest.objective_text(objective, _world())})
+	_quest_card.set_objectives(objectives)
 	_update_card_buttons()
 	if was != quest:
 		quest_card_shown.emit(quest)
@@ -447,17 +537,60 @@ static func _count_text(item_name: String, count: int) -> String:
 
 func _end_by_npc(session: int) -> void:
 	ended = true
-	_message_input.editable = false
+	_set_input_enabled(false)
 	_message_input.clear()
-	_append("[i]%s has ended the conversation.[/i]" % _escape(npc.display_name()))
-	_hint.text = "Esc: leave"
+	_narrate("%s has ended the conversation." % npc.display_name())
+	_speak_hint.hide()
 	await get_tree().create_timer(end_delay_sec).timeout
 	if session == _session:
 		close()
 
 
 func _show_mood(mood: String) -> void:
-	_mood_label.text = "Mood: %s" % mood
+	_mood_label.text = mood
+	_mood_label.accessibility_name = "Mood: %s" % mood
+
+
+## Shows [param text] as the NPC's line; a [param fallback] line ("Marta
+## Hollyhock seems lost in thought.") is narration, in italics.
+func _show_line(text: String, fallback := false) -> void:
+	_line.theme_type_variation = UiTokens.TYPE_FLAVOR if fallback else UiTokens.TYPE_BODY_LG
+	_line.text = text
+	_line.show()
+
+
+## Makes the field and the Speak button usable, or not.
+func _set_input_enabled(enabled: bool) -> void:
+	_message_input.editable = enabled
+	_speak_button.disabled = not enabled
+
+
+func _speak(text: String) -> void:
+	_message_input.clear()
+	send_message(text)
+
+
+func _on_history_closed() -> void:
+	if is_open() and _message_input.editable:
+		_message_input.grab_focus()
+
+
+## Tells [param text] under the NPC's line and in the history.
+func _narrate(text: String) -> void:
+	_append("[i]%s[/i]" % _escape(text))
+	_notes.append(text)
+	_narration.text = "\n".join(_notes)
+	_narration.show()
+
+
+func _clear_notes() -> void:
+	_notes.clear()
+	_narration.text = ""
+	_narration.hide()
+
+
+static func _first_name(full_name: String) -> String:
+	return full_name.get_slice(" ", 0)
 
 
 func _append(bbcode: String) -> void:

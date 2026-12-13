@@ -26,8 +26,10 @@ const UI_FILES: Array[String] = [
 	"res://scripts/ui/components/bv_menu.gd",
 	"res://scripts/ui/components/bv_objective.gd",
 	"res://scripts/ui/components/bv_parchment.gd",
+	"res://scripts/ui/components/bv_porthole.gd",
 	"res://scripts/ui/components/bv_slot.gd",
 	"res://scripts/ui/components/bv_tabs.gd",
+	"res://scripts/ui/components/bv_thinking.gd",
 	"res://scripts/ui/components/bv_toasts.gd",
 	"res://scripts/ui/components/bv_tooltip.gd",
 	"res://scripts/ui/components/bv_window.gd",
@@ -38,8 +40,10 @@ const UI_FILES: Array[String] = [
 	"res://scenes/ui/components/bv_list.tscn",
 	"res://scenes/ui/components/bv_menu.tscn",
 	"res://scenes/ui/components/bv_parchment.tscn",
+	"res://scenes/ui/components/bv_porthole.tscn",
 	"res://scenes/ui/components/bv_slot.tscn",
 	"res://scenes/ui/components/bv_tabs.tscn",
+	"res://scenes/ui/components/bv_thinking.tscn",
 	"res://scenes/ui/components/bv_toasts.tscn",
 	"res://scenes/ui/components/bv_tooltip.tscn",
 	"res://scenes/ui/components/bv_window.tscn",
@@ -51,6 +55,9 @@ const UI_FILES: Array[String] = [
 	"res://scenes/player/player.tscn",
 	"res://scripts/player/player.gd",
 	"res://scenes/npc/npc.tscn",
+	"res://scenes/ui/conversation.tscn",
+	"res://scripts/ui/conversation.gd",
+	"res://scripts/npc/npc_portrait.gd",
 ]
 ## Every component (scripts/ui/components/, scenes/ui/components/) must be
 ## in [constant UI_FILES].

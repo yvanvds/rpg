@@ -287,3 +287,21 @@ const TYPE_TAB_ROW := &"TabRow"
 const TYPE_TAB := &"Tab"
 ## BvTabs: the selected tab, joined to the body below.
 const TYPE_TAB_SELECTED := &"TabSelected"
+## A small brass plate (bv-btn--sm), 32 px high.
+const TYPE_SMALL_BUTTON := &"SmallButton"
+## A small iron plate, 32 px high.
+const TYPE_SMALL_IRON_BUTTON := &"SmallIronButton"
+## The conversation panel (Dialogue): a framed panel with large corners.
+const TYPE_DIALOGUE := &"Dialogue"
+## BvPorthole: the riveted brass bezel round a portrait.
+const TYPE_PORTHOLE := &"Porthole"
+## The brass nameplate over an NPC's line.
+const TYPE_NAMEPLATE := &"Nameplate"
+## The nameplate's name (label, on brass).
+const TYPE_NAMEPLATE_NAME := &"NameplateName"
+## The nameplate's role (italic, on brass).
+const TYPE_NAMEPLATE_ROLE := &"NameplateRole"
+## BvThinking: the three dots, 6 px apart.
+const TYPE_THINKING := &"Thinking"
+## BvThinking: one dot.
+const TYPE_THINKING_DOT := &"ThinkingDot"

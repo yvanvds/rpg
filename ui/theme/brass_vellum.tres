@@ -298,6 +298,51 @@ shadow_blur = 2
 rivet_colors = PackedColorArray()
 rivet_offsets = PackedFloat32Array()
 
+[sub_resource type="FastNoiseLite" id="grain_wood_noise"]
+noise_type = 3
+seed = 1
+frequency = 0.16
+fractal_octaves = 2
+
+[sub_resource type="NoiseTexture2D" id="grain_wood"]
+width = 16
+height = 240
+noise = SubResource("grain_wood_noise")
+seamless = true
+
+[sub_resource type="StyleBox" id="dialogue"]
+resource_local_to_scene = false
+resource_name = ""
+content_margin_left = 28.0
+content_margin_top = 28.0
+content_margin_right = 28.0
+content_margin_bottom = 28.0
+script = ExtResource("bv_style_box")
+fill_top = Color(0.1254902, 0.101960786, 0.078431375, 1)
+fill_bottom = Color(0.08627451, 0.07058824, 0.05490196, 1)
+fill_split = 0.45
+corner_radius = 8
+radial_colors = PackedColorArray()
+radial_offsets = PackedFloat32Array()
+border_width = 4
+frame_colors = PackedColorArray(0.95686275, 0.8745098, 0.6509804, 1, 0.72156864, 0.5372549, 0.23137255, 1, 0.43137255, 0.30980393, 0.12156863, 1, 0.8901961, 0.7607843, 0.47843137, 1, 0.43137255, 0.30980393, 0.12156863, 1)
+frame_offsets = PackedFloat32Array(0, 0.22, 0.5, 0.78, 1)
+inner_outline_color = Color(0.16470589, 0.11372549, 0.043137256, 1)
+vignette_color = Color(0.043137256, 0.03529412, 0.02745098, 0.55)
+vignette_size = 28
+lip_color = Color(0, 0, 0, 0.85)
+lip_height = 2
+shadow_color = Color(0, 0, 0, 0.65)
+shadow_offset_y = 14
+shadow_blur = 18
+grain = SubResource("grain")
+grain_opacity = 0.04
+grain_wood = SubResource("grain_wood")
+grain_wood_opacity = 0.035
+grain_wood_stretch = Vector2(40, 1)
+rivet_colors = PackedColorArray()
+rivet_offsets = PackedFloat32Array()
+
 [sub_resource type="FontVariation" id="font_flavor"]
 base_font = ExtResource("eb_garamond_italic_variable")
 variation_opentype = {
@@ -1020,17 +1065,32 @@ frame_offsets = PackedFloat32Array()
 rivet_colors = PackedColorArray()
 rivet_offsets = PackedFloat32Array()
 
-[sub_resource type="FastNoiseLite" id="grain_wood_noise"]
-noise_type = 3
-seed = 1
-frequency = 0.16
-fractal_octaves = 2
-
-[sub_resource type="NoiseTexture2D" id="grain_wood"]
-width = 16
-height = 240
-noise = SubResource("grain_wood_noise")
-seamless = true
+[sub_resource type="StyleBox" id="nameplate"]
+resource_local_to_scene = false
+resource_name = ""
+content_margin_left = 12.0
+content_margin_top = 5.0
+content_margin_right = 12.0
+content_margin_bottom = 5.0
+script = ExtResource("bv_style_box")
+fill_top = Color(0.8901961, 0.7607843, 0.47843137, 1)
+fill_bottom = Color(0.72156864, 0.5372549, 0.23137255, 1)
+corner_radius = 2
+radial_colors = PackedColorArray()
+radial_offsets = PackedFloat32Array()
+border_width = 1
+border_color = Color(0.16470589, 0.11372549, 0.043137256, 1)
+frame_colors = PackedColorArray()
+frame_offsets = PackedFloat32Array()
+bevel_top_color = Color(1, 0.9411765, 0.78431374, 0.45)
+bevel_bottom_color = Color(0, 0, 0, 0.35)
+shadow_color = Color(0.043137256, 0.03529412, 0.02745098, 0.5)
+shadow_offset_y = 2
+shadow_blur = 2
+grain = SubResource("grain")
+grain_opacity = 0.04
+rivet_colors = PackedColorArray()
+rivet_offsets = PackedFloat32Array()
 
 [sub_resource type="StyleBox" id="panel"]
 resource_local_to_scene = false
@@ -1136,6 +1196,66 @@ shadow_offset_y = 14
 shadow_blur = 18
 grain = SubResource("grain")
 grain_opacity = 0.04
+rivet_colors = PackedColorArray()
+rivet_offsets = PackedFloat32Array()
+
+[sub_resource type="Gradient" id="porthole_bezel_gradient"]
+offsets = PackedFloat32Array(0, 0.22, 0.5, 0.78, 1)
+colors = PackedColorArray(0.95686275, 0.8745098, 0.6509804, 1, 0.72156864, 0.5372549, 0.23137255, 1, 0.43137255, 0.30980393, 0.12156863, 1, 0.8901961, 0.7607843, 0.47843137, 1, 0.43137255, 0.30980393, 0.12156863, 1)
+
+[sub_resource type="GradientTexture2D" id="porthole_bezel"]
+gradient = SubResource("porthole_bezel_gradient")
+fill_from = Vector2(0.100581855, -0.07042825)
+fill_to = Vector2(0.8994181, 1.0704283)
+
+[sub_resource type="Gradient" id="porthole_gloss_gradient"]
+colors = PackedColorArray(0.9372549, 0.8901961, 0.78431374, 0.22, 0.9372549, 0.8901961, 0.78431374, 0)
+
+[sub_resource type="GradientTexture2D" id="porthole_gloss"]
+gradient = SubResource("porthole_gloss_gradient")
+fill = 1
+fill_from = Vector2(0.35, 0.2)
+fill_to = Vector2(0.81384933, 0.2)
+
+[sub_resource type="Gradient" id="porthole_rivet_gradient"]
+offsets = PackedFloat32Array(0.33333334, 0.53333336, 0.8666667, 1)
+colors = PackedColorArray(0.95686275, 0.8745098, 0.6509804, 1, 0.72156864, 0.5372549, 0.23137255, 1, 0.16470589, 0.11372549, 0.043137256, 1, 0.16470589, 0.11372549, 0.043137256, 0)
+
+[sub_resource type="GradientTexture2D" id="porthole_rivet"]
+gradient = SubResource("porthole_rivet_gradient")
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(1, 0.5)
+
+[sub_resource type="Gradient" id="porthole_well_gradient"]
+colors = PackedColorArray(0.16862746, 0.16470589, 0.15686275, 1, 0.05490196, 0.043137256, 0.03137255, 1)
+
+[sub_resource type="GradientTexture2D" id="porthole_well"]
+gradient = SubResource("porthole_well_gradient")
+fill = 1
+fill_from = Vector2(0.5, 0.3)
+fill_to = Vector2(1.3602326, 0.3)
+
+[sub_resource type="StyleBox" id="porthole_shadow"]
+resource_local_to_scene = false
+resource_name = ""
+content_margin_left = -1.0
+content_margin_top = -1.0
+content_margin_right = -1.0
+content_margin_bottom = -1.0
+script = ExtResource("bv_style_box")
+fill_top = Color(0.43137255, 0.30980393, 0.12156863, 1)
+fill_bottom = Color(0.43137255, 0.30980393, 0.12156863, 1)
+corner_radius = 999
+radial_colors = PackedColorArray()
+radial_offsets = PackedFloat32Array()
+frame_colors = PackedColorArray()
+frame_offsets = PackedFloat32Array()
+lip_color = Color(0, 0, 0, 0.85)
+lip_height = 2
+shadow_color = Color(0, 0, 0, 0.65)
+shadow_offset_y = 14
+shadow_blur = 18
 rivet_colors = PackedColorArray()
 rivet_offsets = PackedFloat32Array()
 
@@ -1812,6 +1932,230 @@ grain_opacity = 0.04
 rivet_colors = PackedColorArray()
 rivet_offsets = PackedFloat32Array()
 
+[sub_resource type="StyleBox" id="small_button_disabled"]
+resource_local_to_scene = false
+resource_name = ""
+content_margin_left = 16.0
+content_margin_top = 8.0
+content_margin_right = 16.0
+content_margin_bottom = 8.0
+script = ExtResource("bv_style_box")
+fill_top = Color(0.5110651, 0.4984475, 0.47091812, 1)
+fill_bottom = Color(0.37663424, 0.35866365, 0.32884017, 1)
+corner_radius = 2
+radial_colors = PackedColorArray()
+radial_offsets = PackedFloat32Array()
+border_width = 1
+border_color = Color(0.08206459, 0.077094, 0.07021165, 1)
+frame_colors = PackedColorArray()
+frame_offsets = PackedFloat32Array()
+bevel_top_color = Color(1, 0.9411765, 0.78431374, 0.45)
+bevel_bottom_color = Color(0, 0, 0, 0.35)
+lip_color = Color(0.08206459, 0.077094, 0.07021165, 1)
+lip_height = 2
+shadow_color = Color(0.043137256, 0.03529412, 0.02745098, 0.5)
+shadow_offset_y = 4
+shadow_blur = 5
+grain = SubResource("grain")
+grain_opacity = 0.04
+rivet_colors = PackedColorArray()
+rivet_offsets = PackedFloat32Array()
+
+[sub_resource type="StyleBox" id="small_button_hover"]
+resource_local_to_scene = false
+resource_name = ""
+content_margin_left = 16.0
+content_margin_top = 8.0
+content_margin_right = 16.0
+content_margin_bottom = 8.0
+script = ExtResource("bv_style_box")
+fill_top = Color(0.9614118, 0.82164705, 0.5167059, 1)
+fill_bottom = Color(0.77929413, 0.5802353, 0.24988236, 1)
+corner_radius = 2
+radial_colors = PackedColorArray()
+radial_offsets = PackedFloat32Array()
+border_width = 1
+border_color = Color(0.17788236, 0.12282353, 0.04658824, 1)
+frame_colors = PackedColorArray()
+frame_offsets = PackedFloat32Array()
+bevel_top_color = Color(1, 0.9411765, 0.78431374, 0.45)
+bevel_bottom_color = Color(0, 0, 0, 0.35)
+lip_color = Color(0.17788236, 0.12282353, 0.04658824, 1)
+lip_height = 2
+shadow_color = Color(0.043137256, 0.03529412, 0.02745098, 0.5)
+shadow_offset_y = 4
+shadow_blur = 5
+grain = SubResource("grain")
+grain_opacity = 0.04
+rivet_colors = PackedColorArray()
+rivet_offsets = PackedFloat32Array()
+
+[sub_resource type="StyleBox" id="small_button_pressed"]
+resource_local_to_scene = false
+resource_name = ""
+content_margin_left = 16.0
+content_margin_top = 10.0
+content_margin_right = 16.0
+content_margin_bottom = 6.0
+script = ExtResource("bv_style_box")
+fill_top = Color(0.8901961, 0.7607843, 0.47843137, 1)
+fill_bottom = Color(0.72156864, 0.5372549, 0.23137255, 1)
+corner_radius = 2
+radial_colors = PackedColorArray()
+radial_offsets = PackedFloat32Array()
+border_width = 1
+border_color = Color(0.16470589, 0.11372549, 0.043137256, 1)
+frame_colors = PackedColorArray()
+frame_offsets = PackedFloat32Array()
+inset_color = Color(0.043137256, 0.03529412, 0.02745098, 0.4)
+inset_size = 7
+grain = SubResource("grain")
+grain_opacity = 0.04
+rivet_colors = PackedColorArray()
+rivet_offsets = PackedFloat32Array()
+offset_y = 2
+
+[sub_resource type="StyleBox" id="small_button_normal"]
+resource_local_to_scene = false
+resource_name = ""
+content_margin_left = 16.0
+content_margin_top = 8.0
+content_margin_right = 16.0
+content_margin_bottom = 8.0
+script = ExtResource("bv_style_box")
+fill_top = Color(0.8901961, 0.7607843, 0.47843137, 1)
+fill_bottom = Color(0.72156864, 0.5372549, 0.23137255, 1)
+corner_radius = 2
+radial_colors = PackedColorArray()
+radial_offsets = PackedFloat32Array()
+border_width = 1
+border_color = Color(0.16470589, 0.11372549, 0.043137256, 1)
+frame_colors = PackedColorArray()
+frame_offsets = PackedFloat32Array()
+bevel_top_color = Color(1, 0.9411765, 0.78431374, 0.45)
+bevel_bottom_color = Color(0, 0, 0, 0.35)
+lip_color = Color(0.16470589, 0.11372549, 0.043137256, 1)
+lip_height = 2
+shadow_color = Color(0.043137256, 0.03529412, 0.02745098, 0.5)
+shadow_offset_y = 4
+shadow_blur = 5
+grain = SubResource("grain")
+grain_opacity = 0.04
+rivet_colors = PackedColorArray()
+rivet_offsets = PackedFloat32Array()
+
+[sub_resource type="StyleBox" id="small_iron_button_disabled"]
+resource_local_to_scene = false
+resource_name = ""
+content_margin_left = 16.0
+content_margin_top = 8.0
+content_margin_right = 16.0
+content_margin_bottom = 8.0
+script = ExtResource("bv_style_box")
+fill_top = Color(0.18458965, 0.18382496, 0.18229553, 1)
+fill_bottom = Color(0.10758895, 0.10720659, 0.106441885, 1)
+corner_radius = 2
+radial_colors = PackedColorArray()
+radial_offsets = PackedFloat32Array()
+border_width = 1
+border_color = Color(0.21999633, 0.20814338, 0.18979044, 1)
+frame_colors = PackedColorArray()
+frame_offsets = PackedFloat32Array()
+bevel_top_color = Color(0.95686275, 0.8745098, 0.6509804, 0.14)
+bevel_bottom_color = Color(0, 0, 0, 0.35)
+lip_color = Color(0.08206459, 0.077094, 0.07021165, 1)
+lip_height = 2
+shadow_color = Color(0.043137256, 0.03529412, 0.02745098, 0.5)
+shadow_offset_y = 4
+shadow_blur = 5
+grain = SubResource("grain")
+grain_opacity = 0.04
+rivet_colors = PackedColorArray()
+rivet_offsets = PackedFloat32Array()
+
+[sub_resource type="StyleBox" id="small_iron_button_hover"]
+resource_local_to_scene = false
+resource_name = ""
+content_margin_left = 16.0
+content_margin_top = 8.0
+content_margin_right = 16.0
+content_margin_bottom = 8.0
+script = ExtResource("bv_style_box")
+fill_top = Color(0.31341177, 0.30494118, 0.28800002, 1)
+fill_bottom = Color(0.18211766, 0.17788236, 0.16941176, 1)
+corner_radius = 2
+radial_colors = PackedColorArray()
+radial_offsets = PackedFloat32Array()
+border_width = 1
+border_color = Color(0.46588236, 0.33458826, 0.13129412, 1)
+frame_colors = PackedColorArray()
+frame_offsets = PackedFloat32Array()
+bevel_top_color = Color(0.95686275, 0.8745098, 0.6509804, 0.14)
+bevel_bottom_color = Color(0, 0, 0, 0.35)
+lip_color = Color(0.17788236, 0.12282353, 0.04658824, 1)
+lip_height = 2
+shadow_color = Color(0.043137256, 0.03529412, 0.02745098, 0.5)
+shadow_offset_y = 4
+shadow_blur = 5
+grain = SubResource("grain")
+grain_opacity = 0.04
+rivet_colors = PackedColorArray()
+rivet_offsets = PackedFloat32Array()
+
+[sub_resource type="StyleBox" id="small_iron_button_pressed"]
+resource_local_to_scene = false
+resource_name = ""
+content_margin_left = 16.0
+content_margin_top = 10.0
+content_margin_right = 16.0
+content_margin_bottom = 6.0
+script = ExtResource("bv_style_box")
+fill_top = Color(0.2901961, 0.28235295, 0.26666668, 1)
+fill_bottom = Color(0.16862746, 0.16470589, 0.15686275, 1)
+corner_radius = 2
+radial_colors = PackedColorArray()
+radial_offsets = PackedFloat32Array()
+border_width = 1
+border_color = Color(0.43137255, 0.30980393, 0.12156863, 1)
+frame_colors = PackedColorArray()
+frame_offsets = PackedFloat32Array()
+inset_color = Color(0.043137256, 0.03529412, 0.02745098, 0.4)
+inset_size = 7
+grain = SubResource("grain")
+grain_opacity = 0.04
+rivet_colors = PackedColorArray()
+rivet_offsets = PackedFloat32Array()
+offset_y = 2
+
+[sub_resource type="StyleBox" id="small_iron_button_normal"]
+resource_local_to_scene = false
+resource_name = ""
+content_margin_left = 16.0
+content_margin_top = 8.0
+content_margin_right = 16.0
+content_margin_bottom = 8.0
+script = ExtResource("bv_style_box")
+fill_top = Color(0.2901961, 0.28235295, 0.26666668, 1)
+fill_bottom = Color(0.16862746, 0.16470589, 0.15686275, 1)
+corner_radius = 2
+radial_colors = PackedColorArray()
+radial_offsets = PackedFloat32Array()
+border_width = 1
+border_color = Color(0.43137255, 0.30980393, 0.12156863, 1)
+frame_colors = PackedColorArray()
+frame_offsets = PackedFloat32Array()
+bevel_top_color = Color(0.95686275, 0.8745098, 0.6509804, 0.14)
+bevel_bottom_color = Color(0, 0, 0, 0.35)
+lip_color = Color(0.16470589, 0.11372549, 0.043137256, 1)
+lip_height = 2
+shadow_color = Color(0.043137256, 0.03529412, 0.02745098, 0.5)
+shadow_offset_y = 4
+shadow_blur = 5
+grain = SubResource("grain")
+grain_opacity = 0.04
+rivet_colors = PackedColorArray()
+rivet_offsets = PackedFloat32Array()
+
 [sub_resource type="StyleBox" id="tab_disabled"]
 resource_local_to_scene = false
 resource_name = ""
@@ -2027,6 +2371,13 @@ frame_offsets = PackedFloat32Array()
 edge_bottom_color = Color(0.43137255, 0.30980393, 0.12156863, 1)
 rivet_colors = PackedColorArray()
 rivet_offsets = PackedFloat32Array()
+
+[sub_resource type="StyleBoxFlat" id="thinking_dot"]
+bg_color = Color(0.8901961, 0.7607843, 0.47843137, 1)
+corner_radius_top_left = 999
+corner_radius_top_right = 999
+corner_radius_bottom_right = 999
+corner_radius_bottom_left = 999
 
 [sub_resource type="FontVariation" id="font_title_lg"]
 base_font = ExtResource("cinzel_variable")
@@ -2462,6 +2813,8 @@ CloseKnob/styles/hover = SubResource("close_knob_hover")
 CloseKnob/styles/hover_pressed = SubResource("close_knob_pressed")
 CloseKnob/styles/normal = SubResource("close_knob_normal")
 CloseKnob/styles/pressed = SubResource("close_knob_pressed")
+Dialogue/base_type = &"PanelContainer"
+Dialogue/styles/panel = SubResource("dialogue")
 Divider/base_type = &"Control"
 Divider/colors/gem_color = Color(0.72156864, 0.5372549, 0.23137255, 1)
 Divider/colors/gem_light_color = Color(0.95686275, 0.8745098, 0.6509804, 1)
@@ -2730,6 +3083,24 @@ MenuItem/styles/hover = SubResource("menu_item_hover")
 MenuItem/styles/hover_pressed = SubResource("menu_item_pressed")
 MenuItem/styles/normal = SubResource("menu_item_normal")
 MenuItem/styles/pressed = SubResource("menu_item_pressed")
+Nameplate/base_type = &"PanelContainer"
+Nameplate/styles/panel = SubResource("nameplate")
+NameplateName/base_type = &"Label"
+NameplateName/colors/font_color = Color(0.16470589, 0.11372549, 0.043137256, 1)
+NameplateName/colors/font_shadow_color = Color(0.95686275, 0.8745098, 0.6509804, 0.45)
+NameplateName/constants/line_spacing = -2
+NameplateName/constants/shadow_offset_x = 0
+NameplateName/constants/shadow_offset_y = 1
+NameplateName/font_sizes/font_size = 13
+NameplateName/fonts/font = SubResource("font_label")
+NameplateRole/base_type = &"Label"
+NameplateRole/colors/font_color = Color(0.16470589, 0.11372549, 0.043137256, 1)
+NameplateRole/colors/font_shadow_color = Color(0.95686275, 0.8745098, 0.6509804, 0.45)
+NameplateRole/constants/line_spacing = 1
+NameplateRole/constants/shadow_offset_x = 0
+NameplateRole/constants/shadow_offset_y = 1
+NameplateRole/font_sizes/font_size = 15
+NameplateRole/fonts/font = SubResource("font_flavor")
 Objective/base_type = &"Label"
 Objective/colors/box_color = Color(0.16470589, 0.12156863, 0.078431375, 1)
 Objective/colors/cross_color = Color(0.5568628, 0.16470589, 0.10980392, 0)
@@ -2773,6 +3144,15 @@ PopupMenu/font_sizes/font_size = 17
 PopupMenu/fonts/font = SubResource("font_body")
 PopupMenu/styles/hover = SubResource("item_list_hovered")
 PopupMenu/styles/panel = SubResource("popup_panel")
+Porthole/base_type = &"Control"
+Porthole/colors/line_color = Color(0.16470589, 0.11372549, 0.043137256, 1)
+Porthole/constants/bezel = 10
+Porthole/constants/rivet_size = 6
+Porthole/icons/bezel = SubResource("porthole_bezel")
+Porthole/icons/gloss = SubResource("porthole_gloss")
+Porthole/icons/rivet = SubResource("porthole_rivet")
+Porthole/icons/well = SubResource("porthole_well")
+Porthole/styles/shadow = SubResource("porthole_shadow")
 PromptName/base_type = &"Label"
 PromptName/colors/font_color = Color(0.7019608, 0.64705884, 0.54901963, 1)
 PromptName/colors/font_outline_color = Color(0.043137256, 0.03529412, 0.02745098, 0.6)
@@ -2935,6 +3315,20 @@ SlotUncommon/styles/hover = SubResource("slot_uncommon_hover")
 SlotUncommon/styles/hover_pressed = SubResource("slot_uncommon_pressed")
 SlotUncommon/styles/normal = SubResource("slot_uncommon_normal")
 SlotUncommon/styles/pressed = SubResource("slot_uncommon_pressed")
+SmallButton/base_type = &"Button"
+SmallButton/font_sizes/font_size = 12
+SmallButton/styles/disabled = SubResource("small_button_disabled")
+SmallButton/styles/hover = SubResource("small_button_hover")
+SmallButton/styles/hover_pressed = SubResource("small_button_pressed")
+SmallButton/styles/normal = SubResource("small_button_normal")
+SmallButton/styles/pressed = SubResource("small_button_pressed")
+SmallIronButton/base_type = &"IronButton"
+SmallIronButton/font_sizes/font_size = 12
+SmallIronButton/styles/disabled = SubResource("small_iron_button_disabled")
+SmallIronButton/styles/hover = SubResource("small_iron_button_hover")
+SmallIronButton/styles/hover_pressed = SubResource("small_iron_button_pressed")
+SmallIronButton/styles/normal = SubResource("small_iron_button_normal")
+SmallIronButton/styles/pressed = SubResource("small_iron_button_pressed")
 StatDown/base_type = &"Label"
 StatDown/colors/font_color = Color(0.8862745, 0.40392157, 0.30980393, 1)
 StatDown/constants/line_spacing = 0
@@ -3010,6 +3404,12 @@ TextEdit/fonts/font = SubResource("font_body")
 TextEdit/styles/focus = SubResource("focus_ring")
 TextEdit/styles/normal = SubResource("input")
 TextEdit/styles/read_only = SubResource("input_read_only")
+Thinking/base_type = &"HBoxContainer"
+Thinking/constants/dot_size = 6
+Thinking/constants/line_height = 30
+Thinking/constants/separation = 6
+ThinkingDot/base_type = &"Panel"
+ThinkingDot/styles/panel = SubResource("thinking_dot")
 TightRow/base_type = &"HBoxContainer"
 TightRow/constants/separation = 8
 TitleDanger/base_type = &"Label"
