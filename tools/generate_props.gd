@@ -242,10 +242,13 @@ func _item_spear() -> void:
 
 
 ## A gauntlet lying on its palm, fingers along +x: a tinted cuff, hand and
-## fingers, with brass knuckle plates.
+## fingers, with brass knuckle plates. No two parts share a face: the tinted
+## cuff starts inside the leather wrist band, so the band's end cap is the
+## only surface at the open end, and the front plate stops short of the
+## hand's front (coplanar faces of different colours z-fight).
 func _item_gauntlet() -> void:
 	var along_x := Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(0, 0.07, 0))
-	_cylinder(TINT, along_x, 0.07, -0.2, 0.0, 10)
+	_cylinder(TINT, along_x, 0.07, -0.185, 0.0, 10)
 	_cylinder(LEATHER, along_x, 0.075, -0.2, -0.17, 10)
 	_cube(TINT, Vector3(0.075, 0.05, 0), Vector3(0.075, 0.04, 0.065))
 	for i in 4:
@@ -253,7 +256,7 @@ func _item_gauntlet() -> void:
 		var length := 0.09 - absf(i - 1.5) * 0.015
 		_cube(TINT, Vector3(0.15 + length / 2.0, 0.03, z), Vector3(length / 2.0, 0.02, 0.013))
 	_cube(TINT, Vector3(0.06, 0.03, 0.0825), Vector3(0.04, 0.02, 0.0175))
-	_cube(BRASS, Vector3(0.13, 0.095, 0), Vector3(0.02, 0.008, 0.06))
+	_cube(BRASS, Vector3(0.129, 0.095, 0), Vector3(0.02, 0.008, 0.06))
 	_cube(BRASS, Vector3(0.04, 0.095, 0), Vector3(0.02, 0.008, 0.05))
 
 
