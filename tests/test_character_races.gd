@@ -6,6 +6,7 @@ extends GutTest
 ## against its race's ranges, and changing race moves the sliders into the
 ## new race's ranges and resets the extras it does not have. The dwarf
 ## preset stands 1.30-1.45 m tall, the elf preset taller than the human's.
+## The dwarf's arms reach as far down its legs as the human's (#49).
 
 const BASE_BODY := preload("res://scenes/characters/base_body.tscn")
 const ELF_EARS: Array[String] = ["elf_ear_length", "elf_ear_point", "elf_ear_angle"]
@@ -164,6 +165,28 @@ func test_the_dwarf_is_short_and_the_elf_tall() -> void:
 	assert_lt(tallest, 1.6, "the tallest dwarf (%.2f m) is still short" % tallest)
 
 
+## #49: the dwarf's arms are as long for its legs as the human's: in the
+## idle pose, its fingertips hang over the thigh, at the same share of its
+## hip height as the human's. That holds for the shortest and the tallest
+## dwarf the ranges allow, so arm length follows height.
+func test_the_dwarfs_arms_reach_as_far_down_its_legs_as_the_humans() -> void:
+	var human := _reach(CharacterAppearance.preset("human"))
+	var dwarves := {"preset": CharacterAppearance.preset("dwarf")}
+	for end in [0, 1]:
+		var dwarf := CharacterAppearance.preset("dwarf")
+		for id in ["height", "leg_length"]:
+			assert_eq(dwarf.set_value(id, _races.slider_range("dwarf", id)[end]), "")
+		dwarves["shortest" if end == 0 else "tallest"] = dwarf
+	for name: String in dwarves:
+		var dwarf := _reach(dwarves[name])
+		assert_between(dwarf.tip, dwarf.knee, dwarf.hip,
+				"the %s dwarf's fingertips (%.2f m) hang over the thigh (knee %.2f m, hip %.2f m)"
+				% [name, dwarf.tip, dwarf.knee, dwarf.hip])
+		assert_almost_eq(dwarf.tip / dwarf.hip, human.tip / human.hip, 0.05,
+				"the %s dwarf's fingertips hang at %.2f of its hip height, the human's at %.2f"
+				% [name, dwarf.tip / dwarf.hip, human.tip / human.hip])
+
+
 func test_the_race_extras_reshape_the_model() -> void:
 	var model: Node3D = BASE_BODY.instantiate()
 	add_child_autofree(model)
@@ -209,6 +232,22 @@ func _standing_height(looks: CharacterAppearance) -> float:
 			top = maxf(top, point.y)
 			bottom = minf(bottom, point.y)
 	return top - bottom
+
+
+## The heights (m) of the left hip, knee and fingertips (the middle finger's
+## last joint) of [param looks] at the start of the idle clip.
+func _reach(looks: CharacterAppearance) -> Dictionary:
+	var model: Node3D = BASE_BODY.instantiate()
+	add_child_autofree(model)
+	assert_true(looks.apply(model))
+	var player := CharacterAnimations.find_player(model)
+	assert_true(CharacterAnimations.play(player, &"idle"))
+	player.seek(0.0, true)
+	var skeleton: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
+	var height := func(bone: String) -> float:
+		return (skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone(bone)).origin).y
+	return {"hip": height.call("LeftUpperLeg"), "knee": height.call("LeftLowerLeg"),
+			"tip": height.call("LeftMiddleDistal")}
 
 
 func _human() -> Dictionary:

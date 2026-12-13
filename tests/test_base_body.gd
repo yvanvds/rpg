@@ -128,6 +128,83 @@ func test_walk_and_run_feet_move_at_the_clips_ground_speed() -> void:
 	animation_player.speed_scale = 1.0
 
 
+## A body with other legs has another stride (#47): its planted feet move at
+## the clip's ground speed scaled to its thighs and shins, which is what
+## ground_speed_on gives and the player plays walk and run by. Without the
+## scaling, the short bodies' feet would slide by 20-50%.
+func test_shaped_legs_scale_the_ground_speed_to_their_stride() -> void:
+	var animation_player := _animation_player()
+	var skeleton: Skeleton3D = _model().find_children("*", "Skeleton3D", true, false)[0]
+	var base_motion_scale := skeleton.motion_scale
+	var bodies := {
+		"short legs": _appearance({"leg_length": -1.0, "height": -1.0}),
+		"long legs": _appearance({"leg_length": 1.0, "height": 1.0}),
+		"short thighs, long shins": _appearance({"leg_length": 0.5, "height": -0.5}),
+		"the dwarf preset": CharacterAppearance.preset("dwarf"),
+	}
+	for body: String in bodies:
+		var looks: CharacterAppearance = bodies[body]
+		assert_true(looks.apply(_model()), body)
+		var legs := CharacterAppearance.leg_scales(_model())
+		match body:
+			"long legs":
+				assert_gt(minf(legs.x, legs.y), 1.3, "%s: longer thighs and shins (%s)" % [body, legs])
+			"short thighs, long shins":
+				assert_true(legs.x < 0.9 and legs.y > 1.0, "%s: %s" % [body, legs])
+			_:
+				assert_lt(maxf(legs.x, legs.y), 0.8, "%s: shorter thighs and shins (%s)" % [body, legs])
+		# The same "planted" margin, relative to the body's size.
+		var margin := 0.02 * skeleton.motion_scale / base_motion_scale
+		for clip: StringName in CharacterAnimations.GROUND_SPEEDS:
+			var expected := CharacterAnimations.ground_speed_on(animation_player, clip)
+			var animation := animation_player.get_animation(clip)
+			animation_player.play(clip)
+			var speeds: Array[float] = []
+			for bone in [&"LeftFoot", &"RightFoot"]:
+				speeds.append(_planted_speed(animation_player, skeleton, animation, skeleton.find_bone(bone), margin))
+			var measured: float = (speeds[0] + speeds[1]) / 2.0
+			assert_almost_eq(measured, expected, expected * 0.12,
+					"%s, %s: planted feet move at %.2f m/s, the scaled clip says %.2f (unscaled %.2f)"
+					% [body, clip, measured, expected, CharacterAnimations.ground_speed(clip)])
+		CharacterAnimations.play(animation_player, &"walk")
+		assert_almost_eq(_player.animation_speed_scale(&"walk", _player.walk_speed),
+				_player.walk_speed / CharacterAnimations.ground_speed_on(animation_player, &"Walk"), 0.001,
+				"%s: the player walks at the scaled ground speed" % body)
+		assert_almost_eq(_player.animation_speed_scale(&"run", _player.sprint_speed),
+				_player.sprint_speed / CharacterAnimations.ground_speed_on(animation_player, &"Jog_Fwd"), 0.001,
+				"%s: the player runs at the scaled ground speed" % body)
+	animation_player.speed_scale = 1.0
+
+
+## A baked body keeps its joints, so it keeps its stride.
+func test_a_baked_body_keeps_its_scaled_ground_speed() -> void:
+	var looks := CharacterAppearance.preset("dwarf")
+	looks.apply(_model())
+	var live := CharacterAnimations.ground_speed_on(_animation_player(), &"Walk")
+	assert_true(looks.bake(_model()))
+	assert_almost_eq(CharacterAnimations.ground_speed_on(_animation_player(), &"Walk"), live, 0.0001)
+	assert_lt(live, CharacterAnimations.ground_speed(&"Walk") * 0.8, "a dwarf's stride is shorter")
+
+
+func test_an_unshaped_body_keeps_the_clips_ground_speed() -> void:
+	assert_eq(CharacterAppearance.leg_scales(_model()), Vector2.ONE, "no appearance applied")
+	for clip: StringName in CharacterAnimations.GROUND_SPEEDS:
+		assert_eq(CharacterAnimations.ground_speed_on(_animation_player(), clip), CharacterAnimations.ground_speed(clip))
+	assert_true(CharacterAppearance.new().apply(_model()))
+	assert_almost_eq(CharacterAppearance.leg_scales(_model()), Vector2.ONE, Vector2.ONE * 0.0001,
+			"the default appearance")
+	for clip: StringName in CharacterAnimations.GROUND_SPEEDS:
+		assert_almost_eq(CharacterAnimations.ground_speed_on(_animation_player(), clip),
+				CharacterAnimations.ground_speed(clip), 0.0001, "%s on the default appearance" % clip)
+
+
+func _appearance(values: Dictionary) -> CharacterAppearance:
+	var looks := CharacterAppearance.new()
+	for id: String in values:
+		assert_eq(looks.set_value(id, values[id]), "", id)
+	return looks
+
+
 func test_the_player_plays_walk_and_run_at_the_ground_speed() -> void:
 	CharacterAnimations.play(_animation_player(), &"walk")
 	assert_almost_eq(_player.animation_speed_scale(&"walk", _player.walk_speed),
@@ -138,9 +215,9 @@ func test_the_player_plays_walk_and_run_at_the_ground_speed() -> void:
 
 
 ## The median forward speed of a foot bone, in the model's space, over the
-## frames where it is within 2 cm of its lowest point.
+## frames where it is within [param margin] (2 cm) of its lowest point.
 func _planted_speed(animation_player: AnimationPlayer, skeleton: Skeleton3D, animation: Animation,
-		bone: int) -> float:
+		bone: int, margin := 0.02) -> float:
 	var steps := 120
 	var points: Array[Vector3] = []
 	var to_model := _model().global_transform.affine_inverse() * skeleton.global_transform
@@ -153,7 +230,7 @@ func _planted_speed(animation_player: AnimationPlayer, skeleton: Skeleton3D, ani
 	var speeds: Array[float] = []
 	var step_time := animation.length / steps
 	for i in steps:
-		if points[i].y < lowest + 0.02 and points[i + 1].y < lowest + 0.02:
+		if points[i].y < lowest + margin and points[i + 1].y < lowest + margin:
 			speeds.append((points[i].z - points[i + 1].z) / step_time)
 	speeds.sort()
 	return speeds[speeds.size() / 2] if not speeds.is_empty() else 0.0

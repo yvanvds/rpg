@@ -319,18 +319,22 @@ func _update_animation() -> void:
 
 ## The playback speed for [param animation] at a ground speed of
 ## [param speed] m/s: for walk and run, the speed at which the clip's feet
-## keep pace with the ground (CharacterAnimations.ground_speed), so they do
-## not slide; 1.0 for anything else.
+## keep pace with the ground (CharacterAnimations.ground_speed_on, which
+## follows the model's leg length), so they do not slide; 1.0 for anything
+## else.
 func animation_speed_scale(animation: StringName, speed: float) -> float:
 	if animation != &"walk" and animation != &"run":
 		return 1.0
 	var natural := 0.0
 	if _animation_player != null:
-		natural = CharacterAnimations.ground_speed(CharacterAnimations.clip_for(_animation_player, animation))
+		natural = CharacterAnimations.ground_speed_on(_animation_player,
+				CharacterAnimations.clip_for(_animation_player, animation))
 	if natural <= 0.0:
 		# A clip with no measured speed: assume it was made for this speed.
 		natural = walk_speed if animation == &"walk" else sprint_speed
-	return clampf(speed / natural, 0.25, 2.0)
+	# The shortest legs the sliders make take about a third of the base
+	# body's walking stride, so walking pace plays them at about 3x.
+	return clampf(speed / natural, 0.25, 4.0)
 
 
 func _play(animation: StringName) -> void:

@@ -75,6 +75,20 @@ const GROUND_SPEEDS := {
 	&"Jog_Fwd": 5.58,
 }
 
+## How a clip's ground speed follows a shaped body's legs (#47): the share
+## that scales with the thigh's length; the rest scales with the shin's.
+## The retargeted clips keep their joint rotations on any body, so a planted
+## foot's speed is the sum of what the thigh's and the shin's swing give it.
+## Fitted to the planted-foot speeds of 15 bodies (leg_length and height
+## from -1 to 1, and the dwarf preset), each within 9% of the fit. While
+## the jog's foot is down, the thigh's swing works against the shin's, so
+## its share is negative: a longer thigh slows the planted foot. A clip not
+## here scales with the two alike.
+const STRIDE_THIGH_SHARES := {
+	&"Walk": 0.44,
+	&"Jog_Fwd": -0.3,
+}
+
 ## The clip maps, one per rig.
 const RIG_CLIPS: Array[Dictionary] = [CLIPS, BASE_BODY_CLIPS]
 
@@ -114,6 +128,16 @@ static func clip_for(player: AnimationPlayer, game_name: StringName) -> StringNa
 ## feet sliding at speed_scale 1, or 0.0 when it is not known.
 static func ground_speed(clip_name: StringName) -> float:
 	return GROUND_SPEEDS.get(clip_name, 0.0)
+
+
+## The ground speed, in m/s, at which [param clip_name] plays without the
+## feet sliding at speed_scale 1 on the character [param player] animates:
+## [method ground_speed] scaled to its legs (CharacterAppearance.leg_scales),
+## by STRIDE_THIGH_SHARES. 0.0 when it is not known.
+static func ground_speed_on(player: AnimationPlayer, clip_name: StringName) -> float:
+	var legs := CharacterAppearance.leg_scales(player.get_node_or_null(player.root_node))
+	var share: float = STRIDE_THIGH_SHARES.get(clip_name, 0.5)
+	return ground_speed(clip_name) * (share * legs.x + (1.0 - share) * legs.y)
 
 
 ## Plays a game animation on a character's AnimationPlayer. Returns false when

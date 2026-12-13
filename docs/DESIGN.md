@@ -909,6 +909,20 @@ KayKit characters (see [Art direction](#art-direction)).
     (`dwarf_build`, 0.3–1 for a dwarf: a broad, deep trunk, thick arms and
     legs, broader hands and feet, a thicker neck and shorter legs, beyond
     the shared sliders) and a **heavy brow** (`dwarf_brow`).
+    - **Arms as long for its legs as a human's** (#49): in the idle pose a
+      dwarf's fingertips hang over the upper thigh, at the same share of
+      its hip height as a human's (about 0.87 against 0.88), for the
+      shortest and the tallest dwarf the ranges allow as well as the
+      preset. MPFB's height macro already shortens the arms with the body
+      (a little less than the legs), so arm length needs no extra link to
+      height. What made the arms too long was the dwarven build: MPFB's
+      arm `scale-horiz` targets scale along the arm, not across it, and
+      lengthened it by about a quarter, so the build now thickens the
+      arms with `scale-vert` and `scale-depth` instead.
+    - **The knee bend is decided**: in the idle stance a dwarf's knees bend
+      to about 150° against the human's 156° (#37). The owner reviewed it
+      and approved it (#49); it is part of the dwarf's look, not a fault to
+      fix.
   - **The extras' shapes** are built by `build_base_body.py` (`RACE_SHAPES`):
     the dwarven build from MPFB targets; the elf ears and the heavy brow are
     sculpted by the script, because MPFB's pointed-ear targets move the tip
@@ -923,9 +937,10 @@ KayKit characters (see [Art direction](#art-direction)).
     have go back to their defaults. `CharacterAppearance.preset(race)`
     starts from a race's preset; the creator (#38) decides when to offer it.
     Within a race's range there are still no guard rails.
-  - **The same clips for every race**, at the same movement speed. Matching
-    the walk and run playback speed to a body's stride, so a dwarf's feet do
-    not slide, is #47.
+  - **The same clips for every race**, at the same movement speed. The walk
+    and run play at the speed that matches the body's stride (#47; see
+    Animation below), so a dwarf, with its shorter legs, walks and runs with
+    quicker steps.
 
 ![The human, elf and dwarf presets side by side, and their faces](images/races.jpg)
 ![The dwarf preset walking (top) and running (bottom)](images/races_dwarf_moving.jpg)
@@ -951,8 +966,18 @@ KayKit characters (see [Art direction](#art-direction)).
   walks at 1.6 m/s, a brisk walk for the walk clip, and runs (sprints) at
   6.5 m/s on the jog clip; each plays at the speed at which its feet keep
   pace with the ground (`CharacterAnimations.GROUND_SPEEDS`), so they do not
-  slide. A body with other legs has another stride; scaling the playback
-  speed to it is #47.
+  slide. A body with other legs has another stride (#47):
+  `CharacterAnimations.ground_speed_on` scales a clip's ground speed by the
+  body's thigh and shin lengths next to the base body's
+  (`CharacterAppearance.leg_scales`), weighted per clip
+  (`STRIDE_THIGH_SHARES`). The clips keep their joint rotations on any body,
+  so a planted foot's speed is the sum of what the thigh's and the shin's
+  swing give it; the weights are fitted to the planted-foot speeds of 15
+  bodies, each within 9%. The hips' height alone does not do: it predicts
+  the walk but misses the jog by over 40%, where the thigh's swing works
+  against the shin's while the foot is down. The shortest legs the sliders
+  make (leg length and height both at −1) walk at about 3× the clip's
+  rate; the dwarf preset at about 2.5×.
 - **NPCs use the same system** (#41): the same body, sliders, races and gear
   (see [NPCs in the village](#npcs-in-the-village) and
   [World data](#world-data)).
