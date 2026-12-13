@@ -3,8 +3,10 @@
 // assets/characters/base_body/ set the uniforms.
 //
 // - Albedo: a texture (painted by tools/blender/build_base_body.py) times a
-//   tint, darkened by the ambient occlusion the build script stores in the
-//   vertex colour, so the occlusion reads as painted in.
+//   tint (the material's) and an instance tint (one character's, such as
+//   its skin colour: CharacterAppearance sets it), darkened by the ambient
+//   occlusion the build script stores in the vertex colour, so the
+//   occlusion reads as painted in.
 // - Direct light falls off in a few soft bands instead of a smooth gradient,
 //   wraps a little past the terminator, and the terminator itself gets a warm
 //   tint, as if light scattered under the skin.
@@ -13,6 +15,7 @@
 
 uniform sampler2D albedo_texture : source_color, filter_linear_mipmap_anisotropic, hint_default_white;
 uniform vec4 tint : source_color = vec4(1.0);
+instance uniform vec4 instance_tint : source_color = vec4(1.0);
 // How much of the vertex-colour occlusion is painted into the albedo.
 uniform float ao_strength : hint_range(0.0, 1.0) = 0.6;
 
@@ -50,7 +53,7 @@ float banded(float value) {
 
 // The albedo (rgb) and alpha (a) at uv.
 vec4 painterly_albedo(vec2 uv) {
-	vec4 texel = texture(albedo_texture, uv) * tint;
+	vec4 texel = texture(albedo_texture, uv) * tint * instance_tint;
 	texel.rgb *= mix(1.0, painted_ao, ao_strength);
 	return texel;
 }

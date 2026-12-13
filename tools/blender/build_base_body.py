@@ -13,8 +13,18 @@ underwear, and writes to assets/characters/base_body/ (or DIR):
   (assets/characters/base_body/*.tres, see the .glb.import file). The Body and
   Underwear carry a per-vertex ambient-occlusion term in their vertex colour,
   which the skin shader paints in.
+  Every mesh carries the slider blend shapes (BODY_SLIDERS and FACE_SLIDERS
+  below; data/characters/sliders.json maps the game's sliders onto them).
+- blend_shapes.json: the blend shapes' manifest: each one's group (body or
+  face) and how far it moves each bone's joint, which the mesh cannot carry
+  (see CharacterAppearance in scripts/characters/).
 - skin_albedo.png, eyes_albedo.png, eyebrows_albedo.png and
   eyelashes_albedo.png: the stylised textures (see stylise() below).
+
+A face shape that moves the cranium (the top and back of the head) by more
+than CRANIUM_TOLERANCE fails the build, so a helmet only has to follow the
+head-size bone scale. --check-face-target NAME adds the MPFB target NAME as an
+extra face shape, to see that check fail.
 
 Every setting is in this file; nothing comes from a .blend, so a rerun writes
 the same files. The source assets are MPFB's CC0 base mesh, targets and rig,
@@ -24,6 +34,7 @@ see docs/DESIGN.md, "Tech choices".
 
 import argparse
 import importlib
+import json
 import math
 import os
 import struct
@@ -122,19 +133,114 @@ MATERIALS = {
 }
 
 
+# --- Slider blend shapes ------------------------------------------------------
+#
+# Every slider is two-sided: it has a "<slider>_neg" and a "<slider>_pos"
+# blend shape, the shape at its two ends (MakeHuman's "decr" and "incr"
+# targets, which are not mirror images of each other). Each end is what
+# changes from the base body: MPFB macro values ({"macros": ...}, MPFB's 0..1
+# macro sliders, replacing MACROS' values) or MPFB targets with weights
+# ({"targets": ...}). data/characters/sliders.json maps the game's sliders
+# onto these shapes; a test checks that the two agree.
+
+
+def macros(**values):
+    return {"macros": values}
+
+
+def targets(*names, weight=1.0):
+    return {"targets": {name: weight for name in names}}
+
+
+def both(name, weight=1.0):
+    """An MPFB target on both sides of the face or body ("l-" and "r-")."""
+    return targets("l-" + name, "r-" + name, weight=weight)
+
+
+BODY_SLIDERS = {
+    "height": (macros(height=0.0), macros(height=1.0)),
+    "weight": (macros(weight=0.0), macros(weight=1.0)),
+    "muscle": (macros(muscle=0.0), macros(muscle=1.0)),
+    # Feminine (MPFB gender 0) to masculine (gender 1).
+    "masculinity": (macros(gender=0.0), macros(gender=1.0)),
+    "chest": (targets("measure-bust-circ-decr"), targets("measure-bust-circ-incr")),
+    "shoulders": (targets("measure-shoulder-dist-decr"), targets("measure-shoulder-dist-incr")),
+    "waist": (targets("measure-waist-circ-decr"), targets("measure-waist-circ-incr")),
+    "hips": (targets("measure-hips-circ-decr"), targets("measure-hips-circ-incr")),
+    "torso_length": (targets("measure-napetowaist-dist-decr"), targets("measure-napetowaist-dist-incr")),
+    "leg_length": (targets("measure-upperleg-height-decr", "measure-lowerleg-height-decr"),
+                   targets("measure-upperleg-height-incr", "measure-lowerleg-height-incr")),
+    "arm_length": (targets("measure-upperarm-length-decr", "measure-lowerarm-length-decr"),
+                   targets("measure-upperarm-length-incr", "measure-lowerarm-length-incr")),
+    "hand_size": (both("hand-scale-decr"), both("hand-scale-incr")),
+    "foot_size": (both("foot-scale-decr"), both("foot-scale-incr")),
+    "neck_thickness": (targets("measure-neck-circ-decr"), targets("measure-neck-circ-incr")),
+    "neck_length": (targets("measure-neck-height-decr"), targets("measure-neck-height-incr")),
+}
+
+FACE_SLIDERS = {
+    "brow_height": (targets("eyebrows-trans-down"), targets("eyebrows-trans-up")),
+    "brow_angle": (targets("eyebrows-angle-down"), targets("eyebrows-angle-up")),
+    "brow_ridge": (targets("eyebrows-trans-backward"), targets("eyebrows-trans-forward")),
+    "eye_size": (both("eye-scale-decr"), both("eye-scale-incr")),
+    "eye_spacing": (both("eye-trans-in"), both("eye-trans-out")),
+    "eye_height": (both("eye-trans-down"), both("eye-trans-up")),
+    # corner1 is the outer corner of the eye: down to up tilts the eyes.
+    "eye_tilt": (both("eye-corner1-down"), both("eye-corner1-up")),
+    "nose_length": (targets("nose-scale-vert-decr"), targets("nose-scale-vert-incr")),
+    "nose_width": (targets("nose-scale-horiz-decr"), targets("nose-scale-horiz-incr")),
+    "nose_bridge": (targets("nose-hump-decr"), targets("nose-hump-incr")),
+    "nose_tip": (targets("nose-point-down"), targets("nose-point-up")),
+    "nostrils": (targets("nose-flaring-decr"), targets("nose-flaring-incr")),
+    "nose_depth": (targets("nose-scale-depth-decr"), targets("nose-scale-depth-incr")),
+    "cheekbones": (both("cheek-bones-decr"), both("cheek-bones-incr")),
+    "cheek_fullness": (both("cheek-volume-decr"), both("cheek-volume-incr")),
+    "jaw_width": (targets("chin-bones-decr"), targets("chin-bones-incr")),
+    "jaw_angle": (targets("chin-jaw-drop-decr"), targets("chin-jaw-drop-incr")),
+    "chin_length": (targets("chin-height-decr"), targets("chin-height-incr")),
+    "chin_width": (targets("chin-width-decr"), targets("chin-width-incr")),
+    "chin_cleft": (targets("chin-cleft-decr"), targets("chin-cleft-incr")),
+    "chin_projection": (targets("chin-prominent-decr"), targets("chin-prominent-incr")),
+    "mouth_width": (targets("mouth-scale-horiz-decr"), targets("mouth-scale-horiz-incr")),
+    "mouth_height": (targets("mouth-trans-down"), targets("mouth-trans-up")),
+    "mouth_corners": (targets("mouth-angles-down"), targets("mouth-angles-up")),
+    "upper_lip": (targets("mouth-upperlip-volume-decr"), targets("mouth-upperlip-volume-incr")),
+    "lower_lip": (targets("mouth-lowerlip-volume-decr"), targets("mouth-lowerlip-volume-incr")),
+    # At full weight, the ear-scale targets pull the skin behind the ears off
+    # the cranium (about 2.7 mm).
+    "ear_size": (both("ear-scale-decr", 0.7), both("ear-scale-incr", 0.7)),
+    "ear_angle": (both("ear-flap-decr"), both("ear-flap-incr")),
+    "ear_rotation": (both("ear-rot-backward"), both("ear-rot-forward")),
+    "ear_lobes": (both("ear-lobe-decr"), both("ear-lobe-incr")),
+}
+
+# The cranium, which no face shape may move by more than CRANIUM_TOLERANCE
+# (metres): the body vertices the head bone carries at least half of that lie
+# within CRANIUM_TOP of the crown, or more than CRANIUM_BEHIND behind the head
+# bone's joint (behind the ears).
+CRANIUM_TOLERANCE = 0.002
+CRANIUM_TOP = 0.035
+CRANIUM_BEHIND = 0.05
+# A bone whose joint a shape moves by less than this (metres) is left out of
+# the manifest, and the manifest's offsets are rounded to it.
+BONE_EPSILON = 0.0001
+
+
 def parse_args():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     parser = argparse.ArgumentParser(prog="build_base_body.py")
     parser.add_argument("--out", metavar="DIR", default=DEFAULT_OUT,
                         help="where to write the .glb and textures (default: %(default)s)")
+    parser.add_argument("--check-face-target", metavar="NAME", action="append", default=[],
+                        help="add MPFB target NAME as an extra face shape, to see the cranium check")
     return parser.parse_args(argv)
 
 
-def mpfb(name):
-    """Imports MPFB's `services.<name>` from whichever extension repository holds it."""
+def mpfb(name, package="services"):
+    """Imports MPFB's `<package>.<name>` from whichever extension repository holds it."""
     for repo in ("blender_org", "user_default"):
         try:
-            return importlib.import_module(f"bl_ext.{repo}.mpfb.services.{name}")
+            return importlib.import_module(f"bl_ext.{repo}.mpfb.{package}.{name}")
         except ImportError:
             continue
     sys.exit(
@@ -156,30 +262,216 @@ def asset_path(relative):
 # --- The human ---------------------------------------------------------------
 
 
-def build_human():
-    human = mpfb("humanservice").HumanService
+def target_path(name):
+    path = mpfb("targetservice").TargetService.target_full_path(name)
+    if not path:
+        sys.exit(f"build_base_body.py: MPFB has no target '{name}'")
+    return path
+
+
+def shaped_human(macro_values):
+    """A new MPFB human with [macro_values] and the style targets baked in."""
     targets = mpfb("targetservice").TargetService
-
-    basemesh = human.create_human(macro_detail_dict=MACROS)
+    basemesh = mpfb("humanservice").HumanService.create_human(macro_detail_dict=macro_values)
     for name, weight in STYLE_TARGETS.items():
-        path = targets.target_full_path(name)
-        if not path:
-            sys.exit(f"build_base_body.py: MPFB has no target '{name}'")
-        targets.load_target(basemesh, path, weight=weight)
-    # Bakes macros and style into the mesh; the sliders come later (#36).
+        targets.load_target(basemesh, target_path(name), weight=weight)
     targets.bake_targets(basemesh)
+    return basemesh
 
+
+def build_human():
+    """The base human, its rig and its eyes, eyebrows and eyelashes, with
+    the helper geometry still on the body (the shapes are sampled on it)."""
+    human = mpfb("humanservice").HumanService
+    basemesh = shaped_human(MACROS)
     rig = human.add_builtin_rig(basemesh, RIG)
     if rig is None:
         sys.exit(f"build_base_body.py: MPFB has no built-in rig '{RIG}'")
 
-    parts = {}
+    proxies = {}
     for name, relative in (("Eyes", EYES), ("Eyebrows", EYEBROWS), ("Eyelashes", EYELASHES)):
-        parts[name] = human.add_mhclo_asset(asset_path(relative), basemesh, asset_type=name,
-                                            subdiv_levels=0, material_type="NONE")
+        proxies[name] = human.add_mhclo_asset(asset_path(relative), basemesh, asset_type=name,
+                                              subdiv_levels=0, material_type="NONE")
+    return basemesh, rig, proxies
+
+
+def finish_body(basemesh):
+    """Removes the helper geometry, keeping each remaining vertex's index on
+    the full mesh in its "source_index" attribute."""
+    indices = basemesh.data.attributes.new("source_index", "INT", "POINT")
+    indices.data.foreach_set("value", list(range(len(basemesh.data.vertices))))
     mpfb("exportservice").ExportService.bake_modifiers_remove_helpers(basemesh, bake_masks=True)
-    parts["Body"] = basemesh
-    return rig, parts
+
+
+# --- Slider shapes -----------------------------------------------------------
+
+
+def coords(mesh):
+    values = numpy.empty(len(mesh.vertices) * 3, dtype=numpy.float64)
+    mesh.vertices.foreach_get("co", values)
+    return values.reshape(-1, 3)
+
+
+def set_coords(mesh, values):
+    mesh.vertices.foreach_set("co", values.astype(numpy.float32).ravel())
+    mesh.update()
+
+
+def bone_heads(rig):
+    return {bone.name: numpy.array(bone.head_local, dtype=numpy.float64) for bone in rig.data.bones}
+
+
+def target_offsets(basemesh, spec):
+    """The vertex offsets of MPFB targets with weights, on the full mesh."""
+    targets = mpfb("targetservice").TargetService
+    base = coords(basemesh.data)
+    offsets = numpy.zeros_like(base)
+    for name, weight in spec.items():
+        key = targets.load_target(basemesh, target_path(name), weight=1.0)
+        shaped = numpy.empty(base.size, dtype=numpy.float64)
+        key.data.foreach_get("co", shaped)
+        offsets += (shaped.reshape(-1, 3) - base) * weight
+        for block in list(basemesh.data.shape_keys.key_blocks)[::-1]:
+            basemesh.shape_key_remove(block)
+    return offsets
+
+
+def macro_offsets(base, values):
+    """The vertex offsets from the base body ([base], the full mesh's
+    vertices) to one with other macro values."""
+    other = shaped_human(dict(MACROS, **values))
+    offsets = coords(other.data) - base
+    mesh = other.data
+    bpy.data.objects.remove(other)
+    bpy.data.meshes.remove(mesh)
+    return offsets
+
+
+def sample_shapes(basemesh, rig, proxies, face_extra):
+    """Each slider shape as offsets from the base body: of the full body mesh's
+    vertices, of each proxy's vertices and of each bone's joint. The rig and
+    the proxies are refitted to the shaped body to find theirs. Every shape
+    keeps the soles where they were, so the feet stay on the ground."""
+    refit_rig = mpfb("rigservice").RigService.refit_existing_armature
+    clothes = mpfb("clothesservice").ClothesService
+    mhclo_class = mpfb("mhclo", "entities.clothes").Mhclo
+    mhclos = {}
+    for name, relative in (("Eyes", EYES), ("Eyebrows", EYEBROWS), ("Eyelashes", EYELASHES)):
+        mhclos[name] = mhclo_class()
+        mhclos[name].load(asset_path(relative))
+        mhclos[name].clothes = proxies[name]
+
+    def fit():
+        refit_rig(rig, basemesh)
+        for name, proxy in proxies.items():
+            clothes.fit_clothes_to_human(proxy, basemesh, mhclos[name], set_parent=False)
+
+    base = coords(basemesh.data)
+    base_bones = bone_heads(rig)
+    base_proxies = {name: coords(proxy.data) for name, proxy in proxies.items()}
+    body_group = basemesh.vertex_groups["body"].index
+    body = numpy.array([any(g.group == body_group and g.weight > 0.5 for g in vertex.groups)
+                        for vertex in basemesh.data.vertices])
+    sole = base[body, 2].min()
+
+    specs = {}
+    for group, sliders in (("body", BODY_SLIDERS), ("face", FACE_SLIDERS)):
+        for slider, ends in sliders.items():
+            for suffix, spec in zip(("_neg", "_pos"), ends):
+                specs[slider + suffix] = (group, spec)
+    for name in face_extra:
+        specs["check_" + name] = ("face", {"targets": {name: 1.0}})
+
+    shapes = {}
+    for name, (group, spec) in specs.items():
+        if "macros" in spec:
+            offsets = macro_offsets(base, spec["macros"])
+        else:
+            offsets = target_offsets(basemesh, spec["targets"])
+        offsets[:, 2] -= (base + offsets)[body, 2].min() - sole
+        set_coords(basemesh.data, base + offsets)
+        fit()
+        shapes[name] = {
+            "group": group,
+            "body": offsets,
+            "proxies": {n: coords(p.data) - base_proxies[n] for n, p in proxies.items()},
+            "bones": {b: head - base_bones[b] for b, head in bone_heads(rig).items()},
+        }
+    set_coords(basemesh.data, base)
+    fit()
+    return shapes, body
+
+
+def check_cranium(basemesh, rig, body, shapes):
+    """Fails the build when a face shape moves the cranium by more than
+    CRANIUM_TOLERANCE."""
+    base = coords(basemesh.data)
+    head_group = basemesh.vertex_groups["head"].index
+    head = numpy.array([any(g.group == head_group and g.weight >= 0.5 for g in vertex.groups)
+                        for vertex in basemesh.data.vertices]) & body
+    crown = base[head, 2].max()
+    joint = rig.data.bones["head"].head_local
+    # Blender's front is -Y, so "behind" is +Y.
+    cranium = head & ((base[:, 2] >= crown - CRANIUM_TOP) | (base[:, 1] >= joint.y + CRANIUM_BEHIND))
+    worst = 0.0
+    broken = []
+    for name, shape in shapes.items():
+        if shape["group"] != "face":
+            continue
+        moved = float(numpy.linalg.norm(shape["body"][cranium], axis=1).max())
+        worst = max(worst, moved)
+        if moved > CRANIUM_TOLERANCE:
+            broken.append(f"{name} moves the cranium by {moved * 1000:.1f} mm")
+    if broken:
+        sys.exit("build_base_body.py: face shapes may not move the cranium by more than "
+                 f"{CRANIUM_TOLERANCE * 1000:.0f} mm:\n  " + "\n  ".join(broken))
+    print(f"build_base_body: {int(cranium.sum())} cranium vertices; the face shapes move them "
+          f"by at most {worst * 1000:.2f} mm")
+
+
+def add_shape_keys(parts, shapes):
+    """Adds every slider shape to every part as a shape key. The body and the
+    underwear take the full mesh's offsets through "source_index"."""
+    for part_name, obj in parts.items():
+        mesh = obj.data
+        if part_name in ("Body", "Underwear"):
+            source = numpy.empty(len(mesh.vertices), dtype=numpy.int64)
+            mesh.attributes["source_index"].data.foreach_get("value", source)
+        base = coords(mesh)
+        obj.shape_key_add(name="Basis", from_mix=False)
+        for name, shape in shapes.items():
+            if part_name in ("Body", "Underwear"):
+                offsets = shape["body"][source]
+            else:
+                offsets = shape["proxies"][part_name]
+            key = obj.shape_key_add(name=name, from_mix=False)
+            key.data.foreach_set("co", (base + offsets).astype(numpy.float32).ravel())
+        mesh.shape_keys.use_relative = True
+    for obj in parts.values():
+        if "source_index" in obj.data.attributes:
+            obj.data.attributes.remove(obj.data.attributes["source_index"])
+
+
+def write_manifest(path, shapes):
+    """blend_shapes.json: each shape's group and its bone joint offsets, in
+    glTF's axes (Y up, +Z forward) and metres."""
+    manifest = {}
+    for name, shape in shapes.items():
+        bones = {}
+        for bone, (x, y, z) in sorted(shape["bones"].items()):
+            if math.sqrt(x * x + y * y + z * z) >= BONE_EPSILON:
+                bones[bone] = [round(float(v), 4) + 0.0 for v in (x, z, -y)]
+        manifest[name] = {"group": shape["group"], "bones": bones}
+    lines = []
+    for name, shape in manifest.items():
+        bones = ",\n".join(f'\t\t\t\t"{bone}": {json.dumps(offset)}' for bone, offset in shape["bones"].items())
+        lines.append(f'\t\t"{name}": {{\n\t\t\t"group": "{shape["group"]}",\n\t\t\t"bones": {{'
+                     + (f"\n{bones}\n\t\t\t}}" if bones else "}") + "\n\t\t}")
+    with open(path, "w") as out:
+        out.write('{\n\t"_comment": "Generated by tools/blender/build_base_body.py; do not edit.",\n'
+                  '\t"shapes": {\n' + ",\n".join(lines) + "\n\t}\n}\n")
+    with open(path) as written:
+        json.load(written)
 
 
 def bone_weights(obj, bones):
@@ -410,7 +702,11 @@ def export_glb(path, rig, parts):
         export_yup=True,
         export_apply=False,
         export_skins=True,
-        export_morph=False,
+        export_morph=True,
+        export_morph_normal=True,
+        export_morph_tangent=False,
+        export_morph_animation=False,
+        export_try_sparse_sk=True,
         export_animations=False,
         export_materials="EXPORT",
         export_image_format="NONE",
@@ -427,19 +723,28 @@ def main():
     os.makedirs(out_dir, exist_ok=True)
 
     bpy.ops.wm.read_homefile(use_empty=True)
-    rig, parts = build_human()
+    basemesh, rig, proxies = build_human()
+    if rig.matrix_world != rig.matrix_world.Identity(4):
+        sys.exit("build_base_body.py: the rig is expected at the origin, unrotated")
+    shapes, body = sample_shapes(basemesh, rig, proxies, args.check_face_target)
+    check_cranium(basemesh, rig, body, shapes)
+
+    finish_body(basemesh)
+    parts = dict(proxies, Body=basemesh)
     rig.name = rig.data.name = "Armature"
     bake_vertex_ao(parts["Body"])
     parts["Underwear"] = make_underwear(rig, parts["Body"])
     assign_materials(parts)
+    add_shape_keys(parts, shapes)
 
     # Exported facing +Z (glTF's front), with the feet at y = 0.
     export_glb(os.path.join(out_dir, "base_body.glb"), rig, parts)
+    write_manifest(os.path.join(out_dir, "blend_shapes.json"), shapes)
     write_textures(out_dir)
 
     top = max((rig.matrix_world @ v.co).z for v in parts["Body"].data.vertices)
     print(f"build_base_body: {len(parts['Body'].data.vertices)} body vertices, "
-          f"{len(rig.data.bones)} bones, {top:.3f} m tall; wrote {out_dir}")
+          f"{len(rig.data.bones)} bones, {len(shapes)} blend shapes, {top:.3f} m tall; wrote {out_dir}")
 
 
 main()

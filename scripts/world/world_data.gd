@@ -26,6 +26,8 @@ extends Node
 ## Every problem is one line in [member errors], prefixed with the file it is
 ## in. The autoload reports them with push_error at startup; tests call
 ## [method load_dir] on a fixture directory and check [member errors].
+## At startup it also reports the problems in `characters/sliders.json`,
+## which [CharacterSliders] loads.
 ##
 ## Races are plain strings: the playable race list is an open question
 ## (docs/DESIGN.md).
@@ -113,6 +115,10 @@ func _ready() -> void:
 	load_dir(DEFAULT_DIR)
 	for e in errors:
 		push_error("World data: " + e)
+	# The character sliders are loaded on their own (CharacterSliders), and
+	# checked here at startup like the rest of the data.
+	for e in CharacterSliders.get_default().errors:
+		push_error("World data: characters/" + e)
 
 
 ## Loads and validates all world data under [param dir] (a res:// path),

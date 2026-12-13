@@ -134,7 +134,10 @@ func test_the_player_stands_about_1_8_m_tall_on_the_ground() -> void:
 	await _stand_in_square()
 	assert_true(_player.is_on_floor())
 	var body: MeshInstance3D = _model().find_child("Body", true, false)
-	var box := body.global_transform * body.get_aabb()
+	# The vertices', not the mesh's AABB, which also holds every blend shape.
+	var box := body.global_transform * AABB(body.mesh.get_faces()[0], Vector3.ZERO)
+	for point in body.mesh.get_faces():
+		box = box.expand(body.global_transform * point)
 	assert_between(box.size.y, 1.7, 1.9, "1.7–1.9 m from the feet to the top of the head")
 	assert_almost_eq(box.position.y, _player.global_position.y, 0.05, "the feet are on the ground")
 	await _frame(3.2, 1.0)

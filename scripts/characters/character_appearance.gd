@@ -1,0 +1,402 @@
+class_name CharacterAppearance
+extends RefCounted
+## How one character looks (docs/DESIGN.md, "Player character"): a race,
+## the body and face slider values (CharacterSliders), a skin colour, an eye
+## colour and a hair id.
+##
+## [codeblock]
+## var looks := CharacterAppearance.from_dict(saved)
+## looks.apply(model)   # live: blend-shape weights, joints, head size
+## looks.bake(model)    # fixed: one plain skinned mesh, no blend shapes
+## [/codeblock]
+##
+## [method apply] works on an instance of the base body
+## (scenes/characters/base_body.tscn): it sets the blend-shape weights on
+## every mesh, moves the skeleton's joints with the shapes (the build
+## script's manifest says how far each shape moves each joint, so knees and
+## elbows bend where the shaped body has them), sets the head bone's scale
+## and tints the skin. [method bake] then replaces each mesh with a copy
+## that has the shapes baked in and no blend shapes, so outside the creator
+## a unique character costs no more to draw than a stock one. A baked model
+## keeps its skin and skeleton and animates as before, but can no longer be
+## re-shaped: build a fresh instance for that.
+##
+## No value within a slider's min..max is refused or nudged towards a
+## "nice" one: the creator has no guard rails.
+
+const RACES: Array[String] = ["human"]
+const DEFAULT_RACE := "human"
+## The skin texture is light; the skin colour multiplies it, so these are
+## multipliers, not skin tones.
+const DEFAULT_SKIN_COLOR := "#ffffff"
+const DEFAULT_EYE_COLOR := "#6b4a2b"
+## Skin colours [method random] picks between, light to dark.
+const SKIN_RANGE: Array[String] = ["#ffffff", "#e6e0dc", "#b8aca4", "#7d716b", "#524944"]
+const EYE_COLORS: Array[String] = ["#6b4a2b", "#3b2a1c", "#4f7a9a", "#5d7f4a", "#8a8f96", "#9a7b3c"]
+
+## The blend shapes' manifest, written by tools/blender/build_base_body.py.
+const MANIFEST_PATH := "res://assets/characters/base_body/blend_shapes.json"
+## Maps the build script's (MPFB's) bone names to the skeleton's.
+const BONE_MAP_PATH := "res://assets/characters/bone_maps/mpfb_game_engine.tres"
+## The mesh whose instance tint is the skin colour.
+const SKIN_MESH := "Body"
+const SKIN_TINT_PARAMETER := &"instance_tint"
+const HIPS := &"Hips"
+## Meta on the skeleton: its rests, skin and motion scale before the first
+## apply, and whether the model is baked.
+const META_ORIGINAL := &"character_appearance_original"
+const META_BAKED := &"character_appearance_baked"
+
+static var _manifest := {}
+
+var race := DEFAULT_RACE
+## Slider id -> value. A slider that is not here is at its default.
+var sliders := {}
+var skin_color := Color.html(DEFAULT_SKIN_COLOR)
+var eye_color := Color.html(DEFAULT_EYE_COLOR)
+## The hair style's id; "" for none. Hair comes with the AI asset pipeline.
+var hair := ""
+## The slider definitions this appearance is checked against.
+var definitions: CharacterSliders
+
+
+func _init(slider_definitions: CharacterSliders = null) -> void:
+	definitions = slider_definitions if slider_definitions != null else CharacterSliders.get_default()
+
+
+## The value of slider [param id]: its own, or the slider's default.
+func get_value(id: String) -> float:
+	if sliders.has(id):
+		return sliders[id]
+	return float(definitions.get_slider(id).get("default", 0.0))
+
+
+## Sets slider [param id] to [param value]. Returns why it cannot (an
+## unknown slider, a value outside min..max), or "" when it did.
+func set_value(id: String, value: float) -> String:
+	var problem := value_problem(definitions, id, value)
+	if problem == "":
+		sliders[id] = value
+	return problem
+
+
+func to_dict() -> Dictionary:
+	var values := {}
+	for slider in definitions.sliders:
+		if sliders.has(slider.id):
+			values[slider.id] = sliders[slider.id]
+	return {
+		"race": race,
+		"sliders": values,
+		"skin_color": "#" + skin_color.to_html(false),
+		"eye_color": "#" + eye_color.to_html(false),
+		"hair": hair,
+	}
+
+
+## The appearance [param data] describes ([method to_dict]'s form), or null
+## (with an error) when it is not valid; [method dict_problem] says why.
+static func from_dict(data: Variant, slider_definitions: CharacterSliders = null) -> CharacterAppearance:
+	var looks := CharacterAppearance.new(slider_definitions)
+	var problem := dict_problem(data, looks.definitions)
+	if problem != "":
+		push_error("CharacterAppearance: cannot read %s: %s" % [JSON.stringify(data), problem])
+		return null
+	looks.race = data.race
+	for id: String in data.sliders:
+		looks.sliders[id] = float(data.sliders[id])
+	looks.skin_color = Color.html(data.skin_color)
+	looks.eye_color = Color.html(data.eye_color)
+	looks.hair = data.get("hair", "")
+	return looks
+
+
+## Why [param data] is not a valid appearance, or "".
+static func dict_problem(data: Variant, slider_definitions: CharacterSliders = null) -> String:
+	var definitions := slider_definitions if slider_definitions != null else CharacterSliders.get_default()
+	if not data is Dictionary:
+		return "not an object"
+	if not data.get("race") in RACES:
+		return "unknown race %s (expected one of %s)" % [JSON.stringify(data.get("race")), ", ".join(RACES)]
+	if not data.get("sliders") is Dictionary:
+		return "\"sliders\" must be an object"
+	for id: Variant in data.sliders:
+		var value: Variant = data.sliders[id]
+		if not (value is int or value is float):
+			return "slider \"%s\" must be a number" % id
+		var problem := value_problem(definitions, str(id), value)
+		if problem != "":
+			return problem
+	for field in ["skin_color", "eye_color"]:
+		if not data.get(field) is String or not Color.html_is_valid(data[field]):
+			return "\"%s\" must be a colour such as \"#a8603e\"" % field
+	if data.has("hair") and not data.hair is String:
+		return "\"hair\" must be a string"
+	return ""
+
+
+## Why slider [param id] cannot be [param value], or "".
+static func value_problem(definitions: CharacterSliders, id: String, value: float) -> String:
+	var slider := definitions.get_slider(id)
+	if slider.is_empty():
+		return "unknown slider \"%s\"" % id
+	if not is_finite(value) or value < slider.min or value > slider.max:
+		return "slider \"%s\" is %s, outside %s..%s" % [id, _number(value), _number(slider.min), _number(slider.max)]
+	return ""
+
+
+static func _number(value: float) -> String:
+	return str(int(value)) if value == floorf(value) else str(value)
+
+
+## An appearance with every slider at a random value in its range, and a
+## random skin and eye colour.
+static func random(rng: RandomNumberGenerator, slider_definitions: CharacterSliders = null) -> CharacterAppearance:
+	var looks := CharacterAppearance.new(slider_definitions)
+	for slider in looks.definitions.sliders:
+		looks.sliders[slider.id] = rng.randf_range(slider.min, slider.max)
+	var shade := rng.randf() * (SKIN_RANGE.size() - 1)
+	var step := mini(int(shade), SKIN_RANGE.size() - 2)
+	looks.skin_color = Color.html(SKIN_RANGE[step]).lerp(Color.html(SKIN_RANGE[step + 1]), shade - step)
+	looks.eye_color = Color.html(EYE_COLORS[rng.randi_range(0, EYE_COLORS.size() - 1)])
+	return looks
+
+
+## Blend shape name -> weight, for every shape the sliders drive.
+func shape_weights() -> Dictionary:
+	var weights := {}
+	for slider in definitions.sliders:
+		var driven := CharacterSliders.shape_weights(slider, get_value(slider.id))
+		for shape: String in driven:
+			weights[shape] = weights.get(shape, 0.0) + driven[shape]
+	return weights
+
+
+## Shapes [param model] (a base body instance) to this appearance: the
+## blend-shape weights, the joints, the head size and the skin colour.
+## Returns false (with an error) if the model is baked or has no skeleton.
+func apply(model: Node) -> bool:
+	var skeleton := _skeleton(model)
+	if skeleton == null:
+		push_error("CharacterAppearance: %s has no Skeleton3D" % model.name)
+		return false
+	if skeleton.get_meta(META_BAKED, false):
+		push_error("CharacterAppearance: %s is baked; shape a fresh instance instead" % model.name)
+		return false
+	var weights := shape_weights()
+	var meshes := _meshes(skeleton)
+	for mesh in meshes:
+		for shape: String in weights:
+			var index := mesh.find_blend_shape_by_name(shape)
+			if index >= 0:
+				mesh.set_blend_shape_value(index, weights[shape])
+		if mesh.name == SKIN_MESH:
+			mesh.set_instance_shader_parameter(SKIN_TINT_PARAMETER, skin_color)
+	_fit_skeleton(skeleton, meshes, weights)
+	for slider in definitions.sliders:
+		if slider.has("bone"):
+			var bone := skeleton.find_bone(slider.bone)
+			if bone >= 0:
+				skeleton.set_bone_pose_scale(bone, Vector3.ONE * get_value(slider.id))
+	return true
+
+
+## Applies this appearance to [param model], then replaces each of its
+## blend-shaped meshes with a baked copy: the same skinning, materials and
+## levels of detail, no blend shapes. Returns false if it could not apply.
+func bake(model: Node) -> bool:
+	if not apply(model):
+		return false
+	var skeleton := _skeleton(model)
+	for mesh_instance in _meshes(skeleton):
+		var source := mesh_instance.mesh as ArrayMesh
+		if source == null or source.get_blend_shape_count() == 0:
+			continue
+		var blended := mesh_instance.bake_mesh_from_current_blend_shape_mix()
+		var baked := ArrayMesh.new()
+		for surface in source.get_surface_count():
+			var arrays := blended.surface_get_arrays(surface)
+			var flags := 0
+			var weights: Variant = arrays[Mesh.ARRAY_WEIGHTS]
+			if weights != null and weights.size() == arrays[Mesh.ARRAY_VERTEX].size() * 8:
+				flags |= Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS
+			baked.add_surface_from_arrays(source.surface_get_primitive_type(surface), arrays, [],
+					_lods(source, surface), flags)
+			baked.surface_set_material(surface, source.surface_get_material(surface))
+			baked.surface_set_name(surface, source.surface_get_name(surface))
+		baked.resource_name = source.resource_name
+		mesh_instance.mesh = baked
+	skeleton.set_meta(META_BAKED, true)
+	return true
+
+
+## The levels of detail of [param mesh]'s [param surface], as
+## add_surface_from_arrays takes them: {edge length: indices}. The shapes do
+## not change the topology, so the base body's simplified index lists still
+## fit a shaped one.
+static func _lods(mesh: ArrayMesh, surface: int) -> Dictionary:
+	var data := RenderingServer.mesh_get_surface(mesh.get_rid(), surface)
+	var index_count: int = data.get("index_count", 0)
+	if index_count == 0:
+		return {}
+	var wide: bool = data.index_data.size() / index_count == 4
+	var lods := {}
+	for lod: Dictionary in data.get("lods", []):
+		var bytes: PackedByteArray = lod.index_data
+		var indices := PackedInt32Array()
+		if wide:
+			indices = bytes.to_int32_array()
+		else:
+			indices.resize(bytes.size() / 2)
+			for i in indices.size():
+				indices[i] = bytes.decode_u16(i * 2)
+		lods[lod.edge_length] = indices
+	return lods
+
+
+## Moves the skeleton's joints to where the shapes put them. The manifest
+## gives each shape's joint offsets in the mesh's space; each bone's mesh to
+## skeleton mapping (its global rest times its bind pose, which the import's
+## rest fixer made more than a translation) carries them into the
+## skeleton's space. The rests' rotations stay, so the animations still fit;
+## the bind poses are redone so the shaped mesh sits on the moved joints;
+## and the motion scale follows the hips' height, so the feet stay on the
+## ground.
+static func _fit_skeleton(skeleton: Skeleton3D, meshes: Array[MeshInstance3D], weights: Dictionary) -> void:
+	if not skeleton.has_meta(META_ORIGINAL):
+		var rests: Array[Transform3D] = []
+		for bone in skeleton.get_bone_count():
+			rests.append(skeleton.get_bone_rest(bone))
+		var first_skin: Skin = null
+		for mesh in meshes:
+			if mesh.skin != null:
+				first_skin = mesh.skin
+				break
+		skeleton.set_meta(META_ORIGINAL, {"rests": rests, "skin": first_skin, "motion_scale": skeleton.motion_scale})
+	var original: Dictionary = skeleton.get_meta(META_ORIGINAL)
+	var skin: Skin = original.skin
+	if skin == null:
+		return
+	var count := skeleton.get_bone_count()
+	var order := _parents_first(skeleton)
+	var rests: Array[Transform3D] = original.rests
+	var global_rests: Array[Transform3D] = []
+	global_rests.resize(count)
+	for bone in order:
+		var parent := skeleton.get_bone_parent(bone)
+		global_rests[bone] = rests[bone] if parent < 0 else global_rests[parent] * rests[bone]
+
+	# Each bone's mesh-to-skeleton mapping at rest.
+	var mappings: Array[Transform3D] = global_rests.duplicate()
+	for bind in skin.get_bind_count():
+		var bone := _bind_bone(skeleton, skin, bind)
+		if bone >= 0:
+			mappings[bone] = global_rests[bone] * skin.get_bind_pose(bind)
+
+	var offsets := _joint_offsets(skeleton, weights)
+	var origins: Array[Vector3] = []
+	origins.resize(count)
+	for bone in order:
+		var parent := skeleton.get_bone_parent(bone)
+		if parent < 0:
+			origins[bone] = global_rests[bone].origin + mappings[bone].basis * offsets[bone]
+		else:
+			origins[bone] = origins[parent] + (global_rests[bone].origin - global_rests[parent].origin) \
+					+ mappings[parent].basis * (offsets[bone] - offsets[parent])
+	var fitted: Array[Transform3D] = []
+	fitted.resize(count)
+	for bone in count:
+		fitted[bone] = Transform3D(global_rests[bone].basis, origins[bone])
+
+	var fitted_skin: Skin = skin.duplicate()
+	for bind in skin.get_bind_count():
+		var bone := _bind_bone(skeleton, skin, bind)
+		if bone < 0:
+			continue
+		# The bone's mesh point (its joint) has moved by its offset; the new
+		# mapping takes the moved joint to the moved origin.
+		var joint := mappings[bone].affine_inverse() * global_rests[bone].origin + offsets[bone]
+		var mapping := Transform3D(mappings[bone].basis, origins[bone] - mappings[bone].basis * joint)
+		fitted_skin.set_bind_pose(bind, fitted[bone].affine_inverse() * mapping)
+	for mesh in meshes:
+		if mesh.skin != null:
+			mesh.skin = fitted_skin
+
+	for bone in order:
+		var parent := skeleton.get_bone_parent(bone)
+		var rest := fitted[bone] if parent < 0 else fitted[parent].affine_inverse() * fitted[bone]
+		skeleton.set_bone_rest(bone, rest)
+		skeleton.set_bone_pose_position(bone, rest.origin)
+	var hips := skeleton.find_bone(HIPS)
+	if hips >= 0 and global_rests[hips].origin.y > 0.0:
+		skeleton.motion_scale = original.motion_scale * origins[hips].y / global_rests[hips].origin.y
+
+
+## Each bone's joint offset (mesh space) for these shape weights.
+static func _joint_offsets(skeleton: Skeleton3D, weights: Dictionary) -> Array[Vector3]:
+	var offsets: Array[Vector3] = []
+	offsets.resize(skeleton.get_bone_count())
+	offsets.fill(Vector3.ZERO)
+	var manifest := manifest_shapes()
+	for shape: String in weights:
+		var weight: float = weights[shape]
+		if weight == 0.0 or not manifest.has(shape):
+			continue
+		var bones: Dictionary = manifest[shape].bones
+		for name: StringName in bones:
+			var bone := skeleton.find_bone(name)
+			if bone >= 0:
+				offsets[bone] += bones[name] * weight
+	return offsets
+
+
+## The build script's blend-shape manifest: shape name -> {"group": "body"
+## or "face", "bones": {skeleton bone name: joint offset}}. Loaded once.
+static func manifest_shapes() -> Dictionary:
+	if not _manifest.is_empty():
+		return _manifest
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(MANIFEST_PATH))
+	if not data is Dictionary or not data.get("shapes") is Dictionary:
+		push_error("CharacterAppearance: cannot read %s" % MANIFEST_PATH)
+		return _manifest
+	var bone_map: BoneMap = load(BONE_MAP_PATH)
+	for shape: String in data.shapes:
+		var bones := {}
+		for source: String in data.shapes[shape].bones:
+			var offset: Array = data.shapes[shape].bones[source]
+			var name := bone_map.find_profile_bone_name(source)
+			bones[name if name != &"" else StringName(source)] = Vector3(offset[0], offset[1], offset[2])
+		_manifest[shape] = {"group": data.shapes[shape].group, "bones": bones}
+	return _manifest
+
+
+static func _bind_bone(skeleton: Skeleton3D, skin: Skin, bind: int) -> int:
+	var bone := skin.get_bind_bone(bind)
+	return bone if bone >= 0 else skeleton.find_bone(skin.get_bind_name(bind))
+
+
+static func _parents_first(skeleton: Skeleton3D) -> Array[int]:
+	var order: Array[int] = []
+	var queue: Array[int] = []
+	for bone in skeleton.get_parentless_bones():
+		queue.append(bone)
+	while not queue.is_empty():
+		var bone: int = queue.pop_front()
+		order.append(bone)
+		for child in skeleton.get_bone_children(bone):
+			queue.append(child)
+	return order
+
+
+static func _skeleton(model: Node) -> Skeleton3D:
+	if model is Skeleton3D:
+		return model
+	var found := model.find_children("*", "Skeleton3D", true, false)
+	return found[0] if not found.is_empty() else null
+
+
+static func _meshes(skeleton: Skeleton3D) -> Array[MeshInstance3D]:
+	var meshes: Array[MeshInstance3D] = []
+	for node in skeleton.find_children("*", "MeshInstance3D", true, false):
+		meshes.append(node)
+	return meshes

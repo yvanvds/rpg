@@ -800,9 +800,10 @@ section of `world.json` (see [Save files](#save-files)).
   prompts; it is not scripted.
 
 Decided on 2026-12-12. The base body is built and is the player's model
-(#35, a look test the owner judges); the sliders, races, creator, baked
-appearance and gear are still **planned**. The NPCs are still KayKit
-characters (see [Art direction](#art-direction)).
+(#35, a look test the owner judges), and its body and face sliders and the
+baked appearance are built (#36); the races, creator and gear are still
+**planned**. The player is still the plain base body, and the NPCs are still
+KayKit characters (see [Art direction](#art-direction)).
 
 - **One parametric base body** for every humanoid: an MPFB (MakeHuman's
   Blender add-on) human, whose core assets are CC0, in underwear, on **one
@@ -823,11 +824,59 @@ characters (see [Art direction](#art-direction)).
     it carries the body's UVs and weights. No hair yet (it comes from the AI
     asset pipeline). The look is in [Art direction](#art-direction).
   - **Rig**: MPFB's game-engine rig (53 bones), exported at 1 unit = 1 m
-    facing +Z. The body's shape keys are baked for now; the sliders bring
-    them back (#36).
-- **Body and face sliders** are blend shapes on that body (#36). Face sliders
-  never change the cranium. Head size is a bone scale, so a helmet only has to
-  follow that one number.
+    facing +Z. Every part (body, underwear, eyes, eyebrows, eyelashes)
+    carries the slider blend shapes below.
+- **Body and face sliders** are blend shapes on that body (#36), defined as
+  data in [`data/characters/sliders.json`](../data/characters/sliders.json)
+  (id, group, label, the blend shapes or bone it drives, min, max and
+  default), which `CharacterSliders` loads and validates (`WorldData`
+  reports its problems at startup):
+  - **Body** (15, plus head size): height, weight, muscle, feminine to
+    masculine, chest, shoulder width, waist, hips, torso length, leg length,
+    arm length, hand size, foot size, neck thickness and neck length.
+  - **Face** (30), in sub-groups: brows (height, angle, ridge), eyes (size,
+    spacing, height, tilt), nose (length, width, bridge, tip angle, nostrils,
+    depth), cheeks (cheekbones, fullness), jaw (width, angle), chin (length,
+    width, cleft, projection), mouth (width, height, corners, upper lip,
+    lower lip) and ears (size, angle, rotation, lobes). There is no eye-depth
+    slider: no MPFB target moves the eyeball, and pushing the lids alone
+    would push them through it.
+  - **Two-sided**: every shape slider runs from −1 to 1 and has two blend
+    shapes, `<id>_neg` and `<id>_pos`, the shapes at its two ends (MakeHuman's
+    "decr" and "incr" targets, which are not mirror images of each other); a
+    negative value drives the first, a positive value the second. Each end
+    is MPFB macro values (height, weight, muscle and gender run to MPFB's 0
+    and 1) or MPFB targets with weights, listed in the build script's
+    `BODY_SLIDERS` and `FACE_SLIDERS`. A one-shape slider (0..1) is allowed
+    by the format, for race extras.
+  - **The joints move with the shapes**: the build script refits the rig to
+    each shape and writes how far it moves each joint to
+    `assets/characters/base_body/blend_shapes.json`. `CharacterAppearance`
+    moves the skeleton's rests (and redoes the bind poses) to match, so
+    knees and elbows bend where the shaped body has them, and scales the
+    skeleton's motion scale with the hips' height. Every shape keeps the
+    soles where they were, so any body stands and walks on the ground.
+  - **Face sliders never change the cranium**: a face shape that moves the
+    top of the head (within 3.5 cm of the crown) or the back of it (more
+    than 5 cm behind the head joint) by more than 2 mm fails the build. So
+    "face fullness" (MPFB's head-fat, which moves the back of the head) is
+    left out, and the ear-size targets run at 0.7. **Head size is a bone
+    scale** (the `Head` bone, 0.85–1.2), so a helmet only has to follow that
+    one number.
+  - **No guard rails**: any value within a slider's range is allowed, and
+    nothing nudges it towards a "nice" one.
+- **`CharacterAppearance`**
+  ([`scripts/characters/character_appearance.gd`](../scripts/characters/character_appearance.gd))
+  holds one character's look: a race (`human` until #37), the slider
+  values, a skin colour (a multiplier on the skin texture, set per instance
+  through the painterly shader's `instance_tint`), an eye colour (kept, but
+  not shown yet: #46) and a hair id (a placeholder until #43).
+  `to_dict`/`from_dict` refuse an unknown race or slider, an out-of-range
+  value or a malformed colour with a reason, as the game data does.
+  `apply(model)` shapes a base-body instance live; `bake(model)` bakes it.
+  The debug scene `scenes/debug/character_sliders.tscn` has the model,
+  plain generated sliders, Random and Reset, and a walk toggle; it is a test
+  bench, not the creator.
 - **Races are a preset, slider ranges and race extras** (elf ears, the dwarf's
   shapes) on the same body (#37). Every race shares the one mesh, the one rig
   and the one set of gear.
@@ -837,16 +886,29 @@ characters (see [Art direction](#art-direction)).
   materials, textures and base mesh, not by limiting the sliders.
 - **Baked appearance**: outside the creator, the chosen appearance is baked
   into a fixed mesh, so a unique character costs no more to draw than a stock
-  model (#36).
+  model (#36). `CharacterAppearance.bake(model)` replaces each part's mesh
+  with a copy that has the shapes baked in and no blend shapes, keeping its
+  skinning, materials and levels of detail (the shapes leave the topology
+  alone, so the base body's simplified index lists still fit); the moved
+  joints and the head scale stay on the skeleton. A baked model animates as
+  before but cannot be re-shaped. Baking takes 60–100 ms per character, at
+  load time. Measured (#36, 1280×720 on the dev machine's laptop GPU): 10
+  walking base bodies take about 0.19 ms of GPU time a frame, 10 baked
+  random characters about 0.23 ms, and 10 live blend-shaped ones about
+  2.2 ms.
 - **Animation** for the new rig: the Quaternius Universal Animation Library,
   retargeted at import (see [Art direction](#art-direction)). The player
   walks at 1.6 m/s, a brisk walk for the walk clip, and runs (sprints) at
   6.5 m/s on the jog clip; each plays at the speed at which its feet keep
   pace with the ground (`CharacterAnimations.GROUND_SPEEDS`), so they do not
-  slide.
+  slide. A body with other legs has another stride; scaling the playback
+  speed to it is #47.
 - **NPCs use the same system** (#41): the same body, sliders, races and gear
   (see [NPCs in the village](#npcs-in-the-village) and
   [World data](#world-data)).
+
+![Eight appearances from the sliders debug scene: five random, all sliders at −1, all at +1, and a stocky one](images/character_sliders.jpg)
+![Walk frames of a random appearance: the knees bend where its long legs have them](images/character_sliders_walk.jpg)
 
 ### Gear
 
@@ -1411,9 +1473,14 @@ The first milestone is a vertical slice.
     imports into Godot with a `Skeleton3D` and a skinned mesh.
   - **Base body**: `tools/blender/run.sh tools/blender/build_base_body.py`
     rebuilds `assets/characters/base_body/` (see
-    [Player character](#player-character)). A rerun writes the same bytes:
-    the script writes its PNGs itself, and its occlusion rays follow a fixed
-    pattern.
+    [Player character](#player-character)), with the slider blend shapes
+    and their joint manifest (`blend_shapes.json`). It takes about 25 s; the
+    `.glb` is about 11 MB, as 90 blend shapes with normals (the local face
+    shapes are stored sparse). A rerun writes the same bytes: the script
+    writes its PNGs and manifest itself, and its occlusion rays follow a
+    fixed pattern. It fails when a face shape moves the cranium;
+    `--check-face-target NAME` adds an MPFB target as an extra face shape,
+    to see that check fail.
   - **MPFB assets and licences**: the base mesh, its targets (the slider
     shapes) and the built-in rigs with their weights, the game-engine rig
     included, ship inside the extension and are **CC0** (MakeHuman released

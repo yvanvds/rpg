@@ -70,10 +70,12 @@ func test_kaykit_models_keep_the_kaykit_map() -> void:
 func test_the_player_model_stands_1_7_to_1_9_m_tall() -> void:
 	var top := -INF
 	var bottom := INF
+	# The vertices, not the meshes' AABBs, which also hold every blend shape.
 	for mesh: MeshInstance3D in _model().find_children("*", "MeshInstance3D", true, false):
-		var box := mesh.global_transform * mesh.get_aabb()
-		top = maxf(top, box.end.y)
-		bottom = minf(bottom, box.position.y)
+		for point in mesh.mesh.get_faces():
+			var y := (mesh.global_transform * point).y
+			top = maxf(top, y)
+			bottom = minf(bottom, y)
 	assert_between(top - bottom, 1.7, 1.9, "height in metres")
 	assert_almost_eq(bottom, _player.global_position.y, 0.02, "the soles are at the player's origin")
 
