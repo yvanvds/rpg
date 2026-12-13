@@ -1,0 +1,323 @@
+class_name CharacterGear
+extends RefCounted
+## Puts gear pieces (GearPiece) on a base-body character (docs/DESIGN.md,
+## "Gear"), one per slot (chest, head, weapon).
+##
+## [codeblock]
+## CharacterGear.wear(model, GearPiece.find("leather_jerkin"), [Color.BROWN])
+## CharacterGear.take_off(model, "chest")
+## [/codeblock]
+##
+## - A [b]soft[/b] piece (chest) goes on the character's skeleton with the
+##   body's skin, so it bends with the body; its blend shapes take the
+##   weights CharacterAppearance applies to the body, and
+##   CharacterAppearance.bake bakes it with the body. Put on a baked model,
+##   it is shaped and baked at once.
+## - A [b]rigid[/b] piece (head) goes on the head bone (a BoneAttachment3D),
+##   placed by the unshaped body's bind pose, so it follows the head joint,
+##   the head-size bone scale and, through CharacterAppearance.head_fit, the
+##   way the body shapes grow or shrink the cranium.
+## - A [b]weapon[/b] goes on the right-hand bone (a BoneAttachment3D) with its
+##   grip at the attachment's grip point: in the palm, between the wrist and
+##   the knuckles, with the weapon's long axis across the palm from the
+##   little finger to the index finger and its widest direction along the
+##   hand ([method grip_transform]).
+##
+## Wearing a piece hides the body zones it declares (and for a head piece
+## the ears, the face and the hair, as it says); the painterly shader cuts
+## them away through the Body's and the Underwear's hidden_zones. Hiding the
+## face also hides the eyes, brows and lashes; hiding the hair hides any
+## mesh under the skeleton whose name begins with "Hair". Taking the piece
+## off shows them again. Up to three tints (primary, secondary, trim) are
+## per-instance shader parameters, so they cost no material of their own.
+##
+## Wear gear after CharacterAppearance.apply (or bake) or before: apply
+## calls [method refit], so the gear follows a new look either way.
+
+const SLOTS := GearPiece.SLOTS
+## The meshes the body zones are cut from.
+const ZONE_MESHES: Array[StringName] = [&"Body", &"Underwear"]
+## The meshes hiding the face hides.
+const FACE_MESHES: Array[StringName] = [&"Eyes", &"Eyebrows", &"Eyelashes"]
+## Meshes under the skeleton whose name begins with this are hair.
+const HAIR_PREFIX := "Hair"
+const HIDDEN_ZONES_PARAMETER := &"hidden_zones"
+const TINT_PARAMETERS := {"primary": &"tint_primary", "secondary": &"tint_secondary", "trim": &"tint_trim"}
+const HEAD_BONE := &"Head"
+const HAND_BONE := &"RightHand"
+## The hand's joints the grip is placed by.
+const INDEX_KNUCKLE := &"RightIndexProximal"
+const MIDDLE_KNUCKLE := &"RightMiddleProximal"
+const LITTLE_KNUCKLE := &"RightLittleProximal"
+const MIDDLE_TIP := &"RightMiddleDistal"
+## Where the grip lies from the wrist to the middle knuckle (a share), and
+## how far towards the palm (metres): where a closed hand holds a handle.
+const GRIP_ALONG_HAND := 0.75
+const GRIP_INTO_PALM := 0.025
+## The node each slot's piece is put under the skeleton as.
+const NODE_PREFIX := "Gear_"
+## Meta on a piece's node: its GearPiece and its tints.
+const META_PIECE := &"gear_piece"
+const META_TINTS := &"gear_tints"
+
+
+## Puts [param piece] on [param model] (a base-body instance), in place of
+## whatever its slot held, tinted [param tints] (up to three Colors, or a
+## Dictionary by channel; the piece's defaults fill the rest). Returns
+## false (with an error) if the model has no skeleton or the piece no mesh.
+static func wear(model: Node, piece: GearPiece, tints: Variant = []) -> bool:
+	var skeleton := _skeleton(model)
+	if skeleton == null or piece == null:
+		push_error("CharacterGear: nothing to wear, or %s has no Skeleton3D" % model)
+		return false
+	var mesh := piece.get_mesh()
+	if mesh == null:
+		return false
+	take_off(model, piece.slot)
+	var mesh_instance := MeshInstance3D.new()
+	mesh_instance.mesh = mesh
+	var holder: Node3D = mesh_instance
+	match piece.kind:
+		"soft":
+			var body := skeleton.find_child(ZONE_MESHES[0], true, false) as MeshInstance3D
+			if body == null or not _same_binds(body.skin, piece.get_skin()):
+				push_error("CharacterGear: %s's skin does not follow %s's" % [piece.id, model.name])
+				mesh_instance.free()
+				return false
+			mesh_instance.skin = body.skin
+			# A new MeshInstance3D names no skeleton, and without one it draws
+			# unskinned, in the rest pose.
+			mesh_instance.skeleton = NodePath("..")
+			var weights := CharacterAppearance.applied_weights(model)
+			for shape: String in weights:
+				var index := mesh_instance.find_blend_shape_by_name(shape)
+				if index >= 0:
+					mesh_instance.set_blend_shape_value(index, weights[shape])
+		"rigid", "weapon":
+			var attachment := BoneAttachment3D.new()
+			attachment.bone_name = piece.bone
+			mesh_instance.name = "Piece"
+			if piece.kind == "weapon":
+				var grip := Node3D.new()
+				grip.name = "Grip"
+				grip.add_child(mesh_instance)
+				attachment.add_child(grip)
+			else:
+				attachment.add_child(mesh_instance)
+			holder = attachment
+	holder.name = NODE_PREFIX + piece.slot
+	holder.set_meta(META_PIECE, piece)
+	skeleton.add_child(holder)
+	if piece.kind == "soft" and CharacterAppearance.is_baked(model):
+		CharacterAppearance.bake_mesh(mesh_instance)
+	set_tints(model, piece.slot, tints)
+	_place(skeleton, holder, piece)
+	_update_hidden(skeleton)
+	return true
+
+
+## Takes the piece in [param slot] off [param model], if any, and shows
+## what it hid.
+static func take_off(model: Node, slot: String) -> void:
+	var skeleton := _skeleton(model)
+	if skeleton == null:
+		return
+	var node := skeleton.get_node_or_null(NODE_PREFIX + slot)
+	if node == null:
+		return
+	skeleton.remove_child(node)
+	node.free()
+	_update_hidden(skeleton)
+
+
+## Slot -> the GearPiece [param model] wears there.
+static func worn(model: Node) -> Dictionary:
+	var result := {}
+	var skeleton := _skeleton(model)
+	if skeleton == null:
+		return result
+	for slot in SLOTS:
+		var node := skeleton.get_node_or_null(NODE_PREFIX + slot)
+		if node != null:
+			result[slot] = node.get_meta(META_PIECE)
+	return result
+
+
+## The node of the piece in [param slot] (a MeshInstance3D for a soft piece,
+## a BoneAttachment3D otherwise), or null.
+static func piece_node(model: Node, slot: String) -> Node3D:
+	var skeleton := _skeleton(model)
+	return skeleton.get_node_or_null(NODE_PREFIX + slot) as Node3D if skeleton != null else null
+
+
+## The MeshInstance3D of the piece in [param slot], or null.
+static func piece_mesh(model: Node, slot: String) -> MeshInstance3D:
+	var node := piece_node(model, slot)
+	if node == null or node is MeshInstance3D:
+		return node as MeshInstance3D
+	var found := node.find_children("Piece", "MeshInstance3D", true, false)
+	return found[0] if not found.is_empty() else null
+
+
+## Tints the piece in [param slot] (see [method wear] for [param tints]).
+static func set_tints(model: Node, slot: String, tints: Variant) -> void:
+	var node := piece_node(model, slot)
+	var mesh_instance := piece_mesh(model, slot)
+	if node == null or mesh_instance == null:
+		return
+	var piece: GearPiece = node.get_meta(META_PIECE)
+	var colors := piece.tints_from(tints)
+	node.set_meta(META_TINTS, colors)
+	for channel: String in colors:
+		mesh_instance.set_instance_shader_parameter(TINT_PARAMETERS[channel], colors[channel])
+
+
+## The tints of the piece in [param slot]: channel -> Color; {} if none.
+static func get_tints(model: Node, slot: String) -> Dictionary:
+	var node := piece_node(model, slot)
+	return node.get_meta(META_TINTS, {}) if node != null else {}
+
+
+## The body zones [param model]'s gear hides, by name: the pieces' own,
+## plus "ears" and "face" for a head piece that hides them.
+static func hidden_zones(model: Node) -> PackedStringArray:
+	var zones := PackedStringArray()
+	for piece: GearPiece in worn(model).values():
+		var own := piece.zones.duplicate()
+		for part in ["ears", "face"]:
+			if part in piece.hides:
+				own.append(part)
+		for zone in own:
+			if not zone in zones:
+				zones.append(zone)
+	return zones
+
+
+## Whether [param model]'s gear hides [param part]: "hair", "ears" or
+## "face".
+static func hides(model: Node, part: String) -> bool:
+	for piece: GearPiece in worn(model).values():
+		if part in piece.hides:
+			return true
+	return false
+
+
+## The shader's bit mask for [param zones] (names, GearPiece.zone_names()).
+static func zone_mask(zones: PackedStringArray) -> int:
+	var names := GearPiece.zone_names()
+	var mask := 0
+	for zone in zones:
+		var index := names.find(zone)
+		if index >= 0:
+			mask |= 1 << index
+	return mask
+
+
+## Places [param model]'s head piece and weapon again for its current look
+## (CharacterAppearance.apply calls it): the head piece by the head fit, the
+## weapon's grip by the hand's joints.
+static func refit(model: Node) -> void:
+	var skeleton := _skeleton(model)
+	if skeleton == null:
+		return
+	for slot in SLOTS:
+		var node := skeleton.get_node_or_null(NODE_PREFIX + slot)
+		if node != null:
+			_place(skeleton, node, node.get_meta(META_PIECE))
+
+
+## Where a weapon's grip goes in the hand bone's space, for the hand's
+## joints as [param skeleton]'s rests have them: in the palm,
+## [constant GRIP_ALONG_HAND] of the way from the wrist to the middle
+## knuckle and [constant GRIP_INTO_PALM] towards the palm. Its +Y runs
+## across the palm from the little to the index knuckle (the weapon's long
+## axis), its +Z along the hand towards the fingers (the weapon's widest
+## direction, so a blade's edge leads).
+static func grip_transform(skeleton: Skeleton3D) -> Transform3D:
+	var hand := skeleton.find_bone(HAND_BONE)
+	if hand < 0:
+		return Transform3D.IDENTITY
+	var wrist := skeleton.get_bone_global_rest(hand)
+	var index := _rest_origin(skeleton, INDEX_KNUCKLE)
+	var middle := _rest_origin(skeleton, MIDDLE_KNUCKLE)
+	var little := _rest_origin(skeleton, LITTLE_KNUCKLE)
+	var tip := _rest_origin(skeleton, MIDDLE_TIP)
+	var along := (middle - wrist.origin).normalized()
+	var across := (index - little)
+	across = (across - along * across.dot(along)).normalized()
+	var palm := along.cross(across).normalized()
+	# The fingers curl towards the palm.
+	if palm.dot(tip - middle) < 0.0:
+		palm = -palm
+	var point := wrist.origin.lerp(middle, GRIP_ALONG_HAND) + palm * GRIP_INTO_PALM
+	var basis := Basis(across.cross(along), across, along)
+	return wrist.affine_inverse() * Transform3D(basis, point)
+
+
+## Where a rigid head piece goes in the head bone's space: the unshaped
+## body's bind pose for the head (so the piece follows the head joint as the
+## shapes move it), scaled and moved by the head fit of [param weights]
+## (CharacterAppearance.head_fit) about the neutral head joint.
+static func head_transform(model: Node, weights: Dictionary) -> Transform3D:
+	var skin := CharacterAppearance.original_skin(model)
+	var bind := Transform3D.IDENTITY
+	if skin != null:
+		for i in skin.get_bind_count():
+			if skin.get_bind_name(i) == HEAD_BONE:
+				bind = skin.get_bind_pose(i)
+	var joint := bind.affine_inverse() * Vector3.ZERO
+	var fit := CharacterAppearance.head_fit(weights)
+	var shaped := Transform3D(Basis.from_scale(Vector3.ONE * fit.scale), joint + fit.offset) \
+			* Transform3D(Basis.IDENTITY, -joint)
+	return bind * shaped
+
+
+static func _place(skeleton: Skeleton3D, node: Node, piece: GearPiece) -> void:
+	match piece.kind:
+		"rigid":
+			var mesh_instance: MeshInstance3D = node.get_node("Piece")
+			mesh_instance.transform = head_transform(skeleton, CharacterAppearance.applied_weights(skeleton))
+		"weapon":
+			var grip: Node3D = node.get_node("Grip")
+			grip.transform = grip_transform(skeleton)
+
+
+static func _update_hidden(skeleton: Skeleton3D) -> void:
+	var mask := zone_mask(hidden_zones(skeleton))
+	for mesh_name in ZONE_MESHES:
+		var mesh := skeleton.find_child(mesh_name, true, false) as GeometryInstance3D
+		if mesh != null:
+			mesh.set_instance_shader_parameter(HIDDEN_ZONES_PARAMETER, mask)
+	var face := hides(skeleton, "face")
+	for mesh_name in FACE_MESHES:
+		var mesh := skeleton.find_child(mesh_name, true, false) as Node3D
+		if mesh != null:
+			mesh.visible = not face
+	var hair := hides(skeleton, "hair")
+	for node in skeleton.get_children():
+		if node is MeshInstance3D and String(node.name).begins_with(HAIR_PREFIX):
+			node.visible = not hair
+
+
+## Whether [param skin]'s binds name the same bones, in the same order, as
+## [param body]'s (the gear's names may be the build script's; the bone map
+## turns them into the skeleton's).
+static func _same_binds(body: Skin, skin: Skin) -> bool:
+	if body == null or skin == null or body.get_bind_count() != skin.get_bind_count():
+		return false
+	var bone_map: BoneMap = load(GearPiece.BONE_MAP_PATH)
+	for i in body.get_bind_count():
+		var name := skin.get_bind_name(i)
+		var mapped := bone_map.find_profile_bone_name(name)
+		if body.get_bind_name(i) != (mapped if mapped != &"" else name):
+			return false
+	return true
+
+
+static func _rest_origin(skeleton: Skeleton3D, bone_name: StringName) -> Vector3:
+	var bone := skeleton.find_bone(bone_name)
+	return skeleton.get_bone_global_rest(bone).origin if bone >= 0 else Vector3.ZERO
+
+
+static func _skeleton(model: Node) -> Skeleton3D:
+	return CharacterAppearance._skeleton(model)

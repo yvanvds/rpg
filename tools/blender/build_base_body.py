@@ -12,14 +12,18 @@ underwear, and writes to assets/characters/base_body/ (or DIR):
   textures; Godot gives each surface a painterly material
   (assets/characters/base_body/*.tres, see the .glb.import file). The Body and
   Underwear carry a per-vertex ambient-occlusion term in their vertex colour,
-  which the skin shader paints in.
+  which the skin shader paints in, and their body zone in its alpha (see
+  ZONES below), so the game can hide the zones a gear piece covers.
   Every mesh carries the slider blend shapes (BODY_SLIDERS, FACE_SLIDERS and
   the race extras' RACE_SHAPES below; data/characters/sliders.json maps the
   game's sliders onto them),
   stored as sparse accessors (see fill_sparse_byte_offsets()).
+- zones.json: the body zones' names, in the order of their index, and how
+  the alpha holds the index.
 - blend_shapes.json: the blend shapes' manifest: each one's group (body or
-  face) and how far it moves each bone's joint, which the mesh cannot carry
-  (see CharacterAppearance in scripts/characters/).
+  face), how far it moves each bone's joint, which the mesh cannot carry
+  (see CharacterAppearance in scripts/characters/), and how it scales and
+  moves the cranium, which a helmet follows (fit_head()).
 - skin_albedo.png, eyes_albedo.png, eyebrows_albedo.png and
   eyelashes_albedo.png: the stylised textures (see stylise() below). The
   eyes' irises are grey, so the eye shader can colour them.
@@ -136,6 +140,42 @@ SATURATION = {"skin": 1.1, "eyes": 0.9}
 IRIS_MASK_RADIUS = 6
 IRIS_SATURATION = (0.28, 0.42)
 IRIS_BRIGHTNESS = 0.8
+
+# --- Body zones -----------------------------------------------------------------
+#
+# The body is split into zones that a gear piece can hide (docs/DESIGN.md,
+# "Gear"): each Body and Underwear vertex carries its zone's index i in its
+# vertex colour's alpha, as (i + 0.5) / ZONE_LEVELS; an alpha of 1 (the eyes,
+# brows and lashes, which have no vertex colour) is no zone. A vertex's zone
+# is the one whose bones carry most of its weight. The head bone's vertices
+# are split three ways: MPFB's "ears" group is "ears"; in front of the ears
+# and below FACE_ABOVE_BROWS over the top of the eyebrows is "face"; the
+# rest (the cranium, the back of the head and the jaw behind the ears) is
+# "head". The hips stay apart from the torso, so a chest piece that stops at
+# the hip can hide the torso alone. The upper arm's vertices within
+# SHOULDER_SHARE of the way from the shoulder joint to the elbow are
+# "shoulders", the rest "upper_arms": a short sleeve hides the shoulders, so
+# the arm cannot show through the sleeve or the armpit when it comes down
+# from the rest pose.
+ZONE_LEVELS = 16
+ZONES = {
+    "head": {"head"},
+    "face": set(),
+    "ears": set(),
+    "neck": {"neck_01"},
+    "torso": {"spine_01", "spine_02", "spine_03", "clavicle_l", "clavicle_r"},
+    "hips": {"Root", "pelvis"},
+    "shoulders": set(),
+    "upper_arms": {"upperarm_l", "upperarm_r"},
+    "forearms": {"lowerarm_l", "lowerarm_r"},
+    "hands": {f"{finger}_0{i}_{side}" for finger in ("index", "middle", "pinky", "ring", "thumb")
+              for i in (1, 2, 3) for side in "lr"} | {"hand_l", "hand_r"},
+    "thighs": {"thigh_l", "thigh_r"},
+    "shins": {"calf_l", "calf_r"},
+    "feet": {"foot_l", "foot_r", "ball_l", "ball_r"},
+}
+FACE_ABOVE_BROWS = 0.02
+SHOULDER_SHARE = 0.36
 
 # Material (surface) names; the Godot import maps each to a .tres material.
 MATERIALS = {
@@ -310,6 +350,18 @@ BROW_DOWN = 0.005
 CRANIUM_TOLERANCE = 0.002
 CRANIUM_TOP = 0.035
 CRANIUM_BEHIND = 0.05
+# A rigid head piece (a helmet) sits on the cranium and follows the head
+# bone, but some body shapes grow or shrink the whole head (MPFB's height
+# macro by about a fifth). So each shape's effect on the head is fitted as a
+# uniform scale about the head joint plus an offset (fit_head()), over the
+# head bone's body vertices (at least half its weight) that lie more than
+# HEAD_FIT_ABOVE_BROWS above the eyebrows' top (the heavy brow moves the
+# brow line's skin), or behind the head joint and above the ears' bottom,
+# leaving out the ears; the game
+# scales and moves a head piece by the blend of these. A fit whose scale or
+# offset is below HEAD_FIT_EPSILON (a share, or metres) is left out.
+HEAD_FIT_EPSILON = 0.0001
+HEAD_FIT_ABOVE_BROWS = 0.03
 # A bone whose joint a shape moves by less than this (metres) is left out of
 # the manifest, and the manifest's offsets are rounded to it.
 BONE_EPSILON = 0.0001
@@ -686,9 +738,41 @@ def add_shape_keys(parts, shapes):
             obj.data.attributes.remove(obj.data.attributes["source_index"])
 
 
-def write_manifest(path, shapes):
-    """blend_shapes.json: each shape's group and its bone joint offsets, in
-    glTF's axes (Y up, +Z forward) and metres."""
+def fit_head(basemesh, rig, body, brows, shapes):
+    """Each shape's effect on the cranium as a uniform scale about the head
+    joint and an offset (see HEAD_FIT_EPSILON): {"scale": s, "offset": t}
+    where a cranium point p moves by s (p - joint) + t beyond the head
+    joint's own offset, in Blender's axes. Prints the worst residual."""
+    base = coords(basemesh.data)
+    head_group = basemesh.vertex_groups["head"].index
+    ears = in_group(basemesh, "ears")
+    head = numpy.array([any(g.group == head_group and g.weight >= 0.5 for g in vertex.groups)
+                        for vertex in basemesh.data.vertices]) & body & ~ears
+    joint = numpy.array(rig.data.bones["head"].head_local)
+    ear_bottom = base[ears & body, 2].min()
+    cranium = head & ((base[:, 2] > brows[:, 2].max() + HEAD_FIT_ABOVE_BROWS) | ((base[:, 1] >= joint[1]) & (base[:, 2] > ear_bottom)))
+    relative = base[cranium] - joint
+    system = numpy.zeros((len(relative) * 3, 4))
+    system[:, 0] = relative.ravel()
+    for axis in range(3):
+        system[axis::3, 1 + axis] = 1.0
+    fits = {}
+    worst = (0.0, "")
+    for name, shape in shapes.items():
+        moved = shape["body"][cranium] - shape["bones"]["head"]
+        solution = numpy.linalg.lstsq(system, moved.ravel(), rcond=None)[0]
+        residual = float(numpy.linalg.norm((moved.ravel() - system @ solution).reshape(-1, 3), axis=1).max())
+        if abs(solution[0]) >= HEAD_FIT_EPSILON or numpy.linalg.norm(solution[1:]) >= HEAD_FIT_EPSILON:
+            fits[name] = {"scale": float(solution[0]), "offset": solution[1:]}
+            worst = max(worst, (residual, name))
+    print(f"build_base_body: {int(cranium.sum())} cranium vertices for the head fit; the worst residual is "
+          f"{worst[0] * 1000:.1f} mm ({worst[1]})")
+    return fits
+
+
+def write_manifest(path, shapes, head_fits):
+    """blend_shapes.json: each shape's group, its bone joint offsets and its
+    head fit (fit_head()), in glTF's axes (Y up, +Z forward) and metres."""
     manifest = {}
     for name, shape in shapes.items():
         bones = {}
@@ -696,11 +780,16 @@ def write_manifest(path, shapes):
             if math.sqrt(x * x + y * y + z * z) >= BONE_EPSILON:
                 bones[bone] = [round(float(v), 4) + 0.0 for v in (x, z, -y)]
         manifest[name] = {"group": shape["group"], "bones": bones}
+        if name in head_fits:
+            x, y, z = head_fits[name]["offset"]
+            manifest[name]["head"] = {"scale": round(head_fits[name]["scale"], 5) + 0.0,
+                                      "offset": [round(float(v), 5) + 0.0 for v in (x, z, -y)]}
     lines = []
     for name, shape in manifest.items():
         bones = ",\n".join(f'\t\t\t\t"{bone}": {json.dumps(offset)}' for bone, offset in shape["bones"].items())
+        head = f',\n\t\t\t"head": {json.dumps(shape["head"])}' if "head" in shape else ""
         lines.append(f'\t\t"{name}": {{\n\t\t\t"group": "{shape["group"]}",\n\t\t\t"bones": {{'
-                     + (f"\n{bones}\n\t\t\t}}" if bones else "}") + "\n\t\t}")
+                     + (f"\n{bones}\n\t\t\t}}" if bones else "}") + head + "\n\t\t}")
     with open(path, "w") as out:
         out.write('{\n\t"_comment": "Generated by tools/blender/build_base_body.py; do not edit.",\n'
                   '\t"shapes": {\n' + ",\n".join(lines) + "\n\t}\n}\n")
@@ -757,9 +846,53 @@ def make_underwear(rig, body):
     return underwear
 
 
-def bake_vertex_ao(obj):
+def body_zones(body, rig, brows):
+    """Each vertex's zone index (ZONES) on the finished body mesh. [brows] is
+    the eyebrows' vertices."""
+    names = list(ZONES)
+    group_zone = {}
+    for group in body.vertex_groups:
+        for zone, bones in ZONES.items():
+            if group.name in bones:
+                group_zone[group.index] = names.index(zone)
+    ears_group = body.vertex_groups["ears"].index
+    base = coords(body.data)
+    ears = numpy.array([any(g.group == ears_group and g.weight > 0.5 for g in vertex.groups)
+                        for vertex in body.data.vertices])
+    # Blender's front is -Y: the face lies in front of the ears' front edge.
+    ear_front = base[ears, 1].min()
+    face_top = brows[:, 2].max() + FACE_ABOVE_BROWS
+    zones = numpy.zeros(len(base), dtype=numpy.int64)
+    for i, vertex in enumerate(body.data.vertices):
+        totals = numpy.zeros(len(names))
+        for element in vertex.groups:
+            if element.group in group_zone:
+                totals[group_zone[element.group]] += element.weight
+        zones[i] = int(numpy.argmax(totals)) if totals.max() > 0.0 else names.index("torso")
+    head = zones == names.index("head")
+    zones[head & (base[:, 1] < ear_front) & (base[:, 2] < face_top)] = names.index("face")
+    zones[head & ears] = names.index("ears")
+    for side, sign in (("l", 1.0), ("r", -1.0)):
+        shoulder = numpy.array(rig.data.bones[f"upperarm_{side}"].head_local)
+        elbow = numpy.array(rig.data.bones[f"lowerarm_{side}"].head_local)
+        share = (base - shoulder) @ (elbow - shoulder) / float((elbow - shoulder) @ (elbow - shoulder))
+        arm = (zones == names.index("upper_arms")) & (base[:, 0] * sign > 0.0)
+        zones[arm & (share < SHOULDER_SHARE)] = names.index("shoulders")
+    return zones
+
+
+def write_zones(path):
+    """zones.json: the zone names in index order and the alpha's levels."""
+    with open(path, "w") as out:
+        out.write('{\n\t"_comment": "Generated by tools/blender/build_base_body.py; do not edit.",\n'
+                  f'\t"levels": {ZONE_LEVELS},\n'
+                  '\t"zones": [' + ", ".join(f'"{name}"' for name in ZONES) + ']\n}\n')
+
+
+def bake_vertex_ao(obj, zones):
     """Writes ambient occlusion, 1 open to 0 enclosed, into the mesh's
-    "Color" attribute, from rays cast against the mesh itself."""
+    "Color" attribute, from rays cast against the mesh itself, and each
+    vertex's zone index ([zones]) into its alpha."""
     mesh = obj.data
     tree = BVHTree.FromObject(obj, bpy.context.evaluated_depsgraph_get())
     # A fixed spiral of directions over the hemisphere, so reruns agree.
@@ -788,7 +921,7 @@ def bake_vertex_ao(obj):
         values.append(open_weight / total if total > 0.0 else 1.0)
     attribute = mesh.color_attributes.new("Color", "BYTE_COLOR", "POINT")
     for i, value in enumerate(values):
-        attribute.data[i].color = (value, value, value, 1.0)
+        attribute.data[i].color = (value, value, value, (zones[i] + 0.5) / ZONE_LEVELS)
     mesh.color_attributes.active_color = attribute
 
 
@@ -1016,18 +1149,20 @@ def main():
         sys.exit("build_base_body.py: the rig is expected at the origin, unrotated")
     shapes, body = sample_shapes(basemesh, rig, proxies, args.check_face_target)
     check_cranium(basemesh, rig, body, shapes)
+    head_fits = fit_head(basemesh, rig, body, coords(proxies["Eyebrows"].data), shapes)
 
     finish_body(basemesh)
     parts = dict(proxies, Body=basemesh)
     rig.name = rig.data.name = "Armature"
-    bake_vertex_ao(parts["Body"])
+    bake_vertex_ao(parts["Body"], body_zones(parts["Body"], rig, coords(proxies["Eyebrows"].data)))
     parts["Underwear"] = make_underwear(rig, parts["Body"])
     assign_materials(parts)
     add_shape_keys(parts, shapes)
 
     # Exported facing +Z (glTF's front), with the feet at y = 0.
     export_glb(os.path.join(out_dir, "base_body.glb"), rig, parts)
-    write_manifest(os.path.join(out_dir, "blend_shapes.json"), shapes)
+    write_manifest(os.path.join(out_dir, "blend_shapes.json"), shapes, head_fits)
+    write_zones(os.path.join(out_dir, "zones.json"))
     write_textures(out_dir)
 
     top = max((rig.matrix_world @ v.co).z for v in parts["Body"].data.vertices)
@@ -1035,4 +1170,5 @@ def main():
           f"{len(rig.data.bones)} bones, {len(shapes)} blend shapes, {top:.3f} m tall; wrote {out_dir}")
 
 
-main()
+if __name__ == "__main__":
+    main()

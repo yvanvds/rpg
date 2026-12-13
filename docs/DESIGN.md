@@ -810,7 +810,7 @@ section of `world.json` (see [Save files](#save-files)).
 Decided on 2026-12-12. The base body is built and is the player's model
 (#35, a look test the owner judges), its body and face sliders and the
 baked appearance are built (#36), and so are the races (#37), the eye
-colour (#46) and the character creator (#38); gear is still **planned**.
+colour (#46), the character creator (#38) and gear fitting (#39).
 The player is the base body baked to the look made in the creator, and the
 NPCs are still KayKit characters (see [Art direction](#art-direction)).
 
@@ -871,8 +871,29 @@ NPCs are still KayKit characters (see [Art direction](#art-direction)).
     than 5 cm behind the head joint) by more than 2 mm fails the build. So
     "face fullness" (MPFB's head-fat, which moves the back of the head) is
     left out, and the ear-size targets run at 0.7. **Head size is a bone
-    scale** (the `Head` bone, 0.85–1.2), so a helmet only has to follow that
-    one number.
+    scale** (the `Head` bone, 0.85–1.2). That is not the only thing that
+    changes the cranium, though: the height macro grows the whole head by
+    up to about 21% and shrinks it by up to 16%, and masculinity changes it
+    by about 4%. So the build script also fits each shape's change to the
+    cranium as a uniform scale about the head joint plus an offset, and
+    writes it to `blend_shapes.json` as the shape's `head` entry. A helmet
+    follows the bone scale and the sum of those fits (see [Gear](#gear)).
+  - **Body zones**: the build script tags every body and underwear vertex
+    with a zone in its vertex colour's alpha, as `(index + 0.5) / 16`. The
+    zones are head, face, ears, neck, torso, hips, shoulders, upper arms,
+    forearms, hands, thighs, shins and feet. The eyes, brows and lashes have
+    no zone (alpha 1). A vertex takes the zone of its strongest bone, with
+    some exceptions:
+    - The head's vertices split into ears (MPFB's ear group), face (in front
+      of the ears and below the brows' top + 2 cm) and head.
+    - The hips (root and pelvis) stay apart from the torso, so a chest piece
+      that stops at the hip hides only the torso.
+    - The upper arm's first 36% from the shoulder is "shoulders", so a short
+      sleeve hides it.
+
+    The zone names, in index order, are written to
+    `assets/characters/base_body/zones.json`. The painterly shader cuts
+    away the zones in its `hidden_zones` instance parameter (a bit mask).
   - **No guard rails**: any value within a slider's range is allowed, and
     nothing nudges it towards a "nice" one.
 - **`CharacterAppearance`**
@@ -1040,8 +1061,9 @@ NPCs are still KayKit characters (see [Art direction](#art-direction)).
 
 ### Gear
 
-Decided on 2026-12-12; **planned** in #39 (fitting) and #40 (equipment
-slots). Today no item shows on the character.
+Decided on 2026-12-12. Fitting is **built** (#39): chest, head and weapon
+pieces that follow the body sliders, with placeholder pieces and a debug
+scene. Equipment slots that tie gear to items are **planned** (#40).
 
 - Crafted gear **shows on the character**. The first slots are **chest, head
   and weapon**.
@@ -1057,6 +1079,100 @@ slots). Today no item shows on the character.
 - Weapons are rigid and attach to the hand bone at a normalised grip point.
 - Whether an NPC can `give_item` gear it is wearing, and whether gear given to
   an NPC is worn, is an [open question](#open-questions).
+
+**Fitting a piece.** [`tools/blender/fit_gear.py`](../tools/blender/fit_gear.py)
+takes a modelled piece (`--mesh`) and its spec (`--spec`: id, name, slot,
+zones, hides, finish and tints). It writes `assets/gear/<id>.glb`, a sidecar
+`<id>.json`, and `<id>_albedo.png` and `<id>_mask.png`. The slot decides the
+kind:
+
+- **Soft** (chest):
+  - Skin weights come from the base body through a Data Transfer, cleaned,
+    limited to 4 bones and normalised.
+  - The piece gets one shape key per body shape that moves it, race shapes
+    included, through Surface Deform on the shaped body. A shape that moves
+    the piece more than 1.5× as far as it moves the body (plus 5 mm) fails
+    the fit. So does a vertex more than 10 cm from the body.
+  - The piece's binds are the body's, in the body's order.
+- **Rigid** (head): left in the neutral head's space. The tool reports how
+  far each shape pushes the visible head out under the piece.
+- **Weapon**: the tool finds the long axis (from area-weighted samples of
+  the surface) and the grip end (the rounder end). The handle is the run
+  from that end that stays as thin as the narrowest slice. The weapon is
+  turned to the convention, and the sidecar gives `grip_from_end` and
+  `length`.
+  - **Convention**: grip at the origin; the long axis along +Y (glTF and
+    Godot axes), from the grip to the tip; the widest direction across the
+    weapon (a blade's edge) along ±Z.
+
+The textures are baked in Cycles: the diffuse colour, ambient occlusion and
+a tint mask, flattened into soft painterly bands. The mask's R, G and B are
+the primary, secondary and trim channels.
+
+**Placeholder gear.**
+[`tools/blender/build_placeholder_gear.py`](../tools/blender/build_placeholder_gear.py)
+models seven CC0 pieces by script and fits each one:
+
+| Piece | Slot | Hides | How it is modelled |
+|---|---|---|---|
+| Leather jerkin | chest | torso, shoulders | Cut from the body's faces, with short sleeves; it stops at the hip. Lacing, hem and cuff bands. |
+| Iron breastplate | chest | torso | Sleeveless, with a belt and rims. |
+| Cap | head | hair | — |
+| Open helmet | head | hair, ears | Has a nasal. |
+| Full helm | head | hair, ears, face | Has a painted eye slit. |
+| Sword | weapon | — | Modelled from primitives. |
+| Hammer | weapon | — | Modelled from primitives. |
+
+- The chest pieces are shells cut from the body's own faces along planes.
+  They are smoothed, alternating with pushes outward, so they drape over
+  hollows instead of following them, and then thickened.
+- The head pieces are a sphere shrink-wrapped onto the head.
+
+**At run time** (`scripts/characters/`):
+
+- `GearPiece` loads a piece from its sidecar, checks the sidecar, and
+  gives the mesh with a copy of its finish's material: `gear_cloth.tres` or
+  `gear_metal.tres`, on `scenes/characters/painterly_gear.gdshader`.
+- `CharacterGear` puts pieces on a base-body model, one per slot:
+  - **Soft**: a `MeshInstance3D` on the skeleton that uses the body's skin.
+    Its blend shapes take the weights `CharacterAppearance.apply` gives the
+    body. `bake` bakes it with the body, and a piece put on a baked model is
+    baked at once.
+  - **Rigid**: a `BoneAttachment3D` on the head. The piece is placed by the
+    unshaped body's head bind pose, then scaled and moved about the head
+    joint by the summed head fit of the applied weights. So it follows the
+    head joint, the head-size bone scale and the cranium changes.
+  - **Weapon**: a `BoneAttachment3D` on the right hand, with a `Grip` node
+    in the palm. The grip sits 75% of the way from the wrist to the middle
+    knuckle and 2.5 cm towards the palm. The weapon's +Y runs across the
+    palm from the little knuckle to the index knuckle, and its +Z along the
+    hand. The weapons have no grip pose yet, so in idle they point forward.
+  - `apply` refits the head piece and the grip for a new look.
+- Wearing a piece sets the zones it hides on the body and underwear. Hiding
+  the face also hides the eyes, brows and lashes. Hiding the hair hides any
+  mesh on the skeleton named `Hair*`. Taking the piece off shows them again.
+- The three tints are per-instance shader parameters (`tint_primary`,
+  `tint_secondary`, `tint_trim`), mixed in through the tint mask.
+
+**Debug scene.** `scenes/debug/gear_fitting.tscn` has a race picker, Random,
+Reset, Walk and one toggle per piece. Turning a piece on takes off the other
+piece in its slot.
+
+**Clipping.** The tests check that no body shows through a chest piece at
+the three race presets, standing and walking. The check (`GearClipping`,
+in `tests/`) skins the body and the piece on the CPU. A shown body vertex
+counts when the piece's outer surface lies under its skin. These cases are
+reported, not failed:
+
+- Where the arm meets a sleeve's cuff or an armhole as it moves (up to
+  about 2.5 cm deep, hidden by the arm).
+- Any clipping on extreme bodies: the owner judges those from the
+  screenshots.
+
+Known gaps: the weapons have no grip animation and pass through the thigh
+mid-walk. On extreme bodies, the full helm shows the jaw below its rim.
+
+![The three outfits, front and back, on the human, elf and dwarf presets (rows)](images/gear_presets.jpg)
 
 ## Camera and controls
 
@@ -1634,6 +1750,12 @@ The first milestone is a vertical slice.
     (<https://static.makehumancommunity.org/assets/assetpacks.html>) lists
     each pack's licence. MPFB's own code is GPL-3.0-or-later; it is a tool and is not
     shipped with the game.
+  - **Gear**: `tools/blender/run.sh tools/blender/build_placeholder_gear.py`
+    rebuilds the placeholder pieces in `assets/gear/` (`--only ID` for one).
+    It runs `fit_gear.py` on each, which can also fit a piece modelled
+    elsewhere:
+    `tools/blender/run.sh tools/blender/fit_gear.py --mesh FILE --spec FILE.json`.
+    See [Gear](#gear).
 - **Tests**: [GUT](https://github.com/bitwes/Gut) 9.7.1 (MIT), vendored in
   `addons/gut/`.
 

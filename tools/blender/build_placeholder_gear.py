@@ -1,0 +1,714 @@
+"""Models the placeholder gear and fits it to the base body (docs/DESIGN.md,
+"Gear").
+
+    tools/blender/run.sh tools/blender/build_placeholder_gear.py [--out DIR] [--only ID]
+
+Writes, through fit_gear.fit(), each piece in PIECES to assets/gear/ (or
+DIR): a leather jerkin (to the hip, short sleeves) and an iron breastplate
+(sleeveless) for the chest; a cap, an open helmet and a full helm for the
+head; a sword and a hammer. They stand in until AI-generated gear (#42).
+
+- The chest pieces are shells grown from the neutral base body's own faces
+  (shell()): the body is cut along the pieces' planes (hems, sleeve ends,
+  band edges), the faces of the zones a piece covers are kept, and the
+  shell is smoothed and pushed out to stay at least a gap away from the
+  body, in turns, so it drapes over the hollows (cloth) or tents over the
+  bumps (a plate, with more turns), then thickened.
+- The head pieces are a sphere round the head, cut by their planes and
+  shrink-wrapped onto it (dome()): each vertex moves towards the head's
+  centre until it is a gap away from the body, then the same smoothing and
+  pushing out.
+- The weapons are modelled from primitives, lying flat in side view along
+  +X, as the AI pipeline's images will show them, and turned off the axes,
+  so fit_gear.normalise_weapon() has to find their long axis and grip.
+
+Each face gets a channel material ("primary", "secondary" or "trim", which
+becomes the tint mask; anything else stays untinted) with a painted
+procedural colour. Every setting is in this file; nothing comes from a
+.blend.
+"""
+
+import argparse
+import math
+import os
+import sys
+
+import bmesh
+import bpy
+import numpy
+from mathutils import Matrix, Vector
+from mathutils.bvhtree import BVHTree
+from mathutils.kdtree import KDTree
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import fit_gear  # noqa: E402
+
+# Shell and dome settings (metres): the gap kept to the body, the cloth or
+# plate thickness, and how many turns of smoothing and pushing out take the
+# body's detail out.
+JERKIN = {"gap": 0.008, "thickness": 0.004, "smooth": 10}
+# The jerkin's hem lies this far below the spine_01 joint (about the top of
+# the hip bone); its short sleeves cover this share of the upper arm.
+JERKIN_HEM_BELOW_WAIST = 0.075
+JERKIN_SLEEVE = 0.42
+# A point within this of the upper arm's line (metres) is on the arm.
+ARM_REACH = 0.075
+# The bands at the jerkin's hem and sleeve ends (secondary), and its front
+# lacing (trim), half as wide as LACING, up to this far below the clavicle
+# joints.
+BAND = 0.022
+LACING = 0.024
+LACING_BELOW_CLAVICLES = 0.05
+
+BREASTPLATE = {"gap": 0.006, "thickness": 0.005, "smooth": 40}
+# The plate stands off further at the front and back than at the sides,
+# where the arms hang.
+BREASTPLATE_FRONT_GAP = 0.016
+BREASTPLATE_HEM_BELOW_WAIST = 0.05
+# A leather band at its hem (secondary) and a rim at its neck and armholes
+# (trim).
+BELT = 0.035
+RIM = 0.015
+# How many times the shell's edges are smoothed along themselves.
+EDGE_SMOOTH = 6
+
+CAP = {"gap": 0.008, "thickness": 0.004, "smooth": 12}
+# The cap's edge runs from this far above the brows at the front to this far
+# above the ears' top at the back.
+CAP_FRONT_ABOVE_BROWS = 0.035
+CAP_BACK_ABOVE_EARS = 0.0
+OPEN_HELMET = {"gap": 0.012, "thickness": 0.005, "smooth": 24}
+# Down to this far below the ears' bottom at the sides and back, and at the
+# front (ahead of the ears) to this far above the brows; a nasal (trim)
+# runs from there down the nose, a gap off it.
+OPEN_HELMET_BELOW_EARS = 0.012
+OPEN_HELMET_ABOVE_BROWS = 0.012
+NASAL = {"width": 0.018, "length": 0.055, "depth": 0.005, "gap": 0.008}
+FULL_HELM = {"gap": 0.014, "thickness": 0.006, "smooth": 30}
+# Down to the chin, with a dark eye slit (untinted) this high around the
+# eyes' height (EYES_BELOW_BROWS under the brows' top) and this wide, edged
+# with trim, and a trim crest.
+EYES_BELOW_BROWS = 0.03
+EYE_SLIT = {"height": 0.018, "width": 0.12, "edge": 0.008}
+CREST = 0.008
+# The sphere the head pieces are wrapped from.
+DOME_RADIUS = 0.24
+DOME_SEGMENTS = (64, 40)
+
+PIECES = {
+    "leather_jerkin": {
+        "name": "Leather jerkin", "slot": "chest", "zones": ["torso", "shoulders"], "finish": "cloth",
+        "tints": {"primary": "#7a5236", "secondary": "#3f2a1c", "trim": "#b89255"},
+        "texture_size": 1024,
+    },
+    "iron_breastplate": {
+        "name": "Iron breastplate", "slot": "chest", "zones": ["torso"], "finish": "metal",
+        "tints": {"primary": "#8d9196", "secondary": "#5a3d27", "trim": "#b89255"},
+        "texture_size": 1024,
+    },
+    "cap": {
+        "name": "Cap", "slot": "head", "zones": [], "hides": ["hair"], "finish": "cloth",
+        "tints": {"primary": "#5d6b3c", "secondary": "#3f2a1c", "trim": "#b89255"},
+    },
+    "open_helmet": {
+        "name": "Open helmet", "slot": "head", "zones": [], "hides": ["hair", "ears"], "finish": "metal",
+        "tints": {"primary": "#8d9196", "secondary": "#5a3d27", "trim": "#b89255"},
+    },
+    "full_helm": {
+        "name": "Full helm", "slot": "head", "zones": ["head"], "hides": ["hair", "ears", "face"],
+        "finish": "metal",
+        "tints": {"primary": "#7f858c", "secondary": "#4a4f55", "trim": "#b89255"},
+    },
+    "sword": {
+        "name": "Sword", "slot": "weapon", "finish": "metal",
+        "tints": {"primary": "#c3c8cc", "secondary": "#4a3324", "trim": "#b89255"},
+    },
+    "hammer": {
+        "name": "Hammer", "slot": "weapon", "finish": "metal",
+        "tints": {"primary": "#6f747a", "secondary": "#8a6440", "trim": "#b89255"},
+    },
+}
+
+
+def parse_args():
+    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    parser = argparse.ArgumentParser(prog="build_placeholder_gear.py")
+    parser.add_argument("--out", metavar="DIR", default=fit_gear.DEFAULT_OUT,
+                        help="where to write the pieces (default: %(default)s)")
+    parser.add_argument("--only", metavar="ID", action="append", default=[],
+                        help="build only this piece (repeatable)")
+    return parser.parse_args(argv)
+
+
+# --- Painted materials -----------------------------------------------------------
+
+
+def painted_material(name, light, dark, scale, distortion=0.0, cells=0.0):
+    """A material whose colour is painted between two greys by a noise
+    (strokes when [distortion] is high), plus hammer marks when [cells] is
+    above 0. The colour is light, so the tints carry the hue."""
+    material = fit_gear.node_material(name)
+    nodes = material.node_tree.nodes
+    links = material.node_tree.links
+    nodes.clear()
+    coordinates = nodes.new("ShaderNodeTexCoord")
+    noise = nodes.new("ShaderNodeTexNoise")
+    noise.inputs["Scale"].default_value = scale
+    noise.inputs["Detail"].default_value = 3.0
+    noise.inputs["Distortion"].default_value = distortion
+    links.new(coordinates.outputs["Object"], noise.inputs["Vector"])
+    ramp = nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.elements[0].position = 0.3
+    ramp.color_ramp.elements[0].color = (dark, dark, dark, 1.0)
+    ramp.color_ramp.elements[1].position = 0.7
+    ramp.color_ramp.elements[1].color = (light, light, light, 1.0)
+    links.new(noise.outputs["Fac"], ramp.inputs["Fac"])
+    colour = ramp.outputs["Color"]
+    if cells > 0.0:
+        voronoi = nodes.new("ShaderNodeTexVoronoi")
+        voronoi.feature = "DISTANCE_TO_EDGE"
+        voronoi.inputs["Scale"].default_value = cells
+        links.new(coordinates.outputs["Object"], voronoi.inputs["Vector"])
+        marks = nodes.new("ShaderNodeMapRange")
+        marks.inputs["From Min"].default_value = 0.0
+        marks.inputs["From Max"].default_value = 0.08
+        marks.inputs["To Min"].default_value = 0.8
+        marks.inputs["To Max"].default_value = 1.0
+        links.new(voronoi.outputs["Distance"], marks.inputs["Value"])
+        mix = nodes.new("ShaderNodeMix")
+        mix.data_type = "RGBA"
+        mix.blend_type = "MULTIPLY"
+        mix.inputs["Factor"].default_value = 1.0
+        links.new(colour, mix.inputs["A"])
+        links.new(marks.outputs["Result"], mix.inputs["B"])
+        colour = mix.outputs["Result"]
+    shader = nodes.new("ShaderNodeBsdfPrincipled")
+    shader.inputs["Metallic"].default_value = 0.0
+    links.new(colour, shader.inputs["Base Color"])
+    output = nodes.new("ShaderNodeOutputMaterial")
+    links.new(shader.outputs[0], output.inputs[0])
+    return material
+
+
+def leather(name):
+    return painted_material(name, 0.95, 0.72, 40.0, distortion=2.0)
+
+
+def cloth(name):
+    return painted_material(name, 0.95, 0.78, 90.0, distortion=0.5)
+
+
+def metal(name):
+    return painted_material(name, 0.97, 0.75, 12.0, distortion=1.0, cells=18.0)
+
+
+def wood(name):
+    return painted_material(name, 0.95, 0.7, 6.0, distortion=6.0)
+
+
+def set_materials(obj, materials):
+    obj.data.materials.clear()
+    for material in materials:
+        obj.data.materials.append(material)
+
+
+
+# --- Shells grown from the body ------------------------------------------------------
+
+
+class Body:
+    """The neutral body, its zones and the landmarks the pieces are cut by
+    (Blender's axes: Z up, -Y front)."""
+
+    def __init__(self):
+        self.armature, self.obj = fit_gear.load_body()
+        self.names = fit_gear.zone_names()
+        self.zones = fit_gear.body_vertex_zones(self.obj)
+        self.points = fit_gear.body_build.coords(self.obj.data)
+        self.joint = {bone.name: numpy.array(bone.head_local) for bone in self.armature.data.bones}
+        face = self.points[self.zones == self.zone("face")]
+        ears = self.points[self.zones == self.zone("ears")]
+        head = self.points[self.zones == self.zone("head")]
+        # The face zone reaches FACE_ABOVE_BROWS over the brows' top.
+        self.brow_top = face[:, 2].max() - fit_gear.body_build.FACE_ABOVE_BROWS
+        self.eyes = self.brow_top - EYES_BELOW_BROWS
+        self.ear_top = ears[:, 2].max()
+        self.ear_bottom = ears[:, 2].min()
+        self.ear_front = ears[:, 1].min()
+        self.chin = face[:, 2].min()
+        self.front = face[face[:, 2] > self.brow_top - 0.01, 1].min()
+        self.back = head[:, 1].max()
+        self.head_centre = Vector((0.0, ears[:, 1].mean(), self.ear_top))
+        self.bvh = BVHTree.FromObject(self.obj, bpy.context.evaluated_depsgraph_get())
+
+    def zone(self, name):
+        return self.names.index(name)
+
+
+def plane_z(height):
+    return (Vector((0.0, 0.0, height)), Vector((0.0, 0.0, 1.0)))
+
+
+def plane_x(x):
+    return (Vector((x, 0.0, 0.0)), Vector((1.0, 0.0, 0.0)))
+
+
+def plane_y(y):
+    return (Vector((0.0, y, 0.0)), Vector((0.0, 1.0, 0.0)))
+
+
+def cut(work, planes):
+    """Cuts every face of the bmesh [work] along [planes] ((point, normal)
+    pairs), so the pieces' edges and bands run along them."""
+    for point, normal in planes:
+        geometry = list(work.verts) + list(work.edges) + list(work.faces)
+        bmesh.ops.bisect_plane(work, geom=geometry, dist=1e-6, plane_co=point, plane_no=normal)
+
+
+def drop_faces(work, drop):
+    """Deletes the faces of [work] for which drop(face) is true, and the
+    vertices left loose."""
+    work.faces.ensure_lookup_table()
+    bmesh.ops.delete(work, geom=[face for face in work.faces if drop(face)], context="FACES")
+    bmesh.ops.delete(work, geom=[v for v in work.verts if not v.link_faces], context="VERTS")
+
+
+def smooth_edges(work, times):
+    """Smooths the boundary loops along themselves: a hem cut along a plane
+    stays on it, a jagged zone edge runs smooth."""
+    for _ in range(times):
+        moved = {}
+        for vertex in work.verts:
+            if not vertex.is_boundary:
+                continue
+            others = [edge.other_vert(vertex) for edge in vertex.link_edges if edge.is_boundary]
+            if len(others) == 2:
+                moved[vertex] = vertex.co * 0.5 + (others[0].co + others[1].co) * 0.25
+        for vertex, co in moved.items():
+            vertex.co = co
+
+
+def push_out(work, body, gap_of):
+    """Moves every vertex out along the body's normal until it is at least
+    gap_of(nearest point, normal) from the body."""
+    for vertex in work.verts:
+        nearest, normal, _, _ = body.bvh.find_nearest(vertex.co)
+        if nearest is None:
+            continue
+        gap = gap_of(nearest, normal)
+        height = (vertex.co - nearest).dot(normal)
+        if height < gap:
+            vertex.co += normal * (gap - height)
+
+
+def settle(work, body, settings, gap_of=None):
+    """Smoothing and pushing out in turns: the shell drapes over the body's
+    hollows and tents over its bumps, and keeps its gap."""
+    gap_of = gap_of or (lambda _point, _normal: settings["gap"])
+    inner = [v for v in work.verts if not v.is_boundary]
+    smooth_edges(work, EDGE_SMOOTH)
+    push_out(work, body, gap_of)
+    for _ in range(settings["smooth"]):
+        bmesh.ops.smooth_vert(work, verts=inner, factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+        push_out(work, body, gap_of)
+
+
+def to_object(work, name):
+    mesh = bpy.data.meshes.new(name)
+    work.normal_update()
+    work.to_mesh(mesh)
+    work.free()
+    # Keep only positions and faces: no shape keys, colours or UVs.
+    for layer in list(mesh.uv_layers):
+        mesh.uv_layers.remove(layer)
+    for attribute in list(mesh.color_attributes):
+        mesh.color_attributes.remove(attribute)
+    for attribute in [a for a in mesh.attributes if a.name == "zone"]:
+        mesh.attributes.remove(attribute)
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(obj)
+    if mesh.shape_keys:
+        obj.shape_key_clear()
+    return obj
+
+
+def shell(body, name, keep, settings, planes=(), gap_of=None):
+    """A shell from the body faces for which keep(face centre, face zones)
+    is true, after cutting the body along [planes]."""
+    work = bmesh.new()
+    work.from_mesh(body.obj.data)
+    zone = work.verts.layers.int.new("zone")
+    for vertex in work.verts:
+        vertex[zone] = int(body.zones[vertex.index])
+    cut(work, planes)
+    drop_faces(work, lambda face: not keep(numpy.array(face.calc_center_median()), {v[zone] for v in face.verts}))
+    settle(work, body, settings, gap_of)
+    return to_object(work, name)
+
+
+def dome(body, name, keep, settings, planes=()):
+    """A head piece: a sphere round the head, cut along [planes], the faces
+    for which keep(face centre) is false dropped, and the rest wrapped onto
+    the head a gap away from it."""
+    work = bmesh.new()
+    bmesh.ops.create_uvsphere(work, u_segments=DOME_SEGMENTS[0], v_segments=DOME_SEGMENTS[1], radius=DOME_RADIUS)
+    bmesh.ops.translate(work, vec=body.head_centre, verts=work.verts)
+    cut(work, planes)
+    drop_faces(work, lambda face: not keep(numpy.array(face.calc_center_median())))
+    for vertex in work.verts:
+        towards = (body.head_centre - vertex.co).normalized()
+        hit = body.bvh.ray_cast(vertex.co, towards)[0]
+        if hit is not None:
+            vertex.co = hit - towards * settings["gap"]
+    settle(work, body, settings)
+    bmesh.ops.recalc_face_normals(work, faces=work.faces)
+    return to_object(work, name)
+
+
+def paint_faces(obj, channel_of_face):
+    """Sets each face's material index to channel_of_face(centre)."""
+    for polygon in obj.data.polygons:
+        polygon.material_index = channel_of_face(numpy.array(polygon.center))
+
+
+def boundary_points(obj):
+    work = bmesh.new()
+    work.from_mesh(obj.data)
+    points = [tuple(v.co) for v in work.verts if v.is_boundary]
+    work.free()
+    return points
+
+
+def near(points, radius):
+    """A test for whether a point lies within [radius] of any of [points]."""
+    if not points:
+        return lambda _point: False
+    tree = KDTree(len(points))
+    for i, point in enumerate(points):
+        tree.insert(point, i)
+    tree.balance()
+    return lambda point: tree.find(tuple(point))[2] <= radius
+
+
+def thicken(obj, thickness):
+    """Gives the shell its thickness outwards, with a rim at its edges."""
+    solidify = obj.modifiers.new("thickness", "SOLIDIFY")
+    solidify.thickness = thickness
+    solidify.offset = 1.0
+    solidify.use_rim = True
+    fit_gear.activate(obj)
+    with bpy.context.temp_override(object=obj, active_object=obj):
+        bpy.ops.object.modifier_apply(modifier=solidify.name)
+        bpy.ops.object.shade_smooth()
+
+
+# --- Chest pieces ------------------------------------------------------------------------
+
+
+def arm_plane(body, side, share):
+    """The plane across the upper arm [share] of the way from the shoulder
+    joint to the elbow."""
+    head = Vector(body.joint[f"upperarm_{side}"])
+    tail = Vector(body.joint[f"lowerarm_{side}"])
+    return (head + (tail - head) * share, (tail - head).normalized())
+
+
+def arm_share(body, point):
+    """How far along its side's upper arm [point] lies, 0 at the shoulder
+    joint and 1 at the elbow, or -1 when it lies more than ARM_REACH from
+    the upper arm's line (on the torso: the arm hangs down and out, so the
+    lower torso lies far along it)."""
+    side = "l" if point[0] > 0 else "r"
+    head = body.joint[f"upperarm_{side}"]
+    direction = body.joint[f"lowerarm_{side}"] - head
+    share = float((point - head) @ direction / (direction @ direction))
+    if numpy.linalg.norm(point - head - direction * share) > ARM_REACH:
+        return -1.0
+    return share
+
+
+def make_jerkin(body):
+    covered = {body.zone("torso"), body.zone("hips"), body.zone("shoulders"), body.zone("upper_arms")}
+    hem = body.joint["spine_01"][2] - JERKIN_HEM_BELOW_WAIST
+    arm = body.joint["lowerarm_l"] - body.joint["upperarm_l"]
+    band_share = JERKIN_SLEEVE - BAND / float(numpy.linalg.norm(arm))
+    lacing_top = body.joint["clavicle_l"][2] - LACING_BELOW_CLAVICLES
+    planes = [plane_z(hem), plane_z(hem + BAND), plane_x(LACING / 2.0), plane_x(-LACING / 2.0),
+              plane_z(lacing_top)]
+    for side in "lr":
+        planes += [arm_plane(body, side, JERKIN_SLEEVE), arm_plane(body, side, band_share)]
+
+    def keep(centre, zones):
+        return bool(zones & covered) and centre[2] > hem and arm_share(body, centre) < JERKIN_SLEEVE
+
+    obj = shell(body, "leather_jerkin", keep, JERKIN, planes)
+
+    def channel(centre):
+        if centre[2] < hem + BAND or arm_share(body, centre) > band_share:
+            return 1
+        if abs(centre[0]) < LACING / 2.0 and centre[1] < 0.0 and centre[2] < lacing_top:
+            return 2
+        return 0
+
+    set_materials(obj, [leather("primary"), leather("secondary"), metal("trim")])
+    paint_faces(obj, channel)
+    thicken(obj, JERKIN["thickness"])
+    return obj
+
+
+def make_breastplate(body):
+    torso, hips = body.zone("torso"), body.zone("hips")
+    hem = body.joint["spine_01"][2] - BREASTPLATE_HEM_BELOW_WAIST
+
+    def keep(centre, zones):
+        return centre[2] > hem and (torso in zones or hips in zones)
+
+    def gap_of(_point, normal):
+        # Front and back plates stand off; the sides, by the arms, less.
+        return BREASTPLATE["gap"] + (BREASTPLATE_FRONT_GAP - BREASTPLATE["gap"]) * abs(normal.y)
+
+    obj = shell(body, "iron_breastplate", keep, BREASTPLATE, [plane_z(hem), plane_z(hem + BELT)], gap_of)
+    rim = near([p for p in boundary_points(obj) if p[2] > hem + 0.01], RIM)
+
+    def channel(centre):
+        if centre[2] < hem + BELT:
+            return 1
+        return 2 if rim(centre) else 0
+
+    set_materials(obj, [metal("primary"), leather("secondary"), metal("trim")])
+    paint_faces(obj, channel)
+    thicken(obj, BREASTPLATE["thickness"])
+    return obj
+
+
+# --- Head pieces -------------------------------------------------------------------------
+
+
+def tilted_plane(front, back):
+    """The plane through the head's midline points [front] and [back]
+    ((y, z) pairs) and the X axis, its normal up."""
+    direction = Vector((0.0, back[0] - front[0], back[1] - front[1])).normalized()
+    normal = Vector((1.0, 0.0, 0.0)).cross(direction)
+    if normal.z < 0.0:
+        normal = -normal
+    return (Vector((0.0, front[0], front[1])), normal)
+
+
+def above(plane, point, offset=0.0):
+    return (Vector(point) - plane[0]).dot(plane[1]) > offset
+
+
+def make_cap(body):
+    edge = tilted_plane((body.front, body.brow_top + CAP_FRONT_ABOVE_BROWS),
+                        (body.back, body.ear_top + CAP_BACK_ABOVE_EARS))
+    band = (edge[0] + edge[1] * BAND, edge[1])
+    obj = dome(body, "cap", lambda c: above(edge, c), CAP, [edge, band])
+    set_materials(obj, [cloth("primary"), leather("secondary"), metal("trim")])
+    paint_faces(obj, lambda c: 0 if above(band, c) else 1)
+    thicken(obj, CAP["thickness"])
+    # A button on the crown.
+    top = max(obj.data.vertices, key=lambda v: v.co.z).co
+    add_part(obj, sphere(Vector((0.0, top.y, top.z - 0.002)), 0.012), 2)
+    return obj
+
+
+def make_open_helmet(body):
+    bottom = body.ear_bottom - OPEN_HELMET_BELOW_EARS
+    brow = body.brow_top + OPEN_HELMET_ABOVE_BROWS
+    face = body.ear_front - 0.005
+    planes = [plane_z(bottom), plane_z(bottom + RIM), plane_z(brow), plane_z(brow + RIM),
+              plane_y(face), plane_y(face + RIM)]
+
+    def keep(c):
+        return c[2] > bottom and not (c[1] < face and c[2] < brow)
+
+    def channel(c):
+        rim = c[2] < bottom + RIM or (c[1] < face + RIM and c[2] < brow + RIM)
+        return 1 if rim else 0
+
+    obj = dome(body, "open_helmet", keep, OPEN_HELMET, planes)
+    set_materials(obj, [metal("primary"), leather("secondary"), metal("trim")])
+    paint_faces(obj, channel)
+    thicken(obj, OPEN_HELMET["thickness"])
+    # The nasal: from the brim at the front down the nose, a gap off it.
+    front = min((v.co for v in obj.data.vertices if abs(v.co.x) < 0.01 and abs(v.co.z - brow) < 0.01),
+                key=lambda co: co.y)
+    low = brow - NASAL["length"]
+    hit = body.bvh.ray_cast(Vector((0.0, front.y - 0.1, low)), Vector((0.0, 1.0, 0.0)))[0]
+    bottom_point = Vector((0.0, (hit.y if hit else front.y) - NASAL["gap"] - NASAL["depth"] / 2.0, low))
+    top_point = Vector((0.0, front.y - NASAL["depth"] / 2.0, brow + 0.01))
+    add_part(obj, slab(top_point, bottom_point, NASAL["width"], NASAL["depth"]), 2)
+    return obj
+
+
+def make_full_helm(body):
+    bottom = body.chin - 0.005
+    slit = EYE_SLIT
+    half = slit["height"] / 2.0
+    planes = [plane_z(bottom), plane_z(bottom + RIM),
+              plane_z(body.eyes - half), plane_z(body.eyes + half),
+              plane_z(body.eyes - half - slit["edge"]), plane_z(body.eyes + half + slit["edge"]),
+              plane_x(slit["width"] / 2.0), plane_x(-slit["width"] / 2.0),
+              plane_x(slit["width"] / 2.0 + slit["edge"]), plane_x(-slit["width"] / 2.0 - slit["edge"]),
+              plane_x(CREST / 2.0), plane_x(-CREST / 2.0)]
+    crest_from = body.joint["head"][2] + 0.1
+
+    def channel(c):
+        in_front = c[1] < body.ear_front - 0.01
+        if in_front and abs(c[2] - body.eyes) < half and abs(c[0]) < slit["width"] / 2.0:
+            return 3
+        if in_front and abs(c[2] - body.eyes) < half + slit["edge"] and abs(c[0]) < slit["width"] / 2.0 + slit["edge"]:
+            return 2
+        if abs(c[0]) < CREST / 2.0 and c[2] > crest_from:
+            return 2
+        return 1 if c[2] < bottom + RIM else 0
+
+    obj = dome(body, "full_helm", lambda c: c[2] > bottom, FULL_HELM, planes)
+    set_materials(obj, [metal("primary"), metal("secondary"), metal("trim"),
+                        painted_material("slit", 0.06, 0.03, 20.0)])
+    paint_faces(obj, channel)
+    thicken(obj, FULL_HELM["thickness"])
+    return obj
+
+
+# --- Primitives and weapons ----------------------------------------------------------------
+
+
+def box(centre, size):
+    work = bmesh.new()
+    bmesh.ops.create_cube(work, size=1.0)
+    bmesh.ops.scale(work, vec=Vector(size), verts=work.verts)
+    bmesh.ops.translate(work, vec=Vector(centre), verts=work.verts)
+    return work
+
+
+def sphere(centre, radius):
+    work = bmesh.new()
+    bmesh.ops.create_icosphere(work, subdivisions=2, radius=radius)
+    bmesh.ops.translate(work, vec=Vector(centre), verts=work.verts)
+    return work
+
+
+def cylinder_x(start, end, radius, segments=12):
+    """A capped cylinder along X from x = start to x = end."""
+    work = bmesh.new()
+    bmesh.ops.create_cone(work, cap_ends=True, segments=segments, radius1=radius, radius2=radius,
+                          depth=abs(end - start))
+    bmesh.ops.rotate(work, cent=Vector(), matrix=Matrix.Rotation(math.pi / 2.0, 3, "Y"), verts=work.verts)
+    bmesh.ops.translate(work, vec=Vector(((start + end) / 2.0, 0.0, 0.0)), verts=work.verts)
+    return work
+
+
+def add_part(obj, part, material_index):
+    """Joins the bmesh [part] into [obj] with [material_index]."""
+    for face in part.faces:
+        face.material_index = material_index
+        face.smooth = True
+    work = bmesh.new()
+    work.from_mesh(obj.data)
+    scratch = bpy.data.meshes.new("part")
+    part.to_mesh(scratch)
+    part.free()
+    work.from_mesh(scratch)
+    bpy.data.meshes.remove(scratch)
+    work.to_mesh(obj.data)
+    work.free()
+
+
+def blade(start, end, base_width, point_start, thickness):
+    """A diamond-section blade along X, flat in side view (its width along
+    Z), narrowing to a point."""
+    work = bmesh.new()
+
+    def ring(x, width):
+        return [work.verts.new((x, 0.0, width / 2.0)), work.verts.new((x, thickness / 2.0, 0.0)),
+                work.verts.new((x, 0.0, -width / 2.0)), work.verts.new((x, -thickness / 2.0, 0.0))]
+
+    rings = [ring(start, base_width), ring(point_start, base_width * 0.8)]
+    tip = work.verts.new((end, 0.0, 0.0))
+    work.faces.new(list(reversed(rings[0])))
+    for a, b in zip(rings, rings[1:]):
+        for i in range(4):
+            work.faces.new((a[i], a[(i + 1) % 4], b[(i + 1) % 4], b[i]))
+    for i in range(4):
+        work.faces.new((rings[-1][i], rings[-1][(i + 1) % 4], tip))
+    bmesh.ops.recalc_face_normals(work, faces=work.faces)
+    return work
+
+
+def slab(top, bottom, width, depth):
+    """A flat bar from [top] to [bottom] (its centre line), [width] across
+    (along X) and [depth] thick."""
+    work = bmesh.new()
+    along = (bottom - top).normalized()
+    across = Vector((1.0, 0.0, 0.0))
+    out = along.cross(across).normalized()
+    corners = []
+    for end in (top, bottom):
+        for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+            corners.append(work.verts.new(end + across * (sx * width / 2.0) + out * (sy * depth / 2.0)))
+    for face in ((0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)):
+        work.faces.new([corners[i] for i in face])
+    bmesh.ops.recalc_face_normals(work, faces=work.faces)
+    return work
+
+
+def new_object(name, materials):
+    mesh = bpy.data.meshes.new(name)
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(obj)
+    set_materials(obj, materials)
+    return obj
+
+
+def make_sword(_body):
+    obj = new_object("sword", [metal("primary"), leather("secondary"), metal("trim")])
+    add_part(obj, sphere((0.0, 0.0, 0.0), 0.022), 2)
+    add_part(obj, cylinder_x(0.018, 0.172, 0.014), 1)
+    add_part(obj, box((0.186, 0.0, 0.0), (0.028, 0.024, 0.2)), 2)
+    add_part(obj, blade(0.2, 0.97, 0.05, 0.86, 0.009), 0)
+    # Lying off the axes, somewhere in the scene.
+    obj.matrix_world = Matrix.Translation((0.4, 0.3, 0.8)) @ Matrix.Rotation(math.radians(20.0), 4, "Y") \
+        @ Matrix.Rotation(math.radians(-12.0), 4, "Z")
+    return obj
+
+
+def make_hammer(_body):
+    obj = new_object("hammer", [metal("primary"), wood("secondary"), metal("trim")])
+    add_part(obj, cylinder_x(-0.6, 0.0, 0.016), 1)
+    add_part(obj, box((-0.63, 0.0, 0.0), (0.08, 0.08, 0.17)), 0)
+    add_part(obj, cylinder_x(-0.56, -0.53, 0.02), 2)
+    add_part(obj, cylinder_x(-0.03, 0.0, 0.019), 2)
+    obj.matrix_world = Matrix.Translation((-0.5, 0.2, 0.6)) @ Matrix.Rotation(math.radians(-30.0), 4, "X") \
+        @ Matrix.Rotation(math.radians(160.0), 4, "Z")
+    return obj
+
+
+MAKERS = {
+    "leather_jerkin": make_jerkin,
+    "iron_breastplate": make_breastplate,
+    "cap": make_cap,
+    "open_helmet": make_open_helmet,
+    "full_helm": make_full_helm,
+    "sword": make_sword,
+    "hammer": make_hammer,
+}
+
+
+def main():
+    args = parse_args()
+    out_dir = os.path.abspath(args.out)
+    for piece_id in args.only:
+        if piece_id not in PIECES:
+            sys.exit(f"build_placeholder_gear.py: unknown piece \"{piece_id}\" (expected one of {', '.join(PIECES)})")
+    for piece_id, spec in PIECES.items():
+        if args.only and piece_id not in args.only:
+            continue
+        bpy.ops.wm.read_homefile(use_empty=True)
+        body = Body()
+        piece = MAKERS[piece_id](body)
+        fit_gear.fit(piece, dict(spec, id=piece_id), body.armature, body.obj, out_dir)
+
+
+if __name__ == "__main__":
+    main()
