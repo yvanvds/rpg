@@ -21,7 +21,11 @@ underwear, and writes to assets/characters/base_body/ (or DIR):
   face) and how far it moves each bone's joint, which the mesh cannot carry
   (see CharacterAppearance in scripts/characters/).
 - skin_albedo.png, eyes_albedo.png, eyebrows_albedo.png and
-  eyelashes_albedo.png: the stylised textures (see stylise() below).
+  eyelashes_albedo.png: the stylised textures (see stylise() below). The
+  eyes' irises are grey, so the eye shader can colour them.
+- eyes_iris_mask.png: white on the irises, black elsewhere (see
+  iris_mask() below); the eye shader multiplies the iris by the character's
+  eye colour through it.
 
 A face shape that moves the cranium (the top and back of the head) by more
 than CRANIUM_TOLERANCE fails the build, so a helmet only has to follow the
@@ -124,6 +128,14 @@ CONTRAST = {"skin": 0.75, "eyes": 1.0}
 COLOUR_BANDS = 8
 BAND_SOFTNESS = 0.6
 SATURATION = {"skin": 1.1, "eyes": 0.9}
+
+# The iris mask (iris_mask()): the eye texture's saturation, averaged over a
+# (2r+1)² box, rises from IRIS_SATURATION[0] (whites: 0) to
+# IRIS_SATURATION[1] (iris: 1). The irises are made grey, with their mean
+# brightness at IRIS_BRIGHTNESS, so an eye colour multiplies a light iris.
+IRIS_MASK_RADIUS = 6
+IRIS_SATURATION = (0.28, 0.42)
+IRIS_BRIGHTNESS = 0.8
 
 # Material (surface) names; the Godot import maps each to a .tres material.
 MATERIALS = {
@@ -887,6 +899,26 @@ def stylise(rgba, kind):
     return out
 
 
+def iris_mask(rgb):
+    """Where the irises are, 0..1, from an eye texture: they are the
+    saturated part of it; the whites are near grey and the pupils near black.
+    The box mean closes the dark streaks in the iris and softens the edge."""
+    saturation = (rgb.max(-1) - rgb.min(-1)) / numpy.maximum(rgb.max(-1), 1e-4)
+    low, high = IRIS_SATURATION
+    mask = numpy.clip((box_mean(saturation, IRIS_MASK_RADIUS) - low) / (high - low), 0.0, 1.0)
+    return mask * mask * (3.0 - 2.0 * mask)
+
+
+def grey_irises(rgba, mask):
+    """Makes the irises grey, keeping their light and dark, with their mean
+    brightness at IRIS_BRIGHTNESS."""
+    luminance = rgba[..., :3] @ numpy.array([0.299, 0.587, 0.114], dtype=numpy.float32)
+    grey = numpy.clip(luminance * IRIS_BRIGHTNESS / luminance[mask > 0.5].mean(), 0.0, 1.0)
+    out = rgba.copy()
+    out[..., :3] += (grey[..., None] - rgba[..., :3]) * mask[..., None]
+    return out
+
+
 def write_textures(out_dir):
     skins = [load_rgba(asset_path(path), SKIN_SIZE) for path in SKIN_TEXTURES]
     skin = sum(skins) / len(skins)
@@ -895,7 +927,11 @@ def write_textures(out_dir):
 
     eyes = load_rgba(asset_path(EYE_TEXTURE), 512)
     eyes[..., 3] = 1.0
-    write_png(os.path.join(out_dir, "eyes_albedo.png"), stylise(eyes, "eyes"))
+    mask = iris_mask(eyes[..., :3])
+    write_png(os.path.join(out_dir, "eyes_albedo.png"), grey_irises(stylise(eyes, "eyes"), mask))
+    mask_rgba = numpy.ones_like(eyes)
+    mask_rgba[..., :3] = mask[..., None]
+    write_png(os.path.join(out_dir, "eyes_iris_mask.png"), mask_rgba)
 
     # Brows and lashes keep their alpha (the shader cuts them out) and take a
     # single dark colour from the shader; only the alpha matters here.

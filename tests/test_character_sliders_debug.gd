@@ -3,14 +3,16 @@ extends GutTest
 ## #36, #37) builds one slider per entry in data/characters/sliders.json,
 ## moving one reshapes the live model, Random and Reset replace the whole
 ## appearance, and the race picker changes the race: the sliders move into
-## its ranges, and only the sliders it has are shown.
+## its ranges, and only the sliders it has are shown. The eye colour shows
+## on the irises and nowhere else (#46).
 ##
 ## Run with a display (xvfb-run at 1920×1080, not --headless) to also save
 ## screenshots to user://screenshots/: character_sliders_bodies.png and
 ## character_sliders_faces.png (a grid of 8 random and extreme appearances,
 ## whole body and face), character_sliders_walk.png (walk frames of one),
 ## races.png (the human, elf and dwarf presets side by side, whole body and
-## face) and races_dwarf_moving.png (walk and run frames of the dwarf).
+## face), races_dwarf_moving.png (walk and run frames of the dwarf) and
+## eye_colors.png (one face with brown and with blue eyes).
 
 const SCENE := preload("res://scenes/debug/character_sliders.tscn")
 const BASE_BODY := preload("res://scenes/characters/base_body.tscn")
@@ -147,6 +149,46 @@ func test_screenshot_of_the_races() -> void:
 			frames.append(await _shot(Vector3(2.4, 0.8, 2.0), Vector3(0.0, 0.65, 0.0), 0.3))
 		assert_eq(animation_player.current_animation, String(CharacterAnimations.clip_for(animation_player, game_name)))
 	_save_grid(frames, "races_dwarf_moving")
+
+
+## The same face with brown and with blue eyes: only the irises change, and
+## they turn blue.
+func test_the_eye_colour_shows_on_the_irises() -> void:
+	var animation_player := CharacterAnimations.find_player(_scene.model)
+	animation_player.seek(0.0, true)
+	animation_player.pause()
+	var eyes: MeshInstance3D = _scene.model.find_child("Eyes", true, false)
+	var shots: Array[Image] = []
+	for color in ["#6b4a2b", "#4f7a9a"]:
+		var looks := CharacterAppearance.new()
+		looks.eye_color = Color.html(color)
+		_scene.use_appearance(looks)
+		assert_eq(eyes.get_instance_shader_parameter(&"eye_color"), looks.eye_color, "%s reaches the eyes" % color)
+		var skeleton: Skeleton3D = _scene.model.find_children("*", "Skeleton3D", true, false)[0]
+		var head := skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("Head")).origin
+		shots.append(await _shot(head + Vector3(0.0, 0.0, 0.5), head + Vector3(0.0, -0.03, 0.0), 0.2))
+	if shots[0] == null:
+		return
+	_save_row(shots, "eye_colors")
+
+	var brown := shots[0]
+	var blue := shots[1]
+	var changed := 0
+	var blueness := [0.0, 0.0]
+	for y in brown.get_height():
+		for x in brown.get_width():
+			var a := brown.get_pixel(x, y)
+			var b := blue.get_pixel(x, y)
+			if absf(a.r - b.r) + absf(a.g - b.g) + absf(a.b - b.b) > 0.06:
+				changed += 1
+				blueness[0] += a.b - a.r
+				blueness[1] += b.b - b.r
+	var share := changed / float(brown.get_width() * brown.get_height())
+	assert_gt(changed, 50, "the eye colour shows (%d pixels changed)" % changed)
+	assert_lt(share, 0.03, "only the irises change, not the whites or the face (%.2f%% changed)" % (share * 100.0))
+	assert_gt(blueness[1], blueness[0], "the changed pixels turn blue")
+	assert_gt(blueness[1], 0.0, "blue eyes are blue")
+	assert_lt(blueness[0], 0.0, "brown eyes are brown")
 
 
 func _select_race(race_id: String) -> void:

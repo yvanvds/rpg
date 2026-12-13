@@ -15,7 +15,7 @@ extends RefCounted
 ## every mesh, moves the skeleton's joints with the shapes (the build
 ## script's manifest says how far each shape moves each joint, so knees and
 ## elbows bend where the shaped body has them), sets the head bone's scale
-## and tints the skin. [method bake] then replaces each mesh with a copy
+## and tints the skin and the irises. [method bake] then replaces each mesh with a copy
 ## that has the shapes baked in and no blend shapes, so outside the creator
 ## a unique character costs no more to draw than a stock one. A baked model
 ## keeps its skin and skeleton and animates as before, but can no longer be
@@ -42,6 +42,10 @@ const BONE_MAP_PATH := "res://assets/characters/bone_maps/mpfb_game_engine.tres"
 ## The mesh whose instance tint is the skin colour.
 const SKIN_MESH := "Body"
 const SKIN_TINT_PARAMETER := &"instance_tint"
+## The mesh whose eye colour (scenes/characters/painterly_eye.gdshader)
+## colours the irises.
+const EYE_MESH := "Eyes"
+const EYE_COLOR_PARAMETER := &"eye_color"
 const HIPS := &"Hips"
 ## Meta on the skeleton: its rests, skin and motion scale before the first
 ## apply, and whether the model is baked.
@@ -228,7 +232,9 @@ func shape_weights() -> Dictionary:
 
 
 ## Shapes [param model] (a base body instance) to this appearance: the
-## blend-shape weights, the joints, the head size and the skin colour.
+## blend-shape weights, the joints, the head size, the skin colour and the
+## eye colour. The colours are per-instance shader parameters, so they cost
+## no material of their own and survive [method bake].
 ## Returns false (with an error) if the model is baked or has no skeleton.
 func apply(model: Node) -> bool:
 	var skeleton := _skeleton(model)
@@ -247,6 +253,8 @@ func apply(model: Node) -> bool:
 				mesh.set_blend_shape_value(index, weights[shape])
 		if mesh.name == SKIN_MESH:
 			mesh.set_instance_shader_parameter(SKIN_TINT_PARAMETER, skin_color)
+		elif mesh.name == EYE_MESH:
+			mesh.set_instance_shader_parameter(EYE_COLOR_PARAMETER, eye_color)
 	_fit_skeleton(skeleton, meshes, weights)
 	for slider in definitions.sliders:
 		if slider.has("bone"):

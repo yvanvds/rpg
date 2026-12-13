@@ -801,7 +801,8 @@ section of `world.json` (see [Save files](#save-files)).
 
 Decided on 2026-12-12. The base body is built and is the player's model
 (#35, a look test the owner judges), its body and face sliders and the
-baked appearance are built (#36), and so are the races (#37); the creator
+baked appearance are built (#36), and so are the races (#37) and the eye
+colour (#46); the creator
 and gear are still **planned**. The player is still the plain base body, and the NPCs are still
 KayKit characters (see [Art direction](#art-direction)).
 
@@ -870,8 +871,11 @@ KayKit characters (see [Art direction](#art-direction)).
   ([`scripts/characters/character_appearance.gd`](../scripts/characters/character_appearance.gd))
   holds one character's look: a race, the slider values (checked against
   the race's ranges), a skin colour (a multiplier on the skin texture, set per instance
-  through the painterly shader's `instance_tint`), an eye colour (kept, but
-  not shown yet: #46) and a hair id (a placeholder until #43).
+  through the painterly shader's `instance_tint`), an eye colour (set per
+  instance on the eyes, through the eye shader's `eye_color`, which colours
+  only the irises: #46) and a hair id (a placeholder until #43). Both
+  colours are per-instance shader parameters, so they cost no material of
+  their own and survive `bake`.
   `to_dict`/`from_dict` refuse an unknown race or slider, an out-of-range
   value or a malformed colour with a reason, as the game data does.
   `apply(model)` shapes a base-body instance live; `bake(model)` bakes it.
@@ -955,6 +959,7 @@ KayKit characters (see [Art direction](#art-direction)).
 
 ![Eight appearances from the sliders debug scene: five random, all sliders at −1, all at +1, and a stocky one](images/character_sliders.jpg)
 ![Walk frames of a random appearance: the knees bend where its long legs have them](images/character_sliders_walk.jpg)
+![One face with brown and with blue eyes: the eye colour changes the irises only](images/eye_colors.jpg)
 
 ### Gear
 
@@ -1052,7 +1057,11 @@ cartoonish.
     Kuwahara filter over it twice (flat strokes of even colour that keep the
     edges), takes the local contrast down to 75% (the shader does the
     shading) and pulls the brightness into eight soft colour bands with a
-    little more saturation. The eyes get the same filter. The brows and
+    little more saturation. The eyes get the same filter; then their irises
+    are made grey (their light and dark kept, their mean brightness at 0.8)
+    and an **iris mask** (`eyes_iris_mask.png`) marks them: the irises are
+    the saturated part of MakeHuman's eye texture (`IRIS_SATURATION`,
+    `IRIS_MASK_RADIUS`, `IRIS_BRIGHTNESS`). The brows and
     lashes keep only their alpha and get one dark colour from the material.
     The knobs are the script's `KUWAHARA_RADIUS`, `CONTRAST`,
     `COLOUR_BANDS`, `BAND_SOFTNESS` and `SATURATION`.
@@ -1060,7 +1069,8 @@ cartoonish.
     stores the ambient occlusion in the vertex colour; the shader darkens the
     albedo by it (`ao_strength`), so creases read as painted in.
   - **Shader**: `scenes/characters/painterly.gdshader` (and
-    `painterly_cutout.gdshader` for the brows and lashes, sharing
+    `painterly_cutout.gdshader` for the brows and lashes and
+    `painterly_eye.gdshader` for the eyes, all sharing
     `painterly.gdshaderinc`) replaces the lighting: direct light falls off in
     a few soft bands (`bands`, `band_softness`), wraps a little past the
     terminator (`wrap`), tints the terminator warm as if light scattered

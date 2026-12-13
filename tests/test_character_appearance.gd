@@ -2,13 +2,15 @@ extends GutTest
 ## CharacterAppearance (scripts/characters/character_appearance.gd;
 ## docs/DESIGN.md, "Player character"): it round-trips through
 ## to_dict/from_dict and refuses bad input with a reason; apply() sets the
-## blend shapes, the joints and the head size; bake() gives one plain
-## skinned mesh per part that matches the live blend-shaped one, still
-## animates, and keeps the feet on the ground.
+## blend shapes, the joints, the head size, the skin colour and the eye
+## colour (#46); bake() gives one plain skinned mesh per part that matches
+## the live blend-shaped one, keeps the colours, still animates, and keeps
+## the feet on the ground. The eyes' material colours only the irises.
 
 const BASE_BODY := preload("res://scenes/characters/base_body.tscn")
 ## How close a baked vertex must be to the live blend-shaped one, in metres.
 const BAKE_TOLERANCE := 0.0005
+const EYE_SHADER := "res://scenes/characters/painterly_eye.gdshader"
 
 var _model: Node3D
 
@@ -109,6 +111,62 @@ func test_apply_sets_the_blend_shapes_head_size_and_skin() -> void:
 	assert_eq(_mesh("Body").get_instance_shader_parameter(&"instance_tint"), looks.skin_color)
 
 
+func test_apply_sets_the_eye_colour_on_the_eyes_alone() -> void:
+	var looks := CharacterAppearance.new()
+	looks.eye_color = Color.html("#4f7a9a")
+	looks.skin_color = Color.html("#8d5f3e")
+	assert_true(looks.apply(_model))
+	assert_eq(_mesh("Eyes").get_instance_shader_parameter(&"eye_color"), looks.eye_color)
+	for part in ["Body", "Underwear", "Eyebrows", "Eyelashes"]:
+		assert_null(_mesh(part).get_instance_shader_parameter(&"eye_color"), "%s has no eye colour" % part)
+	assert_eq(_mesh("Eyes").get_instance_shader_parameter(&"instance_tint"), Color.WHITE,
+			"the skin colour does not tint the whites")
+	looks.eye_color = Color.html("#5d7f4a")
+	looks.apply(_model)
+	assert_eq(_mesh("Eyes").get_instance_shader_parameter(&"eye_color"), looks.eye_color, "a new apply recolours")
+
+
+func test_the_eye_material_colours_the_irises_through_a_mask() -> void:
+	var material := _mesh("Eyes").get_active_material(0) as ShaderMaterial
+	assert_not_null(material, "the eyes have a ShaderMaterial")
+	if material == null:
+		return
+	assert_eq(material.shader.resource_path, EYE_SHADER)
+	assert_eq(material.get_shader_parameter(&"iris_mask").resource_path,
+			"res://assets/characters/base_body/eyes_iris_mask.png")
+	var mask: Image = material.get_shader_parameter(&"iris_mask").get_image()
+	var albedo: Image = material.get_shader_parameter(&"albedo_texture").get_image()
+	assert_eq(mask.get_size(), albedo.get_size())
+	var iris := 0
+	var coloured_iris := 0
+	var samples := 0
+	for y in range(0, mask.get_height(), 2):
+		for x in range(0, mask.get_width(), 2):
+			samples += 1
+			if mask.get_pixel(x, y).r > 0.9:
+				iris += 1
+				if albedo.get_pixel(x, y).s > 0.15:
+					coloured_iris += 1
+	# Two irises on the texture: a few percent of it, not the whites.
+	assert_between(iris / float(samples), 0.03, 0.15, "the mask marks the irises (%d of %d)" % [iris, samples])
+	assert_eq(coloured_iris, 0, "the irises are grey, so the eye colour alone colours them")
+	# The whites around them keep their colour: the mask is black there.
+	assert_lt(mask.get_pixel(150, 250).r, 0.05, "a white of the eye is outside the mask")
+
+
+## The stock base body (no appearance applied) shows the default eye colour.
+func test_the_eye_shader_defaults_to_the_default_eye_colour() -> void:
+	var code := (load(EYE_SHADER) as Shader).code
+	var found := RegEx.create_from_string(
+			"instance uniform vec4 eye_color[^=]*= vec4\\(([^,]+),([^,]+),([^,]+),").search(code)
+	assert_not_null(found, "the eye shader has an eye_color instance uniform")
+	if found == null:
+		return
+	var expected := Color.html(CharacterAppearance.DEFAULT_EYE_COLOR)
+	for channel in 3:
+		assert_almost_eq(float(found.get_string(channel + 1)), expected[channel], 0.002, "channel %d" % channel)
+
+
 func test_the_default_appearance_leaves_the_skeleton_as_it_was() -> void:
 	var skeleton := _skeleton()
 	var rests: Array[Transform3D] = []
@@ -163,6 +221,8 @@ func test_bake_matches_the_live_mesh_and_drops_the_blend_shapes() -> void:
 		assert_not_null(mesh.skin, "%s keeps its skin" % mesh.name)
 		assert_not_null(mesh.mesh.surface_get_arrays(0)[Mesh.ARRAY_BONES], "%s keeps its bone weights" % mesh.name)
 	assert_eq(_mesh("Body").mesh.surface_get_material(0), material, "keeps its material")
+	assert_eq(_mesh("Body").get_instance_shader_parameter(&"instance_tint"), looks.skin_color, "keeps its skin colour")
+	assert_eq(_mesh("Eyes").get_instance_shader_parameter(&"eye_color"), looks.eye_color, "keeps its eye colour")
 	assert_eq(_lod_count(_mesh("Body").mesh), lods, "keeps its levels of detail")
 	assert_gt(lods, 0)
 
