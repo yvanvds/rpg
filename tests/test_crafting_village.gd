@@ -118,8 +118,10 @@ func _craft(chosen: Dictionary, intent: String) -> CraftOutcome:
 	_panel.set_intent(intent)
 	clear_signal_watcher()
 	watch_signals(_panel)
-	_panel.get_node("%CraftButton").pressed.emit()
-	if get_signal_emit_count(_panel, "craft_finished") == 0:  # Not refused at once, before any AI call.
+	_panel.get_craft_button().pressed.emit()
+	if _panel.craft_blocker() != "":
+		return null  # Craft is disabled: no attempt.
+	if get_signal_emit_count(_panel, "craft_finished") == 0:
 		await wait_for_signal(_panel.craft_finished, TIMEOUT, "the craft")
 	return get_signal_parameters(_panel, "craft_finished")[0]
 
@@ -129,14 +131,14 @@ func test_craft_at_the_bench_then_make_it_again_from_the_known_recipe() -> void:
 	await _use_bench()
 	assert_true(_clock.paused, "the clock is paused while crafting")
 	assert_false(_player.controls_enabled, "the panel has the controls")
-	var rows := _panel.get_node("%MaterialList").get_children().map(func(r: Node) -> String: return r.name)
-	assert_eq(rows, ["Row_brass_cog", "Row_glowmoss", "Row_flint"], "the pack's materials, not the bread")
+	assert_eq(_panel.get_material_ids(), ["brass_cog", "glowmoss", "flint"] as Array[String],
+			"the pack's materials, not the bread")
 
 	_panel.set_chosen("brass_cog", 1)
 	_panel.set_chosen("glowmoss", 1)
 	assert_eq(_panel.get_chosen(), {"brass_cog": 1, "glowmoss": 1})
 	assert_eq(_panel.get_budget_text(), "Power budget 20, up to tier 2.")
-	assert_eq(_panel.get_known_buttons().size(), 0, "nothing known yet")
+	assert_eq(_panel.get_known_rows().size(), 0, "nothing known yet")
 	_panel.set_chosen("glowmoss", 9)
 	assert_eq(_panel.get_chosen().glowmoss, 3, "no more than the pack holds")
 
@@ -148,10 +150,10 @@ func test_craft_at_the_bench_then_make_it_again_from_the_known_recipe() -> void:
 	clear_signal_watcher()
 	watch_signals(_panel)
 	var frame := Engine.get_process_frames()
-	_panel.get_node("%CraftButton").pressed.emit()
+	_panel.get_craft_button().pressed.emit()
 	await wait_process_frames(5)
 	assert_true(_panel.is_working(), "the bench whirs and clanks")
-	assert_eq(_panel.get_node("%StatusLabel").text, "The bench whirs and clanks…")
+	assert_eq(_panel.get_status().get_node("StatusLabel").text, "The bench whirs and clanks…")
 	assert_gt(Engine.get_process_frames(), frame + 4, "the game goes on meanwhile")
 	await wait_for_signal(_panel.craft_finished, TIMEOUT, "the judgement")
 	assert_false(_panel.is_working())
@@ -160,8 +162,8 @@ func test_craft_at_the_bench_then_make_it_again_from_the_known_recipe() -> void:
 	assert_eq(_fake.received.size(), 1)
 	assert_string_contains(_fake.received[0].user_message, "so I can see in the dark")
 	assert_string_contains(_panel.get_result_text(), "the lens glows a soft green")
-	assert_string_contains(_panel.get_result_text(), "You made Glowmoss goggles (tier 2 goggles).")
-	assert_string_contains(_panel.get_result_text(), "insight 9, defense 3")
+	assert_string_contains(_panel.get_result_text(), "Glowmoss goggles\nGoggles · Uncommon\nInsight +9\nDefense +3")
+	assert_string_contains(_panel.get_result_text(), "Used 1 × Brass cog, 1 × Glowmoss.")
 	assert_eq(_player.inventory.count_of("crafted_glowmoss_goggles"), 1, "the goggles are in the pack")
 	assert_eq(_player.inventory.count_of("brass_cog"), 1)
 	assert_eq(_player.inventory.count_of("glowmoss"), 2)
@@ -170,11 +172,13 @@ func test_craft_at_the_bench_then_make_it_again_from_the_known_recipe() -> void:
 	# The same materials again: the known recipe, made with no AI call.
 	_panel.set_chosen("brass_cog", 1)
 	_panel.set_chosen("glowmoss", 1)
-	var known := _panel.get_known_buttons()
+	var known := _panel.get_known_rows()
 	assert_eq(known.size(), 1, "the known recipe is offered")
-	assert_eq(known[0].text, "Make Glowmoss goggles")
-	assert_string_contains(_panel.get_node("%KnownBox").get_child(0).text, "You know how to make Glowmoss goggles.")
-	known[0].pressed.emit()
+	assert_eq(known[0].title, "Make Glowmoss goggles")
+	var accept := InputEventAction.new()
+	accept.action = &"ui_accept"
+	accept.pressed = true
+	known[0].gui_input.emit(accept)
 	await wait_process_frames(1)
 	assert_eq(_player.inventory.count_of("crafted_glowmoss_goggles"), 2, "a second pair")
 	assert_eq(_player.inventory.count_of("brass_cog"), 0)
@@ -224,7 +228,7 @@ func test_the_recipe_book_lists_recipes_and_makes_them_at_the_bench() -> void:
 
 	# From the bench: Make.
 	await _use_bench()
-	_panel.get_node("%RecipeBookButton").pressed.emit()
+	_panel.get_recipe_book_button().pressed.emit()
 	assert_true(_book_screen.is_open(), "the Recipe book button opens it")
 	assert_true(_book_screen.select_recipe("crafted_glowmoss_goggles"))
 	var make := _book_screen.get_make_button()
@@ -257,12 +261,14 @@ func test_a_failed_attempt_shows_the_flavour_text_and_keeps_the_materials() -> v
 	var outcome := await _craft({"flint": 1, "glowmoss": 2}, "a flying machine")
 	assert_false(outcome.success)
 	assert_string_contains(_panel.get_result_text(), "You bang flint on glowmoss until it is a green smear.")
-	assert_string_contains(_panel.get_result_text(), "It did not work. Your materials are kept.")
+	assert_string_contains(_panel.get_result_text(), "Your materials are untouched.")
 	assert_eq(_player.inventory.to_dict(), before, "every material kept")
 	assert_true(_player.recipe_book.is_empty())
 
 	outcome = await _craft({"brass_cog": 1}, "")
-	assert_eq(_panel.get_result_text(), "Describe what you are trying to make.")
+	assert_null(outcome, "no attempt")
+	assert_true(_panel.get_craft_button().disabled, "Craft is disabled without an intent")
+	assert_eq(_panel.get_bv_window().get_footer_note().text, "Describe what you are trying to make.")
 	assert_eq(_fake.received.size(), 1, "no AI call without an intent")
 
 

@@ -430,7 +430,7 @@ func test_gather_craft_and_look_at_the_inventory_and_the_recipe_book() -> void:
 	_panel.set_chosen("glowmoss", 1)
 	_panel.set_intent("goggles to see in the dark")
 	watch_signals(_panel)
-	_panel.get_node("%CraftButton").pressed.emit()
+	_panel.get_craft_button().pressed.emit()
 	if get_signal_emit_count(_panel, "craft_finished") == 0:
 		await wait_for_signal(_panel.craft_finished, TIMEOUT, "the craft")
 	assert_eq(_player.inventory.count_of("crafted_glowmoss_goggles"), 1, "the goggles are made")

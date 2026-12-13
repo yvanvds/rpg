@@ -108,7 +108,7 @@ func _craft(chosen: Dictionary, intent: String) -> CraftOutcome:
 	_panel.set_intent(intent)
 	clear_signal_watcher()
 	watch_signals(_panel)
-	_panel.get_node("%CraftButton").pressed.emit()
+	_panel.get_craft_button().pressed.emit()
 	await wait_process_frames(2)
 	if _panel.is_working():
 		await _shot("working")
@@ -147,7 +147,8 @@ func test_gather_craft_two_inventions_and_make_one_again_from_the_recipe_book() 
 			return
 		assert_has(invention.types, outcome.item.base_type, "a fitting base type")
 		assert_lte(_stat_total(outcome.item), float(outcome.budget), "within the power budget")
-		assert_string_contains(_panel.get_result_text(), "You made %s" % outcome.item.display_name)
+		assert_true(_panel.get_card().is_visible_in_tree(), "the item's card shows")
+		assert_string_contains(_panel.get_result_text(), outcome.item.display_name)
 		made.append(outcome.item)
 		await _shot("result_%d" % made.size())
 	var requests := _panel.get_crafter().requests_made

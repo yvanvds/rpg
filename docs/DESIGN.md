@@ -578,17 +578,31 @@ out, and the engine holds the result to the game's rules
 ([AI proposes, engine disposes](#ai-proposes-engine-disposes)).
 
 **At the bench**: using the village's crafting bench opens the crafting panel
-(`CraftingPanel`, `scenes/ui/crafting_panel.tscn`). It lists the
-[materials](#items) in the pack with a count to use for each, and the power
-budget of the choice; a text box for the intent ("wrap the brass cog in
-glowmoss and fix it to a goggle strap so I can see in the dark"); and Craft
-(or Enter). "The bench whirs and clanks…" shows while the AI judges; the game
-never waits on it. The result shows the AI's flavour text and, on success,
-the item made, its stats and what it used. While the panel is open the
-player's controls are taken, the mouse is freed and the game clock is paused,
-as in a [conversation](#conversation); Esc leaves. A craft still running when
-the panel closes still finishes: the item made gets its "Item acquired"
-toast, and a failure a "Nothing made" toast.
+(`CraftingPanel`, `scenes/ui/crafting_panel.tscn`), a `BvWindow` titled
+"Workbench". On the left a `BvGrid` of the [materials](#items) in the pack as
+`BvSlot`s (count, rarity edge and item card on hover or focus). Choosing a
+slot moves one of that material into the row of **chosen-material wells** on
+the right (at least four, clear when empty), where small iron − and +
+buttons set the count, up to what the pack holds; the grid's slot shows what
+is left, and is empty when all of it is in a well. Under the wells, the power
+budget of the choice. Then the intent: a labelled text area ("What are you
+trying to make?", with an example as placeholder, never as the label; Enter
+crafts, Shift+Enter is a new line). The footer has the brass **Craft** with
+a ghost **Clear** left of it; Craft is disabled, with the reason in the
+footer, while nothing is chosen or the intent is empty. While the AI judges,
+"The bench whirs and clanks…" shows with a gear glyph and the `BvThinking`
+dots (still with reduced motion), the inputs are disabled, and the game
+never waits on it. The result, under the intent: on success the item in a
+large slot beside its item card (a `BvTooltip`: name in its rarity's colour,
+type line with the rarity, signed stats, its description in quotes), with
+the AI's flavour text, "Its power was tempered by the materials." when the
+engine clamped it to the budget (see the guardrails below), and what it used; on a failure
+the flavour text and "Your materials are untouched.". While the panel is
+open the player's controls are taken, the mouse is freed and the game clock
+is paused, as in a [conversation](#conversation); Esc and the close knob
+leave. A craft still running when the panel closes still finishes: the item
+made gets its "Item acquired" toast (as every craft does), and a failure a
+"Nothing made" toast.
 
 **Judgement** (`Crafter`, `scripts/crafting/crafter.gd`): one request on the
 tier in `rpg/crafting/tier` (`smart` by default; `fast` works too), with its
@@ -662,16 +676,17 @@ materials chosen, the materials consumed, the item made (whole) and the
 intent. Recipes are found by their **key, the sorted multiset of the chosen
 material ids** (`brass_cog,glowmoss,glowmoss`); one key can hold more than
 one recipe (the same materials, another intent). When the chosen materials
-match a known recipe, the panel says "You know how to make <name>" with a
-Make button that crafts it at once **with no AI call** (it uses the recipe's
-consumed materials); Craft still asks the AI, to try another intent. The
+match a known recipe, a `BvList` row "Make <name>" (the item's slot, its name
+in its rarity's colour) above the intent crafts it at once **with no AI
+call** (it uses the recipe's consumed materials); Craft still asks the AI, to
+try another intent. The
 recipe book screen (`RecipeBookScreen`, `scenes/ui/recipe_book_screen.tscn`)
 is a `BvWindow` titled "Recipe Book": on the left a `BvList` of every recipe
 (a slot with the item's icon, its name in its rarity's colour, its base type
 and materials), on the right the selected recipe's item card (a `BvTooltip`)
 and the materials it uses, each with how many the pack holds. Up and down
 move the selection. B opens it anywhere, read only, and B, Esc and the close
-knob close it; the panel's Recipe book button opens it at the bench, where
+knob close it; the Workbench's Recipe book button opens it at the bench, where
 the footer's Make button makes the selected recipe (enabled when the pack
 holds its materials, else the footer says what is missing). The book is the player's, saved per save slot as the `recipes`
 section of `world.json`.
@@ -679,7 +694,8 @@ section of `world.json`.
 **Not yet**: crafting quality depending on player skill or the kind of bench;
 crafted items as inputs to other crafts; more than one item from one craft.
 
-![Crafting a charm at the bench: the AI's judgement](images/crafting_result.jpg)
+![The Workbench while the AI judges: the bench whirs and clanks](images/crafting_working.jpg)
+![Crafting a charm at the Workbench: the AI's judgement, with the item's card](images/crafting_result.jpg)
 ![The recipe book, a recipe selected: its card and its materials](images/crafting_recipe_book.jpg)
 ![The crafted charm and spear in the pack, each in its own tint](images/crafting_inventory.jpg)
 
