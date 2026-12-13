@@ -419,13 +419,36 @@ def shell(body, name, materials, keep, settings, planes=(), gap_of=None, painter
     return to_object(work, name, materials)
 
 
+def uv_sphere(segments, radius):
+    """A UV sphere as a bmesh, its faces and edges in a fixed order.
+    bmesh.ops.create_uvsphere() gives the same vertices in the same order on
+    every call, but its faces and edges in a different order, and every
+    later cut, split and UV unwrap follows that order. So the faces are
+    sorted by their vertex indices (each starting at its lowest, keeping
+    its winding) and the sphere is rebuilt from them, its edges made in
+    that order."""
+    made = bmesh.new()
+    bmesh.ops.create_uvsphere(made, u_segments=segments[0], v_segments=segments[1], radius=radius)
+    made.verts.index_update()
+    faces = []
+    for face in made.faces:
+        loop = [v.index for v in face.verts]
+        start = loop.index(min(loop))
+        faces.append(loop[start:] + loop[:start])
+    work = bmesh.new()
+    verts = [work.verts.new(v.co) for v in made.verts]
+    for face in sorted(faces):
+        work.faces.new([verts[i] for i in face])
+    made.free()
+    return work
+
+
 def dome(body, name, materials, keep, settings, planes=(), painter=None):
     """A head piece with [materials]: a sphere round the head, cut along
     [planes], the faces for which keep(face centre) is false dropped, and
     the rest wrapped onto the head a gap away from it; painter(work), if
     given, paints it."""
-    work = bmesh.new()
-    bmesh.ops.create_uvsphere(work, u_segments=DOME_SEGMENTS[0], v_segments=DOME_SEGMENTS[1], radius=DOME_RADIUS)
+    work = uv_sphere(DOME_SEGMENTS, DOME_RADIUS)
     bmesh.ops.translate(work, vec=body.head_centre, verts=work.verts)
     cut(work, planes)
     drop_faces(work, lambda face: not keep(numpy.array(face.calc_center_median())))
@@ -567,17 +590,18 @@ def make_open_helmet(body):
     brow = body.brow_top + OPEN_HELMET_ABOVE_BROWS
     face = body.ear_front - 0.005
     planes = [plane_z(bottom), plane_z(brow), plane_y(face)]
-    bands = [plane_z(bottom + RIM), plane_z(brow + RIM), plane_y(face + RIM)]
 
     def keep(c):
         return c[2] > bottom and not (c[1] < face and c[2] < brow)
 
-    def channel(c):
-        rim = c[2] < bottom + RIM or (c[1] < face + RIM and c[2] < brow + RIM)
-        return 1 if rim else 0
+    def painter(work):
+        # The rim runs round the whole edge, measured from where the wrap
+        # put it: the wrap lifts the lower edge well above [bottom].
+        rim = distance_to_edge(work, lambda _midpoint: True)
+        paint(work, [lambda co: rim(co) - RIM], lambda c: 1 if rim(c) < RIM else 0)
 
     obj = dome(body, "open_helmet", [metal("primary"), leather("secondary"), metal("trim")], keep, OPEN_HELMET,
-               planes, lambda work: paint(work, bands, channel))
+               planes, painter)
     thicken(obj, OPEN_HELMET["thickness"])
     # The nasal: from the brim at the front down the nose, a gap off it.
     front = min((v.co for v in obj.data.vertices if abs(v.co.x) < 0.01 and abs(v.co.z - brow) < 0.01),
@@ -595,26 +619,32 @@ def make_full_helm(body):
     slit = EYE_SLIT
     half = slit["height"] / 2.0
     crest_from = body.joint["head"][2] + 0.1
-    bands = [plane_z(bottom + RIM),
-             plane_z(body.eyes - half), plane_z(body.eyes + half),
+    bands = [plane_z(body.eyes - half), plane_z(body.eyes + half),
              plane_z(body.eyes - half - slit["edge"]), plane_z(body.eyes + half + slit["edge"]),
              plane_x(slit["width"] / 2.0), plane_x(-slit["width"] / 2.0),
              plane_x(slit["width"] / 2.0 + slit["edge"]), plane_x(-slit["width"] / 2.0 - slit["edge"]),
              plane_x(CREST / 2.0), plane_x(-CREST / 2.0), plane_z(crest_from)]
 
-    def channel(c):
-        in_front = c[1] < body.ear_front - 0.01
-        if in_front and abs(c[2] - body.eyes) < half and abs(c[0]) < slit["width"] / 2.0:
-            return 3
-        if in_front and abs(c[2] - body.eyes) < half + slit["edge"] and abs(c[0]) < slit["width"] / 2.0 + slit["edge"]:
-            return 2
-        if abs(c[0]) < CREST / 2.0 and c[2] > crest_from:
-            return 2
-        return 1 if c[2] < bottom + RIM else 0
+    def painter(work):
+        # The chin rim is measured from the edge where the wrap put it: the
+        # wrap lifts it well above [bottom].
+        rim = distance_to_edge(work, lambda _midpoint: True)
+
+        def channel(c):
+            in_front = c[1] < body.ear_front - 0.01
+            if in_front and abs(c[2] - body.eyes) < half and abs(c[0]) < slit["width"] / 2.0:
+                return 3
+            if (in_front and abs(c[2] - body.eyes) < half + slit["edge"]
+                    and abs(c[0]) < slit["width"] / 2.0 + slit["edge"]):
+                return 2
+            if abs(c[0]) < CREST / 2.0 and c[2] > crest_from:
+                return 2
+            return 1 if rim(c) < RIM else 0
+
+        paint(work, bands + [lambda co: rim(co) - RIM], channel)
 
     materials = [metal("primary"), metal("secondary"), metal("trim"), painted_material("slit", 0.06, 0.03, 20.0)]
-    obj = dome(body, "full_helm", materials, lambda c: c[2] > bottom, FULL_HELM, [plane_z(bottom)],
-               lambda work: paint(work, bands, channel))
+    obj = dome(body, "full_helm", materials, lambda c: c[2] > bottom, FULL_HELM, [plane_z(bottom)], painter)
     thicken(obj, FULL_HELM["thickness"])
     return obj
 
