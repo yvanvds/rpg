@@ -1289,6 +1289,13 @@ models seven CC0 pieces by script and fits each one:
       that turns a sword's guard into the thigh.
     - In the animation library's idle and walk, the hand hangs with its
       back to the thigh, so the fist holds the weapon clear of the leg.
+    - Before the wrist bends, the arm is kept low enough for it (#58). The
+      run swings the upper arm far back and lifts the forearm in front of
+      the chest, past what a wrist can turn back. So past 35° from
+      straight down, the upper arm's swing is eased in (never past 45°),
+      and then the elbow opens until the forearm, too, is within 35° to
+      45° of straight down. The arm still swings, less far, and the hand
+      stays by the hip. The idle is left as it is, and the walk all but.
   - `apply` refits the head piece, the grip and the fist for a new look.
 - Wearing a piece sets the zones it hides on the body and underwear. Hiding
   the face also hides the eyes, brows and lashes. Hiding the hair hides any
@@ -1315,15 +1322,15 @@ The weapons get a check of their own (`GearClipping.weapon_through`): every
 edge of the held weapon is cast against the body, in the pose the
 `WeaponHold` gives the hand; the hand's own faces are skipped, since the
 fist holds the handle. At the three race presets, through idle, walk and
-run, neither weapon passes through the body or reaches the ground.
+run, neither weapon passes through the body or reaches the ground, and
+walking and running it stays below the horizontal.
 
 Known gaps:
 
 - On extreme bodies, the full helm shows the jaw below its rim.
-- Running, the arm swings the hand up in front of the body, past what a
-  wrist can turn back, so the weapon swings forwards and up with it.
-  It stays clear of the body. Pointing it down would take an arm pose for
-  carrying while running.
+- Running, the weapon points forwards and down, but in part of the stride
+  (the arm swinging forwards) it also points across the front of the
+  hips, as the clip turns the palm down (#63).
 
 ![The three outfits, front and back, on the human, elf and dwarf presets (rows)](images/gear_presets.jpg)
 ![The player in the village wearing a crafted jerkin, an open helmet and a sword](images/equipment_village.jpg)

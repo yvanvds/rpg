@@ -12,7 +12,11 @@ extends GutTest
 ##   taking it off opens it again (#56).
 ## - Carried, a weapon points forwards and down, and through idle, walk and
 ##   run at the race presets it never passes through the body nor reaches
-##   the ground (#56; GearClipping.weapon_through).
+##   the ground (#56; GearClipping.weapon_through). Walking and running it
+##   stays below the horizontal as the arm swings: running, the arm's swing
+##   is eased in so the wrist can point it down (#58).
+## - The arm's swing is kept up to its knee and eased in past it, never more
+##   than its span further (#58).
 ## - A weapon's carry comes from its sidecar.
 ## - A head piece follows the head fit.
 ## - The tints reach the material.
@@ -367,10 +371,24 @@ func test_a_carried_weapon_points_forwards_and_down_and_clears_the_body() -> voi
 								"%s: carried as its sidecar says (%.0f° off)" % [label, rad_to_deg(axis.angle_to(target))])
 						assert_lt(axis.y, -0.5, "%s: pointing down" % label)
 						assert_gt(axis.z, 0.3, "%s: and forwards" % label)
-					elif clip == &"walk":
+					else:
 						assert_lt(axis.y, -0.1, "%s: below the horizontal as the arm swings" % label)
 				assert_gt(lowest, 0.02, "%s with the %s, %s: above the ground" % [race, id, clip])
 		model.visible = false
+
+
+func test_the_arm_swing_is_eased_in_past_its_knee() -> void:
+	var knee := WeaponHold.UPPER_ARM_KNEE
+	var span := WeaponHold.UPPER_ARM_SPAN
+	assert_eq(WeaponHold.ease_swing(0.3, knee, span), 0.3, "below the knee: kept")
+	assert_eq(WeaponHold.ease_swing(knee, knee, span), knee, "at the knee: kept")
+	var last := knee
+	for degrees in range(int(rad_to_deg(knee)) + 1, 181, 5):
+		var eased := WeaponHold.ease_swing(deg_to_rad(degrees), knee, span)
+		assert_lt(eased, deg_to_rad(degrees), "%d°: brought nearer" % degrees)
+		assert_gt(eased, last, "%d°: still further than a smaller swing" % degrees)
+		assert_lt(eased, knee + span + 0.0001, "%d°: never past the span" % degrees)
+		last = eased
 
 
 func test_a_weapon_carry_comes_from_its_sidecar() -> void:
