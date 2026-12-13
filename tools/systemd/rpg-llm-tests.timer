@@ -1,0 +1,12 @@
+# Starts rpg-llm-tests.service once a week. Persistent=true catches up on a run
+# missed while the machine was off. Install with tools/systemd/install.sh.
+[Unit]
+Description=rpg: run the live-LLM tests weekly
+
+[Timer]
+OnCalendar=Mon *-*-* 10:00:00
+Persistent=true
+RandomizedDelaySec=10min
+
+[Install]
+WantedBy=timers.target

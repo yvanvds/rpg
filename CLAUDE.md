@@ -70,6 +70,27 @@ extends `LlmTest` ([`tests/llm_test.gd`](tests/llm_test.gd)) instead of
 `RPG_SKIP_LLM_TESTS` is set to anything other than empty or `0`. CI sets
 `RPG_SKIP_LLM_TESTS=1`; set it locally to skip them too.
 
+The script must say `extends LlmTest` literally: the weekly run finds the live
+tests with a grep for that line, and
+[`tests/test_run_llm_tests_sh.gd`](tests/test_run_llm_tests_sh.gd) fails when
+the grep and Godot's inheritance disagree.
+
+The live tests run **weekly on the owner's machine**, through a systemd user
+timer, against the `claude` CLI that is logged in there.
+[`tools/run_llm_tests.sh`](tools/run_llm_tests.sh) fetches `origin/main`, tests
+it in a persistent worktree under `~/.cache/rpg-llm-tests/` (never the main
+checkout), and logs to `.llm-test-runs/` (gitignored). It skips when
+`origin/main` hasn't moved since its last run. On a failure it files a `bug`
+issue titled `[Bug]: Weekly live-LLM tests failed on <sha>`, or comments on the
+open one.
+
+- Run it by hand: `tools/run_llm_tests.sh` (add `--force` to test a commit
+  that was already tested).
+- Install the timer: `tools/systemd/install.sh`. Remove it:
+  `tools/systemd/install.sh --uninstall`. Check it:
+  `systemctl --user list-timers rpg-llm-tests.timer`; read the last run with
+  `journalctl --user -u rpg-llm-tests.service`.
+
 ## Language and engine
 
 - Godot 4.x (standard, non-.NET build).

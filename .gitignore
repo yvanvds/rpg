@@ -8,3 +8,6 @@ saves/
 
 # Python bytecode, e.g. from the build-time Blender scripts in tools/blender/.
 __pycache__/
+
+# Logs and state of tools/run_llm_tests.sh, the weekly live-LLM test run.
+.llm-test-runs/

@@ -2164,7 +2164,12 @@ The first milestone is a vertical slice.
     fits a piece modelled elsewhere. See [Gear](#gear) and
     [Asset lifecycle](#asset-lifecycle).
 - **Tests**: [GUT](https://github.com/bitwes/Gut) 9.7.1 (MIT), vendored in
-  `addons/gut/`.
+  `addons/gut/`. The live-LLM tests (scripts that extend `LlmTest`) are
+  skipped in CI and run weekly on the owner's machine instead, from a systemd
+  user timer (`tools/run_llm_tests.sh`, `tools/systemd/`), with the `claude`
+  CLI logged in there: no API key and no cloud runner. A failure files a `bug`
+  issue (decided 2026-12-13; see
+  [`CLAUDE.md`](../CLAUDE.md#tests-that-need-the-runtime-ai)).
 
 ## Open questions
 

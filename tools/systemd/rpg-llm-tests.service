@@ -1,0 +1,14 @@
+# Runs the live-LLM tests (tools/run_llm_tests.sh) once; started weekly by
+# rpg-llm-tests.timer. tools/systemd/install.sh replaces @REPO@ with the path of
+# the main checkout when it installs this unit.
+[Unit]
+Description=rpg: weekly live-LLM tests (tools/run_llm_tests.sh)
+
+[Service]
+Type=oneshot
+WorkingDirectory=@REPO@
+# godot and claude live in ~/.local/bin, gh in /usr/bin.
+Environment=PATH=%h/.local/bin:%h/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=@REPO@/tools/run_llm_tests.sh
+TimeoutStartSec=4h
+Nice=10
