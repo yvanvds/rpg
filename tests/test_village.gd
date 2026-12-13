@@ -18,8 +18,7 @@ func before_all() -> void:
 	_village = SCENE.instantiate()
 	_village.get_node("%Player").capture_mouse = false
 	add_child(_village)
-	if not _village.is_navigation_ready():
-		await wait_for_signal(_village.navigation_ready, BAKE_TIMEOUT, "navigation mesh baked")
+	await UnwatchedWaits.navigation(self, _village, BAKE_TIMEOUT)
 	await wait_physics_frames(2)
 
 

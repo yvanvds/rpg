@@ -56,9 +56,7 @@ func before_all() -> void:
 	_inventory = _village.inventory_screen
 	_panel = _village.crafting_panel
 	_panel.provider = _fake
-	# Polled: waiting on navigation_ready can hang under GUT (#54).
-	var village := _village
-	await wait_until(func() -> bool: return village.is_navigation_ready(), TIMEOUT, "navigation mesh baked")
+	await UnwatchedWaits.navigation(self, _village, TIMEOUT)
 
 
 func after_all() -> void:

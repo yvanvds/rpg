@@ -108,13 +108,8 @@ func _start_village() -> void:
 	add_child(_village)
 
 
-## Polls instead of wait_for_signal, which watches the village's signals:
-## GUT's signal watcher can then hang going over a freed village when it
-## clears after the test (#54).
 func _wait_navigation() -> void:
-	if not _village.is_navigation_ready():
-		var village := _village
-		await wait_until(func() -> bool: return village.is_navigation_ready(), TIMEOUT, "navigation mesh baked")
+	await UnwatchedWaits.navigation(self, _village, TIMEOUT)
 
 
 func _skeleton(model: Node) -> Skeleton3D:

@@ -78,8 +78,7 @@ func _start_village() -> void:
 
 
 func _wait_navigation() -> void:
-	if not _village.is_navigation_ready():
-		await wait_for_signal(_village.navigation_ready, TIMEOUT, "navigation mesh baked")
+	await UnwatchedWaits.navigation(self, _village, TIMEOUT)
 
 
 func _free_game() -> void:
@@ -115,10 +114,10 @@ func _talk(npc: Npc, text: String) -> NpcTurnResult:
 	await wait_physics_frames(2)
 	if not _village.conversation.is_open():
 		assert_true(_village.conversation.open(npc, player), "the conversation opens")
-	watch_signals(_village.conversation)
+	# Not watched: the test frees this village (#54).
+	var reply := UnwatchedWaits.record_next(_village.conversation.turn_finished)
 	_village.conversation.send_message(text)
-	await wait_for_signal(_village.conversation.turn_finished, TIMEOUT, "the reply")
-	return get_signal_parameters(_village.conversation, "turn_finished")[0]
+	return (await UnwatchedWaits.next_emit(self, reply, TIMEOUT, "the reply"))[0]
 
 
 func _fill_memory(npc: Npc, i: int) -> void:

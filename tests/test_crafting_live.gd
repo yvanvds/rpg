@@ -59,8 +59,7 @@ func before_all() -> void:
 	add_child(_provider)
 	_panel.provider = _provider
 	_panel.timeout_sec = REPLY_TIMEOUT - 10.0
-	if not _village.is_navigation_ready():
-		await wait_for_signal(_village.navigation_ready, 30.0, "navigation mesh baked")
+	await UnwatchedWaits.navigation(self, _village, 30.0)
 
 
 func after_all() -> void:

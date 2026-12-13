@@ -40,8 +40,7 @@ func before_all() -> void:
 	_player.capture_mouse = false
 	add_child(_village)
 	_spawner = _village.get_node("Npcs")
-	if not _village.is_navigation_ready():
-		await wait_for_signal(_village.navigation_ready, TIMEOUT, "navigation mesh baked")
+	await UnwatchedWaits.navigation(self, _village, TIMEOUT)
 
 
 func after_all() -> void:

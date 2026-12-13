@@ -31,8 +31,7 @@ func before_all() -> void:
 	_conversation = _village.conversation
 	_conversation.provider = AiAutoload.create_provider(AiAutoload.PROVIDER_CLAUDE_CLI)
 	add_child(_conversation.provider)
-	if not _village.is_navigation_ready():
-		await wait_for_signal(_village.navigation_ready, 30.0, "navigation mesh baked")
+	await UnwatchedWaits.navigation(self, _village, 30.0)
 
 
 func after_all() -> void:

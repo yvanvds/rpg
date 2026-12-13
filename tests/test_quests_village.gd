@@ -84,8 +84,7 @@ func _start_village() -> void:
 	add_child(_village)
 	_conversation = _village.conversation
 	_conversation.provider = _fake
-	if not _village.is_navigation_ready():
-		await wait_for_signal(_village.navigation_ready, TIMEOUT, "navigation mesh baked")
+	await UnwatchedWaits.navigation(self, _village, TIMEOUT)
 
 
 func _free_village() -> void:
@@ -115,10 +114,10 @@ func _open(npc: Npc) -> void:
 
 ## Says [param text] in the open conversation; returns the NPC's turn.
 func _say(text: String) -> NpcTurnResult:
-	watch_signals(_conversation)
+	# Not watched: a test frees this village (#54).
+	var reply := UnwatchedWaits.record_next(_conversation.turn_finished)
 	_conversation.send_message(text)
-	await wait_for_signal(_conversation.turn_finished, TIMEOUT, "the reply")
-	return get_signal_parameters(_conversation, "turn_finished")[0]
+	return (await UnwatchedWaits.next_emit(self, reply, TIMEOUT, "the reply"))[0]
 
 
 func _send_action(action: StringName) -> void:

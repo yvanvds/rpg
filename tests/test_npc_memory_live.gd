@@ -77,8 +77,7 @@ func _marta() -> Npc:
 
 
 func _talk_to_marta() -> void:
-	if not _village.is_navigation_ready():
-		await wait_for_signal(_village.navigation_ready, 30.0, "navigation mesh baked")
+	await UnwatchedWaits.navigation(self, _village, 30.0)
 	var marta := _marta()
 	await wait_until(func() -> bool: return marta.state == Npc.State.AT_PLACE, WALK_TIMEOUT, "Marta at her place")
 	var player := _village.player
@@ -91,13 +90,14 @@ func _talk_to_marta() -> void:
 
 func _say(text: String) -> NpcTurnResult:
 	var conversation := _village.conversation
-	watch_signals(conversation)
+	# Not watched: the test frees this village (#54).
+	var reply := UnwatchedWaits.record_next(conversation.turn_finished)
 	conversation.send_message(text)
-	await wait_for_signal(conversation.turn_finished, REPLY_TIMEOUT, "Marta's reply")
-	if get_signal_parameters(conversation, "turn_finished") == null:
+	var args: Variant = await UnwatchedWaits.next_emit(self, reply, REPLY_TIMEOUT, "Marta's reply")
+	if args == null:
 		fail_test("no reply")
 		return NpcTurnResult.new()
-	var turn: NpcTurnResult = get_signal_parameters(conversation, "turn_finished")[0]
+	var turn: NpcTurnResult = args[0]
 	gut.p("  accepted: %s, attitude %+d" % [JSON.stringify(turn.accepted), turn.attitude_delta])
 	if not turn.rejected.is_empty():
 		gut.p("  rejected: %s" % JSON.stringify(turn.rejected))
@@ -120,8 +120,8 @@ func test_marta_remembers_the_player_after_a_quit_and_continue() -> void:
 	assert_false(turn.fallback, turn.error)
 	_print_transcript("first session, before quitting")
 	_village.conversation.close()
-	if _marta().memory.compacting:
-		await wait_for_signal(_marta().memory.compacted, REPLY_TIMEOUT, "compaction")
+	var memory := _marta().memory
+	await wait_until(func() -> bool: return not memory.compacting, REPLY_TIMEOUT, "compaction")
 
 	# Quit: closing the window saves.
 	var quits := [0]
@@ -133,7 +133,7 @@ func test_marta_remembers_the_player_after_a_quit_and_continue() -> void:
 	gut.p("---- npc_memory/marta.json after quitting ----\n%s----" % FileAccess.get_file_as_string(memory_file))
 
 	# Restart and Continue.
-	await wait_until(func() -> bool: return _village.is_navigation_ready(), 30.0)
+	await UnwatchedWaits.navigation(self, _village, 30.0)
 	_free_game()
 	_saves.end_session()
 	_saves.new_game()

@@ -63,8 +63,7 @@ func before_all() -> void:
 	_conversation.provider = _fake
 	_log = _village.quest_log
 	_journal = _village.quest_log_screen
-	if not _village.is_navigation_ready():
-		await wait_for_signal(_village.navigation_ready, TIMEOUT, "navigation mesh baked")
+	await UnwatchedWaits.navigation(self, _village, TIMEOUT)
 
 
 func after_all() -> void:
