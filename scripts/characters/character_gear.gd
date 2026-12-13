@@ -327,6 +327,19 @@ static func upright_slide(piece: GearPiece, skeleton: Skeleton3D, hold: WeaponHo
 	return {"slide": most, "drop": (slide - most) * rise}
 
 
+## [param piece]'s extent placed by [param placed]: the corners of its
+## mesh's convex hull, which the WeaponHold keeps off the ground (#74).
+static func weapon_extent(piece: GearPiece, placed: Transform3D) -> PackedVector3Array:
+	var points := PackedVector3Array()
+	var mesh := piece.get_mesh()
+	if mesh == null:
+		return points
+	var hull := mesh.create_convex_shape(true, false) as ConvexPolygonShape3D
+	for point in hull.points:
+		points.append(placed * point)
+	return points
+
+
 ## Where a rigid head piece goes in the head bone's space: the unshaped
 ## body's bind pose for the head (so the piece follows the head joint as the
 ## shapes move it), scaled and moved by the head fit of [param weights]
@@ -370,6 +383,8 @@ static func _place(skeleton: Skeleton3D, node: Node, piece: GearPiece) -> void:
 					hold.handle_radius = piece.handle_radius_at(slide.slide)
 					hold.reach = piece.length - piece.grip_from_end - slide.slide
 					hold.fit()
+				var mesh_instance: MeshInstance3D = grip.get_node("Piece")
+				hold.extent = weapon_extent(piece, grip.transform * mesh_instance.transform)
 
 
 static func _update_hidden(skeleton: Skeleton3D) -> void:

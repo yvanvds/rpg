@@ -61,8 +61,8 @@ const STEP := deg_to_rad(2.0)
 ## thumb (radial) (radians).
 const MAX_ULNAR := deg_to_rad(40.0)
 const MAX_RADIAL := deg_to_rad(20.0)
-## How far above the soles (the skeleton's y = 0) the weapon's tip keeps
-## (metres): the wrist bends no further than that.
+## How far above the soles (the skeleton's y = 0) the weapon's lowest
+## point keeps (metres): the wrist bends no further than that.
 const GROUND_CLEARANCE := 0.05
 ## The arm's carry (#58): how far from straight down the upper arm and the
 ## forearm may swing (radians). Up to the knee the clip's swing is kept;
@@ -96,6 +96,11 @@ var handle_point := Vector3.ZERO
 var handle_axis := Vector3.RIGHT
 ## How far the weapon reaches past its grip (metres).
 var reach := 0.0
+## The weapon's extent, in the hand bone's rest space: the corners of its
+## mesh's convex hull (CharacterGear sets these). Whichever is lowest is the
+## point the wrist keeps off the ground (#74). Empty, the end of the
+## handle's axis ([member reach] past [member handle_point]) stands in.
+var extent := PackedVector3Array()
 ## Where the weapon should point, in the skeleton's space (a unit vector;
 ## CharacterGear.carry_direction). Carried upright, where its head points.
 var carry_direction := Vector3.DOWN
@@ -401,12 +406,21 @@ func wrist_turn(skeleton: Skeleton3D, pose: Quaternion) -> Quaternion:
 	if handle.length_squared() < 0.000001 or aim.length_squared() < 0.000001:
 		return Quaternion.IDENTITY
 	var bend := clampf(handle.signed_angle_to(aim, _palm) * _ulnar, -MAX_RADIAL, MAX_ULNAR)
-	# Less bend while the tip would reach the ground under the feet.
+	# Less bend while any part of the weapon would reach the ground under
+	# the feet.
 	var hand := skeleton.get_bone_global_pose(_hand)
-	var tip := handle_point + handle_axis * reach
-	while bend > -MAX_RADIAL and (hand * (Quaternion(_palm, bend * _ulnar) * tip)).y < GROUND_CLEARANCE:
+	var points := extent if not extent.is_empty() else PackedVector3Array([handle_point + handle_axis * reach])
+	while bend > -MAX_RADIAL and lowest(hand * Transform3D(Basis(Quaternion(_palm, bend * _ulnar))), points) < GROUND_CLEARANCE:
 		bend = maxf(bend - STEP, -MAX_RADIAL)
 	return Quaternion(_palm, bend * _ulnar)
+
+
+## The height of the lowest of [param points] placed by [param placed].
+static func lowest(placed: Transform3D, points: PackedVector3Array) -> float:
+	var low := INF
+	for point in points:
+		low = minf(low, (placed * point).y)
+	return low
 
 
 ## Closes one finger round the handle, in the plane through its knuckle

@@ -1325,9 +1325,11 @@ models nine CC0 pieces by script and fits each one:
       to 40°) or the thumb (up to 20°), so the weapon points as near as it
       can to its carry. Standing, it comes within 15° of the carry; while
       walking, it stays below the horizontal as the arm swings. It bends
-      no further than keeps the tip 5 cm off the ground under the feet, so
-      a dwarf holds the sword higher. The wrist does not twist the hand:
-      that turns a sword's guard into the thigh.
+      no further than keeps the weapon's lowest point 5 cm off the ground
+      under the feet, so a dwarf holds the sword higher. That point is the
+      lowest corner of the mesh's convex hull, not the end of its axis: a
+      hammer's head sticks out to the side of it (#74). The wrist does not
+      twist the hand: that turns a sword's guard into the thigh.
     - In the animation library's idle and walk, the hand hangs with its
       back to the thigh, so the fist holds the weapon clear of the leg.
     - Before the wrist bends, the arm is kept low enough for it (#58). The
@@ -1398,9 +1400,10 @@ run, neither weapon passes through the body or reaches the ground, and
 walking and running it stays below the horizontal and points no more than
 15° across the front of the hips. The staff stays upright through all
 three, clear of the body, its foot off the ground and the fist at about
-chest height (#70). The check casts only against the posed body, on a
-collision layer of its own, so a staff's foot near the ground does not
-meet the world.
+chest height (#70). A short-legged dwarf (Brannoc's build) walking keeps
+the hammer's head off the ground too (#74). The check casts only against
+the posed body, on a collision layer of its own, so a staff's foot near
+the ground does not meet the world.
 
 Known gaps:
 

@@ -17,7 +17,8 @@ extends GutTest
 ##   stays below the horizontal as the arm swings: running, the arm's swing
 ##   is eased in so the wrist can point it down (#58). Nor, walking or
 ##   running, does it point more than WeaponHold.MAX_ACROSS across the front
-##   of the hips (#63).
+##   of the hips (#63). The wrist keeps the whole weapon off the ground,
+##   not only the end of its axis: a short dwarf's hammer head too (#74).
 ## - The arm's swing is kept up to its knee and eased in past it, never more
 ##   than its span further (#58).
 ## - A staff is carried upright like a walking staff (#70): at the race
@@ -394,6 +395,47 @@ func test_a_carried_weapon_points_forwards_and_down_and_clears_the_body() -> voi
 								"%s: not across the front of the hips (%.0f° in)" % [label, rad_to_deg(asin(axis.x))])
 				assert_gt(lowest, 0.02, "%s with the %s, %s: above the ground" % [race, id, clip])
 		model.visible = false
+
+
+## A short-legged, short-armed dwarf (Brannoc's build, #69): his hammer's
+## head stuck out below the end of its axis, at the back of the walk's
+## swing, past the ground (#74).
+const SHORT_DWARF := {"height": -0.7, "weight": 0.5, "muscle": 0.75, "masculinity": 0.8, "shoulders": 0.85,
+	"leg_length": -0.55, "arm_length": -0.35, "hand_size": 0.7, "foot_size": 0.35, "head_size": 1.1,
+	"dwarf_build": 1.0}
+
+
+func test_the_wrist_keeps_a_weapons_whole_extent_off_the_ground() -> void:
+	var model: Node3D = BASE_BODY.instantiate()
+	add_child_autofree(model)
+	_model.visible = false
+	var looks := CharacterAppearance.preset("dwarf")
+	for slider: String in SHORT_DWARF:
+		assert_eq(looks.set_value(slider, SHORT_DWARF[slider]), "", slider)
+	looks.bake(model)
+	var skeleton := _skeleton(model)
+	var player := CharacterAnimations.find_player(model)
+	for id in WEAPONS:
+		var piece := GearPiece.find(id)
+		CharacterGear.wear(model, piece)
+		var hold := skeleton.get_node(CharacterGear.HOLD_NODE) as WeaponHold
+		# The extent is the corners of the weapon's hull, in the hand's
+		# space: some lie well off the handle's axis (a hammer's head).
+		assert_gt(hold.extent.size(), 4, "%s: the hold knows the weapon's extent" % id)
+		var widest := 0.0
+		for point in hold.extent:
+			widest = maxf(widest, _distance_to_line(point, hold.handle_point, hold.handle_axis))
+		assert_gt(widest, 0.02, "%s: its extent reaches off the axis" % id)
+		CharacterAnimations.play(player, &"walk")
+		player.pause()
+		var lowest := INF
+		for i in SHARES * 3:
+			player.seek(player.current_animation_length * i / float(SHARES * 3), true)
+			await GearClipping.weapon_through(model, get_tree(), HOLDING_ZONES)
+			lowest = minf(lowest, GearClipping.last_weapon_low)
+		assert_gt(lowest, WeaponHold.GROUND_CLEARANCE - 0.005,
+				"%s, walking: no part of it nearer the ground than the wrist allows (%.3f m)" % [id, lowest])
+	model.visible = false
 
 
 func test_a_staff_is_carried_upright_and_clears_the_body() -> void:

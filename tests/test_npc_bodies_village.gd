@@ -267,8 +267,6 @@ func test_elowen_walks_with_her_staff_upright() -> void:
 func test_brannoc_walks_with_his_hammer_pointing_down() -> void:
 	var brannoc := _spawner.get_npc("brannoc")
 	var model: Node3D = brannoc.get_node("Visual/Model")
-	var skeleton: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
-	var piece := GearPiece.find("hammer")
 	_player.global_position = _village.get_place_position("square") + Vector3(0.0, 0.3, 30.0)
 	_player.velocity = Vector3.ZERO
 	brannoc.global_position = _village.get_npc_spawn("brannoc").global_position
@@ -290,14 +288,11 @@ func test_brannoc_walks_with_his_hammer_pointing_down() -> void:
 		# front of the body.
 		assert_lt(rad_to_deg(asin(axis.x)), rad_to_deg(WeaponHold.MAX_ACROSS) + 1.0,
 				"%s: not across the front of his hips (%.0f° in)" % [label, rad_to_deg(asin(axis.x))])
-		# The wrist keeps the end of the hammer's axis off the ground
-		# (WeaponHold.GROUND_CLEARANCE). The head's lower edge can still
-		# graze it at the back of the swing: #74.
-		var grip: Node3D = CharacterGear.piece_node(model, "weapon").get_node("Grip")
-		var hand := skeleton.get_bone_global_pose(skeleton.find_bone(CharacterGear.HAND_BONE))
-		var tip: Vector3 = hand * grip.transform.origin + axis * (piece.length - piece.grip_from_end)
-		lowest = minf(lowest, tip.y)
-	assert_gt(lowest, WeaponHold.GROUND_CLEARANCE - 0.01, "the hammer's end keeps off the ground")
+		# The wrist keeps the whole hammer off the ground, its head's lower
+		# edge too, not only the end of its axis (#74).
+		assert_gt(GearClipping.last_weapon_low, 0.02, "%s: the hammer is above the ground" % label)
+		lowest = minf(lowest, GearClipping.last_weapon_low)
+	assert_gt(lowest, WeaponHold.GROUND_CLEARANCE - 0.01, "the hammer's lowest point keeps off the ground")
 
 	# From his right, a little ahead, as he walks.
 	if _camera == null:
