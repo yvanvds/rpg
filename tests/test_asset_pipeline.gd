@@ -394,3 +394,14 @@ func test_a_style_block_that_names_concrete_things_is_warned_about() -> void:
 		assert_string_contains(text, "style block \"v2_like\" names \"%s\"" % term)
 	for term in ["trees", "plants", "rocks"]:
 		assert_string_contains(text, "style block \"v4_like\" names \"%s\"" % term)
+
+
+## asset_runs/ (the default RPG_ASSET_DATA) carries a committed .gdignore, so
+## Godot never imports it, even when its files arrive by hand (#91).
+func test_asset_runs_gdignore_is_committed_and_the_rest_stays_ignored() -> void:
+	var root := ProjectSettings.globalize_path("res://")
+	assert_true(FileAccess.file_exists("res://asset_runs/.gdignore"), "asset_runs/.gdignore exists")
+	var tracked := OS.execute("git", ["-C", root, "check-ignore", "-q", "asset_runs/.gdignore"])
+	assert_ne(tracked, 0, "asset_runs/.gdignore is not gitignored")
+	var other := OS.execute("git", ["-C", root, "check-ignore", "-q", "asset_runs/x/model.glb"])
+	assert_eq(other, 0, "the rest of asset_runs/ stays gitignored")
