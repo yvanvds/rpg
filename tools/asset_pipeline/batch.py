@@ -22,9 +22,13 @@ A batch is asset_batches/<batch>.json:
     }
 
 Variant n of asset ID is the image <out>/<batch>/ID_n.png and the model
-<out>/<batch>/models/ID_n.glb. The raw outputs live under <out> (by default
-asset_runs/ in the repo, which git and Godot ignore); only the cleaned assets
-that tools/blender/cleanup_generated.py writes are committed.
+<out>/<batch>/models/ID_n.glb (Draco-compressed; Pixal3D's raw output is
+<out>/<batch>/models_raw/ID_n.glb). The raw outputs live under <out>: by
+default $RPG_ASSET_DATA, or asset_runs/ in the repo (which git and Godot
+ignore) when that is not set. The kept images can't be made again, so keep
+them out of the checkout, where `git clean -fdx` would delete them: set
+RPG_ASSET_DATA (to ~/rpg-asset-data, say). Only the cleaned assets that
+tools/blender/cleanup_generated.py writes are committed.
 
 Standard library only, so --dry-run runs anywhere, without a GPU, and
 inside Blender's Python.
@@ -41,9 +45,13 @@ PIPELINE_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(PIPELINE_DIR, "..", ".."))
 STYLES_PATH = os.path.join(PIPELINE_DIR, "styles.json")
 KINDS_PATH = os.path.join(PIPELINE_DIR, "kinds.json")
-DEFAULT_OUT = os.path.join(REPO, "asset_runs")
+# Where the raw outputs go: $RPG_ASSET_DATA, else asset_runs/ in the repo.
+DATA_ENV = "RPG_ASSET_DATA"
+REPO_RUNS = os.path.join(REPO, "asset_runs")
+DEFAULT_OUT = os.path.abspath(os.path.expanduser(os.environ.get(DATA_ENV) or REPO_RUNS))
 MANIFEST = "manifest.json"
 MODELS = "models"
+RAW_MODELS = "models_raw"
 
 ID_PATTERN = re.compile(r"^[a-z][a-z0-9_]*$")
 MAX_ID = 48
@@ -263,7 +271,8 @@ def parser(description):
     p = argparse.ArgumentParser(description=description)
     p.add_argument("batch", help="the batch file, e.g. asset_batches/hair_01.json")
     p.add_argument("--out", default=DEFAULT_OUT,
-                   help="where the raw outputs go: <out>/<batch>/ (default: asset_runs/ in the repo)")
+                   help=f"where the raw outputs go: <out>/<batch>/ (default: ${DATA_ENV}, else asset_runs/ "
+                        f"in the repo; now {DEFAULT_OUT})")
     p.add_argument("--dry-run", action="store_true",
                    help="validate the batch and print the plan; needs no GPU and writes nothing")
     return p
@@ -284,7 +293,7 @@ def ensure_dir(path):
     """Creates [path]. A directory made under the repo's asset_runs/ gets a
     .gdignore, so Godot never imports the raw outputs."""
     os.makedirs(path, exist_ok=True)
-    root = os.path.abspath(DEFAULT_OUT)
+    root = os.path.abspath(REPO_RUNS)
     if os.path.abspath(path).startswith(root) and os.path.isdir(root):
         marker = os.path.join(root, ".gdignore")
         if not os.path.exists(marker):

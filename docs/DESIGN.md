@@ -1526,8 +1526,12 @@ cartoonish.
   The runbook, the batch format and the scripts are in
   [`ASSET_PIPELINE.md`](ASSET_PIPELINE.md); the models' licences are in
   [AI pipeline licences](#ai-pipeline-licences). Raw outputs stay out of
-  git (`asset_runs/`); only cleaned assets are committed, with one
-  [`CREDITS.md`](../CREDITS.md) row per batch.
+  git, in `$RPG_ASSET_DATA` (recommended `~/rpg-asset-data/`, outside the
+  checkout, because the kept images can't be made again; `asset_runs/` in
+  the repo when it is not set); raw models are kept Draco-compressed, and
+  only the compressed ones are fetched from the GPU instance (#87). Only
+  cleaned assets are committed, with one [`CREDITS.md`](../CREDITS.md) row
+  per batch.
 - **Characters** are built on one parametric base body; see
   [Player character](#player-character) and [Gear](#gear).
 - **Painterly character materials** (#35): the base body is painted by a

@@ -4,7 +4,8 @@
     tools/blender/run.sh tools/blender/cleanup_generated.py --batch asset_batches/hair_01.json [--in DIR] [--out DIR] [--only ID]... [--all] [--force] [--dry-run]
 
 For every raw model images_to_3d.py made (<in>, by default
-asset_runs/<batch>/models/<id>_<n>.glb), it:
+<data>/<batch>/models/<id>_<n>.glb, Draco-compressed, where <data> is
+$RPG_ASSET_DATA, else asset_runs/ in the repo), it:
 
 1. joins its meshes and turns it to face -Y (Blender's front, glTF's +Z),
    undoing the framing preset's view_yaw_deg;
@@ -71,7 +72,7 @@ def parse_args():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
     parser = argparse.ArgumentParser(prog=PROG, description=__doc__.splitlines()[0])
     parser.add_argument("--batch", required=True, help="the batch file, e.g. asset_batches/hair_01.json")
-    parser.add_argument("--in", dest="raw_dir", help="the raw models (default asset_runs/<batch>/models)")
+    parser.add_argument("--in", dest="raw_dir", help="the raw models (default <$RPG_ASSET_DATA, else asset_runs/>/<batch>/models)")
     parser.add_argument("--out", help="where the assets go (default assets/generated/<batch>)")
     parser.add_argument("--yaw-offset", type=float, default=0.0,
                         help="degrees to turn every model about the up axis after undoing the framing's view")
