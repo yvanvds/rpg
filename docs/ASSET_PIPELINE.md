@@ -477,7 +477,8 @@ kind's texture size:
 - a **normal map** (tangent space) of the **broad forms** only: baked from
   the shell simplified to 30,000 triangles and shaded smooth, so the
   painterly shader's banded light follows the shapes, not the scan's noise;
-- the **condition mask**, for per-instance wear (#89), 1 where the feature
+- the **condition mask**, for per-instance wear (#89; the prop shader's
+  `condition_mask`, see DESIGN.md, "Art direction"), 1 where the feature
   is:
   - **R, cavities**: ambient occlusion of the shell (crevices, the gaps
     between planks);
@@ -617,7 +618,8 @@ cleanup_generated.py: 1 of 2 cleaned up; 1 need a foliage approach (sample_shrub
 
 Look at every cleaned model before approving it.
 `tools/render_cleanup_review.gd` renders each `.glb`'s LOD0 in the painterly
-prop shader, with its albedo and normal map, under the game's environment:
+prop shader, with its albedo, normal map and condition mask, under the
+game's environment:
 from the front (it must face you, upright) and from the framing's
 three-quarter view. It needs a renderer, so run it under `xvfb-run` on a
 machine without a display:
@@ -627,7 +629,9 @@ xvfb-run -a godot --path . -s tools/render_cleanup_review.gd -- assets/generated
 ```
 
 It writes `<out>/<id>_<n>_review.png` (by default into `review/` beside the
-models; don't commit those). Look for: the front, upright; holes or melted
+models; don't commit those). Add `--wear 0 --wear 0.5 --wear 1` to render
+the model at each wear, one row per wear, to check the condition mask in
+use: grime in the cavities, scuffed edges, rust only on the metal. Look for: the front, upright; holes or melted
 details where the raw model had them right (compare with the source
 image); a texture that is smeared or has seams. The cleanup's report says
 the triangles, error and LODs. Open the condition mask too, to see that

@@ -1595,9 +1595,41 @@ cartoonish.
     albedo already has its shading painted in, so a strong normal map would
     shade the surface twice. The cleanup (#88) bakes it that way: from the
     scan simplified to 30,000 triangles and shaded smooth.
-  - **The condition mask** the cleanup writes beside each `.glb` (R
-    cavities, G convex edges, B metal) is for per-instance wear (#89); the
-    shader doesn't read it yet.
+  - **Condition is per instance, through the material** (#89, decided on
+    2026-12-14): one model, and every instance of it anywhere from new to
+    battered. A "weathered" style block, tried that day, barely changed the
+    images, cost a generation and a cleanup per condition and tied
+    condition to the mesh. So generated assets are made in their **normal
+    condition**; only damaged *shapes* (a broken leg, a dented helmet) are
+    separate assets.
+    - The cleanup bakes a **condition mask** beside each `.glb`
+      (`<id>_<n>_condition.png`): **R cavities** (ambient occlusion, where
+      dirt collects), **G convex edges** (where the finish wears off
+      first), **B metal** (Pixal3D's metallic, so only metal rusts). The
+      shader reads it as `condition_mask`.
+    - `wear` is an **instance uniform**, 0 (new) to 1 (battered), so every
+      instance shares one material, like the gear's tints. Set it with
+      `PropCondition.set_wear(node, value)`
+      (`scripts/world/prop_condition.gd`), which sets it on every mesh of
+      the prop. Gameplay (durability, use) will drive it later.
+    - As wear rises, the cavities darken with grime, the edges get lighter
+      and scuffed, the metal rusts, and the whole surface loses a little
+      saturation. Each effect spreads from where its mask is strongest
+      (`wear_spread_floor`, `wear_spread_softness`), and the mask is read a
+      mip level or two blurrier than the albedo (`mask_blur`), so the wear
+      comes in broad strokes and still reads as painted. Colours and
+      strengths are uniforms (`grime_*`, `scuff_*`, `rust_*`,
+      `wear_desaturation`), tuned by eye.
+    - **No mask, no wear**: the mask defaults to transparent and its alpha
+      gates every effect, so props without one look as before.
+    - Pixal3D's metallic marks only some metal: on the test set's
+      iron-bound chest the lock rusts, but the iron bands, painted brown in
+      the image, aren't marked metal and only scuff.
+
+    The iron-bound chest of the local test set at wear 0, 0.5 and 1, under
+    the same light (`tools/render_cleanup_review.gd --wear`):
+
+    ![Prop wear](images/prop_wear.jpg)
   - The KayKit props keep their own materials; each moves to this shader
     when it is replaced, one asset at a time.
 

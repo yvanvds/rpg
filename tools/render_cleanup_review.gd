@@ -2,7 +2,8 @@ extends SceneTree
 ## Renders what tools/blender/cleanup_generated.py made, for review by eye
 ## before an asset is approved (docs/ASSET_PIPELINE.md, "Checking the
 ## cleanup"): each .glb's LOD0 in the painterly prop shader
-## (scenes/world/painterly_prop.gdshader) with its albedo and normal map,
+## (scenes/world/painterly_prop.gdshader) with its albedo, normal map and
+## condition mask (<id>_<n>_condition.png beside the .glb, if there is one),
 ## under the game's environment, lit from the side, seen from the front (the
 ## model must face you) and in a three-quarter view like the prop framing's
 ## images. The background is transparent.
@@ -12,12 +13,16 @@ extends SceneTree
 ## two views side by side; it writes nothing else. It needs a real
 ## renderer, not --headless. From the repo root:
 ##
-##     xvfb-run -a godot --path . -s tools/render_cleanup_review.gd -- DIR [--out DIR] [--only ID]...
+##     xvfb-run -a godot --path . -s tools/render_cleanup_review.gd -- DIR [--out DIR] [--only ID]... [--wear W]...
 ##
 ## DIR holds the .glb files (e.g. assets/generated/hair_01); --out defaults
-## to DIR/review; --only (repeatable) names the models to render.
+## to DIR/review; --only (repeatable) names the models to render. --wear
+## (repeatable, 0 new to 1 battered; default 0) renders the model at each
+## wear (#89, PropCondition), one row per wear, all under the same light.
 
 const SHADER := preload("res://scenes/world/painterly_prop.gdshader")
+## The condition mask's file, beside the .glb (tools/blender/cleanup_generated.py).
+const CONDITION_SUFFIX := "_condition.png"
 const ENVIRONMENT := preload("res://scenes/env/world_environment.tscn")
 
 ## One view's size in pixels.
@@ -37,6 +42,7 @@ func _init() -> void:
 	var dir := ""
 	var out := ""
 	var only: Array[String] = []
+	var wears: Array[float] = []
 	var i := 0
 	while i < args.size():
 		var arg := args[i]
@@ -46,6 +52,9 @@ func _init() -> void:
 		elif arg == "--only" and i + 1 < args.size():
 			i += 1
 			only.append(args[i])
+		elif arg == "--wear" and i + 1 < args.size() and args[i + 1].is_valid_float():
+			i += 1
+			wears.append(clampf(args[i].to_float(), 0.0, 1.0))
 		elif dir == "" and not arg.begins_with("--"):
 			dir = arg
 		else:
@@ -57,6 +66,8 @@ func _init() -> void:
 		push_error("render_cleanup_review.gd: give the directory of the .glb files")
 		quit(2)
 		return
+	if wears.is_empty():
+		wears.append(0.0)
 	if out == "":
 		out = dir.path_join("review")
 	DirAccess.make_dir_recursive_absolute(out)
@@ -65,13 +76,13 @@ func _init() -> void:
 		if file.ends_with(".glb") and (only.is_empty() or file.get_basename() in only):
 			stems.append(file.get_basename())
 	stems.sort()
-	_render_all.call_deferred(dir, out, stems)
+	_render_all.call_deferred(dir, out, stems, wears)
 
 
-func _render_all(dir: String, out: String, stems: Array[String]) -> void:
+func _render_all(dir: String, out: String, stems: Array[String], wears: Array[float]) -> void:
 	var failed := 0
 	for stem in stems:
-		var image := await _render(dir.path_join(stem + ".glb"))
+		var image := await _render(dir.path_join(stem + ".glb"), wears)
 		if image == null:
 			failed += 1
 			continue
@@ -81,9 +92,9 @@ func _render_all(dir: String, out: String, stems: Array[String]) -> void:
 	quit(1 if failed else 0)
 
 
-## The model's LOD0 from each of [constant VIEWS], side by side; null when
-## the .glb can't be read.
-func _render(path: String) -> Image:
+## The model's LOD0 from each of [constant VIEWS], side by side, one row
+## per wear in [param wears]; null when the .glb can't be read.
+func _render(path: String, wears: Array[float]) -> Image:
 	var document := GLTFDocument.new()
 	var state := GLTFState.new()
 	if document.append_from_file(path, state) != OK:
@@ -106,6 +117,12 @@ func _render(path: String) -> Image:
 	if standard != null:
 		material.set_shader_parameter(&"albedo_texture", _mipmapped(standard.albedo_texture))
 		material.set_shader_parameter(&"normal_texture", _mipmapped(standard.normal_texture))
+	var mask_path := path.get_basename() + CONDITION_SUFFIX
+	if FileAccess.file_exists(mask_path):
+		var mask := Image.load_from_file(mask_path)
+		if mask != null:
+			mask.generate_mipmaps()
+			material.set_shader_parameter(&"condition_mask", ImageTexture.create_from_image(mask))
 	lod0.material_override = material
 
 	var viewport := SubViewport.new()
@@ -130,17 +147,19 @@ func _render(path: String) -> Image:
 	viewport.add_child(camera)
 	camera.current = true
 
-	var sheet := Image.create(VIEW_SIZE.x * VIEWS.size(), VIEW_SIZE.y, false, Image.FORMAT_RGBA8)
-	for v in VIEWS.size():
-		var direction := VIEWS[v].normalized()
-		camera.position = box.get_center() + direction * box.size.length() * 5.0
-		camera.look_at(box.get_center())
-		for frame in 3:
-			await process_frame
-		await RenderingServer.frame_post_draw
-		var view := viewport.get_texture().get_image()
-		view.convert(Image.FORMAT_RGBA8)
-		sheet.blit_rect(view, Rect2i(Vector2i.ZERO, VIEW_SIZE), Vector2i(VIEW_SIZE.x * v, 0))
+	var sheet := Image.create(VIEW_SIZE.x * VIEWS.size(), VIEW_SIZE.y * wears.size(), false, Image.FORMAT_RGBA8)
+	for w in wears.size():
+		PropCondition.set_wear(lod0, wears[w])
+		for v in VIEWS.size():
+			var direction := VIEWS[v].normalized()
+			camera.position = box.get_center() + direction * box.size.length() * 5.0
+			camera.look_at(box.get_center())
+			for frame in 3:
+				await process_frame
+			await RenderingServer.frame_post_draw
+			var view := viewport.get_texture().get_image()
+			view.convert(Image.FORMAT_RGBA8)
+			sheet.blit_rect(view, Rect2i(Vector2i.ZERO, VIEW_SIZE), Vector2i(VIEW_SIZE.x * v, VIEW_SIZE.y * w))
 	viewport.queue_free()
 	return sheet
 
