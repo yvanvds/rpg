@@ -10,7 +10,10 @@ extends GutTest
 ##   needs a foliage approach is reported and skipped.
 ## - With Blender (locally; skipped when there is none): the real cleanup of
 ##   tools/blender/sample_dense_glb.py's messy, non-manifold, many-piece
-##   chest, and of its shrub, which needs a foliage approach.
+##   chest, and of its shrub, which needs a foliage approach; and of its
+##   slatted crate, whose tiny tunnels stop the collapse of LOD0 short of
+##   its LODs' ratios, so they come from a coarser shell, on LOD0's
+##   texture (#93).
 
 const CLEANUP := "res://tools/blender/cleanup_generated.py"
 const SAMPLE := "res://tools/blender/sample_dense_glb.py"
@@ -218,17 +221,38 @@ func _glb_json(path: String) -> Dictionary:
 ## The vertices of the mesh named [param name] in the .glb at [param path],
 ## loaded as the game would (Y up, the front +Z).
 func _glb_vertices(path: String, name: String) -> PackedVector3Array:
+	var arrays := _glb_arrays(path, name)
+	return arrays[Mesh.ARRAY_VERTEX] if not arrays.is_empty() else PackedVector3Array()
+
+
+## The surface arrays of the mesh named [param name] in the .glb at [param
+## path], and its albedo image as [code]"albedo"[/code]; empty when there is
+## no such mesh.
+func _glb_arrays(path: String, name: String) -> Dictionary:
 	var document := GLTFDocument.new()
 	var state := GLTFState.new()
 	if document.append_from_file(path, state) != OK:
-		return PackedVector3Array()
+		return {}
 	var scene: Node = document.generate_scene(state)
-	var found := PackedVector3Array()
+	var found := {}
 	for node in scene.find_children("*", "MeshInstance3D", true, false):
 		if node.name == name:
-			found = (node as MeshInstance3D).mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+			var mesh := (node as MeshInstance3D).mesh
+			var arrays := mesh.surface_get_arrays(0)
+			for i in arrays.size():
+				found[i] = arrays[i]
+			var material := mesh.surface_get_material(0) as StandardMaterial3D
+			if material != null and material.albedo_texture != null:
+				found["albedo"] = material.albedo_texture.get_image()
 	scene.free()
 	return found
+
+
+## The colour of [param image] at [param uv] (wrapped), nearest texel.
+func _texel(image: Image, uv: Vector2) -> Color:
+	var x := posmod(int(uv.x * image.get_width()), image.get_width())
+	var y := posmod(int(uv.y * image.get_height()), image.get_height())
+	return image.get_pixel(x, y)
 
 
 func test_cleanup_makes_the_messy_sample_chest_a_clean_prop_and_reports_the_shrub() -> void:
@@ -305,3 +329,82 @@ func test_cleanup_makes_the_messy_sample_chest_a_clean_prop_and_reports_the_shru
 	assert_eq(shrub.get("status"), "foliage", result[1])
 	assert_string_contains(str(shrub.get("reason")), "breaks off into fragments")
 	assert_false(FileAccess.file_exists(out.path_join("sample_shrub_1.glb")), "nothing is written for it")
+
+
+func test_lods_of_a_model_with_many_tiny_tunnels_reach_their_ratios_on_lod0s_texture() -> void:
+	if not _has_blender():
+		pending("Blender is not installed (it is a build-time tool, not a gate)")
+		return
+	var raw := _scratch("raw")
+	var made := _blender(SAMPLE, ["--out", raw.path_join("sample_crate_1.glb"), "--shape", "crate"])
+	assert_eq(made[0], 0, made[1])
+	var out := _scratch("out")
+	var result := _blender(CLEANUP, ["--batch", ProjectSettings.globalize_path(BATCH), "--in", raw,
+		"--out", out, "--report", _scratch("report.json")])
+	assert_eq(result[0], 0, result[1])
+	var crate: Dictionary = _report().get("sample_crate_1", {})
+	assert_eq(crate.get("status"), "ok", result[1])
+	if crate.get("status") != "ok":
+		return
+
+	# The collapse of LOD0 stops short; a coarser shell reaches the ratios.
+	var lods: Array = crate["lods"]
+	assert_eq(lods.size(), 3, "LOD0, LOD1 and LOD2")
+	assert_lte(lods[0], crate["ceiling"])
+	assert_lte(lods[1], lods[0] * 0.5 * 1.1, "LOD1 is about half of LOD0: %s" % [lods])
+	assert_lte(lods[2], lods[0] * 0.25 * 1.1, "LOD2 is about a quarter of LOD0: %s" % [lods])
+	assert_string_contains(result[1], "-voxel shell) triangles", "the report says LOD2 came from a coarser shell")
+	assert_false(result[1].contains("stops it short"), "no LOD stays short of its ratio")
+
+	# LOD2 shares LOD0's texture and condition mask, and shows on each part
+	# what LOD0 does: the mask's metal (B) on the brass posts at the
+	# corners, none on the wooden walls and lid. LOD0 is held to the same.
+	var glb := out.path_join("sample_crate_1.glb")
+	assert_eq(_glb_json(glb).get("images", []).size(), 2, "one albedo and one normal map, for every LOD")
+	var mask := Image.load_from_file(out.path_join("sample_crate_1_condition.png"))
+	assert_not_null(mask, "the condition mask is beside the .glb")
+	if mask == null:
+		return
+	for lod in ["LOD0", "LOD2"]:
+		var arrays := _glb_arrays(glb, "sample_crate_1_" + lod)
+		assert_false(arrays.is_empty(), "%s loads" % lod)
+		if not arrays.is_empty():
+			var parts := _metal_on_parts(arrays, mask)
+			assert_gt(parts.x, 0.8, "%s: %d%% of the posts' points are metal" % [lod, parts.x * 100])
+			assert_lt(parts.y, 0.1, "%s: %d%% of the wood's points are metal" % [lod, parts.y * 100])
+
+
+## The share of points on the crate's posts (x) and on its wood (y) that
+## [param mask] marks as metal, at the UVs of the mesh [param arrays]:
+## points on its triangles, at its corners (both |x| and |z| past the
+## slats' ends, which are 0.37 of the 0.426 m from the centre to the
+## battens' faces) or well away from them.
+func _metal_on_parts(arrays: Dictionary, mask: Image) -> Vector2:
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var box := AABB(vertices[0], Vector3.ZERO)
+	for v in vertices:
+		box = box.expand(v)
+	var half := minf(box.size.x, box.size.z) / 2.0
+	var weights: Array[Vector3] = [Vector3(1, 1, 1) / 3.0, Vector3(4, 1, 1) / 6.0, Vector3(1, 4, 1) / 6.0,
+		Vector3(1, 1, 4) / 6.0]
+	var counts := [Vector2i.ZERO, Vector2i.ZERO]  # [metal, all] on the posts, on the wood
+	for t in range(0, indices.size(), 3):
+		for w in weights:
+			var a := indices[t]
+			var b := indices[t + 1]
+			var c := indices[t + 2]
+			var point := vertices[a] * w.x + vertices[b] * w.y + vertices[c] * w.z
+			var near := absf(point.x - box.get_center().x) / half
+			var far := absf(point.z - box.get_center().z) / half
+			var part := -1
+			if minf(near, far) > 0.88:
+				part = 0
+			elif minf(near, far) < 0.7:
+				part = 1
+			if part < 0:
+				continue
+			var metal := _texel(mask, uvs[a] * w.x + uvs[b] * w.y + uvs[c] * w.z).b > 0.5
+			counts[part] += Vector2i(1 if metal else 0, 1)
+	return Vector2(float(counts[0].x) / maxi(counts[0].y, 1), float(counts[1].x) / maxi(counts[1].y, 1))

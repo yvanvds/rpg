@@ -469,7 +469,9 @@ Each worker:
    kind's error tolerance of it (**LOD0**; see [Budgets](#budgets));
 5. **unwraps** LOD0 and **bakes** onto it (see [Textures](#textures)): the
    albedo, a normal map and the condition mask;
-6. simplifies LOD0 further into **LOD1** and **LOD2**, sharing its texture;
+6. simplifies LOD0 further into **LOD1** and **LOD2**, sharing its texture
+   (from a coarser shell when LOD0's tiny tunnels stop that; see
+   [Budgets](#budgets));
 7. **writes** `<id>_<n>.glb`, with the meshes `<id>_<n>_LOD0`, `_LOD1` and
    `_LOD2` and the albedo and normal map in it, and the condition mask
    beside it as `<id>_<n>_condition.png`. It lists both in
@@ -493,10 +495,23 @@ number:
 - **LOD1** and **LOD2** are LOD0 simplified to its `lod_ratios` (½ and ¼;
   a creature's 0.4 and 0.15), but never past their own looser tolerance,
   2 × LOD0's over their ratio (LOD1 4×, LOD2 8×), as they are seen from
-  farther away. A model with many tiny tunnels (planks, staves) can't
-  collapse past a point, and close to it the mesh would break up; such a
-  LOD stays short of its ratio, and the cleanup says so ("its tolerance
-  stops it short of N"; #93).
+  farther away.
+- A model with many **tiny tunnels** (the gaps between planks, the slits
+  round staves and legs, left open by the 256-voxel remesh) can't be
+  collapsed past a point: an edge collapse can't remove a tunnel, and
+  close to that point the mesh breaks up. When that stops a LOD over 1.1 ×
+  its target, the LOD is made from a **coarser shell** instead (192, 160,
+  128, 96, then 64 voxels; the finest that gets it to its target within
+  its tolerance), whose tunnels have closed. LOD0's UVs are **carried
+  over** onto it, so it still shares LOD0's albedo, normal map and
+  condition mask: each of its faces goes onto the UV island of LOD0's
+  nearest face, and each corner takes the UV of the nearest point of that
+  island. A face that spans islands of LOD0 is squeezed onto one, which can
+  show as a streak up close but not from as far as a LOD is seen. The
+  report says which shell a LOD came from ("LOD2: 856 (from the 192-voxel
+  shell)"; #93). When no coarser shell gets closer (thin cloth perforates
+  in a coarse shell, as the ghost tunic's does), the LOD stays short of its
+  ratio and the report says so ("its tolerance stops it short of N").
 - When the shell can't be simplified down to the ceiling at all (its tiny
   tunnels stop the collapse), LOD0 comes from a coarser shell (128, then
   64 voxels) whose tunnels have closed. Its error is still measured against
@@ -605,10 +620,10 @@ triangles, LOD1 and LOD2, and LOD0's error:
 | --- | --- | --- | --- | --- |
 | `anvil_1` | prop | 1,050 / 522 / 260 | 0.49% |  |
 | `axe_battle_1` | weapon | 200 / 98 / 48 | 0.48% |  |
-| `barrel_oak_1` | prop | 2,502 / 1,406 / 1,328 | 0.46% | LOD1/2 short (#93) |
+| `barrel_oak_1` | prop | 2,502 / 1,244 / 622 | 0.46% | LOD1/2 from the 192-voxel shell |
 | `beard_full_1` | beard | 1,140 / 566 / 282 | 0.48% |  |
 | `bed_straw_1` | prop | 3,980 / 1,980 / 990 | 3.31% | over, at the ceiling |
-| `bookshelf_1` | prop | 3,980 / 3,424 / 3,424 | 1.51% | over, at the ceiling; LOD1/2 short (#93) |
+| `bookshelf_1` | prop | 3,980 / 1,980 / 990 | 1.51% | over, at the ceiling; LOD1/2 from the 192-voxel shell |
 | `boots_leather_1` | prop | 3,980 / 1,980 / 990 | 11.00% | over, at the ceiling |
 | `bow_recurve_1` | weapon | 220 / 108 / 54 | 0.49% |  |
 | `breastplate_ghost_1` | gear | needs a foliage approach (5.0% fragments) | | |
@@ -616,11 +631,11 @@ triangles, LOD1 and LOD2, and LOD0's error:
 | `chest_ironbound_1` | prop | 840 / 416 / 208 | 0.46% |  |
 | `clockwork_device_1` | prop | 3,980 / 1,980 / 990 | 1.19% | over, at the ceiling |
 | `coat_ghost_1` | gear | 7,960 / 3,959 / 1,971 | 9.42% | over, at the ceiling |
-| `crate_wooden_1` | prop | 2,868 / 1,612 / 1,372 | 0.50% | LOD1/2 short (#93) |
+| `crate_wooden_1` | prop | 2,868 / 1,426 / 772 | 0.50% | LOD1 from the 128-voxel shell, LOD2 the 192 |
 | `gloves_leather_1` | prop | 2,386 / 1,186 / 592 | 0.50% |  |
 | `goggles_brass_1` | prop | needs a foliage approach (7.8% fragments) | | |
 | `hair_long_braid_1` | hair | 11,940 / 5,940 / 2,970 | 16.51% | over, at the ceiling |
-| `hat_wide_brim_1` | prop | 1,260 / 626 / 544 | 0.49% | LOD2 short (#93) |
+| `hat_wide_brim_1` | prop | 1,260 / 626 / 312 | 0.49% | LOD2 from the 192-voxel shell |
 | `key_ornate_1` | prop | 384 / 190 / 94 | 0.49% |  |
 | `lantern_brass_1` | prop | 3,980 / 1,980 / 990 | 5.39% | over, at the ceiling |
 | `mushroom_cluster_1` | prop | 2,616 / 1,300 / 650 | 0.49% |  |
@@ -630,12 +645,12 @@ triangles, LOD1 and LOD2, and LOD0's error:
 | `staff_wizard_1` | weapon | 354 / 176 / 86 | 0.48% |  |
 | `street_lamp_1` | prop | 370 / 184 / 90 | 0.49% |  |
 | `sword_longsword_1` | weapon | 156 / 76 / 38 | 0.48% |  |
-| `table_tavern_1` | prop | 3,444 / 2,634 / 2,634 | 0.46% | LOD1/2 short (#93) |
+| `table_tavern_1` | prop | 3,444 / 1,712 / 856 | 0.46% | LOD1/2 from the 192-voxel shell |
 | `tome_arcane_1` | prop | 606 / 300 / 150 | 0.47% |  |
 | `tree_dead_1` | prop | needs a foliage approach (8.7% fragments) | | |
 | `tree_oak_1` | prop | needs a foliage approach (5.1% fragments) | | |
 | `tree_pine_1` | prop | needs a foliage approach (6.8% fragments) | | |
-| `tunic_ghost_1` | gear | 3,678 / 2,464 / 2,304 | 0.49% | LOD1/2 short (#93) |
+| `tunic_ghost_1` | gear | 3,678 / 2,464 / 2,304 | 0.49% | LOD1/2 short: its thin cloth perforates in a coarser shell |
 | `vest_ghost_1` | gear | needs a foliage approach (4.4% fragments) | | |
 | `workbench_tinker_1` | prop | 3,980 / 1,980 / 1,024 | 3.44% | over, at the ceiling |
 | `bush_berry_1` | prop | no raw model (Pixal3D ran out of memory on it) | | |
@@ -657,9 +672,11 @@ usable (hair is #43's). Each model took 15–60 s and at most 4.1 GB.
 `sample_dense_glb.py` makes dense stand-ins for raw models, turned and
 tilted like a framing's: a hair bust (`--shape bust`), a messy iron-bound
 chest (`--shape chest`: holes, a fin, a hidden inner box, a floating cube,
-a metal lock and bands) and a leafy shrub (`--shape shrub`: 600 loose
-leaves). The GUT test `tests/test_cleanup_generated.gd` cleans the chest and
-the shrub up when Blender is installed.
+a metal lock and bands), a slatted crate (`--shape crate`: narrow gaps
+between its slats, so its shell has many tiny tunnels, as the test set's
+table, crate and barrel do) and a leafy shrub (`--shape shrub`: 600 loose
+leaves). The GUT test `tests/test_cleanup_generated.gd` cleans the chest,
+the crate and the shrub up when Blender is installed.
 
 ```sh
 tools/blender/run.sh tools/blender/sample_dense_glb.py --shape chest --out /tmp/raw/models/sample_chest_1.glb
@@ -686,11 +703,22 @@ sample_shrub_1: needs a foliage approach, not cleaned up: 54.7% of its surface b
 cleanup_generated.py: 1 of 2 cleaned up; 1 need a foliage approach (sample_shrub_1)
 ```
 
+The crate's LODs come from a coarser shell, on LOD0's texture:
+
+```
+tools/blender/run.sh tools/blender/sample_dense_glb.py --shape crate --out /tmp/raw/models/sample_crate_1.glb
+tools/blender/run.sh tools/blender/cleanup_generated.py --batch tests/fixtures/asset_batches/cleanup_sample.json --in /tmp/raw/models --out /tmp/clean --only sample_crate_1
+…
+  LOD0: 800 triangles (ceiling 4000; from the 256-voxel shell), 0.43% of its size off the shell (within its tolerance of 0.5%)
+  LOD0: 800, LOD1: 422 (from the 192-voxel shell), LOD2: 198 (from the 192-voxel shell) triangles
+```
+
 ## Checking the cleanup
 
 Look at every cleaned model before approving it.
 `tools/render_cleanup_review.gd` renders each `.glb`'s LOD0 in the painterly
-prop shader, with its albedo, normal map and condition mask, under the
+prop shader (or the LODs `--lod N` names, one row each: `--lod 0 --lod 1
+--lod 2` to check that the LODs keep the shape and the texture), with its albedo, normal map and condition mask, under the
 game's environment:
 from the front (it must face you, upright) and from the framing's
 three-quarter view. It needs a renderer, so run it under `xvfb-run` on a

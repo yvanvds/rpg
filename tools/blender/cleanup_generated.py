@@ -38,7 +38,10 @@ $RPG_ASSET_DATA, else asset_runs/ in the repo), it runs one Blender process
    model's metallic). The material is matte (roughness 1, metallic 0), for
    the painterly prop shader (scenes/world/painterly_prop.gdshader);
 6. simplifies LOD0 further to the kind's lod_ratios of its triangles,
-   sharing its texture, each within a looser tolerance (see LOD_SLACK);
+   sharing its texture, each within a looser tolerance (see LOD_SLACK).
+   When the tiny tunnels of LOD0 stop that short, a LOD comes from a
+   coarser shell instead, with LOD0's UVs carried over onto it, so it
+   still shares LOD0's texture and condition mask (LOD_SHELL_VOXELS);
 7. writes <out>/<id>_<n>.glb (by default assets/generated/<batch>/), with
    the meshes <id>_<n>_LOD0, _LOD1, … and the albedo and normal map in it,
    and the condition mask beside it as <id>_<n>_condition.png: glTF has no
@@ -146,11 +149,18 @@ SEARCH_PRECISION = 1.08
 # but never past their tolerance, as they are seen from farther away:
 # LOD_TOLERANCE x LOD0's (or its error, when that is more) over their ratio
 # (LOD1 at 1/2, 4 x LOD0's). Close to the triangles where a model's tiny
-# tunnels stop a collapse, it breaks the mesh up instead, far past that
-# tolerance; the LOD then stays short of its ratio, and the report says so
-# when it is over LOD_SLACK x its target.
+# tunnels (gaps between planks, slits round staves) stop a collapse, it
+# breaks the mesh up instead, far past that tolerance, so the collapse stops
+# short of the ratio. When it stops over LOD_SLACK x its target, the LOD is
+# made from a coarser shell instead (LOD_SHELL_VOXELS, finest first, only
+# those coarser than LOD0's), whose tunnels have closed, if one gets closer
+# to the target within the same tolerance; LOD0's UVs are carried over onto
+# it (see carry_uvs()), so it still shares LOD0's texture and condition
+# mask. When none does (thin cloth perforates in a coarse shell), the LOD
+# stays short of its ratio, and the report says so.
 LOD_TOLERANCE = 2.0
 LOD_SLACK = 1.1
+LOD_SHELL_VOXELS = (192, 160, 128, 96, 64)
 
 # Baking.
 # The normal map is baked from the shell simplified to this many triangles,
@@ -831,19 +841,19 @@ def lod_targets(s, lod0_triangles):
     return [max(MIN_TRIANGLES, round(lod0_triangles * ratio)) for ratio in s["lod_ratios"][1:]]
 
 
-def simplified_lod(bpy, lod0, previous, target, surface, tolerance, name):
-    """[lod0] simplified to [target] triangles, or to the fewest above it
-    (up to [previous], the LOD before) that stay within [tolerance] (metres)
-    of [surface]; see LOD_SLACK."""
-    best = decimated(bpy, lod0, target, name)
-    if surface.error(bpy, best) <= tolerance:
+def simplified_lod(bpy, source, ceiling, target, surface, tolerance, name):
+    """[source] simplified to [target] triangles, or to the fewest above it
+    (and under [ceiling]) that stay within [tolerance] (metres) of
+    [surface]; None when none under [ceiling] does."""
+    best = decimated(bpy, source, target, name)
+    if triangles(best) < ceiling and surface.error(bpy, best) <= tolerance:
         return best
     bpy.data.objects.remove(best, do_unlink=True)
     best = None
-    low, high = target, triangles(previous)
+    low, high = target, ceiling
     while high > low * SEARCH_PRECISION:
         attempt = int(math.sqrt(low * high))
-        obj = decimated(bpy, lod0, attempt, name)
+        obj = decimated(bpy, source, attempt, name)
         if triangles(obj) < high and surface.error(bpy, obj) <= tolerance:
             if best is not None:
                 bpy.data.objects.remove(best, do_unlink=True)
@@ -851,10 +861,122 @@ def simplified_lod(bpy, lod0, previous, target, surface, tolerance, name):
         else:
             bpy.data.objects.remove(obj, do_unlink=True)
             low = attempt
-    if best is None:
-        best = copy_object(bpy, previous, name)
-    best.name = best.data.name = name
     return best
+
+
+def make_lod(bpy, raw, lod0, voxels0, previous, previous_voxels, target, surface, tolerance, bases, name):
+    """The LOD [name]: [lod0] simplified to [target] triangles, within
+    [tolerance] of [surface] (see simplified_lod()). When that stops short
+    (over LOD_SLACK x [target]), it is made from the coarser shells of
+    LOD_SHELL_VOXELS (those coarser than [voxels0], LOD0's) instead, when
+    one gets closer to [target], with LOD0's UVs carried over (see
+    carry_uvs()); when nothing gets under [previous], the LOD before (from
+    the shell of [previous_voxels]), it is a copy of that. Returns (the
+    LOD, the voxels of the shell it came from, or None when it came from
+    LOD0). [bases] keeps the coarser shells, simplified, for the next LOD;
+    the caller deletes them."""
+    best = simplified_lod(bpy, lod0, triangles(previous), target, surface, tolerance, name)
+    voxels = None
+    for shell_voxels in [v for v in LOD_SHELL_VOXELS if v < voxels0]:
+        if best is not None and triangles(best) <= LOD_SLACK * target:
+            break
+        if shell_voxels not in bases:
+            shell = remeshed(bpy, raw, shell_voxels, f"{raw.name}_shell{shell_voxels}")
+            drop_fragments(shell)
+            triangulate(shell)
+            bases[shell_voxels] = decimated(bpy, shell, max(SEARCH_BASE, 4 * triangles(lod0)),
+                                            f"{raw.name}_base{shell_voxels}")
+            bpy.data.objects.remove(shell, do_unlink=True)
+        ceiling = triangles(best) if best is not None else triangles(previous)
+        lod = simplified_lod(bpy, bases[shell_voxels], ceiling, target, surface, tolerance, name)
+        if lod is not None:
+            if best is not None:
+                bpy.data.objects.remove(best, do_unlink=True)
+            best, voxels = lod, shell_voxels
+    if best is None:
+        best, voxels = copy_object(bpy, previous, name), previous_voxels
+    elif voxels is not None:
+        carry_uvs(lod0, best, tolerance)
+        set_materials(best, list(lod0.data.materials))
+    best.name = best.data.name = name
+    return best, voxels
+
+
+def uv_islands(mesh):
+    """The UV island of each face of the bmesh [mesh] (faces that share an
+    edge and its UVs are on one island), as a list of island numbers."""
+    uv = mesh.loops.layers.uv.active
+    parent = list(range(len(mesh.faces)))
+
+    def root(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    def uv_at(face, vert):
+        return next(loop[uv].uv for loop in face.loops if loop.vert is vert)
+
+    for edge in mesh.edges:
+        if len(edge.link_faces) != 2:
+            continue
+        a, b = edge.link_faces
+        if all((uv_at(a, v) - uv_at(b, v)).length < 1e-6 for v in edge.verts):
+            parent[root(a.index)] = root(b.index)
+    return [root(i) for i in range(len(mesh.faces))]
+
+
+def carry_uvs(lod0, lod, reach):
+    """Gives [lod] (made from another shell than [lod0]) LOD0's UVs, so it
+    shares its texture and condition mask: each face of [lod] is put on the
+    UV island of the face of LOD0 nearest its centre (facing the same way,
+    within [reach] metres, else the nearest), and each of its corners takes
+    the UV of the nearest point on that island. A face that spans islands
+    on LOD0 is squeezed onto one, which shows only from as far as a LOD is
+    seen; the bake's margin covers the islands' edges."""
+    import bmesh
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+    from mathutils.geometry import barycentric_transform
+
+    source = bmesh.new()
+    source.from_mesh(lod0.data)
+    source.faces.ensure_lookup_table()
+    source.verts.ensure_lookup_table()
+    uv = source.loops.layers.uv.active
+    island = uv_islands(source)
+    co = [v.co.copy() for v in source.verts]
+    faces = [[v.index for v in f.verts] for f in source.faces]
+    uvs = [[Vector((loop[uv].uv.x, loop[uv].uv.y, 0.0)) for loop in f.loops] for f in source.faces]
+    whole = BVHTree.FromPolygons(co, faces)
+    members = {}
+    for i, number in enumerate(island):
+        members.setdefault(number, []).append(i)
+    trees = {number: (BVHTree.FromPolygons(co, [faces[i] for i in found]), found)
+             for number, found in members.items()}
+    source.free()
+
+    def uv_on(number, point):
+        tree, found = trees[number]
+        hit, _normal, index, _distance = tree.find_nearest(point)
+        face = found[index]
+        a, b, c = (co[i] for i in faces[face])
+        return barycentric_transform(hit, a, b, c, *uvs[face])
+
+    mesh = bmesh.new()
+    mesh.from_mesh(lod.data)
+    for layer in list(mesh.loops.layers.uv):
+        mesh.loops.layers.uv.remove(layer)
+    target = mesh.loops.layers.uv.new("UVMap")
+    for face in mesh.faces:
+        centre, normal = face.calc_center_median(), face.normal
+        near = [hit for hit in whole.find_nearest_range(centre, reach) if hit[1].dot(normal) > 0]
+        index = min(near, key=lambda hit: hit[3])[2] if near else whole.find_nearest(centre)[2]
+        for loop in face.loops:
+            found = uv_on(island[index], loop.vert.co)
+            loop[target].uv = (found.x, found.y)
+    mesh.to_mesh(lod.data)
+    mesh.free()
 
 
 def simplify(bpy, raw, fine, surface, s, name):
@@ -1151,22 +1273,27 @@ def clean(bpy, job):
             save_image(image, os.path.join(scratch, image.name + ".png"))
             image.pack()
         finish_material(baker.material, albedo, normal)
-        for obj in (raw, shell, broad, edges_source):
+        for obj in (shell, broad, edges_source):
             bpy.data.objects.remove(obj, do_unlink=True)
-        lods = [lod0]
+        lods, shells, bases = [lod0], [None], {}
         for i, (target, ratio) in enumerate(zip(lod_targets(s, triangles(lod0)), s["lod_ratios"][1:]), 1):
-            lod = simplified_lod(bpy, lod0, lods[-1], target, surface, LOD_TOLERANCE * max(error, tolerance) / ratio,
-                                 f"{name}_LOD{i}")
+            lod, lod_voxels = make_lod(bpy, raw, lod0, voxels, lods[-1], shells[-1], target, surface,
+                                       LOD_TOLERANCE * max(error, tolerance) / ratio, bases, f"{name}_LOD{i}")
             shade(lod)
             lods.append(lod)
+            shells.append(lod_voxels)
+        for obj in [raw] + list(bases.values()):
+            bpy.data.objects.remove(obj, do_unlink=True)
         select_only(bpy, lods, lods[0])
         bpy.ops.export_scene.gltf(filepath=job["glb"], export_format="GLB", use_selection=True,
                                   export_yup=True, export_apply=True, export_materials="EXPORT",
                                   export_tangents=True, export_image_format="AUTO")
     targets = [None] + lod_targets(s, triangles(lod0))
-    lines.append("  " + ", ".join(f"LOD{i}: {triangles(lod)}" + (
-        f" (its tolerance stops it short of {target})" if target and triangles(lod) > LOD_SLACK * target else "")
-        for i, (lod, target) in enumerate(zip(lods, targets))) + " triangles")
+    lines.append("  " + ", ".join(f"LOD{i}: {triangles(lod)}" + "".join(
+        f" ({note})" for note in (f"from the {lod_voxels}-voxel shell" if lod_voxels else None,
+                                  f"its tolerance stops it short of {target}"
+                                  if target and triangles(lod) > LOD_SLACK * target else None) if note)
+        for i, (lod, target, lod_voxels) in enumerate(zip(lods, targets, shells))) + " triangles")
     lines.append(f"  {s['texture_size']} px albedo and normal map in the .glb; condition mask "
                  f"{os.path.basename(job['condition'])}")
     return {"status": "ok", "lines": lines, "lods": [triangles(lod) for lod in lods],

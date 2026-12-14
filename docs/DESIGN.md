@@ -1962,8 +1962,11 @@ a fixed number:
   first test set the longsword is 156 triangles and the iron-bound chest
   840, where the old fixed budget gave every prop 4,000.
 - LOD1 and LOD2 are a half and a quarter of LOD0, sharing its texture,
-  but never past a looser tolerance (4× and 8× LOD0's), so a model whose
-  tiny tunnels stop the simplification keeps whole LODs (#93).
+  but never past a looser tolerance (4× and 8× LOD0's), so they never break
+  up. When a model's tiny tunnels (gaps between planks) stop LOD0's
+  simplification short of that, the LOD is made from a coarser remesh
+  whose tunnels have closed, with LOD0's UVs carried over onto it: every
+  LOD still shares LOD0's one texture and condition mask (#93).
 - The textures are an albedo and a **normal map of broad forms only**,
   baked from the scan simplified to 30,000 triangles, so the banded light
   of the [prop shader](#art-direction) doesn't zigzag; and a **condition

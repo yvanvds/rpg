@@ -1,7 +1,7 @@
 """Writes a dense, textured stand-in for a raw image-to-3D model, to try
 tools/blender/cleanup_generated.py without a GPU run (docs/ASSET_PIPELINE.md).
 
-    tools/blender/run.sh tools/blender/sample_dense_glb.py --out FILE.glb [--shape bust|chest|shrub] [--yaw DEG] [--pitch DEG] [--levels N]
+    tools/blender/run.sh tools/blender/sample_dense_glb.py --out FILE.glb [--shape bust|chest|crate|shrub] [--yaw DEG] [--pitch DEG] [--levels N]
 
 Its shapes, each about 1 unit across and centred in the unit cube, as
 Pixal3D writes them:
@@ -15,6 +15,12 @@ Pixal3D writes them:
   non-manifold edge; its bottom has holes; a box is hidden inside it; and a
   small fragment floats above it. The brass is metallic. About 67,000 x
   4^(levels - 4) triangles (default levels 4).
+- crate: a slatted crate, 0.8 m across, with brass corner posts, whose
+  slats have narrow gaps between them: through its walls and lid, under
+  the battens, so its shell has many tiny tunnels (69 at 256 voxels, none
+  at 192), which stop a collapse as the planks of a real raw model's
+  table, crate or barrel do. About 120,000 x 4^(levels - 4) triangles
+  (default levels 4).
 - shrub: a trunk under a round crown with 600 small, separate leaves around
   it, which stay fragments when remeshed: what cleanup must report as
   needing a foliage approach.
@@ -38,14 +44,21 @@ import bpy
 from mathutils import Matrix, Vector
 
 
+# The crate's slats a side, and the gap between them (m): 2.5 voxels of
+# cleanup_generated.py's 256-voxel shell, so its slits stay open there and
+# close in a coarser one.
+CRATE_SLATS = 6
+CRATE_GAP = 0.008
+
+
 def parse_args():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     parser = argparse.ArgumentParser(prog="sample_dense_glb.py")
     parser.add_argument("--out", required=True)
-    parser.add_argument("--shape", choices=["bust", "chest", "shrub"], default="bust")
+    parser.add_argument("--shape", choices=["bust", "chest", "crate", "shrub"], default="bust")
     parser.add_argument("--yaw", type=float, default=-215.0)
     parser.add_argument("--pitch", type=float, help="default 15 for the chest, 0 otherwise")
-    parser.add_argument("--levels", type=int, help="default 6 for the bust, 4 for the chest")
+    parser.add_argument("--levels", type=int, help="default 6 for the bust, 4 for the chest and the crate")
     return parser.parse_args(argv)
 
 
@@ -201,6 +214,44 @@ def chest(levels):
     return join(wood + metal)
 
 
+def crate(levels):
+    """The crate, 0.8 m each way: CRATE_SLATS slats a side, CRATE_GAP
+    apart, nailed to a batten across the middle of each wall and the lid
+    and to brass posts at the corners, so each gap is two slits through
+    the wall."""
+    half, post, thick = 0.4, 0.06, 0.03
+    pitch = 2 * half / CRATE_SLATS
+    wood, metal = [], []
+    for corner in ((-1, -1), (-1, 1), (1, -1), (1, 1)):
+        metal.append(box(f"post{corner}", (corner[0] * (half - post / 2), corner[1] * (half - post / 2), 0),
+                         (post, post, 2 * half)))
+    for side in range(4):
+        turn = Matrix.Rotation(side * math.pi / 2, 4, "Z")
+        for i in range(CRATE_SLATS):
+            z = -half + (i + 0.5) * pitch
+            slat = box(f"slat{side}_{i}", turn @ Vector((0, -half + thick / 2, z)),
+                       (2 * half - post, thick, pitch - CRATE_GAP))
+            slat.rotation_euler.z = side * math.pi / 2
+            wood.append(slat)
+        batten = box(f"batten{side}", turn @ Vector((0, -half - thick / 2 + 0.004, 0)), (0.08, thick, 2 * half))
+        batten.rotation_euler.z = side * math.pi / 2
+        wood.append(batten)
+    for i in range(CRATE_SLATS):
+        x = -half + (i + 0.5) * pitch
+        wood.append(box(f"lid{i}", (x, 0, half - thick / 2), (pitch - CRATE_GAP, 2 * half - post, thick)))
+    wood.append(box("lid_batten", (0, 0, half + thick / 2 - 0.004), (2 * half, 0.08, thick)))
+    wood.append(box("bottom", (0, 0, -half + thick / 2), (2 * half, 2 * half, thick)))
+    for part in wood + metal:
+        subdivide(part, levels, simple=True)
+        part.data.materials.clear()
+    wood_material, brass_material = painted("wood"), brass()
+    for part in wood:
+        part.data.materials.append(wood_material)
+    for part in metal:
+        part.data.materials.append(brass_material)
+    return join(wood + metal)
+
+
 def shrub():
     rng = random.Random(7)
     parts = [cylinder("trunk", (0, 0, -0.27), 0.05, 0.36, (0, 0, 0), 16),
@@ -222,6 +273,8 @@ def main():
         obj = bust(6 if args.levels is None else args.levels)
     elif args.shape == "chest":
         obj = chest(4 if args.levels is None else args.levels)
+    elif args.shape == "crate":
+        obj = crate(4 if args.levels is None else args.levels)
     else:
         obj = shrub()
     pitch = args.pitch if args.pitch is not None else (15.0 if args.shape == "chest" else 0.0)
