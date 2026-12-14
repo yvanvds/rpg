@@ -1553,13 +1553,17 @@ cartoonish.
     stores the ambient occlusion in the vertex colour; the shader darkens the
     albedo by it (`ao_strength`), so creases read as painted in.
   - **Shader**: `scenes/characters/painterly.gdshader` (and
-    `painterly_cutout.gdshader` for the brows and lashes and
-    `painterly_eye.gdshader` for the eyes, all sharing
-    `painterly.gdshaderinc`) replaces the lighting: direct light falls off in
-    a few soft bands (`bands`, `band_softness`), wraps a little past the
-    terminator (`wrap`), tints the terminator warm as if light scattered
-    under the skin (`scatter_color`, `scatter_strength`) and adds a soft rim
-    on the lit side (`rim_*`). Ambient light, shadows and fog come from the
+    `painterly_cutout.gdshader` for the brows and lashes,
+    `painterly_eye.gdshader` for the eyes and `painterly_gear.gdshader` for
+    gear, all sharing `painterly.gdshaderinc`) replaces the lighting: direct
+    light falls off in a few soft bands (`bands`, `band_softness`), wraps a
+    little past the terminator (`wrap`), tints the terminator warm as if
+    light scattered under the skin (`scatter_color`, `scatter_strength`) and
+    adds a soft rim on the lit side (`rim_*`). The bands, wrap, rim and
+    painted highlight are the **banded light characters and props share**
+    (`scenes/shaders/painterly_light.gdshaderinc`, #85), so the two match;
+    the skin scatter, the vertex-colour occlusion and the body zones are the
+    characters' alone. Ambient light, shadows and fog come from the
     [shared environment](#palette-and-lighting) as for everything else, so
     it follows the day and night cycle.
   - **Materials**: one `ShaderMaterial` per surface in
@@ -1573,6 +1577,29 @@ cartoonish.
   `tests/test_base_body_village.gd` under `xvfb-run`:
 
   ![Base body look test](images/base_body_look_test.jpg)
+- **Painterly prop material** (#85): `scenes/world/painterly_prop.gdshader`
+  is for the AI asset pipeline's props (a low-poly mesh with an albedo and a
+  normal map baked from the dense raw model): `albedo_texture` times `tint`,
+  a `normal_texture` (tangent space, flat when unset) at `normal_strength`,
+  and the shared banded light, without the characters' skin scatter (a warm
+  glow at the terminator would look wrong on wood or metal), vertex-colour
+  occlusion or body zones.
+  - **The normal map carries broad forms only**, subtly: plank edges,
+    bevels, a barrel's bulge. `normal_strength` defaults to 0.5. With only
+    about three light bands, fine normal detail makes the band edges
+    zigzag, which reads as noise, not as painted steps; and the generated
+    albedo already has its shading painted in, so a strong normal map would
+    shade the surface twice.
+  - The KayKit props keep their own materials; each moves to this shader
+    when it is replaced, one asset at a time.
+
+  The look test, lit from the side: the KayKit crate as it is, in the prop
+  shader, and in the prop shader with a normal map of soft bumps (the last
+  two re-unwrapped and in the crate's mean colour, since the KayKit atlas
+  UVs can't carry a normal map; `tests/test_painterly_prop.gd` under
+  `xvfb-run`):
+
+  ![Painterly prop look test](images/painterly_prop_look_test.jpg)
 - **Animation**: no Mixamo; its files may not be redistributed (see
   [`CLAUDE.md`](../CLAUDE.md#asset-licensing)). CC0 sources come first: the
   Quaternius Universal Animation Library, and the KayKit clips retargeted to
