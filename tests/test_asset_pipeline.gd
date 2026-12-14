@@ -7,11 +7,35 @@ extends GutTest
 ## what can be tested without one is: setup_instance.sh's plan (the steps a
 ## rerun skips, the conda it picks, the extensions archive, the pinned fixes
 ## from the first paid run, #87), images_to_3d.py going on past a failed
-## image (with --fake), and the RPG_ASSET_DATA setting.
+## image (with --fake), and the RPG_ASSET_DATA setting. The style block and
+## framings tested on the first GPU session (#90) are pinned word for word.
 
 const HAIR_01 := "res://asset_batches/hair_01.json"
 const BROKEN := "res://tests/fixtures/asset_batches/broken_batch.json"
 const TWO_IMAGES := "res://tests/fixtures/asset_batches/two_images.json"
+const FRAMING_CHECK := "res://tests/fixtures/asset_batches/framing_check.json"
+const STYLES := "res://tools/asset_pipeline/styles.json"
+const KINDS := "res://tools/asset_pipeline/kinds.json"
+const BATCH_PY := "res://tools/asset_pipeline/batch.py"
+
+## The texts tested on 2026-12-14 (#90), as the issue gives them.
+const V5 := ("A 3D game asset for a high-fantasy world with a light touch of early industrial invention, "
+	+ "painted by hand in a stylised realist look: believable, only lightly stylised proportions with a clear, "
+	+ "readable silhouette; the object is made only of the materials its description names, and natural things "
+	+ "stay entirely natural; crafted objects show rich, hand-crafted detail in whatever they are made of and "
+	+ "honest signs of use, but are never rusty, filthy or decayed; surfaces painted with soft, visible brush "
+	+ "strokes, painted-in highlights and shading and gentle colour variation; a rich, warm, natural palette with "
+	+ "strong but not garish colour; matte finish, no photographic texture, no fine noise.")
+const LIGHTING := ("Even, flat, shadowless studio lighting on a plain light grey background, with nothing else "
+	+ "in the image, no ground shadow, no text and no watermark. Shot with a long lens, so there is very little "
+	+ "perspective distortion.")
+const GHOST_TEMPLATE := ("Exactly one %s, displayed as if worn by an invisible man: the garment keeps the full, "
+	+ "rounded shape of a broad-shouldered male torso, but no body, mannequin, stand or hanger is visible. Seen "
+	+ "in a three-quarter view from slightly in front, centred, the whole garment fully in the frame.")
+const WEAPON_TEMPLATE := ("Exactly one %s, lying flat and shown whole in a straight side view, its length "
+	+ "running horizontally across the image, centred, with no ground, grass or base under it.")
+const PROP_TEMPLATE := ("Exactly one %s, shown whole and centred, seen in a three-quarter view from slightly "
+	+ "above, with no ground, grass or base under it.")
 const SCRIPTS: Array[String] = [
 	"res://tools/asset_pipeline/generate_images.py",
 	"res://tools/asset_pipeline/contact_sheet.py",
@@ -34,6 +58,7 @@ const BROKEN_MESSAGES: Array[String] = [
 	"unknown style block \"oil_painting\"",
 	"framing preset \"hair_on_mannequin_3q\" is not for weapon",
 	"\"triangles\" 4 must be a whole number from 12 to 100000",
+	"framing preset \"prop_3q\" is not for gear",
 	"the batch is not valid; nothing was done",
 ]
 
@@ -292,3 +317,80 @@ func test_rpg_asset_data_sets_where_the_raw_outputs_go() -> void:
 		assert_true("".join(fallback).contains(ProjectSettings.globalize_path("res://asset_runs/two_images")),
 			"%s defaults to asset_runs/ in the repo" % script)
 	assert_false(DirAccess.dir_exists_absolute(data), "a dry run writes nothing")
+
+
+func test_generate_images_dry_run_prints_the_full_v5_prompts() -> void:
+	var result: Variant = _python(SCRIPTS[0], _batch_args(FRAMING_CHECK))
+	if result == null:
+		pending("python3 is not available")
+		return
+	assert_eq(result[0], 0, result[1])
+	var text: String = result[1]
+	var expected := {
+		"linen_tunic": GHOST_TEMPLATE % "plain, loose linen tunic with short sleeves and a laced collar",
+		"short_sword": WEAPON_TEMPLATE % "short steel sword with a leather-wrapped grip and a brass crossguard",
+		"oak_stool": PROP_TEMPLATE % "three-legged oak stool",
+	}
+	for id: String in expected:
+		var prompt: String = "  prompt: %s %s %s\n" % [expected[id], LIGHTING, V5]
+		assert_string_contains(text, "\n%s (" % id)
+		assert_string_contains(text, prompt)
+	assert_false(text.contains("warning"), "the shipped style blocks name nothing concrete: " + text)
+
+
+func test_styles_json_has_v5_and_the_ghost_framing_for_gear() -> void:
+	var styles: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(STYLES))
+	assert_eq(styles["style_blocks"]["painterly_v5"]["text"], V5)
+	assert_true(styles["style_blocks"].has("painterly_v1"), "v1 is kept for old batches")
+	var framings: Dictionary = styles["framing_presets"]
+	assert_eq(framings["gear_ghost_3q"]["kinds"], ["gear"])
+	assert_false(framings["prop_3q"]["kinds"].has("gear"), "clothing is no longer framed as a prop")
+	for name: String in framings:
+		if name != "gear_ghost_3q":
+			assert_false(framings[name]["kinds"].has("gear"), "only gear_ghost_3q is for gear, not %s" % name)
+	for style: String in styles["style_blocks"]:
+		assert_false(style.contains("weathered"), "condition is per instance in the material (#89), not a style")
+	assert_true(String(styles["_comment"]).contains("never names a concrete thing"),
+		"the rule learned in #90 is written down where style blocks are")
+
+
+func test_hair_01_uses_painterly_v5() -> void:
+	var batch: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(HAIR_01))
+	for asset: Dictionary in batch["assets"]:
+		assert_eq(asset["style"], "painterly_v5", asset["id"])
+
+
+## Runs batch.Config on [styles] (a styles.json's text) and the real
+## kinds.json; returns [exit code, output], the warnings one per line.
+func _config_warnings(styles: String) -> Variant:
+	var path := _scratch("styles.json")
+	_write(path, styles)
+	var code := ("import sys; sys.path.insert(0, sys.argv[1]); import batch; "
+		+ "print('\\n'.join(batch.Config(sys.argv[2], sys.argv[3]).warnings))")
+	var output := []
+	var exit := OS.execute("python3", PackedStringArray(["-I", "-c", code,
+		ProjectSettings.globalize_path(BATCH_PY).get_base_dir(), path, ProjectSettings.globalize_path(KINDS)]),
+		output, true)
+	if exit == -1 or exit == 127:
+		return null
+	return [exit, "".join(output)]
+
+
+func test_a_style_block_that_names_concrete_things_is_warned_about() -> void:
+	var styles: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(STYLES))
+	var real: Variant = _config_warnings(JSON.stringify(styles))
+	if real == null:
+		pending("python3 is not available")
+		return
+	assert_eq(real[0], 0, real[1])
+	assert_eq(String(real[1]).strip_edges(), "", "no shipped style block names a concrete thing")
+	# The two mistakes the 2026-12-14 tests made (#90).
+	styles["style_blocks"]["v2_like"] = {"text": "Hand-painted crafted details in wrought iron and brass."}
+	styles["style_blocks"]["v4_like"] = {"text": "Natural things such as trees, plants and rocks stay natural."}
+	var result: Variant = _config_warnings(JSON.stringify(styles))
+	assert_eq(result[0], 0, "a concrete term is a warning, not an error: %s" % result[1])
+	var text: String = result[1]
+	for term in ["iron", "brass"]:
+		assert_string_contains(text, "style block \"v2_like\" names \"%s\"" % term)
+	for term in ["trees", "plants", "rocks"]:
+		assert_string_contains(text, "style block \"v4_like\" names \"%s\"" % term)

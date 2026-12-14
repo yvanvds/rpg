@@ -1511,8 +1511,37 @@ cartoonish.
   runs:
   1. Claude writes prompt batches (`asset_batches/<batch>.json`): one fixed
      style block, neutral flat lighting, a plain background and fixed
-     framing (characters in an A-pose, weapons lying flat in side view),
-     from `tools/asset_pipeline/styles.json`.
+     framing (characters in an A-pose, weapons lying flat in side view,
+     clothing worn by an invisible man), from
+     `tools/asset_pipeline/styles.json`. What the first GPU session taught
+     (2026-12-14, #90; details in
+     [`ASSET_PIPELINE.md`](ASSET_PIPELINE.md#style-blocks)):
+     - **The style block is `painterly_v5`**, the best of five versions
+       tried on 36 assets: believable, lightly stylised proportions, soft
+       visible brush strokes, a rich warm palette, a high-fantasy world
+       with a light touch of early industrial invention. `painterly_v1`
+       read as a mobile-game cartoon and is kept only for old batches.
+     - **A style block never names a concrete thing**, not even as an
+       example or exception: the model puts it into every asset (named
+       iron and brass ended up on a boulder and a tree). Materials and
+       accents go in each asset's prompt; the scripts warn when a style
+       block names one from a short list.
+     - **Condition is not a style**: a weathered style block barely
+       changed the images, so condition is per instance in the material
+       (#89, below), and there are no weathered style blocks.
+     - **The single-object framings ask for "exactly one"** object, as
+       "a single" sometimes gave two, and for "no ground, grass or base
+       under it" (untested yet; v5 still put grass tufts under mushrooms
+       and a pine).
+     - **Clothing (kind `gear`) is framed as worn by an invisible man**
+       (`gear_ghost_3q`): a broad-shouldered male torso's shape, with no
+       body, mannequin or stand visible. As a prop or on a dress form it
+       failed (the model draws dress forms as female, and the form swallows
+       or tints the garment); a dark male mannequin grew arms and hid steel
+       armour. Partial armour must say what it leaves out, or it grows
+       into a full suit.
+     - **Hair and beards keep their mannequin-bust framing**: busts and
+       beards looked good.
   2. Text-to-image (Z-Image Turbo) runs on a rented GPU (vast.ai), in one
      batched session.
   3. The owner deletes the bad images, from a contact sheet.

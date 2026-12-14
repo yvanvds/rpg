@@ -1,14 +1,18 @@
 {
-	"_comment": "Style blocks and framing presets for the AI asset pipeline (docs/ASSET_PIPELINE.md). A batch entry names one of each; generate_images.py builds its prompt as the framing's template with the entry's prompt as {subject}, then the style block. Style blocks describe the look in our own words and never name a game, studio or artist: batch.py rejects any prompt that contains a forbidden term. view_yaw_deg is how far the framing turns the subject from facing the camera, and view_pitch_deg how far the camera looks down on it, which cleanup_generated.py undoes (the pitch only for a model with no flat base to stand it on); fov_deg is the camera field of view images_to_3d.py tells Pixal3D, so it never has to estimate one.",
+	"_comment": "Style blocks and framing presets for the AI asset pipeline (docs/ASSET_PIPELINE.md). A batch entry names one of each; generate_images.py builds its prompt as the framing's template with the entry's prompt as {subject}, then the style block. Style blocks describe the look in our own words and never name a game, studio or artist: batch.py rejects any prompt that contains a forbidden term. A style block also never names a concrete thing (a material, a plant, a part), not even as an example or an exception: the model puts whatever it names into every asset (a style naming wrought iron and brass gave a boulder iron bands and a tree brass fittings; one naming trees, plants and rocks as natural things put plants in goggle lenses). Materials, condition and accents go in each asset's own prompt; batch.py warns when a style block names one of concrete_terms. Condition is not a style either: wear is per instance, in the material (#89), so there are no weathered style blocks. painterly_v5 is the default, the best of five versions tested on 2026-12-14 (#90); painterly_v1 read as a mobile-game cartoon and is kept only for old batches. view_yaw_deg is how far the framing turns the subject from facing the camera, and view_pitch_deg how far the camera looks down on it, which cleanup_generated.py undoes (the pitch only for a model with no flat base to stand it on); fov_deg is the camera field of view images_to_3d.py tells Pixal3D, so it never has to estimate one.",
 	"style_blocks": {
 		"painterly_v1": {
 			"text": "Stylised hand-painted look for a 3D game asset: simplified chunky forms with a clear, readable silhouette and slightly exaggerated proportions, surfaces painted with broad visible brush strokes, soft colour gradients and painted-in highlights and shading, a warm, slightly saturated palette, matte finish, no photographic texture, no fine noise or pores."
+		},
+		"painterly_v5": {
+			"text": "A 3D game asset for a high-fantasy world with a light touch of early industrial invention, painted by hand in a stylised realist look: believable, only lightly stylised proportions with a clear, readable silhouette; the object is made only of the materials its description names, and natural things stay entirely natural; crafted objects show rich, hand-crafted detail in whatever they are made of and honest signs of use, but are never rusty, filthy or decayed; surfaces painted with soft, visible brush strokes, painted-in highlights and shading and gentle colour variation; a rich, warm, natural palette with strong but not garish colour; matte finish, no photographic texture, no fine noise."
 		}
 	},
 	"framing_presets": {
 		"prop_3q": {
-			"kinds": ["prop", "gear", "creature"],
-			"template": "A single {subject}, shown whole and centred, seen in a three-quarter view from slightly above.",
+			"kinds": ["prop", "creature"],
+			"template": "Exactly one {subject}, shown whole and centred, seen in a three-quarter view from slightly above, with no ground, grass or base under it.",
+			"note": "\"with no ground, grass or base under it\" is untested (#90): in the 2026-12-14 tests, without it, mushrooms and a pine still had grass tufts at their base. Check it in the next GPU session.",
 			"lighting": "Even, flat, shadowless studio lighting on a plain light grey background, with nothing else in the image, no ground shadow, no text and no watermark. Shot with a long lens, so there is very little perspective distortion.",
 			"width": 1024,
 			"height": 1024,
@@ -18,11 +22,23 @@
 		},
 		"weapon_side": {
 			"kinds": ["weapon"],
-			"template": "A single {subject}, lying flat and shown whole in a straight side view, its length running horizontally across the image, centred.",
+			"template": "Exactly one {subject}, lying flat and shown whole in a straight side view, its length running horizontally across the image, centred, with no ground, grass or base under it.",
+			"note": "\"with no ground, grass or base under it\" is untested (#90); check it in the next GPU session.",
 			"lighting": "Even, flat, shadowless studio lighting on a plain light grey background, with nothing else in the image, no ground shadow, no text and no watermark. Shot with a long lens, so there is very little perspective distortion.",
 			"width": 1024,
 			"height": 1024,
 			"view_yaw_deg": 0,
+			"view_pitch_deg": 0,
+			"fov_deg": 20
+		},
+		"gear_ghost_3q": {
+			"kinds": ["gear"],
+			"template": "Exactly one {subject}, displayed as if worn by an invisible man: the garment keeps the full, rounded shape of a broad-shouldered male torso, but no body, mannequin, stand or hanger is visible. Seen in a three-quarter view from slightly in front, centred, the whole garment fully in the frame.",
+			"note": "Clothing on prop_3q or on a dress form failed (2026-12-14, #90): the model draws dress forms as female (a breastplate came out bra-shaped, a tunic a dress), a light form swallows linen and a blue-grey one tints the garment; a dark male mannequin grew arms and hid steel armour. With an invisible body, the coat, tunic and vest came out clean. Partial armour must say so in its prompt (a breastplate only, no arm or shoulder armour), or it grows into a full suit.",
+			"lighting": "Even, flat, shadowless studio lighting on a plain light grey background, with nothing else in the image, no ground shadow, no text and no watermark. Shot with a long lens, so there is very little perspective distortion.",
+			"width": 1024,
+			"height": 1024,
+			"view_yaw_deg": 35,
 			"view_pitch_deg": 0,
 			"fov_deg": 20
 		},
@@ -47,6 +63,58 @@
 			"fov_deg": 20
 		}
 	},
+	"concrete_terms": [
+		"iron",
+		"brass",
+		"bronze",
+		"copper",
+		"steel",
+		"gold",
+		"silver",
+		"wood",
+		"wooden",
+		"oak",
+		"leather",
+		"cloth",
+		"linen",
+		"wool",
+		"fur",
+		"stone",
+		"rock",
+		"rocks",
+		"glass",
+		"bone",
+		"gem",
+		"gems",
+		"tree",
+		"trees",
+		"plant",
+		"plants",
+		"leaf",
+		"leaves",
+		"flower",
+		"flowers",
+		"grass",
+		"moss",
+		"vine",
+		"vines",
+		"mushroom",
+		"gear",
+		"gears",
+		"cog",
+		"cogs",
+		"rivet",
+		"rivets",
+		"pipe",
+		"pipes",
+		"valve",
+		"rope",
+		"chain",
+		"band",
+		"bands",
+		"ring",
+		"rings"
+	],
 	"forbidden_terms": [
 		"in the style of",
 		"style of",

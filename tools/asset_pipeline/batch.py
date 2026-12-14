@@ -11,7 +11,7 @@ A batch is asset_batches/<batch>.json:
                 "id": "crop_side_part",  # [a-z][a-z0-9_]*, unique in the batch
                 "kind": "hair",          # a kind in kinds.json
                 "prompt": "…",           # the subject, in plain words
-                "style": "painterly_v1", # a style block in styles.json
+                "style": "painterly_v5", # a style block in styles.json
                 "framing": "hair_on_mannequin_3q",  # a framing preset there
                 "variants": 4,           # images to make, 1 to 16
                 "seed": 1000,            # variant n (from 1) uses seed + n - 1
@@ -97,11 +97,18 @@ class Config:
         self.style_blocks = styles.get("style_blocks", {})
         self.framings = styles.get("framing_presets", {})
         self.forbidden = [term.lower() for term in styles.get("forbidden_terms", [])]
+        self.concrete = [term.lower() for term in styles.get("concrete_terms", [])]
         self.kinds = kinds.get("kinds", {})
         errors = []
+        # Problems that don't stop a run; load_or_exit() prints them.
+        self.warnings = []
         for name, block in self.style_blocks.items():
             for term in self.forbidden_in(block.get("text", "")):
                 errors.append(f"style block \"{name}\" names \"{term}\"")
+            for term in self.concrete_in(block.get("text", "")):
+                self.warnings.append(f"style block \"{name}\" names \"{term}\", a concrete thing: the model "
+                                     "would put it into every asset; name materials and parts in each "
+                                     "asset's prompt instead")
         for name, framing in self.framings.items():
             for key in ("template", "lighting"):
                 for term in self.forbidden_in(framing.get(key, "")):
@@ -117,11 +124,12 @@ class Config:
     def forbidden_in(self, text):
         """The forbidden terms (names of games, studios and artists, and
         "in the style of") in [text], matched whole-word, ignoring case."""
-        lowered = text.lower()
-        found = [term for term in self.forbidden
-                 if re.search(r"(?<![a-z0-9])" + re.escape(term) + r"(?![a-z0-9])", lowered)]
-        # "style of" inside "in the style of" is one mistake, not two.
-        return [term for term in found if not any(term != other and term in other for other in found)]
+        return _terms_in(text, self.forbidden)
+
+    def concrete_in(self, text):
+        """The concrete things (materials, plants, parts) from
+        concrete_terms in [text], which a style block must never name."""
+        return _terms_in(text, self.concrete)
 
     def prompt(self, asset):
         """The full text-to-image prompt for [asset]: the framing's template
@@ -131,6 +139,15 @@ class Config:
         subject = asset["prompt"].strip().rstrip(".")
         return " ".join([framing["template"].replace("{subject}", subject), framing["lighting"],
                          self.style_blocks[asset["style"]]["text"]])
+
+
+def _terms_in(text, terms):
+    """The [terms] in [text], matched whole-word, ignoring case."""
+    lowered = text.lower()
+    found = [term for term in terms
+             if re.search(r"(?<![a-z0-9])" + re.escape(term) + r"(?![a-z0-9])", lowered)]
+    # "style of" inside "in the style of" is one mistake, not two.
+    return [term for term in found if not any(term != other and term in other for other in found)]
 
 
 class Batch:
@@ -288,14 +305,18 @@ def parser(description):
 
 
 def load_or_exit(prog, path):
-    """load(), or exit with status 2 and every problem, one per line."""
+    """load(), or exit with status 2 and every problem, one per line.
+    Prints the config's warnings first."""
     try:
-        return load(path)
+        config = Config()
+        for warning in config.warnings:
+            print(f"{prog}: {STYLES_PATH}: warning: {warning}", file=sys.stderr)
+        return load(path, config)
     except BatchError as e:
         lines = [f"{prog}: {e.path}: {error}" for error in e.errors]
         lines.append(f"{prog}: the batch is not valid; nothing was done")
         print("\n".join(lines), file=sys.stderr)
-        sys.exit(2)
+    sys.exit(2)
 
 
 def ensure_dir(path):

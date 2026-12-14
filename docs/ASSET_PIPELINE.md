@@ -37,6 +37,7 @@ are in [Design: AI pipeline licences](DESIGN.md#ai-pipeline-licences).
 | `tools/render_cleanup_review.gd` | Renders the cleaned models in the painterly prop shader, to check them by eye. |
 | `$RPG_ASSET_DATA/<batch>/` | The raw outputs: `<id>_<n>.png`, `manifest.json`, `contact_sheet.html`, `models_raw/<id>_<n>.glb` (Pixal3D's output, 40–50 MB each; stays on the instance) and `models/<id>_<n>.glb` (the same, Draco-compressed to about 8 MB; fetched home). **Never committed.** See [The data directory](#the-data-directory). |
 | `tests/fixtures/asset_batches/two_images.json` | The smallest real batch (one prop, two variants): the tests' fixture, and the quick check of a new instance. |
+| `tests/fixtures/asset_batches/framing_check.json` | One asset per single-object framing (gear, weapon, prop) in `painterly_v5`: the tests pin its full prompts. |
 | `assets/generated/<batch>/` | The cleaned assets: per kept model a `.glb` (its LODs, albedo and normal map) and its condition mask, `<id>_<n>_condition.png`. Committed, as drafts in `tools/asset_manifest.json` with their provenance, with one `CREDITS.md` row per batch. |
 
 Every script takes `--dry-run`: it validates the batch and prints its plan,
@@ -52,7 +53,9 @@ tools/asset_pipeline/setup_instance.sh --dry-run
 ```
 
 `tests/test_asset_pipeline.gd` runs these in the GUT suite, on `hair_01` and
-on a broken fixture batch, which every script must reject. It also checks
+on a broken fixture batch, which every script must reject. It pins the full
+prompts `generate_images.py --dry-run` prints for `framing_check` and the
+concrete-terms warning. It also checks
 `setup_instance.sh`'s plan (the steps a rerun skips, the conda it picks, the
 extensions archive), runs `images_to_3d.py --fake` on `two_images` to see a
 failed image listed while the rest are made, and checks `RPG_ASSET_DATA`.
@@ -90,16 +93,85 @@ name.
 - Never name a game, studio or artist, and never write "in the style of":
   the scripts reject a prompt (or style block) with a term from
   `forbidden_terms` in `styles.json`. Describe the look instead.
+- **Materials, condition and accents go in the asset's own prompt**, never
+  in a style block (see [Style blocks](#style-blocks)). A prompt for
+  partial armour says what is *not* there ("a breastplate only, no arm or
+  shoulder armour"), or it grows into a full suit.
+- With the single-object framings (`prop_3q`, `weapon_side`,
+  `gear_ghost_3q`), the prompt **starts without an article**: their
+  template begins "Exactly one {subject}", so write "three-legged oak
+  stool", not "a three-legged oak stool".
 - Framings are for image-to-3D: one whole object, centred, flat
   shadowless light, a plain light grey background, a long lens. A framing
   says which kinds it is for.
+- Use the style block **`painterly_v5`**. `painterly_v1` is kept only for
+  old batches.
 - Four variants per asset is a good start: culling keeps the best one or
   two.
 
+### Style blocks
+
+The first GPU session (2026-12-14, #90) tried five versions of the style
+block on 36 varied assets (trees, furniture, objects, weapons, clothing,
+hair), with the same seeds. **`painterly_v5`** is the best of them and the
+default; `painterly_v1` (chunky forms, flat colour) read as a mobile-game
+cartoon, the look [Art direction](DESIGN.md#art-direction) moved away from.
+
+**A style block never names a concrete thing**, not even as an example or
+an exception. The model puts whatever the style names into every asset:
+
+- v2 named "wrought iron, brass": the mossy boulder got iron bands, the oak
+  tree brass fittings, a potion a brass ring.
+- v4 said "natural things such as trees, plants and rocks": plants appeared
+  in goggle lenses and grass under objects.
+
+So v5 talks only about the look ("made only of the materials its
+description names", "natural things stay entirely natural"), and each
+asset's prompt names its materials. Every script warns (on stderr; the run
+goes on) when a style block names one of the `concrete_terms` in
+`styles.json`, a short list of materials, plants and parts.
+
+**Condition is not a style either.** A weathered style block
+(`painterly_v5_weathered`) was tried and barely changed the images. Wear is
+per instance, in the material (#89; see
+[Art direction](DESIGN.md#art-direction)), so assets are made in their
+normal condition and there are no weathered style blocks.
+
+### The single-object framings
+
+- `prop_3q` (props, creatures) and `weapon_side` (weapons) begin
+  "**Exactly one** {subject}": with "A single", the model sometimes drew
+  two objects (two staffs, two axes).
+- Both end "with no ground, grass or base under it". **That phrase is
+  untested**: without it, v5's mushrooms and pine still had grass tufts at
+  their base. Check it in the next GPU session.
+
+### The gear framing
+
+Clothing and armour (kind `gear`) use **`gear_ghost_3q`**: the garment
+**worn by an invisible man**, keeping the rounded shape of a
+broad-shouldered male torso with no body, mannequin, stand or hanger in
+sight, in a three-quarter view from slightly in front. What was tried:
+
+- **On `prop_3q`, or on a dress form, clothing failed.** The model draws a
+  dress form as female whatever the prompt says, so a breastplate came out
+  bra-shaped and a tunic a dress. A linen garment disappeared into an
+  off-white form, and a blue-grey form tinted the garment.
+- **A dark male mannequin** grew arms despite "no arms", and steel armour
+  vanished into it. Rejected.
+- **The invisible body** gave the coat, tunic and vest as clean garment
+  shapes with nothing to cut away, and Pixal3D turned the coat and tunic
+  into good 3D shells. The breastplate grew into a full suit of armour with
+  arms, so partial armour must say so in its prompt. Thin ghost garments
+  (the vest, the breastplate) break up in the cleanup like foliage (see
+  [Foliage](#foliage)).
+
 ### The hair_01 framing
 
-`hair_01` (for #43) is 20 hairstyles and 10 beards, all with the framing
-`hair_on_mannequin_3q`: the hair (or beard) **on a bald, featureless
+`hair_01` (for #43) is 20 hairstyles and 10 beards, all in `painterly_v5`
+(#43 had not generated it when v5 replaced v1) and all with the framing
+`hair_on_mannequin_3q`, which the first GPU session left unchanged (its
+busts and beards looked good): the hair (or beard) **on a bald, featureless
 mannequin bust** (head, neck and shoulders, matte pale blue-grey), turned
 35° in a three-quarter view. Why:
 
