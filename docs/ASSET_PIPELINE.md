@@ -26,17 +26,18 @@ are in [Design: AI pipeline licences](DESIGN.md#ai-pipeline-licences).
 | --- | --- |
 | `asset_batches/<batch>.json` | A prompt batch. Committed. |
 | `tools/asset_pipeline/styles.json` | Style blocks (the painterly look, in our own words), framing presets (view, lighting, background, image size, and the view's turn and field of view) and the forbidden terms. |
-| `tools/asset_pipeline/kinds.json` | Per kind of asset: the triangle budget, the LOD ratios, the texture size, the default size in metres and where the origin goes. |
+| `tools/asset_pipeline/kinds.json` | Per kind of asset: LOD0's triangle ceiling and error tolerance, the LOD ratios, the texture size, the default size in metres and where the origin goes. |
 | `tools/asset_pipeline/batch.py` | The batch format and its validation, shared by every script. |
 | `tools/asset_pipeline/generate_images.py` | Text to image (Z-Image Turbo). |
 | `tools/asset_pipeline/contact_sheet.py` | The contact sheet for culling. |
 | `tools/asset_pipeline/images_to_3d.py` | Image to 3D (Pixal3D). |
 | `tools/asset_pipeline/setup_instance.sh` | Prepares a fresh GPU instance; writes `/workspace/rpg_env.sh`, which every shell there sources. |
-| `tools/blender/cleanup_generated.py` | Raw model to game asset (Blender). |
-| `tools/blender/sample_dense_glb.py` | A dense stand-in raw model, to try the cleanup without a GPU run. |
+| `tools/blender/cleanup_generated.py` | Raw model to game asset (Blender, one process per model). |
+| `tools/blender/sample_dense_glb.py` | Dense stand-in raw models (a hair bust, a messy chest, a leafy shrub), to try the cleanup without a GPU run. |
+| `tools/render_cleanup_review.gd` | Renders the cleaned models in the painterly prop shader, to check them by eye. |
 | `$RPG_ASSET_DATA/<batch>/` | The raw outputs: `<id>_<n>.png`, `manifest.json`, `contact_sheet.html`, `models_raw/<id>_<n>.glb` (Pixal3D's output, 40–50 MB each; stays on the instance) and `models/<id>_<n>.glb` (the same, Draco-compressed to about 8 MB; fetched home). **Never committed.** See [The data directory](#the-data-directory). |
 | `tests/fixtures/asset_batches/two_images.json` | The smallest real batch (one prop, two variants): the tests' fixture, and the quick check of a new instance. |
-| `assets/generated/<batch>/` | The cleaned assets, one `.glb` per kept model. Committed, as drafts in `tools/asset_manifest.json`, with one `CREDITS.md` row per batch. |
+| `assets/generated/<batch>/` | The cleaned assets: per kept model a `.glb` (its LODs, albedo and normal map) and its condition mask, `<id>_<n>_condition.png`. Committed, as drafts in `tools/asset_manifest.json` with their provenance, with one `CREDITS.md` row per batch. |
 
 Every script takes `--dry-run`: it validates the batch and prints its plan,
 without a GPU and without writing anything. Run them on a new batch before
@@ -78,7 +79,9 @@ The format is documented at the top of `tools/asset_pipeline/batch.py`. Each
 asset has an `id`, a `kind`, a `prompt`, a `style` block, a `framing`
 preset, a number of `variants` and a `seed` (variant *n* uses seed + *n* −
 1), and optionally `size_m` (the longest side of the finished model, in
-metres) and a `note`. The batch's `batch` is its file name.
+metres), `triangles` (its own LOD0 ceiling, instead of its kind's; see
+[The cleanup](#the-cleanup)) and a `note`. The batch's `batch` is its file
+name.
 
 - The **prompt** describes only the subject, in plain words. The framing
   preset wraps it in the view, lighting and background, and the style block
@@ -335,74 +338,297 @@ downloads is public and ungated, so no Hugging Face token is needed.
     Their textures are WebP (`EXT_texture_webp`), which Blender reads but
     some viewers (F3D) don't.
 
-11. **Check one model's orientation** before cleaning the batch:
+11. **Try the cleanup on one model** before cleaning the batch, and look at
+    it:
 
     ```sh
     tools/blender/run.sh tools/blender/cleanup_generated.py --batch asset_batches/hair_01.json --only hair_crop_side_part_1 --out /tmp/hair_check
+    xvfb-run -a godot --path . -s tools/render_cleanup_review.gd -- /tmp/hair_check
     ```
 
-    Open `/tmp/hair_check/hair_crop_side_part_1.glb` in Blender: in Front
-    view (numpad 1) the mannequin's face must look at you, upright. The
-    cleanup assumes Pixal3D's models face the camera that took the image
-    along −Y; that is not yet checked on a real model. If the face is turned,
-    try `--yaw-offset 70` or `-70` (or `180`) until it faces front, and fix
-    the convention in `cleanup_generated.py` (or the framing's
-    `view_yaw_deg`) in the same change that commits the batch.
+    Open `/tmp/hair_check/review/hair_crop_side_part_1_review.png`: on the
+    left the model must face you, upright; on the right it is seen like the
+    framing's image. The cleanup turns the model on its own (see
+    [Orientation](#orientation)); if a framing's models still come out
+    turned, `--yaw-offset DEG` turns them all further, and the fix belongs
+    in the framing (`view_yaw_deg`, `view_pitch_deg`) or in
+    `cleanup_generated.py`, in the same change that commits the batch.
 12. **Clean the batch up**, on your machine:
 
     ```sh
     tools/blender/run.sh tools/blender/cleanup_generated.py --batch asset_batches/hair_01.json
+    xvfb-run -a godot --path . -s tools/render_cleanup_review.gd -- assets/generated/hair_01 --out /tmp/hair_01_review
     ```
 
-    It writes `assets/generated/hair_01/<id>_<n>.glb` and lists each as a
-    draft in `tools/asset_manifest.json`. Committing them, with a
-    `CREDITS.md` row for the batch (made for this project, CC0), is the
-    issue that uses the batch (#43 for `hair_01`).
+    It writes `assets/generated/hair_01/<id>_<n>.glb` and
+    `<id>_<n>_condition.png` and lists each as a draft in
+    `tools/asset_manifest.json`, with its provenance; the kept images must
+    be in `$RPG_ASSET_DATA/hair_01/` for that (or name their directory with
+    `--images`). It goes on past a model it can't clean up, and lists the
+    failures and the models that need a foliage approach at the end (see
+    [The cleanup](#the-cleanup)). Look at every review render before
+    approving an asset. Committing them, with a `CREDITS.md` row for the
+    batch (made for this project, CC0), is the issue that uses the batch
+    (#43 for `hair_01`).
 
 ## The cleanup
 
-For every raw model, `cleanup_generated.py`:
+`cleanup_generated.py` runs **one Blender process (a worker) per raw
+model**. A worker that crashes, uses more than `--max-memory` GB (default:
+half the machine's memory, at most 16) or runs longer than `--timeout`
+minutes (default 30) is stopped. The run goes on with the next model and
+lists the failures at the end; it then exits 1. It reads raw models
+whether they are Draco-compressed or not. A model takes 15–60 s and 2–4 GB.
+`--report FILE` also writes each model's result as JSON.
 
-- welds the vertices glTF split at UV seams, joins the meshes, and turns the
-  model to face −Y (Blender's front; glTF's and Godot's +Z), undoing the
-  framing's `view_yaw_deg`;
-- scales it so its longest side is the asset's `size_m` (1 unit = 1 m), and
-  puts the origin at the base or centre of its bounding box (by kind);
-- decimates it to the kind's triangle budget (**LOD0**), unwraps it, and
-  bakes the raw model's base colour onto it at the kind's texture size.
-  Metallic and roughness are dropped: the material is matte, for the
-  painterly shaders;
-- decimates LOD0 to the kind's `lod_ratios` (**LOD1**, **LOD2**), sharing
-  its texture and UVs;
-- writes one `.glb` with the meshes `<id>_<n>_LOD0`, `_LOD1` and `_LOD2`, and
-  prints each LOD's triangle count and the model's size.
+Each worker:
 
-The budgets (LOD0 triangles; LOD1 and LOD2 are ½ and ¼, a creature's 0.4
-and 0.15):
+1. **joins and welds** the model's meshes and **turns it** to face −Y
+   (Blender's front; glTF's and Godot's +Z), upright (see
+   [Orientation](#orientation));
+2. **scales** it so its longest side is the asset's `size_m` (1 unit = 1 m)
+   and puts the origin at the base or centre of its bounding box (by kind);
+3. **remeshes** it into a clean, closed **shell** (a voxel remesh, 256
+   voxels across its longest side). That closes the raw model's holes and
+   drops its hidden insides. It then drops the floating **fragments**:
+   pieces under 1% of the main piece's area. When the fragments are 4% of
+   the area or more, the model is **foliage** (see [Foliage](#foliage));
+4. **simplifies** the shell to the fewest triangles that stay within the
+   kind's error tolerance of it (**LOD0**; see [Budgets](#budgets));
+5. **unwraps** LOD0 and **bakes** onto it (see [Textures](#textures)): the
+   albedo, a normal map and the condition mask;
+6. simplifies LOD0 further into **LOD1** and **LOD2**, sharing its texture;
+7. **writes** `<id>_<n>.glb`, with the meshes `<id>_<n>_LOD0`, `_LOD1` and
+   `_LOD2` and the albedo and normal map in it, and the condition mask
+   beside it as `<id>_<n>_condition.png`. It lists both in
+   `tools/asset_manifest.json` as drafts, with their
+   [provenance](#provenance).
 
-| Kind | LOD0 | Texture | Default size |
-| --- | --- | --- | --- |
-| hair | 12,000 (with the bust) | 1024 | 0.45 m |
-| beard | 8,000 (with the bust) | 1024 | 0.45 m |
-| prop | 4,000 | 1024 | 1.0 m |
-| weapon | 3,000 | 1024 | 1.0 m |
-| gear | 8,000 | 2048 | 0.6 m |
-| creature | 20,000 | 2048 | 1.5 m |
+### Budgets
 
-To try it without a GPU run, on a dense stand-in:
+A model gets as few triangles as keep it close to its shell, not a fixed
+number:
+
+- **LOD0** is the simplest version of the shell whose **error** is within
+  the kind's `tolerance`. The error is the 99th percentile of the distance
+  between the two surfaces, both ways (20,000 points on each), as a share
+  of the model's size (its longest side).
+- The kind's `triangles` is only a **ceiling**. A batch entry can give its
+  own (`"triangles": 800` for a crate that should stay simple, or more for
+  a showpiece). A model that isn't within its tolerance even at its
+  ceiling gets LOD0 at the ceiling, and the cleanup says how far off it is
+  ("over its tolerance").
+- **LOD1** and **LOD2** are LOD0 simplified to its `lod_ratios` (½ and ¼;
+  a creature's 0.4 and 0.15), but never past their own looser tolerance,
+  2 × LOD0's over their ratio (LOD1 4×, LOD2 8×), as they are seen from
+  farther away. A model with many tiny tunnels (planks, staves) can't
+  collapse past a point, and close to it the mesh would break up; such a
+  LOD stays short of its ratio, and the cleanup says so ("its tolerance
+  stops it short of N"; #93).
+- When the shell can't be simplified down to the ceiling at all (its tiny
+  tunnels stop the collapse), LOD0 comes from a coarser shell (128, then
+  64 voxels) whose tunnels have closed. Its error is still measured against
+  the fine shell.
+
+| Kind | LOD0 ceiling | Tolerance | Texture | Default size |
+| --- | --- | --- | --- | --- |
+| hair | 12,000 (with the bust) | 0.5% | 1024 | 0.45 m |
+| beard | 8,000 (with the bust) | 0.5% | 1024 | 0.45 m |
+| prop | 4,000 | 0.5% | 1024 | 1.0 m |
+| weapon | 3,000 | 0.5% | 1024 | 1.0 m |
+| gear | 8,000 | 0.5% | 2048 | 0.6 m |
+| creature | 20,000 | 0.5% | 2048 | 1.5 m |
+
+### Orientation
+
+Pixal3D's model faces the camera that took the image, which is at +Y in
+Blender. The framing has turned the subject `view_yaw_deg` from facing the
+camera, and the camera looks down on it by `view_pitch_deg` (in
+`styles.json`). So the cleanup:
+
+- turns a kind that stands on its base (origin `base`) **upright** first:
+  onto the flat face it rests on (the largest face of its convex hull that
+  faces down, within 40°), else back by the framing's `view_pitch_deg`;
+- turns a model with **clear walls** (a chest, a shelf, a table, a blade)
+  so that the wall that faced the camera most squarely becomes its front:
+  the turn within 45° of facing the camera that lines its walls up with
+  the axes. Image models don't always turn the subject the way the framing
+  asks: on the test set they turned the chair, the bookshelf and the
+  workbench the other way, and this still finds their fronts;
+- turns any other model (round, or with a muddle of walls: a barrel, a
+  lantern, a bow) round by 180° + `view_yaw_deg`.
+
+`--yaw-offset DEG` turns every model in the run further. The report's
+second line says how a model was turned. Check the front view of the
+review render (see [Checking the cleanup](#checking-the-cleanup)). On the
+test set every model with clear walls came out facing the front. A model
+without them comes out right only when the image turned it the way the
+framing asked: the test set's anvil (long side to the camera) and beard
+bust (turned to the viewer's right, not left) came out turned about 35° and 70°
+from the front. Fix such a model with `--only ID --yaw-offset DEG`
+(#94).
+
+### Textures
+
+All three are baked from the raw model, with Cycles on the CPU, at the
+kind's texture size:
+
+- the **albedo**: the raw model's base colour;
+- a **normal map** (tangent space) of the **broad forms** only: baked from
+  the shell simplified to 30,000 triangles and shaded smooth, so the
+  painterly shader's banded light follows the shapes, not the scan's noise;
+- the **condition mask**, for per-instance wear (#89), 1 where the feature
+  is:
+  - **R, cavities**: ambient occlusion of the shell (crevices, the gaps
+    between planks);
+  - **G, convex edges**: where a coarser (64-voxel) remesh is pointy;
+  - **B, metal**: the raw model's metallic.
+
+  It is a PNG beside the `.glb`, not in it: glTF has no slot for such a
+  mask, and its occlusion and metallic-roughness slots would read these
+  channels as other things.
+
+The material is matte (roughness 1, metallic 0) and single-sided, for the
+[painterly prop shader](../scenes/world/painterly_prop.gdshader); metallic
+and roughness only survive in the mask.
+
+![The condition mask of the iron-bound chest from the test set, on its LOD0, from the front right and the back left: the cavities (R), the convex edges (G) and the metal (B)](images/cleanup_condition_mask.jpg)
+
+### Foliage
+
+Trees, bushes and other foliage are **out of scope**. Their leaves,
+needles and twigs break up into fragments when the model is remeshed, and a
+solid low-poly mesh can't stand for them. When the fragments are 4% of the
+area or more, the cleanup reports the model as "needs a foliage approach",
+writes nothing for it, and goes on with the next. So does a model whose
+shell can't be simplified to its ceiling even at 64 voxels. Such a model
+doesn't fail the run: the summary lists it apart from the failures. How
+trees are to be made is an open question in
+[`DESIGN.md`](DESIGN.md#open-questions) (#92). Gear made as a hollow
+"ghost" garment with thin cloth (goggles, a vest) is caught the same way.
+
+### Provenance
+
+Each asset's entries in `tools/asset_manifest.json` (the `.glb` and its
+mask) carry what it takes to make it again:
+
+```json
+"res://assets/generated/props_01/chest_ironbound_1.glb": {"tool": "res://tools/blender/cleanup_generated.py", "status": "draft", "batch": "props_01", "id": "chest_ironbound", "image_sha256": "…", "variant": 1}
+```
+
+`image_sha256` is the hash of the kept source image,
+`<data>/<batch>/<id>_<n>.png` (or `--images DIR`). The images are the one
+part of the pipeline that can't be made again, so the run refuses to
+record an asset without one. A run with `--out` elsewhere touches no
+manifest, unless `--manifest` names one.
+
+### The test set
+
+The first GPU session's 35 test models (`asset_runs/test3d_01`,
+`test3d_02`; local only), cleaned up on a laptop (5 at a time). LOD0
+triangles, LOD1 and LOD2, and LOD0's error:
+
+| Model | Kind | LOD0 / LOD1 / LOD2 | Error | |
+| --- | --- | --- | --- | --- |
+| `anvil_1` | prop | 1,050 / 522 / 260 | 0.49% |  |
+| `axe_battle_1` | weapon | 200 / 98 / 48 | 0.48% |  |
+| `barrel_oak_1` | prop | 2,502 / 1,406 / 1,328 | 0.46% | LOD1/2 short (#93) |
+| `beard_full_1` | beard | 1,140 / 566 / 282 | 0.48% |  |
+| `bed_straw_1` | prop | 3,980 / 1,980 / 990 | 3.31% | over, at the ceiling |
+| `bookshelf_1` | prop | 3,980 / 3,424 / 3,424 | 1.51% | over, at the ceiling; LOD1/2 short (#93) |
+| `boots_leather_1` | prop | 3,980 / 1,980 / 990 | 11.00% | over, at the ceiling |
+| `bow_recurve_1` | weapon | 220 / 108 / 54 | 0.49% |  |
+| `breastplate_ghost_1` | gear | needs a foliage approach (5.0% fragments) | | |
+| `chair_wooden_1` | prop | 640 / 318 / 158 | 0.49% |  |
+| `chest_ironbound_1` | prop | 840 / 416 / 208 | 0.46% |  |
+| `clockwork_device_1` | prop | 3,980 / 1,980 / 990 | 1.19% | over, at the ceiling |
+| `coat_ghost_1` | gear | 7,960 / 3,959 / 1,971 | 9.42% | over, at the ceiling |
+| `crate_wooden_1` | prop | 2,868 / 1,612 / 1,372 | 0.50% | LOD1/2 short (#93) |
+| `gloves_leather_1` | prop | 2,386 / 1,186 / 592 | 0.50% |  |
+| `goggles_brass_1` | prop | needs a foliage approach (7.8% fragments) | | |
+| `hair_long_braid_1` | hair | 11,940 / 5,940 / 2,970 | 16.51% | over, at the ceiling |
+| `hat_wide_brim_1` | prop | 1,260 / 626 / 544 | 0.49% | LOD2 short (#93) |
+| `key_ornate_1` | prop | 384 / 190 / 94 | 0.49% |  |
+| `lantern_brass_1` | prop | 3,980 / 1,980 / 990 | 5.39% | over, at the ceiling |
+| `mushroom_cluster_1` | prop | 2,616 / 1,300 / 650 | 0.49% |  |
+| `pistol_flintlock_1` | weapon | 478 / 236 / 118 | 0.48% |  |
+| `potion_bottle_1` | prop | 1,446 / 718 / 360 | 0.49% |  |
+| `rock_mossy_1` | prop | 926 / 460 / 230 | 0.48% |  |
+| `staff_wizard_1` | weapon | 354 / 176 / 86 | 0.48% |  |
+| `street_lamp_1` | prop | 370 / 184 / 90 | 0.49% |  |
+| `sword_longsword_1` | weapon | 156 / 76 / 38 | 0.48% |  |
+| `table_tavern_1` | prop | 3,444 / 2,634 / 2,634 | 0.46% | LOD1/2 short (#93) |
+| `tome_arcane_1` | prop | 606 / 300 / 150 | 0.47% |  |
+| `tree_dead_1` | prop | needs a foliage approach (8.7% fragments) | | |
+| `tree_oak_1` | prop | needs a foliage approach (5.1% fragments) | | |
+| `tree_pine_1` | prop | needs a foliage approach (6.8% fragments) | | |
+| `tunic_ghost_1` | gear | 3,678 / 2,464 / 2,304 | 0.49% | LOD1/2 short (#93) |
+| `vest_ghost_1` | gear | needs a foliage approach (4.4% fragments) | | |
+| `workbench_tinker_1` | prop | 3,980 / 1,980 / 1,024 | 3.44% | over, at the ceiling |
+| `bush_berry_1` | prop | no raw model (Pixal3D ran out of memory on it) | | |
+
+Every solid prop and weapon cleans up, most of them well under their
+ceiling: the longsword in 156 triangles, the chest in 840. The trees, and
+gear whose thin cloth or straps break up, are reported as foliage. The
+models over their tolerance at the ceiling have thin parts the shell keeps
+and 4,000 triangles can't follow (the lantern's wire bail, the bed's straw,
+the workbench's tools). The lantern keeps its shape but loses its thin wire
+bail. A batch entry can give such a model a higher `triangles`. The
+hair, the ghost coat and the boots are too broken in the raw model to be
+usable (hair is #43's). Each model took 15–60 s and at most 4.1 GB.
+
+![Eight of the test set: each raw model as Pixal3D made it, seen from the camera that took the image; then the cleaned LOD0 in the painterly prop shader, from the framing's three-quarter view and from the front (tools/render_cleanup_review.gd)](images/cleanup_test_set.jpg)
+
+### Trying it without a GPU run
+
+`sample_dense_glb.py` makes dense stand-ins for raw models, turned and
+tilted like a framing's: a hair bust (`--shape bust`), a messy iron-bound
+chest (`--shape chest`: holes, a fin, a hidden inner box, a floating cube,
+a metal lock and bands) and a leafy shrub (`--shape shrub`: 600 loose
+leaves). The GUT test `tests/test_cleanup_generated.gd` cleans the chest and
+the shrub up when Blender is installed.
 
 ```sh
-tools/blender/run.sh tools/blender/sample_dense_glb.py --out /tmp/raw/hair_crop_side_part_1.glb
-tools/blender/run.sh tools/blender/cleanup_generated.py --batch asset_batches/hair_01.json --in /tmp/raw --out /tmp/clean
+tools/blender/run.sh tools/blender/sample_dense_glb.py --shape chest --out /tmp/raw/models/sample_chest_1.glb
+tools/blender/run.sh tools/blender/sample_dense_glb.py --shape shrub --out /tmp/raw/models/sample_shrub_1.glb
+tools/blender/run.sh tools/blender/cleanup_generated.py --batch tests/fixtures/asset_batches/cleanup_sample.json --in /tmp/raw/models --out /tmp/clean --all
 ```
 
-On the stand-in (483,840 triangles, turned −35° like the hair framing) it
-prints, in about 10 s:
+It prints:
 
 ```
-hair_crop_side_part_1: raw 483840 triangles -> /tmp/clean/hair_crop_side_part_1.glb
-  size 0.450 x 0.229 x 0.372 m (x, y, z; z up), origin at the base, albedo 1024 px
-  LOD0: 11940 triangles (budget 12000)
-  LOD1: 5970 triangles (budget 6000)
-  LOD2: 2984 triangles (budget 3000)
+sample_chest_1: raw 67490 triangles -> /tmp/clean/sample_chest_1.glb
+  upright on its base (19% of its hull; tilted 15.0 deg); turned 215.0 deg (the wall that faced the camera most squarely to the front; the view's would be 215)
+  size 0.900 x 0.675 x 0.750 m (x, y, z; z up), origin at the base
+  shell: 452812 triangles in 1 piece; dropped 219 fragments (0.38% of the area)
+  LOD0: 266 triangles (ceiling 4000; from the 256-voxel shell), 0.42% of its size off the shell (within its tolerance of 0.5%)
+  LOD0: 266, LOD1: 132, LOD2: 64 triangles
+  1024 px albedo and normal map in the .glb; condition mask sample_chest_1_condition.png
+  (11 s, 1.7 GB at most)
+sample_shrub_1: raw 8220 triangles -> /tmp/clean/sample_shrub_1.glb
+  no flat base (0.3% of its hull), so the view's pitch (15 deg) is undone; turned 215.0 deg (the view's; no clear walls)
+  size 1.088 x 1.122 x 1.200 m (x, y, z; z up), origin at the base
+  shell: 124316 triangles in 1 piece; dropped 540 fragments (54.68% of the area)
+sample_shrub_1: needs a foliage approach, not cleaned up: 54.7% of its surface breaks off into fragments when it is remeshed (thin leaves, needles or twigs; at most 4% for a solid model) (2 s, 0.7 GB at most)
+cleanup_generated.py: 1 of 2 cleaned up; 1 need a foliage approach (sample_shrub_1)
 ```
+
+## Checking the cleanup
+
+Look at every cleaned model before approving it.
+`tools/render_cleanup_review.gd` renders each `.glb`'s LOD0 in the painterly
+prop shader, with its albedo and normal map, under the game's environment:
+from the front (it must face you, upright) and from the framing's
+three-quarter view. It needs a renderer, so run it under `xvfb-run` on a
+machine without a display:
+
+```sh
+xvfb-run -a godot --path . -s tools/render_cleanup_review.gd -- assets/generated/props_01 --out /tmp/props_01_review [--only chest_ironbound_1]
+```
+
+It writes `<out>/<id>_<n>_review.png` (by default into `review/` beside the
+models; don't commit those). Look for: the front, upright; holes or melted
+details where the raw model had them right (compare with the source
+image); a texture that is smeared or has seams. The cleanup's report says
+the triangles, error and LODs. Open the condition mask too, to see that
+the metal and the edges are where they should be.

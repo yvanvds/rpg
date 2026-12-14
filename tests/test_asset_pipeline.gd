@@ -33,6 +33,7 @@ const BROKEN_MESSAGES: Array[String] = [
 	"\"variants\" 0 must be a whole number from 1 to 16",
 	"unknown style block \"oil_painting\"",
 	"framing preset \"hair_on_mannequin_3q\" is not for weapon",
+	"\"triangles\" 4 must be a whole number from 12 to 100000",
 	"the batch is not valid; nothing was done",
 ]
 

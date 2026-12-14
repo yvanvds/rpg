@@ -1518,10 +1518,14 @@ cartoonish.
   3. The owner deletes the bad images, from a contact sheet.
   4. Image-to-3D (Pixal3D) turns the rest into models.
   5. Creatures are rigged (UniRig; **planned**, a later issue).
-  6. Headless Blender cleans up (`tools/blender/cleanup_generated.py`):
-     decimate to a triangle budget per kind, LODs, a re-baked albedo, and
-     normalised scale, orientation and origin, into
-     `assets/generated/<batch>/`.
+  6. Headless Blender cleans up (`tools/blender/cleanup_generated.py`, one
+     process per model): turns the model upright and to face the front,
+     scales it and sets its origin, remeshes it into a clean shell,
+     simplifies it to an error tolerance under a triangle ceiling per kind,
+     makes LODs, and bakes an albedo, a normal map of its broad forms and a
+     condition mask, into `assets/generated/<batch>/`. Trees and other
+     foliage are reported, not cleaned up (see
+     [Asset lifecycle](#asset-lifecycle)).
 
   The runbook, the batch format and the scripts are in
   [`ASSET_PIPELINE.md`](ASSET_PIPELINE.md); the models' licences are in
@@ -1589,7 +1593,11 @@ cartoonish.
     about three light bands, fine normal detail makes the band edges
     zigzag, which reads as noise, not as painted steps; and the generated
     albedo already has its shading painted in, so a strong normal map would
-    shade the surface twice.
+    shade the surface twice. The cleanup (#88) bakes it that way: from the
+    scan simplified to 30,000 triangles and shaded smooth.
+  - **The condition mask** the cleanup writes beside each `.glb` (R
+    cavities, G convex edges, B metal) is for per-instance wear (#89); the
+    shader doesn't read it yet.
   - The KayKit props keep their own materials; each moves to this shader
     when it is replaced, one asset at a time.
 
@@ -1808,7 +1816,11 @@ how the asset was made.
   consequence.
 - **The manifest**, [`tools/asset_manifest.json`](../tools/asset_manifest.json),
   lists every generated file (path, as `res://`) with the tool that made it
-  and its status, `draft` or `approved`; an entry may carry a `note`. Its
+  and its status, `draft` or `approved`; an entry may carry a `note`. An
+  AI pipeline asset's entries also carry its **provenance** (#88), so it can
+  be made again: its `batch`, the asset's `id` in it, the kept `variant`
+  and the `image_sha256` of the source image (the kept images are the one
+  part of the pipeline that can't be made again). Its
   `hand_made` list names the hand-written files that share the generated
   directories (licence files, the `ShaderMaterial`s). Hand-made and
   third-party assets elsewhere (MPFB, KayKit, Kenney, Quaternius, fonts) are
@@ -1874,6 +1886,36 @@ how the asset was made.
   iterating on one asset, so that rebuilding it shows only the change you
   made. They are not a requirement: an approved asset is not rebuilt, so
   nothing depends on a rerun reproducing it.
+
+**Budgets of the AI pipeline's assets** (#88). A cleaned-up model gets as
+few triangles as keep it within an **error tolerance** of the raw scan, not
+a fixed number:
+
+- LOD0 is the simplest version of the remeshed scan that stays within the
+  kind's `tolerance` of it (0.5% of the model's size for every kind, in
+  `tools/asset_pipeline/kinds.json`; the 99th percentile of the distance,
+  both ways). The kind's `triangles` is only a **ceiling** (props 4,000,
+  weapons 3,000, gear 8,000, hair 12,000), which a batch entry can change
+  (`triangles`); a model that needs more stays at its ceiling and the
+  cleanup says how far off it is. So simple things come out small: on the
+  first test set the longsword is 156 triangles and the iron-bound chest
+  840, where the old fixed budget gave every prop 4,000.
+- LOD1 and LOD2 are a half and a quarter of LOD0, sharing its texture,
+  but never past a looser tolerance (4× and 8× LOD0's), so a model whose
+  tiny tunnels stop the simplification keeps whole LODs (#93).
+- The textures are an albedo and a **normal map of broad forms only**,
+  baked from the scan simplified to 30,000 triangles, so the banded light
+  of the [prop shader](#art-direction) doesn't zigzag; and a **condition
+  mask** beside the `.glb`, for per-instance wear (#89): R the cavities, G
+  the convex edges, B the metal.
+- **Trees and foliage are out of scope.** Leaves, needles and twigs break
+  up into fragments when the scan is remeshed, and a solid low-poly mesh
+  can't stand for them; the cleanup reports such a model as needing a
+  foliage approach and goes on. That approach is an open question (see
+  [Open questions](#open-questions)).
+
+The steps, numbers and the test set's results are in
+[`ASSET_PIPELINE.md`](ASSET_PIPELINE.md#the-cleanup).
 
 **Variation at scale** comes from a few scripts that make many assets, not
 from one script per model:
@@ -2308,7 +2350,11 @@ The first milestone is a vertical slice.
   `tools/blender/cleanup_generated.py`, run locally through `run.sh`. Like
   Blender, they are build-time tools and not a gate; their `--dry-run`s,
   which need only Python's standard library, are covered by
-  `tests/test_asset_pipeline.gd`. The runbook is
+  `tests/test_asset_pipeline.gd`. `tests/test_cleanup_generated.gd`
+  covers the cleanup's runs with a fake Blender in CI and cleans up a
+  scripted messy chest and shrub where Blender is installed (#88);
+  `tools/render_cleanup_review.gd` renders the results for review. The
+  runbook is
   [`ASSET_PIPELINE.md`](ASSET_PIPELINE.md); the licences are in
   [AI pipeline licences](#ai-pipeline-licences).
 - **Tests**: [GUT](https://github.com/bitwes/Gut) 9.7.1 (MIT), vendored in
@@ -2343,3 +2389,8 @@ settled, move the decision into the relevant section above.
 - **Villagers under attack**: how villagers react if the player attacks
   them. There is no combat against NPCs yet; this belongs with **Combat
   design** above.
+- **Trees and foliage**: the AI pipeline's cleanup can't make game assets
+  of trees and bushes (they need something like a trunk mesh plus leaf
+  cards) and reports them instead (#88). How they are to be made is the
+  owner's decision; #92 tries procedural trees. (Gear made as hollow
+  "ghost" garments breaks up the same way when its cloth is thin.)

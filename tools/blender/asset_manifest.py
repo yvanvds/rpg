@@ -15,8 +15,9 @@ paths). A run's arguments name what it builds:
   overwrite one writes nothing, names the asset and fails.
 
 After a run, record() lists each file it wrote that the manifest doesn't
-know yet, as draft. A tool never changes a status: approving is an edit to
-the manifest.
+know yet, as draft, with any details the tool gives (cleanup_generated.py's
+provenance: the batch, id, variant and image_sha256 it was made from). A
+tool never changes a status: approving is an edit to the manifest.
 
 No bpy here, so it also runs outside Blender.
 """
@@ -118,15 +119,22 @@ class Manifest:
             print(f"{prog}: building the missing or draft assets: {', '.join(build)}")
         return build
 
-    def record(self, files, tool):
+    def record(self, files, tool, details=None):
         """Lists each of [files] (written by [tool], a res:// path) that the
-        manifest doesn't know as a draft, and writes the manifest if that
-        changed it."""
+        manifest doesn't know as a draft, sets [details] (a dict of other
+        keys) on each of their entries, and writes the manifest if that
+        changed it. A status is never changed."""
         changed = False
         for file in files:
-            if file not in self.assets and file not in self.hand_made:
+            if file in self.hand_made:
+                continue
+            if file not in self.assets:
                 self.assets[file] = {"tool": tool, "status": DRAFT}
                 changed = True
+            for key, value in (details or {}).items():
+                if key not in ENTRY_KEYS and self.assets[file].get(key) != value:
+                    self.assets[file][key] = value
+                    changed = True
         if changed:
             self.save()
 
@@ -178,6 +186,20 @@ def self_test():
             errors.append(f"plan({targets}, all={all_}, force={force}) gave {got}, not {expected}")
     if manifest.plan({"piece": [approved, missing]}, [], False, False) != ([], ["piece"], []):
         errors.append("an asset with an approved file is not guarded without a target")
+    # Details, such as a generated asset's provenance, are set on new and
+    # known entries alike, and never change a status.
+    manifest.save = lambda: None
+    source = {"batch": "hair_01", "id": "crop", "variant": 2, "image_sha256": "ab" * 32}
+    manifest.record([approved, unlisted], "res://tools/blender/cleanup_generated.py", source)
+    if manifest.assets[approved] != {"tool": "t", "status": APPROVED, **source}:
+        errors.append(f"record() with details gave {manifest.assets[approved]} for an approved file")
+    if manifest.assets[unlisted] != {"tool": "res://tools/blender/cleanup_generated.py", "status": DRAFT, **source}:
+        errors.append(f"record() with details gave {manifest.assets[unlisted]} for a new file")
+    line = entry_text(manifest.assets[unlisted])
+    expected = ('{"tool": "res://tools/blender/cleanup_generated.py", "status": "draft", "batch": "hair_01", '
+                f'"id": "crop", "image_sha256": "{"ab" * 32}", "variant": 2}}')
+    if line != expected:
+        errors.append(f"an entry with details is written as {line}, not {expected}")
     return errors
 
 

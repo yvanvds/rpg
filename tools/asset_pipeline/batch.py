@@ -16,6 +16,7 @@ A batch is asset_batches/<batch>.json:
                 "variants": 4,           # images to make, 1 to 16
                 "seed": 1000,            # variant n (from 1) uses seed + n - 1
                 "size_m": 0.45,          # optional: the longest side, metres
+                "triangles": 2000,       # optional: LOD0's triangle ceiling
                 "note": "…"              # optional: for people, not the model
             }
         ]
@@ -58,8 +59,12 @@ MAX_ID = 48
 MAX_PROMPT = 600
 MAX_VARIANTS = 16
 MAX_SEED = 2 ** 31 - 1
+# A batch entry's own triangle ceiling (cleanup_generated.py's MIN_TRIANGLES
+# is the floor).
+MIN_TRIANGLES = 12
+MAX_TRIANGLES = 100000
 BATCH_KEYS = {"batch", "description", "assets"}
-ASSET_KEYS = {"id", "kind", "prompt", "style", "framing", "variants", "seed", "size_m", "note"}
+ASSET_KEYS = {"id", "kind", "prompt", "style", "framing", "variants", "seed", "size_m", "triangles", "note"}
 REQUIRED_ASSET_KEYS = ("id", "kind", "prompt", "style", "framing", "variants", "seed")
 
 
@@ -258,6 +263,10 @@ def validate_asset(asset, config):
         size = asset["size_m"]
         if isinstance(size, bool) or not isinstance(size, (int, float)) or not 0 < size <= 50:
             errors.append(f"\"size_m\" {json.dumps(size)} must be a number of metres above 0, at most 50")
+    if "triangles" in asset and (not _is_int(asset["triangles"])
+                                 or not MIN_TRIANGLES <= asset["triangles"] <= MAX_TRIANGLES):
+        errors.append(f"\"triangles\" {json.dumps(asset['triangles'])} must be a whole number from {MIN_TRIANGLES} "
+                      f"to {MAX_TRIANGLES}")
     if "note" in asset and not isinstance(asset["note"], str):
         errors.append("\"note\" must be a string")
     return errors

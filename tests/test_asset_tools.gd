@@ -150,6 +150,28 @@ func test_record_does_not_write_when_nothing_is_new() -> void:
 	assert_false(FileAccess.file_exists(SCRATCH))
 
 
+func test_record_sets_details_such_as_provenance_and_keeps_every_status() -> void:
+	var source := {"batch": "hair_01", "id": "crop", "variant": 2, "image_sha256": "ab".repeat(32)}
+	assert_eq(_manifest.record([ON_DISK_A, ON_DISK_C], "res://tools/blender/cleanup_generated.py", source), OK)
+	assert_eq(_manifest.status(ON_DISK_A), AssetManifest.APPROVED, "details never change a status")
+	assert_eq(_manifest.assets[ON_DISK_A]["image_sha256"], "ab".repeat(32))
+	assert_eq(_manifest.assets[ON_DISK_C]["variant"], 2)
+	assert_eq(_manifest.assets[ON_DISK_C]["tool"], "res://tools/blender/cleanup_generated.py")
+
+
+func test_an_entry_with_provenance_is_written_as_the_python_twin_writes_it() -> void:
+	# cleanup_generated.py (through tools/blender/asset_manifest.py) writes
+	# the variant as a whole number; Godot's JSON reads it as a float, and
+	# must write it back unchanged.
+	var text := ("{\n\t\"_comment\": \"c\",\n\t\"assets\": {\n\t\t\"res://assets/generated/hair_01/crop_2.glb\": "
+		+ "{\"tool\": \"res://tools/blender/cleanup_generated.py\", \"status\": \"draft\", \"batch\": \"hair_01\", "
+		+ "\"id\": \"crop\", \"image_sha256\": \"%s\", \"variant\": 2}\n\t},\n\t\"hand_made\": [\n\n\t]\n}\n") % "ab".repeat(32)
+	var file := FileAccess.open(SCRATCH, FileAccess.WRITE)
+	file.store_string(text)
+	file.close()
+	assert_eq(AssetManifest.open(SCRATCH).to_text(), text)
+
+
 func test_the_manifest_is_written_as_it_is_committed() -> void:
 	var committed := FileAccess.get_file_as_string(AssetManifest.PATH)
 	assert_eq(AssetManifest.open().to_text(), committed,
