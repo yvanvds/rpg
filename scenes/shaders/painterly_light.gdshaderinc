@@ -1,0 +1,60 @@
+// The painterly lighting (docs/DESIGN.md, "Art direction") that characters
+// (scenes/characters/painterly.gdshaderinc) and props
+// (scenes/world/painterly_prop.gdshader) share, so the two match:
+//
+// - Direct light falls off in a few soft bands instead of a smooth gradient,
+//   and wraps a little past the terminator.
+// - A soft rim light on the lit side picks out the silhouette, and a small,
+//   hard-edged highlight reads as a painted catchlight.
+//
+// A shader's light() calls painterly_lit() for the diffuse light and
+// painterly_highlights() for the specular, and adds anything of its own
+// (the characters' skin scatter) around them:
+//
+//     float n_dot_l = dot(NORMAL, LIGHT);
+//     vec3 light = LIGHT_COLOR / PI;
+//     DIFFUSE_LIGHT += light * painterly_lit(n_dot_l, ATTENUATION);
+//     SPECULAR_LIGHT += light * ATTENUATION * painterly_highlights(NORMAL, LIGHT, VIEW, n_dot_l);
+//
+// light() reads NORMAL after fragment() has applied its NORMAL_MAP, so a
+// normal-mapped surface is banded by its mapped normal.
+
+// Number of light bands and how soft their edges are (0 hard, 1 smooth).
+uniform float bands : hint_range(1.0, 8.0) = 3.0;
+uniform float band_softness : hint_range(0.0, 1.0) = 0.3;
+// How far the light wraps round past the terminator (0 none).
+uniform float wrap : hint_range(0.0, 1.0) = 0.3;
+// The darkest a lit surface's shadow side gets, before ambient light.
+uniform float shadow_floor : hint_range(0.0, 1.0) = 0.05;
+
+uniform vec4 rim_color : source_color = vec4(1.0, 0.95, 0.85, 1.0);
+uniform float rim_strength : hint_range(0.0, 2.0) = 0.35;
+uniform float rim_width : hint_range(0.0, 1.0) = 0.35;
+
+uniform float highlight_strength : hint_range(0.0, 2.0) = 0.0;
+uniform float highlight_size : hint_range(0.0, 1.0) = 0.12;
+
+float banded(float value) {
+	float scaled = clamp(value, 0.0, 1.0) * bands;
+	float base = floor(scaled);
+	float edge = smoothstep(0.5 - band_softness * 0.5, 0.5 + band_softness * 0.5 + 0.0001, fract(scaled));
+	return min((base + edge) / bands, 1.0);
+}
+
+// How lit the surface is (shadow_floor to 1), in bands, for the cosine
+// n_dot_l between its normal and the light and the light's attenuation.
+float painterly_lit(float n_dot_l, float attenuation) {
+	float wrapped = (n_dot_l + wrap) / (1.0 + wrap);
+	float lit = banded(wrapped * attenuation);
+	return shadow_floor + (1.0 - shadow_floor) * lit;
+}
+
+// The rim light and the painted highlight, before the light's colour and
+// attenuation.
+vec3 painterly_highlights(vec3 normal, vec3 light_dir, vec3 view, float n_dot_l) {
+	float facing = 1.0 - clamp(dot(normal, view), 0.0, 1.0);
+	float rim = smoothstep(1.0 - rim_width, 1.0, facing) * smoothstep(-0.2, 0.4, n_dot_l);
+	float shine = smoothstep(1.0 - highlight_size * 0.1, 1.0 - highlight_size * 0.08,
+			dot(reflect(-light_dir, normal), view));
+	return rim_color.rgb * rim * rim_strength + vec3(shine * highlight_strength);
+}

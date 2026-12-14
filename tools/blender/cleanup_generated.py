@@ -1,48 +1,84 @@
 """Turns the raw models of the AI asset pipeline into game assets
-(docs/ASSET_PIPELINE.md).
+(docs/ASSET_PIPELINE.md, "The cleanup").
 
-    tools/blender/run.sh tools/blender/cleanup_generated.py --batch asset_batches/hair_01.json [--in DIR] [--out DIR] [--only ID]... [--all] [--force] [--dry-run]
+    tools/blender/run.sh tools/blender/cleanup_generated.py --batch asset_batches/hair_01.json [--in DIR] [--images DIR] [--out DIR] [--report FILE] [--only ID]... [--all] [--force] [--dry-run]
 
 For every raw model images_to_3d.py made (<in>, by default
-asset_runs/<batch>/models/<id>_<n>.glb), it:
+<data>/<batch>/models/<id>_<n>.glb, Draco-compressed or not, where <data> is
+$RPG_ASSET_DATA, else asset_runs/ in the repo), it runs one Blender process
+(a worker) that:
 
-1. joins its meshes and turns it to face -Y (Blender's front, glTF's +Z),
-   undoing the framing preset's view_yaw_deg;
+1. joins the model's meshes, welds them, and turns the model to face -Y
+   (Blender's front, glTF's +Z). Pixal3D's model faces the camera that
+   took the image, at +Y, turned by the framing's view_yaw_deg; when the
+   model has clear walls, the wall that faces the camera most squarely
+   becomes its front instead (see WALL_CLARITY). A model of a kind that
+   stands on its base (origin "base") is first turned upright: onto the
+   flat face it rests on, else by the framing's view_pitch_deg;
 2. scales it so the longest side of its bounding box is the asset's size_m
    (its kind's, in tools/asset_pipeline/kinds.json, unless the batch entry
    gives one), at 1 unit = 1 m, and puts its origin at the base or the
    centre of that box, as the kind says;
-3. decimates it to the kind's triangle budget (LOD0), unwraps that, and
-   bakes the raw model's base colour onto it at the kind's texture size
-   (Cycles, selected to active). Metallic and roughness are not kept: the
-   material is matte (roughness 1, metallic 0), for the painterly shaders;
-4. decimates LOD0 further to the kind's lod_ratios, sharing its texture;
-5. writes one .glb with the meshes <id>_<n>_LOD0, _LOD1, … to <out> (by
-   default assets/generated/<batch>/), and prints each LOD's triangles and
-   size.
+3. remeshes it (voxels, REMESH_VOXELS across its longest side) into a clean,
+   closed shell and drops the floating fragments (pieces under FRAGMENT of
+   the main piece's area). When the fragments are FOLIAGE of the area or
+   more, the model is mostly leaves, needles or twigs (trees, bushes): it is
+   reported as needing a foliage approach and skipped;
+4. simplifies the shell to the fewest triangles that stay within the kind's
+   tolerance of it (LOD0); the kind's triangles (or the batch entry's) is a
+   ceiling, and LOD0 is at the ceiling when even that is not within the
+   tolerance. When the shell can't be simplified to its ceiling (its tiny
+   tunnels stop the collapse), coarser shells are tried (SHELL_VOXELS); when
+   none can, the model is reported as needing a foliage approach;
+5. unwraps LOD0 and bakes onto it, at the kind's texture size: the raw
+   model's base colour (the albedo), a normal map of its broad forms (from
+   the shell simplified to BROAD_TRIANGLES), and a condition mask for
+   per-instance wear: R the cavities (ambient occlusion of the shell), G the
+   convex edges (the pointiness of a coarser remesh), B the metal (the raw
+   model's metallic). The material is matte (roughness 1, metallic 0), for
+   the painterly prop shader (scenes/world/painterly_prop.gdshader);
+6. simplifies LOD0 further to the kind's lod_ratios of its triangles,
+   sharing its texture, each within a looser tolerance (see LOD_SLACK).
+   When the tiny tunnels of LOD0 stop that short, a LOD comes from a
+   coarser shell instead, with LOD0's UVs carried over onto it, so it
+   still shares LOD0's texture and condition mask (LOD_SHELL_VOXELS);
+7. writes <out>/<id>_<n>.glb (by default assets/generated/<batch>/), with
+   the meshes <id>_<n>_LOD0, _LOD1, … and the albedo and normal map in it,
+   and the condition mask beside it as <id>_<n>_condition.png: glTF has no
+   slot for a mask like it (its occlusion and metallic-roughness textures
+   would read the channels as other things).
+
+A worker that fails, uses more than --max-memory GB or runs longer than
+--timeout minutes is stopped and reported, and the run goes on with the
+next model; the run then exits 1.
 
 Asset IDs are the raw files' names (<id>_<n>). It builds the ones named with
 --only, all with --all, else those missing or draft in
 tools/asset_manifest.json, refuses to overwrite an approved one without
 --force, and lists what it writes as draft (docs/DESIGN.md, "Asset
-lifecycle"). With --out elsewhere than the default, the manifest is not
-read or written.
+lifecycle"), with the provenance to make it again: the batch, the asset's
+id, the variant and the sha256 of the source image (<images>/<id>_<n>.png;
+by default the directory above <in>). With --out elsewhere than the default,
+the manifest is not read or written, unless --manifest names one.
 
 --dry-run validates the batch, finds the raw models and prints the plan; it
 also runs outside Blender (python3 tools/blender/cleanup_generated.py
---batch … --dry-run), with no GPU.
-
-The raw model's orientation is an assumption until a real run checks it: that
-images_to_3d.py's models face the camera that took the image along -Y, as the
-canonical view of Pixal3D's README does. The runbook says how to check it,
-and --yaw-offset corrects it.
+--batch … --dry-run), with no GPU. So does a real run, which then starts
+the workers with --blender (default: $BLENDER, else `blender`).
 """
 
 import argparse
+import hashlib
+import json
 import math
 import os
+import shutil
+import signal
+import subprocess
 import sys
 import tempfile
+import time
+import traceback
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -52,32 +88,148 @@ import batch as batches  # noqa: E402
 
 PROG = "cleanup_generated.py"
 GENERATED = os.path.join(batches.REPO, "assets", "generated")
-# The cage pushed out from LOD0 when baking, and how far the rays reach, as a
-# share of the asset's size.
+CONDITION_SUFFIX = "_condition.png"
+
+# Orientation. Pixal3D's model faces the camera that took the image, which
+# is at +Y (glTF's -Z), level, looking at the model: so it faces +Y, turned
+# by the framing's view_yaw_deg and tilted towards the camera by the view's
+# pitch. FACING_DEG turns +Y to -Y.
+FACING_DEG = 180.0
+# A model that stands on its base (its kind's origin is "base") is turned
+# upright onto the largest flat face of its convex hull that faces down
+# within MAX_TILT_DEG of the camera's down, if that face has at least
+# SUPPORT_SHARE of the hull's area; faces within SUPPORT_ANGLE_DEG of one
+# another are one face. Otherwise the framing's view_pitch_deg is undone.
+MAX_TILT_DEG = 40.0
+SUPPORT_SHARE = 0.04
+SUPPORT_ANGLE_DEG = 3.0
+HULL_POINTS = 20000
+# A model with clear walls (a chest, a shelf, a blade; not a barrel) is
+# instead turned so that the wall that faces the camera most squarely faces
+# the front: the turn within 45 degrees of FACING_DEG that lines its walls
+# up with the axes. That holds when the image turned the subject the other
+# way than the framing asked, as it did the test set's chair, bookshelf and
+# workbench. The walls are clear when the near-vertical faces' normals have
+# a four-fold pattern of at least WALL_CLARITY (the size of their fourth
+# angular harmonic, weighted by area: 1 for a box; a bow's recurved limbs
+# make 0.28, a key 0.33).
+WALL_CLARITY = 0.3
+ORIENT_SAMPLES = 40000
+
+# The shell: a voxel remesh this many voxels across the model's longest side.
+REMESH_VOXELS = 256
+# Pieces of the shell with less than this share of the main piece's area are
+# dropped. When they are FOLIAGE of its whole area or more, the model is
+# mostly thin leaves, needles or twigs (or cloth) that break up at this
+# resolution, and needs a foliage approach.
+FRAGMENT = 0.01
+FOLIAGE = 0.04
+# The shells LOD0 is simplified from, finest first: a coarser one closes
+# the tiny tunnels and slits that stop a collapse (a collapse can't remove a
+# hole, and each costs triangles), but loses thin parts. The next is tried
+# only when LOD0 can't get down to its ceiling from this one.
+SHELL_VOXELS = (REMESH_VOXELS, 128, 64)
+# Vertices closer than this share of the model's size are one vertex.
+WELD = 1e-5
+
+# Simplifying. The error is the PERCENTILE-th percentile of the distance
+# between LOD0 and the shell, both ways, at ERROR_SAMPLES points of each,
+# as a share of the model's size (its longest side).
+ERROR_PERCENTILE = 99.0
+ERROR_SAMPLES = 20000
+MIN_TRIANGLES = 12
+# LOD0 is searched for among simplifications of the shell to
+# max(SEARCH_BASE, 4 x the ceiling) triangles, until the step between the
+# fewest triangles that are within the tolerance and the most that are not
+# is under SEARCH_PRECISION. When even the ceiling is not within the
+# tolerance, LOD0 is at the ceiling, and the report says how far off it is.
+SEARCH_BASE = 30000
+SEARCH_PRECISION = 1.08
+# LOD1, LOD2, … are LOD0 simplified to their lod_ratios of its triangles,
+# but never past their tolerance, as they are seen from farther away:
+# LOD_TOLERANCE x LOD0's (or its error, when that is more) over their ratio
+# (LOD1 at 1/2, 4 x LOD0's). Close to the triangles where a model's tiny
+# tunnels (gaps between planks, slits round staves) stop a collapse, it
+# breaks the mesh up instead, far past that tolerance, so the collapse stops
+# short of the ratio. When it stops over LOD_SLACK x its target, the LOD is
+# made from a coarser shell instead (LOD_SHELL_VOXELS, finest first, only
+# those coarser than LOD0's), whose tunnels have closed, if one gets closer
+# to the target within the same tolerance; LOD0's UVs are carried over onto
+# it (see carry_uvs()), so it still shares LOD0's texture and condition
+# mask. When none does (thin cloth perforates in a coarse shell), the LOD
+# stays short of its ratio, and the report says so.
+LOD_TOLERANCE = 2.0
+LOD_SLACK = 1.1
+LOD_SHELL_VOXELS = (192, 160, 128, 96, 64)
+
+# Baking.
+# The normal map is baked from the shell simplified to this many triangles,
+# smooth: its broad forms only.
+BROAD_TRIANGLES = 30000
+# The cage pushed out from LOD0, and how far the rays reach, as a share of
+# the model's size, at least this many times its tolerance.
 CAGE = 0.02
 RAY = 0.05
+RAY_TOLERANCES = 4
 BAKE_SAMPLES = 4
 BAKE_MARGIN = 8
 UV_ANGLE = 66.0
 UV_MARGIN = 0.004
-# Decimating overshoots or undershoots a little; it tries this often to land
-# within the budget.
-DECIMATE_TRIES = 6
-# Vertices closer than this share of the model's size are one vertex.
-WELD = 1e-5
+# LOD edges sharper than this are shaded flat.
+SHARP_ANGLE = 60.0
+# The condition mask's channels are each 1 where the model has the feature.
+# Cavity (R): the shell's ambient occlusion (from rays AO_DISTANCE of its size
+# long), mapped from CAVITY_RANGE (open to enclosed) to 0..1.
+AO_DISTANCE = 0.08
+AO_SAMPLES = 16
+CAVITY_RANGE = (0.95, 0.55)
+# Edges (G): the pointiness of the shell remeshed coarser, EDGE_VOXELS across
+# its longest side, mapped from EDGE_RANGE (flat is 0.5) to 0..1.
+EDGE_VOXELS = 64
+EDGE_RANGE = (0.51, 0.57)
+# Metal (B): the raw model's metallic, mapped from METAL_RANGE to 0..1, so
+# the noise in the wood drops out.
+METAL_RANGE = (0.45, 0.75)
+
+# The workers.
+DEFAULT_TIMEOUT_MIN = 30
+WATCH_INTERVAL = 0.2
 
 
-def parse_args():
-    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
+def parse_args(argv=None):
+    if argv is None:
+        argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
     parser = argparse.ArgumentParser(prog=PROG, description=__doc__.splitlines()[0])
     parser.add_argument("--batch", required=True, help="the batch file, e.g. asset_batches/hair_01.json")
-    parser.add_argument("--in", dest="raw_dir", help="the raw models (default asset_runs/<batch>/models)")
+    parser.add_argument("--in", dest="raw_dir", help="the raw models (default <$RPG_ASSET_DATA, else asset_runs/>/<batch>/models)")
+    parser.add_argument("--images", help="the batch's kept images, for the provenance (default the directory above --in)")
     parser.add_argument("--out", help="where the assets go (default assets/generated/<batch>)")
+    parser.add_argument("--manifest", help="the asset manifest to read and write (default tools/asset_manifest.json, "
+                                           "and only when --out is the default)")
     parser.add_argument("--yaw-offset", type=float, default=0.0,
-                        help="degrees to turn every model about the up axis after undoing the framing's view")
+                        help="degrees to turn every model about the up axis, on top of the turn it would get")
+    parser.add_argument("--blender", help="the Blender that runs the workers (default: this one, else $BLENDER, "
+                                          "else blender)")
+    parser.add_argument("--max-memory", type=float, default=default_max_memory_gb(),
+                        help="stop a worker that uses more than this many GB (default: half the RAM, at most 16)")
+    parser.add_argument("--timeout", type=float, default=DEFAULT_TIMEOUT_MIN,
+                        help=f"stop a worker after this many minutes (default {DEFAULT_TIMEOUT_MIN})")
+    parser.add_argument("--report", help="also write each model's result to this JSON file: {id: {status, reason, "
+                                         "lods (triangles), error and tolerance (shares of its size), ceiling}}")
     parser.add_argument("--dry-run", action="store_true", help="validate and print the plan; write nothing")
     asset_manifest.add_arguments(parser)
     return parser.parse_args(argv)
+
+
+def default_max_memory_gb():
+    try:
+        with open("/proc/meminfo") as f:
+            for line in f:
+                if line.startswith("MemTotal:"):
+                    return round(min(16.0, int(line.split()[1]) / 1e6 / 2), 1)
+    except OSError:
+        pass
+    return 8.0
 
 
 def raw_models(batch, raw_dir):
@@ -106,15 +258,228 @@ def settings(batch, image, yaw_offset):
     framing = batch.config.framings[asset["framing"]]
     return {
         "kind": asset["kind"],
-        "triangles": [max(4, round(kind["triangles"] * ratio)) for ratio in kind["lod_ratios"]],
+        "ceiling": asset.get("triangles", kind["triangles"]),
+        "lod_ratios": kind["lod_ratios"],
+        "tolerance": kind["tolerance"],
         "texture_size": kind["texture_size"],
         "size_m": asset.get("size_m", kind["size_m"]),
         "origin": kind["origin"],
-        "yaw_deg": framing["view_yaw_deg"] + yaw_offset,
+        "yaw_deg": FACING_DEG + framing["view_yaw_deg"] + yaw_offset,
+        "facing_deg": FACING_DEG + yaw_offset,
+        "pitch_deg": framing.get("view_pitch_deg", 0),
     }
 
 
-# --- Blender ----------------------------------------------------------------------
+def outputs(out_dir, stem):
+    """The files a model's asset is: the .glb and its condition mask."""
+    return [os.path.join(out_dir, stem + ".glb"), os.path.join(out_dir, stem + CONDITION_SUFFIX)]
+
+
+def sha256(path):
+    digest = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def provenance(batch, image, images_dir):
+    """What the asset was made from, for its manifest entries: the batch,
+    the asset's id, the variant and the source image's sha256; None when
+    the image is not in [images_dir]."""
+    path = os.path.join(images_dir, image["stem"] + ".png")
+    if not os.path.exists(path):
+        return None
+    return {"batch": batch.name, "id": image["asset"]["id"], "variant": image["variant"], "image_sha256": sha256(path)}
+
+
+# --- The workers ------------------------------------------------------------------
+
+
+def find_blender(args):
+    if args.blender:
+        return args.blender
+    try:
+        import bpy
+        return bpy.app.binary_path
+    except ImportError:
+        return os.environ.get("BLENDER") or shutil.which("blender") or "blender"
+
+
+def group_rss(pgid):
+    """The resident memory, in bytes, of every process in the process group
+    [pgid] (a worker and anything it started); 0 where /proc can't tell."""
+    total = 0
+    try:
+        pids = [name for name in os.listdir("/proc") if name.isdigit()]
+    except OSError:
+        return 0
+    for pid in pids:
+        try:
+            with open(f"/proc/{pid}/stat") as f:
+                stat = f.read()
+            # The fields after the command name, which is in parentheses.
+            fields = stat[stat.rindex(")") + 2:].split()
+            if int(fields[2]) != pgid:
+                continue
+            with open(f"/proc/{pid}/statm") as f:
+                total += int(f.read().split()[1]) * os.sysconf("SC_PAGE_SIZE")
+        except (OSError, ValueError, IndexError):
+            continue
+    return total
+
+
+def run_worker(blender, job_path, log_path, max_bytes, timeout_s):
+    """Runs one worker, in its own process group, and stops it when it goes
+    over [max_bytes] or [timeout_s]. Returns (exit code, why it was
+    stopped or None, its peak memory in bytes)."""
+    cmd = [blender, "--background", "--factory-startup", "--python-exit-code", "1",
+           "--python", os.path.abspath(__file__), "--", "--worker", job_path]
+    start, peak, stopped = time.monotonic(), 0, None
+    with open(log_path, "w") as log:
+        proc = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+        while proc.poll() is None:
+            rss = group_rss(proc.pid)
+            peak = max(peak, rss)
+            if rss > max_bytes:
+                stopped = f"stopped: it used more than {max_bytes / 1e9:.1f} GB of memory"
+            elif time.monotonic() - start > timeout_s:
+                stopped = f"stopped: it ran longer than {timeout_s / 60:.0f} minutes"
+            if stopped:
+                try:
+                    os.killpg(proc.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                break
+            time.sleep(WATCH_INTERVAL)
+        proc.wait()
+    return proc.returncode, stopped, peak
+
+
+def tail(path, lines=15):
+    try:
+        with open(path, errors="replace") as f:
+            return f.read().splitlines()[-lines:]
+    except OSError:
+        return []
+
+
+def clean_in_worker(blender, job, scratch, args):
+    """Cleans one model up in its own Blender; returns its result (see
+    worker_main())."""
+    name = job["name"]
+    job_path = os.path.join(scratch, name + ".job.json")
+    job["result"] = os.path.join(scratch, name + ".result.json")
+    log_path = os.path.join(scratch, name + ".log")
+    with open(job_path, "w") as f:
+        json.dump(job, f)
+    code, stopped, peak = run_worker(blender, job_path, log_path, args.max_memory * 1e9, args.timeout * 60)
+    result = None
+    if os.path.exists(job["result"]):
+        with open(job["result"]) as f:
+            result = json.load(f)
+    if stopped or code != 0 or result is None:
+        reason = stopped or (result or {}).get("reason") or f"the worker exited with status {code}"
+        return {"status": "error", "reason": reason, "lines": (result or {}).get("lines", []),
+                "log": tail(log_path), "peak": peak}
+    result["peak"] = peak
+    return result
+
+
+def main():
+    args = parse_args()
+    batch = batches.load_or_exit(PROG, args.batch)
+    raw_dir = os.path.abspath(args.raw_dir or os.path.join(batches.DEFAULT_OUT, batch.name, batches.MODELS))
+    images_dir = os.path.abspath(args.images or os.path.dirname(raw_dir))
+    default_out = os.path.join(GENERATED, batch.name)
+    out_dir = os.path.abspath(args.out or default_out)
+    raws = raw_models(batch, raw_dir)
+    print(f"{PROG}: {batches.summary(batch)}; {len(raws)} raw models in {raw_dir}")
+    files = {stem: outputs(out_dir, stem) for stem in raws}
+    if out_dir == default_out or args.manifest:
+        manifest = asset_manifest.Manifest(args.manifest or asset_manifest.PATH)
+        owned = {stem: [asset_manifest.res_path(path) for path in paths] for stem, paths in files.items()}
+        if not owned and args.only:
+            sys.exit(f"{PROG}: no raw model for {', '.join(args.only)} in {raw_dir}")
+        build = manifest.select(PROG, owned, args) if owned else []
+    else:
+        manifest = None
+        unknown = [stem for stem in args.only if stem not in raws]
+        if unknown:
+            sys.exit(f"{PROG}: no raw model for {', '.join(unknown)} in {raw_dir}")
+        build = [stem for stem in raws if stem in args.only or not args.only]
+    sources = {}
+    for stem in build:
+        image, _path = raws[stem]
+        s = settings(batch, image, args.yaw_offset)
+        print(f"  {stem} ({s['kind']}): LOD0 within {s['tolerance'] * 100:g}% of its size, at most {s['ceiling']} "
+              f"triangles, LODs {s['lod_ratios']} of it; {s['texture_size']} px textures, {s['size_m']} m, "
+              f"origin at the {s['origin']}, turned {s['yaw_deg']:g} deg -> {files[stem][0]}")
+        if manifest is not None:
+            sources[stem] = provenance(batch, image, images_dir)
+            if sources[stem] is None:
+                sys.exit(f"{PROG}: {stem}: no source image {os.path.join(images_dir, stem + '.png')}; the manifest "
+                         "records its sha256 so the asset can be made again (give its directory with --images)")
+    if args.dry_run:
+        if not raws:
+            print(f"{PROG}: no raw models yet: run images_to_3d.py and fetch its models/ first")
+        print(f"{PROG}: dry run; nothing written")
+        return 0
+    blender = find_blender(args)
+    failed, foliage, report = [], [], {}
+    with tempfile.TemporaryDirectory(prefix="cleanup_generated_") as scratch:
+        for stem in build:
+            image, path = raws[stem]
+            glb, condition = files[stem]
+            job = {"name": stem, "raw": path, "glb": glb, "condition": condition,
+                   "settings": settings(batch, image, args.yaw_offset)}
+            started = time.monotonic()
+            result = clean_in_worker(blender, job, scratch, args)
+            report[stem] = {key: result.get(key) for key in ("status", "reason", "lods", "error")}
+            report[stem].update(tolerance=job["settings"]["tolerance"], ceiling=job["settings"]["ceiling"])
+            took = f"{time.monotonic() - started:.0f} s, {result['peak'] / 1e9:.1f} GB at most"
+            for line in result.get("lines", []):
+                print(line)
+            if result["status"] == "ok":
+                print(f"  ({took})")
+                if manifest is not None:
+                    manifest.record([asset_manifest.res_path(file) for file in files[stem]],
+                                    asset_manifest.tool_path(__file__), sources[stem])
+            elif result["status"] == "foliage":
+                foliage.append(stem)
+                print(f"{stem}: needs a foliage approach, not cleaned up: {result['reason']} ({took})")
+            else:
+                failed.append(stem)
+                print(f"{stem}: FAILED: {result['reason']} ({took})")
+                for line in result.get("log", []):
+                    print(f"  | {line}")
+    if args.report:
+        with open(args.report, "w") as f:
+            json.dump(report, f, indent=1, sort_keys=True)
+    done = len(build) - len(failed) - len(foliage)
+    print(f"{PROG}: {done} of {len(build)} cleaned up" + (f"; {len(foliage)} need a foliage approach "
+          f"({', '.join(foliage)})" if foliage else "") + (f"; {len(failed)} failed ({', '.join(failed)})"
+                                                            if failed else ""))
+    return 1 if failed else 0
+
+
+# --- Blender (in a worker) --------------------------------------------------------
+
+
+def worker_main(job_path):
+    """Cleans the model [job_path] names up and writes its result: {status:
+    ok, foliage or error, reason, lines (the report)}."""
+    with open(job_path) as f:
+        job = json.load(f)
+    try:
+        import bpy
+        result = clean(bpy, job)
+    except Exception:
+        result = {"status": "error", "reason": traceback.format_exc().strip().splitlines()[-1],
+                  "lines": traceback.format_exc().strip().splitlines()}
+    with open(job["result"], "w") as f:
+        json.dump(result, f)
+    return 0 if result["status"] != "error" else 1
 
 
 def triangles(obj):
@@ -128,13 +493,29 @@ def select_only(bpy, objects, active):
     bpy.context.view_layer.objects.active = active
 
 
+def points(obj):
+    import numpy
+
+    co = numpy.zeros(len(obj.data.vertices) * 3)
+    obj.data.vertices.foreach_get("co", co)
+    return co.reshape(-1, 3)
+
+
+def extent(obj):
+    """The size of [obj]'s mesh along x, y and z, measured from its vertices
+    (obj.dimensions can be stale until the view layer updates)."""
+    co = points(obj)
+    return co.max(axis=0) - co.min(axis=0)
+
+
 def import_raw(bpy, path):
     """The raw model's meshes, joined into one object with its transforms
-    applied; everything else it brought is deleted."""
+    applied and its vertices welded; everything else it brought is
+    deleted."""
     bpy.ops.import_scene.gltf(filepath=path)
     meshes = [obj for obj in bpy.context.scene.objects if obj.type == "MESH"]
     if not meshes:
-        sys.exit(f"{PROG}: {path} has no mesh")
+        raise RuntimeError(f"{path} has no mesh")
     select_only(bpy, meshes, meshes[0])
     bpy.ops.object.parent_clear(type="CLEAR_KEEP_TRANSFORM")
     for obj in [obj for obj in bpy.context.scene.objects if obj.type != "MESH"]:
@@ -150,27 +531,128 @@ def import_raw(bpy, path):
 
 def weld(obj):
     """Merges the vertices glTF split along UV seams and hard normals, so
-    the surface is connected again; decimating a mesh of loose faces would
-    tear it apart. UVs are per corner, so they survive."""
+    the surface is connected again. UVs are per corner, so they survive."""
     import bmesh
 
     mesh = bmesh.new()
     mesh.from_mesh(obj.data)
-    size = max(obj.dimensions) or 1.0
-    bmesh.ops.remove_doubles(mesh, verts=mesh.verts[:], dist=WELD * size)
+    bmesh.ops.remove_doubles(mesh, verts=mesh.verts[:], dist=WELD * (max(extent(obj)) or 1.0))
     mesh.to_mesh(obj.data)
     mesh.free()
 
 
-def normalise(bpy, obj, s):
-    """Turns [obj] to face -Y, scales it to size_m and moves its origin to
-    the base or centre of its bounding box, all applied to the mesh."""
+def face_sample(obj, count, rng):
+    """[count] face normals of [obj], picked by area."""
+    import numpy
+
+    n = len(obj.data.polygons)
+    normals = numpy.zeros(n * 3)
+    obj.data.polygons.foreach_get("normal", normals)
+    areas = numpy.zeros(n)
+    obj.data.polygons.foreach_get("area", areas)
+    picked = rng.choice(n, count, p=areas / areas.sum())
+    return normals.reshape(-1, 3)[picked]
+
+
+def support_up(bpy, obj, rng):
+    """The up direction of the flat face [obj] rests on (see SUPPORT_SHARE),
+    and that face's share of its convex hull's area; (None, share) when it
+    has none."""
+    import bmesh
+    import numpy
+    from mathutils import Vector
+
+    co = points(obj)
+    if len(co) > HULL_POINTS:
+        co = co[rng.choice(len(co), HULL_POINTS, replace=False)]
+    mesh = bmesh.new()
+    for p in co:
+        mesh.verts.new(p)
+    bmesh.ops.convex_hull(mesh, input=mesh.verts[:])
+    centre = Vector(co.mean(axis=0))
+    normals, areas = [], []
+    for face in mesh.faces:
+        normal = face.normal.copy()
+        if normal.dot(face.calc_center_median() - centre) < 0:
+            normal.negate()
+        normals.append(normal)
+        areas.append(face.calc_area())
+    mesh.free()
+    normals, areas = numpy.array(normals), numpy.array(areas)
+    total = areas.sum()
+    down = normals[:, 2] <= -math.cos(math.radians(MAX_TILT_DEG))
+    if not down.any() or total <= 0:
+        return None, 0.0
+    candidates, near = normals[down], areas[down]
+    same = candidates @ candidates.T >= math.cos(math.radians(SUPPORT_ANGLE_DEG))
+    cluster = (same * near[None, :]).sum(axis=1)
+    best = int(numpy.argmax(cluster))
+    share = float(cluster[best] / total)
+    if share < SUPPORT_SHARE:
+        return None, share
+    members = same[best]
+    mean = (candidates[members] * near[members, None]).sum(axis=0)
+    return -Vector(mean).normalized(), share
+
+
+def wall_turn(normals):
+    """The turn about Z, in degrees from -45 to 45, that lines [normals]'
+    walls (the faces that are near vertical) up with the axes best, and
+    whether the walls make that clear (see WALL_CLARITY)."""
+    import numpy
+
+    walls = normals[numpy.abs(normals[:, 2]) < 0.5]
+    if len(walls) < 100:
+        return 0.0, False
+    weight = numpy.hypot(walls[:, 0], walls[:, 1])
+    harmonic = numpy.sum(weight * numpy.exp(4j * numpy.arctan2(walls[:, 1], walls[:, 0]))) / numpy.sum(weight)
+    turn = -math.degrees(numpy.angle(harmonic)) / 4
+    return float(turn), bool(abs(harmonic) >= WALL_CLARITY)
+
+
+def orient(bpy, obj, s):
+    """The rotation that turns [obj] upright and to face -Y, and a line
+    saying how it was found."""
+    import numpy
     from mathutils import Matrix, Vector
 
-    obj.data.transform(Matrix.Rotation(math.radians(s["yaw_deg"]), 4, "Z"))
-    points = [v.co for v in obj.data.vertices]
-    low = Vector((min(p.x for p in points), min(p.y for p in points), min(p.z for p in points)))
-    high = Vector((max(p.x for p in points), max(p.y for p in points), max(p.z for p in points)))
+    rng = numpy.random.default_rng(0)
+    how = []
+    rotation = Matrix.Identity(3)
+    if s["origin"] == "base":
+        up, share = support_up(bpy, obj, rng)
+        if up is not None:
+            rotation = up.rotation_difference(Vector((0, 0, 1))).to_matrix()
+            tilt = math.degrees(up.angle(Vector((0, 0, 1))))
+            how.append(f"upright on its base ({share * 100:.0f}% of its hull; tilted {tilt:.1f} deg)")
+        else:
+            rotation = Matrix.Rotation(math.radians(s["pitch_deg"]), 3, "X")
+            how.append(f"no flat base ({share * 100:.1f}% of its hull), so the view's pitch "
+                       f"({s['pitch_deg']:g} deg) is undone")
+    normals = face_sample(obj, ORIENT_SAMPLES, rng) @ numpy.array(rotation).T
+    facing = s["facing_deg"]
+    t = math.radians(facing)
+    turned = numpy.stack([normals[:, 0] * math.cos(t) - normals[:, 1] * math.sin(t),
+                          normals[:, 0] * math.sin(t) + normals[:, 1] * math.cos(t), normals[:, 2]], axis=1)
+    snap, clear = wall_turn(turned)
+    if clear:
+        yaw = facing + snap
+        how.append(f"turned {yaw:.1f} deg (the wall that faced the camera most squarely to the front; "
+                   f"the view's would be {s['yaw_deg']:g})")
+    else:
+        yaw = s["yaw_deg"]
+        how.append(f"turned {yaw:.1f} deg (the view's; no clear walls)")
+    return Matrix.Rotation(math.radians(yaw), 3, "Z") @ rotation, "; ".join(how)
+
+
+def normalise(obj, rotation, s):
+    """Turns [obj] by [rotation], scales it to size_m and moves its origin
+    to the base or centre of its bounding box, all applied to the mesh."""
+    from mathutils import Matrix, Vector
+
+    obj.data.transform(rotation.to_4x4())
+    co = points(obj)
+    low, high = Vector(co.min(axis=0)), Vector(co.max(axis=0))
     scale = s["size_m"] / max(high - low)
     pivot = (low + high) / 2
     if s["origin"] == "base":
@@ -179,7 +661,7 @@ def normalise(bpy, obj, s):
     obj.data.update()
 
 
-def triangulate(bpy, obj):
+def triangulate(obj):
     import bmesh
 
     mesh = bmesh.new()
@@ -189,29 +671,341 @@ def triangulate(bpy, obj):
     mesh.free()
 
 
-def decimate(bpy, obj, budget):
-    """Collapses [obj] to at most [budget] triangles (and close to it)."""
-    triangulate(bpy, obj)
-    for _ in range(DECIMATE_TRIES):
-        count = triangles(obj)
-        if count <= budget:
-            return
-        modifier = obj.modifiers.new("decimate", "DECIMATE")
-        modifier.decimate_type = "COLLAPSE"
-        modifier.ratio = budget / count * 0.995
-        select_only(bpy, [obj], obj)
-        bpy.ops.object.modifier_apply(modifier=modifier.name)
-        triangulate(bpy, obj)
-    if triangles(obj) > budget:
-        sys.exit(f"{PROG}: could not decimate {obj.name} to {budget} triangles ({triangles(obj)})")
-
-
 def copy_object(bpy, obj, name):
     new = obj.copy()
     new.data = obj.data.copy()
     new.name = new.data.name = name
+    new.modifiers.clear()
     bpy.context.scene.collection.objects.link(new)
     return new
+
+
+def apply_modifier(bpy, obj, modifier):
+    """Applies [modifier], the only one on [obj], without operators."""
+    depsgraph = bpy.context.evaluated_depsgraph_get()
+    mesh = bpy.data.meshes.new_from_object(obj.evaluated_get(depsgraph))
+    old, name = obj.data, obj.data.name
+    obj.modifiers.remove(modifier)
+    obj.data = mesh
+    bpy.data.meshes.remove(old)
+    mesh.name = name
+
+
+def remeshed(bpy, obj, voxels, name):
+    """A copy of [obj] remeshed into a closed shell, [voxels] across its
+    longest side."""
+    shell = copy_object(bpy, obj, name)
+    modifier = shell.modifiers.new("remesh", "REMESH")
+    modifier.mode = "VOXEL"
+    modifier.voxel_size = max(extent(obj)) / voxels
+    modifier.adaptivity = 0.0
+    modifier.use_smooth_shade = True
+    apply_modifier(bpy, shell, modifier)
+    return shell
+
+
+def drop_fragments(obj):
+    """Deletes the pieces of [obj] with less than FRAGMENT of its main
+    piece's area; returns how many it dropped and their share of the
+    area."""
+    import bmesh
+
+    mesh = bmesh.new()
+    mesh.from_mesh(obj.data)
+    mesh.faces.ensure_lookup_table()
+    seen, pieces = set(), []
+    for face in mesh.faces:
+        if face.index in seen:
+            continue
+        seen.add(face.index)
+        stack, piece, area = [face], [], 0.0
+        while stack:
+            current = stack.pop()
+            piece.append(current)
+            area += current.calc_area()
+            for edge in current.edges:
+                for other in edge.link_faces:
+                    if other.index not in seen:
+                        seen.add(other.index)
+                        stack.append(other)
+        pieces.append((area, piece))
+    total = sum(area for area, _ in pieces) or 1.0
+    main = max(area for area, _ in pieces) if pieces else 0.0
+    small = [(area, piece) for area, piece in pieces if area < FRAGMENT * main]
+    doomed = [face for _, piece in small for face in piece]
+    if doomed:
+        bmesh.ops.delete(mesh, geom=doomed, context="FACES")
+        mesh.to_mesh(obj.data)
+    mesh.free()
+    return len(pieces) - len(small), len(small), sum(area for area, _ in small) / total
+
+
+def decimated(bpy, source, target, name):
+    """A copy of [source] collapsed to about [target] triangles."""
+    obj = copy_object(bpy, source, name)
+    count = triangles(obj)
+    for _ in range(4):
+        if count <= target:
+            break
+        modifier = obj.modifiers.new("decimate", "DECIMATE")
+        modifier.decimate_type = "COLLAPSE"
+        modifier.use_collapse_triangulate = True
+        modifier.ratio = max(target / count * 0.995, 1e-6)
+        apply_modifier(bpy, obj, modifier)
+        triangulate(obj)
+        new_count = triangles(obj)
+        if new_count >= count:
+            break
+        count = new_count
+    return obj
+
+
+class Surface:
+    """A mesh to measure others against: points on it, picked by area, and
+    a BVH to find the nearest point on it."""
+
+    def __init__(self, bpy, obj, rng):
+        from mathutils.bvhtree import BVHTree
+
+        self.rng = rng
+        self.points = surface_points(obj, ERROR_SAMPLES, rng)
+        self.tree = BVHTree.FromObject(obj, bpy.context.evaluated_depsgraph_get())
+
+    def error(self, bpy, obj):
+        """The distance between [obj] and this surface (see
+        ERROR_PERCENTILE), in metres."""
+        import numpy
+        from mathutils.bvhtree import BVHTree
+
+        tree = BVHTree.FromObject(obj, bpy.context.evaluated_depsgraph_get())
+        there = [nearest_distance(tree, p) for p in self.points]
+        back = [nearest_distance(self.tree, p) for p in surface_points(obj, ERROR_SAMPLES, self.rng)]
+        return float(numpy.percentile(numpy.array(there + back), ERROR_PERCENTILE))
+
+
+def nearest_distance(tree, point):
+    found = tree.find_nearest(point)
+    return found[3] if found[0] is not None else float("inf")
+
+
+def surface_points(obj, count, rng):
+    import numpy
+
+    mesh = obj.data
+    mesh.calc_loop_triangles()
+    tris = numpy.zeros(len(mesh.loop_triangles) * 3, dtype=numpy.int64)
+    mesh.loop_triangles.foreach_get("vertices", tris)
+    tris = tris.reshape(-1, 3)
+    co = points(obj)
+    a, b, c = co[tris[:, 0]], co[tris[:, 1]], co[tris[:, 2]]
+    areas = numpy.linalg.norm(numpy.cross(b - a, c - a), axis=1)
+    picked = rng.choice(len(tris), count, p=areas / areas.sum())
+    r1, r2 = numpy.sqrt(rng.random(count)), rng.random(count)
+    a, b, c = a[picked], b[picked], c[picked]
+    return ((1 - r1)[:, None] * a + (r1 * (1 - r2))[:, None] * b + (r1 * r2)[:, None] * c).tolist()
+
+
+def search(bpy, base, surface, s, name):
+    """The fewest triangles (from MIN_TRIANGLES to the ceiling) [base]
+    simplifies to within the tolerance of [surface]; at the ceiling when
+    none is. Returns (LOD0, its error in metres), or (None, None) when
+    [base] can't be simplified to its ceiling."""
+    tolerance = s["tolerance"] * s["size_m"]
+
+    def attempt(target):
+        obj = decimated(bpy, base, target, f"{name}_try")
+        return obj, surface.error(bpy, obj)
+
+    best, best_error = attempt(s["ceiling"])
+    if triangles(best) > s["ceiling"]:
+        bpy.data.objects.remove(best, do_unlink=True)
+        return None, None
+    if best_error > tolerance:
+        return best, best_error
+    low, high = MIN_TRIANGLES, triangles(best)
+    while high > low * SEARCH_PRECISION:
+        target = max(MIN_TRIANGLES, int(math.sqrt(low * high)))
+        if target >= high:
+            break
+        obj, error = attempt(target)
+        if error <= tolerance and triangles(obj) < triangles(best):
+            bpy.data.objects.remove(best, do_unlink=True)
+            best, best_error, high = obj, error, triangles(obj)
+        else:
+            bpy.data.objects.remove(obj, do_unlink=True)
+            low = target
+    return best, best_error
+
+
+def lod_targets(s, lod0_triangles):
+    return [max(MIN_TRIANGLES, round(lod0_triangles * ratio)) for ratio in s["lod_ratios"][1:]]
+
+
+def simplified_lod(bpy, source, ceiling, target, surface, tolerance, name):
+    """[source] simplified to [target] triangles, or to the fewest above it
+    (and under [ceiling]) that stay within [tolerance] (metres) of
+    [surface]; None when none under [ceiling] does."""
+    best = decimated(bpy, source, target, name)
+    if triangles(best) < ceiling and surface.error(bpy, best) <= tolerance:
+        return best
+    bpy.data.objects.remove(best, do_unlink=True)
+    best = None
+    low, high = target, ceiling
+    while high > low * SEARCH_PRECISION:
+        attempt = int(math.sqrt(low * high))
+        obj = decimated(bpy, source, attempt, name)
+        if triangles(obj) < high and surface.error(bpy, obj) <= tolerance:
+            if best is not None:
+                bpy.data.objects.remove(best, do_unlink=True)
+            best, high = obj, triangles(obj)
+        else:
+            bpy.data.objects.remove(obj, do_unlink=True)
+            low = attempt
+    return best
+
+
+def make_lod(bpy, raw, lod0, voxels0, previous, previous_voxels, target, surface, tolerance, bases, name):
+    """The LOD [name]: [lod0] simplified to [target] triangles, within
+    [tolerance] of [surface] (see simplified_lod()). When that stops short
+    (over LOD_SLACK x [target]), it is made from the coarser shells of
+    LOD_SHELL_VOXELS (those coarser than [voxels0], LOD0's) instead, when
+    one gets closer to [target], with LOD0's UVs carried over (see
+    carry_uvs()); when nothing gets under [previous], the LOD before (from
+    the shell of [previous_voxels]), it is a copy of that. Returns (the
+    LOD, the voxels of the shell it came from, or None when it came from
+    LOD0). [bases] keeps the coarser shells, simplified, for the next LOD;
+    the caller deletes them."""
+    best = simplified_lod(bpy, lod0, triangles(previous), target, surface, tolerance, name)
+    voxels = None
+    for shell_voxels in [v for v in LOD_SHELL_VOXELS if v < voxels0]:
+        if best is not None and triangles(best) <= LOD_SLACK * target:
+            break
+        if shell_voxels not in bases:
+            shell = remeshed(bpy, raw, shell_voxels, f"{raw.name}_shell{shell_voxels}")
+            drop_fragments(shell)
+            triangulate(shell)
+            bases[shell_voxels] = decimated(bpy, shell, max(SEARCH_BASE, 4 * triangles(lod0)),
+                                            f"{raw.name}_base{shell_voxels}")
+            bpy.data.objects.remove(shell, do_unlink=True)
+        ceiling = triangles(best) if best is not None else triangles(previous)
+        lod = simplified_lod(bpy, bases[shell_voxels], ceiling, target, surface, tolerance, name)
+        if lod is not None:
+            if best is not None:
+                bpy.data.objects.remove(best, do_unlink=True)
+            best, voxels = lod, shell_voxels
+    if best is None:
+        best, voxels = copy_object(bpy, previous, name), previous_voxels
+    elif voxels is not None:
+        carry_uvs(lod0, best, tolerance)
+        set_materials(best, list(lod0.data.materials))
+    best.name = best.data.name = name
+    return best, voxels
+
+
+def uv_islands(mesh):
+    """The UV island of each face of the bmesh [mesh] (faces that share an
+    edge and its UVs are on one island), as a list of island numbers."""
+    uv = mesh.loops.layers.uv.active
+    parent = list(range(len(mesh.faces)))
+
+    def root(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    def uv_at(face, vert):
+        return next(loop[uv].uv for loop in face.loops if loop.vert is vert)
+
+    for edge in mesh.edges:
+        if len(edge.link_faces) != 2:
+            continue
+        a, b = edge.link_faces
+        if all((uv_at(a, v) - uv_at(b, v)).length < 1e-6 for v in edge.verts):
+            parent[root(a.index)] = root(b.index)
+    return [root(i) for i in range(len(mesh.faces))]
+
+
+def carry_uvs(lod0, lod, reach):
+    """Gives [lod] (made from another shell than [lod0]) LOD0's UVs, so it
+    shares its texture and condition mask: each face of [lod] is put on the
+    UV island of the face of LOD0 nearest its centre (facing the same way,
+    within [reach] metres, else the nearest), and each of its corners takes
+    the UV of the nearest point on that island. A face that spans islands
+    on LOD0 is squeezed onto one, which shows only from as far as a LOD is
+    seen; the bake's margin covers the islands' edges."""
+    import bmesh
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+    from mathutils.geometry import barycentric_transform
+
+    source = bmesh.new()
+    source.from_mesh(lod0.data)
+    source.faces.ensure_lookup_table()
+    source.verts.ensure_lookup_table()
+    uv = source.loops.layers.uv.active
+    island = uv_islands(source)
+    co = [v.co.copy() for v in source.verts]
+    faces = [[v.index for v in f.verts] for f in source.faces]
+    uvs = [[Vector((loop[uv].uv.x, loop[uv].uv.y, 0.0)) for loop in f.loops] for f in source.faces]
+    whole = BVHTree.FromPolygons(co, faces)
+    members = {}
+    for i, number in enumerate(island):
+        members.setdefault(number, []).append(i)
+    trees = {number: (BVHTree.FromPolygons(co, [faces[i] for i in found]), found)
+             for number, found in members.items()}
+    source.free()
+
+    def uv_on(number, point):
+        tree, found = trees[number]
+        hit, _normal, index, _distance = tree.find_nearest(point)
+        face = found[index]
+        a, b, c = (co[i] for i in faces[face])
+        return barycentric_transform(hit, a, b, c, *uvs[face])
+
+    mesh = bmesh.new()
+    mesh.from_mesh(lod.data)
+    for layer in list(mesh.loops.layers.uv):
+        mesh.loops.layers.uv.remove(layer)
+    target = mesh.loops.layers.uv.new("UVMap")
+    for face in mesh.faces:
+        centre, normal = face.calc_center_median(), face.normal
+        near = [hit for hit in whole.find_nearest_range(centre, reach) if hit[1].dot(normal) > 0]
+        index = min(near, key=lambda hit: hit[3])[2] if near else whole.find_nearest(centre)[2]
+        for loop in face.loops:
+            found = uv_on(island[index], loop.vert.co)
+            loop[target].uv = (found.x, found.y)
+    mesh.to_mesh(lod.data)
+    mesh.free()
+
+
+def simplify(bpy, raw, fine, surface, s, name):
+    """LOD0, searched for (see search()) on [fine], the shell, and when that
+    can't be simplified to the ceiling, on coarser shells (SHELL_VOXELS),
+    whose tunnels and slits have closed; the error is always measured
+    against [fine]. Returns (LOD0, its error in metres, the voxels of the
+    shell it came from), or (None, None, None) when even the coarsest shell
+    can't be simplified to the ceiling."""
+    for voxels in SHELL_VOXELS:
+        shell = fine if voxels == REMESH_VOXELS else remeshed(bpy, raw, voxels, f"{name}_shell{voxels}")
+        if shell is not fine:
+            drop_fragments(shell)
+            triangulate(shell)
+        base = decimated(bpy, shell, max(SEARCH_BASE, 4 * s["ceiling"]), f"{name}_base{voxels}")
+        lod0, error = search(bpy, base, surface, s, name)
+        for obj in {shell, base} - {fine}:
+            bpy.data.objects.remove(obj, do_unlink=True)
+        if lod0 is not None:
+            return lod0, error, voxels
+    return None, None, None
+
+
+def shade(obj, smooth_angle=SHARP_ANGLE):
+    """Smooth shading, with the edges sharper than [smooth_angle] (degrees)
+    flat."""
+    obj.data.shade_smooth()
+    if smooth_angle is not None:
+        obj.data.set_sharp_from_angle(angle=math.radians(smooth_angle))
 
 
 def unwrap(bpy, obj):
@@ -225,124 +1019,292 @@ def unwrap(bpy, obj):
     bpy.ops.object.mode_set(mode="OBJECT")
 
 
-def matte_material(bpy, name, image):
+def new_material(bpy, name):
     material = bpy.data.materials.new(name)
-    material.use_nodes = True
-    nodes = material.node_tree.nodes
-    shader = nodes.get("Principled BSDF")
-    shader.inputs["Roughness"].default_value = 1.0
-    shader.inputs["Metallic"].default_value = 0.0
-    texture = nodes.new("ShaderNodeTexImage")
-    texture.image = image
-    nodes.active = texture
+    if material.node_tree is None or not material.node_tree.nodes:
+        material.use_nodes = True
     return material
 
 
-def link_albedo(material):
-    """Connects the baked image to the base colour, after the bake (before
-    it, the bake would read the image it writes)."""
-    nodes = material.node_tree.nodes
-    texture = next(node for node in nodes if node.type == "TEX_IMAGE")
-    material.node_tree.links.new(texture.outputs["Color"], nodes.get("Principled BSDF").inputs["Base Color"])
+def emission_material(bpy, name, build):
+    """A material that emits what [build](nodes, links) returns (a colour
+    or float socket): what an EMIT bake reads."""
+    material = new_material(bpy, name)
+    nodes, links = material.node_tree.nodes, material.node_tree.links
+    for node in list(nodes):
+        nodes.remove(node)
+    emission = nodes.new("ShaderNodeEmission")
+    output = nodes.new("ShaderNodeOutputMaterial")
+    links.new(emission.outputs["Emission"], output.inputs["Surface"])
+    links.new(build(nodes, links), emission.inputs["Color"])
+    return material
 
 
-def bake(bpy, raw, lod0, s, name, scratch):
-    """Bakes [raw]'s base colour onto [lod0]'s new UVs; returns the image,
-    saved and packed so the .glb carries it."""
-    scene = bpy.context.scene
-    scene.render.engine = "CYCLES"
-    scene.cycles.device = "CPU"
-    scene.cycles.samples = BAKE_SAMPLES
-    scene.render.bake.margin = BAKE_MARGIN
-    size = s["texture_size"]
-    image = bpy.data.images.new(f"{name}_albedo", size, size, alpha=False)
-    lod0.data.materials.clear()
-    lod0.data.materials.append(matte_material(bpy, name, image))
-    select_only(bpy, [raw, lod0], lod0)
-    bpy.ops.object.bake(type="DIFFUSE", pass_filter={"COLOR"}, use_selected_to_active=True,
-                        cage_extrusion=CAGE * s["size_m"], max_ray_distance=RAY * s["size_m"],
-                        margin=BAKE_MARGIN)
-    link_albedo(lod0.data.materials[0])
-    image.filepath_raw = os.path.join(scratch, f"{name}_albedo.png")
+def linked_image(socket):
+    """The image texture node feeding [socket], directly or through a
+    Separate Color node (and which of its channels), or (None, None)."""
+    if not socket.is_linked:
+        return None, None
+    link = socket.links[0]
+    node = link.from_node
+    if node.type == "TEX_IMAGE":
+        return node, None
+    if node.type in ("SEPARATE_COLOR", "SEPRGB") and node.inputs[0].is_linked:
+        source = node.inputs[0].links[0].from_node
+        if source.type == "TEX_IMAGE":
+            return source, link.from_socket.name
+    return None, None
+
+
+def principled(material):
+    if material is None or material.node_tree is None:
+        return None
+    return next((node for node in material.node_tree.nodes if node.type == "BSDF_PRINCIPLED"), None)
+
+
+def source_channel(bpy, material, socket_name, nodes, links):
+    """A socket in [nodes] giving what [material]'s Principled BSDF reads
+    for [socket_name]: a copy of its texture (and channel), else its
+    value."""
+    shader = principled(material)
+    socket = shader.inputs[socket_name] if shader is not None else None
+    texture, channel = linked_image(socket) if socket is not None else (None, None)
+    if texture is not None:
+        node = nodes.new("ShaderNodeTexImage")
+        node.image = texture.image
+        node.interpolation = texture.interpolation
+        if texture.inputs["Vector"].is_linked:
+            uv = texture.inputs["Vector"].links[0].from_node
+            if uv.type == "UVMAP":
+                coord = nodes.new("ShaderNodeUVMap")
+                coord.uv_map = uv.uv_map
+                links.new(coord.outputs["UV"], node.inputs["Vector"])
+        if channel is None:
+            return node.outputs["Color"]
+        split = nodes.new("ShaderNodeSeparateColor")
+        links.new(node.outputs["Color"], split.inputs["Color"])
+        return split.outputs[channel]
+    value = nodes.new("ShaderNodeRGB")
+    default = socket.default_value if socket is not None else (0.0 if socket_name == "Metallic" else 0.8)
+    value.outputs[0].default_value = (tuple(default)[:3] + (1.0,)) if hasattr(default, "__len__") \
+        else (default, default, default, 1.0)
+    return value.outputs[0]
+
+
+def mapped(nodes, links, socket, low, high):
+    """[socket] mapped from [low, high] to 0..1, clamped."""
+    node = nodes.new("ShaderNodeMapRange")
+    node.clamp = True
+    node.inputs["From Min"].default_value = low
+    node.inputs["From Max"].default_value = high
+    links.new(socket, node.inputs["Value"])
+    return node.outputs["Result"]
+
+
+def set_materials(obj, materials):
+    """Gives [obj] [materials], one per slot it had. The slots are
+    replaced in place: clearing them would put every face on the first."""
+    slots = obj.data.materials
+    if len(slots) == len(materials):
+        for i, material in enumerate(materials):
+            slots[i] = material
+        return
+    slots.clear()
+    for material in materials:
+        slots.append(material)
+
+
+class Baker:
+    """Bakes onto LOD0's UVs: each bake() writes one image from one source
+    object, the target's material reading it through its active image
+    node."""
+
+    def __init__(self, bpy, target, s, tolerance):
+        self.bpy = bpy
+        self.target = target
+        self.size = s["texture_size"]
+        scene = bpy.context.scene
+        scene.render.engine = "CYCLES"
+        scene.cycles.device = "CPU"
+        scene.cycles.samples = BAKE_SAMPLES
+        scene.render.bake.margin = BAKE_MARGIN
+        scene.render.bake.margin_type = "EXTEND"
+        self.cage = max(CAGE * s["size_m"], RAY_TOLERANCES * tolerance / 2)
+        self.ray = max(RAY * s["size_m"], RAY_TOLERANCES * tolerance)
+        self.material = new_material(bpy, f"{target.name}_material")
+        self.node = self.material.node_tree.nodes.new("ShaderNodeTexImage")
+        self.material.node_tree.nodes.active = self.node
+        set_materials(target, [self.material])
+
+    def bake(self, source, name, kind="EMIT", data=True):
+        image = self.bpy.data.images.new(name, self.size, self.size, alpha=False)
+        if data:
+            image.colorspace_settings.name = "Non-Color"
+        self.node.image = image
+        select_only(self.bpy, [source, self.target], self.target)
+        options = {"normal_space": "TANGENT"} if kind == "NORMAL" else {}
+        self.bpy.ops.object.bake(type=kind, use_selected_to_active=True, cage_extrusion=self.cage,
+                                 max_ray_distance=self.ray, margin=BAKE_MARGIN, **options)
+        return image
+
+
+def finish_material(material, albedo, normal):
+    """LOD0's material as it is exported: the albedo as the base colour, the
+    normal map, matte."""
+    material.use_backface_culling = True
+    nodes, links = material.node_tree.nodes, material.node_tree.links
+    for node in list(nodes):
+        nodes.remove(node)
+    shader = nodes.new("ShaderNodeBsdfPrincipled")
+    output = nodes.new("ShaderNodeOutputMaterial")
+    links.new(shader.outputs["BSDF"], output.inputs["Surface"])
+    shader.inputs["Roughness"].default_value = 1.0
+    shader.inputs["Metallic"].default_value = 0.0
+    colour = nodes.new("ShaderNodeTexImage")
+    colour.image = albedo
+    links.new(colour.outputs["Color"], shader.inputs["Base Color"])
+    bumps = nodes.new("ShaderNodeTexImage")
+    bumps.image = normal
+    normal_map = nodes.new("ShaderNodeNormalMap")
+    links.new(bumps.outputs["Color"], normal_map.inputs["Color"])
+    links.new(normal_map.outputs["Normal"], shader.inputs["Normal"])
+
+
+def save_image(image, path):
+    image.filepath_raw = path
     image.file_format = "PNG"
     image.save()
-    image.pack()
-    return image
 
 
-def clean(bpy, raw_path, out_path, s, name):
-    """Cleans one raw model up and writes it; returns its report lines."""
+def condition_mask(bpy, cavity, edges, metal, name):
+    """One image of the three bakes' first channels: R, G and B."""
+    import numpy
+
+    size = cavity.size[0]
+    channels = []
+    for image in (cavity, edges, metal):
+        pixels = numpy.zeros(size * size * 4, dtype=numpy.float32)
+        image.pixels.foreach_get(pixels)
+        channels.append(pixels.reshape(-1, 4)[:, 0])
+    mask = bpy.data.images.new(name, size, size, alpha=False)
+    mask.colorspace_settings.name = "Non-Color"
+    rgba = numpy.stack(channels + [numpy.ones_like(channels[0])], axis=1)
+    mask.pixels.foreach_set(numpy.clip(rgba, 0.0, 1.0).ravel())
+    return mask
+
+
+def clean(bpy, job):
+    """Cleans the raw model up and writes the asset; returns the result."""
+    import numpy
+
+    s, name = job["settings"], job["name"]
     bpy.ops.wm.read_homefile(use_empty=True)
-    raw = import_raw(bpy, raw_path)
+    raw = import_raw(bpy, job["raw"])
     raw_triangles = triangles(raw)
-    normalise(bpy, raw, s)
-    lods = [copy_object(bpy, raw, f"{name}_LOD0")]
-    decimate(bpy, lods[0], s["triangles"][0])
-    unwrap(bpy, lods[0])
+    rotation, how = orient(bpy, raw, s)
+    normalise(raw, rotation, s)
+    size = extent(raw)
+    lines = [f"{name}: raw {raw_triangles} triangles -> {job['glb']}", f"  {how}",
+             f"  size {size[0]:.3f} x {size[1]:.3f} x {size[2]:.3f} m (x, y, z; z up), origin at the {s['origin']}"]
+
+    shell = remeshed(bpy, raw, REMESH_VOXELS, f"{name}_shell")
+    kept, dropped, dropped_share = drop_fragments(shell)
+    triangulate(shell)
+    lines.append(f"  shell: {triangles(shell)} triangles in {kept} piece{'s' if kept != 1 else ''}"
+                 + (f"; dropped {dropped} fragment{'s' if dropped != 1 else ''} "
+                    f"({dropped_share * 100:.2f}% of the area)" if dropped else ""))
+    if dropped_share >= FOLIAGE:
+        return {"status": "foliage", "lines": lines,
+                "reason": f"{dropped_share * 100:.1f}% of its surface breaks off into fragments when it is remeshed "
+                          f"(thin leaves, needles or twigs; at most {FOLIAGE * 100:g}% for a solid model)"}
+    surface = Surface(bpy, shell, numpy.random.default_rng(1))
+    lod0, error, voxels = simplify(bpy, raw, shell, surface, s, name)
+    if lod0 is None:
+        return {"status": "foliage", "lines": lines,
+                "reason": f"it can't be simplified to its ceiling of {s['ceiling']} triangles, even from a shell "
+                          f"of {SHELL_VOXELS[-1]} voxels"}
+    lod0.name = lod0.data.name = f"{name}_LOD0"
+    tolerance = s["tolerance"] * s["size_m"]
+    within = "within" if error <= tolerance else "over"
+    lines.append(f"  LOD0: {triangles(lod0)} triangles (ceiling {s['ceiling']}; from the {voxels}-voxel shell), "
+                 f"{error / s['size_m'] * 100:.2f}% of its size off the shell ({within} its tolerance of "
+                 f"{s['tolerance'] * 100:g}%)")
+
+    unwrap(bpy, lod0)
+    shade(lod0)
+    broad = decimated(bpy, shell, BROAD_TRIANGLES, f"{name}_broad")
+    shade(broad, None)
+    edges_source = remeshed(bpy, raw, EDGE_VOXELS, f"{name}_edges")
+    baker = Baker(bpy, lod0, s, tolerance)
+    raw_materials = list(raw.data.materials) or [None]
+
+    set_materials(raw, [emission_material(bpy, f"{name}_albedo_source",
+                                          lambda n, l, m=m: source_channel(bpy, m, "Base Color", n, l))
+                        for m in raw_materials])
+    albedo = baker.bake(raw, f"{name}_albedo", data=False)
+    set_materials(raw, [emission_material(bpy, f"{name}_metal_source",
+                                          lambda n, l, m=m: mapped(n, l, source_channel(bpy, m, "Metallic", n, l),
+                                                                   *METAL_RANGE))
+                        for m in raw_materials])
+    metal = baker.bake(raw, f"{name}_metal")
+
+    def occlusion(nodes, links):
+        node = nodes.new("ShaderNodeAmbientOcclusion")
+        node.only_local = True
+        node.samples = AO_SAMPLES
+        node.inputs["Distance"].default_value = AO_DISTANCE * s["size_m"]
+        return mapped(nodes, links, node.outputs["AO"], *CAVITY_RANGE)
+
+    set_materials(shell, [emission_material(bpy, f"{name}_cavity_source", occlusion)])
+    cavity = baker.bake(shell, f"{name}_cavity")
+
+    def pointiness(nodes, links):
+        return mapped(nodes, links, nodes.new("ShaderNodeNewGeometry").outputs["Pointiness"], *EDGE_RANGE)
+
+    set_materials(edges_source, [emission_material(bpy, f"{name}_edge_source", pointiness)])
+    edges = baker.bake(edges_source, f"{name}_edges")
+    normal = baker.bake(broad, f"{name}_normal", kind="NORMAL")
+
+    os.makedirs(os.path.dirname(job["glb"]), exist_ok=True)
+    mask = condition_mask(bpy, cavity, edges, metal, f"{name}_condition")
+    save_image(mask, job["condition"])
     with tempfile.TemporaryDirectory() as scratch:
-        bake(bpy, raw, lods[0], s, name, scratch)
-        bpy.data.objects.remove(raw, do_unlink=True)
-        for i, budget in enumerate(s["triangles"][1:], 1):
-            lod = copy_object(bpy, lods[0], f"{name}_LOD{i}")
-            decimate(bpy, lod, budget)
+        for image in (albedo, normal):
+            save_image(image, os.path.join(scratch, image.name + ".png"))
+            image.pack()
+        finish_material(baker.material, albedo, normal)
+        for obj in (shell, broad, edges_source):
+            bpy.data.objects.remove(obj, do_unlink=True)
+        lods, shells, bases = [lod0], [None], {}
+        for i, (target, ratio) in enumerate(zip(lod_targets(s, triangles(lod0)), s["lod_ratios"][1:]), 1):
+            lod, lod_voxels = make_lod(bpy, raw, lod0, voxels, lods[-1], shells[-1], target, surface,
+                                       LOD_TOLERANCE * max(error, tolerance) / ratio, bases, f"{name}_LOD{i}")
+            shade(lod)
             lods.append(lod)
-        os.makedirs(os.path.dirname(out_path), exist_ok=True)
+            shells.append(lod_voxels)
+        for obj in [raw] + list(bases.values()):
+            bpy.data.objects.remove(obj, do_unlink=True)
         select_only(bpy, lods, lods[0])
-        bpy.ops.export_scene.gltf(filepath=out_path, export_format="GLB", use_selection=True,
-                                  export_yup=True, export_apply=True, export_materials="EXPORT")
-    size = [max(v.co[axis] for v in lods[0].data.vertices) - min(v.co[axis] for v in lods[0].data.vertices)
-            for axis in range(3)]
-    lines = [f"{name}: raw {raw_triangles} triangles -> {out_path}",
-             f"  size {size[0]:.3f} x {size[1]:.3f} x {size[2]:.3f} m (x, y, z; z up), "
-             f"origin at the {s['origin']}, albedo {s['texture_size']} px"]
-    for i, lod in enumerate(lods):
-        lines.append(f"  LOD{i}: {triangles(lod)} triangles (budget {s['triangles'][i]})")
-    return lines
-
-
-def main():
-    args = parse_args()
-    batch = batches.load_or_exit(PROG, args.batch)
-    raw_dir = os.path.abspath(args.raw_dir or os.path.join(batches.DEFAULT_OUT, batch.name, batches.MODELS))
-    default_out = os.path.join(GENERATED, batch.name)
-    out_dir = os.path.abspath(args.out or default_out)
-    raws = raw_models(batch, raw_dir)
-    print(f"{PROG}: {batches.summary(batch)}; {len(raws)} raw models in {raw_dir}")
-    outputs = {stem: os.path.join(out_dir, stem + ".glb") for stem in raws}
-    if out_dir == default_out:
-        manifest = asset_manifest.Manifest()
-        owned = {stem: [asset_manifest.res_path(path)] for stem, path in outputs.items()}
-        if not owned and args.only:
-            sys.exit(f"{PROG}: no raw model for {', '.join(args.only)} in {raw_dir}")
-        build = manifest.select(PROG, owned, args) if owned else []
-    else:
-        manifest = None
-        unknown = [stem for stem in args.only if stem not in raws]
-        if unknown:
-            sys.exit(f"{PROG}: no raw model for {', '.join(unknown)} in {raw_dir}")
-        build = [stem for stem in raws if stem in args.only or not args.only]
-    for stem in build:
-        image, _path = raws[stem]
-        s = settings(batch, image, args.yaw_offset)
-        print(f"  {stem} ({s['kind']}): LODs {s['triangles']} triangles, {s['texture_size']} px albedo, "
-              f"{s['size_m']} m, origin at the {s['origin']}, turned {s['yaw_deg']} deg -> {outputs[stem]}")
-    if args.dry_run:
-        if not raws:
-            print(f"{PROG}: no raw models yet: run images_to_3d.py and fetch its models/ first")
-        print(f"{PROG}: dry run; nothing written")
-        return 0
-    import bpy
-
-    for stem in build:
-        image, path = raws[stem]
-        for line in clean(bpy, path, outputs[stem], settings(batch, image, args.yaw_offset), stem):
-            print(line)
-        if manifest is not None:
-            manifest.record([asset_manifest.res_path(outputs[stem])], asset_manifest.tool_path(__file__))
-    return 0
+        bpy.ops.export_scene.gltf(filepath=job["glb"], export_format="GLB", use_selection=True,
+                                  export_yup=True, export_apply=True, export_materials="EXPORT",
+                                  export_tangents=True, export_image_format="AUTO")
+    targets = [None] + lod_targets(s, triangles(lod0))
+    lines.append("  " + ", ".join(f"LOD{i}: {triangles(lod)}" + "".join(
+        f" ({note})" for note in (f"from the {lod_voxels}-voxel shell" if lod_voxels else None,
+                                  f"its tolerance stops it short of {target}"
+                                  if target and triangles(lod) > LOD_SLACK * target else None) if note)
+        for i, (lod, target, lod_voxels) in enumerate(zip(lods, targets, shells))) + " triangles")
+    lines.append(f"  {s['texture_size']} px albedo and normal map in the .glb; condition mask "
+                 f"{os.path.basename(job['condition'])}")
+    return {"status": "ok", "lines": lines, "lods": [triangles(lod) for lod in lods],
+            "error": error / s["size_m"]}
 
 
 if __name__ == "__main__":
-    status = main()
+    user_args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
+    if user_args[:1] == ["--worker"]:
+        status = worker_main(user_args[1])
+    else:
+        status = main()
     if status:
         sys.exit(status)

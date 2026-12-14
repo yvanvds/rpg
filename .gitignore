@@ -15,4 +15,5 @@ __pycache__/
 # Raw outputs of the AI asset pipeline (images, raw models, contact sheets;
 # docs/ASSET_PIPELINE.md). Only the cleaned assets in assets/generated/ are
 # committed.
-asset_runs/
+asset_runs/*
+!asset_runs/.gdignore

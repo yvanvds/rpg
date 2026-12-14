@@ -17,8 +17,10 @@ extends RefCounted
 ##   asset and fails.
 ##
 ## After a run, [method record] lists each file it wrote that the manifest
-## doesn't know yet, as [code]draft[/code]. A tool never changes a status:
-## approving is an edit to the manifest.
+## doesn't know yet, as [code]draft[/code], with any details the tool gives
+## (cleanup_generated.py's provenance: [code]batch[/code], [code]id[/code],
+## [code]variant[/code], [code]image_sha256[/code]). A tool never changes a
+## status: approving is an edit to the manifest.
 
 const PATH := "res://tools/asset_manifest.json"
 const DRAFT := "draft"
@@ -154,14 +156,21 @@ func select(tool_name: String, owned: Dictionary, args: PackedStringArray) -> Va
 
 
 ## Lists each of [param files] (written by [param tool], a res:// path)
-## that the manifest doesn't know as a draft, and writes the manifest if
-## that changed it.
-func record(files: Array, tool: String) -> Error:
+## that the manifest doesn't know as a draft, sets [param details] (other
+## keys) on each of their entries, and writes the manifest if that changed
+## it. A status is never changed.
+func record(files: Array, tool: String, details := {}) -> Error:
 	var changed := false
 	for file: String in files:
-		if not assets.has(file) and not file in hand_made:
+		if file in hand_made:
+			continue
+		if not assets.has(file):
 			assets[file] = {"tool": tool, "status": DRAFT}
 			changed = true
+		for key: String in details:
+			if not key in ENTRY_KEYS and assets[file].get(key) != details[key]:
+				assets[file][key] = details[key]
+				changed = true
 	return save() if changed else OK
 
 
@@ -203,5 +212,13 @@ func _entry_text(entry: Dictionary) -> String:
 			ordered.append(key)
 	var parts: Array[String] = []
 	for key: String in ordered:
-		parts.append("%s: %s" % [JSON.stringify(key), JSON.stringify(entry[key])])
+		parts.append("%s: %s" % [JSON.stringify(key), _value_text(entry[key])])
 	return "{" + ", ".join(parts) + "}"
+
+
+## [param value] as the Python twin writes it: JSON reads every number as a
+## float, so a whole number (a provenance's variant) is written as one.
+static func _value_text(value: Variant) -> String:
+	if value is float and is_finite(value) and value == floorf(value) and absf(value) < 9.0e15:
+		return str(int(value))
+	return JSON.stringify(value)

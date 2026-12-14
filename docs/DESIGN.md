@@ -1511,23 +1511,60 @@ cartoonish.
   runs:
   1. Claude writes prompt batches (`asset_batches/<batch>.json`): one fixed
      style block, neutral flat lighting, a plain background and fixed
-     framing (characters in an A-pose, weapons lying flat in side view),
-     from `tools/asset_pipeline/styles.json`.
+     framing (characters in an A-pose, weapons lying flat in side view,
+     clothing worn by an invisible man), from
+     `tools/asset_pipeline/styles.json`. What the first GPU session taught
+     (2026-12-14, #90; details in
+     [`ASSET_PIPELINE.md`](ASSET_PIPELINE.md#style-blocks)):
+     - **The style block is `painterly_v5`**, the best of five versions
+       tried on 36 assets: believable, lightly stylised proportions, soft
+       visible brush strokes, a rich warm palette, a high-fantasy world
+       with a light touch of early industrial invention. `painterly_v1`
+       read as a mobile-game cartoon and is kept only for old batches.
+     - **A style block never names a concrete thing**, not even as an
+       example or exception: the model puts it into every asset (named
+       iron and brass ended up on a boulder and a tree). Materials and
+       accents go in each asset's prompt; the scripts warn when a style
+       block names one from a short list.
+     - **Condition is not a style**: a weathered style block barely
+       changed the images, so condition is per instance in the material
+       (#89, below), and there are no weathered style blocks.
+     - **The single-object framings ask for "exactly one"** object, as
+       "a single" sometimes gave two, and for "no ground, grass or base
+       under it" (untested yet; v5 still put grass tufts under mushrooms
+       and a pine).
+     - **Clothing (kind `gear`) is framed as worn by an invisible man**
+       (`gear_ghost_3q`): a broad-shouldered male torso's shape, with no
+       body, mannequin or stand visible. As a prop or on a dress form it
+       failed (the model draws dress forms as female, and the form swallows
+       or tints the garment); a dark male mannequin grew arms and hid steel
+       armour. Partial armour must say what it leaves out, or it grows
+       into a full suit.
+     - **Hair and beards keep their mannequin-bust framing**: busts and
+       beards looked good.
   2. Text-to-image (Z-Image Turbo) runs on a rented GPU (vast.ai), in one
      batched session.
   3. The owner deletes the bad images, from a contact sheet.
   4. Image-to-3D (Pixal3D) turns the rest into models.
   5. Creatures are rigged (UniRig; **planned**, a later issue).
-  6. Headless Blender cleans up (`tools/blender/cleanup_generated.py`):
-     decimate to a triangle budget per kind, LODs, a re-baked albedo, and
-     normalised scale, orientation and origin, into
-     `assets/generated/<batch>/`.
+  6. Headless Blender cleans up (`tools/blender/cleanup_generated.py`, one
+     process per model): turns the model upright and to face the front,
+     scales it and sets its origin, remeshes it into a clean shell,
+     simplifies it to an error tolerance under a triangle ceiling per kind,
+     makes LODs, and bakes an albedo, a normal map of its broad forms and a
+     condition mask, into `assets/generated/<batch>/`. Trees and other
+     foliage are reported, not cleaned up (see
+     [Asset lifecycle](#asset-lifecycle)).
 
   The runbook, the batch format and the scripts are in
   [`ASSET_PIPELINE.md`](ASSET_PIPELINE.md); the models' licences are in
   [AI pipeline licences](#ai-pipeline-licences). Raw outputs stay out of
-  git (`asset_runs/`); only cleaned assets are committed, with one
-  [`CREDITS.md`](../CREDITS.md) row per batch.
+  git, in `$RPG_ASSET_DATA` (recommended `~/rpg-asset-data/`, outside the
+  checkout, because the kept images can't be made again; `asset_runs/` in
+  the repo when it is not set); raw models are kept Draco-compressed, and
+  only the compressed ones are fetched from the GPU instance (#87). Only
+  cleaned assets are committed, with one [`CREDITS.md`](../CREDITS.md) row
+  per batch.
 - **Characters** are built on one parametric base body; see
   [Player character](#player-character) and [Gear](#gear).
 - **Painterly character materials** (#35): the base body is painted by a
@@ -1549,13 +1586,17 @@ cartoonish.
     stores the ambient occlusion in the vertex colour; the shader darkens the
     albedo by it (`ao_strength`), so creases read as painted in.
   - **Shader**: `scenes/characters/painterly.gdshader` (and
-    `painterly_cutout.gdshader` for the brows and lashes and
-    `painterly_eye.gdshader` for the eyes, all sharing
-    `painterly.gdshaderinc`) replaces the lighting: direct light falls off in
-    a few soft bands (`bands`, `band_softness`), wraps a little past the
-    terminator (`wrap`), tints the terminator warm as if light scattered
-    under the skin (`scatter_color`, `scatter_strength`) and adds a soft rim
-    on the lit side (`rim_*`). Ambient light, shadows and fog come from the
+    `painterly_cutout.gdshader` for the brows and lashes,
+    `painterly_eye.gdshader` for the eyes and `painterly_gear.gdshader` for
+    gear, all sharing `painterly.gdshaderinc`) replaces the lighting: direct
+    light falls off in a few soft bands (`bands`, `band_softness`), wraps a
+    little past the terminator (`wrap`), tints the terminator warm as if
+    light scattered under the skin (`scatter_color`, `scatter_strength`) and
+    adds a soft rim on the lit side (`rim_*`). The bands, wrap, rim and
+    painted highlight are the **banded light characters and props share**
+    (`scenes/shaders/painterly_light.gdshaderinc`, #85), so the two match;
+    the skin scatter, the vertex-colour occlusion and the body zones are the
+    characters' alone. Ambient light, shadows and fog come from the
     [shared environment](#palette-and-lighting) as for everything else, so
     it follows the day and night cycle.
   - **Materials**: one `ShaderMaterial` per surface in
@@ -1569,6 +1610,65 @@ cartoonish.
   `tests/test_base_body_village.gd` under `xvfb-run`:
 
   ![Base body look test](images/base_body_look_test.jpg)
+- **Painterly prop material** (#85): `scenes/world/painterly_prop.gdshader`
+  is for the AI asset pipeline's props (a low-poly mesh with an albedo and a
+  normal map baked from the dense raw model): `albedo_texture` times `tint`,
+  a `normal_texture` (tangent space, flat when unset) at `normal_strength`,
+  and the shared banded light, without the characters' skin scatter (a warm
+  glow at the terminator would look wrong on wood or metal), vertex-colour
+  occlusion or body zones.
+  - **The normal map carries broad forms only**, subtly: plank edges,
+    bevels, a barrel's bulge. `normal_strength` defaults to 0.5. With only
+    about three light bands, fine normal detail makes the band edges
+    zigzag, which reads as noise, not as painted steps; and the generated
+    albedo already has its shading painted in, so a strong normal map would
+    shade the surface twice. The cleanup (#88) bakes it that way: from the
+    scan simplified to 30,000 triangles and shaded smooth.
+  - **Condition is per instance, through the material** (#89, decided on
+    2026-12-14): one model, and every instance of it anywhere from new to
+    battered. A "weathered" style block, tried that day, barely changed the
+    images, cost a generation and a cleanup per condition and tied
+    condition to the mesh. So generated assets are made in their **normal
+    condition**; only damaged *shapes* (a broken leg, a dented helmet) are
+    separate assets.
+    - The cleanup bakes a **condition mask** beside each `.glb`
+      (`<id>_<n>_condition.png`): **R cavities** (ambient occlusion, where
+      dirt collects), **G convex edges** (where the finish wears off
+      first), **B metal** (Pixal3D's metallic, so only metal rusts). The
+      shader reads it as `condition_mask`.
+    - `wear` is an **instance uniform**, 0 (new) to 1 (battered), so every
+      instance shares one material, like the gear's tints. Set it with
+      `PropCondition.set_wear(node, value)`
+      (`scripts/world/prop_condition.gd`), which sets it on every mesh of
+      the prop. Gameplay (durability, use) will drive it later.
+    - As wear rises, the cavities darken with grime, the edges get lighter
+      and scuffed, the metal rusts, and the whole surface loses a little
+      saturation. Each effect spreads from where its mask is strongest
+      (`wear_spread_floor`, `wear_spread_softness`), and the mask is read a
+      mip level or two blurrier than the albedo (`mask_blur`), so the wear
+      comes in broad strokes and still reads as painted. Colours and
+      strengths are uniforms (`grime_*`, `scuff_*`, `rust_*`,
+      `wear_desaturation`), tuned by eye.
+    - **No mask, no wear**: the mask defaults to transparent and its alpha
+      gates every effect, so props without one look as before.
+    - Pixal3D's metallic marks only some metal: on the test set's
+      iron-bound chest the lock rusts, but the iron bands, painted brown in
+      the image, aren't marked metal and only scuff.
+
+    The iron-bound chest of the local test set at wear 0, 0.5 and 1, under
+    the same light (`tools/render_cleanup_review.gd --wear`):
+
+    ![Prop wear](images/prop_wear.jpg)
+  - The KayKit props keep their own materials; each moves to this shader
+    when it is replaced, one asset at a time.
+
+  The look test, lit from the side: the KayKit crate as it is, in the prop
+  shader, and in the prop shader with a normal map of soft bumps (the last
+  two re-unwrapped and in the crate's mean colour, since the KayKit atlas
+  UVs can't carry a normal map; `tests/test_painterly_prop.gd` under
+  `xvfb-run`):
+
+  ![Painterly prop look test](images/painterly_prop_look_test.jpg)
 - **Animation**: no Mixamo; its files may not be redistributed (see
   [`CLAUDE.md`](../CLAUDE.md#asset-licensing)). CC0 sources come first: the
   Quaternius Universal Animation Library, and the KayKit clips retargeted to
@@ -1777,7 +1877,11 @@ how the asset was made.
   consequence.
 - **The manifest**, [`tools/asset_manifest.json`](../tools/asset_manifest.json),
   lists every generated file (path, as `res://`) with the tool that made it
-  and its status, `draft` or `approved`; an entry may carry a `note`. Its
+  and its status, `draft` or `approved`; an entry may carry a `note`. An
+  AI pipeline asset's entries also carry its **provenance** (#88), so it can
+  be made again: its `batch`, the asset's `id` in it, the kept `variant`
+  and the `image_sha256` of the source image (the kept images are the one
+  part of the pipeline that can't be made again). Its
   `hand_made` list names the hand-written files that share the generated
   directories (licence files, the `ShaderMaterial`s). Hand-made and
   third-party assets elsewhere (MPFB, KayKit, Kenney, Quaternius, fonts) are
@@ -1843,6 +1947,39 @@ how the asset was made.
   iterating on one asset, so that rebuilding it shows only the change you
   made. They are not a requirement: an approved asset is not rebuilt, so
   nothing depends on a rerun reproducing it.
+
+**Budgets of the AI pipeline's assets** (#88). A cleaned-up model gets as
+few triangles as keep it within an **error tolerance** of the raw scan, not
+a fixed number:
+
+- LOD0 is the simplest version of the remeshed scan that stays within the
+  kind's `tolerance` of it (0.5% of the model's size for every kind, in
+  `tools/asset_pipeline/kinds.json`; the 99th percentile of the distance,
+  both ways). The kind's `triangles` is only a **ceiling** (props 4,000,
+  weapons 3,000, gear 8,000, hair 12,000), which a batch entry can change
+  (`triangles`); a model that needs more stays at its ceiling and the
+  cleanup says how far off it is. So simple things come out small: on the
+  first test set the longsword is 156 triangles and the iron-bound chest
+  840, where the old fixed budget gave every prop 4,000.
+- LOD1 and LOD2 are a half and a quarter of LOD0, sharing its texture,
+  but never past a looser tolerance (4× and 8× LOD0's), so they never break
+  up. When a model's tiny tunnels (gaps between planks) stop LOD0's
+  simplification short of that, the LOD is made from a coarser remesh
+  whose tunnels have closed, with LOD0's UVs carried over onto it: every
+  LOD still shares LOD0's one texture and condition mask (#93).
+- The textures are an albedo and a **normal map of broad forms only**,
+  baked from the scan simplified to 30,000 triangles, so the banded light
+  of the [prop shader](#art-direction) doesn't zigzag; and a **condition
+  mask** beside the `.glb`, for per-instance wear (#89): R the cavities, G
+  the convex edges, B the metal.
+- **Trees and foliage are out of scope.** Leaves, needles and twigs break
+  up into fragments when the scan is remeshed, and a solid low-poly mesh
+  can't stand for them; the cleanup reports such a model as needing a
+  foliage approach and goes on. That approach is an open question (see
+  [Open questions](#open-questions)).
+
+The steps, numbers and the test set's results are in
+[`ASSET_PIPELINE.md`](ASSET_PIPELINE.md#the-cleanup).
 
 **Variation at scale** comes from a few scripts that make many assets, not
 from one script per model:
@@ -2277,7 +2414,11 @@ The first milestone is a vertical slice.
   `tools/blender/cleanup_generated.py`, run locally through `run.sh`. Like
   Blender, they are build-time tools and not a gate; their `--dry-run`s,
   which need only Python's standard library, are covered by
-  `tests/test_asset_pipeline.gd`. The runbook is
+  `tests/test_asset_pipeline.gd`. `tests/test_cleanup_generated.gd`
+  covers the cleanup's runs with a fake Blender in CI and cleans up a
+  scripted messy chest and shrub where Blender is installed (#88);
+  `tools/render_cleanup_review.gd` renders the results for review. The
+  runbook is
   [`ASSET_PIPELINE.md`](ASSET_PIPELINE.md); the licences are in
   [AI pipeline licences](#ai-pipeline-licences).
 - **Tests**: [GUT](https://github.com/bitwes/Gut) 9.7.1 (MIT), vendored in
@@ -2312,3 +2453,8 @@ settled, move the decision into the relevant section above.
 - **Villagers under attack**: how villagers react if the player attacks
   them. There is no combat against NPCs yet; this belongs with **Combat
   design** above.
+- **Trees and foliage**: the AI pipeline's cleanup can't make game assets
+  of trees and bushes (they need something like a trunk mesh plus leaf
+  cards) and reports them instead (#88). How they are to be made is the
+  owner's decision; #92 tries procedural trees. (Gear made as hollow
+  "ghost" garments breaks up the same way when its cloth is thin.)

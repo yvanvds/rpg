@@ -1,0 +1,9 @@
+{
+	"batch": "cleanup_sample",
+	"description": "The stand-ins tools/blender/sample_dense_glb.py makes, for tests/test_cleanup_generated.gd: a messy chest that cleanup must turn into a clean prop, a slatted crate whose LODs must still reach their ratios, and a shrub it must report as needing a foliage approach.",
+	"assets": [
+		{"id": "sample_chest", "kind": "prop", "prompt": "a wooden chest with a domed lid, brass bands and a brass lock", "style": "painterly_v1", "framing": "prop_3q", "variants": 1, "seed": 1, "size_m": 0.9},
+		{"id": "sample_crate", "kind": "prop", "prompt": "a slatted wooden crate with brass corner posts", "style": "painterly_v1", "framing": "prop_3q", "variants": 1, "seed": 3, "size_m": 0.8},
+		{"id": "sample_shrub", "kind": "prop", "prompt": "a small round shrub", "style": "painterly_v1", "framing": "prop_3q", "variants": 1, "seed": 2, "size_m": 1.2}
+	]
+}

@@ -7,6 +7,8 @@
 		{"id": "copied_look", "kind": "prop", "prompt": "a barrel in the style of Guild Wars", "style": "painterly_v1", "framing": "prop_3q", "variants": 1, "seed": 30},
 		{"id": "odd_kind", "kind": "spaceship", "prompt": "a lantern", "style": "painterly_v1", "framing": "prop_3q", "variants": 1, "seed": 40},
 		{"id": "no_seed", "kind": "prop", "prompt": "a stool", "style": "painterly_v1", "framing": "prop_3q", "variants": 0},
-		{"id": "wrong_framing", "kind": "weapon", "prompt": "a short sword", "style": "oil_painting", "framing": "hair_on_mannequin_3q", "variants": 1, "seed": 50}
+		{"id": "wrong_framing", "kind": "weapon", "prompt": "a short sword", "style": "oil_painting", "framing": "hair_on_mannequin_3q", "variants": 1, "seed": 50},
+		{"id": "too_few_triangles", "kind": "prop", "prompt": "a bucket", "style": "painterly_v1", "framing": "prop_3q", "variants": 1, "seed": 60, "triangles": 4},
+		{"id": "vest_on_a_table", "kind": "gear", "prompt": "a leather vest", "style": "painterly_v5", "framing": "prop_3q", "variants": 1, "seed": 70}
 	]
 }

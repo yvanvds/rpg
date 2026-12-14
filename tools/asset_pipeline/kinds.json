@@ -1,11 +1,11 @@
 {
-	"_comment": "What tools/blender/cleanup_generated.py makes of each kind of asset (docs/ASSET_PIPELINE.md). triangles is LOD0's budget; lod_ratios are each LOD's share of it, LOD0 first. texture_size is the baked albedo's side in pixels. size_m is the longest side of the model's bounding box in metres when its batch entry gives none (for hair and beards, the whole mannequin bust they are made on, shoulders included; their triangle budgets include the bust, which #43 cuts away). origin is where the model's origin goes: base (the centre of the bottom of its bounding box) or center (the centre of the box).",
+	"_comment": "What tools/blender/cleanup_generated.py makes of each kind of asset (docs/ASSET_PIPELINE.md). LOD0 gets the fewest triangles that keep it within tolerance of the remeshed model (a share of its size, the longest side), and never more than triangles, a ceiling a batch entry can change; lod_ratios are each LOD's share of LOD0's triangles, LOD0 first. texture_size is the side in pixels of the baked albedo, normal map and condition mask. size_m is the longest side of the model's bounding box in metres when its batch entry gives none (for hair and beards, the whole mannequin bust they are made on, shoulders included; their triangle ceilings include the bust, which #43 cuts away). origin is where the model's origin goes: base (the centre of the bottom of its bounding box) or center (the centre of the box).",
 	"kinds": {
-		"hair": {"triangles": 12000, "lod_ratios": [1.0, 0.5, 0.25], "texture_size": 1024, "size_m": 0.45, "origin": "base"},
-		"beard": {"triangles": 8000, "lod_ratios": [1.0, 0.5, 0.25], "texture_size": 1024, "size_m": 0.45, "origin": "base"},
-		"prop": {"triangles": 4000, "lod_ratios": [1.0, 0.5, 0.25], "texture_size": 1024, "size_m": 1.0, "origin": "base"},
-		"weapon": {"triangles": 3000, "lod_ratios": [1.0, 0.5, 0.25], "texture_size": 1024, "size_m": 1.0, "origin": "center"},
-		"gear": {"triangles": 8000, "lod_ratios": [1.0, 0.5, 0.25], "texture_size": 2048, "size_m": 0.6, "origin": "base"},
-		"creature": {"triangles": 20000, "lod_ratios": [1.0, 0.4, 0.15], "texture_size": 2048, "size_m": 1.5, "origin": "base"}
+		"hair": {"triangles": 12000, "lod_ratios": [1.0, 0.5, 0.25], "tolerance": 0.005, "texture_size": 1024, "size_m": 0.45, "origin": "base"},
+		"beard": {"triangles": 8000, "lod_ratios": [1.0, 0.5, 0.25], "tolerance": 0.005, "texture_size": 1024, "size_m": 0.45, "origin": "base"},
+		"prop": {"triangles": 4000, "lod_ratios": [1.0, 0.5, 0.25], "tolerance": 0.005, "texture_size": 1024, "size_m": 1.0, "origin": "base"},
+		"weapon": {"triangles": 3000, "lod_ratios": [1.0, 0.5, 0.25], "tolerance": 0.005, "texture_size": 1024, "size_m": 1.0, "origin": "center"},
+		"gear": {"triangles": 8000, "lod_ratios": [1.0, 0.5, 0.25], "tolerance": 0.005, "texture_size": 2048, "size_m": 0.6, "origin": "base"},
+		"creature": {"triangles": 20000, "lod_ratios": [1.0, 0.4, 0.15], "tolerance": 0.005, "texture_size": 2048, "size_m": 1.5, "origin": "base"}
 	}
 }
