@@ -19,7 +19,9 @@ call to $FAKE_VAST_DIR/calls.jsonl. Instance n (counting from 1) gets id
   up counts against the machine);
 - FAKE_SHOW_GARBLED: the instances `show instance` answers nonsense for (an
   error in vast_session.py itself);
-- FAKE_OFFERS: a JSON file of offers, instead of the built-in ones.
+- FAKE_OFFERS: a JSON file of offers, instead of the built-in ones;
+- FAKE_CREDIT: the credit `show user` reports (default 12.34); "fail" makes
+  `show user` fail, "none" leaves the credit out of its answer.
 """
 
 import json
@@ -107,7 +109,13 @@ def vastai(args):
         save(data)
         return out({"success": True})
     if words[:2] == ["show", "user"]:
-        return out({"credit": 12.34})
+        credit = os.environ.get("FAKE_CREDIT", "12.34")
+        if credit == "fail":
+            print("error: 401 Unauthorized", file=sys.stderr)
+            return 1
+        if credit == "none":
+            return out({"username": "fake"})
+        return out({"username": "fake", "credit": float(credit)})
     print(f"fake vastai: unknown command {words}", file=sys.stderr)
     return 2
 

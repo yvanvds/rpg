@@ -210,9 +210,13 @@ status (`draft` or `approved`), in
   money only within a budget and a maximum duration the owner approved for
   that session** (e.g. "sampler_07 plus its 3D, max $5, max 4 h"), and only
   through `tools/asset_pipeline/vast_session.py up --budget USD --max-hours
-  H`, which keeps the guard rails: the price cap, the machine checks, the
-  dead-man switch on the instance and destroy-on-every-exit (see the
-  runbook's "Unattended sessions"). If the work needs more, stop and ask.
+  H`, which keeps the guard rails: the price cap, the credit floor, the
+  machine checks, the dead-man switch on the instance and
+  destroy-on-every-exit (see the runbook's "Unattended sessions"). If the work needs more, stop and ask.
+  **Before renting, check the vast.ai credit** (`vast_session.py status`
+  prints it; `up` refuses on its own too): if it is below $5, or below the
+  session's budget, stop and ask the owner to top up first. Never top up
+  yourself.
   End every session with `vast_session.py down`. The vast.ai API key stays
   on the owner's machine: never read it, and never put it in the repo, a
   log or the conversation. `--dry-run` needs neither key nor money. Its raw outputs

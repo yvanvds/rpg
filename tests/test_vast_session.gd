@@ -1,7 +1,7 @@
 extends GutTest
 ## The unattended vast.ai sessions of the AI asset pipeline (#86;
 ## docs/ASSET_PIPELINE.md): vast_session.py's dry run and its refusal without
-## a budget and a duration; its up, status and down against fake_vast.py (a
+## a budget and a duration, or on too little credit (#105); its up, status and down against fake_vast.py (a
 ## stand-in for vast.ai's CLI, ssh and scp), with a machine that fails its
 ## checks, one whose dead-man switch does not arm, an error mid-way and a
 ## budget too small; the dead-man switch (deadman.sh) against a fake curl; and
@@ -121,6 +121,8 @@ func test_dry_run_prints_the_filters_the_price_cap_the_steps_and_the_dead_man_sw
 	assert_string_contains(text, "dry run: no vastai CLI or API key needed, nothing rented")
 	assert_string_contains(text, "budget: $5.00 over at most 4 h")
 	assert_string_contains(text, "price cap: $1.250/h")
+	assert_string_contains(text, "credit floor: the account's credit must be at least $5.00 (the larger of "
+		+ "--min-credit $5.00 and the budget)")
 	assert_string_contains(text, "GPU one of 4090, L40S, A6000, A100, H100")
 	assert_string_contains(text, "never a 50-series card")
 	for term in ["compute_cap>=700", "compute_cap<=900", "num_gpus=1", "reliability>=0.99", "disk_space>=170",
@@ -183,6 +185,64 @@ func test_up_without_a_key_rents_nothing() -> void:
 		return
 	assert_eq(result[0], 1, result[1])
 	assert_string_contains(result[1], "no vast.ai API key")
+	assert_false(FileAccess.file_exists(_scratch("fake/calls.jsonl")), "nothing was asked of vast.ai")
+
+
+## The calls up made that search or rent.
+func _searched_or_rented() -> Array:
+	var found := []
+	for call: Array in _calls():
+		if call.slice(0, 3) in [["vastai", "search", "offers"], ["vastai", "create", "instance"]]:
+			found.append(call)
+	return found
+
+
+func test_up_refuses_on_too_little_credit_or_credit_it_cannot_read() -> void:
+	var cases := [
+		[["FAKE_CREDIT=4.99"], ["--budget", "1"], "the account's credit is $4.99, below the $5.00 floor: $5.00 is needed"],
+		[["FAKE_CREDIT=7.50"], ["--budget", "10"], "the account's credit is $7.50, below the session's $10.00 budget: $10.00 is needed"],
+		[["FAKE_CREDIT=fail"], ["--budget", "5"], "could not read the account's credit (`vastai show user` failed"],
+		[["FAKE_CREDIT=none"], ["--budget", "5"], "could not read the account's credit (`vastai show user` gave no credit"],
+		[["FAKE_CREDIT=3"], ["--budget", "2", "--min-credit", "4"], "the account's credit is $3.00, below the $4.00 floor"],
+	]
+	for c: Array in cases:
+		after_each()
+		DirAccess.make_dir_recursive_absolute(_scratch(""))
+		var result: Variant = _session(_fake_env(c[0]), ["up", "--max-hours", "4"] + c[1])
+		if result == null:
+			pending("python3 is not available")
+			return
+		assert_eq(result[0], 1, "%s exits 1: %s" % [c, result[1]])
+		assert_string_contains(result[1], c[2])
+		assert_string_contains(result[1], "nothing rented")
+		if not c[0][0].ends_with("fail") and not c[0][0].ends_with("none"):
+			assert_string_contains(result[1], "Ask the owner to top up the vast.ai account first")
+		assert_eq(_searched_or_rented(), [], "%s: no offer searched, nothing rented" % [c])
+		assert_eq(_instances(), [])
+
+
+func test_up_proceeds_with_enough_credit() -> void:
+	# Exactly the floor and the budget; and below $5 when --min-credit allows it.
+	for c: Array in [[["FAKE_CREDIT=5"], ["--budget", "5"]],
+			[["FAKE_CREDIT=3"], ["--budget", "2", "--min-credit", "0"]]]:
+		after_each()
+		DirAccess.make_dir_recursive_absolute(_scratch(""))
+		var result: Variant = _session(_fake_env(c[0]), ["up", "--max-hours", "4"] + c[1])
+		if result == null:
+			pending("python3 is not available")
+			return
+		assert_eq(result[0], 0, "%s: %s" % [c, result[1]])
+		assert_string_contains(result[1], "SSH port: 20001")
+		assert_eq(_instances().size(), 1)
+
+
+func test_up_refuses_a_negative_credit_floor() -> void:
+	var result: Variant = _session(_fake_env(), ["up", "--budget", "5", "--max-hours", "4", "--min-credit", "-1"])
+	if result == null:
+		pending("python3 is not available")
+		return
+	assert_eq(result[0], 2, result[1])
+	assert_string_contains(result[1], "--min-credit can't be below 0; nothing rented")
 	assert_false(FileAccess.file_exists(_scratch("fake/calls.jsonl")), "nothing was asked of vast.ai")
 
 

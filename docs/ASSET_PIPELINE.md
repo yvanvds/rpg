@@ -312,14 +312,31 @@ python3 tools/asset_pipeline/vast_session.py down
    budget. `up` also checks the dead-man switch is armed, and destroys an
    instance whose switch is not.
 5. **The vast.ai credit is the final cap.** Keep the prepaid credit modest
-   (a few sessions' worth) and leave automatic billing (auto-top-up) off, so
-   no bug can spend more than what is in the account.
+   (a few sessions' worth) and automatic top-up off, so no bug can spend
+   more than what is in the account. The console can't be trusted to have
+   it off by default: in the live run (#86, #105) it showed "Enabled but not
+   configured", and it charged the card when the balance fell below $0. To
+   check it is off: Billing → the auto-top-up (auto-billing) setting must
+   read **Disabled**, not "Enabled" in any form; switch it off if not, and
+   check again after a reload.
+6. **A credit floor.** Before searching any offer, `up` reads the
+   account's credit (`vastai show user`) and refuses, renting nothing, when
+   the credit can't be read, is below **$5** (`--min-credit USD` changes
+   the floor, never below 0), or is below the session's `--budget`. It says
+   what is there and what is needed: ask the owner to top up; Claude never
+   tops up itself. The reason: with top-up off, **an empty balance stops
+   instances but doesn't destroy them**, and their disk keeps billing,
+   pushing the balance negative. A session that runs the credit dry stops
+   mid-batch, losing the work in progress, and leaves a stopped instance
+   that bills on, which the dead-man switch may not manage to destroy once
+   the account is empty (`status` warns about stopped instances; `down`
+   destroys them).
 
 What `up` searches for: a GPU on the list (RTX 4090, L40S, RTX A6000, A100,
 H100; never a 50-series card), one GPU, reliability ≥ 0.99, a verified host,
 download ≥ 1 Gb/s and 170 GB of disk, with the image
 `vastai/pytorch:cuda-12.4.1-auto` and SSH. `--dry-run` prints the filters,
-the price cap, the steps and the dead-man switch's on-start command, without
+the price cap, the credit floor, the steps and the dead-man switch's on-start command, without
 the CLI, a key or money. On success `up` prints the SSH host and port;
 `setup_instance.sh` and the rest of [Running a batch](#running-a-batch-from-scratch)
 follow as usual, from step 4.
@@ -335,11 +352,17 @@ checks that one is configured, and runs `vastai`, which reads it. Once:
 
 1. **Install the CLI**: `pipx install vastai` (or `pip install --user
    vastai`).
-2. **Create a full-access key** in the console: Account → Keys → "+New".
-   The console only makes full-access keys; copy it.
-3. **Make a restricted key from it**, which can only search offers, rent,
-   read and destroy instances, and read the account (for the credit), but
-   not move credit or change keys. Save this as `perms.json`:
+2. **Create a restricted key** in the console: Account → Keys → "Create
+   API Key". The dialog makes restricted keys directly (as of the live run,
+   2026-12-15): tick **User → Read**, **Instances → Read** and **Write**,
+   and **Miscellaneous**; leave **Billing** off and 2FA off. That key can
+   search offers, rent, read and destroy instances, and read the account
+   (User → Read alone is enough for `status` to show the credit, and for
+   `up`'s credit floor), but not move credit or change keys. Copy it and go
+   to step 4.
+3. **Fallback, if the dialog only offers full-access keys**: create a
+   full-access key, and make the restricted key from it. Save this as
+   `perms.json`:
 
    ```json
    {"api": {"misc": {}, "user_read": {}, "instance_read": {}, "instance_write": {}}}
@@ -363,9 +386,10 @@ checks that one is configured, and runs `vastai`, which reads it. Once:
 
    (or set `VAST_API_KEY` in your environment instead). Check it with
    `vastai show user`.
-5. **Delete the full-access key** in Account → Keys.
-6. **Billing**: keep the credit modest and automatic billing off (guard
-   rail 5).
+5. **Delete the full-access key** in Account → Keys, if you made one
+   (step 3).
+6. **Billing**: keep the credit modest and automatic top-up off (guard
+   rails 5 and 6).
 
 Your SSH key must be in Account → SSH Keys, as for renting by hand: `up`
 reaches the instance with `ssh`.
