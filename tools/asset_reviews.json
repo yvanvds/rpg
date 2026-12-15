@@ -1,0 +1,4 @@
+{
+	"_comment": "The owner's triage verdicts on the AI pipeline's cleaned models (docs/ASSET_PIPELINE.md, \"Queue and triage\"), keyed by <batch>/<id>_<n>: the tag (tools/asset_pipeline/review_tags.json), the note, whether the problem was already visible in the source image, the date, the asset's cleaned files, the date tools/asset_pipeline/asset_queue.py apply-reviews carried it out (applied; absent until then) and the verdicts it replaced (previous, oldest first). Written by the triage app (#135); committed.",
+	"verdicts": {}
+}

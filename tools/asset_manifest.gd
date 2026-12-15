@@ -19,8 +19,10 @@ extends RefCounted
 ## After a run, [method record] lists each file it wrote that the manifest
 ## doesn't know yet, as [code]draft[/code], with any details the tool gives
 ## (cleanup_generated.py's provenance: [code]batch[/code], [code]id[/code],
-## [code]variant[/code], [code]image_sha256[/code]). A tool never changes a
-## status: approving is an edit to the manifest.
+## [code]variant[/code], [code]image_sha256[/code]). A build tool never
+## changes a status: approving is an edit to the manifest, or, for an AI
+## pipeline asset, the owner's keep, which
+## tools/asset_pipeline/asset_queue.py apply-reviews carries out.
 
 const PATH := "res://tools/asset_manifest.json"
 const DRAFT := "draft"

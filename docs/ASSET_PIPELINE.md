@@ -53,13 +53,146 @@ criteria and the estimate's figures are first guesses and will change.
   approves the asset; a `cleanup:<defect>` becomes a pipeline issue only
   once it recurs, and until then the asset is rerolled.
 
-Those issues add the procedures here.
+Those issues add the procedures here. The queue, the verdicts and the tool
+that connects them (#133) are below; the estimate, the culling and the
+triage app are still to come.
+
+### The queue files
+
+Three data files, and `tools/asset_pipeline/asset_queue.py`, which
+validates all three before every command and refuses to do anything while
+one of them is wrong. (It is not called `queue.py`: a file of that name
+next to the pipeline's scripts would hide Python's own `queue` module from
+them, and the GPU libraries import it.)
+
+- **The queue**, `asset_batches/queue.json`: `{"_comment": …, "requests":
+  [...]}`, one request per line. A request is an asset entry in the
+  [batch format](#writing-a-batch) (`id`, `kind`, `prompt`, `style`,
+  `framing`, `variants`, `seed`, and `size_m`, `triangles`, `note` when
+  wanted), plus:
+
+  | Key | What it is |
+  | --- | --- |
+  | `reason` | `new`, `reroll` (same prompt, new seed) or `reprompt` (a new prompt). |
+  | `source` | Where it came from: `"#N"`, the issue that asked for it, or `"<batch>/<id>_<n>"`, the verdict. |
+  | `replaces` | For a `reroll` or `reprompt` only: `"<batch>/<id>"`, the asset it makes again. |
+  | `review_note` | The owner's note from the verdict, if any. |
+  | `needs_prompt` | `true` on a `reprompt` whose prompt Claude hasn't rewritten yet. A session refuses to start while one is in the queue. |
+  | `session` | The batch that took the request. Absent while it waits. |
+
+  An id is used once among the waiting requests, and once in each session;
+  taken requests stay in the queue, as the record of what each session
+  made and why.
+- **The vocabulary**, `tools/asset_pipeline/review_tags.json`: each tag's
+  `action` (`approve`, `reroll`, `reprompt`, `tally`, `drop`), whether it
+  needs a note (`note_required`), the `description` the triage app shows,
+  and `tally_threshold`, how many cleaned models must carry a
+  `cleanup:<defect>` tag before it becomes a pipeline issue (now 3). A
+  tally tag is named `cleanup:<defect>`, and only a tally tag is; once its
+  pipeline issue is filed, the issue's number goes in its `issue`. The
+  vocabulary and the threshold are first guesses (#132): change them
+  there, never in code.
+- **The verdicts**, `tools/asset_reviews.json`, committed next to
+  `asset_manifest.json`, and written by the triage app (#135). Keyed by
+  `<batch>/<id>_<n>`, one cleaned model each:
+
+  ```json
+  "props_01/crate_2": {"tag": "cleanup:streaks", "note": "streaks down the lid", "in_source_image": false, "date": "2026-12-20", "files": ["res://assets/generated/props_01/crate_2.glb", "res://assets/generated/props_01/crate_2_condition.png"], "applied": "2026-12-21", "previous": [{"tag": "keep", "note": "", "in_source_image": false, "date": "2026-12-19", "files": ["…"], "applied": "2026-12-19"}]}
+  ```
+
+  `in_source_image` says the problem was already visible in the source
+  image (which feeds the culling criteria, #136). `applied` is the date
+  `apply-reviews` carried the verdict out; it is absent until then. A
+  later verdict on the same model replaces the earlier one, which moves to
+  the end of `previous`. A tag that has left the vocabulary stays valid on
+  a verdict that was already applied, and in `previous`.
+
+### Adding requests (in an issue)
+
+An issue that needs models adds requests to the queue, and commits the
+queue; it never rents a GPU itself.
+
+```sh
+# New assets, from a file in the batch format (an entry may also carry reason, source and replaces):
+python3 tools/asset_pipeline/asset_queue.py add new_props.json --source '#140'
+# One new asset, from flags (with no --seed, it gets one past every seed its id used so far):
+python3 tools/asset_pipeline/asset_queue.py add --source '#140' --id oak_stool --kind prop \
+    --prompt "three-legged oak stool" --style painterly_v5 --framing prop_3q --variants 4
+# Make an existing asset again, with a new seed (add --reason reprompt to rewrite its prompt first):
+python3 tools/asset_pipeline/asset_queue.py add --source '#140' --replaces props_01/crate
+python3 tools/asset_pipeline/asset_queue.py list
+```
+
+Check what you add with `--dry-run` first; every command takes it, and
+writes nothing with it.
+
+### Running the queue
+
+Only when the owner says "run the queue", and only within the budget and
+maximum duration the owner approved for the session (see
+[Unattended sessions](#unattended-sessions)):
+
+1. **Apply the verdicts** the owner gave since the last session, and look
+   at the tally:
+
+   ```sh
+   python3 tools/asset_pipeline/asset_queue.py apply-reviews --dry-run
+   python3 tools/asset_pipeline/asset_queue.py apply-reviews
+   python3 tools/asset_pipeline/asset_queue.py tally
+   ```
+
+   Per verdict not applied yet:
+
+   | Tag's action | What `apply-reviews` does |
+   | --- | --- |
+   | `approve` (`keep`) | Sets the asset's entries in `tools/asset_manifest.json` to `approved`: the verdict's `files`, and every entry whose provenance is that batch, id and variant. |
+   | `reroll` | Queues the asset's batch entry again with a seed past every seed its id has used (in every batch and in the queue); `reason` `reroll`. |
+   | `reprompt` | The same, with `reason` `reprompt` and `needs_prompt`: not ready until Claude rewrites the prompt. |
+   | `tally` (`cleanup:<defect>`) | Counts towards the tally, and queues a reroll. |
+   | `drop` | Removes the asset's files (and their `.import` files) and their manifest entries. |
+
+   An asset that is already waiting in the queue is not queued twice
+   (two variants of one asset rerolled make one request); a reprompt turns
+   a waiting reroll of it into a reprompt. It carries out every verdict or
+   none: one it can't (the batch is gone, a file isn't in the manifest)
+   stops it before it writes anything. Commit the manifest, the queue,
+   the verdicts and the removed files together.
+
+   `tally` lists, per `cleanup:` tag, how many cleaned models carry it
+   across every batch, and the ones at or over the threshold under "to
+   file". For each of those, file a `bug` issue for the pipeline (the
+   models it names are its evidence), then put its number in the tag's
+   `issue` in `review_tags.json`, so the next tally says it is filed.
+2. **Rewrite the reprompts.** `list` shows each request that needs a new
+   prompt, with the owner's note. Rewrite its `prompt` in
+   `asset_batches/queue.json` by the note and the rules in
+   [Writing a batch](#writing-a-batch), then delete its `"needs_prompt":
+   true`.
+3. **Make the session's batch**, named like any batch:
+
+   ```sh
+   python3 tools/asset_pipeline/asset_queue.py session queue_01 --dry-run
+   python3 tools/asset_pipeline/asset_queue.py session queue_01
+   ```
+
+   It writes every waiting request, as a plain batch entry, to
+   `asset_batches/queue_01.json`, and marks them taken by `queue_01`. It
+   refuses while a reprompt still needs its prompt, when nothing is
+   waiting, and when the batch exists. Commit the batch and the queue.
+4. **Run the batch** as any other, with the scripts unchanged:
+   [Running a batch](#running-a-batch-from-scratch), from the dry runs to
+   the cleanup. The owner then triages its cleaned models, and the next
+   "run the queue" starts again at 1.
 
 ## The files
 
 | File | What it is |
 | --- | --- |
 | `asset_batches/<batch>.json` | A prompt batch. Committed. |
+| `asset_batches/queue.json` | The request queue: what the next session makes, and what each past session took. Committed. See [The queue files](#the-queue-files). |
+| `tools/asset_pipeline/review_tags.json` | The triage vocabulary: each tag's action, whether it needs a note, and the tally threshold. |
+| `tools/asset_reviews.json` | The owner's triage verdicts on the cleaned models. Committed. |
+| `tools/asset_pipeline/asset_queue.py` | The queue and the verdicts: `add`, `apply-reviews`, `tally`, `session`, `list`. See [Running the queue](#running-the-queue). |
 | `tools/asset_pipeline/styles.json` | Style blocks (the painterly look, in our own words), framing presets (view, lighting, background, image size, and the view's turn and field of view) and the forbidden terms. |
 | `tools/asset_pipeline/kinds.json` | Per kind of asset: whether it makes a model or a texture. For a model, LOD0's triangle ceiling and error tolerance, the LOD ratios, the texture size, the default size in metres, where the origin goes and whether it is squared up or rounded up; for a texture, its finish (tile or cut out) and its size. |
 | `tools/asset_pipeline/batch.py` | The batch format and its validation, shared by every script. |
@@ -94,6 +227,7 @@ python3 tools/asset_pipeline/finish_textures.py asset_batches/trees_01.json --dr
 python3 tools/blender/cleanup_generated.py --batch asset_batches/hair_01.json --dry-run
 tools/asset_pipeline/setup_instance.sh --dry-run
 python3 tools/asset_pipeline/vast_session.py --dry-run up --budget 5 --max-hours 4
+python3 tools/asset_pipeline/asset_queue.py apply-reviews --dry-run
 ```
 
 `tests/test_asset_pipeline.gd` runs these in the GUT suite, on `hair_01` and
@@ -108,6 +242,11 @@ textures, never models, and (when `python3` has Pillow and NumPy) runs
 `cut_out.py --method key` and `finish_textures.py` on stand-in images: the
 bark's opposite edges must meet, the leaf cluster's background must be gone
 and its stem at the bottom centre.
+`tests/test_asset_queue.gd` runs `asset_queue.py` on a scratch project
+(`--root`): `keep` approves, `reroll` queues an unused seed, `drop`
+removes, three `cleanup:streaks` reach the threshold and two don't, a
+session's batch passes `generate_images.py --dry-run` and is refused while
+a reprompt waits, a bad file is rejected, and no `--dry-run` writes.
 `tests/test_vast_session.gd` runs `vast_session.py` against `fake_vast.py`
 (a machine that fails its checks, a switch that doesn't arm, an error and a
 SIGTERM mid-way, a budget too small), `deadman.sh` against a fake `curl`,
