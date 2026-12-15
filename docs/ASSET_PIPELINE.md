@@ -7,14 +7,19 @@ session on a rented GPU:
 1. Claude writes a **prompt batch**, `asset_batches/<batch>.json`.
 2. **Text to image**: `generate_images.py` makes every variant with
    Z-Image Turbo.
-3. **Culling**: the owner looks at the contact sheet and deletes the bad
-   images.
+3. **Culling**: Claude culls the bad images in the session, following
+   written criteria, and logs why each image was kept or dropped (#136; the
+   owner audits the log for the first few sessions). Until #136 lands, the
+   owner culls from the contact sheet, as
+   [Running a batch](#running-a-batch-from-scratch) still describes.
 4. **Image to 3D**: `images_to_3d.py` turns the kept images into raw models
    with Pixal3D.
 5. **Cleanup**: `tools/blender/cleanup_generated.py`, on your own machine,
    turns the raw models into game assets in `assets/generated/<batch>/`.
+6. **Triage**: the owner reviews the cleaned models in a Godot triage app
+   and tags each one (#135); see [Queue and triage](#queue-and-triage).
 
-Steps 2 to 4 run on the rented GPU; 1 and 5 do not need one. Rigging
+Steps 2 to 4 run on the rented GPU; 1, 5 and 6 do not need one. Rigging
 creatures (UniRig) is a later issue.
 
 Some kinds make a **texture**, not a model: the bark and leaf clusters of the
@@ -24,6 +29,31 @@ machine, makes the textures. See [Tree textures](#tree-textures).
 
 The models' licences, and why the pipeline never loads RMBG-2.0 or MoGe-2,
 are in [Design: AI pipeline licences](DESIGN.md#ai-pipeline-licences).
+
+## Queue and triage
+
+Decided on 2026-12-15 (#132); the decisions and their reasons are in
+[Design: Queue and triage](DESIGN.md#queue-and-triage). **It is a work in
+progress**: the tag vocabulary, the recurrence threshold, the culling
+criteria and the estimate's figures are first guesses and will change.
+
+- Issues don't rent GPUs. An issue that needs models (new ones or
+  regenerations) adds requests to the **queue**; a session empties the
+  whole queue, and runs only when the owner says "run the queue", within a
+  budget and a maximum duration the owner approved for it
+  ([Unattended sessions](#unattended-sessions)). The queue and the triage
+  verdicts that feed it: #133.
+- Before that, Claude gives **one estimate** of how long the owner's
+  laptop must stay on, and what it costs, to empty the queue: #134.
+- In the session, **Claude culls the images** by written criteria and logs
+  every decision: #136.
+- After the cleanup, **the owner triages** the cleaned models in a Godot
+  app, tagging each `keep`, `reroll`, `reprompt`, `cleanup:<defect>` or
+  `drop`, with an optional note (required for `reprompt`): #135. `keep`
+  approves the asset; a `cleanup:<defect>` becomes a pipeline issue only
+  once it recurs, and until then the asset is rerolled.
+
+Those issues add the procedures here.
 
 ## The files
 

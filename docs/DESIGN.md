@@ -1768,7 +1768,10 @@ cartoonish.
      happens on the owner's side, destroy on every exit, and a modest
      prepaid credit with automatic billing off as the final cap. The API
      key (a restricted one) stays on the owner's machine.
-  3. The owner deletes the bad images, from a contact sheet.
+  3. Claude culls the bad images in the session, following written
+     criteria, and logs why each was kept or dropped (until 2026-12-15 the
+     owner did it, from a contact sheet; see
+     [Queue and triage](#queue-and-triage)).
   4. Image-to-3D (Pixal3D) turns the rest into models.
   5. Creatures are rigged (UniRig; **planned**, a later issue).
   6. Headless Blender cleans up (`tools/blender/cleanup_generated.py`, one
@@ -1780,6 +1783,8 @@ cartoonish.
      condition mask, into `assets/generated/<batch>/`. Trees and other
      foliage are reported, not cleaned up (see
      [Asset lifecycle](#asset-lifecycle)).
+  7. The owner triages the cleaned models in a Godot triage app; see
+     [Queue and triage](#queue-and-triage).
 
   The runbook, the batch format and the scripts are in
   [`ASSET_PIPELINE.md`](ASSET_PIPELINE.md); the models' licences are in
@@ -1950,6 +1955,58 @@ What is there now:
   `.import` files (`nodes/root_scale`): KayKit Medieval Hexagon ×5, Kenney ×4,
   so scenes place models at scale 1.
 
+### Queue and triage
+
+Decided on 2026-12-15 (#132), with the owner, after PR #131. **All of it
+is a work in progress**: the tag vocabulary, the recurrence threshold, the
+culling criteria and the estimate's figures are first guesses, expected to
+change as sessions teach us more.
+
+Why: one evening of PRs (#101 #102 #111 #112 #125 #126 #129) all started
+from looking closely at one crate, and each quirk found there became its
+own measure-then-decide issue. That doesn't scale to thousands of models.
+So whole batches are reviewed at once, and only **recurring** defects
+become pipeline work; a one-off is rerolled.
+
+1. **GPU sessions are separate from issues.** An issue asks for models
+   (new ones, or regenerations) by adding requests to a **queue** (#133). A
+   session empties the whole queue, and runs only when the owner says "run
+   the queue". The owner still approves a budget and a maximum duration for
+   each session (see [`CLAUDE.md`](../CLAUDE.md)); the session's estimate
+   (3) is what the owner sees before approving them.
+2. **Claude culls the images in the session** (#136), following written
+   culling criteria in the runbook, and logs every kept and dropped image
+   with its reason. No session waits on the owner in the middle. The owner
+   audits the culling log for the first few sessions.
+3. **One estimate** (#134) of the time and cost to empty the queue. The time
+   is how long the owner's **laptop must stay on**: setup, images,
+   image-to-3D, fetching and the local Blender cleanup. Time matters more to
+   the owner than cost. The real times are recorded after each session, to
+   correct the figures.
+4. **The owner triages the cleaned models** in a Godot triage app (#135),
+   with a fixed vocabulary of tags, each mapped to an action, plus a
+   free-text note:
+
+   | Tag | Action |
+   | --- | --- |
+   | `keep` | The asset becomes `approved`. |
+   | `reroll` | Same prompt, new seed; queued. |
+   | `reprompt` | Claude rewrites the prompt before the next session (a note is required); queued. |
+   | `cleanup:<defect>` (`leans`, `oval`, `holes`, `streaks`, `smear`, `fragments`, …) | Tallied across batches; becomes a pipeline issue only once it recurs past a threshold. Until then the asset is rerolled. |
+   | `drop` | Not needed; removed. |
+
+   The verdicts are committed build-time data (#133). When the owner marks
+   a problem as already visible in the source image, that feeds the culling
+   criteria (2).
+5. **The app triages; it does not run sessions.** Claude runs
+   `vast_session.py` and the batch scripts within the approved budget, as
+   before.
+
+The owner's `keep` is what approves an AI pipeline asset; see
+[Asset lifecycle](#asset-lifecycle). The procedures are in
+[`ASSET_PIPELINE.md`](ASSET_PIPELINE.md#queue-and-triage), as the issues
+above build them.
+
 ### AI pipeline licences
 
 Read on 2026-12-13 for #42, from the LICENSE and NOTICE files and the
@@ -2098,7 +2155,13 @@ how the asset was made.
   satisfied with it, after checking its renders by eye, the asset is
   approved in the same commit. The owner does not approve assets by hand.
   The owner reports problems seen in game; each report becomes an issue that
-  puts the named asset back to `draft` and rebuilds it.
+  puts the named asset back to `draft` and rebuilds it. This still holds for
+  script-built assets (props, gear, icons, portraits).
+- **Who approves an AI pipeline asset: the owner**, changed on 2026-12-15
+  (#132). The owner's `keep` in the triage app approves it (see
+  [Queue and triage](#queue-and-triage)). Triage puts every cleaned model
+  in front of the owner anyway, and each tag already decides what happens
+  to the model next; `keep` is the one that ends its review.
 - **What is frozen**: an approved asset's authored content, its shape and
   its paint. Derived steps may still rerun from the approved asset when what
   they depend on changes: fitting a gear piece to the base body (its shape
@@ -2822,6 +2885,11 @@ The first milestone is a vertical slice.
 
 These are not decided. Do not resolve them without the owner; when one is
 settled, move the decision into the relevant section above.
+
+- **Asset triage**: the [queue and triage](#queue-and-triage) workflow is a
+  work in progress. Still open: how often a `cleanup:<defect>` tag must
+  recur before it becomes a pipeline issue, and after how many sessions the
+  owner stops auditing Claude's culling.
 
 - **Live vs. pre-generated content**: how much world content is generated live
   during play versus pre-generated at build time. The current lean is "a lot at
