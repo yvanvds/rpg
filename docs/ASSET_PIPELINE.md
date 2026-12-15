@@ -1165,26 +1165,27 @@ manifest, unless `--manifest` names one.
 ### The test set
 
 The first GPU session's 35 test models (`asset_runs/test3d_01`,
-`test3d_02`; local only), cleaned up on a laptop (4 at a time), as
-props, with their thin sheets thickened (#111). LOD0 triangles, LOD1 and
-LOD2, and LOD0's error:
+`test3d_02`; local only), cleaned up on a laptop (4 at a time), each
+as the kind it should have: furniture and containers squared up (#102),
+vessels rounded up (#126), thin sheets thickened (#111). LOD0 triangles,
+LOD1 and LOD2, and LOD0's error:
 
 | Model | Kind | LOD0 / LOD1 / LOD2 | Error | |
 | --- | --- | --- | --- | --- |
 | `anvil_1` | prop | 878 / 436 / 218 | 0.50% |  |
 | `axe_battle_1` | weapon | 208 / 102 / 50 | 0.45% |  |
-| `barrel_oak_1` | prop | 1,446 / 718 / 360 | 0.48% |  |
+| `barrel_oak_1` | vessel | 1,656 / 822 / 410 | 0.46% | rounded up |
 | `beard_full_1` | beard | 1,140 / 566 / 282 | 0.47% |  |
-| `bed_straw_1` | prop | 2,868 / 1,426 / 712 | 0.49% |  |
-| `bookshelf_1` | prop | 1,380 / 686 / 370 | 0.49% |  |
+| `bed_straw_1` | furniture | 3,004 / 1,494 / 746 | 0.46% |  |
+| `bookshelf_1` | furniture | 1,260 / 626 / 312 | 0.50% | squared up from 1.6° to 2.1° off (#129) |
 | `boots_leather_1` | prop | 2,386 / 1,186 / 592 | 0.49% |  |
 | `bow_recurve_1` | weapon | 238 / 118 / 58 | 0.46% |  |
 | `breastplate_ghost_1` | gear | needs a foliage approach (7.2% fragments) | |  |
-| `chair_wooden_1` | prop | 606 / 300 / 162 | 0.50% |  |
-| `chest_ironbound_1` | prop | 768 / 382 / 190 | 0.45% |  |
+| `chair_wooden_1` | furniture | 606 / 300 / 162 | 0.50% | not squared up (no solid wall) |
+| `chest_ironbound_1` | container | 666 / 330 / 164 | 0.50% |  |
 | `clockwork_device_1` | prop | 3,980 / 1,980 / 990 | 0.54% | over, at the ceiling |
 | `coat_ghost_1` | gear | needs a foliage approach (4.1% fragments) | |  |
-| `crate_wooden_1` | prop | 1,992 / 990 / 494 | 0.44% |  |
+| `crate_wooden_1` | container | 1,738 / 864 / 430 | 0.49% |  |
 | `gloves_leather_1` | prop | 1,818 / 904 / 450 | 0.50% |  |
 | `goggles_brass_1` | prop | needs a foliage approach (10.7% fragments) | |  |
 | `hair_long_braid_1` | hair | 4,228 / 2,102 / 1,050 | 0.50% |  |
@@ -1193,23 +1194,23 @@ LOD2, and LOD0's error:
 | `lantern_brass_1` | prop | 1,818 / 904 / 450 | 0.50% |  |
 | `mushroom_cluster_1` | prop | 2,502 / 1,244 / 622 | 0.48% |  |
 | `pistol_flintlock_1` | weapon | 402 / 198 / 98 | 0.48% |  |
-| `potion_bottle_1` | prop | 730 / 362 / 198 | 0.49% | LOD1 from the 192-voxel shell |
+| `potion_bottle_1` | vessel | 730 / 362 / 198 | 0.49% | round already; LOD1 from the 192-voxel shell |
 | `rock_mossy_1` | prop | 926 / 460 / 230 | 0.47% |  |
 | `staff_wizard_1` | weapon | 338 / 168 / 82 | 0.46% |  |
 | `street_lamp_1` | prop | 336 / 166 / 82 | 0.48% |  |
 | `sword_longsword_1` | weapon | 170 / 84 / 40 | 0.50% |  |
-| `table_tavern_1` | prop | 840 / 416 / 208 | 0.47% |  |
+| `table_tavern_1` | furniture | 840 / 416 / 224 | 0.49% |  |
 | `tome_arcane_1` | prop | 506 / 250 / 124 | 0.50% |  |
 | `tree_dead_1` | prop | needs a foliage approach (8.7% fragments) | |  |
 | `tree_oak_1` | prop | needs a foliage approach (5.1% fragments) | |  |
 | `tree_pine_1` | prop | needs a foliage approach (6.8% fragments) | |  |
 | `tunic_ghost_1` | gear | 1,716 / 852 / 426 | 0.49% |  |
 | `vest_ghost_1` | gear | needs a foliage approach (4.4% fragments) | |  |
-| `workbench_tinker_1` | prop | 1,914 / 952 / 474 | 0.50% |  |
+| `workbench_tinker_1` | furniture | 1,914 / 952 / 474 | 0.49% |  |
 | `bush_berry_1` | prop | no raw model (Pixal3D ran out of memory on it) | | |
 
 Every solid prop and weapon cleans up, most of them well under their
-ceiling: the longsword in 170 triangles, the chest in 768. The trees, and
+ceiling: the longsword in 170 triangles, the chest in 666. The trees, and
 gear whose thin cloth or straps break up, are reported as foliage. Only
 the clockwork device is over its tolerance at the ceiling: its gears have
 more thin parts than 4,000 triangles can follow. A batch entry can give
@@ -1220,7 +1221,7 @@ lost parts (the lantern's wire bail). The ghost coat is too broken in the
 raw model to be usable, and hair is #43's. Each model took 15–75 s and at
 most 4.2 GB.
 
-![Eight of the test set: each raw model as Pixal3D made it, seen from the camera that took the image; then the cleaned LOD0 in the painterly prop shader, from the framing's three-quarter view and from the front (tools/render_cleanup_review.gd)](images/cleanup_test_set.jpg)
+![Eight of the test set, each cleaned as its kind: each raw model as Pixal3D made it, seen from the camera that took the image; then the cleaned LOD0 in the painterly prop shader, from the framing's three-quarter view and from the front (tools/render_cleanup_review.gd)](images/cleanup_test_set.jpg)
 
 ### Trying it without a GPU run
 
