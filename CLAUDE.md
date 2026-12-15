@@ -11,6 +11,8 @@ play time the game queries an LLM for NPC dialogue, NPC decisions and crafting
 judgement. [`docs/DESIGN.md`](docs/DESIGN.md) is the source of truth for design
 decisions. Design changes get recorded there, in the same change that makes
 them; anything listed there under "Open questions" is not decided yet.
+Decisions about character progression go in
+[`docs/PROGRESSION.md`](docs/PROGRESSION.md) instead, in the same way.
 
 ## Workflow
 

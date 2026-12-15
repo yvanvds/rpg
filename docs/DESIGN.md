@@ -5,6 +5,9 @@ are recorded here; when a decision changes, update this document in the same
 change that implements it. Questions that are not yet settled are listed under
 [Open questions](#open-questions) and must not be treated as decided.
 
+How the player's character grows is recorded in its own document,
+[`PROGRESSION.md`](PROGRESSION.md), which is the source of truth for it.
+
 ## Vision
 
 - A **personal-experiment 3D RPG** in Godot, built to goof around in during the
@@ -1011,7 +1014,8 @@ the footer's Make button makes the selected recipe (enabled when the pack
 holds its materials, else the footer says what is missing). The book is the player's, saved per save slot as the `recipes`
 section of `world.json`.
 
-**Not yet**: crafting quality depending on player skill or the kind of bench;
+**Not yet**: crafting quality depending on player skill (see
+[`PROGRESSION.md`](PROGRESSION.md#crafting)) or the kind of bench;
 crafted items as inputs to other crafts; more than one item from one craft.
 
 ![The Workbench while the AI judges: the bench whirs and clanks](images/crafting_working.jpg)
@@ -1652,6 +1656,17 @@ Known gaps:
 
 ![The three outfits, front and back, on the human, elf and dwarf presets (rows)](images/gear_presets.jpg)
 ![The player in the village wearing a crafted jerkin, an open helmet and a sword](images/equipment_village.jpg)
+
+## Character progression
+
+**Not built yet.** The character grows by **learning**: there are no levels and
+no generic experience points, and a patient character can master everything.
+Each field is learned in its own way. Crafters get better by crafting, mages by
+reading and by talking to other mages, and fighters by boasting to a warrior
+about a move they never did. Learning a spell or a move uses up something the
+player gathered for it: insights for magic, deeds for fighting. What is
+decided, what is only a direction and what is still open is in
+[`PROGRESSION.md`](PROGRESSION.md).
 
 ## Camera and controls
 
@@ -2773,7 +2788,12 @@ settled, move the decision into the relevant section above.
 - **Live vs. pre-generated content**: how much world content is generated live
   during play versus pre-generated at build time. The current lean is "a lot at
   build time".
-- **Combat design**: combat exists but is rare. Nothing is designed yet.
+- **Combat design**: combat exists but is rare. Nothing is designed yet. How
+  the player gains moves is recorded in
+  [`PROGRESSION.md`](PROGRESSION.md#fighting); they need a fixed list of
+  effects the engine can execute
+  ([what it depends on](PROGRESSION.md#what-it-depends-on)). The combat design
+  itself stays open.
 - **Race list**: the first races are decided (human, elf and dwarf; see
   [Player character](#player-character)). Still open: which races come next,
   including a **gnome** (Fizzwick, in `data/npcs/fizzwick.json`, is one) and
