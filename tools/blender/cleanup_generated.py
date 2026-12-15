@@ -20,12 +20,21 @@ $RPG_ASSET_DATA, else asset_runs/ in the repo), it runs one Blender process
 2. scales it so the longest side of its bounding box is the asset's size_m
    (its kind's, in tools/asset_pipeline/kinds.json, unless the batch entry
    gives one), at 1 unit = 1 m, and puts its origin at the base or the
-   centre of that box, as the kind says;
+   centre of that box, as the kind says. A model of a boxy kind (furniture,
+   a container: "square_up" in kinds.json) with clear walls is then squared
+   up: its walls are made upright and opposite walls parallel, and its top
+   level (see SQUARE_SAMPLES). A model of a round kind (a vessel:
+   "round_up") whose horizontal slices are oval the same way is rounded up:
+   each slice stretched along their short axis until it is round (see
+   ROUND_SAMPLES);
 3. remeshes it (voxels, REMESH_VOXELS across its longest side) into a clean,
    closed shell and drops the floating fragments (pieces under FRAGMENT of
-   the main piece's area). When the fragments are FOLIAGE of the area or
-   more, the model is mostly leaves, needles or twigs (trees, bushes): it is
-   reported as needing a foliage approach and skipped;
+   the main piece's area). Every remesh grows the model a little first and
+   shrinks the shell back after, so sheets thinner than a voxel (a crate's
+   floor) don't break up into holes (see THICKEN). When the fragments of a
+   plain remesh are FOLIAGE of the area or more, the model is mostly
+   leaves, needles or twigs (trees, bushes): it is reported as needing a
+   foliage approach and skipped;
 4. simplifies the shell to the fewest triangles that stay within the kind's
    tolerance of it (LOD0); the kind's triangles (or the batch entry's) is a
    ceiling, and LOD0 is at the ceiling when even that is not within the
@@ -138,12 +147,105 @@ MIRROR_FINE_DEG = 0.25
 MIRROR_FIT = 0.015
 MIRROR_CLARITY = 0.5
 
+# Squaring up (#102). Pixal3D builds a model from one perspective image, and a
+# boxy model can come out with walls that lean a little: on the test set two
+# of the crate's walls leaned in 2.3 and 2.7 deg, so it narrowed towards the
+# top; the chest's walls leaned up to 2.2 deg, the table's top tilted 1.1 deg
+# (docs/ASSET_PIPELINE.md, "Squaring up"). A model of a kind with "square_up"
+# (furniture, containers; never an organic kind, whose near-flat faces aren't
+# meant to be flat) that has clear walls (see WALL_CLARITY; so a barrel is
+# left alone) is squared up after it is turned and scaled, before it is
+# remeshed, so its tolerance is measured against the squared shape. Its walls
+# are the dominant flat regions facing +X, -X, +Y and -Y: of SQUARE_SAMPLES
+# points on its surface, those on that side of the model (in the outer
+# SQUARE_OUTER of the way from the middle of its bounding box to that side:
+# not the inner face of a table's leg, nor the inside of the opposite wall,
+# which a raw model can have) whose normal is within SQUARE_NORMAL_DEG of the
+# axis; of those, the most at one depth (to SQUARE_FIT of its size), with a
+# plane fitted to them. A wall counts when it is solid (its points cover
+# SQUARE_FILL of the rectangle they span, in a grid of SQUARE_GRID x
+# SQUARE_GRID: not a table's legs, whose splay is meant; the test set's
+# covered 0.38 to 0.59, its walls 0.78 or more), spans SQUARE_SPAN of the
+# model's height, and leans, and is turned from its axis in plan, at most
+# SQUARE_MAX_DEG. Its top is the dominant flat region facing up in its upper
+# part (above SQUARE_TOP of its height: not a crate's floor), when it is solid
+# too (not an open crate's rim), spans SQUARE_SPAN of the model's width and
+# depth and tilts at most SQUARE_MAX_DEG. Every vertex is then moved, not just
+# the walls': across, in proportion to its height and its place along the
+# other axis, so that each wall is upright and square with the axes (with both
+# walls of a pair, the vertices between them are spread between the walls'
+# places at their middle, so the pair is parallel); and up or down, in
+# proportion to its height, so the top is level. So a lock, a band or a handle
+# on a wall moves with it. This is done SQUARE_PASSES times, as each fix
+# shifts the others a little.
+SQUARE_SAMPLES = 200000
+SQUARE_NORMAL_DEG = 30.0
+SQUARE_FIT = 0.008
+SQUARE_SPAN = 0.5
+SQUARE_OUTER = 0.5
+SQUARE_FILL = 0.7
+SQUARE_GRID = 12
+SQUARE_MAX_DEG = 5.0
+SQUARE_TOP = 0.5
+SQUARE_MIN_POINTS = 200
+SQUARE_PASSES = 2
+
+# Rounding up (#126). Pixal3D sometimes builds a round model with a squashed
+# footprint: the test set's barrel is 1.19 : 1 from above, squashed along the
+# line of sight of the camera that took the image, its rim less (1.07 : 1);
+# the other round props are round to within 1-4% (docs/ASSET_PIPELINE.md,
+# "Round footprints"). A model of a kind with "round_up" (vessels: barrels,
+# bottles, jars, pots, buckets, columns) is rounded up after it is turned and
+# scaled, before it is remeshed. Of ROUND_SAMPLES points on its surface, those
+# within ROUND_BAND of its height of the middle of each of ROUND_SLICES
+# horizontal slices are its slice (at least ROUND_MIN_POINTS of them, or it
+# has no outline); the slice's outline is the farthest point
+# in each of ROUND_BINS directions from its centre (twice: from the mean of
+# its points, then from the centre of that outline), and its ellipse the one
+# with the outline's area moments. A slice is round or oval when that
+# ellipse fits its outline: no direction is empty, and its outline is
+# ROUND_FIT or less off the ellipse (the root mean square of the share each
+# direction's radius is off: the test set's barrel is 0.4-1.7% off and the
+# potion bottle's body 0.2-2.1%, the slices through the lantern's frame
+# 4.7% or more). The model is rounded up when such slices span ROUND_SPAN
+# of its height (its main body, not a frame or a handle), their median is
+# oval by ROUND_MIN or more (long : short; less is round enough), and the
+# long axes of the oval ones (by ROUND_MIN) are turned the same way, within
+# ROUND_TURN_DEG of their mean. Each slice is then stretched along the
+# common short axis by the factor that makes its outline's area moments the
+# same along both axes; a slice that isn't round or oval gets its
+# neighbours' (and the ends the nearest's), and the factors are smoothed by
+# a running median of ROUND_SMOOTH slices. Each vertex is stretched by the
+# factor at its height (between the slices' middles, in proportion), about
+# the slices' common centre (the test set's barrel's staves by up to 1.22,
+# its rim by 1.07); then the model is scaled back to size.
+ROUND_SAMPLES = 400000
+ROUND_SLICES = 40
+ROUND_BAND = 0.006
+ROUND_BINS = 120
+ROUND_MIN_POINTS = 300
+ROUND_FIT = 0.03
+ROUND_SPAN = 0.5
+ROUND_MIN = 1.02
+ROUND_TURN_DEG = 5.0
+ROUND_SMOOTH = 3
+
 # The shell: a voxel remesh this many voxels across the model's longest side.
 REMESH_VOXELS = 256
+# A sheet thinner than a voxel falls between the voxels' centres in places,
+# and the remesh leaves holes there: stripes across it where it runs at a
+# slant to the grid. Pixal3D models a crate's floor as two faces 2 mm
+# apart, under the 256-voxel shell's 3 mm (#111). So every remesh grows the
+# model this many voxels along its normals first, which makes such a sheet
+# over a voxel thick, and shrinks the shell back by as much after it.
+# Only the foliage test (see FOLIAGE) remeshes the model as it is: grown,
+# thin leaves and twigs would hold together instead of breaking off.
+THICKEN = 0.6
 # Pieces of the shell with less than this share of the main piece's area are
-# dropped. When they are FOLIAGE of its whole area or more, the model is
-# mostly thin leaves, needles or twigs (or cloth) that break up at this
-# resolution, and needs a foliage approach.
+# dropped. When they are FOLIAGE of its whole area or more in a plain
+# remesh (the model not grown first, see THICKEN), the model is mostly thin
+# leaves, needles or twigs (or cloth) that break up at this resolution, and
+# needs a foliage approach.
 FRAGMENT = 0.01
 FOLIAGE = 0.04
 # The shells LOD0 is simplified from, finest first: a coarser one closes
@@ -237,7 +339,10 @@ def parse_args(argv=None):
     parser.add_argument("--timeout", type=float, default=DEFAULT_TIMEOUT_MIN,
                         help=f"stop a worker after this many minutes (default {DEFAULT_TIMEOUT_MIN})")
     parser.add_argument("--report", help="also write each model's result to this JSON file: {id: {status, reason, "
-                                         "lods (triangles), error and tolerance (shares of its size), ceiling}}")
+                                         "lods (triangles), error and tolerance (shares of its size), ceiling, "
+                                         "lean (how far a squared-up model's walls and top were and are off "
+                                         "upright, square and level at most, in degrees), oval (how oval a rounded-up "
+                                         "model's round slices were and are at most, long : short)}}")
     parser.add_argument("--dry-run", action="store_true", help="validate and print the plan; write nothing")
     asset_manifest.add_arguments(parser)
     return parser.parse_args(argv)
@@ -287,6 +392,8 @@ def settings(batch, image, yaw_offset):
         "texture_size": kind["texture_size"],
         "size_m": asset.get("size_m", kind["size_m"]),
         "origin": kind["origin"],
+        "square_up": bool(kind.get("square_up", False)),
+        "round_up": bool(kind.get("round_up", False)),
         "yaw_deg": FACING_DEG + framing["view_yaw_deg"] + yaw_offset,
         "facing_deg": FACING_DEG + yaw_offset,
         "pitch_deg": framing.get("view_pitch_deg", 0),
@@ -458,7 +565,7 @@ def main():
                    "settings": settings(batch, image, args.yaw_offset)}
             started = time.monotonic()
             result = clean_in_worker(blender, job, scratch, args)
-            report[stem] = {key: result.get(key) for key in ("status", "reason", "lods", "error")}
+            report[stem] = {key: result.get(key) for key in ("status", "reason", "lods", "error", "lean", "oval")}
             report[stem].update(tolerance=job["settings"]["tolerance"], ceiling=job["settings"]["ceiling"])
             took = f"{time.monotonic() - started:.0f} s, {result['peak'] / 1e9:.1f} GB at most"
             for line in result.get("lines", []):
@@ -668,8 +775,8 @@ def mirror_turn(co):
 
 
 def orient(bpy, obj, s):
-    """The rotation that turns [obj] upright and to face -Y, and a line
-    saying how it was found."""
+    """The rotation that turns [obj] upright and to face -Y, a line saying
+    how it was found, and whether it has clear walls (see WALL_CLARITY)."""
     import numpy
     from mathutils import Matrix, Vector
 
@@ -692,6 +799,7 @@ def orient(bpy, obj, s):
     turned = numpy.stack([normals[:, 0] * math.cos(t) - normals[:, 1] * math.sin(t),
                           normals[:, 0] * math.sin(t) + normals[:, 1] * math.cos(t), normals[:, 2]], axis=1)
     snap, clear = wall_turn(turned)
+    walls = clear
     if clear:
         yaw = facing + snap
         how.append(f"turned {yaw:.1f} deg (the wall that faced the camera most squarely to the front; "
@@ -708,7 +816,7 @@ def orient(bpy, obj, s):
             yaw = s["yaw_deg"]
             how.append(f"turned {yaw:.1f} deg (the view's; no clear walls or mirror plane, "
                        f"{fit * 100:.1f}% of its size off)")
-    return Matrix.Rotation(math.radians(yaw), 3, "Z") @ rotation, "; ".join(how)
+    return Matrix.Rotation(math.radians(yaw), 3, "Z") @ rotation, "; ".join(how), walls
 
 
 def normalise(obj, rotation, s):
@@ -725,6 +833,307 @@ def normalise(obj, rotation, s):
         pivot.z = low.z
     obj.data.transform(Matrix.Scale(scale, 4) @ Matrix.Translation(-pivot))
     obj.data.update()
+
+
+# The sides square_up() looks for walls on, and the axis each faces.
+SIDES = {"+x": (1.0, 0.0, 0.0), "-x": (-1.0, 0.0, 0.0), "+y": (0.0, 1.0, 0.0), "-y": (0.0, -1.0, 0.0),
+         "top": (0.0, 0.0, 1.0)}
+
+
+def flat_region(p, n, axis, size, among):
+    """The dominant flat region of the surface samples [p] (points) and [n]
+    (their normals) facing [axis], of those the mask [among] keeps (see
+    SQUARE_SAMPLES): (its plane's unit normal, facing [axis], its offset
+    along that normal, and a mask of the samples on it), or None when there
+    is none."""
+    import numpy
+
+    axis = numpy.array(axis)
+    facing = among & (n @ axis >= math.cos(math.radians(SQUARE_NORMAL_DEG)))
+    if facing.sum() < SQUARE_MIN_POINTS:
+        return None
+    depth = p[facing] @ axis
+    bins = max(1, int(math.ceil((depth.max() - depth.min()) / (SQUARE_FIT * size))))
+    counts, edges = numpy.histogram(depth, bins)
+    best = int(numpy.argmax(counts))
+    normal, offset = axis, (edges[best] + edges[best + 1]) / 2
+    for reach in (3.0, 2.0, 1.0, 1.0, 1.0):
+        on = facing & (numpy.abs(p @ normal - offset) < reach * SQUARE_FIT * size)
+        if on.sum() < SQUARE_MIN_POINTS:
+            return None
+        centre = p[on].mean(axis=0)
+        normal = numpy.linalg.svd(p[on] - centre, full_matrices=False)[2][2]
+        if normal @ axis < 0:
+            normal = -normal
+        offset = float(centre @ normal)
+    return normal, offset, on
+
+
+def filled(co):
+    """The share of the cells of a SQUARE_GRID x SQUARE_GRID grid over the
+    rectangle the 2D points [co] span that hold one of them."""
+    import numpy
+
+    low, high = co.min(axis=0), co.max(axis=0)
+    cells = numpy.minimum((co - low) / numpy.maximum(high - low, 1e-9) * SQUARE_GRID, SQUARE_GRID - 1).astype(int)
+    return len(numpy.unique(cells[:, 0] * SQUARE_GRID + cells[:, 1])) / SQUARE_GRID ** 2
+
+
+def square_planes(obj, rng):
+    """The walls and the top of [obj] that square_up() straightens (see
+    SQUARE_SAMPLES): {side: (unit normal, offset, the mean of its samples)}
+    for the sides of SIDES that have one; the lean of each, in degrees:
+    {side: lean}, a wall's signed (+ when it moves towards +x or +y as it
+    rises), the top's from level; and each wall's turn from its axis in
+    plan, in degrees: {side: turn}, signed (+ when it moves towards +x or
+    +y along the other axis)."""
+    import numpy
+
+    p, n = surface_samples(obj, SQUARE_SAMPLES, rng)
+    low, high = p.min(axis=0), p.max(axis=0)
+    size = float((high - low).max())
+    # How far each sample is from the middle of the box towards each side,
+    # as a share of the way.
+    out = (p - (low + high) / 2) / numpy.maximum((high - low) / 2, 1e-9)
+    planes, leans, turns = {}, {}, {}
+    for side, axis in SIDES.items():
+        if side == "top":
+            among = p[:, 2] >= low[2] + SQUARE_TOP * (high - low)[2]
+        else:
+            among = out @ numpy.array(axis) >= 1 - SQUARE_OUTER
+        found = flat_region(p, n, axis, size, among)
+        if found is None:
+            continue
+        normal, offset, on = found
+        span = p[on].max(axis=0) - p[on].min(axis=0)
+        turn = 0.0
+        if side == "top":
+            lean = math.degrees(math.acos(min(1.0, normal[2])))
+            ok = (span[0] >= SQUARE_SPAN * (high - low)[0] and span[1] >= SQUARE_SPAN * (high - low)[1]
+                  and filled(p[on][:, :2]) >= SQUARE_FILL)
+        else:
+            k = 0 if side[1] == "x" else 1
+            lean = math.degrees(math.atan(-normal[2] / normal[k]))
+            turn = math.degrees(math.atan(-normal[1 - k] / normal[k]))
+            ok = span[2] >= SQUARE_SPAN * (high - low)[2] and filled(p[on][:, [1 - k, 2]]) >= SQUARE_FILL
+        if ok and max(abs(lean), abs(turn)) <= SQUARE_MAX_DEG:
+            planes[side] = (normal, offset, p[on].mean(axis=0))
+            leans[side] = lean
+            if side != "top":
+                turns[side] = turn
+    return planes, leans, turns
+
+
+def straightened(co, planes):
+    """The points [co] moved so that the walls and the top in [planes] (see
+    square_planes()) are upright, square and level (see SQUARE_SAMPLES)."""
+    import numpy
+
+    before = co
+    co = co.copy()
+    base = co[:, 2].min()
+    for k, pair in enumerate((("+x", "-x"), ("+y", "-y"))):
+        walls = [side for side in pair if side in planes]
+        if not walls:
+            continue
+        other = 1 - k
+        reference = sum(planes[side][2] for side in walls) / len(walls)
+
+        def place(side, at):
+            """Where the wall [side] is along axis k at the points [at]
+            (along the other axis and up)."""
+            normal, offset, _ = planes[side]
+            return (offset - normal[other] * at[..., other] - normal[2] * at[..., 2]) / normal[k]
+
+        if len(walls) == 2:
+            a, b = place(pair[1], before), place(pair[0], before)
+            a0, b0 = place(pair[1], reference), place(pair[0], reference)
+            co[:, k] = a0 + (before[:, k] - a) * (b0 - a0) / (b - a)
+        else:
+            co[:, k] = before[:, k] - (place(walls[0], before) - place(walls[0], reference))
+    if "top" in planes:
+        normal, offset, middle = planes["top"]
+        top = (offset - normal[0] * before[:, 0] - normal[1] * before[:, 1]) / normal[2]
+        co[:, 2] = base + (before[:, 2] - base) * (middle[2] - base) / numpy.maximum(top - base, 1e-9)
+    return co
+
+
+def square_up(obj, s, walls):
+    """Squares [obj] up (see SQUARE_SAMPLES) when its kind asks for it and
+    it has clear [walls], and scales it back to size; returns a line saying
+    what it did, or None for a kind that isn't squared up, and how far its
+    walls and top were and are off upright, square and level at most, in
+    degrees (or None)."""
+    import numpy
+    from mathutils import Matrix
+
+    if not s["square_up"]:
+        return None, None
+    if not walls:
+        return "  not squared up: no clear walls", None
+    rng = numpy.random.default_rng(2)
+    planes, leaned, turned = square_planes(obj, rng)
+    if not planes:
+        return (f"  not squared up: no solid wall that spans {SQUARE_SPAN * 100:g}% of its height and leans at "
+                f"most {SQUARE_MAX_DEG:g} deg, nor a flat top"), None
+    leans, turns = leaned, turned
+    for _ in range(SQUARE_PASSES):
+        co = straightened(points(obj), planes)
+        obj.data.vertices.foreach_set("co", co.ravel())
+        obj.data.update()
+        planes, leans, turns = square_planes(obj, rng)
+    normalise(obj, Matrix.Identity(3), s)
+
+    def listed(angles):
+        return ", ".join(f"{side} {angle:+.1f}" if side != "top" else f"top {angle:.1f}"
+                         for side, angle in angles.items())
+
+    def most(*angles):
+        return max((abs(angle) for found in angles for angle in found.values()), default=0.0)
+
+    return (f"  squared up: it leaned {most(leaned):.1f} deg at most ({listed(leaned)}), its walls turned "
+            f"{most(turned):.1f} deg at most from square in plan; now {most(leans, turns):.1f} deg at most "
+            f"({listed(leans)})"), [round(most(leaned, turned), 2), round(most(leans, turns), 2)]
+
+
+def slice_outline(xy, centre):
+    """The outline of the 2D points [xy] seen from [centre]: the farthest of
+    them in each of ROUND_BINS directions, in order round it, and how many
+    directions have none."""
+    import numpy
+
+    d = xy - centre
+    r = numpy.hypot(d[:, 0], d[:, 1])
+    bins = ((numpy.arctan2(d[:, 1], d[:, 0]) + math.pi) / (2 * math.pi) * ROUND_BINS).astype(int) % ROUND_BINS
+    order = numpy.lexsort((r, bins))
+    last = numpy.r_[bins[order][1:] != bins[order][:-1], True]
+    farthest = order[last]
+    return xy[farthest], ROUND_BINS - len(farthest)
+
+
+def area_moments(poly):
+    """The area, centroid and central second moments (per unit area, a 2 x 2
+    matrix) of the closed polygon [poly]."""
+    import numpy
+
+    x, y = poly[:, 0], poly[:, 1]
+    x1, y1 = numpy.roll(x, -1), numpy.roll(y, -1)
+    c = x * y1 - x1 * y
+    area = c.sum() / 2
+    cx = ((x + x1) * c).sum() / (6 * area)
+    cy = ((y + y1) * c).sum() / (6 * area)
+    ixx = ((x * x + x * x1 + x1 * x1) * c).sum() / 12 / area - cx * cx
+    iyy = ((y * y + y * y1 + y1 * y1) * c).sum() / 12 / area - cy * cy
+    ixy = ((x * y1 + 2 * x * y + 2 * x1 * y1 + x1 * y) * c).sum() / 24 / area - cx * cy
+    return abs(area), numpy.array([cx, cy]), numpy.array([[ixx, ixy], [ixy, iyy]])
+
+
+def round_slices(p):
+    """The ellipses of the ROUND_SLICES horizontal slices of the surface
+    samples [p] (see ROUND_SAMPLES): for each slice, its middle's height
+    (z) and, when it has the points, its centre, its outline's moments, its
+    ratio (long : short), its long axis (a unit 2D vector), how far its
+    outline is off the ellipse (fit; None when a direction is empty), and
+    whether it is round or oval (round)."""
+    import numpy
+
+    low, high = p.min(axis=0), p.max(axis=0)
+    height = high[2] - low[2]
+    found = []
+    for i in range(ROUND_SLICES):
+        z = low[2] + (i + 0.5) / ROUND_SLICES * height
+        xy = p[numpy.abs(p[:, 2] - z) <= ROUND_BAND * height][:, :2]
+        item = {"z": float(z), "round": False}
+        found.append(item)
+        if len(xy) < ROUND_MIN_POINTS:
+            continue
+        centre = xy.mean(axis=0)
+        for _ in range(2):
+            poly, empty = slice_outline(xy, centre)
+            if empty or len(poly) < 3:
+                break
+            _, centre, moments = area_moments(poly)
+        if empty or len(poly) < 3:
+            continue
+        w, v = numpy.linalg.eigh(moments)
+        if w[0] <= 0:
+            continue
+        # The ellipse with these moments has the semi-axes 2 sqrt(w): its
+        # radius in the direction u is 1 / sqrt(u' (4 moments)^-1 u).
+        d = poly - centre
+        r = numpy.hypot(d[:, 0], d[:, 1])
+        u = d / numpy.maximum(r, 1e-12)[:, None]
+        inverse = numpy.linalg.inv(4 * moments)
+        r_ellipse = 1 / numpy.sqrt(numpy.einsum("ij,jk,ik->i", u, inverse, u))
+        fit = float(numpy.sqrt(numpy.mean((r / r_ellipse - 1) ** 2)))
+        item.update(centre=centre, moments=moments, ratio=float(math.sqrt(w[1] / w[0])), long=v[:, 1],
+                    fit=fit, round=fit <= ROUND_FIT)
+    return found
+
+
+def common_axis(slices):
+    """The mean long axis of the oval [slices] (by ROUND_MIN), each weighted
+    by how oval it is, as a unit 2D vector; and how far the farthest of
+    theirs is turned from it, in degrees."""
+    import numpy
+
+    oval = [s for s in slices if s["ratio"] >= ROUND_MIN]
+    angles = numpy.array([math.atan2(s["long"][1], s["long"][0]) for s in oval])
+    weights = numpy.array([s["ratio"] - 1 for s in oval])
+    mean = numpy.angle(numpy.sum(weights * numpy.exp(2j * angles))) / 2
+    apart = numpy.degrees(numpy.abs((angles - mean + math.pi / 2) % math.pi - math.pi / 2))
+    return numpy.array([math.cos(mean), math.sin(mean)]), float(apart.max())
+
+
+def round_up(obj, s):
+    """Rounds [obj] up (see ROUND_SAMPLES) when its kind asks for it and its
+    slices agree, and scales it back to size; returns a line saying what it
+    did, or None for a kind that isn't rounded up, and how oval its round
+    slices were and are at most (long : short), or None."""
+    import numpy
+    from mathutils import Matrix
+
+    if not s["round_up"]:
+        return None, None
+    rng = numpy.random.default_rng(3)
+    slices = round_slices(surface_samples(obj, ROUND_SAMPLES, rng)[0])
+    body = [item for item in slices if item["round"]]
+    share = len(body) / ROUND_SLICES
+    if share < ROUND_SPAN:
+        return (f"  not rounded up: only {share * 100:.0f}% of its height is round or oval in plan (at least "
+                f"{ROUND_SPAN * 100:g}% for its main body; a frame or a handle isn't)"), None
+    ratios = [item["ratio"] for item in body]
+    median = float(numpy.median(ratios))
+    if median < ROUND_MIN:
+        return f"  not rounded up: round already ({median:.3f} : 1, the median of its round slices)", None
+    long, apart = common_axis(body)
+    if apart > ROUND_TURN_DEG:
+        return (f"  not rounded up: its oval slices are turned {apart:.1f} deg apart (at most {ROUND_TURN_DEG:g} "
+                "deg for a squashed round thing)"), None
+    short = numpy.array([-long[1], long[0]])
+    heights = numpy.array([item["z"] for item in slices])
+    measured = numpy.array([math.sqrt((long @ item["moments"] @ long) / (short @ item["moments"] @ short))
+                            for item in body])
+    factors = numpy.interp(heights, [item["z"] for item in body], measured)
+    reach = ROUND_SMOOTH // 2
+    padded = numpy.r_[[factors[0]] * reach, factors, [factors[-1]] * reach]
+    factors = numpy.array([numpy.median(padded[i:i + ROUND_SMOOTH]) for i in range(len(factors))])
+    centre = numpy.median([item["centre"] for item in body], axis=0)
+    co = points(obj)
+    stretch = numpy.interp(co[:, 2], heights, factors)
+    across = (co[:, :2] - centre) @ short
+    co[:, :2] += ((stretch - 1) * across)[:, None] * short[None, :]
+    obj.data.vertices.foreach_set("co", co.ravel())
+    obj.data.update()
+    normalise(obj, Matrix.Identity(3), s)
+    after = [item for item in round_slices(surface_samples(obj, ROUND_SAMPLES, rng)[0]) if item["round"]]
+    now = [item["ratio"] for item in after] or [float("nan")]
+    turn = (math.degrees(math.atan2(long[1], long[0])) + 90) % 180 - 90
+    return (f"  rounded up: its round slices ({share * 100:.0f}% of its height) were {median:.3f} : 1 (median; "
+            f"{min(ratios):.3f} to {max(ratios):.3f}), their long axes {turn:+.1f} deg from x and {apart:.1f} deg "
+            f"apart at most; stretched {factors.min():.3f} to {factors.max():.3f} along the short axis; now "
+            f"{numpy.median(now):.3f} : 1 (median; at most {max(now):.3f})"), [round(max(ratios), 3),
+                                                                            round(max(now), 3)]
 
 
 def triangulate(obj):
@@ -757,16 +1166,32 @@ def apply_modifier(bpy, obj, modifier):
     mesh.name = name
 
 
-def remeshed(bpy, obj, voxels, name):
+def offset(obj, distance):
+    """Moves each vertex of [obj] [distance] metres along its normal (out
+    when [distance] is positive)."""
+    import numpy
+
+    mesh = obj.data
+    normals = numpy.zeros(len(mesh.vertices) * 3)
+    mesh.vertices.foreach_get("normal", normals)
+    mesh.vertices.foreach_set("co", (points(obj) + distance * normals.reshape(-1, 3)).ravel())
+    mesh.update()
+
+
+def remeshed(bpy, obj, voxels, name, thicken=THICKEN):
     """A copy of [obj] remeshed into a closed shell, [voxels] across its
-    longest side."""
+    longest side; grown by [thicken] voxels before the remesh and shrunk
+    back by as much after it, so its thin sheets stay whole."""
+    voxel = max(extent(obj)) / voxels
     shell = copy_object(bpy, obj, name)
+    offset(shell, thicken * voxel)
     modifier = shell.modifiers.new("remesh", "REMESH")
     modifier.mode = "VOXEL"
-    modifier.voxel_size = max(extent(obj)) / voxels
+    modifier.voxel_size = voxel
     modifier.adaptivity = 0.0
     modifier.use_smooth_shade = True
     apply_modifier(bpy, shell, modifier)
+    offset(shell, -thicken * voxel)
     return shell
 
 
@@ -855,6 +1280,13 @@ def nearest_distance(tree, point):
 
 
 def surface_points(obj, count, rng):
+    """[count] points on [obj]'s surface, picked by area, as a list."""
+    return surface_samples(obj, count, rng)[0].tolist()
+
+
+def surface_samples(obj, count, rng):
+    """[count] points on [obj]'s surface, picked by area, and the normals
+    of the triangles they are on: two (count, 3) arrays."""
     import numpy
 
     mesh = obj.data
@@ -864,11 +1296,13 @@ def surface_points(obj, count, rng):
     tris = tris.reshape(-1, 3)
     co = points(obj)
     a, b, c = co[tris[:, 0]], co[tris[:, 1]], co[tris[:, 2]]
-    areas = numpy.linalg.norm(numpy.cross(b - a, c - a), axis=1)
+    cross = numpy.cross(b - a, c - a)
+    areas = numpy.linalg.norm(cross, axis=1)
     picked = rng.choice(len(tris), count, p=areas / areas.sum())
     r1, r2 = numpy.sqrt(rng.random(count)), rng.random(count)
     a, b, c = a[picked], b[picked], c[picked]
-    return ((1 - r1)[:, None] * a + (r1 * (1 - r2))[:, None] * b + (r1 * r2)[:, None] * c).tolist()
+    normals = cross[picked] / areas[picked, None]
+    return (1 - r1)[:, None] * a + (r1 * (1 - r2))[:, None] * b + (r1 * r2)[:, None] * c, normals
 
 
 def search(bpy, base, surface, s, name):
@@ -899,6 +1333,8 @@ def search(bpy, base, surface, s, name):
             best, best_error, high = obj, error, triangles(obj)
         else:
             bpy.data.objects.remove(obj, do_unlink=True)
+            if target <= low:
+                break
             low = target
     return best, best_error
 
@@ -926,6 +1362,8 @@ def simplified_lod(bpy, source, ceiling, target, surface, tolerance, name):
             best, high = obj, triangles(obj)
         else:
             bpy.data.objects.remove(obj, do_unlink=True)
+            if attempt <= low:
+                break
             low = attempt
     return best
 
@@ -1267,22 +1705,28 @@ def clean(bpy, job):
     bpy.ops.wm.read_homefile(use_empty=True)
     raw = import_raw(bpy, job["raw"])
     raw_triangles = triangles(raw)
-    rotation, how = orient(bpy, raw, s)
+    rotation, how, walls = orient(bpy, raw, s)
     normalise(raw, rotation, s)
+    squared, lean = square_up(raw, s, walls)
+    rounded, oval = round_up(raw, s)
     size = extent(raw)
-    lines = [f"{name}: raw {raw_triangles} triangles -> {job['glb']}", f"  {how}",
-             f"  size {size[0]:.3f} x {size[1]:.3f} x {size[2]:.3f} m (x, y, z; z up), origin at the {s['origin']}"]
+    lines = [f"{name}: raw {raw_triangles} triangles -> {job['glb']}", f"  {how}"] + [
+        line for line in (squared, rounded) if line] + [
+        f"  size {size[0]:.3f} x {size[1]:.3f} x {size[2]:.3f} m (x, y, z; z up), origin at the {s['origin']}"]
 
+    plain = remeshed(bpy, raw, REMESH_VOXELS, f"{name}_plain", thicken=0.0)
+    _, _, broken = drop_fragments(plain)
+    bpy.data.objects.remove(plain, do_unlink=True)
+    if broken >= FOLIAGE:
+        return {"status": "foliage", "lines": lines,
+                "reason": f"{broken * 100:.1f}% of its surface breaks off into fragments when it is remeshed "
+                          f"(thin leaves, needles or twigs; at most {FOLIAGE * 100:g}% for a solid model)"}
     shell = remeshed(bpy, raw, REMESH_VOXELS, f"{name}_shell")
     kept, dropped, dropped_share = drop_fragments(shell)
     triangulate(shell)
     lines.append(f"  shell: {triangles(shell)} triangles in {kept} piece{'s' if kept != 1 else ''}"
                  + (f"; dropped {dropped} fragment{'s' if dropped != 1 else ''} "
                     f"({dropped_share * 100:.2f}% of the area)" if dropped else ""))
-    if dropped_share >= FOLIAGE:
-        return {"status": "foliage", "lines": lines,
-                "reason": f"{dropped_share * 100:.1f}% of its surface breaks off into fragments when it is remeshed "
-                          f"(thin leaves, needles or twigs; at most {FOLIAGE * 100:g}% for a solid model)"}
     surface = Surface(bpy, shell, numpy.random.default_rng(1))
     lod0, error, voxels = simplify(bpy, raw, shell, surface, s, name)
     if lod0 is None:
@@ -1362,8 +1806,8 @@ def clean(bpy, job):
         for i, (lod, target, lod_voxels) in enumerate(zip(lods, targets, shells))) + " triangles")
     lines.append(f"  {s['texture_size']} px albedo and normal map in the .glb; condition mask "
                  f"{os.path.basename(job['condition'])}")
-    return {"status": "ok", "lines": lines, "lods": [triangles(lod) for lod in lods],
-            "error": error / s["size_m"]}
+    return {"status": "ok", "lines": lines, "lods": [triangles(lod) for lod in lods], "lean": lean,
+            "oval": oval, "error": error / s["size_m"]}
 
 
 if __name__ == "__main__":

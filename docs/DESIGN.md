@@ -1773,7 +1773,8 @@ cartoonish.
   5. Creatures are rigged (UniRig; **planned**, a later issue).
   6. Headless Blender cleans up (`tools/blender/cleanup_generated.py`, one
      process per model): turns the model upright and to face the front,
-     scales it and sets its origin, remeshes it into a clean shell,
+     scales it and sets its origin, squares up furniture and containers,
+     rounds up vessels, remeshes it into a clean shell,
      simplifies it to an error tolerance under a triangle ceiling per kind,
      makes LODs, and bakes an albedo, a normal map of its broad forms and a
      condition mask, into `assets/generated/<batch>/`. Trees and other
@@ -1886,11 +1887,17 @@ cartoonish.
   - The KayKit props keep their own materials; each moves to this shader
     when it is replaced, one asset at a time.
 
-  The look test, lit from the side: the KayKit crate as it is, in the prop
-  shader, and in the prop shader with a normal map of soft bumps (the last
-  two re-unwrapped and in the crate's mean colour, since the KayKit atlas
-  UVs can't carry a normal map; `tests/test_painterly_prop.gd` under
-  `xvfb-run`):
+  The look test (#101), on the iron-bound chest of the local test set as
+  `tools/blender/cleanup_generated.py` cleans it up: in the prop shader
+  with its baked albedo, without its baked normal map, with it at the
+  default `normal_strength` (0.5) and at 1.0; in the three-quarter view
+  and from the front, under the same light from the front left
+  (`tools/render_cleanup_review.gd --normal-strength`). The normal map
+  stays on broad forms: it rounds the lid and lifts the bevels of the
+  bands and the lock, and evens out a facet of the low-poly mesh across
+  the front, with no fine noise, no zigzag in the bands and no second
+  shading over the painted-in albedo. At 0.5 it is subtle; at 1.0 the lid
+  reads rounder and the band edges harder.
 
   ![Painterly prop look test](images/painterly_prop_look_test.jpg)
 - **Animation**: no Mixamo; its files may not be redistributed (see
@@ -2202,6 +2209,35 @@ a fixed number:
   foliage approach and goes on. Trees and bushes are procedural instead,
   and the pipeline makes only their textures (see
   [Trees and foliage](#trees-and-foliage)).
+
+- **Furniture and containers are squared up** (#102). Pixal3D builds a
+  model from one perspective image, and a boxy one can come out with walls
+  that lean a degree or three (the test set's crate narrowed towards the
+  top, two of its walls 2.3° and 2.7° in), which reads as badly made in a
+  world of straight buildings. The cleanup itself keeps the lean, within
+  its tolerance. So the kinds `furniture` and `container` (props in every
+  other way; `square_up` in `kinds.json`) have their solid walls made
+  upright and parallel and their top level, by moving every vertex in
+  proportion to its height, before the model is remeshed. Splayed legs,
+  round and organic things are left alone: a barrel has no clear walls, a
+  table's legs aren't solid walls, and a rock or a creature is never of
+  those kinds.
+
+- **Vessels are rounded up** (#126). Pixal3D sometimes squashes a round
+  model along the line of sight of the camera that took the image: the
+  test set's barrel came out 1.19 : 1 from above (0.82 m wide, 0.69 m
+  deep), while its bottle, lantern and mushrooms are round to within a few
+  percent (#112). An oval barrel next to round ones reads as wrong, and
+  making it again costs a GPU session and may come out oval again. So the
+  kind `vessel` (barrels, bottles, jars, pots, buckets, columns; a prop in
+  every other way; `round_up` in `kinds.json`) has its horizontal slices
+  fitted with ellipses and, when the slices that fit span its main body
+  and are oval the same way, each stretched along the short axis until it
+  is round, before the model is remeshed. The stretch follows the height
+  (the barrel's rim was rounder than its staves), and lengthens the depth
+  Pixal3D guessed rather than shortening the width the camera saw. A
+  vessel whose main body isn't round in plan (a lantern's frame) is left
+  alone; something oval on purpose (an oval tub) is a `prop`.
 
 The steps, numbers and the test set's results are in
 [`ASSET_PIPELINE.md`](ASSET_PIPELINE.md#the-cleanup).
@@ -2761,7 +2797,9 @@ The first milestone is a vertical slice.
   `tests/test_asset_pipeline.gd`, and `vast_session.py`'s runs, against a
   fake vast.ai CLI, by `tests/test_vast_session.gd`. `tests/test_cleanup_generated.gd`
   covers the cleanup's runs with a fake Blender in CI and cleans up a
-  scripted messy chest and shrub where Blender is installed (#88);
+  scripted messy chest and shrub where Blender is installed (#88),
+  squares up a scripted leaning box (#102) and rounds up a scripted oval
+  barrel (#126);
   `tools/render_cleanup_review.gd` renders the results for review. The
   runbook is
   [`ASSET_PIPELINE.md`](ASSET_PIPELINE.md); the licences are in

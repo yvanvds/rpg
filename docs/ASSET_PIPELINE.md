@@ -31,7 +31,7 @@ are in [Design: AI pipeline licences](DESIGN.md#ai-pipeline-licences).
 | --- | --- |
 | `asset_batches/<batch>.json` | A prompt batch. Committed. |
 | `tools/asset_pipeline/styles.json` | Style blocks (the painterly look, in our own words), framing presets (view, lighting, background, image size, and the view's turn and field of view) and the forbidden terms. |
-| `tools/asset_pipeline/kinds.json` | Per kind of asset: whether it makes a model or a texture. For a model, LOD0's triangle ceiling and error tolerance, the LOD ratios, the texture size, the default size in metres and where the origin goes; for a texture, its finish (tile or cut out) and its size. |
+| `tools/asset_pipeline/kinds.json` | Per kind of asset: whether it makes a model or a texture. For a model, LOD0's triangle ceiling and error tolerance, the LOD ratios, the texture size, the default size in metres, where the origin goes and whether it is squared up or rounded up; for a texture, its finish (tile or cut out) and its size. |
 | `tools/asset_pipeline/batch.py` | The batch format and its validation, shared by every script. |
 | `tools/asset_pipeline/generate_images.py` | Text to image (Z-Image Turbo). |
 | `tools/asset_pipeline/contact_sheet.py` | The contact sheet for culling. |
@@ -44,7 +44,7 @@ are in [Design: AI pipeline licences](DESIGN.md#ai-pipeline-licences).
 | `tools/asset_pipeline/deadman.sh` | The dead-man switch: on the instance, destroys it at the session's deadline. |
 | `tools/asset_pipeline/fake_vast.py` | A stand-in for vast.ai's CLI, `ssh` and `scp`, for the tests. |
 | `tools/blender/cleanup_generated.py` | Raw model to game asset (Blender, one process per model). |
-| `tools/blender/sample_dense_glb.py` | Dense stand-in raw models (a hair bust, a messy chest, a leafy shrub), to try the cleanup without a GPU run. |
+| `tools/blender/sample_dense_glb.py` | Dense stand-in raw models (a hair bust, a messy chest, a slatted crate, a leaning box, a leafy shrub), to try the cleanup without a GPU run. |
 | `tools/render_cleanup_review.gd` | Renders the cleaned models in the painterly prop shader, to check them by eye. |
 | `$RPG_ASSET_DATA/<batch>/` | The raw outputs: `<id>_<n>.png`, `manifest.json`, `contact_sheet.html`, `mattes/<id>_<n>.png` (a cut-out's matte), `models_raw/<id>_<n>.glb` (Pixal3D's output, 40–50 MB each; stays on the instance) and `models/<id>_<n>.glb` (the same, Draco-compressed to about 8 MB; fetched home). **Never committed.** See [The data directory](#the-data-directory). |
 | `tests/fixtures/asset_batches/two_images.json` | The smallest real batch (one prop, two variants): the tests' fixture, and the quick check of a new instance. |
@@ -128,6 +128,14 @@ name.
   flat shadowless light, a plain light grey background, a long lens. The
   texture kinds have their own (see [Tree textures](#tree-textures)). A
   framing says which kinds it is for.
+- Give **furniture** (a table, a chair, a shelf, a bench) the kind
+  `furniture` and **containers** (a chest, a crate, a cabinet) the kind
+  `container`, not `prop`: they are props whose walls the cleanup squares
+  up (see [Squaring up](#squaring-up)). Give **vessels** (a barrel, a
+  bottle, a jar, a pot, a bucket, a column) the kind `vessel`: props whose
+  footprint the cleanup rounds up (see [Rounding up](#rounding-up)). Keep
+  `prop` for the rest (a lantern, an anvil, a rock, a mushroom), and for
+  anything oval on purpose (an oval tub).
 - Use the style block **`painterly_v5`** for models. `painterly_v1` is kept only for
   old batches.
 - Four variants per asset is a good start: culling keeps the best one or
@@ -312,14 +320,31 @@ python3 tools/asset_pipeline/vast_session.py down
    budget. `up` also checks the dead-man switch is armed, and destroys an
    instance whose switch is not.
 5. **The vast.ai credit is the final cap.** Keep the prepaid credit modest
-   (a few sessions' worth) and leave automatic billing (auto-top-up) off, so
-   no bug can spend more than what is in the account.
+   (a few sessions' worth) and automatic top-up off, so no bug can spend
+   more than what is in the account. The console can't be trusted to have
+   it off by default: in the live run (#86, #105) it showed "Enabled but not
+   configured", and it charged the card when the balance fell below $0. To
+   check it is off: Billing → the auto-top-up (auto-billing) setting must
+   read **Disabled**, not "Enabled" in any form; switch it off if not, and
+   check again after a reload.
+6. **A credit floor.** Before searching any offer, `up` reads the
+   account's credit (`vastai show user`) and refuses, renting nothing, when
+   the credit can't be read, is below **$5** (`--min-credit USD` changes
+   the floor, never below 0), or is below the session's `--budget`. It says
+   what is there and what is needed: ask the owner to top up; Claude never
+   tops up itself. The reason: with top-up off, **an empty balance stops
+   instances but doesn't destroy them**, and their disk keeps billing,
+   pushing the balance negative. A session that runs the credit dry stops
+   mid-batch, losing the work in progress, and leaves a stopped instance
+   that bills on, which the dead-man switch may not manage to destroy once
+   the account is empty (`status` warns about stopped instances; `down`
+   destroys them).
 
 What `up` searches for: a GPU on the list (RTX 4090, L40S, RTX A6000, A100,
 H100; never a 50-series card), one GPU, reliability ≥ 0.99, a verified host,
 download ≥ 1 Gb/s and 170 GB of disk, with the image
 `vastai/pytorch:cuda-12.4.1-auto` and SSH. `--dry-run` prints the filters,
-the price cap, the steps and the dead-man switch's on-start command, without
+the price cap, the credit floor, the steps and the dead-man switch's on-start command, without
 the CLI, a key or money. On success `up` prints the SSH host and port;
 `setup_instance.sh` and the rest of [Running a batch](#running-a-batch-from-scratch)
 follow as usual, from step 4.
@@ -335,11 +360,17 @@ checks that one is configured, and runs `vastai`, which reads it. Once:
 
 1. **Install the CLI**: `pipx install vastai` (or `pip install --user
    vastai`).
-2. **Create a full-access key** in the console: Account → Keys → "+New".
-   The console only makes full-access keys; copy it.
-3. **Make a restricted key from it**, which can only search offers, rent,
-   read and destroy instances, and read the account (for the credit), but
-   not move credit or change keys. Save this as `perms.json`:
+2. **Create a restricted key** in the console: Account → Keys → "Create
+   API Key". The dialog makes restricted keys directly (as of the live run,
+   2026-12-15): tick **User → Read**, **Instances → Read** and **Write**,
+   and **Miscellaneous**; leave **Billing** off and 2FA off. That key can
+   search offers, rent, read and destroy instances, and read the account
+   (User → Read alone is enough for `status` to show the credit, and for
+   `up`'s credit floor), but not move credit or change keys. Copy it and go
+   to step 4.
+3. **Fallback, if the dialog only offers full-access keys**: create a
+   full-access key, and make the restricted key from it. Save this as
+   `perms.json`:
 
    ```json
    {"api": {"misc": {}, "user_read": {}, "instance_read": {}, "instance_write": {}}}
@@ -363,9 +394,10 @@ checks that one is configured, and runs `vastai`, which reads it. Once:
 
    (or set `VAST_API_KEY` in your environment instead). Check it with
    `vastai show user`.
-5. **Delete the full-access key** in Account → Keys.
-6. **Billing**: keep the credit modest and automatic billing off (guard
-   rail 5).
+5. **Delete the full-access key** in Account → Keys, if you made one
+   (step 3).
+6. **Billing**: keep the credit modest and automatic top-up off (guard
+   rails 5 and 6).
 
 Your SSH key must be in Account → SSH Keys, as for renting by hand: `up`
 reaches the instance with `ssh`.
@@ -733,12 +765,19 @@ Each worker:
    (Blender's front; glTF's and Godot's +Z), upright (see
    [Orientation](#orientation));
 2. **scales** it so its longest side is the asset's `size_m` (1 unit = 1 m)
-   and puts the origin at the base or centre of its bounding box (by kind);
+   and puts the origin at the base or centre of its bounding box (by kind).
+   A model of a boxy kind (`furniture`, `container`) with clear walls is
+   then **squared up**: its walls made upright and parallel, its top level
+   (see [Squaring up](#squaring-up)). A model of a round kind (`vessel`)
+   whose slices are oval the same way is **rounded up** (see
+   [Rounding up](#rounding-up));
 3. **remeshes** it into a clean, closed **shell** (a voxel remesh, 256
    voxels across its longest side). That closes the raw model's holes and
    drops its hidden insides. It then drops the floating **fragments**:
    pieces under 1% of the main piece's area. When the fragments are 4% of
-   the area or more, the model is **foliage** (see [Foliage](#foliage));
+   the area or more, the model is **foliage** (see [Foliage](#foliage)).
+   Every remesh **thickens** the model's thin sheets first (see
+   [Thin sheets](#thin-sheets));
 4. **simplifies** the shell to the fewest triangles that stay within the
    kind's error tolerance of it (**LOD0**; see [Budgets](#budgets));
 5. **unwraps** LOD0 and **bakes** onto it (see [Textures](#textures)): the
@@ -796,9 +835,35 @@ number:
 | hair | 12,000 (with the bust) | 0.5% | 1024 | 0.45 m |
 | beard | 8,000 (with the bust) | 0.5% | 1024 | 0.45 m |
 | prop | 4,000 | 0.5% | 1024 | 1.0 m |
+| furniture, container (squared up) | 4,000 | 0.5% | 1024 | 1.0 m |
+| vessel (rounded up) | 4,000 | 0.5% | 1024 | 1.0 m |
 | weapon | 3,000 | 0.5% | 1024 | 1.0 m |
 | gear | 8,000 | 0.5% | 2048 | 0.6 m |
 | creature | 20,000 | 0.5% | 2048 | 1.5 m |
+
+### Thin sheets
+
+A voxel remesh keeps a part only where the centres of its voxels fall
+inside it. Pixal3D models some flat parts as **thin sheets**, two faces
+closer together than a voxel: the test set crate's floor is a board 2.3 mm
+thick, under the 256-voxel shell's 3.1 mm. Such a sheet survived only in
+stripes, as it runs at a slant to the voxels' grid, and LOD0 had holes
+there, through which the board under the floor showed as diagonal streaks
+(#111).
+
+So every remesh (the shell, the coarser shells, the edges' shell of the
+condition mask) first moves each vertex of the raw model 0.6 voxels out
+along its normal, which makes every sheet over a voxel thick, and then
+moves each vertex of the shell 0.6 voxels back in. The shell keeps the
+model's size and shape, but gaps narrower than about 1.2 voxels close: the
+slits between planks. The albedo, baked from the raw model, still paints
+them, and the shell has fewer tiny tunnels (see [Budgets](#budgets)), so
+it simplifies further: the test set's table cleans up in a quarter of the
+triangles, and its LODs no longer need a coarser shell.
+
+Only the **foliage** test remeshes the model as it is: thickened, thin
+leaves and twigs would hold together instead of breaking off, and the
+oak's 5.1% of fragments would drop to 0.6%.
 
 ### Orientation
 
@@ -843,6 +908,203 @@ with `--only ID --yaw-offset DEG`. An asymmetric hairstyle (a side braid)
 on the bust may have no clear mirror plane either (#96).
 
 ![The test set's beard bust and anvil: the raw model seen from the camera that took the image; the cleaned LOD0 from the front turned by the view's yaw, as before #94, and turned by its mirror plane; and from the framing's three-quarter view](images/cleanup_mirror_front.jpg)
+
+### Squaring up
+
+Pixal3D builds a model from one perspective image, and a boxy model can
+come out with walls that lean a little. The owner's review of the test set
+(#102) wasn't sure the cleaned chest and crate were still rectangular, so
+they were measured first: on the raw model (turned as the cleanup turns
+it) and on the cleaned LOD0, orthographic front, side and top renders
+(`render_cleanup_review.gd --ortho`), and the angles of their walls. A
+wall is the dominant flat region facing each side, found as the cleanup
+now finds it (see below); the cleaned LOD0 is measured on the same region
+(the raw model's points on the wall, moved to the nearest point of LOD0).
+Each cell is a wall's lean from upright (+ when it moves towards +X or +Y
+as it rises; +X is the model's right as you face its front, −Y its front)
+and its turn from square in plan, and the top's tilt from level, in
+degrees:
+
+| Model | | +X | −X | +Y | −Y | Top |
+| --- | --- | --- | --- | --- | --- | --- |
+| `chest_ironbound_1` | raw | +0.9 / +0.1 | +1.5 / −0.2 | +1.1 / −0.7 | −2.2 / +1.6 | (domed) |
+| | cleaned | +0.5 / +0.3 | +1.7 / −0.2 | +0.2 / −0.6 | −1.5 / +1.6 | |
+| | squared up | −0.2 / +0.1 | +0.3 / −0.1 | −0.8 / +0.1 | +0.4 / +0.2 | |
+| `crate_wooden_1` | raw | −2.3 / +0.2 | −0.1 / −1.7 | −2.7 / +0.9 | +0.4 / −1.1 | (open) |
+| | cleaned | −2.2 / +0.3 | −0.2 / −1.5 | −2.6 / +0.8 | 0.0 / −1.4 | |
+| | squared up | −0.2 / +0.1 | −0.1 / +0.2 | 0.0 / 0.0 | −0.1 / 0.0 | |
+| `table_tavern_1` | raw | (legs) −3.1 | (legs) +0.5 | (legs) −2.2 | (legs) −0.2 | 1.1 |
+| | cleaned | −3.0 | +0.5 | −2.0 | −0.3 | 1.0 |
+| | squared up | −2.9 | +0.5 | −2.0 | −0.3 | 0.1 |
+| `barrel_oak_1` | raw | (staves) −0.3 | +0.1 | −0.4 | +0.1 | 0.5 |
+| | cleaned | −0.7 | +0.4 | −0.4 | +0.3 | 0.2 |
+
+So the lean comes from Pixal3D, not the cleanup: the cleaned LOD0 keeps
+the raw model's angles to within about 0.8°, as its 0.5% tolerance lets
+it. And it is more than the 2° that shows: the crate narrows towards the
+top, two of its walls leaning in 2.3° and 2.7° while the other two stand
+upright (as a reconstruction from a perspective view might), and its walls
+are turned up to 1.7° from square in plan; the chest's front leans out
+2.2°. The barrel and the table's legs are
+round or splayed on purpose; the table's top tilts 1.1°.
+
+So the cleanup **squares up** a model of the kinds `furniture` and
+`container` (`"square_up": true` in `kinds.json`; props in every other
+way), after it is turned and scaled and before it is remeshed, so its
+tolerance is measured against the squared shape:
+
+- only when it has **clear walls** (see [Orientation](#orientation)): a
+  barrel has none, and is left as it is;
+- its **walls** are the dominant flat region facing each of +X, −X, +Y and
+  −Y: of 200,000 points on its surface, those in the outer half of the
+  model on that side (not the inner face of a table's leg, nor the inside
+  of the opposite wall) facing within 30° of the axis, the most of them at
+  one depth (to 0.8% of its size), with a plane fitted to them. A wall
+  counts when it is **solid** (its points cover 70% of the rectangle they
+  span: the test set's walls covered 78% or more, the table's legs 38% to
+  59%, so their splay stays), spans half the model's height, and leans and
+  turns at most 5°;
+- its **top** is the dominant flat region facing up in its upper half
+  (not an open crate's floor), when it is solid too (not the crate's rim),
+  spans half its width and depth and tilts at most 5°;
+- **every vertex** is then moved, not just the walls': across, in
+  proportion to its height and its place along the other axis, so each
+  wall is upright and square with the axes, and a pair of walls parallel;
+  and up or down, in proportion to its height, so the top is level. A lock,
+  a band or a handle on a wall moves with it. This is done twice, as each
+  fix shifts the others a little; then the model is scaled back to its
+  `size_m`.
+
+The report says what it did, on the line after the turn:
+
+```
+  squared up: it leaned 2.5 deg at most (+x -2.3, -x -0.1, +y -2.5, -y +0.5), its walls turned 1.7 deg at most from square in plan; now 0.1 deg at most (+x -0.0, -x +0.1, +y -0.0, -y -0.1)
+```
+
+and `--report` gives it as `lean` (before and after, in degrees). Squared
+up, the chest's LOD0 is 666 triangles (0.50% off), the crate's 1,738
+(0.49%) and the table's 840 (0.49%), against 768, 1,992 and 840 as props.
+Give a model that is boxy but shouldn't be squared (a deliberately
+lopsided cabinet) the kind `prop`.
+
+![The test set's chest and crate, from the front, the side and the top, orthographic, with plumb lines up from the base's corners: the raw model turned as the cleanup turns it, the cleaned LOD0 as a prop, and the cleaned LOD0 squared up as a container](images/cleanup_square_up.jpg)
+
+### Round footprints
+
+The test set's barrel is oval from above, so the round props were
+measured too (#112): the barrel, the potion bottle, the lantern and the
+mushroom cluster. The raw model, turned and scaled as the cleanup turns
+and scales it, and the cleaned LOD0 were each cut into 40 horizontal
+slices of their surface. Each slice was split into its separate pieces, each piece's
+outline found (the farthest point in each of 120 directions from its
+centre), and the ellipse with the same area moments fitted to it.
+
+The table gives, for each round part, the slices it spans (as a share of
+the height), the ratio of the ellipse's axes (the median over those slices,
+and the range), the turn of its long axis from the model's X axis (its
+width), and the angle between its short axis and the line of sight of the
+camera that took the image, turned as the model is (0° when the model is
+squashed along the depth). A turn means nothing for a part that is round
+within about 3%, so it is left out:
+
+| Model | Part | Slices | Raw: long : short | Long axis from X | Short axis from the line of sight | Cleaned: long : short |
+| --- | --- | --- | --- | --- | --- | --- |
+| `barrel_oak_1` | staves | 0–100% | **1.189** (1.062–1.225) | +0.7° | 0.3° | 1.188 (1.065–1.218) |
+| `potion_bottle_1` | body | 6–62% | 1.007 (1.001–1.017) | | 87° | 1.008 |
+| | neck | 65–82% | 1.020 (1.015–1.030) | | 83° | 1.018 |
+| `lantern_brass_1` | fount | 0–7% | 1.024 (1.020–1.043) | | 75° | 1.025 |
+| | globe | 28–55% | 1.015 (1.005–1.191) | | 65° | 1.017 |
+| | chimney | 70–80% | 1.014 (1.009–1.064) | | 74° | 1.017 |
+| `mushroom_cluster_1` | big cap | 73–100% | 1.041 (1.030–1.056) | +40° | 10° | 1.038 |
+| | left cap | (its own plane) | 1.114 | | 19° | |
+| | right cap | (its own plane) | 1.175 | | 24° | |
+
+The globe's 1.19 is a slice through the wire guard. The two small mushroom
+caps lean out 8° and 10°, so each was measured in its own plane (across the
+mean normal of its top), not in horizontal slices. Each is partly hidden in
+the image behind the big stem.
+
+So:
+
+- **The barrel is squashed along the depth**, by 19% over the whole
+  height of its staves (0.82 m wide, 0.69 m deep), with its short axis
+  within 1° of the camera's line of sight. Its top rim is less squashed
+  (1.06–1.07 : 1). Pixal3D also stood it up 23.9° from upright where the
+  framing asks for 15° (the bottle came out at 14.8°). Whether the two
+  errors are linked is not known. The cleanup keeps the footprint to within
+  1%.
+- **The other round parts are round**, the bottle's body to within 1% and
+  the lantern's and the big cap's to within 4%. Only the big cap's short
+  axis is near the line of sight; the bottle and the lantern are, if
+  anything, a little longer along it. The small caps are oval, but not
+  along the depth. They are organic, and partly hidden in the image.
+
+Pixal3D doesn't squash the depth in general, then, but sometimes does, and
+by a lot: the barrel by 19%, far over 5%. Making it again
+costs a GPU session and may come out oval again, so the fix is in the
+cleanup: a kind flag that makes such a model round, as `square_up` does
+for boxy kinds (see [Rounding up](#rounding-up), #126). It has to follow
+the height, not stretch by one factor, since the barrel's rim is rounder
+than its staves. One squashed
+model in four says nothing about the depth of boxy props in general: a
+box's true depth can't be read from its model, as a round thing's can.
+
+![The test set's round props: the raw model turned as the cleanup turns it, from the front; and from the top, orthographic, raw and cleaned, with a red circle as wide as the round part's widest slice (the barrel's staves, the bottle's body, the lantern's fount, the big mushroom cap) and a blue tick on the side the camera that took the image was on](images/cleanup_round_footprints.jpg)
+
+### Rounding up
+
+So the cleanup **rounds up** a model of the kind `vessel` (`"round_up":
+true` in `kinds.json`; a prop in every other way), after it is turned and
+scaled and before it is remeshed (#126):
+
+- it cuts 400,000 points on the model's surface into **40 horizontal
+  slices**. Each slice's **outline** is the farthest point in each of 120
+  directions from its centre, and its **ellipse** the one with the
+  outline's area moments (#112's measure, on the whole slice);
+- a slice is **round or oval** when its ellipse fits it: no direction is
+  empty, and its outline is at most 3% off the ellipse (the root mean
+  square of each direction's radius, as a share). The test set's barrel
+  slices are 0.4–1.7% off, the potion bottle's body 0.2–2.1%; the
+  lantern's other slices, through its frame, 4.7–42%, and the mushroom
+  cluster's, through its several stems, 6.9–42%;
+- it goes on only when such slices span **half the model's height** (its
+  main body; not a lantern, whose frame round the globe isn't round), the
+  median of their ratios is **1.02 : 1 or more** (rounder is round enough),
+  and the **long axes** of the oval ones are turned the same way, within
+  **5°** of their mean;
+- each slice's **factor** is the stretch along the common short axis that
+  makes its outline's area moments the same along both axes. A slice that
+  isn't round or oval gets its neighbours' (the ends the nearest's), and a
+  running median of three slices smooths them. **Every vertex** is
+  stretched along the short axis by the factor at its height (in
+  proportion between the slices' middles), about the slices' common centre;
+  then the model is scaled back to its `size_m`. The stretch follows the
+  height to within a slice (a fortieth of it): a change of oval sharper
+  than that, a step, keeps a few percent of it there.
+
+The report says what it did, on the line after the turn:
+
+```
+  rounded up: its round slices (100% of its height) were 1.189 : 1 (median; 1.063 to 1.225), their long axes +0.7 deg from x and 2.3 deg apart at most; stretched 1.069 to 1.224 along the short axis; now 1.002 : 1 (median; at most 1.014)
+```
+
+and `--report` gives it as `oval` (the most oval round slice before and
+after, long : short). On the test set, as vessels:
+
+| Model | Report | Footprint | LOD0 |
+| --- | --- | --- | --- |
+| `barrel_oak_1` | rounded up: 1.189 : 1 (median) to 1.002 : 1 (at most 1.014) | 0.82 x 0.82 m (was 0.82 x 0.69) | 1,656 triangles, 0.46% off (1,446 as a prop) |
+| `potion_bottle_1` | not rounded up: round already (1.009 : 1) | | 730, as a prop |
+| `lantern_brass_1` | not rounded up: only 10% of its height is round or oval in plan | | 1,818, as a prop |
+
+The cleaned barrel's LOD0, measured as #112 measured it (each piece of each
+slice), is 1.001–1.016 : 1 over the whole height of its staves, its rim
+included. The stretch followed the height: from 1.224 at the staves' widest
+oval to 1.069 at the rim. The barrel's footprint is the width the camera
+saw, 0.82 m: the stretch lengthens the short axis, the depth Pixal3D
+guessed, rather than shortening the long one.
+
+![The test set's barrel, from the front, the right side and the top, orthographic: the raw model turned as the cleanup turns it, the cleaned LOD0 as a prop, and the cleaned LOD0 rounded up as a vessel; on the top views a red circle as wide as the widest slice, and a blue tick on the side the camera that took the image was on](images/cleanup_round_up.jpg)
 
 ### Textures
 
@@ -903,72 +1165,83 @@ manifest, unless `--manifest` names one.
 ### The test set
 
 The first GPU session's 35 test models (`asset_runs/test3d_01`,
-`test3d_02`; local only), cleaned up on a laptop (5 at a time). LOD0
-triangles, LOD1 and LOD2, and LOD0's error (the models without clear
-walls cleaned up again after their turn by symmetry, #94; turned
-differently, they are remeshed on a different grid):
+`test3d_02`; local only), cleaned up on a laptop (4 at a time), each
+as the kind it should have: furniture and containers squared up (#102),
+vessels rounded up (#126), thin sheets thickened (#111). LOD0 triangles,
+LOD1 and LOD2, and LOD0's error:
 
 | Model | Kind | LOD0 / LOD1 / LOD2 | Error | |
 | --- | --- | --- | --- | --- |
-| `anvil_1` | prop | 1,006 / 500 / 250 | 0.48% |  |
-| `axe_battle_1` | weapon | 200 / 98 / 48 | 0.48% |  |
-| `barrel_oak_1` | prop | 2,386 / 1,186 / 592 | 0.48% | LOD1/2 from the 192-voxel shell |
-| `beard_full_1` | beard | 1,198 / 596 / 298 | 0.47% |  |
-| `bed_straw_1` | prop | 3,980 / 1,980 / 990 | 3.31% | over, at the ceiling |
-| `bookshelf_1` | prop | 3,980 / 1,980 / 990 | 1.51% | over, at the ceiling; LOD1/2 from the 192-voxel shell |
-| `boots_leather_1` | prop | 3,980 / 1,979 / 987 | 13.51% | over, at the ceiling |
-| `bow_recurve_1` | weapon | 220 / 108 / 54 | 0.49% |  |
-| `breastplate_ghost_1` | gear | needs a foliage approach (7.2% fragments) | | |
-| `chair_wooden_1` | prop | 640 / 318 / 158 | 0.49% |  |
-| `chest_ironbound_1` | prop | 840 / 416 / 208 | 0.46% |  |
-| `clockwork_device_1` | prop | 3,980 / 1,980 / 990 | 1.19% | over, at the ceiling |
-| `coat_ghost_1` | gear | needs a foliage approach (4.1% fragments) | | |
-| `crate_wooden_1` | prop | 2,868 / 1,426 / 772 | 0.50% | LOD1 from the 128-voxel shell, LOD2 the 192 |
-| `gloves_leather_1` | prop | 1,992 / 990 / 494 | 0.48% |  |
-| `goggles_brass_1` | prop | needs a foliage approach (10.7% fragments) | | |
-| `hair_long_braid_1` | hair | 11,940 / 5,940 / 2,970 | 16.51% | over, at the ceiling |
-| `hat_wide_brim_1` | prop | 1,260 / 626 / 312 | 0.49% | LOD2 from the 192-voxel shell |
-| `key_ornate_1` | prop | 384 / 190 / 94 | 0.49% |  |
-| `lantern_brass_1` | prop | 3,980 / 1,980 / 990 | 3.51% | over, at the ceiling |
-| `mushroom_cluster_1` | prop | 2,616 / 1,300 / 650 | 0.49% |  |
-| `pistol_flintlock_1` | weapon | 478 / 236 / 118 | 0.48% |  |
-| `potion_bottle_1` | prop | 1,446 / 718 / 360 | 0.49% |  |
-| `rock_mossy_1` | prop | 926 / 460 / 230 | 0.48% |  |
-| `staff_wizard_1` | weapon | 354 / 176 / 86 | 0.48% |  |
-| `street_lamp_1` | prop | 384 / 190 / 94 | 0.49% | LOD2 from the 192-voxel shell |
-| `sword_longsword_1` | weapon | 156 / 76 / 38 | 0.48% |  |
-| `table_tavern_1` | prop | 3,444 / 1,712 / 856 | 0.46% | LOD1/2 from the 192-voxel shell |
-| `tome_arcane_1` | prop | 606 / 300 / 150 | 0.47% |  |
-| `tree_dead_1` | prop | needs a foliage approach (8.7% fragments) | | |
-| `tree_oak_1` | prop | needs a foliage approach (5.1% fragments) | | |
-| `tree_pine_1` | prop | needs a foliage approach (6.8% fragments) | | |
-| `tunic_ghost_1` | gear | 4,066 / 2,724 / 2,546 | 0.49% | LOD1/2 short: its thin cloth perforates in a coarser shell |
-| `vest_ghost_1` | gear | needs a foliage approach (4.4% fragments) | | |
-| `workbench_tinker_1` | prop | 3,980 / 1,980 / 1,024 | 3.44% | over, at the ceiling |
+| `anvil_1` | prop | 878 / 436 / 218 | 0.50% |  |
+| `axe_battle_1` | weapon | 208 / 102 / 50 | 0.45% |  |
+| `barrel_oak_1` | vessel | 1,656 / 822 / 410 | 0.46% | rounded up |
+| `beard_full_1` | beard | 1,140 / 566 / 282 | 0.47% |  |
+| `bed_straw_1` | furniture | 3,004 / 1,494 / 746 | 0.46% |  |
+| `bookshelf_1` | furniture | 1,260 / 626 / 312 | 0.50% | squared up from 1.6° to 2.1° off (#129) |
+| `boots_leather_1` | prop | 2,386 / 1,186 / 592 | 0.49% |  |
+| `bow_recurve_1` | weapon | 238 / 118 / 58 | 0.46% |  |
+| `breastplate_ghost_1` | gear | needs a foliage approach (7.2% fragments) | |  |
+| `chair_wooden_1` | furniture | 606 / 300 / 162 | 0.50% | not squared up (no solid wall) |
+| `chest_ironbound_1` | container | 666 / 330 / 164 | 0.50% |  |
+| `clockwork_device_1` | prop | 3,980 / 1,980 / 990 | 0.54% | over, at the ceiling |
+| `coat_ghost_1` | gear | needs a foliage approach (4.1% fragments) | |  |
+| `crate_wooden_1` | container | 1,738 / 864 / 430 | 0.49% |  |
+| `gloves_leather_1` | prop | 1,818 / 904 / 450 | 0.50% |  |
+| `goggles_brass_1` | prop | needs a foliage approach (10.7% fragments) | |  |
+| `hair_long_braid_1` | hair | 4,228 / 2,102 / 1,050 | 0.50% |  |
+| `hat_wide_brim_1` | prop | 768 / 382 / 190 | 0.50% |  |
+| `key_ornate_1` | prop | 404 / 200 / 100 | 0.47% |  |
+| `lantern_brass_1` | prop | 1,818 / 904 / 450 | 0.50% |  |
+| `mushroom_cluster_1` | prop | 2,502 / 1,244 / 622 | 0.48% |  |
+| `pistol_flintlock_1` | weapon | 402 / 198 / 98 | 0.48% |  |
+| `potion_bottle_1` | vessel | 730 / 362 / 198 | 0.49% | round already; LOD1 from the 192-voxel shell |
+| `rock_mossy_1` | prop | 926 / 460 / 230 | 0.47% |  |
+| `staff_wizard_1` | weapon | 338 / 168 / 82 | 0.46% |  |
+| `street_lamp_1` | prop | 336 / 166 / 82 | 0.48% |  |
+| `sword_longsword_1` | weapon | 170 / 84 / 40 | 0.50% |  |
+| `table_tavern_1` | furniture | 840 / 416 / 224 | 0.49% |  |
+| `tome_arcane_1` | prop | 506 / 250 / 124 | 0.50% |  |
+| `tree_dead_1` | prop | needs a foliage approach (8.7% fragments) | |  |
+| `tree_oak_1` | prop | needs a foliage approach (5.1% fragments) | |  |
+| `tree_pine_1` | prop | needs a foliage approach (6.8% fragments) | |  |
+| `tunic_ghost_1` | gear | 1,716 / 852 / 426 | 0.49% |  |
+| `vest_ghost_1` | gear | needs a foliage approach (4.4% fragments) | |  |
+| `workbench_tinker_1` | furniture | 1,914 / 952 / 474 | 0.49% |  |
 | `bush_berry_1` | prop | no raw model (Pixal3D ran out of memory on it) | | |
 
 Every solid prop and weapon cleans up, most of them well under their
-ceiling: the longsword in 156 triangles, the chest in 840. The trees, and
-gear whose thin cloth or straps break up, are reported as foliage. The
-models over their tolerance at the ceiling have thin parts the shell keeps
-and 4,000 triangles can't follow (the lantern's wire bail, the bed's straw,
-the workbench's tools). The lantern keeps its shape but loses its thin wire
-bail. A batch entry can give such a model a higher `triangles`. The
-hair, the ghost coat and the boots are too broken in the raw model to be
-usable (hair is #43's). Each model took 15–60 s and at most 4.1 GB.
+ceiling: the longsword in 170 triangles, the chest in 666. The trees, and
+gear whose thin cloth or straps break up, are reported as foliage. Only
+the clockwork device is over its tolerance at the ceiling: its gears have
+more thin parts than 4,000 triangles can follow. A batch entry can give
+such a model a higher `triangles`. Before thin sheets were thickened
+(#111), six more were over, from 1.5% (the bookshelf) to 16.5% (the
+hair): their sheets broke up into holes, which cost triangles and
+lost parts (the lantern's wire bail). The ghost coat is too broken in the
+raw model to be usable, and hair is #43's. Each model took 15–75 s and at
+most 4.2 GB.
 
-![Eight of the test set: each raw model as Pixal3D made it, seen from the camera that took the image; then the cleaned LOD0 in the painterly prop shader, from the framing's three-quarter view and from the front (tools/render_cleanup_review.gd)](images/cleanup_test_set.jpg)
+![Eight of the test set, each cleaned as its kind: each raw model as Pixal3D made it, seen from the camera that took the image; then the cleaned LOD0 in the painterly prop shader, from the framing's three-quarter view and from the front (tools/render_cleanup_review.gd)](images/cleanup_test_set.jpg)
 
 ### Trying it without a GPU run
 
 `sample_dense_glb.py` makes dense stand-ins for raw models, turned and
 tilted like a framing's: a hair bust (`--shape bust`), a messy iron-bound
 chest (`--shape chest`: holes, a fin, a hidden inner box, a floating cube,
-a metal lock and bands), a slatted crate (`--shape crate`: narrow gaps
-between its slats, so its shell has many tiny tunnels, as the test set's
-table, crate and barrel do) and a leafy shrub (`--shape shrub`: 600 loose
-leaves). The GUT test `tests/test_cleanup_generated.gd` cleans the chest,
-the crate and the shrub up when Blender is installed.
+a metal lock and bands), a slatted crate (`--shape crate`: gaps between
+its slats just wide enough to stay open in the 256-voxel shell, so it has
+many tiny tunnels, as the test set's table, crate and barrel had before
+#111), a leaning box (`--shape box`: it leans 2° to
+its side and 3° to its front, its top tilted 1.5°), an open bin
+(`--shape bin`: its floor a board 2 mm thick, thinner than a voxel; see
+[Thin sheets](#thin-sheets)), an oval barrel (`--shape barrel`: squashed
+along its depth, its staves 1.2 : 1 and its rim 1.07 : 1) and a leafy
+shrub (`--shape shrub`: 600 loose leaves). The GUT test
+`tests/test_cleanup_generated.gd` cleans the chest, the crate, the box (as
+a container, which it squares up, and as a prop, which it leaves leaning),
+the bin (whose floor must have no holes), the barrel (as a vessel, whose
+LOD0 must be round within 2% at every height, and as a prop, which it
+leaves oval) and the shrub up when Blender is installed.
 
 ```sh
 tools/blender/run.sh tools/blender/sample_dense_glb.py --shape chest --out /tmp/raw/models/sample_chest_1.glb
@@ -982,15 +1255,14 @@ It prints:
 sample_chest_1: raw 67490 triangles -> /tmp/clean/sample_chest_1.glb
   upright on its base (19% of its hull; tilted 15.0 deg); turned 215.0 deg (the wall that faced the camera most squarely to the front; the view's would be 215)
   size 0.900 x 0.675 x 0.750 m (x, y, z; z up), origin at the base
-  shell: 452812 triangles in 1 piece; dropped 219 fragments (0.38% of the area)
-  LOD0: 266 triangles (ceiling 4000; from the 256-voxel shell), 0.42% of its size off the shell (within its tolerance of 0.5%)
-  LOD0: 266, LOD1: 132, LOD2: 64 triangles
+  shell: 448136 triangles in 1 piece; dropped 344 fragments (0.82% of the area)
+  LOD0: 234 triangles (ceiling 4000; from the 256-voxel shell), 0.34% of its size off the shell (within its tolerance of 0.5%)
+  LOD0: 234, LOD1: 116, LOD2: 56 triangles
   1024 px albedo and normal map in the .glb; condition mask sample_chest_1_condition.png
-  (11 s, 1.7 GB at most)
+  (12 s, 1.7 GB at most)
 sample_shrub_1: raw 8220 triangles -> /tmp/clean/sample_shrub_1.glb
-  no flat base (0.3% of its hull), so the view's pitch (15 deg) is undone; turned 215.0 deg (the view's; no clear walls)
+  no flat base (0.3% of its hull), so the view's pitch (15 deg) is undone; turned 215.0 deg (the view's; no clear walls or mirror plane, 2.2% of its size off)
   size 1.088 x 1.122 x 1.200 m (x, y, z; z up), origin at the base
-  shell: 124316 triangles in 1 piece; dropped 540 fragments (54.68% of the area)
 sample_shrub_1: needs a foliage approach, not cleaned up: 54.7% of its surface breaks off into fragments when it is remeshed (thin leaves, needles or twigs; at most 4% for a solid model) (2 s, 0.7 GB at most)
 cleanup_generated.py: 1 of 2 cleaned up; 1 need a foliage approach (sample_shrub_1)
 ```
@@ -1001,8 +1273,8 @@ The crate's LODs come from a coarser shell, on LOD0's texture:
 tools/blender/run.sh tools/blender/sample_dense_glb.py --shape crate --out /tmp/raw/models/sample_crate_1.glb
 tools/blender/run.sh tools/blender/cleanup_generated.py --batch tests/fixtures/asset_batches/cleanup_sample.json --in /tmp/raw/models --out /tmp/clean --only sample_crate_1
 …
-  LOD0: 800 triangles (ceiling 4000; from the 256-voxel shell), 0.43% of its size off the shell (within its tolerance of 0.5%)
-  LOD0: 800, LOD1: 422 (from the 192-voxel shell), LOD2: 198 (from the 192-voxel shell) triangles
+  LOD0: 878 triangles (ceiling 4000; from the 256-voxel shell), 0.46% of its size off the shell (within its tolerance of 0.5%)
+  LOD0: 878, LOD1: 436 (from the 192-voxel shell), LOD2: 218 (from the 192-voxel shell) triangles
 ```
 
 ## Checking the cleanup
@@ -1013,8 +1285,12 @@ prop shader (or the LODs `--lod N` names, one row each: `--lod 0 --lod 1
 --lod 2` to check that the LODs keep the shape and the texture), with its albedo, normal map and condition mask, under the
 game's environment:
 from the front (it must face you, upright) and from the framing's
-three-quarter view. It needs a renderer, so run it under `xvfb-run` on a
-machine without a display:
+three-quarter view. `--ortho` renders three straight, orthographic views
+instead, the front, the right side and the top, to see whether a boxy
+model's walls are upright and square (see [Squaring up](#squaring-up)), or
+a round one is round from above (see [Round footprints](#round-footprints)).
+It needs a renderer, so run it under `xvfb-run` on a machine without a
+display:
 
 ```sh
 xvfb-run -a godot --path . -s tools/render_cleanup_review.gd -- assets/generated/props_01 --out /tmp/props_01_review [--only chest_ironbound_1]
@@ -1023,7 +1299,11 @@ xvfb-run -a godot --path . -s tools/render_cleanup_review.gd -- assets/generated
 It writes `<out>/<id>_<n>_review.png` (by default into `review/` beside the
 models; don't commit those). Add `--wear 0 --wear 0.5 --wear 1` to render
 the model at each wear, one row per wear, to check the condition mask in
-use: grime in the cavities, scuffed edges, rust only on the metal. Look for: the front, upright; holes or melted
+use: grime in the cavities, scuffed edges, rust only on the metal. Add
+`--normal-strength 0 --normal-strength 0.5 --normal-strength 1` to render
+it without its normal map and at each strength of it, one row each, to see
+what the baked normal map adds (0.5 is the shader's default; DESIGN.md's
+prop look test). Look for: the front, upright; holes or melted
 details where the raw model had them right (compare with the source
 image); a texture that is smeared or has seams. The cleanup's report says
 the triangles, error and LODs. Open the condition mask too, to see that

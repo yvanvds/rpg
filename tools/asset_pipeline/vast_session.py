@@ -3,7 +3,7 @@
 rents, checks and destroys one instance, within a budget and a duration the
 owner approved for the session. docs/ASSET_PIPELINE.md is the runbook.
 
-    python3 tools/asset_pipeline/vast_session.py [--dry-run] up --budget USD --max-hours H
+    python3 tools/asset_pipeline/vast_session.py [--dry-run] up --budget USD --max-hours H [--min-credit USD]
     python3 tools/asset_pipeline/vast_session.py status
     python3 tools/asset_pipeline/vast_session.py down
 
@@ -11,7 +11,11 @@ It runs on the owner's machine, through vast.ai's own CLI (`vastai`), which
 reads the API key from its config (~/.config/vastai/vast_api_key) or from
 $VAST_API_KEY. This tool never reads, passes, prints or stores the key.
 
-up refuses to run without both --budget and --max-hours. It searches the
+up refuses to run without both --budget and --max-hours. It then reads the
+account's credit and refuses, renting nothing, when the credit can't be read,
+is below the floor (--min-credit, $5 by default) or is below the budget: with
+automatic top-up off, an empty account stops instances mid-work and keeps
+billing their disk (#105). It searches the
 offers (a GPU on the runbook's list, one GPU, reliability >= 0.99, a
 verified host, >= 1 Gb/s download, room for the disk) and keeps those whose
 estimated cost (the price an hour, disk included, times the hours left, plus
@@ -83,6 +87,9 @@ MAX_MACHINES = 3
 # Rentals that fail before a machine exists (the offer was taken meanwhile)
 # don't count as machines, but are limited too.
 MAX_RENTS = 8
+# up rents nothing when the account's credit is below this (or below the
+# session's budget); --min-credit changes it, never below 0.
+MIN_CREDIT = 5.0
 # Don't rent with less than this left before the deadline.
 MIN_HOURS_LEFT = 0.1
 RUN_TIMEOUT_S = 20 * 60
@@ -281,11 +288,13 @@ def scp(instance, files, remote_dir):
 
 # --- up ------------------------------------------------------------------------
 
-def plan_lines(budget, hours):
+def plan_lines(budget, hours, min_credit=MIN_CREDIT):
     cap = budget / hours
     deadline = time.time() + hours * 3600
     return cap, [
         f"budget: ${budget:.2f} over at most {hours:g} h; the dead-man deadline is the session's start + {hours:g} h",
+        f"credit floor: the account's credit must be at least ${max(min_credit, budget):.2f} (the larger of "
+        f"--min-credit ${min_credit:.2f} and the budget), or up rents nothing; top-up is the owner's call",
         f"price cap: ${cap:.3f}/h (budget / hours), for the GPU and its {DISK_GB} GB disk; and per offer, the "
         f"estimate (price x hours left, plus downloading {DOWNLOAD_GB} GB and uploading {UPLOAD_GB} GB at its "
         f"bandwidth prices) must fit what is left of the budget",
@@ -294,6 +303,8 @@ def plan_lines(budget, hours):
         f"verified host, rentable",
         f"search: vastai search offers '{search_query(cap)}' --storage {DISK_GB} -o dph_total --raw",
         "steps:",
+        f"  0. read the credit (vastai show user --raw); refuse if it can't be read or is below "
+        f"${max(min_credit, budget):.2f}",
         f"  1. refuse if an instance labelled {LABEL} is already there (status; down ends it)",
         "  2. search the offers; keep those on the GPU list whose estimate fits; take the cheapest",
         f"  3. rent it: vastai create instance OFFER --image {IMAGE} --disk {DISK_GB} --ssh --label {LABEL} "
@@ -408,7 +419,33 @@ def try_machine(instance_id, offer, model):
     return instance, None
 
 
-def up(budget, hours, dry_run):
+def read_credit():
+    """The account's credit in USD, or raises SessionError."""
+    user = vastai("show", "user")
+    try:
+        return float(user["credit"])
+    except (TypeError, KeyError, ValueError):
+        raise SessionError(f"`vastai show user` gave no credit: {json.dumps(user)[:200]}")
+
+
+def credit_refusal(budget, min_credit):
+    """Why up must not rent on this account's credit, or None."""
+    try:
+        credit = read_credit()
+    except SessionError as e:
+        return (f"could not read the account's credit ({e}); up rents nothing without it. "
+                "Ask the owner to check the account (User -> Read on the key is enough)")
+    needed = max(min_credit, budget)
+    if credit >= needed:
+        say(f"credit: ${credit:.2f} (at least ${needed:.2f} needed)")
+        return None
+    why = (f"below the ${min_credit:.2f} floor" if credit < min_credit else
+           f"below the session's ${budget:.2f} budget")
+    return (f"the account's credit is ${credit:.2f}, {why}: ${needed:.2f} is needed. Ask the owner to top up "
+            "the vast.ai account first (never top up yourself)")
+
+
+def up(budget, hours, dry_run, min_credit=MIN_CREDIT):
     if budget is None or hours is None:
         missing = " and ".join(n for n, v in (("--budget USD", budget), ("--max-hours H", hours)) if v is None)
         say(f"up needs {missing}: the budget and the duration the owner approved for this session "
@@ -417,7 +454,10 @@ def up(budget, hours, dry_run):
     if budget <= 0 or hours <= 0:
         say("--budget and --max-hours must be more than 0; nothing rented")
         return 2
-    cap, lines = plan_lines(budget, hours)
+    if min_credit < 0:
+        say("--min-credit can't be below 0; nothing rented")
+        return 2
+    cap, lines = plan_lines(budget, hours, min_credit)
     if dry_run:
         say("dry run: no vastai CLI or API key needed, nothing rented")
         for line in lines:
@@ -428,8 +468,12 @@ def up(budget, hours, dry_run):
         say("no vast.ai API key: put it in ~/.config/vastai/vast_api_key or $VAST_API_KEY "
             "(docs/ASSET_PIPELINE.md, \"The API key\"); nothing rented")
         return 1
-    for line in lines[:3]:
+    for line in lines[:4]:
         say(line)
+    refusal = credit_refusal(budget, min_credit)
+    if refusal:
+        say(refusal + "; nothing rented")
+        return 1
 
     start = time.time()
     deadline = start + hours * 3600
@@ -602,13 +646,16 @@ def main(argv=None):
     up_parser = sub.add_parser("up", help="rent and check an instance")
     up_parser.add_argument("--budget", type=float, help="the session's budget in USD, as the owner approved it")
     up_parser.add_argument("--max-hours", type=float, help="the session's longest duration, as the owner approved it")
+    up_parser.add_argument("--min-credit", type=float, default=MIN_CREDIT,
+                           help=f"rent nothing when the credit is below this (default ${MIN_CREDIT:g}, never below 0) "
+                           "or below the budget")
     for p in (up_parser, sub.add_parser("status", help="what's running and its cost so far"),
               sub.add_parser("down", help="destroy the session's instances and confirm")):
         p.add_argument("--dry-run", action="store_true", dest="sub_dry_run", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     dry_run = args.dry_run or args.sub_dry_run
     if args.command == "up":
-        return up(args.budget, args.max_hours, dry_run)
+        return up(args.budget, args.max_hours, dry_run, args.min_credit)
     try:
         return status(dry_run) if args.command == "status" else down(dry_run)
     except SessionError as e:

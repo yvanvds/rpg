@@ -1,7 +1,7 @@
 """Writes a dense, textured stand-in for a raw image-to-3D model, to try
 tools/blender/cleanup_generated.py without a GPU run (docs/ASSET_PIPELINE.md).
 
-    tools/blender/run.sh tools/blender/sample_dense_glb.py --out FILE.glb [--shape bust|chest|crate|shrub] [--yaw DEG] [--pitch DEG] [--levels N]
+    tools/blender/run.sh tools/blender/sample_dense_glb.py --out FILE.glb [--shape bust|chest|crate|box|bin|barrel|shrub] [--yaw DEG] [--pitch DEG] [--levels N]
 
 Its shapes, each about 1 unit across and centred in the unit cube, as
 Pixal3D writes them:
@@ -17,10 +17,29 @@ Pixal3D writes them:
   4^(levels - 4) triangles (default levels 4).
 - crate: a slatted crate, 0.8 m across, with brass corner posts, whose
   slats have narrow gaps between them: through its walls and lid, under
-  the battens, so its shell has many tiny tunnels (69 at 256 voxels, none
-  at 192), which stop a collapse as the planks of a real raw model's
+  the battens, so its shell has many tiny tunnels (49 at 256 voxels, 1 at
+  192), which stop a collapse as the planks of a real raw model's
   table, crate or barrel do. About 120,000 x 4^(levels - 4) triangles
   (default levels 4).
+- box: a plain box, 0.8 m wide, 0.6 m deep and high, with a band round
+  it near the top, that leans as a Pixal3D model of a boxy prop can
+  (#102), only more: it leans BOX_SIDE_DEG to its side (+X) and
+  BOX_FRONT_DEG to its front (-Y), its walls still parallel, and its top
+  tilts BOX_TILT_DEG, down towards -X. Its base is flat and level.
+  About 100,000 x 4^(levels - 4) triangles (default levels 4).
+- bin: an open box, 0.8 m wide, 0.6 m deep and 0.4 m high, with thick
+  walls and a thin floor: a board BIN_FLOOR thick, under a voxel of
+  cleanup_generated.py's 256-voxel shell, as Pixal3D models the floor of
+  a crate (#111), and tilted a little (BIN_FLOOR_TILT_DEG) so it runs at
+  a slant to the voxels. About 50,000 x 4^(levels - 4) triangles (default
+  levels 4).
+- barrel: a barrel 0.9 m high, 0.6 m across its belly and 0.5 m across
+  its ends, with a rim (its staves standing BARREL_RIM above its lid, over
+  the top BARREL_RIM_SHARE of its height), squashed along its depth (y)
+  as Pixal3D squashed the test set's barrel (#126): its staves
+  BARREL_STAVES : 1, its rim less, BARREL_RIM_RATIO : 1 (easing from one
+  to the other over BARREL_EASE below the rim). Its base is flat.
+  About 17,000 x 4^(levels - 4) triangles (default levels 4).
 - shrub: a trunk under a round crown with 600 small, separate leaves around
   it, which stay fragments when remeshed: what cleanup must report as
   needing a foliage approach.
@@ -29,7 +48,8 @@ Like a Pixal3D model, it faces the camera, at +Y: it is made facing -Y,
 turned by --yaw degrees about the up axis (default -215: the 35-degree
 three-quarter view of the prop and hair framings, which
 cleanup_generated.py undoes with 180 + 35) and tilted towards +Y by --pitch
-degrees (default 15 for the chest, as if seen from above; 0 otherwise). It
+degrees (default 15 for the chest, the box and the barrel, as if seen
+from above; 0 otherwise). It
 has a painted 1024 px texture. It is never committed: write it under
 asset_runs/ or a temporary directory.
 """
@@ -44,21 +64,37 @@ import bpy
 from mathutils import Matrix, Vector
 
 
-# The crate's slats a side, and the gap between them (m): 2.5 voxels of
-# cleanup_generated.py's 256-voxel shell, so its slits stay open there and
-# close in a coarser one.
+# The crate's slats a side, and the gap between them (m): 3.8 voxels of
+# cleanup_generated.py's 256-voxel shell, so its slits stay open there,
+# though the remesh thickens the slats (#111), and close in a coarser one.
 CRATE_SLATS = 6
-CRATE_GAP = 0.008
+CRATE_GAP = 0.012
+# How the box leans (degrees): see the docstring.
+BOX_SIDE_DEG = 2.0
+BOX_FRONT_DEG = 3.0
+BOX_TILT_DEG = 1.5
+# The bin's floor: how thick (m), and how far it tilts about x and y
+# (degrees).
+BIN_FLOOR = 0.002
+BIN_FLOOR_TILT_DEG = (1.5, 1.0)
+# The barrel: how oval its staves and its rim are (long : short), the share
+# of its height its rim is, how far its staves stand above its lid and over
+# how much of their height their oval eases into the rim's (m).
+BARREL_STAVES = 1.2
+BARREL_RIM_RATIO = 1.07
+BARREL_RIM_SHARE = 0.08
+BARREL_RIM = 0.04
+BARREL_EASE = 0.06
 
 
 def parse_args():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     parser = argparse.ArgumentParser(prog="sample_dense_glb.py")
     parser.add_argument("--out", required=True)
-    parser.add_argument("--shape", choices=["bust", "chest", "crate", "shrub"], default="bust")
+    parser.add_argument("--shape", choices=["bust", "chest", "crate", "box", "bin", "barrel", "shrub"], default="bust")
     parser.add_argument("--yaw", type=float, default=-215.0)
-    parser.add_argument("--pitch", type=float, help="default 15 for the chest, 0 otherwise")
-    parser.add_argument("--levels", type=int, help="default 6 for the bust, 4 for the chest and the crate")
+    parser.add_argument("--pitch", type=float, help="default 15 for the chest, the box and the barrel, 0 otherwise")
+    parser.add_argument("--levels", type=int, help="default 6 for the bust, 4 for the others")
     return parser.parse_args(argv)
 
 
@@ -252,6 +288,88 @@ def crate(levels):
     return join(wood + metal)
 
 
+def leaning_box(levels):
+    """The box, 0.8 x 0.6 x 0.6 m, with a band round it, leaning as the
+    docstring says."""
+    width, depth, height = 0.8, 0.6, 0.6
+    parts = [box("body", (0, 0, 0), (width, depth, height)),
+             box("band", (0, 0, 0.18), (width + 0.03, depth + 0.03, 0.05))]
+    for part in parts:
+        subdivide(part, levels + 2, simple=True)
+    obj = join(parts)
+    side, front, tilt = (math.tan(math.radians(a)) for a in (BOX_SIDE_DEG, BOX_FRONT_DEG, BOX_TILT_DEG))
+    for vertex in obj.data.vertices:
+        x, y, z = vertex.co
+        rise = z + height / 2
+        vertex.co = (x + rise * side, y - rise * front, -height / 2 + rise * (height + x * tilt) / height)
+    obj.data.materials.append(painted("wood"))
+    return obj
+
+
+def open_bin(levels):
+    """The bin, 0.8 x 0.6 x 0.4 m: four walls 0.03 m thick on its base and
+    a thin floor between them, 0.05 m up, as the docstring says."""
+    width, depth, height, wall = 0.8, 0.6, 0.4, 0.03
+    parts = [box("front", (0, -(depth - wall) / 2, 0), (width, wall, height)),
+             box("back", (0, (depth - wall) / 2, 0), (width, wall, height)),
+             box("left", (-(width - wall) / 2, 0, 0), (wall, depth - 2 * wall, height)),
+             box("right", ((width - wall) / 2, 0, 0), (wall, depth - 2 * wall, height))]
+    floor = box("floor", (0, 0, -height / 2 + 0.05), (width - wall, depth - wall, BIN_FLOOR))
+    floor.rotation_euler = tuple(math.radians(a) for a in BIN_FLOOR_TILT_DEG) + (0.0,)
+    parts.append(floor)
+    for part in parts:
+        subdivide(part, levels + 1, simple=True)
+    obj = join(parts)
+    obj.data.materials.append(painted("wood"))
+    return obj
+
+
+def oval_barrel(levels):
+    """The barrel, 0.9 m high, as the docstring says: a surface of
+    revolution (its belly bulging as a parabola), its rings oval along y."""
+    import bmesh
+
+    height, belly, end = 0.9, 0.3, 0.25
+    wall = 0.025
+    segments, rings = 32 * 2 ** (levels - 2), 15 * 2 ** (levels - 2)
+    rim = height * (1 - BARREL_RIM_SHARE)
+
+    def radius(z):
+        t = z / height
+        return end + (belly - end) * (1 - (2 * t - 1) ** 2)
+
+    def ratio(z):
+        eased = min(1.0, max(0.0, (rim - z) / BARREL_EASE))
+        return BARREL_RIM_RATIO + (BARREL_STAVES - BARREL_RIM_RATIO) * eased
+
+    # The profile, from the bottom's rim up the staves, over the top of the
+    # rim and down its inside to the lid: (z, radius, long : short).
+    profile = [(z, radius(z), ratio(z)) for z in [rim * i / rings for i in range(rings + 1)] + [(rim + height) / 2,
+                                                                                               height]]
+    inner = radius(height) - wall
+    profile += [(height, inner, BARREL_RIM_RATIO), (height - BARREL_RIM, inner, BARREL_RIM_RATIO)]
+    mesh = bmesh.new()
+    loops = []
+    for z, r, ratio in profile:
+        loops.append([mesh.verts.new((r * math.cos(a), r * math.sin(a) / ratio, z - height / 2))
+                      for a in (2 * math.pi * k / segments for k in range(segments))])
+    for below, above in zip(loops, loops[1:]):
+        for k in range(segments):
+            mesh.faces.new((below[k], below[(k + 1) % segments], above[(k + 1) % segments], above[k]))
+    for loop, z in ((loops[0], -height / 2), (loops[-1], height / 2 - BARREL_RIM)):
+        centre = mesh.verts.new((0.0, 0.0, z))
+        for k in range(segments):
+            mesh.faces.new((loop[k], loop[(k + 1) % segments], centre))
+    bmesh.ops.recalc_face_normals(mesh, faces=mesh.faces[:])
+    data = bpy.data.meshes.new("barrel")
+    mesh.to_mesh(data)
+    mesh.free()
+    obj = bpy.data.objects.new("barrel", data)
+    bpy.context.scene.collection.objects.link(obj)
+    obj.data.materials.append(painted("wood"))
+    return obj
+
+
 def shrub():
     rng = random.Random(7)
     parts = [cylinder("trunk", (0, 0, -0.27), 0.05, 0.36, (0, 0, 0), 16),
@@ -275,9 +393,15 @@ def main():
         obj = chest(4 if args.levels is None else args.levels)
     elif args.shape == "crate":
         obj = crate(4 if args.levels is None else args.levels)
+    elif args.shape == "box":
+        obj = leaning_box(4 if args.levels is None else args.levels)
+    elif args.shape == "bin":
+        obj = open_bin(4 if args.levels is None else args.levels)
+    elif args.shape == "barrel":
+        obj = oval_barrel(4 if args.levels is None else args.levels)
     else:
         obj = shrub()
-    pitch = args.pitch if args.pitch is not None else (15.0 if args.shape == "chest" else 0.0)
+    pitch = args.pitch if args.pitch is not None else (15.0 if args.shape in ("chest", "box", "barrel") else 0.0)
     obj.data.transform(Matrix.Rotation(math.radians(-pitch), 4, "X") @ Matrix.Rotation(math.radians(args.yaw), 4, "Z"))
     triangles = sum(len(p.vertices) - 2 for p in obj.data.polygons)
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
