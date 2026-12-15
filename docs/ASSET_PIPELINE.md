@@ -32,6 +32,10 @@ are in [Design: AI pipeline licences](DESIGN.md#ai-pipeline-licences).
 | `tools/asset_pipeline/contact_sheet.py` | The contact sheet for culling. |
 | `tools/asset_pipeline/images_to_3d.py` | Image to 3D (Pixal3D). |
 | `tools/asset_pipeline/setup_instance.sh` | Prepares a fresh GPU instance; writes `/workspace/rpg_env.sh`, which every shell there sources. |
+| `tools/asset_pipeline/vast_session.py` | Rents, checks and destroys a vast.ai instance within an approved budget, on your machine: `up`, `status`, `down`. See [Unattended sessions](#unattended-sessions). |
+| `tools/asset_pipeline/instance_check.sh`, `memcheck.sh` | The machine checks `vast_session.py up` runs on a new instance: the GPU, VRAM, `nvcc`, free disk, and the memory integrity check. |
+| `tools/asset_pipeline/deadman.sh` | The dead-man switch: on the instance, destroys it at the session's deadline. |
+| `tools/asset_pipeline/fake_vast.py` | A stand-in for vast.ai's CLI, `ssh` and `scp`, for the tests. |
 | `tools/blender/cleanup_generated.py` | Raw model to game asset (Blender, one process per model). |
 | `tools/blender/sample_dense_glb.py` | Dense stand-in raw models (a hair bust, a messy chest, a leafy shrub), to try the cleanup without a GPU run. |
 | `tools/render_cleanup_review.gd` | Renders the cleaned models in the painterly prop shader, to check them by eye. |
@@ -50,6 +54,7 @@ python3 tools/asset_pipeline/contact_sheet.py asset_batches/hair_01.json --dry-r
 python3 tools/asset_pipeline/images_to_3d.py asset_batches/hair_01.json --dry-run
 python3 tools/blender/cleanup_generated.py --batch asset_batches/hair_01.json --dry-run
 tools/asset_pipeline/setup_instance.sh --dry-run
+python3 tools/asset_pipeline/vast_session.py --dry-run up --budget 5 --max-hours 4
 ```
 
 `tests/test_asset_pipeline.gd` runs these in the GUT suite, on `hair_01` and
@@ -59,6 +64,10 @@ concrete-terms warning. It also checks
 `setup_instance.sh`'s plan (the steps a rerun skips, the conda it picks, the
 extensions archive), runs `images_to_3d.py --fake` on `two_images` to see a
 failed image listed while the rest are made, and checks `RPG_ASSET_DATA`.
+`tests/test_vast_session.gd` runs `vast_session.py` against `fake_vast.py`
+(a machine that fails its checks, a switch that doesn't arm, an error and a
+SIGTERM mid-way, a budget too small), `deadman.sh` against a fake `curl`,
+and the machine checks against a fake `nvidia-smi` and `md5sum`.
 
 ## The data directory
 
@@ -214,7 +223,7 @@ A100 or H100 works too. **Not an RTX 5090 or other 50-series card**: CUDA
 - **Only hosts with ≥ 99% reliability**, and a server CPU (EPYC or Xeon). A
   94.7% host on the first run had faulty memory: hashing the same 3 GB gave
   two different sums, and the compiler crashed at random. Check the memory
-  before anything else (step 3).
+  before anything else (`vast_session.py up` does; by hand, step 3).
 - A fast download speed: the weights are 35 GB.
 
 `setup_instance.sh` checks the GPU, `nvcc` and the disk, and stops with the
@@ -239,6 +248,145 @@ That is about **3–4 hours**. At vast.ai's usual RTX 4090 prices
 offers), a batch like `hair_01` costs **about $1–3** (the first run, a
 smaller test, cost about $2.20). Destroy the instance as soon as the
 models are home: a stopped instance still bills its disk.
+
+## Unattended sessions
+
+`vast_session.py` lets Claude run a whole session without the owner at the
+conversation: it rents the instance, checks it, and destroys it, **only
+within a budget and a maximum duration the owner approved for that
+session** (CLAUDE.md), e.g. "sampler_07 plus its 3D, max $5, max 4 h". It
+runs on your machine, through vast.ai's CLI.
+
+```sh
+python3 tools/asset_pipeline/vast_session.py up --budget 5 --max-hours 4
+python3 tools/asset_pipeline/vast_session.py status
+python3 tools/asset_pipeline/vast_session.py down
+```
+
+### The guard rails
+
+1. **A budget and a duration per session.** `up` refuses to run without
+   both `--budget` and `--max-hours`. The price cap is budget ÷ hours, and
+   each offer's estimate (its price an hour, disk included, times the hours
+   left, plus downloading 60 GB and uploading 10 GB at its bandwidth
+   prices) must fit what is left of the budget. Machines that failed their
+   checks count against it.
+2. **A dead-man switch on the instance.** The instance is rented with
+   `deadman.sh` in its on-start command, so it is armed from the first boot.
+   At the session's deadline (the start of `up` + `--max-hours`) it destroys
+   the instance itself, whatever happened to the session here (a crash, the
+   laptop asleep, the network gone). It uses the per-instance key vast.ai
+   puts in every container (`CONTAINER_API_KEY`, for `CONTAINER_ID`), and
+   retries every minute until the instance is gone. vast.ai's docs show that
+   key running `vastai destroy instance $CONTAINER_ID`; the owner's live run
+   (#86) confirms it. If destroying is ever refused, the switch also
+   **stops** the instance after three tries: a stopped instance still bills
+   its disk, so `status` warns about stopped instances, and `down` destroys
+   them.
+3. **Destroy on every exit.** `up` destroys what it rented after a failed
+   machine check, on any failure, on an error in the tool itself, and on
+   Ctrl-C, SIGTERM or SIGHUP. After the work, `down` destroys every
+   instance labelled `rpg-asset-pipeline` and waits until vast.ai no longer
+   lists them; it is safe to run again.
+4. **Machine checks before setup** (`instance_check.sh`, `memcheck.sh`):
+   the GPU is the model that was rented (an offer can disagree with what is
+   attached), with ≥ 23 GB of VRAM and compute capability 7.x–9.0; `nvcc`
+   is there; ≥ 150 GB free (it rents 170 GB, as the image takes some); and
+   the same 3 GB of random data hashes alike 5 times. A machine that fails
+   is destroyed and the next offer tried, at most 3 machines, within the
+   budget. `up` also checks the dead-man switch is armed, and destroys an
+   instance whose switch is not.
+5. **The vast.ai credit is the final cap.** Keep the prepaid credit modest
+   (a few sessions' worth) and leave automatic billing (auto-top-up) off, so
+   no bug can spend more than what is in the account.
+
+What `up` searches for: a GPU on the list (RTX 4090, L40S, RTX A6000, A100,
+H100; never a 50-series card), one GPU, reliability ≥ 0.99, a verified host,
+download ≥ 1 Gb/s and 170 GB of disk, with the image
+`vastai/pytorch:cuda-12.4.1-auto` and SSH. `--dry-run` prints the filters,
+the price cap, the steps and the dead-man switch's on-start command, without
+the CLI, a key or money. On success `up` prints the SSH host and port;
+`setup_instance.sh` and the rest of [Running a batch](#running-a-batch-from-scratch)
+follow as usual, from step 4.
+
+The session's state (instance id, address, deadline, budget; never the key)
+is in `~/.cache/rpg-asset-pipeline/vast_session/`.
+
+### The API key
+
+The key stays on your machine only, in vast.ai's CLI config: **never in the
+repo, a log or the conversation**. `vast_session.py` never reads it; it only
+checks that one is configured, and runs `vastai`, which reads it. Once:
+
+1. **Install the CLI**: `pipx install vastai` (or `pip install --user
+   vastai`).
+2. **Create a full-access key** in the console: Account → Keys → "+New".
+   The console only makes full-access keys; copy it.
+3. **Make a restricted key from it**, which can only search offers, rent,
+   read and destroy instances, and read the account (for the credit), but
+   not move credit or change keys. Save this as `perms.json`:
+
+   ```json
+   {"api": {"misc": {}, "user_read": {}, "instance_read": {}, "instance_write": {}}}
+   ```
+
+   then paste the full key at the prompt (it stays out of your shell
+   history), create the restricted key and copy what it prints:
+
+   ```sh
+   read -rs VAST_API_KEY && export VAST_API_KEY
+   vastai create api-key --name rpg-sessions --permission_file perms.json
+   unset VAST_API_KEY
+   ```
+
+4. **Store the restricted key** where the CLI reads it, without it landing
+   in your history: run this, paste the key, press Enter, then Ctrl-D:
+
+   ```sh
+   mkdir -p ~/.config/vastai && install -m 600 /dev/stdin ~/.config/vastai/vast_api_key
+   ```
+
+   (or set `VAST_API_KEY` in your environment instead). Check it with
+   `vastai show user`.
+5. **Delete the full-access key** in Account → Keys.
+6. **Billing**: keep the credit modest and automatic billing off (guard
+   rail 5).
+
+Your SSH key must be in Account → SSH Keys, as for renting by hand: `up`
+reaches the instance with `ssh`.
+
+### Checking the dead-man switch
+
+`up` checks it before it reports the instance ready. To check it on a live
+instance yourself (`HOST` and `PORT` from `up` or `status`):
+
+```sh
+ssh -p PORT root@HOST 'cat /root/rpg-deadman.log; grep -qa deadman "/proc/$(cat /root/rpg-deadman.pid)/cmdline" && echo alive'
+```
+
+The log says `armed: destroys instance ID at <time> UTC` and the check
+prints `alive`. At the deadline the log gains `deadline reached` and
+`destroy, try 1: HTTP 200`, and the instance disappears from the console.
+
+### The first live run
+
+Run once by the owner (#86), to see the whole chain work, `down` **not**
+called:
+
+```sh
+python3 tools/asset_pipeline/vast_session.py up --budget 1 --max-hours 0.25
+python3 tools/asset_pipeline/vast_session.py status     # note the deadline
+# wait until 2 minutes past the deadline, then:
+python3 tools/asset_pipeline/vast_session.py status     # "no session instance is running"
+```
+
+and confirm in the vast.ai console (Instances) that the instance is gone,
+destroyed, not stopped. If it is only stopped, the per-instance key can't
+destroy: record that here, and destroy it with `vast_session.py down`. (If
+the host takes most of the 15 minutes to pull the image, the switch may
+destroy the instance before `up` reports it ready; that still shows the
+switch works, but run it again with `--max-hours 0.35` to see the checks
+pass too.)
 
 ## The setup
 
@@ -321,7 +469,8 @@ ls -l "$RPG_ASSET_DATA/two_images/models_raw/" "$RPG_ASSET_DATA/two_images/model
 ## Running a batch, from scratch
 
 What you need: a vast.ai account with credit, and an SSH key added to it
-(Account → SSH Keys). No other account or key: every model the pipeline
+(Account → SSH Keys); for an unattended session, also
+[the API key](#the-api-key). No other account or key: every model the pipeline
 downloads is public and ungated, so no Hugging Face token is needed.
 `HOST` and `PORT` below are the instance's SSH address and port, from its
 "Connect" button. Set `RPG_ASSET_DATA` on your machine first
@@ -329,7 +478,9 @@ downloads is public and ungated, so no Hugging Face token is needed.
 
 1. **Check the batch** on your machine (see the dry runs above).
 2. **Rent the instance** ([What to rent](#what-to-rent)), and connect:
-   `ssh -p PORT root@HOST`.
+   `ssh -p PORT root@HOST`. Unattended, within an approved budget,
+   `vast_session.py up --budget USD --max-hours H` does steps 2 and 3 and
+   prints `HOST` and `PORT` ([Unattended sessions](#unattended-sessions)).
 3. **Check its memory**: hash the same 3 GB three times; the sums must
    match. If they don't, destroy the instance and rent another.
 
@@ -400,7 +551,8 @@ downloads is public and ungated, so no Hugging Face token is needed.
    only those, with other settings, or give them up.
 10. **Fetch the compressed models**, on your machine (only `models/`, about
     8 MB each, and the manifest; the raw models stay on the instance), then
-    **destroy the instance** in the vast.ai console:
+    **destroy the instance** in the vast.ai console (unattended:
+    `vast_session.py down`):
 
     ```sh
     rsync -avz -e "ssh -p PORT" root@HOST:/workspace/runs/hair_01/models/ "$RPG_ASSET_DATA/hair_01/models/"

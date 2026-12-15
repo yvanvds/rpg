@@ -1543,7 +1543,16 @@ cartoonish.
      - **Hair and beards keep their mannequin-bust framing**: busts and
        beards looked good.
   2. Text-to-image (Z-Image Turbo) runs on a rented GPU (vast.ai), in one
-     batched session.
+     batched session. Claude may rent it unattended (#86), **only within a
+     budget and a maximum duration the owner approved for that session**,
+     through `tools/asset_pipeline/vast_session.py`, whose guard rails are:
+     a price cap from the budget, machine checks before setup (the GPU
+     rented, VRAM, `nvcc`, free disk, a memory integrity check; a failed
+     machine is destroyed and the next tried, at most three), a dead-man
+     switch on the instance that destroys it at the deadline whatever
+     happens on the owner's side, destroy on every exit, and a modest
+     prepaid credit with automatic billing off as the final cap. The API
+     key (a restricted one) stays on the owner's machine.
   3. The owner deletes the bad images, from a contact sheet.
   4. Image-to-3D (Pixal3D) turns the rest into models.
   5. Creatures are rigged (UniRig; **planned**, a later issue).
@@ -2410,11 +2419,14 @@ The first milestone is a vertical slice.
     [Asset lifecycle](#asset-lifecycle).
 - **AI asset pipeline** (#42): Python scripts in `tools/asset_pipeline/`
   that run on a rented GPU (vast.ai): Z-Image Turbo for text to image,
-  Pixal3D for image to 3D, set up by `setup_instance.sh`; and
+  Pixal3D for image to 3D, set up by `setup_instance.sh`, on an instance
+  `vast_session.py` rents, checks and destroys through vast.ai's CLI
+  (`vastai`, on the owner's machine; #86); and
   `tools/blender/cleanup_generated.py`, run locally through `run.sh`. Like
   Blender, they are build-time tools and not a gate; their `--dry-run`s,
   which need only Python's standard library, are covered by
-  `tests/test_asset_pipeline.gd`. `tests/test_cleanup_generated.gd`
+  `tests/test_asset_pipeline.gd`, and `vast_session.py`'s runs, against a
+  fake vast.ai CLI, by `tests/test_vast_session.gd`. `tests/test_cleanup_generated.gd`
   covers the cleanup's runs with a fake Blender in CI and cleans up a
   scripted messy chest and shrub where Blender is installed (#88);
   `tools/render_cleanup_review.gd` renders the results for review. The

@@ -144,8 +144,16 @@ status (`draft` or `approved`), in
   asset pipeline are Python-only. The game itself stays GDScript.
 - **The AI asset pipeline** (`tools/asset_pipeline/`, prompt batches in
   `asset_batches/`) runs on a rented GPU, following the runbook
-  [`docs/ASSET_PIPELINE.md`](docs/ASSET_PIPELINE.md). Never rent a GPU or
-  spend money without the owner; `--dry-run` needs neither. Its raw outputs
+  [`docs/ASSET_PIPELINE.md`](docs/ASSET_PIPELINE.md). **Rent a GPU or spend
+  money only within a budget and a maximum duration the owner approved for
+  that session** (e.g. "sampler_07 plus its 3D, max $5, max 4 h"), and only
+  through `tools/asset_pipeline/vast_session.py up --budget USD --max-hours
+  H`, which keeps the guard rails: the price cap, the machine checks, the
+  dead-man switch on the instance and destroy-on-every-exit (see the
+  runbook's "Unattended sessions"). If the work needs more, stop and ask.
+  End every session with `vast_session.py down`. The vast.ai API key stays
+  on the owner's machine: never read it, and never put it in the repo, a
+  log or the conversation. `--dry-run` needs neither key nor money. Its raw outputs
   (`asset_runs/`) are never committed; only the assets
   `tools/blender/cleanup_generated.py` writes to `assets/generated/` are.
 
