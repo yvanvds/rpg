@@ -177,7 +177,13 @@ MIRROR_CLARITY = 0.5
 # places at their middle, so the pair is parallel); and up or down, in
 # proportion to its height, so the top is level. So a lock, a band or a handle
 # on a wall moves with it. This is done SQUARE_PASSES times, as each fix
-# shifts the others a little.
+# shifts the others a little, and each pass straightens the walls the one
+# before it found (a wall turned more than SQUARE_MAX_DEG at first can come
+# within it); every pass measures on the same samples' seed, so its fixes
+# settle instead of chasing fresh samples of a wall that isn't quite flat
+# (the test set's bookshelf's back bows by a few centimetres). The model is
+# left as the pass that brought its walls and top nearest square has it, or
+# as it was when none did (#129).
 SQUARE_SAMPLES = 200000
 SQUARE_NORMAL_DEG = 30.0
 SQUARE_FIT = 0.008
@@ -188,7 +194,8 @@ SQUARE_GRID = 12
 SQUARE_MAX_DEG = 5.0
 SQUARE_TOP = 0.5
 SQUARE_MIN_POINTS = 200
-SQUARE_PASSES = 2
+SQUARE_PASSES = 6
+SQUARE_SEED = 2
 
 # Rounding up (#126). Pixal3D sometimes builds a round model with a squashed
 # footprint: the test set's barrel is 1.19 : 1 from above, squashed along the
@@ -963,7 +970,7 @@ def square_up(obj, s, walls):
     it has clear [walls], and scales it back to size; returns a line saying
     what it did, or None for a kind that isn't squared up, and how far its
     walls and top were and are off upright, square and level at most, in
-    degrees (or None)."""
+    degrees (or None). It is never left further off than it was."""
     import numpy
     from mathutils import Matrix
 
@@ -971,29 +978,41 @@ def square_up(obj, s, walls):
         return None, None
     if not walls:
         return "  not squared up: no clear walls", None
-    rng = numpy.random.default_rng(2)
-    planes, leaned, turned = square_planes(obj, rng)
+
+    def measured():
+        return square_planes(obj, numpy.random.default_rng(SQUARE_SEED))
+
+    def most(*angles):
+        return max((abs(angle) for found in angles for angle in found.values()), default=0.0)
+
+    planes, leaned, turned = measured()
     if not planes:
         return (f"  not squared up: no solid wall that spans {SQUARE_SPAN * 100:g}% of its height and leans at "
                 f"most {SQUARE_MAX_DEG:g} deg, nor a flat top"), None
-    leans, turns = leaned, turned
+    start = points(obj)
+    best, best_co, leans = most(leaned, turned), start, leaned
     for _ in range(SQUARE_PASSES):
         co = straightened(points(obj), planes)
         obj.data.vertices.foreach_set("co", co.ravel())
         obj.data.update()
-        planes, leans, turns = square_planes(obj, rng)
+        planes, now_leans, now_turns = measured()
+        if most(now_leans, now_turns) < best:
+            best, best_co, leans = most(now_leans, now_turns), co, now_leans
+    obj.data.vertices.foreach_set("co", best_co.ravel())
+    obj.data.update()
     normalise(obj, Matrix.Identity(3), s)
 
     def listed(angles):
         return ", ".join(f"{side} {angle:+.1f}" if side != "top" else f"top {angle:.1f}"
                          for side, angle in angles.items())
 
-    def most(*angles):
-        return max((abs(angle) for found in angles for angle in found.values()), default=0.0)
-
-    return (f"  squared up: it leaned {most(leaned):.1f} deg at most ({listed(leaned)}), its walls turned "
-            f"{most(turned):.1f} deg at most from square in plan; now {most(leans, turns):.1f} deg at most "
-            f"({listed(leans)})"), [round(most(leaned, turned), 2), round(most(leans, turns), 2)]
+    before = (f"it leaned {most(leaned):.1f} deg at most ({listed(leaned)}), its walls turned "
+              f"{most(turned):.1f} deg at most from square in plan")
+    lean = [round(most(leaned, turned), 2), round(best, 2)]
+    if best_co is start:
+        return (f"  not squared up: {before}; none of {SQUARE_PASSES} passes brought it nearer square, so it is "
+                f"left as it was"), lean
+    return f"  squared up: {before}; now {best:.1f} deg at most ({listed(leans)})", lean
 
 
 def slice_outline(xy, centre):
