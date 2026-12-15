@@ -210,6 +210,31 @@ func test_a_foliage_model_alone_does_not_fail_the_run() -> void:
 	assert_string_contains(result[1], "1 of 2 cleaned up; 1 need a foliage approach (sample_shrub_1)")
 
 
+func test_the_report_is_kept_beside_the_assets_and_an_only_run_updates_its_models() -> void:
+	if not _has_python():
+		pending("python3 is not available")
+		return
+	_fake_data()
+	var result := _fake_run("sample_shrub_1=foliage")
+	assert_eq(result[0], 0, result[1])
+	var path := _scratch("out/cleanup_report.json")
+	var kept: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	assert_true(kept is Dictionary, "the report is kept beside the assets, for the triage app (#135)")
+	if not kept is Dictionary:
+		return
+	assert_eq(kept, _report(), "the same as --report's")
+	assert_eq(kept["sample_chest_1"]["bounds"],
+		{"lean_deg": 1.0, "oval": 1.02, "pieces": 1.0, "dropped_area": 0.01}, "with the bounds the app flags by")
+
+	result = _run(["FAKE_CLEANUP=sample_chest_1=crash"], ["python3", "-I", ProjectSettings.globalize_path(CLEANUP),
+		"--batch", ProjectSettings.globalize_path(BATCH), "--in", _scratch("images/models"), "--out", _scratch("out"),
+		"--manifest", _scratch("manifest.json"), "--blender", _scratch("fake_blender"), "--only", "sample_chest_1"])
+	assert_eq(result[0], 1, result[1])
+	kept = JSON.parse_string(FileAccess.get_file_as_string(path))
+	assert_eq(kept["sample_chest_1"]["status"], "error", "the model the run cleaned up gets its new result")
+	assert_eq(kept["sample_shrub_1"]["status"], "foliage", "the others keep theirs")
+
+
 # --- The real cleanup (Blender) -----------------------------------------------------
 
 
@@ -293,6 +318,8 @@ func test_cleanup_makes_the_messy_sample_chest_a_clean_prop_and_reports_the_shru
 	var chest_lines: String = result[1].get_slice("sample_chest_1: raw", 1).get_slice("sample_shrub_1: raw", 0)
 	assert_string_contains(chest_lines, " fragments (",
 		"the floating fragments (the cube above the chest, bits of the fin) are dropped")
+	assert_gt(chest.get("fragments", {}).get("dropped", 0.0), 0.0, "the report counts them")
+	assert_eq(chest.get("pieces"), 1.0, "and the chest is left in one piece")
 
 	# Its .glb has an albedo and a normal map; the mask is beside it.
 	var glb := out.path_join("sample_chest_1.glb")

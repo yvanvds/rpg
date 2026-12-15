@@ -200,6 +200,48 @@ func test_a_reprompt_waiting_for_its_prompt_is_not_counted() -> void:
 	assert_eq(estimate["counts"]["images"], 4.0)
 
 
+func test_the_verdicts_not_applied_yet_are_estimated_apart() -> void:
+	# For the triage app (#135): what the triage would add.
+	var verdict := {"note": "", "in_source_image": false, "date": "2026-12-15", "files": []}
+	var reroll := verdict.merged({"tag": "reroll"}, true)
+	var reprompt := verdict.merged({"tag": "reprompt", "note": "green panes"}, true)
+	var applied := verdict.merged({"tag": "reroll", "applied": "2026-12-15"}, true)
+	_write("tools/asset_reviews.json", JSON.stringify({"_comment": "", "verdicts": {
+		"two_images/brass_lantern_1": reroll, "two_images/brass_lantern_2": applied}}))
+	_requests([_stool()])
+	var estimate: Variant = _estimate()
+	if estimate == null:
+		return
+	var triage: Dictionary = estimate["triage"]
+	assert_eq(triage["verdicts"], 1.0, "the applied verdict is done")
+	assert_eq(triage["rerolls"], 1.0)
+	assert_eq(triage["reprompts"], 0.0)
+	assert_eq(triage["then"]["ready"], 2.0, "the stool and the lantern")
+	assert_gt(triage["then"]["laptop_hours"][1], estimate["laptop_hours"][1])
+	assert_eq(estimate["ready"], 1.0, "the queue's own estimate is unchanged")
+	assert_eq(_read("asset_batches/queue.json").count("brass_lantern"), 0, "nothing is written")
+	var text: Variant = _queue(["estimate"])
+	assert_string_contains(text[1], "verdicts not applied yet: 1, adding rerolls: 1, reprompts: 0")
+
+	# A reprompt counts once its prompt is rewritten, as it will be before the session.
+	_write("tools/asset_reviews.json", JSON.stringify({"_comment": "", "verdicts": {
+		"two_images/brass_lantern_1": reprompt}}))
+	estimate = _estimate()
+	assert_eq(estimate["triage"]["reprompts"], 1.0)
+	assert_eq(estimate["triage"]["then"]["ready"], 2.0)
+
+	# A verdict apply-reviews couldn't carry out is named.
+	_write("tools/asset_reviews.json", JSON.stringify({"_comment": "", "verdicts": {
+		"gone_01/crate_1": reroll}}))
+	estimate = _estimate()
+	assert_eq(estimate["triage"]["rerolls"], 0.0)
+	assert_string_contains(str(estimate["triage"]["errors"]), "no batch gone_01")
+
+
+func _read(relative: String) -> String:
+	return FileAccess.get_file_as_string(_path(relative))
+
+
 func test_recorded_sessions_replace_the_starting_figures() -> void:
 	_requests([_stool()])
 	_write("images.log", "generate_images.py: loading x\n"

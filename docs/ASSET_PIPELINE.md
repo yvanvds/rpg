@@ -54,8 +54,8 @@ criteria and the estimate's figures are first guesses and will change.
   once it recurs, and until then the asset is rerolled.
 
 Those issues add the procedures here. The queue, the verdicts and the tool
-that connects them (#133), and the estimate (#134), are below; the culling
-and the triage app are still to come.
+that connects them (#133), the estimate (#134) and the triage app (#135)
+are below; the culling is still to come.
 
 ### The queue files
 
@@ -151,6 +151,13 @@ for its prompt), it prints, each as a range:
   step and no cleanup), and a line per step with its figure and where the
   figure comes from.
 
+When verdicts wait to be applied, it adds a line for them (and `--json` a
+`triage` object): how many rerolls and reprompts `apply-reviews` would
+queue, worked out on a copy of the queue, and the estimate after it, with
+every waiting request counted (a reprompt's prompt is rewritten before the
+session, step 2 of [Running the queue](#running-the-queue)), and any
+verdict `apply-reviews` couldn't carry out. The triage app shows it.
+
 An empty queue estimates zero, and says so. It is standard library only,
 and needs no key and no network: the real price cap is still
 `vast_session.py up`'s. The budget and maximum duration the owner approves
@@ -195,6 +202,65 @@ not timed per session): `rent` (from `vast_session.py up` to its address),
 else `setup_compile`), `culling` (per image), `cut_out` (per cut-out),
 `fetch`, `finish_textures` (per texture), and any step the logs missed.
 `--date` (default today) and `--gpu` say when and on what.
+
+### Triaging the models
+
+The owner triages a session's cleaned models in the triage app, a Godot
+scene that shows them with the game's own shader, importer and light:
+
+```sh
+godot --path . res://scenes/debug/asset_triage.tscn
+```
+
+![The triage app on the test set's crate, cleaned up as a container: the list, the model turning, the source image, the cleanup's numbers, the tags and the queue's estimate](images/asset_triage.jpg)
+
+- **The list** (left): every cleaned model of the manifest
+  (`cleanup_generated.py`'s, with its provenance) whose files are all
+  `draft` and that has no verdict in `tools/asset_reviews.json`. "Show
+  triaged" lists the ones with a verdict too (its tag beside it, and
+  whether it was applied), so a verdict can be changed before
+  `apply-reviews` carries it out.
+- **The view** (middle): the model's LOD0 in the painterly prop shader,
+  with its albedo, normal map and condition mask, under the review light:
+  `render_cleanup_review.gd`'s own code. Drag to turn it, scroll to zoom;
+  F, S and T show the front, the right side and the top, orthographic, as
+  `--ortho` does; O goes back to turning it; L steps through the LODs. The
+  line under it names the LOD and its triangles.
+- **The verdict** (right): the source image, small, from
+  `$RPG_ASSET_DATA/<batch>/<id>_<n>.png` (else `asset_runs/`; it is never
+  committed, and the view says when it is missing), to judge whether a
+  problem was already in it; the cleanup's numbers from the batch's
+  `cleanup_report.json` (triangles per LOD and the ceiling, the error and
+  the tolerance, the lean and the oval before and after, the pieces and
+  the fragments dropped), each one past its bound flagged; a button per
+  tag of `review_tags.json` (its description as the tooltip), and for the
+  `cleanup:` tags a list of the defects and a Cleanup button; the note
+  (required for `reprompt`); "Already visible in the source image";
+  Previous and Next (P and N). Each verdict is written to
+  `tools/asset_reviews.json` at once, so nothing is lost when the app is
+  closed, and the model leaves the list.
+- **The estimate** (right, below): `asset_queue.py estimate --json`, run
+  again after each verdict: how long the laptop must stay on, the GPU
+  hours and the cost, the request counts, and what this triage adds. When
+  `python3` or the script fails, it shows the error, not a number.
+
+The app only writes `tools/asset_reviews.json` (Godot's JSON would write
+the queue's and the batches' integers as floats, which their validation
+rejects). It never starts, stops or contacts a GPU session, and never
+applies the verdicts: Claude runs `apply-reviews` (step 1 of
+[Running the queue](#running-the-queue)), then commits the verdicts with
+what they changed.
+
+The cleanup's numbers come from `assets/generated/<batch>/cleanup_report.json`,
+which `cleanup_generated.py` keeps beside the cleaned assets (the same as
+`--report`'s, merged with earlier runs', so an `--only` run updates just
+its models), and which is committed with them, as build data (it is not
+in the manifest). Each model's `bounds` are the cleanup's own: the lean
+after squaring up at most 1° (LOD0's tolerance keeps a wall's angle to
+within about 0.8°, and 2° shows), the oval after rounding up under
+1.02 : 1 (rounder is round enough), the shell in one piece, and at most
+1% of its area dropped as fragments (as much as that may be a part that
+broke off); and LOD0 under its ceiling and within its tolerance.
 
 ### Running the queue
 
@@ -261,8 +327,10 @@ maximum duration the owner approved for the session (see
 5. **Record the session**, once the instance is destroyed and the cleanup
    is done: `asset_queue.py record-session NAME`
    ([Estimating a session](#estimating-a-session)). Commit `timings.json`.
-   The owner then triages its cleaned models, and the next "run the queue"
-   starts again at 0.
+   Commit the cleaned assets with the batch's `cleanup_report.json`. The
+   owner then triages them in the triage app
+   ([Triaging the models](#triaging-the-models)), and the next "run the
+   queue" starts again at 0.
 
 ## The files
 
@@ -290,10 +358,11 @@ maximum duration the owner approved for the session (see
 | `tools/blender/cleanup_generated.py` | Raw model to game asset (Blender, one process per model). |
 | `tools/blender/sample_dense_glb.py` | Dense stand-in raw models (a hair bust, a messy chest, a slatted crate, a leaning box, a leafy shrub), to try the cleanup without a GPU run. |
 | `tools/render_cleanup_review.gd` | Renders the cleaned models in the painterly prop shader, to check them by eye. |
+| `scenes/debug/asset_triage.tscn` | The triage app: the owner tags the cleaned models (`scripts/debug/asset_triage.gd`, its data in `asset_triage_data.gd`). See [Triaging the models](#triaging-the-models). |
 | `$RPG_ASSET_DATA/<batch>/` | The raw outputs: `<id>_<n>.png`, `manifest.json`, `contact_sheet.html`, `mattes/<id>_<n>.png` (a cut-out's matte), `models_raw/<id>_<n>.glb` (Pixal3D's output, 40–50 MB each; stays on the instance) and `models/<id>_<n>.glb` (the same, Draco-compressed to about 8 MB; fetched home). **Never committed.** See [The data directory](#the-data-directory). |
 | `tests/fixtures/asset_batches/two_images.json` | The smallest real batch (one prop, two variants): the tests' fixture, and the quick check of a new instance. |
 | `tests/fixtures/asset_batches/framing_check.json` | One asset per single-object framing (gear, weapon, prop) in `painterly_v5`: the tests pin its full prompts. |
-| `assets/generated/<batch>/` | The cleaned assets: per kept model a `.glb` (its LODs, albedo and normal map) and its condition mask, `<id>_<n>_condition.png`; per kept texture image a `<id>_<n>.png`. Committed, as drafts in `tools/asset_manifest.json` with their provenance, with one `CREDITS.md` row per batch. |
+| `assets/generated/<batch>/` | The cleaned assets: per kept model a `.glb` (its LODs, albedo and normal map) and its condition mask, `<id>_<n>_condition.png`; per kept texture image a `<id>_<n>.png`; and the cleanup's report on its models, `cleanup_report.json` (build data, not in the manifest). Committed, as drafts in `tools/asset_manifest.json` with their provenance, with one `CREDITS.md` row per batch. |
 
 Every script takes `--dry-run`: it validates the batch and prints its plan,
 without a GPU and without writing anything. Run them on a new batch before
@@ -332,8 +401,15 @@ a reprompt waits, a bad file is rejected, and no `--dry-run` writes.
 on a scratch queue and `timings.json`: the laptop stays on longer than
 the GPU runs (the cleanup is added), a queue of textures has no 3D step,
 the extensions archive shortens the setup, recorded times (the median of
-the recent sessions) replace the starting figures, and an empty queue
-estimates zero.
+the recent sessions) replace the starting figures, an empty queue
+estimates zero, and the verdicts not applied yet are estimated apart.
+`tests/test_asset_triage.gd` runs the triage app on a scratch project: it
+lists exactly the draft models with no verdict, the verdicts it writes pass
+`asset_queue.py`'s validation (byte for byte as it writes them), a
+`reprompt` without a note is refused, a tag added to `review_tags.json`
+adds a button, a model tagged `keep` leaves the list (on a model Godot
+writes, and with Blender on the sample box the cleanup makes), and the
+estimate panel shows the laptop time, or the error when the script fails.
 `tests/test_vast_session.gd` runs `vast_session.py` against `fake_vast.py`
 (a machine that fails its checks, a switch that doesn't arm, an error and a
 SIGTERM mid-way, a budget too small), `deadman.sh` against a fake `curl`,
@@ -1003,7 +1079,9 @@ half the machine's memory, at most 16) or runs longer than `--timeout`
 minutes (default 30) is stopped. The run goes on with the next model and
 lists the failures at the end; it then exits 1. It reads raw models
 whether they are Draco-compressed or not. A model takes 15–60 s and 2–4 GB.
-`--report FILE` also writes each model's result as JSON.
+`--report FILE` also writes each model's result as JSON; the same is kept
+beside the assets in `cleanup_report.json`, for the triage app (see
+[Triaging the models](#triaging-the-models)).
 
 Each worker:
 
@@ -1536,7 +1614,11 @@ tools/blender/run.sh tools/blender/cleanup_generated.py --batch tests/fixtures/a
 
 ## Checking the cleanup
 
-Look at every cleaned model before approving it.
+Look at every cleaned model before approving it. The owner does, in the
+triage app (see [Triaging the models](#triaging-the-models)), which shows
+each one as this section's renders do, turning, with its numbers. The
+renders below are for a closer look, and for the issues that measure the
+cleanup.
 `tools/render_cleanup_review.gd` renders each `.glb`'s LOD0 in the painterly
 prop shader (or the LODs `--lod N` names, one row each: `--lod 0 --lod 1
 --lod 2` to check that the LODs keep the shape and the texture), with its albedo, normal map and condition mask, under the

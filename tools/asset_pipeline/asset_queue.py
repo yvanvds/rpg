@@ -799,12 +799,35 @@ def figure(timings, name, kind=None):
     return low, (low + high) / 2, high, "starting figure"
 
 
-def estimate(project, archive, price=None):
-    """The estimate for the queue's ready requests, as a dict (what
-    estimate --json prints)."""
+def triage_requests(project):
+    """What apply-reviews would make of the verdicts not applied yet that
+    queue something (reroll, reprompt and the tally tags' rerolls), worked
+    out on a copy of the queue: (every request waiting after it, the
+    requests it adds, the problems that would stop it). Nothing changes."""
+    shadow = copy.copy(project)
+    shadow.queue = copy.deepcopy(project.queue)
+    pending, errors = [], []
+    for key in sorted(project.verdicts):
+        verdict = project.verdicts[key]
+        tag = project.tags.get(verdict["tag"])
+        if "applied" in verdict or tag is None or tag["action"] not in ("reroll", "reprompt", "tally"):
+            continue
+        batch_name, asset_id, _ = VARIANT_KEY.match(key).groups()
+        reason = "reprompt" if tag["action"] == "reprompt" else "reroll"
+        try:
+            requeue(shadow, f"{batch_name}/{asset_id}", reason, key, verdict.get("note", "").strip(), pending)
+        except Error as e:
+            errors.extend(e.errors)
+    return shadow.waiting() + pending, pending, errors
+
+
+def estimate(project, archive, price=None, requests=None):
+    """The estimate for the queue's ready requests (or for [requests], all
+    counted as ready), as a dict (what estimate --json prints); with the
+    queue's own, "triage": what the verdicts not applied yet would add."""
     timings, config = project.timings, project.config
-    waiting = project.waiting()
-    ready = [r for r in waiting if not r.get("needs_prompt")]
+    waiting = project.waiting() if requests is None else requests
+    ready = [r for r in waiting if not r.get("needs_prompt")] if requests is None else list(requests)
     kept_low, kept_high = timings["kept_per_asset"]
 
     def kept(requests):
@@ -840,7 +863,7 @@ def estimate(project, archive, price=None):
     prices = [price, price] if price is not None else timings["gpu_usd_per_hour"]
     storage = timings["storage_usd"] if ready else [0, 0]
     cost = [gpu[i] * prices[i] + storage[i] for i in (0, 1)]
-    return {
+    result = {
         "empty": not ready, "ready": len(ready), "need_prompt": len(waiting) - len(ready),
         "extensions_archive": archive,
         "laptop_hours": [round(h, 2) for h in laptop], "gpu_hours": [round(h, 2) for h in gpu],
@@ -851,6 +874,18 @@ def estimate(project, archive, price=None):
                    "no_3d_kinds": sorted({r["kind"] for r in textures})},
         "steps": steps,
     }
+    if requests is None:
+        after, added, errors = triage_requests(project)
+        verdicts = [v for v in project.verdicts.values() if "applied" not in v]
+        then = estimate(project, archive, price, after)
+        result["triage"] = {
+            "verdicts": len(verdicts),
+            "rerolls": sum(1 for r in added if r["reason"] == "reroll"),
+            "reprompts": sum(1 for r in added if r["reason"] == "reprompt"),
+            "errors": errors,
+            "then": {key: then[key] for key in ("ready", "laptop_hours", "gpu_hours", "cost_usd", "counts")},
+        }
+    return result
 
 
 def span(values, unit=""):
@@ -875,6 +910,7 @@ def cmd_estimate(project, args):
     if result["empty"]:
         print("estimate: the queue has no ready requests; nothing to run, so 0 h with the laptop on, 0 GPU hours, "
               "$0" + (f" ({result['need_prompt']} reprompts still need a new prompt)" if result["need_prompt"] else ""))
+        print_triage(result["triage"])
         return 0
     counts = result["counts"]
     print(f"estimate for the queue's {result['ready']} ready requests"
@@ -893,7 +929,21 @@ def cmd_estimate(project, args):
         low, _, high = step["seconds_per_unit"]
         print(f"    {step['step']:<16} {step['where']:<6} {span(step['count'])} x {span([low, high])} s "
               f"per {step['per'].replace('_', '-')} = {duration(step['seconds'])}; {step['source']}")
+    print_triage(result["triage"])
     return 0
+
+
+def print_triage(triage):
+    """The estimate's line for the verdicts not applied yet, if any."""
+    if not triage["verdicts"]:
+        return
+    then = triage["then"]
+    print(f"  verdicts not applied yet: {triage['verdicts']}, adding rerolls: {triage['rerolls']}, reprompts: "
+          f"{triage['reprompts']}; after apply-reviews, with every waiting request's prompt ready, "
+          f"{then['ready']} requests: the laptop stays on {span(then['laptop_hours'])} h, GPU hours "
+          f"{span(then['gpu_hours'])} h, cost {span(then['cost_usd'], '$')}")
+    for error in triage["errors"]:
+        print(f"  apply-reviews would stop: {error}")
 
 
 def parse_duration(text, where):
@@ -1051,7 +1101,8 @@ def parse_args(argv=None):
     listing.add_argument("--all", action="store_true", help="also list the requests sessions took")
 
     est = sub.add_parser("estimate", parents=[common], help="how long the laptop must stay on, the GPU hours and "
-                         "the cost of running the queue's ready requests (timings.json)")
+                         "the cost of running the queue's ready requests (timings.json); and the same after the "
+                         "verdicts not applied yet")
     est.add_argument("--extensions-archive", action="store_true",
                      help="the setup unpacks the extensions archive instead of compiling them")
     est.add_argument("--price", type=float, metavar="USD_PER_HOUR",
