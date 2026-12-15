@@ -983,6 +983,67 @@ lopsided cabinet) the kind `prop`.
 
 ![The test set's chest and crate, from the front, the side and the top, orthographic, with plumb lines up from the base's corners: the raw model turned as the cleanup turns it, the cleaned LOD0 as a prop, and the cleaned LOD0 squared up as a container](images/cleanup_square_up.jpg)
 
+### Round footprints
+
+The test set's barrel is oval from above, so the round props were
+measured too (#112): the barrel, the potion bottle, the lantern and the
+mushroom cluster. The raw model, turned and scaled as the cleanup turns
+and scales it, and the cleaned LOD0 were each cut into 40 horizontal
+slices of their surface. Each slice was split into its separate pieces, each piece's
+outline found (the farthest point in each of 120 directions from its
+centre), and the ellipse with the same area moments fitted to it.
+
+The table gives, for each round part, the slices it spans (as a share of
+the height), the ratio of the ellipse's axes (the median over those slices,
+and the range), the turn of its long axis from the model's X axis (its
+width), and the angle between its short axis and the line of sight of the
+camera that took the image, turned as the model is (0° when the model is
+squashed along the depth). A turn means nothing for a part that is round
+within about 3%, so it is left out:
+
+| Model | Part | Slices | Raw: long : short | Long axis from X | Short axis from the line of sight | Cleaned: long : short |
+| --- | --- | --- | --- | --- | --- | --- |
+| `barrel_oak_1` | staves | 0–100% | **1.189** (1.062–1.225) | +0.7° | 0.3° | 1.188 (1.065–1.218) |
+| `potion_bottle_1` | body | 6–62% | 1.007 (1.001–1.017) | | 87° | 1.008 |
+| | neck | 65–82% | 1.020 (1.015–1.030) | | 83° | 1.018 |
+| `lantern_brass_1` | fount | 0–7% | 1.024 (1.020–1.043) | | 75° | 1.025 |
+| | globe | 28–55% | 1.015 (1.005–1.191) | | 65° | 1.017 |
+| | chimney | 70–80% | 1.014 (1.009–1.064) | | 74° | 1.017 |
+| `mushroom_cluster_1` | big cap | 73–100% | 1.041 (1.030–1.056) | +40° | 10° | 1.038 |
+| | left cap | (its own plane) | 1.114 | | 19° | |
+| | right cap | (its own plane) | 1.175 | | 24° | |
+
+The globe's 1.19 is a slice through the wire guard. The two small mushroom
+caps lean out 8° and 10°, so each was measured in its own plane (across the
+mean normal of its top), not in horizontal slices. Each is partly hidden in
+the image behind the big stem.
+
+So:
+
+- **The barrel is squashed along the depth**, by 19% over the whole
+  height of its staves (0.82 m wide, 0.69 m deep), with its short axis
+  within 1° of the camera's line of sight. Its top rim is less squashed
+  (1.06–1.07 : 1). Pixal3D also stood it up 23.9° from upright where the
+  framing asks for 15° (the bottle came out at 14.8°). Whether the two
+  errors are linked is not known. The cleanup keeps the footprint to within
+  1%.
+- **The other round parts are round**, the bottle's body to within 1% and
+  the lantern's and the big cap's to within 4%. Only the big cap's short
+  axis is near the line of sight; the bottle and the lantern are, if
+  anything, a little longer along it. The small caps are oval, but not
+  along the depth. They are organic, and partly hidden in the image.
+
+Pixal3D doesn't squash the depth in general, then, but sometimes does, and
+by a lot: the barrel by 19%, far over 5%. Making it again
+costs a GPU session and may come out oval again, so the fix is in the
+cleanup: a kind flag that makes such a model round, as `square_up` does
+for boxy kinds (#126). It has to follow the height, not stretch by one
+factor, since the barrel's rim is rounder than its staves. One squashed
+model in four says nothing about the depth of boxy props in general: a
+box's true depth can't be read from its model, as a round thing's can.
+
+![The test set's round props: the raw model turned as the cleanup turns it, from the front; and from the top, orthographic, raw and cleaned, with a red circle as wide as the round part's widest slice (the barrel's staves, the bottle's body, the lantern's fount, the big mushroom cap) and a blue tick on the side the camera that took the image was on](images/cleanup_round_footprints.jpg)
+
 ### Textures
 
 All three are baked from the raw model, with Cycles on the CPU, at the
@@ -1160,7 +1221,8 @@ game's environment:
 from the front (it must face you, upright) and from the framing's
 three-quarter view. `--ortho` renders three straight, orthographic views
 instead, the front, the right side and the top, to see whether a boxy
-model's walls are upright and square (see [Squaring up](#squaring-up)).
+model's walls are upright and square (see [Squaring up](#squaring-up)), or
+a round one is round from above (see [Round footprints](#round-footprints)).
 It needs a renderer, so run it under `xvfb-run` on a machine without a
 display:
 
