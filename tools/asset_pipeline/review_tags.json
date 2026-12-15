@@ -1,0 +1,16 @@
+{
+	"_comment": "The triage vocabulary (docs/DESIGN.md, \"Queue and triage\"; docs/ASSET_PIPELINE.md, \"Queue and triage\"): the tags the owner gives a cleaned model, each with the action tools/asset_pipeline/asset_queue.py apply-reviews carries out. approve sets the asset's entries in tools/asset_manifest.json to approved; reroll queues the same request with a new seed; reprompt queues it for Claude to rewrite its prompt first; drop removes the asset's files and manifest entries; tally counts the tag across every batch, and queues a reroll. A tally tag is named cleanup:<defect>, and only a tally tag is. note_required: the verdict must carry a note. tally_threshold: how many cleaned models must carry a tally tag before asset_queue.py tally lists it as a pipeline issue to file; once that issue is filed, its number goes in the tag's issue. A first guess (#132): the vocabulary and the threshold are expected to change, here and never in code. description is what the triage app (#135) shows for a tag.",
+	"tally_threshold": 3,
+	"tags": {
+		"keep": {"action": "approve", "note_required": false, "description": "Good as it is: the asset becomes approved."},
+		"reroll": {"action": "reroll", "note_required": false, "description": "A bad draw: make it again from the same prompt with a new seed."},
+		"reprompt": {"action": "reprompt", "note_required": true, "description": "The prompt is wrong: say what to change, and Claude rewrites the prompt before the next session."},
+		"drop": {"action": "drop", "note_required": false, "description": "Not needed: remove the asset."},
+		"cleanup:leans": {"action": "tally", "note_required": false, "description": "The cleanup left it leaning or turned off square."},
+		"cleanup:oval": {"action": "tally", "note_required": false, "description": "Something round came out oval."},
+		"cleanup:holes": {"action": "tally", "note_required": false, "description": "Holes in the surface."},
+		"cleanup:streaks": {"action": "tally", "note_required": false, "description": "Streaks or stripes in the texture."},
+		"cleanup:smear": {"action": "tally", "note_required": false, "description": "The texture is smeared or blurred."},
+		"cleanup:fragments": {"action": "tally", "note_required": false, "description": "Floating pieces, or parts missing that broke off."}
+	}
+}

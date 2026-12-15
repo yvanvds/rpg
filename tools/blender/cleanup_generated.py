@@ -59,6 +59,11 @@ $RPG_ASSET_DATA, else asset_runs/ in the repo), it runs one Blender process
    slot for a mask like it (its occlusion and metallic-roughness textures
    would read the channels as other things).
 
+It also keeps each model's report beside the assets, in
+<out>/cleanup_report.json (the same as --report's, merged with the report of
+earlier runs there, so an --only run updates just its models), for the
+triage app (scenes/debug/asset_triage.tscn, #135): committed, as build data.
+
 A worker that fails, uses more than --max-memory GB or runs longer than
 --timeout minutes is stopped and reported, and the run goes on with the
 next model; the run then exits 1.
@@ -255,6 +260,16 @@ THICKEN = 0.6
 # needs a foliage approach.
 FRAGMENT = 0.01
 FOLIAGE = 0.04
+# The report's bounds (each model's "bounds"): the triage app flags a value
+# past one. A squared-up model's lean after (in degrees): LOD0's tolerance
+# keeps a wall's angle to within about 0.8 deg, and 2 deg shows (see
+# SQUARE_SAMPLES); a rounded-up model's oval after (long : short): rounder
+# than ROUND_MIN is round enough; the pieces its shell is in (more are
+# floating pieces); and the share of the area dropped as fragments (as much as
+# FRAGMENT may be a part that broke off).
+REPORT_BOUNDS = {"lean_deg": 1.0, "oval": ROUND_MIN, "pieces": 1, "dropped_area": FRAGMENT}
+# The report kept beside the assets.
+REPORT_NAME = "cleanup_report.json"
 # The shells LOD0 is simplified from, finest first: a coarser one closes
 # the tiny tunnels and slits that stop a collapse (a collapse can't remove a
 # hole, and each costs triangles), but loses thin parts. The next is tried
@@ -349,7 +364,12 @@ def parse_args(argv=None):
                                          "lods (triangles), error and tolerance (shares of its size), ceiling, "
                                          "lean (how far a squared-up model's walls and top were and are off "
                                          "upright, square and level at most, in degrees), oval (how oval a rounded-up "
-                                         "model's round slices were and are at most, long : short)}}")
+                                         "model's round slices were and are at most, long : short), pieces (how "
+                                         "many pieces its shell is in), fragments (how many pieces were dropped, and "
+                                         "their share of the area: dropped, dropped_area), bounds (each value's "
+                                         "bound, for the triage app), seconds (how long its cleanup took; "
+                                         "asset_queue.py record-session reads it)}}. The same is kept in "
+                                         f"<out>/{REPORT_NAME}, merged with earlier runs'")
     parser.add_argument("--dry-run", action="store_true", help="validate and print the plan; write nothing")
     asset_manifest.add_arguments(parser)
     return parser.parse_args(argv)
@@ -572,9 +592,12 @@ def main():
                    "settings": settings(batch, image, args.yaw_offset)}
             started = time.monotonic()
             result = clean_in_worker(blender, job, scratch, args)
-            report[stem] = {key: result.get(key) for key in ("status", "reason", "lods", "error", "lean", "oval")}
-            report[stem].update(tolerance=job["settings"]["tolerance"], ceiling=job["settings"]["ceiling"])
-            took = f"{time.monotonic() - started:.0f} s, {result['peak'] / 1e9:.1f} GB at most"
+            report[stem] = {key: result.get(key) for key in ("status", "reason", "lods", "error", "lean", "oval",
+                                                             "pieces", "fragments")}
+            report[stem].update(tolerance=job["settings"]["tolerance"], ceiling=job["settings"]["ceiling"],
+                                bounds=REPORT_BOUNDS)
+            report[stem]["seconds"] = round(time.monotonic() - started, 1)
+            took = f"{report[stem]['seconds']:.0f} s, {result['peak'] / 1e9:.1f} GB at most"
             for line in result.get("lines", []):
                 print(line)
             if result["status"] == "ok":
@@ -593,11 +616,34 @@ def main():
     if args.report:
         with open(args.report, "w") as f:
             json.dump(report, f, indent=1, sort_keys=True)
+    if report:
+        keep_report(out_dir, report)
     done = len(build) - len(failed) - len(foliage)
     print(f"{PROG}: {done} of {len(build)} cleaned up" + (f"; {len(foliage)} need a foliage approach "
           f"({', '.join(foliage)})" if foliage else "") + (f"; {len(failed)} failed ({', '.join(failed)})"
                                                             if failed else ""))
     return 1 if failed else 0
+
+
+def keep_report(out_dir, report):
+    """Merges [report] into <out_dir>/REPORT_NAME, the report kept beside
+    the assets: a model this run cleaned up gets its new result, the others
+    keep theirs."""
+    path = os.path.join(out_dir, REPORT_NAME)
+    kept = {}
+    if os.path.exists(path):
+        try:
+            with open(path) as f:
+                kept = json.load(f)
+        except (OSError, ValueError):
+            kept = {}
+        if not isinstance(kept, dict):
+            kept = {}
+    kept.update(report)
+    os.makedirs(out_dir, exist_ok=True)
+    with open(path, "w") as f:
+        json.dump(kept, f, indent=1, sort_keys=True)
+        f.write("\n")
 
 
 # --- Blender (in a worker) --------------------------------------------------------
@@ -1826,7 +1872,8 @@ def clean(bpy, job):
     lines.append(f"  {s['texture_size']} px albedo and normal map in the .glb; condition mask "
                  f"{os.path.basename(job['condition'])}")
     return {"status": "ok", "lines": lines, "lods": [triangles(lod) for lod in lods], "lean": lean,
-            "oval": oval, "error": error / s["size_m"]}
+            "oval": oval, "error": error / s["size_m"], "pieces": kept,
+            "fragments": {"dropped": dropped, "dropped_area": round(dropped_share, 5)}}
 
 
 if __name__ == "__main__":

@@ -1,0 +1,4 @@
+{
+	"_comment": "The asset request queue (docs/ASSET_PIPELINE.md, \"Queue and triage\"): what the next GPU session makes. An issue that needs models adds requests with tools/asset_pipeline/asset_queue.py add; apply-reviews adds the owner's rerolls and reprompts; asset_queue.py session turns the waiting requests into a batch and marks them taken. Each request is a batch entry (tools/asset_pipeline/batch.py) plus reason, source, replaces, review_note, needs_prompt and session. Edit by hand only to rewrite a reprompt's prompt (then delete its needs_prompt).",
+	"requests": []
+}

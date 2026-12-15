@@ -1,0 +1,437 @@
+extends GutTest
+## The triage app (#135; docs/ASSET_PIPELINE.md, "Queue and triage"):
+## scripts/debug/asset_triage_data.gd and scenes/debug/asset_triage.tscn,
+## on a scratch project holding copies of the manifest, the verdicts, the
+## vocabulary, the two_images batch and a queue.
+##
+## - It lists exactly the cleaned models that are draft and have no
+##   verdict; the verdicts it writes pass asset_queue.py's validation; a
+##   reprompt without a note is refused; its tag buttons follow
+##   review_tags.json.
+## - End to end, the scene loads a small cleaned model (made here in
+##   Godot's own glTF writer, in the cleanup's layout; and, when Blender is
+##   installed, tools/blender/sample_dense_glb.py's box cleaned up by
+##   tools/blender/cleanup_generated.py), tags it keep, and the verdict is
+##   in the file and the model off the list.
+## - The estimate panel shows the laptop time from a scratch queue, and the
+##   error when the script fails.
+
+const SCENE := preload("res://scenes/debug/asset_triage.tscn")
+const QUEUE_PY := "res://tools/asset_pipeline/asset_queue.py"
+const TAGS := "res://tools/asset_pipeline/review_tags.json"
+const TWO_IMAGES := "res://tests/fixtures/asset_batches/two_images.json"
+const CLEANUP := "res://tools/blender/cleanup_generated.py"
+const SAMPLE := "res://tools/blender/sample_dense_glb.py"
+const RUN_SH := "res://tools/blender/run.sh"
+const CLEANUP_SAMPLE := "res://tests/fixtures/asset_batches/cleanup_sample.json"
+const SCRATCH := "user://test_asset_triage/"
+## The cleaned lanterns of the two_images batch: <n> and the suffix.
+const LANTERN := "res://assets/generated/two_images/brass_lantern_%d%s"
+
+var _root := ""
+
+
+func before_each() -> void:
+	if OS.get_name() == "Windows":
+		pending("the pipeline runs on Linux")
+		return
+	_root = ProjectSettings.globalize_path(SCRATCH)
+	OS.execute("rm", PackedStringArray(["-rf", _root]))
+	_write("asset_batches/two_images.json", FileAccess.get_file_as_string(TWO_IMAGES))
+	_write("asset_batches/queue.json", "{\"_comment\": \"\", \"requests\": []}\n")
+	_write("tools/asset_reviews.json", "{\"_comment\": \"the verdicts\", \"verdicts\": {}}\n")
+	_write("review_tags.json", FileAccess.get_file_as_string(TAGS))
+	# Lantern 1 and 2 are draft, 3 approved; and an asset of another tool.
+	var assets := {"res://assets/gear/cap.glb": {"tool": "res://tools/blender/fit_gear.py", "status": "draft"}}
+	for n in [1, 2, 3]:
+		for suffix in [".glb", "_condition.png"]:
+			assets[LANTERN % [n, suffix]] = {"tool": CLEANUP, "status": "approved" if n == 3 else "draft",
+				"batch": "two_images", "id": "brass_lantern", "variant": n, "image_sha256": "ab".repeat(32)}
+	_write_json("tools/asset_manifest.json", {"_comment": "", "assets": assets, "hand_made": []})
+
+
+func after_all() -> void:
+	OS.execute("rm", PackedStringArray(["-rf", ProjectSettings.globalize_path(SCRATCH)]))
+
+
+func _path(relative: String) -> String:
+	return _root.path_join(relative)
+
+
+func _write(relative: String, text: String) -> void:
+	DirAccess.make_dir_recursive_absolute(_path(relative).get_base_dir())
+	var f := FileAccess.open(_path(relative), FileAccess.WRITE)
+	f.store_string(text)
+	f.close()
+
+
+func _write_json(relative: String, data: Variant) -> void:
+	_write(relative, JSON.stringify(data, "\t") + "\n")
+
+
+func _read_json(relative: String) -> Variant:
+	return JSON.parse_string(FileAccess.get_file_as_string(_path(relative)))
+
+
+func _has_python() -> bool:
+	return OS.execute("sh", PackedStringArray(["-c", "command -v python3"])) == 0
+
+
+func _has_blender() -> bool:
+	return OS.execute("sh", PackedStringArray(["-c", "command -v \"${BLENDER:-blender}\""])) == 0
+
+
+## The data of the scratch project, read.
+func _data() -> AssetTriageData:
+	var data := AssetTriageData.new(_root)
+	data.tags_path = _path("review_tags.json")
+	data.asset_data = _path("asset_data")
+	assert_eq(data.reload(), "")
+	return data
+
+
+## Runs asset_queue.py [param args] on the scratch project; [exit code,
+## output].
+func _queue(args: Array) -> Array:
+	var argv := PackedStringArray(["-I", ProjectSettings.globalize_path(QUEUE_PY)])
+	for arg: String in args:
+		argv.append(arg)
+	argv.append_array(["--root", _root, "--tags", _path("review_tags.json")])
+	var output := []
+	var code := OS.execute("python3", argv, output, true)
+	return [code, "".join(output)]
+
+
+## Writes a small cleaned model, in the cleanup's layout (meshes
+## <stem>_LOD0 and _LOD1, a material), to [param path], in Godot's own
+## glTF writer.
+func _make_glb(path: String) -> void:
+	var stem := path.get_file().get_basename()
+	var scene := Node3D.new()
+	scene.name = stem
+	for i in 2:
+		var shape := BoxMesh.new()
+		shape.size = Vector3(0.8, 0.6, 0.5) * (1.0 - 0.1 * i)
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, shape.get_mesh_arrays())
+		mesh.surface_set_material(0, StandardMaterial3D.new())
+		var instance := MeshInstance3D.new()
+		instance.name = "%s_LOD%d" % [stem, i]
+		instance.mesh = mesh
+		scene.add_child(instance)
+		instance.owner = scene
+	var document := GLTFDocument.new()
+	var state := GLTFState.new()
+	assert_eq(document.append_from_scene(scene, state), OK)
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	assert_eq(document.write_to_filesystem(state, path), OK)
+	scene.free()
+
+
+## The scene on [param data], in the tree.
+func _scene(data: AssetTriageData) -> Control:
+	var scene: Control = SCENE.instantiate()
+	scene.data = data
+	add_child_autofree(scene)
+	await wait_process_frames(2)
+	return scene
+
+
+# --- The list -------------------------------------------------------------------
+
+
+func test_the_list_holds_exactly_the_draft_unreviewed_models() -> void:
+	_write_json("tools/asset_reviews.json", {"_comment": "", "verdicts": {"two_images/brass_lantern_2": {
+		"tag": "keep", "note": "", "in_source_image": false, "date": "2026-12-15", "files": []}}})
+	var data := _data()
+	assert_eq(data.models(), ["two_images/brass_lantern_1"] as Array[String],
+		"lantern 2 has a verdict, lantern 3 is approved, the cap isn't the cleanup's")
+	assert_eq(data.models(true), ["two_images/brass_lantern_1", "two_images/brass_lantern_2"] as Array[String],
+		"the filter shows the triaged ones too, never an approved one")
+	var model := data.model("two_images/brass_lantern_1")
+	assert_eq(model.files, [LANTERN % [1, ".glb"], LANTERN % [1, "_condition.png"]], "its files")
+	assert_eq(model.glb, _path("assets/generated/two_images/brass_lantern_1.glb"))
+	assert_eq(data.source_image_path("two_images/brass_lantern_1"),
+		_path("asset_data/two_images/brass_lantern_1.png"))
+
+
+# --- The verdicts ---------------------------------------------------------------
+
+
+func test_verdicts_it_writes_pass_the_queue_tools_validation() -> void:
+	if not _has_python():
+		pending("python3 is not available")
+		return
+	var data := _data()
+	assert_eq(data.set_verdict("two_images/brass_lantern_1", "reprompt", "  the panes should be green  "), "")
+	assert_eq(data.set_verdict("two_images/brass_lantern_2", "cleanup:oval", "", true), "")
+	var verdicts: Dictionary = _read_json("tools/asset_reviews.json")["verdicts"]
+	assert_eq(verdicts.keys(), ["two_images/brass_lantern_1", "two_images/brass_lantern_2"])
+	var reprompt: Dictionary = verdicts["two_images/brass_lantern_1"]
+	assert_eq(reprompt.tag, "reprompt")
+	assert_eq(reprompt.note, "the panes should be green", "the note, trimmed")
+	assert_eq(reprompt.date, Time.get_date_string_from_system())
+	assert_eq(reprompt.files, [LANTERN % [1, ".glb"], LANTERN % [1, "_condition.png"]])
+	assert_eq(verdicts["two_images/brass_lantern_2"].in_source_image, true)
+	assert_eq(_read_json("tools/asset_reviews.json")["_comment"], "the verdicts", "the comment is kept")
+
+	var listed := _queue(["list"])
+	assert_eq(listed[0], 0, "asset_queue.py accepts the verdicts: " + listed[1])
+	var applied := _queue(["apply-reviews", "--dry-run"])
+	assert_eq(applied[0], 0, "and could apply them: " + applied[1])
+	assert_string_contains(applied[1], "two_images/brass_lantern_1: reprompt: queued")
+	assert_string_contains(applied[1], "two_images/brass_lantern_2: cleanup:oval: already queued")
+
+
+func test_a_reprompt_without_a_note_is_refused() -> void:
+	var data := _data()
+	var before := FileAccess.get_file_as_string(_path("tools/asset_reviews.json"))
+	assert_string_contains(data.set_verdict("two_images/brass_lantern_1", "reprompt", "   "), "needs a note")
+	assert_string_contains(data.set_verdict("two_images/brass_lantern_1", "bogus"), "unknown tag")
+	assert_string_contains(data.set_verdict("two_images/brass_lantern_3", "keep"), "no cleaned model",
+		"an approved model can't be triaged")
+	assert_eq(FileAccess.get_file_as_string(_path("tools/asset_reviews.json")), before, "nothing is written")
+	assert_eq(data.models(), ["two_images/brass_lantern_1", "two_images/brass_lantern_2"] as Array[String])
+
+
+func test_a_later_verdict_keeps_the_earlier_one_in_previous() -> void:
+	if not _has_python():
+		pending("python3 is not available")
+		return
+	var data := _data()
+	assert_eq(data.set_verdict("two_images/brass_lantern_1", "keep"), "")
+	assert_eq(data.set_verdict("two_images/brass_lantern_1", "reroll", "a bad draw"), "")
+	var verdict: Dictionary = _read_json("tools/asset_reviews.json")["verdicts"]["two_images/brass_lantern_1"]
+	assert_eq(verdict.tag, "reroll")
+	assert_eq(verdict.previous.size(), 1)
+	assert_eq(verdict.previous[0].tag, "keep")
+	assert_false(verdict.previous[0].has("previous"))
+	assert_eq(_queue(["list"])[0], 0, "still valid")
+
+
+func test_the_file_reads_as_the_queue_tool_writes_it() -> void:
+	if not _has_python():
+		pending("python3 is not available")
+		return
+	var data := _data()
+	assert_eq(data.set_verdict("two_images/brass_lantern_2", "reprompt", "glass \"panes\", not / bars é"), "")
+	assert_eq(data.set_verdict("two_images/brass_lantern_1", "keep"), "")
+	# What asset_queue.py writes, from a script file (OS.execute's arguments
+	# can't hold quotes).
+	_write("reviews_text.py", "import sys\nsys.path.insert(0, sys.argv[1])\nimport asset_queue\n"
+		+ "sys.stdout.write(asset_queue.Project(sys.argv[2], sys.argv[3]).reviews_text())\n")
+	var output := []
+	var code := OS.execute("python3", PackedStringArray(["-I", _path("reviews_text.py"),
+		ProjectSettings.globalize_path("res://tools/asset_pipeline"), _root, _path("review_tags.json")]), output, true)
+	assert_eq(code, 0, "".join(output))
+	assert_eq(FileAccess.get_file_as_string(_path("tools/asset_reviews.json")), "".join(output),
+		"byte for byte what apply-reviews would write, so its diffs stay small")
+
+
+# --- The report -----------------------------------------------------------------
+
+
+func test_report_values_past_their_bounds_are_flagged() -> void:
+	var bounds := {"lean_deg": 1.0, "oval": 1.02, "pieces": 1.0, "dropped_area": 0.01}
+	var good := {"lods": [1200.0, 600.0, 300.0], "ceiling": 4000.0, "error": 0.004, "tolerance": 0.005,
+		"lean": [2.5, 0.1], "oval": null, "pieces": 1.0, "fragments": {"dropped": 2.0, "dropped_area": 0.002},
+		"bounds": bounds}
+	var rows := AssetTriageData.report_rows(good)
+	var labels := rows.map(func(row: Dictionary) -> String: return row.label)
+	assert_eq(labels, ["Triangles", "Error", "Lean", "Oval", "Fragments"])
+	for row in rows:
+		assert_false(row.flagged, "%s: %s is within its bound" % [row.label, row.text])
+	assert_string_contains(rows[0].text, "LOD0 1200, LOD1 600, LOD2 300 (ceiling 4000)")
+	assert_string_contains(rows[2].text, "2.5° → 0.1°")
+	assert_eq(rows[3].text, "not rounded up")
+	assert_string_contains(rows[4].text, "1 piece; 2 dropped (0.20% of the area)")
+
+	var bad := good.duplicate(true)
+	bad.lods = [4200.0, 2000.0]
+	bad.error = 0.007
+	bad.lean = [2.5, 1.6]
+	bad.oval = [1.19, 1.05]
+	bad.pieces = 3.0
+	for row in AssetTriageData.report_rows(bad):
+		assert_true(row.flagged, "%s: %s is past its bound" % [row.label, row.text])
+	bad = good.duplicate(true)
+	bad.fragments.dropped_area = 0.03
+	assert_true(AssetTriageData.report_rows(bad)[4].flagged, "a big dropped share may be a part that broke off")
+	var none := AssetTriageData.report_rows({})
+	assert_eq(none.size(), 1)
+	assert_string_contains(none[0].text, "no cleanup report")
+
+
+# --- The scene ------------------------------------------------------------------
+
+
+func test_the_tag_buttons_follow_the_vocabulary() -> void:
+	var vocabulary: Dictionary = _read_json("review_tags.json")
+	vocabulary.tags["rethink"] = {"action": "reroll", "note_required": false, "description": "Try again."}
+	vocabulary.tags["cleanup:seams"] = {"action": "tally", "note_required": false, "description": "Seams."}
+	_write_json("review_tags.json", vocabulary)
+	var data := _data()
+	var scene := await _scene(data)
+	assert_eq(scene.tag_buttons.keys(), data.plain_tags(), "one button per tag that isn't a cleanup: tag")
+	assert_true(scene.tag_buttons.has("rethink"), "a tag added to review_tags.json adds a button")
+	assert_eq((scene.tag_buttons["rethink"] as Button).text, "RETHINK")
+	var defects: Array[String] = []
+	for i in scene.defect_picker.item_count:
+		defects.append(scene.defect_picker.get_item_metadata(i))
+	assert_eq(defects, data.tally_tags(), "the cleanup: tags are the defects to pick from")
+	assert_true(defects.has("cleanup:seams"))
+	for name: String in vocabulary.tags:
+		assert_true(scene.tag_buttons.has(name) or defects.has(name), "%s can be given" % name)
+
+
+func test_end_to_end_a_cleaned_model_tagged_keep_leaves_the_list() -> void:
+	_make_glb(_path("assets/generated/two_images/brass_lantern_1.glb"))
+	_make_glb(_path("assets/generated/two_images/brass_lantern_2.glb"))
+	var scene := await _scene(_data())
+	assert_eq(scene.keys, ["two_images/brass_lantern_1", "two_images/brass_lantern_2"] as Array[String])
+	assert_eq(scene.current_key(), "two_images/brass_lantern_1")
+	assert_not_null(scene.get_model(), "the model is shown")
+	assert_eq(scene.lod_count, 2, "with both its LODs")
+	var lod0: MeshInstance3D = scene.get_model().find_child("brass_lantern_1_LOD0", true, false)
+	assert_true(lod0.visible, "LOD0 first")
+	assert_eq((lod0.material_override as ShaderMaterial).shader,
+		preload("res://scenes/world/painterly_prop.gdshader"), "in the painterly prop shader")
+	scene.show_lod(1)
+	assert_false(lod0.visible, "L steps to the next LOD")
+	scene.set_view(scene.FRONT)
+	assert_eq(scene.get_camera().projection, Camera3D.PROJECTION_ORTHOGONAL, "the front view is straight on")
+	scene.set_view(scene.ORBIT)
+	assert_eq(scene.get_camera().projection, Camera3D.PROJECTION_PERSPECTIVE)
+	assert_string_contains(scene.get_source_note().text, "No source image at ", "the missing image is named")
+
+	(scene.tag_buttons["keep"] as Button).pressed.emit()
+	await wait_process_frames(1)
+	assert_eq(scene.get_problem_label().text, "")
+	var verdicts: Dictionary = _read_json("tools/asset_reviews.json")["verdicts"]
+	assert_eq(verdicts.get("two_images/brass_lantern_1", {}).get("tag"), "keep", "the file holds the verdict")
+	assert_eq(scene.keys, ["two_images/brass_lantern_2"] as Array[String], "the model has left the list")
+	assert_eq(scene.current_key(), "two_images/brass_lantern_2", "and the next one is shown")
+
+	scene.set_show_triaged(true)
+	assert_eq(scene.keys.size(), 2, "the filter lists the triaged model again")
+	assert_eq(scene.current_key(), "two_images/brass_lantern_2", "the one shown stays shown")
+
+
+func test_a_reprompt_needs_the_note_field() -> void:
+	_make_glb(_path("assets/generated/two_images/brass_lantern_1.glb"))
+	var scene := await _scene(_data())
+	assert_string_contains(scene.give_verdict("reprompt"), "needs a note")
+	assert_string_contains(scene.get_problem_label().text, "needs a note", "the refusal is shown")
+	assert_eq(scene.keys.size(), 2, "nothing moved on")
+	scene.note_field.text = "green panes"
+	scene.in_source_toggle.button_pressed = true
+	scene.defect_picker.select(1)
+	assert_eq(scene.give_verdict("reprompt"), "")
+	var verdict: Dictionary = _read_json("tools/asset_reviews.json")["verdicts"]["two_images/brass_lantern_1"]
+	assert_eq(verdict.note, "green panes")
+	assert_true(verdict.in_source_image)
+	assert_eq(scene.note_field.text, "", "the note is cleared for the next model")
+	assert_false(scene.in_source_toggle.button_pressed)
+	assert_eq(scene.give_defect(), "")
+	assert_eq(_read_json("tools/asset_reviews.json")["verdicts"]["two_images/brass_lantern_2"].tag,
+		_data().tally_tags()[1], "Cleanup gives the defect picked")
+
+
+func test_the_source_image_is_shown_when_it_is_there() -> void:
+	_make_glb(_path("assets/generated/two_images/brass_lantern_1.glb"))
+	DirAccess.make_dir_recursive_absolute(_path("asset_data/two_images"))
+	Image.create(8, 8, false, Image.FORMAT_RGB8).save_png(_path("asset_data/two_images/brass_lantern_1.png"))
+	var scene := await _scene(_data())
+	assert_eq(scene.get_source_note().text, "Source image")
+	assert_not_null(scene.find_child("Source", true, false).texture)
+
+
+# --- The estimate ---------------------------------------------------------------
+
+
+func test_the_estimate_panel_shows_the_laptop_time() -> void:
+	if not _has_python():
+		pending("python3 is not available")
+		return
+	_write_json("asset_batches/queue.json", {"_comment": "", "requests": [{"id": "oak_stool", "kind": "prop",
+		"prompt": "three-legged oak stool", "style": "painterly_v5", "framing": "prop_3q", "variants": 4,
+		"seed": 100, "reason": "new", "source": "#135"}]})
+	var data := _data()
+	var scene := await _scene(data)
+	var estimate: Dictionary = scene.last_estimate.get("estimate", {})
+	assert_false(scene.last_estimate.has("error"), str(scene.last_estimate))
+	assert_gt(float(estimate.get("laptop_hours", [0])[0]), 0.0, "a stool takes time")
+	assert_true(scene.get_laptop_label().visible)
+	assert_eq(scene.get_laptop_label().text, "Laptop on " + AssetTriageData.hours_text(estimate.laptop_hours))
+	assert_false(scene.get_estimate_error_label().visible)
+
+	# A verdict that queues a reroll shows what this triage adds.
+	_make_glb(_path("assets/generated/two_images/brass_lantern_1.glb"))
+	scene.reload()
+	assert_eq(scene.give_verdict("reroll"), "")
+	var triage: Dictionary = scene.last_estimate.estimate.triage
+	assert_eq(triage.rerolls, 1.0, "the reroll is counted, not applied yet")
+	assert_gt(float(triage.then.laptop_hours[1]), float(estimate.laptop_hours[1]), "and adds time")
+	assert_string_contains(scene.find_child("Triage", true, false).text, "This triage adds 1 reroll and 0 reprompts")
+
+
+func test_the_estimate_panel_shows_the_error_when_the_script_fails() -> void:
+	var data := _data()
+	data.queue_script = _path("no_such_dir/asset_queue.py")
+	var scene := await _scene(data)
+	assert_true(scene.last_estimate.has("error"))
+	assert_true(scene.get_estimate_error_label().visible, "the error is shown")
+	assert_false(scene.get_laptop_label().visible, "not a number")
+	assert_string_contains(scene.get_estimate_error_label().text, "The estimate failed: ")
+	data.python = "no_such_python3"
+	scene.refresh_estimate()
+	assert_true(scene.get_estimate_error_label().visible)
+	assert_false(scene.get_laptop_label().visible)
+
+
+# --- With Blender -----------------------------------------------------------------
+
+
+func test_end_to_end_on_a_model_the_cleanup_made() -> void:
+	if not _has_blender():
+		pending("Blender is not installed (it is a build-time tool, not a gate)")
+		return
+	var raw := _path("raw")
+	var made := _run([ProjectSettings.globalize_path(RUN_SH), ProjectSettings.globalize_path(SAMPLE),
+		"--out", raw.path_join("sample_box_1.glb"), "--shape", "box"])
+	assert_eq(made[0], 0, made[1])
+	var out := _path("assets/generated/cleanup_sample")
+	var cleaned := _run([ProjectSettings.globalize_path(RUN_SH), ProjectSettings.globalize_path(CLEANUP),
+		"--batch", ProjectSettings.globalize_path(CLEANUP_SAMPLE), "--in", raw, "--out", out, "--only", "sample_box_1"])
+	assert_eq(cleaned[0], 0, cleaned[1])
+	var assets := {}
+	for suffix in [".glb", "_condition.png"]:
+		assets["res://assets/generated/cleanup_sample/sample_box_1" + suffix] = {"tool": CLEANUP, "status": "draft",
+			"batch": "cleanup_sample", "id": "sample_box", "variant": 1, "image_sha256": "ab".repeat(32)}
+	_write_json("tools/asset_manifest.json", {"_comment": "", "assets": assets, "hand_made": []})
+	var scene := await _scene(_data())
+	assert_eq(scene.keys, ["cleanup_sample/sample_box_1"] as Array[String])
+	assert_not_null(scene.get_model(), "the cleaned box is shown")
+	assert_eq(scene.lod_count, 3, "LOD0 to LOD2")
+	var rows: Array[Dictionary] = scene.get_number_rows()
+	var labels := rows.map(func(row: Dictionary) -> String: return row.label)
+	assert_eq(labels, ["Triangles", "Error", "Lean", "Oval", "Fragments"],
+		"the numbers come from the cleanup_report.json the cleanup kept beside it")
+	for row in rows:
+		assert_false(row.flagged, "%s: %s is within its bound" % [row.label, row.text])
+	assert_eq(rows[3].text, "not rounded up", "a container is squared up, not rounded up")
+
+	(scene.tag_buttons["keep"] as Button).pressed.emit()
+	await wait_process_frames(1)
+	assert_eq(_read_json("tools/asset_reviews.json")["verdicts"]["cleanup_sample/sample_box_1"].tag, "keep")
+	assert_eq(scene.keys, [] as Array[String], "the model has left the list")
+	assert_null(scene.get_model())
+
+
+func _run(argv: Array) -> Array:
+	var args := PackedStringArray()
+	for item: String in argv:
+		args.append(item)
+	var output := []
+	var code := OS.execute(args[0], args.slice(1), output, true)
+	return [code, "".join(output)]

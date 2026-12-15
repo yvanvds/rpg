@@ -17,7 +17,9 @@ paths). A run's arguments name what it builds:
 After a run, record() lists each file it wrote that the manifest doesn't
 know yet, as draft, with any details the tool gives (cleanup_generated.py's
 provenance: the batch, id, variant and image_sha256 it was made from). A
-tool never changes a status: approving is an edit to the manifest.
+build tool never changes a status: approving is an edit to the manifest,
+or, for an AI pipeline asset, the owner's keep, which
+tools/asset_pipeline/asset_queue.py apply-reviews carries out.
 
 No bpy here, so it also runs outside Blender.
 """

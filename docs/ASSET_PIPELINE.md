@@ -7,14 +7,19 @@ session on a rented GPU:
 1. Claude writes a **prompt batch**, `asset_batches/<batch>.json`.
 2. **Text to image**: `generate_images.py` makes every variant with
    Z-Image Turbo.
-3. **Culling**: the owner looks at the contact sheet and deletes the bad
-   images.
+3. **Culling**: Claude culls the bad images in the session, following the
+   [culling criteria](#culling-criteria), and logs why each image was kept
+   or dropped in `cull.json`; `cull.py` applies the log (#136). The session
+   never waits for the owner: the owner audits the log afterwards, from the
+   contact sheet, for the first few sessions.
 4. **Image to 3D**: `images_to_3d.py` turns the kept images into raw models
    with Pixal3D.
 5. **Cleanup**: `tools/blender/cleanup_generated.py`, on your own machine,
    turns the raw models into game assets in `assets/generated/<batch>/`.
+6. **Triage**: the owner reviews the cleaned models in a Godot triage app
+   and tags each one (#135); see [Queue and triage](#queue-and-triage).
 
-Steps 2 to 4 run on the rented GPU; 1 and 5 do not need one. Rigging
+Steps 2 to 4 run on the rented GPU; 1, 5 and 6 do not need one. Rigging
 creatures (UniRig) is a later issue.
 
 Some kinds make a **texture**, not a model: the bark and leaf clusters of the
@@ -25,16 +30,328 @@ machine, makes the textures. See [Tree textures](#tree-textures).
 The models' licences, and why the pipeline never loads RMBG-2.0 or MoGe-2,
 are in [Design: AI pipeline licences](DESIGN.md#ai-pipeline-licences).
 
+## Queue and triage
+
+Decided on 2026-12-15 (#132); the decisions and their reasons are in
+[Design: Queue and triage](DESIGN.md#queue-and-triage). **It is a work in
+progress**: the tag vocabulary, the recurrence threshold, the culling
+criteria and the estimate's figures are first guesses and will change.
+
+- Issues don't rent GPUs. An issue that needs models (new ones or
+  regenerations) adds requests to the **queue**; a session empties the
+  whole queue, and runs only when the owner says "run the queue", within a
+  budget and a maximum duration the owner approved for it
+  ([Unattended sessions](#unattended-sessions)). The queue and the triage
+  verdicts that feed it: #133.
+- Before that, Claude gives **one estimate** of how long the owner's
+  laptop must stay on, and what it costs, to empty the queue: #134.
+- In the session, **Claude culls the images** by written criteria and logs
+  every decision: #136; see [Culling criteria](#culling-criteria).
+- After the cleanup, **the owner triages** the cleaned models in a Godot
+  app, tagging each `keep`, `reroll`, `reprompt`, `cleanup:<defect>` or
+  `drop`, with an optional note (required for `reprompt`): #135. `keep`
+  approves the asset; a `cleanup:<defect>` becomes a pipeline issue only
+  once it recurs, and until then the asset is rerolled.
+
+Those issues add the procedures here. The queue, the verdicts and the tool
+that connects them (#133), the estimate (#134) and the triage app (#135)
+are below; the culling (#136) is in [Culling criteria](#culling-criteria)
+and step 7 of [Running a batch](#running-a-batch-from-scratch).
+
+### The queue files
+
+Three data files, and `tools/asset_pipeline/asset_queue.py`, which
+validates all three before every command and refuses to do anything while
+one of them is wrong. (It is not called `queue.py`: a file of that name
+next to the pipeline's scripts would hide Python's own `queue` module from
+them, and the GPU libraries import it.)
+
+- **The queue**, `asset_batches/queue.json`: `{"_comment": …, "requests":
+  [...]}`, one request per line. A request is an asset entry in the
+  [batch format](#writing-a-batch) (`id`, `kind`, `prompt`, `style`,
+  `framing`, `variants`, `seed`, and `size_m`, `triangles`, `note` when
+  wanted), plus:
+
+  | Key | What it is |
+  | --- | --- |
+  | `reason` | `new`, `reroll` (same prompt, new seed) or `reprompt` (a new prompt). |
+  | `source` | Where it came from: `"#N"`, the issue that asked for it, or `"<batch>/<id>_<n>"`, the verdict. |
+  | `replaces` | For a `reroll` or `reprompt` only: `"<batch>/<id>"`, the asset it makes again. |
+  | `review_note` | The owner's note from the verdict, if any. |
+  | `needs_prompt` | `true` on a `reprompt` whose prompt Claude hasn't rewritten yet. A session refuses to start while one is in the queue. |
+  | `session` | The batch that took the request. Absent while it waits. |
+
+  An id is used once among the waiting requests, and once in each session;
+  taken requests stay in the queue, as the record of what each session
+  made and why.
+- **The vocabulary**, `tools/asset_pipeline/review_tags.json`: each tag's
+  `action` (`approve`, `reroll`, `reprompt`, `tally`, `drop`), whether it
+  needs a note (`note_required`), the `description` the triage app shows,
+  and `tally_threshold`, how many cleaned models must carry a
+  `cleanup:<defect>` tag before it becomes a pipeline issue (now 3). A
+  tally tag is named `cleanup:<defect>`, and only a tally tag is; once its
+  pipeline issue is filed, the issue's number goes in its `issue`. The
+  vocabulary and the threshold are first guesses (#132): change them
+  there, never in code.
+- **The verdicts**, `tools/asset_reviews.json`, committed next to
+  `asset_manifest.json`, and written by the triage app (#135). Keyed by
+  `<batch>/<id>_<n>`, one cleaned model each:
+
+  ```json
+  "props_01/crate_2": {"tag": "cleanup:streaks", "note": "streaks down the lid", "in_source_image": false, "date": "2026-12-20", "files": ["res://assets/generated/props_01/crate_2.glb", "res://assets/generated/props_01/crate_2_condition.png"], "applied": "2026-12-21", "previous": [{"tag": "keep", "note": "", "in_source_image": false, "date": "2026-12-19", "files": ["…"], "applied": "2026-12-19"}]}
+  ```
+
+  `in_source_image` says the problem was already visible in the source
+  image (which feeds the culling criteria, #136). `applied` is the date
+  `apply-reviews` carried the verdict out; it is absent until then. A
+  later verdict on the same model replaces the earlier one, which moves to
+  the end of `previous`. A tag that has left the vocabulary stays valid on
+  a verdict that was already applied, and in `previous`.
+
+### Adding requests (in an issue)
+
+An issue that needs models adds requests to the queue, and commits the
+queue; it never rents a GPU itself.
+
+```sh
+# New assets, from a file in the batch format (an entry may also carry reason, source and replaces):
+python3 tools/asset_pipeline/asset_queue.py add new_props.json --source '#140'
+# One new asset, from flags (with no --seed, it gets one past every seed its id used so far):
+python3 tools/asset_pipeline/asset_queue.py add --source '#140' --id oak_stool --kind prop \
+    --prompt "three-legged oak stool" --style painterly_v5 --framing prop_3q --variants 4
+# Make an existing asset again, with a new seed (add --reason reprompt to rewrite its prompt first):
+python3 tools/asset_pipeline/asset_queue.py add --source '#140' --replaces props_01/crate
+python3 tools/asset_pipeline/asset_queue.py list
+```
+
+Check what you add with `--dry-run` first; every command takes it, and
+writes nothing with it.
+
+### Estimating a session
+
+Before the owner says "run the queue", Claude gives them the estimate:
+
+```sh
+python3 tools/asset_pipeline/asset_queue.py estimate --extensions-archive   # an RTX 4090 or L40S; without it on other GPUs
+python3 tools/asset_pipeline/asset_queue.py estimate --price 0.45          # a price an hour instead of the range
+python3 tools/asset_pipeline/asset_queue.py estimate --json                # the same, as JSON (for the triage app, #135)
+```
+
+For the queue's ready requests (waiting, and not a reprompt still waiting
+for its prompt), it prints, each as a range:
+
+- **how long the laptop must stay on**: the whole GPU session (the laptop
+  drives it) and then the local steps, the Blender cleanup and the
+  texture finishing, which are easy to forget;
+- the **GPU hours** (renting, setup, images, culling, image to 3D, Draco,
+  cut-outs and fetching, all billed);
+- the **cost**: the GPU hours at timings.json's price range (or `--price`),
+  plus storage;
+- the **counts** it used (images, and the models and textures the culling
+  keeps, one or two of each asset's images; the texture kinds need no 3D
+  step and no cleanup), and a line per step with its figure and where the
+  figure comes from.
+
+When verdicts wait to be applied, it adds a line for them (and `--json` a
+`triage` object): how many rerolls and reprompts `apply-reviews` would
+queue, worked out on a copy of the queue, and the estimate after it, with
+every waiting request counted (a reprompt's prompt is rewritten before the
+session, step 2 of [Running the queue](#running-the-queue)), and any
+verdict `apply-reviews` couldn't carry out. The triage app shows it.
+
+An empty queue estimates zero, and says so. It is standard library only,
+and needs no key and no network: the real price cap is still
+`vast_session.py up`'s. The budget and maximum duration the owner approves
+(CLAUDE.md) are based on the estimate; leave some room over its high end.
+
+The figures are in **`tools/asset_pipeline/timings.json`**, and nowhere
+else: each step's starting range of seconds per unit (per session, image,
+model, texture or cut-out; on the GPU or the laptop; the cleanup also per
+kind), how many images of an asset the culling keeps, the GPU price range
+an hour and the storage. The starting figures come from the first run (an
+RTX 4090, 2026-12-14) and #111; several are guesses (its `_comment` says
+which). Once sessions are recorded, a step's figure is the **median of its
+last few recorded sessions** (`recent`), give or take `margin`; a step
+nothing recorded yet keeps its starting figure.
+
+**Recording a session.** At the end of every session, record its real
+times, so the next estimate improves:
+
+```sh
+python3 tools/asset_pipeline/asset_queue.py record-session queue_01 --gpu "RTX 4090" --extensions-archive \
+    --images-log "$RPG_ASSET_DATA/queue_01/generate_images.log" \
+    --models-log "$RPG_ASSET_DATA/queue_01/images_to_3d.log" \
+    --cleanup-report /tmp/queue_01_cleanup.json \
+    --step rent=6m --step setup=35m --step culling=14m/96 --step fetch=4m --step finish_textures=20s/4 --dry-run
+```
+
+then again without `--dry-run`, and commit `timings.json`. It reads what
+the scripts already log:
+
+- `--images-log`: `generate_images.py`'s output, and `--models-log`:
+  `images_to_3d.py`'s (run them with `2>&1 | tee` into the batch's run
+  directory, and fetch the logs with the results). Their progress lines
+  give the time and the count. `images_to_3d.py`'s times include each
+  model's Draco compression, so draco is recorded as 0.
+- `--cleanup-report`: `cleanup_generated.py --report FILE`'s file, which
+  gives each model's time; the session's batch gives its kind.
+
+Note the rest yourself, and pass each as `--step STEP=TIME[/COUNT]` (TIME
+in seconds, or with `s`, `m` or `h`; COUNT, how many units, for every step
+not timed per session): `rent` (from `vast_session.py up` to its address),
+`setup` (`setup_instance.sh`; `setup_archive` with `--extensions-archive`,
+else `setup_compile`), `culling` (per image), `cut_out` (per cut-out),
+`fetch`, `finish_textures` (per texture), and any step the logs missed.
+`--date` (default today) and `--gpu` say when and on what.
+
+### Triaging the models
+
+The owner triages a session's cleaned models in the triage app, a Godot
+scene that shows them with the game's own shader, importer and light:
+
+```sh
+godot --path . res://scenes/debug/asset_triage.tscn
+```
+
+![The triage app on the test set's crate, cleaned up as a container: the list, the model turning, the source image, the cleanup's numbers, the tags and the queue's estimate](images/asset_triage.jpg)
+
+- **The list** (left): every cleaned model of the manifest
+  (`cleanup_generated.py`'s, with its provenance) whose files are all
+  `draft` and that has no verdict in `tools/asset_reviews.json`. "Show
+  triaged" lists the ones with a verdict too (its tag beside it, and
+  whether it was applied), so a verdict can be changed before
+  `apply-reviews` carries it out.
+- **The view** (middle): the model's LOD0 in the painterly prop shader,
+  with its albedo, normal map and condition mask, under the review light:
+  `render_cleanup_review.gd`'s own code. Drag to turn it, scroll to zoom;
+  F, S and T show the front, the right side and the top, orthographic, as
+  `--ortho` does; O goes back to turning it; L steps through the LODs. The
+  line under it names the LOD and its triangles.
+- **The verdict** (right): the source image, small, from
+  `$RPG_ASSET_DATA/<batch>/<id>_<n>.png` (else `asset_runs/`; it is never
+  committed, and the view says when it is missing), to judge whether a
+  problem was already in it; the cleanup's numbers from the batch's
+  `cleanup_report.json` (triangles per LOD and the ceiling, the error and
+  the tolerance, the lean and the oval before and after, the pieces and
+  the fragments dropped), each one past its bound flagged; a button per
+  tag of `review_tags.json` (its description as the tooltip), and for the
+  `cleanup:` tags a list of the defects and a Cleanup button; the note
+  (required for `reprompt`); "Already visible in the source image";
+  Previous and Next (P and N). Each verdict is written to
+  `tools/asset_reviews.json` at once, so nothing is lost when the app is
+  closed, and the model leaves the list.
+- **The estimate** (right, below): `asset_queue.py estimate --json`, run
+  again after each verdict: how long the laptop must stay on, the GPU
+  hours and the cost, the request counts, and what this triage adds. When
+  `python3` or the script fails, it shows the error, not a number.
+
+The app only writes `tools/asset_reviews.json` (Godot's JSON would write
+the queue's and the batches' integers as floats, which their validation
+rejects). It never starts, stops or contacts a GPU session, and never
+applies the verdicts: Claude runs `apply-reviews` (step 1 of
+[Running the queue](#running-the-queue)), then commits the verdicts with
+what they changed.
+
+The cleanup's numbers come from `assets/generated/<batch>/cleanup_report.json`,
+which `cleanup_generated.py` keeps beside the cleaned assets (the same as
+`--report`'s, merged with earlier runs', so an `--only` run updates just
+its models), and which is committed with them, as build data (it is not
+in the manifest). Each model's `bounds` are the cleanup's own: the lean
+after squaring up at most 1° (LOD0's tolerance keeps a wall's angle to
+within about 0.8°, and 2° shows), the oval after rounding up under
+1.02 : 1 (rounder is round enough), the shell in one piece, and at most
+1% of its area dropped as fragments (as much as that may be a part that
+broke off); and LOD0 under its ceiling and within its tolerance.
+
+### Running the queue
+
+Only when the owner says "run the queue", and only within the budget and
+maximum duration the owner approved for the session (see
+[Unattended sessions](#unattended-sessions)):
+
+0. **Estimate it**, and give the owner the estimate before asking for the
+   budget and duration ([Estimating a session](#estimating-a-session)):
+   `asset_queue.py estimate`. Redo it after step 2 if a reprompt became
+   ready.
+1. **Apply the verdicts** the owner gave since the last session, and look
+   at the tally:
+
+   ```sh
+   python3 tools/asset_pipeline/asset_queue.py apply-reviews --dry-run
+   python3 tools/asset_pipeline/asset_queue.py apply-reviews
+   python3 tools/asset_pipeline/asset_queue.py tally
+   ```
+
+   Per verdict not applied yet:
+
+   | Tag's action | What `apply-reviews` does |
+   | --- | --- |
+   | `approve` (`keep`) | Sets the asset's entries in `tools/asset_manifest.json` to `approved`: the verdict's `files`, and every entry whose provenance is that batch, id and variant. |
+   | `reroll` | Queues the asset's batch entry again with a seed past every seed its id has used (in every batch and in the queue); `reason` `reroll`. |
+   | `reprompt` | The same, with `reason` `reprompt` and `needs_prompt`: not ready until Claude rewrites the prompt. |
+   | `tally` (`cleanup:<defect>`) | Counts towards the tally, and queues a reroll. |
+   | `drop` | Removes the asset's files (and their `.import` files) and their manifest entries. |
+
+   An asset that is already waiting in the queue is not queued twice
+   (two variants of one asset rerolled make one request); a reprompt turns
+   a waiting reroll of it into a reprompt. It carries out every verdict or
+   none: one it can't (the batch is gone, a file isn't in the manifest)
+   stops it before it writes anything. Commit the manifest, the queue,
+   the verdicts and the removed files together.
+
+   `tally` lists, per `cleanup:` tag, how many cleaned models carry it
+   across every batch, and the ones at or over the threshold under "to
+   file". For each of those, file a `bug` issue for the pipeline (the
+   models it names are its evidence), then put its number in the tag's
+   `issue` in `review_tags.json`, so the next tally says it is filed.
+2. **Rewrite the reprompts.** `list` shows each request that needs a new
+   prompt, with the owner's note. Rewrite its `prompt` in
+   `asset_batches/queue.json` by the note and the rules in
+   [Writing a batch](#writing-a-batch), then delete its `"needs_prompt":
+   true`.
+3. **Make the session's batch**, named like any batch:
+
+   ```sh
+   python3 tools/asset_pipeline/asset_queue.py session queue_01 --dry-run
+   python3 tools/asset_pipeline/asset_queue.py session queue_01
+   ```
+
+   It writes every waiting request, as a plain batch entry, to
+   `asset_batches/queue_01.json`, and marks them taken by `queue_01`. It
+   refuses while a reprompt still needs its prompt, when nothing is
+   waiting, and when the batch exists. Commit the batch and the queue.
+4. **Run the batch** as any other, with the scripts unchanged:
+   [Running a batch](#running-a-batch-from-scratch), from the dry runs to
+   the cleanup. Keep the logs of `generate_images.py` and `images_to_3d.py`
+   and run the cleanup with `--report`, and note the times of the other
+   steps, the culling (step 7, from the first image read to `cull.py`'s
+   run) among them.
+5. **Record the session**, once the instance is destroyed and the cleanup
+   is done: `asset_queue.py record-session NAME`
+   ([Estimating a session](#estimating-a-session)). Commit `timings.json`.
+   Commit the cleaned assets with the batch's `cleanup_report.json`. The
+   owner then triages them in the triage app
+   ([Triaging the models](#triaging-the-models)) and, while the audit
+   lasts, checks Claude's culling
+   ([Auditing the culling](#auditing-the-culling)); the next "run the
+   queue" starts again at 0.
+
 ## The files
 
 | File | What it is |
 | --- | --- |
 | `asset_batches/<batch>.json` | A prompt batch. Committed. |
+| `asset_batches/queue.json` | The request queue: what the next session makes, and what each past session took. Committed. See [The queue files](#the-queue-files). |
+| `tools/asset_pipeline/review_tags.json` | The triage vocabulary: each tag's action, whether it needs a note, and the tally threshold. |
+| `tools/asset_reviews.json` | The owner's triage verdicts on the cleaned models. Committed. |
+| `tools/asset_pipeline/asset_queue.py` | The queue and the verdicts: `add`, `apply-reviews`, `tally`, `session`, `list`; and the estimate: `estimate`, `record-session`. See [Running the queue](#running-the-queue). |
+| `tools/asset_pipeline/timings.json` | The figures the estimate uses: per step, a range of seconds per unit; the GPU price and storage; and the recorded sessions. See [Estimating a session](#estimating-a-session). |
 | `tools/asset_pipeline/styles.json` | Style blocks (the painterly look, in our own words), framing presets (view, lighting, background, image size, and the view's turn and field of view) and the forbidden terms. |
 | `tools/asset_pipeline/kinds.json` | Per kind of asset: whether it makes a model or a texture. For a model, LOD0's triangle ceiling and error tolerance, the LOD ratios, the texture size, the default size in metres, where the origin goes and whether it is squared up or rounded up; for a texture, its finish (tile or cut out) and its size. |
 | `tools/asset_pipeline/batch.py` | The batch format and its validation, shared by every script. |
 | `tools/asset_pipeline/generate_images.py` | Text to image (Z-Image Turbo). |
-| `tools/asset_pipeline/contact_sheet.py` | The contact sheet for culling. |
+| `tools/asset_pipeline/cull.py` | Applies Claude's cull log, `cull.json`: moves the dropped images into `culled/`. See [Culling criteria](#culling-criteria). |
+| `tools/asset_pipeline/contact_sheet.py` | The contact sheet for auditing the culling: each image with its verdict and reason. |
 | `tools/asset_pipeline/images_to_3d.py` | Image to 3D (Pixal3D), for the model kinds. |
 | `tools/asset_pipeline/cut_out.py` | Background removal (BiRefNet) for the cut-out texture kinds (leaf clusters): writes each kept image's matte. |
 | `tools/asset_pipeline/finish_textures.py` | Kept image to game texture, on your machine: tiles the bark, cuts out the leaf clusters. See [Tree textures](#tree-textures). |
@@ -46,10 +363,11 @@ are in [Design: AI pipeline licences](DESIGN.md#ai-pipeline-licences).
 | `tools/blender/cleanup_generated.py` | Raw model to game asset (Blender, one process per model). |
 | `tools/blender/sample_dense_glb.py` | Dense stand-in raw models (a hair bust, a messy chest, a slatted crate, a leaning box, a leafy shrub), to try the cleanup without a GPU run. |
 | `tools/render_cleanup_review.gd` | Renders the cleaned models in the painterly prop shader, to check them by eye. |
-| `$RPG_ASSET_DATA/<batch>/` | The raw outputs: `<id>_<n>.png`, `manifest.json`, `contact_sheet.html`, `mattes/<id>_<n>.png` (a cut-out's matte), `models_raw/<id>_<n>.glb` (Pixal3D's output, 40–50 MB each; stays on the instance) and `models/<id>_<n>.glb` (the same, Draco-compressed to about 8 MB; fetched home). **Never committed.** See [The data directory](#the-data-directory). |
+| `scenes/debug/asset_triage.tscn` | The triage app: the owner tags the cleaned models (`scripts/debug/asset_triage.gd`, its data in `asset_triage_data.gd`). See [Triaging the models](#triaging-the-models). |
+| `$RPG_ASSET_DATA/<batch>/` | The raw outputs: `<id>_<n>.png` (the kept images), `manifest.json`, `cull.json` (Claude's cull log), `culled/<id>_<n>.png` (the dropped images, kept home for the audit), `contact_sheet.html`, `mattes/<id>_<n>.png` (a cut-out's matte), `models_raw/<id>_<n>.glb` (Pixal3D's output, 40–50 MB each; stays on the instance) and `models/<id>_<n>.glb` (the same, Draco-compressed to about 8 MB; fetched home). **Never committed.** See [The data directory](#the-data-directory). |
 | `tests/fixtures/asset_batches/two_images.json` | The smallest real batch (one prop, two variants): the tests' fixture, and the quick check of a new instance. |
 | `tests/fixtures/asset_batches/framing_check.json` | One asset per single-object framing (gear, weapon, prop) in `painterly_v5`: the tests pin its full prompts. |
-| `assets/generated/<batch>/` | The cleaned assets: per kept model a `.glb` (its LODs, albedo and normal map) and its condition mask, `<id>_<n>_condition.png`; per kept texture image a `<id>_<n>.png`. Committed, as drafts in `tools/asset_manifest.json` with their provenance, with one `CREDITS.md` row per batch. |
+| `assets/generated/<batch>/` | The cleaned assets: per kept model a `.glb` (its LODs, albedo and normal map) and its condition mask, `<id>_<n>_condition.png`; per kept texture image a `<id>_<n>.png`; and the cleanup's report on its models, `cleanup_report.json` (build data, not in the manifest). Committed, as drafts in `tools/asset_manifest.json` with their provenance, with one `CREDITS.md` row per batch. |
 
 Every script takes `--dry-run`: it validates the batch and prints its plan,
 without a GPU and without writing anything. Run them on a new batch before
@@ -64,6 +382,7 @@ python3 tools/asset_pipeline/finish_textures.py asset_batches/trees_01.json --dr
 python3 tools/blender/cleanup_generated.py --batch asset_batches/hair_01.json --dry-run
 tools/asset_pipeline/setup_instance.sh --dry-run
 python3 tools/asset_pipeline/vast_session.py --dry-run up --budget 5 --max-hours 4
+python3 tools/asset_pipeline/asset_queue.py apply-reviews --dry-run
 ```
 
 `tests/test_asset_pipeline.gd` runs these in the GUT suite, on `hair_01` and
@@ -78,6 +397,30 @@ textures, never models, and (when `python3` has Pillow and NumPy) runs
 `cut_out.py --method key` and `finish_textures.py` on stand-in images: the
 bark's opposite edges must meet, the leaf cluster's background must be gone
 and its stem at the bottom centre.
+`tests/test_asset_cull.gd` runs `cull.py` and `contact_sheet.py` on a
+scratch batch with sample PNGs: exactly the dropped images move to
+`culled/` (and a verdict changed to kept moves one back), a log missing an
+image or an entry without a reason is refused and nothing moves, an asset
+with none kept is warned about, `--dry-run` moves nothing, and the contact
+sheet shows each verdict and its reason, with the dropped images dimmed.
+`tests/test_asset_queue.gd` runs `asset_queue.py` on a scratch project
+(`--root`): `keep` approves, `reroll` queues an unused seed, `drop`
+removes, three `cleanup:streaks` reach the threshold and two don't, a
+session's batch passes `generate_images.py --dry-run` and is refused while
+a reprompt waits, a bad file is rejected, and no `--dry-run` writes.
+`tests/test_asset_queue_estimate.gd` runs `estimate` and `record-session`
+on a scratch queue and `timings.json`: the laptop stays on longer than
+the GPU runs (the cleanup is added), a queue of textures has no 3D step,
+the extensions archive shortens the setup, recorded times (the median of
+the recent sessions) replace the starting figures, an empty queue
+estimates zero, and the verdicts not applied yet are estimated apart.
+`tests/test_asset_triage.gd` runs the triage app on a scratch project: it
+lists exactly the draft models with no verdict, the verdicts it writes pass
+`asset_queue.py`'s validation (byte for byte as it writes them), a
+`reprompt` without a note is refused, a tag added to `review_tags.json`
+adds a button, a model tagged `keep` leaves the list (on a model Godot
+writes, and with Blender on the sample box the cleanup makes), and the
+estimate panel shows the laptop time, or the error when the script fails.
 `tests/test_vast_session.gd` runs `vast_session.py` against `fake_vast.py`
 (a machine that fails its checks, a switch that doesn't arm, an error and a
 SIGTERM mid-way, a budget too small), `deadman.sh` against a fake `curl`,
@@ -223,6 +566,94 @@ mannequin bust** (head, neck and shoulders, matte pale blue-grey), turned
 - Hair is kept to shoulder length (the bust ends there; chest gear stops
   long hair anyway).
 
+## Culling criteria
+
+Claude culls each batch's images in the session (step 7 of
+[Running a batch](#running-a-batch-from-scratch)), by these criteria.
+**They are a work in progress** (#132, #136): a rule is added here when the
+owner's triage marks a problem as "already visible in the source image"
+([Triaging the models](#triaging-the-models)), so the next culling drops
+such an image before it costs a model, and when the owner's audit
+([Auditing the culling](#auditing-the-culling)) disagrees with a verdict.
+Say in the rule which issue or session it came from.
+
+**Every image** (each rule has a name; a reason names the rule it follows):
+
+- `whole`: exactly one whole object, centred, nothing cut off by the
+  frame, and no second object beside it.
+- `angle`: the framing's camera angle (below).
+- `style`: the style block's palette and look: painted by hand, matte, no
+  photographic texture; only the materials the prompt names.
+- `background`: a plain, even background, with no ground, shadow, text,
+  watermark or frame.
+- `prompt`: what the prompt asks for: the right object, its parts, its
+  materials.
+- `reconstruction`: nothing that a reconstruction from one image tends to
+  get wrong:
+  - strong perspective (seen from close, its parallel edges converge):
+    that made the lean and the squashed depth of #102 and #112;
+  - thin parts seen edge-on (a blade, a board, a strap), which come out
+    missing or as a sliver;
+  - parts hidden behind others, which the model has to guess.
+- `best`: of the images that pass, keep the best one or two of each asset
+  (two when both are good and differ in a way worth judging in 3D); drop
+  the rest, naming the one that was kept.
+
+**Per framing:**
+
+- `prop_3q`: a three-quarter view from slightly above, showing the top and
+  two sides; no ground, grass or base under it.
+- `weapon_side`: a straight side view, the weapon lying flat and running
+  across the image; the whole length in the frame.
+- `gear_ghost_3q`: the garment alone, keeping the shape of a male torso; no
+  body, arms, mannequin, stand or hanger, and not grown past what the
+  prompt names (a breastplate that became a full suit is dropped).
+- `hair_on_mannequin_3q`: the hair (or beard) on the bald, pale blue-grey
+  bust, turned three-quarters; the whole head and hair in the frame; hair in
+  neutral warm greys, at most to the shoulders.
+- `character_apose`: the whole figure, head to feet, in an A-pose, from the
+  front.
+- `bark_flat`: the texture fills the image edge to edge, seen straight on,
+  the grain running up and down; no object, edge or vignette.
+- `leaf_cluster_flat`: one sprig on a single short stem pointing straight
+  down, laid flat, with empty background all round it.
+
+### The cull log
+
+`$RPG_ASSET_DATA/<batch>/cull.json`, which Claude writes after looking at
+each image, and `cull.py` applies:
+
+```json
+{
+    "batch": "hair_01",
+    "images": {
+        "crop_side_part_1": {"verdict": "kept", "reason": "best: whole, centred, clean grey background"},
+        "crop_side_part_2": {"verdict": "dropped", "reason": "reconstruction: seen from close, the bust leans"},
+        "crop_side_part_3": {"verdict": "dropped", "reason": "best: as good as 1 and 4, but not better"}
+    }
+}
+```
+
+Every image the batch made has an entry: `verdict` `kept` or `dropped`, and
+a `reason` that begins with the rule's name. `cull.py` refuses (and moves
+nothing) a log that misses an image, names one the batch didn't make, or
+has an entry without a verdict or a reason. It moves each dropped PNG into
+`culled/` rather than deleting it, so the audit can still see it, and
+moves an image back when its verdict became `kept`. It warns about an
+asset with no image kept. `--dry-run` prints what it would move. Run it
+again after changing the log: it only moves what changed.
+
+### Auditing the culling
+
+After the session, the owner opens `$RPG_ASSET_DATA/<batch>/contact_sheet.html`
+(step 7 writes it): every image with its verdict and reason, the dropped
+ones dimmed (from `culled/`). Where the owner disagrees, the owner tells
+Claude, who adds or changes a rule above. The owner audits **the first
+three sessions** after #136, as a starting figure; the owner ends the
+audit when satisfied with Claude's culling, and can resume it any time.
+An asset that came out wrong because of a wrong verdict is queued again,
+like any other ([Adding requests](#adding-requests-in-an-issue)).
+
 ## What to rent
 
 | | Needs |
@@ -254,22 +685,12 @@ reason when one is wrong.
 
 ### Time and cost
 
-Measured on the first run (an RTX 4090, 2026-12-14), except where it says
-otherwise:
-
-| Step | Time on an RTX 4090 |
-| --- | --- |
-| `setup_instance.sh` (downloads and compiling) | about 75 min, of which about 35 min compiling natten; much less with `--extensions-archive` |
-| `generate_images.py` | about 5 s an image (10 min for 120) |
-| Culling (your time; the instance is billed meanwhile) | 10–20 min (estimate) |
-| `images_to_3d.py` | about 2.5 min a model at 1024 with `--low-vram` (about 100 min for 40) |
-| Compressing a model (Draco) | about 3 s |
-| Fetching the results | a few minutes |
-
-That is about **3–4 hours**. At vast.ai's usual RTX 4090 prices
-(about $0.30–0.60 an hour, plus a few cents of storage; check the current
-offers), a batch like `hair_01` costs **about $1–3** (the first run, a
-smaller test, cost about $2.20). Destroy the instance as soon as the
+The figures, per step, and the GPU price range are in
+`tools/asset_pipeline/timings.json`, and `asset_queue.py estimate` turns
+them into the time the laptop stays on, the GPU hours and the cost of the
+queue's next session; recorded sessions correct them. See
+[Estimating a session](#estimating-a-session). (The first run, a smaller
+test on an RTX 4090, cost about $2.20.) Destroy the instance as soon as the
 models are home: a stopped instance still bills its disk.
 
 ## Unattended sessions
@@ -561,17 +982,30 @@ downloads is public and ungated, so no Hugging Face token is needed.
 
    ```sh
    rsync -avz -e "ssh -p PORT" root@HOST:/workspace/runs/hair_01/ "$RPG_ASSET_DATA/hair_01/"
-   python3 tools/asset_pipeline/contact_sheet.py asset_batches/hair_01.json
    ```
 
-7. **Cull.** Open `$RPG_ASSET_DATA/hair_01/contact_sheet.html` in a browser.
-   Delete the PNG of every image that is not good enough (in
-   `$RPG_ASSET_DATA/hair_01/`): the wrong shape, hair that is cut off by the
-   frame, hair that isn't on the mannequin's head, a coloured background,
-   text, anything that doesn't match the look. Keep the best one or two of
-   each asset. Run `contact_sheet.py` again to see what is left.
-8. **Send the cull back**: this deletes, on the instance, the PNGs you
-   deleted, and nothing else:
+7. **Cull** (Claude, in the session; the instance bills meanwhile, so don't
+   wait for the owner):
+   - read each fetched image, `$RPG_ASSET_DATA/hair_01/<id>_<n>.png`, by
+     the [culling criteria](#culling-criteria);
+   - write `$RPG_ASSET_DATA/hair_01/cull.json`, a verdict and a reason
+     for every image ([The cull log](#the-cull-log));
+   - apply it, and write the contact sheet for the owner's audit:
+
+     ```sh
+     python3 tools/asset_pipeline/cull.py asset_batches/hair_01.json --dry-run
+     python3 tools/asset_pipeline/cull.py asset_batches/hair_01.json
+     python3 tools/asset_pipeline/contact_sheet.py asset_batches/hair_01.json
+     ```
+
+   - go on with step 8. An asset `cull.py` warns about (no image kept) is
+     not made this session; queue it again for the next one:
+     `asset_queue.py add --replaces hair_01/<id>`, with `--reason reprompt`
+     when every variant failed the same way
+     ([Adding requests](#adding-requests-in-an-issue)).
+8. **Send the cull back**: this deletes, on the instance, the PNGs
+   `cull.py` moved into `culled/`, and nothing else (`culled/` stays home,
+   for the audit):
 
    ```sh
    rsync -avz --delete --include='*.png' --exclude='*' -e "ssh -p PORT" "$RPG_ASSET_DATA/hair_01/" root@HOST:/workspace/runs/hair_01/
@@ -757,7 +1191,9 @@ half the machine's memory, at most 16) or runs longer than `--timeout`
 minutes (default 30) is stopped. The run goes on with the next model and
 lists the failures at the end; it then exits 1. It reads raw models
 whether they are Draco-compressed or not. A model takes 15–60 s and 2–4 GB.
-`--report FILE` also writes each model's result as JSON.
+`--report FILE` also writes each model's result as JSON; the same is kept
+beside the assets in `cleanup_report.json`, for the triage app (see
+[Triaging the models](#triaging-the-models)).
 
 Each worker:
 
@@ -1290,7 +1726,11 @@ tools/blender/run.sh tools/blender/cleanup_generated.py --batch tests/fixtures/a
 
 ## Checking the cleanup
 
-Look at every cleaned model before approving it.
+Look at every cleaned model before approving it. The owner does, in the
+triage app (see [Triaging the models](#triaging-the-models)), which shows
+each one as this section's renders do, turning, with its numbers. The
+renders below are for a closer look, and for the issues that measure the
+cleanup.
 `tools/render_cleanup_review.gd` renders each `.glb`'s LOD0 in the painterly
 prop shader (or the LODs `--lod N` names, one row each: `--lod 0 --lod 1
 --lod 2` to check that the LODs keep the shape and the texture), with its albedo, normal map and condition mask, under the

@@ -142,39 +142,19 @@ func _render_all(dir: String, out: String, stems: Array[String], lods: Array[int
 ## the .glb can't be read or lacks one of them.
 func _render(path: String, lods: Array[int], wears: Array[float], strengths: Array[float],
 		views: Array[Vector3]) -> Image:
-	var document := GLTFDocument.new()
-	var state := GLTFState.new()
-	if document.append_from_file(path, state) != OK:
-		push_error("render_cleanup_review.gd: can't read %s" % path)
+	var loaded := load_model(path)
+	if loaded.has("error"):
+		push_error("render_cleanup_review.gd: %s" % loaded.error)
 		return null
-	var model: Node = document.generate_scene(state)
-	var meshes := {}
-	for node in model.find_children("*", "MeshInstance3D", true, false):
-		var lod := String(node.name).get_slice("_LOD", 1)
-		if String(node.name).contains("_LOD") and lod.is_valid_int():
-			meshes[lod.to_int()] = node
-		node.visible = false
-	for lod in [0] + lods:
+	var model: Node3D = loaded.model
+	var meshes: Dictionary = loaded.meshes
+	for lod in lods:
 		if not meshes.has(lod):
 			push_error("render_cleanup_review.gd: %s has no _LOD%d mesh" % [path, lod])
 			model.free()
 			return null
-	var lod0: MeshInstance3D = meshes[0]
-	var standard := lod0.mesh.surface_get_material(0) as StandardMaterial3D
-	var material := ShaderMaterial.new()
-	material.shader = SHADER
-	var normal_map: Texture2D = null
-	if standard != null:
-		material.set_shader_parameter(&"albedo_texture", _mipmapped(standard.albedo_texture))
-		normal_map = _mipmapped(standard.normal_texture)
-	var mask_path := path.get_basename() + CONDITION_SUFFIX
-	if FileAccess.file_exists(mask_path):
-		var mask := Image.load_from_file(mask_path)
-		if mask != null:
-			mask.generate_mipmaps()
-			material.set_shader_parameter(&"condition_mask", ImageTexture.create_from_image(mask))
-	for lod in lods:
-		(meshes[lod] as MeshInstance3D).material_override = material
+	var material: ShaderMaterial = loaded.material
+	var normal_map: Texture2D = loaded.normal_map
 
 	var viewport := SubViewport.new()
 	viewport.size = VIEW_SIZE
@@ -183,14 +163,9 @@ func _render(path: String, lods: Array[int], wears: Array[float], strengths: Arr
 	viewport.msaa_3d = Viewport.MSAA_4X
 	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	root.add_child(viewport)
-	var environment := ENVIRONMENT.instantiate()
-	viewport.add_child(environment)
-	var sun := environment.get_node_or_null("Sun") as DirectionalLight3D
-	if sun != null:
-		sun.shadow_enabled = false
-		sun.basis = Basis.looking_at(SUN_DIRECTION)
+	add_stage(viewport)
 	viewport.add_child(model)
-	var box := lod0.mesh.get_aabb()
+	var box: AABB = loaded.box
 	var camera := Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.size = box.size.length() * (1.0 + MARGIN)
@@ -213,6 +188,68 @@ func _render(path: String, lods: Array[int], wears: Array[float], strengths: Arr
 				row += 1
 	viewport.queue_free()
 	return sheet
+
+
+## The cleaned model at [param path] (a .glb of
+## tools/blender/cleanup_generated.py), set up for review as this tool
+## renders it, and as the triage app (scripts/debug/asset_triage.gd, #135)
+## shows it: every LOD in the painterly prop shader, with the model's
+## albedo, normal map and condition mask (beside the .glb), all hidden.
+## Returns {model (the scene, not in the tree), meshes (LOD number ->
+## MeshInstance3D), material (their ShaderMaterial), normal_map, box
+## (LOD0's bounds)}; or {error}, when the .glb can't be read or has no
+## _LOD0 mesh.
+static func load_model(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		return {error = "there is no %s" % path}
+	var document := GLTFDocument.new()
+	var state := GLTFState.new()
+	if document.append_from_file(path, state) != OK:
+		return {error = "can't read %s" % path}
+	var model: Node = document.generate_scene(state)
+	if model == null:
+		return {error = "can't read %s" % path}
+	var meshes := {}
+	for node in model.find_children("*", "MeshInstance3D", true, false):
+		var lod := String(node.name).get_slice("_LOD", 1)
+		if String(node.name).contains("_LOD") and lod.is_valid_int():
+			meshes[lod.to_int()] = node
+		node.visible = false
+	if not meshes.has(0):
+		model.free()
+		return {error = "%s has no _LOD0 mesh" % path}
+	var lod0: MeshInstance3D = meshes[0]
+	var standard := lod0.mesh.surface_get_material(0) as StandardMaterial3D
+	var material := ShaderMaterial.new()
+	material.shader = SHADER
+	var normal_map: Texture2D = null
+	if standard != null:
+		material.set_shader_parameter(&"albedo_texture", _mipmapped(standard.albedo_texture))
+		normal_map = _mipmapped(standard.normal_texture)
+		material.set_shader_parameter(&"normal_texture", normal_map)
+	var mask_path := path.get_basename() + CONDITION_SUFFIX
+	if FileAccess.file_exists(mask_path):
+		var mask := Image.load_from_file(mask_path)
+		if mask != null:
+			mask.generate_mipmaps()
+			material.set_shader_parameter(&"condition_mask", ImageTexture.create_from_image(mask))
+	for lod: int in meshes:
+		(meshes[lod] as MeshInstance3D).material_override = material
+	return {model = model, meshes = meshes, material = material, normal_map = normal_map,
+		box = lod0.mesh.get_aabb()}
+
+
+## Adds the game's environment to [param parent], its sun lit from the
+## model's front left, above ([constant SUN_DIRECTION]), without shadows:
+## the light every review is seen in. Returns the environment.
+static func add_stage(parent: Node) -> Node:
+	var environment := ENVIRONMENT.instantiate()
+	parent.add_child(environment)
+	var sun := environment.get_node_or_null("Sun") as DirectionalLight3D
+	if sun != null:
+		sun.shadow_enabled = false
+		sun.basis = Basis.looking_at(SUN_DIRECTION)
+	return environment
 
 
 ## Renders each of [param views] into row [param row] of [param sheet].
@@ -248,7 +285,7 @@ static func _set_normal_strength(material: ShaderMaterial, normal_map: Texture2D
 		material.set_shader_parameter(&"normal_strength", strength)
 
 
-func _mipmapped(texture: Texture2D) -> Texture2D:
+static func _mipmapped(texture: Texture2D) -> Texture2D:
 	if texture == null:
 		return null
 	var image := texture.get_image()

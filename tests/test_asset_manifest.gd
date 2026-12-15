@@ -4,7 +4,9 @@ extends GutTest
 ## its status, and the hand-made files that share their directories. Every
 ## file in a generated-asset directory ([constant GENERATED_DIRS]) is in one
 ## of the two lists, and every file either list names exists. .import files
-## are Godot's, not ours, and are ignored.
+## are Godot's, not ours, and are ignored; so is the cleanup's report
+## ([constant BUILD_DATA]), which is build data beside the assets, not an
+## asset.
 
 const MANIFEST := "res://tools/asset_manifest.json"
 ## Scanned recursively: the directories the build-time tools write to.
@@ -20,6 +22,10 @@ const GENERATED_DIRS: Array[String] = [
 	"res://assets/generated/",
 ]
 const STATUSES: Array[String] = ["draft", "approved"]
+## Files the tools keep beside their assets that are not assets: the
+## cleanup's report on each batch's models (tools/blender/cleanup_generated.py,
+## read by the triage app, #135).
+const BUILD_DATA: Array[String] = ["cleanup_report.json"]
 
 var _manifest: Dictionary
 
@@ -80,14 +86,14 @@ func test_a_file_missing_from_the_manifest_is_caught() -> void:
 	assert_does_not_have(files, "res://assets/mossbrook_items/icons/amulet.png.import")
 
 
-## Every file under [param dir], recursively, less .import files; none when
-## the directory is not there (yet).
+## Every file under [param dir], recursively, less .import files and
+## [constant BUILD_DATA]; none when the directory is not there (yet).
 func _files_in(dir: String) -> Array[String]:
 	var out: Array[String] = []
 	if not DirAccess.dir_exists_absolute(dir):
 		return out
 	for file in DirAccess.get_files_at(dir):
-		if file.get_extension() != "import":
+		if file.get_extension() != "import" and not BUILD_DATA.has(file):
 			out.append(dir + file)
 	for sub in DirAccess.get_directories_at(dir):
 		out.append_array(_files_in(dir + sub + "/"))
