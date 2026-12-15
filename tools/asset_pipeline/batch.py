@@ -59,6 +59,9 @@ MANIFEST = "manifest.json"
 MODELS = "models"
 RAW_MODELS = "models_raw"
 MATTES = "mattes"
+# Claude's cull log, and where cull.py moves the dropped images.
+CULL_LOG = "cull.json"
+CULLED = "culled"
 # What a kind makes (kinds.json), and what finish_textures.py does to a
 # texture kind's image.
 MAKES = ("model", "texture")
@@ -399,7 +402,7 @@ def fingerprint(image, settings):
 
 
 def kept_images(batch, run_dir, makes=None):
-    """The batch's images that are in [run_dir] (the ones the owner kept),
+    """The batch's images that are in [run_dir] (the ones the culling kept),
     in batch order; with [makes], only those of the kinds that make that."""
     return [image for image in batch.images(makes)
             if os.path.exists(os.path.join(run_dir, image["stem"] + ".png"))]

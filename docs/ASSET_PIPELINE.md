@@ -7,11 +7,11 @@ session on a rented GPU:
 1. Claude writes a **prompt batch**, `asset_batches/<batch>.json`.
 2. **Text to image**: `generate_images.py` makes every variant with
    Z-Image Turbo.
-3. **Culling**: Claude culls the bad images in the session, following
-   written criteria, and logs why each image was kept or dropped (#136; the
-   owner audits the log for the first few sessions). Until #136 lands, the
-   owner culls from the contact sheet, as
-   [Running a batch](#running-a-batch-from-scratch) still describes.
+3. **Culling**: Claude culls the bad images in the session, following the
+   [culling criteria](#culling-criteria), and logs why each image was kept
+   or dropped in `cull.json`; `cull.py` applies the log (#136). The session
+   never waits for the owner: the owner audits the log afterwards, from the
+   contact sheet, for the first few sessions.
 4. **Image to 3D**: `images_to_3d.py` turns the kept images into raw models
    with Pixal3D.
 5. **Cleanup**: `tools/blender/cleanup_generated.py`, on your own machine,
@@ -46,7 +46,7 @@ criteria and the estimate's figures are first guesses and will change.
 - Before that, Claude gives **one estimate** of how long the owner's
   laptop must stay on, and what it costs, to empty the queue: #134.
 - In the session, **Claude culls the images** by written criteria and logs
-  every decision: #136.
+  every decision: #136; see [Culling criteria](#culling-criteria).
 - After the cleanup, **the owner triages** the cleaned models in a Godot
   app, tagging each `keep`, `reroll`, `reprompt`, `cleanup:<defect>` or
   `drop`, with an optional note (required for `reprompt`): #135. `keep`
@@ -55,7 +55,8 @@ criteria and the estimate's figures are first guesses and will change.
 
 Those issues add the procedures here. The queue, the verdicts and the tool
 that connects them (#133), the estimate (#134) and the triage app (#135)
-are below; the culling is still to come.
+are below; the culling (#136) is in [Culling criteria](#culling-criteria)
+and step 7 of [Running a batch](#running-a-batch-from-scratch).
 
 ### The queue files
 
@@ -323,13 +324,16 @@ maximum duration the owner approved for the session (see
    [Running a batch](#running-a-batch-from-scratch), from the dry runs to
    the cleanup. Keep the logs of `generate_images.py` and `images_to_3d.py`
    and run the cleanup with `--report`, and note the times of the other
-   steps.
+   steps, the culling (step 7, from the first image read to `cull.py`'s
+   run) among them.
 5. **Record the session**, once the instance is destroyed and the cleanup
    is done: `asset_queue.py record-session NAME`
    ([Estimating a session](#estimating-a-session)). Commit `timings.json`.
    Commit the cleaned assets with the batch's `cleanup_report.json`. The
    owner then triages them in the triage app
-   ([Triaging the models](#triaging-the-models)), and the next "run the
+   ([Triaging the models](#triaging-the-models)) and, while the audit
+   lasts, checks Claude's culling
+   ([Auditing the culling](#auditing-the-culling)); the next "run the
    queue" starts again at 0.
 
 ## The files
@@ -346,7 +350,8 @@ maximum duration the owner approved for the session (see
 | `tools/asset_pipeline/kinds.json` | Per kind of asset: whether it makes a model or a texture. For a model, LOD0's triangle ceiling and error tolerance, the LOD ratios, the texture size, the default size in metres, where the origin goes and whether it is squared up or rounded up; for a texture, its finish (tile or cut out) and its size. |
 | `tools/asset_pipeline/batch.py` | The batch format and its validation, shared by every script. |
 | `tools/asset_pipeline/generate_images.py` | Text to image (Z-Image Turbo). |
-| `tools/asset_pipeline/contact_sheet.py` | The contact sheet for culling. |
+| `tools/asset_pipeline/cull.py` | Applies Claude's cull log, `cull.json`: moves the dropped images into `culled/`. See [Culling criteria](#culling-criteria). |
+| `tools/asset_pipeline/contact_sheet.py` | The contact sheet for auditing the culling: each image with its verdict and reason. |
 | `tools/asset_pipeline/images_to_3d.py` | Image to 3D (Pixal3D), for the model kinds. |
 | `tools/asset_pipeline/cut_out.py` | Background removal (BiRefNet) for the cut-out texture kinds (leaf clusters): writes each kept image's matte. |
 | `tools/asset_pipeline/finish_textures.py` | Kept image to game texture, on your machine: tiles the bark, cuts out the leaf clusters. See [Tree textures](#tree-textures). |
@@ -359,7 +364,7 @@ maximum duration the owner approved for the session (see
 | `tools/blender/sample_dense_glb.py` | Dense stand-in raw models (a hair bust, a messy chest, a slatted crate, a leaning box, a leafy shrub), to try the cleanup without a GPU run. |
 | `tools/render_cleanup_review.gd` | Renders the cleaned models in the painterly prop shader, to check them by eye. |
 | `scenes/debug/asset_triage.tscn` | The triage app: the owner tags the cleaned models (`scripts/debug/asset_triage.gd`, its data in `asset_triage_data.gd`). See [Triaging the models](#triaging-the-models). |
-| `$RPG_ASSET_DATA/<batch>/` | The raw outputs: `<id>_<n>.png`, `manifest.json`, `contact_sheet.html`, `mattes/<id>_<n>.png` (a cut-out's matte), `models_raw/<id>_<n>.glb` (Pixal3D's output, 40–50 MB each; stays on the instance) and `models/<id>_<n>.glb` (the same, Draco-compressed to about 8 MB; fetched home). **Never committed.** See [The data directory](#the-data-directory). |
+| `$RPG_ASSET_DATA/<batch>/` | The raw outputs: `<id>_<n>.png` (the kept images), `manifest.json`, `cull.json` (Claude's cull log), `culled/<id>_<n>.png` (the dropped images, kept home for the audit), `contact_sheet.html`, `mattes/<id>_<n>.png` (a cut-out's matte), `models_raw/<id>_<n>.glb` (Pixal3D's output, 40–50 MB each; stays on the instance) and `models/<id>_<n>.glb` (the same, Draco-compressed to about 8 MB; fetched home). **Never committed.** See [The data directory](#the-data-directory). |
 | `tests/fixtures/asset_batches/two_images.json` | The smallest real batch (one prop, two variants): the tests' fixture, and the quick check of a new instance. |
 | `tests/fixtures/asset_batches/framing_check.json` | One asset per single-object framing (gear, weapon, prop) in `painterly_v5`: the tests pin its full prompts. |
 | `assets/generated/<batch>/` | The cleaned assets: per kept model a `.glb` (its LODs, albedo and normal map) and its condition mask, `<id>_<n>_condition.png`; per kept texture image a `<id>_<n>.png`; and the cleanup's report on its models, `cleanup_report.json` (build data, not in the manifest). Committed, as drafts in `tools/asset_manifest.json` with their provenance, with one `CREDITS.md` row per batch. |
@@ -392,6 +397,12 @@ textures, never models, and (when `python3` has Pillow and NumPy) runs
 `cut_out.py --method key` and `finish_textures.py` on stand-in images: the
 bark's opposite edges must meet, the leaf cluster's background must be gone
 and its stem at the bottom centre.
+`tests/test_asset_cull.gd` runs `cull.py` and `contact_sheet.py` on a
+scratch batch with sample PNGs: exactly the dropped images move to
+`culled/` (and a verdict changed to kept moves one back), a log missing an
+image or an entry without a reason is refused and nothing moves, an asset
+with none kept is warned about, `--dry-run` moves nothing, and the contact
+sheet shows each verdict and its reason, with the dropped images dimmed.
 `tests/test_asset_queue.gd` runs `asset_queue.py` on a scratch project
 (`--root`): `keep` approves, `reroll` queues an unused seed, `drop`
 removes, three `cleanup:streaks` reach the threshold and two don't, a
@@ -554,6 +565,94 @@ mannequin bust** (head, neck and shoulders, matte pale blue-grey), turned
   cut away the same way.
 - Hair is kept to shoulder length (the bust ends there; chest gear stops
   long hair anyway).
+
+## Culling criteria
+
+Claude culls each batch's images in the session (step 7 of
+[Running a batch](#running-a-batch-from-scratch)), by these criteria.
+**They are a work in progress** (#132, #136): a rule is added here when the
+owner's triage marks a problem as "already visible in the source image"
+([Triaging the models](#triaging-the-models)), so the next culling drops
+such an image before it costs a model, and when the owner's audit
+([Auditing the culling](#auditing-the-culling)) disagrees with a verdict.
+Say in the rule which issue or session it came from.
+
+**Every image** (each rule has a name; a reason names the rule it follows):
+
+- `whole`: exactly one whole object, centred, nothing cut off by the
+  frame, and no second object beside it.
+- `angle`: the framing's camera angle (below).
+- `style`: the style block's palette and look: painted by hand, matte, no
+  photographic texture; only the materials the prompt names.
+- `background`: a plain, even background, with no ground, shadow, text,
+  watermark or frame.
+- `prompt`: what the prompt asks for: the right object, its parts, its
+  materials.
+- `reconstruction`: nothing that a reconstruction from one image tends to
+  get wrong:
+  - strong perspective (seen from close, its parallel edges converge):
+    that made the lean and the squashed depth of #102 and #112;
+  - thin parts seen edge-on (a blade, a board, a strap), which come out
+    missing or as a sliver;
+  - parts hidden behind others, which the model has to guess.
+- `best`: of the images that pass, keep the best one or two of each asset
+  (two when both are good and differ in a way worth judging in 3D); drop
+  the rest, naming the one that was kept.
+
+**Per framing:**
+
+- `prop_3q`: a three-quarter view from slightly above, showing the top and
+  two sides; no ground, grass or base under it.
+- `weapon_side`: a straight side view, the weapon lying flat and running
+  across the image; the whole length in the frame.
+- `gear_ghost_3q`: the garment alone, keeping the shape of a male torso; no
+  body, arms, mannequin, stand or hanger, and not grown past what the
+  prompt names (a breastplate that became a full suit is dropped).
+- `hair_on_mannequin_3q`: the hair (or beard) on the bald, pale blue-grey
+  bust, turned three-quarters; the whole head and hair in the frame; hair in
+  neutral warm greys, at most to the shoulders.
+- `character_apose`: the whole figure, head to feet, in an A-pose, from the
+  front.
+- `bark_flat`: the texture fills the image edge to edge, seen straight on,
+  the grain running up and down; no object, edge or vignette.
+- `leaf_cluster_flat`: one sprig on a single short stem pointing straight
+  down, laid flat, with empty background all round it.
+
+### The cull log
+
+`$RPG_ASSET_DATA/<batch>/cull.json`, which Claude writes after looking at
+each image, and `cull.py` applies:
+
+```json
+{
+    "batch": "hair_01",
+    "images": {
+        "crop_side_part_1": {"verdict": "kept", "reason": "best: whole, centred, clean grey background"},
+        "crop_side_part_2": {"verdict": "dropped", "reason": "reconstruction: seen from close, the bust leans"},
+        "crop_side_part_3": {"verdict": "dropped", "reason": "best: as good as 1 and 4, but not better"}
+    }
+}
+```
+
+Every image the batch made has an entry: `verdict` `kept` or `dropped`, and
+a `reason` that begins with the rule's name. `cull.py` refuses (and moves
+nothing) a log that misses an image, names one the batch didn't make, or
+has an entry without a verdict or a reason. It moves each dropped PNG into
+`culled/` rather than deleting it, so the audit can still see it, and
+moves an image back when its verdict became `kept`. It warns about an
+asset with no image kept. `--dry-run` prints what it would move. Run it
+again after changing the log: it only moves what changed.
+
+### Auditing the culling
+
+After the session, the owner opens `$RPG_ASSET_DATA/<batch>/contact_sheet.html`
+(step 7 writes it): every image with its verdict and reason, the dropped
+ones dimmed (from `culled/`). Where the owner disagrees, the owner tells
+Claude, who adds or changes a rule above. The owner audits **the first
+three sessions** after #136, as a starting figure; the owner ends the
+audit when satisfied with Claude's culling, and can resume it any time.
+An asset that came out wrong because of a wrong verdict is queued again,
+like any other ([Adding requests](#adding-requests-in-an-issue)).
 
 ## What to rent
 
@@ -883,17 +982,30 @@ downloads is public and ungated, so no Hugging Face token is needed.
 
    ```sh
    rsync -avz -e "ssh -p PORT" root@HOST:/workspace/runs/hair_01/ "$RPG_ASSET_DATA/hair_01/"
-   python3 tools/asset_pipeline/contact_sheet.py asset_batches/hair_01.json
    ```
 
-7. **Cull.** Open `$RPG_ASSET_DATA/hair_01/contact_sheet.html` in a browser.
-   Delete the PNG of every image that is not good enough (in
-   `$RPG_ASSET_DATA/hair_01/`): the wrong shape, hair that is cut off by the
-   frame, hair that isn't on the mannequin's head, a coloured background,
-   text, anything that doesn't match the look. Keep the best one or two of
-   each asset. Run `contact_sheet.py` again to see what is left.
-8. **Send the cull back**: this deletes, on the instance, the PNGs you
-   deleted, and nothing else:
+7. **Cull** (Claude, in the session; the instance bills meanwhile, so don't
+   wait for the owner):
+   - read each fetched image, `$RPG_ASSET_DATA/hair_01/<id>_<n>.png`, by
+     the [culling criteria](#culling-criteria);
+   - write `$RPG_ASSET_DATA/hair_01/cull.json`, a verdict and a reason
+     for every image ([The cull log](#the-cull-log));
+   - apply it, and write the contact sheet for the owner's audit:
+
+     ```sh
+     python3 tools/asset_pipeline/cull.py asset_batches/hair_01.json --dry-run
+     python3 tools/asset_pipeline/cull.py asset_batches/hair_01.json
+     python3 tools/asset_pipeline/contact_sheet.py asset_batches/hair_01.json
+     ```
+
+   - go on with step 8. An asset `cull.py` warns about (no image kept) is
+     not made this session; queue it again for the next one:
+     `asset_queue.py add --replaces hair_01/<id>`, with `--reason reprompt`
+     when every variant failed the same way
+     ([Adding requests](#adding-requests-in-an-issue)).
+8. **Send the cull back**: this deletes, on the instance, the PNGs
+   `cull.py` moved into `culled/`, and nothing else (`culled/` stays home,
+   for the audit):
 
    ```sh
    rsync -avz --delete --include='*.png' --exclude='*' -e "ssh -p PORT" "$RPG_ASSET_DATA/hair_01/" root@HOST:/workspace/runs/hair_01/

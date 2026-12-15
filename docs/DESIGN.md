@@ -1976,8 +1976,11 @@ become pipeline work; a one-off is rerolled.
    (3) is what the owner sees before approving them.
 2. **Claude culls the images in the session** (#136), following written
    culling criteria in the runbook, and logs every kept and dropped image
-   with its reason. No session waits on the owner in the middle. The owner
-   audits the culling log for the first few sessions.
+   with its reason (`cull.json`; `cull.py` moves the dropped images aside
+   rather than deleting them). No session waits on the owner in the
+   middle. The owner audits the culling log, from the contact sheet, for
+   the first few sessions (the runbook starts at three; the owner ends the
+   audit when satisfied).
 3. **One estimate** (#134) of the time and cost to empty the queue. The time
    is how long the owner's **laptop must stay on**: setup, images,
    image-to-3D, fetching and the local Blender cleanup. Time matters more to

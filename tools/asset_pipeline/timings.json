@@ -10,7 +10,7 @@
 		"setup_compile": {"per": "session", "where": "gpu", "seconds": [3900, 5100], "description": "setup_instance.sh, compiling the extensions (about 75 min on the first run)"},
 		"setup_archive": {"per": "session", "where": "gpu", "seconds": [1200, 2400], "description": "setup_instance.sh --extensions-archive (the downloads without the compile)"},
 		"images": {"per": "image", "where": "gpu", "seconds": [4, 6], "description": "generate_images.py"},
-		"culling": {"per": "image", "where": "gpu", "seconds": [5, 10], "description": "Claude's culling (the instance bills meanwhile)"},
+		"culling": {"per": "image", "where": "gpu", "seconds": [5, 15], "description": "Claude's culling: reading each image, writing cull.json and running cull.py (the instance bills meanwhile; nobody waits for the owner)"},
 		"image_to_3d": {"per": "model", "where": "gpu", "seconds": [130, 170], "description": "images_to_3d.py at 1024 with --low-vram"},
 		"draco": {"per": "model", "where": "gpu", "seconds": [2, 5], "description": "Draco compression (images_to_3d.py's log counts it in the model's time)"},
 		"cut_out": {"per": "cut_out", "where": "gpu", "seconds": [3, 10], "description": "cut_out.py's matte, for a cut-out texture"},

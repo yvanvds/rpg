@@ -7,8 +7,8 @@ Z-Image Turbo.
 Writes each variant of each asset in the batch as <out>/<batch>/<id>_<n>.png
 and records it in <out>/<batch>/manifest.json: its prompt, seed, size and
 settings. A rerun skips every image the manifest already has with the same
-prompt, seed and settings, whether its file is still there or the owner
-deleted it while culling, so a culled image never comes back; --force makes
+prompt, seed and settings, whether its file is still there or the culling
+took it away (cull.py), so a culled image never comes back; --force makes
 every image again.
 
 --dry-run validates the batch and prints every prompt and file it would
