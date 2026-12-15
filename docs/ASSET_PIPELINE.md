@@ -54,8 +54,8 @@ criteria and the estimate's figures are first guesses and will change.
   once it recurs, and until then the asset is rerolled.
 
 Those issues add the procedures here. The queue, the verdicts and the tool
-that connects them (#133) are below; the estimate, the culling and the
-triage app are still to come.
+that connects them (#133), and the estimate (#134), are below; the culling
+and the triage app are still to come.
 
 ### The queue files
 
@@ -126,12 +126,86 @@ python3 tools/asset_pipeline/asset_queue.py list
 Check what you add with `--dry-run` first; every command takes it, and
 writes nothing with it.
 
+### Estimating a session
+
+Before the owner says "run the queue", Claude gives them the estimate:
+
+```sh
+python3 tools/asset_pipeline/asset_queue.py estimate --extensions-archive   # an RTX 4090 or L40S; without it on other GPUs
+python3 tools/asset_pipeline/asset_queue.py estimate --price 0.45          # a price an hour instead of the range
+python3 tools/asset_pipeline/asset_queue.py estimate --json                # the same, as JSON (for the triage app, #135)
+```
+
+For the queue's ready requests (waiting, and not a reprompt still waiting
+for its prompt), it prints, each as a range:
+
+- **how long the laptop must stay on**: the whole GPU session (the laptop
+  drives it) and then the local steps, the Blender cleanup and the
+  texture finishing, which are easy to forget;
+- the **GPU hours** (renting, setup, images, culling, image to 3D, Draco,
+  cut-outs and fetching, all billed);
+- the **cost**: the GPU hours at timings.json's price range (or `--price`),
+  plus storage;
+- the **counts** it used (images, and the models and textures the culling
+  keeps, one or two of each asset's images; the texture kinds need no 3D
+  step and no cleanup), and a line per step with its figure and where the
+  figure comes from.
+
+An empty queue estimates zero, and says so. It is standard library only,
+and needs no key and no network: the real price cap is still
+`vast_session.py up`'s. The budget and maximum duration the owner approves
+(CLAUDE.md) are based on the estimate; leave some room over its high end.
+
+The figures are in **`tools/asset_pipeline/timings.json`**, and nowhere
+else: each step's starting range of seconds per unit (per session, image,
+model, texture or cut-out; on the GPU or the laptop; the cleanup also per
+kind), how many images of an asset the culling keeps, the GPU price range
+an hour and the storage. The starting figures come from the first run (an
+RTX 4090, 2026-12-14) and #111; several are guesses (its `_comment` says
+which). Once sessions are recorded, a step's figure is the **median of its
+last few recorded sessions** (`recent`), give or take `margin`; a step
+nothing recorded yet keeps its starting figure.
+
+**Recording a session.** At the end of every session, record its real
+times, so the next estimate improves:
+
+```sh
+python3 tools/asset_pipeline/asset_queue.py record-session queue_01 --gpu "RTX 4090" --extensions-archive \
+    --images-log "$RPG_ASSET_DATA/queue_01/generate_images.log" \
+    --models-log "$RPG_ASSET_DATA/queue_01/images_to_3d.log" \
+    --cleanup-report /tmp/queue_01_cleanup.json \
+    --step rent=6m --step setup=35m --step culling=14m/96 --step fetch=4m --step finish_textures=20s/4 --dry-run
+```
+
+then again without `--dry-run`, and commit `timings.json`. It reads what
+the scripts already log:
+
+- `--images-log`: `generate_images.py`'s output, and `--models-log`:
+  `images_to_3d.py`'s (run them with `2>&1 | tee` into the batch's run
+  directory, and fetch the logs with the results). Their progress lines
+  give the time and the count. `images_to_3d.py`'s times include each
+  model's Draco compression, so draco is recorded as 0.
+- `--cleanup-report`: `cleanup_generated.py --report FILE`'s file, which
+  gives each model's time; the session's batch gives its kind.
+
+Note the rest yourself, and pass each as `--step STEP=TIME[/COUNT]` (TIME
+in seconds, or with `s`, `m` or `h`; COUNT, how many units, for every step
+not timed per session): `rent` (from `vast_session.py up` to its address),
+`setup` (`setup_instance.sh`; `setup_archive` with `--extensions-archive`,
+else `setup_compile`), `culling` (per image), `cut_out` (per cut-out),
+`fetch`, `finish_textures` (per texture), and any step the logs missed.
+`--date` (default today) and `--gpu` say when and on what.
+
 ### Running the queue
 
 Only when the owner says "run the queue", and only within the budget and
 maximum duration the owner approved for the session (see
 [Unattended sessions](#unattended-sessions)):
 
+0. **Estimate it**, and give the owner the estimate before asking for the
+   budget and duration ([Estimating a session](#estimating-a-session)):
+   `asset_queue.py estimate`. Redo it after step 2 if a reprompt became
+   ready.
 1. **Apply the verdicts** the owner gave since the last session, and look
    at the tally:
 
@@ -181,8 +255,14 @@ maximum duration the owner approved for the session (see
    waiting, and when the batch exists. Commit the batch and the queue.
 4. **Run the batch** as any other, with the scripts unchanged:
    [Running a batch](#running-a-batch-from-scratch), from the dry runs to
-   the cleanup. The owner then triages its cleaned models, and the next
-   "run the queue" starts again at 1.
+   the cleanup. Keep the logs of `generate_images.py` and `images_to_3d.py`
+   and run the cleanup with `--report`, and note the times of the other
+   steps.
+5. **Record the session**, once the instance is destroyed and the cleanup
+   is done: `asset_queue.py record-session NAME`
+   ([Estimating a session](#estimating-a-session)). Commit `timings.json`.
+   The owner then triages its cleaned models, and the next "run the queue"
+   starts again at 0.
 
 ## The files
 
@@ -192,7 +272,8 @@ maximum duration the owner approved for the session (see
 | `asset_batches/queue.json` | The request queue: what the next session makes, and what each past session took. Committed. See [The queue files](#the-queue-files). |
 | `tools/asset_pipeline/review_tags.json` | The triage vocabulary: each tag's action, whether it needs a note, and the tally threshold. |
 | `tools/asset_reviews.json` | The owner's triage verdicts on the cleaned models. Committed. |
-| `tools/asset_pipeline/asset_queue.py` | The queue and the verdicts: `add`, `apply-reviews`, `tally`, `session`, `list`. See [Running the queue](#running-the-queue). |
+| `tools/asset_pipeline/asset_queue.py` | The queue and the verdicts: `add`, `apply-reviews`, `tally`, `session`, `list`; and the estimate: `estimate`, `record-session`. See [Running the queue](#running-the-queue). |
+| `tools/asset_pipeline/timings.json` | The figures the estimate uses: per step, a range of seconds per unit; the GPU price and storage; and the recorded sessions. See [Estimating a session](#estimating-a-session). |
 | `tools/asset_pipeline/styles.json` | Style blocks (the painterly look, in our own words), framing presets (view, lighting, background, image size, and the view's turn and field of view) and the forbidden terms. |
 | `tools/asset_pipeline/kinds.json` | Per kind of asset: whether it makes a model or a texture. For a model, LOD0's triangle ceiling and error tolerance, the LOD ratios, the texture size, the default size in metres, where the origin goes and whether it is squared up or rounded up; for a texture, its finish (tile or cut out) and its size. |
 | `tools/asset_pipeline/batch.py` | The batch format and its validation, shared by every script. |
@@ -247,6 +328,12 @@ and its stem at the bottom centre.
 removes, three `cleanup:streaks` reach the threshold and two don't, a
 session's batch passes `generate_images.py --dry-run` and is refused while
 a reprompt waits, a bad file is rejected, and no `--dry-run` writes.
+`tests/test_asset_queue_estimate.gd` runs `estimate` and `record-session`
+on a scratch queue and `timings.json`: the laptop stays on longer than
+the GPU runs (the cleanup is added), a queue of textures has no 3D step,
+the extensions archive shortens the setup, recorded times (the median of
+the recent sessions) replace the starting figures, and an empty queue
+estimates zero.
 `tests/test_vast_session.gd` runs `vast_session.py` against `fake_vast.py`
 (a machine that fails its checks, a switch that doesn't arm, an error and a
 SIGTERM mid-way, a budget too small), `deadman.sh` against a fake `curl`,
@@ -423,22 +510,12 @@ reason when one is wrong.
 
 ### Time and cost
 
-Measured on the first run (an RTX 4090, 2026-12-14), except where it says
-otherwise:
-
-| Step | Time on an RTX 4090 |
-| --- | --- |
-| `setup_instance.sh` (downloads and compiling) | about 75 min, of which about 35 min compiling natten; much less with `--extensions-archive` |
-| `generate_images.py` | about 5 s an image (10 min for 120) |
-| Culling (your time; the instance is billed meanwhile) | 10–20 min (estimate) |
-| `images_to_3d.py` | about 2.5 min a model at 1024 with `--low-vram` (about 100 min for 40) |
-| Compressing a model (Draco) | about 3 s |
-| Fetching the results | a few minutes |
-
-That is about **3–4 hours**. At vast.ai's usual RTX 4090 prices
-(about $0.30–0.60 an hour, plus a few cents of storage; check the current
-offers), a batch like `hair_01` costs **about $1–3** (the first run, a
-smaller test, cost about $2.20). Destroy the instance as soon as the
+The figures, per step, and the GPU price range are in
+`tools/asset_pipeline/timings.json`, and `asset_queue.py estimate` turns
+them into the time the laptop stays on, the GPU hours and the cost of the
+queue's next session; recorded sessions correct them. See
+[Estimating a session](#estimating-a-session). (The first run, a smaller
+test on an RTX 4090, cost about $2.20.) Destroy the instance as soon as the
 models are home: a stopped instance still bills its disk.
 
 ## Unattended sessions

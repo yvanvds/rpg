@@ -1,0 +1,22 @@
+{
+	"_comment": "The figures asset_queue.py estimate uses to say how long the owner's laptop must stay on, the GPU hours and the cost of running the asset queue (docs/ASSET_PIPELINE.md, \"Estimating a session\"; #132, #134). Each step's starting figure is a range of seconds [low, high] per unit: per session, per image, per model (a kept image of a model kind), per texture (a kept image of a texture kind) or per cut_out (a kept texture whose finish is cut_out). where is gpu (on the rented instance, which bills meanwhile; the laptop stays on to drive it) or laptop (after the instance is destroyed). cleanup's by_kind gives a kind its own range. Once sessions are recorded (asset_queue.py record-session appends them to sessions), a step's figure is the median of its last recent recorded per-unit times, and its range that median less and more margin (a share). kept_per_asset is how many of an asset's images the culling keeps (never more than its variants). The GPU price is a range in USD an hour (or estimate --price), storage a flat range in USD a session. The starting figures are from the first run (an RTX 4090, 2026-12-14) and #111; the culling, the cut-out, the texture finishing, the renting and the setup with the extensions archive are guesses.",
+	"recent": 5,
+	"margin": 0.25,
+	"kept_per_asset": [1, 2],
+	"gpu_usd_per_hour": [0.3, 0.6],
+	"storage_usd": [0.02, 0.1],
+	"steps": {
+		"rent": {"per": "session", "where": "gpu", "seconds": [180, 900], "description": "renting the instance and its machine checks (vast_session.py up)"},
+		"setup_compile": {"per": "session", "where": "gpu", "seconds": [3900, 5100], "description": "setup_instance.sh, compiling the extensions (about 75 min on the first run)"},
+		"setup_archive": {"per": "session", "where": "gpu", "seconds": [1200, 2400], "description": "setup_instance.sh --extensions-archive (the downloads without the compile)"},
+		"images": {"per": "image", "where": "gpu", "seconds": [4, 6], "description": "generate_images.py"},
+		"culling": {"per": "image", "where": "gpu", "seconds": [5, 10], "description": "Claude's culling (the instance bills meanwhile)"},
+		"image_to_3d": {"per": "model", "where": "gpu", "seconds": [130, 170], "description": "images_to_3d.py at 1024 with --low-vram"},
+		"draco": {"per": "model", "where": "gpu", "seconds": [2, 5], "description": "Draco compression (images_to_3d.py's log counts it in the model's time)"},
+		"cut_out": {"per": "cut_out", "where": "gpu", "seconds": [3, 10], "description": "cut_out.py's matte, for a cut-out texture"},
+		"fetch": {"per": "session", "where": "gpu", "seconds": [120, 600], "description": "fetching the results home before the instance is destroyed"},
+		"cleanup": {"per": "model", "where": "laptop", "seconds": [15, 75], "by_kind": {}, "description": "tools/blender/cleanup_generated.py, on the laptop (15-75 s a model in #111)"},
+		"finish_textures": {"per": "texture", "where": "laptop", "seconds": [1, 5], "description": "finish_textures.py, on the laptop"}
+	},
+	"sessions": []
+}

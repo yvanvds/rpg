@@ -349,7 +349,8 @@ def parse_args(argv=None):
                                          "lods (triangles), error and tolerance (shares of its size), ceiling, "
                                          "lean (how far a squared-up model's walls and top were and are off "
                                          "upright, square and level at most, in degrees), oval (how oval a rounded-up "
-                                         "model's round slices were and are at most, long : short)}}")
+                                         "model's round slices were and are at most, long : short), seconds (how long its "
+                                         "cleanup took; asset_queue.py record-session reads it)}}")
     parser.add_argument("--dry-run", action="store_true", help="validate and print the plan; write nothing")
     asset_manifest.add_arguments(parser)
     return parser.parse_args(argv)
@@ -574,7 +575,8 @@ def main():
             result = clean_in_worker(blender, job, scratch, args)
             report[stem] = {key: result.get(key) for key in ("status", "reason", "lods", "error", "lean", "oval")}
             report[stem].update(tolerance=job["settings"]["tolerance"], ceiling=job["settings"]["ceiling"])
-            took = f"{time.monotonic() - started:.0f} s, {result['peak'] / 1e9:.1f} GB at most"
+            report[stem]["seconds"] = round(time.monotonic() - started, 1)
+            took = f"{report[stem]['seconds']:.0f} s, {result['peak'] / 1e9:.1f} GB at most"
             for line in result.get("lines", []):
                 print(line)
             if result["status"] == "ok":
