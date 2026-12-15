@@ -91,6 +91,66 @@ open one.
   `systemctl --user list-timers rpg-llm-tests.timer`; read the last run with
   `journalctl --user -u rpg-llm-tests.service`.
 
+### Parallel
+
+`/work-issues` may run independent issues at the same time, each lane in its
+own worktree, `~/.cache/work-issues/rpg/lane-<x>` on branch `wi/lane-<x>`
+(`<x>` is the lane's letter). Measured in #106.
+
+- max-lanes: 2
+- Setup (new lane): none. The lane's first gate 1 imports the whole project
+  into its own `.godot/` in about 6 s, so the cache is not copied from the
+  main checkout. That first import prints "Cannot open file …fontdata" and
+  theme errors, because the theme loads before the fonts are imported; they
+  are harmless, and the next run doesn't print them.
+- Setup (every batch): none; gate 1 reimports what changed.
+- Load: with both gates running in two lanes at once, each lane took about
+  405 s (gate 1 about 75 s, gate 2 about 330 s), against about 385 s for one
+  checkout alone. The load average peaked near 12 on 24 cores, and no test
+  failed under it.
+- Env for parallel runs, in every command:
+  `XDG_DATA_HOME=$HOME/.cache/work-issues/rpg/xdg-data/lane-<x>`,
+  `RPG_SKIP_LLM_TESTS=1` and
+  `RPG_ASSET_DATA=${RPG_ASSET_DATA:-<main checkout>/asset_runs}`.
+  - `XDG_DATA_HOME` gives each lane its own `user://`, which nearly every
+    test writes to at fixed paths: Godot on Linux keeps user data under
+    `$XDG_DATA_HOME/godot/app_userdata/rpg/`
+    ([`tests/test_user_data_isolation.gd`](tests/test_user_data_isolation.gd)
+    checks it). It must be absolute (Godot ignores a relative one), outside
+    the worktree (Godot would import it, and `git status` would show it) and
+    not under `/tmp` (the `claude` CLI never loads a `CLAUDE.md` there, so
+    the live isolation test would pass vacuously). A tool's output
+    that defaults to `user://` (`render_walk_look_test.gd`,
+    `render_tree_review.gd`) lands there too, so give the owner that path.
+  - `RPG_SKIP_LLM_TESTS=1`: gate 2 in a lane skips the live-LLM tests, as
+    CI does. Run in parallel, they would double the calls on the owner's
+    quota, and one asserts on frame gaps that a loaded machine doesn't
+    guarantee. The weekly run covers them. A change to the runtime AI runs
+    its own `*_live.gd` files one at a time, with `RPG_SKIP_LLM_TESTS=0`.
+  - `RPG_ASSET_DATA`: the raw outputs of the asset pipeline are gitignored,
+    so a new worktree has none. Lanes use the owner's data directory, by
+    default the main checkout's `asset_runs/`.
+- Isolation: besides `user://`, tests write only to per-run temporary
+  directories (`tempfile` in the Blender scripts), never to a fixed `/tmp`
+  path or the real `~/.cache` (`tests/test_vast_session.gd` points
+  `RPG_VAST_STATE`, and `HOME` where a run could write there, at its
+  scratch directory). Nothing listens on a port.
+  Renders use `xvfb-run -a`, which picks a free display; the gates need
+  none. A headless import only reads `~/.config/godot/`. Lanes never use
+  `~/.cache/rpg-llm-tests/`, the weekly run's worktree.
+- One lane for the asset pipeline: issues that rent a GPU, use a live
+  vast.ai session or write raw outputs to `$RPG_ASSET_DATA` go in one lane,
+  in order, and never run in parallel with each other. There is one vast.ai
+  session at a time: `vast_session.py up` refuses while an instance
+  labelled `rpg-asset-pipeline` exists, and its state is the machine-wide
+  `~/.cache/rpg-asset-pipeline/vast_session/`. That lane is also the only
+  writer of `$RPG_ASSET_DATA`; other lanes only read it. While the instance
+  works, the lane waits on the remote job, not on the machine: it keeps no
+  Godot, Blender or `xvfb-run` process running locally, runs the heavy local
+  steps (cleanup, renders, gates) after fetching the results, and ends the
+  session with `vast_session.py down` as soon as the issue no longer needs
+  the instance.
+
 ## Language and engine
 
 - Godot 4.x (standard, non-.NET build).
