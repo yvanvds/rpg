@@ -13,7 +13,7 @@ extends SceneTree
 ## two views side by side; it writes nothing else. It needs a real
 ## renderer, not --headless. From the repo root:
 ##
-##     xvfb-run -a godot --path . -s tools/render_cleanup_review.gd -- DIR [--out DIR] [--only ID]... [--lod N]... [--wear W]...
+##     xvfb-run -a godot --path . -s tools/render_cleanup_review.gd -- DIR [--out DIR] [--only ID]... [--lod N]... [--wear W]... [--normal-strength S]...
 ##
 ## DIR holds the .glb files (e.g. assets/generated/hair_01); --out defaults
 ## to DIR/review; --only (repeatable) names the models to render. --wear
@@ -21,7 +21,10 @@ extends SceneTree
 ## wear (#89, PropCondition), one row per wear, all under the same light.
 ## --lod (repeatable; default 0) renders each LOD named, one row (or one
 ## row per wear) each, at LOD0's scale: to check that a LOD keeps the shape
-## and the texture (#93).
+## and the texture (#93). --normal-strength (repeatable, 0 to 2; default
+## the shader's own, 0.5) renders the model at each strength of its normal
+## map, one row each, all under the same light; 0 renders it without its
+## normal map (#101: to judge what the baked normal map adds).
 
 const SHADER := preload("res://scenes/world/painterly_prop.gdshader")
 ## The condition mask's file, beside the .glb (tools/blender/cleanup_generated.py).
@@ -38,60 +41,83 @@ const VIEWS: Array[Vector3] = [Vector3(0.0, 0.18, 1.0), Vector3(0.57, 0.3, 0.82)
 const SUN_DIRECTION := Vector3(0.8, -0.6, -0.5)
 ## Room round the model, as a share of the view.
 const MARGIN := 0.12
+## The normal map's strength when --normal-strength gives none: the
+## shader's own default.
+const DEFAULT_NORMAL_STRENGTH := -1.0
+## The highest --normal-strength (the shader's normal_strength range).
+const MAX_NORMAL_STRENGTH := 2.0
 
 
 func _init() -> void:
-	var args := OS.get_cmdline_user_args()
-	var dir := ""
-	var out := ""
-	var only: Array[String] = []
-	var wears: Array[float] = []
-	var lods: Array[int] = []
-	var i := 0
-	while i < args.size():
-		var arg := args[i]
-		if arg == "--out" and i + 1 < args.size():
-			i += 1
-			out = args[i]
-		elif arg == "--only" and i + 1 < args.size():
-			i += 1
-			only.append(args[i])
-		elif arg == "--lod" and i + 1 < args.size() and args[i + 1].is_valid_int():
-			i += 1
-			lods.append(args[i].to_int())
-		elif arg == "--wear" and i + 1 < args.size() and args[i + 1].is_valid_float():
-			i += 1
-			wears.append(clampf(args[i].to_float(), 0.0, 1.0))
-		elif dir == "" and not arg.begins_with("--"):
-			dir = arg
-		else:
-			push_error("render_cleanup_review.gd: unknown argument %s" % arg)
-			quit(2)
-			return
-		i += 1
-	if dir == "" or not DirAccess.dir_exists_absolute(dir):
-		push_error("render_cleanup_review.gd: give the directory of the .glb files")
+	var options := parse_args(OS.get_cmdline_user_args())
+	if options.error != "":
+		push_error("render_cleanup_review.gd: %s" % options.error)
 		quit(2)
 		return
-	if wears.is_empty():
-		wears.append(0.0)
-	if lods.is_empty():
-		lods.append(0)
-	if out == "":
-		out = dir.path_join("review")
+	var dir: String = options.dir
+	var out: String = options.out
+	var only: Array[String] = options.only
 	DirAccess.make_dir_recursive_absolute(out)
 	var stems: Array[String] = []
 	for file in DirAccess.get_files_at(dir):
 		if file.ends_with(".glb") and (only.is_empty() or file.get_basename() in only):
 			stems.append(file.get_basename())
 	stems.sort()
-	_render_all.call_deferred(dir, out, stems, lods, wears)
+	_render_all.call_deferred(dir, out, stems, options.lods, options.wears, options.strengths)
 
 
-func _render_all(dir: String, out: String, stems: Array[String], lods: Array[int], wears: Array[float]) -> void:
+## The command line [param args] read into a dictionary: dir, out, only,
+## lods, wears and strengths (the normal map's strengths; -1 is the
+## shader's default), with the defaults filled in; and error, the reason
+## the arguments can't be used, or "" when they can.
+static func parse_args(args: PackedStringArray) -> Dictionary:
+	var options := {
+		dir = "", out = "", only = [] as Array[String], lods = [] as Array[int],
+		wears = [] as Array[float], strengths = [] as Array[float], error = "",
+	}
+	var i := 0
+	while i < args.size():
+		var arg := args[i]
+		if arg == "--out" and i + 1 < args.size():
+			i += 1
+			options.out = args[i]
+		elif arg == "--only" and i + 1 < args.size():
+			i += 1
+			options.only.append(args[i])
+		elif arg == "--lod" and i + 1 < args.size() and args[i + 1].is_valid_int():
+			i += 1
+			options.lods.append(args[i].to_int())
+		elif arg == "--wear" and i + 1 < args.size() and args[i + 1].is_valid_float():
+			i += 1
+			options.wears.append(clampf(args[i].to_float(), 0.0, 1.0))
+		elif arg == "--normal-strength" and i + 1 < args.size() and args[i + 1].is_valid_float():
+			i += 1
+			options.strengths.append(clampf(args[i].to_float(), 0.0, MAX_NORMAL_STRENGTH))
+		elif options.dir == "" and not arg.begins_with("--"):
+			options.dir = arg
+		else:
+			options.error = "unknown argument %s" % arg
+			return options
+		i += 1
+	if options.dir == "" or not DirAccess.dir_exists_absolute(options.dir):
+		options.error = "give the directory of the .glb files"
+		return options
+	if options.wears.is_empty():
+		options.wears.append(0.0)
+	if options.lods.is_empty():
+		options.lods.append(0)
+	if options.strengths.is_empty():
+		options.strengths.append(DEFAULT_NORMAL_STRENGTH)
+	if options.out == "":
+		options.out = String(options.dir).path_join("review")
+	return options
+
+
+func _render_all(dir: String, out: String, stems: Array[String], lods: Array[int], wears: Array[float],
+		strengths: Array[float]) -> void:
 	var failed := 0
 	for stem in stems:
-		var image := await _render(dir.path_join(stem + ".glb"), lods, wears)
+		var image := await _render(dir.path_join(stem + ".glb"), lods, wears, strengths)
 		if image == null:
 			failed += 1
 			continue
@@ -102,9 +128,9 @@ func _render_all(dir: String, out: String, stems: Array[String], lods: Array[int
 
 
 ## The model's LODs [param lods] from each of [constant VIEWS], side by
-## side, one row per LOD and wear in [param wears]; null when the .glb
-## can't be read or lacks one of them.
-func _render(path: String, lods: Array[int], wears: Array[float]) -> Image:
+## side, one row per LOD, wear in [param wears] and normal-map strength in
+## [param strengths]; null when the .glb can't be read or lacks one of them.
+func _render(path: String, lods: Array[int], wears: Array[float], strengths: Array[float]) -> Image:
 	var document := GLTFDocument.new()
 	var state := GLTFState.new()
 	if document.append_from_file(path, state) != OK:
@@ -126,9 +152,10 @@ func _render(path: String, lods: Array[int], wears: Array[float]) -> Image:
 	var standard := lod0.mesh.surface_get_material(0) as StandardMaterial3D
 	var material := ShaderMaterial.new()
 	material.shader = SHADER
+	var normal_map: Texture2D = null
 	if standard != null:
 		material.set_shader_parameter(&"albedo_texture", _mipmapped(standard.albedo_texture))
-		material.set_shader_parameter(&"normal_texture", _mipmapped(standard.normal_texture))
+		normal_map = _mipmapped(standard.normal_texture)
 	var mask_path := path.get_basename() + CONDITION_SUFFIX
 	if FileAccess.file_exists(mask_path):
 		var mask := Image.load_from_file(mask_path)
@@ -160,8 +187,8 @@ func _render(path: String, lods: Array[int], wears: Array[float]) -> Image:
 	viewport.add_child(camera)
 	camera.current = true
 
-	var sheet := Image.create(VIEW_SIZE.x * VIEWS.size(), VIEW_SIZE.y * lods.size() * wears.size(), false,
-		Image.FORMAT_RGBA8)
+	var sheet := Image.create(VIEW_SIZE.x * VIEWS.size(), VIEW_SIZE.y * lods.size() * wears.size() * strengths.size(),
+		false, Image.FORMAT_RGBA8)
 	var row := 0
 	for lod in lods:
 		var shown: MeshInstance3D = meshes[lod]
@@ -169,8 +196,10 @@ func _render(path: String, lods: Array[int], wears: Array[float]) -> Image:
 			(meshes[other] as MeshInstance3D).visible = other == lod
 		for wear in wears:
 			PropCondition.set_wear(shown, wear)
-			await _render_row(viewport, camera, box, sheet, row)
-			row += 1
+			for strength in strengths:
+				_set_normal_strength(material, normal_map, strength)
+				await _render_row(viewport, camera, box, sheet, row)
+				row += 1
 	viewport.queue_free()
 	return sheet
 
@@ -187,6 +216,17 @@ func _render_row(viewport: SubViewport, camera: Camera3D, box: AABB, sheet: Imag
 		var view := viewport.get_texture().get_image()
 		view.convert(Image.FORMAT_RGBA8)
 		sheet.blit_rect(view, Rect2i(Vector2i.ZERO, VIEW_SIZE), Vector2i(VIEW_SIZE.x * v, VIEW_SIZE.y * row))
+
+
+## Gives [param material] the normal map [param normal_map] at
+## [param strength]: none at 0, and the shader's default strength at
+## [constant DEFAULT_NORMAL_STRENGTH].
+static func _set_normal_strength(material: ShaderMaterial, normal_map: Texture2D, strength: float) -> void:
+	material.set_shader_parameter(&"normal_texture", normal_map if strength != 0.0 else null)
+	if strength == DEFAULT_NORMAL_STRENGTH:
+		material.set_shader_parameter(&"normal_strength", null)
+	else:
+		material.set_shader_parameter(&"normal_strength", strength)
 
 
 func _mipmapped(texture: Texture2D) -> Texture2D:

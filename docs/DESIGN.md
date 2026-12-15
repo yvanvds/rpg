@@ -1886,11 +1886,17 @@ cartoonish.
   - The KayKit props keep their own materials; each moves to this shader
     when it is replaced, one asset at a time.
 
-  The look test, lit from the side: the KayKit crate as it is, in the prop
-  shader, and in the prop shader with a normal map of soft bumps (the last
-  two re-unwrapped and in the crate's mean colour, since the KayKit atlas
-  UVs can't carry a normal map; `tests/test_painterly_prop.gd` under
-  `xvfb-run`):
+  The look test (#101), on the iron-bound chest of the local test set as
+  `tools/blender/cleanup_generated.py` cleans it up: in the prop shader
+  with its baked albedo, without its baked normal map, with it at the
+  default `normal_strength` (0.5) and at 1.0; in the three-quarter view
+  and from the front, under the same light from the front left
+  (`tools/render_cleanup_review.gd --normal-strength`). The normal map
+  stays on broad forms: it rounds the lid and lifts the bevels of the
+  bands and the lock, and evens out a facet of the low-poly mesh across
+  the front, with no fine noise, no zigzag in the bands and no second
+  shading over the painted-in albedo. At 0.5 it is subtle; at 1.0 the lid
+  reads rounder and the band edges harder.
 
   ![Painterly prop look test](images/painterly_prop_look_test.jpg)
 - **Animation**: no Mixamo; its files may not be redistributed (see

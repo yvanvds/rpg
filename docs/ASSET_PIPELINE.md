@@ -1047,7 +1047,11 @@ xvfb-run -a godot --path . -s tools/render_cleanup_review.gd -- assets/generated
 It writes `<out>/<id>_<n>_review.png` (by default into `review/` beside the
 models; don't commit those). Add `--wear 0 --wear 0.5 --wear 1` to render
 the model at each wear, one row per wear, to check the condition mask in
-use: grime in the cavities, scuffed edges, rust only on the metal. Look for: the front, upright; holes or melted
+use: grime in the cavities, scuffed edges, rust only on the metal. Add
+`--normal-strength 0 --normal-strength 0.5 --normal-strength 1` to render
+it without its normal map and at each strength of it, one row each, to see
+what the baked normal map adds (0.5 is the shader's default; DESIGN.md's
+prop look test). Look for: the front, upright; holes or melted
 details where the raw model had them right (compare with the source
 image); a texture that is smeared or has seams. The cleanup's report says
 the triangles, error and LODs. Open the condition mask too, to see that
