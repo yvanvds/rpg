@@ -1,9 +1,10 @@
 {
 	"batch": "cleanup_sample",
-	"description": "The stand-ins tools/blender/sample_dense_glb.py makes, for tests/test_cleanup_generated.gd: a messy chest that cleanup must turn into a clean prop, a slatted crate whose LODs must still reach their ratios, and a shrub it must report as needing a foliage approach.",
+	"description": "The stand-ins tools/blender/sample_dense_glb.py makes, for tests/test_cleanup_generated.gd: a messy chest that cleanup must turn into a clean prop, a slatted crate whose LODs must still reach their ratios, a shrub it must report as needing a foliage approach, and a beard bust the image model turned the other way than its framing asked, which it must still turn to face the front.",
 	"assets": [
 		{"id": "sample_chest", "kind": "prop", "prompt": "a wooden chest with a domed lid, brass bands and a brass lock", "style": "painterly_v1", "framing": "prop_3q", "variants": 1, "seed": 1, "size_m": 0.9},
 		{"id": "sample_crate", "kind": "prop", "prompt": "a slatted wooden crate with brass corner posts", "style": "painterly_v1", "framing": "prop_3q", "variants": 1, "seed": 3, "size_m": 0.8},
-		{"id": "sample_shrub", "kind": "prop", "prompt": "a small round shrub", "style": "painterly_v1", "framing": "prop_3q", "variants": 1, "seed": 2, "size_m": 1.2}
+		{"id": "sample_shrub", "kind": "prop", "prompt": "a small round shrub", "style": "painterly_v1", "framing": "prop_3q", "variants": 1, "seed": 2, "size_m": 1.2},
+		{"id": "sample_bust", "kind": "beard", "prompt": "a short rounded beard", "style": "painterly_v1", "framing": "hair_on_mannequin_3q", "variants": 1, "seed": 4}
 	]
 }

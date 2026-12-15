@@ -13,7 +13,9 @@ extends GutTest
 ##   chest, and of its shrub, which needs a foliage approach; and of its
 ##   slatted crate, whose tiny tunnels stop the collapse of LOD0 short of
 ##   its LODs' ratios, so they come from a coarser shell, on LOD0's
-##   texture (#93).
+##   texture (#93); and of its bust, turned the other way than its framing
+##   asks, which has no clear walls, so its mirror plane finds its front
+##   (#94).
 
 const CLEANUP := "res://tools/blender/cleanup_generated.py"
 const SAMPLE := "res://tools/blender/sample_dense_glb.py"
@@ -408,3 +410,38 @@ func _metal_on_parts(arrays: Dictionary, mask: Image) -> Vector2:
 			var metal := _texel(mask, uvs[a] * w.x + uvs[b] * w.y + uvs[c] * w.z).b > 0.5
 			counts[part] += Vector2i(1 if metal else 0, 1)
 	return Vector2(float(counts[0].x) / maxi(counts[0].y, 1), float(counts[1].x) / maxi(counts[1].y, 1))
+
+
+func test_a_bust_turned_the_other_way_than_its_framing_asks_faces_the_front_by_its_symmetry() -> void:
+	if not _has_blender():
+		pending("Blender is not installed (it is a build-time tool, not a gate)")
+		return
+	# The hair framing asks for the bust turned 35 degrees to the viewer's
+	# left (sample_dense_glb.py's default --yaw -215); the image model turned
+	# it 35 degrees to the right instead, as it did the test set's beard. The
+	# view's turn would leave it 70 degrees off the front.
+	var raw := _scratch("raw")
+	var made := _blender(SAMPLE, ["--out", raw.path_join("sample_bust_1.glb"), "--shape", "bust",
+		"--yaw", "-145", "--levels", "4"])
+	assert_eq(made[0], 0, made[1])
+	var out := _scratch("out")
+	var result := _blender(CLEANUP, ["--batch", ProjectSettings.globalize_path(BATCH), "--in", raw,
+		"--out", out, "--report", _scratch("report.json")])
+	assert_eq(result[0], 0, result[1])
+	assert_eq(_report().get("sample_bust_1", {}).get("status"), "ok", result[1])
+	assert_string_contains(result[1], "its mirror plane lined up with the front",
+		"it has no clear walls, so its symmetry turns it")
+
+	# Its nose, in the middle of its face, is its foremost point (+Z in
+	# Godot): turned 70 degrees off, a shoulder would be.
+	var vertices := _glb_vertices(out.path_join("sample_bust_1.glb"), "sample_bust_1_LOD0")
+	assert_gt(vertices.size(), 0, "LOD0 loads")
+	if vertices.is_empty():
+		return
+	var box := AABB(vertices[0], Vector3.ZERO)
+	for v in vertices:
+		box = box.expand(v)
+	assert_gt(box.size.x, box.size.z * 1.5, "its shoulders span x, across the front")
+	for v in vertices:
+		if v.z > box.end.z - 0.005:
+			assert_lt(absf(v.x - box.get_center().x), 0.02, "only the nose is foremost: %s" % v)

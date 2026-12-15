@@ -12,7 +12,9 @@ $RPG_ASSET_DATA, else asset_runs/ in the repo), it runs one Blender process
    (Blender's front, glTF's +Z). Pixal3D's model faces the camera that
    took the image, at +Y, turned by the framing's view_yaw_deg; when the
    model has clear walls, the wall that faces the camera most squarely
-   becomes its front instead (see WALL_CLARITY). A model of a kind that
+   becomes its front instead (see WALL_CLARITY); when it has none but is
+   mirror-symmetric (a bust, an anvil), its mirror plane is lined up with
+   the front the same way (see MIRROR_CLARITY). A model of a kind that
    stands on its base (origin "base") is first turned upright: onto the
    flat face it rests on, else by the framing's view_pitch_deg;
 2. scales it so the longest side of its bounding box is the asset's size_m
@@ -115,6 +117,26 @@ HULL_POINTS = 20000
 # make 0.28, a key 0.33).
 WALL_CLARITY = 0.3
 ORIENT_SAMPLES = 40000
+# A model without clear walls (a bust, an anvil, a lantern; not a plain
+# round bottle) is turned by its bilateral symmetry instead, when it has
+# one: the vertical mirror plane through its surface's centroid that maps
+# its surface onto itself best is turned, within 45 degrees of FACING_DEG,
+# to line up with the axes, as the walls are. That holds when the image
+# turned the subject the other way than the framing asked, as it did the
+# test set's beard bust. Mirrored, MIRROR_QUERIES of MIRROR_SAMPLES points
+# on the surface are on average a distance (a share of the model's size)
+# from the nearest of them; the plane is searched every MIRROR_STEP_DEG
+# degrees, then MIRROR_FINE_DEG round the best. The symmetry is clear when
+# that plane's distance is at most MIRROR_FIT and at most 1 - MIRROR_CLARITY
+# of the median plane's (1 - best / median is 0.16 for a round potion
+# bottle; 0.83 for the beard bust, 0.71 for the anvil, and 0.55 for a
+# barrel, whose staves mirror much alike).
+MIRROR_SAMPLES = 20000
+MIRROR_QUERIES = 2000
+MIRROR_STEP_DEG = 2.0
+MIRROR_FINE_DEG = 0.25
+MIRROR_FIT = 0.015
+MIRROR_CLARITY = 0.5
 
 # The shell: a voxel remesh this many voxels across the model's longest side.
 REMESH_VOXELS = 256
@@ -610,6 +632,40 @@ def wall_turn(normals):
     return float(turn), bool(abs(harmonic) >= WALL_CLARITY)
 
 
+def mirror_turn(co):
+    """The turn about Z, in degrees from -45 to 45, that lines the vertical
+    mirror plane that maps the points [co] onto themselves best up with
+    the axes; whether that symmetry is clear (see MIRROR_CLARITY); and how
+    far the mirrored points are from the rest, as a share of their size."""
+    import numpy
+    from mathutils.kdtree import KDTree
+
+    rng = numpy.random.default_rng(0)
+    size = float((co.max(axis=0) - co.min(axis=0)).max()) or 1.0
+    centre = co.mean(axis=0)
+    tree = KDTree(len(co))
+    for i, p in enumerate(co):
+        tree.insert(p, i)
+    tree.balance()
+    queries = co[rng.choice(len(co), min(MIRROR_QUERIES, len(co)), replace=False)] - centre
+
+    def misfit(degrees):
+        """How far [queries] mirrored in the vertical plane whose normal
+        is [degrees] from +X are from the surface, on average."""
+        normal = numpy.array([math.cos(math.radians(degrees)), math.sin(math.radians(degrees)), 0.0])
+        mirrored = queries - 2 * (queries @ normal)[:, None] * normal[None, :] + centre
+        return sum(tree.find(p)[2] for p in mirrored) / len(mirrored) / size
+
+    coarse = {a: misfit(a) for a in numpy.arange(0.0, 180.0, MIRROR_STEP_DEG)}
+    best = min(coarse, key=coarse.get)
+    fine = {a: misfit(a) for a in numpy.arange(best - MIRROR_STEP_DEG, best + MIRROR_STEP_DEG + 1e-9,
+                                                 MIRROR_FINE_DEG)}
+    best = min(fine, key=fine.get)
+    fit, median = fine[best], float(numpy.median(list(coarse.values())))
+    turn = -((best + 45.0) % 90.0 - 45.0)
+    return float(turn), bool(fit <= MIRROR_FIT and fit <= (1 - MIRROR_CLARITY) * median), fit
+
+
 def orient(bpy, obj, s):
     """The rotation that turns [obj] upright and to face -Y, and a line
     saying how it was found."""
@@ -640,8 +696,17 @@ def orient(bpy, obj, s):
         how.append(f"turned {yaw:.1f} deg (the wall that faced the camera most squarely to the front; "
                    f"the view's would be {s['yaw_deg']:g})")
     else:
-        yaw = s["yaw_deg"]
-        how.append(f"turned {yaw:.1f} deg (the view's; no clear walls)")
+        co = numpy.array(surface_points(obj, MIRROR_SAMPLES, rng)) @ numpy.array(rotation).T
+        co = co @ numpy.array(Matrix.Rotation(t, 3, "Z")).T
+        snap, clear, fit = mirror_turn(co)
+        if clear:
+            yaw = facing + snap
+            how.append(f"turned {yaw:.1f} deg (no clear walls; its mirror plane lined up with the front, "
+                       f"{fit * 100:.1f}% of its size off; the view's would be {s['yaw_deg']:g})")
+        else:
+            yaw = s["yaw_deg"]
+            how.append(f"turned {yaw:.1f} deg (the view's; no clear walls or mirror plane, "
+                       f"{fit * 100:.1f}% of its size off)")
     return Matrix.Rotation(math.radians(yaw), 3, "Z") @ rotation, "; ".join(how)
 
 
