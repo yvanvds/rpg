@@ -1,7 +1,8 @@
 extends GutTest
-## The command line of tools/render_cleanup_review.gd, and its
+## The command line of tools/render_cleanup_review.gd, its
 ## --normal-strength option (#101): one row per strength of the normal map,
-## 0 without it. The rendering itself needs a display and real models, so
+## 0 without it; and its --ortho option (#102): straight front, side and top
+## views instead of the front and three-quarter ones. The rendering itself needs a display and real models, so
 ## it is checked by eye (docs/ASSET_PIPELINE.md, "Checking the cleanup").
 
 const TOOL := preload("res://tools/render_cleanup_review.gd")
@@ -27,6 +28,7 @@ func test_defaults() -> void:
 	assert_eq(options.wears, [0.0] as Array[float])
 	assert_eq(options.strengths, [TOOL.DEFAULT_NORMAL_STRENGTH] as Array[float],
 			"without --normal-strength, one row at the shader's own strength")
+	assert_false(options.ortho, "the front and three-quarter views by default")
 
 
 func test_normal_strengths_repeat_in_order_and_are_clamped() -> void:
@@ -69,3 +71,27 @@ func test_a_strength_sets_the_normal_map() -> void:
 	assert_eq(material.get_shader_parameter(&"normal_texture"), normal_map)
 	assert_null(material.get_shader_parameter(&"normal_strength"),
 			"the default leaves the shader's own strength (0.5) in place")
+
+
+func test_ortho_renders_the_front_side_and_top_straight_on() -> void:
+	var options := _parse([_dir, "--ortho", "--only", "a"])
+	assert_eq(options.error, "")
+	assert_true(options.ortho)
+	assert_eq(options.only, ["a"] as Array[String])
+	assert_eq(TOOL.ORTHO_VIEWS.size(), 3, "the front, the side and the top")
+	for view: Vector3 in TOOL.ORTHO_VIEWS:
+		var axes := 0
+		for i in 3:
+			axes += 1 if absf(view[i]) > 0.0 else 0
+		assert_eq(axes, 1, "%s looks along an axis, so upright edges stay upright" % view)
+	assert_eq(TOOL.ORTHO_VIEWS[0], Vector3.BACK, "the front (+Z) first")
+
+
+func test_the_camera_up_is_never_its_own_direction() -> void:
+	assert_eq(TOOL.camera_up(Vector3(0.0, 0.18, 1.0)), Vector3.UP)
+	assert_eq(TOOL.camera_up(Vector3.RIGHT), Vector3.UP)
+	assert_eq(TOOL.camera_up(Vector3.UP), Vector3.FORWARD,
+			"from above, -Z is up in the image, so the model's front (+Z) is at the bottom")
+	# The camera's basis looking down (towards -Y) with that up.
+	var basis := Basis.looking_at(Vector3.DOWN, TOOL.camera_up(Vector3.UP))
+	assert_almost_eq(basis.y.dot(Vector3.FORWARD), 1.0, 0.001, "the image's up is -Z")

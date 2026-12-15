@@ -1,7 +1,7 @@
 """Writes a dense, textured stand-in for a raw image-to-3D model, to try
 tools/blender/cleanup_generated.py without a GPU run (docs/ASSET_PIPELINE.md).
 
-    tools/blender/run.sh tools/blender/sample_dense_glb.py --out FILE.glb [--shape bust|chest|crate|shrub] [--yaw DEG] [--pitch DEG] [--levels N]
+    tools/blender/run.sh tools/blender/sample_dense_glb.py --out FILE.glb [--shape bust|chest|crate|box|shrub] [--yaw DEG] [--pitch DEG] [--levels N]
 
 Its shapes, each about 1 unit across and centred in the unit cube, as
 Pixal3D writes them:
@@ -21,6 +21,12 @@ Pixal3D writes them:
   at 192), which stop a collapse as the planks of a real raw model's
   table, crate or barrel do. About 120,000 x 4^(levels - 4) triangles
   (default levels 4).
+- box: a plain box, 0.8 m wide, 0.6 m deep and high, with a band round
+  it near the top, that leans as a Pixal3D model of a boxy prop can
+  (#102), only more: it leans BOX_SIDE_DEG to its side (+X) and
+  BOX_FRONT_DEG to its front (-Y), its walls still parallel, and its top
+  tilts BOX_TILT_DEG, down towards -X. Its base is flat and level.
+  About 100,000 x 4^(levels - 4) triangles (default levels 4).
 - shrub: a trunk under a round crown with 600 small, separate leaves around
   it, which stay fragments when remeshed: what cleanup must report as
   needing a foliage approach.
@@ -29,7 +35,8 @@ Like a Pixal3D model, it faces the camera, at +Y: it is made facing -Y,
 turned by --yaw degrees about the up axis (default -215: the 35-degree
 three-quarter view of the prop and hair framings, which
 cleanup_generated.py undoes with 180 + 35) and tilted towards +Y by --pitch
-degrees (default 15 for the chest, as if seen from above; 0 otherwise). It
+degrees (default 15 for the chest and the box, as if seen from above; 0
+otherwise). It
 has a painted 1024 px texture. It is never committed: write it under
 asset_runs/ or a temporary directory.
 """
@@ -49,16 +56,20 @@ from mathutils import Matrix, Vector
 # close in a coarser one.
 CRATE_SLATS = 6
 CRATE_GAP = 0.008
+# How the box leans (degrees): see the docstring.
+BOX_SIDE_DEG = 2.0
+BOX_FRONT_DEG = 3.0
+BOX_TILT_DEG = 1.5
 
 
 def parse_args():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     parser = argparse.ArgumentParser(prog="sample_dense_glb.py")
     parser.add_argument("--out", required=True)
-    parser.add_argument("--shape", choices=["bust", "chest", "crate", "shrub"], default="bust")
+    parser.add_argument("--shape", choices=["bust", "chest", "crate", "box", "shrub"], default="bust")
     parser.add_argument("--yaw", type=float, default=-215.0)
-    parser.add_argument("--pitch", type=float, help="default 15 for the chest, 0 otherwise")
-    parser.add_argument("--levels", type=int, help="default 6 for the bust, 4 for the chest and the crate")
+    parser.add_argument("--pitch", type=float, help="default 15 for the chest and the box, 0 otherwise")
+    parser.add_argument("--levels", type=int, help="default 6 for the bust, 4 for the chest, the crate and the box")
     return parser.parse_args(argv)
 
 
@@ -252,6 +263,24 @@ def crate(levels):
     return join(wood + metal)
 
 
+def leaning_box(levels):
+    """The box, 0.8 x 0.6 x 0.6 m, with a band round it, leaning as the
+    docstring says."""
+    width, depth, height = 0.8, 0.6, 0.6
+    parts = [box("body", (0, 0, 0), (width, depth, height)),
+             box("band", (0, 0, 0.18), (width + 0.03, depth + 0.03, 0.05))]
+    for part in parts:
+        subdivide(part, levels + 2, simple=True)
+    obj = join(parts)
+    side, front, tilt = (math.tan(math.radians(a)) for a in (BOX_SIDE_DEG, BOX_FRONT_DEG, BOX_TILT_DEG))
+    for vertex in obj.data.vertices:
+        x, y, z = vertex.co
+        rise = z + height / 2
+        vertex.co = (x + rise * side, y - rise * front, -height / 2 + rise * (height + x * tilt) / height)
+    obj.data.materials.append(painted("wood"))
+    return obj
+
+
 def shrub():
     rng = random.Random(7)
     parts = [cylinder("trunk", (0, 0, -0.27), 0.05, 0.36, (0, 0, 0), 16),
@@ -275,9 +304,11 @@ def main():
         obj = chest(4 if args.levels is None else args.levels)
     elif args.shape == "crate":
         obj = crate(4 if args.levels is None else args.levels)
+    elif args.shape == "box":
+        obj = leaning_box(4 if args.levels is None else args.levels)
     else:
         obj = shrub()
-    pitch = args.pitch if args.pitch is not None else (15.0 if args.shape == "chest" else 0.0)
+    pitch = args.pitch if args.pitch is not None else (15.0 if args.shape in ("chest", "box") else 0.0)
     obj.data.transform(Matrix.Rotation(math.radians(-pitch), 4, "X") @ Matrix.Rotation(math.radians(args.yaw), 4, "Z"))
     triangles = sum(len(p.vertices) - 2 for p in obj.data.polygons)
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)

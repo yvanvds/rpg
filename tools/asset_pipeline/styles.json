@@ -13,7 +13,7 @@
 	},
 	"framing_presets": {
 		"prop_3q": {
-			"kinds": ["prop", "creature"],
+			"kinds": ["prop", "furniture", "container", "creature"],
 			"template": "Exactly one {subject}, shown whole and centred, seen in a three-quarter view from slightly above, with no ground, grass or base under it.",
 			"note": "\"with no ground, grass or base under it\" is untested (#90): in the 2026-12-14 tests, without it, mushrooms and a pine still had grass tufts at their base. Check it in the next GPU session.",
 			"lighting": "Even, flat, shadowless studio lighting on a plain light grey background, with nothing else in the image, no ground shadow, no text and no watermark. Shot with a long lens, so there is very little perspective distortion.",

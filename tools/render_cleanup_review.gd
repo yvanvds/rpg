@@ -13,7 +13,7 @@ extends SceneTree
 ## two views side by side; it writes nothing else. It needs a real
 ## renderer, not --headless. From the repo root:
 ##
-##     xvfb-run -a godot --path . -s tools/render_cleanup_review.gd -- DIR [--out DIR] [--only ID]... [--lod N]... [--wear W]... [--normal-strength S]...
+##     xvfb-run -a godot --path . -s tools/render_cleanup_review.gd -- DIR [--out DIR] [--only ID]... [--lod N]... [--wear W]... [--normal-strength S]... [--ortho]
 ##
 ## DIR holds the .glb files (e.g. assets/generated/hair_01); --out defaults
 ## to DIR/review; --only (repeatable) names the models to render. --wear
@@ -24,7 +24,11 @@ extends SceneTree
 ## and the texture (#93). --normal-strength (repeatable, 0 to 2; default
 ## the shader's own, 0.5) renders the model at each strength of its normal
 ## map, one row each, all under the same light; 0 renders it without its
-## normal map (#101: to judge what the baked normal map adds).
+## normal map (#101: to judge what the baked normal map adds). --ortho
+## renders, instead of those two views, three straight on: the front, the
+## right side (as the front view shows it) and the top (the front down),
+## to judge whether a boxy model's walls are upright and parallel (#102).
+## Every view is orthographic, so a vertical edge stays vertical.
 
 const SHADER := preload("res://scenes/world/painterly_prop.gdshader")
 ## The condition mask's file, beside the .glb (tools/blender/cleanup_generated.py).
@@ -37,6 +41,8 @@ const VIEW_SIZE := Vector2i(512, 512)
 ## little above; and its front right, from above, as the prop framing sees
 ## it (the model's front turned to your left).
 const VIEWS: Array[Vector3] = [Vector3(0.0, 0.18, 1.0), Vector3(0.57, 0.3, 0.82)]
+## The views of --ortho, straight on: the front, the right side and the top.
+const ORTHO_VIEWS: Array[Vector3] = [Vector3(0.0, 0.0, 1.0), Vector3(1.0, 0.0, 0.0), Vector3(0.0, 1.0, 0.0)]
 ## The sun: from the model's front left, above.
 const SUN_DIRECTION := Vector3(0.8, -0.6, -0.5)
 ## Room round the model, as a share of the view.
@@ -63,17 +69,18 @@ func _init() -> void:
 		if file.ends_with(".glb") and (only.is_empty() or file.get_basename() in only):
 			stems.append(file.get_basename())
 	stems.sort()
-	_render_all.call_deferred(dir, out, stems, options.lods, options.wears, options.strengths)
+	var views: Array[Vector3] = ORTHO_VIEWS if options.ortho else VIEWS
+	_render_all.call_deferred(dir, out, stems, options.lods, options.wears, options.strengths, views)
 
 
 ## The command line [param args] read into a dictionary: dir, out, only,
-## lods, wears and strengths (the normal map's strengths; -1 is the
-## shader's default), with the defaults filled in; and error, the reason
-## the arguments can't be used, or "" when they can.
+## lods, wears, strengths (the normal map's strengths; -1 is the
+## shader's default) and ortho, with the defaults filled in; and error, the
+## reason the arguments can't be used, or "" when they can.
 static func parse_args(args: PackedStringArray) -> Dictionary:
 	var options := {
 		dir = "", out = "", only = [] as Array[String], lods = [] as Array[int],
-		wears = [] as Array[float], strengths = [] as Array[float], error = "",
+		wears = [] as Array[float], strengths = [] as Array[float], ortho = false, error = "",
 	}
 	var i := 0
 	while i < args.size():
@@ -93,6 +100,8 @@ static func parse_args(args: PackedStringArray) -> Dictionary:
 		elif arg == "--normal-strength" and i + 1 < args.size() and args[i + 1].is_valid_float():
 			i += 1
 			options.strengths.append(clampf(args[i].to_float(), 0.0, MAX_NORMAL_STRENGTH))
+		elif arg == "--ortho":
+			options.ortho = true
 		elif options.dir == "" and not arg.begins_with("--"):
 			options.dir = arg
 		else:
@@ -114,10 +123,10 @@ static func parse_args(args: PackedStringArray) -> Dictionary:
 
 
 func _render_all(dir: String, out: String, stems: Array[String], lods: Array[int], wears: Array[float],
-		strengths: Array[float]) -> void:
+		strengths: Array[float], views: Array[Vector3]) -> void:
 	var failed := 0
 	for stem in stems:
-		var image := await _render(dir.path_join(stem + ".glb"), lods, wears, strengths)
+		var image := await _render(dir.path_join(stem + ".glb"), lods, wears, strengths, views)
 		if image == null:
 			failed += 1
 			continue
@@ -127,10 +136,12 @@ func _render_all(dir: String, out: String, stems: Array[String], lods: Array[int
 	quit(1 if failed else 0)
 
 
-## The model's LODs [param lods] from each of [constant VIEWS], side by
-## side, one row per LOD, wear in [param wears] and normal-map strength in
-## [param strengths]; null when the .glb can't be read or lacks one of them.
-func _render(path: String, lods: Array[int], wears: Array[float], strengths: Array[float]) -> Image:
+## The model's LODs [param lods] from each of [param views] (directions
+## from the model towards the camera), side by side, one row per LOD, wear
+## in [param wears] and normal-map strength in [param strengths]; null when
+## the .glb can't be read or lacks one of them.
+func _render(path: String, lods: Array[int], wears: Array[float], strengths: Array[float],
+		views: Array[Vector3]) -> Image:
 	var document := GLTFDocument.new()
 	var state := GLTFState.new()
 	if document.append_from_file(path, state) != OK:
@@ -187,7 +198,7 @@ func _render(path: String, lods: Array[int], wears: Array[float], strengths: Arr
 	viewport.add_child(camera)
 	camera.current = true
 
-	var sheet := Image.create(VIEW_SIZE.x * VIEWS.size(), VIEW_SIZE.y * lods.size() * wears.size() * strengths.size(),
+	var sheet := Image.create(VIEW_SIZE.x * views.size(), VIEW_SIZE.y * lods.size() * wears.size() * strengths.size(),
 		false, Image.FORMAT_RGBA8)
 	var row := 0
 	for lod in lods:
@@ -198,24 +209,32 @@ func _render(path: String, lods: Array[int], wears: Array[float], strengths: Arr
 			PropCondition.set_wear(shown, wear)
 			for strength in strengths:
 				_set_normal_strength(material, normal_map, strength)
-				await _render_row(viewport, camera, box, sheet, row)
+				await _render_row(viewport, camera, box, sheet, row, views)
 				row += 1
 	viewport.queue_free()
 	return sheet
 
 
-## Renders each of [constant VIEWS] into row [param row] of [param sheet].
-func _render_row(viewport: SubViewport, camera: Camera3D, box: AABB, sheet: Image, row: int) -> void:
-	for v in VIEWS.size():
-		var direction := VIEWS[v].normalized()
+## Renders each of [param views] into row [param row] of [param sheet].
+func _render_row(viewport: SubViewport, camera: Camera3D, box: AABB, sheet: Image, row: int,
+		views: Array[Vector3]) -> void:
+	for v in views.size():
+		var direction := views[v].normalized()
 		camera.position = box.get_center() + direction * box.size.length() * 5.0
-		camera.look_at(box.get_center())
+		camera.look_at(box.get_center(), camera_up(direction))
 		for frame in 3:
 			await process_frame
 		await RenderingServer.frame_post_draw
 		var view := viewport.get_texture().get_image()
 		view.convert(Image.FORMAT_RGBA8)
 		sheet.blit_rect(view, Rect2i(Vector2i.ZERO, VIEW_SIZE), Vector2i(VIEW_SIZE.x * v, VIEW_SIZE.y * row))
+
+
+## The camera's up for a view from [param direction]: +Y, but from straight
+## above (where +Y is the view's own direction) -Z, so the model's front
+## (+Z) is at the bottom of the image.
+static func camera_up(direction: Vector3) -> Vector3:
+	return Vector3.FORWARD if absf(direction.normalized().y) > 0.999 else Vector3.UP
 
 
 ## Gives [param material] the normal map [param normal_map] at

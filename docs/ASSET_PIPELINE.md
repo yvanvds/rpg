@@ -31,7 +31,7 @@ are in [Design: AI pipeline licences](DESIGN.md#ai-pipeline-licences).
 | --- | --- |
 | `asset_batches/<batch>.json` | A prompt batch. Committed. |
 | `tools/asset_pipeline/styles.json` | Style blocks (the painterly look, in our own words), framing presets (view, lighting, background, image size, and the view's turn and field of view) and the forbidden terms. |
-| `tools/asset_pipeline/kinds.json` | Per kind of asset: whether it makes a model or a texture. For a model, LOD0's triangle ceiling and error tolerance, the LOD ratios, the texture size, the default size in metres and where the origin goes; for a texture, its finish (tile or cut out) and its size. |
+| `tools/asset_pipeline/kinds.json` | Per kind of asset: whether it makes a model or a texture. For a model, LOD0's triangle ceiling and error tolerance, the LOD ratios, the texture size, the default size in metres, where the origin goes and whether it is squared up; for a texture, its finish (tile or cut out) and its size. |
 | `tools/asset_pipeline/batch.py` | The batch format and its validation, shared by every script. |
 | `tools/asset_pipeline/generate_images.py` | Text to image (Z-Image Turbo). |
 | `tools/asset_pipeline/contact_sheet.py` | The contact sheet for culling. |
@@ -44,7 +44,7 @@ are in [Design: AI pipeline licences](DESIGN.md#ai-pipeline-licences).
 | `tools/asset_pipeline/deadman.sh` | The dead-man switch: on the instance, destroys it at the session's deadline. |
 | `tools/asset_pipeline/fake_vast.py` | A stand-in for vast.ai's CLI, `ssh` and `scp`, for the tests. |
 | `tools/blender/cleanup_generated.py` | Raw model to game asset (Blender, one process per model). |
-| `tools/blender/sample_dense_glb.py` | Dense stand-in raw models (a hair bust, a messy chest, a leafy shrub), to try the cleanup without a GPU run. |
+| `tools/blender/sample_dense_glb.py` | Dense stand-in raw models (a hair bust, a messy chest, a slatted crate, a leaning box, a leafy shrub), to try the cleanup without a GPU run. |
 | `tools/render_cleanup_review.gd` | Renders the cleaned models in the painterly prop shader, to check them by eye. |
 | `$RPG_ASSET_DATA/<batch>/` | The raw outputs: `<id>_<n>.png`, `manifest.json`, `contact_sheet.html`, `mattes/<id>_<n>.png` (a cut-out's matte), `models_raw/<id>_<n>.glb` (Pixal3D's output, 40–50 MB each; stays on the instance) and `models/<id>_<n>.glb` (the same, Draco-compressed to about 8 MB; fetched home). **Never committed.** See [The data directory](#the-data-directory). |
 | `tests/fixtures/asset_batches/two_images.json` | The smallest real batch (one prop, two variants): the tests' fixture, and the quick check of a new instance. |
@@ -128,6 +128,11 @@ name.
   flat shadowless light, a plain light grey background, a long lens. The
   texture kinds have their own (see [Tree textures](#tree-textures)). A
   framing says which kinds it is for.
+- Give **furniture** (a table, a chair, a shelf, a bench) the kind
+  `furniture` and **containers** (a chest, a crate, a cabinet, a barrel)
+  the kind `container`, not `prop`: they are props whose walls the cleanup
+  squares up (see [Squaring up](#squaring-up)). Keep `prop` for the rest
+  (a lantern, an anvil, a rock, a mushroom).
 - Use the style block **`painterly_v5`** for models. `painterly_v1` is kept only for
   old batches.
 - Four variants per asset is a good start: culling keeps the best one or
@@ -757,7 +762,10 @@ Each worker:
    (Blender's front; glTF's and Godot's +Z), upright (see
    [Orientation](#orientation));
 2. **scales** it so its longest side is the asset's `size_m` (1 unit = 1 m)
-   and puts the origin at the base or centre of its bounding box (by kind);
+   and puts the origin at the base or centre of its bounding box (by kind).
+   A model of a boxy kind (`furniture`, `container`) with clear walls is
+   then **squared up**: its walls made upright and parallel, its top level
+   (see [Squaring up](#squaring-up));
 3. **remeshes** it into a clean, closed **shell** (a voxel remesh, 256
    voxels across its longest side). That closes the raw model's holes and
    drops its hidden insides. It then drops the floating **fragments**:
@@ -820,6 +828,7 @@ number:
 | hair | 12,000 (with the bust) | 0.5% | 1024 | 0.45 m |
 | beard | 8,000 (with the bust) | 0.5% | 1024 | 0.45 m |
 | prop | 4,000 | 0.5% | 1024 | 1.0 m |
+| furniture, container (squared up) | 4,000 | 0.5% | 1024 | 1.0 m |
 | weapon | 3,000 | 0.5% | 1024 | 1.0 m |
 | gear | 8,000 | 0.5% | 2048 | 0.6 m |
 | creature | 20,000 | 0.5% | 2048 | 1.5 m |
@@ -867,6 +876,87 @@ with `--only ID --yaw-offset DEG`. An asymmetric hairstyle (a side braid)
 on the bust may have no clear mirror plane either (#96).
 
 ![The test set's beard bust and anvil: the raw model seen from the camera that took the image; the cleaned LOD0 from the front turned by the view's yaw, as before #94, and turned by its mirror plane; and from the framing's three-quarter view](images/cleanup_mirror_front.jpg)
+
+### Squaring up
+
+Pixal3D builds a model from one perspective image, and a boxy model can
+come out with walls that lean a little. The owner's review of the test set
+(#102) wasn't sure the cleaned chest and crate were still rectangular, so
+they were measured first: on the raw model (turned as the cleanup turns
+it) and on the cleaned LOD0, orthographic front, side and top renders
+(`render_cleanup_review.gd --ortho`), and the angles of their walls. A
+wall is the dominant flat region facing each side, found as the cleanup
+now finds it (see below); the cleaned LOD0 is measured on the same region
+(the raw model's points on the wall, moved to the nearest point of LOD0).
+Each cell is a wall's lean from upright (+ when it moves towards +X or +Y
+as it rises; +X is the model's right as you face its front, −Y its front)
+and its turn from square in plan, and the top's tilt from level, in
+degrees:
+
+| Model | | +X | −X | +Y | −Y | Top |
+| --- | --- | --- | --- | --- | --- | --- |
+| `chest_ironbound_1` | raw | +0.9 / +0.1 | +1.5 / −0.2 | +1.1 / −0.7 | −2.2 / +1.6 | (domed) |
+| | cleaned | +0.5 / +0.3 | +1.7 / −0.2 | +0.2 / −0.6 | −1.5 / +1.6 | |
+| | squared up | −0.2 / +0.1 | +0.3 / −0.1 | −0.8 / +0.1 | +0.4 / +0.2 | |
+| `crate_wooden_1` | raw | −2.3 / +0.2 | −0.1 / −1.7 | −2.7 / +0.9 | +0.4 / −1.1 | (open) |
+| | cleaned | −2.2 / +0.3 | −0.2 / −1.5 | −2.6 / +0.8 | 0.0 / −1.4 | |
+| | squared up | −0.2 / +0.1 | −0.1 / +0.2 | 0.0 / 0.0 | −0.1 / 0.0 | |
+| `table_tavern_1` | raw | (legs) −3.1 | (legs) +0.5 | (legs) −2.2 | (legs) −0.2 | 1.1 |
+| | cleaned | −3.0 | +0.5 | −2.0 | −0.3 | 1.0 |
+| | squared up | −2.9 | +0.5 | −2.0 | −0.3 | 0.1 |
+| `barrel_oak_1` | raw | (staves) −0.3 | +0.1 | −0.4 | +0.1 | 0.5 |
+| | cleaned | −0.7 | +0.4 | −0.4 | +0.3 | 0.2 |
+
+So the lean comes from Pixal3D, not the cleanup: the cleaned LOD0 keeps
+the raw model's angles to within about 0.8°, as its 0.5% tolerance lets
+it. And it is more than the 2° that shows: the crate narrows towards the
+top, two of its walls leaning in 2.3° and 2.7° while the other two stand
+upright (as a reconstruction from a perspective view might), and its walls
+are turned up to 1.7° from square in plan; the chest's front leans out
+2.2°. The barrel and the table's legs are
+round or splayed on purpose; the table's top tilts 1.1°.
+
+So the cleanup **squares up** a model of the kinds `furniture` and
+`container` (`"square_up": true` in `kinds.json`; props in every other
+way), after it is turned and scaled and before it is remeshed, so its
+tolerance is measured against the squared shape:
+
+- only when it has **clear walls** (see [Orientation](#orientation)): a
+  barrel has none, and is left as it is;
+- its **walls** are the dominant flat region facing each of +X, −X, +Y and
+  −Y: of 200,000 points on its surface, those in the outer half of the
+  model on that side (not the inner face of a table's leg, nor the inside
+  of the opposite wall) facing within 30° of the axis, the most of them at
+  one depth (to 0.8% of its size), with a plane fitted to them. A wall
+  counts when it is **solid** (its points cover 70% of the rectangle they
+  span: the test set's walls covered 78% or more, the table's legs 38% to
+  59%, so their splay stays), spans half the model's height, and leans and
+  turns at most 5°;
+- its **top** is the dominant flat region facing up in its upper half
+  (not an open crate's floor), when it is solid too (not the crate's rim),
+  spans half its width and depth and tilts at most 5°;
+- **every vertex** is then moved, not just the walls': across, in
+  proportion to its height and its place along the other axis, so each
+  wall is upright and square with the axes, and a pair of walls parallel;
+  and up or down, in proportion to its height, so the top is level. A lock,
+  a band or a handle on a wall moves with it. This is done twice, as each
+  fix shifts the others a little; then the model is scaled back to its
+  `size_m`.
+
+The report says what it did, on the line after the turn:
+
+```
+  squared up: it leaned 2.5 deg at most (+x -2.3, -x -0.1, +y -2.5, -y +0.5), its walls turned 1.7 deg at most from square in plan; now 0.1 deg at most (+x -0.0, -x +0.1, +y -0.0, -y -0.1)
+```
+
+and `--report` gives it as `lean` (before and after, in degrees). Squared
+up, the chest's LOD0 is 800 triangles (0.49% off), the crate's 2,752
+(0.49%; LOD2 from the 192-voxel shell) and the table's 3,140 (0.49%; LOD1
+and LOD2 from the 192-voxel shell), against 840, 2,868 and 3,444 as props.
+Give a model that is boxy but shouldn't be squared (a deliberately
+lopsided cabinet) the kind `prop`.
+
+![The test set's chest and crate, from the front, the side and the top, orthographic, with plumb lines up from the base's corners: the raw model turned as the cleanup turns it, the cleaned LOD0 as a prop, and the cleaned LOD0 squared up as a container](images/cleanup_square_up.jpg)
 
 ### Textures
 
@@ -990,9 +1080,12 @@ tilted like a framing's: a hair bust (`--shape bust`), a messy iron-bound
 chest (`--shape chest`: holes, a fin, a hidden inner box, a floating cube,
 a metal lock and bands), a slatted crate (`--shape crate`: narrow gaps
 between its slats, so its shell has many tiny tunnels, as the test set's
-table, crate and barrel do) and a leafy shrub (`--shape shrub`: 600 loose
-leaves). The GUT test `tests/test_cleanup_generated.gd` cleans the chest,
-the crate and the shrub up when Blender is installed.
+table, crate and barrel do), a leaning box (`--shape box`: it leans 2° to
+its side and 3° to its front, its top tilted 1.5°) and a leafy shrub
+(`--shape shrub`: 600 loose leaves). The GUT test
+`tests/test_cleanup_generated.gd` cleans the chest, the crate, the box (as
+a container, which it squares up, and as a prop, which it leaves leaning)
+and the shrub up when Blender is installed.
 
 ```sh
 tools/blender/run.sh tools/blender/sample_dense_glb.py --shape chest --out /tmp/raw/models/sample_chest_1.glb
@@ -1037,8 +1130,11 @@ prop shader (or the LODs `--lod N` names, one row each: `--lod 0 --lod 1
 --lod 2` to check that the LODs keep the shape and the texture), with its albedo, normal map and condition mask, under the
 game's environment:
 from the front (it must face you, upright) and from the framing's
-three-quarter view. It needs a renderer, so run it under `xvfb-run` on a
-machine without a display:
+three-quarter view. `--ortho` renders three straight, orthographic views
+instead, the front, the right side and the top, to see whether a boxy
+model's walls are upright and square (see [Squaring up](#squaring-up)).
+It needs a renderer, so run it under `xvfb-run` on a machine without a
+display:
 
 ```sh
 xvfb-run -a godot --path . -s tools/render_cleanup_review.gd -- assets/generated/props_01 --out /tmp/props_01_review [--only chest_ironbound_1]

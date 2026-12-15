@@ -407,6 +407,37 @@ func test_a_style_block_that_names_concrete_things_is_warned_about() -> void:
 		assert_string_contains(text, "style block \"v4_like\" names \"%s\"" % term)
 
 
+## The boxy kinds (#102): furniture and containers are props whose walls
+## cleanup_generated.py squares up; no other kind is.
+func test_furniture_and_containers_are_squared_up_props() -> void:
+	var kinds: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(KINDS))["kinds"]
+	var styles: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(STYLES))
+	for name: String in kinds:
+		var squared: bool = kinds[name].get("square_up", false)
+		assert_eq(squared, name in ["furniture", "container"], "%s is squared up only if it is boxy" % name)
+	for name in ["furniture", "container"]:
+		for key in ["makes", "triangles", "lod_ratios", "tolerance", "texture_size", "size_m", "origin"]:
+			assert_eq(kinds[name][key], kinds["prop"][key], "a %s is a prop in its %s" % [name, key])
+		assert_true(styles["framing_presets"]["prop_3q"]["kinds"].has(name), "a %s is framed as a prop" % name)
+
+
+func test_square_up_must_be_true_or_false() -> void:
+	var kinds: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(KINDS))
+	kinds["kinds"]["prop"]["square_up"] = "yes"
+	var path := _scratch("kinds.json")
+	_write(path, JSON.stringify(kinds))
+	var code := "import sys; sys.path.insert(0, sys.argv[1]); import batch; batch.Config(sys.argv[2], sys.argv[3])"
+	var output := []
+	var exit := OS.execute("python3", PackedStringArray(["-I", "-c", code,
+		ProjectSettings.globalize_path(BATCH_PY).get_base_dir(), ProjectSettings.globalize_path(STYLES), path]),
+		output, true)
+	if exit == -1 or exit == 127:
+		pending("python3 is not available")
+		return
+	assert_ne(exit, 0, "a kinds.json with a square_up that isn't true or false is refused")
+	assert_string_contains("".join(output), "kind \"prop\": \"square_up\" must be true or false")
+
+
 ## asset_runs/ (the default RPG_ASSET_DATA) carries a committed .gdignore, so
 ## Godot never imports it, even when its files arrive by hand (#91).
 func test_asset_runs_gdignore_is_committed_and_the_rest_stays_ignored() -> void:

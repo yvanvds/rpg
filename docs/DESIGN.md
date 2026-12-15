@@ -1773,7 +1773,8 @@ cartoonish.
   5. Creatures are rigged (UniRig; **planned**, a later issue).
   6. Headless Blender cleans up (`tools/blender/cleanup_generated.py`, one
      process per model): turns the model upright and to face the front,
-     scales it and sets its origin, remeshes it into a clean shell,
+     scales it and sets its origin, squares up furniture and containers,
+     remeshes it into a clean shell,
      simplifies it to an error tolerance under a triangle ceiling per kind,
      makes LODs, and bakes an albedo, a normal map of its broad forms and a
      condition mask, into `assets/generated/<batch>/`. Trees and other
@@ -2208,6 +2209,19 @@ a fixed number:
   foliage approach and goes on. Trees and bushes are procedural instead,
   and the pipeline makes only their textures (see
   [Trees and foliage](#trees-and-foliage)).
+
+- **Furniture and containers are squared up** (#102). Pixal3D builds a
+  model from one perspective image, and a boxy one can come out with walls
+  that lean a degree or three (the test set's crate narrowed towards the
+  top, two of its walls 2.3° and 2.7° in), which reads as badly made in a
+  world of straight buildings. The cleanup itself keeps the lean, within
+  its tolerance. So the kinds `furniture` and `container` (props in every
+  other way; `square_up` in `kinds.json`) have their solid walls made
+  upright and parallel and their top level, by moving every vertex in
+  proportion to its height, before the model is remeshed. Splayed legs,
+  round and organic things are left alone: a barrel has no clear walls, a
+  table's legs aren't solid walls, and a rock or a creature is never of
+  those kinds.
 
 The steps, numbers and the test set's results are in
 [`ASSET_PIPELINE.md`](ASSET_PIPELINE.md#the-cleanup).
@@ -2767,7 +2781,8 @@ The first milestone is a vertical slice.
   `tests/test_asset_pipeline.gd`, and `vast_session.py`'s runs, against a
   fake vast.ai CLI, by `tests/test_vast_session.gd`. `tests/test_cleanup_generated.gd`
   covers the cleanup's runs with a fake Blender in CI and cleans up a
-  scripted messy chest and shrub where Blender is installed (#88);
+  scripted messy chest and shrub where Blender is installed (#88), and
+  squares up a scripted leaning box (#102);
   `tools/render_cleanup_review.gd` renders the results for review. The
   runbook is
   [`ASSET_PIPELINE.md`](ASSET_PIPELINE.md); the licences are in

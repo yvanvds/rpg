@@ -15,7 +15,8 @@ extends GutTest
 ##   its LODs' ratios, so they come from a coarser shell, on LOD0's
 ##   texture (#93); and of its bust, turned the other way than its framing
 ##   asks, which has no clear walls, so its mirror plane finds its front
-##   (#94).
+##   (#94); and of its leaning box, squared up as a container but left
+##   leaning as a prop (#102).
 
 const CLEANUP := "res://tools/blender/cleanup_generated.py"
 const SAMPLE := "res://tools/blender/sample_dense_glb.py"
@@ -445,3 +446,83 @@ func test_a_bust_turned_the_other_way_than_its_framing_asks_faces_the_front_by_i
 	for v in vertices:
 		if v.z > box.end.z - 0.005:
 			assert_lt(absf(v.x - box.get_center().x), 0.02, "only the nose is foremost: %s" % v)
+
+
+func test_a_leaning_box_is_squared_up_as_a_container_and_left_as_it_is_as_a_prop() -> void:
+	if not _has_blender():
+		pending("Blender is not installed (it is a build-time tool, not a gate)")
+		return
+	# One raw model, a box whose walls lean (sample_dense_glb.py --shape
+	# box): sample_box is a container, a boxy kind, sample_block a prop.
+	var raw := _scratch("raw")
+	var made := _blender(SAMPLE, ["--out", raw.path_join("sample_box_1.glb"), "--shape", "box"])
+	assert_eq(made[0], 0, made[1])
+	DirAccess.copy_absolute(raw.path_join("sample_box_1.glb"), raw.path_join("sample_block_1.glb"))
+	var out := _scratch("out")
+	var result := _blender(CLEANUP, ["--batch", ProjectSettings.globalize_path(BATCH), "--in", raw,
+		"--out", out, "--report", _scratch("report.json")])
+	assert_eq(result[0], 0, result[1])
+	var report := _report()
+	for stem in ["sample_box_1", "sample_block_1"]:
+		assert_eq(report.get(stem, {}).get("status"), "ok", result[1])
+	var box_lines: String = result[1].get_slice("sample_box_1: raw", 1)
+	assert_string_contains(box_lines.get_slice("\n  size", 0), "squared up: it leaned")
+	var lean: Array = report.get("sample_box_1", {}).get("lean", [0, 0])
+	assert_gt(lean[0], 2.0, "it leaned before: %s" % [lean])
+	assert_lt(lean[1], 0.5, "it no longer does: %s" % [lean])
+	var block_lines: String = result[1].get_slice("sample_block_1: raw", 1).get_slice("sample_box_1: raw", 0)
+	assert_false(block_lines.contains("squared up"), "a prop is not squared up")
+	assert_null(report.get("sample_block_1", {}).get("lean"))
+
+	var box := _sides(_glb_arrays(out.path_join("sample_box_1.glb"), "sample_box_1_LOD0"))
+	var block := _sides(_glb_arrays(out.path_join("sample_block_1.glb"), "sample_block_1_LOD0"))
+	assert_eq(box.size(), 5, "LOD0 of the box has four walls and a top: %s" % box)
+	assert_eq(block.size(), 5, "LOD0 of the block has four walls and a top: %s" % block)
+	if box.size() < 5 or block.size() < 5:
+		return
+	for side: String in ["+x", "-x", "+z", "-z"]:
+		assert_lt(_tilt(box[side]), 0.5, "the box's %s wall is upright" % side)
+	assert_lt(rad_to_deg(box["+x"].angle_to(-box["-x"])), 0.5, "its side walls are parallel")
+	assert_lt(rad_to_deg(box["+z"].angle_to(-box["-z"])), 0.5, "its front and back are parallel")
+	assert_lt(rad_to_deg(box["top"].angle_to(Vector3.UP)), 0.5, "its top is level")
+	# The block leans as the raw model does, 2 degrees to its side and 3 to
+	# its front, give or take what its tolerance lets LOD0 change.
+	for side: String in ["+x", "-x"]:
+		assert_gt(_tilt(block[side]), 1.0, "the block still leans to its side (%s)" % side)
+	for side: String in ["+z", "-z"]:
+		assert_gt(_tilt(block[side]), 2.0, "the block still leans to its front (%s)" % side)
+
+
+## The area-weighted mean normal of each side of the mesh [param arrays]
+## (Godot's frame: +Y up, the front +Z): its walls, "+x", "-x", "+z" and
+## "-z", and its "top"; of the triangles that face within 30 degrees of
+## the side's axis.
+func _sides(arrays: Dictionary) -> Dictionary:
+	if arrays.is_empty():
+		return {}
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var axes := {"+x": Vector3.RIGHT, "-x": Vector3.LEFT, "+z": Vector3.BACK, "-z": Vector3.FORWARD,
+		"top": Vector3.UP}
+	var sums := {}
+	for t in range(0, indices.size(), 3):
+		var a := vertices[indices[t]]
+		var b := vertices[indices[t + 1]]
+		var c := vertices[indices[t + 2]]
+		# Godot's front faces wind clockwise: this cross product points out.
+		var weighted := (c - a).cross(b - a)
+		if weighted.length() == 0.0:
+			continue
+		for side: String in axes:
+			if weighted.normalized().dot(axes[side]) > cos(deg_to_rad(30.0)):
+				sums[side] = sums.get(side, Vector3.ZERO) + weighted
+	var sides := {}
+	for side: String in sums:
+		sides[side] = (sums[side] as Vector3).normalized()
+	return sides
+
+
+## How far the wall with the normal [param normal] leans from upright, in
+## degrees.
+func _tilt(normal: Vector3) -> float:
+	return rad_to_deg(asin(absf(normal.y)))
