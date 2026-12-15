@@ -17,6 +17,11 @@ session on a rented GPU:
 Steps 2 to 4 run on the rented GPU; 1 and 5 do not need one. Rigging
 creatures (UniRig) is a later issue.
 
+Some kinds make a **texture**, not a model: the bark and leaf clusters of the
+procedural trees. Their images skip steps 4 and 5: `cut_out.py` removes a
+leaf cluster's background on the GPU, and `finish_textures.py`, on your own
+machine, makes the textures. See [Tree textures](#tree-textures).
+
 The models' licences, and why the pipeline never loads RMBG-2.0 or MoGe-2,
 are in [Design: AI pipeline licences](DESIGN.md#ai-pipeline-licences).
 
@@ -26,11 +31,13 @@ are in [Design: AI pipeline licences](DESIGN.md#ai-pipeline-licences).
 | --- | --- |
 | `asset_batches/<batch>.json` | A prompt batch. Committed. |
 | `tools/asset_pipeline/styles.json` | Style blocks (the painterly look, in our own words), framing presets (view, lighting, background, image size, and the view's turn and field of view) and the forbidden terms. |
-| `tools/asset_pipeline/kinds.json` | Per kind of asset: LOD0's triangle ceiling and error tolerance, the LOD ratios, the texture size, the default size in metres and where the origin goes. |
+| `tools/asset_pipeline/kinds.json` | Per kind of asset: whether it makes a model or a texture. For a model, LOD0's triangle ceiling and error tolerance, the LOD ratios, the texture size, the default size in metres and where the origin goes; for a texture, its finish (tile or cut out) and its size. |
 | `tools/asset_pipeline/batch.py` | The batch format and its validation, shared by every script. |
 | `tools/asset_pipeline/generate_images.py` | Text to image (Z-Image Turbo). |
 | `tools/asset_pipeline/contact_sheet.py` | The contact sheet for culling. |
-| `tools/asset_pipeline/images_to_3d.py` | Image to 3D (Pixal3D). |
+| `tools/asset_pipeline/images_to_3d.py` | Image to 3D (Pixal3D), for the model kinds. |
+| `tools/asset_pipeline/cut_out.py` | Background removal (BiRefNet) for the cut-out texture kinds (leaf clusters): writes each kept image's matte. |
+| `tools/asset_pipeline/finish_textures.py` | Kept image to game texture, on your machine: tiles the bark, cuts out the leaf clusters. See [Tree textures](#tree-textures). |
 | `tools/asset_pipeline/setup_instance.sh` | Prepares a fresh GPU instance; writes `/workspace/rpg_env.sh`, which every shell there sources. |
 | `tools/asset_pipeline/vast_session.py` | Rents, checks and destroys a vast.ai instance within an approved budget, on your machine: `up`, `status`, `down`. See [Unattended sessions](#unattended-sessions). |
 | `tools/asset_pipeline/instance_check.sh`, `memcheck.sh` | The machine checks `vast_session.py up` runs on a new instance: the GPU, VRAM, `nvcc`, free disk, and the memory integrity check. |
@@ -39,10 +46,10 @@ are in [Design: AI pipeline licences](DESIGN.md#ai-pipeline-licences).
 | `tools/blender/cleanup_generated.py` | Raw model to game asset (Blender, one process per model). |
 | `tools/blender/sample_dense_glb.py` | Dense stand-in raw models (a hair bust, a messy chest, a leafy shrub), to try the cleanup without a GPU run. |
 | `tools/render_cleanup_review.gd` | Renders the cleaned models in the painterly prop shader, to check them by eye. |
-| `$RPG_ASSET_DATA/<batch>/` | The raw outputs: `<id>_<n>.png`, `manifest.json`, `contact_sheet.html`, `models_raw/<id>_<n>.glb` (Pixal3D's output, 40–50 MB each; stays on the instance) and `models/<id>_<n>.glb` (the same, Draco-compressed to about 8 MB; fetched home). **Never committed.** See [The data directory](#the-data-directory). |
+| `$RPG_ASSET_DATA/<batch>/` | The raw outputs: `<id>_<n>.png`, `manifest.json`, `contact_sheet.html`, `mattes/<id>_<n>.png` (a cut-out's matte), `models_raw/<id>_<n>.glb` (Pixal3D's output, 40–50 MB each; stays on the instance) and `models/<id>_<n>.glb` (the same, Draco-compressed to about 8 MB; fetched home). **Never committed.** See [The data directory](#the-data-directory). |
 | `tests/fixtures/asset_batches/two_images.json` | The smallest real batch (one prop, two variants): the tests' fixture, and the quick check of a new instance. |
 | `tests/fixtures/asset_batches/framing_check.json` | One asset per single-object framing (gear, weapon, prop) in `painterly_v5`: the tests pin its full prompts. |
-| `assets/generated/<batch>/` | The cleaned assets: per kept model a `.glb` (its LODs, albedo and normal map) and its condition mask, `<id>_<n>_condition.png`. Committed, as drafts in `tools/asset_manifest.json` with their provenance, with one `CREDITS.md` row per batch. |
+| `assets/generated/<batch>/` | The cleaned assets: per kept model a `.glb` (its LODs, albedo and normal map) and its condition mask, `<id>_<n>_condition.png`; per kept texture image a `<id>_<n>.png`. Committed, as drafts in `tools/asset_manifest.json` with their provenance, with one `CREDITS.md` row per batch. |
 
 Every script takes `--dry-run`: it validates the batch and prints its plan,
 without a GPU and without writing anything. Run them on a new batch before
@@ -52,6 +59,8 @@ renting anything:
 python3 tools/asset_pipeline/generate_images.py asset_batches/hair_01.json --dry-run
 python3 tools/asset_pipeline/contact_sheet.py asset_batches/hair_01.json --dry-run
 python3 tools/asset_pipeline/images_to_3d.py asset_batches/hair_01.json --dry-run
+python3 tools/asset_pipeline/cut_out.py asset_batches/trees_01.json --dry-run
+python3 tools/asset_pipeline/finish_textures.py asset_batches/trees_01.json --dry-run
 python3 tools/blender/cleanup_generated.py --batch asset_batches/hair_01.json --dry-run
 tools/asset_pipeline/setup_instance.sh --dry-run
 python3 tools/asset_pipeline/vast_session.py --dry-run up --budget 5 --max-hours 4
@@ -64,6 +73,11 @@ concrete-terms warning. It also checks
 `setup_instance.sh`'s plan (the steps a rerun skips, the conda it picks, the
 extensions archive), runs `images_to_3d.py --fake` on `two_images` to see a
 failed image listed while the rest are made, and checks `RPG_ASSET_DATA`.
+On `trees_01`, it checks every dry run plans the bark and leaf clusters as
+textures, never models, and (when `python3` has Pillow and NumPy) runs
+`cut_out.py --method key` and `finish_textures.py` on stand-in images: the
+bark's opposite edges must meet, the leaf cluster's background must be gone
+and its stem at the bottom centre.
 `tests/test_vast_session.gd` runs `vast_session.py` against `fake_vast.py`
 (a machine that fails its checks, a switch that doesn't arm, an error and a
 SIGTERM mid-way, a budget too small), `deadman.sh` against a fake `curl`,
@@ -107,13 +121,14 @@ name.
   partial armour says what is *not* there ("a breastplate only, no arm or
   shoulder armour"), or it grows into a full suit.
 - With the single-object framings (`prop_3q`, `weapon_side`,
-  `gear_ghost_3q`), the prompt **starts without an article**: their
-  template begins "Exactly one {subject}", so write "three-legged oak
-  stool", not "a three-legged oak stool".
-- Framings are for image-to-3D: one whole object, centred, flat
-  shadowless light, a plain light grey background, a long lens. A framing
-  says which kinds it is for.
-- Use the style block **`painterly_v5`**. `painterly_v1` is kept only for
+  `gear_ghost_3q`, and `leaf_cluster_flat`), the prompt **starts without an
+  article**: their template begins "Exactly one {subject}", so write
+  "three-legged oak stool", not "a three-legged oak stool".
+- A model kind's framings are for image-to-3D: one whole object, centred,
+  flat shadowless light, a plain light grey background, a long lens. The
+  texture kinds have their own (see [Tree textures](#tree-textures)). A
+  framing says which kinds it is for.
+- Use the style block **`painterly_v5`** for models. `painterly_v1` is kept only for
   old batches.
 - Four variants per asset is a good start: culling keeps the best one or
   two.
@@ -595,6 +610,113 @@ downloads is public and ungated, so no Hugging Face token is needed.
     batch (made for this project, CC0), is the issue that uses the batch
     (#43 for `hair_01`).
 
+## Tree textures
+
+Trees and bushes are procedural ([Design: Trees and foliage](DESIGN.md#trees-and-foliage),
+#92): Cosmo Tree Gen builds the trunk, branches and leaf cards from a species
+file in `data/trees/`. The pipeline makes only their **textures**, which
+image models do well (#99). Two kinds make a texture, not a model
+(`"makes": "texture"` in `kinds.json`), and their images never go through
+`images_to_3d.py` or the cleanup:
+
+| Kind | Framing | Finish | Size |
+| --- | --- | --- | --- |
+| `bark` | `bark_flat`: a flat, seamless texture seen straight on, filling the image, the grain running up and down | **tile**: seamless both ways | 1024 × 1024 |
+| `leaf_cluster` | `leaf_cluster_flat`: exactly one sprig on a single short stem, laid flat, the stem pointing down, on a plain light grey background | **cut out**: background removed, trimmed, the stem at the bottom centre | 512 on the longer side |
+
+They take the style block **`painterly_texture_v1`**, the look of
+`painterly_v5` without its talk of a 3D game asset and an object, which a
+flat texture is not. **The texture framings and style block are untested**:
+`asset_batches/trees_01.json` (the oak's bark and leaves) makes each
+texture in both `painterly_texture_v1` and `painterly_v5`, so the first
+session can keep whichever reads better, and should record here which
+that was. A batch entry of a texture kind can't take `size_m` or
+`triangles`.
+
+`finish_textures.py` finishes each kept image, on your own machine
+(Pillow and NumPy):
+
+- **Tile** (bark): scaled to 1024, then blended with itself turned half a
+  tile round, first across, then up, over a band of a quarter of its side
+  at each edge (`tile_blend`). Each edge then meets its opposite, and the
+  middle half stays as painted. Where the band crosses an uneven grain,
+  the blend can show as a faint double ridge: check the tiled bark on the
+  trunk (below), and prefer images whose grain runs straight.
+- **Cut out** (leaf clusters): the background removed with the image's
+  **matte**, `mattes/<id>_<n>.png`, which `cut_out.py` makes on the GPU
+  instance with BiRefNet (MIT; the weights `setup_instance.sh` downloads).
+  Then trimmed to the leaves (alpha 0.5 and up, as the foliage shader cuts
+  them) with 4 px of space at the top and sides (`margin_px`), widened so
+  the **stem** (the middle of the bottom rows) sits at the centre of the
+  bottom edge, where the card is pinned to its branch, and scaled so its
+  longer side is 512 (both sides a multiple of 4). The card's shape follows
+  the texture's aspect (`tools/generate_trees.gd`). A leaf cluster that
+  touches the image's top or sides gets a warning: it may be cut off. With
+  a plain, even background, `--matte key` (here) or `cut_out.py --method
+  key` keys its colour out instead, without a GPU; use it to try the step
+  on stand-in images.
+
+Each texture is written to `assets/generated/<batch>/<id>_<n>.png` with an
+`.import` file that gives it mipmaps (a leaf cluster's keep their alpha-test
+coverage, so the crown doesn't thin out with distance), and listed as a
+draft in `tools/asset_manifest.json` with its [provenance](#provenance)
+(and, for a cut-out, the matte's method). `--only ID_N`, `--all` and
+`--force` work as in every asset tool; `--dest DIR` writes elsewhere and
+touches no manifest.
+
+### Making the oak's textures
+
+With the owner, on a rented GPU ([What to rent](#what-to-rent); a texture
+batch needs no Pixal3D, but the setup is the same). Steps 1 to 8 of
+[Running a batch](#running-a-batch-from-scratch), with `trees_01`. Then:
+
+1. **Cut the leaves out**, on the instance (after the cull is sent back):
+
+   ```sh
+   source /workspace/rpg_env.sh
+   cd /workspace/rpg
+   python tools/asset_pipeline/cut_out.py asset_batches/trees_01.json
+   ```
+
+2. **Fetch the mattes**, on your machine, then destroy the instance:
+
+   ```sh
+   rsync -avz -e "ssh -p PORT" root@HOST:/workspace/runs/trees_01/mattes/ "$RPG_ASSET_DATA/trees_01/mattes/"
+   rsync -avz -e "ssh -p PORT" root@HOST:/workspace/runs/trees_01/manifest.json "$RPG_ASSET_DATA/trees_01/"
+   ```
+
+3. **Finish the textures**, on your machine:
+
+   ```sh
+   python3 tools/asset_pipeline/finish_textures.py asset_batches/trees_01.json
+   godot --headless --import
+   ```
+
+4. **Point the oak at them.** Make `assets/trees/oak_bark.tres` and
+   `assets/trees/oak_leaves.tres`, copies of `bark.tres` and `leaves.tres`
+   (the berry bush keeps those) whose `albedo_texture` is the kept bark and
+   leaf cluster (`res://assets/generated/trees_01/oak_bark_<n>.png`, and
+   likewise the leaves), and list them under `hand_made` in
+   `tools/asset_manifest.json`. In `data/trees/oak.json`, set
+   `bark_material` and `leaf_material` to them, and `texel_density` (bark
+   pixels per metre: the generator repeats the bark every width ÷
+   `texel_density` metres) so one tile covers about as much bark as the
+   image shows: about 1024 for a metre of bark.
+5. **Rebuild and review the oak**:
+
+   ```sh
+   godot --headless -s tools/generate_trees.gd -- --only oak
+   godot --headless --import
+   xvfb-run -a godot --path . -s tools/render_tree_review.gd -- --only oak --lods --out /tmp/oak_review
+   ```
+
+   Open `/tmp/oak_review/oak_review.png`. Look for: a seam or a double
+   ridge where the bark tiles round and up the trunk; the bark's scale
+   against the base body; leaf cards with a grey fringe, a cut-off leaf or
+   a stem that floats off its branch; the crown's light bands. Commit the
+   kept textures, the materials and the oak with a `CREDITS.md` row for the
+   batch (made for this project, CC0).
+
 ## The cleanup
 
 `cleanup_generated.py` runs **one Blender process (a worker) per raw
@@ -758,9 +880,9 @@ area or more, the cleanup reports the model as "needs a foliage approach",
 writes nothing for it, and goes on with the next. So does a model whose
 shell can't be simplified to its ceiling even at 64 voxels. Such a model
 doesn't fail the run: the summary lists it apart from the failures.
-Trees and bushes are procedural instead, and the pipeline is to make only
-their bark and leaf textures (#99); see
-[`DESIGN.md`](DESIGN.md#trees-and-foliage) (#92). Gear made as a hollow
+Trees and bushes are procedural instead, and the pipeline makes only
+their bark and leaf textures (see [Tree textures](#tree-textures) and
+[`DESIGN.md`](DESIGN.md#trees-and-foliage); #92, #99). Gear made as a hollow
 "ghost" garment with thin cloth (goggles, a vest) is caught the same way.
 
 ### Provenance

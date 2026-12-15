@@ -40,6 +40,15 @@ def settings_for(batch, image):
             "width": preset["width"], "height": preset["height"]}
 
 
+def makes(batch, asset):
+    """What the asset's images become, in words."""
+    kind = batch.config.kinds[asset["kind"]]
+    if kind["makes"] == "model":
+        return "a model, with images_to_3d.py"
+    finish = {"tile": "tiled", "cut_out": "cut out"}[kind["finish"]]
+    return f"a texture, {finish}, with finish_textures.py; not a model"
+
+
 def plan(batch, run_dir, force):
     """(image, settings, reason) for every image a run makes, and the
     number it skips."""
@@ -74,7 +83,8 @@ def main():
         for image, settings, reason in todo:
             if image["asset"]["id"] != last:
                 last = image["asset"]["id"]
-                print(f"\n{last} ({image['asset']['kind']}, {settings['width']}x{settings['height']}):")
+                print(f"\n{last} ({image['asset']['kind']}, {settings['width']}x{settings['height']}; "
+                      f"{makes(batch, image['asset'])}):")
                 print(f"  prompt: {image['prompt']}")
             print(f"  {image['stem']}.png  seed {image['seed']}  ({reason})")
         print(f"\n{PROG}: dry run; nothing written")

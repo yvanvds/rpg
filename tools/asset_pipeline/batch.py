@@ -15,21 +15,26 @@ A batch is asset_batches/<batch>.json:
                 "framing": "hair_on_mannequin_3q",  # a framing preset there
                 "variants": 4,           # images to make, 1 to 16
                 "seed": 1000,            # variant n (from 1) uses seed + n - 1
-                "size_m": 0.45,          # optional: the longest side, metres
-                "triangles": 2000,       # optional: LOD0's triangle ceiling
+                "size_m": 0.45,          # optional, models only: the longest side, metres
+                "triangles": 2000,       # optional, models only: LOD0's triangle ceiling
                 "note": "…"              # optional: for people, not the model
             }
         ]
     }
 
-Variant n of asset ID is the image <out>/<batch>/ID_n.png and the model
+Variant n of asset ID is the image <out>/<batch>/ID_n.png. A kind that
+makes a model (kinds.json) turns it into the model
 <out>/<batch>/models/ID_n.glb (Draco-compressed; Pixal3D's raw output is
-<out>/<batch>/models_raw/ID_n.glb). The raw outputs live under <out>: by
-default $RPG_ASSET_DATA, or asset_runs/ in the repo (which git and Godot
-ignore) when that is not set. The kept images can't be made again, so keep
-them out of the checkout, where `git clean -fdx` would delete them: set
-RPG_ASSET_DATA (to ~/rpg-asset-data, say). Only the cleaned assets that
-tools/blender/cleanup_generated.py writes are committed.
+<out>/<batch>/models_raw/ID_n.glb); a kind that makes a texture (bark, a
+leaf cluster) never becomes a model: a cut-out's background matte is
+<out>/<batch>/mattes/ID_n.png, and finish_textures.py makes the texture.
+The raw outputs live under <out>: by default $RPG_ASSET_DATA, or
+asset_runs/ in the repo (which git and Godot ignore) when that is not set.
+The kept images can't be made again, so keep them out of the checkout,
+where `git clean -fdx` would delete them: set RPG_ASSET_DATA (to
+~/rpg-asset-data, say). Only the cleaned assets that
+tools/blender/cleanup_generated.py and finish_textures.py write are
+committed.
 
 Standard library only, so --dry-run runs anywhere, without a GPU, and
 inside Blender's Python.
@@ -53,6 +58,13 @@ DEFAULT_OUT = os.path.abspath(os.path.expanduser(os.environ.get(DATA_ENV) or REP
 MANIFEST = "manifest.json"
 MODELS = "models"
 RAW_MODELS = "models_raw"
+MATTES = "mattes"
+# What a kind makes (kinds.json), and what finish_textures.py does to a
+# texture kind's image.
+MAKES = ("model", "texture")
+FINISHES = ("tile", "cut_out")
+# The batch entry keys that only a model kind takes.
+MODEL_ONLY_KEYS = ("size_m", "triangles")
 
 ID_PATTERN = re.compile(r"^[a-z][a-z0-9_]*$")
 MAX_ID = 48
@@ -120,6 +132,26 @@ class Config:
                     errors.append(f"framing preset \"{name}\" names an unknown kind \"{kind}\"")
         if errors:
             raise BatchError(styles_path, errors)
+        kind_errors = []
+        for name, kind in self.kinds.items():
+            makes = kind.get("makes")
+            if makes not in MAKES:
+                kind_errors.append(f"kind \"{name}\": \"makes\" is {json.dumps(makes)}; it must be one of "
+                                   f"{', '.join(MAKES)}")
+            elif makes == "texture":
+                if kind.get("finish") not in FINISHES:
+                    kind_errors.append(f"kind \"{name}\": \"finish\" is {json.dumps(kind.get('finish'))}; it must "
+                                       f"be one of {', '.join(FINISHES)}")
+                size = kind.get("texture_size")
+                if not _is_int(size) or not 16 <= size <= 8192:
+                    kind_errors.append(f"kind \"{name}\": \"texture_size\" must be a whole number of pixels "
+                                       "from 16 to 8192")
+        if kind_errors:
+            raise BatchError(kinds_path, kind_errors)
+
+    def makes(self, kind):
+        """What the kind named [kind] makes: "model" or "texture"."""
+        return self.kinds[kind]["makes"]
 
     def forbidden_in(self, text):
         """The forbidden terms (names of games, studios and artists, and
@@ -158,12 +190,15 @@ class Batch:
         self.assets = data["assets"]
         self.config = config
 
-    def images(self):
+    def images(self, makes=None):
         """Every image the batch makes, in order: dicts with the asset, the
         variant number (from 1), the seed, the file stem (ID_n) and the
-        prompt."""
+        prompt. With [makes] ("model" or "texture"), only the images of the
+        kinds that make that."""
         out = []
         for asset in self.assets:
+            if makes is not None and self.config.makes(asset["kind"]) != makes:
+                continue
             prompt = self.config.prompt(asset)
             for n in range(1, asset["variants"] + 1):
                 out.append({"asset": asset, "variant": n, "seed": asset["seed"] + n - 1,
@@ -276,6 +311,11 @@ def validate_asset(asset, config):
                             (_is_int(variants) and seed + max(variants, 1) - 1 > MAX_SEED)):
         errors.append(f"\"seed\" {json.dumps(seed)} must be a whole number from 0 to {MAX_SEED} "
                       "(less the variants)")
+    if kind in config.kinds and config.makes(kind) != "model":
+        for key in MODEL_ONLY_KEYS:
+            if key in asset:
+                errors.append(f"\"{key}\" is only for a kind that makes a model; {kind} makes a "
+                              f"{config.makes(kind)}")
     if "size_m" in asset:
         size = asset["size_m"]
         if isinstance(size, bool) or not isinstance(size, (int, float)) or not 0 < size <= 50:
@@ -355,10 +395,10 @@ def fingerprint(image, settings):
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
 
 
-def kept_images(batch, run_dir):
+def kept_images(batch, run_dir, makes=None):
     """The batch's images that are in [run_dir] (the ones the owner kept),
-    in batch order."""
-    return [image for image in batch.images()
+    in batch order; with [makes], only those of the kinds that make that."""
+    return [image for image in batch.images(makes)
             if os.path.exists(os.path.join(run_dir, image["stem"] + ".png"))]
 
 

@@ -371,4 +371,6 @@ Next, on this instance (docs/ASSET_PIPELINE.md):
     python tools/asset_pipeline/generate_images.py asset_batches/<batch>.json
     # fetch \$RPG_ASSET_DATA/<batch>/ home, cull, send the cull back, then:
     python tools/asset_pipeline/images_to_3d.py asset_batches/<batch>.json
+    # and, for a batch with leaf clusters (texture kinds):
+    python tools/asset_pipeline/cut_out.py asset_batches/<batch>.json
 EOF

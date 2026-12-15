@@ -2028,9 +2028,15 @@ leaves) along the last branches.
   approved like any other (see [Asset lifecycle](#asset-lifecycle)).
   Variations of a species are more files (or seeds), a parametric family.
 - **The AI pipeline makes only the textures** for trees: a tiling bark and
-  RGBA leaf-cluster images (the stem at the bottom edge), which image
-  models do well (#99). Until then the sample species use stand-ins
-  painted in code by
+  RGBA leaf-cluster images (the stem at the bottom centre), which image
+  models do well (#99). Two asset kinds make a texture instead of a model:
+  `bark` (made seamless by blending the image with itself turned half a
+  tile round) and `leaf_cluster` (its background removed with BiRefNet,
+  then trimmed with the stem on the bottom edge). They go into
+  `assets/generated/<batch>/` like the pipeline's models; see
+  [`ASSET_PIPELINE.md`](ASSET_PIPELINE.md#tree-textures). Until a species'
+  materials point at pipeline-made textures, it uses stand-ins painted in
+  code by
   [`tools/generate_tree_textures.gd`](../tools/generate_tree_textures.gd)
   (`assets/trees/textures/`).
 - **The look**: the bark is in the [prop shader](#art-direction)

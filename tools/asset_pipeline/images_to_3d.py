@@ -4,14 +4,16 @@ Pixal3D.
 
     python3 tools/asset_pipeline/images_to_3d.py asset_batches/hair_01.json [--out DIR] [--dry-run] [--force]
 
-Turns every image still in <out>/<batch>/ (the ones the owner kept after
-culling) into <out>/<batch>/models_raw/<id>_<n>.glb, a raw, dense, textured
+Turns every image of a model kind (kinds.json) still in <out>/<batch>/
+(the ones the owner kept after culling) into <out>/<batch>/models_raw/<id>_<n>.glb, a raw, dense, textured
 model (40-50 MB), then compresses that with gltf-transform's Draco into
 <out>/<batch>/models/<id>_<n>.glb (about 8 MB), for
 tools/blender/cleanup_generated.py. Fetch only models/ home. It skips an
 image whose compressed model is already there, and compresses a raw model
 already there without making it again, unless --force. The pipeline is
-loaded once for the whole batch.
+loaded once for the whole batch. The images of a texture kind (bark, a leaf
+cluster) are not models: it leaves them to cut_out.py and
+finish_textures.py.
 
 One image failing (running out of GPU memory, say) does not stop the batch:
 the failure is printed, the rest are made, and the run ends by listing the
@@ -259,9 +261,13 @@ def main():
 
     batch = batches.load_or_exit(PROG, args.batch)
     run_dir = batch.run_dir(args.out)
-    kept = batches.kept_images(batch, run_dir)
+    kept = batches.kept_images(batch, run_dir, "model")
+    textures = batches.kept_images(batch, run_dir, "texture")
     todo = [image for image in kept if args.force or not os.path.exists(model_path(run_dir, image))]
     print(f"{PROG}: {batches.summary(batch)}")
+    if batch.images("texture"):
+        print(f"{PROG}: {len(batch.images('texture'))} images are of texture kinds, not models "
+              f"({len(textures)} kept): cut_out.py and finish_textures.py make those")
     print(f"{PROG}: {len(kept)} images kept in {run_dir}/; {len(todo)} to turn into models, "
           f"{len(kept) - len(todo)} already done")
     if args.fake:
@@ -273,7 +279,7 @@ def main():
         print(f"{PROG}: raw models in {batches.RAW_MODELS}/, compressed into {batches.MODELS}/ with "
               f"{args.gltf_transform} draco {' '.join(DRACO_ARGS)}")
     if args.dry_run:
-        if not kept:
+        if not kept and batch.images("model"):
             print(f"{PROG}: no images in {run_dir}/ yet: run generate_images.py and cull first")
         for image in todo:
             framing = batch.config.framings[image["asset"]["framing"]]

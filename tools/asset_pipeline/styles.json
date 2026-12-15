@@ -1,11 +1,14 @@
 {
-	"_comment": "Style blocks and framing presets for the AI asset pipeline (docs/ASSET_PIPELINE.md). A batch entry names one of each; generate_images.py builds its prompt as the framing's template with the entry's prompt as {subject}, then the style block. Style blocks describe the look in our own words and never name a game, studio or artist: batch.py rejects any prompt that contains a forbidden term. A style block also never names a concrete thing (a material, a plant, a part), not even as an example or an exception: the model puts whatever it names into every asset (a style naming wrought iron and brass gave a boulder iron bands and a tree brass fittings; one naming trees, plants and rocks as natural things put plants in goggle lenses). Materials, condition and accents go in each asset's own prompt; batch.py warns when a style block names one of concrete_terms. Condition is not a style either: wear is per instance, in the material (#89), so there are no weathered style blocks. painterly_v5 is the default, the best of five versions tested on 2026-12-14 (#90); painterly_v1 read as a mobile-game cartoon and is kept only for old batches. view_yaw_deg is how far the framing turns the subject from facing the camera, and view_pitch_deg how far the camera looks down on it, which cleanup_generated.py undoes (the pitch only for a model with no flat base to stand it on); fov_deg is the camera field of view images_to_3d.py tells Pixal3D, so it never has to estimate one.",
+	"_comment": "Style blocks and framing presets for the AI asset pipeline (docs/ASSET_PIPELINE.md). A batch entry names one of each; generate_images.py builds its prompt as the framing's template with the entry's prompt as {subject}, then the style block. Style blocks describe the look in our own words and never name a game, studio or artist: batch.py rejects any prompt that contains a forbidden term. A style block also never names a concrete thing (a material, a plant, a part), not even as an example or an exception: the model puts whatever it names into every asset (a style naming wrought iron and brass gave a boulder iron bands and a tree brass fittings; one naming trees, plants and rocks as natural things put plants in goggle lenses). Materials, condition and accents go in each asset's own prompt; batch.py warns when a style block names one of concrete_terms. Condition is not a style either: wear is per instance, in the material (#89), so there are no weathered style blocks. painterly_v5 is the default, the best of five versions tested on 2026-12-14 (#90); painterly_v1 read as a mobile-game cartoon and is kept only for old batches. view_yaw_deg is how far the framing turns the subject from facing the camera, and view_pitch_deg how far the camera looks down on it, which cleanup_generated.py undoes (the pitch only for a model with no flat base to stand it on); fov_deg is the camera field of view images_to_3d.py tells Pixal3D, so it never has to estimate one. The texture kinds (bark, leaf_cluster; #99) have their own framings, which make no view for image-to-3D and so have no view_yaw_deg, view_pitch_deg or fov_deg, and their own style block, painterly_texture_v1: v5 talks of a 3D game asset and an object, which a flat texture is not. Both are untested: the first GPU session that makes tree textures compares painterly_texture_v1 with painterly_v5 (asset_batches/trees_01.json has both).",
 	"style_blocks": {
 		"painterly_v1": {
 			"text": "Stylised hand-painted look for a 3D game asset: simplified chunky forms with a clear, readable silhouette and slightly exaggerated proportions, surfaces painted with broad visible brush strokes, soft colour gradients and painted-in highlights and shading, a warm, slightly saturated palette, matte finish, no photographic texture, no fine noise or pores."
 		},
 		"painterly_v5": {
 			"text": "A 3D game asset for a high-fantasy world with a light touch of early industrial invention, painted by hand in a stylised realist look: believable, only lightly stylised proportions with a clear, readable silhouette; the object is made only of the materials its description names, and natural things stay entirely natural; crafted objects show rich, hand-crafted detail in whatever they are made of and honest signs of use, but are never rusty, filthy or decayed; surfaces painted with soft, visible brush strokes, painted-in highlights and shading and gentle colour variation; a rich, warm, natural palette with strong but not garish colour; matte finish, no photographic texture, no fine noise."
+		},
+		"painterly_texture_v1": {
+			"text": "A texture for a 3D game set in a high-fantasy world, painted by hand in a stylised realist look: believable, only lightly stylised shapes, made only of what its description names; natural things stay entirely natural; painted with soft, visible brush strokes, painted-in highlights and shading and gentle colour variation; a rich, warm, natural palette with strong but not garish colour; matte finish, no photographic texture, no fine noise."
 		}
 	},
 	"framing_presets": {
@@ -61,6 +64,22 @@
 			"view_yaw_deg": 35,
 			"view_pitch_deg": 0,
 			"fov_deg": 20
+		},
+		"bark_flat": {
+			"kinds": ["bark"],
+			"template": "A flat, seamless, tileable texture of {subject}, seen straight on and filling the whole image from edge to edge, its grain and ridges running straight up and down, from the bottom edge to the top edge.",
+			"note": "Untested (#99). finish_textures.py makes the image tile, by blending it with itself turned half a tile round; the straighter and more even the grain, the less that blend shows.",
+			"lighting": "Even, flat, shadowless light from straight in front, the same brightness from edge to edge, with no vignette, no border, no frame, no text and no watermark.",
+			"width": 1024,
+			"height": 1024
+		},
+		"leaf_cluster_flat": {
+			"kinds": ["leaf_cluster"],
+			"template": "Exactly one {subject}, growing from a single short stem, laid flat and seen straight on from the front, the stem pointing straight down at the bottom, centred, the whole sprig fully in the frame with empty space all round it.",
+			"note": "Untested (#99). cut_out.py removes the background, so it must be plain and the sprig whole; finish_textures.py trims the sprig and puts its stem at the bottom centre.",
+			"lighting": "Even, flat, shadowless studio lighting on a plain light grey background, with nothing else in the image, no ground shadow, no text and no watermark.",
+			"width": 1024,
+			"height": 1024
 		}
 	},
 	"concrete_terms": [

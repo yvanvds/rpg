@@ -1,0 +1,10 @@
+{
+	"batch": "trees_01",
+	"description": "The first tree textures (#99): the oak's bark and its leaf clusters, for the procedural oak of data/trees/oak.json (docs/DESIGN.md, \"Trees and foliage\"), in place of the stand-ins painted in code. Textures, not models: generate_images.py, cull, cut_out.py for the leaves, then finish_textures.py at home. The texture framings and style block are untested, so each texture is made both in painterly_texture_v1 and in painterly_v5, to keep whichever reads better. See docs/ASSET_PIPELINE.md, \"Tree textures\".",
+	"assets": [
+		{"id": "oak_bark", "kind": "bark", "prompt": "the rough, deeply furrowed grey-brown bark of an old oak, thick ridges split by dark cracks", "style": "painterly_texture_v1", "framing": "bark_flat", "variants": 4, "seed": 3000},
+		{"id": "oak_bark_v5", "kind": "bark", "prompt": "the rough, deeply furrowed grey-brown bark of an old oak, thick ridges split by dark cracks", "style": "painterly_v5", "framing": "bark_flat", "variants": 4, "seed": 3000},
+		{"id": "oak_leaves", "kind": "leaf_cluster", "prompt": "sprig of five to seven broad, lobed oak leaves in a loose, rounded clump, in rich greens leaning slightly to teal", "style": "painterly_texture_v1", "framing": "leaf_cluster_flat", "variants": 4, "seed": 3100},
+		{"id": "oak_leaves_v5", "kind": "leaf_cluster", "prompt": "sprig of five to seven broad, lobed oak leaves in a loose, rounded clump, in rich greens leaning slightly to teal", "style": "painterly_v5", "framing": "leaf_cluster_flat", "variants": 4, "seed": 3100}
+	]
+}
