@@ -50,9 +50,11 @@ const WAYPOINT_DISTANCE := 0.5
 const ARRIVE_DISTANCE := 0.3
 
 @export_group("Movement")
-## Speed walking to a place, in m/s.
+## The base body's speed walking to a place, in m/s. Another body walks at
+## this times [method body_speed_scale] (#103), as the player does (#51).
 @export var walk_speed := 2.0
-## Speed wandering about a place, in m/s.
+## The base body's speed wandering about a place, in m/s. Another body
+## wanders at this times [method body_speed_scale].
 @export var wander_speed := 1.0
 ## How fast the NPC reaches its target speed, in m/s².
 @export var acceleration := 8.0
@@ -116,6 +118,7 @@ var _held_period := ""
 var _state_before_talk := State.WAITING
 var _pause_left := 0.0
 var _speed := 0.0
+var _body_speed_scale := 1.0
 var _safe_velocity := Vector3.ZERO
 var _stuck_timer := 0.0
 var _stuck_from := Vector3.ZERO
@@ -151,10 +154,32 @@ func _ready() -> void:
 		# Bodies differ in height, from a dwarf's to a tall elf's.
 		nameplate.position.y = NpcBody.top(model) + nameplate_above_head
 	_animation_player = CharacterAnimations.find_player(model)
+	_body_speed_scale = CharacterAppearance.speed_scale(model)
 	nameplate.setup(display_name(), str(sheet.get("role", "")))
-	agent.max_speed = walk_speed
+	agent.max_speed = body_walk_speed()
 	agent.velocity_computed.connect(func(v: Vector3) -> void: _safe_velocity = v)
 	_play(&"idle")
+
+
+## How fast this NPC's body moves next to the base body (#103): the square
+## root of its leg length relative to the base body's
+## (CharacterAppearance.speed_scale), the player's rule (#51). Short legs
+## walk slower, and still step a little faster. 1.0 for a KayKit stand-in,
+## or before the NPC enters the tree.
+func body_speed_scale() -> float:
+	return _body_speed_scale
+
+
+## This NPC's speed walking to a place, in m/s: [member walk_speed] times
+## [method body_speed_scale].
+func body_walk_speed() -> float:
+	return walk_speed * _body_speed_scale
+
+
+## This NPC's speed wandering about a place, in m/s: [member wander_speed]
+## times [method body_speed_scale].
+func body_wander_speed() -> float:
+	return wander_speed * _body_speed_scale
 
 
 ## The NPC's name, for prompts and labels.
@@ -368,7 +393,7 @@ func _walk_to_place(place_id: String) -> void:
 	if place_id == "" or village.get_place(place_id) == null:
 		state = State.WAITING
 		return
-	_set_target(_spot_near(place_id), walk_speed)
+	_set_target(_spot_near(place_id), body_walk_speed())
 	state = State.WALKING
 
 
@@ -395,7 +420,7 @@ func _stand_at_place() -> void:
 
 
 func _wander() -> void:
-	_set_target(_spot_near(current_place), wander_speed)
+	_set_target(_spot_near(current_place), body_wander_speed())
 	state = State.WANDERING
 
 
@@ -505,7 +530,7 @@ func animation_speed_scale(animation: StringName, speed: float) -> float:
 		natural = CharacterAnimations.ground_speed_on(_animation_player,
 				CharacterAnimations.clip_for(_animation_player, animation))
 	if natural <= 0.0:
-		return clampf(speed / walk_speed, 0.6, 1.3)
+		return clampf(speed / body_walk_speed(), 0.6, 1.3)
 	return clampf(speed / natural, 0.25, 4.0)
 
 

@@ -292,9 +292,11 @@ Claude CLI provider, with a spinner that keeps turning while a request runs.
     it (whether it should is an [open question](#open-questions)).
   - The NPC bodies are outside the map's areas, so they are not baked into
     the navigation mesh.
-- **Schedules**: an NPC walks (2 m/s) along a navigation path to the place
-  its schedule names for the time of day, then stands about there: it waits
-  4–10 s, then wanders (1 m/s) to another spot within 2 m of the marker.
+- **Schedules**: an NPC walks (2 m/s on the base body, scaled by its legs:
+  see [Movement speed per body](#player-character)) along a navigation path
+  to the place its schedule names for the time of day, then stands about
+  there: it waits 4–10 s, then wanders (1 m/s, scaled the same) to another
+  spot within 2 m of the marker.
   Nothing moves until the navigation mesh is baked. NPCs avoid each other
   with their `NavigationAgent3D`'s avoidance, and the player through a
   `NavigationObstacle3D` on the player; an NPC that makes no headway for a
@@ -1212,7 +1214,7 @@ an NPC of another race (Fizzwick, a gnome) is still a KayKit character (see
 - **Movement speed per body** (#51, decided): shorter legs walk and sprint
   slower. A body moves at the base body's speeds times the square root of
   its leg length (hip to ankle) next to the base body's
-  (`Player.body_speed_scale`, from `CharacterAppearance.leg_length_scale`):
+  (`CharacterAppearance.speed_scale`, from its `leg_length_scale`):
   the Froude rule, under which bodies of one build but another size move
   with gaits that look alike. Short legs still step a little faster than the
   base body, but far less than at one shared speed, where the dwarf preset
@@ -1222,8 +1224,13 @@ an NPC of another race (Fizzwick, a gnome) is still a KayKit character (see
   `tools/render_walk_look_test.gd`, renders the base body, the dwarf preset
   and those shortest legs walking and then sprinting through the village,
   seen from the side and from the game's camera, as frame sequences, with
-  each one's speed and steps per second; tune the rule with it. NPCs keep
-  their own walking speed for now.
+  each one's speed and steps per second; tune the rule with it. The
+  player's walk and sprint follow it (`Player.body_speed_scale`), and so,
+  since #103, do a base-body NPC's walk and wander: the `Npc` speeds (walk
+  2 m/s, wander 1 m/s) are the base body's, and it moves at them times the
+  same scale (`Npc.body_speed_scale`, which sets the navigation agent's
+  `max_speed` too), so a dwarf villager walks like a dwarf player. A
+  KayKit stand-in keeps those speeds.
 - **NPCs use the same system** (#41, built): the same body, sliders, races
   and gear. An NPC sheet's `body` gives the look and the worn gear, the
   spawner builds the NPC from it, baked like the player (see

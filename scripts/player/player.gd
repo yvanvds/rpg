@@ -253,13 +253,11 @@ func load_state(data: Dictionary) -> void:
 
 ## How fast this body moves next to the base body (#51): the square root
 ## of its leg length relative to the base body's
-## (CharacterAppearance.leg_length_scale). Bodies of one build but another
-## size then move with gaits that look alike (the Froude rule), so shorter
-## legs walk and sprint slower, and still step a little faster. 1.0 with
-## no model.
+## (CharacterAppearance.speed_scale), so shorter legs walk and sprint
+## slower, and still step a little faster. 1.0 with no model.
 func body_speed_scale() -> float:
 	var model := get_model() if _visual != null and _visual.get_child_count() > 0 else null
-	return sqrt(CharacterAppearance.leg_length_scale(model))
+	return CharacterAppearance.speed_scale(model)
 
 
 ## This body's walking speed, in m/s: [member walk_speed] times

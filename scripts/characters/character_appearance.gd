@@ -611,12 +611,24 @@ static func leg_scales(model: Node) -> Vector2:
 
 
 ## How long [param model]'s legs, hip to ankle, are next to the base body's,
-## averaged over both legs, as [method apply] left its joints. The player
-## moves at a speed that follows it (#51: Player.body_speed_scale). 1.0 for
-## a model no appearance was applied to, or one with no skeleton.
+## averaged over both legs, as [method apply] left its joints. A body
+## moves at a speed that follows it ([method speed_scale]). 1.0 for a model
+## no appearance was applied to, or one with no skeleton.
 static func leg_length_scale(model: Node) -> float:
 	var skeleton := _skeleton(model) if model != null else null
 	return skeleton.get_meta(META_LEG_LENGTH_SCALE, 1.0) if skeleton != null else 1.0
+
+
+## How fast [param model] moves next to the base body (#51, #103): the
+## square root of its leg length relative to the base body's
+## ([method leg_length_scale]). Bodies of one build but another size then
+## move with gaits that look alike (the Froude rule), so shorter legs walk
+## and sprint slower, and still step a little faster. The player
+## (Player.body_speed_scale) and the NPCs (Npc.body_speed_scale) move at
+## their base speeds times this. 1.0 for a model no appearance was applied
+## to, or null.
+static func speed_scale(model: Node) -> float:
+	return sqrt(leg_length_scale(model))
 
 
 ## Both legs' thigh (x) and shin (y) lengths summed, from the joints' fitted
