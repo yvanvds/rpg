@@ -33,9 +33,11 @@ extends CharacterBody3D
 signal interactable_changed(interactable: Interactable)
 
 @export_group("Movement")
-## Walking speed, in m/s: a brisk walk for the base body's walk clip.
+## The base body's walking speed, in m/s: a brisk walk for its walk clip.
+## Another body walks at this times [method body_speed_scale] (#51).
 @export var walk_speed := 1.6
-## Speed while sprint is held, in m/s.
+## The base body's speed while sprint is held, in m/s. Another body
+## sprints at this times [method body_speed_scale].
 @export var sprint_speed := 6.5
 ## How fast the player reaches the target speed on the ground, in m/s².
 @export var acceleration := 25.0
@@ -157,7 +159,8 @@ func _physics_process(delta: float) -> void:
 	if controls_enabled:
 		input = Input.get_vector(&"move_left", &"move_right", &"move_forward", &"move_back")
 	var direction := PlayerMovement.camera_relative_direction(input, camera_yaw)
-	var speed := sprint_speed if controls_enabled and Input.is_action_pressed(&"sprint") else walk_speed
+	var speed := body_sprint_speed() if controls_enabled and Input.is_action_pressed(&"sprint") \
+			else body_walk_speed()
 	var on_floor := is_on_floor()
 
 	var horizontal := Vector2(velocity.x, velocity.z).move_toward(
@@ -246,6 +249,27 @@ func load_state(data: Dictionary) -> void:
 	var saved_name: Variant = data.get("name")
 	if saved_name is String:
 		character_name = saved_name
+
+
+## How fast this body moves next to the base body (#51): the square root
+## of its leg length relative to the base body's
+## (CharacterAppearance.speed_scale), so shorter legs walk and sprint
+## slower, and still step a little faster. 1.0 with no model.
+func body_speed_scale() -> float:
+	var model := get_model() if _visual != null and _visual.get_child_count() > 0 else null
+	return CharacterAppearance.speed_scale(model)
+
+
+## This body's walking speed, in m/s: [member walk_speed] times
+## [method body_speed_scale].
+func body_walk_speed() -> float:
+	return walk_speed * body_speed_scale()
+
+
+## This body's sprinting speed, in m/s: [member sprint_speed] times
+## [method body_speed_scale].
+func body_sprint_speed() -> float:
+	return sprint_speed * body_speed_scale()
 
 
 ## The model: a base body instance, the first child of the visual.
@@ -431,7 +455,8 @@ func _step_up(delta: float) -> void:
 
 func _update_animation() -> void:
 	var speed := Vector2(velocity.x, velocity.z).length()
-	var animation := PlayerMovement.animation_for_speed(speed, walk_speed, sprint_speed)
+	var body_scale := body_speed_scale()
+	var animation := PlayerMovement.animation_for_speed(speed, walk_speed * body_scale, sprint_speed * body_scale)
 	_play(animation)
 	if _animation_player == null:
 		return
@@ -452,9 +477,9 @@ func animation_speed_scale(animation: StringName, speed: float) -> float:
 				CharacterAnimations.clip_for(_animation_player, animation))
 	if natural <= 0.0:
 		# A clip with no measured speed: assume it was made for this speed.
-		natural = walk_speed if animation == &"walk" else sprint_speed
+		natural = body_walk_speed() if animation == &"walk" else body_sprint_speed()
 	# The shortest legs the sliders make take about a third of the base
-	# body's walking stride, so walking pace plays them at about 3x.
+	# body's walking stride, so their walking pace plays them at about 2x.
 	return clampf(speed / natural, 0.25, 4.0)
 
 

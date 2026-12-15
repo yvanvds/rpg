@@ -292,9 +292,11 @@ Claude CLI provider, with a spinner that keeps turning while a request runs.
     it (whether it should is an [open question](#open-questions)).
   - The NPC bodies are outside the map's areas, so they are not baked into
     the navigation mesh.
-- **Schedules**: an NPC walks (2 m/s) along a navigation path to the place
-  its schedule names for the time of day, then stands about there: it waits
-  4–10 s, then wanders (1 m/s) to another spot within 2 m of the marker.
+- **Schedules**: an NPC walks (2 m/s on the base body, scaled by its legs:
+  see [Movement speed per body](#player-character)) along a navigation path
+  to the place its schedule names for the time of day, then stands about
+  there: it waits 4–10 s, then wanders (1 m/s, scaled the same) to another
+  spot within 2 m of the marker.
   Nothing moves until the navigation mesh is baked. NPCs avoid each other
   with their `NavigationAgent3D`'s avoidance, and the player through a
   `NavigationObstacle3D` on the player; an NPC that makes no headway for a
@@ -1195,7 +1197,7 @@ an NPC of another race (Fizzwick, a gnome) is still a KayKit character (see
   scale. A soft gear piece put on a live body gets the same. A baked part's
   bounds fit its shaped vertices, so `bake` sets its margin back to 0.
 - **Animation** for the new rig: the Quaternius Universal Animation Library,
-  retargeted at import (see [Art direction](#art-direction)). The player
+  retargeted at import (see [Art direction](#art-direction)). The base body
   walks at 1.6 m/s, a brisk walk for the walk clip, and runs (sprints) at
   6.5 m/s on the jog clip; each plays at the speed at which its feet keep
   pace with the ground (`CharacterAnimations.GROUND_SPEEDS`), so they do not
@@ -1208,14 +1210,27 @@ an NPC of another race (Fizzwick, a gnome) is still a KayKit character (see
   swing give it; the weights are fitted to the planted-foot speeds of 15
   bodies, each within 9%. The hips' height alone does not do: it predicts
   the walk but misses the jog by over 40%, where the thigh's swing works
-  against the shin's while the foot is down. The shortest legs the sliders
-  make (leg length and height both at −1) walk at about 3× the clip's
-  rate; the dwarf preset at about 2.5×. Whether that cadence looks right is
-  the owner's call (#51; see [Open questions](#open-questions)):
-  `tools/render_walk_look_test.gd` renders the look test, the base body,
-  the dwarf preset and those shortest legs walking and then sprinting
-  through the village, seen from the side and from the game's camera, as
-  frame sequences, with each one's steps per second.
+  against the shin's while the foot is down.
+- **Movement speed per body** (#51, decided): shorter legs walk and sprint
+  slower. A body moves at the base body's speeds times the square root of
+  its leg length (hip to ankle) next to the base body's
+  (`CharacterAppearance.speed_scale`, from its `leg_length_scale`):
+  the Froude rule, under which bodies of one build but another size move
+  with gaits that look alike. Short legs still step a little faster than the
+  base body, but far less than at one shared speed, where the dwarf preset
+  walked at 2.5× the walk clip's rate and the shortest legs the sliders make
+  (leg length and height both at −1) at 3×, which the owner judged too fast
+  in the look test. Long legs move a little faster. The look test,
+  `tools/render_walk_look_test.gd`, renders the base body, the dwarf preset
+  and those shortest legs walking and then sprinting through the village,
+  seen from the side and from the game's camera, as frame sequences, with
+  each one's speed and steps per second; tune the rule with it. The
+  player's walk and sprint follow it (`Player.body_speed_scale`), and so,
+  since #103, do a base-body NPC's walk and wander: the `Npc` speeds (walk
+  2 m/s, wander 1 m/s) are the base body's, and it moves at them times the
+  same scale (`Npc.body_speed_scale`, which sets the navigation agent's
+  `max_speed` too), so a dwarf villager walks like a dwarf player. A
+  KayKit stand-in keeps those speeds.
 - **NPCs use the same system** (#41, built): the same body, sliders, races
   and gear. An NPC sheet's `body` gives the look and the worn gear, the
   spawner builds the NPC from it, baked like the player (see
@@ -2586,14 +2601,6 @@ settled, move the decision into the relevant section above.
   stowed or sheathed (on the back or belt, or not shown) and drawn when
   needed? There is no stowed state yet: for now a worn weapon is always shown
   in the hand (see [NPCs in the village](#npcs-in-the-village)).
-- **Movement speed per body** (#51): every body walks at 1.6 m/s and
-  sprints at 6.5 m/s, so short legs step much faster to keep their feet on
-  the ground. In the look test (`tools/render_walk_look_test.gd`) the base
-  body walks at about 2.4 steps a second, the dwarf preset at 3.7 and the
-  shortest legs at 4.4; sprinting, about 2.5, 3.1 and 3.1. A short-legged
-  body steps faster walking than sprinting. Keep one speed for every body,
-  or give shorter legs a slower walk (per race or per leg length), or cap
-  the playback rate and accept a little foot slide?
 - **Guards**: armed NPCs whose job is to carry weapons, and what that means
   for their schedules and behaviour.
 - **Villagers under attack**: how villagers react if the player attacks

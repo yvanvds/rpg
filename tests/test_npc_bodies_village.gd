@@ -17,6 +17,10 @@ extends GutTest
 ## - A base-body NPC's walk plays at the speed that keeps its feet on the
 ##   ground for its legs (CharacterAnimations.ground_speed_on): Brannoc's
 ##   short legs step faster than Elowen's long ones.
+## - A base-body NPC moves at its sheet's speeds times the square root of
+##   its leg length next to the base body's (#103), the player's rule
+##   (#51): Brannoc walks slower than Marta, Elowen faster, and Fizzwick
+##   at his own speed; walking through the village, Brannoc keeps to his.
 ## - Talking to each opens the conversation with the NPC's own portrait,
 ##   rendered from its new body (tools/render_npc_portraits.gd).
 ##
@@ -194,6 +198,27 @@ func test_a_base_body_npc_walks_at_the_pace_of_its_legs() -> void:
 			"the dwarf's short legs step faster")
 	assert_eq(fizzwick.animation_speed_scale(&"walk", speed), 1.0, "a KayKit walk keeps its own pace")
 	assert_eq(brannoc.animation_speed_scale(&"idle", 0.0), 1.0)
+	assert_gt(brannoc.animation_speed_scale(&"walk", brannoc.body_walk_speed()),
+			elowen.animation_speed_scale(&"walk", elowen.body_walk_speed()),
+			"at their own speeds, the dwarf still steps a little faster")
+
+
+func test_a_base_body_npc_moves_at_the_speed_of_its_legs() -> void:
+	var scales := {}
+	for id: String in BASE_BODY_NPCS:
+		var npc := _spawner.get_npc(id)
+		var model: Node3D = npc.get_node("Visual/Model")
+		var length := CharacterAppearance.leg_length_scale(model)
+		assert_almost_eq(npc.body_speed_scale(), sqrt(length), 0.0001,
+				"%s moves at the square root of its leg length (%.3f)" % [id, length])
+		assert_almost_eq(npc.body_walk_speed(), npc.walk_speed * npc.body_speed_scale(), 0.0001, id)
+		assert_almost_eq(npc.body_wander_speed(), npc.wander_speed * npc.body_speed_scale(), 0.0001, id)
+		scales[id] = npc.body_speed_scale()
+	gut.p("speed scales: %s" % scales)
+	assert_lt(scales.brannoc, 0.95, "Brannoc, a dwarf, walks slower than the base body")
+	assert_lt(scales.brannoc, scales.marta, "Brannoc walks slower than Marta")
+	assert_gt(scales.elowen, scales.marta, "Elowen, a tall elf, walks faster than Marta")
+	assert_eq(_spawner.get_npc("fizzwick").body_speed_scale(), 1.0, "a KayKit NPC keeps its sheet's speed")
 
 
 func test_a_conversation_with_each_shows_its_own_portrait() -> void:
@@ -273,9 +298,12 @@ func test_brannoc_walks_with_his_hammer_pointing_down() -> void:
 	brannoc.velocity = Vector3.ZERO
 	assert_eq(brannoc.set_goal({"type": "walk_to", "place": "forest_edge"}), "", "he sets off for the forest edge")
 	assert_true(await wait_until(func() -> bool:
-		return brannoc.state == Npc.State.WALKING and Vector2(brannoc.velocity.x, brannoc.velocity.z).length() > 1.5,
+		return brannoc.state == Npc.State.WALKING \
+				and Vector2(brannoc.velocity.x, brannoc.velocity.z).length() > brannoc.body_walk_speed() * 0.75,
 		TIMEOUT, "Brannoc is walking"))
 	assert_eq(brannoc.current_animation, &"walk")
+	assert_almost_eq(brannoc.agent.max_speed, brannoc.body_walk_speed(), 0.0001, "his agent keeps to his speed")
+	var fastest := 0.0
 	var lowest := INF
 	for i in WALK_SAMPLES:
 		await wait_physics_frames(3)
@@ -292,7 +320,10 @@ func test_brannoc_walks_with_his_hammer_pointing_down() -> void:
 		# edge too, not only the end of its axis (#74).
 		assert_gt(GearClipping.last_weapon_low, 0.02, "%s: the hammer is above the ground" % label)
 		lowest = minf(lowest, GearClipping.last_weapon_low)
+		fastest = maxf(fastest, Vector2(brannoc.velocity.x, brannoc.velocity.z).length())
 	assert_gt(lowest, WeaponHold.GROUND_CLEARANCE - 0.01, "the hammer's lowest point keeps off the ground")
+	assert_lt(fastest, brannoc.body_walk_speed() + 0.05, "he walks no faster than his legs' speed (#103)")
+	assert_lt(fastest, brannoc.walk_speed - 0.1, "slower than the base body would")
 
 	# From his right, a little ahead, as he walks.
 	if _camera == null:

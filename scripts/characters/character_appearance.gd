@@ -66,6 +66,8 @@ const META_ORIGINAL := &"character_appearance_original"
 const META_BAKED := &"character_appearance_baked"
 ## Meta on the skeleton: [method leg_scales], set by [method apply].
 const META_LEG_SCALES := &"character_appearance_leg_scales"
+## Meta on the skeleton: [method leg_length_scale], set by [method apply].
+const META_LEG_LENGTH_SCALE := &"character_appearance_leg_length_scale"
 ## Meta on the skeleton: the blend-shape weights [method apply] set, so gear
 ## put on later (CharacterGear) takes the same.
 const META_WEIGHTS := &"character_appearance_weights"
@@ -518,8 +520,9 @@ static func _lods(mesh: ArrayMesh, surface: int) -> Dictionary:
 ## skeleton's space. The rests' rotations stay, so the animations still fit;
 ## the bind poses are redone so the shaped mesh sits on the moved joints;
 ## the motion scale follows the hips' height, so the feet stay on the
-## ground; and the legs' scales ([method leg_scales]) are kept for the
-## clips' ground speeds.
+## ground; and the legs' scales ([method leg_scales] and
+## [method leg_length_scale]) are kept for the clips' ground speeds and the
+## body's movement speed.
 static func _fit_skeleton(skeleton: Skeleton3D, meshes: Array[MeshInstance3D], weights: Dictionary) -> void:
 	if not skeleton.has_meta(META_ORIGINAL):
 		var rests: Array[Transform3D] = []
@@ -585,7 +588,13 @@ static func _fit_skeleton(skeleton: Skeleton3D, meshes: Array[MeshInstance3D], w
 		var rest := fitted[bone] if parent < 0 else fitted[parent].affine_inverse() * fitted[bone]
 		skeleton.set_bone_rest(bone, rest)
 		skeleton.set_bone_pose_position(bone, rest.origin)
-	skeleton.set_meta(META_LEG_SCALES, _leg_scales(skeleton, global_rests, origins))
+	var lengths := _leg_lengths(skeleton, global_rests, origins)
+	var now: Vector2 = lengths[0]
+	var before: Vector2 = lengths[1]
+	var valid := before.x > 0.0 and before.y > 0.0
+	skeleton.set_meta(META_LEG_SCALES, now / before if valid else Vector2.ONE)
+	skeleton.set_meta(META_LEG_LENGTH_SCALE,
+			(now.x + now.y) / (before.x + before.y) if valid else 1.0)
 	var hips := skeleton.find_bone(HIPS)
 	if hips >= 0 and global_rests[hips].origin.y > 0.0:
 		skeleton.motion_scale = original.motion_scale * origins[hips].y / global_rests[hips].origin.y
@@ -601,8 +610,30 @@ static func leg_scales(model: Node) -> Vector2:
 	return skeleton.get_meta(META_LEG_SCALES, Vector2.ONE) if skeleton != null else Vector2.ONE
 
 
-## [method leg_scales] from the joints' original and fitted positions.
-static func _leg_scales(skeleton: Skeleton3D, original: Array[Transform3D], fitted: Array[Vector3]) -> Vector2:
+## How long [param model]'s legs, hip to ankle, are next to the base body's,
+## averaged over both legs, as [method apply] left its joints. A body
+## moves at a speed that follows it ([method speed_scale]). 1.0 for a model
+## no appearance was applied to, or one with no skeleton.
+static func leg_length_scale(model: Node) -> float:
+	var skeleton := _skeleton(model) if model != null else null
+	return skeleton.get_meta(META_LEG_LENGTH_SCALE, 1.0) if skeleton != null else 1.0
+
+
+## How fast [param model] moves next to the base body (#51, #103): the
+## square root of its leg length relative to the base body's
+## ([method leg_length_scale]). Bodies of one build but another size then
+## move with gaits that look alike (the Froude rule), so shorter legs walk
+## and sprint slower, and still step a little faster. The player
+## (Player.body_speed_scale) and the NPCs (Npc.body_speed_scale) move at
+## their base speeds times this. 1.0 for a model no appearance was applied
+## to, or null.
+static func speed_scale(model: Node) -> float:
+	return sqrt(leg_length_scale(model))
+
+
+## Both legs' thigh (x) and shin (y) lengths summed, from the joints' fitted
+## positions and from their original ones: [now, before].
+static func _leg_lengths(skeleton: Skeleton3D, original: Array[Transform3D], fitted: Array[Vector3]) -> Array[Vector2]:
 	var now := Vector2.ZERO
 	var before := Vector2.ZERO
 	for chain in LEG_CHAINS:
@@ -615,9 +646,7 @@ static func _leg_scales(skeleton: Skeleton3D, original: Array[Transform3D], fitt
 				fitted[joints[1]].distance_to(fitted[joints[2]]))
 		before += Vector2(original[joints[0]].origin.distance_to(original[joints[1]].origin),
 				original[joints[1]].origin.distance_to(original[joints[2]].origin))
-	if before.x <= 0.0 or before.y <= 0.0:
-		return Vector2.ONE
-	return now / before
+	return [now, before]
 
 
 ## Each bone's joint offset (mesh space) for these shape weights.
