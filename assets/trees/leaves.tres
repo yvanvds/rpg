@@ -1,0 +1,11 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" uid="uid://cb4jrlr47cbsl" path="res://scenes/world/painterly_foliage.gdshader" id="1_shader"]
+[ext_resource type="Texture2D" uid="uid://dmvho4i748vfg" path="res://assets/trees/textures/leaves.png" id="2_leaves"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_shader")
+shader_parameter/albedo_texture = ExtResource("2_leaves")
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/rim_strength = 0.2

@@ -757,9 +757,10 @@ solid low-poly mesh can't stand for them. When the fragments are 4% of the
 area or more, the cleanup reports the model as "needs a foliage approach",
 writes nothing for it, and goes on with the next. So does a model whose
 shell can't be simplified to its ceiling even at 64 voxels. Such a model
-doesn't fail the run: the summary lists it apart from the failures. How
-trees are to be made is an open question in
-[`DESIGN.md`](DESIGN.md#open-questions) (#92). Gear made as a hollow
+doesn't fail the run: the summary lists it apart from the failures.
+Trees and bushes are procedural instead, and the pipeline is to make only
+their bark and leaf textures (#99); see
+[`DESIGN.md`](DESIGN.md#trees-and-foliage) (#92). Gear made as a hollow
 "ghost" garment with thin cloth (goggles, a vest) is caught the same way.
 
 ### Provenance

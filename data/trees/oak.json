@@ -1,0 +1,37 @@
+{
+	"_comment": "A sample broadleaf tree for tools/generate_trees.gd (docs/DESIGN.md, Trees and foliage): a leaning trunk with a flared, rooted base, three branch levels and leaf-clump cards on the last, about 7 m tall. Parameters are Cosmo Tree Gen's, by name.",
+	"name": "Oak",
+	"seed": 7,
+	"bark_material": "res://assets/trees/bark.tres",
+	"leaf_material": "res://assets/trees/leaves.tres",
+	"texel_density": 192,
+	"collision_max_height": 2.0,
+	"trunk": {
+		"height": 5.5,
+		"radius_bottom": 0.3,
+		"radius_top": 0.05,
+		"lean": 0.3,
+		"wobble": 0.15,
+		"flare": 0.7,
+		"flare_height": 0.3,
+		"flare_lobes": 1.0,
+		"sink_depth": 0.14,
+		"roots": {"count": 6, "start": 0.0, "end": 0.03, "angle": 90.0, "length": 0.27, "segments": 5, "gnarl": 1.2, "up_force": -0.84}
+	},
+	"branch_levels": [
+		{"count": 7, "terminal": true, "start": 0.38, "end": 0.92, "angle": 55.0, "length": 0.55, "radius": 0.65, "gnarl": 0.3, "up_force": 0.2},
+		{"count": 4, "terminal": true, "start": 0.05, "end": 1.0, "angle": 45.0, "length": 0.42, "segments": 2, "gnarl": 0.4},
+		{"count": 3, "terminal": true, "start": 0.12, "end": 0.94, "length": 0.5, "segments": 1, "up_force": 0.4}
+	],
+	"foliage": {
+		"type": "leaves",
+		"leaf_count": 4,
+		"leaf_tip": true,
+		"leaf_size": 0.9,
+		"leaf_size_variance": 0.25,
+		"leaf_start": 0.2,
+		"leaf_angle": 55.0,
+		"leaf_canopy_normals": 0.9,
+		"leaf_inner_ao": 0.45
+	}
+}

@@ -1,0 +1,245 @@
+extends SceneTree
+## Builds the procedural trees and bushes (docs/DESIGN.md, "Trees and
+## foliage") with Cosmo Tree Gen (addons/cosmo_tree_gen/): one species per
+## data file in res://data/trees/, written to res://assets/trees/<id>.scn.
+##
+## A species file names the generator's parameters (the addon's
+## CosmoTrunkParams, CosmoBranchLevel and CosmoFoliageParams properties, by
+## name) and the two materials: the bark in the prop shader
+## (scenes/world/painterly_prop.gdshader) and the leaf cards in the foliage
+## shader (scenes/world/painterly_foliage.gdshader). Its keys:
+##
+## - [code]name[/code]: the root node's name.
+## - [code]seed[/code]: the generator's noise seed; the same file and seed
+##   always make the same tree.
+## - [code]bark_material[/code], [code]leaf_material[/code]: res:// paths.
+## - [code]texel_density[/code]: bark texels per metre.
+## - [code]create_trunk[/code] (default true): false for a bush of leaves
+##   only.
+## - [code]lod_trunk_share[/code] (optional): the trunk's share of each
+##   LOD's triangles.
+## - [code]trunk[/code]: CosmoTrunkParams; its [code]roots[/code] is a
+##   branch level.
+## - [code]branch_levels[/code]: CosmoBranchLevel each, from the trunk out.
+## - [code]foliage[/code]: CosmoFoliageParams; [code]type[/code] is
+##   "none", "icospheres" or "leaves".
+## - [code]collision_max_height[/code] (optional): a trimesh collider on
+##   the trunk and roots up to this height, in metres; none without it.
+##
+## The tree has three LODs (<Part>_LOD0 to _LOD2, from the addon's LOD
+## ratios), whose visibility ranges swap them at 50 and 100 m. The addon's
+## own export (export_gltf) runs only in the editor, and a .glb can't keep
+## our shader materials, so the tree is saved as a Godot scene with its
+## meshes in it and the materials linked. The same species always makes
+## the same meshes, but the file's bytes differ from build to build: Godot
+## gives a saved scene's nodes and links random ids. No impostor is baked:
+## that needs a renderer, and the trees' last LOD stays in view.
+##
+## Each species is an asset of its own (tools/asset_manifest.json), named
+## by its data file: a run builds the species named with --only, every one
+## with --all, or else those missing or draft; it refuses to overwrite an
+## approved one without --force. The materials' textures must be imported
+## first. Run from the repo root:
+##
+##     godot --headless -s tools/generate_trees.gd -- --only oak
+##     godot --headless --import
+
+const AssetManifest := preload("res://tools/asset_manifest.gd")
+
+const DATA_DIR := "res://data/trees/"
+const OUT_DIR := "res://assets/trees/"
+const LOD_COUNT := 3
+
+const FOLIAGE_TYPES := {"none": 0, "icospheres": 1, "leaves": 2}
+## The top-level keys of a species file, and whether each is required.
+const KEYS := {
+	"_comment": false, "name": true, "seed": true, "bark_material": true, "leaf_material": true,
+	"texel_density": true, "create_trunk": false, "lod_trunk_share": false, "trunk": true,
+	"branch_levels": true, "foliage": true, "collision_max_height": false,
+}
+
+
+func _init() -> void:
+	var owned := species()
+	var manifest: RefCounted = AssetManifest.open()
+	var build_ids: Variant = manifest.select("generate_trees.gd", owned, OS.get_cmdline_user_args())
+	if build_ids == null:
+		quit(1)
+		return
+	var written: Array = []
+	for id: String in build_ids:
+		var data := read_species(DATA_DIR + id + ".json")
+		if not data.errors.is_empty():
+			for error: String in data.errors:
+				printerr("generate_trees.gd: %s: %s" % [id, error])
+			quit(1)
+			return
+		var started := Time.get_ticks_msec()
+		var tree := build(data.species)
+		var path: String = owned[id][0]
+		var scene := PackedScene.new()
+		var err := scene.pack(tree)
+		if err == OK:
+			err = ResourceSaver.save(scene, path, ResourceSaver.FLAG_COMPRESS)
+		var triangles := lod_triangles(tree)
+		tree.free()
+		if err != OK:
+			printerr("generate_trees.gd: could not write %s: %s" % [path, error_string(err)])
+			quit(1)
+			return
+		print("generate_trees.gd: wrote %s in %d ms, triangles per LOD %s" % [
+			path, Time.get_ticks_msec() - started, triangles])
+		written.append(path)
+	manifest.record(written, "res://tools/generate_trees.gd")
+	quit()
+
+
+## Every species, by id (its data file's name), to its one file.
+static func species() -> Dictionary:
+	var out := {}
+	var files := Array(DirAccess.get_files_at(DATA_DIR))
+	files.sort()
+	for file: String in files:
+		if file.get_extension() == "json":
+			out[file.get_basename()] = [OUT_DIR + file.get_basename() + ".scn"]
+	return out
+
+
+## The species file at [param path] as {"species": a CosmoTreePreset with
+## the file's "name", "seed" and "collision_max_height" as metadata,
+## "errors": what is wrong with the file}.
+static func read_species(path: String) -> Dictionary:
+	var errors: Array[String] = []
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if not parsed is Dictionary:
+		return {"species": null, "errors": ["%s is not a JSON object" % path] as Array[String]}
+	var data: Dictionary = parsed
+	for key: String in KEYS:
+		if KEYS[key] and not data.has(key):
+			errors.append("missing \"%s\"" % key)
+	for key: String in data:
+		if not KEYS.has(key):
+			errors.append("unknown key \"%s\"" % key)
+	if not errors.is_empty():
+		return {"species": null, "errors": errors}
+
+	var preset := CosmoTreePreset.new()
+	preset.set_meta(&"name", str(data.name))
+	preset.set_meta(&"seed", int(data.seed))
+	preset.set_meta(&"collision_max_height", float(data.get("collision_max_height", 0.0)))
+	preset.texel_density = float(data.texel_density)
+	preset.create_trunk = bool(data.get("create_trunk", true))
+	if data.has("lod_trunk_share"):
+		preset.lod_trunk_share = float(data.lod_trunk_share)
+	for key: String in ["bark_material", "leaf_material"]:
+		var material: Variant = load(data[key]) if ResourceLoader.exists(data[key]) else null
+		if not material is ShaderMaterial or (material as ShaderMaterial).get_shader_parameter(&"albedo_texture") == null:
+			errors.append("%s: %s is not a shader material with an albedo_texture (import the textures first)" % [
+				key, data[key]])
+		elif key == "bark_material":
+			preset.trunk_material = material
+		else:
+			preset.foliage_material = material
+
+	var trunk_data: Dictionary = data.trunk if data.trunk is Dictionary else {}
+	preset.trunk_params = CosmoTrunkParams.new()
+	if trunk_data.has("roots"):
+		preset.trunk_params.roots = _branch_level(trunk_data.roots, "trunk.roots", errors)
+	_set_properties(preset.trunk_params, trunk_data, "trunk", errors, ["roots"])
+
+	var levels: Array[CosmoBranchLevel] = []
+	var level_data: Array = data.branch_levels if data.branch_levels is Array else []
+	for i in level_data.size():
+		levels.append(_branch_level(level_data[i], "branch_levels[%d]" % i, errors))
+	preset.branch_levels = levels
+
+	var foliage_data: Dictionary = data.foliage if data.foliage is Dictionary else {}
+	preset.foliage_params = CosmoFoliageParams.new()
+	if foliage_data.has("type"):
+		if not FOLIAGE_TYPES.has(foliage_data.type):
+			errors.append("foliage.type: \"%s\" is not one of %s" % [foliage_data.type, FOLIAGE_TYPES.keys()])
+		else:
+			preset.foliage_params.type = FOLIAGE_TYPES[foliage_data.type]
+	_set_properties(preset.foliage_params, foliage_data, "foliage", errors, ["type"])
+	return {"species": preset if errors.is_empty() else null, "errors": errors}
+
+
+static func _branch_level(value: Variant, where: String, errors: Array[String]) -> CosmoBranchLevel:
+	var level := CosmoBranchLevel.new()
+	if not value is Dictionary:
+		errors.append("%s is not an object" % where)
+		return level
+	_set_properties(level, value, where, errors)
+	return level
+
+
+## Sets each of [param values] on [param resource] by its property name,
+## numbers as the property's int or float; reports unknown names and wrong
+## types in [param errors]. [param skip] are handled by the caller.
+static func _set_properties(resource: Resource, values: Dictionary, where: String, errors: Array[String],
+		skip: Array = []) -> void:
+	# The script's own list: the resource's hides the parameters of the
+	# other foliage types (CosmoFoliageParams._validate_property).
+	var types := {}
+	for property in (resource.get_script() as Script).get_script_property_list():
+		if property.usage & PROPERTY_USAGE_SCRIPT_VARIABLE:
+			types[property.name] = property.type
+	for key: String in values:
+		if key in skip:
+			continue
+		if not types.has(key):
+			errors.append("%s: unknown parameter \"%s\"" % [where, key])
+			continue
+		var value: Variant = values[key]
+		match types[key]:
+			TYPE_INT when value is float and value == floorf(value):
+				resource.set(key, int(value))
+			TYPE_FLOAT when value is float:
+				resource.set(key, value)
+			TYPE_BOOL when value is bool:
+				resource.set(key, value)
+			TYPE_VECTOR3 when value is Array and value.size() == 3:
+				resource.set(key, Vector3(value[0], value[1], value[2]))
+			_:
+				errors.append("%s.%s: %s is not a %s" % [where, key, JSON.stringify(value), type_string(types[key])])
+
+
+## The tree of [param species] (from [method read_species]): a Node3D with
+## the LOD meshes and, with a collision_max_height, the trunk's collider,
+## each owned by the root so the scene packs them.
+static func build(species: CosmoTreePreset) -> Node3D:
+	var generator := CosmoTreeGen.new()
+	generator.auto_generate = false
+	generator.noise_seed = species.get_meta(&"seed")
+	generator.apply_preset(species)
+	generator.generate_lod = true
+	var collision_height: float = species.get_meta(&"collision_max_height")
+	if collision_height > 0.0:
+		generator.collision_type = CosmoTreeGen.CollisionType.TRIMESH
+		generator.collision_level = 1
+		generator.collision_max_height = collision_height
+	generator.generate()
+
+	var root := Node3D.new()
+	root.name = species.get_meta(&"name")
+	for child in generator.get_children():
+		generator.remove_child(child)
+		root.add_child(child)
+		child.owner = root
+		for grandchild in child.get_children():
+			grandchild.owner = root
+	generator.free()
+	return root
+
+
+## The triangles of each LOD of [param tree], from LOD0.
+static func lod_triangles(tree: Node) -> Array[int]:
+	var out: Array[int] = []
+	for lod in LOD_COUNT:
+		var count := 0
+		for node in tree.find_children("*_LOD%d" % lod, "MeshInstance3D", false, false):
+			var mesh: Mesh = (node as MeshInstance3D).mesh
+			for surface in mesh.get_surface_count():
+				count += (mesh as ArrayMesh).surface_get_array_index_len(surface) / 3
+		out.append(count)
+	return out

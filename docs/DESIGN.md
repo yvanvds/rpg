@@ -1984,8 +1984,9 @@ a fixed number:
 - **Trees and foliage are out of scope.** Leaves, needles and twigs break
   up into fragments when the scan is remeshed, and a solid low-poly mesh
   can't stand for them; the cleanup reports such a model as needing a
-  foliage approach and goes on. That approach is an open question (see
-  [Open questions](#open-questions)).
+  foliage approach and goes on. Trees and bushes are procedural instead,
+  and the pipeline makes only their textures (see
+  [Trees and foliage](#trees-and-foliage)).
 
 The steps, numbers and the test set's results are in
 [`ASSET_PIPELINE.md`](ASSET_PIPELINE.md#the-cleanup).
@@ -2000,6 +2001,108 @@ from one script per model:
   into many buildings and props.
 - **Tints**: one model in many colours, as the items' tint and the gear
   pieces' three channels already do.
+
+## Trees and foliage
+
+Decided on 2026-12-15 (#92): **trees and bushes are procedural.** The AI
+pipeline can't reconstruct them (#88): a scanned oak came out in 797
+pieces with about 39,000 non-manifold edges, and its leaves broke into
+fragments however it was remeshed. So a tree is built from data instead: a
+trunk and branch mesh, with **leaf cards** (quads textured with a clump of
+leaves) along the last branches.
+
+- **The tool**: [Cosmo Tree Gen](https://github.com/FrogCosmonaut/cosmo_tree_gen)
+  (MIT), vendored in `addons/cosmo_tree_gen/` at **v1.1.1** (commit
+  `33d6dc8`). [`tools/generate_trees.gd`](../tools/generate_trees.gd)
+  builds one **species** per data file, `data/trees/<id>.json`, into
+  `assets/trees/<id>.scn`: the generator's trunk, branch-level and foliage
+  parameters by name (its `CosmoTrunkParams`, `CosmoBranchLevel` and
+  `CosmoFoliageParams`), a seed, the two materials, and optionally a
+  trunk collider. Each tree gets three LODs (`_LOD0` to `_LOD2`) that swap
+  at 50 and 100 m. Each species is an asset in the manifest, built and
+  approved like any other (see [Asset lifecycle](#asset-lifecycle)).
+  Variations of a species are more files (or seeds), a parametric family.
+- **The AI pipeline makes only the textures** for trees: a tiling bark and
+  RGBA leaf-cluster images (the stem at the bottom edge), which image
+  models do well (#99). Until then the sample species use stand-ins
+  painted in code by
+  [`tools/generate_tree_textures.gd`](../tools/generate_tree_textures.gd)
+  (`assets/trees/textures/`).
+- **The look**: the bark is in the [prop shader](#art-direction)
+  (`scenes/world/painterly_prop.gdshader`); the leaf cards are in
+  `scenes/world/painterly_foliage.gdshader`, the same banded light as
+  characters and props, with alpha cut-out (`alpha_cutoff`), the
+  generator's **canopy normals** (each card's normal bent towards a
+  rounded shape round the whole crown, `leaf_canopy_normals`, so the light
+  bands run across the crown, not card by card), its inner-crown darkening
+  (`leaf_inner_ao`, painted in by `inner_shade`), a little back light, and
+  Cosmo Tree Gen's **wind sway** (the card's tip sways more than its stem,
+  in a phase from its world position). The materials are hand-made,
+  `assets/trees/bark.tres`, `leaves.tres` and `berry_leaves.tres`.
+- **Bushes** are the same tool: a species without a trunk
+  (`create_trunk: false`), one level of short stems from the ground, densely
+  covered in cards. The sample `berry_bush` is #88's berry bush, with
+  berries painted into its leaf clumps.
+- **Hero trees**: a special tree that must look unique (a village's great
+  oak, a dead tree in a story) can still be a **separate, hand-directed
+  asset** outside the procedural tool. The tool is for the many trees of
+  the world, not for every tree.
+
+What the spike found, on Godot 4.8 (the addon was made on 4.6.2):
+
+1. **Scripted and headless: yes, for building.** `CosmoTreeGen.new()`,
+   `apply_preset()` and `generate()` run under `godot --headless -s`, a
+   tree in about 30 ms (the oak: 6,338 / 2,530 / 954 triangles). The
+   addon imports and parses cleanly on 4.8. Its own export,
+   `export_gltf()`, runs only in the editor (it returns
+   `ERR_UNAVAILABLE` outside, because it waits for the editor's import to
+   write the LOD ranges and the external materials into the `.import`
+   file), and a `.glb` can't keep shader materials anyway. So the tool
+   saves a **Godot scene** (`.scn`) with the meshes in it and the
+   materials linked; it needs no import step. Its bytes differ from build
+   to build (Godot gives a saved scene's nodes random ids), but the same
+   species always makes the same meshes. The addon's **impostor** (a
+   billboard as the last LOD) needs a renderer to bake and is not used:
+   LOD2 stays in view at any distance. The editor plugin is not enabled;
+   the tool doesn't need it.
+2. **Our own textures: yes.** The generator reads `albedo_texture` from
+   whatever material it is given, a `ShaderMaterial` included: the bark's
+   width and the species' `texel_density` set the bark's UV scale, and
+   the leaf texture's aspect sets the cards' shape. Both our shaders name
+   their albedo `albedo_texture`. The leaf textures are imported with
+   mipmaps that keep their alpha-test coverage, so distant cards don't
+   thin out.
+3. **The painterly look: acceptable.** The crown reads as one soft mass in
+   a few light bands, lighter on the sun's side, with the inner crown
+   darker. Seen edge-on, some cards show as thin streaks, most in the
+   bush. **Wind works when scattered**: `Scatter` draws trees as
+   `MultiMeshInstance3D`s, and a MultiMesh instance's transform is part of
+   `MODEL_MATRIX`, so each copy sways in its own phase
+   (`tests/test_trees.gd` renders scattered oaks twice, 0.3 s apart: the
+   frames differ with wind and are the same without). Scatter draws every
+   LOD of a model at once for now (#98).
+
+The sample oak, side-lit from the left and back-lit from behind, beside the
+base body; below, its LOD1 and LOD2
+(`tools/render_tree_review.gd --lods`, under `xvfb-run`):
+
+![The sample oak](images/trees_oak.jpg)
+
+The sample berry bush, the same way:
+
+![The sample berry bush](images/trees_berry_bush.jpg)
+
+Build, import, and render for review (`--only` names the species):
+
+```sh
+godot --headless -s tools/generate_tree_textures.gd -- --only leaves   # stand-in textures
+godot --headless --import
+godot --headless -s tools/generate_trees.gd -- --only oak
+xvfb-run -a godot --path . -s tools/render_tree_review.gd -- --only oak --lods
+```
+
+The village's trees and bushes (KayKit, Kenney and the Mossbrook bushes)
+stay until species replace them, one asset at a time.
 
 ## UI
 
@@ -2433,6 +2536,9 @@ The first milestone is a vertical slice.
   runbook is
   [`ASSET_PIPELINE.md`](ASSET_PIPELINE.md); the licences are in
   [AI pipeline licences](#ai-pipeline-licences).
+- **Trees**: [Cosmo Tree Gen](https://github.com/FrogCosmonaut/cosmo_tree_gen)
+  1.1.1 (MIT), vendored in `addons/cosmo_tree_gen/`; used at build time by
+  `tools/generate_trees.gd` (see [Trees and foliage](#trees-and-foliage)).
 - **Tests**: [GUT](https://github.com/bitwes/Gut) 9.7.1 (MIT), vendored in
   `addons/gut/`. The live-LLM tests (scripts that extend `LlmTest`) are
   skipped in CI and run weekly on the owner's machine instead, from a systemd
@@ -2465,8 +2571,3 @@ settled, move the decision into the relevant section above.
 - **Villagers under attack**: how villagers react if the player attacks
   them. There is no combat against NPCs yet; this belongs with **Combat
   design** above.
-- **Trees and foliage**: the AI pipeline's cleanup can't make game assets
-  of trees and bushes (they need something like a trunk mesh plus leaf
-  cards) and reports them instead (#88). How they are to be made is the
-  owner's decision; #92 tries procedural trees. (Gear made as hollow
-  "ghost" garments breaks up the same way when its cloth is thin.)

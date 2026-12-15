@@ -1,0 +1,259 @@
+extends GutTest
+## The procedural trees and bushes (docs/DESIGN.md, "Trees and foliage",
+## #92): tools/generate_trees.gd builds each species in data/trees/ with
+## Cosmo Tree Gen (addons/cosmo_tree_gen/) into assets/trees/<id>.scn, in
+## our own materials: the bark in the prop shader, the leaf cards in the
+## foliage shader (scenes/world/painterly_foliage.gdshader).
+##
+## Everything but the wind test runs under --headless: the generator needs
+## no renderer. The wind test scatters the oak with Scatter, as the world
+## draws trees (MultiMeshInstance3D), and renders it twice a moment apart:
+## with wind the leaves move, without it the two frames are the same. It
+## renders only with a display (xvfb-run, not --headless).
+
+const GenerateTrees := preload("res://tools/generate_trees.gd")
+const GenerateTreeTextures := preload("res://tools/generate_tree_textures.gd")
+const FOLIAGE_SHADER := preload("res://scenes/world/painterly_foliage.gdshader")
+const PROP_SHADER := preload("res://scenes/world/painterly_prop.gdshader")
+const ENVIRONMENT := preload("res://scenes/env/world_environment.tscn")
+const MANIFEST := "res://tools/asset_manifest.json"
+const OAK := "res://data/trees/oak.json"
+const SCRATCH := "user://test_trees_species.json"
+
+## The uniforms of the shared banded light (scenes/shaders/painterly_light.gdshaderinc).
+const LIGHT_UNIFORMS: Array[String] = ["bands", "band_softness", "wrap", "shadow_floor", "rim_strength"]
+const WIND_UNIFORMS: Array[String] = ["wind_direction", "wind_strength", "wind_speed", "wind_phase_scale"]
+
+
+func after_all() -> void:
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SCRATCH))
+
+
+func _uniform_names(shader: Shader) -> Array[String]:
+	var names: Array[String] = []
+	for uniform in shader.get_shader_uniform_list(true):
+		names.append(uniform.name)
+	return names
+
+
+func _species(data: Dictionary) -> Dictionary:
+	var file := FileAccess.open(SCRATCH, FileAccess.WRITE)
+	file.store_string(JSON.stringify(data))
+	file.close()
+	return GenerateTrees.read_species(SCRATCH)
+
+
+func _oak_data() -> Dictionary:
+	return JSON.parse_string(FileAccess.get_file_as_string(OAK))
+
+
+# --- Data -----------------------------------------------------------------------
+
+
+func test_every_species_file_reads_without_errors() -> void:
+	var owned := GenerateTrees.species()
+	assert_true(owned.has("oak"), "the sample tree")
+	assert_true(owned.has("berry_bush"), "the sample low bush")
+	for id: String in owned:
+		var read := GenerateTrees.read_species(GenerateTrees.DATA_DIR + id + ".json")
+		assert_eq(read.errors, [] as Array[String], "%s reads cleanly" % id)
+		assert_true(read.species is CosmoTreePreset, "%s becomes a preset" % id)
+
+
+func test_a_species_sets_the_generator_parameters_by_name() -> void:
+	var preset: CosmoTreePreset = GenerateTrees.read_species(OAK).species
+	var data := _oak_data()
+	assert_eq(preset.trunk_params.height, float(data.trunk.height))
+	assert_eq(preset.trunk_params.roots.count, int(data.trunk.roots.count), "the roots are a branch level")
+	assert_eq(preset.branch_levels.size(), data.branch_levels.size())
+	assert_eq(preset.branch_levels[0].count, int(data.branch_levels[0].count))
+	assert_eq(preset.foliage_params.type, CosmoFoliageParams.Type.LEAVES)
+	assert_eq(preset.foliage_params.leaf_count, int(data.foliage.leaf_count))
+	assert_eq(preset.trunk_material.resource_path, data.bark_material)
+	assert_eq(preset.foliage_material.resource_path, data.leaf_material)
+
+
+func test_mistakes_in_a_species_file_are_reported() -> void:
+	var data := _oak_data()
+	data.erase("seed")
+	data["colour"] = "green"
+	data.trunk["heigth"] = 4.0
+	data.branch_levels[0]["count"] = 2.5
+	data.foliage["type"] = "needles"
+	data.foliage["leaf_tip"] = "yes"
+	# Missing and unknown keys are reported before the parameters are read.
+	var messages := "\n".join(_species(data).errors)
+	assert_string_contains(messages, "missing \"seed\"")
+	assert_string_contains(messages, "unknown key \"colour\"")
+	data["seed"] = 1
+	data.erase("colour")
+	messages = "\n".join(_species(data).errors)
+	assert_string_contains(messages, "trunk: unknown parameter \"heigth\"")
+	assert_string_contains(messages, "branch_levels[0].count")
+	assert_string_contains(messages, "foliage.type: \"needles\"")
+	assert_string_contains(messages, "foliage.leaf_tip")
+	assert_null(_species(data).species, "no preset from a file with mistakes")
+
+
+func test_a_material_without_an_albedo_texture_is_refused() -> void:
+	var data := _oak_data()
+	data["leaf_material"] = "res://assets/trees/missing.tres"
+	assert_string_contains("\n".join(_species(data).errors), "leaf_material")
+
+
+# --- The built tree --------------------------------------------------------------
+
+
+func test_a_tree_builds_headless_with_three_lods_in_our_materials() -> void:
+	var preset: CosmoTreePreset = GenerateTrees.read_species(OAK).species
+	var tree := GenerateTrees.build(preset)
+	var triangles := GenerateTrees.lod_triangles(tree)
+	assert_eq(triangles.size(), 3)
+	assert_gt(triangles[0], triangles[1], "LOD1 has fewer triangles than LOD0")
+	assert_gt(triangles[1], triangles[2], "LOD2 has fewer triangles than LOD1")
+	var lod0 := tree.get_node("CosmoTree_LOD0") as MeshInstance3D
+	var lod2 := tree.get_node("CosmoTree_LOD2") as MeshInstance3D
+	assert_eq(lod0.visibility_range_begin, 0.0)
+	assert_gt(lod0.visibility_range_end, 0.0, "LOD0 hands over to LOD1")
+	assert_eq(lod2.visibility_range_end, 0.0, "the last LOD stays in view")
+	var mesh := lod0.mesh as ArrayMesh
+	var bark := mesh.surface_get_material(mesh.surface_find_by_name("bark")) as ShaderMaterial
+	var leaves := mesh.surface_get_material(mesh.surface_find_by_name("foliage")) as ShaderMaterial
+	assert_eq(bark.shader, PROP_SHADER, "the bark is in the prop shader")
+	assert_eq(leaves.shader, FOLIAGE_SHADER, "the leaves are in the foliage shader")
+	assert_eq(bark.resource_path, preset.trunk_material.resource_path, "the material is linked, not copied")
+	assert_not_null(tree.get_node_or_null("Collision"), "a trunk collider, with collision_max_height")
+	tree.free()
+
+
+func test_the_same_species_builds_the_same_tree() -> void:
+	var preset: CosmoTreePreset = GenerateTrees.read_species(OAK).species
+	var first := GenerateTrees.build(preset)
+	var second := GenerateTrees.build(preset)
+	var a := (first.get_node("CosmoTree_LOD0") as MeshInstance3D).mesh.surface_get_arrays(0)
+	var b := (second.get_node("CosmoTree_LOD0") as MeshInstance3D).mesh.surface_get_arrays(0)
+	assert_eq(a[Mesh.ARRAY_VERTEX], b[Mesh.ARRAY_VERTEX])
+	first.free()
+	second.free()
+
+
+func test_the_committed_trees_load_with_their_lods_and_linked_materials() -> void:
+	for id: String in GenerateTrees.species():
+		var path: String = GenerateTrees.species()[id][0]
+		var tree := (load(path) as PackedScene).instantiate()
+		var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(GenerateTrees.DATA_DIR + id + ".json"))
+		for lod in 3:
+			assert_eq(tree.find_children("*_LOD%d" % lod, "MeshInstance3D", false, false).size(), 1,
+				"%s has one LOD%d mesh" % [id, lod])
+		var lod0 := tree.find_children("*_LOD0", "MeshInstance3D", false, false)[0] as MeshInstance3D
+		var leaves := lod0.mesh.surface_get_material(lod0.mesh.surface_find_by_name("foliage"))
+		assert_eq(leaves.resource_path, data.leaf_material, "%s links its leaf material" % id)
+		assert_eq(tree.get_node_or_null("Collision") != null, data.has("collision_max_height"),
+			"%s has a trunk collider only with collision_max_height" % id)
+		tree.free()
+
+
+func test_the_trees_and_their_textures_are_in_the_manifest() -> void:
+	var assets: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(MANIFEST)).assets
+	var tools := {
+		"res://tools/generate_trees.gd": GenerateTrees.species(),
+		"res://tools/generate_tree_textures.gd": GenerateTreeTextures.textures(),
+	}
+	for tool: String in tools:
+		for id: String in tools[tool]:
+			for file: String in tools[tool][id]:
+				assert_true(assets.has(file), "%s is in the manifest" % file)
+				assert_eq(assets.get(file, {}).get("tool"), tool, "%s is made by %s" % [file, tool])
+
+
+func test_the_textures_import_with_mipmaps_and_the_leaves_keep_their_coverage() -> void:
+	for id: String in GenerateTreeTextures.textures():
+		var import := ConfigFile.new()
+		var path: String = GenerateTreeTextures.textures()[id][0] + ".import"
+		assert_eq(import.load(path), OK, "%s exists" % path)
+		assert_true(import.get_value("params", "mipmaps/generate", false), "%s has mipmaps" % id)
+		assert_eq(import.get_value("params", "mipmaps/preserve_alpha_test_coverage", false), id != "bark",
+			"%s keeps its alpha-test coverage only if it is a cut-out" % id)
+
+
+# --- The foliage shader ------------------------------------------------------------
+
+
+func test_the_foliage_shader_has_the_banded_light_and_the_wind() -> void:
+	var names := _uniform_names(FOLIAGE_SHADER)
+	for uniform in LIGHT_UNIFORMS + WIND_UNIFORMS + ["albedo_texture", "alpha_cutoff", "inner_shade"]:
+		assert_has(names, uniform)
+	var code := FOLIAGE_SHADER.code
+	assert_string_contains(code, "cull_disabled", "the cards are seen from both sides")
+	assert_string_contains(code, "painterly_lit(", "the leaves use the shared banded light")
+	assert_string_contains(code, "ALPHA_SCISSOR_THRESHOLD", "the cards are cut out, not blended")
+
+
+func test_the_leaves_sway_in_the_wind_when_scattered() -> void:
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(320, 320)
+	viewport.own_world_3d = true
+	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child_autofree(viewport)
+	viewport.add_child(ENVIRONMENT.instantiate())
+	var terrain := Terrain.new()
+	terrain.size = Vector2(40, 40)
+	terrain.playable_area = Rect2(-20, -20, 40, 40)
+	terrain.features_root = ^""
+	viewport.add_child(terrain)
+	var scatter := Scatter.new()
+	scatter.models = [load(GenerateTrees.species()["oak"][0])]
+	scatter.terrain = terrain
+	scatter.area = Rect2(-8, -8, 16, 16)
+	scatter.count = 3
+	scatter.min_distance = 6.0
+	viewport.add_child(scatter)
+	await wait_physics_frames(2)
+	assert_eq(scatter.transforms.size(), 3, "three oaks scattered")
+	var leaf_materials: Array[ShaderMaterial] = []
+	var instances := scatter.find_children("*", "MultiMeshInstance3D", false, false)
+	assert_gt(instances.size(), 0, "the oaks are drawn as MultiMeshes")
+	for node: MultiMeshInstance3D in instances:
+		var mesh := node.multimesh.mesh.duplicate() as ArrayMesh
+		var surface := mesh.surface_find_by_name("foliage")
+		var material := mesh.surface_get_material(surface).duplicate() as ShaderMaterial
+		material.set_shader_parameter(&"wind_strength", 0.6)
+		material.set_shader_parameter(&"wind_speed", 4.0)
+		mesh.surface_set_material(surface, material)
+		node.multimesh.mesh = mesh
+		leaf_materials.append(material)
+	var camera := Camera3D.new()
+	viewport.add_child(camera)
+	camera.position = Vector3(0, 6, 22)
+	camera.look_at(Vector3(0, 4, 0))
+	camera.current = true
+
+	if DisplayServer.get_name() == "headless":
+		pass_test("headless: the wind is rendered only with a display")
+		return
+	var windy := _difference(await _frame(viewport), await _frame(viewport, 0.3))
+	for material in leaf_materials:
+		material.set_shader_parameter(&"wind_strength", 0.0)
+	var still := _difference(await _frame(viewport), await _frame(viewport, 0.3))
+	gut.p("mean pixel change in 0.3 s: %.4f with wind, %.4f without" % [windy, still])
+	assert_gt(windy, 0.002, "with wind, the scattered leaves move")
+	assert_lt(still, 0.0005, "without wind, nothing moves")
+
+
+func _frame(viewport: SubViewport, after := 0.0) -> Image:
+	if after > 0.0:
+		await get_tree().create_timer(after).timeout
+	await wait_process_frames(2)
+	await RenderingServer.frame_post_draw
+	return viewport.get_texture().get_image()
+
+
+## The mean per-channel difference of two images of one size, 0 to 1.
+func _difference(a: Image, b: Image) -> float:
+	var total := 0.0
+	for y in range(0, a.get_height(), 2):
+		for x in range(0, a.get_width(), 2):
+			var ca := a.get_pixel(x, y)
+			var cb := b.get_pixel(x, y)
+			total += absf(ca.r - cb.r) + absf(ca.g - cb.g) + absf(ca.b - cb.b)
+	return total / (3.0 * ceili(a.get_height() / 2.0) * ceili(a.get_width() / 2.0))
