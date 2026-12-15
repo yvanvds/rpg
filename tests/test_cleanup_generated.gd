@@ -17,7 +17,8 @@ extends GutTest
 ##   asks, which has no clear walls, so its mirror plane finds its front
 ##   (#94); and of its leaning box, squared up as a container but left
 ##   leaning as a prop (#102); and of its bin, whose floor, thinner than a
-##   voxel, its shell keeps whole (#111).
+##   voxel, its shell keeps whole (#111); and of its oval barrel, rounded up
+##   as a vessel but left oval as a prop (#126).
 
 const CLEANUP := "res://tools/blender/cleanup_generated.py"
 const SAMPLE := "res://tools/blender/sample_dense_glb.py"
@@ -589,3 +590,103 @@ func _floor_holes(arrays: Dictionary) -> Vector2i:
 					break
 			holes += Vector2i(0 if covered else 1, 1)
 	return holes
+
+
+func test_an_oval_barrel_is_rounded_up_as_a_vessel_and_left_oval_as_a_prop() -> void:
+	if not _has_blender():
+		pending("Blender is not installed (it is a build-time tool, not a gate)")
+		return
+	# One raw model, a barrel squashed along its depth as Pixal3D squashed
+	# the test set's (sample_dense_glb.py --shape barrel: its staves 1.2 : 1,
+	# its rim 1.07 : 1): sample_barrel is a vessel, a round kind, sample_tub
+	# a prop (an oval washtub, oval on purpose).
+	var raw := _scratch("raw")
+	var made := _blender(SAMPLE, ["--out", raw.path_join("sample_barrel_1.glb"), "--shape", "barrel"])
+	assert_eq(made[0], 0, made[1])
+	DirAccess.copy_absolute(raw.path_join("sample_barrel_1.glb"), raw.path_join("sample_tub_1.glb"))
+	var out := _scratch("out")
+	var result := _blender(CLEANUP, ["--batch", ProjectSettings.globalize_path(BATCH), "--in", raw,
+		"--out", out, "--report", _scratch("report.json")])
+	assert_eq(result[0], 0, result[1])
+	var report := _report()
+	for stem in ["sample_barrel_1", "sample_tub_1"]:
+		assert_eq(report.get(stem, {}).get("status"), "ok", result[1])
+	var barrel_lines: String = result[1].get_slice("sample_barrel_1: raw", 1).get_slice("sample_tub_1: raw", 0)
+	assert_string_contains(barrel_lines.get_slice("\n  size", 0), "rounded up: its round slices")
+	var oval: Array = report.get("sample_barrel_1", {}).get("oval", [0, 0])
+	assert_gt(oval[0], 1.15, "its slices were oval: %s" % [oval])
+	assert_lt(oval[1], 1.02, "they are round within 2%%: %s" % [oval])
+	var tub_lines: String = result[1].get_slice("sample_tub_1: raw", 1).get_slice("sample_barrel_1: raw", 0)
+	assert_false(tub_lines.contains("rounded up"), "a prop is not rounded up")
+	assert_null(report.get("sample_tub_1", {}).get("oval"))
+
+	# Cut across, LOD0 of the barrel is round at every height, its staves
+	# and its rim (whose oval the stretch follows: one factor would leave it
+	# 11% long the other way); the tub's is as oval as the raw model's.
+	var barrel := _glb_arrays(out.path_join("sample_barrel_1.glb"), "sample_barrel_1_LOD0")
+	var tub := _glb_arrays(out.path_join("sample_tub_1.glb"), "sample_tub_1_LOD0")
+	assert_false(barrel.is_empty() or tub.is_empty(), "both LOD0s load")
+	if barrel.is_empty() or tub.is_empty():
+		return
+	for share in [0.1, 0.25, 0.4, 0.55, 0.7, 0.8, 0.975]:
+		var round_ratio := _section_ratio(barrel, share)
+		var oval_ratio := _section_ratio(tub, share)
+		assert_lt(round_ratio, 1.02, "the barrel at %d%% of its height is round: %.3f : 1" % [share * 100, round_ratio])
+		if share < 0.9:
+			assert_gt(oval_ratio, 1.15, "the tub's staves at %d%% stay oval: %.3f : 1" % [share * 100, oval_ratio])
+		else:
+			assert_between(oval_ratio, 1.04, 1.1, "the tub's rim stays a little oval: %.3f : 1" % oval_ratio)
+
+
+## How oval the cross-section of the mesh [param arrays] is at [param share]
+## of its height (Godot's frame: +Y up): long : short, of the ellipse with
+## the section's area moments. Each triangle the plane cuts adds its piece
+## of the outline, turned so the outside is on its right (Green's theorem:
+## the pieces need no order, and an inner wall counts as a hole).
+func _section_ratio(arrays: Dictionary, share: float) -> float:
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var box := AABB(vertices[0], Vector3.ZERO)
+	for v in vertices:
+		box = box.expand(v)
+	var y := box.position.y + share * box.size.y
+	var area := 0.0
+	var sx := 0.0
+	var sy := 0.0
+	var ixx := 0.0
+	var iyy := 0.0
+	var ixy := 0.0
+	for t in range(0, indices.size(), 3):
+		var corners: Array[Vector3] = [vertices[indices[t]], vertices[indices[t + 1]], vertices[indices[t + 2]]]
+		var cut: Array[Vector2] = []
+		for i in 3:
+			var a := corners[i]
+			var b := corners[(i + 1) % 3]
+			if (a.y - y) * (b.y - y) < 0.0:
+				var p := a.lerp(b, (y - a.y) / (b.y - a.y))
+				cut.append(Vector2(p.x, p.z))
+		if cut.size() != 2:
+			continue
+		# Godot's front faces wind clockwise: this cross product points out.
+		var normal := (corners[2] - corners[0]).cross(corners[1] - corners[0])
+		var p := cut[0]
+		var q := cut[1]
+		if normal.x * (q - p).y - normal.z * (q - p).x < 0.0:
+			p = cut[1]
+			q = cut[0]
+		var c := p.x * q.y - q.x * p.y
+		area += c / 2.0
+		sx += (p.x + q.x) * c / 6.0
+		sy += (p.y + q.y) * c / 6.0
+		ixx += (p.x * p.x + p.x * q.x + q.x * q.x) * c / 12.0
+		iyy += (p.y * p.y + p.y * q.y + q.y * q.y) * c / 12.0
+		ixy += (p.x * q.y + 2.0 * p.x * p.y + 2.0 * q.x * q.y + q.x * p.y) * c / 24.0
+	if area <= 0.0:
+		return INF
+	var cx := sx / area
+	var cy := sy / area
+	var mxx := ixx / area - cx * cx
+	var myy := iyy / area - cy * cy
+	var mxy := ixy / area - cx * cy
+	var spread := sqrt((mxx - myy) * (mxx - myy) / 4.0 + mxy * mxy)
+	return sqrt(((mxx + myy) / 2.0 + spread) / ((mxx + myy) / 2.0 - spread))

@@ -31,7 +31,7 @@ are in [Design: AI pipeline licences](DESIGN.md#ai-pipeline-licences).
 | --- | --- |
 | `asset_batches/<batch>.json` | A prompt batch. Committed. |
 | `tools/asset_pipeline/styles.json` | Style blocks (the painterly look, in our own words), framing presets (view, lighting, background, image size, and the view's turn and field of view) and the forbidden terms. |
-| `tools/asset_pipeline/kinds.json` | Per kind of asset: whether it makes a model or a texture. For a model, LOD0's triangle ceiling and error tolerance, the LOD ratios, the texture size, the default size in metres, where the origin goes and whether it is squared up; for a texture, its finish (tile or cut out) and its size. |
+| `tools/asset_pipeline/kinds.json` | Per kind of asset: whether it makes a model or a texture. For a model, LOD0's triangle ceiling and error tolerance, the LOD ratios, the texture size, the default size in metres, where the origin goes and whether it is squared up or rounded up; for a texture, its finish (tile or cut out) and its size. |
 | `tools/asset_pipeline/batch.py` | The batch format and its validation, shared by every script. |
 | `tools/asset_pipeline/generate_images.py` | Text to image (Z-Image Turbo). |
 | `tools/asset_pipeline/contact_sheet.py` | The contact sheet for culling. |
@@ -129,10 +129,13 @@ name.
   texture kinds have their own (see [Tree textures](#tree-textures)). A
   framing says which kinds it is for.
 - Give **furniture** (a table, a chair, a shelf, a bench) the kind
-  `furniture` and **containers** (a chest, a crate, a cabinet, a barrel)
-  the kind `container`, not `prop`: they are props whose walls the cleanup
-  squares up (see [Squaring up](#squaring-up)). Keep `prop` for the rest
-  (a lantern, an anvil, a rock, a mushroom).
+  `furniture` and **containers** (a chest, a crate, a cabinet) the kind
+  `container`, not `prop`: they are props whose walls the cleanup squares
+  up (see [Squaring up](#squaring-up)). Give **vessels** (a barrel, a
+  bottle, a jar, a pot, a bucket, a column) the kind `vessel`: props whose
+  footprint the cleanup rounds up (see [Rounding up](#rounding-up)). Keep
+  `prop` for the rest (a lantern, an anvil, a rock, a mushroom), and for
+  anything oval on purpose (an oval tub).
 - Use the style block **`painterly_v5`** for models. `painterly_v1` is kept only for
   old batches.
 - Four variants per asset is a good start: culling keeps the best one or
@@ -765,7 +768,9 @@ Each worker:
    and puts the origin at the base or centre of its bounding box (by kind).
    A model of a boxy kind (`furniture`, `container`) with clear walls is
    then **squared up**: its walls made upright and parallel, its top level
-   (see [Squaring up](#squaring-up));
+   (see [Squaring up](#squaring-up)). A model of a round kind (`vessel`)
+   whose slices are oval the same way is **rounded up** (see
+   [Rounding up](#rounding-up));
 3. **remeshes** it into a clean, closed **shell** (a voxel remesh, 256
    voxels across its longest side). That closes the raw model's holes and
    drops its hidden insides. It then drops the floating **fragments**:
@@ -831,6 +836,7 @@ number:
 | beard | 8,000 (with the bust) | 0.5% | 1024 | 0.45 m |
 | prop | 4,000 | 0.5% | 1024 | 1.0 m |
 | furniture, container (squared up) | 4,000 | 0.5% | 1024 | 1.0 m |
+| vessel (rounded up) | 4,000 | 0.5% | 1024 | 1.0 m |
 | weapon | 3,000 | 0.5% | 1024 | 1.0 m |
 | gear | 8,000 | 0.5% | 2048 | 0.6 m |
 | creature | 20,000 | 0.5% | 2048 | 1.5 m |
@@ -1037,12 +1043,68 @@ Pixal3D doesn't squash the depth in general, then, but sometimes does, and
 by a lot: the barrel by 19%, far over 5%. Making it again
 costs a GPU session and may come out oval again, so the fix is in the
 cleanup: a kind flag that makes such a model round, as `square_up` does
-for boxy kinds (#126). It has to follow the height, not stretch by one
-factor, since the barrel's rim is rounder than its staves. One squashed
+for boxy kinds (see [Rounding up](#rounding-up), #126). It has to follow
+the height, not stretch by one factor, since the barrel's rim is rounder
+than its staves. One squashed
 model in four says nothing about the depth of boxy props in general: a
 box's true depth can't be read from its model, as a round thing's can.
 
 ![The test set's round props: the raw model turned as the cleanup turns it, from the front; and from the top, orthographic, raw and cleaned, with a red circle as wide as the round part's widest slice (the barrel's staves, the bottle's body, the lantern's fount, the big mushroom cap) and a blue tick on the side the camera that took the image was on](images/cleanup_round_footprints.jpg)
+
+### Rounding up
+
+So the cleanup **rounds up** a model of the kind `vessel` (`"round_up":
+true` in `kinds.json`; a prop in every other way), after it is turned and
+scaled and before it is remeshed (#126):
+
+- it cuts 400,000 points on the model's surface into **40 horizontal
+  slices**. Each slice's **outline** is the farthest point in each of 120
+  directions from its centre, and its **ellipse** the one with the
+  outline's area moments (#112's measure, on the whole slice);
+- a slice is **round or oval** when its ellipse fits it: no direction is
+  empty, and its outline is at most 3% off the ellipse (the root mean
+  square of each direction's radius, as a share). The test set's barrel
+  slices are 0.4–1.7% off, the potion bottle's body 0.2–2.1%; the
+  lantern's other slices, through its frame, 4.7–42%, and the mushroom
+  cluster's, through its several stems, 6.9–42%;
+- it goes on only when such slices span **half the model's height** (its
+  main body; not a lantern, whose frame round the globe isn't round), the
+  median of their ratios is **1.02 : 1 or more** (rounder is round enough),
+  and the **long axes** of the oval ones are turned the same way, within
+  **5°** of their mean;
+- each slice's **factor** is the stretch along the common short axis that
+  makes its outline's area moments the same along both axes. A slice that
+  isn't round or oval gets its neighbours' (the ends the nearest's), and a
+  running median of three slices smooths them. **Every vertex** is
+  stretched along the short axis by the factor at its height (in
+  proportion between the slices' middles), about the slices' common centre;
+  then the model is scaled back to its `size_m`. The stretch follows the
+  height to within a slice (a fortieth of it): a change of oval sharper
+  than that, a step, keeps a few percent of it there.
+
+The report says what it did, on the line after the turn:
+
+```
+  rounded up: its round slices (100% of its height) were 1.189 : 1 (median; 1.063 to 1.225), their long axes +0.7 deg from x and 2.3 deg apart at most; stretched 1.069 to 1.224 along the short axis; now 1.002 : 1 (median; at most 1.014)
+```
+
+and `--report` gives it as `oval` (the most oval round slice before and
+after, long : short). On the test set, as vessels:
+
+| Model | Report | Footprint | LOD0 |
+| --- | --- | --- | --- |
+| `barrel_oak_1` | rounded up: 1.189 : 1 (median) to 1.002 : 1 (at most 1.014) | 0.82 x 0.82 m (was 0.82 x 0.69) | 1,656 triangles, 0.46% off (1,446 as a prop) |
+| `potion_bottle_1` | not rounded up: round already (1.009 : 1) | | 730, as a prop |
+| `lantern_brass_1` | not rounded up: only 10% of its height is round or oval in plan | | 1,818, as a prop |
+
+The cleaned barrel's LOD0, measured as #112 measured it (each piece of each
+slice), is 1.001–1.016 : 1 over the whole height of its staves, its rim
+included. The stretch followed the height: from 1.224 at the staves' widest
+oval to 1.069 at the rim. The barrel's footprint is the width the camera
+saw, 0.82 m: the stretch lengthens the short axis, the depth Pixal3D
+guessed, rather than shortening the long one.
+
+![The test set's barrel, from the front, the right side and the top, orthographic: the raw model turned as the cleanup turns it, the cleaned LOD0 as a prop, and the cleaned LOD0 rounded up as a vessel; on the top views a red circle as wide as the widest slice, and a blue tick on the side the camera that took the image was on](images/cleanup_round_up.jpg)
 
 ### Textures
 
@@ -1171,11 +1233,14 @@ many tiny tunnels, as the test set's table, crate and barrel had before
 #111), a leaning box (`--shape box`: it leans 2° to
 its side and 3° to its front, its top tilted 1.5°), an open bin
 (`--shape bin`: its floor a board 2 mm thick, thinner than a voxel; see
-[Thin sheets](#thin-sheets)) and a leafy shrub (`--shape shrub`: 600
-loose leaves). The GUT test `tests/test_cleanup_generated.gd` cleans the
-chest, the crate, the box (as a container, which it squares up, and as a
-prop, which it leaves leaning), the bin (whose floor must have no holes)
-and the shrub up when Blender is installed.
+[Thin sheets](#thin-sheets)), an oval barrel (`--shape barrel`: squashed
+along its depth, its staves 1.2 : 1 and its rim 1.07 : 1) and a leafy
+shrub (`--shape shrub`: 600 loose leaves). The GUT test
+`tests/test_cleanup_generated.gd` cleans the chest, the crate, the box (as
+a container, which it squares up, and as a prop, which it leaves leaning),
+the bin (whose floor must have no holes), the barrel (as a vessel, whose
+LOD0 must be round within 2% at every height, and as a prop, which it
+leaves oval) and the shrub up when Blender is installed.
 
 ```sh
 tools/blender/run.sh tools/blender/sample_dense_glb.py --shape chest --out /tmp/raw/models/sample_chest_1.glb

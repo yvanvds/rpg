@@ -23,7 +23,10 @@ $RPG_ASSET_DATA, else asset_runs/ in the repo), it runs one Blender process
    centre of that box, as the kind says. A model of a boxy kind (furniture,
    a container: "square_up" in kinds.json) with clear walls is then squared
    up: its walls are made upright and opposite walls parallel, and its top
-   level (see SQUARE_SAMPLES);
+   level (see SQUARE_SAMPLES). A model of a round kind (a vessel:
+   "round_up") whose horizontal slices are oval the same way is rounded up:
+   each slice stretched along their short axis until it is round (see
+   ROUND_SAMPLES);
 3. remeshes it (voxels, REMESH_VOXELS across its longest side) into a clean,
    closed shell and drops the floating fragments (pieces under FRAGMENT of
    the main piece's area). Every remesh grows the model a little first and
@@ -187,6 +190,46 @@ SQUARE_TOP = 0.5
 SQUARE_MIN_POINTS = 200
 SQUARE_PASSES = 2
 
+# Rounding up (#126). Pixal3D sometimes builds a round model with a squashed
+# footprint: the test set's barrel is 1.19 : 1 from above, squashed along the
+# line of sight of the camera that took the image, its rim less (1.07 : 1);
+# the other round props are round to within 1-4% (docs/ASSET_PIPELINE.md,
+# "Round footprints"). A model of a kind with "round_up" (vessels: barrels,
+# bottles, jars, pots, buckets, columns) is rounded up after it is turned and
+# scaled, before it is remeshed. Of ROUND_SAMPLES points on its surface, those
+# within ROUND_BAND of its height of the middle of each of ROUND_SLICES
+# horizontal slices are its slice (at least ROUND_MIN_POINTS of them, or it
+# has no outline); the slice's outline is the farthest point
+# in each of ROUND_BINS directions from its centre (twice: from the mean of
+# its points, then from the centre of that outline), and its ellipse the one
+# with the outline's area moments. A slice is round or oval when that
+# ellipse fits its outline: no direction is empty, and its outline is
+# ROUND_FIT or less off the ellipse (the root mean square of the share each
+# direction's radius is off: the test set's barrel is 0.4-1.7% off and the
+# potion bottle's body 0.2-2.1%, the slices through the lantern's frame
+# 4.7% or more). The model is rounded up when such slices span ROUND_SPAN
+# of its height (its main body, not a frame or a handle), their median is
+# oval by ROUND_MIN or more (long : short; less is round enough), and the
+# long axes of the oval ones (by ROUND_MIN) are turned the same way, within
+# ROUND_TURN_DEG of their mean. Each slice is then stretched along the
+# common short axis by the factor that makes its outline's area moments the
+# same along both axes; a slice that isn't round or oval gets its
+# neighbours' (and the ends the nearest's), and the factors are smoothed by
+# a running median of ROUND_SMOOTH slices. Each vertex is stretched by the
+# factor at its height (between the slices' middles, in proportion), about
+# the slices' common centre (the test set's barrel's staves by up to 1.22,
+# its rim by 1.07); then the model is scaled back to size.
+ROUND_SAMPLES = 400000
+ROUND_SLICES = 40
+ROUND_BAND = 0.006
+ROUND_BINS = 120
+ROUND_MIN_POINTS = 300
+ROUND_FIT = 0.03
+ROUND_SPAN = 0.5
+ROUND_MIN = 1.02
+ROUND_TURN_DEG = 5.0
+ROUND_SMOOTH = 3
+
 # The shell: a voxel remesh this many voxels across the model's longest side.
 REMESH_VOXELS = 256
 # A sheet thinner than a voxel falls between the voxels' centres in places,
@@ -298,7 +341,8 @@ def parse_args(argv=None):
     parser.add_argument("--report", help="also write each model's result to this JSON file: {id: {status, reason, "
                                          "lods (triangles), error and tolerance (shares of its size), ceiling, "
                                          "lean (how far a squared-up model's walls and top were and are off "
-                                         "upright, square and level at most, in degrees)}}")
+                                         "upright, square and level at most, in degrees), oval (how oval a rounded-up "
+                                         "model's round slices were and are at most, long : short)}}")
     parser.add_argument("--dry-run", action="store_true", help="validate and print the plan; write nothing")
     asset_manifest.add_arguments(parser)
     return parser.parse_args(argv)
@@ -349,6 +393,7 @@ def settings(batch, image, yaw_offset):
         "size_m": asset.get("size_m", kind["size_m"]),
         "origin": kind["origin"],
         "square_up": bool(kind.get("square_up", False)),
+        "round_up": bool(kind.get("round_up", False)),
         "yaw_deg": FACING_DEG + framing["view_yaw_deg"] + yaw_offset,
         "facing_deg": FACING_DEG + yaw_offset,
         "pitch_deg": framing.get("view_pitch_deg", 0),
@@ -520,7 +565,7 @@ def main():
                    "settings": settings(batch, image, args.yaw_offset)}
             started = time.monotonic()
             result = clean_in_worker(blender, job, scratch, args)
-            report[stem] = {key: result.get(key) for key in ("status", "reason", "lods", "error", "lean")}
+            report[stem] = {key: result.get(key) for key in ("status", "reason", "lods", "error", "lean", "oval")}
             report[stem].update(tolerance=job["settings"]["tolerance"], ceiling=job["settings"]["ceiling"])
             took = f"{time.monotonic() - started:.0f} s, {result['peak'] / 1e9:.1f} GB at most"
             for line in result.get("lines", []):
@@ -949,6 +994,146 @@ def square_up(obj, s, walls):
     return (f"  squared up: it leaned {most(leaned):.1f} deg at most ({listed(leaned)}), its walls turned "
             f"{most(turned):.1f} deg at most from square in plan; now {most(leans, turns):.1f} deg at most "
             f"({listed(leans)})"), [round(most(leaned, turned), 2), round(most(leans, turns), 2)]
+
+
+def slice_outline(xy, centre):
+    """The outline of the 2D points [xy] seen from [centre]: the farthest of
+    them in each of ROUND_BINS directions, in order round it, and how many
+    directions have none."""
+    import numpy
+
+    d = xy - centre
+    r = numpy.hypot(d[:, 0], d[:, 1])
+    bins = ((numpy.arctan2(d[:, 1], d[:, 0]) + math.pi) / (2 * math.pi) * ROUND_BINS).astype(int) % ROUND_BINS
+    order = numpy.lexsort((r, bins))
+    last = numpy.r_[bins[order][1:] != bins[order][:-1], True]
+    farthest = order[last]
+    return xy[farthest], ROUND_BINS - len(farthest)
+
+
+def area_moments(poly):
+    """The area, centroid and central second moments (per unit area, a 2 x 2
+    matrix) of the closed polygon [poly]."""
+    import numpy
+
+    x, y = poly[:, 0], poly[:, 1]
+    x1, y1 = numpy.roll(x, -1), numpy.roll(y, -1)
+    c = x * y1 - x1 * y
+    area = c.sum() / 2
+    cx = ((x + x1) * c).sum() / (6 * area)
+    cy = ((y + y1) * c).sum() / (6 * area)
+    ixx = ((x * x + x * x1 + x1 * x1) * c).sum() / 12 / area - cx * cx
+    iyy = ((y * y + y * y1 + y1 * y1) * c).sum() / 12 / area - cy * cy
+    ixy = ((x * y1 + 2 * x * y + 2 * x1 * y1 + x1 * y) * c).sum() / 24 / area - cx * cy
+    return abs(area), numpy.array([cx, cy]), numpy.array([[ixx, ixy], [ixy, iyy]])
+
+
+def round_slices(p):
+    """The ellipses of the ROUND_SLICES horizontal slices of the surface
+    samples [p] (see ROUND_SAMPLES): for each slice, its middle's height
+    (z) and, when it has the points, its centre, its outline's moments, its
+    ratio (long : short), its long axis (a unit 2D vector), how far its
+    outline is off the ellipse (fit; None when a direction is empty), and
+    whether it is round or oval (round)."""
+    import numpy
+
+    low, high = p.min(axis=0), p.max(axis=0)
+    height = high[2] - low[2]
+    found = []
+    for i in range(ROUND_SLICES):
+        z = low[2] + (i + 0.5) / ROUND_SLICES * height
+        xy = p[numpy.abs(p[:, 2] - z) <= ROUND_BAND * height][:, :2]
+        item = {"z": float(z), "round": False}
+        found.append(item)
+        if len(xy) < ROUND_MIN_POINTS:
+            continue
+        centre = xy.mean(axis=0)
+        for _ in range(2):
+            poly, empty = slice_outline(xy, centre)
+            if empty or len(poly) < 3:
+                break
+            _, centre, moments = area_moments(poly)
+        if empty or len(poly) < 3:
+            continue
+        w, v = numpy.linalg.eigh(moments)
+        if w[0] <= 0:
+            continue
+        # The ellipse with these moments has the semi-axes 2 sqrt(w): its
+        # radius in the direction u is 1 / sqrt(u' (4 moments)^-1 u).
+        d = poly - centre
+        r = numpy.hypot(d[:, 0], d[:, 1])
+        u = d / numpy.maximum(r, 1e-12)[:, None]
+        inverse = numpy.linalg.inv(4 * moments)
+        r_ellipse = 1 / numpy.sqrt(numpy.einsum("ij,jk,ik->i", u, inverse, u))
+        fit = float(numpy.sqrt(numpy.mean((r / r_ellipse - 1) ** 2)))
+        item.update(centre=centre, moments=moments, ratio=float(math.sqrt(w[1] / w[0])), long=v[:, 1],
+                    fit=fit, round=fit <= ROUND_FIT)
+    return found
+
+
+def common_axis(slices):
+    """The mean long axis of the oval [slices] (by ROUND_MIN), each weighted
+    by how oval it is, as a unit 2D vector; and how far the farthest of
+    theirs is turned from it, in degrees."""
+    import numpy
+
+    oval = [s for s in slices if s["ratio"] >= ROUND_MIN]
+    angles = numpy.array([math.atan2(s["long"][1], s["long"][0]) for s in oval])
+    weights = numpy.array([s["ratio"] - 1 for s in oval])
+    mean = numpy.angle(numpy.sum(weights * numpy.exp(2j * angles))) / 2
+    apart = numpy.degrees(numpy.abs((angles - mean + math.pi / 2) % math.pi - math.pi / 2))
+    return numpy.array([math.cos(mean), math.sin(mean)]), float(apart.max())
+
+
+def round_up(obj, s):
+    """Rounds [obj] up (see ROUND_SAMPLES) when its kind asks for it and its
+    slices agree, and scales it back to size; returns a line saying what it
+    did, or None for a kind that isn't rounded up, and how oval its round
+    slices were and are at most (long : short), or None."""
+    import numpy
+    from mathutils import Matrix
+
+    if not s["round_up"]:
+        return None, None
+    rng = numpy.random.default_rng(3)
+    slices = round_slices(surface_samples(obj, ROUND_SAMPLES, rng)[0])
+    body = [item for item in slices if item["round"]]
+    share = len(body) / ROUND_SLICES
+    if share < ROUND_SPAN:
+        return (f"  not rounded up: only {share * 100:.0f}% of its height is round or oval in plan (at least "
+                f"{ROUND_SPAN * 100:g}% for its main body; a frame or a handle isn't)"), None
+    ratios = [item["ratio"] for item in body]
+    median = float(numpy.median(ratios))
+    if median < ROUND_MIN:
+        return f"  not rounded up: round already ({median:.3f} : 1, the median of its round slices)", None
+    long, apart = common_axis(body)
+    if apart > ROUND_TURN_DEG:
+        return (f"  not rounded up: its oval slices are turned {apart:.1f} deg apart (at most {ROUND_TURN_DEG:g} "
+                "deg for a squashed round thing)"), None
+    short = numpy.array([-long[1], long[0]])
+    heights = numpy.array([item["z"] for item in slices])
+    measured = numpy.array([math.sqrt((long @ item["moments"] @ long) / (short @ item["moments"] @ short))
+                            for item in body])
+    factors = numpy.interp(heights, [item["z"] for item in body], measured)
+    reach = ROUND_SMOOTH // 2
+    padded = numpy.r_[[factors[0]] * reach, factors, [factors[-1]] * reach]
+    factors = numpy.array([numpy.median(padded[i:i + ROUND_SMOOTH]) for i in range(len(factors))])
+    centre = numpy.median([item["centre"] for item in body], axis=0)
+    co = points(obj)
+    stretch = numpy.interp(co[:, 2], heights, factors)
+    across = (co[:, :2] - centre) @ short
+    co[:, :2] += ((stretch - 1) * across)[:, None] * short[None, :]
+    obj.data.vertices.foreach_set("co", co.ravel())
+    obj.data.update()
+    normalise(obj, Matrix.Identity(3), s)
+    after = [item for item in round_slices(surface_samples(obj, ROUND_SAMPLES, rng)[0]) if item["round"]]
+    now = [item["ratio"] for item in after] or [float("nan")]
+    turn = (math.degrees(math.atan2(long[1], long[0])) + 90) % 180 - 90
+    return (f"  rounded up: its round slices ({share * 100:.0f}% of its height) were {median:.3f} : 1 (median; "
+            f"{min(ratios):.3f} to {max(ratios):.3f}), their long axes {turn:+.1f} deg from x and {apart:.1f} deg "
+            f"apart at most; stretched {factors.min():.3f} to {factors.max():.3f} along the short axis; now "
+            f"{numpy.median(now):.3f} : 1 (median; at most {max(now):.3f})"), [round(max(ratios), 3),
+                                                                            round(max(now), 3)]
 
 
 def triangulate(obj):
@@ -1523,8 +1708,10 @@ def clean(bpy, job):
     rotation, how, walls = orient(bpy, raw, s)
     normalise(raw, rotation, s)
     squared, lean = square_up(raw, s, walls)
+    rounded, oval = round_up(raw, s)
     size = extent(raw)
-    lines = [f"{name}: raw {raw_triangles} triangles -> {job['glb']}", f"  {how}"] + ([squared] if squared else []) + [
+    lines = [f"{name}: raw {raw_triangles} triangles -> {job['glb']}", f"  {how}"] + [
+        line for line in (squared, rounded) if line] + [
         f"  size {size[0]:.3f} x {size[1]:.3f} x {size[2]:.3f} m (x, y, z; z up), origin at the {s['origin']}"]
 
     plain = remeshed(bpy, raw, REMESH_VOXELS, f"{name}_plain", thicken=0.0)
@@ -1620,7 +1807,7 @@ def clean(bpy, job):
     lines.append(f"  {s['texture_size']} px albedo and normal map in the .glb; condition mask "
                  f"{os.path.basename(job['condition'])}")
     return {"status": "ok", "lines": lines, "lods": [triangles(lod) for lod in lods], "lean": lean,
-            "error": error / s["size_m"]}
+            "oval": oval, "error": error / s["size_m"]}
 
 
 if __name__ == "__main__":

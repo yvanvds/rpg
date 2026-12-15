@@ -138,8 +138,9 @@ class Config:
             if makes not in MAKES:
                 kind_errors.append(f"kind \"{name}\": \"makes\" is {json.dumps(makes)}; it must be one of "
                                    f"{', '.join(MAKES)}")
-            elif makes == "model" and not isinstance(kind.get("square_up", False), bool):
-                kind_errors.append(f"kind \"{name}\": \"square_up\" must be true or false")
+            elif makes == "model":
+                kind_errors.extend(f"kind \"{name}\": \"{flag}\" must be true or false"
+                                   for flag in ("square_up", "round_up") if not isinstance(kind.get(flag, False), bool))
             elif makes == "texture":
                 if kind.get("finish") not in FINISHES:
                     kind_errors.append(f"kind \"{name}\": \"finish\" is {json.dumps(kind.get('finish'))}; it must "

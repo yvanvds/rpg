@@ -1774,7 +1774,7 @@ cartoonish.
   6. Headless Blender cleans up (`tools/blender/cleanup_generated.py`, one
      process per model): turns the model upright and to face the front,
      scales it and sets its origin, squares up furniture and containers,
-     remeshes it into a clean shell,
+     rounds up vessels, remeshes it into a clean shell,
      simplifies it to an error tolerance under a triangle ceiling per kind,
      makes LODs, and bakes an albedo, a normal map of its broad forms and a
      condition mask, into `assets/generated/<batch>/`. Trees and other
@@ -2222,6 +2222,22 @@ a fixed number:
   round and organic things are left alone: a barrel has no clear walls, a
   table's legs aren't solid walls, and a rock or a creature is never of
   those kinds.
+
+- **Vessels are rounded up** (#126). Pixal3D sometimes squashes a round
+  model along the line of sight of the camera that took the image: the
+  test set's barrel came out 1.19 : 1 from above (0.82 m wide, 0.69 m
+  deep), while its bottle, lantern and mushrooms are round to within a few
+  percent (#112). An oval barrel next to round ones reads as wrong, and
+  making it again costs a GPU session and may come out oval again. So the
+  kind `vessel` (barrels, bottles, jars, pots, buckets, columns; a prop in
+  every other way; `round_up` in `kinds.json`) has its horizontal slices
+  fitted with ellipses and, when the slices that fit span its main body
+  and are oval the same way, each stretched along the short axis until it
+  is round, before the model is remeshed. The stretch follows the height
+  (the barrel's rim was rounder than its staves), and lengthens the depth
+  Pixal3D guessed rather than shortening the width the camera saw. A
+  vessel whose main body isn't round in plan (a lantern's frame) is left
+  alone; something oval on purpose (an oval tub) is a `prop`.
 
 The steps, numbers and the test set's results are in
 [`ASSET_PIPELINE.md`](ASSET_PIPELINE.md#the-cleanup).
@@ -2781,8 +2797,9 @@ The first milestone is a vertical slice.
   `tests/test_asset_pipeline.gd`, and `vast_session.py`'s runs, against a
   fake vast.ai CLI, by `tests/test_vast_session.gd`. `tests/test_cleanup_generated.gd`
   covers the cleanup's runs with a fake Blender in CI and cleans up a
-  scripted messy chest and shrub where Blender is installed (#88), and
-  squares up a scripted leaning box (#102);
+  scripted messy chest and shrub where Blender is installed (#88),
+  squares up a scripted leaning box (#102) and rounds up a scripted oval
+  barrel (#126);
   `tools/render_cleanup_review.gd` renders the results for review. The
   runbook is
   [`ASSET_PIPELINE.md`](ASSET_PIPELINE.md); the licences are in
