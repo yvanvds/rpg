@@ -1210,7 +1210,12 @@ an NPC of another race (Fizzwick, a gnome) is still a KayKit character (see
   the walk but misses the jog by over 40%, where the thigh's swing works
   against the shin's while the foot is down. The shortest legs the sliders
   make (leg length and height both at −1) walk at about 3× the clip's
-  rate; the dwarf preset at about 2.5×.
+  rate; the dwarf preset at about 2.5×. Whether that cadence looks right is
+  the owner's call (#51; see [Open questions](#open-questions)):
+  `tools/render_walk_look_test.gd` renders the look test, the base body,
+  the dwarf preset and those shortest legs walking and then sprinting
+  through the village, seen from the side and from the game's camera, as
+  frame sequences, with each one's steps per second.
 - **NPCs use the same system** (#41, built): the same body, sliders, races
   and gear. An NPC sheet's `body` gives the look and the worn gear, the
   spawner builds the NPC from it, baked like the player (see
@@ -2566,6 +2571,14 @@ settled, move the decision into the relevant section above.
   stowed or sheathed (on the back or belt, or not shown) and drawn when
   needed? There is no stowed state yet: for now a worn weapon is always shown
   in the hand (see [NPCs in the village](#npcs-in-the-village)).
+- **Movement speed per body** (#51): every body walks at 1.6 m/s and
+  sprints at 6.5 m/s, so short legs step much faster to keep their feet on
+  the ground. In the look test (`tools/render_walk_look_test.gd`) the base
+  body walks at about 2.4 steps a second, the dwarf preset at 3.7 and the
+  shortest legs at 4.4; sprinting, about 2.5, 3.1 and 3.1. A short-legged
+  body steps faster walking than sprinting. Keep one speed for every body,
+  or give shorter legs a slower walk (per race or per leg length), or cap
+  the playback rate and accept a little foot slide?
 - **Guards**: armed NPCs whose job is to carry weapons, and what that means
   for their schedules and behaviour.
 - **Villagers under attack**: how villagers react if the player attacks
