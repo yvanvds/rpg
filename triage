@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Opens the asset triage app (docs/ASSET_PIPELINE.md, "Triaging the models").
+# Works from any directory; extra arguments go on to godot.
+set -euo pipefail
+
+SCENE="res://scenes/debug/asset_triage.tscn"
+
+# Builtins only up to the godot check, so a PATH without godot still gets a message.
+here="${BASH_SOURCE[0]%/*}"
+[[ "$here" == "${BASH_SOURCE[0]}" ]] && here="."
+cd "$here"
+
+if ! command -v godot >/dev/null 2>&1; then
+	echo "triage: godot is not on PATH (needs the standard Godot 4 binary)." >&2
+	exit 1
+fi
+
+exec godot --path . "$SCENE" "$@"
