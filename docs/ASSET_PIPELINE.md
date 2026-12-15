@@ -542,18 +542,33 @@ camera, and the camera looks down on it by `view_pitch_deg` (in
   the axes. Image models don't always turn the subject the way the framing
   asks: on the test set they turned the chair, the bookshelf and the
   workbench the other way, and this still finds their fronts;
-- turns any other model (round, or with a muddle of walls: a barrel, a
-  lantern, a bow) round by 180° + `view_yaw_deg`.
+- turns a model without clear walls that is **mirror-symmetric** (a bust,
+  an anvil, a lantern, a pair of gloves) by its mirror plane the same way:
+  the vertical plane through its surface's centroid that maps its surface
+  onto itself best (mirrored points on its surface are nearest the rest),
+  turned within 45° of facing the camera to line up with the axes. So the
+  front is the side of the subject that faced the camera most squarely,
+  as with walls: a bust's face, but an anvil's long side, not its horn.
+  The symmetry is clear when the mirrored points are on average at most
+  1.5% of the model's size off, and at most half as far off as for the
+  median plane (`MIRROR_FIT`, `MIRROR_CLARITY`): a round potion bottle is
+  much the same in every plane, so it has none;
+- turns any other model (round, or asymmetric: a bottle, a rock, a
+  mushroom cluster) round by 180° + `view_yaw_deg`.
 
 `--yaw-offset DEG` turns every model in the run further. The report's
 second line says how a model was turned. Check the front view of the
 review render (see [Checking the cleanup](#checking-the-cleanup)). On the
-test set every model with clear walls came out facing the front. A model
-without them comes out right only when the image turned it the way the
-framing asked: the test set's anvil (long side to the camera) and beard
-bust (turned to the viewer's right, not left) came out turned about 35° and 70°
-from the front. Fix such a model with `--only ID --yaw-offset DEG`
-(#94).
+test set every model with clear walls or a mirror plane came out facing
+the front, though Z-Image Turbo turned most subjects to the viewer's right
+where the framings ask for their left: the beard bust, the anvil (long side
+to the camera), the lantern, the gloves and the boots, which the view's
+turn left 35° to 70° off the front. A model with neither comes out right
+only when the image turned it the way the framing asked; fix such a model
+with `--only ID --yaw-offset DEG`. An asymmetric hairstyle (a side braid)
+on the bust may have no clear mirror plane either (#96).
+
+![The test set's beard bust and anvil: the raw model seen from the camera that took the image; the cleaned LOD0 from the front turned by the view's yaw, as before #94, and turned by its mirror plane; and from the framing's three-quarter view](images/cleanup_mirror_front.jpg)
 
 ### Textures
 
@@ -614,43 +629,45 @@ manifest, unless `--manifest` names one.
 
 The first GPU session's 35 test models (`asset_runs/test3d_01`,
 `test3d_02`; local only), cleaned up on a laptop (5 at a time). LOD0
-triangles, LOD1 and LOD2, and LOD0's error:
+triangles, LOD1 and LOD2, and LOD0's error (the models without clear
+walls cleaned up again after their turn by symmetry, #94; turned
+differently, they are remeshed on a different grid):
 
 | Model | Kind | LOD0 / LOD1 / LOD2 | Error | |
 | --- | --- | --- | --- | --- |
-| `anvil_1` | prop | 1,050 / 522 / 260 | 0.49% |  |
+| `anvil_1` | prop | 1,006 / 500 / 250 | 0.48% |  |
 | `axe_battle_1` | weapon | 200 / 98 / 48 | 0.48% |  |
-| `barrel_oak_1` | prop | 2,502 / 1,244 / 622 | 0.46% | LOD1/2 from the 192-voxel shell |
-| `beard_full_1` | beard | 1,140 / 566 / 282 | 0.48% |  |
+| `barrel_oak_1` | prop | 2,386 / 1,186 / 592 | 0.48% | LOD1/2 from the 192-voxel shell |
+| `beard_full_1` | beard | 1,198 / 596 / 298 | 0.47% |  |
 | `bed_straw_1` | prop | 3,980 / 1,980 / 990 | 3.31% | over, at the ceiling |
 | `bookshelf_1` | prop | 3,980 / 1,980 / 990 | 1.51% | over, at the ceiling; LOD1/2 from the 192-voxel shell |
-| `boots_leather_1` | prop | 3,980 / 1,980 / 990 | 11.00% | over, at the ceiling |
+| `boots_leather_1` | prop | 3,980 / 1,979 / 987 | 13.51% | over, at the ceiling |
 | `bow_recurve_1` | weapon | 220 / 108 / 54 | 0.49% |  |
-| `breastplate_ghost_1` | gear | needs a foliage approach (5.0% fragments) | | |
+| `breastplate_ghost_1` | gear | needs a foliage approach (7.2% fragments) | | |
 | `chair_wooden_1` | prop | 640 / 318 / 158 | 0.49% |  |
 | `chest_ironbound_1` | prop | 840 / 416 / 208 | 0.46% |  |
 | `clockwork_device_1` | prop | 3,980 / 1,980 / 990 | 1.19% | over, at the ceiling |
-| `coat_ghost_1` | gear | 7,960 / 3,959 / 1,971 | 9.42% | over, at the ceiling |
+| `coat_ghost_1` | gear | needs a foliage approach (4.1% fragments) | | |
 | `crate_wooden_1` | prop | 2,868 / 1,426 / 772 | 0.50% | LOD1 from the 128-voxel shell, LOD2 the 192 |
-| `gloves_leather_1` | prop | 2,386 / 1,186 / 592 | 0.50% |  |
-| `goggles_brass_1` | prop | needs a foliage approach (7.8% fragments) | | |
+| `gloves_leather_1` | prop | 1,992 / 990 / 494 | 0.48% |  |
+| `goggles_brass_1` | prop | needs a foliage approach (10.7% fragments) | | |
 | `hair_long_braid_1` | hair | 11,940 / 5,940 / 2,970 | 16.51% | over, at the ceiling |
 | `hat_wide_brim_1` | prop | 1,260 / 626 / 312 | 0.49% | LOD2 from the 192-voxel shell |
 | `key_ornate_1` | prop | 384 / 190 / 94 | 0.49% |  |
-| `lantern_brass_1` | prop | 3,980 / 1,980 / 990 | 5.39% | over, at the ceiling |
+| `lantern_brass_1` | prop | 3,980 / 1,980 / 990 | 3.51% | over, at the ceiling |
 | `mushroom_cluster_1` | prop | 2,616 / 1,300 / 650 | 0.49% |  |
 | `pistol_flintlock_1` | weapon | 478 / 236 / 118 | 0.48% |  |
 | `potion_bottle_1` | prop | 1,446 / 718 / 360 | 0.49% |  |
 | `rock_mossy_1` | prop | 926 / 460 / 230 | 0.48% |  |
 | `staff_wizard_1` | weapon | 354 / 176 / 86 | 0.48% |  |
-| `street_lamp_1` | prop | 370 / 184 / 90 | 0.49% |  |
+| `street_lamp_1` | prop | 384 / 190 / 94 | 0.49% | LOD2 from the 192-voxel shell |
 | `sword_longsword_1` | weapon | 156 / 76 / 38 | 0.48% |  |
 | `table_tavern_1` | prop | 3,444 / 1,712 / 856 | 0.46% | LOD1/2 from the 192-voxel shell |
 | `tome_arcane_1` | prop | 606 / 300 / 150 | 0.47% |  |
 | `tree_dead_1` | prop | needs a foliage approach (8.7% fragments) | | |
 | `tree_oak_1` | prop | needs a foliage approach (5.1% fragments) | | |
 | `tree_pine_1` | prop | needs a foliage approach (6.8% fragments) | | |
-| `tunic_ghost_1` | gear | 3,678 / 2,464 / 2,304 | 0.49% | LOD1/2 short: its thin cloth perforates in a coarser shell |
+| `tunic_ghost_1` | gear | 4,066 / 2,724 / 2,546 | 0.49% | LOD1/2 short: its thin cloth perforates in a coarser shell |
 | `vest_ghost_1` | gear | needs a foliage approach (4.4% fragments) | | |
 | `workbench_tinker_1` | prop | 3,980 / 1,980 / 1,024 | 3.44% | over, at the ceiling |
 | `bush_berry_1` | prop | no raw model (Pixal3D ran out of memory on it) | | |
