@@ -770,7 +770,9 @@ Each worker:
    voxels across its longest side). That closes the raw model's holes and
    drops its hidden insides. It then drops the floating **fragments**:
    pieces under 1% of the main piece's area. When the fragments are 4% of
-   the area or more, the model is **foliage** (see [Foliage](#foliage));
+   the area or more, the model is **foliage** (see [Foliage](#foliage)).
+   Every remesh **thickens** the model's thin sheets first (see
+   [Thin sheets](#thin-sheets));
 4. **simplifies** the shell to the fewest triangles that stay within the
    kind's error tolerance of it (**LOD0**; see [Budgets](#budgets));
 5. **unwraps** LOD0 and **bakes** onto it (see [Textures](#textures)): the
@@ -832,6 +834,30 @@ number:
 | weapon | 3,000 | 0.5% | 1024 | 1.0 m |
 | gear | 8,000 | 0.5% | 2048 | 0.6 m |
 | creature | 20,000 | 0.5% | 2048 | 1.5 m |
+
+### Thin sheets
+
+A voxel remesh keeps a part only where the centres of its voxels fall
+inside it. Pixal3D models some flat parts as **thin sheets**, two faces
+closer together than a voxel: the test set crate's floor is a board 2.3 mm
+thick, under the 256-voxel shell's 3.1 mm. Such a sheet survived only in
+stripes, as it runs at a slant to the voxels' grid, and LOD0 had holes
+there, through which the board under the floor showed as diagonal streaks
+(#111).
+
+So every remesh (the shell, the coarser shells, the edges' shell of the
+condition mask) first moves each vertex of the raw model 0.6 voxels out
+along its normal, which makes every sheet over a voxel thick, and then
+moves each vertex of the shell 0.6 voxels back in. The shell keeps the
+model's size and shape, but gaps narrower than about 1.2 voxels close: the
+slits between planks. The albedo, baked from the raw model, still paints
+them, and the shell has fewer tiny tunnels (see [Budgets](#budgets)), so
+it simplifies further: the test set's table cleans up in a quarter of the
+triangles, and its LODs no longer need a coarser shell.
+
+Only the **foliage** test remeshes the model as it is: thickened, thin
+leaves and twigs would hold together instead of breaking off, and the
+oak's 5.1% of fragments would drop to 0.6%.
 
 ### Orientation
 
@@ -950,9 +976,8 @@ The report says what it did, on the line after the turn:
 ```
 
 and `--report` gives it as `lean` (before and after, in degrees). Squared
-up, the chest's LOD0 is 800 triangles (0.49% off), the crate's 2,752
-(0.49%; LOD2 from the 192-voxel shell) and the table's 3,140 (0.49%; LOD1
-and LOD2 from the 192-voxel shell), against 840, 2,868 and 3,444 as props.
+up, the chest's LOD0 is 666 triangles (0.50% off), the crate's 1,738
+(0.49%) and the table's 840 (0.49%), against 768, 1,992 and 840 as props.
 Give a model that is boxy but shouldn't be squared (a deliberately
 lopsided cabinet) the kind `prop`.
 
@@ -1017,59 +1042,60 @@ manifest, unless `--manifest` names one.
 ### The test set
 
 The first GPU session's 35 test models (`asset_runs/test3d_01`,
-`test3d_02`; local only), cleaned up on a laptop (5 at a time). LOD0
-triangles, LOD1 and LOD2, and LOD0's error (the models without clear
-walls cleaned up again after their turn by symmetry, #94; turned
-differently, they are remeshed on a different grid):
+`test3d_02`; local only), cleaned up on a laptop (4 at a time), as
+props, with their thin sheets thickened (#111). LOD0 triangles, LOD1 and
+LOD2, and LOD0's error:
 
 | Model | Kind | LOD0 / LOD1 / LOD2 | Error | |
 | --- | --- | --- | --- | --- |
-| `anvil_1` | prop | 1,006 / 500 / 250 | 0.48% |  |
-| `axe_battle_1` | weapon | 200 / 98 / 48 | 0.48% |  |
-| `barrel_oak_1` | prop | 2,386 / 1,186 / 592 | 0.48% | LOD1/2 from the 192-voxel shell |
-| `beard_full_1` | beard | 1,198 / 596 / 298 | 0.47% |  |
-| `bed_straw_1` | prop | 3,980 / 1,980 / 990 | 3.31% | over, at the ceiling |
-| `bookshelf_1` | prop | 3,980 / 1,980 / 990 | 1.51% | over, at the ceiling; LOD1/2 from the 192-voxel shell |
-| `boots_leather_1` | prop | 3,980 / 1,979 / 987 | 13.51% | over, at the ceiling |
-| `bow_recurve_1` | weapon | 220 / 108 / 54 | 0.49% |  |
-| `breastplate_ghost_1` | gear | needs a foliage approach (7.2% fragments) | | |
-| `chair_wooden_1` | prop | 640 / 318 / 158 | 0.49% |  |
-| `chest_ironbound_1` | prop | 840 / 416 / 208 | 0.46% |  |
-| `clockwork_device_1` | prop | 3,980 / 1,980 / 990 | 1.19% | over, at the ceiling |
-| `coat_ghost_1` | gear | needs a foliage approach (4.1% fragments) | | |
-| `crate_wooden_1` | prop | 2,868 / 1,426 / 772 | 0.50% | LOD1 from the 128-voxel shell, LOD2 the 192 |
-| `gloves_leather_1` | prop | 1,992 / 990 / 494 | 0.48% |  |
-| `goggles_brass_1` | prop | needs a foliage approach (10.7% fragments) | | |
-| `hair_long_braid_1` | hair | 11,940 / 5,940 / 2,970 | 16.51% | over, at the ceiling |
-| `hat_wide_brim_1` | prop | 1,260 / 626 / 312 | 0.49% | LOD2 from the 192-voxel shell |
-| `key_ornate_1` | prop | 384 / 190 / 94 | 0.49% |  |
-| `lantern_brass_1` | prop | 3,980 / 1,980 / 990 | 3.51% | over, at the ceiling |
-| `mushroom_cluster_1` | prop | 2,616 / 1,300 / 650 | 0.49% |  |
-| `pistol_flintlock_1` | weapon | 478 / 236 / 118 | 0.48% |  |
-| `potion_bottle_1` | prop | 1,446 / 718 / 360 | 0.49% |  |
-| `rock_mossy_1` | prop | 926 / 460 / 230 | 0.48% |  |
-| `staff_wizard_1` | weapon | 354 / 176 / 86 | 0.48% |  |
-| `street_lamp_1` | prop | 384 / 190 / 94 | 0.49% | LOD2 from the 192-voxel shell |
-| `sword_longsword_1` | weapon | 156 / 76 / 38 | 0.48% |  |
-| `table_tavern_1` | prop | 3,444 / 1,712 / 856 | 0.46% | LOD1/2 from the 192-voxel shell |
-| `tome_arcane_1` | prop | 606 / 300 / 150 | 0.47% |  |
-| `tree_dead_1` | prop | needs a foliage approach (8.7% fragments) | | |
-| `tree_oak_1` | prop | needs a foliage approach (5.1% fragments) | | |
-| `tree_pine_1` | prop | needs a foliage approach (6.8% fragments) | | |
-| `tunic_ghost_1` | gear | 4,066 / 2,724 / 2,546 | 0.49% | LOD1/2 short: its thin cloth perforates in a coarser shell |
-| `vest_ghost_1` | gear | needs a foliage approach (4.4% fragments) | | |
-| `workbench_tinker_1` | prop | 3,980 / 1,980 / 1,024 | 3.44% | over, at the ceiling |
+| `anvil_1` | prop | 878 / 436 / 218 | 0.50% |  |
+| `axe_battle_1` | weapon | 208 / 102 / 50 | 0.45% |  |
+| `barrel_oak_1` | prop | 1,446 / 718 / 360 | 0.48% |  |
+| `beard_full_1` | beard | 1,140 / 566 / 282 | 0.47% |  |
+| `bed_straw_1` | prop | 2,868 / 1,426 / 712 | 0.49% |  |
+| `bookshelf_1` | prop | 1,380 / 686 / 370 | 0.49% |  |
+| `boots_leather_1` | prop | 2,386 / 1,186 / 592 | 0.49% |  |
+| `bow_recurve_1` | weapon | 238 / 118 / 58 | 0.46% |  |
+| `breastplate_ghost_1` | gear | needs a foliage approach (7.2% fragments) | |  |
+| `chair_wooden_1` | prop | 606 / 300 / 162 | 0.50% |  |
+| `chest_ironbound_1` | prop | 768 / 382 / 190 | 0.45% |  |
+| `clockwork_device_1` | prop | 3,980 / 1,980 / 990 | 0.54% | over, at the ceiling |
+| `coat_ghost_1` | gear | needs a foliage approach (4.1% fragments) | |  |
+| `crate_wooden_1` | prop | 1,992 / 990 / 494 | 0.44% |  |
+| `gloves_leather_1` | prop | 1,818 / 904 / 450 | 0.50% |  |
+| `goggles_brass_1` | prop | needs a foliage approach (10.7% fragments) | |  |
+| `hair_long_braid_1` | hair | 4,228 / 2,102 / 1,050 | 0.50% |  |
+| `hat_wide_brim_1` | prop | 768 / 382 / 190 | 0.50% |  |
+| `key_ornate_1` | prop | 404 / 200 / 100 | 0.47% |  |
+| `lantern_brass_1` | prop | 1,818 / 904 / 450 | 0.50% |  |
+| `mushroom_cluster_1` | prop | 2,502 / 1,244 / 622 | 0.48% |  |
+| `pistol_flintlock_1` | weapon | 402 / 198 / 98 | 0.48% |  |
+| `potion_bottle_1` | prop | 730 / 362 / 198 | 0.49% | LOD1 from the 192-voxel shell |
+| `rock_mossy_1` | prop | 926 / 460 / 230 | 0.47% |  |
+| `staff_wizard_1` | weapon | 338 / 168 / 82 | 0.46% |  |
+| `street_lamp_1` | prop | 336 / 166 / 82 | 0.48% |  |
+| `sword_longsword_1` | weapon | 170 / 84 / 40 | 0.50% |  |
+| `table_tavern_1` | prop | 840 / 416 / 208 | 0.47% |  |
+| `tome_arcane_1` | prop | 506 / 250 / 124 | 0.50% |  |
+| `tree_dead_1` | prop | needs a foliage approach (8.7% fragments) | |  |
+| `tree_oak_1` | prop | needs a foliage approach (5.1% fragments) | |  |
+| `tree_pine_1` | prop | needs a foliage approach (6.8% fragments) | |  |
+| `tunic_ghost_1` | gear | 1,716 / 852 / 426 | 0.49% |  |
+| `vest_ghost_1` | gear | needs a foliage approach (4.4% fragments) | |  |
+| `workbench_tinker_1` | prop | 1,914 / 952 / 474 | 0.50% |  |
 | `bush_berry_1` | prop | no raw model (Pixal3D ran out of memory on it) | | |
 
 Every solid prop and weapon cleans up, most of them well under their
-ceiling: the longsword in 156 triangles, the chest in 840. The trees, and
-gear whose thin cloth or straps break up, are reported as foliage. The
-models over their tolerance at the ceiling have thin parts the shell keeps
-and 4,000 triangles can't follow (the lantern's wire bail, the bed's straw,
-the workbench's tools). The lantern keeps its shape but loses its thin wire
-bail. A batch entry can give such a model a higher `triangles`. The
-hair, the ghost coat and the boots are too broken in the raw model to be
-usable (hair is #43's). Each model took 15–60 s and at most 4.1 GB.
+ceiling: the longsword in 170 triangles, the chest in 768. The trees, and
+gear whose thin cloth or straps break up, are reported as foliage. Only
+the clockwork device is over its tolerance at the ceiling: its gears have
+more thin parts than 4,000 triangles can follow. A batch entry can give
+such a model a higher `triangles`. Before thin sheets were thickened
+(#111), six more were over, from 1.5% (the bookshelf) to 16.5% (the
+hair): their sheets broke up into holes, which cost triangles and
+lost parts (the lantern's wire bail). The ghost coat is too broken in the
+raw model to be usable, and hair is #43's. Each model took 15–75 s and at
+most 4.2 GB.
 
 ![Eight of the test set: each raw model as Pixal3D made it, seen from the camera that took the image; then the cleaned LOD0 in the painterly prop shader, from the framing's three-quarter view and from the front (tools/render_cleanup_review.gd)](images/cleanup_test_set.jpg)
 
@@ -1078,13 +1104,16 @@ usable (hair is #43's). Each model took 15–60 s and at most 4.1 GB.
 `sample_dense_glb.py` makes dense stand-ins for raw models, turned and
 tilted like a framing's: a hair bust (`--shape bust`), a messy iron-bound
 chest (`--shape chest`: holes, a fin, a hidden inner box, a floating cube,
-a metal lock and bands), a slatted crate (`--shape crate`: narrow gaps
-between its slats, so its shell has many tiny tunnels, as the test set's
-table, crate and barrel do), a leaning box (`--shape box`: it leans 2° to
-its side and 3° to its front, its top tilted 1.5°) and a leafy shrub
-(`--shape shrub`: 600 loose leaves). The GUT test
-`tests/test_cleanup_generated.gd` cleans the chest, the crate, the box (as
-a container, which it squares up, and as a prop, which it leaves leaning)
+a metal lock and bands), a slatted crate (`--shape crate`: gaps between
+its slats just wide enough to stay open in the 256-voxel shell, so it has
+many tiny tunnels, as the test set's table, crate and barrel had before
+#111), a leaning box (`--shape box`: it leans 2° to
+its side and 3° to its front, its top tilted 1.5°), an open bin
+(`--shape bin`: its floor a board 2 mm thick, thinner than a voxel; see
+[Thin sheets](#thin-sheets)) and a leafy shrub (`--shape shrub`: 600
+loose leaves). The GUT test `tests/test_cleanup_generated.gd` cleans the
+chest, the crate, the box (as a container, which it squares up, and as a
+prop, which it leaves leaning), the bin (whose floor must have no holes)
 and the shrub up when Blender is installed.
 
 ```sh
@@ -1099,15 +1128,14 @@ It prints:
 sample_chest_1: raw 67490 triangles -> /tmp/clean/sample_chest_1.glb
   upright on its base (19% of its hull; tilted 15.0 deg); turned 215.0 deg (the wall that faced the camera most squarely to the front; the view's would be 215)
   size 0.900 x 0.675 x 0.750 m (x, y, z; z up), origin at the base
-  shell: 452812 triangles in 1 piece; dropped 219 fragments (0.38% of the area)
-  LOD0: 266 triangles (ceiling 4000; from the 256-voxel shell), 0.42% of its size off the shell (within its tolerance of 0.5%)
-  LOD0: 266, LOD1: 132, LOD2: 64 triangles
+  shell: 448136 triangles in 1 piece; dropped 344 fragments (0.82% of the area)
+  LOD0: 234 triangles (ceiling 4000; from the 256-voxel shell), 0.34% of its size off the shell (within its tolerance of 0.5%)
+  LOD0: 234, LOD1: 116, LOD2: 56 triangles
   1024 px albedo and normal map in the .glb; condition mask sample_chest_1_condition.png
-  (11 s, 1.7 GB at most)
+  (12 s, 1.7 GB at most)
 sample_shrub_1: raw 8220 triangles -> /tmp/clean/sample_shrub_1.glb
-  no flat base (0.3% of its hull), so the view's pitch (15 deg) is undone; turned 215.0 deg (the view's; no clear walls)
+  no flat base (0.3% of its hull), so the view's pitch (15 deg) is undone; turned 215.0 deg (the view's; no clear walls or mirror plane, 2.2% of its size off)
   size 1.088 x 1.122 x 1.200 m (x, y, z; z up), origin at the base
-  shell: 124316 triangles in 1 piece; dropped 540 fragments (54.68% of the area)
 sample_shrub_1: needs a foliage approach, not cleaned up: 54.7% of its surface breaks off into fragments when it is remeshed (thin leaves, needles or twigs; at most 4% for a solid model) (2 s, 0.7 GB at most)
 cleanup_generated.py: 1 of 2 cleaned up; 1 need a foliage approach (sample_shrub_1)
 ```
@@ -1118,8 +1146,8 @@ The crate's LODs come from a coarser shell, on LOD0's texture:
 tools/blender/run.sh tools/blender/sample_dense_glb.py --shape crate --out /tmp/raw/models/sample_crate_1.glb
 tools/blender/run.sh tools/blender/cleanup_generated.py --batch tests/fixtures/asset_batches/cleanup_sample.json --in /tmp/raw/models --out /tmp/clean --only sample_crate_1
 …
-  LOD0: 800 triangles (ceiling 4000; from the 256-voxel shell), 0.43% of its size off the shell (within its tolerance of 0.5%)
-  LOD0: 800, LOD1: 422 (from the 192-voxel shell), LOD2: 198 (from the 192-voxel shell) triangles
+  LOD0: 878 triangles (ceiling 4000; from the 256-voxel shell), 0.46% of its size off the shell (within its tolerance of 0.5%)
+  LOD0: 878, LOD1: 436 (from the 192-voxel shell), LOD2: 218 (from the 192-voxel shell) triangles
 ```
 
 ## Checking the cleanup

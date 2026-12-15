@@ -16,7 +16,8 @@ extends GutTest
 ##   texture (#93); and of its bust, turned the other way than its framing
 ##   asks, which has no clear walls, so its mirror plane finds its front
 ##   (#94); and of its leaning box, squared up as a container but left
-##   leaning as a prop (#102).
+##   leaning as a prop (#102); and of its bin, whose floor, thinner than a
+##   voxel, its shell keeps whole (#111).
 
 const CLEANUP := "res://tools/blender/cleanup_generated.py"
 const SAMPLE := "res://tools/blender/sample_dense_glb.py"
@@ -526,3 +527,65 @@ func _sides(arrays: Dictionary) -> Dictionary:
 ## degrees.
 func _tilt(normal: Vector3) -> float:
 	return rad_to_deg(asin(absf(normal.y)))
+
+
+func test_the_thin_floor_of_a_bin_stays_whole_in_its_shell() -> void:
+	if not _has_blender():
+		pending("Blender is not installed (it is a build-time tool, not a gate)")
+		return
+	# sample_dense_glb.py --shape bin: an open bin whose floor is a board
+	# 2 mm thick, under a voxel of the 256-voxel shell, tilted a little to
+	# the voxels' grid, as Pixal3D models the floor of a crate (#111). A
+	# plain remesh keeps it only where the voxels' centres fall inside it:
+	# diagonal stripes of holes.
+	var raw := _scratch("raw")
+	var made := _blender(SAMPLE, ["--out", raw.path_join("sample_bin_1.glb"), "--shape", "bin"])
+	assert_eq(made[0], 0, made[1])
+	var out := _scratch("out")
+	var result := _blender(CLEANUP, ["--batch", ProjectSettings.globalize_path(BATCH), "--in", raw,
+		"--out", out, "--report", _scratch("report.json")])
+	assert_eq(result[0], 0, result[1])
+	assert_eq(_report().get("sample_bin_1", {}).get("status"), "ok", result[1])
+	var glb := out.path_join("sample_bin_1.glb")
+	for lod in ["LOD0", "LOD2"]:
+		var arrays := _glb_arrays(glb, "sample_bin_1_" + lod)
+		assert_false(arrays.is_empty(), "%s loads" % lod)
+		if arrays.is_empty():
+			continue
+		var holes := _floor_holes(arrays)
+		assert_gt(holes.y, 0, "%s: its floor was probed" % lod)
+		assert_eq(holes.x, 0, "%s: %d of %d points of its floor are holes, not floor" % [lod, holes.x, holes.y])
+
+
+## How many points of a grid over the bin's inside (x) are under no
+## upward-facing triangle of the mesh [param arrays] low enough to be its
+## floor, out of how many (y). The bin is 0.8 x 0.6 x 0.4 m with walls
+## 0.03 m thick, its floor 0.05 m up (Godot's frame: +Y up).
+func _floor_holes(arrays: Dictionary) -> Vector2i:
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var box := AABB(vertices[0], Vector3.ZERO)
+	for v in vertices:
+		box = box.expand(v)
+	var floor_triangles: Array[PackedVector2Array] = []
+	for t in range(0, indices.size(), 3):
+		var a := vertices[indices[t]]
+		var b := vertices[indices[t + 1]]
+		var c := vertices[indices[t + 2]]
+		# Godot's front faces wind clockwise: this cross product points out.
+		var normal := (c - a).cross(b - a)
+		if normal.length() > 0.0 and normal.normalized().y > 0.7 and maxf(a.y, maxf(b.y, c.y)) < 0.2:
+			floor_triangles.append(PackedVector2Array([Vector2(a.x, a.z), Vector2(b.x, b.z), Vector2(c.x, c.z)]))
+	var inside := Vector2(box.size.x, box.size.z) / 2.0 - Vector2(0.07, 0.07)
+	var centre := Vector2(box.get_center().x, box.get_center().z)
+	var holes := Vector2i.ZERO
+	for i in 17:
+		for j in 13:
+			var point := centre + inside * Vector2(i / 8.0 - 1.0, j / 6.0 - 1.0)
+			var covered := false
+			for triangle in floor_triangles:
+				if Geometry2D.point_is_inside_triangle(point, triangle[0], triangle[1], triangle[2]):
+					covered = true
+					break
+			holes += Vector2i(0 if covered else 1, 1)
+	return holes
