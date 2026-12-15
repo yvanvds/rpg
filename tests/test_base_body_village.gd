@@ -178,8 +178,10 @@ func test_sprinting_plays_run_with_the_feet_keeping_pace() -> void:
 	await _shot("run")
 
 
-## A shorter body takes shorter strides, so it plays walk and run faster at
-## the same speed (#47). The model goes back to the default look after.
+## A shorter body takes shorter strides, so it plays walk and run faster for
+## its speed (#47); and it moves slower than the base body, by the square
+## root of its leg length (#51). The model goes back to the default look
+## after.
 func test_a_dwarf_shaped_player_plays_walk_and_run_to_its_stride() -> void:
 	var looks := CharacterAppearance.preset("dwarf")
 	assert_true(looks.apply(_model()))
@@ -189,7 +191,10 @@ func test_a_dwarf_shaped_player_plays_walk_and_run_to_its_stride() -> void:
 	await wait_physics_frames(45)
 	assert_eq(animation_player.current_animation, "Walk")
 	var speed := Vector2(_player.velocity.x, _player.velocity.z).length()
-	assert_almost_eq(speed, _player.walk_speed, 0.05, "the same walking speed as any body")
+	var speed_scale := sqrt(CharacterAppearance.leg_length_scale(_model()))
+	assert_almost_eq(_player.body_speed_scale(), speed_scale, 0.0001)
+	assert_lt(speed_scale, 0.9, "a dwarf's legs are shorter")
+	assert_almost_eq(speed, _player.walk_speed * speed_scale, 0.05, "walks slower than the base body")
 	var walk_scale := speed / CharacterAnimations.ground_speed_on(animation_player, &"Walk")
 	assert_almost_eq(animation_player.speed_scale, walk_scale, 0.01, "walks at the dwarf's stride")
 	assert_gt(walk_scale, speed / CharacterAnimations.ground_speed(&"Walk") * 1.3,
@@ -203,6 +208,7 @@ func test_a_dwarf_shaped_player_plays_walk_and_run_to_its_stride() -> void:
 	assert_almost_eq(animation_player.speed_scale,
 			speed / CharacterAnimations.ground_speed_on(animation_player, &"Jog_Fwd"), 0.01,
 			"runs at the dwarf's stride")
+	assert_almost_eq(speed, _player.sprint_speed * speed_scale, 0.1, "sprints slower than the base body")
 	assert_true(CharacterAppearance.new().apply(_model()))
 
 

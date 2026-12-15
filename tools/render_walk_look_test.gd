@@ -1,10 +1,12 @@
 extends SceneTree
 ## Renders the walk-cadence look test (#51): the real player, in the real
 ## village, walking and then sprinting in a straight line, as frame
-## sequences for the owner to judge in motion. Every body moves at the same
-## speed (docs/DESIGN.md, "Player character"), and walk and run play at the
-## rate that keeps its feet on the ground, so a short-legged body steps much
-## faster than the base body.
+## sequences for the owner to judge in motion. A body moves at the base
+## body's speed times the square root of its leg length relative to the base
+## body's (Player.body_speed_scale; docs/DESIGN.md, "Player character"), and
+## walk and run play at the rate that keeps its feet on the ground, so a
+## short-legged body moves slower and steps a little faster than the base
+## body.
 ##
 ## Each body ([constant BODIES]) is shaped onto the player
 ## (Player.set_appearance), stood in the square facing its longest clear
@@ -17,9 +19,10 @@ extends SceneTree
 ## hidden.
 ##
 ## It writes <out>/<body>_<view>/frame_NNNN.png (one per frame, at the
-## --fixed-fps rate) and <out>/summary.json (each body's leg scales, and the
-## playback rate and steps per second of its walk and run), and prints the
-## summary. Join a sequence with ffmpeg, e.g.
+## --fixed-fps rate) and <out>/summary.json (each body's leg scales, leg
+## length scale and speed scale, and the speed, playback rate and steps per
+## second of its walk and run), and prints the summary. Join a sequence
+## with ffmpeg, e.g.
 ##
 ##     ffmpeg -framerate 30 -i OUT/dwarf_side/frame_%04d.png -pix_fmt yuv420p dwarf_side.mp4
 ##
@@ -203,6 +206,8 @@ func _render(out: String, body: String, view: String, fps: float) -> Dictionary:
 	var stats := {"leg_scales": [], "walk": {}, "run": {}}
 	var legs := CharacterAppearance.leg_scales(player.get_model())
 	stats.leg_scales = [snappedf(legs.x, 0.001), snappedf(legs.y, 0.001)]
+	stats.leg_length_scale = snappedf(CharacterAppearance.leg_length_scale(player.get_model()), 0.001)
+	stats.speed_scale = snappedf(player.body_speed_scale(), 0.001)
 	for frame in frames:
 		var t := frame / fps
 		if t >= STAND_SEC:
@@ -232,7 +237,7 @@ func _measure(player: Player, stats: Dictionary) -> void:
 	if animation != &"walk" and animation != &"run":
 		return
 	var speed := Vector2(player.velocity.x, player.velocity.z).length()
-	var target := player.walk_speed if animation == &"walk" else player.sprint_speed
+	var target := player.body_walk_speed() if animation == &"walk" else player.body_sprint_speed()
 	if absf(speed - target) > 0.05:
 		return
 	var animation_player := CharacterAnimations.find_player(player.get_model())

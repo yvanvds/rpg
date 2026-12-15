@@ -146,6 +146,16 @@ func test_shaped_legs_scale_the_ground_speed_to_their_stride() -> void:
 		var looks: CharacterAppearance = bodies[body]
 		assert_true(looks.apply(_model()), body)
 		var legs := CharacterAppearance.leg_scales(_model())
+		var length := CharacterAppearance.leg_length_scale(_model())
+		assert_true(length > minf(legs.x, legs.y) - 0.0001 and length < maxf(legs.x, legs.y) + 0.0001,
+				"%s: the leg's length scale (%.3f) lies between its thigh's and shin's (%s)" % [body, length, legs])
+		assert_almost_eq(_player.body_speed_scale(), sqrt(length), 0.0001,
+				"%s: moves at the square root of its leg length (#51)" % body)
+		if body == "long legs":
+			assert_gt(_player.body_walk_speed(), _player.walk_speed, "%s: walks faster" % body)
+		elif body != "short thighs, long shins":
+			assert_lt(_player.body_walk_speed(), _player.walk_speed, "%s: walks slower" % body)
+			assert_lt(_player.body_sprint_speed(), _player.sprint_speed, "%s: sprints slower" % body)
 		match body:
 			"long legs":
 				assert_gt(minf(legs.x, legs.y), 1.3, "%s: longer thighs and shins (%s)" % [body, legs])
@@ -183,16 +193,22 @@ func test_a_baked_body_keeps_its_scaled_ground_speed() -> void:
 	var live := CharacterAnimations.ground_speed_on(_animation_player(), &"Walk")
 	assert_true(looks.bake(_model()))
 	assert_almost_eq(CharacterAnimations.ground_speed_on(_animation_player(), &"Walk"), live, 0.0001)
+	assert_lt(CharacterAppearance.leg_length_scale(_model()), 0.8, "a baked dwarf keeps its leg length")
 	assert_lt(live, CharacterAnimations.ground_speed(&"Walk") * 0.8, "a dwarf's stride is shorter")
 
 
 func test_an_unshaped_body_keeps_the_clips_ground_speed() -> void:
 	assert_eq(CharacterAppearance.leg_scales(_model()), Vector2.ONE, "no appearance applied")
+	assert_eq(CharacterAppearance.leg_length_scale(_model()), 1.0, "no appearance applied")
+	assert_eq(_player.body_speed_scale(), 1.0, "the base body moves at the base speeds")
+	assert_eq(_player.body_walk_speed(), _player.walk_speed)
+	assert_eq(_player.body_sprint_speed(), _player.sprint_speed)
 	for clip: StringName in CharacterAnimations.GROUND_SPEEDS:
 		assert_eq(CharacterAnimations.ground_speed_on(_animation_player(), clip), CharacterAnimations.ground_speed(clip))
 	assert_true(CharacterAppearance.new().apply(_model()))
 	assert_almost_eq(CharacterAppearance.leg_scales(_model()), Vector2.ONE, Vector2.ONE * 0.0001,
 			"the default appearance")
+	assert_almost_eq(CharacterAppearance.leg_length_scale(_model()), 1.0, 0.0001, "the default appearance")
 	for clip: StringName in CharacterAnimations.GROUND_SPEEDS:
 		assert_almost_eq(CharacterAnimations.ground_speed_on(_animation_player(), clip),
 				CharacterAnimations.ground_speed(clip), 0.0001, "%s on the default appearance" % clip)
