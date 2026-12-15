@@ -6,6 +6,14 @@ extends Node3D
 ## [member chunk_size] tile (so tiles out of view are culled), and, with a
 ## [member collision_radius], gets a cylinder collider per copy (tree trunks).
 ##
+## A model whose meshes have visibility ranges (LODs, such as the trees'
+## [code]*_LOD0[/code] to [code]_LOD2[/code]) keeps them: each mesh's
+## MultiMeshInstance3D gets its range, cut at [member visibility_range], so
+## only the LOD for the distance is drawn. A MultiMeshInstance3D's range is
+## measured from the centre of its tile, so all the copies in a tile swap LOD
+## at once; such models are tiled by the smaller [member lod_chunk_size], and
+## all the meshes of a tile share its bounds, so they swap together.
+##
 ## Placement is deterministic: the same [member random_seed] gives the same layout.
 ## Copies keep off paths, painted pads and river banks (see
 ## [method Terrain.is_clear]), and at least [member min_distance] apart.
@@ -41,6 +49,9 @@ extends Node3D
 @export var cast_shadow := true
 ## Tiles of this size, in metres, are drawn and culled separately.
 @export var chunk_size := 64.0
+## Tile size, in metres, for models with LODs: the copies in a tile swap LOD
+## at the distance of the tile's centre, at most half a diagonal off theirs.
+@export var lod_chunk_size := 16.0
 ## Beyond this distance, in metres, from the camera copies are not drawn.
 ## Zero: always drawn.
 @export var visibility_range := 0.0
@@ -105,14 +116,20 @@ func build() -> void:
 	# Group the copies by model and tile.
 	var groups := {}
 	for i in transforms.size():
-		var tile := Vector2i(floori(placed[i].x / chunk_size), floori(placed[i].y / chunk_size)) \
-				if chunk_size > 0.0 else Vector2i.ZERO
+		var size := lod_chunk_size if _has_lods(meshes[picks[i]]) else chunk_size
+		var tile := Vector2i(floori(placed[i].x / size), floori(placed[i].y / size)) \
+				if size > 0.0 else Vector2i.ZERO
 		var key := [picks[i], tile]
 		if not groups.has(key):
 			groups[key] = []
 		groups[key].append(transforms[i])
 	for key in groups:
+		var lods := _has_lods(meshes[key[0]])
+		var tile_instances: Array[MultiMeshInstance3D] = []
 		for entry in meshes[key[0]]:
+			var span := _combined_range(entry[2], visibility_range)
+			if span[2] > 0.0 and span[0] >= span[2]:
+				continue  # This LOD starts beyond the scatter's own range.
 			var multimesh := MultiMesh.new()
 			multimesh.transform_format = MultiMesh.TRANSFORM_3D
 			multimesh.mesh = entry[0]
@@ -123,10 +140,27 @@ func build() -> void:
 			instance.multimesh = multimesh
 			instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadow \
 					else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			instance.visibility_range_end = visibility_range
+			instance.visibility_range_begin = span[0]
+			instance.visibility_range_begin_margin = span[1]
+			instance.visibility_range_end = span[2]
+			instance.visibility_range_end_margin = span[3]
 			instance.set_meta(&"scatter_generated", true)
 			instance.top_level = true
 			add_child(instance)
+			tile_instances.append(instance)
+		if lods and not tile_instances.is_empty():
+			# One shared box: the range is measured from its centre, so the
+			# trunk and the leaves of a tile swap LOD together.
+			# (From the transforms, not the MultiMeshes: without a renderer
+			# a MultiMesh keeps no transforms.)
+			var bounds := AABB()
+			for entry in meshes[key[0]]:
+				var mesh_box: AABB = (entry[1] as Transform3D) * (entry[0] as Mesh).get_aabb()
+				for xform: Transform3D in groups[key]:
+					var box := xform * mesh_box
+					bounds = box if bounds.size == Vector3.ZERO else bounds.merge(box)
+			for instance in tile_instances:
+				instance.custom_aabb = bounds
 
 	if collision_radius > 0.0:
 		var body := StaticBody3D.new()
@@ -161,7 +195,29 @@ func _slope_up(point: Vector2) -> float:
 	return Vector3(-dx, 2.0 * step, -dz).normalized().y
 
 
-## The meshes of [param model] with their transforms relative to its root.
+## Whether any of [param entries] (from [method _model_meshes]) has a
+## visibility range: the model has LODs.
+static func _has_lods(entries: Array) -> bool:
+	for entry in entries:
+		if entry[2].x > 0.0 or entry[2].z > 0.0:
+			return true
+	return false
+
+
+## A mesh's visibility range [param span] (begin, begin margin, end, end margin;
+## an end of zero is no end) cut at [param limit] (zero: no limit), as an
+## array in the same order.
+static func _combined_range(span: Vector4, limit: float) -> Array[float]:
+	var end := span.z
+	var end_margin := span.w
+	if limit > 0.0 and (end <= 0.0 or limit < end):
+		end = limit
+		end_margin = 0.0
+	return [span.x, span.y, end, end_margin]
+
+
+## The meshes of [param model], each as [mesh, transform relative to the
+## model's root, visibility range (begin, begin margin, end, end margin)].
 static func _model_meshes(model: PackedScene) -> Array:
 	var result := []
 	var root := model.instantiate()
@@ -173,7 +229,10 @@ static func _model_meshes(model: PackedScene) -> Array:
 		if node is Node3D and node != root:
 			xform = xform * (node as Node3D).transform
 		if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
-			result.append([(node as MeshInstance3D).mesh, xform])
+			var mi := node as MeshInstance3D
+			var span := Vector4(mi.visibility_range_begin, mi.visibility_range_begin_margin,
+					mi.visibility_range_end, mi.visibility_range_end_margin)
+			result.append([mi.mesh, xform, span])
 		for child in node.get_children():
 			stack.append([child, xform])
 	root.free()

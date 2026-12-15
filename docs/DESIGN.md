@@ -2084,8 +2084,10 @@ What the spike found, on Godot 4.8 (the addon was made on 4.6.2):
    `MultiMeshInstance3D`s, and a MultiMesh instance's transform is part of
    `MODEL_MATRIX`, so each copy sways in its own phase
    (`tests/test_trees.gd` renders scattered oaks twice, 0.3 s apart: the
-   frames differ with wind and are the same without). Scatter draws every
-   LOD of a model at once for now (#98).
+   frames differ with wind and are the same without). Scattered, a tree
+   keeps its LODs: each LOD's `MultiMeshInstance3D` gets the LOD's
+   visibility range, so only the LOD for the distance is drawn (#98; see
+   "Dressing").
 
 The sample oak, side-lit from the left and back-lit from behind, beside the
 base body; below, its LOD1 and LOD2
@@ -2399,7 +2401,14 @@ starts it. Its layout follows [`WORLD.md`](WORLD.md#the-map).
   rocks and trees over an area, keeping off roads, pads and river banks, with a
   fixed seed so the layout never changes by itself. Copies are drawn with
   `MultiMeshInstance3D`s in 64 m tiles; trees, bushes and rocks get a cylinder
-  collider each. Gears, pipes and a boiler stand round Fizzwick's workshop.
+  collider each. A model with LODs (meshes with visibility ranges, like the
+  trees' `_LOD0` to `_LOD2`) keeps them: each mesh's `MultiMeshInstance3D`
+  gets its range, cut at the Scatter's own `visibility_range` (a LOD that
+  would start past it is not built). A `MultiMeshInstance3D`'s range is
+  measured from the centre of its box, so a whole tile swaps LOD at once;
+  such models are tiled by `lod_chunk_size` (16 m), so a copy swaps within
+  about 11 m of its LOD distance, and every mesh of a tile shares one box,
+  so the trunk and the leaves swap together (#98). Gears, pipes and a boiler stand round Fizzwick's workshop.
 - **Boundaries** are natural, not invisible walls: outside the walkable area
   the ground climbs steeper than 45°, with the Elderwood on the hills to the
   north and woods all round; the river runs along the east side; a rockslide
