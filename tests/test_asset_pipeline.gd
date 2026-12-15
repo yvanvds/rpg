@@ -9,8 +9,13 @@ extends GutTest
 ## from the first paid run, #87), images_to_3d.py going on past a failed
 ## image (with --fake), and the RPG_ASSET_DATA setting. The style block and
 ## framings tested on the first GPU session (#90) are pinned word for word.
+## The texture kinds (#99): trees_01's bark and leaf clusters are planned as
+## textures, never models, and cut_out.py (its key matte) and
+## finish_textures.py turn stand-in images into a seamless bark and a
+## trimmed leaf cluster, when python3 has Pillow and NumPy.
 
 const HAIR_01 := "res://asset_batches/hair_01.json"
+const TREES_01 := "res://asset_batches/trees_01.json"
 const BROKEN := "res://tests/fixtures/asset_batches/broken_batch.json"
 const TWO_IMAGES := "res://tests/fixtures/asset_batches/two_images.json"
 const FRAMING_CHECK := "res://tests/fixtures/asset_batches/framing_check.json"
@@ -40,7 +45,11 @@ const SCRIPTS: Array[String] = [
 	"res://tools/asset_pipeline/generate_images.py",
 	"res://tools/asset_pipeline/contact_sheet.py",
 	"res://tools/asset_pipeline/images_to_3d.py",
+	"res://tools/asset_pipeline/cut_out.py",
+	"res://tools/asset_pipeline/finish_textures.py",
 ]
+const CUT_OUT := "res://tools/asset_pipeline/cut_out.py"
+const FINISH := "res://tools/asset_pipeline/finish_textures.py"
 const CLEANUP := "res://tools/blender/cleanup_generated.py"
 const SETUP := "res://tools/asset_pipeline/setup_instance.sh"
 const OUT := "user://test_asset_pipeline/"
@@ -59,6 +68,8 @@ const BROKEN_MESSAGES: Array[String] = [
 	"framing preset \"hair_on_mannequin_3q\" is not for weapon",
 	"\"triangles\" 4 must be a whole number from 12 to 100000",
 	"framing preset \"prop_3q\" is not for gear",
+	"\"triangles\" is only for a kind that makes a model; bark makes a texture",
+	"framing preset \"prop_3q\" is not for leaf_cluster",
 	"the batch is not valid; nothing was done",
 ]
 
@@ -405,3 +416,194 @@ func test_asset_runs_gdignore_is_committed_and_the_rest_stays_ignored() -> void:
 	assert_ne(tracked, 0, "asset_runs/.gdignore is not gitignored")
 	var other := OS.execute("git", ["-C", root, "check-ignore", "-q", "asset_runs/x/model.glb"])
 	assert_eq(other, 0, "the rest of asset_runs/ stays gitignored")
+
+
+# --- The texture kinds (#99) ---------------------------------------------------------
+
+
+## Whether python3 has Pillow and NumPy, which the texture steps need.
+func _has_imaging() -> bool:
+	return OS.execute("python3", PackedStringArray(["-I", "-c", "import PIL, numpy"])) == 0
+
+
+## Writes an empty stand-in for each kept image of trees_01 named in [stems]
+## under [out]/trees_01/.
+func _keep(out: String, stems: Array) -> void:
+	for stem: String in stems:
+		_write(out.path_join("trees_01/%s.png" % stem))
+
+
+func test_trees_01_dry_runs_plan_the_bark_and_leaves_as_textures_not_models() -> void:
+	var out := _scratch("runs")
+	_keep(out, ["oak_bark_1", "oak_leaves_2", "oak_leaves_v5_1"])
+	var generate: Variant = _python(SCRIPTS[0], [ProjectSettings.globalize_path(TREES_01), "--out", out, "--dry-run"])
+	if generate == null:
+		pending("python3 is not available")
+		return
+	assert_eq(generate[0], 0, generate[1])
+	assert_string_contains(generate[1], "batch trees_01: 4 assets (2 bark, 2 leaf_cluster), 16 images")
+	assert_string_contains(generate[1], "\noak_bark (bark, 1024x1024; a texture, tiled, with finish_textures.py; not a model):")
+	assert_string_contains(generate[1],
+		"\noak_leaves (leaf_cluster, 1024x1024; a texture, cut out, with finish_textures.py; not a model):")
+
+	var models: Variant = _python(SCRIPTS[2], [ProjectSettings.globalize_path(TREES_01), "--out", out, "--dry-run"])
+	assert_eq(models[0], 0, models[1])
+	assert_string_contains(models[1], "16 images are of texture kinds, not models (3 kept)")
+	assert_string_contains(models[1], "0 to turn into models")
+	assert_false(models[1].contains(".glb"), "no image of trees_01 is planned as a model: " + models[1])
+
+	var mattes: Variant = _python(CUT_OUT, [ProjectSettings.globalize_path(TREES_01), "--out", out, "--dry-run"])
+	assert_eq(mattes[0], 0, mattes[1])
+	assert_string_contains(mattes[1], "2 cut-out images kept")
+	assert_string_contains(mattes[1], "oak_leaves_2.png -> mattes/oak_leaves_2.png")
+	assert_false(mattes[1].contains("oak_bark_1.png ->"), "the bark is tiled, not cut out")
+
+	var dest := _scratch("dest")
+	var finish: Variant = _python(FINISH, [ProjectSettings.globalize_path(TREES_01), "--out", out, "--dest", dest,
+		"--dry-run"])
+	assert_eq(finish[0], 0, finish[1])
+	assert_string_contains(finish[1], "oak_bark_1.png (bark, a texture, not a model): tiled, 1024 px square -> "
+		+ dest.path_join("oak_bark_1.png"))
+	assert_string_contains(finish[1], "oak_leaves_2.png (leaf_cluster, a texture, not a model): cut out with "
+		+ "mattes/oak_leaves_2.png (missing: run cut_out.py on the instance and fetch mattes/)")
+	assert_false(DirAccess.dir_exists_absolute(dest), "a dry run writes nothing")
+
+	# A model of a texture kind's image is no model of the batch.
+	_write(out.path_join("trees_01/models/oak_bark_1.glb"))
+	var cleanup: Variant = _python(CLEANUP, ["--batch", ProjectSettings.globalize_path(TREES_01),
+		"--in", out.path_join("trees_01/models"), "--out", dest, "--dry-run"])
+	assert_ne(cleanup[0], 0, "cleanup_generated.py refuses a model of a texture: " + cleanup[1])
+	assert_string_contains(cleanup[1], "not models of batch trees_01: oak_bark_1.glb")
+
+
+func test_cut_out_pins_the_birefnet_that_setup_instance_downloads() -> void:
+	var regex := RegEx.create_from_string("BIREFNET_REVISION = \"([0-9a-f]+)\"")
+	var found := regex.search(FileAccess.get_file_as_string(CUT_OUT))
+	assert_not_null(found)
+	assert_true(FileAccess.get_file_as_string(SETUP).contains("\"ZhengPeng7/BiRefNet %s cache -\"" % found.get_string(1)),
+		"cut_out.py loads the BiRefNet revision setup_instance.sh downloads")
+
+
+func test_texture_framings_are_for_the_texture_kinds_only() -> void:
+	var styles: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(STYLES))
+	var kinds: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(KINDS))["kinds"]
+	assert_eq(kinds["bark"]["makes"], "texture")
+	assert_eq(kinds["bark"]["finish"], "tile")
+	assert_eq(kinds["leaf_cluster"]["makes"], "texture")
+	assert_eq(kinds["leaf_cluster"]["finish"], "cut_out")
+	for name: String in styles["framing_presets"]:
+		var framing: Dictionary = styles["framing_presets"][name]
+		var makes := {}
+		for kind: String in framing["kinds"]:
+			makes[kinds[kind]["makes"]] = true
+		assert_eq(makes.size(), 1, "framing %s is for models or for textures, not both" % name)
+	assert_eq(styles["framing_presets"]["bark_flat"]["kinds"], ["bark"])
+	assert_eq(styles["framing_presets"]["leaf_cluster_flat"]["kinds"], ["leaf_cluster"])
+	assert_true(styles["style_blocks"].has("painterly_texture_v1"))
+
+
+## A stand-in bark: a gradient across and up, so the raw image's opposite
+## edges are as far apart as can be.
+func _gradient_bark(path: String) -> void:
+	var image := Image.create_empty(256, 256, false, Image.FORMAT_RGB8)
+	for y in 256:
+		for x in 256:
+			image.set_pixel(x, y, Color(x / 255.0, y / 255.0, 0.3))
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	image.save_png(path)
+
+
+## A stand-in leaf cluster on a plain light grey background: a round clump,
+## its stem off to the right of the clump's middle, ending at y 200.
+func _leaf_cluster(path: String) -> void:
+	var image := Image.create_empty(256, 256, false, Image.FORMAT_RGB8)
+	image.fill(Color8(200, 200, 200))
+	for y in 256:
+		for x in 256:
+			if Vector2(x, y).distance_to(Vector2(120, 100)) < 50:
+				image.set_pixel(x, y, Color8(40, 120, 70))
+	image.fill_rect(Rect2i(140, 150, 6, 50), Color8(90, 60, 30))
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	image.save_png(path)
+
+
+func test_finish_textures_tiles_the_bark_and_cuts_out_the_leaves() -> void:
+	if not _has_imaging():
+		pending("python3 has no Pillow and NumPy")
+		return
+	var out := _scratch("runs")
+	var dest := _scratch("dest")
+	_gradient_bark(out.path_join("trees_01/oak_bark_1.png"))
+	_leaf_cluster(out.path_join("trees_01/oak_leaves_2.png"))
+	var batch := ProjectSettings.globalize_path(TREES_01)
+	var mattes: Variant = _python(CUT_OUT, [batch, "--out", out, "--method", "key"])
+	assert_eq(mattes[0], 0, mattes[1])
+	assert_true(FileAccess.file_exists(out.path_join("trees_01/mattes/oak_leaves_2.png")), "the matte is written")
+	assert_false(FileAccess.file_exists(out.path_join("trees_01/mattes/oak_bark_1.png")), "the bark has no matte")
+	var finish: Variant = _python(FINISH, [batch, "--out", out, "--dest", dest])
+	assert_eq(finish[0], 0, finish[1])
+	assert_string_contains(finish[1], "2 of 2 made")
+
+	var bark := Image.load_from_file(dest.path_join("oak_bark_1.png"))
+	assert_eq(bark.get_size(), Vector2i(1024, 1024), "the bark is its kind's texture_size")
+	var seam := 0.0
+	for i in 1024:
+		seam = maxf(seam, absf(bark.get_pixel(0, i).r - bark.get_pixel(1023, i).r))
+		seam = maxf(seam, absf(bark.get_pixel(i, 0).g - bark.get_pixel(i, 1023).g))
+	assert_lt(seam, 0.02, "the bark's opposite edges meet: it tiles both ways (the raw image's are 1.0 apart)")
+	assert_almost_eq(bark.get_pixel(512, 512).r, 0.5, 0.05, "the middle stays as painted")
+
+	var leaves := Image.load_from_file(dest.path_join("oak_leaves_2.png"))
+	var size := leaves.get_size()
+	assert_eq(maxi(size.x, size.y), 512, "the leaf cluster's longer side is its kind's texture_size")
+	assert_eq(size.x % 4, 0)
+	assert_eq(size.y % 4, 0)
+	assert_lt(leaves.get_pixel(0, 0).a, 0.1, "the background is cut out")
+	assert_lt(leaves.get_pixel(size.x - 1, 0).a, 0.1)
+	assert_gt(leaves.get_pixel(size.x / 2, size.y - 1).a, 0.5, "the stem is at the centre of the bottom edge")
+	assert_lt(leaves.get_pixel(size.x / 8, size.y - 1).a, 0.1, "and nothing else is on the bottom edge")
+	var top := -1
+	for y in size.y:
+		for x in size.x:
+			if leaves.get_pixel(x, y).a >= 0.5:
+				top = y
+				break
+		if top >= 0:
+			break
+	assert_between(top, 4, 20, "the clump is trimmed to its margin (4 px before scaling) from the top")
+
+	var bark_import := FileAccess.get_file_as_string(dest.path_join("oak_bark_1.png.import"))
+	assert_string_contains(bark_import, "mipmaps/generate=true")
+	assert_string_contains(bark_import, "mipmaps/preserve_alpha_test_coverage=false")
+	var leaves_import := FileAccess.get_file_as_string(dest.path_join("oak_leaves_2.png.import"))
+	assert_string_contains(leaves_import, "mipmaps/preserve_alpha_test_coverage=true")
+	assert_string_contains(leaves_import, "mipmaps/alpha_test_threshold=0.5")
+
+
+func test_finish_textures_records_each_texture_with_its_provenance() -> void:
+	if not _has_imaging():
+		pending("python3 has no Pillow and NumPy")
+		return
+	var out := _scratch("runs")
+	_leaf_cluster(out.path_join("trees_01/oak_leaves_1.png"))
+	var manifest := _scratch("asset_manifest.json")
+	_write(manifest, "{\"_comment\": \"\", \"assets\": {}, \"hand_made\": []}\n")
+	var batch := ProjectSettings.globalize_path(TREES_01)
+	var missing: Variant = _python(FINISH, [batch, "--out", out, "--dest", _scratch("dest"), "--manifest", manifest])
+	assert_eq(missing[0], 1, "a cut-out with no matte fails: " + missing[1])
+	assert_string_contains(missing[1], "run cut_out.py on the instance")
+	var result: Variant = _python(FINISH, [batch, "--out", out, "--dest", _scratch("dest"), "--manifest", manifest,
+		"--matte", "key"])
+	assert_eq(result[0], 0, result[1])
+	var assets: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(manifest))["assets"]
+	assert_eq(assets.size(), 1, str(assets))
+	for path: String in assets:
+		var entry: Dictionary = assets[path]
+		assert_true(path.ends_with("/oak_leaves_1.png"), path)
+		assert_eq(entry["tool"], "res://tools/asset_pipeline/finish_textures.py")
+		assert_eq(entry["status"], "draft")
+		assert_eq(entry["batch"], "trees_01")
+		assert_eq(entry["id"], "oak_leaves")
+		assert_eq(entry["variant"], 1.0)
+		assert_eq(entry["matte"], "key")
+		assert_eq(String(entry["image_sha256"]).length(), 64)

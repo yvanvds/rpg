@@ -160,7 +160,12 @@
 		"res://assets/mossbrook_props/gear_small.glb": {"tool": "res://tools/generate_props.gd", "status": "approved"},
 		"res://assets/mossbrook_props/pipe_elbow.glb": {"tool": "res://tools/generate_props.gd", "status": "approved"},
 		"res://assets/mossbrook_props/pipe_straight.glb": {"tool": "res://tools/generate_props.gd", "status": "approved"},
-		"res://assets/mossbrook_props/pipe_valve.glb": {"tool": "res://tools/generate_props.gd", "status": "approved"}
+		"res://assets/mossbrook_props/pipe_valve.glb": {"tool": "res://tools/generate_props.gd", "status": "approved"},
+		"res://assets/trees/berry_bush.scn": {"tool": "res://tools/generate_trees.gd", "status": "draft"},
+		"res://assets/trees/oak.scn": {"tool": "res://tools/generate_trees.gd", "status": "draft"},
+		"res://assets/trees/textures/bark.png": {"tool": "res://tools/generate_tree_textures.gd", "status": "draft"},
+		"res://assets/trees/textures/berry_leaves.png": {"tool": "res://tools/generate_tree_textures.gd", "status": "draft"},
+		"res://assets/trees/textures/leaves.png": {"tool": "res://tools/generate_tree_textures.gd", "status": "draft"}
 	},
 	"hand_made": [
 		"res://assets/characters/base_body/body_skin.tres",
@@ -173,6 +178,10 @@
 		"res://assets/gear/gear_metal.tres",
 		"res://assets/mossbrook_items/LICENSE.txt",
 		"res://assets/mossbrook_portraits/LICENSE.txt",
-		"res://assets/mossbrook_props/LICENSE.txt"
+		"res://assets/mossbrook_props/LICENSE.txt",
+		"res://assets/trees/LICENSE.txt",
+		"res://assets/trees/bark.tres",
+		"res://assets/trees/berry_leaves.tres",
+		"res://assets/trees/leaves.tres"
 	]
 }

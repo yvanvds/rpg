@@ -1210,7 +1210,12 @@ an NPC of another race (Fizzwick, a gnome) is still a KayKit character (see
   the walk but misses the jog by over 40%, where the thigh's swing works
   against the shin's while the foot is down. The shortest legs the sliders
   make (leg length and height both at −1) walk at about 3× the clip's
-  rate; the dwarf preset at about 2.5×.
+  rate; the dwarf preset at about 2.5×. Whether that cadence looks right is
+  the owner's call (#51; see [Open questions](#open-questions)):
+  `tools/render_walk_look_test.gd` renders the look test, the base body,
+  the dwarf preset and those shortest legs walking and then sprinting
+  through the village, seen from the side and from the game's camera, as
+  frame sequences, with each one's steps per second.
 - **NPCs use the same system** (#41, built): the same body, sliders, races
   and gear. An NPC sheet's `body` gives the look and the worn gear, the
   spawner builds the NPC from it, baked like the player (see
@@ -1543,7 +1548,16 @@ cartoonish.
      - **Hair and beards keep their mannequin-bust framing**: busts and
        beards looked good.
   2. Text-to-image (Z-Image Turbo) runs on a rented GPU (vast.ai), in one
-     batched session.
+     batched session. Claude may rent it unattended (#86), **only within a
+     budget and a maximum duration the owner approved for that session**,
+     through `tools/asset_pipeline/vast_session.py`, whose guard rails are:
+     a price cap from the budget, machine checks before setup (the GPU
+     rented, VRAM, `nvcc`, free disk, a memory integrity check; a failed
+     machine is destroyed and the next tried, at most three), a dead-man
+     switch on the instance that destroys it at the deadline whatever
+     happens on the owner's side, destroy on every exit, and a modest
+     prepaid credit with automatic billing off as the final cap. The API
+     key (a restricted one) stays on the owner's machine.
   3. The owner deletes the bad images, from a contact sheet.
   4. Image-to-3D (Pixal3D) turns the rest into models.
   5. Creatures are rigged (UniRig; **planned**, a later issue).
@@ -1975,8 +1989,9 @@ a fixed number:
 - **Trees and foliage are out of scope.** Leaves, needles and twigs break
   up into fragments when the scan is remeshed, and a solid low-poly mesh
   can't stand for them; the cleanup reports such a model as needing a
-  foliage approach and goes on. That approach is an open question (see
-  [Open questions](#open-questions)).
+  foliage approach and goes on. Trees and bushes are procedural instead,
+  and the pipeline makes only their textures (see
+  [Trees and foliage](#trees-and-foliage)).
 
 The steps, numbers and the test set's results are in
 [`ASSET_PIPELINE.md`](ASSET_PIPELINE.md#the-cleanup).
@@ -1991,6 +2006,116 @@ from one script per model:
   into many buildings and props.
 - **Tints**: one model in many colours, as the items' tint and the gear
   pieces' three channels already do.
+
+## Trees and foliage
+
+Decided on 2026-12-15 (#92): **trees and bushes are procedural.** The AI
+pipeline can't reconstruct them (#88): a scanned oak came out in 797
+pieces with about 39,000 non-manifold edges, and its leaves broke into
+fragments however it was remeshed. So a tree is built from data instead: a
+trunk and branch mesh, with **leaf cards** (quads textured with a clump of
+leaves) along the last branches.
+
+- **The tool**: [Cosmo Tree Gen](https://github.com/FrogCosmonaut/cosmo_tree_gen)
+  (MIT), vendored in `addons/cosmo_tree_gen/` at **v1.1.1** (commit
+  `33d6dc8`). [`tools/generate_trees.gd`](../tools/generate_trees.gd)
+  builds one **species** per data file, `data/trees/<id>.json`, into
+  `assets/trees/<id>.scn`: the generator's trunk, branch-level and foliage
+  parameters by name (its `CosmoTrunkParams`, `CosmoBranchLevel` and
+  `CosmoFoliageParams`), a seed, the two materials, and optionally a
+  trunk collider. Each tree gets three LODs (`_LOD0` to `_LOD2`) that swap
+  at 50 and 100 m. Each species is an asset in the manifest, built and
+  approved like any other (see [Asset lifecycle](#asset-lifecycle)).
+  Variations of a species are more files (or seeds), a parametric family.
+- **The AI pipeline makes only the textures** for trees: a tiling bark and
+  RGBA leaf-cluster images (the stem at the bottom centre), which image
+  models do well (#99). Two asset kinds make a texture instead of a model:
+  `bark` (made seamless by blending the image with itself turned half a
+  tile round) and `leaf_cluster` (its background removed with BiRefNet,
+  then trimmed with the stem on the bottom edge). They go into
+  `assets/generated/<batch>/` like the pipeline's models; see
+  [`ASSET_PIPELINE.md`](ASSET_PIPELINE.md#tree-textures). Until a species'
+  materials point at pipeline-made textures, it uses stand-ins painted in
+  code by
+  [`tools/generate_tree_textures.gd`](../tools/generate_tree_textures.gd)
+  (`assets/trees/textures/`).
+- **The look**: the bark is in the [prop shader](#art-direction)
+  (`scenes/world/painterly_prop.gdshader`); the leaf cards are in
+  `scenes/world/painterly_foliage.gdshader`, the same banded light as
+  characters and props, with alpha cut-out (`alpha_cutoff`), the
+  generator's **canopy normals** (each card's normal bent towards a
+  rounded shape round the whole crown, `leaf_canopy_normals`, so the light
+  bands run across the crown, not card by card), its inner-crown darkening
+  (`leaf_inner_ao`, painted in by `inner_shade`), a little back light, and
+  Cosmo Tree Gen's **wind sway** (the card's tip sways more than its stem,
+  in a phase from its world position). The materials are hand-made,
+  `assets/trees/bark.tres`, `leaves.tres` and `berry_leaves.tres`.
+- **Bushes** are the same tool: a species without a trunk
+  (`create_trunk: false`), one level of short stems from the ground, densely
+  covered in cards. The sample `berry_bush` is #88's berry bush, with
+  berries painted into its leaf clumps.
+- **Hero trees**: a special tree that must look unique (a village's great
+  oak, a dead tree in a story) can still be a **separate, hand-directed
+  asset** outside the procedural tool. The tool is for the many trees of
+  the world, not for every tree.
+
+What the spike found, on Godot 4.8 (the addon was made on 4.6.2):
+
+1. **Scripted and headless: yes, for building.** `CosmoTreeGen.new()`,
+   `apply_preset()` and `generate()` run under `godot --headless -s`, a
+   tree in about 30 ms (the oak: 6,338 / 2,530 / 954 triangles). The
+   addon imports and parses cleanly on 4.8. Its own export,
+   `export_gltf()`, runs only in the editor (it returns
+   `ERR_UNAVAILABLE` outside, because it waits for the editor's import to
+   write the LOD ranges and the external materials into the `.import`
+   file), and a `.glb` can't keep shader materials anyway. So the tool
+   saves a **Godot scene** (`.scn`) with the meshes in it and the
+   materials linked; it needs no import step. Its bytes differ from build
+   to build (Godot gives a saved scene's nodes random ids), but the same
+   species always makes the same meshes. The addon's **impostor** (a
+   billboard as the last LOD) needs a renderer to bake and is not used:
+   LOD2 stays in view at any distance. The editor plugin is not enabled;
+   the tool doesn't need it.
+2. **Our own textures: yes.** The generator reads `albedo_texture` from
+   whatever material it is given, a `ShaderMaterial` included: the bark's
+   width and the species' `texel_density` set the bark's UV scale, and
+   the leaf texture's aspect sets the cards' shape. Both our shaders name
+   their albedo `albedo_texture`. The leaf textures are imported with
+   mipmaps that keep their alpha-test coverage, so distant cards don't
+   thin out.
+3. **The painterly look: acceptable.** The crown reads as one soft mass in
+   a few light bands, lighter on the sun's side, with the inner crown
+   darker. Seen edge-on, some cards show as thin streaks, most in the
+   bush. **Wind works when scattered**: `Scatter` draws trees as
+   `MultiMeshInstance3D`s, and a MultiMesh instance's transform is part of
+   `MODEL_MATRIX`, so each copy sways in its own phase
+   (`tests/test_trees.gd` renders scattered oaks twice, 0.3 s apart: the
+   frames differ with wind and are the same without). Scattered, a tree
+   keeps its LODs: each LOD's `MultiMeshInstance3D` gets the LOD's
+   visibility range, so only the LOD for the distance is drawn (#98; see
+   "Dressing").
+
+The sample oak, side-lit from the left and back-lit from behind, beside the
+base body; below, its LOD1 and LOD2
+(`tools/render_tree_review.gd --lods`, under `xvfb-run`):
+
+![The sample oak](images/trees_oak.jpg)
+
+The sample berry bush, the same way:
+
+![The sample berry bush](images/trees_berry_bush.jpg)
+
+Build, import, and render for review (`--only` names the species):
+
+```sh
+godot --headless -s tools/generate_tree_textures.gd -- --only leaves   # stand-in textures
+godot --headless --import
+godot --headless -s tools/generate_trees.gd -- --only oak
+xvfb-run -a godot --path . -s tools/render_tree_review.gd -- --only oak --lods
+```
+
+The village's trees and bushes (KayKit, Kenney and the Mossbrook bushes)
+stay until species replace them, one asset at a time.
 
 ## UI
 
@@ -2282,7 +2407,14 @@ starts it. Its layout follows [`WORLD.md`](WORLD.md#the-map).
   rocks and trees over an area, keeping off roads, pads and river banks, with a
   fixed seed so the layout never changes by itself. Copies are drawn with
   `MultiMeshInstance3D`s in 64 m tiles; trees, bushes and rocks get a cylinder
-  collider each. Gears, pipes and a boiler stand round Fizzwick's workshop.
+  collider each. A model with LODs (meshes with visibility ranges, like the
+  trees' `_LOD0` to `_LOD2`) keeps them: each mesh's `MultiMeshInstance3D`
+  gets its range, cut at the Scatter's own `visibility_range` (a LOD that
+  would start past it is not built). A `MultiMeshInstance3D`'s range is
+  measured from the centre of its box, so a whole tile swaps LOD at once;
+  such models are tiled by `lod_chunk_size` (16 m), so a copy swaps within
+  about 11 m of its LOD distance, and every mesh of a tile shares one box,
+  so the trunk and the leaves swap together (#98). Gears, pipes and a boiler stand round Fizzwick's workshop.
 - **Boundaries** are natural, not invisible walls: outside the walkable area
   the ground climbs steeper than 45°, with the Elderwood on the hills to the
   north and woods all round; the river runs along the east side; a rockslide
@@ -2410,17 +2542,23 @@ The first milestone is a vertical slice.
     [Asset lifecycle](#asset-lifecycle).
 - **AI asset pipeline** (#42): Python scripts in `tools/asset_pipeline/`
   that run on a rented GPU (vast.ai): Z-Image Turbo for text to image,
-  Pixal3D for image to 3D, set up by `setup_instance.sh`; and
+  Pixal3D for image to 3D, set up by `setup_instance.sh`, on an instance
+  `vast_session.py` rents, checks and destroys through vast.ai's CLI
+  (`vastai`, on the owner's machine; #86); and
   `tools/blender/cleanup_generated.py`, run locally through `run.sh`. Like
   Blender, they are build-time tools and not a gate; their `--dry-run`s,
   which need only Python's standard library, are covered by
-  `tests/test_asset_pipeline.gd`. `tests/test_cleanup_generated.gd`
+  `tests/test_asset_pipeline.gd`, and `vast_session.py`'s runs, against a
+  fake vast.ai CLI, by `tests/test_vast_session.gd`. `tests/test_cleanup_generated.gd`
   covers the cleanup's runs with a fake Blender in CI and cleans up a
   scripted messy chest and shrub where Blender is installed (#88);
   `tools/render_cleanup_review.gd` renders the results for review. The
   runbook is
   [`ASSET_PIPELINE.md`](ASSET_PIPELINE.md); the licences are in
   [AI pipeline licences](#ai-pipeline-licences).
+- **Trees**: [Cosmo Tree Gen](https://github.com/FrogCosmonaut/cosmo_tree_gen)
+  1.1.1 (MIT), vendored in `addons/cosmo_tree_gen/`; used at build time by
+  `tools/generate_trees.gd` (see [Trees and foliage](#trees-and-foliage)).
 - **Tests**: [GUT](https://github.com/bitwes/Gut) 9.7.1 (MIT), vendored in
   `addons/gut/`. The live-LLM tests (scripts that extend `LlmTest`) are
   skipped in CI and run weekly on the owner's machine instead, from a systemd
@@ -2448,13 +2586,16 @@ settled, move the decision into the relevant section above.
   stowed or sheathed (on the back or belt, or not shown) and drawn when
   needed? There is no stowed state yet: for now a worn weapon is always shown
   in the hand (see [NPCs in the village](#npcs-in-the-village)).
+- **Movement speed per body** (#51): every body walks at 1.6 m/s and
+  sprints at 6.5 m/s, so short legs step much faster to keep their feet on
+  the ground. In the look test (`tools/render_walk_look_test.gd`) the base
+  body walks at about 2.4 steps a second, the dwarf preset at 3.7 and the
+  shortest legs at 4.4; sprinting, about 2.5, 3.1 and 3.1. A short-legged
+  body steps faster walking than sprinting. Keep one speed for every body,
+  or give shorter legs a slower walk (per race or per leg length), or cap
+  the playback rate and accept a little foot slide?
 - **Guards**: armed NPCs whose job is to carry weapons, and what that means
   for their schedules and behaviour.
 - **Villagers under attack**: how villagers react if the player attacks
   them. There is no combat against NPCs yet; this belongs with **Combat
   design** above.
-- **Trees and foliage**: the AI pipeline's cleanup can't make game assets
-  of trees and bushes (they need something like a trunk mesh plus leaf
-  cards) and reports them instead (#88). How they are to be made is the
-  owner's decision; #92 tries procedural trees. (Gear made as hollow
-  "ghost" garments breaks up the same way when its cloth is thin.)

@@ -265,7 +265,8 @@ def raw_models(batch, raw_dir):
             continue
         stem = name[:-len(".glb")]
         image = batch.image(stem)
-        if image is None:
+        # A texture kind's image (bark, a leaf cluster) is never a model.
+        if image is None or batch.config.makes(image["asset"]["kind"]) != "model":
             stray.append(name)
         else:
             found[stem] = (image, os.path.join(raw_dir, name))

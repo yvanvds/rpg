@@ -17,6 +17,11 @@ session on a rented GPU:
 Steps 2 to 4 run on the rented GPU; 1 and 5 do not need one. Rigging
 creatures (UniRig) is a later issue.
 
+Some kinds make a **texture**, not a model: the bark and leaf clusters of the
+procedural trees. Their images skip steps 4 and 5: `cut_out.py` removes a
+leaf cluster's background on the GPU, and `finish_textures.py`, on your own
+machine, makes the textures. See [Tree textures](#tree-textures).
+
 The models' licences, and why the pipeline never loads RMBG-2.0 or MoGe-2,
 are in [Design: AI pipeline licences](DESIGN.md#ai-pipeline-licences).
 
@@ -26,19 +31,25 @@ are in [Design: AI pipeline licences](DESIGN.md#ai-pipeline-licences).
 | --- | --- |
 | `asset_batches/<batch>.json` | A prompt batch. Committed. |
 | `tools/asset_pipeline/styles.json` | Style blocks (the painterly look, in our own words), framing presets (view, lighting, background, image size, and the view's turn and field of view) and the forbidden terms. |
-| `tools/asset_pipeline/kinds.json` | Per kind of asset: LOD0's triangle ceiling and error tolerance, the LOD ratios, the texture size, the default size in metres and where the origin goes. |
+| `tools/asset_pipeline/kinds.json` | Per kind of asset: whether it makes a model or a texture. For a model, LOD0's triangle ceiling and error tolerance, the LOD ratios, the texture size, the default size in metres and where the origin goes; for a texture, its finish (tile or cut out) and its size. |
 | `tools/asset_pipeline/batch.py` | The batch format and its validation, shared by every script. |
 | `tools/asset_pipeline/generate_images.py` | Text to image (Z-Image Turbo). |
 | `tools/asset_pipeline/contact_sheet.py` | The contact sheet for culling. |
-| `tools/asset_pipeline/images_to_3d.py` | Image to 3D (Pixal3D). |
+| `tools/asset_pipeline/images_to_3d.py` | Image to 3D (Pixal3D), for the model kinds. |
+| `tools/asset_pipeline/cut_out.py` | Background removal (BiRefNet) for the cut-out texture kinds (leaf clusters): writes each kept image's matte. |
+| `tools/asset_pipeline/finish_textures.py` | Kept image to game texture, on your machine: tiles the bark, cuts out the leaf clusters. See [Tree textures](#tree-textures). |
 | `tools/asset_pipeline/setup_instance.sh` | Prepares a fresh GPU instance; writes `/workspace/rpg_env.sh`, which every shell there sources. |
+| `tools/asset_pipeline/vast_session.py` | Rents, checks and destroys a vast.ai instance within an approved budget, on your machine: `up`, `status`, `down`. See [Unattended sessions](#unattended-sessions). |
+| `tools/asset_pipeline/instance_check.sh`, `memcheck.sh` | The machine checks `vast_session.py up` runs on a new instance: the GPU, VRAM, `nvcc`, free disk, and the memory integrity check. |
+| `tools/asset_pipeline/deadman.sh` | The dead-man switch: on the instance, destroys it at the session's deadline. |
+| `tools/asset_pipeline/fake_vast.py` | A stand-in for vast.ai's CLI, `ssh` and `scp`, for the tests. |
 | `tools/blender/cleanup_generated.py` | Raw model to game asset (Blender, one process per model). |
 | `tools/blender/sample_dense_glb.py` | Dense stand-in raw models (a hair bust, a messy chest, a leafy shrub), to try the cleanup without a GPU run. |
 | `tools/render_cleanup_review.gd` | Renders the cleaned models in the painterly prop shader, to check them by eye. |
-| `$RPG_ASSET_DATA/<batch>/` | The raw outputs: `<id>_<n>.png`, `manifest.json`, `contact_sheet.html`, `models_raw/<id>_<n>.glb` (Pixal3D's output, 40–50 MB each; stays on the instance) and `models/<id>_<n>.glb` (the same, Draco-compressed to about 8 MB; fetched home). **Never committed.** See [The data directory](#the-data-directory). |
+| `$RPG_ASSET_DATA/<batch>/` | The raw outputs: `<id>_<n>.png`, `manifest.json`, `contact_sheet.html`, `mattes/<id>_<n>.png` (a cut-out's matte), `models_raw/<id>_<n>.glb` (Pixal3D's output, 40–50 MB each; stays on the instance) and `models/<id>_<n>.glb` (the same, Draco-compressed to about 8 MB; fetched home). **Never committed.** See [The data directory](#the-data-directory). |
 | `tests/fixtures/asset_batches/two_images.json` | The smallest real batch (one prop, two variants): the tests' fixture, and the quick check of a new instance. |
 | `tests/fixtures/asset_batches/framing_check.json` | One asset per single-object framing (gear, weapon, prop) in `painterly_v5`: the tests pin its full prompts. |
-| `assets/generated/<batch>/` | The cleaned assets: per kept model a `.glb` (its LODs, albedo and normal map) and its condition mask, `<id>_<n>_condition.png`. Committed, as drafts in `tools/asset_manifest.json` with their provenance, with one `CREDITS.md` row per batch. |
+| `assets/generated/<batch>/` | The cleaned assets: per kept model a `.glb` (its LODs, albedo and normal map) and its condition mask, `<id>_<n>_condition.png`; per kept texture image a `<id>_<n>.png`. Committed, as drafts in `tools/asset_manifest.json` with their provenance, with one `CREDITS.md` row per batch. |
 
 Every script takes `--dry-run`: it validates the batch and prints its plan,
 without a GPU and without writing anything. Run them on a new batch before
@@ -48,8 +59,11 @@ renting anything:
 python3 tools/asset_pipeline/generate_images.py asset_batches/hair_01.json --dry-run
 python3 tools/asset_pipeline/contact_sheet.py asset_batches/hair_01.json --dry-run
 python3 tools/asset_pipeline/images_to_3d.py asset_batches/hair_01.json --dry-run
+python3 tools/asset_pipeline/cut_out.py asset_batches/trees_01.json --dry-run
+python3 tools/asset_pipeline/finish_textures.py asset_batches/trees_01.json --dry-run
 python3 tools/blender/cleanup_generated.py --batch asset_batches/hair_01.json --dry-run
 tools/asset_pipeline/setup_instance.sh --dry-run
+python3 tools/asset_pipeline/vast_session.py --dry-run up --budget 5 --max-hours 4
 ```
 
 `tests/test_asset_pipeline.gd` runs these in the GUT suite, on `hair_01` and
@@ -59,6 +73,15 @@ concrete-terms warning. It also checks
 `setup_instance.sh`'s plan (the steps a rerun skips, the conda it picks, the
 extensions archive), runs `images_to_3d.py --fake` on `two_images` to see a
 failed image listed while the rest are made, and checks `RPG_ASSET_DATA`.
+On `trees_01`, it checks every dry run plans the bark and leaf clusters as
+textures, never models, and (when `python3` has Pillow and NumPy) runs
+`cut_out.py --method key` and `finish_textures.py` on stand-in images: the
+bark's opposite edges must meet, the leaf cluster's background must be gone
+and its stem at the bottom centre.
+`tests/test_vast_session.gd` runs `vast_session.py` against `fake_vast.py`
+(a machine that fails its checks, a switch that doesn't arm, an error and a
+SIGTERM mid-way, a budget too small), `deadman.sh` against a fake `curl`,
+and the machine checks against a fake `nvidia-smi` and `md5sum`.
 
 ## The data directory
 
@@ -98,13 +121,14 @@ name.
   partial armour says what is *not* there ("a breastplate only, no arm or
   shoulder armour"), or it grows into a full suit.
 - With the single-object framings (`prop_3q`, `weapon_side`,
-  `gear_ghost_3q`), the prompt **starts without an article**: their
-  template begins "Exactly one {subject}", so write "three-legged oak
-  stool", not "a three-legged oak stool".
-- Framings are for image-to-3D: one whole object, centred, flat
-  shadowless light, a plain light grey background, a long lens. A framing
-  says which kinds it is for.
-- Use the style block **`painterly_v5`**. `painterly_v1` is kept only for
+  `gear_ghost_3q`, and `leaf_cluster_flat`), the prompt **starts without an
+  article**: their template begins "Exactly one {subject}", so write
+  "three-legged oak stool", not "a three-legged oak stool".
+- A model kind's framings are for image-to-3D: one whole object, centred,
+  flat shadowless light, a plain light grey background, a long lens. The
+  texture kinds have their own (see [Tree textures](#tree-textures)). A
+  framing says which kinds it is for.
+- Use the style block **`painterly_v5`** for models. `painterly_v1` is kept only for
   old batches.
 - Four variants per asset is a good start: culling keeps the best one or
   two.
@@ -214,7 +238,7 @@ A100 or H100 works too. **Not an RTX 5090 or other 50-series card**: CUDA
 - **Only hosts with ≥ 99% reliability**, and a server CPU (EPYC or Xeon). A
   94.7% host on the first run had faulty memory: hashing the same 3 GB gave
   two different sums, and the compiler crashed at random. Check the memory
-  before anything else (step 3).
+  before anything else (`vast_session.py up` does; by hand, step 3).
 - A fast download speed: the weights are 35 GB.
 
 `setup_instance.sh` checks the GPU, `nvcc` and the disk, and stops with the
@@ -239,6 +263,145 @@ That is about **3–4 hours**. At vast.ai's usual RTX 4090 prices
 offers), a batch like `hair_01` costs **about $1–3** (the first run, a
 smaller test, cost about $2.20). Destroy the instance as soon as the
 models are home: a stopped instance still bills its disk.
+
+## Unattended sessions
+
+`vast_session.py` lets Claude run a whole session without the owner at the
+conversation: it rents the instance, checks it, and destroys it, **only
+within a budget and a maximum duration the owner approved for that
+session** (CLAUDE.md), e.g. "sampler_07 plus its 3D, max $5, max 4 h". It
+runs on your machine, through vast.ai's CLI.
+
+```sh
+python3 tools/asset_pipeline/vast_session.py up --budget 5 --max-hours 4
+python3 tools/asset_pipeline/vast_session.py status
+python3 tools/asset_pipeline/vast_session.py down
+```
+
+### The guard rails
+
+1. **A budget and a duration per session.** `up` refuses to run without
+   both `--budget` and `--max-hours`. The price cap is budget ÷ hours, and
+   each offer's estimate (its price an hour, disk included, times the hours
+   left, plus downloading 60 GB and uploading 10 GB at its bandwidth
+   prices) must fit what is left of the budget. Machines that failed their
+   checks count against it.
+2. **A dead-man switch on the instance.** The instance is rented with
+   `deadman.sh` in its on-start command, so it is armed from the first boot.
+   At the session's deadline (the start of `up` + `--max-hours`) it destroys
+   the instance itself, whatever happened to the session here (a crash, the
+   laptop asleep, the network gone). It uses the per-instance key vast.ai
+   puts in every container (`CONTAINER_API_KEY`, for `CONTAINER_ID`), and
+   retries every minute until the instance is gone. vast.ai's docs show that
+   key running `vastai destroy instance $CONTAINER_ID`; the owner's live run
+   (#86) confirms it. If destroying is ever refused, the switch also
+   **stops** the instance after three tries: a stopped instance still bills
+   its disk, so `status` warns about stopped instances, and `down` destroys
+   them.
+3. **Destroy on every exit.** `up` destroys what it rented after a failed
+   machine check, on any failure, on an error in the tool itself, and on
+   Ctrl-C, SIGTERM or SIGHUP. After the work, `down` destroys every
+   instance labelled `rpg-asset-pipeline` and waits until vast.ai no longer
+   lists them; it is safe to run again.
+4. **Machine checks before setup** (`instance_check.sh`, `memcheck.sh`):
+   the GPU is the model that was rented (an offer can disagree with what is
+   attached), with ≥ 23 GB of VRAM and compute capability 7.x–9.0; `nvcc`
+   is there; ≥ 150 GB free (it rents 170 GB, as the image takes some); and
+   the same 3 GB of random data hashes alike 5 times. A machine that fails
+   is destroyed and the next offer tried, at most 3 machines, within the
+   budget. `up` also checks the dead-man switch is armed, and destroys an
+   instance whose switch is not.
+5. **The vast.ai credit is the final cap.** Keep the prepaid credit modest
+   (a few sessions' worth) and leave automatic billing (auto-top-up) off, so
+   no bug can spend more than what is in the account.
+
+What `up` searches for: a GPU on the list (RTX 4090, L40S, RTX A6000, A100,
+H100; never a 50-series card), one GPU, reliability ≥ 0.99, a verified host,
+download ≥ 1 Gb/s and 170 GB of disk, with the image
+`vastai/pytorch:cuda-12.4.1-auto` and SSH. `--dry-run` prints the filters,
+the price cap, the steps and the dead-man switch's on-start command, without
+the CLI, a key or money. On success `up` prints the SSH host and port;
+`setup_instance.sh` and the rest of [Running a batch](#running-a-batch-from-scratch)
+follow as usual, from step 4.
+
+The session's state (instance id, address, deadline, budget; never the key)
+is in `~/.cache/rpg-asset-pipeline/vast_session/`.
+
+### The API key
+
+The key stays on your machine only, in vast.ai's CLI config: **never in the
+repo, a log or the conversation**. `vast_session.py` never reads it; it only
+checks that one is configured, and runs `vastai`, which reads it. Once:
+
+1. **Install the CLI**: `pipx install vastai` (or `pip install --user
+   vastai`).
+2. **Create a full-access key** in the console: Account → Keys → "+New".
+   The console only makes full-access keys; copy it.
+3. **Make a restricted key from it**, which can only search offers, rent,
+   read and destroy instances, and read the account (for the credit), but
+   not move credit or change keys. Save this as `perms.json`:
+
+   ```json
+   {"api": {"misc": {}, "user_read": {}, "instance_read": {}, "instance_write": {}}}
+   ```
+
+   then paste the full key at the prompt (it stays out of your shell
+   history), create the restricted key and copy what it prints:
+
+   ```sh
+   read -rs VAST_API_KEY && export VAST_API_KEY
+   vastai create api-key --name rpg-sessions --permission_file perms.json
+   unset VAST_API_KEY
+   ```
+
+4. **Store the restricted key** where the CLI reads it, without it landing
+   in your history: run this, paste the key, press Enter, then Ctrl-D:
+
+   ```sh
+   mkdir -p ~/.config/vastai && install -m 600 /dev/stdin ~/.config/vastai/vast_api_key
+   ```
+
+   (or set `VAST_API_KEY` in your environment instead). Check it with
+   `vastai show user`.
+5. **Delete the full-access key** in Account → Keys.
+6. **Billing**: keep the credit modest and automatic billing off (guard
+   rail 5).
+
+Your SSH key must be in Account → SSH Keys, as for renting by hand: `up`
+reaches the instance with `ssh`.
+
+### Checking the dead-man switch
+
+`up` checks it before it reports the instance ready. To check it on a live
+instance yourself (`HOST` and `PORT` from `up` or `status`):
+
+```sh
+ssh -p PORT root@HOST 'cat /root/rpg-deadman.log; grep -qa deadman "/proc/$(cat /root/rpg-deadman.pid)/cmdline" && echo alive'
+```
+
+The log says `armed: destroys instance ID at <time> UTC` and the check
+prints `alive`. At the deadline the log gains `deadline reached` and
+`destroy, try 1: HTTP 200`, and the instance disappears from the console.
+
+### The first live run
+
+Run once by the owner (#86), to see the whole chain work, `down` **not**
+called:
+
+```sh
+python3 tools/asset_pipeline/vast_session.py up --budget 1 --max-hours 0.25
+python3 tools/asset_pipeline/vast_session.py status     # note the deadline
+# wait until 2 minutes past the deadline, then:
+python3 tools/asset_pipeline/vast_session.py status     # "no session instance is running"
+```
+
+and confirm in the vast.ai console (Instances) that the instance is gone,
+destroyed, not stopped. If it is only stopped, the per-instance key can't
+destroy: record that here, and destroy it with `vast_session.py down`. (If
+the host takes most of the 15 minutes to pull the image, the switch may
+destroy the instance before `up` reports it ready; that still shows the
+switch works, but run it again with `--max-hours 0.35` to see the checks
+pass too.)
 
 ## The setup
 
@@ -321,7 +484,8 @@ ls -l "$RPG_ASSET_DATA/two_images/models_raw/" "$RPG_ASSET_DATA/two_images/model
 ## Running a batch, from scratch
 
 What you need: a vast.ai account with credit, and an SSH key added to it
-(Account → SSH Keys). No other account or key: every model the pipeline
+(Account → SSH Keys); for an unattended session, also
+[the API key](#the-api-key). No other account or key: every model the pipeline
 downloads is public and ungated, so no Hugging Face token is needed.
 `HOST` and `PORT` below are the instance's SSH address and port, from its
 "Connect" button. Set `RPG_ASSET_DATA` on your machine first
@@ -329,7 +493,9 @@ downloads is public and ungated, so no Hugging Face token is needed.
 
 1. **Check the batch** on your machine (see the dry runs above).
 2. **Rent the instance** ([What to rent](#what-to-rent)), and connect:
-   `ssh -p PORT root@HOST`.
+   `ssh -p PORT root@HOST`. Unattended, within an approved budget,
+   `vast_session.py up --budget USD --max-hours H` does steps 2 and 3 and
+   prints `HOST` and `PORT` ([Unattended sessions](#unattended-sessions)).
 3. **Check its memory**: hash the same 3 GB three times; the sums must
    match. If they don't, destroy the instance and rent another.
 
@@ -400,7 +566,8 @@ downloads is public and ungated, so no Hugging Face token is needed.
    only those, with other settings, or give them up.
 10. **Fetch the compressed models**, on your machine (only `models/`, about
     8 MB each, and the manifest; the raw models stay on the instance), then
-    **destroy the instance** in the vast.ai console:
+    **destroy the instance** in the vast.ai console (unattended:
+    `vast_session.py down`):
 
     ```sh
     rsync -avz -e "ssh -p PORT" root@HOST:/workspace/runs/hair_01/models/ "$RPG_ASSET_DATA/hair_01/models/"
@@ -442,6 +609,113 @@ downloads is public and ungated, so no Hugging Face token is needed.
     approving an asset. Committing them, with a `CREDITS.md` row for the
     batch (made for this project, CC0), is the issue that uses the batch
     (#43 for `hair_01`).
+
+## Tree textures
+
+Trees and bushes are procedural ([Design: Trees and foliage](DESIGN.md#trees-and-foliage),
+#92): Cosmo Tree Gen builds the trunk, branches and leaf cards from a species
+file in `data/trees/`. The pipeline makes only their **textures**, which
+image models do well (#99). Two kinds make a texture, not a model
+(`"makes": "texture"` in `kinds.json`), and their images never go through
+`images_to_3d.py` or the cleanup:
+
+| Kind | Framing | Finish | Size |
+| --- | --- | --- | --- |
+| `bark` | `bark_flat`: a flat, seamless texture seen straight on, filling the image, the grain running up and down | **tile**: seamless both ways | 1024 × 1024 |
+| `leaf_cluster` | `leaf_cluster_flat`: exactly one sprig on a single short stem, laid flat, the stem pointing down, on a plain light grey background | **cut out**: background removed, trimmed, the stem at the bottom centre | 512 on the longer side |
+
+They take the style block **`painterly_texture_v1`**, the look of
+`painterly_v5` without its talk of a 3D game asset and an object, which a
+flat texture is not. **The texture framings and style block are untested**:
+`asset_batches/trees_01.json` (the oak's bark and leaves) makes each
+texture in both `painterly_texture_v1` and `painterly_v5`, so the first
+session can keep whichever reads better, and should record here which
+that was. A batch entry of a texture kind can't take `size_m` or
+`triangles`.
+
+`finish_textures.py` finishes each kept image, on your own machine
+(Pillow and NumPy):
+
+- **Tile** (bark): scaled to 1024, then blended with itself turned half a
+  tile round, first across, then up, over a band of a quarter of its side
+  at each edge (`tile_blend`). Each edge then meets its opposite, and the
+  middle half stays as painted. Where the band crosses an uneven grain,
+  the blend can show as a faint double ridge: check the tiled bark on the
+  trunk (below), and prefer images whose grain runs straight.
+- **Cut out** (leaf clusters): the background removed with the image's
+  **matte**, `mattes/<id>_<n>.png`, which `cut_out.py` makes on the GPU
+  instance with BiRefNet (MIT; the weights `setup_instance.sh` downloads).
+  Then trimmed to the leaves (alpha 0.5 and up, as the foliage shader cuts
+  them) with 4 px of space at the top and sides (`margin_px`), widened so
+  the **stem** (the middle of the bottom rows) sits at the centre of the
+  bottom edge, where the card is pinned to its branch, and scaled so its
+  longer side is 512 (both sides a multiple of 4). The card's shape follows
+  the texture's aspect (`tools/generate_trees.gd`). A leaf cluster that
+  touches the image's top or sides gets a warning: it may be cut off. With
+  a plain, even background, `--matte key` (here) or `cut_out.py --method
+  key` keys its colour out instead, without a GPU; use it to try the step
+  on stand-in images.
+
+Each texture is written to `assets/generated/<batch>/<id>_<n>.png` with an
+`.import` file that gives it mipmaps (a leaf cluster's keep their alpha-test
+coverage, so the crown doesn't thin out with distance), and listed as a
+draft in `tools/asset_manifest.json` with its [provenance](#provenance)
+(and, for a cut-out, the matte's method). `--only ID_N`, `--all` and
+`--force` work as in every asset tool; `--dest DIR` writes elsewhere and
+touches no manifest.
+
+### Making the oak's textures
+
+With the owner, on a rented GPU ([What to rent](#what-to-rent); a texture
+batch needs no Pixal3D, but the setup is the same). Steps 1 to 8 of
+[Running a batch](#running-a-batch-from-scratch), with `trees_01`. Then:
+
+1. **Cut the leaves out**, on the instance (after the cull is sent back):
+
+   ```sh
+   source /workspace/rpg_env.sh
+   cd /workspace/rpg
+   python tools/asset_pipeline/cut_out.py asset_batches/trees_01.json
+   ```
+
+2. **Fetch the mattes**, on your machine, then destroy the instance:
+
+   ```sh
+   rsync -avz -e "ssh -p PORT" root@HOST:/workspace/runs/trees_01/mattes/ "$RPG_ASSET_DATA/trees_01/mattes/"
+   rsync -avz -e "ssh -p PORT" root@HOST:/workspace/runs/trees_01/manifest.json "$RPG_ASSET_DATA/trees_01/"
+   ```
+
+3. **Finish the textures**, on your machine:
+
+   ```sh
+   python3 tools/asset_pipeline/finish_textures.py asset_batches/trees_01.json
+   godot --headless --import
+   ```
+
+4. **Point the oak at them.** Make `assets/trees/oak_bark.tres` and
+   `assets/trees/oak_leaves.tres`, copies of `bark.tres` and `leaves.tres`
+   (the berry bush keeps those) whose `albedo_texture` is the kept bark and
+   leaf cluster (`res://assets/generated/trees_01/oak_bark_<n>.png`, and
+   likewise the leaves), and list them under `hand_made` in
+   `tools/asset_manifest.json`. In `data/trees/oak.json`, set
+   `bark_material` and `leaf_material` to them, and `texel_density` (bark
+   pixels per metre: the generator repeats the bark every width ÷
+   `texel_density` metres) so one tile covers about as much bark as the
+   image shows: about 1024 for a metre of bark.
+5. **Rebuild and review the oak**:
+
+   ```sh
+   godot --headless -s tools/generate_trees.gd -- --only oak
+   godot --headless --import
+   xvfb-run -a godot --path . -s tools/render_tree_review.gd -- --only oak --lods --out /tmp/oak_review
+   ```
+
+   Open `/tmp/oak_review/oak_review.png`. Look for: a seam or a double
+   ridge where the bark tiles round and up the trunk; the bark's scale
+   against the base body; leaf cards with a grey fringe, a cut-off leaf or
+   a stem that floats off its branch; the crown's light bands. Commit the
+   kept textures, the materials and the oak with a `CREDITS.md` row for the
+   batch (made for this project, CC0).
 
 ## The cleanup
 
@@ -605,9 +879,10 @@ solid low-poly mesh can't stand for them. When the fragments are 4% of the
 area or more, the cleanup reports the model as "needs a foliage approach",
 writes nothing for it, and goes on with the next. So does a model whose
 shell can't be simplified to its ceiling even at 64 voxels. Such a model
-doesn't fail the run: the summary lists it apart from the failures. How
-trees are to be made is an open question in
-[`DESIGN.md`](DESIGN.md#open-questions) (#92). Gear made as a hollow
+doesn't fail the run: the summary lists it apart from the failures.
+Trees and bushes are procedural instead, and the pipeline makes only
+their bark and leaf textures (see [Tree textures](#tree-textures) and
+[`DESIGN.md`](DESIGN.md#trees-and-foliage); #92, #99). Gear made as a hollow
 "ghost" garment with thin cloth (goggles, a vest) is caught the same way.
 
 ### Provenance

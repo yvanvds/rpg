@@ -1,0 +1,22 @@
+{
+	"_comment": "A sample low bush for tools/generate_trees.gd (docs/DESIGN.md, Trees and foliage), the case of #88's berry bush: no trunk, one level of short stems from the ground, densely covered in berry-leaf cards, about 1.2 m across. Parameters are Cosmo Tree Gen's, by name.",
+	"name": "BerryBush",
+	"seed": 3,
+	"bark_material": "res://assets/trees/bark.tres",
+	"leaf_material": "res://assets/trees/berry_leaves.tres",
+	"texel_density": 192,
+	"create_trunk": false,
+	"trunk": {"height": 0.2, "radius_bottom": 0.04, "radius_top": 0.0, "lean": 0.0, "wobble": 0.0},
+	"branch_levels": [
+		{"count": 10, "start": 0.0, "end": 1.0, "angle": 55.0, "length": 0.45, "radius": 1.0, "segments": 1, "gnarl": 0.0}
+	],
+	"foliage": {
+		"type": "leaves",
+		"leaf_count": 12,
+		"leaf_size": 0.5,
+		"leaf_size_variance": 0.3,
+		"leaf_start": 0.0,
+		"leaf_canopy_normals": 0.9,
+		"leaf_inner_ao": 0.5
+	}
+}
