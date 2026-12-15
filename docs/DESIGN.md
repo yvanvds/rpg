@@ -2580,7 +2580,10 @@ The first milestone is a vertical slice.
   user timer (`tools/run_llm_tests.sh`, `tools/systemd/`), with the `claude`
   CLI logged in there: no API key and no cloud runner. A failure files a `bug`
   issue (decided 2026-12-13; see
-  [`CLAUDE.md`](../CLAUDE.md#tests-that-need-the-runtime-ai)).
+  [`CLAUDE.md`](../CLAUDE.md#tests-that-need-the-runtime-ai)). The gates
+  can run in two worktrees at once (`/work-issues` lanes, #106): each lane
+  sets its own `XDG_DATA_HOME`, so its `user://` is its own; see
+  [`CLAUDE.md`](../CLAUDE.md#parallel).
 
 ## Open questions
 
