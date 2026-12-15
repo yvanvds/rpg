@@ -971,19 +971,30 @@ tolerance is measured against the squared shape:
   proportion to its height and its place along the other axis, so each
   wall is upright and square with the axes, and a pair of walls parallel;
   and up or down, in proportion to its height, so the top is level. A lock,
-  a band or a handle on a wall moves with it. This is done twice, as each
-  fix shifts the others a little; then the model is scaled back to its
-  `size_m`.
+  a band or a handle on a wall moves with it. This is done six times, as
+  each fix shifts the others a little, each pass straightening the walls
+  the one before it found (a wall turned more than 5° at first can come
+  within it), every pass measuring on the same 200,000 points' seed so its
+  fixes settle. The model is kept as the pass that brought it nearest
+  square left it, or as it was when none did; then it is scaled back to
+  its `size_m`. Measuring on fresh points each pass, as the cleanup first
+  did, chased a wall that isn't quite flat: the test set's bookshelf's back
+  bows by a few centimetres, so each pass's plane through it came out
+  turned differently, and after two passes the bookshelf was 2.1° off
+  where it had been 1.6° (#129); it is now 0.1° off.
 
 The report says what it did, on the line after the turn:
 
 ```
-  squared up: it leaned 2.5 deg at most (+x -2.3, -x -0.1, +y -2.5, -y +0.5), its walls turned 1.7 deg at most from square in plan; now 0.1 deg at most (+x -0.0, -x +0.1, +y -0.0, -y -0.1)
+  squared up: it leaned 2.5 deg at most (+x -2.3, -x -0.1, +y -2.5, -y +0.5), its walls turned 1.7 deg at most from square in plan; now 0.1 deg at most (+x -0.0, -x -0.0, +y -0.1, -y -0.0)
 ```
 
-and `--report` gives it as `lean` (before and after, in degrees). Squared
-up, the chest's LOD0 is 666 triangles (0.50% off), the crate's 1,738
-(0.49%) and the table's 840 (0.49%), against 768, 1,992 and 840 as props.
+and `--report` gives it as `lean` (before and after, in degrees). When no
+pass brought it nearer square, the line says `not squared up: it leaned
+...; none of 6 passes brought it nearer square, so it is left as it was`,
+and `lean` is the same before and after. Squared up, the chest's LOD0 is
+730 triangles (0.47% off), the crate's 1,818 (0.49%) and the table's 768
+(0.50%), against 768, 1,992 and 840 as props.
 Give a model that is boxy but shouldn't be squared (a deliberately
 lopsided cabinet) the kind `prop`.
 
@@ -1166,7 +1177,7 @@ manifest, unless `--manifest` names one.
 
 The first GPU session's 35 test models (`asset_runs/test3d_01`,
 `test3d_02`; local only), cleaned up on a laptop (4 at a time), each
-as the kind it should have: furniture and containers squared up (#102),
+as the kind it should have: furniture and containers squared up (#102, #129),
 vessels rounded up (#126), thin sheets thickened (#111). LOD0 triangles,
 LOD1 and LOD2, and LOD0's error:
 
@@ -1176,16 +1187,16 @@ LOD1 and LOD2, and LOD0's error:
 | `axe_battle_1` | weapon | 208 / 102 / 50 | 0.45% |  |
 | `barrel_oak_1` | vessel | 1,656 / 822 / 410 | 0.46% | rounded up |
 | `beard_full_1` | beard | 1,140 / 566 / 282 | 0.47% |  |
-| `bed_straw_1` | furniture | 3,004 / 1,494 / 746 | 0.46% |  |
-| `bookshelf_1` | furniture | 1,260 / 626 / 312 | 0.50% | squared up from 1.6° to 2.1° off (#129) |
+| `bed_straw_1` | furniture | 2,752 / 1,368 / 684 | 0.49% |  |
+| `bookshelf_1` | furniture | 1,446 / 718 / 360 | 0.48% |  |
 | `boots_leather_1` | prop | 2,386 / 1,186 / 592 | 0.49% |  |
 | `bow_recurve_1` | weapon | 238 / 118 / 58 | 0.46% |  |
 | `breastplate_ghost_1` | gear | needs a foliage approach (7.2% fragments) | |  |
 | `chair_wooden_1` | furniture | 606 / 300 / 162 | 0.50% | not squared up (no solid wall) |
-| `chest_ironbound_1` | container | 666 / 330 / 164 | 0.50% |  |
+| `chest_ironbound_1` | container | 730 / 362 / 180 | 0.47% |  |
 | `clockwork_device_1` | prop | 3,980 / 1,980 / 990 | 0.54% | over, at the ceiling |
 | `coat_ghost_1` | gear | needs a foliage approach (4.1% fragments) | |  |
-| `crate_wooden_1` | container | 1,738 / 864 / 430 | 0.49% |  |
+| `crate_wooden_1` | container | 1,818 / 904 / 450 | 0.49% |  |
 | `gloves_leather_1` | prop | 1,818 / 904 / 450 | 0.50% |  |
 | `goggles_brass_1` | prop | needs a foliage approach (10.7% fragments) | |  |
 | `hair_long_braid_1` | hair | 4,228 / 2,102 / 1,050 | 0.50% |  |
@@ -1199,7 +1210,7 @@ LOD1 and LOD2, and LOD0's error:
 | `staff_wizard_1` | weapon | 338 / 168 / 82 | 0.46% |  |
 | `street_lamp_1` | prop | 336 / 166 / 82 | 0.48% |  |
 | `sword_longsword_1` | weapon | 170 / 84 / 40 | 0.50% |  |
-| `table_tavern_1` | furniture | 840 / 416 / 224 | 0.49% |  |
+| `table_tavern_1` | furniture | 768 / 382 / 190 | 0.50% | LOD2 from the 192-voxel shell |
 | `tome_arcane_1` | prop | 506 / 250 / 124 | 0.50% |  |
 | `tree_dead_1` | prop | needs a foliage approach (8.7% fragments) | |  |
 | `tree_oak_1` | prop | needs a foliage approach (5.1% fragments) | |  |
@@ -1210,7 +1221,7 @@ LOD1 and LOD2, and LOD0's error:
 | `bush_berry_1` | prop | no raw model (Pixal3D ran out of memory on it) | | |
 
 Every solid prop and weapon cleans up, most of them well under their
-ceiling: the longsword in 170 triangles, the chest in 666. The trees, and
+ceiling: the longsword in 170 triangles, the chest in 730. The trees, and
 gear whose thin cloth or straps break up, are reported as foliage. Only
 the clockwork device is over its tolerance at the ceiling: its gears have
 more thin parts than 4,000 triangles can follow. A batch entry can give

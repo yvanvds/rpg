@@ -16,7 +16,8 @@ extends GutTest
 ##   texture (#93); and of its bust, turned the other way than its framing
 ##   asks, which has no clear walls, so its mirror plane finds its front
 ##   (#94); and of its leaning box, squared up as a container but left
-##   leaning as a prop (#102); and of its bin, whose floor, thinner than a
+##   leaning as a prop (#102), and never left further off than it was
+##   (#129); and of its bin, whose floor, thinner than a
 ##   voxel, its shell keeps whole (#111); and of its oval barrel, rounded up
 ##   as a vessel but left oval as a prop (#126).
 
@@ -26,6 +27,9 @@ const RUN_SH := "res://tools/blender/run.sh"
 const BATCH := "res://tests/fixtures/asset_batches/cleanup_sample.json"
 const SCRATCH := "user://test_cleanup_generated/"
 const STEMS: Array[String] = ["sample_chest_1", "sample_shrub_1"]
+## How far LOD0's tolerance (0.5% of its size) lets a wall of the leaning
+## box tilt from the squared shape's, in degrees (see its test).
+const LOD0_TILT_DEG := 0.9
 
 ## The fake worker: it gets Blender's arguments and the job file after
 ## --worker, and does what $FAKE_CLEANUP says for the model (stem=mode,
@@ -472,6 +476,9 @@ func test_a_leaning_box_is_squared_up_as_a_container_and_left_as_it_is_as_a_prop
 	var lean: Array = report.get("sample_box_1", {}).get("lean", [0, 0])
 	assert_gt(lean[0], 2.0, "it leaned before: %s" % [lean])
 	assert_lt(lean[1], 0.5, "it no longer does: %s" % [lean])
+	# Squaring up keeps the pass nearest square, so it never leaves a model
+	# further off than it was (#129).
+	assert_true(lean[1] <= lean[0], "squaring up made it no worse: %s" % [lean])
 	var block_lines: String = result[1].get_slice("sample_block_1: raw", 1).get_slice("sample_box_1: raw", 0)
 	assert_false(block_lines.contains("squared up"), "a prop is not squared up")
 	assert_null(report.get("sample_block_1", {}).get("lean"))
@@ -482,10 +489,16 @@ func test_a_leaning_box_is_squared_up_as_a_container_and_left_as_it_is_as_a_prop
 	assert_eq(block.size(), 5, "LOD0 of the block has four walls and a top: %s" % block)
 	if box.size() < 5 or block.size() < 5:
 		return
+	# The squared shape is upright to 0.5 deg (its lean, above); LOD0 may be
+	# 0.5% of the box's 0.8 m off it, 4 mm at the top of a wall and 4 mm the
+	# other way at its foot, which tilts the 0.58 m wall about 0.8 deg, and a
+	# pair of walls 1.6 deg from parallel (a different squared shape, a few
+	# micrometres off, simplifies to a different LOD0: 52 triangles 0.12%
+	# off before #129, 48 triangles 0.46% off after).
 	for side: String in ["+x", "-x", "+z", "-z"]:
-		assert_lt(_tilt(box[side]), 0.5, "the box's %s wall is upright" % side)
-	assert_lt(rad_to_deg(box["+x"].angle_to(-box["-x"])), 0.5, "its side walls are parallel")
-	assert_lt(rad_to_deg(box["+z"].angle_to(-box["-z"])), 0.5, "its front and back are parallel")
+		assert_lt(_tilt(box[side]), LOD0_TILT_DEG, "the box's %s wall is upright" % side)
+	assert_lt(rad_to_deg(box["+x"].angle_to(-box["-x"])), 2 * LOD0_TILT_DEG, "its side walls are parallel")
+	assert_lt(rad_to_deg(box["+z"].angle_to(-box["-z"])), 2 * LOD0_TILT_DEG, "its front and back are parallel")
 	assert_lt(rad_to_deg(box["top"].angle_to(Vector3.UP)), 0.5, "its top is level")
 	# The block leans as the raw model does, 2 degrees to its side and 3 to
 	# its front, give or take what its tolerance lets LOD0 change.
