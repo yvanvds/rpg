@@ -161,6 +161,9 @@ alternative, squeezing quests into 12,000, would have meant cutting the
 memory caps or the sheets, which the NPCs' character depends on. The player's
 look and name (#55) add at most about 150 characters, which puts the busiest
 prompt at about 13,550.
+Raising the budget with each feature does not scale to a big world; the
+prompt is to carry only what the NPC would know (decided in
+[Knowledge, events and the law](#knowledge-events-and-the-law)).
 
 **Response schema** (passed to the provider as JSON Schema):
 
@@ -439,6 +442,183 @@ it is there so that gossip fits in without a save migration.
 
 **Gossip**: NPCs can pass facts to each other. Each passed fact is tagged with
 its source. Facts may distort as they spread; this is a feature, not a bug.
+How news of what happens in the world spreads, and how it is blurred, is
+decided in [World events](#world-events).
+
+## Knowledge, events and the law
+
+**Decided (2026-12-15, #113); not built yet.** The issues that build it are
+listed under [Order of work](#order-of-work) below; each updates this section
+as it lands.
+
+The world is meant to grow far beyond Mossbrook. Until now every NPC prompt
+carries the whole lore bible and the NPC's whole village, and each feature
+raised the budget (8,000 → 12,000 → 14,000 characters; crafting 9,000 →
+12,000). That does not scale to a big world. So prompts carry **what is
+relevant, not everything**, and an NPC's knowledge is **local by design**.
+This section also decides what NPCs learn of what happens in the world, and
+what the law does about it.
+
+### Knowledge scopes
+
+- A prompt's size follows **what the NPC knows**, not the size of the world.
+  Adding a region elsewhere leaves a Mossbrook NPC's prompt unchanged.
+- **Lore entries** (places, regions, trades, institutions…) carry the
+  **scopes** they belong to. An NPC sheet lists its scopes, each at a
+  **depth**:
+  - **place**: a village or a region (the smith knows Mossbrook deeply,
+    the valley as common knowledge, far places by rumour);
+  - **trade**: smithing, herbalism, tinkering… (a smith knows smithing
+    deeply wherever they live);
+  - **rank**: a mayor or council member knows regional politics and the
+    other villages' leaders;
+  - **route**: a travelling NPC knows the stops on their route; travellers
+    carry news between places.
+- Depths: **deep** (not in the prompt; reached by a lookup), **common** (in
+  the prompt) and **rumour** (only a blurred rumour, below).
+- The **engine selects** per turn, with no extra request: the NPC's
+  `common` entries, plus the entries in its scopes whose name or alias
+  comes up in the player's message or the recent lines. The lore bible
+  shrinks to what everyone in the realm knows.
+
+### Lookups
+
+- An NPC may propose a **`lookup`** of a topic. The engine answers only
+  from the NPC's own scopes, and at most **one lookup per turn**. The model
+  never gets the whole world to query: that would cost a full round trip
+  each time (about 3–4 s) and undo local knowledge.
+- A lookup turn takes two requests. The first reply's speech is the NPC's
+  own **stalling line**, written by the model in the NPC's voice for this
+  question ("Hm, tempering a blade that thin… let me think"), not a canned
+  generic, as real people do. It streams at once; the answer follows in the
+  second request.
+
+### Rumours
+
+- An NPC's rumour of an entry is **blurred at run time from the full
+  entry**: a fast-tier request rewrites it, vaguer and possibly a little
+  wrong, coloured by who is telling it. It is made the first time it is
+  needed, then **kept in that NPC's memory**, so they tell it the same way
+  every time. Second-hand news of [events](#world-events) is blurred the
+  same way.
+
+### Crafting in several steps
+
+- Crafting may take **more than one request**: unlike a conversation, extra
+  time there does not matter, as long as the panel shows that work is under
+  way (it does: "The bench whirs and clanks…" with the thinking dots). When
+  the base types outgrow the [crafting budget](#crafting), a first step
+  narrows them to a family before the judgement.
+
+### World events
+
+- **Events are engine facts**: killing, theft, conduct (insult, threat,
+  extortion)… each with an actor, a target, a place, a time and a weight.
+  The model never writes them; it only reacts to them, in each NPC's voice.
+  **That it happened** and **who did it** are separate facts.
+- **Witnesses**, at the moment of the event, kept crude on purpose (no
+  vision cones, no stealth system):
+  - **seen clearly** (close, in line of sight, enough light from the
+    `SunCycle`): the NPC knows who did it;
+  - **seen from afar or in the dark**: the NPC knows a **description**
+    (`NpcPromptBuilder.player_text`: race, build, what they wear), not the
+    identity, so changing clothes helps;
+  - **heard** (within earshot, through walls): the NPC knows something
+    happened, not who.
+- **Evidence**: a body or an empty rack is **discovered** by the next NPC
+  who comes by; **items carry their owner**, so a stolen item seen on the
+  player or offered for sale is evidence; brief **"seen nearby"** sightings
+  count once a crime there is discovered.
+- **Spread** is an engine step over game time along the relationships in
+  the world data: kin and close friends first, then the village, then
+  neighbouring places as rumour. Each hop records its `source` (see
+  [NPC memory](#npc-memory)). There are no model conversations between
+  NPCs.
+- **In the prompt**, "What has been happening": the top few events by
+  weight, recency and how much this NPC cares, bounded like the memory
+  layers. A death stays near the top for weeks; an insult fades in days.
+- **The player can get away with things**: an NPC knows of a crime only
+  through witnesses, evidence or what it was told.
+
+### Suspicion
+
+- Each NPC holds a **suspicion** of the player per event, fed by evidence,
+  descriptions that fit, what it was told, and reputation. Confronted, the
+  player can lie, deflect or blame someone else: the reply may carry a
+  `suspicion_delta`, judged against what the NPC knows, and bounded by the
+  engine like `attitude_delta`.
+- Past thresholds, the NPC **refuses to trade**, **confronts** the player,
+  and, unless too afraid, **reports** to the authority.
+
+### Conduct
+
+- Bullying and threats happen in conversation, so the model tags them: a
+  reply may carry a **`conduct`** (`insult`, `threat`, `extortion`,
+  `kindness`…, with a severity). The engine records it as an event;
+  bystanders within earshot know it first-hand.
+- Repeated conduct becomes a **pattern** the NPC holds against the player,
+  and a place's **reputation** of the player is one line in every prompt
+  there.
+- **Extortion can work**: the NPC may hand things over (`give_item`). The
+  engine gives the model the facts (the player armed, how dangerous they
+  look, who is nearby, what the NPC has heard of them), but **courage is
+  not a number**: the sheet's personality text decides, so the player
+  cannot know in advance who folds. Every sheet has a line or two on how
+  the NPC takes pressure. Folding or standing firm becomes a core fact, so
+  the NPC is consistent. An NPC may **give in now and tell later**,
+  depending on its fear.
+- A reply that breaks character under a dark threat falls back like a
+  provider error.
+
+### The law
+
+- **A law profile per settlement**, in the places data: who enforces it
+  (a council, a reeve, a city watch, or nobody), which acts are crimes
+  there and how heavy, the penalties it can use, and the **petition route**
+  for a banished player (a go-between outside, or a letter).
+- **Mossbrook**: the village council, which meets in The Tipsy Kettle;
+  Marta sits on it.
+- A **report** reaches the authority, which picks a penalty from the
+  profile's list (an enum: `dismiss`, `watch`, `summon`, `restitution`,
+  `fine`, `trade_ban`, `banish`, `call_watch`), with its reasons. The
+  engine validates the pick and applies it. Villages lean on restitution;
+  prisons are a city thing.
+- **The council hearing**: a summoned player stands before the council,
+  each member knowing only what reached them, and can argue, lie or accuse
+  someone else. Each member's reply carries a lean; the engine tallies the
+  verdict.
+- **Jurisdiction**: a crime is known per place; elsewhere it is a rumour,
+  unless someone carries it.
+- **Combat** is planned but not designed (see
+  [Open questions](#open-questions)). Arrest, resisting, the watch, and
+  kin taking revenge where the law does nothing all wait for it; the first
+  version uses only penalties that need no fighting.
+
+### Ways back
+
+- **There is always a way back, but never by time passing.**
+- **Standing under the law** is repaired by transaction: a fine,
+  restitution, or **penance**, a quest the authority offers
+  (`offer_quest`), checked by the engine. That lifts a ban. A banished
+  player asks through the petition route.
+- **Feelings do not reset.** A crime or serious conduct leaves a
+  **grievance** in the NPC's memory that does not decay. It sets a
+  **ceiling on the NPC's attitude**, lower the closer they were to the
+  victim. Words cannot lift it: `attitude_delta` moves the attitude only
+  below the ceiling. Deeds can: completed quests for the NPC, gifts that
+  matter, help the engine can verify, each raises the ceiling a step, so
+  repeated help turns them around. A place's reputation works the same,
+  lifted by help that serves the community.
+
+### Order of work
+
+1. #114 Knowledge scopes (the prompt-scaling part).
+2. #115 Lookups with a stalling line; #116 rumours.
+3. #117 The event log and its spread.
+4. #118 Conduct and reputation; #119 witnesses, evidence and theft.
+5. #120 Suspicion.
+6. #121 Law profiles and the authority's decision.
+7. #122 The council hearing; #123 ways back.
 
 ## Save files
 
@@ -2605,7 +2785,12 @@ settled, move the decision into the relevant section above.
   needed? There is no stowed state yet: for now a worn weapon is always shown
   in the hand (see [NPCs in the village](#npcs-in-the-village)).
 - **Guards**: armed NPCs whose job is to carry weapons, and what that means
-  for their schedules and behaviour.
-- **Villagers under attack**: how villagers react if the player attacks
-  them. There is no combat against NPCs yet; this belongs with **Combat
-  design** above.
+  for their schedules and behaviour. What the law does without fighting is
+  decided (see [The law](#the-law)); arrest, resisting and the watch wait
+  for combat.
+- **Villagers under attack**: how villagers react, there and then, if the
+  player attacks them. There is no combat against NPCs yet; this belongs
+  with **Combat design** above. What they learn of it and how the village
+  responds afterwards is decided (see [World events](#world-events)), and
+  so is that kin may take revenge where the law does nothing, once combat
+  exists.
