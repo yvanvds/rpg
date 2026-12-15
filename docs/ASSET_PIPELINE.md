@@ -210,8 +210,12 @@ The owner triages a session's cleaned models in the triage app, a Godot
 scene that shows them with the game's own shader, importer and light:
 
 ```sh
-godot --path . res://scenes/debug/asset_triage.tscn
+./triage
 ```
+
+`./triage` works from any directory and passes extra arguments on to
+`godot`. Without it, run from the repo root:
+`godot --path . res://scenes/debug/asset_triage.tscn`.
 
 ![The triage app on the test set's crate, cleaned up as a container: the list, the model turning, the source image, the cleanup's numbers, the tags and the queue's estimate](images/asset_triage.jpg)
 
@@ -363,7 +367,7 @@ maximum duration the owner approved for the session (see
 | `tools/blender/cleanup_generated.py` | Raw model to game asset (Blender, one process per model). |
 | `tools/blender/sample_dense_glb.py` | Dense stand-in raw models (a hair bust, a messy chest, a slatted crate, a leaning box, a leafy shrub), to try the cleanup without a GPU run. |
 | `tools/render_cleanup_review.gd` | Renders the cleaned models in the painterly prop shader, to check them by eye. |
-| `scenes/debug/asset_triage.tscn` | The triage app: the owner tags the cleaned models (`scripts/debug/asset_triage.gd`, its data in `asset_triage_data.gd`). See [Triaging the models](#triaging-the-models). |
+| `triage`, `scenes/debug/asset_triage.tscn` | The triage app (`./triage` opens it): the owner tags the cleaned models (`scripts/debug/asset_triage.gd`, its data in `asset_triage_data.gd`). See [Triaging the models](#triaging-the-models). |
 | `$RPG_ASSET_DATA/<batch>/` | The raw outputs: `<id>_<n>.png` (the kept images), `manifest.json`, `cull.json` (Claude's cull log), `culled/<id>_<n>.png` (the dropped images, kept home for the audit), `contact_sheet.html`, `mattes/<id>_<n>.png` (a cut-out's matte), `models_raw/<id>_<n>.glb` (Pixal3D's output, 40–50 MB each; stays on the instance) and `models/<id>_<n>.glb` (the same, Draco-compressed to about 8 MB; fetched home). **Never committed.** See [The data directory](#the-data-directory). |
 | `tests/fixtures/asset_batches/two_images.json` | The smallest real batch (one prop, two variants): the tests' fixture, and the quick check of a new instance. |
 | `tests/fixtures/asset_batches/framing_check.json` | One asset per single-object framing (gear, weapon, prop) in `painterly_v5`: the tests pin its full prompts. |
