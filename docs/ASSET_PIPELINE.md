@@ -217,7 +217,12 @@ scene that shows them with the game's own shader, importer and light:
 `godot`. Without it, run from the repo root:
 `godot --path . res://scenes/debug/asset_triage.tscn`.
 
-![The triage app on the test set's crate, cleaned up as a container: the list, the model turning, the source image, the cleanup's numbers, the tags and the queue's estimate](images/asset_triage.jpg)
+![The triage app on the test set's beard bust: the list, the model turning, the source image, the cleanup's numbers, the tags and the queue's estimate](images/asset_triage.jpg)
+
+The layout fits whatever window the app gets (#142): the list, the view
+and the side column share its width, the verdict and the estimate share
+the side column's height, and each panel scrolls, and its long lines wrap,
+when its content doesn't fit.
 
 - **The list** (left): every cleaned model of the manifest
   (`cleanup_generated.py`'s, with its provenance) whose files are all
@@ -242,7 +247,10 @@ scene that shows them with the game's own shader, importer and light:
   one past its bound flagged (the shadows never are: dropping them is the
   fix); a button per
   tag of `review_tags.json` (its description as the tooltip), and for the
-  `cleanup:` tags a list of the defects and a Cleanup button; the note
+  `cleanup:` tags a list of the defects and a Cleanup button (no defect is
+  picked until the owner picks one, and Cleanup stays off until then: a
+  default would feed the tally a defect nobody saw; the pick clears on
+  every other model); the note
   (required for `reprompt`); "Already visible in the source image";
   Previous and Next (P and N). Each verdict is written to
   `tools/asset_reviews.json` at once, so nothing is lost when the app is
@@ -430,7 +438,9 @@ lists exactly the draft models with no verdict, the verdicts it writes pass
 `asset_queue.py`'s validation (byte for byte as it writes them), a
 `reprompt` without a note is refused, a tag added to `review_tags.json`
 adds a button, a model tagged `keep` leaves the list (on a model Godot
-writes, and with Blender on the sample box the cleanup makes), and the
+writes, and with Blender on the sample box the cleanup makes), Cleanup
+writes nothing until a defect is picked and the pick clears on the next
+model, every panel stays inside a 1280×720 and a 2560×1440 window, and the
 estimate panel shows the laptop time, or the error when the script fails.
 `tests/test_vast_session.gd` runs `vast_session.py` against `fake_vast.py`
 (a machine that fails its checks, a switch that doesn't arm, an error and a

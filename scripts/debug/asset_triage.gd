@@ -50,11 +50,20 @@ const TURN_SPEED := 0.01
 const ZOOM_STEP := 1.1
 ## How far the orbit can tilt (radians), short of straight above or below.
 const PITCH_LIMIT := 1.45
-## The windows' widths, at the 1920x1080 layout.
-const LIST_WIDTH := 400.0
-const SIDE_WIDTH := 560.0
-## The source image's size in the verdict window.
-const SOURCE_SIZE := Vector2(200.0, 200.0)
+## How the window's width is shared (#142): the Models list, the model
+## view and the side column (Verdict over Queue Estimate). Nothing has a
+## fixed size: each takes its share of whatever window the app gets.
+const LIST_SHARE := 2.0
+const VIEW_SHARE := 5.0
+const SIDE_SHARE := 3.0
+## How the side column's height is shared: Verdict over Queue Estimate.
+const VERDICT_SHARE := 3.0
+const ESTIMATE_SHARE := 1.0
+## How the verdict's top row is shared: the source image beside the numbers.
+const SOURCE_SHARE := 2.0
+const NUMBERS_SHARE := 3.0
+## The defect picker's text while no defect is picked.
+const PICK_DEFECT := "Pick a defect…"
 
 ## The files it reads and writes; set it before the scene enters the tree
 ## to point it elsewhere (the tests do).
@@ -94,6 +103,7 @@ var _counts: Label
 var _triage_line: Label
 var _estimate_error: Label
 var _status: Label
+var _tags_row: HFlowContainer
 
 var _viewport: SubViewport
 var _view_box: SubViewportContainer
@@ -172,8 +182,10 @@ func give_verdict(tag: String) -> String:
 
 
 ## Gives the defect picked in [member defect_picker] (a cleanup: tag).
+## Nothing is written while no defect is picked (#142).
 func give_defect() -> String:
 	if defect_picker.selected < 0:
+		_problem.text = "Pick a defect first."
 		return "no defect picked"
 	return give_verdict(defect_picker.get_item_metadata(defect_picker.selected))
 
@@ -240,6 +252,18 @@ func get_laptop_label() -> Label:
 
 func get_estimate_error_label() -> Label:
 	return _estimate_error
+
+
+func get_list_window() -> BvWindow:
+	return _list_window
+
+
+func get_verdict_window() -> BvWindow:
+	return _verdict_window
+
+
+func get_estimate_window() -> BvWindow:
+	return _estimate_window
 
 
 func get_problem_label() -> Label:
@@ -312,20 +336,47 @@ func _build() -> void:
 	var columns := HBoxContainer.new()
 	columns.name = "Columns"
 	margin.add_child(columns)
-	columns.add_child(_build_list_window())
-	columns.add_child(_build_view())
+	columns.add_child(_share(_build_list_window(), LIST_SHARE, true))
+	columns.add_child(_share(_build_view(), VIEW_SHARE, true))
 	var side_column := VBoxContainer.new()
 	side_column.name = "Side"
-	side_column.custom_minimum_size.x = SIDE_WIDTH
-	columns.add_child(side_column)
-	side_column.add_child(_build_verdict_window())
-	side_column.add_child(_build_estimate_window())
+	columns.add_child(_share(side_column, SIDE_SHARE, true))
+	side_column.add_child(_share(_build_verdict_window(), VERDICT_SHARE, false))
+	side_column.add_child(_share(_build_estimate_window(), ESTIMATE_SHARE, false))
+
+
+## Lets [param control] fill its share [param ratio] of its box's width
+## ([param across]) or height.
+static func _share(control: Control, ratio: float, across: bool) -> Control:
+	if across:
+		control.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	else:
+		control.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	control.size_flags_stretch_ratio = ratio
+	return control
+
+
+## [param content] in a scroll box that fills a window's body: it scrolls
+## when the window is shorter than it, and is never wider than the window.
+static func _scrolling(content: Control) -> ScrollContainer:
+	var scroll := ScrollContainer.new()
+	scroll.name = "Scroll"
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(content)
+	return scroll
+
+
+## A label that wraps at word boundaries (or anywhere, for a path).
+static func _wrapping(label: Label, anywhere := false) -> Label:
+	label.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY if anywhere else TextServer.AUTOWRAP_WORD_SMART
+	return label
 
 
 func _build_list_window() -> BvWindow:
 	_list_window = BvWindow.create("Models")
 	_list_window.name = "ModelsWindow"
-	_list_window.custom_minimum_size.x = LIST_WIDTH
 	_list_window.get_close_button().hide()
 	var column := VBoxContainer.new()
 	_triaged_toggle = CheckButton.new()
@@ -385,59 +436,59 @@ func _build_view() -> Control:
 func _build_verdict_window() -> BvWindow:
 	_verdict_window = BvWindow.create("Verdict")
 	_verdict_window.name = "VerdictWindow"
-	_verdict_window.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_verdict_window.get_close_button().hide()
 	var column := VBoxContainer.new()
 	column.name = "Column"
 	_heading = Label.new()
 	_heading.name = "Heading"
 	_heading.theme_type_variation = UiTokens.TYPE_TITLE_MD
-	column.add_child(_heading)
+	column.add_child(_wrapping(_heading, true))
 	_current = Label.new()
 	_current.name = "Current"
 	_current.theme_type_variation = UiTokens.TYPE_BODY_MUTED
-	column.add_child(_current)
+	column.add_child(_wrapping(_current))
 
 	var row := HBoxContainer.new()
 	row.name = "SourceAndNumbers"
 	var source_column := VBoxContainer.new()
-	source_column.custom_minimum_size.x = SOURCE_SIZE.x
+	_share(source_column, SOURCE_SHARE, true)
 	_source = TextureRect.new()
 	_source.name = "Source"
-	_source.custom_minimum_size = SOURCE_SIZE
-	_source.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	# As tall as its share of the width makes it, in the image's proportions.
+	_source.expand_mode = TextureRect.EXPAND_FIT_HEIGHT_PROPORTIONAL
 	_source.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	source_column.add_child(_source)
 	_source_note = Label.new()
 	_source_note.name = "SourceNote"
 	_source_note.theme_type_variation = UiTokens.TYPE_CAPTION
-	_source_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	source_column.add_child(_source_note)
+	source_column.add_child(_wrapping(_source_note, true))
 	row.add_child(source_column)
 	_numbers = GridContainer.new()
 	_numbers.name = "Numbers"
 	_numbers.columns = 2
-	_numbers.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_share(_numbers, NUMBERS_SHARE, true)
 	row.add_child(_numbers)
 	column.add_child(row)
 	column.add_child(BvDivider.new())
 
-	var tags_row := HFlowContainer.new()
-	tags_row.name = "Tags"
-	column.add_child(tags_row)
+	_tags_row = HFlowContainer.new()
+	_tags_row.name = "Tags"
+	column.add_child(_tags_row)
 	var defects := HBoxContainer.new()
 	defects.name = "Defects"
 	defect_picker = OptionButton.new()
 	defect_picker.name = "DefectPicker"
 	defect_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	defect_picker.item_selected.connect(func(index: int) -> void:
-		defect_picker.tooltip_text = data.describe(defect_picker.get_item_metadata(index)))
+		defect_picker.tooltip_text = data.describe(defect_picker.get_item_metadata(index))
+		cleanup_button.disabled = current_key() == "")
 	defects.add_child(defect_picker)
 	cleanup_button = Button.new()
 	cleanup_button.name = "Cleanup"
 	cleanup_button.text = "CLEANUP"
 	cleanup_button.theme_type_variation = UiTokens.TYPE_IRON_BUTTON
 	cleanup_button.tooltip_text = "Tag the defect picked beside it."
+	cleanup_button.disabled = true
 	cleanup_button.pressed.connect(give_defect)
 	defects.add_child(cleanup_button)
 	column.add_child(defects)
@@ -453,9 +504,8 @@ func _build_verdict_window() -> BvWindow:
 	_problem = Label.new()
 	_problem.name = "Problem"
 	_problem.theme_type_variation = UiTokens.TYPE_STAT_DOWN
-	_problem.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	column.add_child(_problem)
-	_verdict_window.body.add_child(column)
+	column.add_child(_wrapping(_problem))
+	_verdict_window.body.add_child(_scrolling(column))
 	var actions := _verdict_window.set_actions("NEXT", "PREVIOUS")
 	actions[0].pressed.connect(next)
 	actions[1].pressed.connect(previous)
@@ -472,27 +522,25 @@ func _build_estimate_window() -> BvWindow:
 	_laptop = Label.new()
 	_laptop.name = "Laptop"
 	_laptop.theme_type_variation = UiTokens.TYPE_TITLE_LG
-	column.add_child(_laptop)
+	column.add_child(_wrapping(_laptop))
 	_gpu = Label.new()
 	_gpu.name = "Gpu"
 	_gpu.theme_type_variation = UiTokens.TYPE_BODY
-	column.add_child(_gpu)
+	column.add_child(_wrapping(_gpu))
 	_counts = Label.new()
 	_counts.name = "Counts"
 	_counts.theme_type_variation = UiTokens.TYPE_BODY_MUTED
-	column.add_child(_counts)
+	column.add_child(_wrapping(_counts))
 	_triage_line = Label.new()
 	_triage_line.name = "Triage"
 	_triage_line.theme_type_variation = UiTokens.TYPE_BODY
-	_triage_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	column.add_child(_triage_line)
+	column.add_child(_wrapping(_triage_line))
 	_estimate_error = Label.new()
 	_estimate_error.name = "Error"
 	_estimate_error.theme_type_variation = UiTokens.TYPE_STAT_DOWN
-	_estimate_error.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_estimate_error.visible = false
-	column.add_child(_estimate_error)
-	_estimate_window.body.add_child(column)
+	column.add_child(_wrapping(_estimate_error))
+	_estimate_window.body.add_child(_scrolling(column))
 	_estimate_window.open()
 	return _estimate_window
 
@@ -500,8 +548,7 @@ func _build_estimate_window() -> BvWindow:
 ## One button per plain tag and one picker entry per tally tag, from the
 ## vocabulary.
 func _build_tags() -> void:
-	var tags_row: Control = _verdict_window.body.get_node("Column/Tags")
-	for child in tags_row.get_children():
+	for child in _tags_row.get_children():
 		child.free()
 	tag_buttons.clear()
 	for tag in data.plain_tags():
@@ -510,16 +557,23 @@ func _build_tags() -> void:
 		button.text = tag.to_upper()
 		button.tooltip_text = data.describe(tag) + (" A note is required." if data.note_required(tag) else "")
 		button.pressed.connect(give_verdict.bind(tag))
-		tags_row.add_child(button)
+		_tags_row.add_child(button)
 		tag_buttons[tag] = button
 	defect_picker.clear()
 	for tag in data.tally_tags():
 		defect_picker.add_item(tag.trim_prefix(AssetTriageData.TALLY_PREFIX))
 		defect_picker.set_item_metadata(defect_picker.item_count - 1, tag)
 	defect_picker.get_parent().visible = defect_picker.item_count > 0
-	if defect_picker.item_count > 0:
-		defect_picker.select(0)
-		defect_picker.tooltip_text = data.describe(defect_picker.get_item_metadata(0))
+	_clear_defect()
+
+
+## No defect picked, and Cleanup off until one is (#142): a default would
+## tag a defect the owner never chose, and skew the tally.
+func _clear_defect() -> void:
+	defect_picker.select(-1)
+	defect_picker.text = PICK_DEFECT
+	defect_picker.tooltip_text = "The cleanup defect Cleanup tags."
+	cleanup_button.disabled = true
 
 
 # --- Showing a model ----------------------------------------------------------
@@ -553,7 +607,7 @@ func _show_model(key: String) -> void:
 	var enabled := key != ""
 	for button: Button in tag_buttons.values():
 		button.disabled = not enabled
-	cleanup_button.disabled = not enabled
+	_clear_defect()
 	_heading.text = key if enabled else "Nothing to triage"
 	_current.text = ""
 	_show_numbers(key)

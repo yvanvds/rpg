@@ -337,16 +337,110 @@ func test_a_reprompt_needs_the_note_field() -> void:
 	assert_eq(scene.keys.size(), 2, "nothing moved on")
 	scene.note_field.text = "green panes"
 	scene.in_source_toggle.button_pressed = true
-	scene.defect_picker.select(1)
 	assert_eq(scene.give_verdict("reprompt"), "")
 	var verdict: Dictionary = _read_json("tools/asset_reviews.json")["verdicts"]["two_images/brass_lantern_1"]
 	assert_eq(verdict.note, "green panes")
 	assert_true(verdict.in_source_image)
 	assert_eq(scene.note_field.text, "", "the note is cleared for the next model")
 	assert_false(scene.in_source_toggle.button_pressed)
+	scene.defect_picker.select(1)
 	assert_eq(scene.give_defect(), "")
 	assert_eq(_read_json("tools/asset_reviews.json")["verdicts"]["two_images/brass_lantern_2"].tag,
 		_data().tally_tags()[1], "Cleanup gives the defect picked")
+
+
+func test_cleanup_needs_a_defect_picked_and_the_pick_clears_on_the_next_model() -> void:
+	_make_glb(_path("assets/generated/two_images/brass_lantern_1.glb"))
+	_make_glb(_path("assets/generated/two_images/brass_lantern_2.glb"))
+	var scene := await _scene(_data())
+	var picker: OptionButton = scene.defect_picker
+	assert_eq(picker.selected, -1, "no defect is picked at the start")
+	assert_eq(picker.text, scene.PICK_DEFECT, "the picker asks for one")
+	assert_true(scene.cleanup_button.disabled, "Cleanup is off until a defect is picked")
+	var before := FileAccess.get_file_as_string(_path("tools/asset_reviews.json"))
+	assert_eq(scene.give_defect(), "no defect picked")
+	assert_eq(FileAccess.get_file_as_string(_path("tools/asset_reviews.json")), before, "no verdict is written")
+	assert_eq(scene.current_key(), "two_images/brass_lantern_1", "nothing moved on")
+
+	var fragments := -1
+	for i in picker.item_count:
+		if picker.get_item_metadata(i) == "cleanup:fragments":
+			fragments = i
+	assert_gt(fragments, -1, "fragments is a defect to pick")
+	picker.select(fragments)
+	picker.item_selected.emit(fragments)
+	assert_false(scene.cleanup_button.disabled, "a defect picked turns Cleanup on")
+	scene.cleanup_button.pressed.emit()
+	await wait_process_frames(1)
+	assert_eq(_read_json("tools/asset_reviews.json")["verdicts"]["two_images/brass_lantern_1"].tag,
+		"cleanup:fragments")
+	assert_eq(scene.current_key(), "two_images/brass_lantern_2", "the next model is shown")
+	assert_eq(picker.selected, -1, "with no defect picked")
+	assert_eq(picker.text, scene.PICK_DEFECT)
+	assert_true(scene.cleanup_button.disabled)
+
+	picker.select(fragments)
+	picker.item_selected.emit(fragments)
+	scene.previous()
+	assert_eq(scene.current_key(), "two_images/brass_lantern_2", "the only model left")
+	scene.set_show_triaged(true)
+	scene.select_model(0)
+	assert_eq(scene.current_key(), "two_images/brass_lantern_1")
+	assert_eq(picker.selected, -1, "moving to another model clears the pick")
+	assert_true(scene.cleanup_button.disabled)
+
+
+# --- The layout -----------------------------------------------------------------
+
+
+func test_every_panel_fits_the_window_at_1280x720() -> void:
+	await _check_fits(Vector2i(1280, 720))
+
+
+func test_every_panel_fits_the_window_at_2560x1440() -> void:
+	await _check_fits(Vector2i(2560, 1440))
+
+
+## Shows the scene, with a long estimate and long report rows, in a window
+## of [param size]; the Models, Verdict and Queue Estimate panels and the
+## model view all lie inside it, and the panels' long lines wrap.
+func _check_fits(size: Vector2i) -> void:
+	_make_glb(_path("assets/generated/two_images/brass_lantern_1.glb"))
+	_make_glb(_path("assets/generated/two_images/brass_lantern_2.glb"))
+	DirAccess.make_dir_recursive_absolute(_path("asset_data/two_images"))
+	Image.create(64, 64, false, Image.FORMAT_RGB8).save_png(_path("asset_data/two_images/brass_lantern_1.png"))
+	var data := _data()
+	data.queue_script = _path("no_such_dir/asset_queue.py")
+	var holder := SubViewportContainer.new()
+	var window := SubViewport.new()
+	window.size = size
+	holder.add_child(window)
+	add_child_autofree(holder)
+	var scene: Control = SCENE.instantiate()
+	scene.data = data
+	window.add_child(scene)
+	await wait_process_frames(3)
+	# The tallest the panels get: many models, a long estimate error.
+	for i in 40:
+		scene.get_list().add_row("model %d" % i, "batch")
+	var long_line := "Applying would stop: two_images/brass_lantern_1: reprompt: the request is already queued. ".repeat(12)
+	scene.get_estimate_error_label().text = long_line
+	scene.get_problem_label().text = long_line
+	await wait_process_frames(3)
+	var bounds := Rect2(Vector2.ZERO, Vector2(size))
+	var panels := {"Models": scene.get_list_window(), "Verdict": scene.get_verdict_window(),
+		"Queue Estimate": scene.get_estimate_window(), "the model view": scene.find_child("View", true, false)}
+	for name: String in panels:
+		var rect: Rect2 = (panels[name] as Control).get_global_rect()
+		assert_true(bounds.encloses(rect), "%s at %s is inside the %dx%d window" % [name, rect, size.x, size.y])
+		assert_gt(rect.size.x, 0.0, "%s has room" % name)
+	var error: Label = scene.get_estimate_error_label()
+	assert_true(error.visible)
+	assert_lte(error.get_global_rect().size.x, scene.get_estimate_window().get_global_rect().size.x,
+		"the estimate's long line wraps inside its panel")
+	assert_gt(error.get_line_count(), 1, "onto several lines")
+	var models_rect: Rect2 = scene.get_list_window().get_global_rect()
+	assert_lte(models_rect.end.y, bounds.end.y, "the long Models list scrolls instead of growing")
 
 
 func test_the_source_image_is_shown_when_it_is_there() -> void:
