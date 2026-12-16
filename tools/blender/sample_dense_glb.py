@@ -1,7 +1,7 @@
 """Writes a dense, textured stand-in for a raw image-to-3D model, to try
 tools/blender/cleanup_generated.py without a GPU run (docs/ASSET_PIPELINE.md).
 
-    tools/blender/run.sh tools/blender/sample_dense_glb.py --out FILE.glb [--shape bust|chest|crate|box|bin|barrel|vase|boots|skirt|vest|shrub] [--yaw DEG] [--pitch DEG] [--levels N]
+    tools/blender/run.sh tools/blender/sample_dense_glb.py --out FILE.glb [--shape bust|chest|crate|box|bin|barrel|vase|boots|skirt|vest|waistcoat|shrub] [--yaw DEG] [--pitch DEG] [--levels N]
 
 Its shapes, each about 1 unit across and centred in the unit cube, as
 Pixal3D writes them:
@@ -66,6 +66,10 @@ Pixal3D writes them:
   every thin part (#141). Remeshed as it is, at 256 voxels, it breaks up
   into lace (14% of its area breaks off); at 512 it holds. About 60,000 x
   4^(levels - 4) triangles (default levels 4).
+- waistcoat (gear): the vest, its hem cut to two points in front that hang
+  WAISTCOAT_DROP lower than its back, with a notch between them, as the
+  test set's vest's V-front did (#145): the hem but the notch lies on one
+  plane, tilted about 20 degrees, which the cleanup must not stand it on.
 - shrub: a trunk under a round crown with 600 small, separate leaves around
   it, which stay fragments when remeshed: what cleanup must report as
   needing a foliage approach.
@@ -133,6 +137,12 @@ SKIRT_GLAZE_LIFT = 0.6
 # The vest's cloth: how thick it is (m), 0.56 voxels of the 256-voxel shell,
 # as Pixal3D's thin sheets are about 0.55 (#141).
 VEST_CLOTH = 0.0022
+# The waistcoat's hem: how much lower its front points hang than its back
+# (m), and the notch between them: how high it rises, and how far out to
+# either side the points are (m).
+WAISTCOAT_DROP = 0.12
+WAISTCOAT_NOTCH = 0.1
+WAISTCOAT_POINTS = 0.08
 
 
 def parse_args():
@@ -140,7 +150,7 @@ def parse_args():
     parser = argparse.ArgumentParser(prog="sample_dense_glb.py")
     parser.add_argument("--out", required=True)
     parser.add_argument("--shape", choices=["bust", "chest", "crate", "box", "bin", "barrel", "vase", "boots",
-                                                  "skirt", "vest", "shrub"], default="bust")
+                                                  "skirt", "vest", "waistcoat", "shrub"], default="bust")
     parser.add_argument("--yaw", type=float, default=-215.0)
     parser.add_argument("--pitch", type=float,
                         help="default 15 for the chest, the box, the barrel, the vase, the boots and the skirt, 0 "
@@ -484,14 +494,24 @@ def skirt(levels):
     return join(vase + stone + [shadow])
 
 
-def vest(levels):
+def vest(levels, pointed=False):
     """The vest, 1 m high, centred, as the docstring says: a tube round an
     invisible torso (oval across, broadest at the chest), open at its neck
     and its hem, with an armhole in each side; its cloth VEST_CLOTH thick,
-    closed round its edges."""
+    closed round its edges. [pointed]: the waistcoat's hem (see
+    WAISTCOAT_DROP), the tube's rings easing from it to the level neck."""
     import bmesh
 
     height, segments, rings = 1.0, 32 * 2 ** (levels - 2), 32 * 2 ** (levels - 2)
+
+    def hem(x, a):
+        """The hem's height over a level one at [x], [a] round the tube:
+        sloping down from the back to the front points, with the notch."""
+        drop = WAISTCOAT_DROP * (1 - math.sin(a)) / 2
+        if math.sin(a) < 0 and abs(x) < WAISTCOAT_POINTS:
+            drop -= WAISTCOAT_NOTCH * (1 - abs(x) / WAISTCOAT_POINTS)
+        return -drop
+
     mesh = bmesh.new()
     loops = []
     for i in range(rings + 1):
@@ -499,7 +519,8 @@ def vest(levels):
         # Narrow at the neck, broadest at the chest, a little in at the waist.
         across = 0.26 + 0.1 * math.sin(math.pi * min(1.0, 1.25 * (1 - t))) + 0.02 * t
         deep = 0.16 + 0.04 * math.sin(math.pi * (1 - t))
-        loops.append([mesh.verts.new((across * math.cos(a), deep * math.sin(a), height * (t - 0.5)))
+        loops.append([mesh.verts.new((across * math.cos(a), deep * math.sin(a),
+                                      height * (t - 0.5) + (1 - t) * (hem(across * math.cos(a), a) if pointed else 0)))
                       for a in (2 * math.pi * k / segments for k in range(segments))])
     for below, above in zip(loops, loops[1:]):
         for k in range(segments):
@@ -560,8 +581,8 @@ def main():
         obj = boots(4 if args.levels is None else args.levels)
     elif args.shape == "skirt":
         obj = skirt(4 if args.levels is None else args.levels)
-    elif args.shape == "vest":
-        obj = vest(4 if args.levels is None else args.levels)
+    elif args.shape in ("vest", "waistcoat"):
+        obj = vest(4 if args.levels is None else args.levels, pointed=args.shape == "waistcoat")
     else:
         obj = shrub()
     pitch = args.pitch if args.pitch is not None else (

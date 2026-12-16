@@ -435,8 +435,21 @@ func test_vessels_are_rounded_up_props() -> void:
 	assert_true(styles["framing_presets"]["prop_3q"]["kinds"].has("vessel"), "a vessel is framed as a prop")
 
 
-func test_square_up_and_round_up_must_be_true_or_false() -> void:
-	for flag in ["square_up", "round_up"]:
+## The ghost kind (#145): gear, made as if worn by an invisible body that
+## holds it upright, is never stood on its hem; it is the only kind framed
+## on that body, and the only ghost kind.
+func test_gear_is_the_ghost_kind() -> void:
+	var kinds: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(KINDS))["kinds"]
+	var styles: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(STYLES))
+	for name: String in kinds:
+		var ghost: bool = kinds[name].get("ghost", false)
+		assert_eq(ghost, name == "gear", "%s is a ghost garment only if it is gear" % name)
+	assert_eq(kinds["gear"]["origin"], "base", "gear's origin is still at its base")
+	assert_eq(styles["framing_presets"]["gear_ghost_3q"]["kinds"], ["gear"], "gear is framed on the invisible body")
+
+
+func test_square_up_round_up_and_ghost_must_be_true_or_false() -> void:
+	for flag in ["square_up", "round_up", "ghost"]:
 		var kinds: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(KINDS))
 		kinds["kinds"]["prop"][flag] = "yes"
 		var path := _scratch("kinds.json")

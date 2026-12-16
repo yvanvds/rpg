@@ -27,7 +27,9 @@ extends GutTest
 ##   is cleaned up whole, while the shrub's leaves still are (#141); and of
 ##   its vase on a dark grey plinth, whose cast shadow is fused to the
 ##   plinth's foot as a thin sheet of the same grey: the shadow is dropped
-##   and the plinth stays (#144).
+##   and the plinth stays (#144); and of its waistcoat, a ghost garment
+##   whose hem hangs to two points in front, which stands upright, not on
+##   its hem, and faces the front (#145).
 
 const CLEANUP := "res://tools/blender/cleanup_generated.py"
 const SAMPLE := "res://tools/blender/sample_dense_glb.py"
@@ -919,3 +921,52 @@ func test_a_cast_shadow_fused_to_the_foot_is_dropped_and_the_plinth_it_runs_into
 	assert_eq(reach.size(), 4, "its plinth stands on the ground all round: %s" % reach)
 	for side in reach:
 		assert_almost_eq(reach[side], 0.1, 0.01, "at the ground it is its plinth, no wider (%s): %s" % [side, reach])
+
+
+func test_a_ghost_garment_with_a_pointed_hem_stands_upright_and_not_on_its_hem() -> void:
+	if not _has_blender():
+		pending("Blender is not installed (it is a build-time tool, not a gate)")
+		return
+	# sample_dense_glb.py --shape waistcoat: the vest, its hem cut to two
+	# points in front that hang 0.12 m lower than its back, with a notch
+	# between them, as the test set's vest's V-front did (#145). Its hem
+	# (but the notch) lies on one plane, about 20 degrees off level and the
+	# largest flat face of its hull (7%), on which the cleanup stood it: it
+	# leaned 20.5 degrees and came out 0.39 m deep. Gear is a ghost garment,
+	# held upright by its invisible body, so only the view's pitch (0) is
+	# undone.
+	var raw := _scratch("raw")
+	var made := _blender(SAMPLE, ["--out", raw.path_join("sample_waistcoat_1.glb"), "--shape", "waistcoat"])
+	assert_eq(made[0], 0, made[1])
+	var out := _scratch("out")
+	var result := _blender(CLEANUP, ["--batch", ProjectSettings.globalize_path(BATCH), "--in", raw,
+		"--out", out, "--report", _scratch("report.json")])
+	assert_eq(result[0], 0, result[1])
+	assert_eq(_report().get("sample_waistcoat_1", {}).get("status"), "ok", result[1])
+	var lines: String = result[1].get_slice("sample_waistcoat_1: raw", 1)
+	assert_string_contains(lines, "a ghost garment, held upright by its invisible body, so not stood on its hem")
+	assert_string_contains(lines, "its mirror plane lined up with the front", "its symmetry turns it to the front")
+
+	# LOD0 stands upright, 0.6 m high (gear's size): as deep as the
+	# waistcoat (0.4 m of its 1.12 m), not leaning, and wider than deep.
+	var lod0 := _glb_vertices(out.path_join("sample_waistcoat_1.glb"), "sample_waistcoat_1_LOD0")
+	assert_false(lod0.is_empty(), "LOD0 loads")
+	if lod0.is_empty():
+		return
+	var box := AABB(lod0[0], Vector3.ZERO)
+	for v in lod0:
+		box = box.expand(v)
+	assert_almost_eq(box.size.y, 0.6, 0.006, "it is its size high: %s" % box)
+	assert_lt(box.size.z, 0.24, "it doesn't lean (stood on its hem, it was 0.39 m deep): %s" % box)
+	assert_gt(box.size.x, box.size.z * 1.5, "it spans x, across the front: %s" % box)
+	# Its points, the lowest of it, are at its front (+Z), one either side
+	# of the notch: facing sideways, they would be at a side.
+	var left := 0
+	var right := 0
+	for v in lod0:
+		if v.y - box.position.y > 0.005:
+			continue
+		assert_gt(v.z, box.get_center().z, "only its front is lowest: %s" % v)
+		left += 1 if v.x < box.get_center().x - 0.01 else 0
+		right += 1 if v.x > box.get_center().x + 0.01 else 0
+	assert_true(left > 0 and right > 0, "a point either side of the front: %d left, %d right" % [left, right])

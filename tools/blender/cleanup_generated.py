@@ -16,11 +16,13 @@ $RPG_ASSET_DATA, else asset_runs/ in the repo), it runs one Blender process
    mirror-symmetric (a bust, an anvil), its mirror plane is lined up with
    the front the same way (see MIRROR_CLARITY). A model of a kind that
    stands on its base (origin "base") is first turned upright: onto the
-   flat face it rests on, else by the framing's view_pitch_deg. When the
-   image's cast shadow became flat plates at the model's base, apart from
-   it, or a thin skirt of the shadow's grey fused to its foot, they are
-   deleted and the model is turned again without them (see SHADOW_LAYER
-   and SKIRT_THICK);
+   flat face it rests on, else by the framing's view_pitch_deg; a ghost
+   garment ("ghost" in kinds.json: gear, worn by an invisible body that
+   holds it upright) is never stood on its hem, only turned back by
+   view_pitch_deg. When the image's cast shadow became flat plates at the
+   model's base, apart from it, or a thin skirt of the shadow's grey fused
+   to its foot, they are deleted and the model is turned again without
+   them (see SHADOW_LAYER and SKIRT_THICK);
 2. scales it so the longest side of its bounding box is the asset's size_m
    (its kind's, in tools/asset_pipeline/kinds.json, unless the batch entry
    gives one), at 1 unit = 1 m, and puts its origin at the base or the
@@ -122,6 +124,12 @@ FACING_DEG = 180.0
 # within MAX_TILT_DEG of the camera's down, if that face has at least
 # SUPPORT_SHARE of the hull's area; faces within SUPPORT_ANGLE_DEG of one
 # another are one face. Otherwise the framing's view_pitch_deg is undone.
+# A ghost garment (a kind with "ghost": gear) is made worn by an invisible
+# body that holds it upright, and its hem is no base: where it isn't level
+# (a vest's V-front points hang lower than its back), the flat face under
+# it would tilt it (the test set's vest 23 degrees, #145). So only the
+# view's pitch is undone: on the test set the garments' bodies then stand
+# within 4 degrees of upright.
 MAX_TILT_DEG = 40.0
 SUPPORT_SHARE = 0.04
 SUPPORT_ANGLE_DEG = 3.0
@@ -499,6 +507,7 @@ def settings(batch, image, yaw_offset):
         "origin": kind["origin"],
         "square_up": bool(kind.get("square_up", False)),
         "round_up": bool(kind.get("round_up", False)),
+        "ghost": bool(kind.get("ghost", False)),
         "yaw_deg": FACING_DEG + framing["view_yaw_deg"] + yaw_offset,
         "facing_deg": FACING_DEG + yaw_offset,
         "pitch_deg": framing.get("view_pitch_deg", 0),
@@ -914,7 +923,11 @@ def orient(bpy, obj, s):
     rng = numpy.random.default_rng(0)
     how = []
     rotation = Matrix.Identity(3)
-    if s["origin"] == "base":
+    if s["origin"] == "base" and s["ghost"]:
+        rotation = Matrix.Rotation(math.radians(s["pitch_deg"]), 3, "X")
+        how.append(f"a ghost garment, held upright by its invisible body, so not stood on its hem: the view's "
+                   f"pitch ({s['pitch_deg']:g} deg) is undone")
+    elif s["origin"] == "base":
         up, share = support_up(bpy, obj, rng)
         if up is not None:
             rotation = up.rotation_difference(Vector((0, 0, 1))).to_matrix()

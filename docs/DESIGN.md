@@ -2311,6 +2311,16 @@ a fixed number:
   vessel whose main body isn't round in plan (a lantern's frame) is left
   alone; something oval on purpose (an oval tub) is a `prop`.
 
+- **Ghost garments stand as worn** (#145). A model whose origin is at its
+  base is stood on the flat face under it (a chest's bottom, a bust's cut),
+  which also corrects Pixal3D's tilt (the test set's barrel came out 24°
+  off where the framing asks 15°). A garment is made as if worn by an
+  invisible man, and its hem is no base: where it isn't level (a vest's
+  V-front points hang lower than its back) it tilted the vest 23°. So the
+  kind `gear` (`ghost` in `kinds.json`) is never stood on its hem: only
+  the framing's pitch (0°) is undone, and the invisible body, which Pixal3D
+  builds upright, holds it upright.
+
 The steps, numbers and the test set's results are in
 [`ASSET_PIPELINE.md`](ASSET_PIPELINE.md#the-cleanup).
 

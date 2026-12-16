@@ -1417,7 +1417,10 @@ camera, and the camera looks down on it by `view_pitch_deg` (in
 
 - turns a kind that stands on its base (origin `base`) **upright** first:
   onto the flat face it rests on (the largest face of its convex hull that
-  faces down, within 40°), else back by the framing's `view_pitch_deg`;
+  faces down, within 40°), else back by the framing's `view_pitch_deg`. A
+  **ghost garment** (`ghost` in `kinds.json`: gear) is only turned back by
+  `view_pitch_deg`, never stood on its hem (see
+  [Ghost garments](#ghost-garments));
 - turns a model with **clear walls** (a chest, a shelf, a table, a blade)
   so that the wall that faced the camera most squarely becomes its front:
   the turn within 45° of facing the camera that lines its walls up with
@@ -1451,6 +1454,35 @@ with `--only ID --yaw-offset DEG`. An asymmetric hairstyle (a side braid)
 on the bust may have no clear mirror plane either (#96).
 
 ![The test set's beard bust and anvil: the raw model seen from the camera that took the image; the cleaned LOD0 from the front turned by the view's yaw, as before #94, and turned by its mirror plane; and from the framing's three-quarter view](images/cleanup_mirror_front.jpg)
+
+#### Ghost garments
+
+A garment is made as if worn by an invisible man (`gear_ghost_3q`), and
+its hem is no base. Stood on the largest flat face of its hull, as every
+other kind with its origin at its base is, the test set's vest leaned 23°:
+the face through its V-front points and its back hem (4.2% of its hull,
+just over the 4% share). Leaning, it had no mirror plane (2.6% of its
+size off), so it got the view's turn, which left it facing sideways,
+0.505 m deep. Measured on the raw models, before any
+turn (the tilt of the axis of the torso, from the faces' normals, and the
+flat face the cleanup stood it on):
+
+| Model | The torso's axis, raw | The flat face under it | After #145 |
+| --- | --- | --- | --- |
+| `vest_ghost_1` | 0.6° off upright | 4.2% of its hull, 23.0° | upright as made; its mirror plane (0.8% off) turns it to the front, 0.30 m deep |
+| `coat_ghost_1` | 3.9° | 4.7%, 7.4° | upright as made |
+| `tunic_ghost_1` | 3.0° | 5.7%, 2.3° | upright as made |
+| `breastplate_ghost_1` | 3.4° | none (2.2%): pitch undone already | unchanged |
+
+Pixal3D builds the invisible body upright, and the gear framing's pitch
+is 0°, so the garment needs no support face: since #145 the kind `gear`
+has `"ghost": true`, and the cleanup only undoes the framing's
+`view_pitch_deg`. A bound on the support face's tilt would not do: the
+coat's 7.4° is wrong, while the barrel's 23.9° (8.9° more than the
+framing's 15°) is Pixal3D's error, which the support face corrects. The
+other 31 test models turn exactly as before. All four garments, and the
+goggles (a prop, not gear, stood on the flat face under them as before),
+stand upright and face the front.
 
 ### Squaring up
 
@@ -1753,10 +1785,11 @@ made for a model that broke up at 256 voxels, and its pieces are counted
 in numpy, not in a bmesh: the test set's trees take 9–17 s and at most
 3.6 GB in all.
 
-The four clean up (see [The test set](#the-test-set)). The vest is stood
-on the plane of its V-fronted hem, so it leans 23° and faces sideways
-(#145), and the LODs of thin cloth show slits where the cloth's two
-faces cross (#146; the tunic's did before #141 too).
+The four clean up (see [The test set](#the-test-set)). The vest was stood
+on the plane of its V-fronted hem, so it leaned 23° and faced sideways,
+until #145 (see [Ghost garments](#ghost-garments)), and the LODs of thin
+cloth show slits where the cloth's two faces cross (#146; the tunic's did
+before #141 too).
 
 ### Provenance
 
@@ -1795,7 +1828,7 @@ LOD1 and LOD2, and LOD0's error:
 | `chair_wooden_1` | furniture | 606 / 300 / 162 | 0.50% | not squared up (no solid wall) |
 | `chest_ironbound_1` | container | 730 / 362 / 180 | 0.47% |  |
 | `clockwork_device_1` | prop | 3,980 / 1,980 / 990 | 0.54% | over, at the ceiling |
-| `coat_ghost_1` | gear | 1,560 / 776 / 388 | 0.49% | thin sheets, not foliage (#141); slits in LOD2 (#146) |
+| `coat_ghost_1` | gear | 1,474 / 732 / 366 | 0.49% | thin sheets, not foliage (#141); LOD2 from the 192-voxel shell; slits in LOD2 (#146) |
 | `crate_wooden_1` | container | 1,818 / 904 / 450 | 0.49% |  |
 | `gloves_leather_1` | prop | 1,818 / 904 / 450 | 0.50% |  |
 | `goggles_brass_1` | prop | 1,588 / 790 / 394 | 0.48% | thin sheets, not foliage (#141) |
@@ -1816,7 +1849,7 @@ LOD1 and LOD2, and LOD0's error:
 | `tree_oak_1` | prop | needs a foliage approach (5.1% fragments; 3.4% at 512 voxels) | |  |
 | `tree_pine_1` | prop | needs a foliage approach (6.8% fragments; 3.0% at 512 voxels) | |  |
 | `tunic_ghost_1` | gear | 1,716 / 852 / 426 | 0.49% | slits in LOD2 (#146) |
-| `vest_ghost_1` | gear | 1,082 / 538 / 268 | 0.50% | thin sheets, not foliage (#141); leans 23°, faces sideways (#145) |
+| `vest_ghost_1` | gear | 930 / 462 / 230 | 0.49% | thin sheets, not foliage (#141); not stood on its hem (#145) |
 | `workbench_tinker_1` | furniture | 1,914 / 952 / 474 | 0.49% |  |
 | `bush_berry_1` | prop | no raw model (Pixal3D ran out of memory on it) | | |
 
@@ -1858,7 +1891,10 @@ fused to the plinth's foot (`--shape skirt`; see [Shadows fused to the
 foot](#shadows-fused-to-the-foot)), a ghost vest
 (`--shape vest`: a hollow tube of cloth 0.56 voxels thick, open at its
 neck, hem and armholes, which breaks up when remeshed as it is, 14% of
-its area, and holds at 512 voxels; see [Thin gear](#thin-gear)) and a
+its area, and holds at 512 voxels; see [Thin gear](#thin-gear)), a ghost
+waistcoat (`--shape waistcoat`: the vest, its hem cut to two points in
+front that hang 12 cm lower than its back, so the hem lies on a plane
+about 20° off level; see [Ghost garments](#ghost-garments)) and a
 leafy shrub (`--shape shrub`: 600 loose leaves). The GUT test
 `tests/test_cleanup_generated.gd` cleans the chest, the crate, the box (as
 a container, which it squares up, and as a prop, which it leaves leaning),
@@ -1868,7 +1904,8 @@ leaves oval), the vase (whose plates must go, and whose LOD0 must be the
 vase alone, at its size), the boots (which must keep both boots and the
 doormat), the vase on its plinth (whose shadow must go and whose plinth
 must stay, all round), the vest (as gear, not foliage: its shell one piece, and LOD0
-whole round it) and the shrub (still foliage at 512 voxels) up when
+whole round it), the waistcoat (as gear: upright, not on its hem, no
+deeper than it is, its points at the front) and the shrub (still foliage at 512 voxels) up when
 Blender is installed.
 
 ```sh
