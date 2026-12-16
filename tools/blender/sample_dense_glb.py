@@ -1,7 +1,7 @@
 """Writes a dense, textured stand-in for a raw image-to-3D model, to try
 tools/blender/cleanup_generated.py without a GPU run (docs/ASSET_PIPELINE.md).
 
-    tools/blender/run.sh tools/blender/sample_dense_glb.py --out FILE.glb [--shape bust|chest|crate|box|bin|barrel|vase|boots|shrub] [--yaw DEG] [--pitch DEG] [--levels N]
+    tools/blender/run.sh tools/blender/sample_dense_glb.py --out FILE.glb [--shape bust|chest|crate|box|bin|barrel|vase|boots|vest|shrub] [--yaw DEG] [--pitch DEG] [--levels N]
 
 Its shapes, each about 1 unit across and centred in the unit cube, as
 Pixal3D writes them:
@@ -51,6 +51,13 @@ Pixal3D writes them:
   the left one standing on a doormat (a board BOOTS_MAT thick, as flat as a
   shadow plate, and apart from the boot, BOOTS_MAT_GAP under it). About
   30,000 x 4^(levels - 4) triangles (default levels 4).
+- vest (gear): a sleeveless vest, 1 m high, as the gear framing's
+  invisible man wears it (#90): a hollow tube of cloth, open at
+  its neck and its hem, with two armholes, whose cloth is VEST_CLOTH thick
+  (two faces that far apart, closed round its edges), as Pixal3D builds
+  every thin part (#141). Remeshed as it is, at 256 voxels, it breaks up
+  into lace (14% of its area breaks off); at 512 it holds. About 60,000 x
+  4^(levels - 4) triangles (default levels 4).
 - shrub: a trunk under a round crown with 600 small, separate leaves around
   it, which stay fragments when remeshed: what cleanup must report as
   needing a foliage approach.
@@ -105,6 +112,9 @@ VASE_PLATE_TILT_DEG = 2.0
 # boot (m).
 BOOTS_MAT = 0.004
 BOOTS_MAT_GAP = 0.012
+# The vest's cloth: how thick it is (m), 0.56 voxels of the 256-voxel shell,
+# as Pixal3D's thin sheets are about 0.55 (#141).
+VEST_CLOTH = 0.0022
 
 
 def parse_args():
@@ -112,7 +122,7 @@ def parse_args():
     parser = argparse.ArgumentParser(prog="sample_dense_glb.py")
     parser.add_argument("--out", required=True)
     parser.add_argument("--shape", choices=["bust", "chest", "crate", "box", "bin", "barrel", "vase", "boots",
-                                                  "shrub"], default="bust")
+                                                  "vest", "shrub"], default="bust")
     parser.add_argument("--yaw", type=float, default=-215.0)
     parser.add_argument("--pitch", type=float,
                         help="default 15 for the chest, the box, the barrel, the vase and the boots, 0 otherwise")
@@ -426,6 +436,47 @@ def boots(levels):
     return obj
 
 
+def vest(levels):
+    """The vest, 1 m high, centred, as the docstring says: a tube round an
+    invisible torso (oval across, broadest at the chest), open at its neck
+    and its hem, with an armhole in each side; its cloth VEST_CLOTH thick,
+    closed round its edges."""
+    import bmesh
+
+    height, segments, rings = 1.0, 32 * 2 ** (levels - 2), 32 * 2 ** (levels - 2)
+    mesh = bmesh.new()
+    loops = []
+    for i in range(rings + 1):
+        t = i / rings
+        # Narrow at the neck, broadest at the chest, a little in at the waist.
+        across = 0.26 + 0.1 * math.sin(math.pi * min(1.0, 1.25 * (1 - t))) + 0.02 * t
+        deep = 0.16 + 0.04 * math.sin(math.pi * (1 - t))
+        loops.append([mesh.verts.new((across * math.cos(a), deep * math.sin(a), height * (t - 0.5)))
+                      for a in (2 * math.pi * k / segments for k in range(segments))])
+    for below, above in zip(loops, loops[1:]):
+        for k in range(segments):
+            mesh.faces.new((below[k], below[(k + 1) % segments], above[(k + 1) % segments], above[k]))
+    # The armholes: the sides (+x and -x) of the upper third, an oval each.
+    doomed = [face for face in mesh.faces
+              if ((face.calc_center_median().z - 0.22) / 0.16) ** 2
+              + (abs(face.calc_center_median().y) / 0.1) ** 2 < 1.0]
+    bmesh.ops.delete(mesh, geom=doomed, context="FACES")
+    bmesh.ops.recalc_face_normals(mesh, faces=mesh.faces[:])
+    data = bpy.data.meshes.new("vest")
+    mesh.to_mesh(data)
+    mesh.free()
+    obj = bpy.data.objects.new("vest", data)
+    bpy.context.scene.collection.objects.link(obj)
+    bpy.context.view_layer.objects.active = obj
+    solidify = obj.modifiers.new("cloth", "SOLIDIFY")
+    solidify.thickness = VEST_CLOTH
+    solidify.offset = 0.0
+    solidify.use_rim = True
+    bpy.ops.object.modifier_apply(modifier=solidify.name)
+    obj.data.materials.append(painted("cloth"))
+    return obj
+
+
 def shrub():
     rng = random.Random(7)
     parts = [cylinder("trunk", (0, 0, -0.27), 0.05, 0.36, (0, 0, 0), 16),
@@ -459,6 +510,8 @@ def main():
         obj = vase(4 if args.levels is None else args.levels)
     elif args.shape == "boots":
         obj = boots(4 if args.levels is None else args.levels)
+    elif args.shape == "vest":
+        obj = vest(4 if args.levels is None else args.levels)
     else:
         obj = shrub()
     pitch = args.pitch if args.pitch is not None else (

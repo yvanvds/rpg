@@ -22,7 +22,9 @@ extends GutTest
 ##   as a vessel but left oval as a prop (#126); and of its vase, whose cast
 ##   shadow became flat plates at its base, which are dropped, and its pair
 ##   of boots, one on a doormat as flat as a shadow, which keep every piece
-##   (#143).
+##   (#143); and of its vest, a hollow garment whose cloth is thinner than a
+##   voxel, which breaks up when remeshed as it is but is not foliage, so it
+##   is cleaned up whole, while the shrub's leaves still are (#141).
 
 const CLEANUP := "res://tools/blender/cleanup_generated.py"
 const SAMPLE := "res://tools/blender/sample_dense_glb.py"
@@ -788,3 +790,77 @@ func test_cast_shadow_plates_at_the_base_are_dropped_and_a_pair_keeps_both_piece
 		low = minf(low, v.x)
 		high = maxf(high, v.x)
 	assert_almost_eq(high - low, 0.375, 0.01, "the pair keeps the doormat beside the right boot")
+
+
+func test_a_hollow_garment_of_thin_cloth_is_cleaned_up_and_leaves_are_still_foliage() -> void:
+	if not _has_blender():
+		pending("Blender is not installed (it is a build-time tool, not a gate)")
+		return
+	# sample_dense_glb.py --shape vest: a vest as the gear framing's invisible
+	# man wears it, a hollow tube of cloth 0.56 voxels of the 256-voxel shell
+	# thick (two faces, closed round its edges), as Pixal3D builds every thin
+	# part. Remeshed as it is, it breaks up into lace, as the test set's ghost
+	# coat, vest and breastplate and its goggles did, which the foliage test
+	# took for leaves (#141); twice as fine, it holds. --shape shrub: 600
+	# separate leaves, which break off at any resolution.
+	var raw := _scratch("raw")
+	for shape in ["vest", "shrub"]:
+		var made := _blender(SAMPLE, ["--out", raw.path_join("sample_%s_1.glb" % shape), "--shape", shape])
+		assert_eq(made[0], 0, made[1])
+	var out := _scratch("out")
+	var result := _blender(CLEANUP, ["--batch", ProjectSettings.globalize_path(BATCH), "--in", raw,
+		"--out", out, "--report", _scratch("report.json")])
+	assert_eq(result[0], 0, result[1])
+	var report := _report()
+
+	# The vest's cloth broke up as it is (as much as a tree's leaves: 4% of
+	# the area or more), and held twice as fine, so it is not foliage.
+	var vest: Dictionary = report.get("sample_vest_1", {})
+	assert_eq(vest.get("status"), "ok", result[1])
+	var vest_lines: String = result[1].get_slice("sample_vest_1: raw", 1).get_slice("sample_shrub_1: raw", 0)
+	var thin := RegEx.create_from_string("thin sheets, not foliage: ([0-9.]+)% .* but ([0-9.]+)% at 512 voxels")
+	var found := thin.search(vest_lines)
+	assert_not_null(found, "the report says its cloth is thin sheets, not foliage: %s" % vest_lines)
+	if found == null:
+		return
+	assert_gte(found.get_string(1).to_float(), 4.0, "it breaks up as it is, as the ghost garments did")
+	assert_lt(found.get_string(2).to_float(), 1.0, "but holds at 512 voxels")
+	# Its shell, grown before the remesh, keeps the cloth whole: one piece,
+	# with nothing dropped that matters.
+	assert_eq(vest.get("pieces"), 1.0, "its shell is one piece")
+	assert_lt(vest.get("fragments", {}).get("dropped_area", 1.0), 0.01, "and loses no cloth")
+
+	# LOD0 is the whole vest, 0.6 m high (gear's size): every ray from its
+	# middle out through its cloth, below the armholes, meets it.
+	var arrays := _glb_arrays(out.path_join("sample_vest_1.glb"), "sample_vest_1_LOD0")
+	assert_false(arrays.is_empty(), "LOD0 loads")
+	if arrays.is_empty():
+		return
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var box := AABB(vertices[0], Vector3.ZERO)
+	for v in vertices:
+		box = box.expand(v)
+	assert_almost_eq(box.size.y, 0.6, 0.006, "it is its size high: %s" % box)
+	var misses := 0
+	var rays := 0
+	for height in [0.05, 0.12, 0.19, 0.26]:
+		for k in 24:
+			var from := Vector3(box.get_center().x, height, box.get_center().z)
+			var direction := Vector3(cos(TAU * k / 24.0), 0.0, sin(TAU * k / 24.0))
+			var hit := false
+			for t in range(0, indices.size(), 3):
+				if Geometry3D.ray_intersects_triangle(from, direction, vertices[indices[t]], vertices[indices[t + 1]],
+						vertices[indices[t + 2]]) != null:
+					hit = true
+					break
+			misses += 0 if hit else 1
+			rays += 1
+	assert_eq(misses, 0, "%d of %d rays out through its cloth meet no LOD0 triangle" % [misses, rays])
+
+	# The shrub's leaves still break off twice as fine: it needs a foliage
+	# approach.
+	var shrub: Dictionary = report.get("sample_shrub_1", {})
+	assert_eq(shrub.get("status"), "foliage", result[1])
+	assert_string_contains(str(shrub.get("reason")), "still does at 512 voxels")
+	assert_false(FileAccess.file_exists(out.path_join("sample_shrub_1.glb")), "nothing is written for it")

@@ -2275,7 +2275,11 @@ a fixed number:
   can't stand for them; the cleanup reports such a model as needing a
   foliage approach and goes on. Trees and bushes are procedural instead,
   and the pipeline makes only their textures (see
-  [Trees and foliage](#trees-and-foliage)).
+  [Trees and foliage](#trees-and-foliage)). **Thin gear is not foliage**
+  (#141): a hollow garment's cloth, a strap or a lens is a sheet thinner
+  than a voxel of the shell, which breaks up as leaves do at the shell's
+  resolution but holds at twice it, where leaves still break off; such a
+  model is cleaned up.
 
 - **Furniture and containers are squared up** (#102). Pixal3D builds a
   model from one perspective image, and a boxy one can come out with walls

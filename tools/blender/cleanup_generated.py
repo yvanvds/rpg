@@ -35,9 +35,11 @@ $RPG_ASSET_DATA, else asset_runs/ in the repo), it runs one Blender process
    the main piece's area). Every remesh grows the model a little first and
    shrinks the shell back after, so sheets thinner than a voxel (a crate's
    floor) don't break up into holes (see THICKEN). When the fragments of a
-   plain remesh are FOLIAGE of the area or more, the model is mostly
-   leaves, needles or twigs (trees, bushes): it is reported as needing a
-   foliage approach and skipped;
+   plain remesh are FOLIAGE of the area or more, and still FOLIAGE_FINE or
+   more in a plain remesh twice as fine (where thin sheets, a ghost
+   garment's cloth, hold together), the model is mostly leaves, needles or
+   twigs (trees, bushes): it is reported as needing a foliage approach and
+   skipped;
 4. simplifies the shell to the fewest triangles that stay within the kind's
    tolerance of it (LOD0); the kind's triangles (or the batch entry's) is a
    ceiling, and LOD0 is at the ceiling when even that is not within the
@@ -258,11 +260,25 @@ REMESH_VOXELS = 256
 THICKEN = 0.6
 # Pieces of the shell with less than this share of the main piece's area are
 # dropped. When they are FOLIAGE of its whole area or more in a plain
-# remesh (the model not grown first, see THICKEN), the model is mostly thin
-# leaves, needles or twigs (or cloth) that break up at this resolution, and
-# needs a foliage approach.
+# remesh (the model not grown first, see THICKEN), the model may be mostly
+# thin leaves, needles or twigs that break up at this resolution, and need
+# a foliage approach. Or it may be thin sheets: Pixal3D builds every surface
+# as two faces about 0.55 voxels of the 256-voxel shell apart, and where
+# that is all a part is (open cloth, a strap, a lens; a closed model's
+# inside is filled) the plain remesh keeps it only where the voxels'
+# centres fall inside it, so it breaks up into lace (#141: the test set's
+# ghost coat 4.1%, vest 4.4% and breastplate 7.2%, the goggles 10.7%). So
+# such a model is remeshed plain again, FOLIAGE_VOXELS across, where those
+# sheets are over a voxel thick: thin sheets hold together there (the four:
+# 0.09% at most), while leaves and twigs, separate or barely attached,
+# still break off (the test set's trees: 2.3% to 3.4%). It needs a foliage
+# approach only when they are still FOLIAGE_FINE or more; otherwise its
+# shell (grown first, see THICKEN) keeps the sheets whole and it is cleaned
+# up.
 FRAGMENT = 0.01
 FOLIAGE = 0.04
+FOLIAGE_VOXELS = 2 * REMESH_VOXELS
+FOLIAGE_FINE = 0.01
 # Cast shadows. When the image has a shadow cast on the ground, Pixal3D can
 # build it as flat plates at the model's base, apart from it (#143: the
 # test set's potion bottle had three, 0.7 mm thick, 7% of its area).
@@ -1329,6 +1345,55 @@ def drop_fragments(obj):
     return len(pieces) - len(small), len(small), sum(area for area, _ in small) / total
 
 
+def piece_areas(obj):
+    """The area of each connected piece of [obj]'s mesh, as an array: as
+    mesh_pieces() finds them (save that faces meeting at a vertex only are
+    one piece here, which made no difference on the test set's remeshes),
+    but in numpy, as a remesh
+    FOLIAGE_VOXELS across has millions of faces (the test set's oak at 512
+    voxels, 3.9 million: 2 s and 0.5 GB more, against 10 s and 3.4 GB
+    through a bmesh). Its vertices are joined along its edges, each to the
+    lowest-numbered one it reaches, by hooking and pointer jumping."""
+    import numpy
+
+    mesh = obj.data
+    edges = numpy.zeros(len(mesh.edges) * 2, dtype=numpy.int64)
+    mesh.edges.foreach_get("vertices", edges)
+    a, b = edges[0::2], edges[1::2]
+    root = numpy.arange(len(mesh.vertices))
+    while True:
+        ra, rb = root[a], root[b]
+        apart = ra != rb
+        if not apart.any():
+            break
+        numpy.minimum.at(root, numpy.maximum(ra, rb)[apart], numpy.minimum(ra, rb)[apart])
+        while True:
+            jumped = root[root]
+            if numpy.array_equal(jumped, root):
+                break
+            root = jumped
+    starts = numpy.zeros(len(mesh.polygons), dtype=numpy.int64)
+    mesh.polygons.foreach_get("loop_start", starts)
+    corners = numpy.zeros(len(mesh.loops), dtype=numpy.int64)
+    mesh.loops.foreach_get("vertex_index", corners)
+    areas = numpy.zeros(len(mesh.polygons))
+    mesh.polygons.foreach_get("area", areas)
+    _, piece = numpy.unique(root[corners[starts]], return_inverse=True)
+    return numpy.bincount(piece, weights=areas)
+
+
+def plain_fragments(bpy, obj, voxels, name):
+    """The share of [obj]'s area that breaks off into fragments (see
+    FRAGMENT) when it is remeshed as it is (not grown first; see FOLIAGE),
+    [voxels] across."""
+    plain = remeshed(bpy, obj, voxels, name, thicken=0.0)
+    areas = piece_areas(plain)
+    bpy.data.objects.remove(plain, do_unlink=True)
+    if not len(areas) or not areas.sum():
+        return 0.0
+    return float(areas[areas < FRAGMENT * areas.max()].sum() / areas.sum())
+
+
 def shadow_plates(shell):
     """The pieces of [shell] that are cast shadows (see SHADOW_LAYER):
     (their indices, their shares of the area, and the vertices of every
@@ -1935,13 +2000,17 @@ def clean(bpy, job):
         line for line in (squared, rounded) if line] + [
         f"  size {size[0]:.3f} x {size[1]:.3f} x {size[2]:.3f} m (x, y, z; z up), origin at the {s['origin']}"]
 
-    plain = remeshed(bpy, raw, REMESH_VOXELS, f"{name}_plain", thicken=0.0)
-    _, _, broken = drop_fragments(plain)
-    bpy.data.objects.remove(plain, do_unlink=True)
+    broken = plain_fragments(bpy, raw, REMESH_VOXELS, f"{name}_plain")
     if broken >= FOLIAGE:
-        return {"status": "foliage", "lines": lines,
-                "reason": f"{broken * 100:.1f}% of its surface breaks off into fragments when it is remeshed "
-                          f"(thin leaves, needles or twigs; at most {FOLIAGE * 100:g}% for a solid model)"}
+        still = plain_fragments(bpy, raw, FOLIAGE_VOXELS, f"{name}_fine")
+        if still >= FOLIAGE_FINE:
+            return {"status": "foliage", "lines": lines,
+                    "reason": f"{broken * 100:.1f}% of its surface breaks off into fragments when it is remeshed, "
+                              f"and {still * 100:.1f}% still does at {FOLIAGE_VOXELS} voxels (thin leaves, needles "
+                              f"or twigs; at most {FOLIAGE * 100:g}% for a solid model, and {FOLIAGE_FINE * 100:g}% "
+                              f"at {FOLIAGE_VOXELS} voxels for one of thin sheets)"}
+        lines.append(f"  thin sheets, not foliage: {broken * 100:.1f}% of its surface breaks off into fragments "
+                     f"when it is remeshed as it is, but {still * 100:.2f}% at {FOLIAGE_VOXELS} voxels")
     shell = remeshed(bpy, raw, REMESH_VOXELS, f"{name}_shell")
     kept, dropped, dropped_share = drop_fragments(shell)
     triangulate(shell)

@@ -543,9 +543,10 @@ sight, in a three-quarter view from slightly in front. What was tried:
 - **The invisible body** gave the coat, tunic and vest as clean garment
   shapes with nothing to cut away, and Pixal3D turned the coat and tunic
   into good 3D shells. The breastplate grew into a full suit of armour with
-  arms, so partial armour must say so in its prompt. Thin ghost garments
-  (the vest, the breastplate) break up in the cleanup like foliage (see
-  [Foliage](#foliage)).
+  arms, so partial armour must say so in its prompt. A ghost garment is
+  hollow and open, so its cloth is all there is of it, a sheet thinner
+  than a voxel of the shell: remeshed as it is, it breaks up as leaves do,
+  and the cleanup tells the two apart (see [Thin gear](#thin-gear); #141).
 
 ### The hair_01 framing
 
@@ -1205,7 +1206,7 @@ model**. A worker that crashes, uses more than `--max-memory` GB (default:
 half the machine's memory, at most 16) or runs longer than `--timeout`
 minutes (default 30) is stopped. The run goes on with the next model and
 lists the failures at the end; it then exits 1. It reads raw models
-whether they are Draco-compressed or not. A model takes 15–60 s and 2–4 GB.
+whether they are Draco-compressed or not. A model takes 15–60 s and 2–4.5 GB.
 `--report FILE` also writes each model's result as JSON; the same is kept
 beside the assets in `cleanup_report.json`, for the triage app (see
 [Triaging the models](#triaging-the-models)).
@@ -1228,7 +1229,8 @@ Each worker:
    voxels across its longest side). That closes the raw model's holes and
    drops its hidden insides. It then drops the floating **fragments**:
    pieces under 1% of the main piece's area. When the fragments are 4% of
-   the area or more, the model is **foliage** (see [Foliage](#foliage)).
+   the area or more, and still 1% or more in a remesh twice as fine, the
+   model is **foliage** (see [Foliage](#foliage)).
    Every remesh **thickens** the model's thin sheets first (see
    [Thin sheets](#thin-sheets));
 4. **simplifies** the shell to the fewest triangles that stay within the
@@ -1316,7 +1318,9 @@ triangles, and its LODs no longer need a coarser shell.
 
 Only the **foliage** test remeshes the model as it is: thickened, thin
 leaves and twigs would hold together instead of breaking off, and the
-oak's 5.1% of fragments would drop to 0.6%.
+oak's 5.1% of fragments would drop to 0.6%. A ghost garment's cloth
+breaks up there too, so the test looks again, twice as fine, before it
+calls a model foliage (see [Thin gear](#thin-gear)).
 
 ### Cast shadows
 
@@ -1636,15 +1640,72 @@ and roughness only survive in the mask.
 
 Trees, bushes and other foliage are **out of scope**. Their leaves,
 needles and twigs break up into fragments when the model is remeshed, and a
-solid low-poly mesh can't stand for them. When the fragments are 4% of the
-area or more, the cleanup reports the model as "needs a foliage approach",
+solid low-poly mesh can't stand for them. The foliage test remeshes the
+model as it is (not thickened; see [Thin sheets](#thin-sheets)), 256
+voxels across. When the fragments are 4% of the area or more, it remeshes
+it again, 512 voxels across, and when they are still 1% or more there,
+the cleanup reports the model as "needs a foliage approach",
 writes nothing for it, and goes on with the next. So does a model whose
 shell can't be simplified to its ceiling even at 64 voxels. Such a model
 doesn't fail the run: the summary lists it apart from the failures.
 Trees and bushes are procedural instead, and the pipeline makes only
 their bark and leaf textures (see [Tree textures](#tree-textures) and
-[`DESIGN.md`](DESIGN.md#trees-and-foliage); #92, #99). Gear made as a hollow
-"ghost" garment with thin cloth (goggles, a vest) is caught the same way.
+[`DESIGN.md`](DESIGN.md#trees-and-foliage); #92, #99). Thin gear breaks
+up at 256 voxels too, but holds at 512, so it is cleaned up (see
+[Thin gear](#thin-gear)).
+
+### Thin gear
+
+Pixal3D builds **every surface as a thin sheet**: two faces about 0.55
+voxels of the 256-voxel shell apart (the median distance from a point on
+the surface, inward, to the opposite face: 0.55–0.63 voxels in the ghost
+garments and the goggles, 0.5–0.7 in the chest, the anvil, the hat and
+the gloves). A closed model's inside is enclosed, and the remesh fills
+it. A hollow, open model (a garment worn by the gear framing's
+invisible man, open at its neck, hem and sleeves; goggles, whose lens
+and eye cups are open shells) is nothing but that sheet. Remeshed as it is, 256 voxels across, the
+sheet survives only where the voxels' centres fall inside it, so it
+breaks up into lace: bands where it runs at a slant to the voxels' grid
+cut islands out of it. Until #141 that made three of the test set's four
+ghost garments, and the goggles, "foliage". Measured on the test set (the
+fragments' share of the area):
+
+| Model | As it is, 256 voxels | 512 voxels | The shell (thickened) | What breaks off at 256 voxels |
+| --- | --- | --- | --- | --- |
+| `coat_ghost_1` | 4.1% (519 pieces) | 0.00% | 0.00% | islands of cloth all over the coat; 99% of their area within 2 voxels of the main piece (cut out of the cloth, not hanging off it) |
+| `vest_ghost_1` | 4.4% (1,004) | 0.00% | 0.00% | the same, all over the vest (98% within 2 voxels) |
+| `breastplate_ghost_1` | 7.2% (1,110) | 0.09% | 0.01% | the same, and most of the two skirt plates and the middle of the chest plate, cut out whole |
+| `goggles_brass_1` | 10.7% (1,000) | 0.00% | 0.00% | the lens, the brass rim round it and the sides of the eye cups |
+| `tunic_ghost_1` | 0.17% (17) | 0.17% | 0.16% | mostly a scrap floating 20 cm from it, apart in the raw model too (its cloth is a little thicker, 0.63 voxels, and holds) |
+| `tree_oak_1` | 5.1% (939) | 3.4% | 0.6% | leaf clumps all over the crown |
+| `tree_pine_1` | 6.8% (229) | 3.0% | 0.3% | needle clumps |
+| `tree_dead_1` | 8.7% (724) | 2.3% | 1.1% | twig tips and the crown's smallest branches |
+
+At 512 voxels the sheet is over a voxel thick, and the garments' cloth
+holds (0.09% at most), while the trees' leaves, needles and twigs still
+break off (2.3–3.4%): most are pieces apart from the tree in the raw model
+already (3.8–6.4% of the trees' area is apart from their main piece
+there). The 1% bound sits between, with room both ways. The thin-sheet
+thickening (#111) was never the problem: the shell is thickened, 0.6
+voxels each way, which makes the sheet 1.75 voxels thick, and keeps the
+four whole (one piece each); only the foliage test, which must not
+thicken, broke them up. Counting the raw model's
+own pieces would not tell the two apart: the goggles' lens and rims are
+separate raw pieces (15% of its area) that touch the frame, and the
+remesh joins them. Nor would a fragment bound per kind: the goggles are
+a prop, as the trees are.
+
+A model that passes this way says so in the report ("thin sheets, not
+foliage: 4.4% of its surface breaks off into fragments when it is
+remeshed as it is, but 0.00% at 512 voxels"). The second remesh is only
+made for a model that broke up at 256 voxels, and its pieces are counted
+in numpy, not in a bmesh: the test set's trees take 9–17 s and at most
+3.6 GB in all.
+
+The four clean up (see [The test set](#the-test-set)). The vest is stood
+on the plane of its V-fronted hem, so it leans 23° and faces sideways
+(#145), and the LODs of thin cloth show slits where the cloth's two
+faces cross (#146; the tunic's did before #141 too).
 
 ### Provenance
 
@@ -1679,14 +1740,14 @@ LOD1 and LOD2, and LOD0's error:
 | `bookshelf_1` | furniture | 1,446 / 718 / 360 | 0.48% |  |
 | `boots_leather_1` | prop | 2,386 / 1,186 / 592 | 0.49% |  |
 | `bow_recurve_1` | weapon | 238 / 118 / 58 | 0.46% |  |
-| `breastplate_ghost_1` | gear | needs a foliage approach (7.2% fragments) | |  |
+| `breastplate_ghost_1` | gear | 2,334 / 1,160 / 580 | 0.50% | thin sheets, not foliage (#141) |
 | `chair_wooden_1` | furniture | 606 / 300 / 162 | 0.50% | not squared up (no solid wall) |
 | `chest_ironbound_1` | container | 730 / 362 / 180 | 0.47% |  |
 | `clockwork_device_1` | prop | 3,980 / 1,980 / 990 | 0.54% | over, at the ceiling |
-| `coat_ghost_1` | gear | needs a foliage approach (4.1% fragments) | |  |
+| `coat_ghost_1` | gear | 1,560 / 776 / 388 | 0.49% | thin sheets, not foliage (#141); slits in LOD2 (#146) |
 | `crate_wooden_1` | container | 1,818 / 904 / 450 | 0.49% |  |
 | `gloves_leather_1` | prop | 1,818 / 904 / 450 | 0.50% |  |
-| `goggles_brass_1` | prop | needs a foliage approach (10.7% fragments) | |  |
+| `goggles_brass_1` | prop | 1,588 / 790 / 394 | 0.48% | thin sheets, not foliage (#141) |
 | `hair_long_braid_1` | hair | 4,228 / 2,102 / 1,050 | 0.50% |  |
 | `hat_wide_brim_1` | prop | 768 / 382 / 190 | 0.50% |  |
 | `key_ornate_1` | prop | 404 / 200 / 100 | 0.47% |  |
@@ -1700,25 +1761,28 @@ LOD1 and LOD2, and LOD0's error:
 | `sword_longsword_1` | weapon | 170 / 84 / 40 | 0.50% |  |
 | `table_tavern_1` | furniture | 768 / 382 / 190 | 0.50% | LOD2 from the 192-voxel shell |
 | `tome_arcane_1` | prop | 506 / 250 / 124 | 0.50% |  |
-| `tree_dead_1` | prop | needs a foliage approach (8.7% fragments) | |  |
-| `tree_oak_1` | prop | needs a foliage approach (5.1% fragments) | |  |
-| `tree_pine_1` | prop | needs a foliage approach (6.8% fragments) | |  |
-| `tunic_ghost_1` | gear | 1,716 / 852 / 426 | 0.49% |  |
-| `vest_ghost_1` | gear | needs a foliage approach (4.4% fragments) | |  |
+| `tree_dead_1` | prop | needs a foliage approach (8.7% fragments; 2.3% at 512 voxels) | |  |
+| `tree_oak_1` | prop | needs a foliage approach (5.1% fragments; 3.4% at 512 voxels) | |  |
+| `tree_pine_1` | prop | needs a foliage approach (6.8% fragments; 3.0% at 512 voxels) | |  |
+| `tunic_ghost_1` | gear | 1,716 / 852 / 426 | 0.49% | slits in LOD2 (#146) |
+| `vest_ghost_1` | gear | 1,082 / 538 / 268 | 0.50% | thin sheets, not foliage (#141); leans 23°, faces sideways (#145) |
 | `workbench_tinker_1` | furniture | 1,914 / 952 / 474 | 0.49% |  |
 | `bush_berry_1` | prop | no raw model (Pixal3D ran out of memory on it) | | |
 
 Every solid prop and weapon cleans up, most of them well under their
-ceiling: the longsword in 170 triangles, the chest in 730. The trees, and
-gear whose thin cloth or straps break up, are reported as foliage. Only
+ceiling: the longsword in 170 triangles, the chest in 730. Only the
+trees are reported as foliage: the ghost garments and the goggles, whose
+cloth, lens and eye cups are thin sheets, clean up since #141 (see
+[Thin gear](#thin-gear)). Only
 the clockwork device is over its tolerance at the ceiling: its gears have
 more thin parts than 4,000 triangles can follow. A batch entry can give
 such a model a higher `triangles`. Before thin sheets were thickened
 (#111), six more were over, from 1.5% (the bookshelf) to 16.5% (the
 hair): their sheets broke up into holes, which cost triangles and
-lost parts (the lantern's wire bail). The ghost coat is too broken in the
-raw model to be usable, and hair is #43's. Each model took 15–75 s and at
-most 4.2 GB.
+lost parts (the lantern's wire bail). The ghost coat, which looked too
+broken in the raw model to be usable (551 pieces), cleans up in one
+piece since #141; the triage decides. Hair is #43's. Each model took
+15–75 s and at most 4.5 GB (the ghost vest).
 
 ![Eight of the test set, each cleaned as its kind: each raw model as Pixal3D made it, seen from the camera that took the image; then the cleaned LOD0 in the painterly prop shader, from the framing's three-quarter view and from the front (tools/render_cleanup_review.gd)](images/cleanup_test_set.jpg)
 
@@ -1737,15 +1801,20 @@ its side and 3° to its front, its top tilted 1.5°), an open bin
 along its depth, its staves 1.2 : 1 and its rim 1.07 : 1), a vase whose
 cast shadow is two flat plates at its base (`--shape vase`; see
 [Cast shadows](#cast-shadows)), a pair of boots, the left one on a
-doormat as flat as a shadow (`--shape boots`) and a leafy
-shrub (`--shape shrub`: 600 loose leaves). The GUT test
+doormat as flat as a shadow (`--shape boots`), a ghost vest
+(`--shape vest`: a hollow tube of cloth 0.56 voxels thick, open at its
+neck, hem and armholes, which breaks up when remeshed as it is, 14% of
+its area, and holds at 512 voxels; see [Thin gear](#thin-gear)) and a
+leafy shrub (`--shape shrub`: 600 loose leaves). The GUT test
 `tests/test_cleanup_generated.gd` cleans the chest, the crate, the box (as
 a container, which it squares up, and as a prop, which it leaves leaning),
 the bin (whose floor must have no holes), the barrel (as a vessel, whose
 LOD0 must be round within 2% at every height, and as a prop, which it
 leaves oval), the vase (whose plates must go, and whose LOD0 must be the
 vase alone, at its size), the boots (which must keep both boots and the
-doormat) and the shrub up when Blender is installed.
+doormat), the vest (as gear, not foliage: its shell one piece, and LOD0
+whole round it) and the shrub (still foliage at 512 voxels) up when
+Blender is installed.
 
 ```sh
 tools/blender/run.sh tools/blender/sample_dense_glb.py --shape chest --out /tmp/raw/models/sample_chest_1.glb
@@ -1767,7 +1836,7 @@ sample_chest_1: raw 67490 triangles -> /tmp/clean/sample_chest_1.glb
 sample_shrub_1: raw 8220 triangles -> /tmp/clean/sample_shrub_1.glb
   no flat base (0.3% of its hull), so the view's pitch (15 deg) is undone; turned 215.0 deg (the view's; no clear walls or mirror plane, 2.2% of its size off)
   size 1.088 x 1.122 x 1.200 m (x, y, z; z up), origin at the base
-sample_shrub_1: needs a foliage approach, not cleaned up: 54.7% of its surface breaks off into fragments when it is remeshed (thin leaves, needles or twigs; at most 4% for a solid model) (2 s, 0.7 GB at most)
+sample_shrub_1: needs a foliage approach, not cleaned up: 54.7% of its surface breaks off into fragments when it is remeshed, and 58.2% still does at 512 voxels (thin leaves, needles or twigs; at most 4% for a solid model, and 1% at 512 voxels for one of thin sheets) (3 s, 1.0 GB at most)
 cleanup_generated.py: 1 of 2 cleaned up; 1 need a foliage approach (sample_shrub_1)
 ```
 
