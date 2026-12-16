@@ -1735,7 +1735,8 @@ cartoonish.
        tried on 36 assets: believable, lightly stylised proportions, soft
        visible brush strokes, a rich warm palette, a high-fantasy world
        with a light touch of early industrial invention. `painterly_v1`
-       read as a mobile-game cartoon and is kept only for old batches.
+       read as a mobile-game cartoon and is kept only for old batches, as
+       is `painterly_v3`, which the test sets were made with (#139).
      - **A style block never names a concrete thing**, not even as an
        example or exception: the model puts it into every asset (named
        iron and brass ended up on a boulder and a tree). Materials and
@@ -2008,7 +2009,12 @@ become pipeline work; a one-off is rerolled.
    before.
 
 The owner's `keep` is what approves an AI pipeline asset; see
-[Asset lifecycle](#asset-lifecycle). The procedures are in
+[Asset lifecycle](#asset-lifecycle). That holds for test output too
+(decided 2026-12-15, #139): a test set's models the owner keeps are
+committed as game assets, not thrown away. Their batch is committed as it
+was made, and a style block it names stays in `styles.json`, kept only for
+old batches, so the provenance stays true; a reroll of a test asset uses
+the current default style block. The procedures are in
 [`ASSET_PIPELINE.md`](ASSET_PIPELINE.md#queue-and-triage), as the issues
 above build them.
 

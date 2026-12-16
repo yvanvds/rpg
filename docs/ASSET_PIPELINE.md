@@ -374,7 +374,7 @@ maximum duration the owner approved for the session (see
 | `$RPG_ASSET_DATA/<batch>/` | The raw outputs: `<id>_<n>.png` (the kept images), `manifest.json`, `cull.json` (Claude's cull log), `culled/<id>_<n>.png` (the dropped images, kept home for the audit), `contact_sheet.html`, `mattes/<id>_<n>.png` (a cut-out's matte), `models_raw/<id>_<n>.glb` (Pixal3D's output, 40–50 MB each; stays on the instance) and `models/<id>_<n>.glb` (the same, Draco-compressed to about 8 MB; fetched home). **Never committed.** See [The data directory](#the-data-directory). |
 | `tests/fixtures/asset_batches/two_images.json` | The smallest real batch (one prop, two variants): the tests' fixture, and the quick check of a new instance. |
 | `tests/fixtures/asset_batches/framing_check.json` | One asset per single-object framing (gear, weapon, prop) in `painterly_v5`: the tests pin its full prompts. |
-| `assets/generated/<batch>/` | The cleaned assets: per kept model a `.glb` (its LODs, albedo and normal map) and its condition mask, `<id>_<n>_condition.png`; per kept texture image a `<id>_<n>.png`; and the cleanup's report on its models, `cleanup_report.json` (build data, not in the manifest). Committed, as drafts in `tools/asset_manifest.json` with their provenance, with one `CREDITS.md` row per batch. |
+| `assets/generated/<batch>/` | The cleaned assets: per kept model a `.glb` (its LODs, albedo and normal map) and its condition mask, `<id>_<n>_condition.png`; per kept texture image a `<id>_<n>.png`; and the cleanup's report on its models, `cleanup_report.json` (build data, not in the manifest). Godot's import extracts each `.glb`'s albedo and normal map beside it, as `<id>_<n>_<id>_<n>_albedo.png` and `_normal.png`; they are committed with it, and listed in the manifest with its provenance. Committed, as drafts in `tools/asset_manifest.json` with their provenance, with one `CREDITS.md` row per batch and the folder's `LICENSE.txt`. |
 
 Every script takes `--dry-run`: it validates the batch and prints its plan,
 without a GPU and without writing anything. Run them on a new batch before
@@ -395,7 +395,9 @@ python3 tools/asset_pipeline/asset_queue.py apply-reviews --dry-run
 `tests/test_asset_pipeline.gd` runs these in the GUT suite, on `hair_01` and
 on a broken fixture batch, which every script must reject. It pins the full
 prompts `generate_images.py --dry-run` prints for `framing_check` and the
-concrete-terms warning. It also checks
+concrete-terms warning, and runs every dry run on the committed test
+sets, `test3d_01` and `test3d_02`, in the `painterly_v3` they were made
+with. It also checks
 `setup_instance.sh`'s plan (the steps a rerun skips, the conda it picks, the
 extensions archive), runs `images_to_3d.py --fake` on `two_images` to see a
 failed image listed while the rest are made, and checks `RPG_ASSET_DATA`.
@@ -414,7 +416,9 @@ sheet shows each verdict and its reason, with the dropped images dimmed.
 (`--root`): `keep` approves, `reroll` queues an unused seed, `drop`
 removes, three `cleanup:streaks` reach the threshold and two don't, a
 session's batch passes `generate_images.py --dry-run` and is refused while
-a reprompt waits, a bad file is rejected, and no `--dry-run` writes.
+a reprompt waits, a bad file is rejected, and no `--dry-run` writes; and
+on the repo, every approved model with a pipeline provenance has an
+applied `keep`.
 `tests/test_asset_queue_estimate.gd` runs `estimate` and `record-session`
 on a scratch queue and `timings.json`: the laptop stays on longer than
 the GPU runs (the cleanup is added), a queue of textures has no 3D step,
@@ -487,7 +491,8 @@ name.
   `prop` for the rest (a lantern, an anvil, a rock, a mushroom), and for
   anything oval on purpose (an oval tub).
 - Use the style block **`painterly_v5`** for models. `painterly_v1` is kept only for
-  old batches.
+  old batches, and `painterly_v3` only for the two test batches made with
+  it, `test3d_01` and `test3d_02` (see [The test set](#the-test-set)).
 - Four variants per asset is a good start: culling keeps the best one or
   two.
 
@@ -1828,8 +1833,8 @@ manifest, unless `--manifest` names one.
 
 ### The test set
 
-The first GPU session's 35 test models (`asset_runs/test3d_01`,
-`test3d_02`; local only), cleaned up on a laptop (4 at a time), each
+The first GPU session's 35 test models (`asset_batches/test3d_01.json`,
+`test3d_02.json`; the raw models are the owner's), cleaned up on a laptop (4 at a time), each
 as the kind it should have: furniture and containers squared up (#102, #129),
 vessels rounded up (#126), thin sheets thickened (#111). LOD0 triangles,
 LOD1 and LOD2, and LOD0's error:
@@ -1887,6 +1892,27 @@ lost parts (the lantern's wire bail). The ghost coat, which looked too
 broken in the raw model to be usable (551 pieces), cleans up in one
 piece since #141; the triage decides. Hair is #43's. Each model took
 15–75 s and at most 4.5 GB (the ghost vest).
+
+The owner triaged them on 2026-12-16, and kept 25 (#139). Those 25 are
+committed, `approved`, in `assets/generated/test3d_01/` and `test3d_02/`,
+cleaned up again from the committed batches, so the committed assets come
+from committed inputs. The batches are the owner's, unchanged: they name
+`painterly_v3`, the style block the images were made with (restored in
+`styles.json` from that session's copy), and give each model the kind it
+was written with, before `furniture`, `container` and `vessel` existed. So
+the committed furniture, chest, crate and barrel are cleaned as `prop`,
+not squared or rounded up, as the owner saw them in triage. The rest are
+not committed:
+
+- the three the owner tagged `cleanup:` (`hair_long_braid_1` leans back;
+  `potion_bottle_1` and `street_lamp_1` kept a cast shadow, #143, #144)
+  are queued as rerolls, in `painterly_v5`;
+- the thin gear that the cleanup skipped as foliage before #141
+  (`coat_ghost_1`, `vest_ghost_1`, `breastplate_ghost_1`,
+  `goggles_brass_1`) has no verdict yet;
+- the trees are foliage, for the procedural tree addon (see
+  [Foliage](#foliage)), and are neither committed nor queued; the berry
+  bush has no raw model.
 
 ![Eight of the test set, each cleaned as its kind: each raw model as Pixal3D made it, seen from the camera that took the image; then the cleaned LOD0 in the painterly prop shader, from the framing's three-quarter view and from the front (tools/render_cleanup_review.gd)](images/cleanup_test_set.jpg)
 

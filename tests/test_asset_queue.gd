@@ -117,6 +117,31 @@ func test_the_committed_files_are_valid() -> void:
 		assert_eq(result[0], 0, "%s on the repo: %s" % [command, result[1]])
 
 
+## The owner's keep is what approves an AI pipeline asset (DESIGN.md,
+## "Queue and triage"): in the repo, every approved file with a pipeline
+## provenance belongs to a model whose verdict approves it and was applied.
+## The test sets' models (#139) are committed only once kept.
+func test_every_approved_pipeline_asset_in_the_repo_was_kept() -> void:
+	var manifest: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tools/asset_manifest.json"))
+	var reviews: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tools/asset_reviews.json"))
+	var tags: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(TAGS))["tags"]
+	var checked := 0
+	for path: String in manifest["assets"]:
+		var entry: Dictionary = manifest["assets"][path]
+		if not entry.has("batch"):
+			continue
+		var key := "%s/%s_%d" % [entry["batch"], entry["id"], int(entry["variant"])]
+		if entry["status"] != "approved":
+			assert_false(String(entry["batch"]).begins_with("test3d_"),
+				"%s: only the test sets' kept models are committed (#139)" % path)
+			continue
+		checked += 1
+		var verdict: Dictionary = reviews["verdicts"].get(key, {})
+		assert_eq(tags.get(verdict.get("tag", ""), {}).get("action", ""), "approve", "%s: %s was kept" % [path, key])
+		assert_true(verdict.has("applied"), "%s: the keep on %s was applied" % [path, key])
+	assert_gt(checked, 0, "the repo holds approved pipeline assets")
+
+
 func test_the_vocabulary_is_the_one_decided_in_132() -> void:
 	var tags: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(TAGS))
 	assert_eq(tags["tally_threshold"], 3.0)
