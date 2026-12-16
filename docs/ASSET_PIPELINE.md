@@ -1717,6 +1717,22 @@ The material is matte (roughness 1, metallic 0) and single-sided, for the
 [painterly prop shader](../scenes/world/painterly_prop.gdshader); metallic
 and roughness only survive in the mask.
 
+Every bake **fills the whole texture**, not just a margin round LOD0's UV
+islands: each texel the bake doesn't reach (between the islands, or a spot
+where its rays missed the source) takes the value at the nearest edge of
+what it did (Blender's "Extend" margin, as wide as the texture). LOD1 and
+LOD2 share LOD0's UVs, and some of their faces span the gaps between its
+islands: where the collapse merged vertices across a seam, or where a
+face carried over onto an island (see [Budgets](#budgets)) covers a dent
+in it. With the old 8 px margin those gaps were black, and such faces
+showed as **dark slits** in the LODs, the geometry under them whole: a
+flat-coloured render of the same LODs had none (#146). In the front and
+three-quarter views, black was 1.7% of the ghost coat's LOD2, 0.9% of the
+vest's and 0.4% of the tunic's, and as much on solid models (the battle
+axe 3.8%, the ornate key 5.2%, the flintlock 1.7%). Every texel the bakes
+reached is as it was, and so is every LOD's mesh (compared over the
+35), and the cleanup takes no longer (the 35 in 1,022 s, against 1,088).
+
 ![The condition mask of the iron-bound chest from the test set, on its LOD0, from the front right and the back left: the cavities (R), the convex edges (G) and the metal (B)](images/cleanup_condition_mask.jpg)
 
 ### Foliage
@@ -1787,9 +1803,13 @@ in numpy, not in a bmesh: the test set's trees take 9–17 s and at most
 
 The four clean up (see [The test set](#the-test-set)). The vest was stood
 on the plane of its V-fronted hem, so it leaned 23° and faced sideways,
-until #145 (see [Ghost garments](#ghost-garments)), and the LODs of thin
-cloth show slits where the cloth's two faces cross (#146; the tunic's did
-before #141 too).
+until #145 (see [Ghost garments](#ghost-garments)). The LODs of thin cloth
+showed dark slits until #146. The cloth's two faces do cross in its
+LODs, as the collapse moves them more than the cloth is thick (in 23% of
+the tunic's LOD0 already, and 61% at a quarter of its triangles), but a
+crossing doesn't show: the face in front of the other faces away and
+isn't drawn. The slits were the black between LOD0's UV islands, which
+the bake now fills (see [Textures](#textures)).
 
 ### Provenance
 
@@ -1828,7 +1848,7 @@ LOD1 and LOD2, and LOD0's error:
 | `chair_wooden_1` | furniture | 606 / 300 / 162 | 0.50% | not squared up (no solid wall) |
 | `chest_ironbound_1` | container | 730 / 362 / 180 | 0.47% |  |
 | `clockwork_device_1` | prop | 3,980 / 1,980 / 990 | 0.54% | over, at the ceiling |
-| `coat_ghost_1` | gear | 1,474 / 732 / 366 | 0.49% | thin sheets, not foliage (#141); LOD2 from the 192-voxel shell; slits in LOD2 (#146) |
+| `coat_ghost_1` | gear | 1,474 / 732 / 366 | 0.49% | thin sheets, not foliage (#141); LOD2 from the 192-voxel shell |
 | `crate_wooden_1` | container | 1,818 / 904 / 450 | 0.49% |  |
 | `gloves_leather_1` | prop | 1,818 / 904 / 450 | 0.50% |  |
 | `goggles_brass_1` | prop | 1,588 / 790 / 394 | 0.48% | thin sheets, not foliage (#141) |
@@ -1848,7 +1868,7 @@ LOD1 and LOD2, and LOD0's error:
 | `tree_dead_1` | prop | needs a foliage approach (8.7% fragments; 2.3% at 512 voxels) | |  |
 | `tree_oak_1` | prop | needs a foliage approach (5.1% fragments; 3.4% at 512 voxels) | |  |
 | `tree_pine_1` | prop | needs a foliage approach (6.8% fragments; 3.0% at 512 voxels) | |  |
-| `tunic_ghost_1` | gear | 1,716 / 852 / 426 | 0.49% | slits in LOD2 (#146) |
+| `tunic_ghost_1` | gear | 1,716 / 852 / 426 | 0.49% |  |
 | `vest_ghost_1` | gear | 930 / 462 / 230 | 0.49% | thin sheets, not foliage (#141); not stood on its hem (#145) |
 | `workbench_tinker_1` | furniture | 1,914 / 952 / 474 | 0.49% |  |
 | `bush_berry_1` | prop | no raw model (Pixal3D ran out of memory on it) | | |
@@ -1903,8 +1923,8 @@ LOD0 must be round within 2% at every height, and as a prop, which it
 leaves oval), the vase (whose plates must go, and whose LOD0 must be the
 vase alone, at its size), the boots (which must keep both boots and the
 doormat), the vase on its plinth (whose shadow must go and whose plinth
-must stay, all round), the vest (as gear, not foliage: its shell one piece, and LOD0
-whole round it), the waistcoat (as gear: upright, not on its hem, no
+must stay, all round), the vest (as gear, not foliage: its shell one piece, LOD0
+whole round it, and no LOD on the black between LOD0's UV islands), the waistcoat (as gear: upright, not on its hem, no
 deeper than it is, its points at the front) and the shrub (still foliage at 512 voxels) up when
 Blender is installed.
 

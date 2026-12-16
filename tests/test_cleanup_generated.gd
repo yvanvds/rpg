@@ -24,7 +24,9 @@ extends GutTest
 ##   of boots, one on a doormat as flat as a shadow, which keep every piece
 ##   (#143); and of its vest, a hollow garment whose cloth is thinner than a
 ##   voxel, which breaks up when remeshed as it is but is not foliage, so it
-##   is cleaned up whole, while the shrub's leaves still are (#141); and of
+##   is cleaned up whole, while the shrub's leaves still are (#141), and
+##   whose LODs show no dark slit where their faces span the gaps between
+##   LOD0's UV islands (#146); and of
 ##   its vase on a dark grey plinth, whose cast shadow is fused to the
 ##   plinth's foot as a thin sheet of the same grey: the shadow is dropped
 ##   and the plinth stays (#144); and of its waistcoat, a ghost garment
@@ -797,7 +799,7 @@ func test_cast_shadow_plates_at_the_base_are_dropped_and_a_pair_keeps_both_piece
 	assert_almost_eq(high - low, 0.375, 0.01, "the pair keeps the doormat beside the right boot")
 
 
-func test_a_hollow_garment_of_thin_cloth_is_cleaned_up_and_leaves_are_still_foliage() -> void:
+func test_a_hollow_garment_of_thin_cloth_is_cleaned_up_without_slits_and_leaves_are_still_foliage() -> void:
 	if not _has_blender():
 		pending("Blender is not installed (it is a build-time tool, not a gate)")
 		return
@@ -863,12 +865,41 @@ func test_a_hollow_garment_of_thin_cloth_is_cleaned_up_and_leaves_are_still_foli
 			rays += 1
 	assert_eq(misses, 0, "%d of %d rays out through its cloth meet no LOD0 triangle" % [misses, rays])
 
+	# No LOD shows a dark slit: every point of every LOD's triangles is on
+	# a texel the bake filled, not on the black between LOD0's UV islands,
+	# which some of LOD2's faces span (#146).
+	for lod in ["LOD0", "LOD1", "LOD2"]:
+		var lod_arrays := _glb_arrays(out.path_join("sample_vest_1.glb"), "sample_vest_1_" + lod)
+		assert_true(lod_arrays.has("albedo"), "%s loads with its albedo" % lod)
+		if lod_arrays.has("albedo"):
+			var unbaked := _unbaked_points(lod_arrays)
+			assert_eq(unbaked.x, 0, "%s: %d of %d points are on unbaked texels" % [lod, unbaked.x, unbaked.y])
+
 	# The shrub's leaves still break off twice as fine: it needs a foliage
 	# approach.
 	var shrub: Dictionary = report.get("sample_shrub_1", {})
 	assert_eq(shrub.get("status"), "foliage", result[1])
 	assert_string_contains(str(shrub.get("reason")), "still does at 512 voxels")
 	assert_false(FileAccess.file_exists(out.path_join("sample_shrub_1.glb")), "nothing is written for it")
+
+
+## How many points of the triangles of the mesh [param arrays] (its
+## centre and three points near its corners, each) are on texels of its
+## albedo that the bake left black (x), of how many (y). The samples'
+## cloth is nowhere darker than about 0.3 in any channel.
+func _unbaked_points(arrays: Dictionary) -> Vector2i:
+	var albedo: Image = arrays["albedo"]
+	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var weights: Array[Vector3] = [Vector3(1, 1, 1) / 3.0, Vector3(4, 1, 1) / 6.0, Vector3(1, 4, 1) / 6.0,
+		Vector3(1, 1, 4) / 6.0]
+	var counts := Vector2i.ZERO
+	for t in range(0, indices.size(), 3):
+		for w in weights:
+			var uv := uvs[indices[t]] * w.x + uvs[indices[t + 1]] * w.y + uvs[indices[t + 2]] * w.z
+			var colour := _texel(albedo, uv)
+			counts += Vector2i(1 if maxf(colour.r, maxf(colour.g, colour.b)) < 0.05 else 0, 1)
+	return counts
 
 
 func test_a_cast_shadow_fused_to_the_foot_is_dropped_and_the_plinth_it_runs_into_stays() -> void:

@@ -2270,7 +2270,9 @@ a fixed number:
   baked from the scan simplified to 30,000 triangles, so the banded light
   of the [prop shader](#art-direction) doesn't zigzag; and a **condition
   mask** beside the `.glb`, for per-instance wear (#89): R the cavities, G
-  the convex edges, B the metal.
+  the convex edges, B the metal. Each bake fills the whole texture, so
+  the LODs' faces that span the gaps between LOD0's UV islands never show
+  them as dark slits (#146).
 - **Trees and foliage are out of scope.** Leaves, needles and twigs break
   up into fragments when the scan is remeshed, and a solid low-poly mesh
   can't stand for them; the cleanup reports such a model as needing a

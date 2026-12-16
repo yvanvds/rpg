@@ -54,7 +54,9 @@ $RPG_ASSET_DATA, else asset_runs/ in the repo), it runs one Blender process
    the shell simplified to BROAD_TRIANGLES), and a condition mask for
    per-instance wear: R the cavities (ambient occlusion of the shell), G the
    convex edges (the pointiness of a coarser remesh), B the metal (the raw
-   model's metallic). The material is matte (roughness 1, metallic 0), for
+   model's metallic). Each bake fills the whole texture, so a LOD's face
+   that spans the gaps between LOD0's UV islands never shows them black
+   (see Baker). The material is matte (roughness 1, metallic 0), for
    the painterly prop shader (scenes/world/painterly_prop.gdshader);
 6. simplifies LOD0 further to the kind's lod_ratios of its triangles,
    sharing its texture, each within a looser tolerance (see LOD_SLACK).
@@ -402,7 +404,6 @@ CAGE = 0.02
 RAY = 0.05
 RAY_TOLERANCES = 4
 BAKE_SAMPLES = 4
-BAKE_MARGIN = 8
 UV_ANGLE = 66.0
 UV_MARGIN = 0.004
 # LOD edges sharper than this are shaded flat.
@@ -1954,7 +1955,7 @@ def carry_uvs(lod0, lod, reach):
     within [reach] metres, else the nearest), and each of its corners takes
     the UV of the nearest point on that island. A face that spans islands
     on LOD0 is squeezed onto one, which shows only from as far as a LOD is
-    seen; the bake's margin covers the islands' edges."""
+    seen; the bake fills the gaps between the islands (see Baker)."""
     import bmesh
     from mathutils import Vector
     from mathutils.bvhtree import BVHTree
@@ -2148,7 +2149,19 @@ class Baker:
         scene.render.engine = "CYCLES"
         scene.cycles.device = "CPU"
         scene.cycles.samples = BAKE_SAMPLES
-        scene.render.bake.margin = BAKE_MARGIN
+        # Every bake fills the whole texture, not just a margin round LOD0's
+        # UV islands: each texel it doesn't reach (between the islands, or
+        # where its rays missed the source) takes the value at the nearest
+        # edge of what it did (Blender's EXTEND margin, as wide as the
+        # texture). LOD1 and LOD2 share LOD0's UVs, and some of their faces
+        # span the gaps between its islands: where the collapse merged
+        # vertices across a seam, or where a face carried over onto one
+        # island (see carry_uvs()) covers a dent in it. With an 8 px margin
+        # those gaps stayed black, and such faces showed as dark slits, the
+        # geometry under them whole (#146: in the front and three-quarter
+        # views, 1.7% of the test set's ghost coat's LOD2, 3.8% of its
+        # battle axe's). Every texel the bake reaches is the same either way.
+        scene.render.bake.margin = self.size
         scene.render.bake.margin_type = "EXTEND"
         self.cage = max(CAGE * s["size_m"], RAY_TOLERANCES * tolerance / 2)
         self.ray = max(RAY * s["size_m"], RAY_TOLERANCES * tolerance)
@@ -2165,7 +2178,7 @@ class Baker:
         select_only(self.bpy, [source, self.target], self.target)
         options = {"normal_space": "TANGENT"} if kind == "NORMAL" else {}
         self.bpy.ops.object.bake(type=kind, use_selected_to_active=True, cage_extrusion=self.cage,
-                                 max_ray_distance=self.ray, margin=BAKE_MARGIN, **options)
+                                 max_ray_distance=self.ray, margin=self.size, **options)
         return image
 
 
