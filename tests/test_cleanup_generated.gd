@@ -19,7 +19,10 @@ extends GutTest
 ##   leaning as a prop (#102), and never left further off than it was
 ##   (#129); and of its bin, whose floor, thinner than a
 ##   voxel, its shell keeps whole (#111); and of its oval barrel, rounded up
-##   as a vessel but left oval as a prop (#126).
+##   as a vessel but left oval as a prop (#126); and of its vase, whose cast
+##   shadow became flat plates at its base, which are dropped, and its pair
+##   of boots, one on a doormat as flat as a shadow, which keep every piece
+##   (#143).
 
 const CLEANUP := "res://tools/blender/cleanup_generated.py"
 const SAMPLE := "res://tools/blender/sample_dense_glb.py"
@@ -730,3 +733,58 @@ func _section_ratio(arrays: Dictionary, share: float) -> float:
 	var mxy := ixy / area - cx * cy
 	var spread := sqrt((mxx - myy) * (mxx - myy) / 4.0 + mxy * mxy)
 	return sqrt(((mxx + myy) / 2.0 + spread) / ((mxx + myy) / 2.0 - spread))
+
+
+func test_cast_shadow_plates_at_the_base_are_dropped_and_a_pair_keeps_both_pieces() -> void:
+	if not _has_blender():
+		pending("Blender is not installed (it is a build-time tool, not a gate)")
+		return
+	# sample_dense_glb.py --shape vase: a round vase 0.3 m across and 0.5 m
+	# high whose cast shadow is two flat plates on the ground beside it, as
+	# Pixal3D built the test set's potion bottle's (#143); they reach
+	# further than the vase, so they make its longest side. --shape boots:
+	# a pair of boots, each a separate piece, the left one on a doormat as
+	# flat as a shadow plate, with a gap under the boot.
+	var raw := _scratch("raw")
+	for shape in ["vase", "boots"]:
+		var made := _blender(SAMPLE, ["--out", raw.path_join("sample_%s_1.glb" % shape), "--shape", shape])
+		assert_eq(made[0], 0, made[1])
+	var out := _scratch("out")
+	var result := _blender(CLEANUP, ["--batch", ProjectSettings.globalize_path(BATCH), "--in", raw,
+		"--out", out, "--report", _scratch("report.json")])
+	assert_eq(result[0], 0, result[1])
+	var report := _report()
+	var vase: Dictionary = report.get("sample_vase_1", {})
+	var pair: Dictionary = report.get("sample_boots_1", {})
+	assert_eq(vase.get("status"), "ok", result[1])
+	assert_eq(pair.get("status"), "ok", result[1])
+	assert_eq(vase.get("pieces"), 1.0, "the vase's shell is the vase alone")
+	assert_eq(vase.get("shadows", {}).get("dropped"), 2.0, "the report lists both plates, for the triage app")
+	assert_gt(vase.get("shadows", {}).get("dropped_area", 0.0), 0.1, "with their share of the area")
+	assert_string_contains(result[1].get_slice("sample_vase_1: raw", 1), "dropped 2 cast shadows at its base")
+	assert_eq(pair.get("pieces"), 3.0, "both boots and the doormat the left one stands on stay")
+	assert_eq(pair.get("shadows", {}).get("dropped"), 0.0, "nothing of the pair is a shadow")
+
+	# LOD0 of the vase is the vase: as wide as it is deep (no plate beside
+	# it), 0.5 m high (its size, now that no plate makes its longest side)
+	# and centred on its origin. The pair's is as wide as both boots and
+	# the doormat.
+	var lod0 := _glb_vertices(out.path_join("sample_vase_1.glb"), "sample_vase_1_LOD0")
+	assert_false(lod0.is_empty(), "the vase's LOD0 loads")
+	if lod0.is_empty():
+		return
+	var box := AABB(lod0[0], Vector3.ZERO)
+	for v in lod0:
+		box = box.expand(v)
+	assert_almost_eq(box.size.y, 0.5, 0.005, "the vase is its size high: %s" % box)
+	assert_almost_eq(box.size.x, 0.3, 0.01, "and 0.3 m across: %s" % box)
+	assert_almost_eq(box.size.z, 0.3, 0.01, "both ways: %s" % box)
+	assert_lt(Vector2(box.get_center().x, box.get_center().z).length(), 0.005, "centred: %s" % box)
+	var boots := _glb_vertices(out.path_join("sample_boots_1.glb"), "sample_boots_1_LOD0")
+	assert_false(boots.is_empty(), "the pair's LOD0 loads")
+	var low := INF
+	var high := -INF
+	for v in boots:
+		low = minf(low, v.x)
+		high = maxf(high, v.x)
+	assert_almost_eq(high - low, 0.375, 0.01, "the pair keeps the doormat beside the right boot")

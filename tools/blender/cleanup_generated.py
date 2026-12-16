@@ -16,7 +16,10 @@ $RPG_ASSET_DATA, else asset_runs/ in the repo), it runs one Blender process
    mirror-symmetric (a bust, an anvil), its mirror plane is lined up with
    the front the same way (see MIRROR_CLARITY). A model of a kind that
    stands on its base (origin "base") is first turned upright: onto the
-   flat face it rests on, else by the framing's view_pitch_deg;
+   flat face it rests on, else by the framing's view_pitch_deg. When the
+   image's cast shadow became flat plates at the model's base, apart from
+   it, they are deleted and the model is turned again without them (see
+   SHADOW_LAYER);
 2. scales it so the longest side of its bounding box is the asset's size_m
    (its kind's, in tools/asset_pipeline/kinds.json, unless the batch entry
    gives one), at 1 unit = 1 m, and puts its origin at the base or the
@@ -260,6 +263,28 @@ THICKEN = 0.6
 # needs a foliage approach.
 FRAGMENT = 0.01
 FOLIAGE = 0.04
+# Cast shadows. When the image has a shadow cast on the ground, Pixal3D can
+# build it as flat plates at the model's base, apart from it (#143: the
+# test set's potion bottle had three, 0.7 mm thick, 7% of its area).
+# A piece of the shell (not the main one, nor a fragment) is such a plate
+# when it lies wholly in the bottom SHADOW_LAYER of the model's height, is
+# at least SHADOW_BROAD times as wide as it is high, and carries nothing:
+# the pieces that stand up out of that layer from above its top reach,
+# within SHADOW_LAYER above its top, into under SHADOW_CARRY of its
+# footprint (counted in cells, SHADOW_CELLS across it). A piece that
+# stands beside it on the ground, as the model does by its shadow, never
+# carries it. A second piece that stands up is kept (a pair of boots, the
+# gloves), and so is a base board something stands on.
+# The plates are deleted from the raw model, which is then turned and
+# scaled again without them (so they can't skew its size or its front),
+# and looked at again, up to SHADOW_SEARCHES times in all: moved, the
+# model falls differently on the voxels' grid, and a plate that touched it
+# can come apart (the potion bottle's third, under its belly).
+SHADOW_LAYER = 0.08
+SHADOW_BROAD = 4.0
+SHADOW_CARRY = 0.1
+SHADOW_CELLS = 24
+SHADOW_SEARCHES = 3
 # The report's bounds (each model's "bounds"): the triage app flags a value
 # past one. A squared-up model's lean after (in degrees): LOD0's tolerance
 # keeps a wall's angle to within about 0.8 deg, and 2 deg shows (see
@@ -366,7 +391,9 @@ def parse_args(argv=None):
                                          "upright, square and level at most, in degrees), oval (how oval a rounded-up "
                                          "model's round slices were and are at most, long : short), pieces (how "
                                          "many pieces its shell is in), fragments (how many pieces were dropped, and "
-                                         "their share of the area: dropped, dropped_area), bounds (each value's "
+                                         "their share of the area: dropped, dropped_area), shadows (how many cast "
+                                         "shadows were dropped from its base, and their share of the area: the "
+                                         "same), bounds (each value's "
                                          "bound, for the triage app), seconds (how long its cleanup took; "
                                          "asset_queue.py record-session reads it)}}. The same is kept in "
                                          f"<out>/{REPORT_NAME}, merged with earlier runs'")
@@ -593,7 +620,7 @@ def main():
             started = time.monotonic()
             result = clean_in_worker(blender, job, scratch, args)
             report[stem] = {key: result.get(key) for key in ("status", "reason", "lods", "error", "lean", "oval",
-                                                             "pieces", "fragments")}
+                                                             "pieces", "fragments", "shadows")}
             report[stem].update(tolerance=job["settings"]["tolerance"], ceiling=job["settings"]["ceiling"],
                                 bounds=REPORT_BOUNDS)
             report[stem]["seconds"] = round(time.monotonic() - started, 1)
@@ -1260,14 +1287,8 @@ def remeshed(bpy, obj, voxels, name, thicken=THICKEN):
     return shell
 
 
-def drop_fragments(obj):
-    """Deletes the pieces of [obj] with less than FRAGMENT of its main
-    piece's area; returns how many it dropped and their share of the
-    area."""
-    import bmesh
-
-    mesh = bmesh.new()
-    mesh.from_mesh(obj.data)
+def mesh_pieces(mesh):
+    """The connected pieces of the bmesh [mesh]: [(area, faces)]."""
     mesh.faces.ensure_lookup_table()
     seen, pieces = set(), []
     for face in mesh.faces:
@@ -1285,6 +1306,18 @@ def drop_fragments(obj):
                         seen.add(other.index)
                         stack.append(other)
         pieces.append((area, piece))
+    return pieces
+
+
+def drop_fragments(obj):
+    """Deletes the pieces of [obj] with less than FRAGMENT of its main
+    piece's area; returns how many it kept, how many it dropped and their
+    share of the area."""
+    import bmesh
+
+    mesh = bmesh.new()
+    mesh.from_mesh(obj.data)
+    pieces = mesh_pieces(mesh)
     total = sum(area for area, _ in pieces) or 1.0
     main = max(area for area, _ in pieces) if pieces else 0.0
     small = [(area, piece) for area, piece in pieces if area < FRAGMENT * main]
@@ -1294,6 +1327,112 @@ def drop_fragments(obj):
         mesh.to_mesh(obj.data)
     mesh.free()
     return len(pieces) - len(small), len(small), sum(area for area, _ in small) / total
+
+
+def shadow_plates(shell):
+    """The pieces of [shell] that are cast shadows (see SHADOW_LAYER):
+    (their indices, their shares of the area, and the vertices of every
+    piece, an n x 3 array each)."""
+    import bmesh
+    import numpy
+
+    mesh = bmesh.new()
+    mesh.from_mesh(shell.data)
+    pieces = mesh_pieces(mesh)
+    co = [numpy.array([v.co[:] for v in {v for face in faces for v in face.verts}]) for _, faces in pieces]
+    mesh.free()
+    if not pieces:
+        return [], [], co
+    areas = numpy.array([area for area, _ in pieces])
+    main = int(areas.argmax())
+    low = min(c[:, 2].min() for c in co)
+    layer = SHADOW_LAYER * (max(c[:, 2].max() for c in co) - low)
+    standing = [(c, c[:, 2].min()) for c in co if c[:, 2].max() - low > layer]
+    plates = []
+    for i, c in enumerate(co):
+        span = c.max(axis=0) - c.min(axis=0)
+        wide = max(span[0], span[1])
+        if (i == main or areas[i] < FRAGMENT * areas[main] or c[:, 2].max() - low > layer
+                or wide < SHADOW_BROAD * span[2]):
+            continue
+        corner, cell, top = c[:, :2].min(axis=0), wide / SHADOW_CELLS, c[:, 2].max()
+
+        def cells(xy):
+            return {tuple(k) for k in numpy.floor((xy - corner) / cell).astype(int)}
+
+        footprint, reached = cells(c[:, :2]), set()
+        for other, bottom in standing:
+            if bottom < top:
+                continue
+            near = other[(other[:, 2] <= top + layer) & numpy.all(other[:, :2] >= corner, axis=1)
+                         & numpy.all(other[:, :2] <= corner + span[:2], axis=1)]
+            reached |= cells(near[:, :2])
+        if len(footprint & reached) < SHADOW_CARRY * len(footprint):
+            plates.append(i)
+    return plates, [float(areas[i] / areas.sum()) for i in plates], co
+
+
+def shadow_vertices(raw, plates, co):
+    """The indices of the vertices of [raw] that make the cast shadows
+    [plates] (pieces of the shell, whose vertices are [co]; see
+    shadow_plates()): every connected part of [raw] at least half of whose
+    vertices are nearer to a plate than to any other piece of the shell. A
+    whole part goes, so does the edge of a plate that the shell joined to
+    the model where it touched it."""
+    import bmesh
+    import numpy
+    from mathutils.kdtree import KDTree
+
+    margin = 4 * max(extent(raw)) / REMESH_VOXELS
+    low = numpy.min([co[i].min(axis=0) for i in plates], axis=0) - margin
+    high = numpy.max([co[i].max(axis=0) for i in plates], axis=0) + margin
+    p = points(raw)
+    candidates = numpy.nonzero(numpy.all((p >= low) & (p <= high), axis=1))[0]
+    near = [(i, c[numpy.all((c >= low - 2 * margin) & (c <= high + 2 * margin), axis=1)])
+            for i, c in enumerate(co)]
+    tree = KDTree(sum(len(c) for _, c in near))
+    labels = []
+    for i, c in near:
+        for point in c:
+            tree.insert(point, len(labels))
+            labels.append(i)
+    tree.balance()
+    on_plates = set(plates)
+    shadow = {int(k) for k in candidates if labels[tree.find(p[k])[1]] in on_plates}
+    mesh = bmesh.new()
+    mesh.from_mesh(raw.data)
+    mesh.verts.ensure_lookup_table()
+    seen, doomed = set(), []
+    for first in shadow:
+        if first in seen:
+            continue
+        seen.add(first)
+        stack, part = [first], []
+        while stack:
+            current = stack.pop()
+            part.append(current)
+            for edge in mesh.verts[current].link_edges:
+                other = edge.other_vert(mesh.verts[current]).index
+                if other not in seen:
+                    seen.add(other)
+                    stack.append(other)
+        if 2 * sum(1 for k in part if k in shadow) >= len(part):
+            doomed += part
+    mesh.free()
+    return doomed
+
+
+def delete_vertices(obj, indices):
+    """Deletes the vertices [indices] of [obj], and their faces."""
+    import bmesh
+
+    mesh = bmesh.new()
+    mesh.from_mesh(obj.data)
+    mesh.verts.ensure_lookup_table()
+    bmesh.ops.delete(mesh, geom=[mesh.verts[i] for i in indices], context="VERTS")
+    mesh.to_mesh(obj.data)
+    mesh.free()
+    obj.data.update()
 
 
 def decimated(bpy, source, target, name):
@@ -1768,10 +1907,27 @@ def clean(bpy, job):
 
     s, name = job["settings"], job["name"]
     bpy.ops.wm.read_homefile(use_empty=True)
-    raw = import_raw(bpy, job["raw"])
-    raw_triangles = triangles(raw)
-    rotation, how, walls = orient(bpy, raw, s)
-    normalise(raw, rotation, s)
+    source = import_raw(bpy, job["raw"])
+    raw_triangles = triangles(source)
+    shadows, shadow_share = 0, 0.0
+    for search in range(SHADOW_SEARCHES + 1):
+        raw = copy_object(bpy, source, f"{name}_raw")
+        rotation, how, walls = orient(bpy, raw, s)
+        normalise(raw, rotation, s)
+        if search == SHADOW_SEARCHES:
+            break
+        found = remeshed(bpy, raw, REMESH_VOXELS, f"{name}_shadows")
+        plates, shares, plate_points = shadow_plates(found)
+        bpy.data.objects.remove(found, do_unlink=True)
+        if not plates:
+            break
+        delete_vertices(source, shadow_vertices(raw, plates, plate_points))
+        shadows, shadow_share = shadows + len(plates), shadow_share + sum(shares)
+        bpy.data.objects.remove(raw, do_unlink=True)
+    bpy.data.objects.remove(source, do_unlink=True)
+    if shadows:
+        how += (f"; dropped {shadows} cast shadow{'s' if shadows != 1 else ''} at its base "
+                f"({shadow_share * 100:.2f}% of the area) and turned it again without them")
     squared, lean = square_up(raw, s, walls)
     rounded, oval = round_up(raw, s)
     size = extent(raw)
@@ -1873,7 +2029,8 @@ def clean(bpy, job):
                  f"{os.path.basename(job['condition'])}")
     return {"status": "ok", "lines": lines, "lods": [triangles(lod) for lod in lods], "lean": lean,
             "oval": oval, "error": error / s["size_m"], "pieces": kept,
-            "fragments": {"dropped": dropped, "dropped_area": round(dropped_share, 5)}}
+            "fragments": {"dropped": dropped, "dropped_area": round(dropped_share, 5)},
+            "shadows": {"dropped": shadows, "dropped_area": round(shadow_share, 5)}}
 
 
 if __name__ == "__main__":

@@ -1,7 +1,7 @@
 """Writes a dense, textured stand-in for a raw image-to-3D model, to try
 tools/blender/cleanup_generated.py without a GPU run (docs/ASSET_PIPELINE.md).
 
-    tools/blender/run.sh tools/blender/sample_dense_glb.py --out FILE.glb [--shape bust|chest|crate|box|bin|barrel|shrub] [--yaw DEG] [--pitch DEG] [--levels N]
+    tools/blender/run.sh tools/blender/sample_dense_glb.py --out FILE.glb [--shape bust|chest|crate|box|bin|barrel|vase|boots|shrub] [--yaw DEG] [--pitch DEG] [--levels N]
 
 Its shapes, each about 1 unit across and centred in the unit cube, as
 Pixal3D writes them:
@@ -40,6 +40,17 @@ Pixal3D writes them:
   BARREL_STAVES : 1, its rim less, BARREL_RIM_RATIO : 1 (easing from one
   to the other over BARREL_EASE below the rim). Its base is flat.
   About 17,000 x 4^(levels - 4) triangles (default levels 4).
+- vase: a round vase 0.5 m high, on a foot, with the image's cast shadow
+  built as geometry, as Pixal3D built the test set's potion bottle's
+  (#143): two flat plates on the ground beside it, apart from it, a board
+  VASE_PLATE thick each: a long one in front, tilted a little, and a
+  shorter one behind, lifted VASE_PLATE_LIFT off the ground. The plates
+  reach further than the vase, so they make its longest side. About
+  40,000 x 4^(levels - 4) triangles (default levels 4).
+- boots: a pair of boots, 0.5 m high, side by side, each a separate piece,
+  the left one standing on a doormat (a board BOOTS_MAT thick, as flat as a
+  shadow plate, and apart from the boot, BOOTS_MAT_GAP under it). About
+  30,000 x 4^(levels - 4) triangles (default levels 4).
 - shrub: a trunk under a round crown with 600 small, separate leaves around
   it, which stay fragments when remeshed: what cleanup must report as
   needing a foliage approach.
@@ -48,8 +59,8 @@ Like a Pixal3D model, it faces the camera, at +Y: it is made facing -Y,
 turned by --yaw degrees about the up axis (default -215: the 35-degree
 three-quarter view of the prop and hair framings, which
 cleanup_generated.py undoes with 180 + 35) and tilted towards +Y by --pitch
-degrees (default 15 for the chest, the box and the barrel, as if seen
-from above; 0 otherwise). It
+degrees (default 15 for the chest, the box, the barrel, the vase and the
+boots, as if seen from above; 0 otherwise). It
 has a painted 1024 px texture. It is never committed: write it under
 asset_runs/ or a temporary directory.
 """
@@ -85,15 +96,26 @@ BARREL_RIM_RATIO = 1.07
 BARREL_RIM_SHARE = 0.08
 BARREL_RIM = 0.04
 BARREL_EASE = 0.06
+# The vase's cast shadow: how thick its plates are, how far the one behind
+# is lifted and how far the one in front tilts (m, m, degrees).
+VASE_PLATE = 0.003
+VASE_PLATE_LIFT = 0.01
+VASE_PLATE_TILT_DEG = 2.0
+# The boots' doormat: how thick it is, and the gap between it and the left
+# boot (m).
+BOOTS_MAT = 0.004
+BOOTS_MAT_GAP = 0.012
 
 
 def parse_args():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     parser = argparse.ArgumentParser(prog="sample_dense_glb.py")
     parser.add_argument("--out", required=True)
-    parser.add_argument("--shape", choices=["bust", "chest", "crate", "box", "bin", "barrel", "shrub"], default="bust")
+    parser.add_argument("--shape", choices=["bust", "chest", "crate", "box", "bin", "barrel", "vase", "boots",
+                                                  "shrub"], default="bust")
     parser.add_argument("--yaw", type=float, default=-215.0)
-    parser.add_argument("--pitch", type=float, help="default 15 for the chest, the box and the barrel, 0 otherwise")
+    parser.add_argument("--pitch", type=float,
+                        help="default 15 for the chest, the box, the barrel, the vase and the boots, 0 otherwise")
     parser.add_argument("--levels", type=int, help="default 6 for the bust, 4 for the others")
     return parser.parse_args(argv)
 
@@ -370,6 +392,40 @@ def oval_barrel(levels):
     return obj
 
 
+def vase(levels):
+    """The vase, 0.5 m high, centred, its base at z -0.25, and the plates of
+    its cast shadow, as the docstring says."""
+    base = -0.25
+    parts = [cylinder("foot", (0, 0, base + 0.015), 0.08, 0.03, (0, 0, 0)),
+             ellipsoid("belly", (0, 0, base + 0.2), (0.15, 0.15, 0.18)),
+             cylinder("neck", (0, 0, base + 0.42), 0.05, 0.16, (0, 0, 0))]
+    for part in parts:
+        subdivide(part, levels - 2, simple=True)
+    plates = [box("shadow_front", (0.04, -0.27, base + VASE_PLATE / 2), (0.3, 0.12, VASE_PLATE)),
+              box("shadow_back", (-0.02, 0.24, base + VASE_PLATE_LIFT + VASE_PLATE / 2), (0.16, 0.1, VASE_PLATE))]
+    plates[0].rotation_euler = (math.radians(VASE_PLATE_TILT_DEG), 0.0, 0.0)
+    for plate in plates:
+        subdivide(plate, levels + 1, simple=True)
+    obj = join(parts + plates)
+    obj.data.materials.append(painted("glaze"))
+    return obj
+
+
+def boots(levels):
+    """The pair of boots, 0.5 m high, centred, the left one on its doormat,
+    as the docstring says."""
+    base, lift = -0.25, BOOTS_MAT + BOOTS_MAT_GAP
+    parts = [box("mat", (-0.1, -0.02, base + BOOTS_MAT / 2), (0.24, 0.4, BOOTS_MAT))]
+    for x, z in ((-0.1, base + lift), (0.1, base)):
+        parts += [box("shaft", (x, 0.04, z + (0.5 - lift) / 2), (0.11, 0.13, 0.5 - lift)),
+                  box("foot", (x, -0.05, z + 0.04), (0.11, 0.3, 0.08))]
+    for part in parts:
+        subdivide(part, levels + 1, simple=True)
+    obj = join(parts)
+    obj.data.materials.append(painted("leather"))
+    return obj
+
+
 def shrub():
     rng = random.Random(7)
     parts = [cylinder("trunk", (0, 0, -0.27), 0.05, 0.36, (0, 0, 0), 16),
@@ -399,9 +455,14 @@ def main():
         obj = open_bin(4 if args.levels is None else args.levels)
     elif args.shape == "barrel":
         obj = oval_barrel(4 if args.levels is None else args.levels)
+    elif args.shape == "vase":
+        obj = vase(4 if args.levels is None else args.levels)
+    elif args.shape == "boots":
+        obj = boots(4 if args.levels is None else args.levels)
     else:
         obj = shrub()
-    pitch = args.pitch if args.pitch is not None else (15.0 if args.shape in ("chest", "box", "barrel") else 0.0)
+    pitch = args.pitch if args.pitch is not None else (
+        15.0 if args.shape in ("chest", "box", "barrel", "vase", "boots") else 0.0)
     obj.data.transform(Matrix.Rotation(math.radians(-pitch), 4, "X") @ Matrix.Rotation(math.radians(args.yaw), 4, "Z"))
     triangles = sum(len(p.vertices) - 2 for p in obj.data.polygons)
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)

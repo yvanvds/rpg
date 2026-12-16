@@ -235,16 +235,18 @@ func test_report_values_past_their_bounds_are_flagged() -> void:
 	var bounds := {"lean_deg": 1.0, "oval": 1.02, "pieces": 1.0, "dropped_area": 0.01}
 	var good := {"lods": [1200.0, 600.0, 300.0], "ceiling": 4000.0, "error": 0.004, "tolerance": 0.005,
 		"lean": [2.5, 0.1], "oval": null, "pieces": 1.0, "fragments": {"dropped": 2.0, "dropped_area": 0.002},
-		"bounds": bounds}
+		"shadows": {"dropped": 2.0, "dropped_area": 0.059}, "bounds": bounds}
 	var rows := AssetTriageData.report_rows(good)
 	var labels := rows.map(func(row: Dictionary) -> String: return row.label)
-	assert_eq(labels, ["Triangles", "Error", "Lean", "Oval", "Fragments"])
+	assert_eq(labels, ["Triangles", "Error", "Lean", "Oval", "Fragments", "Shadows"])
 	for row in rows:
 		assert_false(row.flagged, "%s: %s is within its bound" % [row.label, row.text])
 	assert_string_contains(rows[0].text, "LOD0 1200, LOD1 600, LOD2 300 (ceiling 4000)")
 	assert_string_contains(rows[2].text, "2.5° → 0.1°")
 	assert_eq(rows[3].text, "not rounded up")
 	assert_string_contains(rows[4].text, "1 piece; 2 dropped (0.20% of the area)")
+	assert_eq(rows[5].text, "2 dropped from its base (5.90% of the area)",
+		"the cast shadows the cleanup dropped (#143) are shown, and not flagged: dropping them is the fix")
 
 	var bad := good.duplicate(true)
 	bad.lods = [4200.0, 2000.0]
@@ -252,11 +254,17 @@ func test_report_values_past_their_bounds_are_flagged() -> void:
 	bad.lean = [2.5, 1.6]
 	bad.oval = [1.19, 1.05]
 	bad.pieces = 3.0
+	bad.erase("shadows")
 	for row in AssetTriageData.report_rows(bad):
 		assert_true(row.flagged, "%s: %s is past its bound" % [row.label, row.text])
 	bad = good.duplicate(true)
 	bad.fragments.dropped_area = 0.03
 	assert_true(AssetTriageData.report_rows(bad)[4].flagged, "a big dropped share may be a part that broke off")
+	bad = good.duplicate(true)
+	bad.shadows.dropped = 0.0
+	assert_eq(AssetTriageData.report_rows(bad)[5].text, "none dropped")
+	bad.erase("shadows")
+	assert_eq(AssetTriageData.report_rows(bad).size(), 5, "a report from before #143 has no Shadows row")
 	var none := AssetTriageData.report_rows({})
 	assert_eq(none.size(), 1)
 	assert_string_contains(none[0].text, "no cleanup report")
@@ -415,8 +423,9 @@ func test_end_to_end_on_a_model_the_cleanup_made() -> void:
 	assert_eq(scene.lod_count, 3, "LOD0 to LOD2")
 	var rows: Array[Dictionary] = scene.get_number_rows()
 	var labels := rows.map(func(row: Dictionary) -> String: return row.label)
-	assert_eq(labels, ["Triangles", "Error", "Lean", "Oval", "Fragments"],
+	assert_eq(labels, ["Triangles", "Error", "Lean", "Oval", "Fragments", "Shadows"],
 		"the numbers come from the cleanup_report.json the cleanup kept beside it")
+	assert_eq(rows[5].text, "none dropped", "the box cast no shadow (#143)")
 	for row in rows:
 		assert_false(row.flagged, "%s: %s is within its bound" % [row.label, row.text])
 	assert_eq(rows[3].text, "not rounded up", "a container is squared up, not rounded up")

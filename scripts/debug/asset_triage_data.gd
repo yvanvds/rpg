@@ -218,6 +218,14 @@ static func report_rows(entry: Dictionary) -> Array[Dictionary]:
 				area * 100.0]
 			flagged = flagged or (bounds.get("dropped_area") is float and area > bounds.dropped_area)
 		rows.append({label = "Fragments", text = text, flagged = flagged})
+	# Cast shadows the cleanup dropped from the model's base (#143): what it
+	# did, not a defect, so never flagged.
+	var shadows: Variant = entry.get("shadows")
+	if shadows is Dictionary:
+		var dropped := int(shadows.get("dropped", 0))
+		rows.append({label = "Shadows", flagged = false, text = "none dropped" if dropped == 0
+			else "%d dropped from its base (%.2f%% of the area)" % [dropped,
+				float(shadows.get("dropped_area", 0.0)) * 100.0]})
 	return rows
 
 

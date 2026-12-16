@@ -1776,6 +1776,7 @@ cartoonish.
   5. Creatures are rigged (UniRig; **planned**, a later issue).
   6. Headless Blender cleans up (`tools/blender/cleanup_generated.py`, one
      process per model): turns the model upright and to face the front,
+     drops a cast shadow that became flat plates at its base (#143),
      scales it and sets its origin, squares up furniture and containers,
      rounds up vessels, remeshes it into a clean shell,
      simplifies it to an error tolerance under a triangle ceiling per kind,

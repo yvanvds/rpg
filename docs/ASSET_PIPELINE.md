@@ -237,7 +237,9 @@ scene that shows them with the game's own shader, importer and light:
   problem was already in it; the cleanup's numbers from the batch's
   `cleanup_report.json` (triangles per LOD and the ceiling, the error and
   the tolerance, the lean and the oval before and after, the pieces and
-  the fragments dropped), each one past its bound flagged; a button per
+  the fragments dropped, and the cast shadows dropped from its base), each
+  one past its bound flagged (the shadows never are: dropping them is the
+  fix); a button per
   tag of `review_tags.json` (its description as the tooltip), and for the
   `cleanup:` tags a list of the defects and a Cleanup button; the note
   (required for `reprompt`); "Already visible in the source image";
@@ -365,7 +367,7 @@ maximum duration the owner approved for the session (see
 | `tools/asset_pipeline/deadman.sh` | The dead-man switch: on the instance, destroys it at the session's deadline. |
 | `tools/asset_pipeline/fake_vast.py` | A stand-in for vast.ai's CLI, `ssh` and `scp`, for the tests. |
 | `tools/blender/cleanup_generated.py` | Raw model to game asset (Blender, one process per model). |
-| `tools/blender/sample_dense_glb.py` | Dense stand-in raw models (a hair bust, a messy chest, a slatted crate, a leaning box, a leafy shrub), to try the cleanup without a GPU run. |
+| `tools/blender/sample_dense_glb.py` | Dense stand-in raw models (a hair bust, a messy chest, a slatted crate, a leaning box, an open bin, an oval barrel, a vase with a cast shadow, a pair of boots, a leafy shrub), to try the cleanup without a GPU run. |
 | `tools/render_cleanup_review.gd` | Renders the cleaned models in the painterly prop shader, to check them by eye. |
 | `triage`, `scenes/debug/asset_triage.tscn` | The triage app (`./triage` opens it): the owner tags the cleaned models (`scripts/debug/asset_triage.gd`, its data in `asset_triage_data.gd`). See [Triaging the models](#triaging-the-models). |
 | `$RPG_ASSET_DATA/<batch>/` | The raw outputs: `<id>_<n>.png` (the kept images), `manifest.json`, `cull.json` (Claude's cull log), `culled/<id>_<n>.png` (the dropped images, kept home for the audit), `contact_sheet.html`, `mattes/<id>_<n>.png` (a cut-out's matte), `models_raw/<id>_<n>.glb` (Pixal3D's output, 40–50 MB each; stays on the instance) and `models/<id>_<n>.glb` (the same, Draco-compressed to about 8 MB; fetched home). **Never committed.** See [The data directory](#the-data-directory). |
@@ -598,7 +600,16 @@ Say in the rule which issue or session it came from.
     that made the lean and the squashed depth of #102 and #112;
   - thin parts seen edge-on (a blade, a board, a strap), which come out
     missing or as a sliver;
-  - parts hidden behind others, which the model has to guess.
+  - parts hidden behind others, which the model has to guess;
+  - a strong shadow cast on the ground (#143, from the owner's triage of
+    `test3d_02`): Pixal3D can build it as geometry. The potion bottle's
+    became flat plates at its base, and a skirt fused to its foot that the
+    cleanup can't tell from the foot; the street lamp's, a made-up iron
+    bracket standing a metre behind it. The cleanup drops only the plates
+    (see [Cast shadows](#cast-shadows)), so drop or reroll such an image;
+  - see-through material with something inside it (clear glass with a
+    liquid in it, #143: the same potion bottle): it reconstructs as an
+    opaque shell, and what is inside is lost.
 - `best`: of the images that pass, keep the best one or two of each asset
   (two when both are good and differ in a way worth judging in 3D); drop
   the rest, naming the one that was kept.
@@ -1203,7 +1214,9 @@ Each worker:
 
 1. **joins and welds** the model's meshes and **turns it** to face −Y
    (Blender's front; glTF's and Godot's +Z), upright (see
-   [Orientation](#orientation));
+   [Orientation](#orientation)). A **cast shadow** that the model built as
+   flat plates at its base is deleted, and the model turned again without
+   it (see [Cast shadows](#cast-shadows));
 2. **scales** it so its longest side is the asset's `size_m` (1 unit = 1 m)
    and puts the origin at the base or centre of its bounding box (by kind).
    A model of a boxy kind (`furniture`, `container`) with clear walls is
@@ -1304,6 +1317,41 @@ triangles, and its LODs no longer need a coarser shell.
 Only the **foliage** test remeshes the model as it is: thickened, thin
 leaves and twigs would hold together instead of breaking off, and the
 oak's 5.1% of fragments would drop to 0.6%.
+
+### Cast shadows
+
+When the image has a shadow cast on the ground, Pixal3D can build it as
+geometry (#143). In the test set's potion bottle it became flat plates on
+the ground beside the bottle, apart from it: three, 0.7 mm thick, together
+7% of its area. A plate is a separate piece of the 256-voxel shell (not
+the main piece, and not a fragment) that
+
+- lies wholly in the bottom 8% of the model's height,
+- is at least 4 times as wide as it is high, and
+- carries nothing: the pieces that rise out of that layer from above the
+  plate's top reach into under 10% of its footprint (in cells, 24 across
+  it), within 8% of the height above it. A piece that stands on the ground
+  beside it, as the model stands by its shadow, never counts.
+
+So a second piece that stands up is kept (the test set's boots and gloves,
+which are pairs), and so is a flat base board that something stands on.
+Each connected part of the raw model at least half of whose vertices lie
+nearer to a plate than to the rest of the shell is deleted (so a plate
+goes whole, even where the shell joined its edge to the model), and the
+model is turned and scaled again without the plates: they can't skew its
+front or its size (a long shadow can be its longest side). Moved, the
+model falls differently on the voxels' grid, and a plate that touched it
+can come apart: the bottle's third came apart only then. So the shell is
+looked at again, up to three times. The report's `shadows` gives how many
+plates were dropped and their share of the area; the triage app shows it.
+
+Only separate plates are dropped. Part of a shadow fused to the model's own
+raw part (the bottle's foot has a dark skirt that reaches out under its
+belly) can't be told from the model yet (#144), and a shadow built as
+something else (the street lamp's made-up bracket) stays: such an image is
+culled (see [Culling criteria](#culling-criteria)). Whether a framing's
+"no shadow" in the prompt would keep the shadow out of the images is
+untested (it needs a GPU session), so it is left to the culling.
 
 ### Orientation
 
@@ -1645,10 +1693,10 @@ LOD1 and LOD2, and LOD0's error:
 | `lantern_brass_1` | prop | 1,818 / 904 / 450 | 0.50% |  |
 | `mushroom_cluster_1` | prop | 2,502 / 1,244 / 622 | 0.48% |  |
 | `pistol_flintlock_1` | weapon | 402 / 198 / 98 | 0.48% |  |
-| `potion_bottle_1` | vessel | 730 / 362 / 198 | 0.49% | round already; LOD1 from the 192-voxel shell |
+| `potion_bottle_1` | vessel | 666 / 330 / 164 | 0.50% | round already; 3 cast shadows dropped (#143) |
 | `rock_mossy_1` | prop | 926 / 460 / 230 | 0.47% |  |
 | `staff_wizard_1` | weapon | 338 / 168 / 82 | 0.46% |  |
-| `street_lamp_1` | prop | 336 / 166 / 82 | 0.48% |  |
+| `street_lamp_1` | prop | 336 / 166 / 82 | 0.48% | 2 pieces: its cast shadow became a made-up bracket (#143) |
 | `sword_longsword_1` | weapon | 170 / 84 / 40 | 0.50% |  |
 | `table_tavern_1` | furniture | 768 / 382 / 190 | 0.50% | LOD2 from the 192-voxel shell |
 | `tome_arcane_1` | prop | 506 / 250 / 124 | 0.50% |  |
@@ -1686,13 +1734,18 @@ many tiny tunnels, as the test set's table, crate and barrel had before
 its side and 3° to its front, its top tilted 1.5°), an open bin
 (`--shape bin`: its floor a board 2 mm thick, thinner than a voxel; see
 [Thin sheets](#thin-sheets)), an oval barrel (`--shape barrel`: squashed
-along its depth, its staves 1.2 : 1 and its rim 1.07 : 1) and a leafy
+along its depth, its staves 1.2 : 1 and its rim 1.07 : 1), a vase whose
+cast shadow is two flat plates at its base (`--shape vase`; see
+[Cast shadows](#cast-shadows)), a pair of boots, the left one on a
+doormat as flat as a shadow (`--shape boots`) and a leafy
 shrub (`--shape shrub`: 600 loose leaves). The GUT test
 `tests/test_cleanup_generated.gd` cleans the chest, the crate, the box (as
 a container, which it squares up, and as a prop, which it leaves leaning),
 the bin (whose floor must have no holes), the barrel (as a vessel, whose
 LOD0 must be round within 2% at every height, and as a prop, which it
-leaves oval) and the shrub up when Blender is installed.
+leaves oval), the vase (whose plates must go, and whose LOD0 must be the
+vase alone, at its size), the boots (which must keep both boots and the
+doormat) and the shrub up when Blender is installed.
 
 ```sh
 tools/blender/run.sh tools/blender/sample_dense_glb.py --shape chest --out /tmp/raw/models/sample_chest_1.glb
