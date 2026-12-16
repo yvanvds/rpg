@@ -24,7 +24,10 @@ extends GutTest
 ##   of boots, one on a doormat as flat as a shadow, which keep every piece
 ##   (#143); and of its vest, a hollow garment whose cloth is thinner than a
 ##   voxel, which breaks up when remeshed as it is but is not foliage, so it
-##   is cleaned up whole, while the shrub's leaves still are (#141).
+##   is cleaned up whole, while the shrub's leaves still are (#141); and of
+##   its vase on a dark grey plinth, whose cast shadow is fused to the
+##   plinth's foot as a thin sheet of the same grey: the shadow is dropped
+##   and the plinth stays (#144).
 
 const CLEANUP := "res://tools/blender/cleanup_generated.py"
 const SAMPLE := "res://tools/blender/sample_dense_glb.py"
@@ -864,3 +867,55 @@ func test_a_hollow_garment_of_thin_cloth_is_cleaned_up_and_leaves_are_still_foli
 	assert_eq(shrub.get("status"), "foliage", result[1])
 	assert_string_contains(str(shrub.get("reason")), "still does at 512 voxels")
 	assert_false(FileAccess.file_exists(out.path_join("sample_shrub_1.glb")), "nothing is written for it")
+
+
+func test_a_cast_shadow_fused_to_the_foot_is_dropped_and_the_plinth_it_runs_into_stays() -> void:
+	if not _has_blender():
+		pending("Blender is not installed (it is a build-time tool, not a gate)")
+		return
+	# sample_dense_glb.py --shape skirt: a light vase 0.5 m high on a dark,
+	# cool grey plinth (0.2 m across, 4 cm high, narrower than the vase's
+	# belly), with its cast shadow fused to the plinth's foot, as Pixal3D
+	# fused part of the test set's potion bottle's (#144): a sheet 1 mm thick
+	# on the ground, of the plinth's grey, reaching 12 cm out from the plinth
+	# on one side and running into it. The plinth is as dark and as grey as
+	# the shadow, so only its shape keeps it.
+	var raw := _scratch("raw")
+	var made := _blender(SAMPLE, ["--out", raw.path_join("sample_skirt_1.glb"), "--shape", "skirt"])
+	assert_eq(made[0], 0, made[1])
+	var out := _scratch("out")
+	var result := _blender(CLEANUP, ["--batch", ProjectSettings.globalize_path(BATCH), "--in", raw,
+		"--out", out, "--report", _scratch("report.json")])
+	assert_eq(result[0], 0, result[1])
+	var skirt: Dictionary = _report().get("sample_skirt_1", {})
+	assert_eq(skirt.get("status"), "ok", result[1])
+	assert_eq(skirt.get("pieces"), 1.0, "its shell is the vase on its plinth, in one piece")
+	assert_eq(skirt.get("shadows", {}).get("dropped"), 1.0, "the report lists the shadow, for the triage app")
+	assert_eq(skirt.get("shadows", {}).get("fused"), 1.0, "as one fused to the model")
+	assert_gt(skirt.get("shadows", {}).get("dropped_area", 0.0), 0.03, "with its share of the area")
+	assert_string_contains(result[1].get_slice("sample_skirt_1: raw", 1),
+		"dropped 1 cast shadow at its base (1 fused to it)")
+
+	# LOD0 is the vase on its plinth, centred on its origin: as wide and as
+	# deep as its belly (the shadow made it over 0.1 m wider on one side), and
+	# at the ground as wide as its plinth, all round, and no wider.
+	var lod0 := _glb_vertices(out.path_join("sample_skirt_1.glb"), "sample_skirt_1_LOD0")
+	assert_false(lod0.is_empty(), "LOD0 loads")
+	if lod0.is_empty():
+		return
+	var box := AABB(lod0[0], Vector3.ZERO)
+	for v in lod0:
+		box = box.expand(v)
+	assert_almost_eq(box.size.y, 0.5, 0.005, "it is its size high: %s" % box)
+	assert_almost_eq(box.size.x, 0.26, 0.01, "as wide as its belly: %s" % box)
+	assert_almost_eq(box.size.z, 0.26, 0.01, "both ways: %s" % box)
+	assert_lt(Vector2(box.get_center().x, box.get_center().z).length(), 0.005, "centred: %s" % box)
+	var reach := {}
+	for v in lod0:
+		if v.y - box.position.y > 0.02:
+			continue
+		var side := "+x" if v.x > absf(v.z) else "-x" if -v.x > absf(v.z) else "+z" if v.z > 0.0 else "-z"
+		reach[side] = maxf(reach.get(side, 0.0), Vector2(v.x, v.z).length())
+	assert_eq(reach.size(), 4, "its plinth stands on the ground all round: %s" % reach)
+	for side in reach:
+		assert_almost_eq(reach[side], 0.1, 0.01, "at the ground it is its plinth, no wider (%s): %s" % [side, reach])

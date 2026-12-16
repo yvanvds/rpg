@@ -18,8 +18,9 @@ $RPG_ASSET_DATA, else asset_runs/ in the repo), it runs one Blender process
    stands on its base (origin "base") is first turned upright: onto the
    flat face it rests on, else by the framing's view_pitch_deg. When the
    image's cast shadow became flat plates at the model's base, apart from
-   it, they are deleted and the model is turned again without them (see
-   SHADOW_LAYER);
+   it, or a thin skirt of the shadow's grey fused to its foot, they are
+   deleted and the model is turned again without them (see SHADOW_LAYER
+   and SKIRT_THICK);
 2. scales it so the longest side of its bounding box is the asset's size_m
    (its kind's, in tools/asset_pipeline/kinds.json, unless the batch entry
    gives one), at 1 unit = 1 m, and puts its origin at the base or the
@@ -301,6 +302,40 @@ SHADOW_BROAD = 4.0
 SHADOW_CARRY = 0.1
 SHADOW_CELLS = 24
 SHADOW_SEARCHES = 3
+# A cast shadow can also be fused into the model's own raw part, as a thin
+# skirt at its foot (#144: the test set's potion bottle, after its plates
+# had gone: dark grey flaps 2 to 3 cm out from its foot, under 6 mm off
+# the ground, under its belly). Its shape can't tell it from a real flared
+# foot, but the shadow's colour can: the ground's grey in shade, much
+# darker than the model and no warmer. Looked at in columns of the shell (a
+# voxel square, along z) in the bottom SHADOW_LAYER of the model's height,
+# a skirt column is one whose lowest solid
+# - belongs to the shell's main piece (a separate piece is a plate, or is
+#   kept; see SHADOW_LAYER),
+# - is a sheet at most SKIRT_THICK voxels thick, with nothing above it for
+#   SKIRT_CLEAR voxels (a foot or a plinth is solid; the model's floor
+#   above a hollow foot is not on the ground), and
+# - is shadow-coloured: the raw model's albedo on the face nearest to the
+#   sheet's top is under SKIRT_DARK of the model's median luminance (by
+#   area), under SKIRT_GREY saturated, and its blue at least its red (the
+#   test set's shadows are a cool grey; the dark wood, leather and roots
+#   at a base are warm).
+# Each patch of skirt columns (touching at their sides or corners) is a
+# shadow, when it has at least SKIRT_MIN columns. The raw model's faces
+# whose every corner lies in its columns or the next ones, from a voxel
+# under the sheet to a voxel over it, are deleted (a face that reaches
+# further, into a plinth the shadow runs into, stays), and so is each part
+# of the rest that they leave loose: one they touch that lies wholly under
+# the highest sheet (a voxel over it), as the far edge of a sheet can. The
+# model is then turned and looked at again as for the plates. On the test set only the
+# bottle has any (its skirt 0.37-0.51 of its median luminance, 0.11-0.2
+# saturated); the closest others are the street lamp's made-up bracket (as
+# dark and grey, but a separate piece) and the oak's roots (warm brown).
+SKIRT_THICK = 2.5
+SKIRT_CLEAR = 4.0
+SKIRT_DARK = 0.6
+SKIRT_GREY = 0.3
+SKIRT_MIN = 16
 # The report's bounds (each model's "bounds"): the triage app flags a value
 # past one. A squared-up model's lean after (in degrees): LOD0's tolerance
 # keeps a wall's angle to within about 0.8 deg, and 2 deg shows (see
@@ -408,9 +443,9 @@ def parse_args(argv=None):
                                          "model's round slices were and are at most, long : short), pieces (how "
                                          "many pieces its shell is in), fragments (how many pieces were dropped, and "
                                          "their share of the area: dropped, dropped_area), shadows (how many cast "
-                                         "shadows were dropped from its base, and their share of the area: the "
-                                         "same), bounds (each value's "
-                                         "bound, for the triage app), seconds (how long its cleanup took; "
+                                         "shadows were dropped from its base, how many of them were fused to it, "
+                                         "and their share of the area: dropped, fused, dropped_area), bounds (each "
+                                         "value's bound, for the triage app), seconds (how long its cleanup took; "
                                          "asset_queue.py record-session reads it)}}. The same is kept in "
                                          f"<out>/{REPORT_NAME}, merged with earlier runs'")
     parser.add_argument("--dry-run", action="store_true", help="validate and print the plan; write nothing")
@@ -1345,8 +1380,29 @@ def drop_fragments(obj):
     return len(pieces) - len(small), len(small), sum(area for area, _ in small) / total
 
 
+def joined(a, b, count):
+    """For [count] vertices joined pairwise, [a][i] to [b][i] (arrays), the
+    lowest-numbered vertex each reaches, by hooking and pointer jumping."""
+    import numpy
+
+    root = numpy.arange(count)
+    while True:
+        ra, rb = root[a], root[b]
+        apart = ra != rb
+        if not apart.any():
+            break
+        numpy.minimum.at(root, numpy.maximum(ra, rb)[apart], numpy.minimum(ra, rb)[apart])
+        while True:
+            jumped = root[root]
+            if numpy.array_equal(jumped, root):
+                break
+            root = jumped
+    return root
+
+
 def piece_areas(obj):
-    """The area of each connected piece of [obj]'s mesh, as an array: as
+    """The area of each connected piece of [obj]'s mesh, as an array, and
+    the piece each of its faces is in, as an array of their indices: as
     mesh_pieces() finds them (save that faces meeting at a vertex only are
     one piece here, which made no difference on the test set's remeshes),
     but in numpy, as a remesh
@@ -1359,19 +1415,7 @@ def piece_areas(obj):
     mesh = obj.data
     edges = numpy.zeros(len(mesh.edges) * 2, dtype=numpy.int64)
     mesh.edges.foreach_get("vertices", edges)
-    a, b = edges[0::2], edges[1::2]
-    root = numpy.arange(len(mesh.vertices))
-    while True:
-        ra, rb = root[a], root[b]
-        apart = ra != rb
-        if not apart.any():
-            break
-        numpy.minimum.at(root, numpy.maximum(ra, rb)[apart], numpy.minimum(ra, rb)[apart])
-        while True:
-            jumped = root[root]
-            if numpy.array_equal(jumped, root):
-                break
-            root = jumped
+    root = joined(edges[0::2], edges[1::2], len(mesh.vertices))
     starts = numpy.zeros(len(mesh.polygons), dtype=numpy.int64)
     mesh.polygons.foreach_get("loop_start", starts)
     corners = numpy.zeros(len(mesh.loops), dtype=numpy.int64)
@@ -1379,7 +1423,7 @@ def piece_areas(obj):
     areas = numpy.zeros(len(mesh.polygons))
     mesh.polygons.foreach_get("area", areas)
     _, piece = numpy.unique(root[corners[starts]], return_inverse=True)
-    return numpy.bincount(piece, weights=areas)
+    return numpy.bincount(piece, weights=areas), piece
 
 
 def plain_fragments(bpy, obj, voxels, name):
@@ -1387,7 +1431,7 @@ def plain_fragments(bpy, obj, voxels, name):
     FRAGMENT) when it is remeshed as it is (not grown first; see FOLIAGE),
     [voxels] across."""
     plain = remeshed(bpy, obj, voxels, name, thicken=0.0)
-    areas = piece_areas(plain)
+    areas, _ = piece_areas(plain)
     bpy.data.objects.remove(plain, do_unlink=True)
     if not len(areas) or not areas.sum():
         return 0.0
@@ -1487,17 +1531,208 @@ def shadow_vertices(raw, plates, co):
     return doomed
 
 
-def delete_vertices(obj, indices):
-    """Deletes the vertices [indices] of [obj], and their faces."""
+def delete_vertices(obj, indices, faces=()):
+    """Deletes the vertices [indices] of [obj] and their faces, and the
+    faces [faces] (indices too), with what they leave loose."""
     import bmesh
 
     mesh = bmesh.new()
     mesh.from_mesh(obj.data)
     mesh.verts.ensure_lookup_table()
-    bmesh.ops.delete(mesh, geom=[mesh.verts[i] for i in indices], context="VERTS")
+    mesh.faces.ensure_lookup_table()
+    verts = [mesh.verts[i] for i in indices]
+    if faces:
+        bmesh.ops.delete(mesh, geom=[mesh.faces[i] for i in faces], context="FACES")
+    bmesh.ops.delete(mesh, geom=[v for v in verts if v.is_valid], context="VERTS")
     mesh.to_mesh(obj.data)
     mesh.free()
     obj.data.update()
+
+
+def albedo_corners(obj):
+    """The base colour of [obj] at each corner of its faces (the nearest
+    pixel of its material's texture, else the material's colour), an n x 3
+    array, and each corner's share of its face's area; (None, None) when
+    it has no UVs."""
+    import numpy
+
+    mesh = obj.data
+    if not mesh.uv_layers:
+        return None, None
+    count = len(mesh.loops)
+    uv = numpy.zeros(count * 2)
+    mesh.uv_layers.active.data.foreach_get("uv", uv)
+    uv = uv.reshape(-1, 2)
+    totals = numpy.zeros(len(mesh.polygons), dtype=numpy.int64)
+    mesh.polygons.foreach_get("loop_total", totals)
+    materials = numpy.zeros(len(mesh.polygons), dtype=numpy.int64)
+    mesh.polygons.foreach_get("material_index", materials)
+    areas = numpy.zeros(len(mesh.polygons))
+    mesh.polygons.foreach_get("area", areas)
+    material = numpy.repeat(materials, totals)
+    rgb = numpy.full((count, 3), 0.8)
+    for i, slot in enumerate(mesh.materials):
+        shader = principled(slot)
+        socket = shader.inputs["Base Color"] if shader is not None else None
+        texture, channel = linked_image(socket) if socket is not None else (None, None)
+        here = material == i
+        if texture is None or channel is not None or texture.image is None or not all(texture.image.size):
+            if socket is not None:
+                rgb[here] = tuple(socket.default_value)[:3]
+            continue
+        width, height = texture.image.size
+        pixels = numpy.zeros(width * height * 4, dtype=numpy.float32)
+        texture.image.pixels.foreach_get(pixels)
+        pixels = pixels.reshape(height, width, 4)
+        u = numpy.clip(((uv[here, 0] % 1.0) * width).astype(numpy.int64), 0, width - 1)
+        v = numpy.clip(((uv[here, 1] % 1.0) * height).astype(numpy.int64), 0, height - 1)
+        rgb[here] = pixels[v, u, :3]
+    return rgb, numpy.repeat(areas / numpy.maximum(totals, 1), totals)
+
+
+def luminance(rgb):
+    import numpy
+
+    return rgb @ numpy.array([0.2126, 0.7152, 0.0722])
+
+
+def saturation(rgb):
+    import numpy
+
+    high, low = rgb.max(axis=1), rgb.min(axis=1)
+    return numpy.where(high > 1e-6, (high - low) / numpy.maximum(high, 1e-6), 0.0)
+
+
+def weighted_median(values, weights):
+    import numpy
+
+    order = numpy.argsort(values)
+    total = numpy.cumsum(weights[order])
+    return float(values[order][min(numpy.searchsorted(total, total[-1] / 2), len(order) - 1)])
+
+
+def shadow_skirts(bpy, raw, shell):
+    """The cast shadows fused into the model's own raw part as a thin
+    skirt at its foot (see SKIRT_THICK): (the indices of the faces of [raw]
+    that make them, how many there are, their share of [raw]'s area).
+    [shell] is [raw] remeshed REMESH_VOXELS across."""
+    import numpy
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+
+    rgb, corner_area = albedo_corners(raw)
+    sc = points(shell)
+    if rgb is None or not len(sc) or not corner_area.sum():
+        return [], 0, 0.0
+    voxel = max(extent(raw)) / REMESH_VOXELS
+    low = sc[:, 2].min()
+    layer = SHADOW_LAYER * (sc[:, 2].max() - low)
+    piece_area, face_piece = piece_areas(shell)
+    main = int(piece_area.argmax())
+    tree = BVHTree.FromObject(shell, bpy.context.evaluated_depsgraph_get())
+    foot = sc[sc[:, 2] - low <= layer, :2]
+    corner = foot.min(axis=0) - voxel
+    nx, ny = (numpy.ceil((foot.max(axis=0) + voxel - corner) / voxel).astype(int) + 1)
+    # The sheet's bottom and top in each skirt column, NaN elsewhere.
+    bottom, top = numpy.full((nx, ny), numpy.nan), numpy.full((nx, ny), numpy.nan)
+    up, start = Vector((0.0, 0.0, 1.0)), low - voxel
+    for i in range(nx):
+        for j in range(ny):
+            x, y = corner[0] + (i + 0.5) * voxel, corner[1] + (j + 0.5) * voxel
+            hits, z = [], start
+            while len(hits) < 3:
+                location, _normal, face, _distance = tree.ray_cast(Vector((x, y, z)), up)
+                if location is None:
+                    break
+                hits.append((location.z, face))
+                z = location.z + 1e-4 * voxel
+            if (len(hits) < 2 or hits[1][0] - low > layer or face_piece[hits[0][1]] != main
+                    or hits[1][0] - hits[0][0] > SKIRT_THICK * voxel
+                    or (len(hits) > 2 and hits[2][0] - hits[1][0] < SKIRT_CLEAR * voxel)):
+                continue
+            bottom[i, j], top[i, j] = hits[0][0], hits[1][0]
+    # The colour of each sheet: the raw model's, on the face nearest to
+    # the sheet's top (the mean of its corners).
+    mesh = raw.data
+    corners = numpy.zeros(len(mesh.loops), dtype=numpy.int64)
+    mesh.loops.foreach_get("vertex_index", corners)
+    starts = numpy.zeros(len(mesh.polygons), dtype=numpy.int64)
+    mesh.polygons.foreach_get("loop_start", starts)
+    totals = numpy.zeros(len(mesh.polygons), dtype=numpy.int64)
+    mesh.polygons.foreach_get("loop_total", totals)
+    face_rgb = numpy.add.reduceat(rgb, starts, axis=0) / totals[:, None]
+    surface = BVHTree.FromObject(raw, bpy.context.evaluated_depsgraph_get())
+    colour = numpy.ones((nx, ny, 3))
+    for i, j in zip(*numpy.nonzero(numpy.isfinite(top))):
+        _location, _normal, face, _distance = surface.find_nearest(
+            Vector((corner[0] + (i + 0.5) * voxel, corner[1] + (j + 0.5) * voxel, top[i, j])))
+        if face is not None:
+            colour[i, j] = face_rgb[face]
+    colour = colour.reshape(-1, 3)
+    dark = SKIRT_DARK * weighted_median(luminance(rgb), corner_area)
+    shadowed = ((luminance(colour) < dark) & (saturation(colour) < SKIRT_GREY)
+                & (colour[:, 2] >= colour[:, 0])).reshape(nx, ny)
+    keep = numpy.zeros((nx, ny), dtype=bool)
+    seen, skirts = set(), 0
+    for first in zip(*numpy.nonzero(shadowed)):
+        if first in seen:
+            continue
+        seen.add(first)
+        stack, patch = [first], []
+        while stack:
+            i, j = stack.pop()
+            patch.append((i, j))
+            for di in (-1, 0, 1):
+                for dj in (-1, 0, 1):
+                    other = (i + di, j + dj)
+                    if (0 <= other[0] < nx and 0 <= other[1] < ny and other not in seen
+                            and shadowed[other]):
+                        seen.add(other)
+                        stack.append(other)
+        if len(patch) >= SKIRT_MIN:
+            skirts += 1
+            for cell in patch:
+                keep[cell] = True
+    if not skirts:
+        return [], 0, 0.0
+    # The raw model's faces whose every corner is in the skirts' columns or
+    # next to them (their edge falls in the columns beyond), from a voxel
+    # under their sheet to a voxel over it: a face that reaches further
+    # (into a plinth the shadow runs into) stays.
+    under, over = numpy.full((nx + 2, ny + 2), numpy.inf), numpy.full((nx + 2, ny + 2), -numpy.inf)
+    for di in (0, 1, 2):
+        for dj in (0, 1, 2):
+            window = (slice(di, di + nx), slice(dj, dj + ny))
+            under[window] = numpy.where(keep, numpy.minimum(under[window], bottom), under[window])
+            over[window] = numpy.where(keep, numpy.maximum(over[window], top), over[window])
+    p = points(raw)
+    cell = numpy.floor((p[:, :2] - corner) / voxel).astype(numpy.int64) + 1
+    inside = numpy.all((cell >= 0) & (cell < (nx + 2, ny + 2)), axis=1)
+    flat = numpy.where(inside, cell[:, 0] * (ny + 2) + cell[:, 1], 0)
+    doomed = numpy.nonzero(inside & (p[:, 2] >= under.ravel()[flat] - voxel)
+                           & (p[:, 2] <= over.ravel()[flat] + voxel))[0]
+    gone = numpy.zeros(len(p), dtype=bool)
+    gone[doomed] = True
+    face_gone = numpy.logical_and.reduceat(gone[corners], starts)
+    # And what that leaves loose of them: each part of the rest (its faces
+    # joined at their corners) that a deleted face touches and that lies
+    # wholly under the skirts' highest sheet, give or take a voxel, as the
+    # far edge of a sheet whose last column fell short of the skirt can.
+    face_of = numpy.repeat(numpy.arange(len(starts)), totals)
+    rest = ~face_gone[face_of]
+    root = joined(corners[rest], corners[starts[face_of[rest]]], len(p))
+    part = root[corners[starts]]
+    touched = numpy.zeros(len(p), dtype=bool)
+    touched[corners[~rest]] = True
+    high = numpy.zeros(len(p), dtype=bool)
+    high[part[~face_gone & numpy.logical_or.reduceat(p[corners, 2] > numpy.nanmax(top[keep]) + voxel, starts)]] = True
+    near = numpy.zeros(len(p), dtype=bool)
+    near[part[~face_gone & numpy.logical_or.reduceat(touched[corners], starts)]] = True
+    face_gone |= ~face_gone & near[part] & ~high[part]
+    areas = numpy.zeros(len(mesh.polygons))
+    mesh.polygons.foreach_get("area", areas)
+    return ([int(k) for k in numpy.nonzero(face_gone)[0]], skirts,
+            float(areas[face_gone].sum() / max(areas.sum(), 1e-12)))
 
 
 def decimated(bpy, source, target, name):
@@ -1974,7 +2209,7 @@ def clean(bpy, job):
     bpy.ops.wm.read_homefile(use_empty=True)
     source = import_raw(bpy, job["raw"])
     raw_triangles = triangles(source)
-    shadows, shadow_share = 0, 0.0
+    plated, fused, shadow_share = 0, 0, 0.0
     for search in range(SHADOW_SEARCHES + 1):
         raw = copy_object(bpy, source, f"{name}_raw")
         rotation, how, walls = orient(bpy, raw, s)
@@ -1983,16 +2218,23 @@ def clean(bpy, job):
             break
         found = remeshed(bpy, raw, REMESH_VOXELS, f"{name}_shadows")
         plates, shares, plate_points = shadow_plates(found)
+        doomed = shadow_vertices(raw, plates, plate_points) if plates else []
+        skirt, skirts, skirt_share = shadow_skirts(bpy, raw, found)
         bpy.data.objects.remove(found, do_unlink=True)
-        if not plates:
+        if not plates and not skirt:
             break
-        delete_vertices(source, shadow_vertices(raw, plates, plate_points))
-        shadows, shadow_share = shadows + len(plates), shadow_share + sum(shares)
+        delete_vertices(source, doomed, skirt)
+        # A later look at a skirt finds what the first left of it (the
+        # faces that reached out of its columns), not another.
+        plated, fused = plated + len(plates), max(fused, skirts)
+        shadow_share += sum(shares) + skirt_share
         bpy.data.objects.remove(raw, do_unlink=True)
     bpy.data.objects.remove(source, do_unlink=True)
+    shadows = plated + fused
     if shadows:
         how += (f"; dropped {shadows} cast shadow{'s' if shadows != 1 else ''} at its base "
-                f"({shadow_share * 100:.2f}% of the area) and turned it again without them")
+                + (f"({fused} fused to it) " if fused else "")
+                + f"({shadow_share * 100:.2f}% of the area) and turned it again without them")
     squared, lean = square_up(raw, s, walls)
     rounded, oval = round_up(raw, s)
     size = extent(raw)
@@ -2099,7 +2341,7 @@ def clean(bpy, job):
     return {"status": "ok", "lines": lines, "lods": [triangles(lod) for lod in lods], "lean": lean,
             "oval": oval, "error": error / s["size_m"], "pieces": kept,
             "fragments": {"dropped": dropped, "dropped_area": round(dropped_share, 5)},
-            "shadows": {"dropped": shadows, "dropped_area": round(shadow_share, 5)}}
+            "shadows": {"dropped": shadows, "fused": fused, "dropped_area": round(shadow_share, 5)}}
 
 
 if __name__ == "__main__":

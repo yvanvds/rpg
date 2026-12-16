@@ -237,7 +237,8 @@ scene that shows them with the game's own shader, importer and light:
   problem was already in it; the cleanup's numbers from the batch's
   `cleanup_report.json` (triangles per LOD and the ceiling, the error and
   the tolerance, the lean and the oval before and after, the pieces and
-  the fragments dropped, and the cast shadows dropped from its base), each
+  the fragments dropped, and the cast shadows dropped from its base and
+  how many of them were fused to it), each
   one past its bound flagged (the shadows never are: dropping them is the
   fix); a button per
   tag of `review_tags.json` (its description as the tooltip), and for the
@@ -367,7 +368,7 @@ maximum duration the owner approved for the session (see
 | `tools/asset_pipeline/deadman.sh` | The dead-man switch: on the instance, destroys it at the session's deadline. |
 | `tools/asset_pipeline/fake_vast.py` | A stand-in for vast.ai's CLI, `ssh` and `scp`, for the tests. |
 | `tools/blender/cleanup_generated.py` | Raw model to game asset (Blender, one process per model). |
-| `tools/blender/sample_dense_glb.py` | Dense stand-in raw models (a hair bust, a messy chest, a slatted crate, a leaning box, an open bin, an oval barrel, a vase with a cast shadow, a pair of boots, a leafy shrub), to try the cleanup without a GPU run. |
+| `tools/blender/sample_dense_glb.py` | Dense stand-in raw models (a hair bust, a messy chest, a slatted crate, a leaning box, an open bin, an oval barrel, a vase with a cast shadow, a pair of boots, a vase on a plinth with a cast shadow fused to it, a leafy shrub), to try the cleanup without a GPU run. |
 | `tools/render_cleanup_review.gd` | Renders the cleaned models in the painterly prop shader, to check them by eye. |
 | `triage`, `scenes/debug/asset_triage.tscn` | The triage app (`./triage` opens it): the owner tags the cleaned models (`scripts/debug/asset_triage.gd`, its data in `asset_triage_data.gd`). See [Triaging the models](#triaging-the-models). |
 | `$RPG_ASSET_DATA/<batch>/` | The raw outputs: `<id>_<n>.png` (the kept images), `manifest.json`, `cull.json` (Claude's cull log), `culled/<id>_<n>.png` (the dropped images, kept home for the audit), `contact_sheet.html`, `mattes/<id>_<n>.png` (a cut-out's matte), `models_raw/<id>_<n>.glb` (Pixal3D's output, 40–50 MB each; stays on the instance) and `models/<id>_<n>.glb` (the same, Draco-compressed to about 8 MB; fetched home). **Never committed.** See [The data directory](#the-data-directory). |
@@ -604,10 +605,11 @@ Say in the rule which issue or session it came from.
   - parts hidden behind others, which the model has to guess;
   - a strong shadow cast on the ground (#143, from the owner's triage of
     `test3d_02`): Pixal3D can build it as geometry. The potion bottle's
-    became flat plates at its base, and a skirt fused to its foot that the
-    cleanup can't tell from the foot; the street lamp's, a made-up iron
-    bracket standing a metre behind it. The cleanup drops only the plates
-    (see [Cast shadows](#cast-shadows)), so drop or reroll such an image;
+    became flat plates at its base, and a thin skirt fused to its foot;
+    the street lamp's, a made-up iron bracket standing a metre behind it.
+    The cleanup drops the plates, and a skirt of the shadow's own grey
+    (#144), but nothing else (see [Cast shadows](#cast-shadows)), so drop
+    or reroll such an image;
   - see-through material with something inside it (clear glass with a
     liquid in it, #143: the same potion bottle): it reconstructs as an
     opaque shell, and what is inside is lost.
@@ -1216,8 +1218,9 @@ Each worker:
 1. **joins and welds** the model's meshes and **turns it** to face −Y
    (Blender's front; glTF's and Godot's +Z), upright (see
    [Orientation](#orientation)). A **cast shadow** that the model built as
-   flat plates at its base is deleted, and the model turned again without
-   it (see [Cast shadows](#cast-shadows));
+   flat plates at its base, or as a thin skirt of the shadow's grey fused
+   to its foot, is deleted, and the model turned again without it (see
+   [Cast shadows](#cast-shadows));
 2. **scales** it so its longest side is the asset's `size_m` (1 unit = 1 m)
    and puts the origin at the base or centre of its bounding box (by kind).
    A model of a boxy kind (`furniture`, `container`) with clear walls is
@@ -1347,15 +1350,63 @@ front or its size (a long shadow can be its longest side). Moved, the
 model falls differently on the voxels' grid, and a plate that touched it
 can come apart: the bottle's third came apart only then. So the shell is
 looked at again, up to three times. The report's `shadows` gives how many
-plates were dropped and their share of the area; the triage app shows it.
+shadows were dropped (`dropped`, of which `fused` were skirts, below) and
+their share of the area; the triage app shows it.
 
-Only separate plates are dropped. Part of a shadow fused to the model's own
-raw part (the bottle's foot has a dark skirt that reaches out under its
-belly) can't be told from the model yet (#144), and a shadow built as
-something else (the street lamp's made-up bracket) stays: such an image is
-culled (see [Culling criteria](#culling-criteria)). Whether a framing's
-"no shadow" in the prompt would keep the shadow out of the images is
-untested (it needs a GPU session), so it is left to the culling.
+#### Shadows fused to the foot
+
+Part of a shadow can also be fused into the model's own raw part (#144).
+After its plates had gone, the bottle's outer raw part still had a thin
+skirt at its foot: dark grey flaps 2 to 3 cm out from the foot, on two
+sides, under 6 mm off the ground. Its shape can't tell it from a real
+flared foot: the bottle's belly overhangs it, so it doesn't stick out of
+the outline above. Its colour can. The cleanup looks at the 256-voxel shell
+in columns a voxel square, in the bottom 8% of the model's height. A column
+is a **skirt column** when the lowest solid in it
+
+- is part of the shell's main piece (a separate piece is a plate, or is
+  kept, as above),
+- is a sheet at most 2.5 voxels thick, with nothing over it for 4 voxels:
+  a foot, a plinth or a leg is solid, and the floor of a hollow foot isn't
+  on the ground, and
+- has the shadow's colour: the raw model's albedo on the face nearest to
+  the sheet's top is under 0.6 of the model's median luminance (by area),
+  under 0.3 saturated, and its blue is at least its red. The test set's
+  shadows are a cool grey; the dark wood, leather and roots at a model's
+  base are warm.
+
+Each patch of skirt columns (touching at their sides or corners) of at
+least 16 columns is a shadow. The raw model's faces whose every corner
+lies in its columns or the next ones, from a voxel under the sheet to a
+voxel over it, are deleted: a face that reaches further, into a plinth the
+shadow runs into, stays. So is each part of the rest that this leaves
+loose: one a deleted face touched that lies wholly under the highest
+sheet (a voxel over it), as the far edge of a sheet can, where the shell's
+last column fell short of it; left, it would skew the model's size and
+origin. The model is then turned and looked at again, as for the plates;
+a later look finds only what the first left of a skirt, so the report
+counts the most skirts one look found.
+
+On the test set it holds: of the 35 models, only the bottle has skirt
+columns (its skirt 0.37 to 0.51 of its median luminance, 0.11 to 0.2
+saturated, its blue 0.03 to 0.05 over its red). The closest others are
+the street lamp's made-up bracket (as dark and grey, against the lamp's
+dark iron, but a separate piece) and the oak's roots (as dark, but warm).
+No real base comes near: the anvil's stump, the lamp's plinth, the
+barrel's and the bed's feet are solid, or not that dark, or warm. The
+bottle now cleans up without its flaps (`shadows`: 4 dropped, 2 of them
+fused, 6.7% of the area; the third plate, under its belly, now goes with
+a skirt on the first look), its size as before. A look takes about 2 s
+at most.
+
+What a skirt rule can't tell apart is a thin sheet of a cool, dark grey on
+the ground that is part of the model: a slate rim round a white statue's
+foot, say, would be dropped. A plinth of that grey stays, as it is solid
+(the sample `--shape skirt`, below). A shadow built as something else (the
+street lamp's made-up bracket) stays too: such an image is culled (see
+[Culling criteria](#culling-criteria)). Whether a framing's "no shadow" in
+the prompt would keep the shadow out of the images is untested (it needs
+a GPU session), so it is left to the culling.
 
 ### Orientation
 
@@ -1754,7 +1805,7 @@ LOD1 and LOD2, and LOD0's error:
 | `lantern_brass_1` | prop | 1,818 / 904 / 450 | 0.50% |  |
 | `mushroom_cluster_1` | prop | 2,502 / 1,244 / 622 | 0.48% |  |
 | `pistol_flintlock_1` | weapon | 402 / 198 / 98 | 0.48% |  |
-| `potion_bottle_1` | vessel | 666 / 330 / 164 | 0.50% | round already; 3 cast shadows dropped (#143) |
+| `potion_bottle_1` | vessel | 640 / 318 / 158 | 0.49% | round already; 4 cast shadows dropped, 2 of them fused to its foot (#143, #144) |
 | `rock_mossy_1` | prop | 926 / 460 / 230 | 0.47% |  |
 | `staff_wizard_1` | weapon | 338 / 168 / 82 | 0.46% |  |
 | `street_lamp_1` | prop | 336 / 166 / 82 | 0.48% | 2 pieces: its cast shadow became a made-up bracket (#143) |
@@ -1801,7 +1852,10 @@ its side and 3° to its front, its top tilted 1.5°), an open bin
 along its depth, its staves 1.2 : 1 and its rim 1.07 : 1), a vase whose
 cast shadow is two flat plates at its base (`--shape vase`; see
 [Cast shadows](#cast-shadows)), a pair of boots, the left one on a
-doormat as flat as a shadow (`--shape boots`), a ghost vest
+doormat as flat as a shadow (`--shape boots`), a light vase on a dark,
+cool grey plinth whose cast shadow is a sheet 1 mm thick of the same grey
+fused to the plinth's foot (`--shape skirt`; see [Shadows fused to the
+foot](#shadows-fused-to-the-foot)), a ghost vest
 (`--shape vest`: a hollow tube of cloth 0.56 voxels thick, open at its
 neck, hem and armholes, which breaks up when remeshed as it is, 14% of
 its area, and holds at 512 voxels; see [Thin gear](#thin-gear)) and a
@@ -1812,7 +1866,8 @@ the bin (whose floor must have no holes), the barrel (as a vessel, whose
 LOD0 must be round within 2% at every height, and as a prop, which it
 leaves oval), the vase (whose plates must go, and whose LOD0 must be the
 vase alone, at its size), the boots (which must keep both boots and the
-doormat), the vest (as gear, not foliage: its shell one piece, and LOD0
+doormat), the vase on its plinth (whose shadow must go and whose plinth
+must stay, all round), the vest (as gear, not foliage: its shell one piece, and LOD0
 whole round it) and the shrub (still foliage at 512 voxels) up when
 Blender is installed.
 

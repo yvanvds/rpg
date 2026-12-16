@@ -1,7 +1,7 @@
 """Writes a dense, textured stand-in for a raw image-to-3D model, to try
 tools/blender/cleanup_generated.py without a GPU run (docs/ASSET_PIPELINE.md).
 
-    tools/blender/run.sh tools/blender/sample_dense_glb.py --out FILE.glb [--shape bust|chest|crate|box|bin|barrel|vase|boots|vest|shrub] [--yaw DEG] [--pitch DEG] [--levels N]
+    tools/blender/run.sh tools/blender/sample_dense_glb.py --out FILE.glb [--shape bust|chest|crate|box|bin|barrel|vase|boots|skirt|vest|shrub] [--yaw DEG] [--pitch DEG] [--levels N]
 
 Its shapes, each about 1 unit across and centred in the unit cube, as
 Pixal3D writes them:
@@ -51,6 +51,14 @@ Pixal3D writes them:
   the left one standing on a doormat (a board BOOTS_MAT thick, as flat as a
   shadow plate, and apart from the boot, BOOTS_MAT_GAP under it). About
   30,000 x 4^(levels - 4) triangles (default levels 4).
+- skirt: a round vase 0.5 m high, its paint light, on a plinth (a disc
+  SKIRT_PLINTH high, narrower than the vase's belly) of a dark, cool grey,
+  with the image's cast shadow fused to the plinth's foot, as Pixal3D
+  fused part of the test set's potion bottle's (#144): a sheet SKIRT_SHEET
+  thick on the ground, of the same grey, reaching SKIRT_REACH out from the
+  plinth on one side and running into it. The plinth and the shadow are
+  plain colours. About 53,000 x 4^(levels - 4) triangles (default
+  levels 4).
 - vest (gear): a sleeveless vest, 1 m high, as the gear framing's
   invisible man wears it (#90): a hollow tube of cloth, open at
   its neck and its hem, with two armholes, whose cloth is VEST_CLOTH thick
@@ -66,8 +74,8 @@ Like a Pixal3D model, it faces the camera, at +Y: it is made facing -Y,
 turned by --yaw degrees about the up axis (default -215: the 35-degree
 three-quarter view of the prop and hair framings, which
 cleanup_generated.py undoes with 180 + 35) and tilted towards +Y by --pitch
-degrees (default 15 for the chest, the box, the barrel, the vase and the
-boots, as if seen from above; 0 otherwise). It
+degrees (default 15 for the chest, the box, the barrel, the vase, the
+boots and the skirt, as if seen from above; 0 otherwise). It
 has a painted 1024 px texture. It is never committed: write it under
 asset_runs/ or a temporary directory.
 """
@@ -112,6 +120,16 @@ VASE_PLATE_TILT_DEG = 2.0
 # boot (m).
 BOOTS_MAT = 0.004
 BOOTS_MAT_GAP = 0.012
+# The skirt's plinth and shadow: the plinth's height, the shadow's
+# thickness and how far it reaches out from the plinth (m), and their
+# colour (linear RGB), the grey of the test set's shadows in shade.
+SKIRT_PLINTH = 0.04
+SKIRT_SHEET = 0.001
+SKIRT_REACH = 0.12
+SKIRT_GREY = (0.12, 0.13, 0.15)
+# How far the vase's paint is lifted towards white: a light glaze, as the
+# bottle's green glass was, so the grey is a shadow on it.
+SKIRT_GLAZE_LIFT = 0.6
 # The vest's cloth: how thick it is (m), 0.56 voxels of the 256-voxel shell,
 # as Pixal3D's thin sheets are about 0.55 (#141).
 VEST_CLOTH = 0.0022
@@ -122,10 +140,11 @@ def parse_args():
     parser = argparse.ArgumentParser(prog="sample_dense_glb.py")
     parser.add_argument("--out", required=True)
     parser.add_argument("--shape", choices=["bust", "chest", "crate", "box", "bin", "barrel", "vase", "boots",
-                                                  "vest", "shrub"], default="bust")
+                                                  "skirt", "vest", "shrub"], default="bust")
     parser.add_argument("--yaw", type=float, default=-215.0)
     parser.add_argument("--pitch", type=float,
-                        help="default 15 for the chest, the box, the barrel, the vase and the boots, 0 otherwise")
+                        help="default 15 for the chest, the box, the barrel, the vase, the boots and the skirt, 0 "
+                             "otherwise")
     parser.add_argument("--levels", type=int, help="default 6 for the bust, 4 for the others")
     return parser.parse_args(argv)
 
@@ -154,27 +173,28 @@ def cylinder(name, location, radius, depth, rotation, vertices=48):
     return obj
 
 
-def texture(size=1024):
+def texture(size=1024, lift=0.0):
     """A painted-looking pattern: soft bands of colour crossed by darker
-    strokes, so a bake that misses shows."""
+    strokes, so a bake that misses shows; [lift] of the way to white."""
     import numpy
 
     v, u = numpy.mgrid[0:size, 0:size] / size
     stroke = 0.75 + 0.25 * numpy.sin(u * 60.0 + numpy.sin(v * 9.0) * 3.0)
     rgba = numpy.stack([(0.55 + 0.35 * numpy.sin(v * 6.0)) * stroke, (0.45 + 0.3 * numpy.cos(u * 5.0)) * stroke,
                         0.35 * stroke + 0.2 * v, numpy.ones_like(u)], axis=-1)
+    rgba[..., :3] += lift * (1.0 - rgba[..., :3])
     image = bpy.data.images.new("sample_albedo", size, size, alpha=False)
     image.pixels.foreach_set(rgba.astype(numpy.float32).ravel())
     image.pack()
     return image
 
 
-def painted(name):
+def painted(name, lift=0.0):
     material = bpy.data.materials.new(name)
     if material.node_tree is None or not material.node_tree.nodes:
         material.use_nodes = True
     node = material.node_tree.nodes.new("ShaderNodeTexImage")
-    node.image = texture()
+    node.image = texture(lift=lift)
     material.node_tree.links.new(node.outputs["Color"],
                                  material.node_tree.nodes["Principled BSDF"].inputs["Base Color"])
     return material
@@ -436,6 +456,34 @@ def boots(levels):
     return obj
 
 
+def plain(name, colour):
+    material = bpy.data.materials.new(name)
+    if material.node_tree is None or not material.node_tree.nodes:
+        material.use_nodes = True
+    material.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = tuple(colour) + (1.0,)
+    return material
+
+
+def skirt(levels):
+    """The vase on its plinth, 0.5 m high, centred, its base at z -0.25,
+    with the shadow fused to the plinth's foot, as the docstring says."""
+    base = -0.25
+    vase = [ellipsoid("belly", (0, 0, base + SKIRT_PLINTH + 0.17), (0.13, 0.13, 0.17)),
+            cylinder("neck", (0, 0, base + 0.4), 0.045, 0.2, (0, 0, 0))]
+    stone = [cylinder("plinth", (0, 0, base + SKIRT_PLINTH / 2), 0.1, SKIRT_PLINTH, (0, 0, 0))]
+    shadow = box("shadow", (0.05 + SKIRT_REACH / 2, -0.04, base + SKIRT_SHEET / 2),
+                 (0.1 + SKIRT_REACH, 0.14, SKIRT_SHEET))
+    for part in vase + stone:
+        subdivide(part, levels - 2, simple=True)
+    subdivide(shadow, levels + 1, simple=True)
+    glaze, grey = painted("glaze", SKIRT_GLAZE_LIFT), plain("slate", SKIRT_GREY)
+    for part in vase:
+        part.data.materials.append(glaze)
+    for part in stone + [shadow]:
+        part.data.materials.append(grey)
+    return join(vase + stone + [shadow])
+
+
 def vest(levels):
     """The vest, 1 m high, centred, as the docstring says: a tube round an
     invisible torso (oval across, broadest at the chest), open at its neck
@@ -510,12 +558,14 @@ def main():
         obj = vase(4 if args.levels is None else args.levels)
     elif args.shape == "boots":
         obj = boots(4 if args.levels is None else args.levels)
+    elif args.shape == "skirt":
+        obj = skirt(4 if args.levels is None else args.levels)
     elif args.shape == "vest":
         obj = vest(4 if args.levels is None else args.levels)
     else:
         obj = shrub()
     pitch = args.pitch if args.pitch is not None else (
-        15.0 if args.shape in ("chest", "box", "barrel", "vase", "boots") else 0.0)
+        15.0 if args.shape in ("chest", "box", "barrel", "vase", "boots", "skirt") else 0.0)
     obj.data.transform(Matrix.Rotation(math.radians(-pitch), 4, "X") @ Matrix.Rotation(math.radians(args.yaw), 4, "Z"))
     triangles = sum(len(p.vertices) - 2 for p in obj.data.polygons)
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)

@@ -261,6 +261,10 @@ func test_report_values_past_their_bounds_are_flagged() -> void:
 	bad.fragments.dropped_area = 0.03
 	assert_true(AssetTriageData.report_rows(bad)[4].flagged, "a big dropped share may be a part that broke off")
 	bad = good.duplicate(true)
+	bad.shadows.fused = 1.0
+	assert_eq(AssetTriageData.report_rows(bad)[5].text, "2 dropped from its base (1 fused to it) (5.90% of the area)",
+		"and how many of them were fused to the model (#144)")
+	bad = good.duplicate(true)
 	bad.shadows.dropped = 0.0
 	assert_eq(AssetTriageData.report_rows(bad)[5].text, "none dropped")
 	bad.erase("shadows")
