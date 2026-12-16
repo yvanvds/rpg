@@ -62,6 +62,8 @@ MATTES = "mattes"
 # Claude's cull log, and where cull.py moves the dropped images.
 CULL_LOG = "cull.json"
 CULLED = "culled"
+# The true-or-false settings of a kind that makes a model (kinds.json).
+MODEL_FLAGS = ("square_up", "round_up", "ghost")
 # What a kind makes (kinds.json), and what finish_textures.py does to a
 # texture kind's image.
 MAKES = ("model", "texture")
@@ -143,7 +145,7 @@ class Config:
                                    f"{', '.join(MAKES)}")
             elif makes == "model":
                 kind_errors.extend(f"kind \"{name}\": \"{flag}\" must be true or false"
-                                   for flag in ("square_up", "round_up") if not isinstance(kind.get(flag, False), bool))
+                                   for flag in MODEL_FLAGS if not isinstance(kind.get(flag, False), bool))
             elif makes == "texture":
                 if kind.get("finish") not in FINISHES:
                     kind_errors.append(f"kind \"{name}\": \"finish\" is {json.dumps(kind.get('finish'))}; it must "

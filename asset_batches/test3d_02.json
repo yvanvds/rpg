@@ -1,0 +1,284 @@
+{
+ "batch": "test3d_02",
+ "description": "The rest of the good v3 images through Pixal3D. Local.",
+ "assets": [
+  {
+   "id": "tree_pine",
+   "kind": "prop",
+   "prompt": "a tall pine tree with layered, drooping branches of dark needles",
+   "style": "painterly_v3",
+   "framing": "prop_3q",
+   "variants": 1,
+   "seed": 5010,
+   "size_m": 8
+  },
+  {
+   "id": "tree_dead",
+   "kind": "prop",
+   "prompt": "a dead leafless tree with crooked, bare branches",
+   "style": "painterly_v3",
+   "framing": "prop_3q",
+   "variants": 1,
+   "seed": 5020,
+   "size_m": 5
+  },
+  {
+   "id": "bush_berry",
+   "kind": "prop",
+   "prompt": "a round leafy bush with small red berries",
+   "style": "painterly_v3",
+   "framing": "prop_3q",
+   "variants": 1,
+   "seed": 5030,
+   "size_m": 1.2
+  },
+  {
+   "id": "rock_mossy",
+   "kind": "prop",
+   "prompt": "a large weathered boulder with patches of moss on top",
+   "style": "painterly_v3",
+   "framing": "prop_3q",
+   "variants": 1,
+   "seed": 5040,
+   "size_m": 2
+  },
+  {
+   "id": "mushroom_cluster",
+   "kind": "prop",
+   "prompt": "a cluster of three oversized forest mushrooms with spotted caps",
+   "style": "painterly_v3",
+   "framing": "prop_3q",
+   "variants": 1,
+   "seed": 5050,
+   "size_m": 0.6
+  },
+  {
+   "id": "table_tavern",
+   "kind": "prop",
+   "prompt": "a sturdy wooden tavern table with thick legs and iron corner brackets",
+   "style": "painterly_v3",
+   "framing": "prop_3q",
+   "variants": 1,
+   "seed": 5060,
+   "size_m": 1.8
+  },
+  {
+   "id": "chair_wooden",
+   "kind": "prop",
+   "prompt": "a simple wooden chair with a slatted back",
+   "style": "painterly_v3",
+   "framing": "prop_3q",
+   "variants": 1,
+   "seed": 5070,
+   "size_m": 1.0
+  },
+  {
+   "id": "bed_straw",
+   "kind": "prop",
+   "prompt": "a rustic wooden bed with a straw mattress and a rumpled wool blanket",
+   "style": "painterly_v3",
+   "framing": "prop_3q",
+   "variants": 1,
+   "seed": 5090,
+   "size_m": 2.1
+  },
+  {
+   "id": "barrel_oak",
+   "kind": "prop",
+   "prompt": "an upright oak barrel with iron hoops",
+   "style": "painterly_v3",
+   "framing": "prop_3q",
+   "variants": 1,
+   "seed": 5100,
+   "size_m": 1.0
+  },
+  {
+   "id": "bookshelf",
+   "kind": "prop",
+   "prompt": "a tall wooden bookshelf filled with old leather-bound books",
+   "style": "painterly_v3",
+   "framing": "prop_3q",
+   "variants": 1,
+   "seed": 5110,
+   "size_m": 2.0
+  },
+  {
+   "id": "workbench_tinker",
+   "kind": "prop",
+   "prompt": "a tinker's workbench with a vice, scattered brass gears and small tools",
+   "style": "painterly_v3",
+   "framing": "prop_3q",
+   "variants": 1,
+   "seed": 5120,
+   "size_m": 1.8
+  },
+  {
+   "id": "potion_bottle",
+   "kind": "prop",
+   "prompt": "a round glass potion bottle with a cork, filled with glowing green liquid",
+   "style": "painterly_v3",
+   "framing": "prop_3q",
+   "variants": 1,
+   "seed": 5140,
+   "size_m": 0.25
+  },
+  {
+   "id": "tome_arcane",
+   "kind": "prop",
+   "prompt": "a thick closed spellbook with a worn leather cover and brass corner guards",
+   "style": "painterly_v3",
+   "framing": "prop_3q",
+   "variants": 1,
+   "seed": 5150,
+   "size_m": 0.35
+  },
+  {
+   "id": "clockwork_device",
+   "kind": "prop",
+   "prompt": "a small clockwork contraption of brass gears, springs and a tiny steam pipe",
+   "style": "painterly_v3",
+   "framing": "prop_3q",
+   "variants": 1,
+   "seed": 5160,
+   "size_m": 0.4
+  },
+  {
+   "id": "key_ornate",
+   "kind": "prop",
+   "prompt": "a large ornate iron key",
+   "style": "painterly_v3",
+   "framing": "prop_3q",
+   "variants": 1,
+   "seed": 5170,
+   "size_m": 0.2
+  },
+  {
+   "id": "anvil",
+   "kind": "prop",
+   "prompt": "a blacksmith's iron anvil on a wooden stump",
+   "style": "painterly_v3",
+   "framing": "prop_3q",
+   "variants": 1,
+   "seed": 5180,
+   "size_m": 0.9
+  },
+  {
+   "id": "crate_wooden",
+   "kind": "prop",
+   "prompt": "a wooden shipping crate with rope handles",
+   "style": "painterly_v3",
+   "framing": "prop_3q",
+   "variants": 1,
+   "seed": 5190,
+   "size_m": 0.8
+  },
+  {
+   "id": "street_lamp",
+   "kind": "prop",
+   "prompt": "a wrought-iron street lamp post with a glass lamp on top",
+   "style": "painterly_v3",
+   "framing": "prop_3q",
+   "variants": 1,
+   "seed": 5200,
+   "size_m": 3.5
+  },
+  {
+   "id": "axe_battle",
+   "kind": "weapon",
+   "prompt": "a single-bladed battle axe with a wooden haft",
+   "style": "painterly_v3",
+   "framing": "weapon_side",
+   "variants": 1,
+   "seed": 5220,
+   "size_m": 0.9
+  },
+  {
+   "id": "staff_wizard",
+   "kind": "weapon",
+   "prompt": "a gnarled wooden wizard's staff topped with a blue crystal",
+   "style": "painterly_v3",
+   "framing": "weapon_side",
+   "variants": 1,
+   "seed": 5230,
+   "size_m": 1.8
+  },
+  {
+   "id": "pistol_flintlock",
+   "kind": "weapon",
+   "prompt": "a brass and walnut flintlock pistol",
+   "style": "painterly_v3",
+   "framing": "weapon_side",
+   "variants": 1,
+   "seed": 5240,
+   "size_m": 0.4
+  },
+  {
+   "id": "bow_recurve",
+   "kind": "weapon",
+   "prompt": "a wooden recurve bow, unstrung grip wrapped in leather",
+   "style": "painterly_v3",
+   "framing": "weapon_side",
+   "variants": 1,
+   "seed": 5250,
+   "size_m": 1.3
+  },
+  {
+   "id": "boots_leather",
+   "kind": "prop",
+   "prompt": "a pair of tall leather boots with buckles, standing side by side",
+   "style": "painterly_v3",
+   "framing": "prop_3q",
+   "variants": 1,
+   "seed": 5300,
+   "size_m": 0.5
+  },
+  {
+   "id": "hat_wide_brim",
+   "kind": "prop",
+   "prompt": "a wide-brimmed traveller's hat with a feather",
+   "style": "painterly_v3",
+   "framing": "prop_3q",
+   "variants": 1,
+   "seed": 5310,
+   "size_m": 0.45
+  },
+  {
+   "id": "gloves_leather",
+   "kind": "prop",
+   "prompt": "a pair of leather gauntlet gloves lying side by side",
+   "style": "painterly_v3",
+   "framing": "prop_3q",
+   "variants": 1,
+   "seed": 5320,
+   "size_m": 0.35
+  },
+  {
+   "id": "goggles_brass",
+   "kind": "prop",
+   "prompt": "a pair of brass aviator goggles with a leather strap",
+   "style": "painterly_v3",
+   "framing": "prop_3q",
+   "variants": 1,
+   "seed": 5330,
+   "size_m": 0.2
+  },
+  {
+   "id": "vest_ghost",
+   "kind": "gear",
+   "prompt": "a man's waistcoat of dark red wool with brass buttons and a pocket watch chain",
+   "style": "painterly_v3",
+   "framing": "gear_ghost_3q",
+   "variants": 1,
+   "seed": 7030
+  },
+  {
+   "id": "breastplate_ghost",
+   "kind": "gear",
+   "prompt": "a man's steel breastplate with leather shoulder straps and riveted edges",
+   "style": "painterly_v3",
+   "framing": "gear_ghost_3q",
+   "variants": 1,
+   "seed": 7020
+  }
+ ]
+}

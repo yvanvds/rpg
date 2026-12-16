@@ -217,7 +217,12 @@ scene that shows them with the game's own shader, importer and light:
 `godot`. Without it, run from the repo root:
 `godot --path . res://scenes/debug/asset_triage.tscn`.
 
-![The triage app on the test set's crate, cleaned up as a container: the list, the model turning, the source image, the cleanup's numbers, the tags and the queue's estimate](images/asset_triage.jpg)
+![The triage app on the test set's beard bust: the list, the model turning, the source image, the cleanup's numbers, the tags and the queue's estimate](images/asset_triage.jpg)
+
+The layout fits whatever window the app gets (#142): the list, the view
+and the side column share its width, the verdict and the estimate share
+the side column's height, and each panel scrolls, and its long lines wrap,
+when its content doesn't fit.
 
 - **The list** (left): every cleaned model of the manifest
   (`cleanup_generated.py`'s, with its provenance) whose files are all
@@ -237,9 +242,15 @@ scene that shows them with the game's own shader, importer and light:
   problem was already in it; the cleanup's numbers from the batch's
   `cleanup_report.json` (triangles per LOD and the ceiling, the error and
   the tolerance, the lean and the oval before and after, the pieces and
-  the fragments dropped), each one past its bound flagged; a button per
+  the fragments dropped, and the cast shadows dropped from its base and
+  how many of them were fused to it), each
+  one past its bound flagged (the shadows never are: dropping them is the
+  fix); a button per
   tag of `review_tags.json` (its description as the tooltip), and for the
-  `cleanup:` tags a list of the defects and a Cleanup button; the note
+  `cleanup:` tags a list of the defects and a Cleanup button (no defect is
+  picked until the owner picks one, and Cleanup stays off until then: a
+  default would feed the tally a defect nobody saw; the pick clears on
+  every other model); the note
   (required for `reprompt`); "Already visible in the source image";
   Previous and Next (P and N). Each verdict is written to
   `tools/asset_reviews.json` at once, so nothing is lost when the app is
@@ -365,13 +376,13 @@ maximum duration the owner approved for the session (see
 | `tools/asset_pipeline/deadman.sh` | The dead-man switch: on the instance, destroys it at the session's deadline. |
 | `tools/asset_pipeline/fake_vast.py` | A stand-in for vast.ai's CLI, `ssh` and `scp`, for the tests. |
 | `tools/blender/cleanup_generated.py` | Raw model to game asset (Blender, one process per model). |
-| `tools/blender/sample_dense_glb.py` | Dense stand-in raw models (a hair bust, a messy chest, a slatted crate, a leaning box, a leafy shrub), to try the cleanup without a GPU run. |
+| `tools/blender/sample_dense_glb.py` | Dense stand-in raw models (a hair bust, a messy chest, a slatted crate, a leaning box, an open bin, an oval barrel, a vase with a cast shadow, a pair of boots, a vase on a plinth with a cast shadow fused to it, a leafy shrub), to try the cleanup without a GPU run. |
 | `tools/render_cleanup_review.gd` | Renders the cleaned models in the painterly prop shader, to check them by eye. |
 | `triage`, `scenes/debug/asset_triage.tscn` | The triage app (`./triage` opens it): the owner tags the cleaned models (`scripts/debug/asset_triage.gd`, its data in `asset_triage_data.gd`). See [Triaging the models](#triaging-the-models). |
 | `$RPG_ASSET_DATA/<batch>/` | The raw outputs: `<id>_<n>.png` (the kept images), `manifest.json`, `cull.json` (Claude's cull log), `culled/<id>_<n>.png` (the dropped images, kept home for the audit), `contact_sheet.html`, `mattes/<id>_<n>.png` (a cut-out's matte), `models_raw/<id>_<n>.glb` (Pixal3D's output, 40–50 MB each; stays on the instance) and `models/<id>_<n>.glb` (the same, Draco-compressed to about 8 MB; fetched home). **Never committed.** See [The data directory](#the-data-directory). |
 | `tests/fixtures/asset_batches/two_images.json` | The smallest real batch (one prop, two variants): the tests' fixture, and the quick check of a new instance. |
 | `tests/fixtures/asset_batches/framing_check.json` | One asset per single-object framing (gear, weapon, prop) in `painterly_v5`: the tests pin its full prompts. |
-| `assets/generated/<batch>/` | The cleaned assets: per kept model a `.glb` (its LODs, albedo and normal map) and its condition mask, `<id>_<n>_condition.png`; per kept texture image a `<id>_<n>.png`; and the cleanup's report on its models, `cleanup_report.json` (build data, not in the manifest). Committed, as drafts in `tools/asset_manifest.json` with their provenance, with one `CREDITS.md` row per batch. |
+| `assets/generated/<batch>/` | The cleaned assets: per kept model a `.glb` (its LODs, albedo and normal map) and its condition mask, `<id>_<n>_condition.png`; per kept texture image a `<id>_<n>.png`; and the cleanup's report on its models, `cleanup_report.json` (build data, not in the manifest). Godot's import extracts each `.glb`'s albedo and normal map beside it, as `<id>_<n>_<id>_<n>_albedo.png` and `_normal.png`; they are committed with it, and listed in the manifest with its provenance. Committed, as drafts in `tools/asset_manifest.json` with their provenance, with one `CREDITS.md` row per batch and the folder's `LICENSE.txt`. |
 
 Every script takes `--dry-run`: it validates the batch and prints its plan,
 without a GPU and without writing anything. Run them on a new batch before
@@ -392,7 +403,9 @@ python3 tools/asset_pipeline/asset_queue.py apply-reviews --dry-run
 `tests/test_asset_pipeline.gd` runs these in the GUT suite, on `hair_01` and
 on a broken fixture batch, which every script must reject. It pins the full
 prompts `generate_images.py --dry-run` prints for `framing_check` and the
-concrete-terms warning. It also checks
+concrete-terms warning, and runs every dry run on the committed test
+sets, `test3d_01` and `test3d_02`, in the `painterly_v3` they were made
+with. It also checks
 `setup_instance.sh`'s plan (the steps a rerun skips, the conda it picks, the
 extensions archive), runs `images_to_3d.py --fake` on `two_images` to see a
 failed image listed while the rest are made, and checks `RPG_ASSET_DATA`.
@@ -411,7 +424,9 @@ sheet shows each verdict and its reason, with the dropped images dimmed.
 (`--root`): `keep` approves, `reroll` queues an unused seed, `drop`
 removes, three `cleanup:streaks` reach the threshold and two don't, a
 session's batch passes `generate_images.py --dry-run` and is refused while
-a reprompt waits, a bad file is rejected, and no `--dry-run` writes.
+a reprompt waits, a bad file is rejected, and no `--dry-run` writes; and
+on the repo, every approved model with a pipeline provenance has an
+applied `keep`.
 `tests/test_asset_queue_estimate.gd` runs `estimate` and `record-session`
 on a scratch queue and `timings.json`: the laptop stays on longer than
 the GPU runs (the cleanup is added), a queue of textures has no 3D step,
@@ -423,7 +438,9 @@ lists exactly the draft models with no verdict, the verdicts it writes pass
 `asset_queue.py`'s validation (byte for byte as it writes them), a
 `reprompt` without a note is refused, a tag added to `review_tags.json`
 adds a button, a model tagged `keep` leaves the list (on a model Godot
-writes, and with Blender on the sample box the cleanup makes), and the
+writes, and with Blender on the sample box the cleanup makes), Cleanup
+writes nothing until a defect is picked and the pick clears on the next
+model, every panel stays inside a 1280×720 and a 2560×1440 window, and the
 estimate panel shows the laptop time, or the error when the script fails.
 `tests/test_vast_session.gd` runs `vast_session.py` against `fake_vast.py`
 (a machine that fails its checks, a switch that doesn't arm, an error and a
@@ -484,7 +501,8 @@ name.
   `prop` for the rest (a lantern, an anvil, a rock, a mushroom), and for
   anything oval on purpose (an oval tub).
 - Use the style block **`painterly_v5`** for models. `painterly_v1` is kept only for
-  old batches.
+  old batches, and `painterly_v3` only for the two test batches made with
+  it, `test3d_01` and `test3d_02` (see [The test set](#the-test-set)).
 - Four variants per asset is a good start: culling keeps the best one or
   two.
 
@@ -541,9 +559,10 @@ sight, in a three-quarter view from slightly in front. What was tried:
 - **The invisible body** gave the coat, tunic and vest as clean garment
   shapes with nothing to cut away, and Pixal3D turned the coat and tunic
   into good 3D shells. The breastplate grew into a full suit of armour with
-  arms, so partial armour must say so in its prompt. Thin ghost garments
-  (the vest, the breastplate) break up in the cleanup like foliage (see
-  [Foliage](#foliage)).
+  arms, so partial armour must say so in its prompt. A ghost garment is
+  hollow and open, so its cloth is all there is of it, a sheet thinner
+  than a voxel of the shell: remeshed as it is, it breaks up as leaves do,
+  and the cleanup tells the two apart (see [Thin gear](#thin-gear); #141).
 
 ### The hair_01 framing
 
@@ -598,7 +617,17 @@ Say in the rule which issue or session it came from.
     that made the lean and the squashed depth of #102 and #112;
   - thin parts seen edge-on (a blade, a board, a strap), which come out
     missing or as a sliver;
-  - parts hidden behind others, which the model has to guess.
+  - parts hidden behind others, which the model has to guess;
+  - a strong shadow cast on the ground (#143, from the owner's triage of
+    `test3d_02`): Pixal3D can build it as geometry. The potion bottle's
+    became flat plates at its base, and a thin skirt fused to its foot;
+    the street lamp's, a made-up iron bracket standing a metre behind it.
+    The cleanup drops the plates, and a skirt of the shadow's own grey
+    (#144), but nothing else (see [Cast shadows](#cast-shadows)), so drop
+    or reroll such an image;
+  - see-through material with something inside it (clear glass with a
+    liquid in it, #143: the same potion bottle): it reconstructs as an
+    opaque shell, and what is inside is lost.
 - `best`: of the images that pass, keep the best one or two of each asset
   (two when both are good and differ in a way worth judging in 3D); drop
   the rest, naming the one that was kept.
@@ -1194,7 +1223,7 @@ model**. A worker that crashes, uses more than `--max-memory` GB (default:
 half the machine's memory, at most 16) or runs longer than `--timeout`
 minutes (default 30) is stopped. The run goes on with the next model and
 lists the failures at the end; it then exits 1. It reads raw models
-whether they are Draco-compressed or not. A model takes 15–60 s and 2–4 GB.
+whether they are Draco-compressed or not. A model takes 15–60 s and 2–4.5 GB.
 `--report FILE` also writes each model's result as JSON; the same is kept
 beside the assets in `cleanup_report.json`, for the triage app (see
 [Triaging the models](#triaging-the-models)).
@@ -1203,7 +1232,10 @@ Each worker:
 
 1. **joins and welds** the model's meshes and **turns it** to face −Y
    (Blender's front; glTF's and Godot's +Z), upright (see
-   [Orientation](#orientation));
+   [Orientation](#orientation)). A **cast shadow** that the model built as
+   flat plates at its base, or as a thin skirt of the shadow's grey fused
+   to its foot, is deleted, and the model turned again without it (see
+   [Cast shadows](#cast-shadows));
 2. **scales** it so its longest side is the asset's `size_m` (1 unit = 1 m)
    and puts the origin at the base or centre of its bounding box (by kind).
    A model of a boxy kind (`furniture`, `container`) with clear walls is
@@ -1215,7 +1247,8 @@ Each worker:
    voxels across its longest side). That closes the raw model's holes and
    drops its hidden insides. It then drops the floating **fragments**:
    pieces under 1% of the main piece's area. When the fragments are 4% of
-   the area or more, the model is **foliage** (see [Foliage](#foliage)).
+   the area or more, and still 1% or more in a remesh twice as fine, the
+   model is **foliage** (see [Foliage](#foliage)).
    Every remesh **thickens** the model's thin sheets first (see
    [Thin sheets](#thin-sheets));
 4. **simplifies** the shell to the fewest triangles that stay within the
@@ -1303,7 +1336,92 @@ triangles, and its LODs no longer need a coarser shell.
 
 Only the **foliage** test remeshes the model as it is: thickened, thin
 leaves and twigs would hold together instead of breaking off, and the
-oak's 5.1% of fragments would drop to 0.6%.
+oak's 5.1% of fragments would drop to 0.6%. A ghost garment's cloth
+breaks up there too, so the test looks again, twice as fine, before it
+calls a model foliage (see [Thin gear](#thin-gear)).
+
+### Cast shadows
+
+When the image has a shadow cast on the ground, Pixal3D can build it as
+geometry (#143). In the test set's potion bottle it became flat plates on
+the ground beside the bottle, apart from it: three, 0.7 mm thick, together
+7% of its area. A plate is a separate piece of the 256-voxel shell (not
+the main piece, and not a fragment) that
+
+- lies wholly in the bottom 8% of the model's height,
+- is at least 4 times as wide as it is high, and
+- carries nothing: the pieces that rise out of that layer from above the
+  plate's top reach into under 10% of its footprint (in cells, 24 across
+  it), within 8% of the height above it. A piece that stands on the ground
+  beside it, as the model stands by its shadow, never counts.
+
+So a second piece that stands up is kept (the test set's boots and gloves,
+which are pairs), and so is a flat base board that something stands on.
+Each connected part of the raw model at least half of whose vertices lie
+nearer to a plate than to the rest of the shell is deleted (so a plate
+goes whole, even where the shell joined its edge to the model), and the
+model is turned and scaled again without the plates: they can't skew its
+front or its size (a long shadow can be its longest side). Moved, the
+model falls differently on the voxels' grid, and a plate that touched it
+can come apart: the bottle's third came apart only then. So the shell is
+looked at again, up to three times. The report's `shadows` gives how many
+shadows were dropped (`dropped`, of which `fused` were skirts, below) and
+their share of the area; the triage app shows it.
+
+#### Shadows fused to the foot
+
+Part of a shadow can also be fused into the model's own raw part (#144).
+After its plates had gone, the bottle's outer raw part still had a thin
+skirt at its foot: dark grey flaps 2 to 3 cm out from the foot, on two
+sides, under 6 mm off the ground. Its shape can't tell it from a real
+flared foot: the bottle's belly overhangs it, so it doesn't stick out of
+the outline above. Its colour can. The cleanup looks at the 256-voxel shell
+in columns a voxel square, in the bottom 8% of the model's height. A column
+is a **skirt column** when the lowest solid in it
+
+- is part of the shell's main piece (a separate piece is a plate, or is
+  kept, as above),
+- is a sheet at most 2.5 voxels thick, with nothing over it for 4 voxels:
+  a foot, a plinth or a leg is solid, and the floor of a hollow foot isn't
+  on the ground, and
+- has the shadow's colour: the raw model's albedo on the face nearest to
+  the sheet's top is under 0.6 of the model's median luminance (by area),
+  under 0.3 saturated, and its blue is at least its red. The test set's
+  shadows are a cool grey; the dark wood, leather and roots at a model's
+  base are warm.
+
+Each patch of skirt columns (touching at their sides or corners) of at
+least 16 columns is a shadow. The raw model's faces whose every corner
+lies in its columns or the next ones, from a voxel under the sheet to a
+voxel over it, are deleted: a face that reaches further, into a plinth the
+shadow runs into, stays. So is each part of the rest that this leaves
+loose: one a deleted face touched that lies wholly under the highest
+sheet (a voxel over it), as the far edge of a sheet can, where the shell's
+last column fell short of it; left, it would skew the model's size and
+origin. The model is then turned and looked at again, as for the plates;
+a later look finds only what the first left of a skirt, so the report
+counts the most skirts one look found.
+
+On the test set it holds: of the 35 models, only the bottle has skirt
+columns (its skirt 0.37 to 0.51 of its median luminance, 0.11 to 0.2
+saturated, its blue 0.03 to 0.05 over its red). The closest others are
+the street lamp's made-up bracket (as dark and grey, against the lamp's
+dark iron, but a separate piece) and the oak's roots (as dark, but warm).
+No real base comes near: the anvil's stump, the lamp's plinth, the
+barrel's and the bed's feet are solid, or not that dark, or warm. The
+bottle now cleans up without its flaps (`shadows`: 4 dropped, 2 of them
+fused, 6.7% of the area; the third plate, under its belly, now goes with
+a skirt on the first look), its size as before. A look takes about 2 s
+at most.
+
+What a skirt rule can't tell apart is a thin sheet of a cool, dark grey on
+the ground that is part of the model: a slate rim round a white statue's
+foot, say, would be dropped. A plinth of that grey stays, as it is solid
+(the sample `--shape skirt`, below). A shadow built as something else (the
+street lamp's made-up bracket) stays too: such an image is culled (see
+[Culling criteria](#culling-criteria)). Whether a framing's "no shadow" in
+the prompt would keep the shadow out of the images is untested (it needs
+a GPU session), so it is left to the culling.
 
 ### Orientation
 
@@ -1314,7 +1432,10 @@ camera, and the camera looks down on it by `view_pitch_deg` (in
 
 - turns a kind that stands on its base (origin `base`) **upright** first:
   onto the flat face it rests on (the largest face of its convex hull that
-  faces down, within 40°), else back by the framing's `view_pitch_deg`;
+  faces down, within 40°), else back by the framing's `view_pitch_deg`. A
+  **ghost garment** (`ghost` in `kinds.json`: gear) is only turned back by
+  `view_pitch_deg`, never stood on its hem (see
+  [Ghost garments](#ghost-garments));
 - turns a model with **clear walls** (a chest, a shelf, a table, a blade)
   so that the wall that faced the camera most squarely becomes its front:
   the turn within 45° of facing the camera that lines its walls up with
@@ -1348,6 +1469,35 @@ with `--only ID --yaw-offset DEG`. An asymmetric hairstyle (a side braid)
 on the bust may have no clear mirror plane either (#96).
 
 ![The test set's beard bust and anvil: the raw model seen from the camera that took the image; the cleaned LOD0 from the front turned by the view's yaw, as before #94, and turned by its mirror plane; and from the framing's three-quarter view](images/cleanup_mirror_front.jpg)
+
+#### Ghost garments
+
+A garment is made as if worn by an invisible man (`gear_ghost_3q`), and
+its hem is no base. Stood on the largest flat face of its hull, as every
+other kind with its origin at its base is, the test set's vest leaned 23°:
+the face through its V-front points and its back hem (4.2% of its hull,
+just over the 4% share). Leaning, it had no mirror plane (2.6% of its
+size off), so it got the view's turn, which left it facing sideways,
+0.505 m deep. Measured on the raw models, before any
+turn (the tilt of the axis of the torso, from the faces' normals, and the
+flat face the cleanup stood it on):
+
+| Model | The torso's axis, raw | The flat face under it | After #145 |
+| --- | --- | --- | --- |
+| `vest_ghost_1` | 0.6° off upright | 4.2% of its hull, 23.0° | upright as made; its mirror plane (0.8% off) turns it to the front, 0.30 m deep |
+| `coat_ghost_1` | 3.9° | 4.7%, 7.4° | upright as made |
+| `tunic_ghost_1` | 3.0° | 5.7%, 2.3° | upright as made |
+| `breastplate_ghost_1` | 3.4° | none (2.2%): pitch undone already | unchanged |
+
+Pixal3D builds the invisible body upright, and the gear framing's pitch
+is 0°, so the garment needs no support face: since #145 the kind `gear`
+has `"ghost": true`, and the cleanup only undoes the framing's
+`view_pitch_deg`. A bound on the support face's tilt would not do: the
+coat's 7.4° is wrong, while the barrel's 23.9° (8.9° more than the
+framing's 15°) is Pixal3D's error, which the support face corrects. The
+other 31 test models turn exactly as before. All four garments, and the
+goggles (a prop, not gear, stood on the flat face under them as before),
+stand upright and face the front.
 
 ### Squaring up
 
@@ -1582,21 +1732,99 @@ The material is matte (roughness 1, metallic 0) and single-sided, for the
 [painterly prop shader](../scenes/world/painterly_prop.gdshader); metallic
 and roughness only survive in the mask.
 
+Every bake **fills the whole texture**, not just a margin round LOD0's UV
+islands: each texel the bake doesn't reach (between the islands, or a spot
+where its rays missed the source) takes the value at the nearest edge of
+what it did (Blender's "Extend" margin, as wide as the texture). LOD1 and
+LOD2 share LOD0's UVs, and some of their faces span the gaps between its
+islands: where the collapse merged vertices across a seam, or where a
+face carried over onto an island (see [Budgets](#budgets)) covers a dent
+in it. With the old 8 px margin those gaps were black, and such faces
+showed as **dark slits** in the LODs, the geometry under them whole: a
+flat-coloured render of the same LODs had none (#146). In the front and
+three-quarter views, black was 1.7% of the ghost coat's LOD2, 0.9% of the
+vest's and 0.4% of the tunic's, and as much on solid models (the battle
+axe 3.8%, the ornate key 5.2%, the flintlock 1.7%). Every texel the bakes
+reached is as it was, and so is every LOD's mesh (compared over the
+35), and the cleanup takes no longer (the 35 in 1,022 s, against 1,088).
+
 ![The condition mask of the iron-bound chest from the test set, on its LOD0, from the front right and the back left: the cavities (R), the convex edges (G) and the metal (B)](images/cleanup_condition_mask.jpg)
 
 ### Foliage
 
 Trees, bushes and other foliage are **out of scope**. Their leaves,
 needles and twigs break up into fragments when the model is remeshed, and a
-solid low-poly mesh can't stand for them. When the fragments are 4% of the
-area or more, the cleanup reports the model as "needs a foliage approach",
+solid low-poly mesh can't stand for them. The foliage test remeshes the
+model as it is (not thickened; see [Thin sheets](#thin-sheets)), 256
+voxels across. When the fragments are 4% of the area or more, it remeshes
+it again, 512 voxels across, and when they are still 1% or more there,
+the cleanup reports the model as "needs a foliage approach",
 writes nothing for it, and goes on with the next. So does a model whose
 shell can't be simplified to its ceiling even at 64 voxels. Such a model
 doesn't fail the run: the summary lists it apart from the failures.
 Trees and bushes are procedural instead, and the pipeline makes only
 their bark and leaf textures (see [Tree textures](#tree-textures) and
-[`DESIGN.md`](DESIGN.md#trees-and-foliage); #92, #99). Gear made as a hollow
-"ghost" garment with thin cloth (goggles, a vest) is caught the same way.
+[`DESIGN.md`](DESIGN.md#trees-and-foliage); #92, #99). Thin gear breaks
+up at 256 voxels too, but holds at 512, so it is cleaned up (see
+[Thin gear](#thin-gear)).
+
+### Thin gear
+
+Pixal3D builds **every surface as a thin sheet**: two faces about 0.55
+voxels of the 256-voxel shell apart (the median distance from a point on
+the surface, inward, to the opposite face: 0.55–0.63 voxels in the ghost
+garments and the goggles, 0.5–0.7 in the chest, the anvil, the hat and
+the gloves). A closed model's inside is enclosed, and the remesh fills
+it. A hollow, open model (a garment worn by the gear framing's
+invisible man, open at its neck, hem and sleeves; goggles, whose lens
+and eye cups are open shells) is nothing but that sheet. Remeshed as it is, 256 voxels across, the
+sheet survives only where the voxels' centres fall inside it, so it
+breaks up into lace: bands where it runs at a slant to the voxels' grid
+cut islands out of it. Until #141 that made three of the test set's four
+ghost garments, and the goggles, "foliage". Measured on the test set (the
+fragments' share of the area):
+
+| Model | As it is, 256 voxels | 512 voxels | The shell (thickened) | What breaks off at 256 voxels |
+| --- | --- | --- | --- | --- |
+| `coat_ghost_1` | 4.1% (519 pieces) | 0.00% | 0.00% | islands of cloth all over the coat; 99% of their area within 2 voxels of the main piece (cut out of the cloth, not hanging off it) |
+| `vest_ghost_1` | 4.4% (1,004) | 0.00% | 0.00% | the same, all over the vest (98% within 2 voxels) |
+| `breastplate_ghost_1` | 7.2% (1,110) | 0.09% | 0.01% | the same, and most of the two skirt plates and the middle of the chest plate, cut out whole |
+| `goggles_brass_1` | 10.7% (1,000) | 0.00% | 0.00% | the lens, the brass rim round it and the sides of the eye cups |
+| `tunic_ghost_1` | 0.17% (17) | 0.17% | 0.16% | mostly a scrap floating 20 cm from it, apart in the raw model too (its cloth is a little thicker, 0.63 voxels, and holds) |
+| `tree_oak_1` | 5.1% (939) | 3.4% | 0.6% | leaf clumps all over the crown |
+| `tree_pine_1` | 6.8% (229) | 3.0% | 0.3% | needle clumps |
+| `tree_dead_1` | 8.7% (724) | 2.3% | 1.1% | twig tips and the crown's smallest branches |
+
+At 512 voxels the sheet is over a voxel thick, and the garments' cloth
+holds (0.09% at most), while the trees' leaves, needles and twigs still
+break off (2.3–3.4%): most are pieces apart from the tree in the raw model
+already (3.8–6.4% of the trees' area is apart from their main piece
+there). The 1% bound sits between, with room both ways. The thin-sheet
+thickening (#111) was never the problem: the shell is thickened, 0.6
+voxels each way, which makes the sheet 1.75 voxels thick, and keeps the
+four whole (one piece each); only the foliage test, which must not
+thicken, broke them up. Counting the raw model's
+own pieces would not tell the two apart: the goggles' lens and rims are
+separate raw pieces (15% of its area) that touch the frame, and the
+remesh joins them. Nor would a fragment bound per kind: the goggles are
+a prop, as the trees are.
+
+A model that passes this way says so in the report ("thin sheets, not
+foliage: 4.4% of its surface breaks off into fragments when it is
+remeshed as it is, but 0.00% at 512 voxels"). The second remesh is only
+made for a model that broke up at 256 voxels, and its pieces are counted
+in numpy, not in a bmesh: the test set's trees take 9–17 s and at most
+3.6 GB in all.
+
+The four clean up (see [The test set](#the-test-set)). The vest was stood
+on the plane of its V-fronted hem, so it leaned 23° and faced sideways,
+until #145 (see [Ghost garments](#ghost-garments)). The LODs of thin cloth
+showed dark slits until #146. The cloth's two faces do cross in its
+LODs, as the collapse moves them more than the cloth is thick (in 23% of
+the tunic's LOD0 already, and 61% at a quarter of its triangles), but a
+crossing doesn't show: the face in front of the other faces away and
+isn't drawn. The slits were the black between LOD0's UV islands, which
+the bake now fills (see [Textures](#textures)).
 
 ### Provenance
 
@@ -1615,8 +1843,8 @@ manifest, unless `--manifest` names one.
 
 ### The test set
 
-The first GPU session's 35 test models (`asset_runs/test3d_01`,
-`test3d_02`; local only), cleaned up on a laptop (4 at a time), each
+The first GPU session's 35 test models (`asset_batches/test3d_01.json`,
+`test3d_02.json`; the raw models are the owner's), cleaned up on a laptop (4 at a time), each
 as the kind it should have: furniture and containers squared up (#102, #129),
 vessels rounded up (#126), thin sheets thickened (#111). LOD0 triangles,
 LOD1 and LOD2, and LOD0's error:
@@ -1631,46 +1859,70 @@ LOD1 and LOD2, and LOD0's error:
 | `bookshelf_1` | furniture | 1,446 / 718 / 360 | 0.48% |  |
 | `boots_leather_1` | prop | 2,386 / 1,186 / 592 | 0.49% |  |
 | `bow_recurve_1` | weapon | 238 / 118 / 58 | 0.46% |  |
-| `breastplate_ghost_1` | gear | needs a foliage approach (7.2% fragments) | |  |
+| `breastplate_ghost_1` | gear | 2,334 / 1,160 / 580 | 0.50% | thin sheets, not foliage (#141) |
 | `chair_wooden_1` | furniture | 606 / 300 / 162 | 0.50% | not squared up (no solid wall) |
 | `chest_ironbound_1` | container | 730 / 362 / 180 | 0.47% |  |
 | `clockwork_device_1` | prop | 3,980 / 1,980 / 990 | 0.54% | over, at the ceiling |
-| `coat_ghost_1` | gear | needs a foliage approach (4.1% fragments) | |  |
+| `coat_ghost_1` | gear | 1,474 / 732 / 366 | 0.49% | thin sheets, not foliage (#141); LOD2 from the 192-voxel shell |
 | `crate_wooden_1` | container | 1,818 / 904 / 450 | 0.49% |  |
 | `gloves_leather_1` | prop | 1,818 / 904 / 450 | 0.50% |  |
-| `goggles_brass_1` | prop | needs a foliage approach (10.7% fragments) | |  |
+| `goggles_brass_1` | prop | 1,588 / 790 / 394 | 0.48% | thin sheets, not foliage (#141) |
 | `hair_long_braid_1` | hair | 4,228 / 2,102 / 1,050 | 0.50% |  |
 | `hat_wide_brim_1` | prop | 768 / 382 / 190 | 0.50% |  |
 | `key_ornate_1` | prop | 404 / 200 / 100 | 0.47% |  |
 | `lantern_brass_1` | prop | 1,818 / 904 / 450 | 0.50% |  |
 | `mushroom_cluster_1` | prop | 2,502 / 1,244 / 622 | 0.48% |  |
 | `pistol_flintlock_1` | weapon | 402 / 198 / 98 | 0.48% |  |
-| `potion_bottle_1` | vessel | 730 / 362 / 198 | 0.49% | round already; LOD1 from the 192-voxel shell |
+| `potion_bottle_1` | vessel | 640 / 318 / 158 | 0.49% | round already; 4 cast shadows dropped, 2 of them fused to its foot (#143, #144) |
 | `rock_mossy_1` | prop | 926 / 460 / 230 | 0.47% |  |
 | `staff_wizard_1` | weapon | 338 / 168 / 82 | 0.46% |  |
-| `street_lamp_1` | prop | 336 / 166 / 82 | 0.48% |  |
+| `street_lamp_1` | prop | 336 / 166 / 82 | 0.48% | 2 pieces: its cast shadow became a made-up bracket (#143) |
 | `sword_longsword_1` | weapon | 170 / 84 / 40 | 0.50% |  |
 | `table_tavern_1` | furniture | 768 / 382 / 190 | 0.50% | LOD2 from the 192-voxel shell |
 | `tome_arcane_1` | prop | 506 / 250 / 124 | 0.50% |  |
-| `tree_dead_1` | prop | needs a foliage approach (8.7% fragments) | |  |
-| `tree_oak_1` | prop | needs a foliage approach (5.1% fragments) | |  |
-| `tree_pine_1` | prop | needs a foliage approach (6.8% fragments) | |  |
+| `tree_dead_1` | prop | needs a foliage approach (8.7% fragments; 2.3% at 512 voxels) | |  |
+| `tree_oak_1` | prop | needs a foliage approach (5.1% fragments; 3.4% at 512 voxels) | |  |
+| `tree_pine_1` | prop | needs a foliage approach (6.8% fragments; 3.0% at 512 voxels) | |  |
 | `tunic_ghost_1` | gear | 1,716 / 852 / 426 | 0.49% |  |
-| `vest_ghost_1` | gear | needs a foliage approach (4.4% fragments) | |  |
+| `vest_ghost_1` | gear | 930 / 462 / 230 | 0.49% | thin sheets, not foliage (#141); not stood on its hem (#145) |
 | `workbench_tinker_1` | furniture | 1,914 / 952 / 474 | 0.49% |  |
 | `bush_berry_1` | prop | no raw model (Pixal3D ran out of memory on it) | | |
 
 Every solid prop and weapon cleans up, most of them well under their
-ceiling: the longsword in 170 triangles, the chest in 730. The trees, and
-gear whose thin cloth or straps break up, are reported as foliage. Only
+ceiling: the longsword in 170 triangles, the chest in 730. Only the
+trees are reported as foliage: the ghost garments and the goggles, whose
+cloth, lens and eye cups are thin sheets, clean up since #141 (see
+[Thin gear](#thin-gear)). Only
 the clockwork device is over its tolerance at the ceiling: its gears have
 more thin parts than 4,000 triangles can follow. A batch entry can give
 such a model a higher `triangles`. Before thin sheets were thickened
 (#111), six more were over, from 1.5% (the bookshelf) to 16.5% (the
 hair): their sheets broke up into holes, which cost triangles and
-lost parts (the lantern's wire bail). The ghost coat is too broken in the
-raw model to be usable, and hair is #43's. Each model took 15–75 s and at
-most 4.2 GB.
+lost parts (the lantern's wire bail). The ghost coat, which looked too
+broken in the raw model to be usable (551 pieces), cleans up in one
+piece since #141; the triage decides. Hair is #43's. Each model took
+15–75 s and at most 4.5 GB (the ghost vest).
+
+The owner triaged them on 2026-12-16, and kept 25 (#139). Those 25 are
+committed, `approved`, in `assets/generated/test3d_01/` and `test3d_02/`,
+cleaned up again from the committed batches, so the committed assets come
+from committed inputs. The batches are the owner's, unchanged: they name
+`painterly_v3`, the style block the images were made with (restored in
+`styles.json` from that session's copy), and give each model the kind it
+was written with, before `furniture`, `container` and `vessel` existed. So
+the committed furniture, chest, crate and barrel are cleaned as `prop`,
+not squared or rounded up, as the owner saw them in triage. The rest are
+not committed:
+
+- the three the owner tagged `cleanup:` (`hair_long_braid_1` leans back;
+  `potion_bottle_1` and `street_lamp_1` kept a cast shadow, #143, #144)
+  are queued as rerolls, in `painterly_v5`;
+- the thin gear that the cleanup skipped as foliage before #141
+  (`coat_ghost_1`, `vest_ghost_1`, `breastplate_ghost_1`,
+  `goggles_brass_1`) has no verdict yet;
+- the trees are foliage, for the procedural tree addon (see
+  [Foliage](#foliage)), and are neither committed nor queued; the berry
+  bush has no raw model.
 
 ![Eight of the test set, each cleaned as its kind: each raw model as Pixal3D made it, seen from the camera that took the image; then the cleaned LOD0 in the painterly prop shader, from the framing's three-quarter view and from the front (tools/render_cleanup_review.gd)](images/cleanup_test_set.jpg)
 
@@ -1686,13 +1938,31 @@ many tiny tunnels, as the test set's table, crate and barrel had before
 its side and 3° to its front, its top tilted 1.5°), an open bin
 (`--shape bin`: its floor a board 2 mm thick, thinner than a voxel; see
 [Thin sheets](#thin-sheets)), an oval barrel (`--shape barrel`: squashed
-along its depth, its staves 1.2 : 1 and its rim 1.07 : 1) and a leafy
-shrub (`--shape shrub`: 600 loose leaves). The GUT test
+along its depth, its staves 1.2 : 1 and its rim 1.07 : 1), a vase whose
+cast shadow is two flat plates at its base (`--shape vase`; see
+[Cast shadows](#cast-shadows)), a pair of boots, the left one on a
+doormat as flat as a shadow (`--shape boots`), a light vase on a dark,
+cool grey plinth whose cast shadow is a sheet 1 mm thick of the same grey
+fused to the plinth's foot (`--shape skirt`; see [Shadows fused to the
+foot](#shadows-fused-to-the-foot)), a ghost vest
+(`--shape vest`: a hollow tube of cloth 0.56 voxels thick, open at its
+neck, hem and armholes, which breaks up when remeshed as it is, 14% of
+its area, and holds at 512 voxels; see [Thin gear](#thin-gear)), a ghost
+waistcoat (`--shape waistcoat`: the vest, its hem cut to two points in
+front that hang 12 cm lower than its back, so the hem lies on a plane
+about 20° off level; see [Ghost garments](#ghost-garments)) and a
+leafy shrub (`--shape shrub`: 600 loose leaves). The GUT test
 `tests/test_cleanup_generated.gd` cleans the chest, the crate, the box (as
 a container, which it squares up, and as a prop, which it leaves leaning),
 the bin (whose floor must have no holes), the barrel (as a vessel, whose
 LOD0 must be round within 2% at every height, and as a prop, which it
-leaves oval) and the shrub up when Blender is installed.
+leaves oval), the vase (whose plates must go, and whose LOD0 must be the
+vase alone, at its size), the boots (which must keep both boots and the
+doormat), the vase on its plinth (whose shadow must go and whose plinth
+must stay, all round), the vest (as gear, not foliage: its shell one piece, LOD0
+whole round it, and no LOD on the black between LOD0's UV islands), the waistcoat (as gear: upright, not on its hem, no
+deeper than it is, its points at the front) and the shrub (still foliage at 512 voxels) up when
+Blender is installed.
 
 ```sh
 tools/blender/run.sh tools/blender/sample_dense_glb.py --shape chest --out /tmp/raw/models/sample_chest_1.glb
@@ -1714,7 +1984,7 @@ sample_chest_1: raw 67490 triangles -> /tmp/clean/sample_chest_1.glb
 sample_shrub_1: raw 8220 triangles -> /tmp/clean/sample_shrub_1.glb
   no flat base (0.3% of its hull), so the view's pitch (15 deg) is undone; turned 215.0 deg (the view's; no clear walls or mirror plane, 2.2% of its size off)
   size 1.088 x 1.122 x 1.200 m (x, y, z; z up), origin at the base
-sample_shrub_1: needs a foliage approach, not cleaned up: 54.7% of its surface breaks off into fragments when it is remeshed (thin leaves, needles or twigs; at most 4% for a solid model) (2 s, 0.7 GB at most)
+sample_shrub_1: needs a foliage approach, not cleaned up: 54.7% of its surface breaks off into fragments when it is remeshed, and 58.2% still does at 512 voxels (thin leaves, needles or twigs; at most 4% for a solid model, and 1% at 512 voxels for one of thin sheets) (3 s, 1.0 GB at most)
 cleanup_generated.py: 1 of 2 cleaned up; 1 need a foliage approach (sample_shrub_1)
 ```
 

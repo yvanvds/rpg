@@ -1735,7 +1735,8 @@ cartoonish.
        tried on 36 assets: believable, lightly stylised proportions, soft
        visible brush strokes, a rich warm palette, a high-fantasy world
        with a light touch of early industrial invention. `painterly_v1`
-       read as a mobile-game cartoon and is kept only for old batches.
+       read as a mobile-game cartoon and is kept only for old batches, as
+       is `painterly_v3`, which the test sets were made with (#139).
      - **A style block never names a concrete thing**, not even as an
        example or exception: the model puts it into every asset (named
        iron and brass ended up on a boulder and a tree). Materials and
@@ -1776,6 +1777,8 @@ cartoonish.
   5. Creatures are rigged (UniRig; **planned**, a later issue).
   6. Headless Blender cleans up (`tools/blender/cleanup_generated.py`, one
      process per model): turns the model upright and to face the front,
+     drops a cast shadow that became flat plates at its base (#143) or a
+     thin skirt of the shadow's grey fused to its foot (#144),
      scales it and sets its origin, squares up furniture and containers,
      rounds up vessels, remeshes it into a clean shell,
      simplifies it to an error tolerance under a triangle ceiling per kind,
@@ -2006,7 +2009,12 @@ become pipeline work; a one-off is rerolled.
    before.
 
 The owner's `keep` is what approves an AI pipeline asset; see
-[Asset lifecycle](#asset-lifecycle). The procedures are in
+[Asset lifecycle](#asset-lifecycle). That holds for test output too
+(decided 2026-12-15, #139): a test set's models the owner keeps are
+committed as game assets, not thrown away. Their batch is committed as it
+was made, and a style block it names stays in `styles.json`, kept only for
+old batches, so the provenance stays true; a reroll of a test asset uses
+the current default style block. The procedures are in
 [`ASSET_PIPELINE.md`](ASSET_PIPELINE.md#queue-and-triage), as the issues
 above build them.
 
@@ -2268,13 +2276,19 @@ a fixed number:
   baked from the scan simplified to 30,000 triangles, so the banded light
   of the [prop shader](#art-direction) doesn't zigzag; and a **condition
   mask** beside the `.glb`, for per-instance wear (#89): R the cavities, G
-  the convex edges, B the metal.
+  the convex edges, B the metal. Each bake fills the whole texture, so
+  the LODs' faces that span the gaps between LOD0's UV islands never show
+  them as dark slits (#146).
 - **Trees and foliage are out of scope.** Leaves, needles and twigs break
   up into fragments when the scan is remeshed, and a solid low-poly mesh
   can't stand for them; the cleanup reports such a model as needing a
   foliage approach and goes on. Trees and bushes are procedural instead,
   and the pipeline makes only their textures (see
-  [Trees and foliage](#trees-and-foliage)).
+  [Trees and foliage](#trees-and-foliage)). **Thin gear is not foliage**
+  (#141): a hollow garment's cloth, a strap or a lens is a sheet thinner
+  than a voxel of the shell, which breaks up as leaves do at the shell's
+  resolution but holds at twice it, where leaves still break off; such a
+  model is cleaned up.
 
 - **Furniture and containers are squared up** (#102). Pixal3D builds a
   model from one perspective image, and a boxy one can come out with walls
@@ -2304,6 +2318,16 @@ a fixed number:
   Pixal3D guessed rather than shortening the width the camera saw. A
   vessel whose main body isn't round in plan (a lantern's frame) is left
   alone; something oval on purpose (an oval tub) is a `prop`.
+
+- **Ghost garments stand as worn** (#145). A model whose origin is at its
+  base is stood on the flat face under it (a chest's bottom, a bust's cut),
+  which also corrects Pixal3D's tilt (the test set's barrel came out 24°
+  off where the framing asks 15°). A garment is made as if worn by an
+  invisible man, and its hem is no base: where it isn't level (a vest's
+  V-front points hang lower than its back) it tilted the vest 23°. So the
+  kind `gear` (`ghost` in `kinds.json`) is never stood on its hem: only
+  the framing's pitch (0°) is undone, and the invisible body, which Pixal3D
+  builds upright, holds it upright.
 
 The steps, numbers and the test set's results are in
 [`ASSET_PIPELINE.md`](ASSET_PIPELINE.md#the-cleanup).

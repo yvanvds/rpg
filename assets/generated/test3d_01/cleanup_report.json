@@ -1,0 +1,157 @@
+{
+ "beard_full_1": {
+  "bounds": {
+   "dropped_area": 0.01,
+   "lean_deg": 1.0,
+   "oval": 1.02,
+   "pieces": 1
+  },
+  "ceiling": 8000,
+  "error": 0.004709107594357601,
+  "fragments": {
+   "dropped": 1,
+   "dropped_area": 2e-05
+  },
+  "lean": null,
+  "lods": [
+   1140,
+   566,
+   282
+  ],
+  "oval": null,
+  "pieces": 1,
+  "reason": null,
+  "seconds": 29.5,
+  "shadows": {
+   "dropped": 0,
+   "dropped_area": 0.0,
+   "fused": 0
+  },
+  "status": "ok",
+  "tolerance": 0.005
+ },
+ "chest_ironbound_1": {
+  "bounds": {
+   "dropped_area": 0.01,
+   "lean_deg": 1.0,
+   "oval": 1.02,
+   "pieces": 1
+  },
+  "ceiling": 4000,
+  "error": 0.00453361319895422,
+  "fragments": {
+   "dropped": 0,
+   "dropped_area": 0.0
+  },
+  "lean": null,
+  "lods": [
+   768,
+   382,
+   190
+  ],
+  "oval": null,
+  "pieces": 1,
+  "reason": null,
+  "seconds": 34.4,
+  "shadows": {
+   "dropped": 0,
+   "dropped_area": 0.0,
+   "fused": 0
+  },
+  "status": "ok",
+  "tolerance": 0.005
+ },
+ "lantern_brass_1": {
+  "bounds": {
+   "dropped_area": 0.01,
+   "lean_deg": 1.0,
+   "oval": 1.02,
+   "pieces": 1
+  },
+  "ceiling": 4000,
+  "error": 0.004991702653933318,
+  "fragments": {
+   "dropped": 6,
+   "dropped_area": 0.00018
+  },
+  "lean": null,
+  "lods": [
+   1818,
+   904,
+   450
+  ],
+  "oval": null,
+  "pieces": 1,
+  "reason": null,
+  "seconds": 34.4,
+  "shadows": {
+   "dropped": 0,
+   "dropped_area": 0.0,
+   "fused": 0
+  },
+  "status": "ok",
+  "tolerance": 0.005
+ },
+ "sword_longsword_1": {
+  "bounds": {
+   "dropped_area": 0.01,
+   "lean_deg": 1.0,
+   "oval": 1.02,
+   "pieces": 1
+  },
+  "ceiling": 3000,
+  "error": 0.004975556857375939,
+  "fragments": {
+   "dropped": 0,
+   "dropped_area": 0.0
+  },
+  "lean": null,
+  "lods": [
+   170,
+   84,
+   40
+  ],
+  "oval": null,
+  "pieces": 1,
+  "reason": null,
+  "seconds": 19.5,
+  "shadows": {
+   "dropped": 0,
+   "dropped_area": 0.0,
+   "fused": 0
+  },
+  "status": "ok",
+  "tolerance": 0.005
+ },
+ "tunic_ghost_1": {
+  "bounds": {
+   "dropped_area": 0.01,
+   "lean_deg": 1.0,
+   "oval": 1.02,
+   "pieces": 1
+  },
+  "ceiling": 8000,
+  "error": 0.004764952619249625,
+  "fragments": {
+   "dropped": 2,
+   "dropped_area": 0.00161
+  },
+  "lean": null,
+  "lods": [
+   1716,
+   852,
+   426
+  ],
+  "oval": null,
+  "pieces": 1,
+  "reason": null,
+  "seconds": 57.1,
+  "shadows": {
+   "dropped": 0,
+   "dropped_area": 0.0,
+   "fused": 0
+  },
+  "status": "ok",
+  "tolerance": 0.005
+ }
+}

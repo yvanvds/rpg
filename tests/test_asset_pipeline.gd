@@ -16,6 +16,8 @@ extends GutTest
 
 const HAIR_01 := "res://asset_batches/hair_01.json"
 const TREES_01 := "res://asset_batches/trees_01.json"
+const TEST3D_01 := "res://asset_batches/test3d_01.json"
+const TEST3D_02 := "res://asset_batches/test3d_02.json"
 const BROKEN := "res://tests/fixtures/asset_batches/broken_batch.json"
 const TWO_IMAGES := "res://tests/fixtures/asset_batches/two_images.json"
 const FRAMING_CHECK := "res://tests/fixtures/asset_batches/framing_check.json"
@@ -365,6 +367,29 @@ func test_styles_json_has_v5_and_the_ghost_framing_for_gear() -> void:
 		"the rule learned in #90 is written down where style blocks are")
 
 
+## The first test sets (#139) are committed as the owner made them, in
+## painterly_v3, which styles.json keeps for them; every script accepts them.
+func test_the_test_sets_are_accepted_in_the_style_they_were_made_with() -> void:
+	var styles: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(STYLES))
+	assert_true(styles["style_blocks"].has("painterly_v3"), "v3 is kept for the test sets")
+	var v3: String = styles["style_blocks"].get("painterly_v3", {}).get("text", "")
+	assert_string_contains(v3, "in a hand-painted stylised realist look")
+	for pair: Array in [[TEST3D_01, "batch test3d_01: 8 assets"], [TEST3D_02, "batch test3d_02: 28 assets"]]:
+		var batch: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(pair[0]))
+		for asset: Dictionary in batch["assets"]:
+			assert_eq(asset["style"], "painterly_v3", "%s: %s" % [pair[0], asset["id"]])
+		for script in SCRIPTS:
+			var result: Variant = _python(script, _batch_args(pair[0]))
+			if result == null:
+				pending("python3 is not available")
+				return
+			assert_eq(result[0], 0, "%s --dry-run passes on %s: %s" % [script, pair[0], result[1]])
+			assert_string_contains(result[1], pair[1])
+		var images: Variant = _python(SCRIPTS[0], _batch_args(pair[0]))
+		assert_string_contains(images[1], v3, "the prompts end in v3")
+	assert_false(DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(OUT)), "a dry run writes nothing")
+
+
 func test_hair_01_uses_painterly_v5() -> void:
 	var batch: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(HAIR_01))
 	for asset: Dictionary in batch["assets"]:
@@ -435,8 +460,21 @@ func test_vessels_are_rounded_up_props() -> void:
 	assert_true(styles["framing_presets"]["prop_3q"]["kinds"].has("vessel"), "a vessel is framed as a prop")
 
 
-func test_square_up_and_round_up_must_be_true_or_false() -> void:
-	for flag in ["square_up", "round_up"]:
+## The ghost kind (#145): gear, made as if worn by an invisible body that
+## holds it upright, is never stood on its hem; it is the only kind framed
+## on that body, and the only ghost kind.
+func test_gear_is_the_ghost_kind() -> void:
+	var kinds: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(KINDS))["kinds"]
+	var styles: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(STYLES))
+	for name: String in kinds:
+		var ghost: bool = kinds[name].get("ghost", false)
+		assert_eq(ghost, name == "gear", "%s is a ghost garment only if it is gear" % name)
+	assert_eq(kinds["gear"]["origin"], "base", "gear's origin is still at its base")
+	assert_eq(styles["framing_presets"]["gear_ghost_3q"]["kinds"], ["gear"], "gear is framed on the invisible body")
+
+
+func test_square_up_round_up_and_ghost_must_be_true_or_false() -> void:
+	for flag in ["square_up", "round_up", "ghost"]:
 		var kinds: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(KINDS))
 		kinds["kinds"]["prop"][flag] = "yes"
 		var path := _scratch("kinds.json")

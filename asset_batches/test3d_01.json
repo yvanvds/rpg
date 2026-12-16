@@ -1,0 +1,82 @@
+{
+ "batch": "test3d_01",
+ "description": "One image per category through Pixal3D. Local.",
+ "assets": [
+  {
+   "id": "tree_oak",
+   "kind": "prop",
+   "prompt": "a gnarled old oak tree with a thick twisted trunk, exposed roots and a round, chunky canopy of leaf clumps",
+   "style": "painterly_v3",
+   "framing": "prop_3q",
+   "variants": 1,
+   "seed": 5000,
+   "size_m": 6
+  },
+  {
+   "id": "chest_ironbound",
+   "kind": "prop",
+   "prompt": "an iron-bound wooden treasure chest with a closed domed lid and a brass lock",
+   "style": "painterly_v3",
+   "framing": "prop_3q",
+   "variants": 1,
+   "seed": 5080,
+   "size_m": 0.9
+  },
+  {
+   "id": "lantern_brass",
+   "kind": "prop",
+   "prompt": "a brass oil lantern with glass panes and a carrying ring on top",
+   "style": "painterly_v3",
+   "framing": "prop_3q",
+   "variants": 1,
+   "seed": 5130,
+   "size_m": 0.4
+  },
+  {
+   "id": "sword_longsword",
+   "kind": "weapon",
+   "prompt": "a steel longsword with a leather-wrapped grip and a simple crossguard",
+   "style": "painterly_v3",
+   "framing": "weapon_side",
+   "variants": 1,
+   "seed": 5210,
+   "size_m": 1.1
+  },
+  {
+   "id": "coat_ghost",
+   "kind": "gear",
+   "prompt": "a long brown leather coat with brass buttons and a high collar",
+   "style": "painterly_v3",
+   "framing": "gear_ghost_3q",
+   "variants": 1,
+   "seed": 7000
+  },
+  {
+   "id": "tunic_ghost",
+   "kind": "gear",
+   "prompt": "a simple belted tunic of moss-green dyed linen with short sleeves",
+   "style": "painterly_v3",
+   "framing": "gear_ghost_3q",
+   "variants": 1,
+   "seed": 7010
+  },
+  {
+   "id": "hair_long_braid",
+   "kind": "hair",
+   "prompt": "long hair gathered into a single thick braid over one shoulder",
+   "style": "painterly_v3",
+   "framing": "hair_on_mannequin_3q",
+   "variants": 1,
+   "seed": 5340
+  },
+  {
+   "id": "beard_full",
+   "kind": "beard",
+   "prompt": "a full, thick, rounded beard with a moustache",
+   "style": "painterly_v3",
+   "framing": "hair_on_mannequin_3q",
+   "variants": 1,
+   "seed": 5350
+  }
+ ]
+}

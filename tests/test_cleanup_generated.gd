@@ -19,7 +19,19 @@ extends GutTest
 ##   leaning as a prop (#102), and never left further off than it was
 ##   (#129); and of its bin, whose floor, thinner than a
 ##   voxel, its shell keeps whole (#111); and of its oval barrel, rounded up
-##   as a vessel but left oval as a prop (#126).
+##   as a vessel but left oval as a prop (#126); and of its vase, whose cast
+##   shadow became flat plates at its base, which are dropped, and its pair
+##   of boots, one on a doormat as flat as a shadow, which keep every piece
+##   (#143); and of its vest, a hollow garment whose cloth is thinner than a
+##   voxel, which breaks up when remeshed as it is but is not foliage, so it
+##   is cleaned up whole, while the shrub's leaves still are (#141), and
+##   whose LODs show no dark slit where their faces span the gaps between
+##   LOD0's UV islands (#146); and of
+##   its vase on a dark grey plinth, whose cast shadow is fused to the
+##   plinth's foot as a thin sheet of the same grey: the shadow is dropped
+##   and the plinth stays (#144); and of its waistcoat, a ghost garment
+##   whose hem hangs to two points in front, which stands upright, not on
+##   its hem, and faces the front (#145).
 
 const CLEANUP := "res://tools/blender/cleanup_generated.py"
 const SAMPLE := "res://tools/blender/sample_dense_glb.py"
@@ -730,3 +742,262 @@ func _section_ratio(arrays: Dictionary, share: float) -> float:
 	var mxy := ixy / area - cx * cy
 	var spread := sqrt((mxx - myy) * (mxx - myy) / 4.0 + mxy * mxy)
 	return sqrt(((mxx + myy) / 2.0 + spread) / ((mxx + myy) / 2.0 - spread))
+
+
+func test_cast_shadow_plates_at_the_base_are_dropped_and_a_pair_keeps_both_pieces() -> void:
+	if not _has_blender():
+		pending("Blender is not installed (it is a build-time tool, not a gate)")
+		return
+	# sample_dense_glb.py --shape vase: a round vase 0.3 m across and 0.5 m
+	# high whose cast shadow is two flat plates on the ground beside it, as
+	# Pixal3D built the test set's potion bottle's (#143); they reach
+	# further than the vase, so they make its longest side. --shape boots:
+	# a pair of boots, each a separate piece, the left one on a doormat as
+	# flat as a shadow plate, with a gap under the boot.
+	var raw := _scratch("raw")
+	for shape in ["vase", "boots"]:
+		var made := _blender(SAMPLE, ["--out", raw.path_join("sample_%s_1.glb" % shape), "--shape", shape])
+		assert_eq(made[0], 0, made[1])
+	var out := _scratch("out")
+	var result := _blender(CLEANUP, ["--batch", ProjectSettings.globalize_path(BATCH), "--in", raw,
+		"--out", out, "--report", _scratch("report.json")])
+	assert_eq(result[0], 0, result[1])
+	var report := _report()
+	var vase: Dictionary = report.get("sample_vase_1", {})
+	var pair: Dictionary = report.get("sample_boots_1", {})
+	assert_eq(vase.get("status"), "ok", result[1])
+	assert_eq(pair.get("status"), "ok", result[1])
+	assert_eq(vase.get("pieces"), 1.0, "the vase's shell is the vase alone")
+	assert_eq(vase.get("shadows", {}).get("dropped"), 2.0, "the report lists both plates, for the triage app")
+	assert_gt(vase.get("shadows", {}).get("dropped_area", 0.0), 0.1, "with their share of the area")
+	assert_string_contains(result[1].get_slice("sample_vase_1: raw", 1), "dropped 2 cast shadows at its base")
+	assert_eq(pair.get("pieces"), 3.0, "both boots and the doormat the left one stands on stay")
+	assert_eq(pair.get("shadows", {}).get("dropped"), 0.0, "nothing of the pair is a shadow")
+
+	# LOD0 of the vase is the vase: as wide as it is deep (no plate beside
+	# it), 0.5 m high (its size, now that no plate makes its longest side)
+	# and centred on its origin. The pair's is as wide as both boots and
+	# the doormat.
+	var lod0 := _glb_vertices(out.path_join("sample_vase_1.glb"), "sample_vase_1_LOD0")
+	assert_false(lod0.is_empty(), "the vase's LOD0 loads")
+	if lod0.is_empty():
+		return
+	var box := AABB(lod0[0], Vector3.ZERO)
+	for v in lod0:
+		box = box.expand(v)
+	assert_almost_eq(box.size.y, 0.5, 0.005, "the vase is its size high: %s" % box)
+	assert_almost_eq(box.size.x, 0.3, 0.01, "and 0.3 m across: %s" % box)
+	assert_almost_eq(box.size.z, 0.3, 0.01, "both ways: %s" % box)
+	assert_lt(Vector2(box.get_center().x, box.get_center().z).length(), 0.005, "centred: %s" % box)
+	var boots := _glb_vertices(out.path_join("sample_boots_1.glb"), "sample_boots_1_LOD0")
+	assert_false(boots.is_empty(), "the pair's LOD0 loads")
+	var low := INF
+	var high := -INF
+	for v in boots:
+		low = minf(low, v.x)
+		high = maxf(high, v.x)
+	assert_almost_eq(high - low, 0.375, 0.01, "the pair keeps the doormat beside the right boot")
+
+
+func test_a_hollow_garment_of_thin_cloth_is_cleaned_up_without_slits_and_leaves_are_still_foliage() -> void:
+	if not _has_blender():
+		pending("Blender is not installed (it is a build-time tool, not a gate)")
+		return
+	# sample_dense_glb.py --shape vest: a vest as the gear framing's invisible
+	# man wears it, a hollow tube of cloth 0.56 voxels of the 256-voxel shell
+	# thick (two faces, closed round its edges), as Pixal3D builds every thin
+	# part. Remeshed as it is, it breaks up into lace, as the test set's ghost
+	# coat, vest and breastplate and its goggles did, which the foliage test
+	# took for leaves (#141); twice as fine, it holds. --shape shrub: 600
+	# separate leaves, which break off at any resolution.
+	var raw := _scratch("raw")
+	for shape in ["vest", "shrub"]:
+		var made := _blender(SAMPLE, ["--out", raw.path_join("sample_%s_1.glb" % shape), "--shape", shape])
+		assert_eq(made[0], 0, made[1])
+	var out := _scratch("out")
+	var result := _blender(CLEANUP, ["--batch", ProjectSettings.globalize_path(BATCH), "--in", raw,
+		"--out", out, "--report", _scratch("report.json")])
+	assert_eq(result[0], 0, result[1])
+	var report := _report()
+
+	# The vest's cloth broke up as it is (as much as a tree's leaves: 4% of
+	# the area or more), and held twice as fine, so it is not foliage.
+	var vest: Dictionary = report.get("sample_vest_1", {})
+	assert_eq(vest.get("status"), "ok", result[1])
+	var vest_lines: String = result[1].get_slice("sample_vest_1: raw", 1).get_slice("sample_shrub_1: raw", 0)
+	var thin := RegEx.create_from_string("thin sheets, not foliage: ([0-9.]+)% .* but ([0-9.]+)% at 512 voxels")
+	var found := thin.search(vest_lines)
+	assert_not_null(found, "the report says its cloth is thin sheets, not foliage: %s" % vest_lines)
+	if found == null:
+		return
+	assert_gte(found.get_string(1).to_float(), 4.0, "it breaks up as it is, as the ghost garments did")
+	assert_lt(found.get_string(2).to_float(), 1.0, "but holds at 512 voxels")
+	# Its shell, grown before the remesh, keeps the cloth whole: one piece,
+	# with nothing dropped that matters.
+	assert_eq(vest.get("pieces"), 1.0, "its shell is one piece")
+	assert_lt(vest.get("fragments", {}).get("dropped_area", 1.0), 0.01, "and loses no cloth")
+
+	# LOD0 is the whole vest, 0.6 m high (gear's size): every ray from its
+	# middle out through its cloth, below the armholes, meets it.
+	var arrays := _glb_arrays(out.path_join("sample_vest_1.glb"), "sample_vest_1_LOD0")
+	assert_false(arrays.is_empty(), "LOD0 loads")
+	if arrays.is_empty():
+		return
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var box := AABB(vertices[0], Vector3.ZERO)
+	for v in vertices:
+		box = box.expand(v)
+	assert_almost_eq(box.size.y, 0.6, 0.006, "it is its size high: %s" % box)
+	var misses := 0
+	var rays := 0
+	for height in [0.05, 0.12, 0.19, 0.26]:
+		for k in 24:
+			var from := Vector3(box.get_center().x, height, box.get_center().z)
+			var direction := Vector3(cos(TAU * k / 24.0), 0.0, sin(TAU * k / 24.0))
+			var hit := false
+			for t in range(0, indices.size(), 3):
+				if Geometry3D.ray_intersects_triangle(from, direction, vertices[indices[t]], vertices[indices[t + 1]],
+						vertices[indices[t + 2]]) != null:
+					hit = true
+					break
+			misses += 0 if hit else 1
+			rays += 1
+	assert_eq(misses, 0, "%d of %d rays out through its cloth meet no LOD0 triangle" % [misses, rays])
+
+	# No LOD shows a dark slit: every point of every LOD's triangles is on
+	# a texel the bake filled, not on the black between LOD0's UV islands,
+	# which some of LOD2's faces span (#146).
+	for lod in ["LOD0", "LOD1", "LOD2"]:
+		var lod_arrays := _glb_arrays(out.path_join("sample_vest_1.glb"), "sample_vest_1_" + lod)
+		assert_true(lod_arrays.has("albedo"), "%s loads with its albedo" % lod)
+		if lod_arrays.has("albedo"):
+			var unbaked := _unbaked_points(lod_arrays)
+			assert_eq(unbaked.x, 0, "%s: %d of %d points are on unbaked texels" % [lod, unbaked.x, unbaked.y])
+
+	# The shrub's leaves still break off twice as fine: it needs a foliage
+	# approach.
+	var shrub: Dictionary = report.get("sample_shrub_1", {})
+	assert_eq(shrub.get("status"), "foliage", result[1])
+	assert_string_contains(str(shrub.get("reason")), "still does at 512 voxels")
+	assert_false(FileAccess.file_exists(out.path_join("sample_shrub_1.glb")), "nothing is written for it")
+
+
+## How many points of the triangles of the mesh [param arrays] (its
+## centre and three points near its corners, each) are on texels of its
+## albedo that the bake left black (x), of how many (y). The samples'
+## cloth is nowhere darker than about 0.3 in any channel.
+func _unbaked_points(arrays: Dictionary) -> Vector2i:
+	var albedo: Image = arrays["albedo"]
+	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var weights: Array[Vector3] = [Vector3(1, 1, 1) / 3.0, Vector3(4, 1, 1) / 6.0, Vector3(1, 4, 1) / 6.0,
+		Vector3(1, 1, 4) / 6.0]
+	var counts := Vector2i.ZERO
+	for t in range(0, indices.size(), 3):
+		for w in weights:
+			var uv := uvs[indices[t]] * w.x + uvs[indices[t + 1]] * w.y + uvs[indices[t + 2]] * w.z
+			var colour := _texel(albedo, uv)
+			counts += Vector2i(1 if maxf(colour.r, maxf(colour.g, colour.b)) < 0.05 else 0, 1)
+	return counts
+
+
+func test_a_cast_shadow_fused_to_the_foot_is_dropped_and_the_plinth_it_runs_into_stays() -> void:
+	if not _has_blender():
+		pending("Blender is not installed (it is a build-time tool, not a gate)")
+		return
+	# sample_dense_glb.py --shape skirt: a light vase 0.5 m high on a dark,
+	# cool grey plinth (0.2 m across, 4 cm high, narrower than the vase's
+	# belly), with its cast shadow fused to the plinth's foot, as Pixal3D
+	# fused part of the test set's potion bottle's (#144): a sheet 1 mm thick
+	# on the ground, of the plinth's grey, reaching 12 cm out from the plinth
+	# on one side and running into it. The plinth is as dark and as grey as
+	# the shadow, so only its shape keeps it.
+	var raw := _scratch("raw")
+	var made := _blender(SAMPLE, ["--out", raw.path_join("sample_skirt_1.glb"), "--shape", "skirt"])
+	assert_eq(made[0], 0, made[1])
+	var out := _scratch("out")
+	var result := _blender(CLEANUP, ["--batch", ProjectSettings.globalize_path(BATCH), "--in", raw,
+		"--out", out, "--report", _scratch("report.json")])
+	assert_eq(result[0], 0, result[1])
+	var skirt: Dictionary = _report().get("sample_skirt_1", {})
+	assert_eq(skirt.get("status"), "ok", result[1])
+	assert_eq(skirt.get("pieces"), 1.0, "its shell is the vase on its plinth, in one piece")
+	assert_eq(skirt.get("shadows", {}).get("dropped"), 1.0, "the report lists the shadow, for the triage app")
+	assert_eq(skirt.get("shadows", {}).get("fused"), 1.0, "as one fused to the model")
+	assert_gt(skirt.get("shadows", {}).get("dropped_area", 0.0), 0.03, "with its share of the area")
+	assert_string_contains(result[1].get_slice("sample_skirt_1: raw", 1),
+		"dropped 1 cast shadow at its base (1 fused to it)")
+
+	# LOD0 is the vase on its plinth, centred on its origin: as wide and as
+	# deep as its belly (the shadow made it over 0.1 m wider on one side), and
+	# at the ground as wide as its plinth, all round, and no wider.
+	var lod0 := _glb_vertices(out.path_join("sample_skirt_1.glb"), "sample_skirt_1_LOD0")
+	assert_false(lod0.is_empty(), "LOD0 loads")
+	if lod0.is_empty():
+		return
+	var box := AABB(lod0[0], Vector3.ZERO)
+	for v in lod0:
+		box = box.expand(v)
+	assert_almost_eq(box.size.y, 0.5, 0.005, "it is its size high: %s" % box)
+	assert_almost_eq(box.size.x, 0.26, 0.01, "as wide as its belly: %s" % box)
+	assert_almost_eq(box.size.z, 0.26, 0.01, "both ways: %s" % box)
+	assert_lt(Vector2(box.get_center().x, box.get_center().z).length(), 0.005, "centred: %s" % box)
+	var reach := {}
+	for v in lod0:
+		if v.y - box.position.y > 0.02:
+			continue
+		var side := "+x" if v.x > absf(v.z) else "-x" if -v.x > absf(v.z) else "+z" if v.z > 0.0 else "-z"
+		reach[side] = maxf(reach.get(side, 0.0), Vector2(v.x, v.z).length())
+	assert_eq(reach.size(), 4, "its plinth stands on the ground all round: %s" % reach)
+	for side in reach:
+		assert_almost_eq(reach[side], 0.1, 0.01, "at the ground it is its plinth, no wider (%s): %s" % [side, reach])
+
+
+func test_a_ghost_garment_with_a_pointed_hem_stands_upright_and_not_on_its_hem() -> void:
+	if not _has_blender():
+		pending("Blender is not installed (it is a build-time tool, not a gate)")
+		return
+	# sample_dense_glb.py --shape waistcoat: the vest, its hem cut to two
+	# points in front that hang 0.12 m lower than its back, with a notch
+	# between them, as the test set's vest's V-front did (#145). Its hem
+	# (but the notch) lies on one plane, about 20 degrees off level and the
+	# largest flat face of its hull (7%), on which the cleanup stood it: it
+	# leaned 20.5 degrees and came out 0.39 m deep. Gear is a ghost garment,
+	# held upright by its invisible body, so only the view's pitch (0) is
+	# undone.
+	var raw := _scratch("raw")
+	var made := _blender(SAMPLE, ["--out", raw.path_join("sample_waistcoat_1.glb"), "--shape", "waistcoat"])
+	assert_eq(made[0], 0, made[1])
+	var out := _scratch("out")
+	var result := _blender(CLEANUP, ["--batch", ProjectSettings.globalize_path(BATCH), "--in", raw,
+		"--out", out, "--report", _scratch("report.json")])
+	assert_eq(result[0], 0, result[1])
+	assert_eq(_report().get("sample_waistcoat_1", {}).get("status"), "ok", result[1])
+	var lines: String = result[1].get_slice("sample_waistcoat_1: raw", 1)
+	assert_string_contains(lines, "a ghost garment, held upright by its invisible body, so not stood on its hem")
+	assert_string_contains(lines, "its mirror plane lined up with the front", "its symmetry turns it to the front")
+
+	# LOD0 stands upright, 0.6 m high (gear's size): as deep as the
+	# waistcoat (0.4 m of its 1.12 m), not leaning, and wider than deep.
+	var lod0 := _glb_vertices(out.path_join("sample_waistcoat_1.glb"), "sample_waistcoat_1_LOD0")
+	assert_false(lod0.is_empty(), "LOD0 loads")
+	if lod0.is_empty():
+		return
+	var box := AABB(lod0[0], Vector3.ZERO)
+	for v in lod0:
+		box = box.expand(v)
+	assert_almost_eq(box.size.y, 0.6, 0.006, "it is its size high: %s" % box)
+	assert_lt(box.size.z, 0.24, "it doesn't lean (stood on its hem, it was 0.39 m deep): %s" % box)
+	assert_gt(box.size.x, box.size.z * 1.5, "it spans x, across the front: %s" % box)
+	# Its points, the lowest of it, are at its front (+Z), one either side
+	# of the notch: facing sideways, they would be at a side.
+	var left := 0
+	var right := 0
+	for v in lod0:
+		if v.y - box.position.y > 0.005:
+			continue
+		assert_gt(v.z, box.get_center().z, "only its front is lowest: %s" % v)
+		left += 1 if v.x < box.get_center().x - 0.01 else 0
+		right += 1 if v.x > box.get_center().x + 0.01 else 0
+	assert_true(left > 0 and right > 0, "a point either side of the front: %d left, %d right" % [left, right])

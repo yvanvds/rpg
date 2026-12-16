@@ -1,0 +1,622 @@
+{
+ "anvil_1": {
+  "bounds": {
+   "dropped_area": 0.01,
+   "lean_deg": 1.0,
+   "oval": 1.02,
+   "pieces": 1
+  },
+  "ceiling": 4000,
+  "error": 0.00495302604718341,
+  "fragments": {
+   "dropped": 0,
+   "dropped_area": 0.0
+  },
+  "lean": null,
+  "lods": [
+   878,
+   436,
+   218
+  ],
+  "oval": null,
+  "pieces": 1,
+  "reason": null,
+  "seconds": 26.7,
+  "shadows": {
+   "dropped": 0,
+   "dropped_area": 0.0,
+   "fused": 0
+  },
+  "status": "ok",
+  "tolerance": 0.005
+ },
+ "axe_battle_1": {
+  "bounds": {
+   "dropped_area": 0.01,
+   "lean_deg": 1.0,
+   "oval": 1.02,
+   "pieces": 1
+  },
+  "ceiling": 3000,
+  "error": 0.004481422202661635,
+  "fragments": {
+   "dropped": 0,
+   "dropped_area": 0.0
+  },
+  "lean": null,
+  "lods": [
+   208,
+   102,
+   50
+  ],
+  "oval": null,
+  "pieces": 1,
+  "reason": null,
+  "seconds": 18.5,
+  "shadows": {
+   "dropped": 0,
+   "dropped_area": 0.0,
+   "fused": 0
+  },
+  "status": "ok",
+  "tolerance": 0.005
+ },
+ "barrel_oak_1": {
+  "bounds": {
+   "dropped_area": 0.01,
+   "lean_deg": 1.0,
+   "oval": 1.02,
+   "pieces": 1
+  },
+  "ceiling": 4000,
+  "error": 0.004778234562836588,
+  "fragments": {
+   "dropped": 1,
+   "dropped_area": 2e-05
+  },
+  "lean": null,
+  "lods": [
+   1446,
+   718,
+   360
+  ],
+  "oval": null,
+  "pieces": 1,
+  "reason": null,
+  "seconds": 32.2,
+  "shadows": {
+   "dropped": 0,
+   "dropped_area": 0.0,
+   "fused": 0
+  },
+  "status": "ok",
+  "tolerance": 0.005
+ },
+ "bed_straw_1": {
+  "bounds": {
+   "dropped_area": 0.01,
+   "lean_deg": 1.0,
+   "oval": 1.02,
+   "pieces": 1
+  },
+  "ceiling": 4000,
+  "error": 0.004948932123148725,
+  "fragments": {
+   "dropped": 11,
+   "dropped_area": 0.00025
+  },
+  "lean": null,
+  "lods": [
+   2868,
+   1426,
+   712
+  ],
+  "oval": null,
+  "pieces": 1,
+  "reason": null,
+  "seconds": 30.5,
+  "shadows": {
+   "dropped": 0,
+   "dropped_area": 0.0,
+   "fused": 0
+  },
+  "status": "ok",
+  "tolerance": 0.005
+ },
+ "bookshelf_1": {
+  "bounds": {
+   "dropped_area": 0.01,
+   "lean_deg": 1.0,
+   "oval": 1.02,
+   "pieces": 1
+  },
+  "ceiling": 4000,
+  "error": 0.004949732255190618,
+  "fragments": {
+   "dropped": 0,
+   "dropped_area": 0.0
+  },
+  "lean": null,
+  "lods": [
+   1380,
+   686,
+   370
+  ],
+  "oval": null,
+  "pieces": 1,
+  "reason": null,
+  "seconds": 29.5,
+  "shadows": {
+   "dropped": 0,
+   "dropped_area": 0.0,
+   "fused": 0
+  },
+  "status": "ok",
+  "tolerance": 0.005
+ },
+ "boots_leather_1": {
+  "bounds": {
+   "dropped_area": 0.01,
+   "lean_deg": 1.0,
+   "oval": 1.02,
+   "pieces": 1
+  },
+  "ceiling": 4000,
+  "error": 0.004877549377270046,
+  "fragments": {
+   "dropped": 3,
+   "dropped_area": 4e-05
+  },
+  "lean": null,
+  "lods": [
+   2386,
+   1186,
+   592
+  ],
+  "oval": null,
+  "pieces": 2,
+  "reason": null,
+  "seconds": 37.3,
+  "shadows": {
+   "dropped": 0,
+   "dropped_area": 0.0,
+   "fused": 0
+  },
+  "status": "ok",
+  "tolerance": 0.005
+ },
+ "bow_recurve_1": {
+  "bounds": {
+   "dropped_area": 0.01,
+   "lean_deg": 1.0,
+   "oval": 1.02,
+   "pieces": 1
+  },
+  "ceiling": 3000,
+  "error": 0.004554689775865823,
+  "fragments": {
+   "dropped": 0,
+   "dropped_area": 0.0
+  },
+  "lean": null,
+  "lods": [
+   238,
+   118,
+   58
+  ],
+  "oval": null,
+  "pieces": 1,
+  "reason": null,
+  "seconds": 18.5,
+  "shadows": {
+   "dropped": 0,
+   "dropped_area": 0.0,
+   "fused": 0
+  },
+  "status": "ok",
+  "tolerance": 0.005
+ },
+ "chair_wooden_1": {
+  "bounds": {
+   "dropped_area": 0.01,
+   "lean_deg": 1.0,
+   "oval": 1.02,
+   "pieces": 1
+  },
+  "ceiling": 4000,
+  "error": 0.004988759364932777,
+  "fragments": {
+   "dropped": 0,
+   "dropped_area": 0.0
+  },
+  "lean": null,
+  "lods": [
+   606,
+   300,
+   162
+  ],
+  "oval": null,
+  "pieces": 1,
+  "reason": null,
+  "seconds": 25.4,
+  "shadows": {
+   "dropped": 0,
+   "dropped_area": 0.0,
+   "fused": 0
+  },
+  "status": "ok",
+  "tolerance": 0.005
+ },
+ "clockwork_device_1": {
+  "bounds": {
+   "dropped_area": 0.01,
+   "lean_deg": 1.0,
+   "oval": 1.02,
+   "pieces": 1
+  },
+  "ceiling": 4000,
+  "error": 0.0054269255837425595,
+  "fragments": {
+   "dropped": 10,
+   "dropped_area": 4e-05
+  },
+  "lean": null,
+  "lods": [
+   3980,
+   1980,
+   990
+  ],
+  "oval": null,
+  "pieces": 1,
+  "reason": null,
+  "seconds": 33.5,
+  "shadows": {
+   "dropped": 0,
+   "dropped_area": 0.0,
+   "fused": 0
+  },
+  "status": "ok",
+  "tolerance": 0.005
+ },
+ "crate_wooden_1": {
+  "bounds": {
+   "dropped_area": 0.01,
+   "lean_deg": 1.0,
+   "oval": 1.02,
+   "pieces": 1
+  },
+  "ceiling": 4000,
+  "error": 0.004356841542175976,
+  "fragments": {
+   "dropped": 1,
+   "dropped_area": 1e-05
+  },
+  "lean": null,
+  "lods": [
+   1992,
+   990,
+   494
+  ],
+  "oval": null,
+  "pieces": 1,
+  "reason": null,
+  "seconds": 42.2,
+  "shadows": {
+   "dropped": 0,
+   "dropped_area": 0.0,
+   "fused": 0
+  },
+  "status": "ok",
+  "tolerance": 0.005
+ },
+ "gloves_leather_1": {
+  "bounds": {
+   "dropped_area": 0.01,
+   "lean_deg": 1.0,
+   "oval": 1.02,
+   "pieces": 1
+  },
+  "ceiling": 4000,
+  "error": 0.004951612262188326,
+  "fragments": {
+   "dropped": 0,
+   "dropped_area": 0.0
+  },
+  "lean": null,
+  "lods": [
+   1818,
+   904,
+   450
+  ],
+  "oval": null,
+  "pieces": 2,
+  "reason": null,
+  "seconds": 29.1,
+  "shadows": {
+   "dropped": 0,
+   "dropped_area": 0.0,
+   "fused": 0
+  },
+  "status": "ok",
+  "tolerance": 0.005
+ },
+ "hat_wide_brim_1": {
+  "bounds": {
+   "dropped_area": 0.01,
+   "lean_deg": 1.0,
+   "oval": 1.02,
+   "pieces": 1
+  },
+  "ceiling": 4000,
+  "error": 0.0049549415604107925,
+  "fragments": {
+   "dropped": 0,
+   "dropped_area": 0.0
+  },
+  "lean": null,
+  "lods": [
+   768,
+   382,
+   190
+  ],
+  "oval": null,
+  "pieces": 1,
+  "reason": null,
+  "seconds": 27.8,
+  "shadows": {
+   "dropped": 0,
+   "dropped_area": 0.0,
+   "fused": 0
+  },
+  "status": "ok",
+  "tolerance": 0.005
+ },
+ "key_ornate_1": {
+  "bounds": {
+   "dropped_area": 0.01,
+   "lean_deg": 1.0,
+   "oval": 1.02,
+   "pieces": 1
+  },
+  "ceiling": 4000,
+  "error": 0.00473178548563738,
+  "fragments": {
+   "dropped": 0,
+   "dropped_area": 0.0
+  },
+  "lean": null,
+  "lods": [
+   404,
+   200,
+   100
+  ],
+  "oval": null,
+  "pieces": 1,
+  "reason": null,
+  "seconds": 20.4,
+  "shadows": {
+   "dropped": 0,
+   "dropped_area": 0.0,
+   "fused": 0
+  },
+  "status": "ok",
+  "tolerance": 0.005
+ },
+ "mushroom_cluster_1": {
+  "bounds": {
+   "dropped_area": 0.01,
+   "lean_deg": 1.0,
+   "oval": 1.02,
+   "pieces": 1
+  },
+  "ceiling": 4000,
+  "error": 0.0048250085945862045,
+  "fragments": {
+   "dropped": 11,
+   "dropped_area": 0.00024
+  },
+  "lean": null,
+  "lods": [
+   2502,
+   1244,
+   622
+  ],
+  "oval": null,
+  "pieces": 1,
+  "reason": null,
+  "seconds": 35.3,
+  "shadows": {
+   "dropped": 0,
+   "dropped_area": 0.0,
+   "fused": 0
+  },
+  "status": "ok",
+  "tolerance": 0.005
+ },
+ "pistol_flintlock_1": {
+  "bounds": {
+   "dropped_area": 0.01,
+   "lean_deg": 1.0,
+   "oval": 1.02,
+   "pieces": 1
+  },
+  "ceiling": 3000,
+  "error": 0.0048492857051314784,
+  "fragments": {
+   "dropped": 0,
+   "dropped_area": 0.0
+  },
+  "lean": null,
+  "lods": [
+   402,
+   198,
+   98
+  ],
+  "oval": null,
+  "pieces": 1,
+  "reason": null,
+  "seconds": 19.9,
+  "shadows": {
+   "dropped": 0,
+   "dropped_area": 0.0,
+   "fused": 0
+  },
+  "status": "ok",
+  "tolerance": 0.005
+ },
+ "rock_mossy_1": {
+  "bounds": {
+   "dropped_area": 0.01,
+   "lean_deg": 1.0,
+   "oval": 1.02,
+   "pieces": 1
+  },
+  "ceiling": 4000,
+  "error": 0.004670780934393416,
+  "fragments": {
+   "dropped": 0,
+   "dropped_area": 0.0
+  },
+  "lean": null,
+  "lods": [
+   926,
+   460,
+   230
+  ],
+  "oval": null,
+  "pieces": 1,
+  "reason": null,
+  "seconds": 35.1,
+  "shadows": {
+   "dropped": 0,
+   "dropped_area": 0.0,
+   "fused": 0
+  },
+  "status": "ok",
+  "tolerance": 0.005
+ },
+ "staff_wizard_1": {
+  "bounds": {
+   "dropped_area": 0.01,
+   "lean_deg": 1.0,
+   "oval": 1.02,
+   "pieces": 1
+  },
+  "ceiling": 3000,
+  "error": 0.004558406646052997,
+  "fragments": {
+   "dropped": 1,
+   "dropped_area": 0.00019
+  },
+  "lean": null,
+  "lods": [
+   338,
+   168,
+   82
+  ],
+  "oval": null,
+  "pieces": 1,
+  "reason": null,
+  "seconds": 18.1,
+  "shadows": {
+   "dropped": 0,
+   "dropped_area": 0.0,
+   "fused": 0
+  },
+  "status": "ok",
+  "tolerance": 0.005
+ },
+ "table_tavern_1": {
+  "bounds": {
+   "dropped_area": 0.01,
+   "lean_deg": 1.0,
+   "oval": 1.02,
+   "pieces": 1
+  },
+  "ceiling": 4000,
+  "error": 0.004722304466283984,
+  "fragments": {
+   "dropped": 0,
+   "dropped_area": 0.0
+  },
+  "lean": null,
+  "lods": [
+   840,
+   416,
+   208
+  ],
+  "oval": null,
+  "pieces": 1,
+  "reason": null,
+  "seconds": 30.1,
+  "shadows": {
+   "dropped": 0,
+   "dropped_area": 0.0,
+   "fused": 0
+  },
+  "status": "ok",
+  "tolerance": 0.005
+ },
+ "tome_arcane_1": {
+  "bounds": {
+   "dropped_area": 0.01,
+   "lean_deg": 1.0,
+   "oval": 1.02,
+   "pieces": 1
+  },
+  "ceiling": 4000,
+  "error": 0.004983392341195474,
+  "fragments": {
+   "dropped": 0,
+   "dropped_area": 0.0
+  },
+  "lean": null,
+  "lods": [
+   506,
+   250,
+   124
+  ],
+  "oval": null,
+  "pieces": 1,
+  "reason": null,
+  "seconds": 26.4,
+  "shadows": {
+   "dropped": 0,
+   "dropped_area": 0.0,
+   "fused": 0
+  },
+  "status": "ok",
+  "tolerance": 0.005
+ },
+ "workbench_tinker_1": {
+  "bounds": {
+   "dropped_area": 0.01,
+   "lean_deg": 1.0,
+   "oval": 1.02,
+   "pieces": 1
+  },
+  "ceiling": 4000,
+  "error": 0.004954944338856473,
+  "fragments": {
+   "dropped": 1,
+   "dropped_area": 1e-05
+  },
+  "lean": null,
+  "lods": [
+   1914,
+   952,
+   474
+  ],
+  "oval": null,
+  "pieces": 1,
+  "reason": null,
+  "seconds": 32.0,
+  "shadows": {
+   "dropped": 0,
+   "dropped_area": 0.0,
+   "fused": 0
+  },
+  "status": "ok",
+  "tolerance": 0.005
+ }
+}

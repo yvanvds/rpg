@@ -235,16 +235,18 @@ func test_report_values_past_their_bounds_are_flagged() -> void:
 	var bounds := {"lean_deg": 1.0, "oval": 1.02, "pieces": 1.0, "dropped_area": 0.01}
 	var good := {"lods": [1200.0, 600.0, 300.0], "ceiling": 4000.0, "error": 0.004, "tolerance": 0.005,
 		"lean": [2.5, 0.1], "oval": null, "pieces": 1.0, "fragments": {"dropped": 2.0, "dropped_area": 0.002},
-		"bounds": bounds}
+		"shadows": {"dropped": 2.0, "dropped_area": 0.059}, "bounds": bounds}
 	var rows := AssetTriageData.report_rows(good)
 	var labels := rows.map(func(row: Dictionary) -> String: return row.label)
-	assert_eq(labels, ["Triangles", "Error", "Lean", "Oval", "Fragments"])
+	assert_eq(labels, ["Triangles", "Error", "Lean", "Oval", "Fragments", "Shadows"])
 	for row in rows:
 		assert_false(row.flagged, "%s: %s is within its bound" % [row.label, row.text])
 	assert_string_contains(rows[0].text, "LOD0 1200, LOD1 600, LOD2 300 (ceiling 4000)")
 	assert_string_contains(rows[2].text, "2.5° → 0.1°")
 	assert_eq(rows[3].text, "not rounded up")
 	assert_string_contains(rows[4].text, "1 piece; 2 dropped (0.20% of the area)")
+	assert_eq(rows[5].text, "2 dropped from its base (5.90% of the area)",
+		"the cast shadows the cleanup dropped (#143) are shown, and not flagged: dropping them is the fix")
 
 	var bad := good.duplicate(true)
 	bad.lods = [4200.0, 2000.0]
@@ -252,11 +254,21 @@ func test_report_values_past_their_bounds_are_flagged() -> void:
 	bad.lean = [2.5, 1.6]
 	bad.oval = [1.19, 1.05]
 	bad.pieces = 3.0
+	bad.erase("shadows")
 	for row in AssetTriageData.report_rows(bad):
 		assert_true(row.flagged, "%s: %s is past its bound" % [row.label, row.text])
 	bad = good.duplicate(true)
 	bad.fragments.dropped_area = 0.03
 	assert_true(AssetTriageData.report_rows(bad)[4].flagged, "a big dropped share may be a part that broke off")
+	bad = good.duplicate(true)
+	bad.shadows.fused = 1.0
+	assert_eq(AssetTriageData.report_rows(bad)[5].text, "2 dropped from its base (1 fused to it) (5.90% of the area)",
+		"and how many of them were fused to the model (#144)")
+	bad = good.duplicate(true)
+	bad.shadows.dropped = 0.0
+	assert_eq(AssetTriageData.report_rows(bad)[5].text, "none dropped")
+	bad.erase("shadows")
+	assert_eq(AssetTriageData.report_rows(bad).size(), 5, "a report from before #143 has no Shadows row")
 	var none := AssetTriageData.report_rows({})
 	assert_eq(none.size(), 1)
 	assert_string_contains(none[0].text, "no cleanup report")
@@ -325,16 +337,110 @@ func test_a_reprompt_needs_the_note_field() -> void:
 	assert_eq(scene.keys.size(), 2, "nothing moved on")
 	scene.note_field.text = "green panes"
 	scene.in_source_toggle.button_pressed = true
-	scene.defect_picker.select(1)
 	assert_eq(scene.give_verdict("reprompt"), "")
 	var verdict: Dictionary = _read_json("tools/asset_reviews.json")["verdicts"]["two_images/brass_lantern_1"]
 	assert_eq(verdict.note, "green panes")
 	assert_true(verdict.in_source_image)
 	assert_eq(scene.note_field.text, "", "the note is cleared for the next model")
 	assert_false(scene.in_source_toggle.button_pressed)
+	scene.defect_picker.select(1)
 	assert_eq(scene.give_defect(), "")
 	assert_eq(_read_json("tools/asset_reviews.json")["verdicts"]["two_images/brass_lantern_2"].tag,
 		_data().tally_tags()[1], "Cleanup gives the defect picked")
+
+
+func test_cleanup_needs_a_defect_picked_and_the_pick_clears_on_the_next_model() -> void:
+	_make_glb(_path("assets/generated/two_images/brass_lantern_1.glb"))
+	_make_glb(_path("assets/generated/two_images/brass_lantern_2.glb"))
+	var scene := await _scene(_data())
+	var picker: OptionButton = scene.defect_picker
+	assert_eq(picker.selected, -1, "no defect is picked at the start")
+	assert_eq(picker.text, scene.PICK_DEFECT, "the picker asks for one")
+	assert_true(scene.cleanup_button.disabled, "Cleanup is off until a defect is picked")
+	var before := FileAccess.get_file_as_string(_path("tools/asset_reviews.json"))
+	assert_eq(scene.give_defect(), "no defect picked")
+	assert_eq(FileAccess.get_file_as_string(_path("tools/asset_reviews.json")), before, "no verdict is written")
+	assert_eq(scene.current_key(), "two_images/brass_lantern_1", "nothing moved on")
+
+	var fragments := -1
+	for i in picker.item_count:
+		if picker.get_item_metadata(i) == "cleanup:fragments":
+			fragments = i
+	assert_gt(fragments, -1, "fragments is a defect to pick")
+	picker.select(fragments)
+	picker.item_selected.emit(fragments)
+	assert_false(scene.cleanup_button.disabled, "a defect picked turns Cleanup on")
+	scene.cleanup_button.pressed.emit()
+	await wait_process_frames(1)
+	assert_eq(_read_json("tools/asset_reviews.json")["verdicts"]["two_images/brass_lantern_1"].tag,
+		"cleanup:fragments")
+	assert_eq(scene.current_key(), "two_images/brass_lantern_2", "the next model is shown")
+	assert_eq(picker.selected, -1, "with no defect picked")
+	assert_eq(picker.text, scene.PICK_DEFECT)
+	assert_true(scene.cleanup_button.disabled)
+
+	picker.select(fragments)
+	picker.item_selected.emit(fragments)
+	scene.previous()
+	assert_eq(scene.current_key(), "two_images/brass_lantern_2", "the only model left")
+	scene.set_show_triaged(true)
+	scene.select_model(0)
+	assert_eq(scene.current_key(), "two_images/brass_lantern_1")
+	assert_eq(picker.selected, -1, "moving to another model clears the pick")
+	assert_true(scene.cleanup_button.disabled)
+
+
+# --- The layout -----------------------------------------------------------------
+
+
+func test_every_panel_fits_the_window_at_1280x720() -> void:
+	await _check_fits(Vector2i(1280, 720))
+
+
+func test_every_panel_fits_the_window_at_2560x1440() -> void:
+	await _check_fits(Vector2i(2560, 1440))
+
+
+## Shows the scene, with a long estimate and long report rows, in a window
+## of [param size]; the Models, Verdict and Queue Estimate panels and the
+## model view all lie inside it, and the panels' long lines wrap.
+func _check_fits(size: Vector2i) -> void:
+	_make_glb(_path("assets/generated/two_images/brass_lantern_1.glb"))
+	_make_glb(_path("assets/generated/two_images/brass_lantern_2.glb"))
+	DirAccess.make_dir_recursive_absolute(_path("asset_data/two_images"))
+	Image.create(64, 64, false, Image.FORMAT_RGB8).save_png(_path("asset_data/two_images/brass_lantern_1.png"))
+	var data := _data()
+	data.queue_script = _path("no_such_dir/asset_queue.py")
+	var holder := SubViewportContainer.new()
+	var window := SubViewport.new()
+	window.size = size
+	holder.add_child(window)
+	add_child_autofree(holder)
+	var scene: Control = SCENE.instantiate()
+	scene.data = data
+	window.add_child(scene)
+	await wait_process_frames(3)
+	# The tallest the panels get: many models, a long estimate error.
+	for i in 40:
+		scene.get_list().add_row("model %d" % i, "batch")
+	var long_line := "Applying would stop: two_images/brass_lantern_1: reprompt: the request is already queued. ".repeat(12)
+	scene.get_estimate_error_label().text = long_line
+	scene.get_problem_label().text = long_line
+	await wait_process_frames(3)
+	var bounds := Rect2(Vector2.ZERO, Vector2(size))
+	var panels := {"Models": scene.get_list_window(), "Verdict": scene.get_verdict_window(),
+		"Queue Estimate": scene.get_estimate_window(), "the model view": scene.find_child("View", true, false)}
+	for name: String in panels:
+		var rect: Rect2 = (panels[name] as Control).get_global_rect()
+		assert_true(bounds.encloses(rect), "%s at %s is inside the %dx%d window" % [name, rect, size.x, size.y])
+		assert_gt(rect.size.x, 0.0, "%s has room" % name)
+	var error: Label = scene.get_estimate_error_label()
+	assert_true(error.visible)
+	assert_lte(error.get_global_rect().size.x, scene.get_estimate_window().get_global_rect().size.x,
+		"the estimate's long line wraps inside its panel")
+	assert_gt(error.get_line_count(), 1, "onto several lines")
+	var models_rect: Rect2 = scene.get_list_window().get_global_rect()
+	assert_lte(models_rect.end.y, bounds.end.y, "the long Models list scrolls instead of growing")
 
 
 func test_the_source_image_is_shown_when_it_is_there() -> void:
@@ -415,8 +521,9 @@ func test_end_to_end_on_a_model_the_cleanup_made() -> void:
 	assert_eq(scene.lod_count, 3, "LOD0 to LOD2")
 	var rows: Array[Dictionary] = scene.get_number_rows()
 	var labels := rows.map(func(row: Dictionary) -> String: return row.label)
-	assert_eq(labels, ["Triangles", "Error", "Lean", "Oval", "Fragments"],
+	assert_eq(labels, ["Triangles", "Error", "Lean", "Oval", "Fragments", "Shadows"],
 		"the numbers come from the cleanup_report.json the cleanup kept beside it")
+	assert_eq(rows[5].text, "none dropped", "the box cast no shadow (#143)")
 	for row in rows:
 		assert_false(row.flagged, "%s: %s is within its bound" % [row.label, row.text])
 	assert_eq(rows[3].text, "not rounded up", "a container is squared up, not rounded up")
