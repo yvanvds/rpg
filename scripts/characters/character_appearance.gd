@@ -519,8 +519,8 @@ static func _lods(mesh: ArrayMesh, surface: int) -> Dictionary:
 ## rest fixer made more than a translation) carries them into the
 ## skeleton's space. The rests' rotations stay, so the animations still fit;
 ## the bind poses are redone so the shaped mesh sits on the moved joints;
-## the motion scale follows the hips' height, so the feet stay on the
-## ground; and the legs' scales ([method leg_scales] and
+## the motion scale follows the hips' height above their parent, so the
+## feet stay on the ground; and the legs' scales ([method leg_scales] and
 ## [method leg_length_scale]) are kept for the clips' ground speeds and the
 ## body's movement speed.
 static func _fit_skeleton(skeleton: Skeleton3D, meshes: Array[MeshInstance3D], weights: Dictionary) -> void:
@@ -595,9 +595,14 @@ static func _fit_skeleton(skeleton: Skeleton3D, meshes: Array[MeshInstance3D], w
 	skeleton.set_meta(META_LEG_SCALES, now / before if valid else Vector2.ONE)
 	skeleton.set_meta(META_LEG_LENGTH_SCALE,
 			(now.x + now.y) / (before.x + before.y) if valid else 1.0)
+	# The clips' hips position track sets the hips' position in their
+	# parent's (Root's) space, times the motion scale. Some shapes move Root
+	# up (the dwarf's by about 3 cm), and the hips' rest with it; the hips'
+	# height above Root, not above the ground, is what the track has to
+	# reach, or the body stands Root's move above the ground (#156).
 	var hips := skeleton.find_bone(HIPS)
-	if hips >= 0 and global_rests[hips].origin.y > 0.0:
-		skeleton.motion_scale = original.motion_scale * origins[hips].y / global_rests[hips].origin.y
+	if hips >= 0 and rests[hips].origin.y > 0.0:
+		skeleton.motion_scale = original.motion_scale * skeleton.get_bone_rest(hips).origin.y / rests[hips].origin.y
 
 
 ## How long [param model]'s thighs (x) and shins (y) are next to the base

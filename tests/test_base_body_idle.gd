@@ -112,9 +112,8 @@ func test_the_feet_stay_planted_through_the_cycle() -> void:
 ## with the ankle, 8 cm off the ground; a foot left at its rest angle points
 ## its toes up. The library's clips pitch it down about 30°, and put the
 ## ball on the ground: this idle puts it where the library's idle does, on
-## every body (the dwarf's whole body stands about 2 cm up in every clip,
-## #156), and on the ground for the human. Both feet point straight ahead,
-## neither turned in nor out.
+## the ground on every body (the dwarf's too, #156). Both feet point
+## straight ahead, neither turned in nor out.
 func test_the_feet_point_straight_ahead_ball_on_the_ground_ankles_level() -> void:
 	var library_pitch := 0.0
 	for race in RACES:
@@ -129,8 +128,7 @@ func test_the_feet_point_straight_ahead_ball_on_the_ground_ankles_level() -> voi
 				var ankle: Vector3 = j[side + "Foot"]
 				var ball: Vector3 = j[side + "Toes"]
 				assert_almost_eq(ball.y, old.LeftToes.y, 0.01, "%s: the ball of the %s foot as low as the library's" % [label, side])
-				if race == "human":
-					assert_between(ball.y, -0.01, 0.01, "%s: the ball of the %s foot on the ground" % [label, side])
+				assert_between(ball.y, -0.01, 0.01, "%s: the ball of the %s foot on the ground" % [label, side])
 				var pitch := rad_to_deg(asin((ankle.y - ball.y) / ankle.distance_to(ball)))
 				assert_almost_eq(pitch, library_pitch, 5.0, "%s: the %s foot pitched as the library's" % [label, side])
 				# The foot points straight ahead (the body faces +z, its

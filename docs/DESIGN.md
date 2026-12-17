@@ -1201,7 +1201,9 @@ an NPC of another race (Fizzwick, a gnome) is still a KayKit character (see
     `assets/characters/base_body/blend_shapes.json`. `CharacterAppearance`
     moves the skeleton's rests (and redoes the bind poses) to match, so
     knees and elbows bend where the shaped body has them, and scales the
-    skeleton's motion scale with the hips' height. Every shape keeps the
+    skeleton's motion scale with the hips' height above the `Root` bone
+    (the clips' hips track is in `Root`'s space, and some shapes, the
+    dwarf's among them, move `Root` up; #156). Every shape keeps the
     soles where they were, so any body stands and walks on the ground.
   - **Face sliders never change the cranium**: a face shape that moves the
     top of the head (within 3.5 cm of the crown) or the back of it (more
