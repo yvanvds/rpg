@@ -162,10 +162,14 @@ func _frame(camera: Camera3D, model: Node3D) -> void:
 	if bone < 0:
 		bone = skeleton.find_bone(CharacterGear.HEAD_BONE)
 	var head := skeleton.global_transform * skeleton.get_bone_global_pose(bone).origin
+	# A skinned mesh's bounds are its rest's, which the pose does not move:
+	# they move with the head, as far as the pose lifts or drops it.
+	var lift := head.y - (skeleton.global_transform * skeleton.get_bone_global_rest(bone).origin).y
 	var top := head.y
 	for instance: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		if instance.is_visible_in_tree():
-			top = maxf(top, (instance.global_transform * instance.get_aabb()).end.y)
+			var skinned := not instance.skeleton.is_empty()
+			top = maxf(top, (instance.global_transform * instance.get_aabb()).end.y + (lift if skinned else 0.0))
 	var bottom := head.y - (BASE_BODY_BUST_BELOW_HEAD if NpcBody.is_base_body(model) else BUST_BELOW_HEAD)
 	var height := (top - bottom) * (1.0 + 2.0 * MARGIN)
 	var centre := Vector3(head.x, (top + bottom) / 2.0, head.z)
