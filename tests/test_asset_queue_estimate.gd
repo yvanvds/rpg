@@ -24,8 +24,19 @@ func before_each() -> void:
 	_write("asset_batches/two_images.json", FileAccess.get_file_as_string(TWO_IMAGES))
 	_write("tools/asset_reviews.json", "{\"_comment\": \"\", \"verdicts\": {}}\n")
 	_write("tools/asset_manifest.json", "{\"_comment\": \"\", \"assets\": {}, \"hand_made\": []}\n")
-	_write("timings.json", FileAccess.get_file_as_string(TIMINGS))
+	_write("timings.json", _starting_timings())
 	_requests([])
+
+
+## The committed timings.json without its recorded sessions: the tests work
+## out what they expect from the starting figures, and the real sessions
+## (asset_queue.py record-session, appended at the end of the file) would
+## replace them. Text, not JSON.stringify, which writes integers as floats.
+func _starting_timings() -> String:
+	var text := FileAccess.get_file_as_string(TIMINGS)
+	var sessions := RegEx.create_from_string("\"sessions\":\\s*\\[[\\s\\S]*\\]")
+	assert_not_null(sessions.search(text), "timings.json ends with its sessions")
+	return sessions.sub(text, "\"sessions\": []")
 
 
 func after_each() -> void:
