@@ -33,9 +33,13 @@ instance running for the session's work; `down` ends it.
 up destroys the instance it rented on every failure, on an error in this
 tool and on Ctrl-C (or SIGTERM, SIGHUP). down destroys every instance
 labelled as this pipeline's and waits until vast.ai no longer lists them; it
-is safe to run again. status lists them, how long they have run and what
-they have cost so far, and warns about stopped ones, which still bill their
-disk.
+is safe to run again. Every destroy is `vastai destroy instance ID -y` (the
+CLI asks to confirm without -y, and aborts on the closed stdin: #157),
+asked up to three times, and then confirmed by the instance list: an
+instance still listed after three minutes is reported as NOT DESTROYED, and
+the command fails. A CLI that asks to confirm in spite of -y fails it at
+once. status lists them, how long they have run and what they have cost so
+far, and warns about stopped ones, which still bill their disk.
 
 --dry-run needs no CLI and no key, and rents nothing: it prints the filters,
 the price cap, the steps and the dead-man switch's command.
@@ -43,8 +47,9 @@ the price cap, the steps and the dead-man switch's command.
 The session's state (instance id, address, deadline, budget; never the key)
 is in $RPG_VAST_STATE (default ~/.cache/rpg-asset-pipeline/vast_session).
 For the tests, RPG_VASTAI, RPG_SSH and RPG_SCP replace the commands it runs
-(fake_vast.py stands in for all three), and RPG_VAST_POLL sets the seconds
-between polls. Standard library only.
+(fake_vast.py stands in for all three), RPG_VAST_POLL sets the seconds
+between polls and RPG_VAST_DOWN_TIMEOUT how long a destroy is waited for.
+Standard library only.
 """
 
 import argparse
@@ -96,6 +101,13 @@ RUN_TIMEOUT_S = 20 * 60
 SSH_TIMEOUT_S = 5 * 60
 ARM_TIMEOUT_S = 2 * 60
 DOWN_TIMEOUT_S = 3 * 60
+# How many times destroying an instance is asked for, spread over
+# DOWN_TIMEOUT_S, before up or down gives up on it and says so.
+DESTROY_TRIES = 3
+# What the vastai CLI prints when it asked for a confirmation and got none:
+# 1.14.0 asks before every destroy unless it is given -y (#157), and answers
+# EOF on stdin with "Aborted." and exit code 0.
+REFUSED_MARKS = ("Aborted.", "[y/N]", "[y/n]", "Are you sure")
 REMOTE_CHECK_DIR = "/root/rpg_check"
 REMOTE_DEADMAN = "/root/rpg_deadman.sh"
 DEADMAN_LOG = "/root/rpg-deadman.log"
@@ -112,6 +124,10 @@ def say(message=""):
 
 class SessionError(Exception):
     pass
+
+
+class PromptRefused(SessionError):
+    """The vastai CLI asked for a confirmation, read none, and did nothing."""
 
 
 class Interrupted(BaseException):
@@ -155,6 +171,10 @@ def clear_state():
 
 def poll_s():
     return float(os.environ.get("RPG_VAST_POLL", "10"))
+
+
+def down_timeout_s():
+    return float(os.environ.get("RPG_VAST_DOWN_TIMEOUT", DOWN_TIMEOUT_S))
 
 
 def command(name, default):
@@ -245,18 +265,30 @@ def vastai(*args, parse=True):
     if result.returncode != 0:
         raise SessionError(f"`vastai {' '.join(map(str, args[:2]))}` failed: "
                            f"{(result.stderr or result.stdout).strip()[:300]}")
+    if parse:
+        try:
+            return json.loads(result.stdout)
+        except ValueError:
+            pass
+    # stdin is /dev/null: a CLI that asks to confirm reads EOF, aborts and
+    # still exits 0 (#157). Never take that for done. (Only on an answer that
+    # is not JSON: an instance's status message may say anything.)
+    said = result.stdout + result.stderr
+    if any(mark in said for mark in REFUSED_MARKS):
+        raise PromptRefused(f"`vastai {' '.join(map(str, args[:2]))}` asked for a confirmation and did nothing: "
+                            f"{' '.join(said.split())[:300]}")
     if not parse:
         return result.stdout
-    try:
-        return json.loads(result.stdout)
-    except ValueError:
-        raise SessionError(f"`vastai {' '.join(map(str, args[:2]))}` gave no JSON: {result.stdout.strip()[:300]}")
+    raise SessionError(f"`vastai {' '.join(map(str, args[:2]))}` gave no JSON: {result.stdout.strip()[:300]}")
 
 
 def all_instances():
     instances = vastai("show", "instances")
-    if isinstance(instances, dict):
-        instances = instances.get("instances", [])
+    if isinstance(instances, dict) and "instances" in instances:
+        instances = instances["instances"]
+    # Anything but a list of instances is no proof that one is gone.
+    if not isinstance(instances, list) or not all(isinstance(i, dict) and "id" in i for i in instances):
+        raise SessionError(f"`vastai show instances` gave no list of instances: {json.dumps(instances)[:300]}")
     return instances
 
 
@@ -316,6 +348,9 @@ def plan_lines(budget, hours, min_credit=MIN_CREDIT):
         f"  6. check the dead-man switch is armed: {deadman_check_command()}",
         f"  7. on a failed check: destroy it and go back to 2, at most {MAX_MACHINES} machines, within the budget",
         "  8. on any failure, an error here or Ctrl-C: destroy what it rented",
+        f"destroying: vastai destroy instance ID -y --raw (up to {DESTROY_TRIES} times), until vastai show "
+        f"instances no longer lists it (at most {DOWN_TIMEOUT_S // 60} min); if it still does, the command fails "
+        "and says NOT DESTROYED",
         "dead-man switch: rented with this on-start command, which writes tools/asset_pipeline/deadman.sh to "
         f"{REMOTE_DEADMAN} and runs `sh {REMOTE_DEADMAN} DEADLINE` in the background; at DEADLINE it destroys the "
         "instance itself (DELETE https://console.vast.ai/api/v0/instances/$CONTAINER_ID/ with $CONTAINER_API_KEY), "
@@ -353,30 +388,60 @@ def wait_for(what, deadline_s, attempt):
 
 def destroy(instance_id, why):
     say(f"destroying instance {instance_id}: {why}")
-    try:
-        vastai("destroy", "instance", instance_id, parse=False)
-    except SessionError as e:
-        say(f"  {e}")
-    if confirm_gone([instance_id]):
+    if not destroy_and_confirm([instance_id]):
         say(f"instance {instance_id} is gone")
         return True
-    say(f"WARNING: instance {instance_id} may still exist: run `{PROG} down`, and check the vast.ai console")
     return False
 
 
-def confirm_gone(ids):
-    end = time.time() + DOWN_TIMEOUT_S
+def still_listed(ids):
+    """The ids vast.ai still lists; all of them when the list can't be read."""
+    try:
+        listed = {int(i["id"]) for i in all_instances()}
+    except (SessionError, ValueError, TypeError) as e:
+        say(f"  could not confirm: {e}")
+        return set(ids)
+    return set(ids) & listed
+
+
+def destroy_and_confirm(ids):
+    """Destroys the instances (vastai destroy instance ID -y) and waits until
+    vast.ai no longer lists them, asking again up to DESTROY_TRIES times
+    within the timeout. Returns the ids still listed: empty when all are
+    gone. Every destroy goes through here (#157): up's on a failed check, on
+    an error and on a signal, and down's."""
     ids = {int(i) for i in ids}
+    left = set(ids)
+    start = time.time()
+    end = start + down_timeout_s()
+    tries = 0
+    refused = None
     while True:
-        try:
-            left = [i for i in all_instances() if int(i.get("id", -1)) in ids]
-        except SessionError as e:
-            left = [e]
-        if not left:
-            return True
-        if time.time() > end:
-            return False
+        if tries < DESTROY_TRIES and time.time() >= start + tries * down_timeout_s() / DESTROY_TRIES:
+            tries += 1
+            for iid in sorted(left):
+                try:
+                    vastai("destroy", "instance", iid, "-y", parse=False)
+                except PromptRefused as e:
+                    refused = e
+                    say(f"  {e}")
+                except SessionError as e:
+                    say(f"  destroy, try {tries} of {DESTROY_TRIES}: {e}")
+        left = still_listed(left)
+        # A CLI that prompts in spite of -y does so every time: no use waiting.
+        if not left or refused is not None or time.time() > end:
+            break
         time.sleep(poll_s())
+    if left:
+        listed = ", ".join(map(str, sorted(left)))
+        say(f"ERROR: NOT DESTROYED: vast.ai still lists instance(s) {listed} after {tries} "
+            f"tr{'y' if tries == 1 else 'ies'} to destroy them; they keep billing")
+        if refused is not None:
+            say("ERROR: the vastai CLI asked for a confirmation in spite of -y: check `vastai destroy instance "
+                "--help` for the flag that skips it, and fix vast_session.py")
+        say(f"ERROR: destroy them by hand now: `vastai destroy instance ID -y` for each of {listed}, then "
+            f"`{PROG} status`, and check the vast.ai console")
+    return left
 
 
 def try_machine(instance_id, offer, model):
@@ -611,8 +676,9 @@ def status(dry_run):
 
 def down(dry_run):
     if dry_run:
-        say(f"dry run: would destroy every instance labelled {LABEL}, and the one in {state_path()}, "
-            "then wait until vast.ai no longer lists them")
+        say(f"dry run: would destroy every instance labelled {LABEL}, and the one in {state_path()} "
+            f"(vastai destroy instance ID -y --raw, up to {DESTROY_TRIES} times), then wait until vast.ai no "
+            f"longer lists them (at most {DOWN_TIMEOUT_S // 60} min), and fail if it still does")
         return 0
     state = load_state()
     ids = {int(i["id"]) for i in labelled_instances()}
@@ -624,17 +690,11 @@ def down(dry_run):
         say("nothing to destroy: no session instance is running")
         clear_state()
         return 0
-    for iid in sorted(ids):
-        say(f"destroying instance {iid}")
-        try:
-            vastai("destroy", "instance", iid, parse=False)
-        except SessionError as e:
-            say(f"  {e}")
-    if confirm_gone(ids):
+    say(f"destroying instance(s) {', '.join(map(str, sorted(ids)))}")
+    if not destroy_and_confirm(ids):
         say(f"destroyed: {', '.join(map(str, sorted(ids)))}; vast.ai no longer lists them")
         clear_state()
         return 0
-    say("WARNING: vast.ai still lists some of them: run down again, and check the vast.ai console")
     return 1
 
 

@@ -765,6 +765,26 @@ python3 tools/asset_pipeline/vast_session.py down
    Ctrl-C, SIGTERM or SIGHUP. After the work, `down` destroys every
    instance labelled `rpg-asset-pipeline` and waits until vast.ai no longer
    lists them; it is safe to run again.
+
+   **A destroy never fails silently** (#157). Every destroy, `down`'s and
+   each of `up`'s, is `vastai destroy instance ID -y`: from CLI 1.14.0 on,
+   `destroy instance` asks "Are you sure …? [y/N]" without `-y`, and since
+   the tool gives the CLI no stdin, the prompt reads EOF, prints
+   "Aborted." and exits 0 having destroyed nothing (in #153 that left an
+   instance billing). Then it **checks**: it asks again up to 3 times
+   within 3 minutes, until `vastai show instances` no longer lists the
+   instance (an answer that isn't a list of instances proves nothing, and
+   counts as still there). If it is still listed, the command fails
+   (`down` and `up` exit non-zero, and `up` rents no next machine) and
+   says `ERROR: NOT DESTROYED`, with the ids, and the session's state
+   still names the instance. A CLI that asks to confirm in spite of `-y`
+   (an "Aborted." or a `[y/N]` in a destroy's output) fails it at once.
+   When you see `NOT DESTROYED`: run `vastai destroy instance ID -y` by
+   hand at once, check with `vast_session.py status` and the vast.ai
+   console, and file a bug. After a `vastai` upgrade, check `vastai
+   destroy instance --help` still lists `-y`. (The dead-man switch doesn't
+   use the CLI: it calls vast.ai's API from the instance, so no prompt
+   reaches it.)
 4. **Machine checks before setup** (`instance_check.sh`, `memcheck.sh`):
    the GPU is the model that was rented (an offer can disagree with what is
    attached), with ≥ 23 GB of VRAM and compute capability 7.x–9.0; `nvcc`

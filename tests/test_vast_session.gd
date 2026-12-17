@@ -4,7 +4,8 @@ extends GutTest
 ## a budget and a duration, or on too little credit (#105); its up, status and down against fake_vast.py (a
 ## stand-in for vast.ai's CLI, ssh and scp), with a machine that fails its
 ## checks, one whose dead-man switch does not arm, an error mid-way and a
-## budget too small; the dead-man switch (deadman.sh) against a fake curl; and
+## budget too small; destroying without the CLI's confirmation prompt, and
+## failing loudly when an instance outlives its destroy (#157); the dead-man switch (deadman.sh) against a fake curl; and
 ## the machine checks (instance_check.sh, memcheck.sh) against a fake
 ## nvidia-smi and md5sum. Nothing here needs an account, a key or money.
 
@@ -101,6 +102,17 @@ func _destroyed() -> Array:
 	return ids
 
 
+## Every destroy the tool asked for skips the CLI's confirmation prompt
+## (#157), and there was at least one.
+func _assert_every_destroy_says_yes() -> void:
+	var destroys := 0
+	for call: Array in _calls():
+		if call.slice(0, 3) == ["vastai", "destroy", "instance"]:
+			destroys += 1
+			assert_true(call.has("-y"), "destroy without -y: %s" % [call])
+	assert_gt(destroys, 0, "something was destroyed")
+
+
 func _assert_no_key_anywhere(output: String) -> void:
 	assert_false(output.contains(KEY), "the API key is never printed")
 	for dir in [_scratch("state"), _scratch("fake")]:
@@ -132,6 +144,7 @@ func test_dry_run_prints_the_filters_the_price_cap_the_steps_and_the_dead_man_sw
 	assert_string_contains(text, "instance_check.sh --gpu MODEL --min-vram-mb 23000 --min-disk-gb 150")
 	assert_string_contains(text, "at most 3 machines")
 	assert_string_contains(text, "Ctrl-C: destroy what it rented")
+	assert_string_contains(text, "destroying: vastai destroy instance ID -y --raw (up to 3 times)")
 	assert_string_contains(text, "dry run; nothing rented.")
 	assert_false(DirAccess.dir_exists_absolute(_scratch("home/.cache")), "a dry run writes nothing")
 
@@ -288,6 +301,7 @@ func test_up_destroys_a_machine_that_fails_its_checks_and_rents_the_next_then_st
 	var twice: Variant = _session(_fake_env(), ["down"])
 	assert_eq(twice[0], 0, "down is idempotent")
 	assert_string_contains(twice[1], "nothing to destroy")
+	_assert_every_destroy_says_yes()
 	_assert_no_key_anywhere(text + status[1] + down[1])
 
 
@@ -300,6 +314,7 @@ func test_up_gives_up_after_three_failed_machines_and_leaves_nothing_running() -
 	assert_eq(_destroyed(), [1001, 1002, 1003])
 	assert_eq(_instances(), [], "nothing is left running")
 	assert_string_contains(result[1], "after 3 machine(s); nothing left running")
+	_assert_every_destroy_says_yes()
 
 
 func test_up_destroys_a_machine_whose_dead_man_switch_does_not_arm() -> void:
@@ -347,6 +362,7 @@ func test_up_destroys_what_it_rented_when_it_is_killed() -> void:
 	assert_string_contains(result[1], "destroying instance 1001: up stopped (interrupted)")
 	assert_eq(_destroyed(), [1001])
 	assert_eq(_instances(), [], "nothing is left running")
+	_assert_every_destroy_says_yes()
 
 
 func test_up_rents_nothing_when_no_offer_fits_the_budget() -> void:
@@ -371,6 +387,147 @@ func test_status_warns_about_a_stopped_instance() -> void:
 	assert_eq(result[0], 0, result[1])
 	assert_string_contains(result[1], "up 1 h 00 min, about $0.40 so far")
 	assert_string_contains(result[1], "is stopped, and a stopped instance still bills its disk")
+
+
+# --- destroying (#157) -----------------------------------------------------------
+
+## Rents one instance through the fake (up succeeds) and returns up's result.
+func _rent_one() -> Variant:
+	return _session(_fake_env(), ["up", "--budget", "5", "--max-hours", "4"])
+
+
+## The fake's instances.json still names [id].
+func _still_there(id: int) -> bool:
+	for inst: Dictionary in _instances():
+		if int(inst["id"]) == id:
+			return true
+	return false
+
+
+func test_the_fake_cli_asks_to_confirm_a_destroy_and_aborts_on_eof_like_vastai_1_14() -> void:
+	# What the owner's CLI did in #153: the bug this guards against.
+	if _rent_one() == null:
+		pending("python3 is not available")
+		return
+	var fake := ProjectSettings.globalize_path(FAKE)
+	var asked := _run(["FAKE_VAST_DIR=" + _scratch("fake")], ["sh", "-c",
+		"exec python3 -I '%s' vastai destroy instance 1001 --raw < /dev/null" % fake])
+	assert_eq(asked[0], 0, "it aborts with exit code 0, as 1.14.0 does")
+	assert_string_contains(asked[1], "[y/N]")
+	assert_string_contains(asked[1], "Aborted.")
+	assert_true(_still_there(1001), "nothing destroyed without -y")
+	var yes := _run(["FAKE_VAST_DIR=" + _scratch("fake")], ["sh", "-c",
+		"exec python3 -I '%s' vastai destroy instance 1001 -y --raw < /dev/null" % fake])
+	assert_eq(yes[0], 0, yes[1])
+	assert_eq(yes[1].strip_edges(), "", "with -y and --raw it prints nothing")
+	assert_false(_still_there(1001), "destroyed with -y")
+
+
+func test_down_destroys_without_the_cli_prompt() -> void:
+	if _rent_one() == null:
+		pending("python3 is not available")
+		return
+	var down: Variant = _session(_fake_env(), ["down"])
+	assert_eq(down[0], 0, down[1])
+	assert_string_contains(down[1], "destroyed: 1001; vast.ai no longer lists them")
+	assert_eq(_instances(), [])
+	assert_eq(_destroyed(), [1001], "one destroy was enough")
+	_assert_every_destroy_says_yes()
+	assert_false(FileAccess.file_exists(_scratch("state/session.json")), "the state is cleared")
+
+
+func test_down_fails_loudly_when_vast_ai_still_lists_the_instance() -> void:
+	if _rent_one() == null:
+		pending("python3 is not available")
+		return
+	var down: Variant = _session(_fake_env(["FAKE_DESTROY_IGNORED=1", "RPG_VAST_DOWN_TIMEOUT=1"]), ["down"])
+	assert_eq(down[0], 1, down[1])
+	assert_string_contains(down[1], "ERROR: NOT DESTROYED: vast.ai still lists instance(s) 1001 after 3 tries")
+	assert_string_contains(down[1], "destroy them by hand now: `vastai destroy instance ID -y`")
+	assert_false(down[1].contains("destroyed: "), "it does not claim it destroyed anything")
+	assert_eq(_destroyed(), [1001, 1001, 1001], "asked three times")
+	_assert_every_destroy_says_yes()
+	assert_true(_still_there(1001))
+	assert_true(FileAccess.file_exists(_scratch("state/session.json")), "the state still names the instance")
+
+
+func test_down_asks_again_after_a_cli_error() -> void:
+	if _rent_one() == null:
+		pending("python3 is not available")
+		return
+	var down: Variant = _session(_fake_env(["FAKE_DESTROY_FAIL_FIRST=1", "RPG_VAST_DOWN_TIMEOUT=5"]), ["down"])
+	assert_eq(down[0], 0, down[1])
+	assert_string_contains(down[1], "destroy, try 1 of 3: `vastai destroy instance` failed: error: 502 Bad Gateway")
+	assert_string_contains(down[1], "destroyed: 1001; vast.ai no longer lists them")
+	assert_eq(_destroyed(), [1001, 1001])
+	assert_eq(_instances(), [])
+
+
+func test_a_cli_that_asks_to_confirm_in_spite_of_yes_fails_down_at_once() -> void:
+	if _rent_one() == null:
+		pending("python3 is not available")
+		return
+	# A long timeout: it must not wait for it.
+	var start := Time.get_ticks_msec()
+	var down: Variant = _session(_fake_env(["FAKE_DESTROY_PROMPTS_ANYWAY=1", "RPG_VAST_DOWN_TIMEOUT=600"]), ["down"])
+	assert_lt(Time.get_ticks_msec() - start, 60000, "it fails at once")
+	assert_eq(down[0], 1, down[1])
+	assert_string_contains(down[1], "`vastai destroy instance` asked for a confirmation and did nothing")
+	assert_string_contains(down[1], "ERROR: NOT DESTROYED")
+	assert_string_contains(down[1], "asked for a confirmation in spite of -y")
+	assert_eq(_destroyed(), [1001])
+	assert_true(_still_there(1001))
+
+
+func test_down_does_not_take_an_error_answer_for_an_empty_list() -> void:
+	if _rent_one() == null:
+		pending("python3 is not available")
+		return
+	var down: Variant = _session(_fake_env(["FAKE_INSTANCES_ERROR=1"]), ["down"])
+	assert_eq(down[0], 1, down[1])
+	assert_string_contains(down[1], "`vastai show instances` gave no list of instances")
+	assert_false(down[1].contains("nothing to destroy"))
+	assert_true(FileAccess.file_exists(_scratch("state/session.json")), "the state still names the instance")
+
+
+func test_up_fails_loudly_when_it_cannot_destroy_a_machine_that_failed_its_checks() -> void:
+	var result: Variant = _session(_fake_env(["FAKE_CHECK_FAIL=1", "FAKE_DESTROY_IGNORED=1",
+		"RPG_VAST_DOWN_TIMEOUT=1"]), ["up", "--budget", "5", "--max-hours", "4"])
+	if result == null:
+		pending("python3 is not available")
+		return
+	assert_eq(result[0], 1, result[1])
+	assert_string_contains(result[1], "destroying instance 1001: it failed the machine checks")
+	assert_string_contains(result[1], "ERROR: NOT DESTROYED: vast.ai still lists instance(s) 1001")
+	assert_false(result[1].contains("renting offer 101"), "no next machine while one is left running")
+	assert_eq(_destroyed(), [1001, 1001, 1001])
+	_assert_every_destroy_says_yes()
+
+
+func test_up_fails_loudly_when_it_cannot_destroy_what_it_rented_on_an_error() -> void:
+	var result: Variant = _session(_fake_env(["FAKE_SHOW_GARBLED=1", "FAKE_DESTROY_IGNORED=1",
+		"RPG_VAST_DOWN_TIMEOUT=1"]), ["up", "--budget", "5", "--max-hours", "4"])
+	if result == null:
+		pending("python3 is not available")
+		return
+	assert_eq(result[0], 1, result[1])
+	assert_string_contains(result[1], "destroying instance 1001: up stopped (error: ")
+	assert_string_contains(result[1], "ERROR: NOT DESTROYED: vast.ai still lists instance(s) 1001")
+	assert_false(result[1].contains("instance 1001 is gone"))
+	assert_true(FileAccess.file_exists(_scratch("state/session.json")), "the state still names the instance")
+	_assert_every_destroy_says_yes()
+
+
+func test_up_fails_loudly_when_it_cannot_destroy_what_it_rented_when_killed() -> void:
+	var result: Variant = _session(_fake_env(["FAKE_KILL_IN_CHECK=1", "FAKE_DESTROY_IGNORED=1",
+		"RPG_VAST_DOWN_TIMEOUT=1"]), ["up", "--budget", "5", "--max-hours", "4"])
+	if result == null:
+		pending("python3 is not available")
+		return
+	assert_eq(result[0], 130, result[1])
+	assert_string_contains(result[1], "destroying instance 1001: up stopped (interrupted)")
+	assert_string_contains(result[1], "ERROR: NOT DESTROYED: vast.ai still lists instance(s) 1001")
+	_assert_every_destroy_says_yes()
 
 
 ## A fake curl that logs its arguments and answers [code].
