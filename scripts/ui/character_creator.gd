@@ -88,7 +88,9 @@ const HEAD_TOP_ABOVE_BONE := 0.21
 ## The full body is framed with this much room above and below, as a
 ## share of its height.
 const BODY_MARGIN := 0.12
-## How quickly the framing follows the body's sway and a new shape.
+## How quickly the full-body framing follows the idle's sway. The face
+## close-up doesn't ease: it follows the posed head bone on every frame, so
+## the face stays still on screen. A new shape snaps both (apply).
 const FRAME_EASE := 4.0
 
 ## Starts the game; replaces the creator with MainMenu.GAME_SCENE when not
@@ -151,6 +153,10 @@ class PreviewClock extends Node:
 
 
 func _ready() -> void:
+	# Frame after the idle has posed the skeleton for this frame (the
+	# AnimationPlayer is a child, so it would otherwise run after us), so
+	# the close-up follows the head with no frame of lag.
+	process_priority = 1
 	rng.randomize()
 	_clock.name = "PreviewClock"
 	add_child(_clock)
@@ -252,9 +258,13 @@ func reset_colors() -> void:
 	apply()
 
 
-## Shapes the preview to the appearance and frames it again.
+## Shapes the preview to the appearance and frames it again, at once: the
+## camera never lags a new shape.
 func apply() -> void:
 	appearance.apply(model)
+	if is_node_ready():
+		_frame(0.0, true)
+		_place_camera()
 	appearance_changed.emit()
 
 
@@ -644,8 +654,10 @@ func _update_confirm() -> void:
 # ---------------------------------------------------------------- the camera
 
 ## Works out where the camera looks for the body and the face, from the
-## posed skeleton: the head bone and the head size. The camera eases to it
-## (the idle sways), or jumps with [param instant].
+## posed skeleton: the head bone and the head size. The face target follows
+## the posed head on every frame, with no lag, so the face doesn't bob with
+## the idle in the close-up. The full-body framing eases to the idle's sway,
+## or jumps with [param instant] (a new shape, a jump in zoom).
 func _frame(delta := 0.0, instant := false) -> void:
 	var skeleton: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
 	var head := skeleton.find_bone(&"Head")
@@ -661,7 +673,7 @@ func _frame(delta := 0.0, instant := false) -> void:
 	var weight := 1.0 if instant else 1.0 - exp(-FRAME_EASE * delta)
 	_body_target = _body_target.lerp(body_target, weight)
 	_body_distance = lerpf(_body_distance, body_distance, weight)
-	_face_target = _face_target.lerp(face_target, weight)
+	_face_target = face_target
 
 
 func _place_camera() -> void:

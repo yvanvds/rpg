@@ -16,7 +16,9 @@ extends RefCounted
 ##   character"): the MPFB human from tools/blender/build_base_body.py, with
 ##   the Quaternius Universal Animation Library's clips (BASE_BODY_CLIPS),
 ##   retargeted at import onto Godot's SkeletonProfileHumanoid. Those clips
-##   loop by their "_Loop" name suffix, which the import strips.
+##   loop by their "_Loop" name suffix, which the import strips. Its idle is
+##   the library's idle reworked into a relaxed stance (#109), in a library
+##   of its own ("base_body", tools/build_base_body_idle.gd).
 ##
 ## [method play] and [method clip_for] find the right map from the clips an
 ## AnimationPlayer has ([method clips_for]), so callers never need to know
@@ -50,11 +52,12 @@ const CLIPS := {
 const BASE_BODY_SCENE := "res://scenes/characters/base_body.tscn"
 
 ## Game animation name -> clip name in the Quaternius Universal Animation
-## Library, for the base body. The library has no gesture or use clip: both
+## Library, for the base body; "idle" plays the base body's own idle (see
+## above). The library has no gesture or use clip: both
 ## take the nearest, "gesture" the talking idle (as KayKit's "talk" shares
 ## its cheer) and "use_item" the interact reach.
 const BASE_BODY_CLIPS := {
-	&"idle": &"Idle",
+	&"idle": &"base_body/Idle",
 	&"walk": &"Walk",
 	&"run": &"Jog_Fwd",
 	&"interact": &"Interact",

@@ -42,16 +42,25 @@ static func animate(node: Node, property: NodePath, value: Variant, sec: float) 
 ## Opens [param window]: shows it, then fades it in while it rises
 ## [constant WINDOW_RISE] pixels into place. With reduced motion it simply
 ## appears, and null is returned.
+##
+## The rise moves the window's top and bottom offsets together and never
+## sets its position: setting [member Control.position] recomputes the
+## offsets from the size the window has at that moment, which would freeze
+## a size from before the layout settled (for instance a minimum height
+## inflated by a wrapping label that has no width yet) into an anchored
+## window for good (#108).
 static func open_window(window: Control) -> Tween:
-	var rest := window.position
 	window.show()
 	if reduce_motion() or not window.is_inside_tree():
 		window.modulate.a = 1.0
-		window.position = rest
 		return null
+	var rest_top := window.offset_top
+	var rest_bottom := window.offset_bottom
 	window.modulate.a = 0.0
-	window.position = rest + Vector2(0, WINDOW_RISE)
+	window.offset_top = rest_top + WINDOW_RISE
+	window.offset_bottom = rest_bottom + WINDOW_RISE
 	var tween := window.create_tween().set_parallel()
 	tween.tween_property(window, "modulate:a", 1.0, WINDOW_OPEN_SEC).set_ease(Tween.EASE_OUT)
-	tween.tween_property(window, "position", rest, WINDOW_OPEN_SEC).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tween.tween_property(window, "offset_top", rest_top, WINDOW_OPEN_SEC).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tween.tween_property(window, "offset_bottom", rest_bottom, WINDOW_OPEN_SEC).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	return tween

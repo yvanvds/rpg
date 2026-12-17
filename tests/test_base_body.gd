@@ -214,6 +214,70 @@ func test_an_unshaped_body_keeps_the_clips_ground_speed() -> void:
 				CharacterAnimations.ground_speed(clip), 0.0001, "%s on the default appearance" % clip)
 
 
+## Every body stands on the ground in the clips (#156): the soles touch it,
+## within about a centimetre, as the unshaped body's do. The clips' hips
+## track is in the Root bone's space, and the dwarf's shapes (and short
+## legs) move Root up by 2-3 cm, which the motion scale must leave out.
+## They go no deeper than that at any point of the walk or the jog either:
+## at the walk's toe-off, the short legs' toes went 1.7-2.5 cm into the
+## ground until the skeleton's ToeGround turned them up (#159), so the
+## body is measured as it is drawn, with the skeleton's modifiers in the
+## pose. The lowest point over the cycle is checked: in the jog, the foot
+## is down only briefly.
+func test_every_body_stands_and_walks_on_the_ground() -> void:
+	var bodies := {
+		"human": CharacterAppearance.preset("human"),
+		"elf": CharacterAppearance.preset("elf"),
+		"dwarf": CharacterAppearance.preset("dwarf"),
+		"short legs": _appearance({"leg_length": -1.0}),
+	}
+	# Clip -> how many points of its cycle are checked.
+	var clips := {&"Idle": 1, &"base_body/Idle": 1, &"Walk": 24, &"Jog_Fwd": 24}
+	for body: String in bodies:
+		var model: Node3D = load(CharacterAnimations.BASE_BODY_SCENE).instantiate()
+		add_child_autofree(model)
+		assert_true((bodies[body] as CharacterAppearance).bake(model), body)
+		var skeleton: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
+		var animation_player := CharacterAnimations.find_player(model)
+		for clip: StringName in clips:
+			var length := animation_player.get_animation(clip).length
+			var lows: Array[float] = []
+			animation_player.play(clip)
+			animation_player.pause()
+			for i in clips[clip]:
+				animation_player.seek(length * i / clips[clip], true)
+				lows.append(await _lowest_drawn(model, skeleton))
+			var low: float = lows.min()
+			assert_between(low, -0.015, 0.01, "%s, %s: the soles on the ground (%+.3f m)" % [body, clip, low])
+
+
+## The height of [param model]'s lowest Body vertex, in the model's space,
+## as the skeleton is next drawn: inside its update, with its modifiers
+## (ToeGround) in the pose. A skeleton without an active modifier may skip
+## the update, and its pose is the clip's. Seek the paused clip before
+## calling it: it returns a frame later, outside the update, where the
+## next seek holds (a seek inside the update is undone by it).
+func _lowest_drawn(model: Node3D, skeleton: Skeleton3D) -> float:
+	var toes := skeleton.get_node_or_null(ToeGround.NODE) as ToeGround
+	if toes == null or not toes.active:
+		return _lowest_vertex(model, skeleton)
+	await skeleton.skeleton_updated
+	var low := _lowest_vertex(model, skeleton)
+	await get_tree().process_frame
+	return low
+
+
+## The height of [param model]'s lowest Body vertex, in the model's space, in
+## the skeleton's current pose.
+func _lowest_vertex(model: Node3D, skeleton: Skeleton3D) -> float:
+	var posed := GearClipping.posed(model.find_child("Body", true, false), skeleton)
+	var to_model := model.global_transform.affine_inverse() * skeleton.global_transform
+	var lowest := INF
+	for point: Vector3 in posed.positions:
+		lowest = minf(lowest, (to_model * point).y)
+	return lowest
+
+
 func _appearance(values: Dictionary) -> CharacterAppearance:
 	var looks := CharacterAppearance.new()
 	for id: String in values:

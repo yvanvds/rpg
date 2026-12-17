@@ -2,6 +2,7 @@
 
 [ext_resource type="PackedScene" path="res://assets/characters/base_body/base_body.glb" id="1_body"]
 [ext_resource type="AnimationLibrary" path="res://assets/quaternius_universal_animation_library/UAL1_Standard.glb" id="2_ual"]
+[ext_resource type="AnimationLibrary" path="res://assets/characters/animations/base_body_idle.res" id="3_idle"]
 
 [node name="BaseBody" type="Node3D"]
 
@@ -10,5 +11,6 @@
 [node name="AnimationPlayer" type="AnimationPlayer" parent="."]
 root_node = NodePath("../Model")
 libraries = {
-&"": ExtResource("2_ual")
+&"": ExtResource("2_ual"),
+&"base_body": ExtResource("3_idle")
 }
