@@ -1283,19 +1283,23 @@ an NPC of another race (Fizzwick, a gnome) is still a KayKit character (see
     legs, broader hands and feet, a thicker neck and shorter legs, beyond
     the shared sliders) and a **heavy brow** (`dwarf_brow`).
     - **Arms as long for its legs as a human's** (#49): in the idle pose a
-      dwarf's fingertips hang over the upper thigh, at the same share of
-      its hip height as a human's (about 0.87 against 0.88), for the
-      shortest and the tallest dwarf the ranges allow as well as the
-      preset. MPFB's height macro already shortens the arms with the body
+      dwarf's hand hangs over the upper thigh, its knuckles at the same
+      share of its hip height as a human's (about 0.85 to 0.88 against
+      0.88), for the shortest and the tallest dwarf the ranges allow as
+      well as the preset. (Measured at the fingertips until #109: the first
+      idle's fists held them by the knuckles. The relaxed idle's hands hang
+      open, and the dwarf's bigger hands carry its fingertips further down
+      its shorter legs: the shortest dwarf's reach its knee.) MPFB's height macro already shortens the arms with the body
       (a little less than the legs), so arm length needs no extra link to
       height. What made the arms too long was the dwarven build: MPFB's
       arm `scale-horiz` targets scale along the arm, not across it, and
       lengthened it by about a quarter, so the build now thickens the
       arms with `scale-vert` and `scale-depth` instead.
     - **The knee bend is decided**: in the idle stance a dwarf's knees bend
-      to about 150° against the human's 156° (#37). The owner reviewed it
-      and approved it (#49); it is part of the dwarf's look, not a fault to
-      fix.
+      a few degrees more than a human's (#37): about 150° against 156° in
+      the first idle, 160° against 165° in the relaxed one (#109). The owner
+      reviewed it and approved it (#49); it is part of the dwarf's look, not
+      a fault to fix.
   - **The extras' shapes** are built by `build_base_body.py` (`RACE_SHAPES`):
     the dwarven build from MPFB targets; the elf ears and the heavy brow are
     sculpted by the script, because MPFB's pointed-ear targets move the tip
@@ -1331,7 +1335,7 @@ an NPC of another race (Fizzwick, a gnome) is still a KayKit character (see
     window, shifted so the character stands in the middle of the part the
     window leaves free. Drag turns it; the wheel zooms from the full body
     to a face close-up (framed from the posed head bone and the head size,
-    from a little below, as the idle pose tilts the head down). The
+    from a little below, as the idle bows the head a little). The
     close-up follows the posed head bone on every frame with no lag, so the
     face stays still on screen while the idle moves the body; the
     full-body view eases to the idle's sway. Any change to the look snaps
@@ -1926,7 +1930,28 @@ cartoonish.
   library has no gesture or "use item" clip, so `gesture` takes the talking
   idle and `use_item` the interact reach; the second Universal Animation
   Library has closer ones (a nod, eating and drinking) if they are wanted.
-  The KayKit clips are not used on the base body. Options for later: video-guided animation with
+  The KayKit clips are not used on the base body.
+  - **The idle is the base body's own** (#109),
+    `assets/characters/animations/base_body_idle.res`, built by
+    `tools/build_base_body_idle.gd` from the library's idle and loaded as
+    the `base_body` library (`CharacterAnimations` plays it as
+    `base_body/Idle`). The library's idle is a fighter's stance: feet wide
+    and one ahead of the other, knees bent, fists clenched, the right arm
+    swung back. On the base body the retarget made it worse: its limbs come
+    through within a few degrees of the library's mannequin, but its upper
+    back and neck bend further forwards (the head stood about a quarter of
+    the hip height ahead of the hips, against a tenth on the mannequin) and
+    the hips stand ahead of the feet. So the braced look was both the clip
+    and the retarget. The rebuilt idle keeps only the clip's motion (its
+    breathing, sway and the hips' bob, as each bone's turn from its mean)
+    over a relaxed pose of its own: the spine upright, the pelvis tucked
+    under, the weight on the left leg (that hip up, the shoulders tilted
+    back the other way), the shoulders at rest, the arms hanging loosely
+    with soft hands (the fingers curl about half of the fist), the feet
+    about hip-width apart, side by side and turned out a little, planted by
+    two-bone IK, and soft knees. The forearms and hands keep the clip's
+    turn in the body's space, so the weapon hold works over it as before.
+    The creator, the player and the base-body NPCs all play it. Options for later: video-guided animation with
   Puppeteer (parts of which are non-commercial; see
   [AI pipeline licences](#ai-pipeline-licences)) and text-to-motion models (HY-Motion's licence may exclude the
   EU). Game code keeps naming animations through `CharacterAnimations`, never by clip name.

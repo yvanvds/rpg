@@ -134,6 +134,8 @@ func test_three_npcs_stand_on_their_base_bodies_and_fizzwick_on_kaykit() -> void
 		assert_true(CharacterAppearance.is_baked(model), "%s is baked" % id)
 		assert_true(CharacterGear.worn(model).has("chest"), "%s wears a chest piece" % id)
 		assert_true(model.is_visible_in_tree(), "%s is shown" % id)
+		assert_eq(CharacterAnimations.find_player(model).current_animation, "base_body/Idle",
+				"%s stands in the relaxed idle (#109)" % id)
 	assert_eq(CharacterGear.worn(_spawner.get_npc("marta").get_node("Visual/Model")).get("head"),
 			GearPiece.find("headscarf"), "Marta in her headscarf")
 	assert_eq(CharacterGear.worn(_spawner.get_npc("brannoc").get_node("Visual/Model")).get("weapon"),

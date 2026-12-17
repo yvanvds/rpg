@@ -166,9 +166,12 @@ func test_the_dwarf_is_short_and_the_elf_tall() -> void:
 
 
 ## #49: the dwarf's arms are as long for its legs as the human's: in the
-## idle pose, its fingertips hang over the thigh, at the same share of its
-## hip height as the human's. That holds for the shortest and the tallest
-## dwarf the ranges allow, so arm length follows height.
+## idle pose, its hand hangs over the thigh, the knuckles at the same share
+## of its hip height as the human's. That holds for the shortest and the
+## tallest dwarf the ranges allow, so arm length follows height. Measured at
+## the knuckles (#109): the idle's hands hang open, and the dwarf's bigger
+## hands carry its fingertips a larger share of its shorter legs further
+## down; the first idle's fists kept the fingertips by the knuckles.
 func test_the_dwarfs_arms_reach_as_far_down_its_legs_as_the_humans() -> void:
 	var human := _reach(CharacterAppearance.preset("human"))
 	var dwarves := {"preset": CharacterAppearance.preset("dwarf")}
@@ -179,12 +182,12 @@ func test_the_dwarfs_arms_reach_as_far_down_its_legs_as_the_humans() -> void:
 		dwarves["shortest" if end == 0 else "tallest"] = dwarf
 	for name: String in dwarves:
 		var dwarf := _reach(dwarves[name])
-		assert_between(dwarf.tip, dwarf.knee, dwarf.hip,
-				"the %s dwarf's fingertips (%.2f m) hang over the thigh (knee %.2f m, hip %.2f m)"
-				% [name, dwarf.tip, dwarf.knee, dwarf.hip])
-		assert_almost_eq(dwarf.tip / dwarf.hip, human.tip / human.hip, 0.05,
-				"the %s dwarf's fingertips hang at %.2f of its hip height, the human's at %.2f"
-				% [name, dwarf.tip / dwarf.hip, human.tip / human.hip])
+		assert_between(dwarf.knuckles, dwarf.knee, dwarf.hip,
+				"the %s dwarf's knuckles (%.2f m) hang over the thigh (knee %.2f m, hip %.2f m)"
+				% [name, dwarf.knuckles, dwarf.knee, dwarf.hip])
+		assert_almost_eq(dwarf.knuckles / dwarf.hip, human.knuckles / human.hip, 0.05,
+				"the %s dwarf's knuckles hang at %.2f of its hip height, the human's at %.2f"
+				% [name, dwarf.knuckles / dwarf.hip, human.knuckles / human.hip])
 
 
 func test_the_race_extras_reshape_the_model() -> void:
@@ -234,8 +237,8 @@ func _standing_height(looks: CharacterAppearance) -> float:
 	return top - bottom
 
 
-## The heights (m) of the left hip, knee and fingertips (the middle finger's
-## last joint) of [param looks] at the start of the idle clip.
+## The heights (m) of the left hip, knee and knuckles (the middle finger's
+## first joint) of [param looks] at the start of the idle clip.
 func _reach(looks: CharacterAppearance) -> Dictionary:
 	var model: Node3D = BASE_BODY.instantiate()
 	add_child_autofree(model)
@@ -247,7 +250,7 @@ func _reach(looks: CharacterAppearance) -> Dictionary:
 	var height := func(bone: String) -> float:
 		return (skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone(bone)).origin).y
 	return {"hip": height.call("LeftUpperLeg"), "knee": height.call("LeftLowerLeg"),
-			"tip": height.call("LeftMiddleDistal")}
+			"knuckles": height.call("LeftMiddleProximal")}
 
 
 func _human() -> Dictionary:

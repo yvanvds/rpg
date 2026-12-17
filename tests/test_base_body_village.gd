@@ -145,6 +145,8 @@ func test_the_player_stands_about_1_8_m_tall_on_the_ground() -> void:
 		box = box.expand(body.global_transform * point)
 	assert_between(box.size.y, 1.7, 1.9, "1.7–1.9 m from the feet to the top of the head")
 	assert_almost_eq(box.position.y, _player.global_position.y, 0.05, "the feet are on the ground")
+	assert_eq(CharacterAnimations.find_player(_model()).current_animation, "base_body/Idle",
+			"standing, it plays the relaxed idle (#109)")
 	await _frame(3.2, 1.0)
 	await _shot("day")
 

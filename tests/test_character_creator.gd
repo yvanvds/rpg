@@ -295,6 +295,17 @@ func _on_screen(point: Vector3) -> Vector2:
 	return _creator.camera.unproject_position(point) / float(_creator.camera.get_viewport().get_visible_rect().size.y)
 
 
+## #109: the preview plays the base body's relaxed idle, for every race.
+func test_the_preview_plays_the_relaxed_idle() -> void:
+	await _open()
+	var player := CharacterAnimations.find_player(_creator.model)
+	for race in ["human", "elf", "dwarf"]:
+		_creator.set_race(race)
+		await wait_process_frames(2)
+		assert_eq(player.current_animation, "base_body/Idle", "%s: the relaxed idle" % race)
+		assert_true(player.is_playing(), "%s: playing" % race)
+
+
 ## #110: at the face close-up, over a full idle cycle, the head bone stays
 ## put on screen (within 1% of the preview's height): the face doesn't bob.
 func test_the_face_close_up_holds_the_face_still_through_the_idle() -> void:

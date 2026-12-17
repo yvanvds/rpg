@@ -1,6 +1,7 @@
 {
 	"_comment": "Every generated asset: the tool that made it and its status (draft or approved). An approved asset is never recreated; see docs/DESIGN.md, Asset lifecycle. hand_made lists the files in the generated-asset directories that no tool writes. tests/test_asset_manifest.gd checks this file against the directories.",
 	"assets": {
+		"res://assets/characters/animations/base_body_idle.res": {"tool": "res://tools/build_base_body_idle.gd", "status": "draft"},
 		"res://assets/characters/base_body/base_body.glb": {"tool": "res://tools/blender/build_base_body.py", "status": "approved"},
 		"res://assets/characters/base_body/blend_shapes.json": {"tool": "res://tools/blender/build_base_body.py", "status": "approved"},
 		"res://assets/characters/base_body/eyebrows_albedo.png": {"tool": "res://tools/blender/build_base_body.py", "status": "approved"},
