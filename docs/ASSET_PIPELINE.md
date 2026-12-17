@@ -191,7 +191,9 @@ the scripts already log:
 - `--images-log`: `generate_images.py`'s output, and `--models-log`:
   `images_to_3d.py`'s (run them with `2>&1 | tee` into the batch's run
   directory, and fetch the logs with the results). Their progress lines
-  give the time and the count. `images_to_3d.py`'s times include each
+  give the time and the count. A log may hold several runs (a rerun to
+  retry what failed, appended with `tee -a`): each run's clock starts at 0,
+  so the time is the sum of each run's last time. `images_to_3d.py`'s times include each
   model's Draco compression, so draco is recorded as 0.
 - `--cleanup-report`: `cleanup_generated.py --report FILE`'s file, which
   gives each model's time; the session's batch gives its kind.

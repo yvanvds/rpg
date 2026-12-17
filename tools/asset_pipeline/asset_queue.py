@@ -106,6 +106,9 @@ DURATION = re.compile(r"^([0-9]+(?:\.[0-9]+)?)(s|m|min|h)?$")
 # N the seconds since the first image.
 PROGRESS = {"generate_images.py": re.compile(r"^generate_images\.py: \[([0-9]+)/([0-9]+)\] .*\(([0-9]+) s\)\s*$"),
             "images_to_3d.py": re.compile(r"^images_to_3d\.py: \[([0-9]+)/([0-9]+)\] .*?([0-9]+) s\)")}
+# The line each run of the script starts its progress with.
+RUN_START = {"generate_images.py": re.compile(r"^generate_images\.py: .*; [0-9]+ to make, "),
+             "images_to_3d.py": re.compile(r"^images_to_3d\.py: .*; [0-9]+ to turn into models, ")}
 
 Error = batches.BatchError
 
@@ -954,20 +957,29 @@ def parse_duration(text, where):
 
 
 def read_progress(path, prog):
-    """{"seconds", "count"} from the log of [prog]: its last progress line's
-    seconds, and how many progress lines (images, models) it has."""
+    """{"seconds", "count"} from the log of [prog]: how many progress lines
+    (images, models) it has, and the sum of each run's last seconds. A log
+    can hold several runs (the runbook reruns a script to retry what failed,
+    appending to the same log), and each run's clock starts at 0; a run
+    starts at the script's "N to make" / "N to turn into models" line, or
+    where the [i/n] counter falls back."""
     if not os.path.exists(path):
         raise Error(path, ["no such log"])
-    seconds, count = 0, 0
+    total, count, run_seconds, last_i = 0, 0, 0, 0
     with open(path, encoding="utf-8", errors="replace") as f:
         for line in f:
             match = PROGRESS[prog].search(line)
             if match:
-                count += 1
-                seconds = max(seconds, int(match.group(3)))
+                i = int(match.group(1))
+                if i <= last_i:
+                    total, run_seconds = total + run_seconds, 0
+                count, last_i = count + 1, i
+                run_seconds = max(run_seconds, int(match.group(3)))
+            elif RUN_START[prog].search(line):
+                total, run_seconds, last_i = total + run_seconds, 0, 0
     if not count:
         raise Error(path, [f"no progress lines of {prog} (\"{prog}: [i/n] … N s)\")"])
-    return {"seconds": seconds, "count": count}
+    return {"seconds": total + run_seconds, "count": count}
 
 
 def read_cleanup(path, batch):

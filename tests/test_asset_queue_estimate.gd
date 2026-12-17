@@ -10,6 +10,7 @@ extends GutTest
 const QUEUE_PY := "res://tools/asset_pipeline/asset_queue.py"
 const TIMINGS := "res://tools/asset_pipeline/timings.json"
 const TWO_IMAGES := "res://tests/fixtures/asset_batches/two_images.json"
+const QUEUE_01_MODELS_LOG := "res://tests/fixtures/asset_logs/queue_01_images_to_3d.log"
 const SCRATCH := "user://test_asset_queue_estimate/"
 
 var _root := ""
@@ -282,6 +283,33 @@ func test_recorded_sessions_replace_the_starting_figures() -> void:
 	assert_eq(sessions.size(), 1)
 	assert_eq(sessions[0]["gpu"], "RTX 4090")
 	assert_eq(sessions[0]["date"], "2026-12-20")
+
+
+## A log with several runs of the script (the runbook reruns it to retry what
+## failed, appending to the same log) adds up each run's last time: each run's
+## clock starts at 0 (#158). The fixture is queue_01's real images_to_3d.log
+## (#153): 25 models in 4838 s, then 7 in 1486 s, 1 in 399 s and 1 in 174 s.
+func test_a_log_with_several_runs_adds_up_their_times() -> void:
+	var result: Variant = _queue(["record-session", "two_images", "--gpu", "RTX 4090", "--dry-run",
+		"--models-log", ProjectSettings.globalize_path(QUEUE_01_MODELS_LOG)])
+	if result == null:
+		pending("python3 is not available")
+		return
+	assert_eq(result[0], 0, result[1])
+	assert_string_contains(result[1], "records image_to_3d: 6897 s for 34 (202.9 s each)")
+	assert_string_contains(result[1], "records draco: 0 s for 34")
+
+	# A run starts at the script's "N to make" line even where the counter
+	# doesn't fall back, and where the counter falls back without that line.
+	_write("images.log", "generate_images.py: writes to /w/; 3 to make, 0 already made (or culled)\n"
+		+ "generate_images.py: [1/3] /w/a_1.png (10 s)\n"
+		+ "generate_images.py: writes to /w/; 2 to make, 1 already made (or culled)\n"
+		+ "generate_images.py: [2/2] /w/a_3.png (25 s)\n"
+		+ "generate_images.py: [1/1] /w/a_2.png (7 s)\n")
+	result = _queue(["record-session", "two_images", "--gpu", "RTX 4090", "--dry-run",
+		"--images-log", _path("images.log")])
+	assert_eq(result[0], 0, result[1])
+	assert_string_contains(result[1], "records images: 42 s for 3")
 
 
 func test_the_figure_is_the_median_of_the_recent_sessions() -> void:
