@@ -216,6 +216,37 @@
   "status": "ok",
   "tolerance": 0.005
  },
+ "breastplate_ghost_1": {
+  "bounds": {
+   "dropped_area": 0.01,
+   "lean_deg": 1.0,
+   "oval": 1.02,
+   "pieces": 1
+  },
+  "ceiling": 8000,
+  "error": 0.004999459771594659,
+  "fragments": {
+   "dropped": 4,
+   "dropped_area": 7e-05
+  },
+  "lean": null,
+  "lods": [
+   2334,
+   1160,
+   580
+  ],
+  "oval": null,
+  "pieces": 1,
+  "reason": null,
+  "seconds": 49.5,
+  "shadows": {
+   "dropped": 0,
+   "dropped_area": 0.0,
+   "fused": 0
+  },
+  "status": "ok",
+  "tolerance": 0.005
+ },
  "chair_wooden_1": {
   "bounds": {
    "dropped_area": 0.01,
@@ -332,6 +363,37 @@
   "pieces": 2,
   "reason": null,
   "seconds": 29.5,
+  "shadows": {
+   "dropped": 0,
+   "dropped_area": 0.0,
+   "fused": 0
+  },
+  "status": "ok",
+  "tolerance": 0.005
+ },
+ "goggles_brass_1": {
+  "bounds": {
+   "dropped_area": 0.01,
+   "lean_deg": 1.0,
+   "oval": 1.02,
+   "pieces": 1
+  },
+  "ceiling": 4000,
+  "error": 0.0047972838074201805,
+  "fragments": {
+   "dropped": 2,
+   "dropped_area": 3e-05
+  },
+  "lean": null,
+  "lods": [
+   1588,
+   790,
+   394
+  ],
+  "oval": null,
+  "pieces": 1,
+  "reason": null,
+  "seconds": 37.1,
   "shadows": {
    "dropped": 0,
    "dropped_area": 0.0,
@@ -464,6 +526,37 @@
   "status": "ok",
   "tolerance": 0.005
  },
+ "potion_bottle_1": {
+  "bounds": {
+   "dropped_area": 0.01,
+   "lean_deg": 1.0,
+   "oval": 1.02,
+   "pieces": 1
+  },
+  "ceiling": 4000,
+  "error": 0.004603396127931778,
+  "fragments": {
+   "dropped": 10,
+   "dropped_area": 0.00028
+  },
+  "lean": null,
+  "lods": [
+   640,
+   318,
+   158
+  ],
+  "oval": null,
+  "pieces": 1,
+  "reason": null,
+  "seconds": 34.0,
+  "shadows": {
+   "dropped": 4,
+   "dropped_area": 0.06691,
+   "fused": 2
+  },
+  "status": "ok",
+  "tolerance": 0.005
+ },
  "rock_mossy_1": {
   "bounds": {
    "dropped_area": 0.01,
@@ -580,6 +673,37 @@
   "pieces": 1,
   "reason": null,
   "seconds": 32.9,
+  "shadows": {
+   "dropped": 0,
+   "dropped_area": 0.0,
+   "fused": 0
+  },
+  "status": "ok",
+  "tolerance": 0.005
+ },
+ "vest_ghost_1": {
+  "bounds": {
+   "dropped_area": 0.01,
+   "lean_deg": 1.0,
+   "oval": 1.02,
+   "pieces": 1
+  },
+  "ceiling": 8000,
+  "error": 0.004909050057176505,
+  "fragments": {
+   "dropped": 0,
+   "dropped_area": 0.0
+  },
+  "lean": null,
+  "lods": [
+   930,
+   462,
+   230
+  ],
+  "oval": null,
+  "pieces": 1,
+  "reason": null,
+  "seconds": 51.3,
   "shadows": {
    "dropped": 0,
    "dropped_area": 0.0,

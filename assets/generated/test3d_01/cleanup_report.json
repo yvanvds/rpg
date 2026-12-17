@@ -61,6 +61,37 @@
   "status": "ok",
   "tolerance": 0.005
  },
+ "coat_ghost_1": {
+  "bounds": {
+   "dropped_area": 0.01,
+   "lean_deg": 1.0,
+   "oval": 1.02,
+   "pieces": 1
+  },
+  "ceiling": 8000,
+  "error": 0.0049014101076560734,
+  "fragments": {
+   "dropped": 0,
+   "dropped_area": 0.0
+  },
+  "lean": null,
+  "lods": [
+   1474,
+   732,
+   366
+  ],
+  "oval": null,
+  "pieces": 1,
+  "reason": null,
+  "seconds": 47.8,
+  "shadows": {
+   "dropped": 0,
+   "dropped_area": 0.0,
+   "fused": 0
+  },
+  "status": "ok",
+  "tolerance": 0.005
+ },
  "lantern_brass_1": {
   "bounds": {
    "dropped_area": 0.01,
