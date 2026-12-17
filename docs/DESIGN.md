@@ -1205,6 +1205,17 @@ an NPC of another race (Fizzwick, a gnome) is still a KayKit character (see
     (the clips' hips track is in `Root`'s space, and some shapes, the
     dwarf's among them, move `Root` up; #156). Every shape keeps the
     soles where they were, so any body stands and walks on the ground.
+    The feet keep about their size while the legs scale, though, so on
+    legs shorter than the base body's the trailing ankle is lower at the
+    walk's toe-off, and the clip's downward-pointing toes went into the
+    ground (2.5 cm on the dwarf). A `ToeGround` modifier on the skeleton
+    (`scripts/characters/toe_ground.gd`, #159), active only on such
+    bodies, turns each foot's toes up at the ball, every frame, just
+    enough to keep them out of the ground. It touches no other bone, so
+    the stride, the ground speed and the planted feet stay the clip's.
+    Neither a build-time edit of the shared clip nor a scale could do it:
+    the bodies are shaped at play time, and at toe-off the leading foot
+    is already on the ground, so raising the hips would lift it off.
   - **Face sliders never change the cranium**: a face shape that moves the
     top of the head (within 3.5 cm of the crown) or the back of it (more
     than 5 cm behind the head joint) by more than 2 mm fails the build. So

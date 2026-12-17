@@ -353,10 +353,11 @@ func shape_weights() -> Dictionary:
 
 
 ## Shapes [param model] (a base body instance) to this appearance: the
-## blend-shape weights, the joints, the head size, the skin colour and the
-## eye colour. Gear it wears follows (CharacterGear): a soft piece's blend
-## shapes take the same weights, and the head piece and weapon are
-## refitted. The colours are per-instance shader parameters, so they cost
+## blend-shape weights, the joints (and the skeleton's ToeGround, which
+## keeps short legs' toes out of the ground, #159), the head size, the skin
+## colour and the eye colour. Gear it wears follows (CharacterGear): a soft
+## piece's blend shapes take the same weights, and the head piece and
+## weapon are refitted. The colours are per-instance shader parameters, so they cost
 ## no material of their own and survive [method bake].
 ## Returns false (with an error) if the model is baked or has no skeleton.
 func apply(model: Node) -> bool:
@@ -379,6 +380,7 @@ func apply(model: Node) -> bool:
 		elif mesh.name == EYE_MESH:
 			mesh.set_instance_shader_parameter(EYE_COLOR_PARAMETER, eye_color)
 	_fit_skeleton(skeleton, meshes, weights)
+	_fit_toe_ground(skeleton, meshes)
 	var bone_scale := 1.0
 	for slider in definitions.sliders:
 		if slider.has("bone"):
@@ -603,6 +605,27 @@ static func _fit_skeleton(skeleton: Skeleton3D, meshes: Array[MeshInstance3D], w
 	var hips := skeleton.find_bone(HIPS)
 	if hips >= 0 and rests[hips].origin.y > 0.0:
 		skeleton.motion_scale = original.motion_scale * skeleton.get_bone_rest(hips).origin.y / rests[hips].origin.y
+
+
+## Puts a ToeGround on [param skeleton] (once) and fits it to the toes of
+## its body's mesh. It runs only when the legs are shorter than the base
+## body's (#159): on those, the clips' toe-off puts the toes in the ground.
+static func _fit_toe_ground(skeleton: Skeleton3D, meshes: Array[MeshInstance3D]) -> void:
+	var original: Dictionary = skeleton.get_meta(META_ORIGINAL, {})
+	var skin: Skin = original.get("skin")
+	var body: MeshInstance3D = null
+	for mesh in meshes:
+		if mesh.name == SKIN_MESH:
+			body = mesh
+	if skin == null or body == null or not body.mesh is ArrayMesh:
+		return
+	var toes := skeleton.get_node_or_null(ToeGround.NODE) as ToeGround
+	if toes == null:
+		toes = ToeGround.new()
+		toes.name = ToeGround.NODE
+		skeleton.add_child(toes)
+	toes.fit(skeleton, ToeGround.sole_points(skeleton, body.mesh, skin))
+	toes.active = leg_length_scale(skeleton) < 0.999
 
 
 ## How long [param model]'s thighs (x) and shins (y) are next to the base
