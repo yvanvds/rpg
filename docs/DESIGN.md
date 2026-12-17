@@ -1331,7 +1331,11 @@ an NPC of another race (Fizzwick, a gnome) is still a KayKit character (see
     window, shifted so the character stands in the middle of the part the
     window leaves free. Drag turns it; the wheel zooms from the full body
     to a face close-up (framed from the posed head bone and the head size,
-    from a little below, as the idle pose tilts the head down). The view
+    from a little below, as the idle pose tilts the head down). The
+    close-up follows the posed head bone on every frame with no lag, so the
+    face stays still on screen while the idle moves the body; the
+    full-body view eases to the idle's sway. Any change to the look snaps
+    the framing to the new shape at once; only the zoom itself eases. The view
     bar under it picks the light (**Day**, the sun at 12:30, or
     **Evening**, at 18:36) and jumps to **Body** or **Face**.
   - **The window** ("Create Character", a `BvWindow`) has tabs: **Origin**

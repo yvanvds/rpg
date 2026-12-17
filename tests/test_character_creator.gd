@@ -284,6 +284,74 @@ func test_the_dwarf_face_close_up_keeps_its_eyes_brows_and_lashes() -> void:
 		assert_lt(CullBox.overshoot(mesh, skeleton), 0.001, "%s inside its cull box" % part)
 
 
+## The head bone, in world space, as the skeleton is posed now.
+func _head_world() -> Vector3:
+	var skeleton: Skeleton3D = _creator.model.find_children("*", "Skeleton3D", true, false)[0]
+	return skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("Head")).origin
+
+
+## Where [param point] is on the preview's screen, as a share of its height.
+func _on_screen(point: Vector3) -> Vector2:
+	return _creator.camera.unproject_position(point) / float(_creator.camera.get_viewport().get_visible_rect().size.y)
+
+
+## #110: at the face close-up, over a full idle cycle, the head bone stays
+## put on screen (within 1% of the preview's height): the face doesn't bob.
+func test_the_face_close_up_holds_the_face_still_through_the_idle() -> void:
+	await _open()
+	_creator.set_zoom(1.0, true)
+	var player := CharacterAnimations.find_player(_creator.model)
+	var cycle := player.current_animation_length
+	assert_gt(cycle, 0.0, "the idle plays")
+	await wait_process_frames(1)
+	var first := _on_screen(_head_world())
+	var drift := 0.0
+	var frames := 0
+	var start := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - start < (cycle + 0.5) * 1000.0 or frames < 30:
+		await wait_process_frames(1)
+		drift = maxf(drift, _on_screen(_head_world()).distance_to(first))
+		frames += 1
+	assert_lt(drift, 0.01, "the head moved %.4f of the height over %d frames" % [drift, frames])
+
+
+## #110: at the face close-up, after each change that reshapes the body,
+## the top of the head and the chin are in view on every frame, not only
+## once the camera has caught up.
+func test_the_face_close_up_keeps_the_whole_head_in_view_when_the_body_changes() -> void:
+	await _open(4)
+	_creator.set_zoom(1.0, true)
+	await wait_process_frames(1)
+	var changes: Array[Callable] = [
+		func() -> void: _creator.set_slider("height", -1.0),
+		func() -> void: _creator.set_slider("height", 1.0),
+		func() -> void: _creator.set_slider("leg_length", -1.0),
+		func() -> void: _creator.set_slider("leg_length", 1.0),
+		func() -> void: _creator.set_slider("neck_length", -1.0),
+		func() -> void: _creator.set_slider("neck_length", 1.0),
+		func() -> void: _creator.set_slider("head_size", 0.85),
+		func() -> void: _creator.set_slider("head_size", 1.2),
+		func() -> void: _creator.race_buttons.dwarf.pressed.emit(),
+		func() -> void: _creator.race_buttons.elf.pressed.emit(),
+		func() -> void: _creator.race_buttons.human.pressed.emit(),
+		func() -> void: _creator.randomize_all_button.pressed.emit(),
+	]
+	for i in changes.size():
+		changes[i].call()
+		for frame in 6:
+			if frame > 0:
+				await wait_process_frames(1)
+			var head := _head_world()
+			var head_size := _creator.appearance.get_value("head_size")
+			var top := head + Vector3.UP * CharacterCreator.HEAD_TOP_ABOVE_BONE * head_size
+			var chin := head - Vector3.UP * CharacterCreator.HEAD_TOP_ABOVE_BONE * 0.5 * head_size
+			for point: Vector3 in [top, chin]:
+				var at := _on_screen(point)
+				var width := _creator.camera.get_viewport().get_visible_rect().size.aspect()
+				assert_true(at.y > 0.0 and at.y < 1.0 and at.x > 0.0 and at.x < width and _creator.camera.is_position_in_frustum(point),
+					"change %d, frame %d: %s at %s in view" % [i, frame, "top" if point == top else "chin", at])
+
+
 func test_the_light_presets_move_the_sun() -> void:
 	await _open()
 	var sun: DirectionalLight3D = _creator.find_child("Sun", true, false)
