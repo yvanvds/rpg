@@ -9,7 +9,8 @@ extends GutTest
 ##   reprompt without a note is refused; its tag buttons follow
 ##   review_tags.json.
 ## - End to end, the scene loads a small cleaned model (made here in
-##   Godot's own glTF writer, in the cleanup's layout; and, when Blender is
+##   Godot's own glTF writer, in the cleanup's layout: its albedo and
+##   normal map PNGs beside it, referenced by URI, #147; and, when Blender is
 ##   installed, tools/blender/sample_dense_glb.py's box cleaned up by
 ##   tools/blender/cleanup_generated.py), tags it keep, and the verdict is
 ##   in the file and the model off the list.
@@ -27,6 +28,11 @@ const CLEANUP_SAMPLE := "res://tests/fixtures/asset_batches/cleanup_sample.json"
 const SCRATCH := "user://test_asset_triage/"
 ## The cleaned lanterns of the two_images batch: <n> and the suffix.
 const LANTERN := "res://assets/generated/two_images/brass_lantern_%d%s"
+## The files of a cleaned model (tools/blender/cleanup_generated.py, #147):
+## the .glb, the albedo and normal map it references, the condition mask.
+const SUFFIXES: Array[String] = [".glb", "_albedo.png", "_normal.png", "_condition.png"]
+## The colour of the albedo _make_glb() gives a model.
+const ALBEDO_COLOUR := Color(0.8, 0.4, 0.2)
 
 var _root := ""
 
@@ -44,7 +50,7 @@ func before_each() -> void:
 	# Lantern 1 and 2 are draft, 3 approved; and an asset of another tool.
 	var assets := {"res://assets/gear/cap.glb": {"tool": "res://tools/blender/fit_gear.py", "status": "draft"}}
 	for n in [1, 2, 3]:
-		for suffix in [".glb", "_condition.png"]:
+		for suffix in SUFFIXES:
 			assets[LANTERN % [n, suffix]] = {"tool": CLEANUP, "status": "approved" if n == 3 else "draft",
 				"batch": "two_images", "id": "brass_lantern", "variant": n, "image_sha256": "ab".repeat(32)}
 	_write_json("tools/asset_manifest.json", {"_comment": "", "assets": assets, "hand_made": []})
@@ -126,6 +132,54 @@ func _make_glb(path: String) -> void:
 	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
 	assert_eq(document.write_to_filesystem(state, path), OK)
 	scene.free()
+	_reference_textures(path)
+
+
+## Gives the .glb at [param path] the cleanup's textures (#147): an albedo
+## of [constant ALBEDO_COLOUR] and a flat normal map, PNGs beside it that
+## its material references by URI, and the condition mask.
+func _reference_textures(path: String) -> void:
+	var stem := path.get_basename()
+	for texture: Array in [["_albedo.png", ALBEDO_COLOUR], ["_normal.png", Color(0.5, 0.5, 1.0)],
+			["_condition.png", Color(0, 0, 0)]]:
+		var image := Image.create(4, 4, false, Image.FORMAT_RGB8)
+		image.fill(texture[1])
+		assert_eq(image.save_png(stem + texture[0]), OK)
+	var bytes := FileAccess.get_file_as_bytes(path)
+	var length := bytes.decode_u32(12)
+	var gltf: Dictionary = JSON.parse_string(bytes.slice(20, 20 + length).get_string_from_utf8())
+	var rest := bytes.slice(20 + length)
+	var name := path.get_file().get_basename()
+	gltf["images"] = [{uri = name + "_albedo.png", mimeType = "image/png"},
+		{uri = name + "_normal.png", mimeType = "image/png"}]
+	gltf["textures"] = [{source = 0}, {source = 1}]
+	for material: Dictionary in gltf.get("materials", []):
+		material["pbrMetallicRoughness"] = {baseColorTexture = {index = 0}}
+		material["normalTexture"] = {index = 1}
+	var text := JSON.stringify(gltf).to_utf8_buffer()
+	while text.size() % 4 != 0:
+		text.append(0x20)
+	var out := PackedByteArray()
+	out.resize(20)
+	out.encode_u32(0, 0x46546C67)
+	out.encode_u32(4, 2)
+	out.encode_u32(8, 20 + text.size() + rest.size())
+	out.encode_u32(12, text.size())
+	out.encode_u32(16, 0x4E4F534A)
+	out.append_array(text)
+	out.append_array(rest)
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_buffer(out)
+	file.close()
+
+
+## The files of brass lantern [param n], as the app lists them: sorted.
+func _lantern_files(n: int) -> Array[String]:
+	var files: Array[String] = []
+	for suffix in SUFFIXES:
+		files.append(LANTERN % [n, suffix])
+	files.sort()
+	return files
 
 
 ## The scene on [param data], in the tree.
@@ -149,7 +203,7 @@ func test_the_list_holds_exactly_the_draft_unreviewed_models() -> void:
 	assert_eq(data.models(true), ["two_images/brass_lantern_1", "two_images/brass_lantern_2"] as Array[String],
 		"the filter shows the triaged ones too, never an approved one")
 	var model := data.model("two_images/brass_lantern_1")
-	assert_eq(model.files, [LANTERN % [1, ".glb"], LANTERN % [1, "_condition.png"]], "its files")
+	assert_eq(model.files, _lantern_files(1), "its files: the .glb and its three textures")
 	assert_eq(model.glb, _path("assets/generated/two_images/brass_lantern_1.glb"))
 	assert_eq(data.source_image_path("two_images/brass_lantern_1"),
 		_path("asset_data/two_images/brass_lantern_1.png"))
@@ -171,7 +225,7 @@ func test_verdicts_it_writes_pass_the_queue_tools_validation() -> void:
 	assert_eq(reprompt.tag, "reprompt")
 	assert_eq(reprompt.note, "the panes should be green", "the note, trimmed")
 	assert_eq(reprompt.date, Time.get_date_string_from_system())
-	assert_eq(reprompt.files, [LANTERN % [1, ".glb"], LANTERN % [1, "_condition.png"]])
+	assert_eq(reprompt.files, _lantern_files(1))
 	assert_eq(verdicts["two_images/brass_lantern_2"].in_source_image, true)
 	assert_eq(_read_json("tools/asset_reviews.json")["_comment"], "the verdicts", "the comment is kept")
 
@@ -306,8 +360,13 @@ func test_end_to_end_a_cleaned_model_tagged_keep_leaves_the_list() -> void:
 	assert_eq(scene.lod_count, 2, "with both its LODs")
 	var lod0: MeshInstance3D = scene.get_model().find_child("brass_lantern_1_LOD0", true, false)
 	assert_true(lod0.visible, "LOD0 first")
-	assert_eq((lod0.material_override as ShaderMaterial).shader,
-		preload("res://scenes/world/painterly_prop.gdshader"), "in the painterly prop shader")
+	var material := lod0.material_override as ShaderMaterial
+	assert_eq(material.shader, preload("res://scenes/world/painterly_prop.gdshader"), "in the painterly prop shader")
+	var albedo := material.get_shader_parameter(&"albedo_texture") as Texture2D
+	assert_not_null(albedo, "with the albedo the .glb references, beside it")
+	if albedo != null:
+		assert_true(albedo.get_image().get_pixel(1, 1).is_equal_approx(ALBEDO_COLOUR), "the albedo's colour")
+	assert_not_null(material.get_shader_parameter(&"normal_texture"), "and its normal map")
 	scene.show_lod(1)
 	assert_false(lod0.visible, "L steps to the next LOD")
 	scene.set_view(scene.FRONT)
@@ -511,7 +570,7 @@ func test_end_to_end_on_a_model_the_cleanup_made() -> void:
 		"--batch", ProjectSettings.globalize_path(CLEANUP_SAMPLE), "--in", raw, "--out", out, "--only", "sample_box_1"])
 	assert_eq(cleaned[0], 0, cleaned[1])
 	var assets := {}
-	for suffix in [".glb", "_condition.png"]:
+	for suffix in SUFFIXES:
 		assets["res://assets/generated/cleanup_sample/sample_box_1" + suffix] = {"tool": CLEANUP, "status": "draft",
 			"batch": "cleanup_sample", "id": "sample_box", "variant": 1, "image_sha256": "ab".repeat(32)}
 	_write_json("tools/asset_manifest.json", {"_comment": "", "assets": assets, "hand_made": []})
@@ -519,6 +578,10 @@ func test_end_to_end_on_a_model_the_cleanup_made() -> void:
 	assert_eq(scene.keys, ["cleanup_sample/sample_box_1"] as Array[String])
 	assert_not_null(scene.get_model(), "the cleaned box is shown")
 	assert_eq(scene.lod_count, 3, "LOD0 to LOD2")
+	var lod0: MeshInstance3D = scene.get_model().find_child("sample_box_1_LOD0", true, false)
+	var material := lod0.material_override as ShaderMaterial
+	assert_not_null(material.get_shader_parameter(&"albedo_texture"), "with its albedo, from beside the .glb")
+	assert_not_null(material.get_shader_parameter(&"normal_texture"), "and its normal map")
 	var rows: Array[Dictionary] = scene.get_number_rows()
 	var labels := rows.map(func(row: Dictionary) -> String: return row.label)
 	assert_eq(labels, ["Triangles", "Error", "Lean", "Oval", "Fragments", "Shadows"],

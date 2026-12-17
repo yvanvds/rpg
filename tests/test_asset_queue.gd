@@ -15,6 +15,9 @@ const TAGS := "res://tools/asset_pipeline/review_tags.json"
 const TWO_IMAGES := "res://tests/fixtures/asset_batches/two_images.json"
 const SCRATCH := "user://test_asset_queue/"
 const LANTERN := "res://assets/generated/two_images/brass_lantern_%d%s"
+## The files of a cleaned model (tools/blender/cleanup_generated.py, #147):
+## the .glb, the albedo and normal map it references, the condition mask.
+const SUFFIXES: Array[String] = [".glb", "_albedo.png", "_normal.png", "_condition.png"]
 const CLEANUP := "res://tools/blender/cleanup_generated.py"
 
 var _root := ""
@@ -31,7 +34,7 @@ func before_each() -> void:
 	_write("tools/asset_reviews.json", "{\"_comment\": \"\", \"verdicts\": {}}\n")
 	var assets := {}
 	for n in [1, 2]:
-		for suffix in [".glb", "_condition.png"]:
+		for suffix in SUFFIXES:
 			var path: String = LANTERN % [n, suffix]
 			_write(path.trim_prefix("res://"), "")
 			_write(path.trim_prefix("res://") + ".import", "")
@@ -163,9 +166,9 @@ func test_keep_approves_the_asset_in_the_manifest() -> void:
 		return
 	assert_eq(result[0], 0, result[1])
 	var assets: Dictionary = _read_json("tools/asset_manifest.json")["assets"]
-	assert_eq(assets[LANTERN % [1, ".glb"]]["status"], "approved")
-	assert_eq(assets[LANTERN % [1, "_condition.png"]]["status"], "approved",
-		"the condition mask, found by its provenance, is approved with the model")
+	for suffix in SUFFIXES:
+		assert_eq(assets[LANTERN % [1, suffix]]["status"], "approved",
+			"brass_lantern_1%s, found by its provenance, is approved with the model" % suffix)
 	assert_eq(assets[LANTERN % [2, ".glb"]]["status"], "draft", "the other variant is untouched")
 	var verdict: Dictionary = _read_json("tools/asset_reviews.json")["verdicts"]["two_images/brass_lantern_1"]
 	assert_true(verdict.has("applied"), "the verdict is marked applied")
@@ -209,7 +212,7 @@ func test_drop_removes_the_files_and_manifest_entries() -> void:
 		return
 	assert_eq(result[0], 0, result[1])
 	var assets: Dictionary = _read_json("tools/asset_manifest.json")["assets"]
-	for suffix in [".glb", "_condition.png"]:
+	for suffix in SUFFIXES:
 		var dropped: String = LANTERN % [2, suffix]
 		assert_false(assets.has(dropped), "%s left the manifest" % dropped)
 		assert_false(FileAccess.file_exists(_path(dropped.trim_prefix("res://"))), "%s is removed" % dropped)

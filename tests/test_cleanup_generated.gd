@@ -5,7 +5,8 @@ extends GutTest
 ##
 ## - Without Blender (so in CI): a fake worker stands in for Blender, to
 ##   check what the run does around the workers: each asset's manifest
-##   entries carry its provenance, a worker that crashes or uses too much
+##   entries (its .glb and its three PNG textures beside it, #147) carry its
+##   provenance, a worker that crashes or uses too much
 ##   memory is stopped and reported while the run goes on, and a model that
 ##   needs a foliage approach is reported and skipped.
 ## - With Blender (locally; skipped when there is none): the real cleanup of
@@ -31,7 +32,9 @@ extends GutTest
 ##   plinth's foot as a thin sheet of the same grey: the shadow is dropped
 ##   and the plinth stays (#144); and of its waistcoat, a ghost garment
 ##   whose hem hangs to two points in front, which stands upright, not on
-##   its hem, and faces the front (#145).
+##   its hem, and faces the front (#145). And Godot imports a cleaned model,
+##   in a project of its own, with its textures as they are: it extracts
+##   nothing, so the cleanup's manifest entries are all its files (#147).
 
 const CLEANUP := "res://tools/blender/cleanup_generated.py"
 const SAMPLE := "res://tools/blender/sample_dense_glb.py"
@@ -39,6 +42,8 @@ const RUN_SH := "res://tools/blender/run.sh"
 const BATCH := "res://tests/fixtures/asset_batches/cleanup_sample.json"
 const SCRATCH := "user://test_cleanup_generated/"
 const STEMS: Array[String] = ["sample_chest_1", "sample_shrub_1"]
+## The files of a cleaned model, beside one another: <id>_<n> and these.
+const SUFFIXES: Array[String] = [".glb", "_albedo.png", "_normal.png", "_condition.png"]
 ## How far LOD0's tolerance (0.5% of its size) lets a wall of the leaning
 ## box tilt from the squared shape's, in degrees (see its test).
 const LOD0_TILT_DEG := 0.9
@@ -62,9 +67,22 @@ if mode == "foliage":
     result = {"status": "foliage", "reason": "faked leaves", "lines": []}
 else:
     os.makedirs(os.path.dirname(job["glb"]), exist_ok=True)
-    for path in (job["glb"], job["condition"]):
+    for path in (job["glb"], job["albedo"], job["normal"], job["condition"]):
         open(path, "w").write("fake")
 json.dump(result, open(job["result"], "w"))
+"""
+
+## Run in the test's own project: prints each mesh of the imported model
+## with the paths of its material's albedo and normal map.
+const PROBE := """extends SceneTree
+func _init() -> void:
+	var scene: Node = load("res://assets/generated/cleanup_sample/sample_box_1.glb").instantiate()
+	for node in scene.find_children("*", "MeshInstance3D", true, false):
+		var material := (node as MeshInstance3D).mesh.surface_get_material(0) as StandardMaterial3D
+		print("%s albedo %s normal %s" % [node.name, material.albedo_texture.resource_path,
+			material.normal_texture.resource_path])
+	scene.free()
+	quit()
 """
 
 
@@ -155,7 +173,7 @@ func test_each_asset_is_listed_as_a_draft_with_its_provenance() -> void:
 	assert_string_contains(result[1], "2 of 2 cleaned up")
 	for stem in STEMS:
 		var sha := FileAccess.get_sha256(_scratch("images/%s.png" % stem))
-		for suffix in [".glb", "_condition.png"]:
+		for suffix in SUFFIXES:
 			var entry := _manifest_entry(stem, suffix)
 			assert_eq(entry.get("status"), "draft", "%s%s is listed as a draft" % [stem, suffix])
 			assert_eq(entry.get("tool"), "res://tools/blender/cleanup_generated.py")
@@ -264,6 +282,15 @@ func _glb_json(path: String) -> Dictionary:
 	return parsed if parsed is Dictionary else {}
 
 
+## The URI of the image of the texture [param slot] (a material's
+## textureInfo) of [param gltf]; "" when there is none.
+func _texture_uri(gltf: Dictionary, slot: Variant) -> String:
+	if not slot is Dictionary:
+		return ""
+	var texture: Dictionary = gltf.get("textures", [])[int(slot.get("index", 0))]
+	return gltf.get("images", [])[int(texture.get("source", 0))].get("uri", "")
+
+
 ## The vertices of the mesh named [param name] in the .glb at [param path],
 ## loaded as the game would (Y up, the front +Z).
 func _glb_vertices(path: String, name: String) -> PackedVector3Array:
@@ -333,13 +360,23 @@ func test_cleanup_makes_the_messy_sample_chest_a_clean_prop_and_reports_the_shru
 	assert_gt(chest.get("fragments", {}).get("dropped", 0.0), 0.0, "the report counts them")
 	assert_eq(chest.get("pieces"), 1.0, "and the chest is left in one piece")
 
-	# Its .glb has an albedo and a normal map; the mask is beside it.
+	# Its .glb's material has an albedo and a normal map, each a PNG beside
+	# it, referenced, not embedded (#147); the mask is beside it too.
 	var glb := out.path_join("sample_chest_1.glb")
 	var gltf := _glb_json(glb)
-	assert_eq(gltf.get("images", []).size(), 2, "the albedo and the normal map are in the .glb")
 	var material: Dictionary = gltf.get("materials", [{}])[0]
-	assert_true(material.get("pbrMetallicRoughness", {}).has("baseColorTexture"), "an albedo")
-	assert_true(material.has("normalTexture"), "a normal map")
+	assert_eq(_texture_uri(gltf, material.get("pbrMetallicRoughness", {}).get("baseColorTexture")),
+		"sample_chest_1_albedo.png", "the albedo is the PNG beside it")
+	assert_eq(_texture_uri(gltf, material.get("normalTexture")), "sample_chest_1_normal.png",
+		"the normal map is the PNG beside it")
+	assert_eq(gltf.get("images", []).size(), 2, "no other image")
+	for image: Dictionary in gltf.get("images", []):
+		assert_false(image.has("bufferView"), "%s is not embedded in the .glb" % image.get("name"))
+	for suffix in ["_albedo.png", "_normal.png"]:
+		var texture := Image.load_from_file(out.path_join("sample_chest_1" + suffix))
+		assert_true(texture != null and texture.get_width() == 1024, "sample_chest_1%s is a 1024 px PNG" % suffix)
+	assert_false(_glb_arrays(glb, "sample_chest_1_LOD0").get("albedo") == null,
+		"the .glb loads with its albedo, from beside it")
 	var mask := Image.load_from_file(out.path_join("sample_chest_1_condition.png"))
 	assert_not_null(mask, "the condition mask is beside the .glb")
 	if mask != null:
@@ -379,6 +416,49 @@ func test_cleanup_makes_the_messy_sample_chest_a_clean_prop_and_reports_the_shru
 	assert_false(FileAccess.file_exists(out.path_join("sample_shrub_1.glb")), "nothing is written for it")
 
 
+func test_godot_imports_a_cleaned_model_as_it_is_and_extracts_nothing() -> void:
+	if not _has_blender():
+		pending("Blender is not installed (it is a build-time tool, not a gate)")
+		return
+	# The cleanup writes into a project of its own, which Godot then imports
+	# as gate 1 does (#147).
+	var raw := _scratch("raw")
+	var made := _blender(SAMPLE, ["--out", raw.path_join("sample_box_1.glb"), "--shape", "box"])
+	assert_eq(made[0], 0, made[1])
+	var project := _scratch("project")
+	_write(project.path_join("project.godot"), "config_version=5\n\n[application]\n\nconfig/name=\"cleanup import\"\n")
+	var out := project.path_join("assets/generated/cleanup_sample")
+	var result := _blender(CLEANUP, ["--batch", ProjectSettings.globalize_path(BATCH), "--in", raw, "--out", out])
+	assert_eq(result[0], 0, result[1])
+	var output := []
+	var code := OS.execute(OS.get_executable_path(), PackedStringArray(["--headless", "--path", project, "--import"]),
+		output, true)
+	assert_eq(code, 0, "".join(output))
+
+	# Only Godot's .import files are added: every texture is one of the
+	# cleanup's files, which the cleanup lists in the manifest.
+	var expected: Array[String] = ["cleanup_report.json"]
+	for suffix in SUFFIXES:
+		expected.append("sample_box_1" + suffix)
+		expected.append("sample_box_1" + suffix + ".import")
+	expected.sort()
+	var found := Array(DirAccess.get_files_at(out))
+	found.sort()
+	assert_eq(found, expected, "the cleanup's four files and their .import files, and nothing extracted")
+	# Godot's import of it uses those textures.
+	_write(project.path_join("probe.gd"), PROBE)
+	output = []
+	code = OS.execute(OS.get_executable_path(), PackedStringArray(["--headless", "--path", project, "-s", "probe.gd"]),
+		output, true)
+	assert_eq(code, 0, "".join(output))
+	var lines := "".join(output).split("\n")
+	var used := Array(lines).filter(func(line: String) -> bool: return line.begins_with("sample_box_1_LOD"))
+	assert_eq(used.size(), 3, "LOD0 to LOD2: %s" % "".join(output))
+	for line: String in used:
+		assert_string_contains(line, " albedo res://assets/generated/cleanup_sample/sample_box_1_albedo.png "
+			+ "normal res://assets/generated/cleanup_sample/sample_box_1_normal.png", "its imported textures")
+
+
 func test_lods_of_a_model_with_many_tiny_tunnels_reach_their_ratios_on_lod0s_texture() -> void:
 	if not _has_blender():
 		pending("Blender is not installed (it is a build-time tool, not a gate)")
@@ -408,7 +488,9 @@ func test_lods_of_a_model_with_many_tiny_tunnels_reach_their_ratios_on_lod0s_tex
 	# what LOD0 does: the mask's metal (B) on the brass posts at the
 	# corners, none on the wooden walls and lid. LOD0 is held to the same.
 	var glb := out.path_join("sample_crate_1.glb")
-	assert_eq(_glb_json(glb).get("images", []).size(), 2, "one albedo and one normal map, for every LOD")
+	var gltf := _glb_json(glb)
+	assert_eq(gltf.get("images", []).size(), 2, "one albedo and one normal map, for every LOD")
+	assert_eq(gltf.get("materials", []).size(), 1, "one material, for every LOD")
 	var mask := Image.load_from_file(out.path_join("sample_crate_1_condition.png"))
 	assert_not_null(mask, "the condition mask is beside the .glb")
 	if mask == null:

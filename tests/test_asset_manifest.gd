@@ -6,7 +6,9 @@ extends GutTest
 ## of the two lists, and every file either list names exists. .import files
 ## are Godot's, not ours, and are ignored; so is the cleanup's report
 ## ([constant BUILD_DATA]), which is build data beside the assets, not an
-## asset.
+## asset. Each model of the AI asset pipeline's cleanup is its .glb and the
+## three PNG textures beside it, all listed with its provenance; the .glb
+## embeds none of them, so Godot's import extracts nothing unlisted (#147).
 
 const MANIFEST := "res://tools/asset_manifest.json"
 ## Scanned recursively: the directories the build-time tools write to.
@@ -26,6 +28,10 @@ const STATUSES: Array[String] = ["draft", "approved"]
 ## cleanup's report on each batch's models (tools/blender/cleanup_generated.py,
 ## read by the triage app, #135).
 const BUILD_DATA: Array[String] = ["cleanup_report.json"]
+## The AI asset pipeline's cleanup, and the files of each model it writes:
+## <id>_<n> and these (#147).
+const CLEANUP := "res://tools/blender/cleanup_generated.py"
+const CLEANUP_SUFFIXES: Array[String] = [".glb", "_albedo.png", "_normal.png", "_condition.png"]
 
 var _manifest: Dictionary
 
@@ -78,6 +84,32 @@ func test_no_file_is_both_generated_and_hand_made() -> void:
 		assert_false(assets.has(path), "%s is listed both as generated and as hand-made" % path)
 
 
+func test_each_cleaned_model_is_its_four_files_and_embeds_no_texture() -> void:
+	# tools/blender/cleanup_generated.py writes a model's albedo and normal
+	# map once, as PNGs beside its .glb that it references by URI, so Godot's
+	# import extracts nothing that the manifest doesn't list (#147).
+	var assets: Dictionary = _manifest.get("assets", {})
+	for path: String in assets:
+		var entry: Variant = assets[path]
+		if not (entry is Dictionary and entry.get("tool") == CLEANUP and path.ends_with(".glb")):
+			continue
+		var stem := path.get_basename()
+		for suffix in CLEANUP_SUFFIXES:
+			var file := stem + suffix
+			assert_true(assets.has(file), "%s: %s is listed with it" % [path, file])
+			if assets.has(file):
+				for key in ["status", "batch", "id", "variant", "image_sha256"]:
+					assert_eq(assets[file].get(key), entry.get(key), "%s: %s has its %s" % [path, file, key])
+		var gltf := _glb_json(path)
+		var uris: Array[String] = []
+		for image: Dictionary in gltf.get("images", []):
+			assert_false(image.has("bufferView"), "%s embeds the image %s" % [path, image.get("name")])
+			uris.append(path.get_base_dir().path_join(image.get("uri", "")))
+		uris.sort()
+		assert_eq(uris, [stem + "_albedo.png", stem + "_normal.png"] as Array[String],
+			"%s references its albedo and normal map beside it" % path)
+
+
 func test_a_file_missing_from_the_manifest_is_caught() -> void:
 	# The scan sees every file, nested ones included: an icon is listed by
 	# its path under icons/.
@@ -98,3 +130,13 @@ func _files_in(dir: String) -> Array[String]:
 	for sub in DirAccess.get_directories_at(dir):
 		out.append_array(_files_in(dir + sub + "/"))
 	return out
+
+
+## The JSON chunk of the .glb at [param path]; empty when it has none.
+func _glb_json(path: String) -> Dictionary:
+	var bytes := FileAccess.get_file_as_bytes(path)
+	if bytes.size() < 20:
+		return {}
+	var length := bytes.decode_u32(12)
+	var parsed: Variant = JSON.parse_string(bytes.slice(20, 20 + length).get_string_from_utf8())
+	return parsed if parsed is Dictionary else {}

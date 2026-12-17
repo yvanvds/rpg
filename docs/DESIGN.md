@@ -2279,6 +2279,21 @@ a fixed number:
   the convex edges, B the metal. Each bake fills the whole texture, so
   the LODs' faces that span the gaps between LOD0's UV islands never show
   them as dark slits (#146).
+- **Each texture is stored once, as a PNG beside the `.glb`** (#147,
+  decided on 2026-12-17). A cleaned model is four files:
+  `<id>_<n>.glb`, `<id>_<n>_albedo.png`, `<id>_<n>_normal.png` and
+  `<id>_<n>_condition.png`. The `.glb`'s material references the albedo
+  and the normal map by URI instead of embedding them, so Godot imports
+  them as ordinary textures (as it does every other texture, its defaults
+  with `detect_3d`) and extracts nothing on import. The cleanup knows all
+  four names up front and lists them in the manifest as drafts with the
+  model's provenance, so triage approves or drops them together, with no
+  hand edit. The alternatives were to keep Godot's extraction and list the
+  extracted copies (every texture stored twice, about 1.6 MB a model) or
+  to import the embedded images as they are (uncompressed or Basis
+  Universal, and not hand-editable). The 25 test-set models committed
+  before (#139) were cleaned again in this layout; their extracted
+  duplicates stay only in git history.
 - **Trees and foliage are out of scope.** Leaves, needles and twigs break
   up into fragments when the scan is remeshed, and a solid low-poly mesh
   can't stand for them; the cleanup reports such a model as needing a

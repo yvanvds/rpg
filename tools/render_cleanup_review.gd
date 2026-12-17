@@ -2,9 +2,10 @@ extends SceneTree
 ## Renders what tools/blender/cleanup_generated.py made, for review by eye
 ## before an asset is approved (docs/ASSET_PIPELINE.md, "Checking the
 ## cleanup"): each .glb's LOD0 (or the LODs --lod names) in the painterly
-## prop shader (scenes/world/painterly_prop.gdshader), with its albedo,
-## normal map and condition mask (<id>_<n>_condition.png beside the .glb,
-## if there is one), under the game's environment, lit from the side, seen
+## prop shader (scenes/world/painterly_prop.gdshader), with its albedo and
+## normal map (the PNGs beside the .glb that it references, #147) and its
+## condition mask (<id>_<n>_condition.png beside the .glb, if there is one),
+## under the game's environment, lit from the side, seen
 ## from the front (the model must face you) and in a three-quarter view
 ## like the prop framing's images. The background is transparent.
 ##
