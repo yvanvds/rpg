@@ -64,10 +64,13 @@ $RPG_ASSET_DATA, else asset_runs/ in the repo), it runs one Blender process
    coarser shell instead, with LOD0's UVs carried over onto it, so it
    still shares LOD0's texture and condition mask (LOD_SHELL_VOXELS);
 7. writes <out>/<id>_<n>.glb (by default assets/generated/<batch>/), with
-   the meshes <id>_<n>_LOD0, _LOD1, … and the albedo and normal map in it,
-   and the condition mask beside it as <id>_<n>_condition.png: glTF has no
-   slot for a mask like it (its occlusion and metallic-roughness textures
-   would read the channels as other things).
+   the meshes <id>_<n>_LOD0, _LOD1, …, and beside it its three textures,
+   each once, as PNG files: the albedo <id>_<n>_albedo.png and the normal
+   map <id>_<n>_normal.png, which the .glb's material references by URI
+   (not embedded: Godot imports them as ordinary textures and extracts
+   nothing, #147), and the condition mask <id>_<n>_condition.png, which it
+   doesn't: glTF has no slot for a mask like it (its occlusion and
+   metallic-roughness textures would read the channels as other things).
 
 It also keeps each model's report beside the assets, in
 <out>/cleanup_report.json (the same as --report's, merged with the report of
@@ -82,9 +85,9 @@ Asset IDs are the raw files' names (<id>_<n>). It builds the ones named with
 --only, all with --all, else those missing or draft in
 tools/asset_manifest.json, refuses to overwrite an approved one without
 --force, and lists what it writes as draft (docs/DESIGN.md, "Asset
-lifecycle"), with the provenance to make it again: the batch, the asset's
-id, the variant and the sha256 of the source image (<images>/<id>_<n>.png;
-by default the directory above <in>). With --out elsewhere than the default,
+lifecycle"): all four files of each model, with the provenance to make it
+again: the batch, the asset's id, the variant and the sha256 of the source
+image (<images>/<id>_<n>.png; by default the directory above <in>). With --out elsewhere than the default,
 the manifest is not read or written, unless --manifest names one.
 
 --dry-run validates the batch, finds the raw models and prints the plan; it
@@ -100,11 +103,13 @@ import math
 import os
 import shutil
 import signal
+import struct
 import subprocess
 import sys
 import tempfile
 import time
 import traceback
+import urllib.parse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -114,7 +119,9 @@ import batch as batches  # noqa: E402
 
 PROG = "cleanup_generated.py"
 GENERATED = os.path.join(batches.REPO, "assets", "generated")
-CONDITION_SUFFIX = "_condition.png"
+# The files of a model's asset, by role: <id>_<n> and the suffix. The .glb
+# references the albedo and the normal map by their file names.
+SUFFIXES = {"glb": ".glb", "albedo": "_albedo.png", "normal": "_normal.png", "condition": "_condition.png"}
 
 # Orientation. Pixal3D's model faces the camera that took the image, which
 # is at +Y (glTF's -Z), level, looking at the model: so it faces +Y, turned
@@ -516,8 +523,9 @@ def settings(batch, image, yaw_offset):
 
 
 def outputs(out_dir, stem):
-    """The files a model's asset is: the .glb and its condition mask."""
-    return [os.path.join(out_dir, stem + ".glb"), os.path.join(out_dir, stem + CONDITION_SUFFIX)]
+    """The files a model's asset is, by role (see SUFFIXES): the .glb, the
+    albedo and the normal map it references, and the condition mask."""
+    return {role: os.path.join(out_dir, stem + suffix) for role, suffix in SUFFIXES.items()}
 
 
 def sha256(path):
@@ -643,7 +651,7 @@ def main():
     files = {stem: outputs(out_dir, stem) for stem in raws}
     if out_dir == default_out or args.manifest:
         manifest = asset_manifest.Manifest(args.manifest or asset_manifest.PATH)
-        owned = {stem: [asset_manifest.res_path(path) for path in paths] for stem, paths in files.items()}
+        owned = {stem: [asset_manifest.res_path(path) for path in paths.values()] for stem, paths in files.items()}
         if not owned and args.only:
             sys.exit(f"{PROG}: no raw model for {', '.join(args.only)} in {raw_dir}")
         build = manifest.select(PROG, owned, args) if owned else []
@@ -659,7 +667,7 @@ def main():
         s = settings(batch, image, args.yaw_offset)
         print(f"  {stem} ({s['kind']}): LOD0 within {s['tolerance'] * 100:g}% of its size, at most {s['ceiling']} "
               f"triangles, LODs {s['lod_ratios']} of it; {s['texture_size']} px textures, {s['size_m']} m, "
-              f"origin at the {s['origin']}, turned {s['yaw_deg']:g} deg -> {files[stem][0]}")
+              f"origin at the {s['origin']}, turned {s['yaw_deg']:g} deg -> {files[stem]['glb']}")
         if manifest is not None:
             sources[stem] = provenance(batch, image, images_dir)
             if sources[stem] is None:
@@ -675,9 +683,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="cleanup_generated_") as scratch:
         for stem in build:
             image, path = raws[stem]
-            glb, condition = files[stem]
-            job = {"name": stem, "raw": path, "glb": glb, "condition": condition,
-                   "settings": settings(batch, image, args.yaw_offset)}
+            job = dict(files[stem], name=stem, raw=path, settings=settings(batch, image, args.yaw_offset))
             started = time.monotonic()
             result = clean_in_worker(blender, job, scratch, args)
             report[stem] = {key: result.get(key) for key in ("status", "reason", "lods", "error", "lean", "oval",
@@ -691,7 +697,7 @@ def main():
             if result["status"] == "ok":
                 print(f"  ({took})")
                 if manifest is not None:
-                    manifest.record([asset_manifest.res_path(file) for file in files[stem]],
+                    manifest.record([asset_manifest.res_path(file) for file in files[stem].values()],
                                     asset_manifest.tool_path(__file__), sources[stem])
             elif result["status"] == "foliage":
                 foliage.append(stem)
@@ -732,6 +738,45 @@ def keep_report(out_dir, report):
     with open(path, "w") as f:
         json.dump(kept, f, indent=1, sort_keys=True)
         f.write("\n")
+
+
+def glb_with_external_images(gltf_path, glb_path, albedo, normal):
+    """Packs the glTF Separate export [gltf_path] (its JSON and its one
+    .bin) into the .glb [glb_path], with its material's base colour and
+    normal textures pointing at the files [albedo] and [normal] by their
+    names (they are beside the .glb) instead of embedding them. Raises when
+    the export has another image or buffer than those."""
+    with open(gltf_path) as f:
+        gltf = json.load(f)
+    if len(gltf.get("buffers", [])) != 1 or len(gltf.get("materials", [])) != 1:
+        raise RuntimeError(f"{gltf_path}: expected one buffer and one material, got "
+                           f"{len(gltf.get('buffers', []))} and {len(gltf.get('materials', []))}")
+    material = gltf["materials"][0]
+    slots = {"albedo": material.get("pbrMetallicRoughness", {}).get("baseColorTexture"),
+             "normal": material.get("normalTexture")}
+    uris = {}
+    for role, path in (("albedo", albedo), ("normal", normal)):
+        if slots[role] is None:
+            raise RuntimeError(f"{gltf_path}: the material has no {role} texture")
+        uris[gltf["textures"][slots[role]["index"]]["source"]] = os.path.basename(path)
+    if sorted(uris) != list(range(len(gltf.get("images", [])))):
+        raise RuntimeError(f"{gltf_path}: images {gltf.get('images')} are not just the albedo and the normal map")
+    for index, uri in uris.items():
+        image = gltf["images"][index]
+        image.pop("bufferView", None)
+        image["uri"] = uri
+        image["mimeType"] = "image/png"
+    buffer = gltf["buffers"][0]
+    with open(os.path.join(os.path.dirname(gltf_path), urllib.parse.unquote(buffer.pop("uri"))), "rb") as f:
+        data = f.read()
+    if len(data) != buffer["byteLength"]:
+        raise RuntimeError(f"{gltf_path}: its .bin is {len(data)} bytes, not {buffer['byteLength']}")
+    text = json.dumps(gltf, separators=(",", ":")).encode()
+    text += b" " * (-len(text) % 4)
+    data += b"\0" * (-len(data) % 4)
+    chunks = struct.pack("<II", len(text), 0x4E4F534A) + text + struct.pack("<II", len(data), 0x004E4942) + data
+    with open(glb_path, "wb") as f:
+        f.write(struct.pack("<III", 0x46546C67, 2, 12 + len(chunks)) + chunks)
 
 
 # --- Blender (in a worker) --------------------------------------------------------
@@ -2336,10 +2381,9 @@ def clean(bpy, job):
     os.makedirs(os.path.dirname(job["glb"]), exist_ok=True)
     mask = condition_mask(bpy, cavity, edges, metal, f"{name}_condition")
     save_image(mask, job["condition"])
+    save_image(albedo, job["albedo"])
+    save_image(normal, job["normal"])
     with tempfile.TemporaryDirectory() as scratch:
-        for image in (albedo, normal):
-            save_image(image, os.path.join(scratch, image.name + ".png"))
-            image.pack()
         finish_material(baker.material, albedo, normal)
         for obj in (shell, broad, edges_source):
             bpy.data.objects.remove(obj, do_unlink=True)
@@ -2353,16 +2397,21 @@ def clean(bpy, job):
         for obj in [raw] + list(bases.values()):
             bpy.data.objects.remove(obj, do_unlink=True)
         select_only(bpy, lods, lods[0])
-        bpy.ops.export_scene.gltf(filepath=job["glb"], export_format="GLB", use_selection=True,
+        # glTF Separate, with the saved PNGs as they are (keep originals),
+        # then packed into the .glb with the images left as URIs.
+        separate = os.path.join(scratch, name + ".gltf")
+        bpy.ops.export_scene.gltf(filepath=separate, export_format="GLTF_SEPARATE", use_selection=True,
                                   export_yup=True, export_apply=True, export_materials="EXPORT",
-                                  export_tangents=True, export_image_format="AUTO")
+                                  export_tangents=True, export_keep_originals=True)
+        glb_with_external_images(separate, job["glb"], job["albedo"], job["normal"])
     targets = [None] + lod_targets(s, triangles(lod0))
     lines.append("  " + ", ".join(f"LOD{i}: {triangles(lod)}" + "".join(
         f" ({note})" for note in (f"from the {lod_voxels}-voxel shell" if lod_voxels else None,
                                   f"its tolerance stops it short of {target}"
                                   if target and triangles(lod) > LOD_SLACK * target else None) if note)
         for i, (lod, target, lod_voxels) in enumerate(zip(lods, targets, shells))) + " triangles")
-    lines.append(f"  {s['texture_size']} px albedo and normal map in the .glb; condition mask "
+    lines.append(f"  {s['texture_size']} px textures beside it: albedo {os.path.basename(job['albedo'])} and "
+                 f"normal map {os.path.basename(job['normal'])} (referenced by the .glb), condition mask "
                  f"{os.path.basename(job['condition'])}")
     return {"status": "ok", "lines": lines, "lods": [triangles(lod) for lod in lods], "lean": lean,
             "oval": oval, "error": error / s["size_m"], "pieces": kept,

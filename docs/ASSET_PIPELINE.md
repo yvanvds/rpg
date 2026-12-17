@@ -382,7 +382,7 @@ maximum duration the owner approved for the session (see
 | `$RPG_ASSET_DATA/<batch>/` | The raw outputs: `<id>_<n>.png` (the kept images), `manifest.json`, `cull.json` (Claude's cull log), `culled/<id>_<n>.png` (the dropped images, kept home for the audit), `contact_sheet.html`, `mattes/<id>_<n>.png` (a cut-out's matte), `models_raw/<id>_<n>.glb` (Pixal3D's output, 40–50 MB each; stays on the instance) and `models/<id>_<n>.glb` (the same, Draco-compressed to about 8 MB; fetched home). **Never committed.** See [The data directory](#the-data-directory). |
 | `tests/fixtures/asset_batches/two_images.json` | The smallest real batch (one prop, two variants): the tests' fixture, and the quick check of a new instance. |
 | `tests/fixtures/asset_batches/framing_check.json` | One asset per single-object framing (gear, weapon, prop) in `painterly_v5`: the tests pin its full prompts. |
-| `assets/generated/<batch>/` | The cleaned assets: per kept model a `.glb` (its LODs, albedo and normal map) and its condition mask, `<id>_<n>_condition.png`; per kept texture image a `<id>_<n>.png`; and the cleanup's report on its models, `cleanup_report.json` (build data, not in the manifest). Godot's import extracts each `.glb`'s albedo and normal map beside it, as `<id>_<n>_<id>_<n>_albedo.png` and `_normal.png`; they are committed with it, and listed in the manifest with its provenance. Committed, as drafts in `tools/asset_manifest.json` with their provenance, with one `CREDITS.md` row per batch and the folder's `LICENSE.txt`. |
+| `assets/generated/<batch>/` | The cleaned assets: per kept model four files, a `.glb` (its LODs) and its three textures beside it, `<id>_<n>_albedo.png` and `<id>_<n>_normal.png` (which the `.glb` references, not embeds, so Godot's import extracts nothing; #147) and `<id>_<n>_condition.png`; per kept texture image a `<id>_<n>.png`; and the cleanup's report on its models, `cleanup_report.json` (build data, not in the manifest). Committed, as drafts in `tools/asset_manifest.json` with their provenance, with one `CREDITS.md` row per batch and the folder's `LICENSE.txt`. |
 
 Every script takes `--dry-run`: it validates the batch and prints its plan,
 without a GPU and without writing anything. Run them on a new batch before
@@ -1098,7 +1098,8 @@ downloads is public and ungated, so no Hugging Face token is needed.
     xvfb-run -a godot --path . -s tools/render_cleanup_review.gd -- assets/generated/hair_01 --out /tmp/hair_01_review
     ```
 
-    It writes `assets/generated/hair_01/<id>_<n>.glb` and
+    It writes `assets/generated/hair_01/<id>_<n>.glb`,
+    `<id>_<n>_albedo.png`, `<id>_<n>_normal.png` and
     `<id>_<n>_condition.png` and lists each as a draft in
     `tools/asset_manifest.json`, with its provenance; the kept images must
     be in `$RPG_ASSET_DATA/hair_01/` for that (or name their directory with
@@ -1259,8 +1260,10 @@ Each worker:
    (from a coarser shell when LOD0's tiny tunnels stop that; see
    [Budgets](#budgets));
 7. **writes** `<id>_<n>.glb`, with the meshes `<id>_<n>_LOD0`, `_LOD1` and
-   `_LOD2` and the albedo and normal map in it, and the condition mask
-   beside it as `<id>_<n>_condition.png`. It lists both in
+   `_LOD2`, and beside it its three textures as PNGs, each once:
+   `<id>_<n>_albedo.png` and `<id>_<n>_normal.png`, which the `.glb`'s
+   material references by URI, and `<id>_<n>_condition.png` (see
+   [Textures](#textures)). It lists all four in
    `tools/asset_manifest.json` as drafts, with their
    [provenance](#provenance).
 
@@ -1724,9 +1727,24 @@ kind's texture size:
   - **G, convex edges**: where a coarser (64-voxel) remesh is pointy;
   - **B, metal**: the raw model's metallic.
 
-  It is a PNG beside the `.glb`, not in it: glTF has no slot for such a
+  The `.glb`'s material doesn't reference it: glTF has no slot for such a
   mask, and its occlusion and metallic-roughness slots would read these
   channels as other things.
+
+All three are **PNG files beside the `.glb`**, `<id>_<n>_albedo.png`,
+`<id>_<n>_normal.png` and `<id>_<n>_condition.png`, each stored once
+(#147, decided on 2026-12-17). The `.glb`'s material references the albedo
+and the normal map by URI rather than embedding them: Blender exports the
+model as glTF Separate with the saved PNGs as they are, and the cleanup
+packs its JSON and `.bin` into the `.glb`, leaving the images as URIs.
+Godot's import then loads them as the project's own imported textures,
+like every other texture, and extracts nothing; an embedded image would be
+extracted beside the `.glb` (Godot's default, "Extract Textures") as a
+second copy the manifest doesn't list. Since the cleanup knows all four
+names, it lists them all, with the model's provenance, and triage
+approves or drops them together. Outside the project
+(`render_cleanup_review.gd`, the tests) the `.glb` loads its textures from
+beside it the same way.
 
 The material is matte (roughness 1, metallic 0) and single-sided, for the
 [painterly prop shader](../scenes/world/painterly_prop.gdshader); metallic
@@ -1829,7 +1847,7 @@ the bake now fills (see [Textures](#textures)).
 ### Provenance
 
 Each asset's entries in `tools/asset_manifest.json` (the `.glb` and its
-mask) carry what it takes to make it again:
+three textures) carry what it takes to make it again:
 
 ```json
 "res://assets/generated/props_01/chest_ironbound_1.glb": {"tool": "res://tools/blender/cleanup_generated.py", "status": "draft", "batch": "props_01", "id": "chest_ironbound", "image_sha256": "…", "variant": 1}
@@ -1979,8 +1997,8 @@ sample_chest_1: raw 67490 triangles -> /tmp/clean/sample_chest_1.glb
   shell: 448136 triangles in 1 piece; dropped 344 fragments (0.82% of the area)
   LOD0: 234 triangles (ceiling 4000; from the 256-voxel shell), 0.34% of its size off the shell (within its tolerance of 0.5%)
   LOD0: 234, LOD1: 116, LOD2: 56 triangles
-  1024 px albedo and normal map in the .glb; condition mask sample_chest_1_condition.png
-  (12 s, 1.7 GB at most)
+  1024 px textures beside it: albedo sample_chest_1_albedo.png and normal map sample_chest_1_normal.png (referenced by the .glb), condition mask sample_chest_1_condition.png
+  (13 s, 1.9 GB at most)
 sample_shrub_1: raw 8220 triangles -> /tmp/clean/sample_shrub_1.glb
   no flat base (0.3% of its hull), so the view's pitch (15 deg) is undone; turned 215.0 deg (the view's; no clear walls or mirror plane, 2.2% of its size off)
   size 1.088 x 1.122 x 1.200 m (x, y, z; z up), origin at the base
