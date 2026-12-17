@@ -6,10 +6,11 @@ extends GutTest
 ##
 ## At the three race presets, through the whole cycle: the head and the
 ## shoulders stand over the hips, not ahead of them; the feet stand about
-## hip-width apart, side by side, and stay planted, the ball of each foot
-## on the ground and the ankles level; the knees are soft, not locked and
-## not crouched; and the hands hang open, not clenched. The library's own
-## idle (the first one) fails each of the stance checks.
+## hip-width apart, side by side, pointing straight ahead, and stay
+## planted, the ball of each foot on the ground and the ankles level; the
+## knees are soft, not locked and not crouched; and the hands hang
+## relaxed, neither clenched nor curled to grip. The library's own idle
+## (the first one) fails each of the stance checks.
 
 const BASE_BODY := preload("res://scenes/characters/base_body.tscn")
 const LIBRARY := "res://assets/characters/animations/base_body_idle.res"
@@ -112,8 +113,9 @@ func test_the_feet_stay_planted_through_the_cycle() -> void:
 ## its toes up. The library's clips pitch it down about 30°, and put the
 ## ball on the ground: this idle puts it where the library's idle does, on
 ## every body (the dwarf's whole body stands about 2 cm up in every clip,
-## #156), and on the ground for the human.
-func test_the_ball_of_each_foot_is_on_the_ground_and_the_ankles_level() -> void:
+## #156), and on the ground for the human. Both feet point straight ahead,
+## neither turned in nor out.
+func test_the_feet_point_straight_ahead_ball_on_the_ground_ankles_level() -> void:
 	var library_pitch := 0.0
 	for race in RACES:
 		var model := _model(race)
@@ -131,6 +133,11 @@ func test_the_ball_of_each_foot_is_on_the_ground_and_the_ankles_level() -> void:
 					assert_between(ball.y, -0.01, 0.01, "%s: the ball of the %s foot on the ground" % [label, side])
 				var pitch := rad_to_deg(asin((ankle.y - ball.y) / ankle.distance_to(ball)))
 				assert_almost_eq(pitch, library_pitch, 5.0, "%s: the %s foot pitched as the library's" % [label, side])
+				# The foot points straight ahead (the body faces +z, its
+				# left is +x): positive turns the toes out.
+				var out := 1.0 if side == "Left" else -1.0
+				var turn := rad_to_deg(atan2((ball.x - ankle.x) * out, ball.z - ankle.z))
+				assert_between(turn, -3.0, 3.0, "%s: the %s foot points straight ahead (%.1f°)" % [label, side, turn])
 			assert_almost_eq(j.LeftFoot.y, j.RightFoot.y, 0.005, "%s: the ankles level" % label)
 	assert_gt(library_pitch, 20.0, "the library's idle pitches the foot down")
 
@@ -140,15 +147,18 @@ func test_the_hands_hang_open() -> void:
 	var skeleton := _skeleton(model)
 	var player := CharacterAnimations.find_player(model)
 	for side in ["Left", "Right"]:
-		var curl := func(clip: StringName) -> float:
-			player.play(clip)
-			player.seek(0.0, true)
-			var bend := 0.0
-			for joint in ["Proximal", "Intermediate", "Distal"]:
-				var bone := skeleton.find_bone(side + "Middle" + joint)
-				bend += skeleton.get_bone_pose_rotation(bone).angle_to(skeleton.get_bone_rest(bone).basis.get_rotation_quaternion())
-			return rad_to_deg(bend)
-		var fist: float = curl.call(LIBRARY_IDLE)
-		var relaxed: float = curl.call(IDLE)
-		assert_lt(relaxed, fist * 0.7, "%s hand: the fingers curl %.0f°, the library's fist %.0f°" % [side, relaxed, fist])
-		assert_gt(relaxed, 20.0, "%s hand: and still curl a little" % side)
+		for finger in ["Thumb", "Index", "Middle", "Little"]:
+			var joints := ["Metacarpal", "Proximal", "Distal"] if finger == "Thumb" else ["Proximal", "Intermediate", "Distal"]
+			var curl := func(clip: StringName) -> float:
+				player.play(clip)
+				player.seek(0.0, true)
+				var bend := 0.0
+				for joint: String in joints:
+					var bone := skeleton.find_bone(side + finger + joint)
+					bend += skeleton.get_bone_pose_rotation(bone).angle_to(skeleton.get_bone_rest(bone).basis.get_rotation_quaternion())
+				return rad_to_deg(bend)
+			var fist: float = curl.call(LIBRARY_IDLE)
+			var relaxed: float = curl.call(IDLE)
+			var label := "%s %s" % [side, finger.to_lower()]
+			assert_lt(relaxed, fist * 0.4, "%s: curls %.0f°, the library's fist %.0f°: not a grip" % [label, relaxed, fist])
+			assert_gt(relaxed, 15.0, "%s: and still curls a little, as a hand at rest" % label)

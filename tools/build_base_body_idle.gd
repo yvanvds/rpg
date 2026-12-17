@@ -24,11 +24,12 @@ extends SceneTree
 ##   ARM_FORWARD forwards, turned there from the clip's by the shortest
 ##   turn. The forearms and the hands keep the clip's turn in the body's
 ##   space, so the hand hangs as WeaponHold expects: its wrist bend brings a
-##   carried weapon to its carry from there. The fingers curl FINGER_SHARE
-##   of the clip's fist: soft hands. The left arm mirrors the right.
+##   carried weapon to its carry from there. The fingers curl gently, as
+##   CURL says, and the thumb THUMB_SHARE of the clip's fist: a hand at
+##   rest, not a grip. The left arm mirrors the right.
 ## - The feet stand where the rest puts them, FOOT_SPREAD further apart,
-##   the free (right) one STAGGER ahead, turned out TOE_OUT and
-##   FREE_TOE_OUT, at the clip's ankle height and pitched down as the
+##   the free (right) one STAGGER ahead, both pointing straight ahead,
+##   at the clip's ankle height and pitched down as the
 ##   clip's are (the rest holds the ball of the foot level with the ankle,
 ##   off the ground). The hips stand WEIGHT_SHIFT towards the left foot, at
 ##   the height that bends the knees to KNEE on average, and low enough that
@@ -74,20 +75,26 @@ const WEIGHT_SHIFT := 0.025
 ## The upper arms' hang from straight down (degrees).
 const ARM_OUT := 12.0
 const ARM_FORWARD := 6.0
-## How far the fingers curl, as a share of the clip's fist.
-const FINGER_SHARE := 0.55
+## A relaxed hand's curl of each finger's joints, knuckle to tip (degrees),
+## more towards the little finger, as a hand at rest hangs; each about the
+## axis the clip's fist curls it about. The thumb turns THUMB_SHARE of the
+## fist's way.
+const CURL := {
+	"Index": [16.0, 26.0, 10.0],
+	"Middle": [20.0, 30.0, 12.0],
+	"Ring": [24.0, 34.0, 14.0],
+	"Little": [28.0, 38.0, 16.0],
+}
+const THUMB_SHARE := 0.25
 ## The knees' bend at the hips' mean height: the angle between thigh and
 ## shin, in degrees (180 is straight).
 const KNEE := 168.0
 ## The least either knee bends on any frame (degrees from straight).
 const MIN_BEND := 4.0
 ## The feet: how much further apart than at rest, and how far the free
-## (right) one stands ahead of the other (metres); how far each turns out
-## (degrees).
+## (right) one stands ahead of the other (metres). Both point straight ahead.
 const FOOT_SPREAD := 0.02
 const STAGGER := 0.06
-const TOE_OUT := 6.0
-const FREE_TOE_OUT := 12.0
 ## How much of the clip's motion plays over the pose: each bone's turn from
 ## its mean, and the hips' move from theirs. Near-straight legs turn a small
 ## bob of the hips into a large bend of the knees, so the hips move less.
@@ -287,7 +294,7 @@ func _base_pose(means: Array[Quaternion]) -> Array[Quaternion]:
 	for finger in FINGERS:
 		var bone := _skeleton.find_bone("Right" + finger)
 		if bone >= 0:
-			base[bone] = _skeleton.get_bone_rest(bone).basis.get_rotation_quaternion().slerp(means[bone], FINGER_SHARE)
+			base[bone] = _relaxed(bone, finger, means[bone])
 	var hips_rest := _skeleton.get_bone_rest(_skeleton.find_bone(&"Hips")).origin
 	var globals := _globals(base, hips_rest)
 	var upper := _skeleton.find_bone(&"RightUpperArm")
@@ -317,6 +324,23 @@ func _base_pose(means: Array[Quaternion]) -> Array[Quaternion]:
 		base[left] = (globals[_skeleton.get_bone_parent(left)].basis.inverse() * left_global).get_rotation_quaternion()
 		globals = _globals(base, hips_rest)
 	return base
+
+
+## The local rotation of the finger joint [param bone] ([param finger],
+## e.g. "IndexProximal") in a relaxed hand: turned from rest about the axis
+## the clip's fist ([param fist]) curls it about, by CURL degrees, or the
+## thumb by THUMB_SHARE of the fist's turn.
+func _relaxed(bone: int, finger: String, fist: Quaternion) -> Quaternion:
+	var rest := _skeleton.get_bone_rest(bone).basis.get_rotation_quaternion()
+	var turn := rest.inverse() * fist
+	if finger.begins_with("Thumb"):
+		return rest * Quaternion.IDENTITY.slerp(turn, THUMB_SHARE)
+	for joint: int in 3:
+		var name: String = ["Proximal", "Intermediate", "Distal"][joint]
+		if finger.ends_with(name):
+			var curl: float = CURL[finger.trim_suffix(name)][joint]
+			return rest * Quaternion(turn.get_axis().normalized(), deg_to_rad(curl))
+	return rest
 
 
 ## The skeleton-space basis of [param bone] (a spine bone or its parent)
@@ -384,8 +408,8 @@ func _feet(forward: Vector3, clip: Array[Transform3D]) -> Dictionary:
 		level = Vector3(level.x, 0.0, level.z).normalized()
 		var pitch := Basis(level.cross(Vector3.UP).normalized(), -down)
 		origin.y = clip[foot].origin.y
-		var toe_out := TOE_OUT if side == &"Left" else FREE_TOE_OUT
-		var turn := Basis(Vector3.UP, deg_to_rad(toe_out) * out * signf(Vector3.UP.cross(forward).x * -1.0))
+		# And it points straight ahead.
+		var turn := Basis(Quaternion(level, forward))
 		feet[side] = Transform3D(turn * pitch * rest.basis, origin)
 	return feet
 

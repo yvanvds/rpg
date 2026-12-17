@@ -1948,9 +1948,10 @@ cartoonish.
     over a relaxed pose of its own: the spine upright, the pelvis tucked
     under, the weight on the left leg (that hip up, the shoulders tilted
     back the other way), the shoulders at rest, the arms hanging loosely
-    with soft hands (the fingers curl about half of the fist), the feet
-    about hip-width apart, side by side and turned out a little, planted by
-    two-bone IK, and soft knees. The feet take the clip's pitch: the base
+    with relaxed hands (each finger curls gently, a little more towards the
+    little finger, the thumb a quarter of the fist's way: a hand at rest,
+    not a grip), the feet about hip-width apart, side by side and pointing
+    straight ahead, planted by two-bone IK, and soft knees. The feet take the clip's pitch: the base
     body's rest holds the ball of the foot level with the ankle, so a foot
     at its rest angle points its toes up. The forearms and hands keep the clip's
     turn in the body's space, so the weapon hold works over it as before.
