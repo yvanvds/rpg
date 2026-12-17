@@ -354,3 +354,54 @@ func test_the_close_knob_goes_back_too() -> void:
 	_creator.window.get_close_button().pressed.emit()
 	assert_eq(_backed, 1)
 	assert_eq(_started, 0)
+
+
+# --- The layout (#108) ------------------------------------------------------------
+
+## The viewport sizes the window must fit after the creator has opened: the
+## default, the owner's maximised laptop window (about 1920x1110), 16:10, 4:3
+## and a short wide one.
+const FIT_SIZES: Array[Vector2i] = [
+	Vector2i(1920, 1080), Vector2i(1920, 1110), Vector2i(1920, 1200), Vector2i(1440, 1080), Vector2i(2560, 1080),
+]
+
+
+func test_the_window_fits_every_viewport_on_every_tab_after_a_resize() -> void:
+	await _check_fits(false)
+
+
+func test_the_window_fits_with_reduced_motion_too() -> void:
+	await _check_fits(true)
+
+
+## Opens the creator in a viewport of its own, as the main menu does (a new
+## scene whose window opens in _ready, before the layout settles), lets
+## the window's opening motion end, then resizes the viewport through
+## [constant FIT_SIZES]: on every tab, the window keeps its space-6 margin
+## inside the viewport and the Confirm button lies inside the window.
+func _check_fits(reduced: bool) -> void:
+	var saved_motion: Variant = ProjectSettings.get_setting(UiMotion.REDUCE_MOTION_SETTING, false)
+	ProjectSettings.set_setting(UiMotion.REDUCE_MOTION_SETTING, reduced)
+	var holder := SubViewportContainer.new()
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(1920, 1080)
+	holder.add_child(viewport)
+	add_child_autofree(holder)
+	_creator = SCENE.instantiate()
+	_creator.back_handler = func() -> void: _backed += 1
+	viewport.add_child(_creator)
+	await wait_seconds(UiMotion.WINDOW_OPEN_SEC + 0.1)
+	ProjectSettings.set_setting(UiMotion.REDUCE_MOTION_SETTING, saved_motion)
+	var margin := float(UiTokens.SPACE_6)
+	for size in FIT_SIZES:
+		viewport.size = size
+		for tab in CharacterCreator.TAB_TITLES.size():
+			_creator.tabs.select(tab)
+			await wait_process_frames(2)
+			var what := "%s tab at %dx%d%s" % [CharacterCreator.TAB_TITLES[tab], size.x, size.y, " (reduced motion)" if reduced else ""]
+			var bounds := Rect2(Vector2.ZERO, Vector2(size)).grow(-margin)
+			var window_rect := _creator.window.get_global_rect()
+			assert_true(bounds.encloses(window_rect), "%s: the window %s lies within %s" % [what, window_rect, bounds])
+			var confirm_rect := _creator.confirm_button.get_global_rect()
+			assert_true(_creator.confirm_button.is_visible_in_tree(), "%s: Confirm shows" % what)
+			assert_true(window_rect.encloses(confirm_rect), "%s: Confirm %s lies inside the window" % [what, confirm_rect])
