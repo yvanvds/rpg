@@ -12,7 +12,8 @@ extends SceneTree
 ## back and the neck further forwards and puts the hips ahead of the feet.
 ## So this keeps only the clip's motion (its breathing, sway and the hips'
 ## bob: each bone's turn away from its mean over the cycle, and the hips'
-## move away from theirs) and plays it over a pose of its own:
+## move away from theirs, damped by HIPS_MOTION) and plays it over a pose of
+## its own:
 ##
 ## - The spine, neck and head stand upright: the base body's rest, each bone
 ##   pitched (PITCH) and rolled (ROLL) from it. The pelvis tucks under a
@@ -25,10 +26,13 @@ extends SceneTree
 ##   space, so the hand hangs as WeaponHold expects: its wrist bend brings a
 ##   carried weapon to its carry from there. The fingers curl FINGER_SHARE
 ##   of the clip's fist: soft hands. The left arm mirrors the right.
-## - The feet stand flat where the rest puts them, FOOT_SPREAD further
-##   apart, the free (right) one STAGGER ahead, turned out TOE_OUT and
-##   FREE_TOE_OUT. The hips stand WEIGHT_SHIFT towards the left foot, at the
-##   height that bends the knees to KNEE. Each frame both legs reach the
+## - The feet stand where the rest puts them, FOOT_SPREAD further apart,
+##   the free (right) one STAGGER ahead, turned out TOE_OUT and
+##   FREE_TOE_OUT, at the clip's ankle height and pitched down as the
+##   clip's are (the rest holds the ball of the foot level with the ankle,
+##   off the ground). The hips stand WEIGHT_SHIFT towards the left foot, at
+##   the height that bends the knees to KNEE on average, and low enough that
+##   neither knee straightens past MIN_BEND. Each frame both legs reach the
 ##   feet (two-bone IK, knees forwards), so they stay planted while the hips
 ##   move.
 ##
@@ -75,6 +79,8 @@ const FINGER_SHARE := 0.55
 ## The knees' bend at the hips' mean height: the angle between thigh and
 ## shin, in degrees (180 is straight).
 const KNEE := 168.0
+## The least either knee bends on any frame (degrees from straight).
+const MIN_BEND := 4.0
 ## The feet: how much further apart than at rest, and how far the free
 ## (right) one stands ahead of the other (metres); how far each turns out
 ## (degrees).
@@ -82,9 +88,11 @@ const FOOT_SPREAD := 0.02
 const STAGGER := 0.06
 const TOE_OUT := 6.0
 const FREE_TOE_OUT := 12.0
-## How much of the clip's motion (each bone's turn from its mean, and the
-## hips' move from theirs) plays over the pose.
+## How much of the clip's motion plays over the pose: each bone's turn from
+## its mean, and the hips' move from theirs. Near-straight legs turn a small
+## bob of the hips into a large bend of the knees, so the hips move less.
 const MOTION := 1.0
+const HIPS_MOTION := 0.3
 
 const SPINE: Array[StringName] = [&"Hips", &"Spine", &"Chest", &"UpperChest", &"Neck", &"Head"]
 const LEGS := {
@@ -196,15 +204,31 @@ func build_idle(player: AnimationPlayer, skeleton: Skeleton3D) -> Animation:
 	for side: StringName in LEGS:
 		for name: StringName in LEGS[side]:
 			leg_bones.append(skeleton.find_bone(name))
-	var feet := _feet(forward)
+	var feet := _feet(forward, _globals(means, mean_hips))
 	var hips_base := _hips_for_knees(base, feet)
+	# Lower the hips until both legs reach their feet on every frame, with
+	# the knee bent at least MIN_BEND: a leg at full stretch would leave
+	# its foot short of the ground.
+	for _i in 20:
+		var short := 0.0
+		for frame in frames:
+			var local: Array[Quaternion] = []
+			for bone in count:
+				var motion: Quaternion = (means[bone].inverse() * rotations[frame][bone]).normalized()
+				local.append((base[bone] * Quaternion.IDENTITY.slerp(motion, MOTION)).normalized())
+			var globals := _globals(local, hips_base + (hips_positions[frame] - mean_hips) * HIPS_MOTION)
+			for side: StringName in LEGS:
+				short = maxf(short, _overreach(globals, side, feet))
+		if short <= 0.0:
+			break
+		hips_base.y -= short + 0.0005
 	for frame in frames + 1:
 		var pose: Array[Quaternion] = rotations[frame % frames]
 		var local: Array[Quaternion] = []
 		for bone in count:
 			var motion := (means[bone].inverse() * pose[bone]).normalized()
 			local.append((base[bone] * Quaternion.IDENTITY.slerp(motion, MOTION)).normalized())
-		var hips_position := hips_base + (hips_positions[frame % frames] - mean_hips) * MOTION
+		var hips_position := hips_base + (hips_positions[frame % frames] - mean_hips) * HIPS_MOTION
 		_reach_feet(local, hips_position, feet, forward)
 		var time := frame / FPS
 		for bone in count:
@@ -341,7 +365,7 @@ func _parents_first() -> Array[int]:
 
 ## Where each foot stands: {side: Transform3D of the ankle (Foot bone),
 ## skeleton space}.
-func _feet(forward: Vector3) -> Dictionary:
+func _feet(forward: Vector3, clip: Array[Transform3D]) -> Dictionary:
 	var feet := {}
 	var hips_x := _rest_global[_skeleton.find_bone(&"Hips")].origin.x
 	for side: StringName in LEGS:
@@ -350,9 +374,19 @@ func _feet(forward: Vector3) -> Dictionary:
 		var out := signf(rest.origin.x - hips_x)
 		var origin := rest.origin + Vector3(out * FOOT_SPREAD / 2.0, 0, 0)
 		origin += forward * (-STAGGER / 2.0 if side == &"Left" else STAGGER / 2.0)
+		# The foot pitches down as far as the clip's does, on average, so the
+		# ball of the foot is on the ground (at rest it is level with the
+		# ankle), and stands at the clip's ankle height.
+		var toes := _skeleton.find_bone(LEGS[side][3])
+		var along := clip[toes].origin - clip[foot].origin
+		var down := atan2(-along.y, Vector2(along.x, along.z).length())
+		var level := _rest_global[toes].origin - rest.origin
+		level = Vector3(level.x, 0.0, level.z).normalized()
+		var pitch := Basis(level.cross(Vector3.UP).normalized(), -down)
+		origin.y = clip[foot].origin.y
 		var toe_out := TOE_OUT if side == &"Left" else FREE_TOE_OUT
 		var turn := Basis(Vector3.UP, deg_to_rad(toe_out) * out * signf(Vector3.UP.cross(forward).x * -1.0))
-		feet[side] = Transform3D(turn * rest.basis, origin)
+		feet[side] = Transform3D(turn * pitch * rest.basis, origin)
 	return feet
 
 
@@ -380,6 +414,19 @@ func _hips_for_knees(local: Array[Quaternion], feet: Dictionary) -> Vector3:
 		else:
 			below = middle
 	return Vector3(rest.x + WEIGHT_SHIFT, (below + above) / 2.0, rest.z)
+
+
+## How far the [param side] leg, posed as [param globals], falls short of
+## reaching its foot in [param feet] with the knee bent at least MIN_BEND
+## (metres; 0 or less when it reaches).
+func _overreach(globals: Array[Transform3D], side: StringName, feet: Dictionary) -> float:
+	var thigh := _skeleton.find_bone(LEGS[side][0])
+	var shin := _skeleton.find_bone(LEGS[side][1])
+	var foot := _skeleton.find_bone(LEGS[side][2])
+	var upper := _rest_global[shin].origin.distance_to(_rest_global[thigh].origin)
+	var lower := _rest_global[foot].origin.distance_to(_rest_global[shin].origin)
+	var longest := sqrt(upper * upper + lower * lower - 2.0 * upper * lower * cos(deg_to_rad(180.0 - MIN_BEND)))
+	return globals[thigh].origin.distance_to(feet[side].origin) - longest
 
 
 ## Sets the legs in [param local] so each foot stands where [param feet]

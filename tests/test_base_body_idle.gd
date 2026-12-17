@@ -6,9 +6,10 @@ extends GutTest
 ##
 ## At the three race presets, through the whole cycle: the head and the
 ## shoulders stand over the hips, not ahead of them; the feet stand about
-## hip-width apart, side by side, and stay planted; the knees are soft, not
-## locked and not crouched; and the hands hang open, not clenched. The
-## library's own idle (the first one) fails each of these.
+## hip-width apart, side by side, and stay planted, the ball of each foot
+## on the ground and the ankles level; the knees are soft, not locked and
+## not crouched; and the hands hang open, not clenched. The library's own
+## idle (the first one) fails each of the stance checks.
 
 const BASE_BODY := preload("res://scenes/characters/base_body.tscn")
 const LIBRARY := "res://assets/characters/animations/base_body_idle.res"
@@ -88,7 +89,7 @@ func test_it_stands_upright_over_feet_a_hip_apart_on_soft_knees() -> void:
 			assert_between(stance.shoulders, -0.05, 0.05, "%s: the shoulders over the hips" % label)
 			assert_lt(stance.width, 1.4, "%s: the feet about hip-width apart" % label)
 			assert_lt(stance.stagger, 0.1, "%s: the feet side by side" % label)
-			assert_between(stance.knee, 150.0, 175.0, "%s: soft knees (%.0f°)" % [label, stance.knee])
+			assert_between(stance.knee, 145.0, 175.0, "%s: soft knees (%.0f°)" % [label, stance.knee])
 	# The library's idle, which this replaces, is the braced one.
 	var old := _stance(_model("human"), LIBRARY_IDLE, 0.0)
 	assert_gt(old.head, 0.1, "the library's idle pushes the head forwards")
@@ -104,6 +105,34 @@ func test_the_feet_stay_planted_through_the_cycle() -> void:
 		var now := _joints(model, IDLE, length * i / SHARES, ["LeftFoot", "RightFoot"])
 		for foot: String in start:
 			assert_lt(now[foot].distance_to(start[foot]), 0.01, "%s at %d%%" % [foot, 100 * i / SHARES])
+
+
+## The base body's rest holds the ball of the foot (the toes' joint) level
+## with the ankle, 8 cm off the ground; a foot left at its rest angle points
+## its toes up. The library's clips pitch it down about 30°, and put the
+## ball on the ground: this idle puts it where the library's idle does, on
+## every body (the dwarf's whole body stands about 2 cm up in every clip,
+## #156), and on the ground for the human.
+func test_the_ball_of_each_foot_is_on_the_ground_and_the_ankles_level() -> void:
+	var library_pitch := 0.0
+	for race in RACES:
+		var model := _model(race)
+		var length := CharacterAnimations.find_player(model).get_animation(IDLE).length
+		var old := _joints(model, LIBRARY_IDLE, 0.0, ["LeftFoot", "LeftToes"])
+		library_pitch = rad_to_deg(asin((old.LeftFoot.y - old.LeftToes.y) / old.LeftFoot.distance_to(old.LeftToes)))
+		for i in SHARES:
+			var label := "%s at %d%%" % [race, 100 * i / SHARES]
+			var j := _joints(model, IDLE, length * i / SHARES, ["LeftFoot", "LeftToes", "RightFoot", "RightToes"])
+			for side in ["Left", "Right"]:
+				var ankle: Vector3 = j[side + "Foot"]
+				var ball: Vector3 = j[side + "Toes"]
+				assert_almost_eq(ball.y, old.LeftToes.y, 0.01, "%s: the ball of the %s foot as low as the library's" % [label, side])
+				if race == "human":
+					assert_between(ball.y, -0.01, 0.01, "%s: the ball of the %s foot on the ground" % [label, side])
+				var pitch := rad_to_deg(asin((ankle.y - ball.y) / ankle.distance_to(ball)))
+				assert_almost_eq(pitch, library_pitch, 5.0, "%s: the %s foot pitched as the library's" % [label, side])
+			assert_almost_eq(j.LeftFoot.y, j.RightFoot.y, 0.005, "%s: the ankles level" % label)
+	assert_gt(library_pitch, 20.0, "the library's idle pitches the foot down")
 
 
 func test_the_hands_hang_open() -> void:

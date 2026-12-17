@@ -1297,7 +1297,8 @@ an NPC of another race (Fizzwick, a gnome) is still a KayKit character (see
       arms with `scale-vert` and `scale-depth` instead.
     - **The knee bend is decided**: in the idle stance a dwarf's knees bend
       a few degrees more than a human's (#37): about 150° against 156° in
-      the first idle, 160° against 165° in the relaxed one (#109). The owner
+      the first idle; in the relaxed one (#109), the standing knee about
+      165° against 171° and the free one 152° against 158°. The owner
       reviewed it and approved it (#49); it is part of the dwarf's look, not
       a fault to fix.
   - **The extras' shapes** are built by `build_base_body.py` (`RACE_SHAPES`):
@@ -1949,7 +1950,9 @@ cartoonish.
     back the other way), the shoulders at rest, the arms hanging loosely
     with soft hands (the fingers curl about half of the fist), the feet
     about hip-width apart, side by side and turned out a little, planted by
-    two-bone IK, and soft knees. The forearms and hands keep the clip's
+    two-bone IK, and soft knees. The feet take the clip's pitch: the base
+    body's rest holds the ball of the foot level with the ankle, so a foot
+    at its rest angle points its toes up. The forearms and hands keep the clip's
     turn in the body's space, so the weapon hold works over it as before.
     The creator, the player and the base-body NPCs all play it. Options for later: video-guided animation with
   Puppeteer (parts of which are non-commercial; see
