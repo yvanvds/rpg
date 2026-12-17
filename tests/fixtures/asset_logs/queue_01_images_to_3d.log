@@ -1,0 +1,53 @@
+images_to_3d.py: batch queue_01: 32 assets (21 hair, 1 prop, 10 beard), 122 images
+images_to_3d.py: 33 images kept in /workspace/runs/queue_01/; 33 to turn into models, 0 already done
+images_to_3d.py: Pixal3D at 1024 (low VRAM); background removal ZhengPeng7/BiRefNet; image features camenduru/dinov3-vitl16-pretrain-lvd1689m; field of view from the framing preset, so MoGe-2 is never loaded
+images_to_3d.py: raw models in models_raw/, compressed into models/ with /workspace/bin/gltf-transform draco --quantize-position 14 --quantize-normal 10 --quantize-texcoord 12
+images_to_3d.py: [1/33] /workspace/runs/queue_01/models/hair_long_braid_1.glb (36.3 -> 5.0 MB; 242 s)
+images_to_3d.py: [2/33] /workspace/runs/queue_01/models/hair_crop_side_part_3.glb (33.4 -> 4.3 MB; 527 s)
+images_to_3d.py: [3/33] /workspace/runs/queue_01/models/hair_tousled_short_1.glb (35.6 -> 5.3 MB; 695 s)
+images_to_3d.py: [4/33] /workspace/runs/queue_01/models/hair_tousled_short_4.glb (39.0 -> 6.1 MB; 873 s)
+images_to_3d.py: [5/33] /workspace/runs/queue_01/models/hair_buzz_cut_3.glb (34.6 -> 4.3 MB; 1101 s)
+images_to_3d.py: [6/33] /workspace/runs/queue_01/models/hair_topknot_shaved_sides_2.glb (34.8 -> 4.1 MB; 1307 s)
+images_to_3d.py: [7/33] /workspace/runs/queue_01/models/hair_topknot_shaved_sides_4.glb (34.4 -> 5.2 MB; 1442 s)
+images_to_3d.py: [8/33] /workspace/runs/queue_01/models/hair_slicked_back_4.glb (34.4 -> 4.5 MB; 1592 s)
+images_to_3d.py: [9/33] /workspace/runs/queue_01/models/hair_short_curls_1.glb (35.5 -> 5.3 MB; 1755 s)
+images_to_3d.py: [10/33] /workspace/runs/queue_01/models/hair_short_curls_2.glb (42.2 -> 6.7 MB; 2006 s)
+images_to_3d.py: [11/33] /workspace/runs/queue_01/models/hair_chin_bob_1.glb (38.2 -> 6.3 MB; 2275 s)
+images_to_3d.py: [12/33] /workspace/runs/queue_01/models/hair_wavy_shoulder_3.glb (36.1 -> 5.6 MB; 2499 s)
+images_to_3d.py: [13/33] /workspace/runs/queue_01/models/hair_straight_shoulder_3.glb (38.3 -> 5.7 MB; 2722 s)
+images_to_3d.py: [14/33] /workspace/runs/queue_01/models/hair_low_ponytail_3.glb (35.8 -> 5.2 MB; 2960 s)
+images_to_3d.py: [15/33] /workspace/runs/queue_01/models/hair_high_ponytail_4.glb (38.1 -> 5.4 MB; 3157 s)
+images_to_3d.py: [16/33] /workspace/runs/queue_01/models/hair_top_bun_1.glb (37.2 -> 6.9 MB; 3361 s)
+images_to_3d.py: [17/33] /workspace/runs/queue_01/models/hair_top_bun_4.glb (36.4 -> 4.9 MB; 3525 s)
+images_to_3d.py: [18/33] /workspace/runs/queue_01/models/hair_braided_crown_1.glb (35.1 -> 5.1 MB; 3650 s)
+images_to_3d.py: [19/33] /workspace/runs/queue_01/models/hair_side_braid_1.glb (35.6 -> 5.5 MB; 3795 s)
+images_to_3d.py: [20/33] /workspace/runs/queue_01/models/hair_twin_braids_1.glb (36.7 -> 5.6 MB; 3976 s)
+images_to_3d.py: [21/33] /workspace/runs/queue_01/models/hair_crest_1.glb (36.4 -> 5.8 MB; 4170 s)
+images_to_3d.py: [22/33] /workspace/runs/queue_01/models/hair_receding_long_3.glb (33.9 -> 4.3 MB; 4295 s)
+images_to_3d.py: [23/33] /workspace/runs/queue_01/models/hair_wild_mane_3.glb (42.8 -> 6.5 MB; 4534 s)
+images_to_3d.py: [24/33] /workspace/runs/queue_01/models/hair_pixie_cut_2.glb (36.5 -> 6.0 MB; 4661 s)
+images_to_3d.py: [25/33] /workspace/runs/queue_01/models/hair_half_up_knot_3.glb (34.5 -> 5.2 MB; 4838 s)
+images_to_3d.py: batch queue_01: 32 assets (21 hair, 1 prop, 10 beard), 122 images
+images_to_3d.py: 32 images kept in /workspace/runs/queue_01/; 7 to turn into models, 25 already done
+images_to_3d.py: Pixal3D at 1024 (low VRAM); background removal ZhengPeng7/BiRefNet; image features camenduru/dinov3-vitl16-pretrain-lvd1689m; field of view from the framing preset, so MoGe-2 is never loaded
+images_to_3d.py: raw models in models_raw/, compressed into models/ with /workspace/bin/gltf-transform draco --quantize-position 14 --quantize-normal 10 --quantize-texcoord 12
+images_to_3d.py: [1/7] /workspace/runs/queue_01/models/beard_full_round_2.glb (32.8 -> 4.3 MB; 225 s)
+images_to_3d.py: [2/7] /workspace/runs/queue_01/models/beard_goatee_4.glb (32.7 -> 4.2 MB; 420 s)
+images_to_3d.py: [3/7] /workspace/runs/queue_01/models/beard_twin_braided_2.glb (36.6 -> 5.8 MB; 651 s)
+images_to_3d.py: [4/7] /workspace/runs/queue_01/models/beard_forked_1.glb (34.0 -> 4.5 MB; 789 s)
+images_to_3d.py: [5/7] /workspace/runs/queue_01/models/beard_handlebar_moustache_3.glb (32.8 -> 4.3 MB; 1125 s)
+images_to_3d.py: [6/7] /workspace/runs/queue_01/models/beard_spade_4.glb (34.6 -> 4.7 MB; 1251 s)
+images_to_3d.py: [7/7] /workspace/runs/queue_01/models/beard_wild_long_2.glb (34.2 -> 4.6 MB; 1486 s)
+images_to_3d.py: 7 of 7 made; fetch /workspace/runs/queue_01/models/ and run tools/blender/cleanup_generated.py on it
+images_to_3d.py: batch queue_01: 32 assets (21 hair, 1 prop, 10 beard), 122 images
+images_to_3d.py: 33 images kept in /workspace/runs/queue_01/; 1 to turn into models, 32 already done
+images_to_3d.py: Pixal3D at 1024 (low VRAM); background removal ZhengPeng7/BiRefNet; image features camenduru/dinov3-vitl16-pretrain-lvd1689m; field of view from the framing preset, so MoGe-2 is never loaded
+images_to_3d.py: raw models in models_raw/, compressed into models/ with /workspace/bin/gltf-transform draco --quantize-position 14 --quantize-normal 10 --quantize-texcoord 12
+images_to_3d.py: [1/1] /workspace/runs/queue_01/models/beard_boxed_short_3.glb (35.6 -> 4.7 MB; 399 s)
+images_to_3d.py: 1 of 1 made; fetch /workspace/runs/queue_01/models/ and run tools/blender/cleanup_generated.py on it
+images_to_3d.py: batch queue_01: 32 assets (21 hair, 1 prop, 10 beard), 122 images
+images_to_3d.py: 33 images kept in /workspace/runs/queue_01/; 1 to turn into models, 32 already done
+images_to_3d.py: Pixal3D at 1024 (low VRAM); background removal ZhengPeng7/BiRefNet; image features camenduru/dinov3-vitl16-pretrain-lvd1689m; field of view from the framing preset, so MoGe-2 is never loaded
+images_to_3d.py: raw models in models_raw/, compressed into models/ with /workspace/bin/gltf-transform draco --quantize-position 14 --quantize-normal 10 --quantize-texcoord 12
+images_to_3d.py: [1/1] /workspace/runs/queue_01/models/beard_boxed_short_1.glb (34.8 -> 4.6 MB; 174 s)
+images_to_3d.py: 1 of 1 made; fetch /workspace/runs/queue_01/models/ and run tools/blender/cleanup_generated.py on it

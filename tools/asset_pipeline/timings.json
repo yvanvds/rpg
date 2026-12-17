@@ -18,5 +18,7 @@
 		"cleanup": {"per": "model", "where": "laptop", "seconds": [15, 75], "by_kind": {}, "description": "tools/blender/cleanup_generated.py, on the laptop (15-75 s a model in #111)"},
 		"finish_textures": {"per": "texture", "where": "laptop", "seconds": [1, 5], "description": "finish_textures.py, on the laptop"}
 	},
-	"sessions": []
+	"sessions": [
+		{"date": "2026-12-17", "gpu": "RTX 4090, 32 vCPU", "batch": "queue_01", "extensions_archive": true, "steps": {"images": {"seconds": 716, "count": 122}, "cleanup:beard": {"seconds": 310.9, "count": 9}, "cleanup:hair": {"seconds": 1100.0, "count": 25}, "rent": {"seconds": 120.0, "count": 1}, "setup_archive": {"seconds": 420.0, "count": 1}, "culling": {"seconds": 420.0, "count": 122}, "image_to_3d": {"seconds": 6897.0, "count": 34}, "draco": {"seconds": 0.0, "count": 34}, "fetch": {"seconds": 180.0, "count": 1}}}
+	]
 }

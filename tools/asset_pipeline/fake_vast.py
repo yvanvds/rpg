@@ -21,7 +21,20 @@ call to $FAKE_VAST_DIR/calls.jsonl. Instance n (counting from 1) gets id
   error in vast_session.py itself);
 - FAKE_OFFERS: a JSON file of offers, instead of the built-in ones;
 - FAKE_CREDIT: the credit `show user` reports (default 12.34); "fail" makes
-  `show user` fail, "none" leaves the credit out of its answer.
+  `show user` fail, "none" leaves the credit out of its answer;
+- FAKE_DESTROY_IGNORED: the instances `destroy instance` answers as done
+  for, and leaves running;
+- FAKE_DESTROY_FAIL_FIRST: the instances whose first `destroy instance`
+  fails (a CLI error); the next one destroys them;
+- FAKE_DESTROY_PROMPTS_ANYWAY: anything but empty makes `destroy instance`
+  ask to confirm even with -y (a CLI that changed its flag);
+- FAKE_INSTANCES_ERROR: anything but empty makes `show instances` answer an
+  error object instead of the list.
+
+Like vast.ai's CLI 1.14.0 (#157), `destroy instance ID` asks "Are you sure
+...? [y/N]" on stdin unless it is given -y (or --yes), and on EOF or any
+answer but y prints "Aborted." and exits 0, destroying nothing. With -y and
+--raw it prints nothing.
 """
 
 import json
@@ -92,6 +105,8 @@ def vastai(args):
         save(data)
         return out({"success": True, "new_contract": 1000 + n})
     if words[:2] == ["show", "instances"]:
+        if os.environ.get("FAKE_INSTANCES_ERROR"):
+            return out({"success": False, "error": "the fake API is busy"})
         return out(data["instances"])
     if words[:2] == ["show", "instance"]:
         found = [i for i in data["instances"] if i["id"] == int(words[2])]
@@ -105,9 +120,32 @@ def vastai(args):
             return out("not an instance")
         return out(found[0])
     if words[:2] == ["destroy", "instance"]:
-        data["instances"] = [i for i in data["instances"] if i["id"] != int(words[2])]
+        yes = "-y" in words or "--yes" in words
+        iid = int([w for w in words[2:] if w not in ("-y", "--yes")][0])
+        if not yes or os.environ.get("FAKE_DESTROY_PROMPTS_ANYWAY"):
+            try:
+                answer = input(f"Are you sure you want to destroy instance {iid}? This is irreversible and will "
+                               "delete all data. [y/N] ").strip().lower()
+            except (EOFError, KeyboardInterrupt):
+                print("\nAborted.")
+                return 0
+            if answer != "y":
+                print("Aborted.")
+                return 0
+        found = [i for i in data["instances"] if i["id"] == iid]
+        n = found[0]["n"] if found else None
+        if n in listed("FAKE_DESTROY_FAIL_FIRST"):
+            tries = data.setdefault("destroy_tries", {})
+            tries[str(iid)] = tries.get(str(iid), 0) + 1
+            save(data)
+            if tries[str(iid)] == 1:
+                print("error: 502 Bad Gateway", file=sys.stderr)
+                return 1
+        if n in listed("FAKE_DESTROY_IGNORED"):
+            return 0
+        data["instances"] = [i for i in data["instances"] if i["id"] != iid]
         save(data)
-        return out({"success": True})
+        return 0
     if words[:2] == ["show", "user"]:
         credit = os.environ.get("FAKE_CREDIT", "12.34")
         if credit == "fail":

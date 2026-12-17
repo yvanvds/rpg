@@ -119,10 +119,25 @@ python3 tools/asset_pipeline/asset_queue.py add new_props.json --source '#140'
 # One new asset, from flags (with no --seed, it gets one past every seed its id used so far):
 python3 tools/asset_pipeline/asset_queue.py add --source '#140' --id oak_stool --kind prop \
     --prompt "three-legged oak stool" --style painterly_v5 --framing prop_3q --variants 4
-# Make an existing asset again, with a new seed (add --reason reprompt to rewrite its prompt first):
+# Make an existing asset again, with a new seed and the same prompt (a reroll):
 python3 tools/asset_pipeline/asset_queue.py add --source '#140' --replaces props_01/crate
+# The same with a new prompt (a reprompt), ready at once:
+python3 tools/asset_pipeline/asset_queue.py add --source '#140' --replaces props_01/crate \
+    --prompt "iron-banded oak crate with rope handles" --review-note "every variant lost its handles"
 python3 tools/asset_pipeline/asset_queue.py list
 ```
+
+With `--replaces`, the request starts from the replaced asset's batch
+entry, with a seed past every seed its id has used, and each entry flag
+given (`--prompt`, `--variants`, `--style`, `--note`…, but not `--id`)
+replaces that key. `--reason` defaults to `reroll`, or to `reprompt` when
+`--prompt` is given; a reprompt with its `--prompt` is ready at once, and
+one without waits with `needs_prompt` until Claude rewrites it (see
+[Running the queue](#running-the-queue), step 2). `--review-note` sets the
+request's `review_note`. If the asset is already waiting, the flags change
+that request instead. A flag the command would not use is refused: a
+`--prompt` on a `--reason reroll`, `--id` with `--replaces`, an entry flag
+next to a file, `--review-note` without `--replaces`.
 
 Check what you add with `--dry-run` first; every command takes it, and
 writes nothing with it.
@@ -191,7 +206,9 @@ the scripts already log:
 - `--images-log`: `generate_images.py`'s output, and `--models-log`:
   `images_to_3d.py`'s (run them with `2>&1 | tee` into the batch's run
   directory, and fetch the logs with the results). Their progress lines
-  give the time and the count. `images_to_3d.py`'s times include each
+  give the time and the count. A log may hold several runs (a rerun to
+  retry what failed, appended with `tee -a`): each run's clock starts at 0,
+  so the time is the sum of each run's last time. `images_to_3d.py`'s times include each
   model's Draco compression, so draco is recorded as 0.
 - `--cleanup-report`: `cleanup_generated.py --report FILE`'s file, which
   gives each model's time; the session's batch gives its kind.
@@ -424,7 +441,9 @@ sheet shows each verdict and its reason, with the dropped images dimmed.
 (`--root`): `keep` approves, `reroll` queues an unused seed, `drop`
 removes, three `cleanup:streaks` reach the threshold and two don't, a
 session's batch passes `generate_images.py --dry-run` and is refused while
-a reprompt waits, a bad file is rejected, and no `--dry-run` writes; and
+a reprompt waits, `add --replaces` with `--prompt` queues a ready reprompt
+from the replaced entry and refuses a flag it would not use, a bad file
+is rejected, and no `--dry-run` writes; and
 on the repo, every approved model with a pipeline provenance has an
 applied `keep`.
 `tests/test_asset_queue_estimate.gd` runs `estimate` and `record-session`
@@ -765,6 +784,26 @@ python3 tools/asset_pipeline/vast_session.py down
    Ctrl-C, SIGTERM or SIGHUP. After the work, `down` destroys every
    instance labelled `rpg-asset-pipeline` and waits until vast.ai no longer
    lists them; it is safe to run again.
+
+   **A destroy never fails silently** (#157). Every destroy, `down`'s and
+   each of `up`'s, is `vastai destroy instance ID -y`: from CLI 1.14.0 on,
+   `destroy instance` asks "Are you sure …? [y/N]" without `-y`, and since
+   the tool gives the CLI no stdin, the prompt reads EOF, prints
+   "Aborted." and exits 0 having destroyed nothing (in #153 that left an
+   instance billing). Then it **checks**: it asks again up to 3 times
+   within 3 minutes, until `vastai show instances` no longer lists the
+   instance (an answer that isn't a list of instances proves nothing, and
+   counts as still there). If it is still listed, the command fails
+   (`down` and `up` exit non-zero, and `up` rents no next machine) and
+   says `ERROR: NOT DESTROYED`, with the ids, and the session's state
+   still names the instance. A CLI that asks to confirm in spite of `-y`
+   (an "Aborted." or a `[y/N]` in a destroy's output) fails it at once.
+   When you see `NOT DESTROYED`: run `vastai destroy instance ID -y` by
+   hand at once, check with `vast_session.py status` and the vast.ai
+   console, and file a bug. After a `vastai` upgrade, check `vastai
+   destroy instance --help` still lists `-y`. (The dead-man switch doesn't
+   use the CLI: it calls vast.ai's API from the instance, so no prompt
+   reaches it.)
 4. **Machine checks before setup** (`instance_check.sh`, `memcheck.sh`):
    the GPU is the model that was rented (an offer can disagree with what is
    attached), with ≥ 23 GB of VRAM and compute capability 7.x–9.0; `nvcc`
@@ -1033,8 +1072,8 @@ downloads is public and ungated, so no Hugging Face token is needed.
 
    - go on with step 8. An asset `cull.py` warns about (no image kept) is
      not made this session; queue it again for the next one:
-     `asset_queue.py add --replaces hair_01/<id>`, with `--reason reprompt`
-     when every variant failed the same way
+     `asset_queue.py add --replaces hair_01/<id>`, with a new `--prompt`
+     (a reprompt) when every variant failed the same way
      ([Adding requests](#adding-requests-in-an-issue)).
 8. **Send the cull back**: this deletes, on the instance, the PNGs
    `cull.py` moved into `culled/`, and nothing else (`culled/` stays home,

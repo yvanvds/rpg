@@ -106,6 +106,9 @@ DURATION = re.compile(r"^([0-9]+(?:\.[0-9]+)?)(s|m|min|h)?$")
 # N the seconds since the first image.
 PROGRESS = {"generate_images.py": re.compile(r"^generate_images\.py: \[([0-9]+)/([0-9]+)\] .*\(([0-9]+) s\)\s*$"),
             "images_to_3d.py": re.compile(r"^images_to_3d\.py: \[([0-9]+)/([0-9]+)\] .*?([0-9]+) s\)")}
+# The line each run of the script starts its progress with.
+RUN_START = {"generate_images.py": re.compile(r"^generate_images\.py: .*; [0-9]+ to make, "),
+             "images_to_3d.py": re.compile(r"^images_to_3d\.py: .*; [0-9]+ to turn into models, ")}
 
 Error = batches.BatchError
 
@@ -526,11 +529,14 @@ def describe(request):
 # --- The commands -----------------------------------------------------------------
 
 
-def requeue(project, ref, reason, source, note, pending):
+def requeue(project, ref, reason, source, note, pending, overrides=None):
     """Queues the asset [ref] ("<batch>/<id>") again, for [reason] (reroll
     or reprompt), with a new seed; [pending] are the requests this run
-    adds. Returns the message to print. An asset already waiting is not
-    queued twice: a reprompt upgrades a waiting reroll of it."""
+    adds. [overrides] are entry keys that replace the entry's (add's
+    flags); a reprompt given its "prompt" there is ready at once. Returns
+    the message to print. An asset already waiting is not queued twice: a
+    reprompt upgrades a waiting reroll of it, and [overrides] change it."""
+    overrides = overrides or {}
     batch_name, asset_id = ASSET_REF.match(ref).groups()
     waiting = [r for r in project.waiting() + pending if r["id"] == asset_id]
     if waiting:
@@ -540,17 +546,27 @@ def requeue(project, ref, reason, source, note, pending):
                                              f"\"{asset_id}\" is waiting ({describe(request)})"])
         if note:
             request["review_note"] = "; ".join(filter(None, [request.get("review_note", ""), note]))
+        request.update(overrides)
+        message = "already queued"
         if reason == "reprompt" and request["reason"] != "reprompt":
             request["reason"] = "reprompt"
             request["needs_prompt"] = True
-            return f"already queued; now a reprompt: {describe(request)}"
-        return f"already queued: {describe(request)}"
+            message = "already queued; now a reprompt"
+        if "prompt" in overrides and request["reason"] == "reprompt":
+            request.pop("needs_prompt", None)
+        if overrides:
+            message += f"; its {', '.join(key for key in ENTRY_ORDER if key in overrides)} replaced"
+        errors = validate_request(request, project.config)
+        if errors:
+            raise Error(project.queue_path, [f"{ref}: {error}" for error in errors])
+        return f"{message}: {describe(request)}"
     entry = project.entry(batch_name, asset_id)
     entry["seed"] = project.next_seed(asset_id, pending)
+    entry.update(overrides)
     request = {**entry, "reason": reason, "source": source, "replaces": ref}
     if note:
         request["review_note"] = note
-    if reason == "reprompt":
+    if reason == "reprompt" and "prompt" not in overrides:
         request["needs_prompt"] = True
     errors = validate_request(request, project.config)
     if errors:
@@ -559,28 +575,39 @@ def requeue(project, ref, reason, source, note, pending):
     return f"queued {describe(request)}"
 
 
+def flag(key):
+    return "--" + key.replace("_", "-")
+
+
 def cmd_add(project, args):
     pending = []
+    flags = {key: getattr(args, key) for key in ENTRY_ORDER if getattr(args, key) is not None}
+    if args.review_note is not None and (args.file or not args.replaces):
+        raise Error(PROG, ["--review-note is only for --replaces, without a file"])
     if args.file:
+        if flags:
+            raise Error(PROG, [f"{', '.join(flag(key) for key in flags)}: not used with a file, whose entries "
+                               "give their own keys"])
         data = batches.read_json(args.file)
         if not isinstance(data, dict) or not isinstance(data.get("assets"), list) or not data["assets"]:
             raise Error(args.file, ["must be a batch: an object with a non-empty \"assets\" list"])
         entries = data["assets"]
-    elif args.replaces and args.prompt is None:
+    elif args.replaces:
         if not ASSET_REF.match(args.replaces):
             raise Error(PROG, [f"--replaces {args.replaces}: it must be \"<batch>/<id>\""])
         if not args.source:
             raise Error(PROG, ["--source is required"])
-        reason = args.reason or "reroll"
+        if "id" in flags:
+            raise Error(PROG, ["--id is not used with --replaces: the request keeps the replaced asset's id"])
+        reason = args.reason or ("reprompt" if "prompt" in flags else "reroll")
         if reason == "new":
             raise Error(PROG, ["--replaces is only for a reroll or a reprompt"])
-        print(requeue(project, args.replaces, reason, args.source, args.note, pending))
+        if reason == "reroll" and "prompt" in flags:
+            raise Error(PROG, ["--prompt: a reroll keeps the prompt; a new prompt is a --reason reprompt"])
+        print(requeue(project, args.replaces, reason, args.source, args.review_note, pending, flags))
         return finish_add(project, args, pending)
     else:
-        flags = {"id": args.id, "kind": args.kind, "prompt": args.prompt, "style": args.style,
-                 "framing": args.framing, "variants": args.variants, "seed": args.seed, "size_m": args.size_m,
-                 "triangles": args.triangles, "note": args.note, "replaces": args.replaces}
-        entries = [{key: value for key, value in flags.items() if value is not None}]
+        entries = [flags]
     errors = []
     for i, entry in enumerate(entries):
         if not isinstance(entry, dict):
@@ -954,20 +981,29 @@ def parse_duration(text, where):
 
 
 def read_progress(path, prog):
-    """{"seconds", "count"} from the log of [prog]: its last progress line's
-    seconds, and how many progress lines (images, models) it has."""
+    """{"seconds", "count"} from the log of [prog]: how many progress lines
+    (images, models) it has, and the sum of each run's last seconds. A log
+    can hold several runs (the runbook reruns a script to retry what failed,
+    appending to the same log), and each run's clock starts at 0; a run
+    starts at the script's "N to make" / "N to turn into models" line, or
+    where the [i/n] counter falls back."""
     if not os.path.exists(path):
         raise Error(path, ["no such log"])
-    seconds, count = 0, 0
+    total, count, run_seconds, last_i = 0, 0, 0, 0
     with open(path, encoding="utf-8", errors="replace") as f:
         for line in f:
             match = PROGRESS[prog].search(line)
             if match:
-                count += 1
-                seconds = max(seconds, int(match.group(3)))
+                i = int(match.group(1))
+                if i <= last_i:
+                    total, run_seconds = total + run_seconds, 0
+                count, last_i = count + 1, i
+                run_seconds = max(run_seconds, int(match.group(3)))
+            elif RUN_START[prog].search(line):
+                total, run_seconds, last_i = total + run_seconds, 0, 0
     if not count:
         raise Error(path, [f"no progress lines of {prog} (\"{prog}: [i/n] … N s)\")"])
-    return {"seconds": seconds, "count": count}
+    return {"seconds": total + run_seconds, "count": count}
 
 
 def read_cleanup(path, batch):
@@ -1081,9 +1117,13 @@ def parse_args(argv=None):
     add.add_argument("file", nargs="?", help="a batch-format file whose assets to queue; an entry may carry "
                      "reason, source and replaces")
     add.add_argument("--source", help="\"#N\": the issue that asks for them")
-    add.add_argument("--reason", choices=REASONS, help="default: new (reroll with --replaces alone)")
-    add.add_argument("--replaces", metavar="BATCH/ID", help="the asset a reroll or reprompt makes again; alone, "
-                     "it queues that asset's entry with a new seed")
+    add.add_argument("--reason", choices=REASONS, help="default: new; with --replaces, reroll, or reprompt "
+                     "when --prompt is given")
+    add.add_argument("--replaces", metavar="BATCH/ID", help="the asset a reroll or reprompt makes again: it "
+                     "queues that asset's entry with a new seed, and the entry flags given (all but --id) replace "
+                     "its keys; with --prompt the reason defaults to reprompt, which is then ready at once")
+    add.add_argument("--review-note", dest="review_note", help="with --replaces: why it is made again (the "
+                     "request's review_note)")
     for flag in ("id", "kind", "prompt", "style", "framing", "note"):
         add.add_argument(f"--{flag}")
     add.add_argument("--variants", type=int)
