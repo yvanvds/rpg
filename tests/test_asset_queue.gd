@@ -371,6 +371,73 @@ func test_add_queues_requests_from_flags_and_from_a_batch_file() -> void:
 	assert_ne(reroll[0], 0, "a waiting request already has the id brass_lantern: " + reroll[1])
 
 
+func test_add_replaces_with_a_prompt_queues_a_ready_reprompt_from_the_entry() -> void:
+	# #154: one step, no hand edit of the queue.
+	var result: Variant = _queue(["add", "--source", "#154", "--replaces", "two_images/brass_lantern", "--prompt",
+		"brass ship's lantern hanging from an iron hook", "--variants", "3", "--review-note", "no hook"])
+	if result == null:
+		pending("python3 is not available")
+		return
+	assert_eq(result[0], 0, result[1])
+	var requests: Array = _read_json("asset_batches/queue.json")["requests"]
+	assert_eq(requests.size(), 1, str(requests))
+	var request: Dictionary = requests[0]
+	var original: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(TWO_IMAGES))["assets"][0]
+	for key: String in original:
+		if not key in ["seed", "prompt", "variants"]:
+			assert_eq(request[key], original[key], "the reprompt keeps the entry's %s" % key)
+	assert_eq(request["prompt"], "brass ship's lantern hanging from an iron hook")
+	assert_eq(request["variants"], 3.0, "--variants replaces the entry's count")
+	assert_eq(request["seed"], 4202.0, "a seed past the entry's")
+	assert_eq(request["reason"], "reprompt", "--prompt makes it a reprompt")
+	assert_eq(request["replaces"], "two_images/brass_lantern")
+	assert_eq(request["review_note"], "no hook")
+	assert_false(request.has("needs_prompt"), "a reprompt given its prompt is ready")
+	assert_string_contains(_queue(["list"])[1], "queue: 1 ready, 0 need a new prompt")
+	var made: Variant = _queue(["session", "queue_01"])
+	assert_eq(made[0], 0, made[1])
+
+
+func test_add_replaces_with_a_prompt_readies_a_waiting_reroll() -> void:
+	var reroll: Variant = _queue(["add", "--source", "#154", "--replaces", "two_images/brass_lantern"])
+	if reroll == null:
+		pending("python3 is not available")
+		return
+	assert_eq(reroll[0], 0, reroll[1])
+	var prompt: Variant = _queue(["add", "--source", "#154", "--replaces", "two_images/brass_lantern", "--prompt",
+		"tall brass lantern"])
+	assert_eq(prompt[0], 0, prompt[1])
+	assert_string_contains(prompt[1], "now a reprompt; its prompt replaced")
+	var requests: Array = _read_json("asset_batches/queue.json")["requests"]
+	assert_eq(requests.size(), 1, "one request makes the asset again: %s" % [requests])
+	assert_eq(requests[0]["reason"], "reprompt")
+	assert_eq(requests[0]["prompt"], "tall brass lantern")
+	assert_false(requests[0].has("needs_prompt"), "ready at once")
+
+
+func test_add_replaces_without_a_prompt_still_waits_for_one() -> void:
+	var result: Variant = _queue(["add", "--source", "#154", "--replaces", "two_images/brass_lantern", "--reason",
+		"reprompt", "--variants", "6"])
+	if result == null:
+		pending("python3 is not available")
+		return
+	assert_eq(result[0], 0, result[1])
+	var request: Dictionary = _read_json("asset_batches/queue.json")["requests"][0]
+	assert_eq(request["needs_prompt"], true)
+	assert_eq(request["variants"], 6.0, "--variants is used, not dropped")
+
+
+func test_add_refuses_a_flag_it_would_not_use() -> void:
+	var lantern := ["add", "--source", "#154", "--replaces", "two_images/brass_lantern"]
+	_assert_rejected(lantern + ["--reason", "reroll", "--prompt", "x"], "a reroll keeps the prompt")
+	_assert_rejected(lantern + ["--id", "oak_stool"], "--id is not used with --replaces")
+	_write("extra.json", FileAccess.get_file_as_string(TWO_IMAGES))
+	_assert_rejected(["add", _path("extra.json"), "--source", "#154", "--variants", "2"],
+		"--variants: not used with a file")
+	_assert_rejected(["add", "--source", "#154", "--id", "oak_stool", "--review-note", "x"],
+		"--review-note is only for --replaces")
+
+
 ## Runs [command] on the scratch project; asserts it fails with status 2,
 ## naming [message], and changes no file.
 func _assert_rejected(command: Array, message: String) -> void:

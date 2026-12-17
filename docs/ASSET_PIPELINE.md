@@ -119,10 +119,25 @@ python3 tools/asset_pipeline/asset_queue.py add new_props.json --source '#140'
 # One new asset, from flags (with no --seed, it gets one past every seed its id used so far):
 python3 tools/asset_pipeline/asset_queue.py add --source '#140' --id oak_stool --kind prop \
     --prompt "three-legged oak stool" --style painterly_v5 --framing prop_3q --variants 4
-# Make an existing asset again, with a new seed (add --reason reprompt to rewrite its prompt first):
+# Make an existing asset again, with a new seed and the same prompt (a reroll):
 python3 tools/asset_pipeline/asset_queue.py add --source '#140' --replaces props_01/crate
+# The same with a new prompt (a reprompt), ready at once:
+python3 tools/asset_pipeline/asset_queue.py add --source '#140' --replaces props_01/crate \
+    --prompt "iron-banded oak crate with rope handles" --review-note "every variant lost its handles"
 python3 tools/asset_pipeline/asset_queue.py list
 ```
+
+With `--replaces`, the request starts from the replaced asset's batch
+entry, with a seed past every seed its id has used, and each entry flag
+given (`--prompt`, `--variants`, `--style`, `--note`…, but not `--id`)
+replaces that key. `--reason` defaults to `reroll`, or to `reprompt` when
+`--prompt` is given; a reprompt with its `--prompt` is ready at once, and
+one without waits with `needs_prompt` until Claude rewrites it (see
+[Running the queue](#running-the-queue), step 2). `--review-note` sets the
+request's `review_note`. If the asset is already waiting, the flags change
+that request instead. A flag the command would not use is refused: a
+`--prompt` on a `--reason reroll`, `--id` with `--replaces`, an entry flag
+next to a file, `--review-note` without `--replaces`.
 
 Check what you add with `--dry-run` first; every command takes it, and
 writes nothing with it.
@@ -426,7 +441,9 @@ sheet shows each verdict and its reason, with the dropped images dimmed.
 (`--root`): `keep` approves, `reroll` queues an unused seed, `drop`
 removes, three `cleanup:streaks` reach the threshold and two don't, a
 session's batch passes `generate_images.py --dry-run` and is refused while
-a reprompt waits, a bad file is rejected, and no `--dry-run` writes; and
+a reprompt waits, `add --replaces` with `--prompt` queues a ready reprompt
+from the replaced entry and refuses a flag it would not use, a bad file
+is rejected, and no `--dry-run` writes; and
 on the repo, every approved model with a pipeline provenance has an
 applied `keep`.
 `tests/test_asset_queue_estimate.gd` runs `estimate` and `record-session`
@@ -1055,8 +1072,8 @@ downloads is public and ungated, so no Hugging Face token is needed.
 
    - go on with step 8. An asset `cull.py` warns about (no image kept) is
      not made this session; queue it again for the next one:
-     `asset_queue.py add --replaces hair_01/<id>`, with `--reason reprompt`
-     when every variant failed the same way
+     `asset_queue.py add --replaces hair_01/<id>`, with a new `--prompt`
+     (a reprompt) when every variant failed the same way
      ([Adding requests](#adding-requests-in-an-issue)).
 8. **Send the cull back**: this deletes, on the instance, the PNGs
    `cull.py` moved into `culled/`, and nothing else (`culled/` stays home,
