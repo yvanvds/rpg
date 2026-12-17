@@ -1944,8 +1944,10 @@ cartoonish.
     the hip height ahead of the hips, against a tenth on the mannequin) and
     the hips stand ahead of the feet. So the braced look was both the clip
     and the retarget. The rebuilt idle keeps only the clip's motion (its
-    breathing, sway and the hips' bob, as each bone's turn from its mean)
-    over a relaxed pose of its own: the spine upright, the pelvis tucked
+    breathing, sway and the hips' bob, as each bone's turn from its mean),
+    slowed 3.6 times (the clip breathes every 1.25 s, out of breath; the
+    idle every 4.5 s, a 9 s loop of two breaths), over a relaxed pose of
+    its own: the spine upright, the pelvis tucked
     under, the weight on the left leg (that hip up, the shoulders tilted
     back the other way), the shoulders at rest, the arms hanging loosely
     with relaxed hands (each finger curls gently, a little more towards the

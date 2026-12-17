@@ -12,8 +12,8 @@ extends SceneTree
 ## back and the neck further forwards and puts the hips ahead of the feet.
 ## So this keeps only the clip's motion (its breathing, sway and the hips'
 ## bob: each bone's turn away from its mean over the cycle, and the hips'
-## move away from theirs, damped by HIPS_MOTION) and plays it over a pose of
-## its own:
+## move away from theirs, damped by HIPS_MOTION), SLOW times slower, and
+## plays it over a pose of its own:
 ##
 ## - The spine, neck and head stand upright: the base body's rest, each bone
 ##   pitched (PITCH) and rolled (ROLL) from it. The pelvis tucks under a
@@ -60,6 +60,10 @@ const SOURCE := &"Idle"
 ## The clip's name in the library this writes.
 const IDLE := &"Idle"
 const FPS := 30.0
+## How many times slower than the clip this plays. The clip breathes twice
+## per loop, once every 1.25 s, out of breath; at rest a breath takes about
+## 4.5 s (12 to 15 a minute). So one loop takes 9 s.
+const SLOW := 3.6
 
 ## How far each bone of the spine pitches forwards (degrees, negative is
 ## back) from the base body's rest, about the body's side axis, carrying
@@ -165,7 +169,7 @@ func build_idle(player: AnimationPlayer, skeleton: Skeleton3D) -> Animation:
 	for bone in count:
 		_rest_global[bone] = skeleton.get_bone_global_rest(bone)
 	var source: Animation = player.get_animation(SOURCE)
-	var frames := roundi(source.length * FPS)
+	var frames := roundi(source.length * SLOW * FPS)
 
 	# The clip's pose at each frame, as the base body plays it.
 	var rotations: Array = []  # per frame: Array[Quaternion] per bone
@@ -173,7 +177,7 @@ func build_idle(player: AnimationPlayer, skeleton: Skeleton3D) -> Animation:
 	var hips := skeleton.find_bone(&"Hips")
 	player.play(SOURCE)
 	for frame in frames:
-		player.seek(frame / FPS, true)
+		player.seek(frame / (FPS * SLOW), true)
 		var pose: Array[Quaternion] = []
 		for bone in count:
 			pose.append(skeleton.get_bone_pose_rotation(bone))
