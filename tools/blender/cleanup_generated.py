@@ -18,11 +18,12 @@ $RPG_ASSET_DATA, else asset_runs/ in the repo), it runs one Blender process
    stands on its base (origin "base") is first turned upright: onto the
    flat face it rests on, else by the framing's view_pitch_deg; a ghost
    garment ("ghost" in kinds.json: gear, worn by an invisible body that
-   holds it upright) is never stood on its hem, only turned back by
-   view_pitch_deg. When the image's cast shadow became flat plates at the
-   model's base, apart from it, or a thin skirt of the shadow's grey fused
-   to its foot, they are deleted and the model is turned again without
-   them (see SHADOW_LAYER and SKIRT_THICK);
+   holds it upright) is never stood on its hem, and a mannequin bust
+   ("bust": hair and beards) never on the slanted cut across its chest:
+   each is only turned back by view_pitch_deg. When the image's cast
+   shadow became flat plates at the model's base, apart from it, or a thin
+   skirt of the shadow's grey fused to its foot, they are deleted and the
+   model is turned again without them (see SHADOW_LAYER and SKIRT_THICK);
 2. scales it so the longest side of its bounding box is the asset's size_m
    (its kind's, in tools/asset_pipeline/kinds.json, unless the batch entry
    gives one), at 1 unit = 1 m, and puts its origin at the base or the
@@ -139,6 +140,12 @@ FACING_DEG = 180.0
 # it would tilt it (the test set's vest 23 degrees, #145). So only the
 # view's pitch is undone: on the test set the garments' bodies then stand
 # within 4 degrees of upright.
+# A mannequin bust (a kind with "bust": hair, beard) has no base either:
+# its bottom is where the image cut it off, across the chest, often
+# slanted. Stood on that cut, 9 of queue_01's 34 busts leaned 14 to 37
+# degrees (#163); the 25 the owner kept had no flat face under them but
+# for 6 (2 to 20 degrees), so were turned as Pixal3D made them. So, as for
+# a ghost garment, only the view's pitch is undone.
 MAX_TILT_DEG = 40.0
 SUPPORT_SHARE = 0.04
 SUPPORT_ANGLE_DEG = 3.0
@@ -516,6 +523,7 @@ def settings(batch, image, yaw_offset):
         "square_up": bool(kind.get("square_up", False)),
         "round_up": bool(kind.get("round_up", False)),
         "ghost": bool(kind.get("ghost", False)),
+        "bust": bool(kind.get("bust", False)),
         "yaw_deg": FACING_DEG + framing["view_yaw_deg"] + yaw_offset,
         "facing_deg": FACING_DEG + yaw_offset,
         "pitch_deg": framing.get("view_pitch_deg", 0),
@@ -973,6 +981,10 @@ def orient(bpy, obj, s):
         rotation = Matrix.Rotation(math.radians(s["pitch_deg"]), 3, "X")
         how.append(f"a ghost garment, held upright by its invisible body, so not stood on its hem: the view's "
                    f"pitch ({s['pitch_deg']:g} deg) is undone")
+    elif s["origin"] == "base" and s["bust"]:
+        rotation = Matrix.Rotation(math.radians(s["pitch_deg"]), 3, "X")
+        how.append(f"a mannequin bust, so not stood on the cut across its chest: the view's pitch "
+                   f"({s['pitch_deg']:g} deg) is undone")
     elif s["origin"] == "base":
         up, share = support_up(bpy, obj, rng)
         if up is not None:

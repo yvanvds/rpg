@@ -2388,7 +2388,7 @@ a fixed number:
   alone; something oval on purpose (an oval tub) is a `prop`.
 
 - **Ghost garments stand as worn** (#145). A model whose origin is at its
-  base is stood on the flat face under it (a chest's bottom, a bust's cut),
+  base is stood on the flat face under it (a chest's bottom, a vase's foot),
   which also corrects Pixal3D's tilt (the test set's barrel came out 24°
   off where the framing asks 15°). A garment is made as if worn by an
   invisible man, and its hem is no base: where it isn't level (a vest's
@@ -2396,6 +2396,12 @@ a fixed number:
   kind `gear` (`ghost` in `kinds.json`) is never stood on its hem: only
   the framing's pitch (0°) is undone, and the invisible body, which Pixal3D
   builds upright, holds it upright.
+- **Hair and beard busts stand as made** (#163). Hair and beards are made
+  on a mannequin bust that the image cuts off across its chest, often on
+  a slant; stood on that cut, a quarter of the first queue's busts leaned
+  14° to 37°. So the kinds `hair` and `beard` (`bust` in `kinds.json`)
+  are never stood on it either: only the framing's pitch (0°) is undone,
+  and the bust, which Pixal3D builds upright, stands as made.
 
 The steps, numbers and the test set's results are in
 [`ASSET_PIPELINE.md`](ASSET_PIPELINE.md#the-cleanup).

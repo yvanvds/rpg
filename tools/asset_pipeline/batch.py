@@ -63,7 +63,7 @@ MATTES = "mattes"
 CULL_LOG = "cull.json"
 CULLED = "culled"
 # The true-or-false settings of a kind that makes a model (kinds.json).
-MODEL_FLAGS = ("square_up", "round_up", "ghost")
+MODEL_FLAGS = ("square_up", "round_up", "ghost", "bust")
 # What a kind makes (kinds.json), and what finish_textures.py does to a
 # texture kind's image.
 MAKES = ("model", "texture")

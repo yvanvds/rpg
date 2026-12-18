@@ -32,7 +32,9 @@ extends GutTest
 ##   plinth's foot as a thin sheet of the same grey: the shadow is dropped
 ##   and the plinth stays (#144); and of its waistcoat, a ghost garment
 ##   whose hem hangs to two points in front, which stands upright, not on
-##   its hem, and faces the front (#145). And Godot imports a cleaned model,
+##   its hem, and faces the front (#145); and of its hair bust, cut off on a
+##   slant across its chest, which stands upright, not on that cut (#163).
+##   And Godot imports a cleaned model,
 ##   in a project of its own, with its textures as they are: it extracts
 ##   nothing, so the cleanup's manifest entries are all its files (#147).
 
@@ -1083,3 +1085,43 @@ func test_a_ghost_garment_with_a_pointed_hem_stands_upright_and_not_on_its_hem()
 		left += 1 if v.x < box.get_center().x - 0.01 else 0
 		right += 1 if v.x > box.get_center().x + 0.01 else 0
 	assert_true(left > 0 and right > 0, "a point either side of the front: %d left, %d right" % [left, right])
+
+
+func test_a_hair_bust_cut_off_on_a_slant_stands_upright_and_not_on_its_cut() -> void:
+	if not _has_blender():
+		pending("Blender is not installed (it is a build-time tool, not a gate)")
+		return
+	# sample_dense_glb.py --shape cut_bust: the bust, cut off across its
+	# chest on a plane that slants 25 degrees down towards its back, as the
+	# images cut queue_01's busts off (#163). That cut is the largest flat
+	# face of its hull (16%), on which the cleanup stood it: it leaned 25
+	# degrees and came out 0.27 m deep. Hair is made on a mannequin bust,
+	# so only the view's pitch (0) is undone.
+	var raw := _scratch("raw")
+	var made := _blender(SAMPLE, ["--out", raw.path_join("sample_cut_bust_1.glb"), "--shape", "cut_bust",
+		"--levels", "4"])
+	assert_eq(made[0], 0, made[1])
+	var out := _scratch("out")
+	var result := _blender(CLEANUP, ["--batch", ProjectSettings.globalize_path(BATCH), "--in", raw,
+		"--out", out, "--report", _scratch("report.json")])
+	assert_eq(result[0], 0, result[1])
+	assert_eq(_report().get("sample_cut_bust_1", {}).get("status"), "ok", result[1])
+	var lines: String = result[1].get_slice("sample_cut_bust_1: raw", 1)
+	assert_string_contains(lines, "a mannequin bust, so not stood on the cut across its chest")
+	assert_string_contains(lines, "its mirror plane lined up with the front", "its symmetry turns it to the front")
+
+	# LOD0 stands upright: as deep as the bust (0.23 m), and its cut
+	# slanting down to its back, so only its back is lowest (stood on its
+	# cut, all of the cut was).
+	var lod0 := _glb_vertices(out.path_join("sample_cut_bust_1.glb"), "sample_cut_bust_1_LOD0")
+	assert_false(lod0.is_empty(), "LOD0 loads")
+	if lod0.is_empty():
+		return
+	var box := AABB(lod0[0], Vector3.ZERO)
+	for v in lod0:
+		box = box.expand(v)
+	assert_lt(box.size.z, 0.25, "it doesn't lean (stood on its cut, it was 0.27 m deep): %s" % box)
+	assert_gt(box.size.x, box.size.z * 1.5, "its shoulders span x, across the front: %s" % box)
+	for v in lod0:
+		if v.y - box.position.y < 0.005:
+			assert_lt(v.z, box.get_center().z, "only its back is lowest: %s" % v)

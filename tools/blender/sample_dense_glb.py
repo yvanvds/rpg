@@ -1,7 +1,7 @@
 """Writes a dense, textured stand-in for a raw image-to-3D model, to try
 tools/blender/cleanup_generated.py without a GPU run (docs/ASSET_PIPELINE.md).
 
-    tools/blender/run.sh tools/blender/sample_dense_glb.py --out FILE.glb [--shape bust|chest|crate|box|bin|barrel|vase|boots|skirt|vest|waistcoat|shrub] [--yaw DEG] [--pitch DEG] [--levels N]
+    tools/blender/run.sh tools/blender/sample_dense_glb.py --out FILE.glb [--shape bust|cut_bust|chest|crate|box|bin|barrel|vase|boots|skirt|vest|waistcoat|shrub] [--yaw DEG] [--pitch DEG] [--levels N]
 
 Its shapes, each about 1 unit across and centred in the unit cube, as
 Pixal3D writes them:
@@ -9,6 +9,10 @@ Pixal3D writes them:
 - bust (the hair framing's): a mannequin bust (head, neck and shoulders)
   with a nose on its front and a hair cap. Its subdivided surface has about
   7,500 x 4^(levels - 3) triangles (default levels 6: about 480,000).
+- cut_bust (hair): the bust, cut off across its chest on a plane that
+  slants CUT_BUST_DEG down towards its back, closed flat there, as the
+  images cut queue_01's busts off (#163): that cut is the largest flat
+  face of its hull, which the cleanup must not stand it on.
 - chest (a prop): a wooden chest with a domed lid, two brass bands and a
   brass lock on its front, as messy as a real raw model: its parts are
   separate, overlapping pieces; a fin stands out of its back on a
@@ -137,6 +141,10 @@ SKIRT_GLAZE_LIFT = 0.6
 # The vest's cloth: how thick it is (m), 0.56 voxels of the 256-voxel shell,
 # as Pixal3D's thin sheets are about 0.55 (#141).
 VEST_CLOTH = 0.0022
+# The cut bust's cut: how far it slants (degrees), and how high it crosses
+# the bust's axis (m).
+CUT_BUST_DEG = 25.0
+CUT_BUST_AT = -0.2
 # The waistcoat's hem: how much lower its front points hang than its back
 # (m), and the notch between them: how high it rises, and how far out to
 # either side the points are (m).
@@ -149,13 +157,13 @@ def parse_args():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     parser = argparse.ArgumentParser(prog="sample_dense_glb.py")
     parser.add_argument("--out", required=True)
-    parser.add_argument("--shape", choices=["bust", "chest", "crate", "box", "bin", "barrel", "vase", "boots",
-                                                  "skirt", "vest", "waistcoat", "shrub"], default="bust")
+    parser.add_argument("--shape", choices=["bust", "cut_bust", "chest", "crate", "box", "bin", "barrel", "vase",
+                                            "boots", "skirt", "vest", "waistcoat", "shrub"], default="bust")
     parser.add_argument("--yaw", type=float, default=-215.0)
     parser.add_argument("--pitch", type=float,
                         help="default 15 for the chest, the box, the barrel, the vase, the boots and the skirt, 0 "
                              "otherwise")
-    parser.add_argument("--levels", type=int, help="default 6 for the bust, 4 for the others")
+    parser.add_argument("--levels", type=int, help="default 6 for the busts, 4 for the others")
     return parser.parse_args(argv)
 
 
@@ -253,6 +261,25 @@ def bust(levels):
     bpy.ops.object.shade_smooth()
     subdivide(obj, levels - 3)
     obj.data.materials.append(painted("sample"))
+    return obj
+
+
+def cut_bust(levels):
+    """The bust, cut off on the slanted plane CUT_BUST_DEG and CUT_BUST_AT
+    say (down towards its back, +y) and closed flat there."""
+    import bmesh
+
+    obj = bust(levels)
+    mesh = bmesh.new()
+    mesh.from_mesh(obj.data)
+    slant = math.radians(CUT_BUST_DEG)
+    normal = Vector((0.0, math.sin(slant), math.cos(slant)))
+    cut = bmesh.ops.bisect_plane(mesh, geom=mesh.verts[:] + mesh.edges[:] + mesh.faces[:],
+                                 plane_co=(0.0, 0.0, CUT_BUST_AT), plane_no=normal, clear_inner=True)
+    bmesh.ops.holes_fill(mesh, edges=[e for e in cut["geom_cut"] if isinstance(e, bmesh.types.BMEdge)])
+    bmesh.ops.recalc_face_normals(mesh, faces=mesh.faces[:])
+    mesh.to_mesh(obj.data)
+    mesh.free()
     return obj
 
 
@@ -565,6 +592,8 @@ def main():
     bpy.ops.wm.read_homefile(use_empty=True)
     if args.shape == "bust":
         obj = bust(6 if args.levels is None else args.levels)
+    elif args.shape == "cut_bust":
+        obj = cut_bust(6 if args.levels is None else args.levels)
     elif args.shape == "chest":
         obj = chest(4 if args.levels is None else args.levels)
     elif args.shape == "crate":

@@ -473,8 +473,25 @@ func test_gear_is_the_ghost_kind() -> void:
 	assert_eq(styles["framing_presets"]["gear_ghost_3q"]["kinds"], ["gear"], "gear is framed on the invisible body")
 
 
-func test_square_up_round_up_and_ghost_must_be_true_or_false() -> void:
-	for flag in ["square_up", "round_up", "ghost"]:
+## The bust kinds (#163): hair and beards, made on a mannequin bust that the
+## image cuts off across the chest, are never stood on that cut; they are
+## the only kinds framed on the bust, and the only bust kinds.
+func test_hair_and_beards_are_the_bust_kinds() -> void:
+	var kinds: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(KINDS))["kinds"]
+	var styles: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(STYLES))
+	for name: String in kinds:
+		var bust: bool = kinds[name].get("bust", false)
+		assert_eq(bust, name in ["hair", "beard"],
+			"%s is made on a mannequin bust only if it is hair or a beard" % name)
+	for name in ["hair", "beard"]:
+		assert_eq(kinds[name]["origin"], "base", "%s's origin is still at its base" % name)
+		assert_false(kinds[name].get("ghost", false), "%s is no ghost garment" % name)
+	assert_eq(styles["framing_presets"]["hair_on_mannequin_3q"]["kinds"], ["hair", "beard"],
+		"hair and beards are framed on the bust")
+
+
+func test_square_up_round_up_ghost_and_bust_must_be_true_or_false() -> void:
+	for flag in ["square_up", "round_up", "ghost", "bust"]:
 		var kinds: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(KINDS))
 		kinds["kinds"]["prop"][flag] = "yes"
 		var path := _scratch("kinds.json")
