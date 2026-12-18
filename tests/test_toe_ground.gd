@@ -1,8 +1,9 @@
 extends GutTest
 ## ToeGround (#159): on a body with legs shorter than the base body's, or
 ## bigger feet (#155), the clips' toe-off puts the toes into the ground;
-## the skeleton's ToeGround turns them up at the ball, and touches nothing
-## else.
+## the skeleton's ToeGround turns them up at the ball. On bigger feet, the
+## clips' raised heel puts the ball of the foot into the ground (#164); it
+## turns the foot up at the ankle first. It touches nothing else.
 ## (test_base_body.gd checks the soles over whole cycles, on every body.)
 
 
@@ -34,6 +35,58 @@ func test_toes_above_the_floor_stay() -> void:
 func test_the_lift_has_a_limit() -> void:
 	var angle := ToeGround.lift(_pointing_down(-0.2), PackedVector3Array([Vector3(0.0, 0.05, 0.0)]))
 	assert_almost_eq(absf(angle), ToeGround.MAX_LIFT, 0.0001, "a joint far below the ground")
+
+
+## A foot pitched 30° down from the ankle, as a heel lifts, the ankle
+## [param height] up: its bone's axis (y) runs ahead and down to the ball,
+## and its z axis down and back.
+func _foot(height: float) -> Transform3D:
+	var down := deg_to_rad(30.0)
+	var ahead := Vector3(0.0, -sin(down), cos(down))
+	return Transform3D(Basis(Vector3.RIGHT, ahead, Vector3.RIGHT.cross(ahead)), Vector3(0.0, height, 0.0))
+
+
+## The ball's underside 15 cm along the foot, 7.5 cm below the ankle; the
+## heel's 3.7 cm below it, behind it.
+const BALL := Vector3(0.0, 0.15, 0.0)
+const HEEL := Vector3(0.0, -0.03, 0.06)
+
+
+func _height(pose: Transform3D, angle: float, point: Vector3) -> float:
+	return (ToeGround.turned(pose, angle) * point).y
+
+
+func test_a_foot_with_its_ball_in_the_ground_turns_up_at_the_ankle() -> void:
+	var pose := _foot(0.06)
+	assert_lt((pose * BALL).y, ToeGround.FLOOR, "the ball starts in the ground")
+	var angle := ToeGround.foot_lift(pose, PackedVector3Array([BALL]), PackedVector3Array([HEEL]))
+	assert_ne(angle, 0.0)
+	assert_almost_eq(_height(pose, angle, BALL), ToeGround.FLOOR, 0.0001, "the ball just reaches the floor")
+	assert_gt(_height(pose, angle, HEEL), ToeGround.FLOOR, "the heel stays out of the ground")
+	assert_lt(_height(pose, angle, HEEL), (pose * HEEL).y, "the heel comes down")
+	assert_eq(ToeGround.turned(pose, angle).origin, pose.origin, "the ankle stays")
+
+
+func test_a_foot_with_its_ball_out_of_the_ground_stays() -> void:
+	assert_eq(ToeGround.foot_lift(_foot(0.09), PackedVector3Array([BALL]), PackedVector3Array([HEEL])), 0.0)
+
+
+## Turning the forefoot up brings the heel down: the turn stops where the
+## heel would go below the floor, and a heel already below it goes no lower.
+func test_the_heel_stops_the_foot_s_turn() -> void:
+	# The ankle low enough that the whole turn would put the heel in.
+	var pose := _foot(0.035)
+	var full := ToeGround.lift(pose, PackedVector3Array([BALL]))
+	assert_lt(_height(pose, full, HEEL), ToeGround.FLOOR, "the ball's turn alone puts the heel in")
+	assert_gt((pose * HEEL).y, ToeGround.FLOOR, "the heel starts out of the ground")
+	var angle := ToeGround.foot_lift(pose, PackedVector3Array([BALL]), PackedVector3Array([HEEL]))
+	assert_ne(angle, 0.0)
+	assert_lt(absf(angle), absf(full), "a smaller turn")
+	assert_almost_eq(_height(pose, angle, HEEL), ToeGround.FLOOR, 0.0001, "the heel just reaches the floor")
+	var deep := _foot(0.0)
+	assert_lt((deep * HEEL).y, ToeGround.FLOOR, "a heel in the ground")
+	assert_almost_eq(ToeGround.foot_lift(deep, PackedVector3Array([BALL]), PackedVector3Array([HEEL])), 0.0, 0.0001,
+			"no turn puts it deeper")
 
 
 func _model() -> Node3D:
@@ -78,10 +131,14 @@ func test_apply_puts_one_on_the_skeleton_active_on_every_body() -> void:
 		assert_true(toes.active, "%s: active" % body)
 		for side in ToeGround.TOES.size():
 			assert_gt(toes.points[side].size(), 3, "%s: the %s' underside" % [body, ToeGround.TOES[side]])
+			assert_gt(toes.forefoot[side].size(), 3, "%s: the %s's front" % [body, ToeGround.FEET[side]])
+			assert_eq(toes.forefoot_toes[side].size(), toes.forefoot[side].size(), body)
+			assert_eq(toes.forefoot_share[side].size(), toes.forefoot[side].size(), body)
+			assert_gt(toes.heel[side].size(), 3, "%s: the %s's heel" % [body, ToeGround.FEET[side]])
 
 
-## On the base body's own walk and jog the toes stay out of the ground: its
-## ToeGround turns nothing.
+## On the base body's own walk and jog the feet and the toes stay out of
+## the ground: its ToeGround turns nothing.
 func test_the_base_body_needs_no_turn() -> void:
 	var model := _model()
 	var skeleton: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
@@ -95,6 +152,9 @@ func test_the_base_body_needs_no_turn() -> void:
 		for i in 24:
 			player.seek(length * i / 24.0, true)
 			for side in ToeGround.TOES.size():
+				var foot := skeleton.get_bone_global_pose(skeleton.find_bone(ToeGround.FEET[side]))
+				assert_eq(ToeGround.foot_lift(foot, toes.forefoot_points(skeleton, side), toes.heel[side]), 0.0,
+						"%s at %d/24: the %s stays out of the ground" % [clip, i, ToeGround.FEET[side]])
 				var pose := skeleton.get_bone_global_pose(skeleton.find_bone(ToeGround.TOES[side]))
 				assert_eq(ToeGround.lift(pose, toes.points[side]), 0.0,
 						"%s at %d/24: the %s stay out of the ground" % [clip, i, ToeGround.TOES[side]])
@@ -116,6 +176,49 @@ func test_a_body_shaped_outside_the_tree_turns_its_toes() -> void:
 	assert_true(CharacterAppearance.preset("dwarf").bake(model))
 	add_child_autofree(model)
 	await _check_only_the_toes_turn(model)
+
+
+## Big feet (#164), as the jog's heel rises at 8/48, as the skeleton is
+## drawn: the clip puts the ball of the left foot over 2 cm into the
+## ground; the foot turns up at the ankle until it is out, the ankle
+## stays where the clip has it, and no bone but the feet and the toes
+## turns, so the stride, the ground speed and the gear on the legs stay
+## as they were.
+func test_big_feet_turn_up_at_the_ankle() -> void:
+	var model := _model()
+	assert_true(_appearance({"foot_size": 1.0}).bake(model))
+	var skeleton: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
+	var toe_ground := _toe_ground(model)
+	var player := CharacterAnimations.find_player(model)
+	player.play(&"Jog_Fwd")
+	player.pause()
+	player.seek(player.get_animation(&"Jog_Fwd").length * 8.0 / 48.0, true)
+	var clip: Array[Transform3D] = []
+	for bone in skeleton.get_bone_count():
+		clip.append(skeleton.get_bone_pose(bone))
+	var foot := skeleton.find_bone(ToeGround.FEET[0])
+	var ball := skeleton.find_bone(ToeGround.TOES[0])
+	var clip_ball := skeleton.get_bone_global_pose(ball).origin
+	var lowest := INF
+	for point in toe_ground.forefoot_points(skeleton, 0):
+		lowest = minf(lowest, (skeleton.get_bone_global_pose(foot) * point).y)
+	assert_lt(lowest, ToeGround.FLOOR - 0.02, "in the clip, the ball of the foot is in the ground")
+	await skeleton.skeleton_updated
+	var changed: Array[String] = []
+	for bone in skeleton.get_bone_count():
+		if not skeleton.get_bone_pose(bone).is_equal_approx(clip[bone]):
+			changed.append(skeleton.get_bone_name(bone))
+	assert_has(changed, "LeftFoot", "the left foot turns")
+	for name in changed:
+		assert_true(name in ["LeftFoot", "LeftToes", "RightFoot", "RightToes"], "%s keeps the clip's pose" % name)
+	assert_true(skeleton.get_bone_pose(foot).origin.is_equal_approx(clip[foot].origin), "the ankle stays")
+	assert_gt(skeleton.get_bone_global_pose(ball).origin.y, clip_ball.y + 0.02, "the ball comes up")
+	var pose := skeleton.get_bone_global_pose(foot)
+	for point in toe_ground.forefoot_points(skeleton, 0):
+		assert_gt((pose * point).y, ToeGround.FLOOR - 0.0005, "the ball of the foot out of the ground")
+	for point in toe_ground.heel[0]:
+		assert_gt((pose * point).y, ToeGround.FLOOR, "the heel out of the ground")
+	await get_tree().process_frame
 
 
 func _check_only_the_toes_turn(model: Node3D) -> void:

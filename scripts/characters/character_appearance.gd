@@ -354,8 +354,8 @@ func shape_weights() -> Dictionary:
 
 ## Shapes [param model] (a base body instance) to this appearance: the
 ## blend-shape weights, the joints (and the skeleton's ToeGround, which
-## keeps the toes out of the ground, #159), the head size, the skin
-## colour and the eye colour. Gear it wears follows (CharacterGear): a soft
+## keeps the feet and the toes out of the ground, #159, #164), the head
+## size, the skin colour and the eye colour. Gear it wears follows (CharacterGear): a soft
 ## piece's blend shapes take the same weights, and the head piece and
 ## weapon are refitted. The colours are per-instance shader parameters, so they cost
 ## no material of their own and survive [method bake].
@@ -380,7 +380,7 @@ func apply(model: Node) -> bool:
 		elif mesh.name == EYE_MESH:
 			mesh.set_instance_shader_parameter(EYE_COLOR_PARAMETER, eye_color)
 	_fit_skeleton(skeleton, meshes, weights)
-	_fit_toe_ground(skeleton, meshes)
+	_fit_toe_ground(skeleton, meshes, weights)
 	var bone_scale := 1.0
 	for slider in definitions.sliders:
 		if slider.has("bone"):
@@ -607,11 +607,13 @@ static func _fit_skeleton(skeleton: Skeleton3D, meshes: Array[MeshInstance3D], w
 		skeleton.motion_scale = original.motion_scale * skeleton.get_bone_rest(hips).origin.y / rests[hips].origin.y
 
 
-## Puts a ToeGround on [param skeleton] (once) and fits it to the toes of
-## its body's mesh. It runs on every body: the clips' toe-off puts the toes
-## in the ground on legs shorter than the base body's (#159) and on bigger
-## feet (#155); on the others it finds nothing to turn.
-static func _fit_toe_ground(skeleton: Skeleton3D, meshes: Array[MeshInstance3D]) -> void:
+## Puts a ToeGround on [param skeleton] (once) and fits it to the feet and
+## the toes of its body's mesh, as [param weights] shape them. It runs on
+## every body: the clips' toe-off puts the toes in the ground on legs
+## shorter than the base body's (#159) and on bigger feet (#155), and the
+## clips' raised heel puts a bigger foot's ball in it (#164); on the
+## others it finds nothing to turn.
+static func _fit_toe_ground(skeleton: Skeleton3D, meshes: Array[MeshInstance3D], weights: Dictionary) -> void:
 	var original: Dictionary = skeleton.get_meta(META_ORIGINAL, {})
 	var skin: Skin = original.get("skin")
 	var body: MeshInstance3D = null
@@ -625,7 +627,7 @@ static func _fit_toe_ground(skeleton: Skeleton3D, meshes: Array[MeshInstance3D])
 		toes = ToeGround.new()
 		toes.name = ToeGround.NODE
 		skeleton.add_child(toes)
-	toes.fit(skeleton, ToeGround.sole_points(skeleton, body.mesh, skin))
+	toes.fit(skeleton, ToeGround.sole_points(skeleton, body, skin, weights))
 	toes.active = true
 
 

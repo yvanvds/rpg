@@ -305,10 +305,12 @@ func test_the_head_size_survives_the_animation() -> void:
 
 ## The soles stay on the ground through a walk cycle, however long or short
 ## the legs and the body are, and however big the feet: the lowest skinned
-## vertex stays where the base body's does. It is measured as the body is
-## drawn: big feet's toes went 3.1 cm into the ground at the toe-off of
-## the clip the base body plays as the mannequin does (#155), until the
-## skeleton's ToeGround turned them up.
+## vertex stays within 1.5 cm of where the base body's does. It is
+## measured as the body is drawn: big feet's toes went 3.1 cm into the
+## ground at the toe-off of the clip the base body plays as the mannequin
+## does (#155), until the skeleton's ToeGround turned them up, and the
+## ball of the foot 2.4 cm as the heel rose (#164), until it turned the
+## foot up at the ankle.
 func test_the_feet_stay_on_the_ground_for_any_body() -> void:
 	var base_lowest: float = await _lowest_while_walking(_model)
 	for values: Dictionary in [{"leg_length": -1.0, "height": -1.0}, {"leg_length": 1.0, "height": 1.0},
@@ -320,7 +322,7 @@ func test_the_feet_stay_on_the_ground_for_any_body() -> void:
 			looks.set_value(id, values[id])
 		looks.bake(model)
 		var lowest: float = await _lowest_while_walking(model)
-		assert_almost_eq(lowest, base_lowest, 0.03, "%s: lowest point %.3f m (base body %.3f m)"
+		assert_almost_eq(lowest, base_lowest, 0.015, "%s: lowest point %.3f m (base body %.3f m)"
 				% [JSON.stringify(values), lowest, base_lowest])
 
 

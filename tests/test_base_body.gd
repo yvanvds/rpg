@@ -220,7 +220,9 @@ func test_an_unshaped_body_keeps_the_clips_ground_speed() -> void:
 ## legs) move Root up by 2-3 cm, which the motion scale must leave out.
 ## They go no deeper than that at any point of the walk or the jog either:
 ## at the walk's toe-off, the short legs' toes went 1.7-2.5 cm into the
-## ground until the skeleton's ToeGround turned them up (#159), so the
+## ground until the skeleton's ToeGround turned them up (#159), and as
+## the heel rose, big feet's ball went 2.4 cm in in the walk and 3.6 cm in
+## the jog until it turned the foot up at the ankle too (#164). So the
 ## body is measured as it is drawn, with the skeleton's modifiers in the
 ## pose. The lowest point over the cycle is checked: in the jog, the foot
 ## is down only briefly.
@@ -230,6 +232,7 @@ func test_every_body_stands_and_walks_on_the_ground() -> void:
 		"elf": CharacterAppearance.preset("elf"),
 		"dwarf": CharacterAppearance.preset("dwarf"),
 		"short legs": _appearance({"leg_length": -1.0}),
+		"big feet": _appearance({"foot_size": 1.0}),
 	}
 	# Clip -> how many points of its cycle are checked.
 	var clips := {&"Idle": 1, &"base_body/Idle": 1, &"Walk": 24, &"Jog_Fwd": 24}

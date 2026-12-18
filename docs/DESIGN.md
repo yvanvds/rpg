@@ -1212,8 +1212,18 @@ an NPC of another race (Fizzwick, a gnome) is still a KayKit character (see
     (`scripts/characters/toe_ground.gd`, #159; on every body since #155,
     as bigger feet's toes go in too) turns each foot's toes up at the
     ball, every frame, just
-    enough to keep them out of the ground. It touches no other bone, so
-    the stride, the ground speed and the planted feet stay the clip's.
+    enough to keep them out of the ground. Bigger feet also reach further
+    from the ankle to the ball, and the clips roll the foot over the ball
+    with the heel up at the same pitch on any foot, so the ball of a big
+    foot (the foot size slider at 1) went 2.4 cm into the ground in the
+    walk and 3.6 cm in the jog as the heel rose. Before the toes,
+    `ToeGround` turns each foot up at the ankle just enough to keep the
+    underside ahead of the ankle out of the ground (#164), short of
+    putting the heel in. The underside is the shaped body's: the points
+    furthest out in directions from ahead to down, and the ball's
+    underside, which bends with the toes as the skin bends it. It turns
+    no bone but the feet and the toes, so the stride, the ground speed
+    and the planted feet stay the clip's.
     Neither a build-time edit of the shared clip nor a scale could do it:
     the bodies are shaped at play time, and at toe-off the leading foot
     is already on the ground, so raising the hips would lift it off.
@@ -1987,7 +1997,9 @@ cartoonish.
     toe-off the clip points the trailing toes down as on the mannequin,
     whose own toes go 2.6 cm into the ground there; the base body's stay
     out, but bigger feet (the foot size slider) went 3 cm in, so the
-    skeleton's `ToeGround` (#159) now runs on every body.
+    skeleton's `ToeGround` (#159) now runs on every body. (Bigger feet's
+    ball went in too as the heel rose, before and after #155; `ToeGround`
+    turns the foot up at the ankle for it since #164.)
   - **The idle is the base body's own** (#109),
     `assets/characters/animations/base_body_idle.res`, built by
     `tools/build_base_body_idle.gd` from the library's idle and loaded as
