@@ -540,6 +540,26 @@ func test_the_estimate_panel_shows_the_laptop_time() -> void:
 	assert_string_contains(scene.find_child("Triage", true, false).text, "This triage adds 1 reroll and 0 reprompts")
 
 
+## A keep on a model whose reroll waits in the queue withdraws it (#148):
+## the panel says so before the verdict is applied.
+func test_the_estimate_panel_shows_a_reroll_a_keep_withdraws() -> void:
+	if not _has_python():
+		pending("python3 is not available")
+		return
+	var request := {"id": "brass_lantern", "kind": "prop", "prompt": "a brass lantern", "style": "painterly_v5",
+		"framing": "prop_3q", "variants": 2, "seed": 4202, "reason": "reroll",
+		"source": "two_images/brass_lantern_1", "replaces": "two_images/brass_lantern"}
+	_write_json("asset_batches/queue.json", {"_comment": "", "requests": [request]})
+	_make_glb(_path("assets/generated/two_images/brass_lantern_1.glb"))
+	var scene := await _scene(_data())
+	assert_eq(scene.give_verdict("keep"), "")
+	var triage: Dictionary = scene.last_estimate.estimate.triage
+	assert_eq(triage.withdrawals, 1.0, str(triage))
+	assert_eq(triage.then.ready, 0.0, "nothing is left to make")
+	assert_string_contains(scene.find_child("Triage", true, false).text,
+		"This triage adds 0 rerolls and 0 reprompts, and withdraws 1 waiting request")
+
+
 func test_the_estimate_panel_shows_the_error_when_the_script_fails() -> void:
 	var data := _data()
 	data.queue_script = _path("no_such_dir/asset_queue.py")

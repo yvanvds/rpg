@@ -6,7 +6,7 @@
 		"reroll": {"action": "reroll", "note_required": false, "description": "A bad draw: make it again from the same prompt with a new seed."},
 		"reprompt": {"action": "reprompt", "note_required": true, "description": "The prompt is wrong: say what to change, and Claude rewrites the prompt before the next session."},
 		"drop": {"action": "drop", "note_required": false, "description": "Not needed: remove the asset."},
-		"cleanup:leans": {"action": "tally", "note_required": false, "description": "The cleanup left it leaning or turned off square."},
+		"cleanup:leans": {"action": "tally", "note_required": false, "issue": 163, "description": "The cleanup left it leaning or turned off square."},
 		"cleanup:oval": {"action": "tally", "note_required": false, "description": "Something round came out oval."},
 		"cleanup:holes": {"action": "tally", "note_required": false, "description": "Holes in the surface."},
 		"cleanup:streaks": {"action": "tally", "note_required": false, "description": "Streaks or stripes in the texture."},

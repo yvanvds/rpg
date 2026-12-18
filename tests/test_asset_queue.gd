@@ -263,6 +263,10 @@ func test_tally_reports_a_tag_once_it_reaches_the_threshold() -> void:
 	# The threshold is review_tags.json's, not the code's.
 	var tags: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(TAGS))
 	tags["tally_threshold"] = 1
+	# Not the repo's filed issues: this test files its own. (JSON reads them
+	# back as floats, which the copy would then write as 163.0.)
+	for tag: String in tags["tags"]:
+		tags["tags"][tag].erase("issue")
 	tags["tags"]["cleanup:streaks"]["issue"] = 200
 	_write_json("review_tags.json", tags)
 	var low: Variant = _queue(["tally", "--tags", _path("review_tags.json")])
@@ -348,6 +352,71 @@ func test_an_asset_waiting_in_the_queue_is_not_queued_twice() -> void:
 	assert_eq(requests[0]["reason"], "reprompt", "the waiting reroll became a reprompt")
 	assert_eq(requests[0]["needs_prompt"], true)
 	assert_eq(requests[0]["review_note"], "make it taller")
+
+
+## The owner changes a cleanup:<defect> verdict to keep or drop after
+## apply-reviews queued its reroll (#148): apply-reviews withdraws the
+## waiting reroll, and says which.
+func test_a_later_keep_or_drop_withdraws_the_waiting_reroll() -> void:
+	for tag in ["keep", "drop"]:
+		before_each()
+		var key := "two_images/brass_lantern_1"
+		_verdicts({key: _verdict("cleanup:fragments")})
+		var first: Variant = _queue(["apply-reviews"])
+		if first == null:
+			pending("python3 is not available")
+			return
+		assert_eq(first[0], 0, first[1])
+		assert_eq(_read_json("asset_batches/queue.json")["requests"].size(), 1, "the reroll waits")
+		var verdicts: Dictionary = _read_json("tools/asset_reviews.json")["verdicts"]
+		var old: Dictionary = verdicts[key]
+		verdicts[key] = _verdict(tag, "", [LANTERN % [1, ".glb"]])
+		verdicts[key]["previous"] = [old]
+		_verdicts(verdicts)
+		var dry: Variant = _queue(["apply-reviews", "--dry-run"])
+		assert_eq(dry[0], 0, dry[1])
+		assert_string_contains(dry[1], "withdraws brass_lantern")
+		assert_eq(_read_json("asset_batches/queue.json")["requests"].size(), 1, "a dry run withdraws nothing")
+		var second: Variant = _queue(["apply-reviews"])
+		assert_eq(second[0], 0, second[1])
+		assert_string_contains(second[1], "%s: %s: withdraws brass_lantern (prop, 2 variants from seed 4202): "
+			% [key, tag] + "reroll of two_images/brass_lantern, from %s" % key)
+		assert_eq(_read_json("asset_batches/queue.json")["requests"], [], "%s: the reroll is withdrawn" % tag)
+
+
+## A keep withdraws only a waiting request: one a session took stays.
+func test_a_keep_leaves_a_taken_request_alone() -> void:
+	var taken := {"id": "brass_lantern", "kind": "prop", "prompt": "a brass lantern", "style": "painterly_v5",
+		"framing": "prop_3q", "variants": 2, "seed": 4202, "reason": "reroll",
+		"source": "two_images/brass_lantern_1", "replaces": "two_images/brass_lantern", "session": "queue_01"}
+	_requests([taken])
+	_verdicts({"two_images/brass_lantern_1": _verdict("keep", "", [LANTERN % [1, ".glb"]])})
+	var result: Variant = _queue(["apply-reviews"])
+	if result == null:
+		pending("python3 is not available")
+		return
+	assert_eq(result[0], 0, result[1])
+	assert_false(result[1].contains("withdraws"), result[1])
+	assert_eq(_read_json("asset_batches/queue.json")["requests"].size(), 1, "the taken request stays")
+
+
+## Two variants of one asset: dropping one doesn't withdraw the reroll the
+## other still asks for.
+func test_a_drop_leaves_a_reroll_another_variant_asks_for() -> void:
+	_verdicts({"two_images/brass_lantern_2": _verdict("reroll", "the handle is bent")})
+	var first: Variant = _queue(["apply-reviews"])
+	if first == null:
+		pending("python3 is not available")
+		return
+	assert_eq(first[0], 0, first[1])
+	var verdicts: Dictionary = _read_json("tools/asset_reviews.json")["verdicts"]
+	verdicts["two_images/brass_lantern_1"] = _verdict("drop")
+	_verdicts(verdicts)
+	var second: Variant = _queue(["apply-reviews"])
+	assert_eq(second[0], 0, second[1])
+	assert_string_contains(second[1], "still asks for it")
+	assert_string_contains(second[1], "two_images/brass_lantern_2")
+	assert_eq(_read_json("asset_batches/queue.json")["requests"].size(), 1, "the reroll still waits")
 
 
 func test_add_queues_requests_from_flags_and_from_a_batch_file() -> void:

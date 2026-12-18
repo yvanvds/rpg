@@ -211,8 +211,10 @@ func refresh_estimate() -> void:
 	var triage: Dictionary = estimate.get("triage", {})
 	if triage.get("verdicts", 0) > 0:
 		var then: Dictionary = triage.then
-		_triage_line.text = ("This triage adds %s and %s: then laptop on %s, GPU %s, %s"
+		var withdrawals := int(triage.get("withdrawals", 0))
+		_triage_line.text = ("This triage adds %s and %s%s: then laptop on %s, GPU %s, %s"
 			% [_count(triage.rerolls, "reroll"), _count(triage.reprompts, "reprompt"),
+				(", and withdraws %s" % _count(withdrawals, "waiting request")) if withdrawals > 0 else "",
 				AssetTriageData.hours_text(then.laptop_hours), AssetTriageData.hours_text(then.gpu_hours),
 				AssetTriageData.cost_text(then.cost_usd)])
 		for error: String in triage.get("errors", []):

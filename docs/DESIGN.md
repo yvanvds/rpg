@@ -2051,7 +2051,12 @@ become pipeline work; a one-off is rerolled.
 
    The verdicts are committed build-time data (#133). When the owner marks
    a problem as already visible in the source image, that feeds the culling
-   criteria (2).
+   criteria (2). A `keep` or `drop` on a model (typically one that replaces an
+   earlier `reroll` or `cleanup:` verdict) withdraws the request that makes
+   that asset again, if it is still waiting (not yet taken by a session):
+   `apply-reviews` does it on its own and says which request it withdrew,
+   so a reroll the owner no longer wants costs no GPU time. There is no separate withdraw command (owner's
+   decision, 2026-12-18, #148).
 5. **The app triages; it does not run sessions.** Claude runs
    `vast_session.py` and the batch scripts within the approved budget, as
    before.
@@ -2383,7 +2388,7 @@ a fixed number:
   alone; something oval on purpose (an oval tub) is a `prop`.
 
 - **Ghost garments stand as worn** (#145). A model whose origin is at its
-  base is stood on the flat face under it (a chest's bottom, a bust's cut),
+  base is stood on the flat face under it (a chest's bottom, a vase's foot),
   which also corrects Pixal3D's tilt (the test set's barrel came out 24°
   off where the framing asks 15°). A garment is made as if worn by an
   invisible man, and its hem is no base: where it isn't level (a vest's
@@ -2391,6 +2396,12 @@ a fixed number:
   kind `gear` (`ghost` in `kinds.json`) is never stood on its hem: only
   the framing's pitch (0°) is undone, and the invisible body, which Pixal3D
   builds upright, holds it upright.
+- **Hair and beard busts stand as made** (#163). Hair and beards are made
+  on a mannequin bust that the image cuts off across its chest, often on
+  a slant; stood on that cut, a quarter of the first queue's busts leaned
+  14° to 37°. So the kinds `hair` and `beard` (`bust` in `kinds.json`)
+  are never stood on it either: only the framing's pitch (0°) is undone,
+  and the bust, which Pixal3D builds upright, stands as made.
 
 The steps, numbers and the test set's results are in
 [`ASSET_PIPELINE.md`](ASSET_PIPELINE.md#the-cleanup).

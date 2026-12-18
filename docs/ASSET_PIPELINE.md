@@ -169,7 +169,8 @@ for its prompt), it prints, each as a range:
 
 When verdicts wait to be applied, it adds a line for them (and `--json` a
 `triage` object): how many rerolls and reprompts `apply-reviews` would
-queue, worked out on a copy of the queue, and the estimate after it, with
+queue and how many waiting requests it would withdraw, worked out on a
+copy of the queue, and the estimate after it, with
 every waiting request counted (a reprompt's prompt is rewritten before the
 session, step 2 of [Running the queue](#running-the-queue)), and any
 verdict `apply-reviews` couldn't carry out. The triage app shows it.
@@ -318,15 +319,21 @@ maximum duration the owner approved for the session (see
 
    | Tag's action | What `apply-reviews` does |
    | --- | --- |
-   | `approve` (`keep`) | Sets the asset's entries in `tools/asset_manifest.json` to `approved`: the verdict's `files`, and every entry whose provenance is that batch, id and variant. |
+   | `approve` (`keep`) | Sets the asset's entries in `tools/asset_manifest.json` to `approved`: the verdict's `files`, and every entry whose provenance is that batch, id and variant. Withdraws a waiting request that makes the asset again (see below). |
    | `reroll` | Queues the asset's batch entry again with a seed past every seed its id has used (in every batch and in the queue); `reason` `reroll`. |
    | `reprompt` | The same, with `reason` `reprompt` and `needs_prompt`: not ready until Claude rewrites the prompt. |
    | `tally` (`cleanup:<defect>`) | Counts towards the tally, and queues a reroll. |
-   | `drop` | Removes the asset's files (and their `.import` files) and their manifest entries. |
+   | `drop` | Removes the asset's files (and their `.import` files) and their manifest entries. Withdraws a waiting request that makes the asset again (see below). |
 
    An asset that is already waiting in the queue is not queued twice
    (two variants of one asset rerolled make one request); a reprompt turns
-   a waiting reroll of it into a reprompt. It carries out every verdict or
+   a waiting reroll of it into a reprompt. A `keep` or `drop` withdraws the
+   waiting request whose `replaces` is that asset (a session has not taken
+   it yet), and prints which (#148): the owner changed a reroll verdict to
+   `keep` or `drop` in the triage app's "Show triaged", so the reroll is
+   no longer wanted. It stays, and `apply-reviews` says why, while another
+   variant's verdict on the same asset still queues it. A request a session
+   took is never withdrawn. It carries out every verdict or
    none: one it can't (the batch is gone, a file isn't in the manifest)
    stops it before it writes anything. Commit the manifest, the queue,
    the verdicts and the removed files together.
@@ -1477,7 +1484,9 @@ camera, and the camera looks down on it by `view_pitch_deg` (in
   faces down, within 40°), else back by the framing's `view_pitch_deg`. A
   **ghost garment** (`ghost` in `kinds.json`: gear) is only turned back by
   `view_pitch_deg`, never stood on its hem (see
-  [Ghost garments](#ghost-garments));
+  [Ghost garments](#ghost-garments)), and so is a **mannequin bust**
+  (`bust`: hair and beards), never stood on the cut across its chest (see
+  [Mannequin busts](#mannequin-busts));
 - turns a model with **clear walls** (a chest, a shelf, a table, a blade)
   so that the wall that faced the camera most squarely becomes its front:
   the turn within 45° of facing the camera that lines its walls up with
@@ -1540,6 +1549,38 @@ framing's 15°) is Pixal3D's error, which the support face corrects. The
 other 31 test models turn exactly as before. All four garments, and the
 goggles (a prop, not gear, stood on the flat face under them as before),
 stand upright and face the front.
+
+#### Mannequin busts
+
+Hair and beards are made on a mannequin bust (`hair_on_mannequin_3q`),
+and the image cuts the bust off across its chest, where it leaves the
+frame: often on a slant. Stood on that cut, as any other kind with its
+origin at its base is, 9 of queue_01's 34 busts leaned: the owner tagged
+them all `cleanup:leans`, none of them visible in the source image (#163).
+Measured on the raw models (the flat face the cleanup stood each on, and
+its share of the hull):
+
+| Busts | The flat face under it | Owner's verdict |
+| --- | --- | --- |
+| 19 of the 25 kept | none (1.0–3.8%): only the pitch (0°) undone, upright as made | `keep` |
+| the other 6 kept | 2.1°–8.1° (5.0–16.7%), and `beard_wild_long_2` 19.8° (8.4%) | `keep` |
+| the 9 leaning | 13.8°–36.8° (4.0–9.0%): `beard_spade_4` 36.8°, `beard_full_round_2` 31.2°, `hair_side_braid_1` 24.2°, `hair_long_braid_1` 23.9° | `cleanup:leans` |
+
+So Pixal3D builds the bust upright, as it does the ghost garments'
+invisible body, and the hair framing's pitch is 0°: the cut is no base,
+and a bound on its tilt would not do (the 9 leaning ones' cuts are
+13.8° and more, one kept one's 19.8°). Since #163 the kinds `hair` and
+`beard` have `"bust": true`, and the cleanup only undoes the framing's
+`view_pitch_deg`, as for a ghost garment. Upright, a bust is also more
+symmetric: the best vertical mirror plane of 5 of the 9, measured, fits
+0.8–2.3% of their size, against 2.2–4.6% stood on the cut (`beard_spade_4`
+now has a clear one), and the best plane at any tilt is within 3° of
+vertical. The 9 were cleaned again and stand upright (`hair_long_braid_1`
+was also the test set's, which leaned backwards); `beard_full_round_2`
+(2.2% off) and `hair_long_braid_1` (1.55%) still have no clear mirror
+plane, so they get the view's turn, which leaves them facing about 70° off
+the front, as they did before (see #96). The 25 kept, approved before,
+were left as they were.
 
 ### Squaring up
 
@@ -1986,7 +2027,10 @@ not committed:
 ### Trying it without a GPU run
 
 `sample_dense_glb.py` makes dense stand-ins for raw models, turned and
-tilted like a framing's: a hair bust (`--shape bust`), a messy iron-bound
+tilted like a framing's: a hair bust (`--shape bust`), the same bust cut
+off across its chest on a plane that slants 25° down to its back, as the
+images cut busts off (`--shape cut_bust`; see
+[Mannequin busts](#mannequin-busts)), a messy iron-bound
 chest (`--shape chest`: holes, a fin, a hidden inner box, a floating cube,
 a metal lock and bands), a slatted crate (`--shape crate`: gaps between
 its slats just wide enough to stay open in the 256-voxel shell, so it has
@@ -2018,7 +2062,8 @@ vase alone, at its size), the boots (which must keep both boots and the
 doormat), the vase on its plinth (whose shadow must go and whose plinth
 must stay, all round), the vest (as gear, not foliage: its shell one piece, LOD0
 whole round it, and no LOD on the black between LOD0's UV islands), the waistcoat (as gear: upright, not on its hem, no
-deeper than it is, its points at the front) and the shrub (still foliage at 512 voxels) up when
+deeper than it is, its points at the front), the cut bust (as hair: upright, not on its cut, no deeper
+than it is, only its back lowest) and the shrub (still foliage at 512 voxels) up when
 Blender is installed.
 
 ```sh
