@@ -25,6 +25,22 @@ extends SkeletonModifier3D
 ## long foot's would. The turn stops where it would put the heel lower
 ## than [constant FLOOR] (or than the heel was).
 ##
+## A smaller foot is the mirror case (#168): it does not reach as far
+## down from the ankle with the heel up, and the ball of the foot stays off
+## the ground. Small feet (foot_size -1) hovered 1.4 cm above it in the
+## jog. So when the foot's underside ahead of the ankle, the toes'
+## included, is short of where the base body's would reach from the same
+## ankle, in the same pose ([member reference]), less what its ankle
+## stands lower at rest, and the foot is near the ground, this turns the
+## foot down at the ankle by the difference, but never below
+## [constant FLOOR]: fully where the base body's foot would be within
+## [constant PLANTED] of the ground, not at all from [constant SWINGING]
+## up, so a swinging foot keeps the clip's pitch. With the ball almost
+## below the ankle, as the jog rolls over it, a turn lowers the ball
+## little, so the turn stops at [constant MAX_DROP]: small feet then touch
+## the ground with the toes, about level with it, where the base body's
+## ball is 0.7 cm in it.
+##
 ## The ankle, knee and hips keep the clip's pose, so the stride, the
 ## ground speed and the planted feet do not change.
 ##
@@ -32,7 +48,8 @@ extends SkeletonModifier3D
 ## the undersides of the shaped feet ([method sole_points], [method fit])
 ## and makes it [member active], on every body. The base body's own feet
 ## and toes stay above [constant FLOOR] in its walk and jog, as a body
-## with longer legs does, so on those it turns nothing.
+## with longer legs does, and reach as far as its own, so on those it
+## turns nothing.
 
 ## The toes' bones, one per foot.
 const TOES: Array[StringName] = [&"LeftToes", &"RightToes"]
@@ -46,6 +63,26 @@ const FEET: Array[StringName] = [&"LeftFoot", &"RightFoot"]
 const FLOOR := -0.010
 ## The furthest the toes, or a foot, are turned up (radians).
 const MAX_LIFT := deg_to_rad(60.0)
+## The furthest a foot is turned down (radians) ([method foot_drop]). As
+## the jog rolls over the ball, the smallest feet (foot_size -1) are 1.3 cm
+## short of the base body's reach, with the ball almost below the ankle:
+## all of it takes about 18°, and more at the walk's toe-off, which
+## points the foot more than it looks right. 12° puts them on the ground,
+## level with it, in the jog.
+const MAX_DROP := deg_to_rad(12.0)
+## The steps [method foot_drop] looks for its turn in (radians).
+const _DROP_STEP := deg_to_rad(1.0)
+## How far above the ground (metres) a base body's foot may be, in the
+## pose a foot has, and the foot still be planted: a foot short of the
+## base body's reach is turned down by all of the difference
+## ([method foot_drop]). The base body's own planted ball and toes are
+## within 1 cm of it in its walk and jog.
+const PLANTED := 0.01
+## From how far above the ground (metres) a base body's foot would be, in
+## the pose a foot has, the foot is in the air and turned down not at
+## all; between [constant PLANTED] and this, by a share of the difference.
+## In the jog, the foot leaves the ground with the ball 4 cm up.
+const SWINGING := 0.04
 ## The node's name on the skeleton.
 const NODE := "ToeGround"
 ## Directions the underside's points are picked in: from straight ahead (or
@@ -78,6 +115,19 @@ var forefoot_share: Array[PackedFloat32Array] = [PackedFloat32Array(), PackedFlo
 ## Per entry of [constant FEET]: the points of the heel's back and
 ## underside (behind the ankle), in the foot bone's space.
 var heel: Array[PackedVector3Array] = [PackedVector3Array(), PackedVector3Array()]
+## Per entry of [constant FEET]: the points of the foot's front and
+## underside ahead of the ankle, the toes' included, the toes at rest, in
+## the foot bone's space: how far the foot reaches from the ankle.
+var reach: Array[PackedVector3Array] = [PackedVector3Array(), PackedVector3Array()]
+## Per entry of [constant FEET]: the base body's (unshaped) [member reach],
+## in its own foot bone's space. The bones' rest rotations are the same on
+## every body.
+var reference: Array[PackedVector3Array] = [PackedVector3Array(), PackedVector3Array()]
+## Per entry of [constant FEET]: how much higher the foot's ankle stands
+## above its own underside at rest than the base body's does (metres;
+## negative when lower), so a foot is short of the base body's reach only
+## by what it lacks beyond that ([method foot_drop]).
+var reference_offset := PackedFloat32Array([0.0, 0.0])
 
 var _bones := PackedInt32Array([-1, -1])
 var _feet := PackedInt32Array([-1, -1])
@@ -96,6 +146,9 @@ func fit(skeleton: Skeleton3D, soles: Dictionary) -> void:
 	forefoot_toes = soles.get("forefoot_toes", forefoot_toes)
 	forefoot_share = soles.get("forefoot_share", forefoot_share)
 	heel = soles.get("heel", heel)
+	reach = soles.get("reach", reach)
+	reference = soles.get("reference", reference)
+	reference_offset = soles.get("reference_offset", reference_offset)
 	for side in TOES.size():
 		_bones[side] = skeleton.find_bone(TOES[side])
 		_feet[side] = skeleton.find_bone(FEET[side])
@@ -109,7 +162,13 @@ func _process_modification() -> void:
 		var foot := _feet[side]
 		var front := forefoot_points(skeleton, side)
 		if not front.is_empty():
-			var angle := foot_lift(skeleton.get_bone_global_pose(foot), front, heel[side])
+			var pose := skeleton.get_bone_global_pose(foot)
+			var angle := foot_lift(pose, front, heel[side])
+			# Most feet reach as far as the base body's: skip the rest.
+			if angle == 0.0 and side < reach.size() and side < reference.size() and side < reference_offset.size() \
+					and shortfall(pose, reach[side], reference[side], reference_offset[side]) > 0.0:
+				angle = foot_drop(pose, underside_points(skeleton, side), reach[side], reference[side],
+						reference_offset[side])
 			if angle != 0.0:
 				_turn(skeleton, foot, angle)
 		var bone := _bones[side]
@@ -136,6 +195,20 @@ func forefoot_points(skeleton: Skeleton3D, side: int) -> PackedVector3Array:
 	for i in forefoot[side].size():
 		front.append(forefoot[side][i].lerp(toes * forefoot_toes[side][i], forefoot_share[side][i]))
 	return front
+
+
+## The points of foot [param side]'s underside ahead of the ankle, the
+## toes' included ([method forefoot_points] and [member points]), in the
+## foot bone's space, as [param skeleton]'s toes are posed now.
+func underside_points(skeleton: Skeleton3D, side: int) -> PackedVector3Array:
+	var under := forefoot_points(skeleton, side)
+	if under.is_empty() or side >= points.size():
+		return under
+	var toes := skeleton.get_bone_global_pose(_feet[side]).affine_inverse() \
+			* skeleton.get_bone_global_pose(_bones[side])
+	for point in points[side]:
+		under.append(toes * point)
+	return under
 
 
 ## Turns [param bone] by [param angle] about its own x axis, its hinge: a
@@ -167,6 +240,70 @@ static func foot_lift(pose: Transform3D, front: PackedVector3Array, back: Packed
 		else:
 			high = middle
 	return angle * low
+
+
+## How far (radians, about the foot bone's x axis) the foot, posed at
+## [param pose] in the skeleton's space, must turn down at the ankle so
+## that the lowest of [param front] (its underside ahead of the ankle,
+## the toes' included, as they are posed, in the bone's space) comes down
+## by what it is short of a base body's foot's reach from the same ankle
+## ([method shortfall] of [param rest_front], the same underside with the
+## toes at rest, [param reference] and [param offset]). The
+## whole difference where the base body's foot would be within
+## [constant PLANTED] of the ground, none from [constant SWINGING] up; and
+## never below [constant FLOOR], nor further than [constant MAX_DROP]. A
+## foot pointing nearly straight down, whose front a turn lowers little,
+## turns no further than lowers it.
+## 0.0 for a foot that reaches as far as the base body's, or further
+## ([method foot_lift] keeps a longer one out of the ground).
+static func foot_drop(pose: Transform3D, front: PackedVector3Array, rest_front: PackedVector3Array,
+		reference: PackedVector3Array, offset: float) -> float:
+	var short := shortfall(pose, rest_front, reference, offset)
+	if front.is_empty() or short <= 0.0:
+		return 0.0
+	var lowest := _lowest(pose, front)
+	var planted := clampf((SWINGING - (lowest - short)) / (SWINGING - PLANTED), 0.0, 1.0)
+	var drop := minf(short * planted, lowest - FLOOR)
+	if drop <= 0.0:
+		return 0.0
+	var target := lowest - drop
+	# Down is whichever way lowers the front.
+	var step := _DROP_STEP if _lowest(turned(pose, 0.01), front) < _lowest(turned(pose, -0.01), front) else -_DROP_STEP
+	var before := lowest
+	for i in range(1, roundi(MAX_DROP / _DROP_STEP) + 1):
+		var now := _lowest(turned(pose, step * i), front)
+		if now <= target:
+			# Between the last step and this one: the smallest turn that
+			# reaches the target.
+			var low := float(i - 1)
+			var high := float(i)
+			for j in 16:
+				var middle := (low + high) / 2.0
+				if _lowest(turned(pose, step * middle), front) > target:
+					low = middle
+				else:
+					high = middle
+			return step * low
+		if now >= before:
+			# Past the lowest it can go (the ball below the ankle, the foot
+			# near upright): as low as it goes.
+			return step * (i - 1)
+		before = now
+	return step * roundi(MAX_DROP / _DROP_STEP)
+
+
+## How much less far down (metres) a foot posed at [param pose] reaches
+## from the ankle with [param rest_front] than a base body's foot does
+## with [param reference] (both in their foot bone's space), plus
+## [param offset], how much higher the foot's ankle stands above its
+## underside at rest than the base body's: a foot whose ankle is lower by
+## as much as its reach is short stands on the same ground. Negative for
+## a foot that reaches further; 0.0 when either has no points.
+static func shortfall(pose: Transform3D, rest_front: PackedVector3Array, reference: PackedVector3Array,
+		offset: float) -> float:
+	if rest_front.is_empty() or reference.is_empty():
+		return 0.0
+	return _lowest(pose, rest_front) - _lowest(pose, reference) + offset
 
 
 ## [param pose] turned by [param angle] about its own x axis.
@@ -228,7 +365,13 @@ static func lift(pose: Transform3D, toe_points: PackedVector3Array) -> float:
 ##   the foot bone's space; "forefoot_toes": the same points in the toes
 ##   bone's space; "forefoot_share": how much of each the toes move (the
 ##   skin's weights), as the ball of the foot bends with the toes;
-## [br]- "heel": the heel's back and underside, in the foot bone's space.
+## [br]- "heel": the heel's back and underside, in the foot bone's space;
+## [br]- "reach": the foot's front and underside ahead of the ankle, the
+##   toes' included, the toes at rest, in the foot bone's space;
+##   "reference": the same of the base body, from the unshaped mesh and
+##   [param original]'s binds; "reference_offset": how much higher the
+##   foot's ankle stands above its underside (reach and heel) at rest than
+##   the base body's does (a PackedFloat32Array).
 ## [br]The vertices that follow each bone are picked by [param original],
 ## the skin the body had before any shape moved its joints (the vertices'
 ## binds are the same in both). The points are the furthest out in
@@ -243,6 +386,9 @@ static func sole_points(skeleton: Skeleton3D, body: MeshInstance3D, original: Sk
 	for part in ["toes", "forefoot", "forefoot_toes", "heel"]:
 		soles[part] = [] as Array[PackedVector3Array]
 	soles.forefoot_share = [] as Array[PackedFloat32Array]
+	soles.reach = [] as Array[PackedVector3Array]
+	soles.reference = [] as Array[PackedVector3Array]
+	soles.reference_offset = PackedFloat32Array()
 	var skin := body.skin if body.skin != null else original
 	var found := _foot_vertices(skeleton, body.mesh as ArrayMesh, original)
 	var shaped: PackedVector3Array = found.base.duplicate()
@@ -259,6 +405,9 @@ static func sole_points(skeleton: Skeleton3D, body: MeshInstance3D, original: Sk
 		var front_toes := PackedVector3Array()
 		var share := PackedFloat32Array()
 		var back := PackedVector3Array()
+		var reach := PackedVector3Array()
+		var base_reach := PackedVector3Array()
+		var offset := 0.0
 		var toes_bind: int = found.binds[side * 2]
 		var foot_bind: int = found.binds[side * 2 + 1]
 		if toes_bind >= 0:
@@ -277,11 +426,33 @@ static func sole_points(skeleton: Skeleton3D, body: MeshInstance3D, original: Sk
 					share.append(found.shares[i])
 				for i in _furthest(shaped, found.back[side]):
 					back.append(to_foot * shaped[i])
+				reach = front.duplicate()
+				for i in _furthest(shaped, found.toes[side]):
+					reach.append(to_foot * shaped[i])
+				# The base body's, unshaped, on its own joints.
+				var base_to_foot := original.get_bind_pose(foot_bind)
+				var base_picked := _furthest(found.base, found.front[side])
+				for i in found.ball[side]:
+					if not base_picked.has(i):
+						base_picked.append(i)
+				base_picked.append_array(_furthest(found.base, found.toes[side]))
+				for i in base_picked:
+					base_reach.append(base_to_foot * found.base[i])
+				var base_back := PackedVector3Array()
+				for i in _furthest(found.base, found.back[side]):
+					base_back.append(base_to_foot * found.base[i])
+				var foot := skeleton.find_bone(FEET[side])
+				if foot >= 0:
+					var rest := Transform3D(skeleton.get_bone_global_rest(foot).basis, Vector3.ZERO)
+					offset = _lowest(rest, base_reach + base_back) - _lowest(rest, reach + back)
 		soles.toes.append(toes)
 		soles.forefoot.append(front)
 		soles.forefoot_toes.append(front_toes)
 		soles.forefoot_share.append(share)
 		soles.heel.append(back)
+		soles.reach.append(reach)
+		soles.reference.append(base_reach)
+		soles.reference_offset.append(offset)
 	return soles
 
 

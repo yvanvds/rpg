@@ -354,7 +354,8 @@ func shape_weights() -> Dictionary:
 
 ## Shapes [param model] (a base body instance) to this appearance: the
 ## blend-shape weights, the joints (and the skeleton's ToeGround, which
-## keeps the feet and the toes out of the ground, #159, #164), the head
+## keeps the feet and the toes out of the ground, #159, #164, and smaller
+## planted feet on it, #168), the head
 ## size, the skin colour and the eye colour. Gear it wears follows (CharacterGear): a soft
 ## piece's blend shapes take the same weights, and the head piece and
 ## weapon are refitted. The colours are per-instance shader parameters, so they cost
@@ -611,8 +612,9 @@ static func _fit_skeleton(skeleton: Skeleton3D, meshes: Array[MeshInstance3D], w
 ## the toes of its body's mesh, as [param weights] shape them. It runs on
 ## every body: the clips' toe-off puts the toes in the ground on legs
 ## shorter than the base body's (#159) and on bigger feet (#155), and the
-## clips' raised heel puts a bigger foot's ball in it (#164); on the
-## others it finds nothing to turn.
+## clips' raised heel puts a bigger foot's ball in it (#164), and a
+## smaller foot's ball above it (#168); on the others it finds nothing
+## to turn.
 static func _fit_toe_ground(skeleton: Skeleton3D, meshes: Array[MeshInstance3D], weights: Dictionary) -> void:
 	var original: Dictionary = skeleton.get_meta(META_ORIGINAL, {})
 	var skin: Skin = original.get("skin")

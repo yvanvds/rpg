@@ -1219,9 +1219,21 @@ an NPC of another race (Fizzwick, a gnome) is still a KayKit character (see
     walk and 3.6 cm in the jog as the heel rose. Before the toes,
     `ToeGround` turns each foot up at the ankle just enough to keep the
     underside ahead of the ankle out of the ground (#164), short of
-    putting the heel in. The underside is the shaped body's: the points
-    furthest out in directions from ahead to down, and the ball's
-    underside, which bends with the toes as the skin bends it. It turns
+    putting the heel in. Smaller feet are the mirror case: their ball
+    stayed off the ground as the heel rose, 1.4 cm above it in the jog
+    (the foot size slider at -1). So where a foot's underside ahead of
+    the ankle, toes included, reaches less far down than the base body's
+    would from the same ankle in the same pose (less what the foot's
+    ankle stands lower at rest), `ToeGround` turns it down at the ankle
+    by the difference (#168): fully where the base body's foot would be
+    within 1 cm of the ground, not at all from 4 cm up, so a swinging
+    foot keeps the clip's pitch; never below the floor, and at most 12°
+    (all of it would take 18° in the jog and more at the walk's toe-off,
+    which looks too pointed). Small feet then touch the ground with the
+    toes, about level with it, in the jog. The underside is the shaped
+    body's: the points furthest out in directions from ahead to down,
+    and the ball's underside, which bends with the toes as the skin
+    bends it; the base body's comes from the unshaped mesh. It turns
     no bone but the feet and the toes, so the stride, the ground speed
     and the planted feet stay the clip's.
     Neither a build-time edit of the shared clip nor a scale could do it:
@@ -2005,7 +2017,8 @@ cartoonish.
     out, but bigger feet (the foot size slider) went 3 cm in, so the
     skeleton's `ToeGround` (#159) now runs on every body. (Bigger feet's
     ball went in too as the heel rose, before and after #155; `ToeGround`
-    turns the foot up at the ankle for it since #164.)
+    turns the foot up at the ankle for it since #164, and a smaller
+    foot's planted foot down since #168.)
   - **The idle is the base body's own** (#109),
     `assets/characters/animations/base_body_idle.res`, built by
     `tools/build_base_body_idle.gd` from the library's idle and loaded as
