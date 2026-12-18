@@ -86,14 +86,16 @@ const GROUND_SPEEDS := {
 ## foot's speed is the sum of what the thigh's and the shin's swing give it.
 ## Fitted to the planted-foot speeds of 17 bodies (leg_length and height
 ## from -1 to 1, the dwarf preset, and short thighs on long shins), by least
-## squares, with the retarget of #155: the walk's within 10% of the fit, the
-## jog's within 13%. While the jog's foot is down, the thigh's swing works
-## against the shin's, so its share is about nothing, a little negative: a
-## longer thigh does not speed the planted foot up. A clip not here scales
-## with the two alike.
+## squares, with the retarget of #155: the walk's within 6.3% of the fit,
+## the jog's within 2%. A foot is planted in the same frames on every body,
+## the ones where the base body's foot is at its lowest: the foot turns the
+## same way on any legs (#165). While the jog's foot is down, the thigh's
+## swing works against the shin's, so its share is about nothing, a little
+## negative: a longer thigh does not speed the planted foot up. A clip not
+## here scales with the two alike.
 const STRIDE_THIGH_SHARES := {
-	&"Walk": 0.51,
-	&"Jog_Fwd": -0.03,
+	&"Walk": 0.56,
+	&"Jog_Fwd": -0.05,
 }
 
 ## The clip maps, one per rig.

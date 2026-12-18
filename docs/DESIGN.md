@@ -1427,10 +1427,16 @@ an NPC of another race (Fizzwick, a gnome) is still a KayKit character (see
   (`STRIDE_THIGH_SHARES`). The clips keep their joint rotations on any body,
   so a planted foot's speed is the sum of what the thigh's and the shin's
   swing give it; the weights are fitted to the planted-foot speeds of 17
-  bodies, the walk's within 10% and the jog's within 13% (refitted for the
-  retarget of #155). The hips' height alone does not do: it predicts
-  the walk but misses the jog by over 40%, where the thigh's swing works
-  against the shin's while the foot is down.
+  bodies, the walk's within 6.3% and the jog's within 2% (refitted for the
+  retarget of #155, and #165). A foot is planted in the same frames on
+  every body, the ones where the base body's foot is at its lowest: the
+  foot turns the same way on any legs. Picked again on each body by the
+  foot's height, the frames moved with its proportions, and since the
+  jog's planted ankle speeds up through the stance, the jog of every body
+  at height −1 or +1 measured 7-13% faster than the fit (#165). The hips'
+  height alone does not do: it predicts the walk but misses the jog by
+  over 40%, where the thigh's swing works against the shin's while the
+  foot is down.
 - **Movement speed per body** (#51, decided): shorter legs walk and sprint
   slower. A body moves at the base body's speeds times the square root of
   its leg length (hip to ankle) next to the base body's
