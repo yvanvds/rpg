@@ -169,7 +169,8 @@ for its prompt), it prints, each as a range:
 
 When verdicts wait to be applied, it adds a line for them (and `--json` a
 `triage` object): how many rerolls and reprompts `apply-reviews` would
-queue, worked out on a copy of the queue, and the estimate after it, with
+queue and how many waiting requests it would withdraw, worked out on a
+copy of the queue, and the estimate after it, with
 every waiting request counted (a reprompt's prompt is rewritten before the
 session, step 2 of [Running the queue](#running-the-queue)), and any
 verdict `apply-reviews` couldn't carry out. The triage app shows it.
@@ -318,15 +319,21 @@ maximum duration the owner approved for the session (see
 
    | Tag's action | What `apply-reviews` does |
    | --- | --- |
-   | `approve` (`keep`) | Sets the asset's entries in `tools/asset_manifest.json` to `approved`: the verdict's `files`, and every entry whose provenance is that batch, id and variant. |
+   | `approve` (`keep`) | Sets the asset's entries in `tools/asset_manifest.json` to `approved`: the verdict's `files`, and every entry whose provenance is that batch, id and variant. Withdraws a waiting request that makes the asset again (see below). |
    | `reroll` | Queues the asset's batch entry again with a seed past every seed its id has used (in every batch and in the queue); `reason` `reroll`. |
    | `reprompt` | The same, with `reason` `reprompt` and `needs_prompt`: not ready until Claude rewrites the prompt. |
    | `tally` (`cleanup:<defect>`) | Counts towards the tally, and queues a reroll. |
-   | `drop` | Removes the asset's files (and their `.import` files) and their manifest entries. |
+   | `drop` | Removes the asset's files (and their `.import` files) and their manifest entries. Withdraws a waiting request that makes the asset again (see below). |
 
    An asset that is already waiting in the queue is not queued twice
    (two variants of one asset rerolled make one request); a reprompt turns
-   a waiting reroll of it into a reprompt. It carries out every verdict or
+   a waiting reroll of it into a reprompt. A `keep` or `drop` withdraws the
+   waiting request whose `replaces` is that asset (a session has not taken
+   it yet), and prints which (#148): the owner changed a reroll verdict to
+   `keep` or `drop` in the triage app's "Show triaged", so the reroll is
+   no longer wanted. It stays, and `apply-reviews` says why, while another
+   variant's verdict on the same asset still queues it. A request a session
+   took is never withdrawn. It carries out every verdict or
    none: one it can't (the batch is gone, a file isn't in the manifest)
    stops it before it writes anything. Commit the manifest, the queue,
    the verdicts and the removed files together.

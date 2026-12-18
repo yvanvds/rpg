@@ -73,6 +73,7 @@ QUEUE_NAME = "queue"
 
 REASONS = ("new", "reroll", "reprompt")
 ACTIONS = ("approve", "reroll", "reprompt", "tally", "drop")
+REQUEUE_ACTIONS = ("reroll", "reprompt", "tally")
 TALLY_PREFIX = "cleanup:"
 # The order of an asset entry's keys in a written batch or request; then the
 # queue's own keys.
@@ -575,6 +576,28 @@ def requeue(project, ref, reason, source, note, pending, overrides=None):
     return f"queued {describe(request)}"
 
 
+def withdraw(project, key, pending):
+    """Withdraws the waiting request that makes the asset of verdict [key]
+    again (its "replaces"), now that [key] is kept or dropped (#148);
+    [pending] are the requests this run adds. A request another verdict on
+    that asset still asks for stays. Returns the message to print, or None
+    when nothing waits for the asset."""
+    batch_name, asset_id, _ = VARIANT_KEY.match(key).groups()
+    ref = f"{batch_name}/{asset_id}"
+    found = [r for r in project.waiting() + pending if r.get("replaces") == ref]
+    if not found:
+        return None
+    request = found[0]
+    others = sorted(other for other, verdict in project.verdicts.items()
+                    if other != key and VARIANT_KEY.match(other).groups()[:2] == (batch_name, asset_id)
+                    and project.tags.get(verdict["tag"], {}).get("action") in REQUEUE_ACTIONS)
+    if others:
+        return f"leaves {describe(request)} waiting: {', '.join(others)} still asks for it"
+    project.queue["requests"] = [r for r in project.requests if r is not request]
+    pending[:] = [r for r in pending if r is not request]
+    return f"withdraws {describe(request)}"
+
+
 def flag(key):
     return "--" + key.replace("_", "-")
 
@@ -668,6 +691,9 @@ def cmd_apply_reviews(project, args):
                         project.manifest.assets[f]["status"] = asset_manifest.APPROVED
                         manifest_changed = True
                 print(f"{key}: {tag}: approves {', '.join(files)}")
+                withdrawn = withdraw(project, key, pending)
+                if withdrawn:
+                    print(f"{key}: {tag}: {withdrawn}")
             elif action == "drop":
                 files = project.asset_files(key, verdict)
                 for f in files:
@@ -677,6 +703,9 @@ def cmd_apply_reviews(project, args):
                         if os.path.exists(path):
                             remove.append(path)
                 print(f"{key}: {tag}: removes {', '.join(files) or 'nothing (no files)'}")
+                withdrawn = withdraw(project, key, pending)
+                if withdrawn:
+                    print(f"{key}: {tag}: {withdrawn}")
             else:
                 reason = "reprompt" if action == "reprompt" else "reroll"
                 message = requeue(project, ref, reason, key, verdict.get("note", "").strip(), pending)
@@ -828,16 +857,24 @@ def figure(timings, name, kind=None):
 
 def triage_requests(project):
     """What apply-reviews would make of the verdicts not applied yet that
-    queue something (reroll, reprompt and the tally tags' rerolls), worked
-    out on a copy of the queue: (every request waiting after it, the
-    requests it adds, the problems that would stop it). Nothing changes."""
+    queue something (reroll, reprompt and the tally tags' rerolls) or
+    withdraw a waiting request (keep and drop, #148), worked out on a copy
+    of the queue: (every request waiting after it, the requests it adds,
+    the number of requests it withdraws, the problems that would stop it).
+    Nothing changes."""
     shadow = copy.copy(project)
     shadow.queue = copy.deepcopy(project.queue)
-    pending, errors = [], []
+    pending, errors, withdrawn = [], [], 0
     for key in sorted(project.verdicts):
         verdict = project.verdicts[key]
         tag = project.tags.get(verdict["tag"])
-        if "applied" in verdict or tag is None or tag["action"] not in ("reroll", "reprompt", "tally"):
+        if "applied" in verdict or tag is None:
+            continue
+        if tag["action"] in ("approve", "drop"):
+            message = withdraw(shadow, key, pending)
+            withdrawn += 1 if message and message.startswith("withdraws") else 0
+            continue
+        if tag["action"] not in REQUEUE_ACTIONS:
             continue
         batch_name, asset_id, _ = VARIANT_KEY.match(key).groups()
         reason = "reprompt" if tag["action"] == "reprompt" else "reroll"
@@ -845,7 +882,7 @@ def triage_requests(project):
             requeue(shadow, f"{batch_name}/{asset_id}", reason, key, verdict.get("note", "").strip(), pending)
         except Error as e:
             errors.extend(e.errors)
-    return shadow.waiting() + pending, pending, errors
+    return shadow.waiting() + pending, pending, withdrawn, errors
 
 
 def estimate(project, archive, price=None, requests=None):
@@ -902,13 +939,14 @@ def estimate(project, archive, price=None, requests=None):
         "steps": steps,
     }
     if requests is None:
-        after, added, errors = triage_requests(project)
+        after, added, withdrawn, errors = triage_requests(project)
         verdicts = [v for v in project.verdicts.values() if "applied" not in v]
         then = estimate(project, archive, price, after)
         result["triage"] = {
             "verdicts": len(verdicts),
             "rerolls": sum(1 for r in added if r["reason"] == "reroll"),
             "reprompts": sum(1 for r in added if r["reason"] == "reprompt"),
+            "withdrawals": withdrawn,
             "errors": errors,
             "then": {key: then[key] for key in ("ready", "laptop_hours", "gpu_hours", "cost_usd", "counts")},
         }
@@ -966,7 +1004,9 @@ def print_triage(triage):
         return
     then = triage["then"]
     print(f"  verdicts not applied yet: {triage['verdicts']}, adding rerolls: {triage['rerolls']}, reprompts: "
-          f"{triage['reprompts']}; after apply-reviews, with every waiting request's prompt ready, "
+          f"{triage['reprompts']}"
+          + (f", withdrawing {triage['withdrawals']} waiting" if triage["withdrawals"] else "")
+          + f"; after apply-reviews, with every waiting request's prompt ready, "
           f"{then['ready']} requests: the laptop stays on {span(then['laptop_hours'])} h, GPU hours "
           f"{span(then['gpu_hours'])} h, cost {span(then['cost_usd'], '$')}")
     for error in triage["errors"]:

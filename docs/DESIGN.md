@@ -2051,7 +2051,12 @@ become pipeline work; a one-off is rerolled.
 
    The verdicts are committed build-time data (#133). When the owner marks
    a problem as already visible in the source image, that feeds the culling
-   criteria (2).
+   criteria (2). A `keep` or `drop` on a model (typically one that replaces an
+   earlier `reroll` or `cleanup:` verdict) withdraws the request that makes
+   that asset again, if it is still waiting (not yet taken by a session):
+   `apply-reviews` does it on its own and says which request it withdrew,
+   so a reroll the owner no longer wants costs no GPU time. There is no separate withdraw command (owner's
+   decision, 2026-12-18, #148).
 5. **The app triages; it does not run sessions.** Claude runs
    `vast_session.py` and the batch scripts within the approved budget, as
    before.
