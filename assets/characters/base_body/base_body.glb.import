@@ -74,7 +74,10 @@ _subresources={
 "retarget/bone_renamer/unique_node/make_unique": true,
 "retarget/bone_renamer/unique_node/skeleton_name": "GeneralSkeleton",
 "retarget/remove_tracks/unmapped_bones": true,
-"retarget/rest_fixer/fix_silhouette/enable": true
+"retarget/rest_fixer/fix_silhouette/base_height_adjustment": 0.012,
+"retarget/rest_fixer/fix_silhouette/enable": true,
+"retarget/rest_fixer/fix_silhouette/filter": [&"Hips", &"Chest", &"UpperChest", &"LeftShoulder", &"RightShoulder", &"LeftFoot", &"RightFoot"],
+"retarget/rest_fixer/fix_silhouette/threshold": 0.0
 }
 }
 }

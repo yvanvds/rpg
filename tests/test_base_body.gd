@@ -8,6 +8,12 @@ extends GutTest
 
 const PLAYER_SCENE := preload("res://scenes/player/player.tscn")
 const BASE_BODY_GLB := "res://assets/characters/base_body/base_body.glb"
+## How finely _foot_track samples a clip's cycle.
+const FOOT_TRACK_STEPS := 120
+## How close a shaped body's planted feet, next to the base body's, keep to
+## ground_speed_on's scaling, per clip: the fit of STRIDE_THIGH_SHARES
+## (#165) is within 6.3% for the walk and 2% for the jog.
+const STRIDE_FIT_TOLERANCES := {&"Walk": 0.07, &"Jog_Fwd": 0.03}
 
 var _player: Player
 
@@ -120,8 +126,9 @@ func test_walk_and_run_feet_move_at_the_clips_ground_speed() -> void:
 		var animation := animation_player.get_animation(clip)
 		animation_player.play(clip)
 		var speeds: Array[float] = []
-		for bone in [&"LeftFoot", &"RightFoot"]:
-			speeds.append(_planted_speed(animation_player, skeleton, animation, skeleton.find_bone(bone)))
+		for bone: StringName in [&"LeftFoot", &"RightFoot"]:
+			var track := _foot_track(animation_player, skeleton, animation, skeleton.find_bone(bone))
+			speeds.append(_planted_speed(track, animation, _planted_steps(track)))
 		var measured: float = (speeds[0] + speeds[1]) / 2.0
 		assert_almost_eq(measured, expected, expected * 0.12,
 				"%s: planted feet move at %.2f m/s, the clip says %.2f" % [clip, measured, expected])
@@ -132,14 +139,33 @@ func test_walk_and_run_feet_move_at_the_clips_ground_speed() -> void:
 ## the clip's ground speed scaled to its thighs and shins, which is what
 ## ground_speed_on gives and the player plays walk and run by. Without the
 ## scaling, the short bodies' feet would slide by 20-50%.
+##
+## A foot is planted in the same frames on every body: the clips keep their
+## joint rotations, so the foot turns the same way, and lies flat at the
+## same time, on any legs. The frames are the ones where the base body's
+## foot is at its lowest. Picked again on each body, by the foot's height,
+## they moved (#165): the jog's planted ankle speeds up through the stance
+## (on the base body from 4.9 to 6.4 m/s, on a tall one from 5.3 to 9.7),
+## and the lowest 2 cm took in late stance on tall bodies and only early
+## stance on short ones, so their jog measured 7-13% off the fit.
 func test_shaped_legs_scale_the_ground_speed_to_their_stride() -> void:
 	var animation_player := _animation_player()
 	var skeleton: Skeleton3D = _model().find_children("*", "Skeleton3D", true, false)[0]
-	var base_motion_scale := skeleton.motion_scale
+	var planted := {}
+	var base_speeds := {}
+	for clip: StringName in CharacterAnimations.GROUND_SPEEDS:
+		var animation := animation_player.get_animation(clip)
+		animation_player.play(clip)
+		base_speeds[clip] = 0.0
+		for bone: StringName in [&"LeftFoot", &"RightFoot"]:
+			var track := _foot_track(animation_player, skeleton, animation, skeleton.find_bone(bone))
+			planted[[clip, bone]] = _planted_steps(track)
+			base_speeds[clip] += _planted_speed(track, animation, planted[[clip, bone]]) / 2.0
 	var bodies := {
 		"short legs": _appearance({"leg_length": -1.0, "height": -1.0}),
 		"long legs": _appearance({"leg_length": 1.0, "height": 1.0}),
 		"short thighs, long shins": _appearance({"leg_length": 0.5, "height": -0.5}),
+		"tall, short-legged": _appearance({"leg_length": -1.0, "height": 1.0}),
 		"the dwarf preset": CharacterAppearance.preset("dwarf"),
 	}
 	for body: String in bodies:
@@ -151,7 +177,7 @@ func test_shaped_legs_scale_the_ground_speed_to_their_stride() -> void:
 				"%s: the leg's length scale (%.3f) lies between its thigh's and shin's (%s)" % [body, length, legs])
 		assert_almost_eq(_player.body_speed_scale(), sqrt(length), 0.0001,
 				"%s: moves at the square root of its leg length (#51)" % body)
-		if body == "long legs":
+		if body == "long legs" or body == "tall, short-legged":
 			assert_gt(_player.body_walk_speed(), _player.walk_speed, "%s: walks faster" % body)
 		elif body != "short thighs, long shins":
 			assert_lt(_player.body_walk_speed(), _player.walk_speed, "%s: walks slower" % body)
@@ -161,21 +187,25 @@ func test_shaped_legs_scale_the_ground_speed_to_their_stride() -> void:
 				assert_gt(minf(legs.x, legs.y), 1.3, "%s: longer thighs and shins (%s)" % [body, legs])
 			"short thighs, long shins":
 				assert_true(legs.x < 0.9 and legs.y > 1.0, "%s: %s" % [body, legs])
+			"tall, short-legged":
+				assert_true(legs.x > 1.2 and legs.y < legs.x - 0.15, "%s: long thighs, shorter shins (%s)" % [body, legs])
 			_:
 				assert_lt(maxf(legs.x, legs.y), 0.8, "%s: shorter thighs and shins (%s)" % [body, legs])
-		# The same "planted" margin, relative to the body's size.
-		var margin := 0.02 * skeleton.motion_scale / base_motion_scale
 		for clip: StringName in CharacterAnimations.GROUND_SPEEDS:
 			var expected := CharacterAnimations.ground_speed_on(animation_player, clip)
 			var animation := animation_player.get_animation(clip)
 			animation_player.play(clip)
 			var speeds: Array[float] = []
-			for bone in [&"LeftFoot", &"RightFoot"]:
-				speeds.append(_planted_speed(animation_player, skeleton, animation, skeleton.find_bone(bone), margin))
-			var measured: float = (speeds[0] + speeds[1]) / 2.0
-			assert_almost_eq(measured, expected, expected * 0.12,
-					"%s, %s: planted feet move at %.2f m/s, the scaled clip says %.2f (unscaled %.2f)"
-					% [body, clip, measured, expected, CharacterAnimations.ground_speed(clip)])
+			for bone: StringName in [&"LeftFoot", &"RightFoot"]:
+				speeds.append(_planted_speed(_foot_track(animation_player, skeleton, animation,
+						skeleton.find_bone(bone)), animation, planted[[clip, bone]]))
+			# Next to the base body's, whose own speed the test above checks.
+			var measured: float = (speeds[0] + speeds[1]) / 2.0 / base_speeds[clip]
+			var scaled := expected / CharacterAnimations.ground_speed(clip)
+			var tolerance: float = STRIDE_FIT_TOLERANCES[clip]
+			assert_almost_eq(measured, scaled, scaled * tolerance,
+					"%s, %s: planted feet move at %.3fx the base body's, ground_speed_on scales by %.3fx (%.2f m/s)"
+					% [body, clip, measured, scaled, expected])
 		CharacterAnimations.play(animation_player, &"walk")
 		assert_almost_eq(_player.animation_speed_scale(&"walk", _player.walk_speed),
 				_player.walk_speed / CharacterAnimations.ground_speed_on(animation_player, &"Walk"), 0.001,
@@ -220,7 +250,11 @@ func test_an_unshaped_body_keeps_the_clips_ground_speed() -> void:
 ## legs) move Root up by 2-3 cm, which the motion scale must leave out.
 ## They go no deeper than that at any point of the walk or the jog either:
 ## at the walk's toe-off, the short legs' toes went 1.7-2.5 cm into the
-## ground until the skeleton's ToeGround turned them up (#159), so the
+## ground until the skeleton's ToeGround turned them up (#159), and as
+## the heel rose, big feet's ball went 2.4 cm in in the walk and 3.6 cm in
+## the jog until it turned the foot up at the ankle too (#164); small
+## feet's hovered 1.4 cm above the ground in the jog until it turned a
+## planted foot down at the ankle (#168). So the
 ## body is measured as it is drawn, with the skeleton's modifiers in the
 ## pose. The lowest point over the cycle is checked: in the jog, the foot
 ## is down only briefly.
@@ -230,6 +264,9 @@ func test_every_body_stands_and_walks_on_the_ground() -> void:
 		"elf": CharacterAppearance.preset("elf"),
 		"dwarf": CharacterAppearance.preset("dwarf"),
 		"short legs": _appearance({"leg_length": -1.0}),
+		"big feet": _appearance({"foot_size": 1.0}),
+		"small feet": _appearance({"foot_size": -1.0}),
+		"short legs, small feet": _appearance({"leg_length": -1.0, "height": -1.0, "foot_size": -1.0}),
 	}
 	# Clip -> how many points of its cycle are checked.
 	var clips := {&"Idle": 1, &"base_body/Idle": 1, &"Walk": 24, &"Jog_Fwd": 24}
@@ -294,23 +331,37 @@ func test_the_player_plays_walk_and_run_at_the_ground_speed() -> void:
 	assert_eq(_player.animation_speed_scale(&"idle", 0.0), 1.0)
 
 
-## The median forward speed of a foot bone, in the model's space, over the
-## frames where it is within [param margin] (2 cm) of its lowest point.
-func _planted_speed(animation_player: AnimationPlayer, skeleton: Skeleton3D, animation: Animation,
-		bone: int, margin := 0.02) -> float:
-	var steps := 120
+## Where a foot bone is, in the model's space, at 121 evenly spaced points of
+## [param animation]'s cycle (the first and the last are the same pose).
+func _foot_track(animation_player: AnimationPlayer, skeleton: Skeleton3D, animation: Animation,
+		bone: int) -> Array[Vector3]:
 	var points: Array[Vector3] = []
 	var to_model := _model().global_transform.affine_inverse() * skeleton.global_transform
-	for i in steps + 1:
-		animation_player.seek(animation.length * i / steps, true)
+	for i in FOOT_TRACK_STEPS + 1:
+		animation_player.seek(animation.length * i / FOOT_TRACK_STEPS, true)
 		points.append(to_model * skeleton.get_bone_global_pose(bone).origin)
+	return points
+
+
+## The steps of a [method _foot_track] where the foot stays within
+## [param margin] (2 cm) of its lowest point.
+func _planted_steps(points: Array[Vector3], margin := 0.02) -> Array[int]:
 	var lowest := INF
 	for point in points:
 		lowest = minf(lowest, point.y)
-	var speeds: Array[float] = []
-	var step_time := animation.length / steps
-	for i in steps:
+	var steps: Array[int] = []
+	for i in points.size() - 1:
 		if points[i].y < lowest + margin and points[i + 1].y < lowest + margin:
-			speeds.append((points[i].z - points[i + 1].z) / step_time)
+			steps.append(i)
+	return steps
+
+
+## The median forward speed of a foot bone over the [param steps] of its
+## [method _foot_track].
+func _planted_speed(points: Array[Vector3], animation: Animation, steps: Array[int]) -> float:
+	var speeds: Array[float] = []
+	var step_time := animation.length / (points.size() - 1)
+	for i in steps:
+		speeds.append((points[i].z - points[i + 1].z) / step_time)
 	speeds.sort()
 	return speeds[speeds.size() / 2] if not speeds.is_empty() else 0.0

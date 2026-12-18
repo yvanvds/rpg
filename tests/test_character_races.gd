@@ -171,7 +171,12 @@ func test_the_dwarf_is_short_and_the_elf_tall() -> void:
 ## tallest dwarf the ranges allow, so arm length follows height. Measured at
 ## the knuckles (#109): the idle's hands hang open, and the dwarf's bigger
 ## hands carry its fingertips a larger share of its shorter legs further
-## down; the first idle's fists kept the fingertips by the knuckles.
+## down; the first idle's fists kept the fingertips by the knuckles. Within
+## 0.07: since the retarget left the pelvis as modelled (#155), every torso
+## stands about 0.9 cm shorter over the hips in the idle, a larger share of
+## the shortest dwarf's hip height (43 cm) than of the human's, so its
+## knuckles hang at 0.81 of it against the human's 0.87 (0.83 against 0.88
+## before).
 func test_the_dwarfs_arms_reach_as_far_down_its_legs_as_the_humans() -> void:
 	var human := _reach(CharacterAppearance.preset("human"))
 	var dwarves := {"preset": CharacterAppearance.preset("dwarf")}
@@ -185,7 +190,7 @@ func test_the_dwarfs_arms_reach_as_far_down_its_legs_as_the_humans() -> void:
 		assert_between(dwarf.knuckles, dwarf.knee, dwarf.hip,
 				"the %s dwarf's knuckles (%.2f m) hang over the thigh (knee %.2f m, hip %.2f m)"
 				% [name, dwarf.knuckles, dwarf.knee, dwarf.hip])
-		assert_almost_eq(dwarf.knuckles / dwarf.hip, human.knuckles / human.hip, 0.05,
+		assert_almost_eq(dwarf.knuckles / dwarf.hip, human.knuckles / human.hip, 0.07,
 				"the %s dwarf's knuckles hang at %.2f of its hip height, the human's at %.2f"
 				% [name, dwarf.knuckles / dwarf.hip, human.knuckles / human.hip])
 
