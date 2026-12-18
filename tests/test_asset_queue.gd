@@ -263,6 +263,10 @@ func test_tally_reports_a_tag_once_it_reaches_the_threshold() -> void:
 	# The threshold is review_tags.json's, not the code's.
 	var tags: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(TAGS))
 	tags["tally_threshold"] = 1
+	# Not the repo's filed issues: this test files its own. (JSON reads them
+	# back as floats, which the copy would then write as 163.0.)
+	for tag: String in tags["tags"]:
+		tags["tags"][tag].erase("issue")
 	tags["tags"]["cleanup:streaks"]["issue"] = 200
 	_write_json("review_tags.json", tags)
 	var low: Variant = _queue(["tally", "--tags", _path("review_tags.json")])
