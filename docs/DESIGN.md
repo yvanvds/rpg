@@ -2478,6 +2478,16 @@ a fixed number:
   14° to 37°. So the kinds `hair` and `beard` (`bust` in `kinds.json`)
   are never stood on it either: only the framing's pitch (0°) is undone,
   and the bust, which Pixal3D builds upright, stands as made.
+- **Hair and beard busts face the front by the mannequin** (#96). The
+  hair on a bust needn't be symmetric (a braid over one shoulder), so its
+  mirror plane alone can't find its front: of the first queue's 34 busts,
+  9 had none and got the view's turn, 70° off when the image turned the
+  bust the other way, and one's best plane ran across the bust, 90° off.
+  So a bust's front is looked for only near the view's turn and the turn
+  the other way: by the mirror plane there, measured without the points
+  whose mirror image falls in the air, and the side is the one where a
+  mannequin bust (`tools/blender/mannequin_bust.json`, taken from a raw
+  bust with a short, symmetric style) fits it best.
 
 The steps, numbers and the test set's results are in
 [`ASSET_PIPELINE.md`](ASSET_PIPELINE.md#the-cleanup).

@@ -13,8 +13,12 @@ $RPG_ASSET_DATA, else asset_runs/ in the repo), it runs one Blender process
    took the image, at +Y, turned by the framing's view_yaw_deg; when the
    model has clear walls, the wall that faces the camera most squarely
    becomes its front instead (see WALL_CLARITY); when it has none but is
-   mirror-symmetric (a bust, an anvil), its mirror plane is lined up with
-   the front the same way (see MIRROR_CLARITY). A model of a kind that
+   mirror-symmetric (an anvil, a lantern), its mirror plane is lined up
+   with the front the same way (see MIRROR_CLARITY). A mannequin bust
+   ("bust" in kinds.json: hair and beards) is turned by the mannequin
+   instead: near the view's turn or the turn the other way, whichever fits
+   the mannequin bust tools/blender/mannequin_bust.json best, by its mirror
+   plane there when that is clear (see BUST_REFERENCE). A model of a kind that
    stands on its base (origin "base") is first turned upright: onto the
    flat face it rests on, else by the framing's view_pitch_deg; a ghost
    garment ("ghost" in kinds.json: gear, worn by an invisible body that
@@ -181,6 +185,46 @@ MIRROR_STEP_DEG = 2.0
 MIRROR_FINE_DEG = 0.25
 MIRROR_FIT = 0.015
 MIRROR_CLARITY = 0.5
+# A mannequin bust (a kind with "bust": hair, beard) is turned by the
+# mannequin it is made on instead (#96): the bust is much the same in every
+# image of the hair framing, but the hair on it needn't be symmetric. Of
+# queue_01's 34 busts, 9 had no clear mirror plane (a braid over one
+# shoulder: hair_long_braid_1 1.55% off, beard_full_round_2 2.07%), and the
+# view's turn left those whose image turned the bust the other way 70
+# degrees off the front; and the best plane can be the one across the bust,
+# not the one down its middle (hair_low_ponytail_3's, 0.7% off), which
+# turned it 90 degrees off. So the front is looked for near the view's turn
+# and near the turn the other way (the image's three-quarter view to the
+# viewer's right instead of left), within BUST_WINDOW_DEG of each (queue_01's
+# fronts were at most 13 degrees from the nearer). There, the mirror
+# plane is searched for as above (every MIRROR_STEP_DEG, then
+# MIRROR_FINE_DEG), but measured over the BUST_MIRROR_KEEP of the mirrored
+# points nearest the surface (a braid's mirror image falls in the air, and
+# is left out), and lined up with the front when it is clear (at most
+# MIRROR_FIT off, and not at the window's edge); else the turn within the
+# window (every BUST_GRID_DEG) that fits the mannequin best is taken. Of the
+# two, the turn that fits the mannequin best wins. BUST_REFERENCE is the
+# mannequin: points on a raw bust with a short, symmetric style, facing the
+# front and made symmetric, without the bottom of the bust, where images
+# cut it off differently (made by make_mannequin_bust.py). Turned so, it is
+# scaled and moved to fit MIRROR_SAMPLES points on the model's surface (its
+# pitch undone) best, each time matching each of its points to the nearest
+# on the model and fitting the BUST_KEEP of them that are nearest (the rest
+# are a braid's or a beard's), up to BUST_ITERATIONS times, until it moves
+# less than BUST_SETTLE of its size; its fit is how far those are then, on
+# average, as a share of its size. On queue_01 the mirror plane was clear
+# near one of the two turns for all 34 (0.4 to 1.2% off), and that turn fit
+# the mannequin best for all 34 (the other turn's fit was 1.2 to 7.8 times
+# as far off), so each faces the front. Without the mirror planes, the
+# mannequin alone chose the same side for all 34, within 8 degrees of
+# their planes (its shape varies a little from image to image).
+BUST_REFERENCE = os.path.join(HERE, "mannequin_bust.json")
+BUST_WINDOW_DEG = 20.0
+BUST_MIRROR_KEEP = 0.7
+BUST_KEEP = 0.95
+BUST_ITERATIONS = 30
+BUST_SETTLE = 1e-5
+BUST_GRID_DEG = 5.0
 
 # Squaring up (#102). Pixal3D builds a model from one perspective image, and a
 # boxy model can come out with walls that lean a little: on the test set two
@@ -934,30 +978,49 @@ def wall_turn(normals):
     return float(turn), bool(abs(harmonic) >= WALL_CLARITY)
 
 
+def kd_tree(co):
+    """A KD-tree of the points [co]."""
+    from mathutils.kdtree import KDTree
+
+    tree = KDTree(len(co))
+    for i, p in enumerate(co):
+        tree.insert(p, i)
+    tree.balance()
+    return tree
+
+
+def mirror_misfit(co, keep=1.0):
+    """The misfit of the points [co] to their mirror image: a function of
+    an angle (degrees from +X) that says how far MIRROR_QUERIES of them,
+    mirrored in the vertical plane through their centroid whose normal is
+    at that angle, are from the nearest of them, on average over the
+    [keep] of them that are nearest, as a share of their size."""
+    import numpy
+
+    rng = numpy.random.default_rng(0)
+    size = float((co.max(axis=0) - co.min(axis=0)).max()) or 1.0
+    centre = co.mean(axis=0)
+    tree = kd_tree(co)
+    queries = co[rng.choice(len(co), min(MIRROR_QUERIES, len(co)), replace=False)] - centre
+    count = max(1, int(round(keep * len(queries))))
+
+    def misfit(degrees):
+        normal = numpy.array([math.cos(math.radians(degrees)), math.sin(math.radians(degrees)), 0.0])
+        mirrored = queries - 2 * (queries @ normal)[:, None] * normal[None, :] + centre
+        distances = numpy.sort([tree.find(p)[2] for p in mirrored])
+        return float(distances[:count].mean() / size)
+
+    return misfit
+
+
 def mirror_turn(co):
     """The turn about Z, in degrees from -45 to 45, that lines the vertical
     mirror plane that maps the points [co] onto themselves best up with
     the axes; whether that symmetry is clear (see MIRROR_CLARITY); and how
     far the mirrored points are from the rest, as a share of their size."""
     import numpy
-    from mathutils.kdtree import KDTree
 
-    rng = numpy.random.default_rng(0)
-    size = float((co.max(axis=0) - co.min(axis=0)).max()) or 1.0
-    centre = co.mean(axis=0)
-    tree = KDTree(len(co))
-    for i, p in enumerate(co):
-        tree.insert(p, i)
-    tree.balance()
-    queries = co[rng.choice(len(co), min(MIRROR_QUERIES, len(co)), replace=False)] - centre
-
-    def misfit(degrees):
-        """How far [queries] mirrored in the vertical plane whose normal
-        is [degrees] from +X are from the surface, on average."""
-        normal = numpy.array([math.cos(math.radians(degrees)), math.sin(math.radians(degrees)), 0.0])
-        mirrored = queries - 2 * (queries @ normal)[:, None] * normal[None, :] + centre
-        return sum(tree.find(p)[2] for p in mirrored) / len(mirrored) / size
-
+    misfit = mirror_misfit(co)
     coarse = {a: misfit(a) for a in numpy.arange(0.0, 180.0, MIRROR_STEP_DEG)}
     best = min(coarse, key=coarse.get)
     fine = {a: misfit(a) for a in numpy.arange(best - MIRROR_STEP_DEG, best + MIRROR_STEP_DEG + 1e-9,
@@ -966,6 +1029,95 @@ def mirror_turn(co):
     fit, median = fine[best], float(numpy.median(list(coarse.values())))
     turn = -((best + 45.0) % 90.0 - 45.0)
     return float(turn), bool(fit <= MIRROR_FIT and fit <= (1 - MIRROR_CLARITY) * median), fit
+
+
+def turn_matrix(degrees):
+    """The 3 x 3 matrix of a turn of [degrees] about Z."""
+    import numpy
+
+    c, s = math.cos(math.radians(degrees)), math.sin(math.radians(degrees))
+    return numpy.array([[c, -s, 0.0], [s, c, 0.0], [0.0, 0.0, 1.0]])
+
+
+def mannequin_bust():
+    """The mannequin bust (BUST_REFERENCE): its points, facing -Y, as an
+    (n, 3) array."""
+    import numpy
+
+    with open(BUST_REFERENCE) as f:
+        return numpy.array(json.load(f)["points"], dtype=float)
+
+
+def register_bust(tree, co, bust, yaw):
+    """How well the mannequin [bust], turned to face as [co] does when [co]
+    is turned [yaw] degrees about Z, fits the points [co] (in [tree]),
+    scaled and moved to fit best (see BUST_REFERENCE): how far its kept
+    points are from them, on average, as a share of its size."""
+    import numpy
+
+    placed = bust @ turn_matrix(-yaw).T
+    scale, centre = float((co.max(axis=0) - co.min(axis=0)).max()) or 1.0, co.mean(axis=0)
+    keep = max(3, int(round(BUST_KEEP * len(bust))))
+
+    def kept():
+        """The kept points of the bust, the nearest points of [co] to them
+        and how far those are."""
+        found = [tree.find(p) for p in centre + scale * placed]
+        distance = numpy.array([item[2] for item in found])
+        nearest = numpy.argsort(distance)[:keep]
+        return placed[nearest], numpy.array([found[i][0] for i in nearest]), distance[nearest]
+
+    for _ in range(BUST_ITERATIONS):
+        points, near, _ = kept()
+        p0, q0 = points - points.mean(axis=0), near - near.mean(axis=0)
+        new_scale = max(float((p0 * q0).sum() / (p0 * p0).sum()), 1e-9)
+        new_centre = near.mean(axis=0) - new_scale * points.mean(axis=0)
+        settled = (abs(new_scale - scale) <= BUST_SETTLE * scale
+                   and float(numpy.abs(new_centre - centre).max()) <= BUST_SETTLE * scale)
+        scale, centre = new_scale, new_centre
+        if settled:
+            break
+    return float(kept()[2].mean() / scale)
+
+
+def bust_turn(co, s):
+    """The turn about Z, in degrees, that makes the mannequin bust whose
+    surface the points [co] are on (its pitch undone) face the front (see
+    BUST_REFERENCE), and a line saying how it was found."""
+    import numpy
+
+    offset = s["facing_deg"] - FACING_DEG
+    view = s["yaw_deg"] - offset
+    tree = kd_tree(co)
+    bust = mannequin_bust()
+    misfit = mirror_misfit(co, BUST_MIRROR_KEEP)
+    sides = []
+    for start in (view, 2 * FACING_DEG - view):
+        # The front of a bust turned by [a] is its mirror plane whose
+        # normal is at -[a] from +X.
+        coarse = {a: misfit(-a) for a in numpy.arange(start - BUST_WINDOW_DEG, start + BUST_WINDOW_DEG + 1e-9,
+                                                      MIRROR_STEP_DEG)}
+        best = min(coarse, key=coarse.get)
+        fine = {a: misfit(-a) for a in numpy.arange(best - MIRROR_STEP_DEG, best + MIRROR_STEP_DEG + 1e-9,
+                                                    MIRROR_FINE_DEG)}
+        best = min(fine, key=fine.get)
+        clear = abs(best - start) < BUST_WINDOW_DEG - MIRROR_STEP_DEG and fine[best] <= MIRROR_FIT
+        yaw = float(best) if clear else start
+        sides.append((register_bust(tree, co, bust, yaw), yaw, start, clear, fine[best]))
+    (fit, yaw, start, clear, mirror), (other_fit, other, *_) = sorted(sides)
+    found = (f"the mannequin bust fits it {fit * 100:.2f}% of its size off, turned {yaw:.1f} deg, and "
+             f"{other_fit * 100:.2f}% turned {other:.1f} deg, the other way")
+    if clear:
+        how = f"its mirror plane nearest {start:g} deg, {mirror * 100:.1f}% of its size off; {found}"
+    else:
+        grid = {a: register_bust(tree, co, bust, a)
+                for a in numpy.arange(start - BUST_WINDOW_DEG, start + BUST_WINDOW_DEG + 1e-9, BUST_GRID_DEG)}
+        yaw = float(min(grid, key=grid.get))
+        how = (f"no clear mirror plane within {BUST_WINDOW_DEG:g} deg of {start:g} ({mirror * 100:.1f}% of its size "
+               f"off at best), so the turn there that fits the mannequin bust best, {grid[yaw] * 100:.2f}% of its "
+               f"size off; {found}")
+    turn = yaw % 360.0 + offset
+    return turn, f"turned {turn:.1f} deg (a mannequin bust: {how}; the view's would be {s['yaw_deg']:g})"
 
 
 def orient(bpy, obj, s):
@@ -995,6 +1147,10 @@ def orient(bpy, obj, s):
             rotation = Matrix.Rotation(math.radians(s["pitch_deg"]), 3, "X")
             how.append(f"no flat base ({share * 100:.1f}% of its hull), so the view's pitch "
                        f"({s['pitch_deg']:g} deg) is undone")
+    if s["bust"]:
+        yaw, line = bust_turn(numpy.array(surface_points(obj, MIRROR_SAMPLES, rng)) @ numpy.array(rotation).T, s)
+        how.append(line)
+        return Matrix.Rotation(math.radians(yaw), 3, "Z") @ rotation, "; ".join(how), False
     normals = face_sample(obj, ORIENT_SAMPLES, rng) @ numpy.array(rotation).T
     facing = s["facing_deg"]
     t = math.radians(facing)

@@ -8,15 +8,17 @@ extends GutTest
 ##   entries (its .glb and its three PNG textures beside it, #147) carry its
 ##   provenance, a worker that crashes or uses too much
 ##   memory is stopped and reported while the run goes on, and a model that
-##   needs a foliage approach is reported and skipped.
+##   needs a foliage approach is reported and skipped. And the committed
+##   mannequin bust that busts are turned by (#96) is symmetric, faces the
+##   front and says where it came from.
 ## - With Blender (locally; skipped when there is none): the real cleanup of
 ##   tools/blender/sample_dense_glb.py's messy, non-manifold, many-piece
 ##   chest, and of its shrub, which needs a foliage approach; and of its
 ##   slatted crate, whose tiny tunnels stop the collapse of LOD0 short of
 ##   its LODs' ratios, so they come from a coarser shell, on LOD0's
 ##   texture (#93); and of its bust, turned the other way than its framing
-##   asks, which has no clear walls, so its mirror plane finds its front
-##   (#94); and of its leaning box, squared up as a container but left
+##   asks, whose front the mannequin bust it is registered to finds (#94,
+##   #96); and of its leaning box, squared up as a container but left
 ##   leaning as a prop (#102), and never left further off than it was
 ##   (#129); and of its bin, whose floor, thinner than a
 ##   voxel, its shell keeps whole (#111); and of its oval barrel, rounded up
@@ -33,7 +35,12 @@ extends GutTest
 ##   and the plinth stays (#144); and of its waistcoat, a ghost garment
 ##   whose hem hangs to two points in front, which stands upright, not on
 ##   its hem, and faces the front (#145); and of its hair bust, cut off on a
-##   slant across its chest, which stands upright, not on that cut (#163).
+##   slant across its chest, which stands upright, not on that cut (#163);
+##   and of its bust with a braid over one shoulder, turned the other way,
+##   which has no clear mirror plane, so the view's turn left it 70 degrees
+##   off the front, but the mannequin bust finds its front (#96); and
+##   make_mannequin_bust.py makes a mannequin bust from the sample bust, and
+##   none from a model without a clear mirror plane (#96).
 ##   And Godot imports a cleaned model,
 ##   in a project of its own, with its textures as they are: it extracts
 ##   nothing, so the cleanup's manifest entries are all its files (#147).
@@ -41,6 +48,9 @@ extends GutTest
 const CLEANUP := "res://tools/blender/cleanup_generated.py"
 const SAMPLE := "res://tools/blender/sample_dense_glb.py"
 const RUN_SH := "res://tools/blender/run.sh"
+## The mannequin bust the cleanup turns hair and beards by (#96), and the tool that makes it.
+const MANNEQUIN := "res://tools/blender/mannequin_bust.json"
+const MAKE_MANNEQUIN := "res://tools/blender/make_mannequin_bust.py"
 const BATCH := "res://tests/fixtures/asset_batches/cleanup_sample.json"
 const SCRATCH := "user://test_cleanup_generated/"
 const STEMS: Array[String] = ["sample_chest_1", "sample_shrub_1"]
@@ -265,6 +275,33 @@ func test_the_report_is_kept_beside_the_assets_and_an_only_run_updates_its_model
 	kept = JSON.parse_string(FileAccess.get_file_as_string(path))
 	assert_eq(kept["sample_chest_1"]["status"], "error", "the model the run cleaned up gets its new result")
 	assert_eq(kept["sample_shrub_1"]["status"], "foliage", "the others keep theirs")
+
+
+func test_the_mannequin_bust_is_symmetric_faces_the_front_and_says_where_it_came_from() -> void:
+	var bust: Variant = JSON.parse_string(FileAccess.get_file_as_string(MANNEQUIN))
+	assert_true(bust is Dictionary, "it is a JSON object")
+	if not bust is Dictionary:
+		return
+	assert_string_ends_with(bust.get("source", ""), ".glb", "it names the raw model it was taken from")
+	assert_eq(str(bust.get("source_sha256", "")).length(), 64, "and that model's sha256")
+	var points: Array = bust.get("points", [])
+	assert_eq(points.size(), 2000)
+	# Each point's mirror image in x = 0 is a point too.
+	var keys := {}
+	for p: Array in points:
+		keys["%d,%d,%d" % [roundi(p[0] * 1e5), roundi(p[1] * 1e5), roundi(p[2] * 1e5)]] = true
+	var unmatched := 0
+	for p: Array in points:
+		if not keys.has("%d,%d,%d" % [-roundi(p[0] * 1e5), roundi(p[1] * 1e5), roundi(p[2] * 1e5)]):
+			unmatched += 1
+	assert_eq(unmatched, 0, "it is symmetric about x = 0")
+	# It faces -Y: its foremost point is its nose, in the middle of its face.
+	var foremost: Array = points[0]
+	for p: Array in points:
+		if p[1] < foremost[1]:
+			foremost = p
+	assert_lt(absf(foremost[0]), 0.03, "its foremost point is in the middle: %s" % [foremost])
+	assert_gt(foremost[2], 0.0, "above the centroid, on its face: %s" % [foremost])
 
 
 # --- The real cleanup (Blender) -----------------------------------------------------
@@ -542,7 +579,7 @@ func _metal_on_parts(arrays: Dictionary, mask: Image) -> Vector2:
 	return Vector2(float(counts[0].x) / maxi(counts[0].y, 1), float(counts[1].x) / maxi(counts[1].y, 1))
 
 
-func test_a_bust_turned_the_other_way_than_its_framing_asks_faces_the_front_by_its_symmetry() -> void:
+func test_a_bust_turned_the_other_way_than_its_framing_asks_faces_the_front_by_the_mannequin() -> void:
 	if not _has_blender():
 		pending("Blender is not installed (it is a build-time tool, not a gate)")
 		return
@@ -559,22 +596,95 @@ func test_a_bust_turned_the_other_way_than_its_framing_asks_faces_the_front_by_i
 		"--out", out, "--report", _scratch("report.json")])
 	assert_eq(result[0], 0, result[1])
 	assert_eq(_report().get("sample_bust_1", {}).get("status"), "ok", result[1])
-	assert_string_contains(result[1], "its mirror plane lined up with the front",
-		"it has no clear walls, so its symmetry turns it")
+	assert_string_contains(result[1], "a mannequin bust: its mirror plane nearest 145 deg",
+		"the turn the other way fits the mannequin bust best, and its mirror plane there turns it")
+	_assert_faces_the_front(out, "sample_bust_1")
 
-	# Its nose, in the middle of its face, is its foremost point (+Z in
-	# Godot): turned 70 degrees off, a shoulder would be.
-	var vertices := _glb_vertices(out.path_join("sample_bust_1.glb"), "sample_bust_1_LOD0")
+
+## Asserts that LOD0 of [param stem], in [param out], faces the front (+Z
+## in Godot): its shoulders span x, and its nose, in the middle of its face,
+## is its foremost point (turned 70 degrees off, a shoulder would be).
+func _assert_faces_the_front(out: String, stem: String) -> void:
+	var vertices := _glb_vertices(out.path_join(stem + ".glb"), stem + "_LOD0")
 	assert_gt(vertices.size(), 0, "LOD0 loads")
 	if vertices.is_empty():
 		return
 	var box := AABB(vertices[0], Vector3.ZERO)
 	for v in vertices:
 		box = box.expand(v)
-	assert_gt(box.size.x, box.size.z * 1.5, "its shoulders span x, across the front")
+	assert_gt(box.size.x, box.size.z * 1.5, "its shoulders span x, across the front: %s" % box)
 	for v in vertices:
 		if v.z > box.end.z - 0.005:
 			assert_lt(absf(v.x - box.get_center().x), 0.02, "only the nose is foremost: %s" % v)
+
+
+func test_a_bust_with_a_braid_over_one_shoulder_turned_the_other_way_faces_the_front() -> void:
+	if not _has_blender():
+		pending("Blender is not installed (it is a build-time tool, not a gate)")
+		return
+	# sample_dense_glb.py --shape braid_bust: the bust with a thick braid
+	# over the front of its left shoulder, as queue_01's hair_long_braid_1,
+	# turned 35 degrees to the viewer's right where the framing asks for the
+	# left. The braid spoils its symmetry: its best mirror plane is 1.7% of
+	# its size off, over MIRROR_FIT, so before #96 it got the view's turn,
+	# 70 degrees off the front. The braid's mirror image, which falls in the
+	# air, is left out of the mirror plane near the turn the other way, and
+	# the mannequin bust fits it best there.
+	var raw := _scratch("raw")
+	var made := _blender(SAMPLE, ["--out", raw.path_join("sample_braid_bust_1.glb"), "--shape", "braid_bust",
+		"--yaw", "-145", "--levels", "4"])
+	assert_eq(made[0], 0, made[1])
+	var out := _scratch("out")
+	var result := _blender(CLEANUP, ["--batch", ProjectSettings.globalize_path(BATCH), "--in", raw,
+		"--out", out, "--report", _scratch("report.json")])
+	assert_eq(result[0], 0, result[1])
+	assert_eq(_report().get("sample_braid_bust_1", {}).get("status"), "ok", result[1])
+	assert_string_contains(result[1].get_slice("sample_braid_bust_1: raw", 1),
+		"a mannequin bust: its mirror plane nearest 145 deg", "the mannequin bust finds the side it faces")
+	_assert_faces_the_front(out, "sample_braid_bust_1")
+
+
+func test_the_mannequin_bust_is_made_from_a_symmetric_bust_and_never_from_an_asymmetric_model() -> void:
+	if not _has_blender():
+		pending("Blender is not installed (it is a build-time tool, not a gate)")
+		return
+	var raw := _scratch("raw")
+	for shape in ["bust", "shrub"]:
+		var made := _blender(SAMPLE, ["--out", raw.path_join(shape + ".glb"), "--shape", shape, "--yaw", "-145",
+			"--levels", "4"])
+		assert_eq(made[0], 0, made[1])
+	var out := _scratch("mannequin.json")
+	var result := _blender(MAKE_MANNEQUIN, ["--raw", raw.path_join("bust.glb"), "--out", out])
+	assert_eq(result[0], 0, result[1])
+	var bust: Variant = JSON.parse_string(FileAccess.get_file_as_string(out))
+	assert_true(bust is Dictionary, result[1])
+	if not bust is Dictionary:
+		return
+	assert_eq(bust.get("source"), "bust.glb")
+	assert_almost_eq(float(bust.get("turned_deg", 0.0)), 145.0, 1.0, "turned to the front by its mirror plane")
+	var points: Array = bust.get("points", [])
+	assert_eq(points.size(), 2000)
+	var low := Vector3.INF
+	var high := -Vector3.INF
+	var x_sum := 0.0
+	for p: Array in points:
+		var v := Vector3(p[0], p[1], p[2])
+		low = low.min(v)
+		high = high.max(v)
+		x_sum += v.x
+	assert_almost_eq(x_sum / points.size(), 0.0, 1e-6, "symmetric about x = 0")
+	assert_almost_eq(low.x, -high.x, 1e-5, "symmetric about x = 0")
+	# At the scale where the whole bust (0.9 wide, its shoulders) is 1
+	# across: without the bottom 30% of its height, which is its shoulders,
+	# it is as wide as its hair cap (0.36, so 0.4).
+	assert_almost_eq(high.x - low.x, 0.4, 0.02, "its shoulders dropped, at the bust's scale: %s %s" % [low, high])
+
+	# A model with no clear mirror plane (the shrub's leaves are anywhere)
+	# can't be turned to the front by it: no bust is made from it.
+	var refused := _blender(MAKE_MANNEQUIN, ["--raw", raw.path_join("shrub.glb"), "--out", _scratch("shrub.json")])
+	assert_ne(refused[0], 0, refused[1])
+	assert_string_contains(refused[1], "has no clear mirror plane")
+	assert_false(FileAccess.file_exists(_scratch("shrub.json")))
 
 
 func test_a_leaning_box_is_squared_up_as_a_container_and_left_as_it_is_as_a_prop() -> void:
@@ -1108,7 +1218,8 @@ func test_a_hair_bust_cut_off_on_a_slant_stands_upright_and_not_on_its_cut() -> 
 	assert_eq(_report().get("sample_cut_bust_1", {}).get("status"), "ok", result[1])
 	var lines: String = result[1].get_slice("sample_cut_bust_1: raw", 1)
 	assert_string_contains(lines, "a mannequin bust, so not stood on the cut across its chest")
-	assert_string_contains(lines, "its mirror plane lined up with the front", "its symmetry turns it to the front")
+	assert_string_contains(lines, "a mannequin bust: its mirror plane nearest 215 deg",
+		"the view's turn fits the mannequin bust best, and its mirror plane there turns it to the front")
 
 	# LOD0 stands upright: as deep as the bust (0.23 m), and its cut
 	# slanting down to its back, so only its back is lowest (stood on its

@@ -1,7 +1,7 @@
 """Writes a dense, textured stand-in for a raw image-to-3D model, to try
 tools/blender/cleanup_generated.py without a GPU run (docs/ASSET_PIPELINE.md).
 
-    tools/blender/run.sh tools/blender/sample_dense_glb.py --out FILE.glb [--shape bust|cut_bust|chest|crate|box|bin|barrel|vase|boots|skirt|vest|waistcoat|shrub] [--yaw DEG] [--pitch DEG] [--levels N]
+    tools/blender/run.sh tools/blender/sample_dense_glb.py --out FILE.glb [--shape bust|cut_bust|braid_bust|chest|crate|box|bin|barrel|vase|boots|skirt|vest|waistcoat|shrub] [--yaw DEG] [--pitch DEG] [--levels N]
 
 Its shapes, each about 1 unit across and centred in the unit cube, as
 Pixal3D writes them:
@@ -13,6 +13,10 @@ Pixal3D writes them:
   slants CUT_BUST_DEG down towards its back, closed flat there, as the
   images cut queue_01's busts off (#163): that cut is the largest flat
   face of its hull, which the cleanup must not stand it on.
+- braid_bust (hair): the bust with one thick braid that falls from behind
+  its left ear over the front of its left shoulder, as queue_01's
+  hair_long_braid_1 (#96): the braid spoils its symmetry, so it has no clear
+  mirror plane (1.7% of its size off, over the cleanup's MIRROR_FIT).
 - chest (a prop): a wooden chest with a domed lid, two brass bands and a
   brass lock on its front, as messy as a real raw model: its parts are
   separate, overlapping pieces; a fin stands out of its back on a
@@ -145,6 +149,9 @@ VEST_CLOTH = 0.0022
 # the bust's axis (m).
 CUT_BUST_DEG = 25.0
 CUT_BUST_AT = -0.2
+# The braid bust's braid: how many locks it has, and how thick each is (m).
+BRAID_LOCKS = 9
+BRAID_LOCK = 0.055
 # The waistcoat's hem: how much lower its front points hang than its back
 # (m), and the notch between them: how high it rises, and how far out to
 # either side the points are (m).
@@ -157,8 +164,8 @@ def parse_args():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     parser = argparse.ArgumentParser(prog="sample_dense_glb.py")
     parser.add_argument("--out", required=True)
-    parser.add_argument("--shape", choices=["bust", "cut_bust", "chest", "crate", "box", "bin", "barrel", "vase",
-                                            "boots", "skirt", "vest", "waistcoat", "shrub"], default="bust")
+    parser.add_argument("--shape", choices=["bust", "cut_bust", "braid_bust", "chest", "crate", "box", "bin", "barrel",
+                                            "vase", "boots", "skirt", "vest", "waistcoat", "shrub"], default="bust")
     parser.add_argument("--yaw", type=float, default=-215.0)
     parser.add_argument("--pitch", type=float,
                         help="default 15 for the chest, the box, the barrel, the vase, the boots and the skirt, 0 "
@@ -281,6 +288,22 @@ def cut_bust(levels):
     mesh.to_mesh(obj.data)
     mesh.free()
     return obj
+
+
+def braid_bust(levels):
+    """The bust with a braid of BRAID_LOCKS locks falling from behind its
+    left ear (+x) over the front of its left shoulder."""
+    obj = bust(levels)
+    locks = []
+    for i in range(BRAID_LOCKS):
+        t = i / (BRAID_LOCKS - 1)
+        locks.append(ellipsoid(f"lock_{i}", (0.16 + 0.06 * t, 0.06 - 0.22 * t, 0.12 - 0.36 * t),
+                               (BRAID_LOCK, BRAID_LOCK, 0.8 * BRAID_LOCK), 16))
+    braid = join(locks)
+    bpy.ops.object.shade_smooth()
+    subdivide(braid, max(levels - 4, 0))
+    braid.data.materials.append(obj.data.materials[0])
+    return join([obj, braid])
 
 
 def chest(levels):
@@ -594,6 +617,8 @@ def main():
         obj = bust(6 if args.levels is None else args.levels)
     elif args.shape == "cut_bust":
         obj = cut_bust(6 if args.levels is None else args.levels)
+    elif args.shape == "braid_bust":
+        obj = braid_bust(6 if args.levels is None else args.levels)
     elif args.shape == "chest":
         obj = chest(4 if args.levels is None else args.levels)
     elif args.shape == "crate":
