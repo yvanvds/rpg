@@ -91,9 +91,11 @@ func test_it_stands_upright_over_feet_a_hip_apart_on_soft_knees() -> void:
 			assert_lt(stance.width, 1.4, "%s: the feet about hip-width apart" % label)
 			assert_lt(stance.stagger, 0.1, "%s: the feet side by side" % label)
 			assert_between(stance.knee, 145.0, 175.0, "%s: soft knees (%.0f°)" % [label, stance.knee])
-	# The library's idle, which this replaces, is the braced one.
+	# The library's idle, which this replaces, is the braced one. Its head
+	# stands 0.06 hip heights ahead of the hips (over 0.1 before the
+	# retarget stopped bending the base body forwards, #155).
 	var old := _stance(_model("human"), LIBRARY_IDLE, 0.0)
-	assert_gt(old.head, 0.1, "the library's idle pushes the head forwards")
+	assert_gt(old.head, 0.05, "the library's idle pushes the head forwards")
 	assert_gt(old.width, 1.4, "and stands wide")
 	assert_gt(old.stagger, 0.1, "with one foot ahead")
 
@@ -108,10 +110,10 @@ func test_the_feet_stay_planted_through_the_cycle() -> void:
 			assert_lt(now[foot].distance_to(start[foot]), 0.01, "%s at %d%%" % [foot, 100 * i / SHARES])
 
 
-## The base body's rest holds the ball of the foot (the toes' joint) level
-## with the ankle, 8 cm off the ground; a foot left at its rest angle points
-## its toes up. The library's clips pitch it down about 30°, and put the
-## ball on the ground: this idle puts it where the library's idle does, on
+## The base body's rest pitches the foot about 25° down from the ankle to
+## the ball of the foot (the toes' joint), as it was modelled (#155). The
+## library's clips pitch it down about 30°, and put the ball on the
+## ground: this idle puts it where the library's idle does, on
 ## the ground on every body (the dwarf's too, #156). Both feet point
 ## straight ahead, neither turned in nor out.
 func test_the_feet_point_straight_ahead_ball_on_the_ground_ankles_level() -> void:

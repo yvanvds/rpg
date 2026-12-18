@@ -1209,8 +1209,9 @@ an NPC of another race (Fizzwick, a gnome) is still a KayKit character (see
     legs shorter than the base body's the trailing ankle is lower at the
     walk's toe-off, and the clip's downward-pointing toes went into the
     ground (2.5 cm on the dwarf). A `ToeGround` modifier on the skeleton
-    (`scripts/characters/toe_ground.gd`, #159), active only on such
-    bodies, turns each foot's toes up at the ball, every frame, just
+    (`scripts/characters/toe_ground.gd`, #159; on every body since #155,
+    as bigger feet's toes go in too) turns each foot's toes up at the
+    ball, every frame, just
     enough to keep them out of the ground. It touches no other bone, so
     the stride, the ground speed and the planted feet stay the clip's.
     Neither a build-time edit of the shared clip nor a scale could do it:
@@ -1298,7 +1299,9 @@ an NPC of another race (Fizzwick, a gnome) is still a KayKit character (see
     - **Arms as long for its legs as a human's** (#49): in the idle pose a
       dwarf's hand hangs over the upper thigh, its knuckles at the same
       share of its hip height as a human's (about 0.85 to 0.88 against
-      0.88), for the shortest and the tallest dwarf the ranges allow as
+      0.88; since #155 left the pelvis as modelled, which stands every
+      torso about 0.9 cm shorter over the hips, 0.81 to 0.86 against
+      0.87), for the shortest and the tallest dwarf the ranges allow as
       well as the preset. (Measured at the fingertips until #109: the first
       idle's fists held them by the knuckles. The relaxed idle's hands hang
       open, and the dwarf's bigger hands carry its fingertips further down
@@ -1413,8 +1416,9 @@ an NPC of another race (Fizzwick, a gnome) is still a KayKit character (see
   (`CharacterAppearance.leg_scales`), weighted per clip
   (`STRIDE_THIGH_SHARES`). The clips keep their joint rotations on any body,
   so a planted foot's speed is the sum of what the thigh's and the shin's
-  swing give it; the weights are fitted to the planted-foot speeds of 15
-  bodies, each within 9%. The hips' height alone does not do: it predicts
+  swing give it; the weights are fitted to the planted-foot speeds of 17
+  bodies, the walk's within 10% and the jog's within 13% (refitted for the
+  retarget of #155). The hips' height alone does not do: it predicts
   the walk but misses the jog by over 40%, where the thigh's swing works
   against the shin's while the foot is down.
 - **Movement speed per body** (#51, decided): shorter legs walk and sprint
@@ -1945,30 +1949,71 @@ cartoonish.
   idle and `use_item` the interact reach; the second Universal Animation
   Library has closer ones (a nod, eating and drinking) if they are wanted.
   The KayKit clips are not used on the base body.
+  - **The clips keep their posture on the base body** (#155). The retarget
+    carries each bone's turn from its rest over to the other rig, so a
+    bone points the same way on both only if their rests do: the
+    silhouette fix is what lines the rests up. Both imports set it the
+    same way: **threshold 0°** (it lines up every bone of the profile, not
+    only those more than 15° off) and a **filter** of `Hips`, `Chest`,
+    `UpperChest`, `LeftShoulder`, `RightShoulder`, `LeftFoot` and
+    `RightFoot`, which it leaves as modelled.
+    With the default 15° it straightened different bones on the two rigs
+    (the body's pelvis and lower back, the mannequin's upper chest), and on
+    the base body the head stood 0.13 hip heights further ahead of the
+    ankles than on the mannequin in every clip, the upper back and neck
+    bent 9-13° further forwards. The filtered bones are not the same part
+    on the two rigs, so lining them up turns the wrong thing: the pelvis
+    bone's origin sits at the hip joints on the body and 5 cm behind them
+    on the mannequin, so straightening it swings the spine about different
+    points; the body's ribcage is one long bone from mid-back to the neck
+    (`UpperChest`, 0.36 hip heights) where the mannequin's is two (0.19),
+    and the profile aims `UpperChest` between the neck and the shoulders,
+    which sit differently; the mannequin's clavicles run 38° back from a
+    sternum 8 cm in front of its neck, the body's straight out from beside
+    its neck, so lined up, the clips swung the body's shoulder blades 38°
+    back against its ribcage in every clip; and the foot bone runs from
+    the ankle to the ball, which sits lower over the sole on the body (a
+    flat foot points it 27° down, the mannequin's 31°), so lined up, the
+    body's foot tipped onto its toes. The choice was measured, not
+    derived: with it, the head stands over the feet as on the mannequin
+    (Idle, Walk and Jog within 0.03 hip heights), the limbs and neck point
+    within 3°, the upper back (Chest joint to neck) within 5°, and the
+    clavicles turn against the ribcage within 5° of the mannequin's
+    (`tests/test_retarget_posture.gd` checks all four). The body's
+    import also lifts it 1.2 cm (`base_height_adjustment`): with its legs
+    lined up, the idle's soles sank 1.7 cm into the ground, and 0.6 cm
+    with the lift, about as before. That lift raises the
+    body, not its legs, so the ground speeds leave it out. At the walk's
+    toe-off the clip points the trailing toes down as on the mannequin,
+    whose own toes go 2.6 cm into the ground there; the base body's stay
+    out, but bigger feet (the foot size slider) went 3 cm in, so the
+    skeleton's `ToeGround` (#159) now runs on every body.
   - **The idle is the base body's own** (#109),
     `assets/characters/animations/base_body_idle.res`, built by
     `tools/build_base_body_idle.gd` from the library's idle and loaded as
     the `base_body` library (`CharacterAnimations` plays it as
     `base_body/Idle`). The library's idle is a fighter's stance: feet wide
     and one ahead of the other, knees bent, fists clenched, the right arm
-    swung back. On the base body the retarget made it worse: its limbs come
-    through within a few degrees of the library's mannequin, but its upper
-    back and neck bend further forwards (the head stood about a quarter of
-    the hip height ahead of the hips, against a tenth on the mannequin) and
-    the hips stand ahead of the feet. So the braced look was both the clip
-    and the retarget. The rebuilt idle keeps only the clip's motion (its
+    swung back. Before #155 the retarget made it worse: the base body's
+    upper back and neck bent further forwards than the mannequin's (the
+    head stood about a quarter of the hip height ahead of the hips, against
+    a tenth on the mannequin). Since #155 the body plays it as the
+    mannequin does. The rebuilt idle keeps only the clip's motion (its
     breathing, sway and the hips' bob, as each bone's turn from its mean),
     slowed 3.6 times (the clip breathes every 1.25 s, out of breath; the
     idle every 4.5 s, a 9 s loop of two breaths), over a relaxed pose of
-    its own: the spine upright, the pelvis tucked
-    under, the weight on the left leg (that hip up, the shoulders tilted
+    its own: the spine upright over the pelvis as it was modelled, the
+    weight on the left leg (that hip up, the shoulders tilted
     back the other way), the shoulders at rest, the arms hanging loosely
     with relaxed hands (each finger curls gently, a little more towards the
     little finger, the thumb a quarter of the fist's way: a hand at rest,
     not a grip), the feet about hip-width apart, side by side and pointing
-    straight ahead, planted by two-bone IK, and soft knees. The feet take the clip's pitch: the base
-    body's rest holds the ball of the foot level with the ankle, so a foot
-    at its rest angle points its toes up. The forearms and hands keep the clip's
+    straight ahead, planted by two-bone IK, and soft knees. The feet take the clip's pitch,
+    counted from the rest's own (the rest points the foot 25° down, as it
+    was modelled). Its pitches are measured from the retargeted rest, which
+    stands the lower back and the neck straight up (13° and 19° back from
+    the model), so they bring those forwards again; #155 re-tuned them to
+    keep the stance the idle had. The forearms and hands keep the clip's
     turn in the body's space, so the weapon hold works over it as before.
     The creator, the player and the base-body NPCs all play it. Options for later: video-guided animation with
   Puppeteer (parts of which are non-commercial; see

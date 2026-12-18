@@ -1,7 +1,8 @@
 extends GutTest
-## ToeGround (#159): on a body with legs shorter than the base body's, the
-## clips' toe-off puts the toes into the ground; the skeleton's ToeGround
-## turns them up at the ball, and touches nothing else.
+## ToeGround (#159): on a body with legs shorter than the base body's, or
+## bigger feet (#155), the clips' toe-off puts the toes into the ground;
+## the skeleton's ToeGround turns them up at the ball, and touches nothing
+## else.
 ## (test_base_body.gd checks the soles over whole cycles, on every body.)
 
 
@@ -55,32 +56,48 @@ func _appearance(values: Dictionary) -> CharacterAppearance:
 	return looks
 
 
-## It runs on bodies whose legs are shorter than the base body's, and only
-## there: the others' toes keep within a millimetre of the floor.
-func test_apply_puts_one_on_the_skeleton_active_on_short_legs() -> void:
+## It runs on every body (#155): short legs and big feet put their toes
+## in the ground, and on the others it turns nothing.
+func test_apply_puts_one_on_the_skeleton_active_on_every_body() -> void:
 	var bodies := {
-		"human": [CharacterAppearance.preset("human"), false],
-		"elf": [CharacterAppearance.preset("elf"), false],
-		"long legs": [_appearance({"leg_length": 1.0}), false],
-		"dwarf": [CharacterAppearance.preset("dwarf"), true],
-		"short legs": [_appearance({"leg_length": -1.0}), true],
+		"human": CharacterAppearance.preset("human"),
+		"elf": CharacterAppearance.preset("elf"),
+		"long legs": _appearance({"leg_length": 1.0}),
+		"big feet": _appearance({"foot_size": 1.0}),
+		"dwarf": CharacterAppearance.preset("dwarf"),
+		"short legs": _appearance({"leg_length": -1.0}),
 	}
 	for body: String in bodies:
 		var model := _model()
-		var looks: CharacterAppearance = bodies[body][0]
+		var looks: CharacterAppearance = bodies[body]
 		assert_true(looks.apply(model), body)
 		assert_true(looks.apply(model), "%s, again" % body)
 		var toes := _toe_ground(model)
 		if toes == null:
 			continue
-		assert_eq(toes.active, bodies[body][1], "%s: active" % body)
+		assert_true(toes.active, "%s: active" % body)
 		for side in ToeGround.TOES.size():
 			assert_gt(toes.points[side].size(), 3, "%s: the %s' underside" % [body, ToeGround.TOES[side]])
-	# Shaped again, to the base body's legs, it stops.
+
+
+## On the base body's own walk and jog the toes stay out of the ground: its
+## ToeGround turns nothing.
+func test_the_base_body_needs_no_turn() -> void:
 	var model := _model()
-	assert_true(CharacterAppearance.preset("dwarf").apply(model))
+	var skeleton: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
 	assert_true(CharacterAppearance.preset("human").apply(model))
-	assert_false(_toe_ground(model).active, "a dwarf reshaped to a human")
+	var toes := _toe_ground(model)
+	var player := CharacterAnimations.find_player(model)
+	for clip: StringName in [&"Walk", &"Jog_Fwd"]:
+		var length := player.get_animation(clip).length
+		player.play(clip)
+		player.pause()
+		for i in 24:
+			player.seek(length * i / 24.0, true)
+			for side in ToeGround.TOES.size():
+				var pose := skeleton.get_bone_global_pose(skeleton.find_bone(ToeGround.TOES[side]))
+				assert_eq(ToeGround.lift(pose, toes.points[side]), 0.0,
+						"%s at %d/24: the %s stay out of the ground" % [clip, i, ToeGround.TOES[side]])
 
 
 ## At the dwarf's toe-off (the walk at 2/24), as the skeleton is drawn:

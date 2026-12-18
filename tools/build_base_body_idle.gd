@@ -6,18 +6,18 @@ extends SceneTree
 ## (CharacterAnimations.BASE_BODY_CLIPS plays it as "base_body/Idle").
 ##
 ## It is made from the Quaternius Universal Animation Library's idle (CC0),
-## as the base body plays it after the retarget. That clip's stance is a
-## fighter's: feet wide and staggered, knees bent, fists clenched, one arm
-## swung back. On the base body the retarget adds to it: it bends the upper
-## back and the neck further forwards and puts the hips ahead of the feet.
-## So this keeps only the clip's motion (its breathing, sway and the hips'
-## bob: each bone's turn away from its mean over the cycle, and the hips'
-## move away from theirs, damped by HIPS_MOTION), SLOW times slower, and
-## plays it over a pose of its own:
+## as the base body plays it after the retarget (which, since #155, keeps
+## the clip's posture as on the library's mannequin). That clip's stance is
+## a fighter's: feet wide and staggered, knees bent, fists clenched, one arm
+## swung back, the head pushed forwards. So this keeps only the clip's
+## motion (its breathing, sway and the hips' bob: each bone's turn away
+## from its mean over the cycle, and the hips' move away from theirs,
+## damped by HIPS_MOTION), SLOW times slower, and plays it over a pose of
+## its own:
 ##
 ## - The spine, neck and head stand upright: the base body's rest, each bone
-##   pitched (PITCH) and rolled (ROLL) from it. The pelvis tucks under a
-##   little, and the weight rests on the left leg: that hip rises and the
+##   pitched (PITCH) and rolled (ROLL) from it, over the pelvis as it was
+##   modelled. The weight rests on the left leg: that hip rises and the
 ##   shoulders tilt back the other way.
 ## - The shoulders sit at rest.
 ## - The upper arms hang ARM_OUT from straight down, out to the side, and
@@ -30,8 +30,8 @@ extends SceneTree
 ## - The feet stand where the rest puts them, FOOT_SPREAD further apart,
 ##   the free (right) one STAGGER ahead, both pointing straight ahead,
 ##   at the clip's ankle height and pitched down as the
-##   clip's are (the rest holds the ball of the foot level with the ankle,
-##   off the ground). The hips stand WEIGHT_SHIFT towards the left foot, at
+##   clip's are. The hips stand HIPS_AHEAD ahead of the ankles and
+##   WEIGHT_SHIFT towards the left foot, at
 ##   the height that bends the knees to KNEE on average, and low enough that
 ##   neither knee straightens past MIN_BEND. Each frame both legs reach the
 ##   feet (two-bone IK, knees forwards), so they stay planted while the hips
@@ -67,8 +67,11 @@ const SLOW := 3.6
 
 ## How far each bone of the spine pitches forwards (degrees, negative is
 ## back) from the base body's rest, about the body's side axis, carrying
-## the bones above it.
-const PITCH := {&"Hips": -4.0, &"Spine": 4.0, &"Chest": 6.0, &"UpperChest": 5.0, &"Neck": 1.0, &"Head": 2.0}
+## the bones above it. The retarget stands the rest's lower back (Spine)
+## and neck straight up, about 13° and 19° back from how the body was
+## modelled (#155): Spine and Neck bring them about that far forwards
+## again.
+const PITCH := {&"Hips": 0.0, &"Spine": 14.0, &"Chest": -3.0, &"UpperChest": 3.0, &"Neck": 4.0, &"Head": 2.0}
 ## How far each bone of the spine rolls (degrees) about the body's forward
 ## axis, carrying the bones above it; positive raises the left side. The
 ## weight rests on the left leg: the pelvis rises on that side and the
@@ -76,6 +79,9 @@ const PITCH := {&"Hips": -4.0, &"Spine": 4.0, &"Chest": 6.0, &"UpperChest": 5.0,
 const ROLL := {&"Hips": 3.0, &"Spine": -2.0, &"Chest": -2.0, &"UpperChest": -1.5, &"Neck": 1.5, &"Head": 1.0}
 ## How far the hips stand towards the left (standing) foot, in metres.
 const WEIGHT_SHIFT := 0.025
+## How far the hips stand ahead of the ankles' midpoint, in metres: where
+## this idle stood them before #155 (the rest's hips stood there then).
+const HIPS_AHEAD := 0.063
 ## The upper arms' hang from straight down (degrees).
 const ARM_OUT := 12.0
 const ARM_FORWARD := 6.0
@@ -281,6 +287,12 @@ func _base_pose(means: Array[Quaternion]) -> Array[Quaternion]:
 	var base: Array[Quaternion] = []
 	for bone in count:
 		base.append(means[bone])
+	# The root stays at rest: the clip's mean turn of it (about 3° back)
+	# would carry the whole pose with it, and this pose places the hips
+	# itself (HIPS_AHEAD).
+	for bone in count:
+		if _skeleton.get_bone_parent(bone) < 0:
+			base[bone] = _skeleton.get_bone_rest(bone).basis.get_rotation_quaternion()
 	var forward := _forward()
 	var side := Vector3.UP.cross(forward).normalized()
 	for name in SPINE:
@@ -403,13 +415,16 @@ func _feet(forward: Vector3, clip: Array[Transform3D]) -> Dictionary:
 		var origin := rest.origin + Vector3(out * FOOT_SPREAD / 2.0, 0, 0)
 		origin += forward * (-STAGGER / 2.0 if side == &"Left" else STAGGER / 2.0)
 		# The foot pitches down as far as the clip's does, on average, so the
-		# ball of the foot is on the ground (at rest it is level with the
-		# ankle), and stands at the clip's ankle height.
+		# ball of the foot is on the ground, and stands at the clip's ankle
+		# height. The rest's own pitch is counted: the retarget leaves the
+		# rest foot pointing down, as it was modelled (#155).
 		var toes := _skeleton.find_bone(LEGS[side][3])
 		var along := clip[toes].origin - clip[foot].origin
 		var down := atan2(-along.y, Vector2(along.x, along.z).length())
-		var level := _rest_global[toes].origin - rest.origin
-		level = Vector3(level.x, 0.0, level.z).normalized()
+		var at_rest := _rest_global[toes].origin - rest.origin
+		var level := Vector3(at_rest.x, 0.0, at_rest.z)
+		down -= atan2(-at_rest.y, level.length())
+		level = level.normalized()
 		var pitch := Basis(level.cross(Vector3.UP).normalized(), -down)
 		origin.y = clip[foot].origin.y
 		# And it points straight ahead.
@@ -422,11 +437,12 @@ func _feet(forward: Vector3, clip: Array[Transform3D]) -> Dictionary:
 ## bend to KNEE with the pose [param local] and the feet at [param feet].
 func _hips_for_knees(local: Array[Quaternion], feet: Dictionary) -> Vector3:
 	var rest := _skeleton.get_bone_rest(_skeleton.find_bone(&"Hips")).origin
+	var ahead: float = (feet[&"Left"].origin.z + feet[&"Right"].origin.z) / 2.0 + HIPS_AHEAD
 	var below := rest.y - 0.3
 	var above := rest.y + 0.1
 	for _i in 40:
 		var middle := (below + above) / 2.0
-		var globals := _globals(local, Vector3(rest.x + WEIGHT_SHIFT, middle, rest.z))
+		var globals := _globals(local, Vector3(rest.x + WEIGHT_SHIFT, middle, ahead))
 		var reach := 0.0
 		var wanted := 0.0
 		for side: StringName in LEGS:
@@ -441,7 +457,7 @@ func _hips_for_knees(local: Array[Quaternion], feet: Dictionary) -> Vector3:
 			above = middle
 		else:
 			below = middle
-	return Vector3(rest.x + WEIGHT_SHIFT, (below + above) / 2.0, rest.z)
+	return Vector3(rest.x + WEIGHT_SHIFT, (below + above) / 2.0, ahead)
 
 
 ## How far the [param side] leg, posed as [param globals], falls short of

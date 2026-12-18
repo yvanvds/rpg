@@ -304,10 +304,13 @@ func test_the_head_size_survives_the_animation() -> void:
 
 
 ## The soles stay on the ground through a walk cycle, however long or short
-## the legs and the body are: the lowest skinned vertex stays where the base
-## body's does.
+## the legs and the body are, and however big the feet: the lowest skinned
+## vertex stays where the base body's does. It is measured as the body is
+## drawn: big feet's toes went 3.1 cm into the ground at the toe-off of
+## the clip the base body plays as the mannequin does (#155), until the
+## skeleton's ToeGround turned them up.
 func test_the_feet_stay_on_the_ground_for_any_body() -> void:
-	var base_lowest := _lowest_while_walking(_model)
+	var base_lowest: float = await _lowest_while_walking(_model)
 	for values: Dictionary in [{"leg_length": -1.0, "height": -1.0}, {"leg_length": 1.0, "height": 1.0},
 			{"weight": 1.0, "muscle": 1.0, "foot_size": 1.0}]:
 		var model: Node3D = BASE_BODY.instantiate()
@@ -316,7 +319,7 @@ func test_the_feet_stay_on_the_ground_for_any_body() -> void:
 		for id: String in values:
 			looks.set_value(id, values[id])
 		looks.bake(model)
-		var lowest := _lowest_while_walking(model)
+		var lowest: float = await _lowest_while_walking(model)
 		assert_almost_eq(lowest, base_lowest, 0.03, "%s: lowest point %.3f m (base body %.3f m)"
 				% [JSON.stringify(values), lowest, base_lowest])
 
@@ -344,16 +347,27 @@ func _lod_count(mesh: ArrayMesh) -> int:
 
 
 ## The lowest point of [param model]'s skinned body over a walk cycle, in
-## the model's space.
+## the model's space, as it is drawn: inside the skeleton's update, with its
+## modifiers (ToeGround) in the pose. A skeleton without an active modifier
+## may skip the update; its pose is the clip's.
 func _lowest_while_walking(model: Node3D) -> float:
 	var body := _mesh("Body", model)
+	var skeleton := _skeleton(model)
+	var toes := skeleton.get_node_or_null(ToeGround.NODE) as ToeGround
+	var drawn := toes != null and toes.active
 	var animation_player := CharacterAnimations.find_player(model)
 	CharacterAnimations.play(animation_player, &"walk")
+	animation_player.pause()
 	var lowest := INF
 	for step in 8:
 		animation_player.seek(animation_player.current_animation_length * step / 8.0, true)
+		if drawn:
+			await skeleton.skeleton_updated
 		for vertex in _skinned_vertices(body):
 			lowest = minf(lowest, vertex.y)
+		if drawn:
+			# Out of the update, where the next seek holds.
+			await get_tree().process_frame
 	return lowest
 
 

@@ -354,7 +354,7 @@ func shape_weights() -> Dictionary:
 
 ## Shapes [param model] (a base body instance) to this appearance: the
 ## blend-shape weights, the joints (and the skeleton's ToeGround, which
-## keeps short legs' toes out of the ground, #159), the head size, the skin
+## keeps the toes out of the ground, #159), the head size, the skin
 ## colour and the eye colour. Gear it wears follows (CharacterGear): a soft
 ## piece's blend shapes take the same weights, and the head piece and
 ## weapon are refitted. The colours are per-instance shader parameters, so they cost
@@ -608,8 +608,9 @@ static func _fit_skeleton(skeleton: Skeleton3D, meshes: Array[MeshInstance3D], w
 
 
 ## Puts a ToeGround on [param skeleton] (once) and fits it to the toes of
-## its body's mesh. It runs only when the legs are shorter than the base
-## body's (#159): on those, the clips' toe-off puts the toes in the ground.
+## its body's mesh. It runs on every body: the clips' toe-off puts the toes
+## in the ground on legs shorter than the base body's (#159) and on bigger
+## feet (#155); on the others it finds nothing to turn.
 static func _fit_toe_ground(skeleton: Skeleton3D, meshes: Array[MeshInstance3D]) -> void:
 	var original: Dictionary = skeleton.get_meta(META_ORIGINAL, {})
 	var skin: Skin = original.get("skin")
@@ -625,7 +626,7 @@ static func _fit_toe_ground(skeleton: Skeleton3D, meshes: Array[MeshInstance3D])
 		toes.name = ToeGround.NODE
 		skeleton.add_child(toes)
 	toes.fit(skeleton, ToeGround.sole_points(skeleton, body.mesh, skin))
-	toes.active = leg_length_scale(skeleton) < 0.999
+	toes.active = true
 
 
 ## How long [param model]'s thighs (x) and shins (y) are next to the base

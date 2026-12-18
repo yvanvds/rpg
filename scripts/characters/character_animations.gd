@@ -72,7 +72,9 @@ const BASE_BODY_CLIPS := {
 ## it plays at speed_scale 1, on the base body. From the library's
 ## root-motion variant (Walk 1.3 m and Jog_Fwd 5.0 m per cycle), scaled by
 ## the base body's hip height over the library mannequin's (0.955 / 0.917),
-## as the import's position-track normalisation scales them.
+## as the import's position-track normalisation scales them. The 1.2 cm the
+## import lifts the base body by (#155) raises it, not its legs, so it is
+## left out; its planted feet move within 3% of these.
 const GROUND_SPEEDS := {
 	&"Walk": 1.015,
 	&"Jog_Fwd": 5.58,
@@ -82,14 +84,16 @@ const GROUND_SPEEDS := {
 ## that scales with the thigh's length; the rest scales with the shin's.
 ## The retargeted clips keep their joint rotations on any body, so a planted
 ## foot's speed is the sum of what the thigh's and the shin's swing give it.
-## Fitted to the planted-foot speeds of 15 bodies (leg_length and height
-## from -1 to 1, and the dwarf preset), each within 9% of the fit. While
-## the jog's foot is down, the thigh's swing works against the shin's, so
-## its share is negative: a longer thigh slows the planted foot. A clip not
-## here scales with the two alike.
+## Fitted to the planted-foot speeds of 17 bodies (leg_length and height
+## from -1 to 1, the dwarf preset, and short thighs on long shins), by least
+## squares, with the retarget of #155: the walk's within 10% of the fit, the
+## jog's within 13%. While the jog's foot is down, the thigh's swing works
+## against the shin's, so its share is about nothing, a little negative: a
+## longer thigh does not speed the planted foot up. A clip not here scales
+## with the two alike.
 const STRIDE_THIGH_SHARES := {
-	&"Walk": 0.44,
-	&"Jog_Fwd": -0.3,
+	&"Walk": 0.51,
+	&"Jog_Fwd": -0.03,
 }
 
 ## The clip maps, one per rig.

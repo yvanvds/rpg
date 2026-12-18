@@ -1,7 +1,8 @@
 class_name ToeGround
 extends SkeletonModifier3D
 ## Keeps the toes out of the ground on a body whose legs are shorter than
-## the base body's (#159), layered over whatever clip plays.
+## the base body's (#159), or whose feet are bigger (#155), layered over
+## whatever clip plays.
 ##
 ## The clips keep their joint rotations on any body, and the hips' track
 ## scales with the legs (the skeleton's motion scale), but the feet keep
@@ -14,11 +15,15 @@ extends SkeletonModifier3D
 ## [constant FLOOR]. The ankle, knee and hips keep the clip's pose, so the
 ## stride, the ground speed and the planted feet do not change.
 ##
+## A bigger foot (the foot_size shape) reaches further ahead of the ball,
+## and the clip's toe-off, which since #155 the base body plays as the
+## library's mannequin does, puts its toes about 3 cm into the ground.
+##
 ## [method CharacterAppearance.apply] puts one on the skeleton, works out
-## the toes' underside ([method fit]) and makes it [member active] only on
-## a body whose legs are shorter than the base body's. The base body's own
-## toes go no deeper than 7 mm in its walk and jog, so it needs none, and
-## a body with longer legs lifts its toes higher than the base body does.
+## the toes' underside ([method fit]) and makes it [member active], on
+## every body. The base body's own toes stay above [constant FLOOR] in its
+## walk and jog, as a body with longer legs does, so on those it turns
+## nothing.
 
 ## The toes' bones, one per foot.
 const TOES: Array[StringName] = [&"LeftToes", &"RightToes"]
