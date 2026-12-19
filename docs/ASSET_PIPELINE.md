@@ -400,7 +400,9 @@ maximum duration the owner approved for the session (see
 | `tools/asset_pipeline/deadman.sh` | The dead-man switch: on the instance, destroys it at the session's deadline. |
 | `tools/asset_pipeline/fake_vast.py` | A stand-in for vast.ai's CLI, `ssh` and `scp`, for the tests. |
 | `tools/blender/cleanup_generated.py` | Raw model to game asset (Blender, one process per model). |
-| `tools/blender/sample_dense_glb.py` | Dense stand-in raw models (a hair bust, a messy chest, a slatted crate, a leaning box, an open bin, an oval barrel, a vase with a cast shadow, a pair of boots, a vase on a plinth with a cast shadow fused to it, a leafy shrub), to try the cleanup without a GPU run. |
+| `tools/blender/fit_hair.py` | Cuts the hairstyles and beards `tools/blender/hair_styles.json` lists out of their cleaned busts and fits them to the base body, into `assets/hair/` (docs/DESIGN.md, "Hair and beards"). |
+| `tools/blender/make_mannequin_bust.py` | Makes `tools/blender/mannequin_bust.json`, the mannequin bust the cleanup turns hair and beards by, from a raw bust with a short, symmetric style. See [Mannequin busts](#mannequin-busts). |
+| `tools/blender/sample_dense_glb.py` | Dense stand-in raw models (a hair bust, one with a braid behind one shoulder, a messy chest, a slatted crate, a leaning box, an open bin, an oval barrel, a vase with a cast shadow, a pair of boots, a vase on a plinth with a cast shadow fused to it, a leafy shrub), to try the cleanup without a GPU run. |
 | `tools/render_cleanup_review.gd` | Renders the cleaned models in the painterly prop shader, to check them by eye. |
 | `triage`, `scenes/debug/asset_triage.tscn` | The triage app (`./triage` opens it): the owner tags the cleaned models (`scripts/debug/asset_triage.gd`, its data in `asset_triage_data.gd`). See [Triaging the models](#triaging-the-models). |
 | `$RPG_ASSET_DATA/<batch>/` | The raw outputs: `<id>_<n>.png` (the kept images), `manifest.json`, `cull.json` (Claude's cull log), `culled/<id>_<n>.png` (the dropped images, kept home for the audit), `contact_sheet.html`, `mattes/<id>_<n>.png` (a cut-out's matte), `models_raw/<id>_<n>.glb` (Pixal3D's output, 40–50 MB each; stays on the instance) and `models/<id>_<n>.glb` (the same, Draco-compressed to about 8 MB; fetched home). **Never committed.** See [The data directory](#the-data-directory). |
@@ -610,6 +612,9 @@ mannequin bust** (head, neck and shoulders, matte pale blue-grey), turned
   bust is the same plain shape every time, in a colour no hair has, and the
   hair is painted in **neutral warm greys**, so the baked texture tells hair
   from bust, and the hair-colour tint (#43) has a neutral base to work on.
+  `tools/blender/fit_hair.py` does it for the approved busts, by where each
+  face lies against a bald bust and by its colour, and fits the hair to the
+  base body (docs/DESIGN.md, "Hair and beards").
 - **Beards** use the same bust, with no hair on the head, so a beard can be
   cut away the same way.
 - Hair is kept to shoulder length (the bust ends there; chest gear stops
@@ -1493,8 +1498,12 @@ camera, and the camera looks down on it by `view_pitch_deg` (in
   the axes. Image models don't always turn the subject the way the framing
   asks: on the test set they turned the chair, the bookshelf and the
   workbench the other way, and this still finds their fronts;
-- turns a model without clear walls that is **mirror-symmetric** (a bust,
-  an anvil, a lantern, a pair of gloves) by its mirror plane the same way:
+- turns a **mannequin bust** (hair and beards) by the mannequin: near the
+  view's turn or the turn the other way, whichever a mannequin bust fits
+  best, lined up by its mirror plane there (see
+  [Mannequin busts](#mannequin-busts));
+- turns any other model without clear walls that is **mirror-symmetric**
+  (an anvil, a lantern, a pair of gloves) by its mirror plane the same way:
   the vertical plane through its surface's centroid that maps its surface
   onto itself best (mirrored points on its surface are nearest the rest),
   turned within 45° of facing the camera to line up with the axes. So the
@@ -1517,7 +1526,8 @@ to the camera), the lantern, the gloves and the boots, which the view's
 turn left 35° to 70° off the front. A model with neither comes out right
 only when the image turned it the way the framing asked; fix such a model
 with `--only ID --yaw-offset DEG`. An asymmetric hairstyle (a side braid)
-on the bust may have no clear mirror plane either (#96).
+on a bust may have no clear mirror plane either, which is why busts are
+turned by the mannequin (#96).
 
 ![The test set's beard bust and anvil: the raw model seen from the camera that took the image; the cleaned LOD0 from the front turned by the view's yaw, as before #94, and turned by its mirror plane; and from the framing's three-quarter view](images/cleanup_mirror_front.jpg)
 
@@ -1581,6 +1591,59 @@ was also the test set's, which leaned backwards); `beard_full_round_2`
 plane, so they get the view's turn, which leaves them facing about 70° off
 the front, as they did before (see #96). The 25 kept, approved before,
 were left as they were.
+
+The mirror plane alone can't find a bust's front, because the hair on the
+bust needn't be symmetric. On queue_01's 34 raw busts, upright (#96):
+
+- 9 have no clear mirror plane (1.5% to 2.3% of their size off, or, for
+  `hair_short_curls_1`, 1.1% but hardly better than other planes): a
+  braid over one shoulder (`hair_long_braid_1`, `hair_side_braid_1`), a
+  side part, a full beard, a cast shadow's plate under the bust. They get
+  the view's turn, and the image model turned 5 of them 35° to the
+  viewer's right where the framing asks for the left, so they face 70°
+  off;
+- `hair_low_ponytail_3`'s best plane (0.7% off) is the one across the
+  bust, not down its middle: lined up with the front, it faced 90° off.
+
+The bust under the hair is much the same in every image, though. So since
+#96 the cleanup turns a bust (`bust` in `kinds.json`) by the mannequin.
+It looks for the front only near the view's turn and near the turn the
+other way, within 20° of each: queue_01's fronts are at most 13° from the
+nearer. There it finds the mirror plane as above, but measured over the
+70% of the mirrored points nearest the surface, so a braid's mirror image,
+which falls in the air, is left out; when that plane is clear (1.5% off at
+most, and not at the window's edge) it is lined up with the front, else
+the turn that fits the mannequin best within the window (every 5°) is
+taken. Of the two sides, the one that fits the **mannequin bust** best
+wins: `tools/blender/mannequin_bust.json`, 2,000 points on the raw
+`hair_buzz_cut_3` (a buzz cut is the bust's own shape), turned by its
+mirror plane (0.4% off) and made symmetric, without the bottom 30% of its
+height, where the images cut the bust off differently and a cast shadow's
+plate can be (`tools/blender/make_mannequin_bust.py` makes it). Turned to
+each side, it is scaled and moved to fit the model best, matching each of
+its points to the nearest on the model and fitting the 95% that are
+nearest (a long beard or a braid covers the rest); its fit is how far
+those are on average.
+
+On queue_01, every bust has a clear plane on one side (0.4% to 1.2% off),
+and the mannequin fits that side best for all 34, the other side 1.2 to
+7.8 times as far off. Each faces the front, in a front render of the raw
+model turned so. Without the mirror planes, the mannequin alone chooses
+the same side for all 34, within 8° of their planes; it is only as exact
+as the mannequins in the images are alike.
+
+Eight of the approved queue_01 busts faced off the front, so they were
+cleaned again (their verdicts stand; they were approved again after a look
+at their renders): `beard_full_round_2`, `hair_long_braid_1` and
+`hair_low_ponytail_3` (60° to 85° off), `beard_wild_long_2` (turned
+off, and stood on a 20° slant of its cut before #163),
+`beard_boxed_short_1`, `hair_short_curls_1`, `hair_side_braid_1` and
+`hair_topknot_shaved_sides_2` (8° to 14° off; the view's turn, or a
+mirror plane that the hair pulled aside). Turned back by the view's turn
+and turned again the new way, the LOD0 of each of the other 26 comes out
+within 5° of how it is (`hair_straight_shoulder_3`, whose cast shadow's
+plate spoils that, faces the front by eye), so they were left as they
+were.
 
 ### Squaring up
 
@@ -2030,7 +2093,10 @@ not committed:
 tilted like a framing's: a hair bust (`--shape bust`), the same bust cut
 off across its chest on a plane that slants 25° down to its back, as the
 images cut busts off (`--shape cut_bust`; see
-[Mannequin busts](#mannequin-busts)), a messy iron-bound
+[Mannequin busts](#mannequin-busts)), the bust with a braid hanging behind
+its left shoulder, clear of its back, which has no clear mirror plane, but
+has one near its front, clear by a margin, once the braid's mirror image is
+left out (`--shape braid_bust`, #171), a messy iron-bound
 chest (`--shape chest`: holes, a fin, a hidden inner box, a floating cube,
 a metal lock and bands), a slatted crate (`--shape crate`: gaps between
 its slats just wide enough to stay open in the 256-voxel shell, so it has

@@ -2,8 +2,8 @@ extends GutTest
 ## The character creator (scenes/ui/character_creator.tscn; docs/DESIGN.md,
 ## "Player character"): its window and tabs in the Brass & Vellum look, one
 ## slider per definition, Randomise within the race's ranges, switching race
-## into the new ranges, Reset to the preset, the colours, the turntable and
-## zoom, and Confirm and Back. Saves go to a test-only folder; the village
+## into the new ranges, Reset to the preset, the hairstyle and beard
+## pickers (#43), the colours, the turntable and zoom, and Confirm and Back. Saves go to a test-only folder; the village
 ## side is in test_character_creator_village.gd.
 
 const SCENE := preload("res://scenes/ui/character_creator.tscn")
@@ -87,7 +87,7 @@ func test_the_window_tabs_and_controls_use_the_components_and_theme() -> void:
 	assert_eq(_creator.window.title, CharacterCreator.TITLE)
 	assert_eq(_creator.window.theme_type_variation, UiTokens.TYPE_WINDOW_FRAME)
 	assert_eq(_creator.tabs.get_tabs().map(func(tab: Button) -> String: return tab.text),
-			["ORIGIN", "BODY", "FACE", "COLOURS"])
+			["ORIGIN", "BODY", "FACE", "HAIR", "COLOURS"])
 	assert_eq(_creator.window.get_actions().map(func(b: Button) -> String: return b.text), ["BACK", "CONFIRM"])
 	assert_eq(_creator.window.get_actions()[1], _creator.confirm_button, "Confirm is the primary action, last")
 	assert_eq(_creator.race_buttons.keys(), ["human", "elf", "dwarf"])
@@ -98,6 +98,9 @@ func test_the_window_tabs_and_controls_use_the_components_and_theme() -> void:
 	assert_eq(_creator.slider_controls.size(), CharacterSliders.get_default().sliders.size(),
 			"one slider for every entry in sliders.json")
 	assert_eq(_creator.color_pickers.keys(), ["skin", "eye", "hair"])
+	assert_eq(_creator.hair_lists.keys(), ["hair", "beard"])
+	for kind: String in _creator.hair_lists:
+		assert_true(_creator.hair_lists[kind] is BvList, "the %s picker is a BvList" % kind)
 	assert_eq(_creator.light_buttons.keys(), ["Day", "Evening"])
 	var slider: HSlider = _creator.slider_controls.height
 	assert_not_null(slider.get_theme_icon(&"grabber"), "the brass knob")
@@ -200,6 +203,45 @@ func test_reset_goes_back_to_the_race_preset() -> void:
 	assert_eq(_creator.appearance.to_dict(), preset, "Reset all: the elf preset, default colours")
 	assert_ne(colours.skin_color, preset.skin_color)
 	assert_true(_creator.appearance.is_preset())
+
+
+func test_the_hair_tab_picks_a_hairstyle_and_a_beard_or_none() -> void:
+	await _open(3)
+	_creator.tabs.select(CharacterCreator.HAIR)
+	for kind: String in _creator.hair_lists:
+		var list: BvList = _creator.hair_lists[kind]
+		var rows := list.get_rows()
+		assert_eq(rows.size(), HairStyle.ids(kind).size() + 1, "every %s, and None" % kind)
+		assert_eq(rows[0].title, CharacterCreator.NO_HAIR, "None first")
+		assert_eq(list.selected, 0, "a new character has no %s" % kind)
+		for i in range(1, rows.size()):
+			assert_eq(rows[i].title, HairStyle.find(_creator.hair_choices[kind][i]).name)
+	var hair_list: BvList = _creator.hair_lists.hair
+	hair_list.select(hair_list.get_rows().size() - 1)
+	var picked: String = _creator.hair_choices.hair[-1]
+	assert_eq(_creator.appearance.hair, picked, "picking a row sets the hairstyle")
+	assert_eq(CharacterHair.worn(_creator.model).hair.id, picked, "and the preview wears it at once")
+	var beard_list: BvList = _creator.hair_lists.beard
+	beard_list.select(2)
+	assert_eq(_creator.appearance.beard, _creator.hair_choices.beard[2])
+	assert_eq(CharacterHair.worn(_creator.model).beard.id, _creator.appearance.beard)
+	_creator.color_pickers.hair.color_changed.emit(Color(UiTokens.BRASS_300))
+	var beard := CharacterHair.style_mesh(_creator.model, "beard")
+	assert_eq(beard.get_instance_shader_parameter(&"hair_color"), _creator.appearance.hair_color, "in the hair colour")
+	beard_list.select(0)
+	assert_eq(_creator.appearance.beard, "", "None takes the beard off")
+	assert_false(CharacterHair.worn(_creator.model).has("beard"))
+	assert_eq(_creator.set_hair("beard", "hair_top_bun_1"), "no beard \"hair_top_bun_1\"", "a hairstyle is no beard")
+
+	_creator.set_race("dwarf")
+	assert_eq(_creator.appearance.hair, picked, "a new race keeps the hairstyle")
+	_creator.randomize_hair()
+	assert_true(HairStyle.exists(_creator.appearance.hair, "hair"))
+	assert_eq(hair_list.selected, _creator.hair_choices.hair.find(_creator.appearance.hair), "the list shows it")
+	_creator.reset_hair()
+	assert_eq([_creator.appearance.hair, _creator.appearance.beard], ["", ""])
+	assert_eq([hair_list.selected, beard_list.selected], [0, 0])
+	assert_true(CharacterHair.worn(_creator.model).is_empty(), "bald and beardless")
 
 
 func test_sliders_colours_and_swatches_change_the_preview_live() -> void:

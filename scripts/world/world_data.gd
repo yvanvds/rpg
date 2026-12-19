@@ -36,11 +36,13 @@ extends Node
 ## does not know yet (a gnome: the race list is an open question,
 ## docs/DESIGN.md) can still be in the world, on its KayKit "model". An NPC
 ## on the base body has a "body": a CharacterAppearance dict
-## (CharacterAppearance.to_dict: race, sliders, colours, hair) plus its worn
+## (CharacterAppearance.to_dict: race, sliders, colours, hairstyle and
+## beard) plus its worn
 ## "equipment" ([code]{slot: item id}[/code]). Its race must be one of
 ## `characters/races.json` and the NPC's own "race", its sliders known and
-## in the race's range, and each item a ready-made item worn in that slot
-## (NpcBody builds the model from it).
+## in the race's range, its hairstyle and beard "" or one of assets/hair/
+## (HairStyle), and each item a ready-made item worn in that slot (NpcBody
+## builds the model from it).
 
 const DEFAULT_DIR := "res://data"
 const TIMES_OF_DAY: Array[String] = ["morning", "afternoon", "evening", "night"]
@@ -76,8 +78,10 @@ const NPC_FIELDS := {
 	"body?": "dict",
 }
 ## The fields an NPC's "body" may have: CharacterAppearance.to_dict's, and
-## "equipment". "hair" and "hair_color" and "equipment" may be left out.
-const BODY_FIELDS: Array[String] = ["race", "sliders", "skin_color", "eye_color", "hair", "hair_color", "equipment"]
+## "equipment". "hair", "beard", "hair_color" and "equipment" may be left
+## out.
+const BODY_FIELDS: Array[String] = ["race", "sliders", "skin_color", "eye_color", "hair", "beard", "hair_color",
+	"equipment"]
 const BASE_TYPES_FILE_FIELDS := {"usages": "dict", "stats": "dict", "base_types": "list"}
 const BASE_TYPE_FIELDS := {
 	"id": "text", "name": "text", "description": "text", "usage": "text", "stats": "texts",
@@ -469,8 +473,13 @@ func _check_body(file: String, npc: Dictionary) -> void:
 		var problem := _kind_problem(body.get(field), "color")
 		if problem != "":
 			errors.append("%s: \"body.%s\" %s" % [file, field, problem])
-	if body.has("hair") and not body.hair is String:
-		errors.append("%s: \"body.hair\" must be a string" % file)
+	for kind in HairStyle.KINDS:
+		var style: Variant = body.get(kind, "")
+		if not style is String:
+			errors.append("%s: \"body.%s\" must be a string" % [file, kind])
+		elif style != "" and not HairStyle.exists(style, kind):
+			errors.append("%s: \"body.%s\" names unknown %s \"%s\"" % [file, kind,
+					"hairstyle" if kind == "hair" else "beard", style])
 
 	var worn: Variant = body.get("equipment", {})
 	if not worn is Dictionary:

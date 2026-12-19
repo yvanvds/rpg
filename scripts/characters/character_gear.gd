@@ -31,9 +31,10 @@ extends RefCounted
 ## Wearing a piece hides the body zones it declares (and for a head piece
 ## the ears, the face and the hair, as it says); the painterly shader cuts
 ## them away through the Body's and the Underwear's hidden_zones. Hiding the
-## face also hides the eyes, brows and lashes; hiding the hair hides any
-## mesh under the skeleton whose name begins with "Hair". Taking the piece
-## off shows them again. Up to three tints (primary, secondary, trim) are
+## face also hides the eyes, brows and lashes, and the beard
+## (CharacterHair); hiding the hair hides any node under the skeleton whose
+## name begins with "Hair" (the hairstyle). Taking the piece off shows them
+## again. Up to three tints (primary, secondary, trim) are
 ## per-instance shader parameters, so they cost no material of their own.
 ##
 ## Wear gear after CharacterAppearance.apply (or bake) or before: apply
@@ -44,8 +45,12 @@ const SLOTS := GearPiece.SLOTS
 const ZONE_MESHES: Array[StringName] = [&"Body", &"Underwear"]
 ## The meshes hiding the face hides.
 const FACE_MESHES: Array[StringName] = [&"Eyes", &"Eyebrows", &"Eyelashes"]
-## Meshes under the skeleton whose name begins with this are hair.
+## Nodes under the skeleton whose name begins with this are hair
+## (CharacterHair's hairstyle).
 const HAIR_PREFIX := "Hair"
+## The node under the skeleton that is the beard (CharacterHair): hiding
+## the face hides it.
+const BEARD_NODE := "Beard"
 const HIDDEN_ZONES_PARAMETER := &"hidden_zones"
 const TINT_PARAMETERS := {"primary": &"tint_primary", "secondary": &"tint_secondary", "trim": &"tint_trim"}
 const HEAD_BONE := &"Head"
@@ -387,6 +392,15 @@ static func _place(skeleton: Skeleton3D, node: Node, piece: GearPiece) -> void:
 				hold.extent = weapon_extent(piece, grip.transform * mesh_instance.transform)
 
 
+## Hides what [param model]'s gear covers and shows the rest: the body
+## zones, the face, the hair and the beard. Wearing and taking off a piece
+## does it; CharacterHair calls it when it puts a style on.
+static func update_hidden(model: Node) -> void:
+	var skeleton := _skeleton(model)
+	if skeleton != null:
+		_update_hidden(skeleton)
+
+
 static func _update_hidden(skeleton: Skeleton3D) -> void:
 	var mask := zone_mask(hidden_zones(skeleton))
 	for mesh_name in ZONE_MESHES:
@@ -400,8 +414,11 @@ static func _update_hidden(skeleton: Skeleton3D) -> void:
 			mesh.visible = not face
 	var hair := hides(skeleton, "hair")
 	for node in skeleton.get_children():
-		if node is MeshInstance3D and String(node.name).begins_with(HAIR_PREFIX):
+		if node is Node3D and String(node.name).begins_with(HAIR_PREFIX):
 			node.visible = not hair
+	var beard := skeleton.get_node_or_null(BEARD_NODE) as Node3D
+	if beard != null:
+		beard.visible = not face
 
 
 ## Whether [param skin]'s binds name the same bones, in the same order, as

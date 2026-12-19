@@ -1,0 +1,17 @@
+Hairstyles and beards: the hair and beards of the AI asset pipeline's
+queue_01 busts (assets/generated/queue_01/), cut from their mannequin busts
+and fitted to the base body, and their shared material.
+
+Made for this project: tools/blender/fit_hair.py cuts and fits each style
+tools/blender/hair_styles.json lists (run it with
+`tools/blender/run.sh tools/blender/fit_hair.py`); the styles use the
+cleaned models' albedo textures in assets/generated/queue_01/. See
+docs/DESIGN.md, "Hair and beards".
+
+License:
+CC0 1.0 Universal (CC0 1.0)
+Public Domain Dedication
+https://creativecommons.org/publicdomain/zero/1.0/
+
+To the extent possible under law, the authors have waived all copyright and
+related or neighboring rights to these models and materials.

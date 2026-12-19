@@ -17,7 +17,8 @@
 		},
 		"skin_color": "#f8e2d8",
 		"eye_color": "#6b4a2b",
-		"hair": "",
+		"hair": "hair_top_bun_1",
+		"beard": "",
 		"hair_color": "#6b4a2b",
 		"equipment": {"chest": "homespun_tunic", "head": "red_headscarf"}
 	},

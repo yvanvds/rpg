@@ -7,10 +7,10 @@
    "pieces": 1
   },
   "ceiling": 8000,
-  "error": 0.0048391115334299,
+  "error": 0.004894750104803178,
   "fragments": {
-   "dropped": 2,
-   "dropped_area": 7e-05
+   "dropped": 0,
+   "dropped_area": 0.0
   },
   "lean": null,
   "lods": [
@@ -21,7 +21,7 @@
   "oval": null,
   "pieces": 1,
   "reason": null,
-  "seconds": 37.1,
+  "seconds": 35.3,
   "shadows": {
    "dropped": 0,
    "dropped_area": 0.0,
@@ -100,21 +100,21 @@
    "pieces": 1
   },
   "ceiling": 8000,
-  "error": 0.004806861902276678,
+  "error": 0.004590268474486143,
   "fragments": {
-   "dropped": 0,
-   "dropped_area": 0.0
+   "dropped": 1,
+   "dropped_area": 6e-05
   },
   "lean": null,
   "lods": [
-   1198,
-   596,
-   298
+   1326,
+   658,
+   330
   ],
   "oval": null,
   "pieces": 1,
   "reason": null,
-  "seconds": 26.2,
+  "seconds": 24.9,
   "shadows": {
    "dropped": 0,
    "dropped_area": 0.0,
@@ -255,21 +255,21 @@
    "pieces": 1
   },
   "ceiling": 8000,
-  "error": 0.004859066092305723,
+  "error": 0.004756027522186442,
   "fragments": {
-   "dropped": 2,
-   "dropped_area": 3e-05
+   "dropped": 4,
+   "dropped_area": 6e-05
   },
   "lean": null,
   "lods": [
-   1800,
-   894,
-   446
+   1716,
+   852,
+   426
   ],
   "oval": null,
   "pieces": 1,
   "reason": null,
-  "seconds": 43.8,
+  "seconds": 28.0,
   "shadows": {
    "dropped": 0,
    "dropped_area": 0.0,
@@ -503,21 +503,21 @@
    "pieces": 1
   },
   "ceiling": 12000,
-  "error": 0.004953696956444118,
+  "error": 0.00498340939068132,
   "fragments": {
-   "dropped": 25,
-   "dropped_area": 0.00025
+   "dropped": 22,
+   "dropped_area": 0.0002
   },
   "lean": null,
   "lods": [
-   2610,
-   1298,
-   648
+   2744,
+   1364,
+   682
   ],
   "oval": null,
   "pieces": 1,
   "reason": null,
-  "seconds": 30.8,
+  "seconds": 29.3,
   "shadows": {
    "dropped": 0,
    "dropped_area": 0.0,
@@ -534,21 +534,21 @@
    "pieces": 1
   },
   "ceiling": 12000,
-  "error": 0.0048693641399343915,
+  "error": 0.004959009442892341,
   "fragments": {
    "dropped": 2,
-   "dropped_area": 5e-05
+   "dropped_area": 6e-05
   },
   "lean": null,
   "lods": [
-   1780,
-   884,
-   442
+   1884,
+   936,
+   468
   ],
   "oval": null,
   "pieces": 1,
   "reason": null,
-  "seconds": 33.5,
+  "seconds": 36.2,
   "shadows": {
    "dropped": 0,
    "dropped_area": 0.0,
@@ -627,10 +627,10 @@
    "pieces": 1
   },
   "ceiling": 12000,
-  "error": 0.004795201810904675,
+  "error": 0.0048752654499064,
   "fragments": {
-   "dropped": 29,
-   "dropped_area": 0.00029
+   "dropped": 13,
+   "dropped_area": 0.00014
   },
   "lean": null,
   "lods": [
@@ -641,10 +641,10 @@
   "oval": null,
   "pieces": 1,
   "reason": null,
-  "seconds": 54.8,
+  "seconds": 56.5,
   "shadows": {
    "dropped": 2,
-   "dropped_area": 0.04607,
+   "dropped_area": 0.02504,
    "fused": 2
   },
   "status": "ok",
@@ -689,10 +689,10 @@
    "pieces": 1
   },
   "ceiling": 12000,
-  "error": 0.00497924640981688,
+  "error": 0.004987431126129298,
   "fragments": {
-   "dropped": 18,
-   "dropped_area": 0.00818
+   "dropped": 20,
+   "dropped_area": 0.00824
   },
   "lean": null,
   "lods": [
@@ -703,7 +703,7 @@
   "oval": null,
   "pieces": 1,
   "reason": null,
-  "seconds": 44.2,
+  "seconds": 40.9,
   "shadows": {
    "dropped": 0,
    "dropped_area": 0.0,
@@ -844,10 +844,10 @@
    "pieces": 1
   },
   "ceiling": 12000,
-  "error": 0.004932465694016885,
+  "error": 0.004997794040375292,
   "fragments": {
-   "dropped": 2,
-   "dropped_area": 5e-05
+   "dropped": 8,
+   "dropped_area": 0.00019
   },
   "lean": null,
   "lods": [
@@ -858,7 +858,7 @@
   "oval": null,
   "pieces": 1,
   "reason": null,
-  "seconds": 31.4,
+  "seconds": 33.6,
   "shadows": {
    "dropped": 0,
    "dropped_area": 0.0,

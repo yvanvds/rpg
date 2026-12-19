@@ -4,16 +4,18 @@ extends GutTest
 ## (scenes/world/village.tscn), and back from a save (docs/DESIGN.md,
 ## "Player character" and "Save files"). Saves go to a test-only folder.
 ##
-## - New game opens the creator; a named, randomised elf with chosen colours
-##   is confirmed; the village's player has the name and the look, baked;
-##   the save holds the race, every slider value, the colours and the name;
+## - New game opens the creator; a named, randomised elf with chosen colours,
+##   a hairstyle and a beard picked in the Hair tab (#43) is confirmed; the
+##   village's player has the name and the look, baked, wearing the
+##   hairstyle and the beard in the hair colour; the save holds the race,
+##   every slider value, the colours, the hairstyle, the beard and the name;
 ##   loading it gives back exactly the same CharacterAppearance, baked.
 ## - Back from the creator returns to the menu, and the save is as it was.
 ##
 ## Run with a display (xvfb-run at 1920×1080, not --headless) to also save
 ## screenshots to user://screenshots/character_creator_*.png: the creator
-## for each race, after Randomise, a face close-up, and the same character
-## in the village after Confirm.
+## for each race, after Randomise, the Hair tab's pickers, a face close-up,
+## and the same character in the village after Confirm.
 
 const MENU_SCENE := preload("res://scenes/ui/main_menu.tscn")
 const CREATOR_SCENE := preload("res://scenes/ui/character_creator.tscn")
@@ -120,7 +122,7 @@ func _skeleton(model: Node) -> Skeleton3D:
 ## slider values equal up to the last bit a JSON round trip may change.
 func _assert_same_looks(actual: Dictionary, expected: Dictionary, what: String) -> void:
 	assert_eq(actual.race, expected.race, "%s: the race" % what)
-	for field in ["skin_color", "eye_color", "hair_color", "hair"]:
+	for field in ["skin_color", "eye_color", "hair_color", "hair", "beard"]:
 		assert_eq(actual[field], expected[field], "%s: %s" % [what, field])
 	assert_eq(actual.sliders.keys(), expected.sliders.keys(), "%s: every slider" % what)
 	for id: String in expected.sliders:
@@ -141,6 +143,14 @@ func _assert_baked(player: Player, looks: CharacterAppearance) -> void:
 	assert_eq(eyes.get_instance_shader_parameter(&"eye_color"), looks.eye_color)
 	assert_eq(player.get_model().get_index(), 0, "the model stays the visual's first child")
 	assert_not_null(CharacterAnimations.find_player(model), "and animates")
+	var worn := CharacterHair.worn(model)
+	for kind in ["hair", "beard"]:
+		var chosen: String = looks.hair if kind == "hair" else looks.beard
+		assert_eq(worn[kind].id if worn.has(kind) else "", chosen, "wears the %s" % kind)
+		if worn.has(kind):
+			var mesh := CharacterHair.style_mesh(model, kind)
+			assert_eq(mesh.get_instance_shader_parameter(&"hair_color"), looks.hair_color, "%s in the hair colour" % kind)
+			assert_true(mesh.is_visible_in_tree(), "the %s shows" % kind)
 
 
 func test_new_game_confirm_starts_the_village_with_the_character_and_the_save_gives_it_back() -> void:
@@ -160,6 +170,16 @@ func test_new_game_confirm_starts_the_village_with_the_character_and_the_save_gi
 	_creator.tabs.select(CharacterCreator.FACE)
 	_creator.randomize_group()
 	await _shot("creator_random")
+	_creator.tabs.select(CharacterCreator.HAIR)
+	var hair_list: BvList = _creator.hair_lists.hair
+	hair_list.get_rows()[hair_list.get_rows().size() - 2].grab_focus()
+	var beard_list: BvList = _creator.hair_lists.beard
+	beard_list.get_rows()[1].grab_focus()
+	await wait_process_frames(2)
+	assert_eq(_creator.appearance.hair, _creator.hair_choices.hair[-2], "focusing a row picks its hairstyle")
+	assert_eq(_creator.appearance.beard, _creator.hair_choices.beard[1], "and its beard")
+	assert_eq(CharacterHair.worn(_creator.model).beard.id, _creator.appearance.beard, "the preview wears it")
+	await _shot("creator_hair")
 	_creator.tabs.select(CharacterCreator.COLOURS)
 	_creator.color_pickers.eye.get_parent().get_node("Swatches").get_child(2).pressed.emit()
 	_creator.color_pickers.hair.get_parent().get_node("Swatches").get_child(5).pressed.emit()
