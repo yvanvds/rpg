@@ -39,10 +39,31 @@ const HAIR_REACH := 0.22
 const HAIR_DROP := 0.05
 const BEARD_RISE := 0.03
 const BEARD_DROP := 0.3
+## The styles' list, which marks the beards with a "moustache".
+const STYLES_JSON := "res://tools/blender/hair_styles.json"
+## The neutral body's middle under its nose (the base of the nose, where
+## the upper lip begins) and the tip of its nose: the body vertices there
+## (Godot's y up, +z the front, metres), found again on each preset by
+## index, as the presets shape the one mesh.
+const SUBNASALE := Vector3(0.0, 1.625, 0.1605)
+const NOSE_TIP := Vector3(0.0, 1.637, 0.169)
+## A moustache, in front of the face (no further back than BEHIND_LIP
+## behind the base of the nose) and no further to either side than MIDDLE,
+## reaches up to the base of the nose, give or take UNDER_NOSE, and stays
+## below the tip of the nose (metres). Fitted by the bust's face alone, the
+## braided beard's moustache lay over the nose.
+const MIDDLE := 0.012
+const BEHIND_LIP := 0.04
+const UNDER_NOSE := 0.01
 
 var _stage: Node3D
 var _camera: Camera3D
 var _models: Array[Node3D] = []
+## The ids of the beards that give a "moustache".
+var _moustaches := PackedStringArray()
+## The body vertices at SUBNASALE and NOSE_TIP.
+var _subnasale := -1
+var _nose_tip := -1
 
 
 func before_all() -> void:
@@ -58,6 +79,13 @@ func before_all() -> void:
 		model.position = Vector3(i * 3.0, 0.0, 0.0)
 		_stage.add_child(model)
 		_models.append(model)
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(STYLES_JSON))
+	for style: Dictionary in data.styles:
+		if style.kind == "beard" and style.has("moustache"):
+			_moustaches.append(style.id)
+	var rest: PackedVector3Array = _body_mesh(_models[0]).mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	_subnasale = _nearest(rest, SUBNASALE)
+	_nose_tip = _nearest(rest, NOSE_TIP)
 
 
 func after_all() -> void:
@@ -66,6 +94,21 @@ func after_all() -> void:
 
 func _skeleton(model: Node3D) -> Skeleton3D:
 	return model.find_children("*", "Skeleton3D", true, false)[0]
+
+
+func _body_mesh(model: Node3D) -> MeshInstance3D:
+	return model.find_child(CharacterAppearance.SKIN_MESH, true, false)
+
+
+## The index of the vertex of [param points] nearest [param to].
+func _nearest(points: PackedVector3Array, to: Vector3) -> int:
+	var found := -1
+	var best := INF
+	for i in points.size():
+		if points[i].distance_to(to) < best:
+			best = points[i].distance_to(to)
+			found = i
+	return found
 
 
 func _head(model: Node3D) -> Vector3:
@@ -153,6 +196,24 @@ func _assert_on_the_head(model: Node3D, kind: String, style_id: String, race: St
 	else:
 		assert_between(head.y - middle.y, -BEARD_RISE, BEARD_DROP, "%s hangs from the jaw" % what)
 		assert_gt(middle.z, head.z, "%s is in front of the neck" % what)
+		if style_id in _moustaches:
+			_assert_on_the_upper_lip(model, posed, what)
+
+
+## The moustache of [param posed] (a beard on [param model], posed) lies on
+## the upper lip: in the middle, it reaches up to the base of the nose and
+## stays below its tip.
+func _assert_on_the_upper_lip(model: Node3D, posed: Dictionary, what: String) -> void:
+	var body := GearClipping.posed(_body_mesh(model), _skeleton(model))
+	var base: Vector3 = body.positions[_subnasale]
+	var tip: Vector3 = body.positions[_nose_tip]
+	var top := -INF
+	for point: Vector3 in posed.positions:
+		if absf(point.x - base.x) < MIDDLE and point.z > base.z - BEHIND_LIP:
+			top = maxf(top, point.y)
+	assert_between(top, base.y - UNDER_NOSE, tip.y,
+			"%s's moustache reaches %.1f cm above the base of the nose, below its tip (%.1f cm)"
+			% [what, (top - base.y) * 100.0, (tip.y - base.y) * 100.0])
 
 
 ## A tile of [param model]'s head, turned [param turn] degrees, or null

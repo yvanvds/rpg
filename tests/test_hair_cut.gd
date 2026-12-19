@@ -14,6 +14,10 @@ extends GutTest
 ## - The receding long hair keeps the hair lying flat on the back of the
 ##   cranium, which neither its colour nor its shape tells from the scalp
 ##   (#172), and its front stays bald.
+## - A beard that gives a "moustache" in tools/blender/hair_styles.json (the
+##   handlebar moustache, the braided beard) keeps it whole, across the
+##   middle of the upper lip, and wears it there: up to under the nose,
+##   not over it (#173).
 
 ## The turn (degrees) between one edge of a style's outline and the next,
 ## on average over the styles, at most, and on average over any one
@@ -51,6 +55,26 @@ const ABOVE_EARS := 1.72
 const BEHIND := -0.02
 const RECEDING_BACK_AREA := 0.006
 const RECEDING_FRONT := 0.05
+## The styles' list, which marks the beards with a "moustache".
+const STYLES_JSON := "res://tools/blender/hair_styles.json"
+## The neutral body's upper lip, under the nose and above the mouth, in the
+## middle: no further to either side than MIDDLE, from UPPER_LIP_LOW to
+## UPPER_LIP_HIGH high, in front of FACE_FRONT (x, y, z, metres). A
+## moustache covers at least MOUSTACHE_AREA of it (square metres; the
+## handlebar moustache kept 0 before #173, only its curled tips, and the
+## braided beard 0, no moustache at all; since, 9.5 and 4 cm²).
+const MIDDLE := 0.012
+const UPPER_LIP_LOW := 1.60
+const UPPER_LIP_HIGH := 1.63
+const FACE_FRONT := 0.12
+const MOUSTACHE_AREA := 0.0002
+## In the middle, a moustache reaches up to SUBNASALE (the neutral body's
+## upper lip's top, under its nose), give or take UNDER_NOSE, and stays
+## below the tip of its nose, NOSE_TIP (y, metres). Fitted by the bust's
+## face alone, the braided beard's moustache lay over the nose.
+const SUBNASALE := 1.625
+const UNDER_NOSE := 0.01
+const NOSE_TIP := 1.637
 
 
 ## The vertices of [param id]'s mesh in the body's space, and its triangles
@@ -174,3 +198,41 @@ func test_the_receding_hair_covers_the_back_of_the_cranium() -> void:
 		if point.y > ABOVE_EARS and point.z > RECEDING_FRONT:
 			front += 1
 	assert_eq(front, 0, "%s has %d vertices on the front of the scalp" % [RECEDING, front])
+
+
+## The ids of the beards in tools/blender/hair_styles.json that give a
+## "moustache".
+static func moustache_ids() -> PackedStringArray:
+	var found := PackedStringArray()
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(STYLES_JSON))
+	if data is Dictionary:
+		for style: Dictionary in data.get("styles", []):
+			if style.get("kind") == "beard" and style.has("moustache"):
+				found.append(style.id)
+	return found
+
+
+func test_a_moustache_is_whole_and_on_the_upper_lip() -> void:
+	var ids := moustache_ids()
+	assert_gt(ids.size(), 0, "some beards give a moustache")
+	for id: String in ids:
+		var mesh := _mesh(id)
+		var points: PackedVector3Array = mesh.points
+		var triangles: PackedInt32Array = mesh.triangles
+		var area := 0.0
+		for t in range(0, triangles.size(), 3):
+			var a := points[triangles[t]]
+			var b := points[triangles[t + 1]]
+			var c := points[triangles[t + 2]]
+			var middle := (a + b + c) / 3.0
+			if absf(middle.x) < MIDDLE and middle.y > UPPER_LIP_LOW and middle.y < UPPER_LIP_HIGH \
+					and middle.z > FACE_FRONT:
+				area += (b - a).cross(c - a).length() / 2.0
+		assert_gt(area, MOUSTACHE_AREA,
+				"%s covers %.1f cm² of the middle of the upper lip" % [id, area * 10000.0])
+		var top := -INF
+		for point in points:
+			if absf(point.x) < MIDDLE and point.z > FACE_FRONT:
+				top = maxf(top, point.y)
+		assert_between(top, SUBNASALE - UNDER_NOSE, NOSE_TIP,
+				"%s reaches %.1f cm above the base of the nose in the middle" % [id, (top - SUBNASALE) * 100.0])
