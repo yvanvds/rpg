@@ -18,11 +18,13 @@ const COMMON := "common"
 ## ([method deep_topics_text]), and the NPC reaches one with a lookup
 ## ([method find_topic]).
 const DEEP := "deep"
-## Known by hearsay only, and not in the prompt (until #116).
+## Known by hearsay only: when it comes up, the prompt has the NPC's own
+## telling of it ([method hearsay_text]), never the entry's text.
 const RUMOUR := "rumour"
-## The most characters of full entry texts one prompt carries because they
-## came up; the newest mentions go first, and the others stay in brief. At
-## least WorldData.LORE_TEXT_MAX, so that any one entry fits.
+## The most characters of full entry texts, and of tellings of rumours, one
+## prompt carries because they came up; the newest mentions go first, and the
+## others stay in brief (a rumour stays out). At least
+## WorldData.LORE_TEXT_MAX, so that any one entry fits.
 const MENTIONED_MAX_CHARS := 500
 ## The most characters of topic names one deep scope lists in the prompt; a
 ## lookup finds the topics left out by name all the same.
@@ -89,25 +91,75 @@ static func mentioned(entries: Array[Dictionary], lines: PackedStringArray) -> A
 ## up: the village section describes the one and names the others.
 ## [param used] characters of that cap are taken already (by the text the
 ## NPC looked up this turn).
+## [param tellings] are the NPC's tellings of its rumours
+## (NpcMemory.tellings_by_id), which take from the cap too.
 static func prompt_text(npc: Dictionary, world: WorldDataScript, heard: PackedStringArray = [],
-		used := 0) -> String:
+		used := 0, tellings := {}) -> String:
 	var home := str(world.village_of(npc).get("id", ""))
-	var known := entries_at(npc, world, COMMON)
-	if home != "":
-		known.erase(world.lore_entries.get(home, {}))
-	var full := {}
-	for entry in mentioned(known, heard):
-		var length := str(entry.text).length()
-		if used + length <= MENTIONED_MAX_CHARS:
-			used += length
-			full[entry.id] = true
+	var known := _common_but_home(npc, world)
+	var full := came_up(npc, world, heard, used, tellings)
 	var lines := PackedStringArray()
 	for entry in known:
-		if full.has(entry.id):
+		if full.has(entry):
 			lines.append("- %s: %s" % [entry.name, entry.text])
 		elif home == "" or entry.get("village", "") != home:
 			lines.append("- %s: %s" % [entry.name, entry.get("summary", entry.text)])
 	return "\n".join(lines)
+
+
+## [param npc]'s common entries without its own village, which has a section
+## of its own in the prompt.
+static func _common_but_home(npc: Dictionary, world: WorldDataScript) -> Array[Dictionary]:
+	var home := str(world.village_of(npc).get("id", ""))
+	var known := entries_at(npc, world, COMMON)
+	if home != "":
+		known.erase(world.lore_entries.get(home, {}))
+	return known
+
+
+## The common and rumour entries [param npc]'s prompt gives more than a brief
+## of: those named in [param heard], the newest mention first, as far as
+## [constant MENTIONED_MAX_CHARS] goes. A common entry takes its text's
+## length, a rumour that of its telling in [param tellings], or of the
+## longest one while the NPC has none yet. For the other parameters see
+## [method prompt_text].
+static func came_up(npc: Dictionary, world: WorldDataScript, heard: PackedStringArray, used := 0,
+		tellings := {}) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for entry in mentioned(_common_but_home(npc, world) + entries_at(npc, world, RUMOUR), heard):
+		var length := str(entry.text).length()
+		if depth_of(npc, entry) == RUMOUR:
+			var id := telling_id(entry)
+			length = str(tellings[id]).length() if tellings.has(id) else NpcMemory.MAX_TELLING_CHARS
+		if used + length <= MENTIONED_MAX_CHARS:
+			used += length
+			result.append(entry)
+	return result
+
+
+## The hearsay section of [param npc]'s prompt: its tellings of the rumour
+## entries that came up, one a line; one it has no telling of is left out.
+## The parameters are those of [method prompt_text].
+static func hearsay_text(npc: Dictionary, world: WorldDataScript, heard: PackedStringArray, used := 0,
+		tellings := {}) -> String:
+	var lines := PackedStringArray()
+	for entry in rumours_that_came_up(npc, world, heard, used, tellings):
+		if tellings.has(telling_id(entry)):
+			lines.append("- %s: %s" % [entry.name, tellings[telling_id(entry)]])
+	return "\n".join(lines)
+
+
+## The rumour entries that came up (see [method came_up]), whether
+## [param npc] has a telling of them yet or not.
+static func rumours_that_came_up(npc: Dictionary, world: WorldDataScript, heard: PackedStringArray,
+		used := 0, tellings := {}) -> Array[Dictionary]:
+	return came_up(npc, world, heard, used, tellings).filter(func(entry: Dictionary) -> bool:
+		return depth_of(npc, entry) == RUMOUR)
+
+
+## The id an NPC keeps its telling of [param entry] under (NpcHearsay).
+static func telling_id(entry: Dictionary) -> String:
+	return "lore:%s" % entry.id
 
 
 ## What [param npc] knows in depth, a line per scope in its sheet's order,

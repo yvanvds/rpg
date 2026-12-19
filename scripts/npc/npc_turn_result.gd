@@ -28,7 +28,7 @@ var error := ""
 ## The parsed, schema-checked reply; null on a provider failure.
 var reply: Variant = null
 ## How long the AI requests took, in seconds (both, in a turn with a
-## lookup).
+## lookup, and the blurring of a rumour that came up first).
 var duration_sec := 0.0
 
 

@@ -33,6 +33,13 @@ static func _full_memory(id: String) -> NpcMemory:
 	return memory
 
 
+## Gives [param memory] the longest telling of every lore entry.
+static func _add_tellings(memory: NpcMemory, world: WorldDataScript) -> void:
+	for entry: Dictionary in world.lore_entries.values():
+		if NpcKnowledge.depth_of(world.get_npc(memory.npc_id), entry) == NpcKnowledge.RUMOUR:
+			memory.add_telling(NpcKnowledge.telling_id(entry), "T".repeat(NpcMemory.MAX_TELLING_CHARS))
+
+
 ## Hooks answering the quest actions from a QuestLog, as the village's do.
 class QuestHooks:
 	extends NpcWorldHooks
@@ -50,9 +57,15 @@ class QuestHooks:
 
 ## One line naming each lore entry of [param world], the longest text first:
 ## the most lore that can come up at once.
-static func _every_lore_name(world: WorldDataScript) -> PackedStringArray:
+## Those [param npc] knows only as a rumour come first, so that its
+## tellings of them get their place under the cap.
+static func _every_lore_name(world: WorldDataScript, npc: Dictionary) -> PackedStringArray:
 	var entries := world.lore_entries.values()
-	entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.text.length() > b.text.length())
+	var is_rumour := func(entry: Dictionary) -> bool: return NpcKnowledge.depth_of(npc, entry) == NpcKnowledge.RUMOUR
+	entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if is_rumour.call(a) != is_rumour.call(b):
+			return is_rumour.call(a)
+		return a.text.length() > b.text.length())
 	return PackedStringArray(entries.map(func(entry: Dictionary) -> String: return entry.name))
 
 
@@ -162,7 +175,7 @@ func test_what_the_npc_knows_about_the_player() -> void:
 	assert_string_contains(prompt, "What you know about the player:\nHow you feel about them: friendly "
 			+ "(25, from -100 hostile to 100 devoted). You were happy when you last spoke with them.")
 	assert_string_contains(prompt, "What you hold on to about them:\n- Helped fix the boiler.\n- Is an elf.")
-	assert_string_contains(prompt, "Your earlier dealings with them, as you remember them:\nSUMMARY_MARKER")
+	assert_string_contains(prompt, "Your earlier dealings with them:\nSUMMARY_MARKER")
 	assert_string_contains(prompt, "Your last talks with them, word for word (oldest first):\n"
 			+ "[day 2, 10:30] Player: Nice gears.\n[day 2, 10:30] Ada: Patented, every one.")
 	assert_true(prompt.find("What you know about the player") < prompt.find("How to answer"))
@@ -298,6 +311,7 @@ func test_every_game_npc_prompt_has_lore_personality_goals_and_fits_the_budget()
 
 		# With the memory filled to every cap, it still fits.
 		var memory := _full_memory(id)
+		_add_tellings(memory, world)
 		var full := NpcPromptBuilder.build_system_prompt(id, world, _actions, memory, memory.recent)
 		gut.p("%s with a full memory: %d characters (memory section: %d)" % [id, full.length(),
 				NpcPromptBuilder.memory_text(npc, memory, memory.recent).length()])
@@ -318,10 +332,12 @@ func test_every_game_npc_prompt_has_lore_personality_goals_and_fits_the_budget()
 			memory.summary = player_name + " " + memory.summary.substr(player_name.length() + 1)
 			var busiest := NpcPromptBuilder.build_system_prompt(id, world, actions, memory, memory.recent, null,
 					hooks.quest_prompt_text(npc), player_name, _looks("human", {"height": 1.0, "weight": 1.0}),
-					_every_lore_name(world))
+					_every_lore_name(world, npc))
 			gut.p("%s with a full memory and the busiest quests (%s): %d characters (quests: %d, actions: %d)"
 					% [id, "on its quest" if accepted else "its offer waiting", busiest.length(),
 					hooks.quest_prompt_text(npc).length(), actions.length()])
+			assert_eq(busiest.contains("T".repeat(NpcMemory.MAX_TELLING_CHARS)), id != "fizzwick",
+					"the longest telling is in it: all but Fizzwick know Gearhaven by rumour")
 			assert_string_contains(busiest, "The player's quests")
 			assert_string_contains(busiest, "complete_quest" if accepted else "accept_quest")
 			assert_string_contains(busiest, "unusually tall and heavyset for a human. You have learnt their name: "
@@ -334,7 +350,7 @@ func test_every_game_npc_prompt_has_lore_personality_goals_and_fits_the_budget()
 			var answering := NpcPromptBuilder.build_system_prompt(id, world,
 					registry.describe_for_prompt(npc, [NpcActionRegistry.LOOKUP]), memory, memory.recent, null,
 					hooks.quest_prompt_text(npc), player_name, _looks("human", {"height": 1.0, "weight": 1.0}),
-					_every_lore_name(world), longest)
+					_every_lore_name(world, npc), longest)
 			gut.p("  and answering after a lookup: %d characters" % answering.length())
 			assert_string_contains(answering, longest.text)
 			assert_lt(answering.length(), NpcPromptBuilder.CHAR_BUDGET, "%s's second prompt fits the budget" % id)

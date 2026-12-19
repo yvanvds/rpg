@@ -20,6 +20,12 @@ extends RefCounted
 ## line (NpcTurnResult.stall), and the second, whose prompt has the entry
 ## looked up, is the answer. At most one lookup per turn.
 ##
+## [b]Rumours.[/b] What the NPC knows only by hearsay it tells in a version of
+## its own, blurred from the full text once and kept in its memory
+## (NpcHearsay). When one comes up that it has no telling of yet, the turn
+## first waits for that, and only then asks for the reply. Without a memory
+## there is nowhere to keep it, and rumours stay out of the prompt.
+##
 ## With an NpcMemory ([member memory]), the NPC remembers the player across
 ## conversations: the prompt carries its memory, every exchange is added to
 ## the memory's recent lines, the remember action adds facts (when the
@@ -123,6 +129,9 @@ func _init(id: String, world_data: NpcPromptBuilder.WorldDataScript, ai_provider
 ## when the NPC has said its stalling line and looks something up: the
 ## answer is still to come, and [param on_speech] then starts again with it.
 func take_turn(player_message: String, on_speech := Callable(), on_stall := Callable()) -> NpcTurnResult:
+	var started := Time.get_ticks_msec()
+	await _hear_rumours(_heard(player_message))
+	var waited_sec := (Time.get_ticks_msec() - started) / 1000.0
 	var turn := resolve(await _ask(player_message, on_speech))
 	# When nobody is there any more to hear the answer, it is not asked for.
 	if turn.looked_up != "" and not _abandoned:
@@ -142,8 +151,40 @@ func take_turn(player_message: String, on_speech := Callable(), on_stall := Call
 			# it came in) is not remembered either.
 			if not _abandoned:
 				_own_lines.append(memory.add_line("npc", turn.speech))
+	turn.duration_sec += waited_sec
 	_abandoned = false
 	return turn
+
+
+## Sees to it that the NPC has its telling of each rumour that comes up in
+## [param heard]; no request is made for one it has. New ones are made one
+## after the other (only a few fit in a prompt, see NpcKnowledge.came_up).
+## One that fails is left for the next turn it comes up in, and so are those
+## after it: the provider is likely out of reach.
+func _hear_rumours(heard: PackedStringArray) -> void:
+	if memory == null:
+		return
+	var told := {}
+	while true:
+		# Asked again after each one: a short telling leaves room for another.
+		var left := NpcKnowledge.rumours_that_came_up(npc, world, heard, 0, memory.tellings_by_id()).filter(
+				func(entry: Dictionary) -> bool: return not told.has(entry.id))
+		if left.is_empty():
+			return
+		var entry: Dictionary = left[0]
+		told[entry.id] = true
+		if await NpcHearsay.telling_of(NpcKnowledge.telling_id(entry), entry.name, entry.text, npc, memory,
+				provider, timeout_sec) == "":
+			return
+
+
+## What was said in this conversation, newest first: [param player_message],
+## then the lines of [member history].
+func _heard(player_message: String) -> PackedStringArray:
+	var heard := PackedStringArray([player_message])
+	for i in range(history.size() - 1, -1, -1):
+		heard.append(str(history[i].get("text", "")))
+	return heard
 
 
 ## The second half of a turn whose first reply, [param first], needs
@@ -170,15 +211,12 @@ func _answer_after(first: NpcTurnResult, player_message: String, on_speech: Call
 ## NpcPromptBuilder.build_system_prompt).
 func _ask(player_message: String, on_speech: Callable, stall := "", recalled := {}) -> AiResult:
 	var quests := registry.hooks.quest_prompt_text(npc) if registry.hooks != null else ""
-	var heard := PackedStringArray([player_message])
-	for i in range(history.size() - 1, -1, -1):
-		heard.append(str(history[i].get("text", "")))
 	var without: Array[String] = []
 	if stall != "":
 		without.append(NpcActionRegistry.LOOKUP)
 	var system_prompt := NpcPromptBuilder.build_system_prompt(npc_id, world,
 			registry.describe_for_prompt(npc, without), memory, earlier_lines(), inventory, quests, player_name,
-			player_looks, heard, recalled)
+			player_looks, _heard(player_message), recalled)
 	var user_message := NpcPromptBuilder.build_user_message(npc, player_message, history, stall)
 	var on_partial := Callable()
 	if on_speech.is_valid():

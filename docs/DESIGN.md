@@ -205,6 +205,20 @@ lookup turn in the same state with the longest entry looked up:
 
 (Marta knows no scope in depth, so `lookup` is not listed for her.)
 
+**Rumours (#116)** add at most about 380 characters when one comes up: the
+NPC's telling (at most 280, taken from the same 500 characters as the lore in
+full) and the section's title. Shorter wording of the reply format, the
+`remember` and `offer_quest` lines and the memory and quest titles pays for
+part of it, and the budget did not move. The busiest prompts, with the longest
+telling in them (Fizzwick has no rumours):
+
+| NPC | Busiest before #116 | After | Answering after a lookup |
+|---|---|---|---|
+| Brannoc | 13,565 | 13,603 | 13,355 |
+| Elowen | 13,874 | 13,902 | 13,654 |
+| Fizzwick | 13,594 | 13,484 | 13,463 |
+| Marta | 12,949 | 12,985 | 13,016 |
+
 **Response schema** (passed to the provider as JSON Schema):
 
 ```json
@@ -485,11 +499,20 @@ an `NpcMemory` (`scripts/npc/npc_memory.gd`). Memory has three layers:
    nudges it (happy +1, annoyed -1, angry -2). The NPC's mood at the end of
    the last exchange is kept too.
 
+Beside these, the memory keeps the NPC's **tellings**: what it knows only by
+hearsay, in the words it tells it in (`{"id", "telling", "day", "time"}`; see
+[Rumours](#rumours)). They are not about the player, so compaction leaves them
+alone. At most **24** are kept, of at most **280 characters** each; one more
+makes the NPC forget the one that has not come up for longest. A save from
+before #116 has none, and needs no migration.
+
 **In the prompt**, under "What you know about the player": the attitude and
 label, the last mood, the facts, the summary, and the newest verbatim lines
 from earlier conversations (oldest first, with their game time) that fit in
 **1,200 characters**, each cut at 300. Lines of the current conversation are
-left out there, since they are in the user message. With all caps full the
+left out there, since they are in the user message. The tellings are not in
+this section but in one of their own, and only when they come up. With all
+caps full the
 section is about 3,850 characters (see the
 [prompt budget](#npc-turn-protocol)).
 
@@ -505,7 +528,8 @@ decided in [World events](#world-events).
 ## Knowledge, events and the law
 
 **Decided (2026-12-15, #113).** Built so far: the
-[knowledge scopes](#knowledge-scopes) (#114) and [lookups](#lookups) (#115).
+[knowledge scopes](#knowledge-scopes) (#114), [lookups](#lookups) (#115) and
+[rumours](#rumours) of far places (#116).
 The issues that build the rest
 are listed under [Order of work](#order-of-work) below; each updates this
 section as it lands.
@@ -558,8 +582,9 @@ is described in [World data](#world-data)):
   fit stays in brief.
 - The NPC's own village is always described, and its places are listed by name
   for `walk_to`; a place's description comes in when the place is named.
-- `deep` and `rumour` entries stay out of the prompt, even when named. A deep
-  one is reached by a [lookup](#lookups); rumours wait for #116. The prompt
+- The text of a `deep` or `rumour` entry stays out of the prompt, even when
+  named. A deep one is reached by a [lookup](#lookups); of a rumour the prompt
+  has the NPC's own [telling](#rumours), when its name comes up. The prompt
   says which scopes the NPC knows in depth and names their topics ("You know
   smithing in depth. Topics to look up: iron and steel, tempering."), those
   that came up in the talk first, up to 120 characters of names a scope
@@ -612,6 +637,36 @@ is described in [World data](#world-data)):
   needed, then **kept in that NPC's memory**, so they tell it the same way
   every time. Second-hand news of [events](#world-events) is blurred the
   same way.
+
+**As built** (#116; `NpcHearsay`, `scripts/npc/npc_hearsay.gd`):
+
+- A rumour is needed when its name or an alias comes up, in the player's
+  message or the recent lines, as for a common entry in full; its telling
+  counts towards the same 500 characters. Until then the prompt says nothing
+  of it.
+- The NPC's first telling is made **before the turn's reply is asked for**: the
+  player sees the thinking dots for longer, that once. A stalling line as in a
+  [lookup](#lookups) was not chosen: the engine sees by itself that the name
+  came up, where a lookup needs the model to propose it, so stalling would add a
+  second smart-tier request to the turn.
+- The fast tier gets the full entry and the NPC's race, role and personality
+  (not its secrets), and writes one to three sentences: one or two striking
+  things in other words, one of them a little wrong, coloured by who tells it.
+  The smart tier never sees the full entry, only the telling, in a section
+  "What you know only by hearsay" that says to tell it as such and add nothing.
+- The telling is kept in the [memory](#npc-memory), under an id. A blur that
+  fails (an error, 20 s without an answer, an empty or JSON-wrapped telling)
+  keeps nothing: the entry is left out of that turn, and the next turn it comes
+  up in tries again. Without a memory (the debug chat) rumours stay out.
+- `NpcHearsay.telling_of(id, subject, text, …)` blurs **any** text for an NPC
+  and keeps it under the caller's id (lore uses `lore:<entry id>`), for news of
+  events (#117).
+- **Measured** (Haiku, eight tellings of Gearhaven): 5.5–9.2 s each; the four
+  made with the model's thinking off were no faster. Marta's first words came after
+  10.9 s in a turn that needed a telling and after 2.8 s in the next. Her
+  telling: "A gnome city far down the river, with a waterfall turning every
+  wheel, and grime settling on the poor streets while moneyed folk buy up the
+  engines."
 
 ### Crafting in several steps
 
@@ -724,7 +779,7 @@ is described in [World data](#world-data)):
 ### Order of work
 
 1. #114 Knowledge scopes (the prompt-scaling part): done.
-2. #115 Lookups with a stalling line: done; #116 rumours.
+2. #115 Lookups with a stalling line: done; #116 rumours: done.
 3. #117 The event log and its spread.
 4. #118 Conduct and reputation; #119 witnesses, evidence and theft.
 5. #120 Suspicion.

@@ -69,7 +69,7 @@ func test_naming_an_entry_in_scope_gives_it_in_full() -> void:
 func test_naming_an_entry_out_of_scope_deep_or_rumour_changes_nothing() -> void:
 	assert_eq(_prompt(_world, "bo", ["Tell me of Farport, millstones and the bylaws."]), _prompt(_world, "bo"))
 	assert_eq(_prompt(_world, "ada", ["Tell me of Farport, millstones and the bylaws."]), _prompt(_world, "ada"),
-			"a deep entry waits for a lookup, and rumours for #116")
+			"a deep entry waits for a lookup, a rumour for her telling of it (test_npc_hearsay.gd)")
 
 
 func test_the_entries_in_full_are_capped_newest_mention_first() -> void:
@@ -81,6 +81,12 @@ func test_the_entries_in_full_are_capped_newest_mention_first() -> void:
 	assert_string_contains(prompt, "M".repeat(size))
 	assert_string_contains(prompt, "FAIR_SUMMARY", "the older mention stays in brief")
 	assert_false(prompt.contains("F".repeat(size)))
+
+
+func test_naming_the_own_village_takes_nothing_from_the_cap() -> void:
+	_world.get_lore_entry("hamlet").text = "H".repeat(WorldDataScript.LORE_TEXT_MAX)
+	assert_string_contains(_prompt(_world, "bo", ["Hamlet?", "The fair?"]), "FAIR_TEXT",
+			"the village has its own section")
 
 
 func test_a_longer_name_does_not_also_name_a_shorter_one_in_it() -> void:

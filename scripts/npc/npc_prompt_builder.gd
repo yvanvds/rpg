@@ -54,7 +54,8 @@ const VISIBLE_TRAIT_SHARE := 0.5
 ## (Player.appearance) are who the player is; see [method player_text].
 ## [param heard] is what was said in this conversation, newest first (the
 ## player's new line, then the recent lines): the lore entries it names are
-## given in full (NpcKnowledge.prompt_text).
+## given in full (NpcKnowledge.prompt_text), and a rumour as the NPC tells
+## it, once [param memory] holds its telling (NpcKnowledge.hearsay_text).
 ## [param recalled] is what the NPC looked up this turn, for the request that
 ## answers: [code]{"name": String, "text": String}[/code] (a lore entry will
 ## do), or {}. Its text counts towards the cap on lore in full, so this
@@ -80,8 +81,11 @@ static func build_system_prompt(npc_id: String, world: WorldDataScript, action_l
 		_add_section(parts, "Your village", "%s\nNamed places (id: name): %s"
 				% [village.description, ", ".join(village.places.map(
 					func(p: Dictionary) -> String: return "%s: %s" % [p.id, p.name]))])
-	_add_section(parts, "What you know of the world", NpcKnowledge.prompt_text(npc, world, heard,
-			str(recalled.get("text", "")).length()))
+	var used := str(recalled.get("text", "")).length()
+	var tellings := memory.tellings_by_id() if memory != null else {}
+	_add_section(parts, "What you know of the world", NpcKnowledge.prompt_text(npc, world, heard, used, tellings))
+	_add_section(parts, "What you know only by hearsay (tell it as such, no clearer than this, and add nothing)",
+			NpcKnowledge.hearsay_text(npc, world, heard, used, tellings))
 	var faction := world.get_faction(str(npc.get("faction", "")))
 	if not faction.is_empty():
 		_add_section(parts, "Your faction", "%s. %s Its aims: %s"
@@ -109,16 +113,16 @@ static func build_system_prompt(npc_id: String, world: WorldDataScript, action_l
 				npc.get("quest_seed", ""))
 	_add_section(parts, "The player, as you see them", player_text(player_name, player_looks, memory))
 	_add_section(parts, "What you know about the player", memory_text(npc, memory, earlier_lines))
-	_add_section(parts, "The player's quests (quest ids in parentheses)", quests)
+	_add_section(parts, "The player's quests (ids in parentheses)", quests)
 
 	parts.append("""How to answer: reply with one JSON object and nothing else:
 {"speech": "...", "mood": "...", "attitude_delta": 0, "actions": [...]}
 - "speech": what you say aloud to the player, in character, in one to four sentences. No stage directions.
 - "mood": your mood after this exchange, one of: %s.
-- "attitude_delta": how much this exchange changed how you feel about the player, a whole number \
-from -%d to %d; 0 for most exchanges.
-- "actions": things you decide to do, as objects; use [] if you only talk. The game checks each action \
-and may not allow it, so never claim in "speech" that an action has already happened.
+- "attitude_delta": how much it changed how you feel about the player, a whole number from -%d to %d, \
+mostly 0.
+- "actions": things you decide to do, as objects; use [] if you only talk. The game checks each one and may not \
+allow it, so never say in "speech" that it has happened.
 
 You know only what is written here and what comes with your own trade. Asked about anything else \
 (another's craft, a far place), say in character that you do not know, or who might.
@@ -150,7 +154,7 @@ static func memory_text(npc: Dictionary, memory: NpcMemory, earlier_lines: Array
 		parts.append("What you hold on to about them:\n" + _bullets(memory.facts.map(
 				func(f: Dictionary) -> String: return str(f.fact).left(NpcMemory.MAX_FACT_CHARS))))
 	if memory.summary != "":
-		parts.append("Your earlier dealings with them, as you remember them:\n"
+		parts.append("Your earlier dealings with them:\n"
 				+ memory.summary.left(NpcMemory.SUMMARY_MAX_CHARS))
 	if not earlier_lines.is_empty():
 		var npc_name := npc_display_name(npc)

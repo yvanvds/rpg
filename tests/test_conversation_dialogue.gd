@@ -265,6 +265,46 @@ func test_a_lookup_shows_the_stall_then_the_thinking_dots_then_the_answer() -> v
 	_conversation.speech_streamed.disconnect(watch)
 
 
+func test_a_rumour_is_waited_for_with_the_thinking_dots_once_and_is_saved() -> void:
+	var telling := "So big a town that the soot never settles, or so the bargemen say."
+	var marta := _npc("marta")
+	marta.memory.clear()
+	await _open(marta)
+	var thinking: BvThinking = _node("Thinking")
+	_fake.received.clear()
+	_fake.replies.append({"text": JSON.stringify({"telling": telling}), "delay_sec": 0.4})
+	_reply("Gearhaven, love? Never been. All soot, I hear.", "curious", [], 0.4)
+	_conversation.send_message("Have you ever been to Gearhaven?")
+	await wait_until(func() -> bool: return _fake.received.size() == 2, TIMEOUT, "the blur is done")
+	assert_true(thinking.is_visible_in_tree(), "she is still thinking")
+	assert_eq(_conversation.get_line_text(), "", "nothing is said before the reply")
+	assert_false(_node("MessageInput").editable)
+	var turn := await _wait_turn()
+	assert_false(turn.fallback, turn.error)
+	assert_eq(_conversation.get_line_text(), turn.speech)
+	assert_false(thinking.visible)
+	assert_eq(_fake.received.map(func(job: AiJob) -> String: return job.tier),
+			[AiProvider.TIER_FAST, AiProvider.TIER_SMART])
+	assert_string_contains(_fake.received[1].system_prompt, "- Gearhaven: " + telling)
+	assert_false(_fake.received[1].system_prompt.contains("Piston Gate"), "the full entry stays out")
+	assert_false(_conversation.get_transcript_text().contains(telling), "the telling is hers, not a line")
+	_conversation.close()
+
+	# Saved and loaded, it is the same telling, with no second request for it.
+	assert_eq(_saves.save_game(), OK)
+	marta.memory.clear()
+	assert_eq(_saves.load_game(), OK)
+	assert_eq(marta.memory.tellings_by_id(), {"lore:gearhaven": telling})
+	await _open(marta)
+	_reply("As I said, dearie: soot.", "neutral", [], 0.05)
+	_conversation.send_message("Tell me of Gearhaven again.")
+	await _wait_turn()
+	assert_eq(_fake.received.size(), 3)
+	assert_string_contains(_fake.received[2].system_prompt, "- Gearhaven: " + telling)
+	_conversation.close()
+	marta.memory.clear()
+
+
 func test_the_thinking_dots_stand_still_with_reduced_motion() -> void:
 	ProjectSettings.set_setting(UiMotion.REDUCE_MOTION_SETTING, true)
 	await _open(_npc("marta"))

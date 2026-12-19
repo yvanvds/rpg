@@ -129,8 +129,7 @@ static func create_default(hooks: NpcWorldHooks = null, memory: NpcMemory = null
 			noop)
 
 	r.register(REMEMBER, "{\"type\": \"%s\", \"fact\": \"<one fact about the player>\"}: " % REMEMBER
-			+ "keep for good something worth remembering about the player (their name, a promise, a deed, "
-			+ "a wrong); at most %d characters" % NpcMemory.MAX_FACT_CHARS,
+			+ "keep it for good, when it is worth it (their name, a promise, a deed, a wrong); at most %d characters" % NpcMemory.MAX_FACT_CHARS,
 			func(action: Dictionary, _npc: Dictionary) -> String:
 				return remember_error(action, memory),
 			func(action: Dictionary, _npc: Dictionary) -> void:
@@ -171,7 +170,7 @@ static func create_default(hooks: NpcWorldHooks = null, memory: NpcMemory = null
 		return func(npc: Dictionary) -> bool: return hooks.quest_action_available(npc, type_name)
 	r.register(OFFER_QUEST,
 			"{\"type\": \"%s\", \"title\": \"<a few words>\", \"description\": \"<a sentence or two>\", " % OFFER_QUEST
-			+ "\"objectives\": [<1 to 3>], \"reward\": <reward>}: offer the player a task when it fits; they say yes or no. "
+			+ "\"objectives\": [<1 to 3>], \"reward\": <reward>}: offer a task when it fits; they say yes or no. "
 			+ "Objectives: {\"type\": \"fetch\", \"item_id\": \"<item or material>\", \"count\": <1-10>} (they bring it), "
 			+ "{\"type\": \"deliver\", \"item_id\": \"<item you own; you hand it over>\", \"npc_id\": \"<first name>\"}, "
 			+ "{\"type\": \"visit\", \"place_id\": \"<id>\"}, "
@@ -196,7 +195,7 @@ static func create_default(hooks: NpcWorldHooks = null, memory: NpcMemory = null
 
 	r.register(COMPLETE_OBJECTIVE,
 			"{\"type\": \"%s\", \"quest_id\": \"<id>\"}: the player has talked with you about " % COMPLETE_OBJECTIVE
-			+ "what another's quest sent them to you for",
+			+ "what another's quest sent them for",
 			func(action: Dictionary, npc: Dictionary) -> String:
 				var err := string_param_error(action, "quest_id")
 				return err if err != "" else hooks.check_complete_objective(npc, action.quest_id),

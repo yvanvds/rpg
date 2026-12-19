@@ -20,10 +20,15 @@ extends RefCounted
 ##    [constant FACT_OVERFLOW] more may wait), the next compaction asks which
 ##    are the least important and forgets those.
 ##
+## Beside them, [member tellings]: what the NPC has only heard of (a far
+## place, say), in the words it keeps telling it in (NpcHearsay). They are
+## not about the player, and compaction leaves them alone.
+##
 ## A line in [member recent]:
 ## [code]{"speaker": "player" or "npc", "text": String, "day": int, "time": "HH:MM"}[/code].
 ## A fact: [code]{"fact": String, "day": int, "time": "HH:MM"}[/code].
-## Both may carry an optional [code]"source"[/code] (an NPC id), for facts
+## A telling: [code]{"id": String, "telling": String, "day": int, "time": "HH:MM"}[/code].
+## Each may carry an optional [code]"source"[/code] (an NPC id), for facts
 ## and lines heard from someone else rather than first-hand (gossip, later);
 ## when it is absent the NPC was there.
 
@@ -44,6 +49,11 @@ const FACT_OVERFLOW := 2
 const MAX_FACT_CHARS := 140
 ## The longest summary, in characters; a longer one from the model is cut.
 const SUMMARY_MAX_CHARS := 1000
+## The most tellings the NPC keeps; one more makes it forget the one that has
+## not come up for longest.
+const MAX_TELLINGS := 24
+## The longest telling, in characters.
+const MAX_TELLING_CHARS := 280
 const ATTITUDE_MIN := -100
 const ATTITUDE_MAX := 100
 ## The most the attitude moves in one turn, either way.
@@ -75,6 +85,9 @@ var facts: Array[Dictionary] = []
 ## Layer 3: how the NPC feels about the player, from [constant ATTITUDE_MIN]
 ## (hostile) to [constant ATTITUDE_MAX] (devoted). 0 is a stranger.
 var attitude := 0
+## What the NPC knows by hearsay, as it tells it; the one that came up last
+## is at the end.
+var tellings: Array[Dictionary] = []
 ## The NPC's mood when it last spoke to the player.
 var last_mood := "neutral"
 ## When [member recent] holds more characters than this, it needs compacting.
@@ -92,7 +105,8 @@ func _init(id := "") -> void:
 			DEFAULT_RECENT_THRESHOLD))
 
 
-## True when the NPC knows nothing of the player.
+## True when the NPC knows nothing of the player (whatever it has heard of
+## the world: [member tellings] do not count).
 func is_empty() -> bool:
 	return recent.is_empty() and summary == "" and facts.is_empty() and attitude == 0
 
@@ -103,6 +117,7 @@ func clear() -> void:
 	summary = ""
 	facts.clear()
 	attitude = 0
+	tellings.clear()
 	last_mood = "neutral"
 
 
@@ -169,6 +184,35 @@ func add_fact(fact: String, source := "") -> Dictionary:
 		entry.source = source
 	facts.append(entry)
 	return entry
+
+
+## The telling the NPC keeps under [param id], or "". It counts as having
+## come up now, so it is the last to be forgotten.
+func recall_telling(id: String) -> String:
+	for i in tellings.size():
+		if tellings[i].id == id:
+			tellings.append(tellings.pop_at(i))
+			return tellings[-1].telling
+	return ""
+
+
+## Keeps [param telling] (cut at [constant MAX_TELLING_CHARS]) under
+## [param id], in place of an earlier one; see [constant MAX_TELLINGS].
+func add_telling(id: String, telling: String) -> void:
+	tellings.assign(tellings.filter(func(held: Dictionary) -> bool: return held.id != id))
+	var entry := {"id": id, "telling": telling.left(MAX_TELLING_CHARS)}
+	entry.merge(timestamp())
+	tellings.append(entry)
+	while tellings.size() > MAX_TELLINGS:
+		tellings.pop_front()
+
+
+## Every telling by its id: [code]{id: telling}[/code].
+func tellings_by_id() -> Dictionary:
+	var by_id := {}
+	for entry in tellings:
+		by_id[entry.id] = entry.telling
+	return by_id
 
 
 ## Moves the attitude after a turn: by [param delta] (the reply's
@@ -370,6 +414,7 @@ func to_dict() -> Dictionary:
 		"facts": facts.duplicate(true),
 		"summary": summary,
 		"recent": recent.duplicate(true),
+		"tellings": tellings.duplicate(true),
 	}
 
 
@@ -389,6 +434,13 @@ func from_dict(data: Dictionary) -> void:
 			var line := {"speaker": "npc" if str(entry.get("speaker", "")) == "npc" else "player"}
 			line.merge(_entry(entry, "text"))
 			recent.append(line)
+	for entry in data.get("tellings", []):
+		if entry is Dictionary and str(entry.get("id", "")) != "" and str(entry.get("telling", "")) != "":
+			var telling := {"id": str(entry.id)}
+			telling.merge(_entry(entry, "telling"))
+			telling.telling = telling.telling.left(MAX_TELLING_CHARS)
+			tellings.append(telling)
+	tellings = tellings.slice(-MAX_TELLINGS)
 
 
 static func _entry(data: Dictionary, text_key: String) -> Dictionary:
