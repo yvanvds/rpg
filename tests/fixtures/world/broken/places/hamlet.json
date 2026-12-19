@@ -2,6 +2,7 @@
 	"id": "hamlet",
 	"name": "Hamlet",
 	"description": "HAMLET_DESCRIPTION_MARKER.",
+	"scopes": ["hamlet"],
 	"places": [
 		{
 			"id": "inn",

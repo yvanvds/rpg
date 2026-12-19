@@ -24,6 +24,7 @@
 		"Brannoc sends Company letters with the morning coach almost every day.",
 		"Elowen's wind chimes went silent the week the survey stakes went up."
 	],
+	"scopes": {"mossbrook": "common", "tinkering": "deep", "gearhaven": "common"},
 	"relationships": {
 		"npcs": {
 			"brannoc": "His supplier and drinking companion. Admires the steam bellows; uneasy about the mine, but loves the crystal.",

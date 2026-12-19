@@ -24,6 +24,7 @@
 	"knows": [
 		"The mill wheel squeaks."
 	],
+	"scopes": {"hamlet": "common"},
 	"relationships": {
 		"npcs": {
 			"nobody": "Who?"

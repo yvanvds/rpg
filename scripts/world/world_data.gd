@@ -8,8 +8,11 @@ extends Node
 ##
 ## Loads and validates, from [constant DEFAULT_DIR]:
 ## - `lore/world.json`: the lore bible (one object).
+## - `lore/scopes.json`: the knowledge scopes (a place, trade, rank or route).
+## - `lore/entries/<id>.json`: one lore entry each, in one or more scopes.
 ## - `factions/<id>.json`: one faction each.
-## - `places/<village id>.json`: a village and its named places.
+## - `places/<village id>.json`: a village and its named places. They are
+##   lore entries too.
 ## - `npcs/<id>.json`: one NPC sheet each.
 ## - `items/base_types.json`: the base item types (each with its stock mesh,
 ##   icon and default tint, and for gear the slot it is worn in and its
@@ -18,13 +21,18 @@ extends Node
 ## - `items/items.json`: ready-made items (an NPC's goods), each of a base
 ##   type.
 ##
+## What an NPC knows of the lore entries follows from its sheet's "scopes"
+## ([code]{scope id: depth}[/code]); see NpcKnowledge.
+##
 ## Validation checks required fields and their types, unique ids (an NPC's or
 ## faction's id must also match its file name; materials and items share one
-## id space), and that every reference resolves: an NPC's faction,
-## relationships, schedule places, model, inventory items and body; a base type's
-## usage, stats, mesh and icon, and a worn one's slot and gear piece; a
-## material's properties, mesh and icon; an item's base type, stats and
-## colours ("tint", or "tints" for gear).
+## id space, and so do lore entries, villages and places), that a lore
+## entry's name and aliases name no other entry in one of its scopes, and
+## that every reference resolves: the scopes of an entry, a village, a place
+## and an NPC; an NPC's faction, relationships, schedule places, model,
+## inventory items and body; a base type's usage, stats, mesh and icon, and a
+## worn one's slot and gear piece; a material's properties, mesh and icon; an
+## item's base type, stats and colours ("tint", or "tints" for gear).
 ## Every problem is one line in [member errors], prefixed with the file it is
 ## in. The autoload reports them with push_error at startup; tests call
 ## [method load_dir] on a fixture directory and check [member errors].
@@ -58,7 +66,8 @@ const MAX_TIER := 3
 const ICON_MASK_SUFFIX := "_mask.png"
 
 ## Field specs: field name -> kind. Kinds: "text" (non-blank string),
-## "texts" (non-empty list of non-blank strings), "age" (whole number >= 0),
+## "texts" (non-empty list of non-blank strings), "names" (the same, but the
+## list may be empty), "age" (whole number >= 0),
 ## "dict" (object), "list" (array), "string" (any string, may be empty),
 ## "bool", "tier" (whole number from 1 to [constant MAX_TIER]), "color" (an
 ## HTML colour such as "#a8603e"). A spec name ending in "?" is optional.
@@ -66,13 +75,33 @@ const LORE_FIELDS := {
 	"name": "text", "premise": "text", "balance": "text", "history": "text",
 	"magic_and_technology": "text", "tone": "text",
 }
+const SCOPES_FILE := "lore/scopes.json"
+const SCOPES_FILE_FIELDS := {"scopes": "list"}
+const SCOPE_FIELDS := {"id": "text", "kind": "text", "name": "text"}
+## What a knowledge scope can be about.
+const SCOPE_KINDS: Array[String] = ["place", "trade", "rank", "route"]
+## How well an NPC can know a scope (see NpcKnowledge).
+const SCOPE_DEPTHS: Array[String] = ["deep", "common", "rumour"]
+const LORE_ENTRY_FIELDS := {
+	"id": "text", "name": "text", "aliases": "names", "scopes": "texts", "summary?": "text", "text": "text",
+}
+## The longest summary and full text of a lore entry, in characters (a
+## village's or place's description is its full text).
+const LORE_SUMMARY_MAX := 160
+const LORE_TEXT_MAX := 500
 const FACTION_FIELDS := {"id": "text", "name": "text", "summary": "text", "description": "text", "aims": "text"}
-const VILLAGE_FIELDS := {"id": "text", "name": "text", "description": "text", "places": "list"}
-const PLACE_FIELDS := {"id": "text", "name": "text", "description": "text"}
+const VILLAGE_FIELDS := {
+	"id": "text", "name": "text", "description": "text", "scopes": "texts", "places": "list",
+	"aliases?": "names", "summary?": "text",
+}
+## A place without "scopes" is in its village's.
+const PLACE_FIELDS := {
+	"id": "text", "name": "text", "description": "text", "scopes?": "texts", "aliases?": "names", "summary?": "text",
+}
 const NPC_FIELDS := {
 	"id": "text", "name": "text", "race": "text", "age": "age", "role": "text",
 	"appearance": "text", "personality": "text", "speech_style": "text", "backstory": "text",
-	"secrets": "texts", "goals": "texts", "knows": "texts",
+	"secrets": "texts", "goals": "texts", "knows": "texts", "scopes": "dict",
 	"relationships": "dict", "schedule": "dict", "inventory": "list",
 	"faction?": "string", "model?": "text", "quest_giver?": "bool", "quest_seed?": "text",
 	"body?": "dict",
@@ -102,6 +131,13 @@ const ITEM_FIELDS := {
 var data_dir := ""
 ## The lore bible (lore/world.json).
 var lore: Dictionary = {}
+## id -> knowledge scope ("id", "kind", "name"), in file order.
+var scopes: Dictionary = {}
+## id -> lore entry: "id", "name", "aliases", "scopes", "text" (in full) and
+## optionally "summary" (in brief). First those of lore/entries/, in
+## file-name order, then each village and its places, which also have
+## "village", the village's id. NpcKnowledge picks what an NPC knows.
+var lore_entries: Dictionary = {}
 ## id -> faction, in file-name order.
 var factions: Dictionary = {}
 ## id -> village, in file-name order. A village's "places" is its list of places.
@@ -127,6 +163,8 @@ var errors: PackedStringArray = []
 
 ## id -> file the id came from, for duplicate messages.
 var _id_files := {}
+## Lore entry id -> the file it came from.
+var _lore_files := {}
 
 
 func _ready() -> void:
@@ -146,6 +184,8 @@ func _ready() -> void:
 func load_dir(dir: String) -> PackedStringArray:
 	data_dir = dir
 	lore = {}
+	scopes = {}
+	lore_entries = {}
 	factions = {}
 	villages = {}
 	places = {}
@@ -158,10 +198,18 @@ func load_dir(dir: String) -> PackedStringArray:
 	items = {}
 	errors = PackedStringArray()
 	_id_files = {}
+	_lore_files = {}
 
 	var lore_data: Variant = _read_json("lore/world.json")
 	if lore_data is Dictionary and _check_fields("lore/world.json", lore_data, LORE_FIELDS):
 		lore = lore_data
+
+	_load_scopes()
+	for file in _json_files("lore/entries"):
+		var entry: Variant = _read_json(file)
+		if entry is Dictionary and _check_fields(file, entry, LORE_ENTRY_FIELDS) \
+				and _check_id(file, entry, "lore entry", true):
+			_add_lore_entry(file, entry)
 
 	for file in _json_files("factions"):
 		var faction: Variant = _read_json(file)
@@ -173,8 +221,10 @@ func load_dir(dir: String) -> PackedStringArray:
 		var village: Variant = _read_json(file)
 		if village is Dictionary and _check_fields(file, village, VILLAGE_FIELDS) \
 				and _check_id(file, village, "village", true):
+			_add_described_entry(file, village, village)
 			_load_places(file, village)
 			villages[village.id] = village
+	_check_lore_names()
 
 	_load_items()
 
@@ -201,6 +251,11 @@ func get_faction(id: String) -> Dictionary:
 
 func get_place(id: String) -> Dictionary:
 	return places.get(id, {})
+
+
+## The lore entry [param id] (see [member lore_entries]), or {}.
+func get_lore_entry(id: String) -> Dictionary:
+	return lore_entries.get(id, {})
 
 
 func get_village(id: String) -> Dictionary:
@@ -251,6 +306,65 @@ func village_of(npc: Dictionary) -> Dictionary:
 			if not place.is_empty():
 				return get_village(place.village)
 	return {}
+
+
+func _load_scopes() -> void:
+	var data: Variant = _read_json(SCOPES_FILE)
+	if not data is Dictionary or not _check_fields(SCOPES_FILE, data, SCOPES_FILE_FIELDS):
+		return
+	for scope in _entries(SCOPES_FILE, data.scopes, "scopes", SCOPE_FIELDS):
+		if not _check_id(SCOPES_FILE, scope, "scope", false):
+			continue
+		if not scope.kind in SCOPE_KINDS:
+			errors.append("%s: scope \"%s\": unknown kind \"%s\" (expected one of %s)"
+					% [SCOPES_FILE, scope.id, scope.kind, ", ".join(SCOPE_KINDS)])
+		scopes[scope.id] = scope
+
+
+## Adds the lore entry of [param described]: [param village] itself, or one
+## of its places.
+func _add_described_entry(file: String, described: Dictionary, village: Dictionary) -> void:
+	if not _check_id(file, described, "lore entry", false):
+		return
+	var entry := {
+		"id": described.id, "name": described.name, "aliases": described.get("aliases", []),
+		"scopes": described.get("scopes", village.scopes), "text": described.description, "village": village.id,
+	}
+	if described.has("summary"):
+		entry["summary"] = described.summary
+	_add_lore_entry(file, entry)
+
+
+## Adds [param entry] to [member lore_entries] and checks its scopes and
+## lengths.
+func _add_lore_entry(file: String, entry: Dictionary) -> void:
+	var where := "%s: lore entry \"%s\"" % [file, entry.id]
+	for scope in entry.scopes:
+		if not scopes.has(scope):
+			errors.append("%s: unknown scope \"%s\"" % [where, scope])
+	if str(entry.get("summary", "")).length() > LORE_SUMMARY_MAX:
+		errors.append("%s: the summary is longer than %d characters" % [where, LORE_SUMMARY_MAX])
+	if entry.text.length() > LORE_TEXT_MAX:
+		errors.append("%s: the full text is longer than %d characters" % [where, LORE_TEXT_MAX])
+	lore_entries[entry.id] = entry
+	_lore_files[entry.id] = file
+
+
+## Checks that no two lore entries that share a scope share a name or alias
+## (in any case, with or without "the"): a player's line could not tell them
+## apart. Entries in different scopes may: every village has its well.
+func _check_lore_names() -> void:
+	var named := {}  # name -> ids of the entries called that
+	for entry: Dictionary in lore_entries.values():
+		var own := {}
+		for called: String in [entry.name] + entry.aliases:
+			own.get_or_add(NpcKnowledge.without_article(called).to_lower(), called)
+		for key: String in own:
+			for other: String in named.get(key, []):
+				if lore_entries[other].scopes.any(func(scope: Variant) -> bool: return scope in entry.scopes):
+					errors.append("%s: lore entry \"%s\": \"%s\" also names lore entry \"%s\" (in %s)"
+							% [_lore_files[entry.id], entry.id, own[key], other, _lore_files[other]])
+			named.get_or_add(key, []).append(entry.id)
 
 
 func _load_items() -> void:
@@ -374,12 +488,19 @@ func _load_places(file: String, village: Dictionary) -> void:
 		if _check_fields(where, place, PLACE_FIELDS) and _check_id(file, place, "place", false):
 			place["village"] = village.id
 			places[place.id] = place
+			_add_described_entry(file, place, village)
 
 
 func _check_npc_refs(file: String, npc: Dictionary) -> void:
 	var faction := str(npc.get("faction", ""))
 	if faction != "" and not factions.has(faction):
 		errors.append("%s: \"faction\" names unknown faction \"%s\"" % [file, faction])
+
+	for scope in npc.scopes:
+		if not scopes.has(scope):
+			errors.append("%s: \"scopes\" names unknown scope \"%s\"" % [file, scope])
+		if not npc.scopes[scope] in SCOPE_DEPTHS:
+			errors.append("%s: \"scopes.%s\" must be one of %s" % [file, scope, ", ".join(SCOPE_DEPTHS)])
 
 	var rel: Dictionary = npc.relationships
 	for key in rel:
@@ -533,6 +654,10 @@ static func _kind_problem(value: Variant, kind: String) -> String:
 			if not value is Array or value.is_empty() \
 					or value.any(func(v: Variant) -> bool: return not v is String or v.strip_edges() == ""):
 				return "must be a non-empty list of non-empty strings"
+		"names":
+			if not value is Array \
+					or value.any(func(v: Variant) -> bool: return not v is String or v.strip_edges() == ""):
+				return "must be a list of non-empty strings"
 		"age":
 			if not _is_whole(value) or value < 0:
 				return "must be a whole number >= 0"

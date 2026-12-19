@@ -1,0 +1,10 @@
+{
+	"id": "river",
+	"name": "the river",
+	"aliases": [],
+	"scopes": [
+		"hamlet",
+		"milling"
+	],
+	"text": "RIVER_TEXT."
+}

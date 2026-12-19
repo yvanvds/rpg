@@ -1,0 +1,14 @@
+{
+	"id": "iron_and_steel",
+	"name": "iron and steel",
+	"aliases": [
+		"steel",
+		"pattern welding",
+		"bloomery"
+	],
+	"scopes": [
+		"smithing"
+	],
+	"summary": "How iron is made into steel, and which of them suits what.",
+	"text": "Iron from the smelter is soft and full of slag, and is folded and hammered until it is clean. Packed in charcoal and kept at a red heat for days, it takes up the coal and becomes steel, which can be hardened; plain iron cannot. Horseshoes and hinges want iron, which bends before it breaks. Good blades have a steel edge welded to an iron back, with clean sand as a flux."
+}

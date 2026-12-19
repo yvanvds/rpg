@@ -40,6 +40,7 @@
 		"The Elder Pact, and the names of the spirits who have left.",
 		"The glowcaps at the forest edge have been dying back since the smithy chimney went up."
 	],
+	"scopes": {"mossbrook": "common", "elderwood": "common", "herbalism": "deep", "gearhaven": "rumour"},
 	"relationships": {
 		"npcs": {
 			"fizzwick": "Finds him exhausting and secretly endearing. His smokeless boiler is the first steam talk that has given her hope.",

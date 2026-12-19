@@ -1,0 +1,15 @@
+{
+	"id": "remedies",
+	"name": "herbal remedies",
+	"aliases": [
+		"remedy",
+		"healing salve",
+		"salve",
+		"poultice"
+	],
+	"scopes": [
+		"herbalism"
+	],
+	"summary": "Salves, teas and poultices, and what each of them is for.",
+	"text": "Woundwort and yarrow, bruised and simmered in beeswax, make a salve that closes cuts. Sage tea eases a sore throat, willow bark a fever, and comfrey, bound on as a poultice, helps a bone to knit. Leaves are gathered in the morning once the dew has dried, roots in autumn. Foxglove steadies a failing heart in a pinch and stops it in a spoonful, so a careful herbalist never gives it to a stranger."
+}

@@ -45,6 +45,24 @@ crystal mine** at the forest edge. Everyone has a stake in that vote.
 | `herb_garden` | Elowen's herb garden | Walled garden and cottage; the wind chimes have gone silent. |
 | `forest_edge` | the forest edge | Standing stones, glowcap mushrooms, survey stakes; the path to the old grove. |
 
+## What people know
+
+Each NPC knows only the lore in its own scopes
+([DESIGN.md](DESIGN.md#knowledge-scopes)). The scopes are in
+[`data/lore/scopes.json`](../data/lore/scopes.json), the entries in
+[`data/lore/entries/`](../data/lore/entries/).
+
+| Scope | Kind | Entries | Held by |
+|---|---|---|---|
+| `mossbrook` | place | the village and its places above, the Elderwood (`elderwood`) | all four: common |
+| `elderwood` | place | `elderwood`, the Elder Pact (`elder_pact`), the forest spirits (`forest_spirits`), the old grove (`old_grove`) | Elowen: common |
+| `gearhaven` | place | Gearhaven (`gearhaven`), the gnome city of steam, many days down the river | Fizzwick: common; the others: rumour |
+| `smithing` | trade | `tempering`, `iron_and_steel` | Brannoc: deep |
+| `mining` | trade | ember-crystal (`ember_crystal`) | Brannoc: common |
+| `herbalism` | trade | herbal remedies (`remedies`), `glowcaps` | Elowen: deep |
+| `tinkering` | trade | `steam_boilers`, `clockwork`, `ember_crystal` | Fizzwick: deep |
+| `council` | rank | the village council (`council`) and how it decides | Marta: common |
+
 ## The map
 
 The map ([`scenes/world/village.tscn`](../scenes/world/village.tscn)) lays the

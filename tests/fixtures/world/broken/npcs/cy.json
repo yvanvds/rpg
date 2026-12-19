@@ -18,6 +18,7 @@
 	"knows": [
 		"The mill wheel squeaks."
 	],
+	"scopes": {"hamlet": "expert", "moon": "common"},
 	"relationships": {
 		"npcs": {},
 		"factions": {

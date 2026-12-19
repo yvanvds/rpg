@@ -39,6 +39,7 @@
 		"Fizzwick and Brannoc talk quietly in the corner most evenings.",
 		"Elowen has not set foot in the tavern since the survey stakes went up."
 	],
+	"scopes": {"mossbrook": "common", "council": "common", "gearhaven": "rumour"},
 	"relationships": {
 		"npcs": {
 			"fizzwick": "Fond of him. He owes her a fat bar tab and still has not fixed her whistling kettle.",

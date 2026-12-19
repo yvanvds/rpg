@@ -1,0 +1,14 @@
+{
+	"id": "clockwork",
+	"name": "clockwork",
+	"aliases": [
+		"mainspring",
+		"gears",
+		"escapement"
+	],
+	"scopes": [
+		"tinkering"
+	],
+	"summary": "Springs, gears and escapements, and what makes them run true.",
+	"text": "Clockwork stores its strength in a coiled mainspring of blue-tempered steel and lets it out through a train of gears, one tick at a time, by an escapement. Brass cogs run against steel pinions, since like metals bind. Teeth are cut in odd numbers, so that no two meet too often and wear alike. A drop of whale oil on each pivot is enough; more gathers dust and stops it."
+}

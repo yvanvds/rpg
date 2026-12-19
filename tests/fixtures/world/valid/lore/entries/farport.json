@@ -1,0 +1,12 @@
+{
+	"id": "farport",
+	"name": "Farport",
+	"aliases": [
+		"the harbour"
+	],
+	"scopes": [
+		"farport"
+	],
+	"summary": "FARPORT_SUMMARY.",
+	"text": "FARPORT_TEXT."
+}

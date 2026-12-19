@@ -112,8 +112,11 @@ func _init(id: String, world_data: NpcPromptBuilder.WorldDataScript, ai_provider
 ## returned turn's speech is the one to keep (it may be a fallback line).
 func take_turn(player_message: String, on_speech := Callable()) -> NpcTurnResult:
 	var quests := registry.hooks.quest_prompt_text(npc) if registry.hooks != null else ""
+	var heard := PackedStringArray([player_message])
+	for i in range(history.size() - 1, -1, -1):
+		heard.append(str(history[i].get("text", "")))
 	var system_prompt := NpcPromptBuilder.build_system_prompt(npc_id, world, registry.describe_for_prompt(npc),
-			memory, earlier_lines(), inventory, quests, player_name, player_looks)
+			memory, earlier_lines(), inventory, quests, player_name, player_looks, heard)
 	var user_message := NpcPromptBuilder.build_user_message(npc, player_message, history)
 	var on_partial := Callable()
 	if on_speech.is_valid():

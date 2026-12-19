@@ -1,0 +1,12 @@
+{
+	"id": "moot_law",
+	"name": "moot law",
+	"aliases": [
+		"bylaws"
+	],
+	"scopes": [
+		"moot"
+	],
+	"summary": "MOOT_SUMMARY.",
+	"text": "MOOT_TEXT."
+}

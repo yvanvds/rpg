@@ -48,6 +48,14 @@ class QuestHooks:
 		return quests.prompt_text(str(npc.id))
 
 
+## One line naming each lore entry of [param world], the longest text first:
+## the most lore that can come up at once.
+static func _every_lore_name(world: WorldDataScript) -> PackedStringArray:
+	var entries := world.lore_entries.values()
+	entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.text.length() > b.text.length())
+	return PackedStringArray(entries.map(func(entry: Dictionary) -> String: return entry.name))
+
+
 ## The quest state that makes [param id]'s prompt longest: every other NPC
 ## has the player talk with [param id] about something, at the longest
 ## topic; and [param id] offered a quest (or, with [param accepted], the
@@ -308,7 +316,8 @@ func test_every_game_npc_prompt_has_lore_personality_goals_and_fits_the_budget()
 			var player_name := "N".repeat(NpcPromptBuilder.PLAYER_NAME_MAX_CHARS)
 			memory.summary = player_name + " " + memory.summary.substr(player_name.length() + 1)
 			var busiest := NpcPromptBuilder.build_system_prompt(id, world, actions, memory, memory.recent, null,
-					hooks.quest_prompt_text(npc), player_name, _looks("human", {"height": 1.0, "weight": 1.0}))
+					hooks.quest_prompt_text(npc), player_name, _looks("human", {"height": 1.0, "weight": 1.0}),
+					_every_lore_name(world))
 			gut.p("%s with a full memory and the busiest quests (%s): %d characters (quests: %d, actions: %d)"
 					% [id, "on its quest" if accepted else "its offer waiting", busiest.length(),
 					hooks.quest_prompt_text(npc).length(), actions.length()])

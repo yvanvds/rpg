@@ -1,0 +1,12 @@
+{
+	"id": "harvest_fair",
+	"name": "the Harvest Fair",
+	"aliases": [
+		"the fair"
+	],
+	"scopes": [
+		"hamlet"
+	],
+	"summary": "FAIR_SUMMARY.",
+	"text": "FAIR_TEXT: pies and races."
+}

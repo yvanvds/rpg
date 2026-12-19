@@ -1,0 +1,9 @@
+{
+	"id": "inn",
+	"name": "Inn lore",
+	"aliases": [],
+	"scopes": [
+		"hamlet"
+	],
+	"text": "T."
+}

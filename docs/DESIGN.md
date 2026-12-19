@@ -126,7 +126,8 @@ This is the core rule of the runtime AI integration.
 prompts (`NpcPromptBuilder`), asks the provider on the **smart** tier, and
 validates the reply. The prompt is built from an NPC id and the
 [world data](#world-data): the lore bible, the NPC's village and its named
-places (the ids `walk_to` targets), its faction, its own sheet, and its
+places (the ids `walk_to` targets), the lore entries in its
+[scopes](#knowledge-scopes), its faction, its own sheet, and its
 relationships to the other NPCs and factions, what it carries now (its
 [inventory](#items), as item ids with their names, the ids `give_item`
 takes), who the player appears to be (their race and build, and their
@@ -138,7 +139,9 @@ way, with each objective's progress, and what other NPCs' quests send the
 player to it for), plus the recent conversation lines. The
 sheet's secrets are in the prompt, marked as guarded: the NPC does not reveal
 them readily, but a player who earns its trust or coaxes cleverly may draw
-them out.
+them out. The prompt also tells the NPC that it knows only what is written
+there and what comes with its own trade; asked about anything else, it says
+so in character, or who might know.
 
 A system prompt must stay under 14,000 characters
 (`NpcPromptBuilder.CHAR_BUDGET`, about 3,500 tokens); a test holds every
@@ -164,9 +167,26 @@ alternative, squeezing quests into 12,000, would have meant cutting the
 memory caps or the sheets, which the NPCs' character depends on. The player's
 look and name (#55) add at most about 150 characters, which puts the busiest
 prompt at about 13,550.
-Raising the budget with each feature does not scale to a big world; the
-prompt is to carry only what the NPC would know (decided in
-[Knowledge, events and the law](#knowledge-events-and-the-law)).
+
+Raising the budget with each feature does not scale to a big world, so
+since #114 a prompt carries only
+[what the NPC would know](#knowledge-scopes). The lore bible shrank from
+about 1,900 to about 1,200 characters, and each NPC got its own lore
+instead. In the four Mossbrook NPCs' prompts (with every action listed,
+nothing remembered and nothing named), that comes to:
+
+| NPC | Before #114 | After |
+|---|---|---|
+| Brannoc | 8,431 | 8,182 |
+| Elowen | 8,586 | 8,470 |
+| Fizzwick | 8,471 | 8,259 |
+| Marta | 8,146 | 7,892 |
+
+The busiest prompt now also includes the most lore that can come up at once,
+which adds up to about 450 characters: the largest is Elowen's, at 13,875
+(13,544 before, without any). What counts most is that these sizes no longer grow
+with the world: a test adds a far region and finds every Mossbrook prompt
+byte-identical.
 
 **Response schema** (passed to the provider as JSON Schema):
 
@@ -451,12 +471,13 @@ decided in [World events](#world-events).
 
 ## Knowledge, events and the law
 
-**Decided (2026-12-15, #113); not built yet.** The issues that build it are
-listed under [Order of work](#order-of-work) below; each updates this section
-as it lands.
+**Decided (2026-12-15, #113).** Built so far: the
+[knowledge scopes](#knowledge-scopes) (#114). The issues that build the rest
+are listed under [Order of work](#order-of-work) below; each updates this
+section as it lands.
 
-The world is meant to grow far beyond Mossbrook. Until now every NPC prompt
-carries the whole lore bible and the NPC's whole village, and each feature
+The world is meant to grow far beyond Mossbrook. Before #114 every NPC prompt
+carried the whole lore bible and the NPC's whole village, and each feature
 raised the budget (8,000 → 12,000 → 14,000 characters; crafting 9,000 →
 12,000). That does not scale to a big world. So prompts carry **what is
 relevant, not everything**, and an NPC's knowledge is **local by design**.
@@ -484,6 +505,29 @@ what the law does about it.
   `common` entries, plus the entries in its scopes whose name or alias
   comes up in the player's message or the recent lines. The lore bible
   shrinks to what everyone in the realm knows.
+
+**As built** (#114; `NpcKnowledge`, `scripts/npc/npc_knowledge.gd`; the data
+is described in [World data](#world-data)):
+
+- An entry's depth for an NPC comes from the scopes they share. When several
+  do, **common wins**, then deep, then rumour: what is everyday knowledge in
+  one scope needs no lookup because another holds it deeply. An entry that
+  shares no scope with the NPC is never in its prompt.
+- A `common` entry is always in the prompt **in brief** (its one-line
+  `summary`; an entry without one is given whole), and **in full** in a turn
+  where its name or an alias comes up, as whole words in any case, in the
+  player's message or the conversation's recent lines (the NPC's own too).
+  The longest name wins: "the forest edge" does not also bring up the
+  Elderwood, which goes by "the forest".
+  Full texts are capped at 500 characters a turn
+  (`NpcKnowledge.MENTIONED_MAX_CHARS`), newest mention first; what does not
+  fit stays in brief.
+- The NPC's own village is always described, and its places are listed by name
+  for `walk_to`; a place's description comes in when the place is named.
+- `deep` and `rumour` entries stay out of the prompt, even when named, until
+  #115 and #116. The prompt only says which scopes the NPC knows in depth
+  ("You know smithing in depth."); the model fills that in from what it knows
+  of the trade.
 
 ### Lookups
 
@@ -616,7 +660,7 @@ what the law does about it.
 
 ### Order of work
 
-1. #114 Knowledge scopes (the prompt-scaling part).
+1. #114 Knowledge scopes (the prompt-scaling part): done.
 2. #115 Lookups with a stalling line; #116 rumours.
 3. #117 The event log and its spread.
 4. #118 Conduct and reputation; #119 witnesses, evidence and theft.
@@ -2972,22 +3016,42 @@ resources: JSON is easy to write, diff and review, and matches the save
 format). The `WorldData` autoload (`scripts/world/world_data.gd`) loads it at
 startup and validates it: required fields and their types, unique ids (an
 NPC's or faction's id matches its file name), and references that resolve
-(factions, relationships, schedule places, models). Each problem is reported
+(scopes, factions, relationships, schedule places, models). Each problem is reported
 as one line naming the file.
 
 - `data/lore/world.json`: the **lore bible**: `name`, `premise`, `balance`,
   `history`, `magic_and_technology`, `tone`. It goes into every NPC prompt, so
-  it stays under 400 words.
+  it holds only what everyone in the realm knows, in under 220 words.
+- `data/lore/scopes.json`: the **[knowledge scopes](#knowledge-scopes)**, as
+  `{"scopes": [{"id", "kind", "name"}]}`. The kind is `place`, `trade`, `rank`
+  or `route`. The name completes "You know … in depth."
+- `data/lore/entries/<id>.json`: one **lore entry** each: `id`, `name`,
+  `aliases` (other words a player may use for it; may be empty), `scopes`
+  (one or more scope ids), optionally `summary` (one line, at most 160
+  characters) and `text` (in full, at most 500 characters, and complete on
+  its own: it replaces the summary). Every village and every named place is a
+  lore entry too, made from its own file, with its description as the text.
+  - Entry, village and place ids share one id space. Two entries that share a
+    scope may not share a name or alias (ignoring case and "the"); entries in
+    different scopes may, since every village has its well.
+  - Avoid aliases that are everyday words ("well", "kettle"): any line with
+    that word brings the entry up. Use "the well".
+  - To add a region: add its scope, its village and entries in that scope, and
+    give the scope to the NPCs who know it, at `rumour` for those far away.
 - `data/factions/<id>.json`: `id`, `name`, `summary` (one line), `description`,
   `aims`.
-- `data/places/<village id>.json`: a village (`id`, `name`, `description`) and
-  its named `places`, each with a stable `id`, `name` and `description`. Place
-  ids are what `walk_to` targets and what the map places markers for.
+- `data/places/<village id>.json`: a village (`id`, `name`, `description`,
+  `scopes`) and its named `places`, each with a stable `id`, `name` and
+  `description`. Place ids are what `walk_to` targets and what the map places
+  markers for. Both may have `aliases` and a `summary`, as a lore entry does;
+  a place may have its own `scopes` instead of its village's.
 - `data/npcs/<id>.json`: `id`, `name`, `race` (a plain string; the playable
   races are human, elf and dwarf, and the rest of the race list is an
   [open question](#open-questions)), `age`, `role`, `faction` (an id, or
   `""` for none), `appearance`, `personality`, `speech_style`, `backstory`,
-  `secrets`, `goals` and `knows` (lists of strings), `relationships`
+  `secrets`, `goals` and `knows` (lists of strings; `knows` is for personal
+  knowledge), `scopes` (`{scope id: depth}`, each `deep`, `common` or
+  `rumour`), `relationships`
   (`{"npcs": {id: attitude}, "factions": {id: attitude}}`), `schedule` (a place
   id for each of `morning`, `afternoon`, `evening`, `night`), `inventory`
   (`[{"item_id", "count"}]`, each id a material or an item from `items/`),

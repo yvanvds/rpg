@@ -1,0 +1,44 @@
+{
+	"scopes": [
+		{
+			"id": "mossbrook",
+			"kind": "place",
+			"name": "Mossbrook"
+		},
+		{
+			"id": "elderwood",
+			"kind": "place",
+			"name": "the Elderwood"
+		},
+		{
+			"id": "gearhaven",
+			"kind": "place",
+			"name": "Gearhaven"
+		},
+		{
+			"id": "smithing",
+			"kind": "trade",
+			"name": "smithing"
+		},
+		{
+			"id": "mining",
+			"kind": "trade",
+			"name": "mining"
+		},
+		{
+			"id": "herbalism",
+			"kind": "trade",
+			"name": "herbalism"
+		},
+		{
+			"id": "tinkering",
+			"kind": "trade",
+			"name": "tinkering"
+		},
+		{
+			"id": "council",
+			"kind": "rank",
+			"name": "the council's business"
+		}
+	]
+}

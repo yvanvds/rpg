@@ -40,6 +40,7 @@
 		"The Company's investors in Gearhaven are impatient.",
 		"The council votes on the mine at the end of the month."
 	],
+	"scopes": {"mossbrook": "common", "smithing": "deep", "mining": "common", "gearhaven": "rumour"},
 	"relationships": {
 		"npcs": {
 			"fizzwick": "A good customer and good company over ale, though his gadgets keep exploding. Sells him crystal on the quiet.",

@@ -1,0 +1,12 @@
+{
+	"id": "gearhaven",
+	"name": "Gearhaven",
+	"aliases": [
+		"the city of gears"
+	],
+	"scopes": [
+		"gearhaven"
+	],
+	"summary": "The gnome city of steam, down the river: the Tinkerers' Guild, smokestacks and the first rail line.",
+	"text": "Gearhaven is the gnomes' great city, many days down the river, built in terraces round a gorge whose falls drive its oldest wheels. Smokestacks stand over brass roofs, lifts run on counterweights, and the first rail line of the realm leaves from Piston Gate. The Guild of Tinkerers sits in the Hall of Patents, where inventors queue for years. Since ember-crystal came, rich investors own most of the boilers, and soot falls on the lower terraces like snow."
+}

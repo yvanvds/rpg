@@ -5,7 +5,7 @@ extends GutTest
 const WorldDataScript := preload("res://scripts/world/world_data.gd")
 const VALID_DIR := "res://tests/fixtures/world/valid"
 const BROKEN_DIR := "res://tests/fixtures/world/broken"
-const LORE_WORD_LIMIT := 400
+const LORE_WORD_LIMIT := 220
 
 
 func _load(dir: String) -> WorldDataScript:
@@ -72,9 +72,34 @@ func test_valid_fixture_loads_and_resolves() -> void:
 	assert_eq(world.item_name("nothing"), "nothing", "an unknown item is named by its id")
 
 
+func test_lore_entries_come_from_their_files_and_from_the_places() -> void:
+	var world := _load(VALID_DIR)
+	assert_eq(world.lore_entries.keys(),
+			["farport", "harvest_fair", "millstones", "moot_law", "river", "hamlet", "inn", "mill"])
+	assert_eq(world.scopes.farport.kind, "place")
+	assert_eq(world.get_lore_entry("harvest_fair").text, "FAIR_TEXT: pies and races.")
+	assert_eq(world.get_lore_entry("mill"), {"id": "mill", "name": "the mill", "aliases": ["mill wheel"],
+			"scopes": ["hamlet"], "text": "MILL_DESCRIPTION.", "village": "hamlet"}, "a place is in its village's scopes")
+	assert_eq(world.get_lore_entry("hamlet").text, "HAMLET_DESCRIPTION_MARKER.")
+	assert_eq(world.get_lore_entry("nothing"), {})
+
+
 func test_broken_fixture_reports_specific_errors() -> void:
 	var world := _load(BROKEN_DIR)
 	var expected := PackedStringArray([
+		"lore/scopes.json: duplicate scope id \"hamlet\" (also in lore/scopes.json)",
+		"lore/scopes.json: scope \"sea\": unknown kind \"ocean\" (expected one of place, trade, rank, route)",
+		"lore/scopes.json: scopes[3]: missing required field \"name\"",
+		"lore/entries/misnamed.json: id \"other\" does not match the file name",
+		"lore/entries/fair.json: lore entry \"fair\": unknown scope \"moon\"",
+		"lore/entries/fair.json: lore entry \"fair\": the summary is longer than 160 characters",
+		"lore/entries/tide.json: lore entry \"tide\": the full text is longer than 500 characters",
+		"lore/entries/unscoped.json: \"aliases\" must be a list of non-empty strings",
+		"lore/entries/unscoped.json: \"scopes\" must be a non-empty list of non-empty strings",
+		"places/hamlet.json: duplicate lore entry id \"inn\" (also in lore/entries/inn.json)",
+		"places/hamlet.json: lore entry \"mill\": \"the mill\" also names lore entry \"fair\" (in lore/entries/fair.json)",
+		"npcs/cy.json: \"scopes.hamlet\" must be one of deep, common, rumour",
+		"npcs/cy.json: \"scopes\" names unknown scope \"moon\"",
 		"factions/misnamed.json: id \"other\" does not match the file name",
 		"npcs/bo.json: missing required field \"personality\"",
 		"npcs/bo.json: \"age\" must be a whole number >= 0",
@@ -189,6 +214,8 @@ func test_each_body_problem_is_one_line_naming_the_file() -> void:
 func test_missing_directory_is_reported() -> void:
 	var world := _load("res://tests/fixtures/world/does_not_exist")
 	assert_has(world.errors, "lore/world.json: file not found")
+	assert_has(world.errors, "lore/scopes.json: file not found")
+	assert_has(world.errors, "lore/entries/: directory not found")
 	assert_has(world.errors, "npcs/: directory not found")
 	assert_has(world.errors, "items/materials.json: file not found")
 
@@ -204,6 +231,11 @@ func test_world_doc_matches_the_data() -> void:
 		assert_string_contains(doc, "`%s`" % place.id, "place id %s is listed" % place.id)
 	for faction in world.factions.values():
 		assert_string_contains(doc, faction.name)
+	for entry in world.lore_entries.values():
+		if not entry.has("village"):
+			assert_string_contains(doc, "`%s`" % entry.id, "lore entry %s is listed" % entry.id)
+	for scope in world.scopes.values():
+		assert_string_contains(doc, "`%s`" % scope.id, "scope %s is listed" % scope.id)
 	for npc in world.npcs.values():
 		assert_string_contains(doc, npc.name)
 		assert_string_contains(doc, "`%s`" % npc.id)

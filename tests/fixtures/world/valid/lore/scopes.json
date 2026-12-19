@@ -1,0 +1,24 @@
+{
+	"scopes": [
+		{
+			"id": "hamlet",
+			"kind": "place",
+			"name": "Hamlet"
+		},
+		{
+			"id": "farport",
+			"kind": "place",
+			"name": "Farport"
+		},
+		{
+			"id": "milling",
+			"kind": "trade",
+			"name": "milling"
+		},
+		{
+			"id": "moot",
+			"kind": "rank",
+			"name": "the moot"
+		}
+	]
+}

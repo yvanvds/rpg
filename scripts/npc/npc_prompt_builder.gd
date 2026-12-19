@@ -4,11 +4,12 @@ extends RefCounted
 ##
 ## The NPC's context comes from the world data (the `WorldData` autoload, or
 ## any loaded instance of scripts/world/world_data.gd): the lore bible, the
-## NPC's village and its named places, the NPC's faction, its own sheet
-## (secrets included, marked as guarded), and its relationships to the other
-## NPCs and factions; who the player appears to be (their race and build,
-## and their name only once the NPC has learnt it); and what it remembers of
-## the player (NpcMemory).
+## NPC's village and its named places, the lore entries in the NPC's scopes
+## (NpcKnowledge), the NPC's faction, its own sheet (secrets included,
+## marked as guarded), and its relationships to the other NPCs and factions;
+## who the player appears to be (their race and build, and their name only
+## once the NPC has learnt it); and what it remembers of the player
+## (NpcMemory).
 ##
 ## Recent conversation lines are [code]{"speaker": "player" or "npc", "text": String}[/code].
 
@@ -16,9 +17,10 @@ const WorldDataScript := preload("res://scripts/world/world_data.gd")
 
 ## The most characters a system prompt may have, action list, memory and
 ## quests included (about 3,500 tokens). Tests hold every authored NPC to
-## it, with its memory filled to every cap and the busiest quest state. The
-## NPC's world and sheet take about 7,500 of it (keep the lore and sheets
-## short to stay under); the memory section is bounded by NpcMemory's caps
+## it, with its memory filled to every cap, the busiest quest state and as
+## much lore as can come up at once. Keep the lore summaries and the sheets
+## short to stay under. The lore in full is bounded by
+## NpcKnowledge.MENTIONED_MAX_CHARS; the memory section by NpcMemory's caps
 ## and [constant MEMORY_RECENT_CHARS] to about 4,000; the quest actions and
 ## the quest section (QuestLog.prompt_text) to about 1,900. See
 ## docs/DESIGN.md, "NPC turn protocol".
@@ -50,9 +52,13 @@ const VISIBLE_TRAIT_SHARE := 0.5
 ## what the NPC knows of the player's quests (QuestLog.prompt_text).
 ## [param player_name] (Player.character_name) and [param player_looks]
 ## (Player.appearance) are who the player is; see [method player_text].
+## [param heard] is what was said in this conversation, newest first (the
+## player's new line, then the recent lines): the lore entries it names are
+## given in full (NpcKnowledge.prompt_text).
 static func build_system_prompt(npc_id: String, world: WorldDataScript, action_list: String,
 		memory: NpcMemory = null, earlier_lines: Array = [], inventory: Inventory = null,
-		quests := "", player_name := "", player_looks: CharacterAppearance = null) -> String:
+		quests := "", player_name := "", player_looks: CharacterAppearance = null,
+		heard: PackedStringArray = []) -> String:
 	var npc := world.get_npc(npc_id)
 	var npc_name := npc_display_name(npc)
 	var village := world.village_of(npc)
@@ -71,6 +77,7 @@ static func build_system_prompt(npc_id: String, world: WorldDataScript, action_l
 		_add_section(parts, "Your village", "%s\nNamed places (id: name): %s"
 				% [village.description, ", ".join(village.places.map(
 					func(p: Dictionary) -> String: return "%s: %s" % [p.id, p.name]))])
+	_add_section(parts, "What you know of the world", NpcKnowledge.prompt_text(npc, world, heard))
 	var faction := world.get_faction(str(npc.get("faction", "")))
 	if not faction.is_empty():
 		_add_section(parts, "Your faction", "%s. %s Its aims: %s"
@@ -81,7 +88,9 @@ static func build_system_prompt(npc_id: String, world: WorldDataScript, action_l
 	_add_section(parts, "How you speak", npc.get("speech_style", ""))
 	_add_section(parts, "Your backstory", npc.get("backstory", ""))
 	_add_section(parts, "Your goals", _bullets(npc.get("goals", [])))
-	_add_section(parts, "What you know", _bullets(npc.get("knows", [])))
+	_add_section(parts, "What you know", _bullets(npc.get("knows", [])
+			+ Array(NpcKnowledge.deep_scope_names(npc, world)).map(
+					func(scope: String) -> String: return "You know %s in depth." % scope)))
 	_add_section(parts, "Your secrets (you guard these: never reveal them readily, but a player who earns "
 			+ "your trust or coaxes cleverly may draw them out, a little at a time)",
 			_bullets(npc.get("secrets", [])))
@@ -104,6 +113,9 @@ static func build_system_prompt(npc_id: String, world: WorldDataScript, action_l
 from -%d to %d; 0 for most exchanges.
 - "actions": things you decide to do, as objects; use [] if you only talk. The game checks each action \
 and may not allow it, so never claim in "speech" that an action has already happened.
+
+You know only what is written here and what comes with your own trade. Asked about anything else \
+(another's craft, a far place), say in character that you do not know, or who might.
 
 Actions you may propose:
 %s
@@ -202,13 +214,13 @@ static func looks_text(looks: CharacterAppearance) -> String:
 static func knows_name(memory: NpcMemory, player_name: String) -> bool:
 	if memory == null or player_name.strip_edges() == "":
 		return false
-	if _has_word(memory.summary, player_name):
+	if NpcKnowledge.has_word(memory.summary, player_name):
 		return true
 	for fact in memory.facts:
-		if _has_word(str(fact.get("fact", "")), player_name):
+		if NpcKnowledge.has_word(str(fact.get("fact", "")), player_name):
 			return true
 	for line in memory.recent:
-		if _has_word(str(line.get("text", "")), player_name):
+		if NpcKnowledge.has_word(str(line.get("text", "")), player_name):
 			return true
 	return false
 
@@ -288,22 +300,6 @@ static func _schedule_text(npc: Dictionary, world: WorldDataScript) -> String:
 			var place := world.get_place(str(schedule[time]))
 			items.append("%s at %s" % [time, place.get("name", schedule[time])])
 	return ", ".join(items)
-
-
-## Whether [param word] is in [param text], in any case, with no letter or
-## digit right before or after it.
-static func _has_word(text: String, word: String) -> bool:
-	var at := text.findn(word)
-	while at != -1:
-		var end := at + word.length()
-		if (at == 0 or not _is_word_char(text[at - 1])) and (end >= text.length() or not _is_word_char(text[end])):
-			return true
-		at = text.findn(word, at + 1)
-	return false
-
-
-static func _is_word_char(c: String) -> bool:
-	return c.to_upper() != c.to_lower() or c.is_valid_int() or c == "_"
 
 
 static func _with_article(noun: String) -> String:
