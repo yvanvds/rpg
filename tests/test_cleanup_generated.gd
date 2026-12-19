@@ -36,9 +36,10 @@ extends GutTest
 ##   whose hem hangs to two points in front, which stands upright, not on
 ##   its hem, and faces the front (#145); and of its hair bust, cut off on a
 ##   slant across its chest, which stands upright, not on that cut (#163);
-##   and of its bust with a braid over one shoulder, turned the other way,
+##   and of its bust with a braid behind one shoulder, turned the other way,
 ##   which has no clear mirror plane, so the view's turn left it 70 degrees
-##   off the front, but the mannequin bust finds its front (#96); and
+##   off the front, but the mannequin bust finds its front (#96), by a
+##   mirror plane that leaves the braid out, clear by a margin (#171); and
 ##   make_mannequin_bust.py makes a mannequin bust from the sample bust, and
 ##   none from a model without a clear mirror plane (#96).
 ##   And Godot imports a cleaned model,
@@ -618,18 +619,24 @@ func _assert_faces_the_front(out: String, stem: String) -> void:
 			assert_lt(absf(v.x - box.get_center().x), 0.02, "only the nose is foremost: %s" % v)
 
 
-func test_a_bust_with_a_braid_over_one_shoulder_turned_the_other_way_faces_the_front() -> void:
+func test_a_bust_with_a_braid_behind_one_shoulder_turned_the_other_way_faces_the_front() -> void:
 	if not _has_blender():
 		pending("Blender is not installed (it is a build-time tool, not a gate)")
 		return
-	# sample_dense_glb.py --shape braid_bust: the bust with a thick braid
-	# over the front of its left shoulder, as queue_01's hair_long_braid_1,
-	# turned 35 degrees to the viewer's right where the framing asks for the
-	# left. The braid spoils its symmetry: its best mirror plane is 1.7% of
-	# its size off, over MIRROR_FIT, so before #96 it got the view's turn,
-	# 70 degrees off the front. The braid's mirror image, which falls in the
-	# air, is left out of the mirror plane near the turn the other way, and
-	# the mannequin bust fits it best there.
+	# sample_dense_glb.py --shape braid_bust: the bust with a braid that
+	# falls from behind its left ear down behind its left shoulder, clear of
+	# its back, turned 35 degrees to the viewer's right where the framing
+	# asks for the left. The braid spoils its symmetry: its best mirror
+	# plane is 2.0-2.1% of its size off, over MIRROR_FIT (1.5%), so before
+	# #96 it got the view's turn, 70 degrees off the front. The braid's
+	# mirror image, which falls in the air, is left out of the mirror plane
+	# near the turn the other way, which is then 0.9-1.0% off, and the
+	# mannequin bust fits it best there. Both were on MIRROR_FIT (1.5%)
+	# before #171, when the braid was thicker and lay on the front of the
+	# shoulder, and pulled the centroid, which the plane goes through,
+	# aside: the plane was clear in one run and not in the next, as the
+	# sample's triangles come out in a different order each time, so the
+	# cleanup samples other points of its surface.
 	var raw := _scratch("raw")
 	var made := _blender(SAMPLE, ["--out", raw.path_join("sample_braid_bust_1.glb"), "--shape", "braid_bust",
 		"--yaw", "-145", "--levels", "4"])
@@ -639,8 +646,14 @@ func test_a_bust_with_a_braid_over_one_shoulder_turned_the_other_way_faces_the_f
 		"--out", out, "--report", _scratch("report.json")])
 	assert_eq(result[0], 0, result[1])
 	assert_eq(_report().get("sample_braid_bust_1", {}).get("status"), "ok", result[1])
-	assert_string_contains(result[1].get_slice("sample_braid_bust_1: raw", 1),
-		"a mannequin bust: its mirror plane nearest 145 deg", "the mannequin bust finds the side it faces")
+	var line: String = result[1].get_slice("sample_braid_bust_1: raw", 1)
+	var plane := RegEx.create_from_string("turned ([0-9.]+) deg \\(a mannequin bust: its mirror plane nearest 145 deg, "
+		+ "([0-9.]+)% of its size off").search(line)
+	assert_not_null(plane, "the mannequin bust finds the side it faces, and its mirror plane there turns it: %s" % line)
+	if plane != null:
+		assert_lte(float(plane.get_string(2)), 1.2,
+			"its mirror plane is clear by a margin, not on MIRROR_FIT (1.5%%): %s" % line)
+		assert_almost_eq(float(plane.get_string(1)), 145.0, 1.5, "turned by that plane: %s" % line)
 	_assert_faces_the_front(out, "sample_braid_bust_1")
 
 

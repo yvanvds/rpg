@@ -13,10 +13,17 @@ Pixal3D writes them:
   slants CUT_BUST_DEG down towards its back, closed flat there, as the
   images cut queue_01's busts off (#163): that cut is the largest flat
   face of its hull, which the cleanup must not stand it on.
-- braid_bust (hair): the bust with one thick braid that falls from behind
-  its left ear over the front of its left shoulder, as queue_01's
-  hair_long_braid_1 (#96): the braid spoils its symmetry, so it has no clear
-  mirror plane (1.7% of its size off, over the cleanup's MIRROR_FIT).
+- braid_bust (hair): the bust with one braid that falls from behind its
+  left ear down behind its left shoulder, clear of its back, standing in
+  for a style to one side, as queue_01's hair_long_braid_1 (#96): the braid
+  spoils its symmetry, so it has no clear mirror plane (2.0-2.1% of its
+  size off, over the cleanup's MIRROR_FIT of 1.5%); but measured over the
+  70% of mirrored points nearest the surface, which leaves out the
+  braid's mirror image, in the air, its plane near the front is 0.9-1.0%
+  off, within it (at --levels 4). Its braid was thicker and lay on the
+  front of the shoulder before #171: that pulled the centroid, which the
+  plane goes through, aside, so both sat on MIRROR_FIT (1.5-1.6%), and
+  the plane was clear in one run and not in the next.
 - chest (a prop): a wooden chest with a domed lid, two brass bands and a
   brass lock on its front, as messy as a real raw model: its parts are
   separate, overlapping pieces; a fin stands out of its back on a
@@ -149,9 +156,13 @@ VEST_CLOTH = 0.0022
 # the bust's axis (m).
 CUT_BUST_DEG = 25.0
 CUT_BUST_AT = -0.2
-# The braid bust's braid: how many locks it has, and how thick each is (m).
+# The braid bust's braid: how many locks it has, how thick each is (m), and
+# where the first (behind its left ear) and the last (behind its left
+# shoulder) are.
 BRAID_LOCKS = 9
-BRAID_LOCK = 0.055
+BRAID_LOCK = 0.035
+BRAID_FROM = (0.14, 0.08, 0.12)
+BRAID_TO = (0.2, 0.3, -0.22)
 # The waistcoat's hem: how much lower its front points hang than its back
 # (m), and the notch between them: how high it rises, and how far out to
 # either side the points are (m).
@@ -292,12 +303,13 @@ def cut_bust(levels):
 
 def braid_bust(levels):
     """The bust with a braid of BRAID_LOCKS locks falling from behind its
-    left ear (+x) over the front of its left shoulder."""
+    left ear (+x) down behind its left shoulder (+y), from BRAID_FROM to
+    BRAID_TO."""
     obj = bust(levels)
     locks = []
     for i in range(BRAID_LOCKS):
         t = i / (BRAID_LOCKS - 1)
-        locks.append(ellipsoid(f"lock_{i}", (0.16 + 0.06 * t, 0.06 - 0.22 * t, 0.12 - 0.36 * t),
+        locks.append(ellipsoid(f"lock_{i}", tuple(a + (b - a) * t for a, b in zip(BRAID_FROM, BRAID_TO)),
                                (BRAID_LOCK, BRAID_LOCK, 0.8 * BRAID_LOCK), 16))
     braid = join(locks)
     bpy.ops.object.shade_smooth()

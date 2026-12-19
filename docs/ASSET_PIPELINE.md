@@ -402,7 +402,7 @@ maximum duration the owner approved for the session (see
 | `tools/blender/cleanup_generated.py` | Raw model to game asset (Blender, one process per model). |
 | `tools/blender/fit_hair.py` | Cuts the hairstyles and beards `tools/blender/hair_styles.json` lists out of their cleaned busts and fits them to the base body, into `assets/hair/` (docs/DESIGN.md, "Hair and beards"). |
 | `tools/blender/make_mannequin_bust.py` | Makes `tools/blender/mannequin_bust.json`, the mannequin bust the cleanup turns hair and beards by, from a raw bust with a short, symmetric style. See [Mannequin busts](#mannequin-busts). |
-| `tools/blender/sample_dense_glb.py` | Dense stand-in raw models (a hair bust, one with a braid over one shoulder, a messy chest, a slatted crate, a leaning box, an open bin, an oval barrel, a vase with a cast shadow, a pair of boots, a vase on a plinth with a cast shadow fused to it, a leafy shrub), to try the cleanup without a GPU run. |
+| `tools/blender/sample_dense_glb.py` | Dense stand-in raw models (a hair bust, one with a braid behind one shoulder, a messy chest, a slatted crate, a leaning box, an open bin, an oval barrel, a vase with a cast shadow, a pair of boots, a vase on a plinth with a cast shadow fused to it, a leafy shrub), to try the cleanup without a GPU run. |
 | `tools/render_cleanup_review.gd` | Renders the cleaned models in the painterly prop shader, to check them by eye. |
 | `triage`, `scenes/debug/asset_triage.tscn` | The triage app (`./triage` opens it): the owner tags the cleaned models (`scripts/debug/asset_triage.gd`, its data in `asset_triage_data.gd`). See [Triaging the models](#triaging-the-models). |
 | `$RPG_ASSET_DATA/<batch>/` | The raw outputs: `<id>_<n>.png` (the kept images), `manifest.json`, `cull.json` (Claude's cull log), `culled/<id>_<n>.png` (the dropped images, kept home for the audit), `contact_sheet.html`, `mattes/<id>_<n>.png` (a cut-out's matte), `models_raw/<id>_<n>.glb` (Pixal3D's output, 40–50 MB each; stays on the instance) and `models/<id>_<n>.glb` (the same, Draco-compressed to about 8 MB; fetched home). **Never committed.** See [The data directory](#the-data-directory). |
@@ -2093,9 +2093,10 @@ not committed:
 tilted like a framing's: a hair bust (`--shape bust`), the same bust cut
 off across its chest on a plane that slants 25° down to its back, as the
 images cut busts off (`--shape cut_bust`; see
-[Mannequin busts](#mannequin-busts)), the bust with a thick braid over its
-left shoulder, which has no clear mirror plane (`--shape braid_bust`), a
-messy iron-bound
+[Mannequin busts](#mannequin-busts)), the bust with a braid hanging behind
+its left shoulder, clear of its back, which has no clear mirror plane, but
+has one near its front, clear by a margin, once the braid's mirror image is
+left out (`--shape braid_bust`, #171), a messy iron-bound
 chest (`--shape chest`: holes, a fin, a hidden inner box, a floating cube,
 a metal lock and bands), a slatted crate (`--shape crate`: gaps between
 its slats just wide enough to stay open in the 256-voxel shell, so it has
