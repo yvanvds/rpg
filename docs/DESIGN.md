@@ -1779,8 +1779,10 @@ the AI asset pipeline's hair busts, fitted to the base body, picked in the
     lip stands off the template's face no more than the bust's own face
     does: a beard that gives a `"moustache"` (two heights, as the bust
     lies registered by the cranium) leaves the face between them to the
-    colour, as far as it is sure (the handlebar moustache, the braided
-    beard; #173). A hairstyle stops at the shoulders
+    colour, as far as it is sure (#173; every beard gives one since
+    #176). Above the moustache, within 2.2 cm of the middle, lies the
+    nose, which is never beard: the boxed beard's bust's face stands off
+    the template's, and it kept the nose. A hairstyle stops at the shoulders
     and keeps nothing in front of the throat; a beard is what lies in
     front of the ears, below the cheekbones and, below the face, within
     12 cm of the middle (#170).
@@ -1799,7 +1801,7 @@ the AI asset pipeline's hair busts, fitted to the base body, picked in the
     more the higher above the chin, to put its middle 6 mm in front of the
     upper lip. The tests check that each such moustache, on every preset,
     reaches up to the base of the nose in the middle and stays below its
-    tip; the other beards' moustaches are #176.
+    tip, and that no beard lies over the nose (#176).
   - The review renders (`--review DIR`) show each cut and fit from three
     sides.
 - **A hairstyle is rigid**: in the neutral head's space, on the head

@@ -6,7 +6,7 @@
 	"fit": "soft",
 	"mesh": "beard_handlebar_moustache_3.glb",
 	"albedo": "res://assets/generated/queue_01/beard_handlebar_moustache_3_albedo.png",
-	"shade": 0.2053,
+	"shade": 0.2025,
 	"shapes": 49,
 	"source": "queue_01/beard_handlebar_moustache_3"
 }

@@ -47,6 +47,8 @@ the base body's head. For each style:
    lies registered by the cranium) between which its moustache lies flat
    on the upper lip, no further off the template's face than the bust's
    own face is; between them the colour decides, as far as it is sure.
+   Above them, within NOSE_HALF_WIDTH of the middle, lies the nose, which
+   is never beard.
 3. Fit: the hair is moved into the base body's space and pushed out of the
    neutral body to CLEARANCE above its skin (the ears may come through),
    spreading the push to the faces around so it bends rather than creases.
@@ -188,6 +190,10 @@ BEARD_FAR = 0.02
 # are sure.
 MOUSTACHE_COLOUR = 1.5
 MOUSTACHE_DOUBT = 0.3
+# Above a beard's "moustache", no further to either side of the middle than
+# this (the base body's x, metres: about the nose's half width), the face is
+# the nose, never beard (#176).
+NOSE_HALF_WIDTH = 0.022
 # Fitting a moustache (fit_moustache()): the neutral body's upper lip's top,
 # just under the nose, and the bottom of its chin (heights, metres), and how
 # far (metres) the front of a moustache's middle lies in front of the lip.
@@ -629,6 +635,11 @@ def segment(bust, style, template, template_tree, to_body, body):
             lip = (at[:, 2] >= low) & (at[:, 2] <= high)
             flat = colour_sure * (MOUSTACHE_COLOUR * hue - MOUSTACHE_DOUBT)
             on_face = numpy.where(lip, numpy.maximum(on_face, flat), on_face)
+            # Above it, in the middle, lies the nose: a bust's face that
+            # stands off the template's (as the boxed beard's does) or a
+            # strand painted on it would put beard over the body's nose.
+            nose = (at[:, 2] > high) & (numpy.abs(at[:, 0]) < NOSE_HALF_WIDTH)
+            on_face = numpy.where(nose, -1.0, on_face)
         on_chest = (1.0 - 0.6 * sure) * (off(BEARD_FAR, 0.006) - 0.3) + 1.2 * numpy.minimum(painted, lit)
         # Outside the region nothing is beard, but it counts as no more than
         # surely bust in the smoothing, so it doesn't eat a braid beside it.
