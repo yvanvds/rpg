@@ -197,7 +197,7 @@ func use_selected() -> bool:
 	var item := _selected_item()
 	if item == null or player.equipment.slot_for(item) == "":
 		return false
-	return player.equip(item.id)
+	return player.equip(item.id, item.owner)
 
 
 ## The worn slots: slot name -> BvSlot.

@@ -481,6 +481,7 @@
 		"res://assets/mossbrook_props/gear_large.glb": {"tool": "res://tools/generate_props.gd", "status": "approved"},
 		"res://assets/mossbrook_props/gear_medium.glb": {"tool": "res://tools/generate_props.gd", "status": "approved"},
 		"res://assets/mossbrook_props/gear_small.glb": {"tool": "res://tools/generate_props.gd", "status": "approved"},
+		"res://assets/mossbrook_props/goods_rack.glb": {"tool": "res://tools/generate_props.gd", "status": "draft"},
 		"res://assets/mossbrook_props/pipe_elbow.glb": {"tool": "res://tools/generate_props.gd", "status": "approved"},
 		"res://assets/mossbrook_props/pipe_straight.glb": {"tool": "res://tools/generate_props.gd", "status": "approved"},
 		"res://assets/mossbrook_props/pipe_valve.glb": {"tool": "res://tools/generate_props.gd", "status": "approved"},

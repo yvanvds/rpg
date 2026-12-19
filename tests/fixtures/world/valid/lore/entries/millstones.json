@@ -1,0 +1,12 @@
+{
+	"id": "millstones",
+	"name": "millstones",
+	"aliases": [
+		"grindstone"
+	],
+	"scopes": [
+		"milling"
+	],
+	"summary": "MILLSTONES_SUMMARY.",
+	"text": "MILLSTONES_TEXT."
+}

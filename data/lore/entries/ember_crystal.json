@@ -1,0 +1,16 @@
+{
+	"id": "ember_crystal",
+	"name": "ember-crystal",
+	"aliases": [
+		"ember crystal",
+		"ember crystals",
+		"ember shard",
+		"ember shards"
+	],
+	"scopes": [
+		"mining",
+		"tinkering"
+	],
+	"summary": "Glowing boiler fuel, found in veins deep under old forests.",
+	"text": "Ember-crystal is a glowing stone, warm to the touch, that grows in veins deep under old forests. A fist-sized piece keeps a boiler hot for days, where coal would last an hour. It has to be cut, not struck: a cracked shard gives off its heat all at once, which is why it travels packed in wet sand. The veins follow the roots of the oldest trees."
+}

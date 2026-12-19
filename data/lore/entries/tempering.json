@@ -1,0 +1,16 @@
+{
+	"id": "tempering",
+	"name": "tempering",
+	"aliases": [
+		"temper",
+		"harden",
+		"quench",
+		"quenching",
+		"hardening"
+	],
+	"scopes": [
+		"smithing"
+	],
+	"summary": "Hardening a blade, then easing it so that it does not snap.",
+	"text": "A blade is heated until a lodestone no longer clings to it, then quenched in warm oil; water is quicker but cracks thin steel. That leaves it glass-hard and brittle, so it is polished bright and gently reheated while the smith watches the colours run: pale straw for a razor, brown for a knife, purple for an axe, blue for a spring. Quench again at the right colour. A thin edge needs heat from the spine, so that the edge colours last."
+}

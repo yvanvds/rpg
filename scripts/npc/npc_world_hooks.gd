@@ -69,6 +69,16 @@ func quest_action_available(_npc: Dictionary, type: String) -> bool:
 	return type == "offer_quest"
 
 
+## The ids of the other NPCs within earshot of [param npc].
+func bystanders(_npc: Dictionary) -> Array[String]:
+	return []
+
+
+## The id of the place [param npc] is at; "" when that is not known.
+func whereabouts(_npc: Dictionary) -> String:
+	return ""
+
+
 func apply_walk_to(_npc: Dictionary, _place_id: String) -> void:
 	pass
 

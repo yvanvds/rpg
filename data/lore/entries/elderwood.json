@@ -1,0 +1,14 @@
+{
+	"id": "elderwood",
+	"name": "the Elderwood",
+	"aliases": [
+		"the forest",
+		"the woods"
+	],
+	"scopes": [
+		"mossbrook",
+		"elderwood"
+	],
+	"summary": "The old forest to the north; nobody fells a tree there unasked.",
+	"text": "The Elderwood is the old forest that begins where Mossbrook's northern fields end. Its trees are older than the village, grey owls nest in it, and great orb-weavers hang their silk at its edge. By old custom nobody fells a tree there without asking the spirits first. A fallen tree blocks the path in, and few have walked it since."
+}

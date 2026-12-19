@@ -17,6 +17,7 @@
 	"knows": [
 		"The mill wheel squeaks."
 	],
+	"scopes": {},
 	"relationships": {
 		"npcs": {
 			"ada": "Her cousin."

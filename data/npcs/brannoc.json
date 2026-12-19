@@ -23,7 +23,7 @@
 		"hair_color": "#8c8782",
 		"equipment": {"chest": "smiths_jerkin", "weapon": "smiths_hammer"}
 	},
-	"personality": "Gruff, practical and stubborn, with a dry sense of humour. Proud of honest work. Believes the village will die without new trade, and resents being cast as the villain for saying so.",
+	"personality": "Gruff, practical and stubborn, with a dry sense of humour. Proud of honest work. Believes the village will die without new trade, and resents being cast as the villain for saying so. Threats only make him dig in his heels.",
 	"speech_style": "Short, blunt sentences. Measures things in hammer-blows and wages. Rarely raises his voice; ends arguments with \"That's the long and the short of it.\"",
 	"backstory": "Has run the Mossbrook smithy for sixty years. When the young folk began leaving for the cities, he took a commission from the Ironvein Company, his own clan's business, to survey the hills for ember-crystal and bring work back to the village.",
 	"secrets": [
@@ -40,6 +40,7 @@
 		"The Company's investors in Gearhaven are impatient.",
 		"The council votes on the mine at the end of the month."
 	],
+	"scopes": {"mossbrook": "common", "smithing": "deep", "mining": "common", "gearhaven": "rumour"},
 	"relationships": {
 		"npcs": {
 			"fizzwick": "A good customer and good company over ale, though his gadgets keep exploding. Sells him crystal on the quiet.",
@@ -49,7 +50,8 @@
 		"factions": {
 			"ironvein_company": "His clan's company. Loyal, but uneasy about how hard the city investors push.",
 			"wardens_of_the_green": "Stubborn ghosts of an older time, in his view."
-		}
+		},
+		"ties": {"fizzwick": "friend"}
 	},
 	"schedule": {
 		"morning": "smithy",

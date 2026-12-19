@@ -126,19 +126,24 @@ This is the core rule of the runtime AI integration.
 prompts (`NpcPromptBuilder`), asks the provider on the **smart** tier, and
 validates the reply. The prompt is built from an NPC id and the
 [world data](#world-data): the lore bible, the NPC's village and its named
-places (the ids `walk_to` targets), its faction, its own sheet, and its
+places (the ids `walk_to` targets), the lore entries in its
+[scopes](#knowledge-scopes), its faction, its own sheet, and its
 relationships to the other NPCs and factions, what it carries now (its
 [inventory](#items), as item ids with their names, the ids `give_item`
 takes), who the player appears to be (their race and build, and their
 name only once the NPC has learnt it; see
-[Player character](#player-character)), what it remembers of the player
-([NPC memory](#npc-memory)), and
-what it knows of the player's [quests](#quests) (its own offer or quest under
+[Player character](#player-character)), what they wear and carry, who else is
+within earshot and what they are known for ([Conduct](#conduct)), what it
+remembers of the player ([NPC memory](#npc-memory)),
+what it knows of what has happened ([World events](#world-events)), and what
+it knows of the player's [quests](#quests) (its own offer or quest under
 way, with each objective's progress, and what other NPCs' quests send the
 player to it for), plus the recent conversation lines. The
 sheet's secrets are in the prompt, marked as guarded: the NPC does not reveal
 them readily, but a player who earns its trust or coaxes cleverly may draw
-them out.
+them out. The prompt also tells the NPC that it knows only what is written
+there and what comes with its own trade; asked about anything else, it says
+so in character, or who might know.
 
 A system prompt must stay under 14,000 characters
 (`NpcPromptBuilder.CHAR_BUDGET`, about 3,500 tokens); a test holds every
@@ -164,9 +169,97 @@ alternative, squeezing quests into 12,000, would have meant cutting the
 memory caps or the sheets, which the NPCs' character depends on. The player's
 look and name (#55) add at most about 150 characters, which puts the busiest
 prompt at about 13,550.
-Raising the budget with each feature does not scale to a big world; the
-prompt is to carry only what the NPC would know (decided in
-[Knowledge, events and the law](#knowledge-events-and-the-law)).
+
+Raising the budget with each feature does not scale to a big world, so
+since #114 a prompt carries only
+[what the NPC would know](#knowledge-scopes). The lore bible shrank from
+about 1,900 to about 1,200 characters, and each NPC got its own lore
+instead. In the four Mossbrook NPCs' prompts (with every action listed,
+nothing remembered and nothing named), that comes to:
+
+| NPC | Before #114 | After |
+|---|---|---|
+| Brannoc | 8,431 | 8,182 |
+| Elowen | 8,586 | 8,470 |
+| Fizzwick | 8,471 | 8,259 |
+| Marta | 8,146 | 7,892 |
+
+The busiest prompt now also includes the most lore that can come up at once,
+which adds up to about 450 characters: the largest is Elowen's, at 13,875
+(13,544 before, without any). What counts most is that these sizes no longer grow
+with the world: a test adds a far region and finds every Mossbrook prompt
+byte-identical.
+
+**Lookups (#115)** added the `lookup` action and the topics to look up, about
+330 characters, and paid for them by cutting repeated wording (the `none`
+action, which the prompt already says to send as `[]`; a second "stay in
+character"; the quest section's reminder to complete an objective, which the
+action says; shorter `offer_quest`, `remember` and `give_item` lines). The
+budget did not move. The busiest prompts, and the second request of a
+lookup turn in the same state with the longest entry looked up:
+
+| NPC | Busiest before #115 | After | Answering after a lookup |
+|---|---|---|---|
+| Brannoc | 13,564 | 13,565 | 13,465 |
+| Elowen | 13,875 | 13,874 | 13,764 |
+| Fizzwick | 13,583 | 13,594 | 13,573 |
+| Marta | 13,272 | 12,949 | 13,126 |
+
+(Marta knows no scope in depth, so `lookup` is not listed for her.)
+
+**Rumours (#116)** add at most about 380 characters when one comes up: the
+NPC's telling (at most 280, taken from the same 500 characters as the lore in
+full) and the section's title. Shorter wording of the reply format, the
+`remember` and `offer_quest` lines and the memory and quest titles pays for
+part of it, and the budget did not move. The busiest prompts, with the longest
+telling in them (Fizzwick has no rumours):
+
+| NPC | Busiest before #116 | After | Answering after a lookup |
+|---|---|---|---|
+| Brannoc | 13,565 | 13,603 | 13,355 |
+| Elowen | 13,874 | 13,902 | 13,654 |
+| Fizzwick | 13,594 | 13,484 | 13,463 |
+| Marta | 12,949 | 12,985 | 13,016 |
+
+**News (#117)** does not make a full prompt longer: the section "What has been
+happening" (at most 600 characters, `NpcNews.MAX_CHARS`, and its title) takes
+its room from the NPC's talks with the player word for word, of which the
+prompt then shows that much less than 1,200 characters. What is on an NPC's
+mind crowds out old small talk; its facts, its summary and the current
+conversation are untouched. The busiest prompts, with the section full:
+
+| NPC | Busiest before #117 | After | Answering after a lookup |
+|---|---|---|---|
+| Brannoc | 13,603 | 13,614 | 13,366 |
+| Elowen | 13,902 | 13,905 | 13,657 |
+| Fizzwick | 13,484 | 13,479 | 13,458 |
+| Marta | 12,985 | 13,000 | 13,031 |
+
+(The few characters of difference are in how whole lines fill the room.)
+
+**Conduct (#118)** adds 410 to 450 characters that are always there: the
+`conduct` and `will_tell` lines of the reply format, a line on giving in or
+standing firm, and a sentence on pressure in each sheet. While an offer waits,
+`offer_quest` is now described by its fields alone ("change the quest you
+offered"), which saves about 450 in what was the busiest state; in a live check
+Marta still changed her waiting offer correctly, three times out of three. The
+player's situation (gear, who is in earshot, patterns and reputation; at most
+about 425, with three others in earshot) takes its room from the old talks, like
+the news. With both at their longest no old talks are left in the prompt; its
+facts and summary stay. The budget did not move. The busiest state is now an NPC
+with no offer waiting, which the test did not cover before:
+
+| NPC | Busiest before #118 | After | Answering after a lookup |
+|---|---|---|---|
+| Brannoc | 13,614 | 13,621 | 13,373 |
+| Elowen | 13,905 | 13,926 | 13,678 |
+| Fizzwick | 13,484 | 13,537 | 13,516 |
+| Marta | 13,000 | 13,047 | 13,078 |
+
+**Evidence (#119)** shares the 600 characters of the news (at most 230 for one
+event), so every NPC's busiest prompt is as long as it was. With the news and
+the situation at their longest they grew by 22 characters, the longer title of
+the news section, and stay below those (Elowen 13,898).
 
 **Response schema** (passed to the provider as JSON Schema):
 
@@ -175,6 +268,8 @@ prompt is to carry only what the NPC would know (decided in
   "speech": "string",
   "mood": "neutral | happy | annoyed | angry | sad | afraid | curious",
   "attitude_delta": "number (optional)",
+  "conduct": { "kind": "insult | threat | extortion | kindness", "severity": "1 to 3" },
+  "will_tell": "no one | friends | everyone",
   "actions": [ { "type": "string", "...params": "..." } ]
 }
 ```
@@ -183,10 +278,14 @@ prompt is to carry only what the NPC would know (decided in
 exchange changed how the NPC feels about the player; the engine rounds it and
 bounds it (see [NPC memory](#npc-memory)), and the prompt asks for a whole
 number from -10 to 10. It is a number rather than an integer in the schema so
-that a reply with `2.5` is not thrown away whole. An action's params are sibling keys of its
+that a reply with `2.5` is not thrown away whole. `conduct` and `will_tell` are
+optional too: how the player treated the NPC, and whom it means to tell (see
+[Conduct](#conduct)). An action's params are sibling keys of its
 `type`. They are deliberately **not** in the schema: each action's validator
 checks its own params, so one bad action is dropped on its own instead of
-failing the whole reply.
+failing the whole reply. For the same reason the schema passed to the provider
+leaves `conduct` and `will_tell` open, and the engine checks them
+(`NpcConduct`).
 
 **Starting actions** (`NpcActionRegistry`; each type registers a validator and
 an apply function):
@@ -197,6 +296,7 @@ an apply function):
 | `refuse`      | `reason` (string)                               |
 | `end_conversation` | none: the NPC will not talk further        |
 | `remember`    | `fact` (string, 1–140 characters): a fact about the player to keep for good |
+| `lookup`      | `topic` (an entry's id, name or alias): think back on something the NPC knows in depth; see [Lookups](#lookups) |
 | `walk_to`     | `target` (a named place id)                     |
 | `give_item`   | `item_id` (string), `count` (whole number ≥ 1, default 1) |
 | `offer_quest` | `title`, `description` (strings), `objectives` (1–3), `reward`: see [Quests](#quests) |
@@ -223,13 +323,21 @@ game state: the conversation UI closes when it is accepted. `remember` adds
 a core fact to the NPC's memory; it is rejected when the fact is not a
 string, is blank or longer than 140 characters, is one the NPC holds
 already, or the memory is full (see [NPC memory](#npc-memory)), and where
-there is no memory (the debug chat). Unknown action
+there is no memory (the debug chat). `lookup` is rejected unless the topic
+is in the NPC's own scopes at deep or common depth, and is listed only for an
+NPC that knows a scope in depth; an accepted one makes the turn take a second
+request (see [Lookups](#lookups)). Unknown action
 types are dropped too. Every dropped action is logged with its reason and never applied.
 
 A turn's result is the speech, the mood, the accepted actions and the rejected
-actions with their reasons. A provider error, a timeout, a malformed or
+actions with their reasons; after a lookup also the stalling line that came
+before the speech. A provider error, a timeout, a malformed or
 off-schema reply, or a blank `speech` never crashes: the turn falls back to a
-narration line such as "Fizzwick seems lost in thought."
+narration line such as "Fizzwick seems lost in thought." So does a reply whose
+speech is **out of character**, the model speaking as itself ("As an AI…", "this
+roleplay"; `NpcBrain.OUT_OF_CHARACTER`), as it may under a dark threat: none of
+its actions or conduct apply. Only phrases nobody in the world would say count,
+so an NPC can still refuse in its own words.
 
 The debug scene `scenes/debug/npc_chat_debug.tscn` is the CLI bridge proof
 (see [First milestone](#first-milestone)): free-text chat with any NPC from
@@ -358,6 +466,11 @@ Claude CLI provider, with a spinner that keeps turning while a request runs.
   pack at once, told under the line and in the history ("Elowen
   Thistlewood gives you Healing salve."). Rejected actions go to the debug
   console only.
+- **A turn with a [lookup](#lookups)** has two lines. The NPC's stalling line
+  streams in as any reply does and stays to be read, with the thinking
+  indicator back under it while the second request runs; the answer then
+  streams in its place. Both lines are in the History window. The field stays
+  disabled until the answer is done.
 - **Quests**: an accepted `offer_quest` shows a **quest card** in the panel,
   a `BvParchment` (title, "Offered by <giver>", description and reward,
   objectives), with **Accept** (brass) and **Decline** (ghost) under it, off
@@ -390,10 +503,14 @@ Claude CLI provider, with a spinner that keeps turning while a request runs.
   player's line is remembered, and so are a `remember` and the attitude
   change, because the NPC did hear what the player said; but the NPC's own
   speech is not, because the player never heard it, and the NPC must not
-  later refer to words the player never saw.
+  later refer to words the player never saw. The same holds during a lookup:
+  closed after the stalling line, the stall is remembered and the answer is
+  not; closed before it, the second request is not made at all.
 - **Failure**: on a provider error or timeout the NPC's fallback line ("Marta
   Hollyhock seems lost in thought.") is shown and the message is put back in
-  the input, so Enter tries again. The game never waits on the AI.
+  the input, so Enter tries again. When the second request of a lookup turn
+  fails, the fallback line follows the stalling line in the same way. The game
+  never waits on the AI.
 
 ![Talking to Marta at the tavern: her reply streams in](images/village_conversation.jpg)
 
@@ -407,7 +524,9 @@ an `NpcMemory` (`scripts/npc/npc_memory.gd`). Memory has three layers:
 
 1. **Recent**: the last interactions, kept verbatim. Every exchange of a
    conversation (the player's line and the NPC's speech) is added with the
-   game time it happened at (`{"speaker", "text", "day", "time"}`). A turn
+   game time it happened at (`{"speaker", "text", "day", "time"}`); a turn
+   with a [lookup](#lookups) adds the stall and the answer as two lines of the
+   NPC's, in order. A turn
    that fell back (provider error) adds nothing: the player sends the line
    again.
 2. **Rolling summary**: older history, in the NPC's own words, first person.
@@ -417,8 +536,9 @@ an `NpcMemory` (`scripts/npc/npc_memory.gd`). Memory has three layers:
    **fast-tier** call that rewrites the summary from the old summary and
    those lines; they are then dropped from the recent layer. Compaction runs
    **in the background after a conversation closes**, never during one. A
-   failed call changes nothing, and the next close tries again. The summary
-   is at most **1,000 characters** (longer replies are cut).
+   failed call (an error, an empty or JSON-wrapped summary) changes nothing,
+   and the next close tries again. The summary is at most **1,000
+   characters** (longer replies are cut).
 3. **Core facts and attitude**: up to **8 facts** about the player, which the
    NPC adds itself with the `remember` action (at most **140 characters**
    each), and an **attitude** from -100 (hostile) to 100 (devoted), 0 for a
@@ -430,33 +550,51 @@ an `NpcMemory` (`scripts/npc/npc_memory.gd`). Memory has three layers:
    until then. The attitude moves each turn by the reply's `attitude_delta`,
    rounded and **bounded to ±10 per turn**; when a reply has none, the mood
    nudges it (happy +1, annoyed -1, angry -2). The NPC's mood at the end of
-   the last exchange is kept too.
+   the last exchange is kept too. The engine adds facts of its own, through
+   the same checks: a quest turned in, and, when a conversation with
+   [extortion](#conduct) is over, whether the NPC gave in (and what it handed
+   over) or stood firm.
+
+Beside these, the memory keeps the NPC's **tellings**: what it knows only by
+hearsay, in the words it tells it in (`{"id", "telling", "day", "time"}`; see
+[Rumours](#rumours)). They are not about the player, so compaction leaves them
+alone. At most **24** are kept, of at most **280 characters** each; one more
+makes the NPC forget the one that has not come up for longest. A save from
+before #116 has none, and needs no migration.
 
 **In the prompt**, under "What you know about the player": the attitude and
 label, the last mood, the facts, the summary, and the newest verbatim lines
 from earlier conversations (oldest first, with their game time) that fit in
 **1,200 characters**, each cut at 300. Lines of the current conversation are
-left out there, since they are in the user message. With all caps full the
+left out there, since they are in the user message. The tellings are not in
+this section but in one of their own, and only when they come up. With all
+caps full the
 section is about 3,850 characters (see the
 [prompt budget](#npc-turn-protocol)).
 
 **Entry format.** A line or a fact may carry an optional `source` (an NPC
 id): who it was heard from, when it was not first-hand. Nothing sets it yet;
-it is there so that gossip fits in without a save migration.
+it is there so that gossip about the player fits in without a save migration.
 
-**Gossip**: NPCs can pass facts to each other. Each passed fact is tagged with
-its source. Facts may distort as they spread; this is a feature, not a bug.
-How news of what happens in the world spreads, and how it is blurred, is
-decided in [World events](#world-events).
+**Gossip**: NPCs pass on news of what happens in the world, each with its
+`source`. It is blurred on the way; this is a feature, not a bug. Who knows
+what is not in the NPC's memory but in the [event log](#world-events); the
+memory holds only how the NPC tells it (a telling, under `event:<event id>`).
 
 ## Knowledge, events and the law
 
-**Decided (2026-12-15, #113); not built yet.** The issues that build it are
-listed under [Order of work](#order-of-work) below; each updates this section
-as it lands.
+**Decided (2026-12-15, #113).** Built so far: the
+[knowledge scopes](#knowledge-scopes) (#114), [lookups](#lookups) (#115),
+[rumours](#rumours) of far places (#116), the log of
+[world events](#world-events) with its spread (#117),
+[conduct](#conduct) in conversation (#118), and
+[witnesses and evidence](#witnesses-and-evidence) with theft (#119).
+The issues that build the rest
+are listed under [Order of work](#order-of-work) below; each updates this
+section as it lands.
 
-The world is meant to grow far beyond Mossbrook. Until now every NPC prompt
-carries the whole lore bible and the NPC's whole village, and each feature
+The world is meant to grow far beyond Mossbrook. Before #114 every NPC prompt
+carried the whole lore bible and the NPC's whole village, and each feature
 raised the budget (8,000 → 12,000 → 14,000 characters; crafting 9,000 →
 12,000). That does not scale to a big world. So prompts carry **what is
 relevant, not everything**, and an NPC's knowledge is **local by design**.
@@ -485,6 +623,32 @@ what the law does about it.
   comes up in the player's message or the recent lines. The lore bible
   shrinks to what everyone in the realm knows.
 
+**As built** (#114; `NpcKnowledge`, `scripts/npc/npc_knowledge.gd`; the data
+is described in [World data](#world-data)):
+
+- An entry's depth for an NPC comes from the scopes they share. When several
+  do, **common wins**, then deep, then rumour: what is everyday knowledge in
+  one scope needs no lookup because another holds it deeply. An entry that
+  shares no scope with the NPC is never in its prompt.
+- A `common` entry is always in the prompt **in brief** (its one-line
+  `summary`; an entry without one is given whole), and **in full** in a turn
+  where its name or an alias comes up, as whole words in any case, in the
+  player's message or the conversation's recent lines (the NPC's own too).
+  The longest name wins: "the forest edge" does not also bring up the
+  Elderwood, which goes by "the forest".
+  Full texts are capped at 500 characters a turn
+  (`NpcKnowledge.MENTIONED_MAX_CHARS`), newest mention first; what does not
+  fit stays in brief.
+- The NPC's own village is always described, and its places are listed by name
+  for `walk_to`; a place's description comes in when the place is named.
+- The text of a `deep` or `rumour` entry stays out of the prompt, even when
+  named. A deep one is reached by a [lookup](#lookups); of a rumour the prompt
+  has the NPC's own [telling](#rumours), when its name comes up. The prompt
+  says which scopes the NPC knows in depth and names their topics ("You know
+  smithing in depth. Topics to look up: iron and steel, tempering."), those
+  that came up in the talk first, up to 120 characters of names a scope
+  (`NpcKnowledge.DEEP_TOPICS_MAX_CHARS`).
+
 ### Lookups
 
 - An NPC may propose a **`lookup`** of a topic. The engine answers only
@@ -497,6 +661,33 @@ what the law does about it.
   generic, as real people do. It streams at once; the answer follows in the
   second request.
 
+**As built** (#115; `NpcBrain.take_turn`, `NpcKnowledge.find_topic`):
+
+- The topic is an entry's id, or any text that names an entry (its name or an
+  alias), so "tempering a thin blade" finds tempering, and so does a topic the
+  prompt had no room to list. Deep entries come before common ones. Anything
+  else is rejected with a reason ("Marta Hollyhock knows "Gearhaven" only by
+  hearsay"); there is then no second request, and the first reply stands as
+  the NPC's whole answer.
+- The second request is the same prompt with the entry's full text in a section
+  of its own, "What you have just thought back on", and without the `lookup`
+  action; its user message adds the stalling line and asks for the answer that
+  follows on from it. The entry goes in the **system** prompt because the user
+  message holds the player's words, and facts must not come from there. Its
+  text counts towards the 500 characters of lore in full.
+- The actions of both replies apply, each once: one repeated in the answer is
+  dropped, as is a second `lookup`, and an `end_conversation` next to a lookup,
+  since an answer is still to come. The mood and `attitude_delta` are the
+  answer's, so a lookup turn moves the attitude no further than any other.
+- In the conversation and the memory, the stall and the answer are **two lines
+  in order**, not one: the player may have heard only the first.
+- If the second request fails, the turn falls back like any other, after the
+  stall, and nothing is added to the memory.
+- **Measured** on the smart tier (Sonnet, Brannoc on tempering, four turns):
+  the first words of the stall show after 1.3–1.5 s and the first request is
+  done after 2.4–2.7 s; the answer starts to show after 3.7–5.1 s and is done
+  after 5.4–7.2 s. A turn without a lookup took 2.8–3.5 s.
+
 ### Rumours
 
 - An NPC's rumour of an entry is **blurred at run time from the full
@@ -505,6 +696,36 @@ what the law does about it.
   needed, then **kept in that NPC's memory**, so they tell it the same way
   every time. Second-hand news of [events](#world-events) is blurred the
   same way.
+
+**As built** (#116; `NpcHearsay`, `scripts/npc/npc_hearsay.gd`):
+
+- A rumour is needed when its name or an alias comes up, in the player's
+  message or the recent lines, as for a common entry in full; its telling
+  counts towards the same 500 characters. Until then the prompt says nothing
+  of it.
+- The NPC's first telling is made **before the turn's reply is asked for**: the
+  player sees the thinking dots for longer, that once. A stalling line as in a
+  [lookup](#lookups) was not chosen: the engine sees by itself that the name
+  came up, where a lookup needs the model to propose it, so stalling would add a
+  second smart-tier request to the turn.
+- The fast tier gets the full entry and the NPC's race, role and personality
+  (not its secrets), and writes one to three sentences: one or two striking
+  things in other words, one of them a little wrong, coloured by who tells it.
+  The smart tier never sees the full entry, only the telling, in a section
+  "What you know only by hearsay" that says to tell it as such and add nothing.
+- The telling is kept in the [memory](#npc-memory), under an id. A blur that
+  fails (an error, 20 s without an answer, an empty or JSON-wrapped telling)
+  keeps nothing: the entry is left out of that turn, and the next turn it comes
+  up in tries again. Without a memory (the debug chat) rumours stay out.
+- `NpcHearsay.telling_of(id, subject, text, …)` blurs **any** text for an NPC
+  and keeps it under the caller's id (lore uses `lore:<entry id>`), for news of
+  events (#117).
+- **Measured** (Haiku, eight tellings of Gearhaven): 5.5–9.2 s each; the four
+  made with the model's thinking off were no faster. Marta's first words came after
+  10.9 s in a turn that needed a telling and after 2.8 s in the next. Her
+  telling: "A gnome city far down the river, with a waterfall turning every
+  wheel, and grime settling on the poor streets while moneyed folk buy up the
+  engines."
 
 ### Crafting in several steps
 
@@ -544,6 +765,119 @@ what the law does about it.
 - **The player can get away with things**: an NPC knows of a crime only
   through witnesses, evidence or what it was told.
 
+**As built** (#117; `WorldEvents`, `scripts/world/world_events.gd`, and
+`NpcNews`, `scripts/npc/npc_news.gd`). [Conduct](#conduct) and
+[theft](#witnesses-and-evidence) create events, with
+`village.events.record(kind, actor, target, place, {npc id: knows who did it},
+weight, detail)`. The last three are optional, and `add_witness` adds a
+witness later (a discovery).
+
+- **Who knows what** is kept with the event, per NPC: how (`witness`, `told`,
+  `rumour` from another village, or `heard`, when it only heard that something
+  happened; see [Witnesses and evidence](#witnesses-and-evidence)), since when
+  and from whom (`source`), and, apart from that, since when and from whom it
+  knows **who did it**, if it does. A witness who did not see who it was can be
+  told later.
+- **Spread** runs every game hour, from each NPC who knows to the others, the
+  earliest hop first, so the outcome depends on the game time alone. News goes
+  first to the NPCs tied to the teller, as kin or a friend (`ties` in the
+  [sheets](#world-data)), then to the rest of the village, then to the
+  villages named as its `neighbours`, where it stays a rumour. A teller who
+  does not know who did it passes on only that it happened. The dead neither
+  tell nor hear, and nobody is told of their own deed. An event can be held
+  back, and an NPC can keep one to itself or to its friends (see
+  [Conduct](#conduct)).
+- **The telling**: an NPC who was told of an event has its own version, blurred
+  like a [rumour](#rumours). The village has it made **in the background when
+  the news arrives**, one NPC at a time and never during a conversation, so the
+  player does not wait for it. One that is missing (the request failed, or the
+  player was quicker) is made in the NPC's next turn, as for a rumour; if that
+  fails too, the event is left out of that turn. Who did it is never part of
+  the telling: the engine adds it in fixed words ("You do not know who did
+  it."), so blurring can't blame anyone. **Light news** (below weight 30: an
+  insult, a kindness, a mild threat) is not blurred but passed on in the
+  engine's plain words: it would cost a fast-tier request for each NPC who
+  hears it.
+- **In the prompt**: the events that matter most to the NPC, at most 4 and 600
+  characters, each with its day, how the NPC knows, what happened and who did
+  it. How much one matters is its weight, halved with every half-life, times
+  how much the NPC cares. The section takes its room from the old talks (see
+  the [prompt budget](#npc-turn-protocol)).
+- **The numbers** are first guesses, at the top of `WorldEvents` (the two caps
+  are in `NpcNews`):
+
+| What | Value |
+|---|---|
+| Weights | killing 100, extortion 50, theft 40, threat 30, insult 10, kindness 10 |
+| A hop at weight 100 | 3 game hours to kin or a friend, 8 in the village, 72 to a neighbouring village; times √(100 / weight) |
+| Least weight to leave the village | 30 |
+| Half-life | 0.14 days per point of weight (a killing 14 days, an insult 1.4) |
+| Faded, out of the prompt | below 5: a killing after 60 days, an insult after 1.4, for someone who knows those involved. Nobody passes it on after that |
+| Care | 3 when it happened to the NPC, 2 when it is tied to those involved, 1 when it knows them, 0.5 otherwise |
+
+- The log never drops an event, so that later issues can count them.
+
+### Witnesses and evidence
+
+**As built** (#119; `Witnesses`, `scripts/world/witnesses.gd`, one per village;
+what it finds goes in the event log). It follows the principles under
+[World events](#world-events): distance, a free line of sight and daylight, with
+no vision cones and no stealth. People do not block a line of sight; buildings,
+trees and hills do.
+
+- **Theft** is the first crime. Taking [owned goods](#items) records a `theft`,
+  at the place nearest to them. What is taken from the same owner at the same
+  place within a game hour, in the same clothes, is one theft ("Taken: Iron
+  sword x1, Horseshoe x2.").
+- **At that moment** each NPC perceives the player in one of four ways:
+  **clearly** (it knows who did it), **dimly**, from afar or in the dark (it
+  knows only what they looked like), by **hearing** it (it knows that something
+  went on there, not even what) or not at all. In the dark nobody sees more than
+  looks, however close. Lamps do not count as light yet.
+- **What they looked like** is `NpcPromptBuilder`'s `looks_text` and `gear_text`
+  at the time of the theft: race, build, what they wore and carried. It is kept
+  with the event and passed on with the news like who did it, as the engine's
+  own words. The prompt gives it beside the player's look now, and the NPC draws
+  its own conclusion, so changing clothes helps. The engine does not match the
+  two; a number for it waits for [suspicion](#suspicion).
+- **Discovery**: an NPC who comes within 5 m of the empty spot and can see it,
+  and does not know of the theft yet, finds out that it happened. Any NPC
+  notices, not only the owner. That starts the spread.
+- **"Seen nearby"**: an NPC who sees the player within 12 m of a place remembers
+  that for two days, clearly or dimly. When it knows of a theft there (found
+  out or told) from at most two hours before or after, its prompt adds "Around
+  then you saw the player you are talking to near there."; until then it says
+  nothing of it. A sighting that counts is kept as long as the theft matters. It
+  is the NPC's own, and not passed on.
+- **Stolen goods** the player wears are recognised within 5 m by their owner,
+  who learns of the theft by it if need be, and by anyone who knows of the
+  theft. What is in the pack is not seen. Goods handed over for a quest are
+  seen too (`QuestLog.item_handed_over`). There is no trade yet; it will call
+  the same `WorldEvents.find_stolen` when an item is offered for sale.
+- **None of the evidence says who did it.** "You do not know who did it." stays,
+  with the evidence after it, and the prompt lets the NPC suspect whoever the
+  signs fit, but name nobody as the thief. It shares the news section's 600
+  characters (at most 230 for one event; the looks are cut first).
+- **Cost**: no request of its own. The NPCs look round once a second and when a
+  conversation opens.
+- **Measured** (Sonnet, Brannoc greeted by an elf in a leather jerkin after his
+  sword went, four times each): having seen it, he accused the player three
+  times and once asked pointedly; knowing only the looks, he remarked on the
+  likeness every time; when the thief had worn a breastplate he only asked, and
+  twice said that the player wore something else; not knowing of it, he never
+  mentioned it.
+
+| What | Value |
+|---|---|
+| Seen clearly | within 15 m, in daylight of 0.3 or more (`SunCycle.daylight`, 0 to 1: roughly sunrise to sunset) |
+| Seen dimly | within 40 m by day, 15 m in the dark |
+| Heard | within earshot, 12 m, through walls |
+| An empty spot or stolen goods noticed | within 5 m |
+| Seen near a place | within 12 m of it; kept 48 hours, counts up to 2 hours before or after |
+| A noise | matters as little as an insult (weight 10) |
+
+They are first guesses, at the top of `WorldEvents` with the others.
+
 ### Suspicion
 
 - Each NPC holds a **suspicion** of the player per event, fed by evidence,
@@ -573,6 +907,57 @@ what the law does about it.
   depending on its fear.
 - A reply that breaks character under a dark threat falls back like a
   provider error.
+
+**As built** (#118; `NpcConduct`, `scripts/npc/npc_conduct.gd`, one per
+conversation, held by the `NpcBrain`):
+
+- **The tag**: at most one `conduct` a turn, a kind and a severity (rounded and
+  bounded to 1–3; 2 when left out). One that is not as it should be is dropped
+  on its own. In a [lookup](#lookups) turn the answer's counts, or the stall's
+  when the answer has none. A turn that falls back records nothing.
+- **The event**: at the place nearest to the NPC, with the NPC and every NPC
+  within **earshot** (12 m, through walls; `WorldEvents.EARSHOT`,
+  `NpcSpawner.npcs_within`) as first-hand witnesses who know it was the player.
+  The same kind again in the same conversation is the same event, which
+  happened once more ("Brannoc was insulted (3 times)") and weighs as much as
+  the worst time, so a quarrel is one piece of news, not five.
+- **Patterns** are counted from the log, over all conversations: three insults
+  ("They keep picking on you."), three threats or extortions, or three
+  kindnesses.
+- **Reputation**: "People in Mossbrook say they bully folk." is in the prompt of
+  everyone who lives there, once **half of the living there know** of deeds of
+  the player's that weigh 20 or more together, the good set off against the
+  bad. It names the kind that weighs most. Thefts and killings count too.
+  Neither patterns nor reputation wear off with time (see
+  [Ways back](#ways-back)).
+- **The facts under threat**: what the player wears and whether they are armed,
+  "They look dangerous" from 10 points of damage and defense together, and who is
+  within earshot, friends and kin marked. Who has authority shows from the
+  roles in the NPC's relationships, until there are [law profiles](#the-law).
+- **Giving in** is a `give_item` after the extortion in the same conversation.
+  What was handed over, or that nothing was, goes in the event. The core fact is
+  written when the conversation is over, not at once: told "you stood firm"
+  halfway, an NPC would not waver any more.
+- **Telling**: a threat or extortion is **held back** until the player is out of
+  the NPC's earshot (checked every game hour), and spreads from then. The NPC
+  says whom it will tell with `will_tell`, `no one`, `friends` (those it is
+  tied to) or `everyone`, in any reply after the threat; the last one counts,
+  and without one it tells everyone. It binds only the NPC: bystanders and the
+  friends it told talk as usual.
+- **Cost**: no request of its own. A threat or extortion costs one fast-tier
+  request for each NPC who hears of it, for its telling; an insult or a
+  kindness none.
+- **Measured** (Sonnet, Marta threatened with a sword over her bread, four
+  conversations each): written meek she gave in 4 times out of 4, written
+  stubborn 0 out of 4, and all 8 were tagged.
+
+| What | Value |
+|---|---|
+| Severity 1, 2, 3 | 0.5, 1, 1.5 times the kind's weight, so a mild insult is never passed on |
+| Earshot | 12 m |
+| A pattern | 3 times |
+| Reputation | half of the village knows, weight 20 |
+| Looks dangerous | damage and defense of 10 |
 
 ### The law
 
@@ -616,10 +1001,10 @@ what the law does about it.
 
 ### Order of work
 
-1. #114 Knowledge scopes (the prompt-scaling part).
-2. #115 Lookups with a stalling line; #116 rumours.
-3. #117 The event log and its spread.
-4. #118 Conduct and reputation; #119 witnesses, evidence and theft.
+1. #114 Knowledge scopes (the prompt-scaling part): done.
+2. #115 Lookups with a stalling line: done; #116 rumours: done.
+3. #117 The event log and its spread: done.
+4. #118 Conduct and reputation: done; #119 witnesses, evidence and theft: done.
 5. #120 Suspicion.
 6. #121 Law profiles and the authority's decision.
 7. #122 The council hearing; #123 ways back.
@@ -645,11 +1030,17 @@ scripts; SQLite as an extra native dependency. Saves never go into the repo
     colours included; a save without it loads with nothing worn),
     `recipes` (the player's
     [recipe book](#crafting)), `pickups` (the gathered material pickups, by
-    node path, and the day each was gathered), `npcs` (each NPC's position,
+    node path, and the day each was gathered), `goods` (the
+    [owned goods](#items) that were taken, by node path), `npcs` (each NPC's position,
     facing, goal, the place a reached goal holds it at, and its inventory),
     `quests` (the [quests](#quests), offered, active, completed and failed,
     each whole with its objectives' progress and its reward, and the number
-    the next quest id takes);
+    the next quest id takes), `events` (the [event log](#world-events), each
+    event with who knows of it, how, since when and whom they tell, whether it
+    is held back, in game hours since day 1,
+    00:00, the [evidence](#witnesses-and-evidence), who saw the player near
+    which place, and the number the next event id takes; a save without it
+    loads with none);
   - `npc_memory/<npc id>.json`: one per NPC, its [memory](#npc-memory).
 
   Every file is pretty-printed (tabs, one key per line) so the owner can read
@@ -660,7 +1051,7 @@ scripts; SQLite as an extra native dependency. Saves never go into the repo
   (`register_section(name, save, load)`) or a directory of the slot
   (`register_directory(name, save, load)`). The village registers the clock,
   the player, the player's appearance, the player's inventory, the player's
-  equipment, the recipe book, the pickups and the quests, its
+  equipment, the recipe book, the pickups, the goods, the quests and the events, its
   `NpcSpawner` the NPCs and their memories. A system that
   registers after a save was loaded (the village is built after Continue)
   gets its part at once. A new game starts from nothing, or from what the
@@ -758,6 +1149,14 @@ its `"tint"`; a channel that is not a colour is dropped on load), so an item
 crafted at run time needs no entry in the data files. Items with the same id
 are the same kind of thing.
 
+**Owner** (`Item.owner`, #119): an NPC's id while somebody else holds what is
+that NPC's, else empty: the item belongs to whoever holds it. Only theft sets it
+([Witnesses and evidence](#witnesses-and-evidence)). A stolen item keeps its
+owner in the pack, when worn, in another NPC's hands and through a save, and its
+item card says "Belongs to Brannoc Ironvein". Back in its owner's hands it is
+simply theirs. What an NPC gives away is the player's. Something crafted from
+stolen materials is the player's own.
+
 **Rarity** (`ItemRarity`, `scripts/items/item_rarity.gd`): items have a
 tier, and the UI shows a rarity (slot edges, item name colours, the
 tooltip's type line). This is the one place that maps them: tier 1 is
@@ -765,7 +1164,9 @@ common, 2 uncommon, 3 rare, and an unknown tier is common. Epic and
 legendary are in the design system but no tier maps to them yet.
 
 **Inventory** (`Inventory`, `scripts/items/inventory.gd`): a list of stacks.
-Items with the same id stack, up to 99 to a slot; the player's pack has 24
+Items with the same id and owner stack, up to 99 to a slot, so stolen goods stay
+apart from the player's own; what a craft or a quest takes is the player's own
+first. The player's pack has 24
 slots (`Player.inventory_slots`), an NPC's stores have no cap. Adding and
 removing are all or nothing, so a full pack never takes half a gift. The
 village saves the pack as the `inventory` section of `world.json`.
@@ -826,6 +1227,15 @@ and on what day, is the `pickups` section of `world.json`. Where they lie is
 in [`WORLD.md`](WORLD.md#materials-and-goods): glowcaps in the ring of
 standing stones, reeds and clay on the riverbank, flint at the rockslide, an
 ember shard behind the survey stakes, and so on.
+
+**Owned goods** (`OwnedGoods`, `scenes/items/owned_goods.tscn`, #119): things in
+the world that belong to an NPC. They offer "Take", with the name and whose it
+is ("Iron sword (Brannoc Ironvein's)"); taking them puts them in the pack, still
+the owner's, and is a [theft](#witnesses-and-evidence). In Mossbrook there are
+six, on a goods rack (`assets/mossbrook_props/goods_rack.glb`): Brannoc's by the
+smithy (a sword, horseshoes, ingots) and Marta's by the tavern (bread, ale,
+stew). What is taken stays gone; nothing is restocked. They are not what the NPC
+carries, and it cannot give them.
 
 **NPC inventories**: each `Npc` carries an `Inventory` filled from its
 sheet's `inventory`, saved with the NPC (the `npcs` section), and shown in its
@@ -1880,7 +2290,7 @@ decided, what is only a direction and what is still open is in
   movement keys are bound by physical position, so AZERTY gets ZQSD.
 - **Interaction:** anything usable (NPCs, crafting benches, doors) carries an
   `Interactable` node, with a verb (`prompt_verb`: "Talk", "Use",
-  "Gather") and a name (`prompt_name`: "Crafting bench"). The player is
+  "Gather", "Take") and a name (`prompt_name`: "Crafting bench"). The player is
   offered the nearest one in front of them within 2 m, shown by the
   [HUD](#ui)'s world prompt ("E  Use" with "Crafting bench" under it), and
   the interact action uses it. What it did is told in a toast
@@ -2204,7 +2614,7 @@ What is there now:
   animations through `CharacterAnimations` (`scripts/characters/`), never by
   clip name.
 - **Mossbrook props** (`assets/mossbrook_props/`, CC0): the steampunk accents
-  (gears in three sizes, straight pipe, elbow, valve, boiler) and three
+  (gears in three sizes, straight pipe, elbow, valve, boiler), a goods rack and three
   bushes. None of the free packs had brass gears or pipes, and their bushes
   were textured leaf cards that did not match the flat-shaded starter set, so
   these are modelled in code by
@@ -2972,23 +3382,47 @@ resources: JSON is easy to write, diff and review, and matches the save
 format). The `WorldData` autoload (`scripts/world/world_data.gd`) loads it at
 startup and validates it: required fields and their types, unique ids (an
 NPC's or faction's id matches its file name), and references that resolve
-(factions, relationships, schedule places, models). Each problem is reported
+(scopes, factions, relationships, schedule places, models). Each problem is reported
 as one line naming the file.
 
 - `data/lore/world.json`: the **lore bible**: `name`, `premise`, `balance`,
   `history`, `magic_and_technology`, `tone`. It goes into every NPC prompt, so
-  it stays under 400 words.
+  it holds only what everyone in the realm knows, in under 220 words.
+- `data/lore/scopes.json`: the **[knowledge scopes](#knowledge-scopes)**, as
+  `{"scopes": [{"id", "kind", "name"}]}`. The kind is `place`, `trade`, `rank`
+  or `route`. The name completes "You know … in depth."
+- `data/lore/entries/<id>.json`: one **lore entry** each: `id`, `name`,
+  `aliases` (other words a player may use for it; may be empty), `scopes`
+  (one or more scope ids), optionally `summary` (one line, at most 160
+  characters) and `text` (in full, at most 500 characters, and complete on
+  its own: it replaces the summary). Every village and every named place is a
+  lore entry too, made from its own file, with its description as the text.
+  - Entry, village and place ids share one id space. Two entries that share a
+    scope may not share a name or alias (ignoring case and "the"); entries in
+    different scopes may, since every village has its well.
+  - Avoid aliases that are everyday words ("well", "kettle"): any line with
+    that word brings the entry up. Use "the well".
+  - To add a region: add its scope, its village and entries in that scope, and
+    give the scope to the NPCs who know it, at `rumour` for those far away.
 - `data/factions/<id>.json`: `id`, `name`, `summary` (one line), `description`,
   `aims`.
-- `data/places/<village id>.json`: a village (`id`, `name`, `description`) and
-  its named `places`, each with a stable `id`, `name` and `description`. Place
-  ids are what `walk_to` targets and what the map places markers for.
+- `data/places/<village id>.json`: a village (`id`, `name`, `description`,
+  `scopes`) and its named `places`, each with a stable `id`, `name` and
+  `description`. Place ids are what `walk_to` targets and what the map places
+  markers for. Both may have `aliases` and a `summary`, as a lore entry does;
+  a place may have its own `scopes` instead of its village's. A village may
+  list the ids of its `neighbours`, where its [news](#world-events) goes as a
+  rumour; naming it on one side is enough.
 - `data/npcs/<id>.json`: `id`, `name`, `race` (a plain string; the playable
   races are human, elf and dwarf, and the rest of the race list is an
   [open question](#open-questions)), `age`, `role`, `faction` (an id, or
   `""` for none), `appearance`, `personality`, `speech_style`, `backstory`,
-  `secrets`, `goals` and `knows` (lists of strings), `relationships`
-  (`{"npcs": {id: attitude}, "factions": {id: attitude}}`), `schedule` (a place
+  `secrets`, `goals` and `knows` (lists of strings; `knows` is for personal
+  knowledge), `scopes` (`{scope id: depth}`, each `deep`, `common` or
+  `rumour`), `relationships`
+  (`{"npcs": {id: attitude}, "factions": {id: attitude}}`, and optionally
+  `"ties": {npc id: "kin" or "friend"}` for the few who hear its
+  [news](#world-events) first; on one side is enough), `schedule` (a place
   id for each of `morning`, `afternoon`, `evening`, `night`), `inventory`
   (`[{"item_id", "count"}]`, each id a material or an item from `items/`),
   and optionally `model` (a KayKit Adventurers stand-in body: `Knight`,
@@ -3011,6 +3445,10 @@ as one line naming the file.
     `""` or styles of their kind in `assets/hair/`; only known fields; and each
     equipment item is a ready-made item of a worn base type, in a known slot
     that is its base type's.
+  - **Every sheet says how the NPC takes pressure**, in a sentence in its
+    `personality`: does a threat frighten it, harden it, leave it cold, and does
+    it talk afterwards? Nothing enforces it, but it is all that decides who
+    gives in to a threat ([Conduct](#conduct)).
   - `model` stays as the fallback for an NPC without a `body`; an NPC with
     one keeps it too.
 - `data/items/base_types.json`, `materials.json` and `items.json`: the base

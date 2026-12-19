@@ -1,0 +1,23 @@
+{
+	"scopes": [
+		{
+			"id": "hamlet",
+			"kind": "place",
+			"name": "Hamlet"
+		},
+		{
+			"id": "hamlet",
+			"kind": "place",
+			"name": "Hamlet again"
+		},
+		{
+			"id": "sea",
+			"kind": "ocean",
+			"name": "the sea"
+		},
+		{
+			"id": "nameless",
+			"kind": "trade"
+		}
+	]
+}

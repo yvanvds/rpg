@@ -23,15 +23,25 @@ extends Node3D
 ## markers, and moves their visit objectives on when the player comes within
 ## QuestLog.VISIT_RADIUS of a place.
 ##
+## It holds what has happened in the world ([member events]), and passes the
+## news on every game hour. When news reaches an NPC, the NPC's own telling of
+## it is made in the background ([method tell_news]), so that the player does
+## not have to wait for it.
+##
+## What the NPCs see and hear of the player is up to its [member witnesses]: they
+## look round every Witnesses.LOOK_SEC, and taking something that belongs to an
+## NPC ([OwnedGoods], in the areas) makes a theft.
+##
 ## On ready, the player is put at the player spawn, and the navigation mesh
 ## is baked from the areas' static colliders on a worker thread:
 ## [signal navigation_ready] tells when NPCs can find paths.
 ##
 ## The village saves the game clock, the player (with their name), the
 ## player's look, the player's inventory, what the player wears, the
-## player's recipe book, which pickups are gathered and the quests with the
-## SaveSystem autoload (the "clock", "player", "appearance", "inventory",
-## "equipment", "recipes", "pickups" and "quests" sections of world.json;
+## player's recipe book, which pickups are gathered and goods taken, the quests
+## and the events
+## with the SaveSystem autoload (the "clock", "player", "appearance", "inventory",
+## "equipment", "recipes", "pickups", "goods", "quests" and "events" sections of world.json;
 ## a new game starts from the character creator's "player" and
 ## "appearance"; the NpcSpawner saves the NPCs), and saves the game on the
 ## save_game action (F5) in a game session.
@@ -40,7 +50,8 @@ extends Node3D
 ## picked it up.
 signal navigation_ready
 
-const SAVE_SECTIONS := ["clock", "player", "appearance", "inventory", "equipment", "recipes", "pickups", "quests"]
+const SAVE_SECTIONS := ["clock", "player", "appearance", "inventory", "equipment", "recipes", "pickups", "goods",
+	"quests", "events"]
 ## How often, in seconds, the player's distance to the places quests send
 ## them to is checked.
 const VISIT_CHECK_SEC := 0.25
@@ -48,10 +59,19 @@ const VISIT_CHECK_SEC := 0.25
 ## The player's quests. Made before the NPCs' hooks need it; set up in
 ## _ready.
 var quest_log := QuestLog.new()
+## What has happened in the world, and who knows of it. Set up in _ready.
+var events := WorldEvents.new()
+## What the NPCs notice of the player.
+var witnesses := Witnesses.new(self)
 
 var _navigation_ready := false
 var _pending_bakes := 0
 var _visit_check_left := 0.0
+var _look_left := 0.0
+## The ids of the NPCs whose news is to be put in their words; see
+## [method tell_news].
+var _news_for: Array[String] = []
+var _telling_news := false
 
 @onready var player: Player = %Player
 @onready var player_spawn: Marker3D = %PlayerSpawn
@@ -63,6 +83,7 @@ var _visit_check_left := 0.0
 ## The NpcSpawner (untyped: naming NpcSpawner here would make a preload
 ## cycle through scenes/npc/npc.tscn).
 @onready var npc_spawner: Node3D = $Npcs
+@onready var sun_cycle: SunCycle = $SunCycle
 
 
 func _ready() -> void:
@@ -78,6 +99,14 @@ func _ready() -> void:
 			func(id: String) -> bool: return get_place(id) != null,
 			clock)
 	quest_log_screen.setup(player, quest_log)
+	events.setup(get_node("/root/WorldData"), clock)
+	events.learned.connect(func(_event: Dictionary, npc_id: String) -> void: tell_news(npc_id))
+	for goods in OwnedGoods.all(self):
+		goods.interacted.connect(func(_player: Node) -> void: witnesses.theft(goods))
+	quest_log.item_handed_over.connect(events.find_stolen)
+	conversation.opened.connect(func(_npc: Npc) -> void: witnesses.look_round())
+	if clock != null:
+		clock.hour_changed.connect(_on_hour_changed)
 	player.hud.watch_quests(quest_log)
 	var save_system := _save_system()
 	if save_system != null:
@@ -89,7 +118,9 @@ func _ready() -> void:
 		save_system.register_section("equipment", player.equipment.to_dict, player.equipment.load_dict)
 		save_system.register_section("recipes", player.recipe_book.to_dict, player.recipe_book.load_dict)
 		save_system.register_section("pickups", save_pickups, load_pickups)
+		save_system.register_section("goods", save_goods, load_goods)
 		save_system.register_section("quests", quest_log.to_dict, quest_log.load_dict)
+		save_system.register_section("events", events.to_dict, events.load_dict)
 	var areas := get_areas()
 	_pending_bakes = areas.size()
 	for area in areas:
@@ -115,6 +146,10 @@ func _physics_process(delta: float) -> void:
 	if _visit_check_left <= 0.0:
 		_visit_check_left = VISIT_CHECK_SEC
 		check_visits()
+	_look_left -= delta
+	if _look_left <= 0.0:
+		_look_left = Witnesses.LOOK_SEC
+		witnesses.look_round()
 
 
 ## Moves on the quests' visit objectives for the places the player is
@@ -126,6 +161,42 @@ func check_visits() -> void:
 		offset.y = 0.0
 		if at != Vector3.INF and offset.length() <= QuestLog.VISIT_RADIUS:
 			quest_log.visit(place_id)
+
+
+## Has the NPC [param npc_id] put the news it was told in its own words
+## (NpcNews.prepare), in the background: one NPC at a time, and none while a
+## conversation is open, so that a reply never waits behind it. What fails
+## is made in the NPC's next conversation.
+func tell_news(npc_id: String) -> void:
+	if not npc_id in _news_for:
+		_news_for.append(npc_id)
+	if _telling_news:
+		return
+	_telling_news = true
+	# News reaches several NPCs in one step: wait until it is done.
+	await get_tree().process_frame
+	while not _news_for.is_empty():
+		if conversation.is_open():
+			await conversation.closed
+			continue
+		var npc: Npc = npc_spawner.get_npc(_news_for.pop_front())
+		if npc != null:
+			await NpcNews.prepare(npc.sheet, events, npc.memory, conversation.get_provider())
+	_telling_news = false
+
+
+func _on_hour_changed(_hour: int) -> void:
+	release_news()
+	events.advance()
+
+
+## Lets the events spread that were held back while the player stood over the
+## one it happened to (WorldEvents.hold), once the player is out of earshot.
+func release_news() -> void:
+	for event in events.held():
+		var npc: Npc = npc_spawner.get_npc(event.target)
+		if npc == null or npc.distance_to_player() > WorldEvents.EARSHOT:
+			events.release(event)
 
 
 ## Saves the game (the save_game action) and tells the player how it went.
@@ -166,6 +237,28 @@ func load_pickups(data: Dictionary) -> void:
 		pickup.refresh()
 
 
+## Which goods are taken, for a save: [code]{"taken": [goods path]}[/code], the
+## paths relative to the village.
+func save_goods() -> Dictionary:
+	var paths := []
+	for goods in OwnedGoods.all(self):
+		if goods.taken:
+			paths.append(str(get_path_to(goods)))
+	return {"taken": paths}
+
+
+## Puts the goods back as [method save_goods] found them.
+func load_goods(data: Dictionary) -> void:
+	var paths: Variant = data.get("taken", [])
+	for goods in OwnedGoods.all(self):
+		goods.taken = paths is Array and str(get_path_to(goods)) in paths
+
+
+## How much daylight there is now, from 0 (night) to 1 (SunCycle.daylight).
+func daylight() -> float:
+	return sun_cycle.daylight(sun_cycle.clock.hour) if sun_cycle.clock != null else 1.0
+
+
 ## The material pickups on the map, in tree order.
 func get_pickups() -> Array[MaterialPickup]:
 	return MaterialPickup.all(self)
@@ -200,6 +293,18 @@ func get_place_position(place_id: String) -> Vector3:
 		push_error("Village: no place marker for \"%s\"" % place_id)
 		return Vector3.INF
 	return place.global_position
+
+
+## The id of the place whose marker is nearest to [param at], or "" when the
+## map has none.
+func nearest_place(at: Vector3) -> String:
+	var nearest := ""
+	var distance := INF
+	for place in Place.all(self):
+		if place.global_position.distance_to(at) < distance:
+			distance = place.global_position.distance_to(at)
+			nearest = place.place_id
+	return nearest
 
 
 ## The place ids of every marker on the map, in tree order.

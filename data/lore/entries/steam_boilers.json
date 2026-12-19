@@ -1,0 +1,15 @@
+{
+	"id": "steam_boilers",
+	"name": "steam boilers",
+	"aliases": [
+		"boiler",
+		"boilers",
+		"steam engine",
+		"steam engines"
+	],
+	"scopes": [
+		"tinkering"
+	],
+	"summary": "How a boiler works, and why some of them explode.",
+	"text": "A boiler is a riveted copper or iron drum with a firebox beneath it; its steam pushes a piston, and a flywheel evens out the strokes. It needs a safety valve, a weighted lever that lifts before the seams do, and a gauge glass, because a boiler run dry is a bomb. Ember-crystal burns too hot for copper rivets, so they must be brass-sleeved. The smoke comes from the damping salts, not from the crystal."
+}

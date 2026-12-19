@@ -3,11 +3,11 @@ extends RefCounted
 ## What the player or an NPC carries (docs/DESIGN.md, "Items"): a list of
 ## stacks, each an Item and a count.
 ##
-## Items with the same id stack, up to [constant STACK_LIMIT] to a slot; a
-## bigger count takes more slots. [member max_slots] caps the slots (the
-## player's pack); 0 means no cap (an NPC's stores). Adding and removing are
-## all or nothing: [method add] adds every one or none, so a full pack never
-## takes half a gift.
+## Items with the same id and owner (Item.owner: stolen goods stay apart) stack,
+## up to [constant STACK_LIMIT] to a slot; a bigger count takes more slots.
+## [member max_slots] caps the slots (the player's pack); 0 means no cap (an
+## NPC's stores). Adding and removing are all or nothing: [method add] adds
+## every one or none, so a full pack never takes half a gift.
 ##
 ## [method to_dict] and [method load_dict] save and load it (SaveSystem).
 
@@ -20,6 +20,9 @@ signal added(item: Item, count: int)
 
 ## The most of one item a slot holds.
 const STACK_LIMIT := 99
+## For [method get_item], [method remove] and [method take]: whoever the item
+## belongs to, the holder's own before somebody else's.
+const ANY_OWNER := "*"
 
 ## The most slots; 0 for no cap.
 var max_slots := 0
@@ -77,12 +80,14 @@ func has(item_id: String, count := 1) -> bool:
 	return count_of(item_id) >= count
 
 
-## The Item [param item_id] as held here, or null when there is none.
-func get_item(item_id: String) -> Item:
+## The Item [param item_id] as held here, belonging to [param owner], or null
+## when there is none.
+func get_item(item_id: String, owner := ANY_OWNER) -> Item:
+	var found: Item = null
 	for stack in _stacks:
-		if stack.item.id == item_id:
-			return stack.item
-	return null
+		if _is(stack.item, item_id, owner) and (found == null or (found.owner != "" and stack.item.owner == "")):
+			found = stack.item
+	return found
 
 
 ## How many more of [param item] fit; -1 for no limit.
@@ -91,7 +96,7 @@ func room_for(item: Item) -> int:
 		return -1
 	var room := (max_slots - _stacks.size()) * STACK_LIMIT
 	for stack in _stacks:
-		if stack.item.id == item.id:
+		if item.stacks_with(stack.item):
 			room += STACK_LIMIT - stack.count
 	return room
 
@@ -100,6 +105,14 @@ func room_for(item: Item) -> int:
 func can_add(item: Item, count := 1) -> bool:
 	var room := room_for(item)
 	return room < 0 or room >= count
+
+
+## Whether all of [param entries] (as [method take] returns them) fit together.
+func can_add_all(entries: Array[Dictionary]) -> bool:
+	var trial := Inventory.new(max_slots)
+	for stack in _stacks:
+		trial._stacks.append(stack.duplicate())
+	return entries.all(func(entry: Dictionary) -> bool: return trial.add(entry.item, entry.count))
 
 
 ## Adds [param count] of [param item]: to its stacks first, then to new
@@ -112,7 +125,7 @@ func add(item: Item, count := 1, announce := true) -> bool:
 	for stack in _stacks:
 		if left == 0:
 			break
-		if stack.item.id == item.id and stack.count < STACK_LIMIT:
+		if item.stacks_with(stack.item) and stack.count < STACK_LIMIT:
 			var moved := mini(left, STACK_LIMIT - stack.count)
 			stack.count += moved
 			left -= moved
@@ -126,25 +139,57 @@ func add(item: Item, count := 1, announce := true) -> bool:
 	return true
 
 
-## Takes [param count] of [param item_id] out, from its newest stacks first.
-## Takes nothing and returns false when there are not that many.
-func remove(item_id: String, count := 1) -> bool:
-	if count < 1 or not has(item_id, count):
-		return false
+## Takes [param count] of [param item_id] out, as [method take] does. Takes
+## nothing and returns false when there are not that many.
+func remove(item_id: String, count := 1, owner := ANY_OWNER) -> bool:
+	return not take(item_id, count, owner).is_empty()
+
+
+## Takes [param count] of [param item_id] belonging to [param owner] out, the
+## holder's own before somebody else's, from the newest stacks first. Returns
+## what was taken, [code][{"item": Item, "count": int}][/code], one entry for
+## each owner; [] (and nothing is taken) when there are not that many.
+func take(item_id: String, count := 1, owner := ANY_OWNER) -> Array[Dictionary]:
+	var taken := peek(item_id, count, owner)
+	for entry in taken:
+		var left: int = entry.count
+		for i in range(_stacks.size() - 1, -1, -1):
+			var stack: Dictionary = _stacks[i]
+			if left == 0 or not entry.item.stacks_with(stack.item):
+				continue
+			var moved := mini(left, stack.count)
+			stack.count -= moved
+			left -= moved
+			if stack.count == 0:
+				_stacks.remove_at(i)
+	if not taken.is_empty():
+		changed.emit()
+	return taken
+
+
+## What [method take] would take, without taking it.
+func peek(item_id: String, count := 1, owner := ANY_OWNER) -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
 	var left := count
-	for i in range(_stacks.size() - 1, -1, -1):
-		if left == 0:
-			break
-		var stack: Dictionary = _stacks[i]
-		if stack.item.id != item_id:
-			continue
-		var taken := mini(left, stack.count)
-		stack.count -= taken
-		left -= taken
-		if stack.count == 0:
-			_stacks.remove_at(i)
-	changed.emit()
-	return true
+	for own: bool in [true, false]:
+		for i in range(_stacks.size() - 1, -1, -1):
+			var stack: Dictionary = _stacks[i]
+			if left <= 0 or (stack.item.owner == "") != own or not _is(stack.item, item_id, owner):
+				continue
+			var moved := mini(left, stack.count)
+			left -= moved
+			var same := found.filter(func(entry: Dictionary) -> bool: return entry.item.stacks_with(stack.item))
+			if same.is_empty():
+				found.append({"item": stack.item, "count": moved})
+			else:
+				same[0].count += moved
+	if count < 1 or left > 0:
+		found.clear()
+	return found
+
+
+static func _is(item: Item, item_id: String, owner: String) -> bool:
+	return item.id == item_id and (owner == ANY_OWNER or item.owner == owner)
 
 
 ## Empties the inventory.

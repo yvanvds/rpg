@@ -1,0 +1,14 @@
+{
+	"id": "council",
+	"name": "the village council",
+	"aliases": [
+		"the council",
+		"council vote",
+		"the vote"
+	],
+	"scopes": [
+		"council"
+	],
+	"summary": "Votes on the mine by show of hands at the month's end; nothing is settled yet.",
+	"text": "The village council is a handful of villagers who meet in the back room of The Tipsy Kettle. It settles quarrels, keeps the well and the road, and answers for the village to outsiders. Matters are decided by show of hands after everyone who wishes has spoken. On the mine some want the wages, some fear for the forest, and most are waiting to see what the others do."
+}

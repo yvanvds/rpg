@@ -24,13 +24,15 @@
 	"knows": [
 		"The mill wheel squeaks."
 	],
+	"scopes": {"hamlet": "common"},
 	"relationships": {
 		"npcs": {
 			"nobody": "Who?"
 		},
 		"factions": {
 			"guild": "Loyal."
-		}
+		},
+		"ties": {"ada": "kin", "nobody": "friend", "cy": "rival"}
 	},
 	"schedule": {
 		"morning": "mill",

@@ -113,7 +113,8 @@ func send_message(text: String) -> void:
 	_thinking_label.show()
 	_append_line("[b]You:[/b] %s" % _escape(text))
 
-	var turn: NpcTurnResult = await brain.take_turn(text)
+	var turn: NpcTurnResult = await brain.take_turn(text, Callable(), func(stall: String) -> void:
+		_append_line("[b]%s:[/b] %s" % [brain.npc.name, _escape(stall)]))
 
 	_thinking_label.hide()
 	if turn.fallback:

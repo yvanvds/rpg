@@ -18,6 +18,7 @@
 	"knows": [
 		"The mill wheel squeaks."
 	],
+	"scopes": {"hamlet": "common", "milling": "deep", "farport": "rumour"},
 	"relationships": {
 		"npcs": {
 			"bo": "BO_ATTITUDE: her cousin."

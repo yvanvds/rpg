@@ -1,0 +1,14 @@
+{
+	"id": "glowcaps",
+	"name": "glowcaps",
+	"aliases": [
+		"glowcap",
+		"glowcap mushroom",
+		"glowcap mushrooms"
+	],
+	"scopes": [
+		"herbalism"
+	],
+	"summary": "Pale mushrooms that glow in the shade, and how to pick them.",
+	"text": "Glowcaps are pale mushrooms that grow in the shade of old stones, where the spirits have lingered. They are cut at the stalk at dusk, never pulled, and one in three is left standing, or the ring does not come back. Fresh, they give a stew its savour and lift the spirits; dried and powdered, they light a lamp for a night. Those that have stopped glowing turn the stomach."
+}

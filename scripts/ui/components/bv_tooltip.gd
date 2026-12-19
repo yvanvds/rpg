@@ -127,6 +127,8 @@ func set_game_item(item: Item, world: Object) -> void:
 	var slot := ItemVisuals.slot_of(item, world)
 	if Equipment.WORN_TEXT.has(slot):
 		details += " · " + Equipment.WORN_TEXT[slot]
+	if item.owner != "":
+		details += " · Belongs to " + NpcPromptBuilder.npc_display_name(world.get_npc(item.owner))
 	set_item(item.display_name, type_text, ItemRarity.of(item), stats, item.description, "", "", details)
 
 

@@ -118,3 +118,33 @@ func test_a_bad_stack_in_a_save_is_skipped() -> void:
 	assert_eq(pack.used_slots(), 1)
 	assert_eq(pack.count_of("flint"), 2)
 	assert_push_error("cannot read")
+
+
+func test_what_belongs_to_somebody_else_stays_apart_through_save_and_load() -> void:
+	var pack := Inventory.new(3)
+	pack.add(_item("flint").owned_by("ada"), 2)
+	pack.add(_item("flint"), 3)
+	pack.add(_item("flint").owned_by("ada"), 1)
+	assert_eq(pack.used_slots(), 2, "Ada's and the player's own")
+	assert_eq(pack.count_of("flint"), 6)
+	assert_eq(pack.get_item("flint").owner, "", "the player's own comes first")
+	assert_eq(pack.get_item("flint", "ada").owner, "ada")
+	assert_null(pack.get_item("flint", "bo"))
+
+	var copy := Inventory.new(3)
+	copy.load_dict(JSON.parse_string(JSON.stringify(pack.to_dict())))
+	assert_eq(copy.to_dict(), pack.to_dict())
+	assert_eq(copy.get_item("flint", "ada").owner, "ada")
+
+	assert_eq(copy.take("flint", 7), [] as Array[Dictionary], "all or nothing")
+	var taken := copy.take("flint", 4)
+	assert_eq(taken.map(func(stack: Dictionary) -> Array: return [stack.item.owner, stack.count]), [["", 3], ["ada", 1]])
+	assert_eq(copy.count_of("flint"), 2)
+	assert_false(copy.remove("flint", 1, ""), "none of their own is left")
+	assert_true(copy.remove("flint", 1, "ada"))
+
+	var small := Inventory.new(1)
+	assert_true(small.can_add(taken[0].item, 1))
+	assert_false(small.can_add_all(taken), "two owners need two slots")
+	assert_true(copy.can_add_all(taken))
+	assert_eq(copy.count_of("flint"), 1, "asking changes nothing")

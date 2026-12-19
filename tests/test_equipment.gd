@@ -167,3 +167,16 @@ func test_an_npcs_equipment_leaves_out_what_does_not_fit() -> void:
 	var worn := Equipment.from_entries(_world, {"chest": "red_headscarf", "head": "crown", "feet": "smiths_jerkin"})
 	assert_push_error_count(3, "each misfit is an error")
 	assert_true(worn.is_empty(), "nothing is worn")
+
+
+func test_the_one_that_is_put_on_is_the_one_that_was_chosen() -> void:
+	_pack.add(Item.from_data(_world, "iron_sword"), 1)
+	_pack.add(Item.from_data(_world, "iron_sword").owned_by("brannoc"), 1)
+	assert_eq(_equipment.equip(_pack, "iron_sword", "brannoc"), "")
+	assert_eq(_equipment.get_item("weapon").owner, "brannoc")
+	assert_eq(_pack.get_item("iron_sword").owner, "", "the player's own is still in the pack")
+	var copy := Equipment.new(_world)
+	copy.load_dict(JSON.parse_string(JSON.stringify(_equipment.to_dict())))
+	assert_eq(copy.get_item("weapon").owner, "brannoc")
+	assert_eq(_equipment.equip(_pack, "iron_sword"), "", "they swap")
+	assert_eq([_equipment.get_item("weapon").owner, _pack.get_item("iron_sword").owner], ["", "brannoc"])

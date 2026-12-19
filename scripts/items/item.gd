@@ -6,8 +6,8 @@ extends RefCounted
 ##
 ## An Item holds everything it is, so it is saved whole ([method to_dict])
 ## and an item crafted at run time needs no entry in the data files. Items
-## with the same [member id] are the same kind of thing and stack in an
-## Inventory.
+## with the same [member id] are the same kind of thing, and stack in an
+## Inventory when they have the same [member owner] too.
 ##
 ## [codeblock]
 ## var glowcap := Item.from_data(WorldData, "glowcap")
@@ -45,6 +45,9 @@ var stats := {}
 ## A material's property tags (data/items/materials.json); [] for an item.
 var properties: Array[String] = []
 var description := ""
+## The id of the NPC it belongs to, while somebody else has it: a stolen item
+## stays its owner's. "" when it belongs to whoever holds it.
+var owner := ""
 
 
 ## The material or ready-made item [param item_id] of [param world] (the
@@ -70,6 +73,26 @@ static func from_data(world: Object, item_id: String) -> Item:
 	return item
 
 
+## The same item, belonging to [param npc_id] ("": to whoever holds it).
+func owned_by(npc_id: String) -> Item:
+	if owner == npc_id:
+		return self
+	var copy := Item.from_dict(to_dict())
+	copy.owner = npc_id
+	return copy
+
+
+## The item once [param npc_id] holds it: back with its owner, it is no longer
+## somebody else's.
+func handed_to(npc_id: String) -> Item:
+	return owned_by("") if owner == npc_id else self
+
+
+## Whether [param other] is the same kind of thing and the same NPC's.
+func stacks_with(other: Item) -> bool:
+	return id == other.id and owner == other.owner
+
+
 ## The item as plain JSON data, for a save. [method from_dict] reads it back.
 func to_dict() -> Dictionary:
 	var data := {
@@ -91,6 +114,8 @@ func to_dict() -> Dictionary:
 		for channel: String in colours:
 			channels[channel] = "#" + (colours[channel] as Color).to_html(false)
 		data.tints = channels
+	if owner != "":
+		data.owner = owner
 	return data
 
 
@@ -109,6 +134,7 @@ static func from_dict(data: Variant) -> Item:
 	item.read_tints(data)
 	item.description = str(data.get("description", ""))
 	item.base_type = str(data.get("base_type", ""))
+	item.owner = str(data.get("owner", ""))
 	var saved_stats: Variant = data.get("stats", {})
 	if saved_stats is Dictionary:
 		for key in saved_stats:

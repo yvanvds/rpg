@@ -6,6 +6,7 @@ extends NpcWorldHooks
 ## (Npc.inventory) and the room in the player's pack (Player.inventory), and
 ## applied by moving the items from one to the other. The quest actions
 ## are checked and applied through the village's QuestLog (Village.quest_log).
+## Who is within earshot goes by where the NPCs' bodies are now.
 
 ## Emitted when [param npc] gave the player [param count] of [param item].
 signal item_given(npc: Npc, item: Item, count: int)
@@ -40,17 +41,33 @@ func check_give_item(npc: Dictionary, item_id: String, count: int) -> String:
 	var player := _player()
 	if player == null:
 		return "there is no player to give it to"
-	if not player.inventory.can_add(body.inventory.get_item(item_id), count):
+	if not player.inventory.can_add_all(body.inventory.peek(item_id, count)):
 		return "the player's pack is full"
 	return ""
 
 
 func apply_give_item(npc: Dictionary, item_id: String, count: int) -> void:
 	var body := _body(npc)
-	var item := body.inventory.get_item(item_id)
-	body.inventory.remove(item_id, count)
-	_player().inventory.add(item, count)
-	item_given.emit(body, item, count)
+	var taken := body.inventory.take(item_id, count)
+	for stack in taken:
+		_player().inventory.add(stack.item, stack.count)
+	item_given.emit(body, taken[0].item, count)
+
+
+func bystanders(npc: Dictionary) -> Array[String]:
+	var ids: Array[String] = []
+	var body := _body(npc)
+	if body != null:
+		for other in _spawner.npcs_within(body.global_position, WorldEvents.EARSHOT):
+			if other != body:
+				ids.append(other.npc_id)
+	return ids
+
+
+func whereabouts(npc: Dictionary) -> String:
+	var body := _body(npc)
+	var village := _spawner.get_village()
+	return village.nearest_place(body.global_position) if body != null and village != null else ""
 
 
 func check_offer_quest(npc: Dictionary, proposal: Dictionary) -> String:

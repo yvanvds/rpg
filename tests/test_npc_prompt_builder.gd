@@ -33,6 +33,13 @@ static func _full_memory(id: String) -> NpcMemory:
 	return memory
 
 
+## Gives [param memory] the longest telling of every lore entry.
+static func _add_tellings(memory: NpcMemory, world: WorldDataScript) -> void:
+	for entry: Dictionary in world.lore_entries.values():
+		if NpcKnowledge.depth_of(world.get_npc(memory.npc_id), entry) == NpcKnowledge.RUMOUR:
+			memory.add_telling(NpcKnowledge.telling_id(entry), "T".repeat(NpcMemory.MAX_TELLING_CHARS))
+
+
 ## Hooks answering the quest actions from a QuestLog, as the village's do.
 class QuestHooks:
 	extends NpcWorldHooks
@@ -48,12 +55,45 @@ class QuestHooks:
 		return quests.prompt_text(str(npc.id))
 
 
+## The most an NPC's prompt says of the player's situation: dangerous, in gear
+## with the longest names, overheard by as many as are named, with every
+## pattern and the longest reputation.
+static func _longest_situation(id: String, world: WorldDataScript) -> String:
+	var equipment := Equipment.from_entries(world, {"chest": "leather_jerkin", "head": "red_headscarf",
+			"weapon": "smiths_hammer"})
+	for item: Item in equipment.worn().values():
+		item.display_name = "I".repeat(CraftingRules.NAME_MAX)
+		item.stats = {"damage": 9.0, "defense": 9.0}
+	var others: Array[String] = []
+	others.assign(world.npc_ids().filter(func(other: String) -> bool: return other != id))
+	var parts := PackedStringArray([NpcPromptBuilder.gear_text(equipment),
+			NpcPromptBuilder.earshot_text(world.get_npc(id), others, world)])
+	for pattern in NpcConduct.PATTERNS:
+		parts.append(pattern.text)
+	parts.append("People in Mossbrook say they %s." % WorldEvents.KINDS.extortion.said)
+	return " ".join(parts)
+
+
+## One line naming each lore entry of [param world], the longest text first:
+## the most lore that can come up at once.
+## Those [param npc] knows only as a rumour come first, so that its
+## tellings of them get their place under the cap.
+static func _every_lore_name(world: WorldDataScript, npc: Dictionary) -> PackedStringArray:
+	var entries := world.lore_entries.values()
+	var is_rumour := func(entry: Dictionary) -> bool: return NpcKnowledge.depth_of(npc, entry) == NpcKnowledge.RUMOUR
+	entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if is_rumour.call(a) != is_rumour.call(b):
+			return is_rumour.call(a)
+		return a.text.length() > b.text.length())
+	return PackedStringArray(entries.map(func(entry: Dictionary) -> String: return entry.name))
+
+
 ## The quest state that makes [param id]'s prompt longest: every other NPC
 ## has the player talk with [param id] about something, at the longest
 ## topic; and [param id] offered a quest (or, with [param accepted], the
-## player is on it) with the longest title and three objectives. Returns
-## the log.
-static func _busiest_quests(id: String, world: WorldDataScript, accepted: bool) -> QuestLog:
+## player is on it) with the longest title and three objectives; or, without
+## [param offered], has no quest of its own. Returns the log.
+static func _busiest_quests(id: String, world: WorldDataScript, accepted: bool, offered := true) -> QuestLog:
 	var stores := {}
 	for npc_id in world.npc_ids():
 		stores[npc_id] = Inventory.from_entries(world, world.get_npc(npc_id).get("inventory", []))
@@ -68,6 +108,8 @@ static func _busiest_quests(id: String, world: WorldDataScript, accepted: bool) 
 				"objectives": [{"type": "talk", "npc_id": id, "topic": "t".repeat(QuestLog.TOPIC_MAX)}],
 				"reward": reward.call(other)})
 		log.accept(quest.id)
+	if not offered:
+		return log
 	var own := log.offer(id, {"title": "T".repeat(QuestLog.TITLE_MAX), "description": "D", "objectives": [
 		{"type": "talk", "npc_id": others[0], "topic": "t".repeat(QuestLog.TOPIC_MAX)},
 		{"type": "fetch", "item_id": "spirit_amber", "count": float(QuestLog.MAX_FETCH_COUNT)},
@@ -154,7 +196,7 @@ func test_what_the_npc_knows_about_the_player() -> void:
 	assert_string_contains(prompt, "What you know about the player:\nHow you feel about them: friendly "
 			+ "(25, from -100 hostile to 100 devoted). You were happy when you last spoke with them.")
 	assert_string_contains(prompt, "What you hold on to about them:\n- Helped fix the boiler.\n- Is an elf.")
-	assert_string_contains(prompt, "Your earlier dealings with them, as you remember them:\nSUMMARY_MARKER")
+	assert_string_contains(prompt, "Your earlier dealings with them:\nSUMMARY_MARKER")
 	assert_string_contains(prompt, "Your last talks with them, word for word (oldest first):\n"
 			+ "[day 2, 10:30] Player: Nice gears.\n[day 2, 10:30] Ada: Patented, every one.")
 	assert_true(prompt.find("What you know about the player") < prompt.find("How to answer"))
@@ -290,6 +332,7 @@ func test_every_game_npc_prompt_has_lore_personality_goals_and_fits_the_budget()
 
 		# With the memory filled to every cap, it still fits.
 		var memory := _full_memory(id)
+		_add_tellings(memory, world)
 		var full := NpcPromptBuilder.build_system_prompt(id, world, _actions, memory, memory.recent)
 		gut.p("%s with a full memory: %d characters (memory section: %d)" % [id, full.length(),
 				NpcPromptBuilder.memory_text(npc, memory, memory.recent).length()])
@@ -297,27 +340,53 @@ func test_every_game_npc_prompt_has_lore_personality_goals_and_fits_the_budget()
 		assert_string_contains(full, memory.summary)
 		assert_lt(full.length(), NpcPromptBuilder.CHAR_BUDGET, "%s's prompt with a full memory fits the budget" % id)
 
-		# And with the busiest quest state on top: its offer waiting, or the
-		# player on its quest; either way sent to it by every other NPC.
-		for accepted in [false, true]:
-			var quests := _busiest_quests(id, world, accepted)
+		# And with the busiest quest state on top: its offer waiting, the
+		# player on its quest, or an offer still to make; each time sent to it
+		# by every other NPC.
+		var situation := _longest_situation(id, world)
+		var news := "E".repeat(NpcNews.MAX_CHARS)
+		# What the NPC looked up, for the request that answers.
+		var longest := {"name": "N".repeat(40), "text": "L".repeat(WorldDataScript.LORE_TEXT_MAX)}
+		for state: String in ["offer_waiting", "on_its_quest", "no_offer"]:
+			var quests := _busiest_quests(id, world, state == "on_its_quest", state != "no_offer")
 			var hooks := QuestHooks.new(quests)
-			var actions := NpcActionRegistry.create_default(hooks, memory).describe_for_prompt(npc)
+			var registry := NpcActionRegistry.create_default(hooks, memory, world)
 			# The player's look with every visible trait, and the longest
 			# name, learnt.
 			var player_name := "N".repeat(NpcPromptBuilder.PLAYER_NAME_MAX_CHARS)
 			memory.summary = player_name + " " + memory.summary.substr(player_name.length() + 1)
-			var busiest := NpcPromptBuilder.build_system_prompt(id, world, actions, memory, memory.recent, null,
-					hooks.quest_prompt_text(npc), player_name, _looks("human", {"height": 1.0, "weight": 1.0}))
-			gut.p("%s with a full memory and the busiest quests (%s): %d characters (quests: %d, actions: %d)"
-					% [id, "on its quest" if accepted else "its offer waiting", busiest.length(),
-					hooks.quest_prompt_text(npc).length(), actions.length()])
+			var build := func(recalled: Dictionary, the_news: String, the_situation: String) -> String:
+				var without: Array[String] = []
+				if not recalled.is_empty():
+					without.append(NpcActionRegistry.LOOKUP)
+				return NpcPromptBuilder.build_system_prompt(id, world, registry.describe_for_prompt(npc, without),
+						memory, memory.recent, null, hooks.quest_prompt_text(npc), player_name,
+						_looks("human", {"height": 1.0, "weight": 1.0}), _every_lore_name(world, npc), recalled,
+						the_news, the_situation)
+			var busiest: String = build.call({}, "", "")
+			assert_eq(busiest.contains("T".repeat(NpcMemory.MAX_TELLING_CHARS)), id != "fizzwick",
+					"the longest telling is in it: all but Fizzwick know Gearhaven by rumour")
 			assert_string_contains(busiest, "The player's quests")
-			assert_string_contains(busiest, "complete_quest" if accepted else "accept_quest")
+			assert_eq(busiest.contains("\"type\": \"complete_quest\""), state == "on_its_quest")
+			assert_eq(busiest.contains("\"type\": \"accept_quest\""), state == "offer_waiting")
 			assert_string_contains(busiest, "unusually tall and heavyset for a human. You have learnt their name: "
 					+ player_name)
-			assert_lt(busiest.length(), NpcPromptBuilder.CHAR_BUDGET,
-					"%s's prompt with a full memory and the busiest quests fits the budget" % id)
+
+			# What is on the NPC's mind takes its room from the old talks.
+			var with_all: String = build.call({}, news, situation)
+			assert_string_contains(with_all, news)
+			assert_string_contains(with_all, situation)
+			assert_lt(with_all.length(), busiest.length() + 100, "news and the situation do not make it longer")
+			var answering: String = build.call(longest, "", "")
+			var answering_with_all: String = build.call(longest, news, situation)
+			assert_string_contains(answering_with_all, longest.text)
+			gut.p("%s, %s: %d characters; with news and the situation (%d) %d; answering after a lookup %d and %d"
+					% [id, state, busiest.length(), situation.length(), with_all.length(), answering.length(),
+					answering_with_all.length()])
+			for prompt_text: String in [busiest, with_all, answering, answering_with_all]:
+				assert_lt(prompt_text.length(), NpcPromptBuilder.CHAR_BUDGET, "%s, %s: fits the budget" % [id, state])
+			assert_string_contains(build.call({}, news, ""), "Your last talks with them, word for word",
+					"with the news alone some of the talks stay")
 
 
 func test_user_message_has_the_player_message() -> void:

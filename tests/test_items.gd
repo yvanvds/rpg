@@ -376,3 +376,18 @@ func test_a_gear_item_model_is_its_piece_in_its_colours() -> void:
 	assert_eq(piece.mesh, GearPiece.find("open_helmet").get_mesh(), "the gear piece's mesh")
 	assert_eq(piece.get_instance_shader_parameter(&"tint_primary"), helmet.tint)
 	assert_eq(piece.get_instance_shader_parameter(&"tint_trim"), helmet.tints.trim)
+
+
+func test_an_item_keeps_its_owner_until_it_is_back_with_them() -> void:
+	var plain := Item.from_data(_world, "iron_sword")
+	assert_eq(plain.owner, "")
+	assert_false(plain.to_dict().has("owner"))
+	var stolen := plain.owned_by("brannoc")
+	assert_eq(plain.owner, "", "a copy")
+	var again := Item.from_dict(JSON.parse_string(JSON.stringify(stolen.to_dict())))
+	assert_eq(again.owner, "brannoc")
+	assert_eq(again.to_dict(), stolen.to_dict())
+	assert_eq([again.tint, again.tints], [plain.tint, plain.tints])
+	assert_false(again.stacks_with(plain))
+	assert_eq(again.handed_to("marta").owner, "brannoc", "in other hands it is still his")
+	assert_eq(again.handed_to("brannoc").owner, "")

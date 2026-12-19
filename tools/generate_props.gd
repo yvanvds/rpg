@@ -46,6 +46,8 @@ const TINT := Color(1, 1, 1)
 const TINT_MATERIAL := "tint"
 ## Item model accents.
 const WOOD := Color(0.48, 0.33, 0.2)
+## The shelves of the goods rack.
+const SHELF := Color(0.6, 0.44, 0.28)
 const LEATHER := Color(0.3, 0.2, 0.14)
 const GLASS := Color(0.72, 0.84, 0.88)
 const CORK := Color(0.62, 0.46, 0.3)
@@ -60,7 +62,7 @@ var _surfaces: Dictionary = {}
 
 ## The props in OUT_DIR.
 const PROPS: Array[String] = ["gear_small", "gear_medium", "gear_large", "pipe_straight", "pipe_elbow",
-	"pipe_valve", "boiler", "bush_small", "bush_large", "bush_berries"]
+	"pipe_valve", "boiler", "goods_rack", "bush_small", "bush_large", "bush_berries"]
 ## The item models in ITEMS_DIR: the base item types
 ## (data/items/base_types.json; the weapons drawn as gear pieces and the
 ## armour use their gear models, and the tool is a Kenney Survival Kit model)
@@ -134,6 +136,19 @@ func _gear_large() -> void:
 	for i in 6:
 		var spoke := at * Transform3D(Basis(Vector3.BACK, TAU * i / 6.0), Vector3.ZERO)
 		_box(BRASS, spoke, Vector3(0.14, 0.0, -0.04), Vector3(0.6, 0.0, 0.04), 0.07)
+
+
+## A wooden rack for goods, 1.8 m wide and open at the front (+z): four posts
+## with iron feet, shelves at 0.45 and 0.9 m, and a board along the back.
+func _goods_rack() -> void:
+	for x: float in [-0.85, 0.85]:
+		_cube(WOOD, Vector3(x, 0.65, -0.2), Vector3(0.05, 0.65, 0.05))
+		_cube(WOOD, Vector3(x, 0.45, 0.2), Vector3(0.05, 0.45, 0.05))
+		for z: float in [-0.2, 0.2]:
+			_cube(IRON, Vector3(x, 0.04, z), Vector3(0.065, 0.04, 0.065))
+	for y: float in [0.43, 0.88]:
+		_cube(SHELF, Vector3(0, y, 0), Vector3(0.92, 0.025, 0.27))
+	_cube(SHELF, Vector3(0, 1.18, -0.16), Vector3(0.92, 0.08, 0.02))
 
 
 ## A copper pipe 1.5 m long, lying along x, with brass flanges at both ends.
