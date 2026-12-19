@@ -291,11 +291,14 @@ func compact(provider: AiProvider, npc_sheet: Dictionary, timeout_sec := 0.0) ->
 			AiProvider.TIER_FAST, COMPACTION_SCHEMA, timeout_sec)
 	compacting = false
 
+	var new_summary := str(result.json.summary).strip_edges() if result.ok else ""
 	var why := ""
 	if not result.ok:
 		why = result.error
-	elif str(result.json.summary).strip_edges() == "" and not folded.is_empty():
+	elif new_summary == "" and not folded.is_empty():
 		why = "the summary is empty"
+	elif new_summary.begins_with("{"):
+		why = "the summary is wrapped in JSON"  # A fast model does this now and then.
 	else:
 		# Only compaction removes lines, so the folded ones are still the
 		# first; unless the memory was replaced meanwhile (a save was loaded).
@@ -308,7 +311,7 @@ func compact(provider: AiProvider, npc_sheet: Dictionary, timeout_sec := 0.0) ->
 		compacted.emit(false)
 		return false
 
-	summary = str(result.json.summary).strip_edges().left(SUMMARY_MAX_CHARS)
+	summary = new_summary.left(SUMMARY_MAX_CHARS)
 	for i in folded.size():
 		recent.pop_front()
 	if excess > 0:
@@ -361,10 +364,8 @@ and the player, what the player said and did, and how you felt about it. Keep wh
 (names, promises, deeds, quarrels, favours); leave out small talk. Keep everything that is in the old \
 summary and still matters. At most %d characters.
 
-Reply with one JSON object and nothing else:
-{"summary": "...", "drop_facts": [...]}
-- "summary": the new summary.
-- "drop_facts": the numbers of the facts to forget, when you are asked to; otherwise [].""" % [npc_name, SUMMARY_MAX_CHARS * 4 / 5])
+"summary" is only the text of the new summary. "drop_facts" holds the numbers of the facts \
+to forget, when you are asked to; otherwise it is empty.""" % [npc_name, SUMMARY_MAX_CHARS * 4 / 5])
 	return text
 
 

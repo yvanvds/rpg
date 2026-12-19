@@ -536,8 +536,9 @@ an `NpcMemory` (`scripts/npc/npc_memory.gd`). Memory has three layers:
    **fast-tier** call that rewrites the summary from the old summary and
    those lines; they are then dropped from the recent layer. Compaction runs
    **in the background after a conversation closes**, never during one. A
-   failed call changes nothing, and the next close tries again. The summary
-   is at most **1,000 characters** (longer replies are cut).
+   failed call (an error, an empty or JSON-wrapped summary) changes nothing,
+   and the next close tries again. The summary is at most **1,000
+   characters** (longer replies are cut).
 3. **Core facts and attitude**: up to **8 facts** about the player, which the
    NPC adds itself with the `remember` action (at most **140 characters**
    each), and an **attitude** from -100 (hostile) to 100 (devoted), 0 for a

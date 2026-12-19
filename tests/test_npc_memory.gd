@@ -305,6 +305,26 @@ func test_a_failed_compaction_changes_nothing() -> void:
 	assert_eq(_memory.to_dict(), before)
 
 
+func test_a_summary_wrapped_in_json_fails_the_compaction() -> void:
+	_memory.recent_threshold_chars = 100
+	_memory.summary = "OLD"
+	for i in NpcMemory.MAX_FACTS + 1:
+		_memory.add_fact("Fact %d" % i)
+	_fill_recent(6, "z".repeat(18))
+	var before := _memory.to_dict()
+	var wrapped := " \n" + JSON.stringify({"summary": "I met Tamsin.", "drop_facts": [1]})
+	_provider.replies.append({"text": JSON.stringify({"summary": wrapped, "drop_facts": [1]})})
+	watch_signals(_memory)
+	assert_false(await _memory.compact(_provider, _world.get_npc("ada")))
+	assert_signal_emitted_with_parameters(_memory, "compacted", [false])
+	assert_eq(_memory.to_dict(), before, "nothing changes")
+	assert_false(_provider.received[0].system_prompt.contains("JSON"), "the schema asks for it, not the prompt")
+
+	_provider.replies.append({"text": JSON.stringify({"summary": "I met Tamsin.", "drop_facts": [1]})})
+	assert_true(await _memory.compact(_provider, _world.get_npc("ada")), "it is tried again")
+	assert_eq(_memory.summary, "I met Tamsin.")
+
+
 func test_lines_added_while_compacting_are_kept() -> void:
 	_memory.recent_threshold_chars = 100
 	_fill_recent(6, "z".repeat(18))
