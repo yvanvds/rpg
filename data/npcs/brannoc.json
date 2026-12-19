@@ -50,7 +50,8 @@
 		"factions": {
 			"ironvein_company": "His clan's company. Loyal, but uneasy about how hard the city investors push.",
 			"wardens_of_the_green": "Stubborn ghosts of an older time, in his view."
-		}
+		},
+		"ties": {"fizzwick": "friend"}
 	},
 	"schedule": {
 		"morning": "smithy",

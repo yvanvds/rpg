@@ -23,15 +23,20 @@ extends Node3D
 ## markers, and moves their visit objectives on when the player comes within
 ## QuestLog.VISIT_RADIUS of a place.
 ##
+## It holds what has happened in the world ([member events]), and passes the
+## news on every game hour. When news reaches an NPC, the NPC's own telling of
+## it is made in the background ([method tell_news]), so that the player does
+## not have to wait for it.
+##
 ## On ready, the player is put at the player spawn, and the navigation mesh
 ## is baked from the areas' static colliders on a worker thread:
 ## [signal navigation_ready] tells when NPCs can find paths.
 ##
 ## The village saves the game clock, the player (with their name), the
 ## player's look, the player's inventory, what the player wears, the
-## player's recipe book, which pickups are gathered and the quests with the
-## SaveSystem autoload (the "clock", "player", "appearance", "inventory",
-## "equipment", "recipes", "pickups" and "quests" sections of world.json;
+## player's recipe book, which pickups are gathered, the quests and the events
+## with the SaveSystem autoload (the "clock", "player", "appearance", "inventory",
+## "equipment", "recipes", "pickups", "quests" and "events" sections of world.json;
 ## a new game starts from the character creator's "player" and
 ## "appearance"; the NpcSpawner saves the NPCs), and saves the game on the
 ## save_game action (F5) in a game session.
@@ -40,7 +45,8 @@ extends Node3D
 ## picked it up.
 signal navigation_ready
 
-const SAVE_SECTIONS := ["clock", "player", "appearance", "inventory", "equipment", "recipes", "pickups", "quests"]
+const SAVE_SECTIONS := ["clock", "player", "appearance", "inventory", "equipment", "recipes", "pickups", "quests",
+	"events"]
 ## How often, in seconds, the player's distance to the places quests send
 ## them to is checked.
 const VISIT_CHECK_SEC := 0.25
@@ -48,10 +54,16 @@ const VISIT_CHECK_SEC := 0.25
 ## The player's quests. Made before the NPCs' hooks need it; set up in
 ## _ready.
 var quest_log := QuestLog.new()
+## What has happened in the world, and who knows of it. Set up in _ready.
+var events := WorldEvents.new()
 
 var _navigation_ready := false
 var _pending_bakes := 0
 var _visit_check_left := 0.0
+## The ids of the NPCs whose news is to be put in their words; see
+## [method tell_news].
+var _news_for: Array[String] = []
+var _telling_news := false
 
 @onready var player: Player = %Player
 @onready var player_spawn: Marker3D = %PlayerSpawn
@@ -78,6 +90,10 @@ func _ready() -> void:
 			func(id: String) -> bool: return get_place(id) != null,
 			clock)
 	quest_log_screen.setup(player, quest_log)
+	events.setup(get_node("/root/WorldData"), clock)
+	events.learned.connect(func(_event: Dictionary, npc_id: String) -> void: tell_news(npc_id))
+	if clock != null:
+		clock.hour_changed.connect(_on_hour_changed)
 	player.hud.watch_quests(quest_log)
 	var save_system := _save_system()
 	if save_system != null:
@@ -90,6 +106,7 @@ func _ready() -> void:
 		save_system.register_section("recipes", player.recipe_book.to_dict, player.recipe_book.load_dict)
 		save_system.register_section("pickups", save_pickups, load_pickups)
 		save_system.register_section("quests", quest_log.to_dict, quest_log.load_dict)
+		save_system.register_section("events", events.to_dict, events.load_dict)
 	var areas := get_areas()
 	_pending_bakes = areas.size()
 	for area in areas:
@@ -126,6 +143,32 @@ func check_visits() -> void:
 		offset.y = 0.0
 		if at != Vector3.INF and offset.length() <= QuestLog.VISIT_RADIUS:
 			quest_log.visit(place_id)
+
+
+## Has the NPC [param npc_id] put the news it was told in its own words
+## (NpcNews.prepare), in the background: one NPC at a time, and none while a
+## conversation is open, so that a reply never waits behind it. What fails
+## is made in the NPC's next conversation.
+func tell_news(npc_id: String) -> void:
+	if not npc_id in _news_for:
+		_news_for.append(npc_id)
+	if _telling_news:
+		return
+	_telling_news = true
+	# News reaches several NPCs in one step: wait until it is done.
+	await get_tree().process_frame
+	while not _news_for.is_empty():
+		if conversation.is_open():
+			await conversation.closed
+			continue
+		var npc: Npc = npc_spawner.get_npc(_news_for.pop_front())
+		if npc != null:
+			await NpcNews.prepare(npc.sheet, events, npc.memory, conversation.get_provider())
+	_telling_news = false
+
+
+func _on_hour_changed(_hour: int) -> void:
+	events.advance()
 
 
 ## Saves the game (the save_game action) and tells the player how it went.

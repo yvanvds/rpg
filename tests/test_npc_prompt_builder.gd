@@ -345,6 +345,17 @@ func test_every_game_npc_prompt_has_lore_personality_goals_and_fits_the_budget()
 			assert_lt(busiest.length(), NpcPromptBuilder.CHAR_BUDGET,
 					"%s's prompt with a full memory and the busiest quests fits the budget" % id)
 
+			# With as much news as fits: it takes its room from the old talks.
+			var news := "E".repeat(NpcNews.MAX_CHARS)
+			var with_news := NpcPromptBuilder.build_system_prompt(id, world, actions, memory, memory.recent, null,
+					hooks.quest_prompt_text(npc), player_name, _looks("human", {"height": 1.0, "weight": 1.0}),
+					_every_lore_name(world, npc), {}, news)
+			gut.p("  and with the most news: %d characters" % with_news.length())
+			assert_string_contains(with_news, news)
+			assert_string_contains(with_news, "Your last talks with them, word for word", "some of the talks stay")
+			assert_lt(with_news.length(), busiest.length() + 100, "news does not make a full prompt longer")
+			assert_lt(with_news.length(), NpcPromptBuilder.CHAR_BUDGET, "%s's prompt with news fits the budget" % id)
+
 			# The request that answers after a lookup of the longest entry.
 			var longest := {"name": "N".repeat(40), "text": "L".repeat(WorldDataScript.LORE_TEXT_MAX)}
 			var answering := NpcPromptBuilder.build_system_prompt(id, world,
@@ -352,6 +363,12 @@ func test_every_game_npc_prompt_has_lore_personality_goals_and_fits_the_budget()
 					hooks.quest_prompt_text(npc), player_name, _looks("human", {"height": 1.0, "weight": 1.0}),
 					_every_lore_name(world, npc), longest)
 			gut.p("  and answering after a lookup: %d characters" % answering.length())
+			var answering_with_news := NpcPromptBuilder.build_system_prompt(id, world,
+					registry.describe_for_prompt(npc, [NpcActionRegistry.LOOKUP]), memory, memory.recent, null,
+					hooks.quest_prompt_text(npc), player_name, _looks("human", {"height": 1.0, "weight": 1.0}),
+					_every_lore_name(world, npc), longest, news)
+			gut.p("  and with the most news: %d characters" % answering_with_news.length())
+			assert_lt(answering_with_news.length(), NpcPromptBuilder.CHAR_BUDGET)
 			assert_string_contains(answering, longest.text)
 			assert_lt(answering.length(), NpcPromptBuilder.CHAR_BUDGET, "%s's second prompt fits the budget" % id)
 

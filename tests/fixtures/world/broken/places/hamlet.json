@@ -3,6 +3,7 @@
 	"name": "Hamlet",
 	"description": "HAMLET_DESCRIPTION_MARKER.",
 	"scopes": ["hamlet"],
+	"neighbours": ["hamlet", "atlantis"],
 	"places": [
 		{
 			"id": "inn",

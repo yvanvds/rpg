@@ -9,7 +9,8 @@ extends RefCounted
 ##
 ## Nothing here is about lore: [method telling_of] takes any text under an id
 ## of the caller's choosing. Rumours of lore entries use
-## [method NpcKnowledge.telling_id].
+## [method NpcKnowledge.telling_id], news of events
+## [method NpcNews.telling_id].
 
 ## How long a blur may take, in seconds. Shorter than the provider's
 ## default, because the player is waiting for an answer behind it.

@@ -49,7 +49,8 @@
 		"factions": {
 			"ironvein_company": "Their money would fill her tavern, and she is tempted.",
 			"wardens_of_the_green": "Respects the old ways the way one respects one's grandparents."
-		}
+		},
+		"ties": {"elowen": "friend"}
 	},
 	"schedule": {
 		"morning": "tavern",

@@ -34,7 +34,8 @@
 		"factions": {
 			"tinkerers_guild": "A loyal member who feels forgotten out in the countryside.",
 			"ironvein_company": "Needs their crystal, dislikes their manners."
-		}
+		},
+		"ties": {"brannoc": "friend"}
 	},
 	"schedule": {
 		"morning": "workshop",

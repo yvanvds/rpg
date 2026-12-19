@@ -51,7 +51,8 @@
 			"wardens_of_the_green": "The last of them in the valley; she carries the order alone.",
 			"ironvein_company": "The axe at the root.",
 			"tinkerers_guild": "Wary of them, but not hostile."
-		}
+		},
+		"ties": {"marta": "friend"}
 	},
 	"schedule": {
 		"morning": "herb_garden",

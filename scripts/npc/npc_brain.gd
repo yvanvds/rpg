@@ -26,6 +26,10 @@ extends RefCounted
 ## first waits for that, and only then asks for the reply. Without a memory
 ## there is nowhere to keep it, and rumours stay out of the prompt.
 ##
+## [b]News.[/b] With [member events], the prompt says what the NPC knows of
+## what has happened (NpcNews). Its tellings of what it was told are made as
+## for rumours, unless the village had them made when the news reached it.
+##
 ## With an NpcMemory ([member memory]), the NPC remembers the player across
 ## conversations: the prompt carries its memory, every exchange is added to
 ## the memory's recent lines, the remember action adds facts (when the
@@ -92,6 +96,9 @@ var player_name := ""
 ## How the player looks (Player.appearance), for the prompt; null says
 ## nothing of it.
 var player_looks: CharacterAppearance
+## What has happened in the world (Village.events), for the prompt; null says
+## nothing of it.
+var events: WorldEvents
 
 ## The lines of [member memory] added in this conversation (they are in the
 ## user message, so the system prompt leaves them out).
@@ -130,6 +137,8 @@ func _init(id: String, world_data: NpcPromptBuilder.WorldDataScript, ai_provider
 ## answer is still to come, and [param on_speech] then starts again with it.
 func take_turn(player_message: String, on_speech := Callable(), on_stall := Callable()) -> NpcTurnResult:
 	var started := Time.get_ticks_msec()
+	if events != null and memory != null:
+		await NpcNews.prepare(npc, events, memory, provider, timeout_sec)
 	await _hear_rumours(_heard(player_message))
 	var waited_sec := (Time.get_ticks_msec() - started) / 1000.0
 	var turn := resolve(await _ask(player_message, on_speech))
@@ -214,9 +223,11 @@ func _ask(player_message: String, on_speech: Callable, stall := "", recalled := 
 	var without: Array[String] = []
 	if stall != "":
 		without.append(NpcActionRegistry.LOOKUP)
+	var news := NpcNews.prompt_text(npc_id, events, memory.tellings_by_id() if memory != null else {}) \
+			if events != null else ""
 	var system_prompt := NpcPromptBuilder.build_system_prompt(npc_id, world,
 			registry.describe_for_prompt(npc, without), memory, earlier_lines(), inventory, quests, player_name,
-			player_looks, _heard(player_message), recalled)
+			player_looks, _heard(player_message), recalled, news)
 	var user_message := NpcPromptBuilder.build_user_message(npc, player_message, history, stall)
 	var on_partial := Callable()
 	if on_speech.is_valid():

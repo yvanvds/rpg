@@ -224,6 +224,7 @@ func open(the_npc: Npc, the_player: Player) -> bool:
 	brain.inventory = npc.inventory
 	brain.player_name = player.character_name
 	brain.player_looks = player.appearance
+	brain.events = npc.village.events if npc.village != null else null
 	# Duck-typed, for the same reason: VillageWorldHooks names NpcSpawner.
 	quest_log = hooks.call("get_quest_log") as QuestLog if hooks != null and hooks.has_method("get_quest_log") \
 			else null
@@ -619,6 +620,11 @@ func _append(bbcode: String) -> void:
 
 func _render() -> void:
 	_transcript.text = "\n\n".join(_lines)
+
+
+## The AI provider conversations ask.
+func get_provider() -> AiProvider:
+	return _provider()
 
 
 func _provider() -> AiProvider:

@@ -133,8 +133,9 @@ relationships to the other NPCs and factions, what it carries now (its
 takes), who the player appears to be (their race and build, and their
 name only once the NPC has learnt it; see
 [Player character](#player-character)), what it remembers of the player
-([NPC memory](#npc-memory)), and
-what it knows of the player's [quests](#quests) (its own offer or quest under
+([NPC memory](#npc-memory)),
+what it knows of what has happened ([World events](#world-events)), and what
+it knows of the player's [quests](#quests) (its own offer or quest under
 way, with each objective's progress, and what other NPCs' quests send the
 player to it for), plus the recent conversation lines. The
 sheet's secrets are in the prompt, marked as guarded: the NPC does not reveal
@@ -218,6 +219,22 @@ telling in them (Fizzwick has no rumours):
 | Elowen | 13,874 | 13,902 | 13,654 |
 | Fizzwick | 13,594 | 13,484 | 13,463 |
 | Marta | 12,949 | 12,985 | 13,016 |
+
+**News (#117)** does not make a full prompt longer: the section "What has been
+happening" (at most 600 characters, `NpcNews.MAX_CHARS`, and its title) takes
+its room from the NPC's talks with the player word for word, of which the
+prompt then shows that much less than 1,200 characters. What is on an NPC's
+mind crowds out old small talk; its facts, its summary and the current
+conversation are untouched. The busiest prompts, with the section full:
+
+| NPC | Busiest before #117 | After | Answering after a lookup |
+|---|---|---|---|
+| Brannoc | 13,603 | 13,614 | 13,366 |
+| Elowen | 13,902 | 13,905 | 13,657 |
+| Fizzwick | 13,484 | 13,479 | 13,458 |
+| Marta | 12,985 | 13,000 | 13,031 |
+
+(The few characters of difference are in how whole lines fill the room.)
 
 **Response schema** (passed to the provider as JSON Schema):
 
@@ -518,18 +535,19 @@ section is about 3,850 characters (see the
 
 **Entry format.** A line or a fact may carry an optional `source` (an NPC
 id): who it was heard from, when it was not first-hand. Nothing sets it yet;
-it is there so that gossip fits in without a save migration.
+it is there so that gossip about the player fits in without a save migration.
 
-**Gossip**: NPCs can pass facts to each other. Each passed fact is tagged with
-its source. Facts may distort as they spread; this is a feature, not a bug.
-How news of what happens in the world spreads, and how it is blurred, is
-decided in [World events](#world-events).
+**Gossip**: NPCs pass on news of what happens in the world, each with its
+`source`. It is blurred on the way; this is a feature, not a bug. Who knows
+what is not in the NPC's memory but in the [event log](#world-events); the
+memory holds only how the NPC tells it (a telling, under `event:<event id>`).
 
 ## Knowledge, events and the law
 
 **Decided (2026-12-15, #113).** Built so far: the
-[knowledge scopes](#knowledge-scopes) (#114), [lookups](#lookups) (#115) and
-[rumours](#rumours) of far places (#116).
+[knowledge scopes](#knowledge-scopes) (#114), [lookups](#lookups) (#115),
+[rumours](#rumours) of far places (#116) and the log of
+[world events](#world-events) with its spread (#117).
 The issues that build the rest
 are listed under [Order of work](#order-of-work) below; each updates this
 section as it lands.
@@ -706,6 +724,51 @@ is described in [World data](#world-data)):
 - **The player can get away with things**: an NPC knows of a crime only
   through witnesses, evidence or what it was told.
 
+**As built** (#117; `WorldEvents`, `scripts/world/world_events.gd`, and
+`NpcNews`, `scripts/npc/npc_news.gd`). Nothing in the game creates events yet:
+conduct (#118) and theft (#119) will, with
+`village.events.record(kind, actor, target, place, {npc id: knows who did it},
+weight, detail)`. The last three are optional, and `add_witness` adds a
+witness later (a discovery).
+
+- **Who knows what** is kept with the event, per NPC: how (`witness`, `told`,
+  or `rumour` from another village), since when and from whom (`source`), and,
+  apart from that, since when and from whom it knows **who did it**, if it
+  does. A witness who did not see who it was can be told later.
+- **Spread** runs every game hour, from each NPC who knows to the others, the
+  earliest hop first, so the outcome depends on the game time alone. News goes
+  first to the NPCs tied to the teller, as kin or a friend (`ties` in the
+  [sheets](#world-data)), then to the rest of the village, then to the
+  villages named as its `neighbours`, where it stays a rumour. A teller who
+  does not know who did it passes on only that it happened. The dead neither
+  tell nor hear, and nobody is told of their own deed.
+- **The telling**: an NPC who was told of an event has its own version, blurred
+  like a [rumour](#rumours). The village has it made **in the background when
+  the news arrives**, one NPC at a time and never during a conversation, so the
+  player does not wait for it. One that is missing (the request failed, or the
+  player was quicker) is made in the NPC's next turn, as for a rumour; if that
+  fails too, the event is left out of that turn. Who did it is never part of
+  the telling: the engine adds it in fixed words ("You do not know who did
+  it."), so blurring can't blame anyone.
+- **In the prompt**: the events that matter most to the NPC, at most 4 and 600
+  characters, each with its day, how the NPC knows, what happened and who did
+  it. How much one matters is its weight, halved with every half-life, times
+  how much the NPC cares. The section takes its room from the old talks (see
+  the [prompt budget](#npc-turn-protocol)).
+- **The numbers** are first guesses, at the top of `WorldEvents` (the two caps
+  are in `NpcNews`):
+
+| What | Value |
+|---|---|
+| Weights | killing 100, extortion 50, theft 40, threat 30, insult 10 |
+| A hop at weight 100 | 3 game hours to kin or a friend, 8 in the village, 72 to a neighbouring village; times √(100 / weight) |
+| Least weight to leave the village | 30 |
+| Half-life | 0.14 days per point of weight (a killing 14 days, an insult 1.4) |
+| Faded, out of the prompt | below 5: a killing after 60 days, an insult after 1.4, for someone who knows those involved. Nobody passes it on after that |
+| Care | 3 when it happened to the NPC, 2 when it is tied to those involved, 1 when it knows them, 0.5 otherwise |
+
+- The log never drops an event, so that later issues can count them.
+
 ### Suspicion
 
 - Each NPC holds a **suspicion** of the player per event, fed by evidence,
@@ -780,7 +843,7 @@ is described in [World data](#world-data)):
 
 1. #114 Knowledge scopes (the prompt-scaling part): done.
 2. #115 Lookups with a stalling line: done; #116 rumours: done.
-3. #117 The event log and its spread.
+3. #117 The event log and its spread: done.
 4. #118 Conduct and reputation; #119 witnesses, evidence and theft.
 5. #120 Suspicion.
 6. #121 Law profiles and the authority's decision.
@@ -811,7 +874,10 @@ scripts; SQLite as an extra native dependency. Saves never go into the repo
     facing, goal, the place a reached goal holds it at, and its inventory),
     `quests` (the [quests](#quests), offered, active, completed and failed,
     each whole with its objectives' progress and its reward, and the number
-    the next quest id takes);
+    the next quest id takes), `events` (the [event log](#world-events), each
+    event with who knows of it, how and since when, in game hours since day 1,
+    00:00, and the number the next event id takes; a save without it loads
+    with none);
   - `npc_memory/<npc id>.json`: one per NPC, its [memory](#npc-memory).
 
   Every file is pretty-printed (tabs, one key per line) so the owner can read
@@ -822,7 +888,7 @@ scripts; SQLite as an extra native dependency. Saves never go into the repo
   (`register_section(name, save, load)`) or a directory of the slot
   (`register_directory(name, save, load)`). The village registers the clock,
   the player, the player's appearance, the player's inventory, the player's
-  equipment, the recipe book, the pickups and the quests, its
+  equipment, the recipe book, the pickups, the quests and the events, its
   `NpcSpawner` the NPCs and their memories. A system that
   registers after a save was loaded (the village is built after Continue)
   gets its part at once. A new game starts from nothing, or from what the
@@ -3162,7 +3228,9 @@ as one line naming the file.
   `scopes`) and its named `places`, each with a stable `id`, `name` and
   `description`. Place ids are what `walk_to` targets and what the map places
   markers for. Both may have `aliases` and a `summary`, as a lore entry does;
-  a place may have its own `scopes` instead of its village's.
+  a place may have its own `scopes` instead of its village's. A village may
+  list the ids of its `neighbours`, where its [news](#world-events) goes as a
+  rumour; naming it on one side is enough.
 - `data/npcs/<id>.json`: `id`, `name`, `race` (a plain string; the playable
   races are human, elf and dwarf, and the rest of the race list is an
   [open question](#open-questions)), `age`, `role`, `faction` (an id, or
@@ -3170,7 +3238,9 @@ as one line naming the file.
   `secrets`, `goals` and `knows` (lists of strings; `knows` is for personal
   knowledge), `scopes` (`{scope id: depth}`, each `deep`, `common` or
   `rumour`), `relationships`
-  (`{"npcs": {id: attitude}, "factions": {id: attitude}}`), `schedule` (a place
+  (`{"npcs": {id: attitude}, "factions": {id: attitude}}`, and optionally
+  `"ties": {npc id: "kin" or "friend"}` for the few who hear its
+  [news](#world-events) first; on one side is enough), `schedule` (a place
   id for each of `morning`, `afternoon`, `evening`, `night`), `inventory`
   (`[{"item_id", "count"}]`, each id a material or an item from `items/`),
   and optionally `model` (a KayKit Adventurers stand-in body: `Knight`,

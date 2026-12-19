@@ -31,7 +31,8 @@
 		},
 		"factions": {
 			"guild": "Loyal."
-		}
+		},
+		"ties": {"ada": "kin", "nobody": "friend", "cy": "rival"}
 	},
 	"schedule": {
 		"morning": "mill",

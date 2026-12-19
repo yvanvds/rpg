@@ -13,7 +13,9 @@ extends Node
 ## - `factions/<id>.json`: one faction each.
 ## - `places/<village id>.json`: a village and its named places. They are
 ##   lore entries too.
-## - `npcs/<id>.json`: one NPC sheet each.
+## - `npcs/<id>.json`: one NPC sheet each. Its relationships may name the
+##   NPCs it is tied to, as kin or a friend, and a village its neighbours:
+##   the ways news travels (WorldEvents).
 ## - `items/base_types.json`: the base item types (each with its stock mesh,
 ##   icon and default tint, and for gear the slot it is worn in and its
 ##   gear piece), the usage hints and the stat keys.
@@ -29,7 +31,7 @@ extends Node
 ## id space, and so do lore entries, villages and places), that a lore
 ## entry's name and aliases name no other entry in one of its scopes, and
 ## that every reference resolves: the scopes of an entry, a village, a place
-## and an NPC; an NPC's faction, relationships, schedule places, model,
+## and an NPC; a village's neighbours; an NPC's faction, relationships, schedule places, model,
 ## inventory items and body; a base type's usage, stats, mesh and icon, and a
 ## worn one's slot and gear piece; a material's properties, mesh and icon; an
 ## item's base type, stats and colours ("tint", or "tints" for gear).
@@ -92,8 +94,11 @@ const LORE_TEXT_MAX := 500
 const FACTION_FIELDS := {"id": "text", "name": "text", "summary": "text", "description": "text", "aims": "text"}
 const VILLAGE_FIELDS := {
 	"id": "text", "name": "text", "description": "text", "scopes": "texts", "places": "list",
-	"aliases?": "names", "summary?": "text",
+	"aliases?": "names", "summary?": "text", "neighbours?": "names",
 }
+## How an NPC can be tied to another (its "relationships.ties"): news goes to
+## them first (WorldEvents).
+const TIES: Array[String] = ["kin", "friend"]
 ## A place without "scopes" is in its village's.
 const PLACE_FIELDS := {
 	"id": "text", "name": "text", "description": "text", "scopes?": "texts", "aliases?": "names", "summary?": "text",
@@ -234,7 +239,12 @@ func load_dir(dir: String) -> PackedStringArray:
 		if npc is Dictionary and _check_fields(file, npc, NPC_FIELDS) and _check_id(file, npc, "NPC", true):
 			npcs[npc.id] = npc
 			sheets[npc.id] = file
-	# References are checked once every NPC is known.
+	# References are checked once every village and NPC is known.
+	for id in villages:
+		for other in villages[id].get("neighbours", []):
+			if other == id or not villages.has(other):
+				errors.append("places/%s.json: \"neighbours\" names %s" % [id,
+						"the village itself" if other == id else "unknown village \"%s\"" % other])
 	for id in sheets:
 		_check_npc_refs(sheets[id], npcs[id])
 	return errors
@@ -504,11 +514,12 @@ func _check_npc_refs(file: String, npc: Dictionary) -> void:
 
 	var rel: Dictionary = npc.relationships
 	for key in rel:
-		if key != "npcs" and key != "factions":
-			errors.append("%s: \"relationships\" has unknown key \"%s\" (expected \"npcs\" or \"factions\")"
+		if not key in ["npcs", "factions", "ties"]:
+			errors.append("%s: \"relationships\" has unknown key \"%s\" (expected \"npcs\", \"factions\" or \"ties\")"
 					% [file, key])
 		elif not rel[key] is Dictionary:
-			errors.append("%s: \"relationships.%s\" must be an object of id -> attitude" % [file, key])
+			errors.append("%s: \"relationships.%s\" must be an object of id -> %s"
+					% [file, key, "tie" if key == "ties" else "attitude"])
 	if rel.get("npcs") is Dictionary:
 		for other in rel.npcs:
 			if other == npc.id:
@@ -521,6 +532,12 @@ func _check_npc_refs(file: String, npc: Dictionary) -> void:
 			if not factions.has(other):
 				errors.append("%s: relationship to unknown faction \"%s\"" % [file, other])
 			_check_text(file, "relationships.factions.%s" % other, rel.factions[other])
+	if rel.get("ties") is Dictionary:
+		for other in rel.ties:
+			if other == npc.id or not npcs.has(other):
+				errors.append("%s: tie to %s" % [file, "itself" if other == npc.id else "unknown NPC \"%s\"" % other])
+			if not rel.ties[other] in TIES:
+				errors.append("%s: \"relationships.ties.%s\" must be one of %s" % [file, other, ", ".join(TIES)])
 
 	var schedule: Dictionary = npc.schedule
 	for time in TIMES_OF_DAY:
