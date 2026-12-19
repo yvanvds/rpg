@@ -9,7 +9,7 @@ const DIR := "res://assets/mossbrook_props/"
 const HEIGHTS := {
 	"gear_small": 0.6, "gear_medium": 1.0, "gear_large": 1.6,
 	"pipe_straight": 0.32, "pipe_elbow": 1.16, "pipe_valve": 0.75,
-	"boiler": 2.58, "bush_small": 0.7, "bush_large": 1.45, "bush_berries": 0.95,
+	"boiler": 2.58, "goods_rack": 1.3, "bush_small": 0.7, "bush_large": 1.45, "bush_berries": 0.95,
 }
 const HEIGHT_TOLERANCE := 0.15
 

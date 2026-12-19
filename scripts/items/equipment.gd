@@ -82,32 +82,33 @@ func slot_for(item: Item) -> String:
 	return slot if slot in SLOTS else ""
 
 
-## Why [param item_id] in [param inventory] cannot be equipped, or "".
-func equip_problem(inventory: Inventory, item_id: String) -> String:
-	var item := inventory.get_item(item_id)
+## Why [param item_id] in [param inventory], belonging to [param owner]
+## (Item.owner), cannot be equipped, or "".
+func equip_problem(inventory: Inventory, item_id: String, owner := Inventory.ANY_OWNER) -> String:
+	var item := inventory.get_item(item_id, owner)
 	if item == null:
 		return "It is not in your pack."
 	var slot := slot_for(item)
 	if slot == "":
 		return "%s cannot be worn." % item.display_name
 	var old := get_item(slot)
-	if old != null and not _fits_after_taking(inventory, item_id, old):
+	if old != null and not _fits_after_taking(inventory, item, old):
 		return PACK_FULL_PREFIX + ": make room to take off the %s." % old.display_name
 	return ""
 
 
-## Wears one [param item_id] from [param inventory]: it leaves the pack and
+## Wears one [param item_id] of [param owner]'s from [param inventory]: it leaves the pack and
 ## goes in its slot; what the slot held goes back in the pack (quietly: it
 ## was not acquired). Returns "" when it did, else the reason, and changes
 ## nothing.
-func equip(inventory: Inventory, item_id: String) -> String:
-	var problem := equip_problem(inventory, item_id)
+func equip(inventory: Inventory, item_id: String, owner := Inventory.ANY_OWNER) -> String:
+	var problem := equip_problem(inventory, item_id, owner)
 	if problem != "":
 		return problem
-	var item := inventory.get_item(item_id)
+	var item := inventory.get_item(item_id, owner)
 	var slot := slot_for(item)
 	var old := get_item(slot)
-	inventory.remove(item_id, 1)
+	inventory.remove(item_id, 1, item.owner)
 	if old != null and not inventory.add(old, 1, false):
 		inventory.add(item, 1, false)
 		return PACK_FULL_PREFIX + ": make room to take off the %s." % old.display_name
@@ -175,11 +176,11 @@ func load_dict(data: Dictionary) -> void:
 
 
 ## Whether [param old] fits in [param inventory] once the last
-## [param item_id] has left it.
-func _fits_after_taking(inventory: Inventory, item_id: String, old: Item) -> bool:
+## [param item] has left it.
+func _fits_after_taking(inventory: Inventory, item: Item, old: Item) -> bool:
 	if inventory.can_add(old):
 		return true
 	var trial := Inventory.new(inventory.max_slots)
 	trial.load_dict(inventory.to_dict())
-	trial.remove(item_id, 1)
+	trial.remove(item.id, 1, item.owner)
 	return trial.can_add(old)

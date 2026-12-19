@@ -256,6 +256,11 @@ with no offer waiting, which the test did not cover before:
 | Fizzwick | 13,484 | 13,537 | 13,516 |
 | Marta | 13,000 | 13,047 | 13,078 |
 
+**Evidence (#119)** shares the 600 characters of the news (at most 230 for one
+event), so every NPC's busiest prompt is as long as it was. With the news and
+the situation at their longest they grew by 22 characters, the longer title of
+the news section, and stay below those (Elowen 13,898).
+
 **Response schema** (passed to the provider as JSON Schema):
 
 ```json
@@ -580,8 +585,9 @@ memory holds only how the NPC tells it (a telling, under `event:<event id>`).
 **Decided (2026-12-15, #113).** Built so far: the
 [knowledge scopes](#knowledge-scopes) (#114), [lookups](#lookups) (#115),
 [rumours](#rumours) of far places (#116), the log of
-[world events](#world-events) with its spread (#117) and
-[conduct](#conduct) in conversation (#118).
+[world events](#world-events) with its spread (#117),
+[conduct](#conduct) in conversation (#118), and
+[witnesses and evidence](#witnesses-and-evidence) with theft (#119).
 The issues that build the rest
 are listed under [Order of work](#order-of-work) below; each updates this
 section as it lands.
@@ -759,16 +765,18 @@ is described in [World data](#world-data)):
   through witnesses, evidence or what it was told.
 
 **As built** (#117; `WorldEvents`, `scripts/world/world_events.gd`, and
-`NpcNews`, `scripts/npc/npc_news.gd`). [Conduct](#conduct) creates events, and
-theft (#119) will, with
+`NpcNews`, `scripts/npc/npc_news.gd`). [Conduct](#conduct) and
+[theft](#witnesses-and-evidence) create events, with
 `village.events.record(kind, actor, target, place, {npc id: knows who did it},
 weight, detail)`. The last three are optional, and `add_witness` adds a
 witness later (a discovery).
 
 - **Who knows what** is kept with the event, per NPC: how (`witness`, `told`,
-  or `rumour` from another village), since when and from whom (`source`), and,
-  apart from that, since when and from whom it knows **who did it**, if it
-  does. A witness who did not see who it was can be told later.
+  `rumour` from another village, or `heard`, when it only heard that something
+  happened; see [Witnesses and evidence](#witnesses-and-evidence)), since when
+  and from whom (`source`), and, apart from that, since when and from whom it
+  knows **who did it**, if it does. A witness who did not see who it was can be
+  told later.
 - **Spread** runs every game hour, from each NPC who knows to the others, the
   earliest hop first, so the outcome depends on the game time alone. News goes
   first to the NPCs tied to the teller, as kin or a friend (`ties` in the
@@ -807,6 +815,67 @@ witness later (a discovery).
 | Care | 3 when it happened to the NPC, 2 when it is tied to those involved, 1 when it knows them, 0.5 otherwise |
 
 - The log never drops an event, so that later issues can count them.
+
+### Witnesses and evidence
+
+**As built** (#119; `Witnesses`, `scripts/world/witnesses.gd`, one per village;
+what it finds goes in the event log). It follows the principles under
+[World events](#world-events): distance, a free line of sight and daylight, with
+no vision cones and no stealth. People do not block a line of sight; buildings,
+trees and hills do.
+
+- **Theft** is the first crime. Taking [owned goods](#items) records a `theft`,
+  at the place nearest to them. What is taken from the same owner at the same
+  place within a game hour, in the same clothes, is one theft ("Taken: Iron
+  sword x1, Horseshoe x2.").
+- **At that moment** each NPC perceives the player in one of four ways:
+  **clearly** (it knows who did it), **dimly**, from afar or in the dark (it
+  knows only what they looked like), by **hearing** it (it knows that something
+  went on there, not even what) or not at all. In the dark nobody sees more than
+  looks, however close. Lamps do not count as light yet.
+- **What they looked like** is `NpcPromptBuilder`'s `looks_text` and `gear_text`
+  at the time of the theft: race, build, what they wore and carried. It is kept
+  with the event and passed on with the news like who did it, as the engine's
+  own words. The prompt gives it beside the player's look now, and the NPC draws
+  its own conclusion, so changing clothes helps. The engine does not match the
+  two; a number for it waits for [suspicion](#suspicion).
+- **Discovery**: an NPC who comes within 5 m of the empty spot and can see it,
+  and does not know of the theft yet, finds out that it happened. Any NPC
+  notices, not only the owner. That starts the spread.
+- **"Seen nearby"**: an NPC who sees the player within 12 m of a place remembers
+  that for two days, clearly or dimly. When it knows of a theft there (found
+  out or told) from at most two hours before or after, its prompt adds "Around
+  then you saw the player you are talking to near there."; until then it says
+  nothing of it. A sighting that counts is kept as long as the theft matters. It
+  is the NPC's own, and not passed on.
+- **Stolen goods** the player wears are recognised within 5 m by their owner,
+  who learns of the theft by it if need be, and by anyone who knows of the
+  theft. What is in the pack is not seen. Goods handed over for a quest are
+  seen too (`QuestLog.item_handed_over`). There is no trade yet; it will call
+  the same `WorldEvents.find_stolen` when an item is offered for sale.
+- **None of the evidence says who did it.** "You do not know who did it." stays,
+  with the evidence after it, and the prompt lets the NPC suspect whoever the
+  signs fit, but name nobody as the thief. It shares the news section's 600
+  characters (at most 230 for one event; the looks are cut first).
+- **Cost**: no request of its own. The NPCs look round once a second and when a
+  conversation opens.
+- **Measured** (Sonnet, Brannoc greeted by an elf in a leather jerkin after his
+  sword went, four times each): having seen it, he accused the player three
+  times and once asked pointedly; knowing only the looks, he remarked on the
+  likeness every time; when the thief had worn a breastplate he only asked, and
+  twice said that the player wore something else; not knowing of it, he never
+  mentioned it.
+
+| What | Value |
+|---|---|
+| Seen clearly | within 15 m, in daylight of 0.3 or more (`SunCycle.daylight`, 0 to 1: roughly sunrise to sunset) |
+| Seen dimly | within 40 m by day, 15 m in the dark |
+| Heard | within earshot, 12 m, through walls |
+| An empty spot or stolen goods noticed | within 5 m |
+| Seen near a place | within 12 m of it; kept 48 hours, counts up to 2 hours before or after |
+| A noise | matters as little as an insult (weight 10) |
+
+They are first guesses, at the top of `WorldEvents` with the others.
 
 ### Suspicion
 
@@ -934,7 +1003,7 @@ conversation, held by the `NpcBrain`):
 1. #114 Knowledge scopes (the prompt-scaling part): done.
 2. #115 Lookups with a stalling line: done; #116 rumours: done.
 3. #117 The event log and its spread: done.
-4. #118 Conduct and reputation: done; #119 witnesses, evidence and theft.
+4. #118 Conduct and reputation: done; #119 witnesses, evidence and theft: done.
 5. #120 Suspicion.
 6. #121 Law profiles and the authority's decision.
 7. #122 The council hearing; #123 ways back.
@@ -960,15 +1029,17 @@ scripts; SQLite as an extra native dependency. Saves never go into the repo
     colours included; a save without it loads with nothing worn),
     `recipes` (the player's
     [recipe book](#crafting)), `pickups` (the gathered material pickups, by
-    node path, and the day each was gathered), `npcs` (each NPC's position,
+    node path, and the day each was gathered), `goods` (the
+    [owned goods](#items) that were taken, by node path), `npcs` (each NPC's position,
     facing, goal, the place a reached goal holds it at, and its inventory),
     `quests` (the [quests](#quests), offered, active, completed and failed,
     each whole with its objectives' progress and its reward, and the number
     the next quest id takes), `events` (the [event log](#world-events), each
     event with who knows of it, how, since when and whom they tell, whether it
     is held back, in game hours since day 1,
-    00:00, and the number the next event id takes; a save without it loads
-    with none);
+    00:00, the [evidence](#witnesses-and-evidence), who saw the player near
+    which place, and the number the next event id takes; a save without it
+    loads with none);
   - `npc_memory/<npc id>.json`: one per NPC, its [memory](#npc-memory).
 
   Every file is pretty-printed (tabs, one key per line) so the owner can read
@@ -979,7 +1050,7 @@ scripts; SQLite as an extra native dependency. Saves never go into the repo
   (`register_section(name, save, load)`) or a directory of the slot
   (`register_directory(name, save, load)`). The village registers the clock,
   the player, the player's appearance, the player's inventory, the player's
-  equipment, the recipe book, the pickups, the quests and the events, its
+  equipment, the recipe book, the pickups, the goods, the quests and the events, its
   `NpcSpawner` the NPCs and their memories. A system that
   registers after a save was loaded (the village is built after Continue)
   gets its part at once. A new game starts from nothing, or from what the
@@ -1077,6 +1148,14 @@ its `"tint"`; a channel that is not a colour is dropped on load), so an item
 crafted at run time needs no entry in the data files. Items with the same id
 are the same kind of thing.
 
+**Owner** (`Item.owner`, #119): an NPC's id while somebody else holds what is
+that NPC's, else empty: the item belongs to whoever holds it. Only theft sets it
+([Witnesses and evidence](#witnesses-and-evidence)). A stolen item keeps its
+owner in the pack, when worn, in another NPC's hands and through a save, and its
+item card says "Belongs to Brannoc Ironvein". Back in its owner's hands it is
+simply theirs. What an NPC gives away is the player's. Something crafted from
+stolen materials is the player's own.
+
 **Rarity** (`ItemRarity`, `scripts/items/item_rarity.gd`): items have a
 tier, and the UI shows a rarity (slot edges, item name colours, the
 tooltip's type line). This is the one place that maps them: tier 1 is
@@ -1084,7 +1163,9 @@ common, 2 uncommon, 3 rare, and an unknown tier is common. Epic and
 legendary are in the design system but no tier maps to them yet.
 
 **Inventory** (`Inventory`, `scripts/items/inventory.gd`): a list of stacks.
-Items with the same id stack, up to 99 to a slot; the player's pack has 24
+Items with the same id and owner stack, up to 99 to a slot, so stolen goods stay
+apart from the player's own; what a craft or a quest takes is the player's own
+first. The player's pack has 24
 slots (`Player.inventory_slots`), an NPC's stores have no cap. Adding and
 removing are all or nothing, so a full pack never takes half a gift. The
 village saves the pack as the `inventory` section of `world.json`.
@@ -1145,6 +1226,15 @@ and on what day, is the `pickups` section of `world.json`. Where they lie is
 in [`WORLD.md`](WORLD.md#materials-and-goods): glowcaps in the ring of
 standing stones, reeds and clay on the riverbank, flint at the rockslide, an
 ember shard behind the survey stakes, and so on.
+
+**Owned goods** (`OwnedGoods`, `scenes/items/owned_goods.tscn`, #119): things in
+the world that belong to an NPC. They offer "Take", with the name and whose it
+is ("Iron sword (Brannoc Ironvein's)"); taking them puts them in the pack, still
+the owner's, and is a [theft](#witnesses-and-evidence). In Mossbrook there are
+six, on a goods rack (`assets/mossbrook_props/goods_rack.glb`): Brannoc's by the
+smithy (a sword, horseshoes, ingots) and Marta's by the tavern (bread, ale,
+stew). What is taken stays gone; nothing is restocked. They are not what the NPC
+carries, and it cannot give them.
 
 **NPC inventories**: each `Npc` carries an `Inventory` filled from its
 sheet's `inventory`, saved with the NPC (the `npcs` section), and shown in its
@@ -2199,7 +2289,7 @@ decided, what is only a direction and what is still open is in
   movement keys are bound by physical position, so AZERTY gets ZQSD.
 - **Interaction:** anything usable (NPCs, crafting benches, doors) carries an
   `Interactable` node, with a verb (`prompt_verb`: "Talk", "Use",
-  "Gather") and a name (`prompt_name`: "Crafting bench"). The player is
+  "Gather", "Take") and a name (`prompt_name`: "Crafting bench"). The player is
   offered the nearest one in front of them within 2 m, shown by the
   [HUD](#ui)'s world prompt ("E  Use" with "Crafting bench" under it), and
   the interact action uses it. What it did is told in a toast
@@ -2523,7 +2613,7 @@ What is there now:
   animations through `CharacterAnimations` (`scripts/characters/`), never by
   clip name.
 - **Mossbrook props** (`assets/mossbrook_props/`, CC0): the steampunk accents
-  (gears in three sizes, straight pipe, elbow, valve, boiler) and three
+  (gears in three sizes, straight pipe, elbow, valve, boiler), a goods rack and three
   bushes. None of the free packs had brass gears or pipes, and their bushes
   were textured leaf cards that did not match the flat-shaded starter set, so
   these are modelled in code by

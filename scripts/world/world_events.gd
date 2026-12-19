@@ -23,17 +23,30 @@ extends RefCounted
 ## until whoever did it has left, and an NPC may keep it to itself or among
 ## its friends ([method set_tells]).
 ##
+## [b]Evidence.[/b] Between knowing and not knowing who did it, an NPC may
+## know what they looked like ([method add_looks], passed on like the rest),
+## have seen the player near the place around that time
+## ([method note_sighting]), or have seen the stolen goods on them
+## ([method find_stolen]). None of it says who did it: that is for the NPC to
+## make out. Whoever only heard it ([method add_hearer]) does not even know
+## what happened, and has nothing to tell.
+##
 ## An event:
 ## [code]{"id": String, "kind": String, "actor": id, "target": id, "place": id,
 ## "at": float, "weight": float, "detail": String, "known": {npc id: knowledge}}[/code].
 ## An NPC's knowledge of it:
-## [code]{"how": WITNESS, TOLD or RUMOUR, "at": float, "source": npc id,
+## [code]{"how": WITNESS, TOLD, RUMOUR or HEARD, "at": float, "source": npc id,
 ## "who_at": float, "who_source": npc id}[/code]; "source" only when it was
 ## told, "who_at" only when it knows who did it, and "who_source" only when it
 ## was told that. Every "at" is in game hours since day 1, 00:00.
 ## Optional, in an event: "times", when it happened more than once
-## ([method repeat]), and "held" and "told_from" ([method hold]). In an
-## NPC's knowledge: "tells", when it does not tell everyone.
+## ([method repeat]), "held" and "told_from" ([method hold]), "looks", what
+## whoever did it looked like, and, for a theft, "taken",
+## [code]{item id: {"name": String, "count": int}}[/code] ([method add_taken]),
+## and "site", [x, y, z], where it can be discovered. In an NPC's knowledge:
+## "tells", when it does not tell everyone, "looks_at" and "looks_source", when
+## it knows those looks, and "found", the name of a stolen item it has seen on
+## the player.
 
 const WorldDataScript := preload("res://scripts/world/world_data.gd")
 
@@ -49,6 +62,8 @@ const PLAYER := "player"
 const WITNESS := "witness"
 const TOLD := "told"
 const RUMOUR := "rumour"
+## It heard that something happened, and not what.
+const HEARD := "heard"
 
 ## Whom an NPC tells of an event: nobody, only those it is tied to, or
 ## everyone, the usual spread.
@@ -73,8 +88,36 @@ const KINDS := {
 			"said": "are good to folk", "good": true},
 }
 const MAX_WEIGHT := 100.0
-## How far off, in metres, what is said can be overheard, through walls too.
+## How far off, in metres, what is said or done can be overheard, through walls
+## too.
 const EARSHOT := 12.0
+## How far off, in metres, an NPC with a free line of sight knows who it sees,
+## in enough light.
+const CLEAR_SIGHT := 15.0
+## How far off it sees what someone looks like, and not who it is: by day, and
+## in the dark.
+const FAR_SIGHT := 40.0
+const DARK_SIGHT := 15.0
+## The least daylight (SunCycle.daylight, 0 to 1) that is enough light.
+const MIN_LIGHT := 0.3
+## How near, in metres, an NPC notices that goods are gone, or that what the
+## player wears is stolen.
+const NOTICE_RANGE := 5.0
+## How near a place, in metres, the player is seen to be at it.
+const SIGHTING_RANGE := 12.0
+## How many game hours an NPC remembers having seen the player near a place,
+## and how long before or after a crime there it still counts.
+const SIGHTING_HOURS := 48.0
+const SIGHTING_WINDOW_HOURS := 2.0
+## What is taken from the same owner at the same place within this many game
+## hours is one theft.
+const SAME_THEFT_HOURS := 1.0
+## How much a noise matters to whoever heard it and does not know what it was.
+const HEARD_WEIGHT := 10.0
+## The most characters of what whoever did it looked like, and of what was
+## taken, that an event says.
+const LOOKS_MAX_CHARS := 160
+const TAKEN_MAX_CHARS := 80
 ## Someone has a name in a village for what at least this share of those who
 ## live there know they did, when it weighs at least this much together
 ## ([method reputation]).
@@ -106,6 +149,11 @@ const CARE_STRANGER := 0.5
 
 ## Every event, oldest first. None is ever dropped.
 var events: Array[Dictionary] = []
+## When NPCs saw the player near a place, the oldest first:
+## [code]{"npc": npc id, "place": id, "from": float, "until": float,
+## "clear": bool, "looks": String}[/code]; not "clear" when the NPC saw only
+## the looks. Kept briefly ([constant SIGHTING_HOURS]).
+var sightings: Array[Dictionary] = []
 
 var _world: WorldDataScript
 ## The GameClock or a stand-in with "day" and "hour".
@@ -152,9 +200,68 @@ func record(kind: String, actor: String, target: String, place: String, witnesse
 ## Makes [param npc_id] know of [param event] first-hand from now on (it was
 ## there, or found out for itself), and, with [param knows_who], who did it.
 func add_witness(event: Dictionary, npc_id: String, knows_who: bool) -> void:
-	var known: Dictionary = event.known.get_or_add(npc_id, {"how": WITNESS, "at": now()})
+	if not knows(event, npc_id):
+		event.known[npc_id] = {"how": WITNESS, "at": now()}
+	var known: Dictionary = event.known[npc_id]
 	if knows_who and not known.has("who_at"):
 		known["who_at"] = now()
+
+
+## Makes [param npc_id] know of [param event] first-hand, and what whoever did
+## it looked like (the event's "looks"), but not who it was.
+func add_looks(event: Dictionary, npc_id: String) -> void:
+	add_witness(event, npc_id, false)
+	event.known[npc_id].get_or_add("looks_at", now())
+
+
+## Makes [param npc_id] know that something happened where [param event] did,
+## and nothing more.
+func add_hearer(event: Dictionary, npc_id: String) -> void:
+	event.known.get_or_add(npc_id, {"how": HEARD, "at": now()})
+
+
+## Adds [param count] of [param item] to what was taken in the theft
+## [param event], and says so in its detail.
+func add_taken(event: Dictionary, item: Item, count: int) -> void:
+	var taken: Dictionary = event.get_or_add("taken", {})
+	var entry: Dictionary = taken.get_or_add(item.id, {"name": item.display_name, "count": 0})
+	entry.count += count
+	var things := PackedStringArray()
+	for id: String in taken:
+		things.append("%s x%d" % [taken[id].name, taken[id].count])
+	event.detail = "Taken: %s." % _cut(", ".join(things), TAKEN_MAX_CHARS)
+
+
+## The theft by [param actor] from [param target] at [param place] that is
+## still going on (see [constant SAME_THEFT_HOURS]), by someone with these
+## [param looks], or {}.
+func recent_theft(actor: String, target: String, place: String, looks: String) -> Dictionary:
+	for i in range(events.size() - 1, -1, -1):
+		var event := events[i]
+		if event.kind == "theft" and event.actor == actor and event.target == target and event.place == place \
+				and event.get("looks", "") == _cut(looks, LOOKS_MAX_CHARS) and now() - event.at <= SAME_THEFT_HOURS:
+			return event
+	return {}
+
+
+## Notes what whoever did [param event] looked like; see [method add_looks].
+func set_looks(event: Dictionary, looks: String) -> void:
+	event["looks"] = _cut(looks, LOOKS_MAX_CHARS)
+
+
+## [param npc_id] sees [param item], which belongs to another NPC
+## (Item.owner), on the player. The owner, or an NPC who knows of the theft,
+## recognises it; the owner learns of the theft by it, if need be.
+func find_stolen(npc_id: String, item: Item) -> void:
+	for i in range(events.size() - 1, -1, -1):
+		var event := events[i]
+		if item.owner == "" or event.kind != "theft" or event.target != item.owner \
+				or not event.get("taken", {}).has(item.id):
+			continue
+		if npc_id == item.owner or knows(event, npc_id):
+			add_witness(event, npc_id, false)
+			event.known[npc_id]["found"] = item.display_name
+		return
 
 
 ## Notes that [param event] happened once more, in the same breath: it stays
@@ -210,6 +317,11 @@ static func knowledge_of(event: Dictionary, npc_id: String) -> Dictionary:
 	return event.known.get(npc_id, {})
 
 
+## Whether [param npc_id] knows what happened, and did not only hear it.
+static func knows(event: Dictionary, npc_id: String) -> bool:
+	return knowledge_of(event, npc_id).get("how", HEARD) != HEARD
+
+
 static func knows_who(event: Dictionary, npc_id: String) -> bool:
 	return knowledge_of(event, npc_id).has("who_at")
 
@@ -241,6 +353,8 @@ func known_to(npc_id: String) -> Array[Dictionary]:
 ## ago it was, and how close the NPC is to those involved (to the actor only
 ## if it knows who that is).
 func score(event: Dictionary, npc_id: String) -> float:
+	if knowledge_of(event, npc_id).get("how") == HEARD:
+		return HEARD_WEIGHT * pow(0.5, maxf(now() - event.at, 0.0) / (HEARD_WEIGHT * HALF_LIFE_DAYS_PER_WEIGHT * 24.0))
 	var care := _care(npc_id, event.target)
 	if knows_who(event, npc_id):
 		care = maxf(care, _care(npc_id, event.actor))
@@ -321,17 +435,23 @@ func advance() -> void:
 			var next := _next_hop(event, until)
 			if next.is_empty():
 				break
-			var known: Dictionary = event.known.get_or_add(next.to,
-					{"how": next.how, "at": next.at, "source": next.from})
+			if not knows(event, next.to):
+				event.known[next.to] = {"how": next.how, "at": next.at, "source": next.from}
+			var known: Dictionary = event.known[next.to]
 			if next.who:
 				known["who_at"] = next.at
 				known["who_source"] = next.from
+			if next.looks:
+				known["looks_at"] = next.at
+				known["looks_source"] = next.from
 			learned.emit(event, next.to)
+	_forget_sightings()
 
 
 ## The first time up to [param until] that somebody hears of [param event],
-## or of who did it, from somebody who knows:
-## [code]{"from", "to": npc ids, "at": float, "how": String, "who": bool}[/code].
+## or of who did it or what they looked like, from somebody who knows:
+## [code]{"from", "to": npc ids, "at": float, "how": String, "who": bool,
+## "looks": bool}[/code].
 ## {} when there is none.
 func _next_hop(event: Dictionary, until: float) -> Dictionary:
 	var next := {}
@@ -340,24 +460,28 @@ func _next_hop(event: Dictionary, until: float) -> Dictionary:
 	var told_from := float(event.get("told_from", 0.0))
 	for from: String in event.known:
 		var teller: Dictionary = event.known[from]
-		if teller.get("tells") == TELLS_NO_ONE:
+		if teller.get("tells") == TELLS_NO_ONE or teller.how == HEARD:
 			continue
 		for to: String in _world.npcs:
-			var listener := knowledge_of(event, to)
+			var listener := knowledge_of(event, to) if knows(event, to) else {}
 			# Nobody is told of their own deed, nor told twice.
 			if to == from or to == event.actor or listener.has("who_at"):
 				continue
-			if not listener.is_empty() and not teller.has("who_at"):
+			var more_at: float = teller.get("who_at", INF)
+			if not listener.has("looks_at"):
+				more_at = minf(more_at, teller.get("looks_at", INF))
+			if not listener.is_empty() and more_at == INF:
 				continue
 			if teller.get("tells") == TELLS_FRIENDS and not _tied(from, to):
 				continue
 			var hours := _hours_between(from, to, event.weight)
 			var at: float = maxf(teller.at, told_from) + hours
 			if not listener.is_empty():
-				at = maxf(maxf(teller.who_at, told_from) + hours, listener.at)
+				at = maxf(maxf(more_at, told_from) + hours, listener.at)
 			if at > until or at >= next.get("at", INF) or at > minf(_died_at(from), _died_at(to)):
 				continue
 			next = {"from": from, "to": to, "at": at, "who": teller.get("who_at", INF) <= at,
+					"looks": teller.get("looks_at", INF) <= at and not listener.has("looks_at"),
 					"how": RUMOUR if teller.how == RUMOUR or _village(from) != _village(to) else TOLD}
 	return next
 
@@ -398,6 +522,54 @@ func _died_at(npc_id: String) -> float:
 	return INF
 
 
+# --- Who was seen where ------------------------------------------------------
+
+
+## Notes that [param npc_id] sees the player near [param place] now:
+## [param clear] when it sees who it is, else only their [param looks]. Seen
+## again within the hour is the same sighting.
+func note_sighting(npc_id: String, place: String, clear: bool, looks: String) -> void:
+	looks = _cut(looks, LOOKS_MAX_CHARS)
+	for i in range(sightings.size() - 1, -1, -1):
+		var seen := sightings[i]
+		if seen.npc == npc_id and seen.place == place and now() - seen.until <= 1.0 \
+				and (clear or seen.clear or seen.looks == looks):
+			seen.until = now()
+			seen.clear = seen.clear or clear
+			return
+	sightings.append({"npc": npc_id, "place": place, "from": now(), "until": now(), "clear": clear, "looks": looks})
+
+
+## When [param npc_id] saw the player near the place of [param event], around
+## the time it happened (the clear sighting, if there is one), or {}.
+func sighting_of(event: Dictionary, npc_id: String) -> Dictionary:
+	var found := {}
+	for seen in sightings:
+		if seen.npc == npc_id and _counts(seen, event) and (found.is_empty() or seen.clear):
+			found = seen
+	return found
+
+
+static func _counts(seen: Dictionary, event: Dictionary) -> bool:
+	return seen.place == event.place and event.at >= seen.from - SIGHTING_WINDOW_HOURS \
+			and event.at <= seen.until + SIGHTING_WINDOW_HOURS
+
+
+## Drops the old sightings, but for those that count for a theft the NPC has
+## heard of by now.
+func _forget_sightings() -> void:
+	sightings = sightings.filter(func(seen: Dictionary) -> bool:
+		return now() - seen.until <= SIGHTING_HOURS or _is_evidence(seen))
+
+
+## Whether [param seen] counts for a theft its NPC knows of.
+func _is_evidence(seen: Dictionary) -> bool:
+	for event in events:
+		if event.kind == "theft" and now() <= fades_at(event) and knows(event, seen.npc) and _counts(seen, event):
+			return true
+	return false
+
+
 # --- In words ----------------------------------------------------------------
 
 
@@ -417,6 +589,11 @@ func title(event: Dictionary) -> String:
 	return KINDS[event.kind].called % person(event.target)
 
 
+## Where [param event] happened: "Brannoc's smithy".
+func where(event: Dictionary) -> String:
+	return _place_name(event.place)
+
+
 ## The name of the NPC [param id], or "the player".
 func person(id: String) -> String:
 	return "the player" if id == PLAYER else NpcPromptBuilder.npc_display_name(_world.get_npc(id))
@@ -427,6 +604,10 @@ func _place_name(id: String) -> String:
 	return str((place if not place.is_empty() else _world.get_village(id)).get("name", id))
 
 
+static func _cut(text: String, limit: int) -> String:
+	return text if text.length() <= limit else text.left(limit - 1) + "…"
+
+
 static func _sentence_start(text: String) -> String:
 	return text.left(1).to_upper() + text.substr(1)
 
@@ -434,9 +615,10 @@ static func _sentence_start(text: String) -> String:
 # --- Saving ------------------------------------------------------------------
 
 
-## The events for a save: [code]{"next_number": int, "events": [event]}[/code].
+## The events for a save:
+## [code]{"next_number": int, "events": [event], "sightings": [sighting]}[/code].
 func to_dict() -> Dictionary:
-	return {"next_number": _next_number, "events": events.duplicate(true)}
+	return {"next_number": _next_number, "events": events.duplicate(true), "sightings": sightings.duplicate(true)}
 
 
 ## Replaces the events with what [method to_dict] saved. Events that cannot
@@ -444,6 +626,7 @@ func to_dict() -> Dictionary:
 ## in the world knew.
 func load_dict(data: Dictionary) -> void:
 	events.clear()
+	_read_sightings(data.get("sightings", []))
 	_next_number = maxi(int(data.get("next_number", 1)), 1)
 	var saved: Variant = data.get("events", [])
 	if not saved is Array:
@@ -466,6 +649,7 @@ func load_dict(data: Dictionary) -> void:
 			event["told_from"] = float(entry.told_from)
 		if entry.get("held") == true:
 			event["held"] = true
+		_read_evidence(entry, event)
 		var known: Variant = entry.get("known", {})
 		if known is Dictionary:
 			for npc_id: String in known:
@@ -474,15 +658,44 @@ func load_dict(data: Dictionary) -> void:
 		events.append(event)
 
 
+## Puts the optional "looks", "taken" and "site" of the saved [param entry] in
+## [param event], as far as they can be read.
+static func _read_evidence(entry: Dictionary, event: Dictionary) -> void:
+	if entry.get("looks") is String:
+		event["looks"] = _cut(entry.looks, LOOKS_MAX_CHARS)
+	var site: Variant = entry.get("site")
+	if site is Array and site.size() == 3 and site.all(func(v: Variant) -> bool: return v is float or v is int):
+		event["site"] = site.map(func(v: Variant) -> float: return float(v))
+	if not entry.get("taken") is Dictionary:
+		return
+	event["taken"] = {}
+	for id: String in entry.taken:
+		var thing: Variant = entry.taken[id]
+		if thing is Dictionary:
+			event.taken[id] = {"name": str(thing.get("name", id)), "count": maxi(int(thing.get("count", 1)), 1)}
+
+
+func _read_sightings(saved: Variant) -> void:
+	sightings.clear()
+	if not saved is Array:
+		return
+	for entry: Variant in saved:
+		if entry is Dictionary and _world.npcs.has(entry.get("npc")) and _world.places.has(entry.get("place")):
+			sightings.append({"npc": entry.npc, "place": entry.place, "from": float(entry.get("from", 0.0)),
+					"until": float(entry.get("until", 0.0)), "clear": entry.get("clear") == true,
+					"looks": str(entry.get("looks", ""))})
+
+
 static func _read_knowledge(data: Dictionary, event_at: float) -> Dictionary:
 	var known := {"how": str(data.get("how", WITNESS)), "at": float(data.get("at", event_at))}
-	for key: String in ["source", "who_source"]:
+	for key: String in ["source", "who_source", "looks_source", "found"]:
 		if data.has(key):
 			known[key] = str(data[key])
 	if data.get("tells") in [TELLS_NO_ONE, TELLS_FRIENDS]:
 		known["tells"] = data.tells
-	if data.has("who_at"):
-		known["who_at"] = float(data.who_at)
+	for key: String in ["who_at", "looks_at"]:
+		if data.has(key):
+			known[key] = float(data[key])
 	return known
 
 

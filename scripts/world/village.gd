@@ -28,15 +28,20 @@ extends Node3D
 ## it is made in the background ([method tell_news]), so that the player does
 ## not have to wait for it.
 ##
+## What the NPCs see and hear of the player is up to its [member witnesses]: they
+## look round every Witnesses.LOOK_SEC, and taking something that belongs to an
+## NPC ([OwnedGoods], in the areas) makes a theft.
+##
 ## On ready, the player is put at the player spawn, and the navigation mesh
 ## is baked from the areas' static colliders on a worker thread:
 ## [signal navigation_ready] tells when NPCs can find paths.
 ##
 ## The village saves the game clock, the player (with their name), the
 ## player's look, the player's inventory, what the player wears, the
-## player's recipe book, which pickups are gathered, the quests and the events
+## player's recipe book, which pickups are gathered and goods taken, the quests
+## and the events
 ## with the SaveSystem autoload (the "clock", "player", "appearance", "inventory",
-## "equipment", "recipes", "pickups", "quests" and "events" sections of world.json;
+## "equipment", "recipes", "pickups", "goods", "quests" and "events" sections of world.json;
 ## a new game starts from the character creator's "player" and
 ## "appearance"; the NpcSpawner saves the NPCs), and saves the game on the
 ## save_game action (F5) in a game session.
@@ -45,8 +50,8 @@ extends Node3D
 ## picked it up.
 signal navigation_ready
 
-const SAVE_SECTIONS := ["clock", "player", "appearance", "inventory", "equipment", "recipes", "pickups", "quests",
-	"events"]
+const SAVE_SECTIONS := ["clock", "player", "appearance", "inventory", "equipment", "recipes", "pickups", "goods",
+	"quests", "events"]
 ## How often, in seconds, the player's distance to the places quests send
 ## them to is checked.
 const VISIT_CHECK_SEC := 0.25
@@ -56,10 +61,13 @@ const VISIT_CHECK_SEC := 0.25
 var quest_log := QuestLog.new()
 ## What has happened in the world, and who knows of it. Set up in _ready.
 var events := WorldEvents.new()
+## What the NPCs notice of the player.
+var witnesses := Witnesses.new(self)
 
 var _navigation_ready := false
 var _pending_bakes := 0
 var _visit_check_left := 0.0
+var _look_left := 0.0
 ## The ids of the NPCs whose news is to be put in their words; see
 ## [method tell_news].
 var _news_for: Array[String] = []
@@ -75,6 +83,7 @@ var _telling_news := false
 ## The NpcSpawner (untyped: naming NpcSpawner here would make a preload
 ## cycle through scenes/npc/npc.tscn).
 @onready var npc_spawner: Node3D = $Npcs
+@onready var sun_cycle: SunCycle = $SunCycle
 
 
 func _ready() -> void:
@@ -92,6 +101,10 @@ func _ready() -> void:
 	quest_log_screen.setup(player, quest_log)
 	events.setup(get_node("/root/WorldData"), clock)
 	events.learned.connect(func(_event: Dictionary, npc_id: String) -> void: tell_news(npc_id))
+	for goods in OwnedGoods.all(self):
+		goods.interacted.connect(func(_player: Node) -> void: witnesses.theft(goods))
+	quest_log.item_handed_over.connect(events.find_stolen)
+	conversation.opened.connect(func(_npc: Npc) -> void: witnesses.look_round())
 	if clock != null:
 		clock.hour_changed.connect(_on_hour_changed)
 	player.hud.watch_quests(quest_log)
@@ -105,6 +118,7 @@ func _ready() -> void:
 		save_system.register_section("equipment", player.equipment.to_dict, player.equipment.load_dict)
 		save_system.register_section("recipes", player.recipe_book.to_dict, player.recipe_book.load_dict)
 		save_system.register_section("pickups", save_pickups, load_pickups)
+		save_system.register_section("goods", save_goods, load_goods)
 		save_system.register_section("quests", quest_log.to_dict, quest_log.load_dict)
 		save_system.register_section("events", events.to_dict, events.load_dict)
 	var areas := get_areas()
@@ -132,6 +146,10 @@ func _physics_process(delta: float) -> void:
 	if _visit_check_left <= 0.0:
 		_visit_check_left = VISIT_CHECK_SEC
 		check_visits()
+	_look_left -= delta
+	if _look_left <= 0.0:
+		_look_left = Witnesses.LOOK_SEC
+		witnesses.look_round()
 
 
 ## Moves on the quests' visit objectives for the places the player is
@@ -217,6 +235,28 @@ func load_pickups(data: Dictionary) -> void:
 		var day: Variant = data.get(str(get_path_to(pickup)), 0)
 		pickup.taken_day = int(day) if day is float or day is int else 0
 		pickup.refresh()
+
+
+## Which goods are taken, for a save: [code]{"taken": [goods path]}[/code], the
+## paths relative to the village.
+func save_goods() -> Dictionary:
+	var paths := []
+	for goods in OwnedGoods.all(self):
+		if goods.taken:
+			paths.append(str(get_path_to(goods)))
+	return {"taken": paths}
+
+
+## Puts the goods back as [method save_goods] found them.
+func load_goods(data: Dictionary) -> void:
+	var paths: Variant = data.get("taken", [])
+	for goods in OwnedGoods.all(self):
+		goods.taken = paths is Array and str(get_path_to(goods)) in paths
+
+
+## How much daylight there is now, from 0 (night) to 1 (SunCycle.daylight).
+func daylight() -> float:
+	return sun_cycle.daylight(sun_cycle.clock.hour) if sun_cycle.clock != null else 1.0
 
 
 ## The material pickups on the map, in tree order.

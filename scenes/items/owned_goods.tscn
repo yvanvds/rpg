@@ -1,0 +1,7 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/items/owned_goods.gd" id="1_goods"]
+
+[node name="OwnedGoods" type="Node3D"]
+script = ExtResource("1_goods")
+prompt_verb = "Take"

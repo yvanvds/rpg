@@ -66,6 +66,8 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/crafting_panel.tscn" id="64_crafting_panel"]
 [ext_resource type="PackedScene" path="res://scenes/ui/recipe_book_screen.tscn" id="65_recipe_book_screen"]
 [ext_resource type="PackedScene" path="res://scenes/ui/quest_log_screen.tscn" id="66_quest_log_screen"]
+[ext_resource type="PackedScene" path="res://scenes/world/props/goods_rack.tscn" id="67_goods_rack"]
+[ext_resource type="PackedScene" path="res://scenes/items/owned_goods.tscn" id="68_owned_goods"]
 
 [sub_resource type="Curve3D" id="Curve3D_1"]
 _data = {
@@ -520,6 +522,52 @@ transform = Transform3D(0.866, 0, 0.5, 0, 1, 0, -0.5, 0, 0.866, 24.2, 0, 29)
 
 [node name="BenchBerries" parent="Mossbrook/Props" instance=ExtResource("60_bush_berries") groups=["snap_to_ground"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14.5, 0, 30.5)
+
+[node name="SmithyRack" parent="Mossbrook/Props" instance=ExtResource("67_goods_rack") groups=["snap_to_ground"]]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 18.4, 0, -7.1)
+
+[node name="IronSword" parent="Mossbrook/Props/SmithyRack" instance=ExtResource("68_owned_goods")]
+transform = Transform3D(0, 0, 1, -0.2588, 0.9659, 0, -0.9659, -0.2588, 0, -0.5, 0.9, -0.02)
+item_id = "iron_sword"
+owner_id = "brannoc"
+model_size = 0.95
+
+[node name="Horseshoes" parent="Mossbrook/Props/SmithyRack" instance=ExtResource("68_owned_goods")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.1, 0.9, 0.05)
+item_id = "horseshoe"
+owner_id = "brannoc"
+count = 2
+model_size = 0.28
+
+[node name="Ingots" parent="Mossbrook/Props/SmithyRack" instance=ExtResource("68_owned_goods")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.6, 0.9, 0.05)
+item_id = "iron_ingot"
+owner_id = "brannoc"
+count = 2
+model_size = 0.35
+
+[node name="TavernShelf" parent="Mossbrook/Props" instance=ExtResource("67_goods_rack") groups=["snap_to_ground"]]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -16.5, 0, -5)
+
+[node name="Bread" parent="Mossbrook/Props/TavernShelf" instance=ExtResource("68_owned_goods")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.5, 0.9, 0.05)
+item_id = "bread"
+owner_id = "marta"
+count = 2
+model_size = 0.36
+
+[node name="Ale" parent="Mossbrook/Props/TavernShelf" instance=ExtResource("68_owned_goods")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.15, 0.9, 0.05)
+item_id = "ale"
+owner_id = "marta"
+count = 2
+model_size = 0.32
+
+[node name="Stew" parent="Mossbrook/Props/TavernShelf" instance=ExtResource("68_owned_goods")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.65, 0.9, 0.05)
+item_id = "glowcap_stew"
+owner_id = "marta"
+model_size = 0.34
 
 [node name="Nature" type="Node3D" parent="Mossbrook"]
 

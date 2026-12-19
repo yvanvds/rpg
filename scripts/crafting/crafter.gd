@@ -228,13 +228,14 @@ func build_user_message(chosen: Dictionary, intent: String) -> String:
 ## materials out, the item in. When the item does not fit, everything is
 ## put back and the outcome becomes a failure.
 func _apply(inventory: Inventory, outcome: CraftOutcome) -> bool:
-	var taken := {}
+	var taken: Array[Dictionary] = []
 	for id in outcome.consumed:
-		if not inventory.remove(id, outcome.consumed[id]):
+		var stacks := inventory.take(id, outcome.consumed[id])
+		if stacks.is_empty():
 			_put_back(inventory, taken)
 			_error(ERROR_LINE, "%s is no longer in the pack" % id, outcome)
 			return false
-		taken[id] = outcome.consumed[id]
+		taken.append_array(stacks)
 	if not inventory.add(outcome.item, 1):
 		_put_back(inventory, taken)
 		_error("Your pack is full: make room before you craft.", "the pack is full", outcome)
@@ -243,9 +244,9 @@ func _apply(inventory: Inventory, outcome: CraftOutcome) -> bool:
 
 
 ## Puts [param taken] back, quietly: nothing new was acquired.
-func _put_back(inventory: Inventory, taken: Dictionary) -> void:
-	for id in taken:
-		inventory.add(Item.from_data(world, id), taken[id], false)
+func _put_back(inventory: Inventory, taken: Array[Dictionary]) -> void:
+	for stack in taken:
+		inventory.add(stack.item, stack.count, false)
 
 
 func _error(line: String, reason: String, outcome: CraftOutcome = null) -> CraftOutcome:

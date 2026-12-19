@@ -32,8 +32,8 @@ const CHAR_BUDGET := 14000
 ## (NpcBrain.situation_text) take their room from here, so they do not make a
 ## full prompt longer: what is on the NPC's mind crowds out old talks.
 const MEMORY_RECENT_CHARS := 1200
-const NEWS_TITLE := "What has been happening (react as its gravity deserves; never blame anyone for it unless it " \
-		+ "says here that they did it)"
+const NEWS_TITLE := "What has been happening (react as its gravity deserves; say who did it only if it is written " \
+		+ "here, but you may suspect whoever the signs fit)"
 ## The longest single remembered line the prompt shows; longer ones are cut.
 const MEMORY_LINE_CHARS := 300
 ## The longest player name the prompt shows (the character creator's

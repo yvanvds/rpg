@@ -319,12 +319,13 @@ func load_appearance(data: Dictionary) -> void:
 		set_appearance(looks)
 
 
-## Wears one [param item_id] from the pack (Equipment.equip): what its
+## Wears one [param item_id] of [param owner]'s (Item.owner) from the pack
+## (Equipment.equip): what its
 ## slot held goes back in the pack. When it cannot, a toast says why and
 ## nothing changes. Returns whether it did.
-func equip(item_id: String) -> bool:
-	var item := inventory.get_item(item_id)
-	var problem := equipment.equip(inventory, item_id)
+func equip(item_id: String, owner := Inventory.ANY_OWNER) -> bool:
+	var item := inventory.get_item(item_id, owner)
+	var problem := equipment.equip(inventory, item_id, owner)
 	if problem != "":
 		show_message(_refusal_eyebrow(problem, "Cannot wear"),
 				item.display_name if item != null else "", problem, BvToasts.KIND_WARNING)

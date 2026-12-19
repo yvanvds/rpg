@@ -7,7 +7,10 @@ extends RefCounted
 ## What the NPC saw itself is given as it was. What it was told it tells in a
 ## version of its own (NpcHearsay), kept in its memory; the prompt never has
 ## the plain facts then. Who did it is not part of that version: it is always
-## the engine's own words, and only when the NPC knows.
+## the engine's own words, and only when the NPC knows. When it does not, the
+## evidence it has follows: what they looked like, whether it saw the player
+## near there, and stolen goods it has seen on them. What points to whom is for
+## the NPC to make out.
 ##
 ## Light news (below [constant MIN_TELLING_WEIGHT]) is not worth a request for
 ## each NPC who hears it: it is passed on in the engine's plain words.
@@ -18,6 +21,9 @@ const MAX_EVENTS := 4
 ## much less of the NPC's talks with the player
 ## (NpcPromptBuilder.MEMORY_RECENT_CHARS).
 const MAX_CHARS := 600
+## The most characters of the evidence in one event's line: with it, even the
+## longest telling fits in [constant MAX_CHARS].
+const EVIDENCE_MAX_CHARS := 230
 ## The least an event weighs for an NPC to tell it in a version of its own.
 const MIN_TELLING_WEIGHT := 30.0
 
@@ -78,7 +84,8 @@ static func _chosen(npc_id: String, events: WorldEvents, tellings: Dictionary) -
 
 ## Whether [param npc_id] knows [param event] only as a telling of its own.
 static func _needs_telling(event: Dictionary, npc_id: String) -> bool:
-	return WorldEvents.knowledge_of(event, npc_id).how != WorldEvents.WITNESS and event.weight >= MIN_TELLING_WEIGHT
+	return WorldEvents.knowledge_of(event, npc_id).how in [WorldEvents.TOLD, WorldEvents.RUMOUR] \
+			and event.weight >= MIN_TELLING_WEIGHT
 
 
 static func _line(event: Dictionary, npc_id: String, events: WorldEvents, telling: String) -> String:
@@ -87,6 +94,9 @@ static func _line(event: Dictionary, npc_id: String, events: WorldEvents, tellin
 	if not _needs_telling(event, npc_id):
 		telling = events.describe(event)
 	var what := ""
+	if known.how == WorldEvents.HEARD:
+		return "- %s: You heard something going on at %s. You saw nothing, and do not know what it was." % [
+				when, events.where(event)]
 	match known.how:
 		WorldEvents.WITNESS:
 			what = "%s, first-hand: %s" % [when, events.describe(event, npc_id)]
@@ -101,6 +111,27 @@ static func _who(event: Dictionary, npc_id: String, events: WorldEvents) -> Stri
 	if event.actor == npc_id:
 		return "You did it."
 	if not WorldEvents.knows_who(event, npc_id):
-		return "You do not know who did it."
+		return "You do not know who did it." + _evidence(event, npc_id, events)
 	return "%s did it." % ("The player you are talking to" if event.actor == WorldEvents.PLAYER
 			else events.person(event.actor))
+
+
+## What [param npc_id], who does not know who did [param event], has to go by;
+## "" for nothing. What is cut to fit is how they looked.
+static func _evidence(event: Dictionary, npc_id: String, events: WorldEvents) -> String:
+	var known := WorldEvents.knowledge_of(event, npc_id)
+	var text := ""
+	if known.has("found"):
+		text += " The player you are talking to has the stolen %s." % known.found
+	var seen := events.sighting_of(event, npc_id)
+	if seen.get("clear", false):
+		text += " Around then you saw the player you are talking to near there."
+	var looks := str(event.get("looks", "")) if known.has("looks_at") else ""
+	var intro := " Whoever did it was seen: "
+	if looks == "" and not seen.is_empty() and not seen.clear:
+		looks = seen.looks
+		intro = " Around then you saw someone near there: "
+	if looks != "":
+		var room := EVIDENCE_MAX_CHARS - text.length() - intro.length()
+		text += intro + (looks if looks.length() <= room else looks.left(room - 1) + "…")
+	return text

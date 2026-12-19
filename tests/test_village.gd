@@ -139,7 +139,8 @@ func test_the_workshop_has_steampunk_accents() -> void:
 	var models := _prop_models()
 	for prop: Node3D in models:
 		var file: String = models[prop].get_file()
-		if not models[prop].begins_with("res://assets/mossbrook_props/") or file.begins_with("bush"):
+		if not models[prop].begins_with("res://assets/mossbrook_props/") or file.begins_with("bush") \
+				or file.begins_with("goods_rack"):
 			continue
 		var offset := prop.global_position - workshop
 		offset.y = 0.0

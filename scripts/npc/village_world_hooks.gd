@@ -41,17 +41,17 @@ func check_give_item(npc: Dictionary, item_id: String, count: int) -> String:
 	var player := _player()
 	if player == null:
 		return "there is no player to give it to"
-	if not player.inventory.can_add(body.inventory.get_item(item_id), count):
+	if not player.inventory.can_add_all(body.inventory.peek(item_id, count)):
 		return "the player's pack is full"
 	return ""
 
 
 func apply_give_item(npc: Dictionary, item_id: String, count: int) -> void:
 	var body := _body(npc)
-	var item := body.inventory.get_item(item_id)
-	body.inventory.remove(item_id, count)
-	_player().inventory.add(item, count)
-	item_given.emit(body, item, count)
+	var taken := body.inventory.take(item_id, count)
+	for stack in taken:
+		_player().inventory.add(stack.item, stack.count)
+	item_given.emit(body, taken[0].item, count)
 
 
 func bystanders(npc: Dictionary) -> Array[String]:

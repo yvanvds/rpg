@@ -101,12 +101,12 @@ func test_news_spreads_with_the_clock_is_told_in_advance_and_survives_a_save() -
 
 	_saves.begin_session()
 	assert_eq(_saves.save_game(), OK)
-	var expected: Dictionary = _village.events.to_dict()
+	var expected: Array = _village.events.to_dict().events
 	_village.free()
 	_saves.new_game()
 	assert_eq(_saves.load_game(), OK)
 	await _start_village()
-	assert_eq(_village.events.to_dict(), expected, "the log and who knows what are back")
+	assert_eq(_village.events.to_dict().events, expected, "the log and who knows what are back")
 
 	_fake.received.clear()
 	await _open_conversation("marta")

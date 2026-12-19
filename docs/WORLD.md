@@ -131,7 +131,9 @@ back every day.
 The villagers' goods ([`data/items/items.json`](../data/items/items.json)):
 Elowen's healing salves and spirit charm, Brannoc's horseshoes, and Marta's
 glowcap stew, ale and bread. NPCs can give what they carry when asked
-(`give_item`).
+(`give_item`). Some of their goods lie out in the open and can be stolen: an iron
+sword, horseshoes and ingots on the rack by Brannoc's smithy, and bread, ale and
+stew on the shelf by the tavern.
 
 ## Tensions
 

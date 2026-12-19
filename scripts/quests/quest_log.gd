@@ -42,6 +42,9 @@ signal quest_accepted(quest: Quest)
 signal quest_completed(quest: Quest)
 ## Emitted when the objective at [param index] of [param quest] is done.
 signal objective_done(quest: Quest, index: int)
+## Emitted when the player hands [param item] over to [param npc_id] for a
+## quest, as it was in the pack: it may be stolen (Item.owner).
+signal item_handed_over(npc_id: String, item: Item)
 
 const MAX_OBJECTIVES := 3
 ## The most of one thing a fetch or deliver may ask for.
@@ -183,8 +186,8 @@ func check_accept(quest_id: String) -> String:
 		if have < needs[item_id]:
 			return "%s no longer has %d \"%s\"" % [giver_name, needs[item_id], item_id]
 	for objective in quest.objectives:
-		if objective.type == Quest.DELIVER and not player_inventory.can_add(
-				stores.get_item(objective.item_id), int(objective.count)):
+		if objective.type == Quest.DELIVER and not player_inventory.can_add_all(
+				stores.peek(objective.item_id, int(objective.count))):
 			return "the player's pack is full"
 	return ""
 
@@ -217,10 +220,9 @@ func accept(quest_id: String) -> Array[Dictionary]:
 		quest.reward.held = true
 	for objective in quest.objectives:
 		if objective.type == Quest.DELIVER:
-			var item := stores.get_item(objective.item_id)
-			stores.remove(objective.item_id, int(objective.count))
-			player_inventory.add(item, int(objective.count))
-			given.append({"item": item, "count": int(objective.count)})
+			for stack in stores.take(objective.item_id, int(objective.count)):
+				player_inventory.add(stack.item, stack.count)
+				given.append(stack)
 	quest.state = Quest.ACTIVE
 	refresh_progress()
 	quest_accepted.emit(quest)
@@ -271,15 +273,16 @@ func hand_over(npc_id: String) -> Array[Dictionary]:
 			var count := int(objective.count)
 			if not player_inventory.has(objective.item_id, count):
 				continue
-			var item := player_inventory.get_item(objective.item_id)
-			player_inventory.remove(objective.item_id, count)
+			var stacks := player_inventory.take(objective.item_id, count)
 			var stores := _inventory_of(npc_id)
-			if stores != null:
-				stores.add(item, count)
+			for stack in stacks:
+				item_handed_over.emit(npc_id, stack.item)
+				if stores != null:
+					stores.add(stack.item.handed_to(npc_id), stack.count)
 			objective.done = true
 			if objective.type == Quest.FETCH:
 				objective.progress = count
-			handed.append({"quest": quest, "item": item, "count": count})
+			handed.append({"quest": quest, "item": stacks[0].item, "count": count})
 			objective_done.emit(quest, i)
 	if not handed.is_empty():
 		changed.emit()

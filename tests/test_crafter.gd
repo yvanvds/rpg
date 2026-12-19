@@ -162,6 +162,12 @@ func test_a_full_pack_keeps_the_materials() -> void:
 	assert_false(outcome.success)
 	assert_eq(outcome.error, "the pack is full")
 	assert_eq(pack.count_of("brass_cog"), 2, "the cog is back")
+
+	pack.clear()
+	pack.add(Item.from_data(_world, "brass_cog").owned_by("fizzwick"), 2)
+	_fake.replies.append(_goggles_reply({"consumed": [{"material_id": "brass_cog", "count": 1}]}))
+	assert_false((await _crafter.craft(pack, _book, {"brass_cog": 2}, "goggles")).success)
+	assert_eq([pack.get_item("brass_cog").owner, pack.used_slots()], ["fizzwick", 1], "a stolen one is still stolen")
 	assert_true(_book.is_empty())
 
 

@@ -276,6 +276,158 @@ func test_a_hand_edited_save_loads_what_it_can() -> void:
 	assert_eq(_events.events, [], "a save from before there were events")
 
 
+# --- Evidence ----------------------------------------------------------------
+
+
+## A theft from Bo at the inn, by someone who looked like [param looks].
+func _theft(looks := "They are an elf.") -> Dictionary:
+	var event := _events.record("theft", WorldEvents.PLAYER, "bo", "inn")
+	_events.set_looks(event, looks)
+	_events.add_taken(event, Item.from_dict({"id": "ring", "kind": "item", "name": "Ring", "tier": 1.0,
+			"tint": "#ffffff", "base_type": "trinket"}), 1)
+	return event
+
+
+func _stolen_ring(owner := "bo") -> Item:
+	return Item.from_dict({"id": "ring", "kind": "item", "name": "Ring", "tier": 1.0, "tint": "#ffffff",
+			"base_type": "trinket", "owner": owner})
+
+
+func test_what_they_looked_like_spreads_apart_from_who_it_was() -> void:
+	var event := _theft()
+	_events.add_witness(event, "bo", false)
+	_events.add_looks(event, "ada")
+	_pass_hours(30)
+	assert_true(event.known.cal.has("looks_at"), "Ada tells Cal what she saw")
+	assert_eq(event.known.cal.looks_source, "ada")
+	assert_eq([event.known.bo.how, event.known.bo.looks_source], ["witness", "ada"], "and Bo, who knew of the theft")
+	for npc_id: String in event.known:
+		assert_false(WorldEvents.knows_who(event, npc_id), "%s cannot know who" % npc_id)
+	_events.add_witness(event, "eli", true)
+	_pass_hours(30)
+	assert_true(WorldEvents.knows_who(event, "ada"), "who it was is told all the same")
+
+
+func test_whoever_only_heard_it_has_nothing_to_tell_and_can_still_be_told() -> void:
+	var event := _theft()
+	_events.add_hearer(event, "ada")
+	_pass_hours(24 * 4)
+	assert_eq(_known_by(event), ["ada"])
+	assert_false(WorldEvents.knows(event, "ada"))
+	assert_eq(_events.known_to("ada"), [], "a noise is soon forgotten")
+	_clock.day = 1
+	event.at = _events.now()
+	assert_eq(NpcNews.prompt_text("ada", _events, {}),
+			"- day 1: You heard something going on at the inn. You saw nothing, and do not know what it was.")
+	_events.add_witness(event, "cal", true)
+	_pass_hours(24)
+	assert_eq([event.known.ada.how, event.known.ada.source], ["told", "cal"])
+	assert_true(WorldEvents.knows_who(event, "ada"))
+	_events.add_hearer(event, "ada")
+	assert_true(WorldEvents.knows(event, "ada"), "a noise takes nothing away")
+	var other := _theft()
+	_events.add_hearer(other, "eli")
+	_events.add_witness(other, "eli", false)
+	assert_eq(other.known.eli.how, "witness", "found out after all")
+
+
+func test_a_sighting_counts_once_a_theft_there_is_known_and_is_kept_briefly() -> void:
+	_events.note_sighting("ada", "inn", false, "They are an elf.")
+	_clock.hour += 0.5
+	_events.note_sighting("ada", "inn", true, "They are an elf.")
+	_events.note_sighting("cal", "mill", true, "They are an elf.")
+	_events.note_sighting("dot", "inn", false, "They are an elf.")
+	assert_eq(_events.sightings.size(), 3, "seen again at once is one sighting")
+	assert_eq([_events.sightings[0].from, _events.sightings[0].until, _events.sightings[0].clear], [8.0, 8.5, true])
+	_clock.hour += 1.0
+	var event := _theft()
+	_clock.hour += 5.0
+	_events.note_sighting("eli", "inn", true, "They are an elf.")
+	for npc_id: String in ["ada", "cal", "dot", "eli"]:
+		assert_eq(NpcNews.prompt_text(npc_id, _events, {}), "", "nobody knows of a theft yet")
+		_events.add_witness(event, npc_id, false)
+	assert_string_ends_with(NpcNews.prompt_text("ada", _events, {}), "You do not know who did it. "
+			+ "Around then you saw the player you are talking to near there.")
+	assert_string_ends_with(NpcNews.prompt_text("dot", _events, {}), "You do not know who did it. "
+			+ "Around then you saw someone near there: They are an elf.")
+	assert_string_ends_with(NpcNews.prompt_text("cal", _events, {}), "You do not know who did it.", "another place")
+	assert_string_ends_with(NpcNews.prompt_text("eli", _events, {}), "You do not know who did it.", "hours later")
+
+	_pass_hours(72)
+	assert_eq(_events.sightings.map(func(seen: Dictionary) -> String: return seen.npc), ["ada", "dot"],
+			"only those that count are kept")
+
+
+func test_stolen_goods_are_recognised_by_their_owner_and_by_those_who_know() -> void:
+	var event := _theft()
+	_events.add_hearer(event, "cal")
+	for npc_id: String in ["ada", "cal"]:
+		_events.find_stolen(npc_id, _stolen_ring())
+		assert_false(WorldEvents.knows(event, npc_id), "%s knows of no theft" % npc_id)
+	_events.add_witness(event, "eli", false)
+	_events.find_stolen("eli", _stolen_ring())
+	_events.find_stolen("bo", _stolen_ring())
+	for npc_id: String in ["eli", "bo"]:
+		assert_eq(event.known[npc_id].found, "Ring")
+		assert_false(WorldEvents.knows_who(event, npc_id), "that is for them to make out")
+	assert_string_ends_with(NpcNews.prompt_text("bo", _events, {}),
+			"Taken: Ring x1. You do not know who did it. The player you are talking to has the stolen Ring.")
+	_events.find_stolen("ada", _stolen_ring(""))
+	_events.find_stolen("ada", _stolen_ring("ada"))
+	assert_false(event.known.has("ada"), "the player's own ring, or another's, is no evidence")
+
+
+func test_one_theft_goes_on_for_a_while() -> void:
+	var event := _theft()
+	assert_eq(_events.recent_theft(WorldEvents.PLAYER, "bo", "inn", "They are an elf."), event)
+	assert_eq(_events.recent_theft(WorldEvents.PLAYER, "bo", "inn", "They are a dwarf."), {}, "in other clothes")
+	assert_eq(_events.recent_theft(WorldEvents.PLAYER, "ada", "inn", "They are an elf."), {})
+	assert_eq(_events.recent_theft(WorldEvents.PLAYER, "bo", "mill", "They are an elf."), {})
+	_events.add_taken(event, _stolen_ring(), 2)
+	assert_eq(_events.describe(event), "Bo was robbed at the inn. Taken: Ring x3.")
+	_pass_hours(2)
+	assert_eq(_events.recent_theft(WorldEvents.PLAYER, "bo", "inn", "They are an elf."), {})
+
+
+func test_the_evidence_survives_save_and_load() -> void:
+	var event := _theft()
+	event["site"] = [1.5, 0.0, -2.25]
+	event.weight = 100.0  # News then takes whole hours, which JSON keeps to the last bit.
+	_events.add_looks(event, "ada")
+	_events.add_hearer(event, "cal")
+	_events.find_stolen("bo", _stolen_ring())
+	_events.note_sighting("ada", "inn", false, "They are an elf.")
+	_pass_hours(10)
+	var copy := _log()
+	copy.load_dict(JSON.parse_string(JSON.stringify(_events.to_dict(), "\t", false, true)))
+	assert_eq(copy.to_dict(), _events.to_dict())
+	for npc_id: String in ["ada", "bo", "cal"]:
+		assert_eq(NpcNews.prompt_text(npc_id, copy, {}), NpcNews.prompt_text(npc_id, _events, {}))
+	copy.load_dict({"events": [{"id": "event_1", "kind": "theft", "actor": "player", "target": "bo", "place": "inn",
+			"site": [1, "x", 3], "taken": 3, "looks": 4}], "sightings": [3, {"npc": "zed", "place": "inn"}]})
+	assert_false(copy.events[0].has("site") or copy.events[0].has("taken") or copy.events[0].has("looks"))
+	assert_eq(copy.sightings, [] as Array[Dictionary])
+
+
+func test_the_longest_telling_with_all_the_evidence_fits_in_the_prompt() -> void:
+	var event := _theft("L".repeat(500))
+	assert_eq(event.looks.length(), WorldEvents.LOOKS_MAX_CHARS)
+	_world.npcs.ada.name = "N".repeat(24)
+	_events.add_looks(event, "ada")
+	_events.note_sighting("cal", "inn", true, "They are an elf.")
+	_pass_hours(12)
+	_events.find_stolen("cal", _stolen_ring())
+	event.known.cal.found = "F".repeat(CraftingRules.NAME_MAX)
+	var telling := "T".repeat(NpcMemory.MAX_TELLING_CHARS)
+	var text := NpcNews.prompt_text("cal", _events, {"event:event_1": telling})
+	gut.p("%d characters" % text.length())
+	assert_string_contains(text, telling)
+	assert_string_contains(text, " has the stolen F")
+	assert_string_contains(text, "you saw the player you are talking to near there.")
+	assert_string_contains(text, "Whoever did it was seen: L")
+	assert_lte(text.length(), NpcNews.MAX_CHARS)
+
+
 # --- In the prompt -----------------------------------------------------------
 
 
