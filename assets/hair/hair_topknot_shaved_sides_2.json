@@ -6,7 +6,7 @@
 	"fit": "rigid",
 	"mesh": "hair_topknot_shaved_sides_2.glb",
 	"albedo": "res://assets/generated/queue_01/hair_topknot_shaved_sides_2_albedo.png",
-	"shade": 0.2262,
+	"shade": 0.2263,
 	"bone": "head",
 	"source": "queue_01/hair_topknot_shaved_sides_2"
 }

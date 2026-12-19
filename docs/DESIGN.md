@@ -1737,8 +1737,9 @@ the AI asset pipeline's hair busts, fitted to the base body, picked in the
   [`tools/blender/hair_styles.json`](../tools/blender/hair_styles.json)
   lists each style the game offers: its id (the model's), the name the
   creator shows, its kind (`hair` or `beard`) and its source. 25
-  hairstyles and 8 beards; `beard_boxed_short_1` is left out, as its cut
-  finds almost no beard (#170).
+  hairstyles and 8 beards; `beard_boxed_short_1` is left out, as its
+  short beard hardly stands off the face and lies close to the skin's
+  colour, so its cut finds almost no beard (#170): it needs a reroll (#174).
 - **`tools/blender/fit_hair.py`** cuts each style out of its bust and
   fits it to the base body (written to `assets/hair/`, `<id>.glb` and a
   sidecar `<id>.json`; listed in the asset manifest like gear):
@@ -1748,16 +1749,35 @@ the AI asset pipeline's hair busts, fitted to the base body, picked in the
     neck for the beards. Each bust is registered to the template by its
     head (a scale and a move, fitted to the nearest half of its points, so
     the hair counts for nothing), and by its neck and shoulders on their
-    own.
-  - **Cut.** Each face of the bust is hair or bust by where it lies (the
-    body zone it falls on, and how far it stands off the template) and by
-    its colour against the bust's own colours (the bust is pale
-    blue-grey, the hair warm grey). The scores are smoothed over the
-    faces' neighbours; hair that does not reach the cranium (a beard: the
-    face) and small pieces are dropped, small holes filled. A style marked
-    `"bare"` (a receding line, shaved sides) leaves its scalp to the
-    colour. A hairstyle stops at the shoulders; a beard is what lies in
-    front of the ears, below the cheekbones and no wider than the jaw.
+    own (each axis's scale within 0.8–1.25 of the head's, so a chest
+    hidden under a beard isn't squashed flat). A beard marked
+    `"covers_face"` (`beard_wild_long_2`) is registered by the head
+    around the beard only: matched to the template's face, its bust
+    shrank and the beard with it.
+  - **Cut.** Each face of the bust is scored hair or bust by where it lies
+    (the body zone it falls on, and how far it stands off the template)
+    and by its colour against the bust's own colours (the bust is pale
+    blue-grey, the hair warm grey). Below a beard's face, where the
+    bust's chest under the beard stands off the template too, the colour
+    counts the more the further apart the two colours lie, and it must
+    find the beard twice: as painted, and with the light painted into the
+    albedo taken out (the bust's luminance fitted as a linear function of
+    the face normal). Unlit, a beard's lit side is found, but the chest
+    in the beard's shadow looks like hair; as painted, the reverse. A
+    beard's zone is the one of the template's surface under it, as the
+    busts' heads are large for their bodies and their chests lie in front
+    of the body's chin. The scores are smoothed over the faces'
+    neighbours; hair that does not reach the cranium (a beard: the face,
+    unless surely beard, as the end of a braid) and small pieces are
+    dropped, small holes that aren't surely bust filled. A
+    style marked `"bare"` (a receding line, shaved sides) leaves its scalp
+    to the colour. A hairstyle stops at the shoulders and keeps nothing in
+    front of the throat; a beard is what lies in front of the ears, below
+    the cheekbones and, below the face, within 12 cm of the middle (#170).
+  - **A smooth cut.** The faces' scores are spread to the vertices, and
+    the bust is cut along the line where they cross 0, splitting the faces
+    it crosses (#170). Cut by whole faces, the hairline and the edges were
+    as jagged as the bust's triangles.
   - **Fit.** The hair is pushed 4 mm clear of the neutral body's skin, the
     push spread over the faces around it. The ears may come through, so
     an elf's long ears show through any hair.

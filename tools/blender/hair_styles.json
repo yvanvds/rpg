@@ -1,5 +1,5 @@
 {
-	"_comment": "The hairstyles and beards tools/blender/fit_hair.py cuts out of the AI pipeline's mannequin busts and fits to the base body (docs/DESIGN.md, \"Hair and beards\"). template is the bust whose bald shape every other bust is measured against: a buzz cut, which is the mannequin's own shape (as for tools/blender/mannequin_bust.json). Each style: id (the cleaned model's, which is also the hairstyle's id in the game), name (what the creator shows), kind (hair or beard) and source (<batch>/<model> under assets/generated/). A style may give bare: true when its head is not all hair (a receding line, shaved sides): the colour, not the head's shape, then decides what of the scalp is hair. beard_boxed_short_1 is left out: its cut finds almost no beard (#170).",
+	"_comment": "The hairstyles and beards tools/blender/fit_hair.py cuts out of the AI pipeline's mannequin busts and fits to the base body (docs/DESIGN.md, \"Hair and beards\"). template is the bust whose bald shape every other bust is measured against: a buzz cut, which is the mannequin's own shape (as for tools/blender/mannequin_bust.json). Each style: id (the cleaned model's, which is also the hairstyle's id in the game), name (what the creator shows), kind (hair or beard) and source (<batch>/<model> under assets/generated/). A style may give bare: true when its head is not all hair (a receding line, shaved sides): the colour, not the head's shape, then decides what of the scalp is hair. A beard may give covers_face: true when it covers so much of the face that its bust is registered by the head around the beard only. beard_boxed_short_1 is left out: its short beard hardly stands off the face and its colour lies close to the skin's, so its cut finds almost no beard (#170).",
 	"template": "queue_01/hair_buzz_cut_3",
 	"styles": [
 		{"id": "hair_buzz_cut_3", "name": "Buzz cut", "kind": "hair", "source": "queue_01/hair_buzz_cut_3"},
@@ -34,6 +34,6 @@
 		{"id": "beard_full_round_2", "name": "Full beard", "kind": "beard", "source": "queue_01/beard_full_round_2"},
 		{"id": "beard_spade_4", "name": "Spade beard", "kind": "beard", "source": "queue_01/beard_spade_4"},
 		{"id": "beard_twin_braided_2", "name": "Braided beard", "kind": "beard", "source": "queue_01/beard_twin_braided_2"},
-		{"id": "beard_wild_long_2", "name": "Long wild beard", "kind": "beard", "source": "queue_01/beard_wild_long_2"}
+		{"id": "beard_wild_long_2", "name": "Long wild beard", "kind": "beard", "source": "queue_01/beard_wild_long_2", "covers_face": true}
 	]
 }

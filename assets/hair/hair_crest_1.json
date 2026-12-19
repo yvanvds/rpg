@@ -6,7 +6,7 @@
 	"fit": "rigid",
 	"mesh": "hair_crest_1.glb",
 	"albedo": "res://assets/generated/queue_01/hair_crest_1_albedo.png",
-	"shade": 0.2018,
+	"shade": 0.2019,
 	"bone": "head",
 	"source": "queue_01/hair_crest_1"
 }

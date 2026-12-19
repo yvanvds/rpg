@@ -17,19 +17,31 @@ the base body's head. For each style:
    front of its neck, where a beard is placed (the cranium's registration
    would squash it). The style's bust is registered to the template (a
    scale and a move fitted to the nearest REGISTER_KEEP of its points, so
-   the hair standing off the bust counts for nothing), and its neck and
+   the hair standing off the bust counts for nothing; a beard that
+   "covers_face" by the head around the beard only), and its neck and
    shoulders on their own (the image cuts every bust off differently).
-2. Cut: each face of the bust is hair or bust by where it lies (the body
-   zone it falls on, and how far it stands off the template's surface)
-   and by its colour, against the bust's own colours: the bust is pale
-   blue-grey, the hair warm grey (see segment()). Then the scores are
-   smoothed over the faces' neighbours, hair that doesn't reach the
-   cranium (a beard: the face) and small pieces are dropped, and small
-   holes filled. A hairstyle's cranium counts as hair unless the style
-   says "bare" (a receding line, shaved sides), when its colour decides.
-   A hairstyle stops at the shoulders. A beard is only what lies in front
-   of the ears, below the cheekbones and, below the face, no wider than
-   the jaw, so hair a beard's image grew on the head is dropped.
+2. Cut: each face of the bust is scored hair or bust by where it lies
+   (the body zone it falls on, and how far it stands off the template's
+   surface) and by its colour, against the bust's own colours: the bust
+   is pale blue-grey, the hair warm grey (see segment()). Below a beard's
+   face, where the bust's chest under the beard stands off the template's
+   too, the colour counts the more the surer it tells the two apart, and
+   must find the beard both as painted and with the light painted into
+   the albedo taken out (unlit()). Then the scores are smoothed over the faces' neighbours, hair that
+   doesn't reach the cranium (a beard: the face, unless it is surely
+   beard) and small pieces are dropped, and small holes that aren't
+   surely bust filled. The scores are spread to the vertices and the
+   bust cut along the line where they cross 0, through the faces
+   (split()), so the hairline and the cut edges are smooth rather than
+   the faces' jagged edges. A hairstyle's cranium counts as hair unless
+   the style says "bare" (a receding line, shaved sides), when its colour
+   decides. A hairstyle stops at the shoulders and keeps nothing in front
+   of the throat. A beard is only what lies in front of the ears, below
+   the cheekbones and, below the face, within BEARD_HALF_WIDTH of the
+   middle, so hair a beard's image grew on the head is dropped. A beard's
+   body zone is the one of the template's surface under it: the busts'
+   heads are large for their bodies, so their chests lie in front of the
+   body's chin.
 3. Fit: the hair is moved into the base body's space and pushed out of the
    neutral body to CLEARANCE above its skin (the ears may come through),
    spreading the push to the faces around so it bends rather than creases.
@@ -105,6 +117,10 @@ TEMPLATE_BELOW = 0.3
 LOWER_BOTTOM = 0.09
 LOWER_TOP = 0.5
 LOWER_SPLIT = 0.55
+# Each axis's scale of that registration stays within these shares of the
+# head's: where a beard or long hair covers the bust's chest, the fit would
+# otherwise squash the chest flat to the matches it has left.
+LOWER_SCALE = (0.8, 1.25)
 # The template is registered to the body's cranium (and to its jaw, for a
 # beard): the nearest POINTS_KEEP of the template's points to the body's
 # vertices there, and the nearest BODY_KEEP of those vertices to the
@@ -123,16 +139,34 @@ FAR = 0.012
 SMOOTHING = 4
 SMALLEST_PIECE = 0.02
 LARGEST_HOLE = 0.015
+# A beard's piece that doesn't reach the face is kept if its faces' mean
+# (smoothed) score is above this.
+PIECE_SURE = 0.4
+# A hole is filled only if its faces' mean (smoothed) score is above this.
+HOLE_DOUBT = -0.5
+# The cut runs through the faces where the vertices' scores cross 0: each
+# face's score, given at least this much of its label's sign, is spread to
+# its vertices, which are then smoothed this many passes (vertex_scores()).
+LABEL_MARGIN = 0.05
+VERTEX_SMOOTHING = 2
 # The colours tell hair from bust only when the bust's and the hair's
-# typical colours lie at least this far apart (sRGB, 0..1).
+# typical colours lie at least this far apart (sRGB, 0..1), and surely
+# from COLOUR_SURE on.
 COLOUR_SEPARATION = 0.035
+COLOUR_SURE = 0.12
 # A beard lies in front of this plane (the body's y, metres: just in front
 # of the ears) and below this height (the cheekbones), and below the face
-# no further to either side than this (the body's x, metres: about the
-# jaw's width; the bust's own shoulders stand off the template's too).
+# no further to either side than this (the body's x, metres: braids hang
+# beside the jaw; the bust's own shoulders, which stand off the
+# template's too, lie further out).
 BEARD_FRONT = -0.05
 BEARD_TOP = 1.69
-BEARD_HALF_WIDTH = 0.08
+BEARD_HALF_WIDTH = 0.12
+# A hairstyle keeps nothing in front of the neck: in front of this plane
+# (the body's y, metres: about the middle of the neck) and no further to
+# either side than this (the body's x: about the neck's half width).
+THROAT_FRONT = -0.03
+THROAT_HALF_WIDTH = 0.06
 # How far (metres, in the template's space) a beard stands off the face,
 # and off the neck and chest below it.
 BEARD_NEAR = 0.007
@@ -433,20 +467,30 @@ def register_points(points, tree, targets, start):
     return scale, move
 
 
-def register_bust(points, tree, height, low, high, per_axis, start=(1.0, numpy.zeros(3))):
+def register_bust(points, tree, height, low, high, per_axis, start=(1.0, numpy.zeros(3)), within=None, counts=None):
     """The scale and move that put the bust [points] on the template's
     surface [tree] (of [height]), counting only the matches on the
-    template between [low] and [high] of its height, the nearest
-    REGISTER_KEEP of them."""
-    scale, move = numpy.full(3, float(numpy.mean(start[0]))), numpy.array(start[1], dtype=float)
+    template between [low] and [high] of its height (and where [counts],
+    given the template's points, says True), the nearest REGISTER_KEEP of
+    them. [within] (lowest, highest) bounds each axis's scale to those
+    shares of [start]'s."""
+    first = numpy.full(3, float(numpy.mean(start[0])))
+    scale, move = first.copy(), numpy.array(start[1], dtype=float)
     for _ in range(ITERATIONS):
         found, _, _ = nearest(tree, points * scale + move)
         inside = (found[:, 2] >= low * height) & (found[:, 2] <= high * height)
+        if counts is not None:
+            inside &= counts(found)
         if inside.sum() < 50:
             break
         apart = numpy.where(inside, numpy.linalg.norm(found - (points * scale + move), axis=1), numpy.inf)
         keep = apart <= numpy.percentile(apart[inside], REGISTER_KEEP * 100)
         scale, move = fit_scale(points[keep], found[keep], per_axis)
+        if within is not None:
+            bounded = numpy.clip(scale, first * within[0], first * within[1])
+            # The move that keeps the kept points' middle where the fit put it.
+            move = move + (scale - bounded) * points[keep].mean(axis=0)
+            scale = bounded
     return scale, move
 
 
@@ -460,8 +504,17 @@ def segment(bust, style, template, template_tree, to_body, body):
     height = float(coords(template)[:, 2].max())
     rng = numpy.random.default_rng(1)
     points = numpy.array(cleanup.surface_points(bust, SAMPLES, rng))
-    upper = register_bust(points, template_tree, height, TEMPLATE_BELOW, 1.0, per_axis=False)
-    lower = register_bust(points, template_tree, height, LOWER_BOTTOM, LOWER_TOP, per_axis=True, start=upper)
+    # A beard that covers most of the face (the style says "covers_face")
+    # is registered by the head around it: matching it to the template's
+    # face would shrink the bust.
+    counts = None
+    if beard and style.get("covers_face"):
+        def counts(found):
+            at = found * to_body[0] + to_body[1]
+            return ~((at[:, 1] < BEARD_FRONT) & (at[:, 2] < BEARD_TOP))
+    upper = register_bust(points, template_tree, height, TEMPLATE_BELOW, 1.0, per_axis=False, counts=counts)
+    lower = register_bust(points, template_tree, height, LOWER_BOTTOM, LOWER_TOP, per_axis=True, start=upper,
+                          within=LOWER_SCALE)
 
     samples, uvs, triangle_faces = face_samples(bust, FACE_SAMPLES)
     count = len(bust.data.polygons)
@@ -476,9 +529,13 @@ def segment(bust, style, template, template_tree, to_body, body):
     bust.data.polygons.foreach_get("area", area)
 
     on_template = centre * upper[0] + upper[1]
-    standoff, _, _, _ = signed_distance(template_tree, on_template)
+    standoff, under, _, _ = signed_distance(template_tree, on_template)
     at = on_template * to_body[0] + to_body[1]
-    zone = body.zones_at(at)
+    # A face lies in the body zone at its place; a beard's in the zone of
+    # the template's surface under it. The busts' heads are large for their
+    # bodies, so the bust's chest lies in front of the body's chin, and the
+    # body vertex nearest it is the chin's.
+    zone = body.zones_at(under * to_body[0] + to_body[1] if beard else at)
     cranium, face, ears = zone == "head", zone == "face", zone == "ears"
     below = numpy.isin(zone, ["neck", "torso", "shoulders", "upper_arms", "hips"])
     # Below the head, the bust is measured against the template's neck and
@@ -496,23 +553,30 @@ def segment(bust, style, template, template_tree, to_body, body):
     else:
         surely_hair = cranium & far
         surely_bust = face & (numpy.abs(standoff) < NEAR)
-    hue = numpy.zeros(count)
-    if surely_hair.sum() > 5 and surely_bust.sum() > 5:
-        hair_colour = numpy.median(colour[surely_hair], axis=0)
-        bust_colour = numpy.median(colour[surely_bust], axis=0)
-        apart = numpy.linalg.norm(hair_colour - bust_colour)
-        if apart > COLOUR_SEPARATION:
-            hue = numpy.clip((numpy.linalg.norm(colour - bust_colour, axis=1)
-                              - numpy.linalg.norm(colour - hair_colour, axis=1)) / apart, -1.5, 1.5)
+    hue, sure = colour_scores(colour, surely_hair, surely_bust)
 
     def off(threshold, width):
         return numpy.clip((standoff - threshold) / width, -1.0, 1.0)
 
     if beard:
+        # Below the face, where the bust's chest under a beard stands off
+        # the template's too, the colour counts the more against the
+        # shape, the surer it is. It is read twice there, and both must
+        # find the beard: as painted, and with the light painted into the
+        # albedo taken out (unlit()), which finds the parts of a beard in
+        # the light but takes the chest in the beard's shadow for hair.
+        normal = numpy.empty(count * 3)
+        bust.data.polygons.foreach_get("normal", normal)
+        lit_hue, lit_sure = colour_scores(unlit(colour, normal.reshape(-1, 3), surely_bust), surely_hair, surely_bust)
+        painted, lit = (0.7 + 0.8 * sure) * hue, (0.7 + 0.8 * lit_sure) * lit_hue
+        sure = max(sure, lit_sure)
         region = (face | (below & (numpy.abs(at[:, 0]) < BEARD_HALF_WIDTH))) \
             & (at[:, 1] < BEARD_FRONT) & (at[:, 2] < BEARD_TOP)
-        score = numpy.where(region, numpy.where(face, off(BEARD_NEAR, 0.004) + 0.7 * hue,
-                                                off(BEARD_FAR, 0.006) + 0.5 * hue - 0.3), -5.0)
+        on_face = off(BEARD_NEAR, 0.004) + 0.7 * hue
+        on_chest = (1.0 - 0.6 * sure) * (off(BEARD_FAR, 0.006) - 0.3) + 1.2 * numpy.minimum(painted, lit)
+        # Outside the region nothing is beard, but it counts as no more than
+        # surely bust in the smoothing, so it doesn't eat a braid beside it.
+        score = numpy.where(region, numpy.where(face, on_face, on_chest), -1.0)
         anchor = face
     else:
         if style.get("bare"):
@@ -521,26 +585,127 @@ def segment(bust, style, template, template_tree, to_body, body):
             scalp = 1.0 + 0.5 * numpy.minimum(hue, 0.0) + 0.3 * off(0.004, 0.004)
         # A hairstyle stops at the shoulders: rigid on the head bone, hair
         # lying on them would cut through them when the head turns.
-        neck = zone == "neck"
+        # Nor does it come round in front of the neck: the ends of strands
+        # lying on the bust's shoulders curl in front of the body's throat.
+        neck = (zone == "neck") & ~((at[:, 1] < THROAT_FRONT) & (numpy.abs(at[:, 0]) < THROAT_HALF_WIDTH))
         score = numpy.select([cranium, face | ears, neck],
                              [scalp, off(0.010, 0.004) + 0.5 * hue - 0.2, off(FAR, 0.005) + 0.7 * hue - 0.4], -1.0)
         anchor = cranium
+        region = numpy.ones(count, dtype=bool)
 
     neighbours = face_neighbours(bust.data)
     for _ in range(SMOOTHING):
         around = numpy.array([score[n].mean() if n else score[i] for i, n in enumerate(neighbours)])
         score = 0.5 * score + 0.5 * around
-    hair = score > 0.0
+    hair = (score > 0.0) & region
+    # A piece that doesn't reach the anchor is dropped, unless it is surely
+    # beard (the end of a braid, cut off from the beard where it crosses
+    # from the face to the chest).
     piece, found = pieces(hair, neighbours)
     for k in range(found):
         here = piece == k
-        if area[here].sum() < SMALLEST_PIECE * area[hair].sum() or not (here & anchor).any():
+        anchored = (here & anchor).any() or (beard and (score * area)[here].sum() > PIECE_SURE * area[here].sum())
+        if area[here].sum() < SMALLEST_PIECE * area[hair].sum() or not anchored:
             hair[here] = False
+    # A hole is filled when it is small and not surely bust (the bust's
+    # chest between two braids is enclosed too).
     hole, found = pieces(~hair, neighbours)
     if found:
         sizes = numpy.bincount(hole[~hair], weights=area[~hair], minlength=found)
-        hair[(hole >= 0) & (sizes[numpy.maximum(hole, 0)] < LARGEST_HOLE * area.sum())] = True
-    return hair, upper
+        doubt = numpy.bincount(hole[~hair], weights=(score * area)[~hair], minlength=found) / numpy.maximum(sizes, 1e-12)
+        index = numpy.maximum(hole, 0)
+        hair[(hole >= 0) & (sizes[index] < LARGEST_HOLE * area.sum()) & (doubt[index] > HOLE_DOUBT)] = True
+    return vertex_scores(bust.data, numpy.clip(score, -1.0, 1.0), hair, area), upper
+
+
+def unlit(colour, normal, reference):
+    """[colour] with the light painted into the albedo taken out: the
+    luminance of the [reference] faces (surely bust) is fitted as a
+    linear function of their [normal]s, and each face's colour divided by
+    that function at its own normal."""
+    luminance = colour.mean(axis=1)
+    if reference.sum() < 20:
+        return colour
+    design = numpy.concatenate([numpy.ones((len(normal), 1)), normal], axis=1)
+    fit, *_ = numpy.linalg.lstsq(design[reference], luminance[reference], rcond=None)
+    typical = float(numpy.median(luminance[reference]))
+    light = numpy.maximum(design @ fit, 0.25 * typical)
+    return colour * (typical / light)[:, None]
+
+
+def colour_scores(colour, surely_hair, surely_bust):
+    """How much each face's [colour] looks like the hair's rather than the
+    bust's (about -1 for the bust's colour, 1 for the hair's), and how sure
+    the colours are: 0 when the hair's and the bust's typical colours (the
+    medians of [surely_hair]'s and [surely_bust]'s) lie no further apart
+    than COLOUR_SEPARATION (the colour tells nothing), 1 from COLOUR_SURE
+    on."""
+    count = len(colour)
+    if surely_hair.sum() <= 5 or surely_bust.sum() <= 5:
+        return numpy.zeros(count), 0.0
+    bust_colour = numpy.median(colour[surely_bust], axis=0)
+    hair_colour = numpy.median(colour[surely_hair], axis=0)
+    apart = numpy.linalg.norm(hair_colour - bust_colour)
+    if apart <= COLOUR_SEPARATION:
+        return numpy.zeros(count), 0.0
+    hue = numpy.clip((numpy.linalg.norm(colour - bust_colour, axis=1)
+                      - numpy.linalg.norm(colour - hair_colour, axis=1)) / apart, -1.5, 1.5)
+    return hue, float(numpy.clip((apart - COLOUR_SEPARATION) / (COLOUR_SURE - COLOUR_SEPARATION), 0.0, 1.0))
+
+
+def vertex_scores(mesh, score, hair, area):
+    """Each vertex's score, for cutting along a line through the faces
+    (split()) rather than between them: the faces' [score] around it,
+    weighted by their [area], each first given the sign of its label
+    [hair] (the pieces dropped and the holes filled change it), then
+    smoothed over the vertex's neighbours."""
+    signed = numpy.where(hair, numpy.maximum(score, LABEL_MARGIN), numpy.minimum(score, -LABEL_MARGIN))
+    total, weight = numpy.zeros(len(mesh.vertices)), numpy.zeros(len(mesh.vertices))
+    for polygon in mesh.polygons:
+        for vertex in polygon.vertices:
+            total[vertex] += signed[polygon.index] * area[polygon.index]
+            weight[vertex] += area[polygon.index]
+    value = total / numpy.maximum(weight, 1e-12)
+    neighbours = vertex_neighbours(mesh)
+    for _ in range(VERTEX_SMOOTHING):
+        around = numpy.array([value[n].mean() if n else value[i] for i, n in enumerate(neighbours)])
+        value = 0.5 * value + 0.5 * around
+    return value
+
+
+def split(bust, value):
+    """Splits [bust]'s faces along the line where the per-vertex [value]
+    crosses 0 (each edge it crosses at the point its ends' values put it),
+    so the cut follows a smooth line through the faces rather than the
+    faces' edges. Returns which faces of the split mesh lie where [value]
+    is above 0."""
+    work = bmesh.new()
+    work.from_mesh(bust.data)
+    bmesh.ops.triangulate(work, faces=work.faces[:])
+    work.verts.ensure_lookup_table()
+    layer = work.verts.layers.float.new("cut")
+    # No vertex on the line itself: each face the line crosses then has
+    # exactly two of its edges crossed.
+    value = numpy.where(numpy.abs(value) < 1e-6, 1e-6, value)
+    for vertex in work.verts:
+        vertex[layer] = float(value[vertex.index])
+    made = set()
+    for edge in [e for e in work.edges if (e.verts[0][layer] > 0) != (e.verts[1][layer] > 0)]:
+        a, b = edge.verts
+        _, vertex = bmesh.utils.edge_split(edge, a, a[layer] / (a[layer] - b[layer]))
+        vertex[layer] = 0.0
+        made.add(vertex)
+    for face in list(work.faces):
+        on = [v for v in face.verts if v in made]
+        if len(on) == 2:
+            bmesh.utils.face_split(face, on[0], on[1])
+    work.faces.ensure_lookup_table()
+    keep = numpy.array([any(v[layer] > 0 for v in face.verts) for face in work.faces])
+    work.verts.layers.float.remove(layer)
+    work.to_mesh(bust.data)
+    work.free()
+    bust.data.update()
+    return keep
 
 
 def cut(bust, keep):
@@ -795,7 +960,8 @@ def fit_style(style, template_source, out_dir, review):
     bust = import_lod0(source_path(style["source"]))
     bust.name = style["id"]
     image = albedo_pixels(bust)
-    keep, (scale, move) = segment(bust, style, template, template_tree, cranium, body)
+    value, (scale, move) = segment(bust, style, template, template_tree, cranium, body)
+    keep = split(bust, value)
     if review:
         os.makedirs(review, exist_ok=True)
         face_colours(bust, numpy.where(keep[:, None], [0.9, 0.35, 0.2], [0.55, 0.6, 0.7]))

@@ -6,7 +6,7 @@
 	"fit": "soft",
 	"mesh": "beard_forked_1.glb",
 	"albedo": "res://assets/generated/queue_01/beard_forked_1_albedo.png",
-	"shade": 0.1669,
-	"shapes": 57,
+	"shade": 0.1738,
+	"shapes": 60,
 	"source": "queue_01/beard_forked_1"
 }

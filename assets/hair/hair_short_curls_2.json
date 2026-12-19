@@ -6,7 +6,7 @@
 	"fit": "rigid",
 	"mesh": "hair_short_curls_2.glb",
 	"albedo": "res://assets/generated/queue_01/hair_short_curls_2_albedo.png",
-	"shade": 0.1387,
+	"shade": 0.1376,
 	"bone": "head",
 	"source": "queue_01/hair_short_curls_2"
 }

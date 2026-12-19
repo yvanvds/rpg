@@ -6,7 +6,7 @@
 	"fit": "rigid",
 	"mesh": "hair_high_ponytail_4.glb",
 	"albedo": "res://assets/generated/queue_01/hair_high_ponytail_4_albedo.png",
-	"shade": 0.2584,
+	"shade": 0.2596,
 	"bone": "head",
 	"source": "queue_01/hair_high_ponytail_4"
 }

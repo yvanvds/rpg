@@ -6,7 +6,7 @@
 	"fit": "rigid",
 	"mesh": "hair_top_bun_1.glb",
 	"albedo": "res://assets/generated/queue_01/hair_top_bun_1_albedo.png",
-	"shade": 0.1673,
+	"shade": 0.1614,
 	"bone": "head",
 	"source": "queue_01/hair_top_bun_1"
 }

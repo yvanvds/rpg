@@ -6,7 +6,7 @@
 	"fit": "rigid",
 	"mesh": "hair_half_up_knot_3.glb",
 	"albedo": "res://assets/generated/queue_01/hair_half_up_knot_3_albedo.png",
-	"shade": 0.1211,
+	"shade": 0.1229,
 	"bone": "head",
 	"source": "queue_01/hair_half_up_knot_3"
 }

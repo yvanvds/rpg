@@ -6,7 +6,7 @@
 	"fit": "rigid",
 	"mesh": "hair_wavy_shoulder_3.glb",
 	"albedo": "res://assets/generated/queue_01/hair_wavy_shoulder_3_albedo.png",
-	"shade": 0.149,
+	"shade": 0.1499,
 	"bone": "head",
 	"source": "queue_01/hair_wavy_shoulder_3"
 }

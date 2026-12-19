@@ -6,7 +6,7 @@
 	"fit": "rigid",
 	"mesh": "hair_braided_crown_1.glb",
 	"albedo": "res://assets/generated/queue_01/hair_braided_crown_1_albedo.png",
-	"shade": 0.2356,
+	"shade": 0.2352,
 	"bone": "head",
 	"source": "queue_01/hair_braided_crown_1"
 }
