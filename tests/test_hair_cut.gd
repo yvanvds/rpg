@@ -11,6 +11,9 @@ extends GutTest
 ##   not just to the collar.
 ## - No beard keeps flaps of the bust's chest out by the shoulders.
 ## - No hairstyle keeps anything in front of the throat.
+## - The receding long hair keeps the hair lying flat on the back of the
+##   cranium, which neither its colour nor its shape tells from the scalp
+##   (#172), and its front stays bald.
 
 ## The turn (degrees) between one edge of a style's outline and the next,
 ## on average over the styles, at most, and on average over any one
@@ -38,6 +41,16 @@ const BEARD_HALF_WIDTH := 0.115
 ## the collarbones beside it.
 const THROAT_FRONT := 0.03
 const THROAT_HALF_WIDTH := 0.03
+## The receding long hair: on the back of its cranium, above the ears and
+## behind the head's middle (y and z, metres), it covers at least
+## RECEDING_BACK_AREA (square metres; before #172 it kept none, cut off
+## at the ears, and 0.009 since), and above the ears in front of
+## RECEDING_FRONT it has nothing.
+const RECEDING := "hair_receding_long_3"
+const ABOVE_EARS := 1.72
+const BEHIND := -0.02
+const RECEDING_BACK_AREA := 0.006
+const RECEDING_FRONT := 0.05
 
 
 ## The vertices of [param id]'s mesh in the body's space, and its triangles
@@ -140,3 +153,24 @@ func test_no_hairstyle_comes_in_front_of_the_throat() -> void:
 			if point.y < CHIN and point.z > THROAT_FRONT and absf(point.x) < THROAT_HALF_WIDTH:
 				found += 1
 		assert_eq(found, 0, "%s has %d vertices in front of the throat" % [id, found])
+
+
+func test_the_receding_hair_covers_the_back_of_the_cranium() -> void:
+	var mesh := _mesh(RECEDING)
+	var points: PackedVector3Array = mesh.points
+	var triangles: PackedInt32Array = mesh.triangles
+	var area := 0.0
+	for t in range(0, triangles.size(), 3):
+		var a := points[triangles[t]]
+		var b := points[triangles[t + 1]]
+		var c := points[triangles[t + 2]]
+		var middle := (a + b + c) / 3.0
+		if middle.y > ABOVE_EARS and middle.z < BEHIND:
+			area += (b - a).cross(c - a).length() / 2.0
+	assert_gt(area, RECEDING_BACK_AREA,
+			"%s covers %.0f cm² of the back of the cranium" % [RECEDING, area * 10000.0])
+	var front := 0
+	for point in points:
+		if point.y > ABOVE_EARS and point.z > RECEDING_FRONT:
+			front += 1
+	assert_eq(front, 0, "%s has %d vertices on the front of the scalp" % [RECEDING, front])

@@ -1771,9 +1771,14 @@ the AI asset pipeline's hair busts, fitted to the base body, picked in the
     unless surely beard, as the end of a braid) and small pieces are
     dropped, small holes that aren't surely bust filled. A
     style marked `"bare"` (a receding line, shaved sides) leaves its scalp
-    to the colour. A hairstyle stops at the shoulders and keeps nothing in
-    front of the throat; a beard is what lies in front of the ears, below
-    the cheekbones and, below the face, within 12 cm of the middle (#170).
+    to the colour. Where the colour can't tell the scalp's hair from the
+    scalp, as on the receding long hair, whose hair lies flat on the back
+    of the cranium in the bust's own grey, the style's `"hairline"` in
+    `hair_styles.json` decides instead: a line seen from the side, bald in
+    front of it, hair behind (#172). A hairstyle stops at the shoulders
+    and keeps nothing in front of the throat; a beard is what lies in
+    front of the ears, below the cheekbones and, below the face, within
+    12 cm of the middle (#170).
   - **A smooth cut.** The faces' scores are spread to the vertices, and
     the bust is cut along the line where they cross 0, splitting the faces
     it crosses (#170). Cut by whole faces, the hairline and the edges were

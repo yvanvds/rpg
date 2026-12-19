@@ -6,7 +6,7 @@
 	"fit": "rigid",
 	"mesh": "hair_receding_long_3.glb",
 	"albedo": "res://assets/generated/queue_01/hair_receding_long_3_albedo.png",
-	"shade": 0.2586,
+	"shade": 0.2717,
 	"bone": "head",
 	"source": "queue_01/hair_receding_long_3"
 }

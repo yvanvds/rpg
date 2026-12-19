@@ -35,8 +35,10 @@ the base body's head. For each style:
    (split()), so the hairline and the cut edges are smooth rather than
    the faces' jagged edges. A hairstyle's cranium counts as hair unless
    the style says "bare" (a receding line, shaved sides), when its colour
-   decides. A hairstyle stops at the shoulders and keeps nothing in front
-   of the throat. A beard is only what lies in front of the ears, below
+   decides; as far as the colour can't tell (hair lying flat on the scalp
+   painted the scalp's colour), the style's "hairline" does, if it gives
+   one (behind_hairline()). A hairstyle stops at the shoulders and keeps
+   nothing in front of the throat. A beard is only what lies in front of the ears, below
    the cheekbones and, below the face, within BEARD_HALF_WIDTH of the
    middle, so hair a beard's image grew on the head is dropped. A beard's
    body zone is the one of the template's surface under it: the busts'
@@ -154,6 +156,9 @@ VERTEX_SMOOTHING = 2
 # from COLOUR_SURE on.
 COLOUR_SEPARATION = 0.035
 COLOUR_SURE = 0.12
+# A bare style's "hairline" (hair_styles.json) turns from bald to hair over
+# this width (metres) across it.
+HAIRLINE_WIDTH = 0.01
 # A beard lies in front of this plane (the body's y, metres: just in front
 # of the ears) and below this height (the cheekbones), and below the face
 # no further to either side than this (the body's x, metres: braids hang
@@ -222,9 +227,21 @@ def load_styles():
         if style["id"] in seen:
             fail(f"{style['id']} is listed twice")
         seen.add(style["id"])
+        if "hairline" in style and not valid_hairline(style):
+            fail(f"{style['id']}: a \"hairline\" is two [y, height] points, given by a \"bare\" hairstyle")
         if not os.path.exists(source_path(style["source"])):
             fail(f"{style['id']}: no cleaned model {source_path(style['source'])}")
     return data
+
+
+def valid_hairline(style):
+    line = style["hairline"]
+    if style["kind"] != "hair" or not style.get("bare") or not isinstance(line, list) or len(line) != 2:
+        return False
+    if not all(isinstance(point, list) and len(point) == 2
+               and all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in point) for point in line):
+        return False
+    return line[0] != line[1]
 
 
 def source_path(source, suffix=".glb"):
@@ -580,7 +597,13 @@ def segment(bust, style, template, template_tree, to_body, body):
         anchor = face
     else:
         if style.get("bare"):
-            scalp = 0.8 * hue + off(0.004, 0.004)
+            # Where the colour can't tell the scalp's hair from the scalp
+            # (hair lying flat on it hardly stands off the template), the
+            # style's hairline decides, as far as the colour is unsure.
+            shape = off(0.004, 0.004)
+            if "hairline" in style:
+                shape = sure * shape + (1.0 - sure) * behind_hairline(at, style["hairline"])
+            scalp = 0.8 * hue + shape
         else:
             scalp = 1.0 + 0.5 * numpy.minimum(hue, 0.0) + 0.3 * off(0.004, 0.004)
         # A hairstyle stops at the shoulders: rigid on the head bone, hair
@@ -616,6 +639,20 @@ def segment(bust, style, template, template_tree, to_body, body):
         index = numpy.maximum(hole, 0)
         hair[(hole >= 0) & (sizes[index] < LARGEST_HOLE * area.sum()) & (doubt[index] > HOLE_DOUBT)] = True
     return vertex_scores(bust.data, numpy.clip(score, -1.0, 1.0), hair, area), upper
+
+
+def behind_hairline(at, hairline):
+    """How far each of the body-space points [at] lies behind (above 0) or
+    in front of (below 0) a style's [hairline], two points (the body's y and
+    height, metres) on its line in the side view, in HAIRLINE_WIDTHs,
+    clamped to -1..1. A level line's hair lies above it."""
+    (y0, z0), (y1, z1) = hairline
+    along = numpy.array([y1 - y0, z1 - z0])
+    across = numpy.array([along[1], -along[0]]) / numpy.linalg.norm(along)
+    if across[0] < 0 or (across[0] == 0 and across[1] < 0):
+        across = -across
+    apart = (at[:, 1] - y0) * across[0] + (at[:, 2] - z0) * across[1]
+    return numpy.clip(apart / HAIRLINE_WIDTH, -1.0, 1.0)
 
 
 def unlit(colour, normal, reference):
