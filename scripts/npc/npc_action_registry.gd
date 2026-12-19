@@ -23,7 +23,9 @@ extends RefCounted
 ##
 ## An action may register when it is available: the prompt lists only the
 ## actions available to the NPC now (accept_quest only while it has an
-## offer waiting, and so on), which keeps the prompt short. An action that
+## offer waiting, and so on), which keeps the prompt short. It may also
+## register a shorter description for when the long one is not needed:
+## offer_quest has one for changing an offer that waits. An action that
 ## is not listed is still validated as usual if the model sends it.
 
 ## The action an NPC uses to end a conversation.
@@ -32,6 +34,9 @@ const END_CONVERSATION := "end_conversation"
 const REMEMBER := "remember"
 ## The action an NPC uses to think back on a topic it knows in depth.
 const LOOKUP := "lookup"
+
+## The action an NPC uses to hand something to the player.
+const GIVE_ITEM := "give_item"
 
 ## The quest actions.
 const OFFER_QUEST := "offer_quest"
@@ -54,10 +59,12 @@ var _types := {}
 ## [param apply] is [code]func(action: Dictionary, npc: Dictionary) -> void[/code].
 ## [param available], when valid, is [code]func(npc: Dictionary) -> bool[/code]:
 ## whether to list the action in that NPC's prompt now.
-func register(type_name: String, description: String, validate_fn: Callable,
-		apply_fn: Callable, available_fn := Callable()) -> void:
+## [param short_description], when given, takes the place of the description
+## while [param short_when] ([code]func(npc: Dictionary) -> bool[/code]) is true.
+func register(type_name: String, description: String, validate_fn: Callable, apply_fn: Callable,
+		available_fn := Callable(), short_description := "", short_when := Callable()) -> void:
 	_types[type_name] = {"description": description, "validate": validate_fn, "apply": apply_fn,
-			"available": available_fn}
+			"available": available_fn, "short_description": short_description, "short_when": short_when}
 
 
 func has_type(type_name: String) -> bool:
@@ -78,7 +85,9 @@ func describe_for_prompt(npc := {}, without: Array[String] = []) -> String:
 			continue
 		var available: Callable = _types[type_name].available
 		if npc.is_empty() or not available.is_valid() or available.call(npc):
-			lines.append("- " + str(_types[type_name].description))
+			var short_when: Callable = _types[type_name].short_when
+			var short: bool = not npc.is_empty() and short_when.is_valid() and short_when.call(npc)
+			lines.append("- " + str(_types[type_name].short_description if short else _types[type_name].description))
 	return "\n".join(lines)
 
 
@@ -155,8 +164,8 @@ static func create_default(hooks: NpcWorldHooks = null, memory: NpcMemory = null
 			func(action: Dictionary, npc: Dictionary) -> void:
 				hooks.apply_walk_to(npc, action.target))
 
-	r.register("give_item",
-			"{\"type\": \"give_item\", \"item_id\": \"<item id>\", \"count\": <n, default 1>}: "
+	r.register(GIVE_ITEM,
+			"{\"type\": \"%s\", \"item_id\": \"<item id>\", \"count\": <n, default 1>}: " % GIVE_ITEM
 			+ "give the player some of what you own",
 			func(action: Dictionary, npc: Dictionary) -> String:
 				var err := string_param_error(action, "item_id")
@@ -182,7 +191,11 @@ static func create_default(hooks: NpcWorldHooks = null, memory: NpcMemory = null
 				return hooks.check_offer_quest(npc, action),
 			func(action: Dictionary, npc: Dictionary) -> void:
 				hooks.apply_offer_quest(npc, action),
-			quest_available.call(OFFER_QUEST))
+			quest_available.call(OFFER_QUEST),
+			"{\"type\": \"%s\", \"title\", \"description\", \"objectives\": [{\"type\": \"fetch|deliver|visit|talk\", " % OFFER_QUEST
+			+ "\"item_id\", \"count\", \"npc_id\", \"place_id\", \"topic\" (what it needs)}], \"reward\": "
+			+ "{\"item_id\", \"count\"}}: change the quest you offered, whole, when you both want it changed",
+			func(npc: Dictionary) -> bool: return hooks.quest_action_available(npc, ACCEPT_QUEST))
 
 	r.register(ACCEPT_QUEST,
 			"{\"type\": \"%s\", \"quest_id\": \"<id>\"}: the player agreed in words to the quest you offered" % ACCEPT_QUEST,

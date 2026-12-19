@@ -8,6 +8,9 @@ extends RefCounted
 ## version of its own (NpcHearsay), kept in its memory; the prompt never has
 ## the plain facts then. Who did it is not part of that version: it is always
 ## the engine's own words, and only when the NPC knows.
+##
+## Light news (below [constant MIN_TELLING_WEIGHT]) is not worth a request for
+## each NPC who hears it: it is passed on in the engine's plain words.
 
 ## The most events a prompt has.
 const MAX_EVENTS := 4
@@ -15,6 +18,8 @@ const MAX_EVENTS := 4
 ## much less of the NPC's talks with the player
 ## (NpcPromptBuilder.MEMORY_RECENT_CHARS).
 const MAX_CHARS := 600
+## The least an event weighs for an NPC to tell it in a version of its own.
+const MIN_TELLING_WEIGHT := 30.0
 
 
 ## The body of the events section of [param npc_id]'s prompt, the event that
@@ -24,7 +29,7 @@ const MAX_CHARS := 600
 static func prompt_text(npc_id: String, events: WorldEvents, tellings: Dictionary) -> String:
 	var lines := PackedStringArray()
 	for event in _chosen(npc_id, events, tellings):
-		if _is_first_hand(event, npc_id) or tellings.has(telling_id(event)):
+		if not _needs_telling(event, npc_id) or tellings.has(telling_id(event)):
 			lines.append(_line(event, npc_id, events, str(tellings.get(telling_id(event), ""))))
 	return "\n".join(lines)
 
@@ -41,7 +46,7 @@ static func prepare(npc_sheet: Dictionary, events: WorldEvents, memory: NpcMemor
 	while true:
 		# Asked again after each one: a short telling leaves room for another.
 		var left := _chosen(npc_id, events, memory.tellings_by_id()).filter(func(event: Dictionary) -> bool:
-			return not _is_first_hand(event, npc_id) and not told.has(event.id))
+			return _needs_telling(event, npc_id) and not told.has(event.id))
 		if left.is_empty():
 			return
 		var event: Dictionary = left[0]
@@ -71,13 +76,16 @@ static func _chosen(npc_id: String, events: WorldEvents, tellings: Dictionary) -
 	return result
 
 
-static func _is_first_hand(event: Dictionary, npc_id: String) -> bool:
-	return WorldEvents.knowledge_of(event, npc_id).how == WorldEvents.WITNESS
+## Whether [param npc_id] knows [param event] only as a telling of its own.
+static func _needs_telling(event: Dictionary, npc_id: String) -> bool:
+	return WorldEvents.knowledge_of(event, npc_id).how != WorldEvents.WITNESS and event.weight >= MIN_TELLING_WEIGHT
 
 
 static func _line(event: Dictionary, npc_id: String, events: WorldEvents, telling: String) -> String:
 	var known := WorldEvents.knowledge_of(event, npc_id)
 	var when := "day %d" % (floori(event.at / 24.0) + 1)
+	if not _needs_telling(event, npc_id):
+		telling = events.describe(event)
 	var what := ""
 	match known.how:
 		WorldEvents.WITNESS:

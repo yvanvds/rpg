@@ -37,6 +37,13 @@ extends RefCounted
 ## attitude by the reply's attitude_delta (or its mood), bounded by the
 ## memory. A brain lives as long as one conversation.
 ##
+## [b]Conduct.[/b] The reply may say that the player insulted, threatened or
+## extorted the NPC, or was kind to it: with [member events], that is recorded
+## as an event (NpcConduct), once per turn. Call [method finish] when the
+## conversation is over. With [member player_equipment] too, the prompt gives
+## the facts an NPC under threat goes by: what the player wears and carries,
+## who is within earshot, and what the player is known for.
+##
 ## The prompt lists only the actions available to the NPC now
 ## (NpcActionRegistry.describe_for_prompt), and what it knows of the
 ## player's quests (NpcWorldHooks.quest_prompt_text). With
@@ -48,13 +55,16 @@ const MOODS: Array[String] = ["neutral", "happy", "annoyed", "angry", "sad", "af
 
 ## The reply format. Action params are not in the schema: each action's shape
 ## is checked by its validator, so one bad action is dropped on its own
-## instead of failing the whole reply.
+## instead of failing the whole reply. So are conduct and will_tell
+## (NpcConduct).
 const RESPONSE_SCHEMA := {
 	"type": "object",
 	"properties": {
 		"speech": {"type": "string"},
 		"mood": {"type": "string", "enum": MOODS},
 		"attitude_delta": {"type": "number"},
+		"conduct": {},
+		"will_tell": {},
 		"actions": {
 			"type": "array",
 			"items": {
@@ -69,6 +79,13 @@ const RESPONSE_SCHEMA := {
 }
 
 const DEFAULT_MAX_HISTORY := 12
+
+## What only a model speaking as itself says (a refusal of a dark scene, say),
+## never someone in the world. A bare "I can't help with that" is not here:
+## that may well be the NPC.
+const OUT_OF_CHARACTER := "(?i)\\b(an ai|ai (assistant|model|language model)|language model|chatbot|anthropic|openai" \
+		+ "|(i['’]m|i am|as) claude|role-?play(ing)?|(break(ing)?|step(ping)? out of|stay(ing)? in) character" \
+		+ "|content (policy|policies|guidelines)|system prompt)\\b"
 
 ## The NPC's id in [member world].
 var npc_id: String
@@ -96,8 +113,11 @@ var player_name := ""
 ## How the player looks (Player.appearance), for the prompt; null says
 ## nothing of it.
 var player_looks: CharacterAppearance
+## What the player wears (Player.equipment), for the prompt; null says nothing
+## of it.
+var player_equipment: Equipment
 ## What has happened in the world (Village.events), for the prompt; null says
-## nothing of it.
+## nothing of it, and the player's conduct is then not recorded.
 var events: WorldEvents
 
 ## The lines of [member memory] added in this conversation (they are in the
@@ -105,6 +125,11 @@ var events: WorldEvents
 var _own_lines: Array[Dictionary] = []
 ## Set by [method abandon_turn]: the turn running now will not be shown.
 var _abandoned := false
+## How the player treated the NPC in this conversation.
+var _conduct := NpcConduct.new()
+## True while a turn is running, and once [method finish] was called.
+var _in_turn := false
+var _finished := false
 
 
 ## [param world_data] must hold an NPC with id [param id].
@@ -137,6 +162,7 @@ func _init(id: String, world_data: NpcPromptBuilder.WorldDataScript, ai_provider
 ## answer is still to come, and [param on_speech] then starts again with it.
 func take_turn(player_message: String, on_speech := Callable(), on_stall := Callable()) -> NpcTurnResult:
 	var started := Time.get_ticks_msec()
+	_in_turn = true
 	if events != null and memory != null:
 		await NpcNews.prepare(npc, events, memory, provider, timeout_sec)
 	await _hear_rumours(_heard(player_message))
@@ -160,9 +186,23 @@ func take_turn(player_message: String, on_speech := Callable(), on_stall := Call
 			# it came in) is not remembered either.
 			if not _abandoned:
 				_own_lines.append(memory.add_line("npc", turn.speech))
+		if events != null:
+			_conduct.note(turn, npc, events, world, registry.hooks)
 	turn.duration_sec += waited_sec
 	_abandoned = false
+	_in_turn = false
+	if _finished:
+		_conduct.finish(memory)
 	return turn
+
+
+## Tells the brain that the conversation is over: what came of extortion in it
+## goes into [member memory] (NpcConduct.finish), once the turn still running
+## is done.
+func finish() -> void:
+	_finished = true
+	if not _in_turn:
+		_conduct.finish(memory)
 
 
 ## Sees to it that the NPC has its telling of each rumour that comes up in
@@ -208,6 +248,11 @@ func _answer_after(first: NpcTurnResult, player_message: String, on_speech: Call
 	var turn := resolve(await _ask(player_message, on_speech, first.speech, recalled), first)
 	turn.stall = first.speech
 	turn.looked_up = first.looked_up
+	# What the player said is judged once: by the answer, or else by the stall.
+	if turn.conduct.is_empty():
+		turn.conduct = first.conduct
+	if turn.will_tell == "":
+		turn.will_tell = first.will_tell
 	turn.accepted = first.accepted + turn.accepted
 	turn.rejected = first.rejected + turn.rejected
 	turn.duration_sec += first.duration_sec
@@ -227,18 +272,38 @@ func _ask(player_message: String, on_speech: Callable, stall := "", recalled := 
 			if events != null else ""
 	var system_prompt := NpcPromptBuilder.build_system_prompt(npc_id, world,
 			registry.describe_for_prompt(npc, without), memory, earlier_lines(), inventory, quests, player_name,
-			player_looks, _heard(player_message), recalled, news)
+			player_looks, _heard(player_message), recalled, news, situation_text())
 	var user_message := NpcPromptBuilder.build_user_message(npc, player_message, history, stall)
 	var on_partial := Callable()
 	if on_speech.is_valid():
 		var shown := [""]
 		on_partial = func(json_so_far: String) -> void:
 			var speech := partial_speech(json_so_far)
-			if speech != shown[0]:
+			if speech != shown[0] and not breaks_character(speech):
 				shown[0] = speech
 				on_speech.call(speech)
 	return await provider.request(system_prompt, user_message, AiProvider.TIER_SMART, RESPONSE_SCHEMA,
 			timeout_sec, on_partial)
+
+
+## What the NPC sees of the player's means and standing, for the prompt: what
+## they wear and carry, who else is within earshot, how they keep treating the
+## NPC, and what they are known for in its village.
+func situation_text() -> String:
+	var parts := PackedStringArray()
+	if player_equipment != null:
+		parts.append(NpcPromptBuilder.gear_text(player_equipment))
+	if events != null:
+		parts.append(NpcPromptBuilder.earshot_text(npc, registry.hooks.bystanders(npc), world))
+		parts.append(NpcConduct.pattern_text(events, npc_id))
+		parts.append(NpcConduct.reputation_text(events, world.village_of(npc)))
+	return " ".join(Array(parts).filter(func(part: String) -> bool: return part != ""))
+
+
+## Whether [param speech] is the model's own voice rather than the NPC's
+## ([constant OUT_OF_CHARACTER]).
+static func breaks_character(speech: String) -> bool:
+	return RegEx.create_from_string(OUT_OF_CHARACTER).search(speech) != null
 
 
 ## Tells the brain that the turn running now will not be shown (the
@@ -272,10 +337,13 @@ func resolve(result: AiResult, first: NpcTurnResult = null) -> NpcTurnResult:
 	var speech := str(reply.get("speech", "")).strip_edges()
 	if speech == "":
 		return _fall_back(turn, "reply has no speech")
+	if breaks_character(speech):
+		return _fall_back(turn, "the reply is out of character: %s" % speech.left(80))
 	turn.speech = speech
 	turn.mood = str(reply.get("mood", "neutral"))
 	if not MOODS.has(turn.mood):
 		turn.mood = "neutral"
+	_read_conduct(reply, turn)
 
 	var proposed: Array = reply.get("actions", [])
 	var answer_to_come := first == null and proposed.any(func(action: Variant) -> bool:
@@ -299,6 +367,33 @@ func resolve(result: AiResult, first: NpcTurnResult = null) -> NpcTurnResult:
 		if _is_type(action, NpcActionRegistry.LOOKUP):
 			turn.looked_up = NpcKnowledge.find_topic(npc, world, action.topic).id
 	return turn
+
+
+## Puts [param reply]'s conduct and will_tell in [param turn]; one that is not
+## as it should be is dropped on its own, with a logged reason.
+func _read_conduct(reply: Dictionary, turn: NpcTurnResult) -> void:
+	var conduct: Variant = _unwrapped(reply.get("conduct"))
+	if conduct != null:
+		var problem := NpcConduct.problem(conduct)
+		if problem == "":
+			turn.conduct = NpcConduct.read(conduct)
+		else:
+			print("[NpcBrain] %s: dropped conduct: %s" % [NpcPromptBuilder.npc_display_name(npc), problem])
+	var will_tell: Variant = _unwrapped(reply.get("will_tell"))
+	if will_tell is String and will_tell in NpcConduct.TELLS:
+		turn.will_tell = will_tell
+	elif will_tell != null:
+		print("[NpcBrain] %s: dropped will_tell %s (expected one of %s)" % [NpcPromptBuilder.npc_display_name(npc),
+				JSON.stringify(will_tell), ", ".join(NpcConduct.TELLS)])
+
+
+## [param value], or what it holds when it is JSON inside a string: the schema
+## leaves these fields open, and the model now and then quotes them twice.
+static func _unwrapped(value: Variant) -> Variant:
+	if not value is String or not value.strip_edges().left(1) in ["\"", "{"]:
+		return value
+	var json := JSON.new()
+	return json.data if json.parse(value) == OK else value
 
 
 static func _is_type(action: Variant, type_name: String) -> bool:

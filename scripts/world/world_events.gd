@@ -19,7 +19,9 @@ extends RefCounted
 ## of its village, then, when it is grave enough, to the neighbouring
 ## villages as a rumour (the [code]neighbours[/code] of a village). How far
 ## it has got depends only on the game time, not on how often
-## [method advance] is called.
+## [method advance] is called. An event can be held back ([method hold])
+## until whoever did it has left, and an NPC may keep it to itself or among
+## its friends ([method set_tells]).
 ##
 ## An event:
 ## [code]{"id": String, "kind": String, "actor": id, "target": id, "place": id,
@@ -29,6 +31,9 @@ extends RefCounted
 ## "who_at": float, "who_source": npc id}[/code]; "source" only when it was
 ## told, "who_at" only when it knows who did it, and "who_source" only when it
 ## was told that. Every "at" is in game hours since day 1, 00:00.
+## Optional, in an event: "times", when it happened more than once
+## ([method repeat]), and "held" and "told_from" ([method hold]). In an
+## NPC's knowledge: "tells", when it does not tell everyone.
 
 const WorldDataScript := preload("res://scripts/world/world_data.gd")
 
@@ -45,20 +50,36 @@ const WITNESS := "witness"
 const TOLD := "told"
 const RUMOUR := "rumour"
 
+## Whom an NPC tells of an event: nobody, only those it is tied to, or
+## everyone, the usual spread.
+const TELLS_NO_ONE := "no one"
+const TELLS_FRIENDS := "friends"
+const TELLS_EVERYONE := "everyone"
+
 # --- The numbers: first guesses ----------------------------------------------
 
 ## The kinds of event: how heavy one is (1 to [constant MAX_WEIGHT]) unless
-## it is recorded with a weight of its own, what happened to its target, and
-## what it is called.
+## it is recorded with a weight of its own, what happened to its target, what
+## it is called, what people say of someone known for it ("they ..."), and
+## whether it speaks for them.
 const KINDS := {
-	"killing": {"weight": 100.0, "happened": "killed", "called": "the killing of %s"},
-	"extortion": {"weight": 50.0, "happened": "forced by threats to hand something over",
-			"called": "the extortion of %s"},
-	"theft": {"weight": 40.0, "happened": "robbed", "called": "the theft from %s"},
-	"threat": {"weight": 30.0, "happened": "threatened", "called": "the threat to %s"},
-	"insult": {"weight": 10.0, "happened": "insulted", "called": "the insult to %s"},
+	"killing": {"weight": 100.0, "happened": "killed", "called": "the killing of %s", "said": "are a killer"},
+	"extortion": {"weight": 50.0, "happened": "pressed with threats to hand something over",
+			"called": "the extortion of %s", "said": "threaten folk to get what they want"},
+	"theft": {"weight": 40.0, "happened": "robbed", "called": "the theft from %s", "said": "are a thief"},
+	"threat": {"weight": 30.0, "happened": "threatened", "called": "the threat to %s", "said": "threaten folk"},
+	"insult": {"weight": 10.0, "happened": "insulted", "called": "the insult to %s", "said": "bully folk"},
+	"kindness": {"weight": 10.0, "happened": "shown kindness", "called": "the kindness to %s",
+			"said": "are good to folk", "good": true},
 }
 const MAX_WEIGHT := 100.0
+## How far off, in metres, what is said can be overheard, through walls too.
+const EARSHOT := 12.0
+## Someone has a name in a village for what at least this share of those who
+## live there know they did, when it weighs at least this much together
+## ([method reputation]).
+const REPUTATION_SHARE := 0.5
+const REPUTATION_MIN_WEIGHT := 20.0
 ## How many game hours news of the heaviest event takes from one NPC to
 ## another: to one it is tied to, to one in the same village, and to one in a
 ## neighbouring village. Lighter news takes longer, by the square root: an
@@ -136,6 +157,45 @@ func add_witness(event: Dictionary, npc_id: String, knows_who: bool) -> void:
 		known["who_at"] = now()
 
 
+## Notes that [param event] happened once more, in the same breath: it stays
+## one piece of news, as heavy as the heaviest time.
+func repeat(event: Dictionary, weight: float) -> void:
+	event["times"] = times(event) + 1
+	event.weight = clampf(maxf(event.weight, weight), 1.0, MAX_WEIGHT)
+
+
+## How often [param event] happened.
+static func times(event: Dictionary) -> int:
+	return int(event.get("times", 1))
+
+
+## Keeps anyone from passing [param event] on until [method release]: whoever
+## did it is still there.
+func hold(event: Dictionary) -> void:
+	event["held"] = true
+
+
+## Lets a held [param event] spread, from now on.
+func release(event: Dictionary) -> void:
+	event.erase("held")
+	event["told_from"] = now()
+
+
+## Every event that is held back.
+func held() -> Array[Dictionary]:
+	return events.filter(func(event: Dictionary) -> bool: return event.get("held", false))
+
+
+## Sets whom [param npc_id], who knows of [param event], tells of it:
+## [constant TELLS_NO_ONE], [constant TELLS_FRIENDS] or
+## [constant TELLS_EVERYONE].
+func set_tells(event: Dictionary, npc_id: String, whom: String) -> void:
+	if whom == TELLS_EVERYONE:
+		event.known[npc_id].erase("tells")
+	else:
+		event.known[npc_id]["tells"] = whom
+
+
 ## The event [param id], or {}.
 func get_event(id: String) -> Dictionary:
 	for event in events:
@@ -208,6 +268,47 @@ static func fades_at(event: Dictionary) -> float:
 	return event.at + _half_life_hours(event) * maxf(log(event.weight / FADED) / log(2.0), 0.0)
 
 
+# --- What someone is known for -----------------------------------------------
+
+
+## How often [param actor] did any of [param kinds] to [param target], however
+## long ago.
+func count(kinds: Array, actor: String, target: String) -> int:
+	var total := 0
+	for event in events:
+		if event.kind in kinds and event.actor == actor and event.target == target:
+			total += times(event)
+	return total
+
+
+## What [param actor] is known for in the village [param village_id]: the kind
+## of deed that weighs most among those enough of the living there know they
+## did (see [constant REPUTATION_SHARE]), or "" for nothing much. Good deeds
+## and bad ones are weighed against each other; none of them wears off.
+func reputation(village_id: String, actor := PLAYER) -> String:
+	var locals := _world.npcs.keys().filter(func(id: String) -> bool:
+		return _village(id) == village_id and _died_at(id) == INF)
+	var weights := {}
+	var balance := 0.0
+	for event in events:
+		if event.actor != actor or locals.is_empty():
+			continue
+		var aware := locals.filter(func(id: String) -> bool: return knows_who(event, id)).size()
+		if aware >= locals.size() * REPUTATION_SHARE:
+			weights[event.kind] = weights.get(event.kind, 0.0) + event.weight
+			balance += event.weight if _is_good(event.kind) else -event.weight
+	var heaviest := ""
+	if absf(balance) >= REPUTATION_MIN_WEIGHT:
+		for kind: String in weights:
+			if _is_good(kind) == (balance > 0.0) and weights[kind] > weights.get(heaviest, 0.0):
+				heaviest = kind
+	return heaviest
+
+
+static func _is_good(kind: String) -> bool:
+	return KINDS[kind].get("good", false)
+
+
 # --- Spread ------------------------------------------------------------------
 
 
@@ -234,8 +335,13 @@ func advance() -> void:
 ## {} when there is none.
 func _next_hop(event: Dictionary, until: float) -> Dictionary:
 	var next := {}
+	if event.get("held", false):
+		return next
+	var told_from := float(event.get("told_from", 0.0))
 	for from: String in event.known:
 		var teller: Dictionary = event.known[from]
+		if teller.get("tells") == TELLS_NO_ONE:
+			continue
 		for to: String in _world.npcs:
 			var listener := knowledge_of(event, to)
 			# Nobody is told of their own deed, nor told twice.
@@ -243,10 +349,12 @@ func _next_hop(event: Dictionary, until: float) -> Dictionary:
 				continue
 			if not listener.is_empty() and not teller.has("who_at"):
 				continue
+			if teller.get("tells") == TELLS_FRIENDS and not _tied(from, to):
+				continue
 			var hours := _hours_between(from, to, event.weight)
-			var at: float = teller.at + hours
+			var at: float = maxf(teller.at, told_from) + hours
 			if not listener.is_empty():
-				at = maxf(teller.who_at + hours, listener.at)
+				at = maxf(maxf(teller.who_at, told_from) + hours, listener.at)
 			if at > until or at >= next.get("at", INF) or at > minf(_died_at(from), _died_at(to)):
 				continue
 			next = {"from": from, "to": to, "at": at, "who": teller.get("who_at", INF) <= at,
@@ -295,11 +403,12 @@ func _died_at(npc_id: String) -> float:
 
 ## What happened, and where, without who did it: "Brannoc Ironvein was killed
 ## at Brannoc's smithy." For [param npc_id], when given, it is "You were ..."
-## if it happened to that NPC.
+## if it happened to that NPC. With "(3 times)" when it happened that often.
 func describe(event: Dictionary, npc_id := "") -> String:
 	var itself: bool = npc_id != "" and event.target == npc_id
-	var text := "%s %s %s at %s." % ["You" if itself else _sentence_start(person(event.target)),
-			"were" if itself else "was", KINDS[event.kind].happened, _place_name(event.place)]
+	var text := "%s %s %s%s at %s." % ["You" if itself else _sentence_start(person(event.target)),
+			"were" if itself else "was", KINDS[event.kind].happened,
+			" (%d times)" % times(event) if times(event) > 1 else "", _place_name(event.place)]
 	return text if event.detail == "" else "%s %s" % [text, event.detail]
 
 
@@ -351,6 +460,12 @@ func load_dict(data: Dictionary) -> void:
 		if problem != "":
 			push_error("WorldEvents: skipped saved event \"%s\": %s" % [event.id, problem])
 			continue
+		if entry.has("times"):
+			event["times"] = maxi(int(entry.times), 1)
+		if entry.has("told_from"):
+			event["told_from"] = float(entry.told_from)
+		if entry.get("held") == true:
+			event["held"] = true
 		var known: Variant = entry.get("known", {})
 		if known is Dictionary:
 			for npc_id: String in known:
@@ -364,6 +479,8 @@ static func _read_knowledge(data: Dictionary, event_at: float) -> Dictionary:
 	for key: String in ["source", "who_source"]:
 		if data.has(key):
 			known[key] = str(data[key])
+	if data.get("tells") in [TELLS_NO_ONE, TELLS_FRIENDS]:
+		known["tells"] = data.tells
 	if data.has("who_at"):
 		known["who_at"] = float(data.who_at)
 	return known

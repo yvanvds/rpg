@@ -173,6 +173,38 @@ func test_the_dead_and_whoever_did_it_are_not_told() -> void:
 	assert_eq([event.known.dot.source, event.known.cal.source], ["ada", "ada"], "nor do the dead tell")
 
 
+func test_held_news_spreads_only_from_its_release() -> void:
+	var event := _killing({"ada": true})
+	_events.hold(event)
+	_pass_hours(48)
+	assert_eq(_known_by(event), ["ada"])
+	assert_eq(_events.held(), [event] as Array[Dictionary])
+	_events.release(event)
+	assert_eq(_events.held(), [] as Array[Dictionary])
+	_pass_hours(2)
+	assert_eq(_known_by(event), ["ada"], "the hours it was held do not count")
+	_pass_hours(1)
+	assert_eq(event.known.cal.at, 8.0 + 48.0 + 3.0)
+
+
+func test_an_npc_may_tell_nobody_or_only_its_friends() -> void:
+	var secret := _events.record("extortion", WorldEvents.PLAYER, "ada", "mill", {"ada": true})
+	_events.set_tells(secret, "ada", WorldEvents.TELLS_NO_ONE)
+	var seen := _events.record("extortion", WorldEvents.PLAYER, "ada", "mill", {"ada": true, "eli": true})
+	_events.set_tells(seen, "ada", WorldEvents.TELLS_NO_ONE)
+	var confided := _events.record("extortion", WorldEvents.PLAYER, "ada", "mill", {"ada": true})
+	_events.set_tells(confided, "ada", WorldEvents.TELLS_FRIENDS)
+	_pass_hours(24)
+	assert_eq(_known_by(secret), ["ada"])
+	assert_gt(_known_by(seen).size(), 2, "a bystander is not bound by it")
+	assert_eq(confided.known.cal.source, "ada")
+	for npc_id: String in ["bo", "dot", "eli"]:
+		assert_ne(confided.known.get(npc_id, {}).get("source", ""), "ada", "%s has it from Cal, if at all" % npc_id)
+	_events.set_tells(secret, "ada", WorldEvents.TELLS_EVERYONE)
+	_pass_hours(24)
+	assert_gt(_known_by(secret).size(), 2)
+
+
 func test_learned_is_emitted_for_each_telling() -> void:
 	watch_signals(_events)
 	_killing({"ada": true})
@@ -218,13 +250,18 @@ func test_the_log_and_who_knows_what_survive_save_and_load() -> void:
 	_killing()
 	_pass_hours(30)
 	_events.record("insult", WorldEvents.PLAYER, "eli", "inn", {"eli": true}, 12.5, "He was called a goat.")
+	var extortion := _events.record("extortion", WorldEvents.PLAYER, "ada", "mill", {"ada": true})
+	_events.repeat(extortion, 75.0)
+	_events.set_tells(extortion, "ada", WorldEvents.TELLS_FRIENDS)
+	_events.release(extortion)
+	_events.hold(_events.record("threat", WorldEvents.PLAYER, "ada", "mill", {"ada": true}))
 	var copy := _log()
 	copy.load_dict(JSON.parse_string(JSON.stringify(_events.to_dict(), "\t", false, true)))
 	assert_eq(copy.to_dict(), _events.to_dict())
 	_pass_hours(24 * 5)
 	copy.advance()
 	assert_eq(copy.to_dict(), _events.to_dict(), "and the news goes on from there")
-	assert_eq(copy.record("theft", WorldEvents.PLAYER, "eli", "inn").id, "event_3", "ids go on")
+	assert_eq(copy.record("theft", WorldEvents.PLAYER, "eli", "inn").id, "event_5", "ids go on")
 
 
 func test_a_hand_edited_save_loads_what_it_can() -> void:
@@ -259,6 +296,18 @@ func test_the_prompt_text_says_how_the_npc_knows_and_who_did_it_only_if_it_knows
 	_events.record("insult", "ada", "bo", "mill", {"ada": true, "bo": true})
 	assert_string_contains(NpcNews.prompt_text("ada", _events, {}), "Bo was insulted at the mill. You did it.")
 	assert_string_contains(NpcNews.prompt_text("bo", _events, {}), "You were insulted at the mill. Ada did it.")
+
+
+func test_light_news_is_passed_on_in_plain_words_without_a_request() -> void:
+	_events.record("insult", WorldEvents.PLAYER, "ada", "mill", {"ada": true})
+	_pass_hours(12)
+	var provider := FakeAiProvider.new()
+	add_child_autofree(provider)
+	var memory := NpcMemory.new("cal")
+	await NpcNews.prepare(_world.get_npc("cal"), _events, memory, provider)
+	assert_eq(provider.received.size(), 0)
+	assert_eq(NpcNews.prompt_text("cal", _events, {}),
+			"- day 1, told by Ada: Ada was insulted at the mill. The player you are talking to did it.")
 
 
 func test_the_prompt_text_respects_its_caps() -> void:

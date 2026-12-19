@@ -168,7 +168,17 @@ func tell_news(npc_id: String) -> void:
 
 
 func _on_hour_changed(_hour: int) -> void:
+	release_news()
 	events.advance()
+
+
+## Lets the events spread that were held back while the player stood over the
+## one it happened to (WorldEvents.hold), once the player is out of earshot.
+func release_news() -> void:
+	for event in events.held():
+		var npc: Npc = npc_spawner.get_npc(event.target)
+		if npc == null or npc.distance_to_player() > WorldEvents.EARSHOT:
+			events.release(event)
 
 
 ## Saves the game (the save_game action) and tells the player how it went.
@@ -243,6 +253,18 @@ func get_place_position(place_id: String) -> Vector3:
 		push_error("Village: no place marker for \"%s\"" % place_id)
 		return Vector3.INF
 	return place.global_position
+
+
+## The id of the place whose marker is nearest to [param at], or "" when the
+## map has none.
+func nearest_place(at: Vector3) -> String:
+	var nearest := ""
+	var distance := INF
+	for place in Place.all(self):
+		if place.global_position.distance_to(at) < distance:
+			distance = place.global_position.distance_to(at)
+			nearest = place.place_id
+	return nearest
 
 
 ## The place ids of every marker on the map, in tree order.

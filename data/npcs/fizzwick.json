@@ -7,7 +7,7 @@
 	"faction": "tinkerers_guild",
 	"model": "Rogue",
 	"appearance": "Small and round, with wild white hair, soot-smudged brass goggles pushed up on his forehead, and a leather apron bristling with tiny tools. Smells faintly of oil and burnt toast.",
-	"personality": "Eccentric, quick-talking and proud. Easily distracted by any clever mechanism. Warm underneath and generous with tea, but touchy about credit for his inventions.",
+	"personality": "Eccentric, quick-talking and proud. Easily distracted by any clever mechanism. Warm underneath and generous with tea, but touchy about credit for his inventions. Loses his nerve when threatened, and would give up anything but his patents.",
 	"speech_style": "Fast, full of exclamations and half-finished technical tangents. Calls people \"my dear sprocket\" and refers to his patents by number.",
 	"backstory": "Came from Gearhaven twenty years ago as the guild's man in the valley and never left. Feuds by letter with Grindle, a tinkerer in the next village, over who invented the self-winding spoon.",
 	"secrets": [

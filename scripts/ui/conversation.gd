@@ -224,6 +224,7 @@ func open(the_npc: Npc, the_player: Player) -> bool:
 	brain.inventory = npc.inventory
 	brain.player_name = player.character_name
 	brain.player_looks = player.appearance
+	brain.player_equipment = player.equipment
 	brain.events = npc.village.events if npc.village != null else null
 	# Duck-typed, for the same reason: VillageWorldHooks names NpcSpawner.
 	quest_log = hooks.call("get_quest_log") as QuestLog if hooks != null and hooks.has_method("get_quest_log") \
@@ -271,7 +272,8 @@ func open(the_npc: Npc, the_player: Player) -> bool:
 ## it agreed to go), the player gets the controls back and the clock runs
 ## again. A turn still running is dropped: its speech is not shown (its
 ## accepted actions still happen, and so do the remember and attitude
-## changes; see NpcBrain.abandon_turn). Then the NPC's memory is compacted
+## changes; see NpcBrain.abandon_turn). The NPC keeps in mind how it stood up
+## to extortion (NpcBrain.finish). Then the NPC's memory is compacted
 ## in the background if it needs it.
 func close() -> void:
 	if not is_open():
@@ -279,6 +281,8 @@ func close() -> void:
 	var the_npc := npc
 	if busy and brain != null:
 		brain.abandon_turn()
+	if brain != null:
+		brain.finish()
 	_session += 1
 	npc = null
 	busy = false

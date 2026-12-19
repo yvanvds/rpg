@@ -122,6 +122,15 @@ func get_npcs() -> Array[Npc]:
 	return result
 
 
+## The NPCs within [param radius] metres of [param at], walls or no walls,
+## nearest first.
+func npcs_within(at: Vector3, radius: float) -> Array[Npc]:
+	var near := get_npcs().filter(func(npc: Npc) -> bool: return npc.global_position.distance_to(at) <= radius)
+	near.sort_custom(func(a: Npc, b: Npc) -> bool:
+		return a.global_position.distance_squared_to(at) < b.global_position.distance_squared_to(at))
+	return near
+
+
 ## The NPCs within [param radius] metres of the player, nearest first.
 func npcs_near_player(radius: float) -> Array[Npc]:
 	var near := get_npcs().filter(func(npc: Npc) -> bool: return npc.distance_to_player() <= radius)

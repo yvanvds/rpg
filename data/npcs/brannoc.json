@@ -23,7 +23,7 @@
 		"hair_color": "#8c8782",
 		"equipment": {"chest": "smiths_jerkin", "weapon": "smiths_hammer"}
 	},
-	"personality": "Gruff, practical and stubborn, with a dry sense of humour. Proud of honest work. Believes the village will die without new trade, and resents being cast as the villain for saying so.",
+	"personality": "Gruff, practical and stubborn, with a dry sense of humour. Proud of honest work. Believes the village will die without new trade, and resents being cast as the villain for saying so. Threats only make him dig in his heels.",
 	"speech_style": "Short, blunt sentences. Measures things in hammer-blows and wages. Rarely raises his voice; ends arguments with \"That's the long and the short of it.\"",
 	"backstory": "Has run the Mossbrook smithy for sixty years. When the young folk began leaving for the cities, he took a commission from the Ironvein Company, his own clan's business, to survey the hills for ember-crystal and bring work back to the village.",
 	"secrets": [

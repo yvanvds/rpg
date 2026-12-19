@@ -17,6 +17,13 @@ var mood := "neutral"
 var accepted: Array[Dictionary] = []
 ## Actions that were dropped: [code]{"action": <as sent>, "reason": String}[/code].
 var rejected: Array[Dictionary] = []
+## How the player treated the NPC this turn, as the NPC took it:
+## [code]{"kind": String, "severity": int}[/code] (NpcConduct), or {} for
+## nothing out of the ordinary.
+var conduct := {}
+## Whom the NPC means to tell of it once the player has gone (one of
+## NpcConduct.TELLS), or "" when it did not say.
+var will_tell := ""
 ## How far the turn moved the NPC's attitude to the player (NpcMemory);
 ## 0 without a memory.
 var attitude_delta := 0
