@@ -280,8 +280,9 @@ Claude CLI provider, with a spinner that keeps turning while a request runs.
     is shaped to the body's `CharacterAppearance` and is baked with its gear,
     like the player's. Its walk plays at the speed that keeps the feet on
     the ground for its legs, as the player's does, and its nameplate floats
-    0.35 m over its head, whatever its height (a held weapon does not
-    count). Marta (human), Elowen (elf) and Brannoc (dwarf) are.
+    0.35 m over its head, its head piece or its hair, whatever its height
+    (a held weapon and hidden hair do not count). Marta (human), Elowen
+    (elf) and Brannoc (dwarf) are.
   - An NPC without one (or whose `body` cannot be read) gets the KayKit
     model its sheet's `model` names (Knight by default), with the model's
     weapons and shields hidden. Fizzwick, a gnome, is: gnome is not a
@@ -638,7 +639,7 @@ scripts; SQLite as an extra native dependency. Saves never go into the repo
     (position, facing, camera, and the name chosen in the
     [character creator](#player-character)), `appearance` (the player's
     look, `CharacterAppearance.to_dict`: race, slider values, skin, eye and
-    hair colours, hair id), `inventory` (the player's pack: its stacks,
+    hair colours, hairstyle and beard ids), `inventory` (the player's pack: its stacks,
     each a whole item and a count), `equipment` (what the player wears:
     each filled slot, `chest`, `head` or `weapon`, with its whole item,
     colours included; a save without it loads with nothing worn),
@@ -1167,8 +1168,9 @@ an NPC of another race (Fizzwick, a gnome) is still a KayKit character (see
   - **Parts**: the body, low-poly eyes, eyebrows (eyebrow001) and eyelashes
     (eyelashes01) from the CC0 MakeHuman system assets, and simple underwear
     (a band top and shorts) cut from the body's own faces by the script, so
-    it carries the body's UVs and weights. No hair yet (it comes from the AI
-    asset pipeline). The look is in [Art direction](#art-direction).
+    it carries the body's UVs and weights. Hair and beards are separate
+    pieces ([Hair and beards](#hair-and-beards)). The look is in
+    [Art direction](#art-direction).
   - **Rig**: MPFB's game-engine rig (53 bones), exported at 1 unit = 1 m
     facing +Z. Every part (body, underwear, eyes, eyebrows, eyelashes)
     carries the slider blend shapes below.
@@ -1275,19 +1277,24 @@ an NPC of another race (Fizzwick, a gnome) is still a KayKit character (see
   the race's ranges), a skin colour (a multiplier on the skin texture, set per instance
   through the painterly shader's `instance_tint`), an eye colour (set per
   instance on the eyes, through the eye shader's `eye_color`, which colours
-  only the irises: #46), a hair id and a hair colour (#38; both placeholders
-  until #43: nothing shows the hair colour yet, and a save without it gets
-  the default). Both
-  shown colours are per-instance shader parameters, so they cost no material of
+  only the irises: #46), a hairstyle and a beard (ids of
+  [Hair and beards](#hair-and-beards), `""` for none; a save without them
+  has none) and a hair colour, the hairstyle's and the beard's (#38, #43; a
+  save without it gets the default). The
+  colours are per-instance shader parameters, so they cost no material of
   their own and survive `bake`. `set_color` keeps a colour at the 8 bits a
   channel a save holds, so a saved look comes back exactly.
   `randomize_sliders(rng, group)` and `reset_sliders(group)` (to the race's
   preset) work on one slider group (a face group such as `face/nose`, or
   `face` for all of them) or on every slider; `randomize_colors` and
-  `reset_colors` on the colours.
+  `reset_colors` on the colours; `randomize_hair` (any hairstyle, and a
+  beard half the time, for every race) and `reset_hair` (none) on the
+  hairstyle and the beard.
   `to_dict`/`from_dict` refuse an unknown race or slider, an out-of-range
-  value or a malformed colour with a reason, as the game data does.
-  `apply(model)` shapes a base-body instance live; `bake(model)` bakes it.
+  value, a malformed colour or an unknown hairstyle or beard with a reason,
+  as the game data does.
+  `apply(model)` shapes a base-body instance live, and puts on its
+  hairstyle and beard (`CharacterHair`); `bake(model)` bakes it.
   The debug scene `scenes/debug/character_sliders.tscn` has the model,
   plain generated sliders, a race picker (which shows only the race's
   sliders, within its ranges), Random and Reset (to the race's preset), and
@@ -1385,17 +1392,21 @@ an NPC of another race (Fizzwick, a gnome) is still a KayKit character (see
     (the name, at most 32 characters, and the race: human, elf or dwarf),
     **Body** and **Face** (one brass range slider per entry in
     `sliders.json`, under its group's heading, the face in its
-    sub-groups; each group has Random and Reset), and **Colours** (skin,
+    sub-groups; each group has Random and Reset), **Hair** (#43: a list of
+    the hairstyles and one of the beards, side by side, each a `BvList`
+    with **None** first; any race may wear any; Random and Reset) and
+    **Colours** (skin,
     eyes and hair, each a colour picker for any colour and a row of
     swatches: the skin shades, eye colours and hair colours
     `CharacterAppearance.random` picks from; Random and Reset). Under the
-    tabs, Randomise all and Reset all (every slider and the colours).
+    tabs, Randomise all and Reset all (every slider, the colours, the
+    hairstyle and the beard; Reset all leaves no hair).
     Only the sliders the race has show, each over the race's range, with
     its value beside it.
   - **Picking a race** keeps as much of the look as the new race allows
     (`set_race`), except when the look is still the old race's preset:
     then it becomes the new race's preset, so picking a race first shows
-    that race. The colours are kept either way.
+    that race. The colours, the hairstyle and the beard are kept either way.
   - **Back** (or the close knob, or Esc) returns to the main menu and
     creates nothing; the save on disk is left alone. **Confirm**, once
     there is a name, starts a new game in a game session with the name and
@@ -1671,8 +1682,11 @@ models nine CC0 pieces by script, and prepares and fits each one through
       the run's swaying head and the dwarf's wide stance.
   - `apply` refits the head piece, the grip and the fist for a new look.
 - Wearing a piece sets the zones it hides on the body and underwear. Hiding
-  the face also hides the eyes, brows and lashes. Hiding the hair hides any
-  mesh on the skeleton named `Hair*`. Taking the piece off shows them again.
+  the face also hides the eyes, brows and lashes, and the beard. Hiding the
+  hair hides any node on the skeleton named `Hair*` (the hairstyle). Taking
+  the piece off shows them again. So the full helm hides the hairstyle and
+  the beard, and the cap, the headscarf and the open helmet only the
+  hairstyle ([Hair and beards](#hair-and-beards)).
 - The three tints are per-instance shader parameters (`tint_primary`,
   `tint_secondary`, `tint_trim`), mixed in through the tint mask.
 
@@ -1710,6 +1724,91 @@ Known gaps:
 
 ![The three outfits, front and back, on the human, elf and dwarf presets (rows)](images/gear_presets.jpg)
 ![The player in the village wearing a crafted jerkin, an open helmet and a sword](images/equipment_village.jpg)
+
+### Hair and beards
+
+Decided and **built** on 2026-12-19 (#43): hairstyles and beards cut from
+the AI asset pipeline's hair busts, fitted to the base body, picked in the
+[character creator](#player-character) and worn by the NPCs.
+
+- **The styles** come from the approved hair and beard busts of
+  `queue_01` (hair on a bald mannequin bust, one fused shell; see
+  [docs/ASSET_PIPELINE.md](ASSET_PIPELINE.md), "The hair_01 framing").
+  [`tools/blender/hair_styles.json`](../tools/blender/hair_styles.json)
+  lists each style the game offers: its id (the model's), the name the
+  creator shows, its kind (`hair` or `beard`) and its source. 25
+  hairstyles and 8 beards; `beard_boxed_short_1` is left out, as its cut
+  finds almost no beard (#170).
+- **`tools/blender/fit_hair.py`** cuts each style out of its bust and
+  fits it to the base body (written to `assets/hair/`, `<id>.glb` and a
+  sidecar `<id>.json`; listed in the asset manifest like gear):
+  - **Register.** A bald bust (the buzz cut, the mannequin's own shape)
+    is the template. It is registered to the base body's cranium (a scale
+    per axis and a move), and once more to its jaw and the front of its
+    neck for the beards. Each bust is registered to the template by its
+    head (a scale and a move, fitted to the nearest half of its points, so
+    the hair counts for nothing), and by its neck and shoulders on their
+    own.
+  - **Cut.** Each face of the bust is hair or bust by where it lies (the
+    body zone it falls on, and how far it stands off the template) and by
+    its colour against the bust's own colours (the bust is pale
+    blue-grey, the hair warm grey). The scores are smoothed over the
+    faces' neighbours; hair that does not reach the cranium (a beard: the
+    face) and small pieces are dropped, small holes filled. A style marked
+    `"bare"` (a receding line, shaved sides) leaves its scalp to the
+    colour. A hairstyle stops at the shoulders; a beard is what lies in
+    front of the ears, below the cheekbones and no wider than the jaw.
+  - **Fit.** The hair is pushed 4 mm clear of the neutral body's skin, the
+    push spread over the faces around it. The ears may come through, so
+    an elf's long ears show through any hair.
+  - The review renders (`--review DIR`) show each cut and fit from three
+    sides.
+- **A hairstyle is rigid**: in the neutral head's space, on the head
+  bone, placed like a head piece (`CharacterGear.head_transform`), so it
+  follows the head joint, the head size and the head fit of the body
+  shapes. Hair lying on the shoulders would cut through them as the head
+  turns, which is why the cut stops there.
+- **A beard is soft**: skinned with the body's weights, and carrying every
+  body shape that moves it, so it follows the jaw, chin and mouth sliders,
+  and the neck and chest under a long beard. Each beard vertex moves as
+  the body's surface nearest it does, smoothed over the beard so the chin
+  and the chest under one strand don't tear it. (Surface Deform, which
+  fits gear, swung a beard hanging centimetres off the body with the
+  surface under it, several times as far as the face moved.)
+  `CharacterAppearance.bake` bakes it with the body.
+- **A beard lies on chest gear**: `fit_hair.py` pushes it clear of the
+  thickest chest piece in `assets/gear/` (the iron breastplate) by 4 mm,
+  over the torso. So it lies on a breastplate, not through it, and stands
+  that far off a bare chest or a jerkin, which reads as a full beard. A
+  render-order trick would draw the beard over the breastplate even where
+  the breastplate should hide it, and a shape per chest piece would grow
+  with every new piece. The tests check a long beard on a dwarf and a
+  human, standing and at four points of the walk: at most 2% of its
+  vertices have the breastplate in front of them.
+- **Head pieces hide them** ([Gear](#gear)): the cap, the headscarf and
+  the open helmet hide the hairstyle; the full helm, which hides the face,
+  hides the beard too.
+- **Colour.** The busts' hair is made in neutral greys. The hair shader
+  (`scenes/characters/painterly_hair.gdshader`, on the painterly
+  character look) takes the albedo's light and dark, divided by the
+  hair's mean luminance (the sidecar's `shade`), times the character's
+  hair colour, a per-instance parameter, so every character with a style
+  shares its one material. Both faces are drawn: the cut leaves the shell
+  open at the hairline and the nape.
+- **In the game.** `HairStyle`
+  ([`scripts/characters/hair_style.gd`](../scripts/characters/hair_style.gd))
+  loads a style from its sidecar; `CharacterHair`
+  ([`scripts/characters/character_hair.gd`](../scripts/characters/character_hair.gd))
+  puts it on a base body (a `Hair` bone attachment, a `Beard` skinned
+  mesh) and colours it. `CharacterAppearance.apply` puts on the look's
+  hairstyle and beard, and only swaps a style that changed.
+- **The NPCs** wear the style nearest their `appearance`: Brannoc a
+  long hair receding from the brow and the braided beard, Elowen dark hair to the
+  shoulders, Marta a bun under her headscarf.
+
+Known gaps (#170): the cut keeps or drops whole faces, so hairlines are
+jagged; the long wild beard loses its length; some beards keep small flaps
+of the bust's neck.
 
 ## Character progression
 
@@ -2334,8 +2433,10 @@ how the asset was made.
 - **The tools enforce it** (#73). Every asset tool (`tools/generate_props.gd`,
   `tools/render_item_icons.gd`, `tools/render_npc_portraits.gd`,
   `tools/blender/build_placeholder_gear.py`, `tools/blender/fit_gear.py`,
-  `tools/blender/build_base_body.py`) owns assets, each named by an id
-  (a model's, icon's or gear piece's file name, an NPC's id, `base_body`)
+  `tools/blender/fit_hair.py`, `tools/blender/build_base_body.py`) owns
+  assets, each named by an id
+  (a model's, icon's, gear piece's or hairstyle's file name, an NPC's id,
+  `base_body`)
   and made of the files it writes. The rules are in
   [`tools/asset_manifest.gd`](../tools/asset_manifest.gd), which the unit
   tests cover, and its Python twin `tools/blender/asset_manifest.py`:
@@ -2368,8 +2469,10 @@ how the asset was made.
   (`src/<id>.glb`, `src/<id>.json`) and textures are made by
   `build_placeholder_gear.py` (or `fit_gear.py --mesh`); its fitted
   `<id>.glb` and `<id>.json` by `fit_gear.py`. Icons and portraits are
-  their tools' own entries. So the tools can rerun a derived step on its
-  own, guarded by its own status.
+  their tools' own entries, and so are the hairstyles and beards
+  `fit_hair.py` cuts from the approved `queue_01` busts (`assets/hair/`,
+  [Hair and beards](#hair-and-beards)). So the tools can rerun a derived
+  step on its own, guarded by its own status.
 - **Migrating the gear** (#73): the approved pieces' modelled meshes were
   made once by `build_placeholder_gear.py --all --force`, which wrote their
   textures and sidecars byte for byte as before. Their fitted meshes, now
@@ -2851,16 +2954,20 @@ as one line naming the file.
   `Mage`, `Rogue` or `Barbarian`), `quest_giver` with a `quest_seed` idea,
   and `body` (#41): the NPC's look on the [base body](#player-character).
   - `body` is a `CharacterAppearance` dict (`race`, `sliders`,
-    `skin_color`, `eye_color`, and optionally `hair` and `hair_color`) plus
+    `skin_color`, `eye_color`, and optionally `hair`, `beard` and
+    `hair_color`) plus
     an optional `equipment`, `{slot: item id}` (`chest`, `head`, `weapon`).
     The authoring AI writes it together with `appearance`, so the model and
-    the text the runtime AI reads agree. What the text names that the body
-    cannot show yet (hair, a beard, an apron, a long cloak) stays in the
-    text only.
+    the text the runtime AI reads agree: its hairstyle and beard are the
+    styles of [Hair and beards](#hair-and-beards) nearest what the text
+    says (Brannoc's beard braided with iron rings is the braided beard).
+    What the text names that the body cannot show yet (an apron, a long
+    cloak, rings in a beard) stays in the text only.
   - Validation, one line per problem naming the file: the body's race is
     one of `characters/races.json` and the NPC's own `race`; each slider is
     known, a number, and in the race's range (race-only sliders only for
-    their race); the colours are colours; only known fields; and each
+    their race); the colours are colours; the hairstyle and the beard are
+    `""` or styles of their kind in `assets/hair/`; only known fields; and each
     equipment item is a ready-made item of a worn base type, in a known slot
     that is its base type's.
   - `model` stays as the fallback for an NPC without a `body`; an NPC with

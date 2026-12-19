@@ -41,7 +41,8 @@ func _valid_dict() -> Dictionary:
 
 func test_round_trips_through_to_dict_and_from_dict() -> void:
 	var looks := _random(7)
-	looks.hair = "braids_01"
+	looks.hair = "hair_low_ponytail_3"
+	looks.beard = "beard_spade_4"
 	var saved := looks.to_dict()
 	var again := CharacterAppearance.from_dict(saved)
 	assert_not_null(again)
@@ -57,7 +58,9 @@ func test_round_trips_through_to_dict_and_from_dict() -> void:
 	assert_eq(from_json.to_dict().skin_color, saved.skin_color)
 	assert_eq(again.race, "human")
 	assert_almost_eq(again.get_value("jaw_width"), looks.get_value("jaw_width"), 0.000001)
-	assert_eq(again.hair, "braids_01")
+	assert_eq(again.hair, "hair_low_ponytail_3")
+	assert_eq(again.beard, "beard_spade_4")
+	assert_eq(CharacterAppearance.from_dict(_valid_dict()).beard, "", "a look saved without a beard has none")
 
 
 func test_the_hair_colour_round_trips_and_defaults_when_left_out() -> void:
@@ -105,6 +108,15 @@ func test_randomize_and_reset_work_on_one_group_or_all() -> void:
 	looks.randomize_colors(rng)
 	looks.reset_colors()
 	assert_eq(looks.to_dict(), CharacterAppearance.preset("dwarf").to_dict())
+	var bearded := 0
+	for i in 20:
+		looks.randomize_hair(rng)
+		assert_true(HairStyle.exists(looks.hair, "hair"), "a random hairstyle: %s" % looks.hair)
+		assert_true(looks.beard == "" or HairStyle.exists(looks.beard, "beard"), "a random beard or none: %s" % looks.beard)
+		bearded += 1 if looks.beard != "" else 0
+	assert_between(bearded, 1, 19, "a beard about half the time")
+	looks.reset_hair()
+	assert_eq([looks.hair, looks.beard], ["", ""])
 
 
 func test_a_slider_left_out_is_at_its_default() -> void:
@@ -124,6 +136,9 @@ func test_bad_input_is_rejected_with_a_reason() -> void:
 		"unknown race \"troll\"": _with("race", "troll"),
 		"must be a number": _with_slider("height", "tall"),
 		"\"sliders\" must be an object": _with("sliders", []),
+		"\"hair\" must be \"\" or one of": _with("hair", "braids_01"),
+		"\"beard\" must be \"\" or one of": _with("beard", "hair_low_ponytail_3"),
+		"\"beard\" must be": _with("beard", 7),
 	}
 	for reason: String in cases:
 		assert_string_contains(CharacterAppearance.dict_problem(cases[reason]), reason)

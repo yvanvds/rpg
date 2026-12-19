@@ -2,7 +2,8 @@ class_name CharacterAppearance
 extends RefCounted
 ## How one character looks (docs/DESIGN.md, "Player character"): a race
 ## (CharacterRaces), the body and face slider values (CharacterSliders), a
-## skin colour, an eye colour, a hair id and a hair colour.
+## skin colour, an eye colour, a hairstyle, a beard and a hair colour
+## (HairStyle, CharacterHair).
 ##
 ## [codeblock]
 ## var looks := CharacterAppearance.from_dict(saved)
@@ -14,8 +15,9 @@ extends RefCounted
 ## (scenes/characters/base_body.tscn): it sets the blend-shape weights on
 ## every mesh, moves the skeleton's joints with the shapes (the build
 ## script's manifest says how far each shape moves each joint, so knees and
-## elbows bend where the shaped body has them), sets the head bone's scale
-## and tints the skin and the irises. [method bake] then replaces each mesh with a copy
+## elbows bend where the shaped body has them), sets the head bone's scale,
+## tints the skin and the irises, and puts on the hairstyle and the beard in
+## the hair colour. [method bake] then replaces each mesh with a copy
 ## that has the shapes baked in and no blend shapes, so outside the creator
 ## a unique character costs no more to draw than a stock one. A baked model
 ## keeps its skin and skeleton and animates as before, but can no longer be
@@ -34,8 +36,7 @@ const DEFAULT_EYE_COLOR := "#6b4a2b"
 ## Skin colours [method random] picks between, light to dark.
 const SKIN_RANGE: Array[String] = ["#ffffff", "#e6e0dc", "#b8aca4", "#7d716b", "#524944"]
 const EYE_COLORS: Array[String] = ["#6b4a2b", "#3b2a1c", "#4f7a9a", "#5d7f4a", "#8a8f96", "#9a7b3c"]
-## The hair colour. Nothing shows it until hair exists (#43); the creator
-## lets it be chosen and the save keeps it.
+## The hair colour: the hairstyle's and the beard's.
 const DEFAULT_HAIR_COLOR := "#4a3324"
 ## Hair colours [method random] picks between: black, browns, auburn, red,
 ## blond, flaxen and grey.
@@ -85,8 +86,10 @@ var race := DEFAULT_RACE
 var sliders := {}
 var skin_color := Color.html(DEFAULT_SKIN_COLOR)
 var eye_color := Color.html(DEFAULT_EYE_COLOR)
-## The hair style's id; "" for none. Hair comes with the AI asset pipeline.
+## The hairstyle's id (HairStyle, kind "hair"); "" for none.
 var hair := ""
+## The beard's id (HairStyle, kind "beard"); "" for none.
+var beard := ""
 var hair_color := Color.html(DEFAULT_HAIR_COLOR)
 ## The slider definitions this appearance is checked against.
 var definitions: CharacterSliders
@@ -158,6 +161,7 @@ func to_dict() -> Dictionary:
 		"skin_color": "#" + skin_color.to_html(false),
 		"eye_color": "#" + eye_color.to_html(false),
 		"hair": hair,
+		"beard": beard,
 		"hair_color": "#" + hair_color.to_html(false),
 	}
 
@@ -177,6 +181,7 @@ static func from_dict(data: Variant, slider_definitions: CharacterSliders = null
 	looks.skin_color = Color.html(data.skin_color)
 	looks.eye_color = Color.html(data.eye_color)
 	looks.hair = data.get("hair", "")
+	looks.beard = data.get("beard", "")
 	looks.hair_color = Color.html(data.get("hair_color", DEFAULT_HAIR_COLOR))
 	return looks
 
@@ -202,8 +207,10 @@ static func dict_problem(data: Variant, slider_definitions: CharacterSliders = n
 	for field in ["skin_color", "eye_color"]:
 		if not data.get(field) is String or not Color.html_is_valid(data[field]):
 			return "\"%s\" must be a colour such as \"#a8603e\"" % field
-	if data.has("hair") and not data.hair is String:
-		return "\"hair\" must be a string"
+	for kind in HairStyle.KINDS:
+		var style: Variant = data.get(kind, "")
+		if not style is String or (style != "" and not HairStyle.exists(style, kind)):
+			return "\"%s\" must be \"\" or one of %s" % [kind, ", ".join(HairStyle.ids(kind))]
 	if data.has("hair_color") and (not data.hair_color is String or not Color.html_is_valid(data.hair_color)):
 		return "\"hair_color\" must be a colour such as \"#4a3324\""
 	return ""
@@ -318,6 +325,21 @@ func set_color(kind: String, color: Color) -> void:
 			push_error("CharacterAppearance: unknown colour \"%s\"" % kind)
 
 
+## A random hairstyle, and a beard or none, each with even odds: the
+## styles are the same for every race (the creator has no guard rails).
+func randomize_hair(rng: RandomNumberGenerator) -> void:
+	var styles := HairStyle.ids("hair")
+	hair = styles[rng.randi_range(0, styles.size() - 1)] if not styles.is_empty() else ""
+	var beards := HairStyle.ids("beard")
+	beard = beards[rng.randi_range(0, beards.size() - 1)] if not beards.is_empty() and rng.randf() < 0.5 else ""
+
+
+## No hairstyle and no beard.
+func reset_hair() -> void:
+	hair = ""
+	beard = ""
+
+
 ## The default skin, eye and hair colours.
 func reset_colors() -> void:
 	skin_color = Color.html(DEFAULT_SKIN_COLOR)
@@ -356,10 +378,12 @@ func shape_weights() -> Dictionary:
 ## blend-shape weights, the joints (and the skeleton's ToeGround, which
 ## keeps the feet and the toes out of the ground, #159, #164, and smaller
 ## planted feet on it, #168), the head
-## size, the skin colour and the eye colour. Gear it wears follows (CharacterGear): a soft
-## piece's blend shapes take the same weights, and the head piece and
-## weapon are refitted. The colours are per-instance shader parameters, so they cost
-## no material of their own and survive [method bake].
+## size, the skin colour and the eye colour, and puts on the hairstyle and the beard
+## (CharacterHair) in the hair colour: the beard's blend shapes take the same
+## weights, and the hairstyle sits on the head like a head piece. Gear it wears
+## follows (CharacterGear): a soft piece's blend shapes take the same weights,
+## and the head piece and weapon are refitted. The colours are per-instance
+## shader parameters, so they cost no material of their own and survive [method bake].
 ## Returns false (with an error) if the model is baked or has no skeleton.
 func apply(model: Node) -> bool:
 	var skeleton := _skeleton(model)
@@ -370,6 +394,7 @@ func apply(model: Node) -> bool:
 		push_error("CharacterAppearance: %s is baked; shape a fresh instance instead" % model.name)
 		return false
 	var weights := shape_weights()
+	CharacterHair.dress(model, hair, beard, hair_color)
 	var meshes := _meshes(skeleton)
 	for mesh in meshes:
 		for shape: String in weights:
@@ -393,6 +418,7 @@ func apply(model: Node) -> bool:
 		mesh.extra_cull_margin = cull_margin(mesh.mesh, weights) * bone_scale
 	skeleton.set_meta(META_WEIGHTS, weights)
 	CharacterGear.refit(model)
+	CharacterHair.refit(model)
 	return true
 
 

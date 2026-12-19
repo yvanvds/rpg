@@ -400,6 +400,7 @@ maximum duration the owner approved for the session (see
 | `tools/asset_pipeline/deadman.sh` | The dead-man switch: on the instance, destroys it at the session's deadline. |
 | `tools/asset_pipeline/fake_vast.py` | A stand-in for vast.ai's CLI, `ssh` and `scp`, for the tests. |
 | `tools/blender/cleanup_generated.py` | Raw model to game asset (Blender, one process per model). |
+| `tools/blender/fit_hair.py` | Cuts the hairstyles and beards `tools/blender/hair_styles.json` lists out of their cleaned busts and fits them to the base body, into `assets/hair/` (docs/DESIGN.md, "Hair and beards"). |
 | `tools/blender/make_mannequin_bust.py` | Makes `tools/blender/mannequin_bust.json`, the mannequin bust the cleanup turns hair and beards by, from a raw bust with a short, symmetric style. See [Mannequin busts](#mannequin-busts). |
 | `tools/blender/sample_dense_glb.py` | Dense stand-in raw models (a hair bust, one with a braid over one shoulder, a messy chest, a slatted crate, a leaning box, an open bin, an oval barrel, a vase with a cast shadow, a pair of boots, a vase on a plinth with a cast shadow fused to it, a leafy shrub), to try the cleanup without a GPU run. |
 | `tools/render_cleanup_review.gd` | Renders the cleaned models in the painterly prop shader, to check them by eye. |
@@ -611,6 +612,9 @@ mannequin bust** (head, neck and shoulders, matte pale blue-grey), turned
   bust is the same plain shape every time, in a colour no hair has, and the
   hair is painted in **neutral warm greys**, so the baked texture tells hair
   from bust, and the hair-colour tint (#43) has a neutral base to work on.
+  `tools/blender/fit_hair.py` does it for the approved busts, by where each
+  face lies against a bald bust and by its colour, and fits the hair to the
+  base body (docs/DESIGN.md, "Hair and beards").
 - **Beards** use the same bust, with no hair on the head, so a beard can be
   cut away the same way.
 - Hair is kept to shoulder length (the bust ends there; chest gear stops

@@ -14,6 +14,7 @@ const MANIFEST := "res://tools/asset_manifest.json"
 ## Scanned recursively: the directories the build-time tools write to.
 const GENERATED_DIRS: Array[String] = [
 	"res://assets/gear/",
+	"res://assets/hair/",
 	"res://assets/mossbrook_props/",
 	"res://assets/mossbrook_items/",
 	"res://assets/mossbrook_portraits/",

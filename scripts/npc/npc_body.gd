@@ -87,14 +87,19 @@ static func is_base_body(model: Node) -> bool:
 
 
 ## How high the top of [param model] (a baked base body) stands, in metres
-## above its feet: the top of its body mesh, or of its head piece. A held
-## weapon does not count: it is measured in the rest pose, where the hand
-## may hold it high, but it is carried pointing down.
+## above its feet: the top of its body mesh, or of its head piece or
+## hairstyle (CharacterHair). A held weapon does not count: it is measured
+## in the rest pose, where the hand may hold it high, but it is carried
+## pointing down. Nor does what is hidden (hair under a cap). The pieces on
+## a bone are moved to it first: a BoneAttachment3D only follows its bone
+## once the skeleton updates, a frame after the model is built.
 static func top(model: Node3D) -> float:
 	var height := 0.0
 	var weapon := CharacterGear.piece_node(model, "weapon")
+	for attachment: BoneAttachment3D in model.find_children("*", "BoneAttachment3D", true, false):
+		attachment.on_skeleton_update()
 	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
-		if weapon != null and weapon.is_ancestor_of(mesh):
+		if (weapon != null and weapon.is_ancestor_of(mesh)) or not mesh.is_visible_in_tree():
 			continue
 		var box := model.global_transform.affine_inverse() * mesh.global_transform * mesh.get_aabb()
 		height = maxf(height, box.end.y)

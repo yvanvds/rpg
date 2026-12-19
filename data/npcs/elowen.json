@@ -18,7 +18,8 @@
 		},
 		"skin_color": "#e6e0dc",
 		"eye_color": "#5d7f4a",
-		"hair": "",
+		"hair": "hair_straight_shoulder_3",
+		"beard": "",
 		"hair_color": "#3b2a1c",
 		"equipment": {"chest": "warden_jerkin", "weapon": "leafcarved_staff"}
 	},

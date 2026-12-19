@@ -14,10 +14,12 @@ extends Control
 ##   their groups (the face in sub-groups: brows, eyes, nose…), each group
 ##   with Random and Reset. Only the sliders the race has show, each over
 ##   the race's range; the full range is allowed: no guard rails;
-## - Colours: skin, eyes and hair (kept for when hair exists, #43), each a
+## - Hair: a hairstyle and a beard (HairStyle), each picked from a list
+##   with "None" first, with Random and Reset; any race may have any;
+## - Colours: skin, eyes and hair (the hairstyle's and the beard's), each a
 ##   colour picker and a row of swatches, with Random and Reset.
 ## Under the tabs, Randomise all and Reset all. Reset goes back to the
-## race's preset (and the default colours). Every change shapes the live,
+## race's preset (and the default colours, and no hair or beard). Every change shapes the live,
 ## blend-shaped preview at once (CharacterAppearance.apply); nothing is
 ## baked here.
 ##
@@ -45,12 +47,17 @@ const TITLE := "Create Character"
 const ORIGIN := 0
 const BODY := 1
 const FACE := 2
-const COLOURS := 3
-const TAB_TITLES: Array[String] = ["Origin", "Body", "Face", "Colours"]
+const HAIR := 3
+const COLOURS := 4
+const TAB_TITLES: Array[String] = ["Origin", "Body", "Face", "Hair", "Colours"]
 ## The colours, as CharacterAppearance.get_color and set_color name them.
 const COLOR_KINDS: Array[String] = ["skin", "eye", "hair"]
 const COLOR_LABELS := {"skin": "Skin", "eye": "Eyes", "hair": "Hair"}
-const HAIR_NOTE := "Hair itself comes later; the colour is kept for it."
+## The hair pickers: HairStyle's kinds, their headings, and the row for
+## none.
+const HAIR_KINDS: Array[String] = ["hair", "beard"]
+const HAIR_LABELS := {"hair": "Hairstyle", "beard": "Beard"}
+const NO_HAIR := "None"
 ## The light presets: the hour the preview's sun stands at.
 const LIGHTS := {"Day": 12.5, "Evening": 18.6}
 const DEFAULT_LIGHT := "Day"
@@ -116,6 +123,10 @@ var _value_labels := {}
 var race_buttons := {}
 ## Colour kind -> its ColorPickerButton.
 var color_pickers := {}
+## Hair kind ("hair", "beard") -> its BvList, and the style id of each of
+## its rows ("" for None, first).
+var hair_lists := {}
+var hair_choices := {}
 ## Light name -> its button.
 var light_buttons := {}
 var name_edit: LineEdit
@@ -208,6 +219,7 @@ func set_race(race_id: String) -> String:
 			for kind in COLOR_KINDS:
 				looks.set_color(kind, appearance.get_color(kind))
 			looks.hair = appearance.hair
+			looks.beard = appearance.beard
 			appearance = looks
 		else:
 			appearance.set_race(race_id)
@@ -223,13 +235,45 @@ func set_color(kind: String, color: Color) -> void:
 	apply()
 
 
+## Puts on hairstyle (kind "hair") or beard (kind "beard")
+## [param style_id], or none with "". Returns why it cannot (an unknown
+## style), or "".
+func set_hair(kind: String, style_id: String) -> String:
+	if not kind in HAIR_KINDS:
+		return "unknown kind \"%s\"" % kind
+	if style_id != "" and not HairStyle.exists(style_id, kind):
+		return "no %s \"%s\"" % [HAIR_LABELS[kind].to_lower(), style_id]
+	if kind == "hair":
+		appearance.hair = style_id
+	else:
+		appearance.beard = style_id
+	_sync_controls()
+	apply()
+	return ""
+
+
+## A random hairstyle, and a beard or none.
+func randomize_hair() -> void:
+	appearance.randomize_hair(rng)
+	_sync_controls()
+	apply()
+
+
+## No hairstyle and no beard.
+func reset_hair() -> void:
+	appearance.reset_hair()
+	_sync_controls()
+	apply()
+
+
 ## Random values for the sliders of [param group] (a slider group id such as
-## "body" or "face/nose", "face" for every face group), or for every slider
-## and every colour when "".
+## "body" or "face/nose", "face" for every face group), or for every slider,
+## every colour, the hairstyle and the beard when "".
 func randomize_group(group := "") -> void:
 	appearance.randomize_sliders(rng, group)
 	if group == "":
 		appearance.randomize_colors(rng)
+		appearance.randomize_hair(rng)
 	_sync_controls()
 	apply()
 
@@ -242,11 +286,12 @@ func randomize_colors() -> void:
 
 
 ## Puts the sliders of [param group] back at the race's preset; when "",
-## every slider and the colours.
+## every slider, the colours, and no hairstyle or beard.
 func reset_group(group := "") -> void:
 	appearance.reset_sliders(group)
 	if group == "":
 		appearance.reset_colors()
+		appearance.reset_hair()
 	_sync_controls()
 	apply()
 
@@ -396,7 +441,8 @@ func _build_window() -> void:
 	window.body.add_child(content)
 	tabs = BvTabs.new()
 	tabs.name = "Tabs"
-	var panels: Array[Control] = [_origin_panel(), _sliders_panel(BODY), _sliders_panel(FACE), _colours_panel()]
+	var panels: Array[Control] = [_origin_panel(), _sliders_panel(BODY), _sliders_panel(FACE), _hair_panel(),
+			_colours_panel()]
 	for i in panels.size():
 		panels[i].size_flags_vertical = Control.SIZE_EXPAND_FILL
 		content.add_child(panels[i])
@@ -491,6 +537,45 @@ func _sliders_panel(tab: int) -> Control:
 	return scroll
 
 
+## The Hair tab: a list of hairstyles and one of beards, side by side,
+## each with None first.
+func _hair_panel() -> Control:
+	var panel := VBoxContainer.new()
+	panel.name = "HairPanel"
+	panel.add_child(_group_heading("Hair", randomize_hair, reset_hair))
+	var columns := HBoxContainer.new()
+	columns.name = "Columns"
+	columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	columns.add_theme_constant_override(&"separation", UiTokens.SPACE_4)
+	panel.add_child(columns)
+	for kind in HAIR_KINDS:
+		var column := VBoxContainer.new()
+		column.name = kind.capitalize()
+		column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		column.add_child(_field_label(HAIR_LABELS[kind]))
+		var scroll := ScrollContainer.new()
+		scroll.name = "Scroll"
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		column.add_child(scroll)
+		var list := BvList.new()
+		list.name = "List"
+		list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		scroll.add_child(list)
+		var choices := PackedStringArray([""])
+		list.add_row(NO_HAIR)
+		for style_id in HairStyle.ids(kind):
+			choices.append(style_id)
+			list.add_row(HairStyle.find(style_id).name)
+		list.selection_changed.connect(func(index: int) -> void:
+			if not _updating:
+				set_hair(kind, choices[index]))
+		hair_lists[kind] = list
+		hair_choices[kind] = choices
+		columns.add_child(column)
+	return panel
+
+
 func _colours_panel() -> Control:
 	var panel := VBoxContainer.new()
 	panel.name = "ColoursPanel"
@@ -522,13 +607,6 @@ func _colours_panel() -> Control:
 			swatches.add_child(_swatch(kind, color))
 		row.add_child(swatches)
 		panel.add_child(row)
-		if kind == "hair":
-			var note := Label.new()
-			note.name = "HairNote"
-			note.text = HAIR_NOTE
-			note.theme_type_variation = UiTokens.TYPE_FLAVOR
-			note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			panel.add_child(note)
 	return panel
 
 
@@ -618,7 +696,8 @@ func _slider_row(slider: Dictionary) -> Control:
 # ---------------------------------------------------------------- syncing
 
 ## Shows the appearance on the controls: the race, which sliders the race
-## has, each over the race's range at its value, and the colours.
+## has, each over the race's range at its value, the hairstyle and the
+## beard, and the colours.
 func _sync_controls() -> void:
 	_updating = true
 	var races := appearance.races
@@ -640,6 +719,9 @@ func _sync_controls() -> void:
 		for slider in appearance.definitions.in_group(group):
 			any = any or races.applies(appearance.race, slider.id)
 		section.visible = any
+	for kind: String in hair_lists:
+		var chosen: String = appearance.hair if kind == "hair" else appearance.beard
+		hair_lists[kind].select(maxi(hair_choices[kind].find(chosen), 0))
 	for kind: String in color_pickers:
 		color_pickers[kind].color = appearance.get_color(kind)
 	_updating = false

@@ -18,7 +18,8 @@
 		},
 		"skin_color": "#ecd6c8",
 		"eye_color": "#8a8f96",
-		"hair": "",
+		"hair": "hair_receding_long_3",
+		"beard": "beard_twin_braided_2",
 		"hair_color": "#8c8782",
 		"equipment": {"chest": "smiths_jerkin", "weapon": "smiths_hammer"}
 	},
