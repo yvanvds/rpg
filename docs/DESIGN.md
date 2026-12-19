@@ -188,6 +188,23 @@ which adds up to about 450 characters: the largest is Elowen's, at 13,875
 with the world: a test adds a far region and finds every Mossbrook prompt
 byte-identical.
 
+**Lookups (#115)** added the `lookup` action and the topics to look up, about
+330 characters, and paid for them by cutting repeated wording (the `none`
+action, which the prompt already says to send as `[]`; a second "stay in
+character"; the quest section's reminder to complete an objective, which the
+action says; shorter `offer_quest`, `remember` and `give_item` lines). The
+budget did not move. The busiest prompts, and the second request of a
+lookup turn in the same state with the longest entry looked up:
+
+| NPC | Busiest before #115 | After | Answering after a lookup |
+|---|---|---|---|
+| Brannoc | 13,564 | 13,565 | 13,465 |
+| Elowen | 13,875 | 13,874 | 13,764 |
+| Fizzwick | 13,583 | 13,594 | 13,573 |
+| Marta | 13,272 | 12,949 | 13,126 |
+
+(Marta knows no scope in depth, so `lookup` is not listed for her.)
+
 **Response schema** (passed to the provider as JSON Schema):
 
 ```json
@@ -217,6 +234,7 @@ an apply function):
 | `refuse`      | `reason` (string)                               |
 | `end_conversation` | none: the NPC will not talk further        |
 | `remember`    | `fact` (string, 1–140 characters): a fact about the player to keep for good |
+| `lookup`      | `topic` (an entry's id, name or alias): think back on something the NPC knows in depth; see [Lookups](#lookups) |
 | `walk_to`     | `target` (a named place id)                     |
 | `give_item`   | `item_id` (string), `count` (whole number ≥ 1, default 1) |
 | `offer_quest` | `title`, `description` (strings), `objectives` (1–3), `reward`: see [Quests](#quests) |
@@ -243,11 +261,15 @@ game state: the conversation UI closes when it is accepted. `remember` adds
 a core fact to the NPC's memory; it is rejected when the fact is not a
 string, is blank or longer than 140 characters, is one the NPC holds
 already, or the memory is full (see [NPC memory](#npc-memory)), and where
-there is no memory (the debug chat). Unknown action
+there is no memory (the debug chat). `lookup` is rejected unless the topic
+is in the NPC's own scopes at deep or common depth, and is listed only for an
+NPC that knows a scope in depth; an accepted one makes the turn take a second
+request (see [Lookups](#lookups)). Unknown action
 types are dropped too. Every dropped action is logged with its reason and never applied.
 
 A turn's result is the speech, the mood, the accepted actions and the rejected
-actions with their reasons. A provider error, a timeout, a malformed or
+actions with their reasons; after a lookup also the stalling line that came
+before the speech. A provider error, a timeout, a malformed or
 off-schema reply, or a blank `speech` never crashes: the turn falls back to a
 narration line such as "Fizzwick seems lost in thought."
 
@@ -378,6 +400,11 @@ Claude CLI provider, with a spinner that keeps turning while a request runs.
   pack at once, told under the line and in the history ("Elowen
   Thistlewood gives you Healing salve."). Rejected actions go to the debug
   console only.
+- **A turn with a [lookup](#lookups)** has two lines. The NPC's stalling line
+  streams in as any reply does and stays to be read, with the thinking
+  indicator back under it while the second request runs; the answer then
+  streams in its place. Both lines are in the History window. The field stays
+  disabled until the answer is done.
 - **Quests**: an accepted `offer_quest` shows a **quest card** in the panel,
   a `BvParchment` (title, "Offered by <giver>", description and reward,
   objectives), with **Accept** (brass) and **Decline** (ghost) under it, off
@@ -410,10 +437,14 @@ Claude CLI provider, with a spinner that keeps turning while a request runs.
   player's line is remembered, and so are a `remember` and the attitude
   change, because the NPC did hear what the player said; but the NPC's own
   speech is not, because the player never heard it, and the NPC must not
-  later refer to words the player never saw.
+  later refer to words the player never saw. The same holds during a lookup:
+  closed after the stalling line, the stall is remembered and the answer is
+  not; closed before it, the second request is not made at all.
 - **Failure**: on a provider error or timeout the NPC's fallback line ("Marta
   Hollyhock seems lost in thought.") is shown and the message is put back in
-  the input, so Enter tries again. The game never waits on the AI.
+  the input, so Enter tries again. When the second request of a lookup turn
+  fails, the fallback line follows the stalling line in the same way. The game
+  never waits on the AI.
 
 ![Talking to Marta at the tavern: her reply streams in](images/village_conversation.jpg)
 
@@ -427,7 +458,9 @@ an `NpcMemory` (`scripts/npc/npc_memory.gd`). Memory has three layers:
 
 1. **Recent**: the last interactions, kept verbatim. Every exchange of a
    conversation (the player's line and the NPC's speech) is added with the
-   game time it happened at (`{"speaker", "text", "day", "time"}`). A turn
+   game time it happened at (`{"speaker", "text", "day", "time"}`); a turn
+   with a [lookup](#lookups) adds the stall and the answer as two lines of the
+   NPC's, in order. A turn
    that fell back (provider error) adds nothing: the player sends the line
    again.
 2. **Rolling summary**: older history, in the NPC's own words, first person.
@@ -472,7 +505,8 @@ decided in [World events](#world-events).
 ## Knowledge, events and the law
 
 **Decided (2026-12-15, #113).** Built so far: the
-[knowledge scopes](#knowledge-scopes) (#114). The issues that build the rest
+[knowledge scopes](#knowledge-scopes) (#114) and [lookups](#lookups) (#115).
+The issues that build the rest
 are listed under [Order of work](#order-of-work) below; each updates this
 section as it lands.
 
@@ -524,10 +558,12 @@ is described in [World data](#world-data)):
   fit stays in brief.
 - The NPC's own village is always described, and its places are listed by name
   for `walk_to`; a place's description comes in when the place is named.
-- `deep` and `rumour` entries stay out of the prompt, even when named, until
-  #115 and #116. The prompt only says which scopes the NPC knows in depth
-  ("You know smithing in depth."); the model fills that in from what it knows
-  of the trade.
+- `deep` and `rumour` entries stay out of the prompt, even when named. A deep
+  one is reached by a [lookup](#lookups); rumours wait for #116. The prompt
+  says which scopes the NPC knows in depth and names their topics ("You know
+  smithing in depth. Topics to look up: iron and steel, tempering."), those
+  that came up in the talk first, up to 120 characters of names a scope
+  (`NpcKnowledge.DEEP_TOPICS_MAX_CHARS`).
 
 ### Lookups
 
@@ -540,6 +576,33 @@ is described in [World data](#world-data)):
   question ("Hm, tempering a blade that thin… let me think"), not a canned
   generic, as real people do. It streams at once; the answer follows in the
   second request.
+
+**As built** (#115; `NpcBrain.take_turn`, `NpcKnowledge.find_topic`):
+
+- The topic is an entry's id, or any text that names an entry (its name or an
+  alias), so "tempering a thin blade" finds tempering, and so does a topic the
+  prompt had no room to list. Deep entries come before common ones. Anything
+  else is rejected with a reason ("Marta Hollyhock knows "Gearhaven" only by
+  hearsay"); there is then no second request, and the first reply stands as
+  the NPC's whole answer.
+- The second request is the same prompt with the entry's full text in a section
+  of its own, "What you have just thought back on", and without the `lookup`
+  action; its user message adds the stalling line and asks for the answer that
+  follows on from it. The entry goes in the **system** prompt because the user
+  message holds the player's words, and facts must not come from there. Its
+  text counts towards the 500 characters of lore in full.
+- The actions of both replies apply, each once: one repeated in the answer is
+  dropped, as is a second `lookup`, and an `end_conversation` next to a lookup,
+  since an answer is still to come. The mood and `attitude_delta` are the
+  answer's, so a lookup turn moves the attitude no further than any other.
+- In the conversation and the memory, the stall and the answer are **two lines
+  in order**, not one: the player may have heard only the first.
+- If the second request fails, the turn falls back like any other, after the
+  stall, and nothing is added to the memory.
+- **Measured** on the smart tier (Sonnet, Brannoc on tempering, four turns):
+  the first words of the stall show after 1.3–1.5 s and the first request is
+  done after 2.4–2.7 s; the answer starts to show after 3.7–5.1 s and is done
+  after 5.4–7.2 s. A turn without a lookup took 2.8–3.5 s.
 
 ### Rumours
 
@@ -661,7 +724,7 @@ is described in [World data](#world-data)):
 ### Order of work
 
 1. #114 Knowledge scopes (the prompt-scaling part): done.
-2. #115 Lookups with a stalling line; #116 rumours.
+2. #115 Lookups with a stalling line: done; #116 rumours.
 3. #117 The event log and its spread.
 4. #118 Conduct and reputation; #119 witnesses, evidence and theft.
 5. #120 Suspicion.

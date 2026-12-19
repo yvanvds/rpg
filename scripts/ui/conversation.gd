@@ -39,6 +39,11 @@ extends CanvasLayer
 ## complete_quest move quests on and give the reward; each with a line
 ## under the NPC's line and in the history.
 ##
+## A turn in which the NPC looks something up (NpcBrain, "Lookups") has two
+## lines: the NPC's stalling line shows first, with the thinking indicator
+## under it while the second request runs, and then the answer takes its
+## place. Both are in the history.
+##
 ## If the reply cannot be used
 ## (provider error, timeout), the NPC's fallback line is shown and the
 ## message is put back in the input, so Enter tries again.
@@ -63,6 +68,9 @@ signal closed(npc: Npc)
 signal turn_finished(turn: NpcTurnResult)
 ## Emitted while a reply streams in, each time more of its speech is shown.
 signal speech_streamed(speech_so_far: String)
+## Emitted when the NPC has said [param stall] and looks something up: the
+## answer is still to come.
+signal stalled(stall: String)
 ## Emitted when the quest card shows [param quest], an offer.
 signal quest_card_shown(quest: Quest)
 ## Emitted when the player answers the offer [param quest] on the card.
@@ -211,8 +219,8 @@ func open(the_npc: Npc, the_player: Player) -> bool:
 	# The NpcSpawner's hooks (untyped: naming NpcSpawner here would make a
 	# preload cycle through scenes/npc/npc.tscn).
 	var hooks := npc.get_parent().get("world_hooks") as NpcWorldHooks
-	brain = NpcBrain.new(npc.npc_id, _world(), _provider(), NpcActionRegistry.create_default(hooks, npc.memory),
-			npc.memory)
+	brain = NpcBrain.new(npc.npc_id, _world(), _provider(),
+			NpcActionRegistry.create_default(hooks, npc.memory, _world()), npc.memory)
 	brain.inventory = npc.inventory
 	brain.player_name = player.character_name
 	brain.player_looks = player.appearance
@@ -312,25 +320,14 @@ func send_message(text: String) -> void:
 	_append("[b]You:[/b] %s" % _escape(text))
 	_live_line = -1
 
-	var turn: NpcTurnResult = await brain.take_turn(text, _on_speech.bind(session))
+	var turn: NpcTurnResult = await brain.take_turn(text, _on_speech.bind(session),
+			_on_stall.bind(session))
 	if session != _session:
 		return  # Closed meanwhile.
 
 	busy = false
 	_thinking.hide()
-	_show_line(turn.speech, turn.fallback)
-	var line: String
-	if turn.fallback:
-		line = "[i]%s[/i]" % _escape(turn.speech)
-	else:
-		line = "[b]%s:[/b] %s" % [_escape(npc.display_name()), _escape(turn.speech)]
-	if _live_line >= 0:
-		_lines[_live_line] = line
-		_render()
-	else:
-		_append(line)
-		if not turn.fallback:
-			npc.talk_gesture()
+	_tell_line(turn.speech, turn.fallback)
 	_live_line = -1
 	_show_mood(turn.mood)
 	for action in turn.accepted:
@@ -374,7 +371,8 @@ func get_transcript_text() -> String:
 	return _transcript.get_parsed_text()
 
 
-## The NPC's line as shown, "" while it is thinking.
+## The NPC's line as shown; "" while it is thinking, unless it said a
+## stalling line first.
 func get_line_text() -> String:
 	return _line.text if _line.visible else ""
 
@@ -453,16 +451,35 @@ func _on_speech(speech_so_far: String, session: int) -> void:
 	if session != _session or speech_so_far == "":
 		return
 	_thinking.hide()
-	_show_line(speech_so_far)
-	var line := "[b]%s:[/b] %s" % [_escape(npc.display_name()), _escape(speech_so_far)]
+	_tell_line(speech_so_far)
+	speech_streamed.emit(speech_so_far)
+
+
+## Shows the NPC's stalling line, whole, and that it is thinking again.
+func _on_stall(stall: String, session: int) -> void:
+	if session != _session:
+		return
+	_tell_line(stall)
+	_live_line = -1  # The answer is a line of its own.
+	_thinking.show()
+	stalled.emit(stall)
+
+
+## Shows [param text] as the NPC's line, in the panel and in the history,
+## where it replaces the line being streamed in or else starts one (with the
+## talk gesture, unless it is a [param fallback] line).
+func _tell_line(text: String, fallback := false) -> void:
+	_show_line(text, fallback)
+	var line := "[i]%s[/i]" % _escape(text) if fallback \
+			else "[b]%s:[/b] %s" % [_escape(npc.display_name()), _escape(text)]
 	if _live_line < 0:
 		_lines.append(line)
 		_live_line = _lines.size() - 1
-		npc.talk_gesture()
+		if not fallback:
+			npc.talk_gesture()
 	else:
 		_lines[_live_line] = line
 	_render()
-	speech_streamed.emit(speech_so_far)
 
 
 ## Starts compacting [param the_npc]'s memory if it has grown past its

@@ -5,9 +5,15 @@ extends RefCounted
 ## What the NPC says. On a fallback, a narration line such as
 ## "Fizzwick seems lost in thought."
 var speech := ""
+## In a turn with a lookup, the line the NPC said first, while it thought;
+## [member speech] is then the answer (or the fallback line). "" otherwise.
+var stall := ""
+## The id of the lore entry the NPC looked up; "" for none.
+var looked_up := ""
 ## One of NpcBrain.MOODS.
 var mood := "neutral"
-## Actions that passed validation and were applied, as the model sent them.
+## Actions that passed validation and were applied, as the model sent them
+## (from both replies, in a turn with a lookup).
 var accepted: Array[Dictionary] = []
 ## Actions that were dropped: [code]{"action": <as sent>, "reason": String}[/code].
 var rejected: Array[Dictionary] = []
@@ -21,8 +27,15 @@ var fallback := false
 var error := ""
 ## The parsed, schema-checked reply; null on a provider failure.
 var reply: Variant = null
-## How long the AI request took, in seconds.
+## How long the AI requests took, in seconds (both, in a turn with a
+## lookup).
 var duration_sec := 0.0
+
+
+## Everything the NPC said this turn, in order: the stall, if there was one,
+## and the speech.
+func lines() -> PackedStringArray:
+	return PackedStringArray([stall, speech] if stall != "" else [speech])
 
 
 func _to_string() -> String:

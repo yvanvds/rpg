@@ -55,10 +55,14 @@ const VISIBLE_TRAIT_SHARE := 0.5
 ## [param heard] is what was said in this conversation, newest first (the
 ## player's new line, then the recent lines): the lore entries it names are
 ## given in full (NpcKnowledge.prompt_text).
+## [param recalled] is what the NPC looked up this turn, for the request that
+## answers: [code]{"name": String, "text": String}[/code] (a lore entry will
+## do), or {}. Its text counts towards the cap on lore in full, so this
+## prompt is no longer than the first one by more than that cap.
 static func build_system_prompt(npc_id: String, world: WorldDataScript, action_list: String,
 		memory: NpcMemory = null, earlier_lines: Array = [], inventory: Inventory = null,
 		quests := "", player_name := "", player_looks: CharacterAppearance = null,
-		heard: PackedStringArray = []) -> String:
+		heard: PackedStringArray = [], recalled := {}) -> String:
 	var npc := world.get_npc(npc_id)
 	var npc_name := npc_display_name(npc)
 	var village := world.village_of(npc)
@@ -69,15 +73,15 @@ static func build_system_prompt(npc_id: String, world: WorldDataScript, action_l
 	if not village.is_empty():
 		who += " in %s" % village.name
 	var parts := PackedStringArray([
-		"You are %s, a character in a role-playing game. The player is talking to you. " % who.strip_edges()
-				+ "Stay in character as %s at all times." % npc_name,
+		"You are %s, a character in a role-playing game. The player is talking to you." % who.strip_edges(),
 	])
 	_add_section(parts, "The world", _lore_text(world.lore))
 	if not village.is_empty():
 		_add_section(parts, "Your village", "%s\nNamed places (id: name): %s"
 				% [village.description, ", ".join(village.places.map(
 					func(p: Dictionary) -> String: return "%s: %s" % [p.id, p.name]))])
-	_add_section(parts, "What you know of the world", NpcKnowledge.prompt_text(npc, world, heard))
+	_add_section(parts, "What you know of the world", NpcKnowledge.prompt_text(npc, world, heard,
+			str(recalled.get("text", "")).length()))
 	var faction := world.get_faction(str(npc.get("faction", "")))
 	if not faction.is_empty():
 		_add_section(parts, "Your faction", "%s. %s Its aims: %s"
@@ -89,8 +93,10 @@ static func build_system_prompt(npc_id: String, world: WorldDataScript, action_l
 	_add_section(parts, "Your backstory", npc.get("backstory", ""))
 	_add_section(parts, "Your goals", _bullets(npc.get("goals", [])))
 	_add_section(parts, "What you know", _bullets(npc.get("knows", [])
-			+ Array(NpcKnowledge.deep_scope_names(npc, world)).map(
-					func(scope: String) -> String: return "You know %s in depth." % scope)))
+			+ Array(NpcKnowledge.deep_topics_text(npc, world, heard))))
+	if not recalled.is_empty():
+		_add_section(parts, "What you have just thought back on (answer from it, in your own words)",
+				"%s: %s" % [recalled.name, recalled.text])
 	_add_section(parts, "Your secrets (you guard these: never reveal them readily, but a player who earns "
 			+ "your trust or coaxes cleverly may draw them out, a little at a time)",
 			_bullets(npc.get("secrets", [])))
@@ -244,9 +250,11 @@ static func inventory_text(npc: Dictionary, world: WorldDataScript, inventory: I
 
 
 ## The user message: the recent conversation and the player's new line.
-## [param npc] is the NPC's sheet (only its name is used).
+## [param npc] is the NPC's sheet (only its name is used). [param stall] is
+## what the NPC has already said to that line while it thought, for the
+## request that answers; "" for none.
 static func build_user_message(npc: Dictionary, player_message: String,
-		recent_lines: Array = []) -> String:
+		recent_lines: Array = [], stall := "") -> String:
 	var npc_name := npc_display_name(npc)
 	var parts := PackedStringArray()
 	if not recent_lines.is_empty():
@@ -256,6 +264,9 @@ static func build_user_message(npc: Dictionary, player_message: String,
 			lines.append("%s: %s" % [speaker, str(line.get("text", ""))])
 		parts.append("The conversation so far:\n" + "\n".join(lines))
 	parts.append("The player says to you:\n" + player_message)
+	if stall != "":
+		parts.append("While you thought, you said:\n%s\n\nNow give your answer. It follows straight on from " % stall
+				+ "those words: do not repeat them, nor anything you did with them.")
 	return "\n\n".join(parts)
 
 

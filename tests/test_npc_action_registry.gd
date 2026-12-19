@@ -54,7 +54,7 @@ const NPC := {"name": "Fizzwick"}
 
 func test_default_registry_has_the_starting_actions() -> void:
 	var r := NpcActionRegistry.create_default()
-	for t in ["none", "refuse", "end_conversation", "walk_to", "give_item", "offer_quest", "accept_quest",
+	for t in ["none", "refuse", "end_conversation", "lookup", "walk_to", "give_item", "offer_quest", "accept_quest",
 			"complete_objective", "complete_quest"]:
 		assert_true(r.has_type(t), t)
 	var docs := r.describe_for_prompt()

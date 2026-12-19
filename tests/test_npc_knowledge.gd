@@ -50,7 +50,8 @@ func test_the_prompt_has_common_entries_in_brief_and_nothing_else() -> void:
 			+ "- the Harvest Fair: FAIR_SUMMARY.\n- the river: RIVER_TEXT.\n\n")
 	for absent in ["FAIR_TEXT", "MILLSTONES", "FARPORT", "MOOT", "MILL_DESCRIPTION"]:
 		assert_false(prompt.contains(absent), absent)
-	assert_string_contains(prompt, "What you know:\n- The mill wheel squeaks.\n- You know milling in depth.")
+	assert_string_contains(prompt, "What you know:\n- The mill wheel squeaks.\n- You know milling in depth. "
+			+ "Topics to look up: millstones.")
 	assert_eq(prompt.count("HAMLET_DESCRIPTION_MARKER"), 1, "the village is described once")
 
 
@@ -68,7 +69,7 @@ func test_naming_an_entry_in_scope_gives_it_in_full() -> void:
 func test_naming_an_entry_out_of_scope_deep_or_rumour_changes_nothing() -> void:
 	assert_eq(_prompt(_world, "bo", ["Tell me of Farport, millstones and the bylaws."]), _prompt(_world, "bo"))
 	assert_eq(_prompt(_world, "ada", ["Tell me of Farport, millstones and the bylaws."]), _prompt(_world, "ada"),
-			"deep and rumour entries are not in the prompt yet (#115, #116)")
+			"a deep entry waits for a lookup, and rumours for #116")
 
 
 func test_the_entries_in_full_are_capped_newest_mention_first() -> void:

@@ -335,7 +335,7 @@ func test_the_npc_prompt_shows_its_quest_and_what_others_send_the_player_for() -
 			+ "bring 2 × flour to ada [has 1]; go to mill [done]; talk to bo about the cracked millstone [not yet]. "
 			+ "Reward: 2 loaf. Not done yet.")
 	assert_eq(_log.prompt_text("bo"), "- Ada's quest \"Flour for the oven\" (ada_1) has the player talk with you "
-			+ "about the cracked millstone; when they have, complete the objective.")
+			+ "about the cracked millstone.")
 	_log.complete_objective("bo", quest.id)
 	_pack.add(Item.from_data(_world, "flour"), 1)
 	_log.hand_over("ada")

@@ -14,6 +14,12 @@ extends RefCounted
 ## are dropped with a logged reason. A failed or unusable reply never raises:
 ## the turn falls back to a "seems lost in thought" line.
 ##
+## [b]Lookups.[/b] What the NPC knows in depth is not in its prompt
+## (NpcKnowledge). When its reply has an accepted lookup action, the turn
+## takes a second request: the first reply's speech is the NPC's stalling
+## line (NpcTurnResult.stall), and the second, whose prompt has the entry
+## looked up, is the answer. At most one lookup per turn.
+##
 ## With an NpcMemory ([member memory]), the NPC remembers the player across
 ## conversations: the prompt carries its memory, every exchange is added to
 ## the memory's recent lines, the remember action adds facts (when the
@@ -90,8 +96,9 @@ var _abandoned := false
 
 ## [param world_data] must hold an NPC with id [param id].
 ## The registry should be made with the same [param npc_memory]
-## ([code]NpcActionRegistry.create_default(hooks, npc_memory)[/code]) for
-## remember to work.
+## and world data
+## ([code]NpcActionRegistry.create_default(hooks, npc_memory, world_data)[/code])
+## for remember and lookup to work.
 func _init(id: String, world_data: NpcPromptBuilder.WorldDataScript, ai_provider: AiProvider,
 		action_registry: NpcActionRegistry = null, npc_memory: NpcMemory = null) -> void:
 	npc_id = id
@@ -100,7 +107,8 @@ func _init(id: String, world_data: NpcPromptBuilder.WorldDataScript, ai_provider
 	assert(not npc.is_empty(), "no NPC \"%s\" in the world data" % id)
 	provider = ai_provider
 	memory = npc_memory
-	registry = action_registry if action_registry != null else NpcActionRegistry.create_default(null, memory)
+	registry = action_registry if action_registry != null else \
+			NpcActionRegistry.create_default(null, memory, world)
 
 
 ## Runs one turn: the player says [param player_message], the NPC answers.
@@ -110,14 +118,68 @@ func _init(id: String, world_data: NpcPromptBuilder.WorldDataScript, ai_provider
 ## [code]func(speech_so_far: String)[/code] while the reply streams in, if the
 ## provider streams (see AiProvider.request). It is only a preview: the
 ## returned turn's speech is the one to keep (it may be a fallback line).
-func take_turn(player_message: String, on_speech := Callable()) -> NpcTurnResult:
+##
+## [param on_stall], when valid, is called as [code]func(stall: String)[/code]
+## when the NPC has said its stalling line and looks something up: the
+## answer is still to come, and [param on_speech] then starts again with it.
+func take_turn(player_message: String, on_speech := Callable(), on_stall := Callable()) -> NpcTurnResult:
+	var turn := resolve(await _ask(player_message, on_speech))
+	# When nobody is there any more to hear the answer, it is not asked for.
+	if turn.looked_up != "" and not _abandoned:
+		turn = await _answer_after(turn, player_message, on_speech, on_stall)
+	_remember("player", player_message)
+	if turn.stall != "":
+		_remember("npc", turn.stall)
+	if not turn.fallback:
+		_remember("npc", turn.speech)
+		# A fallback turn is not remembered: the player sends the line again.
+		if memory != null:
+			turn.attitude_delta = memory.change_attitude(turn.reply.get("attitude_delta"), turn.mood)
+			_own_lines.append(memory.add_line("player", player_message))
+			if turn.stall != "":
+				_own_lines.append(memory.add_line("npc", turn.stall))
+			# Speech the player never saw (the conversation was closed while
+			# it came in) is not remembered either.
+			if not _abandoned:
+				_own_lines.append(memory.add_line("npc", turn.speech))
+	_abandoned = false
+	return turn
+
+
+## The second half of a turn whose first reply, [param first], needs
+## something the NPC has to think back on: passes on its stalling line, gets
+## what it recalls, and asks for the answer with that in the prompt. Returns
+## the whole turn.
+func _answer_after(first: NpcTurnResult, player_message: String, on_speech: Callable,
+		on_stall: Callable) -> NpcTurnResult:
+	if on_stall.is_valid():
+		on_stall.call(first.speech)
+	var recalled := world.get_lore_entry(first.looked_up)
+	var turn := resolve(await _ask(player_message, on_speech, first.speech, recalled), first)
+	turn.stall = first.speech
+	turn.looked_up = first.looked_up
+	turn.accepted = first.accepted + turn.accepted
+	turn.rejected = first.rejected + turn.rejected
+	turn.duration_sec += first.duration_sec
+	return turn
+
+
+## Sends one request for the NPC's reply to [param player_message]. For the
+## answer after a stalling line, [param stall] is that line and
+## [param recalled] what the NPC thought back on (see
+## NpcPromptBuilder.build_system_prompt).
+func _ask(player_message: String, on_speech: Callable, stall := "", recalled := {}) -> AiResult:
 	var quests := registry.hooks.quest_prompt_text(npc) if registry.hooks != null else ""
 	var heard := PackedStringArray([player_message])
 	for i in range(history.size() - 1, -1, -1):
 		heard.append(str(history[i].get("text", "")))
-	var system_prompt := NpcPromptBuilder.build_system_prompt(npc_id, world, registry.describe_for_prompt(npc),
-			memory, earlier_lines(), inventory, quests, player_name, player_looks, heard)
-	var user_message := NpcPromptBuilder.build_user_message(npc, player_message, history)
+	var without: Array[String] = []
+	if stall != "":
+		without.append(NpcActionRegistry.LOOKUP)
+	var system_prompt := NpcPromptBuilder.build_system_prompt(npc_id, world,
+			registry.describe_for_prompt(npc, without), memory, earlier_lines(), inventory, quests, player_name,
+			player_looks, heard, recalled)
+	var user_message := NpcPromptBuilder.build_user_message(npc, player_message, history, stall)
 	var on_partial := Callable()
 	if on_speech.is_valid():
 		var shown := [""]
@@ -126,21 +188,8 @@ func take_turn(player_message: String, on_speech := Callable()) -> NpcTurnResult
 			if speech != shown[0]:
 				shown[0] = speech
 				on_speech.call(speech)
-	var result: AiResult = await provider.request(system_prompt, user_message,
-			AiProvider.TIER_SMART, RESPONSE_SCHEMA, timeout_sec, on_partial)
-	var turn := resolve(result)
-	_remember("player", player_message)
-	if not turn.fallback:
-		_remember("npc", turn.speech)
-		# A fallback turn is not remembered: the player sends the line again.
-		if memory != null:
-			_own_lines.append(memory.add_line("player", player_message))
-			# Speech the player never saw (the conversation was closed while
-			# it came in) is not remembered either.
-			if not _abandoned:
-				_own_lines.append(memory.add_line("npc", turn.speech))
-	_abandoned = false
-	return turn
+	return await provider.request(system_prompt, user_message, AiProvider.TIER_SMART, RESPONSE_SCHEMA,
+			timeout_sec, on_partial)
 
 
 ## Tells the brain that the turn running now will not be shown (the
@@ -162,8 +211,9 @@ func earlier_lines() -> Array:
 
 
 ## Turns the provider's result into a turn: validates and applies the
-## proposed actions, or falls back when the reply is unusable.
-func resolve(result: AiResult) -> NpcTurnResult:
+## proposed actions, or falls back when the reply is unusable. For the answer
+## after a stalling line, [param first] is the turn of the first reply.
+func resolve(result: AiResult, first: NpcTurnResult = null) -> NpcTurnResult:
 	var turn := NpcTurnResult.new()
 	turn.duration_sec = result.duration_sec
 	if not result.ok or not result.json is Dictionary:
@@ -178,8 +228,18 @@ func resolve(result: AiResult) -> NpcTurnResult:
 	if not MOODS.has(turn.mood):
 		turn.mood = "neutral"
 
-	for action in reply.get("actions", []):
+	var proposed: Array = reply.get("actions", [])
+	var answer_to_come := first == null and proposed.any(func(action: Variant) -> bool:
+		return _is_type(action, NpcActionRegistry.LOOKUP) and registry.validate(action, npc) == "")
+	for action in proposed:
 		var reason := registry.validate(action, npc)
+		if reason == "":
+			if _is_type(action, NpcActionRegistry.LOOKUP) and (first != null or turn.looked_up != ""):
+				reason = "only one lookup per turn"
+			elif _is_type(action, NpcActionRegistry.END_CONVERSATION) and answer_to_come:
+				reason = "the answer is still to come"
+			elif first != null and first.accepted.has(action):
+				reason = "done already this turn"
 		if reason != "":
 			turn.rejected.append({"action": action, "reason": reason})
 			print("[NpcBrain] %s: dropped action %s: %s"
@@ -187,9 +247,13 @@ func resolve(result: AiResult) -> NpcTurnResult:
 			continue
 		registry.apply(action, npc)
 		turn.accepted.append(action)
-	if memory != null:
-		turn.attitude_delta = memory.change_attitude(reply.get("attitude_delta"), turn.mood)
+		if _is_type(action, NpcActionRegistry.LOOKUP):
+			turn.looked_up = NpcKnowledge.find_topic(npc, world, action.topic).id
 	return turn
+
+
+static func _is_type(action: Variant, type_name: String) -> bool:
+	return action is Dictionary and action.get("type") is String and action.type == type_name
 
 
 ## The "speech" string so far in [param json_so_far], the start of a reply

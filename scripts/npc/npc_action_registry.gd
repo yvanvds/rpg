@@ -9,7 +9,7 @@ extends RefCounted
 ## [method apply]. Unknown types are rejected.
 ##
 ## [method create_default] registers the starting set: none, refuse,
-## end_conversation, remember, walk_to, give_item, and the quest actions
+## end_conversation, remember, lookup, walk_to, give_item, and the quest actions
 ## offer_quest, accept_quest, complete_objective and complete_quest. walk_to,
 ## give_item and the quest actions ask an NpcWorldHooks whether the world
 ## allows them; where the hooks cannot answer (the plain NpcWorldHooks),
@@ -17,6 +17,9 @@ extends RefCounted
 ## conversation (the Conversation UI) ends it when the action is accepted.
 ## remember adds a fact about the player to the NPC's NpcMemory;
 ## complete_quest adds one too, through remember's checks.
+## lookup is checked against what the NPC knows (NpcKnowledge.find_topic)
+## and changes no game state either: NpcBrain answers it with a second
+## request.
 ##
 ## An action may register when it is available: the prompt lists only the
 ## actions available to the NPC now (accept_quest only while it has an
@@ -27,6 +30,8 @@ extends RefCounted
 const END_CONVERSATION := "end_conversation"
 ## The action an NPC uses to keep a fact about the player.
 const REMEMBER := "remember"
+## The action an NPC uses to think back on a topic it knows in depth.
+const LOOKUP := "lookup"
 
 ## The quest actions.
 const OFFER_QUEST := "offer_quest"
@@ -64,10 +69,13 @@ func type_names() -> Array:
 
 
 ## The registered actions as a bulleted list, for [param npc]'s system
-## prompt: those available to it now (every one when [param npc] is empty).
-func describe_for_prompt(npc := {}) -> String:
+## prompt: those available to it now (every one when [param npc] is empty),
+## except the types in [param without].
+func describe_for_prompt(npc := {}, without: Array[String] = []) -> String:
 	var lines := PackedStringArray()
 	for type_name in _types:
+		if type_name in without:
+			continue
 		var available: Callable = _types[type_name].available
 		if npc.is_empty() or not available.is_valid() or available.call(npc):
 			lines.append("- " + str(_types[type_name].description))
@@ -95,16 +103,20 @@ func apply(action: Dictionary, npc: Dictionary) -> void:
 ## A registry with the starting actions, checked against [param hooks]
 ## (a plain NpcWorldHooks, which supports nothing yet, when null).
 ## remember facts go to [param memory]; without one, remember is rejected.
-static func create_default(hooks: NpcWorldHooks = null, memory: NpcMemory = null) -> NpcActionRegistry:
+## lookup finds its topics in [param world]; without one, it is rejected.
+static func create_default(hooks: NpcWorldHooks = null, memory: NpcMemory = null,
+		world: NpcKnowledge.WorldDataScript = null) -> NpcActionRegistry:
 	if hooks == null:
 		hooks = NpcWorldHooks.new()
 	var noop := func(_action: Dictionary, _npc: Dictionary) -> void: pass
 	var r := NpcActionRegistry.new()
 	r.hooks = hooks
 
+	# Not listed in an NPC's prompt, which says to send [] instead.
 	r.register("none", "{\"type\": \"none\"}: do nothing besides talking",
 			func(_action: Dictionary, _npc: Dictionary) -> String: return "",
-			noop)
+			noop,
+			func(_npc: Dictionary) -> bool: return false)
 
 	r.register("refuse", "{\"type\": \"refuse\", \"reason\": \"<why>\"}: refuse what the player asked",
 			func(action: Dictionary, _npc: Dictionary) -> String:
@@ -112,17 +124,30 @@ static func create_default(hooks: NpcWorldHooks = null, memory: NpcMemory = null
 			noop)
 
 	r.register(END_CONVERSATION, "{\"type\": \"%s\"}: end the conversation, when you will not " % END_CONVERSATION
-			+ "talk further (say your last words in \"speech\")",
+			+ "talk further; \"speech\" is your last words",
 			func(_action: Dictionary, _npc: Dictionary) -> String: return "",
 			noop)
 
 	r.register(REMEMBER, "{\"type\": \"%s\", \"fact\": \"<one fact about the player>\"}: " % REMEMBER
-			+ "keep something about the player in mind for good (their name, a promise, a deed, a kindness or "
-			+ "a wrong), when it is worth remembering; at most %d characters" % NpcMemory.MAX_FACT_CHARS,
+			+ "keep for good something worth remembering about the player (their name, a promise, a deed, "
+			+ "a wrong); at most %d characters" % NpcMemory.MAX_FACT_CHARS,
 			func(action: Dictionary, _npc: Dictionary) -> String:
 				return remember_error(action, memory),
 			func(action: Dictionary, _npc: Dictionary) -> void:
 				memory.add_fact(action.fact))
+
+	r.register(LOOKUP, "{\"type\": \"%s\", \"topic\": \"<topic to look up>\"}: " % LOOKUP
+			+ "recall a topic you know in depth, when the player asks how it is done (the details are not "
+			+ "written here). \"speech\" is then one short line in your own way that names what was asked, said while "
+			+ "you think; you answer right after",
+			func(action: Dictionary, npc: Dictionary) -> String:
+				var err := string_param_error(action, "topic")
+				if err == "" and world == null:
+					err = "lookup is " + NpcWorldHooks.NOT_SUPPORTED + " here"
+				return err if err != "" else NpcKnowledge.topic_error(npc, world, action.topic),
+			noop,
+			func(npc: Dictionary) -> bool:
+				return world != null and not NpcKnowledge.entries_at(npc, world, NpcKnowledge.DEEP).is_empty())
 
 	r.register("walk_to", "{\"type\": \"walk_to\", \"target\": \"<place id>\"}: walk to a named place",
 			func(action: Dictionary, npc: Dictionary) -> String:
@@ -132,8 +157,8 @@ static func create_default(hooks: NpcWorldHooks = null, memory: NpcMemory = null
 				hooks.apply_walk_to(npc, action.target))
 
 	r.register("give_item",
-			"{\"type\": \"give_item\", \"item_id\": \"<item id>\", \"count\": <whole number, default 1>}: "
-			+ "give the player some of what you own (by its item id)",
+			"{\"type\": \"give_item\", \"item_id\": \"<item id>\", \"count\": <n, default 1>}: "
+			+ "give the player some of what you own",
 			func(action: Dictionary, npc: Dictionary) -> String:
 				var err := string_param_error(action, "item_id")
 				if err == "":
@@ -145,15 +170,15 @@ static func create_default(hooks: NpcWorldHooks = null, memory: NpcMemory = null
 	var quest_available := func(type_name: String) -> Callable:
 		return func(npc: Dictionary) -> bool: return hooks.quest_action_available(npc, type_name)
 	r.register(OFFER_QUEST,
-			"{\"type\": \"%s\", \"title\": \"<a few words>\", \"description\": \"<the task, a sentence or two>\", " % OFFER_QUEST
+			"{\"type\": \"%s\", \"title\": \"<a few words>\", \"description\": \"<a sentence or two>\", " % OFFER_QUEST
 			+ "\"objectives\": [<1 to 3>], \"reward\": <reward>}: offer the player a task when it fits; they say yes or no. "
-			+ "Objectives: {\"type\": \"fetch\", \"item_id\": \"<item or material>\", \"count\": <1-10>} (they bring it to you), "
+			+ "Objectives: {\"type\": \"fetch\", \"item_id\": \"<item or material>\", \"count\": <1-10>} (they bring it), "
 			+ "{\"type\": \"deliver\", \"item_id\": \"<item you own; you hand it over>\", \"npc_id\": \"<first name>\"}, "
-			+ "{\"type\": \"visit\", \"place_id\": \"<place id>\"}, "
+			+ "{\"type\": \"visit\", \"place_id\": \"<id>\"}, "
 			+ "{\"type\": \"talk\", \"npc_id\": \"<first name>\", \"topic\": \"<what about>\"}. "
 			+ "Reward: {\"item_id\": \"<item you own>\", \"count\": <n>}, or a thing you make: {\"crafted\": "
-			+ "{\"base_type\": \"<e.g. trinket, amulet, tool, food>\", \"name\": \"...\", \"description\": \"...\", "
-			+ "\"tint\": \"#rrggbb\", \"stats\": {\"<e.g. luck>\": <n>}}}, stats adding up to at most %d" % QuestLog.REWARD_BUDGET,
+			+ "{\"base_type\": \"<trinket, amulet, tool, food...>\", \"name\": \"...\", \"description\": \"...\", "
+			+ "\"tint\": \"#rrggbb\", \"stats\": {\"luck\": <n>}}}, stats at most %d in all" % QuestLog.REWARD_BUDGET,
 			func(action: Dictionary, npc: Dictionary) -> String:
 				return hooks.check_offer_quest(npc, action),
 			func(action: Dictionary, npc: Dictionary) -> void:

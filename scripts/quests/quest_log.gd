@@ -427,7 +427,7 @@ func prompt_text(npc_id: String) -> String:
 		for objective in quest.objectives:
 			if objective.done or str(objective.get("npc_id", "")) != npc_id or others >= MAX_PROMPT_OTHERS:
 				continue
-			var what := ("talk with you about %s; when they have, complete the objective" % objective.topic
+			var what := ("talk with you about %s" % objective.topic
 					if objective.type == Quest.TALK else "bring you %s" % _things(objective))
 			lines.append("- %s's quest %s has the player %s." % [_npc_name(quest.giver), _label(quest), what])
 			others += 1

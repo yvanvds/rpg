@@ -14,7 +14,9 @@ const WorldDataScript := preload("res://scripts/world/world_data.gd")
 
 ## In the prompt: in brief always, in full when it comes up.
 const COMMON := "common"
-## Known thoroughly, but not in the prompt (to be reached by a lookup, #115).
+## Known thoroughly, but not in the prompt: the prompt names the topics
+## ([method deep_topics_text]), and the NPC reaches one with a lookup
+## ([method find_topic]).
 const DEEP := "deep"
 ## Known by hearsay only, and not in the prompt (until #116).
 const RUMOUR := "rumour"
@@ -22,6 +24,9 @@ const RUMOUR := "rumour"
 ## came up; the newest mentions go first, and the others stay in brief. At
 ## least WorldData.LORE_TEXT_MAX, so that any one entry fits.
 const MENTIONED_MAX_CHARS := 500
+## The most characters of topic names one deep scope lists in the prompt; a
+## lookup finds the topics left out by name all the same.
+const DEEP_TOPICS_MAX_CHARS := 120
 
 
 ## How [param npc] (a sheet) knows [param entry]: [constant COMMON],
@@ -82,13 +87,15 @@ static func mentioned(entries: Array[Dictionary], lines: PackedStringArray) -> A
 ## [constant MENTIONED_MAX_CHARS]. [param heard] is what was said, newest
 ## first. The NPC's own village and its places are left out until they come
 ## up: the village section describes the one and names the others.
-static func prompt_text(npc: Dictionary, world: WorldDataScript, heard: PackedStringArray = []) -> String:
+## [param used] characters of that cap are taken already (by the text the
+## NPC looked up this turn).
+static func prompt_text(npc: Dictionary, world: WorldDataScript, heard: PackedStringArray = [],
+		used := 0) -> String:
 	var home := str(world.village_of(npc).get("id", ""))
 	var known := entries_at(npc, world, COMMON)
 	if home != "":
 		known.erase(world.lore_entries.get(home, {}))
 	var full := {}
-	var used := 0
 	for entry in mentioned(known, heard):
 		var length := str(entry.text).length()
 		if used + length <= MENTIONED_MAX_CHARS:
@@ -103,14 +110,60 @@ static func prompt_text(npc: Dictionary, world: WorldDataScript, heard: PackedSt
 	return "\n".join(lines)
 
 
-## The names of the scopes [param npc] knows in depth, in its sheet's order.
-static func deep_scope_names(npc: Dictionary, world: WorldDataScript) -> PackedStringArray:
-	var names := PackedStringArray()
+## What [param npc] knows in depth, a line per scope in its sheet's order,
+## with the topics it can look up ("You know smithing in depth. Topics to
+## look up: iron and steel, tempering."): those named in [param heard] first,
+## up to [constant DEEP_TOPICS_MAX_CHARS].
+static func deep_topics_text(npc: Dictionary, world: WorldDataScript,
+		heard: PackedStringArray = []) -> PackedStringArray:
+	var deep := entries_at(npc, world, DEEP)
+	var ordered := mentioned(deep, heard)
+	for entry in deep:
+		if not ordered.has(entry):
+			ordered.append(entry)
+	var lines := PackedStringArray()
 	var held: Dictionary = npc.get("scopes", {})
 	for id in held:
-		if held[id] == DEEP:
-			names.append(str(world.scopes.get(id, {}).get("name", id)))
-	return names
+		if held[id] != DEEP:
+			continue
+		var topics := ""
+		for entry in ordered:
+			if not id in entry.scopes:
+				continue
+			var longer := topics + (", " if topics != "" else "") + without_article(str(entry.name))
+			if longer.length() <= DEEP_TOPICS_MAX_CHARS:
+				topics = longer
+		lines.append("You know %s in depth.%s" % [world.scopes.get(id, {}).get("name", id),
+				" Topics to look up: %s." % topics if topics != "" else ""])
+	return lines
+
+
+## The entry [param npc] finds when it looks up [param topic]: an entry it
+## knows at deep or common depth, by its id, or else the first one
+## [param topic] names ([method mentioned]), the deep ones first. {} when
+## there is none.
+static func find_topic(npc: Dictionary, world: WorldDataScript, topic: String) -> Dictionary:
+	var known := entries_at(npc, world, DEEP) + entries_at(npc, world, COMMON)
+	for entry in known:
+		if entry.id == topic.strip_edges():
+			return entry
+	for depth: String in [DEEP, COMMON]:
+		var named := mentioned(entries_at(npc, world, depth), [topic])
+		if not named.is_empty():
+			return named[0]
+	return {}
+
+
+## "" when [param npc] can look up [param topic] ([method find_topic]),
+## otherwise why not.
+static func topic_error(npc: Dictionary, world: WorldDataScript, topic: String) -> String:
+	if not find_topic(npc, world, topic).is_empty():
+		return ""
+	var by_rumour := entries_at(npc, world, RUMOUR)
+	if not mentioned(by_rumour, [topic]).is_empty() \
+			or by_rumour.any(func(entry: Dictionary) -> bool: return entry.id == topic.strip_edges()):
+		return "%s knows \"%s\" only by hearsay" % [npc.get("name", "the NPC"), topic]
+	return "%s knows nothing in depth of \"%s\"" % [npc.get("name", "the NPC"), topic]
 
 
 ## Whether [param word] is in [param text] (see [method find_word]).

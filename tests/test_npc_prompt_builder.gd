@@ -310,7 +310,8 @@ func test_every_game_npc_prompt_has_lore_personality_goals_and_fits_the_budget()
 		for accepted in [false, true]:
 			var quests := _busiest_quests(id, world, accepted)
 			var hooks := QuestHooks.new(quests)
-			var actions := NpcActionRegistry.create_default(hooks, memory).describe_for_prompt(npc)
+			var registry := NpcActionRegistry.create_default(hooks, memory, world)
+			var actions := registry.describe_for_prompt(npc)
 			# The player's look with every visible trait, and the longest
 			# name, learnt.
 			var player_name := "N".repeat(NpcPromptBuilder.PLAYER_NAME_MAX_CHARS)
@@ -327,6 +328,16 @@ func test_every_game_npc_prompt_has_lore_personality_goals_and_fits_the_budget()
 					+ player_name)
 			assert_lt(busiest.length(), NpcPromptBuilder.CHAR_BUDGET,
 					"%s's prompt with a full memory and the busiest quests fits the budget" % id)
+
+			# The request that answers after a lookup of the longest entry.
+			var longest := {"name": "N".repeat(40), "text": "L".repeat(WorldDataScript.LORE_TEXT_MAX)}
+			var answering := NpcPromptBuilder.build_system_prompt(id, world,
+					registry.describe_for_prompt(npc, [NpcActionRegistry.LOOKUP]), memory, memory.recent, null,
+					hooks.quest_prompt_text(npc), player_name, _looks("human", {"height": 1.0, "weight": 1.0}),
+					_every_lore_name(world), longest)
+			gut.p("  and answering after a lookup: %d characters" % answering.length())
+			assert_string_contains(answering, longest.text)
+			assert_lt(answering.length(), NpcPromptBuilder.CHAR_BUDGET, "%s's second prompt fits the budget" % id)
 
 
 func test_user_message_has_the_player_message() -> void:
