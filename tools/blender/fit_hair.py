@@ -35,19 +35,29 @@ the base body's head. For each style:
    (split()), so the hairline and the cut edges are smooth rather than
    the faces' jagged edges. A hairstyle's cranium counts as hair unless
    the style says "bare" (a receding line, shaved sides), when its colour
-   decides. A hairstyle stops at the shoulders and keeps nothing in front
-   of the throat. A beard is only what lies in front of the ears, below
+   decides; as far as the colour can't tell (hair lying flat on the scalp
+   painted the scalp's colour), the style's "hairline" does, if it gives
+   one (behind_hairline()). A hairstyle stops at the shoulders and keeps
+   nothing in front of the throat. A beard is only what lies in front of the ears, below
    the cheekbones and, below the face, within BEARD_HALF_WIDTH of the
    middle, so hair a beard's image grew on the head is dropped. A beard's
    body zone is the one of the template's surface under it: the busts'
    heads are large for their bodies, so their chests lie in front of the
-   body's chin.
+   body's chin. A beard may give a "moustache": two heights (as the bust
+   lies registered by the cranium) between which its moustache lies flat
+   on the upper lip, no further off the template's face than the bust's
+   own face is; between them the colour decides, as far as it is sure.
+   Above them, within NOSE_HALF_WIDTH of the middle, lies the nose, which
+   is never beard.
 3. Fit: the hair is moved into the base body's space and pushed out of the
    neutral body to CLEARANCE above its skin (the ears may come through),
    spreading the push to the faces around so it bends rather than creases.
    A beard is also pushed clear of the thickest chest piece in
    assets/gear/ by CLEARANCE over the torso, so it lies on a breastplate
-   rather than through it (it stands that far off a bare chest).
+   rather than through it (it stands that far off a bare chest). Before
+   that, a beard with a "moustache" is fitted to the body's upper lip
+   (fit_moustache()): the busts' faces are not all where the template's
+   is, and a moustache could land over the nose.
 4. Write: a hairstyle is rigid: left in the neutral head's space, like a
    head piece; the game puts it on the head bone and scales and moves it
    by the head fit (CharacterGear.head_transform), so it follows the head
@@ -154,6 +164,9 @@ VERTEX_SMOOTHING = 2
 # from COLOUR_SURE on.
 COLOUR_SEPARATION = 0.035
 COLOUR_SURE = 0.12
+# A bare style's "hairline" (hair_styles.json) turns from bald to hair over
+# this width (metres) across it.
+HAIRLINE_WIDTH = 0.01
 # A beard lies in front of this plane (the body's y, metres: just in front
 # of the ears) and below this height (the cheekbones), and below the face
 # no further to either side than this (the body's x, metres: braids hang
@@ -171,6 +184,22 @@ THROAT_HALF_WIDTH = 0.06
 # and off the neck and chest below it.
 BEARD_NEAR = 0.007
 BEARD_FAR = 0.02
+# Between a beard's "moustache" heights (hair_styles.json), a face of the
+# face is beard where its colour (about -1 the bust's, 1 the hair's) times
+# MOUSTACHE_COLOUR, less MOUSTACHE_DOUBT, is above 0, as far as the colours
+# are sure.
+MOUSTACHE_COLOUR = 1.5
+MOUSTACHE_DOUBT = 0.3
+# Above a beard's "moustache", no further to either side of the middle than
+# this (the base body's x, metres: about the nose's half width), the face is
+# the nose, never beard (#176).
+NOSE_HALF_WIDTH = 0.022
+# Fitting a moustache (fit_moustache()): the neutral body's upper lip's top,
+# just under the nose, and the bottom of its chin (heights, metres), and how
+# far (metres) the front of a moustache's middle lies in front of the lip.
+MOUSTACHE_TOP = 1.625
+CHIN = 1.555
+MOUSTACHE_DEPTH = 0.006
 
 # Fitting (push_out()): how far above the skin the hair stays (metres), how
 # far a push spreads (rings of neighbours) and how much of it each ring
@@ -222,9 +251,32 @@ def load_styles():
         if style["id"] in seen:
             fail(f"{style['id']} is listed twice")
         seen.add(style["id"])
+        if "hairline" in style and not valid_hairline(style):
+            fail(f"{style['id']}: a \"hairline\" is two [y, height] points, given by a \"bare\" hairstyle")
+        if "moustache" in style and not valid_moustache(style):
+            fail(f"{style['id']}: a \"moustache\" is two heights [bottom, top], bottom below top, given by a beard")
         if not os.path.exists(source_path(style["source"])):
             fail(f"{style['id']}: no cleaned model {source_path(style['source'])}")
     return data
+
+
+def valid_hairline(style):
+    line = style["hairline"]
+    if style["kind"] != "hair" or not style.get("bare") or not isinstance(line, list) or len(line) != 2:
+        return False
+    if not all(isinstance(point, list) and len(point) == 2
+               and all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in point) for point in line):
+        return False
+    return line[0] != line[1]
+
+
+def valid_moustache(style):
+    band = style["moustache"]
+    if style["kind"] != "beard" or not isinstance(band, list) or len(band) != 2:
+        return False
+    if not all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in band):
+        return False
+    return band[0] < band[1]
 
 
 def source_path(source, suffix=".glb"):
@@ -569,10 +621,25 @@ def segment(bust, style, template, template_tree, to_body, body):
         bust.data.polygons.foreach_get("normal", normal)
         lit_hue, lit_sure = colour_scores(unlit(colour, normal.reshape(-1, 3), surely_bust), surely_hair, surely_bust)
         painted, lit = (0.7 + 0.8 * sure) * hue, (0.7 + 0.8 * lit_sure) * lit_hue
+        colour_sure = sure
         sure = max(sure, lit_sure)
         region = (face | (below & (numpy.abs(at[:, 0]) < BEARD_HALF_WIDTH))) \
             & (at[:, 1] < BEARD_FRONT) & (at[:, 2] < BEARD_TOP)
         on_face = off(BEARD_NEAR, 0.004) + 0.7 * hue
+        if "moustache" in style:
+            # A moustache lying flat on the upper lip stands off the
+            # template's face no more than the bust's own face does: between
+            # the style's two heights, the colour decides, as far as it is
+            # sure.
+            low, high = style["moustache"]
+            lip = (at[:, 2] >= low) & (at[:, 2] <= high)
+            flat = colour_sure * (MOUSTACHE_COLOUR * hue - MOUSTACHE_DOUBT)
+            on_face = numpy.where(lip, numpy.maximum(on_face, flat), on_face)
+            # Above it, in the middle, lies the nose: a bust's face that
+            # stands off the template's (as the boxed beard's does) or a
+            # strand painted on it would put beard over the body's nose.
+            nose = (at[:, 2] > high) & (numpy.abs(at[:, 0]) < NOSE_HALF_WIDTH)
+            on_face = numpy.where(nose, -1.0, on_face)
         on_chest = (1.0 - 0.6 * sure) * (off(BEARD_FAR, 0.006) - 0.3) + 1.2 * numpy.minimum(painted, lit)
         # Outside the region nothing is beard, but it counts as no more than
         # surely bust in the smoothing, so it doesn't eat a braid beside it.
@@ -580,7 +647,13 @@ def segment(bust, style, template, template_tree, to_body, body):
         anchor = face
     else:
         if style.get("bare"):
-            scalp = 0.8 * hue + off(0.004, 0.004)
+            # Where the colour can't tell the scalp's hair from the scalp
+            # (hair lying flat on it hardly stands off the template), the
+            # style's hairline decides, as far as the colour is unsure.
+            shape = off(0.004, 0.004)
+            if "hairline" in style:
+                shape = sure * shape + (1.0 - sure) * behind_hairline(at, style["hairline"])
+            scalp = 0.8 * hue + shape
         else:
             scalp = 1.0 + 0.5 * numpy.minimum(hue, 0.0) + 0.3 * off(0.004, 0.004)
         # A hairstyle stops at the shoulders: rigid on the head bone, hair
@@ -616,6 +689,61 @@ def segment(bust, style, template, template_tree, to_body, body):
         index = numpy.maximum(hole, 0)
         hair[(hole >= 0) & (sizes[index] < LARGEST_HOLE * area.sum()) & (doubt[index] > HOLE_DOUBT)] = True
     return vertex_scores(bust.data, numpy.clip(score, -1.0, 1.0), hair, area), upper
+
+
+def fit_moustache(piece, co, style, cranium, to_body, body):
+    """[co], the vertices of [piece] (a beard) placed on the body by
+    [to_body], fitted so that its "moustache" lies on the body's upper lip
+    (#173). The busts' faces are not all the template's (their heads are
+    registered by the cranium): on a longer face the moustache landed over
+    the body's nose, and where the upper lip lies further back than the
+    template's, inside the body. So the beard above the body's chin is
+    scaled in height (towards CHIN) to put the moustache's top, under the
+    bust's nose, at MOUSTACHE_TOP, under the body's; and moved forward or
+    back, the more the higher above the chin, to put the front of the
+    moustache's middle MOUSTACHE_DEPTH in front of the body's upper lip,
+    each measured where the body's middle plane crosses them. The
+    moustache's heights are given as the bust lies registered by
+    [cranium]."""
+    if "moustache" not in style:
+        return co
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+
+    def placed(height):
+        return (height - cranium[1][2]) / cranium[0][2] * to_body[0][2] + to_body[1][2]
+
+    bottom, top = (placed(height) for height in style["moustache"])
+    if top <= CHIN + 0.01:
+        fail(f"{style['id']}: its moustache's top lands {(CHIN - top) * 100:.0f} cm below the body's chin")
+    scale = (MOUSTACHE_TOP - CHIN) / (top - CHIN)
+    co = co.copy()
+    above = co[:, 2] > CHIN
+    co[above, 2] = CHIN + (co[above, 2] - CHIN) * scale
+    middle = CHIN + ((bottom + top) / 2 - CHIN) * scale
+    start, towards = Vector((0.0, -1.0, middle)), Vector((0.0, 1.0, 0.0))
+    tree = BVHTree.FromPolygons([tuple(p) for p in co], [tuple(p.vertices) for p in piece.data.polygons])
+    hair, _, _, _ = tree.ray_cast(start, towards)
+    skin, _, _, _ = body.tree.ray_cast(start, towards)
+    if hair is None or skin is None:
+        fail(f"{style['id']}: its moustache doesn't cross the body's middle plane at {middle * 100:.1f} cm")
+    forward = (skin.y - MOUSTACHE_DEPTH) - hair.y
+    co[:, 1] += forward * numpy.clip((co[:, 2] - CHIN) / (MOUSTACHE_TOP - CHIN), 0.0, 1.0)
+    return co
+
+
+def behind_hairline(at, hairline):
+    """How far each of the body-space points [at] lies behind (above 0) or
+    in front of (below 0) a style's [hairline], two points (the body's y and
+    height, metres) on its line in the side view, in HAIRLINE_WIDTHs,
+    clamped to -1..1. A level line's hair lies above it."""
+    (y0, z0), (y1, z1) = hairline
+    along = numpy.array([y1 - y0, z1 - z0])
+    across = numpy.array([along[1], -along[0]]) / numpy.linalg.norm(along)
+    if across[0] < 0 or (across[0] == 0 and across[1] < 0):
+        across = -across
+    apart = (at[:, 1] - y0) * across[0] + (at[:, 2] - z0) * across[1]
+    return numpy.clip(apart / HAIRLINE_WIDTH, -1.0, 1.0)
 
 
 def unlit(colour, normal, reference):
@@ -971,7 +1099,7 @@ def fit_style(style, template_source, out_dir, review):
     cut(bust, keep)
     tone = shade(bust, image)
     co = coords(bust) * scale + move
-    body_build.set_coords(bust.data, co * to_body[0] + to_body[1])
+    body_build.set_coords(bust.data, fit_moustache(bust, co * to_body[0] + to_body[1], style, cranium, to_body, body))
     bust.data.update()
 
     kind = KINDS[style["kind"]]

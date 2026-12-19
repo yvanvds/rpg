@@ -6,7 +6,7 @@
 	"fit": "soft",
 	"mesh": "beard_boxed_short_3.glb",
 	"albedo": "res://assets/generated/queue_01/beard_boxed_short_3_albedo.png",
-	"shade": 0.1449,
-	"shapes": 63,
+	"shade": 0.1452,
+	"shapes": 58,
 	"source": "queue_01/beard_boxed_short_3"
 }

@@ -6,7 +6,7 @@
 	"fit": "soft",
 	"mesh": "beard_twin_braided_2.glb",
 	"albedo": "res://assets/generated/queue_01/beard_twin_braided_2_albedo.png",
-	"shade": 0.135,
-	"shapes": 52,
+	"shade": 0.1294,
+	"shapes": 50,
 	"source": "queue_01/beard_twin_braided_2"
 }

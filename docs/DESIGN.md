@@ -1771,16 +1771,37 @@ the AI asset pipeline's hair busts, fitted to the base body, picked in the
     unless surely beard, as the end of a braid) and small pieces are
     dropped, small holes that aren't surely bust filled. A
     style marked `"bare"` (a receding line, shaved sides) leaves its scalp
-    to the colour. A hairstyle stops at the shoulders and keeps nothing in
-    front of the throat; a beard is what lies in front of the ears, below
-    the cheekbones and, below the face, within 12 cm of the middle (#170).
+    to the colour. Where the colour can't tell the scalp's hair from the
+    scalp, as on the receding long hair, whose hair lies flat on the back
+    of the cranium in the bust's own grey, the style's `"hairline"` in
+    `hair_styles.json` decides instead: a line seen from the side, bald in
+    front of it, hair behind (#172). A moustache lying flat on the upper
+    lip stands off the template's face no more than the bust's own face
+    does: a beard that gives a `"moustache"` (two heights, as the bust
+    lies registered by the cranium) leaves the face between them to the
+    colour, as far as it is sure (#173; every beard gives one since
+    #176). Above the moustache, within 2.2 cm of the middle, lies the
+    nose, which is never beard: the boxed beard's bust's face stands off
+    the template's, and it kept the nose. A hairstyle stops at the shoulders
+    and keeps nothing in front of the throat; a beard is what lies in
+    front of the ears, below the cheekbones and, below the face, within
+    12 cm of the middle (#170).
   - **A smooth cut.** The faces' scores are spread to the vertices, and
     the bust is cut along the line where they cross 0, splitting the faces
     it crosses (#170). Cut by whole faces, the hairline and the edges were
     as jagged as the bust's triangles.
   - **Fit.** The hair is pushed 4 mm clear of the neutral body's skin, the
     push spread over the faces around it. The ears may come through, so
-    an elf's long ears show through any hair.
+    an elf's long ears show through any hair. A beard with a
+    `"moustache"` is first fitted to the upper lip (#173): the busts'
+    faces are not all where the template's is (they are registered by the
+    cranium), and the braided beard's moustache landed over the nose. Its
+    beard above the body's chin is scaled in height to put the
+    moustache's top under the body's nose, and moved forward or back, the
+    more the higher above the chin, to put its middle 6 mm in front of the
+    upper lip. The tests check that each such moustache, on every preset,
+    reaches up to the base of the nose in the middle and stays below its
+    tip, and that no beard lies over the nose (#176).
   - The review renders (`--review DIR`) show each cut and fit from three
     sides.
 - **A hairstyle is rigid**: in the neutral head's space, on the head
