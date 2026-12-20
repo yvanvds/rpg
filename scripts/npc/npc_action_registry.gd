@@ -109,10 +109,24 @@ func apply(action: Dictionary, npc: Dictionary) -> void:
 	_types[action.type].apply.call(action, npc)
 
 
+## The ids a fetch objective may name, for the prompt: [param world]'s
+## materials and ready-made goods. Gear (a base type with a slot) is left out to
+## keep the prompt short: QuestLog still takes it, by id or name.
+static func fetchable_ids(world: NpcKnowledge.WorldDataScript) -> PackedStringArray:
+	var ids := PackedStringArray()
+	if world != null:
+		ids.append_array(world.materials.keys())
+		for id: String in world.items:
+			if not world.get_base_type(world.items[id].base_type).has("slot"):
+				ids.append(id)
+	return ids
+
+
 ## A registry with the starting actions, checked against [param hooks]
 ## (a plain NpcWorldHooks, which supports nothing yet, when null).
 ## remember facts go to [param memory]; without one, remember is rejected.
-## lookup finds its topics in [param world]; without one, it is rejected.
+## lookup finds its topics in [param world], and offer_quest the ids to fetch;
+## without one, lookup is rejected.
 static func create_default(hooks: NpcWorldHooks = null, memory: NpcMemory = null,
 		world: NpcKnowledge.WorldDataScript = null) -> NpcActionRegistry:
 	if hooks == null:
@@ -177,24 +191,29 @@ static func create_default(hooks: NpcWorldHooks = null, memory: NpcMemory = null
 
 	var quest_available := func(type_name: String) -> Callable:
 		return func(npc: Dictionary) -> bool: return hooks.quest_action_available(npc, type_name)
+	# Compact JSON, and the fetchable ids in both descriptions: a quest for a
+	# thing the NPC only knows by name is rejected when it guesses the id (#189).
+	var fetchable := fetchable_ids(world)
 	r.register(OFFER_QUEST,
-			"{\"type\": \"%s\", \"title\": \"<a few words>\", \"description\": \"<a sentence or two>\", " % OFFER_QUEST
-			+ "\"objectives\": [<1 to 3>], \"reward\": <reward>}: offer a task when it fits; they say yes or no. "
-			+ "Objectives: {\"type\": \"fetch\", \"item_id\": \"<item or material>\", \"count\": <1-10>} (they bring it), "
-			+ "{\"type\": \"deliver\", \"item_id\": \"<item you own; you hand it over>\", \"npc_id\": \"<first name>\"}, "
-			+ "{\"type\": \"visit\", \"place_id\": \"<id>\"}, "
-			+ "{\"type\": \"talk\", \"npc_id\": \"<first name>\", \"topic\": \"<what about>\"}. "
-			+ "Reward: {\"item_id\": \"<item you own>\", \"count\": <n>}, or a thing you make: {\"crafted\": "
-			+ "{\"base_type\": \"<trinket, amulet, tool, food...>\", \"name\": \"...\", \"description\": \"...\", "
-			+ "\"tint\": \"#rrggbb\", \"stats\": {\"luck\": <n>}}}, stats at most %d in all" % QuestLog.REWARD_BUDGET,
+			"{\"type\": \"%s\",\"title\":\"<a few words>\",\"description\":\"<a sentence or two>\"," % OFFER_QUEST
+			+ "\"objectives\":[<1 to 3>],\"reward\":<reward>}: offer a task when it fits; they say yes or no. "
+			+ "Objectives: {\"type\":\"fetch\",\"item_id\":\"<%s>\",\"count\":<1-10>} (they bring it), "
+					% ("item or material" if fetchable.is_empty() else "one of " + "|".join(fetchable))
+			+ "{\"type\":\"deliver\",\"item_id\":\"<item you own; you hand it over>\",\"npc_id\":\"<first name>\"}, "
+			+ "{\"type\":\"visit\",\"place_id\":\"<id>\"}, "
+			+ "{\"type\":\"talk\",\"npc_id\":\"<first name>\",\"topic\":\"<what about>\"}. "
+			+ "Reward: {\"item_id\":\"<item you own>\",\"count\":<n>}, or a thing you make: {\"crafted\":"
+			+ "{\"base_type\":\"<trinket, amulet, tool, food...>\",\"name\":\"...\",\"description\":\"...\","
+			+ "\"tint\":\"#rrggbb\",\"stats\":{\"luck\":<n>}}}, stats at most %d in all" % QuestLog.REWARD_BUDGET,
 			func(action: Dictionary, npc: Dictionary) -> String:
 				return hooks.check_offer_quest(npc, action),
 			func(action: Dictionary, npc: Dictionary) -> void:
 				hooks.apply_offer_quest(npc, action),
 			quest_available.call(OFFER_QUEST),
-			"{\"type\": \"%s\", \"title\", \"description\", \"objectives\": [{\"type\": \"fetch|deliver|visit|talk\", " % OFFER_QUEST
-			+ "\"item_id\", \"count\", \"npc_id\", \"place_id\", \"topic\" (what it needs)}], \"reward\": "
-			+ "{\"item_id\", \"count\"}}: change the quest you offered, whole, when you both want it changed",
+			"{\"type\": \"%s\",\"title\",\"description\",\"objectives\":[{\"type\":\"fetch|deliver|visit|talk\"," % OFFER_QUEST
+			+ "\"item_id\",\"count\",\"npc_id\",\"place_id\",\"topic\" (what it needs)}],\"reward\":"
+			+ "{\"item_id\",\"count\"}}: change the quest you offered, whole, when you both want it changed"
+			+ ("" if fetchable.is_empty() else ". Fetch only: " + "|".join(fetchable)),
 			func(npc: Dictionary) -> bool: return hooks.quest_action_available(npc, ACCEPT_QUEST))
 
 	r.register(ACCEPT_QUEST,

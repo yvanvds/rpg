@@ -161,8 +161,9 @@ func test_marta_s_quest_from_offer_to_reward_across_a_save() -> void:
 	assert_string_contains(card, "Reward: 2 × Glowcap stew")
 	var quest := log.pending_offer("marta")
 	assert_eq(quest.state, Quest.OFFERED)
-	assert_string_contains(_fake.received[-1].system_prompt, "\"type\": \"offer_quest\", \"title\"",
+	assert_string_contains(_fake.received[-1].system_prompt, "\"type\": \"offer_quest\",\"title\"",
 			"the prompt describes the offer format")
+	assert_string_contains(_fake.received[-1].system_prompt, "|glowcap|", "and names the id of what she wants (#189)")
 	assert_string_contains(_fake.received[-1].system_prompt, marta.sheet.quest_seed, "and her quest seed")
 
 	# Accept on the card.

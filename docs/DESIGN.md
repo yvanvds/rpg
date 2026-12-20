@@ -160,8 +160,8 @@ validates the reply. The prompt is built from an NPC id and the
 places (the ids `walk_to` targets), the lore entries in its
 [scopes](#knowledge-scopes), its faction, its own sheet, and its
 relationships to the other NPCs and factions, what it carries now (its
-[inventory](#items), as item ids with their names, the ids `give_item`
-takes), who the player appears to be (their race and build, and their
+[inventory](#items), as item ids, the ids `give_item` takes, with the name
+where the id does not say it), who the player appears to be (their race and build, and their
 name only once the NPC has learnt it; see
 [Player character](#player-character)), what they wear and carry, who else is
 within earshot and what they are known for ([Conduct](#conduct)), what it
@@ -291,6 +291,23 @@ with no offer waiting, which the test did not cover before:
 event), so every NPC's busiest prompt is as long as it was. With the news and
 the situation at their longest they grew by 22 characters, the longer title of
 the news section, and stay below those (Elowen 13,898).
+
+**Ids to fetch (#189).** `offer_quest` lists the id of every material and
+ready-made good (about 210 characters), so that an NPC does not guess the id of
+a thing it knows only by name. Before, Marta asked for a `glowcap_mushroom` in
+17 of 50 offers, and the engine threw those away. With the ids, none of 20 live
+offers was rejected (9 of Marta's task, 9 by the other three NPCs, 2 changing an
+offer). Gear is not listed, to save room. It was paid for by writing the action's
+JSON without spaces, by leaving out an owned item's name when its id says it, and
+by cutting a line of Elowen's sheet that repeated her backstory. The budget did
+not move:
+
+| NPC | Busiest before #189 | After | Answering after a lookup |
+|---|---|---|---|
+| Brannoc | 13,621 | 13,739 | 13,491 |
+| Elowen | 13,926 | 13,949 | 13,701 |
+| Fizzwick | 13,537 | 13,654 | 13,633 |
+| Marta | 13,047 | 13,175 | 13,206 |
 
 **Response schema** (passed to the provider as JSON Schema):
 
@@ -1543,7 +1560,7 @@ craft's cap) and tier 1 by the crafting rules (`CraftingRules.item_within_budget
 see [Crafting](#crafting)); its id is `quest_<quest id>`. The engine checks
 the proposal: every target must exist (item and material ids, NPC ids, place
 ids; a name such as "Glowcap", "Elowen" or "the forest edge" is accepted for
-its id), fetch counts are 1 to 10, a deliver must be something the giver owns
+its id, but only a whole one: a `glowcap_soup` is not taken for a glowcap), fetch counts are 1 to 10, a deliver must be something the giver owns
 and go to another NPC, a talk must be with another NPC, and the giver must own
 the reward and what it hands over. An invalid proposal is rejected with the
 reason ("objective 1: unknown item "dragon_egg"") and dropped; the NPC's

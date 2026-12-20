@@ -300,7 +300,7 @@ func test_an_npc_gives_the_player_an_item_she_has() -> void:
 	# Her next prompt knows what she has left.
 	await _say("Thank you!", "You're welcome.", [])
 	var prompt: String = _fake.received[-1].system_prompt
-	assert_string_contains(prompt, "bread: Bread x%d" % (bread_before - 2))
+	assert_string_contains(prompt, "bread x%d" % (bread_before - 2))
 	_conversation.close()
 	marta.inventory.add(_player.inventory.get_item("bread"), 2)
 
