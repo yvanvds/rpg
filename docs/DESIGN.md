@@ -109,6 +109,14 @@ Therefore runtime AI calls must be:
     excludes.
   - Without stdin redirected from `/dev/null`, `claude -p` waits 3 s for stdin
     on every call.
+- **What the CLI adds to the prompt** (2.1.353, recorded with a local server in
+  place of the API, #185): a line that it is a Claude agent before our system
+  prompt, and after the user message an "# Environment" block with the working
+  directory, platform, shell, OS version, some advice on files and `curl`, the
+  model's name and today's date. None of the flags and variables tried leaves
+  the block out (`--bare` was not, since it turns off the login), so a prompt
+  must hold up whatever it says: end the user message with the task, not with
+  the material.
 
 ## AI proposes, engine disposes
 
@@ -713,10 +721,16 @@ is described in [World data](#world-data)):
   things in other words, one of them a little wrong, coloured by who tells it.
   The smart tier never sees the full entry, only the telling, in a section
   "What you know only by hearsay" that says to tell it as such and add nothing.
+- **The engine checks the telling** (#185; `NpcHearsay.is_too_exact`): one that
+  copies more than four words in a row of the entry, or has 22% or more of its
+  meaningful words, is thrown away and asked for once more, within the same
+  20 s. A text short enough to be a telling itself (news of an event) is not
+  checked: it has no particulars to lose.
 - The telling is kept in the [memory](#npc-memory), under an id. A blur that
-  fails (an error, 20 s without an answer, an empty or JSON-wrapped telling)
-  keeps nothing: the entry is left out of that turn, and the next turn it comes
-  up in tries again. Without a memory (the debug chat) rumours stay out.
+  fails (an error, 20 s without an answer, an empty or JSON-wrapped telling,
+  two that were too exact) keeps nothing: the entry is left out of that turn,
+  and the next turn it comes up in tries again. Without a memory (the debug
+  chat) rumours stay out.
 - `NpcHearsay.telling_of(id, subject, text, …)` blurs **any** text for an NPC
   and keeps it under the caller's id (lore uses `lore:<entry id>`), for news of
   events (#117).
@@ -726,6 +740,26 @@ is described in [World data](#world-data)):
   telling: "A gnome city far down the river, with a waterfall turning every
   wheel, and grime settling on the poor streets while moneyed folk buy up the
   engines."
+- **Vague wherever the game runs** (#185). Haiku decides for itself whether to
+  think first, and a telling it answers with at once (2.5 s) recites the entry.
+  How often it did that depended on the working directory, which the CLI names
+  in the prompt (see [Runtime AI providers](#runtime-ai-providers)): 0 of 20
+  times in the default one, 19 of 20 in a gate 2 shard's. So the request for a
+  long text now ends with what to do instead of with the entry. News still ends
+  with the news: in the shard's directory, the same closing words made 15 of 20
+  tellings of a killing too vague to say that he is dead, against 0 of 20
+  without them. Tellings of Gearhaven that the rules of
+  `tests/test_npc_rumour_live.gd` reject, 20 requests per directory, before the
+  engine's check:
+
+  | `user://` under | before | now |
+  |---|---|---|
+  | `~/.local/share` (the default) | 0 | 1 |
+  | a lane's `XDG_DATA_HOME` | 7 | 0 |
+  | a gate 2 shard's | 15 | 0 |
+
+  The check rejects that last one too, all 27 such tellings that were
+  recorded, and none of the 128 good ones that the model thought about.
 
 ### Crafting in several steps
 
