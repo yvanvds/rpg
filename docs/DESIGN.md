@@ -2560,8 +2560,14 @@ walking and running it stays below the horizontal and points no more than
 three, clear of the body, its foot off the ground and the fist at about
 chest height (#70). A short-legged dwarf (Brannoc's build) walking keeps
 the hammer's head off the ground too (#74). The check casts only against
-the posed body, on a collision layer of its own, so a staff's foot near
+the posed body's faces, not into the physics world, so a staff's foot near
 the ground does not meet the world.
+
+Both checks scale the faces and their rays up by 100 before they test one
+against the other (#210). Godot's segment-triangle test takes a segment for
+parallel to a triangle when a product of the segment's length and two of
+the triangle's edges is below an absolute epsilon, so at their own size
+most of the centimetre rays went through the body's 5 mm faces unseen.
 
 Known gaps:
 

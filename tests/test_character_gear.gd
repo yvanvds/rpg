@@ -373,7 +373,7 @@ func test_a_carried_weapon_points_forwards_and_down_and_clears_the_body() -> voi
 				var lowest := INF
 				for i in SHARES:
 					player.seek(player.current_animation_length * i / float(SHARES), true)
-					var hits: Dictionary = await GearClipping.weapon_through(model, get_tree(), HOLDING_ZONES)
+					var hits: Dictionary = await GearClipping.weapon_through(model, HOLDING_ZONES)
 					var label := "%s with the %s, %s at %d%%" % [race, id, clip, 100 * i / SHARES]
 					assert_eq(hits, {}, "%s: clear of the body" % label)
 					lowest = minf(lowest, GearClipping.last_weapon_low)
@@ -431,7 +431,7 @@ func test_the_wrist_keeps_a_weapons_whole_extent_off_the_ground() -> void:
 		var lowest := INF
 		for i in SHARES * 3:
 			player.seek(player.current_animation_length * i / float(SHARES * 3), true)
-			await GearClipping.weapon_through(model, get_tree(), HOLDING_ZONES)
+			await GearClipping.weapon_through(model, HOLDING_ZONES)
 			lowest = minf(lowest, GearClipping.last_weapon_low)
 		assert_gt(lowest, WeaponHold.GROUND_CLEARANCE - 0.005,
 				"%s, walking: no part of it nearer the ground than the wrist allows (%.3f m)" % [id, lowest])
@@ -471,7 +471,7 @@ func test_a_staff_is_carried_upright_and_clears_the_body() -> void:
 			var lowest := INF
 			for i in SHARES:
 				player.seek(player.current_animation_length * i / float(SHARES), true)
-				var hits: Dictionary = await GearClipping.weapon_through(model, get_tree(), HOLDING_ZONES)
+				var hits: Dictionary = await GearClipping.weapon_through(model, HOLDING_ZONES)
 				var label := "%s with the staff, %s at %d%%" % [race, clip, 100 * i / SHARES]
 				assert_eq(hits, {}, "%s: clear of the body" % label)
 				lowest = minf(lowest, GearClipping.last_weapon_low)
@@ -707,12 +707,10 @@ func test_no_body_shows_through_the_chest_pieces_at_the_presets() -> void:
 			CharacterGear.wear(model, GearPiece.find(id))
 			for clip: StringName in [&"idle", &"walk"]:
 				CharacterAnimations.play(player, clip)
-				# Held still, so the frames GearClipping waits for do not play
-				# the clip on past the share (by the frame's time, which varies).
 				player.pause()
 				for share in [0.0, 0.25, 0.5, 0.75]:
 					player.seek(player.current_animation_length * share, true)
-					var hits: PackedVector3Array = await GearClipping.find(model, "chest", get_tree())
+					var hits := GearClipping.find(model, "chest")
 					var through := PackedStringArray()
 					var at_openings := 0
 					for i in hits.size():
