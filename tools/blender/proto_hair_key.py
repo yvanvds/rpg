@@ -262,11 +262,11 @@ def main():
     body_build.write_png(os.path.join(out_dir, albedo), rgba)
     strands = proto_hair.strand_texture(os.path.join(out_dir, "strands.png"))
     obj = proto_hair.build_object(args.style, [cap, as_piece(bust)])
-    triangles = proto_hair.write(out_dir, style, "A", obj, {proto_hair.STRANDS: ("strands.png", strands),
-                                                          HAIR: (albedo, tone)},
+    triangles = proto_hair.write(out_dir, style, "A", [obj], {proto_hair.STRANDS: ("strands.png", strands),
+                                                            HAIR: (albedo, tone)},
                                  {"source": os.path.basename(args.model), "stand_in": args.stand_in,
                                   "key": {"hair": round(hair_blue, 3), "mannequin": round(bust_blue, 3),
-                                          "hair_share": round(share, 3)}})
+                                          "hair_share": round(share, 3)}})[0]
     print(f"{PROG}: {args.style} from {os.path.basename(args.model)}: blueness {hair_blue:.2f} (hair), "
           f"{bust_blue:.2f} (mannequin); {share * 100:.0f}% of the bust is hair; {triangles} triangles; pushed out by "
           f"up to {pushed * 1000:.0f} mm")

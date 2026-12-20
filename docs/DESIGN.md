@@ -2589,12 +2589,31 @@ the game wears until the new set is made ([below](#hair-cut-from-ai-busts-being-
   show is made up, a style doesn't always come out as asked, and the hair is
   no longer than the bust. A data file gives the style it describes, at any
   length, the same every time, without a GPU.
-- **What must improve first** (#202): in the prototypes all the hair at the
-  front streams to the back, which leaves a very big forehead. Hair must be
-  able to fall forward or to the side, with a fringe and a lower hairline
-  where the style asks for it. The hairline's hard edge, the crease at the
-  neck, the gaps at the crown and the regular look go with it. The owner
-  looks at the three styles again before the rest is made.
+- **What was improved first** (#202): in #179's prototypes all the hair at the
+  front streamed to the back, which left a very big forehead. Now a style's
+  guides can start behind the hairline and come down over it, or run from a
+  parting across the forehead, so it can have a fringe, side-swept hair and
+  loose locks. Clumps curl, lean together into bigger locks, and differ in
+  width, length and strands. The hairline, the roots and the tips thin out
+  strand by strand instead of ending in an edge. **The owner still has to
+  approve the look** on the three styles; the rest waits for that.
+- **The strands need a shader of their own**: the share of the strands that is
+  there is in the vertex colour's green, and which go first is in the strand
+  texture's alpha. The surface is cut, not blended (an alpha scissor, smoothed
+  by MSAA). It is `tools/proto_hair.gdshader` for now; the game's hair shader
+  gets it when the styles go in the game (#203).
+- **Triangle budget** (proposed in #202, not approved yet): LOD0 at most
+  25,000, LOD1 8,000, LOD2 2,500. Every level is made from the same clumps,
+  with fewer rings and faces, and LOD2 with half the clumps, wider. LOD0 is
+  for close-ups (the creator, a conversation); at the player camera's distance
+  (3.5 m) LOD1 already looks the same.
+
+  | Triangles, cap included | LOD0 | LOD1 | LOD2 |
+  |---|---|---|---|
+  | `hair_receding_long` | 13,906 | 4,026 | 1,256 |
+  | `hair_side_braid` | 13,442 | 3,974 | 1,546 |
+  | `hair_wild_mane` | 24,314 | 7,166 | 1,922 |
+
 - **Hairstyles don't stop at the shoulders.** Long hair hangs as long as its
   style is, so it has to move with the body instead of staying rigid on the
   head (#203; how is not decided yet).
@@ -2605,9 +2624,8 @@ the game wears until the new set is made ([below](#hair-cut-from-ai-busts-being-
   method; its header describes the data files in
   `tools/blender/proto_hair_styles/`), `tools/blender/proto_hair_key.py` (the
   colour cut, not chosen), `tools/blender/proto_hair.py` (the scalp cap, which
-  both use) and `tools/render_proto_hair.gd` (the comparison grids). None of
-  them writes to `assets/`. The clumps take 15,600 to 24,000 triangles, over
-  the pipeline's 12,000 for hair; #202 proposes a budget.
+  both use) and `tools/render_proto_hair.gd` (the comparison grids, close-ups
+  and LODs). None of them writes to `assets/`.
 
 #### Hair cut from AI busts (being replaced)
 

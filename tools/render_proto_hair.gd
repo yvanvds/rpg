@@ -1,49 +1,65 @@
 extends SceneTree
-## Renders the hair prototypes of #179 side by side: for each style, one grid
-## with option A (cut by colour from an AI bust, tools/blender/
-## proto_hair_key.py) next to option B (sculpted clumps, tools/blender/
-## proto_hair_clumps.py), on the human, elf and dwarf presets (a row each),
-## standing idle, from the front, three-quarters and the back, under the game's environment
-## and in the game's hair shader.
+## Renders the hair prototypes of #179 and #202: for each style, one grid of
+## one or two directories of prototypes side by side (two methods, or the same
+## method before and after a change), on the human, elf and dwarf presets (a
+## row each), standing idle, under the game's environment and in the game's
+## hair shader (or, for hair that says so in its sidecar, tools/
+## proto_hair.gdshader, the same cut out strand by strand).
 ##
-## It writes <out>/<id>_grid.png and nothing else. An option with no model of
-## a style leaves its half empty, and says so. It needs a real renderer, not
-## --headless. From the repo root:
+## It writes <out>/<id>_grid.png and nothing else. Where the other directory
+## has a style, one with no model of it leaves its half empty, and says so. It
+## needs a real renderer, not --headless. From the repo root:
 ##
-##     xvfb-run -a godot --path . -s tools/render_proto_hair.gd -- --out DIR [--a DIR] [--b DIR] [--only ID]... [--tile PIXELS]
+##     xvfb-run -a godot --path . -s tools/render_proto_hair.gd -- --out DIR [--a DIR] [--b DIR] [--a-name TEXT]
+##         [--b-name TEXT] [--only ID]... [--views NAME,NAME...] [--lod N] [--tile PIXELS]
 ##
-## Both options are made on the neutral body and sit rigid on the head, as a
+## The directories are the ones the two prototype tools wrote (tools/blender/
+## proto_hair_key.py and proto_hair_clumps.py); at least one is needed. --views
+## picks from VIEWS (by default front, three-quarter and back). --lod renders a
+## lower level of detail.
+##
+## The hair is made on the neutral body and sits rigid on the head, as a
 ## hairstyle does in the game; what hangs below the chin is draped, here only,
 ## on each preset's own neck, shoulders and back (drape()), so a dwarf's do
 ## not swallow hair that a finished, rigged style would lay over them.
-##
-## --a and --b are the directories the two prototype tools wrote; at least one
-## is needed.
 
 const BASE_BODY := preload("res://scenes/characters/base_body.tscn")
 const ENVIRONMENT := preload("res://scenes/env/world_environment.tscn")
 const HAIR_MATERIAL := preload("res://assets/hair/hair.tres")
+const STRANDS_SHADER := preload("res://tools/proto_hair.gdshader")
 const RACES: Array[String] = ["human", "elf", "dwarf"]
 ## A hair colour for each race's row, as in tests/test_hair_showcase.gd: dark
 ## brown, flaxen and grey.
 const COLOURS: Array[String] = ["#3b2a1c", "#d8c08e", "#8c8782"]
-const VIEWS := {"front": 0.0, "three-quarter": -40.0, "back": 180.0}
+## The views: how far the character is turned (degrees), how far away the
+## camera stands (metres), how far above the head joint it looks, and how far
+## above that point it stands. At the default --tile, "play distance" shows the
+## character as large as the player's camera does (3.5 m away, 70 degrees) on a
+## screen 1080 pixels high.
+const VIEWS := {
+	"front": [0.0, 1.42, -0.07, 0.06],
+	"three-quarter": [-40.0, 1.42, -0.07, 0.06],
+	"three-quarter right": [40.0, 1.42, -0.07, 0.06],
+	"side": [-90.0, 1.42, -0.07, 0.06],
+	"back": [180.0, 1.42, -0.07, 0.06],
+	"hairline": [-22.0, 0.62, 0.09, 0.02],
+	"crown": [-30.0, 0.72, 0.1, 0.5],
+	"nape": [180.0, 0.8, 0.0, 0.03],
+	"play distance": [-40.0, 4.13, -0.4, 0.5],
+}
+const DEFAULT_VIEWS: Array[String] = ["front", "three-quarter", "back"]
 const OPTIONS := {"a": "A: AI bust, cut by colour", "b": "B: sculpted clumps"}
 const DEFAULT_TILE := 420
 const CAPTION := 34
-## The camera: its field of view, how far it stands from the head, and how
-## far below the head joint it looks, so hair to the chest is in view.
 const FOV := 26.0
-const DISTANCE := 1.42
-const LOOK_DOWN := 0.07
 ## How much of the occlusion painted into the vertex colours shows.
 const OCCLUSION := 0.85
 ## Hair is rigid on the head down to DRAPE_TOP and follows the body from
 ## DRAPE_BOTTOM on (the neutral body's heights, metres: its chin and its
 ## collar). It moves as the body's skin around it does, the nearest counting
 ## most, over about DRAPE_REACH; one body vertex in DRAPE_STEP is enough.
-const DRAPE_TOP := 1.61
-const DRAPE_BOTTOM := 1.51
+const DRAPE_TOP := 1.64
+const DRAPE_BOTTOM := 1.49
 const DRAPE_REACH := 0.04
 const DRAPE_STEP := 3
 ## The arms, which move on their own, lie further out than this.
@@ -59,14 +75,15 @@ func _init() -> void:
 	_render_all.call_deferred(options)
 
 
-## The command line as a dictionary: out, a, b, only, tile and error ("" when
-## it is valid).
+## The command line as a dictionary: out, a, b, a-name, b-name, only, views,
+## lod, tile and error ("" when it is valid).
 static func parse_args(args: PackedStringArray) -> Dictionary:
-	var options := {"out": "", "a": "", "b": "", "only": [] as Array[String], "tile": DEFAULT_TILE, "error": ""}
+	var options := {"out": "", "a": "", "b": "", "a-name": OPTIONS.a, "b-name": OPTIONS.b, "only": [] as Array[String],
+			"views": DEFAULT_VIEWS.duplicate(), "lod": 0, "tile": DEFAULT_TILE, "error": ""}
 	var i := 0
 	while i < args.size():
 		var name := args[i].trim_prefix("--")
-		if not args[i].begins_with("--") or not name in ["out", "a", "b", "only", "tile"]:
+		if not args[i].begins_with("--") or not options.has(name) or name == "error":
 			options.error = "unknown argument %s" % args[i]
 			return options
 		if i + 1 >= args.size():
@@ -75,8 +92,10 @@ static func parse_args(args: PackedStringArray) -> Dictionary:
 		i += 1
 		if name == "only":
 			options.only.append(args[i])
-		elif name == "tile":
-			options.tile = args[i].to_int()
+		elif name == "views":
+			options.views.assign(args[i].split(","))
+		elif name in ["tile", "lod"]:
+			options[name] = args[i].to_int()
 		else:
 			options[name] = args[i]
 		i += 1
@@ -86,6 +105,11 @@ static func parse_args(args: PackedStringArray) -> Dictionary:
 		options.error = "--a or --b is required"
 	elif options.tile < 32 or options.tile > 1024:
 		options.error = "--tile must be from 32 to 1024 pixels"
+	elif options.lod < 0:
+		options.error = "--lod must be 0 or more"
+	for view: String in options.views:
+		if options.error == "" and not VIEWS.has(view):
+			options.error = "no view \"%s\" (expected some of %s)" % [view, ", ".join(VIEWS.keys())]
 	for side: String in OPTIONS:
 		if options.error == "" and options[side] != "" and not DirAccess.dir_exists_absolute(options[side]):
 			options.error = "no directory %s" % options[side]
@@ -107,10 +131,12 @@ static func prototypes(dir: String) -> Dictionary:
 	return found
 
 
-## The mesh of [param prototype] (a sidecar from [method prototypes]) in the
-## game's hair material, or null (with an error).
-static func load_mesh(prototype: Dictionary) -> Mesh:
-	var path: String = prototype.dir.path_join(prototype.id + ".glb")
+## The mesh of [param prototype] (a sidecar from [method prototypes]) at the
+## level of detail [param lod] in the game's hair material, or cut out strand
+## by strand where its sidecar says "strands"; null (with an error) if it
+## cannot be loaded.
+static func load_mesh(prototype: Dictionary, lod := 0) -> Mesh:
+	var path: String = prototype.dir.path_join(prototype.id + ("_lod%d" % lod if lod > 0 else "") + ".glb")
 	var document := GLTFDocument.new()
 	var state := GLTFState.new()
 	if document.append_from_file(path, state) != OK:
@@ -135,6 +161,8 @@ static func load_mesh(prototype: Dictionary) -> Mesh:
 			return null
 		image.generate_mipmaps()
 		var material := HAIR_MATERIAL.duplicate() as ShaderMaterial
+		if prototype.get("strands", false):
+			material.shader = STRANDS_SHADER
 		material.set_shader_parameter(&"albedo_texture", ImageTexture.create_from_image(image))
 		material.set_shader_parameter(&"shade", float(wanted.shade))
 		material.set_shader_parameter(&"ao_strength", OCCLUSION)
@@ -234,12 +262,12 @@ func _render_all(options: Dictionary) -> void:
 		for side: String in OPTIONS:
 			if not sides[side].has(id):
 				continue
-			var mesh := load_mesh(sides[side][id])
+			var mesh := load_mesh(sides[side][id], options.lod)
 			if mesh == null:
 				failed = true
 				continue
-			tiles[side] = await _render_option(stage, mesh)
-		var grid := await _compose(id, tiles, options.tile)
+			tiles[side] = await _render_option(stage, mesh, options.views)
+		var grid := await _compose(id, tiles, options)
 		var file: String = options.out.path_join(id + "_grid.png")
 		failed = grid.save_png(file) != OK or failed
 		print("render_proto_hair.gd: wrote %s" % ProjectSettings.globalize_path(file))
@@ -283,7 +311,7 @@ static func stand(model: Node3D) -> void:
 
 
 ## The tiles of one option's [param mesh]: a row of views per race.
-func _render_option(stage: Dictionary, mesh: Mesh) -> Array:
+func _render_option(stage: Dictionary, mesh: Mesh, views: Array[String]) -> Array:
 	var rows := []
 	for i in RACES.size():
 		var model: Node3D = stage.models[i]
@@ -291,11 +319,11 @@ func _render_option(stage: Dictionary, mesh: Mesh) -> Array:
 		var piece := put_on(model, mesh, Color.html(COLOURS[i]), stage.neutral)
 		var skeleton := model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
 		var row: Array[Image] = []
-		for view: String in VIEWS:
-			model.rotation_degrees = Vector3(0.0, VIEWS[view], 0.0)
+		for view in views:
+			model.rotation_degrees = Vector3(0.0, VIEWS[view][0], 0.0)
 			var joint := skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone(&"Head")).origin
-			var target := Vector3(0.0, joint.y - LOOK_DOWN, 0.0)
-			stage.camera.position = target + Vector3(0.0, 0.06, DISTANCE)
+			var target := Vector3(0.0, joint.y + VIEWS[view][2], 0.0)
+			stage.camera.position = target + Vector3(0.0, VIEWS[view][3], VIEWS[view][1])
 			stage.camera.look_at(target)
 			for frame in 4:
 				await process_frame
@@ -307,26 +335,28 @@ func _render_option(stage: Dictionary, mesh: Mesh) -> Array:
 	return rows
 
 
-## One image of [param tiles] (option -> rows of views), option A's half next
-## to option B's, with captions.
-func _compose(id: String, tiles: Dictionary, tile: int) -> Image:
-	var half := tile * VIEWS.size()
+## One image of [param tiles] (option -> rows of views): the halves of the
+## options asked for next to each other, with captions.
+func _compose(id: String, tiles: Dictionary, options: Dictionary) -> Image:
+	var tile: int = options.tile
+	var views: Array[String] = options.views
+	var half := tile * views.size()
 	var gap := tile / 12
-	var size := Vector2i(half * 2 + gap, CAPTION * 2 + tile * RACES.size())
+	var shown: Array = OPTIONS.keys().filter(func(side: String) -> bool: return options[side] != "")
 	var viewport := SubViewport.new()
-	viewport.size = size
+	viewport.size = Vector2i(half * shown.size() + gap * (shown.size() - 1), CAPTION * 2 + tile * RACES.size())
 	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	root.add_child(viewport)
 	var left := 0
-	for side: String in OPTIONS:
-		_caption(viewport, "%s  |  %s" % [id, OPTIONS[side]], Rect2(left, 0, half, CAPTION))
-		for v in VIEWS.size():
-			_caption(viewport, VIEWS.keys()[v], Rect2(left + v * tile, CAPTION, tile, CAPTION))
+	for side: String in shown:
+		_caption(viewport, "%s  |  %s" % [id, options[side + "-name"]], Rect2(left, 0, half, CAPTION))
+		for v in views.size():
+			_caption(viewport, views[v], Rect2(left + v * tile, CAPTION, tile, CAPTION))
 		if not tiles.has(side):
 			_caption(viewport, "no model yet", Rect2(left, CAPTION * 2, half, tile * RACES.size()))
 		else:
 			for row in RACES.size():
-				for v in VIEWS.size():
+				for v in views.size():
 					var picture := TextureRect.new()
 					picture.texture = ImageTexture.create_from_image(tiles[side][row][v])
 					picture.position = Vector2(left + v * tile, CAPTION * 2 + row * tile)
