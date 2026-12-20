@@ -3632,10 +3632,10 @@ The first milestone is a vertical slice.
   which need only Python's standard library, are covered by
   `tests/test_asset_pipeline.gd`, and `vast_session.py`'s runs, against a
   fake vast.ai CLI, by `tests/test_vast_session.gd`. `tests/test_cleanup_generated.gd`
-  covers the cleanup's runs with a fake Blender in CI and cleans up a
-  scripted messy chest and shrub where Blender is installed (#88),
-  squares up a scripted leaning box (#102) and rounds up a scripted oval
-  barrel (#126);
+  covers the cleanup's runs with a fake Blender in CI; where Blender is
+  installed, the other `tests/test_cleanup_*.gd` scripts clean up a
+  scripted messy chest and shrub (#88), square up a scripted leaning box
+  (#102) and round up a scripted oval barrel (#126), among others;
   `tools/render_cleanup_review.gd` renders the results for review. The
   runbook is
   [`ASSET_PIPELINE.md`](ASSET_PIPELINE.md); the licences are in
@@ -3649,8 +3649,10 @@ The first milestone is a vertical slice.
   user timer (`tools/run_llm_tests.sh`, `tools/systemd/`), with the `claude`
   CLI logged in there: no API key and no cloud runner. A failure files a `bug`
   issue (decided 2026-12-13; see
-  [`CLAUDE.md`](../CLAUDE.md#tests-that-need-the-runtime-ai)). The gates
-  can run in two worktrees at once (`/work-issues` lanes, #106): each lane
+  [`CLAUDE.md`](../CLAUDE.md#tests-that-need-the-runtime-ai)). Locally,
+  `tools/run_tests.py` shares the test scripts out over a few Godot
+  processes, each with its own `user://` (#181); CI runs them in one. The
+  gates can run in two worktrees at once (`/work-issues` lanes, #106): each lane
   sets its own `XDG_DATA_HOME`, so its `user://` is its own; see
   [`CLAUDE.md`](../CLAUDE.md#parallel).
 

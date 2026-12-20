@@ -47,8 +47,8 @@ func _probe(data_home: String, label: String) -> Dictionary:
 
 
 func test_user_dir_follows_xdg_data_home() -> void:
-	# In a lane this is the lane's own XDG_DATA_HOME; in CI and the main
-	# checkout (unset) it is ~/.local/share.
+	# Under tools/run_tests.py this is the shard's own XDG_DATA_HOME; in one
+	# process, as in CI (unset), it is ~/.local/share.
 	assert_false(ProjectSettings.get_setting("application/config/use_custom_user_dir", false),
 		"project.godot sets no custom user dir (expected_user_dir assumes Godot's default layout)")
 	assert_eq(OS.get_user_data_dir(),

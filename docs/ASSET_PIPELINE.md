@@ -2118,8 +2118,8 @@ its area, and holds at 512 voxels; see [Thin gear](#thin-gear)), a ghost
 waistcoat (`--shape waistcoat`: the vest, its hem cut to two points in
 front that hang 12 cm lower than its back, so the hem lies on a plane
 about 20° off level; see [Ghost garments](#ghost-garments)) and a
-leafy shrub (`--shape shrub`: 600 loose leaves). The GUT test
-`tests/test_cleanup_generated.gd` cleans the chest, the crate, the box (as
+leafy shrub (`--shape shrub`: 600 loose leaves). The GUT tests
+`tests/test_cleanup_*.gd` clean the chest, the crate, the box (as
 a container, which it squares up, and as a prop, which it leaves leaning),
 the bin (whose floor must have no holes), the barrel (as a vessel, whose
 LOD0 must be round within 2% at every height, and as a prop, which it

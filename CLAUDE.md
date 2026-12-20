@@ -43,26 +43,42 @@ Godot 4.8 binary on `PATH`. All commands are headless and need no display.
    `--import` alone exits 0 even when a script has parse errors, which is why
    the `--check-only` pass is part of this gate.
 
-2. **Unit tests (GUT).** Runs every `test_*.gd` under `tests/`; exits non-zero
-   when a test fails:
+2. **Unit tests (GUT).** Runs every `test_*.gd` under `tests/`, shared out
+   over a few Godot processes (shards), each with its own `user://`; exits
+   non-zero when a test fails, or when a script didn't run or ran no tests:
 
    ```sh
-   godot --headless -s addons/gut/gut_cmdln.gd -gdir=res://tests -ginclude_subdirs -gexit
+   tools/run_tests.py
    ```
 
    Run gate 1 first: on a fresh clone with no `.godot/` cache, GUT quits with
-   exit code 0 without running any tests. GUT also skips, with only a warning,
-   a test script that fails to parse; gate 1 is what catches that.
+   exit code 0 without running any tests, and it skips, with only a warning, a
+   test script that fails to parse. `tools/run_tests.py` fails on both, but
+   gate 1 is what shows the error.
+
+Measured in #181 on the owner's machine (24 cores, so 4 shards, Blender
+installed) with nothing else running: gate 1 takes about 95 s, and gate 2
+about 270 s with `RPG_SKIP_LLM_TESTS=1`, or about 505 s with the live-LLM
+tests, which run after the shards, in one process with the caller's `user://`.
+The same tests in one process
+(`godot --headless -s addons/gut/gut_cmdln.gd -gdir=res://tests -ginclude_subdirs -gexit`,
+as CI runs them) took about 825 s there without the live tests. Give a command
+that runs gate 2 at least twice these times before cutting it off.
+
+Most of gate 2 is the tests that run Blender (`tests/test_cleanup_*.gd`). It
+takes at least as long as its longest script, so split a script that grows
+past a shard's share; each run prints its slowest ones.
 
 There is no formatter or linter gate yet.
 
 ### CI
 
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs both gates on every
-pull request and on every push to `main`, on `ubuntu-latest`. It also fails
-when GUT ran zero tests. The Godot version CI uses is pinned in that file's
-`GODOT_VERSION`; when the project moves to a new Godot version, change it there
-and in [`docs/DESIGN.md`](docs/DESIGN.md#tech-choices) together.
+pull request and on every push to `main`, on `ubuntu-latest`, gate 2 in one
+process instead of shards. It also fails when GUT ran zero tests. The Godot
+version CI uses is pinned in that file's `GODOT_VERSION`; when the project
+moves to a new Godot version, change it there and in
+[`docs/DESIGN.md`](docs/DESIGN.md#tech-choices) together.
 
 ### Tests that need the runtime AI
 
@@ -106,17 +122,20 @@ own worktree, `~/.cache/work-issues/rpg/lane-<x>` on branch `wi/lane-<x>`
   theme errors, because the theme loads before the fonts are imported; they
   are harmless, and the next run doesn't print them.
 - Setup (every batch): none; gate 1 reimports what changed.
-- Load: with both gates running in two lanes at once, each lane took about
-  405 s (gate 1 about 75 s, gate 2 about 330 s), against about 385 s for one
-  checkout alone. The load average peaked near 12 on 24 cores, and no test
-  failed under it.
+- Load (measured again in #181): with both gates running in two lanes at
+  once, each lane took about 445 s (gate 1 about 100 s, gate 2 about 345 s),
+  against about 365 s for one checkout alone. The load average peaked near 43
+  on 24 cores (23 for one checkout), at least 21 GB of the 61 GB of memory
+  stayed available, and no test failed under it. Don't raise `--shards` in a
+  lane.
 - Env for parallel runs, in every command:
   `XDG_DATA_HOME=$HOME/.cache/work-issues/rpg/xdg-data/lane-<x>`,
   `RPG_SKIP_LLM_TESTS=1` and
   `RPG_ASSET_DATA=${RPG_ASSET_DATA:-<main checkout>/asset_runs}`.
   - `XDG_DATA_HOME` gives each lane its own `user://`, which nearly every
     test writes to at fixed paths: Godot on Linux keeps user data under
-    `$XDG_DATA_HOME/godot/app_userdata/rpg/`
+    `$XDG_DATA_HOME/godot/app_userdata/rpg/`, and `tools/run_tests.py` gives
+    each of its shards a directory under `$XDG_DATA_HOME/rpg-gate2/`
     ([`tests/test_user_data_isolation.gd`](tests/test_user_data_isolation.gd)
     checks it). It must be absolute (Godot ignores a relative one), outside
     the worktree (Godot would import it, and `git status` would show it) and
@@ -136,7 +155,9 @@ own worktree, `~/.cache/work-issues/rpg/lane-<x>` on branch `wi/lane-<x>`
   directories (`tempfile` in the Blender scripts), never to a fixed `/tmp`
   path or the real `~/.cache` (`tests/test_vast_session.gd` points
   `RPG_VAST_STATE`, and `HOME` where a run could write there, at its
-  scratch directory). Nothing listens on a port.
+  scratch directory). `tools/run_tests.py` itself keeps its shards' user data
+  and logs under `~/.cache/rpg-gate2/` when `XDG_DATA_HOME` is not set.
+  Nothing listens on a port.
   Renders use `xvfb-run -a`, which picks a free display; the gates need
   none. A headless import only reads `~/.config/godot/`. Lanes never use
   `~/.cache/rpg-llm-tests/`, the weekly run's worktree.
