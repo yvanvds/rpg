@@ -116,7 +116,7 @@ func test_screenshots_of_every_piece() -> void:
 				_scene.set_walking(clip == &"walk")
 				player.seek(player.current_animation_length * (0.25 if clip == &"walk" else 0.0), true)
 				player.pause()
-				await _report_clipping(outfit, label, clip)
+				_report_clipping(outfit, label, clip)
 				var head := _head()
 				var middle := Vector3(0.0, head.y * 0.55, 0.0)
 				var away := head.y * 1.75
@@ -143,7 +143,7 @@ func _head_size() -> float:
 func _report_clipping(outfit: String, label: String, clip: StringName) -> void:
 	if not CharacterGear.worn(_scene.model).has("chest"):
 		return
-	var hits: PackedVector3Array = await GearClipping.find(_scene.model, "chest", get_tree())
+	var hits := GearClipping.find(_scene.model, "chest")
 	if hits.is_empty():
 		return
 	var zones := {}

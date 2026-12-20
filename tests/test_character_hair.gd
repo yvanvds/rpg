@@ -240,7 +240,7 @@ func test_a_long_beard_lies_on_the_breastplate_standing_and_mid_walk() -> void:
 		CharacterAnimations.play(player, &"walk")
 		for share in [0.0, 0.25, 0.5, 0.75]:
 			player.seek(player.current_animation_length * share, true)
-			var covered := await _covered_by_plate(model)
+			var covered := _covered_by_plate(model)
 			gut.p("%s, %d%% of the walk: %d of %d beard vertices under the breastplate"
 					% [race, int(share * 100), covered.x, covered.y])
 			assert_lt(covered.x, covered.y * COVERED_SHARE,
@@ -258,27 +258,13 @@ func _covered_by_plate(model: Node3D) -> Vector2i:
 	var indices: PackedInt32Array = plate.indices
 	for i in indices.size():
 		faces.append(plate.positions[indices[i]])
-	var shape := ConcavePolygonShape3D.new()
-	shape.backface_collision = true
-	shape.set_faces(faces)
-	var world := get_tree().root.world_3d
-	var body_rid := PhysicsServer3D.body_create()
-	PhysicsServer3D.body_set_mode(body_rid, PhysicsServer3D.BODY_MODE_STATIC)
-	PhysicsServer3D.body_add_shape(body_rid, shape.get_rid())
-	PhysicsServer3D.body_set_space(body_rid, world.space)
-	PhysicsServer3D.body_set_collision_layer(body_rid, GearClipping.WEAPON_CHECK_LAYER)
-	await get_tree().physics_frame
-	var space := PhysicsServer3D.space_get_direct_state(world.space)
+	var surface := GearClipping.surface(faces)
 	# The rays are cast in the skeleton's space, where the plate's faces
 	# are, and the character faces +Z.
 	var covered := 0
 	for point: Vector3 in beard.positions:
-		var query := PhysicsRayQueryParameters3D.create(point, point + Vector3.BACK * PLATE_REACH,
-				GearClipping.WEAPON_CHECK_LAYER)
-		query.hit_back_faces = true
-		if not space.intersect_ray(query).is_empty():
+		if not GearClipping.cross(surface, point, point + Vector3.BACK * PLATE_REACH).is_empty():
 			covered += 1
-	PhysicsServer3D.free_rid(body_rid)
 	return Vector2i(covered, beard.positions.size())
 
 

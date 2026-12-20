@@ -146,7 +146,7 @@ func test_three_npcs_stand_on_their_base_bodies_and_fizzwick_on_kaykit() -> void
 			GearPiece.find("staff"), "Elowen with her staff")
 	# Standing, he carries it pointing down and forwards, clear of the body.
 	var brannoc_model: Node3D = _spawner.get_npc("brannoc").get_node("Visual/Model")
-	var hits: Dictionary = await GearClipping.weapon_through(brannoc_model, get_tree(), HOLDING_ZONES)
+	var hits: Dictionary = await GearClipping.weapon_through(brannoc_model, HOLDING_ZONES)
 	assert_eq(hits, {}, "standing, the hammer is clear of Brannoc's body")
 	assert_lt(GearClipping.last_weapon_axis.y, -0.5, "carried pointing down")
 	assert_gt(GearClipping.last_weapon_axis.z, 0.3, "and forwards")
@@ -154,7 +154,7 @@ func test_three_npcs_stand_on_their_base_bodies_and_fizzwick_on_kaykit() -> void
 	# Standing, she holds her staff upright beside her, its foot just off
 	# the ground.
 	var elowen_model: Node3D = _spawner.get_npc("elowen").get_node("Visual/Model")
-	hits = await GearClipping.weapon_through(elowen_model, get_tree(), HOLDING_ZONES)
+	hits = await GearClipping.weapon_through(elowen_model, HOLDING_ZONES)
 	assert_eq(hits, {}, "standing, the staff is clear of Elowen's body")
 	assert_gt(GearClipping.last_weapon_axis.y, 0.95, "held upright")
 	assert_between(GearClipping.last_weapon_low, 0.0, CharacterGear.UPRIGHT_CLEARANCE + 0.01,
@@ -265,7 +265,7 @@ func test_elowen_walks_with_her_staff_upright() -> void:
 	var lowest := INF
 	for i in WALK_SAMPLES:
 		await wait_physics_frames(3)
-		var hits: Dictionary = await GearClipping.weapon_through(model, get_tree(), HOLDING_ZONES)
+		var hits: Dictionary = await GearClipping.weapon_through(model, HOLDING_ZONES)
 		var label := "walking, sample %d" % i
 		assert_eq(hits, {}, "%s: the staff is clear of her body" % label)
 		assert_gt(GearClipping.last_weapon_axis.y, 0.95, "%s: the staff stands upright in her hand" % label)
@@ -309,7 +309,7 @@ func test_brannoc_walks_with_his_hammer_pointing_down() -> void:
 	var lowest := INF
 	for i in WALK_SAMPLES:
 		await wait_physics_frames(3)
-		var hits: Dictionary = await GearClipping.weapon_through(model, get_tree(), HOLDING_ZONES)
+		var hits: Dictionary = await GearClipping.weapon_through(model, HOLDING_ZONES)
 		var axis := GearClipping.last_weapon_axis
 		var label := "walking, sample %d" % i
 		assert_eq(hits, {}, "%s: the hammer is clear of his body" % label)

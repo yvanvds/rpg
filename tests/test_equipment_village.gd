@@ -260,7 +260,7 @@ func test_a_jerkin_crafted_in_chosen_colours_is_worn_with_a_helmet_and_a_sword()
 	var skeleton: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
 	assert_not_null(skeleton.get_node_or_null(CharacterGear.HOLD_NODE), "the hand holds the sword")
 	assert_eq(_player.current_animation, &"idle")
-	var hits: Dictionary = await GearClipping.weapon_through(model, get_tree(), PackedStringArray(["hands"]))
+	var hits: Dictionary = await GearClipping.weapon_through(model, PackedStringArray(["hands"]))
 	assert_eq(hits, {}, "the sword is clear of the body")
 	assert_lt(GearClipping.last_weapon_axis.y, -0.5, "carried pointing down")
 	assert_gt(GearClipping.last_weapon_axis.z, 0.3, "and forwards")

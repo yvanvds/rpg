@@ -19,11 +19,19 @@ extends RefCounted
 ##
 ## [method weapon_through] does the same for a held weapon: where its edges
 ## cross the posed body.
+##
+## The rays are segments cast at a [method surface] with [method cross],
+## which other tests use too.
 
-## The collision layer the posed body is put on for [method weapon_through]
-## (the last one, which the game does not use), so its rays meet only the
-## body, not the world round it (a staff's foot is near the ground).
-const WEAPON_CHECK_LAYER := 1 << 31
+## How much the faces and the segments are scaled up before they are tested
+## against each other (#210). Godot's segment-triangle test (Geometry3D,
+## TriangleMesh and the physics server's trimeshes alike) takes a segment for
+## parallel to a triangle when e1 . (segment x e2), which grows with the
+## segment's length times two of the triangle's edges, is within an absolute
+## epsilon (1e-5) of zero. At their own size, a 4 cm segment met about one
+## in five of the base body's 5 mm triangles, and a 1 cm one hardly any.
+## Scaled up by 100, the product is a million times bigger.
+const SCALE := 100.0
 ## How far the rays look (metres).
 const OUTWARD := 0.04
 const INWARD := 0.025
@@ -44,10 +52,8 @@ static var last_weapon_grip := Vector3.ZERO
 
 ## The body vertices of [param model] (a base-body instance wearing the
 ## piece in [param slot]) that show through the piece, as skeleton-space
-## positions. The rays are cast in [param tree]'s world, after a physics
-## frame (await it).
-static func find(model: Node, slot: String, tree: SceneTree) -> PackedVector3Array:
-	var world := tree.root.world_3d
+## positions, in the skeleton's current pose.
+static func find(model: Node, slot: String) -> PackedVector3Array:
 	var skeleton: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
 	var piece := CharacterGear.piece_mesh(model, slot)
 	var body: MeshInstance3D = skeleton.find_child("Body", true, false)
@@ -75,15 +81,7 @@ static func find(model: Node, slot: String, tree: SceneTree) -> PackedVector3Arr
 	if agreement < 0.0:
 		for i in normals.size():
 			normals[i] = -normals[i]
-	var shape := ConcavePolygonShape3D.new()
-	shape.backface_collision = true
-	shape.set_faces(faces)
-	var body_rid := PhysicsServer3D.body_create()
-	PhysicsServer3D.body_set_mode(body_rid, PhysicsServer3D.BODY_MODE_STATIC)
-	PhysicsServer3D.body_add_shape(body_rid, shape.get_rid())
-	PhysicsServer3D.body_set_space(body_rid, world.space)
-	await tree.physics_frame
-	var space := PhysicsServer3D.space_get_direct_state(world.space)
+	var shape := surface(faces)
 
 	var skin := posed(body, skeleton)
 	var colors: PackedColorArray = body.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
@@ -95,14 +93,13 @@ static func find(model: Node, slot: String, tree: SceneTree) -> PackedVector3Arr
 		if not shown[i] or not bounds.has_point(point):
 			continue
 		var normal: Vector3 = skin.normals[i]
-		if not _cast(space, point + normal * 0.0005, normal, OUTWARD).is_empty():
+		if not _cast(shape, point + normal * 0.0005, normal, OUTWARD).is_empty():
 			continue
-		var into := _cast(space, point - normal * 0.0005, -normal, INWARD)
+		var into := _cast(shape, point - normal * 0.0005, -normal, INWARD)
 		if not into.is_empty() and normals[into.face_index].dot(normal) > 0.0:
 			through.append(point)
 			last_zones.append(GearPiece.zone_names()[int(floor(colors[i].a * 16.0))])
 			last_depths.append(point.distance_to(into.position))
-	PhysicsServer3D.free_rid(body_rid)
 	return through
 
 
@@ -176,26 +173,44 @@ static func _shown_mask(model: Node) -> PackedByteArray:
 	return shown
 
 
+## [param faces] (three corners each, in metres) as a surface for
+## [method cross]: scaled up by [constant SCALE].
+static func surface(faces: PackedVector3Array) -> TriangleMesh:
+	var scaled := PackedVector3Array()
+	scaled.resize(faces.size())
+	for i in faces.size():
+		scaled[i] = faces[i] * SCALE
+	var mesh := TriangleMesh.new()
+	mesh.create_from_faces(scaled)
+	return mesh
+
+
+## Where the segment from [param from] to [param to] (metres) first crosses
+## one of [param mesh]'s faces, from either side: {"position" (metres),
+## "face_index" (the face's place in the faces [method surface] was made
+## from)}, or {} if it crosses none.
+static func cross(mesh: TriangleMesh, from: Vector3, to: Vector3) -> Dictionary:
+	var hit := mesh.intersect_segment(from * SCALE, to * SCALE)
+	if hit.is_empty():
+		return {}
+	return {"position": hit.position / SCALE, "face_index": hit.face_index}
+
+
 ## The piece's first face a ray from [param from] along [param direction]
-## meets within [param length], as intersect_ray reports it, or {}.
-static func _cast(space: PhysicsDirectSpaceState3D, from: Vector3, direction: Vector3, length: float) -> Dictionary:
-	var query := PhysicsRayQueryParameters3D.create(from, from + direction * length)
-	query.hit_back_faces = true
-	query.hit_from_inside = true
-	return space.intersect_ray(query)
+## meets within [param length], as [method cross] reports it, or {}.
+static func _cast(mesh: TriangleMesh, from: Vector3, direction: Vector3, length: float) -> Dictionary:
+	return cross(mesh, from, from + direction * length)
 
 
 ## Where the weapon [param model] holds passes through its body, in the
 ## pose the skeleton is next drawn in: it awaits the skeleton's update, so
-## the hand's WeaponHold is in the pose, then a physics frame (await it;
-## seek a paused clip before it, not from inside the update). Every edge of
-## the weapon's mesh is cast against the posed body's faces outside
-## [param skip_zones]. Returns zone -> how many edges cross it. The
+## the hand's WeaponHold is in the pose (await it; seek a paused clip
+## before it, not from inside the update). Every edge of the weapon's mesh
+## is cast against the posed body's faces outside [param skip_zones]. Returns zone -> how many edges cross it. The
 ## weapon's axis (grip to tip), its lowest point and its grip, in the
 ## skeleton's space, are left in last_weapon_axis, last_weapon_low and
 ## last_weapon_grip.
-static func weapon_through(model: Node, tree: SceneTree, skip_zones: PackedStringArray) -> Dictionary:
-	var world := tree.root.world_3d
+static func weapon_through(model: Node, skip_zones: PackedStringArray) -> Dictionary:
 	var skeleton: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
 	var body: MeshInstance3D = skeleton.find_child("Body", true, false)
 	var weapon := CharacterGear.piece_mesh(model, "weapon")
@@ -220,28 +235,15 @@ static func weapon_through(model: Node, tree: SceneTree, skip_zones: PackedStrin
 			continue
 		faces.append_array([skin.positions[indices[i]], skin.positions[indices[i + 1]], skin.positions[indices[i + 2]]])
 		face_zones.append(zone)
-	var shape := ConcavePolygonShape3D.new()
-	shape.backface_collision = true
-	shape.set_faces(faces)
-	var body_rid := PhysicsServer3D.body_create()
-	PhysicsServer3D.body_set_mode(body_rid, PhysicsServer3D.BODY_MODE_STATIC)
-	PhysicsServer3D.body_add_shape(body_rid, shape.get_rid())
-	PhysicsServer3D.body_set_collision_layer(body_rid, WEAPON_CHECK_LAYER)
-	PhysicsServer3D.body_set_collision_mask(body_rid, 0)
-	PhysicsServer3D.body_set_space(body_rid, world.space)
-	await tree.physics_frame
-	var space := PhysicsServer3D.space_get_direct_state(world.space)
+	var shape := surface(faces)
 	var hits := {}
 	var edges: PackedInt32Array = gear.indices
 	for i in range(0, edges.size(), 3):
 		for k in 3:
 			var from: Vector3 = gear.positions[edges[i + k]]
 			var to: Vector3 = gear.positions[edges[i + (k + 1) % 3]]
-			var query := PhysicsRayQueryParameters3D.create(from, to, WEAPON_CHECK_LAYER)
-			query.hit_back_faces = true
-			var hit := space.intersect_ray(query)
+			var hit := cross(shape, from, to)
 			if not hit.is_empty():
 				var zone := face_zones[hit.face_index]
 				hits[zone] = hits.get(zone, 0) + 1
-	PhysicsServer3D.free_rid(body_rid)
 	return hits
