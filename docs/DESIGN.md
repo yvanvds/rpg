@@ -3571,6 +3571,20 @@ leaves) along the last branches.
   at 50 and 100 m. Each species is an asset in the manifest, built and
   approved like any other (see [Asset lifecycle](#asset-lifecycle)).
   Variations of a species are more files (or seeds), a parametric family.
+- **Bark brightness varies from tree to tree** (#201, decided on
+  2026-12-20): a species' optional `bark_brightness`, `[darkest,
+  brightest]`, is the range of a factor on its bark texture's colour; the
+  oak has `[0.45, 1.0]`, so its trees go from the texture's own pale bark
+  to clearly darker. Without it, all trees of the species are alike. Each
+  placed tree's value follows from its x and z in the world
+  (`ProceduralTree.brightness_at()`, `scripts/world/procedural_tree.gd`),
+  so it is the same after every load and in every LOD. All trees still
+  share one bark material: the prop shader takes the value per instance,
+  from the MultiMesh custom data that `Scatter` sets for each copy, or,
+  for a tree placed by itself, from the instance uniform `brightness` that
+  the tree's root (a `ProceduralTree`) sets on its LOD meshes. The tool
+  stores the range in the tree's scene, so rebuild the species after
+  changing it. The leaves don't vary.
 - **The AI pipeline makes only the textures** for trees: a tiling bark and
   RGBA leaf-cluster images (the stem at the bottom centre), which image
   models do well (#99). Two asset kinds make a texture instead of a model:
@@ -3659,7 +3673,12 @@ base body; below, its LOD1 and LOD2
 
 ![The sample oak](images/trees_oak.jpg)
 
-The sample berry bush, the same way:
+A group of oaks under the game's own sun, each with its own bark brightness;
+below, the same group without (`tools/render_tree_review.gd --group`):
+
+![Oaks with and without bark variation](images/trees_oak_group.jpg)
+
+The sample berry bush, the same way as the single oak:
 
 ![The sample berry bush](images/trees_berry_bush.jpg)
 
@@ -3670,6 +3689,7 @@ godot --headless -s tools/generate_tree_textures.gd -- --only leaves   # stand-i
 godot --headless --import
 godot --headless -s tools/generate_trees.gd -- --only oak
 xvfb-run -a godot --path . -s tools/render_tree_review.gd -- --only oak --lods
+xvfb-run -a godot --path . -s tools/render_tree_review.gd -- --only oak --group
 ```
 
 The village's trees and bushes (KayKit, Kenney and the Mossbrook bushes)

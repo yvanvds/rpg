@@ -14,6 +14,9 @@ extends Node3D
 ## at once; such models are tiled by the smaller [member lod_chunk_size], and
 ## all the meshes of a tile share its bounds, so they swap together.
 ##
+## Copies of a [ProceduralTree] whose species varies its bark each get their
+## own brightness, by their place, the same in every LOD.
+##
 ## Placement is deterministic: the same [member random_seed] gives the same layout.
 ## Copies keep off paths, painted pads and river banks (see
 ## [method Terrain.is_clear]), and at least [member min_distance] apart.
@@ -60,6 +63,9 @@ extends Node3D
 
 ## The world-space transforms of the copies, after [method build].
 var transforms: Array[Transform3D] = []
+## Each copy's bark brightness, in the order of [member transforms]: 1 for a
+## model that doesn't vary it.
+var bark_brightness := PackedFloat32Array()
 
 
 func _ready() -> void:
@@ -76,12 +82,15 @@ func build() -> void:
 		if child.has_meta(&"scatter_generated"):
 			child.free()
 	transforms.clear()
+	bark_brightness.clear()
 	if terrain == null or models.is_empty():
 		return
 
 	var meshes := []  # Per model: [[mesh, local transform], ...]
+	var brightness_ranges: Array[Vector2] = []  # Per model.
 	for model in models:
 		meshes.append(_model_meshes(model))
+		brightness_ranges.append(_bark_brightness_range(model))
 
 	var rng := RandomNumberGenerator.new()
 	rng.seed = random_seed
@@ -112,8 +121,9 @@ func build() -> void:
 		picks.append(pick)
 		var origin := Vector3(point.x, terrain.get_height(point.x, point.y) - sink, point.y)
 		transforms.append(Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * scale_factor), origin))
+		bark_brightness.append(ProceduralTree.brightness_at(origin, brightness_ranges[pick]))
 
-	# Group the copies by model and tile.
+	# Group the copies, by their index, by model and tile.
 	var groups := {}
 	for i in transforms.size():
 		var size := lod_chunk_size if _has_lods(meshes[picks[i]]) else chunk_size
@@ -122,7 +132,7 @@ func build() -> void:
 		var key := [picks[i], tile]
 		if not groups.has(key):
 			groups[key] = []
-		groups[key].append(transforms[i])
+		groups[key].append(i)
 	for key in groups:
 		var lods := _has_lods(meshes[key[0]])
 		var tile_instances: Array[MultiMeshInstance3D] = []
@@ -132,10 +142,14 @@ func build() -> void:
 				continue  # This LOD starts beyond the scatter's own range.
 			var multimesh := MultiMesh.new()
 			multimesh.transform_format = MultiMesh.TRANSFORM_3D
+			multimesh.use_custom_data = brightness_ranges[key[0]] != Vector2.ONE
 			multimesh.mesh = entry[0]
 			multimesh.instance_count = groups[key].size()
 			for i in groups[key].size():
-				multimesh.set_instance_transform(i, groups[key][i] * entry[1])
+				var copy: int = groups[key][i]
+				multimesh.set_instance_transform(i, transforms[copy] * entry[1])
+				if multimesh.use_custom_data:
+					multimesh.set_instance_custom_data(i, Color(bark_brightness[copy], 0.0, 0.0, 0.0))
 			var instance := MultiMeshInstance3D.new()
 			instance.multimesh = multimesh
 			instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadow \
@@ -156,8 +170,8 @@ func build() -> void:
 			var bounds := AABB()
 			for entry in meshes[key[0]]:
 				var mesh_box: AABB = (entry[1] as Transform3D) * (entry[0] as Mesh).get_aabb()
-				for xform: Transform3D in groups[key]:
-					var box := xform * mesh_box
+				for copy: int in groups[key]:
+					var box := transforms[copy] * mesh_box
 					bounds = box if bounds.size == Vector3.ZERO else bounds.merge(box)
 			for instance in tile_instances:
 				instance.custom_aabb = bounds
@@ -214,6 +228,16 @@ static func _combined_range(span: Vector4, limit: float) -> Array[float]:
 		end = limit
 		end_margin = 0.0
 	return [span.x, span.y, end, end_margin]
+
+
+## The range of bark brightness of [param model]'s species; one that isn't a
+## tree, or doesn't vary, has [constant Vector2.ONE].
+static func _bark_brightness_range(model: PackedScene) -> Vector2:
+	var root := model.instantiate()
+	var tree := root as ProceduralTree
+	var brightness_range := tree.bark_brightness if tree != null else Vector2.ONE
+	root.free()
+	return brightness_range
 
 
 ## The meshes of [param model], each as [mesh, transform relative to the

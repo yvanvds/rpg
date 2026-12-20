@@ -5,6 +5,7 @@
 	"bark_material": "res://assets/trees/oak_bark.tres",
 	"leaf_material": "res://assets/trees/oak_leaves.tres",
 	"texel_density": 1024,
+	"bark_brightness": [0.45, 1.0],
 	"collision_max_height": 2.0,
 	"trunk": {
 		"height": 5.5,
