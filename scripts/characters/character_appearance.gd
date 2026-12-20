@@ -72,6 +72,11 @@ const META_LEG_LENGTH_SCALE := &"character_appearance_leg_length_scale"
 ## Meta on the skeleton: the blend-shape weights [method apply] set, so gear
 ## put on later (CharacterGear) takes the same.
 const META_WEIGHTS := &"character_appearance_weights"
+## Meta on a skinned mesh that keeps the unshaped body's skin when the
+## joints are fitted ([method _fit_skeleton]): the moved joints carry it,
+## and its blend shapes hold only what is left of each shape's move once
+## that is taken out (the procedural hair, #215).
+const META_RIDES_JOINTS := &"character_appearance_rides_joints"
 
 static var _manifest := {}
 ## Mesh -> {blend shape name: how far that shape moves the mesh's furthest
@@ -180,8 +185,10 @@ static func from_dict(data: Variant, slider_definitions: CharacterSliders = null
 		looks.sliders[id] = float(data.sliders[id])
 	looks.skin_color = Color.html(data.skin_color)
 	looks.eye_color = Color.html(data.eye_color)
-	looks.hair = data.get("hair", "")
-	looks.beard = data.get("beard", "")
+	# A save or a character may name an old style that a newer one replaces
+	# (HairStyle.canonical_id): it gets the new one, and saves it so.
+	looks.hair = HairStyle.canonical_id(data.get("hair", ""))
+	looks.beard = HairStyle.canonical_id(data.get("beard", ""))
 	looks.hair_color = Color.html(data.get("hair_color", DEFAULT_HAIR_COLOR))
 	return looks
 
@@ -547,9 +554,11 @@ static func _lods(mesh: ArrayMesh, surface: int) -> Dictionary:
 ## skeleton mapping (its global rest times its bind pose, which the import's
 ## rest fixer made more than a translation) carries them into the
 ## skeleton's space. The rests' rotations stay, so the animations still fit;
-## the bind poses are redone so the shaped mesh sits on the moved joints;
-## the motion scale follows the hips' height above their parent, so the
-## feet stay on the ground; and the legs' scales ([method leg_scales] and
+## the bind poses are redone so the shaped mesh sits on the moved joints
+## (but a mesh that rides the joints, [constant META_RIDES_JOINTS], keeps
+## the unshaped body's, so the joints' moves carry it); the motion scale
+## follows the hips' height above their parent, so the feet stay on the
+## ground; and the legs' scales ([method leg_scales] and
 ## [method leg_length_scale]) are kept for the clips' ground speeds and the
 ## body's movement speed.
 static func _fit_skeleton(skeleton: Skeleton3D, meshes: Array[MeshInstance3D], weights: Dictionary) -> void:
@@ -559,7 +568,7 @@ static func _fit_skeleton(skeleton: Skeleton3D, meshes: Array[MeshInstance3D], w
 			rests.append(skeleton.get_bone_rest(bone))
 		var first_skin: Skin = null
 		for mesh in meshes:
-			if mesh.skin != null:
+			if mesh.skin != null and not mesh.get_meta(META_RIDES_JOINTS, false):
 				first_skin = mesh.skin
 				break
 		skeleton.set_meta(META_ORIGINAL, {"rests": rests, "skin": first_skin, "motion_scale": skeleton.motion_scale})
@@ -609,7 +618,7 @@ static func _fit_skeleton(skeleton: Skeleton3D, meshes: Array[MeshInstance3D], w
 		var mapping := Transform3D(mappings[bone].basis, origins[bone] - mappings[bone].basis * joint)
 		fitted_skin.set_bind_pose(bind, fitted[bone].affine_inverse() * mapping)
 	for mesh in meshes:
-		if mesh.skin != null:
+		if mesh.skin != null and not mesh.get_meta(META_RIDES_JOINTS, false):
 			mesh.skin = fitted_skin
 
 	for bone in order:
@@ -752,6 +761,27 @@ static func original_skin(model: Node) -> Skin:
 		return skeleton.get_meta(META_ORIGINAL).skin
 	var body := skeleton.find_child(SKIN_MESH, true, false) as MeshInstance3D
 	return body.skin if body != null else null
+
+
+## How far the joints [method apply] fitted have moved [param bone]'s joint
+## at rest (the skeleton's space), from where the unshaped body has it;
+## Vector3.ZERO before the first apply, or for an unknown bone. A mesh that
+## rides the joints ([constant META_RIDES_JOINTS]) sits where its shapes put
+## it in its own space, moved by the joints that carry it.
+static func joint_move(model: Node, bone_name: StringName) -> Vector3:
+	var skeleton := _skeleton(model)
+	if skeleton == null or not skeleton.has_meta(META_ORIGINAL):
+		return Vector3.ZERO
+	var bone := skeleton.find_bone(bone_name)
+	if bone < 0:
+		return Vector3.ZERO
+	var rests: Array[Transform3D] = skeleton.get_meta(META_ORIGINAL).rests
+	var original := Transform3D.IDENTITY
+	var chain := bone
+	while chain >= 0:
+		original = rests[chain] * original
+		chain = skeleton.get_bone_parent(chain)
+	return skeleton.get_bone_global_rest(bone).origin - original.origin
 
 
 ## The build script's blend-shape manifest: shape name -> {"group": "body"

@@ -1,6 +1,7 @@
 {
 	"id": "hair_receding_long",
 	"name": "Receding, long",
+	"replaces": ["hair_receding_long_3"],
 	"seed": 3,
 	"hairline": [[0, 66], [25, 56], [45, 44], [60, 26], [72, 2], [80, -14], [100, -20], [112, -36], [130, -50], [180, -56]],
 	"edge": {"fade": 11, "ragged": 4},
@@ -33,8 +34,8 @@
 			]
 		},
 		{
-			"_comment": "Over the shoulders: the locks that fall in front.",
-			"mirror": true, "clumps": 6, "width": [1.8, 3.2, 1.8], "vary": 0.4, "thickness": 1.2, "twist": 24, "jitter": 1.0, "wave": [0.6, 1.5], "gather": [3, 0.5], "length": [0.72, 1.0], "shade": 0.75,
+			"_comment": "Over the shoulders: the locks that fall in front, as full and as long on either side.",
+			"mirror": true, "clumps": 7, "width": [2.2, 3.8, 2.6], "vary": 0.3, "thickness": 1.3, "twist": 18, "jitter": 0.8, "wave": [0.6, 1.5], "gather": [3, 0.6], "length": [0.9, 1.0], "shade": 0.75, "fray": 0.3, "tip": 0.45,
 			"guides": [
 				[[84, 12, 0.1], [106, 8, 1.0], [121, -12, 1.5], ["p", 8.2, 2.6, -11], ["p", 9.2, -2.6, -21], ["p", 8.6, -8.8, -29], ["p", 7.6, -11.8, -40]],
 				[[80, 16, 0.1], [104, 16, 1.0], [121, -2, 1.6], ["p", 9.4, 3.4, -11], ["p", 11.2, -1.4, -21], ["p", 11.4, -7.6, -29], ["p", 10.8, -11.4, -40]],

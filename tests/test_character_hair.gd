@@ -2,10 +2,13 @@ extends GutTest
 ## Hairstyles and beards (#43; scripts/characters/hair_style.gd,
 ## character_hair.gd; docs/DESIGN.md, "Hair and beards"). Covered here:
 ##
-## - Every style tools/blender/hair_styles.json lists is in assets/hair/
-##   with a valid sidecar, and nothing else is; each loads and attaches to
-##   a base body: a hairstyle on the head bone, a beard skinned with the
-##   body's skin.
+## - Every style tools/blender/hair_styles.json lists, and every one with a
+##   data file in tools/blender/hair/ (the procedural styles, #203), is in
+##   assets/hair/ with a valid sidecar, and nothing else is; each loads and
+##   attaches to a base body: a hairstyle cut from a bust on the head bone,
+##   a procedural one and a beard skinned with the body's skin (a
+##   procedural one the unshaped body's, as it rides the joints, #215; only
+##   a soft style may).
 ## - CharacterAppearance.apply puts on its hairstyle and beard, swaps them
 ##   when they change and takes them off for "", in the hair colour.
 ## - A hairstyle follows the head fit, as a head piece does.
@@ -21,6 +24,8 @@ extends GutTest
 
 const BASE_BODY := preload("res://scenes/characters/base_body.tscn")
 const STYLES_JSON := "res://tools/blender/hair_styles.json"
+## The procedural styles' data files (tools/blender/build_hair.py).
+const PROCEDURAL_DIR := "res://tools/blender/hair/"
 ## How close a baked beard vertex must be to the live one, in metres.
 const BAKE_TOLERANCE := 0.0005
 ## The long beard the breastplate checks use.
@@ -44,16 +49,23 @@ func _skeleton(model: Node3D = _model) -> Skeleton3D:
 	return model.find_children("*", "Skeleton3D", true, false)[0]
 
 
+## Every style the tools build: fit_hair.py's catalogue and build_hair.py's
+## data files, as {id, name, kind}.
 func _catalogue() -> Array:
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(STYLES_JSON))
-	return data.styles if data is Dictionary else []
+	var styles: Array = data.styles.duplicate() if data is Dictionary else []
+	for file in DirAccess.get_files_at(PROCEDURAL_DIR):
+		if file.ends_with(".json"):
+			var style: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PROCEDURAL_DIR + file))
+			styles.append({"id": style.id, "name": style.name, "kind": style.get("kind", "hair")})
+	return styles
 
 
 func test_the_catalogue_and_assets_hair_hold_the_same_styles() -> void:
 	var listed := {}
 	for style: Dictionary in _catalogue():
 		listed[style.id] = style
-	assert_gt(listed.size(), 0, "%s lists styles" % STYLES_JSON)
+	assert_gt(listed.size(), 0, "%s and %s list styles" % [STYLES_JSON, PROCEDURAL_DIR])
 	var found := HairStyle.ids()
 	assert_eq(found.size(), listed.size(), "assets/hair/ holds every listed style and no other")
 	for id: String in listed:
@@ -68,6 +80,21 @@ func test_the_catalogue_and_assets_hair_hold_the_same_styles() -> void:
 		assert_true(ResourceLoader.exists(style.albedo), "%s's albedo %s exists" % [id, style.albedo])
 	assert_eq(HairStyle.ids("hair").size() + HairStyle.ids("beard").size(), found.size())
 	assert_gt(HairStyle.ids("beard").size(), 0)
+
+
+func test_only_a_soft_style_rides_the_joints() -> void:
+	var sidecar: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(HairStyle.HAIR_DIR + "hair_wild_mane.json"))
+	assert_eq(HairStyle.dict_problem(sidecar), "")
+	var bad := sidecar.duplicate()
+	bad.rides_joints = "yes"
+	assert_string_contains(HairStyle.dict_problem(bad), "\"rides_joints\" must be true or false")
+	bad = sidecar.duplicate()
+	bad.fit = "rigid"
+	bad.bone = "head"
+	assert_string_contains(HairStyle.dict_problem(bad), "only a soft style rides the joints")
+	bad.erase("rides_joints")
+	assert_eq(HairStyle.dict_problem(bad), "", "a rigid style that does not ride them is valid")
+	assert_false(HairStyle.from_dict(bad).rides_joints)
 
 
 func test_every_style_loads_and_attaches() -> void:
@@ -86,13 +113,20 @@ func test_every_style_loads_and_attaches() -> void:
 		assert_eq(node.get_parent(), skeleton, "%s is under the skeleton" % id)
 		assert_eq(CharacterHair.worn(_model)[style.kind], style)
 		var material := mesh.mesh.surface_get_material(0) as ShaderMaterial
-		assert_eq(material.shader.resource_path, "res://scenes/characters/painterly_hair.gdshader", "%s's material" % id)
+		var shader := "painterly_hair_strands" if style.strands else "painterly_hair"
+		assert_eq(material.shader.resource_path, "res://scenes/characters/%s.gdshader" % shader, "%s's material" % id)
 		assert_eq(material.get_shader_parameter(&"shade"), style.shade)
-		if style.kind == "hair":
+		if style.fit == "rigid":
+			assert_eq(style.kind, "hair", "only a hairstyle is rigid")
 			assert_true(node is BoneAttachment3D and node.bone_name == &"Head", "%s is on the head bone" % id)
 			assert_null(mesh.skin, "%s is rigid" % id)
 		else:
-			assert_eq(mesh.skin, body.skin, "%s takes the body's skin" % id)
+			if style.rides_joints:
+				assert_eq(mesh.skin, CharacterAppearance.original_skin(_model),
+						"%s takes the unshaped body's skin, to ride the joints" % id)
+			else:
+				assert_eq(mesh.skin, body.skin, "%s takes the body's skin" % id)
+			assert_eq(style.rides_joints, style.strands, "%s rides the joints if it is procedural" % id)
 			assert_true(CharacterGear._same_binds(body.skin, style.get_skin()), "%s's skin follows the body's" % id)
 			assert_gt(mesh.mesh.get_blend_shape_count(), 0, "%s carries body shapes" % id)
 	assert_eq(CharacterHair.worn(_model).size(), 2, "one hairstyle and one beard at a time")

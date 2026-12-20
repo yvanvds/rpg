@@ -90,7 +90,9 @@ static func is_base_body(model: Node) -> bool:
 ## above its feet: the top of its body mesh, or of its head piece or
 ## hairstyle (CharacterHair). A held weapon does not count: it is measured
 ## in the rest pose, where the hand may hold it high, but it is carried
-## pointing down. Nor does what is hidden (hair under a cap). The pieces on
+## pointing down. Nor does what is hidden (hair under a cap). Long hair,
+## which rides the joints (CharacterAppearance.META_RIDES_JOINTS), is
+## measured where the head joint carries it. The pieces on
 ## a bone are moved to it first: a BoneAttachment3D only follows its bone
 ## once the skeleton updates, a frame after the model is built.
 static func top(model: Node3D) -> float:
@@ -101,7 +103,12 @@ static func top(model: Node3D) -> float:
 	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		if (weapon != null and weapon.is_ancestor_of(mesh)) or not mesh.is_visible_in_tree():
 			continue
-		var box := model.global_transform.affine_inverse() * mesh.global_transform * mesh.get_aabb()
+		var to_model := model.global_transform.affine_inverse() * mesh.global_transform
+		var box := to_model * mesh.get_aabb()
+		if mesh.get_meta(CharacterAppearance.META_RIDES_JOINTS, false):
+			# Its shapes leave the joints' moves to the skeleton (#215), and
+			# its top is on the head: the head joint carries it.
+			box.position += to_model.basis * CharacterAppearance.joint_move(model, CharacterGear.HEAD_BONE)
 		height = maxf(height, box.end.y)
 	return height
 

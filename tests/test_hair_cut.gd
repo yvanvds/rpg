@@ -2,7 +2,8 @@ extends GutTest
 ## The cut of the hairstyles and beards tools/blender/fit_hair.py writes to
 ## assets/hair/ (#170; docs/DESIGN.md, "Hair and beards"), checked on the
 ## committed meshes, at the neutral body (they are in its space: Godot's y
-## is up, +z the front):
+## is up, +z the front). The receding long hair it cut (#172) is procedural
+## since #203 (tests/test_long_hair.gd).
 ##
 ## - The edges are smooth: the cut runs along a line through the bust's
 ##   faces, so the edge of a style turns little from one vertex to the
@@ -10,10 +11,8 @@ extends GutTest
 ## - The long wild beard keeps its length: it hangs well down the chest,
 ##   not just to the collar.
 ## - No beard keeps flaps of the bust's chest out by the shoulders.
-## - No hairstyle keeps anything in front of the throat.
-## - The receding long hair keeps the hair lying flat on the back of the
-##   cranium, which neither its colour nor its shape tells from the scalp
-##   (#172), and its front stays bald.
+## - No hairstyle keeps anything in front of the throat (nor do the
+##   procedural ones, tools/blender/build_hair.py, which are not cut).
 ## - A beard that gives a "moustache" in tools/blender/hair_styles.json
 ##   (every beard since #176) keeps it whole, across the middle of the upper
 ##   lip, and wears it there: up to under the nose, not over it (#173).
@@ -46,16 +45,6 @@ const BEARD_HALF_WIDTH := 0.115
 ## the collarbones beside it.
 const THROAT_FRONT := 0.03
 const THROAT_HALF_WIDTH := 0.03
-## The receding long hair: on the back of its cranium, above the ears and
-## behind the head's middle (y and z, metres), it covers at least
-## RECEDING_BACK_AREA (square metres; before #172 it kept none, cut off
-## at the ears, and 0.009 since), and above the ears in front of
-## RECEDING_FRONT it has nothing.
-const RECEDING := "hair_receding_long_3"
-const ABOVE_EARS := 1.72
-const BEHIND := -0.02
-const RECEDING_BACK_AREA := 0.006
-const RECEDING_FRONT := 0.05
 ## The styles' list, which marks the beards with a "moustache".
 const STYLES_JSON := "res://tools/blender/hair_styles.json"
 ## The neutral body's upper lip, under the nose and above the mouth, in the
@@ -148,7 +137,7 @@ func _outline_turn(mesh: Dictionary) -> float:
 
 func test_the_cut_edges_are_smooth() -> void:
 	var total := 0.0
-	var ids := HairStyle.ids()
+	var ids := cut_ids()
 	assert_gt(ids.size(), 0, "there are styles")
 	for id: String in ids:
 		var turn := _outline_turn(_mesh(id))
@@ -184,25 +173,14 @@ func test_no_hairstyle_comes_in_front_of_the_throat() -> void:
 		assert_eq(found, 0, "%s has %d vertices in front of the throat" % [id, found])
 
 
-func test_the_receding_hair_covers_the_back_of_the_cranium() -> void:
-	var mesh := _mesh(RECEDING)
-	var points: PackedVector3Array = mesh.points
-	var triangles: PackedInt32Array = mesh.triangles
-	var area := 0.0
-	for t in range(0, triangles.size(), 3):
-		var a := points[triangles[t]]
-		var b := points[triangles[t + 1]]
-		var c := points[triangles[t + 2]]
-		var middle := (a + b + c) / 3.0
-		if middle.y > ABOVE_EARS and middle.z < BEHIND:
-			area += (b - a).cross(c - a).length() / 2.0
-	assert_gt(area, RECEDING_BACK_AREA,
-			"%s covers %.0f cm² of the back of the cranium" % [RECEDING, area * 10000.0])
-	var front := 0
-	for point in points:
-		if point.y > ABOVE_EARS and point.z > RECEDING_FRONT:
-			front += 1
-	assert_eq(front, 0, "%s has %d vertices on the front of the scalp" % [RECEDING, front])
+## The ids of the styles fit_hair.py cuts, in tools/blender/hair_styles.json.
+static func cut_ids() -> PackedStringArray:
+	var found := PackedStringArray()
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(STYLES_JSON))
+	if data is Dictionary:
+		for style: Dictionary in data.get("styles", []):
+			found.append(style.id)
+	return found
 
 
 ## The ids of the beards in tools/blender/hair_styles.json that give a

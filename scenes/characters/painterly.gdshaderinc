@@ -59,6 +59,9 @@ vec4 painterly_albedo(vec2 uv) {
 	return texel;
 }
 
+// A shader that lights its surface in its own way (painterly_hair_strands)
+// defines PAINTERLY_OWN_LIGHT before it includes this file.
+#ifndef PAINTERLY_OWN_LIGHT
 void light() {
 	float n_dot_l = dot(NORMAL, LIGHT);
 	vec3 light = LIGHT_COLOR / PI;
@@ -69,3 +72,4 @@ void light() {
 	DIFFUSE_LIGHT += light * (painterly_lit(n_dot_l, ATTENUATION) + scatter);
 	SPECULAR_LIGHT += light * ATTENUATION * painterly_highlights(NORMAL, LIGHT, VIEW, n_dot_l);
 }
+#endif

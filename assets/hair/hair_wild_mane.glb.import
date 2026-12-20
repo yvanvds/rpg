@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://d3jaw51ycyh63"
-path="res://.godot/imported/hair_wild_mane_3.glb-f36984555153e7adf41c81c6470ed4c1.scn"
+uid="uid://dxxxo5j2sn4cg"
+path="res://.godot/imported/hair_wild_mane.glb-cf4b2ff3833a5d3a0c242289bb19c32e.scn"
 
 [deps]
 
-source_file="res://assets/hair/hair_wild_mane_3.glb"
-dest_files=["res://.godot/imported/hair_wild_mane_3.glb-f36984555153e7adf41c81c6470ed4c1.scn"]
+source_file="res://assets/hair/hair_wild_mane.glb"
+dest_files=["res://.godot/imported/hair_wild_mane.glb-cf4b2ff3833a5d3a0c242289bb19c32e.scn"]
 
 [params]
 
@@ -25,7 +25,7 @@ nodes/import_as_skeleton_bones=false
 nodes/use_name_suffixes=true
 nodes/use_node_type_suffixes=true
 meshes/ensure_tangents=true
-meshes/generate_lods=true
+meshes/generate_lods=false
 meshes/create_shadow_meshes=true
 meshes/light_baking=1
 meshes/lightmap_texel_size=0.2
