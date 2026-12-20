@@ -66,6 +66,8 @@
 		"test3d_02/table_tavern_1": {"tag": "keep", "note": "", "in_source_image": false, "date": "2026-12-16", "files": ["res://assets/generated/test3d_02/table_tavern_1.glb", "res://assets/generated/test3d_02/table_tavern_1_condition.png"], "applied": "2026-12-16"},
 		"test3d_02/tome_arcane_1": {"tag": "keep", "note": "", "in_source_image": false, "date": "2026-12-16", "files": ["res://assets/generated/test3d_02/tome_arcane_1.glb", "res://assets/generated/test3d_02/tome_arcane_1_condition.png"], "applied": "2026-12-16"},
 		"test3d_02/vest_ghost_1": {"tag": "keep", "note": "", "in_source_image": false, "date": "2026-12-17", "files": ["res://assets/generated/test3d_02/vest_ghost_1.glb", "res://assets/generated/test3d_02/vest_ghost_1_condition.png"], "applied": "2026-12-17"},
-		"test3d_02/workbench_tinker_1": {"tag": "keep", "note": "", "in_source_image": false, "date": "2026-12-16", "files": ["res://assets/generated/test3d_02/workbench_tinker_1.glb", "res://assets/generated/test3d_02/workbench_tinker_1_condition.png"], "applied": "2026-12-16"}
+		"test3d_02/workbench_tinker_1": {"tag": "keep", "note": "", "in_source_image": false, "date": "2026-12-16", "files": ["res://assets/generated/test3d_02/workbench_tinker_1.glb", "res://assets/generated/test3d_02/workbench_tinker_1_condition.png"], "applied": "2026-12-16"},
+		"trees_01/oak_bark_painted_6": {"tag": "keep", "note": "", "in_source_image": false, "date": "2026-12-20", "files": ["res://assets/generated/trees_01/oak_bark_painted_6.png"], "applied": "2026-12-20"},
+		"trees_01/oak_leaves_2": {"tag": "keep", "note": "", "in_source_image": false, "date": "2026-12-20", "files": ["res://assets/generated/trees_01/oak_leaves_2.png"], "applied": "2026-12-20"}
 	}
 }
