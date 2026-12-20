@@ -101,11 +101,34 @@ func test_the_same_materials_offer_the_known_recipe_and_make_it_with_no_ai_call(
 
 func test_a_failed_craft_keeps_the_materials_and_shows_the_flavour_text() -> void:
 	_fake.replies.append({"text": JSON.stringify({"success": false,
-			"flavour_text": "Flint and moss make neither light nor sense; the bench grinds to a halt."})})
+			"flavour_text": "Flint and moss make neither light nor sense; the bench grinds to a halt.",
+			"item": null})})
 	var before := _pack.to_dict()
 	var outcome := await _crafter.craft(_pack, _book, {"flint": 1, "glowmoss": 2}, "a flying machine")
 	assert_false(outcome.success)
 	assert_eq(outcome.flavour_text, "Flint and moss make neither light nor sense; the bench grinds to a halt.")
+	assert_eq(_pack.to_dict(), before, "every material kept")
+	assert_true(_book.is_empty(), "no recipe")
+
+
+func test_a_reply_must_say_what_the_item_is_even_when_there_is_none() -> void:
+	# Left to choose, the model left the item out of its successes too (#190).
+	for success in [true, false]:
+		var reply := {"success": success, "flavour_text": "The bench whirs."}
+		assert_string_contains(JsonSchemaLite.validate(reply, Crafter.RESPONSE_SCHEMA), "\"item\"",
+				"success %s: an item left out is off schema" % success)
+		reply.item = null
+		assert_eq(JsonSchemaLite.validate(reply, Crafter.RESPONSE_SCHEMA), "", "success %s: null is allowed" % success)
+	assert_eq(JsonSchemaLite.validate(JSON.parse_string(_goggles_reply().text), Crafter.RESPONSE_SCHEMA), "")
+	assert_string_contains(_crafter.build_system_prompt(), "\"item\" is null when success is false")
+
+
+func test_a_success_without_an_item_makes_nothing_and_keeps_the_materials() -> void:
+	var before := _pack.to_dict()
+	_fake.replies.append({"text": JSON.stringify({"success": true, "flavour_text": "It glows!", "item": null})})
+	var outcome := await _crafter.craft(_pack, _book, {"brass_cog": 1, "glowmoss": 1}, "goggles")
+	assert_false(outcome.success)
+	assert_eq(outcome.flavour_text, CraftingRules.UNUSABLE_LINE, "not the words for a success")
 	assert_eq(_pack.to_dict(), before, "every material kept")
 	assert_true(_book.is_empty(), "no recipe")
 

@@ -98,7 +98,7 @@ Therefore runtime AI calls must be:
   | | `user://ai_sandbox` | `/usr` | `/` |
   |---|---|---|---|
   | Marta's quest offer names an unknown item, so it is rejected (#189) | 16 of 50 | 17 of 50 | 23 of 38 |
-  | a craft judged a success has no item, so it fails (#190) | 8 of 20 | 9 of 20 | 7 of 20 |
+  | a craft judged a success has no item, so it fails (#190; since [fixed](#crafting)) | 8 of 20 | 9 of 20 | 7 of 20 |
   | a telling of Gearhaven is too exact, so it is asked for again | 2 of 10 | 2 of 10 | 0 of 10 |
 
   Dialogue is as fast as before: over 48 pairs of requests, one at a time, the
@@ -1409,7 +1409,7 @@ on every line) before raising the budget again. The reply schema:
 {
   "success": "bool",
   "flavour_text": "string",
-  "item": {
+  "item": { // or null
     "base_type": "string", "name": "string", "description": "string",
     "tint": "#rrggbb",
     "tints": { "primary": "#rrggbb", "secondary": "#rrggbb", "trim": "#rrggbb" },
@@ -1420,7 +1420,15 @@ on every line) before raising the budget again. The reply schema:
 }
 ```
 
-`item` is left out on a failure, and `tints` when the item is not gear: the
+`item` is required, and `null` on a failure. It used to be optional, and the
+smart tier then left it out of 9 of 20 crafts it judged a success, which the
+engine has to refuse (#190). Since it must be written, 15 of 15 successes had
+a real item (12 of them for the request that failed 9 of 20 times), and 5 of 5
+impossible crafts were still judged a failure, with `null`. A success with
+`null` is refused like before, and not asked again: it was never seen, and the
+materials are kept.
+
+`tints` is left out when the item is not gear: the
 system prompt marks the worn base types "Gear." and asks for their three
 colours, following any the player names. Measured on the smart tier
 (Sonnet): about 4 s a judgement.
