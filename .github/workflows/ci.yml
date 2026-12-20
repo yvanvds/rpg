@@ -58,7 +58,7 @@ jobs:
       # script would use one shard on a runner this small anyway.
       - name: "Gate 1: import and script check"
         run: |
-          godot --headless --import && find . -name "*.gd" -not -path "./addons/*" -not -path "./.godot/*" -print0 | xargs -0 -n1 godot --headless --check-only -s
+          tools/check_scripts.py
 
       - name: "Gate 2: unit tests (GUT)"
         run: |
