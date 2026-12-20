@@ -9,12 +9,12 @@
 	"shade": 0.2049,
 	"strands": true,
 	"lods": [
-		24442,
-		7192,
-		1926
+		23730,
+		7298,
+		1986
 	],
 	"shapes": 65,
-	"clumps": 83,
+	"clumps": 81,
 	"replaces": [
 		"hair_wild_mane_3"
 	]

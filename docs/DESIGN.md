@@ -2605,6 +2605,41 @@ still the bust cuts until #204 and #205 make them
   width, length and strands. The hairline, the roots and the tips thin out
   strand by strand instead of ending in an edge. The owner approved the look
   on 2026-12-20 ("hair is good!"), with the triangle budget below.
+- **The known defects fixed in the tool** (#213), after the owner saw the
+  three styles in the game ("look ok generally, but fix the known defects
+  first"), so the styles still to come gain from it too:
+  - *Settling*: once a style's clumps are made, they are settled layer by
+    layer (in a layer, those that stand further off over those that lie
+    closer; `hair_clumps.settle()`). A vertex that lies under the skin or a
+    chest piece is moved 2.5 mm off it, its clump's edges too: the edges of
+    wide locks dipped under the breastplate's collar. A vertex that lies
+    under a clump settled before it (by less than its own clump's
+    thickness) is moved 1.5 mm over it: wavy locks that crossed cut through
+    one another in a stepped seam. Only the vertices move, eased along and
+    across the clump, not its line, so the hair keeps its shape.
+  - *Roots on the scalp*: a clump's lift off the head grows from nothing over
+    its first 3 cm, wherever along its guide it begins; a clump that began
+    partway along a guide that stands off the head began in the air, and
+    stuck up off the crown. Its strands begin from none at the root, so
+    where clumps begin side by side (a parting) no row of strands shows.
+  - *The hairline*: the scalp cap's faces are split twice more along the
+    hairline (LOD0): the cover is drawn between the vertices, and on the
+    cap's wide faces the line the hair thins out along showed as steps.
+  - *Tips*: a layer's `"tip"` says how much of its width a clump keeps at
+    its very end; more, with more `"fray"`, ends a lock in a brush of
+    strands rather than a point (the mane's fringe: `"tip": 0.6`).
+  - *The braid* grows out of the hair gathered into it, instead of starting
+    at its full width in a knob.
+  - *The rim light* lights the hair's own colour in the strand shader,
+    instead of adding a pale colour of its own: on dark hair it was several
+    times as bright as the hair, and the top of the head, seen from the side
+    or from above, showed a pale, flat wedge.
+  - The styles' own: the mane's flyaways stand less far off, its fringe
+    closes the forehead on the right, and the hair it lays under the rest
+    is lighter; the side braid's sweep on the right is fuller, its braid
+    starts lower and its fine hair at the nape is lighter and softer; the
+    receding hair's locks over the shoulders are fuller and as long on
+    either side.
 - **The tool**: [`tools/blender/build_hair.py`](../tools/blender/build_hair.py)
   builds each style from its data file in
   [`tools/blender/hair/`](../tools/blender/hair/) (`<id>.json`; the fields are
@@ -2645,7 +2680,13 @@ still the bust cuts until #204 and #205 make them
   receding hair along the breastplate's collar on the dwarf, nearly all
   of it within 1 cm of the plate's surface). LOD1 and LOD2, drawn from 3 m
   and 12 m, may have more (0.5% and 12%, 2.5% and 15%); at either end of
-  the neck, shoulder and chest sliders it keeps LOD0's limits.
+  the neck, shoulder and chest sliders it keeps LOD0's limits. Under the
+  iron breastplate's collar, the case #213 fixed, the limits are tighter:
+  at LOD0 at most 0.5% as built (the bind pose) and 1.5% standing (measured
+  since #213: 0.20% and 1.01%, both the receding hair on the dwarf; before,
+  0.99% and 3.3%). What is left standing comes of the pose: below the
+  collar the hair follows the spine and the collarbones, the breastplate
+  the arms too.
 - **The strands need a shader of their own**:
   [`scenes/characters/painterly_hair_strands.gdshader`](../scenes/characters/painterly_hair_strands.gdshader)
   (`assets/hair/hair_strands.tres`, which a sidecar's `"strands": true`
@@ -2655,7 +2696,8 @@ still the bust cuts until #204 and #205 make them
   need MSAA: the project draws 3D with 4× MSAA
   (`rendering/anti_aliasing/quality/msaa_3d`; see [Tech choices](#tech-choices)).
   A clump's inner side is lit as its top, less the sky's light and without
-  the rim light, which lit it pale (#203).
+  the rim light, which lit it pale (#203). The rim light lights the hair's
+  own colour rather than adding one of its own (#213).
 - **Levels of detail**: a style's `.glb` holds `<id>`, `<id>_lod1` and
   `<id>_lod2`, each skinned to the body; `CharacterHair` wears them as one
   `Hair` node with a mesh per level, each drawn over its stretch of distance
@@ -2669,11 +2711,14 @@ still the bust cuts until #204 and #205 make them
   the clumps, wider. LOD0 is for close-ups (the creator, a conversation); at
   the player camera's distance (3.5 m) LOD1 already looks the same.
 
-  | Triangles, cap included (#203) | LOD0 | LOD1 | LOD2 |
+  | Triangles, cap included (#213) | LOD0 | LOD1 | LOD2 |
   |---|---|---|---|
-  | `hair_receding_long` | 14,830 | 4,272 | 1,296 |
-  | `hair_side_braid` | 13,474 | 3,982 | 1,546 |
-  | `hair_wild_mane` | 24,442 | 7,192 | 1,926 |
+  | `hair_receding_long` | 16,644 | 4,630 | 1,348 |
+  | `hair_side_braid` | 14,642 | 4,198 | 1,602 |
+  | `hair_wild_mane` | 23,730 | 7,298 | 1,986 |
+
+  A clump gets at most 44 rings at LOD0 (48 until #213, when the cap's finer
+  hairline took the mane's last triangles).
 
 - **The files are quantized** (#211). Most of a style's `.glb` is its body
   shapes (33 to 65 of the body's 95, each level of detail its own), and the
@@ -2705,7 +2750,9 @@ still the bust cuts until #204 and #205 make them
 - **The renders**: `tools/render_hair.gd` draws each style as the game wears
   it, on the three presets, bare-chested and in each chest piece, standing,
   with the head turned, walking and from the player camera's distance, for
-  the owner's review.
+  the owner's review; with `--sheet closeups`, the head up close (the
+  fringe, the hairline, the temple, the crown, the nape and the collar),
+  bare-chested and in the iron breastplate (#213).
 - **Then**: the rest of the hairstyles (#204), the beards (#205), and
   retiring `fit_hair.py` and the busts (#206). Beards were not part of the
   comparison.

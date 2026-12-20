@@ -14,7 +14,9 @@ extends CleanupTest
 ##   follows the neck, the spine and the collarbones, not the head or the
 ##   arms.
 ## - The side braid hangs past the shoulder; the mane falls over the
-##   forehead, and the receding hair leaves it bare (#202).
+##   forehead, and the receding hair leaves it bare (#202). On top of the
+##   head no hair stands further off than [constant TOP_REACH] (#213: the
+##   mane's flyaways stuck up off the crown).
 ## - The same data file always gives the same files.
 ## - The files are quantized (KHR_mesh_quantization, #211): the shapes'
 ##   moves as sparse 16-bit integers, the normals and the weights as 16-bit
@@ -48,6 +50,14 @@ const CROWN := 1.798
 const FOREHEAD := [1.70, 1.75]
 const FOREHEAD_HALF_WIDTH := 0.05
 const FOREHEAD_Z := 0.13
+## The middle of the neutral body's cranium (hair_scalp.py's CENTRE, in
+## Godot's axes), the height above which a vertex is on top of the head, and
+## how far from that middle hair there may reach (metres). #203's mane
+## reached 0.198 (its flyaways); since #213 it reaches 0.170, the other
+## styles 0.135.
+const CRANIUM := Vector3(0.0, 1.72, 0.05)
+const TOP := 1.74
+const TOP_REACH := 0.18
 
 static var _built := ""
 static var _run_output := []
@@ -283,6 +293,19 @@ func test_the_braid_hangs_and_the_mane_falls_over_the_forehead() -> void:
 	var receding: PackedVector3Array = _meshes(_built.path_join("hair_receding_long.glb")).hair_receding_long.arrays[Mesh.ARRAY_VERTEX]
 	assert_gt(on_forehead(mane), 20, "the mane falls over the forehead")
 	assert_eq(on_forehead(receding), 0, "the receding hair leaves it bare")
+
+
+func test_no_hair_stands_far_off_the_top_of_the_head() -> void:
+	if not _built_ok():
+		return
+	for id in _style_ids():
+		var points: PackedVector3Array = _meshes(_built.path_join(id + ".glb"))[id].arrays[Mesh.ARRAY_VERTEX]
+		var reach := 0.0
+		for point in points:
+			if point.y > TOP:
+				reach = maxf(reach, point.distance_to(CRANIUM))
+		assert_lt(reach, TOP_REACH, "%s: on top of the head, hair reaches %.3f m from the cranium's middle (at most %.2f)"
+				% [id, reach, TOP_REACH])
 
 
 func test_the_same_data_gives_the_same_files() -> void:

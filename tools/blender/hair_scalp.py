@@ -147,26 +147,46 @@ def ragged(style, directions):
     return out * dict(EDGE, **style.get("edge", {}))["ragged"]
 
 
-def scalp_cap(style, body, covered=None, occlusion=0.62, soft=False, subdivisions=CAP_SUBDIVISIONS):
+def scalp_cap(style, body, covered=None, occlusion=0.62, soft=False, subdivisions=CAP_SUBDIVISIONS, refine=0):
     """The scalp cap: the cranium's own surface above the hairline, CAP_LIFT
     off the skin, as a Piece of the strand material. Its strands run out from
     the whorl. [covered] (a function of directions, positive where there is
     hair) trims it further; [occlusion] is how light it is painted. A [soft]
-    cap thins out along the hairline, for a shader that knows the cover."""
-    work = bmesh.new()
-    bmesh.ops.create_icosphere(work, subdivisions=subdivisions, radius=1.0)
-    mesh = bpy.data.meshes.new("cap")
-    work.to_mesh(mesh)
-    work.free()
-    cap = bpy.data.objects.new("cap", mesh)
-    bpy.context.scene.collection.objects.link(cap)
-    towards = hair_body.coords(cap)
+    cap thins out along the hairline, for a shader that knows the cover.
+    Along the hairline its faces are split [refine] times more (#213): the
+    cover is drawn between the vertices, and on the cap's wide faces the
+    line it thins out along showed as steps."""
     fade = dict(EDGE, **style.get("edge", {}))["fade"] if soft else 0.0
 
     def above(directions):
         wander = ragged(style, directions) if soft else 0.0
         return above_hairline(style, directions) + wander + fade / 2
 
+    work = bmesh.new()
+    bmesh.ops.create_icosphere(work, subdivisions=subdivisions, radius=1.0)
+    # A face's width (degrees) on the icosphere, the margin either side
+    # of the line that is split.
+    margin = 63.4 / 2 ** (subdivisions - 1)
+    for _ in range(refine):
+        work.verts.ensure_lookup_table()
+        points = numpy.array([v.co[:] for v in work.verts])
+        value = above(points / numpy.linalg.norm(points, axis=1, keepdims=True))
+        near = sorted({edge.index for face in work.faces
+                       if (value[[v.index for v in face.verts]] > -margin).any()
+                       and (value[[v.index for v in face.verts]] < fade + margin).any()
+                       for edge in face.edges})
+        work.edges.ensure_lookup_table()
+        bmesh.ops.subdivide_edges(work, edges=[work.edges[i] for i in near], cuts=1, use_grid_fill=True)
+        for vertex in work.verts:
+            vertex.co.normalize()
+        margin /= 2
+    bmesh.ops.triangulate(work, faces=work.faces[:])
+    mesh = bpy.data.meshes.new("cap")
+    work.to_mesh(mesh)
+    work.free()
+    cap = bpy.data.objects.new("cap", mesh)
+    bpy.context.scene.collection.objects.link(cap)
+    towards = hair_body.coords(cap)
     value = above(towards)
     if covered is not None:
         value = numpy.minimum(value, covered(towards))

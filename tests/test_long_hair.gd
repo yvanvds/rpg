@@ -24,8 +24,12 @@ extends GutTest
 ##   than [constant REACH] out along that skin's normal. The limits are
 ##   [constant INSIDE_BODY] and [constant UNDER_PIECE] of a level's
 ##   vertices.
+## - Over the iron breastplate's collar (#213): as built (the bind pose) and
+##   standing, on each preset, the hair lies on the breastplate, within
+##   tighter limits than the chest pieces' above ([constant COLLAR_AT_REST],
+##   [constant COLLAR_STANDING]).
 ## - The owner's renders (tools/render_hair.gd) read their command line and
-##   show the long styles by default.
+##   show the long styles by default, or their close-ups.
 
 const BASE_BODY := preload("res://scenes/characters/base_body.tscn")
 ## The poses the owner's renders show (tools/render_hair.gd).
@@ -57,6 +61,15 @@ const REACH := 0.03
 ## 1 cm is two pixels or less of a screen 1080 high.
 const INSIDE_BODY: Array[float] = [0.005, 0.005, 0.025]
 const UNDER_PIECE: Array[float] = [0.05, 0.12, 0.15]
+## The most of LOD0's vertices that may lie under the iron breastplate on
+## any preset, in the bind pose (as build_hair.py makes the hair) and
+## standing (#213). #203's styles had up to 0.99% and 3.3% (the receding
+## hair on the dwarf: the edges of its wide locks under the collar); settled
+## onto it, they have at most 0.20% and 1.01%. What is left standing comes of the
+## pose: below the collar the hair follows the spine and the collarbones,
+## the breastplate the arms too.
+const COLLAR_AT_REST := 0.005
+const COLLAR_STANDING := 0.015
 ## The poses measured: the idle pose's first frame, with the head turned 45
 ## degrees to the character's left and to its right, and the walk at each
 ## quarter of its cycle.
@@ -134,7 +147,13 @@ func _pose(model: Node3D, pose: Dictionary) -> void:
 func test_the_renderer_reads_its_command_line_and_shows_the_long_styles() -> void:
 	var options := RENDER.parse_args(PackedStringArray(["--out", "/x", "--only", "hair_wild_mane", "--tile", "200"]))
 	assert_eq(options.error, "")
-	assert_eq([options.out, options.only, options.tile], ["/x", ["hair_wild_mane"] as Array[String], 200])
+	assert_eq([options.out, options.only, options.tile, options.sheet],
+			["/x", ["hair_wild_mane"] as Array[String], 200, "worn"])
+	var closeups := RENDER.parse_args(PackedStringArray(["--out", "/x", "--sheet", "closeups"]))
+	assert_eq([closeups.error, closeups.sheet], ["", "closeups"], "--sheet closeups renders the close-ups")
+	assert_string_contains(RENDER.parse_args(PackedStringArray(["--out", "/x", "--sheet", "nape"])).error, "--sheet")
+	for sheet: Dictionary in RENDER.SHEETS.values():
+		assert_true(sheet.gear.has("iron_breastplate"), "every sheet shows the breastplate")
 	assert_ne(RENDER.parse_args(PackedStringArray(["--only", "hair_wild_mane"])).error, "", "--out is required")
 	assert_string_contains(RENDER.parse_args(PackedStringArray(["--out", "/x", "--only", "hair_bald_9"])).error, "hair_bald_9")
 	assert_ne(RENDER.parse_args(PackedStringArray(["--out", "/x", "--tile", "8"])).error, "")
@@ -359,6 +378,29 @@ func test_long_hair_stays_out_of_the_body_and_the_chest_pieces() -> void:
 	keys.sort()
 	for key: String in keys:
 		gut.p("%s: at most %.2f%% (%s)" % [key, worst[key][0] * 100.0, worst[key][1]])
+
+
+func test_long_hair_lies_on_the_breastplate_not_under_its_collar() -> void:
+	var worst := {}
+	for race in RACES:
+		var model: Node3D = BASE_BODY.instantiate()
+		add_child_autofree(model)
+		for id in STYLES:
+			_wear(model, race, id)
+			for pose: Dictionary in [{"name": "bind pose"}, POSES[0]]:
+				if pose.has("pose"):
+					_pose(model, pose)
+				else:
+					CharacterAnimations.find_player(model).stop()
+					_skeleton(model).reset_bone_poses()
+				var under: float = _clipping(model, [0], ["iron_breastplate"])[0].shares.iron_breastplate
+				var limit := COLLAR_STANDING if pose.has("pose") else COLLAR_AT_REST
+				assert_lte(under, limit, "%s on the %s, %s: %.2f%% of LOD0 under the breastplate (at most %.1f%%)"
+						% [id, race, pose.name, under * 100.0, limit * 100.0])
+				if under >= worst.get(pose.name, [-1.0])[0]:
+					worst[pose.name] = [under, "%s on the %s" % [id, race]]
+	for name: String in worst:
+		gut.p("under the breastplate, %s: at most %.2f%% (%s)" % [name, worst[name][0] * 100.0, worst[name][1]])
 
 
 ## [param found] ([method _clipping]) is within the limits of level

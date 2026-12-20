@@ -49,10 +49,13 @@ void fragment() {
 // painterly.gdshaderinc's light, without the skin scatter (a hair material
 // has none) and without the rim light on a clump's inner side: its normal,
 // the outer side's, faces away from the eye, which the rim light takes for
-// the very edge of the silhouette, so the whole inner side lit up pale.
+// the very edge of the silhouette, so the whole inner side lit up pale. The
+// rim light lights the hair's own colour instead of adding its own (#213):
+// added, it was several times as bright as dark hair, and the top of the
+// head, seen from the side or from above, showed a pale, flat wedge.
 void light() {
 	float n_dot_l = dot(NORMAL, LIGHT);
 	vec3 light = LIGHT_COLOR / PI;
-	DIFFUSE_LIGHT += light * painterly_lit(n_dot_l, ATTENUATION);
-	SPECULAR_LIGHT += light * ATTENUATION * painterly_highlights(NORMAL, LIGHT, VIEW, n_dot_l) * (1.0 - inner);
+	vec3 rim = painterly_highlights(NORMAL, LIGHT, VIEW, n_dot_l) * ATTENUATION * (1.0 - inner);
+	DIFFUSE_LIGHT += light * (painterly_lit(n_dot_l, ATTENUATION) + rim);
 }

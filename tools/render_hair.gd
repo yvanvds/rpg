@@ -8,10 +8,15 @@ extends SceneTree
 ## character creator puts it on, so the levels of detail are the ones the
 ## camera's distance picks.
 ##
-## It writes <out>/<id>_worn.png and nothing else. It needs a real renderer,
-## not --headless. From the repo root:
+## It writes <out>/<id>_worn.png and nothing else. With --sheet closeups it
+## writes <out>/<id>_closeups.png instead: the head up close (CLOSEUPS: the
+## fringe and the hairline from the front, three-quarter and side, the crown,
+## the nape, and the collar from the front), bare-chested and in the iron
+## breastplate (#213). It needs a real renderer, not --headless. From the
+## repo root:
 ##
 ##     xvfb-run -a godot --path . -s tools/render_hair.gd -- --out DIR [--only ID]... [--tile PIXELS]
+##         [--sheet worn|closeups]
 ##
 ## Without --only it renders every hairstyle drawn in strands (the procedural
 ## ones). The poses (stand(), walk_at(), turn_head()) are the ones
@@ -45,6 +50,25 @@ const VIEWS := [
 	{"name": "walking, back", "pose": "walk", "share": 0.75, "head": 0.0, "turn": 150.0, "distance": 1.7, "look": -0.2, "rise": 0.05},
 	{"name": "play distance", "pose": "idle", "share": 0.0, "head": 0.0, "turn": -40.0, "distance": 4.13, "look": -0.4, "rise": 0.5},
 ]
+## The close-ups (--sheet closeups), as VIEWS. "fringe" and "hairline" look
+## at the forehead, "temple" from the character's right side, "crown" from
+## above and behind, "nape" at the back of the neck (a braid's start), and
+## "collar" at the hair that falls over the shoulders onto the collar, from
+## the front.
+const CLOSEUPS := [
+	{"name": "fringe", "pose": "idle", "share": 0.0, "head": 0.0, "turn": 0.0, "distance": 0.7, "look": 0.1, "rise": 0.03},
+	{"name": "hairline", "pose": "idle", "share": 0.0, "head": 0.0, "turn": -30.0, "distance": 0.7, "look": 0.1, "rise": 0.03},
+	{"name": "temple", "pose": "idle", "share": 0.0, "head": 0.0, "turn": 90.0, "distance": 0.75, "look": 0.08, "rise": 0.03},
+	{"name": "crown", "pose": "idle", "share": 0.0, "head": 0.0, "turn": 150.0, "distance": 0.75, "look": 0.1, "rise": 0.45},
+	{"name": "nape", "pose": "idle", "share": 0.0, "head": 0.0, "turn": 160.0, "distance": 0.75, "look": -0.03, "rise": 0.03},
+	{"name": "collar", "pose": "idle", "share": 0.0, "head": 0.0, "turn": -35.0, "distance": 0.8, "look": -0.17, "rise": 0.12},
+]
+## What each --sheet shows: its views, its chest pieces after bare-chested,
+## and the end of its file's name.
+const SHEETS := {
+	"worn": {"views": VIEWS, "gear": GEAR, "file": "_worn.png"},
+	"closeups": {"views": CLOSEUPS, "gear": ["iron_breastplate"], "file": "_closeups.png"},
+}
 const DEFAULT_TILE := 300
 const CAPTION := 34
 const FOV := 26.0
@@ -59,10 +83,10 @@ func _init() -> void:
 	_render_all.call_deferred(options)
 
 
-## The command line as a dictionary: out, only, tile and error ("" when it is
-## valid).
+## The command line as a dictionary: out, only, tile, sheet and error (""
+## when it is valid).
 static func parse_args(args: PackedStringArray) -> Dictionary:
-	var options := {"out": "", "only": [] as Array[String], "tile": DEFAULT_TILE, "error": ""}
+	var options := {"out": "", "only": [] as Array[String], "tile": DEFAULT_TILE, "sheet": "worn", "error": ""}
 	var i := 0
 	while i < args.size():
 		var name := args[i].trim_prefix("--")
@@ -84,6 +108,8 @@ static func parse_args(args: PackedStringArray) -> Dictionary:
 		options.error = "--out is required"
 	elif options.tile < 32 or options.tile > 1024:
 		options.error = "--tile must be from 32 to 1024 pixels"
+	elif not SHEETS.has(options.sheet):
+		options.error = "--sheet is one of %s" % ", ".join(SHEETS.keys())
 	for id: String in options.only:
 		if options.error == "" and not HairStyle.exists(id, "hair"):
 			options.error = "no hairstyle \"%s\"" % id
@@ -139,14 +165,15 @@ func _render_all(options: Dictionary) -> void:
 		return
 	DirAccess.make_dir_recursive_absolute(options.out)
 	var stage := _stage(options.tile)
+	var sheet: Dictionary = SHEETS[options.sheet]
 	var failed := false
 	for id in ids:
 		var rows := []
-		for gear in [""] + GEAR:
+		for gear in [""] + sheet.gear:
 			for i in RACES.size():
-				rows.append(await _render_row(stage, id, RACES[i], Color.html(COLOURS[i]), gear))
-		var grid := await _compose(id, rows, options.tile)
-		var file: String = options.out.path_join(id + "_worn.png")
+				rows.append(await _render_row(stage, id, RACES[i], Color.html(COLOURS[i]), gear, sheet.views))
+		var grid := await _compose(id, rows, options.tile, sheet.views)
+		var file: String = options.out.path_join(id + sheet.file)
 		failed = grid.save_png(file) != OK or failed
 		print("render_hair.gd: wrote %s" % ProjectSettings.globalize_path(file))
 	quit(1 if failed else 0)
@@ -170,8 +197,9 @@ func _stage(tile: int) -> Dictionary:
 
 
 ## One row: [param race]'s preset wearing hairstyle [param id] in
-## [param color], and chest piece [param gear] ("" for none), in each view.
-func _render_row(stage: Dictionary, id: String, race: String, color: Color, gear: String) -> Dictionary:
+## [param color], and chest piece [param gear] ("" for none), in each of
+## [param views].
+func _render_row(stage: Dictionary, id: String, race: String, color: Color, gear: String, views: Array) -> Dictionary:
 	var model: Node3D = BASE_BODY.instantiate()
 	stage.viewport.add_child(model)
 	var looks := CharacterAppearance.preset(race)
@@ -186,7 +214,7 @@ func _render_row(stage: Dictionary, id: String, race: String, color: Color, gear
 	looks.apply(model)
 	var skeleton := model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
 	var tiles: Array[Image] = []
-	for view: Dictionary in VIEWS:
+	for view: Dictionary in views:
 		pose_at(model, StringName(view.pose), view.share)
 		if view.head != 0.0:
 			turn_head(model, view.head)
@@ -204,17 +232,18 @@ func _render_row(stage: Dictionary, id: String, race: String, color: Color, gear
 	return {"label": "%s, %s" % [race, gear.replace("_", " ") if gear != "" else "bare"], "tiles": tiles}
 
 
-## One image of [param rows] (from [method _render_row]) with captions.
-func _compose(id: String, rows: Array, tile: int) -> Image:
+## One image of [param rows] (from [method _render_row]) in [param views],
+## with captions.
+func _compose(id: String, rows: Array, tile: int, views: Array) -> Image:
 	var viewport := SubViewport.new()
-	viewport.size = Vector2i(tile * VIEWS.size(), CAPTION * 2 + tile * rows.size())
+	viewport.size = Vector2i(tile * views.size(), CAPTION * 2 + tile * rows.size())
 	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	root.add_child(viewport)
 	_caption(viewport, "%s  |  %s" % [id, HairStyle.find(id).name], Rect2(0, 0, viewport.size.x, CAPTION))
-	for v in VIEWS.size():
-		_caption(viewport, VIEWS[v].name, Rect2(v * tile, CAPTION, tile, CAPTION))
+	for v in views.size():
+		_caption(viewport, views[v].name, Rect2(v * tile, CAPTION, tile, CAPTION))
 	for r in rows.size():
-		for v in VIEWS.size():
+		for v in views.size():
 			var picture := TextureRect.new()
 			picture.texture = ImageTexture.create_from_image(rows[r].tiles[v])
 			picture.position = Vector2(v * tile, CAPTION * 2 + r * tile)
