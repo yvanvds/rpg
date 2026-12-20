@@ -82,12 +82,28 @@ Therefore runtime AI calls must be:
 - `FakeAiProvider` returns canned or scripted replies, for tests and offline
   play.
 - `ClaudeCliProvider` runs one `claude -p` per request, through
-  `/bin/sh -c 'cd <sandbox> && exec claude ... </dev/null'`, with
-  `--output-format json --model <alias> --system-prompt <text> --tools ""
-  --no-session-persistence --strict-mcp-config --setting-sources ""` (and
-  `--json-schema` when a schema is given). Never `--bare`: it turns off the
-  OAuth login of a Claude subscription. The working dir is
-  `user://ai_sandbox/`.
+  `/bin/sh -c 'cd /usr && export CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 && exec claude
+  ... </dev/null'`, with `--output-format json --model <alias> --system-prompt
+  <text> --tools "" --no-session-persistence --strict-mcp-config
+  --setting-sources ""` (and `--json-schema` when a schema is given). Never
+  `--bare`: it turns off the OAuth login of a Claude subscription.
+- **The working dir is `/usr` for every player** (#188), because the CLI names
+  it in every request and it can change the answers (below). Every Linux system
+  has it, the game never writes to it, and only root can put a file in it or in
+  `/`, its only parent. It used to be `user://ai_sandbox/`, which differs per
+  player and sent their home path along. Measure again before changing it; `/`
+  was tried first, and made the smart tier worse at one thing (replies to the
+  same recorded request, Claude Code 2.1.353):
+
+  | | `user://ai_sandbox` | `/usr` | `/` |
+  |---|---|---|---|
+  | Marta's quest offer names an unknown item, so it is rejected (#189) | 16 of 50 | 17 of 50 | 23 of 38 |
+  | a craft judged a success has no item, so it fails (#190) | 8 of 20 | 9 of 20 | 7 of 20 |
+  | a telling of Gearhaven is too exact, so it is asked for again | 2 of 10 | 2 of 10 | 0 of 10 |
+
+  Dialogue is as fast as before: over 48 pairs of requests, one at a time, the
+  first words came after a median 1.23 s in `/usr` and 1.22 s in
+  `user://ai_sandbox`, and the whole reply after 3.63 s and 3.67 s.
 - **Streaming**: a request may pass an `on_partial` callable; a provider that
   can stream calls it with the reply so far while the request runs (callers
   must not depend on it: the fake provider only streams scripted replies
@@ -100,13 +116,20 @@ Therefore runtime AI calls must be:
   string out of the incomplete JSON. Measured on the smart tier (Sonnet,
   Claude Code 2.1.346): the first words show after about 1.2 s, the whole
   reply after 3–4 s.
-- **Isolation findings** (Claude Code 2.1.346):
-  - A `CLAUDE.md` in the working dir or any parent is loaded by default, even
-    with `--system-prompt`. `--setting-sources ""` stops it. A live test
-    (`tests/test_claude_cli_live.gd`) checks this with a canary word.
-  - The user-level `~/.claude/CLAUDE.md` is **not verified** yet (issue #19).
-    It belongs to the `user` setting source, which `--setting-sources ""`
-    excludes.
+- **Isolation findings** (Claude Code 2.1.353; #188 recorded the requests with
+  a local server in place of the API and a scratch `CLAUDE_CONFIG_DIR`, and
+  `tests/test_claude_cli_live.gd` repeats that with canary words, each with a
+  control run that shows the CLI would have sent them):
+  - A `CLAUDE.md` in the working dir or a parent, the user-level
+    `~/.claude/CLAUDE.md`, and the hooks in user and project settings are all
+    loaded by default, even with `--system-prompt`. `--setting-sources ""`
+    stops them.
+  - It does **not** stop the CLI's auto memory, which is kept per working dir
+    (`~/.claude/projects/<dir>/memory/`): a player who had used Claude Code in
+    the same directory would have had their own notes sent to every NPC.
+    `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` stops it.
+  - With `--tools ""` and `--strict-mcp-config` the request offers no tools,
+    so the model has no access to files in `/usr` or anywhere else.
   - Without stdin redirected from `/dev/null`, `claude -p` waits 3 s for stdin
     on every call.
 - **What the CLI adds to the prompt** (2.1.353, recorded with a local server in
@@ -743,7 +766,8 @@ is described in [World data](#world-data)):
 - **Vague wherever the game runs** (#185). Haiku decides for itself whether to
   think first, and a telling it answers with at once (2.5 s) recites the entry.
   How often it did that depended on the working directory, which the CLI names
-  in the prompt (see [Runtime AI providers](#runtime-ai-providers)): 0 of 20
+  in the prompt and which was then under `user://` (see
+  [Runtime AI providers](#runtime-ai-providers)): 0 of 20
   times in the default one, 19 of 20 in a gate 2 shard's. So the request for a
   long text now ends with what to do instead of with the entry. News still ends
   with the news: in the shard's directory, the same closing words made 15 of 20

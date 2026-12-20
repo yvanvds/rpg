@@ -24,7 +24,8 @@ var _dir := ""
 
 func before_each() -> void:
 	_dir = OS.get_user_data_dir().path_join("test_claude_cli_%d" % Time.get_ticks_usec())
-	DirAccess.make_dir_recursive_absolute(_dir.path_join("bin"))
+	for sub in ["bin", "work"]:
+		DirAccess.make_dir_recursive_absolute(_dir.path_join(sub))
 
 
 func after_each() -> void:
@@ -53,7 +54,7 @@ func _provider_with_fake_cli(body: String) -> ClaudeCliProvider:
 	FileAccess.set_unix_permissions(path, OWNER_RWX)
 	var provider := ClaudeCliProvider.new()
 	provider.path_env = "/nonexistent:" + _dir.path_join("bin")
-	provider.sandbox_dir = _dir.path_join("sandbox")
+	provider.work_dir = _dir.path_join("work")
 	add_child_autofree(provider)
 	return provider
 
@@ -104,9 +105,8 @@ func test_cli_args_for_streaming() -> void:
 
 func test_launch_args_set_working_dir_and_stdin() -> void:
 	var cli_args := PackedStringArray(["-p", "x"])
-	var args := ClaudeCliProvider.build_launch_args("/usr/bin/claude", "/data/sandbox", cli_args)
-	assert_eq(Array(args), ["-c", "cd \"$1\" && shift && exec \"$@\" </dev/null", "sh",
-			"/data/sandbox", "/usr/bin/claude", "-p", "x"])
+	var args := ClaudeCliProvider.build_launch_args("/usr/bin/claude", "/data/work", cli_args)
+	assert_eq(Array(args), ["-c", ClaudeCliProvider.LAUNCH_SCRIPT, "sh", "/data/work", "/usr/bin/claude", "-p", "x"])
 
 
 func test_settings_set_tier_models() -> void:
@@ -225,7 +225,7 @@ func test_missing_cli_is_reported_clearly() -> void:
 	assert_string_contains(again.error, "not on PATH")
 
 
-func test_runs_cli_in_sandbox_with_args_and_closed_stdin() -> void:
+func test_runs_cli_in_work_dir_with_args_and_closed_stdin() -> void:
 	var fixture := ProjectSettings.globalize_path(FIXTURES + "success_schema.json")
 	var provider := _provider_with_fake_cli(
 			"pwd > \"%s/cwd.txt\"\nprintf '%%s\\n' \"$@\" > \"%s/args.txt\"\ncat > \"%s/stdin.txt\"\ncat \"%s\""
@@ -233,11 +233,34 @@ func test_runs_cli_in_sandbox_with_args_and_closed_stdin() -> void:
 	var result: AiResult = await provider.request("Sys", "2+3?", AiProvider.TIER_SMART, SCHEMA, 10.0)
 	assert_true(result.ok, str(result))
 	assert_eq(result.json, {"answer": 5.0})
-	assert_eq(FileAccess.get_file_as_string(_dir.path_join("cwd.txt")).strip_edges(), _dir.path_join("sandbox"))
+	assert_eq(FileAccess.get_file_as_string(_dir.path_join("cwd.txt")).strip_edges(), _dir.path_join("work"))
 	assert_eq(FileAccess.get_file_as_string(_dir.path_join("stdin.txt")), "", "stdin is /dev/null")
 	var args := FileAccess.get_file_as_string(_dir.path_join("args.txt")).split("\n")
 	assert_eq(args[args.find("--model") + 1], "sonnet")
 	assert_eq(args[args.find("--") + 1], "2+3?")
+
+
+func test_every_player_runs_the_cli_in_the_same_dir_without_auto_memory() -> void:
+	# The CLI tells the model its working dir, so it must not depend on the
+	# player, their home dir or user:// (#188).
+	var provider := _provider_with_fake_cli(
+			"printf '%%s\\n' \"$PWD\" \"$CLAUDE_CODE_DISABLE_AUTO_MEMORY\" > \"%s/env.txt\"\ncat \"%s\""
+			% [_dir, ProjectSettings.globalize_path(FIXTURES + "success_text.json")])
+	var untouched := ClaudeCliProvider.new()
+	provider.work_dir = untouched.work_dir
+	untouched.free()
+	var result: AiResult = await provider.request("s", "m", AiProvider.TIER_FAST, {}, 10.0)
+	assert_true(result.ok, str(result))
+	assert_eq(FileAccess.get_file_as_string(_dir.path_join("env.txt")), "/usr\n1\n")
+
+
+func test_missing_work_dir_is_a_readable_error() -> void:
+	var provider := _provider_with_fake_cli("echo started > \"%s/started.txt\"" % _dir)
+	provider.work_dir = _dir.path_join("nowhere")
+	var result: AiResult = await provider.request("s", "m", AiProvider.TIER_FAST, {}, 10.0)
+	assert_false(result.ok)
+	assert_string_contains(result.error, "nowhere")
+	assert_false(FileAccess.file_exists(_dir.path_join("started.txt")), "the CLI never runs in another dir")
 
 
 func test_nonzero_exit_is_a_readable_error() -> void:

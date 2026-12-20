@@ -17,8 +17,7 @@ runs nothing all fail the gate.
   `claude` is on PATH and RPG_SKIP_LLM_TESTS is unset, empty or 0: in a
   process of their own, after the shards, so that no two call `claude` at
   once and nothing else loads the machine while they check its timing. That
-  process keeps the caller's user://, as in an unsharded run: the CLI runs in
-  it and tells the model its path, which changes what the model answers.
+  process keeps the caller's user://, as in an unsharded run.
   Otherwise they go in the shards, where they skip themselves.
 - **user://**: nearly every test writes to fixed paths there, so each shard
   gets its own XDG_DATA_HOME, emptied first: <base>/rpg-gate2/<checkout>/<shard>,
