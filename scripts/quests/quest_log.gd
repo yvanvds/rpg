@@ -273,6 +273,18 @@ func impose(npc_id: String, authority: String, title: String, description: Strin
 	return quest
 
 
+## Completes the order [param quest_id] as it stands: whoever gave it says it is
+## done. Nothing happens when it is not under way.
+func fulfil(quest_id: String) -> void:
+	var quest := get_quest(quest_id)
+	if quest == null or not quest.is_order() or quest.state != Quest.ACTIVE:
+		return
+	for objective in quest.objectives:
+		objective.done = true
+	_finish_orders()
+	changed.emit()
+
+
 ## Completes the orders whose objectives are all done.
 func _finish_orders() -> void:
 	for quest in quests_in(Quest.ACTIVE):

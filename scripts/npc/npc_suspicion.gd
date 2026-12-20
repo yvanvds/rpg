@@ -107,7 +107,7 @@ static func evidence(event: Dictionary, npc_id: String, events: WorldEvents) -> 
 
 
 static func _matters(event: Dictionary) -> bool:
-	return event.weight >= MIN_WEIGHT and not WorldEvents.is_good(event.kind)
+	return event.weight >= MIN_WEIGHT and not WorldEvents.is_good(event.kind) and WorldEvents.is_deed(event.kind)
 
 
 ## [param npc_id] sees that the player has these [param looks] now, and compares

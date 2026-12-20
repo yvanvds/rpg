@@ -18,7 +18,8 @@ extends RefCounted
 ## A case: [code]{"id": String, "village": id, "about": event id, "reports":
 ## [event id], "opened": float}[/code], and once it is decided also
 ## [code]{"penalty": String, "reasons": String, "decided": float, "settled": bool}[/code]
-## and, when the player has something to do, "quest", a quest's id. There is one
+## and, when the player has something to do, "quest", a quest's id, and "heard",
+## true, once there was a hearing. There is one
 ## case for each event in each village; what is reported of it later joins it,
 ## and does not change the decision. A penalty is in force until it is settled
 ## ([method settle]): an order by doing what it says, a ban not by itself.
@@ -26,7 +27,9 @@ extends RefCounted
 ## The penalties, the mildest first:
 ## - dismiss: nothing more comes of it;
 ## - watch: the villagers keep an eye on the player;
-## - summon: an order to come to where the authority sits;
+## - summon: an order to come to where the authority sits and be heard there
+##   (Hearing). What they are for after that ([method pronounce]) makes another
+##   penalty, which takes the summons' place;
 ## - restitution: an order to give what was stolen back to whom it was taken
 ##   from, or the equivalent;
 ## - fine: an order to pay the authority. There is no money in the world, so it
@@ -58,6 +61,15 @@ const RESERVED: Array[String] = ["arrest"]
 const REASONS_MAX := QuestLog.DESCRIPTION_MAX
 ## The most earlier cases a request tells of.
 const MAX_EARLIER := 3
+## The least weight of a crime for which a hearing can end in banishment.
+const BANISH_FROM := 80.0
+## What a member was for, and what the verdict was, as the player and the village
+## hear of it.
+const LEANS_TEXT := {Hearing.ACQUIT: "for letting it rest", Hearing.MILD: "for a mild penalty",
+		Hearing.HARSH: "for a harsh one"}
+const VERDICTS_TEXT := {DISMISS: "they are let off", WATCH: "they are let off, but watched",
+		RESTITUTION: "they must make it good", FINE: "they must pay a fine",
+		TRADE_BAN: "nobody there may trade with them", BANISH: "they are banished"}
 
 ## Every case, oldest first.
 var cases: Array[Dictionary] = []
@@ -230,9 +242,10 @@ func apply(case: Dictionary, penalty: String, reasons: String) -> void:
 	case["reasons"] = reasons if reasons.length() <= REASONS_MAX else reasons.left(REASONS_MAX - 1) + "…"
 	case["decided"] = _events.now()
 	case["settled"] = penalty in [DISMISS, CALL_WATCH]
+	case.erase("quest")  # A summons' order is done with.
 	match penalty:
 		SUMMON:
-			_order(case, "A summons over %s" % _events.title(event), [{"type": Quest.VISIT, "place_id": law.seat}])
+			_order(case, "A summons over %s" % _events.title(event), [{"type": Quest.HEARING, "place_id": law.seat}])
 		RESTITUTION:
 			_order(case, "Amends for %s" % _events.title(event), _restitution(law, event))
 		FINE:
@@ -278,6 +291,86 @@ func _payment(law: Dictionary, event: Dictionary, shares: int, to: String) -> Di
 ## that its own law does not name.
 static func _weight(law: Dictionary, event: Dictionary) -> float:
 	return float(law.crimes.get(event.kind, event.weight))
+
+
+# --- The hearing -------------------------------------------------------------
+
+
+## The cases the player is summoned for and has yet to answer, oldest first.
+func summonses() -> Array[Dictionary]:
+	return cases.filter(_is_summoned)
+
+
+func _is_summoned(case: Dictionary) -> bool:
+	return case.get("penalty") == SUMMON and not case.settled
+
+
+## Who hears the player in [param case]: the members who are alive.
+func judges(case: Dictionary) -> Array[String]:
+	var result: Array[String] = []
+	result.assign(law_of(case.village).members.filter(func(id: String) -> bool: return not _events.is_dead(id)))
+	return result
+
+
+## The verdict in [param case] when its judges are for [param leans] (some of
+## Hearing.LEANS): the further their average is from acquitting, the further up the
+## law's penalties. Those that would not end the matter are left out (another
+## summons, handing it to the watch), and for a lighter crime than
+## [constant BANISH_FROM] so is banishment.
+func verdict_of(case: Dictionary, leans: Array) -> String:
+	var law := law_of(case.village)
+	var event := _events.get_event(case.about)
+	var rungs: Array[String] = [DISMISS]
+	for penalty in penalties_of(law):
+		if not penalty in [DISMISS, SUMMON, CALL_WATCH] \
+				and (penalty != BANISH or _weight(law, event) >= BANISH_FROM):
+			rungs.append(penalty)
+	rungs.sort_custom(func(a: String, b: String) -> bool: return PENALTIES.find(a) < PENALTIES.find(b))
+	var total := 0.0
+	for lean: String in leans:
+		total += float(Hearing.LEANS.find(lean)) / (Hearing.LEANS.size() - 1)
+	var verdict := rungs[roundi(total / leans.size() * (rungs.size() - 1))]
+	# Everything is back where it belongs: there is nothing to make good.
+	if verdict == RESTITUTION and event.has("taken") and WorldEvents.still_gone(event).is_empty():
+		return WATCH if WATCH in rungs else DISMISS
+	return verdict
+
+
+## The hearing of [param case] is over: puts the verdict that [param leans] (judge's
+## id -> lean) make into effect, in place of the summons, and records the hearing as
+## an event that the judges and [param bystanders] know of. Returns whether it did: a
+## save loaded meanwhile has cases of its own.
+func pronounce(case: Dictionary, leans: Dictionary, bystanders: Array[String] = []) -> bool:
+	if leans.is_empty() or not _is_summoned(case) \
+			or not cases.any(func(c: Dictionary) -> bool: return is_same(c, case)):
+		return false
+	var verdict := verdict_of(case, leans.values())
+	var for_what := leans.keys().map(func(id: String) -> String:
+		return "%s was %s" % [_events.person(id), LEANS_TEXT[leans[id]]])
+	_quests.fulfil(case.get("quest", ""))
+	case["heard"] = true
+	var judged: Array[String] = []
+	judged.assign(leans.keys())
+	_events.record_hearing(judged, bystanders, law_of(case.village).seat, "It was about %s. The verdict: %s."
+			% [_events.title(_events.get_event(case.about)), VERDICTS_TEXT[verdict]])
+	apply(case, verdict, ", ".join(for_what) + ".")
+	return true
+
+
+## What [param case] is about: "the theft from Brannoc Ironvein".
+func matter_text(case: Dictionary) -> String:
+	return _events.title(_events.get_event(case.about))
+
+
+## The decision on [param case], as the player is told it at a hearing.
+func verdict_text(case: Dictionary) -> String:
+	var to_do: Quest = _quests.get_quest(case.get("quest", ""))
+	if to_do != null:
+		return "%s." % ". ".join(to_do.objectives.map(
+				func(o: Dictionary) -> String: return Quest.objective_text(o, _world)))
+	var told := notice(case)
+	return "%s. %s" % [told.title, petition_text(case.village).replace("Their", "Your")] if case.penalty == BANISH \
+			else "%s." % told.title
 
 
 # --- What the villagers do ---------------------------------------------------
@@ -350,11 +443,16 @@ func petition_text(village_id: String, npc_id := "") -> String:
 
 ## What the player is told of the decision on [param case]:
 ## [code]{"title", "body"}[/code], or {} for what they are not told (a
-## dismissal, that they are watched), and for an order, which the journal tells.
+## dismissal, that they are watched; after a hearing they are), and for an order,
+## which the journal tells.
 func notice(case: Dictionary) -> Dictionary:
 	var village: String = _world.get_village(case.village).name
 	var matter := "For %s." % _events.title(_events.get_event(case.about))
 	match case.penalty:
+		DISMISS when case.has("heard"):
+			return {"title": "You are free to go", "body": matter}
+		WATCH when case.has("heard"):
+			return {"title": "You are free to go, but %s will keep an eye on you" % village, "body": matter}
 		TRADE_BAN:
 			return {"title": "Nobody in %s may trade with you" % village, "body": matter}
 		BANISH:
@@ -509,4 +607,6 @@ func load_dict(data: Dictionary) -> void:
 					"decided": float(entry.get("decided", case.opened)), "settled": entry.get("settled") == true})
 			if entry.has("quest"):
 				case["quest"] = str(entry.quest)
+			if entry.get("heard") == true:
+				case["heard"] = true
 		cases.append(case)

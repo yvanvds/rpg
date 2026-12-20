@@ -37,10 +37,11 @@ const MIN_TELLING_WEIGHT := 30.0
 ## The body of the events section of [param npc_id]'s prompt, the event that
 ## matters most first; "" when there is none. [param tellings] are the NPC's
 ## (NpcMemory.tellings_by_id). An event it was told of and has no telling of
-## yet is left out.
-static func prompt_text(npc_id: String, events: WorldEvents, tellings: Dictionary) -> String:
+## yet is left out. [param first] is the event that must be there when the NPC
+## knows of it, faded or not (what a hearing is about); {} for none.
+static func prompt_text(npc_id: String, events: WorldEvents, tellings: Dictionary, first := {}) -> String:
 	var lines := PackedStringArray()
-	for event in _chosen(npc_id, events, tellings):
+	for event in _chosen(npc_id, events, tellings, first):
 		if not _needs_telling(event, npc_id) or tellings.has(telling_id(event)):
 			lines.append(_line(event, npc_id, events, str(tellings.get(telling_id(event), ""))))
 	return "\n".join(lines)
@@ -52,12 +53,12 @@ static func prompt_text(npc_id: String, events: WorldEvents, tellings: Dictionar
 ## at the first that fails: the provider is likely out of reach, and the next
 ## call tries again. Must be awaited.
 static func prepare(npc_sheet: Dictionary, events: WorldEvents, memory: NpcMemory, provider: AiProvider,
-		timeout_sec := 0.0) -> void:
+		timeout_sec := 0.0, first := {}) -> void:
 	var npc_id := str(npc_sheet.id)
 	var told := {}
 	while true:
 		# Asked again after each one: a short telling leaves room for another.
-		var left := _chosen(npc_id, events, memory.tellings_by_id()).filter(func(event: Dictionary) -> bool:
+		var left := _chosen(npc_id, events, memory.tellings_by_id(), first).filter(func(event: Dictionary) -> bool:
 			return _needs_telling(event, npc_id) and not told.has(event.id))
 		if left.is_empty():
 			return
@@ -75,13 +76,14 @@ static func telling_id(event: Dictionary) -> String:
 
 
 ## The events that fit in [param npc_id]'s prompt, the one that matters most
-## first. One it has no telling of yet takes the room of the longest.
-static func _chosen(npc_id: String, events: WorldEvents, tellings: Dictionary) -> Array[Dictionary]:
+## first, after [param first] ([method prompt_text]). One it has no telling of yet
+## takes the room of the longest.
+static func _chosen(npc_id: String, events: WorldEvents, tellings: Dictionary, first := {}) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	var used := 0
 	var known := events.known_to(npc_id)
 	# What the NPC is to bring up must be there.
-	var matter := NpcSuspicion.matter(npc_id, events)
+	var matter := first if not first.is_empty() and first.known.has(npc_id) else NpcSuspicion.matter(npc_id, events)
 	if not matter.is_empty():
 		known.erase(matter)
 		known.push_front(matter)
@@ -118,7 +120,7 @@ static func _line(event: Dictionary, npc_id: String, events: WorldEvents, tellin
 			what = "%s, a rumour from %s: %s" % [when, events.person(known.get("source", "")), telling]
 		_:
 			what = "%s, told by %s: %s" % [when, events.person(known.get("source", "")), telling]
-	return "- %s %s" % [what, _who(event, npc_id, events)]
+	return "- %s %s" % [what, _who(event, npc_id, events)] if WorldEvents.is_deed(event.kind) else "- " + what
 
 
 static func _who(event: Dictionary, npc_id: String, events: WorldEvents) -> String:

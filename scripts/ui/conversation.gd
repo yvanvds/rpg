@@ -53,6 +53,14 @@ extends CanvasLayer
 ## [member end_delay_sec]), or when the NPC stops talking for another reason.
 ## The NPC then goes back to its schedule.
 ##
+## [b]A hearing[/b] (Hearing; docs/DESIGN.md, "The council hearing") is a
+## conversation with several NPCs at once ([method open_hearing]). One of them
+## answers each time: the porthole, the nameplate and the mood turn to that one, and
+## [member npc] is who speaks now. There are no quests in it. When they have heard
+## enough, the others say their last word and the verdict shows under it; the panel
+## then stays until the player closes it. Closing it before that is leaving the
+## hearing, which is then judged without them.
+##
 ## The brain lives as long as one conversation: within it the NPC sees the
 ## last exchanges (NpcBrain.history). Across conversations it remembers the
 ## player through its NpcMemory (Npc.memory): every exchange is added to it,
@@ -109,8 +117,10 @@ var clock: Node
 var npc: Npc
 ## The player talking.
 var player: Player
-## The NPC's side of this conversation.
+## The NPC's side of this conversation; null at a hearing.
 var brain: NpcBrain
+## The hearing that is open, or null in a talk with one NPC.
+var hearing: Hearing
 ## True while an NPC turn is running.
 var busy := false
 ## True once the NPC has ended the conversation.
@@ -121,6 +131,8 @@ var quest_log: QuestLog
 ## The offer on the quest card, or null when the card is hidden.
 var offered_quest: Quest
 
+## The NPCs in the conversation: id -> Npc.
+var _present := {}
 ## The transcript, one BBCode paragraph per line.
 var _lines: PackedStringArray = []
 ## Index in _lines of the NPC line being streamed in, or -1.
@@ -211,50 +223,92 @@ func is_open() -> bool:
 func open(the_npc: Npc, the_player: Player) -> bool:
 	if is_open() or the_npc == null or the_player == null:
 		return false
+	brain = _make_brain(the_npc, the_player)
+	# Duck-typed: VillageWorldHooks names NpcSpawner.
+	quest_log = brain.registry.hooks.call("get_quest_log") as QuestLog \
+			if brain.registry.hooks != null and brain.registry.hooks.has_method("get_quest_log") else null
+	_start([the_npc], the_player)
+	_panel.accessibility_name = "Conversation with %s" % npc.display_name()
+	_append("[i]You approach %s.[/i]" % _escape(npc.display_name()))
+	_hand_over()
+	_show_offer()
+	opened.emit(npc)
+	return true
+
+
+## Starts the hearing of [param case] (LawBook.cases) before [param judges], the one
+## who opens it first. Returns the hearing, or null (and does nothing) when a
+## conversation is open already. The hearing goes on after the conversation closes,
+## until Hearing.concluded.
+func open_hearing(case: Dictionary, judges: Array[Npc], the_player: Player) -> Hearing:
+	if is_open() or judges.is_empty() or the_player == null:
+		return null
+	var law := judges[0].village.law
+	var brains := {}
+	for judge in judges:
+		brains[judge.npc_id] = _make_brain(judge, the_player)
+		brains[judge.npc_id].timeout_sec = timeout_sec
+	brain = null
+	quest_log = null
+	hearing = Hearing.new(law, case, brains)
+	_start(judges, the_player)
+	var called: String = law.law_of(case.village).called
+	_panel.accessibility_name = "Hearing before %s" % called
+	_narrate("%s hears you over %s. Speak for yourself, or leave and be judged without your word."
+			% [WorldEvents.sentence_start(called), law.matter_text(case)])
+	opened.emit(npc)
+	return hearing
+
+
+## [param the_npc]'s side of a conversation with [param the_player].
+func _make_brain(the_npc: Npc, the_player: Player) -> NpcBrain:
+	# The NpcSpawner's hooks (untyped: naming NpcSpawner here would make a
+	# preload cycle through scenes/npc/npc.tscn).
+	var hooks := the_npc.get_parent().get("world_hooks") as NpcWorldHooks
+	var made := NpcBrain.new(the_npc.npc_id, _world(), _provider(),
+			NpcActionRegistry.create_default(hooks, the_npc.memory, _world()), the_npc.memory)
+	made.inventory = the_npc.inventory
+	made.player_name = the_player.character_name
+	made.player_looks = the_player.appearance
+	made.player_equipment = the_player.equipment
+	made.events = the_npc.village.events if the_npc.village != null else null
+	made.law = the_npc.village.law if the_npc.village != null else null
+	return made
+
+
+## Opens the panel on a conversation of [param the_player] with [param npcs], the
+## first of whom it shows.
+func _start(npcs: Array[Npc], the_player: Player) -> void:
 	_session += 1
-	npc = the_npc
 	player = the_player
 	busy = false
 	ended = false
-	# The NpcSpawner's hooks (untyped: naming NpcSpawner here would make a
-	# preload cycle through scenes/npc/npc.tscn).
-	var hooks := npc.get_parent().get("world_hooks") as NpcWorldHooks
-	brain = NpcBrain.new(npc.npc_id, _world(), _provider(),
-			NpcActionRegistry.create_default(hooks, npc.memory, _world()), npc.memory)
-	brain.inventory = npc.inventory
-	brain.player_name = player.character_name
-	brain.player_looks = player.appearance
-	brain.player_equipment = player.equipment
-	brain.events = npc.village.events if npc.village != null else null
-	brain.law = npc.village.law if npc.village != null else null
-	# Duck-typed, for the same reason: VillageWorldHooks names NpcSpawner.
-	quest_log = hooks.call("get_quest_log") as QuestLog if hooks != null and hooks.has_method("get_quest_log") \
-			else null
+	_present.clear()
+	var middle := Vector3.ZERO
+	for one in npcs:
+		_present[one.npc_id] = one
+		middle += one.global_position / npcs.size()
 
 	var the_clock := _clock()
 	if the_clock != null:
 		_clock_was_paused = the_clock.paused
 		the_clock.paused = true
 	player.set_controls_enabled(false)
-	var to_npc := npc.global_position - player.global_position
+	var to_npc := middle - player.global_position
 	to_npc.y = 0.0
 	if to_npc.length() > 0.01:
 		player.look_toward(to_npc.normalized())
 		player.camera_yaw = wrapf(player.camera_yaw + deg_to_rad(camera_turn_deg), -PI, PI)
 		player.rotate_camera(Vector2.ZERO)
-	npc.start_talk(player)
+	for one in npcs:
+		# A council may stand further off than someone the player walks up to.
+		one.start_talk(player, INF if npcs.size() > 1 else 0.0)
 	_mouse_mode_before = Input.mouse_mode
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 	_lines.clear()
 	_live_line = -1
-	_porthole.texture = NpcPortrait.load_for(npc.npc_id)
-	_name_label.text = npc.display_name()
-	_role_label.text = str(npc.sheet.get("role", "")).strip_edges()
-	_role_label.visible = _role_label.text != ""
-	_panel.accessibility_name = "Conversation with %s" % npc.display_name()
-	_show_mood("neutral")
-	_append("[i]You approach %s.[/i]" % _escape(npc.display_name()))
+	_turn_to(npcs[0])
 	_speak_hint.show()
 	_player_line.hide()
 	_show_line("")
@@ -263,10 +317,18 @@ func open(the_npc: Npc, the_player: Player) -> bool:
 	_message_input.clear()
 	_panel.show()
 	_message_input.grab_focus()
-	_hand_over()
-	_show_offer()
-	opened.emit(npc)
-	return true
+
+
+## Shows [param the_npc] as the one who speaks.
+func _turn_to(the_npc: Npc) -> void:
+	if npc == the_npc:
+		return
+	npc = the_npc
+	_porthole.texture = NpcPortrait.load_for(npc.npc_id)
+	_name_label.text = npc.display_name()
+	_role_label.text = str(npc.sheet.get("role", "")).strip_edges()
+	_role_label.visible = _role_label.text != ""
+	_show_mood("neutral")
 
 
 ## Ends the conversation: the NPC goes back to its schedule (or walks where
@@ -275,7 +337,8 @@ func open(the_npc: Npc, the_player: Player) -> bool:
 ## accepted actions still happen, and so do the remember and attitude
 ## changes; see NpcBrain.abandon_turn). The NPC keeps in mind how it stood up
 ## to extortion (NpcBrain.finish). Then the NPC's memory is compacted
-## in the background if it needs it.
+## in the background if it needs it. A hearing that is not over the player leaves
+## (Hearing.leave); the village compacts the memories after it.
 func close() -> void:
 	if not is_open():
 		return
@@ -284,6 +347,8 @@ func close() -> void:
 		brain.abandon_turn()
 	if brain != null:
 		brain.finish()
+	var the_hearing := hearing
+	hearing = null
 	_session += 1
 	npc = null
 	busy = false
@@ -293,16 +358,21 @@ func close() -> void:
 	_thinking.hide()
 	_panel.hide()
 	_message_input.release_focus()
-	if is_instance_valid(the_npc):
-		the_npc.end_talk()
+	for one: Variant in _present.values():
+		if is_instance_valid(one):
+			one.end_talk()
+	_present.clear()
 	if is_instance_valid(player):
 		player.set_controls_enabled(true)
 	var the_clock := _clock()
 	if the_clock != null:
 		the_clock.paused = _clock_was_paused
 	Input.mouse_mode = _mouse_mode_before
+	if the_hearing != null:
+		the_hearing.leave()
 	closed.emit(the_npc)
-	_compact_memory(the_npc)
+	if the_hearing == null:
+		compact_memory(the_npc)
 
 
 ## Says [param text] to the NPC and shows the reply. Ignored when no
@@ -313,7 +383,10 @@ func send_message(text: String) -> void:
 	if not is_open() or busy or ended or text == "":
 		return
 	var session := _session
-	brain.timeout_sec = timeout_sec
+	if hearing != null:
+		_turn_to(_present[hearing.speaker_for(text)])
+	else:
+		brain.timeout_sec = timeout_sec
 	busy = true
 	_set_input_enabled(false)
 	_update_card_buttons()
@@ -326,8 +399,11 @@ func send_message(text: String) -> void:
 	_append("[b]You:[/b] %s" % _escape(text))
 	_live_line = -1
 
-	var turn: NpcTurnResult = await brain.take_turn(text, _on_speech.bind(session),
-			_on_stall.bind(session))
+	var turn: NpcTurnResult
+	if hearing != null:
+		turn = await hearing.say(text, _on_speech.bind(session))
+	else:
+		turn = await brain.take_turn(text, _on_speech.bind(session), _on_stall.bind(session))
 	if session != _session:
 		return  # Closed meanwhile.
 
@@ -361,7 +437,9 @@ func send_message(text: String) -> void:
 	if turn.fallback:
 		print("[Conversation] %s: no usable reply (%s)" % [npc.display_name(), turn.error])
 		_message_input.text = text  # Enter tries again.
-	if turn.sent_away or turn.accepted.any(func(a: Dictionary) -> bool:
+	if hearing != null and hearing.is_over():
+		_hear_verdict(session)
+	elif turn.sent_away or turn.accepted.any(func(a: Dictionary) -> bool:
 			return a.type == NpcActionRegistry.END_CONVERSATION):
 		_end_by_npc(session)
 	else:
@@ -369,6 +447,8 @@ func send_message(text: String) -> void:
 		if not _history.is_open():
 			_message_input.grab_focus()
 		_message_input.caret_column = _message_input.text.length()
+		if hearing != null and hearing.statements_left() == 1 and not turn.fallback:
+			_narrate("They will hear one thing more.")
 	turn_finished.emit(turn)
 
 
@@ -490,7 +570,7 @@ func _tell_line(text: String, fallback := false) -> void:
 
 ## Starts compacting [param the_npc]'s memory if it has grown past its
 ## threshold; it runs on in the background.
-func _compact_memory(the_npc: Npc) -> void:
+func compact_memory(the_npc: Npc) -> void:
 	if not is_instance_valid(the_npc) or the_npc.memory == null or not the_npc.memory.needs_compaction():
 		return
 	memory_compaction_started.emit(the_npc)
@@ -569,6 +649,25 @@ func _end_by_npc(session: int) -> void:
 	await get_tree().create_timer(end_delay_sec).timeout
 	if session == _session:
 		close()
+
+
+## The hearing has been long enough: has it end, and shows the last words and the
+## verdict. The panel stays up, for the player to read it and leave.
+func _hear_verdict(session: int) -> void:
+	ended = true
+	_speak_hint.hide()
+	_thinking.label = "The verdict is being weighed"
+	_thinking.show()
+	var the_hearing := hearing
+	await the_hearing.conclude()
+	if session != _session:
+		return
+	_thinking.hide()
+	for id: String in the_hearing.words:
+		_turn_to(_present[id])
+		_live_line = -1
+		_tell_line(the_hearing.words[id])
+	_narrate("The verdict: %s" % npc.village.law.verdict_text(the_hearing.case))
 
 
 func _show_mood(mood: String) -> void:

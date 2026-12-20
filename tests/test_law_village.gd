@@ -153,18 +153,12 @@ func test_a_seen_theft_leads_to_a_summons_in_the_journal() -> void:
 	assert_eq(journal.get_text(), "\n".join([
 			"A summons over the theft from Brannoc Ironvein — The village council · Mossbrook — 0/1",
 			"A summons over the theft from Brannoc Ironvein", "By order of the village council", REASONS,
-			"[ ] Go to The Tipsy Kettle", "No reward: this is an order"]))
+			"[ ] Answer for it at The Tipsy Kettle", "No reward: this is an order"]))
 	if DisplayServer.get_name() != "headless":
 		await wait_process_frames(30)
 		DirAccess.make_dir_recursive_absolute("user://screenshots")
 		get_viewport().get_texture().get_image().save_png("user://screenshots/journal_summons.png")
 	journal.close()
-
-	_player.global_position = _village.get_place_position("tavern")
-	_village.check_visits()
-	assert_eq(_village.quest_log.quests()[0].state, Quest.COMPLETED)
-	assert_eq(_player.hud.last_toast().eyebrow, "Order fulfilled")
-	assert_true(_village.law.cases[0].settled)
 
 
 func test_restitution_goes_back_to_brannoc_and_not_from_the_hand() -> void:
@@ -219,5 +213,4 @@ func test_what_was_decided_survives_save_and_load() -> void:
 	await _start_village()
 	assert_eq(_village.law.to_dict(), cases)
 	assert_eq(_village.quest_log.quests()[0].ordered_by, "the village council")
-	_village.quest_log.visit("tavern")
-	assert_true(_village.law.cases[0].settled)
+	assert_eq(_village.law.summonses(), _village.law.cases, "the player can still answer it")

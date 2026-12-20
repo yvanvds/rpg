@@ -31,6 +31,9 @@ var suspicion_delta := {}
 ## True when the NPC does not talk with the player (they are banished, LawBook):
 ## what it said is all it says, and the conversation is over.
 var sent_away := false
+## At a hearing (Hearing), what the NPC is for now, one of Hearing.LEANS; "" outside
+## one.
+var lean := ""
 ## How far the turn moved the NPC's attitude to the player (NpcMemory);
 ## 0 without a memory.
 var attitude_delta := 0

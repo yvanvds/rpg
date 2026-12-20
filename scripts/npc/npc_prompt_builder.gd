@@ -81,11 +81,13 @@ const MAX_BYSTANDERS := 4
 ## (NpcNews.prompt_text), and [param situation] what it sees of the player's
 ## means and standing (NpcBrain.situation_text). [param more_format] is one more
 ## line on the reply's format (NpcSuspicion.REPLY_TEXT), or "".
+## [param hearing] is what a member of the council knows of the hearing it sits in
+## (Hearing.brief), or "".
 static func build_system_prompt(npc_id: String, world: WorldDataScript, action_list: String,
 		memory: NpcMemory = null, earlier_lines: Array = [], inventory: Inventory = null,
 		quests := "", player_name := "", player_looks: CharacterAppearance = null,
 		heard: PackedStringArray = [], recalled := {}, news := "", situation := "",
-		more_format := "") -> String:
+		more_format := "", hearing := "") -> String:
 	var npc := world.get_npc(npc_id)
 	var npc_name := npc_display_name(npc)
 	var village := world.village_of(npc)
@@ -142,6 +144,7 @@ static func build_system_prompt(npc_id: String, world: WorldDataScript, action_l
 			memory_text(npc, memory, earlier_lines,
 					MEMORY_RECENT_CHARS - news_chars - situation.length() - more_format.length()))
 	_add_section(parts, "The player's quests (ids in parentheses)", quests)
+	_add_section(parts, "The hearing", hearing)
 
 	parts.append("""How to answer: reply with one JSON object and nothing else:
 {"speech": "...", "mood": "...", "attitude_delta": 0, "actions": [...]}
@@ -371,18 +374,20 @@ static func inventory_text(npc: Dictionary, world: WorldDataScript, inventory: I
 ## The user message: the recent conversation and the player's new line.
 ## [param npc] is the NPC's sheet (only its name is used). [param stall] is
 ## what the NPC has already said to that line while it thought, for the
-## request that answers; "" for none.
+## request that answers; "" for none. At a hearing others speak too: a line may
+## have the "name" of who said it, and [param cue], when it is not "", is what
+## the NPC is to do now, in place of the player's line.
 static func build_user_message(npc: Dictionary, player_message: String,
-		recent_lines: Array = [], stall := "") -> String:
+		recent_lines: Array = [], stall := "", cue := "") -> String:
 	var npc_name := npc_display_name(npc)
 	var parts := PackedStringArray()
 	if not recent_lines.is_empty():
 		var lines := PackedStringArray()
 		for line in recent_lines:
-			var speaker := npc_name if str(line.get("speaker", "")) == "npc" else "Player"
+			var speaker := npc_name if str(line.get("speaker", "")) == "npc" else str(line.get("name", "Player"))
 			lines.append("%s: %s" % [speaker, str(line.get("text", ""))])
 		parts.append("The conversation so far:\n" + "\n".join(lines))
-	parts.append("The player says to you:\n" + player_message)
+	parts.append(cue if cue != "" else "The player says to you:\n" + player_message)
 	if stall != "":
 		parts.append("While you thought, you said:\n%s\n\nNow give your answer. It follows straight on from " % stall
 				+ "those words: do not repeat them, nor anything you did with them.")

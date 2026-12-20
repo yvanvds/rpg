@@ -541,7 +541,7 @@ func _check_law(file: String, village: Dictionary) -> void:
 	if get_place(law.seat).get("village") != village.id:
 		errors.append("%s: \"seat\" names \"%s\", which is no place in %s" % [where, law.seat, village.name])
 	for kind: String in law.crimes:
-		if not WorldEvents.KINDS.has(kind) or kind == WorldEvents.REPORT or WorldEvents.is_good(kind):
+		if not WorldEvents.KINDS.has(kind) or not WorldEvents.is_deed(kind) or WorldEvents.is_good(kind):
 			errors.append("%s: \"crimes\" has \"%s\", which is no kind of event that can be a crime" % [where, kind])
 		var weight: Variant = law.crimes[kind]
 		if not (weight is float or weight is int) or weight < 1 or weight > WorldEvents.MAX_WEIGHT:

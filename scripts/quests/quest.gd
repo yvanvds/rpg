@@ -29,7 +29,9 @@ extends RefCounted
 ## put it on the player (LawBook, QuestLog.impose). It is under way at once, has
 ## no reward, and is completed as soon as its objectives are done. A fetch in it
 ## may have an [code]"or"[/code], [code]{"item_id", "count"}[/code]: what will do
-## instead.
+## instead. A summons has an objective only an order can have,
+## [code]{"type": "hearing", "place_id": "tavern"}[/code]: it is done once the
+## hearing there is over (Hearing, QuestLog.fulfil).
 
 const OFFERED := "offered"
 const ACTIVE := "active"
@@ -41,7 +43,10 @@ const FETCH := "fetch"
 const DELIVER := "deliver"
 const VISIT := "visit"
 const TALK := "talk"
+## What an NPC may ask for in a quest it offers.
 const OBJECTIVE_TYPES: Array[String] = [FETCH, DELIVER, VISIT, TALK]
+## Only in an order; see the class description.
+const HEARING := "hearing"
 
 const REWARD_INVENTORY := "inventory"
 const REWARD_CRAFTED := "crafted"
@@ -114,6 +119,8 @@ static func objective_text(objective: Dictionary, world: Object, ids := false) -
 		VISIT:
 			var place_id := str(objective.get("place_id", ""))
 			return "Go to %s" % (place_id if ids else str(world.get_place(place_id).get("name", place_id)))
+		HEARING:
+			return "Answer for it at %s" % world.get_place(str(objective.get("place_id", ""))).get("name", "")
 		TALK:
 			return "Talk to %s about %s" % [npc_name.call(str(objective.get("npc_id", ""))),
 					objective.get("topic", "")]
@@ -161,7 +168,7 @@ static func from_dict(data: Variant) -> Quest:
 	quest.offered_day = int(data.get("offered_day", 0))
 	quest.completed_day = int(data.get("completed_day", 0))
 	for entry in data.objectives:
-		if not entry is Dictionary or not str(entry.get("type", "")) in OBJECTIVE_TYPES:
+		if not entry is Dictionary or not str(entry.get("type", "")) in OBJECTIVE_TYPES + [HEARING]:
 			push_error("Quest %s: skipped objective %s" % [quest.id, JSON.stringify(entry)])
 			continue
 		var objective: Dictionary = entry.duplicate(true)

@@ -337,6 +337,11 @@ Fizzwick on the council and the longest situation, the busiest prompts are 13,77
 **Elowen's has 25 characters left**: the next thing that is always in the prompt
 has to be paid for.
 
+**A hearing (#122)** adds the brief of [the hearing](#the-council-hearing), about
+2,050 characters at its longest, and the line on the lean, only at a hearing. The
+actions and quests that are left out there make room for it: with a full memory the
+council's prompts are 13,086 (Marta) and 13,519 characters (Fizzwick).
+
 **Response schema** (passed to the provider as JSON Schema):
 
 ```json
@@ -359,7 +364,9 @@ that a reply with `2.5` is not thrown away whole. `conduct` and `will_tell` are
 optional too: how the player treated the NPC, and whom it means to tell (see
 [Conduct](#conduct)). So is `suspicion_delta`: how the player's account of
 something moved the NPC's suspicion of them (see [Suspicion](#suspicion)); the
-prompt asks for it only while there is a matter it can be about. An action's
+prompt asks for it only while there is a matter it can be about. At
+[a hearing](#the-council-hearing) the schema also requires a `lean`: `acquit`,
+`mild` or `harsh`. An action's
 params are sibling keys of its
 `type`. They are deliberately **not** in the schema: each action's validator
 checks its own params, so one bad action is dropped on its own instead of
@@ -561,6 +568,12 @@ Claude CLI provider, with a spinner that keeps turning while a request runs.
   player bring to that NPC; `accept_quest`, `complete_objective` and
   `complete_quest` are each told under the line and in the history (see
   [Quests](#quests)).
+- **A hearing** (#122; see [The council hearing](#the-council-hearing)) is the one
+  conversation with several NPCs, in the same panel. **One speaks per turn, chosen
+  by the engine**: the porthole, nameplate and mood turn to that one as soon as the
+  player has spoken, and the History window names everyone. It has no quests. After
+  the last answer the others' closing words and the verdict show, and the panel
+  stays up until the player closes it. Closing it earlier is leaving the hearing.
 - **Portraits** (`NpcPortrait`): `assets/mossbrook_portraits/<npc_id>.png`,
   264 px square busts on the porthole's dark ground, rendered from each
   NPC's own model, built by `NpcBody` as the village builds it (a
@@ -671,7 +684,8 @@ memory holds only how the NPC tells it (a telling, under `event:<event id>`).
 [world events](#world-events) with its spread (#117),
 [conduct](#conduct) in conversation (#118),
 [witnesses and evidence](#witnesses-and-evidence) with theft (#119),
-[suspicion](#suspicion) (#120), and [the law](#the-law) (#121).
+[suspicion](#suspicion) (#120), [the law](#the-law) (#121), and
+[the council hearing](#the-council-hearing) (#122).
 The issues that build the rest
 are listed under [Order of work](#order-of-work) below; each updates this
 section as it lands.
@@ -929,7 +943,7 @@ witness later (a discovery).
 
 | What | Value |
 |---|---|
-| Weights | killing 100, extortion 50, theft 40, threat 30, insult 10, kindness 10 |
+| Weights | killing 100, extortion 50, theft 40, threat 30, insult 10, kindness 10; a [hearing](#the-council-hearing) 25 |
 | A hop at weight 100 | 3 game hours to kin or a friend, 8 in the village, 72 to a neighbouring village; times √(100 / weight) |
 | Least weight to leave the village | 30 |
 | Half-life | 0.14 days per point of weight (a killing 14 days, an insult 1.4) |
@@ -1198,7 +1212,7 @@ the profiles are the `law` of each village, see [World data](#world-data)):
 |---|---|---|
 | `dismiss` | nothing | at once |
 | `watch` | the villagers know to keep an eye on the player, who is not told | not yet (#123) |
-| `summon` | an order to go to the authority's seat | on coming there, until the hearing (#122) |
+| `summon` | an order to answer for it at the authority's seat | at the end of [the hearing](#the-council-hearing), whose verdict takes its place |
 | `restitution` | an order to bring what is still gone to whom it was taken from, or its equivalent in the goods fines are paid in; for a crime that took nothing, the equivalent. What the dead are owed goes to the authority | once handed over |
 | `fine` | an order to pay the first member | once handed over |
 | `trade_ban` | who lives there hands nothing over: `give_item` is dropped, as for [suspicion](#suspicion) | not yet (#123) |
@@ -1221,6 +1235,66 @@ the profiles are the `law` of each village, see [World data](#world-data)):
 - **Measured** (Sonnet, three decisions each): for one horseshoe, seen taken by
   Brannoc and given back since, the council dismissed it every time; for his iron
   sword, seen taken and still gone, it ordered restitution every time.
+
+### The council hearing
+
+**As built** (#122; `Hearing`, `scripts/world/hearing.gd`; the village opens it, the
+[Conversation](#conversation) shows it, and `LawBook.pronounce` makes the verdict):
+
+- **It opens by itself** when the player comes within 6 m of the authority's seat
+  with a summons to answer. Members who are elsewhere are sent for (a `walk_to`
+  goal) and a toast asks the player to wait; it opens once all who are alive are
+  there. Coming is not enough to settle the summons: the order in the Journal
+  ("Answer for it at The Tipsy Kettle") is done when the verdict falls.
+- **One member answers each time**, and all of them hear everything. The engine
+  picks the one the player names, or else the one who has been silent longest.
+  The council has heard enough after two statements for each member, so four in
+  Mossbrook, and says when one is left. An answer that fails does not count.
+- **What each member knows**: each has its own `NpcBrain`, so its own prompt: what
+  it saw or was told and by whom, its suspicion, its memory of the player, its
+  secrets. The matter is always in "What has been happening", even when it has
+  faded; a member the news has not reached has nothing there. All members also
+  have the **reports**, as in the decision on the case, because those were made to
+  the council as a whole.
+- **In a hearing** a member can only talk and `remember`: no gifts, quests or
+  lookups. Its `suspicion_delta` and the player's `conduct` count as in any
+  conversation, so threatening the council is a threat.
+- **The lean**: every reply has one, `acquit`, `mild` or `harsh` (an enum in the
+  hearing's own schema). Only leans given after the player's last words count. So
+  when the hearing ends, the members who did not give the last answer each give a
+  **closing word** with their lean, at the same time, one smart-tier request each.
+  If that fails, the member leans as far as it suspects the player: `harsh` from 75,
+  `mild` from 50. A hearing always ends in a verdict.
+- **The verdict** is the engine's. The leans count 0, ½ and 1, and their average is
+  the place on the ladder of the profile's penalties, from the mildest to the
+  harshest. `dismiss` is always on it; `summon` and `call_watch` never are, as they
+  would not end the matter; `banish` only for a crime of weight 80 or more. When
+  everything stolen is back, `restitution` becomes `watch`. For a theft in
+  Mossbrook:
+
+  | Leans | Verdict |
+  |---|---|
+  | acquit, acquit | `dismiss` |
+  | acquit, mild | `watch` |
+  | mild, mild, or acquit, harsh | `restitution` |
+  | mild, harsh | `fine` |
+  | harsh, harsh | `trade_ban` |
+
+  It replaces the summons on the same case and applies like any decision. The
+  player is told every verdict, also a dismissal or being watched, and the Journal
+  says what each member was for.
+- **Leaving** (Esc) ends the hearing. The members judge by what was said so far, in
+  the background, and a toast or the Journal tells the verdict. Who leaves without
+  a word is judged without their word. A save made before the verdict keeps the
+  summons, so the player can come again.
+- **The village hears of it**: a hearing is an [event](#world-events) (`hearing`,
+  weight 25), with the verdict, known first-hand to the members and whoever is in
+  earshot. It is light news, so it goes round in plain words and stays in the
+  village. It is nobody's deed: it gives no reputation and no suspicion.
+- **Measured** (Sonnet, three hearings each; Brannoc all but sure, but he did not
+  see it): silence got `mild` from both members and restitution every time; an
+  account that Elowen could vouch for, with an offer to open the pack, got `acquit`
+  from both and a dismissal every time.
 
 ### Ways back
 
@@ -1246,7 +1320,7 @@ the profiles are the `law` of each village, see [World data](#world-data)):
 4. #118 Conduct and reputation: done; #119 witnesses, evidence and theft: done.
 5. #120 Suspicion: done.
 6. #121 Law profiles and the authority's decision: done.
-7. #122 The council hearing; #123 ways back.
+7. #122 The council hearing: done; #123 ways back.
 
 ## Save files
 
@@ -1281,7 +1355,8 @@ scripts; SQLite as an extra native dependency. Saves never go into the repo
     00:00, the [evidence](#witnesses-and-evidence), who saw the player near
     which place, and the number the next event id takes; a save without it
     loads with none), `law` (the [cases](#the-law), each with its reports, what
-    was decided and why, whether it is settled and the id of its order, and the
+    was decided and why, whether it is settled, whether there was a hearing and the
+    id of its order, and the
     number the next case id takes; loaded after the events and dropped with an
     error when its event is not there);
   - `npc_memory/<npc id>.json`: one per NPC, its [memory](#npc-memory).
@@ -1758,7 +1833,9 @@ cannot be declined, has no reward, does not count as its giver's quest, and is
 completed as soon as its objectives are done. Its fetch may take something else
 instead ("Bring Iron sword (or 8 × Oak branch) to Brannoc Ironvein"). The HUD says
 "By order of the village council" and "Order fulfilled", and the Journal names the
-authority where a quest names its giver.
+authority where a quest names its giver. A summons has an objective only an order
+can have, `hearing` (`place_id`), done when [the hearing](#the-council-hearing) is
+over.
 
 **Quest log** (`QuestLogScreen`, `scenes/ui/quest_log_screen.tscn`): J opens
 and closes it (Esc and the close knob close it too; it does not open during

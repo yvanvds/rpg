@@ -56,6 +56,11 @@ extends RefCounted
 ## keeps the law: "about" is the id of the event it reports, "suspicion" how
 ## sure the NPC was (0 to 100), and "detail" its reasons. No NPC knows of it, so
 ## it neither spreads nor shows in a prompt.
+##
+## A hearing ([method record_hearing]) is an event as well, by the first of those who
+## judged the player, with the verdict in its "detail". It goes round like light
+## news. Neither is a deed ([method is_deed]): nobody is known for it, and nobody
+## wonders who did it.
 
 const WorldDataScript := preload("res://scripts/world/world_data.gd")
 
@@ -76,6 +81,8 @@ const HEARD := "heard"
 
 ## The kind of event that is an NPC reporting the player.
 const REPORT := "report"
+## The kind of event that is the player being heard by those who keep the law.
+const HEARING := "hearing"
 
 ## Whom an NPC tells of an event: nobody, only those it is tied to, or
 ## everyone, the usual spread.
@@ -88,8 +95,9 @@ const TELLS_EVERYONE := "everyone"
 ## The kinds of event: how heavy one is (1 to [constant MAX_WEIGHT]) unless
 ## it is recorded with a weight of its own, what happened to its target, what
 ## it is called, what people say of someone known for it ("they ..."),
-## whether it speaks for them, and what is so ever after, which no telling may
-## lose ([method outcome]).
+## whether it speaks for them, what is so ever after, which no telling may
+## lose ([method outcome]), and whether it is a deed someone did at all
+## ([method is_deed]).
 const KINDS := {
 	"killing": {"weight": 100.0, "happened": "killed", "called": "the killing of %s", "said": "are a killer",
 			"outcome": "%s is dead."},
@@ -100,7 +108,11 @@ const KINDS := {
 	"insult": {"weight": 10.0, "happened": "insulted", "called": "the insult to %s", "said": "bully folk"},
 	"kindness": {"weight": 10.0, "happened": "shown kindness", "called": "the kindness to %s",
 			"said": "are good to folk", "good": true},
-	REPORT: {"weight": 10.0, "happened": "reported", "called": "the report on %s", "said": "are reported often"},
+	REPORT: {"weight": 10.0, "happened": "reported", "called": "the report on %s", "said": "are reported often",
+			"deed": false},
+	# Light enough to go round in plain words, and to stay in the village.
+	HEARING: {"weight": 25.0, "happened": "heard and judged", "called": "the hearing of %s",
+			"said": "are often judged", "deed": false},
 }
 const MAX_WEIGHT := 100.0
 ## How far off, in metres, what is said or done can be overheard, through walls
@@ -245,6 +257,16 @@ func record_report(npc_id: String, event: Dictionary, suspicion: int, reasons: S
 		made["about"] = event.id
 		made["suspicion"] = suspicion
 	return made
+
+
+## Records that [param judges] (NPC ids) heard and judged the player at
+## [param place], as [param detail] tells. They know of it first-hand, and so do the
+## [param bystanders]. Returns the event.
+func record_hearing(judges: Array[String], bystanders: Array[String], place: String, detail: String) -> Dictionary:
+	var witnesses := {}
+	for id: String in judges + bystanders:
+		witnesses[id] = true
+	return record(HEARING, judges[0], PLAYER, place, witnesses, 0.0, detail)
 
 
 ## Adds [param count] of [param item] to what was taken in the theft
@@ -491,6 +513,12 @@ func has_bad_name(npc_id: String) -> bool:
 
 static func is_good(kind: String) -> bool:
 	return KINDS[kind].get("good", false)
+
+
+## Whether [param kind] is something someone did, for better or worse, and not
+## the law at work.
+static func is_deed(kind: String) -> bool:
+	return KINDS[kind].get("deed", true)
 
 
 # --- Spread ------------------------------------------------------------------

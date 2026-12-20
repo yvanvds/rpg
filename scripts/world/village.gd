@@ -30,7 +30,8 @@ extends Node3D
 ##
 ## It holds the law ([member law]): every game hour, what the NPCs reported goes to
 ## whoever keeps the law where they live, who decides in the background
-## ([method hold_council]).
+## ([method hold_council]). When the player comes to answer a summons, it calls the
+## council together there and opens the hearing ([method check_hearing]).
 ##
 ## What the NPCs see and hear of the player is up to its [member witnesses]: they
 ## look round every Witnesses.LOOK_SEC, and taking something that belongs to an
@@ -70,6 +71,8 @@ var events := WorldEvents.new()
 var law := LawBook.new()
 ## What the NPCs notice of the player.
 var witnesses := Witnesses.new(self)
+## The hearing under way, until its verdict, or null.
+var hearing: Hearing
 
 var _navigation_ready := false
 var _pending_bakes := 0
@@ -80,6 +83,9 @@ var _look_left := 0.0
 var _news_for: Array[String] = []
 var _telling_news := false
 var _in_council := false
+## The id of the case the council was called together for; "" once the player has
+## left the place.
+var _called_for := ""
 
 @onready var player: Player = %Player
 @onready var player_spawn: Marker3D = %PlayerSpawn
@@ -160,6 +166,7 @@ func _physics_process(delta: float) -> void:
 	if _visit_check_left <= 0.0:
 		_visit_check_left = VISIT_CHECK_SEC
 		check_visits()
+		check_hearing()
 	_look_left -= delta
 	if _look_left <= 0.0:
 		_look_left = Witnesses.LOOK_SEC
@@ -170,11 +177,63 @@ func _physics_process(delta: float) -> void:
 ## within QuestLog.VISIT_RADIUS of (horizontally); the HUD tells the player.
 func check_visits() -> void:
 	for place_id in quest_log.pending_visits():
-		var at := get_place_position(place_id)
-		var offset := player.global_position - at
-		offset.y = 0.0
-		if at != Vector3.INF and offset.length() <= QuestLog.VISIT_RADIUS:
+		if _is_at(player, place_id):
 			quest_log.visit(place_id)
+
+
+## Whether [param body] is within QuestLog.VISIT_RADIUS of [param place_id]
+## (horizontally).
+func _is_at(body: Node3D, place_id: String) -> bool:
+	var at := get_place_position(place_id)
+	var offset := body.global_position - at
+	offset.y = 0.0
+	return at != Vector3.INF and offset.length() <= QuestLog.VISIT_RADIUS
+
+
+## Opens the hearing the player is summoned to, when they are where it is held and
+## so is everyone who judges them. Those who are elsewhere are sent for; the player
+## waits for them there, or comes back. Not while the player is busy with something
+## else.
+func check_hearing() -> void:
+	if hearing != null or conversation.is_open() or not player.controls_enabled:
+		return
+	for case in law.summonses():
+		var seat: String = law.law_of(case.village).seat
+		if not _is_at(player, seat):
+			continue
+		var judges: Array[Npc] = []
+		for id in law.judges(case):
+			var npc: Npc = npc_spawner.get_npc(id)
+			if npc != null:
+				judges.append(npc)
+		if judges.is_empty():
+			continue
+		var away := judges.filter(func(npc: Npc) -> bool: return not _is_at(npc, seat))
+		if away.is_empty():
+			_called_for = ""
+			hold_hearing(case, judges)
+			return
+		for npc: Npc in away:
+			if npc.wanted_place() != seat:
+				npc.set_goal({"type": Npc.GOAL_WALK_TO, "place": seat})
+		if _called_for != case.id:
+			_called_for = case.id
+			player.show_message("Summoned by %s" % law.law_of(case.village).called, "They are on their way",
+					"Wait here to be heard.")
+		return
+	_called_for = ""
+
+
+## Opens the hearing of [param case] before [param judges], and waits for the
+## verdict, which comes after the conversation when the player leaves early.
+func hold_hearing(case: Dictionary, judges: Array[Npc]) -> void:
+	hearing = conversation.open_hearing(case, judges, player)
+	if hearing == null:
+		return
+	await hearing.concluded
+	hearing = null
+	for npc in judges:
+		conversation.compact_memory(npc)
 
 
 ## Has the NPC [param npc_id] put the news it was told in its own words
@@ -243,7 +302,7 @@ func _on_decided(case: Dictionary) -> void:
 	var notice := law.notice(case)
 	if not notice.is_empty():
 		player.show_message("Decided by %s" % law.law_of(case.village).called, notice.title, notice.body,
-				BvToasts.KIND_DANGER)
+				&"" if case.penalty in [LawBook.DISMISS, LawBook.WATCH] else BvToasts.KIND_DANGER)
 
 
 ## Saves the game (the save_game action) and tells the player how it went.
