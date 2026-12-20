@@ -1,0 +1,10 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" uid="uid://dc5sc5xv8q75p" path="res://scenes/world/painterly_prop.gdshader" id="1_shader"]
+[ext_resource type="Texture2D" uid="uid://ddegkci2teoje" path="res://assets/generated/trees_01/oak_bark_painted_6.png" id="2_bark"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_shader")
+shader_parameter/albedo_texture = ExtResource("2_bark")
+shader_parameter/tint = Color(1, 1, 1, 1)

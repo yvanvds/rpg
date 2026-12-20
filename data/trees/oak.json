@@ -2,9 +2,9 @@
 	"_comment": "A sample broadleaf tree for tools/generate_trees.gd (docs/DESIGN.md, Trees and foliage): a leaning trunk with a flared, rooted base, three branch levels and leaf-clump cards on the last, about 7 m tall. Parameters are Cosmo Tree Gen's, by name.",
 	"name": "Oak",
 	"seed": 7,
-	"bark_material": "res://assets/trees/bark.tres",
-	"leaf_material": "res://assets/trees/leaves.tres",
-	"texel_density": 192,
+	"bark_material": "res://assets/trees/oak_bark.tres",
+	"leaf_material": "res://assets/trees/oak_leaves.tres",
+	"texel_density": 1024,
 	"collision_max_height": 2.0,
 	"trunk": {
 		"height": 5.5,

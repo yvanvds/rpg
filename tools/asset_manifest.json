@@ -338,6 +338,10 @@
 		"res://assets/generated/test3d_02/workbench_tinker_1_albedo.png": {"tool": "res://tools/blender/cleanup_generated.py", "status": "approved", "batch": "test3d_02", "id": "workbench_tinker", "image_sha256": "e80877bcce01a775c2f4c79e05deed59808aa9f3b00fa6b45f55adcb28b19e99", "variant": 1},
 		"res://assets/generated/test3d_02/workbench_tinker_1_condition.png": {"tool": "res://tools/blender/cleanup_generated.py", "status": "approved", "batch": "test3d_02", "id": "workbench_tinker", "image_sha256": "e80877bcce01a775c2f4c79e05deed59808aa9f3b00fa6b45f55adcb28b19e99", "variant": 1},
 		"res://assets/generated/test3d_02/workbench_tinker_1_normal.png": {"tool": "res://tools/blender/cleanup_generated.py", "status": "approved", "batch": "test3d_02", "id": "workbench_tinker", "image_sha256": "e80877bcce01a775c2f4c79e05deed59808aa9f3b00fa6b45f55adcb28b19e99", "variant": 1},
+		"res://assets/generated/trees_01/oak_bark_painted_6.png": {"tool": "res://tools/asset_pipeline/finish_textures.py", "status": "draft", "batch": "trees_01", "id": "oak_bark_painted", "image_sha256": "3bc3accf11019cd4e36d8663a75732af8231f7b67ecdbf7fc93704c662057027", "variant": 6},
+		"res://assets/generated/trees_01/oak_bark_painted_v5_6.png": {"tool": "res://tools/asset_pipeline/finish_textures.py", "status": "draft", "batch": "trees_01", "id": "oak_bark_painted_v5", "image_sha256": "8798b130fdc062c3e494341aa9ff26db230734057ec93cab535c57780a4f3a0d", "variant": 6},
+		"res://assets/generated/trees_01/oak_leaves_2.png": {"tool": "res://tools/asset_pipeline/finish_textures.py", "status": "draft", "batch": "trees_01", "id": "oak_leaves", "image_sha256": "1522b4cefec64898fb4c0f20a67e3b4fe79c05339ff67d00821644f7860c9f11", "matte": "birefnet", "variant": 2},
+		"res://assets/generated/trees_01/oak_leaves_v5_2.png": {"tool": "res://tools/asset_pipeline/finish_textures.py", "status": "draft", "batch": "trees_01", "id": "oak_leaves_v5", "image_sha256": "cdaf09e86f5c9f757aeccba87642cbc388b056a27041d70b6d00e9a8b40b50e2", "matte": "birefnet", "variant": 2},
 		"res://assets/hair/beard_boxed_short_3.glb": {"tool": "res://tools/blender/fit_hair.py", "status": "draft"},
 		"res://assets/hair/beard_boxed_short_3.json": {"tool": "res://tools/blender/fit_hair.py", "status": "draft"},
 		"res://assets/hair/beard_forked_1.glb": {"tool": "res://tools/blender/fit_hair.py", "status": "draft"},
@@ -509,6 +513,8 @@
 		"res://assets/trees/LICENSE.txt",
 		"res://assets/trees/bark.tres",
 		"res://assets/trees/berry_leaves.tres",
-		"res://assets/trees/leaves.tres"
+		"res://assets/trees/leaves.tres",
+		"res://assets/trees/oak_bark.tres",
+		"res://assets/trees/oak_leaves.tres"
 	]
 }

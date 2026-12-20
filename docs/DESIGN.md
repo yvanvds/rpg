@@ -3519,9 +3519,10 @@ leaves) along the last branches.
   tile round) and `leaf_cluster` (its background removed with BiRefNet,
   then trimmed with the stem on the bottom edge). They go into
   `assets/generated/<batch>/` like the pipeline's models; see
-  [`ASSET_PIPELINE.md`](ASSET_PIPELINE.md#tree-textures). Until a species'
-  materials point at pipeline-made textures, it uses stand-ins painted in
-  code by
+  [`ASSET_PIPELINE.md`](ASSET_PIPELINE.md#tree-textures). The oak has
+  pipeline-made textures since 2026-12-20 (`trees_01`). Until a species'
+  materials point at such textures, as the berry bush's don't yet, it uses
+  stand-ins painted in code by
   [`tools/generate_tree_textures.gd`](../tools/generate_tree_textures.gd)
   (`assets/trees/textures/`).
 - **The look**: the bark is in the [prop shader](#art-direction)
@@ -3534,7 +3535,9 @@ leaves) along the last branches.
   (`leaf_inner_ao`, painted in by `inner_shade`), a little back light, and
   Cosmo Tree Gen's **wind sway** (the card's tip sways more than its stem,
   in a phase from its world position). The materials are hand-made,
-  `assets/trees/bark.tres`, `leaves.tres` and `berry_leaves.tres`.
+  in `assets/trees/`: `oak_bark.tres` and `oak_leaves.tres` with the
+  pipeline's textures, and `bark.tres`, `leaves.tres` and
+  `berry_leaves.tres` with the stand-ins.
 - **Bushes** are the same tool: a species without a trunk
   (`create_trunk: false`), one level of short stems from the ground, densely
   covered in cards. The sample `berry_bush` is #88's berry bush, with
@@ -3564,7 +3567,18 @@ What the spike found, on Godot 4.8 (the addon was made on 4.6.2):
 2. **Our own textures: yes.** The generator reads `albedo_texture` from
    whatever material it is given, a `ShaderMaterial` included: the bark's
    width and the species' `texel_density` set the bark's UV scale, and
-   the leaf texture's aspect sets the cards' shape. Both our shaders name
+   the leaf texture's aspect sets the cards' shape. The generator maps the
+   bark by the distance round the trunk, so the grain slanted where the
+   trunk widens and met in a V on the far side (#197). The tool therefore
+   gives each trunk, branch and root a whole number of repeats round it,
+   the same at every height, and leaves the addon unchanged: the grain
+   follows the trunk, and the bark stretches a little at the flare and
+   narrows towards the tips. The tool also **tapers the joins**: the
+   generator starts a branch as a blunt tube inside its parent, so a thick
+   one left the trunk like a sawn-off beam (#198). The underside of every
+   branch that leans along its parent now starts two of its radii further
+   down, in a point just under the parent's bark, in every LOD and for any
+   species. Both our shaders name
    their albedo `albedo_texture`. The leaf textures are imported with
    mipmaps that keep their alpha-test coverage, so distant cards don't
    thin out.

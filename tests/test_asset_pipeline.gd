@@ -542,14 +542,14 @@ func test_trees_01_dry_runs_plan_the_bark_and_leaves_as_textures_not_models() ->
 		pending("python3 is not available")
 		return
 	assert_eq(generate[0], 0, generate[1])
-	assert_string_contains(generate[1], "batch trees_01: 4 assets (2 bark, 2 leaf_cluster), 16 images")
+	assert_string_contains(generate[1], "batch trees_01: 6 assets (4 bark, 2 leaf_cluster), 28 images")
 	assert_string_contains(generate[1], "\noak_bark (bark, 1024x1024; a texture, tiled, with finish_textures.py; not a model):")
 	assert_string_contains(generate[1],
 		"\noak_leaves (leaf_cluster, 1024x1024; a texture, cut out, with finish_textures.py; not a model):")
 
 	var models: Variant = _python(SCRIPTS[2], [ProjectSettings.globalize_path(TREES_01), "--out", out, "--dry-run"])
 	assert_eq(models[0], 0, models[1])
-	assert_string_contains(models[1], "16 images are of texture kinds, not models (3 kept)")
+	assert_string_contains(models[1], "28 images are of texture kinds, not models (3 kept)")
 	assert_string_contains(models[1], "0 to turn into models")
 	assert_false(models[1].contains(".glb"), "no image of trees_01 is planned as a model: " + models[1])
 
@@ -599,6 +599,7 @@ func test_texture_framings_are_for_the_texture_kinds_only() -> void:
 			makes[kinds[kind]["makes"]] = true
 		assert_eq(makes.size(), 1, "framing %s is for models or for textures, not both" % name)
 	assert_eq(styles["framing_presets"]["bark_flat"]["kinds"], ["bark"])
+	assert_eq(styles["framing_presets"]["bark_painted"]["kinds"], ["bark"])
 	assert_eq(styles["framing_presets"]["leaf_cluster_flat"]["kinds"], ["leaf_cluster"])
 	assert_true(styles["style_blocks"].has("painterly_texture_v1"))
 
