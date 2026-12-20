@@ -1,0 +1,242 @@
+extends GutTest
+## Tests for tools/run_tests.py, gate 2 (CLAUDE.md "Gates"; #181): its shards
+## together run exactly the scripts an unsharded GUT run does, each once; each
+## has a user:// of its own; and the run fails when any shard fails, crashes,
+## runs nothing or leaves a script out. A fake Godot stands in for the real
+## one: it writes the JUnit results GUT would, and does what $FAKE_GUT says.
+
+const RUN_TESTS := "res://tools/run_tests.py"
+const RUN_LLM_TESTS := "res://tools/run_llm_tests.sh"
+const SCRATCH := "user://test_run_tests_py/"
+## Scripts that $FAKE_GUT names in these tests.
+const VICTIM := "tests/test_run_tests_py.gd"
+
+## $FAKE_GUT is mode=script: fail (a test fails), empty (it runs no tests),
+## missing (GUT left it out, as it does a script that doesn't parse), and, for
+## the whole process that runs the script, nothing (no results, exit 0, as
+## without an import cache), crash (no results) and exit (results, exit 1).
+## Each process leaves a file in $FAKE_LOG with its user data directory, when
+## it started and ended, and its scripts.
+const FAKE_GODOT := """#!/usr/bin/env python3
+import json, os, sys, time
+started = time.time()
+args = dict(arg.split("=", 1) for arg in sys.argv if arg.startswith("-g") and "=" in arg)
+scripts = [path.replace("res://", "") for path in args["-gtest"].split(",")]
+mode, victim = (os.environ.get("FAKE_GUT") or "ok=").split("=")
+mine = victim in scripts
+live = any(name.endswith("_live.gd") for name in scripts) and os.environ.get("RPG_SKIP_LLM_TESTS") == "1"
+if not (mine and mode in ("nothing", "crash")):
+    with open(args["-gjunit_xml_file"], "w") as f:
+        f.write('<?xml version="1.0" encoding="UTF-8"?>\\n<testsuites name="GutTests">\\n')
+        for name in scripts:
+            if name == victim and mode == "missing":
+                continue
+            skipped = (live and name.endswith("_live.gd")) or (name == victim and mode == "empty")
+            f.write('<testsuite name="%s" tests="%d">\\n' % (name, 0 if skipped else 1))
+            if not skipped and name == victim and mode == "fail":
+                f.write('<testcase name="test_fake" status="fail" time="0.5"><failure message="failed">'
+                        '<![CDATA[faked failure]]></failure></testcase>')
+            elif not skipped:
+                f.write('<testcase name="test_fake" status="pass" time="0.5"></testcase>')
+            f.write('</testsuite>\\n')
+        f.write('</testsuites>')
+print("fake output")
+time.sleep(0.2)
+with open(os.path.join(os.environ["FAKE_LOG"], "%d.json" % os.getpid()), "w") as f:
+    json.dump({"data": os.environ["XDG_DATA_HOME"], "started": started, "ended": time.time(), "scripts": scripts}, f)
+sys.exit(1 if mine and mode in ("crash", "exit", "fail") else 0)
+"""
+
+
+func before_each() -> void:
+	if OS.get_name() != "Linux":
+		pending("run_tests.py runs on Linux")
+	if OS.execute("sh", PackedStringArray(["-c", "command -v python3"])) != 0:
+		pending("python3 is not available")
+	_remove_scratch()
+	DirAccess.make_dir_recursive_absolute(_scratch("log"))
+	DirAccess.make_dir_recursive_absolute(_scratch("bin"))
+	_write_program("fake_godot", FAKE_GODOT)
+	# The live-LLM tests' `claude`: never called, it only has to be on PATH.
+	_write_program("bin/claude", "#!/bin/sh\nexit 1\n")
+
+
+func after_all() -> void:
+	_remove_scratch()
+
+
+func _remove_scratch() -> void:
+	OS.execute("rm", PackedStringArray(["-rf", ProjectSettings.globalize_path(SCRATCH)]))
+
+
+func _scratch(path: String) -> String:
+	return ProjectSettings.globalize_path(SCRATCH).path_join(path)
+
+
+func _write_program(path: String, text: String) -> void:
+	var f := FileAccess.open(_scratch(path), FileAccess.WRITE)
+	f.store_string(text)
+	f.close()
+	OS.execute("chmod", PackedStringArray(["+x", _scratch(path)]))
+
+
+## Runs run_tests.py under env with [param env] on top of a data directory of
+## its own and RPG_SKIP_LLM_TESTS=1; returns [exit code, combined output].
+func _run(args: Array, env: Array = []) -> Array:
+	var argv := PackedStringArray(["RPG_SKIP_LLM_TESTS=1", "FAKE_GUT=", "XDG_DATA_HOME=" + _scratch("data"),
+		"FAKE_LOG=" + _scratch("log")])
+	for item: String in env:
+		argv.append(item)
+	argv.append(ProjectSettings.globalize_path(RUN_TESTS))
+	for item: String in args:
+		argv.append(item)
+	var output := []
+	var code := OS.execute("env", argv, output, true)
+	return [code, "".join(output)]
+
+
+func _fake_run(mode: String, shards: int = 3, env: Array = []) -> Array:
+	return _run(["--shards", str(shards), "--godot", _scratch("fake_godot")], ["FAKE_GUT=" + mode] + env)
+
+
+## Puts the scratch `claude` first on PATH and lets the live-LLM tests run.
+func _live_env() -> Array:
+	return ["RPG_SKIP_LLM_TESTS=", "PATH=%s:%s" % [_scratch("bin"), OS.get_environment("PATH")]]
+
+
+## --list's output as {shard: its scripts}.
+func _listed(args: Array, env: Array = []) -> Dictionary:
+	var result := _run(["--list"] + args, env)
+	assert_eq(result[0], 0, result[1])
+	var shards := {}
+	for line: String in result[1].split("\n", false):
+		var parts := line.split(" ")
+		if not shards.has(parts[0]):
+			shards[parts[0]] = []
+		shards[parts[0]].append(parts[1])
+	return shards
+
+
+func _all_scripts(shards: Dictionary) -> Array:
+	var all := []
+	for shard: String in shards:
+		all.append_array(shards[shard])
+	all.sort()
+	return all
+
+
+## What each fake Godot process of the last run left in the log.
+func _processes() -> Array:
+	var found := []
+	for file in DirAccess.get_files_at(_scratch("log")):
+		found.append(JSON.parse_string(FileAccess.get_file_as_string(_scratch("log").path_join(file))))
+	return found
+
+
+## The scripts GUT itself finds for -gdir=res://tests -ginclude_subdirs.
+func _gut_scripts() -> Array:
+	var other: Node = autofree(GutMain.new())
+	other.include_subdirectories = true
+	return other._get_files("res://tests", "test_", ".gd")
+
+
+func _live_scripts() -> Array:
+	var output := []
+	OS.execute(ProjectSettings.globalize_path(RUN_LLM_TESTS), PackedStringArray(["--list"]), output)
+	return Array("".join(output).strip_edges().split("\n", false))
+
+
+func test_the_shards_together_have_every_script_gut_finds_once() -> void:
+	var expected := _gut_scripts()
+	assert_gt(expected.size(), 100)
+	for count in [1, 2, 4, 7]:
+		var shards := _listed(["--shards", str(count)])
+		assert_eq(shards.size(), count, "%d shards" % count)
+		assert_eq(_all_scripts(shards), expected, "%d shards have exactly GUT's scripts" % count)
+	assert_eq(_listed(["--shards", "4"]), _listed(["--shards", "4"]), "they are dealt out the same way every time")
+
+
+func test_live_llm_tests_run_on_their_own_after_the_shards() -> void:
+	var shards := _listed(["--shards", "3"], _live_env())
+	assert_eq(shards.get("live"), _live_scripts(), "the live process has the scripts run_llm_tests.sh finds")
+	assert_eq(_all_scripts(shards), _gut_scripts(), "and the shards have the others")
+
+	var result := _fake_run("", 3, _live_env())
+	assert_eq(result[0], 0, result[1])
+	var live := {}
+	var last_end := 0.0
+	for process: Dictionary in _processes():
+		if process.scripts.size() == _live_scripts().size() and process.scripts[0].ends_with("_live.gd"):
+			live = process
+		else:
+			last_end = maxf(last_end, process.ended)
+	assert_false(live.is_empty(), "one process ran the live-LLM tests")
+	if not live.is_empty():
+		assert_gt(live.started, last_end, "it started when every shard had ended")
+		assert_eq(live.data, _scratch("data"), "with the caller's user://, whose path the CLI tells the model")
+
+
+func test_a_live_llm_test_that_should_run_may_not_skip_itself() -> void:
+	var script: String = _live_scripts()[0].trim_prefix("res://")
+	var result := _fake_run("empty=" + script, 2, _live_env())
+	assert_eq(result[0], 1, result[1])
+	assert_string_contains(result[1], script + ": ran no tests")
+
+
+func test_a_passing_run_exits_0_and_each_shard_has_its_own_user_dir() -> void:
+	var result := _fake_run("")
+	assert_eq(result[0], 0, result[1])
+	var scripts := _gut_scripts().size()
+	assert_string_contains(result[1], "PASSED: %d tests in %d scripts" % [scripts - _live_scripts().size(), scripts])
+	var processes := _processes()
+	assert_eq(processes.size(), 3, "one process per shard")
+	var homes := {}
+	for process: Dictionary in processes:
+		homes[process.data] = true
+		assert_true(process.data.begins_with(_scratch("data") + "/"), "%s is under XDG_DATA_HOME" % process.data)
+	assert_eq(homes.size(), 3, "each with its own XDG_DATA_HOME")
+
+
+func test_one_bad_shard_fails_the_run() -> void:
+	var failures := {
+		"fail": VICTIM + ": test_fake: FAILED\n    faked failure",
+		"empty": VICTIM + ": ran no tests",
+		"missing": VICTIM + ": did not run",
+		"nothing": "no results",
+		"crash": "Godot exited with 1 after 0 tests",
+		"exit": "Godot exited with 1",
+	}
+	for mode: String in failures:
+		var result := _fake_run("%s=%s" % [mode, VICTIM])
+		assert_eq(result[0], 1, "%s fails the run: %s" % [mode, result[1]])
+		assert_string_contains(result[1], failures[mode])
+		assert_eq(result[1].count(": passed: "), 2, "%s: the other two shards pass" % mode)
+		assert_string_contains(result[1], "run_tests.py: FAILED")
+
+
+func test_it_refuses_user_data_in_the_checkout_or_under_tmp() -> void:
+	for base: String in [ProjectSettings.globalize_path("res://"), "/tmp"]:
+		var result := _fake_run("", 1, ["XDG_DATA_HOME=" + base])
+		assert_eq(result[0], 2, result[1])
+		assert_string_contains(result[1], "set XDG_DATA_HOME elsewhere")
+	assert_eq(_processes(), [], "no test ran")
+
+
+func test_it_refuses_a_second_run_in_the_same_checkout() -> void:
+	# The first run's fake Godot holds the lock while it starts the second,
+	# with the first one's XDG_DATA_HOME, not its own shard's.
+	_write_program("nested_godot", ("#!/bin/sh\nXDG_DATA_HOME='%s' '%s' --shards 1 --godot '%s' > '%s' 2>&1\n"
+		+ "echo $? >> '%s'\nexit 1\n") % [_scratch("data"), ProjectSettings.globalize_path(RUN_TESTS),
+		_scratch("fake_godot"), _scratch("second.txt"), _scratch("second.txt")])
+	_run(["--shards", "1", "--godot", _scratch("nested_godot")])
+	var second := FileAccess.get_file_as_string(_scratch("second.txt"))
+	assert_string_contains(second, "another run is active in this checkout")
+	assert_eq(second.strip_edges().get_slice("\n", 1), "2", "and it exits 2")
+
+
+func test_the_slow_scripts_it_knows_exist() -> void:
+	var source := FileAccess.get_file_as_string(RUN_TESTS)
+	var known := RegEx.create_from_string("\"(tests/test_\\w+\\.gd)\": \\d+").search_all(source)
+	assert_gt(known.size(), 10)
+	for entry in known:
+		assert_true(FileAccess.file_exists("res://" + entry.get_string(1)), "%s exists" % entry.get_string(1))

@@ -43,7 +43,14 @@ Run the game without the editor (from the repo root):
 godot
 ```
 
-Run the unit tests ([GUT](https://github.com/bitwes/Gut)), headless:
+Run the unit tests ([GUT](https://github.com/bitwes/Gut)), headless, in a few
+processes at once (Linux, needs Python 3):
+
+```sh
+tools/run_tests.py
+```
+
+Or in one process, which takes about three times as long:
 
 ```sh
 godot --headless -s addons/gut/gut_cmdln.gd -gdir=res://tests -ginclude_subdirs -gexit
