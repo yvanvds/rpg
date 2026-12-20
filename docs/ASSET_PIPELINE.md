@@ -1225,7 +1225,9 @@ the oak's bark and leaves, each in both styles on the same seeds):
 
 - **The style block hardly matters; the framing does.** Each seed gave
   nearly the same image in `painterly_texture_v1` and in `painterly_v5`.
-  Use `painterly_texture_v1`.
+  Use `painterly_texture_v1`. The repo keeps only that pair: the owner saw
+  no difference, so the `painterly_v5` one was removed (#200). Give
+  `finish_textures.py` an `--only` for this batch, or it makes them again.
 - **`leaf_cluster_flat` worked at once**: 8 of 8 sprigs whole, painted,
   with the stem pointing down. Most threw a soft shadow on the background
   in spite of the lighting text; BiRefNet's matte leaves it out. Half had
