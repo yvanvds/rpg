@@ -3567,7 +3567,13 @@ What the spike found, on Godot 4.8 (the addon was made on 4.6.2):
 2. **Our own textures: yes.** The generator reads `albedo_texture` from
    whatever material it is given, a `ShaderMaterial` included: the bark's
    width and the species' `texel_density` set the bark's UV scale, and
-   the leaf texture's aspect sets the cards' shape. Both our shaders name
+   the leaf texture's aspect sets the cards' shape. The generator maps the
+   bark by the distance round the trunk, so the grain slanted where the
+   trunk widens and met in a V on the far side (#197). The tool therefore
+   gives each trunk, branch and root a whole number of repeats round it,
+   the same at every height, and leaves the addon unchanged: the grain
+   follows the trunk, and the bark stretches a little at the flare and
+   narrows towards the tips. Both our shaders name
    their albedo `albedo_texture`. The leaf textures are imported with
    mipmaps that keep their alpha-test coverage, so distant cards don't
    thin out.

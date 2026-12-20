@@ -229,7 +229,105 @@ static func build(species: CosmoTreePreset) -> Node3D:
 		for grandchild in child.get_children():
 			grandchild.owner = root
 	generator.free()
+	_wrap_bark(root, species)
 	return root
+
+
+## Gives every bark tube of [param tree] (the trunk, each branch and root) a
+## whole number of texture repeats round it, the same at every height. The
+## generator maps the bark by the distance round the tube, so where the tube
+## widens or narrows the grain slants, and it meets in a V on the far side
+## (#197). Only the horizontal coordinate changes: up the tube, the bark
+## keeps the species' texel density.
+static func _wrap_bark(tree: Node3D, species: CosmoTreePreset) -> void:
+	# Each LOD keeps some of LOD0's vertices, as they are: its new coordinates
+	# are looked up by the vertex' place and old coordinates.
+	var wrapped := {}
+	for lod in LOD_COUNT:
+		for node: MeshInstance3D in tree.find_children("*_LOD%d" % lod, "MeshInstance3D", false, false):
+			var mesh := node.mesh as ArrayMesh
+			var bark := mesh.surface_find_by_name("bark")
+			if bark == -1:
+				continue
+			var arrays := mesh.surface_get_arrays(bark)
+			var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+			if lod == 0:
+				var width := (species.trunk_material as ShaderMaterial).get_shader_parameter(&"albedo_texture").get_width() as float
+				var new_uvs := wrapped_bark_uvs(arrays, species.texel_density / width)
+				for i in vertices.size():
+					wrapped[[vertices[i], uvs[i]]] = new_uvs[i]
+			for i in vertices.size():
+				uvs[i] = wrapped[[vertices[i], uvs[i]]]
+			arrays[Mesh.ARRAY_TEX_UV] = uvs
+			node.mesh = _with_surface_arrays(mesh, bark, arrays)
+
+
+## The tubes of a LOD0 bark surface's [param arrays], each as {"first": its
+## first vertex, "columns": the vertices round it without the one that closes
+## the ring, "rings"}. The generator writes a tube's vertices ring after
+## ring, then the tip of its cap, and the last vertex of a ring repeats the
+## first one's place.
+static func bark_tubes(arrays: Array) -> Array[Dictionary]:
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	# No triangle joins two tubes: one ends where no triangle reaches past it.
+	var reach := PackedInt32Array(range(vertices.size()))
+	for t in range(0, indices.size(), 3):
+		var low := mini(indices[t], mini(indices[t + 1], indices[t + 2]))
+		reach[low] = maxi(reach[low], maxi(indices[t], maxi(indices[t + 1], indices[t + 2])))
+	var tubes: Array[Dictionary] = []
+	var first := 0
+	var last := 0
+	for i in vertices.size():
+		last = maxi(last, reach[i])
+		if i < last:
+			continue
+		var columns := 1
+		while vertices[first + columns] != vertices[first]:
+			columns += 1
+		tubes.append({"first": first, "columns": columns, "rings": (i + 1 - first) / (columns + 1)})
+		first = i + 1
+		last = first
+	return tubes
+
+
+## The texture coordinates of a LOD0 bark surface's [param arrays] with whole
+## repeats round each tube: as many as fit best, at [param density] repeats
+## per metre, a tenth of the way along it (low on the trunk, where the
+## player sees the bark up close), at least one.
+static func wrapped_bark_uvs(arrays: Array, density: float) -> PackedVector2Array:
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	# A copy: a packed array in an Array is shared, not copied.
+	var uvs := (arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array).duplicate()
+	for tube in bark_tubes(arrays):
+		var first: int = tube.first
+		var columns: int = tube.columns
+		# The generator centres each ring's coordinates on the tube's offset.
+		var centre := (uvs[first].x + uvs[first + columns].x) / 2.0
+		# The last ring up to a tenth of the way: v falls from the base to the tip.
+		var tenth := lerpf(uvs[first].y, uvs[first + (tube.rings - 1) * (columns + 1)].y, 0.1)
+		var ring := first
+		while uvs[ring + columns + 1].y >= tenth:
+			ring += columns + 1
+		var girth := 0.0
+		for j in columns:
+			girth += vertices[ring + j].distance_to(vertices[ring + j + 1])
+		var repeats := maxi(1, roundi(girth * density))
+		for i in tube.rings * (columns + 1):
+			uvs[first + i].x = centre + repeats * (0.5 - float(i % (columns + 1)) / columns)
+	return uvs
+
+
+## A copy of [param mesh] with [param arrays] as its surface [param changed].
+static func _with_surface_arrays(mesh: ArrayMesh, changed: int, arrays: Array) -> ArrayMesh:
+	var out := ArrayMesh.new()
+	for i in mesh.get_surface_count():
+		out.add_surface_from_arrays(mesh.surface_get_primitive_type(i),
+			arrays if i == changed else mesh.surface_get_arrays(i))
+		out.surface_set_name(i, mesh.surface_get_name(i))
+		out.surface_set_material(i, mesh.surface_get_material(i))
+	return out
 
 
 ## The triangles of each LOD of [param tree], from LOD0.

@@ -1290,10 +1290,9 @@ batch needs no Pixal3D, but the setup is the same). Steps 1 to 8 of
    Open `/tmp/oak_review/oak_review.png`. Look for: a seam or a double
    ridge where the bark tiles round and up the trunk; the bark's scale
    against the base body; leaf cards with a grey fringe, a cut-off leaf or
-   a stem that floats off its branch; the crown's light bands. (The V in the
-   grain on the back of the trunk is the generator's, not the texture's:
-   #197.) Commit the
-   kept textures, the materials and the oak with a `CREDITS.md` row for the
+   a stem that floats off its branch; the crown's light bands. Look at the trunk
+   from behind too: the grain must run straight up it, with no V or seam
+   (#197). Commit the kept textures, the materials and the oak with a `CREDITS.md` row for the
    batch (made for this project, CC0).
 
 ## The cleanup

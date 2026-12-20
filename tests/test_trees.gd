@@ -137,6 +137,64 @@ func test_the_same_species_builds_the_same_tree() -> void:
 	second.free()
 
 
+func _bark_arrays(tree: Node, lod: int) -> Array:
+	var mesh := (tree.get_node("CosmoTree_LOD%d" % lod) as MeshInstance3D).mesh as ArrayMesh
+	return mesh.surface_get_arrays(mesh.surface_find_by_name("bark"))
+
+
+## Whether the bark of [param arrays] (a LOD0) meets round every tube: the
+## same whole number of repeats at every height, each column of vertices
+## straight up the texture. Counts the mistakes, so a failure is one line.
+func _assert_bark_wraps(arrays: Array, what: String) -> void:
+	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var tubes := GenerateTrees.bark_tubes(arrays)
+	assert_gt(tubes.size(), 1, "%s has a trunk and branches" % what)
+	var covered := 0
+	var open_rings := 0
+	var slanted := 0
+	for tube in tubes:
+		var ring: int = tube.columns + 1
+		var repeats := uvs[tube.first].x - uvs[tube.first + tube.columns].x
+		for r: int in tube.rings:
+			var start: int = tube.first + r * ring
+			var round_it := uvs[start].x - uvs[start + tube.columns].x
+			if round_it < 0.999 or absf(round_it - roundf(round_it)) > 0.001 or absf(round_it - repeats) > 0.001:
+				open_rings += 1
+			for j in ring:
+				if absf(uvs[start + j].x - uvs[tube.first + j].x) > 0.001:
+					slanted += 1
+		covered += tube.rings * ring + 1 # and the cap's tip
+	assert_eq(covered, uvs.size(), "%s: the tubes are all of the bark" % what)
+	assert_eq(open_rings, 0, "%s: rings whose two ends don't match" % what)
+	assert_eq(slanted, 0, "%s: vertices where the grain slants" % what)
+
+
+func test_the_bark_meets_round_the_trunk_and_every_branch() -> void:
+	var built := GenerateTrees.build(GenerateTrees.read_species(OAK).species)
+	var committed := (load(GenerateTrees.species()["oak"][0]) as PackedScene).instantiate()
+	for tree: Node in [built, committed]:
+		var what := "the built oak" if tree == built else "the committed oak"
+		var lod0 := _bark_arrays(tree, 0)
+		_assert_bark_wraps(lod0, what)
+		var uvs: PackedVector2Array = lod0[Mesh.ARRAY_TEX_UV]
+		var trunk := GenerateTrees.bark_tubes(lod0)[0]
+		assert_almost_eq(uvs[trunk.first].x - uvs[trunk.first + trunk.columns].x, 2.0, 0.001,
+			"%s: the trunk, 1.9 m round above its flare, takes two repeats of a metre" % what)
+		# The other LODs keep some of LOD0's vertices, with the same bark.
+		var known := {}
+		for i in lod0[Mesh.ARRAY_VERTEX].size():
+			known[[lod0[Mesh.ARRAY_VERTEX][i], lod0[Mesh.ARRAY_TEX_UV][i]]] = true
+		for lod in [1, 2]:
+			var arrays := _bark_arrays(tree, lod)
+			var strays := 0
+			for i in arrays[Mesh.ARRAY_VERTEX].size():
+				if not known.has([arrays[Mesh.ARRAY_VERTEX][i], arrays[Mesh.ARRAY_TEX_UV][i]]):
+					strays += 1
+			assert_eq(strays, 0, "%s: LOD%d's bark is mapped like LOD0's" % [what, lod])
+	built.free()
+	committed.free()
+
+
 func test_the_committed_trees_load_with_their_lods_and_linked_materials() -> void:
 	for id: String in GenerateTrees.species():
 		var path: String = GenerateTrees.species()[id][0]
