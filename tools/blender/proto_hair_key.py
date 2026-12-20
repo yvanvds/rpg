@@ -6,7 +6,8 @@ asset_batches/hair_key_01.json), and fits it over a scalp cap.
 
 --model is a bust tools/blender/cleanup_generated.py cleaned (its LOD0 and its
 <model>_albedo.png); --style the style it is of, whose name is in
-proto_hair_styles/<id>.json, and the name of what it writes. What happens:
+tools/blender/hair/<id>.json (the game's procedural styles), and the name of
+what it writes. What happens:
 
 1. Key: how blue each texel is (blueness()). The mannequin's and the hair's
    blueness are the two heaps of its histogram; the threshold between them is
@@ -19,16 +20,21 @@ proto_hair_styles/<id>.json, and the name of what it writes. What happens:
    repainted grey. Nothing is cut at the shoulders.
 3. Register: the mannequin's own surface, which the key found, is registered
    to fit_hair.py's template bust, and that to the base body's cranium.
-4. Cap: proto_hair.py's scalp cap, wherever the bust shows hair over the
+4. Cap: hair_scalp.py's scalp cap, wherever the bust shows hair over the
    natural hairline (NATURAL_HAIRLINE), so no hole shows skin.
 5. Fit: the hair is pushed clear of the skin, as fit_hair.py's is.
 
 --stand-in takes a bust of the old, pale blue-grey mannequin
 (hair_on_mannequin_3q) and paints that mannequin blue first, to try the tool
 without a bust of the new framing.
+
+Not chosen (#179): the game's hair is procedural (build_hair.py). It writes
+an unskinned prototype, <out>/<id>.glb and its sidecar, for
+tools/render_proto_hair.gd; #206 retires it.
 """
 
 import argparse
+import json
 import os
 import sys
 
@@ -39,8 +45,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import build_base_body as body_build  # noqa: E402
 import cleanup_generated as cleanup  # noqa: E402
+import fit_gear  # noqa: E402
 import fit_hair  # noqa: E402
-import proto_hair  # noqa: E402
+import hair_scalp as proto_hair  # noqa: E402
 
 PROG = "proto_hair_key.py"
 HAIR = "hair"
@@ -65,7 +72,7 @@ def parse_args():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     parser = argparse.ArgumentParser(prog=PROG, description=__doc__.splitlines()[0])
     parser.add_argument("--model", metavar="FILE", required=True, help="the cleaned bust (.glb)")
-    parser.add_argument("--style", metavar="ID", required=True, help="the style it is of (proto_hair_styles/)")
+    parser.add_argument("--style", metavar="ID", required=True, help="the style it is of (tools/blender/hair/)")
     parser.add_argument("--out", metavar="DIR", required=True, help="where to write the prototype; never assets/")
     parser.add_argument("--stand-in", action="store_true", help="paint the old, pale mannequin blue first")
     return parser.parse_args(argv)
@@ -219,6 +226,36 @@ def as_piece(obj):
     return piece
 
 
+def export(path, obj):
+    """Writes [obj] to the .glb at [path]; returns its triangle count."""
+    bpy.ops.object.select_all(action="DESELECT")
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
+    bpy.ops.export_scene.gltf(
+        filepath=path, export_format="GLB", use_selection=True,
+        export_yup=True, export_skins=False, export_morph=False, export_animations=False,
+        export_materials="EXPORT", export_image_format="NONE", export_vertex_color="ACTIVE",
+        export_all_vertex_colors=False, export_active_vertex_color_when_no_material=True)
+    return sum(len(p.vertices) - 2 for p in obj.data.polygons)
+
+
+def write(out_dir, style, option, lods, materials, extra=None):
+    """Writes <id>.glb, its lower [lods] (the objects from LOD0 on) and
+    <id>.json: [materials] maps each material's name to (albedo file, shade).
+    Returns the LODs' triangle counts."""
+    os.makedirs(out_dir, exist_ok=True)
+    counts = [export(os.path.join(out_dir, style["id"] + (f"_lod{i}" if i else "") + ".glb"), obj)
+              for i, obj in enumerate(lods)]
+    data = {"id": style["id"], "name": style["name"], "option": option, "bone": fit_gear.BONES["rigid"],
+            "materials": {name: {"albedo": albedo, "shade": round(shade, 4)}
+                          for name, (albedo, shade) in materials.items()},
+            "triangles": counts[0], "lods": counts}
+    data.update(extra or {})
+    with open(os.path.join(out_dir, f"{style['id']}.json"), "w") as f:
+        f.write(json.dumps(data, indent="\t") + "\n")
+    return counts
+
+
 def main():
     args = parse_args()
     out_dir = os.path.abspath(args.out)
@@ -262,7 +299,7 @@ def main():
     body_build.write_png(os.path.join(out_dir, albedo), rgba)
     strands = proto_hair.strand_texture(os.path.join(out_dir, "strands.png"))
     obj = proto_hair.build_object(args.style, [cap, as_piece(bust)])
-    triangles = proto_hair.write(out_dir, style, "A", [obj], {proto_hair.STRANDS: ("strands.png", strands),
+    triangles = write(out_dir, style, "A", [obj], {proto_hair.STRANDS: ("strands.png", strands),
                                                             HAIR: (albedo, tone)},
                                  {"source": os.path.basename(args.model), "stand_in": args.stand_in,
                                   "key": {"hair": round(hair_blue, 3), "mannequin": round(bust_blue, 3),

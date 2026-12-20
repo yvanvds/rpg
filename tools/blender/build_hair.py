@@ -1,0 +1,253 @@
+"""Builds the game's procedural hairstyles (docs/DESIGN.md, "Hair and beards";
+#203): each style's clumps and braids from its data file in tools/blender/hair/
+(hair_clumps.py, hair_scalp.py), skinned to the base body so that long hair
+moves with it, and written to assets/hair/.
+
+    tools/blender/run.sh tools/blender/build_hair.py [--only ID]... [--all] [--force] [--out DIR] [--styles DIR]
+
+For each style:
+
+1. Sculpt: its clumps and braids over the scalp cap, at each level of detail
+   (hair_clumps.LODS), kept off the body's skin and, over the chest and
+   shoulders, off the outermost chest piece in assets/gear/ (hair_clumps.
+   Rest): hair lies on a breastplate rather than through it.
+2. Skin: hair above the chin (HEAD_DOWN_TO) is rigid on the head bone; below
+   the collar (BODY_FROM) it moves as the skin nearest it does, by that
+   skin's weights for the neck, spine and collarbones only (BODY_BONES): an
+   arm swinging past it does not take it along, nor does the head, turning,
+   take the hair on the back. In between, the one blends into the other.
+   The skin it follows is the body's in REST_ZONES, so not the ears or the
+   arms.
+3. Shapes: every body shape that moves it, each vertex as the skin nearest
+   it in REST_ZONES moves (hair_body.transfer_shapes()), so it follows the
+   head, neck, shoulder and chest sliders and the race shapes.
+4. Write: assets/hair/<id>.glb, the levels of detail as the meshes <id>,
+   <id>_lod1 and <id>_lod2, each skinned to the base body's rig (the body's
+   bones, in its order) and carrying its shapes; and the sidecar <id>.json:
+
+       {"id", "name", "kind", "fit": "soft", "mesh": "<id>.glb",
+        "albedo": the strand texture, "shade": its mean linear luminance,
+        "strands": true, "lods": [<LOD0's triangles>, ...], "shapes": <count>,
+        "clumps": <count>, "replaces": [<old ids>]}
+
+   Every style shares the strand texture, assets/hair/hair_strands.png (its
+   own asset, "hair_strands"): grey strokes, and in its alpha which strands
+   go first where the hair thins out (scenes/characters/
+   painterly_hair_strands.gdshader).
+
+Without --only or --all, it builds the styles (and the texture) whose files
+are missing or draft in tools/asset_manifest.json; it refuses to overwrite an
+approved file without --force (tools/blender/asset_manifest.py). With --out
+elsewhere, the manifest is not read and every style named, or every style,
+is built there, with the texture. The same data file always gives the same
+files.
+"""
+
+import argparse
+import json
+import os
+import sys
+
+import bpy
+import numpy
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import asset_manifest  # noqa: E402
+import build_base_body as body_build  # noqa: E402
+import fit_gear  # noqa: E402
+import hair_body  # noqa: E402
+import hair_clumps  # noqa: E402
+import hair_scalp  # noqa: E402
+
+PROG = "build_hair.py"
+DEFAULT_OUT = os.path.join(hair_body.REPO, "assets", "hair")
+STRANDS_ID = "hair_strands"
+STRANDS_FILE = f"{STRANDS_ID}.png"
+# The bones hair follows: the head, and below the chin the neck, the spine
+# and the collarbones (the base body's rig).
+HEAD_BONE = "head"
+BODY_BONES = ("neck_01", "spine_03", "spine_02", "spine_01", "clavicle_l", "clavicle_r")
+HAIR_BONES = (HEAD_BONE,) + BODY_BONES
+# The bone a vertex follows when the skin nearest it is weighted to none of
+# BODY_BONES.
+FALLBACK_BONE = "spine_03"
+# Hair is rigid on the head down to this height (metres, the neutral body's:
+# its chin) and follows the body from this one (its collar) down.
+HEAD_DOWN_TO = 1.64
+BODY_FROM = 1.49
+# The skin hair follows and takes its shapes from.
+REST_ZONES = ("head", "face", "neck", "torso", "shoulders", "hips")
+# Smoothing passes over the body's weights under the hair, so a clump whose
+# nearest skin turns from the shoulder to the back doesn't jump.
+WEIGHT_SMOOTHING = 6
+# Smoothing passes over each shape's moves (hair_body.transfer_shapes()), and
+# the shortest move (metres) a shape keeps: the file holds only the vertices a
+# shape moves further.
+SHAPE_SMOOTHING = 10
+SHAPE_LEAST = 0.0002
+
+
+def parse_args():
+    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    parser = argparse.ArgumentParser(prog=PROG, description=__doc__.splitlines()[0])
+    parser.add_argument("--out", metavar="DIR", default=DEFAULT_OUT,
+                        help="where to write the styles (default: %(default)s); elsewhere, the manifest is not read "
+                             "and every style named, or every style, is built")
+    parser.add_argument("--styles", metavar="DIR", default=hair_scalp.STYLES_DIR,
+                        help="the styles' data files (default: %(default)s)")
+    asset_manifest.add_arguments(parser)
+    return parser.parse_args(argv)
+
+
+def fail(message):
+    sys.exit(f"{PROG}: {message}")
+
+
+def style_files(style_id, out_dir):
+    return [os.path.join(out_dir, f"{style_id}.glb"), os.path.join(out_dir, f"{style_id}.json")]
+
+
+# --- Skin --------------------------------------------------------------------------
+
+
+def head_share(heights):
+    """How much each vertex at [heights] follows the head rather than the
+    body: 1 down to HEAD_DOWN_TO, 0 from BODY_FROM, eased between."""
+    t = numpy.clip((heights - BODY_FROM) / (HEAD_DOWN_TO - BODY_FROM), 0.0, 1.0)
+    return t * t * (3 - 2 * t)
+
+
+def hair_weights(obj, body, surface, table):
+    """Each vertex's weight (n, len(HAIR_BONES)) for HAIR_BONES: the head's
+    over the chin; below, that of the skin nearest it ([surface], from the
+    body's weights [table]), limited to BODY_BONES and smoothed over the
+    piece; at most fit_gear.MAX_INFLUENCES bones, normalised."""
+    co = hair_body.coords(obj)
+    corners, weights, _, _ = surface.nearest(co)
+    under = (table[corners] * weights[:, :, None]).sum(axis=1)
+    # The head's share is the height's alone (head_share()): the skin under a
+    # clump's top is the head's, and smoothed down the clump it would carry
+    # the head into the hair on the back.
+    under[:, HAIR_BONES.index(HEAD_BONE)] = 0.0
+    total = under.sum(axis=1, keepdims=True)
+    fallback = numpy.zeros(len(HAIR_BONES))
+    fallback[HAIR_BONES.index(FALLBACK_BONE)] = 1.0
+    under = numpy.where(total > 1e-6, under / numpy.maximum(total, 1e-12), fallback)
+    under = hair_body.smooth_over(under, hair_body.edge_array(obj.data), WEIGHT_SMOOTHING)
+    head = numpy.zeros(len(HAIR_BONES))
+    head[HAIR_BONES.index(HEAD_BONE)] = 1.0
+    share = head_share(co[:, 2])[:, None]
+    mixed = head * share + under * (1 - share)
+    # The strongest few, normalised.
+    weakest = numpy.argsort(mixed, axis=1)[:, :max(len(HAIR_BONES) - fit_gear.MAX_INFLUENCES, 0)]
+    numpy.put_along_axis(mixed, weakest, 0.0, axis=1)
+    mixed[mixed < 0.001] = 0.0
+    return mixed / mixed.sum(axis=1, keepdims=True)
+
+
+def skin(obj, body, weights):
+    """Parents [obj] to the body's armature with [weights] (hair_weights()),
+    its vertex groups those of the body, in the body's order."""
+    for group in body.mesh.vertex_groups:
+        obj.vertex_groups.new(name=group.name)
+    for column, bone in enumerate(HAIR_BONES):
+        group = obj.vertex_groups[bone]
+        for vertex in numpy.flatnonzero(weights[:, column] > 0.0):
+            group.add([int(vertex)], float(weights[vertex, column]), "REPLACE")
+    obj.parent = body.armature
+    deform = obj.modifiers.new("Armature", "ARMATURE")
+    deform.object = body.armature
+
+
+# --- Writing -------------------------------------------------------------------------
+
+
+def export(path, lods, armature):
+    """Writes the [lods] (mesh objects skinned to [armature]) to the .glb at
+    [path]: skins, shapes (positions only: the hair's normals lean out of the
+    whole head of hair, and a shape must not straighten them), UVs and the
+    vertex colour. Returns each level's triangle count."""
+    bpy.ops.object.select_all(action="DESELECT")
+    for obj in lods:
+        obj.select_set(True)
+    armature.select_set(True)
+    bpy.ops.export_scene.gltf(
+        filepath=path, export_format="GLB", use_selection=True, export_yup=True, export_apply=False,
+        export_skins=True, export_influence_nb=fit_gear.MAX_INFLUENCES, export_morph=True,
+        export_morph_normal=False, export_morph_tangent=False, export_morph_animation=False,
+        export_try_sparse_sk=True, export_animations=False, export_materials="EXPORT", export_image_format="NONE",
+        export_vertex_color="ACTIVE", export_all_vertex_colors=False,
+        export_active_vertex_color_when_no_material=True, export_tangents=False, export_extras=False)
+    body_build.fill_sparse_byte_offsets(path)
+    return [sum(len(p.vertices) - 2 for p in obj.data.polygons) for obj in lods]
+
+
+def texture_reference(out_dir):
+    """The strand texture as a sidecar names it: its res:// path in the repo,
+    its file name elsewhere."""
+    path = os.path.join(out_dir, STRANDS_FILE)
+    inside = os.path.abspath(path).startswith(hair_body.REPO + os.sep)
+    return asset_manifest.res_path(path) if inside else STRANDS_FILE
+
+
+def build(style, out_dir, shade):
+    bpy.ops.wm.read_homefile(use_empty=True)
+    body = hair_body.Body()
+    rest = hair_clumps.Rest(body, hair_body.chest_trees())
+    lods, clumps = hair_clumps.sculpt(style, rest)
+    surface = body.surface(REST_ZONES)
+    table = body.weights(list(HAIR_BONES))
+    shapes = None
+    for obj in lods:
+        kept = hair_body.transfer_shapes(obj, body, surface, SHAPE_SMOOTHING, SHAPE_LEAST)
+        shapes = kept if shapes is None else shapes
+        skin(obj, body, hair_weights(obj, body, surface, table))
+    glb, sidecar = style_files(style["id"], out_dir)
+    triangles = export(glb, lods, body.armature)
+    data = {
+        "_comment": f"Generated by tools/blender/{PROG} from tools/blender/hair/{style['id']}.json; do not edit.",
+        "id": style["id"], "name": style["name"], "kind": style.get("kind", "hair"), "fit": "soft",
+        "mesh": os.path.basename(glb), "albedo": texture_reference(out_dir), "shade": round(shade, 4),
+        "strands": True, "lods": triangles, "shapes": len(shapes), "clumps": clumps,
+        "replaces": style.get("replaces", []),
+    }
+    with open(sidecar, "w") as f:
+        f.write(json.dumps(data, indent="\t") + "\n")
+    print(f"{PROG}: {style['id']}: {clumps} clumps, {len(style.get('braids', []))} braids, "
+          f"{'/'.join(map(str, triangles))} triangles, {len(shapes)} of {len(fit_gear.shape_names(body.mesh))} "
+          "body shapes")
+
+
+def main():
+    args = parse_args()
+    out_dir = os.path.abspath(args.out)
+    known = sorted(name[:-5] for name in os.listdir(args.styles) if name.endswith(".json"))
+    manifest = asset_manifest.Manifest() if out_dir == DEFAULT_OUT else None
+    tool = asset_manifest.tool_path(__file__)
+    texture = os.path.join(out_dir, STRANDS_FILE)
+    if manifest is not None:
+        owned = {sid: [asset_manifest.res_path(f) for f in style_files(sid, out_dir)] for sid in known}
+        owned[STRANDS_ID] = [asset_manifest.res_path(texture)]
+        chosen = manifest.select(PROG, owned, args)
+    else:
+        for sid in args.only:
+            if sid not in known and sid != STRANDS_ID:
+                fail(f"no style \"{sid}\" in {args.styles} (expected one of {', '.join(known)})")
+        chosen = [sid for sid in known if sid in args.only or not args.only] + [STRANDS_ID]
+    styles = [hair_scalp.load_style(os.path.join(args.styles, f"{sid}.json")) for sid in chosen if sid != STRANDS_ID]
+    os.makedirs(out_dir, exist_ok=True)
+    # Every style needs the texture: it is written when it was chosen, or
+    # when it is missing.
+    write_texture = STRANDS_ID in chosen or (styles and not os.path.exists(texture))
+    shade = hair_scalp.strand_texture(texture if write_texture else None)
+    if write_texture and manifest is not None:
+        manifest.record([asset_manifest.res_path(texture)], tool)
+    for style in styles:
+        build(style, out_dir, shade)
+        if manifest is not None:
+            manifest.record([asset_manifest.res_path(f) for f in style_files(style["id"], out_dir)], tool)
+
+
+if __name__ == "__main__":
+    main()

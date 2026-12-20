@@ -1,34 +1,30 @@
-"""What the two hair prototypes of #179 share: the base body's head, the
-scalp cap, the painted strand texture, and the files tools/
-render_proto_hair.gd draws. Option A is proto_hair_key.py (hair cut by
-colour from an AI bust), option B proto_hair_clumps.py (sculpted clumps).
-Prototypes: nothing here writes to assets/hair/ or the asset manifest.
+"""The head a hairstyle is made on (docs/DESIGN.md, "Hair and beards"): its
+angles, the scalp cap, the parts a style is built of before it is written, and
+the painted strand texture every procedural style shares. hair_clumps.py
+sculpts the clumps over the cap; build_hair.py writes the styles.
 
-A style's data file, proto_hair_styles/<id>.json, gives its "hairline":
+A style's data file, tools/blender/hair/<id>.json, gives its "id", its "name"
+(what the character creator shows), its "kind" ("hair", the default, or
+"beard"), any old ids it "replaces" (a save or a character that names one
+wears this style; HairStyle reads them from the sidecar), and its "hairline":
 [azimuth, elevation] points in degrees, seen from CENTRE, the middle of the
 base body's cranium: azimuth 0 is the face's front, 90 the character's left
 (+x), 180 the back; elevation 0 is level, 90 the crown. One side is enough;
 the other is its mirror image. The cap covers the scalp above the line. Its
 strands run out from the "whorl" ([azimuth, elevation], at the back of the
-crown unless the style says otherwise), and option B's ends softly (#202):
+crown unless the style says otherwise), and it ends softly (#202):
 
     "edge": {"fade": F, "ragged": R}    the cap thins out over F degrees about
                                         the line, which wanders R degrees
 
-Each prototype writes <out>/<id>.glb, <id>.json and its textures; option B
-also its lower LODs, <id>_lod1.glb and <id>_lod2.glb. The mesh's materials
-are named after their texture in the sidecar:
-
-    {"id", "name", "option": "A" or "B", "bone": "head",
-     "materials": {<material>: {"albedo": <file>, "shade": <mean linear
-     luminance>}}, "triangles": <LOD0's count>, "lods": [<count>, ...],
-     "strands": true where the green of the vertex colour is the cover}
+The rest of the file is hair_clumps.py's: its header describes the layers and
+braids.
 
 The vertex colour's red is occlusion painted into the hair (the roots, the
 creases between the clumps), its green the cover: the share of the strands
-that is there (1: solid), which tools/proto_hair.gdshader cuts the surface
-by, strand by strand, along the strand texture's alpha. Its alpha is 1: no
-body zone (scenes/characters/painterly.gdshaderinc).
+that is there (1: solid), which scenes/characters/painterly_hair_strands.
+gdshader cuts the surface by, strand by strand, along the strand texture's
+alpha. Its alpha is 1: no body zone (scenes/characters/painterly.gdshaderinc).
 """
 
 import json
@@ -43,11 +39,10 @@ import numpy
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import build_base_body as body_build  # noqa: E402
-import cleanup_generated as cleanup  # noqa: E402
-import fit_gear  # noqa: E402
-import fit_hair  # noqa: E402
+import hair_body  # noqa: E402
 
-STYLES_DIR = os.path.join(HERE, "proto_hair_styles")
+STYLES_DIR = os.path.join(HERE, "hair")
+KINDS = ("hair", "beard")
 # The middle of the neutral body's cranium (metres; Blender's axes, -y the
 # front), which every ray and every data file's angles start from.
 CENTRE = numpy.array([0.0, -0.05, 1.72])
@@ -71,7 +66,7 @@ TEXTURE_ALONG = 0.32
 
 
 def fail(message):
-    sys.exit(f"proto_hair: {message}")
+    sys.exit(f"hair_scalp.py: {message}")
 
 
 def style_path(style_id):
@@ -89,6 +84,13 @@ def load_style(path):
     for field in ("id", "name"):
         if not isinstance(style.get(field), str) or not style[field]:
             fail(f"{path} needs a \"{field}\"")
+    if style["id"] != os.path.basename(path)[:-len(".json")]:
+        fail(f"{path}: its \"id\" is \"{style['id']}\", not its file's name")
+    if style.get("kind", "hair") not in KINDS:
+        fail(f"{path}: a \"kind\" is one of {', '.join(KINDS)}")
+    replaces = style.get("replaces", [])
+    if not isinstance(replaces, list) or not all(isinstance(old, str) and old for old in replaces):
+        fail(f"{path}: \"replaces\" is a list of the old ids it takes the place of")
     line = style.get("hairline")
     if not isinstance(line, list) or len(line) < 2 or line[0][0] != 0 or line[-1][0] != 180 \
             or any(a[0] >= b[0] for a, b in zip(line, line[1:])):
@@ -158,7 +160,7 @@ def scalp_cap(style, body, covered=None, occlusion=0.62, soft=False, subdivision
     work.free()
     cap = bpy.data.objects.new("cap", mesh)
     bpy.context.scene.collection.objects.link(cap)
-    towards = fit_hair.coords(cap)
+    towards = hair_body.coords(cap)
     fade = dict(EDGE, **style.get("edge", {}))["fade"] if soft else 0.0
 
     def above(directions):
@@ -174,10 +176,10 @@ def scalp_cap(style, body, covered=None, occlusion=0.62, soft=False, subdivision
     lift = CAP_EDGE_LIFT + (CAP_LIFT - CAP_EDGE_LIFT) * edge
     radius = numpy.nan_to_num(radius, nan=0.1)
     body_build.set_coords(mesh, CENTRE + towards * (radius + lift)[:, None])
-    fit_hair.cut(cap, fit_hair.split(cap, value))
+    hair_body.cut(cap, hair_body.split(cap, value))
     if not len(mesh.polygons):
         fail(f"{style['id']}: the cap is empty")
-    co = fit_hair.coords(cap) - CENTRE
+    co = hair_body.coords(cap) - CENTRE
     unit = co / numpy.linalg.norm(co, axis=1, keepdims=True)
     pole = direction(*style.get("whorl", WHORL))
     side = numpy.cross(pole, [0.0, 0.0, 1.0] if abs(pole[2]) < 0.9 else [0.0, 1.0, 0.0])
@@ -212,7 +214,7 @@ class Piece:
         """Takes [obj] out of the scene as a Piece."""
         normals = numpy.empty(len(obj.data.vertices) * 3)
         obj.data.vertices.foreach_get("normal", normals)
-        piece = Piece(fit_hair.coords(obj), [p.vertices[:] for p in obj.data.polygons], uv, occlusion, material,
+        piece = Piece(hair_body.coords(obj), [p.vertices[:] for p in obj.data.polygons], uv, occlusion, material,
                       normals.reshape(-1, 3), cover)
         bpy.data.objects.remove(obj)
         return piece
@@ -271,36 +273,6 @@ def build_object(name, parts):
     return obj
 
 
-def export(path, obj):
-    """Writes [obj] to the .glb at [path]; returns its triangle count."""
-    bpy.ops.object.select_all(action="DESELECT")
-    obj.select_set(True)
-    bpy.context.view_layer.objects.active = obj
-    bpy.ops.export_scene.gltf(
-        filepath=path, export_format="GLB", use_selection=True,
-        export_yup=True, export_skins=False, export_morph=False, export_animations=False,
-        export_materials="EXPORT", export_image_format="NONE", export_vertex_color="ACTIVE",
-        export_all_vertex_colors=False, export_active_vertex_color_when_no_material=True)
-    return sum(len(p.vertices) - 2 for p in obj.data.polygons)
-
-
-def write(out_dir, style, option, lods, materials, extra=None):
-    """Writes <id>.glb, its lower [lods] (the objects from LOD0 on) and
-    <id>.json: [materials] maps each material's name to (albedo file, shade).
-    Returns the LODs' triangle counts."""
-    os.makedirs(out_dir, exist_ok=True)
-    counts = [export(os.path.join(out_dir, style["id"] + (f"_lod{i}" if i else "") + ".glb"), obj)
-              for i, obj in enumerate(lods)]
-    data = {"id": style["id"], "name": style["name"], "option": option, "bone": fit_gear.BONES["rigid"],
-            "materials": {name: {"albedo": albedo, "shade": round(shade, 4)}
-                          for name, (albedo, shade) in materials.items()},
-            "triangles": counts[0], "lods": counts}
-    data.update(extra or {})
-    with open(os.path.join(out_dir, f"{style['id']}.json"), "w") as f:
-        f.write(json.dumps(data, indent="\t") + "\n")
-    return counts
-
-
 # --- The strand texture ------------------------------------------------------------
 
 
@@ -325,10 +297,12 @@ def strand_mask(rng, size):
     return order.reshape(size, size)
 
 
-def strand_texture(path, seed=179):
-    """Paints the strands both options share: long brush strokes along v, in
-    greys, tiling both ways, with strand_mask() as its alpha (which the game's
-    own hair shader doesn't read). Returns its mean linear luminance."""
+def strand_texture(path=None, seed=179):
+    """Paints the strands every procedural style shares: long brush strokes
+    along v, in greys, tiling both ways, with strand_mask() as its alpha.
+    Writes it to [path], when given. Returns its mean linear luminance (the
+    sidecar's "shade"), the same with or without [path]: the same seed always
+    paints the same texture."""
     size = TEXTURE_SIZE
     rng = numpy.random.default_rng(seed)
     grey = numpy.full((size, size), 0.46)
@@ -358,5 +332,6 @@ def strand_texture(path, seed=179):
     rgba = numpy.ones((size, size, 4), dtype=numpy.float32)
     rgba[..., :3] = grey[..., None]
     rgba[..., 3] = strand_mask(rng, size)
-    body_build.write_png(path, rgba)
-    return float(fit_hair.srgb_to_linear(grey).mean())
+    if path is not None:
+        body_build.write_png(path, rgba)
+    return float(hair_body.srgb_to_linear(grey).mean())

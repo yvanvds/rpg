@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://dwab4h3mjxu0d"
-path="res://.godot/imported/hair_receding_long_3.glb-9500311191a540c368bae16f27857dda.scn"
+uid="uid://ge6kvx005owu"
+path="res://.godot/imported/hair_side_braid.glb-66f487438b257a77dc3fd5ceb3e2b6b3.scn"
 
 [deps]
 
-source_file="res://assets/hair/hair_receding_long_3.glb"
-dest_files=["res://.godot/imported/hair_receding_long_3.glb-9500311191a540c368bae16f27857dda.scn"]
+source_file="res://assets/hair/hair_side_braid.glb"
+dest_files=["res://.godot/imported/hair_side_braid.glb-66f487438b257a77dc3fd5ceb3e2b6b3.scn"]
 
 [params]
 
@@ -25,7 +25,7 @@ nodes/import_as_skeleton_bones=false
 nodes/use_name_suffixes=true
 nodes/use_node_type_suffixes=true
 meshes/ensure_tangents=true
-meshes/generate_lods=true
+meshes/generate_lods=false
 meshes/create_shadow_meshes=true
 meshes/light_baking=1
 meshes/lightmap_texel_size=0.2

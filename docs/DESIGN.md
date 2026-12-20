@@ -2580,8 +2580,10 @@ Known gaps:
 
 **Decided on 2026-12-20 (#179): hair is made procedurally**, as sculpted
 clumps and braids swept along guide curves over a scalp cap, with a data file
-per style. It replaces the hair cut from AI busts (#43), which is still what
-the game wears until the new set is made ([below](#hair-cut-from-ai-busts-being-replaced)).
+per style. It replaces the hair cut from AI busts (#43). The first three
+styles are in the game since #203; the other hairstyles and the beards are
+still the bust cuts until #204 and #205 make them
+([below](#hair-cut-from-ai-busts-being-replaced)).
 
 - **Why not the bust cut**: image-to-3D fuses hair and mannequin into one
   surface, so the cut left holes, jagged edges and patches of mannequin, and
@@ -2601,37 +2603,89 @@ the game wears until the new set is made ([below](#hair-cut-from-ai-busts-being-
   parting across the forehead, so it can have a fringe, side-swept hair and
   loose locks. Clumps curl, lean together into bigger locks, and differ in
   width, length and strands. The hairline, the roots and the tips thin out
-  strand by strand instead of ending in an edge. **The owner still has to
-  approve the look** on the three styles; the rest waits for that.
-- **The strands need a shader of their own**: the share of the strands that is
-  there is in the vertex colour's green, and which go first is in the strand
-  texture's alpha. The surface is cut, not blended (an alpha scissor, smoothed
-  by MSAA). It is `tools/proto_hair.gdshader` for now; the game's hair shader
-  gets it when the styles go in the game (#203).
-- **Triangle budget** (proposed in #202, not approved yet): LOD0 at most
-  25,000, LOD1 8,000, LOD2 2,500. Every level is made from the same clumps,
-  with fewer rings and faces, and LOD2 with half the clumps, wider. LOD0 is
-  for close-ups (the creator, a conversation); at the player camera's distance
-  (3.5 m) LOD1 already looks the same.
+  strand by strand instead of ending in an edge. The owner approved the look
+  on 2026-12-20 ("hair is good!"), with the triangle budget below.
+- **The tool**: [`tools/blender/build_hair.py`](../tools/blender/build_hair.py)
+  builds each style from its data file in
+  [`tools/blender/hair/`](../tools/blender/hair/) (`<id>.json`; the fields are
+  described in the headers of `hair_scalp.py`, the scalp cap and the
+  hairline, and `hair_clumps.py`, the clumps and braids) and writes
+  `assets/hair/<id>.glb` and its sidecar `<id>.json`, like every asset tool
+  (`--only`, `--all`, `--force`, the [manifest](#asset-lifecycle)). All the
+  styles share one strand texture, `assets/hair/hair_strands.png` (its own
+  asset, `hair_strands`). A style may name the old ids it `"replaces"`: the
+  sidecar keeps them, and a save, an NPC's sheet or the creator that names
+  one gets the new style (`HairStyle.canonical_id`), which is saved under its
+  own id. The helpers the cut and the procedural styles share (the base body,
+  its surface and weights, the shapes' transfer, the chest pieces) are in
+  `tools/blender/hair_body.py` (#203).
+- **Long hair moves with the body by skin weights** (#203). Above the chin
+  (1.64 m on the neutral body) a vertex follows the head bone alone, so the
+  hair on the head is rigid there, as a hat is; from the collar (1.49 m) down
+  it follows the skin nearest it, by that skin's weights for the neck, the
+  spine and the collarbones only, smoothed along the hair; in between, the
+  one eases into the other. So, turned, the head takes the hair on it along
+  and leaves the hair lying on the back and the chest where it lies; an arm
+  swinging past doesn't drag the hair with it. Every body shape that moves
+  the skin under the hair moves it too (each vertex as its nearest skin
+  over the head, neck, torso and shoulders, smoothed), so it follows the
+  race shapes and the head, neck, shoulder and chest sliders; and
+  `build_hair.py` keeps the clumps off the outermost chest piece in
+  `assets/gear/` over the torso and shoulders, as `fit_hair.py` does for
+  beards, so hair lies on a breastplate. Why not bones of its own (or
+  physics): the engine animates no secondary bones, every animation would
+  have to drive them, and the body's own weights already say how the skin
+  under the hair moves; why not rigid on the head: hair on the shoulders
+  would cut through them as the head turns.
+- **What the tests hold it to** (`tests/test_long_hair.gd`): on the human,
+  elf and dwarf presets, standing, with the head turned 45 degrees either
+  way and at four points of the walk, in each chest piece: at LOD0 at most
+  0.5% of a style's vertices lie more than 3 mm under the skin, and at most
+  5% under a chest piece (measured: 0.38% and 4.5%, the latter the
+  receding hair along the breastplate's collar on the dwarf, nearly all
+  of it within 1 cm of the plate's surface). LOD1 and LOD2, drawn from 3 m
+  and 12 m, may have more (0.5% and 12%, 2.5% and 15%); at either end of
+  the neck, shoulder and chest sliders it keeps LOD0's limits.
+- **The strands need a shader of their own**:
+  [`scenes/characters/painterly_hair_strands.gdshader`](../scenes/characters/painterly_hair_strands.gdshader)
+  (`assets/hair/hair_strands.tres`, which a sidecar's `"strands": true`
+  picks). The share of the strands that is there is in the vertex colour's
+  green, and which go first is in the strand texture's alpha. The surface is
+  cut, not blended (an alpha scissor with alpha to coverage), so its edges
+  need MSAA: the project draws 3D with 4× MSAA
+  (`rendering/anti_aliasing/quality/msaa_3d`; see [Tech choices](#tech-choices)).
+  A clump's inner side is lit as its top, less the sky's light and without
+  the rim light, which lit it pale (#203).
+- **Levels of detail**: a style's `.glb` holds `<id>`, `<id>_lod1` and
+  `<id>_lod2`, each skinned to the body; `CharacterHair` wears them as one
+  `Hair` node with a mesh per level, each drawn over its stretch of distance
+  by its visibility range (`HairStyle.LOD_DISTANCES`: LOD0 to 3 m, LOD1 to
+  12 m, LOD2 beyond, a 25 cm margin blending the hand-over), as the trees'
+  LODs are. The import makes no LODs of its own (`meshes/generate_lods`
+  off).
+- **Triangle budget** (proposed in #202, approved by the owner on 2026-12-20
+  with the look): LOD0 at most 25,000, LOD1 8,000, LOD2 2,500. Every level is
+  made from the same clumps, with fewer rings and faces, and LOD2 with half
+  the clumps, wider. LOD0 is for close-ups (the creator, a conversation); at
+  the player camera's distance (3.5 m) LOD1 already looks the same.
 
-  | Triangles, cap included | LOD0 | LOD1 | LOD2 |
+  | Triangles, cap included (#203) | LOD0 | LOD1 | LOD2 |
   |---|---|---|---|
-  | `hair_receding_long` | 13,906 | 4,026 | 1,256 |
-  | `hair_side_braid` | 13,442 | 3,974 | 1,546 |
-  | `hair_wild_mane` | 24,314 | 7,166 | 1,922 |
+  | `hair_receding_long` | 14,830 | 4,272 | 1,296 |
+  | `hair_side_braid` | 13,474 | 3,982 | 1,546 |
+  | `hair_wild_mane` | 24,442 | 7,192 | 1,926 |
 
-- **Hairstyles don't stop at the shoulders.** Long hair hangs as long as its
-  style is, so it has to move with the body instead of staying rigid on the
-  head (#203; how is not decided yet).
+- **The renders**: `tools/render_hair.gd` draws each style as the game wears
+  it, on the three presets, bare-chested and in each chest piece, standing,
+  with the head turned, walking and from the player camera's distance, for
+  the owner's review.
 - **Then**: the rest of the hairstyles (#204), the beards (#205), and
   retiring `fit_hair.py` and the busts (#206). Beards were not part of the
   comparison.
-- **The prototypes**: `tools/blender/proto_hair_clumps.py` (the chosen
-  method; its header describes the data files in
-  `tools/blender/proto_hair_styles/`), `tools/blender/proto_hair_key.py` (the
-  colour cut, not chosen), `tools/blender/proto_hair.py` (the scalp cap, which
-  both use) and `tools/render_proto_hair.gd` (the comparison grids, close-ups
-  and LODs). None of them writes to `assets/`.
+- **What is left of the prototypes** (#206 retires it):
+  `tools/blender/proto_hair_key.py` (the colour cut, not chosen) and
+  `tools/render_proto_hair.gd` (its comparison grids). Neither writes to
+  `assets/`.
 
 #### Hair cut from AI busts (being replaced)
 
@@ -2645,8 +2699,9 @@ tuning (#179).
   [docs/ASSET_PIPELINE.md](ASSET_PIPELINE.md), "The hair_01 framing").
   [`tools/blender/hair_styles.json`](../tools/blender/hair_styles.json)
   lists each style the game offers: its id (the model's), the name the
-  creator shows, its kind (`hair` or `beard`) and its source. 25
-  hairstyles and 8 beards; `beard_boxed_short_1` is left out, as its
+  creator shows, its kind (`hair` or `beard`) and its source. 22
+  hairstyles (25 until #203 made the long receding hair, the side braid and
+  the wild mane procedurally) and 8 beards; `beard_boxed_short_1` is left out, as its
   short beard hardly stands off the face and lies close to the skin's
   colour, so its cut finds almost no beard (#170). It isn't rerolled (#174):
   #205 makes that style procedurally.
@@ -2754,8 +2809,8 @@ tuning (#179).
   mesh) and colours it. `CharacterAppearance.apply` puts on the look's
   hairstyle and beard, and only swaps a style that changed.
 - **The NPCs** wear the style nearest their `appearance`: Brannoc a
-  long hair receding from the brow and the braided beard, Elowen dark hair to the
-  shoulders, Marta a bun under her headscarf.
+  long hair receding from the brow (procedural since #203) and the braided
+  beard, Elowen dark hair to the shoulders, Marta a bun under her headscarf.
 
 Known gaps (#170): the cut keeps or drops whole faces, so hairlines are
 jagged; the long wild beard loses its length; some beards keep small flaps
@@ -4107,7 +4162,9 @@ The first milestone is a vertical slice.
 - **GDScript**. Not C#, which would need the .NET build of Godot.
 - **Renderer**: Forward+, with V-Sync on and the frame rate capped at 60. The
   target hardware is a laptop with a dedicated GPU (see
-  [Art direction](#art-direction)).
+  [Art direction](#art-direction)). 3D is drawn with 4× MSAA (#203): the
+  procedural hair's strands are cut out by alpha to coverage, which only
+  smooths with MSAA ([Hair and beards](#hair-and-beards)).
 - **Blender**, run headless from scripts, is a build-time tool for making
   and cleaning up assets, with MPFB for the base body. The game never needs
   it at run time, and CI never runs it: it is not a gate.

@@ -1,11 +1,12 @@
-"""Option B of the hair prototypes (#179, improved in #202): hairstyles
-sculpted from clumps along guide curves over the base body's head, above a
-scalp cap. No AI model and no GPU: each style is a data file.
+"""The clumps and braids of a procedural hairstyle (docs/DESIGN.md, "Hair and
+beards"; #179, improved in #202, in the game since #203): clumps swept along
+guide curves over the base body's head, above a scalp cap (hair_scalp.py).
+No AI model and no GPU: each style is a data file. build_hair.py builds the
+styles and writes them to assets/hair/.
 
-    tools/blender/run.sh tools/blender/proto_hair_clumps.py --out DIR [--only ID]... [--styles DIR]
-
-A style (proto_hair_styles/<id>.json; its "hairline", "edge" and "whorl" are
-proto_hair.py's) has "layers" and "braids". A curve is a list of points, each
+A style (tools/blender/hair/<id>.json; its "id", "name", "kind", "replaces",
+"hairline", "edge" and "whorl" are hair_scalp.py's) has "layers" and
+"braids". A curve is a list of points, each
 either on the head,
 
     [azimuth, elevation, lift]     degrees from the cranium's middle, and
@@ -64,25 +65,24 @@ the plait and "strand" (the strands' thickness), cm, at its [start, end],
 "turns" (crossings), "tie" (the share of the path where it is tied) and
 "tail" (a layer's fields for the clumps of its loose end, and its "spread").
 
-Every clump is kept off the body's skin. The same file always gives the same
-mesh: everything random comes from the style's "seed". Each style is written
-at three levels of detail (LODS), made of the same clumps.
+Every clump is kept off the body's skin, and over the chest and shoulders off
+the outermost chest piece too (Rest). The same file always gives the same
+mesh: everything random comes from the style's "seed". Each style is made at
+three levels of detail (LODS), of the same clumps.
 """
 
-import argparse
 import math
 import os
 import sys
 
-import bpy
 import numpy
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import fit_hair  # noqa: E402
-import proto_hair  # noqa: E402
+import hair_body  # noqa: E402
+import hair_scalp  # noqa: E402
 
-PROG = "proto_hair_clumps.py"
+PROG = "hair_clumps.py"
 CM = 0.01
 LAYER_FIELDS = {"_comment", "guides", "clumps", "width", "vary", "thickness", "twist", "jitter", "wave", "curl",
                 "gather", "start", "length", "flick", "root", "fray", "mirror", "shade", "tone", "spread"}
@@ -118,16 +118,6 @@ AXIS_Y = -0.035
 CAP_OCCLUSION = 0.74
 
 
-def parse_args():
-    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-    parser = argparse.ArgumentParser(prog=PROG, description=__doc__.splitlines()[0])
-    parser.add_argument("--out", metavar="DIR", required=True, help="where to write the prototypes; never assets/")
-    parser.add_argument("--only", metavar="ID", action="append", default=[], help="build only this style (repeatable)")
-    parser.add_argument("--styles", metavar="DIR", default=proto_hair.STYLES_DIR,
-                        help="the styles' data files (default: %(default)s)")
-    return parser.parse_args(argv)
-
-
 def fail(message):
     sys.exit(f"{PROG}: {message}")
 
@@ -141,16 +131,16 @@ def resolve(curve, body):
     places, lifts, on_head = [], [], []
     for point in curve:
         if point[0] == "p":
-            places.append(proto_hair.CENTRE + numpy.array(point[1:4], dtype=float) * CM)
+            places.append(hair_scalp.CENTRE + numpy.array(point[1:4], dtype=float) * CM)
             lifts.append(0.0)
             on_head.append(0.0)
         else:
-            towards = proto_hair.direction(point[0], point[1])
+            towards = hair_scalp.direction(point[0], point[1])
             lift = (point[2] if len(point) > 2 else 0.5) * CM
-            radius = proto_hair.skin_radius(body, [towards])[0]
+            radius = hair_scalp.skin_radius(body, [towards])[0]
             if numpy.isnan(radius):
                 fail(f"the point {point} lies on no skin")
-            places.append(proto_hair.CENTRE + towards * (radius + lift))
+            places.append(hair_scalp.CENTRE + towards * (radius + lift))
             lifts.append(lift)
             on_head.append(1.0)
     return numpy.array(places), numpy.array(lifts), numpy.array(on_head)
@@ -205,23 +195,46 @@ def curve_line(places, lifts, on_head, body, start=0.0, reach=1.0):
     knots = numpy.linspace(0, 1, len(lifts))
     lift = numpy.maximum(spline(lifts, at)[:, 0], 0.0)
     head = numpy.interp(at, knots, on_head)
-    out = line - proto_hair.CENTRE
+    out = line - hair_scalp.CENTRE
     unit = out / numpy.maximum(numpy.linalg.norm(out, axis=1, keepdims=True), 1e-9)
-    radius = proto_hair.skin_radius(body, unit)
+    radius = hair_scalp.skin_radius(body, unit)
     known = ~numpy.isnan(radius)
-    placed = proto_hair.CENTRE + unit * (numpy.nan_to_num(radius) + lift)[:, None]
+    placed = hair_scalp.CENTRE + unit * (numpy.nan_to_num(radius) + lift)[:, None]
     share = numpy.clip(head, 0.0, 1.0)
     share = numpy.where(known, share * share * (3 - 2 * share), 0.0)[:, None]
     return smooth(even(line * (1 - share) + placed * share, FINE), SMOOTH)
 
 
-def keep_off(points, clear, body, rounds=5):
-    """Moves [points] out until each lies [clear] (metres) off the skin, the
-    moves eased along the line."""
+class Rest:
+    """What hair lies on: the [body]'s skin and, where the skin is in
+    GEAR_ZONES, the outermost of the chest pieces [gear] (hair_body.
+    chest_trees()) over it. So hair lies on a breastplate rather than through
+    it, and stands that far off a bare chest or back, as a beard does."""
+
+    GEAR_ZONES = ("torso", "shoulders")
+
+    def __init__(self, body, gear=()):
+        self.body = body
+        self.gear = list(gear)
+        self.over_gear = numpy.isin(numpy.array(body.zone_names), self.GEAR_ZONES)
+
+    def depth(self, points):
+        """How far (metres) each of [points] lies above what it rests on, and
+        the skin's normal under it."""
+        depth, location, normal, face = hair_body.signed_distance(self.body.tree, points)
+        if self.gear:
+            over = self.over_gear[self.body.face_zones[face]]
+            depth[over] -= hair_body.gear_thickness(location[over], normal[over], self.gear)
+        return depth, normal
+
+
+def keep_off(points, clear, rest, rounds=5):
+    """Moves [points] out until each lies [clear] (metres) off what they rest
+    on ([rest], a Rest), the moves eased along the line."""
     index = numpy.arange(len(points))
     near = numpy.exp(-0.5 * ((index[None, :] - index[:, None]) / 4.0) ** 2)
     for _ in range(rounds):
-        depth, _, normal, _ = fit_hair.signed_distance(body.tree, points)
+        depth, normal = rest.depth(points)
         lack = numpy.maximum(clear - depth, 0.0)
         if lack.max() < 2e-4:
             break
@@ -235,7 +248,7 @@ def keep_off(points, clear, body, rounds=5):
 
 def outward(points):
     """The way out of the whole head of hair at each of [points]."""
-    out = points - [0.0, AXIS_Y, proto_hair.CENTRE[2]]
+    out = points - [0.0, AXIS_Y, hair_scalp.CENTRE[2]]
     out[:, 2] = numpy.where(out[:, 2] > 0, out[:, 2], out[:, 2] * 0.06)
     return out / numpy.maximum(numpy.linalg.norm(out, axis=1, keepdims=True), 1e-9)
 
@@ -291,11 +304,11 @@ def tube(points, out, across, width, thickness, sides, grooves, shade, place):
     vertices = (points[:, None, :] + across[:, None, :] * (x[None, :] * width[:, None] / 2)[..., None]
                 + out[:, None, :] * (y[None, :] * thickness[:, None] / 2)[..., None])
     normals = across[:, None, :] * numpy.cos(turn)[None, :, None] + out[:, None, :] * numpy.sin(turn)[None, :, None]
-    u = place[0] - turn / (2 * math.pi) * 3.4 * width.max() / 2 / proto_hair.TEXTURE_ACROSS * 1.8
-    v = place[1] + arc(points) / proto_hair.TEXTURE_ALONG
+    u = place[0] - turn / (2 * math.pi) * 3.4 * width.max() / 2 / hair_scalp.TEXTURE_ACROSS * 1.8
+    v = place[1] + arc(points) / hair_scalp.TEXTURE_ALONG
     uv = numpy.stack(numpy.broadcast_arrays(u[None, :], v[:, None]), axis=-1)
-    return proto_hair.Piece(vertices.reshape(-1, 3), faces_of(len(points), sides + 1), uv.reshape(-1, 2),
-                            numpy.repeat(shade, sides + 1), proto_hair.STRANDS, normals.reshape(-1, 3))
+    return hair_scalp.Piece(vertices.reshape(-1, 3), faces_of(len(points), sides + 1), uv.reshape(-1, 2),
+                            numpy.repeat(shade, sides + 1), hair_scalp.STRANDS, normals.reshape(-1, 3))
 
 
 def profile(width, at):
@@ -310,9 +323,9 @@ class Clump:
     """One clump, worked out but not yet meshed: its fine line, its own
     random shape, and what its layer (or a braid's tail) says of it."""
 
-    def __init__(self, line, spec, rng, shared, body):
+    def __init__(self, line, spec, rng, shared, rest):
         """[shared] is what its gathered neighbours have in common: the phase
-        of their waves and curls."""
+        of their waves and curls; [rest] (a Rest) what it lies on."""
         self.spec = spec
         at = numpy.linspace(0.0, 1.0, FINE)
         vary = spec.get("vary", 0.35)
@@ -347,7 +360,7 @@ class Clump:
             # neighbours cut them off in straight lines.
             off = off + size * 0.5 * (1 + numpy.cos(angle))
         line = smooth(line + across * sideways[:, None] + out * off[:, None], SMOOTH * 0.7)
-        self.line = keep_off(line, CLEAR + 0.3 * self.thickness(at), body)
+        self.line = keep_off(line, CLEAR + 0.3 * self.thickness(at), rest)
 
     def thickness(self, at):
         """How far (metres) it arches out of the sheet: flat at the root, so no
@@ -385,8 +398,8 @@ class Clump:
         normals = across[:, None, :] * facing[None, :, :1] + out[:, None, :] * facing[None, :, 1:]
         head = unit_rows(outward(points) + 0.35 * out)
         normals = unit_rows(normals * (1 - LEAN) + head[:, None, :] * LEAN)
-        u = self.place[0] + x * width.max() / 2 * self.stretch / proto_hair.TEXTURE_ACROSS
-        v = self.place[1] + wanted / proto_hair.TEXTURE_ALONG
+        u = self.place[0] + x * width.max() / 2 * self.stretch / hair_scalp.TEXTURE_ACROSS
+        v = self.place[1] + wanted / hair_scalp.TEXTURE_ALONG
         uv = numpy.stack(numpy.broadcast_arrays(u[None, :], v[:, None]), axis=-1)
         shade = numpy.interp(at, [0, 0.22, 1], [self.spec.get("shade", 0.8), 1.0, 1.0]) * self.tone
         # The strands begin over the root and end over the tip, the outer ones first.
@@ -394,8 +407,8 @@ class Clump:
         edge = numpy.interp(at, [0.5, 0.85], [0.0, 0.35])[:, None] * numpy.abs(x) ** 3
         cover = numpy.minimum((wanted / max(root, 1e-6))[:, None] + 0.12, ((1 - at) / max(fray, 1e-6))[:, None] + 0.02)
         cover = numpy.clip(cover - edge, 0.0, 1.0)
-        return proto_hair.Piece(vertices.reshape(-1, 3), faces_of(len(points), len(x)), uv.reshape(-1, 2),
-                                (shade[:, None] * painted[None, :]).reshape(-1), proto_hair.STRANDS,
+        return hair_scalp.Piece(vertices.reshape(-1, 3), faces_of(len(points), len(x)), uv.reshape(-1, 2),
+                                (shade[:, None] * painted[None, :]).reshape(-1), hair_scalp.STRANDS,
                                 normals.reshape(-1, 3), cover.reshape(-1))
 
 
@@ -409,8 +422,9 @@ def between(guides, spot):
     return tuple(p * (1 - share) + q * share for p, q in zip(guides[first], guides[first + 1]))
 
 
-def layer_clumps(layer, rng, body):
-    """Every clump of [layer], between its guides."""
+def layer_clumps(layer, rng, rest):
+    """Every clump of [layer], between its guides, on [rest] (a Rest)."""
+    body = rest.body
     guides = [resolve(curve, body) for curve in layer["guides"]]
     if len({len(guide[0]) for guide in guides}) != 1:
         fail("a layer's guides must have the same number of points")
@@ -438,7 +452,7 @@ def layer_clumps(layer, rng, body):
                 places, lifts, on_head = between(guides, where)
                 lines.append(curve_line(places * flip, lifts + lift, on_head, body, begin, reach))
             share = (pull * numpy.linspace(0, 1, FINE) ** 1.4)[:, None]
-            made.append(Clump(lines[0] * (1 - share) + lines[1] * share, layer, rng, shared, body))
+            made.append(Clump(lines[0] * (1 - share) + lines[1] * share, layer, rng, shared, rest))
     return made
 
 
@@ -448,29 +462,30 @@ def layer_clumps(layer, rng, body):
 class Braid:
     """A plait of three strands, its tie and its loose end's clumps."""
 
-    def __init__(self, spec, rng, body):
+    def __init__(self, spec, rng, rest):
+        body = rest.body
         places, lifts, on_head = resolve(spec["path"], body)
         self.width, self.depth, self.strand = (
             numpy.array(spec[key], dtype=float) * CM for key in ("width", "depth", "strand"))
         self.turns, self.tie = spec["turns"], spec.get("tie", 0.85)
         at = numpy.linspace(0.0, 1.0, FINE)
         path = curve_line(places, lifts, on_head, body)
-        path = keep_off(path, numpy.interp(at, [0, 1], self.depth / 2 + self.strand * 0.3) + CLEAR, body)
+        path = keep_off(path, numpy.interp(at, [0, 1], self.depth / 2 + self.strand * 0.3) + CLEAR, rest)
         self.path = smooth(even(path, FINE), SMOOTH)
         self.places = rng.uniform(0, 1, (4, 2))
         self.uneven = rng.uniform(-1, 1, (3, 3))
         end = self.frame(numpy.array([self.tie - 0.02, self.tie]))
         self.end = end[0][-1], end[1][-1], end[2][-1]
         tail = spec["tail"]
-        rest = even(self.frame(numpy.linspace(self.tie - 0.01, 1.0, FINE))[0], FINE)
+        loose = even(self.frame(numpy.linspace(self.tie - 0.01, 1.0, FINE))[0], FINE)
         self.tail = []
         for i in range(tail["clumps"]):
             around = 2 * math.pi * i / tail["clumps"]
             spread = numpy.sin(numpy.linspace(0, 1, FINE) * 2.2) * tail.get("spread", 1.0) * CM * rng.uniform(0.5, 1.1)
             aside = self.end[2] * math.cos(around) + self.end[1] * math.sin(around)
-            line = rest + aside[None, :] * (self.strand[1] * 0.2 + spread)[:, None]
+            line = loose + aside[None, :] * (self.strand[1] * 0.2 + spread)[:, None]
             shared = {"phase": rng.uniform(0, 2 * math.pi), "hand": 1.0}
-            self.tail.append(Clump(even(line[:int(FINE * rng.uniform(0.8, 1.0))], FINE), tail, rng, shared, body))
+            self.tail.append(Clump(even(line[:int(FINE * rng.uniform(0.8, 1.0))], FINE), tail, rng, shared, rest))
 
     def frame(self, at):
         """The plait's middle, way out and way across at the shares [at] of
@@ -510,7 +525,7 @@ class Braid:
         return pieces + [clump.mesh(lod) for clump in self.tail]
 
 
-# --- Main --------------------------------------------------------------------------------
+# --- A style ----------------------------------------------------------------------------
 
 
 def check(style):
@@ -521,43 +536,21 @@ def check(style):
             fail(f"{style['id']}: a layer has no {', '.join(sorted(unknown))}")
 
 
-def build(style, out_dir, shade):
+def sculpt(style, rest):
+    """[style] (hair_scalp.load_style()) on [rest] (a Rest), at each of LODS:
+    one mesh object per level of detail, named <id>, <id>_lod1 and so on, of
+    the strand material, in the neutral body's space. Returns them and how
+    many clumps the layers have."""
     check(style)
-    bpy.ops.wm.read_homefile(use_empty=True)
-    body = fit_hair.Body()
     rng = numpy.random.default_rng(style.get("seed", 0))
-    layers = [layer_clumps(layer, rng, body) for layer in style.get("layers", [])]
-    braids = [Braid(spec, rng, body) for spec in style.get("braids", [])]
+    layers = [layer_clumps(layer, rng, rest) for layer in style.get("layers", [])]
+    braids = [Braid(spec, rng, rest) for spec in style.get("braids", [])]
     lods = []
     for i, lod in enumerate(LODS):
-        parts = [proto_hair.scalp_cap(style, body, None, CAP_OCCLUSION, True, lod["cap"])]
+        parts = [hair_scalp.scalp_cap(style, rest.body, None, CAP_OCCLUSION, True, lod["cap"])]
         for clumps in layers:
             parts += [clump.mesh(lod) for clump in clumps[::lod["keep"]]]
         for braid in braids:
             parts += braid.meshes(lod)
-        lods.append(proto_hair.build_object(style["id"] + (f"_lod{i}" if i else ""), parts))
-    count = sum(len(clumps) for clumps in layers)
-    triangles = proto_hair.write(out_dir, style, "B", lods, {proto_hair.STRANDS: ("strands.png", shade)},
-                                 {"clumps": count, "strands": True})
-    print(f"{PROG}: {style['id']}: {count} clumps, {len(braids)} braids, {'/'.join(map(str, triangles))} triangles")
-
-
-def main():
-    args = parse_args()
-    out_dir = os.path.abspath(args.out)
-    if out_dir.startswith(os.path.join(fit_hair.REPO, "assets") + os.sep):
-        fail("a prototype never goes in assets/")
-    known = sorted(name[:-5] for name in os.listdir(args.styles) if name.endswith(".json"))
-    for style_id in args.only:
-        if style_id not in known:
-            fail(f"no style \"{style_id}\" in {args.styles} (expected one of {', '.join(known)})")
-    styles = [proto_hair.load_style(os.path.join(args.styles, f"{style_id}.json"))
-              for style_id in args.only or known]
-    os.makedirs(out_dir, exist_ok=True)
-    shade = proto_hair.strand_texture(os.path.join(out_dir, "strands.png"))
-    for style in styles:
-        build(style, out_dir, shade)
-
-
-if __name__ == "__main__":
-    main()
+        lods.append(hair_scalp.build_object(style["id"] + (f"_lod{i}" if i else ""), parts))
+    return lods, sum(len(clumps) for clumps in layers)

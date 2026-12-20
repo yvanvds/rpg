@@ -1,6 +1,7 @@
 {
 	"id": "hair_receding_long",
 	"name": "Receding, long",
+	"replaces": ["hair_receding_long_3"],
 	"seed": 3,
 	"hairline": [[0, 66], [25, 56], [45, 44], [60, 26], [72, 2], [80, -14], [100, -20], [112, -36], [130, -50], [180, -56]],
 	"edge": {"fade": 11, "ragged": 4},

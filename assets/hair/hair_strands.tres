@@ -1,0 +1,12 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://scenes/characters/painterly_hair_strands.gdshader" id="1_shader"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_shader")
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/ao_strength = 0.85
+shader_parameter/scatter_strength = 0.0
+shader_parameter/rim_strength = 0.3
+shader_parameter/highlight_strength = 0.0

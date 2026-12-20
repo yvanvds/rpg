@@ -1,6 +1,7 @@
 {
 	"id": "hair_wild_mane",
 	"name": "Wild mane",
+	"replaces": ["hair_wild_mane_3"],
 	"seed": 13,
 	"hairline": [[0, 22], [30, 20], [48, 14], [60, 0], [70, -14], [80, -17], [100, -20], [112, -36], [130, -50], [180, -56]],
 	"edge": {"fade": 14, "ragged": 4},

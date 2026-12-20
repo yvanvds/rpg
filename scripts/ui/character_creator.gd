@@ -244,9 +244,9 @@ func set_hair(kind: String, style_id: String) -> String:
 	if style_id != "" and not HairStyle.exists(style_id, kind):
 		return "no %s \"%s\"" % [HAIR_LABELS[kind].to_lower(), style_id]
 	if kind == "hair":
-		appearance.hair = style_id
+		appearance.hair = HairStyle.canonical_id(style_id)
 	else:
-		appearance.beard = style_id
+		appearance.beard = HairStyle.canonical_id(style_id)
 	_sync_controls()
 	apply()
 	return ""

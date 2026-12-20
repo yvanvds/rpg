@@ -3,7 +3,7 @@ extends GutTest
 ## "Player character"): its window and tabs in the Brass & Vellum look, one
 ## slider per definition, Randomise within the race's ranges, switching race
 ## into the new ranges, Reset to the preset, the hairstyle and beard
-## pickers (#43), the colours, the turntable and zoom, and Confirm and Back. Saves go to a test-only folder; the village
+## pickers (#43) with the long procedural hair (#203), the colours, the turntable and zoom, and Confirm and Back. Saves go to a test-only folder; the village
 ## side is in test_character_creator_village.gd.
 
 const SCENE := preload("res://scenes/ui/character_creator.tscn")
@@ -203,6 +203,29 @@ func test_reset_goes_back_to_the_race_preset() -> void:
 	assert_eq(_creator.appearance.to_dict(), preset, "Reset all: the elf preset, default colours")
 	assert_ne(colours.skin_color, preset.skin_color)
 	assert_true(_creator.appearance.is_preset())
+
+
+func test_the_hair_tab_picks_long_procedural_hair_in_place_of_its_bust_cut() -> void:
+	await _open(3)
+	_creator.tabs.select(CharacterCreator.HAIR)
+	var hair_list: BvList = _creator.hair_lists.hair
+	for old: String in ["hair_receding_long_3", "hair_side_braid_1", "hair_wild_mane_3"]:
+		assert_false(old in _creator.hair_choices.hair, "the bust cut %s is not offered" % old)
+	for id: String in ["hair_receding_long", "hair_side_braid", "hair_wild_mane"]:
+		var row: int = _creator.hair_choices.hair.find(id)
+		assert_gt(row, 0, "%s is offered" % id)
+		hair_list.select(row)
+		assert_eq(_creator.appearance.hair, id, "picking its row sets %s" % id)
+		var worn := CharacterHair.worn(_creator.model)
+		assert_eq(worn.hair.id, id, "and the preview wears it")
+		assert_eq(worn.hair.fit, "soft", "skinned to the body")
+		var levels := CharacterHair.style_meshes(_creator.model, "hair")
+		assert_eq(levels.size(), 3, "in its levels of detail")
+		assert_true(levels[0].is_visible_in_tree(), "it shows")
+		assert_eq(levels[0].get_instance_shader_parameter(&"hair_color"), _creator.appearance.hair_color)
+	assert_eq(_creator.set_hair("hair", "hair_wild_mane_3"), "", "an old id still names the mane")
+	assert_eq(_creator.appearance.hair, "hair_wild_mane", "and picks it under its new id")
+	assert_eq(hair_list.selected, _creator.hair_choices.hair.find("hair_wild_mane"), "the list shows it")
 
 
 func test_the_hair_tab_picks_a_hairstyle_and_a_beard_or_none() -> void:

@@ -94,7 +94,6 @@ import math
 import os
 import sys
 
-import bmesh
 import bpy
 import numpy
 
@@ -104,13 +103,17 @@ import asset_manifest  # noqa: E402
 import build_base_body as body_build  # noqa: E402
 import cleanup_generated as cleanup  # noqa: E402
 import fit_gear  # noqa: E402
+# The helpers the hair tools share (hair_body.py), under the names this tool
+# always used.
+from hair_body import (Body, GEAR_DIR, GEAR_REACH, barycentric, bvh, chest_trees, coords, cut,  # noqa: E402,F401
+                       gear_thickness, nearest, signed_distance, split, srgb_to_linear, transfer_shapes,
+                       vertex_neighbours)
 
 PROG = "fit_hair.py"
 REPO = body_build.REPO
 STYLES_JSON = os.path.join(HERE, "hair_styles.json")
 GENERATED = os.path.join(REPO, "assets", "generated")
 DEFAULT_OUT = os.path.join(REPO, "assets", "hair")
-GEAR_DIR = os.path.join(REPO, "assets", "gear")
 KINDS = {"hair": "rigid", "beard": "soft"}
 
 # Registration (register_template(), register_bust()): points sampled on a
@@ -208,17 +211,12 @@ CLEARANCE = 0.004
 SPREAD_RINGS = 8
 SPREAD_KEEP = 0.8
 PUSH_ROUNDS = 6
-# A chest piece is looked for this far (metres) along the body's normal
-# above the skin under a beard.
-GEAR_REACH = 0.04
 # The body zones a hairstyle and a beard are kept clear of.
 HAIR_CLEAR = ("head", "face", "neck", "torso", "shoulders", "upper_arms")
 BEARD_CLEAR = ("head", "face", "ears", "neck", "torso", "shoulders", "upper_arms")
 CHEST_ZONES = ("torso",)
 # A beard's vertices may lie this far (metres) from the body.
 BEARD_REACH = 0.25
-# Smoothing passes over a beard's shape moves (transfer_shapes()).
-SHAPE_SMOOTHING = 10
 
 LUMINANCE = numpy.array([0.2126, 0.7152, 0.0722])
 
@@ -286,30 +284,16 @@ def source_path(source, suffix=".glb"):
 # --- Geometry helpers ---------------------------------------------------------
 
 
-def coords(obj):
-    return body_build.coords(obj.data)
 
 
-def bvh(obj):
-    from mathutils.bvhtree import BVHTree
-    return BVHTree.FromObject(obj, bpy.context.evaluated_depsgraph_get())
 
 
-def nearest(tree, points):
-    """For each of [points]: the nearest point on [tree]'s surface, its
-    normal and its face, as (n, 3), (n, 3) and (n,) arrays."""
-    from mathutils import Vector
-    count = len(points)
-    location, normal, face = numpy.zeros((count, 3)), numpy.zeros((count, 3)), numpy.zeros(count, dtype=numpy.int64)
-    for i, point in enumerate(points):
-        found, towards, index, _ = tree.find_nearest(Vector(point))
-        location[i], normal[i], face[i] = found, towards, index
-    return location, normal, face
 
 
-def signed_distance(tree, points):
-    location, normal, face = nearest(tree, points)
-    return ((points - location) * normal).sum(axis=1), location, normal, face
+
+
+
+
 
 
 def fit_scale(p, q, per_axis):
@@ -384,8 +368,7 @@ def sample_image(image, uv):
     return image[v, u]
 
 
-def srgb_to_linear(values):
-    return numpy.where(values <= 0.04045, values / 12.92, ((values + 0.055) / 1.055) ** 2.4)
+
 
 
 def face_neighbours(mesh):
@@ -401,13 +384,7 @@ def face_neighbours(mesh):
     return neighbours
 
 
-def vertex_neighbours(mesh):
-    neighbours = [[] for _ in mesh.vertices]
-    for edge in mesh.edges:
-        a, b = edge.vertices
-        neighbours[a].append(b)
-        neighbours[b].append(a)
-    return neighbours
+
 
 
 def pieces(labels, neighbours):
@@ -433,31 +410,7 @@ def pieces(labels, neighbours):
 # --- The body -----------------------------------------------------------------
 
 
-class Body:
-    """The neutral base body (fit_gear.load_body()), its zones and its
-    surface."""
 
-    def __init__(self):
-        from mathutils.kdtree import KDTree
-        self.armature, self.mesh = fit_gear.load_body()
-        self.zone_names = fit_gear.zone_names()
-        self.vertex_zones = fit_gear.body_vertex_zones(self.mesh)
-        self.co = coords(self.mesh)
-        self.tree = bvh(self.mesh)
-        self.kd = KDTree(len(self.co))
-        for i, point in enumerate(self.co):
-            self.kd.insert(point, i)
-        self.kd.balance()
-        first = numpy.array([polygon.vertices[0] for polygon in self.mesh.data.polygons])
-        self.face_zones = self.vertex_zones[first]
-
-    def zone_index(self, name):
-        return self.zone_names.index(name)
-
-    def zones_at(self, points):
-        """The zone name of the body vertex nearest each of [points]."""
-        names = numpy.array(self.zone_names)
-        return names[[self.vertex_zones[self.kd.find(point)[1]] for point in points]]
 
 
 def register_template(template, body):
@@ -801,52 +754,10 @@ def vertex_scores(mesh, score, hair, area):
     return value
 
 
-def split(bust, value):
-    """Splits [bust]'s faces along the line where the per-vertex [value]
-    crosses 0 (each edge it crosses at the point its ends' values put it),
-    so the cut follows a smooth line through the faces rather than the
-    faces' edges. Returns which faces of the split mesh lie where [value]
-    is above 0."""
-    work = bmesh.new()
-    work.from_mesh(bust.data)
-    bmesh.ops.triangulate(work, faces=work.faces[:])
-    work.verts.ensure_lookup_table()
-    layer = work.verts.layers.float.new("cut")
-    # No vertex on the line itself: each face the line crosses then has
-    # exactly two of its edges crossed.
-    value = numpy.where(numpy.abs(value) < 1e-6, 1e-6, value)
-    for vertex in work.verts:
-        vertex[layer] = float(value[vertex.index])
-    made = set()
-    for edge in [e for e in work.edges if (e.verts[0][layer] > 0) != (e.verts[1][layer] > 0)]:
-        a, b = edge.verts
-        _, vertex = bmesh.utils.edge_split(edge, a, a[layer] / (a[layer] - b[layer]))
-        vertex[layer] = 0.0
-        made.add(vertex)
-    for face in list(work.faces):
-        on = [v for v in face.verts if v in made]
-        if len(on) == 2:
-            bmesh.utils.face_split(face, on[0], on[1])
-    work.faces.ensure_lookup_table()
-    keep = numpy.array([any(v[layer] > 0 for v in face.verts) for face in work.faces])
-    work.verts.layers.float.remove(layer)
-    work.to_mesh(bust.data)
-    work.free()
-    bust.data.update()
-    return keep
 
 
-def cut(bust, keep):
-    """Deletes [bust]'s faces where [keep] is False, and loose vertices."""
-    work = bmesh.new()
-    work.from_mesh(bust.data)
-    work.faces.ensure_lookup_table()
-    bmesh.ops.delete(work, geom=[f for f in work.faces if not keep[f.index]], context="FACES")
-    loose = [v for v in work.verts if not v.link_faces]
-    bmesh.ops.delete(work, geom=loose, context="VERTS")
-    work.to_mesh(bust.data)
-    work.free()
-    bust.data.update()
+
+
 
 
 def shade(bust, image):
@@ -862,44 +773,10 @@ def shade(bust, image):
 # --- Fitting --------------------------------------------------------------------
 
 
-def chest_trees():
-    """The fitted chest pieces in assets/gear/, as surfaces (at the neutral
-    body)."""
-    trees = []
-    for name in sorted(os.listdir(GEAR_DIR)):
-        if not name.endswith(".json"):
-            continue
-        with open(os.path.join(GEAR_DIR, name)) as f:
-            sidecar = json.load(f)
-        if sidecar.get("slot") != "chest":
-            continue
-        before = set(bpy.data.objects)
-        bpy.ops.import_scene.gltf(filepath=os.path.join(GEAR_DIR, sidecar["mesh"]))
-        new = set(bpy.data.objects) - before
-        for obj in new:
-            if obj.type == "MESH":
-                if obj.data.shape_keys:
-                    for key in obj.data.shape_keys.key_blocks:
-                        key.value = 0.0
-                bpy.context.view_layer.update()
-                trees.append(bvh(obj))
-        for obj in new:
-            bpy.data.objects.remove(obj)
-    return trees
 
 
-def gear_thickness(location, normal, trees):
-    """How far the chest pieces stand off the body at each of [location]
-    (along [normal]): the outermost surface within GEAR_REACH."""
-    from mathutils import Vector
-    thickness = numpy.zeros(len(location))
-    for i, (point, towards) in enumerate(zip(location, normal)):
-        start = Vector(point + towards * GEAR_REACH)
-        for tree in trees:
-            hit, _, _, distance = tree.ray_cast(start, Vector(-towards), GEAR_REACH)
-            if hit is not None:
-                thickness[i] = max(thickness[i], GEAR_REACH - distance)
-    return thickness
+
+
 
 
 def push_out(piece, body, clear_zones, gear=None):
@@ -933,65 +810,10 @@ def push_out(piece, body, clear_zones, gear=None):
     return float(moved.max())
 
 
-def transfer_shapes(piece, body):
-    """Gives [piece] (a beard) every body blend shape that moves it as a
-    shape key of the same name: each vertex moves as the body's surface
-    nearest it does at that shape (the body's move there, interpolated
-    across its triangle), smoothed over the piece's own vertices so
-    neighbours that fall on different parts of the body (the chin and the
-    chest) don't tear apart. Surface Deform, as fit_gear.py fits gear, swings
-    a vertex that hangs centimetres off the body with the surface under it,
-    and moved a long beard several times as far as the face moved. Returns
-    the names of the shapes kept."""
-    from mathutils import Vector
-    from mathutils.bvhtree import BVHTree
-    mesh = body.mesh.data
-    mesh.calc_loop_triangles()
-    triangles = numpy.empty(len(mesh.loop_triangles) * 3, dtype=numpy.int64)
-    mesh.loop_triangles.foreach_get("vertices", triangles)
-    triangles = triangles.reshape(-1, 3)
-    base = coords(body.mesh)
-    tree = BVHTree.FromPolygons([tuple(p) for p in base], [tuple(t) for t in triangles])
-    co = coords(piece)
-    weights = numpy.zeros((len(co), 3))
-    corners = numpy.zeros((len(co), 3), dtype=numpy.int64)
-    for i, point in enumerate(co):
-        found, _, index, _ = tree.find_nearest(Vector(point))
-        a, b, c = base[triangles[index]]
-        corners[i] = triangles[index]
-        weights[i] = barycentric(numpy.array(found), a, b, c)
-    neighbours = [numpy.array(n, dtype=numpy.int64) for n in vertex_neighbours(piece.data)]
-    shapes = {}
-    for key in body.mesh.data.shape_keys.key_blocks[1:]:
-        shaped = numpy.empty(len(base) * 3)
-        key.data.foreach_get("co", shaped)
-        move = shaped.reshape(-1, 3) - base
-        delta = (move[corners] * weights[:, :, None]).sum(axis=1)
-        for _ in range(SHAPE_SMOOTHING):
-            around = numpy.array([delta[n].mean(axis=0) if len(n) else delta[i] for i, n in enumerate(neighbours)])
-            delta = 0.5 * delta + 0.5 * around
-        if numpy.linalg.norm(delta, axis=1).max() > fit_gear.SHAPE_EPSILON:
-            shapes[key.name] = co + delta
-    piece.shape_key_add(name="Basis", from_mix=False)
-    for name, shaped in shapes.items():
-        key = piece.shape_key_add(name=name, from_mix=False)
-        key.data.foreach_set("co", shaped.astype(numpy.float32).ravel())
-    piece.data.shape_keys.use_relative = True
-    return list(shapes)
 
 
-def barycentric(point, a, b, c):
-    """[point]'s barycentric weights in the triangle a, b, c (clamped to it)."""
-    v0, v1, v2 = b - a, c - a, point - a
-    d00, d01, d11 = v0 @ v0, v0 @ v1, v1 @ v1
-    d20, d21 = v2 @ v0, v2 @ v1
-    denominator = d00 * d11 - d01 * d01
-    if abs(denominator) < 1e-18:
-        return numpy.array([1.0, 0.0, 0.0])
-    v = (d11 * d20 - d01 * d21) / denominator
-    w = (d00 * d21 - d01 * d20) / denominator
-    weights = numpy.clip(numpy.array([1.0 - v - w, v, w]), 0.0, 1.0)
-    return weights / weights.sum()
+
+
 
 
 def check_beard_reach(piece, body):

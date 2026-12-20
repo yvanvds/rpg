@@ -1,6 +1,7 @@
 {
 	"id": "hair_side_braid",
 	"name": "Side braid",
+	"replaces": ["hair_side_braid_1"],
 	"seed": 5,
 	"hairline": [[0, 22], [30, 20], [48, 14], [60, 0], [70, -14], [80, -17], [100, -20], [112, -36], [130, -50], [180, -56]],
 	"edge": {"fade": 8, "ragged": 3},

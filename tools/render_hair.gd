@@ -1,0 +1,240 @@
+extends SceneTree
+## Renders the game's hairstyles as the game wears them (docs/DESIGN.md, "Hair
+## and beards"; #203), for the owner to judge: for each style, one grid of the
+## human, elf and dwarf presets, each bare-chested and in each chest piece of
+## GEAR (a row each), standing, with the head turned, walking, and from the
+## player camera's distance (a column each), under the game's environment and
+## its MSAA. Each style goes on through CharacterAppearance.apply, as the
+## character creator puts it on, so the levels of detail are the ones the
+## camera's distance picks.
+##
+## It writes <out>/<id>_worn.png and nothing else. It needs a real renderer,
+## not --headless. From the repo root:
+##
+##     xvfb-run -a godot --path . -s tools/render_hair.gd -- --out DIR [--only ID]... [--tile PIXELS]
+##
+## Without --only it renders every hairstyle drawn in strands (the procedural
+## ones). The poses (stand(), walk_at(), turn_head()) are the ones
+## tests/test_long_hair.gd measures.
+
+const BASE_BODY := preload("res://scenes/characters/base_body.tscn")
+const ENVIRONMENT := preload("res://scenes/env/world_environment.tscn")
+const RACES: Array[String] = ["human", "elf", "dwarf"]
+## A hair colour for each race's rows, as in tests/test_hair_showcase.gd: dark
+## brown, flaxen and grey.
+const COLOURS: Array[String] = ["#3b2a1c", "#d8c08e", "#8c8782"]
+## The chest pieces each preset is shown in after bare-chested, and their
+## tints.
+const GEAR: Array[String] = ["leather_jerkin", "iron_breastplate"]
+const TINTS := {"leather_jerkin": ["#6b4a2f", "#3d2b1d", "#b08d57"], "iron_breastplate": ["#9aa0a6", "#5a4632", "#b08d57"]}
+## How far the head (and neck) turn to the character's left for "head
+## turned" (degrees).
+const HEAD_TURN := 45.0
+## The views: the pose ("idle", or "walk" at a share of its cycle), the head's
+## turn, how far the character is turned (degrees), how far away the camera
+## stands (metres), how far above the head joint it looks and how far above
+## that point it stands. "play distance" shows the character from the
+## player camera's distance, as large as that camera does (3.5 m away, 70
+## degrees) on a screen 1080 pixels high at the default --tile.
+const VIEWS := [
+	{"name": "front", "pose": "idle", "share": 0.0, "head": 0.0, "turn": 0.0, "distance": 1.7, "look": -0.2, "rise": 0.05},
+	{"name": "three-quarter", "pose": "idle", "share": 0.0, "head": 0.0, "turn": -40.0, "distance": 1.7, "look": -0.2, "rise": 0.05},
+	{"name": "back", "pose": "idle", "share": 0.0, "head": 0.0, "turn": 180.0, "distance": 1.7, "look": -0.2, "rise": 0.05},
+	{"name": "head turned", "pose": "idle", "share": 0.0, "head": HEAD_TURN, "turn": 0.0, "distance": 1.7, "look": -0.2, "rise": 0.05},
+	{"name": "walking", "pose": "walk", "share": 0.25, "head": 0.0, "turn": -70.0, "distance": 1.7, "look": -0.2, "rise": 0.05},
+	{"name": "walking, back", "pose": "walk", "share": 0.75, "head": 0.0, "turn": 150.0, "distance": 1.7, "look": -0.2, "rise": 0.05},
+	{"name": "play distance", "pose": "idle", "share": 0.0, "head": 0.0, "turn": -40.0, "distance": 4.13, "look": -0.4, "rise": 0.5},
+]
+const DEFAULT_TILE := 300
+const CAPTION := 34
+const FOV := 26.0
+
+
+func _init() -> void:
+	var options := parse_args(OS.get_cmdline_user_args())
+	if options.error != "":
+		push_error("render_hair.gd: " + options.error)
+		quit(2)
+		return
+	_render_all.call_deferred(options)
+
+
+## The command line as a dictionary: out, only, tile and error ("" when it is
+## valid).
+static func parse_args(args: PackedStringArray) -> Dictionary:
+	var options := {"out": "", "only": [] as Array[String], "tile": DEFAULT_TILE, "error": ""}
+	var i := 0
+	while i < args.size():
+		var name := args[i].trim_prefix("--")
+		if not args[i].begins_with("--") or not options.has(name) or name == "error":
+			options.error = "unknown argument %s" % args[i]
+			return options
+		if i + 1 >= args.size():
+			options.error = "%s needs a value" % args[i]
+			return options
+		i += 1
+		if name == "only":
+			options.only.append(args[i])
+		elif name == "tile":
+			options.tile = args[i].to_int()
+		else:
+			options[name] = args[i]
+		i += 1
+	if options.out == "":
+		options.error = "--out is required"
+	elif options.tile < 32 or options.tile > 1024:
+		options.error = "--tile must be from 32 to 1024 pixels"
+	for id: String in options.only:
+		if options.error == "" and not HairStyle.exists(id, "hair"):
+			options.error = "no hairstyle \"%s\"" % id
+	return options
+
+
+## The hairstyles to render: [param only] (an old id names the style that
+## replaced it), or every one drawn in strands.
+static func styles(only: Array[String]) -> Array[String]:
+	var wanted := only.map(func(id: String) -> String: return HairStyle.canonical_id(id))
+	var found: Array[String] = []
+	for id in HairStyle.ids("hair"):
+		if id in wanted or (only.is_empty() and HairStyle.find(id).strands):
+			found.append(id)
+	return found
+
+
+## Puts [param model] in the first frame of [param pose] ("idle" or "walk")
+## at [param share] of its cycle, and keeps it there.
+static func pose_at(model: Node3D, pose: StringName, share: float) -> void:
+	var player := CharacterAnimations.find_player(model)
+	CharacterAnimations.play(player, pose)
+	player.seek(player.current_animation_length * share, true)
+	player.pause()
+
+
+## Puts [param model] in the idle pose's first frame.
+static func stand(model: Node3D) -> void:
+	pose_at(model, &"idle", 0.0)
+
+
+## Puts [param model] at [param share] of the walk.
+static func walk_at(model: Node3D, share: float) -> void:
+	pose_at(model, &"walk", share)
+
+
+## Turns [param model]'s head [param degrees] to its left (negative: its
+## right) about the upright, half of it at the neck, over the pose it is in.
+static func turn_head(model: Node3D, degrees: float) -> void:
+	var skeleton: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
+	for bone_name: StringName in [&"Neck", &"Head"]:
+		var bone := skeleton.find_bone(bone_name)
+		var parent := skeleton.get_bone_global_pose(skeleton.get_bone_parent(bone))
+		var turned := Basis(Vector3.UP, deg_to_rad(degrees / 2.0)) * skeleton.get_bone_global_pose(bone).basis
+		skeleton.set_bone_pose_rotation(bone, (parent.basis.inverse() * turned).get_rotation_quaternion())
+
+
+func _render_all(options: Dictionary) -> void:
+	var ids := styles(options.only)
+	if ids.is_empty():
+		push_error("render_hair.gd: no hairstyles to render")
+		quit(1)
+		return
+	DirAccess.make_dir_recursive_absolute(options.out)
+	var stage := _stage(options.tile)
+	var failed := false
+	for id in ids:
+		var rows := []
+		for gear in [""] + GEAR:
+			for i in RACES.size():
+				rows.append(await _render_row(stage, id, RACES[i], Color.html(COLOURS[i]), gear))
+		var grid := await _compose(id, rows, options.tile)
+		var file: String = options.out.path_join(id + "_worn.png")
+		failed = grid.save_png(file) != OK or failed
+		print("render_hair.gd: wrote %s" % ProjectSettings.globalize_path(file))
+	quit(1 if failed else 0)
+
+
+## A viewport of [param tile] pixels with the environment and a camera, in
+## the game's MSAA.
+func _stage(tile: int) -> Dictionary:
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(tile, tile)
+	viewport.own_world_3d = true
+	viewport.msaa_3d = ProjectSettings.get_setting("rendering/anti_aliasing/quality/msaa_3d", Viewport.MSAA_DISABLED)
+	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(viewport)
+	viewport.add_child(ENVIRONMENT.instantiate())
+	var camera := Camera3D.new()
+	camera.fov = FOV
+	viewport.add_child(camera)
+	camera.current = true
+	return {"viewport": viewport, "camera": camera}
+
+
+## One row: [param race]'s preset wearing hairstyle [param id] in
+## [param color], and chest piece [param gear] ("" for none), in each view.
+func _render_row(stage: Dictionary, id: String, race: String, color: Color, gear: String) -> Dictionary:
+	var model: Node3D = BASE_BODY.instantiate()
+	stage.viewport.add_child(model)
+	var looks := CharacterAppearance.preset(race)
+	looks.hair = id
+	looks.beard = ""
+	looks.hair_color = color
+	if gear != "":
+		var tints: Array[Color] = []
+		for hex: String in TINTS[gear]:
+			tints.append(Color.html(hex))
+		CharacterGear.wear(model, GearPiece.find(gear), tints)
+	looks.apply(model)
+	var skeleton := model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+	var tiles: Array[Image] = []
+	for view: Dictionary in VIEWS:
+		pose_at(model, StringName(view.pose), view.share)
+		if view.head != 0.0:
+			turn_head(model, view.head)
+		model.rotation_degrees = Vector3(0.0, view.turn, 0.0)
+		var joint := skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone(&"Head")).origin
+		var target := Vector3(0.0, joint.y + view.look, 0.0)
+		stage.camera.position = target + Vector3(0.0, view.rise, view.distance)
+		stage.camera.look_at(target)
+		for frame in 4:
+			await process_frame
+		await RenderingServer.frame_post_draw
+		tiles.append(stage.viewport.get_texture().get_image())
+	model.queue_free()
+	await process_frame
+	return {"label": "%s, %s" % [race, gear.replace("_", " ") if gear != "" else "bare"], "tiles": tiles}
+
+
+## One image of [param rows] (from [method _render_row]) with captions.
+func _compose(id: String, rows: Array, tile: int) -> Image:
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(tile * VIEWS.size(), CAPTION * 2 + tile * rows.size())
+	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(viewport)
+	_caption(viewport, "%s  |  %s" % [id, HairStyle.find(id).name], Rect2(0, 0, viewport.size.x, CAPTION))
+	for v in VIEWS.size():
+		_caption(viewport, VIEWS[v].name, Rect2(v * tile, CAPTION, tile, CAPTION))
+	for r in rows.size():
+		for v in VIEWS.size():
+			var picture := TextureRect.new()
+			picture.texture = ImageTexture.create_from_image(rows[r].tiles[v])
+			picture.position = Vector2(v * tile, CAPTION * 2 + r * tile)
+			viewport.add_child(picture)
+		var label := _caption(viewport, rows[r].label, Rect2(6, CAPTION * 2 + r * tile, tile * 2, CAPTION))
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	for frame in 3:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	var image := viewport.get_texture().get_image()
+	viewport.queue_free()
+	return image
+
+
+func _caption(parent: Node, text: String, rect: Rect2) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.position = rect.position
+	label.size = rect.size
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	parent.add_child(label)
+	return label

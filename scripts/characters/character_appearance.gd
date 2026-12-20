@@ -180,8 +180,10 @@ static func from_dict(data: Variant, slider_definitions: CharacterSliders = null
 		looks.sliders[id] = float(data.sliders[id])
 	looks.skin_color = Color.html(data.skin_color)
 	looks.eye_color = Color.html(data.eye_color)
-	looks.hair = data.get("hair", "")
-	looks.beard = data.get("beard", "")
+	# A save or a character may name an old style that a newer one replaces
+	# (HairStyle.canonical_id): it gets the new one, and saves it so.
+	looks.hair = HairStyle.canonical_id(data.get("hair", ""))
+	looks.beard = HairStyle.canonical_id(data.get("beard", ""))
 	looks.hair_color = Color.html(data.get("hair_color", DEFAULT_HAIR_COLOR))
 	return looks
 

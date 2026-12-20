@@ -1,10 +1,12 @@
 extends SceneTree
-## Renders the hair prototypes of #179 and #202: for each style, one grid of
-## one or two directories of prototypes side by side (two methods, or the same
-## method before and after a change), on the human, elf and dwarf presets (a
-## row each), standing idle, under the game's environment and in the game's
-## hair shader (or, for hair that says so in its sidecar, tools/
-## proto_hair.gdshader, the same cut out strand by strand).
+## Renders the hair prototypes of #179 (what is left of them: option A, tools/
+## blender/proto_hair_key.py, which the game does not use and #206 retires):
+## for each style, one grid of one or two directories of prototypes side by
+## side, on the human, elf and dwarf presets (a row each), standing idle,
+## under the game's environment and in the game's hair shader (or, for hair
+## that says so in its sidecar, scenes/characters/
+## painterly_hair_strands.gdshader, the same cut out strand by strand). The
+## game's procedural hairstyles are rendered by tools/render_hair.gd.
 ##
 ## It writes <out>/<id>_grid.png and nothing else. Where the other directory
 ## has a style, one with no model of it leaves its half empty, and says so. It
@@ -13,20 +15,18 @@ extends SceneTree
 ##     xvfb-run -a godot --path . -s tools/render_proto_hair.gd -- --out DIR [--a DIR] [--b DIR] [--a-name TEXT]
 ##         [--b-name TEXT] [--only ID]... [--views NAME,NAME...] [--lod N] [--tile PIXELS]
 ##
-## The directories are the ones the two prototype tools wrote (tools/blender/
-## proto_hair_key.py and proto_hair_clumps.py); at least one is needed. --views
-## picks from VIEWS (by default front, three-quarter and back). --lod renders a
-## lower level of detail.
+## The directories are ones tools/blender/proto_hair_key.py wrote; at least
+## one is needed. --views picks from VIEWS (by default front, three-quarter
+## and back). --lod renders a lower level of detail.
 ##
-## The hair is made on the neutral body and sits rigid on the head, as a
-## hairstyle does in the game; what hangs below the chin is draped, here only,
-## on each preset's own neck, shoulders and back (drape()), so a dwarf's do
-## not swallow hair that a finished, rigged style would lay over them.
+## The hair is made on the neutral body and sits rigid on the head; what
+## hangs below the chin is draped, here only, on each preset's own neck,
+## shoulders and back (drape()), so a dwarf's do not swallow it.
 
 const BASE_BODY := preload("res://scenes/characters/base_body.tscn")
 const ENVIRONMENT := preload("res://scenes/env/world_environment.tscn")
 const HAIR_MATERIAL := preload("res://assets/hair/hair.tres")
-const STRANDS_SHADER := preload("res://tools/proto_hair.gdshader")
+const STRANDS_SHADER := preload("res://scenes/characters/painterly_hair_strands.gdshader")
 const RACES: Array[String] = ["human", "elf", "dwarf"]
 ## A hair colour for each race's row, as in tests/test_hair_showcase.gd: dark
 ## brown, flaxen and grey.

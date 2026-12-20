@@ -1,0 +1,281 @@
+extends CleanupTest
+## The procedural hair tool, tools/blender/build_hair.py (#203; docs/DESIGN.md,
+## "Hair and beards"), run by Blender into a scratch directory (skipped when
+## Blender is not installed). The styles it wrote to assets/hair/ are tested
+## as the game wears them in tests/test_long_hair.gd.
+##
+## - It builds every style in tools/blender/hair/ and the strand texture they
+##   share: a valid sidecar each (soft, in strands, naming the old ids it
+##   replaces), and a .glb with the levels of detail the sidecar counts, each
+##   within its budget, lighter than the one before, skinned to the base
+##   body's rig and carrying body shapes. LOD0 thins out to nothing in
+##   places.
+## - Hair above the chin follows the head bone alone; below the collar it
+##   follows the neck, the spine and the collarbones, not the head or the
+##   arms.
+## - The side braid hangs past the shoulder; the mane falls over the
+##   forehead, and the receding hair leaves it bare (#202).
+## - The same data file always gives the same files.
+## - A data file with a field it does not know, or a style it does not have,
+##   is refused, and says which.
+
+const TOOL := "res://tools/blender/build_hair.py"
+const STYLES := "res://tools/blender/hair/"
+const STYLE := "hair_side_braid"
+## Where the whole set is built once, for the tests that read it (the
+## scratch directory is emptied before each test).
+const BUILT := "user://test_build_hair/"
+## The most triangles a style may have at each level of detail
+## (docs/DESIGN.md, "Hair and beards"; approved with #202's look).
+const BUDGET: Array[int] = [25000, 8000, 2500]
+## The neutral body's chin and collar (y, metres; build_hair.py's
+## HEAD_DOWN_TO and BODY_FROM): rigid on the head above the one, following
+## the body below the other.
+const CHIN := 1.64
+const COLLAR := 1.49
+## The bones hair below the collar may follow (the base body's rig).
+const BODY_BONES: Array[String] = ["neck_01", "spine_03", "spine_02", "spine_01", "clavicle_l", "clavicle_r"]
+## How far below the collar the braid hangs at least (metres).
+const HANGS := 0.15
+## The neutral body's crown (y, metres).
+const CROWN := 1.798
+## The neutral body's forehead: between the brows and a natural hairline (y,
+## metres), this far either side of the middle, in front of this z. Its skin
+## is at z 0.138 to 0.155.
+const FOREHEAD := [1.70, 1.75]
+const FOREHEAD_HALF_WIDTH := 0.05
+const FOREHEAD_Z := 0.13
+
+static var _built := ""
+static var _run_output := []
+
+
+func before_all() -> void:
+	if OS.get_name() == "Windows" or not _has_blender():
+		return
+	_built = ProjectSettings.globalize_path(BUILT)
+	OS.execute("rm", PackedStringArray(["-rf", _built]))
+	_run_output = _blender(TOOL, ["--out", _built])
+
+
+func after_all() -> void:
+	super.after_all()
+	if _built != "":
+		OS.execute("rm", PackedStringArray(["-rf", _built]))
+
+
+func _style_ids() -> PackedStringArray:
+	var found := PackedStringArray()
+	for file in DirAccess.get_files_at(STYLES):
+		if file.ends_with(".json"):
+			found.append(file.get_basename())
+	return found
+
+
+func _data(id: String, dir := STYLES) -> Dictionary:
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(dir.path_join(id + ".json")))
+	return parsed if parsed is Dictionary else {}
+
+
+## The meshes of the .glb at [param path] by name: {"arrays", "binds": the
+## name of the bone each skin bind follows, "shapes"}. Loaded at run time,
+## a skin's binds name no bones, only their index in the skeleton.
+func _meshes(path: String) -> Dictionary:
+	var document := GLTFDocument.new()
+	var state := GLTFState.new()
+	if document.append_from_file(path, state) != OK:
+		return {}
+	var scene: Node = document.generate_scene(state)
+	var found := {}
+	for node: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
+		var binds := PackedStringArray()
+		var skeleton := node.get_node_or_null(node.skeleton) as Skeleton3D
+		if node.skin != null:
+			for bind in node.skin.get_bind_count():
+				var name := String(node.skin.get_bind_name(bind))
+				if name == "" and skeleton != null and node.skin.get_bind_bone(bind) >= 0:
+					name = skeleton.get_bone_name(node.skin.get_bind_bone(bind))
+				binds.append(name)
+		found[String(node.name)] = {"arrays": node.mesh.surface_get_arrays(0), "binds": binds,
+				"shapes": node.mesh.get_blend_shape_count()}
+	scene.free()
+	return found
+
+
+func _built_ok() -> bool:
+	if _built == "":
+		pending("Blender is not installed")
+		return false
+	assert_eq(_run_output[0], 0, _run_output[1])
+	return _run_output[0] == 0
+
+
+func test_it_builds_every_style_and_the_strand_texture() -> void:
+	if not _built_ok():
+		return
+	var ids := _style_ids()
+	assert_eq(ids.size(), 3, "the first three styles have data files: %s" % ids)
+	var files := Array(DirAccess.get_files_at(_built))
+	files.sort()
+	var expected := ["hair_strands.png"]
+	for id in ids:
+		expected += [id + ".glb", id + ".json"]
+	expected.sort()
+	assert_eq(files, expected, "a .glb and a sidecar per style, and the strand texture")
+	for id in ids:
+		var sidecar := _data(id, _built)
+		assert_eq(HairStyle.dict_problem(sidecar), "", "%s's sidecar is valid" % id)
+		assert_eq([sidecar.get("kind"), sidecar.get("fit"), sidecar.get("strands")], ["hair", "soft", true], id)
+		assert_eq(sidecar.get("albedo"), "hair_strands.png", "%s takes the strand texture beside it" % id)
+		assert_eq(sidecar.get("replaces"), _data(id).get("replaces", []), "%s names the old ids it replaces" % id)
+		_assert_levels(_built.path_join(id + ".glb"), sidecar, id)
+
+
+## [param id]'s .glb at [param path] has the levels of detail its
+## [param sidecar] counts, each within its budget and lighter than the one
+## before, skinned to the base body's rig and carrying shapes; LOD0 thins
+## out in places.
+func _assert_levels(path: String, sidecar: Dictionary, id: String) -> void:
+	var counts: Array = sidecar.get("lods", [])
+	assert_eq(counts.size(), BUDGET.size(), "%s has every level of detail" % id)
+	var meshes := _meshes(path)
+	var model: Node = (load("res://scenes/characters/base_body.tscn") as PackedScene).instantiate()
+	var body: MeshInstance3D = model.find_child("Body", true, false)
+	for lod in mini(counts.size(), BUDGET.size()):
+		var name := id if lod == 0 else "%s_lod%d" % [id, lod]
+		assert_true(meshes.has(name), "%s holds the mesh %s" % [path, name])
+		if not meshes.has(name):
+			continue
+		var arrays: Array = meshes[name].arrays
+		var triangles: int = arrays[Mesh.ARRAY_INDEX].size() / 3
+		assert_eq(triangles, int(counts[lod]), "the sidecar counts LOD%d's triangles" % lod)
+		assert_lte(triangles, BUDGET[lod], "%s's LOD%d is within its budget" % [id, lod])
+		if lod > 0:
+			assert_lt(triangles, int(counts[lod - 1]), "%s's LOD%d is lighter than the one before" % [id, lod])
+		var binds: PackedStringArray = meshes[name].binds
+		var expected := PackedStringArray()
+		var bone_map: BoneMap = load(GearPiece.BONE_MAP_PATH)
+		for bind in body.skin.get_bind_count():
+			expected.append(body.skin.get_bind_name(bind))
+		var mapped := PackedStringArray()
+		for bone in binds:
+			var profile := bone_map.find_profile_bone_name(bone)
+			mapped.append(String(profile) if profile != &"" else bone)
+		assert_eq(mapped, expected, "%s is skinned to the base body's bones, in its order" % name)
+		assert_gt(meshes[name].shapes, 0, "%s carries body shapes" % name)
+		if lod == 0:
+			assert_eq(meshes[name].shapes, int(sidecar.get("shapes", 0)), "the sidecar counts its shapes")
+			var least := 1.0
+			var most := 0.0
+			for colour: Color in arrays[Mesh.ARRAY_COLOR]:
+				least = minf(least, colour.g)
+				most = maxf(most, colour.g)
+			assert_lt(least, 0.1, "%s thins out to nothing" % id)
+			assert_gt(most, 0.99, "%s is solid elsewhere" % id)
+	model.free()
+
+
+func test_hair_above_the_chin_follows_the_head_and_below_the_collar_the_body() -> void:
+	if not _built_ok():
+		return
+	for id in _style_ids():
+		var mesh: Dictionary = _meshes(_built.path_join(id + ".glb")).get(id, {})
+		if mesh.is_empty():
+			fail_test("%s has no LOD0" % id)
+			continue
+		var binds: PackedStringArray = mesh.binds
+		var points: PackedVector3Array = mesh.arrays[Mesh.ARRAY_VERTEX]
+		var bones: PackedInt32Array = mesh.arrays[Mesh.ARRAY_BONES]
+		var weights: PackedFloat32Array = mesh.arrays[Mesh.ARRAY_WEIGHTS]
+		var per := bones.size() / points.size()
+		var head_only := 0
+		var above := 0
+		var on_body := 0
+		var below := 0
+		for i in points.size():
+			var head := 0.0
+			var body := 0.0
+			var other := 0.0
+			for k in per:
+				var weight := weights[i * per + k]
+				var bone := binds[bones[i * per + k]]
+				if bone == "head":
+					head += weight
+				elif bone in BODY_BONES:
+					body += weight
+				else:
+					other += weight
+			if points[i].y > CHIN:
+				above += 1
+				head_only += 1 if head > 0.999 else 0
+			elif points[i].y < COLLAR:
+				below += 1
+				on_body += 1 if body > 0.999 and other == 0.0 else 0
+		assert_gt(above, 0, "%s has hair above the chin" % id)
+		assert_eq(head_only, above, "%s: %d of %d vertices above the chin follow the head alone" % [id, head_only, above])
+		assert_gt(below, 0, "%s hangs below the collar" % id)
+		assert_eq(on_body, below,
+				"%s: %d of %d vertices below the collar follow the neck, spine and collarbones alone" % [id, on_body, below])
+
+
+func test_the_braid_hangs_and_the_mane_falls_over_the_forehead() -> void:
+	if not _built_ok():
+		return
+	var braid: PackedVector3Array = _meshes(_built.path_join("hair_side_braid.glb")).hair_side_braid.arrays[Mesh.ARRAY_VERTEX]
+	var low := INF
+	var high := -INF
+	for point in braid:
+		low = minf(low, point.y)
+		high = maxf(high, point.y)
+	assert_lt(low, COLLAR - HANGS, "the braid hangs past the shoulder")
+	assert_gt(high, CROWN, "the hair covers the crown")
+	var mane: PackedVector3Array = _meshes(_built.path_join("hair_wild_mane.glb")).hair_wild_mane.arrays[Mesh.ARRAY_VERTEX]
+	var receding: PackedVector3Array = _meshes(_built.path_join("hair_receding_long.glb")).hair_receding_long.arrays[Mesh.ARRAY_VERTEX]
+	assert_gt(on_forehead(mane), 20, "the mane falls over the forehead")
+	assert_eq(on_forehead(receding), 0, "the receding hair leaves it bare")
+
+
+func test_the_same_data_gives_the_same_files() -> void:
+	if not _has_blender():
+		pending("Blender is not installed")
+		return
+	for dir: String in ["first", "second"]:
+		var run := _blender(TOOL, ["--out", _scratch(dir), "--only", STYLE])
+		assert_eq(run[0], 0, run[1])
+	var files := DirAccess.get_files_at(_scratch("first"))
+	assert_eq(files.size(), 3, "the style's .glb and sidecar, and the strands: %s" % files)
+	for file in files:
+		assert_eq(FileAccess.get_sha256(_scratch("first").path_join(file)),
+				FileAccess.get_sha256(_scratch("second").path_join(file)), "%s is the same" % file)
+
+
+func test_it_names_a_field_or_a_style_it_does_not_know() -> void:
+	if not _has_blender():
+		pending("Blender is not installed")
+		return
+	var style := _data(STYLE)
+	style.layers[0]["curls"] = 2
+	_write(_scratch("styles").path_join(STYLE + ".json"), JSON.stringify(style))
+	var run := _blender(TOOL, ["--out", _scratch("typo"), "--styles", _scratch("styles")])
+	assert_ne(run[0], 0)
+	assert_string_contains(run[1], "curls")
+	var unknown := _blender(TOOL, ["--out", _scratch("none"), "--only", "hair_bald_spot"])
+	assert_ne(unknown[0], 0)
+	assert_string_contains(unknown[1], "hair_bald_spot")
+	var renamed := _data(STYLE)
+	renamed.id = "hair_other"
+	_write(_scratch("renamed").path_join(STYLE + ".json"), JSON.stringify(renamed))
+	var mismatch := _blender(TOOL, ["--out", _scratch("mismatch"), "--styles", _scratch("renamed")])
+	assert_ne(mismatch[0], 0, "a data file's id is its file's name")
+	assert_string_contains(mismatch[1], "hair_other")
+
+
+## How many of [param points] (a style in the neutral body's space) lie over
+## its forehead.
+static func on_forehead(points: PackedVector3Array) -> int:
+	var count := 0
+	for point in points:
+		if point.y > FOREHEAD[0] and point.y < FOREHEAD[1] and point.z > FOREHEAD_Z \
+				and absf(point.x) < FOREHEAD_HALF_WIDTH:
+			count += 1
+	return count
