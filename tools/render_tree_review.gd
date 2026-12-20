@@ -10,10 +10,15 @@ extends SceneTree
 ## front right, the sun behind the tree (the back light through the
 ## leaves). With --lods, a second row shows LOD1 and LOD2 from the front.
 ##
-## It writes <out>/<id>_review.png and nothing else. It needs a real
-## renderer, not --headless. From the repo root:
+## With --group it renders a group of the species instead, scattered as the
+## world scatters trees (scripts/world/scatter.gd) under the game's own sun,
+## seen from eye height: above, each with its own bark brightness (the
+## species' bark_brightness); below, the same group without that variation.
 ##
-##     xvfb-run -a godot --path . -s tools/render_tree_review.gd -- [--out DIR] [--only ID]... [--lods]
+## It writes <out>/<id>_review.png (<out>/<id>_group.png with --group) and
+## nothing else. It needs a real renderer, not --headless. From the repo root:
+##
+##     xvfb-run -a godot --path . -s tools/render_tree_review.gd -- [--out DIR] [--only ID]... [--lods | --group]
 ##
 ## --out defaults to user://tree_review; --only (repeatable) names the
 ## species (tools/generate_trees.gd's ids) to render, all by default.
@@ -33,12 +38,19 @@ const GROUND_COLOR := Color(0.33, 0.4, 0.25)
 ## Room round the scene, as a share of the view.
 const MARGIN := 0.15
 
+const GROUP_VIEW_SIZE := Vector2i(1600, 640)
+const GROUP_COUNT := 16
+## Where the group stands (x, z), in metres, the camera in front of it.
+const GROUP_AREA := Rect2(-15.0, -22.0, 30.0, 22.0)
+const GROUP_CAMERA := Vector3(0.0, 2.2, 12.0)
+
 
 func _init() -> void:
 	var args := OS.get_cmdline_user_args()
 	var out := "user://tree_review"
 	var only: Array[String] = []
 	var lods := false
+	var group := false
 	var i := 0
 	while i < args.size():
 		if args[i] == "--out" and i + 1 < args.size():
@@ -49,6 +61,8 @@ func _init() -> void:
 			only.append(args[i])
 		elif args[i] == "--lods":
 			lods = true
+		elif args[i] == "--group":
+			group = true
 		else:
 			push_error("render_tree_review.gd: unknown argument %s" % args[i])
 			quit(2)
@@ -61,10 +75,10 @@ func _init() -> void:
 			quit(2)
 			return
 	DirAccess.make_dir_recursive_absolute(out)
-	_render_all.call_deferred(out, owned, only if not only.is_empty() else owned.keys(), lods)
+	_render_all.call_deferred(out, owned, only if not only.is_empty() else owned.keys(), lods, group)
 
 
-func _render_all(out: String, owned: Dictionary, ids: Array, lods: bool) -> void:
+func _render_all(out: String, owned: Dictionary, ids: Array, lods: bool, group: bool) -> void:
 	var failed := 0
 	for id: String in ids:
 		var path: String = owned[id][0]
@@ -72,8 +86,8 @@ func _render_all(out: String, owned: Dictionary, ids: Array, lods: bool) -> void
 			push_error("render_tree_review.gd: %s is not built (tools/generate_trees.gd)" % path)
 			failed += 1
 			continue
-		var image := await _render(load(path), lods)
-		var file := out.path_join(id + "_review.png")
+		var image := await _render_group(load(path)) if group else await _render(load(path), lods)
+		var file := out.path_join(id + ("_group.png" if group else "_review.png"))
 		image.save_png(file)
 		print("render_tree_review.gd: wrote %s" % ProjectSettings.globalize_path(file))
 	quit(1 if failed else 0)
@@ -137,6 +151,57 @@ func _render(scene: PackedScene, lods: bool) -> Image:
 			_show_lod(meshes, lod)
 			await _render_view(viewport, camera, sun, scene_box, 0, sheet, Vector2i(lod - 1, 1))
 	viewport.queue_free()
+	return sheet
+
+
+## The group of [param scene]'s species, with its bark variation above the same
+## group without.
+func _render_group(scene: PackedScene) -> Image:
+	var plain_tree := scene.instantiate()
+	if plain_tree is ProceduralTree:
+		plain_tree.bark_brightness = Vector2.ONE
+	var plain := PackedScene.new()
+	plain.pack(plain_tree)
+	plain_tree.free()
+
+	var sheet := Image.create(GROUP_VIEW_SIZE.x, GROUP_VIEW_SIZE.y * 2, false, Image.FORMAT_RGBA8)
+	for row in 2:
+		var viewport := SubViewport.new()
+		viewport.size = GROUP_VIEW_SIZE
+		viewport.own_world_3d = true
+		viewport.msaa_3d = Viewport.MSAA_4X
+		viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		root.add_child(viewport)
+		viewport.add_child(ENVIRONMENT.instantiate())
+		var terrain := Terrain.new()
+		terrain.size = Vector2(200, 200)
+		terrain.playable_area = Rect2(-90, -90, 180, 180)
+		terrain.features_root = ^""
+		viewport.add_child(terrain)
+		var scatter := Scatter.new()
+		scatter.models = [scene if row == 0 else plain]
+		scatter.terrain = terrain
+		scatter.area = GROUP_AREA
+		scatter.count = GROUP_COUNT
+		scatter.min_distance = 4.5
+		viewport.add_child(scatter)
+		var camera := Camera3D.new()
+		camera.fov = 36.0
+		viewport.add_child(camera)
+		camera.position = GROUP_CAMERA + Vector3.UP * terrain.get_height(GROUP_CAMERA.x, GROUP_CAMERA.z)
+		camera.look_at(camera.position + Vector3(0.0, 0.03, -1.0))
+		camera.current = true
+		for frame in 8:
+			await process_frame
+		await RenderingServer.frame_post_draw
+		if row == 0:
+			var values := Array(scatter.bark_brightness)
+			print("render_tree_review.gd: %d trees, bark brightness %.2f to %.2f" % [
+				values.size(), values.min(), values.max()])
+		var image := viewport.get_texture().get_image()
+		image.convert(Image.FORMAT_RGBA8)
+		sheet.blit_rect(image, Rect2i(Vector2i.ZERO, GROUP_VIEW_SIZE), Vector2i(0, row * GROUP_VIEW_SIZE.y))
+		viewport.free()
 	return sheet
 
 

@@ -14,6 +14,10 @@ extends SceneTree
 ##   always make the same tree.
 ## - [code]bark_material[/code], [code]leaf_material[/code]: res:// paths.
 ## - [code]texel_density[/code]: bark texels per metre.
+## - [code]bark_brightness[/code] (optional): [darkest, brightest], how far
+##   the bark differs from tree to tree, times its texture's colour; each
+##   placed tree gets its own value between them
+##   (scripts/world/procedural_tree.gd). Without it every tree is alike.
 ## - [code]create_trunk[/code] (default true): false for a bush of leaves
 ##   only.
 ## - [code]lod_trunk_share[/code] (optional): the trunk's share of each
@@ -64,7 +68,7 @@ const FOLIAGE_TYPES := {"none": 0, "icospheres": 1, "leaves": 2}
 ## The top-level keys of a species file, and whether each is required.
 const KEYS := {
 	"_comment": false, "name": true, "seed": true, "bark_material": true, "leaf_material": true,
-	"texel_density": true, "create_trunk": false, "lod_trunk_share": false, "trunk": true,
+	"texel_density": true, "bark_brightness": false, "create_trunk": false, "lod_trunk_share": false, "trunk": true,
 	"branch_levels": true, "foliage": true, "collision_max_height": false,
 }
 
@@ -116,7 +120,8 @@ static func species() -> Dictionary:
 
 
 ## The species file at [param path] as {"species": a CosmoTreePreset with
-## the file's "name", "seed" and "collision_max_height" as metadata,
+## the file's "name", "seed", "bark_brightness" and "collision_max_height" as
+## metadata,
 ## "errors": what is wrong with the file}.
 static func read_species(path: String) -> Dictionary:
 	var errors: Array[String] = []
@@ -137,6 +142,7 @@ static func read_species(path: String) -> Dictionary:
 	preset.set_meta(&"name", str(data.name))
 	preset.set_meta(&"seed", int(data.seed))
 	preset.set_meta(&"collision_max_height", float(data.get("collision_max_height", 0.0)))
+	preset.set_meta(&"bark_brightness", _brightness_range(data.get("bark_brightness", [1.0, 1.0]), errors))
 	preset.texel_density = float(data.texel_density)
 	preset.create_trunk = bool(data.get("create_trunk", true))
 	if data.has("lod_trunk_share"):
@@ -172,6 +178,15 @@ static func read_species(path: String) -> Dictionary:
 			preset.foliage_params.type = FOLIAGE_TYPES[foliage_data.type]
 	_set_properties(preset.foliage_params, foliage_data, "foliage", errors, ["type"])
 	return {"species": preset if errors.is_empty() else null, "errors": errors}
+
+
+## [param value], [darkest, brightest], as a Vector2.
+static func _brightness_range(value: Variant, errors: Array[String]) -> Vector2:
+	if value is Array and value.size() == 2 and value[0] is float and value[1] is float \
+			and 0.0 < value[0] and value[0] <= value[1]:
+		return Vector2(value[0], value[1])
+	errors.append("bark_brightness: %s is not [darkest, brightest], two numbers above 0" % JSON.stringify(value))
+	return Vector2.ONE
 
 
 static func _branch_level(value: Variant, where: String, errors: Array[String]) -> CosmoBranchLevel:
@@ -214,10 +229,10 @@ static func _set_properties(resource: Resource, values: Dictionary, where: Strin
 				errors.append("%s.%s: %s is not a %s" % [where, key, JSON.stringify(value), type_string(types[key])])
 
 
-## The tree of [param species] (from [method read_species]): a Node3D with
-## the LOD meshes and, with a collision_max_height, the trunk's collider,
-## each owned by the root so the scene packs them.
-static func build(species: CosmoTreePreset) -> Node3D:
+## The tree of [param species] (from [method read_species]): a
+## [ProceduralTree] with the LOD meshes and, with a collision_max_height, the
+## trunk's collider, each owned by the root so the scene packs them.
+static func build(species: CosmoTreePreset) -> ProceduralTree:
 	var generator := CosmoTreeGen.new()
 	generator.auto_generate = false
 	generator.noise_seed = species.get_meta(&"seed")
@@ -230,8 +245,9 @@ static func build(species: CosmoTreePreset) -> Node3D:
 		generator.collision_max_height = collision_height
 	generator.generate()
 
-	var root := Node3D.new()
+	var root := ProceduralTree.new()
 	root.name = species.get_meta(&"name")
+	root.bark_brightness = species.get_meta(&"bark_brightness")
 	for child in generator.get_children():
 		generator.remove_child(child)
 		root.add_child(child)

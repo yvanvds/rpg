@@ -34,6 +34,12 @@
 // painted shapes. Without a condition mask (condition_mask unset) there is
 // no wear at all: the default is transparent, and the mask's alpha gates
 // every effect.
+//
+// Brightness (#201): the instance uniform `brightness` multiplies the albedo,
+// so one tree's bark can be darker than the next one's in the same material
+// (scripts/world/procedural_tree.gd). The copies in a MultiMesh share their
+// instance uniforms, so there it comes from the copy's custom data (red;
+// none is 0 and changes nothing).
 shader_type spatial;
 
 #include "res://scenes/shaders/painterly_light.gdshaderinc"
@@ -50,6 +56,9 @@ uniform float normal_strength : hint_range(0.0, 2.0) = 0.5;
 uniform sampler2D condition_mask : hint_default_transparent, filter_linear_mipmap;
 // 0 new, 1 battered; per instance.
 instance uniform float wear : hint_range(0.0, 1.0) = 0.0;
+// Times the albedo; per instance, or per MultiMesh copy (INSTANCE_CUSTOM.r).
+instance uniform float brightness : hint_range(0.0, 2.0) = 1.0;
+varying flat float copy_brightness;
 
 // Grime in the cavities, scuffs on the edges and rust on the metal: each
 // colour, and how far it covers its area at full wear.
@@ -91,8 +100,12 @@ vec3 weathered(vec3 albedo, vec4 mask, float amount) {
 	return color;
 }
 
+void vertex() {
+	copy_brightness = INSTANCE_CUSTOM.r > 0.0 ? INSTANCE_CUSTOM.r : brightness;
+}
+
 void fragment() {
-	vec3 albedo = (texture(albedo_texture, UV) * tint).rgb;
+	vec3 albedo = (texture(albedo_texture, UV) * tint).rgb * copy_brightness;
 	vec4 mask = texture(condition_mask, UV, mask_blur);
 	ALBEDO = weathered(albedo, mask, clamp(wear, 0.0, 1.0) * mask.a);
 	NORMAL_MAP = texture(normal_texture, UV).rgb;

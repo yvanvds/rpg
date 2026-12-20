@@ -15,6 +15,7 @@ extends GutTest
 ## trimmed leaf cluster, when python3 has Pillow and NumPy.
 
 const HAIR_01 := "res://asset_batches/hair_01.json"
+const HAIR_KEY_01 := "res://asset_batches/hair_key_01.json"
 const TREES_01 := "res://asset_batches/trees_01.json"
 const TEST3D_01 := "res://asset_batches/test3d_01.json"
 const TEST3D_02 := "res://asset_batches/test3d_02.json"
@@ -200,6 +201,24 @@ func test_hair_01_is_the_batch_the_issue_asks_for() -> void:
 		kinds[asset["kind"]] = kinds.get(asset["kind"], 0) + 1
 		assert_eq(asset["framing"], "hair_on_mannequin_3q", "%s uses the mannequin framing" % asset["id"])
 	assert_eq(kinds, {"hair": 20, "beard": 10}, "about 20 hairstyles and about 10 beards (#42)")
+
+
+## Option A of the hair method comparison (#179): three styles on a blue
+## mannequin, planned by every script, and its 3D step once images are kept.
+func test_hair_key_01_dry_runs_on_the_blue_mannequin() -> void:
+	var batch: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(HAIR_KEY_01))
+	for asset: Dictionary in batch["assets"]:
+		assert_eq(asset["framing"], "hair_on_blue_mannequin_3q", "%s uses the blue framing" % asset["id"])
+	for script in SCRIPTS:
+		var result: Variant = _python(script, _batch_args(HAIR_KEY_01))
+		if result == null:
+			pending("python3 is not available")
+			return
+		assert_eq(result[0], 0, "%s --dry-run passes on hair_key_01: %s" % [script, result[1]])
+		assert_string_contains(result[1], "batch hair_key_01: 3 assets (3 hair), 24 images")
+	var images: Variant = _python(SCRIPTS[0], _batch_args(HAIR_KEY_01))
+	assert_string_contains(images[1], "bright pure blue")
+	assert_string_contains(images[1], "hair_wild_mane_8.png  seed 1877")
 
 
 func test_setup_instance_dry_run_installs_nothing_and_never_fetches_non_commercial_weights() -> void:

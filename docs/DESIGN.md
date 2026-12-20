@@ -2572,9 +2572,67 @@ Known gaps:
 
 ### Hair and beards
 
-Decided and **built** on 2026-12-19 (#43): hairstyles and beards cut from
+**Decided on 2026-12-20 (#179): hair is made procedurally**, as sculpted
+clumps and braids swept along guide curves over a scalp cap, with a data file
+per style. It replaces the hair cut from AI busts (#43), which is still what
+the game wears until the new set is made ([below](#hair-cut-from-ai-busts-being-replaced)).
+
+- **Why not the bust cut**: image-to-3D fuses hair and mannequin into one
+  surface, so the cut left holes, jagged edges and patches of mannequin, and
+  each style needed hints of its own.
+- **What was compared**: on three hard styles (long receding hair, a side
+  braid, a wild mane), an AI bust on a bright blue mannequin, cut by its
+  colour, against procedural clumps. Both were better than what the game had.
+- **Why procedural**: it can still be improved, where the AI busts are
+  probably as good as that method gets (the owner's review). The colour cut
+  itself worked on all six busts, but the side of the hair the image doesn't
+  show is made up, a style doesn't always come out as asked, and the hair is
+  no longer than the bust. A data file gives the style it describes, at any
+  length, the same every time, without a GPU.
+- **What was improved first** (#202): in #179's prototypes all the hair at the
+  front streamed to the back, which left a very big forehead. Now a style's
+  guides can start behind the hairline and come down over it, or run from a
+  parting across the forehead, so it can have a fringe, side-swept hair and
+  loose locks. Clumps curl, lean together into bigger locks, and differ in
+  width, length and strands. The hairline, the roots and the tips thin out
+  strand by strand instead of ending in an edge. **The owner still has to
+  approve the look** on the three styles; the rest waits for that.
+- **The strands need a shader of their own**: the share of the strands that is
+  there is in the vertex colour's green, and which go first is in the strand
+  texture's alpha. The surface is cut, not blended (an alpha scissor, smoothed
+  by MSAA). It is `tools/proto_hair.gdshader` for now; the game's hair shader
+  gets it when the styles go in the game (#203).
+- **Triangle budget** (proposed in #202, not approved yet): LOD0 at most
+  25,000, LOD1 8,000, LOD2 2,500. Every level is made from the same clumps,
+  with fewer rings and faces, and LOD2 with half the clumps, wider. LOD0 is
+  for close-ups (the creator, a conversation); at the player camera's distance
+  (3.5 m) LOD1 already looks the same.
+
+  | Triangles, cap included | LOD0 | LOD1 | LOD2 |
+  |---|---|---|---|
+  | `hair_receding_long` | 13,906 | 4,026 | 1,256 |
+  | `hair_side_braid` | 13,442 | 3,974 | 1,546 |
+  | `hair_wild_mane` | 24,314 | 7,166 | 1,922 |
+
+- **Hairstyles don't stop at the shoulders.** Long hair hangs as long as its
+  style is, so it has to move with the body instead of staying rigid on the
+  head (#203; how is not decided yet).
+- **Then**: the rest of the hairstyles (#204), the beards (#205), and
+  retiring `fit_hair.py` and the busts (#206). Beards were not part of the
+  comparison.
+- **The prototypes**: `tools/blender/proto_hair_clumps.py` (the chosen
+  method; its header describes the data files in
+  `tools/blender/proto_hair_styles/`), `tools/blender/proto_hair_key.py` (the
+  colour cut, not chosen), `tools/blender/proto_hair.py` (the scalp cap, which
+  both use) and `tools/render_proto_hair.gd` (the comparison grids, close-ups
+  and LODs). None of them writes to `assets/`.
+
+#### Hair cut from AI busts (being replaced)
+
+Built on 2026-12-19 (#43): hairstyles and beards cut from
 the AI asset pipeline's hair busts, fitted to the base body, picked in the
-[character creator](#player-character) and worn by the NPCs.
+[character creator](#player-character) and worn by the NPCs. It gets no more
+tuning (#179).
 
 - **The styles** come from the approved hair and beard busts of
   `queue_01` (hair on a bald mannequin bust, one fused shell; see
@@ -2584,7 +2642,8 @@ the AI asset pipeline's hair busts, fitted to the base body, picked in the
   creator shows, its kind (`hair` or `beard`) and its source. 25
   hairstyles and 8 beards; `beard_boxed_short_1` is left out, as its
   short beard hardly stands off the face and lies close to the skin's
-  colour, so its cut finds almost no beard (#170): it needs a reroll (#174).
+  colour, so its cut finds almost no beard (#170). It isn't rerolled (#174):
+  #205 makes that style procedurally.
 - **`tools/blender/fit_hair.py`** cuts each style out of its bust and
   fits it to the base body (written to `assets/hair/`, `<id>.glb` and a
   sidecar `<id>.json`; listed in the asset manifest like gear):
@@ -2653,7 +2712,7 @@ the AI asset pipeline's hair busts, fitted to the base body, picked in the
   bone, placed like a head piece (`CharacterGear.head_transform`), so it
   follows the head joint, the head size and the head fit of the body
   shapes. Hair lying on the shoulders would cut through them as the head
-  turns, which is why the cut stops there.
+  turns, which is why this cut stops there; the new hairstyles don't (#203).
 - **A beard is soft**: skinned with the body's weights, and carrying every
   body shape that moves it, so it follows the jaw, chin and mouth sliders,
   and the neck and chest under a long beard. Each beard vertex moves as
@@ -3512,6 +3571,20 @@ leaves) along the last branches.
   at 50 and 100 m. Each species is an asset in the manifest, built and
   approved like any other (see [Asset lifecycle](#asset-lifecycle)).
   Variations of a species are more files (or seeds), a parametric family.
+- **Bark brightness varies from tree to tree** (#201, decided on
+  2026-12-20): a species' optional `bark_brightness`, `[darkest,
+  brightest]`, is the range of a factor on its bark texture's colour; the
+  oak has `[0.45, 1.0]`, so its trees go from the texture's own pale bark
+  to clearly darker. Without it, all trees of the species are alike. Each
+  placed tree's value follows from its x and z in the world
+  (`ProceduralTree.brightness_at()`, `scripts/world/procedural_tree.gd`),
+  so it is the same after every load and in every LOD. All trees still
+  share one bark material: the prop shader takes the value per instance,
+  from the MultiMesh custom data that `Scatter` sets for each copy, or,
+  for a tree placed by itself, from the instance uniform `brightness` that
+  the tree's root (a `ProceduralTree`) sets on its LOD meshes. The tool
+  stores the range in the tree's scene, so rebuild the species after
+  changing it. The leaves don't vary.
 - **The AI pipeline makes only the textures** for trees: a tiling bark and
   RGBA leaf-cluster images (the stem at the bottom centre), which image
   models do well (#99). Two asset kinds make a texture instead of a model:
@@ -3600,7 +3673,12 @@ base body; below, its LOD1 and LOD2
 
 ![The sample oak](images/trees_oak.jpg)
 
-The sample berry bush, the same way:
+A group of oaks under the game's own sun, each with its own bark brightness;
+below, the same group without (`tools/render_tree_review.gd --group`):
+
+![Oaks with and without bark variation](images/trees_oak_group.jpg)
+
+The sample berry bush, the same way as the single oak:
 
 ![The sample berry bush](images/trees_berry_bush.jpg)
 
@@ -3611,6 +3689,7 @@ godot --headless -s tools/generate_tree_textures.gd -- --only leaves   # stand-i
 godot --headless --import
 godot --headless -s tools/generate_trees.gd -- --only oak
 xvfb-run -a godot --path . -s tools/render_tree_review.gd -- --only oak --lods
+xvfb-run -a godot --path . -s tools/render_tree_review.gd -- --only oak --group
 ```
 
 The village's trees and bushes (KayKit, Kenney and the Mossbrook bushes)
