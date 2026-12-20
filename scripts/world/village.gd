@@ -187,6 +187,7 @@ func tell_news(npc_id: String) -> void:
 
 func _on_hour_changed(_hour: int) -> void:
 	release_news()
+	report_suspicions()
 	events.advance()
 
 
@@ -197,6 +198,14 @@ func release_news() -> void:
 		var npc: Npc = npc_spawner.get_npc(event.target)
 		if npc == null or npc.distance_to_player() > WorldEvents.EARSHOT:
 			events.release(event)
+
+
+## Has the NPCs report the player for what they are sure enough of
+## (NpcSuspicion.report), except one the player is still within earshot of.
+func report_suspicions() -> void:
+	for npc: Npc in npc_spawner.get_npcs():
+		if npc.distance_to_player() > WorldEvents.EARSHOT:
+			NpcSuspicion.report(npc.npc_id, events)
 
 
 ## Saves the game (the save_game action) and tells the player how it went.

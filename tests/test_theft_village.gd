@@ -181,7 +181,7 @@ func test_who_perceives_a_theft_by_day_knows_as_much_as_it_could_see() -> void:
 	assert_eq(event.known.marta.how, WorldEvents.HEARD, "through the wall")
 	assert_false(event.known.has("fizzwick"), "out of range")
 	assert_eq(NpcNews.prompt_text("elowen", _village.events, {}), ("- day 1, first-hand: Brannoc Ironvein was robbed "
-			+ "at Brannoc's smithy. Taken: Iron sword x1. You do not know who did it. Whoever did it was seen: %s")
+			+ "at Brannoc's smithy. Taken: Iron sword x1. You do not know who did it. Whoever did it was seen: %s [event_1]")
 			% _village.witnesses.player_looks())
 	assert_string_contains(NpcNews.prompt_text("marta", _village.events, {}),
 			"You heard something going on at Brannoc's smithy.")

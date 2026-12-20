@@ -46,7 +46,15 @@ extends RefCounted
 ## and "site", [x, y, z], where it can be discovered. In an NPC's knowledge:
 ## "tells", when it does not tell everyone, "looks_at" and "looks_source", when
 ## it knows those looks, and "found", the name of a stolen item it has seen on
-## the player.
+## the player. NpcSuspicion keeps there what it needs: "looks_fit" and
+## "sighting_fit", how well the player fitted the looks (0 to 1), "talk", what
+## the player's words did to its suspicion, "confronted", and "reported", the
+## id of its report.
+##
+## A report ([method record_report]) is an event too, from the NPC to whoever
+## keeps the law: "about" is the id of the event it reports, "suspicion" how
+## sure the NPC was (0 to 100), and "detail" its reasons. No NPC knows of it, so
+## it neither spreads nor shows in a prompt.
 
 const WorldDataScript := preload("res://scripts/world/world_data.gd")
 
@@ -64,6 +72,9 @@ const TOLD := "told"
 const RUMOUR := "rumour"
 ## It heard that something happened, and not what.
 const HEARD := "heard"
+
+## The kind of event that is an NPC reporting the player.
+const REPORT := "report"
 
 ## Whom an NPC tells of an event: nobody, only those it is tied to, or
 ## everyone, the usual spread.
@@ -88,6 +99,7 @@ const KINDS := {
 	"insult": {"weight": 10.0, "happened": "insulted", "called": "the insult to %s", "said": "bully folk"},
 	"kindness": {"weight": 10.0, "happened": "shown kindness", "called": "the kindness to %s",
 			"said": "are good to folk", "good": true},
+	REPORT: {"weight": 10.0, "happened": "reported", "called": "the report on %s", "said": "are reported often"},
 }
 const MAX_WEIGHT := 100.0
 ## How far off, in metres, what is said or done can be overheard, through walls
@@ -205,8 +217,9 @@ func add_witness(event: Dictionary, npc_id: String, knows_who: bool) -> void:
 	if not knows(event, npc_id):
 		event.known[npc_id] = {"how": WITNESS, "at": now()}
 	var known: Dictionary = event.known[npc_id]
-	if knows_who and not known.has("who_at"):
-		known["who_at"] = now()
+	if knows_who:
+		known.get_or_add("who_at", now())
+		known.erase("who_source")  # Better than being told.
 
 
 ## Makes [param npc_id] know of [param event] first-hand, and what whoever did
@@ -220,6 +233,17 @@ func add_looks(event: Dictionary, npc_id: String) -> void:
 ## and nothing more.
 func add_hearer(event: Dictionary, npc_id: String) -> void:
 	event.known.get_or_add(npc_id, {"how": HEARD, "at": now()})
+
+
+## Records that [param npc_id] reports the player for [param event], as
+## [param suspicion] sure of it (0 to 100) as it is, for these
+## [param reasons]. It is made in the NPC's own village. Returns the report.
+func record_report(npc_id: String, event: Dictionary, suspicion: int, reasons: String) -> Dictionary:
+	var made := record(REPORT, npc_id, PLAYER, _village(npc_id), {}, 0.0, reasons)
+	if not made.is_empty():
+		made["about"] = event.id
+		made["suspicion"] = suspicion
+	return made
 
 
 ## Adds [param count] of [param item] to what was taken in the theft
@@ -241,14 +265,19 @@ func recent_theft(actor: String, target: String, place: String, looks: String) -
 	for i in range(events.size() - 1, -1, -1):
 		var event := events[i]
 		if event.kind == "theft" and event.actor == actor and event.target == target and event.place == place \
-				and event.get("looks", "") == _cut(looks, LOOKS_MAX_CHARS) and now() - event.at <= SAME_THEFT_HOURS:
+				and event.get("looks", "") == cut_looks(looks) and now() - event.at <= SAME_THEFT_HOURS:
 			return event
 	return {}
 
 
 ## Notes what whoever did [param event] looked like; see [method add_looks].
 func set_looks(event: Dictionary, looks: String) -> void:
-	event["looks"] = _cut(looks, LOOKS_MAX_CHARS)
+	event["looks"] = cut_looks(looks)
+
+
+## [param looks], as far as an event keeps them.
+static func cut_looks(looks: String) -> String:
+	return _cut(looks, LOOKS_MAX_CHARS)
 
 
 ## [param npc_id] sees [param item], which belongs to another NPC
@@ -412,16 +441,22 @@ func reputation(village_id: String, actor := PLAYER) -> String:
 		var aware := locals.filter(func(id: String) -> bool: return knows_who(event, id)).size()
 		if aware >= locals.size() * REPUTATION_SHARE:
 			weights[event.kind] = weights.get(event.kind, 0.0) + event.weight
-			balance += event.weight if _is_good(event.kind) else -event.weight
+			balance += event.weight if is_good(event.kind) else -event.weight
 	var heaviest := ""
 	if absf(balance) >= REPUTATION_MIN_WEIGHT:
 		for kind: String in weights:
-			if _is_good(kind) == (balance > 0.0) and weights[kind] > weights.get(heaviest, 0.0):
+			if is_good(kind) == (balance > 0.0) and weights[kind] > weights.get(heaviest, 0.0):
 				heaviest = kind
 	return heaviest
 
 
-static func _is_good(kind: String) -> bool:
+## Whether [param npc_id] lives where the player is known for something bad.
+func has_bad_name(npc_id: String) -> bool:
+	var kind := reputation(_village(npc_id))
+	return kind != "" and not is_good(kind)
+
+
+static func is_good(kind: String) -> bool:
 	return KINDS[kind].get("good", false)
 
 
@@ -516,6 +551,10 @@ func _neighbours(a: String, b: String) -> bool:
 	return b in _world.get_village(a).get("neighbours", []) or a in _world.get_village(b).get("neighbours", [])
 
 
+func is_dead(npc_id: String) -> bool:
+	return _died_at(npc_id) != INF
+
+
 ## When [param npc_id] was killed, or INF: the dead neither tell nor hear.
 func _died_at(npc_id: String) -> float:
 	for event in events:
@@ -531,7 +570,7 @@ func _died_at(npc_id: String) -> float:
 ## [param clear] when it sees who it is, else only their [param looks]. Seen
 ## again within the hour is the same sighting.
 func note_sighting(npc_id: String, place: String, clear: bool, looks: String) -> void:
-	looks = _cut(looks, LOOKS_MAX_CHARS)
+	looks = cut_looks(looks)
 	for i in range(sightings.size() - 1, -1, -1):
 		var seen := sightings[i]
 		if seen.npc == npc_id and seen.place == place and now() - seen.until <= 1.0 \
@@ -586,9 +625,10 @@ func describe(event: Dictionary, npc_id := "") -> String:
 	return text if event.detail == "" else "%s %s" % [text, event.detail]
 
 
-## What [param event] is called: "the killing of Brannoc Ironvein".
-func title(event: Dictionary) -> String:
-	return KINDS[event.kind].called % person(event.target)
+## What [param event] is called: "the killing of Brannoc Ironvein", or, for
+## [param npc_id], "the theft from you" if it happened to that NPC.
+func title(event: Dictionary, npc_id := "") -> String:
+	return KINDS[event.kind].called % ("you" if npc_id != "" and event.target == npc_id else person(event.target))
 
 
 ## What [param event] left behind that everyone who knows of it knows:
@@ -659,6 +699,9 @@ func load_dict(data: Dictionary) -> void:
 		if entry.get("held") == true:
 			event["held"] = true
 		_read_evidence(entry, event)
+		if event.kind == REPORT:
+			event["about"] = str(entry.get("about", ""))
+			event["suspicion"] = int(entry.get("suspicion", 0))
 		var known: Variant = entry.get("known", {})
 		if known is Dictionary:
 			for npc_id: String in known:
@@ -671,7 +714,7 @@ func load_dict(data: Dictionary) -> void:
 ## [param event], as far as they can be read.
 static func _read_evidence(entry: Dictionary, event: Dictionary) -> void:
 	if entry.get("looks") is String:
-		event["looks"] = _cut(entry.looks, LOOKS_MAX_CHARS)
+		event["looks"] = cut_looks(entry.looks)
 	var site: Variant = entry.get("site")
 	if site is Array and site.size() == 3 and site.all(func(v: Variant) -> bool: return v is float or v is int):
 		event["site"] = site.map(func(v: Variant) -> float: return float(v))
@@ -697,14 +740,16 @@ func _read_sightings(saved: Variant) -> void:
 
 static func _read_knowledge(data: Dictionary, event_at: float) -> Dictionary:
 	var known := {"how": str(data.get("how", WITNESS)), "at": float(data.get("at", event_at))}
-	for key: String in ["source", "who_source", "looks_source", "found"]:
+	for key: String in ["source", "who_source", "looks_source", "found", "reported"]:
 		if data.has(key):
 			known[key] = str(data[key])
 	if data.get("tells") in [TELLS_NO_ONE, TELLS_FRIENDS]:
 		known["tells"] = data.tells
-	for key: String in ["who_at", "looks_at"]:
+	for key: String in ["who_at", "looks_at", "looks_fit", "sighting_fit", "talk"]:
 		if data.has(key):
 			known[key] = float(data[key])
+	if data.get("confronted") == true:
+		known["confronted"] = true
 	return known
 
 

@@ -57,7 +57,7 @@ class QuestHooks:
 
 ## The most an NPC's prompt says of the player's situation: dangerous, in gear
 ## with the longest names, overheard by as many as are named, with every
-## pattern and the longest reputation.
+## pattern and the longest reputation, and suspected of the worst.
 static func _longest_situation(id: String, world: WorldDataScript) -> String:
 	var equipment := Equipment.from_entries(world, {"chest": "leather_jerkin", "head": "red_headscarf",
 			"weapon": "smiths_hammer"})
@@ -71,6 +71,12 @@ static func _longest_situation(id: String, world: WorldDataScript) -> String:
 	for pattern in NpcConduct.PATTERNS:
 		parts.append(pattern.text)
 	parts.append("People in Mossbrook say they %s." % WorldEvents.KINDS.extortion.said)
+	var clock: Node = load("res://scripts/world/game_clock.gd").new()
+	var events := WorldEvents.new()
+	events.setup(world, clock)
+	events.record("extortion", WorldEvents.PLAYER, "fizzwick", "workshop", {id: true})
+	parts.append(NpcSuspicion.situation_text(id, events))
+	clock.free()
 	return " ".join(parts)
 
 
@@ -361,14 +367,15 @@ func test_every_game_npc_prompt_has_lore_personality_goals_and_fits_the_budget()
 			# name, learnt.
 			var player_name := "N".repeat(NpcPromptBuilder.PLAYER_NAME_MAX_CHARS)
 			memory.summary = player_name + " " + memory.summary.substr(player_name.length() + 1)
-			var build := func(recalled: Dictionary, the_news: String, the_situation: String) -> String:
+			var build := func(recalled: Dictionary, the_news: String, the_situation: String,
+					more_format := "") -> String:
 				var without: Array[String] = []
 				if not recalled.is_empty():
 					without.append(NpcActionRegistry.LOOKUP)
 				return NpcPromptBuilder.build_system_prompt(id, world, registry.describe_for_prompt(npc, without),
 						memory, memory.recent, null, hooks.quest_prompt_text(npc), player_name,
 						_looks("human", {"height": 1.0, "weight": 1.0}), _every_lore_name(world, npc), recalled,
-						the_news, the_situation)
+						the_news, the_situation, more_format)
 			var busiest: String = build.call({}, "", "")
 			assert_eq(busiest.contains("T".repeat(NpcMemory.MAX_TELLING_CHARS)), id != "fizzwick",
 					"the longest telling is in it: all but Fizzwick know Gearhaven by rumour")
@@ -379,12 +386,14 @@ func test_every_game_npc_prompt_has_lore_personality_goals_and_fits_the_budget()
 					+ player_name)
 
 			# What is on the NPC's mind takes its room from the old talks.
-			var with_all: String = build.call({}, news, situation)
+			var with_all: String = build.call({}, news, situation, NpcSuspicion.REPLY_TEXT)
 			assert_string_contains(with_all, news)
 			assert_string_contains(with_all, situation)
+			assert_string_contains(with_all, NpcSuspicion.REPLY_TEXT)
+			assert_string_contains(with_all, memory.summary.left(500), "most of the summary stays")
 			assert_lt(with_all.length(), busiest.length() + 100, "news and the situation do not make it longer")
 			var answering: String = build.call(longest, "", "")
-			var answering_with_all: String = build.call(longest, news, situation)
+			var answering_with_all: String = build.call(longest, news, situation, NpcSuspicion.REPLY_TEXT)
 			assert_string_contains(answering_with_all, longest.text)
 			gut.p("%s, %s: %d characters; with news and the situation (%d) %d; answering after a lookup %d and %d"
 					% [id, state, busiest.length(), situation.length(), with_all.length(), answering.length(),

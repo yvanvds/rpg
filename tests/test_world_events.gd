@@ -348,11 +348,12 @@ func test_a_sighting_counts_once_a_theft_there_is_known_and_is_kept_briefly() ->
 		assert_eq(NpcNews.prompt_text(npc_id, _events, {}), "", "nobody knows of a theft yet")
 		_events.add_witness(event, npc_id, false)
 	assert_string_ends_with(NpcNews.prompt_text("ada", _events, {}), "You do not know who did it. "
-			+ "Around then you saw the player you are talking to near there.")
+			+ "Around then you saw the player you are talking to near there. You barely suspect the player. [event_1]")
 	assert_string_ends_with(NpcNews.prompt_text("dot", _events, {}), "You do not know who did it. "
-			+ "Around then you saw someone near there: They are an elf.")
-	assert_string_ends_with(NpcNews.prompt_text("cal", _events, {}), "You do not know who did it.", "another place")
-	assert_string_ends_with(NpcNews.prompt_text("eli", _events, {}), "You do not know who did it.", "hours later")
+			+ "Around then you saw someone near there: They are an elf. [event_1]")
+	# Cal saw them at another place, and Eli hours later.
+	assert_string_ends_with(NpcNews.prompt_text("cal", _events, {}), "You do not know who did it. [event_1]")
+	assert_string_ends_with(NpcNews.prompt_text("eli", _events, {}), "You do not know who did it. [event_1]")
 
 	_pass_hours(72)
 	assert_eq(_events.sightings.map(func(seen: Dictionary) -> String: return seen.npc), ["ada", "dot"],
@@ -372,7 +373,8 @@ func test_stolen_goods_are_recognised_by_their_owner_and_by_those_who_know() -> 
 		assert_eq(event.known[npc_id].found, "Ring")
 		assert_false(WorldEvents.knows_who(event, npc_id), "that is for them to make out")
 	assert_string_ends_with(NpcNews.prompt_text("bo", _events, {}),
-			"Taken: Ring x1. You do not know who did it. The player you are talking to has the stolen Ring.")
+			"Taken: Ring x1. You do not know who did it. The player you are talking to has the stolen Ring. "
+			+ "You are all but sure it was the player. [event_1]")
 	_events.find_stolen("ada", _stolen_ring(""))
 	_events.find_stolen("ada", _stolen_ring("ada"))
 	assert_false(event.known.has("ada"), "the player's own ring, or another's, is no evidence")
@@ -425,8 +427,19 @@ func test_the_longest_telling_with_all_the_evidence_fits_in_the_prompt() -> void
 	assert_string_contains(text, telling)
 	assert_string_contains(text, " has the stolen F")
 	assert_string_contains(text, "you saw the player you are talking to near there.")
+	assert_string_ends_with(text, "You are all but sure it was the player. [event_1]")
+	assert_false(text.contains("was seen: "), "what they looked like is what there is no room for")
+	assert_lte(text.length(), NpcNews.MAX_CHARS)
+	event.known.cal.erase("found")
+	text = NpcNews.prompt_text("cal", _events, {"event:event_1": telling})
 	assert_string_contains(text, "Whoever did it was seen: L")
 	assert_lte(text.length(), NpcNews.MAX_CHARS)
+	event.known.cal.merge({"found": "F".repeat(CraftingRules.NAME_MAX), "who_at": 9.0, "who_source": "ada",
+			"reported": "event_2"})
+	text = NpcNews.prompt_text("cal", _events, {"event:event_1": telling})
+	gut.p("%d characters" % text.length())
+	assert_string_contains(text, "did it, says N")
+	assert_lte(text.length(), NpcNews.MAX_CHARS, "told who it was, too")
 
 
 # --- In the prompt -----------------------------------------------------------
@@ -470,9 +483,11 @@ func test_the_prompt_text_says_how_the_npc_knows_and_who_did_it_only_if_it_knows
 	assert_eq(NpcNews.prompt_text("ada", _events, {}),
 			"- day 1, first-hand: Bo was killed at the mill. The player you are talking to did it.")
 	assert_eq(NpcNews.prompt_text("cal", _events, tellings),
-			"- day 1, told by Ada: Bo went down, they say. Bo is dead. The player you are talking to did it.")
+			"- day 1, told by Ada: Bo went down, they say. Bo is dead. The player you are talking to did it, says Ada. "
+			+ "You suspect the player, but have no proof. [event_1]")
 	assert_eq(NpcNews.prompt_text("fen", _events, tellings),
-			"- day 1, a rumour from Ada: Bo went down, they say. Bo is dead. The player you are talking to did it.")
+			"- day 1, a rumour from Ada: Bo went down, they say. Bo is dead. The player you are talking to did it, says Ada. "
+			+ "You suspect the player, but have no proof. [event_1]")
 	assert_eq(NpcNews.prompt_text("cal", _events, {}), "", "never the plain facts")
 	assert_eq(NpcNews.prompt_text("gus", _events, {}), "", "he has not heard")
 	event.known.ada.erase("who_at")
@@ -548,6 +563,6 @@ func test_a_turn_puts_the_news_in_the_npcs_words_once_and_keeps_them() -> void:
 	assert_false(provider.received[0].user_message.contains("player"), "who did it is not in it")
 	for i in [1, 2]:
 		assert_string_contains(provider.received[i].system_prompt,
-				"- day 1, told by Dot: Bo is gone. Done in. Bo is dead. You do not know who did it.")
+				"- day 1, told by Dot: Bo is gone. Done in. Bo is dead. You do not know who did it. [event_1]")
 		assert_false(provider.received[i].system_prompt.contains("was killed"), "not the plain facts")
 	assert_eq(memory.tellings_by_id(), {"event:event_1": "Bo is gone. Done in."})

@@ -164,7 +164,8 @@ relationships to the other NPCs and factions, what it carries now (its
 where the id does not say it), who the player appears to be (their race and build, and their
 name only once the NPC has learnt it; see
 [Player character](#player-character)), what they wear and carry, who else is
-within earshot and what they are known for ([Conduct](#conduct)), what it
+within earshot and what they are known for ([Conduct](#conduct)), how far it
+suspects them of something ([Suspicion](#suspicion)), what it
 remembers of the player ([NPC memory](#npc-memory)),
 what it knows of what has happened ([World events](#world-events)), and what
 it knows of the player's [quests](#quests) (its own offer or quest under
@@ -309,6 +310,23 @@ not move:
 | Fizzwick | 13,537 | 13,654 | 13,633 |
 | Marta | 13,047 | 13,175 | 13,206 |
 
+**Suspicion (#120)** adds three things, only while there is something to
+suspect the player of: the suspicion in words and the event's id, within the
+600 characters of the news; up to about 180 characters on how the NPC deals with
+the player, in their situation; and the `suspicion_delta` line of the reply
+format (about 230). The last two also take their room from the old talks, and
+what does not fit there **comes off the summary**, at most about 400 of its 1,000
+characters, when the memory, the news and the situation are all at their longest.
+So the budget did not move, and neither did the busiest prompts without news;
+with all of it, they are:
+
+| NPC | With the news and the situation, before #120 | After |
+|---|---|---|
+| Brannoc | 13,725 | 13,758 |
+| Elowen | 13,921 | 13,956 |
+| Fizzwick | 13,612 | 13,649 |
+| Marta | 13,168 | 13,200 |
+
 **Response schema** (passed to the provider as JSON Schema):
 
 ```json
@@ -318,6 +336,7 @@ not move:
   "attitude_delta": "number (optional)",
   "conduct": { "kind": "insult | threat | extortion | kindness", "severity": "1 to 3" },
   "will_tell": "no one | friends | everyone",
+  "suspicion_delta": { "event": "event id", "delta": "-20 to 20" },
   "actions": [ { "type": "string", "...params": "..." } ]
 }
 ```
@@ -328,12 +347,15 @@ bounds it (see [NPC memory](#npc-memory)), and the prompt asks for a whole
 number from -10 to 10. It is a number rather than an integer in the schema so
 that a reply with `2.5` is not thrown away whole. `conduct` and `will_tell` are
 optional too: how the player treated the NPC, and whom it means to tell (see
-[Conduct](#conduct)). An action's params are sibling keys of its
+[Conduct](#conduct)). So is `suspicion_delta`: how the player's account of
+something moved the NPC's suspicion of them (see [Suspicion](#suspicion)); the
+prompt asks for it only while there is a matter it can be about. An action's
+params are sibling keys of its
 `type`. They are deliberately **not** in the schema: each action's validator
 checks its own params, so one bad action is dropped on its own instead of
 failing the whole reply. For the same reason the schema passed to the provider
-leaves `conduct` and `will_tell` open, and the engine checks them
-(`NpcConduct`).
+leaves `conduct`, `will_tell` and `suspicion_delta` open, and the engine checks
+them (`NpcConduct`, `NpcSuspicion`).
 
 **Starting actions** (`NpcActionRegistry`; each type registers a validator and
 an apply function):
@@ -361,7 +383,9 @@ accepted `walk_to` becomes a goal on the NPC's body (see
 NPC must carry at least `count` of the item and the player's pack must have
 room for them; otherwise the action is dropped with the reason ("Marta
 Hollyhock has no "ember_shard"", "… has only 4 "bread", not 50", "the
-player's pack is full"). An accepted `give_item` moves the items from the
+player's pack is full"). An NPC that [suspects](#suspicion) the player strongly
+gives them nothing at all, unless they threatened it. An accepted `give_item`
+moves the items from the
 NPC's inventory into the player's at once (see [Items](#items)). The quest
 actions are checked and applied by the village's `QuestLog` (see
 [Quests](#quests)). Where there is no map (the plain `NpcWorldHooks`, which
@@ -635,8 +659,9 @@ memory holds only how the NPC tells it (a telling, under `event:<event id>`).
 [knowledge scopes](#knowledge-scopes) (#114), [lookups](#lookups) (#115),
 [rumours](#rumours) of far places (#116), the log of
 [world events](#world-events) with its spread (#117),
-[conduct](#conduct) in conversation (#118), and
-[witnesses and evidence](#witnesses-and-evidence) with theft (#119).
+[conduct](#conduct) in conversation (#118),
+[witnesses and evidence](#witnesses-and-evidence) with theft (#119), and
+[suspicion](#suspicion) (#120).
 The issues that build the rest
 are listed under [Order of work](#order-of-work) below; each updates this
 section as it lands.
@@ -923,9 +948,9 @@ trees and hills do.
 - **What they looked like** is `NpcPromptBuilder`'s `looks_text` and `gear_text`
   at the time of the theft: race, build, what they wore and carried. It is kept
   with the event and passed on with the news like who did it, as the engine's
-  own words. The prompt gives it beside the player's look now, and the NPC draws
-  its own conclusion, so changing clothes helps. The engine does not match the
-  two; a number for it waits for [suspicion](#suspicion).
+  own words. The prompt gives it beside the player's look now, so changing
+  clothes helps. How well the two fit counts towards the NPC's
+  [suspicion](#suspicion).
 - **Discovery**: an NPC who comes within 5 m of the empty spot and can see it,
   and does not know of the theft yet, finds out that it happened. Any NPC
   notices, not only the owner. That starts the spread.
@@ -941,9 +966,10 @@ trees and hills do.
   seen too (`QuestLog.item_handed_over`). There is no trade yet; it will call
   the same `WorldEvents.find_stolen` when an item is offered for sale.
 - **None of the evidence says who did it.** "You do not know who did it." stays,
-  with the evidence after it, and the prompt lets the NPC suspect whoever the
-  signs fit, but name nobody as the thief. It shares the news section's 600
-  characters (at most 230 for one event; the looks are cut first).
+  with the evidence after it and how far the NPC [suspects](#suspicion) the
+  player, and the prompt has it name nobody as the thief. All that shares the news
+  section's 600 characters (at most 257 for one event, who did it included; the
+  looks are cut first).
 - **Cost**: no request of its own. The NPCs look round once a second and when a
   conversation opens.
 - **Measured** (Sonnet, Brannoc greeted by an elf in a leather jerkin after his
@@ -973,6 +999,69 @@ They are first guesses, at the top of `WorldEvents` with the others.
   engine like `attitude_delta`.
 - Past thresholds, the NPC **refuses to trade**, **confronts** the player,
   and, unless too afraid, **reports** to the authority.
+
+**As built** (#120; `NpcSuspicion`, `scripts/npc/npc_suspicion.gd`; what it goes
+by is kept with the NPC's knowledge of the event):
+
+- **The number** goes from 0 to 100, per NPC and event, for events of weight 30
+  or more that are not good deeds, as long as they matter to the NPC (see
+  [World events](#world-events)). An NPC that **saw** the player do it is
+  certain, at 100, and nothing said changes that. Otherwise it is the sum of its
+  evidence and of what talk did to it, at most 99, so a matching description
+  never weighs as much as seeing them clearly. An NPC that knows somebody else
+  did it, or only heard a noise, suspects nobody.
+- **A description** counts as far as the player fits it: not at all with another
+  race or build; with those the same, from 0.4 in wholly other clothes to 1 in
+  the same gear. The engine compares when the NPC sees the player clearly or
+  talks to them, and the NPC keeps the best fit it has seen: changing clothes
+  helps only before that.
+- **Being told** that it was the player counts for less than seeing it, and the
+  prompt names who said so ("…did it, says Ada."), so the player can deny it. Any
+  other suspicion stays the NPC's own: only the engine's facts travel.
+- **In the prompt**, after the evidence in "What has been happening": "You half
+  suspect the player, but are not sure. [event_3]". The id is what a
+  `suspicion_delta` names.
+- **Talk**: `{"event", "delta"}` in a reply, rounded and bounded to ±20, for an
+  event the NPC knows of and is not certain about; one that is not as it should be
+  is dropped on its own. All talk about one event moves it by at most 50 either
+  way: the stolen goods stay evidence, whatever is said. In a
+  [lookup](#lookups) turn the answer's delta counts, or else the stall's.
+- **From 50** the NPC **does not trade**: its `give_item` is dropped, and the
+  prompt says so. There are no prices yet and the engine cannot tell a gift from a
+  sale, so it gives nothing at all. Quests, with their rewards, go on as usual. A
+  threat or extortion in the same conversation lifts the block, since what an NPC
+  hands over under threat is for its personality to decide.
+- **From 75** it **confronts** the player: in their next conversation the prompt
+  has it bring the matter up before anything else. It answers the player's first
+  words with it; it does not speak first. It does so once, and again only when
+  talk had lowered its suspicion below 75 and it has come back.
+- **From 75** it also **reports** them, once for each event, at the next full
+  game hour that the player is out of its earshot, whether or not they have talked.
+  It does not when it is **too afraid**: the `will_tell` of a conversation in which
+  the player threatened it ([Conduct](#conduct)) goes for all it suspects them of
+  from 50 on, and only an NPC that tells everyone reports.
+- **A report** is an event of the kind `report`, from the NPC, in its village,
+  with the event it is about (`about`), how sure it was (`suspicion`) and why
+  (`detail`). No NPC knows of it, so it neither spreads nor shows in a prompt,
+  except that whoever made it knows ("You have reported it."). It waits for
+  [the law](#the-law) (#121). Which events are crimes is for the law to say.
+- **Cost**: no request of its own.
+- **Measured** (Sonnet, Marta, who saw someone who looked like the player at
+  Brannoc's rack, so at 40; three conversations each): a plausible alibi that she
+  can check moved her by -8, -5 and -5, and a clumsy lie that knew of the sword
+  before she had told of it by +12, +18 and +18.
+
+| What | Value |
+|---|---|
+| Stolen goods seen on the player | 75 |
+| Told that it was them | 60; as a rumour from another village 40 |
+| They fit the description | up to 40 |
+| Seen near there around then | 15 clearly; dimly, and without a description, up to 15, as far as they fit |
+| A bad name in the village | 10 |
+| One reply, all talk | ±20, ±50 |
+| Does not trade, confronts and reports | from 50, from 75 |
+
+They are first guesses, at the top of `NpcSuspicion`.
 
 ### Conduct
 
@@ -1091,7 +1180,7 @@ conversation, held by the `NpcBrain`):
 2. #115 Lookups with a stalling line: done; #116 rumours: done.
 3. #117 The event log and its spread: done.
 4. #118 Conduct and reputation: done; #119 witnesses, evidence and theft: done.
-5. #120 Suspicion.
+5. #120 Suspicion: done.
 6. #121 Law profiles and the authority's decision.
 7. #122 The council hearing; #123 ways back.
 
@@ -1122,7 +1211,8 @@ scripts; SQLite as an extra native dependency. Saves never go into the repo
     `quests` (the [quests](#quests), offered, active, completed and failed,
     each whole with its objectives' progress and its reward, and the number
     the next quest id takes), `events` (the [event log](#world-events), each
-    event with who knows of it, how, since when and whom they tell, whether it
+    event with who knows of it, how, since when and whom they tell, what feeds
+    their [suspicion](#suspicion) and whether they reported it, whether it
     is held back, in game hours since day 1,
     00:00, the [evidence](#witnesses-and-evidence), who saw the player near
     which place, and the number the next event id takes; a save without it

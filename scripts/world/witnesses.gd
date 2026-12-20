@@ -8,8 +8,9 @@ extends RefCounted
 ## [method theft] records that the player took something, with those who
 ## perceived it as witnesses. [method look_round], which the village calls every
 ## [constant LOOK_SEC], has the NPCs notice what there is to notice: goods that
-## are gone, stolen goods the player wears, and the player near a place, which
-## counts when a theft there comes out. All of it ends up in the village's event
+## are gone, stolen goods the player wears, whether the player looks like whoever
+## did something (NpcSuspicion), and the player near a place, which counts when a
+## theft there comes out. All of it ends up in the village's event
 ## log (WorldEvents), where the numbers are too.
 
 ## How well an NPC perceives someone, the best first: it knows who it is; it
@@ -71,10 +72,7 @@ func sees(npc: Npc, target: Vector3) -> bool:
 
 ## What anyone sees of the player now: race, build, and what they wear.
 func player_looks() -> String:
-	var gear := NpcPromptBuilder.gear_text(_village.player.equipment)
-	if _village.player.appearance == null:
-		return gear
-	return "%s %s" % [NpcPromptBuilder.looks_text(_village.player.appearance), gear]
+	return NpcPromptBuilder.seen_text(_village.player.appearance, _village.player.equipment)
 
 
 ## The player took [param goods]: records the theft, or adds to the one under
@@ -119,6 +117,8 @@ func look_round() -> void:
 			continue
 		if place != "":
 			_village.events.note_sighting(npc.npc_id, place, how == CLEARLY, looks)
+		if how == CLEARLY:
+			NpcSuspicion.note_looks(npc.npc_id, looks, _village.events)
 		if npc.distance_to_player() <= WorldEvents.NOTICE_RANGE:
 			for item: Item in player.equipment.worn().values():
 				_village.events.find_stolen(npc.npc_id, item)

@@ -44,6 +44,12 @@ extends RefCounted
 ## the facts an NPC under threat goes by: what the player wears and carries,
 ## who is within earshot, and what the player is known for.
 ##
+## [b]Suspicion.[/b] With [member events], the prompt says how far the NPC
+## suspects the player of what has happened (NpcSuspicion), and the reply may
+## say that the player's account moved that. An NPC that suspects them strongly
+## gives them nothing (its give_item is dropped) unless they force it to, and
+## brings the matter up first.
+##
 ## The prompt lists only the actions available to the NPC now
 ## (NpcActionRegistry.describe_for_prompt), and what it knows of the
 ## player's quests (NpcWorldHooks.quest_prompt_text). With
@@ -56,7 +62,7 @@ const MOODS: Array[String] = ["neutral", "happy", "annoyed", "angry", "sad", "af
 ## The reply format. Action params are not in the schema: each action's shape
 ## is checked by its validator, so one bad action is dropped on its own
 ## instead of failing the whole reply. So are conduct and will_tell
-## (NpcConduct).
+## (NpcConduct), and suspicion_delta (NpcSuspicion).
 const RESPONSE_SCHEMA := {
 	"type": "object",
 	"properties": {
@@ -65,6 +71,7 @@ const RESPONSE_SCHEMA := {
 		"attitude_delta": {"type": "number"},
 		"conduct": {},
 		"will_tell": {},
+		"suspicion_delta": {},
 		"actions": {
 			"type": "array",
 			"items": {
@@ -127,6 +134,9 @@ var _own_lines: Array[Dictionary] = []
 var _abandoned := false
 ## How the player treated the NPC in this conversation.
 var _conduct := NpcConduct.new()
+## What the prompt of the turn running now tells the NPC to bring up first
+## (NpcSuspicion.matter); {} for nothing.
+var _matter := {}
 ## True while a turn is running, and once [method finish] was called.
 var _in_turn := false
 var _finished := false
@@ -163,6 +173,8 @@ func _init(id: String, world_data: NpcPromptBuilder.WorldDataScript, ai_provider
 func take_turn(player_message: String, on_speech := Callable(), on_stall := Callable()) -> NpcTurnResult:
 	var started := Time.get_ticks_msec()
 	_in_turn = true
+	if events != null and player_equipment != null:
+		NpcSuspicion.note_looks(npc_id, NpcPromptBuilder.seen_text(player_looks, player_equipment), events)
 	if events != null and memory != null:
 		await NpcNews.prepare(npc, events, memory, provider, timeout_sec)
 	await _hear_rumours(_heard(player_message))
@@ -188,6 +200,13 @@ func take_turn(player_message: String, on_speech := Callable(), on_stall := Call
 				_own_lines.append(memory.add_line("npc", turn.speech))
 		if events != null:
 			_conduct.note(turn, npc, events, world, registry.hooks)
+			if not turn.suspicion_delta.is_empty():
+				turn.suspicion_delta.delta = NpcSuspicion.change(events.get_event(turn.suspicion_delta.event), npc_id,
+						turn.suspicion_delta.delta, events)
+			# Words the player never saw confront nobody.
+			if not _matter.is_empty() and not _abandoned \
+					and NpcSuspicion.of(_matter, npc_id, events) >= NpcSuspicion.CONFRONT:
+				NpcSuspicion.confronted(_matter, npc_id)
 	turn.duration_sec += waited_sec
 	_abandoned = false
 	_in_turn = false
@@ -253,6 +272,8 @@ func _answer_after(first: NpcTurnResult, player_message: String, on_speech: Call
 		turn.conduct = first.conduct
 	if turn.will_tell == "":
 		turn.will_tell = first.will_tell
+	if turn.suspicion_delta.is_empty():
+		turn.suspicion_delta = first.suspicion_delta
 	turn.accepted = first.accepted + turn.accepted
 	turn.rejected = first.rejected + turn.rejected
 	turn.duration_sec += first.duration_sec
@@ -270,9 +291,13 @@ func _ask(player_message: String, on_speech: Callable, stall := "", recalled := 
 		without.append(NpcActionRegistry.LOOKUP)
 	var news := NpcNews.prompt_text(npc_id, events, memory.tellings_by_id() if memory != null else {}) \
 			if events != null else ""
+	_matter = NpcSuspicion.matter(npc_id, events) if events != null and not _conduct.is_pressed() else {}
+	# Only while a matter it can be about is in the news.
+	var suspicion_format := NpcSuspicion.REPLY_TEXT if events != null and events.known_to(npc_id).any(
+			func(event: Dictionary) -> bool: return news.contains("[%s]" % event.id)) else ""
 	var system_prompt := NpcPromptBuilder.build_system_prompt(npc_id, world,
 			registry.describe_for_prompt(npc, without), memory, earlier_lines(), inventory, quests, player_name,
-			player_looks, _heard(player_message), recalled, news, situation_text())
+			player_looks, _heard(player_message), recalled, news, situation_text(), suspicion_format)
 	var user_message := NpcPromptBuilder.build_user_message(npc, player_message, history, stall)
 	var on_partial := Callable()
 	if on_speech.is_valid():
@@ -288,7 +313,9 @@ func _ask(player_message: String, on_speech: Callable, stall := "", recalled := 
 
 ## What the NPC sees of the player's means and standing, for the prompt: what
 ## they wear and carry, who else is within earshot, how they keep treating the
-## NPC, and what they are known for in its village.
+## NPC, what they are known for in its village, and how it deals with them for
+## what it suspects them of (not while they threaten it: then its personality
+## decides).
 func situation_text() -> String:
 	var parts := PackedStringArray()
 	if player_equipment != null:
@@ -297,6 +324,8 @@ func situation_text() -> String:
 		parts.append(NpcPromptBuilder.earshot_text(npc, registry.hooks.bystanders(npc), world))
 		parts.append(NpcConduct.pattern_text(events, npc_id))
 		parts.append(NpcConduct.reputation_text(events, world.village_of(npc)))
+		if not _conduct.is_pressed():
+			parts.append(NpcSuspicion.situation_text(npc_id, events))
 	return " ".join(Array(parts).filter(func(part: String) -> bool: return part != ""))
 
 
@@ -344,6 +373,8 @@ func resolve(result: AiResult, first: NpcTurnResult = null) -> NpcTurnResult:
 	if not MOODS.has(turn.mood):
 		turn.mood = "neutral"
 	_read_conduct(reply, turn)
+	_read_suspicion_delta(reply, turn)
+	var refusal := _trade_refusal(turn, first)
 
 	var proposed: Array = reply.get("actions", [])
 	var answer_to_come := first == null and proposed.any(func(action: Variant) -> bool:
@@ -357,6 +388,8 @@ func resolve(result: AiResult, first: NpcTurnResult = null) -> NpcTurnResult:
 				reason = "the answer is still to come"
 			elif first != null and first.accepted.has(action):
 				reason = "done already this turn"
+			elif _is_type(action, NpcActionRegistry.GIVE_ITEM):
+				reason = refusal
 		if reason != "":
 			turn.rejected.append({"action": action, "reason": reason})
 			print("[NpcBrain] %s: dropped action %s: %s"
@@ -385,6 +418,30 @@ func _read_conduct(reply: Dictionary, turn: NpcTurnResult) -> void:
 	elif will_tell != null:
 		print("[NpcBrain] %s: dropped will_tell %s (expected one of %s)" % [NpcPromptBuilder.npc_display_name(npc),
 				JSON.stringify(will_tell), ", ".join(NpcConduct.TELLS)])
+
+
+## Puts [param reply]'s suspicion_delta in [param turn], or drops it on its own,
+## with a logged reason.
+func _read_suspicion_delta(reply: Dictionary, turn: NpcTurnResult) -> void:
+	var value: Variant = _unwrapped(reply.get("suspicion_delta"))
+	if value == null or events == null:
+		return
+	var problem := NpcSuspicion.problem(value, npc_id, events)
+	if problem == "":
+		turn.suspicion_delta = NpcSuspicion.read(value)
+	else:
+		print("[NpcBrain] %s: dropped suspicion_delta: %s" % [NpcPromptBuilder.npc_display_name(npc), problem])
+
+
+## Why the NPC hands nothing to the player in [param turn] ([param first]: see
+## [method resolve]), or "": it suspects them, and they have not threatened it
+## in this conversation. The engine cannot tell a gift from a sale, so it is
+## neither.
+func _trade_refusal(turn: NpcTurnResult, first: NpcTurnResult) -> String:
+	if events == null or _conduct.is_pressed() or turn.conduct.get("kind", "") in NpcConduct.PRESSURE \
+			or (first != null and first.conduct.get("kind", "") in NpcConduct.PRESSURE):
+		return ""
+	return NpcSuspicion.trade_refusal(npc_id, events)
 
 
 ## [param value], or what it holds when it is JSON inside a string: the schema
