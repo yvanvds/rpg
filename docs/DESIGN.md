@@ -2572,9 +2572,49 @@ Known gaps:
 
 ### Hair and beards
 
-Decided and **built** on 2026-12-19 (#43): hairstyles and beards cut from
+**Decided on 2026-12-20 (#179): hair is made procedurally**, as sculpted
+clumps and braids swept along guide curves over a scalp cap, with a data file
+per style. It replaces the hair cut from AI busts (#43), which is still what
+the game wears until the new set is made ([below](#hair-cut-from-ai-busts-being-replaced)).
+
+- **Why not the bust cut**: image-to-3D fuses hair and mannequin into one
+  surface, so the cut left holes, jagged edges and patches of mannequin, and
+  each style needed hints of its own.
+- **What was compared**: on three hard styles (long receding hair, a side
+  braid, a wild mane), an AI bust on a bright blue mannequin, cut by its
+  colour, against procedural clumps. Both were better than what the game had.
+- **Why procedural**: it can still be improved, where the AI busts are
+  probably as good as that method gets (the owner's review). The colour cut
+  itself worked on all six busts, but the side of the hair the image doesn't
+  show is made up, a style doesn't always come out as asked, and the hair is
+  no longer than the bust. A data file gives the style it describes, at any
+  length, the same every time, without a GPU.
+- **What must improve first** (#202): in the prototypes all the hair at the
+  front streams to the back, which leaves a very big forehead. Hair must be
+  able to fall forward or to the side, with a fringe and a lower hairline
+  where the style asks for it. The hairline's hard edge, the crease at the
+  neck, the gaps at the crown and the regular look go with it. The owner
+  looks at the three styles again before the rest is made.
+- **Hairstyles don't stop at the shoulders.** Long hair hangs as long as its
+  style is, so it has to move with the body instead of staying rigid on the
+  head (#203; how is not decided yet).
+- **Then**: the rest of the hairstyles (#204), the beards (#205), and
+  retiring `fit_hair.py` and the busts (#206). Beards were not part of the
+  comparison.
+- **The prototypes**: `tools/blender/proto_hair_clumps.py` (the chosen
+  method; its header describes the data files in
+  `tools/blender/proto_hair_styles/`), `tools/blender/proto_hair_key.py` (the
+  colour cut, not chosen), `tools/blender/proto_hair.py` (the scalp cap, which
+  both use) and `tools/render_proto_hair.gd` (the comparison grids). None of
+  them writes to `assets/`. The clumps take 15,600 to 24,000 triangles, over
+  the pipeline's 12,000 for hair; #202 proposes a budget.
+
+#### Hair cut from AI busts (being replaced)
+
+Built on 2026-12-19 (#43): hairstyles and beards cut from
 the AI asset pipeline's hair busts, fitted to the base body, picked in the
-[character creator](#player-character) and worn by the NPCs.
+[character creator](#player-character) and worn by the NPCs. It gets no more
+tuning (#179).
 
 - **The styles** come from the approved hair and beard busts of
   `queue_01` (hair on a bald mannequin bust, one fused shell; see
@@ -2584,7 +2624,8 @@ the AI asset pipeline's hair busts, fitted to the base body, picked in the
   creator shows, its kind (`hair` or `beard`) and its source. 25
   hairstyles and 8 beards; `beard_boxed_short_1` is left out, as its
   short beard hardly stands off the face and lies close to the skin's
-  colour, so its cut finds almost no beard (#170): it needs a reroll (#174).
+  colour, so its cut finds almost no beard (#170). It isn't rerolled (#174):
+  #205 makes that style procedurally.
 - **`tools/blender/fit_hair.py`** cuts each style out of its bust and
   fits it to the base body (written to `assets/hair/`, `<id>.glb` and a
   sidecar `<id>.json`; listed in the asset manifest like gear):
@@ -2653,7 +2694,7 @@ the AI asset pipeline's hair busts, fitted to the base body, picked in the
   bone, placed like a head piece (`CharacterGear.head_transform`), so it
   follows the head joint, the head size and the head fit of the body
   shapes. Hair lying on the shoulders would cut through them as the head
-  turns, which is why the cut stops there.
+  turns, which is why this cut stops there; the new hairstyles don't (#203).
 - **A beard is soft**: skinned with the body's weights, and carrying every
   body shape that moves it, so it follows the jaw, chin and mouth sliders,
   and the neck and chest under a long beard. Each beard vertex moves as
