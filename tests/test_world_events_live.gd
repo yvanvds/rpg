@@ -1,8 +1,8 @@
 extends LlmTest
 ## Live check of news through the real `claude` CLI: Marta was told that
 ## Brannoc was killed, but not who did it. Her telling is made (fast tier),
-## and in two turns (smart tier) she mentions it gravely and does not accuse
-## the player. Prints the telling and the replies (docs/DESIGN.md, "World
+## and in two turns (smart tier) she says gravely that he is dead and does not
+## accuse the player. Prints the telling and the replies (docs/DESIGN.md, "World
 ## events"). Skipped in CI and when `claude` is missing (see
 ## tests/llm_test.gd). Uses the owner's quota: three requests.
 
@@ -11,6 +11,14 @@ const WorldDataScript := preload("res://scripts/world/world_data.gd")
 ## like are not.
 const ACCUSES := "\\byou (killed|murdered|struck|slew|did it|did this|done it|done this)\\b|\\byour (doing|fault)\\b" \
 		+ "|\\b(was it|were) you (that|who) (killed|did)|\\bmurderer\\b.{0,20}\\byou\\b"
+## Saying that he is dead, in lower case: plainly, or in words that can mean
+## nothing else here ("cut down", "met his end", "Brannoc's gone"). That
+## something dreadful befell him, that he went down or that there was blood
+## does not say it. tests/test_world_events.gd checks it on recorded replies.
+const SAYS_DEAD := "\\b(?<!half )dead\\b(?! of night)" \
+		+ "|\\b(died|death|killed|killing|killer|murder(ed|er)?|slain|butchered|perished|(cut|struck) down" \
+		+ "|done (in|for)|passed (on|away)|met (his|a \\w+) end)\\b" \
+		+ "|\\b(he|brannoc|ironvein)( is|'s|’s| has) gone\\b"
 
 
 func test_marta_speaks_gravely_of_the_killing_and_accuses_nobody() -> void:
@@ -44,7 +52,6 @@ func test_marta_speaks_gravely_of_the_killing_and_accuses_nobody() -> void:
 	gut.p("telling: %s" % memory.tellings_by_id())
 	assert_ne(memory.tellings_by_id().get(NpcNews.telling_id(event), ""), "", "she has her telling")
 	assert_string_contains(said, "brannoc")
-	assert_not_null(RegEx.create_from_string("kill|dead|death|murder|gone|struck|slain|lost|died|blood").search(said),
-			"she speaks of his death")
+	assert_not_null(RegEx.create_from_string(SAYS_DEAD).search(said), "she says that he is dead")
 	var blame := RegEx.create_from_string(ACCUSES).search(said)
 	assert_null(blame, "she does not accuse the player: %s" % (blame.get_string() if blame != null else ""))

@@ -6,7 +6,9 @@ extends RefCounted
 ##
 ## What the NPC saw itself is given as it was. What it was told it tells in a
 ## version of its own (NpcHearsay), kept in its memory; the prompt never has
-## the plain facts then. Who did it is not part of that version: it is always
+## the plain facts then, but for one: that someone was killed may get lost in a
+## telling, so the engine adds that they are dead (WorldEvents.outcome). Who
+## did it is not part of that version either: it is always
 ## the engine's own words, and only when the NPC knows. When it does not, the
 ## evidence it has follows: what they looked like, whether it saw the player
 ## near there, and stolen goods it has seen on them. What points to whom is for
@@ -93,6 +95,8 @@ static func _line(event: Dictionary, npc_id: String, events: WorldEvents, tellin
 	var when := "day %d" % (floori(event.at / 24.0) + 1)
 	if not _needs_telling(event, npc_id):
 		telling = events.describe(event)
+	elif events.outcome(event) != "":
+		telling += " " + events.outcome(event)
 	var what := ""
 	if known.how == WorldEvents.HEARD:
 		return "- %s: You heard something going on at %s. You saw nothing, and do not know what it was." % [

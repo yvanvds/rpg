@@ -856,6 +856,17 @@ witness later (a discovery).
   insult, a kindness, a mild threat) is not blurred but passed on in the
   engine's plain words: it would cost a fast-tier request for each NPC who
   hears it.
+- **News of a killing says that the victim is dead** (decided in #186). How, by
+  whom and what else went on may be vague or wrong, but a player told of it
+  must come away knowing that the person is dead: it is an engine fact that
+  changes the village, and the NPC keeps its telling for good. A euphemism will
+  do ("he met his end"); "something dreadful befell him" will not. A telling
+  now and then loses it, so the engine adds it after the telling in fixed words
+  ("Brannoc Ironvein is dead."), like who did it. **Measured** (Marta, two
+  replies each): given a telling that leaves the death out, she said that
+  someone had died in 6 of 12 conversations without those words, sometimes
+  speaking of Brannoc as alive, and that he was dead in 12 of 12 with them.
+  With tellings as they come: 19 of 20 without, 20 of 20 with.
 - **In the prompt**: the events that matter most to the NPC, at most 4 and 600
   characters, each with its day, how the NPC knows, what happened and who did
   it. How much one matters is its weight, halved with every half-life, times

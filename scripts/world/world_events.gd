@@ -75,10 +75,12 @@ const TELLS_EVERYONE := "everyone"
 
 ## The kinds of event: how heavy one is (1 to [constant MAX_WEIGHT]) unless
 ## it is recorded with a weight of its own, what happened to its target, what
-## it is called, what people say of someone known for it ("they ..."), and
-## whether it speaks for them.
+## it is called, what people say of someone known for it ("they ..."),
+## whether it speaks for them, and what is so ever after, which no telling may
+## lose ([method outcome]).
 const KINDS := {
-	"killing": {"weight": 100.0, "happened": "killed", "called": "the killing of %s", "said": "are a killer"},
+	"killing": {"weight": 100.0, "happened": "killed", "called": "the killing of %s", "said": "are a killer",
+			"outcome": "%s is dead."},
 	"extortion": {"weight": 50.0, "happened": "pressed with threats to hand something over",
 			"called": "the extortion of %s", "said": "threaten folk to get what they want"},
 	"theft": {"weight": 40.0, "happened": "robbed", "called": "the theft from %s", "said": "are a thief"},
@@ -587,6 +589,13 @@ func describe(event: Dictionary, npc_id := "") -> String:
 ## What [param event] is called: "the killing of Brannoc Ironvein".
 func title(event: Dictionary) -> String:
 	return KINDS[event.kind].called % person(event.target)
+
+
+## What [param event] left behind that everyone who knows of it knows:
+## "Brannoc Ironvein is dead.", or "" for nothing.
+func outcome(event: Dictionary) -> String:
+	var text: String = KINDS[event.kind].get("outcome", "")
+	return text if text == "" else text % _sentence_start(person(event.target))
 
 
 ## Where [param event] happened: "Brannoc's smithy".
