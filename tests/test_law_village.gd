@@ -179,7 +179,8 @@ func test_restitution_goes_back_to_brannoc_and_not_from_the_hand() -> void:
 func test_under_a_trade_ban_marta_sells_nothing() -> void:
 	await _steal_and_be_judged("trade_ban")
 	assert_eq(_player.hud.last_toast(), {"eyebrow": "Decided by the village council",
-			"title": "Nobody in Mossbrook may trade with you", "body": "For the theft from Brannoc Ironvein."})
+			"title": "Nobody in Mossbrook may trade with you", "body": "For the theft from Brannoc Ironvein. "
+			+ "You can ask Marta Hollyhock or Fizzwick Brassbottom for a penance."})
 	_reply = {"actions": [{"type": "give_item", "item_id": "bread"}]}
 	await _open("marta")
 	var turn := await _say("A loaf, please.")

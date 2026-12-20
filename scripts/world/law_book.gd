@@ -21,8 +21,14 @@ extends RefCounted
 ## and, when the player has something to do, "quest", a quest's id, and "heard",
 ## true, once there was a hearing. There is one
 ## case for each event in each village; what is reported of it later joins it,
-## and does not change the decision. A penalty is in force until it is settled
-## ([method settle]): an order by doing what it says, a ban not by itself.
+## and does not change the decision.
+##
+## A penalty is in force until it is settled ([method settle]), which time never
+## does: an order by doing what it says; a ban by doing penance, a quest that whoever
+## keeps the law offers, or, for the banished, the go-between they plead with
+## ([method penance_terms]); being watched by doing any quest for one of those who
+## keep the law. Such a quest, but not a penance, is also help to the whole village,
+## which its good opinion of the player goes by (WorldEvents.HELP).
 ##
 ## The penalties, the mildest first:
 ## - dismiss: nothing more comes of it;
@@ -44,6 +50,9 @@ const WorldDataScript := preload("res://scripts/world/world_data.gd")
 
 ## Emitted when [param case] is decided and the decision applied.
 signal decided(case: Dictionary)
+## Emitted when the penalty of [param case], one that the player does not settle by
+## an order, is lifted.
+signal lifted(case: Dictionary)
 
 const DISMISS := "dismiss"
 const WATCH := "watch"
@@ -169,15 +178,56 @@ func has_penalty(village_id: String, penalties: Array) -> bool:
 	return in_force(village_id).any(func(case: Dictionary) -> bool: return case.penalty in penalties)
 
 
-## The penalty of [param case] is over and done with.
+## The penalty of [param case] is over and done with. Unless it was a summons, the
+## player has paid for what they did (WorldEvents.atone).
 func settle(case: Dictionary) -> void:
 	case.settled = true
+	_quests.drop_penances(case.id)
+	if case.penalty != SUMMON:
+		_events.atone(_events.get_event(case.about), case.village)
+	if case.penalty in [WATCH, TRADE_BAN, BANISH]:
+		lifted.emit(case)
 
 
 func _on_quest_completed(quest: Quest) -> void:
-	for case in cases:
-		if case.get("quest", "") == quest.id:
+	if quest.is_penance() or quest.is_order():
+		for case in cases:
+			if not case.get("settled", true) and (case.id == quest.penance or case.get("quest", "") == quest.id):
+				settle(case)
+		return
+	var village := _village(quest.giver)
+	if not quest.giver in law_of(village).get("members", []):
+		return
+	for case in in_force(village):
+		if case.penalty == WATCH:
 			settle(case)
+	_events.record(WorldEvents.HELP, WorldEvents.PLAYER, quest.giver, village, {quest.giver: true}, 0.0,
+			"The task: %s." % quest.title)
+
+
+## The penance [param npc_id], who is at [param place], can offer the player now, for
+## the gravest ban in force in its village: [code]{"case": id, "or": what will do
+## instead of something to fetch, {"item_id", "count"}, "shunned_by": the ids of the
+## NPCs who do not speak with the player}[/code]; {} when there is none to offer, or
+## not by that NPC. A trade ban any of those who keep the law can lift; a
+## banishment, only the go-between where they hear pleas.
+func penance_terms(npc_id: String, place: String) -> Dictionary:
+	var village := _village(npc_id)
+	var bans := in_force(village).filter(_is_ban)
+	if bans.is_empty() or _events.is_dead(npc_id):
+		return {}
+	var case: Dictionary = bans[0]
+	var banished: bool = case.penalty == BANISH
+	if not (_hears_pleas(npc_id, place, village) if banished else npc_id in law_of(village).members):
+		return {}
+	var payment := _payment(law_of(village), _events.get_event(case.about), 1, npc_id)
+	return {"case": case.id, "or": {"item_id": payment.item_id, "count": payment.count},
+			"shunned_by": _world.npcs.keys().filter(func(id: String) -> bool:
+				return banished and id != npc_id and _village(id) == village)}
+
+
+static func _is_ban(case: Dictionary) -> bool:
+	return case.penalty in [TRADE_BAN, BANISH]
 
 
 # --- The decision ------------------------------------------------------------
@@ -406,22 +456,34 @@ func situation_text(npc_id: String, place := "") -> String:
 	if standing.is_empty():
 		return ""
 	var case := standing[0]
-	var called: String = law_of(village_id).called
+	var law := law_of(village_id)
+	var called: String = law.called
+	var keeps_law: bool = npc_id in law.members
 	var matter := _events.title(_events.get_event(case.about), npc_id)
 	var text := ""
 	match case.penalty:
 		WATCH:
 			text = "has asked everyone to keep an eye on the player, over %s." % matter
+			if keeps_law:
+				text += " A task done for you would end that."
 		SUMMON:
 			text = "has summoned the player over %s; they have not come yet." % matter
+			if keeps_law:
+				text += " They can still answer for it at %s." % _world.get_place(law.seat).name
 		RESTITUTION, FINE:
 			text = "has ordered the player to make good %s; they have not yet." % matter
+			if keeps_law:
+				text += " Once they do, it is settled."
 		TRADE_BAN:
-			text = "has forbidden all trade with the player, for %s: you give them nothing, unless forced." % matter
+			text = "has forbidden all trade with the player, for %s: you give them nothing, unless forced. " % matter
+			text += "You can lift it: tell them so, and offer_quest a penance: a useful task, no \"reward\"." \
+					if keeps_law else penance_text(village_id)
 		BANISH:
 			text = "has banished the player from %s, for %s. " % [_world.get_village(village_id).name, matter]
 			if _hears_pleas(npc_id, place, village_id):
-				text += "Here you may hear them out, and take their plea to %s." % called
+				text += ("Here you may hear them out and, in the name of %s, offer_quest a penance: a useful task, "
+						+ "no \"reward\", that needs nobody of the village but you. Once it is done they may "
+						+ "come back.") % called
 			else:
 				text += "You do not talk with them: whatever they say, tell them in a sentence or two to leave. %s" \
 						% petition_text(village_id, npc_id)
@@ -441,6 +503,28 @@ func petition_text(village_id: String, npc_id := "") -> String:
 	return "Their only way back is %s at %s." % [how, _world.get_place(petition.place).name]
 
 
+## Who can lift a trade ban in the village [param village_id]: "They can ask Marta
+## Hollyhock or Fizzwick Brassbottom for a penance."
+func penance_text(village_id: String) -> String:
+	var alive: Array = law_of(village_id).members.filter(func(id: String) -> bool: return not _events.is_dead(id))
+	return "They can ask %s for a penance." % " or ".join(alive.map(_events.person)) if not alive.is_empty() else ""
+
+
+## What the player is told when the penalty of [param case] is lifted, like
+## [method notice]; {} when they were never told of it.
+func lifted_notice(case: Dictionary) -> Dictionary:
+	var village: String = _world.get_village(case.village).name
+	var matter := "You have made up for %s." % _events.title(_events.get_event(case.about))
+	var left := in_force(case.village).filter(_is_ban)
+	if case.penalty == WATCH:
+		return {"title": "%s no longer keeps an eye on you" % village, "body": matter} if case.has("heard") else {}
+	if not left.is_empty():
+		return {"title": "Your penance is done", "body": "%s But there is still another ban: %s." % [matter,
+				_lower(notice(left[0]).title)]}
+	return {"title": ("You may trade in %s again" if case.penalty == TRADE_BAN else "You may come back to %s") % village,
+			"body": matter}
+
+
 ## What the player is told of the decision on [param case]:
 ## [code]{"title", "body"}[/code], or {} for what they are not told (a
 ## dismissal, that they are watched; after a hearing they are), and for an order,
@@ -454,7 +538,8 @@ func notice(case: Dictionary) -> Dictionary:
 		WATCH when case.has("heard"):
 			return {"title": "You are free to go, but %s will keep an eye on you" % village, "body": matter}
 		TRADE_BAN:
-			return {"title": "Nobody in %s may trade with you" % village, "body": matter}
+			return {"title": "Nobody in %s may trade with you" % village, "body": "%s %s" % [matter,
+					penance_text(case.village).replace("They", "You")]}
 		BANISH:
 			return {"title": "Banished from %s" % village, "body": "%s %s" % [matter,
 					petition_text(case.village).replace("Their", "Your")]}

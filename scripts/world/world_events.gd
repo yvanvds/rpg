@@ -61,6 +61,10 @@ extends RefCounted
 ## judged the player, with the verdict in its "detail". It goes round like light
 ## news. Neither is a deed ([method is_deed]): nobody is known for it, and nobody
 ## wonders who did it.
+##
+## Once the player has paid for an event under the law of a village ([method atone];
+## LawBook), the event's "atoned" holds that village's id: who lives there no longer
+## refuses them trade or reports them for it.
 
 const WorldDataScript := preload("res://scripts/world/world_data.gd")
 
@@ -83,6 +87,9 @@ const HEARD := "heard"
 const REPORT := "report"
 ## The kind of event that is the player being heard by those who keep the law.
 const HEARING := "hearing"
+## The kind of event that is the player doing something for a whole village
+## (LawBook: a task for those who keep the law there).
+const HELP := "help"
 
 ## Whom an NPC tells of an event: nobody, only those it is tied to, or
 ## everyone, the usual spread.
@@ -95,7 +102,8 @@ const TELLS_EVERYONE := "everyone"
 ## The kinds of event: how heavy one is (1 to [constant MAX_WEIGHT]) unless
 ## it is recorded with a weight of its own, what happened to its target, what
 ## it is called, what people say of someone known for it ("they ..."),
-## whether it speaks for them, what is so ever after, which no telling may
+## whether it speaks for them, whether it makes up for a bad name
+## ([method reputation]), what is so ever after, which no telling may
 ## lose ([method outcome]), and whether it is a deed someone did at all
 ## ([method is_deed]).
 const KINDS := {
@@ -108,6 +116,8 @@ const KINDS := {
 	"insult": {"weight": 10.0, "happened": "insulted", "called": "the insult to %s", "said": "bully folk"},
 	"kindness": {"weight": 10.0, "happened": "shown kindness", "called": "the kindness to %s",
 			"said": "are good to folk", "good": true},
+	HELP: {"weight": 20.0, "happened": "helped", "called": "the help given to %s",
+			"said": "lend the village a hand", "good": true, "mends": true},
 	REPORT: {"weight": 10.0, "happened": "reported", "called": "the report on %s", "said": "are reported often",
 			"deed": false},
 	# Light enough to go round in plain words, and to stay in the village.
@@ -345,6 +355,18 @@ static func still_gone(event: Dictionary) -> Dictionary:
 	return gone
 
 
+## The player has paid for [param event] under the law of [param village_id].
+func atone(event: Dictionary, village_id: String) -> void:
+	var villages: Array = event.get_or_add("atoned", [])
+	if not village_id in villages:
+		villages.append(village_id)
+
+
+## Whether the player has paid for [param event] where [param npc_id] lives.
+func is_atoned(event: Dictionary, npc_id: String) -> bool:
+	return _village(npc_id) in event.get("atoned", [])
+
+
 ## Whether anything that was taken in [param event] was given back.
 static func any_returned(event: Dictionary) -> bool:
 	return event.get("taken", {}).values().any(func(thing: Dictionary) -> bool: return thing.get("returned", 0) > 0)
@@ -441,13 +463,14 @@ func known_to(npc_id: String) -> Array[Dictionary]:
 func score(event: Dictionary, npc_id: String) -> float:
 	if knowledge_of(event, npc_id).get("how") == HEARD:
 		return HEARD_WEIGHT * pow(0.5, maxf(now() - event.at, 0.0) / (HEARD_WEIGHT * HALF_LIFE_DAYS_PER_WEIGHT * 24.0))
-	var care := _care(npc_id, event.target)
+	var care := care_for(npc_id, event.target)
 	if knows_who(event, npc_id):
-		care = maxf(care, _care(npc_id, event.actor))
+		care = maxf(care, care_for(npc_id, event.actor))
 	return event.weight * care * pow(0.5, maxf(now() - event.at, 0.0) / _half_life_hours(event))
 
 
-func _care(npc_id: String, other: String) -> float:
+## How much [param npc_id] cares about [param other]: one of the CARE constants.
+func care_for(npc_id: String, other: String) -> float:
 	if npc_id == other:
 		return CARE_SELF
 	if _tied(npc_id, other):
@@ -483,20 +506,27 @@ func count(kinds: Array, actor: String, target: String) -> int:
 
 ## What [param actor] is known for in the village [param village_id]: the kind
 ## of deed that weighs most among those enough of the living there know they
-## did (see [constant REPUTATION_SHARE]), or "" for nothing much. Good deeds
-## and bad ones are weighed against each other; none of them wears off.
+## did (see [constant REPUTATION_SHARE]), or "" for nothing much. Help given to the
+## village is weighed against the bad deeds; kind words count only for someone with
+## nothing left to make up for. None of them wears off.
 func reputation(village_id: String, actor := PLAYER) -> String:
 	var locals := _world.npcs.keys().filter(func(id: String) -> bool:
 		return _village(id) == village_id and _died_at(id) == INF)
 	var weights := {}
 	var balance := 0.0
+	var kind_words := 0.0
 	for event in events:
 		if event.actor != actor or locals.is_empty():
 			continue
 		var aware := locals.filter(func(id: String) -> bool: return knows_who(event, id)).size()
 		if aware >= locals.size() * REPUTATION_SHARE:
 			weights[event.kind] = weights.get(event.kind, 0.0) + event.weight
-			balance += event.weight if is_good(event.kind) else -event.weight
+			if is_good(event.kind) and not KINDS[event.kind].get("mends", false):
+				kind_words += event.weight
+			else:
+				balance += event.weight if is_good(event.kind) else -event.weight
+	if balance >= 0.0:
+		balance += kind_words
 	var heaviest := ""
 	if absf(balance) >= REPUTATION_MIN_WEIGHT:
 		for kind: String in weights:
@@ -765,6 +795,8 @@ func load_dict(data: Dictionary) -> void:
 			event["told_from"] = float(entry.told_from)
 		if entry.get("held") == true:
 			event["held"] = true
+		if entry.get("atoned") is Array:
+			event["atoned"] = entry.atoned.filter(func(id: Variant) -> bool: return _world.villages.has(id))
 		_read_evidence(entry, event)
 		if event.kind == REPORT:
 			event["about"] = str(entry.get("about", ""))

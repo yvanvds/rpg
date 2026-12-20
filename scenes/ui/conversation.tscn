@@ -159,6 +159,13 @@ focus_mode = 0
 theme_type_variation = &"SmallButton"
 text = "SPEAK"
 
+[node name="GiveButton" type="Button" parent="Panel/Row/Main/Ask"]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+theme_type_variation = &"SmallIronButton"
+text = "GIVE"
+
 [node name="Hints" type="HBoxContainer" parent="Panel/Row/Main"]
 layout_mode = 2
 alignment = 2

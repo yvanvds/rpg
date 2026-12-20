@@ -32,6 +32,10 @@ extends RefCounted
 ## instead. A summons has an objective only an order can have,
 ## [code]{"type": "hearing", "place_id": "tavern"}[/code]: it is done once the
 ## hearing there is over (Hearing, QuestLog.fulfil).
+##
+## A penance ([member penance]) is a quest like any other, offered by someone who can
+## lift a ban in return (LawBook.penance_terms): it has no reward, and a fetch in it
+## may have an "or" too.
 
 const OFFERED := "offered"
 const ACTIVE := "active"
@@ -58,6 +62,8 @@ var giver := ""
 ## For an order, who gave it ("the village council"); [member giver] is then the
 ## first of them. "" for a quest.
 var ordered_by := ""
+## For a penance, the id of the case it settles (LawBook.cases); "" for any other.
+var penance := ""
 var title := ""
 var description := ""
 ## One of [constant STATES].
@@ -84,6 +90,10 @@ func all_done() -> bool:
 ## Whether whoever keeps the law put it on the player.
 func is_order() -> bool:
 	return ordered_by != ""
+
+
+func is_penance() -> bool:
+	return penance != ""
 
 
 ## The reward as an Item, or null.
@@ -141,6 +151,7 @@ func to_dict() -> Dictionary:
 		"id": id,
 		"giver": giver,
 		"ordered_by": ordered_by,
+		"penance": penance,
 		"title": title,
 		"description": description,
 		"state": state,
@@ -162,6 +173,7 @@ static func from_dict(data: Variant) -> Quest:
 	quest.id = str(data.id)
 	quest.giver = str(data.giver)
 	quest.ordered_by = str(data.get("ordered_by", ""))
+	quest.penance = str(data.get("penance", ""))
 	quest.title = str(data.get("title", ""))
 	quest.description = str(data.get("description", ""))
 	quest.state = str(data.state)

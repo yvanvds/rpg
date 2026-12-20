@@ -17,6 +17,8 @@ extends RefCounted
 ## brings the matter up the next time they talk ([method matter]), and reports
 ## it ([method report]) unless it was threatened into silence. A report is an
 ## event of its own that nobody is told of; it waits for whoever keeps the law.
+## What the player has paid for where the NPC lives (WorldEvents.atone) it does
+## none of this over.
 
 # --- The numbers: first guesses ----------------------------------------------
 
@@ -186,12 +188,14 @@ static func change(event: Dictionary, npc_id: String, delta: int, events: WorldE
 
 ## What [param npc_id] suspects the player of by at least [param least], the
 ## strongest suspicion first, as long as it matters to it
-## (WorldEvents.known_to).
+## (WorldEvents.known_to) and they have not paid for it.
 static func suspected(npc_id: String, events: WorldEvents, least := 1) -> Array[Dictionary]:
 	var strength := {}
 	var result: Array[Dictionary] = []
 	var order := {}
 	for event in events.known_to(npc_id):
+		if events.is_atoned(event, npc_id):
+			continue
 		strength[event.id] = of(event, npc_id, events)
 		order[event.id] = order.size()
 		if strength[event.id] >= least:

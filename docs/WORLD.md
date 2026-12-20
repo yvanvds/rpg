@@ -121,8 +121,10 @@ meet in the back room of The Tipsy Kettle. Killing, extortion, theft and threats
 are crimes. The council would rather see a thing made good than a person ruined:
 it may let a matter rest, have the player watched, summon them, or have them give
 back what they took or pay a fine, in oak branches, for there is no coin in the
-valley. Who is summoned is heard by both of them, at the Kettle. At worst it forbids all trade with them, or banishes them. The banished can
-plead with **Elowen**, at the forest edge. How it works is in
+valley. Who is summoned is heard by both of them, at the Kettle. At worst it
+forbids all trade with them, or banishes them. There is always a way back: either
+of the two lifts a trade ban for a penance, some useful task, and the banished can
+get theirs from **Elowen**, at the forest edge. How it works is in
 [`DESIGN.md`](DESIGN.md#the-law).
 
 ## Materials and goods

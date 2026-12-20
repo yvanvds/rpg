@@ -252,7 +252,7 @@ func test_dismiss_ends_it_and_watch_is_known_to_the_village() -> void:
 	assert_eq(_law.situation_text("bo"), "")
 	var case := _decided("watch")
 	assert_false(case.settled)
-	assert_eq(_law.situation_text("bo"), "The reeve has asked everyone to keep an eye on the player, over the theft from Ada.")
+	assert_eq(_law.situation_text("ada"), "The reeve has asked everyone to keep an eye on the player, over the theft from you.")
 	assert_eq(_law.notice(case), {}, "the player is not told")
 	assert_eq(_quests.quests().size(), 0)
 
@@ -334,7 +334,8 @@ func test_a_trade_ban_holds_in_its_village_until_it_is_settled() -> void:
 	assert_string_contains(turn.rejected[0].reason, "the reeve has forbidden all trade with the player in Hamlet")
 	assert_string_contains(_prompt(), "The reeve has forbidden all trade with the player, for the theft from Ada")
 	assert_false(turn.sent_away, "he still talks")
-	assert_eq(_law.notice(case), {"title": "Nobody in Hamlet may trade with you", "body": "For the theft from Ada."})
+	assert_eq(_law.notice(case), {"title": "Nobody in Hamlet may trade with you", "body": "For the theft from Ada. "
+			+ "You can ask Bo for a penance."})
 
 	# Elsewhere nobody cares.
 	turn = await _turn(_brain("dov"), GIVES)
@@ -371,7 +372,7 @@ func test_the_banished_are_told_to_leave_except_where_they_may_plead() -> void:
 	_hooks.at = "mill"
 	turn = await _turn(_brain("ada"), GIVES)
 	assert_false(turn.sent_away)
-	assert_string_contains(_prompt(), "Here you may hear them out, and take their plea to the reeve.")
+	assert_string_contains(_prompt(), "Here you may hear them out and, in the name of the reeve, offer_quest a penance")
 	assert_eq(turn.accepted, [] as Array[Dictionary], "but does not trade")
 
 	turn = await _turn(_brain("dov"), GIVES)
@@ -402,6 +403,133 @@ func test_the_gravest_of_several_is_what_they_go_by() -> void:
 	_law.apply(_law.cases[-1], "watch", "Hm.")
 	assert_eq(_law.in_force("hamlet").map(func(c: Dictionary) -> String: return c.penalty), ["banish", "watch"])
 	assert_string_contains(_law.situation_text("bo"), "banished")
+
+
+# --- Ways back ---------------------------------------------------------------
+
+
+func _penance_for(npc_id: String, place: String) -> void:
+	_quests.penance_for = func(id: String) -> Dictionary:
+		return _law.penance_terms(id, place) if id == npc_id else {}
+
+
+const PENANCE := {"title": "Flour for the widow", "description": "Help out.",
+		"objectives": [{"type": "fetch", "item_id": "loaf", "count": 1.0}]}
+
+
+func test_penance_lifts_a_trade_ban_and_time_does_not() -> void:
+	watch_signals(_law)
+	var case := _decided("trade_ban")
+	assert_string_contains(_law.situation_text("bo"), "You can lift it: tell them so, and offer_quest a penance")
+	assert_string_contains(_law.situation_text("ada"), "They can ask Bo for a penance.")
+	assert_eq(_law.penance_terms("ada", "inn"), {}, "she does not keep the law")
+	_penance_for("bo", "inn")
+	_clock.day = 400
+	assert_ne(_law.trade_refusal("ada"), "", "time does not lift it")
+	_pack.clear()
+	var quest := _quests.offer("bo", PENANCE)
+	assert_eq([quest.penance, quest.reward], [case.id, {}])
+	assert_eq(Quest.objective_text(quest.objectives[0], _world), "Bring %s (or 4 × Flour) to Bo" % _loaf().display_name)
+	_quests.accept(quest.id)
+	assert_string_contains(_quests.prompt_text("bo"), "- The player is on your penance \"Flour for the widow\" (%s)" % quest.id)
+	assert_string_contains(_quests.prompt_text("bo"), "No reward: it lifts the ban. Not done yet.")
+	assert_null(_quests.complete("bo", quest.id))
+	assert_ne(_law.trade_refusal("ada"), "", "accepting it is not enough")
+	_pack.add(Item.from_data(_world, "flour"), 4)
+	_quests.hand_over("bo")
+	assert_not_null(_quests.complete("bo", quest.id))
+	assert_true(case.settled)
+	assert_eq([_law.trade_refusal("ada"), _law.trade_refusal("bo"), _law.situation_text("bo")], ["", "", ""])
+	assert_signal_emitted_with_parameters(_law, "lifted", [case])
+	assert_eq(_law.lifted_notice(case), {"title": "You may trade in Hamlet again",
+			"body": "You have made up for the theft from Ada."})
+	assert_eq(_events.events.filter(func(e: Dictionary) -> bool: return e.kind == WorldEvents.HELP),
+			[] as Array[Dictionary], "that is paying, not helping")
+	assert_eq(_events.reputation("hamlet"), "theft", "and they are still known for it")
+
+
+func test_the_banished_get_their_penance_from_the_go_between() -> void:
+	var case := _decided("banish")
+	assert_eq(_law.penance_terms("bo", "inn"), {}, "Bo does not talk with them")
+	assert_eq(_law.penance_terms("ada", "inn"), {}, "Ada only does at the mill")
+	_penance_for("ada", "mill")
+	var talk := {"objectives": [{"type": "talk", "npc_id": "bo", "topic": "bread"}]}
+	assert_string_contains(_quests.check_offer("ada", PENANCE.merged(talk, true)), "Bo does not speak with the player")
+	talk.objectives[0].npc_id = "dov"
+	assert_eq(_quests.check_offer("ada", PENANCE.merged(talk, true)), "", "who lives elsewhere does")
+	var quest := _quests.offer("ada", PENANCE)
+	_quests.accept(quest.id)
+	_pack.add(_loaf(), 1)
+	_quests.hand_over("ada")
+	_quests.complete("ada", quest.id)
+	assert_true(case.settled)
+	assert_false(_law.turns_away("bo", "inn"))
+	assert_eq(_law.lifted_notice(case).title, "You may come back to Hamlet")
+
+
+func test_a_penance_is_to_be_had_beside_another_quest_and_one_is_enough() -> void:
+	_stores.bo.add(_loaf(), 3)
+	var reward := {"reward": {"item_id": "loaf", "count": 1.0}}
+	var other := _quests.offer("bo", PENANCE.merged(reward))
+	_quests.accept(other.id)
+	_decided("trade_ban")
+	_decided("trade_ban")
+	_penance_for("bo", "inn")
+	assert_true(_quests.action_available("bo", "offer_quest"))
+	var quest := _quests.offer("bo", PENANCE)
+	assert_not_null(quest)
+	_quests.accept(quest.id)
+	assert_false(_quests.action_available("bo", "offer_quest"))
+	assert_string_contains(_quests.check_offer("bo", PENANCE), "still on your quest")
+	assert_eq([_quests.active_quest_from("bo"), _quests.active_penance_from("bo")], [other, quest])
+	_quests.drop_penances("another")
+	assert_eq(_quests.quests().size(), 2)
+	var settled: Dictionary = _law.cases.filter(func(c: Dictionary) -> bool: return c.id == quest.penance)[0]
+	_law.settle(settled)
+	assert_eq(_quests.quests(), [other] as Array[Quest], "nothing left to do it for")
+	assert_ne(_law.trade_refusal("bo"), "", "the other ban stands")
+	assert_eq(_law.lifted_notice(settled).title, "Your penance is done")
+	assert_string_contains(_law.lifted_notice(settled).body, "nobody in Hamlet may trade with you.")
+
+
+func test_a_quest_for_the_authority_ends_being_watched_and_helps_the_village() -> void:
+	var case := _decided("watch")
+	assert_string_contains(_law.situation_text("bo"), "A task done for you would end that.")
+	_stores.bo.add(_loaf(), 1)
+	_stores.ada.add(_loaf(), 1)
+	for giver: String in ["ada", "bo"]:
+		assert_false(case.settled)
+		var quest := _quests.offer(giver, PENANCE.merged({"reward": {"item_id": "loaf", "count": 1.0}}))
+		assert_eq(quest.penance, "", "they are paid for it")
+		_quests.accept(quest.id)
+		_pack.add(_loaf(), 1)
+		_quests.hand_over(giver)
+		_quests.complete(giver, quest.id)
+	assert_true(case.settled)
+	assert_eq(_law.lifted_notice(case), {}, "they never knew")
+	var help := _events.events.filter(func(e: Dictionary) -> bool: return e.kind == WorldEvents.HELP)
+	assert_eq(help.map(func(e: Dictionary) -> Array: return [e.target, e.detail, e.known.keys()]),
+			[["bo", "The task: Flour for the widow.", ["bo"]]], "Ada does not speak for the village")
+
+
+func test_what_is_paid_for_is_no_longer_held_against_their_trade() -> void:
+	var case := _decided("fine")
+	assert_ne(NpcSuspicion.trade_refusal("ada", _events), "", "not paid yet")
+	_pack.add(Item.from_data(_world, "flour"), 4)
+	_quests.hand_over("bo")
+	assert_true(case.settled)
+	assert_eq(NpcSuspicion.trade_refusal("ada", _events), "")
+	assert_eq(NpcSuspicion.matter("ada", _events), {})
+	assert_string_contains(NpcNews.prompt_text("ada", _events, {}), "They have paid for it.")
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(_events.to_dict()))
+	_events.load_dict(saved)
+	assert_eq(NpcSuspicion.trade_refusal("ada", _events), "", "also after a save")
+
+	# Having answered a summons is not having paid.
+	case = _decided("summon")
+	_law.pronounce(case, {"bo": "harsh"})
+	assert_eq(case.penalty, "trade_ban")
+	assert_ne(NpcSuspicion.trade_refusal("ada", _events), "")
 
 
 # --- Saving ------------------------------------------------------------------

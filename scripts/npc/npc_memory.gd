@@ -24,10 +24,17 @@ extends RefCounted
 ## place, say), in the words it keeps telling it in (NpcHearsay). They are
 ## not about the player, and compaction leaves them alone.
 ##
+## And [member grievances]: what the player did to the NPC, or to someone it cares
+## about (NpcGrievances). Each is a ceiling on the attitude that neither words nor
+## time lift; only what the player does for the NPC raises it
+## ([method deed_done]).
+##
 ## A line in [member recent]:
 ## [code]{"speaker": "player" or "npc", "text": String, "day": int, "time": "HH:MM"}[/code].
 ## A fact: [code]{"fact": String, "day": int, "time": "HH:MM"}[/code].
 ## A telling: [code]{"id": String, "telling": String, "day": int, "time": "HH:MM"}[/code].
+## A grievance: [code]{"about": event id, "what": String, "base": int, "deeds": int,
+## "day": int, "time": "HH:MM"}[/code], "base" being its ceiling before any deeds.
 ## Each may carry an optional [code]"source"[/code] (an NPC id), for facts
 ## and lines heard from someone else rather than first-hand (gossip, later);
 ## when it is absent the NPC was there.
@@ -61,6 +68,11 @@ const MAX_ATTITUDE_DELTA := 10
 ## How a turn's mood moves the attitude when the reply has no
 ## attitude_delta.
 const MOOD_NUDGE := {"happy": 1, "annoyed": -1, "angry": -2}
+## How far one deed raises the ceiling of every grievance.
+const DEED_STEP := 10
+## A grievance whose ceiling has come up to this is made up for, and no ceiling
+## any more: from here on an NPC is devoted.
+const FORGIVEN_FROM := 60
 
 ## The reply format of the compaction call.
 const COMPACTION_SCHEMA := {
@@ -88,6 +100,12 @@ var attitude := 0
 ## What the NPC knows by hearsay, as it tells it; the one that came up last
 ## is at the end.
 var tellings: Array[Dictionary] = []
+## What the NPC holds against the player, oldest first, those that are made up for
+## included: they do not come back.
+var grievances: Array[Dictionary] = []
+## The gifts that counted as a deed ([method note_gift]):
+## [code]{"id": item id, "day": int}[/code].
+var gifts: Array[Dictionary] = []
 ## The NPC's mood when it last spoke to the player.
 var last_mood := "neutral"
 ## When [member recent] holds more characters than this, it needs compacting.
@@ -108,7 +126,7 @@ func _init(id := "") -> void:
 ## True when the NPC knows nothing of the player (whatever it has heard of
 ## the world: [member tellings] do not count).
 func is_empty() -> bool:
-	return recent.is_empty() and summary == "" and facts.is_empty() and attitude == 0
+	return recent.is_empty() and summary == "" and facts.is_empty() and attitude == 0 and grievances.is_empty()
 
 
 ## Forgets everything.
@@ -118,6 +136,8 @@ func clear() -> void:
 	facts.clear()
 	attitude = 0
 	tellings.clear()
+	grievances.clear()
+	gifts.clear()
 	last_mood = "neutral"
 
 
@@ -218,7 +238,7 @@ func tellings_by_id() -> Dictionary:
 ## Moves the attitude after a turn: by [param delta] (the reply's
 ## attitude_delta: a number, rounded) when it is one, otherwise by the
 ## [param mood]'s nudge; at most [constant MAX_ATTITUDE_DELTA] either way,
-## and never out of [[constant ATTITUDE_MIN], [constant ATTITUDE_MAX]].
+## and never out of [[constant ATTITUDE_MIN], [method attitude_ceiling]].
 ## Also records the mood. Returns how far the attitude moved.
 func change_attitude(delta: Variant, mood: String) -> int:
 	var step: int
@@ -228,9 +248,69 @@ func change_attitude(delta: Variant, mood: String) -> int:
 		step = int(MOOD_NUDGE.get(mood, 0))
 	step = clampi(step, -MAX_ATTITUDE_DELTA, MAX_ATTITUDE_DELTA)
 	var before := attitude
-	attitude = clampi(attitude + step, ATTITUDE_MIN, ATTITUDE_MAX)
+	attitude = clampi(attitude + step, ATTITUDE_MIN, attitude_ceiling())
 	last_mood = mood
 	return attitude - before
+
+
+## The best the NPC can feel about the player now: the lowest ceiling of its
+## grievances.
+func attitude_ceiling() -> int:
+	var held := worst_grievance()
+	return ATTITUDE_MAX if held.is_empty() else ceiling_of(held)
+
+
+## The ceiling [param grievance] sets on the attitude.
+static func ceiling_of(grievance: Dictionary) -> int:
+	return clampi(grievance.base + grievance.deeds * DEED_STEP, ATTITUDE_MIN, ATTITUDE_MAX)
+
+
+## The grievance with the lowest ceiling that is not made up for, or {}.
+func worst_grievance() -> Dictionary:
+	var worst := {}
+	for held in grievances:
+		if ceiling_of(held) < FORGIVEN_FROM and (worst.is_empty() or ceiling_of(held) < ceiling_of(worst)):
+			worst = held
+	return worst
+
+
+## The NPC holds the event [param about] ([param what], in words) against the
+## player: at once, its attitude is no better than [param base]. An event it holds
+## against them already stays as it is, unless it has become worse.
+func add_grievance(about: String, what: String, base: int) -> void:
+	var known := grievances.filter(func(held: Dictionary) -> bool: return held.about == about)
+	if known.is_empty():
+		var held := {"about": about, "what": what, "base": base, "deeds": 0}
+		held.merge(timestamp())
+		grievances.append(held)
+	else:
+		known[0].base = mini(known[0].base, base)
+	attitude = mini(attitude, attitude_ceiling())
+
+
+## The NPC no longer thinks the player did [param about].
+func drop_grievance(about: String) -> void:
+	grievances.assign(grievances.filter(func(held: Dictionary) -> bool: return held.about != about))
+
+
+## The player did something for the NPC that the engine saw done: every grievance's
+## ceiling is a step higher. The attitude itself is still the NPC's to change.
+func deed_done() -> void:
+	for held in grievances:
+		if ceiling_of(held) < FORGIVEN_FROM:
+			held.deeds += 1
+
+
+## Whether [param item] is a gift that counts as a deed, if the player gives it to
+## the NPC now: something better than the commonest goods (tier 2), that is
+## nobody else's, of a kind they have not given it before, once a day. Notes it if so.
+func note_gift(item: Item) -> bool:
+	var day: int = timestamp().day
+	if item.tier < 2 or item.owner != "" or gifts.any(func(gift: Dictionary) -> bool:
+			return gift.id == item.id or gift.day == day):
+		return false
+	gifts.append({"id": item.id, "day": day})
+	return true
 
 
 ## The attitude in a word.
@@ -416,6 +496,8 @@ func to_dict() -> Dictionary:
 		"summary": summary,
 		"recent": recent.duplicate(true),
 		"tellings": tellings.duplicate(true),
+		"grievances": grievances.duplicate(true),
+		"gifts": gifts.duplicate(true),
 	}
 
 
@@ -442,6 +524,16 @@ func from_dict(data: Dictionary) -> void:
 			telling.telling = telling.telling.left(MAX_TELLING_CHARS)
 			tellings.append(telling)
 	tellings = tellings.slice(-MAX_TELLINGS)
+	for entry in data.get("grievances", []):
+		if entry is Dictionary and str(entry.get("about", "")) != "" and entry.has("what"):
+			var held := {"about": str(entry.about), "base": int(entry.get("base", 0)),
+					"deeds": maxi(int(entry.get("deeds", 0)), 0)}
+			held.merge(_entry(entry, "what"))
+			grievances.append(held)
+	for entry in data.get("gifts", []):
+		if entry is Dictionary and entry.has("id"):
+			gifts.append({"id": str(entry.id), "day": int(entry.get("day", 0))})
+	attitude = mini(attitude, attitude_ceiling())
 
 
 static func _entry(data: Dictionary, text_key: String) -> Dictionary:

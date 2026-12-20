@@ -139,6 +139,8 @@ static func _who(event: Dictionary, npc_id: String, events: WorldEvents) -> Stri
 		after.append(NpcSuspicion.text(event, npc_id, events))
 	if known.has("reported"):
 		after.append("You have reported it.")
+	if events.is_atoned(event, npc_id):
+		after.append("They have paid for it.")
 	if open:
 		after.append("[%s]" % event.id)
 	var end := ""

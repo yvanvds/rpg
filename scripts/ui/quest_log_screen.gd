@@ -286,10 +286,13 @@ static func objective_line(objective: Dictionary, world_data: Object) -> String:
 
 
 ## "Reward: 2 × Glowcap stew", with "(received)" once the quest is turned
-## in and "(not earned)" when it failed. An order (Quest.is_order) has none.
+## in and "(not earned)" when it failed. An order (Quest.is_order) and a penance
+## have none.
 static func reward_line(quest: Quest) -> String:
 	if quest.is_order():
 		return "Fulfilled" if quest.state == Quest.COMPLETED else "No reward: this is an order"
+	if quest.is_penance():
+		return "Your penance is done" if quest.state == Quest.COMPLETED else "No reward: this is a penance"
 	var line := "Reward: %s" % quest.reward_text()
 	if quest.state == Quest.COMPLETED:
 		return line + " (received)"

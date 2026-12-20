@@ -39,6 +39,9 @@ extends CanvasLayer
 ## complete_quest move quests on and give the reward; each with a line
 ## under the NPC's line and in the history.
 ##
+## The Give button opens a window with the player's pack, to give the NPC one thing
+## of it ([method give], Village.give_gift); the NPC sees that in its next turn.
+##
 ## A turn in which the NPC looks something up (NpcBrain, "Lookups") has two
 ## lines: the NPC's stalling line shows first, with the thinking indicator
 ## under it while the second request runs, and then the answer takes its
@@ -102,6 +105,8 @@ const GROUP := &"conversation"
 const PANEL_WIDTH := 960
 ## The History window's size.
 const HISTORY_SIZE := Vector2(720, 560)
+## The Give window's size.
+const GIFTS_SIZE := Vector2(480, 480)
 
 ## The AI provider the NPCs think with; null uses the `AI` autoload's.
 var provider: AiProvider
@@ -148,6 +153,9 @@ var _notes: PackedStringArray = []
 ## The History window and the whole conversation in it, built in _ready.
 var _history: BvWindow
 var _transcript: RichTextLabel
+## The Give window and the player's pack in it, built in _ready.
+var _gifts: BvWindow
+var _gift_list: BvList
 
 @onready var _panel: Control = %Panel
 @onready var _porthole: BvPorthole = %Porthole
@@ -161,6 +169,7 @@ var _transcript: RichTextLabel
 @onready var _message_input: LineEdit = %MessageInput
 @onready var _speak_button: Button = %SpeakButton
 @onready var _history_button: Button = %HistoryButton
+@onready var _give_button: Button = %GiveButton
 @onready var _speak_hint: BvKeyhint = %SpeakHint
 @onready var _quest_offer: Control = %QuestOffer
 @onready var _quest_card: BvParchment = %QuestCard
@@ -191,7 +200,7 @@ func _ready() -> void:
 	_history.name = "History"
 	_history.hide()
 	_history.custom_minimum_size = HISTORY_SIZE
-	_history.closed.connect(_on_history_closed)
+	_history.closed.connect(_on_window_closed)
 	add_child(_history)
 	_history.owner = self
 	_history.unique_name_in_owner = true
@@ -211,6 +220,29 @@ func _ready() -> void:
 	margin.add_child(_transcript)
 	_transcript.owner = self
 	_transcript.unique_name_in_owner = true
+	_build_gifts()
+
+
+func _build_gifts() -> void:
+	_give_button.pressed.connect(open_gifts)
+	_gifts = BvWindow.create("Give", true)
+	_gifts.name = "Gifts"
+	_gifts.hide()
+	_gifts.custom_minimum_size = GIFTS_SIZE
+	_gifts.closed.connect(_on_window_closed)
+	add_child(_gifts)
+	var scroll := ScrollContainer.new()
+	scroll.name = "Scroll"
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
+	_gifts.body.add_child(scroll)
+	_gift_list = BvList.new()
+	_gift_list.name = "Pack"
+	_gift_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_gift_list.activated.connect(_give_row)
+	scroll.add_child(_gift_list)
+	_gifts.set_actions("Give")
+	_gifts.primary_pressed.connect(func() -> void: _give_row(_gift_list.selected))
 
 
 ## Whether a conversation is open.
@@ -355,6 +387,7 @@ func close() -> void:
 	offered_quest = null
 	_quest_offer.hide()
 	_history.close()
+	_gifts.close()
 	_thinking.hide()
 	_panel.hide()
 	_message_input.release_focus()
@@ -426,8 +459,8 @@ func send_message(text: String) -> void:
 		elif action.type == NpcActionRegistry.COMPLETE_QUEST:
 			var quest: Quest = quest_log.get_quest(str(action.quest_id)) if quest_log != null else null
 			if quest != null:
-				_narrate("Quest complete: %s. %s gives you %s." % [quest.title, npc.display_name(),
-						quest.reward_text()])
+				_narrate("Your penance is done: %s." % quest.title if quest.is_penance() else
+						"Quest complete: %s. %s gives you %s." % [quest.title, npc.display_name(), quest.reward_text()])
 	for entry in turn.rejected:
 		print("[Conversation] %s: rejected %s: %s"
 				% [npc.display_name(), JSON.stringify(entry.action), entry.reason])
@@ -471,6 +504,57 @@ func open_history() -> void:
 
 func is_history_open() -> bool:
 	return _history.is_open()
+
+
+## Opens the Give window: what the player carries, to give one thing to the NPC.
+func open_gifts() -> void:
+	if not _can_give():
+		return
+	_gift_list.clear()
+	for stack in player.inventory.stacks():
+		var item: Item = stack.item
+		_gift_list.add_row(item.display_name, item.detail_text()).set_item_slot(item, _world(), stack.count)
+	if player.inventory.is_empty():
+		_narrate("You have nothing to give.")
+		return
+	_gift_list.select(0)
+	_gifts.open()
+
+
+func get_gift_window() -> BvWindow:
+	return _gifts
+
+
+## The rows of the Give window, one for each stack in the pack.
+func get_gift_rows() -> Array[BvListRow]:
+	return _gift_list.get_rows()
+
+
+## Gives the NPC one of [param item], which the player carries. Returns whether it
+## changed hands: not while the NPC is thinking, nor when it does not deal with the
+## player at all.
+func give(item: Item) -> bool:
+	if not _can_give() or not npc.village.give_gift(npc, item):
+		return false
+	_narrate("You give %s %s." % [npc.display_name(), item.display_name])
+	brain.note("(I give you a gift: %s.)" % item.display_name)
+	return true
+
+
+## Nothing can be given at a hearing, to an NPC that sends the player away, or where
+## there is no village (the NPC on its own, in a test).
+func _can_give() -> bool:
+	return is_open() and brain != null and not busy and not ended and npc.village != null \
+			and not npc.village.law.turns_away(npc.npc_id, npc.village.nearest_place(npc.global_position))
+
+
+func _give_row(index: int) -> void:
+	var stacks := player.inventory.stacks()
+	if index < 0 or index >= stacks.size():
+		return
+	var item: Item = stacks[index].item
+	_gifts.close()
+	give(item)
 
 
 ## Whether the quest card shows.
@@ -520,8 +604,8 @@ func decline_offer() -> bool:
 
 
 func _input(event: InputEvent) -> void:
-	# Esc in the History window closes the window (BvWindow), not the talk.
-	if is_open() and not _history.is_open() and event.is_action_pressed(&"ui_cancel"):
+	# Esc in the History or Give window closes the window (BvWindow), not the talk.
+	if is_open() and not _history.is_open() and not _gifts.is_open() and event.is_action_pressed(&"ui_cancel"):
 		close()
 		get_viewport().set_input_as_handled()
 
@@ -577,9 +661,16 @@ func compact_memory(the_npc: Npc) -> void:
 	the_npc.memory.compact(_provider(), the_npc.sheet, timeout_sec)
 
 
-## The quest the NPC's accept_quest just accepted: its active quest.
+## The quest the NPC's accept_quest just accepted: the last one it offered.
 func _accepted_from_npc() -> Quest:
-	return quest_log.active_quest_from(npc.npc_id) if quest_log != null else null
+	if quest_log == null:
+		return null
+	var penance := quest_log.active_penance_from(npc.npc_id)
+	var quest := quest_log.active_quest_from(npc.npc_id)
+	if penance == null or quest == null:
+		return penance if quest == null else quest
+	var all := quest_log.quests()
+	return penance if all.find(penance) > all.find(quest) else quest
 
 
 ## Shows that [param quest] was accepted, and what the giver handed over
@@ -620,8 +711,9 @@ func _show_offer() -> void:
 	if quest == null:
 		return
 	_quest_card.title = quest.title
-	_quest_card.meta = "Offered by %s" % npc.display_name()
-	_quest_card.text = "%s\nReward: %s" % [quest.description, quest.reward_text()]
+	_quest_card.meta = ("Penance, offered by %s" if quest.is_penance() else "Offered by %s") % npc.display_name()
+	_quest_card.text = "%s\n%s" % [quest.description, "It lifts the ban on you." if quest.is_penance()
+			else "Reward: %s" % quest.reward_text()]
 	var objectives := []
 	for objective in quest.objectives:
 		objectives.append({"text": Quest.objective_text(objective, _world())})
@@ -687,6 +779,8 @@ func _show_line(text: String, fallback := false) -> void:
 func _set_input_enabled(enabled: bool) -> void:
 	_message_input.editable = enabled
 	_speak_button.disabled = not enabled
+	_give_button.disabled = not enabled
+	_give_button.visible = hearing == null
 
 
 func _speak(text: String) -> void:
@@ -694,7 +788,7 @@ func _speak(text: String) -> void:
 	send_message(text)
 
 
-func _on_history_closed() -> void:
+func _on_window_closed() -> void:
 	if is_open() and _message_input.editable:
 		_message_input.grab_focus()
 

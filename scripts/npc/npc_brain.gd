@@ -35,7 +35,9 @@ extends RefCounted
 ## the memory's recent lines, the remember action adds facts (when the
 ## registry was made with the same memory), and each turn moves the
 ## attitude by the reply's attitude_delta (or its mood), bounded by the
-## memory. A brain lives as long as one conversation.
+## memory. With [member events] too, what the player did to the NPC or to someone
+## it cares about is a grievance in it (NpcGrievances), which keeps the attitude
+## down whatever they say. A brain lives as long as one conversation.
 ##
 ## [b]Conduct.[/b] The reply may say that the player insulted, threatened or
 ## extorted the NPC, or was kind to it: with [member events], that is recorded
@@ -201,6 +203,7 @@ func take_turn(player_message: String, on_speech := Callable(), on_stall := Call
 	if events != null and player_equipment != null:
 		NpcSuspicion.note_looks(npc_id, NpcPromptBuilder.seen_text(player_looks, player_equipment), events)
 	if events != null and memory != null:
+		NpcGrievances.note(npc_id, memory, events)
 		await NpcNews.prepare(npc, events, memory, provider, timeout_sec, _heard_matter())
 	await _hear_rumours(_heard(player_message))
 	var waited_sec := (Time.get_ticks_msec() - started) / 1000.0
@@ -226,8 +229,14 @@ func take_turn(player_message: String, on_speech := Callable(), on_stall := Call
 		if events != null:
 			_conduct.note(turn, npc, events, world, registry.hooks)
 			if not turn.suspicion_delta.is_empty():
-				turn.suspicion_delta.delta = NpcSuspicion.change(events.get_event(turn.suspicion_delta.event), npc_id,
-						turn.suspicion_delta.delta, events)
+				var suspected := events.get_event(turn.suspicion_delta.event)
+				turn.suspicion_delta.delta = NpcSuspicion.change(suspected, npc_id, turn.suspicion_delta.delta, events)
+				if memory != null and turn.suspicion_delta.delta < 0:
+					NpcGrievances.reconsider(suspected, npc_id, memory, events)
+			if memory != null:
+				var felt := memory.attitude
+				NpcGrievances.note(npc_id, memory, events)  # They may have threatened it just now.
+				turn.attitude_delta += memory.attitude - felt
 			# Words the player never saw confront nobody.
 			if not _matter.is_empty() and not _abandoned \
 					and NpcSuspicion.of(_matter, npc_id, events) >= NpcSuspicion.CONFRONT:

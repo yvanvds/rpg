@@ -203,6 +203,8 @@ func test_reputation_weighs_the_good_against_the_bad() -> void:
 	_events.record("theft", WorldEvents.PLAYER, "bo", "inn", {"ada": false, "bo": false, "cal": false})
 	assert_eq(_events.reputation("hamlet"), "insult", "nobody knows who the thief is")
 	_events.record("kindness", WorldEvents.PLAYER, "cal", "inn", all)
+	assert_eq(_events.reputation("hamlet"), "insult", "kind words do not make up for it")
+	_events.record(WorldEvents.HELP, WorldEvents.PLAYER, "cal", "inn", all)
 	assert_eq(_events.reputation("hamlet"), "", "made up for")
 	_events.record("kindness", WorldEvents.PLAYER, "cal", "inn", all, 40.0)
 	assert_eq(_events.reputation("hamlet"), "kindness")

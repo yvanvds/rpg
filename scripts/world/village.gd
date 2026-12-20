@@ -33,6 +33,10 @@ extends Node3D
 ## ([method hold_council]). When the player comes to answer a summons, it calls the
 ## council together there and opens the hearing ([method check_hearing]).
 ##
+## It has the NPCs keep in mind what the player did to them and theirs
+## (NpcGrievances), and what they did for them since: a quest done
+## ([method _on_quest_completed]) and a gift ([method give_gift]).
+##
 ## What the NPCs see and hear of the player is up to its [member witnesses]: they
 ## look round every Witnesses.LOOK_SEC, and taking something that belongs to an
 ## NPC ([OwnedGoods], in the areas) makes a theft.
@@ -121,12 +125,17 @@ func _ready() -> void:
 	quest_log.item_handed_over.connect(func(npc_id: String, item: Item, count: int) -> void:
 		events.find_stolen(npc_id, item)
 		events.give_back(npc_id, item, count))
+	player.hud.watch_quests(quest_log)  # Before the law, which says what a finished quest led to.
 	law.setup(get_node("/root/WorldData"), events, quest_log)
 	law.decided.connect(_on_decided)
+	law.lifted.connect(_on_lifted)
+	quest_log.penance_for = func(id: String) -> Dictionary:
+		var npc: Npc = npc_spawner.get_npc(id)
+		return law.penance_terms(id, nearest_place(npc.global_position)) if npc != null else {}
+	quest_log.quest_completed.connect(_on_quest_completed)
 	conversation.opened.connect(func(_npc: Npc) -> void: witnesses.look_round())
 	if clock != null:
 		clock.hour_changed.connect(_on_hour_changed)
-	player.hud.watch_quests(quest_log)
 	var save_system := _save_system()
 	if save_system != null:
 		if clock != null:
@@ -264,6 +273,8 @@ func _on_hour_changed(_hour: int) -> void:
 	law.file_reports()
 	hold_council()
 	events.advance()
+	for npc: Npc in npc_spawner.get_npcs():
+		NpcGrievances.note(npc.npc_id, npc.memory, events)
 
 
 ## Lets the events spread that were held back while the player stood over the
@@ -303,6 +314,35 @@ func _on_decided(case: Dictionary) -> void:
 	if not notice.is_empty():
 		player.show_message("Decided by %s" % law.law_of(case.village).called, notice.title, notice.body,
 				&"" if case.penalty in [LawBook.DISMISS, LawBook.WATCH] else BvToasts.KIND_DANGER)
+
+
+## Tells the player that a ban is lifted.
+func _on_lifted(case: Dictionary) -> void:
+	var notice := law.lifted_notice(case)
+	if not notice.is_empty():
+		player.show_message("Decided by %s" % law.law_of(case.village).called, notice.title, notice.body)
+
+
+## A quest done for an NPC goes some way to make up for what it holds against the
+## player. An order or a penance does not: that only settles things with the law.
+func _on_quest_completed(quest: Quest) -> void:
+	var npc: Npc = npc_spawner.get_npc(quest.giver)
+	if npc != null and not quest.is_order() and not quest.is_penance():
+		npc.memory.deed_done()
+
+
+## The player gives [param npc] one of [param item], as it is in their pack. What was
+## stolen from that NPC is then back with it, and what was stolen from another is seen
+## for what it is; a gift that matters (NpcMemory.note_gift) counts as a deed. Returns
+## whether there was one to give.
+func give_gift(npc: Npc, item: Item) -> bool:
+	if not player.inventory.remove(item.id, 1, item.owner):
+		return false
+	npc.inventory.add(item.handed_to(npc.npc_id))
+	quest_log.item_handed_over.emit(npc.npc_id, item, 1)
+	if npc.memory.note_gift(item):
+		npc.memory.deed_done()
+	return true
 
 
 ## Saves the game (the save_game action) and tells the player how it went.
