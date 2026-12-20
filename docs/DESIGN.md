@@ -2607,7 +2607,10 @@ still the bust cuts until #204 and #205 make them
   on 2026-12-20 ("hair is good!"), with the triangle budget below.
 - **The known defects fixed in the tool** (#213), after the owner saw the
   three styles in the game ("look ok generally, but fix the known defects
-  first"), so the styles still to come gain from it too:
+  first"), so the styles still to come gain from it too. The owner approved
+  the three styles after these fixes on 2026-12-21 ("they are all good so
+  far"); #215 rebuilt them without changing the look (it renders the same)
+  and marked them `approved`:
   - *Settling*: once a style's clumps are made, they are settled layer by
     layer (in a layer, those that stand further off over those that lie
     closer; `hair_clumps.settle()`). A vertex that lies under the skin or a
@@ -2672,6 +2675,34 @@ still the bust cuts until #204 and #205 make them
   have to drive them, and the body's own weights already say how the skin
   under the hair moves; why not rigid on the head: hair on the shoulders
   would cut through them as the head turns.
+- **The hair rides the joints the shapes move** (#215). `CharacterAppearance`
+  moves the skeleton's joints with the body shapes (each shape's joint
+  offsets in `blend_shapes.json`) and gives the body, the gear and the
+  beards a fitted skin whose bind poses take the move back out, so their
+  shapes carry the whole move and a mesh does not move twice. A procedural
+  style's sidecar says `"rides_joints": true` instead: `CharacterHair`
+  gives it the unshaped body's skin (`CharacterAppearance.original_skin`),
+  which `apply` leaves on it (`CharacterAppearance.META_RIDES_JOINTS`), so
+  skinning carries each vertex by its bones' joint offsets, weighted by its
+  skin weights; and `build_hair.py` keeps in each shape only what is left
+  of its move once that is taken out (where it is more than 0.2 mm). The
+  shapes that only move the joints under the hair (leg length, foot size)
+  drop out, and the others shrink to the vertices the joints do not carry
+  far enough: a style's shapes store about half the vertices (the mane's
+  levels 429,000 to 234,000), and the files are a third smaller again
+  (`hair_receding_long` 3.27 to 2.31 MB, `hair_side_braid` 2.92 to 1.97 MB,
+  `hair_wild_mane` 4.78 to 3.21 MB). A vertex one bone carries (all the hair
+  above the chin) lands exactly where it did. One that several bones share
+  lands where it did while they turn alike, as in the pose the hair is
+  sculpted in; the game's rest and animations turn the neck, the spine and
+  the collarbones a little apart, so there it lands up to 0.8 mm (the elf)
+  or 2.6 mm (the dwarf, walking) off, 0.1 to 0.35 mm on average, which no
+  render shows. In its own space such a mesh no longer stands where it is
+  drawn, so code that measures it there adds the joints' move: `NpcBody.top`
+  (the nameplate's height) moves the hair by the head joint's
+  (`CharacterAppearance.joint_move`). The joint offsets are translations only: the cranium's
+  scale (`"head"` in `blend_shapes.json`) stays in the shapes, as taking it
+  out made the ears' shapes bigger.
 - **What the tests hold it to** (`tests/test_long_hair.gd`): on the human,
   elf and dwarf presets, standing, with the head turned 45 degrees either
   way and at four points of the walk, in each chest piece: at LOD0 at most
@@ -2683,10 +2714,10 @@ still the bust cuts until #204 and #205 make them
   the neck, shoulder and chest sliders it keeps LOD0's limits. Under the
   iron breastplate's collar, the case #213 fixed, the limits are tighter:
   at LOD0 at most 0.5% as built (the bind pose) and 1.5% standing (measured
-  since #213: 0.20% and 1.01%, both the receding hair on the dwarf; before,
-  0.99% and 3.3%). What is left standing comes of the pose: below the
-  collar the hair follows the spine and the collarbones, the breastplate
-  the arms too.
+  since #215: 0.22% and 1.00%, both the receding hair on the dwarf; #213:
+  0.20% and 1.01%; before, 0.99% and 3.3%). What is left standing comes of
+  the pose: below the collar the hair follows the spine and the
+  collarbones, the breastplate the arms too.
 - **The strands need a shader of their own**:
   [`scenes/characters/painterly_hair_strands.gdshader`](../scenes/characters/painterly_hair_strands.gdshader)
   (`assets/hair/hair_strands.tres`, which a sidecar's `"strands": true`
@@ -2744,9 +2775,10 @@ still the bust cuts until #204 and #205 make them
   saves little (5% at 1 mm, as the big shapes move every vertex by
   centimetres), and dropping those under a pixel where each level starts
   (4 mm for LOD1 at 3 m) saves about 12% but leaves a pixel-wide tear where
-  a moved vertex meets an unmoved one; and moving the hair with the joints
-  the shapes move, keeping in its shapes only what is left, would save
-  another 40% of the shapes but changes how the game skins the hair (#215).
+  a moved vertex meets an unmoved one. Moving the hair with the joints the
+  shapes move, keeping in its shapes only what is left, changes how the
+  game skins the hair, and came after (#215; see "The hair rides the
+  joints the shapes move" above).
 - **The renders**: `tools/render_hair.gd` draws each style as the game wears
   it, on the three presets, bare-chested and in each chest piece, standing,
   with the head turned, walking and from the player camera's distance, for

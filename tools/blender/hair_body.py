@@ -245,7 +245,7 @@ class Surface:
         return corners, weights, location, normal
 
 
-def transfer_shapes(piece, body, surface=None, smoothing=10, least=0.0):
+def transfer_shapes(piece, body, surface=None, smoothing=10, least=0.0, carried=None):
     """Gives [piece] every body blend shape that moves it as a shape key of
     the same name: each vertex moves as the body's surface nearest it does at
     that shape (the body's move there, interpolated across its triangle),
@@ -257,7 +257,10 @@ def transfer_shapes(piece, body, surface=None, smoothing=10, least=0.0):
     that moves none further is dropped. Surface Deform, as fit_gear.py fits
     gear, swings a vertex that hangs centimetres off the body with the
     surface under it, and moved a long beard several times as far as the
-    face moved. Returns the names of the shapes kept."""
+    face moved. [carried] (shape name -> an (n, 3) array) is how far the
+    joints a shape moves carry each vertex, when the piece rides them
+    (build_hair.py): the shape keeps only the rest of its move. Returns the
+    names of the shapes kept."""
     surface = surface or body.surface()
     co = coords(piece)
     corners, weights, _, _ = surface.nearest(co)
@@ -269,6 +272,8 @@ def transfer_shapes(piece, body, surface=None, smoothing=10, least=0.0):
         key.data.foreach_get("co", shaped)
         move = shaped.reshape(-1, 3) - base
         delta = smooth_over((move[corners] * weights[:, :, None]).sum(axis=1), edges, smoothing)
+        if carried is not None and key.name in carried:
+            delta = delta - carried[key.name]
         length = numpy.linalg.norm(delta, axis=1)
         delta[length < least] = 0.0
         if length.max() > max(fit_gear.SHAPE_EPSILON, least):

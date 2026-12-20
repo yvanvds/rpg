@@ -6,7 +6,9 @@ extends GutTest
 ##   data file in tools/blender/hair/ (the procedural styles, #203), is in
 ##   assets/hair/ with a valid sidecar, and nothing else is; each loads and
 ##   attaches to a base body: a hairstyle cut from a bust on the head bone,
-##   a procedural one and a beard skinned with the body's skin.
+##   a procedural one and a beard skinned with the body's skin (a
+##   procedural one the unshaped body's, as it rides the joints, #215; only
+##   a soft style may).
 ## - CharacterAppearance.apply puts on its hairstyle and beard, swaps them
 ##   when they change and takes them off for "", in the hair colour.
 ## - A hairstyle follows the head fit, as a head piece does.
@@ -80,6 +82,21 @@ func test_the_catalogue_and_assets_hair_hold_the_same_styles() -> void:
 	assert_gt(HairStyle.ids("beard").size(), 0)
 
 
+func test_only_a_soft_style_rides_the_joints() -> void:
+	var sidecar: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(HairStyle.HAIR_DIR + "hair_wild_mane.json"))
+	assert_eq(HairStyle.dict_problem(sidecar), "")
+	var bad := sidecar.duplicate()
+	bad.rides_joints = "yes"
+	assert_string_contains(HairStyle.dict_problem(bad), "\"rides_joints\" must be true or false")
+	bad = sidecar.duplicate()
+	bad.fit = "rigid"
+	bad.bone = "head"
+	assert_string_contains(HairStyle.dict_problem(bad), "only a soft style rides the joints")
+	bad.erase("rides_joints")
+	assert_eq(HairStyle.dict_problem(bad), "", "a rigid style that does not ride them is valid")
+	assert_false(HairStyle.from_dict(bad).rides_joints)
+
+
 func test_every_style_loads_and_attaches() -> void:
 	CharacterAppearance.preset("human").apply(_model)
 	var skeleton := _skeleton()
@@ -104,7 +121,12 @@ func test_every_style_loads_and_attaches() -> void:
 			assert_true(node is BoneAttachment3D and node.bone_name == &"Head", "%s is on the head bone" % id)
 			assert_null(mesh.skin, "%s is rigid" % id)
 		else:
-			assert_eq(mesh.skin, body.skin, "%s takes the body's skin" % id)
+			if style.rides_joints:
+				assert_eq(mesh.skin, CharacterAppearance.original_skin(_model),
+						"%s takes the unshaped body's skin, to ride the joints" % id)
+			else:
+				assert_eq(mesh.skin, body.skin, "%s takes the body's skin" % id)
+			assert_eq(style.rides_joints, style.strands, "%s rides the joints if it is procedural" % id)
 			assert_true(CharacterGear._same_binds(body.skin, style.get_skin()), "%s's skin follows the body's" % id)
 			assert_gt(mesh.mesh.get_blend_shape_count(), 0, "%s carries body shapes" % id)
 	assert_eq(CharacterHair.worn(_model).size(), 2, "one hairstyle and one beard at a time")

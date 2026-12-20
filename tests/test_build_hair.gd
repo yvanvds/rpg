@@ -21,6 +21,9 @@ extends CleanupTest
 ## - The files are quantized (KHR_mesh_quantization, #211): the shapes'
 ##   moves as sparse 16-bit integers, the normals and the weights as 16-bit
 ##   integers; the styles in assets/hair/ too.
+## - The styles ride the joints the body shapes move (#215): their sidecars
+##   say so, and they carry none of the shapes that only move joints
+##   ([constant JOINTS_ONLY]); the styles in assets/hair/ too.
 ## - A data file with a field it does not know, or a style it does not have,
 ##   is refused, and says which.
 
@@ -58,6 +61,9 @@ const FOREHEAD_Z := 0.13
 const CRANIUM := Vector3(0.0, 1.72, 0.05)
 const TOP := 1.74
 const TOP_REACH := 0.18
+## The body shapes whose whole move the joints carry, under the hair (#215):
+## a style that rides the joints keeps none of them.
+const JOINTS_ONLY: Array[String] = ["leg_length_neg", "leg_length_pos", "foot_size_neg", "foot_size_pos"]
 
 static var _built := ""
 static var _run_output := []
@@ -145,11 +151,31 @@ func test_it_builds_every_style_and_the_strand_texture() -> void:
 		assert_eq(sidecar.get("replaces"), _data(id).get("replaces", []), "%s names the old ids it replaces" % id)
 		_assert_levels(_built.path_join(id + ".glb"), sidecar, id)
 		_assert_quantized(_built.path_join(id + ".glb"))
+		_assert_rides_joints(_built.path_join(id + ".glb"), sidecar, id)
 
 
 func test_the_styles_the_game_wears_are_quantized() -> void:
 	for id in _style_ids():
 		_assert_quantized("res://assets/hair/%s.glb" % id)
+
+
+func test_the_styles_the_game_wears_ride_the_joints() -> void:
+	for id in _style_ids():
+		_assert_rides_joints("res://assets/hair/%s.glb" % id, _data(id, "res://assets/hair/"), id)
+
+
+## [param id]'s [param sidecar] says it rides the joints, and none of the
+## meshes of the .glb at [param path] carries a shape of
+## [constant JOINTS_ONLY], while each carries others.
+func _assert_rides_joints(path: String, sidecar: Dictionary, id: String) -> void:
+	assert_eq(sidecar.get("rides_joints"), true, "%s rides the joints" % id)
+	var gltf := _gltf(path)
+	assert_false(gltf.is_empty(), "%s is a glTF binary" % path)
+	for mesh: Dictionary in gltf.get("meshes", []):
+		var names: Array = mesh.get("extras", {}).get("targetNames", [])
+		assert_gt(names.size(), 0, "%s names its shapes" % mesh.name)
+		for shape in JOINTS_ONLY:
+			assert_false(shape in names, "%s leaves %s to the joints" % [mesh.name, shape])
 
 
 ## The glTF JSON of the .glb at [param path].

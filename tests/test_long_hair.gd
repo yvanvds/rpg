@@ -6,6 +6,10 @@ extends GutTest
 ## - Each is soft and drawn in strands, with its levels of detail within the
 ##   budget, each skinned to the body, drawn over its stretch of distance
 ##   and in the hair colour; bake bakes each.
+## - Each rides the joints the body shapes move (#215): it keeps the
+##   unshaped body's skin however often the appearance is applied, and a
+##   slider whose shapes it leaves to the joints (leg length) still carries
+##   it with the head.
 ## - The ids of the bust-cut styles they replaced still name them: an
 ##   appearance (a save, an NPC's sheet) that names one wears the new style
 ##   and keeps its new id. Brannoc wears the new receding hair.
@@ -172,7 +176,7 @@ func test_each_long_style_is_soft_in_strands_and_within_its_budget() -> void:
 		assert_not_null(style, "%s is in assets/hair/" % id)
 		if style == null:
 			continue
-		assert_eq([style.kind, style.fit, style.strands], ["hair", "soft", true], id)
+		assert_eq([style.kind, style.fit, style.strands, style.rides_joints], ["hair", "soft", true, true], id)
 		assert_true(id in HairStyle.ids("hair"), "the creator lists %s" % id)
 		assert_eq(style.lod_count(), BUDGET.size(), "%s has every level of detail" % id)
 		for lod in style.lod_count():
@@ -202,7 +206,8 @@ func test_long_hair_is_worn_in_its_levels_of_detail_and_baked() -> void:
 	for lod in levels.size():
 		var level := levels[lod]
 		assert_eq(String(level.name), CharacterHair.LOD_NODES[lod])
-		assert_eq(level.skin, body.skin, "LOD%d takes the body's skin" % lod)
+		assert_eq(level.skin, CharacterAppearance.original_skin(_model), "LOD%d takes the unshaped body's skin" % lod)
+		assert_ne(level.skin, body.skin, "LOD%d rides the joints: not the body's fitted skin" % lod)
 		assert_eq(level.get_node_or_null(level.skeleton), _skeleton(), "LOD%d is skinned to the skeleton" % lod)
 		assert_eq(level.get_instance_shader_parameter(&"hair_color"), looks.hair_color, "LOD%d is in the hair colour" % lod)
 		assert_eq(level.visibility_range_begin, ends[-1], "LOD%d begins where the one before ends" % lod)
@@ -315,6 +320,35 @@ func test_above_the_chin_hair_follows_the_head_and_below_the_collar_the_chest() 
 				assert_gt(head_moved / above, FOLLOWS_HEAD, "%s, %s: the head takes the hair above the chin along" % [id, pose.name])
 				assert_lt(chest_moved / below, FOLLOWS_CHEST, "%s, %s: below the collar it stays with the chest (%.1f mm)"
 						% [id, pose.name, chest_moved / below * 1000.0])
+
+
+func test_long_hair_rides_the_joints_the_shapes_move() -> void:
+	for id in STYLES:
+		var looks := _wear(_model, "human", id)
+		var mesh := CharacterHair.style_mesh(_model, "hair")
+		for shape in ["leg_length_neg", "leg_length_pos"]:
+			assert_eq(mesh.find_blend_shape_by_name(shape), -1, "%s leaves %s to the joints" % [id, shape])
+		var rest: PackedVector3Array = mesh.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		_pose(_model, POSES[0])
+		var neutral := _on_the_head(mesh)
+		var head := _skeleton().get_bone_global_pose(_skeleton().find_bone(CharacterGear.HEAD_BONE)).origin
+		for end in looks.races.slider_range("human", "leg_length"):
+			var shaped := CharacterAppearance.preset("human")
+			shaped.hair = id
+			assert_eq(shaped.set_value("leg_length", end), "")
+			shaped.apply(_model)
+			_pose(_model, POSES[0])
+			var moved := _skeleton().get_bone_global_pose(_skeleton().find_bone(CharacterGear.HEAD_BONE)).origin
+			var on_head := _on_the_head(mesh)
+			var off_head := 0.0
+			for i in rest.size():
+				if rest[i].y > CHIN:
+					off_head = maxf(off_head, on_head[i].distance_to(neutral[i]))
+			assert_gt(absf(moved.y - head.y), SLIDER_MOVES, "leg length at %.1f moves the head" % end)
+			assert_lt(off_head, RIGID, "%s, leg length at %.1f: above the chin it stays on the head (%.2f mm off)"
+					% [id, end, off_head * 1000.0])
+			assert_eq(mesh.skin, CharacterAppearance.original_skin(_model), "%s keeps the unshaped body's skin" % id)
+		looks.apply(_model)
 
 
 ## [param mesh]'s vertices in the head bone's space, as posed.

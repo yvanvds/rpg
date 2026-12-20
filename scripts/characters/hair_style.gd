@@ -24,6 +24,12 @@ extends RefCounted
 ## each drawn over its stretch of [constant LOD_DISTANCES]. It may name the
 ## old ids it "replaces": a character or a save that names one gets it. The
 ## styles are loaded once and shared.
+##
+## A soft style that "rides_joints" (the procedural ones, #215) keeps the
+## unshaped body's skin when worn, so the joints the body shapes move carry
+## it; its blend shapes hold only what is left of each shape's move once
+## that is taken out (CharacterHair). The others take the body's fitted
+## skin, and their shapes carry the whole move.
 
 const HAIR_DIR := "res://assets/hair/"
 const KINDS: Array[String] = ["hair", "beard"]
@@ -64,6 +70,10 @@ var shade := 0.25
 var albedo := ""
 ## Whether it is drawn in strands (painterly_hair_strands.gdshader).
 var strands := false
+## Whether a soft style rides the joints the body shapes move (#215): it
+## keeps the unshaped body's skin, and its shapes hold only what the joints
+## do not carry.
+var rides_joints := false
 ## Its triangle count at each level of detail (one entry when it has none).
 var lods := PackedInt32Array()
 ## The old ids it takes the place of.
@@ -168,6 +178,7 @@ static func from_dict(data: Variant, dir := HAIR_DIR) -> HairStyle:
 	style.shade = float(data.shade)
 	style.albedo = data.albedo
 	style.strands = data.get("strands", false)
+	style.rides_joints = data.get("rides_joints", false)
 	for count: Variant in data.get("lods", []):
 		style.lods.append(int(count))
 	for old: Variant in data.get("replaces", []):
@@ -199,6 +210,10 @@ static func dict_problem(data: Variant) -> String:
 		return "a rigid hairstyle needs the \"bone\" it goes on"
 	if not data.get("strands", false) is bool:
 		return "\"strands\" must be true or false"
+	if not data.get("rides_joints", false) is bool:
+		return "\"rides_joints\" must be true or false"
+	if data.get("rides_joints", false) and data.get("fit", fits[0]) != "soft":
+		return "only a soft style rides the joints"
 	var counts: Variant = data.get("lods", [])
 	if not counts is Array or not counts.all(func(n: Variant) -> bool: return (n is int or n is float) and n > 0):
 		return "\"lods\" must be the triangle counts of its levels of detail"
