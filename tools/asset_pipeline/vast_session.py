@@ -83,9 +83,10 @@ MIN_INET_DOWN_MBPS = 1000
 # 50-series card.
 GPU_MODELS = ["4090", "L40S", "A6000", "A100", "H100"]
 # What a session moves over the instance's metered link: the setup downloads
-# about 35 GB of weights and 20 GB of environment; the results fetched home
-# are a few GB. A machine that fails its checks has pulled only the image.
-DOWNLOAD_GB = 60
+# about 59 GB of weights (setup_instance.sh's MODELS) and 20 GB of
+# environment; the results fetched home are a few GB. A machine that fails
+# its checks has pulled only the image.
+DOWNLOAD_GB = 80
 UPLOAD_GB = 10
 FAILED_DOWNLOAD_GB = 15
 MAX_MACHINES = 3

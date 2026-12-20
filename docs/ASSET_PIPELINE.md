@@ -725,7 +725,7 @@ like any other ([Adding requests](#adding-requests-in-an-issue)).
 | Z-Image Turbo | fits in 16 GB of VRAM (its model card). |
 | Pixal3D | about 18 GB at its standard 1536 resolution, 10–12 GB in low-VRAM mode (its README); TRELLIS.2, whose environment it uses, asks for 24 GB. On a 24 GB RTX 4090, the first run (without flash-attn) only fitted at 1024 with `--low-vram`. |
 | The environment | PyTorch 2.6 on CUDA 12.4 (TRELLIS.2's `setup.sh`), so a GPU of compute capability 7.x to 9.0, and the CUDA 12 toolkit (`nvcc`) to compile its extensions. |
-| Disk | about 35 GB of weights, about 20 GB of environment and build, and the outputs: rent **150 GB**. |
+| Disk | about 59 GB of weights, about 20 GB of environment and build, and the outputs: rent **150 GB**. |
 
 So rent **one RTX 4090 (24 GB)**. A 48 GB card (an **L40S** or **RTX
 A6000**) is worth trying, to run Pixal3D at 1536 without `--low-vram`; an
@@ -742,7 +742,7 @@ A100 or H100 works too. **Not an RTX 5090 or other 50-series card**: CUDA
   94.7% host on the first run had faulty memory: hashing the same 3 GB gave
   two different sums, and the compiler crashed at random. Check the memory
   before anything else (`vast_session.py up` does; by hand, step 3).
-- A fast download speed: the weights are 35 GB.
+- A fast download speed: the weights are about 59 GB.
 
 `setup_instance.sh` checks the GPU, `nvcc` and the disk, and stops with the
 reason when one is wrong.
@@ -776,7 +776,7 @@ python3 tools/asset_pipeline/vast_session.py down
 1. **A budget and a duration per session.** `up` refuses to run without
    both `--budget` and `--max-hours`. The price cap is budget ÷ hours, and
    each offer's estimate (its price an hour, disk included, times the hours
-   left, plus downloading 60 GB and uploading 10 GB at its bandwidth
+   left, plus downloading 80 GB and uploading 10 GB at its bandwidth
    prices) must fit what is left of the budget. Machines that failed their
    checks count against it.
 2. **A dead-man switch on the instance.** The instance is rented with

@@ -73,7 +73,8 @@ EXTENSIONS_IMPORT="import natten, cumesh, o_voxel, nvdiffrast.torch, nvdiffrec_r
 # Hugging Face models: repo, revision, where to put it ("cache" for the
 # Hugging Face cache, where from_pretrained() finds it by name), and files to
 # leave out ("-" for none): Z-Image Turbo's showcase images, and Pixal3D's
-# multi-view weights, which the pipeline does not use. About 35 GB in all.
+# multi-view weights, which the pipeline does not use. About 59 GB in all;
+# when that changes, so does DOWNLOAD_GB in vast_session.py.
 MODELS=(
 	"Tongyi-MAI/Z-Image-Turbo f332072aa78be7aecdf3ee76d5c247082da564a6 cache assets/*"
 	"TencentARC/Pixal3D b0cb2e1b794cab9aa0ac38a95d794a4d9337437f $WORK/weights/Pixal3D *_mv.*"
@@ -356,7 +357,7 @@ for entry in "${MODELS[@]}"; do
 	read -r repo revision where exclude <<<"$entry"
 	say "   model: $repo@${revision:0:7} -> $where$( [ "$exclude" = - ] || echo " (without $exclude)")"
 done
-step models "${MODELS[*]}" "the models' weights (about 35 GB)" download_models
+step models "${MODELS[*]}" "the models' weights (about 59 GB)" download_models
 if [ "$DRY_RUN" = false ]; then
 	write_env_file
 fi

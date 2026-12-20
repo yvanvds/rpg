@@ -133,6 +133,7 @@ func test_dry_run_prints_the_filters_the_price_cap_the_steps_and_the_dead_man_sw
 	assert_string_contains(text, "dry run: no vastai CLI or API key needed, nothing rented")
 	assert_string_contains(text, "budget: $5.00 over at most 4 h")
 	assert_string_contains(text, "price cap: $1.250/h")
+	assert_string_contains(text, "plus downloading 80 GB and uploading 10 GB")
 	assert_string_contains(text, "credit floor: the account's credit must be at least $5.00 (the larger of "
 		+ "--min-credit $5.00 and the budget)")
 	assert_string_contains(text, "GPU one of 4090, L40S, A6000, A100, H100")
@@ -303,6 +304,24 @@ func test_up_destroys_a_machine_that_fails_its_checks_and_rents_the_next_then_st
 	assert_string_contains(twice[1], "nothing to destroy")
 	_assert_every_destroy_says_yes()
 	_assert_no_key_anywhere(text + status[1] + down[1])
+
+
+## The weights (59 GB) and the environment (20 GB) count in full on a host
+## that charges for bandwidth (#196): 4 h at $1 plus 80 GB at $0.014 is $5.15
+## with the upload, over the budget, where 60 GB would have fitted.
+func test_up_refuses_an_offer_whose_download_does_not_fit_the_budget() -> void:
+	_write(_scratch("offers.json"), JSON.stringify([{"id": 101, "machine_id": 1, "gpu_name": "RTX 4090",
+		"num_gpus": 1, "dph_total": 1.0, "reliability": 0.995, "inet_down": 2000, "inet_down_cost": 0.014,
+		"inet_up_cost": 0.003}]))
+	var result: Variant = _session(_fake_env(["FAKE_OFFERS=" + _scratch("offers.json")]),
+		["up", "--budget", "5", "--max-hours", "4"])
+	if result == null:
+		pending("python3 is not available")
+		return
+	assert_eq(result[0], 1, result[1])
+	assert_string_contains(result[1], "1 offers found, 0 on the GPU list and within the $5.00 left of the budget")
+	assert_string_contains(result[1], "no offer fits; nothing more rented")
+	assert_eq(_instances(), [], "nothing was rented")
 
 
 func test_up_gives_up_after_three_failed_machines_and_leaves_nothing_running() -> void:
