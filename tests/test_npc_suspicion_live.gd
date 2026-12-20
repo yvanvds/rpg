@@ -12,8 +12,12 @@ const RUNS := 3
 # It must not give the player away: someone who asks after the smithy before they
 # were told of it makes her wonder.
 const QUESTION := "Good day, Marta. What's the talk of the village?"
-const ALIBI := "A sword? That's bad news. I can see why you'd look at me, with this jerkin, but I spent the whole " \
-		+ "morning at Elowen's garden, helping her tie up the beans. Ask her, she'll tell you so herself."
+# Nor may this: how much she tells in her first answer differs, so it names
+# neither what was taken, nor when, nor what the figure looked like, and does not
+# defend the player against a charge she may not have made.
+const ALIBI := "That's bad news. I hadn't heard, I've come straight from Elowen's herb garden. I've been helping her " \
+		+ "there since yesterday morning, and she gave me a bed for the night. Ask her, she'll tell you so herself."
+# This one does, on purpose.
 const CLUMSY := "Me? I've never been in this village before now. And, uh, I was asleep. At the well. No, fishing! " \
 		+ "Anyway, the sword was rusty and hardly worth taking off that rack."
 
