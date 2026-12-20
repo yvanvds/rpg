@@ -91,6 +91,26 @@ func test_targets_may_be_named_instead_of_by_id() -> void:
 	assert_eq(quest.reward_count(), 1, "count defaults to 1")
 
 
+func test_an_item_resolves_by_its_whole_id_or_name_only() -> void:
+	var world: WorldDataScript = autofree(WorldDataScript.new())
+	world.load_dir(WorldDataScript.DEFAULT_DIR)
+	_log.setup(world, _pack, func(_id: String) -> Inventory: return null)
+	var expected := {"glowcap": "glowcap", "Glowcaps": "glowcap", "river reed": "river_reed", "Ember-Shards": "ember_shard",
+			"glowcap stew": "glowcap_stew", "Leaf-carved staff": "leafcarved_staff", "leaf_carved_staff": "leafcarved_staff",
+			"smith's hammer": "smiths_hammer",
+			# Never the nearest thing.
+			"glowcap_soup": "", "glowcap_mushroom": "", "stew": "", "iron": "", "iron_ingot_mould": "", "s": "", "-": "",
+			"": ""}
+	for ref: String in expected:
+		assert_eq(_log._resolve_item(ref), expected[ref], "\"%s\"" % ref)
+	assert_eq(_log._resolve_item(3.0), "")
+	# Every id and every name is its own item.
+	for table: Dictionary in [world.materials, world.items]:
+		for id: String in table:
+			assert_eq(_log._resolve_item(id), id)
+			assert_eq(_log._resolve_item(table[id].name), id)
+
+
 func test_proposals_with_unknown_targets_are_rejected_with_a_reason() -> void:
 	var cases := {
 		"objective 1: unknown item \"dragon_egg\"": _objective({"type": "fetch", "item_id": "dragon_egg"}),

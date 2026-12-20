@@ -82,12 +82,28 @@ Therefore runtime AI calls must be:
 - `FakeAiProvider` returns canned or scripted replies, for tests and offline
   play.
 - `ClaudeCliProvider` runs one `claude -p` per request, through
-  `/bin/sh -c 'cd <sandbox> && exec claude ... </dev/null'`, with
-  `--output-format json --model <alias> --system-prompt <text> --tools ""
-  --no-session-persistence --strict-mcp-config --setting-sources ""` (and
-  `--json-schema` when a schema is given). Never `--bare`: it turns off the
-  OAuth login of a Claude subscription. The working dir is
-  `user://ai_sandbox/`.
+  `/bin/sh -c 'cd /usr && export CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 && exec claude
+  ... </dev/null'`, with `--output-format json --model <alias> --system-prompt
+  <text> --tools "" --no-session-persistence --strict-mcp-config
+  --setting-sources ""` (and `--json-schema` when a schema is given). Never
+  `--bare`: it turns off the OAuth login of a Claude subscription.
+- **The working dir is `/usr` for every player** (#188), because the CLI names
+  it in every request and it can change the answers (below). Every Linux system
+  has it, the game never writes to it, and only root can put a file in it or in
+  `/`, its only parent. It used to be `user://ai_sandbox/`, which differs per
+  player and sent their home path along. Measure again before changing it; `/`
+  was tried first, and made the smart tier worse at one thing (replies to the
+  same recorded request, Claude Code 2.1.353):
+
+  | | `user://ai_sandbox` | `/usr` | `/` |
+  |---|---|---|---|
+  | Marta's quest offer names an unknown item, so it is rejected (#189) | 16 of 50 | 17 of 50 | 23 of 38 |
+  | a craft judged a success has no item, so it fails (#190; since [fixed](#crafting)) | 8 of 20 | 9 of 20 | 7 of 20 |
+  | a telling of Gearhaven is too exact, so it is asked for again | 2 of 10 | 2 of 10 | 0 of 10 |
+
+  Dialogue is as fast as before: over 48 pairs of requests, one at a time, the
+  first words came after a median 1.23 s in `/usr` and 1.22 s in
+  `user://ai_sandbox`, and the whole reply after 3.63 s and 3.67 s.
 - **Streaming**: a request may pass an `on_partial` callable; a provider that
   can stream calls it with the reply so far while the request runs (callers
   must not depend on it: the fake provider only streams scripted replies
@@ -100,15 +116,30 @@ Therefore runtime AI calls must be:
   string out of the incomplete JSON. Measured on the smart tier (Sonnet,
   Claude Code 2.1.346): the first words show after about 1.2 s, the whole
   reply after 3–4 s.
-- **Isolation findings** (Claude Code 2.1.346):
-  - A `CLAUDE.md` in the working dir or any parent is loaded by default, even
-    with `--system-prompt`. `--setting-sources ""` stops it. A live test
-    (`tests/test_claude_cli_live.gd`) checks this with a canary word.
-  - The user-level `~/.claude/CLAUDE.md` is **not verified** yet (issue #19).
-    It belongs to the `user` setting source, which `--setting-sources ""`
-    excludes.
+- **Isolation findings** (Claude Code 2.1.353; #188 recorded the requests with
+  a local server in place of the API and a scratch `CLAUDE_CONFIG_DIR`, and
+  `tests/test_claude_cli_live.gd` repeats that with canary words, each with a
+  control run that shows the CLI would have sent them):
+  - A `CLAUDE.md` in the working dir or a parent, the user-level
+    `~/.claude/CLAUDE.md`, and the hooks in user and project settings are all
+    loaded by default, even with `--system-prompt`. `--setting-sources ""`
+    stops them.
+  - It does **not** stop the CLI's auto memory, which is kept per working dir
+    (`~/.claude/projects/<dir>/memory/`): a player who had used Claude Code in
+    the same directory would have had their own notes sent to every NPC.
+    `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` stops it.
+  - With `--tools ""` and `--strict-mcp-config` the request offers no tools,
+    so the model has no access to files in `/usr` or anywhere else.
   - Without stdin redirected from `/dev/null`, `claude -p` waits 3 s for stdin
     on every call.
+- **What the CLI adds to the prompt** (2.1.353, recorded with a local server in
+  place of the API, #185): a line that it is a Claude agent before our system
+  prompt, and after the user message an "# Environment" block with the working
+  directory, platform, shell, OS version, some advice on files and `curl`, the
+  model's name and today's date. None of the flags and variables tried leaves
+  the block out (`--bare` was not, since it turns off the login), so a prompt
+  must hold up whatever it says: end the user message with the task, not with
+  the material.
 
 ## AI proposes, engine disposes
 
@@ -129,8 +160,8 @@ validates the reply. The prompt is built from an NPC id and the
 places (the ids `walk_to` targets), the lore entries in its
 [scopes](#knowledge-scopes), its faction, its own sheet, and its
 relationships to the other NPCs and factions, what it carries now (its
-[inventory](#items), as item ids with their names, the ids `give_item`
-takes), who the player appears to be (their race and build, and their
+[inventory](#items), as item ids, the ids `give_item` takes, with the name
+where the id does not say it), who the player appears to be (their race and build, and their
 name only once the NPC has learnt it; see
 [Player character](#player-character)), what they wear and carry, who else is
 within earshot and what they are known for ([Conduct](#conduct)), what it
@@ -260,6 +291,23 @@ with no offer waiting, which the test did not cover before:
 event), so every NPC's busiest prompt is as long as it was. With the news and
 the situation at their longest they grew by 22 characters, the longer title of
 the news section, and stay below those (Elowen 13,898).
+
+**Ids to fetch (#189).** `offer_quest` lists the id of every material and
+ready-made good (about 210 characters), so that an NPC does not guess the id of
+a thing it knows only by name. Before, Marta asked for a `glowcap_mushroom` in
+17 of 50 offers, and the engine threw those away. With the ids, none of 20 live
+offers was rejected (9 of Marta's task, 9 by the other three NPCs, 2 changing an
+offer). Gear is not listed, to save room. It was paid for by writing the action's
+JSON without spaces, by leaving out an owned item's name when its id says it, and
+by cutting a line of Elowen's sheet that repeated her backstory. The budget did
+not move:
+
+| NPC | Busiest before #189 | After | Answering after a lookup |
+|---|---|---|---|
+| Brannoc | 13,621 | 13,739 | 13,491 |
+| Elowen | 13,926 | 13,949 | 13,701 |
+| Fizzwick | 13,537 | 13,654 | 13,633 |
+| Marta | 13,047 | 13,175 | 13,206 |
 
 **Response schema** (passed to the provider as JSON Schema):
 
@@ -713,10 +761,16 @@ is described in [World data](#world-data)):
   things in other words, one of them a little wrong, coloured by who tells it.
   The smart tier never sees the full entry, only the telling, in a section
   "What you know only by hearsay" that says to tell it as such and add nothing.
+- **The engine checks the telling** (#185; `NpcHearsay.is_too_exact`): one that
+  copies more than four words in a row of the entry, or has 22% or more of its
+  meaningful words, is thrown away and asked for once more, within the same
+  20 s. A text short enough to be a telling itself (news of an event) is not
+  checked: it has no particulars to lose.
 - The telling is kept in the [memory](#npc-memory), under an id. A blur that
-  fails (an error, 20 s without an answer, an empty or JSON-wrapped telling)
-  keeps nothing: the entry is left out of that turn, and the next turn it comes
-  up in tries again. Without a memory (the debug chat) rumours stay out.
+  fails (an error, 20 s without an answer, an empty or JSON-wrapped telling,
+  two that were too exact) keeps nothing: the entry is left out of that turn,
+  and the next turn it comes up in tries again. Without a memory (the debug
+  chat) rumours stay out.
 - `NpcHearsay.telling_of(id, subject, text, …)` blurs **any** text for an NPC
   and keeps it under the caller's id (lore uses `lore:<entry id>`), for news of
   events (#117).
@@ -726,6 +780,27 @@ is described in [World data](#world-data)):
   telling: "A gnome city far down the river, with a waterfall turning every
   wheel, and grime settling on the poor streets while moneyed folk buy up the
   engines."
+- **Vague wherever the game runs** (#185). Haiku decides for itself whether to
+  think first, and a telling it answers with at once (2.5 s) recites the entry.
+  How often it did that depended on the working directory, which the CLI names
+  in the prompt and which was then under `user://` (see
+  [Runtime AI providers](#runtime-ai-providers)): 0 of 20
+  times in the default one, 19 of 20 in a gate 2 shard's. So the request for a
+  long text now ends with what to do instead of with the entry. News still ends
+  with the news: in the shard's directory, the same closing words made 15 of 20
+  tellings of a killing too vague to say that he is dead, against 0 of 20
+  without them. Tellings of Gearhaven that the rules of
+  `tests/test_npc_rumour_live.gd` reject, 20 requests per directory, before the
+  engine's check:
+
+  | `user://` under | before | now |
+  |---|---|---|
+  | `~/.local/share` (the default) | 0 | 1 |
+  | a lane's `XDG_DATA_HOME` | 7 | 0 |
+  | a gate 2 shard's | 15 | 0 |
+
+  The check rejects that last one too, all 27 such tellings that were
+  recorded, and none of the 128 good ones that the model thought about.
 
 ### Crafting in several steps
 
@@ -798,6 +873,17 @@ witness later (a discovery).
   insult, a kindness, a mild threat) is not blurred but passed on in the
   engine's plain words: it would cost a fast-tier request for each NPC who
   hears it.
+- **News of a killing says that the victim is dead** (decided in #186). How, by
+  whom and what else went on may be vague or wrong, but a player told of it
+  must come away knowing that the person is dead: it is an engine fact that
+  changes the village, and the NPC keeps its telling for good. A euphemism will
+  do ("he met his end"); "something dreadful befell him" will not. A telling
+  now and then loses it, so the engine adds it after the telling in fixed words
+  ("Brannoc Ironvein is dead."), like who did it. **Measured** (Marta, two
+  replies each): given a telling that leaves the death out, she said that
+  someone had died in 6 of 12 conversations without those words, sometimes
+  speaking of Brannoc as alive, and that he was dead in 12 of 12 with them.
+  With tellings as they come: 19 of 20 without, 20 of 20 with.
 - **In the prompt**: the events that matter most to the NPC, at most 4 and 600
   characters, each with its day, how the NPC knows, what happened and who did
   it. How much one matters is its weight, halved with every half-life, times
@@ -1340,7 +1426,7 @@ on every line) before raising the budget again. The reply schema:
 {
   "success": "bool",
   "flavour_text": "string",
-  "item": {
+  "item": { // or null
     "base_type": "string", "name": "string", "description": "string",
     "tint": "#rrggbb",
     "tints": { "primary": "#rrggbb", "secondary": "#rrggbb", "trim": "#rrggbb" },
@@ -1351,7 +1437,15 @@ on every line) before raising the budget again. The reply schema:
 }
 ```
 
-`item` is left out on a failure, and `tints` when the item is not gear: the
+`item` is required, and `null` on a failure. It used to be optional, and the
+smart tier then left it out of 9 of 20 crafts it judged a success, which the
+engine has to refuse (#190). Since it must be written, 15 of 15 successes had
+a real item (12 of them for the request that failed 9 of 20 times), and 5 of 5
+impossible crafts were still judged a failure, with `null`. A success with
+`null` is refused like before, and not asked again: it was never seen, and the
+materials are kept.
+
+`tints` is left out when the item is not gear: the
 system prompt marks the worn base types "Gear." and asks for their three
 colours, following any the player names. Measured on the smart tier
 (Sonnet): about 4 s a judgement.
@@ -1466,7 +1560,7 @@ craft's cap) and tier 1 by the crafting rules (`CraftingRules.item_within_budget
 see [Crafting](#crafting)); its id is `quest_<quest id>`. The engine checks
 the proposal: every target must exist (item and material ids, NPC ids, place
 ids; a name such as "Glowcap", "Elowen" or "the forest edge" is accepted for
-its id), fetch counts are 1 to 10, a deliver must be something the giver owns
+its id, but only a whole one: a `glowcap_soup` is not taken for a glowcap), fetch counts are 1 to 10, a deliver must be something the giver owns
 and go to another NPC, a talk must be with another NPC, and the giver must own
 the reward and what it hands over. An invalid proposal is rejected with the
 reason ("objective 1: unknown item "dragon_egg"") and dropped; the NPC's

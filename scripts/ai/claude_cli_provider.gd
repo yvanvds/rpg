@@ -22,28 +22,32 @@ extends AiProvider
 ## Never [code]--bare[/code]: it turns off OAuth, and the owner logs in with a
 ## Claude subscription, not an API key.
 ##
-## [b]Isolation.[/b] The runtime AI must not see this repo's CLAUDE.md or
-## settings. The process runs in a neutral working dir ([member sandbox_dir],
-## user://ai_sandbox/ by default) with stdin from /dev/null, launched through
-## [code]/bin/sh -c 'cd "$1" && shift && exec "$@" </dev/null'[/code]
-## (OS.execute has no working-dir argument; [code]exec[/code] keeps the pid the
-## CLI's own, so a timeout can kill it). Without the /dev/null redirect
-## `claude -p` waits 3 s for stdin data on every call.
+## [b]Working dir.[/b] The CLI names its working dir in every request, and that
+## can change what the model answers (#185). So it is [constant WORK_DIR], the
+## same path for every player, which tells the model nothing about them (#188).
+## It exists on every Linux system, and only root can put a file in it or in /,
+## its only parent. Not / itself: there the smart tier named an unknown item in
+## nearly twice as many quest offers (docs/DESIGN.md, "Runtime AI providers").
+## The process is launched through [constant LAUNCH_SCRIPT]:
+## OS.execute has no working-dir or environment argument, and [code]exec[/code]
+## keeps the pid the CLI's own, so a timeout can kill it. Without stdin from
+## /dev/null `claude -p` waits 3 s for stdin data on every call.
 ##
-## What was found empirically (Claude Code 2.1.346, Dec 2026):
-## - A CLAUDE.md in the working dir or any parent IS loaded by default, even
-##   with [code]--system-prompt[/code]. [code]--setting-sources ""[/code] stops
-##   it (so does [code]user[/code]; [code]project[/code] lets it through).
-##   tests/test_claude_cli_live.gd checks this on every local run.
+## [b]Isolation.[/b] The runtime AI must not see this repo's CLAUDE.md, or any
+## other instructions, settings or memory of the player's own Claude Code. What
+## the CLI sends was recorded with a local server in place of the API (Claude
+## Code 2.1.353, #188); tests/test_claude_cli_live.gd repeats it on every local
+## run:
+## - By default it loads a CLAUDE.md in the working dir or a parent, the user's
+##   ~/.claude/CLAUDE.md, and the hooks in user and project settings, even with
+##   [code]--system-prompt[/code]. [code]--setting-sources ""[/code] stops all
+##   of these.
+## - It does not stop the CLI's auto memory for the working dir
+##   (~/.claude/projects/<dir>/memory/MEMORY.md): a player who has used Claude
+##   Code in the same dir has one. CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 does.
 ## - CLAUDE.md files under /tmp are never loaded, whatever the flags, so an
 ##   isolation test placed there would pass vacuously. The live test uses
-##   user:// (under $HOME) instead.
-## - User-level ~/.claude/CLAUDE.md: NOT verified. The owner's machine has no
-##   such file, and testing it would mean writing the owner's global Claude
-##   config or copying their login, neither of which an unattended run should
-##   do. By the CLI's own semantics it belongs to the "user" setting source,
-##   which [code]--setting-sources ""[/code] excludes. Tracked in issue #19;
-##   see docs/DESIGN.md, "Runtime AI providers".
+##   user:// (under $HOME) instead. One in / itself isn't loaded either.
 ##
 ## [b]Limits.[/b] The message and system prompt go on the command line, so
 ## each must stay under Linux's 128 KiB per-argument limit. stdout is read to
@@ -70,16 +74,18 @@ extends AiProvider
 const SETTING_MODEL_PREFIX := "rpg/ai/models/"
 const SETTING_STREAM := "rpg/ai/stream"
 const DEFAULT_MODELS := {TIER_FAST: "haiku", TIER_SMART: "sonnet"}
-const DEFAULT_SANDBOX_DIR := "user://ai_sandbox"
+## Where the CLI runs; see "Working dir" above before changing it.
+const WORK_DIR := "/usr"
 const SHELL := "/bin/sh"
 const EXECUTE_ANY := FileAccess.UNIX_EXECUTE_OWNER | FileAccess.UNIX_EXECUTE_GROUP \
 		| FileAccess.UNIX_EXECUTE_OTHER
-const LAUNCH_SCRIPT := "cd \"$1\" && shift && exec \"$@\" </dev/null"
+const LAUNCH_SCRIPT := "cd \"$1\" && shift && export CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 && exec \"$@\" </dev/null"
 
 ## CLI model alias per tier.
 var models := DEFAULT_MODELS.duplicate()
-## Working dir for the CLI; a user:// path or an absolute path.
-var sandbox_dir := DEFAULT_SANDBOX_DIR
+## Working dir for the CLI: an absolute path to an existing dir. Only tests
+## change it.
+var work_dir := WORK_DIR
 ## Name of the CLI executable, looked up on [member path_env].
 var cli_name := "claude"
 ## The PATH to search; defaults to the game's own PATH.
@@ -126,10 +132,10 @@ static func build_cli_args(model: String, system_prompt: String, user_message: S
 
 
 ## The argument list for [constant SHELL] that runs [param cli_path] with
-## [param cli_args] inside [param work_dir], with stdin from /dev/null.
-static func build_launch_args(cli_path: String, work_dir: String,
+## [param cli_args] inside [param dir], with stdin from /dev/null.
+static func build_launch_args(cli_path: String, dir: String,
 		cli_args: PackedStringArray) -> PackedStringArray:
-	var args := PackedStringArray(["-c", LAUNCH_SCRIPT, "sh", work_dir, cli_path])
+	var args := PackedStringArray(["-c", LAUNCH_SCRIPT, "sh", dir, cli_path])
 	args.append_array(cli_args)
 	return args
 
@@ -225,10 +231,6 @@ func _start_job(job: AiJob) -> AiResult:
 			_reported_missing = true
 			push_warning(message)
 		return AiResult.failure(message)
-
-	var work_dir := ProjectSettings.globalize_path(sandbox_dir)
-	if DirAccess.make_dir_recursive_absolute(work_dir) != OK:
-		return AiResult.failure("cannot create the AI sandbox dir %s" % work_dir)
 
 	var stream := streaming and job.on_partial.is_valid()
 	var cli_args := build_cli_args(models.get(job.tier, ""), job.system_prompt,

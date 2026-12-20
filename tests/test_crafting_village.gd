@@ -256,7 +256,8 @@ func test_a_failed_attempt_shows_the_flavour_text_and_keeps_the_materials() -> v
 	await _use_bench()
 	var before := _player.inventory.to_dict()
 	_fake.replies.append({"text": JSON.stringify({"success": false,
-			"flavour_text": "You bang flint on glowmoss until it is a green smear. Nothing flies."})})
+			"flavour_text": "You bang flint on glowmoss until it is a green smear. Nothing flies.",
+			"item": null})})
 	var outcome := await _craft({"flint": 1, "glowmoss": 2}, "a flying machine")
 	assert_false(outcome.success)
 	assert_string_contains(_panel.get_result_text(), "You bang flint on glowmoss until it is a green smear.")

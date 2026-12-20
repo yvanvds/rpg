@@ -629,20 +629,33 @@ func _giver_needs(quest: Quest) -> Dictionary:
 
 
 ## The material or item id [param ref] names: an id, or a name ("Glowcap",
-## "glowcaps"); "" when there is none.
+## "glowcaps", "leaf_carved_staff"), whatever its case, spaces and punctuation;
+## "" when there is none. The whole id or name must match: a part is not enough,
+## as "glowcap soup" is neither a glowcap nor a glowcap stew.
 func _resolve_item(ref: Variant) -> String:
-	if not ref is String or ref.strip_edges() == "":
+	if not ref is String:
 		return ""
 	var text: String = ref.strip_edges().to_lower()
-	for candidate in [text, text.replace(" ", "_"), text.trim_suffix("s"), text.replace(" ", "_").trim_suffix("s")]:
-		if world.has_item(candidate):
-			return candidate
-	for table in [world.materials, world.items]:
-		for id in table:
-			var item_name := str(table[id].get("name", "")).to_lower()
-			if item_name == text or item_name + "s" == text:
-				return id
+	if world.has_item(text):
+		return text
+	text = _letters(text)
+	if text == "":
+		return ""
+	for table: Dictionary in [world.materials, world.items]:
+		for id: String in table:
+			for known: String in [_letters(id), _letters(str(table[id].get("name", "")))]:
+				if known != "" and (text == known or text == known + "s"):
+					return id
 	return ""
+
+
+## [param text] in lower case with only its letters and digits.
+static func _letters(text: String) -> String:
+	var kept := ""
+	for c in text.to_lower():
+		if c.to_upper() != c or c.is_valid_int():
+			kept += c
+	return kept
 
 
 ## The NPC id [param ref] names: an id, a full name or a first name; "" when

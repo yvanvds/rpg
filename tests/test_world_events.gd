@@ -9,6 +9,7 @@ extends GutTest
 
 const WorldDataScript := preload("res://scripts/world/world_data.gd")
 const FIXTURE_DIR := "res://tests/fixtures/world/valid"
+const LiveTest := preload("res://tests/test_world_events_live.gd")
 
 
 class Clock:
@@ -431,16 +432,47 @@ func test_the_longest_telling_with_all_the_evidence_fits_in_the_prompt() -> void
 # --- In the prompt -----------------------------------------------------------
 
 
+## From replies of Marta's recorded in #186, shortened; only the last is made up.
+func test_the_live_test_tells_whether_a_reply_says_that_he_is_dead() -> void:
+	var says_dead := RegEx.create_from_string(LiveTest.SAYS_DEAD)
+	for reply: String in [
+			"They're saying Brannoc's dead, at his own forge, and half the street swears they heard his hammer.",
+			"Brannoc Ironvein's been done for, down at his forge.",
+			"They say Brannoc Ironvein's been cut down in his own forge.",
+			"Brannoc Ironvein is gone, they say, at his own forge.",
+			"He met his end at his smithy."]:
+		assert_not_null(says_dead.search(reply.to_lower()), reply)
+	for reply: String in [
+			"Something dreadful befell poor Brannoc at his smithy. I'd not speak ill of him now.",
+			"The worst of it is poor Brannoc, something dreadful at his forge, they say.",
+			"They say Brannoc went down in his forge, with blood all over the anvil.",
+			"The forge was where it ended for some poor soul. Brannoc's been in here as always.",
+			"The whole village has gone quiet, and Elowen's gone home. I've lost my appetite."]:
+		assert_null(says_dead.search(reply.to_lower()), reply)
+
+
+func test_a_telling_cannot_lose_that_someone_is_dead() -> void:
+	_killing({"dot": false})
+	_events.record("theft", "dot", "bo", "mill", {"dot": true})
+	_pass_hours(24)
+	var text := NpcNews.prompt_text("ada", _events, {"event:event_1": "Something dreadful befell Bo.",
+			"event:event_2": "Bo lost a thing or two."})
+	assert_string_contains(text, "Something dreadful befell Bo. Bo is dead. You do not know who did it.")
+	assert_string_contains(text, "Bo lost a thing or two. Dot did it.", "nothing to add to a theft")
+	var longest := NpcNews.prompt_text("ada", _events, {"event:event_1": "T".repeat(NpcMemory.MAX_TELLING_CHARS)})
+	assert_string_contains(longest, "T Bo is dead. ", "the longest telling still fits")
+
+
 func test_the_prompt_text_says_how_the_npc_knows_and_who_did_it_only_if_it_knows() -> void:
 	var event := _killing()
 	_pass_hours(80)
-	var tellings := {"event:event_1": "Bo is dead, they say."}
+	var tellings := {"event:event_1": "Bo went down, they say."}
 	assert_eq(NpcNews.prompt_text("ada", _events, {}),
 			"- day 1, first-hand: Bo was killed at the mill. The player you are talking to did it.")
 	assert_eq(NpcNews.prompt_text("cal", _events, tellings),
-			"- day 1, told by Ada: Bo is dead, they say. The player you are talking to did it.")
+			"- day 1, told by Ada: Bo went down, they say. Bo is dead. The player you are talking to did it.")
 	assert_eq(NpcNews.prompt_text("fen", _events, tellings),
-			"- day 1, a rumour from Ada: Bo is dead, they say. The player you are talking to did it.")
+			"- day 1, a rumour from Ada: Bo went down, they say. Bo is dead. The player you are talking to did it.")
 	assert_eq(NpcNews.prompt_text("cal", _events, {}), "", "never the plain facts")
 	assert_eq(NpcNews.prompt_text("gus", _events, {}), "", "he has not heard")
 	event.known.ada.erase("who_at")
@@ -516,6 +548,6 @@ func test_a_turn_puts_the_news_in_the_npcs_words_once_and_keeps_them() -> void:
 	assert_false(provider.received[0].user_message.contains("player"), "who did it is not in it")
 	for i in [1, 2]:
 		assert_string_contains(provider.received[i].system_prompt,
-				"- day 1, told by Dot: Bo is gone. Done in. You do not know who did it.")
+				"- day 1, told by Dot: Bo is gone. Done in. Bo is dead. You do not know who did it.")
 		assert_false(provider.received[i].system_prompt.contains("was killed"), "not the plain facts")
 	assert_eq(memory.tellings_by_id(), {"event:event_1": "Bo is gone. Done in."})

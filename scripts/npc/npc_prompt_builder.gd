@@ -120,7 +120,7 @@ static func build_system_prompt(npc_id: String, world: WorldDataScript, action_l
 	_add_section(parts, "Your neighbours and the factions, as you see them",
 			_relationships_text(npc, world))
 	_add_section(parts, "Your usual day", _schedule_text(npc, world))
-	_add_section(parts, "What you own (item id: name x count)", inventory_text(npc, world, inventory))
+	_add_section(parts, "What you own (item id x count)", inventory_text(npc, world, inventory))
 	if npc.get("quest_giver", false):
 		_add_section(parts, "A task you could ask a capable stranger to help with, when it comes up naturally",
 				npc.get("quest_seed", ""))
@@ -293,7 +293,8 @@ static func knows_name(memory: NpcMemory, player_name: String) -> bool:
 	return false
 
 
-## What the NPC owns, for the system prompt: "brass_cog: Brass cog x6, ..."
+## What the NPC owns, for the system prompt: "brass_cog x6, ...", with the name
+## too when the id does not say it ("smiths_hammer: Smith's hammer x1"),
 ## from [param inventory], or from the sheet's "inventory" when it is null.
 static func inventory_text(npc: Dictionary, world: WorldDataScript, inventory: Inventory = null) -> String:
 	var counts := {}
@@ -307,7 +308,10 @@ static func inventory_text(npc: Dictionary, world: WorldDataScript, inventory: I
 			counts[str(entry.item_id)] = counts.get(str(entry.item_id), 0) + int(entry.count)
 	var items := PackedStringArray()
 	for id in counts:
-		items.append("%s: %s x%d" % [id, world.item_name(id), counts[id]])
+		var item_name := world.item_name(id)
+		var said: bool = item_name == id or item_name.to_lower() == str(id).replace("_", " ")
+		var label: String = id if said else "%s: %s" % [id, item_name]
+		items.append("%s x%d" % [label, counts[id]])
 	return ", ".join(items)
 
 

@@ -194,3 +194,24 @@ func test_register_a_custom_action() -> void:
 	r.apply({"type": "wave"}, NPC)
 	assert_eq(log, ["wave"])
 	assert_eq(r.describe_for_prompt(), "- {\"type\": \"wave\"}: wave")
+
+
+func test_offer_quest_names_every_material_and_good_that_can_be_fetched() -> void:
+	var world: NpcKnowledge.WorldDataScript = autofree(NpcKnowledge.WorldDataScript.new())
+	world.load_dir(NpcKnowledge.WorldDataScript.DEFAULT_DIR)
+	var ids := NpcActionRegistry.fetchable_ids(world)
+	for id: String in world.materials:
+		assert_has(ids, id)
+	for npc_id: String in world.npc_ids():
+		for entry: Dictionary in world.get_npc(npc_id).inventory:
+			assert_has(ids, entry.item_id, "%s's goods" % npc_id)
+	assert_does_not_have(ids, "iron_sword", "gear is left out")
+	for id in ids:
+		assert_true(world.has_item(id), id)
+	var r := NpcActionRegistry.create_default(AllowAllHooks.new(), null, world)
+	var line := "|".join(ids)
+	assert_string_contains(r.describe_for_prompt(), "\"item_id\":\"<one of %s>\"" % line)
+	# The short description, while an offer waits (AllowAllHooks: always).
+	assert_string_contains(r.describe_for_prompt(NPC), "Fetch only: " + line)
+	assert_string_contains(NpcActionRegistry.create_default().describe_for_prompt(), "<item or material>",
+			"without a world")

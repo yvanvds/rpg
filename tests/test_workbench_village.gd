@@ -357,7 +357,8 @@ func test_a_failure_shows_the_flavour_text_and_untouched() -> void:
 	_panel.choose("glowmoss")
 	_panel.set_intent("a flying machine")
 	_fake.replies.append({"text": JSON.stringify({"success": false,
-			"flavour_text": "You bang flint on glowmoss until it is a green smear. Nothing flies."})})
+			"flavour_text": "You bang flint on glowmoss until it is a green smear. Nothing flies.",
+			"item": null})})
 	var outcome := await _craft_and_wait()
 	assert_false(outcome.success)
 	var text := _panel.get_result_text()

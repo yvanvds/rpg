@@ -115,5 +115,5 @@ func test_news_spreads_with_the_clock_is_told_in_advance_and_survives_a_save() -
 	assert_not_null(await UnwatchedWaits.next_emit(self, reply, TIMEOUT, "the reply"))
 	assert_eq(_tellings_made(), 0, "she has her telling already: the player does not wait for one")
 	assert_string_contains(_fake.received[0].system_prompt,
-			"- day 1, told by Elowen Thistlewood: %s You do not know who did it." % TELLING)
+			"- day 1, told by Elowen Thistlewood: %s Brannoc Ironvein is dead. You do not know who did it." % TELLING)
 	_village.conversation.close()

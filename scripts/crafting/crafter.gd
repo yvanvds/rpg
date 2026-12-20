@@ -36,13 +36,15 @@ const INTENT_MAX := 300
 ## The reply format. Values the engine checks itself (the base type, stat
 ## keys, the tint, counts) are plain strings and numbers here, so one bad
 ## value is cleaned on its own instead of failing the whole reply.
+## "item" is required, and null on a failure: while it could be left out, the
+## smart tier left it out of nearly half its successes too (#190).
 const RESPONSE_SCHEMA := {
 	"type": "object",
 	"properties": {
 		"success": {"type": "boolean"},
 		"flavour_text": {"type": "string"},
 		"item": {
-			"type": "object",
+			"type": ["object", "null"],
 			"properties": {
 				"base_type": {"type": "string"},
 				"name": {"type": "string"},
@@ -70,7 +72,7 @@ const RESPONSE_SCHEMA := {
 			"required": ["base_type", "name", "description", "tint", "stats", "consumed"],
 		},
 	},
-	"required": ["success", "flavour_text"],
+	"required": ["success", "flavour_text", "item"],
 	"additionalProperties": false,
 }
 
@@ -198,7 +200,7 @@ func build_system_prompt() -> String:
 	parts.append("""## How to answer
 Reply with one JSON object and nothing else:
 {"success": true or false, "flavour_text": "...", "item": {"base_type": "<base type id>", "name": "...", "description": "...", "tint": "#rrggbb", "tints": {"primary": "#rrggbb", "secondary": "#rrggbb", "trim": "#rrggbb"}, "tier": <whole number>, "stats": {"<stat>": <number>}, "consumed": [{"material_id": "<id>", "count": <whole number>}]}}
-Leave "item" out when success is false, and "tints" out when the item is not gear.""")
+"item" is null when success is false. Leave "tints" out when the item is not gear.""")
 	return "\n\n".join(parts)
 
 

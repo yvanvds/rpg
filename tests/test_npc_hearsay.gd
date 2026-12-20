@@ -9,6 +9,30 @@ const FIXTURE_DIR := "res://tests/fixtures/world/valid"
 const TELLING := "A port so big the gulls wear hats, they say."
 const QUESTION := "Have you ever been to Farport?"
 const HEARSAY_TITLE := "What you know only by hearsay"
+## What ends the request for a telling of a long text, after the truth.
+const ASK := "Now write what is left of it when it reaches Ada at tenth hand: one or two things at most, " \
+		+ "in other words, the rest lost."
+## Tellings of Gearhaven that the fast tier gave when it answered without
+## thinking (#185), and some it gave when it thought first.
+const EXACT: Array[String] = [
+	"Gearhaven, that gnome city down the river? Terraces cut into a gorge, and the old wheels turned by a waterfall. "
+			+ "Someone swore the soot now falls on the lower streets like snow, and that the rich have bought up the "
+			+ "boilers.",
+	"Gearhaven, the gnomes' city? Terraces round a gorge, brass roofs and smokestacks, and something about a rail "
+			+ "line. The rich have bought up the boilers, they say, and the soot down the lower streets falls like snow.",
+	"Gearhaven, the gnomes' city? Far down the river, they say, built up a gorge with smokestacks over the roofs. "
+			+ "Something about the Hall of Patents and inventors queuing for ages.",
+	"Gearhaven, is it? Some little gnome town far down the river, they say the soot falls on the lower streets like "
+			+ "winter snow. And the moneyed folk have bought up the boilers, so the poor get the grime.",
+]
+const VAGUE: Array[String] = [
+	"Gearhaven? Gnomes' town down the river, all clanking engines. They say rich folk own every boiler now, and soot "
+			+ "lies thick as winter on the poor folk's streets.",
+	"Gearhaven, is it? Little folk's city, clinging to cliffs a long way off. Heard the soot's so thick down low that "
+			+ "the poor can't keep a clean shirt, and the rich have bought up every engine going.",
+	"They say Gearhaven is the gnomes' big city, far off downriver, all smoke and brass. Rich folk own most of the "
+			+ "furnaces now, and the lower streets are black with grime, which I'd not want on my washing.",
+]
 
 var _world: WorldDataScript
 var _provider: FakeAiProvider
@@ -99,6 +123,62 @@ func test_a_failed_blur_leaves_the_entry_out_and_is_tried_again_next_time() -> v
 	_say("Oh, that Farport.")
 	await brain.take_turn("Are you sure?")
 	assert_eq(_memory.tellings_by_id(), {"lore:farport": TELLING}, "named in the recent lines: tried again")
+
+
+func _gearhaven() -> String:
+	var world: WorldDataScript = autofree(WorldDataScript.new())
+	world.load_dir(WorldDataScript.DEFAULT_DIR)
+	return world.get_lore_entry("gearhaven").text
+
+
+func test_a_telling_that_keeps_too_much_of_a_long_text_is_too_exact() -> void:
+	var entry := _gearhaven()
+	for telling in EXACT:
+		assert_true(NpcHearsay.is_too_exact(telling, "Gearhaven", entry), telling)
+	for telling in VAGUE:
+		assert_false(NpcHearsay.is_too_exact(telling, "Gearhaven", entry), telling)
+	assert_true(NpcHearsay.is_too_exact("All I know: lifts run on COUNTERWEIGHTS, and...", "Gearhaven", entry),
+			"five words in a row of it")
+	assert_false(NpcHearsay.is_too_exact("All I know: lifts run on ropes.", "Gearhaven", entry))
+	assert_false(NpcHearsay.is_too_exact("", "Gearhaven", entry))
+
+
+func test_a_short_text_such_as_news_may_be_told_as_it_is() -> void:
+	var news := "Brannoc Ironvein was killed at Brannoc's smithy."
+	assert_eq(NpcHearsay.blur_message("the killing", news, _world.get_npc("ada")), "The truth about the killing:\n" + news,
+			"asking to lose most of it would lose that he is dead")
+	assert_false(NpcHearsay.is_too_exact(news, "the killing of Brannoc Ironvein", news))
+
+
+func test_a_telling_that_is_too_exact_is_asked_for_once_more() -> void:
+	var ada := _world.get_npc("ada")
+	var entry := _gearhaven()
+	_telling(EXACT[0])
+	_telling(VAGUE[0])
+	assert_eq(await NpcHearsay.telling_of("x", "Gearhaven", entry, ada, _memory, _provider), VAGUE[0])
+	assert_eq(_memory.tellings_by_id(), {"x": VAGUE[0]})
+	assert_eq(_provider.received.size(), 2)
+	for job in _provider.received:
+		assert_eq(job.user_message, "The truth about Gearhaven:\n%s\n\n%s" % [entry, ASK], "the task comes last")
+	assert_lte(_provider.received[1].timeout_sec, _provider.received[0].timeout_sec, "both share one limit")
+
+	_provider.received.clear()
+	_memory.clear()
+	_telling(EXACT[0])
+	_telling(EXACT[1])
+	_telling(VAGUE[0])
+	assert_eq(await NpcHearsay.telling_of("x", "Gearhaven", entry, ada, _memory, _provider), "", "no third try")
+	assert_eq(_provider.received.size(), 2)
+	assert_eq(_memory.tellings, [], "nothing is kept")
+
+
+func test_the_second_try_gets_only_the_time_that_is_left() -> void:
+	var entry := _gearhaven()
+	_provider.replies.append({"text": JSON.stringify({"telling": EXACT[0]}), "delay_sec": 0.3})
+	_telling(VAGUE[0])
+	await NpcHearsay.telling_of("x", "Gearhaven", entry, _world.get_npc("ada"), _memory, _provider, 5.0)
+	assert_eq(_provider.received.size(), 2)
+	assert_between(_provider.received[1].timeout_sec, 0.1, 4.75)
 
 
 func test_several_rumours_in_one_turn_are_told_as_far_as_the_cap_goes() -> void:
