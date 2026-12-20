@@ -28,6 +28,9 @@ var will_tell := ""
 ## (NpcSuspicion): [code]{"event": event id, "delta": int}[/code], the delta as
 ## far as it took effect; {} for nothing.
 var suspicion_delta := {}
+## True when the NPC does not talk with the player (they are banished, LawBook):
+## what it said is all it says, and the conversation is over.
+var sent_away := false
 ## How far the turn moved the NPC's attitude to the player (NpcMemory);
 ## 0 without a memory.
 var attitude_delta := 0

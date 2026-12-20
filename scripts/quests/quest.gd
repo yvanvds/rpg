@@ -24,6 +24,12 @@ extends RefCounted
 ## inventory (taken from it, and held by the quest, when the quest is
 ## accepted), or an item made for the quest within a small power budget
 ## (held from the start).
+##
+## An order ([member ordered_by]) is a quest nobody offered: whoever keeps the law
+## put it on the player (LawBook, QuestLog.impose). It is under way at once, has
+## no reward, and is completed as soon as its objectives are done. A fetch in it
+## may have an [code]"or"[/code], [code]{"item_id", "count"}[/code]: what will do
+## instead.
 
 const OFFERED := "offered"
 const ACTIVE := "active"
@@ -44,6 +50,9 @@ const REWARD_CRAFTED := "crafted"
 var id := ""
 ## The id of the NPC who offered it.
 var giver := ""
+## For an order, who gave it ("the village council"); [member giver] is then the
+## first of them. "" for a quest.
+var ordered_by := ""
 var title := ""
 var description := ""
 ## One of [constant STATES].
@@ -65,6 +74,11 @@ func is_open() -> bool:
 ## Whether every objective is done.
 func all_done() -> bool:
 	return objectives.all(func(o: Dictionary) -> bool: return o.get("done", false))
+
+
+## Whether whoever keeps the law put it on the player.
+func is_order() -> bool:
+	return ordered_by != ""
 
 
 ## The reward as an Item, or null.
@@ -90,15 +104,11 @@ func reward_text() -> String:
 static func objective_text(objective: Dictionary, world: Object, ids := false) -> String:
 	var npc_name := func(id: String) -> String:
 		return id if ids else NpcPromptBuilder.npc_display_name(world.get_npc(id))
-	var item_name := func(id: String) -> String:
-		return id if ids else world.item_name(id)
-	var count := int(objective.get("count", 1))
-	var things := func() -> String:
-		var thing: String = item_name.call(str(objective.get("item_id", "")))
-		return thing if count == 1 else "%d × %s" % [count, thing]
+	var things := func() -> String: return things_text(objective, world, ids)
 	match str(objective.get("type", "")):
 		FETCH:
-			return "Bring %s to %s" % [things.call(), npc_name.call(str(objective.get("npc_id", "")))]
+			var instead := " (or %s)" % things_text(objective["or"], world, ids) if objective.has("or") else ""
+			return "Bring %s%s to %s" % [things.call(), instead, npc_name.call(str(objective.get("npc_id", "")))]
 		DELIVER:
 			return "Take %s to %s" % [things.call(), npc_name.call(str(objective.get("npc_id", "")))]
 		VISIT:
@@ -110,11 +120,20 @@ static func objective_text(objective: Dictionary, world: Object, ids := false) -
 	return "?"
 
 
+## "3 × Glowcap": the "item_id" and "count" of [param entry].
+static func things_text(entry: Dictionary, world: Object, ids := false) -> String:
+	var id := str(entry.get("item_id", ""))
+	var thing: String = id if ids else world.item_name(id)
+	var count := int(entry.get("count", 1))
+	return thing if count == 1 else "%d × %s" % [count, thing]
+
+
 ## The quest as plain JSON data, for a save. [method from_dict] reads it back.
 func to_dict() -> Dictionary:
 	return {
 		"id": id,
 		"giver": giver,
+		"ordered_by": ordered_by,
 		"title": title,
 		"description": description,
 		"state": state,
@@ -135,6 +154,7 @@ static func from_dict(data: Variant) -> Quest:
 	var quest := Quest.new()
 	quest.id = str(data.id)
 	quest.giver = str(data.giver)
+	quest.ordered_by = str(data.get("ordered_by", ""))
 	quest.title = str(data.get("title", ""))
 	quest.description = str(data.get("description", ""))
 	quest.state = str(data.state)
@@ -148,9 +168,13 @@ static func from_dict(data: Variant) -> Quest:
 		for key in ["count", "progress"]:
 			if objective.has(key):
 				objective[key] = int(objective[key])
+		if objective.get("or") is Dictionary:
+			objective["or"].count = int(objective["or"].get("count", 1))
+		else:
+			objective.erase("or")
 		objective.done = bool(objective.get("done", false))
 		quest.objectives.append(objective)
-	if data.get("reward") is Dictionary:
+	if data.get("reward") is Dictionary and not data.reward.is_empty():
 		quest.reward = data.reward.duplicate(true)
 		quest.reward.count = int(quest.reward.get("count", 1))
 		quest.reward.held = bool(quest.reward.get("held", false))

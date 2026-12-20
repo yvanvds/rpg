@@ -30,6 +30,9 @@ func test_game_data_has_the_first_village() -> void:
 	assert_eq(world.villages.size(), 1)
 	for place_id in ["smithy", "tavern", "well", "workshop", "crafting_bench", "forest_edge"]:
 		assert_false(world.get_place(place_id).is_empty(), "place \"%s\" exists" % place_id)
+	assert_eq(world.get_village("mossbrook").law.members, ["marta", "fizzwick"])
+	for village: Dictionary in world.villages.values():
+		assert_true(village.has("law"), "%s has a law" % village.name)
 	var quest_givers := world.npcs.values().filter(func(npc: Dictionary) -> bool:
 		return npc.get("quest_giver", false))
 	assert_eq(quest_givers.size(), 1, "one quest giver")
@@ -84,6 +87,65 @@ func test_lore_entries_come_from_their_files_and_from_the_places() -> void:
 	assert_eq(world.get_lore_entry("nothing"), {})
 
 
+## A law with nothing wrong in it for the village of the valid fixture.
+static func _law(changes := {}) -> Dictionary:
+	var law := {"enforcer": "reeve", "called": "the reeve", "manner": "Strict.", "members": ["bo"], "seat": "inn",
+			"crimes": {"theft": 40.0}, "penalties": ["dismiss", "restitution", "banish"],
+			"fine": {"item_id": "flour", "weight_each": 5.0},
+			"petition": {"by": "go_between", "npc": "ada", "place": "mill"}}
+	law.merge(changes, true)
+	return law
+
+
+func test_a_law_is_checked_one_line_per_problem() -> void:
+	var world := _load(VALID_DIR)
+	var hamlet := world.get_village("hamlet")
+	var cases := {
+		"": [{}, {"petition": {"by": "letter", "place": "mill"}}],
+		"\"enforcer\" must be one of council, reeve, watch, none, got \"king\"": [{"enforcer": "king"}],
+		"\"called\" must be a non-empty string": [{"called": ""}],
+		"unknown field \"jail\"": [{"jail": "inn"}],
+		"\"members\" names unknown NPC \"cy\"": [{"members": ["bo", "cy"]}],
+		"\"seat\" names \"moon\", which is no place in Hamlet": [{"seat": "moon"}],
+		"\"crimes\" has \"kindness\", which is no kind of event that can be a crime": [{"crimes": {"kindness": 10.0}}],
+		"\"crimes\" has \"report\", which is no kind of event that can be a crime": [{"crimes": {"report": 10.0}}],
+		"\"crimes\" has \"sloth\", which is no kind of event that can be a crime": [{"crimes": {"sloth": 10.0}}],
+		"\"crimes.theft\" must be a number from 1 to 100": [{"crimes": {"theft": 101.0}}, {"crimes": {"theft": "much"}}],
+		"the penalty \"arrest\" is reserved until there is combat": [{"penalties": ["dismiss", "arrest"]}],
+		"unknown penalty \"stocks\" (expected one of %s)" % ", ".join(LawBook.PENALTIES): [{"penalties": ["stocks"]}],
+		"the penalty \"dismiss\" is there twice": [{"penalties": ["dismiss", "dismiss"]}],
+		"the penalty \"call_watch\" needs a neighbouring village with a watch": [{"penalties": ["call_watch"]}],
+		"\"fine.item_id\" names unknown item \"gold\"": [{"fine": {"item_id": "gold", "weight_each": 5.0}}],
+		"\"fine.weight_each\" must be a number over 0": [{"fine": {"item_id": "flour", "weight_each": 0.0}}],
+		"\"petition.by\" must be one of go_between, letter, got \"dove\"": [{"petition": {"by": "dove", "place": "mill"}}],
+		"\"petition.place\" names unknown place \"moon\"": [{"petition": {"by": "letter", "place": "moon"}}],
+		"\"petition.place\" is the seat itself": [{"petition": {"by": "letter", "place": "inn"}}],
+		"\"petition.npc\" names unknown NPC \"cy\"": [{"petition": {"by": "go_between", "npc": "cy", "place": "mill"}}],
+		"the go-between \"bo\" is a member": [{"petition": {"by": "go_between", "npc": "bo", "place": "mill"}}],
+	}
+	for problem: String in cases:
+		for changes: Dictionary in cases[problem]:
+			world.errors.clear()
+			hamlet["law"] = _law(changes)
+			world._check_law("places/hamlet.json", hamlet)
+			assert_eq(Array(world.errors), ["places/hamlet.json: \"law\": " + problem] if problem != "" else [],
+					JSON.stringify(changes))
+
+	world.errors.clear()
+	hamlet["law"] = _law({"penalties": ["restitution", "fine", "banish"]})
+	hamlet.law.erase("fine")
+	hamlet.law.erase("petition")
+	world._check_law("places/hamlet.json", hamlet)
+	assert_eq(world.errors.size(), 3, "no fine (twice) and no way back")
+	world.errors.clear()
+	hamlet["law"] = {"enforcer": "none"}
+	world._check_law("places/hamlet.json", hamlet)
+	assert_eq(world.errors, PackedStringArray())
+	hamlet.law["members"] = ["bo"]
+	world._check_law("places/hamlet.json", hamlet)
+	assert_eq(Array(world.errors), ["places/hamlet.json: \"law\": nobody enforces it, so it has no \"members\""])
+
+
 func test_broken_fixture_reports_specific_errors() -> void:
 	var world := _load(BROKEN_DIR)
 	var expected := PackedStringArray([
@@ -109,6 +171,8 @@ func test_broken_fixture_reports_specific_errors() -> void:
 		"npcs/ada.json: \"relationships.ties.cy\" must be one of kin, friend",
 		"places/hamlet.json: \"neighbours\" names the village itself",
 		"places/hamlet.json: \"neighbours\" names unknown village \"atlantis\"",
+		"places/hamlet.json: \"law\": the penalty \"arrest\" is reserved until there is combat",
+		"places/hamlet.json: \"law\": \"members\" names unknown NPC \"nobody\"",
 		"npcs/cy.json: \"faction\" names unknown faction \"cult\"",
 		"npcs/cy.json: schedule \"evening\" names unknown place \"moon\"",
 		"npcs/cy.json: inventory[0].count must be a whole number >= 1",

@@ -267,17 +267,18 @@ static func text(event: Dictionary, npc_id: String, events: WorldEvents) -> Stri
 
 
 ## What [param npc_id]'s prompt says of how it deals with the player for what it
-## suspects them of; "" for nothing out of the ordinary.
-static func situation_text(npc_id: String, events: WorldEvents) -> String:
+## suspects them of; "" for nothing out of the ordinary. With [param barred] the
+## law forbids it to trade with them, and the prompt says that already.
+static func situation_text(npc_id: String, events: WorldEvents, barred := false) -> String:
 	var why := suspected(npc_id, events, REFUSE_TRADE)
 	if why.is_empty():
 		return ""
 	var to_raise := matter(npc_id, events)
 	var refusal := "You will not trade with them or give them anything, unless forced, because of %s."
 	if to_raise.is_empty():
-		return refusal % events.title(why[0], npc_id)
-	return "Before anything else, bring up %s and ask them to answer for it. " % events.title(to_raise, npc_id) \
-			+ refusal % "that"
+		return refusal % events.title(why[0], npc_id) if not barred else ""
+	var raise := "Before anything else, bring up %s and ask them to answer for it." % events.title(to_raise, npc_id)
+	return raise if barred else "%s %s" % [raise, refusal % "that"]
 
 
 ## What [param npc_id] has against the player in [param event], for a report:

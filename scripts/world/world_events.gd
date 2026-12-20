@@ -42,7 +42,8 @@ extends RefCounted
 ## Optional, in an event: "times", when it happened more than once
 ## ([method repeat]), "held" and "told_from" ([method hold]), "looks", what
 ## whoever did it looked like, and, for a theft, "taken",
-## [code]{item id: {"name": String, "count": int}}[/code] ([method add_taken]),
+## [code]{item id: {"name": String, "count": int}}[/code] ([method add_taken]), with
+## "returned", how many the owner has back ([method give_back]),
 ## and "site", [x, y, z], where it can be discovered. In an NPC's knowledge:
 ## "tells", when it does not tell everyone, "looks_at" and "looks_source", when
 ## it knows those looks, and "found", the name of a stolen item it has seen on
@@ -293,6 +294,38 @@ func find_stolen(npc_id: String, item: Item) -> void:
 			add_witness(event, npc_id, false)
 			event.known[npc_id]["found"] = item.display_name
 		return
+
+
+## [param npc_id] gets [param count] of [param item] from the player. When they
+## were stolen from that NPC, they are back where they belong.
+func give_back(npc_id: String, item: Item, count: int) -> void:
+	if item.owner != npc_id:
+		return
+	for i in range(events.size() - 1, -1, -1):
+		var event := events[i]
+		if event.kind != "theft" or event.target != npc_id or not still_gone(event).has(item.id):
+			continue
+		var back := mini(count, still_gone(event)[item.id])
+		var thing: Dictionary = event.taken[item.id]
+		thing["returned"] = int(thing.get("returned", 0)) + back
+		count -= back
+		if count == 0:
+			return
+
+
+## What was taken in [param event] and not given back: item id -> count.
+static func still_gone(event: Dictionary) -> Dictionary:
+	var gone := {}
+	for id: String in event.get("taken", {}):
+		var thing: Dictionary = event.taken[id]
+		if int(thing.count) > int(thing.get("returned", 0)):
+			gone[id] = int(thing.count) - int(thing.get("returned", 0))
+	return gone
+
+
+## Whether anything that was taken in [param event] was given back.
+static func any_returned(event: Dictionary) -> bool:
+	return event.get("taken", {}).values().any(func(thing: Dictionary) -> bool: return thing.get("returned", 0) > 0)
 
 
 ## Notes that [param event] happened once more, in the same breath: it stays
@@ -547,6 +580,11 @@ func _village(npc_id: String) -> String:
 	return str(_world.village_of(_world.get_npc(npc_id)).get("id", ""))
 
 
+## The id of the village that [param place] is in, or is; "" for neither.
+func village_at(place: String) -> String:
+	return place if _world.villages.has(place) else str(_world.get_place(place).get("village", ""))
+
+
 func _neighbours(a: String, b: String) -> bool:
 	return b in _world.get_village(a).get("neighbours", []) or a in _world.get_village(b).get("neighbours", [])
 
@@ -619,7 +657,7 @@ func _is_evidence(seen: Dictionary) -> bool:
 ## if it happened to that NPC. With "(3 times)" when it happened that often.
 func describe(event: Dictionary, npc_id := "") -> String:
 	var itself: bool = npc_id != "" and event.target == npc_id
-	var text := "%s %s %s%s at %s." % ["You" if itself else _sentence_start(person(event.target)),
+	var text := "%s %s %s%s at %s." % ["You" if itself else sentence_start(person(event.target)),
 			"were" if itself else "was", KINDS[event.kind].happened,
 			" (%d times)" % times(event) if times(event) > 1 else "", _place_name(event.place)]
 	return text if event.detail == "" else "%s %s" % [text, event.detail]
@@ -635,7 +673,7 @@ func title(event: Dictionary, npc_id := "") -> String:
 ## "Brannoc Ironvein is dead.", or "" for nothing.
 func outcome(event: Dictionary) -> String:
 	var text: String = KINDS[event.kind].get("outcome", "")
-	return text if text == "" else text % _sentence_start(person(event.target))
+	return text if text == "" else text % sentence_start(person(event.target))
 
 
 ## Where [param event] happened: "Brannoc's smithy".
@@ -657,7 +695,8 @@ static func _cut(text: String, limit: int) -> String:
 	return text if text.length() <= limit else text.left(limit - 1) + "…"
 
 
-static func _sentence_start(text: String) -> String:
+## [param text] with a capital.
+static func sentence_start(text: String) -> String:
 	return text.left(1).to_upper() + text.substr(1)
 
 
@@ -725,6 +764,8 @@ static func _read_evidence(entry: Dictionary, event: Dictionary) -> void:
 		var thing: Variant = entry.taken[id]
 		if thing is Dictionary:
 			event.taken[id] = {"name": str(thing.get("name", id)), "count": maxi(int(thing.get("count", 1)), 1)}
+			if thing.has("returned"):
+				event.taken[id]["returned"] = int(thing.returned)
 
 
 func _read_sightings(saved: Variant) -> void:

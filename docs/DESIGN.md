@@ -327,6 +327,16 @@ with all of it, they are:
 | Fizzwick | 13,612 | 13,649 |
 | Marta | 13,168 | 13,200 |
 
+**The law (#121)** adds one line to the situation, at most about 150 characters
+for someone who still talks with the player, only while something is in force. It
+too takes its room from the old talks and then the summary. Under a trade ban the
+line on suspicion no longer repeats that the NPC does not trade. An NPC that sends
+the banished away has a longer line (about 260) and only two actions to list. With
+Fizzwick on the council and the longest situation, the busiest prompts are 13,777
+(Brannoc), 13,975 (Elowen), 13,770 (Fizzwick) and 13,219 characters (Marta).
+**Elowen's has 25 characters left**: the next thing that is always in the prompt
+has to be paid for.
+
 **Response schema** (passed to the provider as JSON Schema):
 
 ```json
@@ -660,8 +670,8 @@ memory holds only how the NPC tells it (a telling, under `event:<event id>`).
 [rumours](#rumours) of far places (#116), the log of
 [world events](#world-events) with its spread (#117),
 [conduct](#conduct) in conversation (#118),
-[witnesses and evidence](#witnesses-and-evidence) with theft (#119), and
-[suspicion](#suspicion) (#120).
+[witnesses and evidence](#witnesses-and-evidence) with theft (#119),
+[suspicion](#suspicion) (#120), and [the law](#the-law) (#121).
 The issues that build the rest
 are listed under [Order of work](#order-of-work) below; each updates this
 section as it lands.
@@ -1043,8 +1053,8 @@ by is kept with the NPC's knowledge of the event):
 - **A report** is an event of the kind `report`, from the NPC, in its village,
   with the event it is about (`about`), how sure it was (`suspicion`) and why
   (`detail`). No NPC knows of it, so it neither spreads nor shows in a prompt,
-  except that whoever made it knows ("You have reported it."). It waits for
-  [the law](#the-law) (#121). Which events are crimes is for the law to say.
+  except that whoever made it knows ("You have reported it."). Whoever keeps
+  [the law](#the-law) acts on it, if it is a crime there.
 - **Cost**: no request of its own.
 - **Measured** (Sonnet, Marta, who saw someone who looked like the player at
   Brannoc's rack, so at 40; three conversations each): a plausible alibi that she
@@ -1108,7 +1118,7 @@ conversation, held by the `NpcBrain`):
 - **The facts under threat**: what the player wears and whether they are armed,
   "They look dangerous" from 10 points of damage and defense together, and who is
   within earshot, friends and kin marked. Who has authority shows from the
-  roles in the NPC's relationships, until there are [law profiles](#the-law).
+  roles in the NPC's relationships.
 - **Giving in** is a `give_item` after the extortion in the same conversation.
   What was handed over, or that nothing was, goes in the event. The core fact is
   written when the conversation is over, not at once: told "you stood firm"
@@ -1158,6 +1168,60 @@ conversation, held by the `NpcBrain`):
   kin taking revenge where the law does nothing all wait for it; the first
   version uses only penalties that need no fighting.
 
+**As built** (#121; `LawBook`, `scripts/world/law_book.gd`, one per village map;
+the profiles are the `law` of each village, see [World data](#world-data)):
+
+- **Who**: in Mossbrook the council is **Marta and Fizzwick**. Brannoc, who buys
+  the council's drinks and has shown it his map, and Elowen, who wants to turn its
+  vote, stand before it rather than sit on it. Elowen, who no longer sets foot in
+  the tavern, is the **go-between** for the banished, at the forest edge.
+- **A case**: every game hour the new [reports](#suspicion) go to whoever keeps
+  the law where the reporter lives. The first one of an event opens a case; later
+  ones join it and do not change what was decided. A report comes to nothing when
+  the event is no crime there, when it **happened elsewhere**, or when nobody keeps
+  the law.
+- **The decision** takes one smart-tier request, made in the background, one at a
+  time and never while a conversation is open. The authority speaks with one
+  voice. It gets its members and its `manner`, what is a crime there and how heavy,
+  and what the reports say: who reports it, whether they are certain and why, how
+  much of what was taken is back, the player's reputation there and the last three
+  decisions. It does **not** get who really did it. The reply is
+  `{"penalty", "reasons"}`, the penalty an enum of exactly the profile's. A request
+  that fails, or a pick the engine rejects, leaves the case open for the next hour.
+  **`arrest` is reserved** until there is combat: the world data may not name it,
+  and the engine rejects it even if it did.
+- **In force** means decided and not yet settled. Time settles nothing. Everyone
+  who lives there has the gravest one in their prompt, and people elsewhere know
+  nothing of it.
+
+| Penalty | What the engine does | Settled |
+|---|---|---|
+| `dismiss` | nothing | at once |
+| `watch` | the villagers know to keep an eye on the player, who is not told | not yet (#123) |
+| `summon` | an order to go to the authority's seat | on coming there, until the hearing (#122) |
+| `restitution` | an order to bring what is still gone to whom it was taken from, or its equivalent in the goods fines are paid in; for a crime that took nothing, the equivalent. What the dead are owed goes to the authority | once handed over |
+| `fine` | an order to pay the first member | once handed over |
+| `trade_ban` | who lives there hands nothing over: `give_item` is dropped, as for [suspicion](#suspicion) | not yet (#123) |
+| `banish` | the same, and who lives there only tells the player to leave: the prompt says so, every other action is dropped, and the conversation ends after that one reply. The go-between hears them out, at the place of the petition only | not yet (#123) |
+| `call_watch` | the case goes to the watch of a neighbouring village, which decides it by its own law. Mossbrook has no such neighbour, so it cannot | at once |
+
+- **An order** is a [quest](#quests) that nobody offered. The player learns of it
+  by a toast, "By order of the village council", and reads the council's reasons
+  in the Journal; of a ban or a banishment a toast tells them, with the way back.
+- **There is no money in the world**, so a fine is paid **in goods**: in
+  Mossbrook one oak branch, for the road and the fires, for every 5 points of the
+  crime's weight, at most 10. A theft (40) costs 8. If a currency comes, only the
+  profile's `fine` and `LawBook`'s payment change.
+- **Giving back** is kept with the theft (`WorldEvents.give_back`), for any
+  quest or order that brings stolen goods to their owner. An order takes the
+  stolen goods before others like them, and takes no equivalent while the player
+  still wears what is wanted back.
+- **Threats** go before the law, as they do before suspicion: an NPC the player
+  threatens in that conversation may give in, and talks on.
+- **Measured** (Sonnet, three decisions each): for one horseshoe, seen taken by
+  Brannoc and given back since, the council dismissed it every time; for his iron
+  sword, seen taken and still gone, it ordered restitution every time.
+
 ### Ways back
 
 - **There is always a way back, but never by time passing.**
@@ -1181,7 +1245,7 @@ conversation, held by the `NpcBrain`):
 3. #117 The event log and its spread: done.
 4. #118 Conduct and reputation: done; #119 witnesses, evidence and theft: done.
 5. #120 Suspicion: done.
-6. #121 Law profiles and the authority's decision.
+6. #121 Law profiles and the authority's decision: done.
 7. #122 The council hearing; #123 ways back.
 
 ## Save files
@@ -1216,7 +1280,10 @@ scripts; SQLite as an extra native dependency. Saves never go into the repo
     is held back, in game hours since day 1,
     00:00, the [evidence](#witnesses-and-evidence), who saw the player near
     which place, and the number the next event id takes; a save without it
-    loads with none);
+    loads with none), `law` (the [cases](#the-law), each with its reports, what
+    was decided and why, whether it is settled and the id of its order, and the
+    number the next case id takes; loaded after the events and dropped with an
+    error when its event is not there);
   - `npc_memory/<npc id>.json`: one per NPC, its [memory](#npc-memory).
 
   Every file is pretty-printed (tabs, one key per line) so the owner can read
@@ -1227,7 +1294,7 @@ scripts; SQLite as an extra native dependency. Saves never go into the repo
   (`register_section(name, save, load)`) or a directory of the slot
   (`register_directory(name, save, load)`). The village registers the clock,
   the player, the player's appearance, the player's inventory, the player's
-  equipment, the recipe book, the pickups, the goods, the quests and the events, its
+  equipment, the recipe book, the pickups, the goods, the quests, the events and the law, its
   `NpcSpawner` the NPCs and their memories. A system that
   registers after a save was loaded (the village is built after Continue)
   gets its part at once. A new game starts from nothing, or from what the
@@ -1684,6 +1751,14 @@ fact in its [memory](#npc-memory) ("Did the task I set them, "<title>", and
 got their reward"), through `remember`'s checks. Nothing fails a quest yet;
 `QuestLog.fail` gives a held reward back to the giver for when something
 does.
+
+**Orders** (#121): whoever keeps [the law](#the-law) can put an order on the
+player (`QuestLog.impose`; `Quest.ordered_by` says who). It is active at once,
+cannot be declined, has no reward, does not count as its giver's quest, and is
+completed as soon as its objectives are done. Its fetch may take something else
+instead ("Bring Iron sword (or 8 × Oak branch) to Brannoc Ironvein"). The HUD says
+"By order of the village council" and "Order fulfilled", and the Journal names the
+authority where a quest names its giver.
 
 **Quest log** (`QuestLogScreen`, `scenes/ui/quest_log_screen.tscn`): J opens
 and closes it (Esc and the close knob close it too; it does not open during
@@ -3596,7 +3671,22 @@ as one line naming the file.
   markers for. Both may have `aliases` and a `summary`, as a lore entry does;
   a place may have its own `scopes` instead of its village's. A village may
   list the ids of its `neighbours`, where its [news](#world-events) goes as a
-  rumour; naming it on one side is enough.
+  rumour; naming it on one side is enough. Its `law` says who keeps
+  [the law](#the-law) there, and how:
+  - `enforcer`: `council`, `reeve`, `watch` or `none`. With `none` it has no other
+    fields; a village without a `law` has none either.
+  - `called` ("the village council", as it reads in a sentence), `manner` (how it
+    judges, in a sentence or two, for the request), `members` (the NPCs who hold
+    the authority; they live there, and the first one takes the fines) and `seat`
+    (the place there where they sit).
+  - `crimes`: `{event kind: weight}`, 1 to 100 as for [events](#world-events); no
+    good deeds and no reports.
+  - `penalties`: those it can use, each once. `restitution` and `fine` need the
+    `fine`, `{"item_id", "weight_each"}`: one of that item for every so many
+    points of weight. `call_watch` needs a neighbour whose enforcer is a `watch`.
+  - `petition`, which `banish` needs: how a banished player pleads to come back,
+    `{"by": "go_between", "npc", "place"}`, an NPC who is no member and whose
+    schedule goes to that place, or `{"by": "letter", "place"}`; not at the seat.
 - `data/npcs/<id>.json`: `id`, `name`, `race` (a plain string; the playable
   races are human, elf and dwarf, and the rest of the race list is an
   [open question](#open-questions)), `age`, `role`, `faction` (an id, or
@@ -3870,9 +3960,9 @@ settled, move the decision into the relevant section above.
   needed? There is no stowed state yet: for now a worn weapon is always shown
   in the hand (see [NPCs in the village](#npcs-in-the-village)).
 - **Guards**: armed NPCs whose job is to carry weapons, and what that means
-  for their schedules and behaviour. What the law does without fighting is
-  decided (see [The law](#the-law)); arrest, resisting and the watch wait
-  for combat.
+  for their schedules and behaviour; and what needs combat: `arrest`,
+  resisting it, and a watch that comes after the player. (What the law does
+  without fighting is built: see [The law](#the-law).)
 - **Villagers under attack**: how villagers react, there and then, if the
   player attacks them. There is no combat against NPCs yet; this belongs
   with **Combat design** above. What they learn of it and how the village

@@ -57,7 +57,8 @@ class QuestHooks:
 
 ## The most an NPC's prompt says of the player's situation: dangerous, in gear
 ## with the longest names, overheard by as many as are named, with every
-## pattern and the longest reputation, and suspected of the worst.
+## pattern and the longest reputation, suspected of the worst, and barred from
+## trade. (One who is banished is told to leave, with few actions to list.)
 static func _longest_situation(id: String, world: WorldDataScript) -> String:
 	var equipment := Equipment.from_entries(world, {"chest": "leather_jerkin", "head": "red_headscarf",
 			"weapon": "smiths_hammer"})
@@ -75,7 +76,14 @@ static func _longest_situation(id: String, world: WorldDataScript) -> String:
 	var events := WorldEvents.new()
 	events.setup(world, clock)
 	events.record("extortion", WorldEvents.PLAYER, "fizzwick", "workshop", {id: true})
-	parts.append(NpcSuspicion.situation_text(id, events))
+	parts.append(NpcSuspicion.situation_text(id, events, true))
+	var quests := QuestLog.new()
+	quests.setup(world, Inventory.new(), Callable())
+	var law := LawBook.new()
+	law.setup(world, events, quests)
+	law.cases.append({"id": "case_1", "village": "mossbrook", "about": "event_1", "reports": [], "opened": 0.0})
+	law.apply(law.cases[0], LawBook.TRADE_BAN, "Enough.")
+	parts.append(law.situation_text(id))
 	clock.free()
 	return " ".join(parts)
 

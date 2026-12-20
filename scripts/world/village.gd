@@ -28,6 +28,10 @@ extends Node3D
 ## it is made in the background ([method tell_news]), so that the player does
 ## not have to wait for it.
 ##
+## It holds the law ([member law]): every game hour, what the NPCs reported goes to
+## whoever keeps the law where they live, who decides in the background
+## ([method hold_council]).
+##
 ## What the NPCs see and hear of the player is up to its [member witnesses]: they
 ## look round every Witnesses.LOOK_SEC, and taking something that belongs to an
 ## NPC ([OwnedGoods], in the areas) makes a theft.
@@ -39,9 +43,9 @@ extends Node3D
 ## The village saves the game clock, the player (with their name), the
 ## player's look, the player's inventory, what the player wears, the
 ## player's recipe book, which pickups are gathered and goods taken, the quests
-## and the events
+## the events and the law's cases
 ## with the SaveSystem autoload (the "clock", "player", "appearance", "inventory",
-## "equipment", "recipes", "pickups", "goods", "quests" and "events" sections of world.json;
+## "equipment", "recipes", "pickups", "goods", "quests", "events" and "law" sections of world.json;
 ## a new game starts from the character creator's "player" and
 ## "appearance"; the NpcSpawner saves the NPCs), and saves the game on the
 ## save_game action (F5) in a game session.
@@ -51,7 +55,7 @@ extends Node3D
 signal navigation_ready
 
 const SAVE_SECTIONS := ["clock", "player", "appearance", "inventory", "equipment", "recipes", "pickups", "goods",
-	"quests", "events"]
+	"quests", "events", "law"]
 ## How often, in seconds, the player's distance to the places quests send
 ## them to is checked.
 const VISIT_CHECK_SEC := 0.25
@@ -61,6 +65,9 @@ const VISIT_CHECK_SEC := 0.25
 var quest_log := QuestLog.new()
 ## What has happened in the world, and who knows of it. Set up in _ready.
 var events := WorldEvents.new()
+## What was reported of the player, and what was decided about it. Set up in
+## _ready.
+var law := LawBook.new()
 ## What the NPCs notice of the player.
 var witnesses := Witnesses.new(self)
 
@@ -72,6 +79,7 @@ var _look_left := 0.0
 ## [method tell_news].
 var _news_for: Array[String] = []
 var _telling_news := false
+var _in_council := false
 
 @onready var player: Player = %Player
 @onready var player_spawn: Marker3D = %PlayerSpawn
@@ -103,7 +111,12 @@ func _ready() -> void:
 	events.learned.connect(func(_event: Dictionary, npc_id: String) -> void: tell_news(npc_id))
 	for goods in OwnedGoods.all(self):
 		goods.interacted.connect(func(_player: Node) -> void: witnesses.theft(goods))
-	quest_log.item_handed_over.connect(events.find_stolen)
+	quest_log.player_equipment = player.equipment
+	quest_log.item_handed_over.connect(func(npc_id: String, item: Item, count: int) -> void:
+		events.find_stolen(npc_id, item)
+		events.give_back(npc_id, item, count))
+	law.setup(get_node("/root/WorldData"), events, quest_log)
+	law.decided.connect(_on_decided)
 	conversation.opened.connect(func(_npc: Npc) -> void: witnesses.look_round())
 	if clock != null:
 		clock.hour_changed.connect(_on_hour_changed)
@@ -121,6 +134,7 @@ func _ready() -> void:
 		save_system.register_section("goods", save_goods, load_goods)
 		save_system.register_section("quests", quest_log.to_dict, quest_log.load_dict)
 		save_system.register_section("events", events.to_dict, events.load_dict)
+		save_system.register_section("law", law.to_dict, law.load_dict)  # Its cases are about events.
 	var areas := get_areas()
 	_pending_bakes = areas.size()
 	for area in areas:
@@ -188,6 +202,8 @@ func tell_news(npc_id: String) -> void:
 func _on_hour_changed(_hour: int) -> void:
 	release_news()
 	report_suspicions()
+	law.file_reports()
+	hold_council()
 	events.advance()
 
 
@@ -206,6 +222,28 @@ func report_suspicions() -> void:
 	for npc: Npc in npc_spawner.get_npcs():
 		if npc.distance_to_player() > WorldEvents.EARSHOT:
 			NpcSuspicion.report(npc.npc_id, events)
+
+
+## Has whoever keeps the law decide the cases that wait (LawBook.decide), in the
+## background: one at a time, and none while a conversation is open. What fails is
+## tried again the next hour.
+func hold_council() -> void:
+	if _in_council:
+		return
+	_in_council = true
+	for case in law.open_cases():
+		if conversation.is_open():
+			await conversation.closed
+		await law.decide(case, conversation.get_provider())
+	_in_council = false
+
+
+## Tells the player of a decision that is no order for the journal.
+func _on_decided(case: Dictionary) -> void:
+	var notice := law.notice(case)
+	if not notice.is_empty():
+		player.show_message("Decided by %s" % law.law_of(case.village).called, notice.title, notice.body,
+				BvToasts.KIND_DANGER)
 
 
 ## Saves the game (the save_game action) and tells the player how it went.

@@ -50,6 +50,11 @@ extends RefCounted
 ## gives them nothing (its give_item is dropped) unless they force it to, and
 ## brings the matter up first.
 ##
+## [b]The law.[/b] With [member law], the prompt says what whoever keeps the law
+## in the NPC's village has decided about the player. Under a trade ban the NPC
+## hands nothing over; a player banished from there is told to leave, and nothing
+## else ([member NpcTurnResult.sent_away]). Not while the player threatens it.
+##
 ## The prompt lists only the actions available to the NPC now
 ## (NpcActionRegistry.describe_for_prompt), and what it knows of the
 ## player's quests (NpcWorldHooks.quest_prompt_text). With
@@ -86,6 +91,8 @@ const RESPONSE_SCHEMA := {
 }
 
 const DEFAULT_MAX_HISTORY := 12
+## All an NPC may do with a player it does not talk with.
+const SENDING_AWAY: Array[String] = ["refuse", NpcActionRegistry.END_CONVERSATION]
 
 ## What only a model speaking as itself says (a refusal of a dark scene, say),
 ## never someone in the world. A bare "I can't help with that" is not here:
@@ -126,6 +133,10 @@ var player_equipment: Equipment
 ## What has happened in the world (Village.events), for the prompt; null says
 ## nothing of it, and the player's conduct is then not recorded.
 var events: WorldEvents
+
+## What was decided about the player (Village.law), for the prompt; null says
+## nothing of it.
+var law: LawBook
 
 ## The lines of [member memory] added in this conversation (they are in the
 ## user message, so the system prompt leaves them out).
@@ -287,11 +298,14 @@ func _answer_after(first: NpcTurnResult, player_message: String, on_speech: Call
 func _ask(player_message: String, on_speech: Callable, stall := "", recalled := {}) -> AiResult:
 	var quests := registry.hooks.quest_prompt_text(npc) if registry.hooks != null else ""
 	var without: Array[String] = []
+	if _sends_away():
+		without.assign(registry.type_names().filter(func(type: String) -> bool: return not type in SENDING_AWAY))
 	if stall != "":
 		without.append(NpcActionRegistry.LOOKUP)
 	var news := NpcNews.prompt_text(npc_id, events, memory.tellings_by_id() if memory != null else {}) \
 			if events != null else ""
-	_matter = NpcSuspicion.matter(npc_id, events) if events != null and not _conduct.is_pressed() else {}
+	_matter = NpcSuspicion.matter(npc_id, events) if events != null and not _conduct.is_pressed() \
+			and not _sends_away() else {}
 	# Only while a matter it can be about is in the news.
 	var suspicion_format := NpcSuspicion.REPLY_TEXT if events != null and events.known_to(npc_id).any(
 			func(event: Dictionary) -> bool: return news.contains("[%s]" % event.id)) else ""
@@ -314,7 +328,7 @@ func _ask(player_message: String, on_speech: Callable, stall := "", recalled := 
 ## What the NPC sees of the player's means and standing, for the prompt: what
 ## they wear and carry, who else is within earshot, how they keep treating the
 ## NPC, what they are known for in its village, and how it deals with them for
-## what it suspects them of (not while they threaten it: then its personality
+## what it suspects them of and for what the law decided (not while they threaten it: then its personality
 ## decides).
 func situation_text() -> String:
 	var parts := PackedStringArray()
@@ -325,7 +339,11 @@ func situation_text() -> String:
 		parts.append(NpcConduct.pattern_text(events, npc_id))
 		parts.append(NpcConduct.reputation_text(events, world.village_of(npc)))
 		if not _conduct.is_pressed():
-			parts.append(NpcSuspicion.situation_text(npc_id, events))
+			if not _sends_away():
+				parts.append(NpcSuspicion.situation_text(npc_id, events,
+						law != null and law.trade_refusal(npc_id) != ""))
+			if law != null:
+				parts.append(law.situation_text(npc_id, registry.hooks.whereabouts(npc)))
 	return " ".join(Array(parts).filter(func(part: String) -> bool: return part != ""))
 
 
@@ -374,13 +392,17 @@ func resolve(result: AiResult, first: NpcTurnResult = null) -> NpcTurnResult:
 		turn.mood = "neutral"
 	_read_conduct(reply, turn)
 	_read_suspicion_delta(reply, turn)
-	var refusal := _trade_refusal(turn, first)
+	var pressed := _is_pressed(turn, first)
+	var refusal := "" if pressed else _trade_refusal()
+	turn.sent_away = not pressed and _sends_away()
 
 	var proposed: Array = reply.get("actions", [])
-	var answer_to_come := first == null and proposed.any(func(action: Variant) -> bool:
+	var answer_to_come := first == null and not turn.sent_away and proposed.any(func(action: Variant) -> bool:
 		return _is_type(action, NpcActionRegistry.LOOKUP) and registry.validate(action, npc) == "")
 	for action in proposed:
 		var reason := registry.validate(action, npc)
+		if reason == "" and turn.sent_away and not action.type in SENDING_AWAY:
+			reason = "the player is banished"
 		if reason == "":
 			if _is_type(action, NpcActionRegistry.LOOKUP) and (first != null or turn.looked_up != ""):
 				reason = "only one lookup per turn"
@@ -433,15 +455,24 @@ func _read_suspicion_delta(reply: Dictionary, turn: NpcTurnResult) -> void:
 		print("[NpcBrain] %s: dropped suspicion_delta: %s" % [NpcPromptBuilder.npc_display_name(npc), problem])
 
 
-## Why the NPC hands nothing to the player in [param turn] ([param first]: see
-## [method resolve]), or "": it suspects them, and they have not threatened it
-## in this conversation. The engine cannot tell a gift from a sale, so it is
-## neither.
-func _trade_refusal(turn: NpcTurnResult, first: NpcTurnResult) -> String:
-	if events == null or _conduct.is_pressed() or turn.conduct.get("kind", "") in NpcConduct.PRESSURE \
-			or (first != null and first.conduct.get("kind", "") in NpcConduct.PRESSURE):
-		return ""
-	return NpcSuspicion.trade_refusal(npc_id, events)
+## Whether the player has threatened the NPC in this conversation, up to
+## [param turn] ([param first]: see [method resolve]).
+func _is_pressed(turn: NpcTurnResult, first: NpcTurnResult) -> bool:
+	return _conduct.is_pressed() or turn.conduct.get("kind", "") in NpcConduct.PRESSURE \
+			or (first != null and first.conduct.get("kind", "") in NpcConduct.PRESSURE)
+
+
+## Why the NPC hands nothing to the player, unless they threaten it, or "": it
+## suspects them, or the law forbids it. The engine cannot tell a gift from a
+## sale, so it is neither.
+func _trade_refusal() -> String:
+	var refusal := NpcSuspicion.trade_refusal(npc_id, events) if events != null else ""
+	return law.trade_refusal(npc_id) if refusal == "" and law != null else refusal
+
+
+## Whether the NPC does not talk with the player, who is banished.
+func _sends_away() -> bool:
+	return law != null and not _conduct.is_pressed() and law.turns_away(npc_id, registry.hooks.whereabouts(npc))
 
 
 ## [param value], or what it holds when it is JSON inside a string: the schema

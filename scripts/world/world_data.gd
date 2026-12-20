@@ -12,7 +12,8 @@ extends Node
 ## - `lore/entries/<id>.json`: one lore entry each, in one or more scopes.
 ## - `factions/<id>.json`: one faction each.
 ## - `places/<village id>.json`: a village and its named places. They are
-##   lore entries too.
+##   lore entries too. A village's "law" says who keeps the law there, and how
+##   (LawBook).
 ## - `npcs/<id>.json`: one NPC sheet each. Its relationships may name the
 ##   NPCs it is tied to, as kin or a friend, and a village its neighbours:
 ##   the ways news travels (WorldEvents).
@@ -31,7 +32,7 @@ extends Node
 ## id space, and so do lore entries, villages and places), that a lore
 ## entry's name and aliases name no other entry in one of its scopes, and
 ## that every reference resolves: the scopes of an entry, a village, a place
-## and an NPC; a village's neighbours; an NPC's faction, relationships, schedule places, model,
+## and an NPC; a village's neighbours and all its law names; an NPC's faction, relationships, schedule places, model,
 ## inventory items and body; a base type's usage, stats, mesh and icon, and a
 ## worn one's slot and gear piece; a material's properties, mesh and icon; an
 ## item's base type, stats and colours ("tint", or "tints" for gear).
@@ -94,8 +95,18 @@ const LORE_TEXT_MAX := 500
 const FACTION_FIELDS := {"id": "text", "name": "text", "summary": "text", "description": "text", "aims": "text"}
 const VILLAGE_FIELDS := {
 	"id": "text", "name": "text", "description": "text", "scopes": "texts", "places": "list",
-	"aliases?": "names", "summary?": "text", "neighbours?": "names",
+	"aliases?": "names", "summary?": "text", "neighbours?": "names", "law?": "dict",
 }
+## Who can keep the law in a village (its "law"): its council, a reeve, a city
+## watch, or nobody.
+const LAW_ENFORCERS: Array[String] = ["council", "reeve", "watch", "none"]
+## The fields of a village's "law" where somebody enforces it; see LawBook.
+const LAW_FIELDS := {
+	"enforcer": "text", "called": "text", "manner": "text", "members": "texts", "seat": "text", "crimes": "dict",
+	"penalties": "texts", "fine?": "dict", "petition?": "dict",
+}
+## How a banished player can plead to come back ("law.petition.by").
+const PETITIONS: Array[String] = ["go_between", "letter"]
 ## How an NPC can be tied to another (its "relationships.ties"): news goes to
 ## them first (WorldEvents).
 const TIES: Array[String] = ["kin", "friend"]
@@ -245,6 +256,8 @@ func load_dir(dir: String) -> PackedStringArray:
 			if other == id or not villages.has(other):
 				errors.append("places/%s.json: \"neighbours\" names %s" % [id,
 						"the village itself" if other == id else "unknown village \"%s\"" % other])
+		if villages[id].has("law"):
+			_check_law("places/%s.json" % id, villages[id])
 	for id in sheets:
 		_check_npc_refs(sheets[id], npcs[id])
 	return errors
@@ -499,6 +512,88 @@ func _load_places(file: String, village: Dictionary) -> void:
 			place["village"] = village.id
 			places[place.id] = place
 			_add_described_entry(file, place, village)
+
+
+## Checks the "law" of [param village]: one line per problem.
+func _check_law(file: String, village: Dictionary) -> void:
+	var law: Dictionary = village.law
+	var where := "%s: \"law\"" % file
+	if not law.get("enforcer") in LAW_ENFORCERS:
+		errors.append("%s: \"enforcer\" must be one of %s, got %s"
+				% [where, ", ".join(LAW_ENFORCERS), JSON.stringify(law.get("enforcer"))])
+		return
+	if law.enforcer == "none":
+		for field: String in law:
+			if field != "enforcer":
+				errors.append("%s: nobody enforces it, so it has no \"%s\"" % [where, field])
+		return
+	for field: String in law:
+		if not LAW_FIELDS.has(field) and not LAW_FIELDS.has(field + "?"):
+			errors.append("%s: unknown field \"%s\"" % [where, field])
+	if not _check_fields(where, law, LAW_FIELDS):
+		return
+
+	for id: String in law.members:
+		if not npcs.has(id):
+			errors.append("%s: \"members\" names unknown NPC \"%s\"" % [where, id])
+		elif village_of(npcs[id]).get("id") != village.id:
+			errors.append("%s: member \"%s\" does not live in %s" % [where, id, village.name])
+	if get_place(law.seat).get("village") != village.id:
+		errors.append("%s: \"seat\" names \"%s\", which is no place in %s" % [where, law.seat, village.name])
+	for kind: String in law.crimes:
+		if not WorldEvents.KINDS.has(kind) or kind == WorldEvents.REPORT or WorldEvents.is_good(kind):
+			errors.append("%s: \"crimes\" has \"%s\", which is no kind of event that can be a crime" % [where, kind])
+		var weight: Variant = law.crimes[kind]
+		if not (weight is float or weight is int) or weight < 1 or weight > WorldEvents.MAX_WEIGHT:
+			errors.append("%s: \"crimes.%s\" must be a number from 1 to %d" % [where, kind, WorldEvents.MAX_WEIGHT])
+
+	for i in law.penalties.size():
+		var penalty: String = law.penalties[i]
+		if penalty in LawBook.RESERVED:
+			errors.append("%s: the penalty \"%s\" is reserved until there is combat" % [where, penalty])
+		elif not penalty in LawBook.PENALTIES:
+			errors.append("%s: unknown penalty \"%s\" (expected one of %s)" % [where, penalty, ", ".join(LawBook.PENALTIES)])
+		elif law.penalties.find(penalty) < i:
+			errors.append("%s: the penalty \"%s\" is there twice" % [where, penalty])
+	for penalty: String in [LawBook.RESTITUTION, LawBook.FINE]:
+		if penalty in law.penalties and not law.has("fine"):
+			errors.append("%s: the penalty \"%s\" needs a \"fine\"" % [where, penalty])
+	if LawBook.CALL_WATCH in law.penalties and LawBook.watch_near(village, self) == "":
+		errors.append("%s: the penalty \"%s\" needs a neighbouring village with a watch" % [where, LawBook.CALL_WATCH])
+	if LawBook.BANISH in law.penalties and not law.has("petition"):
+		errors.append("%s: the penalty \"%s\" needs a \"petition\", the way back" % [where, LawBook.BANISH])
+
+	if law.has("fine"):
+		if not law.fine.get("item_id") is String or not has_item(law.fine.item_id):
+			errors.append("%s: \"fine.item_id\" names unknown item %s" % [where, JSON.stringify(law.fine.get("item_id"))])
+		var each: Variant = law.fine.get("weight_each")
+		if not (each is float or each is int) or each <= 0:
+			errors.append("%s: \"fine.weight_each\" must be a number over 0" % where)
+	if law.has("petition"):
+		_check_petition(where, village)
+
+
+## Checks how a player banished from [param village] can plead to come back:
+## at a place, by letter or with a go-between who comes there and is not one of
+## those who banished them.
+func _check_petition(where: String, village: Dictionary) -> void:
+	var petition: Dictionary = village.law.petition
+	if not petition.get("by") in PETITIONS:
+		errors.append("%s: \"petition.by\" must be one of %s, got %s"
+				% [where, ", ".join(PETITIONS), JSON.stringify(petition.get("by"))])
+	if not places.has(petition.get("place")):
+		errors.append("%s: \"petition.place\" names unknown place %s" % [where, JSON.stringify(petition.get("place"))])
+	elif petition.place == village.law.seat:
+		errors.append("%s: \"petition.place\" is the seat itself" % where)
+	if petition.get("by") != "go_between":
+		return
+	var id: Variant = petition.get("npc")
+	if not npcs.has(id):
+		errors.append("%s: \"petition.npc\" names unknown NPC %s" % [where, JSON.stringify(id)])
+	elif id in village.law.members:
+		errors.append("%s: the go-between \"%s\" is a member" % [where, id])
+	elif places.has(petition.get("place")) and not petition.place in npcs[id].schedule.values():
+		errors.append("%s: the go-between \"%s\" never goes to \"%s\"" % [where, id, petition.place])
 
 
 func _check_npc_refs(file: String, npc: Dictionary) -> void:

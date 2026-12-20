@@ -49,7 +49,7 @@ extends CanvasLayer
 ## message is put back in the input, so Enter tries again.
 ##
 ## The conversation ends when the player closes it, when the NPC proposes
-## end_conversation (the panel then closes by itself after
+## end_conversation or does not talk with the player, who is banished (the panel then closes by itself after
 ## [member end_delay_sec]), or when the NPC stops talking for another reason.
 ## The NPC then goes back to its schedule.
 ##
@@ -226,6 +226,7 @@ func open(the_npc: Npc, the_player: Player) -> bool:
 	brain.player_looks = player.appearance
 	brain.player_equipment = player.equipment
 	brain.events = npc.village.events if npc.village != null else null
+	brain.law = npc.village.law if npc.village != null else null
 	# Duck-typed, for the same reason: VillageWorldHooks names NpcSpawner.
 	quest_log = hooks.call("get_quest_log") as QuestLog if hooks != null and hooks.has_method("get_quest_log") \
 			else null
@@ -360,7 +361,7 @@ func send_message(text: String) -> void:
 	if turn.fallback:
 		print("[Conversation] %s: no usable reply (%s)" % [npc.display_name(), turn.error])
 		_message_input.text = text  # Enter tries again.
-	if turn.accepted.any(func(a: Dictionary) -> bool:
+	if turn.sent_away or turn.accepted.any(func(a: Dictionary) -> bool:
 			return a.type == NpcActionRegistry.END_CONVERSATION):
 		_end_by_npc(session)
 	else:

@@ -32,6 +32,10 @@ extends RefCounted
 ## to them changes hands), coming near a place ([method visit]), and the
 ## complete_objective and complete_quest actions.
 ##
+## Whoever keeps the law can put an order on the player ([method impose]): a
+## quest nobody offered, that is completed as soon as its objectives are done. It
+## does not count as one of its giver's quests.
+##
 ## [method to_dict] and [method load_dict] save and load it (SaveSystem, the
 ## "quests" section of world.json).
 
@@ -42,9 +46,10 @@ signal quest_accepted(quest: Quest)
 signal quest_completed(quest: Quest)
 ## Emitted when the objective at [param index] of [param quest] is done.
 signal objective_done(quest: Quest, index: int)
-## Emitted when the player hands [param item] over to [param npc_id] for a
-## quest, as it was in the pack: it may be stolen (Item.owner).
-signal item_handed_over(npc_id: String, item: Item)
+## Emitted when the player hands [param count] of [param item] over to
+## [param npc_id] for a quest, as it was in the pack: it may be stolen
+## (Item.owner).
+signal item_handed_over(npc_id: String, item: Item, count: int)
 
 const MAX_OBJECTIVES := 3
 ## The most of one thing a fetch or deliver may ask for.
@@ -69,6 +74,9 @@ const MAX_PROMPT_OTHERS := 3
 var world: Object
 ## The player's pack.
 var player_inventory: Inventory
+## What the player wears, or null: something an order wants back that they still
+## wear is not paid for with something else.
+var player_equipment: Equipment
 ## [code]func(npc_id: String) -> Inventory[/code]: what an NPC carries, or
 ## null when it is not there.
 var npc_inventory := Callable()
@@ -125,10 +133,10 @@ func pending_offer(npc_id: String) -> Quest:
 	return null
 
 
-## The quest of [param npc_id]'s the player is on, or null.
+## The quest of [param npc_id]'s the player is on, or null; not an order.
 func active_quest_from(npc_id: String) -> Quest:
 	for quest in _quests:
-		if quest.giver == npc_id and quest.state == Quest.ACTIVE:
+		if quest.giver == npc_id and quest.state == Quest.ACTIVE and not quest.is_order():
 			return quest
 	return null
 
@@ -241,6 +249,39 @@ func decline(quest_id: String) -> bool:
 	return true
 
 
+## Puts an order on the player by [param authority] ("the village council"), of
+## which [param npc_id] is the first: it is under way at once. The engine makes
+## the [param objectives], so they are not checked. Returns the quest.
+func impose(npc_id: String, authority: String, title: String, description: String,
+		objectives: Array[Dictionary]) -> Quest:
+	var quest := Quest.new()
+	quest.id = "%s_%d" % [npc_id, _next_number]
+	_next_number += 1
+	quest.giver = npc_id
+	quest.ordered_by = authority
+	quest.title = _cut(title, TITLE_MAX)
+	quest.description = _cut(description, DESCRIPTION_MAX)
+	for objective in objectives:
+		objective["done"] = false
+		quest.objectives.append(objective)
+	quest.state = Quest.ACTIVE
+	quest.offered_day = _day()
+	_quests.append(quest)
+	refresh_progress()
+	quest_accepted.emit(quest)
+	changed.emit()
+	return quest
+
+
+## Completes the orders whose objectives are all done.
+func _finish_orders() -> void:
+	for quest in quests_in(Quest.ACTIVE):
+		if quest.is_order() and quest.all_done():
+			quest.state = Quest.COMPLETED
+			quest.completed_day = _day()
+			quest_completed.emit(quest)
+
+
 # --- Progress ---------------------------------------------------------------
 
 
@@ -271,22 +312,35 @@ func hand_over(npc_id: String) -> Array[Dictionary]:
 			if objective.done or not objective.type in [Quest.FETCH, Quest.DELIVER] or objective.npc_id != npc_id:
 				continue
 			var count := int(objective.count)
-			if not player_inventory.has(objective.item_id, count):
+			var stacks: Array[Dictionary] = []
+			if quest.is_order():
+				stacks = player_inventory.take(objective.item_id, count, npc_id)  # What was stolen, first.
+			if stacks.is_empty():
+				stacks = player_inventory.take(objective.item_id, count)
+			if stacks.is_empty() and objective.has("or") and not _wears(objective.item_id):
+				count = int(objective["or"].count)
+				stacks = player_inventory.take(objective["or"].item_id, count)
+			if stacks.is_empty():
 				continue
-			var stacks := player_inventory.take(objective.item_id, count)
 			var stores := _inventory_of(npc_id)
 			for stack in stacks:
-				item_handed_over.emit(npc_id, stack.item)
+				item_handed_over.emit(npc_id, stack.item, stack.count)
 				if stores != null:
 					stores.add(stack.item.handed_to(npc_id), stack.count)
 			objective.done = true
 			if objective.type == Quest.FETCH:
-				objective.progress = count
+				objective.progress = int(objective.count)
 			handed.append({"quest": quest, "item": stacks[0].item, "count": count})
 			objective_done.emit(quest, i)
 	if not handed.is_empty():
+		_finish_orders()
 		changed.emit()
 	return handed
+
+
+func _wears(item_id: String) -> bool:
+	return player_equipment != null and player_equipment.worn().values().any(
+			func(item: Item) -> bool: return item.id == item_id)
 
 
 ## The places the active quests still have the player go to.
@@ -312,6 +366,7 @@ func visit(place_id: String) -> Array[Quest]:
 					moved.append(quest)
 				objective_done.emit(quest, i)
 	if not moved.is_empty():
+		_finish_orders()
 		changed.emit()
 	return moved
 
@@ -352,6 +407,8 @@ func check_complete(npc_id: String, quest_id: String) -> String:
 	var quest := get_quest(quest_id)
 	if quest == null:
 		return "there is no quest \"%s\"" % quest_id
+	if quest.is_order():
+		return "\"%s\" is an order of %s, not a quest" % [quest_id, quest.ordered_by]
 	if quest.giver != npc_id:
 		return "quest \"%s\" is %s's, not %s's" % [quest_id, _npc_name(quest.giver), _npc_name(npc_id)]
 	if quest.state != Quest.ACTIVE:
@@ -425,14 +482,15 @@ func prompt_text(npc_id: String) -> String:
 				"Every objective is done: turn it in." if active.all_done() else "Not done yet."])
 	var others := 0
 	for quest in quests_in(Quest.ACTIVE):
-		if quest.giver == npc_id:
+		if quest.giver == npc_id and not quest.is_order():
 			continue
 		for objective in quest.objectives:
 			if objective.done or str(objective.get("npc_id", "")) != npc_id or others >= MAX_PROMPT_OTHERS:
 				continue
 			var what := ("talk with you about %s" % objective.topic
 					if objective.type == Quest.TALK else "bring you %s" % _things(objective))
-			lines.append("- %s's quest %s has the player %s." % [_npc_name(quest.giver), _label(quest), what])
+			lines.append("- %s has the player %s." % ["The order of %s" % quest.ordered_by if quest.is_order()
+					else "%s's quest %s" % [_npc_name(quest.giver), _label(quest)], what])
 			others += 1
 	return "\n".join(lines)
 
