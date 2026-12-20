@@ -3573,7 +3573,12 @@ What the spike found, on Godot 4.8 (the addon was made on 4.6.2):
    gives each trunk, branch and root a whole number of repeats round it,
    the same at every height, and leaves the addon unchanged: the grain
    follows the trunk, and the bark stretches a little at the flare and
-   narrows towards the tips. Both our shaders name
+   narrows towards the tips. The tool also **tapers the joins**: the
+   generator starts a branch as a blunt tube inside its parent, so a thick
+   one left the trunk like a sawn-off beam (#198). The underside of every
+   branch that leans along its parent now starts two of its radii further
+   down, in a point just under the parent's bark, in every LOD and for any
+   species. Both our shaders name
    their albedo `albedo_texture`. The leaf textures are imported with
    mipmaps that keep their alpha-test coverage, so distant cards don't
    thin out.

@@ -195,6 +195,62 @@ func test_the_bark_meets_round_the_trunk_and_every_branch() -> void:
 	committed.free()
 
 
+## Whether [param point] is inside the closed or nearly closed surface of
+## [param triangles]: by the solid angle it fills, seen from there.
+func _is_inside(point: Vector3, vertices: PackedVector3Array, triangles: PackedInt32Array) -> bool:
+	var angle := 0.0
+	for t in range(0, triangles.size(), 3):
+		var a := vertices[triangles[t]] - point
+		var b := vertices[triangles[t + 1]] - point
+		var c := vertices[triangles[t + 2]] - point
+		angle += 2.0 * atan2(a.dot(b.cross(c)), a.length() * b.length() * c.length()
+			+ a.dot(b) * c.length() + b.dot(c) * a.length() + c.dot(a) * b.length())
+	return absf(angle) > TAU
+
+
+func test_every_branch_starts_inside_its_parent_and_runs_out_into_it() -> void:
+	# The oak, and one that leaves its branches less room: thick and steep.
+	var steep := _oak_data()
+	steep.branch_levels[0].radius = 0.8
+	steep.branch_levels[0].angle = 30.0
+	steep.branch_levels[1].radius = 0.8
+	var trees := {
+		"the built oak": GenerateTrees.build(GenerateTrees.read_species(OAK).species),
+		"the committed oak": (load(GenerateTrees.species()["oak"][0]) as PackedScene).instantiate(),
+		"a steep, thick-branched oak": GenerateTrees.build(_species(steep).species),
+	}
+	for what: String in trees:
+		var arrays := _bark_arrays(trees[what], 0)
+		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var tubes := GenerateTrees.bark_tubes(arrays)
+		var triangles := GenerateTrees._tube_triangles(tubes, arrays[Mesh.ARRAY_INDEX])
+		var roots := int(_oak_data().trunk.roots.count)
+		var outside: Array[int] = []
+		var blunt: Array[int] = []
+		for t in range(1, tubes.size()):
+			var tube := tubes[t]
+			var parents := range(t)
+			# A root's underside may show only below the ground.
+			var ring: Array = Array(vertices.slice(tube.first, tube.first + tube.columns)).filter(
+				func(v: Vector3) -> bool: return v.y > 0.0)
+			if not parents.any(func(p: int) -> bool: return ring.all(
+					func(v: Vector3) -> bool: return _is_inside(v, vertices, triangles[p]))):
+				outside.append(t)
+			if t >= tubes.size() - roots:
+				continue
+			# The generator's own first rings are square. Drawn down to a heel,
+			# one is long and narrow.
+			var sides: Array[float] = []
+			for i in ring.size():
+				for j in i:
+					sides.append(ring[i].distance_to(ring[j]))
+			if t <= int(_oak_data().branch_levels[0].count) and sides.max() < 1.7 * sides.min():
+				blunt.append(t)
+		assert_eq(outside, [] as Array[int], "%s: branches whose first ring shows" % what)
+		assert_eq(blunt, [] as Array[int], "%s: trunk branches that end as a blunt beam" % what)
+		trees[what].free()
+
+
 func test_the_committed_trees_load_with_their_lods_and_linked_materials() -> void:
 	for id: String in GenerateTrees.species():
 		var path: String = GenerateTrees.species()[id][0]

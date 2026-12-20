@@ -26,6 +26,9 @@ extends SceneTree
 ## - [code]collision_max_height[/code] (optional): a trimesh collider on
 ##   the trunk and roots up to this height, in metres; none without it.
 ##
+## After the generator, the tool maps the bark round each trunk and branch in
+## whole repeats, and tapers each branch's underside into its parent.
+##
 ## The tree has three LODs (<Part>_LOD0 to _LOD2, from the addon's LOD
 ## ratios), whose visibility ranges swap them at 50 and 100 m. The addon's
 ## own export (export_gltf) runs only in the editor, and a .glb can't keep
@@ -45,10 +48,17 @@ extends SceneTree
 ##     godot --headless --import
 
 const AssetManifest := preload("res://tools/asset_manifest.gd")
+const MeshUtils := preload("res://addons/cosmo_tree_gen/core/mesh_utils.gd")
 
 const DATA_DIR := "res://data/trees/"
 const OUT_DIR := "res://assets/trees/"
 const LOD_COUNT := 3
+
+## How far down its parent a branch's underside starts, in radii of the
+## branch (_taper_joins), and how close under the parent's bark a first ring
+## may come: the share of the way from the parent's axis to its surface.
+const HEEL_DROP := 2.0
+const HEEL_DEPTH := 0.9
 
 const FOLIAGE_TYPES := {"none": 0, "icospheres": 1, "leaves": 2}
 ## The top-level keys of a species file, and whether each is required.
@@ -229,20 +239,17 @@ static func build(species: CosmoTreePreset) -> Node3D:
 		for grandchild in child.get_children():
 			grandchild.owner = root
 	generator.free()
-	_wrap_bark(root, species)
+	_finish_bark(root, species)
 	return root
 
 
-## Gives every bark tube of [param tree] (the trunk, each branch and root) a
-## whole number of texture repeats round it, the same at every height. The
-## generator maps the bark by the distance round the tube, so where the tube
-## widens or narrows the grain slants, and it meets in a V on the far side
-## (#197). Only the horizontal coordinate changes: up the tube, the bark
-## keeps the species' texel density.
-static func _wrap_bark(tree: Node3D, species: CosmoTreePreset) -> void:
-	# Each LOD keeps some of LOD0's vertices, as they are: its new coordinates
-	# are looked up by the vertex' place and old coordinates.
-	var wrapped := {}
+## Finishes the bark the generator made, in every LOD of [param tree]: whole
+## texture repeats round each tube ([method wrapped_bark_uvs]) and branches
+## that run out into their parents ([method _taper_joins]).
+static func _finish_bark(tree: Node3D, species: CosmoTreePreset) -> void:
+	# Each LOD keeps some of LOD0's vertices, as they are: what becomes of one
+	# is looked up by its place and texture coordinates.
+	var finished := {}
 	for lod in LOD_COUNT:
 		for node: MeshInstance3D in tree.find_children("*_LOD%d" % lod, "MeshInstance3D", false, false):
 			var mesh := node.mesh as ArrayMesh
@@ -251,16 +258,124 @@ static func _wrap_bark(tree: Node3D, species: CosmoTreePreset) -> void:
 				continue
 			var arrays := mesh.surface_get_arrays(bark)
 			var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
 			var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
 			if lod == 0:
 				var width := (species.trunk_material as ShaderMaterial).get_shader_parameter(&"albedo_texture").get_width() as float
 				var new_uvs := wrapped_bark_uvs(arrays, species.texel_density / width)
+				var new_vertices := _taper_joins(arrays, new_uvs)
+				var new_normals := MeshUtils._smooth_normals(new_vertices, arrays[Mesh.ARRAY_INDEX])
 				for i in vertices.size():
-					wrapped[[vertices[i], uvs[i]]] = new_uvs[i]
+					finished[[vertices[i], uvs[i]]] = [new_vertices[i], new_normals[i], new_uvs[i]]
 			for i in vertices.size():
-				uvs[i] = wrapped[[vertices[i], uvs[i]]]
+				var vertex: Array = finished[[vertices[i], uvs[i]]]
+				vertices[i] = vertex[0]
+				normals[i] = vertex[1]
+				uvs[i] = vertex[2]
+			arrays[Mesh.ARRAY_VERTEX] = vertices
+			arrays[Mesh.ARRAY_NORMAL] = normals
 			arrays[Mesh.ARRAY_TEX_UV] = uvs
 			node.mesh = _with_surface_arrays(mesh, bark, arrays)
+
+
+## The vertices of a LOD0 bark surface's [param arrays], with the underside
+## of every branch starting further down its parent, in a point just under the
+## bark. The generator starts a branch as a blunt tube on its parent's axis:
+## a thick one comes out of the bark at its full width, like a sawn-off beam
+## (#198). Only first rings change, so the crown keeps its shape. Roots, and
+## branches that don't lean along their parent, have no underside towards its
+## base and stay as they are. Lengthens the bark's coordinates in [param uvs]
+## along with the underside.
+static func _taper_joins(arrays: Array, uvs: PackedVector2Array) -> PackedVector3Array:
+	var original: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var vertices := original.duplicate()
+	var tubes := bark_tubes(arrays)
+	var triangles := _tube_triangles(tubes, arrays[Mesh.ARRAY_INDEX])
+	var axes: Array[PackedVector3Array] = []
+	for tube in tubes:
+		axes.append(_tube_axis(tube, original))
+		var centre := axes[-1][0]
+		var radius := centre.distance_to(original[tube.first])
+		# The parent comes before its branches, and they start on its axis.
+		var nearest := radius * 0.5
+		var parent := -1
+		var segment := 0
+		for p in axes.size() - 1:
+			for s in axes[p].size() - 1:
+				var distance := centre.distance_to(
+					Geometry3D.get_closest_point_to_segment(centre, axes[p][s], axes[p][s + 1]))
+				if distance < nearest:
+					nearest = distance
+					parent = p
+					segment = s
+		if parent == -1:
+			continue
+		var along := axes[parent]
+		var direction := centre.direction_to(axes[-1][1])
+		if direction.dot(along[segment].direction_to(along[segment + 1])) < 0.1:
+			continue
+
+		# Down the parent's axis, round its bends, short of its open base.
+		var drop := radius * HEEL_DROP
+		var down := centre
+		while segment > 0 and down.distance_to(along[segment]) < drop:
+			drop -= down.distance_to(along[segment])
+			down = along[segment]
+			segment -= 1
+		down = down.move_toward(along[segment], minf(drop, down.distance_to(along[segment]) * 0.8))
+		var outwards := direction.slide(along[segment].direction_to(along[segment + 1])).normalized()
+		# The parent's surface is as its own join left it.
+		var heel := _under_bark(down, down + outwards * radius * 100.0, vertices, triangles[parent])
+		var under := (heel - centre).slide(direction).normalized()
+		for i: int in range(tube.first, tube.first + tube.columns + 1):
+			var place := original[i]
+			var share := smoothstep(0.3, 0.7, centre.direction_to(place).dot(under))
+			# Not quite to one point: no two vertices of a ring may coincide.
+			var moved := _under_bark(down, place.lerp(heel, 0.95 * share), vertices, triangles[parent])
+			var next: int = i + tube.columns + 1
+			var stretch := moved.distance_to(original[next]) / place.distance_to(original[next])
+			uvs[i].y = uvs[next].y + (uvs[i].y - uvs[next].y) * stretch
+			vertices[i] = moved
+	return vertices
+
+
+## The middle of each ring of [param tube], from its base.
+static func _tube_axis(tube: Dictionary, vertices: PackedVector3Array) -> PackedVector3Array:
+	var axis := PackedVector3Array()
+	for ring: int in tube.rings:
+		var middle := Vector3.ZERO
+		for j: int in tube.columns:
+			middle += vertices[tube.first + ring * (tube.columns + 1) + j]
+		axis.append(middle / tube.columns)
+	return axis
+
+
+## The part of a bark surface's [param indices] that each of [param tubes]
+## has.
+static func _tube_triangles(tubes: Array[Dictionary], indices: PackedInt32Array) -> Array[PackedInt32Array]:
+	var out: Array[PackedInt32Array] = []
+	# The generator writes the triangles tube by tube, like the vertices.
+	var start := 0
+	for t in tubes.size():
+		var end := start
+		while end < indices.size() and (t == tubes.size() - 1 or indices[end] < tubes[t + 1].first):
+			end += 1
+		out.append(indices.slice(start, end))
+		start = end
+	return out
+
+
+## [param to], or the point that far under the bark of [param triangles]
+## towards it (HEEL_DEPTH) when it lies further out. [param from] is inside.
+static func _under_bark(from: Vector3, to: Vector3, vertices: PackedVector3Array,
+		triangles: PackedInt32Array) -> Vector3:
+	var share := 1.0
+	for t in range(0, triangles.size(), 3):
+		var hit: Variant = Geometry3D.segment_intersects_triangle(from, from + (to - from) / HEEL_DEPTH,
+			vertices[triangles[t]], vertices[triangles[t + 1]], vertices[triangles[t + 2]])
+		if hit != null:
+			share = minf(share, from.distance_to(hit) * HEEL_DEPTH / from.distance_to(to))
+	return from.lerp(to, share)
 
 
 ## The tubes of a LOD0 bark surface's [param arrays], each as {"first": its
@@ -296,6 +411,9 @@ static func bark_tubes(arrays: Array) -> Array[Dictionary]:
 ## repeats round each tube: as many as fit best, at [param density] repeats
 ## per metre, a tenth of the way along it (low on the trunk, where the
 ## player sees the bark up close), at least one.
+## The generator maps the bark by the distance round the tube, so where the
+## tube widens or narrows the grain slants, and it meets in a V on the far
+## side (#197). Only the horizontal coordinate changes here.
 static func wrapped_bark_uvs(arrays: Array, density: float) -> PackedVector2Array:
 	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	# A copy: a packed array in an Array is shared, not copied.
