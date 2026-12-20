@@ -57,7 +57,8 @@ class QuestHooks:
 
 ## The most an NPC's prompt says of the player's situation: dangerous, in gear
 ## with the longest names, overheard by as many as are named, with every
-## pattern and the longest reputation.
+## pattern and the longest reputation, suspected of the worst, and barred from
+## trade. (One who is banished is told to leave, with few actions to list.)
 static func _longest_situation(id: String, world: WorldDataScript) -> String:
 	var equipment := Equipment.from_entries(world, {"chest": "leather_jerkin", "head": "red_headscarf",
 			"weapon": "smiths_hammer"})
@@ -71,6 +72,19 @@ static func _longest_situation(id: String, world: WorldDataScript) -> String:
 	for pattern in NpcConduct.PATTERNS:
 		parts.append(pattern.text)
 	parts.append("People in Mossbrook say they %s." % WorldEvents.KINDS.extortion.said)
+	var clock: Node = load("res://scripts/world/game_clock.gd").new()
+	var events := WorldEvents.new()
+	events.setup(world, clock)
+	events.record("extortion", WorldEvents.PLAYER, "fizzwick", "workshop", {id: true})
+	parts.append(NpcSuspicion.situation_text(id, events, true))
+	var quests := QuestLog.new()
+	quests.setup(world, Inventory.new(), Callable())
+	var law := LawBook.new()
+	law.setup(world, events, quests)
+	law.cases.append({"id": "case_1", "village": "mossbrook", "about": "event_1", "reports": [], "opened": 0.0})
+	law.apply(law.cases[0], LawBook.TRADE_BAN, "Enough.")
+	parts.append(law.situation_text(id))
+	clock.free()
 	return " ".join(parts)
 
 
@@ -361,14 +375,15 @@ func test_every_game_npc_prompt_has_lore_personality_goals_and_fits_the_budget()
 			# name, learnt.
 			var player_name := "N".repeat(NpcPromptBuilder.PLAYER_NAME_MAX_CHARS)
 			memory.summary = player_name + " " + memory.summary.substr(player_name.length() + 1)
-			var build := func(recalled: Dictionary, the_news: String, the_situation: String) -> String:
+			var build := func(recalled: Dictionary, the_news: String, the_situation: String,
+					more_format := "") -> String:
 				var without: Array[String] = []
 				if not recalled.is_empty():
 					without.append(NpcActionRegistry.LOOKUP)
 				return NpcPromptBuilder.build_system_prompt(id, world, registry.describe_for_prompt(npc, without),
 						memory, memory.recent, null, hooks.quest_prompt_text(npc), player_name,
 						_looks("human", {"height": 1.0, "weight": 1.0}), _every_lore_name(world, npc), recalled,
-						the_news, the_situation)
+						the_news, the_situation, more_format)
 			var busiest: String = build.call({}, "", "")
 			assert_eq(busiest.contains("T".repeat(NpcMemory.MAX_TELLING_CHARS)), id != "fizzwick",
 					"the longest telling is in it: all but Fizzwick know Gearhaven by rumour")
@@ -379,12 +394,14 @@ func test_every_game_npc_prompt_has_lore_personality_goals_and_fits_the_budget()
 					+ player_name)
 
 			# What is on the NPC's mind takes its room from the old talks.
-			var with_all: String = build.call({}, news, situation)
+			var with_all: String = build.call({}, news, situation, NpcSuspicion.REPLY_TEXT)
 			assert_string_contains(with_all, news)
 			assert_string_contains(with_all, situation)
+			assert_string_contains(with_all, NpcSuspicion.REPLY_TEXT)
+			assert_string_contains(with_all, memory.summary.left(400), "some of the summary stays")
 			assert_lt(with_all.length(), busiest.length() + 100, "news and the situation do not make it longer")
 			var answering: String = build.call(longest, "", "")
-			var answering_with_all: String = build.call(longest, news, situation)
+			var answering_with_all: String = build.call(longest, news, situation, NpcSuspicion.REPLY_TEXT)
 			assert_string_contains(answering_with_all, longest.text)
 			gut.p("%s, %s: %d characters; with news and the situation (%d) %d; answering after a lookup %d and %d"
 					% [id, state, busiest.length(), situation.length(), with_all.length(), answering.length(),
@@ -393,6 +410,49 @@ func test_every_game_npc_prompt_has_lore_personality_goals_and_fits_the_budget()
 				assert_lt(prompt_text.length(), NpcPromptBuilder.CHAR_BUDGET, "%s, %s: fits the budget" % [id, state])
 			assert_string_contains(build.call({}, news, ""), "Your last talks with them, word for word",
 					"with the news alone some of the talks stay")
+
+
+func test_penance_beside_another_quest_and_a_grievance_still_fit_the_budget() -> void:
+	var world: WorldDataScript = autofree(WorldDataScript.new())
+	world.load_dir(WorldDataScript.DEFAULT_DIR)
+	var clock: Node = autofree(load("res://scripts/world/game_clock.gd").new())
+	for id: String in ["elowen", "marta", "fizzwick"]:
+		var npc := world.get_npc(id)
+		var events := WorldEvents.new()
+		events.setup(world, clock)
+		var event := events.record("extortion", WorldEvents.PLAYER, "fizzwick" if id != "fizzwick" else "brannoc",
+				"workshop", {id: true})
+		var quests := _busiest_quests(id, world, true)
+		var law := LawBook.new()
+		law.setup(world, events, quests)
+		law.cases.append({"id": "case_1", "village": "mossbrook", "about": event.id, "reports": [], "opened": 0.0})
+		law.apply(law.cases[0], LawBook.BANISH if id == "elowen" else LawBook.TRADE_BAN, "Enough.")
+		var place := "forest_edge" if id == "elowen" else "tavern"
+		quests.penance_for = func(giver: String) -> Dictionary: return law.penance_terms(giver, place)
+		var memory := _full_memory(id)
+		_add_tellings(memory, world)
+		NpcGrievances.note(id, memory, events)
+		var hooks := QuestHooks.new(quests)
+		var registry := NpcActionRegistry.create_default(hooks, memory, world)
+		for under_way: bool in [false, true]:
+			if under_way:
+				var fetch := {"type": "fetch", "item_id": "spirit_amber", "count": float(QuestLog.MAX_FETCH_COUNT)}
+				var penance := quests.offer(id, {"title": "P".repeat(QuestLog.TITLE_MAX), "description": "D",
+						"objectives": [fetch, fetch, {"type": "visit", "place_id": "crafting_bench"}]})
+				assert_eq(penance.penance, "case_1")
+				quests.accept(penance.id)
+			var prompt := NpcPromptBuilder.build_system_prompt(id, world, registry.describe_for_prompt(npc), memory,
+					memory.recent, null, hooks.quest_prompt_text(npc), "N".repeat(NpcPromptBuilder.PLAYER_NAME_MAX_CHARS),
+					_looks("human", {"height": 1.0, "weight": 1.0}), _every_lore_name(world, npc), {},
+					"E".repeat(NpcNews.MAX_CHARS), law.situation_text(id, place), NpcSuspicion.REPLY_TEXT)
+			gut.p("%s, penance %s: %d characters" % [id, "under way" if under_way else "to offer", prompt.length()])
+			assert_lt(prompt.length(), NpcPromptBuilder.CHAR_BUDGET)
+			assert_string_contains(prompt, "You hold the extortion of")
+			assert_string_contains(prompt, "on your penance" if under_way else "offer_quest a penance")
+			assert_string_contains(prompt, "The player is on your quest")
+			assert_eq(prompt.contains("\"type\": \"offer_quest\""), not under_way)
+			assert_string_contains(prompt, memory.facts[0].fact, "what it gives up is the summary")
+			assert_string_contains(prompt, memory.summary.left(100))
 
 
 func test_user_message_has_the_player_message() -> void:

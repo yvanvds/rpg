@@ -108,5 +108,5 @@ func test_extortion_from_the_threat_to_the_village_s_word_on_the_player() -> voi
 	await _say("Good day.")
 	prompt = _fake.received[-1].system_prompt
 	assert_string_contains(prompt, "People in Mossbrook say they threaten folk to get what they want.")
-	assert_string_contains(prompt, "Marta was robbed at sword's point, they say. The player you are talking to did it.")
+	assert_string_contains(prompt, "Marta was robbed at sword's point, they say. The player you are talking to did it, says ")
 	_village.conversation.close()

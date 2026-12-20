@@ -158,7 +158,7 @@ func test_opening_shows_the_portrait_nameplate_mood_and_an_empty_line() -> void:
 	await _open(_npc("fizzwick"))
 	assert_eq(porthole.texture.resource_path, NpcPortrait.path_for("fizzwick"))
 	assert_eq(_node("NameLabel").text, "Fizzwick Brassbottom")
-	assert_eq(_node("RoleLabel").text, "tinkerer")
+	assert_eq(_node("RoleLabel").text, "tinkerer and council member")
 
 
 func test_sending_shows_the_thinking_dots_and_the_reply_replaces_them() -> void:

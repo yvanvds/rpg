@@ -35,7 +35,9 @@ extends RefCounted
 ## the memory's recent lines, the remember action adds facts (when the
 ## registry was made with the same memory), and each turn moves the
 ## attitude by the reply's attitude_delta (or its mood), bounded by the
-## memory. A brain lives as long as one conversation.
+## memory. With [member events] too, what the player did to the NPC or to someone
+## it cares about is a grievance in it (NpcGrievances), which keeps the attitude
+## down whatever they say. A brain lives as long as one conversation.
 ##
 ## [b]Conduct.[/b] The reply may say that the player insulted, threatened or
 ## extorted the NPC, or was kind to it: with [member events], that is recorded
@@ -43,6 +45,23 @@ extends RefCounted
 ## conversation is over. With [member player_equipment] too, the prompt gives
 ## the facts an NPC under threat goes by: what the player wears and carries,
 ## who is within earshot, and what the player is known for.
+##
+## [b]Suspicion.[/b] With [member events], the prompt says how far the NPC
+## suspects the player of what has happened (NpcSuspicion), and the reply may
+## say that the player's account moved that. An NPC that suspects them strongly
+## gives them nothing (its give_item is dropped) unless they force it to, and
+## brings the matter up first.
+##
+## [b]The law.[/b] With [member law], the prompt says what whoever keeps the law
+## in the NPC's village has decided about the player. Under a trade ban the NPC
+## hands nothing over; a player banished from there is told to leave, and nothing
+## else ([member NpcTurnResult.sent_away]). Not while the player threatens it.
+##
+## [b]A hearing.[/b] With [member hearing], the NPC is one of those judging the
+## player (Hearing): its prompt says so, its reply carries a lean
+## ([member NpcTurnResult.lean]), and all it can do beside talking is remember. It
+## hears the others with [method overhear], and has the last word with
+## [method closing_word].
 ##
 ## The prompt lists only the actions available to the NPC now
 ## (NpcActionRegistry.describe_for_prompt), and what it knows of the
@@ -56,7 +75,7 @@ const MOODS: Array[String] = ["neutral", "happy", "annoyed", "angry", "sad", "af
 ## The reply format. Action params are not in the schema: each action's shape
 ## is checked by its validator, so one bad action is dropped on its own
 ## instead of failing the whole reply. So are conduct and will_tell
-## (NpcConduct).
+## (NpcConduct), and suspicion_delta (NpcSuspicion).
 const RESPONSE_SCHEMA := {
 	"type": "object",
 	"properties": {
@@ -65,6 +84,7 @@ const RESPONSE_SCHEMA := {
 		"attitude_delta": {"type": "number"},
 		"conduct": {},
 		"will_tell": {},
+		"suspicion_delta": {},
 		"actions": {
 			"type": "array",
 			"items": {
@@ -79,6 +99,11 @@ const RESPONSE_SCHEMA := {
 }
 
 const DEFAULT_MAX_HISTORY := 12
+## All an NPC may do with a player it does not talk with.
+const SENDING_AWAY: Array[String] = ["refuse", NpcActionRegistry.END_CONVERSATION]
+
+## All an NPC may do at a hearing, beside talking.
+const AT_A_HEARING: Array[String] = [NpcActionRegistry.REMEMBER]
 
 ## What only a model speaking as itself says (a refusal of a dark scene, say),
 ## never someone in the world. A bare "I can't help with that" is not here:
@@ -96,7 +121,8 @@ var npc: Dictionary
 var provider: AiProvider
 var registry: NpcActionRegistry
 ## Recent conversation lines, oldest first:
-## [code]{"speaker": "player" or "npc", "text": String}[/code].
+## [code]{"speaker": "player" or "npc", "text": String}[/code]. At a hearing, what
+## another NPC said has the speaker "other" and its "name".
 var history: Array[Dictionary] = []
 ## How many lines [member history] keeps.
 var max_history := DEFAULT_MAX_HISTORY
@@ -120,6 +146,14 @@ var player_equipment: Equipment
 ## nothing of it, and the player's conduct is then not recorded.
 var events: WorldEvents
 
+## What was decided about the player (Village.law), for the prompt; null says
+## nothing of it.
+var law: LawBook
+
+## The hearing the NPC judges the player in, from Hearing:
+## [code]{"text": its brief, "about": event id}[/code]; {} outside one.
+var hearing := {}
+
 ## The lines of [member memory] added in this conversation (they are in the
 ## user message, so the system prompt leaves them out).
 var _own_lines: Array[Dictionary] = []
@@ -127,6 +161,9 @@ var _own_lines: Array[Dictionary] = []
 var _abandoned := false
 ## How the player treated the NPC in this conversation.
 var _conduct := NpcConduct.new()
+## What the prompt of the turn running now tells the NPC to bring up first
+## (NpcSuspicion.matter); {} for nothing.
+var _matter := {}
 ## True while a turn is running, and once [method finish] was called.
 var _in_turn := false
 var _finished := false
@@ -163,8 +200,11 @@ func _init(id: String, world_data: NpcPromptBuilder.WorldDataScript, ai_provider
 func take_turn(player_message: String, on_speech := Callable(), on_stall := Callable()) -> NpcTurnResult:
 	var started := Time.get_ticks_msec()
 	_in_turn = true
+	if events != null and player_equipment != null:
+		NpcSuspicion.note_looks(npc_id, NpcPromptBuilder.seen_text(player_looks, player_equipment), events)
 	if events != null and memory != null:
-		await NpcNews.prepare(npc, events, memory, provider, timeout_sec)
+		NpcGrievances.note(npc_id, memory, events)
+		await NpcNews.prepare(npc, events, memory, provider, timeout_sec, _heard_matter())
 	await _hear_rumours(_heard(player_message))
 	var waited_sec := (Time.get_ticks_msec() - started) / 1000.0
 	var turn := resolve(await _ask(player_message, on_speech))
@@ -188,12 +228,55 @@ func take_turn(player_message: String, on_speech := Callable(), on_stall := Call
 				_own_lines.append(memory.add_line("npc", turn.speech))
 		if events != null:
 			_conduct.note(turn, npc, events, world, registry.hooks)
+			if not turn.suspicion_delta.is_empty():
+				var suspected := events.get_event(turn.suspicion_delta.event)
+				turn.suspicion_delta.delta = NpcSuspicion.change(suspected, npc_id, turn.suspicion_delta.delta, events)
+				if memory != null and turn.suspicion_delta.delta < 0:
+					NpcGrievances.reconsider(suspected, npc_id, memory, events)
+			if memory != null:
+				var felt := memory.attitude
+				NpcGrievances.note(npc_id, memory, events)  # They may have threatened it just now.
+				turn.attitude_delta += memory.attitude - felt
+			# Words the player never saw confront nobody.
+			if not _matter.is_empty() and not _abandoned \
+					and NpcSuspicion.of(_matter, npc_id, events) >= NpcSuspicion.CONFRONT:
+				NpcSuspicion.confronted(_matter, npc_id)
 	turn.duration_sec += waited_sec
 	_abandoned = false
 	_in_turn = false
 	if _finished:
 		_conduct.finish(memory)
 	return turn
+
+
+## The NPC hears [param text], said at a hearing to someone else: by the player, or
+## by the NPC called [param by].
+func overhear(text: String, by := "") -> void:
+	if by != "":
+		_remember("other", text, by)
+		return
+	_remember("player", text)
+	if memory != null:
+		_own_lines.append(memory.add_line("player", text))
+
+
+## Asks for the NPC's last word at a hearing, with its lean; [param cue] says why it
+## is over. With [param left] the player is not there to hear it, and the NPC does not
+## remember having said it to them. Must be awaited.
+func closing_word(cue: String, left: bool) -> NpcTurnResult:
+	if events != null and memory != null:
+		await NpcNews.prepare(npc, events, memory, provider, timeout_sec, _heard_matter())
+	var turn := resolve(await _ask("", Callable(), "", {}, cue))
+	if not turn.fallback:
+		_remember("npc", turn.speech)
+		if memory != null and not left:
+			_own_lines.append(memory.add_line("npc", turn.speech))
+	return turn
+
+
+## What the hearing is about, or {}.
+func _heard_matter() -> Dictionary:
+	return events.get_event(hearing.about) if not hearing.is_empty() and events != null else {}
 
 
 ## Tells the brain that the conversation is over: what came of extortion in it
@@ -253,6 +336,8 @@ func _answer_after(first: NpcTurnResult, player_message: String, on_speech: Call
 		turn.conduct = first.conduct
 	if turn.will_tell == "":
 		turn.will_tell = first.will_tell
+	if turn.suspicion_delta.is_empty():
+		turn.suspicion_delta = first.suspicion_delta
 	turn.accepted = first.accepted + turn.accepted
 	turn.rejected = first.rejected + turn.rejected
 	turn.duration_sec += first.duration_sec
@@ -262,18 +347,31 @@ func _answer_after(first: NpcTurnResult, player_message: String, on_speech: Call
 ## Sends one request for the NPC's reply to [param player_message]. For the
 ## answer after a stalling line, [param stall] is that line and
 ## [param recalled] what the NPC thought back on (see
-## NpcPromptBuilder.build_system_prompt).
-func _ask(player_message: String, on_speech: Callable, stall := "", recalled := {}) -> AiResult:
-	var quests := registry.hooks.quest_prompt_text(npc) if registry.hooks != null else ""
+## NpcPromptBuilder.build_system_prompt). [param cue] replaces the player's line (see
+## NpcPromptBuilder.build_user_message).
+func _ask(player_message: String, on_speech: Callable, stall := "", recalled := {}, cue := "") -> AiResult:
+	var at_hearing := not hearing.is_empty()
+	var quests := registry.hooks.quest_prompt_text(npc) if registry.hooks != null and not at_hearing else ""
 	var without: Array[String] = []
+	if at_hearing or _sends_away():
+		var allowed := AT_A_HEARING if at_hearing else SENDING_AWAY
+		without.assign(registry.type_names().filter(func(type: String) -> bool: return not type in allowed))
 	if stall != "":
 		without.append(NpcActionRegistry.LOOKUP)
-	var news := NpcNews.prompt_text(npc_id, events, memory.tellings_by_id() if memory != null else {}) \
+	_matter = _heard_matter()
+	var news := NpcNews.prompt_text(npc_id, events, memory.tellings_by_id() if memory != null else {}, _matter) \
 			if events != null else ""
+	if not at_hearing and events != null and not _conduct.is_pressed() and not _sends_away():
+		_matter = NpcSuspicion.matter(npc_id, events)
+	# Only while a matter it can be about is in the news.
+	var more_format := NpcSuspicion.REPLY_TEXT if events != null and events.known_to(npc_id).any(
+			func(event: Dictionary) -> bool: return news.contains("[%s]" % event.id)) else ""
+	if at_hearing:
+		more_format = (more_format + "\n" + Hearing.REPLY_TEXT).strip_edges()
 	var system_prompt := NpcPromptBuilder.build_system_prompt(npc_id, world,
 			registry.describe_for_prompt(npc, without), memory, earlier_lines(), inventory, quests, player_name,
-			player_looks, _heard(player_message), recalled, news, situation_text())
-	var user_message := NpcPromptBuilder.build_user_message(npc, player_message, history, stall)
+			player_looks, _heard(player_message), recalled, news, situation_text(), more_format, hearing.get("text", ""))
+	var user_message := NpcPromptBuilder.build_user_message(npc, player_message, history, stall, cue)
 	var on_partial := Callable()
 	if on_speech.is_valid():
 		var shown := [""]
@@ -282,13 +380,15 @@ func _ask(player_message: String, on_speech: Callable, stall := "", recalled := 
 			if speech != shown[0] and not breaks_character(speech):
 				shown[0] = speech
 				on_speech.call(speech)
-	return await provider.request(system_prompt, user_message, AiProvider.TIER_SMART, RESPONSE_SCHEMA,
-			timeout_sec, on_partial)
+	return await provider.request(system_prompt, user_message, AiProvider.TIER_SMART,
+			Hearing.schema() if at_hearing else RESPONSE_SCHEMA, timeout_sec, on_partial)
 
 
 ## What the NPC sees of the player's means and standing, for the prompt: what
 ## they wear and carry, who else is within earshot, how they keep treating the
-## NPC, and what they are known for in its village.
+## NPC, what they are known for in its village, and how it deals with them for
+## what it suspects them of and for what the law decided (not while they threaten it: then its personality
+## decides). At a hearing the brief says what they are known for, and what was decided.
 func situation_text() -> String:
 	var parts := PackedStringArray()
 	if player_equipment != null:
@@ -296,7 +396,14 @@ func situation_text() -> String:
 	if events != null:
 		parts.append(NpcPromptBuilder.earshot_text(npc, registry.hooks.bystanders(npc), world))
 		parts.append(NpcConduct.pattern_text(events, npc_id))
-		parts.append(NpcConduct.reputation_text(events, world.village_of(npc)))
+		if hearing.is_empty():
+			parts.append(NpcConduct.reputation_text(events, world.village_of(npc)))
+		if hearing.is_empty() and not _conduct.is_pressed():
+			if not _sends_away():
+				parts.append(NpcSuspicion.situation_text(npc_id, events,
+						law != null and law.trade_refusal(npc_id) != ""))
+			if law != null:
+				parts.append(law.situation_text(npc_id, registry.hooks.whereabouts(npc)))
 	return " ".join(Array(parts).filter(func(part: String) -> bool: return part != ""))
 
 
@@ -343,13 +450,24 @@ func resolve(result: AiResult, first: NpcTurnResult = null) -> NpcTurnResult:
 	turn.mood = str(reply.get("mood", "neutral"))
 	if not MOODS.has(turn.mood):
 		turn.mood = "neutral"
+	if not hearing.is_empty():
+		turn.lean = str(reply.get("lean", ""))
 	_read_conduct(reply, turn)
+	_read_suspicion_delta(reply, turn)
+	var pressed := _is_pressed(turn, first)
+	var refusal := "" if pressed else _trade_refusal()
+	turn.sent_away = not pressed and _sends_away()
 
 	var proposed: Array = reply.get("actions", [])
-	var answer_to_come := first == null and proposed.any(func(action: Variant) -> bool:
-		return _is_type(action, NpcActionRegistry.LOOKUP) and registry.validate(action, npc) == "")
+	var answer_to_come := first == null and not turn.sent_away and hearing.is_empty() \
+			and proposed.any(func(action: Variant) -> bool:
+				return _is_type(action, NpcActionRegistry.LOOKUP) and registry.validate(action, npc) == "")
 	for action in proposed:
 		var reason := registry.validate(action, npc)
+		if reason == "" and turn.sent_away and not action.type in SENDING_AWAY:
+			reason = "the player is banished"
+		if reason == "" and not hearing.is_empty() and not action.type in AT_A_HEARING:
+			reason = "not at a hearing"
 		if reason == "":
 			if _is_type(action, NpcActionRegistry.LOOKUP) and (first != null or turn.looked_up != ""):
 				reason = "only one lookup per turn"
@@ -357,6 +475,8 @@ func resolve(result: AiResult, first: NpcTurnResult = null) -> NpcTurnResult:
 				reason = "the answer is still to come"
 			elif first != null and first.accepted.has(action):
 				reason = "done already this turn"
+			elif _is_type(action, NpcActionRegistry.GIVE_ITEM):
+				reason = refusal
 		if reason != "":
 			turn.rejected.append({"action": action, "reason": reason})
 			print("[NpcBrain] %s: dropped action %s: %s"
@@ -385,6 +505,40 @@ func _read_conduct(reply: Dictionary, turn: NpcTurnResult) -> void:
 	elif will_tell != null:
 		print("[NpcBrain] %s: dropped will_tell %s (expected one of %s)" % [NpcPromptBuilder.npc_display_name(npc),
 				JSON.stringify(will_tell), ", ".join(NpcConduct.TELLS)])
+
+
+## Puts [param reply]'s suspicion_delta in [param turn], or drops it on its own,
+## with a logged reason.
+func _read_suspicion_delta(reply: Dictionary, turn: NpcTurnResult) -> void:
+	var value: Variant = _unwrapped(reply.get("suspicion_delta"))
+	if value == null or events == null:
+		return
+	var problem := NpcSuspicion.problem(value, npc_id, events)
+	if problem == "":
+		turn.suspicion_delta = NpcSuspicion.read(value)
+	else:
+		print("[NpcBrain] %s: dropped suspicion_delta: %s" % [NpcPromptBuilder.npc_display_name(npc), problem])
+
+
+## Whether the player has threatened the NPC in this conversation, up to
+## [param turn] ([param first]: see [method resolve]).
+func _is_pressed(turn: NpcTurnResult, first: NpcTurnResult) -> bool:
+	return _conduct.is_pressed() or turn.conduct.get("kind", "") in NpcConduct.PRESSURE \
+			or (first != null and first.conduct.get("kind", "") in NpcConduct.PRESSURE)
+
+
+## Why the NPC hands nothing to the player, unless they threaten it, or "": it
+## suspects them, or the law forbids it. The engine cannot tell a gift from a
+## sale, so it is neither.
+func _trade_refusal() -> String:
+	var refusal := NpcSuspicion.trade_refusal(npc_id, events) if events != null else ""
+	return law.trade_refusal(npc_id) if refusal == "" and law != null else refusal
+
+
+## Whether the NPC does not talk with the player, who is banished.
+func _sends_away() -> bool:
+	return law != null and hearing.is_empty() and not _conduct.is_pressed() \
+			and law.turns_away(npc_id, registry.hooks.whereabouts(npc))
 
 
 ## [param value], or what it holds when it is JSON inside a string: the schema
@@ -466,7 +620,9 @@ func note(text: String) -> void:
 	_remember("player", text)
 
 
-func _remember(speaker: String, text: String) -> void:
+func _remember(speaker: String, text: String, name := "") -> void:
 	history.append({"speaker": speaker, "text": text})
+	if name != "":
+		history[-1]["name"] = name
 	while history.size() > max_history:
 		history.pop_front()

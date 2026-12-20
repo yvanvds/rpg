@@ -116,6 +116,7 @@ var _animation_player: AnimationPlayer
 var _held_place := ""
 var _held_period := ""
 var _state_before_talk := State.WAITING
+var _talk_range := 0.0
 var _pause_left := 0.0
 var _speed := 0.0
 var _body_speed_scale := 1.0
@@ -298,8 +299,11 @@ func load_state(data: Dictionary) -> void:
 	state = State.WAITING
 
 
-## Stops and faces [param talker] until it walks off (or [method end_talk]).
-func start_talk(talker: Node3D) -> void:
+## Stops and faces [param talker] until it walks off further than
+## [param release_range] metres (0: [member talk_release_range]), or
+## [method end_talk].
+func start_talk(talker: Node3D, release_range := 0.0) -> void:
+	_talk_range = release_range if release_range > 0.0 else talk_release_range
 	if state != State.TALKING:
 		_state_before_talk = state
 	state = State.TALKING
@@ -341,7 +345,7 @@ func _physics_process(delta: float) -> void:
 ## Decides where to go this frame; returns the wanted horizontal velocity.
 func _think(delta: float) -> Vector3:
 	if state == State.TALKING:
-		if distance_to_player() > talk_release_range:
+		if distance_to_player() > _talk_range:
 			end_talk()
 		else:
 			_turn_toward(player.global_position - global_position, delta)

@@ -32,6 +32,14 @@ extends RefCounted
 ## to them changes hands), coming near a place ([method visit]), and the
 ## complete_objective and complete_quest actions.
 ##
+## Whoever keeps the law can put an order on the player ([method impose]): a
+## quest nobody offered, that is completed as soon as its objectives are done. It
+## does not count as one of its giver's quests.
+##
+## While the law has an NPC offer penance ([member penance_for]), what it offers is
+## one (Quest.penance): the reward is left out, and it can be under way beside another
+## quest of the same NPC's.
+##
 ## [method to_dict] and [method load_dict] save and load it (SaveSystem, the
 ## "quests" section of world.json).
 
@@ -42,9 +50,10 @@ signal quest_accepted(quest: Quest)
 signal quest_completed(quest: Quest)
 ## Emitted when the objective at [param index] of [param quest] is done.
 signal objective_done(quest: Quest, index: int)
-## Emitted when the player hands [param item] over to [param npc_id] for a
-## quest, as it was in the pack: it may be stolen (Item.owner).
-signal item_handed_over(npc_id: String, item: Item)
+## Emitted when the player hands [param count] of [param item] over to
+## [param npc_id] for a quest, as it was in the pack: it may be stolen
+## (Item.owner).
+signal item_handed_over(npc_id: String, item: Item, count: int)
 
 const MAX_OBJECTIVES := 3
 ## The most of one thing a fetch or deliver may ask for.
@@ -69,12 +78,18 @@ const MAX_PROMPT_OTHERS := 3
 var world: Object
 ## The player's pack.
 var player_inventory: Inventory
+## What the player wears, or null: something an order wants back that they still
+## wear is not paid for with something else.
+var player_equipment: Equipment
 ## [code]func(npc_id: String) -> Inventory[/code]: what an NPC carries, or
 ## null when it is not there.
 var npc_inventory := Callable()
 ## [code]func(place_id: String) -> bool[/code]: whether a place exists. When
 ## not valid, any place in [member world] does.
 var has_place := Callable()
+## [code]func(npc_id: String) -> Dictionary[/code]: the penance that NPC can offer
+## now (LawBook.penance_terms), {} for none. When not valid, none ever.
+var penance_for := Callable()
 ## Where the day comes from (the GameClock); null: day 0.
 var clock: Object
 
@@ -125,12 +140,25 @@ func pending_offer(npc_id: String) -> Quest:
 	return null
 
 
-## The quest of [param npc_id]'s the player is on, or null.
+## The quest of [param npc_id]'s the player is on, or null; not an order, nor a
+## penance.
 func active_quest_from(npc_id: String) -> Quest:
 	for quest in _quests:
-		if quest.giver == npc_id and quest.state == Quest.ACTIVE:
+		if quest.giver == npc_id and quest.state == Quest.ACTIVE and not quest.is_order() and not quest.is_penance():
 			return quest
 	return null
+
+
+## The penance the player is doing for [param npc_id], or null.
+func active_penance_from(npc_id: String) -> Quest:
+	for quest in _quests:
+		if quest.giver == npc_id and quest.state == Quest.ACTIVE and quest.is_penance():
+			return quest
+	return null
+
+
+func _penance_terms(npc_id: String) -> Dictionary:
+	return penance_for.call(npc_id) if penance_for.is_valid() else {}
 
 
 # --- Offering ---------------------------------------------------------------
@@ -156,7 +184,7 @@ func offer(npc_id: String, proposal: Variant) -> Quest:
 	var quest: Quest = parsed[0]
 	quest.id = "%s_%d" % [npc_id, _next_number]
 	_next_number += 1
-	if quest.reward.source == Quest.REWARD_CRAFTED:
+	if quest.reward.get("source") == Quest.REWARD_CRAFTED:
 		# Its own id, so it never stacks with a crafted item of the same name.
 		quest.reward.item.id = "quest_" + quest.id
 	quest.offered_day = _day()
@@ -215,7 +243,7 @@ func accept(quest_id: String) -> Array[Dictionary]:
 		return given
 	var quest := get_quest(quest_id)
 	var stores := _inventory_of(quest.giver)
-	if quest.reward.source == Quest.REWARD_INVENTORY and not quest.reward.held:
+	if quest.reward.get("source") == Quest.REWARD_INVENTORY and not quest.reward.held:
 		stores.remove(str(quest.reward.item.id), quest.reward_count())
 		quest.reward.held = true
 	for objective in quest.objectives:
@@ -239,6 +267,60 @@ func decline(quest_id: String) -> bool:
 	_quests.erase(quest)
 	changed.emit()
 	return true
+
+
+## Drops every penance for the case [param case_id] that is not done: there is
+## nothing left to do it for.
+func drop_penances(case_id: String) -> void:
+	var left := _quests.filter(func(q: Quest) -> bool: return q.penance != case_id or not q.is_open())
+	if left.size() < _quests.size():
+		_quests.assign(left)
+		changed.emit()
+
+
+## Puts an order on the player by [param authority] ("the village council"), of
+## which [param npc_id] is the first: it is under way at once. The engine makes
+## the [param objectives], so they are not checked. Returns the quest.
+func impose(npc_id: String, authority: String, title: String, description: String,
+		objectives: Array[Dictionary]) -> Quest:
+	var quest := Quest.new()
+	quest.id = "%s_%d" % [npc_id, _next_number]
+	_next_number += 1
+	quest.giver = npc_id
+	quest.ordered_by = authority
+	quest.title = _cut(title, TITLE_MAX)
+	quest.description = _cut(description, DESCRIPTION_MAX)
+	for objective in objectives:
+		objective["done"] = false
+		quest.objectives.append(objective)
+	quest.state = Quest.ACTIVE
+	quest.offered_day = _day()
+	_quests.append(quest)
+	refresh_progress()
+	quest_accepted.emit(quest)
+	changed.emit()
+	return quest
+
+
+## Completes the order [param quest_id] as it stands: whoever gave it says it is
+## done. Nothing happens when it is not under way.
+func fulfil(quest_id: String) -> void:
+	var quest := get_quest(quest_id)
+	if quest == null or not quest.is_order() or quest.state != Quest.ACTIVE:
+		return
+	for objective in quest.objectives:
+		objective.done = true
+	_finish_orders()
+	changed.emit()
+
+
+## Completes the orders whose objectives are all done.
+func _finish_orders() -> void:
+	for quest in quests_in(Quest.ACTIVE):
+		if quest.is_order() and quest.all_done():
+			quest.state = Quest.COMPLETED
+			quest.completed_day = _day()
+			quest_completed.emit(quest)
 
 
 # --- Progress ---------------------------------------------------------------
@@ -271,22 +353,62 @@ func hand_over(npc_id: String) -> Array[Dictionary]:
 			if objective.done or not objective.type in [Quest.FETCH, Quest.DELIVER] or objective.npc_id != npc_id:
 				continue
 			var count := int(objective.count)
-			if not player_inventory.has(objective.item_id, count):
+			var stacks: Array[Dictionary] = []
+			if quest.is_order():
+				stacks = player_inventory.take(objective.item_id, count, npc_id)  # What was stolen, first.
+			if stacks.is_empty():
+				stacks = player_inventory.take(objective.item_id, count)
+			if stacks.is_empty() and objective.has("or") and not _wears(objective.item_id):
+				count = int(objective["or"].count)
+				stacks = player_inventory.take(objective["or"].item_id, count)
+			if stacks.is_empty():
 				continue
-			var stacks := player_inventory.take(objective.item_id, count)
 			var stores := _inventory_of(npc_id)
 			for stack in stacks:
-				item_handed_over.emit(npc_id, stack.item)
+				item_handed_over.emit(npc_id, stack.item, stack.count)
 				if stores != null:
 					stores.add(stack.item.handed_to(npc_id), stack.count)
 			objective.done = true
 			if objective.type == Quest.FETCH:
-				objective.progress = count
+				objective.progress = int(objective.count)
 			handed.append({"quest": quest, "item": stacks[0].item, "count": count})
 			objective_done.emit(quest, i)
 	if not handed.is_empty():
+		_finish_orders()
 		changed.emit()
 	return handed
+
+
+## The player gave [param npc_id] one [param item_id] that the order
+## [param quest_id] has them bring: it asks for one less, and for that much less of
+## what will do instead. Returns whether it asked for one.
+func count_towards(quest_id: String, npc_id: String, item_id: String) -> bool:
+	var quest := get_quest(quest_id)
+	if quest == null or not quest.is_order() or quest.state != Quest.ACTIVE:
+		return false
+	for i in quest.objectives.size():
+		var objective := quest.objectives[i]
+		if objective.done or objective.type != Quest.FETCH or objective.npc_id != npc_id or objective.item_id != item_id:
+			continue
+		var count := int(objective.count)
+		if count > 1:
+			objective.count = count - 1
+			if objective.has("or"):
+				objective["or"].count = ceili(int(objective["or"].count) * (count - 1) / float(count))
+			refresh_progress()
+		else:
+			objective.done = true
+			objective.progress = count
+			objective_done.emit(quest, i)
+			_finish_orders()
+		changed.emit()
+		return true
+	return false
+
+
+func _wears(item_id: String) -> bool:
+	return player_equipment != null and player_equipment.worn().values().any(
+			func(item: Item) -> bool: return item.id == item_id)
 
 
 ## The places the active quests still have the player go to.
@@ -312,6 +434,7 @@ func visit(place_id: String) -> Array[Quest]:
 					moved.append(quest)
 				objective_done.emit(quest, i)
 	if not moved.is_empty():
+		_finish_orders()
 		changed.emit()
 	return moved
 
@@ -352,6 +475,8 @@ func check_complete(npc_id: String, quest_id: String) -> String:
 	var quest := get_quest(quest_id)
 	if quest == null:
 		return "there is no quest \"%s\"" % quest_id
+	if quest.is_order():
+		return "\"%s\" is an order of %s, not a quest" % [quest_id, quest.ordered_by]
 	if quest.giver != npc_id:
 		return "quest \"%s\" is %s's, not %s's" % [quest_id, _npc_name(quest.giver), _npc_name(npc_id)]
 	if quest.state != Quest.ACTIVE:
@@ -362,7 +487,7 @@ func check_complete(npc_id: String, quest_id: String) -> String:
 			undone.append(Quest.objective_text(objective, world, true).to_lower())
 	if not undone.is_empty():
 		return "not every objective is done: %s" % "; ".join(undone)
-	if not player_inventory.can_add(quest.reward_item(), quest.reward_count()):
+	if quest.reward_item() != null and not player_inventory.can_add(quest.reward_item(), quest.reward_count()):
 		return "the player's pack is full"
 	return ""
 
@@ -374,8 +499,9 @@ func complete(npc_id: String, quest_id: String) -> Quest:
 	if check_complete(npc_id, quest_id) != "":
 		return null
 	var quest := get_quest(quest_id)
-	player_inventory.add(quest.reward_item(), quest.reward_count())
-	quest.reward.held = false
+	if quest.reward_item() != null:
+		player_inventory.add(quest.reward_item(), quest.reward_count())
+		quest.reward.held = false
 	quest.state = Quest.COMPLETED
 	quest.completed_day = _day()
 	quest_completed.emit(quest)
@@ -386,7 +512,9 @@ func complete(npc_id: String, quest_id: String) -> Quest:
 ## The fact the giver keeps about the player when [param quest] is turned
 ## in (NpcMemory; at most NpcMemory.MAX_FACT_CHARS characters).
 static func turn_in_fact(quest: Quest) -> String:
-	return ("Did the task I set them, \"%s\", and got their reward" % quest.title).left(NpcMemory.MAX_FACT_CHARS)
+	var fact := "Did the penance I set them, \"%s\"" if quest.is_penance() \
+			else "Did the task I set them, \"%s\", and got their reward"
+	return (fact % quest.title).left(NpcMemory.MAX_FACT_CHARS)
 
 
 ## Fails the quest [param quest_id] (offered or active): a reward the quest
@@ -395,7 +523,7 @@ func fail(quest_id: String) -> bool:
 	var quest := get_quest(quest_id)
 	if quest == null or not quest.is_open():
 		return false
-	if quest.reward.source == Quest.REWARD_INVENTORY and quest.reward.held:
+	if quest.reward.get("source") == Quest.REWARD_INVENTORY and quest.reward.held:
 		var stores := _inventory_of(quest.giver)
 		if stores != null:
 			stores.add(quest.reward_item(), quest.reward_count())
@@ -416,23 +544,24 @@ func prompt_text(npc_id: String) -> String:
 	var lines := PackedStringArray()
 	var offered := pending_offer(npc_id)
 	if offered != null:
-		lines.append("- You offered %s, not accepted yet: %s. Reward: %s." % [_label(offered),
+		lines.append("- You offered %s, not accepted yet: %s. %s" % [_label(offered),
 				_objectives_line(offered), _reward_line(offered)])
-	var active := active_quest_from(npc_id)
-	if active != null:
-		lines.append("- The player is on your quest %s: %s. Reward: %s. %s" % [_label(active),
-				_objectives_line(active, true), _reward_line(active),
-				"Every objective is done: turn it in." if active.all_done() else "Not done yet."])
+	for active: Quest in [active_penance_from(npc_id), active_quest_from(npc_id)]:
+		if active != null:
+			lines.append("- The player is on your %s %s: %s. %s %s" % ["penance" if active.is_penance() else "quest",
+					_label(active), _objectives_line(active, true), _reward_line(active),
+					"Every objective is done: turn it in." if active.all_done() else "Not done yet."])
 	var others := 0
 	for quest in quests_in(Quest.ACTIVE):
-		if quest.giver == npc_id:
+		if quest.giver == npc_id and not quest.is_order():
 			continue
 		for objective in quest.objectives:
 			if objective.done or str(objective.get("npc_id", "")) != npc_id or others >= MAX_PROMPT_OTHERS:
 				continue
 			var what := ("talk with you about %s" % objective.topic
 					if objective.type == Quest.TALK else "bring you %s" % _things(objective))
-			lines.append("- %s's quest %s has the player %s." % [_npc_name(quest.giver), _label(quest), what])
+			lines.append("- %s has the player %s." % ["The order of %s" % quest.ordered_by if quest.is_order()
+					else "%s's quest %s" % [_npc_name(quest.giver), _label(quest)], what])
 			others += 1
 	return "\n".join(lines)
 
@@ -440,17 +569,19 @@ func prompt_text(npc_id: String) -> String:
 ## Whether the quest action [param type] (NpcActionRegistry's
 ## offer_quest, accept_quest, complete_objective, complete_quest) is worth
 ## listing in [param npc_id]'s prompt now: offer_quest while the player is
-## not on one of its quests; accept_quest while it has an offer waiting;
+## not on one of its quests (or on its penance, when it can offer one);
+## accept_quest while it has an offer waiting;
 ## complete_quest while the player is on its quest; complete_objective
 ## while a quest has the player talk with it.
 func action_available(npc_id: String, type: String) -> bool:
 	match type:
 		NpcActionRegistry.OFFER_QUEST:
-			return active_quest_from(npc_id) == null
+			return (active_quest_from(npc_id) if _penance_terms(npc_id).is_empty()
+					else active_penance_from(npc_id)) == null
 		NpcActionRegistry.ACCEPT_QUEST:
 			return pending_offer(npc_id) != null
 		NpcActionRegistry.COMPLETE_QUEST:
-			return active_quest_from(npc_id) != null
+			return active_quest_from(npc_id) != null or active_penance_from(npc_id) != null
 		NpcActionRegistry.COMPLETE_OBJECTIVE:
 			return quests_in(Quest.ACTIVE).any(func(q: Quest) -> bool: return _talk_objective(q, npc_id) >= 0)
 	return false
@@ -494,7 +625,8 @@ func _parse_offer(giver_id: String, proposal: Variant) -> Array:
 		return [null, "unknown NPC \"%s\"" % giver_id]
 	if not proposal is Dictionary:
 		return [null, "the proposal must be an object"]
-	var active := active_quest_from(giver_id)
+	var terms := _penance_terms(giver_id)
+	var active := active_quest_from(giver_id) if terms.is_empty() else active_penance_from(giver_id)
 	if active != null:
 		return [null, "the player is still on your quest %s" % _label(active)]
 	var quest := Quest.new()
@@ -515,12 +647,19 @@ func _parse_offer(giver_id: String, proposal: Variant) -> Array:
 		var parsed := _parse_objective(giver_id, objectives[i])
 		if parsed[1] != "":
 			return [null, "objective %d: %s" % [i + 1, parsed[1]]]
+		if parsed[0].get("npc_id") in terms.get("shunned_by", []):
+			return [null, "objective %d: %s does not speak with the player, who is banished" % [i + 1,
+					_npc_name(parsed[0].npc_id)]]
 		quest.objectives.append(parsed[0])
 
-	var reward := _parse_reward(giver_id, proposal.get("reward"))
-	if reward[1] != "":
-		return [null, "reward: %s" % reward[1]]
-	quest.reward = reward[0]
+	if terms.is_empty():
+		var reward := _parse_reward(giver_id, proposal.get("reward"))
+		if reward[1] != "":
+			return [null, "reward: %s" % reward[1]]
+		quest.reward = reward[0]
+	else:
+		quest.penance = terms.case
+		_add_equivalent(quest, terms["or"])
 
 	var stores := _inventory_of(giver_id)
 	var needs := _giver_needs(quest)
@@ -529,6 +668,16 @@ func _parse_offer(giver_id: String, proposal: Variant) -> Array:
 		if have < needs[item_id]:
 			return [null, "you own %d \"%s\", not %d" % [have, item_id, needs[item_id]]]
 	return [quest, ""]
+
+
+## Has each fetch of [param quest], a penance, take its share of
+## [param equivalent] ([code]{"item_id", "count"}[/code]) instead: not everything an
+## NPC asks for can be had by someone nobody trades with.
+static func _add_equivalent(quest: Quest, equivalent: Dictionary) -> void:
+	var fetches := quest.objectives.filter(func(o: Dictionary) -> bool: return o.type == Quest.FETCH)
+	for objective: Dictionary in fetches:
+		if objective.item_id != equivalent.item_id:
+			objective["or"] = {"item_id": equivalent.item_id, "count": ceili(equivalent.count / float(fetches.size()))}
 
 
 ## [code][objective, reason][/code].
@@ -737,12 +886,13 @@ func _objectives_line(quest: Quest, with_progress := false) -> String:
 
 
 func _reward_line(quest: Quest) -> String:
+	if quest.is_penance():
+		return "No reward: it lifts the ban."
 	var item := quest.reward_item()
 	if item == null:
-		return "nothing"
-	var text := "%d %s" % [quest.reward_count(), item.id] if quest.reward.source == Quest.REWARD_INVENTORY \
-			else "a %s made for it" % item.display_name
-	return text
+		return "Reward: nothing."
+	return "Reward: %s." % ("%d %s" % [quest.reward_count(), item.id] if quest.reward.source == Quest.REWARD_INVENTORY
+			else "a %s made for it" % item.display_name)
 
 
 func _things(objective: Dictionary) -> String:

@@ -116,7 +116,7 @@ func test_each_mossbrook_npc_has_its_common_entries_and_none_outside_its_scopes(
 	var expected := {
 		"brannoc": ["elderwood", "ember_crystal"],
 		"elowen": ["elder_pact", "elderwood", "forest_spirits", "old_grove"],
-		"fizzwick": ["elderwood", "gearhaven"],
+		"fizzwick": ["council", "elderwood", "gearhaven"],
 		"marta": ["council", "elderwood"],
 	}
 	assert_eq(_game.npc_ids(), expected.keys())

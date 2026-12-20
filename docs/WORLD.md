@@ -61,7 +61,7 @@ Each NPC knows only the lore in its own scopes
 | `mining` | trade | ember-crystal (`ember_crystal`) | Brannoc: common |
 | `herbalism` | trade | herbal remedies (`remedies`), `glowcaps` | Elowen: deep |
 | `tinkering` | trade | `steam_boilers`, `clockwork`, `ember_crystal` | Fizzwick: deep |
-| `council` | rank | the village council (`council`) and how it decides | Marta: common |
+| `council` | rank | the village council (`council`) and how it decides | Marta, Fizzwick: common |
 
 ## The map
 
@@ -83,7 +83,8 @@ all round.
 
 ## People
 
-**Fizzwick Brassbottom** (`fizzwick`): gnome, 63, tinkerer, Guild of Tinkerers.
+**Fizzwick Brassbottom** (`fizzwick`): gnome, 63, tinkerer and council member, Guild of
+Tinkerers.
 The whimsical inventor. Quick-talking, proud, calls everyone "my dear
 sprocket", feuds by letter over the self-winding spoon. Wants his weather vane
 to stop pointing at the tavern, a guild medal, and a smokeless boiler that would
@@ -112,6 +113,19 @@ glowcap mushrooms from the forest edge for her harvest stew (reward: a meal, a
 room, and gossip). *Secrets:* the tavern is deep in debt, she knows Brannoc is
 buying the council's drinks, and she has half-promised the Company her vote
 without telling Elowen. Tavern most of the day, the well in the afternoon.
+
+## The law
+
+The village council keeps the law in Mossbrook: **Marta** and **Fizzwick**, who
+meet in the back room of The Tipsy Kettle. Killing, extortion, theft and threats
+are crimes. The council would rather see a thing made good than a person ruined:
+it may let a matter rest, have the player watched, summon them, or have them give
+back what they took or pay a fine, in oak branches, for there is no coin in the
+valley. Who is summoned is heard by both of them, at the Kettle. At worst it
+forbids all trade with them, or banishes them. There is always a way back: either
+of the two lifts a trade ban for a penance, some useful task, and the banished can
+get theirs from **Elowen**, at the forest edge. How it works is in
+[`DESIGN.md`](DESIGN.md#the-law).
 
 ## Materials and goods
 

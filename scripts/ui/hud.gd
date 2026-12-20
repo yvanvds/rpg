@@ -11,7 +11,9 @@ extends CanvasLayer
 ## - The toasts are the BvToasts stack at the top right, on their own
 ##   canvas layer above the windows: "Item acquired" for what goes into the
 ##   pack ([method watch_inventory]), "Quest accepted", "Quest updated" and
-##   "Quest completed" for the quest log ([method watch_quests]), and the
+##   "Quest completed" for the quest log ([method watch_quests]), where an
+##   order of whoever keeps the law reads "By order of the village council" and
+##   "Order fulfilled", and the
 ##   player's short messages ([method toast]).
 
 ## The toasts' eyebrows.
@@ -19,6 +21,8 @@ const ITEM_ACQUIRED := "Item acquired"
 const QUEST_ACCEPTED := "Quest accepted"
 const QUEST_UPDATED := "Quest updated"
 const QUEST_COMPLETED := "Quest completed"
+## For an order of whoever keeps the law (Quest.is_order).
+const ORDER_FULFILLED := "Order fulfilled"
 ## How far below the middle of the screen the world prompt sits.
 const PROMPT_BELOW_CENTRE := UiTokens.SPACE_7 * 2
 
@@ -124,7 +128,10 @@ static func toast_text(card: PanelContainer) -> Dictionary:
 
 
 func _on_quest_accepted(quest: Quest) -> void:
-	toast(QUEST_ACCEPTED, quest.title)
+	if quest.is_order():
+		toast("By order of %s" % quest.ordered_by, quest.title, "It is in your journal.", BvToasts.KIND_WARNING)
+	else:
+		toast(QUEST_ACCEPTED, quest.title)
 
 
 func _on_objective_done(quest: Quest, index: int) -> void:
@@ -135,4 +142,4 @@ func _on_objective_done(quest: Quest, index: int) -> void:
 
 
 func _on_quest_completed(quest: Quest) -> void:
-	toast(QUEST_COMPLETED, quest.title)
+	toast(ORDER_FULFILLED if quest.is_order() else QUEST_COMPLETED, quest.title)

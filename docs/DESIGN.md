@@ -164,7 +164,8 @@ relationships to the other NPCs and factions, what it carries now (its
 where the id does not say it), who the player appears to be (their race and build, and their
 name only once the NPC has learnt it; see
 [Player character](#player-character)), what they wear and carry, who else is
-within earshot and what they are known for ([Conduct](#conduct)), what it
+within earshot and what they are known for ([Conduct](#conduct)), how far it
+suspects them of something ([Suspicion](#suspicion)), what it
 remembers of the player ([NPC memory](#npc-memory)),
 what it knows of what has happened ([World events](#world-events)), and what
 it knows of the player's [quests](#quests) (its own offer or quest under
@@ -309,6 +310,46 @@ not move:
 | Fizzwick | 13,537 | 13,654 | 13,633 |
 | Marta | 13,047 | 13,175 | 13,206 |
 
+**Suspicion (#120)** adds three things, only while there is something to
+suspect the player of: the suspicion in words and the event's id, within the
+600 characters of the news; up to about 180 characters on how the NPC deals with
+the player, in their situation; and the `suspicion_delta` line of the reply
+format (about 230). The last two also take their room from the old talks, and
+what does not fit there **comes off the summary**, at most about 400 of its 1,000
+characters, when the memory, the news and the situation are all at their longest.
+So the budget did not move, and neither did the busiest prompts without news;
+with all of it, they are:
+
+| NPC | With the news and the situation, before #120 | After |
+|---|---|---|
+| Brannoc | 13,725 | 13,758 |
+| Elowen | 13,921 | 13,956 |
+| Fizzwick | 13,612 | 13,649 |
+| Marta | 13,168 | 13,200 |
+
+**The law (#121)** adds one line to the situation, at most about 150 characters
+for someone who still talks with the player, only while something is in force. It
+too takes its room from the old talks and then the summary. Under a trade ban the
+line on suspicion no longer repeats that the NPC does not trade. An NPC that sends
+the banished away has a longer line (about 260) and only two actions to list. With
+Fizzwick on the council and the longest situation, the busiest prompts are 13,777
+(Brannoc), 13,975 (Elowen), 13,770 (Fizzwick) and 13,219 characters (Marta).
+**Elowen's has 25 characters left**: the next thing that is always in the prompt
+has to be paid for.
+
+**A hearing (#122)** adds the brief of [the hearing](#the-council-hearing), about
+2,050 characters at its longest, and the line on the lean, only at a hearing. The
+actions and quests that are left out there make room for it: with a full memory the
+council's prompts are 13,086 (Marta) and 13,519 characters (Fizzwick).
+
+**Ways back (#123)** adds the worst grievance (about 110 characters) and longer
+lines on the law, at most about 260 for the go-between. Both take their room from
+the old talks and then the summary. A penance under way beside another quest of the
+same NPC's, or still to be offered beside one, adds more than that. So the builder
+now has a last resort: a prompt that would be over the budget gives up old talks and
+then summary until it fits. With everything at its longest at once, the summary
+keeps at least 100 of its 1,000 characters.
+
 **Response schema** (passed to the provider as JSON Schema):
 
 ```json
@@ -318,6 +359,7 @@ not move:
   "attitude_delta": "number (optional)",
   "conduct": { "kind": "insult | threat | extortion | kindness", "severity": "1 to 3" },
   "will_tell": "no one | friends | everyone",
+  "suspicion_delta": { "event": "event id", "delta": "-20 to 20" },
   "actions": [ { "type": "string", "...params": "..." } ]
 }
 ```
@@ -328,12 +370,17 @@ bounds it (see [NPC memory](#npc-memory)), and the prompt asks for a whole
 number from -10 to 10. It is a number rather than an integer in the schema so
 that a reply with `2.5` is not thrown away whole. `conduct` and `will_tell` are
 optional too: how the player treated the NPC, and whom it means to tell (see
-[Conduct](#conduct)). An action's params are sibling keys of its
+[Conduct](#conduct)). So is `suspicion_delta`: how the player's account of
+something moved the NPC's suspicion of them (see [Suspicion](#suspicion)); the
+prompt asks for it only while there is a matter it can be about. At
+[a hearing](#the-council-hearing) the schema also requires a `lean`: `acquit`,
+`mild` or `harsh`. An action's
+params are sibling keys of its
 `type`. They are deliberately **not** in the schema: each action's validator
 checks its own params, so one bad action is dropped on its own instead of
 failing the whole reply. For the same reason the schema passed to the provider
-leaves `conduct` and `will_tell` open, and the engine checks them
-(`NpcConduct`).
+leaves `conduct`, `will_tell` and `suspicion_delta` open, and the engine checks
+them (`NpcConduct`, `NpcSuspicion`).
 
 **Starting actions** (`NpcActionRegistry`; each type registers a validator and
 an apply function):
@@ -361,7 +408,9 @@ accepted `walk_to` becomes a goal on the NPC's body (see
 NPC must carry at least `count` of the item and the player's pack must have
 room for them; otherwise the action is dropped with the reason ("Marta
 Hollyhock has no "ember_shard"", "… has only 4 "bread", not 50", "the
-player's pack is full"). An accepted `give_item` moves the items from the
+player's pack is full"). An NPC that [suspects](#suspicion) the player strongly
+gives them nothing at all, unless they threatened it. An accepted `give_item`
+moves the items from the
 NPC's inventory into the player's at once (see [Items](#items)). The quest
 actions are checked and applied by the village's `QuestLog` (see
 [Quests](#quests)). Where there is no map (the plain `NpcWorldHooks`, which
@@ -527,6 +576,15 @@ Claude CLI provider, with a spinner that keeps turning while a request runs.
   player bring to that NPC; `accept_quest`, `complete_objective` and
   `complete_quest` are each told under the line and in the history (see
   [Quests](#quests)).
+- **Giving** (#123): the Give button, beside Speak, opens a modal window with the
+  player's pack (`BvList`); Give hands the NPC one of the selected thing
+  (`Village.give_gift`), told under the line. See [Ways back](#ways-back).
+- **A hearing** (#122; see [The council hearing](#the-council-hearing)) is the one
+  conversation with several NPCs, in the same panel. **One speaks per turn, chosen
+  by the engine**: the porthole, nameplate and mood turn to that one as soon as the
+  player has spoken, and the History window names everyone. It has no quests. After
+  the last answer the others' closing words and the verdict show, and the panel
+  stays up until the player closes it. Closing it earlier is leaving the hearing.
 - **Portraits** (`NpcPortrait`): `assets/mossbrook_portraits/<npc_id>.png`,
   264 px square busts on the porthole's dark ground, rendered from each
   NPC's own model, built by `NpcBody` as the village builds it (a
@@ -603,6 +661,18 @@ an `NpcMemory` (`scripts/npc/npc_memory.gd`). Memory has three layers:
    [extortion](#conduct) is over, whether the NPC gave in (and what it handed
    over) or stood firm.
 
+It also keeps the NPC's **grievances** (#123; `NpcGrievances`,
+`scripts/npc/npc_grievances.gd`): what the player did to it or to someone it cares
+about, each `{"about": event id, "what", "base", "deeds", "day", "time"}`. The
+lowest of their ceilings is the best the NPC can feel about the player:
+`attitude_delta` and the mood move the attitude only below it, and a new grievance
+takes a higher attitude down to it at once. Neither words, time nor compaction
+touch them; see [Ways back](#ways-back) for where the ceilings lie and what raises
+them. A grievance that is made up for is kept, so that it does not come back. The
+**gifts** that counted are remembered too (`{"id", "day"}`). A save from before
+#123 has neither, and needs no migration: the NPC takes up what it knows of from
+the [event log](#world-events).
+
 Beside these, the memory keeps the NPC's **tellings**: what it knows only by
 hearsay, in the words it tells it in (`{"id", "telling", "day", "time"}`; see
 [Rumours](#rumours)). They are not about the player, so compaction leaves them
@@ -611,7 +681,9 @@ makes the NPC forget the one that has not come up for longest. A save from
 before #116 has none, and needs no migration.
 
 **In the prompt**, under "What you know about the player": the attitude and
-label, the last mood, the facts, the summary, and the newest verbatim lines
+label, the last mood, the worst grievance ("You hold the theft from Ada against
+them. No words mend that, only deeds.", which takes its room from the lines), the
+facts, the summary, and the newest verbatim lines
 from earlier conversations (oldest first, with their game time) that fit in
 **1,200 characters**, each cut at 300. Lines of the current conversation are
 left out there, since they are in the user message. The tellings are not in
@@ -635,11 +707,12 @@ memory holds only how the NPC tells it (a telling, under `event:<event id>`).
 [knowledge scopes](#knowledge-scopes) (#114), [lookups](#lookups) (#115),
 [rumours](#rumours) of far places (#116), the log of
 [world events](#world-events) with its spread (#117),
-[conduct](#conduct) in conversation (#118), and
-[witnesses and evidence](#witnesses-and-evidence) with theft (#119).
-The issues that build the rest
-are listed under [Order of work](#order-of-work) below; each updates this
-section as it lands.
+[conduct](#conduct) in conversation (#118),
+[witnesses and evidence](#witnesses-and-evidence) with theft (#119),
+[suspicion](#suspicion) (#120), [the law](#the-law) (#121),
+[the council hearing](#the-council-hearing) (#122), and
+[the ways back](#ways-back) (#123). That is all of it; the issues are listed under
+[Order of work](#order-of-work) below.
 
 The world is meant to grow far beyond Mossbrook. Before #114 every NPC prompt
 carried the whole lore bible and the NPC's whole village, and each feature
@@ -894,7 +967,7 @@ witness later (a discovery).
 
 | What | Value |
 |---|---|
-| Weights | killing 100, extortion 50, theft 40, threat 30, insult 10, kindness 10 |
+| Weights | killing 100, extortion 50, theft 40, threat 30, insult 10, kindness 10, [help](#ways-back) to the village 20; a [hearing](#the-council-hearing) 25 |
 | A hop at weight 100 | 3 game hours to kin or a friend, 8 in the village, 72 to a neighbouring village; times √(100 / weight) |
 | Least weight to leave the village | 30 |
 | Half-life | 0.14 days per point of weight (a killing 14 days, an insult 1.4) |
@@ -923,9 +996,9 @@ trees and hills do.
 - **What they looked like** is `NpcPromptBuilder`'s `looks_text` and `gear_text`
   at the time of the theft: race, build, what they wore and carried. It is kept
   with the event and passed on with the news like who did it, as the engine's
-  own words. The prompt gives it beside the player's look now, and the NPC draws
-  its own conclusion, so changing clothes helps. The engine does not match the
-  two; a number for it waits for [suspicion](#suspicion).
+  own words. The prompt gives it beside the player's look now, so changing
+  clothes helps. How well the two fit counts towards the NPC's
+  [suspicion](#suspicion).
 - **Discovery**: an NPC who comes within 5 m of the empty spot and can see it,
   and does not know of the theft yet, finds out that it happened. Any NPC
   notices, not only the owner. That starts the spread.
@@ -941,9 +1014,10 @@ trees and hills do.
   seen too (`QuestLog.item_handed_over`). There is no trade yet; it will call
   the same `WorldEvents.find_stolen` when an item is offered for sale.
 - **None of the evidence says who did it.** "You do not know who did it." stays,
-  with the evidence after it, and the prompt lets the NPC suspect whoever the
-  signs fit, but name nobody as the thief. It shares the news section's 600
-  characters (at most 230 for one event; the looks are cut first).
+  with the evidence after it and how far the NPC [suspects](#suspicion) the
+  player, and the prompt has it name nobody as the thief. All that shares the news
+  section's 600 characters (at most 257 for one event, who did it included; the
+  looks are cut first).
 - **Cost**: no request of its own. The NPCs look round once a second and when a
   conversation opens.
 - **Measured** (Sonnet, Brannoc greeted by an elf in a leather jerkin after his
@@ -973,6 +1047,73 @@ They are first guesses, at the top of `WorldEvents` with the others.
   engine like `attitude_delta`.
 - Past thresholds, the NPC **refuses to trade**, **confronts** the player,
   and, unless too afraid, **reports** to the authority.
+
+**As built** (#120; `NpcSuspicion`, `scripts/npc/npc_suspicion.gd`; what it goes
+by is kept with the NPC's knowledge of the event):
+
+- **The number** goes from 0 to 100, per NPC and event, for events of weight 30
+  or more that are not good deeds, as long as they matter to the NPC (see
+  [World events](#world-events)). An NPC that **saw** the player do it is
+  certain, at 100, and nothing said changes that. Otherwise it is the sum of its
+  evidence and of what talk did to it, at most 99, so a matching description
+  never weighs as much as seeing them clearly. An NPC that knows somebody else
+  did it, or only heard a noise, suspects nobody.
+- **A description** counts as far as the player fits it: not at all with another
+  race or build; with those the same, from 0.4 in wholly other clothes to 1 in
+  the same gear. The engine compares when the NPC sees the player clearly or
+  talks to them, and the NPC keeps the best fit it has seen: changing clothes
+  helps only before that.
+- **Being told** that it was the player counts for less than seeing it, and the
+  prompt names who said so ("…did it, says Ada."), so the player can deny it. Any
+  other suspicion stays the NPC's own: only the engine's facts travel.
+- **In the prompt**, after the evidence in "What has been happening": "You half
+  suspect the player, but are not sure. [event_3]". The id is what a
+  `suspicion_delta` names.
+- **Talk**: `{"event", "delta"}` in a reply, rounded and bounded to ±20, for an
+  event the NPC knows of and is not certain about; one that is not as it should be
+  is dropped on its own. All talk about one event moves it by at most 50 either
+  way: the stolen goods stay evidence, whatever is said. In a
+  [lookup](#lookups) turn the answer's delta counts, or else the stall's.
+- **From 50** the NPC **does not trade**: its `give_item` is dropped, and the
+  prompt says so. There are no prices yet and the engine cannot tell a gift from a
+  sale, so it gives nothing at all. Quests, with their rewards, go on as usual. A
+  threat or extortion in the same conversation lifts the block, since what an NPC
+  hands over under threat is for its personality to decide.
+- **From 75** it **confronts** the player: in their next conversation the prompt
+  has it bring the matter up before anything else. It answers the player's first
+  words with it; it does not speak first. It does so once, and again only when
+  talk had lowered its suspicion below 75 and it has come back.
+- **From 75** it also **reports** them, once for each event, at the next full
+  game hour that the player is out of its earshot, whether or not they have talked.
+  It does not when it is **too afraid**: the `will_tell` of a conversation in which
+  the player threatened it ([Conduct](#conduct)) goes for all it suspects them of
+  from 50 on, and only an NPC that tells everyone reports.
+- **A report** is an event of the kind `report`, from the NPC, in its village,
+  with the event it is about (`about`), how sure it was (`suspicion`) and why
+  (`detail`). No NPC knows of it, so it neither spreads nor shows in a prompt,
+  except that whoever made it knows ("You have reported it."). Whoever keeps
+  [the law](#the-law) acts on it, if it is a crime there.
+- **What is paid for is over** (#123): once the player has settled a case with the
+  law, who lives there no longer refuses them trade, confronts or reports them for
+  that event, and the prompt says "They have paid for it." See
+  [Ways back](#ways-back).
+- **Cost**: no request of its own.
+- **Measured** (Sonnet, Marta, who saw someone who looked like the player at
+  Brannoc's rack, so at 40; three conversations each): a plausible alibi that she
+  can check moved her by -8, -5 and -5, and a clumsy lie that knew of the sword
+  before she had told of it by +12, +18 and +18.
+
+| What | Value |
+|---|---|
+| Stolen goods seen on the player | 75 |
+| Told that it was them | 60; as a rumour from another village 40 |
+| They fit the description | up to 40 |
+| Seen near there around then | 15 clearly; dimly, and without a description, up to 15, as far as they fit |
+| A bad name in the village | 10 |
+| One reply, all talk | ±20, ±50 |
+| Does not trade, confronts and reports | from 50, from 75 |
+
+They are first guesses, at the top of `NpcSuspicion`.
 
 ### Conduct
 
@@ -1012,14 +1153,15 @@ conversation, held by the `NpcBrain`):
   kindnesses.
 - **Reputation**: "People in Mossbrook say they bully folk." is in the prompt of
   everyone who lives there, once **half of the living there know** of deeds of
-  the player's that weigh 20 or more together, the good set off against the
-  bad. It names the kind that weighs most. Thefts and killings count too.
+  the player's that weigh 20 or more together, [help](#ways-back) to the village
+  set off against the bad. Kindnesses count only for a player who has nothing left
+  to make up for. It names the kind that weighs most. Thefts and killings count too.
   Neither patterns nor reputation wear off with time (see
   [Ways back](#ways-back)).
 - **The facts under threat**: what the player wears and whether they are armed,
   "They look dangerous" from 10 points of damage and defense together, and who is
   within earshot, friends and kin marked. Who has authority shows from the
-  roles in the NPC's relationships, until there are [law profiles](#the-law).
+  roles in the NPC's relationships.
 - **Giving in** is a `give_item` after the extortion in the same conversation.
   What was handed over, or that nothing was, goes in the event. The core fact is
   written when the conversation is over, not at once: told "you stood firm"
@@ -1069,6 +1211,122 @@ conversation, held by the `NpcBrain`):
   kin taking revenge where the law does nothing all wait for it; the first
   version uses only penalties that need no fighting.
 
+**As built** (#121; `LawBook`, `scripts/world/law_book.gd`, one per village map;
+the profiles are the `law` of each village, see [World data](#world-data)):
+
+- **Who**: in Mossbrook the council is **Marta and Fizzwick**. Brannoc, who buys
+  the council's drinks and has shown it his map, and Elowen, who wants to turn its
+  vote, stand before it rather than sit on it. Elowen, who no longer sets foot in
+  the tavern, is the **go-between** for the banished, at the forest edge.
+- **A case**: every game hour the new [reports](#suspicion) go to whoever keeps
+  the law where the reporter lives. The first one of an event opens a case; later
+  ones join it and do not change what was decided. A report comes to nothing when
+  the event is no crime there, when it **happened elsewhere**, or when nobody keeps
+  the law.
+- **The decision** takes one smart-tier request, made in the background, one at a
+  time and never while a conversation is open. The authority speaks with one
+  voice. It gets its members and its `manner`, what is a crime there and how heavy,
+  and what the reports say: who reports it, whether they are certain and why, how
+  much of what was taken is back, the player's reputation there and the last three
+  decisions. It does **not** get who really did it. The reply is
+  `{"penalty", "reasons"}`, the penalty an enum of exactly the profile's. A request
+  that fails, or a pick the engine rejects, leaves the case open for the next hour.
+  **`arrest` is reserved** until there is combat: the world data may not name it,
+  and the engine rejects it even if it did.
+- **In force** means decided and not yet settled. Time settles nothing. Everyone
+  who lives there has the gravest one in their prompt, and people elsewhere know
+  nothing of it.
+
+| Penalty | What the engine does | Settled |
+|---|---|---|
+| `dismiss` | nothing | at once |
+| `watch` | the villagers know to keep an eye on the player, who is not told | by any quest done for a member |
+| `summon` | an order to answer for it at the authority's seat | at the end of [the hearing](#the-council-hearing), whose verdict takes its place |
+| `restitution` | an order to bring what is still gone to whom it was taken from, or its equivalent in the goods fines are paid in; for a crime that took nothing, the equivalent. What the dead are owed goes to the authority | once handed over |
+| `fine` | an order to pay the first member | once handed over |
+| `trade_ban` | who lives there hands nothing over: `give_item` is dropped, as for [suspicion](#suspicion) | by [penance](#ways-back) for a member |
+| `banish` | the same, and who lives there only tells the player to leave: the prompt says so, every other action is dropped, and the conversation ends after that one reply. The go-between hears them out, at the place of the petition only | by [penance](#ways-back) for the go-between |
+| `call_watch` | the case goes to the watch of a neighbouring village, which decides it by its own law. Mossbrook has no such neighbour, so it cannot | at once |
+
+- **An order** is a [quest](#quests) that nobody offered. The player learns of it
+  by a toast, "By order of the village council", and reads the council's reasons
+  in the Journal; of a ban or a banishment a toast tells them, with the way back.
+- **There is no money in the world**, so a fine is paid **in goods**: in
+  Mossbrook one oak branch, for the road and the fires, for every 5 points of the
+  crime's weight, at most 10. A theft (40) costs 8. If a currency comes, only the
+  profile's `fine` and `LawBook`'s payment change.
+- **Giving back** is kept with the theft (`WorldEvents.give_back`), for any
+  quest or order that brings stolen goods to their owner. An order takes the
+  stolen goods before others like them, and takes no equivalent while the player
+  still wears what is wanted back. Stolen goods given back by hand, with the Give
+  button, count towards the order for that theft (`LawBook.give_back`): it asks
+  for one less, and for proportionally less of the equivalent (#194).
+- **Threats** go before the law, as they do before suspicion: an NPC the player
+  threatens in that conversation may give in, and talks on.
+- **Measured** (Sonnet, three decisions each): for one horseshoe, seen taken by
+  Brannoc and given back since, the council dismissed it every time; for his iron
+  sword, seen taken and still gone, it ordered restitution every time.
+
+### The council hearing
+
+**As built** (#122; `Hearing`, `scripts/world/hearing.gd`; the village opens it, the
+[Conversation](#conversation) shows it, and `LawBook.pronounce` makes the verdict):
+
+- **It opens by itself** when the player comes within 6 m of the authority's seat
+  with a summons to answer. Members who are elsewhere are sent for (a `walk_to`
+  goal) and a toast asks the player to wait; it opens once all who are alive are
+  there. Coming is not enough to settle the summons: the order in the Journal
+  ("Answer for it at The Tipsy Kettle") is done when the verdict falls.
+- **One member answers each time**, and all of them hear everything. The engine
+  picks the one the player names, or else the one who has been silent longest.
+  The council has heard enough after two statements for each member, so four in
+  Mossbrook, and says when one is left. An answer that fails does not count.
+- **What each member knows**: each has its own `NpcBrain`, so its own prompt: what
+  it saw or was told and by whom, its suspicion, its memory of the player, its
+  secrets. The matter is always in "What has been happening", even when it has
+  faded; a member the news has not reached has nothing there. All members also
+  have the **reports**, as in the decision on the case, because those were made to
+  the council as a whole.
+- **In a hearing** a member can only talk and `remember`: no gifts, quests or
+  lookups. Its `suspicion_delta` and the player's `conduct` count as in any
+  conversation, so threatening the council is a threat.
+- **The lean**: every reply has one, `acquit`, `mild` or `harsh` (an enum in the
+  hearing's own schema). Only leans given after the player's last words count. So
+  when the hearing ends, the members who did not give the last answer each give a
+  **closing word** with their lean, at the same time, one smart-tier request each.
+  If that fails, the member leans as far as it suspects the player: `harsh` from 75,
+  `mild` from 50. A hearing always ends in a verdict.
+- **The verdict** is the engine's. The leans count 0, ½ and 1, and their average is
+  the place on the ladder of the profile's penalties, from the mildest to the
+  harshest. `dismiss` is always on it; `summon` and `call_watch` never are, as they
+  would not end the matter; `banish` only for a crime of weight 80 or more. When
+  everything stolen is back, `restitution` becomes `watch`. For a theft in
+  Mossbrook:
+
+  | Leans | Verdict |
+  |---|---|
+  | acquit, acquit | `dismiss` |
+  | acquit, mild | `watch` |
+  | mild, mild, or acquit, harsh | `restitution` |
+  | mild, harsh | `fine` |
+  | harsh, harsh | `trade_ban` |
+
+  It replaces the summons on the same case and applies like any decision. The
+  player is told every verdict, also a dismissal or being watched, and the Journal
+  says what each member was for.
+- **Leaving** (Esc) ends the hearing. The members judge by what was said so far, in
+  the background, and a toast or the Journal tells the verdict. Who leaves without
+  a word is judged without their word. A save made before the verdict keeps the
+  summons, so the player can come again.
+- **The village hears of it**: a hearing is an [event](#world-events) (`hearing`,
+  weight 25), with the verdict, known first-hand to the members and whoever is in
+  earshot. It is light news, so it goes round in plain words and stays in the
+  village. It is nobody's deed: it gives no reputation and no suspicion.
+- **Measured** (Sonnet, three hearings each; Brannoc all but sure, but he did not
+  see it): silence got `mild` from both members and restitution every time; an
+  account that Elowen could vouch for, with an offer to open the pack, got `acquit`
+  from both and a dismissal every time.
+
 ### Ways back
 
 - **There is always a way back, but never by time passing.**
@@ -1085,15 +1343,78 @@ conversation, held by the `NpcBrain`):
   repeated help turns them around. A place's reputation works the same,
   lifted by help that serves the community.
 
+**As built** (#123; the law's side in `LawBook`, the NPCs' in `NpcGrievances` and
+[their memory](#npc-memory)):
+
+- **Penance** is an `offer_quest` like any other. While a ban is in force, the
+  **engine** makes whatever quest the right NPC offers a penance for it
+  (`Quest.penance` is the case's id); the model does not have to say so. Under a
+  `trade_ban` that is any member of the authority; under a `banish`, only the
+  go-between, where they hear pleas. Their prompt says that they can lift it and
+  how, everyone else's under a trade ban names whom to ask, and so does the toast.
+- **A penance has no reward**, as it lifts the ban instead: one in the proposal is
+  ignored. It can be under way beside another quest of the same NPC's, so an old
+  quest that can no longer be done does not bar the way back.
+- **It can always be done.** Anything it has the player fetch may be replaced by
+  its equivalent in the goods fines are paid in ("Bring 3 × Glowcap (or 8 × Oak
+  branch) to Marta Hollyhock"), because nobody sells to someone under a ban. For
+  the banished, the engine rejects an objective with anyone who sends them away.
+- **When it is turned in**, the ban is lifted for the whole village and a toast
+  says so. One penance lifts one ban, the gravest first. Another penance for the
+  same case is dropped then.
+- **Being watched** ends with any quest done for a member. That is an ordinary
+  quest, with its reward. The other penalties are orders, whose way back is to do
+  what they say; the members' prompts say that too.
+- **Paid for** (`WorldEvents.atone`): a case settled by a fine, restitution,
+  penance, or at the end of being watched. From then on nobody in that village
+  refuses to trade, confronts or reports the player over it
+  ([Suspicion](#suspicion)). Dismissal and a summons are not payment.
+- **The petition** by letter is allowed in the data, but nothing handles it yet, as
+  no village uses it.
+- **A grievance** comes from an event of weight 30 or more (so a theft, a real
+  threat, extortion, a killing) against the NPC itself, someone it is tied to, or
+  someone it knows, when it holds the player to have done it: it saw them, was told
+  it was them and suspects them by at least 50, or is all but sure (75). It takes
+  shape every game hour and in every turn. If the player then **talks the NPC out of
+  its suspicion** (below 50), it goes: that is being believed innocent, not being
+  forgiven, and cannot happen to an NPC that saw it.
+- **Its ceiling** is 20 less half the event's weight times how much the NPC cares
+  ([World events](#world-events)):
+
+  | | The victim | Kin or a friend | Who knows them |
+  |---|---|---|---|
+  | Threat (30) | -25 | -10 | 5 |
+  | Theft (40) | -40 | -20 | 0 |
+  | Extortion (50) | -55 | -30 | -5 |
+  | Killing (100) | – | -80 | -30 |
+
+- **Deeds**: each raises the ceiling of all that NPC's grievances by **10**, and
+  the attitude itself stays the NPC's to change. From **60** (devoted) on a grievance
+  is made up for. A deed is a **quest** done for that NPC, but not an order or a
+  penance, or a **gift** that matters.
+- **Gifts**: the [Conversation](#conversation) has a **Give** button, which hands
+  the NPC one thing from the pack. The NPC sees it in its next turn. A gift counts
+  as a deed when it is of tier 2 or better and not stolen, once a day for each NPC,
+  and once for each kind of thing. Goods stolen from that NPC are simply back with
+  it. The banished can give nothing to those who send them away.
+- **The village's good opinion**: a quest done for a member of the authority (not a
+  penance) is also an event, `help` (weight 20), that goes round as light news. Only
+  that is set off against bad deeds in the [reputation](#conduct); kind words are
+  not.
+- **Measured** (Sonnet, two conversations each): asked how to put it right, Marta
+  under a trade ban and Elowen at the forest edge for a banished player each offered
+  a penance the engine accepted, within two replies.
+- **The numbers** are first guesses, at the top of `NpcGrievances` and `NpcMemory`.
+
 ### Order of work
 
 1. #114 Knowledge scopes (the prompt-scaling part): done.
 2. #115 Lookups with a stalling line: done; #116 rumours: done.
 3. #117 The event log and its spread: done.
 4. #118 Conduct and reputation: done; #119 witnesses, evidence and theft: done.
-5. #120 Suspicion.
-6. #121 Law profiles and the authority's decision.
-7. #122 The council hearing; #123 ways back.
+5. #120 Suspicion: done.
+6. #121 Law profiles and the authority's decision: done.
+7. #122 The council hearing: done; #123 ways back: done.
 
 ## Save files
 
@@ -1122,11 +1443,16 @@ scripts; SQLite as an extra native dependency. Saves never go into the repo
     `quests` (the [quests](#quests), offered, active, completed and failed,
     each whole with its objectives' progress and its reward, and the number
     the next quest id takes), `events` (the [event log](#world-events), each
-    event with who knows of it, how, since when and whom they tell, whether it
+    event with who knows of it, how, since when and whom they tell, what feeds
+    their [suspicion](#suspicion) and whether they reported it, whether it
     is held back, in game hours since day 1,
     00:00, the [evidence](#witnesses-and-evidence), who saw the player near
     which place, and the number the next event id takes; a save without it
-    loads with none);
+    loads with none), `law` (the [cases](#the-law), each with its reports, what
+    was decided and why, whether it is settled, whether there was a hearing and the
+    id of its order, and the
+    number the next case id takes; loaded after the events and dropped with an
+    error when its event is not there);
   - `npc_memory/<npc id>.json`: one per NPC, its [memory](#npc-memory).
 
   Every file is pretty-printed (tabs, one key per line) so the owner can read
@@ -1137,7 +1463,7 @@ scripts; SQLite as an extra native dependency. Saves never go into the repo
   (`register_section(name, save, load)`) or a directory of the slot
   (`register_directory(name, save, load)`). The village registers the clock,
   the player, the player's appearance, the player's inventory, the player's
-  equipment, the recipe book, the pickups, the goods, the quests and the events, its
+  equipment, the recipe book, the pickups, the goods, the quests, the events and the law, its
   `NpcSpawner` the NPCs and their memories. A system that
   registers after a save was loaded (the village is built after Continue)
   gets its part at once. A new game starts from nothing, or from what the
@@ -1594,6 +1920,21 @@ fact in its [memory](#npc-memory) ("Did the task I set them, "<title>", and
 got their reward"), through `remember`'s checks. Nothing fails a quest yet;
 `QuestLog.fail` gives a held reward back to the giver for when something
 does.
+
+**Orders** (#121): whoever keeps [the law](#the-law) can put an order on the
+player (`QuestLog.impose`; `Quest.ordered_by` says who). It is active at once,
+cannot be declined, has no reward, does not count as its giver's quest, and is
+completed as soon as its objectives are done. Its fetch may take something else
+instead ("Bring Iron sword (or 8 × Oak branch) to Brannoc Ironvein"). The HUD says
+"By order of the village council" and "Order fulfilled", and the Journal names the
+authority where a quest names its giver. A summons has an objective only an order
+can have, `hearing` (`place_id`), done when [the hearing](#the-council-hearing) is
+over.
+
+**Penance** (#123): while a ban is in force, what those who can lift it offer is a
+penance (`Quest.penance`): accepted, done and turned in as any quest, but without a
+reward. The quest card says "Penance, offered by …", and the Journal "No reward:
+this is a penance". See [Ways back](#ways-back).
 
 **Quest log** (`QuestLogScreen`, `scenes/ui/quest_log_screen.tscn`): J opens
 and closes it (Esc and the close knob close it too; it does not open during
@@ -3506,7 +3847,22 @@ as one line naming the file.
   markers for. Both may have `aliases` and a `summary`, as a lore entry does;
   a place may have its own `scopes` instead of its village's. A village may
   list the ids of its `neighbours`, where its [news](#world-events) goes as a
-  rumour; naming it on one side is enough.
+  rumour; naming it on one side is enough. Its `law` says who keeps
+  [the law](#the-law) there, and how:
+  - `enforcer`: `council`, `reeve`, `watch` or `none`. With `none` it has no other
+    fields; a village without a `law` has none either.
+  - `called` ("the village council", as it reads in a sentence), `manner` (how it
+    judges, in a sentence or two, for the request), `members` (the NPCs who hold
+    the authority; they live there, and the first one takes the fines) and `seat`
+    (the place there where they sit).
+  - `crimes`: `{event kind: weight}`, 1 to 100 as for [events](#world-events); no
+    good deeds and no reports.
+  - `penalties`: those it can use, each once. `restitution` and `fine` need the
+    `fine`, `{"item_id", "weight_each"}`: one of that item for every so many
+    points of weight. `call_watch` needs a neighbour whose enforcer is a `watch`.
+  - `petition`, which `banish` needs: how a banished player pleads to come back,
+    `{"by": "go_between", "npc", "place"}`, an NPC who is no member and whose
+    schedule goes to that place, or `{"by": "letter", "place"}`; not at the seat.
 - `data/npcs/<id>.json`: `id`, `name`, `race` (a plain string; the playable
   races are human, elf and dwarf, and the rest of the race list is an
   [open question](#open-questions)), `age`, `role`, `faction` (an id, or
@@ -3780,9 +4136,9 @@ settled, move the decision into the relevant section above.
   needed? There is no stowed state yet: for now a worn weapon is always shown
   in the hand (see [NPCs in the village](#npcs-in-the-village)).
 - **Guards**: armed NPCs whose job is to carry weapons, and what that means
-  for their schedules and behaviour. What the law does without fighting is
-  decided (see [The law](#the-law)); arrest, resisting and the watch wait
-  for combat.
+  for their schedules and behaviour; and what needs combat: `arrest`,
+  resisting it, and a watch that comes after the player. (What the law does
+  without fighting is built: see [The law](#the-law).)
 - **Villagers under attack**: how villagers react, there and then, if the
   player attacks them. There is no combat against NPCs yet; this belongs
   with **Combat design** above. What they learn of it and how the village

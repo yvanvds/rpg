@@ -5,6 +5,17 @@
 	"scopes": [
 		"mossbrook"
 	],
+	"law": {
+		"enforcer": "council",
+		"called": "the village council",
+		"manner": "Neighbours first and judges second. They would rather see a thing made good than a person ruined, they hear someone out when it is not certain who did it, and they send nobody away for a first fault unless blood was shed.",
+		"members": ["marta", "fizzwick"],
+		"seat": "tavern",
+		"crimes": {"killing": 100, "extortion": 50, "theft": 40, "threat": 30},
+		"penalties": ["dismiss", "watch", "summon", "restitution", "fine", "trade_ban", "banish"],
+		"fine": {"item_id": "oak_branch", "weight_each": 5},
+		"petition": {"by": "go_between", "npc": "elowen", "place": "forest_edge"}
+	},
 	"places": [
 		{
 			"id": "square",

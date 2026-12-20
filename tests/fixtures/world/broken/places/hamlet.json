@@ -4,6 +4,8 @@
 	"description": "HAMLET_DESCRIPTION_MARKER.",
 	"scopes": ["hamlet"],
 	"neighbours": ["hamlet", "atlantis"],
+	"law": {"enforcer": "council", "called": "the moot", "manner": "Strict.", "members": ["nobody"], "seat": "inn",
+		"crimes": {"theft": 40}, "penalties": ["dismiss", "arrest"]},
 	"places": [
 		{
 			"id": "inn",

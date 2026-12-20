@@ -286,8 +286,13 @@ static func objective_line(objective: Dictionary, world_data: Object) -> String:
 
 
 ## "Reward: 2 × Glowcap stew", with "(received)" once the quest is turned
-## in and "(not earned)" when it failed.
+## in and "(not earned)" when it failed. An order (Quest.is_order) and a penance
+## have none.
 static func reward_line(quest: Quest) -> String:
+	if quest.is_order():
+		return "Fulfilled" if quest.state == Quest.COMPLETED else "No reward: this is an order"
+	if quest.is_penance():
+		return "Your penance is done" if quest.state == Quest.COMPLETED else "No reward: this is a penance"
 	var line := "Reward: %s" % quest.reward_text()
 	if quest.state == Quest.COMPLETED:
 		return line + " (received)"
@@ -355,10 +360,11 @@ func _fill(tab: int, quests: Array[Quest]) -> void:
 		list.select(maxi(quests.find(before), 0), had_focus)
 
 
-## "Marta Hollyhock · Mossbrook": the giver and their village.
+## "Marta Hollyhock · Mossbrook": the giver, or who gave the order, and their
+## village.
 func _meta(quest: Quest) -> String:
 	var npc: Dictionary = _world().get_npc(quest.giver)
-	var giver := NpcPromptBuilder.npc_display_name(npc)
+	var giver := WorldEvents.sentence_start(quest.ordered_by) if quest.is_order() else NpcPromptBuilder.npc_display_name(npc)
 	var village := str(_world().village_of(npc).get("name", ""))
 	return giver if village == "" else "%s · %s" % [giver, village]
 
@@ -377,7 +383,8 @@ func _show_quest(index: int, tab: int) -> void:
 		return
 	var quest: Quest = _quests[tab][index]
 	_parchment.title = quest.title
-	_parchment.meta = "Given by %s" % NpcPromptBuilder.npc_display_name(_world().get_npc(quest.giver))
+	_parchment.meta = "By order of %s" % quest.ordered_by if quest.is_order() \
+			else "Given by %s" % NpcPromptBuilder.npc_display_name(_world().get_npc(quest.giver))
 	_parchment.text = quest.description
 	var objectives := []
 	for objective in quest.objectives:

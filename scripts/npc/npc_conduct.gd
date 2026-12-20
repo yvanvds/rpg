@@ -86,6 +86,8 @@ func note(turn: NpcTurnResult, npc: Dictionary, log: WorldEvents, world: NpcProm
 		for kind in PRESSURE:
 			if _events.has(kind):
 				log.set_tells(_events[kind], str(npc.id), turn.will_tell)
+		if is_pressed():
+			NpcSuspicion.set_tells(str(npc.id), turn.will_tell, log)
 	if not _events.has(EXTORTION):
 		return
 	for action in turn.accepted:
@@ -117,6 +119,12 @@ func _record(conduct: Dictionary, npc: Dictionary, log: WorldEvents, world: NpcP
 	_events[kind] = event
 	if kind in PRESSURE:
 		log.hold(event)
+
+
+## Whether the player threatened or extorted the NPC in this conversation,
+## before now.
+func is_pressed() -> bool:
+	return PRESSURE.any(func(kind: String) -> bool: return _events.has(kind))
 
 
 ## The conversation is over: when the player extorted the NPC in it, whether

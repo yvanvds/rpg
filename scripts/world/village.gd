@@ -28,6 +28,15 @@ extends Node3D
 ## it is made in the background ([method tell_news]), so that the player does
 ## not have to wait for it.
 ##
+## It holds the law ([member law]): every game hour, what the NPCs reported goes to
+## whoever keeps the law where they live, who decides in the background
+## ([method hold_council]). When the player comes to answer a summons, it calls the
+## council together there and opens the hearing ([method check_hearing]).
+##
+## It has the NPCs keep in mind what the player did to them and theirs
+## (NpcGrievances), and what they did for them since: a quest done
+## ([method _on_quest_completed]) and a gift ([method give_gift]).
+##
 ## What the NPCs see and hear of the player is up to its [member witnesses]: they
 ## look round every Witnesses.LOOK_SEC, and taking something that belongs to an
 ## NPC ([OwnedGoods], in the areas) makes a theft.
@@ -39,9 +48,9 @@ extends Node3D
 ## The village saves the game clock, the player (with their name), the
 ## player's look, the player's inventory, what the player wears, the
 ## player's recipe book, which pickups are gathered and goods taken, the quests
-## and the events
+## the events and the law's cases
 ## with the SaveSystem autoload (the "clock", "player", "appearance", "inventory",
-## "equipment", "recipes", "pickups", "goods", "quests" and "events" sections of world.json;
+## "equipment", "recipes", "pickups", "goods", "quests", "events" and "law" sections of world.json;
 ## a new game starts from the character creator's "player" and
 ## "appearance"; the NpcSpawner saves the NPCs), and saves the game on the
 ## save_game action (F5) in a game session.
@@ -51,7 +60,7 @@ extends Node3D
 signal navigation_ready
 
 const SAVE_SECTIONS := ["clock", "player", "appearance", "inventory", "equipment", "recipes", "pickups", "goods",
-	"quests", "events"]
+	"quests", "events", "law"]
 ## How often, in seconds, the player's distance to the places quests send
 ## them to is checked.
 const VISIT_CHECK_SEC := 0.25
@@ -61,8 +70,13 @@ const VISIT_CHECK_SEC := 0.25
 var quest_log := QuestLog.new()
 ## What has happened in the world, and who knows of it. Set up in _ready.
 var events := WorldEvents.new()
+## What was reported of the player, and what was decided about it. Set up in
+## _ready.
+var law := LawBook.new()
 ## What the NPCs notice of the player.
 var witnesses := Witnesses.new(self)
+## The hearing under way, until its verdict, or null.
+var hearing: Hearing
 
 var _navigation_ready := false
 var _pending_bakes := 0
@@ -72,6 +86,10 @@ var _look_left := 0.0
 ## [method tell_news].
 var _news_for: Array[String] = []
 var _telling_news := false
+var _in_council := false
+## The id of the case the council was called together for; "" once the player has
+## left the place.
+var _called_for := ""
 
 @onready var player: Player = %Player
 @onready var player_spawn: Marker3D = %PlayerSpawn
@@ -103,11 +121,21 @@ func _ready() -> void:
 	events.learned.connect(func(_event: Dictionary, npc_id: String) -> void: tell_news(npc_id))
 	for goods in OwnedGoods.all(self):
 		goods.interacted.connect(func(_player: Node) -> void: witnesses.theft(goods))
-	quest_log.item_handed_over.connect(events.find_stolen)
+	quest_log.player_equipment = player.equipment
+	quest_log.item_handed_over.connect(func(npc_id: String, item: Item, count: int) -> void:
+		events.find_stolen(npc_id, item)
+		events.give_back(npc_id, item, count))
+	player.hud.watch_quests(quest_log)  # Before the law, which says what a finished quest led to.
+	law.setup(get_node("/root/WorldData"), events, quest_log)
+	law.decided.connect(_on_decided)
+	law.lifted.connect(_on_lifted)
+	quest_log.penance_for = func(id: String) -> Dictionary:
+		var npc: Npc = npc_spawner.get_npc(id)
+		return law.penance_terms(id, nearest_place(npc.global_position)) if npc != null else {}
+	quest_log.quest_completed.connect(_on_quest_completed)
 	conversation.opened.connect(func(_npc: Npc) -> void: witnesses.look_round())
 	if clock != null:
 		clock.hour_changed.connect(_on_hour_changed)
-	player.hud.watch_quests(quest_log)
 	var save_system := _save_system()
 	if save_system != null:
 		if clock != null:
@@ -121,6 +149,7 @@ func _ready() -> void:
 		save_system.register_section("goods", save_goods, load_goods)
 		save_system.register_section("quests", quest_log.to_dict, quest_log.load_dict)
 		save_system.register_section("events", events.to_dict, events.load_dict)
+		save_system.register_section("law", law.to_dict, law.load_dict)  # Its cases are about events.
 	var areas := get_areas()
 	_pending_bakes = areas.size()
 	for area in areas:
@@ -146,6 +175,7 @@ func _physics_process(delta: float) -> void:
 	if _visit_check_left <= 0.0:
 		_visit_check_left = VISIT_CHECK_SEC
 		check_visits()
+		check_hearing()
 	_look_left -= delta
 	if _look_left <= 0.0:
 		_look_left = Witnesses.LOOK_SEC
@@ -156,11 +186,63 @@ func _physics_process(delta: float) -> void:
 ## within QuestLog.VISIT_RADIUS of (horizontally); the HUD tells the player.
 func check_visits() -> void:
 	for place_id in quest_log.pending_visits():
-		var at := get_place_position(place_id)
-		var offset := player.global_position - at
-		offset.y = 0.0
-		if at != Vector3.INF and offset.length() <= QuestLog.VISIT_RADIUS:
+		if _is_at(player, place_id):
 			quest_log.visit(place_id)
+
+
+## Whether [param body] is within QuestLog.VISIT_RADIUS of [param place_id]
+## (horizontally).
+func _is_at(body: Node3D, place_id: String) -> bool:
+	var at := get_place_position(place_id)
+	var offset := body.global_position - at
+	offset.y = 0.0
+	return at != Vector3.INF and offset.length() <= QuestLog.VISIT_RADIUS
+
+
+## Opens the hearing the player is summoned to, when they are where it is held and
+## so is everyone who judges them. Those who are elsewhere are sent for; the player
+## waits for them there, or comes back. Not while the player is busy with something
+## else.
+func check_hearing() -> void:
+	if hearing != null or conversation.is_open() or not player.controls_enabled:
+		return
+	for case in law.summonses():
+		var seat: String = law.law_of(case.village).seat
+		if not _is_at(player, seat):
+			continue
+		var judges: Array[Npc] = []
+		for id in law.judges(case):
+			var npc: Npc = npc_spawner.get_npc(id)
+			if npc != null:
+				judges.append(npc)
+		if judges.is_empty():
+			continue
+		var away := judges.filter(func(npc: Npc) -> bool: return not _is_at(npc, seat))
+		if away.is_empty():
+			_called_for = ""
+			hold_hearing(case, judges)
+			return
+		for npc: Npc in away:
+			if npc.wanted_place() != seat:
+				npc.set_goal({"type": Npc.GOAL_WALK_TO, "place": seat})
+		if _called_for != case.id:
+			_called_for = case.id
+			player.show_message("Summoned by %s" % law.law_of(case.village).called, "They are on their way",
+					"Wait here to be heard.")
+		return
+	_called_for = ""
+
+
+## Opens the hearing of [param case] before [param judges], and waits for the
+## verdict, which comes after the conversation when the player leaves early.
+func hold_hearing(case: Dictionary, judges: Array[Npc]) -> void:
+	hearing = conversation.open_hearing(case, judges, player)
+	if hearing == null:
+		return
+	await hearing.concluded
+	hearing = null
+	for npc in judges:
+		conversation.compact_memory(npc)
 
 
 ## Has the NPC [param npc_id] put the news it was told in its own words
@@ -187,7 +269,12 @@ func tell_news(npc_id: String) -> void:
 
 func _on_hour_changed(_hour: int) -> void:
 	release_news()
+	report_suspicions()
+	law.file_reports()
+	hold_council()
 	events.advance()
+	for npc: Npc in npc_spawner.get_npcs():
+		NpcGrievances.note(npc.npc_id, npc.memory, events)
 
 
 ## Lets the events spread that were held back while the player stood over the
@@ -197,6 +284,66 @@ func release_news() -> void:
 		var npc: Npc = npc_spawner.get_npc(event.target)
 		if npc == null or npc.distance_to_player() > WorldEvents.EARSHOT:
 			events.release(event)
+
+
+## Has the NPCs report the player for what they are sure enough of
+## (NpcSuspicion.report), except one the player is still within earshot of.
+func report_suspicions() -> void:
+	for npc: Npc in npc_spawner.get_npcs():
+		if npc.distance_to_player() > WorldEvents.EARSHOT:
+			NpcSuspicion.report(npc.npc_id, events)
+
+
+## Has whoever keeps the law decide the cases that wait (LawBook.decide), in the
+## background: one at a time, and none while a conversation is open. What fails is
+## tried again the next hour.
+func hold_council() -> void:
+	if _in_council:
+		return
+	_in_council = true
+	for case in law.open_cases():
+		if conversation.is_open():
+			await conversation.closed
+		await law.decide(case, conversation.get_provider())
+	_in_council = false
+
+
+## Tells the player of a decision that is no order for the journal.
+func _on_decided(case: Dictionary) -> void:
+	var notice := law.notice(case)
+	if not notice.is_empty():
+		player.show_message("Decided by %s" % law.law_of(case.village).called, notice.title, notice.body,
+				&"" if case.penalty in [LawBook.DISMISS, LawBook.WATCH] else BvToasts.KIND_DANGER)
+
+
+## Tells the player that a ban is lifted.
+func _on_lifted(case: Dictionary) -> void:
+	var notice := law.lifted_notice(case)
+	if not notice.is_empty():
+		player.show_message("Decided by %s" % law.law_of(case.village).called, notice.title, notice.body)
+
+
+## A quest done for an NPC goes some way to make up for what it holds against the
+## player. An order or a penance does not: that only settles things with the law.
+func _on_quest_completed(quest: Quest) -> void:
+	var npc: Npc = npc_spawner.get_npc(quest.giver)
+	if npc != null and not quest.is_order() and not quest.is_penance():
+		npc.memory.deed_done()
+
+
+## The player gives [param npc] one of [param item], as it is in their pack. What was
+## stolen from that NPC is then back with it, also for an order to bring it, and what was stolen from another is seen
+## for what it is; a gift that matters (NpcMemory.note_gift) counts as a deed. Returns
+## whether there was one to give.
+func give_gift(npc: Npc, item: Item) -> bool:
+	if not player.inventory.remove(item.id, 1, item.owner):
+		return false
+	npc.inventory.add(item.handed_to(npc.npc_id))
+	events.find_stolen(npc.npc_id, item)
+	law.give_back(npc.npc_id, item)
+	if npc.memory.note_gift(item):
+		npc.memory.deed_done()
+	return true
 
 
 ## Saves the game (the save_game action) and tells the player how it went.

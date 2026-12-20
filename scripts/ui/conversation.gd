@@ -39,6 +39,9 @@ extends CanvasLayer
 ## complete_quest move quests on and give the reward; each with a line
 ## under the NPC's line and in the history.
 ##
+## The Give button opens a window with the player's pack, to give the NPC one thing
+## of it ([method give], Village.give_gift); the NPC sees that in its next turn.
+##
 ## A turn in which the NPC looks something up (NpcBrain, "Lookups") has two
 ## lines: the NPC's stalling line shows first, with the thinking indicator
 ## under it while the second request runs, and then the answer takes its
@@ -49,9 +52,17 @@ extends CanvasLayer
 ## message is put back in the input, so Enter tries again.
 ##
 ## The conversation ends when the player closes it, when the NPC proposes
-## end_conversation (the panel then closes by itself after
+## end_conversation or does not talk with the player, who is banished (the panel then closes by itself after
 ## [member end_delay_sec]), or when the NPC stops talking for another reason.
 ## The NPC then goes back to its schedule.
+##
+## [b]A hearing[/b] (Hearing; docs/DESIGN.md, "The council hearing") is a
+## conversation with several NPCs at once ([method open_hearing]). One of them
+## answers each time: the porthole, the nameplate and the mood turn to that one, and
+## [member npc] is who speaks now. There are no quests in it. When they have heard
+## enough, the others say their last word and the verdict shows under it; the panel
+## then stays until the player closes it. Closing it before that is leaving the
+## hearing, which is then judged without them.
 ##
 ## The brain lives as long as one conversation: within it the NPC sees the
 ## last exchanges (NpcBrain.history). Across conversations it remembers the
@@ -94,6 +105,8 @@ const GROUP := &"conversation"
 const PANEL_WIDTH := 960
 ## The History window's size.
 const HISTORY_SIZE := Vector2(720, 560)
+## The Give window's size.
+const GIFTS_SIZE := Vector2(480, 480)
 
 ## The AI provider the NPCs think with; null uses the `AI` autoload's.
 var provider: AiProvider
@@ -109,8 +122,10 @@ var clock: Node
 var npc: Npc
 ## The player talking.
 var player: Player
-## The NPC's side of this conversation.
+## The NPC's side of this conversation; null at a hearing.
 var brain: NpcBrain
+## The hearing that is open, or null in a talk with one NPC.
+var hearing: Hearing
 ## True while an NPC turn is running.
 var busy := false
 ## True once the NPC has ended the conversation.
@@ -121,6 +136,8 @@ var quest_log: QuestLog
 ## The offer on the quest card, or null when the card is hidden.
 var offered_quest: Quest
 
+## The NPCs in the conversation: id -> Npc.
+var _present := {}
 ## The transcript, one BBCode paragraph per line.
 var _lines: PackedStringArray = []
 ## Index in _lines of the NPC line being streamed in, or -1.
@@ -136,6 +153,9 @@ var _notes: PackedStringArray = []
 ## The History window and the whole conversation in it, built in _ready.
 var _history: BvWindow
 var _transcript: RichTextLabel
+## The Give window and the player's pack in it, built in _ready.
+var _gifts: BvWindow
+var _gift_list: BvList
 
 @onready var _panel: Control = %Panel
 @onready var _porthole: BvPorthole = %Porthole
@@ -149,6 +169,7 @@ var _transcript: RichTextLabel
 @onready var _message_input: LineEdit = %MessageInput
 @onready var _speak_button: Button = %SpeakButton
 @onready var _history_button: Button = %HistoryButton
+@onready var _give_button: Button = %GiveButton
 @onready var _speak_hint: BvKeyhint = %SpeakHint
 @onready var _quest_offer: Control = %QuestOffer
 @onready var _quest_card: BvParchment = %QuestCard
@@ -179,7 +200,7 @@ func _ready() -> void:
 	_history.name = "History"
 	_history.hide()
 	_history.custom_minimum_size = HISTORY_SIZE
-	_history.closed.connect(_on_history_closed)
+	_history.closed.connect(_on_window_closed)
 	add_child(_history)
 	_history.owner = self
 	_history.unique_name_in_owner = true
@@ -199,6 +220,29 @@ func _ready() -> void:
 	margin.add_child(_transcript)
 	_transcript.owner = self
 	_transcript.unique_name_in_owner = true
+	_build_gifts()
+
+
+func _build_gifts() -> void:
+	_give_button.pressed.connect(open_gifts)
+	_gifts = BvWindow.create("Give", true)
+	_gifts.name = "Gifts"
+	_gifts.hide()
+	_gifts.custom_minimum_size = GIFTS_SIZE
+	_gifts.closed.connect(_on_window_closed)
+	add_child(_gifts)
+	var scroll := ScrollContainer.new()
+	scroll.name = "Scroll"
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
+	_gifts.body.add_child(scroll)
+	_gift_list = BvList.new()
+	_gift_list.name = "Pack"
+	_gift_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_gift_list.activated.connect(_give_row)
+	scroll.add_child(_gift_list)
+	_gifts.set_actions("Give")
+	_gifts.primary_pressed.connect(func() -> void: _give_row(_gift_list.selected))
 
 
 ## Whether a conversation is open.
@@ -211,49 +255,92 @@ func is_open() -> bool:
 func open(the_npc: Npc, the_player: Player) -> bool:
 	if is_open() or the_npc == null or the_player == null:
 		return false
+	brain = _make_brain(the_npc, the_player)
+	# Duck-typed: VillageWorldHooks names NpcSpawner.
+	quest_log = brain.registry.hooks.call("get_quest_log") as QuestLog \
+			if brain.registry.hooks != null and brain.registry.hooks.has_method("get_quest_log") else null
+	_start([the_npc], the_player)
+	_panel.accessibility_name = "Conversation with %s" % npc.display_name()
+	_append("[i]You approach %s.[/i]" % _escape(npc.display_name()))
+	_hand_over()
+	_show_offer()
+	opened.emit(npc)
+	return true
+
+
+## Starts the hearing of [param case] (LawBook.cases) before [param judges], the one
+## who opens it first. Returns the hearing, or null (and does nothing) when a
+## conversation is open already. The hearing goes on after the conversation closes,
+## until Hearing.concluded.
+func open_hearing(case: Dictionary, judges: Array[Npc], the_player: Player) -> Hearing:
+	if is_open() or judges.is_empty() or the_player == null:
+		return null
+	var law := judges[0].village.law
+	var brains := {}
+	for judge in judges:
+		brains[judge.npc_id] = _make_brain(judge, the_player)
+		brains[judge.npc_id].timeout_sec = timeout_sec
+	brain = null
+	quest_log = null
+	hearing = Hearing.new(law, case, brains)
+	_start(judges, the_player)
+	var called: String = law.law_of(case.village).called
+	_panel.accessibility_name = "Hearing before %s" % called
+	_narrate("%s hears you over %s. Speak for yourself, or leave and be judged without your word."
+			% [WorldEvents.sentence_start(called), law.matter_text(case)])
+	opened.emit(npc)
+	return hearing
+
+
+## [param the_npc]'s side of a conversation with [param the_player].
+func _make_brain(the_npc: Npc, the_player: Player) -> NpcBrain:
+	# The NpcSpawner's hooks (untyped: naming NpcSpawner here would make a
+	# preload cycle through scenes/npc/npc.tscn).
+	var hooks := the_npc.get_parent().get("world_hooks") as NpcWorldHooks
+	var made := NpcBrain.new(the_npc.npc_id, _world(), _provider(),
+			NpcActionRegistry.create_default(hooks, the_npc.memory, _world()), the_npc.memory)
+	made.inventory = the_npc.inventory
+	made.player_name = the_player.character_name
+	made.player_looks = the_player.appearance
+	made.player_equipment = the_player.equipment
+	made.events = the_npc.village.events if the_npc.village != null else null
+	made.law = the_npc.village.law if the_npc.village != null else null
+	return made
+
+
+## Opens the panel on a conversation of [param the_player] with [param npcs], the
+## first of whom it shows.
+func _start(npcs: Array[Npc], the_player: Player) -> void:
 	_session += 1
-	npc = the_npc
 	player = the_player
 	busy = false
 	ended = false
-	# The NpcSpawner's hooks (untyped: naming NpcSpawner here would make a
-	# preload cycle through scenes/npc/npc.tscn).
-	var hooks := npc.get_parent().get("world_hooks") as NpcWorldHooks
-	brain = NpcBrain.new(npc.npc_id, _world(), _provider(),
-			NpcActionRegistry.create_default(hooks, npc.memory, _world()), npc.memory)
-	brain.inventory = npc.inventory
-	brain.player_name = player.character_name
-	brain.player_looks = player.appearance
-	brain.player_equipment = player.equipment
-	brain.events = npc.village.events if npc.village != null else null
-	# Duck-typed, for the same reason: VillageWorldHooks names NpcSpawner.
-	quest_log = hooks.call("get_quest_log") as QuestLog if hooks != null and hooks.has_method("get_quest_log") \
-			else null
+	_present.clear()
+	var middle := Vector3.ZERO
+	for one in npcs:
+		_present[one.npc_id] = one
+		middle += one.global_position / npcs.size()
 
 	var the_clock := _clock()
 	if the_clock != null:
 		_clock_was_paused = the_clock.paused
 		the_clock.paused = true
 	player.set_controls_enabled(false)
-	var to_npc := npc.global_position - player.global_position
+	var to_npc := middle - player.global_position
 	to_npc.y = 0.0
 	if to_npc.length() > 0.01:
 		player.look_toward(to_npc.normalized())
 		player.camera_yaw = wrapf(player.camera_yaw + deg_to_rad(camera_turn_deg), -PI, PI)
 		player.rotate_camera(Vector2.ZERO)
-	npc.start_talk(player)
+	for one in npcs:
+		# A council may stand further off than someone the player walks up to.
+		one.start_talk(player, INF if npcs.size() > 1 else 0.0)
 	_mouse_mode_before = Input.mouse_mode
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 	_lines.clear()
 	_live_line = -1
-	_porthole.texture = NpcPortrait.load_for(npc.npc_id)
-	_name_label.text = npc.display_name()
-	_role_label.text = str(npc.sheet.get("role", "")).strip_edges()
-	_role_label.visible = _role_label.text != ""
-	_panel.accessibility_name = "Conversation with %s" % npc.display_name()
-	_show_mood("neutral")
-	_append("[i]You approach %s.[/i]" % _escape(npc.display_name()))
+	_turn_to(npcs[0])
 	_speak_hint.show()
 	_player_line.hide()
 	_show_line("")
@@ -262,10 +349,18 @@ func open(the_npc: Npc, the_player: Player) -> bool:
 	_message_input.clear()
 	_panel.show()
 	_message_input.grab_focus()
-	_hand_over()
-	_show_offer()
-	opened.emit(npc)
-	return true
+
+
+## Shows [param the_npc] as the one who speaks.
+func _turn_to(the_npc: Npc) -> void:
+	if npc == the_npc:
+		return
+	npc = the_npc
+	_porthole.texture = NpcPortrait.load_for(npc.npc_id)
+	_name_label.text = npc.display_name()
+	_role_label.text = str(npc.sheet.get("role", "")).strip_edges()
+	_role_label.visible = _role_label.text != ""
+	_show_mood("neutral")
 
 
 ## Ends the conversation: the NPC goes back to its schedule (or walks where
@@ -274,7 +369,8 @@ func open(the_npc: Npc, the_player: Player) -> bool:
 ## accepted actions still happen, and so do the remember and attitude
 ## changes; see NpcBrain.abandon_turn). The NPC keeps in mind how it stood up
 ## to extortion (NpcBrain.finish). Then the NPC's memory is compacted
-## in the background if it needs it.
+## in the background if it needs it. A hearing that is not over the player leaves
+## (Hearing.leave); the village compacts the memories after it.
 func close() -> void:
 	if not is_open():
 		return
@@ -283,25 +379,33 @@ func close() -> void:
 		brain.abandon_turn()
 	if brain != null:
 		brain.finish()
+	var the_hearing := hearing
+	hearing = null
 	_session += 1
 	npc = null
 	busy = false
 	offered_quest = null
 	_quest_offer.hide()
 	_history.close()
+	_gifts.close()
 	_thinking.hide()
 	_panel.hide()
 	_message_input.release_focus()
-	if is_instance_valid(the_npc):
-		the_npc.end_talk()
+	for one: Variant in _present.values():
+		if is_instance_valid(one):
+			one.end_talk()
+	_present.clear()
 	if is_instance_valid(player):
 		player.set_controls_enabled(true)
 	var the_clock := _clock()
 	if the_clock != null:
 		the_clock.paused = _clock_was_paused
 	Input.mouse_mode = _mouse_mode_before
+	if the_hearing != null:
+		the_hearing.leave()
 	closed.emit(the_npc)
-	_compact_memory(the_npc)
+	if the_hearing == null:
+		compact_memory(the_npc)
 
 
 ## Says [param text] to the NPC and shows the reply. Ignored when no
@@ -312,7 +416,10 @@ func send_message(text: String) -> void:
 	if not is_open() or busy or ended or text == "":
 		return
 	var session := _session
-	brain.timeout_sec = timeout_sec
+	if hearing != null:
+		_turn_to(_present[hearing.speaker_for(text)])
+	else:
+		brain.timeout_sec = timeout_sec
 	busy = true
 	_set_input_enabled(false)
 	_update_card_buttons()
@@ -325,8 +432,11 @@ func send_message(text: String) -> void:
 	_append("[b]You:[/b] %s" % _escape(text))
 	_live_line = -1
 
-	var turn: NpcTurnResult = await brain.take_turn(text, _on_speech.bind(session),
-			_on_stall.bind(session))
+	var turn: NpcTurnResult
+	if hearing != null:
+		turn = await hearing.say(text, _on_speech.bind(session))
+	else:
+		turn = await brain.take_turn(text, _on_speech.bind(session), _on_stall.bind(session))
 	if session != _session:
 		return  # Closed meanwhile.
 
@@ -349,8 +459,8 @@ func send_message(text: String) -> void:
 		elif action.type == NpcActionRegistry.COMPLETE_QUEST:
 			var quest: Quest = quest_log.get_quest(str(action.quest_id)) if quest_log != null else null
 			if quest != null:
-				_narrate("Quest complete: %s. %s gives you %s." % [quest.title, npc.display_name(),
-						quest.reward_text()])
+				_narrate("Your penance is done: %s." % quest.title if quest.is_penance() else
+						"Quest complete: %s. %s gives you %s." % [quest.title, npc.display_name(), quest.reward_text()])
 	for entry in turn.rejected:
 		print("[Conversation] %s: rejected %s: %s"
 				% [npc.display_name(), JSON.stringify(entry.action), entry.reason])
@@ -360,7 +470,9 @@ func send_message(text: String) -> void:
 	if turn.fallback:
 		print("[Conversation] %s: no usable reply (%s)" % [npc.display_name(), turn.error])
 		_message_input.text = text  # Enter tries again.
-	if turn.accepted.any(func(a: Dictionary) -> bool:
+	if hearing != null and hearing.is_over():
+		_hear_verdict(session)
+	elif turn.sent_away or turn.accepted.any(func(a: Dictionary) -> bool:
 			return a.type == NpcActionRegistry.END_CONVERSATION):
 		_end_by_npc(session)
 	else:
@@ -368,6 +480,8 @@ func send_message(text: String) -> void:
 		if not _history.is_open():
 			_message_input.grab_focus()
 		_message_input.caret_column = _message_input.text.length()
+		if hearing != null and hearing.statements_left() == 1 and not turn.fallback:
+			_narrate("They will hear one thing more.")
 	turn_finished.emit(turn)
 
 
@@ -390,6 +504,57 @@ func open_history() -> void:
 
 func is_history_open() -> bool:
 	return _history.is_open()
+
+
+## Opens the Give window: what the player carries, to give one thing to the NPC.
+func open_gifts() -> void:
+	if not _can_give():
+		return
+	_gift_list.clear()
+	for stack in player.inventory.stacks():
+		var item: Item = stack.item
+		_gift_list.add_row(item.display_name, item.detail_text()).set_item_slot(item, _world(), stack.count)
+	if player.inventory.is_empty():
+		_narrate("You have nothing to give.")
+		return
+	_gift_list.select(0)
+	_gifts.open()
+
+
+func get_gift_window() -> BvWindow:
+	return _gifts
+
+
+## The rows of the Give window, one for each stack in the pack.
+func get_gift_rows() -> Array[BvListRow]:
+	return _gift_list.get_rows()
+
+
+## Gives the NPC one of [param item], which the player carries. Returns whether it
+## changed hands: not while the NPC is thinking, nor when it does not deal with the
+## player at all.
+func give(item: Item) -> bool:
+	if not _can_give() or not npc.village.give_gift(npc, item):
+		return false
+	_narrate("You give %s %s." % [npc.display_name(), item.display_name])
+	brain.note("(I give you a gift: %s.)" % item.display_name)
+	return true
+
+
+## Nothing can be given at a hearing, to an NPC that sends the player away, or where
+## there is no village (the NPC on its own, in a test).
+func _can_give() -> bool:
+	return is_open() and brain != null and not busy and not ended and npc.village != null \
+			and not npc.village.law.turns_away(npc.npc_id, npc.village.nearest_place(npc.global_position))
+
+
+func _give_row(index: int) -> void:
+	var stacks := player.inventory.stacks()
+	if index < 0 or index >= stacks.size():
+		return
+	var item: Item = stacks[index].item
+	_gifts.close()
+	give(item)
 
 
 ## Whether the quest card shows.
@@ -439,8 +604,8 @@ func decline_offer() -> bool:
 
 
 func _input(event: InputEvent) -> void:
-	# Esc in the History window closes the window (BvWindow), not the talk.
-	if is_open() and not _history.is_open() and event.is_action_pressed(&"ui_cancel"):
+	# Esc in the History or Give window closes the window (BvWindow), not the talk.
+	if is_open() and not _history.is_open() and not _gifts.is_open() and event.is_action_pressed(&"ui_cancel"):
 		close()
 		get_viewport().set_input_as_handled()
 
@@ -489,16 +654,23 @@ func _tell_line(text: String, fallback := false) -> void:
 
 ## Starts compacting [param the_npc]'s memory if it has grown past its
 ## threshold; it runs on in the background.
-func _compact_memory(the_npc: Npc) -> void:
+func compact_memory(the_npc: Npc) -> void:
 	if not is_instance_valid(the_npc) or the_npc.memory == null or not the_npc.memory.needs_compaction():
 		return
 	memory_compaction_started.emit(the_npc)
 	the_npc.memory.compact(_provider(), the_npc.sheet, timeout_sec)
 
 
-## The quest the NPC's accept_quest just accepted: its active quest.
+## The quest the NPC's accept_quest just accepted: the last one it offered.
 func _accepted_from_npc() -> Quest:
-	return quest_log.active_quest_from(npc.npc_id) if quest_log != null else null
+	if quest_log == null:
+		return null
+	var penance := quest_log.active_penance_from(npc.npc_id)
+	var quest := quest_log.active_quest_from(npc.npc_id)
+	if penance == null or quest == null:
+		return penance if quest == null else quest
+	var all := quest_log.quests()
+	return penance if all.find(penance) > all.find(quest) else quest
 
 
 ## Shows that [param quest] was accepted, and what the giver handed over
@@ -539,8 +711,9 @@ func _show_offer() -> void:
 	if quest == null:
 		return
 	_quest_card.title = quest.title
-	_quest_card.meta = "Offered by %s" % npc.display_name()
-	_quest_card.text = "%s\nReward: %s" % [quest.description, quest.reward_text()]
+	_quest_card.meta = ("Penance, offered by %s" if quest.is_penance() else "Offered by %s") % npc.display_name()
+	_quest_card.text = "%s\n%s" % [quest.description, "It lifts the ban on you." if quest.is_penance()
+			else "Reward: %s" % quest.reward_text()]
 	var objectives := []
 	for objective in quest.objectives:
 		objectives.append({"text": Quest.objective_text(objective, _world())})
@@ -570,6 +743,25 @@ func _end_by_npc(session: int) -> void:
 		close()
 
 
+## The hearing has been long enough: has it end, and shows the last words and the
+## verdict. The panel stays up, for the player to read it and leave.
+func _hear_verdict(session: int) -> void:
+	ended = true
+	_speak_hint.hide()
+	_thinking.label = "The verdict is being weighed"
+	_thinking.show()
+	var the_hearing := hearing
+	await the_hearing.conclude()
+	if session != _session:
+		return
+	_thinking.hide()
+	for id: String in the_hearing.words:
+		_turn_to(_present[id])
+		_live_line = -1
+		_tell_line(the_hearing.words[id])
+	_narrate("The verdict: %s" % npc.village.law.verdict_text(the_hearing.case))
+
+
 func _show_mood(mood: String) -> void:
 	_mood_label.text = mood
 	_mood_label.accessibility_name = "Mood: %s" % mood
@@ -587,6 +779,8 @@ func _show_line(text: String, fallback := false) -> void:
 func _set_input_enabled(enabled: bool) -> void:
 	_message_input.editable = enabled
 	_speak_button.disabled = not enabled
+	_give_button.disabled = not enabled
+	_give_button.visible = hearing == null
 
 
 func _speak(text: String) -> void:
@@ -594,7 +788,7 @@ func _speak(text: String) -> void:
 	send_message(text)
 
 
-func _on_history_closed() -> void:
+func _on_window_closed() -> void:
 	if is_open() and _message_input.editable:
 		_message_input.grab_focus()
 
