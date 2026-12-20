@@ -1258,7 +1258,9 @@ the profiles are the `law` of each village, see [World data](#world-data)):
 - **Giving back** is kept with the theft (`WorldEvents.give_back`), for any
   quest or order that brings stolen goods to their owner. An order takes the
   stolen goods before others like them, and takes no equivalent while the player
-  still wears what is wanted back.
+  still wears what is wanted back. Stolen goods given back by hand, with the Give
+  button, count towards the order for that theft (`LawBook.give_back`): it asks
+  for one less, and for proportionally less of the equivalent (#194).
 - **Threats** go before the law, as they do before suspicion: an NPC the player
   threatens in that conversation may give in, and talks on.
 - **Measured** (Sonnet, three decisions each): for one horseshoe, seen taken by

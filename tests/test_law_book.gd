@@ -295,6 +295,40 @@ func test_restitution_is_the_stolen_goods_or_the_equivalent() -> void:
 	assert_eq([_pack.count_of("flour"), case.settled], [2, true])
 
 
+func test_stolen_goods_given_back_by_hand_count_towards_the_order() -> void:
+	var case := _decided("restitution")
+	var quest := _quests.get_quest(case.quest)
+	# A later theft of the same thing, with no order yet, is another matter.
+	var later := _events.record("theft", WorldEvents.PLAYER, "ada", "mill", {"ada": true})
+	_events.add_taken(later, _loaf(), 1)
+	_law.give_back("ada", _loaf())
+	_law.give_back("bo", _loaf().owned_by("ada"))
+	assert_eq(quest.objectives[0].count, 2, "not a loaf of the player's own, nor one given to someone else")
+
+	_law.give_back("ada", _loaf().owned_by("ada"))
+	assert_eq(Quest.objective_text(quest.objectives[0], _world), "Bring %s (or 2 × Flour) to Ada" % _loaf().display_name)
+	assert_eq([WorldEvents.still_gone(_events.get_event(case.about)), WorldEvents.still_gone(later)],
+			[{"loaf": 1}, {"loaf": 1}], "it is the ordered one that is back")
+	assert_eq([quest.state, case.settled], ["active", false])
+
+	watch_signals(_quests)
+	_law.give_back("ada", _loaf().owned_by("ada"))
+	assert_signal_emit_count(_quests, "quest_completed", 1)
+	assert_eq([quest.state, case.settled], ["completed", true])
+	assert_eq(WorldEvents.still_gone(later), {"loaf": 1})
+	_law.give_back("ada", _loaf().owned_by("ada"))
+	assert_eq(WorldEvents.still_gone(later), {}, "without an order, it is simply back")
+
+
+func test_the_rest_of_an_order_can_be_paid_with_its_share_of_the_equivalent() -> void:
+	var case := _decided("restitution")
+	_law.give_back("ada", _loaf().owned_by("ada"))
+	_pack.clear()
+	_pack.add(Item.from_data(_world, "flour"), 2)
+	assert_eq(_quests.hand_over("ada").map(func(h: Dictionary) -> Array: return [h.item.id, h.count]), [["flour", 2]])
+	assert_true(case.settled)
+
+
 func test_restitution_where_nothing_was_taken_is_all_of_the_equivalent() -> void:
 	var event := _events.record("threat", WorldEvents.PLAYER, "ada", "mill", {"ada": true})
 	NpcSuspicion.report("ada", _events)

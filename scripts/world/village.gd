@@ -332,14 +332,15 @@ func _on_quest_completed(quest: Quest) -> void:
 
 
 ## The player gives [param npc] one of [param item], as it is in their pack. What was
-## stolen from that NPC is then back with it, and what was stolen from another is seen
+## stolen from that NPC is then back with it, also for an order to bring it, and what was stolen from another is seen
 ## for what it is; a gift that matters (NpcMemory.note_gift) counts as a deed. Returns
 ## whether there was one to give.
 func give_gift(npc: Npc, item: Item) -> bool:
 	if not player.inventory.remove(item.id, 1, item.owner):
 		return false
 	npc.inventory.add(item.handed_to(npc.npc_id))
-	quest_log.item_handed_over.emit(npc.npc_id, item, 1)
+	events.find_stolen(npc.npc_id, item)
+	law.give_back(npc.npc_id, item)
 	if npc.memory.note_gift(item):
 		npc.memory.deed_done()
 	return true

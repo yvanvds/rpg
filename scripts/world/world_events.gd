@@ -329,12 +329,16 @@ func find_stolen(npc_id: String, item: Item) -> void:
 
 
 ## [param npc_id] gets [param count] of [param item] from the player. When they
-## were stolen from that NPC, they are back where they belong.
-func give_back(npc_id: String, item: Item, count: int) -> void:
+## were stolen from that NPC, they are back where they belong: those of the theft
+## [param first], if given, then those of the latest.
+func give_back(npc_id: String, item: Item, count: int, first := {}) -> void:
 	if item.owner != npc_id:
 		return
-	for i in range(events.size() - 1, -1, -1):
-		var event := events[i]
+	var latest := events.duplicate()
+	latest.reverse()
+	if not first.is_empty():
+		latest.push_front(first)
+	for event in latest:
 		if event.kind != "theft" or event.target != npc_id or not still_gone(event).has(item.id):
 			continue
 		var back := mini(count, still_gone(event)[item.id])

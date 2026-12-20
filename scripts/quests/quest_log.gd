@@ -379,6 +379,33 @@ func hand_over(npc_id: String) -> Array[Dictionary]:
 	return handed
 
 
+## The player gave [param npc_id] one [param item_id] that the order
+## [param quest_id] has them bring: it asks for one less, and for that much less of
+## what will do instead. Returns whether it asked for one.
+func count_towards(quest_id: String, npc_id: String, item_id: String) -> bool:
+	var quest := get_quest(quest_id)
+	if quest == null or not quest.is_order() or quest.state != Quest.ACTIVE:
+		return false
+	for i in quest.objectives.size():
+		var objective := quest.objectives[i]
+		if objective.done or objective.type != Quest.FETCH or objective.npc_id != npc_id or objective.item_id != item_id:
+			continue
+		var count := int(objective.count)
+		if count > 1:
+			objective.count = count - 1
+			if objective.has("or"):
+				objective["or"].count = ceili(int(objective["or"].count) * (count - 1) / float(count))
+			refresh_progress()
+		else:
+			objective.done = true
+			objective.progress = count
+			objective_done.emit(quest, i)
+			_finish_orders()
+		changed.emit()
+		return true
+	return false
+
+
 func _wears(item_id: String) -> bool:
 	return player_equipment != null and player_equipment.worn().values().any(
 			func(item: Item) -> bool: return item.id == item_id)

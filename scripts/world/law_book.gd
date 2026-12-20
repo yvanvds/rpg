@@ -343,6 +343,20 @@ static func _weight(law: Dictionary, event: Dictionary) -> float:
 	return float(law.crimes.get(event.kind, event.weight))
 
 
+## The player gives [param npc_id] one of [param item] by hand. Stolen goods are
+## back with their owner (WorldEvents.give_back), and count towards the oldest order
+## to make good a theft from that owner that has them brought to [param npc_id].
+func give_back(npc_id: String, item: Item) -> void:
+	for case in cases:
+		if item.owner == "" or case.get("penalty") != RESTITUTION or case.settled:
+			continue
+		var theft := _events.get_event(case.about)
+		if theft.get("target") == item.owner and _quests.count_towards(case.get("quest", ""), npc_id, item.id):
+			_events.give_back(npc_id, item, 1, theft)
+			return
+	_events.give_back(npc_id, item, 1)
+
+
 # --- The hearing -------------------------------------------------------------
 
 

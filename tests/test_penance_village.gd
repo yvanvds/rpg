@@ -250,6 +250,28 @@ func test_brannoc_comes_round_by_quests_and_gifts_across_a_save() -> void:
 	assert_eq(_npc("brannoc").memory.attitude_ceiling(), -20)
 
 
+func test_one_of_two_stolen_things_given_back_leaves_one_to_bring() -> void:
+	var horseshoe := Item.from_data(_world, "horseshoe").owned_by("brannoc")
+	var event := _village.events.record("theft", WorldEvents.PLAYER, "brannoc", "smithy", {"brannoc": true})
+	_village.events.add_taken(event, horseshoe, 2)
+	_village.law.cases.append({"id": "case_1", "village": "mossbrook", "about": event.id, "reports": [], "opened": 10.0})
+	_village.law.apply(_village.law.cases[0], "restitution", "Give them back.")
+	_player.inventory.add(horseshoe)
+	await _open("brannoc")
+	_press("GiveButton")
+	_village.conversation.get_gift_window().get_actions()[-1].pressed.emit()
+	assert_eq(_player.inventory.count_of("horseshoe"), 0)
+	assert_eq(WorldEvents.still_gone(event), {"horseshoe": 1})
+	_village.conversation.close()
+	_village.quest_log_screen.open()
+	assert_string_contains(_village.quest_log_screen.get_text(), "[ ] Bring Horseshoe (or 4 × Oak branch) to Brannoc Ironvein")
+	_village.quest_log_screen.close()
+	_carry("oak_branch", 4)
+	await _open("brannoc")
+	assert_eq(_player.inventory.count_of("oak_branch"), 0)
+	assert_true(_village.law.cases[0].settled)
+
+
 func test_a_stolen_gift_is_no_gift_and_the_banished_give_nothing() -> void:
 	var sword := Item.from_data(_world, "iron_sword").owned_by("brannoc")
 	var event := _village.events.record("theft", WorldEvents.PLAYER, "brannoc", "smithy", {"brannoc": true})
