@@ -3519,9 +3519,10 @@ leaves) along the last branches.
   tile round) and `leaf_cluster` (its background removed with BiRefNet,
   then trimmed with the stem on the bottom edge). They go into
   `assets/generated/<batch>/` like the pipeline's models; see
-  [`ASSET_PIPELINE.md`](ASSET_PIPELINE.md#tree-textures). Until a species'
-  materials point at pipeline-made textures, it uses stand-ins painted in
-  code by
+  [`ASSET_PIPELINE.md`](ASSET_PIPELINE.md#tree-textures). The oak has
+  pipeline-made textures since 2026-12-20 (`trees_01`). Until a species'
+  materials point at such textures, as the berry bush's don't yet, it uses
+  stand-ins painted in code by
   [`tools/generate_tree_textures.gd`](../tools/generate_tree_textures.gd)
   (`assets/trees/textures/`).
 - **The look**: the bark is in the [prop shader](#art-direction)
@@ -3534,7 +3535,9 @@ leaves) along the last branches.
   (`leaf_inner_ao`, painted in by `inner_shade`), a little back light, and
   Cosmo Tree Gen's **wind sway** (the card's tip sways more than its stem,
   in a phase from its world position). The materials are hand-made,
-  `assets/trees/bark.tres`, `leaves.tres` and `berry_leaves.tres`.
+  in `assets/trees/`: `oak_bark.tres` and `oak_leaves.tres` with the
+  pipeline's textures, and `bark.tres`, `leaves.tres` and
+  `berry_leaves.tres` with the stand-ins.
 - **Bushes** are the same tool: a species without a trunk
   (`create_trunk: false`), one level of short stems from the ground, densely
   covered in cards. The sample `berry_bush` is #88's berry bush, with

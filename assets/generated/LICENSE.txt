@@ -1,9 +1,10 @@
-The cleaned models of the AI asset pipeline: one folder per batch
-(test3d_01/, test3d_02/, ...), each listed in CREDITS.md.
+The cleaned models and the tree textures of the AI asset pipeline: one
+folder per batch (test3d_01/, trees_01/, ...), each listed in CREDITS.md.
 
 Made for this project: images by Z-Image Turbo from the batch files in
-asset_batches/, made 3D by Pixal3D, and cleaned up by
-tools/blender/cleanup_generated.py (docs/ASSET_PIPELINE.md). Neither
+asset_batches/; the models made 3D by Pixal3D and cleaned up by
+tools/blender/cleanup_generated.py, the textures finished by
+tools/asset_pipeline/finish_textures.py (docs/ASSET_PIPELINE.md). Neither
 model's licence claims what it makes; see docs/DESIGN.md, "AI pipeline
 licences".
 
@@ -13,4 +14,4 @@ Public Domain Dedication
 https://creativecommons.org/publicdomain/zero/1.0/
 
 To the extent possible under law, the authors have waived all copyright and
-related or neighboring rights to these models.
+related or neighboring rights to these models and textures.

@@ -677,8 +677,11 @@ Say in the rule which issue or session it came from.
   neutral warm greys, at most to the shoulders.
 - `character_apose`: the whole figure, head to feet, in an A-pose, from the
   front.
-- `bark_flat`: the texture fills the image edge to edge, seen straight on,
-  the grain running up and down; no object, edge or vignette.
+- `bark_painted` (and the older `bark_flat`): the texture fills the image
+  edge to edge, seen straight on, the grain running up and down; painted,
+  not a photograph or a render of a trunk; as bright at one side as at the
+  other; no object, edge or vignette, and no crack straight across or
+  single wide furrow, which repeats as a band or a stripe (#99).
 - `leaf_cluster_flat`: one sprig on a single short stem pointing straight
   down, laid flat, with empty background all round it.
 
@@ -986,7 +989,13 @@ tools/asset_pipeline/setup_instance.sh --extensions-archive /workspace/trellis2-
 It unpacks them into the env's site-packages and checks that they load. The
 archive's name says the compute capability it was built for (`sm89`: an RTX
 4090 or L40S). On any other GPU (an A6000 is `sm86`), or when they don't
-load, the setup compiles them as usual.
+load, the setup compiles them as usual. `vast_session.py up` rents the
+cheapest GPU on the list, which need not be `sm89`: the session of
+2026-12-20 got an A100 (`sm80`), and compiling took the whole setup to about
+21 min on its 256 cores. Images need none of the extensions, so meanwhile
+they can be made in an environment of their own (Python 3.10, with the
+torch, diffusers and transformers versions the setup pins), as that session
+did.
 
 The one on the owner's machine was built on 2026-12-14 (sha256
 `8f168967429a01bdb342cd74ac683b1033cd88f10f1b42601aad72c8cace6d40`). To
@@ -1172,17 +1181,33 @@ image models do well (#99). Two kinds make a texture, not a model
 
 | Kind | Framing | Finish | Size |
 | --- | --- | --- | --- |
-| `bark` | `bark_flat`: a flat, seamless texture seen straight on, filling the image, the grain running up and down | **tile**: seamless both ways | 1024 × 1024 |
+| `bark` | `bark_painted`: a flat, hand-painted pattern filling the image, the ridges running up and down | **tile**: seamless both ways | 1024 × 1024 |
 | `leaf_cluster` | `leaf_cluster_flat`: exactly one sprig on a single short stem, laid flat, the stem pointing down, on a plain light grey background | **cut out**: background removed, trimmed, the stem at the bottom centre | 512 on the longer side |
 
 They take the style block **`painterly_texture_v1`**, the look of
 `painterly_v5` without its talk of a 3D game asset and an object, which a
-flat texture is not. **The texture framings and style block are untested**:
-`asset_batches/trees_01.json` (the oak's bark and leaves) makes each
-texture in both `painterly_texture_v1` and `painterly_v5`, so the first
-session can keep whichever reads better, and should record here which
-that was. A batch entry of a texture kind can't take `size_m` or
+flat texture is not. A batch entry of a texture kind can't take `size_m` or
 `triangles`.
+
+What the first session found (2026-12-20, `asset_batches/trees_01.json`,
+the oak's bark and leaves, each in both styles on the same seeds):
+
+- **The style block hardly matters; the framing does.** Each seed gave
+  nearly the same image in `painterly_texture_v1` and in `painterly_v5`.
+  Use `painterly_texture_v1`.
+- **`leaf_cluster_flat` worked at once**: 8 of 8 sprigs whole, painted,
+  with the stem pointing down. Most threw a soft shadow on the background
+  in spite of the lighting text; BiRefNet's matte leaves it out. Half had
+  three or four leaves where the prompt asked for five to seven: those make
+  a sparse card.
+- **`bark_flat` failed**: 8 of 8 were a lit 3D render of a real trunk,
+  darker at one side. It is kept only for the batch that used it.
+- **`bark_painted` took three wordings.** Asking for a flat gouache
+  painting alone gave smooth planks; ridges that "fork and join" became
+  branches; many small plates, "with no trunk, no branches", gave bark. The
+  prompt must say how the bark is broken up ("narrow, uneven upright
+  ridges, each ridge split into rough blocks") and name **muted** colours
+  ("warm brown" came out orange).
 
 `finish_textures.py` finishes each kept image, on your own machine
 (Pillow and NumPy):
@@ -1192,7 +1217,8 @@ that was. A batch entry of a texture kind can't take `size_m` or
   at each edge (`tile_blend`). Each edge then meets its opposite, and the
   middle half stays as painted. Where the band crosses an uneven grain,
   the blend can show as a faint double ridge: check the tiled bark on the
-  trunk (below), and prefer images whose grain runs straight.
+  trunk (below), and prefer images whose grain runs straight. Drop an image
+  with a crack straight across it: it repeats up the trunk as a band.
 - **Cut out** (leaf clusters): the background removed with the image's
   **matte**, `mattes/<id>_<n>.png`, which `cut_out.py` makes on the GPU
   instance with BiRefNet (MIT; the weights `setup_instance.sh` downloads).
@@ -1246,8 +1272,8 @@ batch needs no Pixal3D, but the setup is the same). Steps 1 to 8 of
 4. **Point the oak at them.** Make `assets/trees/oak_bark.tres` and
    `assets/trees/oak_leaves.tres`, copies of `bark.tres` and `leaves.tres`
    (the berry bush keeps those) whose `albedo_texture` is the kept bark and
-   leaf cluster (`res://assets/generated/trees_01/oak_bark_<n>.png`, and
-   likewise the leaves), and list them under `hand_made` in
+   leaf cluster (`res://assets/generated/trees_01/oak_bark_painted_<n>.png`,
+   and likewise the leaves), and list them under `hand_made` in
    `tools/asset_manifest.json`. In `data/trees/oak.json`, set
    `bark_material` and `leaf_material` to them, and `texel_density` (bark
    pixels per metre: the generator repeats the bark every width ÷
@@ -1264,7 +1290,9 @@ batch needs no Pixal3D, but the setup is the same). Steps 1 to 8 of
    Open `/tmp/oak_review/oak_review.png`. Look for: a seam or a double
    ridge where the bark tiles round and up the trunk; the bark's scale
    against the base body; leaf cards with a grey fringe, a cut-off leaf or
-   a stem that floats off its branch; the crown's light bands. Commit the
+   a stem that floats off its branch; the crown's light bands. (The V in the
+   grain on the back of the trunk is the generator's, not the texture's:
+   #197.) Commit the
    kept textures, the materials and the oak with a `CREDITS.md` row for the
    batch (made for this project, CC0).
 

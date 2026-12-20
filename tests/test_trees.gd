@@ -176,6 +176,23 @@ func test_the_textures_import_with_mipmaps_and_the_leaves_keep_their_coverage() 
 			"%s keeps its alpha-test coverage only if it is a cut-out" % id)
 
 
+func test_the_oak_has_the_pipelines_textures_and_they_import_like_the_stand_ins() -> void:
+	var data := _oak_data()
+	for key: String in ["bark_material", "leaf_material"]:
+		var texture: Texture2D = (load(data[key]) as ShaderMaterial).get_shader_parameter("albedo_texture")
+		assert_string_starts_with(texture.resource_path, "res://assets/generated/trees_01/", "the oak's " + key)
+		var import := ConfigFile.new()
+		assert_eq(import.load(texture.resource_path + ".import"), OK)
+		assert_true(import.get_value("params", "mipmaps/generate", false), "%s has mipmaps" % texture.resource_path)
+		assert_eq(import.get_value("params", "mipmaps/preserve_alpha_test_coverage", false), key == "leaf_material",
+			"%s keeps its alpha-test coverage only if it is a cut-out" % texture.resource_path)
+		if key == "leaf_material":
+			var leaves := texture.get_image()
+			assert_lt(leaves.get_pixel(0, 0).a, 0.1, "the background is cut out")
+			assert_gt(leaves.get_pixel(leaves.get_width() / 2, leaves.get_height() - 4).a, 0.5,
+				"the stem is at the centre of the bottom edge")
+
+
 # --- The foliage shader ------------------------------------------------------------
 
 
