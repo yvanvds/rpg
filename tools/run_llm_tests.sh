@@ -156,14 +156,12 @@ fi
 
 failed_tests=""
 junit="$STATE_DIR/$stamp.junit.xml"
-# Gate 1 prints a banner per script and the import's progress, so it gets its
-# own log, which keeps the run log (and the issue's log tail) about the tests.
+# Gate 1 prints the import's progress, so it gets its own log, which keeps the
+# run log (and the issue's log tail) about the tests.
 gate1_log="$STATE_DIR/$stamp.gate1.log"
 
 log "gate 1: import and script check (output in $gate1_log)"
-if { godot --headless --import \
-	&& find . -name "*.gd" -not -path "./addons/*" -not -path "./.godot/*" -print0 \
-		| xargs -0 -n1 godot --headless --check-only -s; } >"$gate1_log" 2>&1; then
+if tools/check_scripts.py >"$gate1_log" 2>&1; then
 	log "gate 1 passed"
 else
 	failed_tests="gate 1 (import and script check)"

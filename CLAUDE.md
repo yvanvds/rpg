@@ -37,11 +37,14 @@ Godot 4.8 binary on `PATH`. All commands are headless and need no display.
    project script (outside `addons/`) parses:
 
    ```sh
-   godot --headless --import && find . -name "*.gd" -not -path "./addons/*" -not -path "./.godot/*" -print0 | xargs -0 -n1 godot --headless --check-only -s
+   tools/check_scripts.py
    ```
 
-   `--import` alone exits 0 even when a script has parse errors, which is why
-   the `--check-only` pass is part of this gate.
+   It runs `godot --headless --import`, and when that succeeds, `godot
+   --headless --check-only -s` on each script, several at the same time (one
+   per core, at most 8). `--import` alone exits 0 even when a script has parse
+   errors, which is why the check is part of this gate. The last line names
+   every script that failed; their errors are just above it.
 
 2. **Unit tests (GUT).** Runs every `test_*.gd` under `tests/`, shared out
    over a few Godot processes (shards), each with its own `user://`; exits
@@ -56,10 +59,11 @@ Godot 4.8 binary on `PATH`. All commands are headless and need no display.
    test script that fails to parse. `tools/run_tests.py` fails on both, but
    gate 1 is what shows the error.
 
-Measured in #181 on the owner's machine (24 cores, so 4 shards, Blender
-installed) with nothing else running: gate 1 takes about 95 s, and gate 2
-about 270 s with `RPG_SKIP_LLM_TESTS=1`, or about 505 s with the live-LLM
-tests, which run after the shards, in one process with the caller's `user://`.
+Measured on the owner's machine (24 cores, so 8 checks at a time and 4 shards,
+Blender installed) with nothing else running: gate 1 takes about 17 s (#184;
+93 s with one check after another), and gate 2 (measured in #181) about 270 s
+with `RPG_SKIP_LLM_TESTS=1`, or about 505 s with the live-LLM tests, which run
+after the shards, in one process with the caller's `user://`.
 The same tests in one process
 (`godot --headless -s addons/gut/gut_cmdln.gd -gdir=res://tests -ginclude_subdirs -gexit`,
 as CI runs them) took about 825 s there without the live tests. Give a command
@@ -122,12 +126,12 @@ own worktree, `~/.cache/work-issues/rpg/lane-<x>` on branch `wi/lane-<x>`
   theme errors, because the theme loads before the fonts are imported; they
   are harmless, and the next run doesn't print them.
 - Setup (every batch): none; gate 1 reimports what changed.
-- Load (measured again in #181): with both gates running in two lanes at
-  once, each lane took about 445 s (gate 1 about 100 s, gate 2 about 345 s),
-  against about 365 s for one checkout alone. The load average peaked near 43
-  on 24 cores (23 for one checkout), at least 21 GB of the 61 GB of memory
-  stayed available, and no test failed under it. Don't raise `--shards` in a
-  lane.
+- Load (measured again in #184): with both gates running in two lanes at
+  once, each lane took about 385 s (gate 1 about 22 s, gate 2 about 360 s),
+  against about 290 s for one checkout alone (gate 2's part from #181). The
+  load average peaked near 46 on 24 cores, at least 17 GB of the 61 GB of
+  memory stayed available, and no test failed under it. Don't raise `--jobs`
+  or `--shards` in a lane.
 - Env for parallel runs, in every command:
   `XDG_DATA_HOME=$HOME/.cache/work-issues/rpg/xdg-data/lane-<x>`,
   `RPG_SKIP_LLM_TESTS=1` and
@@ -156,7 +160,8 @@ own worktree, `~/.cache/work-issues/rpg/lane-<x>` on branch `wi/lane-<x>`
   path or the real `~/.cache` (`tests/test_vast_session.gd` points
   `RPG_VAST_STATE`, and `HOME` where a run could write there, at its
   scratch directory). `tools/run_tests.py` itself keeps its shards' user data
-  and logs under `~/.cache/rpg-gate2/` when `XDG_DATA_HOME` is not set.
+  and logs under `~/.cache/rpg-gate2/` when `XDG_DATA_HOME` is not set, and
+  `tools/check_scripts.py` gives each check a temporary `user://`.
   Nothing listens on a port.
   Renders use `xvfb-run -a`, which picks a free display; the gates need
   none. A headless import only reads `~/.config/godot/`. Lanes never use
