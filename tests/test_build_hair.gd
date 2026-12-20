@@ -16,6 +16,9 @@ extends CleanupTest
 ## - The side braid hangs past the shoulder; the mane falls over the
 ##   forehead, and the receding hair leaves it bare (#202).
 ## - The same data file always gives the same files.
+## - The files are quantized (KHR_mesh_quantization, #211): the shapes'
+##   moves as sparse 16-bit integers, the normals and the weights as 16-bit
+##   integers; the styles in assets/hair/ too.
 ## - A data file with a field it does not know, or a style it does not have,
 ##   is refused, and says which.
 
@@ -81,6 +84,8 @@ func _data(id: String, dir := STYLES) -> Dictionary:
 ## name of the bone each skin bind follows, "shapes"}. Loaded at run time,
 ## a skin's binds name no bones, only their index in the skeleton.
 func _meshes(path: String) -> Dictionary:
+	# The styles are quantized (KHR_mesh_quantization, #211).
+	KhrMeshQuantization.ensure_registered()
 	var document := GLTFDocument.new()
 	var state := GLTFState.new()
 	if document.append_from_file(path, state) != OK:
@@ -129,6 +134,51 @@ func test_it_builds_every_style_and_the_strand_texture() -> void:
 		assert_eq(sidecar.get("albedo"), "hair_strands.png", "%s takes the strand texture beside it" % id)
 		assert_eq(sidecar.get("replaces"), _data(id).get("replaces", []), "%s names the old ids it replaces" % id)
 		_assert_levels(_built.path_join(id + ".glb"), sidecar, id)
+		_assert_quantized(_built.path_join(id + ".glb"))
+
+
+func test_the_styles_the_game_wears_are_quantized() -> void:
+	for id in _style_ids():
+		_assert_quantized("res://assets/hair/%s.glb" % id)
+
+
+## The glTF JSON of the .glb at [param path].
+func _gltf(path: String) -> Dictionary:
+	var bytes := FileAccess.get_file_as_bytes(path)
+	if bytes.size() < 20 or bytes.slice(0, 4).get_string_from_ascii() != "glTF":
+		return {}
+	var length := bytes.decode_u32(12)
+	var parsed: Variant = JSON.parse_string(bytes.slice(20, 20 + length).get_string_from_utf8())
+	return parsed if parsed is Dictionary else {}
+
+
+## The .glb at [param path] requires KHR_mesh_quantization and stores every
+## shape's moves as sparse normalized shorts, its normals as normalized
+## shorts and its weights as normalized unsigned shorts.
+func _assert_quantized(path: String) -> void:
+	var gltf := _gltf(path)
+	assert_false(gltf.is_empty(), "%s is a glTF binary" % path)
+	if gltf.is_empty():
+		return
+	assert_has(gltf.get("extensionsRequired", []), "KHR_mesh_quantization", path)
+	var accessors: Array = gltf.accessors
+	var targets := 0
+	for mesh: Dictionary in gltf.meshes:
+		for primitive: Dictionary in mesh.primitives:
+			var normal: Dictionary = accessors[int(primitive.attributes.NORMAL)]
+			assert_eq([int(normal.componentType), normal.get("normalized")], [5122, true],
+					"%s's normals are normalized shorts" % mesh.name)
+			var weights: Dictionary = accessors[int(primitive.attributes.WEIGHTS_0)]
+			assert_eq([int(weights.componentType), weights.get("normalized")], [5123, true],
+					"%s's weights are normalized unsigned shorts" % mesh.name)
+			for target: Dictionary in primitive.get("targets", []):
+				var shape: Dictionary = accessors[int(target.POSITION)]
+				if int(shape.componentType) != 5122 or not shape.get("normalized", false) or not shape.has("sparse") \
+						or shape.has("bufferView"):
+					assert_true(false, "%s's shapes are sparse normalized shorts: %s" % [mesh.name, shape])
+					return
+				targets += 1
+	assert_gt(targets, 0, "%s carries shapes" % path)
 
 
 ## [param id]'s .glb at [param path] has the levels of detail its

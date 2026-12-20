@@ -23,7 +23,9 @@ For each style:
    head, neck, shoulder and chest sliders and the race shapes.
 4. Write: assets/hair/<id>.glb, the levels of detail as the meshes <id>,
    <id>_lod1 and <id>_lod2, each skinned to the base body's rig (the body's
-   bones, in its order) and carrying its shapes; and the sidecar <id>.json:
+   bones, in its order) and carrying its shapes, stored small
+   (glb_quantize.py: the shapes, normals and weights in 16-bit integers,
+   KHR_mesh_quantization); and the sidecar <id>.json:
 
        {"id", "name", "kind", "fit": "soft", "mesh": "<id>.glb",
         "albedo": the strand texture, "shade": its mean linear luminance,
@@ -56,6 +58,7 @@ sys.path.insert(0, HERE)
 import asset_manifest  # noqa: E402
 import build_base_body as body_build  # noqa: E402
 import fit_gear  # noqa: E402
+import glb_quantize  # noqa: E402
 import hair_body  # noqa: E402
 import hair_clumps  # noqa: E402
 import hair_scalp  # noqa: E402
@@ -167,7 +170,8 @@ def export(path, lods, armature):
     """Writes the [lods] (mesh objects skinned to [armature]) to the .glb at
     [path]: skins, shapes (positions only: the hair's normals lean out of the
     whole head of hair, and a shape must not straighten them), UVs and the
-    vertex colour. Returns each level's triangle count."""
+    vertex colour, quantized (glb_quantize.quantize()). Returns each level's
+    triangle count."""
     bpy.ops.object.select_all(action="DESELECT")
     for obj in lods:
         obj.select_set(True)
@@ -180,6 +184,7 @@ def export(path, lods, armature):
         export_vertex_color="ACTIVE", export_all_vertex_colors=False,
         export_active_vertex_color_when_no_material=True, export_tangents=False, export_extras=False)
     body_build.fill_sparse_byte_offsets(path)
+    glb_quantize.quantize(path)
     return [sum(len(p.vertices) - 2 for p in obj.data.polygons) for obj in lods]
 
 

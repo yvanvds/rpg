@@ -2675,6 +2675,33 @@ still the bust cuts until #204 and #205 make them
   | `hair_side_braid` | 13,474 | 3,982 | 1,546 |
   | `hair_wild_mane` | 24,442 | 7,192 | 1,926 |
 
+- **The files are quantized** (#211). Most of a style's `.glb` is its body
+  shapes (33 to 65 of the body's 95, each level of detail its own), and the
+  shapes that move the whole body (height, weight, the legs' and the
+  torso's length, `dwarf_build`) move every vertex. `build_hair.py`
+  therefore stores, by
+  [KHR_mesh_quantization](https://github.com/KhronosGroup/glTF/blob/main/extensions/2.0/Khronos/KHR_mesh_quantization/README.md)
+  (`tools/blender/glb_quantize.py`), each shape's moves as sparse signed
+  16-bit integers (a step of 0.03 mm, so a move is off by at most 0.015 mm
+  an axis), and the normals and skin weights as 16-bit integers too, as
+  fine as what Godot keeps of them. The rest is as Blender writes it. The
+  files are a third smaller (4.3, 4.0 and 7.1 MB became 3.0, 2.7 and
+  4.9 MB; 40% less in git, which compresses them) and the game reads the
+  same hair, to 0.03 mm. Godot 4.8 decodes these types but does not list
+  the extension, so it refuses such a file unless a `GLTFDocumentExtension`
+  claims it: `KhrMeshQuantization`
+  ([`scripts/gltf/khr_mesh_quantization.gd`](../scripts/gltf/khr_mesh_quantization.gd)),
+  registered for the import by the editor plugin
+  `addons/khr_mesh_quantization/` (enabled in `project.godot`; a headless
+  `--import` loads it too), and by code that reads such a file itself
+  (`KhrMeshQuantization.ensure_registered()`). The other ways the issue
+  named were measured on the three styles and left: dropping short moves
+  saves little (5% at 1 mm, as the big shapes move every vertex by
+  centimetres), and dropping those under a pixel where each level starts
+  (4 mm for LOD1 at 3 m) saves about 12% but leaves a pixel-wide tear where
+  a moved vertex meets an unmoved one; and moving the hair with the joints
+  the shapes move, keeping in its shapes only what is left, would save
+  another 40% of the shapes but changes how the game skins the hair (#215).
 - **The renders**: `tools/render_hair.gd` draws each style as the game wears
   it, on the three presets, bare-chested and in each chest piece, standing,
   with the head turned, walking and from the player camera's distance, for
@@ -4249,6 +4276,10 @@ The first milestone is a vertical slice.
 - **Trees**: [Cosmo Tree Gen](https://github.com/FrogCosmonaut/cosmo_tree_gen)
   1.1.1 (MIT), vendored in `addons/cosmo_tree_gen/`; used at build time by
   `tools/generate_trees.gd` (see [Trees and foliage](#trees-and-foliage)).
+- **glTF**: Godot's own importer, plus the project's editor plugin
+  `addons/khr_mesh_quantization/`, which lets it read files that require
+  KHR_mesh_quantization (the procedural hair; see
+  [Hair and beards](#hair-and-beards), #211).
 - **Tests**: [GUT](https://github.com/bitwes/Gut) 9.7.1 (MIT), vendored in
   `addons/gut/`. The live-LLM tests (scripts that extend `LlmTest`) are
   skipped in CI and run weekly on the owner's machine instead, from a systemd
