@@ -1,43 +1,40 @@
 extends GutTest
-## The long and braided procedural hairstyles (#221; docs/DESIGN.md, "Long
-## and braided procedural hairstyles"): the styles tools/blender/
-## build_hair.py wrote to assets/hair/ from their data files in
-## tools/blender/hair/, as the game wears them (tests/test_build_hair.gd
-## tests the tool, the twin braids' mirrored braid too;
-## tests/test_short_hair.gd the old ids they replaced, with the short and
-## tied-up styles').
+## The tied-up procedural hairstyles (#220; docs/DESIGN.md, "Tied-up
+## procedural hairstyles"): the styles tools/blender/build_hair.py wrote to
+## assets/hair/ from their data files in tools/blender/hair/, with the
+## tool's buns, tails and ties, as the game wears them
+## (tests/assets/test_build_hair.gd tests the tool). An asset test (#237):
+## the old ids they replaced, and Marta, whose sheet named the bust's top
+## bun, wearing the new one, are in tests/test_character_hair.gd.
 ##
 ## - Each is soft and drawn in strands, rides the joints the body shapes
 ##   move, and has its levels of detail within the budget, skinned to the
 ##   body.
 ## - Head pieces hide them.
 ## - Above the chin they stay rigid on the head as it turns, as the body
-##   walks and as a slider moves the head (leg length); the hair that hangs
-##   below the collar stays there with the chest as the head turns, and the
+##   walks and as a slider moves the head (leg length); the tails that hang
+##   below the collar stay there with the chest as the head turns, and the
 ##   head takes the hair on it along.
 ## - They follow the head size slider, and over the cranium stay out of the
 ##   head at either end of it.
-## - How much of each lies inside the body, and inside the chest pieces
-##   (the styles that hang past the collar: every chest piece; the bob: the
-##   iron breastplate), on the human, elf and dwarf presets, standing, with
-##   the head turned either way and walking (tests/test_long_hair.gd's
-##   limits); the hanging hair lies on the breastplate's collar, not under
-##   it.
-## - Their shapes: the bob is cut level at the chin, above the collar, with
-##   a fringe over the forehead; no other stops at the shoulders: the long
-##   braid hangs down the middle of the back, the twin braids in front of
-##   either shoulder, and the straight and the wavy hair down the back and
-##   over both shoulders.
-## - Elowen, whose sheet named the bust's straight hair, wears the new one,
-##   with her long elf ears, and it stays out of her head.
+## - How much of each lies inside the body, and inside the iron
+##   breastplate (the styles that hang past the collar: every chest piece),
+##   on the human, elf and dwarf presets, standing, with the head turned
+##   either way and walking (tests/assets/test_long_hair.gd's limits); the hanging
+##   hair lies on the breastplate's collar, not under it.
+## - Their shapes: the knots and the bun stand on top of the head, the
+##   ponytails hang down the back of the head and past the collar, the
+##   braided crown goes all round the head, the half-up knot's hair falls
+##   past the collar under its knot, and the shaved topknot's sides are
+##   stubble; the knots' hair runs across the coil they are wound in, not
+##   round it (#226).
 
 const BASE_BODY := preload("res://scenes/characters/base_body.tscn")
-const LONG_HAIR := preload("res://tests/test_long_hair.gd")
-const SHORT_HAIR := preload("res://tests/test_short_hair.gd")
-const BUILD_HAIR := preload("res://tests/test_build_hair.gd")
+const LONG_HAIR := preload("res://tests/assets/test_long_hair.gd")
+const SHORT_HAIR := preload("res://tests/assets/test_short_hair.gd")
 const RENDER := preload("res://tools/render_hair.gd")
-const STYLES: Array[String] = ["hair_chin_bob", "hair_long_braid", "hair_straight_long", "hair_twin_braids",
-		"hair_wavy_long"]
+const STYLES: Array[String] = ["hair_braided_crown", "hair_half_up_knot", "hair_high_ponytail", "hair_low_ponytail",
+		"hair_top_bun", "hair_topknot", "hair_topknot_shaved"]
 const RACES: Array[String] = ["human", "elf", "dwarf"]
 const BUDGET: Array[int] = [25000, 8000, 2500]
 const POSES: Array[Dictionary] = [
@@ -52,25 +49,35 @@ const POSES: Array[Dictionary] = [
 const CHIN := 1.64
 const COLLAR := 1.49
 const RIGID := 0.0005
-## The styles that hang below the collar: all but the bob.
-const HANGING: Array[String] = ["hair_long_braid", "hair_straight_long", "hair_twin_braids", "hair_wavy_long"]
-const BOB := "hair_chin_bob"
-## How far below the collar (metres) the hanging styles reach at least: well
-## past the shoulders, which a cut stopped at.
-const PAST_SHOULDERS := 0.15
-## How far below the collar (metres) a vertex counts as hanging on the back
-## or the chest, and how far either side of the middle (x, metres) it lies
-## over a shoulder rather than down the middle. Behind BEHIND (z, metres) it
-## is on the back, in front of FRONT on the chest.
-const LOW := 0.08
-const SIDE := 0.05
+## The styles that hang below the collar.
+const HANGING: Array[String] = ["hair_half_up_knot", "hair_low_ponytail"]
+## The neutral body's crown (y, metres), and how far above it a knot or a
+## bun reaches at least (metres).
+const CROWN := 1.798
+const KNOTS := {"hair_topknot": 0.06, "hair_topknot_shaved": 0.06, "hair_top_bun": 0.08, "hair_half_up_knot": 0.02}
+## The knots that stand up (#226): over the top [constant WOUND_TOP] of their
+## height above the crown, how closely their hair may run round them, at most,
+## on the whole (the mean of |the strands' way . round the knot|, a triangle
+## at a time). Wound in coils stacked up the knot (#220) it was 0.91 to 0.93;
+## as the strands of a rope, 0.82 to 0.84.
+const WOUND := {"hair_topknot": 0.875, "hair_topknot_shaved": 0.875, "hair_top_bun": 0.875}
+const WOUND_TOP := 0.6
+## How far back the ponytails reach at least (z, metres; the front is +z,
+## and the back of the cranium at z -0.053), and how low behind the head
+## (y, metres; behind BEHIND).
+const PONYTAILS := {"hair_high_ponytail": [-0.075, 1.53], "hair_low_ponytail": [-0.075, 1.44]}
 const BEHIND := -0.04
-const FRONT := 0.0
-## The long braid hangs within MIDDLE of the middle (x, metres).
-const MIDDLE := 0.05
-## The twin braids hang alike: each side has at least this share of the
-## other's vertices below the collar.
-const ALIKE := 0.8
+## The braided crown: in the band from the ears' top to the crown (y,
+## metres), in each quarter round the head, some of it stands at least
+## BRAID_LIFT off the skin (metres).
+const BAND := [1.70, 1.80]
+const BRAID_LIFT := 0.02
+## The shaved topknot's sides: further than SIDE from the middle (x,
+## metres), in SIDES (y, metres), its hair lies within STUBBLE_LIFT of the
+## skin.
+const SIDE := 0.065
+const SIDES := [1.70, 1.76]
+const STUBBLE_LIFT := 0.003
 ## The head size slider must move the hair this far at one of its ends
 ## (metres), at least.
 const SLIDER_MOVES := 0.005
@@ -117,7 +124,7 @@ static func _rest(id: String) -> PackedVector3Array:
 	return HairStyle.find(id).get_lod_mesh(0).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 
 
-func test_each_style_is_soft_in_strands_and_within_its_budget() -> void:
+func test_each_tied_style_is_soft_in_strands_and_within_its_budget() -> void:
 	var body: MeshInstance3D = _skeleton().find_child("Body", true, false)
 	for id in STYLES:
 		var style := HairStyle.find(id)
@@ -141,7 +148,7 @@ func test_each_style_is_soft_in_strands_and_within_its_budget() -> void:
 			assert_eq(level.skin, CharacterAppearance.original_skin(_model), "%s rides the joints" % level.name)
 
 
-func test_head_pieces_hide_them() -> void:
+func test_head_pieces_hide_tied_hair() -> void:
 	for id in STYLES:
 		_wear(_model, "human", id)
 		var hair := CharacterHair.style_node(_model, "hair")
@@ -218,9 +225,9 @@ func test_it_follows_the_head_size_and_stays_out_of_the_head() -> void:
 
 ## The share of [param mesh]'s vertices (posed: [param points]) over the
 ## cranium, above the ears (as built), that lie more than LONG_HAIR.DEPTH
-## under the skin of [param model]'s body (as tests/test_tied_hair.gd's).
-func _inside_cranium(mesh: MeshInstance3D, points: PackedVector3Array, model: Node3D = _model) -> float:
-	var skeleton := _skeleton(model)
+## under the skin of the model's body (as tests/assets/test_short_hair.gd's).
+func _inside_cranium(mesh: MeshInstance3D, points: PackedVector3Array) -> float:
+	var skeleton := _skeleton()
 	var body := GearClipping.posed(skeleton.find_child("Body", true, false), skeleton)
 	var rest: PackedVector3Array = mesh.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	var nearest: PackedInt32Array = LONG_HAIR._nearest(points, body.positions)
@@ -235,7 +242,7 @@ func _inside_cranium(mesh: MeshInstance3D, points: PackedVector3Array, model: No
 	return float(inside) / maxi(over, 1)
 
 
-func test_they_stay_out_of_the_body_and_the_chest_pieces() -> void:
+func test_tied_hair_stays_out_of_the_body_and_the_chest_pieces() -> void:
 	var pieces: Array[String] = []
 	for piece in GearPiece.ids():
 		if GearPiece.find(piece).slot == "chest":
@@ -249,7 +256,7 @@ func test_they_stay_out_of_the_body_and_the_chest_pieces() -> void:
 			for pose in POSES:
 				_pose(model, pose)
 				# The hair that hangs past the collar in every chest piece;
-				# the bob in the thickest.
+				# the rest in the thickest.
 				var worn: Array[String] = pieces if id in HANGING else (["iron_breastplate"] as Array[String])
 				var levels: Dictionary = LONG_HAIR._clipping(model, range(BUDGET.size()), worn)
 				for lod: int in levels:
@@ -267,7 +274,7 @@ func test_they_stay_out_of_the_body_and_the_chest_pieces() -> void:
 		gut.p("%s: at most %.2f%% (%s)" % [key, worst[key][0] * 100.0, worst[key][1]])
 
 
-## As the long styles (tests/test_long_hair.gd, #213): the hair that hangs
+## As the long styles (tests/assets/test_long_hair.gd, #213): the hair that hangs
 ## past the collar lies on the iron breastplate's collar, not under it, as
 ## built and standing.
 func test_hanging_hair_lies_on_the_breastplate_not_under_its_collar() -> void:
@@ -289,80 +296,96 @@ func test_hanging_hair_lies_on_the_breastplate_not_under_its_collar() -> void:
 				gut.p("%s on the %s, %s: %.2f%% under the breastplate" % [id, race, pose.name, under * 100.0])
 
 
-func test_the_bob_is_cut_at_the_chin_with_a_fringe() -> void:
-	var low := INF
-	for point in _rest(BOB):
-		low = minf(low, point.y)
-	assert_lt(low, CHIN, "the bob reaches the chin (to y %.3f)" % low)
-	assert_gt(low, COLLAR, "and ends above the collar (to y %.3f)" % low)
-	assert_gt(BUILD_HAIR.on_forehead(_rest(BOB)), 20, "its fringe falls over the forehead")
-
-
-func test_no_other_stops_at_the_shoulders() -> void:
+func test_the_knots_stand_on_top_and_the_tails_hang() -> void:
+	for id: String in KNOTS:
+		var top := -INF
+		for point in _rest(id):
+			top = maxf(top, point.y)
+		assert_gt(top, CROWN + KNOTS[id], "%s's knot stands %.1f cm over the crown" % [id, (top - CROWN) * 100.0])
+	for id: String in PONYTAILS:
+		var back := INF
+		var low := INF
+		for point in _rest(id):
+			back = minf(back, point.z)
+			if point.z < BEHIND:
+				low = minf(low, point.y)
+		assert_lt(back, PONYTAILS[id][0], "%s's tail stands out behind the head (to z %.3f)" % [id, back])
+		assert_lt(low, PONYTAILS[id][1], "%s's tail hangs down behind (to y %.3f)" % [id, low])
 	for id in HANGING:
 		var low := INF
 		for point in _rest(id):
 			low = minf(low, point.y)
-		assert_lt(low, COLLAR - PAST_SHOULDERS, "%s hangs well past the shoulders (to y %.3f)" % [id, low])
+		assert_lt(low, COLLAR - LONG_HAIR.REACH, "%s hangs past the collar" % id)
 
 
-func test_the_braids_hang_where_they_are_braided() -> void:
-	# The long braid: down the middle of the back, none of it on the chest.
-	var back := 0
-	for point in _rest("hair_long_braid"):
-		if point.y < COLLAR - LOW:
-			back += 1
-			assert_lt(point.z, BEHIND, "the long braid hangs on the back (z %.3f)" % point.z)
-			assert_lt(absf(point.x), MIDDLE, "down its middle (x %.3f)" % point.x)
-			if point.z >= BEHIND or absf(point.x) >= MIDDLE:
-				break
-	assert_gt(back, 0, "the long braid hangs past the collar")
-	# The twin braids: one in front of each shoulder, alike.
-	var sides := {"left": 0, "right": 0}
-	for point in _rest("hair_twin_braids"):
-		if point.y < COLLAR - LOW:
-			assert_gt(point.z, FRONT, "the twin braids hang in front (z %.3f)" % point.z)
-			assert_gt(absf(point.x), SIDE, "over the shoulders, not the middle (x %.3f)" % point.x)
-			if point.z <= FRONT or absf(point.x) <= SIDE:
-				break
-			sides["left" if point.x > 0.0 else "right"] += 1
-	assert_gt(sides.left, 0, "a braid hangs on the left")
-	assert_gt(sides.right, 0, "and one on the right")
-	assert_gt(float(mini(sides.left, sides.right)) / maxi(sides.left, sides.right), ALIKE,
-			"the two are alike: %s" % [sides])
-
-
-func test_the_straight_and_the_wavy_hair_fall_down_the_back_and_over_both_shoulders() -> void:
-	for id: String in ["hair_straight_long", "hair_wavy_long"]:
-		var found := {"back": 0, "left": 0, "right": 0}
-		for point in _rest(id):
-			if point.y > COLLAR - LOW:
+func test_the_knots_are_wound_as_a_rope_not_in_stacked_coils() -> void:
+	for id: String in WOUND:
+		var arrays := HairStyle.find(id).get_lod_mesh(0).surface_get_arrays(0)
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+		var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		var top := -INF
+		for point in points:
+			top = maxf(top, point.y)
+		var low := top - WOUND_TOP * (top - CROWN)
+		var middle := Vector3.ZERO
+		var above := 0
+		for point in points:
+			if point.y >= low:
+				middle += point
+				above += 1
+		middle /= maxi(above, 1)
+		var round_it := 0.0
+		var counted := 0
+		for t in range(0, indices.size(), 3):
+			var corners := [indices[t], indices[t + 1], indices[t + 2]]
+			if corners.any(func(i: int) -> bool: return points[i].y < low):
 				continue
-			if point.z < BEHIND:
-				found.back += 1
-			elif point.z > FRONT and absf(point.x) > SIDE:
-				found["left" if point.x > 0.0 else "right"] += 1
-		for where: String in found:
-			assert_gt(found[where], 0, "%s hangs %s: %s" % [id, "down the back" if where == "back" else "over the %s shoulder" % where, found])
+			# The strands run along the texture's v: the way v grows on the
+			# triangle.
+			var edge_1 := points[corners[1]] - points[corners[0]]
+			var edge_2 := points[corners[2]] - points[corners[0]]
+			var uv_1 := uvs[corners[1]] - uvs[corners[0]]
+			var uv_2 := uvs[corners[2]] - uvs[corners[0]]
+			var determinant := uv_1.x * uv_2.y - uv_2.x * uv_1.y
+			var out := (points[corners[0]] + points[corners[1]] + points[corners[2]]) / 3.0 - middle
+			out.y = 0.0
+			if absf(determinant) < 1e-12 or out.length() < 0.01:
+				continue
+			var along := (edge_2 * uv_1.x - edge_1 * uv_2.x) / determinant
+			if along.length() < 1e-9:
+				continue
+			round_it += absf(along.normalized().dot(Vector3.UP.cross(out.normalized())))
+			counted += 1
+		assert_gt(counted, 300, "%s's knot has hair over the crown" % id)
+		var mean := round_it / maxi(counted, 1)
+		assert_lt(mean, WOUND[id], "%s's knot is wound as a rope, its hair across it (%.3f)" % [id, mean])
 
 
-func test_elowen_wears_the_new_straight_hair() -> void:
-	var sheet: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/npcs/elowen.json"))
-	assert_eq(sheet.body.hair, "hair_straight_long")
-	for hair: String in ["hair_straight_long", "hair_straight_shoulder_3"]:
-		sheet.body.hair = hair
-		var parent := Node3D.new()
-		add_child_autofree(parent)
-		var model := NpcBody.build(sheet, null, parent)
-		assert_true(NpcBody.is_base_body(model), "Elowen is on the base body")
-		var worn := CharacterHair.worn(model)
-		assert_true(worn.has("hair") and worn.hair.id == "hair_straight_long", "a sheet naming %s wears the new hair" % hair)
-		assert_true(CharacterHair.style_mesh(model, "hair").is_visible_in_tree(), "bare-headed, it shows")
-		# Her long elf ears and her slender neck: the hair tucked behind the
-		# ears stays out of her head and her body.
-		var mesh := CharacterHair.style_mesh(model, "hair")
-		var posed := GearClipping.posed(mesh, _skeleton(model)).positions as PackedVector3Array
-		var inside := _inside_cranium(mesh, posed, model)
-		assert_lte(inside, LONG_HAIR.INSIDE_BODY[0], "%.2f%% of it on her cranium inside it" % (inside * 100.0))
-		var body: float = LONG_HAIR._clipping(model, [0], [] as Array[String])[0].shares.body
-		assert_lte(body, LONG_HAIR.INSIDE_BODY[0], "%.2f%% of it inside her body" % (body * 100.0))
+func test_the_braid_goes_round_the_head_and_the_topknot_has_shaved_sides() -> void:
+	var body: MeshInstance3D = _skeleton().find_child("Body", true, false)
+	var skin := {"positions": PackedVector3Array(), "normals": PackedVector3Array()}
+	for surface in body.mesh.get_surface_count():
+		var arrays := body.mesh.surface_get_arrays(surface)
+		skin.positions.append_array(arrays[Mesh.ARRAY_VERTEX])
+		skin.normals.append_array(arrays[Mesh.ARRAY_NORMAL])
+	var crown := SHORT_HAIR._lift(HairStyle.find("hair_braided_crown").get_lod_mesh(0), skin)
+	var quarters := {}
+	for i in crown.points.size():
+		var point: Vector3 = crown.points[i]
+		if point.y > BAND[0] and point.y < BAND[1] and crown.lifts[i] > BRAID_LIFT:
+			# The quarter round the head it lies in: front, left, back, right.
+			var angle := atan2(point.x, point.z - 0.05)
+			quarters[int(floor(fposmod(angle + PI / 4.0, TAU) / (PI / 2.0)))] = true
+	assert_eq(quarters.size(), 4, "the braid stands off the head in every quarter round it: %s" % [quarters.keys()])
+	var shaved := SHORT_HAIR._lift(HairStyle.find("hair_topknot_shaved").get_lod_mesh(0), skin)
+	var sides := 0
+	var close := 0
+	for i in shaved.points.size():
+		var point: Vector3 = shaved.points[i]
+		if absf(point.x) > SIDE and point.y > SIDES[0] and point.y < SIDES[1]:
+			sides += 1
+			close += 1 if shaved.lifts[i] < STUBBLE_LIFT else 0
+	assert_gt(sides, 0, "the shaved topknot has hair on the sides")
+	assert_eq(close, sides, "its sides are stubble: %d of %d vertices lie close to the skin" % [close, sides])
+

@@ -2,7 +2,7 @@ extends CleanupTest
 ## The procedural hair tool, tools/blender/build_hair.py (#203; docs/DESIGN.md,
 ## "Hair and beards"), run by Blender into a scratch directory (skipped when
 ## Blender is not installed). The styles it wrote to assets/hair/ are tested
-## as the game wears them in tests/test_long_hair.gd.
+## as the game wears them in tests/assets/test_long_hair.gd.
 ##
 ## - It builds every style in tools/blender/hair/ and the strand texture they
 ##   share: a valid sidecar each (soft, in strands, naming the old ids it
@@ -13,7 +13,7 @@ extends CleanupTest
 ## - Hair above the chin follows the head bone alone; below the collar it
 ##   follows the neck, the spine and the collarbones, not the head or the
 ##   arms.
-## - The beards (#205; tests/test_beards.gd tests them as the game wears
+## - The beards (#205; tests/assets/test_beards.gd tests them as the game wears
 ##   them): above the mouth, on the face, a beard follows the head; the
 ##   long wild beard, on the chest, follows the body, and under the chin
 ##   the neck bone (#218); the braided beard's braids hang from the neck
@@ -29,7 +29,7 @@ extends CleanupTest
 ##   collar; the rest of the hair there follows the head alone.
 ## - The short styles' curls roll up at their ends, the buzz cut is its cap
 ##   alone, and the crest's sides are stubble (#204): each builds, and
-##   tests/test_short_hair.gd checks them as the game wears them.
+##   tests/assets/test_short_hair.gd checks them as the game wears them.
 ## - The same data file always gives the same files, and the styles in
 ##   assets/hair/ are what it builds, byte for byte (#222: a tool change
 ##   must leave the approved ones as they are, unless its issue rebuilds

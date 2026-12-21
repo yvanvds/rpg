@@ -2,14 +2,13 @@ extends GutTest
 ## The procedural beards (#205; docs/DESIGN.md, "Hair and beards"): the
 ## beards tools/blender/build_hair.py wrote to assets/hair/ from their data
 ## files in tools/blender/hair/, as the game wears them
-## (tests/test_build_hair.gd tests the tool).
+## (tests/assets/test_build_hair.gd tests the tool). An asset test (#237):
+## how the game wears a beard, and the ids of the bust-cut beards they
+## replaced, are in tests/test_character_hair.gd.
 ##
 ## - Each is soft and drawn in strands, rides the joints the body shapes move
 ##   (#215), and has its levels of detail within the budget, skinned to the
 ##   body. The creator lists exactly these beards.
-## - The ids of the bust-cut beards they replaced still name them: an
-##   appearance (a save, an NPC's sheet) that names one wears the new beard
-##   and keeps its new id. Brannoc wears the braided beard.
 ## - Its moustache lies on the upper lip: across its middle, up to the base
 ##   of the nose and below its tip (#173, #176); no beard lies over the
 ##   nose.
@@ -18,7 +17,7 @@ extends GutTest
 ## - It follows the jaw, chin and mouth sliders, and its face turns with the
 ##   head. The braided beard's braids follow the chin round (#225), and on
 ##   the dwarf the long beards keep the shape of their curls (#225).
-## - How much of it lies inside the body (tests/test_long_hair.gd measures
+## - How much of it lies inside the body (tests/assets/test_long_hair.gd measures
 ##   it), and how much has a chest piece of assets/gear/ in front of it, on
 ##   the human, elf and dwarf presets, standing, with the head turned either
 ##   way and at two points of the walk: it lies on the piece, not under it
@@ -28,20 +27,16 @@ extends GutTest
 ##   the chin the skin faces the collar, so the hair's measure of what lies
 ##   under a piece (along the skin's normal) counted a beard lying on the
 ##   collar as under it.
+## - A long beard on a dwarf and on a human lies on the breastplate, not
+##   under it, standing and mid-walk.
 ## - The owner's renders (tools/render_hair.gd --sheet beards) read their
 ##   command line and show every beard by default.
 
 const BASE_BODY := preload("res://scenes/characters/base_body.tscn")
 const RENDER := preload("res://tools/render_hair.gd")
-const LONG_HAIR := preload("res://tests/test_long_hair.gd")
+const LONG_HAIR := preload("res://tests/assets/test_long_hair.gd")
 const BEARDS: Array[String] = ["beard_boxed", "beard_boxed_short", "beard_braided", "beard_forked", "beard_full",
 		"beard_goatee", "beard_handlebar_moustache", "beard_spade", "beard_wild_long"]
-## The bust cuts each replaced. The short boxed beard is new: its bust could
-## not be cut (#170, #174).
-const OLD_IDS := {"beard_boxed_short_3": "beard_boxed", "beard_forked_1": "beard_forked",
-		"beard_full_round_2": "beard_full", "beard_goatee_4": "beard_goatee",
-		"beard_handlebar_moustache_3": "beard_handlebar_moustache", "beard_spade_4": "beard_spade",
-		"beard_twin_braided_2": "beard_braided", "beard_wild_long_2": "beard_wild_long"}
 const RACES: Array[String] = ["human", "elf", "dwarf"]
 ## The most triangles a style may have at each level of detail
 ## (docs/DESIGN.md, "Hair and beards"; approved with #202's look).
@@ -99,6 +94,10 @@ const POSES: Array[Dictionary] = [
 const INSIDE_BODY: Array[float] = [0.02, 0.02, 0.05]
 const COVERED: Array[float] = [0.02, 0.02, 0.05]
 const PIECE_REACH := 0.1
+## The share of a long beard's vertices the breastplate may cover, mid-walk
+## (#43): the arms and the chest move under the beard, the beard with the
+## head.
+const COVERED_SHARE := 0.02
 ## With the head turned, the jaw swings out over the collar, and the long
 ## beards bend from the chin, rigid on the head, over the neck to the
 ## chest, which keeps the tip: on the dwarf, whose neck is short, the side
@@ -186,53 +185,6 @@ func test_each_beard_is_soft_in_strands_and_within_its_budget() -> void:
 			assert_eq(triangles, style.lods[lod], "%s's sidecar counts LOD%d's triangles" % [id, lod])
 			assert_lte(triangles, BUDGET[lod], "%s's LOD%d is within its budget" % [id, lod])
 		assert_true(CharacterGear._same_binds(body.skin, style.get_skin()), "%s's skin follows the body's" % id)
-
-
-func test_a_beard_is_worn_in_its_levels_of_detail_riding_the_joints() -> void:
-	var looks := _wear(_model, "dwarf", "beard_braided")
-	var levels := CharacterHair.style_meshes(_model, "beard")
-	assert_eq(levels.size(), 3)
-	for level in levels:
-		assert_eq(level.skin, CharacterAppearance.original_skin(_model), "%s takes the unshaped body's skin" % level.name)
-	assert_true(looks.bake(_model))
-	for level in CharacterHair.style_meshes(_model, "beard"):
-		assert_eq(level.mesh.get_blend_shape_count(), 0, "%s is baked" % level.name)
-
-
-func test_the_old_ids_name_the_new_beards() -> void:
-	for old: String in OLD_IDS:
-		assert_false(FileAccess.file_exists(HairStyle.HAIR_DIR + old + ".json"), "%s's bust cut is gone" % old)
-		assert_eq(HairStyle.canonical_id(old), OLD_IDS[old])
-		assert_true(HairStyle.exists(old, "beard"), "%s still names a beard" % old)
-		assert_false(HairStyle.exists(old, "hair"))
-		assert_eq(HairStyle.find(old), HairStyle.find(OLD_IDS[old]), "%s is the new beard" % old)
-		assert_false(old in HairStyle.ids(), "the creator does not list %s" % old)
-		assert_true(old in HairStyle.find(OLD_IDS[old]).replaces)
-
-
-func test_a_save_naming_an_old_beard_wears_the_new_one_and_keeps_its_id() -> void:
-	for old: String in OLD_IDS:
-		var saved := CharacterAppearance.preset("human").to_dict()
-		saved.beard = old
-		assert_eq(CharacterAppearance.dict_problem(saved), "", "%s is a valid appearance" % old)
-		var looks := CharacterAppearance.from_dict(saved)
-		assert_eq(looks.beard, OLD_IDS[old], "%s reads as the new beard" % old)
-		assert_eq(looks.to_dict().beard, OLD_IDS[old], "and is saved under its new id")
-		assert_true(looks.apply(_model))
-		assert_eq(CharacterHair.worn(_model).beard.id, OLD_IDS[old])
-
-
-func test_brannoc_wears_the_braided_beard() -> void:
-	var sheet: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/npcs/brannoc.json"))
-	assert_eq(sheet.body.beard, "beard_braided")
-	for beard: String in ["beard_braided", "beard_twin_braided_2"]:
-		sheet.body.beard = beard
-		var parent := Node3D.new()
-		add_child_autofree(parent)
-		var model := NpcBody.build(sheet, null, parent)
-		var worn := CharacterHair.worn(model)
-		assert_true(worn.has("beard") and worn.beard.id == "beard_braided", "a sheet naming %s wears the new beard" % beard)
-		assert_true(CharacterHair.style_mesh(model, "beard").is_visible_in_tree())
 
 
 func test_a_moustache_is_whole_and_on_the_upper_lip() -> void:
@@ -484,3 +436,43 @@ func test_the_renderer_shows_every_beard() -> void:
 	assert_eq(shown, BEARDS, "by default, every beard")
 	assert_eq(RENDER.styles(["beard_spade_4"] as Array[String], "beard"), ["beard_spade"] as Array[String],
 			"an old id renders its new beard")
+
+
+func test_a_long_beard_lies_on_the_breastplate_standing_and_mid_walk() -> void:
+	for race in ["dwarf", "human"]:
+		var model: Node3D = BASE_BODY.instantiate()
+		add_child_autofree(model)
+		var looks := CharacterAppearance.preset(race)
+		looks.beard = LONG_BEARD
+		CharacterGear.wear(model, GearPiece.find("iron_breastplate"))
+		looks.bake(model)
+		var player := CharacterAnimations.find_player(model)
+		CharacterAnimations.play(player, &"walk")
+		for share in [0.0, 0.25, 0.5, 0.75]:
+			player.seek(player.current_animation_length * share, true)
+			var covered := _covered_by_plate(model)
+			gut.p("%s, %d%% of the walk: %d of %d beard vertices under the breastplate"
+					% [race, int(share * 100), covered.x, covered.y])
+			assert_lt(covered.x, covered.y * COVERED_SHARE,
+					"%s at %d%% of the walk: %d of %d beard vertices under the breastplate"
+					% [race, int(share * 100), covered.x, covered.y])
+
+
+## How many of [param model]'s beard vertices (x) of how many (y) have the
+## breastplate in front of them: under it, not on it.
+func _covered_by_plate(model: Node3D) -> Vector2i:
+	var skeleton := _skeleton(model)
+	var plate := GearClipping.posed(CharacterGear.piece_mesh(model, "chest"), skeleton)
+	var beard := GearClipping.posed(CharacterHair.style_mesh(model, "beard"), skeleton)
+	var faces := PackedVector3Array()
+	var indices: PackedInt32Array = plate.indices
+	for i in indices.size():
+		faces.append(plate.positions[indices[i]])
+	var surface := GearClipping.surface(faces)
+	# The rays are cast in the skeleton's space, where the plate's faces
+	# are, and the character faces +Z.
+	var covered := 0
+	for point: Vector3 in beard.positions:
+		if not GearClipping.cross(surface, point, point + Vector3.BACK * PIECE_REACH).is_empty():
+			covered += 1
+	return Vector2i(covered, beard.positions.size())

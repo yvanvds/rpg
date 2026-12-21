@@ -4,6 +4,14 @@ on:
   pull_request:
   push:
     branches: [main]
+  # Runs the gates on a branch by hand (Actions > CI > Run workflow); the
+  # asset tests too when asked for.
+  workflow_dispatch:
+    inputs:
+      asset_tests:
+        description: "Run the asset tests too (tests/assets/)"
+        type: boolean
+        default: true
 
 env:
   # The Godot version CI runs, as a godotengine/godot release tag without the
@@ -18,14 +26,74 @@ defaults:
     shell: bash
 
 jobs:
+  # Gate 1 and the game tests on every run; the asset tests (tests/assets/,
+  # #237) beside them, only when the change touches an asset tool or an asset
+  # (tools/run_tests.py --asset-paths) or when asked for. CLAUDE.md "## Workflow"
+  # > Gates and CI.
   gates:
-    name: Import and GUT tests
+    name: ${{ matrix.name }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Import and GUT tests
+            set: game
+            dir: res://tests
+          - name: Asset tests
+            set: assets
+            dir: res://tests/assets
     steps:
       - uses: actions/checkout@v7
+        with:
+          # The commit before this one too: the asset tests run when the
+          # change touches an asset path.
+          fetch-depth: 2
+
+      - name: Which tests run
+        id: tests
+        env:
+          SET: ${{ matrix.set }}
+          ASKED: ${{ inputs.asset_tests }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          run=true
+          if [ "$SET" = assets ]; then
+            case "$GITHUB_EVENT_NAME" in
+              workflow_dispatch)
+                run="$ASKED"
+                echo "Asked for by hand: asset_tests=$ASKED." ;;
+              *)
+                # A pull request is tested as its merge commit, whose first
+                # parent is the base branch; a push against the commit the
+                # branch was at before it.
+                base=HEAD^1
+                if [ "$GITHUB_EVENT_NAME" = push ]; then
+                  base=""
+                  if [ -n "$BEFORE" ] && git fetch --no-tags --depth=1 origin "$BEFORE"; then
+                    base="$BEFORE"
+                  fi
+                fi
+                if [ -z "$base" ] || ! git rev-parse --verify --quiet "$base^{commit}" > /dev/null; then
+                  echo "No commit to compare with: the asset tests run."
+                else
+                  mapfile -t paths < <(tools/run_tests.py --asset-paths)
+                  changed=$(git diff --name-only "$base" HEAD -- "${paths[@]}")
+                  if [ -z "$changed" ]; then
+                    run=false
+                    echo "No asset tool or asset changed: the asset tests don't run (CLAUDE.md, Gates)."
+                  else
+                    echo "Asset paths changed, so the asset tests run:"
+                    echo "$changed" | sed 's/^/  /'
+                  fi
+                fi ;;
+            esac
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
 
       - name: Cache Godot
+        if: steps.tests.outputs.run == 'true'
         id: cache-godot
         uses: actions/cache@v6
         with:
@@ -33,7 +101,7 @@ jobs:
           key: godot-${{ env.GODOT_VERSION }}-stable-linux-x86_64
 
       - name: Download Godot
-        if: steps.cache-godot.outputs.cache-hit != 'true'
+        if: steps.tests.outputs.run == 'true' && steps.cache-godot.outputs.cache-hit != 'true'
         run: |
           base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
           name="Godot_v${GODOT_VERSION}-stable_linux.x86_64"
@@ -47,23 +115,43 @@ jobs:
           rm "$name.zip" SHA512-SUMS.txt
 
       - name: Put Godot on PATH
+        if: steps.tests.outputs.run == 'true'
         run: |
           echo "$HOME/godot" >> "$GITHUB_PATH"
 
       - name: Godot version
+        if: steps.tests.outputs.run == 'true'
         run: godot --version
 
-      # Gate 1 is the command in CLAUDE.md "## Workflow" > Gates. Gate 2 runs
-      # the same tests as tools/run_tests.py there, but in one process: that
-      # script would use one shard on a runner this small anyway.
+      # Gate 1 is the command in CLAUDE.md "## Workflow" > Gates. The asset
+      # tests only need the import cache.
       - name: "Gate 1: import and script check"
+        if: matrix.set == 'game'
         run: |
           tools/check_scripts.py
 
-      - name: "Gate 2: unit tests (GUT)"
+      - name: Import
+        if: matrix.set == 'assets' && steps.tests.outputs.run == 'true'
+        run: |
+          godot --headless --import
+
+      # Gate 2 runs the same tests as tools/run_tests.py (with --assets for the
+      # asset tests), but in one process: that script would use one shard on a
+      # runner this small anyway.
+      - name: "Gate 2: ${{ matrix.set }} tests (GUT)"
+        if: steps.tests.outputs.run == 'true'
+        env:
+          DIR: ${{ matrix.dir }}
         run: |
           report="$RUNNER_TEMP/gut.xml"
-          godot --headless -s addons/gut/gut_cmdln.gd -gdir=res://tests -ginclude_subdirs -gexit -gjunit_xml_file="$report"
+          # tools/gut_script_times.gd writes each script's whole time
+          # (before_all() and after_all() included) here (#233).
+          export RPG_GATE2_TIMES="$RUNNER_TEMP/gut.times"
+          godot --headless -s addons/gut/gut_cmdln.gd -gdir="$DIR" -gexit -gjunit_xml_file="$report" \
+            -gpre_run_script=res://tools/gut_script_times.gd
+          echo "The slowest scripts, whole:"
+          awk -F'\t' '{ t[$2] += $1 } END { for (s in t) printf "%7.1f s  %s\n", t[s], s }' "$RPG_GATE2_TIMES" \
+            | sort -rn | head -15
           # GUT exits 0 when it runs no tests at all (e.g. a missing import
           # cache), so a zero-test run must fail here.
           tests=$(grep -oP '<testsuites [^>]*\btests="\K[0-9]+' "$report" || echo 0)

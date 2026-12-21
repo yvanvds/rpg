@@ -1,6 +1,6 @@
 {
 	"batch": "framing_check",
-	"description": "One asset per single-object framing, all in painterly_v5, for tests/test_asset_pipeline.gd: generate_images.py --dry-run must print each full prompt as the framing, the lighting and the style block (#90).",
+	"description": "One asset per single-object framing, all in painterly_v5, for tests/assets/test_asset_pipeline.gd: generate_images.py --dry-run must print each full prompt as the framing, the lighting and the style block (#90).",
 	"assets": [
 		{"id": "linen_tunic", "kind": "gear", "prompt": "plain, loose linen tunic with short sleeves and a laced collar", "style": "painterly_v5", "framing": "gear_ghost_3q", "variants": 1, "seed": 9000},
 		{"id": "short_sword", "kind": "weapon", "prompt": "short steel sword with a leather-wrapped grip and a brass crossguard", "style": "painterly_v5", "framing": "weapon_side", "variants": 1, "seed": 9010},

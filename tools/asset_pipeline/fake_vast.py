@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A stand-in for vast.ai's CLI, ssh and scp, so tests/test_asset_pipeline.gd
+"""A stand-in for vast.ai's CLI, ssh and scp, so tests/assets/test_asset_pipeline.gd
 can run vast_session.py's up, status and down without an account, a key or
 money (#86). Not for real use.
 

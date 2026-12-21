@@ -2,7 +2,9 @@ extends GutTest
 ## Each placed tree has its own bark brightness (#201; docs/DESIGN.md, "Trees
 ## and foliage"), within its species' range, from where it stands: a tree
 ## placed by itself (ProceduralTree sets the prop shader's instance uniform)
-## and the copies Scatter draws (MultiMesh custom data).
+## and the copies Scatter draws (MultiMesh custom data). That
+## tools/generate_trees.gd reads a species' range and builds it in is
+## tested with the tool (tests/assets/test_trees.gd; #237).
 ##
 ## Without a renderer a MultiMesh keeps no custom data, so what each copy is
 ## drawn with, and the rendered bark, are checked only with a display
@@ -13,11 +15,6 @@ const PROP_SHADER := preload("res://scenes/world/painterly_prop.gdshader")
 const ENVIRONMENT := preload("res://scenes/env/world_environment.tscn")
 const OAK := "res://data/trees/oak.json"
 const GRASS := "res://assets/kenney_survival_kit/grass.glb"
-const SCRATCH := "user://test_tree_bark_brightness.json"
-
-
-func after_all() -> void:
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(SCRATCH))
 
 
 func _oak() -> PackedScene:
@@ -95,34 +92,6 @@ func test_a_place_gives_one_brightness_spread_over_the_range() -> void:
 	assert_eq(ProceduralTree.brightness_at(place, limits), ProceduralTree.brightness_at(place + Vector3.UP * 3.0, limits),
 		"putting a tree on the ground doesn't change it")
 	assert_eq(ProceduralTree.brightness_at(place, Vector2.ONE), 1.0, "no range, no change")
-
-
-func test_a_species_sets_the_range_and_mistakes_are_reported() -> void:
-	assert_lt(_oak_range().x, _oak_range().y, "the oak's bark varies")
-	var built := GenerateTrees.build(GenerateTrees.read_species(OAK).species)
-	assert_eq(built.bark_brightness, _oak_range(), "the built oak has its file's range")
-	built.free()
-	var committed := _oak().instantiate() as ProceduralTree
-	assert_eq(committed.bark_brightness, _oak_range(), "the committed oak is built with its file's range")
-	committed.free()
-
-	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(OAK))
-	for wrong: Variant in [0.5, [0.5], [1.0, 0.5], [0.0, 1.0], ["dark", "light"]]:
-		data.bark_brightness = wrong
-		assert_string_contains("\n".join(_read(data).errors), "bark_brightness", "%s is refused" % [wrong])
-	data.erase("bark_brightness")
-	var plain := _read(data)
-	assert_eq(plain.errors, [] as Array[String], "the range is optional")
-	var tree := GenerateTrees.build(plain.species)
-	assert_eq(tree.bark_brightness, Vector2.ONE, "without it every tree is alike")
-	tree.free()
-
-
-func _read(data: Dictionary) -> Dictionary:
-	var file := FileAccess.open(SCRATCH, FileAccess.WRITE)
-	file.store_string(JSON.stringify(data))
-	file.close()
-	return GenerateTrees.read_species(SCRATCH)
 
 
 # --- A tree placed by itself ------------------------------------------------------

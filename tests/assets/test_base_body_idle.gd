@@ -2,7 +2,8 @@ extends GutTest
 ## The base body's idle (#109; docs/DESIGN.md, "Animation"): a relaxed,
 ## upright stance built by tools/build_base_body_idle.gd from the Universal
 ## Animation Library's idle, which the player, the base-body NPCs and the
-## creator play for "idle".
+## creator play for "idle". An asset test (#237): that the base body plays
+## it is tested in tests/test_base_body.gd.
 ##
 ## At the three race presets, through the whole cycle: the head and the
 ## shoulders stand over the hips, not ahead of them; the feet stand about
@@ -13,7 +14,6 @@ extends GutTest
 ## (the first one) fails each of the stance checks.
 
 const BASE_BODY := preload("res://scenes/characters/base_body.tscn")
-const LIBRARY := "res://assets/characters/animations/base_body_idle.res"
 const IDLE := &"base_body/Idle"
 ## The library's idle, before #109.
 const LIBRARY_IDLE := &"Idle"
@@ -67,16 +67,6 @@ func _stance(model: Node, clip: StringName, time: float) -> Dictionary:
 		"stagger": absf(j.LeftFoot.z - j.RightFoot.z) / hip,
 		"knee": knee,
 	}
-
-
-func test_the_base_body_plays_the_relaxed_idle() -> void:
-	var model := _model("human")
-	var player := CharacterAnimations.find_player(model)
-	assert_eq(CharacterAnimations.clip_for(player, &"idle"), IDLE)
-	assert_eq(player.get_animation_library(&"base_body").resource_path, LIBRARY)
-	assert_eq(player.get_animation(IDLE).loop_mode, Animation.LOOP_LINEAR, "it loops")
-	assert_true(CharacterAnimations.play(player, &"idle"))
-	assert_eq(player.current_animation, String(IDLE))
 
 
 func test_it_stands_upright_over_feet_a_hip_apart_on_soft_knees() -> void:

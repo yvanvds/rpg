@@ -4,6 +4,9 @@ extends GutTest
 ## has a user:// of its own; and the run fails when any shard fails, crashes,
 ## runs nothing or leaves a script out. A fake Godot stands in for the real
 ## one: it writes the JUnit results GUT would, and does what $FAKE_GUT says.
+## The asset tests in tests/assets/ run only with --assets, and its asset
+## paths, which decide when CI runs them, hold every asset tool and asset
+## (#237).
 
 const RUN_TESTS := "res://tools/run_tests.py"
 const RUN_LLM_TESTS := "res://tools/run_llm_tests.sh"
@@ -11,6 +14,8 @@ const TIMES_HOOK := "res://tools/gut_script_times.gd"
 ## A script that spends its time in before_all() and after_all().
 const SLOW_SETUP := "res://tests/fixtures/run_tests/slow_setup.gd"
 const SCRATCH := "user://test_run_tests_py/"
+const ASSETS := "res://tests/assets"
+const MANIFEST := "res://tools/asset_manifest.json"
 ## Scripts that $FAKE_GUT names in these tests.
 const VICTIM := "tests/test_run_tests_py.gd"
 
@@ -142,11 +147,26 @@ func _processes() -> Array:
 	return found
 
 
-## The scripts GUT itself finds for -gdir=res://tests -ginclude_subdirs.
-func _gut_scripts() -> Array:
+## The scripts GUT itself finds for -gdir=res://tests (the game tests), or
+## with [param assets] for -gdir=res://tests/assets too.
+func _gut_scripts(assets := false) -> Array:
 	var other: Node = autofree(GutMain.new())
-	other.include_subdirectories = true
-	return other._get_files("res://tests", "test_", ".gd")
+	var found: Array = other._get_files("res://tests", "test_", ".gd")
+	if assets:
+		found.append_array(other._get_files(ASSETS, "test_", ".gd"))
+		found.sort()
+	return found
+
+
+## The files git tracks that [param specs] (pathspecs) match, from the repo
+## root.
+func _tracked(specs: Array) -> PackedStringArray:
+	var argv := PackedStringArray(["-C", ProjectSettings.globalize_path("res://"), "ls-files", "--"])
+	for spec: String in specs:
+		argv.append(spec)
+	var output := []
+	assert_eq(OS.execute("git", argv, output, true), 0, "git ls-files: %s" % "".join(output))
+	return PackedStringArray("".join(output).split("\n", false))
 
 
 func _live_scripts() -> Array:
@@ -163,6 +183,75 @@ func test_the_shards_together_have_every_script_gut_finds_once() -> void:
 		assert_eq(shards.size(), count, "%d shards" % count)
 		assert_eq(_all_scripts(shards), expected, "%d shards have exactly GUT's scripts" % count)
 	assert_eq(_listed(["--shards", "4"]), _listed(["--shards", "4"]), "they are dealt out the same way every time")
+
+
+func test_the_asset_tests_run_only_with_assets() -> void:
+	var assets := _gut_scripts(true).filter(func(path: String) -> bool: return path.begins_with(ASSETS + "/"))
+	assert_gt(assets.size(), 20, "tests/assets/ has the asset tests")
+	for path: String in assets:
+		assert_false(path in _gut_scripts(), "GUT's -gdir=res://tests leaves %s out" % path)
+	var listed := _all_scripts(_listed(["--shards", "4"]))
+	assert_eq(listed.filter(func(path: String) -> bool: return path in assets), [], "the game tests have none of them")
+	for count in [1, 4]:
+		assert_eq(_all_scripts(_listed(["--shards", str(count), "--assets"])), _gut_scripts(true),
+				"with --assets, %d shards have both sets, each script once" % count)
+
+
+## A copy of run_tests.py in a scratch checkout with a test script in each
+## set and one in neither (tests/fixtures/): it refuses to start.
+func test_a_test_script_in_neither_set_stops_the_run() -> void:
+	var root := _scratch("checkout")
+	for folder in ["tools", "tests/assets", "tests/fixtures"]:
+		DirAccess.make_dir_recursive_absolute(root.path_join(folder))
+	var source := FileAccess.get_file_as_string(RUN_TESTS)
+	_write_program("checkout/tools/run_tests.py", source)
+	for path in ["tests/test_game.gd", "tests/assets/test_asset.gd"]:
+		_write_program("checkout/" + path, "extends GutTest\n")
+	var argv := PackedStringArray([root.path_join("tools/run_tests.py"), "--list", "--assets", "--shards", "1"])
+	var output := []
+	assert_eq(OS.execute("python3", argv, output, true), 0, "".join(output))
+	assert_eq("".join(output).split("\n", false), PackedStringArray(["shard-1 res://tests/assets/test_asset.gd",
+			"shard-1 res://tests/test_game.gd"]), "each set's script")
+	_write_program("checkout/tests/fixtures/test_stray.gd", "extends GutTest\n")
+	output = []
+	assert_eq(OS.execute("python3", argv, output, true), 2, "".join(output))
+	assert_string_contains("".join(output), "in neither the game tests (tests/) nor the asset tests (tests/assets/): "
+			+ "tests/fixtures/test_stray.gd")
+
+
+## The paths CI runs the asset tests for (#237): each names a file, and
+## together they hold every tool and every file of the asset manifest, and
+## every tool and debug scene an asset test names.
+func test_the_asset_paths_hold_every_asset_tool_and_asset() -> void:
+	var result := _run(["--asset-paths"])
+	assert_eq(result[0], 0, result[1])
+	var specs := Array(result[1].strip_edges().split("\n", false))
+	assert_has(specs, "tests/assets", "the asset tests themselves")
+	for spec: String in specs:
+		assert_gt(_tracked([spec]).size(), 0, "%s names a file git tracks" % spec)
+	var covered := {}
+	for path in _tracked(specs):
+		covered[path] = true
+	var manifest: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(MANIFEST))
+	var named := {}
+	for path: String in manifest.assets:
+		named[path] = true
+		named[manifest.assets[path].tool] = true
+	for path: String in manifest.hand_made:
+		named[path] = true
+	var tool_path := RegEx.create_from_string("res://((?:tools|scenes/debug|scripts/debug)/[\\w/.-]+\\.\\w+)")
+	for file in DirAccess.get_files_at(ASSETS):
+		if file.ends_with(".gd"):
+			for found in tool_path.search_all(FileAccess.get_file_as_string(ASSETS.path_join(file))):
+				named["res://" + found.get_string(1)] = true
+	var tracked := {}
+	for path in _tracked(["."]):
+		tracked[path] = true
+	assert_gt(named.size(), 200, "the manifest's files and tools, and what the asset tests name")
+	for path: String in named:
+		var file := path.trim_prefix("res://")
+		if tracked.has(file):
+			assert_true(covered.has(file), "%s is an asset path" % file)
 
 
 func test_live_llm_tests_run_on_their_own_after_the_shards() -> void:
@@ -245,7 +334,7 @@ func test_it_refuses_a_second_run_in_the_same_checkout() -> void:
 
 func test_the_slow_scripts_it_knows_exist() -> void:
 	var source := FileAccess.get_file_as_string(RUN_TESTS)
-	var known := RegEx.create_from_string("\"(tests/test_\\w+\\.gd)\": \\d+").search_all(source)
+	var known := RegEx.create_from_string("\"(tests/(?:assets/)?test_\\w+\\.gd)\": \\d+").search_all(source)
 	assert_gt(known.size(), 10)
 	for entry in known:
 		assert_true(FileAccess.file_exists("res://" + entry.get_string(1)), "%s exists" % entry.get_string(1))

@@ -3,37 +3,25 @@ extends GutTest
 ## #92): tools/generate_trees.gd builds each species in data/trees/ with
 ## Cosmo Tree Gen (addons/cosmo_tree_gen/) into assets/trees/<id>.scn, in
 ## our own materials: the bark in the prop shader, the leaf cards in the
-## foliage shader (scenes/world/painterly_foliage.gdshader).
+## foliage shader (scenes/world/painterly_foliage.gdshader); and a
+## species' bark brightness range (#201) is built into the tree.
 ##
-## Everything but the wind test runs under --headless: the generator needs
-## no renderer. The wind test scatters the oak with Scatter, as the world
-## draws trees (MultiMeshInstance3D), and renders it twice a moment apart:
-## with wind the leaves move, without it the two frames are the same. It
-## renders only with a display (xvfb-run, not --headless).
+## It runs under --headless: the generator needs no renderer. An asset test
+## (#237): the foliage shader, and the leaves swaying in the wind as the
+## world scatters trees, are in tests/test_painterly_foliage.gd; each placed
+## tree's bark brightness in tests/test_tree_bark_brightness.gd.
 
 const GenerateTrees := preload("res://tools/generate_trees.gd")
 const GenerateTreeTextures := preload("res://tools/generate_tree_textures.gd")
 const FOLIAGE_SHADER := preload("res://scenes/world/painterly_foliage.gdshader")
 const PROP_SHADER := preload("res://scenes/world/painterly_prop.gdshader")
-const ENVIRONMENT := preload("res://scenes/env/world_environment.tscn")
 const MANIFEST := "res://tools/asset_manifest.json"
 const OAK := "res://data/trees/oak.json"
 const SCRATCH := "user://test_trees_species.json"
 
-## The uniforms of the shared banded light (scenes/shaders/painterly_light.gdshaderinc).
-const LIGHT_UNIFORMS: Array[String] = ["bands", "band_softness", "wrap", "shadow_floor", "rim_strength"]
-const WIND_UNIFORMS: Array[String] = ["wind_direction", "wind_strength", "wind_speed", "wind_phase_scale"]
-
 
 func after_all() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SCRATCH))
-
-
-func _uniform_names(shader: Shader) -> Array[String]:
-	var names: Array[String] = []
-	for uniform in shader.get_shader_uniform_list(true):
-		names.append(uniform.name)
-	return names
 
 
 func _species(data: Dictionary) -> Dictionary:
@@ -307,84 +295,30 @@ func test_the_oak_has_the_pipelines_textures_and_they_import_like_the_stand_ins(
 				"the stem is at the centre of the bottom edge")
 
 
-# --- The foliage shader ------------------------------------------------------------
+# --- The bark's brightness (#201) -----------------------------------------------------
 
 
-func test_the_foliage_shader_has_the_banded_light_and_the_wind() -> void:
-	var names := _uniform_names(FOLIAGE_SHADER)
-	for uniform in LIGHT_UNIFORMS + WIND_UNIFORMS + ["albedo_texture", "alpha_cutoff", "inner_shade"]:
-		assert_has(names, uniform)
-	var code := FOLIAGE_SHADER.code
-	assert_string_contains(code, "cull_disabled", "the cards are seen from both sides")
-	assert_string_contains(code, "painterly_lit(", "the leaves use the shared banded light")
-	assert_string_contains(code, "ALPHA_SCISSOR_THRESHOLD", "the cards are cut out, not blended")
+func _oak_range() -> Vector2:
+	var data := _oak_data()
+	return Vector2(data.bark_brightness[0], data.bark_brightness[1])
 
 
-func test_the_leaves_sway_in_the_wind_when_scattered() -> void:
-	var viewport := SubViewport.new()
-	viewport.size = Vector2i(320, 320)
-	viewport.own_world_3d = true
-	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	add_child_autofree(viewport)
-	viewport.add_child(ENVIRONMENT.instantiate())
-	var terrain := Terrain.new()
-	terrain.size = Vector2(40, 40)
-	terrain.playable_area = Rect2(-20, -20, 40, 40)
-	terrain.features_root = ^""
-	viewport.add_child(terrain)
-	var scatter := Scatter.new()
-	scatter.models = [load(GenerateTrees.species()["oak"][0])]
-	scatter.terrain = terrain
-	scatter.area = Rect2(-8, -8, 16, 16)
-	scatter.count = 3
-	scatter.min_distance = 6.0
-	viewport.add_child(scatter)
-	await wait_physics_frames(2)
-	assert_eq(scatter.transforms.size(), 3, "three oaks scattered")
-	var leaf_materials: Array[ShaderMaterial] = []
-	var instances := scatter.find_children("*", "MultiMeshInstance3D", false, false)
-	assert_gt(instances.size(), 0, "the oaks are drawn as MultiMeshes")
-	for node: MultiMeshInstance3D in instances:
-		var mesh := node.multimesh.mesh.duplicate() as ArrayMesh
-		var surface := mesh.surface_find_by_name("foliage")
-		var material := mesh.surface_get_material(surface).duplicate() as ShaderMaterial
-		material.set_shader_parameter(&"wind_strength", 0.6)
-		material.set_shader_parameter(&"wind_speed", 4.0)
-		mesh.surface_set_material(surface, material)
-		node.multimesh.mesh = mesh
-		leaf_materials.append(material)
-	var camera := Camera3D.new()
-	viewport.add_child(camera)
-	camera.position = Vector3(0, 6, 22)
-	camera.look_at(Vector3(0, 4, 0))
-	camera.current = true
+func test_a_species_sets_the_range_and_mistakes_are_reported() -> void:
+	assert_lt(_oak_range().x, _oak_range().y, "the oak's bark varies")
+	var built := GenerateTrees.build(GenerateTrees.read_species(OAK).species)
+	assert_eq(built.bark_brightness, _oak_range(), "the built oak has its file's range")
+	built.free()
+	var committed := (load(GenerateTrees.species()["oak"][0]) as PackedScene).instantiate() as ProceduralTree
+	assert_eq(committed.bark_brightness, _oak_range(), "the committed oak is built with its file's range")
+	committed.free()
 
-	if DisplayServer.get_name() == "headless":
-		pass_test("headless: the wind is rendered only with a display")
-		return
-	var windy := _difference(await _frame(viewport), await _frame(viewport, 0.3))
-	for material in leaf_materials:
-		material.set_shader_parameter(&"wind_strength", 0.0)
-	var still := _difference(await _frame(viewport), await _frame(viewport, 0.3))
-	gut.p("mean pixel change in 0.3 s: %.4f with wind, %.4f without" % [windy, still])
-	assert_gt(windy, 0.002, "with wind, the scattered leaves move")
-	assert_lt(still, 0.0005, "without wind, nothing moves")
-
-
-func _frame(viewport: SubViewport, after := 0.0) -> Image:
-	if after > 0.0:
-		await get_tree().create_timer(after).timeout
-	await wait_process_frames(2)
-	await RenderingServer.frame_post_draw
-	return viewport.get_texture().get_image()
-
-
-## The mean per-channel difference of two images of one size, 0 to 1.
-func _difference(a: Image, b: Image) -> float:
-	var total := 0.0
-	for y in range(0, a.get_height(), 2):
-		for x in range(0, a.get_width(), 2):
-			var ca := a.get_pixel(x, y)
-			var cb := b.get_pixel(x, y)
-			total += absf(ca.r - cb.r) + absf(ca.g - cb.g) + absf(ca.b - cb.b)
-	return total / (3.0 * ceili(a.get_height() / 2.0) * ceili(a.get_width() / 2.0))
+	var data := _oak_data()
+	for wrong: Variant in [0.5, [0.5], [1.0, 0.5], [0.0, 1.0], ["dark", "light"]]:
+		data.bark_brightness = wrong
+		assert_string_contains("\n".join(_species(data).errors), "bark_brightness", "%s is refused" % [wrong])
+	data.erase("bark_brightness")
+	var plain := _species(data)
+	assert_eq(plain.errors, [] as Array[String], "the range is optional")
+	var tree := GenerateTrees.build(plain.species)
+	assert_eq(tree.bark_brightness, Vector2.ONE, "without it every tree is alike")
+	tree.free()
