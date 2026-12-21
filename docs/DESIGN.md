@@ -2876,7 +2876,14 @@ come (#204) as much as the beards:
   the other side, and a `"mouth"` band left bare between them (its lower
   and upper edge at each azimuth). Its edge thins out strand by strand and
   wavers in height as well as along it (`"edge"`: `"fade"`, `"ragged"`),
-  so the cheek line is soft and not a ruled edge.
+  so the cheek line is soft and not a ruled edge. Since #218 a `"back"`
+  line (`[elevation, azimuth]` points from the bottom up) gives the
+  sideburns' back edge in front of the ear, which curves forward towards
+  the cheekbone instead of running straight down, and `"edge"`'s
+  `"soft"` thins the strands out over that many centimetres of skin in
+  from where the cap ends, the same on every part of the face, where
+  `"fade"`, in degrees, stretched over the cheek's slanted skin into
+  2 to 3 cm teeth of strand tips.
 - **The skin cap.** Under the clumps the outer skin itself is the cap
   (`hair_scalp.skin_cap`): its faces within the area, cut along the line,
   lifted off the skin and thinned out to the edge, so no skin shows
@@ -2885,16 +2892,23 @@ come (#204) as much as the beards:
   `hair_clumps.LODS`).
 - **Weights.** A beard is weighted as the hair is, from lower down: down
   to under the chin (1.56 m on the neutral body) it follows the head bone
-  alone, so the face part is rigid on the head; from the chest (1.40 m)
-  down it follows the skin nearest it, by that skin's neck, spine and
-  collarbone weights; in between, the one eases into the other. At first a
-  beard followed the skin nearest it all the way down (the head's weight
-  too, smoothed, as the bust cuts did): with the head turned, a long beard
+  alone, so the face part is rigid on the head; from there to 1.48 m it
+  eases onto the neck bone (`neck_01`), which turns half as far as the
+  head, and from there to the chest (1.32 m) onto the skin nearest it, by
+  that skin's neck, spine and collarbone weights. At first a beard
+  followed the skin nearest it all the way down (the head's weight too,
+  smoothed, as the bust cuts did): with the head turned, a long beard
   folded where the chin's weight met the chest's, and the braids bent at a
-  right angle. Now it bends over that stretch, the tip staying on the
-  chest. Its shapes and its riding the joints are the hair's (#215), so it
-  follows the jaw, chin and mouth sliders, and the neck and chest under a
-  long beard.
+  right angle. In #205 it went from the head straight to the chest
+  (1.40 m): it bent, but its lower half swung sideways and the braids far
+  out. Through the neck (#218) the lower beard follows the chin round
+  with half the swing, the tip staying on the chest. Each vertex is
+  weighted, and shaped, as the point on its clump's line before the clump
+  waved and curled would be (`hair_clumps.Clump.anchors()`), so a curl
+  moves as one rather than each of its turns as the skin nearest it. Its
+  shapes and its riding the joints are the hair's (#215), so it follows
+  the jaw, chin and mouth sliders, and the neck and chest under a long
+  beard.
 - **The ids they replaced**: each names the bust cut it replaces
   (`"replaces"`), so a save, an NPC sheet or the creator naming
   `beard_goatee_4`, `beard_handlebar_moustache_3`, `beard_boxed_short_3`
@@ -2907,15 +2921,15 @@ come (#204) as much as the beards:
 
   | Triangles | LOD0 | LOD1 | LOD2 |
   |---|---|---|---|
-  | `beard_goatee` | 5,270 | 1,508 | 453 |
-  | `beard_handlebar_moustache` | 2,448 | 662 | 182 |
-  | `beard_boxed_short` | 7,511 | 2,399 | 822 |
-  | `beard_boxed` | 8,996 | 2,696 | 752 |
-  | `beard_full` | 10,631 | 3,105 | 854 |
-  | `beard_spade` | 10,833 | 3,245 | 895 |
-  | `beard_forked` | 11,436 | 3,416 | 907 |
-  | `beard_braided` | 16,005 | 4,903 | 1,790 |
-  | `beard_wild_long` | 18,579 | 5,262 | 1,399 |
+  | `beard_goatee` | 4,027 | 1,185 | 406 |
+  | `beard_handlebar_moustache` | 2,308 | 622 | 177 |
+  | `beard_boxed_short` | 6,454 | 2,198 | 769 |
+  | `beard_boxed` | 7,804 | 2,507 | 710 |
+  | `beard_full` | 8,750 | 2,730 | 741 |
+  | `beard_spade` | 9,161 | 2,906 | 787 |
+  | `beard_forked` | 9,828 | 3,058 | 833 |
+  | `beard_braided` | 14,194 | 4,544 | 1,703 |
+  | `beard_wild_long` | 15,636 | 4,627 | 1,207 |
 
 - **What the tests hold them to** (`tests/test_beards.gd`, as the game
   wears them; `tests/test_build_hair.gd`, the tool): the moustache covers
@@ -2927,17 +2941,39 @@ come (#204) as much as the beards:
   breastplate, not under it, standing and walking
   (`tests/test_character_hair.gd`). On the three
   presets, standing and at two points of the walk, at LOD0 at most 2% of a
-  beard's vertices lie more than 3 mm under the skin (measured: 1.2%), and
-  at most 2% have a chest piece in front of them within 10 cm (measured:
-  1.1%). Seen from the front is how a beard is held to lie on a piece: the
+  beard's vertices lie more than 3 mm under the skin (measured: 0.8%;
+  1.2% in #205), and at most 2% have a chest piece in front of them within
+  10 cm (measured: 0.6%; 1.1% in #205). Seen from the front is how a beard is held to lie on a piece: the
   hair's measure (a piece within 3 cm out along the skin's normal) counted
   a beard lying on the collar as under it, as the skin under the chin
   faces the collar. With the head turned 45 degrees either way, the jaw
   swings out over the collar and a long beard bends from the chin to the
   chest, which keeps its tip: on the dwarf, whose neck is short, the side
-  of the long wild beard dips behind the breastplate's collar (10% of it
-  at LOD0, limit 12%) and a little into the body (2.4%, limit 3%), which
-  the renders don't show.
+  of the long wild beard dips behind the breastplate's collar (8.7% of it
+  at LOD0, limit 10%; 10% in #205) and a little into the body (0.9%,
+  limit 2%; 2.4% in #205), which the renders don't show.
+- **The known defects fixed** (#218), in the tool where they were
+  general, in a beard's data where they were its own:
+  - *The cheek edge*, a jagged comb of dark strand tips, worst on dark
+    hair (tool): the skin cap thins out by distance on the skin
+    (`"soft"`), and a clump rooted near the edge starts as thinly as the
+    cap there (`hair_scalp.edge_cover()`), until 3 cm along it; in the
+    data, the cheek clumps' strands begin over 1 cm, not 2.5 cm, and the
+    edge wavers more (`"ragged"` 4).
+  - *The sideburns' straight back edge* (tool and data): the `"back"`
+    line, the same on the seven beards that have sideburns, and their
+    outer cheek guides moved back to it.
+  - *The head turned* (tool): the neck bone between the head and the
+    chest, and the curls weighted and shaped as one (see "Weights").
+  - *The dwarf's tangled long wild beard*: the curls moving as one (tool),
+    and less twist, jitter and curl, and a narrower outer cheek (data).
+  - *The weak fork, the wide goatee, the braids' gap, the full beard's
+    flare at the jaw* (data): the forked beard's prongs part higher and
+    spread wider; the goatee's area and clumps are narrower and lie
+    closer; the braids start inside the beard mass, which comes down into
+    them; the full beard's cheek clumps lie closer to the jaw.
+  - *Skin at the mouth corners* (data): the bare mouth band ends 1.5
+    degrees nearer the middle and narrows at the corners.
 - **The renders**: `tools/render_hair.gd --sheet beards` draws each beard
   on the three presets, from the front, three-quarter and side, with the
   head turned, and from the player camera's distance: bare-chested without hair, and in the iron

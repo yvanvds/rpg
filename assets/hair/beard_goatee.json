@@ -10,12 +10,12 @@
 	"shade": 0.2049,
 	"strands": true,
 	"lods": [
-		5270,
-		1508,
-		453
+		4027,
+		1185,
+		406
 	],
-	"shapes": 47,
-	"clumps": 34,
+	"shapes": 40,
+	"clumps": 32,
 	"replaces": [
 		"beard_goatee_4"
 	]

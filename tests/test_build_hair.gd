@@ -15,7 +15,8 @@ extends CleanupTest
 ##   arms.
 ## - The beards (#205; tests/test_beards.gd tests them as the game wears
 ##   them): above the mouth, on the face, a beard follows the head; the
-##   long wild beard, on the chest, follows the body.
+##   long wild beard, on the chest, follows the body, and under the chin
+##   the neck bone (#218).
 ## - The side braid hangs past the shoulder; the mane falls over the
 ##   forehead, and the receding hair leaves it bare (#202). On top of the
 ##   head no hair stands further off than [constant TOP_REACH] (#213: the
@@ -33,12 +34,15 @@ extends CleanupTest
 ##   say so, and they carry none of the shapes that only move joints
 ##   ([constant JOINTS_ONLY]); the styles in assets/hair/ too.
 ## - A data file with a field it does not know (in a layer, its "cap" or
-##   its "stubble"), or a style it does not have, is refused, and says
+##   its "stubble"), a beard's "back" line that does not run from the
+##   bottom up (#218), or a style it does not have, is refused, and says
 ##   which.
 
 const TOOL := "res://tools/blender/build_hair.py"
 const STYLES := "res://tools/blender/hair/"
 const STYLE := "hair_side_braid"
+## A beard the tool's refusals are tried on.
+const BEARD := "beard_full"
 ## Where the whole set is built once, for the tests that read it (the
 ## scratch directory is emptied before each test).
 const BUILT := "user://test_build_hair/"
@@ -88,12 +92,19 @@ const CREST_REACH := 0.22
 const MOUTH := 1.60
 const FACE_FRONT := 0.1
 const FACE_HEAD := 0.999
-## Below CHEST (y, metres; build_hair.py's BEARD_BODY_FROM) the long wild
-## beard lies on the chest, and follows the head by at most CHEST_HEAD:
-## between there and the chin it eases from the one to the other.
+## Below CHEST (y, metres: build_hair.py's BEARD_NECK_FROM, less the 4 cm a
+## curl or a wave takes a strand off its clump's line, by which it is
+## weighted) the long wild beard follows the head by at most CHEST_HEAD:
+## between there and the chin it eases from the one to the other. Between
+## NECK_LOW and NECK_HIGH it follows the neck bone by at least NECK_SHARE
+## (#218): going from the head straight to the chest, its lower half swung
+## sideways, and the braids far out, as the head turned.
 const LONG_BEARD := "beard_wild_long"
-const CHEST := 1.40
+const CHEST := 1.44
 const CHEST_HEAD := 0.001
+const NECK_LOW := 1.47
+const NECK_HIGH := 1.49
+const NECK_SHARE := 0.5
 
 static var _built := ""
 static var _run_output := []
@@ -348,6 +359,8 @@ func test_a_beard_follows_the_head_on_the_face_and_the_body_on_the_chest() -> vo
 		var head_only := 0
 		var below := 0
 		var on_body := 0
+		var middle := 0
+		var on_neck := 0
 		for i in points.size():
 			if points[i].y > MOUTH and points[i].z > FACE_FRONT:
 				face += 1
@@ -355,16 +368,21 @@ func test_a_beard_follows_the_head_on_the_face_and_the_body_on_the_chest() -> vo
 			elif points[i].y < CHEST:
 				below += 1
 				on_body += 1 if shares.head[i] <= CHEST_HEAD else 0
+			if points[i].y > NECK_LOW and points[i].y < NECK_HIGH:
+				middle += 1
+				on_neck += 1 if shares.neck[i] >= NECK_SHARE else 0
 
 		assert_gt(face, 0, "%s has a moustache" % id)
 		assert_eq(head_only, face, "%s: %d of %d vertices on the face follow the head" % [id, head_only, face])
 		if id == LONG_BEARD:
 			assert_gt(below, 0, "%s hangs down the chest" % id)
 			assert_eq(on_body, below, "%s: %d of %d vertices on the chest follow the body, not the head" % [id, on_body, below])
+			assert_gt(middle, 0, "%s hangs past the neck" % id)
+			assert_eq(on_neck, middle, "%s: %d of %d vertices under the chin follow the neck" % [id, on_neck, middle])
 
 
 ## The LOD0 of built style [param id]: {"points", "head": each vertex's
-## weight on the head bone, "body": on BODY_BONES}.
+## weight on the head bone, "body": on BODY_BONES, "neck": on neck_01}.
 func _bone_shares(id: String) -> Dictionary:
 	var mesh: Dictionary = _meshes(_built.path_join(id + ".glb")).get(id, {})
 	var binds: PackedStringArray = mesh.binds
@@ -374,18 +392,23 @@ func _bone_shares(id: String) -> Dictionary:
 	var per := bones.size() / points.size()
 	var head := PackedFloat32Array()
 	var body := PackedFloat32Array()
+	var neck := PackedFloat32Array()
 	for i in points.size():
 		var on_head := 0.0
 		var on_body := 0.0
+		var on_neck := 0.0
 		for k in per:
 			var bone := binds[bones[i * per + k]]
 			if bone == "head":
 				on_head += weights[i * per + k]
 			elif bone in BODY_BONES:
 				on_body += weights[i * per + k]
+			if bone == "neck_01":
+				on_neck += weights[i * per + k]
 		head.append(on_head)
 		body.append(on_body)
-	return {"points": points, "head": head, "body": body}
+		neck.append(on_neck)
+	return {"points": points, "head": head, "body": body, "neck": neck}
 
 
 func test_the_braid_hangs_and_the_mane_falls_over_the_forehead() -> void:
@@ -453,6 +476,12 @@ func test_it_names_a_field_or_a_style_it_does_not_know() -> void:
 		var refused := _blender(TOOL, ["--out", _scratch(field + "_out"), "--styles", _scratch(field)])
 		assert_ne(refused[0], 0, "a %s with a field it does not know is refused" % field)
 		assert_string_contains(refused[1], "grit")
+	var falling := _data(BEARD)
+	falling.area.back = [[30, 80], [-30, 82]]
+	_write(_scratch("falling").path_join(BEARD + ".json"), JSON.stringify(falling))
+	var back := _blender(TOOL, ["--out", _scratch("falling_out"), "--styles", _scratch("falling")])
+	assert_ne(back[0], 0, "a beard's \"back\" line runs from the bottom up")
+	assert_string_contains(back[1], "back")
 	var renamed := _data(STYLE)
 	renamed.id = "hair_other"
 	_write(_scratch("renamed").path_join(STYLE + ".json"), JSON.stringify(renamed))

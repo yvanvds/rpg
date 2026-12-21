@@ -10,11 +10,11 @@
 	"shade": 0.2049,
 	"strands": true,
 	"lods": [
-		18579,
-		5262,
-		1399
+		15636,
+		4627,
+		1207
 	],
-	"shapes": 67,
+	"shapes": 59,
 	"clumps": 66,
 	"replaces": [
 		"beard_wild_long_2"

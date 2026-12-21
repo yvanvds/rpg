@@ -99,15 +99,16 @@ const INSIDE_BODY: Array[float] = [0.02, 0.02, 0.05]
 const COVERED: Array[float] = [0.02, 0.02, 0.05]
 const PIECE_REACH := 0.1
 ## With the head turned, the jaw swings out over the collar, and the long
-## beards bend from the chin, rigid on the head, to the chest, which keeps
-## the tip: on the dwarf, whose neck is short, the side of a beard dips
-## behind the collar and a little into the body (measured in #205: at most
-## 10.0%, 9.9% and 9.4% covered, 2.4%, 2.4% and 2.1% inside, the long wild
-## beard on the dwarf with the head turned right, in the breastplate). Its
-## tip followed the head too, it swung through the breastplate; followed by
-## the skin nearest it all the way down, it folded.
-const COVERED_HEAD_TURNED: Array[float] = [0.12, 0.12, 0.12]
-const INSIDE_BODY_HEAD_TURNED: Array[float] = [0.03, 0.03, 0.05]
+## beards bend from the chin, rigid on the head, over the neck to the
+## chest, which keeps the tip: on the dwarf, whose neck is short, the side
+## of a beard dips behind the collar and a little into the body (measured
+## in #218: at most 8.7%, 7.8% and 7.7% covered, 0.9%, 0.9% and 1.6%
+## inside, the long wild beard on the dwarf with the head turned right, in
+## the breastplate; in #205, 10.0%, 9.9% and 9.4%, and 2.4%, 2.4% and
+## 2.1%). Its tip followed the head too, it swung through the breastplate;
+## followed by the skin nearest it all the way down, it folded.
+const COVERED_HEAD_TURNED: Array[float] = [0.1, 0.1, 0.1]
+const INSIDE_BODY_HEAD_TURNED: Array[float] = [0.02, 0.02, 0.03]
 
 var _model: Node3D
 

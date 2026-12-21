@@ -10,11 +10,11 @@
 	"shade": 0.2049,
 	"strands": true,
 	"lods": [
-		10833,
-		3245,
-		895
+		9161,
+		2906,
+		787
 	],
-	"shapes": 61,
+	"shapes": 57,
 	"clumps": 56,
 	"replaces": [
 		"beard_spade_4"

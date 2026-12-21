@@ -19,7 +19,10 @@ or hanging free of it,
 
 A beard's ("kind": "beard", #205) are taken from the middle of the jaw
 instead (hair_scalp.BEARD_CENTRE), and its curves lie over the face's outer
-skin.
+skin. A beard's clumps also thin out with its area's soft edge
+(hair_scalp.edge_cover(), #218): a clump that roots near the cheek's edge
+starts as thinly as the cap there, rather than in a row of dark tips, until
+it is LIMIT_REACH (3 cm) along its line.
 
 A layer is a sheet of clumps between neighbouring "guides" (curves with the
 same number of points):
@@ -154,6 +157,9 @@ CROSS_REACH = 1.2
 SETTLE_EASE = 0.025
 SETTLE_FROM = 0.06
 SETTLE_ROUNDS = 3
+# A beard's edge thins a clump out over its first LIMIT_REACH metres (Clump.
+# mesh()).
+LIMIT_REACH = 0.03
 
 
 def fail(message):
@@ -343,9 +349,10 @@ def unit_rows(vectors):
     return vectors / numpy.maximum(numpy.linalg.norm(vectors, axis=-1, keepdims=True), 1e-9)
 
 
-def tube(points, out, across, width, thickness, sides, grooves, shade, place):
+def tube(points, out, across, width, thickness, sides, grooves, shade, place, anchors=None):
     """A closed tube along [points], for braids and their ties: round, with
-    [grooves] along it, painted [shade] (per point)."""
+    [grooves] along it, painted [shade] (per point), each ring anchored at
+    its point of [anchors] (Piece; its middle unless given)."""
     turn = numpy.linspace(0, -2 * math.pi, sides + 1)  # The first side again at the end, so its UVs need not wrap.
     size = 1.0 + grooves * numpy.cos(3 * turn)
     x, y = numpy.cos(turn) * size, numpy.sin(turn) * size
@@ -355,8 +362,9 @@ def tube(points, out, across, width, thickness, sides, grooves, shade, place):
     u = place[0] - turn / (2 * math.pi) * 3.4 * width.max() / 2 / hair_scalp.TEXTURE_ACROSS * 1.8
     v = place[1] + arc(points) / hair_scalp.TEXTURE_ALONG
     uv = numpy.stack(numpy.broadcast_arrays(u[None, :], v[:, None]), axis=-1)
+    anchors = numpy.repeat(points if anchors is None else anchors, sides + 1, axis=0)
     return hair_scalp.Piece(vertices.reshape(-1, 3), faces_of(len(points), sides + 1), uv.reshape(-1, 2),
-                            numpy.repeat(shade, sides + 1), hair_scalp.STRANDS, normals.reshape(-1, 3))
+                            numpy.repeat(shade, sides + 1), hair_scalp.STRANDS, normals.reshape(-1, 3), anchors=anchors)
 
 
 def profile(width, at, tip=TIP):
@@ -377,6 +385,9 @@ class Clump:
         """[shared] is what its gathered neighbours have in common: the phase
         of their waves and curls; [rest] (a Rest) what it lies on."""
         self.spec = spec
+        # Its line before it waves, curls and rolls: what its rings are
+        # anchored on (anchors()).
+        self.base = line
         at = numpy.linspace(0.0, 1.0, FINE)
         vary = spec.get("vary", 0.35)
         self.width_scale = rng.uniform(1 - vary, 1 + vary)
@@ -484,8 +495,11 @@ class Clump:
             field = field + self.settled_moves(wanted, shape["x"])
         self.settled = (wanted, shape["x"], field)
 
-    def mesh(self, lod):
-        """The clump at [lod] (one of LODS): an arched strip, open below."""
+    def mesh(self, lod, limit=None):
+        """The clump at [lod] (one of LODS): an arched strip, open below.
+        [limit] (a function of points) is how much of its strands there may
+        be near its root, over its first LIMIT_REACH metres (a beard's edge,
+        hair_scalp.edge_cover(), #218)."""
         shape = self.geometry(lod)
         wanted, at, points, out, across = (shape[key] for key in ("wanted", "at", "points", "out", "across"))
         x, y, cut, vertices = shape["x"], shape["y"], shape["cut"], shape["vertices"]
@@ -507,9 +521,21 @@ class Clump:
         # showed as a dashed line along a parting).
         cover = numpy.minimum((wanted / max(root, 1e-6))[:, None], ((1 - at) / max(fray, 1e-6))[:, None] + 0.02)
         cover = numpy.clip(cover - edge, 0.0, 1.0)
+        anchors = self.anchors(at)
+        if limit is not None:
+            free = numpy.clip(wanted / LIMIT_REACH, 0.0, 1.0)
+            cover = numpy.minimum(cover, numpy.maximum(limit(anchors), free * free * (3 - 2 * free))[:, None])
         return hair_scalp.Piece(vertices.reshape(-1, 3), faces_of(len(points), len(x)), uv.reshape(-1, 2),
                                 (shade[:, None] * painted[None, :]).reshape(-1), hair_scalp.STRANDS,
-                                normals.reshape(-1, 3), cover.reshape(-1))
+                                normals.reshape(-1, 3), cover.reshape(-1), numpy.repeat(anchors, len(x), axis=0))
+
+    def anchors(self, at):
+        """Where the rings at the shares [at] of its length are anchored
+        (hair_scalp.Piece, #218): on its line before it waved, curled and
+        rolled, at the same share of its length, so a curl's turns move as
+        one."""
+        along = arc(self.base)
+        return at_places(self.base, along, numpy.clip(at, 0.0, 1.0) * along[-1])
 
 
 def rolled(line, spec, rng, hand):
@@ -727,13 +753,14 @@ class Braid:
             thick = strand * swell * loose
             pieces.append(tube(line, strand_out, strand_across, thick * (1.12 + 0.2 * over),
                                thick * (0.95 + 0.15 * over), lod["sides"], 0.1 if lod["sides"] > 6 else 0.0,
-                               0.74 + 0.26 * over, self.places[k]))
+                               0.74 + 0.26 * over, self.places[k], middle))
         if lod["sides"] > 4:
             axis = unit_rows(self.path[-1] - self.path[-4])
             band = self.end[0] + axis * numpy.linspace(-0.011, 0.011, 5)[:, None]
             size = self.strand[1] * 1.15 * numpy.array([0.8, 1.06, 1.1, 1.06, 0.8])
             pieces.append(tube(band, numpy.tile(self.end[1], (5, 1)), numpy.tile(self.end[2], (5, 1)), size * 1.1,
-                               size, lod["sides"], 0.0, numpy.full(5, 0.45), self.places[3]))
+                               size, lod["sides"], 0.0, numpy.full(5, 0.45), self.places[3],
+                               numpy.tile(self.end[0], (5, 1))))
         return pieces + [clump.mesh(lod) for clump in self.tail]
 
 
@@ -758,8 +785,9 @@ def subdivisions_of(cap, index, lod):
 def sculpt(style, rest):
     """[style] (hair_scalp.load_style()) on [rest] (a Rest), at each of LODS:
     one mesh object per level of detail, named <id>, <id>_lod1 and so on, of
-    the strand material, in the neutral body's space. Returns them and how
-    many clumps the layers have."""
+    the strand material, in the neutral body's space. Returns them, how
+    many clumps the layers have, and each level's anchors (hair_scalp.Piece:
+    an (n, 3) array in the order of its vertices)."""
     check(style)
     rng = numpy.random.default_rng(style.get("seed", 0))
     layers = [layer_clumps(layer, rng, rest) for layer in style.get("layers", [])]
@@ -768,7 +796,12 @@ def sculpt(style, rest):
     # further off over those that lie closer.
     order = [clump for clumps in layers for clump in sorted(clumps, key=lambda c: c.rank)]
     settle(order + [clump for braid in braids for clump in braid.tail], rest)
-    lods = []
+    lods, anchors = [], []
+    limit = None
+    if style.get("kind", "hair") == "beard":
+        def limit(points):
+            towards = points - rest.frame.centre
+            return hair_scalp.edge_cover(style, towards / numpy.linalg.norm(towards, axis=1, keepdims=True))
     for i, lod in enumerate(LODS):
         if style.get("kind", "hair") == "beard":
             parts = [hair_scalp.skin_cap(style, rest.frame, CAP_OCCLUSION, lod["skin"], lod.get("skin_refine", 0))]
@@ -781,8 +814,9 @@ def sculpt(style, rest):
                 parts.append(hair_scalp.stubble_cap(style, rest.body, CAP_OCCLUSION, subdivisions_of(stubble, i, lod),
                                                     lod.get("refine", 0)))
         for clumps in layers:
-            parts += [clump.mesh(lod) for clump in clumps[::lod["keep"]]]
+            parts += [clump.mesh(lod, limit) for clump in clumps[::lod["keep"]]]
         for braid in braids:
             parts += braid.meshes(lod)
         lods.append(hair_scalp.build_object(style["id"] + (f"_lod{i}" if i else ""), parts))
-    return lods, sum(len(clumps) for clumps in layers)
+        anchors.append(numpy.concatenate([part.anchors for part in parts]))
+    return lods, sum(len(clumps) for clumps in layers), anchors

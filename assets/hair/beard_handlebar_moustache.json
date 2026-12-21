@@ -10,11 +10,11 @@
 	"shade": 0.2049,
 	"strands": true,
 	"lods": [
-		2448,
-		662,
-		182
+		2308,
+		622,
+		177
 	],
-	"shapes": 30,
+	"shapes": 28,
 	"clumps": 12,
 	"replaces": [
 		"beard_handlebar_moustache_3"

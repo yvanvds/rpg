@@ -19,9 +19,13 @@ For each style:
    arm swinging past it does not take it along, nor does the head, turning,
    take the hair on the back. In between, the one blends into the other.
    The skin it follows is the body's in REST_ZONES, so not the ears or the
-   arms. A beard does the same from lower down: rigid on the head down to
-   under the chin (BEARD_HEAD_DOWN_TO), following the body from the chest
-   (BEARD_BODY_FROM).
+   arms. A beard does the same from lower down, with the neck in between
+   (#218): rigid on the head down to under the chin (BEARD_HEAD_DOWN_TO),
+   then easing onto the neck bone (BEARD_NECK_FROM), which turns half as far
+   as the head, and onto the body's skin from the chest (BEARD_BODY_FROM).
+   Each of a beard's vertices is weighted, and shaped (step 3), as the
+   point on its clump's unbent line would be (hair_clumps.Clump.anchors()):
+   a curl moves as one.
 3. Shapes: every body shape that moves it, each vertex as the skin nearest
    it in REST_ZONES moves (hair_body.transfer_shapes()), so it follows the
    head, neck, shoulder and chest sliders and the race shapes. The hair
@@ -91,12 +95,17 @@ FALLBACK_BONE = "spine_03"
 # its chin) and follows the body from this one (its collar) down.
 HEAD_DOWN_TO = 1.64
 BODY_FROM = 1.49
-# A beard's (#205): rigid on the head down to under the chin, following the
-# body from the chest. Followed by the skin nearest it all the way down, a
-# long beard folded where the chin's weight met the chest's as the head
-# turned.
+# A beard's (#205, #218): rigid on the head down to under the chin, then
+# easing onto the neck bone, which turns half as far as the head
+# (tools/render_hair.gd's turn_head), and onto the body's skin from the
+# chest. Followed by the skin nearest it all the way down, a long beard
+# folded where the chin's weight met the chest's as the head turned (#205);
+# going from the head straight to the chest, its lower half swung sideways
+# and its braids far out (#218).
 BEARD_HEAD_DOWN_TO = 1.56
-BEARD_BODY_FROM = 1.40
+BEARD_NECK_FROM = 1.48
+BEARD_BODY_FROM = 1.32
+NECK_BONE = "neck_01"
 # The skin hair follows and takes its shapes from.
 REST_ZONES = ("head", "face", "neck", "torso", "shoulders", "hips")
 # Smoothing passes over the body's weights under the hair, so a clump whose
@@ -139,17 +148,19 @@ def head_share(heights, top=HEAD_DOWN_TO, bottom=BODY_FROM):
     return t * t * (3 - 2 * t)
 
 
-def hair_weights(obj, body, surface, table, beard=False):
+def hair_weights(obj, body, surface, table, beard=False, anchors=None):
     """Each vertex's weight (n, len(HAIR_BONES)) for HAIR_BONES: the head's
     over the chin; below, that of the skin nearest it ([surface], from the
     body's weights [table]), limited to BODY_BONES and smoothed over the
     piece; at most fit_gear.MAX_INFLUENCES bones, normalised. A [beard]
-    does the same from lower down (head_share(), BEARD_HEAD_DOWN_TO and
-    BEARD_BODY_FROM, #205): the face is the head's alone, a long beard's
-    tip on the chest follows the body, and in between the one eases into
-    the other, so that a long beard bends, rather than folds, when the head
-    turns."""
-    co = hair_body.coords(obj)
+    does the same from lower down (head_share(), BEARD_HEAD_DOWN_TO,
+    BEARD_NECK_FROM and BEARD_BODY_FROM; #205, #218): the face is the
+    head's alone, under it the head eases into the neck bone (NECK_BONE),
+    and that into the body, which a long beard's tip on the chest follows,
+    so that a long beard bends, rather than folds or swings out, when the
+    head turns. With [anchors] (hair_scalp.Piece), each vertex is weighted
+    as its anchor would be: a curl turns as one."""
+    co = hair_body.coords(obj) if anchors is None else anchors
     corners, weights, _, _ = surface.nearest(co)
     under = (table[corners] * weights[:, :, None]).sum(axis=1)
     # The head's share is the height's alone (head_share()): the skin
@@ -164,9 +175,12 @@ def hair_weights(obj, body, surface, table, beard=False):
     head = numpy.zeros(len(HAIR_BONES))
     head[HAIR_BONES.index(HEAD_BONE)] = 1.0
     if beard:
-        share = head_share(co[:, 2], BEARD_HEAD_DOWN_TO, BEARD_BODY_FROM)[:, None]
-    else:
-        share = head_share(co[:, 2])[:, None]
+        neck = numpy.zeros(len(HAIR_BONES))
+        neck[HAIR_BONES.index(NECK_BONE)] = 1.0
+        share = head_share(co[:, 2], BEARD_HEAD_DOWN_TO, BEARD_NECK_FROM)[:, None]
+        on_neck = head_share(co[:, 2], BEARD_NECK_FROM, BEARD_BODY_FROM)[:, None]
+        return strongest(head * share + (neck * on_neck + under * (1 - on_neck)) * (1 - share))
+    share = head_share(co[:, 2])[:, None]
     return strongest(head * share + under * (1 - share))
 
 
@@ -262,15 +276,20 @@ def build(style, out_dir, shade):
     body = hair_body.Body()
     rest = hair_clumps.Rest(body, hair_body.chest_trees(), hair_scalp.frame_of(style, body))
     beard = style.get("kind", "hair") == "beard"
-    lods, clumps = hair_clumps.sculpt(style, rest)
+    lods, clumps, anchors = hair_clumps.sculpt(style, rest)
     surface = body.surface(REST_ZONES)
     table = body.weights(list(HAIR_BONES))
     offsets = joint_offsets()
     shapes = None
-    for obj in lods:
-        weights = hair_weights(obj, body, surface, table, beard)
+    for obj, anchored in zip(lods, anchors):
+        # A beard's curls hang off the face, over skin that the shapes
+        # move unlike (the chin, the neck, the chest): each of its
+        # vertices moves as its anchor does (#218). A hairstyle's lie on
+        # the head.
+        anchored = anchored if beard else None
+        weights = hair_weights(obj, body, surface, table, beard, anchored)
         kept = hair_body.transfer_shapes(obj, body, surface, SHAPE_SMOOTHING, SHAPE_LEAST,
-                                         carried=joint_moves(weights, offsets))
+                                         carried=joint_moves(weights, offsets), anchors=anchored)
         shapes = kept if shapes is None else shapes
         skin(obj, body, weights)
     glb, sidecar = style_files(style["id"], out_dir)

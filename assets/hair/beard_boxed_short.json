@@ -10,11 +10,11 @@
 	"shade": 0.2049,
 	"strands": true,
 	"lods": [
-		7511,
-		2399,
-		822
+		6454,
+		2198,
+		769
 	],
-	"shapes": 55,
+	"shapes": 51,
 	"clumps": 64,
 	"replaces": []
 }

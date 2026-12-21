@@ -48,14 +48,25 @@ elevation] points from azimuth 0 on, in order, one side only:
     "area": {"top": [...],      it grows below this line (under the nose,
                                 across the cheek, up the sideburn)
              "bottom": [...],   and above this one (under the jaw, the neck)
-             "mouth": [[azimuth, low, high], ...]}
+             "mouth": [[azimuth, low, high], ...],
                                 but not between low and high there (the lips;
                                 optional)
+             "back": [[elevation, azimuth], ...]}
+                                and not behind this line (the sideburn's and
+                                the jaw's back edge, from the bottom up;
+                                optional, #218)
 
-up to the azimuth where the shorter of the two lines ends. Its cap lies on the
-skin there (skin_cap()), and its strands run out from the "whorl" (straight
-up, BEARD_WHORL, unless it says otherwise): down the chin and the cheeks. Its
-"edge" is a hairline's.
+up to the azimuth where the shorter of the two lines ends, unless it has a
+"back". Its cap lies on the skin there (skin_cap()), and its strands run out
+from the "whorl" (straight up, BEARD_WHORL, unless it says otherwise): down
+the chin and the cheeks. Its "edge" is a hairline's, and may say how far (cm,
+on the skin) its strands thin out over, in from where it ends (#218; in place
+of the fade's degrees, which only move where it ends):
+
+    "edge": {"fade": F, "ragged": R, "soft": S}
+
+A clump's strands thin out with it, near their root, at its top and its back
+(edge_cover()): no clump's root shows past the cheek line.
 
 The rest of the file is hair_clumps.py's: its header describes the layers and
 braids.
@@ -107,7 +118,7 @@ CAP_SUBDIVISIONS = 5
 # strand texture goes round it this often.
 WHORL = (180.0, 62.0)
 CAP_TURNS = 7
-EDGE = {"fade": 9.0, "ragged": 3.5}
+EDGE = {"fade": 9.0, "ragged": 3.5, "soft": None}
 # The strand texture: its side (pixels), and how much hair (metres) one
 # repeat of it covers across and along the strands.
 TEXTURE_SIZE = 1024
@@ -124,6 +135,10 @@ STUBBLE = dict(CAP, hairline=None, edge=None)
 # How far (degrees) the stubble reaches in under the hair's own cap, past
 # where that is solid.
 STUBBLE_UNDER = 4.0
+# How finely (metres) from_edge() samples an edge, and how far from
+# BEARD_CENTRE (metres) edge_cover() takes a beard's top and back edges to lie.
+EDGE_STEP = 0.0005
+EDGE_RADIUS = 0.08
 
 
 def fail(message):
@@ -154,11 +169,13 @@ def load_style(path):
         fail(f"{path}: \"replaces\" is a list of the old ids it takes the place of")
     if style.get("kind", "hair") == "beard":
         area = style.get("area")
-        if not isinstance(area, dict) or set(area) - {"top", "bottom", "mouth", "_comment"} \
+        if not isinstance(area, dict) or set(area) - {"top", "bottom", "mouth", "back", "_comment"} \
                 or not all(line_ok(area.get(name), 2) for name in ("top", "bottom")) \
-                or ("mouth" in area and not line_ok(area["mouth"], 3)):
+                or ("mouth" in area and not line_ok(area["mouth"], 3)) \
+                or ("back" in area and not rising(area["back"])):
             fail(f"{path}: a beard's \"area\" has a \"top\" and a \"bottom\", [azimuth, elevation] points from "
-                 "azimuth 0 on, in order, and may have a \"mouth\", [azimuth, low, high] points")
+                 "azimuth 0 on, in order, and may have a \"mouth\", [azimuth, low, high] points, and a \"back\", "
+                 "[elevation, azimuth] points from the bottom up")
     else:
         line = style.get("hairline")
         if not line_ok(line, 2) or line[-1][0] != 180:
@@ -179,6 +196,12 @@ def load_style(path):
         if unknown:
             fail(f"{path}: the stubble's \"edge\" has no {', '.join(sorted(unknown))}")
     return style
+
+
+def rising(line):
+    """Whether [line] is [elevation, azimuth] points from the bottom up."""
+    return isinstance(line, list) and len(line) >= 2 and all(isinstance(p, list) and len(p) == 2 for p in line) \
+        and all(a[0] < b[0] for a, b in zip(line, line[1:]))
 
 
 def line_ok(line, size):
@@ -386,12 +409,12 @@ def stubble_cap(style, body, occlusion, subdivisions, refine=0):
     return scalp_cap(own, body, under_hair, occlusion * stubble["tone"], True, subdivisions, refine, stubble)
 
 
-def cap_piece(cap, centre, whorl, above, fade, occlusion, spec=None):
+def cap_piece(cap, centre, whorl, above, fade, occlusion, spec=None, cover=None):
     """The cap object [cap] as a Piece: its strands run out from [whorl]
     ([azimuth, elevation] from [centre]), as fine and as short as [spec]'s
     grain, and as many as its cover (cap_of(); CAP unless given), and it
     thins out over [fade] degrees where [above] (a function of directions
-    from [centre]) falls to 0."""
+    from [centre]) falls to 0, or as [cover] (per vertex) says."""
     spec = spec or CAP
     turns = int(round(CAP_TURNS * spec["grain"][0]))
     co = hair_body.coords(cap) - centre
@@ -402,7 +425,8 @@ def cap_piece(cap, centre, whorl, above, fade, occlusion, spec=None):
     around = numpy.arctan2(unit @ numpy.cross(pole, side), unit @ side) / (2 * math.pi)
     out = numpy.arccos(numpy.clip(unit @ pole, -1.0, 1.0))
     uv = numpy.stack([around * turns, out * 0.1 / TEXTURE_ALONG * spec["grain"][1]], axis=1)
-    cover = numpy.clip(above(unit) / fade, 0.0, 1.0) if fade else numpy.ones(len(co))
+    if cover is None:
+        cover = numpy.clip(above(unit) / fade, 0.0, 1.0) if fade else numpy.ones(len(co))
     piece = Piece.of(cap, uv, numpy.full(len(co), occlusion), STRANDS, cover * spec["cover"])
     return piece.unwrapped(turns)
 
@@ -417,7 +441,7 @@ def in_area(style, directions):
     top, bottom = (numpy.array(area[name], dtype=float) for name in ("top", "bottom"))
     value = numpy.minimum(numpy.interp(side, top[:, 0], top[:, 1]) - elevation,
                           elevation - numpy.interp(side, bottom[:, 0], bottom[:, 1]))
-    value = numpy.minimum(value, min(top[-1, 0], bottom[-1, 0]) - side)
+    value = numpy.minimum(value, behind(area, elevation) - side)
     if "mouth" in area:
         mouth = numpy.array(area["mouth"], dtype=float)
         outside = numpy.maximum(numpy.maximum(numpy.interp(side, mouth[:, 0], mouth[:, 1]) - elevation,
@@ -425,6 +449,34 @@ def in_area(style, directions):
                                 side - mouth[-1, 0])
         value = numpy.minimum(value, outside)
     return value
+
+
+def behind(area, elevation):
+    """The azimuth a beard's [area] ends at, at each of [elevations]: its
+    "back" line, or where the shorter of its top and bottom ends."""
+    if "back" in area:
+        back = numpy.array(area["back"], dtype=float)
+        return numpy.interp(elevation, back[:, 0], back[:, 1])
+    return min(area["top"][-1][0], area["bottom"][-1][0])
+
+
+def edge_cover(style, directions):
+    """How much of a beard's hair is there (0 to 1) at each of [directions]
+    (from BEARD_CENTRE), as its area's top and back edges thin it out (#218):
+    over its edge's "soft" (taken as degrees at EDGE_RADIUS), in from where
+    its cap ends. Its clumps' roots thin out with it: one that began at the
+    cheek line showed past it as a comb of strand tips. All 1 without a
+    "soft"."""
+    edge = dict(EDGE, **style.get("edge", {}))
+    if not edge["soft"]:
+        return numpy.ones(len(directions))
+    area = style["area"]
+    azimuth, elevation = angles(directions)
+    side = numpy.abs(azimuth)
+    top = numpy.array(area["top"], dtype=float)
+    value = numpy.minimum(numpy.interp(side, top[:, 0], top[:, 1]) - elevation, behind(area, elevation) - side)
+    value = value + ragged(style, directions) + edge["fade"] / 2
+    return numpy.clip(value / math.degrees(edge["soft"] / 100 / EDGE_RADIUS), 0.0, 1.0)
 
 
 def skin_cap(style, frame, occlusion=0.62, keep=1.0, refine=0):
@@ -492,7 +544,33 @@ def skin_cap(style, frame, occlusion=0.62, keep=1.0, refine=0):
     hair_body.cut(cap, hair_body.split(cap, value))
     if not len(mesh.polygons):
         fail(f"{style['id']}: the cap is empty")
-    return cap_piece(cap, frame.centre, style.get("whorl", BEARD_WHORL), above, fade, occlusion)
+    cover = None
+    if edge["soft"]:
+        cover = numpy.clip(from_edge(cap) / (edge["soft"] / 100), 0.0, 1.0)
+    return cap_piece(cap, frame.centre, style.get("whorl", BEARD_WHORL), above, fade, occlusion, cover=cover)
+
+
+def from_edge(obj):
+    """How far (metres) each vertex of [obj] lies from its edge: the
+    nearest point of its open border, sampled every EDGE_STEP."""
+    from mathutils.kdtree import KDTree
+    co = hair_body.coords(obj)
+    work = bmesh.new()
+    work.from_mesh(obj.data)
+    samples = []
+    for edge in work.edges:
+        if edge.is_boundary:
+            a, b = (numpy.array(v.co[:]) for v in edge.verts)
+            count = max(int(numpy.linalg.norm(b - a) / EDGE_STEP), 1)
+            samples += list(a + (b - a) * numpy.linspace(0.0, 1.0, count + 1)[:, None])
+    work.free()
+    if not samples:
+        return numpy.full(len(co), numpy.inf)
+    tree = KDTree(len(samples))
+    for i, point in enumerate(samples):
+        tree.insert(point, i)
+    tree.balance()
+    return numpy.array([tree.find(point)[2] for point in co])
 
 
 # --- Building the mesh ---------------------------------------------------------------
@@ -500,10 +578,13 @@ def skin_cap(style, frame, occlusion=0.62, keep=1.0, refine=0):
 
 class Piece:
     """Part of a style before it is written: vertices, faces, per-vertex UVs,
-    occlusion, normals and cover (solid unless given), and its material's
-    name."""
+    occlusion, normals and cover (solid unless given), its material's name,
+    and each vertex's anchor (the vertex itself unless given): the point
+    whose skin it moves with (build_hair.py, #218). A curl's vertices are
+    anchored on the clump's line before it curled, so the curl moves as one
+    instead of each of its turns with the skin nearest it."""
 
-    def __init__(self, vertices, faces, uv, occlusion, material, normals, cover=None):
+    def __init__(self, vertices, faces, uv, occlusion, material, normals, cover=None, anchors=None):
         self.vertices = numpy.asarray(vertices, dtype=float)
         self.faces = [tuple(int(i) for i in face) for face in faces]
         self.uv = numpy.asarray(uv, dtype=float)
@@ -511,6 +592,7 @@ class Piece:
         self.material = material
         self.normals = numpy.asarray(normals, dtype=float)
         self.cover = numpy.ones(len(self.vertices)) if cover is None else numpy.asarray(cover, dtype=float)
+        self.anchors = self.vertices if anchors is None else numpy.asarray(anchors, dtype=float)
 
     @staticmethod
     def of(obj, uv, occlusion, material, cover=None):
@@ -536,7 +618,7 @@ class Piece:
         uv = self.uv[index]
         uv[len(self.vertices):, 0] += turns
         return Piece(self.vertices[index], faces, uv, self.occlusion[index], self.material, self.normals[index],
-                     self.cover[index])
+                     self.cover[index], self.anchors[index])
 
 
 def build_object(name, parts):

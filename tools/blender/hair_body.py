@@ -245,7 +245,7 @@ class Surface:
         return corners, weights, location, normal
 
 
-def transfer_shapes(piece, body, surface=None, smoothing=10, least=0.0, carried=None):
+def transfer_shapes(piece, body, surface=None, smoothing=10, least=0.0, carried=None, anchors=None):
     """Gives [piece] every body blend shape that moves it as a shape key of
     the same name: each vertex moves as the body's surface nearest it does at
     that shape (the body's move there, interpolated across its triangle),
@@ -259,11 +259,13 @@ def transfer_shapes(piece, body, surface=None, smoothing=10, least=0.0, carried=
     surface under it, and moved a long beard several times as far as the
     face moved. [carried] (shape name -> an (n, 3) array) is how far the
     joints a shape moves carry each vertex, when the piece rides them
-    (build_hair.py): the shape keeps only the rest of its move. Returns the
-    names of the shapes kept."""
+    (build_hair.py): the shape keeps only the rest of its move. [anchors]
+    ((n, 3); the vertices themselves unless given) are where the skin each
+    vertex moves as is looked for (#218: a beard's curls, by their clump's
+    line, move as one). Returns the names of the shapes kept."""
     surface = surface or body.surface()
     co = coords(piece)
-    corners, weights, _, _ = surface.nearest(co)
+    corners, weights, _, _ = surface.nearest(co if anchors is None else anchors)
     edges = edge_array(piece.data)
     base = body.co
     shapes = {}
