@@ -2584,10 +2584,12 @@ per style. It replaces the hair cut from AI busts (#43). The first three
 styles are in the game since #203, the beards since #205
 ([Procedural beards](#procedural-beards)), the short and cropped
 hairstyles since #204 ([Short procedural hairstyles](#short-procedural-hairstyles))
-and the tied-up ones since #220
-([Tied-up procedural hairstyles](#tied-up-procedural-hairstyles));
-the long or braided hairstyles are still the bust cuts until #221 makes
-them ([below](#hair-cut-from-ai-busts-being-replaced)).
+the tied-up ones since #220
+([Tied-up procedural hairstyles](#tied-up-procedural-hairstyles)) and the
+long or braided ones since #221
+([Long and braided procedural hairstyles](#long-and-braided-procedural-hairstyles)):
+no hairstyle is cut from a bust any more
+([below](#hair-cut-from-ai-busts-being-replaced)).
 
 - **Why not the bust cut**: image-to-3D fuses hair and mannequin into one
   surface, so the cut left holes, jagged edges and patches of mannequin, and
@@ -2793,10 +2795,11 @@ them ([below](#hair-cut-from-ai-busts-being-replaced)).
   each, from the front, three-quarters, the side and the back on the human,
   the elf and the dwarf presets, bare-chested (#204), with room above the
   head for a topknot (#220).
-- **Then**: the long or braided hairstyles (#221, split off #204), and
-  retiring `fit_hair.py` and the busts (#206). The beards followed in #205
-  ([Procedural beards](#procedural-beards)), the tied-up hairstyles in
-  #220 ([Tied-up procedural hairstyles](#tied-up-procedural-hairstyles)).
+- **Then**: retiring `fit_hair.py` and the busts (#206). The beards
+  followed in #205 ([Procedural beards](#procedural-beards)), the tied-up
+  hairstyles in #220 ([Tied-up procedural hairstyles](#tied-up-procedural-hairstyles))
+  and the long and braided ones in #221
+  ([Long and braided procedural hairstyles](#long-and-braided-procedural-hairstyles)).
 - **What is left of the prototypes** (#206 retires it):
   `tools/blender/proto_hair_key.py` (the colour cut, not chosen) and
   `tools/render_proto_hair.gd` (its comparison grids). Neither writes to
@@ -2928,6 +2931,77 @@ until the owner's review. Each replaces a bust cut, whose id still names it
   crown, the ponytails hang behind the head, the braid stands off the head
   all round it and the shaved topknot's sides are stubble. Marta wears the
   new top bun.
+
+#### Long and braided procedural hairstyles
+
+Since #221 the last five hairstyles cut from busts are made by the same
+tool, each from its data file in `tools/blender/hair/`, without a bust or a
+GPU, and are `draft` until the owner's review. Each replaces a bust cut,
+whose id still names it (`"replaces"`), and whose cut files are gone; none
+stops at the shoulders but the bob, which is cut at the chin by design:
+
+| Style | Replaces | LOD0 | LOD1 | LOD2 |
+|---|---|---|---|---|
+| `hair_chin_bob` | `hair_chin_bob_1` | 9,908 | 2,768 | 838 |
+| `hair_straight_long` | `hair_straight_shoulder_3` | 21,110 | 6,026 | 1,578 |
+| `hair_wavy_long` | `hair_wavy_shoulder_3` | 22,948 | 6,430 | 1,684 |
+| `hair_long_braid` | `hair_long_braid_1` | 12,570 | 3,686 | 1,490 |
+| `hair_twin_braids` | `hair_twin_braids_1` | 18,910 | 5,610 | 2,192 |
+
+- **The bob**: straight hair from the crown down all round the head, cut
+  level at the chin (above the collar, so it is rigid on the head, as the
+  short styles), with a straight fringe over the forehead that ends above
+  the brows.
+- **Long and straight, long and wavy**: the busts' "to the shoulders" came
+  of the cut, which stopped there. Both are parted in the middle and fall
+  down the back to below the shoulder blades, with locks over both
+  shoulders onto the chest. The straight hair is sleek and tucked behind
+  the ears, so an elf's long ears show (Elowen's sheet names it); the wavy
+  hair falls over the ears in loose waves.
+- **The long braid** hangs down the middle of the back, the hair swept back
+  from the face and gathered at the nape. The bust's braid lay over one
+  shoulder, which is the side braid (#203, approved): a second braid over a
+  shoulder would have been nearly the same style, so this one is the braid
+  down the back instead. No two of the five were near enough to merge.
+- **The twin braids**: parted in the middle, front and back, each half
+  combed over the top of the ear into a braid that hangs in front of the
+  shoulder, tied near its end; a few fine hairs slipped out in front of
+  the ears. The bust's metal rings are ties in the hair's colour, as every
+  tie is (the strand material takes one colour).
+- **What the tool gained** (a field of the data file, not a case for one
+  style; the defaults leave every style before it as it was, file for
+  file): a braid's `"mirror"` makes it again on the other side, its
+  path's mirror image, as a layer's does: the twin braids are one braid in
+  the data. The rest needed nothing new: the long, settled hair over the
+  shoulders and the braid are #203's and #213's.
+- **Weights and shapes** are the hair's: the bob lies above the collar,
+  nearly all of it above the chin; the others hang past the collar, so the
+  head takes the hair on it along and the hair below the collar stays
+  with the chest as the head turns.
+- **What the tests hold them to** (`tests/test_braided_hair.gd`; the old
+  ids in `tests/test_short_hair.gd`; the tool in `tests/test_build_hair.gd`,
+  the mirrored braid too): soft, in strands, riding the joints, their
+  levels within the budget; the old ids name them, and none of the 25
+  hairstyle ids the creator offered before #203 names a bust cut any more;
+  head pieces hide them; above the chin they stay on the head as it turns,
+  as the body walks and as the legs' length moves it, and below the collar
+  the hanging hair stays with the chest; they follow the head size slider
+  and stay out of the cranium at either end of it; on the three presets,
+  standing, with the head turned and walking, within the long styles'
+  limits inside the body and in every chest piece (measured at LOD0: at
+  most 0.19% inside the body, the straight hair on the elf with the head
+  turned; 2.92% in the iron breastplate, the twin braids on the dwarf with
+  the head turned), and on the breastplate's collar, not under it (at
+  most 0.70%, the twin braids on the dwarf, standing; limit 1.5%); the bob
+  ends between the chin and the collar with a fringe over the forehead;
+  the others hang at least 15 cm past the collar: the long braid down the
+  middle of the back, the twin braids in front of either shoulder, alike,
+  and the straight and the wavy hair down the back and over both
+  shoulders. Elowen wears the new straight hair, which stays out of her
+  head and body with her long ears.
+- **The rigid fit stays** in `HairStyle` and `CharacterHair` until #206,
+  though no style in `assets/hair/` uses it now:
+  `tests/test_character_hair.gd` wears a rigid style made from a sidecar.
 
 #### Procedural beards
 
@@ -3069,10 +3143,12 @@ tuning (#179).
   [docs/ASSET_PIPELINE.md](ASSET_PIPELINE.md), "The hair_01 framing").
   [`tools/blender/hair_styles.json`](../tools/blender/hair_styles.json)
   lists each style the game offers: its id (the model's), the name the
-  creator shows, its kind (`hair` or `beard`) and its source. 5
-  hairstyles (25 until #203 made the long receding hair, the side braid and
-  the wild mane procedurally, #204 the nine short and cropped busts, as
-  eight styles, and #220 the eight tied-up busts, as seven).
+  creator shows, its kind (`hair` or `beard`) and its source. It lists
+  none since #221 (25 hairstyles until #203 made the long receding hair,
+  the side braid and the wild mane procedurally, #204 the nine short and
+  cropped busts, as eight styles, #220 the eight tied-up busts, as seven,
+  and #221 the last five); what follows describes the cuts the game wore
+  until then.
   The 8 beards were cut here too until #205
   made them procedurally ([Procedural beards](#procedural-beards)); what
   follows about beards describes those cuts, and the tool still reads a

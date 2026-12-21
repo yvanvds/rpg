@@ -78,7 +78,8 @@ the plait and "strand" (the strands' thickness), cm, at its [start, end],
 "turns" (crossings), "tie" (the share of the path where it is tied) and
 "tail" (a layer's fields for the clumps of its loose end, and its "spread").
 Without a "tail" (#220) the plait runs the whole path, untied: a crown braid
-round the head, its end over its start.
+round the head, its end over its start. With "mirror" (#221) the braid is made
+again on the other side, its path's mirror image: twin braids.
 
 Hair gathered by a tie (#220) is a layer whose guides all end at the tie,
 and what the tie holds:
@@ -133,7 +134,7 @@ CLUMP_FIELDS = {"_comment", "clumps", "width", "vary", "thickness", "twist", "ji
 BUN_FIELDS = CLUMP_FIELDS | {"centre", "axis", "size", "turns", "tie"}
 TAIL_FIELDS = CLUMP_FIELDS | {"path", "radius", "length", "tie"}
 TIE_FIELDS = {"_comment", "radius", "width", "shade"}
-BRAID_FIELDS = {"_comment", "path", "width", "depth", "strand", "turns", "tie", "tail"}
+BRAID_FIELDS = {"_comment", "path", "width", "depth", "strand", "turns", "tie", "tail", "mirror"}
 # The levels of detail: "across" a clump's strips of faces (one less where
 # it is narrower than NARROW metres, down to two), "step" the length
 # (metres) and "turn" the bend (radians) one ring of it spans at most, "keep"
@@ -958,6 +959,25 @@ def check(style):
                 fail(f"{style['id']}: a {kind[:-1]}'s tie needs a radius")
 
 
+def mirrored(point):
+    """[point] (a curve's, on the head or hanging free) mirrored to the
+    character's other side."""
+    if point[0] == "p":
+        return ["p", -point[1]] + list(point[2:])
+    return [-point[0]] + list(point[1:])
+
+
+def braid_specs(style):
+    """[style]'s braids, each with "mirror" followed by its mirror image
+    (#221: twin braids), in the order they are made."""
+    specs = []
+    for spec in style.get("braids", []):
+        specs.append(spec)
+        if spec.get("mirror"):
+            specs.append(dict(spec, path=[mirrored(point) for point in spec["path"]]))
+    return specs
+
+
 def subdivisions_of(cap, index, lod):
     """How finely a cap ([cap], hair_scalp.cap_of()) is made at level of
     detail [index] ([lod], one of LODS): its "subdivisions" there, or the
@@ -974,7 +994,7 @@ def sculpt(style, rest):
     check(style)
     rng = numpy.random.default_rng(style.get("seed", 0))
     layers = [layer_clumps(layer, rng, rest) for layer in style.get("layers", [])]
-    braids = [Braid(spec, rng, rest) for spec in style.get("braids", [])]
+    braids = [Braid(spec, rng, rest) for spec in braid_specs(style)]
     gathered = [Bun(spec, rng, rest) for spec in style.get("buns", [])] + \
         [Tail(spec, rng, rest) for spec in style.get("tails", [])]
     # Layer by layer, under to over, and in each, the clumps that stand

@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://bgnh6626r1one"
-path="res://.godot/imported/hair_straight_shoulder_3.glb-ea5fd3f83f269bb7d1aca4ff46a2e5f8.scn"
+uid="uid://35u62c5bwaha"
+path="res://.godot/imported/hair_wavy_long.glb-e84d9fd1d2c30d820973de6c878f0222.scn"
 
 [deps]
 
-source_file="res://assets/hair/hair_straight_shoulder_3.glb"
-dest_files=["res://.godot/imported/hair_straight_shoulder_3.glb-ea5fd3f83f269bb7d1aca4ff46a2e5f8.scn"]
+source_file="res://assets/hair/hair_wavy_long.glb"
+dest_files=["res://.godot/imported/hair_wavy_long.glb-e84d9fd1d2c30d820973de6c878f0222.scn"]
 
 [params]
 

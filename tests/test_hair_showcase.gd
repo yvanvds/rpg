@@ -32,11 +32,13 @@ const HEAD_DISTANCE := 1.1
 const FOV := 28.0
 ## The head joint lies at about the height of the mouth, behind it. A
 ## hairstyle's middle lies within HAIR_REACH of it (a topknot's high above
-## it), and no lower than HAIR_DROP below it; a beard's middle no higher
-## than BEARD_RISE above it (a moustache) and no lower than BEARD_DROP
-## below (metres).
+## it), and its top at least HAIR_TOP above it, over the crown; a beard's
+## middle no higher than BEARD_RISE above it (a moustache) and no lower
+## than BEARD_DROP below (metres). A hairstyle's middle may lie well below
+## the head joint: most of the long braid's vertices (#221) hang down the
+## back.
 const HAIR_REACH := 0.22
-const HAIR_DROP := 0.05
+const HAIR_TOP := 0.12
 const BEARD_RISE := 0.03
 const BEARD_DROP := 0.3
 ## The neutral body's middle under its nose (the base of the nose, where
@@ -181,13 +183,16 @@ func _assert_on_the_head(model: Node3D, kind: String, style_id: String, race: St
 	var skeleton := _skeleton(model)
 	var posed := GearClipping.posed(mesh, skeleton)
 	var middle := Vector3.ZERO
+	var top := -INF
 	for point: Vector3 in posed.positions:
 		middle += point
+		top = maxf(top, point.y)
 	middle /= posed.positions.size()
 	var head := skeleton.get_bone_global_pose(skeleton.find_bone(&"Head")).origin
 	if kind == "hair":
 		assert_lt(middle.distance_to(head), HAIR_REACH, "%s sits round the head (%.2f m off)" % [what, middle.distance_to(head)])
-		assert_gt(middle.y, head.y - HAIR_DROP, "%s is on the head, not below it" % what)
+		assert_gt(top, head.y + HAIR_TOP, "%s is on the head, over the crown, not below it (%.2f m over the head joint)"
+				% [what, top - head.y])
 	else:
 		assert_between(head.y - middle.y, -BEARD_RISE, BEARD_DROP, "%s hangs from the jaw" % what)
 		assert_gt(middle.z, head.z, "%s is in front of the neck" % what)

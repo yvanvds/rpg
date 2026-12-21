@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://dej4nsy8080go"
-path="res://.godot/imported/hair_long_braid_1.glb-5d16eb7f2ea0170bc271adf6d8c1c269.scn"
+uid="uid://b7yt8al5dde3x"
+path="res://.godot/imported/hair_long_braid.glb-1db734585f190b33c1abc2010ef32999.scn"
 
 [deps]
 
-source_file="res://assets/hair/hair_long_braid_1.glb"
-dest_files=["res://.godot/imported/hair_long_braid_1.glb-5d16eb7f2ea0170bc271adf6d8c1c269.scn"]
+source_file="res://assets/hair/hair_long_braid.glb"
+dest_files=["res://.godot/imported/hair_long_braid.glb-1db734585f190b33c1abc2010ef32999.scn"]
 
 [params]
 

@@ -5,7 +5,10 @@ extends GutTest
 ## the front). The receding long hair it cut (#172) is procedural since
 ## #203 (tests/test_long_hair.gd), and the beards since #205
 ## (tests/test_beards.gd, which keeps their checks of the moustache, the
-## nose, the long beard and the chest).
+## nose, the long beard and the chest). Since #221 it cuts no style at all
+## (tools/blender/hair_styles.json lists none; #206 retires it), so the
+## edges have nothing left to check, and the throat holds the procedural
+## styles.
 ##
 ## - The edges are smooth: the cut runs along a line through the bust's
 ##   faces, so the edge of a style turns little from one vertex to the
@@ -101,7 +104,9 @@ func _outline_turn(mesh: Dictionary) -> float:
 func test_the_cut_edges_are_smooth() -> void:
 	var total := 0.0
 	var ids := cut_ids()
-	assert_gt(ids.size(), 0, "there are styles")
+	if ids.is_empty():
+		pass_test("fit_hair.py cuts no style any more (#221)")
+		return
 	for id: String in ids:
 		var turn := _outline_turn(_mesh(id))
 		total += turn

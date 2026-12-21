@@ -18,7 +18,9 @@ extends CleanupTest
 ##   long wild beard, on the chest, follows the body, and under the chin
 ##   the neck bone (#218).
 ## - The side braid hangs past the shoulder; the mane falls over the
-##   forehead, and the receding hair leaves it bare (#202). On top of the
+##   forehead, and the receding hair leaves it bare (#202). A braid with
+##   "mirror" is made on either side (#221): the twin braids hang past the
+##   shoulders, one each side, each the other's mirror image. On top of the
 ##   head no hair stands further off than [constant TOP_REACH] (#213: the
 ##   mane's flyaways stuck up off the crown), but for the crest's
 ##   ([constant CREST_REACH], #204). The short styles (#204) end above the
@@ -81,12 +83,16 @@ const TOP_REACH := 0.18
 ## a style that rides the joints keeps none of them.
 const JOINTS_ONLY: Array[String] = ["leg_length_neg", "leg_length_pos", "foot_size_neg", "foot_size_pos"]
 ## How many styles of each kind have data files: the first three
-## hairstyles (#203), the short ones (#204), the tied-up ones (#220) and the
-## beards (#205).
-const COUNTS := {"hair": 18, "beard": 9}
+## hairstyles (#203), the short ones (#204), the tied-up ones (#220), the
+## long and braided ones (#221) and the beards (#205).
+const COUNTS := {"hair": 23, "beard": 9}
 ## The hairstyles that hang below the collar (the others end above it).
 const LONG: Array[String] = ["hair_receding_long", "hair_side_braid", "hair_wild_mane", "hair_half_up_knot",
-		"hair_low_ponytail"]
+		"hair_low_ponytail", "hair_long_braid", "hair_straight_long", "hair_twin_braids", "hair_wavy_long"]
+## The style with a mirrored braid (#221), and how far apart (metres) the
+## middles of its two braids' hanging ends may lie from mirror images.
+const TWIN := "hair_twin_braids"
+const MIRRORED := 0.005
 ## The crest stands up off the crown, by design: it may reach CREST_REACH
 ## from the cranium's middle (metres).
 const CREST := "hair_crest"
@@ -431,6 +437,29 @@ func test_the_braid_hangs_and_the_mane_falls_over_the_forehead() -> void:
 	var receding: PackedVector3Array = _meshes(_built.path_join("hair_receding_long.glb")).hair_receding_long.arrays[Mesh.ARRAY_VERTEX]
 	assert_gt(on_forehead(mane), 20, "the mane falls over the forehead")
 	assert_eq(on_forehead(receding), 0, "the receding hair leaves it bare")
+
+
+func test_a_mirrored_braid_is_made_on_either_side() -> void:
+	if not _built_ok():
+		return
+	assert_true(_data(TWIN).braids.size() == 1 and _data(TWIN).braids[0].get("mirror", false),
+			"%s's data gives one braid, mirrored" % TWIN)
+	var points: PackedVector3Array = _meshes(_built.path_join(TWIN + ".glb"))[TWIN].arrays[Mesh.ARRAY_VERTEX]
+	var sums := {"left": Vector3.ZERO, "right": Vector3.ZERO}
+	var counts := {"left": 0, "right": 0}
+	for point in points:
+		if point.y < COLLAR - HANGS:
+			var side := "left" if point.x > 0.0 else "right"
+			sums[side] += point
+			counts[side] += 1
+	assert_gt(counts.left, 0, "a braid hangs past the left shoulder")
+	assert_gt(counts.right, 0, "and one past the right")
+	if counts.left == 0 or counts.right == 0:
+		return
+	var left: Vector3 = sums.left / counts.left
+	var right: Vector3 = sums.right / counts.right
+	assert_lt(left.distance_to(Vector3(-right.x, right.y, right.z)), MIRRORED,
+			"the two hang as mirror images: %s and %s" % [left, right])
 
 
 func test_no_hair_stands_far_off_the_top_of_the_head() -> void:

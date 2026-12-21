@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://cj2lnjpq60pit"
-path="res://.godot/imported/hair_twin_braids_1.glb-0d47d9954cf90c2369ff01195d80ff14.scn"
+uid="uid://dt1etkn1okf1u"
+path="res://.godot/imported/hair_chin_bob.glb-00697fd455dc18dfdfe9ec14d8878edc.scn"
 
 [deps]
 
-source_file="res://assets/hair/hair_twin_braids_1.glb"
-dest_files=["res://.godot/imported/hair_twin_braids_1.glb-0d47d9954cf90c2369ff01195d80ff14.scn"]
+source_file="res://assets/hair/hair_chin_bob.glb"
+dest_files=["res://.godot/imported/hair_chin_bob.glb-00697fd455dc18dfdfe9ec14d8878edc.scn"]
 
 [params]
 

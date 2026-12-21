@@ -253,7 +253,7 @@ func test_the_old_ids_name_the_new_styles() -> void:
 		assert_false(old in HairStyle.ids(), "the creator does not list %s" % old)
 		assert_true(old in HairStyle.find(OLD_IDS[old]).replaces)
 	assert_eq(HairStyle.canonical_id(""), "")
-	assert_eq(HairStyle.canonical_id("hair_chin_bob_1"), "hair_chin_bob_1", "a style still cut from a bust is itself")
+	assert_eq(HairStyle.canonical_id("hair_wild_mane"), "hair_wild_mane", "a style's own id is itself")
 	assert_eq(HairStyle.canonical_id("hair_bald_spot_9"), "", "an unknown id names nothing")
 
 

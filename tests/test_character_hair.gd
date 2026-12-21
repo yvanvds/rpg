@@ -11,7 +11,8 @@ extends GutTest
 ##   a soft style may).
 ## - CharacterAppearance.apply puts on its hairstyle and beard, swaps them
 ##   when they change and takes them off for "", in the hair colour.
-## - A hairstyle follows the head fit, as a head piece does.
+## - A rigid hairstyle follows the head fit, as a head piece does (none in
+##   assets/hair/ is rigid since #221).
 ## - A beard's blend shapes take the face sliders' weights after apply, so
 ##   it follows the jaw and chin; bake bakes it to match. The beards are
 ##   procedural since #205 (tests/test_beards.gd), and ride the joints.
@@ -161,10 +162,22 @@ func test_apply_puts_on_swaps_and_takes_off_the_hair_in_its_colour() -> void:
 	assert_eq(CharacterHair.style_mesh(_model, "hair").get_instance_shader_parameter(&"hair_color"), looks.hair_color)
 
 
-func test_a_hairstyle_follows_the_head_fit() -> void:
+## Since #221 no hairstyle in assets/hair/ is rigid (the last bust cuts
+## became procedural), so a rigid one is made from a procedural style's
+## sidecar, its mesh worn on the head bone.
+func test_a_rigid_hairstyle_follows_the_head_fit() -> void:
 	var looks := CharacterAppearance.preset("dwarf")
-	looks.hair = "hair_chin_bob_1"
+	looks.hair = ""
 	looks.apply(_model)
+	var sidecar: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(HairStyle.HAIR_DIR + "hair_chin_bob.json"))
+	sidecar.fit = "rigid"
+	sidecar.bone = "head"
+	sidecar.erase("rides_joints")
+	sidecar.erase("lods")
+	var rigid := HairStyle.from_dict(sidecar)
+	assert_not_null(rigid, HairStyle.dict_problem(sidecar))
+	assert_true(CharacterHair.wear(_model, rigid), "a rigid hairstyle is worn")
+	assert_true(CharacterHair.style_node(_model, "hair") is BoneAttachment3D, "on the head bone")
 	var mesh := CharacterHair.style_mesh(_model, "hair")
 	var expected := CharacterGear.head_transform(_model, CharacterAppearance.applied_weights(_model))
 	assert_true(mesh.transform.is_equal_approx(expected), "placed by the dwarf's head fit")
@@ -216,7 +229,7 @@ func test_a_beard_put_on_a_baked_model_is_baked_at_once() -> void:
 
 func test_head_pieces_hide_the_hair_and_the_full_helm_the_beard() -> void:
 	var looks := CharacterAppearance.preset("human")
-	looks.hair = "hair_wavy_shoulder_3"
+	looks.hair = "hair_wavy_long"
 	looks.beard = "beard_forked"
 	looks.apply(_model)
 	var hair := CharacterHair.style_node(_model, "hair")

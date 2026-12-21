@@ -303,7 +303,7 @@ def build(style, out_dir, shade):
     }
     with open(sidecar, "w") as f:
         f.write(json.dumps(data, indent="\t") + "\n")
-    print(f"{PROG}: {style['id']}: {clumps} clumps, {len(style.get('braids', []))} braids, "
+    print(f"{PROG}: {style['id']}: {clumps} clumps, {len(hair_clumps.braid_specs(style))} braids, "
           f"{'/'.join(map(str, triangles))} triangles, {len(shapes)} of {len(fit_gear.shape_names(body.mesh))} "
           "body shapes")
 

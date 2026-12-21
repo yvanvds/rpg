@@ -11,7 +11,8 @@ extends GutTest
 ## - The ids of the bust cuts they replaced still name them: an appearance
 ##   (a save, an NPC's sheet) that names one wears the new style and keeps
 ##   its new id. The two tousled cuts became one style. So do the tied-up
-##   styles' (#220), the two top buns one style. Every one of the 25
+##   styles' (#220), the two top buns one style, and the long and braided
+##   styles' (#221). Every one of the 25
 ##   hairstyle ids the creator offered before #203 still names a
 ##   hairstyle.
 ## - Head pieces hide them.
@@ -34,7 +35,8 @@ const STYLES: Array[String] = ["hair_buzz_cut", "hair_crest", "hair_crop_side_pa
 ## The bust cuts each replaced. The two tousled cuts were nearly the same,
 ## and are one style now. Then the tied-up styles' (#220; tests/
 ## test_tied_hair.gd tests them as worn): the two top buns were nearly the
-## same too.
+## same too. Then the long and braided styles' (#221; tests/
+## test_braided_hair.gd tests them as worn).
 const OLD_IDS := {"hair_buzz_cut_3": "hair_buzz_cut", "hair_crest_1": "hair_crest",
 		"hair_crop_side_part_3": "hair_crop_side_part", "hair_pixie_cut_2": "hair_pixie_cut",
 		"hair_short_curls_1": "hair_short_curls", "hair_short_curls_2": "hair_springy_curls",
@@ -43,7 +45,10 @@ const OLD_IDS := {"hair_buzz_cut_3": "hair_buzz_cut", "hair_crest_1": "hair_cres
 		"hair_topknot_shaved_sides_2": "hair_topknot", "hair_topknot_shaved_sides_4": "hair_topknot_shaved",
 		"hair_top_bun_1": "hair_top_bun", "hair_top_bun_4": "hair_top_bun",
 		"hair_braided_crown_1": "hair_braided_crown", "hair_half_up_knot_3": "hair_half_up_knot",
-		"hair_high_ponytail_4": "hair_high_ponytail", "hair_low_ponytail_3": "hair_low_ponytail"}
+		"hair_high_ponytail_4": "hair_high_ponytail", "hair_low_ponytail_3": "hair_low_ponytail",
+		"hair_chin_bob_1": "hair_chin_bob", "hair_long_braid_1": "hair_long_braid",
+		"hair_twin_braids_1": "hair_twin_braids", "hair_straight_shoulder_3": "hair_straight_long",
+		"hair_wavy_shoulder_3": "hair_wavy_long"}
 ## Every hairstyle the creator offered before #203, cut from the busts.
 const BUST_IDS: Array[String] = ["hair_braided_crown_1", "hair_buzz_cut_3", "hair_chin_bob_1", "hair_crest_1",
 		"hair_crop_side_part_3", "hair_half_up_knot_3", "hair_high_ponytail_4", "hair_long_braid_1",
@@ -157,6 +162,8 @@ func test_every_old_hairstyle_id_still_loads_and_is_worn() -> void:
 		assert_eq(looks.to_dict().hair, now, "and is saved under that id")
 		assert_true(looks.apply(_model), "%s is worn" % old)
 		assert_eq(CharacterHair.worn(_model).hair.id, now)
+		# Since #221 none is a bust cut any more: every one is procedural.
+		assert_true(HairStyle.find(now).strands and HairStyle.find(now).fit == "soft", "%s is procedural" % now)
 
 
 func test_head_pieces_hide_short_hair() -> void:
