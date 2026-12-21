@@ -95,11 +95,12 @@ func _write_program(path: String, text: String) -> void:
 
 
 ## Runs run_tests.py under env with [param env] on top of a data directory of
-## its own and RPG_SKIP_LLM_TESTS=1; returns [exit code, combined output].
-func _run(args: Array, env: Array = []) -> Array:
+## its own and RPG_SKIP_LLM_TESTS=1, through the command [param wrapper] when
+## given; returns [exit code, combined output].
+func _run(args: Array, env: Array = [], wrapper: Array = []) -> Array:
 	var argv := PackedStringArray(["RPG_SKIP_LLM_TESTS=1", "FAKE_GUT=", "XDG_DATA_HOME=" + _scratch("data"),
 		"FAKE_LOG=" + _scratch("log")])
-	for item: String in env:
+	for item: String in env + wrapper:
 		argv.append(item)
 	argv.append(ProjectSettings.globalize_path(RUN_TESTS))
 	for item: String in args:
@@ -119,8 +120,8 @@ func _live_env() -> Array:
 
 
 ## --list's output as {shard: its scripts}.
-func _listed(args: Array, env: Array = []) -> Dictionary:
-	var result := _run(["--list"] + args, env)
+func _listed(args: Array, env: Array = [], wrapper: Array = []) -> Dictionary:
+	var result := _run(["--list"] + args, env, wrapper)
 	assert_eq(result[0], 0, result[1])
 	var shards := {}
 	for line: String in result[1].split("\n", false):
@@ -195,6 +196,28 @@ func test_the_asset_tests_run_only_with_assets() -> void:
 	for count in [1, 4]:
 		assert_eq(_all_scripts(_listed(["--shards", str(count), "--assets"])), _gut_scripts(true),
 				"with --assets, %d shards have both sets, each script once" % count)
+
+
+## Without --shards, the game tests get one shard per 2 cores, at most 12, and
+## a run with --assets one per 6, at most 4 (#239): a shard of game tests
+## keeps less than half a core busy, one that runs Blender about 4. Checked
+## with run_tests.py on as many of the CPUs this process may use as there are.
+func test_the_default_shards_follow_the_cores_and_the_set() -> void:
+	if OS.execute("sh", PackedStringArray(["-c", "command -v taskset"])) != 0:
+		pending("taskset is not available")
+		return
+	var output := []
+	OS.execute("python3", PackedStringArray(["-c", "import os; print(*sorted(os.sched_getaffinity(0)))"]), output)
+	var cpus := "".join(output).strip_edges().split(" ", false)
+	assert_gt(cpus.size(), 0, "the CPUs this process may use")
+	for cores: int in [1, 2, 6, 12, 24, 30]:
+		if cores > cpus.size():
+			continue
+		var wrapper := ["taskset", "-c", ",".join(cpus.slice(0, cores))]
+		assert_eq(_listed([], [], wrapper).size(), clampi(floori(cores / 2.0), 1, 12),
+				"the game tests on %d cores" % cores)
+		assert_eq(_listed(["--assets"], [], wrapper).size(), clampi(floori(cores / 6.0), 1, 4),
+				"--assets on %d cores" % cores)
 
 
 ## A copy of run_tests.py in a scratch checkout with a test script in each
