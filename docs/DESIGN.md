@@ -3176,7 +3176,9 @@ GPU: the goatee, the handlebar moustache, the boxed beard, the short boxed
 beard (new: its bust could not be cut, #170, #174), the forked, full, spade
 and braided beards and the long wild beard. The owner approved them on
 2026-12-21 (#223); #225 rebuilt every one with the fixes below, and the
-owner approved them again as rebuilt on 2026-12-21 (#229). The tool's additions are
+owner approved them again as rebuilt on 2026-12-21 (#229). #230
+rebuilt all nine for its collar fix and set them to `draft`; the owner
+had already approved them, so they are `approved` again (#235). The tool's additions are
 general, for the hair to come (#204) as much as the beards:
 
 - **Their own frame.** A beard's angles and points are taken from
