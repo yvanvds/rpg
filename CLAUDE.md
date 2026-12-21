@@ -61,17 +61,22 @@ Godot 4.8 binary on `PATH`. All commands are headless and need no display.
 
 Measured on the owner's machine (24 cores, so 8 checks at a time and 4 shards,
 Blender installed) with nothing else running: gate 1 takes about 17 s (#184;
-93 s with one check after another), and gate 2 (measured in #181) about 270 s
-with `RPG_SKIP_LLM_TESTS=1`, or about 505 s with the live-LLM tests, which run
-after the shards, in one process with the caller's `user://`.
+93 s with one check after another), and gate 2 (measured again in #233) about
+340 s with `RPG_SKIP_LLM_TESTS=1`. The live-LLM tests run after the shards, in
+one process with the caller's `user://`; in #181 they added about 235 s.
 The same tests in one process
 (`godot --headless -s addons/gut/gut_cmdln.gd -gdir=res://tests -ginclude_subdirs -gexit`,
-as CI runs them) took about 825 s there without the live tests. Give a command
-that runs gate 2 at least twice these times before cutting it off.
+as CI runs them) took about 825 s there without the live tests in #181, before
+the hair tests. Give a command that runs gate 2 at least twice these times
+before cutting it off.
 
-Most of gate 2 is the tests that run Blender (`tests/test_cleanup_*.gd`). It
-takes at least as long as its longest script, so split a script that grows
-past a shard's share; each run prints its slowest ones.
+Most of gate 2 is the tests that run Blender (`tests/test_build_hair.gd`, about
+230 s, and `tests/test_cleanup_*.gd`). It takes at least as long as its longest
+script, so split a script that grows past a shard's share (about 335 s in
+#233). `tools/run_tests.py` deals the scripts out by the times in its
+`SECONDS`; each run prints its slowest scripts, timed whole with
+`before_all()` and `after_all()`, and the ones far off from `SECONDS`:
+update it from those.
 
 There is no formatter or linter gate yet.
 

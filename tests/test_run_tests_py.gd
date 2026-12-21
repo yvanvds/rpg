@@ -7,16 +7,21 @@ extends GutTest
 
 const RUN_TESTS := "res://tools/run_tests.py"
 const RUN_LLM_TESTS := "res://tools/run_llm_tests.sh"
+const TIMES_HOOK := "res://tools/gut_script_times.gd"
+## A script that spends its time in before_all() and after_all().
+const SLOW_SETUP := "res://tests/fixtures/run_tests/slow_setup.gd"
 const SCRATCH := "user://test_run_tests_py/"
 ## Scripts that $FAKE_GUT names in these tests.
 const VICTIM := "tests/test_run_tests_py.gd"
 
 ## $FAKE_GUT is mode=script: fail (a test fails), empty (it runs no tests),
-## missing (GUT left it out, as it does a script that doesn't parse), and, for
-## the whole process that runs the script, nothing (no results, exit 0, as
-## without an import cache), crash (no results) and exit (results, exit 1).
-## Each process leaves a file in $FAKE_LOG with its user data directory, when
-## it started and ended, and its scripts.
+## missing (GUT left it out, as it does a script that doesn't parse), slow (it
+## passes, and the timing hook writes 1000 s for it in two parts, as for an
+## inner test class, where JUnit has 0.5 s) and, for the whole process that
+## runs the script, nothing (no results, exit 0, as without an import cache),
+## crash (no results) and exit (results, exit 1). Each process leaves a file in
+## $FAKE_LOG with its user data directory, when it started and ended, its
+## scripts and its pre-run hook.
 const FAKE_GODOT := """#!/usr/bin/env python3
 import json, os, sys, time
 started = time.time()
@@ -40,10 +45,14 @@ if not (mine and mode in ("nothing", "crash")):
                 f.write('<testcase name="test_fake" status="pass" time="0.5"></testcase>')
             f.write('</testsuite>\\n')
         f.write('</testsuites>')
+if mine and mode == "slow":
+    with open(os.environ["RPG_GATE2_TIMES"], "w") as f:
+        f.write("600.000\\tres://%s\\n400.000\\tres://%s\\n" % (victim, victim))
 print("fake output")
 time.sleep(0.2)
 with open(os.path.join(os.environ["FAKE_LOG"], "%d.json" % os.getpid()), "w") as f:
-    json.dump({"data": os.environ["XDG_DATA_HOME"], "started": started, "ended": time.time(), "scripts": scripts}, f)
+    json.dump({"data": os.environ["XDG_DATA_HOME"], "started": started, "ended": time.time(), "scripts": scripts,
+               "hook": args.get("-gpre_run_script", "")}, f)
 sys.exit(1 if mine and mode in ("crash", "exit", "fail") else 0)
 """
 
@@ -240,3 +249,49 @@ func test_the_slow_scripts_it_knows_exist() -> void:
 	assert_gt(known.size(), 10)
 	for entry in known:
 		assert_true(FileAccess.file_exists("res://" + entry.get_string(1)), "%s exists" % entry.get_string(1))
+
+
+## The script times it prints are the timing hook's, not the JUnit ones
+## (#233), and it names the scripts whose time is far off from SECONDS.
+func test_it_times_each_script_whole_and_names_those_far_off_from_seconds() -> void:
+	var result := _fake_run("slow=" + VICTIM)
+	assert_eq(result[0], 0, result[1])
+	for process: Dictionary in _processes():
+		assert_eq(process.hook, TIMES_HOOK, "each process runs GUT with the timing hook")
+	var slowest := ""
+	var off := ""
+	for line: String in result[1].split("\n"):
+		if line.begins_with("slowest: "):
+			slowest = line
+		elif line.begins_with("off from SECONDS"):
+			off = line
+	assert_true(slowest.begins_with("slowest: %s 1000 s," % VICTIM),
+		"the hook's time, its parts added up, comes first: " + slowest)
+	assert_string_contains(off, "%s 1000 s (SECONDS: " % VICTIM, "and is far off from SECONDS")
+	assert_false(off.contains("tests/test_items.gd"), "a quick script that SECONDS leaves out is not: " + off)
+
+
+## The timing hook in a real GUT run counts before_all() and after_all(),
+## which GUT's JUnit results leave out (#233).
+func test_the_timing_hook_counts_before_all_and_after_all() -> void:
+	var times := _scratch("hook.times")
+	var xml := _scratch("hook.xml")
+	var output := []
+	var code := OS.execute("env", PackedStringArray(["XDG_DATA_HOME=" + _scratch("hook_data"),
+		"RPG_GATE2_TIMES=" + times, OS.get_executable_path(), "--headless",
+		"--path", ProjectSettings.globalize_path("res://"), "-s", "res://addons/gut/gut_cmdln.gd", "-gconfig=",
+		"-gdisable_colors", "-gexit", "-gtest=" + SLOW_SETUP, "-gjunit_xml_file=" + xml,
+		"-gpre_run_script=" + TIMES_HOOK]), output, true)
+	assert_eq(code, 0, "".join(output))
+	var lines := FileAccess.get_file_as_string(times).strip_edges().split("\n", false)
+	assert_eq(lines.size(), 1, "one line for the one script: %s" % [lines])
+	var parts := lines[0].split("\t") if lines.size() == 1 else PackedStringArray(["0", ""])
+	assert_eq(parts[1], SLOW_SETUP, "it names the script")
+	var constants := (load(SLOW_SETUP) as GDScript).get_script_constant_map()
+	var setup: float = (constants.BEFORE_ALL_MSEC + constants.AFTER_ALL_MSEC) / 1000.0
+	assert_between(float(parts[0]), setup, setup + 5.0, "its time includes before_all() and after_all()")
+	var junit := RegEx.create_from_string("<testsuite name=\"[^\"]*slow_setup\\.gd\"[^>]* time=\"([\\d.]+)\"") \
+		.search(FileAccess.get_file_as_string(xml))
+	assert_not_null(junit, "the JUnit results have the script")
+	if junit != null:
+		assert_lt(float(junit.get_string(1)), 0.5, "and leave that time out")
