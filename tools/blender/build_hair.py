@@ -22,9 +22,11 @@ For each style:
    take the hair on the back. In between, the one blends into the other.
    The skin it follows is the body's in REST_ZONES, so not the ears or the
    arms. A beard does the same from lower down, with the neck in between
-   (#218): rigid on the head down to under the chin (BEARD_HEAD_DOWN_TO),
-   then easing onto the neck bone (BEARD_NECK_FROM), which turns half as far
-   as the head, and onto the body's skin from the chest (BEARD_BODY_FROM).
+   (#218): rigid on the head down to the mouth (BEARD_HEAD_DOWN_TO), then
+   easing onto the neck bone (BEARD_NECK_FROM), which turns half as far as
+   the head, and onto the body's skin from the chest (BEARD_BODY_FROM);
+   to the side, below the jaw line (jaw_line()), onto the skin sooner. The
+   hair on the chin's skin stays on the head (BEARD_HUG; #230).
    Each of a beard's vertices is weighted, and shaped (step 3), as the
    point on its clump's unbent line would be (hair_clumps.Clump.anchors()):
    a curl moves as one. A beard's braid hangs (#225; hair_clumps.
@@ -102,17 +104,39 @@ FALLBACK_BONE = "spine_03"
 # its chin) and follows the body from this one (its collar) down.
 HEAD_DOWN_TO = 1.64
 BODY_FROM = 1.49
-# A beard's (#205, #218): rigid on the head down to under the chin, then
+# A beard's (#205, #218): rigid on the head down to the mouth, then
 # easing onto the neck bone, which turns half as far as the head
 # (tools/render_hair.gd's turn_head), and onto the body's skin from the
 # chest. Followed by the skin nearest it all the way down, a long beard
 # folded where the chin's weight met the chest's as the head turned (#205);
 # going from the head straight to the chest, its lower half swung sideways
-# and its braids far out (#218).
-BEARD_HEAD_DOWN_TO = 1.56
-BEARD_NECK_FROM = 1.48
-BEARD_BODY_FROM = 1.32
+# and its braids far out (#218). Rigid on the head down to under the chin
+# (1.56, 1.48 and 1.32 before #230), the side of a long beard swung out
+# over the collar with the jaw and dipped behind a chest piece's collar on
+# the dwarf, whose neck is short: it now eases onto the neck from higher
+# up, and onto the body sooner.
+BEARD_HEAD_DOWN_TO = 1.60
+BEARD_NECK_FROM = 1.52
+BEARD_BODY_FROM = 1.40
 NECK_BONE = "neck_01"
+# What keeps a beard on the head above BEARD_NECK_FROM all the same (#230):
+# above BEARD_FACE_FROM, the mouth, the face is the head's (a moustache's
+# ends, whose anchors lie lower, too); and hair within BEARD_HUG (metres) of
+# the skin the head carries follows the head as that skin does, so the chin
+# does not turn out through the hair on it. Under BEARD_FACE_FROM the face's
+# hold eases off over BEARD_FACE_EASE (metres).
+BEARD_FACE_FROM = 1.60
+BEARD_FACE_EASE = 0.005
+BEARD_HUG = 0.02
+# The jaw line (#230; jaw_line()): in slices JAW_SLICE wide (metres) across
+# the front of the head (in front of JAW_FRONT, Blender's y), the lowest
+# skin the head carries by at least JAW_WEIGHT. It rises from the chin to
+# the ears; a beard goes onto the body that much higher to the side
+# (hair_weights()).
+JAW_WEIGHT = 0.5
+JAW_FRONT = 0.02
+JAW_SLICE = 0.01
+JAW_WIDE = 0.1
 # The skin hair follows and takes its shapes from.
 REST_ZONES = ("head", "face", "neck", "torso", "shoulders", "hips")
 # Smoothing passes over the body's weights under the hair, so a clump whose
@@ -170,10 +194,14 @@ def hair_weights(obj, body, surface, table, beard=False, anchors=None, hang=None
     [hang] (hair_scalp.Piece: a braid's, #225) stays on the neck bone by
     that share where it would go onto the body: a braid hangs from the
     chin, rather than its end staying on the chest as its top turns with
-    the head."""
+    the head. A beard's face (above BEARD_FACE_FROM) and the hair on the
+    skin the head carries (within BEARD_HUG) stay on the head; to the side,
+    below the jaw line (jaw_line()), it goes onto the body as much higher
+    as the jaw line is there than under the chin (#230)."""
     co = hair_body.coords(obj) if anchors is None else anchors
-    corners, weights, _, _ = surface.nearest(co)
+    corners, weights, location, _ = surface.nearest(co)
     under = (table[corners] * weights[:, :, None]).sum(axis=1)
+    on_head_skin = under[:, HAIR_BONES.index(HEAD_BONE)].copy()
     # The head's share is the height's alone (head_share()): the skin
     # under a clump's top is the head's, and smoothed down the clump it
     # would carry the head into the hair on the back.
@@ -188,13 +216,35 @@ def hair_weights(obj, body, surface, table, beard=False, anchors=None, hang=None
     if beard:
         neck = numpy.zeros(len(HAIR_BONES))
         neck[HAIR_BONES.index(NECK_BONE)] = 1.0
-        share = head_share(co[:, 2], BEARD_HEAD_DOWN_TO, BEARD_NECK_FROM)[:, None]
-        on_neck = head_share(co[:, 2], BEARD_NECK_FROM, BEARD_BODY_FROM)[:, None]
+        off_skin = numpy.linalg.norm(co - location, axis=1)
+        share = numpy.maximum.reduce([
+            head_share(co[:, 2], BEARD_HEAD_DOWN_TO, BEARD_NECK_FROM),
+            head_share(hair_body.coords(obj)[:, 2], BEARD_FACE_FROM, BEARD_FACE_FROM - BEARD_FACE_EASE),
+            on_head_skin * head_share(-off_skin, 0.0, -BEARD_HUG)])[:, None]
+        jaw = jaw_line(body, table)
+        on_neck = head_share(co[:, 2] - (jaw(co[:, 0]) - jaw(numpy.zeros(1))), BEARD_NECK_FROM,
+                             BEARD_BODY_FROM)[:, None]
         if hang is not None:
             on_neck = numpy.maximum(on_neck, hang[:, None])
         return strongest(head * share + (neck * on_neck + under * (1 - on_neck)) * (1 - share))
     share = head_share(co[:, 2])[:, None]
     return strongest(head * share + under * (1 - share))
+
+
+def jaw_line(body, table):
+    """The jaw line of [body] (#230): a function of x (n,) that gives the
+    height (n,) of the lowest skin in front that the head carries (by
+    [table], body.weights(HAIR_BONES)) that far to the side, never lower
+    further out (JAW_WEIGHT, JAW_FRONT, JAW_SLICE, JAW_WIDE)."""
+    on_head = table[:, HAIR_BONES.index(HEAD_BONE)] >= JAW_WEIGHT
+    front = body.co[:, 1] < JAW_FRONT
+    across = numpy.abs(body.co[:, 0])
+    middles = numpy.arange(0.0, JAW_WIDE + JAW_SLICE / 2, JAW_SLICE)
+    lows = numpy.array([body.co[on_head & front & (numpy.abs(across - x) <= JAW_SLICE / 2), 2].min(initial=numpy.inf)
+                        for x in middles])
+    found = numpy.isfinite(lows)
+    middles, lows = middles[found], numpy.maximum.accumulate(lows[found])
+    return lambda x: numpy.interp(numpy.abs(x), middles, lows)
 
 
 def strongest(mixed):

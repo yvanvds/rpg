@@ -102,21 +102,27 @@ const PIECE_REACH := 0.1
 ## With the head turned, the jaw swings out over the collar, and the long
 ## beards bend from the chin, rigid on the head, over the neck to the
 ## chest, which keeps the tip: on the dwarf, whose neck is short, the side
-## of a beard dips behind the collar and a little into the body (measured
-## in #218: at most 8.7%, 7.8% and 7.7% covered, 0.9%, 0.9% and 1.6%
-## inside, the long wild beard on the dwarf with the head turned right, in
-## the breastplate; in #205, 10.0%, 9.9% and 9.4%, and 2.4%, 2.4% and
-## 2.1%). Its tip followed the head too, it swung through the breastplate;
-## followed by the skin nearest it all the way down, it folded.
-const COVERED_HEAD_TURNED: Array[float] = [0.1, 0.1, 0.1]
-const INSIDE_BODY_HEAD_TURNED: Array[float] = [0.02, 0.02, 0.03]
+## of a beard dips behind the collar a little. Since #230 a beard is rigid
+## on the head only on the face and on the chin's skin, eases onto the neck
+## from higher up and, to the side, below the jaw line, onto the body sooner
+## (tools/blender/build_hair.py): at most 2.7%, 3.7% and 5.2% covered, the
+## long wild beard on the dwarf in the breastplate, and 0.3%, 0.4% and 1.4%
+## of a beard inside the body. Before, the side under the chin swung out
+## with the jaw behind the collar: 9.1%, 8.9% and 8.4% covered, 1.4%, 1.6%
+## and 1.7% inside (#225; #218: 8.7%, 7.8% and 7.7%; #205: 10.0%, 9.9%
+## and 9.4%). Its tip followed the head too (#205), it swung through the
+## breastplate; followed by the skin nearest it all the way down, it
+## folded.
+const COVERED_HEAD_TURNED: Array[float] = [0.04, 0.05, 0.06]
+const INSIDE_BODY_HEAD_TURNED: Array[float] = [0.01, 0.01, 0.02]
 
 ## Turned, the braided beard's braids follow the chin round (#225): the
 ## ends of its braids (below BRAID_ENDS, y on the neutral body) move to the
 ## side at least BRAID_FOLLOWS as far as its chin (from CHIN_LOW up to
 ## MOUTH, in front of FACE_FRONT_HEAD) does. Weighted by height alone, its
 ## top on the chin and its ends on the chest, they swung out diagonally
-## (measured: 0.27 on the human, 0.30 on the dwarf; now 0.49 and 0.57).
+## (measured: 0.27 on the human, 0.30 on the dwarf; #225: 0.49 and 0.57;
+## #230: 0.58 and 0.64).
 const BRAIDED := "beard_braided"
 const BRAID_ENDS := 1.40
 const CHIN_LOW := 1.53
