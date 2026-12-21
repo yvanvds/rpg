@@ -24,11 +24,12 @@ extends RefCounted
 ## old ids it "replaces": a character or a save that names one gets it. The
 ## styles are loaded once and shared.
 ##
-## A style that "rides_joints" (the procedural ones, #215) keeps the
-## unshaped body's skin when worn, so the joints the body shapes move carry
-## it; its blend shapes hold only what is left of each shape's move once
-## that is taken out (CharacterHair). The others take the body's fitted
-## skin, and their shapes carry the whole move.
+## Every style rides the joints the body shapes move (its sidecar says
+## "rides_joints": true, #215): it keeps the unshaped body's skin when worn,
+## so the moved joints carry it, and its blend shapes hold only what is left
+## of each shape's move once that is taken out (CharacterHair). The other
+## way, the body's fitted skin with shapes that carry the whole move, which
+## no style had used since #215, was dropped in #231.
 
 const HAIR_DIR := "res://assets/hair/"
 const KINDS: Array[String] = ["hair", "beard"]
@@ -59,10 +60,6 @@ var kind := ""
 var shade := 0.25
 ## The albedo texture's path.
 var albedo := ""
-## Whether the style rides the joints the body shapes move (#215): it
-## keeps the unshaped body's skin, and its shapes hold only what the joints
-## do not carry.
-var rides_joints := false
 ## Its triangle count at each level of detail (one entry when it has none).
 var lods := PackedInt32Array()
 ## The old ids it takes the place of.
@@ -165,7 +162,6 @@ static func from_dict(data: Variant, dir := HAIR_DIR) -> HairStyle:
 	style.kind = data.kind
 	style.shade = float(data.shade)
 	style.albedo = data.albedo
-	style.rides_joints = data.get("rides_joints", false)
 	for count: Variant in data.get("lods", []):
 		style.lods.append(int(count))
 	for old: Variant in data.get("replaces", []):
@@ -184,16 +180,18 @@ static func dict_problem(data: Variant) -> String:
 	if not data.kind in KINDS:
 		return "unknown kind \"%s\" (expected one of %s)" % [data.kind, ", ".join(KINDS)]
 	# The only fit and the only way of drawing since #228: the rigid fit and
-	# the material without strands were the bust cuts' (#206).
+	# the material without strands were the bust cuts' (#206). And the only
+	# way of following the shapes since #231: no style had taken the body's
+	# fitted skin since #215.
 	if not data.get("fit") is String or data.fit != "soft":
 		return "\"fit\" must be \"soft\""
 	if not data.get("strands") is bool or not data.strands:
 		return "\"strands\" must be true"
+	if not data.get("rides_joints") is bool or not data.rides_joints:
+		return "\"rides_joints\" must be true"
 	var shade_value: Variant = data.get("shade")
 	if not (shade_value is float or shade_value is int) or shade_value <= 0.0 or shade_value > 1.0:
 		return "\"shade\" must be a luminance above 0, up to 1"
-	if not data.get("rides_joints", false) is bool:
-		return "\"rides_joints\" must be true or false"
 	var counts: Variant = data.get("lods", [])
 	if not counts is Array or not counts.all(func(n: Variant) -> bool: return (n is int or n is float) and n > 0):
 		return "\"lods\" must be the triangle counts of its levels of detail"

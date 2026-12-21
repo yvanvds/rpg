@@ -124,7 +124,7 @@ func test_each_style_is_soft_in_strands_and_within_its_budget() -> void:
 		assert_not_null(style, "%s is in assets/hair/" % id)
 		if style == null:
 			continue
-		assert_eq([style.kind, style.rides_joints], ["hair", true], id)
+		assert_eq(style.kind, "hair", id)
 		assert_true(id in HairStyle.ids("hair"), "the creator lists %s" % id)
 		assert_eq(style.lod_count(), BUDGET.size(), "%s has every level of detail" % id)
 		for lod in style.lod_count():

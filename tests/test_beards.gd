@@ -179,7 +179,7 @@ func test_each_beard_is_soft_in_strands_and_within_its_budget() -> void:
 		assert_not_null(style, "%s is in assets/hair/" % id)
 		if style == null:
 			continue
-		assert_eq([style.kind, style.rides_joints], ["beard", true], id)
+		assert_eq(style.kind, "beard", id)
 		assert_eq(style.lod_count(), BUDGET.size(), "%s has every level of detail" % id)
 		for lod in style.lod_count():
 			var triangles: int = style.get_lod_mesh(lod).surface_get_array_index_len(0) / 3

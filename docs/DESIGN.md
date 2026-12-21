@@ -2683,10 +2683,11 @@ no hairstyle is cut from a bust any more, and #206 retired the bust cut
   would cut through them as the head turns.
 - **The hair rides the joints the shapes move** (#215). `CharacterAppearance`
   moves the skeleton's joints with the body shapes (each shape's joint
-  offsets in `blend_shapes.json`) and gives the body, the gear and the
-  beards a fitted skin whose bind poses take the move back out, so their
-  shapes carry the whole move and a mesh does not move twice. A procedural
-  style's sidecar says `"rides_joints": true` instead: `CharacterHair`
+  offsets in `blend_shapes.json`) and gives the body and the gear a
+  fitted skin whose bind poses take the move back out, so their shapes
+  carry the whole move and a mesh does not move twice. Every style (the
+  beards too, since #205) rides the joints instead, and its sidecar says
+  `"rides_joints": true` (see "One format" below): `CharacterHair`
   gives it the unshaped body's skin (`CharacterAppearance.original_skin`),
   which `apply` leaves on it (`CharacterAppearance.META_RIDES_JOINTS`), so
   skinning carries each vertex by its bones' joint offsets, weighted by its
@@ -2829,7 +2830,14 @@ no hairstyle is cut from a bust any more, and #206 retired the bust cut
   shoulders, and a procedural style is rigid on the head above the chin
   by its skin weights anyway (see "Long hair moves with the body by skin
   weights" above). Saves are unaffected: they name ids, which
-  `"replaces"` maps.
+  `"replaces"` maps. Every style also rides the joints (decided in #231):
+  a sidecar must say `"rides_joints": true`, or `HairStyle` refuses it.
+  The other way, a style on the body's fitted skin whose shapes carry the
+  whole move (as the body's and the gear's do), was removed rather than
+  kept, as no style had used it since #215 and `build_hair.py` writes
+  only shapes with the joints' move taken out, which on the fitted skin
+  would leave the hair behind the body (see "The hair rides the joints
+  the shapes move" above).
 - **Head pieces hide them** ([Gear](#gear)): the cap, the headscarf and
   the open helmet hide the hairstyle; the full helm, which hides the face,
   hides the beard too.

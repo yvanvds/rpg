@@ -149,7 +149,7 @@ func test_each_short_style_is_soft_in_strands_and_within_its_budget() -> void:
 		assert_not_null(style, "%s is in assets/hair/" % id)
 		if style == null:
 			continue
-		assert_eq([style.kind, style.rides_joints], ["hair", true], id)
+		assert_eq(style.kind, "hair", id)
 		assert_true(id in HairStyle.ids("hair"), "the creator lists %s" % id)
 		assert_eq(style.lod_count(), BUDGET.size(), "%s has every level of detail" % id)
 		for lod in style.lod_count():
@@ -190,7 +190,7 @@ func test_every_old_hairstyle_id_still_loads_and_is_worn() -> void:
 		assert_true(looks.apply(_model), "%s is worn" % old)
 		assert_eq(CharacterHair.worn(_model).hair.id, now)
 		# Since #221 none is a bust cut any more: every one is procedural.
-		assert_true(HairStyle.find(now).rides_joints, "%s is procedural" % now)
+		assert_true(FileAccess.file_exists("res://tools/blender/hair/%s.json" % now), "%s is procedural" % now)
 
 
 func test_head_pieces_hide_short_hair() -> void:
