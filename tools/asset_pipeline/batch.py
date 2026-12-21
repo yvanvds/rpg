@@ -4,15 +4,15 @@ batch format, its validation, and what every pipeline script shares.
 A batch is asset_batches/<batch>.json:
 
     {
-        "batch": "hair_01",              # the file's name, without .json
+        "batch": "props_01",             # the file's name, without .json
         "description": "…",
         "assets": [
             {
-                "id": "crop_side_part",  # [a-z][a-z0-9_]*, unique in the batch
-                "kind": "hair",          # a kind in kinds.json
+                "id": "oak_stool",       # [a-z][a-z0-9_]*, unique in the batch
+                "kind": "furniture",     # a kind in kinds.json
                 "prompt": "…",           # the subject, in plain words
                 "style": "painterly_v5", # a style block in styles.json
-                "framing": "hair_on_mannequin_3q",  # a framing preset there
+                "framing": "prop_3q",    # a framing preset there
                 "variants": 4,           # images to make, 1 to 16
                 "seed": 1000,            # variant n (from 1) uses seed + n - 1
                 "size_m": 0.45,          # optional, models only: the longest side, metres
@@ -35,6 +35,11 @@ where `git clean -fdx` would delete them: set RPG_ASSET_DATA (to
 ~/rpg-asset-data, say). Only the cleaned assets that
 tools/blender/cleanup_generated.py and finish_textures.py write are
 committed.
+
+A kind or a framing preset marked "retired" (kinds.json, styles.json; the
+hair and beard busts, #232) stays only for the records that name it: a
+batch that is only read (to cull, clean or record it) may name one, but a
+batch generate_images.py makes and a new queue request may not.
 
 Standard library only, so --dry-run runs anywhere, without a GPU, and
 inside Blender's Python.
@@ -127,6 +132,8 @@ class Config:
                                      "would put it into every asset; name materials and parts in each "
                                      "asset's prompt instead")
         for name, framing in self.framings.items():
+            if not isinstance(framing.get("retired", False), bool):
+                errors.append(f"framing preset \"{name}\": \"retired\" must be true or false")
             for key in ("template", "lighting"):
                 for term in self.forbidden_in(framing.get(key, "")):
                     errors.append(f"framing preset \"{name}\" names \"{term}\"")
@@ -139,6 +146,8 @@ class Config:
             raise BatchError(styles_path, errors)
         kind_errors = []
         for name, kind in self.kinds.items():
+            if not isinstance(kind.get("retired", False), bool):
+                kind_errors.append(f"kind \"{name}\": \"retired\" must be true or false")
             makes = kind.get("makes")
             if makes not in MAKES:
                 kind_errors.append(f"kind \"{name}\": \"makes\" is {json.dumps(makes)}; it must be one of "
@@ -160,6 +169,15 @@ class Config:
     def makes(self, kind):
         """What the kind named [kind] makes: "model" or "texture"."""
         return self.kinds[kind]["makes"]
+
+    def kind_retired(self, kind):
+        """Whether the kind named [kind] is retired: kept only for the
+        records that name it."""
+        return self.kinds.get(kind, {}).get("retired", False) is True
+
+    def framing_retired(self, framing):
+        """Whether the framing preset named [framing] is retired."""
+        return self.framings.get(framing, {}).get("retired", False) is True
 
     def forbidden_in(self, text):
         """The forbidden terms (names of games, studios and artists, and
@@ -223,20 +241,21 @@ class Batch:
         return os.path.join(out, self.name)
 
 
-def load(path, config=None):
+def load(path, config=None, allow_retired=True):
     """The batch at [path], validated; raises BatchError listing every
-    problem."""
+    problem. With [allow_retired] false, a retired kind or framing is one
+    (a batch to make, not only to read)."""
     config = config or Config()
     data = read_json(path)
-    errors = validate(data, config, os.path.splitext(os.path.basename(path))[0])
+    errors = validate(data, config, os.path.splitext(os.path.basename(path))[0], allow_retired)
     if errors:
         raise BatchError(path, errors)
     return Batch(path, data, config)
 
 
-def validate(data, config, expected_name):
+def validate(data, config, expected_name, allow_retired=True):
     """Every problem with the batch [data], as messages; empty when it is
-    valid."""
+    valid. With [allow_retired] false, a retired kind or framing is one."""
     if not isinstance(data, dict):
         return ["the batch must be a JSON object"]
     errors = []
@@ -259,7 +278,7 @@ def validate(data, config, expected_name):
             continue
         if isinstance(asset.get("id"), str):
             where = f"assets[{i}] ({asset['id']})"
-        errors.extend(f"{where}: {error}" for error in validate_asset(asset, config))
+        errors.extend(f"{where}: {error}" for error in validate_asset(asset, config, allow_retired))
         asset_id = asset.get("id")
         if isinstance(asset_id, str):
             if asset_id in seen:
@@ -272,7 +291,10 @@ def _is_int(value):
     return isinstance(value, int) and not isinstance(value, bool)
 
 
-def validate_asset(asset, config):
+def validate_asset(asset, config, allow_retired=True):
+    """Every problem with the batch entry [asset]. With [allow_retired]
+    false, naming a retired kind or framing is one: a record may, a new
+    request or a batch to make may not."""
     errors = []
     for key in sorted(set(asset) - ASSET_KEYS):
         errors.append(f"unknown key \"{key}\" (expected {', '.join(sorted(ASSET_KEYS))})")
@@ -287,6 +309,9 @@ def validate_asset(asset, config):
     kind = asset.get("kind")
     if "kind" in asset and kind not in config.kinds:
         errors.append(f"unknown kind {json.dumps(kind)} (expected one of {', '.join(config.kinds)})")
+    elif "kind" in asset and not allow_retired and config.kind_retired(kind):
+        errors.append(f"the kind \"{kind}\" is retired: it stays in kinds.json only for the batches, requests "
+                      "and sessions made with it, and no new asset may be made of it")
     prompt = asset.get("prompt")
     if "prompt" in asset:
         if not isinstance(prompt, str) or not prompt.strip():
@@ -308,9 +333,14 @@ def validate_asset(asset, config):
         if framing not in config.framings:
             errors.append(f"unknown framing preset {json.dumps(framing)} "
                           f"(expected one of {', '.join(config.framings)})")
-        elif kind in config.kinds and kind not in config.framings[framing].get("kinds", []):
-            errors.append(f"framing preset \"{framing}\" is not for {kind} "
-                          f"(it is for {', '.join(config.framings[framing].get('kinds', []))})")
+        else:
+            if not allow_retired and config.framing_retired(framing):
+                errors.append(f"the framing preset \"{framing}\" is retired: it stays in styles.json only for "
+                              "the batches, requests and sessions made with it, and no new image may be made "
+                              "with it")
+            if kind in config.kinds and kind not in config.framings[framing].get("kinds", []):
+                errors.append(f"framing preset \"{framing}\" is not for {kind} "
+                              f"(it is for {', '.join(config.framings[framing].get('kinds', []))})")
     variants = asset.get("variants")
     if "variants" in asset and (not _is_int(variants) or not 1 <= variants <= MAX_VARIANTS):
         errors.append(f"\"variants\" {json.dumps(variants)} must be a whole number from 1 to {MAX_VARIANTS}")
@@ -343,7 +373,7 @@ def validate_asset(asset, config):
 def parser(description):
     """An argparse parser with the arguments every pipeline script takes."""
     p = argparse.ArgumentParser(description=description)
-    p.add_argument("batch", help="the batch file, e.g. asset_batches/hair_01.json")
+    p.add_argument("batch", help="the batch file, e.g. asset_batches/trees_01.json")
     p.add_argument("--out", default=DEFAULT_OUT,
                    help=f"where the raw outputs go: <out>/<batch>/ (default: ${DATA_ENV}, else asset_runs/ "
                         f"in the repo; now {DEFAULT_OUT})")
@@ -352,14 +382,14 @@ def parser(description):
     return p
 
 
-def load_or_exit(prog, path):
+def load_or_exit(prog, path, allow_retired=True):
     """load(), or exit with status 2 and every problem, one per line.
     Prints the config's warnings first."""
     try:
         config = Config()
         for warning in config.warnings:
             print(f"{prog}: {STYLES_PATH}: warning: {warning}", file=sys.stderr)
-        return load(path, config)
+        return load(path, config, allow_retired)
     except BatchError as e:
         lines = [f"{prog}: {e.path}: {error}" for error in e.errors]
         lines.append(f"{prog}: the batch is not valid; nothing was done")

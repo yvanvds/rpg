@@ -2,7 +2,7 @@
 """Text to image for the AI asset pipeline (docs/ASSET_PIPELINE.md), with
 Z-Image Turbo.
 
-    python3 tools/asset_pipeline/generate_images.py asset_batches/hair_01.json [--out DIR] [--dry-run] [--force]
+    python3 tools/asset_pipeline/generate_images.py asset_batches/<batch>.json [--out DIR] [--dry-run] [--force]
 
 Writes each variant of each asset in the batch as <out>/<batch>/<id>_<n>.png
 and records it in <out>/<batch>/manifest.json: its prompt, seed, size and
@@ -12,7 +12,9 @@ took it away (cull.py), so a culled image never comes back; --force makes
 every image again.
 
 --dry-run validates the batch and prints every prompt and file it would
-make. It needs only the standard library: no GPU, no torch.
+make. It needs only the standard library: no GPU, no torch. A batch that
+names a retired kind or framing (batch.py) is refused, dry run or not:
+nothing new is made of one (#232).
 
 The model is the diffusers ZImagePipeline from Tongyi-MAI/Z-Image-Turbo
 (Apache-2.0; docs/DESIGN.md, "AI pipeline licences"), pinned to a revision.
@@ -72,7 +74,7 @@ def main():
     parser = batches.parser(__doc__.splitlines()[0])
     parser.add_argument("--force", action="store_true", help="make every image again")
     args = parser.parse_args()
-    batch = batches.load_or_exit(PROG, args.batch)
+    batch = batches.load_or_exit(PROG, args.batch, allow_retired=False)
     run_dir = batch.run_dir(args.out)
     todo, skipped = plan(batch, run_dir, args.force)
 

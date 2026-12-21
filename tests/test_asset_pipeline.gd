@@ -2,7 +2,9 @@ extends GutTest
 ## The AI asset pipeline's scripts (docs/ASSET_PIPELINE.md) validate a batch
 ## before they do anything: each one's --dry-run passes on the first batch,
 ## asset_batches/hair_01.json, and fails on a broken fixture, naming every
-## mistake. The dry runs need only python3's standard library: no GPU, no
+## mistake; but generate_images.py refuses hair_01, whose hair and beard
+## kinds and bust framing are retired (#232): a batch that is only read may
+## name them, one to make may not. The dry runs need only python3's standard library: no GPU, no
 ## Blender, no model. The real runs need a rented GPU and are not tested here;
 ## what can be tested without one is: setup_instance.sh's plan (the steps a
 ## rerun skips, the conda it picks, the extensions archive, the pinned fixes
@@ -136,8 +138,8 @@ func _batch_args(batch: String, extra: Array = []) -> Array:
 	return [ProjectSettings.globalize_path(batch), "--out", ProjectSettings.globalize_path(OUT), "--dry-run"] + extra
 
 
-func test_every_script_dry_runs_hair_01() -> void:
-	for script in SCRIPTS:
+func test_every_script_but_generate_images_dry_runs_hair_01() -> void:
+	for script in SCRIPTS.slice(1):
 		var result: Variant = _python(script, _batch_args(HAIR_01))
 		if result == null:
 			pending("python3 is not available")
@@ -146,6 +148,68 @@ func test_every_script_dry_runs_hair_01() -> void:
 		assert_string_contains(result[1], "batch hair_01: 30 assets (20 hair, 10 beard), 120 images")
 		assert_string_contains(result[1], "dry run")
 	assert_false(DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(OUT)), "a dry run writes nothing")
+
+
+## No new image is made of a retired kind or with a retired framing (#232):
+## generate_images.py refuses a batch that names one, dry run or not, and
+## names each.
+func test_generate_images_refuses_a_batch_of_retired_kinds() -> void:
+	for pair: Array in [[HAIR_01, "assets[0] (hair_crop_side_part)"], [TEST3D_01, "assets[7] (beard_full)"]]:
+		for args: Array in [_batch_args(pair[0]), _batch_args(pair[0]).slice(0, 3)]:
+			var result: Variant = _python(SCRIPTS[0], args)
+			if result == null:
+				pending("python3 is not available")
+				return
+			assert_eq(result[0], 2, "generate_images.py refuses %s: %s" % [pair[0], result[1]])
+			var text: String = result[1]
+			assert_string_contains(text, "the kind \"hair\" is retired")
+			assert_string_contains(text, "the kind \"beard\" is retired")
+			assert_string_contains(text, "%s: the framing preset \"hair_on_mannequin_3q\" is retired" % pair[1])
+			assert_string_contains(text, "the batch is not valid; nothing was done")
+	assert_false(DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(OUT)), "a refused run writes nothing")
+
+
+## Only the hair and beard kinds and their bust framing are retired (#232),
+## and a retired framing is for retired kinds only.
+func test_the_hair_and_beard_kinds_and_their_framing_are_retired() -> void:
+	var kinds: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(KINDS))["kinds"]
+	var framings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(STYLES))["framing_presets"]
+	for name: String in kinds:
+		assert_eq(kinds[name].get("retired", false), name in ["hair", "beard"], "%s is retired only if a bust" % name)
+	for name: String in framings:
+		var retired: bool = framings[name].get("retired", false)
+		assert_eq(retired, name == "hair_on_mannequin_3q", "%s is retired only if it is the bust framing" % name)
+		var live: Array = framings[name]["kinds"].filter(func(k: String) -> bool: return not kinds[k].get("retired", false))
+		if retired:
+			assert_eq(live, [], "the retired framing %s is for retired kinds only" % name)
+		else:
+			assert_false(live.is_empty(), "the framing %s is for a kind still in use" % name)
+
+
+func test_retired_must_be_true_or_false() -> void:
+	var code := "import sys; sys.path.insert(0, sys.argv[1]); import batch; batch.Config(sys.argv[2], sys.argv[3])"
+	var kinds: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(KINDS))
+	kinds["kinds"]["prop"]["retired"] = "yes"
+	var styles: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(STYLES))
+	styles["framing_presets"]["prop_3q"]["retired"] = 1
+	var bad_kinds := _scratch("kinds.json")
+	var bad_styles := _scratch("styles.json")
+	_write(bad_kinds, JSON.stringify(kinds))
+	_write(bad_styles, JSON.stringify(styles))
+	var cases := [
+		[ProjectSettings.globalize_path(STYLES), bad_kinds, "kind \"prop\": \"retired\" must be true or false"],
+		[bad_styles, ProjectSettings.globalize_path(KINDS),
+			"framing preset \"prop_3q\": \"retired\" must be true or false"],
+	]
+	for case: Array in cases:
+		var output := []
+		var exit := OS.execute("python3", PackedStringArray(["-I", "-c", code,
+			ProjectSettings.globalize_path(BATCH_PY).get_base_dir(), case[0], case[1]]), output, true)
+		if exit == -1 or exit == 127:
+			pending("python3 is not available")
+			return
+		assert_ne(exit, 0, "a \"retired\" that isn't true or false is refused: %s" % "".join(output))
+		assert_string_contains("".join(output), case[2])
 
 
 func test_cleanup_dry_runs_hair_01_without_blender() -> void:
@@ -368,7 +432,9 @@ func test_styles_json_has_v5_and_the_ghost_framing_for_gear() -> void:
 
 
 ## The first test sets (#139) are committed as the owner made them, in
-## painterly_v3, which styles.json keeps for them; every script accepts them.
+## painterly_v3, which styles.json keeps for them; every script accepts them,
+## but generate_images.py makes nothing new of test3d_01, whose hair and beard
+## are retired kinds (#232).
 func test_the_test_sets_are_accepted_in_the_style_they_were_made_with() -> void:
 	var styles: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(STYLES))
 	assert_true(styles["style_blocks"].has("painterly_v3"), "v3 is kept for the test sets")
@@ -383,10 +449,13 @@ func test_the_test_sets_are_accepted_in_the_style_they_were_made_with() -> void:
 			if result == null:
 				pending("python3 is not available")
 				return
+			if script == SCRIPTS[0] and pair[0] == TEST3D_01:
+				assert_eq(result[0], 2, "test3d_01's hair and beard are retired kinds: %s" % result[1])
+				continue
 			assert_eq(result[0], 0, "%s --dry-run passes on %s: %s" % [script, pair[0], result[1]])
 			assert_string_contains(result[1], pair[1])
-		var images: Variant = _python(SCRIPTS[0], _batch_args(pair[0]))
-		assert_string_contains(images[1], v3, "the prompts end in v3")
+	var images: Variant = _python(SCRIPTS[0], _batch_args(TEST3D_02))
+	assert_string_contains(images[1], v3, "the prompts end in v3")
 	assert_false(DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(OUT)), "a dry run writes nothing")
 
 

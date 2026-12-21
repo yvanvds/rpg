@@ -3479,8 +3479,9 @@ cartoonish.
      - **Hair and beards keep their mannequin-bust framing**: busts and
        beards looked good. (Since #179 hair is made procedurally, without
        the pipeline; see [Hair and beards](#hair-and-beards). Since #227
-       the cleanup no longer supports the busts: see "No mannequin busts
-       any more" under [Asset lifecycle](#asset-lifecycle).)
+       the cleanup no longer supports the busts, and since #232 the kinds
+       and the framing are retired: see "No mannequin busts any more"
+       under [Asset lifecycle](#asset-lifecycle).)
   2. Text-to-image (Z-Image Turbo) runs on a rented GPU (vast.ai), in one
      batched session. Claude may rent it unattended (#86), **only within a
      budget and a maximum duration the owner approved for that session**,
@@ -4154,8 +4155,15 @@ a fixed number:
   rebuild, so it went with them. The kinds `hair` and `beard` and their
   framing `hair_on_mannequin_3q` stay, only because the batches, the
   queue's taken requests and the recorded sessions that used them must
-  stay valid; the cleanup would now treat a new bust as any other model
-  standing on its base, so don't make one.
+  stay valid (`test3d_01` among them, with six other kept assets and the
+  kept `beard_full_1`). Since #232 (owner's decision, 2026-12-21) they are
+  **retired** (`"retired": true` in `kinds.json` and `styles.json`): a
+  batch that is only read may name them, but `generate_images.py` refuses
+  a batch that does, and `asset_queue.py` a new or waiting request, so no
+  new bust is made. The two beard-bust reprompts still waiting
+  (`beard_mutton_chops`, `beard_chin_strap`, from #153) were withdrawn;
+  a beard style wanted again is made procedurally. See
+  [`ASSET_PIPELINE.md`](ASSET_PIPELINE.md#retired-kinds-and-framings).
 
 The steps, numbers and the test set's results are in
 [`ASSET_PIPELINE.md`](ASSET_PIPELINE.md#the-cleanup).

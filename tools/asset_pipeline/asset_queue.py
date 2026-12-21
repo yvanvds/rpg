@@ -22,7 +22,8 @@ Four files, each validated by every command before it does anything:
   (the owner's note, optional); "needs_prompt" (true: a reprompt whose
   prompt Claude has not rewritten yet; only for a reprompt); "session" (the
   batch that took it; absent while it waits). An id is used once among the
-  waiting requests, and once in each session.
+  waiting requests, and once in each session. A waiting request may not
+  name a retired kind or framing (batch.py); a taken one may (#232).
 - tools/asset_pipeline/review_tags.json, the triage vocabulary: each tag's
   action (approve, reroll, reprompt, tally, drop), whether it needs a
   note, and the tally threshold.
@@ -199,8 +200,12 @@ def validate_queue(data, config):
 
 
 def validate_request(request, config):
+    """Every problem with the queue's [request]. A taken one (it has a
+    "session") is a record and may name a retired kind or framing
+    (batch.py); a waiting one is still to be made and may not (#232)."""
     entry = {key: value for key, value in request.items() if key not in QUEUE_KEYS}
-    errors = [f"not a valid batch entry: {error}" for error in batches.validate_asset(entry, config)]
+    errors = [f"not a valid batch entry: {error}"
+              for error in batches.validate_asset(entry, config, allow_retired="session" in request)]
     reason = request.get("reason")
     if reason not in REASONS:
         errors.append(f"\"reason\" is {dump(reason)}; it must be one of {', '.join(REASONS)}")
@@ -796,7 +801,7 @@ def cmd_session(project, args):
                    + (f"; for {', '.join(sources)}" if sources else "") + ".")
     assets = [{key: value for key, value in r.items() if key in ENTRY_ORDER} for r in waiting]
     data = {"batch": name, "description": description, "assets": assets}
-    errors = batches.validate(data, project.config, name)
+    errors = batches.validate(data, project.config, name, allow_retired=False)
     if errors:
         raise Error(project.batch_path(name), errors)
     for request in waiting:
