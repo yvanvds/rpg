@@ -25,7 +25,8 @@ extends GutTest
 ##   ponytails hang down the back of the head and past the collar, the
 ##   braided crown goes all round the head, the half-up knot's hair falls
 ##   past the collar under its knot, and the shaved topknot's sides are
-##   stubble.
+##   stubble; the knots' hair runs across the coil they are wound in, not
+##   round it (#226).
 ## - Marta, whose sheet named the bust's top bun, wears the new one.
 
 const BASE_BODY := preload("res://scenes/characters/base_body.tscn")
@@ -54,6 +55,13 @@ const HANGING: Array[String] = ["hair_half_up_knot", "hair_low_ponytail"]
 ## bun reaches at least (metres).
 const CROWN := 1.798
 const KNOTS := {"hair_topknot": 0.06, "hair_topknot_shaved": 0.06, "hair_top_bun": 0.08, "hair_half_up_knot": 0.02}
+## The knots that stand up (#226): over the top [constant WOUND_TOP] of their
+## height above the crown, how closely their hair may run round them, at most,
+## on the whole (the mean of |the strands' way . round the knot|, a triangle
+## at a time). Wound in coils stacked up the knot (#220) it was 0.91 to 0.93;
+## as the strands of a rope, 0.82 to 0.84.
+const WOUND := {"hair_topknot": 0.875, "hair_topknot_shaved": 0.875, "hair_top_bun": 0.875}
+const WOUND_TOP := 0.6
 ## How far back the ponytails reach at least (z, metres; the front is +z,
 ## and the back of the cranium at z -0.053), and how low behind the head
 ## (y, metres; behind BEHIND).
@@ -123,7 +131,7 @@ func test_each_tied_style_is_soft_in_strands_and_within_its_budget() -> void:
 		assert_not_null(style, "%s is in assets/hair/" % id)
 		if style == null:
 			continue
-		assert_eq([style.kind, style.fit, style.strands, style.rides_joints], ["hair", "soft", true, true], id)
+		assert_eq([style.kind, style.rides_joints], ["hair", true], id)
 		assert_true(id in HairStyle.ids("hair"), "the creator lists %s" % id)
 		assert_eq(style.lod_count(), BUDGET.size(), "%s has every level of detail" % id)
 		for lod in style.lod_count():
@@ -308,6 +316,50 @@ func test_the_knots_stand_on_top_and_the_tails_hang() -> void:
 		for point in _rest(id):
 			low = minf(low, point.y)
 		assert_lt(low, COLLAR - LONG_HAIR.REACH, "%s hangs past the collar" % id)
+
+
+func test_the_knots_are_wound_as_a_rope_not_in_stacked_coils() -> void:
+	for id: String in WOUND:
+		var arrays := HairStyle.find(id).get_lod_mesh(0).surface_get_arrays(0)
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+		var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		var top := -INF
+		for point in points:
+			top = maxf(top, point.y)
+		var low := top - WOUND_TOP * (top - CROWN)
+		var middle := Vector3.ZERO
+		var above := 0
+		for point in points:
+			if point.y >= low:
+				middle += point
+				above += 1
+		middle /= maxi(above, 1)
+		var round_it := 0.0
+		var counted := 0
+		for t in range(0, indices.size(), 3):
+			var corners := [indices[t], indices[t + 1], indices[t + 2]]
+			if corners.any(func(i: int) -> bool: return points[i].y < low):
+				continue
+			# The strands run along the texture's v: the way v grows on the
+			# triangle.
+			var edge_1 := points[corners[1]] - points[corners[0]]
+			var edge_2 := points[corners[2]] - points[corners[0]]
+			var uv_1 := uvs[corners[1]] - uvs[corners[0]]
+			var uv_2 := uvs[corners[2]] - uvs[corners[0]]
+			var determinant := uv_1.x * uv_2.y - uv_2.x * uv_1.y
+			var out := (points[corners[0]] + points[corners[1]] + points[corners[2]]) / 3.0 - middle
+			out.y = 0.0
+			if absf(determinant) < 1e-12 or out.length() < 0.01:
+				continue
+			var along := (edge_2 * uv_1.x - edge_1 * uv_2.x) / determinant
+			if along.length() < 1e-9:
+				continue
+			round_it += absf(along.normalized().dot(Vector3.UP.cross(out.normalized())))
+			counted += 1
+		assert_gt(counted, 300, "%s's knot has hair over the crown" % id)
+		var mean := round_it / maxi(counted, 1)
+		assert_lt(mean, WOUND[id], "%s's knot is wound as a rope, its hair across it (%.3f)" % [id, mean])
 
 
 func test_the_braid_goes_round_the_head_and_the_topknot_has_shaved_sides() -> void:

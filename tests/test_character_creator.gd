@@ -218,7 +218,7 @@ func test_the_hair_tab_picks_long_procedural_hair_in_place_of_its_bust_cut() -> 
 		assert_eq(_creator.appearance.hair, id, "picking its row sets %s" % id)
 		var worn := CharacterHair.worn(_creator.model)
 		assert_eq(worn.hair.id, id, "and the preview wears it")
-		assert_eq(worn.hair.fit, "soft", "skinned to the body")
+		assert_not_null(CharacterHair.style_mesh(_creator.model, "hair").skin, "skinned to the body")
 		var levels := CharacterHair.style_meshes(_creator.model, "hair")
 		assert_eq(levels.size(), 3, "in its levels of detail")
 		assert_true(levels[0].is_visible_in_tree(), "it shows")

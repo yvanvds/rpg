@@ -16,7 +16,9 @@ extends CleanupTest
 ## - The beards (#205; tests/test_beards.gd tests them as the game wears
 ##   them): above the mouth, on the face, a beard follows the head; the
 ##   long wild beard, on the chest, follows the body, and under the chin
-##   the neck bone (#218).
+##   the neck bone (#218); the braided beard's braids hang from the neck
+##   bone down the chest (#225). A beard's soft edge is drawn in dots
+##   (#225), and a hairstyle without a cap in dots has none.
 ## - The side braid hangs past the shoulder; the mane falls over the
 ##   forehead, and the receding hair leaves it bare (#202). A braid with
 ##   "mirror" is made on either side (#221): the twin braids hang past the
@@ -28,12 +30,14 @@ extends CleanupTest
 ## - The short styles' curls roll up at their ends, the buzz cut is its cap
 ##   alone, and the crest's sides are stubble (#204): each builds, and
 ##   tests/test_short_hair.gd checks them as the game wears them.
-## - The same data file always gives the same files, and the approved
-##   styles in assets/hair/ are what it builds, byte for byte (#222: a tool
-##   change must leave them as they are).
-## - The short styles' scalp caps lie off the skin (#222): where a coarse
-##   cap's flat face met the skin, it showed through a gap between the
-##   clumps as a dot.
+## - The same data file always gives the same files, and the styles in
+##   assets/hair/ are what it builds, byte for byte (#222: a tool change
+##   must leave the approved ones as they are, unless its issue rebuilds
+##   them, as #223 did, and every style is committed as it builds it; #225
+##   rebuilt the beards, which went back to draft).
+## - Every hairstyle's scalp cap lies off the skin (#222, #223): where a
+##   coarse cap's flat face met the skin, it showed through a gap between
+##   the clumps as a dot.
 ## - The files are quantized (KHR_mesh_quantization, #211): the shapes'
 ##   moves as sparse 16-bit integers, the normals and the weights as 16-bit
 ##   integers; the styles in assets/hair/ too.
@@ -121,11 +125,15 @@ const CHEST_HEAD := 0.001
 const NECK_LOW := 1.47
 const NECK_HIGH := 1.49
 const NECK_SHARE := 0.5
-## The short styles (#204, #222), and the least their scalp caps lie off the
-## skin (metres; build_hair.py prints it). The coarsest cap, which the long
-## and tied-up styles keep, reaches 0.07 mm under the skin behind the ear.
-const SHORT: Array[String] = ["hair_buzz_cut", "hair_crest", "hair_crop_side_part", "hair_pixie_cut",
-		"hair_short_curls", "hair_slicked_back", "hair_springy_curls", "hair_tousled"]
+## The braided beard's braids hang (#225): below CHEST they follow the neck
+## bone by at least BRAID_NECK, where the long wild beard follows the body
+## (hair_clumps.py's BRAID_HANG: 0.6 at their ends).
+const BRAIDED := "beard_braided"
+const BRAID_NECK := 0.55
+## The least a hairstyle's scalp cap lies off the skin (metres; build_hair.py
+## prints it): the short styles' since #222, every style's since #223. The
+## coarsest cap, which the long and tied-up styles keep, reached 0.07 mm
+## under the skin behind the ear; the tool now makes it finer there.
 const CAP_CLEAR := 0.0003
 ## Where the manifest says which styles are approved.
 const MANIFEST := "res://tools/asset_manifest.json"
@@ -329,6 +337,23 @@ func _assert_levels(path: String, sidecar: Dictionary, id: String) -> void:
 	model.free()
 
 
+func test_a_beards_soft_edge_is_drawn_in_dots() -> void:
+	if not _built_ok():
+		return
+	for id in _style_ids():
+		var colours: PackedColorArray = _meshes(_built.path_join(id + ".glb"))[id].arrays[Mesh.ARRAY_COLOR]
+		var dots := 0
+		var thin := 0
+		for colour in colours:
+			dots += 1 if colour.b < 0.05 else 0
+			thin += 1 if colour.b < 0.05 and colour.g < 0.99 else 0
+		var data := _data(id)
+		if data.get("kind", "hair") == "beard":
+			assert_gt(thin, 0, "%s thins out in dots along its edge" % id)
+		elif not data.get("cap", {}).get("dots", false) and not data.get("stubble", {}).get("dots", false):
+			assert_eq(dots, 0, "%s, with no cap in dots, is drawn in strands" % id)
+
+
 func test_hair_above_the_chin_follows_the_head_and_below_the_collar_the_body() -> void:
 	if not _built_ok():
 		return
@@ -403,6 +428,14 @@ func test_a_beard_follows_the_head_on_the_face_and_the_body_on_the_chest() -> vo
 			assert_eq(on_body, below, "%s: %d of %d vertices on the chest follow the body, not the head" % [id, on_body, below])
 			assert_gt(middle, 0, "%s hangs past the neck" % id)
 			assert_eq(on_neck, middle, "%s: %d of %d vertices under the chin follow the neck" % [id, on_neck, middle])
+		if id == BRAIDED:
+			var hanging := 0
+			for i in points.size():
+				if points[i].y < CHEST and shares.neck[i] >= BRAID_NECK:
+					hanging += 1
+			assert_gt(below, 0, "%s's braids hang down the chest" % id)
+			assert_eq(hanging, below, "%s: %d of %d vertices of its braids below the neck follow the neck bone"
+					% [id, hanging, below])
 
 
 ## The LOD0 of built style [param id]: {"points", "head": each vertex's
@@ -503,7 +536,7 @@ func test_the_same_data_gives_the_same_files() -> void:
 				FileAccess.get_sha256(_scratch("second").path_join(file)), "%s is the same" % file)
 
 
-func test_the_approved_styles_are_what_it_builds() -> void:
+func test_the_styles_in_the_repo_are_what_it_builds() -> void:
 	if not _built_ok():
 		return
 	var assets: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(MANIFEST)).assets
@@ -511,18 +544,17 @@ func test_the_approved_styles_are_what_it_builds() -> void:
 	# Their meshes: a sidecar built outside the repo names the texture beside it.
 	for id in _style_ids():
 		var file := id + ".glb"
-		if assets.get("res://assets/hair/" + file, {}).get("status", "") != "approved":
-			continue
-		approved += 1
+		var status: String = assets.get("res://assets/hair/" + file, {}).get("status", "")
+		approved += 1 if status == "approved" else 0
 		assert_eq(FileAccess.get_sha256(_built.path_join(file)), FileAccess.get_sha256("res://assets/hair/" + file),
-				"the approved %s is what the tool builds" % file)
+				"the %s %s is what the tool builds" % [status, file])
 	assert_gt(approved, 0, "some styles are approved")
 
 
-func test_the_short_styles_caps_lie_off_the_skin() -> void:
+func test_every_styles_cap_lies_off_the_skin() -> void:
 	if not _built_ok():
 		return
-	for id in SHORT:
+	for id in _style_ids("hair"):
 		var found := RegEx.create_from_string("build_hair.py: %s: .*its cap (-?[0-9.]+) mm off the skin" % id).search(
 				_run_output[1])
 		assert_not_null(found, "the tool says how far %s's cap lies off the skin" % id)
@@ -557,6 +589,12 @@ func test_it_names_a_field_or_a_style_it_does_not_know() -> void:
 	var bun_run := _blender(TOOL, ["--out", _scratch("bun_out"), "--styles", _scratch("bun")])
 	assert_ne(bun_run[0], 0, "a bun with a field it does not know is refused")
 	assert_string_contains(bun_run[1], "turn")
+	var unroped := _data(TIED)
+	unroped.buns[0].erase("rope")
+	_write(_scratch("unroped").path_join(TIED + ".json"), JSON.stringify(unroped))
+	var unroped_run := _blender(TOOL, ["--out", _scratch("unroped_out"), "--styles", _scratch("unroped")])
+	assert_ne(unroped_run[0], 0, "a bun needs a rope (#226)")
+	assert_string_contains(unroped_run[1], "rope")
 	var tail := _data(TAILED)
 	tail.tails[0].tie["colour"] = "red"
 	_write(_scratch("tail").path_join(TAILED + ".json"), JSON.stringify(tail))

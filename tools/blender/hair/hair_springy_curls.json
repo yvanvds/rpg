@@ -6,12 +6,12 @@
 	"hairline": [[0, 22], [30, 20], [48, 14], [60, 0], [70, -14], [80, -17], [100, -20], [112, -36], [130, -50], [180, -56]],
 	"edge": {"fade": 9, "ragged": 3},
 	"whorl": [160, 70],
-	"cap": {"lift": 0.5, "subdivisions": [4, 4, 3], "grain": [4, 8], "tone": 0.45},
+	"cap": {"lift": 0.5, "subdivisions": [4, 4, 3], "grain": [8, 24], "tone": 0.3},
 	"_comment": "As the short curls, in tighter, springier coils that stand further off the head: short narrow locks, each a coil of its own, rooted evenly over the whole head (#222).",
 	"layers": [
 		{
 			"_comment": "The back: from the crown down to the nape.",
-			"mirror": true, "clumps": 25, "width": [1.4, 1.9, 1.6], "vary": 0.15, "thickness": 0.8, "twist": 30, "jitter": 0.6, "roll": [0.8, 1.0, 0.3, 75], "scatter": true, "start": [0.0, 0.92], "span": [0.18, 0.22], "shade": 0.75, "root": 0.6, "fray": 0.3, "tip": 0.5,
+			"mirror": true, "clumps": 25, "width": [1.8, 2.0, 1.9], "vary": 0.15, "thickness": 0.8, "twist": 30, "jitter": 0.6, "roll": [1.0, 1.0, 0.3, 75], "scatter": true, "start": [0.0, 0.92], "span": [0.18, 0.22], "shade": 0.75, "root": 0.6, "fray": 0.3, "tip": 0.5,
 			"guides": [
 				[[176, 78, 0.2], [178, 50, 1.6], [180, 18, 1.8], [180, -20, 1.5], [180, -58, 0.8]],
 				[[146, 76, 0.2], [150, 48, 1.6], [152, 16, 1.8], [152, -20, 1.4], [150, -52, 0.8]],
@@ -20,7 +20,7 @@
 		},
 		{
 			"_comment": "The sides: down to the top of the ears.",
-			"mirror": true, "clumps": 10, "width": [1.4, 1.9, 1.6], "vary": 0.15, "thickness": 0.8, "twist": 30, "jitter": 0.6, "roll": [0.8, 1.0, 0.3, 75], "scatter": true, "start": [0.0, 0.9], "span": [0.18, 0.22], "shade": 0.8, "root": 0.6, "fray": 0.3, "tip": 0.5,
+			"mirror": true, "clumps": 10, "width": [1.8, 2.0, 1.9], "vary": 0.15, "thickness": 0.8, "twist": 30, "jitter": 0.6, "roll": [1.0, 1.0, 0.3, 75], "scatter": true, "start": [0.0, 0.9], "span": [0.18, 0.22], "shade": 0.8, "root": 0.6, "fray": 0.3, "tip": 0.5,
 			"guides": [
 				[[62, 76, 0.2], [68, 50, 1.8], [74, 24, 1.8], [78, 4, 1.5], [80, -16, 1.1]],
 				[[92, 76, 0.2], [100, 48, 1.8], [106, 22, 1.8], [108, 0, 1.5], [108, -18, 1.1]]
@@ -28,7 +28,7 @@
 		},
 		{
 			"_comment": "The front: forward from the top of the head to the hairline.",
-			"clumps": 25, "width": [1.4, 1.9, 1.6], "vary": 0.15, "thickness": 0.8, "twist": 30, "jitter": 0.6, "roll": [0.8, 1.0, 0.3, 75], "scatter": true, "start": [0.0, 0.88], "span": [0.18, 0.22], "shade": 0.8, "root": 0.6, "fray": 0.3, "tip": 0.5,
+			"clumps": 25, "width": [1.8, 2.0, 1.9], "vary": 0.15, "thickness": 0.8, "twist": 30, "jitter": 0.6, "roll": [1.0, 1.0, 0.3, 75], "scatter": true, "start": [0.0, 0.88], "span": [0.18, 0.22], "shade": 0.8, "root": 0.6, "fray": 0.3, "tip": 0.5,
 			"guides": [
 				[[-56, 76, 0.2], [-58, 52, 1.8], [-60, 28, 2.0], [-64, -4, 1.4]],
 				[[-26, 80, 0.2], [-26, 56, 1.8], [-24, 36, 2.0], [-22, 10, 1.6]],
@@ -39,7 +39,7 @@
 		},
 		{
 			"_comment": "The crown: round the whorl.",
-			"mirror": true, "clumps": 8, "width": [1.4, 1.9, 1.6], "vary": 0.15, "thickness": 0.8, "twist": 40, "jitter": 0.8, "roll": [0.8, 1.0, 0.3, 75], "scatter": true, "start": [0.0, 0.7], "span": [0.18, 0.22], "shade": 0.85, "tone": 1.03, "root": 0.6, "fray": 0.3, "tip": 0.5,
+			"mirror": true, "clumps": 8, "width": [1.8, 2.0, 1.9], "vary": 0.15, "thickness": 0.8, "twist": 40, "jitter": 0.8, "roll": [1.0, 1.0, 0.3, 75], "scatter": true, "start": [0.0, 0.7], "span": [0.18, 0.22], "shade": 0.85, "tone": 1.03, "root": 0.6, "fray": 0.3, "tip": 0.5,
 			"guides": [
 				[[10, 88, 0.2], [40, 74, 1.1], [56, 60, 1.5]],
 				[[100, 86, 0.2], [124, 72, 1.1], [136, 58, 1.5]],

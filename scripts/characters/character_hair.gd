@@ -12,27 +12,23 @@ extends RefCounted
 ## CharacterAppearance.apply puts on the appearance's hair and beard and
 ## sets their colour, so most code never calls this directly.
 ##
-## - A [b]rigid[/b] hairstyle (cut from a bust) goes on the head bone (a
-##   BoneAttachment3D named [constant HAIR_NODE]), placed like a rigid head
-##   piece (CharacterGear.head_transform): it follows the head joint, the
-##   head-size bone scale and the way the body shapes grow or shrink the
-##   cranium.
-## - A [b]soft[/b] style (a beard, a procedural hairstyle) goes on the
-##   skeleton with the body's skin (a MeshInstance3D named
-##   [constant HAIR_NODE] or [constant BEARD_NODE]), so it bends with the
-##   body: long hair is rigid on the head and follows the neck, shoulders and
-##   chest below the chin. Its blend shapes take the weights
-##   CharacterAppearance applies to the body, so it follows the sliders, and
-##   CharacterAppearance.bake bakes it with the body. A beard takes the
-##   body's fitted skin (CharacterAppearance moves the joints with the shapes
-##   and redoes the bind poses, so a mesh does not move twice), and its
-##   shapes carry the whole move. A style that rides the joints
-##   (HairStyle.rides_joints: the procedural ones, #215) keeps the unshaped
-##   body's skin instead ([constant CharacterAppearance.META_RIDES_JOINTS]),
-##   so the moved joints carry it, and its shapes hold only the rest. A
-##   style with levels of detail is a Node3D of that name holding one such
-##   mesh per level ([constant LOD_NODES]), each drawn over its stretch of
-##   distance from the camera (HairStyle.lod_range).
+## A style (every one is soft since #228: the rigid fit on the head bone was
+## the bust cuts') goes on the skeleton with the body's skin (a
+## MeshInstance3D named [constant HAIR_NODE] or [constant BEARD_NODE]), so
+## it bends with the body: long hair is rigid on the head and follows the
+## neck, shoulders and chest below the chin. Its blend shapes take the
+## weights CharacterAppearance applies to the body, so it follows the
+## sliders, and CharacterAppearance.bake bakes it with the body. A style
+## that does not ride the joints takes the body's fitted skin
+## (CharacterAppearance moves the joints with the shapes and redoes the bind
+## poses, so a mesh does not move twice), and its shapes carry the whole
+## move. A style that rides the joints (HairStyle.rides_joints: the
+## procedural ones, #215) keeps the unshaped body's skin instead
+## ([constant CharacterAppearance.META_RIDES_JOINTS]), so the moved joints
+## carry it, and its shapes hold only the rest. A style with levels of
+## detail is a Node3D of that name holding one such mesh per level
+## ([constant LOD_NODES]), each drawn over its stretch of distance from the
+## camera (HairStyle.lod_range).
 ##
 ## A head piece that hides the hair (a cap, a helmet) hides the hairstyle;
 ## one that hides the face (a full helm) hides the beard too
@@ -46,7 +42,7 @@ const HAIR_NODE := "Hair"
 const BEARD_NODE := "Beard"
 const NODES := {"hair": HAIR_NODE, "beard": BEARD_NODE}
 ## The meshes of a style's levels of detail under its node, the finest
-## first. A rigid hairstyle's one mesh is the first too.
+## first.
 const LOD_NODES: Array[String] = ["Piece", "Lod1", "Lod2"]
 const COLOR_PARAMETER := &"hair_color"
 ## Meta on a style's node: its HairStyle. On the skeleton: the hair colour.
@@ -67,51 +63,41 @@ static func wear(model: Node, style: HairStyle) -> bool:
 	if mesh == null:
 		return false
 	take_off(model, style.kind)
+	var body := skeleton.find_child(CharacterGear.ZONE_MESHES[0], true, false) as MeshInstance3D
+	if body == null or not CharacterGear._same_binds(body.skin, style.get_skin()):
+		push_error("CharacterHair: %s's skin does not follow %s's" % [style.id, model.name])
+		return false
+	var weights := CharacterAppearance.applied_weights(model)
+	var skin := CharacterAppearance.original_skin(model) if style.rides_joints else body.skin
 	var holder: Node3D
 	var meshes: Array[MeshInstance3D] = []
-	if style.fit == "soft":
-		var body := skeleton.find_child(CharacterGear.ZONE_MESHES[0], true, false) as MeshInstance3D
-		if body == null or not CharacterGear._same_binds(body.skin, style.get_skin()):
-			push_error("CharacterHair: %s's skin does not follow %s's" % [style.id, model.name])
-			return false
-		var weights := CharacterAppearance.applied_weights(model)
-		var skin := CharacterAppearance.original_skin(model) if style.rides_joints else body.skin
-		if style.lod_count() == 1:
-			holder = _soft_mesh(mesh, skin, style.rides_joints, weights, NodePath(".."))
-			meshes.append(holder)
-		else:
-			holder = Node3D.new()
-			for lod in style.lod_count():
-				var level := _soft_mesh(style.get_lod_mesh(lod), skin, style.rides_joints, weights, NodePath("../.."))
-				var span := style.lod_range(lod)
-				level.name = LOD_NODES[lod]
-				level.visibility_range_begin = span.x
-				level.visibility_range_begin_margin = HairStyle.LOD_MARGIN if span.x > 0.0 else 0.0
-				level.visibility_range_end = span.y
-				level.visibility_range_end_margin = HairStyle.LOD_MARGIN if span.y > 0.0 else 0.0
-				holder.add_child(level)
-				meshes.append(level)
+	if style.lod_count() == 1:
+		holder = _soft_mesh(mesh, skin, style.rides_joints, weights, NodePath(".."))
+		meshes.append(holder)
 	else:
-		var mesh_instance := MeshInstance3D.new()
-		mesh_instance.mesh = mesh
-		mesh_instance.name = LOD_NODES[0]
-		holder = BoneAttachment3D.new()
-		(holder as BoneAttachment3D).bone_name = style.bone
-		holder.add_child(mesh_instance)
-		meshes.append(mesh_instance)
+		holder = Node3D.new()
+		for lod in style.lod_count():
+			var level := _soft_mesh(style.get_lod_mesh(lod), skin, style.rides_joints, weights, NodePath("../.."))
+			var span := style.lod_range(lod)
+			level.name = LOD_NODES[lod]
+			level.visibility_range_begin = span.x
+			level.visibility_range_begin_margin = HairStyle.LOD_MARGIN if span.x > 0.0 else 0.0
+			level.visibility_range_end = span.y
+			level.visibility_range_end_margin = HairStyle.LOD_MARGIN if span.y > 0.0 else 0.0
+			holder.add_child(level)
+			meshes.append(level)
 	holder.name = NODES[style.kind]
 	holder.set_meta(META_STYLE, style)
 	skeleton.add_child(holder)
 	for mesh_instance in meshes:
-		if style.fit == "soft" and CharacterAppearance.is_baked(model):
+		if CharacterAppearance.is_baked(model):
 			CharacterAppearance.bake_mesh(mesh_instance)
 		mesh_instance.set_instance_shader_parameter(COLOR_PARAMETER, get_color(model))
-	refit(model)
 	CharacterGear.update_hidden(model)
 	return true
 
 
-## A MeshInstance3D of [param mesh] (a soft style's) with [param skin], on
+## A MeshInstance3D of [param mesh] (a style's) with [param skin], on
 ## the skeleton at [param skeleton_path] from it, its blend shapes at
 ## [param weights]. When it [param rides_joints], CharacterAppearance leaves
 ## its skin as it is when it fits the skeleton.
@@ -181,9 +167,9 @@ static func worn(model: Node) -> Dictionary:
 	return result
 
 
-## The node of [param model]'s style of [param kind]: a BoneAttachment3D
-## for a rigid hairstyle, a MeshInstance3D for a soft style without levels of
-## detail, a Node3D holding them for one with; or null.
+## The node of [param model]'s style of [param kind]: a MeshInstance3D for
+## a style without levels of detail, a Node3D holding them for one with; or
+## null.
 static func style_node(model: Node, kind: String) -> Node3D:
 	var skeleton := CharacterAppearance._skeleton(model)
 	if skeleton == null or not NODES.has(kind):
@@ -232,12 +218,3 @@ static func get_color(model: Node) -> Color:
 	var fallback := Color.html(CharacterAppearance.DEFAULT_HAIR_COLOR)
 	return skeleton.get_meta(META_COLOR, fallback) if skeleton != null else fallback
 
-
-## Places [param model]'s hairstyle again for its current look
-## (CharacterAppearance.apply calls it): a rigid one by the head fit, as a
-## head piece. A soft one follows the body by its skin and shapes.
-static func refit(model: Node) -> void:
-	var node := style_node(model, "hair")
-	var mesh_instance := style_mesh(model, "hair")
-	if node is BoneAttachment3D and mesh_instance != null:
-		mesh_instance.transform = CharacterGear.head_transform(model, CharacterAppearance.applied_weights(model))

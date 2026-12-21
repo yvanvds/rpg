@@ -1,8 +1,7 @@
 """The base body as hair is fitted to it: its surface, its zones, its skin
 weights and its shapes, the chest gear over it, and the mesh helpers the hair
 tools share (docs/DESIGN.md, "Hair and beards"). Used by build_hair.py (the
-procedural hair), fit_hair.py (the bust cut, retired in #206) and
-proto_hair_key.py (#179's option A).
+procedural hair), hair_scalp.py and hair_clumps.py.
 
 No style is read here: everything takes meshes and numbers.
 """
@@ -58,15 +57,6 @@ def signed_distance(tree, points):
 
 def srgb_to_linear(values):
     return numpy.where(values <= 0.04045, values / 12.92, ((values + 0.055) / 1.055) ** 2.4)
-
-
-def vertex_neighbours(mesh):
-    neighbours = [[] for _ in mesh.vertices]
-    for edge in mesh.edges:
-        a, b = edge.vertices
-        neighbours[a].append(b)
-        neighbours[b].append(a)
-    return neighbours
 
 
 def edge_array(mesh):
@@ -165,26 +155,16 @@ class Body:
     surface."""
 
     def __init__(self):
-        from mathutils.kdtree import KDTree
         self.armature, self.mesh = fit_gear.load_body()
         self.zone_names = fit_gear.zone_names()
         self.vertex_zones = fit_gear.body_vertex_zones(self.mesh)
         self.co = coords(self.mesh)
         self.tree = bvh(self.mesh)
-        self.kd = KDTree(len(self.co))
-        for i, point in enumerate(self.co):
-            self.kd.insert(point, i)
-        self.kd.balance()
         first = numpy.array([polygon.vertices[0] for polygon in self.mesh.data.polygons])
         self.face_zones = self.vertex_zones[first]
 
     def zone_index(self, name):
         return self.zone_names.index(name)
-
-    def zones_at(self, points):
-        """The zone name of the body vertex nearest each of [points]."""
-        names = numpy.array(self.zone_names)
-        return names[[self.vertex_zones[self.kd.find(point)[1]] for point in points]]
 
     def triangles(self, zones=None):
         """The body's triangles (n, 3) as vertex indices, only those whose
@@ -245,7 +225,7 @@ class Surface:
         return corners, weights, location, normal
 
 
-def transfer_shapes(piece, body, surface=None, smoothing=10, least=0.0, carried=None, anchors=None):
+def transfer_shapes(piece, body, surface=None, smoothing=10, least=0.0, carried=None, anchors=None, roots=None):
     """Gives [piece] every body blend shape that moves it as a shape key of
     the same name: each vertex moves as the body's surface nearest it does at
     that shape (the body's move there, interpolated across its triangle),
@@ -262,10 +242,17 @@ def transfer_shapes(piece, body, surface=None, smoothing=10, least=0.0, carried=
     (build_hair.py): the shape keeps only the rest of its move. [anchors]
     ((n, 3); the vertices themselves unless given) are where the skin each
     vertex moves as is looked for (#218: a beard's curls, by their clump's
-    line, move as one). Returns the names of the shapes kept."""
+    line, move as one). With [roots] ((n, 3); #225), a vertex moves as the
+    skin at its root does, but for the part of its anchor's skin's move out
+    of that skin, which still pushes it out: hair hanging from the chin
+    slides down the neck with the chin, rather than squashing up where a
+    shorter neck moved its skin up under it, and is still pushed out by a
+    broader neck or chest. Returns the names of the shapes kept."""
     surface = surface or body.surface()
     co = coords(piece)
-    corners, weights, _, _ = surface.nearest(co if anchors is None else anchors)
+    corners, weights, _, normal = surface.nearest(co if anchors is None else anchors)
+    if roots is not None:
+        root_corners, root_weights, _, _ = surface.nearest(roots)
     edges = edge_array(piece.data)
     base = body.co
     shapes = {}
@@ -273,7 +260,11 @@ def transfer_shapes(piece, body, surface=None, smoothing=10, least=0.0, carried=
         shaped = numpy.empty(len(base) * 3)
         key.data.foreach_get("co", shaped)
         move = shaped.reshape(-1, 3) - base
-        delta = smooth_over((move[corners] * weights[:, :, None]).sum(axis=1), edges, smoothing)
+        delta = (move[corners] * weights[:, :, None]).sum(axis=1)
+        if roots is not None:
+            along = (move[root_corners] * root_weights[:, :, None]).sum(axis=1)
+            delta = along + normal * ((delta - along) * normal).sum(axis=1, keepdims=True)
+        delta = smooth_over(delta, edges, smoothing)
         if carried is not None and key.name in carried:
             delta = delta - carried[key.name]
         length = numpy.linalg.norm(delta, axis=1)

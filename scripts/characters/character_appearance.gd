@@ -386,8 +386,8 @@ func shape_weights() -> Dictionary:
 ## keeps the feet and the toes out of the ground, #159, #164, and smaller
 ## planted feet on it, #168), the head
 ## size, the skin colour and the eye colour, and puts on the hairstyle and the beard
-## (CharacterHair) in the hair colour: the beard's blend shapes take the same
-## weights, and the hairstyle sits on the head like a head piece. Gear it wears
+## (CharacterHair) in the hair colour: their blend shapes take the same
+## weights. Gear it wears
 ## follows (CharacterGear): a soft piece's blend shapes take the same weights,
 ## and the head piece and weapon are refitted. The colours are per-instance
 ## shader parameters, so they cost no material of their own and survive [method bake].
@@ -425,7 +425,6 @@ func apply(model: Node) -> bool:
 		mesh.extra_cull_margin = cull_margin(mesh.mesh, weights) * bone_scale
 	skeleton.set_meta(META_WEIGHTS, weights)
 	CharacterGear.refit(model)
-	CharacterHair.refit(model)
 	return true
 
 

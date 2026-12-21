@@ -10,11 +10,11 @@
 	"shade": 0.2049,
 	"strands": true,
 	"lods": [
-		9828,
+		9863,
 		3058,
-		833
+		831
 	],
-	"shapes": 57,
+	"shapes": 56,
 	"clumps": 56,
 	"replaces": [
 		"beard_forked_1"

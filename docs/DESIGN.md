@@ -2588,8 +2588,8 @@ the tied-up ones since #220
 ([Tied-up procedural hairstyles](#tied-up-procedural-hairstyles)) and the
 long or braided ones since #221
 ([Long and braided procedural hairstyles](#long-and-braided-procedural-hairstyles)):
-no hairstyle is cut from a bust any more
-([below](#hair-cut-from-ai-busts-being-replaced)).
+no hairstyle is cut from a bust any more, and #206 retired the bust cut
+([below](#the-bust-cut-retired)).
 
 - **Why not the bust cut**: image-to-3D fuses hair and mannequin into one
   surface, so the cut left holes, jagged edges and patches of mannequin, and
@@ -2657,11 +2657,11 @@ no hairstyle is cut from a bust any more
   `assets/hair/<id>.glb` and its sidecar `<id>.json`, like every asset tool
   (`--only`, `--all`, `--force`, the [manifest](#asset-lifecycle)). All the
   styles share one strand texture, `assets/hair/hair_strands.png` (its own
-  asset, `hair_strands`). A style may name the old ids it `"replaces"`: the
+  asset, `hair_strands`, `approved` by the owner on 2026-12-21, #229). A style may name the old ids it `"replaces"`: the
   sidecar keeps them, and a save, an NPC's sheet or the creator that names
   one gets the new style (`HairStyle.canonical_id`), which is saved under its
-  own id. The helpers the cut and the procedural styles share (the base body,
-  its surface and weights, the shapes' transfer, the chest pieces) are in
+  own id. The helpers the hair tools share (the base body, its surface and
+  weights, the shapes' transfer, the chest pieces) are in
   `tools/blender/hair_body.py` (#203).
 - **Long hair moves with the body by skin weights** (#203). Above the chin
   (1.64 m on the neutral body) a vertex follows the head bone alone, so the
@@ -2675,8 +2675,8 @@ no hairstyle is cut from a bust any more
   over the head, neck, torso and shoulders, smoothed), so it follows the
   race shapes and the head, neck, shoulder and chest sliders; and
   `build_hair.py` keeps the clumps off the outermost chest piece in
-  `assets/gear/` over the torso and shoulders, as `fit_hair.py` does for
-  beards, so hair lies on a breastplate. Why not bones of its own (or
+  `assets/gear/` over the torso and shoulders, as it does a beard's, so
+  hair lies on a breastplate. Why not bones of its own (or
   physics): the engine animates no secondary bones, every animation would
   have to drive them, and the body's own weights already say how the skin
   under the hair moves; why not rigid on the head: hair on the shoulders
@@ -2726,8 +2726,11 @@ no hairstyle is cut from a bust any more
   collarbones, the breastplate the arms too.
 - **The strands need a shader of their own**:
   [`scenes/characters/painterly_hair_strands.gdshader`](../scenes/characters/painterly_hair_strands.gdshader)
-  (`assets/hair/hair_strands.tres`, which a sidecar's `"strands": true`
-  picks). The share of the strands that is there is in the vertex colour's
+  (`assets/hair/hair_strands.tres`, every style's material: its sidecar
+  says `"strands": true`). It takes the hair colour as the bust cuts' shader
+  did: the strand texture is painted in neutral greys, and the albedo's
+  light and dark, divided by its mean luminance (the sidecar's `"shade"`),
+  times the hair colour, is the colour. The share of the strands that is there is in the vertex colour's
   green, and which go first is in the strand texture's alpha. The surface is
   cut, not blended (an alpha scissor with alpha to coverage), so its edges
   need MSAA: the project draws 3D with 4× MSAA
@@ -2739,10 +2742,13 @@ no hairstyle is cut from a bust any more
   strands are short dots instead (#222): stubble and the buzz cut. Each dot
   is a short stroke along the strands, in a cell of its own, in its own
   tone; the cover says how many there are and how large, from a few small
-  specks to dots that fill their cells. Far off, a dot under a pixel is
-  kept by the pixels that meet it, so the surface thins out at random;
-  fading the dots into a partial alpha instead does not work, as the alpha
-  scissor cuts a surface that is evenly under half to nothing.
+  specks to dots that fill their cells. Far off, a dot under a pixel was
+  kept by the pixels that meet it, and twinkled as the head moved; since
+  #226 the dots there give way to blocks of 2 by 2 pixels drawn as the
+  share of the skin they cover (see "The look fixed (#226)"). Fading the
+  dots into a partial alpha does not work alone, as the alpha scissor (and
+  the engine's alpha-antialiasing edge before it) cuts a surface that is
+  evenly under half to nothing.
 - **Levels of detail**: a style's `.glb` holds `<id>`, `<id>_lod1` and
   `<id>_lod2`, each skinned to the body; `CharacterHair` wears them as one
   `Hair` node with a mesh per level, each drawn over its stretch of distance
@@ -2758,9 +2764,9 @@ no hairstyle is cut from a bust any more
 
   | Triangles, cap included (#213) | LOD0 | LOD1 | LOD2 |
   |---|---|---|---|
-  | `hair_receding_long` | 16,644 | 4,630 | 1,348 |
-  | `hair_side_braid` | 14,642 | 4,198 | 1,602 |
-  | `hair_wild_mane` | 23,730 | 7,298 | 1,986 |
+  | `hair_receding_long` | 16,674 | 4,673 | 1,348 |
+  | `hair_side_braid` | 14,672 | 4,234 | 1,602 |
+  | `hair_wild_mane` | 23,760 | 7,328 | 1,986 |
 
   A clump gets at most 44 rings at LOD0 (48 until #213, when the cap's finer
   hairline took the mane's last triangles).
@@ -2803,34 +2809,54 @@ no hairstyle is cut from a bust any more
   each, from the front, three-quarters, the side and the back on the human,
   the elf and the dwarf presets, bare-chested (#204), with room above the
   head for a topknot (#220).
-- **Then**: retiring `fit_hair.py` and the busts (#206). The beards
-  followed in #205 ([Procedural beards](#procedural-beards)), the tied-up
-  hairstyles in #220 ([Tied-up procedural hairstyles](#tied-up-procedural-hairstyles))
-  and the long and braided ones in #221
-  ([Long and braided procedural hairstyles](#long-and-braided-procedural-hairstyles)).
-- **What is left of the prototypes** (#206 retires it):
-  `tools/blender/proto_hair_key.py` (the colour cut, not chosen) and
-  `tools/render_proto_hair.gd` (its comparison grids). Neither writes to
-  `assets/`.
+- **In the game.** `HairStyle`
+  ([`scripts/characters/hair_style.gd`](../scripts/characters/hair_style.gd))
+  loads a style from its sidecar; `CharacterHair`
+  ([`scripts/characters/character_hair.gd`](../scripts/characters/character_hair.gd))
+  puts it on a base body (a `Hair` or `Beard` mesh skinned to the body)
+  and colours it: the character's hair colour is a per-instance
+  parameter, so every character with a style shares its one material.
+  `CharacterAppearance.apply` puts on the look's hairstyle and beard, and
+  only swaps a style that changed.
+- **One format** (decided in #228): every style is soft and drawn in
+  strands; a sidecar must say `"fit": "soft"` and `"strands": true`, as
+  `build_hair.py` writes it, or `HairStyle` refuses it. The two formats
+  only the bust cuts used were removed rather than kept as supported
+  formats, as nothing makes them any more: the rigid fit (a hairstyle on
+  the head bone, placed like a head piece by `CharacterGear.head_transform`)
+  and the material without strands (`assets/hair/hair.tres`,
+  `painterly_hair.gdshader`). Hair rigid on the head stops at the
+  shoulders, and a procedural style is rigid on the head above the chin
+  by its skin weights anyway (see "Long hair moves with the body by skin
+  weights" above). Saves are unaffected: they name ids, which
+  `"replaces"` maps.
+- **Head pieces hide them** ([Gear](#gear)): the cap, the headscarf and
+  the open helmet hide the hairstyle; the full helm, which hides the face,
+  hides the beard too.
+- **The NPCs** wear the style nearest their `appearance`: Brannoc long
+  hair receding from the brow and the braided beard, Elowen long straight
+  hair, Marta a top bun under her headscarf.
 
 #### Short procedural hairstyles
 
 Since #204 the short and cropped hairstyles are made by the same tool, each
 from its data file in `tools/blender/hair/`, without a bust or a GPU, and are
-`draft` until the owner's review. Each replaces a bust cut, whose id still
-names it (`"replaces"`), and whose cut files are gone (triangles since
-#222):
+`approved` since the owner's review (2026-12-21, #223), but those #226
+changed were rebuilt and approved again on 2026-12-21 (#229), with the
+buzz cut's new stubble (see "The look fixed"). Each replaces a bust
+cut, whose id still names it (`"replaces"`), and whose cut files are gone
+(triangles since #223, or since #226 for those it changed):
 
 | Style | Replaces | LOD0 | LOD1 | LOD2 |
 |---|---|---|---|---|
 | `hair_buzz_cut` | `hair_buzz_cut_3` | 11,584 | 928 | 250 |
 | `hair_crop_side_part` | `hair_crop_side_part_3` | 14,880 | 2,048 | 554 |
-| `hair_slicked_back` | `hair_slicked_back_4` | 10,074 | 2,836 | 854 |
-| `hair_tousled` | `hair_tousled_short_1`, `hair_tousled_short_4` | 10,326 | 2,822 | 736 |
+| `hair_slicked_back` | `hair_slicked_back_4` | 10,080 | 2,842 | 854 |
+| `hair_tousled` | `hair_tousled_short_1`, `hair_tousled_short_4` | 10,150 | 2,758 | 736 |
 | `hair_pixie_cut` | `hair_pixie_cut_2` | 15,600 | 2,192 | 614 |
 | `hair_short_curls` | `hair_short_curls_1` | 21,806 | 5,128 | 1,698 |
-| `hair_springy_curls` | `hair_short_curls_2` | 23,692 | 5,488 | 1,830 |
-| `hair_crest` | `hair_crest_1` | 20,765 | 2,256 | 648 |
+| `hair_springy_curls` | `hair_short_curls_2` | 23,998 | 5,556 | 1,850 |
+| `hair_crest` | `hair_crest_1` | 20,865 | 2,857 | 652 |
 
 - **One tousled style**: the two tousled busts (`hair_tousled_short_1`,
   "tousled", and `hair_tousled_short_4`, "tousled and swept") were nearly
@@ -2900,6 +2926,21 @@ names it (`"replaces"`), and whose cut files are gone (triangles since
     by 0.3 mm. The coarse cap meets the skin at the same place on every
     style that keeps it, the approved ones too, under longer hair: that is
     #223.
+- **The cap kept off the skin** (#223, in the tool). Wherever the middle of
+  a face where the scalp cap is solid would lie less than 0.5 mm off the
+  skin (`hair_scalp.CAP_CLEAR`), the tool splits that face's edges and
+  places the cap again, up to four times, at LOD0 and LOD1 (`"clear"` in
+  `hair_clumps.LODS`; LOD2 is seen from too far for it to show). The cap
+  stays at its lift; only where it sagged is it finer. The stubble cap is
+  held to the same. Every style that kept the coarse cap now lies at least
+  0.54 mm off the skin at LOD0, rather than 0.07 mm under it behind the
+  ear: the three approved long styles, the tied-up and long ones and the
+  slicked-back crop, at about 30 more triangles at LOD0 and 35 to 50 at
+  LOD1 (the crop 6 at each; the tables above and below); the crest's and
+  the shaved topknot's stubble, 1 mm off the skin, about 600 more at LOD1. The rest build byte for byte as before. The
+  owner had the affected styles rebuilt, the approved ones included, and on
+  2026-12-21 approved every procedural hairstyle and beard as they are
+  now: all are `approved`.
 - **What the tests hold them to** (`tests/test_short_hair.gd`, and the
   tool's `tests/test_build_hair.gd`): soft, in strands, riding the joints,
   their levels within the budget; the old ids still name them, and all 25
@@ -2917,25 +2958,28 @@ names it (`"replaces"`), and whose cut files are gone (triangles since
   18 cm). Since #222: the curls cover every band of the scalp round the
   head, from the nape to the crown; the stubble, the shaved topknot's and
   the buzz cut are drawn in dots and no other hair is; the short styles'
-  caps lie at least 0.3 mm off the skin; and the approved styles are what
-  the tool builds, byte for byte.
+  caps lie at least 0.3 mm off the skin (every style's since #223); and the
+  approved styles are what the tool builds, byte for byte.
 
 #### Tied-up procedural hairstyles
 
 Since #220 the tied-up hairstyles are made by the same tool, each from its
-data file in `tools/blender/hair/`, without a bust or a GPU, and are `draft`
-until the owner's review. Each replaces a bust cut, whose id still names it
+data file in `tools/blender/hair/`, without a bust or a GPU, and are
+`approved` since the owner's review (2026-12-21, #223), but those #226
+changed were rebuilt and approved again on 2026-12-21 (#229) (triangles
+since #223, or since #226). Each
+replaces a bust cut, whose id still names it
 (`"replaces"`), and whose cut files are gone; none stops at the shoulders:
 
 | Style | Replaces | LOD0 | LOD1 | LOD2 |
 |---|---|---|---|---|
-| `hair_topknot` | `hair_topknot_shaved_sides_2` | 7,676 | 2,090 | 700 |
-| `hair_topknot_shaved` | `hair_topknot_shaved_sides_4` | 22,479 | 2,531 | 687 |
-| `hair_top_bun` | `hair_top_bun_1`, `hair_top_bun_4` | 9,780 | 2,676 | 808 |
+| `hair_topknot` | `hair_topknot_shaved_sides_2` | 8,162 | 2,384 | 748 |
+| `hair_topknot_shaved` | `hair_topknot_shaved_sides_4` | 22,743 | 3,315 | 735 |
+| `hair_top_bun` | `hair_top_bun_1`, `hair_top_bun_4` | 10,138 | 3,054 | 892 |
 | `hair_braided_crown` | `hair_braided_crown_1` | 14,552 | 3,792 | 1,758 |
-| `hair_half_up_knot` | `hair_half_up_knot_3` | 12,796 | 3,636 | 1,004 |
-| `hair_high_ponytail` | `hair_high_ponytail_4` | 8,884 | 2,540 | 776 |
-| `hair_low_ponytail` | `hair_low_ponytail_3` | 7,542 | 2,168 | 706 |
+| `hair_half_up_knot` | `hair_half_up_knot_3` | 13,266 | 3,835 | 1,052 |
+| `hair_high_ponytail` | `hair_high_ponytail_4` | 8,978 | 2,576 | 776 |
+| `hair_low_ponytail` | `hair_low_ponytail_3` | 7,572 | 2,211 | 706 |
 
 - **One top bun**: the two top buns of the busts (`hair_top_bun_1`, "top
   bun", and `hair_top_bun_4`, "round top bun", a little looser) were
@@ -2998,17 +3042,20 @@ until the owner's review. Each replaces a bust cut, whose id still names it
 
 Since #221 the last five hairstyles cut from busts are made by the same
 tool, each from its data file in `tools/blender/hair/`, without a bust or a
-GPU, and are `draft` until the owner's review. Each replaces a bust cut,
+GPU, and are `approved` since the owner's review (2026-12-21, #223), but those #226
+changed were rebuilt and approved again on 2026-12-21 (#229) (triangles
+since #223, or since #226). Each
+replaces a bust cut,
 whose id still names it (`"replaces"`), and whose cut files are gone; none
 stops at the shoulders but the bob, which is cut at the chin by design:
 
 | Style | Replaces | LOD0 | LOD1 | LOD2 |
 |---|---|---|---|---|
-| `hair_chin_bob` | `hair_chin_bob_1` | 9,908 | 2,768 | 838 |
-| `hair_straight_long` | `hair_straight_shoulder_3` | 21,110 | 6,026 | 1,578 |
-| `hair_wavy_long` | `hair_wavy_shoulder_3` | 22,948 | 6,430 | 1,684 |
-| `hair_long_braid` | `hair_long_braid_1` | 12,570 | 3,686 | 1,490 |
-| `hair_twin_braids` | `hair_twin_braids_1` | 18,910 | 5,610 | 2,192 |
+| `hair_chin_bob` | `hair_chin_bob_1` | 10,090 | 2,877 | 866 |
+| `hair_straight_long` | `hair_straight_shoulder_3` | 21,154 | 6,069 | 1,578 |
+| `hair_wavy_long` | `hair_wavy_shoulder_3` | 22,976 | 6,477 | 1,688 |
+| `hair_long_braid` | `hair_long_braid_1` | 12,600 | 3,716 | 1,490 |
+| `hair_twin_braids` | `hair_twin_braids_1` | 18,940 | 5,653 | 2,192 |
 
 - **The bob**: straight hair from the crown down all round the head, cut
   level at the chin (above the collar, so it is rigid on the head, as the
@@ -3061,9 +3108,57 @@ stops at the shoulders but the bob, which is cut at the chin by design:
   and the straight and the wavy hair down the back and over both
   shoulders. Elowen wears the new straight hair, which stays out of her
   head and body with her long ears.
-- **The rigid fit stays** in `HairStyle` and `CharacterHair` until #206,
-  though no style in `assets/hair/` uses it now:
-  `tests/test_character_hair.gd` wears a rigid style made from a sidecar.
+- **The rigid fit** stayed in `HairStyle` and `CharacterHair`, unused,
+  until #228 removed it (see "One format" above).
+
+#### The look fixed (#226)
+
+After the owner's review of the procedural hairstyles (#223), what was left
+of their look was fixed, in the tool where the cause was shared and in a
+style's data where it was its own. The styles it changed (the top bun, both
+topknots, the half-up knot, the high ponytail, the bob, the straight and the
+wavy long hair, the crest, the springy curls and the tousled crop) are
+`draft` until the owner has seen them; every other style and the beards
+build byte for byte as before and stay as they were.
+
+- **Buns wound as a rope** (the tool: a bun's `"rope"`, [radius cm, twists
+  per turn], now required). A bun's clumps each wound round the mass side
+  by side and read as coils stacked up it. They are now the strands of one
+  rope, twisted once a turn and wound up the mass from its foot into its
+  top, where it tucks in (`hair_clumps.BUN_TOP`); the hair runs across the
+  rope. The knots wind one and a half turns and are a little larger (the
+  topknots 3.0 by 5.4 cm, the half-up knot 2.6 by 4.6).
+- **The high ponytail's speck** under its tie, seen from the side, was the
+  sky through a seam between the hair combed up from the sides and from the
+  back; the back's first lock now runs on over the side's last.
+- **The bob's swirl at the crown** was its whorl, at the back of the crown,
+  with the back and side hair rooted below it: the hair now springs from
+  the crown and falls from there, the fringe from higher up.
+- **The long hair's parting** showed skin where it met the forehead: the
+  hairline comes down a little there (at the parting, to 17 degrees up the
+  head on the straight hair and 15 on the wavy, from 22).
+- **The crest's band** along the base of its strip was the head seen
+  between the strip's clumps where they leave the scalp, each thin over its
+  first 1.5 cm: the clumps now thicken within 0.4 cm, and the side locks
+  are rooted further out, nearer the strip's edges.
+- **The springy curls' cap** showed, light, between the curls on blond
+  hair: the curls are wider (as wide as the budget allows: 23,998
+  triangles at LOD0) and roll over a whole turn, and the cap is finer and
+  darker.
+- **The tousled fringe** read as even locks of a length: its locks now
+  differ more in length, spread and how they end.
+- **The stubble shimmered** in motion (the buzz cut, the crest's sides, the
+  shaved topknot's): far off, a dot under a pixel was in some frames and
+  not in others, so turning the head, the stubble twinkled. Where a dot's
+  cell is under `dot_far` of a pixel, the strand shader now draws 2 by 2
+  pixels at a time as the share of the skin the dots cover, a little more
+  (`dot_far_cover`: each dot is a few hairs that stand off the skin), steady
+  from frame to frame (the engine's alpha-antialiasing edge, which makes an
+  even alpha all or nothing, is undone over the block). The shaved
+  topknot's stubble on dark hair already read as stubble at overview size
+  since #222's dots.
+- Not #223's sag: the crest's band and the curls' cap were each their own
+  cause, and lay well off the skin.
 
 #### Procedural beards
 
@@ -3071,9 +3166,10 @@ Since #205 the beards are made by the same tool as the hair, each from its
 data file in `tools/blender/hair/` (`"kind": "beard"`), without a bust or a
 GPU: the goatee, the handlebar moustache, the boxed beard, the short boxed
 beard (new: its bust could not be cut, #170, #174), the forked, full, spade
-and braided beards and the long wild beard. They are `draft` until the
-owner approves them. The tool's additions are general, for the hair to
-come (#204) as much as the beards:
+and braided beards and the long wild beard. The owner approved them on
+2026-12-21 (#223); #225 rebuilt every one with the fixes below, and the
+owner approved them again as rebuilt on 2026-12-21 (#229). The tool's additions are
+general, for the hair to come (#204) as much as the beards:
 
 - **Their own frame.** A beard's angles and points are taken from
   `BEARD_CENTRE` (`hair_scalp.py`: in the middle of the jaw, at the
@@ -3096,13 +3192,22 @@ come (#204) as much as the beards:
   `"soft"` thins the strands out over that many centimetres of skin in
   from where the cap ends, the same on every part of the face, where
   `"fade"`, in degrees, stretched over the cheek's slanted skin into
-  2 to 3 cm teeth of strand tips.
+  2 to 3 cm teeth of strand tips. Since #225 the `"back"` line is a smooth
+  curve through its points (drawn straight between them, it read as a
+  ruled line), and `"soft_back"` thins the sideburn's back edge out over
+  its own, longer distance.
 - **The skin cap.** Under the clumps the outer skin itself is the cap
   (`hair_scalp.skin_cap`): its faces within the area, cut along the line,
   lifted off the skin and thinned out to the edge, so no skin shows
   through where the beard is dense. LOD0 splits the faces along the edge
   once more; LOD2 keeps a quarter of the faces (`"skin"` in
-  `hair_clumps.LODS`).
+  `hair_clumps.LODS`). Since #225 it is drawn in dots where it thins out
+  and a little further in (`hair_scalp.EDGE_DOTS`), as stubble is (#222),
+  and its strands are finer and shorter than a scalp's (`BEARD_CAP`):
+  cut by the cover, its strands ended in a comb of dark tips along the
+  cheek, and at the scalp's grain the dots were dashes several
+  millimetres long, still in one row. The clumps begin only where the cap
+  is solid (`EDGE_CLUMPS`).
 - **Weights.** A beard is weighted as the hair is, from lower down: down
   to under the chin (1.56 m on the neutral body) it follows the head bone
   alone, so the face part is rigid on the head; from there to 1.48 m it
@@ -3121,28 +3226,37 @@ come (#204) as much as the beards:
   moves as one rather than each of its turns as the skin nearest it. Its
   shapes and its riding the joints are the hair's (#215), so it follows
   the jaw, chin and mouth sliders, and the neck and chest under a long
-  beard.
+  beard. Since #225 a braid hangs (`hair_clumps.hanging()`): where it
+  would go onto the body it stays on the neck bone (all of it down to
+  half its length, 60% at its end), so with the head turned it follows
+  the chin round (its ends by half as far as the chin, where they moved a
+  quarter as far) instead of swinging out diagonally from the chin to
+  the chest; following the head all the way, it passed through the
+  breastplate. And under a body shape a beard's hair slides along the
+  skin with its root (`hair_body.transfer_shapes()`, `roots`), pushed out
+  only by the skin under it: on the dwarf's short neck a long beard was
+  squashed up from the chin to the chest, as the skin nearest it moved,
+  and now hangs from the chin.
 - **The ids they replaced**: each names the bust cut it replaces
   (`"replaces"`), so a save, an NPC sheet or the creator naming
   `beard_goatee_4`, `beard_handlebar_moustache_3`, `beard_boxed_short_3`
   (now the boxed beard), `beard_forked_1`, `beard_full_round_2`,
   `beard_spade_4`, `beard_twin_braided_2` or `beard_wild_long_2` wears the
   new one, saved under its own id. Brannoc wears the braided beard.
-  `hair_styles.json` lists no beards any more, and their bust cuts are
-  gone from `assets/hair/`.
+  Their bust cuts are gone from `assets/hair/`.
 - **Triangles** (within the hair's budget):
 
   | Triangles | LOD0 | LOD1 | LOD2 |
   |---|---|---|---|
   | `beard_goatee` | 4,027 | 1,185 | 406 |
   | `beard_handlebar_moustache` | 2,308 | 622 | 177 |
-  | `beard_boxed_short` | 6,454 | 2,198 | 769 |
-  | `beard_boxed` | 7,804 | 2,507 | 710 |
-  | `beard_full` | 8,750 | 2,730 | 741 |
-  | `beard_spade` | 9,161 | 2,906 | 787 |
-  | `beard_forked` | 9,828 | 3,058 | 833 |
-  | `beard_braided` | 14,194 | 4,544 | 1,703 |
-  | `beard_wild_long` | 15,636 | 4,627 | 1,207 |
+  | `beard_boxed_short` | 6,474 | 2,212 | 775 |
+  | `beard_boxed` | 7,844 | 2,514 | 702 |
+  | `beard_full` | 8,752 | 2,742 | 740 |
+  | `beard_spade` | 9,166 | 2,916 | 786 |
+  | `beard_forked` | 9,863 | 3,058 | 831 |
+  | `beard_braided` | 14,247 | 4,558 | 1,706 |
+  | `beard_wild_long` | 15,735 | 4,679 | 1,203 |
 
 - **What the tests hold them to** (`tests/test_beards.gd`, as the game
   wears them; `tests/test_build_hair.gd`, the tool): the moustache covers
@@ -3162,9 +3276,16 @@ come (#204) as much as the beards:
   faces the collar. With the head turned 45 degrees either way, the jaw
   swings out over the collar and a long beard bends from the chin to the
   chest, which keeps its tip: on the dwarf, whose neck is short, the side
-  of the long wild beard dips behind the breastplate's collar (8.7% of it
-  at LOD0, limit 10%; 10% in #205) and a little into the body (0.9%,
-  limit 2%; 2.4% in #205), which the renders don't show.
+  of the long wild beard dips behind the breastplate's collar (9.1% of it
+  at LOD0, limit 10%; 10% in #205, 8.7% in #218) and a little into the
+  body (1.4%, limit 2%; 2.4% in #205, 0.9% in #218), which the renders
+  don't show: hanging from the chin rather than squashed up onto the
+  chest (#225), its side lies a little lower. Since #225 the braided
+  beard's braids' ends follow the chin round at least 0.4 as far as the
+  chin (measured: 0.49 on the human, 0.57 on the dwarf), and on the dwarf
+  at most 5% of the edges of a long beard's LOD0 below the neck are
+  squashed or stretched by more than 1.4 times against its median
+  (measured: 2.6% to 4.9%; 6.9% to 18.7% before).
 - **The known defects fixed** (#218), in the tool where they were
   general, in a beard's data where they were its own:
   - *The cheek edge*, a jagged comb of dark strand tips, worst on dark
@@ -3193,139 +3314,43 @@ come (#204) as much as the beards:
   breastplate with a hairstyle (`--hair ID`, the receding long hair by
   default), so hair and beard are seen as one material.
 
-#### Hair cut from AI busts (being replaced)
+#### The bust cut (retired)
 
-Built on 2026-12-19 (#43): hairstyles and beards cut from
-the AI asset pipeline's hair busts, fitted to the base body, picked in the
-[character creator](#player-character) and worn by the NPCs. It gets no more
-tuning (#179).
+From #43 (2026-12-19) until #221 the hairstyles, and until #205 the beards,
+were cut from the AI asset pipeline's hair and beard busts (`queue_01`, hair
+made on a bald mannequin bust; see [docs/ASSET_PIPELINE.md](ASSET_PIPELINE.md),
+"The hair_01 framing") by `tools/blender/fit_hair.py`, from a list in
+`tools/blender/hair_styles.json`, and fitted to the base body. #206 retired
+the tool, its list and its tests, and #179's prototypes (the colour cut of
+the busts on a blue mannequin, `proto_hair_key.py`, and its comparison
+grids, `render_proto_hair.gd`), once every style was procedural and the
+owner had approved them (2026-12-21). #228 removed what only the bust cuts
+used from the game: the rigid fit on the head bone and the material without
+strands (see "One format" above).
 
-- **The styles** come from the approved hair and beard busts of
-  `queue_01` (hair on a bald mannequin bust, one fused shell; see
-  [docs/ASSET_PIPELINE.md](ASSET_PIPELINE.md), "The hair_01 framing").
-  [`tools/blender/hair_styles.json`](../tools/blender/hair_styles.json)
-  lists each style the game offers: its id (the model's), the name the
-  creator shows, its kind (`hair` or `beard`) and its source. It lists
-  none since #221 (25 hairstyles until #203 made the long receding hair,
-  the side braid and the wild mane procedurally, #204 the nine short and
-  cropped busts, as eight styles, #220 the eight tied-up busts, as seven,
-  and #221 the last five); what follows describes the cuts the game wore
-  until then.
-  The 8 beards were cut here too until #205
-  made them procedurally ([Procedural beards](#procedural-beards)); what
-  follows about beards describes those cuts, and the tool still reads a
-  beard's fields until #206 retires it.
-- **`tools/blender/fit_hair.py`** cuts each style out of its bust and
-  fits it to the base body (written to `assets/hair/`, `<id>.glb` and a
-  sidecar `<id>.json`; listed in the asset manifest like gear):
-  - **Register.** A bald bust (the buzz cut, the mannequin's own shape)
-    is the template. It is registered to the base body's cranium (a scale
-    per axis and a move), and once more to its jaw and the front of its
-    neck for the beards. Each bust is registered to the template by its
-    head (a scale and a move, fitted to the nearest half of its points, so
-    the hair counts for nothing), and by its neck and shoulders on their
-    own (each axis's scale within 0.8–1.25 of the head's, so a chest
-    hidden under a beard isn't squashed flat). A beard marked
-    `"covers_face"` (`beard_wild_long_2`) is registered by the head
-    around the beard only: matched to the template's face, its bust
-    shrank and the beard with it.
-  - **Cut.** Each face of the bust is scored hair or bust by where it lies
-    (the body zone it falls on, and how far it stands off the template)
-    and by its colour against the bust's own colours (the bust is pale
-    blue-grey, the hair warm grey). Below a beard's face, where the
-    bust's chest under the beard stands off the template too, the colour
-    counts the more the further apart the two colours lie, and it must
-    find the beard twice: as painted, and with the light painted into the
-    albedo taken out (the bust's luminance fitted as a linear function of
-    the face normal). Unlit, a beard's lit side is found, but the chest
-    in the beard's shadow looks like hair; as painted, the reverse. A
-    beard's zone is the one of the template's surface under it, as the
-    busts' heads are large for their bodies and their chests lie in front
-    of the body's chin. The scores are smoothed over the faces'
-    neighbours; hair that does not reach the cranium (a beard: the face,
-    unless surely beard, as the end of a braid) and small pieces are
-    dropped, small holes that aren't surely bust filled. A
-    style marked `"bare"` (a receding line, shaved sides) leaves its scalp
-    to the colour. Where the colour can't tell the scalp's hair from the
-    scalp, as on the receding long hair, whose hair lies flat on the back
-    of the cranium in the bust's own grey, the style's `"hairline"` in
-    `hair_styles.json` decides instead: a line seen from the side, bald in
-    front of it, hair behind (#172). A moustache lying flat on the upper
-    lip stands off the template's face no more than the bust's own face
-    does: a beard that gives a `"moustache"` (two heights, as the bust
-    lies registered by the cranium) leaves the face between them to the
-    colour, as far as it is sure (#173; every beard gives one since
-    #176). Above the moustache, within 2.2 cm of the middle, lies the
-    nose, which is never beard: the boxed beard's bust's face stands off
-    the template's, and it kept the nose. A hairstyle stops at the shoulders
-    and keeps nothing in front of the throat; a beard is what lies in
-    front of the ears, below the cheekbones and, below the face, within
-    12 cm of the middle (#170).
-  - **A smooth cut.** The faces' scores are spread to the vertices, and
-    the bust is cut along the line where they cross 0, splitting the faces
-    it crosses (#170). Cut by whole faces, the hairline and the edges were
-    as jagged as the bust's triangles.
-  - **Fit.** The hair is pushed 4 mm clear of the neutral body's skin, the
-    push spread over the faces around it. The ears may come through, so
-    an elf's long ears show through any hair. A beard with a
-    `"moustache"` is first fitted to the upper lip (#173): the busts'
-    faces are not all where the template's is (they are registered by the
-    cranium), and the braided beard's moustache landed over the nose. Its
-    beard above the body's chin is scaled in height to put the
-    moustache's top under the body's nose, and moved forward or back, the
-    more the higher above the chin, to put its middle 6 mm in front of the
-    upper lip. The tests check that each such moustache, on every preset,
-    reaches up to the base of the nose in the middle and stays below its
-    tip, and that no beard lies over the nose (#176).
-  - The review renders (`--review DIR`) show each cut and fit from three
-    sides.
-- **A hairstyle is rigid**: in the neutral head's space, on the head
-  bone, placed like a head piece (`CharacterGear.head_transform`), so it
-  follows the head joint, the head size and the head fit of the body
-  shapes. Hair lying on the shoulders would cut through them as the head
-  turns, which is why this cut stops there; the new hairstyles don't (#203).
-- **A beard is soft**: skinned with the body's weights, and carrying every
-  body shape that moves it, so it follows the jaw, chin and mouth sliders,
-  and the neck and chest under a long beard. Each beard vertex moves as
-  the body's surface nearest it does, smoothed over the beard so the chin
-  and the chest under one strand don't tear it. (Surface Deform, which
-  fits gear, swung a beard hanging centimetres off the body with the
-  surface under it, several times as far as the face moved.)
-  `CharacterAppearance.bake` bakes it with the body.
-- **A beard lies on chest gear**: `fit_hair.py` pushes it clear of the
-  thickest chest piece in `assets/gear/` (the iron breastplate) by 4 mm,
-  over the torso. So it lies on a breastplate, not through it, and stands
-  that far off a bare chest or a jerkin, which reads as a full beard. A
-  render-order trick would draw the beard over the breastplate even where
-  the breastplate should hide it, and a shape per chest piece would grow
-  with every new piece. The tests check a long beard on a dwarf and a
-  human, standing and at four points of the walk: at most 2% of its
-  vertices have the breastplate in front of them.
-- **Head pieces hide them** ([Gear](#gear)): the cap, the headscarf and
-  the open helmet hide the hairstyle; the full helm, which hides the face,
-  hides the beard too.
-- **Colour.** The busts' hair is made in neutral greys. The hair shader
-  (`scenes/characters/painterly_hair.gdshader`, on the painterly
-  character look) takes the albedo's light and dark, divided by the
-  hair's mean luminance (the sidecar's `shade`), times the character's
-  hair colour, a per-instance parameter, so every character with a style
-  shares its one material. Both faces are drawn: the cut leaves the shell
-  open at the hairline and the nape.
-- **In the game.** `HairStyle`
-  ([`scripts/characters/hair_style.gd`](../scripts/characters/hair_style.gd))
-  loads a style from its sidecar; `CharacterHair`
-  ([`scripts/characters/character_hair.gd`](../scripts/characters/character_hair.gd))
-  puts it on a base body (a `Hair` bone attachment, a `Beard` skinned
-  mesh) and colours it. `CharacterAppearance.apply` puts on the look's
-  hairstyle and beard, and only swaps a style that changed.
-- **The NPCs** wear the style nearest their `appearance`: Brannoc a
-  long hair receding from the brow (procedural since #203) and the braided
-  beard (procedural since #205), Elowen dark hair to the shoulders, Marta a
-  top bun (procedural since #220) under her headscarf.
+Why it was dropped (#179): image-to-3D fuses the hair and the mannequin into
+one surface, so the cut left holes, jagged edges and patches of the
+mannequin; each style needed hints of its own (a hairline, a moustache's
+height, a face the beard covers); the side of the hair the image does not
+show is made up, the hair was no longer than the bust, and as a fused shell
+a hairstyle could only be rigid on the head, so it stopped at the
+shoulders. A procedural style can still be improved, at any length, the
+same every time, without a GPU.
 
-Known gaps (#170): the cut keeps or drops whole faces, so hairlines are
-jagged; the long wild beard loses its length; some beards keep small flaps
-of the bust's neck.
+The ids of the cut styles still work: each procedural style names the bust
+cuts it replaces (`"replaces"`), so a save, an NPC sheet or the creator that
+names one gets the new style (`HairStyle.canonical_id`), which does not
+read the busts.
+
+The busts themselves stayed after #206, because the owner had tagged all 34
+`keep` (#139). On 2026-12-21 the owner let them go: #227 deleted them from
+`assets/generated/queue_01/` (their verdicts in `tools/asset_reviews.json`
+are now `drop`, applied, with the `keep` before them kept as history), and
+the cleanup's support for busts, which only rebuilt them
+([Asset lifecycle](#asset-lifecycle): "No mannequin busts any more"). The
+test set's beard bust (`test3d_01/beard_full_1`) was not part of that
+decision and stays, approved, though nothing uses it any more and the
+cleanup can no longer rebuild it as it was made.
 
 ## Character progression
 
@@ -3427,7 +3452,10 @@ cartoonish.
        armour. Partial armour must say what it leaves out, or it grows
        into a full suit.
      - **Hair and beards keep their mannequin-bust framing**: busts and
-       beards looked good.
+       beards looked good. (Since #179 hair is made procedurally, without
+       the pipeline; see [Hair and beards](#hair-and-beards). Since #227
+       the cleanup no longer supports the busts: see "No mannequin busts
+       any more" under [Asset lifecycle](#asset-lifecycle).)
   2. Text-to-image (Z-Image Turbo) runs on a rented GPU (vast.ai), in one
      batched session. Claude may rent it unattended (#86), **only within a
      budget and a maximum duration the owner approved for that session**,
@@ -3950,7 +3978,7 @@ how the asset was made.
 - **The tools enforce it** (#73). Every asset tool (`tools/generate_props.gd`,
   `tools/render_item_icons.gd`, `tools/render_npc_portraits.gd`,
   `tools/blender/build_placeholder_gear.py`, `tools/blender/fit_gear.py`,
-  `tools/blender/fit_hair.py`, `tools/blender/build_base_body.py`) owns
+  `tools/blender/build_hair.py`, `tools/blender/build_base_body.py`) owns
   assets, each named by an id
   (a model's, icon's, gear piece's or hairstyle's file name, an NPC's id,
   `base_body`)
@@ -3986,9 +4014,7 @@ how the asset was made.
   (`src/<id>.glb`, `src/<id>.json`) and textures are made by
   `build_placeholder_gear.py` (or `fit_gear.py --mesh`); its fitted
   `<id>.glb` and `<id>.json` by `fit_gear.py`. Icons and portraits are
-  their tools' own entries, and so are the hairstyles and beards
-  `fit_hair.py` cuts from the approved `queue_01` busts (`assets/hair/`,
-  [Hair and beards](#hair-and-beards)). So the tools can rerun a derived
+  their tools' own entries. So the tools can rerun a derived
   step on its own, guarded by its own status.
 - **Migrating the gear** (#73): the approved pieces' modelled meshes were
   made once by `build_placeholder_gear.py --all --force`, which wrote their
@@ -4092,22 +4118,19 @@ a fixed number:
   kind `gear` (`ghost` in `kinds.json`) is never stood on its hem: only
   the framing's pitch (0°) is undone, and the invisible body, which Pixal3D
   builds upright, holds it upright.
-- **Hair and beard busts stand as made** (#163). Hair and beards are made
-  on a mannequin bust that the image cuts off across its chest, often on
-  a slant; stood on that cut, a quarter of the first queue's busts leaned
-  14° to 37°. So the kinds `hair` and `beard` (`bust` in `kinds.json`)
-  are never stood on it either: only the framing's pitch (0°) is undone,
-  and the bust, which Pixal3D builds upright, stands as made.
-- **Hair and beard busts face the front by the mannequin** (#96). The
-  hair on a bust needn't be symmetric (a braid over one shoulder), so its
-  mirror plane alone can't find its front: of the first queue's 34 busts,
-  9 had none and got the view's turn, 70° off when the image turned the
-  bust the other way, and one's best plane ran across the bust, 90° off.
-  So a bust's front is looked for only near the view's turn and the turn
-  the other way: by the mirror plane there, measured without the points
-  whose mirror image falls in the air, and the side is the one where a
-  mannequin bust (`tools/blender/mannequin_bust.json`, taken from a raw
-  bust with a short, symmetric style) fits it best.
+- **No mannequin busts any more** (#227). From #96 and #163 until #227 the
+  cleanup treated the kinds `hair` and `beard` (`"bust"` in `kinds.json`)
+  as busts: never stood on the slanted cut across the chest, where the
+  image ends the bust (a quarter of the first queue's busts leaned 14° to
+  37° on it), and turned to the front by a mannequin bust (points taken
+  from a raw bust with a short, symmetric style), since the hair on one
+  needn't be symmetric. The game's hair is procedural since #179, and once the owner
+  let the busts of `queue_01` go, nothing was left for that support to
+  rebuild, so it went with them. The kinds `hair` and `beard` and their
+  framing `hair_on_mannequin_3q` stay, only because the batches, the
+  queue's taken requests and the recorded sessions that used them must
+  stay valid; the cleanup would now treat a new bust as any other model
+  standing on its base, so don't make one.
 
 The steps, numbers and the test set's results are in
 [`ASSET_PIPELINE.md`](ASSET_PIPELINE.md#the-cleanup).

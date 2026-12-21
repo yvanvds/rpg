@@ -16,7 +16,8 @@ extends GutTest
 ## - The long wild beard hangs well down the chest; below the neck no beard
 ##   reaches out past the chest (the bust cuts kept flaps of the bust's).
 ## - It follows the jaw, chin and mouth sliders, and its face turns with the
-##   head.
+##   head. The braided beard's braids follow the chin round (#225), and on
+##   the dwarf the long beards keep the shape of their curls (#225).
 ## - How much of it lies inside the body (tests/test_long_hair.gd measures
 ##   it), and how much has a chest piece of assets/gear/ in front of it, on
 ##   the human, elf and dwarf presets, standing, with the head turned either
@@ -110,6 +111,30 @@ const PIECE_REACH := 0.1
 const COVERED_HEAD_TURNED: Array[float] = [0.1, 0.1, 0.1]
 const INSIDE_BODY_HEAD_TURNED: Array[float] = [0.02, 0.02, 0.03]
 
+## Turned, the braided beard's braids follow the chin round (#225): the
+## ends of its braids (below BRAID_ENDS, y on the neutral body) move to the
+## side at least BRAID_FOLLOWS as far as its chin (from CHIN_LOW up to
+## MOUTH, in front of FACE_FRONT_HEAD) does. Weighted by height alone, its
+## top on the chin and its ends on the chest, they swung out diagonally
+## (measured: 0.27 on the human, 0.30 on the dwarf; now 0.49 and 0.57).
+const BRAIDED := "beard_braided"
+const BRAID_ENDS := 1.40
+const CHIN_LOW := 1.53
+const BRAID_FOLLOWS := 0.4
+## On the dwarf, whose neck is short, the long beards keep the shape of
+## their curls and waves (#225): below CURLS_BELOW (y on the neutral body,
+## where only their clumps and braids are), at most CURLS_KEPT of the edges
+## of LOD0 are squashed or stretched by more than SQUASHED, against the
+## beard's median. Moved as the skin nearest them, they were squashed up
+## from the chin to the chest: 6.9%, 15.2% and 18.7% of the long wild,
+## forked and spade beards' edges; sliding with their roots, 2.6%, 2.6% and
+## 3.6%. The braided beard's braids keep their own anchors (4.9% before and
+## after).
+const LONG_BEARDS: Array[String] = ["beard_wild_long", "beard_forked", "beard_spade", "beard_braided"]
+const CURLS_BELOW := 1.5
+const SQUASHED := 1.4
+const CURLS_KEPT := 0.05
+
 var _model: Node3D
 
 
@@ -148,7 +173,7 @@ func test_each_beard_is_soft_in_strands_and_within_its_budget() -> void:
 		assert_not_null(style, "%s is in assets/hair/" % id)
 		if style == null:
 			continue
-		assert_eq([style.kind, style.fit, style.strands, style.rides_joints], ["beard", "soft", true, true], id)
+		assert_eq([style.kind, style.rides_joints], ["beard", true], id)
 		assert_eq(style.lod_count(), BUDGET.size(), "%s has every level of detail" % id)
 		for lod in style.lod_count():
 			var triangles: int = style.get_lod_mesh(lod).surface_get_array_index_len(0) / 3
@@ -303,6 +328,64 @@ func test_the_face_of_a_beard_turns_with_the_head() -> void:
 			assert_gt(counted, 0, "%s has a moustache above the mouth" % id)
 			assert_lt(off, RIGID, "%s, head turned %d: above the mouth it stays on the head (%.2f mm off)"
 					% [id, int(turn), off * 1000.0])
+
+
+func test_the_braids_follow_the_chin_round() -> void:
+	for race: String in ["human", "dwarf"]:
+		_wear(_model, race, BRAIDED)
+		var mesh := CharacterHair.style_mesh(_model, "beard")
+		var rest: PackedVector3Array = mesh.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		RENDER.stand(_model)
+		var standing := GearClipping.posed(mesh, _skeleton()).positions as PackedVector3Array
+		RENDER.turn_head(_model, 45.0)
+		var turned := GearClipping.posed(mesh, _skeleton()).positions as PackedVector3Array
+		var chin := 0.0
+		var chins := 0
+		var ends := 0.0
+		var count := 0
+		for i in rest.size():
+			var aside := turned[i].x - standing[i].x
+			if rest[i].y > CHIN_LOW and rest[i].y < MOUTH and rest[i].z > FACE_FRONT_HEAD:
+				chin += aside
+				chins += 1
+			elif rest[i].y < BRAID_ENDS:
+				ends += aside
+				count += 1
+		assert_true(chins > 0 and count > 0, "%s has a chin and braids" % BRAIDED)
+		if chins == 0 or count == 0:
+			continue
+		var share := (ends / count) / (chin / chins)
+		gut.p("%s on the %s: its braids' ends follow the chin round by %.2f" % [BRAIDED, race, share])
+		assert_gt(share, BRAID_FOLLOWS, "on the %s, the braids' ends follow the chin round by %.2f" % [race, share])
+
+
+func test_the_long_beards_keep_their_curls_on_the_dwarf() -> void:
+	for id in LONG_BEARDS:
+		_wear(_model, "dwarf", id)
+		var mesh := CharacterHair.style_mesh(_model, "beard")
+		var arrays := mesh.mesh.surface_get_arrays(0)
+		var rest: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		RENDER.stand(_model)
+		var posed := GearClipping.posed(mesh, _skeleton()).positions as PackedVector3Array
+		var ratios: Array[float] = []
+		for t in range(0, indices.size(), 3):
+			for k in 3:
+				var a := indices[t + k]
+				var b := indices[t + (k + 1) % 3]
+				var length := rest[a].distance_to(rest[b])
+				if rest[a].y < CURLS_BELOW and rest[b].y < CURLS_BELOW and length > 0.0005:
+					ratios.append(posed[a].distance_to(posed[b]) / length)
+		var sorted := ratios.duplicate()
+		sorted.sort()
+		var median: float = sorted[sorted.size() / 2]
+		var off := 0
+		for ratio in ratios:
+			off += 1 if ratio / median > SQUASHED or ratio / median < 1.0 / SQUASHED else 0
+		var share := float(off) / ratios.size()
+		gut.p("%s on the dwarf: %.1f%% of its edges below the neck squashed or stretched" % [id, share * 100.0])
+		assert_lte(share, CURLS_KEPT, "%s on the dwarf: %.1f%% of its edges below the neck squashed or stretched"
+				% [id, share * 100.0])
 
 
 ## [param mesh]'s vertices in the head bone's space, as posed.

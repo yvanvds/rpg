@@ -8,8 +8,8 @@ extends GutTest
 ##
 ## - test_cleanup_generated.gd: what the run does around the workers, with a
 ##   fake one, so without Blender (and in CI).
-## - test_cleanup_props.gd, test_cleanup_shapes.gd, test_cleanup_shadows.gd,
-##   test_cleanup_garments.gd and test_cleanup_busts.gd: the real cleanup of
+## - test_cleanup_props.gd, test_cleanup_shapes.gd, test_cleanup_shadows.gd
+##   and test_cleanup_garments.gd: the real cleanup of
 ##   tools/blender/sample_dense_glb.py's models, skipped when Blender is not
 ##   installed. They take minutes in all, so they are separate scripts, which
 ##   tools/run_tests.py can run in different shards (#181).

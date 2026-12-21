@@ -1,14 +1,22 @@
 // A procedural hairstyle or beard, drawn strand by strand (docs/DESIGN.md,
-// "Hair and beards"; #202, in the game since #203): painterly_hair.gdshader's
-// colour, with the surface cut out where the hair thins. The vertex colour's
+// "Hair and beards"; #202, in the game since #203; since #228 the only hair
+// material). The strand texture is painted in neutral greys, and the style's
+// sidecar gives its mean linear luminance over the hair (its "shade"): the
+// albedo's light and dark, divided by that, times the character's hair
+// colour, is the colour, so the strands keep their painted shading and the
+// hair as a whole is the colour the character chose. HairStyle sets the
+// albedo and the shade on each style's material; CharacterHair sets the
+// colour per instance, so every character with a style shares its one
+// material. The surface is cut out where the hair thins. The vertex colour's
 // green is the cover, the share of the strands that is there
 // (tools/blender/hair_scalp.py), and the albedo's alpha says which go first
 // as it falls. So the hairline, the roots and the tips thin out into strands
 // instead of ending in an edge, at no cost in triangles. Nothing is blended:
 // the surface is opaque or cut away, its edges smoothed by MSAA (the
 // project's rendering/anti_aliasing/quality/msaa_3d) through alpha to
-// coverage. HairStyle puts it on the styles whose sidecar says "strands",
-// through assets/hair/hair_strands.tres. See painterly.gdshaderinc.
+// coverage. HairStyle puts it on every style (each sidecar says
+// "strands"), through assets/hair/hair_strands.tres. See
+// painterly.gdshaderinc.
 //
 // Where the vertex colour's blue is 0 (elsewhere it repeats the red), the
 // strands are short dots instead (#222): stubble, a buzz cut. The texture's
@@ -36,6 +44,16 @@ uniform vec2 dot_least = vec2(0.16, 0.3);
 uniform vec2 dot_most = vec2(0.75, 1.1);
 // How much lighter or darker one dot may be than the hair.
 uniform float dot_tones : hint_range(0.0, 1.0) = 0.6;
+// Far off (#226), from where a cell is dot_far[0] of a pixel wide to where it
+// is dot_far[1], the dots give way to an even film of the hair over the skin,
+// as much of it as they cover. Under a pixel, a dot was there in some frames
+// and not in others as the head moved: the stubble twinkled.
+uniform vec2 dot_far = vec2(0.35, 0.6);
+// How many times their own share of the skin the dots cover there: each a
+// few hairs that stand off the skin, seen from afar they shade more of it
+// than their tips do up close, and drawn at their own share, the stubble all
+// but went.
+uniform float dot_far_cover : hint_range(1.0, 4.0) = 2.0;
 
 // 1 on a clump's inner side (a back face), 0 on its outer side.
 varying float inner;
@@ -45,6 +63,26 @@ vec3 lot(vec2 cell) {
 	vec3 p = fract(vec3(cell.xyx) * vec3(0.1031, 0.1030, 0.0973));
 	p += dot(p, p.yxz + 33.33);
 	return fract((p.xxy + p.yzz) * p.zyx);
+}
+
+// The ALPHA that leaves [share] of a 2x2 block of pixels covered, on the
+// whole, whatever the surface under it does (#226): the engine sharpens a
+// material's alpha with alpha antialiasing on (scene_forward_aa_inc.glsl's
+// compute_alpha_antialiasing_edge(): (alpha - edge) / fwidth(alpha) + 0.5,
+// with edge 0.5 here and ALPHA_TEXTURE_COORDINATE still, so that the mip level
+// is 0), so an even alpha would come out 0 or 1. Over the block, that alpha
+// steps by FAR_STEP across and down, so fwidth() is twice that, and its
+// pixels come out t, t + 0.5, t + 0.5 and t + 1 of the way covered: alpha to
+// coverage and MSAA draw the share between whole pixels, steady from one
+// frame to the next.
+const float FAR_STEP = 0.1;
+float far_alpha(float share, vec2 pixel) {
+	float t = share < 0.125 ? 4.0 * share - 1.0 : (share < 0.875 ? (4.0 * share - 2.0) / 3.0 : 4.0 * share - 3.0);
+	// Which corner of each block is the most covered, at random, so the
+	// blocks do not line up into a grid.
+	vec2 corner = mod(floor(pixel), 2.0);
+	corner = abs(corner - step(0.5, lot(floor(pixel / 2.0) + 71.0).xz));
+	return 0.5 + 2.0 * FAR_STEP * (t - 0.5) + FAR_STEP * (corner.x + corner.y);
 }
 
 // How far into the nearest dot [at] (in cells) lies, positive inside it, in
@@ -86,15 +124,30 @@ void fragment() {
 	NORMAL = FRONT_FACING ? NORMAL : -NORMAL;
 	inner = FRONT_FACING ? 0.0 : 1.0;
 	AO = mix(1.0, inner_ambient, inner);
+	float edge = 0.3;
+	float scissor = 0.5;
+	vec2 coordinate = UV * vec2(textureSize(albedo_texture, 0));
 	if (COLOR.b < 0.05) {
 		// Dots (#222), each in its own tone, the painted occlusion over it.
-		// Far off, where a dot is under a pixel, the pixels that meet one
-		// keep it: the surface thins out as the dots do, at random, with no
-		// rings where their cells would beat with the pixels.
 		vec2 size = mix(dot_least, dot_most, COLOR.g * COLOR.g);
+		vec2 cells = UV * dot_cells;
 		float tone;
-		float kept = in_dot(UV * dot_cells, COLOR.g, size, tone);
+		float kept = in_dot(cells, COLOR.g, size, tone);
 		ALPHA = clamp(kept / max(fwidth(kept), 0.001) + 0.5, 0.0, 1.0);
+		// Far off (#226), where a cell is under dot_far of a pixel, a 2x2
+		// block of pixels at a time (at random, as the cells grow smaller)
+		// shows the dots' share of the skin instead (far_alpha()), in their
+		// mean tone.
+		float wide = 1.0 / max(max(length(dFdx(cells)), length(dFdy(cells))), 1e-6);
+		float far = 1.0 - smoothstep(dot_far.x, dot_far.y, wide);
+		if (far > lot(floor(FRAGCOORD.xy / 2.0)).y) {
+			float share = 1.0 - exp(-dot_far_cover * sqrt(COLOR.g) * PI * size.x * size.y);
+			ALPHA = far_alpha(share, FRAGCOORD.xy);
+			tone = 0.5;
+			edge = 0.5;
+			scissor = 0.0;
+			coordinate = vec2(0.0);
+		}
 		light = (1.0 - dot_tones / 2.0 + dot_tones * tone) * mix(1.0, painted_ao, ao_strength);
 	} else {
 		// Over half a texel's change on screen, so far away it thins out evenly.
@@ -102,9 +155,9 @@ void fragment() {
 		ALPHA = COLOR.g > 0.99 ? 1.0 : clamp(kept / max(fwidth(kept), 0.02) + 0.5, 0.0, 1.0);
 	}
 	ALBEDO = min(hair_color.rgb * clamp(light, 0.0, lightest), vec3(1.0));
-	ALPHA_SCISSOR_THRESHOLD = 0.5;
-	ALPHA_ANTIALIASING_EDGE = 0.3;
-	ALPHA_TEXTURE_COORDINATE = UV * vec2(textureSize(albedo_texture, 0));
+	ALPHA_SCISSOR_THRESHOLD = scissor;
+	ALPHA_ANTIALIASING_EDGE = edge;
+	ALPHA_TEXTURE_COORDINATE = coordinate;
 }
 
 // painterly.gdshaderinc's light, without the skin scatter (a hair material

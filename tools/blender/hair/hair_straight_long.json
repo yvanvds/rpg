@@ -4,7 +4,7 @@
 	"replaces": ["hair_straight_shoulder_3"],
 	"seed": 103,
 	"_comment": "Long, straight, sleek hair parted in the middle, tucked behind the ears: down the back to below the shoulder blades, and a lock over each shoulder.",
-	"hairline": [[0, 22], [30, 20], [48, 14], [60, 0], [70, -14], [80, -17], [100, -20], [112, -36], [130, -50], [180, -56]],
+	"hairline": [[0, 17], [12, 20], [30, 20], [48, 14], [60, 0], [70, -14], [80, -17], [100, -20], [112, -36], [130, -50], [180, -56]],
 	"edge": {"fade": 8, "ragged": 2.5},
 	"whorl": [0, 70],
 	"cap": {"lift": 0.3, "grain": [2, 2]},

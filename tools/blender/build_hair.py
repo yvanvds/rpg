@@ -27,10 +27,15 @@ For each style:
    as the head, and onto the body's skin from the chest (BEARD_BODY_FROM).
    Each of a beard's vertices is weighted, and shaped (step 3), as the
    point on its clump's unbent line would be (hair_clumps.Clump.anchors()):
-   a curl moves as one.
+   a curl moves as one. A beard's braid hangs (#225; hair_clumps.
+   hanging()): it stays on the neck bone where it would go onto the body,
+   so it follows the chin round rather than swinging out diagonally.
 3. Shapes: every body shape that moves it, each vertex as the skin nearest
    it in REST_ZONES moves (hair_body.transfer_shapes()), so it follows the
-   head, neck, shoulder and chest sliders and the race shapes. The hair
+   head, neck, shoulder and chest sliders and the race shapes. A beard's
+   hair slides along the skin with its root, pushed out by the skin under
+   it (#225): on the dwarf's short neck it hangs from the chin rather than
+   being squashed up from the chin to the chest. The hair
    rides the joints the shapes move (#215): the game keeps the unshaped
    body's skin on it, so skinning carries each vertex by its bones' joint
    offsets (blend_shapes.json, weighted by its skin weights; joint_moves()),
@@ -150,7 +155,7 @@ def head_share(heights, top=HEAD_DOWN_TO, bottom=BODY_FROM):
     return t * t * (3 - 2 * t)
 
 
-def hair_weights(obj, body, surface, table, beard=False, anchors=None):
+def hair_weights(obj, body, surface, table, beard=False, anchors=None, hang=None):
     """Each vertex's weight (n, len(HAIR_BONES)) for HAIR_BONES: the head's
     over the chin; below, that of the skin nearest it ([surface], from the
     body's weights [table]), limited to BODY_BONES and smoothed over the
@@ -161,7 +166,11 @@ def hair_weights(obj, body, surface, table, beard=False, anchors=None):
     and that into the body, which a long beard's tip on the chest follows,
     so that a long beard bends, rather than folds or swings out, when the
     head turns. With [anchors] (hair_scalp.Piece), each vertex is weighted
-    as its anchor would be: a curl turns as one."""
+    as its anchor would be: a curl turns as one. A beard's vertex with a
+    [hang] (hair_scalp.Piece: a braid's, #225) stays on the neck bone by
+    that share where it would go onto the body: a braid hangs from the
+    chin, rather than its end staying on the chest as its top turns with
+    the head."""
     co = hair_body.coords(obj) if anchors is None else anchors
     corners, weights, _, _ = surface.nearest(co)
     under = (table[corners] * weights[:, :, None]).sum(axis=1)
@@ -181,6 +190,8 @@ def hair_weights(obj, body, surface, table, beard=False, anchors=None):
         neck[HAIR_BONES.index(NECK_BONE)] = 1.0
         share = head_share(co[:, 2], BEARD_HEAD_DOWN_TO, BEARD_NECK_FROM)[:, None]
         on_neck = head_share(co[:, 2], BEARD_NECK_FROM, BEARD_BODY_FROM)[:, None]
+        if hang is not None:
+            on_neck = numpy.maximum(on_neck, hang[:, None])
         return strongest(head * share + (neck * on_neck + under * (1 - on_neck)) * (1 - share))
     share = head_share(co[:, 2])[:, None]
     return strongest(head * share + under * (1 - share))
@@ -288,10 +299,12 @@ def build(style, out_dir, shade):
         # move unlike (the chin, the neck, the chest): each of its
         # vertices moves as its anchor does (#218). A hairstyle's lie on
         # the head.
-        anchored = anchored if beard else None
-        weights = hair_weights(obj, body, surface, table, beard, anchored)
+        weights = hair_weights(obj, body, surface, table, beard, *((anchored["anchors"], anchored["hang"]) if beard
+                                                                   else (None, None)))
+        roots = anchored["roots"] if beard else None
+        anchored = anchored["anchors"] if beard else None
         kept = hair_body.transfer_shapes(obj, body, surface, SHAPE_SMOOTHING, SHAPE_LEAST,
-                                         carried=joint_moves(weights, offsets), anchors=anchored)
+                                         carried=joint_moves(weights, offsets), anchors=anchored, roots=roots)
         shapes = kept if shapes is None else shapes
         skin(obj, body, weights)
     glb, sidecar = style_files(style["id"], out_dir)
