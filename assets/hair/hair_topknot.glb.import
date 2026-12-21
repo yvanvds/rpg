@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://cmld8jbhmnf1b"
-path="res://.godot/imported/hair_top_bun_1.glb-206da9730a402cdd1e115bf113f4292b.scn"
+uid="uid://cu87ks3oqrepo"
+path="res://.godot/imported/hair_topknot.glb-a55595c9c2b2adc88ac1b26477e032d1.scn"
 
 [deps]
 
-source_file="res://assets/hair/hair_top_bun_1.glb"
-dest_files=["res://.godot/imported/hair_top_bun_1.glb-206da9730a402cdd1e115bf113f4292b.scn"]
+source_file="res://assets/hair/hair_topknot.glb"
+dest_files=["res://.godot/imported/hair_topknot.glb-a55595c9c2b2adc88ac1b26477e032d1.scn"]
 
 [params]
 

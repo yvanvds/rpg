@@ -1,0 +1,52 @@
+{
+	"id": "hair_braided_crown",
+	"name": "Braided crown",
+	"replaces": ["hair_braided_crown_1"],
+	"seed": 101,
+	"_comment": "All the hair in one thick braid that runs round the head like a crown: over the top behind the hairline, behind the ears, and round the back above the nape, its end over its start.",
+	"hairline": [[0, 22], [30, 20], [48, 14], [60, 0], [70, -14], [80, -17], [100, -20], [112, -36], [130, -50], [180, -56]],
+	"edge": {"fade": 8, "ragged": 2.5},
+	"whorl": [180, 80],
+	"cap": {"lift": 0.4, "grain": [2, 2], "subdivisions": [4, 3, 3]},
+	"layers": [
+		{
+			"_comment": "The front: from the hairline up and back into the braid.",
+			"mirror": true, "clumps": 9, "width": [2.6, 3.4, 2.0], "vary": 0.3, "thickness": 0.8, "twist": 8, "jitter": 0.4, "start": [0.0, 0.02], "length": [0.98, 1.0], "shade": 0.8, "root": 1.8, "fray": 0.05, "tip": 0.6,
+			"guides": [
+				[[0, 22, 0.1], [0, 36, 0.6], [0, 50, 0.9]],
+				[[30, 20, 0.1], [32, 34, 0.6], [34, 47, 0.9]],
+				[[56, 6, 0.1], [60, 22, 0.6], [64, 36, 0.9]],
+				[[78, -16, 0.1], [82, 2, 0.6], [86, 20, 0.9]]
+			]
+		},
+		{
+			"_comment": "The sides and the back: from the hairline up into the braid, behind the ears and above the nape.",
+			"mirror": true, "clumps": 8, "width": [2.6, 3.4, 2.0], "vary": 0.3, "thickness": 0.8, "twist": 8, "jitter": 0.4, "start": [0.0, 0.02], "length": [0.98, 1.0], "shade": 0.75, "root": 1.8, "fray": 0.05, "tip": 0.6,
+			"guides": [
+				[[84, -17, 0.1], [90, -2, 0.6], [94, 16, 0.9]],
+				[[112, -36, 0.1], [114, -20, 0.6], [116, -4, 0.9]],
+				[[140, -52, 0.1], [142, -38, 0.6], [144, -22, 0.9]],
+				[[180, -56, 0.1], [180, -44, 0.6], [180, -30, 0.9]]
+			]
+		},
+		{
+			"_comment": "The crown, inside the braid: out from the whorl, down into it.",
+			"mirror": true, "clumps": 11, "width": [2.6, 3.6, 2.4], "vary": 0.3, "thickness": 0.8, "twist": 8, "jitter": 0.3, "start": [0.0, 0.02], "length": [0.98, 1.0], "shade": 0.85, "root": 1.8, "fray": 0.05, "tip": 0.6,
+			"guides": [
+				[[180, 84, 0.2], [20, 80, 0.6], [0, 66, 0.9], [0, 56, 1.0]],
+				[[180, 84, 0.2], [50, 76, 0.6], [50, 56, 0.9], [50, 44, 1.0]],
+				[[180, 84, 0.2], [90, 74, 0.6], [92, 50, 0.9], [92, 30, 1.0]],
+				[[180, 84, 0.2], [125, 70, 0.6], [124, 40, 0.9], [122, 10, 1.0]],
+				[[180, 84, 0.2], [155, 66, 0.6], [150, 30, 0.9], [148, -10, 1.0]],
+				[[180, 82, 0.2], [180, 62, 0.6], [180, 26, 0.9], [180, -16, 1.0]]
+			]
+		}
+	],
+	"braids": [
+		{
+			"_comment": "The crown: from the middle of the back round behind the left ear, over the top, round the right side and the back, its end over its start.",
+			"path": [[178, -30, 1.6], [150, -24, 1.6], [118, -6, 1.8], [94, 18, 1.9], [64, 40, 1.9], [32, 52, 1.9], [0, 56, 1.9], [-32, 52, 1.9], [-64, 40, 1.9], [-94, 18, 1.9], [-118, -6, 1.8], [-150, -24, 1.6], [-176, -29, 1.6], [166, -28, 1.6]],
+			"width": [5.0, 4.4], "depth": [3.0, 2.6], "strand": [3.0, 2.6], "turns": 16
+		}
+	]
+}

@@ -6,7 +6,7 @@ extends RefCounted
 ## or tools/blender/fit_hair.py (the styles cut from AI busts).
 ##
 ## [codeblock]
-## var style := HairStyle.find("hair_low_ponytail_3")
+## var style := HairStyle.find("hair_low_ponytail")
 ## CharacterHair.wear(model, style)
 ## [/codeblock]
 ##

@@ -34,15 +34,18 @@ extends CleanupTest
 ##   say so, and they carry none of the shapes that only move joints
 ##   ([constant JOINTS_ONLY]); the styles in assets/hair/ too.
 ## - A data file with a field it does not know (in a layer, its "cap" or
-##   its "stubble"), a beard's "back" line that does not run from the
-##   bottom up (#218), or a style it does not have, is refused, and says
-##   which.
+##   its "stubble", a bun, a tail or a tie, #220), a beard's "back" line
+##   that does not run from the bottom up (#218), or a style it does not
+##   have, is refused, and says which.
 
 const TOOL := "res://tools/blender/build_hair.py"
 const STYLES := "res://tools/blender/hair/"
 const STYLE := "hair_side_braid"
-## A beard the tool's refusals are tried on.
+## A beard the tool's refusals are tried on, and a style with a bun and one
+## with a tail (#220).
 const BEARD := "beard_full"
+const TIED := "hair_topknot"
+const TAILED := "hair_low_ponytail"
 ## Where the whole set is built once, for the tests that read it (the
 ## scratch directory is emptied before each test).
 const BUILT := "user://test_build_hair/"
@@ -78,10 +81,12 @@ const TOP_REACH := 0.18
 ## a style that rides the joints keeps none of them.
 const JOINTS_ONLY: Array[String] = ["leg_length_neg", "leg_length_pos", "foot_size_neg", "foot_size_pos"]
 ## How many styles of each kind have data files: the first three
-## hairstyles (#203), the short ones (#204) and the beards (#205).
-const COUNTS := {"hair": 11, "beard": 9}
+## hairstyles (#203), the short ones (#204), the tied-up ones (#220) and the
+## beards (#205).
+const COUNTS := {"hair": 18, "beard": 9}
 ## The hairstyles that hang below the collar (the others end above it).
-const LONG: Array[String] = ["hair_receding_long", "hair_side_braid", "hair_wild_mane"]
+const LONG: Array[String] = ["hair_receding_long", "hair_side_braid", "hair_wild_mane", "hair_half_up_knot",
+		"hair_low_ponytail"]
 ## The crest stands up off the crown, by design: it may reach CREST_REACH
 ## from the cranium's middle (metres).
 const CREST := "hair_crest"
@@ -476,6 +481,24 @@ func test_it_names_a_field_or_a_style_it_does_not_know() -> void:
 		var refused := _blender(TOOL, ["--out", _scratch(field + "_out"), "--styles", _scratch(field)])
 		assert_ne(refused[0], 0, "a %s with a field it does not know is refused" % field)
 		assert_string_contains(refused[1], "grit")
+	var bun := _data(TIED)
+	bun.buns[0]["turn"] = 2
+	_write(_scratch("bun").path_join(TIED + ".json"), JSON.stringify(bun))
+	var bun_run := _blender(TOOL, ["--out", _scratch("bun_out"), "--styles", _scratch("bun")])
+	assert_ne(bun_run[0], 0, "a bun with a field it does not know is refused")
+	assert_string_contains(bun_run[1], "turn")
+	var tail := _data(TAILED)
+	tail.tails[0].tie["colour"] = "red"
+	_write(_scratch("tail").path_join(TAILED + ".json"), JSON.stringify(tail))
+	var tail_run := _blender(TOOL, ["--out", _scratch("tail_out"), "--styles", _scratch("tail")])
+	assert_ne(tail_run[0], 0, "a tail's tie with a field it does not know is refused")
+	assert_string_contains(tail_run[1], "colour")
+	var untied := _data(TAILED)
+	untied.tails[0].erase("radius")
+	_write(_scratch("untied").path_join(TAILED + ".json"), JSON.stringify(untied))
+	var untied_run := _blender(TOOL, ["--out", _scratch("untied_out"), "--styles", _scratch("untied")])
+	assert_ne(untied_run[0], 0, "a tail needs a radius")
+	assert_string_contains(untied_run[1], "radius")
 	var falling := _data(BEARD)
 	falling.area.back = [[30, 80], [-30, 82]]
 	_write(_scratch("falling").path_join(BEARD + ".json"), JSON.stringify(falling))

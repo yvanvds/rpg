@@ -82,12 +82,13 @@ const BEARD_VIEWS := [
 	{"name": "play distance", "pose": "idle", "share": 0.0, "head": 0.0, "turn": -40.0, "distance": 4.13, "look": -0.4, "rise": 0.5},
 ]
 ## The overview's views (--sheet overview), on each preset in turn: the
-## head and shoulders from the front, three-quarter, the side and the back.
+## head and shoulders from the front, three-quarter, the side and the back,
+## with room above the head for a topknot or a bun (#220).
 const OVERVIEW_VIEWS := [
-	{"name": "front", "pose": "idle", "share": 0.0, "head": 0.0, "turn": 0.0, "distance": 1.05, "look": -0.03, "rise": 0.04},
-	{"name": "three-quarter", "pose": "idle", "share": 0.0, "head": 0.0, "turn": -40.0, "distance": 1.05, "look": -0.03, "rise": 0.04},
-	{"name": "side", "pose": "idle", "share": 0.0, "head": 0.0, "turn": -90.0, "distance": 1.05, "look": -0.03, "rise": 0.04},
-	{"name": "back", "pose": "idle", "share": 0.0, "head": 0.0, "turn": 180.0, "distance": 1.05, "look": -0.03, "rise": 0.04},
+	{"name": "front", "pose": "idle", "share": 0.0, "head": 0.0, "turn": 0.0, "distance": 1.25, "look": 0.0, "rise": 0.04},
+	{"name": "three-quarter", "pose": "idle", "share": 0.0, "head": 0.0, "turn": -40.0, "distance": 1.25, "look": 0.0, "rise": 0.04},
+	{"name": "side", "pose": "idle", "share": 0.0, "head": 0.0, "turn": -90.0, "distance": 1.25, "look": 0.0, "rise": 0.04},
+	{"name": "back", "pose": "idle", "share": 0.0, "head": 0.0, "turn": 180.0, "distance": 1.25, "look": 0.0, "rise": 0.04},
 ]
 ## The hairstyle the beards are shown with (--hair).
 const BEARD_HAIR := "hair_receding_long"

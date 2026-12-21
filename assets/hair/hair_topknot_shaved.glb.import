@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://dsp84ymcxjyfy"
-path="res://.godot/imported/hair_high_ponytail_4.glb-363086dce1ac6cfd007a340e2c2e15bb.scn"
+uid="uid://dyl2dv1f3by4l"
+path="res://.godot/imported/hair_topknot_shaved.glb-890a4378031d8bf8beef23ced9f73625.scn"
 
 [deps]
 
-source_file="res://assets/hair/hair_high_ponytail_4.glb"
-dest_files=["res://.godot/imported/hair_high_ponytail_4.glb-363086dce1ac6cfd007a340e2c2e15bb.scn"]
+source_file="res://assets/hair/hair_topknot_shaved.glb"
+dest_files=["res://.godot/imported/hair_topknot_shaved.glb-890a4378031d8bf8beef23ced9f73625.scn"]
 
 [params]
 

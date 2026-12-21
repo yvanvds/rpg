@@ -136,12 +136,12 @@ func test_every_style_loads_and_attaches() -> void:
 
 func test_apply_puts_on_swaps_and_takes_off_the_hair_in_its_colour() -> void:
 	var looks := CharacterAppearance.preset("dwarf")
-	looks.hair = "hair_top_bun_1"
+	looks.hair = "hair_top_bun"
 	looks.beard = "beard_spade"
 	looks.hair_color = Color.html("#a8542c")
 	assert_true(looks.apply(_model))
 	var worn := CharacterHair.worn(_model)
-	assert_eq(worn.hair.id, "hair_top_bun_1")
+	assert_eq(worn.hair.id, "hair_top_bun")
 	assert_eq(worn.beard.id, "beard_spade")
 	for kind in ["hair", "beard"]:
 		assert_eq(CharacterHair.style_mesh(_model, kind).get_instance_shader_parameter(&"hair_color"), looks.hair_color,
@@ -163,7 +163,7 @@ func test_apply_puts_on_swaps_and_takes_off_the_hair_in_its_colour() -> void:
 
 func test_a_hairstyle_follows_the_head_fit() -> void:
 	var looks := CharacterAppearance.preset("dwarf")
-	looks.hair = "hair_top_bun_1"
+	looks.hair = "hair_chin_bob_1"
 	looks.apply(_model)
 	var mesh := CharacterHair.style_mesh(_model, "hair")
 	var expected := CharacterGear.head_transform(_model, CharacterAppearance.applied_weights(_model))
@@ -245,7 +245,7 @@ func test_the_top_of_a_model_counts_its_hairstyle_on_its_head_at_once() -> void:
 	# head: the hairstyle counts where it will sit, not at the unshaped
 	# body's head (#43).
 	var looks := CharacterAppearance.preset("dwarf")
-	looks.hair = "hair_top_bun_1"
+	looks.hair = "hair_top_bun"
 	looks.bake(_model)
 	var skeleton := _skeleton()
 	var head := (skeleton.global_transform * skeleton.get_bone_global_pose(

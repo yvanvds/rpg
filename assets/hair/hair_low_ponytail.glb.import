@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://l5hnur05ap3i"
-path="res://.godot/imported/hair_half_up_knot_3.glb-0393440a731878580a15ebc0f332f82d.scn"
+uid="uid://evt7td06b820"
+path="res://.godot/imported/hair_low_ponytail.glb-7ff170d97c0c5a754400357f48f3c54b.scn"
 
 [deps]
 
-source_file="res://assets/hair/hair_half_up_knot_3.glb"
-dest_files=["res://.godot/imported/hair_half_up_knot_3.glb-0393440a731878580a15ebc0f332f82d.scn"]
+source_file="res://assets/hair/hair_low_ponytail.glb"
+dest_files=["res://.godot/imported/hair_low_ponytail.glb-7ff170d97c0c5a754400357f48f3c54b.scn"]
 
 [params]
 

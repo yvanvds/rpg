@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://d1m7xq0tst72a"
-path="res://.godot/imported/hair_topknot_shaved_sides_2.glb-e1468eb2dbc5604b816aa0ae0dc43917.scn"
+uid="uid://lhet8m2wv6wa"
+path="res://.godot/imported/hair_braided_crown.glb-5b76ff51178d9ef6752adf517c2806a5.scn"
 
 [deps]
 
-source_file="res://assets/hair/hair_topknot_shaved_sides_2.glb"
-dest_files=["res://.godot/imported/hair_topknot_shaved_sides_2.glb-e1468eb2dbc5604b816aa0ae0dc43917.scn"]
+source_file="res://assets/hair/hair_braided_crown.glb"
+dest_files=["res://.godot/imported/hair_braided_crown.glb-5b76ff51178d9ef6752adf517c2806a5.scn"]
 
 [params]
 

@@ -2582,11 +2582,12 @@ Known gaps:
 clumps and braids swept along guide curves over a scalp cap, with a data file
 per style. It replaces the hair cut from AI busts (#43). The first three
 styles are in the game since #203, the beards since #205
-([Procedural beards](#procedural-beards)) and the short and cropped
-hairstyles since #204 ([Short procedural hairstyles](#short-procedural-hairstyles));
-the tied-up and the long or braided hairstyles are still the bust cuts
-until #220 and #221 make them
-([below](#hair-cut-from-ai-busts-being-replaced)).
+([Procedural beards](#procedural-beards)), the short and cropped
+hairstyles since #204 ([Short procedural hairstyles](#short-procedural-hairstyles))
+and the tied-up ones since #220
+([Tied-up procedural hairstyles](#tied-up-procedural-hairstyles));
+the long or braided hairstyles are still the bust cuts until #221 makes
+them ([below](#hair-cut-from-ai-busts-being-replaced)).
 
 - **Why not the bust cut**: image-to-3D fuses hair and mannequin into one
   surface, so the cut left holes, jagged edges and patches of mannequin, and
@@ -2790,10 +2791,12 @@ until #220 and #221 make them
   bare-chested and in the iron breastplate (#213); with `--sheet overview`,
   every procedural hairstyle (or those `--only` names) on one sheet, a row
   each, from the front, three-quarters, the side and the back on the human,
-  the elf and the dwarf presets, bare-chested (#204).
-- **Then**: the tied-up and the long or braided hairstyles (#220, #221,
-  split off #204), and retiring `fit_hair.py` and the busts (#206). The
-  beards followed in #205 ([Procedural beards](#procedural-beards)).
+  the elf and the dwarf presets, bare-chested (#204), with room above the
+  head for a topknot (#220).
+- **Then**: the long or braided hairstyles (#221, split off #204), and
+  retiring `fit_hair.py` and the busts (#206). The beards followed in #205
+  ([Procedural beards](#procedural-beards)), the tied-up hairstyles in
+  #220 ([Tied-up procedural hairstyles](#tied-up-procedural-hairstyles)).
 - **What is left of the prototypes** (#206 retires it):
   `tools/blender/proto_hair_key.py` (the colour cut, not chosen) and
   `tools/render_proto_hair.gd` (its comparison grids). Neither writes to
@@ -2851,6 +2854,80 @@ names it (`"replaces"`), and whose cut files are gone:
   its middle stands at least 6 cm over the crown (on top of the head it may
   reach 22 cm from the cranium's middle, where the others keep within
   18 cm).
+
+#### Tied-up procedural hairstyles
+
+Since #220 the tied-up hairstyles are made by the same tool, each from its
+data file in `tools/blender/hair/`, without a bust or a GPU, and are `draft`
+until the owner's review. Each replaces a bust cut, whose id still names it
+(`"replaces"`), and whose cut files are gone; none stops at the shoulders:
+
+| Style | Replaces | LOD0 | LOD1 | LOD2 |
+|---|---|---|---|---|
+| `hair_topknot` | `hair_topknot_shaved_sides_2` | 7,676 | 2,090 | 700 |
+| `hair_topknot_shaved` | `hair_topknot_shaved_sides_4` | 22,479 | 2,531 | 687 |
+| `hair_top_bun` | `hair_top_bun_1`, `hair_top_bun_4` | 9,780 | 2,676 | 808 |
+| `hair_braided_crown` | `hair_braided_crown_1` | 14,552 | 3,792 | 1,758 |
+| `hair_half_up_knot` | `hair_half_up_knot_3` | 12,796 | 3,636 | 1,004 |
+| `hair_high_ponytail` | `hair_high_ponytail_4` | 8,884 | 2,540 | 776 |
+| `hair_low_ponytail` | `hair_low_ponytail_3` | 7,542 | 2,168 | 706 |
+
+- **One top bun**: the two top buns of the busts (`hair_top_bun_1`, "top
+  bun", and `hair_top_bun_4`, "round top bun", a little looser) were
+  nearly the same, so they became one style, which both old ids name.
+  Marta's sheet names it; she wears it under her headscarf, which hides it.
+- **The two topknots**: the knot and the hair combed up to it all round
+  the head (`hair_topknot`), and the same knot over a strip on top, the
+  sides and the nape shaved to stubble (`hair_topknot_shaved`, the
+  `"stubble"` of #204, as the crest's). Of the busts, the one named for
+  shaved sides kept hair down to the ears, and the other shaved them; the
+  ids follow the names.
+- **The braided crown** is one thick braid round the whole head: over the
+  top behind the hairline, behind the ears, round the back above the nape,
+  its end over its start; the hair inside and below it is combed into it.
+  The bust's was a braid from the parting down one side; the batch asked
+  for a braid "wrapped around the head like a crown".
+- **What the tool gained** (each a field of the data file, not a case for
+  one style; the defaults leave every style before it as it was, file for
+  file):
+  - *Gathered hair* needs nothing new: a layer whose guides all end at the
+    tie (`"p"` points round it). Its clumps keep most of their width to the
+    very end (`"tip"` 0.7): ending in points, they left gaps to the sky
+    between them where they lift off the scalp to the tie.
+  - *Buns and knots* (`"buns"`): hair wound into a round mass about a
+    centre and an axis, its size a radius and a height; its clumps wind
+    round the axis from its foot up over its top, where they tuck in,
+    each a little further in or out, the inner under the outer.
+  - *Tails* (`"tails"`): hair that hangs from a tie along a path (a
+    ponytail), its clumps spread round the path as far as its radius at
+    the tie, at its widest and at its end, each its own length of it.
+  - *Ties*: a short round band round a bun's foot or a tail's start,
+    painted dark in the hair's colour (as the side braid's tie).
+  - A bun's and a tail's clumps are lit and laid out as the mass they are
+    part of (out from the bun's axis, the tail's path), not as the whole
+    head of hair, whose way out runs along a bun's side.
+  - *A braid without a tail* runs the whole path, untied: the crown.
+- **Weights and shapes** are the hair's: the knots and the buns lie above
+  the chin, so they are rigid on the head; the high ponytail hangs from
+  the crown to the nape, nearly all above the chin, so it swings with the
+  head; the low ponytail and the half-up knot's hair hang past the collar,
+  so the head takes the hair on it along and the hair below the collar
+  stays with the chest as the head turns.
+- **What the tests hold them to** (`tests/test_tied_hair.gd`; the old ids
+  in `tests/test_short_hair.gd`; the tool in `tests/test_build_hair.gd`):
+  soft, in strands, riding the joints, their levels within the budget;
+  the old ids name them; head pieces hide them; above the chin they stay
+  on the head as it turns, as the body walks and as the legs' length moves
+  it, and below the collar the hanging hair stays with the chest; they
+  follow the head size slider and stay out of the cranium at either end of
+  it; on the three presets, standing, with the head turned and walking,
+  within the long styles' limits inside the body and in the iron
+  breastplate (the hanging styles in every chest piece, and on the
+  breastplate's collar, not under it: at most 1.45%, the half-up knot on
+  the dwarf, standing; limit 1.5%); the knots and the bun stand over the
+  crown, the ponytails hang behind the head, the braid stands off the head
+  all round it and the shaved topknot's sides are stubble. Marta wears the
+  new top bun.
 
 #### Procedural beards
 
@@ -2992,10 +3069,11 @@ tuning (#179).
   [docs/ASSET_PIPELINE.md](ASSET_PIPELINE.md), "The hair_01 framing").
   [`tools/blender/hair_styles.json`](../tools/blender/hair_styles.json)
   lists each style the game offers: its id (the model's), the name the
-  creator shows, its kind (`hair` or `beard`) and its source. 13
+  creator shows, its kind (`hair` or `beard`) and its source. 5
   hairstyles (25 until #203 made the long receding hair, the side braid and
-  the wild mane procedurally, and #204 the nine short and cropped busts, as
-  eight styles). The 8 beards were cut here too until #205
+  the wild mane procedurally, #204 the nine short and cropped busts, as
+  eight styles, and #220 the eight tied-up busts, as seven).
+  The 8 beards were cut here too until #205
   made them procedurally ([Procedural beards](#procedural-beards)); what
   follows about beards describes those cuts, and the tool still reads a
   beard's fields until #206 retires it.
@@ -3104,7 +3182,8 @@ tuning (#179).
   hairstyle and beard, and only swaps a style that changed.
 - **The NPCs** wear the style nearest their `appearance`: Brannoc a
   long hair receding from the brow (procedural since #203) and the braided
-  beard (procedural since #205), Elowen dark hair to the shoulders, Marta a bun under her headscarf.
+  beard (procedural since #205), Elowen dark hair to the shoulders, Marta a
+  top bun (procedural since #220) under her headscarf.
 
 Known gaps (#170): the cut keeps or drops whole faces, so hairlines are
 jagged; the long wild beard loses its length; some beards keep small flaps

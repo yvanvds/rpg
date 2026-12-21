@@ -137,7 +137,7 @@ func test_a_dwarf_walks_with_a_long_beard_over_the_breastplate() -> void:
 	_stage.add_child(model)
 	model.position = Vector3(0.0, 0.0, 6.0)
 	var looks := CharacterAppearance.preset("dwarf")
-	looks.hair = "hair_braided_crown_1"
+	looks.hair = "hair_braided_crown"
 	looks.beard = LONG_BEARD
 	looks.hair_color = Color.html("#8c8782")
 	CharacterGear.wear(model, GearPiece.find("iron_breastplate"), [Color.html("#9aa0a6")])

@@ -254,7 +254,7 @@ func test_the_hair_tab_picks_a_hairstyle_and_a_beard_or_none() -> void:
 	beard_list.select(0)
 	assert_eq(_creator.appearance.beard, "", "None takes the beard off")
 	assert_false(CharacterHair.worn(_creator.model).has("beard"))
-	assert_eq(_creator.set_hair("beard", "hair_top_bun_1"), "no beard \"hair_top_bun_1\"", "a hairstyle is no beard")
+	assert_eq(_creator.set_hair("beard", "hair_top_bun"), "no beard \"hair_top_bun\"", "a hairstyle is no beard")
 
 	_creator.set_race("dwarf")
 	assert_eq(_creator.appearance.hair, picked, "a new race keeps the hairstyle")
