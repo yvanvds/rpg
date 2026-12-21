@@ -541,6 +541,64 @@ func test_a_request_that_is_not_a_valid_batch_entry_is_rejected() -> void:
 	_assert_rejected(["list"], "a reroll needs \"replaces\"")
 
 
+## A retired kind or framing (#232; the hair and beard busts) stays valid in
+## the records that name it, a taken request among them, but no new request
+## may name one: not added, not queued again from a verdict, not waiting
+## for a session.
+func test_a_retired_kind_is_kept_in_a_taken_request_and_refused_in_a_new_one() -> void:
+	var beard := {"id": "beard_full", "kind": "beard", "prompt": "a full beard", "style": "painterly_v5",
+		"framing": "hair_on_mannequin_3q", "variants": 1, "seed": 2000}
+	_write_json("asset_batches/busts_01.json", {"batch": "busts_01", "description": "", "assets": [beard]})
+	var taken := beard.duplicate()
+	taken.merge({"reason": "new", "source": "#43", "session": "busts_01"})
+	_requests([taken])
+	var listed: Variant = _queue(["list", "--all"])
+	if listed == null:
+		pending("python3 is not available")
+		return
+	assert_eq(listed[0], 0, "a taken request may name a retired kind: %s" % listed[1])
+	assert_string_contains(listed[1], "taken by busts_01: beard_full (beard")
+
+	_assert_rejected(["add", "--source", "#232", "--id", "beard_goatee", "--kind", "beard", "--prompt", "a goatee",
+		"--style", "painterly_v5", "--framing", "hair_on_mannequin_3q", "--variants", "1"],
+		"not a valid batch entry: the kind \"beard\" is retired")
+	_assert_rejected(["add", "--source", "#232", "--id", "beard_goatee", "--kind", "beard", "--prompt", "a goatee",
+		"--style", "painterly_v5", "--framing", "hair_on_mannequin_3q", "--variants", "1"],
+		"the framing preset \"hair_on_mannequin_3q\" is retired")
+	_assert_rejected(["add", "--source", "#232", "--replaces", "busts_01/beard_full"],
+		"busts_01/beard_full: not a valid batch entry: the kind \"beard\" is retired")
+	_verdicts({"busts_01/beard_full_1": _verdict("reroll")})
+	_assert_rejected(["apply-reviews"], "the kind \"beard\" is retired")
+
+	_verdicts({})
+	var waiting := beard.duplicate()
+	waiting.merge({"seed": 2001, "reason": "new", "source": "#43"})
+	_requests([taken, waiting])
+	_assert_rejected(["session", "busts_02"], "requests[1] (beard_full): not a valid batch entry: the kind "
+		+ "\"beard\" is retired")
+	assert_false(FileAccess.file_exists(_path("asset_batches/busts_02.json")), "no batch of a retired kind is made")
+
+
+## The owner withdrew the two beard-bust reprompts of #153 (#232): nothing in
+## the repo's queue waits for a retired kind, and the hair and beard kinds and
+## their bust framing are the only ones retired.
+func test_no_waiting_request_in_the_repo_names_a_retired_kind() -> void:
+	var kinds: Dictionary = JSON.parse_string(
+		FileAccess.get_file_as_string("res://tools/asset_pipeline/kinds.json"))["kinds"]
+	var framings: Dictionary = JSON.parse_string(
+		FileAccess.get_file_as_string("res://tools/asset_pipeline/styles.json"))["framing_presets"]
+	var retired: Array = kinds.keys().filter(func(k: String) -> bool: return kinds[k].get("retired", false))
+	assert_eq(retired, ["hair", "beard"])
+	var queue: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://asset_batches/queue.json"))
+	for request: Dictionary in queue["requests"]:
+		if request.has("session"):
+			continue
+		assert_false(request["kind"] in retired, "%s waits for a retired kind" % request["id"])
+		assert_false(framings[request["framing"]].get("retired", false), "%s waits for a retired framing"
+			% request["id"])
+		assert_false(request["id"] in ["beard_mutton_chops", "beard_chin_strap"], "%s was withdrawn" % request["id"])
+
+
 func test_a_duplicate_id_in_the_queue_is_rejected() -> void:
 	_requests([_stool(), _stool({"seed": 200})])
 	_assert_rejected(["list"], "the id \"oak_stool\" is used twice among the waiting requests")

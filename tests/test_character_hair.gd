@@ -7,7 +7,9 @@ extends GutTest
 ##   is; each loads and attaches to a base body, skinned with the unshaped
 ##   body's skin, as it rides the joints (#215), and drawn in strands.
 ## - A sidecar must say it is soft and drawn in strands: the rigid fit and
-##   the material without strands, the bust cuts', are gone (#228).
+##   the material without strands, the bust cuts', are gone (#228). And it
+##   must say it rides the joints: the body's fitted skin, which no style
+##   had taken since #215, is gone too (#231).
 ## - CharacterAppearance.apply puts on its hairstyle and beard, swaps them
 ##   when they change and takes them off for "", in the hair colour.
 ## - A beard's blend shapes take the face sliders' weights after apply, so
@@ -88,12 +90,18 @@ func test_the_catalogue_and_assets_hair_hold_the_same_styles() -> void:
 	assert_gt(HairStyle.ids("beard").size(), 0)
 
 
-func test_a_sidecar_is_soft_and_drawn_in_strands() -> void:
+func test_a_sidecar_is_soft_drawn_in_strands_and_rides_the_joints() -> void:
 	var sidecar: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(HairStyle.HAIR_DIR + "hair_wild_mane.json"))
 	assert_eq(HairStyle.dict_problem(sidecar), "")
-	var bad := sidecar.duplicate()
-	bad.rides_joints = "yes"
-	assert_string_contains(HairStyle.dict_problem(bad), "\"rides_joints\" must be true or false")
+	var bad := {}
+	for rides: Variant in [false, null, "yes"]:
+		bad = sidecar.duplicate()
+		bad.rides_joints = rides
+		assert_string_contains(HairStyle.dict_problem(bad), "\"rides_joints\" must be true", "rides_joints %s" % rides)
+		assert_null(HairStyle.from_dict(bad), "rides_joints %s" % rides)
+	bad = sidecar.duplicate()
+	bad.erase("rides_joints")
+	assert_string_contains(HairStyle.dict_problem(bad), "\"rides_joints\" must be true", "a sidecar that does not say it rides the joints")
 	for fit: Variant in ["rigid", null, 1]:
 		bad = sidecar.duplicate()
 		bad.fit = fit
@@ -133,9 +141,9 @@ func test_every_style_loads_and_attaches() -> void:
 		assert_eq(material.shader.resource_path, "res://scenes/characters/painterly_hair_strands.gdshader", "%s's material" % id)
 		assert_eq(material.get_shader_parameter(&"shade"), style.shade)
 		assert_false(node is BoneAttachment3D, "%s is not on a bone" % id)
-		assert_true(style.rides_joints, "%s rides the joints" % id)
 		assert_eq(mesh.skin, CharacterAppearance.original_skin(_model),
 				"%s takes the unshaped body's skin, to ride the joints" % id)
+		assert_true(mesh.get_meta(CharacterAppearance.META_RIDES_JOINTS, false), "%s is marked as riding the joints" % id)
 		assert_true(CharacterGear._same_binds(body.skin, style.get_skin()), "%s's skin follows the body's" % id)
 		assert_gt(mesh.mesh.get_blend_shape_count(), 0, "%s carries body shapes" % id)
 	assert_eq(CharacterHair.worn(_model).size(), 2, "one hairstyle and one beard at a time")

@@ -34,7 +34,7 @@ extends CleanupTest
 ##   assets/hair/ are what it builds, byte for byte (#222: a tool change
 ##   must leave the approved ones as they are, unless its issue rebuilds
 ##   them, as #223 did, and every style is committed as it builds it; #225
-##   rebuilt the beards, which went back to draft).
+##   and #230 rebuilt the beards, which went back to draft).
 ## - Every hairstyle's scalp cap lies off the skin (#222, #223): where a
 ##   coarse cap's flat face met the skin, it showed through a gap between
 ##   the clumps as a dot.
@@ -112,18 +112,20 @@ const CREST_REACH := 0.22
 const MOUTH := 1.60
 const FACE_FRONT := 0.1
 const FACE_HEAD := 0.999
-## Below CHEST (y, metres: build_hair.py's BEARD_NECK_FROM, less the 4 cm a
-## curl or a wave takes a strand off its clump's line, by which it is
-## weighted) the long wild beard follows the head by at most CHEST_HEAD:
-## between there and the chin it eases from the one to the other. Between
-## NECK_LOW and NECK_HIGH it follows the neck bone by at least NECK_SHARE
-## (#218): going from the head straight to the chest, its lower half swung
-## sideways, and the braids far out, as the head turned.
+## Below CHEST (y, metres: further below build_hair.py's BEARD_NECK_FROM
+## than the 4 cm a curl or a wave takes a strand off its clump's line, by
+## which it is weighted) the long wild beard follows the head by at most
+## CHEST_HEAD: between there and the chin it eases from the one to the
+## other. Under the chin, between NECK_LOW and NECK_HIGH (around
+## BEARD_NECK_FROM: 1.47 and 1.49 before #230 raised it), it follows the
+## neck bone by at least NECK_SHARE (#218): going from the head straight to
+## the chest, its lower half swung sideways, and the braids far out, as the
+## head turned.
 const LONG_BEARD := "beard_wild_long"
 const CHEST := 1.44
 const CHEST_HEAD := 0.001
-const NECK_LOW := 1.47
-const NECK_HIGH := 1.49
+const NECK_LOW := 1.51
+const NECK_HIGH := 1.53
 const NECK_SHARE := 0.5
 ## The braided beard's braids hang (#225): below CHEST they follow the neck
 ## bone by at least BRAID_NECK, where the long wild beard follows the body

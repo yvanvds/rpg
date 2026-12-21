@@ -2683,10 +2683,11 @@ no hairstyle is cut from a bust any more, and #206 retired the bust cut
   would cut through them as the head turns.
 - **The hair rides the joints the shapes move** (#215). `CharacterAppearance`
   moves the skeleton's joints with the body shapes (each shape's joint
-  offsets in `blend_shapes.json`) and gives the body, the gear and the
-  beards a fitted skin whose bind poses take the move back out, so their
-  shapes carry the whole move and a mesh does not move twice. A procedural
-  style's sidecar says `"rides_joints": true` instead: `CharacterHair`
+  offsets in `blend_shapes.json`) and gives the body and the gear a
+  fitted skin whose bind poses take the move back out, so their shapes
+  carry the whole move and a mesh does not move twice. Every style (the
+  beards too, since #205) rides the joints instead, and its sidecar says
+  `"rides_joints": true` (see "One format" below): `CharacterHair`
   gives it the unshaped body's skin (`CharacterAppearance.original_skin`),
   which `apply` leaves on it (`CharacterAppearance.META_RIDES_JOINTS`), so
   skinning carries each vertex by its bones' joint offsets, weighted by its
@@ -2829,7 +2830,14 @@ no hairstyle is cut from a bust any more, and #206 retired the bust cut
   shoulders, and a procedural style is rigid on the head above the chin
   by its skin weights anyway (see "Long hair moves with the body by skin
   weights" above). Saves are unaffected: they name ids, which
-  `"replaces"` maps.
+  `"replaces"` maps. Every style also rides the joints (decided in #231):
+  a sidecar must say `"rides_joints": true`, or `HairStyle` refuses it.
+  The other way, a style on the body's fitted skin whose shapes carry the
+  whole move (as the body's and the gear's do), was removed rather than
+  kept, as no style had used it since #215 and `build_hair.py` writes
+  only shapes with the joints' move taken out, which on the fitted skin
+  would leave the hair behind the body (see "The hair rides the joints
+  the shapes move" above).
 - **Head pieces hide them** ([Gear](#gear)): the cap, the headscarf and
   the open helmet hide the hairstyle; the full helm, which hides the face,
   hides the beard too.
@@ -3168,7 +3176,9 @@ GPU: the goatee, the handlebar moustache, the boxed beard, the short boxed
 beard (new: its bust could not be cut, #170, #174), the forked, full, spade
 and braided beards and the long wild beard. The owner approved them on
 2026-12-21 (#223); #225 rebuilt every one with the fixes below, and the
-owner approved them again as rebuilt on 2026-12-21 (#229). The tool's additions are
+owner approved them again as rebuilt on 2026-12-21 (#229). #230
+rebuilt all nine for its collar fix and set them to `draft`; the owner
+had already approved them, so they are `approved` again (#235). The tool's additions are
 general, for the hair to come (#204) as much as the beards:
 
 - **Their own frame.** A beard's angles and points are taken from
@@ -3236,7 +3246,20 @@ general, for the hair to come (#204) as much as the beards:
   skin with its root (`hair_body.transfer_shapes()`, `roots`), pushed out
   only by the skin under it: on the dwarf's short neck a long beard was
   squashed up from the chin to the chest, as the skin nearest it moved,
-  and now hangs from the chin.
+  and now hangs from the chin. Since #230 a beard follows the head alone
+  down to the mouth (1.60 m), not the chin, and eases onto the neck bone
+  by 1.52 m and onto the skin nearest it by 1.40 m (`BEARD_HEAD_DOWN_TO`,
+  `BEARD_NECK_FROM`, `BEARD_BODY_FROM`); to the side it goes onto the
+  skin as much higher as the jaw line is there than under the chin (the
+  lowest skin the head carries, which rises from 1.55 m at the chin to
+  1.63 m towards the ears; `build_hair.jaw_line()`). Above the mouth
+  every vertex stays on the head (a moustache's curled ends too), and so
+  does the hair within 2 cm of the skin the head carries, as that skin
+  does (`BEARD_FACE_FROM`, `BEARD_HUG`), so the chin doesn't turn out
+  through it. Rigid on the head down to the chin, the side of a long
+  beard under the jaw swung out over the collar as the head turned and
+  dipped behind a chest piece's collar on the dwarf, whose chin nearly
+  sits on it.
 - **The ids they replaced**: each names the bust cut it replaces
   (`"replaces"`), so a save, an NPC sheet or the creator naming
   `beard_goatee_4`, `beard_handlebar_moustache_3`, `beard_boxed_short_3`
@@ -3268,21 +3291,23 @@ general, for the hair to come (#204) as much as the beards:
   breastplate, not under it, standing and walking
   (`tests/test_character_hair.gd`). On the three
   presets, standing and at two points of the walk, at LOD0 at most 2% of a
-  beard's vertices lie more than 3 mm under the skin (measured: 0.8%;
-  1.2% in #205), and at most 2% have a chest piece in front of them within
-  10 cm (measured: 0.6%; 1.1% in #205). Seen from the front is how a beard is held to lie on a piece: the
+  beard's vertices lie more than 3 mm under the skin (measured: 0.1% since
+  #230; 0.8%, 1.2% in #205), and at most 2% have a chest piece in front of
+  them within 10 cm (measured: 0.8% since #230; 0.6%, 1.1% in #205). Seen from the front is how a beard is held to lie on a piece: the
   hair's measure (a piece within 3 cm out along the skin's normal) counted
   a beard lying on the collar as under it, as the skin under the chin
   faces the collar. With the head turned 45 degrees either way, the jaw
   swings out over the collar and a long beard bends from the chin to the
   chest, which keeps its tip: on the dwarf, whose neck is short, the side
-  of the long wild beard dips behind the breastplate's collar (9.1% of it
-  at LOD0, limit 10%; 10% in #205, 8.7% in #218) and a little into the
-  body (1.4%, limit 2%; 2.4% in #205, 0.9% in #218), which the renders
-  don't show: hanging from the chin rather than squashed up onto the
-  chest (#225), its side lies a little lower. Since #225 the braided
+  of the long wild beard dips behind the breastplate's collar a little
+  (2.7% of it at LOD0, 3.7% at LOD1 and 5.2% at LOD2, limits 4%, 5% and
+  6%, since #230; 9.1% at LOD0 in #225, limit 10%; 10% in #205, 8.7% in
+  #218), and at most 0.4% of a beard lies in the body at LOD0 and LOD1
+  (limit 1%; 1.4% in #225, 2.4% in #205, 0.9% in #218), 1.4% at LOD2
+  (limit 2%). Since #225 the braided
   beard's braids' ends follow the chin round at least 0.4 as far as the
-  chin (measured: 0.49 on the human, 0.57 on the dwarf), and on the dwarf
+  chin (measured: 0.49 on the human, 0.57 on the dwarf; 0.58 and 0.64
+  since #230), and on the dwarf
   at most 5% of the edges of a long beard's LOD0 below the neck are
   squashed or stretched by more than 1.4 times against its median
   (measured: 2.6% to 4.9%; 6.9% to 18.7% before).
@@ -3454,8 +3479,9 @@ cartoonish.
      - **Hair and beards keep their mannequin-bust framing**: busts and
        beards looked good. (Since #179 hair is made procedurally, without
        the pipeline; see [Hair and beards](#hair-and-beards). Since #227
-       the cleanup no longer supports the busts: see "No mannequin busts
-       any more" under [Asset lifecycle](#asset-lifecycle).)
+       the cleanup no longer supports the busts, and since #232 the kinds
+       and the framing are retired: see "No mannequin busts any more"
+       under [Asset lifecycle](#asset-lifecycle).)
   2. Text-to-image (Z-Image Turbo) runs on a rented GPU (vast.ai), in one
      batched session. Claude may rent it unattended (#86), **only within a
      budget and a maximum duration the owner approved for that session**,
@@ -4129,8 +4155,15 @@ a fixed number:
   rebuild, so it went with them. The kinds `hair` and `beard` and their
   framing `hair_on_mannequin_3q` stay, only because the batches, the
   queue's taken requests and the recorded sessions that used them must
-  stay valid; the cleanup would now treat a new bust as any other model
-  standing on its base, so don't make one.
+  stay valid (`test3d_01` among them, with six other kept assets and the
+  kept `beard_full_1`). Since #232 (owner's decision, 2026-12-21) they are
+  **retired** (`"retired": true` in `kinds.json` and `styles.json`): a
+  batch that is only read may name them, but `generate_images.py` refuses
+  a batch that does, and `asset_queue.py` a new or waiting request, so no
+  new bust is made. The two beard-bust reprompts still waiting
+  (`beard_mutton_chops`, `beard_chin_strap`, from #153) were withdrawn;
+  a beard style wanted again is made procedurally. See
+  [`ASSET_PIPELINE.md`](ASSET_PIPELINE.md#retired-kinds-and-framings).
 
 The steps, numbers and the test set's results are in
 [`ASSET_PIPELINE.md`](ASSET_PIPELINE.md#the-cleanup).

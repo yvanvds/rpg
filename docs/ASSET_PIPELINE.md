@@ -83,7 +83,8 @@ them, and the GPU libraries import it.)
 
   An id is used once among the waiting requests, and once in each session;
   taken requests stay in the queue, as the record of what each session
-  made and why.
+  made and why. A waiting request may not name a
+  [retired](#retired-kinds-and-framings) kind or framing; a taken one may.
 - **The vocabulary**, `tools/asset_pipeline/review_tags.json`: each tag's
   `action` (`approve`, `reroll`, `reprompt`, `tally`, `drop`), whether it
   needs a note (`note_required`), the `description` the triage app shows,
@@ -413,12 +414,12 @@ without a GPU and without writing anything. Run them on a new batch before
 renting anything:
 
 ```sh
-python3 tools/asset_pipeline/generate_images.py asset_batches/hair_01.json --dry-run
-python3 tools/asset_pipeline/contact_sheet.py asset_batches/hair_01.json --dry-run
-python3 tools/asset_pipeline/images_to_3d.py asset_batches/hair_01.json --dry-run
+python3 tools/asset_pipeline/generate_images.py asset_batches/test3d_02.json --dry-run
+python3 tools/asset_pipeline/contact_sheet.py asset_batches/test3d_02.json --dry-run
+python3 tools/asset_pipeline/images_to_3d.py asset_batches/test3d_02.json --dry-run
 python3 tools/asset_pipeline/cut_out.py asset_batches/trees_01.json --dry-run
 python3 tools/asset_pipeline/finish_textures.py asset_batches/trees_01.json --dry-run
-python3 tools/blender/cleanup_generated.py --batch asset_batches/hair_01.json --dry-run
+python3 tools/blender/cleanup_generated.py --batch asset_batches/test3d_02.json --dry-run
 tools/asset_pipeline/setup_instance.sh --dry-run
 python3 tools/asset_pipeline/vast_session.py --dry-run up --budget 5 --max-hours 4
 python3 tools/asset_pipeline/asset_queue.py apply-reviews --dry-run
@@ -429,7 +430,9 @@ on a broken fixture batch, which every script must reject. It pins the full
 prompts `generate_images.py --dry-run` prints for `framing_check` and the
 concrete-terms warning, and runs every dry run on the committed test
 sets, `test3d_01` and `test3d_02`, in the `painterly_v3` they were made
-with. It also checks
+with. `generate_images.py` must refuse `hair_01` and `test3d_01`, which
+name [retired](#retired-kinds-and-framings) kinds; every other script
+accepts them. It also checks
 `setup_instance.sh`'s plan (the steps a rerun skips, the conda it picks, the
 extensions archive), runs `images_to_3d.py --fake` on `two_images` to see a
 failed image listed while the rest are made, and checks `RPG_ASSET_DATA`.
@@ -531,6 +534,38 @@ name.
   it, `test3d_01` and `test3d_02` (see [The test set](#the-test-set)).
 - Four variants per asset is a good start: culling keeps the best one or
   two.
+- Never use a [retired](#retired-kinds-and-framings) kind or framing
+  (`hair`, `beard`, `hair_on_mannequin_3q`).
+
+### Retired kinds and framings
+
+A kind in `kinds.json` or a framing preset in `styles.json` marked
+`"retired": true` is kept only for the records that name it (#232). The
+batches made with it, the queue's taken requests and the recorded
+sessions in `timings.json` stay valid, so every script that only reads a
+batch (`contact_sheet.py`, `cull.py`, `images_to_3d.py`, `cut_out.py`,
+`finish_textures.py`, `cleanup_generated.py`, `asset_queue.py
+record-session`) still accepts one that names it. Nothing new is made with
+it:
+
+- `generate_images.py` refuses a batch that names a retired kind or
+  framing, with or without `--dry-run`, and names each entry;
+- `asset_queue.py` refuses a waiting request that names one: `add`, a
+  reroll or reprompt queued by `add --replaces` or by `apply-reviews`
+  from a verdict, and `session`.
+
+Retired are the kinds `hair` and `beard` and their bust framing
+`hair_on_mannequin_3q` (owner's decision, 2026-12-21): the game's hair
+and beards are procedural (docs/DESIGN.md, "Hair and beards"), and the
+cleanup no longer supports the bust they were made on
+([Mannequin busts](#mannequin-busts-retired)). They stay for `hair_01`,
+`queue_01` and `test3d_01`, whose oak, chest, lantern, sword and two ghost
+garments would otherwise go with them, and whose `beard_full_1` the owner
+kept. The two beard-bust reprompts still waiting then
+(`beard_mutton_chops` and `beard_chin_strap`, from #153) were withdrawn by
+a `drop` verdict each on `queue_01`, whose four variants of each had all
+been culled. A style wanted again is made procedurally, in
+`tools/blender/hair/`.
 
 ### Style blocks
 
@@ -618,7 +653,9 @@ mannequin bust** (head, neck and shoulders, matte pale blue-grey), turned
   and #227 deleted them and the cleanup's support for them
   ([Mannequin busts](#mannequin-busts-retired)). The batch file stays as
   a record, and so do the kinds `hair` and `beard` and this framing,
-  which the batches, the queue and the recorded sessions name.
+  which the batches, the queue and the recorded sessions name; #232
+  [retired](#retired-kinds-and-framings) them, so nothing new is made
+  with them.
 - **Beards** use the same bust, with no hair on the head, so a beard can be
   cut away the same way.
 - Hair is kept to shoulder length in this framing (the bust ends there).
@@ -700,8 +737,8 @@ Say in the rule which issue or session it came from.
 - `gear_ghost_3q`: the garment alone, keeping the shape of a male torso; no
   body, arms, mannequin, stand or hanger, and not grown past what the
   prompt names (a breastplate that became a full suit is dropped).
-- `hair_on_mannequin_3q`: the hair (or beard) on the bald, pale blue-grey
-  bust, turned three-quarters; the whole head and hair in the frame; hair in
+- `hair_on_mannequin_3q` (retired; for auditing the old batches): the hair
+  (or beard) on the bald, pale blue-grey bust, turned three-quarters; the whole head and hair in the frame; hair in
   neutral warm greys, at most to the shoulders.
 - `character_apose`: the whole figure, head to feet, in an A-pose, from the
   front.
@@ -1416,8 +1453,8 @@ number:
 
 | Kind | LOD0 ceiling | Tolerance | Texture | Default size |
 | --- | --- | --- | --- | --- |
-| hair (no new ones; see [Mannequin busts](#mannequin-busts-retired)) | 12,000 (with the bust) | 0.5% | 1024 | 0.45 m |
-| beard (no new ones) | 8,000 (with the bust) | 0.5% | 1024 | 0.45 m |
+| hair ([retired](#retired-kinds-and-framings); see [Mannequin busts](#mannequin-busts-retired)) | 12,000 (with the bust) | 0.5% | 1024 | 0.45 m |
+| beard (retired) | 8,000 (with the bust) | 0.5% | 1024 | 0.45 m |
 | prop | 4,000 | 0.5% | 1024 | 1.0 m |
 | furniture, container (squared up) | 4,000 | 0.5% | 1024 | 1.0 m |
 | vessel (rounded up) | 4,000 | 0.5% | 1024 | 1.0 m |
@@ -1620,8 +1657,9 @@ From #96 and #163 until #227 the cleanup treated the kinds `hair` and
 busts of `queue_01` it rebuilt, once the owner let them go (the game's hair
 is procedural; docs/DESIGN.md, "Hair and beards"). The kinds and the
 framing stay only for the batches, queue requests and sessions that name
-them: a new bust would now be cleaned as any other model standing on its
-base, so don't make one. What the busts showed, should a mannequin framing
+them, and #232 [retired](#retired-kinds-and-framings) them, so no new bust
+is made: one would now be cleaned as any other model standing on its
+base. What the busts showed, should a mannequin framing
 come back (the measurements are in #96 and #163):
 
 - **The cut is no base.** The image cuts the bust off across its chest,

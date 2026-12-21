@@ -13,17 +13,16 @@ extends RefCounted
 ## sets their colour, so most code never calls this directly.
 ##
 ## A style (every one is soft since #228: the rigid fit on the head bone was
-## the bust cuts') goes on the skeleton with the body's skin (a
+## the bust cuts') goes on the skeleton skinned to the body's rig (a
 ## MeshInstance3D named [constant HAIR_NODE] or [constant BEARD_NODE]), so
 ## it bends with the body: long hair is rigid on the head and follows the
 ## neck, shoulders and chest below the chin. Its blend shapes take the
 ## weights CharacterAppearance applies to the body, so it follows the
-## sliders, and CharacterAppearance.bake bakes it with the body. A style
-## that does not ride the joints takes the body's fitted skin
-## (CharacterAppearance moves the joints with the shapes and redoes the bind
-## poses, so a mesh does not move twice), and its shapes carry the whole
-## move. A style that rides the joints (HairStyle.rides_joints: the
-## procedural ones, #215) keeps the unshaped body's skin instead
+## sliders, and CharacterAppearance.bake bakes it with the body. Every style
+## rides the joints (#215; the only way since #231): where the body and the
+## gear take a fitted skin (CharacterAppearance moves the joints with the
+## shapes and redoes their bind poses, so a mesh does not move twice), a
+## style keeps the unshaped body's skin
 ## ([constant CharacterAppearance.META_RIDES_JOINTS]), so the moved joints
 ## carry it, and its shapes hold only the rest. A style with levels of
 ## detail is a Node3D of that name holding one such mesh per level
@@ -68,16 +67,16 @@ static func wear(model: Node, style: HairStyle) -> bool:
 		push_error("CharacterHair: %s's skin does not follow %s's" % [style.id, model.name])
 		return false
 	var weights := CharacterAppearance.applied_weights(model)
-	var skin := CharacterAppearance.original_skin(model) if style.rides_joints else body.skin
+	var skin := CharacterAppearance.original_skin(model)
 	var holder: Node3D
 	var meshes: Array[MeshInstance3D] = []
 	if style.lod_count() == 1:
-		holder = _soft_mesh(mesh, skin, style.rides_joints, weights, NodePath(".."))
+		holder = _soft_mesh(mesh, skin, weights, NodePath(".."))
 		meshes.append(holder)
 	else:
 		holder = Node3D.new()
 		for lod in style.lod_count():
-			var level := _soft_mesh(style.get_lod_mesh(lod), skin, style.rides_joints, weights, NodePath("../.."))
+			var level := _soft_mesh(style.get_lod_mesh(lod), skin, weights, NodePath("../.."))
 			var span := style.lod_range(lod)
 			level.name = LOD_NODES[lod]
 			level.visibility_range_begin = span.x
@@ -99,15 +98,14 @@ static func wear(model: Node, style: HairStyle) -> bool:
 
 ## A MeshInstance3D of [param mesh] (a style's) with [param skin], on
 ## the skeleton at [param skeleton_path] from it, its blend shapes at
-## [param weights]. When it [param rides_joints], CharacterAppearance leaves
-## its skin as it is when it fits the skeleton.
-static func _soft_mesh(mesh: Mesh, skin: Skin, rides_joints: bool, weights: Dictionary,
+## [param weights]. It rides the joints: CharacterAppearance leaves its skin
+## as it is when it fits the skeleton.
+static func _soft_mesh(mesh: Mesh, skin: Skin, weights: Dictionary,
 		skeleton_path: NodePath) -> MeshInstance3D:
 	var mesh_instance := MeshInstance3D.new()
 	mesh_instance.mesh = mesh
 	mesh_instance.skin = skin
-	if rides_joints:
-		mesh_instance.set_meta(CharacterAppearance.META_RIDES_JOINTS, true)
+	mesh_instance.set_meta(CharacterAppearance.META_RIDES_JOINTS, true)
 	# A new MeshInstance3D names no skeleton, and without one it draws
 	# unskinned, in the rest pose.
 	mesh_instance.skeleton = skeleton_path
