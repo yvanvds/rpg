@@ -1,6 +1,6 @@
 {
 	"batch": "broken_batch",
-	"description": "A batch with one mistake of each kind, for tests/test_asset_pipeline.gd: every pipeline script's --dry-run must reject it and name each mistake.",
+	"description": "A batch with one mistake of each kind, for tests/assets/test_asset_pipeline.gd: every pipeline script's --dry-run must reject it and name each mistake.",
 	"assets": [
 		{"id": "fine_crate", "kind": "prop", "prompt": "a sturdy wooden crate bound with brass bands", "style": "painterly_v1", "framing": "prop_3q", "variants": 2, "seed": 10},
 		{"id": "fine_crate", "kind": "prop", "prompt": "a second crate with the same id", "style": "painterly_v1", "framing": "prop_3q", "variants": 1, "seed": 20},

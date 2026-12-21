@@ -14,7 +14,7 @@ const SCRATCH := "user://test_asset_cull_scratch/"
 const STEMS: Array[String] = ["cull_crate_1", "cull_crate_2", "cull_jar_1", "cull_jar_2"]
 const BATCH := {
 	"batch": "cull_check",
-	"description": "A scratch batch for tests/test_asset_cull.gd.",
+	"description": "A scratch batch for tests/assets/test_asset_cull.gd.",
 	"assets": [
 		{"id": "cull_crate", "kind": "prop", "prompt": "wooden crate with iron corner plates",
 			"style": "painterly_v5", "framing": "prop_3q", "variants": 2, "seed": 100},

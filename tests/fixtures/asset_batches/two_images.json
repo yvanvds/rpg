@@ -1,6 +1,6 @@
 {
 	"batch": "two_images",
-	"description": "The smallest real batch: one prop in two variants. tests/test_asset_pipeline.gd runs images_to_3d.py --fake on it; on a GPU instance it is the quick check that setup_instance.sh made a working pipeline (docs/ASSET_PIPELINE.md).",
+	"description": "The smallest real batch: one prop in two variants. tests/assets/test_asset_pipeline.gd runs images_to_3d.py --fake on it; on a GPU instance it is the quick check that setup_instance.sh made a working pipeline (docs/ASSET_PIPELINE.md).",
 	"assets": [
 		{"id": "brass_lantern", "kind": "prop", "prompt": "brass ship's lantern with a ring handle on top and glass panes in a riveted brass frame", "style": "painterly_v1", "framing": "prop_3q", "variants": 2, "seed": 4200}
 	]

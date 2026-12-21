@@ -2710,7 +2710,7 @@ no hairstyle is cut from a bust any more, and #206 retired the bust cut
   (`CharacterAppearance.joint_move`). The joint offsets are translations only: the cranium's
   scale (`"head"` in `blend_shapes.json`) stays in the shapes, as taking it
   out made the ears' shapes bigger.
-- **What the tests hold it to** (`tests/test_long_hair.gd`): on the human,
+- **What the tests hold it to** (`tests/assets/test_long_hair.gd`): on the human,
   elf and dwarf presets, standing, with the head turned 45 degrees either
   way and at four points of the walk, in each chest piece: at LOD0 at most
   0.5% of a style's vertices lie more than 3 mm under the skin, and at most
@@ -2949,8 +2949,10 @@ cut, whose id still names it (`"replaces"`), and whose cut files are gone
   owner had the affected styles rebuilt, the approved ones included, and on
   2026-12-21 approved every procedural hairstyle and beard as they are
   now: all are `approved`.
-- **What the tests hold them to** (`tests/test_short_hair.gd`, and the
-  tool's `tests/test_build_hair.gd`): soft, in strands, riding the joints,
+- **What the tests hold them to** (the asset tests
+  `tests/assets/test_short_hair.gd` and the tool's
+  `tests/assets/test_build_hair.gd`; the old ids in
+  `tests/test_character_hair.gd`): soft, in strands, riding the joints,
   their levels within the budget; the old ids still name them, and all 25
   hairstyle ids the creator offered before #203 still load and are worn;
   head pieces hide them; above the chin they follow the head alone, so they
@@ -3030,8 +3032,8 @@ replaces a bust cut, whose id still names it
   head; the low ponytail and the half-up knot's hair hang past the collar,
   so the head takes the hair on it along and the hair below the collar
   stays with the chest as the head turns.
-- **What the tests hold them to** (`tests/test_tied_hair.gd`; the old ids
-  in `tests/test_short_hair.gd`; the tool in `tests/test_build_hair.gd`):
+- **What the tests hold them to** (`tests/assets/test_tied_hair.gd`; the old ids
+  in `tests/test_character_hair.gd`; the tool in `tests/assets/test_build_hair.gd`):
   soft, in strands, riding the joints, their levels within the budget;
   the old ids name them; head pieces hide them; above the chin they stay
   on the head as it turns, as the body walks and as the legs' length moves
@@ -3095,8 +3097,8 @@ stops at the shoulders but the bob, which is cut at the chin by design:
   nearly all of it above the chin; the others hang past the collar, so the
   head takes the hair on it along and the hair below the collar stays
   with the chest as the head turns.
-- **What the tests hold them to** (`tests/test_braided_hair.gd`; the old
-  ids in `tests/test_short_hair.gd`; the tool in `tests/test_build_hair.gd`,
+- **What the tests hold them to** (`tests/assets/test_braided_hair.gd`; the old
+  ids in `tests/test_character_hair.gd`; the tool in `tests/assets/test_build_hair.gd`,
   the mirrored braid too): soft, in strands, riding the joints, their
   levels within the budget; the old ids name them, and none of the 25
   hairstyle ids the creator offered before #203 names a bust cut any more;
@@ -3281,15 +3283,16 @@ general, for the hair to come (#204) as much as the beards:
   | `beard_braided` | 14,247 | 4,558 | 1,706 |
   | `beard_wild_long` | 15,735 | 4,679 | 1,203 |
 
-- **What the tests hold them to** (`tests/test_beards.gd`, as the game
-  wears them; `tests/test_build_hair.gd`, the tool): the moustache covers
+- **What the tests hold them to** (`tests/assets/test_beards.gd`, as the game
+  wears them; `tests/assets/test_build_hair.gd`, the tool; the old ids and
+  wearing one in `tests/test_character_hair.gd`): the moustache covers
   the middle of the upper lip and reaches up to the base of the nose and
   no higher than its tip; no beard lies over the nose; the long wild
   beard hangs well down the chest, and below the neck no beard reaches out
   past the chest; each follows the jaw, chin and mouth sliders, and above
   the mouth it stays on the head as it turns; the long beard lies on the
   breastplate, not under it, standing and walking
-  (`tests/test_character_hair.gd`). On the three
+  (`tests/assets/test_beards.gd`). On the three
   presets, standing and at two points of the walk, at LOD0 at most 2% of a
   beard's vertices lie more than 3 mm under the skin (measured: 0.1% since
   #230; 0.8%, 1.2% in #205), and at most 2% have a chest piece in front of
@@ -3990,7 +3993,7 @@ how the asset was made.
   directories (licence files, the `ShaderMaterial`s). Hand-made and
   third-party assets elsewhere (MPFB, KayKit, Kenney, Quaternius, fonts) are
   out of its scope, and so are the UI theme files `tools/build_ui_theme.gd`
-  writes from the tokens (see [UI](#ui)). `tests/test_asset_manifest.gd`
+  writes from the tokens (see [UI](#ui)). `tests/assets/test_asset_manifest.gd`
   fails when a file in a generated-asset directory (`assets/gear/`, `assets/mossbrook_props/`,
   `assets/mossbrook_items/`, `assets/mossbrook_portraits/`,
   `assets/characters/base_body/`) is not listed, or when the manifest names a
@@ -4053,6 +4056,23 @@ how the asset was made.
   iterating on one asset, so that rebuilding it shows only the change you
   made. They are not a requirement: an approved asset is not rebuilt, so
   nothing depends on a rerun reproducing it.
+- **Approved assets are simply assets** (decided on 2026-12-21, #237): they
+  are not tested on every run. The tests of every asset tool (the Blender
+  scripts, the AI pipeline and its cleanup, the `tools/*.gd` generators and
+  renderers, the triage app and the showcases) and every test that measures
+  or rebuilds the assets they made are the **asset tests**, in
+  `tests/assets/`. They leave the normal gate 2 and CI runs, and run only
+  when asked for (`tools/run_tests.py --assets`, or by hand in CI) or when a
+  change touches an asset tool or its outputs: the paths
+  `tools/run_tests.py --asset-paths` prints, for which CI runs them by
+  itself. **A worker on an asset issue runs them** (building, rebuilding or
+  approving an asset, or changing a tool, its data or an asset test); see
+  [`CLAUDE.md`](../CLAUDE.md#gates). What the game does with assets
+  (loading a style, wearing it, hiding it under headgear, the `replaces`
+  ids, the sidecar's contract, an NPC's sheet) stays in the game tests,
+  kept cheap: one or two assets, not every one on every preset. An approved
+  file is protected by the tools, which refuse to overwrite it without
+  `--force`, not by a test that rebuilds it.
 
 **Budgets of the AI pipeline's assets** (#88). A cleaned-up model gets as
 few triangles as keep it within an **error tolerance** of the raw scan, not
@@ -4289,7 +4309,7 @@ What the spike found, on Godot 4.8 (the addon was made on 4.6.2):
    bush. **Wind works when scattered**: `Scatter` draws trees as
    `MultiMeshInstance3D`s, and a MultiMesh instance's transform is part of
    `MODEL_MATRIX`, so each copy sways in its own phase
-   (`tests/test_trees.gd` renders scattered oaks twice, 0.3 s apart: the
+   (`tests/test_painterly_foliage.gd` renders scattered oaks twice, 0.3 s apart: the
    frames differ with wind and are the same without). Scattered, a tree
    keeps its LODs: each LOD's `MultiMeshInstance3D` gets the LOD's
    visibility range, so only the LOD for the distance is drawn (#98; see
@@ -4802,11 +4822,13 @@ The first milestone is a vertical slice.
   (`vastai`, on the owner's machine; #86); and
   `tools/blender/cleanup_generated.py`, run locally through `run.sh`. Like
   Blender, they are build-time tools and not a gate; their `--dry-run`s,
-  which need only Python's standard library, are covered by
-  `tests/test_asset_pipeline.gd`, and `vast_session.py`'s runs, against a
-  fake vast.ai CLI, by `tests/test_vast_session.gd`. `tests/test_cleanup_generated.gd`
-  covers the cleanup's runs with a fake Blender in CI; where Blender is
-  installed, the other `tests/test_cleanup_*.gd` scripts clean up a
+  which need only Python's standard library, are covered by the asset test
+  `tests/assets/test_asset_pipeline.gd`, and `vast_session.py`'s runs, against a
+  fake vast.ai CLI, by `tests/assets/test_vast_session.gd` (asset tests run
+  only when asked for or when a change touches an asset tool or an asset;
+  see [Asset lifecycle](#asset-lifecycle)). `tests/assets/test_cleanup_generated.gd`
+  covers the cleanup's runs with a fake Blender, so in CI too; where Blender is
+  installed, the other `tests/assets/test_cleanup_*.gd` scripts clean up a
   scripted messy chest and shrub (#88), square up a scripted leaning box
   (#102) and round up a scripted oval barrel (#126), among others;
   `tools/render_cleanup_review.gd` renders the results for review. The
@@ -4829,6 +4851,9 @@ The first milestone is a vertical slice.
   [`CLAUDE.md`](../CLAUDE.md#tests-that-need-the-runtime-ai)). Locally,
   `tools/run_tests.py` shares the test scripts out over a few Godot
   processes, each with its own `user://` (#181); CI runs them in one. The
+  asset tests (`tests/assets/`) run only when asked for, or when a change
+  touches an asset tool or an asset (#237; see
+  [Asset lifecycle](#asset-lifecycle)). The
   gates can run in two worktrees at once (`/work-issues` lanes, #106): each lane
   sets its own `XDG_DATA_HOME`, so its `user://` is its own; see
   [`CLAUDE.md`](../CLAUDE.md#parallel).

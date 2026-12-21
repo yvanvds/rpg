@@ -425,7 +425,10 @@ python3 tools/asset_pipeline/vast_session.py --dry-run up --budget 5 --max-hours
 python3 tools/asset_pipeline/asset_queue.py apply-reviews --dry-run
 ```
 
-`tests/test_asset_pipeline.gd` runs these in the GUT suite, on `hair_01` and
+These scripts' tests are asset tests (#237): they run with
+`tools/run_tests.py --assets`, which a change to the pipeline runs, and CI
+runs them when a change touches the pipeline ([`CLAUDE.md`](../CLAUDE.md#gates)).
+`tests/assets/test_asset_pipeline.gd` runs these, on `hair_01` and
 on a broken fixture batch, which every script must reject. It pins the full
 prompts `generate_images.py --dry-run` prints for `framing_check` and the
 concrete-terms warning, and runs every dry run on the committed test
@@ -441,13 +444,13 @@ textures, never models, and (when `python3` has Pillow and NumPy) runs
 `cut_out.py --method key` and `finish_textures.py` on stand-in images: the
 bark's opposite edges must meet, the leaf cluster's background must be gone
 and its stem at the bottom centre.
-`tests/test_asset_cull.gd` runs `cull.py` and `contact_sheet.py` on a
+`tests/assets/test_asset_cull.gd` runs `cull.py` and `contact_sheet.py` on a
 scratch batch with sample PNGs: exactly the dropped images move to
 `culled/` (and a verdict changed to kept moves one back), a log missing an
 image or an entry without a reason is refused and nothing moves, an asset
 with none kept is warned about, `--dry-run` moves nothing, and the contact
 sheet shows each verdict and its reason, with the dropped images dimmed.
-`tests/test_asset_queue.gd` runs `asset_queue.py` on a scratch project
+`tests/assets/test_asset_queue.gd` runs `asset_queue.py` on a scratch project
 (`--root`): `keep` approves, `reroll` queues an unused seed, `drop`
 removes, three `cleanup:streaks` reach the threshold and two don't, a
 session's batch passes `generate_images.py --dry-run` and is refused while
@@ -456,13 +459,13 @@ from the replaced entry and refuses a flag it would not use, a bad file
 is rejected, and no `--dry-run` writes; and
 on the repo, every approved model with a pipeline provenance has an
 applied `keep`.
-`tests/test_asset_queue_estimate.gd` runs `estimate` and `record-session`
+`tests/assets/test_asset_queue_estimate.gd` runs `estimate` and `record-session`
 on a scratch queue and `timings.json`: the laptop stays on longer than
 the GPU runs (the cleanup is added), a queue of textures has no 3D step,
 the extensions archive shortens the setup, recorded times (the median of
 the recent sessions) replace the starting figures, an empty queue
 estimates zero, and the verdicts not applied yet are estimated apart.
-`tests/test_asset_triage.gd` runs the triage app on a scratch project: it
+`tests/assets/test_asset_triage.gd` runs the triage app on a scratch project: it
 lists exactly the draft models with no verdict, the verdicts it writes pass
 `asset_queue.py`'s validation (byte for byte as it writes them), a
 `reprompt` without a note is refused, a tag added to `review_tags.json`
@@ -471,7 +474,7 @@ writes, and with Blender on the sample box the cleanup makes), Cleanup
 writes nothing until a defect is picked and the pick clears on the next
 model, every panel stays inside a 1280×720 and a 2560×1440 window, and the
 estimate panel shows the laptop time, or the error when the script fails.
-`tests/test_vast_session.gd` runs `vast_session.py` against `fake_vast.py`
+`tests/assets/test_vast_session.gd` runs `vast_session.py` against `fake_vast.py`
 (a machine that fails its checks, a switch that doesn't arm, an error and a
 SIGTERM mid-way, a budget too small), `deadman.sh` against a fake `curl`,
 and the machine checks against a fake `nvidia-smi` and `md5sum`.
@@ -2146,7 +2149,7 @@ waistcoat (`--shape waistcoat`: the vest, its hem cut to two points in
 front that hang 12 cm lower than its back, so the hem lies on a plane
 about 20° off level; see [Ghost garments](#ghost-garments)) and a
 leafy shrub (`--shape shrub`: 600 loose leaves). The GUT tests
-`tests/test_cleanup_*.gd` clean the chest, the crate, the box (as
+`tests/assets/test_cleanup_*.gd` clean the chest, the crate, the box (as
 a container, which it squares up, and as a prop, which it leaves leaning),
 the bin (whose floor must have no holes), the barrel (as a vessel, whose
 LOD0 must be round within 2% at every height, and as a prop, which it

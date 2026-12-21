@@ -2,20 +2,16 @@ extends GutTest
 ## The short procedural hairstyles (#204; docs/DESIGN.md, "Hair and
 ## beards"): the styles tools/blender/build_hair.py wrote to assets/hair/
 ## from their data files in tools/blender/hair/, as the game wears them
-## (tests/test_build_hair.gd tests the tool; tests/test_long_hair.gd the
-## long styles).
+## (tests/assets/test_build_hair.gd tests the tool;
+## tests/assets/test_long_hair.gd the long styles). An asset test (#237):
+## how the game wears a style, and the ids of the bust cuts they replaced
+## (the two tousled cuts became one style), are in
+## tests/test_character_hair.gd.
 ##
 ## - Each is soft and drawn in strands, rides the joints the body shapes
 ##   move (#215), and has its levels of detail within the budget, skinned
 ##   to the body.
-## - The ids of the bust cuts they replaced still name them: an appearance
-##   (a save, an NPC's sheet) that names one wears the new style and keeps
-##   its new id. The two tousled cuts became one style. So do the tied-up
-##   styles' (#220), the two top buns one style, and the long and braided
-##   styles' (#221). Every one of the 25
-##   hairstyle ids the creator offered before #203 still names a
-##   hairstyle.
-## - Head pieces hide them.
+## - Head pieces hide each.
 ## - On the head, they stay rigid as the head turns, and ride the joints as
 ##   a slider moves the head (leg length).
 ## - They follow the head size slider, and over the cranium stay out of the
@@ -23,50 +19,25 @@ extends GutTest
 ## - How much of each lies inside the body, and inside the iron breastplate
 ##   (the slicked-back hair reaches the collar), on the human, elf and dwarf
 ##   presets, standing, with the head turned either way and walking
-##   (tests/test_long_hair.gd measures it, within its limits).
+##   (tests/assets/test_long_hair.gd measures it, within its limits).
 ## - The buzz cut is a thin layer on the scalp, and the crest's sides are
 ##   shaved to stubble while its middle stands up.
 ## - The known defects fixed (#222): the curls cover the whole head, from
 ##   the crown to the nape and the hairline, not a ring round the top; the
 ##   stubble and the buzz cut are drawn in dots (the vertex colour's blue
-##   is 0), and no other hair is (tests/test_build_hair.gd checks that
+##   is 0), and no other hair is (tests/assets/test_build_hair.gd checks that
 ##   their scalp caps stay off the skin).
 
 const BASE_BODY := preload("res://scenes/characters/base_body.tscn")
-const LONG_HAIR := preload("res://tests/test_long_hair.gd")
+const LONG_HAIR := preload("res://tests/assets/test_long_hair.gd")
 const RENDER := preload("res://tools/render_hair.gd")
 const STYLES: Array[String] = ["hair_buzz_cut", "hair_crest", "hair_crop_side_part", "hair_pixie_cut",
 		"hair_short_curls", "hair_slicked_back", "hair_springy_curls", "hair_tousled"]
-## The bust cuts each replaced. The two tousled cuts were nearly the same,
-## and are one style now. Then the tied-up styles' (#220; tests/
-## test_tied_hair.gd tests them as worn): the two top buns were nearly the
-## same too. Then the long and braided styles' (#221; tests/
-## test_braided_hair.gd tests them as worn).
-const OLD_IDS := {"hair_buzz_cut_3": "hair_buzz_cut", "hair_crest_1": "hair_crest",
-		"hair_crop_side_part_3": "hair_crop_side_part", "hair_pixie_cut_2": "hair_pixie_cut",
-		"hair_short_curls_1": "hair_short_curls", "hair_short_curls_2": "hair_springy_curls",
-		"hair_slicked_back_4": "hair_slicked_back", "hair_tousled_short_1": "hair_tousled",
-		"hair_tousled_short_4": "hair_tousled",
-		"hair_topknot_shaved_sides_2": "hair_topknot", "hair_topknot_shaved_sides_4": "hair_topknot_shaved",
-		"hair_top_bun_1": "hair_top_bun", "hair_top_bun_4": "hair_top_bun",
-		"hair_braided_crown_1": "hair_braided_crown", "hair_half_up_knot_3": "hair_half_up_knot",
-		"hair_high_ponytail_4": "hair_high_ponytail", "hair_low_ponytail_3": "hair_low_ponytail",
-		"hair_chin_bob_1": "hair_chin_bob", "hair_long_braid_1": "hair_long_braid",
-		"hair_twin_braids_1": "hair_twin_braids", "hair_straight_shoulder_3": "hair_straight_long",
-		"hair_wavy_shoulder_3": "hair_wavy_long"}
-## Every hairstyle the creator offered before #203, cut from the busts.
-const BUST_IDS: Array[String] = ["hair_braided_crown_1", "hair_buzz_cut_3", "hair_chin_bob_1", "hair_crest_1",
-		"hair_crop_side_part_3", "hair_half_up_knot_3", "hair_high_ponytail_4", "hair_long_braid_1",
-		"hair_low_ponytail_3", "hair_pixie_cut_2", "hair_receding_long_3", "hair_short_curls_1",
-		"hair_short_curls_2", "hair_side_braid_1", "hair_slicked_back_4", "hair_straight_shoulder_3",
-		"hair_top_bun_1", "hair_top_bun_4", "hair_topknot_shaved_sides_2", "hair_topknot_shaved_sides_4",
-		"hair_tousled_short_1", "hair_tousled_short_4", "hair_twin_braids_1", "hair_wavy_shoulder_3",
-		"hair_wild_mane_3"]
 const RACES: Array[String] = ["human", "elf", "dwarf"]
 ## The most triangles a style may have at each level of detail
 ## (docs/DESIGN.md, "Hair and beards"; approved with #202's look).
 const BUDGET: Array[int] = [25000, 8000, 2500]
-## The poses measured (as tests/test_long_hair.gd's).
+## The poses measured (as tests/assets/test_long_hair.gd's).
 const POSES: Array[Dictionary] = [
 	{"name": "standing", "pose": &"idle", "share": 0.0, "head": 0.0},
 	{"name": "head turned left", "pose": &"idle", "share": 0.0, "head": 45.0},
@@ -164,33 +135,6 @@ func test_each_short_style_is_soft_in_strands_and_within_its_budget() -> void:
 		assert_eq(levels.size(), BUDGET.size(), "%s is worn in its levels of detail" % id)
 		for level in levels:
 			assert_eq(level.skin, CharacterAppearance.original_skin(_model), "%s rides the joints" % level.name)
-
-
-func test_the_old_ids_name_the_new_styles() -> void:
-	for old: String in OLD_IDS:
-		assert_false(FileAccess.file_exists(HairStyle.HAIR_DIR + old + ".json"), "%s's bust cut is gone" % old)
-		assert_eq(HairStyle.canonical_id(old), OLD_IDS[old])
-		assert_true(HairStyle.exists(old, "hair"), "%s still names a hairstyle" % old)
-		assert_eq(HairStyle.find(old), HairStyle.find(OLD_IDS[old]), "%s is the new style" % old)
-		assert_false(old in HairStyle.ids(), "the creator does not list %s" % old)
-		assert_true(old in HairStyle.find(OLD_IDS[old]).replaces, "%s names %s" % [OLD_IDS[old], old])
-
-
-func test_every_old_hairstyle_id_still_loads_and_is_worn() -> void:
-	assert_eq(BUST_IDS.size(), 25)
-	for old in BUST_IDS:
-		var saved := CharacterAppearance.preset("human").to_dict()
-		saved.hair = old
-		assert_eq(CharacterAppearance.dict_problem(saved), "", "%s is a valid appearance" % old)
-		var looks := CharacterAppearance.from_dict(saved)
-		var now := HairStyle.canonical_id(old)
-		assert_ne(now, "", "%s names a hairstyle" % old)
-		assert_eq(looks.hair, now, "%s reads as %s" % [old, now])
-		assert_eq(looks.to_dict().hair, now, "and is saved under that id")
-		assert_true(looks.apply(_model), "%s is worn" % old)
-		assert_eq(CharacterHair.worn(_model).hair.id, now)
-		# Since #221 none is a bust cut any more: every one is procedural.
-		assert_true(FileAccess.file_exists("res://tools/blender/hair/%s.json" % now), "%s is procedural" % now)
 
 
 func test_head_pieces_hide_short_hair() -> void:

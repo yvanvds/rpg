@@ -1,18 +1,17 @@
 extends GutTest
 ## Long procedural hair as the game wears it (#203; docs/DESIGN.md, "Hair and
 ## beards"): the styles tools/blender/build_hair.py wrote to assets/hair/
-## (tests/test_build_hair.gd tests the tool).
+## (tests/assets/test_build_hair.gd tests the tool). An asset test (#237):
+## how the game wears long hair in its levels of detail and bakes it, and
+## the ids of the bust-cut styles they replaced, are in
+## tests/test_character_hair.gd.
 ##
 ## - Each is soft and drawn in strands, with its levels of detail within the
-##   budget, each skinned to the body, drawn over its stretch of distance
-##   and in the hair colour; bake bakes each.
+##   budget, each skinned to the body.
 ## - Each rides the joints the body shapes move (#215): it keeps the
 ##   unshaped body's skin however often the appearance is applied, and a
 ##   slider whose shapes it leaves to the joints (leg length) still carries
 ##   it with the head.
-## - The ids of the bust-cut styles they replaced still name them: an
-##   appearance (a save, an NPC's sheet) that names one wears the new style
-##   and keeps its new id. Brannoc wears the new receding hair.
 ## - Head pieces hide it, as they hid the bust cuts.
 ## - Above the chin it stays rigid on the head; below the collar it follows
 ##   the neck, the shoulders and the chest, not the head: turned, the head
@@ -40,9 +39,6 @@ const BASE_BODY := preload("res://scenes/characters/base_body.tscn")
 ## The poses the owner's renders show (tools/render_hair.gd).
 const RENDER := preload("res://tools/render_hair.gd")
 const STYLES: Array[String] = ["hair_receding_long", "hair_side_braid", "hair_wild_mane"]
-## The bust cuts each replaced (#203).
-const OLD_IDS := {"hair_receding_long_3": "hair_receding_long", "hair_side_braid_1": "hair_side_braid",
-		"hair_wild_mane_3": "hair_wild_mane"}
 const RACES: Array[String] = ["human", "elf", "dwarf"]
 ## The most triangles a style may have at each level of detail
 ## (docs/DESIGN.md, "Hair and beards"; approved with #202's look).
@@ -202,85 +198,6 @@ func test_each_long_style_is_soft_in_strands_and_within_its_budget() -> void:
 			var material := mesh.surface_get_material(0) as ShaderMaterial
 			assert_eq(material.shader.resource_path, "res://scenes/characters/painterly_hair_strands.gdshader")
 		assert_true(CharacterGear._same_binds(body.skin, style.get_skin()), "%s's skin follows the body's" % id)
-
-
-func test_long_hair_is_worn_in_its_levels_of_detail_and_baked() -> void:
-	var looks := _wear(_model, "dwarf", "hair_wild_mane")
-	looks.hair_color = Color.html("#a8542c")
-	looks.apply(_model)
-	var node := CharacterHair.style_node(_model, "hair")
-	assert_eq(node.get_parent(), _skeleton(), "the hair is on the skeleton")
-	assert_false(node is BoneAttachment3D, "not on the head bone")
-	var levels := CharacterHair.style_meshes(_model, "hair")
-	assert_eq(levels.size(), 3)
-	var body: MeshInstance3D = _skeleton().find_child("Body", true, false)
-	var ends: Array[float] = [0.0]
-	for lod in levels.size():
-		var level := levels[lod]
-		assert_eq(String(level.name), CharacterHair.LOD_NODES[lod])
-		assert_eq(level.skin, CharacterAppearance.original_skin(_model), "LOD%d takes the unshaped body's skin" % lod)
-		assert_ne(level.skin, body.skin, "LOD%d rides the joints: not the body's fitted skin" % lod)
-		assert_eq(level.get_node_or_null(level.skeleton), _skeleton(), "LOD%d is skinned to the skeleton" % lod)
-		assert_eq(level.get_instance_shader_parameter(&"hair_color"), looks.hair_color, "LOD%d is in the hair colour" % lod)
-		assert_eq(level.visibility_range_begin, ends[-1], "LOD%d begins where the one before ends" % lod)
-		ends.append(level.visibility_range_end)
-		var weights := CharacterAppearance.applied_weights(_model)
-		var driven := 0
-		for i in level.mesh.get_blend_shape_count():
-			var shape: StringName = level.mesh.get_blend_shape_name(i)
-			assert_almost_eq(level.get_blend_shape_value(i), float(weights.get(String(shape), 0.0)), 0.00001)
-			driven += 1 if absf(weights.get(String(shape), 0.0)) > 0.0 else 0
-		assert_gt(driven, 0, "LOD%d takes the preset's shapes" % lod)
-	assert_eq(ends.slice(1), [HairStyle.LOD_DISTANCES[0], HairStyle.LOD_DISTANCES[1], 0.0],
-			"LOD0 is drawn up close, LOD1 to the middle distance and LOD2 beyond")
-	assert_eq(levels[0].visibility_range_end_margin, HairStyle.LOD_MARGIN, "the hand-over is blended")
-	assert_true(looks.bake(_model))
-	for level in CharacterHair.style_meshes(_model, "hair"):
-		assert_eq(level.mesh.get_blend_shape_count(), 0, "%s is baked" % level.name)
-		assert_eq(level.get_instance_shader_parameter(&"hair_color"), looks.hair_color)
-	assert_true(CharacterHair.wear(_model, HairStyle.find("hair_side_braid")), "long hair put on a baked model")
-	for level in CharacterHair.style_meshes(_model, "hair"):
-		assert_eq(level.mesh.get_blend_shape_count(), 0, "is baked at once")
-
-
-func test_the_old_ids_name_the_new_styles() -> void:
-	for old: String in OLD_IDS:
-		assert_false(FileAccess.file_exists(HairStyle.HAIR_DIR + old + ".json"), "%s's bust cut is gone" % old)
-		assert_eq(HairStyle.canonical_id(old), OLD_IDS[old])
-		assert_true(HairStyle.exists(old, "hair"), "%s still names a hairstyle" % old)
-		assert_false(HairStyle.exists(old, "beard"))
-		assert_eq(HairStyle.find(old), HairStyle.find(OLD_IDS[old]), "%s is the new style" % old)
-		assert_false(old in HairStyle.ids(), "the creator does not list %s" % old)
-		assert_true(old in HairStyle.find(OLD_IDS[old]).replaces)
-	assert_eq(HairStyle.canonical_id(""), "")
-	assert_eq(HairStyle.canonical_id("hair_wild_mane"), "hair_wild_mane", "a style's own id is itself")
-	assert_eq(HairStyle.canonical_id("hair_bald_spot_9"), "", "an unknown id names nothing")
-
-
-func test_a_save_naming_an_old_id_wears_the_new_style_and_keeps_its_id() -> void:
-	var saved := CharacterAppearance.preset("dwarf").to_dict()
-	saved.hair = "hair_wild_mane_3"
-	assert_eq(CharacterAppearance.dict_problem(saved), "", "an old id is a valid appearance")
-	var looks := CharacterAppearance.from_dict(saved)
-	assert_eq(looks.hair, "hair_wild_mane", "it reads as the new style")
-	assert_eq(looks.to_dict().hair, "hair_wild_mane", "and is saved under its new id")
-	assert_true(looks.apply(_model))
-	assert_eq(CharacterHair.worn(_model).hair.id, "hair_wild_mane")
-
-
-func test_brannoc_wears_the_new_receding_hair() -> void:
-	var sheet: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/npcs/brannoc.json"))
-	assert_eq(sheet.body.hair, "hair_receding_long")
-	for hair: String in ["hair_receding_long", "hair_receding_long_3"]:
-		sheet.body.hair = hair
-		var parent := Node3D.new()
-		add_child_autofree(parent)
-		var model := NpcBody.build(sheet, null, parent)
-		assert_true(NpcBody.is_base_body(model), "Brannoc is on the base body")
-		var worn := CharacterHair.worn(model)
-		assert_true(worn.has("hair") and worn.hair.id == "hair_receding_long", "a sheet naming %s wears the new hair" % hair)
-		assert_eq(CharacterHair.style_meshes(model, "hair").size(), 3, "in its levels of detail")
-		assert_true(CharacterHair.style_mesh(model, "hair").is_visible_in_tree())
 
 
 func test_head_pieces_hide_long_hair() -> void:
@@ -463,7 +380,7 @@ func _assert_within(found: Dictionary, lod: int, what: String) -> void:
 ## wears it, in the pose the skeleton is in, at each of the levels of detail
 ## [param lods]: lod -> {"vertices": its count, "shares": {"body": share,
 ## <piece id>: share...}}. It puts the chest pieces on in turn, then takes
-## the chest piece off. tests/test_beards.gd measures the beards with it.
+## the chest piece off. tests/assets/test_beards.gd measures the beards with it.
 static func _clipping(model: Node3D, lods: Array, pieces: Array[String], kind := "hair") -> Dictionary:
 	var skeleton: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
 	var body := GearClipping.posed(skeleton.find_child("Body", true, false), skeleton)

@@ -164,7 +164,7 @@ def entry_text(entry):
 
 def self_test():
     """Checks plan() and that text() writes the committed manifest as it is
-    (tests/test_asset_tools.gd runs this, as the GDScript twin's tests
+    (tests/assets/test_asset_tools.gd runs this, as the GDScript twin's tests
     check the same)."""
     errors = []
     with open(PATH) as f:
