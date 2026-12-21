@@ -119,6 +119,14 @@ CAP_LIFT = 0.003
 CAP_EDGE = 12.0
 CAP_EDGE_LIFT = 0.001
 CAP_SUBDIVISIONS = 5
+# The cap's faces are flat, and where the skull is not convex (behind the
+# ear) a wide face sagged under the skin between its corners, which showed
+# through a gap between the clumps (#222, #223). Wherever the middle of a
+# face where the cap is solid lies less than CAP_CLEAR (metres) off the skin,
+# the cap is made finer there, up to CAP_CLEAR_ROUNDS times (at the levels of
+# detail that ask for it: hair_clumps.LODS).
+CAP_CLEAR = 0.0005
+CAP_CLEAR_ROUNDS = 4
 # The cap's strands run out from here unless the style has a "whorl", and the
 # strand texture goes round it this often.
 WHORL = (180.0, 62.0)
@@ -343,7 +351,7 @@ def cap_of(style, name="cap"):
 
 
 def scalp_cap(style, body, covered=None, occlusion=0.62, soft=False, subdivisions=CAP_SUBDIVISIONS, refine=0,
-              spec=None):
+              spec=None, clear=None):
     """The scalp cap: the cranium's own surface above the hairline, off the
     skin by its [spec]'s lift (cap_of(); CAP_LIFT unless given), as a Piece of
     the strand material. Its strands run out from the whorl, as fine and as
@@ -352,13 +360,28 @@ def scalp_cap(style, body, covered=None, occlusion=0.62, soft=False, subdivision
     A [soft] cap thins out along the hairline, for a shader that knows the
     cover. Along the hairline its faces are split [refine] times more
     (#213): the cover is drawn between the vertices, and on the cap's wide
-    faces the line it thins out along showed as steps."""
+    faces the line it thins out along showed as steps. With [clear]
+    (metres), where the middle of a face where the cap is solid would lie
+    less than that off the skin, its edges are split too (#223), up to
+    CAP_CLEAR_ROUNDS times."""
     spec = spec or CAP
     fade = dict(EDGE, **style.get("edge", {}))["fade"] if soft else 0.0
+    top = CAP_LIFT if spec["lift"] is None else spec["lift"] / 100
 
     def above(directions):
         wander = ragged(style, directions) if soft else 0.0
         return above_hairline(style, directions) + wander + fade / 2
+
+    def place(towards):
+        """Where the cap's vertices in [towards] (unit directions from
+        CENTRE) lie, and how far (degrees) inside its edge each is."""
+        value = above(towards)
+        if covered is not None:
+            value = numpy.minimum(value, covered(towards))
+        radius = skin_radius(Frame(CENTRE, body.tree), towards)
+        value = numpy.where(numpy.isnan(radius), -1.0, value)
+        lift = CAP_EDGE_LIFT + (top - CAP_EDGE_LIFT) * numpy.clip(value / CAP_EDGE, 0.0, 1.0)
+        return CENTRE + towards * (numpy.nan_to_num(radius, nan=0.1) + lift)[:, None], value
 
     work = bmesh.new()
     bmesh.ops.create_icosphere(work, subdivisions=subdivisions, radius=1.0)
@@ -379,29 +402,39 @@ def scalp_cap(style, body, covered=None, occlusion=0.62, soft=False, subdivision
             vertex.co.normalize()
         margin /= 2
     bmesh.ops.triangulate(work, faces=work.faces[:])
+    for _ in range(CAP_CLEAR_ROUNDS if clear else 0):
+        work.verts.ensure_lookup_table()
+        towards = numpy.array([v.co[:] for v in work.verts])
+        placed, value = place(towards)
+        # Where it is solid (cap_piece()'s cover) and the cut keeps it.
+        solid = (value > 0) & (above(towards) >= fade)
+        kept = [face for face in work.faces if solid[[v.index for v in face.verts]].all()]
+        if not kept:
+            break
+        middles = numpy.array([placed[[v.index for v in face.verts]].mean(axis=0) for face in kept])
+        depth = hair_body.signed_distance(body.tree, middles)[0]
+        near = sorted({edge.index for face, lacks in zip(kept, depth < clear) if lacks for edge in face.edges})
+        if not near:
+            break
+        work.edges.ensure_lookup_table()
+        bmesh.ops.subdivide_edges(work, edges=[work.edges[i] for i in near], cuts=1, use_grid_fill=True)
+        for vertex in work.verts:
+            vertex.co.normalize()
+        bmesh.ops.triangulate(work, faces=work.faces[:])
     mesh = bpy.data.meshes.new("cap")
     work.to_mesh(mesh)
     work.free()
     cap = bpy.data.objects.new("cap", mesh)
     bpy.context.scene.collection.objects.link(cap)
-    towards = hair_body.coords(cap)
-    value = above(towards)
-    if covered is not None:
-        value = numpy.minimum(value, covered(towards))
-    radius = skin_radius(Frame(CENTRE, body.tree), towards)
-    value = numpy.where(numpy.isnan(radius), -1.0, value)
-    edge = numpy.clip(value / CAP_EDGE, 0.0, 1.0)
-    top = CAP_LIFT if spec["lift"] is None else spec["lift"] / 100
-    lift = CAP_EDGE_LIFT + (top - CAP_EDGE_LIFT) * edge
-    radius = numpy.nan_to_num(radius, nan=0.1)
-    body_build.set_coords(mesh, CENTRE + towards * (radius + lift)[:, None])
+    placed, value = place(hair_body.coords(cap))
+    body_build.set_coords(mesh, placed)
     hair_body.cut(cap, hair_body.split(cap, value))
     if not len(mesh.polygons):
         fail(f"{style['id']}: the cap is empty")
     return cap_piece(cap, CENTRE, style.get("whorl", WHORL), above, fade, occlusion, spec)
 
 
-def stubble_cap(style, body, occlusion, subdivisions, refine=0):
+def stubble_cap(style, body, occlusion, subdivisions, refine=0, clear=None):
     """A style's "stubble" (#204): a second cap, below the hair's own, down
     to the stubble's hairline (shaved sides, a crest's), in its own lift,
     grain and cover (cap_of()). It reaches STUBBLE_UNDER degrees in under
@@ -413,7 +446,7 @@ def stubble_cap(style, body, occlusion, subdivisions, refine=0):
     def under_hair(directions):
         return fade + STUBBLE_UNDER - (above_hairline(style, directions) + ragged(style, directions) + fade / 2)
 
-    return scalp_cap(own, body, under_hair, occlusion * stubble["tone"], True, subdivisions, refine, stubble)
+    return scalp_cap(own, body, under_hair, occlusion * stubble["tone"], True, subdivisions, refine, stubble, clear)
 
 
 def cap_piece(cap, centre, whorl, above, fade, occlusion, spec=None, cover=None):

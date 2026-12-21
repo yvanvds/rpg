@@ -152,11 +152,16 @@ BRAID_FIELDS = {"_comment", "path", "width", "depth", "strand", "turns", "tie", 
 # crossing, how fine the scalp cap is ("cap": the icosphere's subdivisions;
 # a beard's "skin": the share of the skin's faces it keeps), and how many
 # times finer along the hairline ("refine"; a beard's "skin_refine": its
-# cap's edge is long for its area).
+# cap's edge is long for its area), and how far (metres) off the skin the
+# middles of the scalp cap's solid faces keep ("clear", #223: hair_scalp.
+# CAP_CLEAR; it is made finer where they would not). LOD2 is seen from too
+# far for a sagging face to show, and a stubble cap, 1 mm off the skin,
+# would sag there all over.
 LODS = (
     {"across": 4, "step": 0.030, "turn": 0.26, "keep": 1, "wide": 1.0, "sides": 7, "per_turn": 11, "cap": 3, "skin": 1.0,
-     "refine": 2, "skin_refine": 1},
-    {"across": 3, "step": 0.070, "turn": 0.80, "keep": 1, "wide": 1.05, "sides": 5, "per_turn": 5, "cap": 3, "skin": 1.0},
+     "refine": 2, "skin_refine": 1, "clear": hair_scalp.CAP_CLEAR},
+    {"across": 3, "step": 0.070, "turn": 0.80, "keep": 1, "wide": 1.05, "sides": 5, "per_turn": 5, "cap": 3, "skin": 1.0,
+     "clear": hair_scalp.CAP_CLEAR},
     {"across": 2, "step": 0.100, "turn": 1.20, "keep": 2, "wide": 1.7, "sides": 4, "per_turn": 3, "cap": 3, "skin": 0.25},
 )
 MOST_RINGS = 44
@@ -1015,7 +1020,8 @@ def cap_clearance(cap, rest):
     the skin of [rest] (a Rest) at least, where it is as solid as it gets,
     at its faces' middles (#222): the cap's faces are flat, and at the
     coarsest cap one sagged to 0.07 mm under the skin behind the ear, which
-    showed through a gap between the clumps."""
+    showed through a gap between the clumps. Since #223 the cap is made
+    finer wherever they would lie less than its LOD's "clear" off it."""
     solid = cap.cover >= cap.cover.max() - 0.01
     faces = [list(face) for face in cap.faces if solid[list(face)].all()]
     if not faces:
@@ -1057,13 +1063,13 @@ def sculpt(style, rest):
         else:
             cap = hair_scalp.cap_of(style)
             parts = [hair_scalp.scalp_cap(style, rest.body, None, CAP_OCCLUSION * cap["tone"], True,
-                                          subdivisions_of(cap, i, lod), lod.get("refine", 0), cap)]
+                                          subdivisions_of(cap, i, lod), lod.get("refine", 0), cap, lod.get("clear"))]
             if i == 0:
                 clear = cap_clearance(parts[0], rest)
             if "stubble" in style:
                 stubble = hair_scalp.cap_of(style, "stubble")
                 parts.append(hair_scalp.stubble_cap(style, rest.body, CAP_OCCLUSION, subdivisions_of(stubble, i, lod),
-                                                    lod.get("refine", 0)))
+                                                    lod.get("refine", 0), lod.get("clear")))
         for clumps in layers:
             parts += [clump.mesh(lod, limit) for clump in clumps[::lod["keep"]]]
         for braid in braids:

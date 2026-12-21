@@ -30,10 +30,11 @@ extends CleanupTest
 ##   tests/test_short_hair.gd checks them as the game wears them.
 ## - The same data file always gives the same files, and the approved
 ##   styles in assets/hair/ are what it builds, byte for byte (#222: a tool
-##   change must leave them as they are).
-## - The short styles' scalp caps lie off the skin (#222): where a coarse
-##   cap's flat face met the skin, it showed through a gap between the
-##   clumps as a dot.
+##   change must leave them as they are, unless its issue rebuilds them, as
+##   #223 did, and they are committed as it builds them).
+## - Every hairstyle's scalp cap lies off the skin (#222, #223): where a
+##   coarse cap's flat face met the skin, it showed through a gap between
+##   the clumps as a dot.
 ## - The files are quantized (KHR_mesh_quantization, #211): the shapes'
 ##   moves as sparse 16-bit integers, the normals and the weights as 16-bit
 ##   integers; the styles in assets/hair/ too.
@@ -121,11 +122,10 @@ const CHEST_HEAD := 0.001
 const NECK_LOW := 1.47
 const NECK_HIGH := 1.49
 const NECK_SHARE := 0.5
-## The short styles (#204, #222), and the least their scalp caps lie off the
-## skin (metres; build_hair.py prints it). The coarsest cap, which the long
-## and tied-up styles keep, reaches 0.07 mm under the skin behind the ear.
-const SHORT: Array[String] = ["hair_buzz_cut", "hair_crest", "hair_crop_side_part", "hair_pixie_cut",
-		"hair_short_curls", "hair_slicked_back", "hair_springy_curls", "hair_tousled"]
+## The least a hairstyle's scalp cap lies off the skin (metres; build_hair.py
+## prints it): the short styles' since #222, every style's since #223. The
+## coarsest cap, which the long and tied-up styles keep, reached 0.07 mm
+## under the skin behind the ear; the tool now makes it finer there.
 const CAP_CLEAR := 0.0003
 ## Where the manifest says which styles are approved.
 const MANIFEST := "res://tools/asset_manifest.json"
@@ -519,10 +519,10 @@ func test_the_approved_styles_are_what_it_builds() -> void:
 	assert_gt(approved, 0, "some styles are approved")
 
 
-func test_the_short_styles_caps_lie_off_the_skin() -> void:
+func test_every_styles_cap_lies_off_the_skin() -> void:
 	if not _built_ok():
 		return
-	for id in SHORT:
+	for id in _style_ids("hair"):
 		var found := RegEx.create_from_string("build_hair.py: %s: .*its cap (-?[0-9.]+) mm off the skin" % id).search(
 				_run_output[1])
 		assert_not_null(found, "the tool says how far %s's cap lies off the skin" % id)

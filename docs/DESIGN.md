@@ -2758,9 +2758,9 @@ no hairstyle is cut from a bust any more
 
   | Triangles, cap included (#213) | LOD0 | LOD1 | LOD2 |
   |---|---|---|---|
-  | `hair_receding_long` | 16,644 | 4,630 | 1,348 |
-  | `hair_side_braid` | 14,642 | 4,198 | 1,602 |
-  | `hair_wild_mane` | 23,730 | 7,298 | 1,986 |
+  | `hair_receding_long` | 16,674 | 4,673 | 1,348 |
+  | `hair_side_braid` | 14,672 | 4,234 | 1,602 |
+  | `hair_wild_mane` | 23,760 | 7,328 | 1,986 |
 
   A clump gets at most 44 rings at LOD0 (48 until #213, when the cap's finer
   hairline took the mane's last triangles).
@@ -2817,20 +2817,20 @@ no hairstyle is cut from a bust any more
 
 Since #204 the short and cropped hairstyles are made by the same tool, each
 from its data file in `tools/blender/hair/`, without a bust or a GPU, and are
-`draft` until the owner's review. Each replaces a bust cut, whose id still
-names it (`"replaces"`), and whose cut files are gone (triangles since
-#222):
+`approved` since the owner's review (2026-12-21, #223). Each replaces a bust
+cut, whose id still names it (`"replaces"`), and whose cut files are gone
+(triangles since #223):
 
 | Style | Replaces | LOD0 | LOD1 | LOD2 |
 |---|---|---|---|---|
 | `hair_buzz_cut` | `hair_buzz_cut_3` | 11,584 | 928 | 250 |
 | `hair_crop_side_part` | `hair_crop_side_part_3` | 14,880 | 2,048 | 554 |
-| `hair_slicked_back` | `hair_slicked_back_4` | 10,074 | 2,836 | 854 |
+| `hair_slicked_back` | `hair_slicked_back_4` | 10,080 | 2,842 | 854 |
 | `hair_tousled` | `hair_tousled_short_1`, `hair_tousled_short_4` | 10,326 | 2,822 | 736 |
 | `hair_pixie_cut` | `hair_pixie_cut_2` | 15,600 | 2,192 | 614 |
 | `hair_short_curls` | `hair_short_curls_1` | 21,806 | 5,128 | 1,698 |
 | `hair_springy_curls` | `hair_short_curls_2` | 23,692 | 5,488 | 1,830 |
-| `hair_crest` | `hair_crest_1` | 20,765 | 2,256 | 648 |
+| `hair_crest` | `hair_crest_1` | 20,781 | 2,841 | 648 |
 
 - **One tousled style**: the two tousled busts (`hair_tousled_short_1`,
   "tousled", and `hair_tousled_short_4`, "tousled and swept") were nearly
@@ -2900,6 +2900,21 @@ names it (`"replaces"`), and whose cut files are gone (triangles since
     by 0.3 mm. The coarse cap meets the skin at the same place on every
     style that keeps it, the approved ones too, under longer hair: that is
     #223.
+- **The cap kept off the skin** (#223, in the tool). Wherever the middle of
+  a face where the scalp cap is solid would lie less than 0.5 mm off the
+  skin (`hair_scalp.CAP_CLEAR`), the tool splits that face's edges and
+  places the cap again, up to four times, at LOD0 and LOD1 (`"clear"` in
+  `hair_clumps.LODS`; LOD2 is seen from too far for it to show). The cap
+  stays at its lift; only where it sagged is it finer. The stubble cap is
+  held to the same. Every style that kept the coarse cap now lies at least
+  0.54 mm off the skin at LOD0, rather than 0.07 mm under it behind the
+  ear: the three approved long styles, the tied-up and long ones and the
+  slicked-back crop, at about 30 more triangles at LOD0 and 35 to 50 at
+  LOD1 (the crop 6 at each; the tables above and below); the crest's and
+  the shaved topknot's stubble, 1 mm off the skin, about 600 more at LOD1. The rest build byte for byte as before. The
+  owner had the affected styles rebuilt, the approved ones included, and on
+  2026-12-21 approved every procedural hairstyle and beard as they are
+  now: all are `approved`.
 - **What the tests hold them to** (`tests/test_short_hair.gd`, and the
   tool's `tests/test_build_hair.gd`): soft, in strands, riding the joints,
   their levels within the budget; the old ids still name them, and all 25
@@ -2917,25 +2932,26 @@ names it (`"replaces"`), and whose cut files are gone (triangles since
   18 cm). Since #222: the curls cover every band of the scalp round the
   head, from the nape to the crown; the stubble, the shaved topknot's and
   the buzz cut are drawn in dots and no other hair is; the short styles'
-  caps lie at least 0.3 mm off the skin; and the approved styles are what
-  the tool builds, byte for byte.
+  caps lie at least 0.3 mm off the skin (every style's since #223); and the
+  approved styles are what the tool builds, byte for byte.
 
 #### Tied-up procedural hairstyles
 
 Since #220 the tied-up hairstyles are made by the same tool, each from its
-data file in `tools/blender/hair/`, without a bust or a GPU, and are `draft`
-until the owner's review. Each replaces a bust cut, whose id still names it
+data file in `tools/blender/hair/`, without a bust or a GPU, and are
+`approved` since the owner's review (2026-12-21, #223; triangles since
+#223). Each replaces a bust cut, whose id still names it
 (`"replaces"`), and whose cut files are gone; none stops at the shoulders:
 
 | Style | Replaces | LOD0 | LOD1 | LOD2 |
 |---|---|---|---|---|
-| `hair_topknot` | `hair_topknot_shaved_sides_2` | 7,676 | 2,090 | 700 |
-| `hair_topknot_shaved` | `hair_topknot_shaved_sides_4` | 22,479 | 2,531 | 687 |
-| `hair_top_bun` | `hair_top_bun_1`, `hair_top_bun_4` | 9,780 | 2,676 | 808 |
+| `hair_topknot` | `hair_topknot_shaved_sides_2` | 7,706 | 2,138 | 700 |
+| `hair_topknot_shaved` | `hair_topknot_shaved_sides_4` | 22,525 | 3,175 | 687 |
+| `hair_top_bun` | `hair_top_bun_1`, `hair_top_bun_4` | 9,810 | 2,712 | 808 |
 | `hair_braided_crown` | `hair_braided_crown_1` | 14,552 | 3,792 | 1,758 |
-| `hair_half_up_knot` | `hair_half_up_knot_3` | 12,796 | 3,636 | 1,004 |
-| `hair_high_ponytail` | `hair_high_ponytail_4` | 8,884 | 2,540 | 776 |
-| `hair_low_ponytail` | `hair_low_ponytail_3` | 7,542 | 2,168 | 706 |
+| `hair_half_up_knot` | `hair_half_up_knot_3` | 12,826 | 3,679 | 1,004 |
+| `hair_high_ponytail` | `hair_high_ponytail_4` | 8,914 | 2,576 | 776 |
+| `hair_low_ponytail` | `hair_low_ponytail_3` | 7,572 | 2,211 | 706 |
 
 - **One top bun**: the two top buns of the busts (`hair_top_bun_1`, "top
   bun", and `hair_top_bun_4`, "round top bun", a little looser) were
@@ -2998,17 +3014,18 @@ until the owner's review. Each replaces a bust cut, whose id still names it
 
 Since #221 the last five hairstyles cut from busts are made by the same
 tool, each from its data file in `tools/blender/hair/`, without a bust or a
-GPU, and are `draft` until the owner's review. Each replaces a bust cut,
+GPU, and are `approved` since the owner's review (2026-12-21, #223;
+triangles since #223). Each replaces a bust cut,
 whose id still names it (`"replaces"`), and whose cut files are gone; none
 stops at the shoulders but the bob, which is cut at the chin by design:
 
 | Style | Replaces | LOD0 | LOD1 | LOD2 |
 |---|---|---|---|---|
-| `hair_chin_bob` | `hair_chin_bob_1` | 9,908 | 2,768 | 838 |
-| `hair_straight_long` | `hair_straight_shoulder_3` | 21,110 | 6,026 | 1,578 |
-| `hair_wavy_long` | `hair_wavy_shoulder_3` | 22,948 | 6,430 | 1,684 |
-| `hair_long_braid` | `hair_long_braid_1` | 12,570 | 3,686 | 1,490 |
-| `hair_twin_braids` | `hair_twin_braids_1` | 18,910 | 5,610 | 2,192 |
+| `hair_chin_bob` | `hair_chin_bob_1` | 9,938 | 2,811 | 838 |
+| `hair_straight_long` | `hair_straight_shoulder_3` | 21,140 | 6,069 | 1,578 |
+| `hair_wavy_long` | `hair_wavy_shoulder_3` | 22,978 | 6,473 | 1,684 |
+| `hair_long_braid` | `hair_long_braid_1` | 12,600 | 3,716 | 1,490 |
+| `hair_twin_braids` | `hair_twin_braids_1` | 18,940 | 5,653 | 2,192 |
 
 - **The bob**: straight hair from the crown down all round the head, cut
   level at the chin (above the collar, so it is rigid on the head, as the
@@ -3071,8 +3088,8 @@ Since #205 the beards are made by the same tool as the hair, each from its
 data file in `tools/blender/hair/` (`"kind": "beard"`), without a bust or a
 GPU: the goatee, the handlebar moustache, the boxed beard, the short boxed
 beard (new: its bust could not be cut, #170, #174), the forked, full, spade
-and braided beards and the long wild beard. They are `draft` until the
-owner approves them. The tool's additions are general, for the hair to
+and braided beards and the long wild beard. The owner approved them on
+2026-12-21 (#223). The tool's additions are general, for the hair to
 come (#204) as much as the beards:
 
 - **Their own frame.** A beard's angles and points are taken from
