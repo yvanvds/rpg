@@ -60,6 +60,7 @@
 		},
 		"hair_on_mannequin_3q": {
 			"kinds": ["hair", "beard"],
+			"note": "Don't use it: the game's hair and beards are procedural, and since #227 cleanup_generated.py has no support for the mannequin bust this framing puts them on. Kept for the batches made with it (hair_01, queue_01, hair_key_01, test3d_01).",
 			"template": "A head-and-shoulders bust of a smooth, featureless, bald mannequin with a simple neutral face and simple ears, made of matte pale blue-grey material, wearing {subject}. The bust is turned in a three-quarter view, 35 degrees to the viewer's left, centred, the whole head and the hair fully in the frame. The hair is painted in neutral warm grey tones, light and dark, with no other colour, so it can be tinted later.",
 			"lighting": "Even, flat, shadowless studio lighting on a plain light grey background, with nothing else in the image, no ground shadow, no text and no watermark. Shot with a long lens, so there is very little perspective distortion.",
 			"width": 1024,

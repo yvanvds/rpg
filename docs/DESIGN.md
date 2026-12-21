@@ -3336,13 +3336,18 @@ same every time, without a GPU.
 
 The ids of the cut styles still work: each procedural style names the bust
 cuts it replaces (`"replaces"`), so a save, an NPC sheet or the creator that
-names one gets the new style (`HairStyle.canonical_id`). The busts
-themselves stay in `assets/generated/queue_01/`: the owner tagged all 34
-`keep` (#139), so whether they go is the owner's call, and the cleanup's
-support for busts ([Asset lifecycle](#asset-lifecycle): "Hair and beard
-busts stand as made", "face the front by the mannequin"; the kinds `hair`
-and `beard` and their framing `hair_on_mannequin_3q`) stays while they do,
-as it is what rebuilds them.
+names one gets the new style (`HairStyle.canonical_id`), which does not
+read the busts.
+
+The busts themselves stayed after #206, because the owner had tagged all 34
+`keep` (#139). On 2026-12-21 the owner let them go: #227 deleted them from
+`assets/generated/queue_01/` (their verdicts in `tools/asset_reviews.json`
+are now `drop`, applied, with the `keep` before them kept as history), and
+the cleanup's support for busts, which only rebuilt them
+([Asset lifecycle](#asset-lifecycle): "No mannequin busts any more"). The
+test set's beard bust (`test3d_01/beard_full_1`) was not part of that
+decision and stays, approved, though nothing uses it any more and the
+cleanup can no longer rebuild it as it was made.
 
 ## Character progression
 
@@ -3445,7 +3450,9 @@ cartoonish.
        into a full suit.
      - **Hair and beards keep their mannequin-bust framing**: busts and
        beards looked good. (Since #179 hair is made procedurally, without
-       the pipeline; see [Hair and beards](#hair-and-beards).)
+       the pipeline; see [Hair and beards](#hair-and-beards). Since #227
+       the cleanup no longer supports the busts: see "No mannequin busts
+       any more" under [Asset lifecycle](#asset-lifecycle).)
   2. Text-to-image (Z-Image Turbo) runs on a rented GPU (vast.ai), in one
      batched session. Claude may rent it unattended (#86), **only within a
      budget and a maximum duration the owner approved for that session**,
@@ -4108,26 +4115,19 @@ a fixed number:
   kind `gear` (`ghost` in `kinds.json`) is never stood on its hem: only
   the framing's pitch (0°) is undone, and the invisible body, which Pixal3D
   builds upright, holds it upright.
-- **Hair and beard busts stand as made** (#163). Hair and beards are made
-  on a mannequin bust that the image cuts off across its chest, often on
-  a slant; stood on that cut, a quarter of the first queue's busts leaned
-  14° to 37°. So the kinds `hair` and `beard` (`bust` in `kinds.json`)
-  are never stood on it either: only the framing's pitch (0°) is undone,
-  and the bust, which Pixal3D builds upright, stands as made.
-- **Hair and beard busts face the front by the mannequin** (#96). The
-  hair on a bust needn't be symmetric (a braid over one shoulder), so its
-  mirror plane alone can't find its front: of the first queue's 34 busts,
-  9 had none and got the view's turn, 70° off when the image turned the
-  bust the other way, and one's best plane ran across the bust, 90° off.
-  So a bust's front is looked for only near the view's turn and the turn
-  the other way: by the mirror plane there, measured without the points
-  whose mirror image falls in the air, and the side is the one where a
-  mannequin bust (`tools/blender/mannequin_bust.json`, taken from a raw
-  bust with a short, symmetric style) fits it best.
-- **The bust support stays while the busts do** (#206). No new hair is made
-  in the pipeline since #179, but the approved busts of `queue_01` and the
-  test set's beard bust are kept (tagged `keep`), and the two rules above are
-  what rebuilds them ([The bust cut](#the-bust-cut-retired)).
+- **No mannequin busts any more** (#227). From #96 and #163 until #227 the
+  cleanup treated the kinds `hair` and `beard` (`"bust"` in `kinds.json`)
+  as busts: never stood on the slanted cut across the chest, where the
+  image ends the bust (a quarter of the first queue's busts leaned 14° to
+  37° on it), and turned to the front by a mannequin bust (points taken
+  from a raw bust with a short, symmetric style), since the hair on one
+  needn't be symmetric. The game's hair is procedural since #179, and once the owner
+  let the busts of `queue_01` go, nothing was left for that support to
+  rebuild, so it went with them. The kinds `hair` and `beard` and their
+  framing `hair_on_mannequin_3q` stay, only because the batches, the
+  queue's taken requests and the recorded sessions that used them must
+  stay valid; the cleanup would now treat a new bust as any other model
+  standing on its base, so don't make one.
 
 The steps, numbers and the test set's results are in
 [`ASSET_PIPELINE.md`](ASSET_PIPELINE.md#the-cleanup).

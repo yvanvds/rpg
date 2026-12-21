@@ -67,7 +67,6 @@ SECONDS = {
     "tests/test_character_creator_village.gd": 9,
     "tests/test_character_gear.gd": 10,
     "tests/test_check_scripts_py.gd": 22,
-    "tests/test_cleanup_busts.gd": 87,
     "tests/test_cleanup_garments.gd": 124,
     "tests/test_cleanup_props.gd": 157,
     "tests/test_cleanup_shadows.gd": 104,

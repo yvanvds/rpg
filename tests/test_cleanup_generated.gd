@@ -4,12 +4,8 @@ extends CleanupTest
 ## each asset's manifest entries (its .glb and its three PNG textures beside
 ## it, #147) carry its provenance, a worker that crashes or uses too much
 ## memory is stopped and reported while the run goes on, and a model that
-## needs a foliage approach is reported and skipped. And the committed
-## mannequin bust that busts are turned by (#96) is symmetric, faces the
-## front and says where it came from.
+## needs a foliage approach is reported and skipped.
 
-## The mannequin bust the cleanup turns hair and beards by (#96).
-const MANNEQUIN := "res://tools/blender/mannequin_bust.json"
 const STEMS: Array[String] = ["sample_chest_1", "sample_shrub_1"]
 
 ## The fake worker: it gets Blender's arguments and the job file after
@@ -166,29 +162,3 @@ func test_the_report_is_kept_beside_the_assets_and_an_only_run_updates_its_model
 	assert_eq(kept["sample_chest_1"]["status"], "error", "the model the run cleaned up gets its new result")
 	assert_eq(kept["sample_shrub_1"]["status"], "foliage", "the others keep theirs")
 
-
-func test_the_mannequin_bust_is_symmetric_faces_the_front_and_says_where_it_came_from() -> void:
-	var bust: Variant = JSON.parse_string(FileAccess.get_file_as_string(MANNEQUIN))
-	assert_true(bust is Dictionary, "it is a JSON object")
-	if not bust is Dictionary:
-		return
-	assert_string_ends_with(bust.get("source", ""), ".glb", "it names the raw model it was taken from")
-	assert_eq(str(bust.get("source_sha256", "")).length(), 64, "and that model's sha256")
-	var points: Array = bust.get("points", [])
-	assert_eq(points.size(), 2000)
-	# Each point's mirror image in x = 0 is a point too.
-	var keys := {}
-	for p: Array in points:
-		keys["%d,%d,%d" % [roundi(p[0] * 1e5), roundi(p[1] * 1e5), roundi(p[2] * 1e5)]] = true
-	var unmatched := 0
-	for p: Array in points:
-		if not keys.has("%d,%d,%d" % [-roundi(p[0] * 1e5), roundi(p[1] * 1e5), roundi(p[2] * 1e5)]):
-			unmatched += 1
-	assert_eq(unmatched, 0, "it is symmetric about x = 0")
-	# It faces -Y: its foremost point is its nose, in the middle of its face.
-	var foremost: Array = points[0]
-	for p: Array in points:
-		if p[1] < foremost[1]:
-			foremost = p
-	assert_lt(absf(foremost[0]), 0.03, "its foremost point is in the middle: %s" % [foremost])
-	assert_gt(foremost[2], 0.0, "above the centroid, on its face: %s" % [foremost])
