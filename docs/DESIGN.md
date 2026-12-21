@@ -2657,7 +2657,7 @@ no hairstyle is cut from a bust any more, and #206 retired the bust cut
   `assets/hair/<id>.glb` and its sidecar `<id>.json`, like every asset tool
   (`--only`, `--all`, `--force`, the [manifest](#asset-lifecycle)). All the
   styles share one strand texture, `assets/hair/hair_strands.png` (its own
-  asset, `hair_strands`). A style may name the old ids it `"replaces"`: the
+  asset, `hair_strands`, `approved` by the owner on 2026-12-21, #229). A style may name the old ids it `"replaces"`: the
   sidecar keeps them, and a save, an NPC's sheet or the creator that names
   one gets the new style (`HairStyle.canonical_id`), which is saved under its
   own id. The helpers the hair tools share (the base body, its surface and
@@ -2842,7 +2842,8 @@ no hairstyle is cut from a bust any more, and #206 retired the bust cut
 Since #204 the short and cropped hairstyles are made by the same tool, each
 from its data file in `tools/blender/hair/`, without a bust or a GPU, and are
 `approved` since the owner's review (2026-12-21, #223), but those #226
-changed, `draft` again (see "The look fixed"). Each replaces a bust
+changed were rebuilt and approved again on 2026-12-21 (#229), with the
+buzz cut's new stubble (see "The look fixed"). Each replaces a bust
 cut, whose id still names it (`"replaces"`), and whose cut files are gone
 (triangles since #223, or since #226 for those it changed):
 
@@ -2965,7 +2966,8 @@ cut, whose id still names it (`"replaces"`), and whose cut files are gone
 Since #220 the tied-up hairstyles are made by the same tool, each from its
 data file in `tools/blender/hair/`, without a bust or a GPU, and are
 `approved` since the owner's review (2026-12-21, #223), but those #226
-changed, `draft` again (triangles since #223, or since #226). Each
+changed were rebuilt and approved again on 2026-12-21 (#229) (triangles
+since #223, or since #226). Each
 replaces a bust cut, whose id still names it
 (`"replaces"`), and whose cut files are gone; none stops at the shoulders:
 
@@ -3041,7 +3043,8 @@ replaces a bust cut, whose id still names it
 Since #221 the last five hairstyles cut from busts are made by the same
 tool, each from its data file in `tools/blender/hair/`, without a bust or a
 GPU, and are `approved` since the owner's review (2026-12-21, #223), but those #226
-changed, `draft` again (triangles since #223, or since #226). Each
+changed were rebuilt and approved again on 2026-12-21 (#229) (triangles
+since #223, or since #226). Each
 replaces a bust cut,
 whose id still names it (`"replaces"`), and whose cut files are gone; none
 stops at the shoulders but the bob, which is cut at the chin by design:
@@ -3164,8 +3167,8 @@ data file in `tools/blender/hair/` (`"kind": "beard"`), without a bust or a
 GPU: the goatee, the handlebar moustache, the boxed beard, the short boxed
 beard (new: its bust could not be cut, #170, #174), the forked, full, spade
 and braided beards and the long wild beard. The owner approved them on
-2026-12-21 (#223); #225 rebuilt every one with the fixes below, and they
-are `draft` again until the owner has seen them. The tool's additions are
+2026-12-21 (#223); #225 rebuilt every one with the fixes below, and the
+owner approved them again as rebuilt on 2026-12-21 (#229). The tool's additions are
 general, for the hair to come (#204) as much as the beards:
 
 - **Their own frame.** A beard's angles and points are taken from
