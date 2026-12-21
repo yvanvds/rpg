@@ -2581,8 +2581,9 @@ Known gaps:
 **Decided on 2026-12-20 (#179): hair is made procedurally**, as sculpted
 clumps and braids swept along guide curves over a scalp cap, with a data file
 per style. It replaces the hair cut from AI busts (#43). The first three
-styles are in the game since #203; the other hairstyles and the beards are
-still the bust cuts until #204 and #205 make them
+styles are in the game since #203, and the beards since #205
+([Procedural beards](#procedural-beards)); the other hairstyles are still
+the bust cuts until #204 makes them
 ([below](#hair-cut-from-ai-busts-being-replaced)).
 
 - **Why not the bust cut**: image-to-3D fuses hair and mannequin into one
@@ -2785,13 +2786,105 @@ still the bust cuts until #204 and #205 make them
   the owner's review; with `--sheet closeups`, the head up close (the
   fringe, the hairline, the temple, the crown, the nape and the collar),
   bare-chested and in the iron breastplate (#213).
-- **Then**: the rest of the hairstyles (#204), the beards (#205), and
-  retiring `fit_hair.py` and the busts (#206). Beards were not part of the
-  comparison.
+- **Then**: the rest of the hairstyles (#204), and retiring `fit_hair.py`
+  and the busts (#206). The beards followed in #205
+  ([Procedural beards](#procedural-beards)).
 - **What is left of the prototypes** (#206 retires it):
   `tools/blender/proto_hair_key.py` (the colour cut, not chosen) and
   `tools/render_proto_hair.gd` (its comparison grids). Neither writes to
   `assets/`.
+
+#### Procedural beards
+
+Since #205 the beards are made by the same tool as the hair, each from its
+data file in `tools/blender/hair/` (`"kind": "beard"`), without a bust or a
+GPU: the goatee, the handlebar moustache, the boxed beard, the short boxed
+beard (new: its bust could not be cut, #170, #174), the forked, full, spade
+and braided beards and the long wild beard. They are `draft` until the
+owner approves them. The tool's additions are general, for the hair to
+come (#204) as much as the beards:
+
+- **Their own frame.** A beard's angles and points are taken from
+  `BEARD_CENTRE` (`hair_scalp.py`: in the middle of the jaw, at the
+  mouth's height, 5 cm behind the lips), not the cranium's middle, where
+  every point of the jaw lay nearly straight below. Rays from there would
+  find the inside of the base body's mouth, so a beard sees only the outer
+  skin of the face, the head and the neck (`OuterSkin`: the triangles a ray
+  out from that point leaves from the outside, and of those the largest
+  joined piece).
+- **The area it grows on**, in place of the hairline: a `"top"` line (the
+  cheeks and the sideburns, from the middle back to the ears) and a
+  `"bottom"` line (under the chin and down the throat), each mirrored to
+  the other side, and a `"mouth"` band left bare between them (its lower
+  and upper edge at each azimuth). Its edge thins out strand by strand and
+  wavers in height as well as along it (`"edge"`: `"fade"`, `"ragged"`),
+  so the cheek line is soft and not a ruled edge.
+- **The skin cap.** Under the clumps the outer skin itself is the cap
+  (`hair_scalp.skin_cap`): its faces within the area, cut along the line,
+  lifted off the skin and thinned out to the edge, so no skin shows
+  through where the beard is dense. LOD0 splits the faces along the edge
+  once more; LOD2 keeps a quarter of the faces (`"skin"` in
+  `hair_clumps.LODS`).
+- **Weights.** A beard is weighted as the hair is, from lower down: down
+  to under the chin (1.56 m on the neutral body) it follows the head bone
+  alone, so the face part is rigid on the head; from the chest (1.40 m)
+  down it follows the skin nearest it, by that skin's neck, spine and
+  collarbone weights; in between, the one eases into the other. At first a
+  beard followed the skin nearest it all the way down (the head's weight
+  too, smoothed, as the bust cuts did): with the head turned, a long beard
+  folded where the chin's weight met the chest's, and the braids bent at a
+  right angle. Now it bends over that stretch, the tip staying on the
+  chest. Its shapes and its riding the joints are the hair's (#215), so it
+  follows the jaw, chin and mouth sliders, and the neck and chest under a
+  long beard.
+- **The ids they replaced**: each names the bust cut it replaces
+  (`"replaces"`), so a save, an NPC sheet or the creator naming
+  `beard_goatee_4`, `beard_handlebar_moustache_3`, `beard_boxed_short_3`
+  (now the boxed beard), `beard_forked_1`, `beard_full_round_2`,
+  `beard_spade_4`, `beard_twin_braided_2` or `beard_wild_long_2` wears the
+  new one, saved under its own id. Brannoc wears the braided beard.
+  `hair_styles.json` lists no beards any more, and their bust cuts are
+  gone from `assets/hair/`.
+- **Triangles** (within the hair's budget):
+
+  | Triangles | LOD0 | LOD1 | LOD2 |
+  |---|---|---|---|
+  | `beard_goatee` | 5,270 | 1,508 | 453 |
+  | `beard_handlebar_moustache` | 2,448 | 662 | 182 |
+  | `beard_boxed_short` | 7,511 | 2,399 | 822 |
+  | `beard_boxed` | 8,996 | 2,696 | 752 |
+  | `beard_full` | 10,631 | 3,105 | 854 |
+  | `beard_spade` | 10,833 | 3,245 | 895 |
+  | `beard_forked` | 11,436 | 3,416 | 907 |
+  | `beard_braided` | 16,005 | 4,903 | 1,790 |
+  | `beard_wild_long` | 18,579 | 5,262 | 1,399 |
+
+- **What the tests hold them to** (`tests/test_beards.gd`, as the game
+  wears them; `tests/test_build_hair.gd`, the tool): the moustache covers
+  the middle of the upper lip and reaches up to the base of the nose and
+  no higher than its tip; no beard lies over the nose; the long wild
+  beard hangs well down the chest, and below the neck no beard reaches out
+  past the chest; each follows the jaw, chin and mouth sliders, and above
+  the mouth it stays on the head as it turns; the long beard lies on the
+  breastplate, not under it, standing and walking
+  (`tests/test_character_hair.gd`). On the three
+  presets, standing and at two points of the walk, at LOD0 at most 2% of a
+  beard's vertices lie more than 3 mm under the skin (measured: 1.2%), and
+  at most 2% have a chest piece in front of them within 10 cm (measured:
+  1.1%). Seen from the front is how a beard is held to lie on a piece: the
+  hair's measure (a piece within 3 cm out along the skin's normal) counted
+  a beard lying on the collar as under it, as the skin under the chin
+  faces the collar. With the head turned 45 degrees either way, the jaw
+  swings out over the collar and a long beard bends from the chin to the
+  chest, which keeps its tip: on the dwarf, whose neck is short, the side
+  of the long wild beard dips behind the breastplate's collar (10% of it
+  at LOD0, limit 12%) and a little into the body (2.4%, limit 3%), which
+  the renders don't show.
+- **The renders**: `tools/render_hair.gd --sheet beards` draws each beard
+  on the three presets, from the front, three-quarter and side, with the
+  head turned, and from the player camera's distance: bare-chested without hair, and in the iron
+  breastplate with a hairstyle (`--hair ID`, the receding long hair by
+  default), so hair and beard are seen as one material.
 
 #### Hair cut from AI busts (being replaced)
 
@@ -2807,10 +2900,10 @@ tuning (#179).
   lists each style the game offers: its id (the model's), the name the
   creator shows, its kind (`hair` or `beard`) and its source. 22
   hairstyles (25 until #203 made the long receding hair, the side braid and
-  the wild mane procedurally) and 8 beards; `beard_boxed_short_1` is left out, as its
-  short beard hardly stands off the face and lies close to the skin's
-  colour, so its cut finds almost no beard (#170). It isn't rerolled (#174):
-  #205 makes that style procedurally.
+  the wild mane procedurally). The 8 beards were cut here too until #205
+  made them procedurally ([Procedural beards](#procedural-beards)); what
+  follows about beards describes those cuts, and the tool still reads a
+  beard's fields until #206 retires it.
 - **`tools/blender/fit_hair.py`** cuts each style out of its bust and
   fits it to the base body (written to `assets/hair/`, `<id>.glb` and a
   sidecar `<id>.json`; listed in the asset manifest like gear):
@@ -2916,7 +3009,7 @@ tuning (#179).
   hairstyle and beard, and only swaps a style that changed.
 - **The NPCs** wear the style nearest their `appearance`: Brannoc a
   long hair receding from the brow (procedural since #203) and the braided
-  beard, Elowen dark hair to the shoulders, Marta a bun under her headscarf.
+  beard (procedural since #205), Elowen dark hair to the shoulders, Marta a bun under her headscarf.
 
 Known gaps (#170): the cut keeps or drops whole faces, so hairlines are
 jagged; the long wild beard loses its length; some beards keep small flaps

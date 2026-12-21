@@ -1,23 +1,17 @@
 extends GutTest
-## The cut of the hairstyles and beards tools/blender/fit_hair.py writes to
-## assets/hair/ (#170; docs/DESIGN.md, "Hair and beards"), checked on the
-## committed meshes, at the neutral body (they are in its space: Godot's y
-## is up, +z the front). The receding long hair it cut (#172) is procedural
-## since #203 (tests/test_long_hair.gd).
+## The cut of the hairstyles tools/blender/fit_hair.py writes to assets/hair/
+## (#170; docs/DESIGN.md, "Hair and beards"), checked on the committed
+## meshes, at the neutral body (they are in its space: Godot's y is up, +z
+## the front). The receding long hair it cut (#172) is procedural since
+## #203 (tests/test_long_hair.gd), and the beards since #205
+## (tests/test_beards.gd, which keeps their checks of the moustache, the
+## nose, the long beard and the chest).
 ##
 ## - The edges are smooth: the cut runs along a line through the bust's
 ##   faces, so the edge of a style turns little from one vertex to the
 ##   next. Cut by whole faces, it zigzagged along the triangles' edges.
-## - The long wild beard keeps its length: it hangs well down the chest,
-##   not just to the collar.
-## - No beard keeps flaps of the bust's chest out by the shoulders.
 ## - No hairstyle keeps anything in front of the throat (nor do the
 ##   procedural ones, tools/blender/build_hair.py, which are not cut).
-## - A beard that gives a "moustache" in tools/blender/hair_styles.json
-##   (every beard since #176) keeps it whole, across the middle of the upper
-##   lip, and wears it there: up to under the nose, not over it (#173).
-## - No beard, moustache or not, lies over the nose in the middle of the
-##   face (#176).
 
 ## The turn (degrees) between one edge of a style's outline and the next,
 ## on average over the styles, at most, and on average over any one
@@ -29,46 +23,15 @@ const ANY_TURN := 75.0
 ## Vertices closer than this (metres) are one: glTF splits them along UV
 ## seams.
 const WELD := 0.0001
-## The long wild beard's lowest point lies at least this far (metres) below
-## the base of the neck.
-const LONG_BEARD := "beard_wild_long_2"
-const LONG_BEARD_REACH := 0.07
-## The neutral body's neck: its base and the height of the chin (y,
-## metres).
-const NECK_BASE := 1.514
+## The height of the neutral body's chin (y, metres).
 const CHIN := 1.54
-## Below the base of the neck, a beard (braids included) lies within this
-## far of the middle (x, metres); the bust's shoulders lie further out.
-const BEARD_HALF_WIDTH := 0.115
 ## In front of the throat: below the chin, in front of the neck's middle
 ## and this close to the middle (metres). The ends of long strands lie on
 ## the collarbones beside it.
 const THROAT_FRONT := 0.03
 const THROAT_HALF_WIDTH := 0.03
-## The styles' list, which marks the beards with a "moustache".
+## The styles fit_hair.py cuts.
 const STYLES_JSON := "res://tools/blender/hair_styles.json"
-## The neutral body's upper lip, under the nose and above the mouth, in the
-## middle: no further to either side than MIDDLE, from UPPER_LIP_LOW to
-## UPPER_LIP_HIGH high, in front of FACE_FRONT (x, y, z, metres). A
-## moustache covers at least MOUSTACHE_AREA of it (square metres; the
-## handlebar moustache kept 0 before #173, only its curled tips, and the
-## braided beard 0, no moustache at all; since, 9.5 and 4 cm²). The full
-## beard's moustache parts under the nose, as on its bust: 1.8 cm² (0
-## before #176).
-const MIDDLE := 0.012
-const UPPER_LIP_LOW := 1.60
-const UPPER_LIP_HIGH := 1.63
-const FACE_FRONT := 0.12
-const MOUSTACHE_AREA := 0.00015
-## In the middle, a moustache reaches up to SUBNASALE (the neutral body's
-## upper lip's top, under its nose), give or take UNDER_NOSE, and stays
-## below the tip of its nose, NOSE_TIP (y, metres). Fitted by the bust's
-## face alone, the braided beard's moustache lay over the nose; before
-## #176, the boxed, long wild and spade beards reached 4.6, 2.5 and 2.1 cm
-## above the base of the nose, the boxed beard keeping its bust's nose.
-const SUBNASALE := 1.625
-const UNDER_NOSE := 0.01
-const NOSE_TIP := 1.637
 
 
 ## The vertices of [param id]'s mesh in the body's space, and its triangles
@@ -147,23 +110,6 @@ func test_the_cut_edges_are_smooth() -> void:
 	assert_lt(mean, SMOOTH_TURN, "the styles' outlines turn %.0f degrees a vertex on average" % mean)
 
 
-func test_the_long_wild_beard_hangs_down_the_chest() -> void:
-	var low := INF
-	for point in _mesh(LONG_BEARD).points:
-		low = minf(low, point.y)
-	assert_lt(low, NECK_BASE - LONG_BEARD_REACH,
-			"%s reaches %.0f cm below the base of the neck" % [LONG_BEARD, (NECK_BASE - low) * 100.0])
-
-
-func test_no_beard_keeps_flaps_of_the_chest() -> void:
-	for id: String in HairStyle.ids("beard"):
-		var wide := 0.0
-		for point in _mesh(id).points:
-			if point.y < NECK_BASE:
-				wide = maxf(wide, absf(point.x))
-		assert_lt(wide, BEARD_HALF_WIDTH, "%s reaches %.0f cm to the side below the neck" % [id, wide * 100.0])
-
-
 func test_no_hairstyle_comes_in_front_of_the_throat() -> void:
 	for id: String in HairStyle.ids("hair"):
 		var found := 0
@@ -181,55 +127,3 @@ static func cut_ids() -> PackedStringArray:
 		for style: Dictionary in data.get("styles", []):
 			found.append(style.id)
 	return found
-
-
-## The ids of the beards in tools/blender/hair_styles.json that give a
-## "moustache".
-static func moustache_ids() -> PackedStringArray:
-	var found := PackedStringArray()
-	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(STYLES_JSON))
-	if data is Dictionary:
-		for style: Dictionary in data.get("styles", []):
-			if style.get("kind") == "beard" and style.has("moustache"):
-				found.append(style.id)
-	return found
-
-
-func test_a_moustache_is_whole_and_on_the_upper_lip() -> void:
-	var ids := moustache_ids()
-	assert_gt(ids.size(), 0, "some beards give a moustache")
-	for id: String in ids:
-		var mesh := _mesh(id)
-		var points: PackedVector3Array = mesh.points
-		var triangles: PackedInt32Array = mesh.triangles
-		var area := 0.0
-		for t in range(0, triangles.size(), 3):
-			var a := points[triangles[t]]
-			var b := points[triangles[t + 1]]
-			var c := points[triangles[t + 2]]
-			var middle := (a + b + c) / 3.0
-			if absf(middle.x) < MIDDLE and middle.y > UPPER_LIP_LOW and middle.y < UPPER_LIP_HIGH \
-					and middle.z > FACE_FRONT:
-				area += (b - a).cross(c - a).length() / 2.0
-		assert_gt(area, MOUSTACHE_AREA,
-				"%s covers %.1f cm² of the middle of the upper lip" % [id, area * 10000.0])
-		var top := _middle_top(points)
-		assert_between(top, SUBNASALE - UNDER_NOSE, NOSE_TIP,
-				"%s reaches %.1f cm above the base of the nose in the middle" % [id, (top - SUBNASALE) * 100.0])
-
-
-## The highest point of [param points] in the middle of the face, in front
-## of FACE_FRONT.
-static func _middle_top(points: PackedVector3Array) -> float:
-	var top := -INF
-	for point in points:
-		if absf(point.x) < MIDDLE and point.z > FACE_FRONT:
-			top = maxf(top, point.y)
-	return top
-
-
-func test_no_beard_lies_over_the_nose() -> void:
-	for id: String in HairStyle.ids("beard"):
-		var top := _middle_top(_mesh(id).points)
-		assert_lt(top, NOSE_TIP,
-				"%s reaches %.1f cm above the base of the nose in the middle" % [id, (top - SUBNASALE) * 100.0])

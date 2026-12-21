@@ -13,7 +13,8 @@ extends GutTest
 ##   when they change and takes them off for "", in the hair colour.
 ## - A hairstyle follows the head fit, as a head piece does.
 ## - A beard's blend shapes take the face sliders' weights after apply, so
-##   it follows the jaw and chin; bake bakes it to match.
+##   it follows the jaw and chin; bake bakes it to match. The beards are
+##   procedural since #205 (tests/test_beards.gd), and ride the joints.
 ## - The full helm and the cap hide the hairstyle; the open helmet hides
 ##   the hairstyle but not the beard; the full helm hides the beard too.
 ## - A long beard on a dwarf lies on the breastplate, not under it,
@@ -29,7 +30,7 @@ const PROCEDURAL_DIR := "res://tools/blender/hair/"
 ## How close a baked beard vertex must be to the live one, in metres.
 const BAKE_TOLERANCE := 0.0005
 ## The long beard the breastplate checks use.
-const LONG_BEARD := "beard_wild_long_2"
+const LONG_BEARD := "beard_wild_long"
 ## How far a ray looks for the breastplate in front of a beard vertex
 ## (metres).
 const PLATE_REACH := 0.1
@@ -136,12 +137,12 @@ func test_every_style_loads_and_attaches() -> void:
 func test_apply_puts_on_swaps_and_takes_off_the_hair_in_its_colour() -> void:
 	var looks := CharacterAppearance.preset("dwarf")
 	looks.hair = "hair_top_bun_1"
-	looks.beard = "beard_spade_4"
+	looks.beard = "beard_spade"
 	looks.hair_color = Color.html("#a8542c")
 	assert_true(looks.apply(_model))
 	var worn := CharacterHair.worn(_model)
 	assert_eq(worn.hair.id, "hair_top_bun_1")
-	assert_eq(worn.beard.id, "beard_spade_4")
+	assert_eq(worn.beard.id, "beard_spade")
 	for kind in ["hair", "beard"]:
 		assert_eq(CharacterHair.style_mesh(_model, kind).get_instance_shader_parameter(&"hair_color"), looks.hair_color,
 				"the %s is in the hair colour" % kind)
@@ -172,7 +173,7 @@ func test_a_hairstyle_follows_the_head_fit() -> void:
 
 func test_a_beard_follows_the_face_sliders_and_survives_bake() -> void:
 	var looks := CharacterAppearance.preset("human")
-	looks.beard = "beard_full_round_2"
+	looks.beard = "beard_full"
 	looks.apply(_model)
 	var beard := CharacterHair.style_mesh(_model, "beard")
 	var neutral := _live_vertices(beard)
@@ -203,20 +204,20 @@ func test_a_beard_follows_the_face_sliders_and_survives_bake() -> void:
 	assert_eq(baked.size(), shaped.size())
 	assert_lt(worst, BAKE_TOLERANCE, "baked within 0.5 mm of live (%.3f mm)" % (worst * 1000.0))
 	assert_eq(beard.get_instance_shader_parameter(&"hair_color"), looks.hair_color, "keeps the hair colour")
-	assert_eq(beard.skin, (_skeleton().find_child("Body", true, false) as MeshInstance3D).skin, "keeps the body's skin")
+	assert_eq(beard.skin, CharacterAppearance.original_skin(_model), "keeps the unshaped body's skin: it rides the joints")
 
 
 func test_a_beard_put_on_a_baked_model_is_baked_at_once() -> void:
 	var looks := CharacterAppearance.preset("dwarf")
 	looks.bake(_model)
-	assert_true(CharacterHair.wear(_model, HairStyle.find("beard_goatee_4")))
+	assert_true(CharacterHair.wear(_model, HairStyle.find("beard_goatee")))
 	assert_eq(CharacterHair.style_mesh(_model, "beard").mesh.get_blend_shape_count(), 0)
 
 
 func test_head_pieces_hide_the_hair_and_the_full_helm_the_beard() -> void:
 	var looks := CharacterAppearance.preset("human")
 	looks.hair = "hair_wavy_shoulder_3"
-	looks.beard = "beard_forked_1"
+	looks.beard = "beard_forked"
 	looks.apply(_model)
 	var hair := CharacterHair.style_node(_model, "hair")
 	var beard := CharacterHair.style_node(_model, "beard")
@@ -232,7 +233,7 @@ func test_head_pieces_hide_the_hair_and_the_full_helm_the_beard() -> void:
 
 	CharacterGear.wear(_model, GearPiece.find("full_helm"))
 	looks.hair = "hair_pixie_cut_2"
-	looks.beard = "beard_spade_4"
+	looks.beard = "beard_spade"
 	looks.apply(_model)
 	assert_false(CharacterHair.style_node(_model, "hair").visible, "a hairstyle put on under a helm is hidden")
 	assert_false(CharacterHair.style_node(_model, "beard").visible, "and a beard under a full helm")

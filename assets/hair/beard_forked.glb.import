@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://bb4huxnlu2cpj"
-path="res://.godot/imported/beard_wild_long_2.glb-8de8760c88bd7739c338cd6137619476.scn"
+uid="uid://tg47cssrgxpb"
+path="res://.godot/imported/beard_forked.glb-3b585e74a4ccd138b7539ea673b4c623.scn"
 
 [deps]
 
-source_file="res://assets/hair/beard_wild_long_2.glb"
-dest_files=["res://.godot/imported/beard_wild_long_2.glb-8de8760c88bd7739c338cd6137619476.scn"]
+source_file="res://assets/hair/beard_forked.glb"
+dest_files=["res://.godot/imported/beard_forked.glb-3b585e74a4ccd138b7539ea673b4c623.scn"]
 
 [params]
 

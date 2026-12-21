@@ -42,7 +42,7 @@ func _valid_dict() -> Dictionary:
 func test_round_trips_through_to_dict_and_from_dict() -> void:
 	var looks := _random(7)
 	looks.hair = "hair_low_ponytail_3"
-	looks.beard = "beard_spade_4"
+	looks.beard = "beard_spade"
 	var saved := looks.to_dict()
 	var again := CharacterAppearance.from_dict(saved)
 	assert_not_null(again)
@@ -59,7 +59,7 @@ func test_round_trips_through_to_dict_and_from_dict() -> void:
 	assert_eq(again.race, "human")
 	assert_almost_eq(again.get_value("jaw_width"), looks.get_value("jaw_width"), 0.000001)
 	assert_eq(again.hair, "hair_low_ponytail_3")
-	assert_eq(again.beard, "beard_spade_4")
+	assert_eq(again.beard, "beard_spade")
 	assert_eq(CharacterAppearance.from_dict(_valid_dict()).beard, "", "a look saved without a beard has none")
 
 

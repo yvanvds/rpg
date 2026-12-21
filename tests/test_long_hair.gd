@@ -446,15 +446,16 @@ func _assert_within(found: Dictionary, lod: int, what: String) -> void:
 				% [what, found.shares[kind] * 100.0, found.vertices, kind.replace("_", " "), limit * 100.0])
 
 
-## How much of [param model]'s hairstyle lies inside its body, and inside
-## each of [param pieces] when it wears it, in the pose the skeleton is in,
-## at each of the levels of detail [param lods]: lod -> {"vertices": its
-## count, "shares": {"body": share, <piece id>: share...}}. It puts the chest
-## pieces on in turn, then takes the chest piece off.
-func _clipping(model: Node3D, lods: Array, pieces: Array[String]) -> Dictionary:
-	var skeleton := _skeleton(model)
+## How much of [param model]'s style of [param kind] (its hairstyle unless
+## said) lies inside its body, and inside each of [param pieces] when it
+## wears it, in the pose the skeleton is in, at each of the levels of detail
+## [param lods]: lod -> {"vertices": its count, "shares": {"body": share,
+## <piece id>: share...}}. It puts the chest pieces on in turn, then takes
+## the chest piece off. tests/test_beards.gd measures the beards with it.
+static func _clipping(model: Node3D, lods: Array, pieces: Array[String], kind := "hair") -> Dictionary:
+	var skeleton: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
 	var body := GearClipping.posed(skeleton.find_child("Body", true, false), skeleton)
-	var levels := CharacterHair.style_meshes(model, "hair")
+	var levels := CharacterHair.style_meshes(model, kind)
 	var found := {}
 	var hair := {}
 	for lod: int in lods:
@@ -482,7 +483,7 @@ func _clipping(model: Node3D, lods: Array, pieces: Array[String]) -> Dictionary:
 ## under [param piece]'s surface (posed): a segment from each, out along the
 ## normal of that skin, from [constant DEPTH] to [constant REACH], meets the
 ## piece.
-func _under(hair: Dictionary, body: Dictionary, piece: Dictionary) -> Dictionary:
+static func _under(hair: Dictionary, body: Dictionary, piece: Dictionary) -> Dictionary:
 	var faces := PackedVector3Array()
 	var indices: PackedInt32Array = piece.indices
 	faces.resize(indices.size())
@@ -507,7 +508,7 @@ func _under(hair: Dictionary, body: Dictionary, piece: Dictionary) -> Dictionary
 
 ## For each of [param points], the index of the nearest of [param skin]
 ## within [constant CELL], or -1.
-func _nearest(points: PackedVector3Array, skin: PackedVector3Array) -> PackedInt32Array:
+static func _nearest(points: PackedVector3Array, skin: PackedVector3Array) -> PackedInt32Array:
 	var bounds := AABB(points[0], Vector3.ZERO)
 	for point in points:
 		bounds = bounds.expand(point)

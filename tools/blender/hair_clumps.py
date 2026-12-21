@@ -17,6 +17,10 @@ or hanging free of it,
     ["p", x, y, z]                 centimetres from the cranium's middle: x to
                                    the character's left, y to the back, z up
 
+A beard's ("kind": "beard", #205) are taken from the middle of the jaw
+instead (hair_scalp.BEARD_CENTRE), and its curves lie over the face's outer
+skin.
+
 A layer is a sheet of clumps between neighbouring "guides" (curves with the
 same number of points):
 
@@ -98,12 +102,15 @@ LAYER_FIELDS = {"_comment", "guides", "clumps", "width", "vary", "thickness", "t
 # it is narrower than NARROW metres, down to two), "step" the length
 # (metres) and "turn" the bend (radians) one ring of it spans at most, "keep"
 # one clump in so many ("wide": times wider), a braid's "sides" and rings per
-# crossing, how fine the scalp cap is, and how many times finer along the
-# hairline.
+# crossing, how fine the scalp cap is ("cap": the icosphere's subdivisions;
+# a beard's "skin": the share of the skin's faces it keeps), and how many
+# times finer along the hairline ("refine"; a beard's "skin_refine": its
+# cap's edge is long for its area).
 LODS = (
-    {"across": 4, "step": 0.030, "turn": 0.26, "keep": 1, "wide": 1.0, "sides": 7, "per_turn": 11, "cap": 3, "refine": 2},
-    {"across": 3, "step": 0.070, "turn": 0.80, "keep": 1, "wide": 1.05, "sides": 5, "per_turn": 5, "cap": 3},
-    {"across": 2, "step": 0.100, "turn": 1.20, "keep": 2, "wide": 1.7, "sides": 4, "per_turn": 3, "cap": 3},
+    {"across": 4, "step": 0.030, "turn": 0.26, "keep": 1, "wide": 1.0, "sides": 7, "per_turn": 11, "cap": 3, "skin": 1.0,
+     "refine": 2, "skin_refine": 1},
+    {"across": 3, "step": 0.070, "turn": 0.80, "keep": 1, "wide": 1.05, "sides": 5, "per_turn": 5, "cap": 3, "skin": 1.0},
+    {"across": 2, "step": 0.100, "turn": 1.20, "keep": 2, "wide": 1.7, "sides": 4, "per_turn": 3, "cap": 3, "skin": 0.25},
 )
 MOST_RINGS = 44
 NARROW = 0.024
@@ -153,22 +160,23 @@ def fail(message):
 # --- Curves --------------------------------------------------------------------
 
 
-def resolve(curve, body):
+def resolve(curve, frame):
     """[curve]'s points as (n, 3) places (metres), (n,) lifts off the skin
-    and (n,) 1 where a point lies on the head, 0 where it hangs free."""
+    and (n,) 1 where a point lies on the head, 0 where it hangs free, seen
+    from [frame] (hair_scalp.Frame)."""
     places, lifts, on_head = [], [], []
     for point in curve:
         if point[0] == "p":
-            places.append(hair_scalp.CENTRE + numpy.array(point[1:4], dtype=float) * CM)
+            places.append(frame.centre + numpy.array(point[1:4], dtype=float) * CM)
             lifts.append(0.0)
             on_head.append(0.0)
         else:
             towards = hair_scalp.direction(point[0], point[1])
             lift = (point[2] if len(point) > 2 else 0.5) * CM
-            radius = hair_scalp.skin_radius(body, [towards])[0]
+            radius = hair_scalp.skin_radius(frame, [towards])[0]
             if numpy.isnan(radius):
                 fail(f"the point {point} lies on no skin")
-            places.append(hair_scalp.CENTRE + towards * (radius + lift))
+            places.append(frame.centre + towards * (radius + lift))
             lifts.append(lift)
             on_head.append(1.0)
     return numpy.array(places), numpy.array(lifts), numpy.array(on_head)
@@ -215,7 +223,7 @@ def smooth(points, over):
     return (weight / weight.sum(axis=1, keepdims=True)) @ points
 
 
-def curve_line(places, lifts, on_head, body, start=0.0, reach=1.0, rise=0.0):
+def curve_line(places, lifts, on_head, frame, start=0.0, reach=1.0, rise=0.0):
     """The curve as a fine line: where it runs on the head, its height above
     the skin is the points' lifts', not the straight line's between them.
     Over its first [rise] metres the lift grows from nothing, so a line that
@@ -229,11 +237,11 @@ def curve_line(places, lifts, on_head, body, start=0.0, reach=1.0, rise=0.0):
         grown = numpy.clip(arc(line) / rise, 0.0, 1.0)
         lift = lift * grown * grown * (3 - 2 * grown)
     head = numpy.interp(at, knots, on_head)
-    out = line - hair_scalp.CENTRE
+    out = line - frame.centre
     unit = out / numpy.maximum(numpy.linalg.norm(out, axis=1, keepdims=True), 1e-9)
-    radius = hair_scalp.skin_radius(body, unit)
+    radius = hair_scalp.skin_radius(frame, unit)
     known = ~numpy.isnan(radius)
-    placed = hair_scalp.CENTRE + unit * (numpy.nan_to_num(radius) + lift)[:, None]
+    placed = frame.centre + unit * (numpy.nan_to_num(radius) + lift)[:, None]
     share = numpy.clip(head, 0.0, 1.0)
     share = numpy.where(known, share * share * (3 - 2 * share), 0.0)[:, None]
     return smooth(even(line * (1 - share) + placed * share, FINE), SMOOTH)
@@ -243,12 +251,15 @@ class Rest:
     """What hair lies on: the [body]'s skin and, where the skin is in
     GEAR_ZONES, the outermost of the chest pieces [gear] (hair_body.
     chest_trees()) over it. So hair lies on a breastplate rather than through
-    it, and stands that far off a bare chest or back, as a beard does."""
+    it, and stands that far off a bare chest or back, as a beard does. Its
+    [frame] (hair_scalp.Frame; the cranium's unless given) is where the
+    style's angles are seen from."""
 
     GEAR_ZONES = ("torso", "shoulders")
 
-    def __init__(self, body, gear=()):
+    def __init__(self, body, gear=(), frame=None):
         self.body = body
+        self.frame = frame or hair_scalp.Frame(hair_scalp.CENTRE, body.tree)
         self.gear = list(gear)
         self.over_gear = numpy.isin(numpy.array(body.zone_names), self.GEAR_ZONES)
 
@@ -508,8 +519,7 @@ def between(guides, spot):
 
 def layer_clumps(layer, rng, rest):
     """Every clump of [layer], between its guides, on [rest] (a Rest)."""
-    body = rest.body
-    guides = [resolve(curve, body) for curve in layer["guides"]]
+    guides = [resolve(curve, rest.frame) for curve in layer["guides"]]
     if len({len(guide[0]) for guide in guides}) != 1:
         fail("a layer's guides must have the same number of points")
     count = layer["clumps"]
@@ -534,7 +544,7 @@ def layer_clumps(layer, rng, rest):
             lines = []
             for where in (spot, shared["spot"]):
                 places, lifts, on_head = between(guides, where)
-                lines.append(curve_line(places * flip, lifts + lift, on_head, body, begin, reach, ROOT_RISE))
+                lines.append(curve_line(places * flip, lifts + lift, on_head, rest.frame, begin, reach, ROOT_RISE))
             share = (pull * numpy.linspace(0, 1, FINE) ** 1.4)[:, None]
             made.append(Clump(lines[0] * (1 - share) + lines[1] * share, layer, rng, shared, rest))
             made[-1].rank = lift
@@ -627,13 +637,12 @@ class Braid:
     """A plait of three strands, its tie and its loose end's clumps."""
 
     def __init__(self, spec, rng, rest):
-        body = rest.body
-        places, lifts, on_head = resolve(spec["path"], body)
+        places, lifts, on_head = resolve(spec["path"], rest.frame)
         self.width, self.depth, self.strand = (
             numpy.array(spec[key], dtype=float) * CM for key in ("width", "depth", "strand"))
         self.turns, self.tie = spec["turns"], spec.get("tie", 0.85)
         at = numpy.linspace(0.0, 1.0, FINE)
-        path = curve_line(places, lifts, on_head, body)
+        path = curve_line(places, lifts, on_head, rest.frame)
         path = keep_off(path, numpy.interp(at, [0, 1], self.depth / 2 + self.strand * 0.3) + CLEAR, rest)
         self.path = smooth(even(path, FINE), SMOOTH)
         self.places = rng.uniform(0, 1, (4, 2))
@@ -717,7 +726,10 @@ def sculpt(style, rest):
     settle(order + [clump for braid in braids for clump in braid.tail], rest)
     lods = []
     for i, lod in enumerate(LODS):
-        parts = [hair_scalp.scalp_cap(style, rest.body, None, CAP_OCCLUSION, True, lod["cap"], lod.get("refine", 0))]
+        if style.get("kind", "hair") == "beard":
+            parts = [hair_scalp.skin_cap(style, rest.frame, CAP_OCCLUSION, lod["skin"], lod.get("skin_refine", 0))]
+        else:
+            parts = [hair_scalp.scalp_cap(style, rest.body, None, CAP_OCCLUSION, True, lod["cap"], lod.get("refine", 0))]
         for clumps in layers:
             parts += [clump.mesh(lod) for clump in clumps[::lod["keep"]]]
         for braid in braids:

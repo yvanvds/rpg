@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://ctn0svaja2nsq"
-path="res://.godot/imported/beard_handlebar_moustache_3.glb-92fa52f41430adb54cce47cb4e1b0140.scn"
+uid="uid://c5g7chtsasngx"
+path="res://.godot/imported/beard_boxed_short.glb-675efa9805be21438bd7519688119b32.scn"
 
 [deps]
 
-source_file="res://assets/hair/beard_handlebar_moustache_3.glb"
-dest_files=["res://.godot/imported/beard_handlebar_moustache_3.glb-92fa52f41430adb54cce47cb4e1b0140.scn"]
+source_file="res://assets/hair/beard_boxed_short.glb"
+dest_files=["res://.godot/imported/beard_boxed_short.glb-675efa9805be21438bd7519688119b32.scn"]
 
 [params]
 

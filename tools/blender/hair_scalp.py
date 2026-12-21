@@ -17,6 +17,26 @@ crown unless the style says otherwise), and it ends softly (#202):
     "edge": {"fade": F, "ragged": R}    the cap thins out over F degrees about
                                         the line, which wanders R degrees
 
+A beard ("kind": "beard", #205) grows on the face, so its angles are seen
+from BEARD_CENTRE instead, inside the jaw and level with the mouth: elevation 0
+is the mouth's height, -90 straight down the neck. Its points on the skin lie
+on the outer skin of the face, the head and the neck (Frame): from inside the
+head a ray towards the chin would meet the inside of the mouth first. In place
+of a "hairline" it gives its "area", where it grows, each line [azimuth,
+elevation] points from azimuth 0 on, in order, one side only:
+
+    "area": {"top": [...],      it grows below this line (under the nose,
+                                across the cheek, up the sideburn)
+             "bottom": [...],   and above this one (under the jaw, the neck)
+             "mouth": [[azimuth, low, high], ...]}
+                                but not between low and high there (the lips;
+                                optional)
+
+up to the azimuth where the shorter of the two lines ends. Its cap lies on the
+skin there (skin_cap()), and its strands run out from the "whorl" (straight
+up, BEARD_WHORL, unless it says otherwise): down the chin and the cheeks. Its
+"edge" is a hairline's.
+
 The rest of the file is hair_clumps.py's: its header describes the layers and
 braids.
 
@@ -46,6 +66,16 @@ KINDS = ("hair", "beard")
 # The middle of the neutral body's cranium (metres; Blender's axes, -y the
 # front), which every ray and every data file's angles start from.
 CENTRE = numpy.array([0.0, -0.05, 1.72])
+# A beard's (#205): inside the jaw, level with the mouth. It grows on the
+# outer skin of BEARD_ZONES (OuterSkin). Its strands run out from
+# BEARD_WHORL.
+BEARD_CENTRE = numpy.array([0.0, -0.05, 1.60])
+BEARD_ZONES = ("face", "head", "neck")
+OUTER_REACH = 0.2
+BEARD_WHORL = (0.0, 90.0)
+# How far (degrees) outside a beard's area its skin cap starts from, before
+# it is cut along the area's edge.
+SKIN_MARGIN = 15.0
 STRANDS = "strands"
 # The cap stands this far off the skin (metres), less over CAP_EDGE
 # (degrees) at the hairline, where it ends CAP_EDGE_LIFT off it.
@@ -91,17 +121,93 @@ def load_style(path):
     replaces = style.get("replaces", [])
     if not isinstance(replaces, list) or not all(isinstance(old, str) and old for old in replaces):
         fail(f"{path}: \"replaces\" is a list of the old ids it takes the place of")
-    line = style.get("hairline")
-    if not isinstance(line, list) or len(line) < 2 or line[0][0] != 0 or line[-1][0] != 180 \
-            or any(a[0] >= b[0] for a, b in zip(line, line[1:])):
-        fail(f"{path}: a \"hairline\" is [azimuth, elevation] points from azimuth 0 to 180, in order")
+    if style.get("kind", "hair") == "beard":
+        area = style.get("area")
+        if not isinstance(area, dict) or set(area) - {"top", "bottom", "mouth", "_comment"} \
+                or not all(line_ok(area.get(name), 2) for name in ("top", "bottom")) \
+                or ("mouth" in area and not line_ok(area["mouth"], 3)):
+            fail(f"{path}: a beard's \"area\" has a \"top\" and a \"bottom\", [azimuth, elevation] points from "
+                 "azimuth 0 on, in order, and may have a \"mouth\", [azimuth, low, high] points")
+    else:
+        line = style.get("hairline")
+        if not line_ok(line, 2) or line[-1][0] != 180:
+            fail(f"{path}: a \"hairline\" is [azimuth, elevation] points from azimuth 0 to 180, in order")
     unknown = set(style.get("edge", {})) - set(EDGE)
     if unknown:
         fail(f"{path}: an \"edge\" has no {', '.join(sorted(unknown))}")
     return style
 
 
+def line_ok(line, size):
+    """Whether [line] is points of [size] numbers from azimuth 0 on, in
+    order."""
+    return isinstance(line, list) and len(line) >= 2 and all(isinstance(p, list) and len(p) == size for p in line) \
+        and line[0][0] == 0 and all(a[0] < b[0] for a, b in zip(line, line[1:]))
+
+
 # --- The head ------------------------------------------------------------------
+
+
+class Frame:
+    """Where a style's angles are seen from (its "centre", metres) and the
+    skin its points on the head lie on (its "tree", a BVH; its "skin", an
+    OuterSkin for a beard)."""
+
+    def __init__(self, centre, tree, skin=None):
+        self.centre = numpy.asarray(centre, dtype=float)
+        self.tree = tree
+        self.skin = skin
+
+
+def frame_of(style, body):
+    """[style]'s Frame on [body]: a hairstyle's is the cranium's middle and
+    the whole skin, a beard's BEARD_CENTRE and the outer skin of
+    BEARD_ZONES."""
+    if style.get("kind", "hair") == "beard":
+        skin = OuterSkin(body, BEARD_ZONES, BEARD_CENTRE)
+        return Frame(BEARD_CENTRE, skin.tree, skin)
+    return Frame(CENTRE, body.tree)
+
+
+class OuterSkin:
+    """The [body]'s outer skin in [zones]: the triangles of the largest
+    piece of it whose corners, looking away from [centre], do not see the
+    body's skin from inside within OUTER_REACH (the base body has the inside
+    of a mouth). Holds the body's vertices ("co") and a BVH of the
+    triangles ("tree")."""
+
+    def __init__(self, body, zones, centre):
+        from mathutils import Vector
+        from mathutils.bvhtree import BVHTree
+        self.co = body.co
+        triangles = body.triangles(zones)
+        outer = numpy.zeros(len(self.co), dtype=bool)
+        for i in numpy.unique(triangles):
+            away = self.co[i] - centre
+            away /= max(numpy.linalg.norm(away), 1e-9)
+            hit, normal, _, _ = body.tree.ray_cast(Vector(self.co[i] + away * 0.0005), Vector(away), OUTER_REACH)
+            outer[i] = hit is None or numpy.dot(normal, away) < 0
+        self.triangles = largest_piece(triangles[outer[triangles].all(axis=1)])
+        self.tree = BVHTree.FromPolygons([tuple(p) for p in self.co], [tuple(t) for t in self.triangles])
+
+
+def largest_piece(triangles):
+    """The [triangles] (n, 3) of their largest piece joined by shared
+    corners."""
+    parent = {}
+
+    def root(i):
+        while parent.setdefault(i, i) != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    for a, b, c in triangles:
+        for other in (b, c):
+            parent[root(other)] = root(a)
+    pieces = numpy.array([root(t[0]) for t in triangles])
+    values, counts = numpy.unique(pieces, return_counts=True)
+    return triangles[pieces == values[numpy.argmax(counts)]]
 
 
 def direction(azimuth, elevation):
@@ -117,13 +223,15 @@ def angles(directions):
             numpy.degrees(numpy.arcsin(numpy.clip(unit[:, 2], -1.0, 1.0))))
 
 
-def skin_radius(body, directions):
-    """How far the skin lies from CENTRE in each of [directions]: the first
-    skin met from inside the head, so the ears don't count."""
+def skin_radius(frame, directions):
+    """How far the skin lies from the centre of [frame] (a Frame) in each of
+    [directions]: the first of its skin met from inside the head, so the
+    ears don't count."""
     from mathutils import Vector
     out = numpy.full(len(directions), numpy.nan)
+    centre = Vector(frame.centre)
     for i, towards in enumerate(directions):
-        hit = body.tree.ray_cast(Vector(CENTRE), Vector(towards), 0.3)
+        hit = frame.tree.ray_cast(centre, Vector(towards), 0.3)
         if hit[0] is not None:
             out[i] = hit[3]
     return out
@@ -138,12 +246,20 @@ def above_hairline(style, directions):
 
 def ragged(style, directions):
     """How far (degrees) the hairline wanders at each of [directions]: a few
-    waves round the head, the same every time for a style's "seed"."""
+    waves round the head, the same every time for a style's "seed". A
+    beard's edge is short and runs up and down as much as across, so it
+    wanders in finer waves, both round the head and up it (#205): an edge
+    that runs up the face (a sideburn's) would otherwise be straight."""
     rng = numpy.random.default_rng(style.get("seed", 0) + 1)
-    azimuth = numpy.radians(angles(directions)[0])
+    azimuth, elevation = (numpy.radians(a) for a in angles(directions))
     out = numpy.zeros(len(directions))
-    for waves, share in ((5, 0.35), (11, 0.35), (23, 0.3)):
-        out += share * numpy.sin(waves * azimuth + rng.uniform(0, 2 * math.pi))
+    if style.get("kind", "hair") == "beard":
+        for waves, share in ((13, 0.2), (29, 0.15), (61, 0.15)):
+            out += share * numpy.sin(waves * azimuth + rng.uniform(0, 2 * math.pi))
+            out += share * numpy.sin(waves * elevation + rng.uniform(0, 2 * math.pi))
+    else:
+        for waves, share in ((5, 0.35), (11, 0.35), (23, 0.3)):
+            out += share * numpy.sin(waves * azimuth + rng.uniform(0, 2 * math.pi))
     return out * dict(EDGE, **style.get("edge", {}))["ragged"]
 
 
@@ -190,7 +306,7 @@ def scalp_cap(style, body, covered=None, occlusion=0.62, soft=False, subdivision
     value = above(towards)
     if covered is not None:
         value = numpy.minimum(value, covered(towards))
-    radius = skin_radius(body, towards)
+    radius = skin_radius(Frame(CENTRE, body.tree), towards)
     value = numpy.where(numpy.isnan(radius), -1.0, value)
     edge = numpy.clip(value / CAP_EDGE, 0.0, 1.0)
     lift = CAP_EDGE_LIFT + (CAP_LIFT - CAP_EDGE_LIFT) * edge
@@ -199,9 +315,17 @@ def scalp_cap(style, body, covered=None, occlusion=0.62, soft=False, subdivision
     hair_body.cut(cap, hair_body.split(cap, value))
     if not len(mesh.polygons):
         fail(f"{style['id']}: the cap is empty")
-    co = hair_body.coords(cap) - CENTRE
+    return cap_piece(cap, CENTRE, style.get("whorl", WHORL), above, fade, occlusion)
+
+
+def cap_piece(cap, centre, whorl, above, fade, occlusion):
+    """The cap object [cap] as a Piece: its strands run out from [whorl]
+    ([azimuth, elevation] from [centre]), and it thins out over [fade]
+    degrees where [above] (a function of directions from [centre]) falls to
+    0."""
+    co = hair_body.coords(cap) - centre
     unit = co / numpy.linalg.norm(co, axis=1, keepdims=True)
-    pole = direction(*style.get("whorl", WHORL))
+    pole = direction(*whorl)
     side = numpy.cross(pole, [0.0, 0.0, 1.0] if abs(pole[2]) < 0.9 else [0.0, 1.0, 0.0])
     side /= numpy.linalg.norm(side)
     around = numpy.arctan2(unit @ numpy.cross(pole, side), unit @ side) / (2 * math.pi)
@@ -210,6 +334,94 @@ def scalp_cap(style, body, covered=None, occlusion=0.62, soft=False, subdivision
     cover = numpy.clip(above(unit) / fade, 0.0, 1.0) if fade else numpy.ones(len(co))
     piece = Piece.of(cap, uv, numpy.full(len(co), occlusion), STRANDS, cover)
     return piece.unwrapped(CAP_TURNS)
+
+
+def in_area(style, directions):
+    """How far (degrees) each of [directions] (from BEARD_CENTRE) lies inside
+    a beard's "area": below its top, above its bottom, short of where they
+    end and outside its mouth; negative outside."""
+    area = style["area"]
+    azimuth, elevation = angles(directions)
+    side = numpy.abs(azimuth)
+    top, bottom = (numpy.array(area[name], dtype=float) for name in ("top", "bottom"))
+    value = numpy.minimum(numpy.interp(side, top[:, 0], top[:, 1]) - elevation,
+                          elevation - numpy.interp(side, bottom[:, 0], bottom[:, 1]))
+    value = numpy.minimum(value, min(top[-1, 0], bottom[-1, 0]) - side)
+    if "mouth" in area:
+        mouth = numpy.array(area["mouth"], dtype=float)
+        outside = numpy.maximum(numpy.maximum(numpy.interp(side, mouth[:, 0], mouth[:, 1]) - elevation,
+                                              elevation - numpy.interp(side, mouth[:, 0], mouth[:, 2])),
+                                side - mouth[-1, 0])
+        value = numpy.minimum(value, outside)
+    return value
+
+
+def skin_cap(style, frame, occlusion=0.62, keep=1.0, refine=0):
+    """A beard's cap (#205): the outer skin of [frame] (a beard's Frame)
+    within its "area", lifted off it as the scalp cap is off the scalp,
+    thinning out along the area's edge, as a Piece of the strand material.
+    [keep] is the share of the skin's faces it keeps (fewer for a lower
+    level of detail); along the edge its faces are split [refine] times
+    more."""
+    edge = dict(EDGE, **style.get("edge", {}))
+    fade = edge["fade"]
+
+    def above(directions):
+        return in_area(style, directions) + ragged(style, directions) + fade / 2
+
+    def value_at(points):
+        towards = points - frame.centre
+        return above(towards / numpy.linalg.norm(towards, axis=1, keepdims=True))
+
+    skin = frame.skin
+    near = value_at(skin.co)[skin.triangles].max(axis=1) > -SKIN_MARGIN
+    if not near.any():
+        fail(f"{style['id']}: its area lies on no skin")
+    used, faces = numpy.unique(skin.triangles[near], return_inverse=True)
+    mesh = bpy.data.meshes.new("cap")
+    mesh.from_pydata([tuple(p) for p in skin.co[used]], [], [tuple(f) for f in faces.reshape(-1, 3)])
+    cap = bpy.data.objects.new("cap", mesh)
+    bpy.context.scene.collection.objects.link(cap)
+    if keep < 1.0:
+        fewer = cap.modifiers.new("fewer", "DECIMATE")
+        fewer.ratio = keep
+        reduced = bpy.data.meshes.new_from_object(cap.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+        cap.modifiers.remove(fewer)
+        cap.data = reduced
+        bpy.data.meshes.remove(mesh)
+        mesh = reduced
+    work = bmesh.new()
+    work.from_mesh(mesh)
+    # A face's width (degrees, seen from the centre at about 10 cm), the
+    # margin either side of the line that is split.
+    margin = math.degrees(numpy.mean([e.calc_length() for e in work.edges]) / 0.1)
+    for _ in range(refine):
+        work.verts.index_update()
+        work.edges.index_update()
+        value = value_at(numpy.array([v.co[:] for v in work.verts]))
+        near = sorted({e.index for face in work.faces
+                       if (value[[v.index for v in face.verts]] > -margin).any()
+                       and (value[[v.index for v in face.verts]] < fade + margin).any()
+                       for e in face.edges})
+        work.edges.ensure_lookup_table()
+        bmesh.ops.subdivide_edges(work, edges=[work.edges[i] for i in near], cuts=1, use_grid_fill=True)
+        for vertex in work.verts:
+            vertex.co = frame.tree.find_nearest(vertex.co)[0]
+        margin /= 2
+    bmesh.ops.triangulate(work, faces=work.faces[:])
+    work.to_mesh(mesh)
+    work.free()
+    mesh.update()
+    co = hair_body.coords(cap)
+    value = value_at(co)
+    normals = numpy.empty(len(co) * 3)
+    mesh.vertices.foreach_get("normal", normals)
+    lift = CAP_EDGE_LIFT + (CAP_LIFT - CAP_EDGE_LIFT) * numpy.clip(value / CAP_EDGE, 0.0, 1.0)
+    body_build.set_coords(mesh, co + normals.reshape(-1, 3) * lift[:, None])
+    hair_body.cut(cap, hair_body.split(cap, value))
+    if not len(mesh.polygons):
+        fail(f"{style['id']}: the cap is empty")
+    return cap_piece(cap, frame.centre, style.get("whorl", BEARD_WHORL), above, fade, occlusion)
 
 
 # --- Building the mesh ---------------------------------------------------------------

@@ -22,7 +22,7 @@ const ENVIRONMENT := preload("res://scenes/env/world_environment.tscn")
 const RACES: Array[String] = ["human", "elf", "dwarf"]
 ## A hair colour for each race's row: dark brown, flaxen and grey.
 const COLOURS: Array[String] = ["#3b2a1c", "#d8c08e", "#8c8782"]
-const LONG_BEARD := "beard_wild_long_2"
+const LONG_BEARD := "beard_wild_long"
 ## A grid tile's size, in pixels, and the views of each preset in a row
 ## (degrees the model turns).
 const TILE := 160
@@ -39,8 +39,6 @@ const HAIR_REACH := 0.22
 const HAIR_DROP := 0.05
 const BEARD_RISE := 0.03
 const BEARD_DROP := 0.3
-## The styles' list, which marks the beards with a "moustache".
-const STYLES_JSON := "res://tools/blender/hair_styles.json"
 ## The neutral body's middle under its nose (the base of the nose, where
 ## the upper lip begins) and the tip of its nose: the body vertices there
 ## (Godot's y up, +z the front, metres), found again on each preset by
@@ -59,7 +57,7 @@ const UNDER_NOSE := 0.01
 var _stage: Node3D
 var _camera: Camera3D
 var _models: Array[Node3D] = []
-## The ids of the beards that give a "moustache".
+## The ids of the beards with a moustache: every one (#205).
 var _moustaches := PackedStringArray()
 ## The body vertices at SUBNASALE and NOSE_TIP.
 var _subnasale := -1
@@ -79,10 +77,7 @@ func before_all() -> void:
 		model.position = Vector3(i * 3.0, 0.0, 0.0)
 		_stage.add_child(model)
 		_models.append(model)
-	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(STYLES_JSON))
-	for style: Dictionary in data.styles:
-		if style.kind == "beard" and style.has("moustache"):
-			_moustaches.append(style.id)
+	_moustaches = HairStyle.ids("beard")
 	var rest: PackedVector3Array = _body_mesh(_models[0]).mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	_subnasale = _nearest(rest, SUBNASALE)
 	_nose_tip = _nearest(rest, NOSE_TIP)

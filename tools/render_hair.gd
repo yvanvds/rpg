@@ -12,15 +12,20 @@ extends SceneTree
 ## writes <out>/<id>_closeups.png instead: the head up close (CLOSEUPS: the
 ## fringe and the hairline from the front, three-quarter and side, the crown,
 ## the nape, and the collar from the front), bare-chested and in the iron
-## breastplate (#213). It needs a real renderer, not --headless. From the
-## repo root:
+## breastplate (#213). With --sheet beards it renders the beards (#205), to
+## <out>/<id>_beard.png: on each preset, from the front, three-quarter and
+## the side, with the head turned, and from the player camera's distance; bare-headed and
+## bare-chested, then with a hairstyle (--hair, the receding long hair
+## unless given) and in the iron breastplate, as hair and beard are worn
+## together. It needs a real renderer, not --headless. From the repo root:
 ##
 ##     xvfb-run -a godot --path . -s tools/render_hair.gd -- --out DIR [--only ID]... [--tile PIXELS]
-##         [--sheet worn|closeups]
+##         [--sheet worn|closeups|beards] [--hair ID]
 ##
 ## Without --only it renders every hairstyle drawn in strands (the procedural
-## ones). The poses (stand(), walk_at(), turn_head()) are the ones
-## tests/test_long_hair.gd measures.
+## ones), or with --sheet beards every beard drawn in strands. The poses
+## (stand(), walk_at(), turn_head()) are the ones tests/test_long_hair.gd
+## measures.
 
 const BASE_BODY := preload("res://scenes/characters/base_body.tscn")
 const ENVIRONMENT := preload("res://scenes/env/world_environment.tscn")
@@ -63,11 +68,24 @@ const CLOSEUPS := [
 	{"name": "nape", "pose": "idle", "share": 0.0, "head": 0.0, "turn": 160.0, "distance": 0.75, "look": -0.03, "rise": 0.03},
 	{"name": "collar", "pose": "idle", "share": 0.0, "head": 0.0, "turn": -35.0, "distance": 0.8, "look": -0.17, "rise": 0.12},
 ]
-## What each --sheet shows: its views, its chest pieces after bare-chested,
-## and the end of its file's name.
+## The beards' views (--sheet beards), as VIEWS: the face and the chest
+## under it.
+const BEARD_VIEWS := [
+	{"name": "front", "pose": "idle", "share": 0.0, "head": 0.0, "turn": 0.0, "distance": 1.05, "look": -0.1, "rise": 0.03},
+	{"name": "three-quarter", "pose": "idle", "share": 0.0, "head": 0.0, "turn": -40.0, "distance": 1.05, "look": -0.1, "rise": 0.03},
+	{"name": "side", "pose": "idle", "share": 0.0, "head": 0.0, "turn": -90.0, "distance": 1.05, "look": -0.1, "rise": 0.03},
+	{"name": "head turned", "pose": "idle", "share": 0.0, "head": HEAD_TURN, "turn": -20.0, "distance": 1.05, "look": -0.1, "rise": 0.03},
+	{"name": "play distance", "pose": "idle", "share": 0.0, "head": 0.0, "turn": -40.0, "distance": 4.13, "look": -0.4, "rise": 0.5},
+]
+## The hairstyle the beards are shown with (--hair).
+const BEARD_HAIR := "hair_receding_long"
+## What each --sheet shows: the kind of style, its views, its chest pieces
+## after bare-chested (a beard's: worn with the hairstyle), and the end of
+## its file's name.
 const SHEETS := {
-	"worn": {"views": VIEWS, "gear": GEAR, "file": "_worn.png"},
-	"closeups": {"views": CLOSEUPS, "gear": ["iron_breastplate"], "file": "_closeups.png"},
+	"worn": {"kind": "hair", "views": VIEWS, "gear": GEAR, "file": "_worn.png"},
+	"closeups": {"kind": "hair", "views": CLOSEUPS, "gear": ["iron_breastplate"], "file": "_closeups.png"},
+	"beards": {"kind": "beard", "views": BEARD_VIEWS, "gear": ["iron_breastplate"], "file": "_beard.png"},
 }
 const DEFAULT_TILE := 300
 const CAPTION := 34
@@ -83,10 +101,11 @@ func _init() -> void:
 	_render_all.call_deferred(options)
 
 
-## The command line as a dictionary: out, only, tile, sheet and error (""
-## when it is valid).
+## The command line as a dictionary: out, only, tile, sheet, hair and error
+## ("" when it is valid).
 static func parse_args(args: PackedStringArray) -> Dictionary:
-	var options := {"out": "", "only": [] as Array[String], "tile": DEFAULT_TILE, "sheet": "worn", "error": ""}
+	var options := {"out": "", "only": [] as Array[String], "tile": DEFAULT_TILE, "sheet": "worn", "hair": BEARD_HAIR,
+			"error": ""}
 	var i := 0
 	while i < args.size():
 		var name := args[i].trim_prefix("--")
@@ -110,18 +129,21 @@ static func parse_args(args: PackedStringArray) -> Dictionary:
 		options.error = "--tile must be from 32 to 1024 pixels"
 	elif not SHEETS.has(options.sheet):
 		options.error = "--sheet is one of %s" % ", ".join(SHEETS.keys())
+	var kind: String = SHEETS[options.sheet].kind if SHEETS.has(options.sheet) else "hair"
 	for id: String in options.only:
-		if options.error == "" and not HairStyle.exists(id, "hair"):
-			options.error = "no hairstyle \"%s\"" % id
+		if options.error == "" and not HairStyle.exists(id, kind):
+			options.error = "no %s \"%s\"" % ["beard" if kind == "beard" else "hairstyle", id]
+	if options.error == "" and not HairStyle.exists(options.hair, "hair"):
+		options.error = "no hairstyle \"%s\" (--hair)" % options.hair
 	return options
 
 
-## The hairstyles to render: [param only] (an old id names the style that
-## replaced it), or every one drawn in strands.
-static func styles(only: Array[String]) -> Array[String]:
+## The styles of [param kind] to render: [param only] (an old id names the
+## style that replaced it), or every one drawn in strands.
+static func styles(only: Array[String], kind := "hair") -> Array[String]:
 	var wanted := only.map(func(id: String) -> String: return HairStyle.canonical_id(id))
 	var found: Array[String] = []
-	for id in HairStyle.ids("hair"):
+	for id in HairStyle.ids(kind):
 		if id in wanted or (only.is_empty() and HairStyle.find(id).strands):
 			found.append(id)
 	return found
@@ -158,20 +180,23 @@ static func turn_head(model: Node3D, degrees: float) -> void:
 
 
 func _render_all(options: Dictionary) -> void:
-	var ids := styles(options.only)
+	var sheet: Dictionary = SHEETS[options.sheet]
+	var ids := styles(options.only, sheet.kind)
 	if ids.is_empty():
-		push_error("render_hair.gd: no hairstyles to render")
+		push_error("render_hair.gd: no styles to render")
 		quit(1)
 		return
 	DirAccess.make_dir_recursive_absolute(options.out)
 	var stage := _stage(options.tile)
-	var sheet: Dictionary = SHEETS[options.sheet]
 	var failed := false
 	for id in ids:
 		var rows := []
 		for gear in [""] + sheet.gear:
 			for i in RACES.size():
-				rows.append(await _render_row(stage, id, RACES[i], Color.html(COLOURS[i]), gear, sheet.views))
+				var looks := {"hair": id, "beard": ""}
+				if sheet.kind == "beard":
+					looks = {"hair": options.hair if gear != "" else "", "beard": id}
+				rows.append(await _render_row(stage, looks, RACES[i], Color.html(COLOURS[i]), gear, sheet.views))
 		var grid := await _compose(id, rows, options.tile, sheet.views)
 		var file: String = options.out.path_join(id + sheet.file)
 		failed = grid.save_png(file) != OK or failed
@@ -196,15 +221,15 @@ func _stage(tile: int) -> Dictionary:
 	return {"viewport": viewport, "camera": camera}
 
 
-## One row: [param race]'s preset wearing hairstyle [param id] in
-## [param color], and chest piece [param gear] ("" for none), in each of
-## [param views].
-func _render_row(stage: Dictionary, id: String, race: String, color: Color, gear: String, views: Array) -> Dictionary:
+## One row: [param race]'s preset wearing [param styles] ("hair" and
+## "beard": a style's id, or "") in [param color], and chest piece
+## [param gear] ("" for none), in each of [param views].
+func _render_row(stage: Dictionary, styles: Dictionary, race: String, color: Color, gear: String, views: Array) -> Dictionary:
 	var model: Node3D = BASE_BODY.instantiate()
 	stage.viewport.add_child(model)
 	var looks := CharacterAppearance.preset(race)
-	looks.hair = id
-	looks.beard = ""
+	looks.hair = styles.hair
+	looks.beard = styles.beard
 	looks.hair_color = color
 	if gear != "":
 		var tints: Array[Color] = []
@@ -229,7 +254,10 @@ func _render_row(stage: Dictionary, id: String, race: String, color: Color, gear
 		tiles.append(stage.viewport.get_texture().get_image())
 	model.queue_free()
 	await process_frame
-	return {"label": "%s, %s" % [race, gear.replace("_", " ") if gear != "" else "bare"], "tiles": tiles}
+	var label := "%s, %s" % [race, gear.replace("_", " ") if gear != "" else "bare"]
+	if styles.beard != "" and styles.hair != "":
+		label += ", " + HairStyle.find(styles.hair).name.to_lower()
+	return {"label": label, "tiles": tiles}
 
 
 ## One image of [param rows] (from [method _render_row]) in [param views],

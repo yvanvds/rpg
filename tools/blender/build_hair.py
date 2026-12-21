@@ -1,13 +1,15 @@
-"""Builds the game's procedural hairstyles (docs/DESIGN.md, "Hair and beards";
-#203): each style's clumps and braids from its data file in tools/blender/hair/
-(hair_clumps.py, hair_scalp.py), skinned to the base body so that long hair
-moves with it, and written to assets/hair/.
+"""Builds the game's procedural hairstyles and beards (docs/DESIGN.md, "Hair
+and beards"; #203, the beards since #205): each style's clumps and braids from
+its data file in tools/blender/hair/ (hair_clumps.py, hair_scalp.py), skinned
+to the base body so that long hair moves with it, and written to
+assets/hair/.
 
     tools/blender/run.sh tools/blender/build_hair.py [--only ID]... [--all] [--force] [--out DIR] [--styles DIR]
 
 For each style:
 
-1. Sculpt: its clumps and braids over the scalp cap, at each level of detail
+1. Sculpt: its clumps and braids over the scalp cap (a beard's: the skin cap,
+   hair_scalp.skin_cap(), in the beard's own frame), at each level of detail
    (hair_clumps.LODS), kept off the body's skin and, over the chest and
    shoulders, off the outermost chest piece in assets/gear/ (hair_clumps.
    Rest): hair lies on a breastplate rather than through it.
@@ -17,7 +19,9 @@ For each style:
    arm swinging past it does not take it along, nor does the head, turning,
    take the hair on the back. In between, the one blends into the other.
    The skin it follows is the body's in REST_ZONES, so not the ears or the
-   arms.
+   arms. A beard does the same from lower down: rigid on the head down to
+   under the chin (BEARD_HEAD_DOWN_TO), following the body from the chest
+   (BEARD_BODY_FROM).
 3. Shapes: every body shape that moves it, each vertex as the skin nearest
    it in REST_ZONES moves (hair_body.transfer_shapes()), so it follows the
    head, neck, shoulder and chest sliders and the race shapes. The hair
@@ -87,6 +91,12 @@ FALLBACK_BONE = "spine_03"
 # its chin) and follows the body from this one (its collar) down.
 HEAD_DOWN_TO = 1.64
 BODY_FROM = 1.49
+# A beard's (#205): rigid on the head down to under the chin, following the
+# body from the chest. Followed by the skin nearest it all the way down, a
+# long beard folded where the chin's weight met the chest's as the head
+# turned.
+BEARD_HEAD_DOWN_TO = 1.56
+BEARD_BODY_FROM = 1.40
 # The skin hair follows and takes its shapes from.
 REST_ZONES = ("head", "face", "neck", "torso", "shoulders", "hips")
 # Smoothing passes over the body's weights under the hair, so a clump whose
@@ -122,24 +132,29 @@ def style_files(style_id, out_dir):
 # --- Skin --------------------------------------------------------------------------
 
 
-def head_share(heights):
+def head_share(heights, top=HEAD_DOWN_TO, bottom=BODY_FROM):
     """How much each vertex at [heights] follows the head rather than the
-    body: 1 down to HEAD_DOWN_TO, 0 from BODY_FROM, eased between."""
-    t = numpy.clip((heights - BODY_FROM) / (HEAD_DOWN_TO - BODY_FROM), 0.0, 1.0)
+    body: 1 down to [top], 0 from [bottom], eased between."""
+    t = numpy.clip((heights - bottom) / (top - bottom), 0.0, 1.0)
     return t * t * (3 - 2 * t)
 
 
-def hair_weights(obj, body, surface, table):
+def hair_weights(obj, body, surface, table, beard=False):
     """Each vertex's weight (n, len(HAIR_BONES)) for HAIR_BONES: the head's
     over the chin; below, that of the skin nearest it ([surface], from the
     body's weights [table]), limited to BODY_BONES and smoothed over the
-    piece; at most fit_gear.MAX_INFLUENCES bones, normalised."""
+    piece; at most fit_gear.MAX_INFLUENCES bones, normalised. A [beard]
+    does the same from lower down (head_share(), BEARD_HEAD_DOWN_TO and
+    BEARD_BODY_FROM, #205): the face is the head's alone, a long beard's
+    tip on the chest follows the body, and in between the one eases into
+    the other, so that a long beard bends, rather than folds, when the head
+    turns."""
     co = hair_body.coords(obj)
     corners, weights, _, _ = surface.nearest(co)
     under = (table[corners] * weights[:, :, None]).sum(axis=1)
-    # The head's share is the height's alone (head_share()): the skin under a
-    # clump's top is the head's, and smoothed down the clump it would carry
-    # the head into the hair on the back.
+    # The head's share is the height's alone (head_share()): the skin
+    # under a clump's top is the head's, and smoothed down the clump it
+    # would carry the head into the hair on the back.
     under[:, HAIR_BONES.index(HEAD_BONE)] = 0.0
     total = under.sum(axis=1, keepdims=True)
     fallback = numpy.zeros(len(HAIR_BONES))
@@ -148,9 +163,16 @@ def hair_weights(obj, body, surface, table):
     under = hair_body.smooth_over(under, hair_body.edge_array(obj.data), WEIGHT_SMOOTHING)
     head = numpy.zeros(len(HAIR_BONES))
     head[HAIR_BONES.index(HEAD_BONE)] = 1.0
-    share = head_share(co[:, 2])[:, None]
-    mixed = head * share + under * (1 - share)
-    # The strongest few, normalised.
+    if beard:
+        share = head_share(co[:, 2], BEARD_HEAD_DOWN_TO, BEARD_BODY_FROM)[:, None]
+    else:
+        share = head_share(co[:, 2])[:, None]
+    return strongest(head * share + under * (1 - share))
+
+
+def strongest(mixed):
+    """The strongest fit_gear.MAX_INFLUENCES of each row of weights
+    [mixed], normalised."""
     weakest = numpy.argsort(mixed, axis=1)[:, :max(len(HAIR_BONES) - fit_gear.MAX_INFLUENCES, 0)]
     numpy.put_along_axis(mixed, weakest, 0.0, axis=1)
     mixed[mixed < 0.001] = 0.0
@@ -238,14 +260,15 @@ def texture_reference(out_dir):
 def build(style, out_dir, shade):
     bpy.ops.wm.read_homefile(use_empty=True)
     body = hair_body.Body()
-    rest = hair_clumps.Rest(body, hair_body.chest_trees())
+    rest = hair_clumps.Rest(body, hair_body.chest_trees(), hair_scalp.frame_of(style, body))
+    beard = style.get("kind", "hair") == "beard"
     lods, clumps = hair_clumps.sculpt(style, rest)
     surface = body.surface(REST_ZONES)
     table = body.weights(list(HAIR_BONES))
     offsets = joint_offsets()
     shapes = None
     for obj in lods:
-        weights = hair_weights(obj, body, surface, table)
+        weights = hair_weights(obj, body, surface, table, beard)
         kept = hair_body.transfer_shapes(obj, body, surface, SHAPE_SMOOTHING, SHAPE_LEAST,
                                          carried=joint_moves(weights, offsets))
         shapes = kept if shapes is None else shapes

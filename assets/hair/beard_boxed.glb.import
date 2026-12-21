@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://d4bfse5cg1fj"
-path="res://.godot/imported/beard_twin_braided_2.glb-2f45a7d72654ed2bad71beabf39f2f78.scn"
+uid="uid://dxj1jsvrj23ch"
+path="res://.godot/imported/beard_boxed.glb-ae295faf464112956b8d53794881ae8c.scn"
 
 [deps]
 
-source_file="res://assets/hair/beard_twin_braided_2.glb"
-dest_files=["res://.godot/imported/beard_twin_braided_2.glb-2f45a7d72654ed2bad71beabf39f2f78.scn"]
+source_file="res://assets/hair/beard_boxed.glb"
+dest_files=["res://.godot/imported/beard_boxed.glb-ae295faf464112956b8d53794881ae8c.scn"]
 
 [params]
 
