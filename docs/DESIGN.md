@@ -2726,8 +2726,11 @@ no hairstyle is cut from a bust any more, and #206 retired the bust cut
   collarbones, the breastplate the arms too.
 - **The strands need a shader of their own**:
   [`scenes/characters/painterly_hair_strands.gdshader`](../scenes/characters/painterly_hair_strands.gdshader)
-  (`assets/hair/hair_strands.tres`, which a sidecar's `"strands": true`
-  picks). The share of the strands that is there is in the vertex colour's
+  (`assets/hair/hair_strands.tres`, every style's material: its sidecar
+  says `"strands": true`). It takes the hair colour as the bust cuts' shader
+  did: the strand texture is painted in neutral greys, and the albedo's
+  light and dark, divided by its mean luminance (the sidecar's `"shade"`),
+  times the hair colour, is the colour. The share of the strands that is there is in the vertex colour's
   green, and which go first is in the strand texture's alpha. The surface is
   cut, not blended (an alpha scissor with alpha to coverage), so its edges
   need MSAA: the project draws 3D with 4× MSAA
@@ -2814,11 +2817,19 @@ no hairstyle is cut from a bust any more, and #206 retired the bust cut
   and colours it: the character's hair colour is a per-instance
   parameter, so every character with a style shares its one material.
   `CharacterAppearance.apply` puts on the look's hairstyle and beard, and
-  only swaps a style that changed. A sidecar may still say `"fit":
-  "rigid"`: such a hairstyle goes on the head bone, placed like a head
-  piece (`CharacterGear.head_transform`), and is drawn with
-  `assets/hair/hair.tres` (`painterly_hair.gdshader`). Only the bust cuts
-  were; no style in `assets/hair/` is any more.
+  only swaps a style that changed.
+- **One format** (decided in #228): every style is soft and drawn in
+  strands; a sidecar must say `"fit": "soft"` and `"strands": true`, as
+  `build_hair.py` writes it, or `HairStyle` refuses it. The two formats
+  only the bust cuts used were removed rather than kept as supported
+  formats, as nothing makes them any more: the rigid fit (a hairstyle on
+  the head bone, placed like a head piece by `CharacterGear.head_transform`)
+  and the material without strands (`assets/hair/hair.tres`,
+  `painterly_hair.gdshader`). Hair rigid on the head stops at the
+  shoulders, and a procedural style is rigid on the head above the chin
+  by its skin weights anyway (see "Long hair moves with the body by skin
+  weights" above). Saves are unaffected: they name ids, which
+  `"replaces"` maps.
 - **Head pieces hide them** ([Gear](#gear)): the cap, the headscarf and
   the open helmet hide the hairstyle; the full helm, which hides the face,
   hides the beard too.
@@ -3094,9 +3105,8 @@ stops at the shoulders but the bob, which is cut at the chin by design:
   and the straight and the wavy hair down the back and over both
   shoulders. Elowen wears the new straight hair, which stays out of her
   head and body with her long ears.
-- **The rigid fit stays** in `HairStyle` and `CharacterHair` until #206,
-  though no style in `assets/hair/` uses it now:
-  `tests/test_character_hair.gd` wears a rigid style made from a sidecar.
+- **The rigid fit** stayed in `HairStyle` and `CharacterHair`, unused,
+  until #228 removed it (see "One format" above).
 
 #### The look fixed (#226)
 
@@ -3311,7 +3321,9 @@ made on a bald mannequin bust; see [docs/ASSET_PIPELINE.md](ASSET_PIPELINE.md),
 the tool, its list and its tests, and #179's prototypes (the colour cut of
 the busts on a blue mannequin, `proto_hair_key.py`, and its comparison
 grids, `render_proto_hair.gd`), once every style was procedural and the
-owner had approved them (2026-12-21).
+owner had approved them (2026-12-21). #228 removed what only the bust cuts
+used from the game: the rigid fit on the head bone and the material without
+strands (see "One format" above).
 
 Why it was dropped (#179): image-to-3D fuses the hair and the mannequin into
 one surface, so the cut left holes, jagged edges and patches of the

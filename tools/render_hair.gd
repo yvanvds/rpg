@@ -26,8 +26,8 @@ extends SceneTree
 ##     xvfb-run -a godot --path . -s tools/render_hair.gd -- --out DIR [--only ID]... [--tile PIXELS]
 ##         [--sheet worn|closeups|beards|overview] [--hair ID]
 ##
-## Without --only it renders every hairstyle drawn in strands (the procedural
-## ones), or with --sheet beards every beard drawn in strands. The poses
+## Without --only it renders every hairstyle, or with --sheet beards every
+## beard. The poses
 ## (stand(), walk_at(), turn_head()) are the ones tests/test_long_hair.gd
 ## measures.
 
@@ -153,12 +153,12 @@ static func parse_args(args: PackedStringArray) -> Dictionary:
 
 
 ## The styles of [param kind] to render: [param only] (an old id names the
-## style that replaced it), or every one drawn in strands.
+## style that replaced it), or every one.
 static func styles(only: Array[String], kind := "hair") -> Array[String]:
 	var wanted := only.map(func(id: String) -> String: return HairStyle.canonical_id(id))
 	var found: Array[String] = []
 	for id in HairStyle.ids(kind):
-		if id in wanted or (only.is_empty() and HairStyle.find(id).strands):
+		if id in wanted or only.is_empty():
 			found.append(id)
 	return found
 
