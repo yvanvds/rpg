@@ -24,12 +24,18 @@ runs nothing all fail the gate.
   where <base> is $XDG_DATA_HOME (a /work-issues lane's) when that is an
   absolute path, else ~/.cache. It must not be in the checkout (Godot would
   import it) or under /tmp (the `claude` CLI loads no CLAUDE.md there, so the
-  live isolation test would pass vacuously). Each process's output (<shard>.log)
-  and JUnit results (<shard>.xml) are kept beside them until the next run.
+  live isolation test would pass vacuously). Each process's output (<shard>.log),
+  JUnit results (<shard>.xml) and script times (<shard>.times) are kept beside
+  them until the next run.
 - **Shards**: by default one per CORES_PER_SHARD cores, at most MAX_SHARDS, so
   that two lanes can run this at once. The scripts are dealt out by SECONDS,
-  the longest first, the same way every time. A run takes at least as long as
-  its longest script, so split one that outgrows a shard's share.
+  the longest first, the same way every time, and each shard runs its own
+  longest first. A run takes at least as long as its longest script, so split
+  one that outgrows a shard's share.
+- **Script times**: a GUT hook, tools/gut_script_times.gd, times each script
+  whole, before_all() and after_all() included, which the JUnit results leave
+  out (#233). The run prints the slowest scripts, and the ones whose time is
+  far from what SECONDS says: update SECONDS from those.
 
 Exit code: 0 when every test passed, 1 when a test or a shard failed, 2 when
 the run could not start (bad usage, no Godot, another run active in this
@@ -55,33 +61,44 @@ REPO = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
 CORES_PER_SHARD = 6
 MAX_SHARDS = 4
 
-# About how long the slow scripts take in a sharded run, to share them out
-# evenly; every other script counts as DEFAULT_SECONDS. Only the balance
-# depends on these. Each run prints its slowest scripts: update them from that.
+# About how long the scripts of 5 s or more take in a sharded run, whole
+# (before_all() and after_all() included), to share them out evenly; every
+# other script counts as DEFAULT_SECONDS. Only the balance depends on these.
+# Each run prints its slowest scripts, and the ones far off from these:
+# update them from that (#233 measured these).
 DEFAULT_SECONDS = 1
 SECONDS = {
-    "tests/test_asset_triage.gd": 51,
+    "tests/test_asset_pipeline.gd": 6,
+    "tests/test_asset_triage.gd": 44,
     "tests/test_base_body.gd": 7,
-    "tests/test_base_body_village.gd": 6,
-    "tests/test_character_creator.gd": 16,
-    "tests/test_character_creator_village.gd": 9,
-    "tests/test_character_gear.gd": 10,
+    "tests/test_base_body_village.gd": 7,
+    "tests/test_beards.gd": 55,
+    "tests/test_braided_hair.gd": 17,
+    "tests/test_build_hair.gd": 233,
+    "tests/test_character_creator.gd": 17,
+    "tests/test_character_creator_village.gd": 8,
+    "tests/test_character_gear.gd": 8,
     "tests/test_check_scripts_py.gd": 22,
-    "tests/test_cleanup_garments.gd": 124,
-    "tests/test_cleanup_props.gd": 157,
-    "tests/test_cleanup_shadows.gd": 104,
-    "tests/test_cleanup_shapes.gd": 188,
-    "tests/test_conversation.gd": 13,
-    "tests/test_conversation_dialogue.gd": 6,
-    "tests/test_items_village.gd": 13,
+    "tests/test_cleanup_garments.gd": 119,
+    "tests/test_cleanup_props.gd": 153,
+    "tests/test_cleanup_shadows.gd": 93,
+    "tests/test_cleanup_shapes.gd": 177,
+    "tests/test_conversation.gd": 16,
+    "tests/test_conversation_dialogue.gd": 8,
+    "tests/test_hearing_village.gd": 27,
+    "tests/test_items_village.gd": 14,
+    "tests/test_long_hair.gd": 20,
     "tests/test_player_controller.gd": 20,
-    "tests/test_quests_village.gd": 13,
-    "tests/test_run_tests_py.gd": 6,
-    "tests/test_save_game.gd": 8,
-    "tests/test_vast_session.gd": 16,
-    "tests/test_village_npc_day.gd": 22,
-    "tests/test_village_npcs.gd": 19,
-    "tests/test_village_walk.gd": 41,
+    "tests/test_quests_village.gd": 10,
+    "tests/test_run_tests_py.gd": 9,
+    "tests/test_save_game.gd": 9,
+    "tests/test_short_hair.gd": 19,
+    "tests/test_theft_village.gd": 5,
+    "tests/test_tied_hair.gd": 15,
+    "tests/test_vast_session.gd": 15,
+    "tests/test_village_npc_day.gd": 24,
+    "tests/test_village_npcs.gd": 21,
+    "tests/test_village_walk.gd": 42,
 }
 
 # The same rule as tools/run_llm_tests.sh --list and tests/llm_test.gd.
@@ -89,8 +106,14 @@ LLM_TEST = re.compile(r"^extends[ \t]+LlmTest([ \t]|$)", re.MULTILINE)
 SKIP_LLM = "RPG_SKIP_LLM_TESTS"
 LIVE = "live"
 
+TIMES_HOOK = "res://tools/gut_script_times.gd"
+TIMES_ENV = "RPG_GATE2_TIMES"
+
 LOG_TAIL_LINES = 40
 SLOWEST = 10
+# A script is reported as off when its time and its SECONDS differ by more
+# than this, and by more than half of SECONDS (a loaded machine is slower).
+OFF_SECONDS = 15
 
 
 def fail(message):
@@ -125,14 +148,17 @@ def default_shards():
 
 def deal(scripts, count):
     """[scripts] dealt out over [count] shards: the longest first, each to the
-    shard with the least to do."""
+    shard with the least to do. Each shard runs its own longest first too, so
+    the slow Blender scripts always run at the same time, and take about as
+    long, however the rest are dealt (#233: test_build_hair.gd took 196 s or
+    246 s, depending on what ran beside it)."""
     shards = [[] for _ in range(count)]
     load = [0] * count
     for script in sorted(scripts, key=lambda s: (-SECONDS.get(s, DEFAULT_SECONDS), s)):
         least = load.index(min(load))
         shards[least].append(script)
         load[least] += SECONDS.get(script, DEFAULT_SECONDS)
-    return [sorted(shard) for shard in shards if shard]
+    return [shard for shard in shards if shard]
 
 
 def plan(count):
@@ -165,9 +191,10 @@ class Run:
         self.name, self.scripts = name, scripts
         self.log = os.path.join(data, name + ".log")
         self.xml = os.path.join(data, name + ".xml")
+        self.times_file = os.path.join(data, name + ".times")
         self.seconds = None
         self.started = time.monotonic()
-        env = dict(os.environ)
+        env = dict(os.environ, **{TIMES_ENV: self.times_file})
         if own_user_data:
             env["XDG_DATA_HOME"] = os.path.join(data, name)
             os.makedirs(env["XDG_DATA_HOME"])
@@ -176,7 +203,8 @@ class Run:
             # alive, no other run may empty its directory.
             self.process = subprocess.Popen(
                 [godot, "--headless", "-s", "addons/gut/gut_cmdln.gd", "-gconfig=", "-gdisable_colors", "-gexit",
-                 "-gtest=" + ",".join("res://" + script for script in scripts), "-gjunit_xml_file=" + self.xml],
+                 "-gtest=" + ",".join("res://" + script for script in scripts), "-gjunit_xml_file=" + self.xml,
+                 "-gpre_run_script=" + TIMES_HOOK],
                 cwd=REPO, env=env, stdin=subprocess.DEVNULL, stdout=log,
                 stderr=subprocess.STDOUT, start_new_session=True, pass_fds=[lock])
 
@@ -189,6 +217,21 @@ class Run:
         if self.process.poll() is None:
             os.killpg(self.process.pid, signal.SIGKILL)
             self.process.wait()
+
+    def whole_times(self):
+        """{script: seconds} as tools/gut_script_times.gd wrote them, an
+        inner test class's added to its script's; empty without the file."""
+        times = {}
+        try:
+            with open(self.times_file) as f:
+                lines = f.read().splitlines()
+        except OSError:
+            return times
+        for line in lines:
+            match = re.fullmatch(r"(\d+(?:\.\d*)?)\tres://(.+)", line)
+            if match:
+                times[match[2]] = times.get(match[2], 0.0) + float(match[1])
+        return times
 
     def check(self, may_skip):
         """Reads the results; returns what is wrong with them, as lines.
@@ -222,6 +265,10 @@ class Run:
                          if script not in reported]
             problems += [f"{script}: ran, but is not one of this shard's" for script in reported
                          if script not in self.scripts]
+        # The JUnit times are the tests' alone; the hook's include the
+        # script's before_all() and after_all().
+        self.times.update((script, seconds) for script, seconds in self.whole_times().items()
+                          if script in self.times)
         if self.process.returncode != 0 or (not self.tests and not set(self.scripts) <= set(may_skip)):
             problems.append(f"Godot exited with {self.process.returncode} after {self.tests} tests; "
                             f"the end of {self.log}:")
@@ -274,7 +321,7 @@ def main():
         fail(f"another run is active in this checkout (it holds {data}/lock)")
     for name in os.listdir(data):
         path = os.path.join(data, name)
-        if re.fullmatch(rf"(shard-\d+|{LIVE})(\.log|\.xml)?", name):
+        if re.fullmatch(rf"(shard-\d+|{LIVE})(\.log|\.xml|\.times)?", name):
             shutil.rmtree(path) if os.path.isdir(path) else os.remove(path)
 
     # A live-LLM test that should run counts as a failure when it skips itself.
@@ -296,8 +343,13 @@ def main():
             run.stop()
 
     times = {script: seconds for run in runs for script, seconds in run.times.items()}
-    print("slowest: " + ", ".join(f"{script} {seconds:.0f} s" for script, seconds in
-                                  sorted(times.items(), key=lambda item: -item[1])[:SLOWEST]))
+    slowest_first = sorted(times.items(), key=lambda item: -item[1])
+    print("slowest: " + ", ".join(f"{script} {seconds:.0f} s" for script, seconds in slowest_first[:SLOWEST]))
+    off = [f"{script} {seconds:.0f} s (SECONDS: {listed})" for script, seconds in slowest_first
+           for listed in [SECONDS.get(script, DEFAULT_SECONDS)]
+           if script not in live and abs(seconds - listed) > max(OFF_SECONDS, listed / 2)]
+    if off:
+        print("off from SECONDS, by which the shards are dealt (update it): " + ", ".join(off))
     print(f"{PROG}: {'PASSED' if passed else 'FAILED'}: {sum(run.tests for run in runs)} tests in {len(times)} scripts, "
           f"{sum(run.pending for run in runs)} pending, {time.monotonic() - started:.0f} s")
     return 0 if passed else 1
