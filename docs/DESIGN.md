@@ -2739,10 +2739,13 @@ no hairstyle is cut from a bust any more, and #206 retired the bust cut
   strands are short dots instead (#222): stubble and the buzz cut. Each dot
   is a short stroke along the strands, in a cell of its own, in its own
   tone; the cover says how many there are and how large, from a few small
-  specks to dots that fill their cells. Far off, a dot under a pixel is
-  kept by the pixels that meet it, so the surface thins out at random;
-  fading the dots into a partial alpha instead does not work, as the alpha
-  scissor cuts a surface that is evenly under half to nothing.
+  specks to dots that fill their cells. Far off, a dot under a pixel was
+  kept by the pixels that meet it, and twinkled as the head moved; since
+  #226 the dots there give way to blocks of 2 by 2 pixels drawn as the
+  share of the skin they cover (see "The look fixed (#226)"). Fading the
+  dots into a partial alpha does not work alone, as the alpha scissor (and
+  the engine's alpha-antialiasing edge before it) cuts a surface that is
+  evenly under half to nothing.
 - **Levels of detail**: a style's `.glb` holds `<id>`, `<id>_lod1` and
   `<id>_lod2`, each skinned to the body; `CharacterHair` wears them as one
   `Hair` node with a mesh per level, each drawn over its stretch of distance
@@ -2827,20 +2830,21 @@ no hairstyle is cut from a bust any more, and #206 retired the bust cut
 
 Since #204 the short and cropped hairstyles are made by the same tool, each
 from its data file in `tools/blender/hair/`, without a bust or a GPU, and are
-`approved` since the owner's review (2026-12-21, #223). Each replaces a bust
+`approved` since the owner's review (2026-12-21, #223), but those #226
+changed, `draft` again (see "The look fixed"). Each replaces a bust
 cut, whose id still names it (`"replaces"`), and whose cut files are gone
-(triangles since #223):
+(triangles since #223, or since #226 for those it changed):
 
 | Style | Replaces | LOD0 | LOD1 | LOD2 |
 |---|---|---|---|---|
 | `hair_buzz_cut` | `hair_buzz_cut_3` | 11,584 | 928 | 250 |
 | `hair_crop_side_part` | `hair_crop_side_part_3` | 14,880 | 2,048 | 554 |
 | `hair_slicked_back` | `hair_slicked_back_4` | 10,080 | 2,842 | 854 |
-| `hair_tousled` | `hair_tousled_short_1`, `hair_tousled_short_4` | 10,326 | 2,822 | 736 |
+| `hair_tousled` | `hair_tousled_short_1`, `hair_tousled_short_4` | 10,150 | 2,758 | 736 |
 | `hair_pixie_cut` | `hair_pixie_cut_2` | 15,600 | 2,192 | 614 |
 | `hair_short_curls` | `hair_short_curls_1` | 21,806 | 5,128 | 1,698 |
-| `hair_springy_curls` | `hair_short_curls_2` | 23,692 | 5,488 | 1,830 |
-| `hair_crest` | `hair_crest_1` | 20,781 | 2,841 | 648 |
+| `hair_springy_curls` | `hair_short_curls_2` | 23,998 | 5,556 | 1,850 |
+| `hair_crest` | `hair_crest_1` | 20,865 | 2,857 | 652 |
 
 - **One tousled style**: the two tousled busts (`hair_tousled_short_1`,
   "tousled", and `hair_tousled_short_4`, "tousled and swept") were nearly
@@ -2949,18 +2953,19 @@ cut, whose id still names it (`"replaces"`), and whose cut files are gone
 
 Since #220 the tied-up hairstyles are made by the same tool, each from its
 data file in `tools/blender/hair/`, without a bust or a GPU, and are
-`approved` since the owner's review (2026-12-21, #223; triangles since
-#223). Each replaces a bust cut, whose id still names it
+`approved` since the owner's review (2026-12-21, #223), but those #226
+changed, `draft` again (triangles since #223, or since #226). Each
+replaces a bust cut, whose id still names it
 (`"replaces"`), and whose cut files are gone; none stops at the shoulders:
 
 | Style | Replaces | LOD0 | LOD1 | LOD2 |
 |---|---|---|---|---|
-| `hair_topknot` | `hair_topknot_shaved_sides_2` | 7,706 | 2,138 | 700 |
-| `hair_topknot_shaved` | `hair_topknot_shaved_sides_4` | 22,525 | 3,175 | 687 |
-| `hair_top_bun` | `hair_top_bun_1`, `hair_top_bun_4` | 9,810 | 2,712 | 808 |
+| `hair_topknot` | `hair_topknot_shaved_sides_2` | 8,162 | 2,384 | 748 |
+| `hair_topknot_shaved` | `hair_topknot_shaved_sides_4` | 22,743 | 3,315 | 735 |
+| `hair_top_bun` | `hair_top_bun_1`, `hair_top_bun_4` | 10,138 | 3,054 | 892 |
 | `hair_braided_crown` | `hair_braided_crown_1` | 14,552 | 3,792 | 1,758 |
-| `hair_half_up_knot` | `hair_half_up_knot_3` | 12,826 | 3,679 | 1,004 |
-| `hair_high_ponytail` | `hair_high_ponytail_4` | 8,914 | 2,576 | 776 |
+| `hair_half_up_knot` | `hair_half_up_knot_3` | 13,266 | 3,835 | 1,052 |
+| `hair_high_ponytail` | `hair_high_ponytail_4` | 8,978 | 2,576 | 776 |
 | `hair_low_ponytail` | `hair_low_ponytail_3` | 7,572 | 2,211 | 706 |
 
 - **One top bun**: the two top buns of the busts (`hair_top_bun_1`, "top
@@ -3024,16 +3029,17 @@ data file in `tools/blender/hair/`, without a bust or a GPU, and are
 
 Since #221 the last five hairstyles cut from busts are made by the same
 tool, each from its data file in `tools/blender/hair/`, without a bust or a
-GPU, and are `approved` since the owner's review (2026-12-21, #223;
-triangles since #223). Each replaces a bust cut,
+GPU, and are `approved` since the owner's review (2026-12-21, #223), but those #226
+changed, `draft` again (triangles since #223, or since #226). Each
+replaces a bust cut,
 whose id still names it (`"replaces"`), and whose cut files are gone; none
 stops at the shoulders but the bob, which is cut at the chin by design:
 
 | Style | Replaces | LOD0 | LOD1 | LOD2 |
 |---|---|---|---|---|
-| `hair_chin_bob` | `hair_chin_bob_1` | 9,938 | 2,811 | 838 |
-| `hair_straight_long` | `hair_straight_shoulder_3` | 21,140 | 6,069 | 1,578 |
-| `hair_wavy_long` | `hair_wavy_shoulder_3` | 22,978 | 6,473 | 1,684 |
+| `hair_chin_bob` | `hair_chin_bob_1` | 10,090 | 2,877 | 866 |
+| `hair_straight_long` | `hair_straight_shoulder_3` | 21,154 | 6,069 | 1,578 |
+| `hair_wavy_long` | `hair_wavy_shoulder_3` | 22,976 | 6,477 | 1,688 |
 | `hair_long_braid` | `hair_long_braid_1` | 12,600 | 3,716 | 1,490 |
 | `hair_twin_braids` | `hair_twin_braids_1` | 18,940 | 5,653 | 2,192 |
 
@@ -3091,6 +3097,55 @@ stops at the shoulders but the bob, which is cut at the chin by design:
 - **The rigid fit stays** in `HairStyle` and `CharacterHair` until #206,
   though no style in `assets/hair/` uses it now:
   `tests/test_character_hair.gd` wears a rigid style made from a sidecar.
+
+#### The look fixed (#226)
+
+After the owner's review of the procedural hairstyles (#223), what was left
+of their look was fixed, in the tool where the cause was shared and in a
+style's data where it was its own. The styles it changed (the top bun, both
+topknots, the half-up knot, the high ponytail, the bob, the straight and the
+wavy long hair, the crest, the springy curls and the tousled crop) are
+`draft` until the owner has seen them; every other style and the beards
+build byte for byte as before and stay as they were.
+
+- **Buns wound as a rope** (the tool: a bun's `"rope"`, [radius cm, twists
+  per turn], now required). A bun's clumps each wound round the mass side
+  by side and read as coils stacked up it. They are now the strands of one
+  rope, twisted once a turn and wound up the mass from its foot into its
+  top, where it tucks in (`hair_clumps.BUN_TOP`); the hair runs across the
+  rope. The knots wind one and a half turns and are a little larger (the
+  topknots 3.0 by 5.4 cm, the half-up knot 2.6 by 4.6).
+- **The high ponytail's speck** under its tie, seen from the side, was the
+  sky through a seam between the hair combed up from the sides and from the
+  back; the back's first lock now runs on over the side's last.
+- **The bob's swirl at the crown** was its whorl, at the back of the crown,
+  with the back and side hair rooted below it: the hair now springs from
+  the crown and falls from there, the fringe from higher up.
+- **The long hair's parting** showed skin where it met the forehead: the
+  hairline comes down a little there (at the parting, to 17 degrees up the
+  head on the straight hair and 15 on the wavy, from 22).
+- **The crest's band** along the base of its strip was the head seen
+  between the strip's clumps where they leave the scalp, each thin over its
+  first 1.5 cm: the clumps now thicken within 0.4 cm, and the side locks
+  are rooted further out, nearer the strip's edges.
+- **The springy curls' cap** showed, light, between the curls on blond
+  hair: the curls are wider (as wide as the budget allows: 23,998
+  triangles at LOD0) and roll over a whole turn, and the cap is finer and
+  darker.
+- **The tousled fringe** read as even locks of a length: its locks now
+  differ more in length, spread and how they end.
+- **The stubble shimmered** in motion (the buzz cut, the crest's sides, the
+  shaved topknot's): far off, a dot under a pixel was in some frames and
+  not in others, so turning the head, the stubble twinkled. Where a dot's
+  cell is under `dot_far` of a pixel, the strand shader now draws 2 by 2
+  pixels at a time as the share of the skin the dots cover, a little more
+  (`dot_far_cover`: each dot is a few hairs that stand off the skin), steady
+  from frame to frame (the engine's alpha-antialiasing edge, which makes an
+  even alpha all or nothing, is undone over the block). The shaved
+  topknot's stubble on dark hair already read as stubble at overview size
+  since #222's dots.
+- Not #223's sag: the crest's band and the curls' cap were each their own
+  cause, and lay well off the skin.
 
 #### Procedural beards
 

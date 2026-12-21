@@ -40,7 +40,7 @@
 	"buns": [
 		{
 			"_comment": "The knot: small, wound once round, tied at its foot.",
-			"centre": ["p", 0, 8.6, 8.8], "axis": [180, 35], "size": [2.6, 4.6], "turns": 1.2,
+			"centre": ["p", 0, 8.6, 8.8], "axis": [180, 35], "size": [2.6, 4.6], "turns": 1.5, "rope": [1.2, 1.0],
 			"clumps": 8, "width": [1.8, 2.6, 1.2], "vary": 0.25, "thickness": 1.0, "twist": 10, "jitter": 0.3, "shade": 0.75, "root": 0.6, "fray": 0.15, "tip": 0.35,
 			"tie": {"radius": 1.4, "width": 1.0}
 		}

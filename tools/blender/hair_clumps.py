@@ -100,7 +100,9 @@ and what the tie holds:
                  cranium's middle unless given), its "size" [radius, height]
                  cm, and "clumps" that wind "turns" times round the axis
                  from its foot up over its top, where they tuck in, the
-                 inner under the outer
+                 inner under the outer: the strands of one twisted "rope"
+                 [radius cm, twists per turn] (#226), so that the hair
+                 runs across the rope, not in coils stacked up the mass
     "tails"      hair that hangs from a tie (a ponytail): "clumps" along its
                  "path" (a curve, from the tie on), spread round it as far as
                  its "radius" [at the tie, at its widest, at its end] cm,
@@ -143,7 +145,7 @@ LAYER_FIELDS = {"_comment", "guides", "clumps", "width", "vary", "thickness", "t
 # A clump's own fields, which a bun's and a tail's clumps take too (#220).
 CLUMP_FIELDS = {"_comment", "clumps", "width", "vary", "thickness", "twist", "jitter", "wave", "curl", "flick",
                 "root", "fray", "tip", "shade", "tone"}
-BUN_FIELDS = CLUMP_FIELDS | {"centre", "axis", "size", "turns", "tie"}
+BUN_FIELDS = CLUMP_FIELDS | {"centre", "axis", "size", "turns", "rope", "tie"}
 TAIL_FIELDS = CLUMP_FIELDS | {"path", "radius", "length", "tie"}
 TIE_FIELDS = {"_comment", "radius", "width", "shade"}
 BRAID_FIELDS = {"_comment", "path", "width", "depth", "strand", "turns", "tie", "tail", "mirror"}
@@ -212,9 +214,11 @@ LIMIT_REACH = 0.03
 # BRAID_HANG[0] of its path, its end by BRAID_HANG[1].
 BRAID_HANG = (0.5, 0.6)
 # A bun's clumps (#220) begin this share of its height up from its base (-1:
-# its very foot), where its tie is; a tail is widest this share of its path
-# from its tie; a tie is painted this dark.
+# its very foot), where its tie is, and (#226) its rope ends this share of
+# its height up from its middle, where it tucks in; a tail is widest this
+# share of its path from its tie; a tie is painted this dark.
 BUN_FOOT = 0.8
+BUN_TOP = 0.85
 TAIL_WIDEST = 0.3
 TIE_SHADE = 0.45
 # A layer's "scatter" (#222) steps each clump's start on by this share of its
@@ -872,7 +876,10 @@ class Bun:
     """Hair gathered and wound into a mass (a "buns" entry, #220): its
     clumps wind round its "axis" from its base up over its top, on a round
     mass "size" [radius, height] cm about its "centre", where their ends
-    tuck in; with a "tie" round its base."""
+    tuck in; with a "tie" round its base. Since #226 they are the strands
+    of one rope, "rope" [radius cm, twists per turn], wound up the mass:
+    wound side by side, each its own coil, they read as coils stacked up
+    the bun."""
 
     def __init__(self, spec, rng, rest):
         self.spec = spec
@@ -891,20 +898,30 @@ class Bun:
         count = spec["clumps"]
         turns = spec.get("turns", 1.0)
         at = numpy.linspace(0.0, 1.0, FINE)
+        rope, twists = spec["rope"]
+        rope *= CM
+        # The rope's line (#226): from the foot, round and up the mass, each
+        # turn higher, into its top, where it tucks in; a little inside the
+        # mass, so its strands' outer sides make its surface.
+        begin = rng.uniform(0, 2 * math.pi)
+        angle = begin + hand * 2 * math.pi * turns * at
+        height = -BUN_FOOT + (BUN_FOOT + BUN_TOP) * at ** 0.85
+        tuck = 1.0 - 0.3 * numpy.clip((at - 0.85) / 0.15, 0.0, 1.0) ** 2
+        round_ = numpy.sqrt(numpy.clip(1 - height * height, 0.0, 1.0)) * tuck
+        towards = side * numpy.cos(angle)[:, None] + other * numpy.sin(angle)[:, None]
+        surface = self.centre + self.axis * (height * self.height / 2)[:, None] + towards * (round_ * self.radius)[:, None]
+        normal = unit_rows(towards * (round_ / self.radius)[:, None]
+                           + self.axis * (height / (self.height / 2))[:, None])
+        middle = surface - normal * rope
+        tangent = unit_rows(numpy.gradient(middle, axis=0))
+        up = unit_rows(numpy.cross(tangent, normal))
         made = []
         for i in range(count):
-            # From the base, round and up the mass to its top, each a
-            # little further in or out, ending tucked in.
-            begin = 2 * math.pi * (i + rng.uniform(-0.3, 0.3)) / count
-            angle = begin + hand * 2 * math.pi * turns * rng.uniform(0.85, 1.15) * at
-            top = rng.uniform(0.7, 0.95)
-            height = -BUN_FOOT + (BUN_FOOT + top) * at ** 0.85
+            # One strand of the rope: round its line as it is twisted, its
+            # outer side seen across the rope, not along it.
             depth = rng.uniform(0.82, 1.0)
-            tuck = 1.0 - 0.3 * numpy.clip((at - 0.85) / 0.15, 0.0, 1.0) ** 2
-            round_ = numpy.sqrt(numpy.clip(1 - height * height, 0.0, 1.0)) * depth * tuck
-            line = (self.centre + self.axis * (height * self.height / 2)[:, None]
-                    + (side * numpy.cos(angle)[:, None] + other * numpy.sin(angle)[:, None])
-                    * (round_ * self.radius)[:, None])
+            twist = 2 * math.pi * (i + rng.uniform(-0.25, 0.25)) / count + hand * 2 * math.pi * twists * turns * at
+            line = middle + (normal * numpy.cos(twist)[:, None] + up * numpy.sin(twist)[:, None]) * rope * depth
             shared = {"phase": rng.uniform(0, 2 * math.pi), "hand": hand}
             made.append((depth, Clump(even(line, FINE), spec, rng, shared, rest, self.away)))
         # The inner ones first: the outer lie over them.
@@ -983,7 +1000,7 @@ def check(style):
         if unknown:
             fail(f"{style['id']}: a layer has no {', '.join(sorted(unknown))}")
     for kind, fields, required in (("braids", BRAID_FIELDS, ("path", "width", "depth", "strand", "turns")),
-                                   ("buns", BUN_FIELDS, ("centre", "size", "clumps", "width", "thickness")),
+                                   ("buns", BUN_FIELDS, ("centre", "size", "rope", "clumps", "width", "thickness")),
                                    ("tails", TAIL_FIELDS, ("path", "radius", "clumps", "width", "thickness"))):
         for spec in style.get(kind, []):
             unknown = set(spec) - fields

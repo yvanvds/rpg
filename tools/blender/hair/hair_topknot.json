@@ -32,7 +32,7 @@
 	"buns": [
 		{
 			"_comment": "The knot: the gathered hair wound once and a bit round itself, tied at its foot.",
-			"centre": ["p", 0, 2.6, 12.4], "axis": [180, 78], "size": [3.0, 5.4], "turns": 1.2,
+			"centre": ["p", 0, 2.6, 12.4], "axis": [180, 78], "size": [3.0, 5.4], "turns": 1.5, "rope": [1.4, 1.0],
 			"clumps": 9, "width": [2.0, 2.8, 1.2], "vary": 0.25, "thickness": 1.0, "twist": 10, "jitter": 0.3, "shade": 0.75, "root": 0.6, "fray": 0.15, "tip": 0.35,
 			"tie": {"radius": 1.6, "width": 1.0}
 		}

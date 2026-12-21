@@ -589,6 +589,12 @@ func test_it_names_a_field_or_a_style_it_does_not_know() -> void:
 	var bun_run := _blender(TOOL, ["--out", _scratch("bun_out"), "--styles", _scratch("bun")])
 	assert_ne(bun_run[0], 0, "a bun with a field it does not know is refused")
 	assert_string_contains(bun_run[1], "turn")
+	var unroped := _data(TIED)
+	unroped.buns[0].erase("rope")
+	_write(_scratch("unroped").path_join(TIED + ".json"), JSON.stringify(unroped))
+	var unroped_run := _blender(TOOL, ["--out", _scratch("unroped_out"), "--styles", _scratch("unroped")])
+	assert_ne(unroped_run[0], 0, "a bun needs a rope (#226)")
+	assert_string_contains(unroped_run[1], "rope")
 	var tail := _data(TAILED)
 	tail.tails[0].tie["colour"] = "red"
 	_write(_scratch("tail").path_join(TAILED + ".json"), JSON.stringify(tail))

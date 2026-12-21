@@ -40,7 +40,7 @@
 	"buns": [
 		{
 			"_comment": "The bun: the gathered hair wound round itself into a round mass.",
-			"centre": ["p", 0, 1.8, 12.5], "axis": [180, 82], "size": [3.9, 7.0], "turns": 1.1,
+			"centre": ["p", 0, 1.8, 12.5], "axis": [180, 82], "size": [3.9, 7.0], "turns": 1.5, "rope": [1.8, 1.0],
 			"clumps": 12, "width": [2.6, 3.4, 1.4], "vary": 0.3, "thickness": 1.2, "twist": 12, "jitter": 0.5, "wave": [0.2, 1.0], "shade": 0.75, "root": 0.6, "fray": 0.15, "tip": 0.35,
 			"tie": {"radius": 2.0, "width": 0.8}
 		}

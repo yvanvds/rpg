@@ -10,11 +10,11 @@
 	"shade": 0.2049,
 	"strands": true,
 	"lods": [
-		21140,
+		21154,
 		6069,
 		1578
 	],
-	"shapes": 33,
+	"shapes": 34,
 	"clumps": 70,
 	"replaces": [
 		"hair_straight_shoulder_3"
