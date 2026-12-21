@@ -89,6 +89,8 @@ shards for the game tests or 4 with `--assets`; Blender installed) with
 nothing else running: gate 1 takes about 21 s (93 s with one check after
 another, #184), and gate 2 about 45 s with `RPG_SKIP_LLM_TESTS=1` (#239; 93 s
 on 4 shards, 64 s on 6, 55 s on 8), or 360 to 430 s with `--assets` (#237).
+That 45 s was the village walk's, before #242 split it in two; its shards
+now hold about 30 s of scripts each (not yet measured on an idle machine).
 `tools/run_tests.py` gives the game tests one shard per 2 cores, at most 12,
 because each keeps less than half a core busy; with `--assets` it gives the
 run one per 6 cores, at most 4, because a Blender shard keeps about 4 busy.
@@ -101,9 +103,11 @@ least twice these times before cutting it off.
 
 Most of the asset tests' time is the tests that run Blender
 (`tests/assets/test_build_hair.gd`, 240 to 300 s, and
-`tests/assets/test_cleanup_*.gd`); the game tests' longest is
-`tests/test_village_walk.gd`, about 42 s, which on 12 shards runs alone in
-one and is what the run waits for. A run takes at least as long as its
+`tests/assets/test_cleanup_*.gd`); the game tests' longest are
+`tests/test_hearing_village.gd`, about 27 s, and the two halves of the
+village walk (`tests/test_village_walk.gd` and
+`tests/test_village_walk_from_workshop.gd`, about 23 s and 20 s; the walk
+was one script of about 42 s until #242). A run takes at least as long as its
 longest script, so split a script that grows past a shard's share (about
 30 s for the game tests on 12 shards).
 `tools/run_tests.py` deals the scripts out by the times in its `SECONDS`;

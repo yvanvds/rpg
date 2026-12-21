@@ -146,7 +146,8 @@ SECONDS = {
     "tests/test_village.gd": 5,
     "tests/test_village_npc_day.gd": 24,
     "tests/test_village_npcs.gd": 21,
-    "tests/test_village_walk.gd": 42,
+    "tests/test_village_walk.gd": 23,
+    "tests/test_village_walk_from_workshop.gd": 20,
     "tests/test_workbench_village.gd": 4,
     "tests/test_world_events_village.gd": 3,
     # The asset tests (--assets).
