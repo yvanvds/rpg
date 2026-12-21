@@ -1,0 +1,49 @@
+{
+	"id": "beard_full",
+	"name": "Full beard",
+	"kind": "beard",
+	"replaces": ["beard_full_round_2"],
+	"seed": 21,
+	"area": {
+		"top": [[0, 9], [10, 10], [20, 14], [32, 18], [45, 24], [58, 30], [66, 36], [72, 42], [78, 44]],
+		"bottom": [[0, -56], [30, -54], [55, -48], [70, -40], [80, -26]],
+		"mouth": [[0, -7, 8.5], [10, -6, 7.5], [13.5, -3, 5], [15.5, 0, 2.5]],
+		"back": [[-30, 88], [-12, 90], [5, 86], [22, 81], [36, 76], [50, 72]]
+	},
+	"edge": {"fade": 3, "ragged": 4, "soft": 0.6},
+	"layers": [
+		{
+			"_comment": "Under the chin: short hair filling it, forward and down.",
+			"mirror": true, "clumps": 5, "width": [2.0, 2.6, 1.6], "thickness": 0.8, "twist": 20, "jitter": 0.6, "wave": [0.3, 1.0], "length": [0.8, 1.0], "shade": 0.6, "tone": 0.8,
+			"guides": [
+				[[0, -50, 0.3], ["p", 0, -8.5, -5.5], ["p", 0, -9.5, -7.5]],
+				[[50, -42, 0.3], ["p", 3.8, -6.0, -5.2], ["p", 3.0, -7.5, -7.0]]
+			]
+		},
+		{
+			"_comment": "The cheeks and the jaw: down along the jaw, curving in towards the chin.",
+			"mirror": true, "clumps": 9, "width": [1.8, 2.6, 1.6], "vary": 0.4, "thickness": 1.0, "twist": 25, "jitter": 0.8, "wave": [0.4, 1.4], "gather": [2, 0.4], "start": [0.0, 0.1], "length": [0.8, 1.0], "shade": 0.75, "root": 1.0,
+			"guides": [
+				[[22, 2, 0.3], [24, -10, 0.8], ["p", 2.6, -11.0, -5.5], ["p", 1.6, -10.0, -7.5]],
+				[[45, 15, 0.3], [50, 0, 0.9], [45, -18, 1.3], ["p", 4.2, -8.4, -6.5]],
+				[[71, 35, 0.3], [78, 14, 0.6], [84, -10, 0.9], ["p", 4.9, -5.0, -5.5]]
+			]
+		},
+		{
+			"_comment": "The chin: down and forward over it, into a rounded end.",
+			"mirror": true, "clumps": 6, "width": [1.8, 2.6, 1.6], "vary": 0.4, "thickness": 1.1, "twist": 25, "jitter": 0.8, "wave": [0.4, 1.4], "gather": [2, 0.4], "start": [0.0, 0.1], "length": [0.8, 1.0], "shade": 0.8,
+			"guides": [
+				[[2, -8, 0.3], [2, -18, 1.4], ["p", 0.4, -11.5, -5.5], ["p", 0.3, -9.5, -8.0]],
+				[[16, -6, 0.3], [18, -18, 1.5], ["p", 2.4, -11.0, -5.8], ["p", 1.8, -9.2, -8.0]]
+			]
+		},
+		{
+			"_comment": "The moustache: from under the nose over the upper lip, down to the mouth and out to its corners.",
+			"mirror": true, "clumps": 7, "width": [1.4, 2.0, 1.3], "vary": 0.3, "thickness": 0.9, "twist": 15, "jitter": 0.4, "wave": [0.2, 1.0], "length": [0.9, 1.0], "shade": 0.8, "tone": 1.05, "root": 1.0,
+			"guides": [
+				[[0, 10, 0.2], [2, 5, 0.7], ["p", 1.0, -12.4, -1.2]],
+				[[12, 10, 0.2], [18, 4, 0.7], ["p", 3.2, -10.8, -2.6]]
+			]
+		}
+	]
+}

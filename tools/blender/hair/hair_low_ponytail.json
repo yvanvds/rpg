@@ -1,0 +1,40 @@
+{
+	"id": "hair_low_ponytail",
+	"name": "Low ponytail",
+	"replaces": ["hair_low_ponytail_3"],
+	"seed": 89,
+	"_comment": "All the hair combed straight back to a tie at the nape, the tail hanging down between the shoulders.",
+	"hairline": [[0, 22], [30, 20], [48, 14], [60, 0], [70, -14], [80, -17], [100, -20], [112, -36], [130, -50], [180, -56]],
+	"edge": {"fade": 8, "ragged": 2.5},
+	"whorl": [180, 60],
+	"cap": {"lift": 0.3, "grain": [2, 2]},
+	"layers": [
+		{
+			"_comment": "From the hairline back over the top and the sides, down the back of the head, to the tie.",
+			"mirror": true, "clumps": 12, "width": [2.6, 3.4, 1.8], "vary": 0.3, "thickness": 0.8, "twist": 8, "jitter": 0.4, "wave": [0.25, 1.2], "gather": [2, 0.4], "start": [0.0, 0.02], "length": [0.98, 1.0], "shade": 0.8, "root": 1.8, "fray": 0.02, "tip": 0.7,
+			"guides": [
+				[[0, 22, 0.1], [0, 60, 0.7], [180, 70, 0.8], [180, 20, 0.8], ["p", 0, 10.6, -5.6]],
+				[[32, 19, 0.1], [40, 55, 0.7], [150, 62, 0.8], [166, 15, 0.8], ["p", 0.6, 10.7, -5.8]],
+				[[62, -4, 0.1], [80, 34, 0.7], [130, 40, 0.8], [154, 4, 0.8], ["p", 1.1, 10.8, -6.1]],
+				[[82, -17, 0.1], [102, 4, 0.7], [126, 8, 0.8], [148, -14, 0.8], ["p", 1.4, 10.9, -6.6]]
+			]
+		},
+		{
+			"_comment": "The nape: up from the hairline under the tie, into it.",
+			"mirror": true, "clumps": 4, "width": [2.4, 3.0, 1.8], "vary": 0.3, "thickness": 0.7, "twist": 8, "jitter": 0.3, "start": [0.0, 0.02], "length": [0.98, 1.0], "shade": 0.7, "root": 1.4, "fray": 0.02, "tip": 0.7,
+			"guides": [
+				[[114, -38, 0.1], [132, -40, 0.4], [150, -38, 0.7], ["p", 1.2, 10.8, -7.2]],
+				[[180, -56, 0.1], [180, -50, 0.4], [180, -42, 0.7], ["p", 0, 10.6, -7.4]]
+			]
+		}
+	],
+	"tails": [
+		{
+			"_comment": "The tail: down from the tie between the shoulder blades.",
+			"path": [["p", 0, 11.0, -6.2], ["p", 0, 12.0, -9.5], ["p", 0, 12.6, -15], ["p", 0, 13.0, -21], ["p", 0, 13.4, -27], ["p", 0, 13.6, -31]],
+			"radius": [1.4, 3.0, 2.2],
+			"clumps": 18, "width": [2.0, 3.0, 1.6], "vary": 0.3, "thickness": 1.0, "twist": 12, "jitter": 0.8, "wave": [0.3, 1.2], "length": [0.75, 1.0], "shade": 0.7, "root": 0.2, "fray": 0.35, "tip": 0.45,
+			"tie": {"radius": 1.7, "width": 1.8}
+		}
+	]
+}

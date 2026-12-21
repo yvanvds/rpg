@@ -261,15 +261,15 @@ func test_each_body_problem_is_one_line_naming_the_file() -> void:
 		"npcs/bo.json: \"body.hair_color\" must be a colour such as \"#a8603e\"",
 	]))
 	body = _valid_body()
-	body.hair = "beard_twin_braided_2"
+	body.hair = "beard_braided"
 	body.beard = 3
 	assert_eq(_body_errors(body), PackedStringArray([
-		"npcs/bo.json: \"body.hair\" names unknown hairstyle \"beard_twin_braided_2\"",
+		"npcs/bo.json: \"body.hair\" names unknown hairstyle \"beard_braided\"",
 		"npcs/bo.json: \"body.beard\" must be a string",
 	]), "a hairstyle and a beard are styles of assets/hair/ of their kind (#43)")
 	body = _valid_body()
-	body.hair = "hair_low_ponytail_3"
-	body.beard = "beard_twin_braided_2"
+	body.hair = "hair_low_ponytail"
+	body.beard = "beard_braided"
 	assert_eq(_body_errors(body), PackedStringArray(), "a known hairstyle and beard")
 	body = _valid_body()
 	body.equipment = {"feet": "smock", "head": "loaf", "weapon": "flour"}

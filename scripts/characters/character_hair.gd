@@ -4,7 +4,7 @@ extends RefCounted
 ## (docs/DESIGN.md, "Hair and beards"), in the character's hair colour.
 ##
 ## [codeblock]
-## CharacterHair.wear(model, HairStyle.find("hair_low_ponytail_3"))
+## CharacterHair.wear(model, HairStyle.find("hair_low_ponytail"))
 ## CharacterHair.set_color(model, Color("#8c8782"))
 ## CharacterHair.take_off(model, "beard")
 ## [/codeblock]

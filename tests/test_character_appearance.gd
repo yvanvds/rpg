@@ -41,8 +41,8 @@ func _valid_dict() -> Dictionary:
 
 func test_round_trips_through_to_dict_and_from_dict() -> void:
 	var looks := _random(7)
-	looks.hair = "hair_low_ponytail_3"
-	looks.beard = "beard_spade_4"
+	looks.hair = "hair_low_ponytail"
+	looks.beard = "beard_spade"
 	var saved := looks.to_dict()
 	var again := CharacterAppearance.from_dict(saved)
 	assert_not_null(again)
@@ -58,8 +58,8 @@ func test_round_trips_through_to_dict_and_from_dict() -> void:
 	assert_eq(from_json.to_dict().skin_color, saved.skin_color)
 	assert_eq(again.race, "human")
 	assert_almost_eq(again.get_value("jaw_width"), looks.get_value("jaw_width"), 0.000001)
-	assert_eq(again.hair, "hair_low_ponytail_3")
-	assert_eq(again.beard, "beard_spade_4")
+	assert_eq(again.hair, "hair_low_ponytail")
+	assert_eq(again.beard, "beard_spade")
 	assert_eq(CharacterAppearance.from_dict(_valid_dict()).beard, "", "a look saved without a beard has none")
 
 
@@ -137,7 +137,7 @@ func test_bad_input_is_rejected_with_a_reason() -> void:
 		"must be a number": _with_slider("height", "tall"),
 		"\"sliders\" must be an object": _with("sliders", []),
 		"\"hair\" must be \"\" or one of": _with("hair", "braids_01"),
-		"\"beard\" must be \"\" or one of": _with("beard", "hair_low_ponytail_3"),
+		"\"beard\" must be \"\" or one of": _with("beard", "hair_low_ponytail"),
 		"\"beard\" must be": _with("beard", 7),
 	}
 	for reason: String in cases:

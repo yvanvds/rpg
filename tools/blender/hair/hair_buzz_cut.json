@@ -1,0 +1,10 @@
+{
+	"id": "hair_buzz_cut",
+	"name": "Buzz cut",
+	"replaces": ["hair_buzz_cut_3"],
+	"seed": 31,
+	"hairline": [[0, 22], [30, 20], [48, 14], [60, 2], [70, -8], [80, -10], [100, -12], [112, -30], [130, -48], [180, -56]],
+	"edge": {"fade": 9, "ragged": 2.5},
+	"cap": {"lift": 0.4, "subdivisions": [5, 4, 3], "grain": [1, 2.5], "tone": 1.15, "dots": true},
+	"layers": []
+}

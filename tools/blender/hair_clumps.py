@@ -5,8 +5,8 @@ No AI model and no GPU: each style is a data file. build_hair.py builds the
 styles and writes them to assets/hair/.
 
 A style (tools/blender/hair/<id>.json; its "id", "name", "kind", "replaces",
-"hairline", "edge" and "whorl" are hair_scalp.py's) has "layers" and
-"braids". A curve is a list of points, each
+"hairline", "edge" and "whorl" are hair_scalp.py's) has "layers", "braids",
+"buns" and "tails". A curve is a list of points, each
 either on the head,
 
     [azimuth, elevation, lift]     degrees from the cranium's middle, and
@@ -16,6 +16,13 @@ or hanging free of it,
 
     ["p", x, y, z]                 centimetres from the cranium's middle: x to
                                    the character's left, y to the back, z up
+
+A beard's ("kind": "beard", #205) are taken from the middle of the jaw
+instead (hair_scalp.BEARD_CENTRE), and its curves lie over the face's outer
+skin. A beard's clumps also thin out with its area's soft edge
+(hair_scalp.edge_cover(), #218): a clump that roots near the cheek's edge
+starts as thinly as the cap there, rather than in a row of dark tips, until
+it is LIMIT_REACH (3 cm) along its line.
 
 A layer is a sheet of clumps between neighbouring "guides" (curves with the
 same number of points):
@@ -29,12 +36,24 @@ same number of points):
     wave         [cm, waves along the clump]: it sways from side to side
     curl         [cm, turns, from]: it winds round its own line, the circle
                  growing to that radius, from that share of its length on
+    roll         [cm, turns, from]: from that share of its length on, its
+                 end rolls up in a flat spiral lying on the sheet, the circle
+                 that radius at first, narrowing (#204): tight curls. A
+                 fourth number, degrees, stands the spiral up off the sheet
+                 (#222; 90: upright, a loop over its root), so that seen from
+                 above it is not a flat whorl
     gather       [clumps, share]: so many neighbours at a time lean together
                  towards their tips, by that share, and sway and curl alike:
                  bigger locks, with gaps between them, instead of a curtain
     start        [earliest, latest], the share of the curve where a clump
                  begins: roots spread over the scalp instead of in one row
+    scatter      true: the roots spread evenly over "start" and across the
+                 guides (a golden-ratio lattice), not at random (#222): short
+                 curls that cover the head without bare patches
     length       [shortest, longest], the share of the curve a clump follows
+    span         [shortest, longest], in place of "length": the share of the
+                 curve a clump follows from where it begins (#222), so that
+                 clumps that begin far along it are as long as the others
     flick        cm the tips turn outwards
     root, fray   cm over which a clump's strands begin at its root (1.5), and
                  the share of it over which they end at its tip (0.2)
@@ -67,6 +86,30 @@ A braid is one plait of three strands along a "path": "width" and "depth" of
 the plait and "strand" (the strands' thickness), cm, at its [start, end],
 "turns" (crossings), "tie" (the share of the path where it is tied) and
 "tail" (a layer's fields for the clumps of its loose end, and its "spread").
+Without a "tail" (#220) the plait runs the whole path, untied: a crown braid
+round the head, its end over its start. With "mirror" (#221) the braid is made
+again on the other side, its path's mirror image: twin braids.
+
+Hair gathered by a tie (#220) is a layer whose guides all end at the tie,
+and what the tie holds:
+
+    "buns"       hair wound into a mass (a knot, a bun): its "centre" (a
+                 point), its "axis" ([azimuth, elevation]; out from the
+                 cranium's middle unless given), its "size" [radius, height]
+                 cm, and "clumps" that wind "turns" times round the axis
+                 from its foot up over its top, where they tuck in, the
+                 inner under the outer
+    "tails"      hair that hangs from a tie (a ponytail): "clumps" along its
+                 "path" (a curve, from the tie on), spread round it as far as
+                 its "radius" [at the tie, at its widest, at its end] cm,
+                 each its own "length" [shortest, longest] of it, the inner
+                 under the outer
+
+Either takes a clump's fields (a layer's "width", "thickness", "twist",
+"jitter", "wave", "curl", "flick", "vary", "root", "fray", "tip", "shade" and
+"tone"), and may have a "tie": a band round its foot, its "radius" and
+"width" cm, painted "shade" dark (TIE_SHADE). Their clumps are lit and laid
+out as the mass they are part of, not as the whole head of hair.
 
 Every clump is kept off the body's skin, and over the chest and shoulders off
 the outermost chest piece too (Rest). Once all are made they are settled
@@ -93,17 +136,28 @@ import hair_scalp  # noqa: E402
 PROG = "hair_clumps.py"
 CM = 0.01
 LAYER_FIELDS = {"_comment", "guides", "clumps", "width", "vary", "thickness", "twist", "jitter", "wave", "curl",
-                "gather", "start", "length", "flick", "root", "fray", "tip", "mirror", "shade", "tone", "spread"}
+                "roll", "gather", "start", "scatter", "length", "span", "flick", "root", "fray", "tip", "mirror",
+                "shade", "tone", "spread"}
+# A clump's own fields, which a bun's and a tail's clumps take too (#220).
+CLUMP_FIELDS = {"_comment", "clumps", "width", "vary", "thickness", "twist", "jitter", "wave", "curl", "flick",
+                "root", "fray", "tip", "shade", "tone"}
+BUN_FIELDS = CLUMP_FIELDS | {"centre", "axis", "size", "turns", "tie"}
+TAIL_FIELDS = CLUMP_FIELDS | {"path", "radius", "length", "tie"}
+TIE_FIELDS = {"_comment", "radius", "width", "shade"}
+BRAID_FIELDS = {"_comment", "path", "width", "depth", "strand", "turns", "tie", "tail", "mirror"}
 # The levels of detail: "across" a clump's strips of faces (one less where
 # it is narrower than NARROW metres, down to two), "step" the length
 # (metres) and "turn" the bend (radians) one ring of it spans at most, "keep"
 # one clump in so many ("wide": times wider), a braid's "sides" and rings per
-# crossing, how fine the scalp cap is, and how many times finer along the
-# hairline.
+# crossing, how fine the scalp cap is ("cap": the icosphere's subdivisions;
+# a beard's "skin": the share of the skin's faces it keeps), and how many
+# times finer along the hairline ("refine"; a beard's "skin_refine": its
+# cap's edge is long for its area).
 LODS = (
-    {"across": 4, "step": 0.030, "turn": 0.26, "keep": 1, "wide": 1.0, "sides": 7, "per_turn": 11, "cap": 3, "refine": 2},
-    {"across": 3, "step": 0.070, "turn": 0.80, "keep": 1, "wide": 1.05, "sides": 5, "per_turn": 5, "cap": 3},
-    {"across": 2, "step": 0.100, "turn": 1.20, "keep": 2, "wide": 1.7, "sides": 4, "per_turn": 3, "cap": 3},
+    {"across": 4, "step": 0.030, "turn": 0.26, "keep": 1, "wide": 1.0, "sides": 7, "per_turn": 11, "cap": 3, "skin": 1.0,
+     "refine": 2, "skin_refine": 1},
+    {"across": 3, "step": 0.070, "turn": 0.80, "keep": 1, "wide": 1.05, "sides": 5, "per_turn": 5, "cap": 3, "skin": 1.0},
+    {"across": 2, "step": 0.100, "turn": 1.20, "keep": 2, "wide": 1.7, "sides": 4, "per_turn": 3, "cap": 3, "skin": 0.25},
 )
 MOST_RINGS = 44
 NARROW = 0.024
@@ -144,6 +198,18 @@ CROSS_REACH = 1.2
 SETTLE_EASE = 0.025
 SETTLE_FROM = 0.06
 SETTLE_ROUNDS = 3
+# A beard's edge thins a clump out over its first LIMIT_REACH metres (Clump.
+# mesh()).
+LIMIT_REACH = 0.03
+# A bun's clumps (#220) begin this share of its height up from its base (-1:
+# its very foot), where its tie is; a tail is widest this share of its path
+# from its tie; a tie is painted this dark.
+BUN_FOOT = 0.8
+TAIL_WIDEST = 0.3
+TIE_SHADE = 0.45
+# A layer's "scatter" (#222) steps each clump's start on by this share of its
+# range: the golden ratio's, so that no two land near one another.
+SCATTER_STEP = (math.sqrt(5.0) - 1.0) / 2.0
 
 
 def fail(message):
@@ -153,22 +219,23 @@ def fail(message):
 # --- Curves --------------------------------------------------------------------
 
 
-def resolve(curve, body):
+def resolve(curve, frame):
     """[curve]'s points as (n, 3) places (metres), (n,) lifts off the skin
-    and (n,) 1 where a point lies on the head, 0 where it hangs free."""
+    and (n,) 1 where a point lies on the head, 0 where it hangs free, seen
+    from [frame] (hair_scalp.Frame)."""
     places, lifts, on_head = [], [], []
     for point in curve:
         if point[0] == "p":
-            places.append(hair_scalp.CENTRE + numpy.array(point[1:4], dtype=float) * CM)
+            places.append(frame.centre + numpy.array(point[1:4], dtype=float) * CM)
             lifts.append(0.0)
             on_head.append(0.0)
         else:
             towards = hair_scalp.direction(point[0], point[1])
             lift = (point[2] if len(point) > 2 else 0.5) * CM
-            radius = hair_scalp.skin_radius(body, [towards])[0]
+            radius = hair_scalp.skin_radius(frame, [towards])[0]
             if numpy.isnan(radius):
                 fail(f"the point {point} lies on no skin")
-            places.append(hair_scalp.CENTRE + towards * (radius + lift))
+            places.append(frame.centre + towards * (radius + lift))
             lifts.append(lift)
             on_head.append(1.0)
     return numpy.array(places), numpy.array(lifts), numpy.array(on_head)
@@ -215,7 +282,7 @@ def smooth(points, over):
     return (weight / weight.sum(axis=1, keepdims=True)) @ points
 
 
-def curve_line(places, lifts, on_head, body, start=0.0, reach=1.0, rise=0.0):
+def curve_line(places, lifts, on_head, frame, start=0.0, reach=1.0, rise=0.0):
     """The curve as a fine line: where it runs on the head, its height above
     the skin is the points' lifts', not the straight line's between them.
     Over its first [rise] metres the lift grows from nothing, so a line that
@@ -229,11 +296,11 @@ def curve_line(places, lifts, on_head, body, start=0.0, reach=1.0, rise=0.0):
         grown = numpy.clip(arc(line) / rise, 0.0, 1.0)
         lift = lift * grown * grown * (3 - 2 * grown)
     head = numpy.interp(at, knots, on_head)
-    out = line - hair_scalp.CENTRE
+    out = line - frame.centre
     unit = out / numpy.maximum(numpy.linalg.norm(out, axis=1, keepdims=True), 1e-9)
-    radius = hair_scalp.skin_radius(body, unit)
+    radius = hair_scalp.skin_radius(frame, unit)
     known = ~numpy.isnan(radius)
-    placed = hair_scalp.CENTRE + unit * (numpy.nan_to_num(radius) + lift)[:, None]
+    placed = frame.centre + unit * (numpy.nan_to_num(radius) + lift)[:, None]
     share = numpy.clip(head, 0.0, 1.0)
     share = numpy.where(known, share * share * (3 - 2 * share), 0.0)[:, None]
     return smooth(even(line * (1 - share) + placed * share, FINE), SMOOTH)
@@ -243,12 +310,15 @@ class Rest:
     """What hair lies on: the [body]'s skin and, where the skin is in
     GEAR_ZONES, the outermost of the chest pieces [gear] (hair_body.
     chest_trees()) over it. So hair lies on a breastplate rather than through
-    it, and stands that far off a bare chest or back, as a beard does."""
+    it, and stands that far off a bare chest or back, as a beard does. Its
+    [frame] (hair_scalp.Frame; the cranium's unless given) is where the
+    style's angles are seen from."""
 
     GEAR_ZONES = ("torso", "shoulders")
 
-    def __init__(self, body, gear=()):
+    def __init__(self, body, gear=(), frame=None):
         self.body = body
+        self.frame = frame or hair_scalp.Frame(hair_scalp.CENTRE, body.tree)
         self.gear = list(gear)
         self.over_gear = numpy.isin(numpy.array(body.zone_names), self.GEAR_ZONES)
 
@@ -329,9 +399,10 @@ def unit_rows(vectors):
     return vectors / numpy.maximum(numpy.linalg.norm(vectors, axis=-1, keepdims=True), 1e-9)
 
 
-def tube(points, out, across, width, thickness, sides, grooves, shade, place):
+def tube(points, out, across, width, thickness, sides, grooves, shade, place, anchors=None):
     """A closed tube along [points], for braids and their ties: round, with
-    [grooves] along it, painted [shade] (per point)."""
+    [grooves] along it, painted [shade] (per point), each ring anchored at
+    its point of [anchors] (Piece; its middle unless given)."""
     turn = numpy.linspace(0, -2 * math.pi, sides + 1)  # The first side again at the end, so its UVs need not wrap.
     size = 1.0 + grooves * numpy.cos(3 * turn)
     x, y = numpy.cos(turn) * size, numpy.sin(turn) * size
@@ -341,8 +412,9 @@ def tube(points, out, across, width, thickness, sides, grooves, shade, place):
     u = place[0] - turn / (2 * math.pi) * 3.4 * width.max() / 2 / hair_scalp.TEXTURE_ACROSS * 1.8
     v = place[1] + arc(points) / hair_scalp.TEXTURE_ALONG
     uv = numpy.stack(numpy.broadcast_arrays(u[None, :], v[:, None]), axis=-1)
+    anchors = numpy.repeat(points if anchors is None else anchors, sides + 1, axis=0)
     return hair_scalp.Piece(vertices.reshape(-1, 3), faces_of(len(points), sides + 1), uv.reshape(-1, 2),
-                            numpy.repeat(shade, sides + 1), hair_scalp.STRANDS, normals.reshape(-1, 3))
+                            numpy.repeat(shade, sides + 1), hair_scalp.STRANDS, normals.reshape(-1, 3), anchors=anchors)
 
 
 def profile(width, at, tip=TIP):
@@ -359,10 +431,17 @@ class Clump:
     """One clump, worked out but not yet meshed: its fine line, its own
     random shape, and what its layer (or a braid's tail) says of it."""
 
-    def __init__(self, line, spec, rng, shared, rest):
+    def __init__(self, line, spec, rng, shared, rest, away=None):
         """[shared] is what its gathered neighbours have in common: the phase
-        of their waves and curls; [rest] (a Rest) what it lies on."""
+        of their waves and curls; [rest] (a Rest) what it lies on. [away]
+        (a function of points) is the way out of the mass it is part of
+        (#220: a bun's, a tail's); the whole head of hair's (outward())
+        unless given."""
         self.spec = spec
+        self.away = away or outward
+        # Its line before it waves, curls and rolls: what its rings are
+        # anchored on (anchors()).
+        self.base = line
         at = numpy.linspace(0.0, 1.0, FINE)
         vary = spec.get("vary", 0.35)
         self.width_scale = rng.uniform(1 - vary, 1 + vary)
@@ -373,7 +452,7 @@ class Clump:
         # Its cross-section: an arch, off centre, with its own grooves.
         self.lobe = rng.uniform(-0.3, 0.3)
         self.grooves = rng.uniform(0.0, 0.34, 2), rng.uniform(-0.55, 0.55, 2)
-        _, out, across = frames(line, outward(line))
+        _, out, across = frames(line, self.away(line))
         phase = shared["phase"] + rng.uniform(-0.5, 0.5)
         stray = rng.uniform(-1, 1, 2) * spec.get("jitter", 0.0) * CM
         bow = rng.uniform(-1, 1) * 0.5 * spec.get("jitter", 0.0) * CM
@@ -396,6 +475,8 @@ class Clump:
             # neighbours cut them off in straight lines.
             off = off + size * 0.5 * (1 + numpy.cos(angle))
         line = smooth(line + across * sideways[:, None] + out * off[:, None], SMOOTH * 0.7)
+        if "roll" in spec:
+            line = rolled(line, spec, rng, shared["hand"])
         self.line = keep_off(line, CLEAR + 0.3 * self.thickness(at), rest)
         self.settled = None
         self.rank = 0.0
@@ -417,7 +498,7 @@ class Clump:
         points = at_places(self.line, along, wanted)
         length = along[-1]
         at = wanted / length
-        _, out, across = frames(points, outward(points))
+        _, out, across = frames(points, self.away(points))
         angle = self.turn * at
         cos, sin = numpy.cos(angle)[:, None], numpy.sin(angle)[:, None]
         out, across = out * cos + across * sin, across * cos - out * sin
@@ -468,8 +549,11 @@ class Clump:
             field = field + self.settled_moves(wanted, shape["x"])
         self.settled = (wanted, shape["x"], field)
 
-    def mesh(self, lod):
-        """The clump at [lod] (one of LODS): an arched strip, open below."""
+    def mesh(self, lod, limit=None):
+        """The clump at [lod] (one of LODS): an arched strip, open below.
+        [limit] (a function of points) is how much of its strands there may
+        be near its root, over its first LIMIT_REACH metres (a beard's edge,
+        hair_scalp.edge_cover(), #218)."""
         shape = self.geometry(lod)
         wanted, at, points, out, across = (shape[key] for key in ("wanted", "at", "points", "out", "across"))
         x, y, cut, vertices = shape["x"], shape["y"], shape["cut"], shape["vertices"]
@@ -478,7 +562,7 @@ class Clump:
         slope = numpy.gradient(y, x)
         facing = unit_rows(numpy.stack([-slope * 0.8, numpy.ones(len(x))], axis=1))
         normals = across[:, None, :] * facing[None, :, :1] + out[:, None, :] * facing[None, :, 1:]
-        head = unit_rows(outward(points) + 0.35 * out)
+        head = unit_rows(self.away(points) + 0.35 * out)
         normals = unit_rows(normals * (1 - LEAN) + head[:, None, :] * LEAN)
         u = self.place[0] + x * width.max() / 2 * self.stretch / hair_scalp.TEXTURE_ACROSS
         v = self.place[1] + wanted / hair_scalp.TEXTURE_ALONG
@@ -491,9 +575,60 @@ class Clump:
         # showed as a dashed line along a parting).
         cover = numpy.minimum((wanted / max(root, 1e-6))[:, None], ((1 - at) / max(fray, 1e-6))[:, None] + 0.02)
         cover = numpy.clip(cover - edge, 0.0, 1.0)
+        anchors = self.anchors(at)
+        if limit is not None:
+            free = numpy.clip(wanted / LIMIT_REACH, 0.0, 1.0)
+            cover = numpy.minimum(cover, numpy.maximum(limit(anchors), free * free * (3 - 2 * free))[:, None])
         return hair_scalp.Piece(vertices.reshape(-1, 3), faces_of(len(points), len(x)), uv.reshape(-1, 2),
                                 (shade[:, None] * painted[None, :]).reshape(-1), hair_scalp.STRANDS,
-                                normals.reshape(-1, 3), cover.reshape(-1))
+                                normals.reshape(-1, 3), cover.reshape(-1), numpy.repeat(anchors, len(x), axis=0))
+
+    def anchors(self, at):
+        """Where the rings at the shares [at] of its length are anchored
+        (hair_scalp.Piece, #218): on its line before it waved, curled and
+        rolled, at the same share of its length, so a curl's turns move as
+        one."""
+        along = arc(self.base)
+        return at_places(self.base, along, numpy.clip(at, 0.0, 1.0) * along[-1])
+
+
+def rolled(line, spec, rng, hand):
+    """[line] (FINE points) with its end rolled up (a layer's "roll",
+    #204: [cm, turns, from]): from that share of its length on, it winds
+    round in a flat spiral that lies on the sheet, the circle that radius
+    at first and narrowing to a quarter of it, each round a clump's
+    thickness further out, so the rounds lie on one another rather than in
+    one another: a curl's end seen face-on, as in tight curls. [hand] is
+    which way it turns. A fourth number in the roll (#222) stands the
+    spiral up by so many degrees, about the line's own direction: at 90 it
+    is upright, a loop that rises over where it begins, its rounds side by
+    side."""
+    radius, turns, begin = spec["roll"][:3]
+    stand = math.radians(spec["roll"][3]) if len(spec["roll"]) > 3 else 0.0
+    radius *= CM * rng.uniform(0.8, 1.2)
+    turns *= rng.uniform(0.85, 1.15)
+    along = arc(line)
+    first = int(numpy.searchsorted(along, along[-1] * begin))
+    first = min(max(first, 2), len(line) - 2)
+    # In the sheet: square to the way out of the head, even where the
+    # clump still rises off the scalp, so the spiral lies on the hair
+    # rather than standing up off it.
+    out = outward(line[first:first + 1])[0]
+    tangent = line[first + 1] - line[first - 1]
+    tangent = unit_rows(tangent - out * (tangent @ out))
+    across = numpy.cross(tangent, out)
+    if stand:
+        across, out = (across * math.cos(stand) + out * math.sin(stand) * hand,
+                       out * math.cos(stand) - across * math.sin(stand) * hand)
+    start = line[first]
+    centre = start + across * radius * hand
+    count = max(int(turns * 40), 8)
+    angle = numpy.linspace(0.0, 2 * math.pi * turns, count)[1:]
+    size = radius * (1 - 0.75 * angle / angle[-1])
+    rise = spec["thickness"] * CM * angle / (2 * math.pi)
+    spiral = (centre + size[:, None] * (-hand * across[None, :] * numpy.cos(angle)[:, None]
+                                        + tangent[None, :] * numpy.sin(angle)[:, None]) + out[None, :] * rise[:, None])
+    return even(numpy.concatenate([line[:first + 1], spiral]), FINE)
 
 
 def between(guides, spot):
@@ -508,8 +643,7 @@ def between(guides, spot):
 
 def layer_clumps(layer, rng, rest):
     """Every clump of [layer], between its guides, on [rest] (a Rest)."""
-    body = rest.body
-    guides = [resolve(curve, body) for curve in layer["guides"]]
+    guides = [resolve(curve, rest.frame) for curve in layer["guides"]]
     if len({len(guide[0]) for guide in guides}) != 1:
         fail("a layer's guides must have the same number of points")
     count = layer["clumps"]
@@ -529,12 +663,17 @@ def layer_clumps(layer, rng, rest):
             left -= 1
             spot = (i + 0.5 + rng.uniform(-0.35, 0.35)) / count
             begin = rng.uniform(earliest, latest)
+            if layer.get("scatter"):
+                begin = earliest + (latest - earliest) * ((i + 0.5) * SCATTER_STEP % 1.0)
             reach = shortest + (longest - shortest) * (0.65 * shared["reach"] + 0.35 * rng.uniform(0, 1))
+            if "span" in layer:
+                low, high = layer["span"]
+                reach = min(begin + low + (high - low) * (reach - shortest) / max(longest - shortest, 1e-9), 1.0)
             lift = rng.uniform(0, 0.8) * layer["thickness"] * CM
             lines = []
             for where in (spot, shared["spot"]):
                 places, lifts, on_head = between(guides, where)
-                lines.append(curve_line(places * flip, lifts + lift, on_head, body, begin, reach, ROOT_RISE))
+                lines.append(curve_line(places * flip, lifts + lift, on_head, rest.frame, begin, reach, ROOT_RISE))
             share = (pull * numpy.linspace(0, 1, FINE) ** 1.4)[:, None]
             made.append(Clump(lines[0] * (1 - share) + lines[1] * share, layer, rng, shared, rest))
             made[-1].rank = lift
@@ -627,22 +766,25 @@ class Braid:
     """A plait of three strands, its tie and its loose end's clumps."""
 
     def __init__(self, spec, rng, rest):
-        body = rest.body
-        places, lifts, on_head = resolve(spec["path"], body)
+        places, lifts, on_head = resolve(spec["path"], rest.frame)
         self.width, self.depth, self.strand = (
             numpy.array(spec[key], dtype=float) * CM for key in ("width", "depth", "strand"))
-        self.turns, self.tie = spec["turns"], spec.get("tie", 0.85)
+        # Without a "tail" (#220: a crown braid, its end lying over its
+        # start), the plait runs the whole path and is not tied.
+        tail = spec.get("tail")
+        self.turns, self.tie = spec["turns"], spec.get("tie", 0.85 if tail else 1.0)
         at = numpy.linspace(0.0, 1.0, FINE)
-        path = curve_line(places, lifts, on_head, body)
+        path = curve_line(places, lifts, on_head, rest.frame)
         path = keep_off(path, numpy.interp(at, [0, 1], self.depth / 2 + self.strand * 0.3) + CLEAR, rest)
         self.path = smooth(even(path, FINE), SMOOTH)
         self.places = rng.uniform(0, 1, (4, 2))
         self.uneven = rng.uniform(-1, 1, (3, 3))
         end = self.frame(numpy.array([self.tie - 0.02, self.tie]))
         self.end = end[0][-1], end[1][-1], end[2][-1]
-        tail = spec["tail"]
-        loose = even(self.frame(numpy.linspace(self.tie - 0.01, 1.0, FINE))[0], FINE)
         self.tail = []
+        if not tail:
+            return
+        loose = even(self.frame(numpy.linspace(self.tie - 0.01, 1.0, FINE))[0], FINE)
         for i in range(tail["clumps"]):
             around = 2 * math.pi * i / tail["clumps"]
             spread = numpy.sin(numpy.linspace(0, 1, FINE) * 2.2) * tail.get("spread", 1.0) * CM * rng.uniform(0.5, 1.1)
@@ -681,46 +823,253 @@ class Braid:
             thick = strand * swell * loose
             pieces.append(tube(line, strand_out, strand_across, thick * (1.12 + 0.2 * over),
                                thick * (0.95 + 0.15 * over), lod["sides"], 0.1 if lod["sides"] > 6 else 0.0,
-                               0.74 + 0.26 * over, self.places[k]))
-        if lod["sides"] > 4:
+                               0.74 + 0.26 * over, self.places[k], middle))
+        if lod["sides"] > 4 and self.tail:
             axis = unit_rows(self.path[-1] - self.path[-4])
             band = self.end[0] + axis * numpy.linspace(-0.011, 0.011, 5)[:, None]
             size = self.strand[1] * 1.15 * numpy.array([0.8, 1.06, 1.1, 1.06, 0.8])
             pieces.append(tube(band, numpy.tile(self.end[1], (5, 1)), numpy.tile(self.end[2], (5, 1)), size * 1.1,
-                               size, lod["sides"], 0.0, numpy.full(5, 0.45), self.places[3]))
+                               size, lod["sides"], 0.0, numpy.full(5, 0.45), self.places[3],
+                               numpy.tile(self.end[0], (5, 1))))
         return pieces + [clump.mesh(lod) for clump in self.tail]
+
+
+# --- Buns and tails (#220) ------------------------------------------------------------
+
+
+def tie_band(centre, axis, radius, width, lod, place, shade=TIE_SHADE):
+    """A tie round gathered hair: a short round band about [axis] at
+    [centre], [radius] (metres) round and [width] long, painted [shade]; at
+    the levels of detail whose braids have more than four sides (none
+    at LOD2, where the gathered hair alone shows it)."""
+    if lod["sides"] <= 4:
+        return []
+    axis = unit_rows(numpy.asarray(axis, dtype=float))
+    side = numpy.cross(axis, [0.0, 0.0, 1.0] if abs(axis[2]) < 0.9 else [0.0, 1.0, 0.0])
+    side = unit_rows(side)
+    band = centre + axis * numpy.linspace(-width / 2, width / 2, 5)[:, None]
+    size = 2 * radius * numpy.array([0.9, 1.0, 1.03, 1.0, 0.9])
+    return [tube(band, numpy.tile(side, (5, 1)), numpy.tile(numpy.cross(axis, side), (5, 1)), size, size,
+                 lod["sides"] * 2, 0.0, numpy.full(5, shade), place, numpy.tile(centre, (5, 1)))]
+
+
+class Bun:
+    """Hair gathered and wound into a mass (a "buns" entry, #220): its
+    clumps wind round its "axis" from its base up over its top, on a round
+    mass "size" [radius, height] cm about its "centre", where their ends
+    tuck in; with a "tie" round its base."""
+
+    def __init__(self, spec, rng, rest):
+        self.spec = spec
+        self.centre = resolve([spec["centre"]], rest.frame)[0][0]
+        if "axis" in spec:
+            axis = hair_scalp.direction(*spec["axis"])
+        else:
+            axis = self.centre - rest.frame.centre
+        self.axis = unit_rows(axis)
+        self.radius, self.height = (value * CM for value in spec["size"])
+        side = unit_rows(numpy.cross(self.axis, [0.0, 0.0, 1.0] if abs(self.axis[2]) < 0.9 else [0.0, 1.0, 0.0]))
+        other = numpy.cross(self.axis, side)
+        self.base = self.centre - self.axis * self.height / 2
+        self.place = rng.uniform(0, 1, 2)
+        hand = 1.0 if rng.random() < 0.5 else -1.0
+        count = spec["clumps"]
+        turns = spec.get("turns", 1.0)
+        at = numpy.linspace(0.0, 1.0, FINE)
+        made = []
+        for i in range(count):
+            # From the base, round and up the mass to its top, each a
+            # little further in or out, ending tucked in.
+            begin = 2 * math.pi * (i + rng.uniform(-0.3, 0.3)) / count
+            angle = begin + hand * 2 * math.pi * turns * rng.uniform(0.85, 1.15) * at
+            top = rng.uniform(0.7, 0.95)
+            height = -BUN_FOOT + (BUN_FOOT + top) * at ** 0.85
+            depth = rng.uniform(0.82, 1.0)
+            tuck = 1.0 - 0.3 * numpy.clip((at - 0.85) / 0.15, 0.0, 1.0) ** 2
+            round_ = numpy.sqrt(numpy.clip(1 - height * height, 0.0, 1.0)) * depth * tuck
+            line = (self.centre + self.axis * (height * self.height / 2)[:, None]
+                    + (side * numpy.cos(angle)[:, None] + other * numpy.sin(angle)[:, None])
+                    * (round_ * self.radius)[:, None])
+            shared = {"phase": rng.uniform(0, 2 * math.pi), "hand": hand}
+            made.append((depth, Clump(even(line, FINE), spec, rng, shared, rest, self.away)))
+        # The inner ones first: the outer lie over them.
+        self.clumps = [clump for _, clump in sorted(made, key=lambda pair: pair[0])]
+
+    def away(self, points):
+        """Out of the mass, from its axis."""
+        along = numpy.clip((points - self.centre) @ self.axis, -self.height / 4, self.height / 4)
+        return unit_rows(points - (self.centre + along[:, None] * self.axis))
+
+    def meshes(self, lod):
+        tie = self.spec.get("tie")
+        pieces = []
+        if tie:
+            pieces += tie_band(self.base + self.axis * tie.get("width", 1.0) * CM * 0.3, self.axis,
+                               tie["radius"] * CM, tie.get("width", 1.0) * CM, lod, self.place,
+                               tie.get("shade", TIE_SHADE))
+        return pieces + [clump.mesh(lod) for clump in self.clumps[::lod["keep"]]]
+
+
+class Tail:
+    """Hair that hangs from a tie (a "tails" entry, #220: a ponytail): its
+    clumps run along its "path", from the tie on, spread round it as far as
+    its "radius" [at the tie, at its widest, at its end] cm, the inner ones
+    under the outer; with a "tie" round its start."""
+
+    def __init__(self, spec, rng, rest):
+        self.spec = spec
+        places, lifts, on_head = resolve(spec["path"], rest.frame)
+        at = numpy.linspace(0.0, 1.0, FINE)
+        radius = numpy.interp(at, [0.0, TAIL_WIDEST, 1.0], spec["radius"]) * CM
+        path = curve_line(places, lifts, on_head, rest.frame)
+        path = keep_off(path, radius * 0.8 + CLEAR, rest)
+        self.path = smooth(even(path, FINE), SMOOTH)
+        self.place = rng.uniform(0, 1, 2)
+        _, out, across = frames(self.path, outward(self.path))
+        count = spec["clumps"]
+        shortest, longest = spec.get("length", [0.85, 1.0])
+        made = []
+        for i in range(count):
+            angle = 2 * math.pi * (i + rng.uniform(-0.3, 0.3)) / count
+            depth = math.sqrt(rng.uniform(0.1, 1.0))
+            way = out * math.cos(angle) + across * math.sin(angle)
+            line = self.path + way * (radius * depth)[:, None]
+            reach = rng.uniform(shortest, longest)
+            shared = {"phase": rng.uniform(0, 2 * math.pi), "hand": 1.0 if rng.random() < 0.5 else -1.0}
+            line = even(line[:max(int(FINE * reach), 4)], FINE)
+            made.append((depth, Clump(line, spec, rng, shared, rest, self.away)))
+        self.clumps = [clump for _, clump in sorted(made, key=lambda pair: pair[0])]
+
+    def away(self, points):
+        """Out of the tail, from its path; where a clump runs along the path
+        itself, the whole head of hair's way out."""
+        apart = points[:, None, :] - self.path[None, :, :]
+        nearest = numpy.argmin((apart * apart).sum(axis=2), axis=1)
+        return unit_rows(points - self.path[nearest] + 0.003 * outward(points))
+
+    def meshes(self, lod):
+        tie = self.spec.get("tie")
+        pieces = []
+        if tie:
+            axis = unit_rows(self.path[2] - self.path[0])
+            pieces += tie_band(self.path[0] + axis * tie.get("width", 1.0) * CM * 0.2, axis, tie["radius"] * CM,
+                               tie.get("width", 1.0) * CM, lod, self.place, tie.get("shade", TIE_SHADE))
+        return pieces + [clump.mesh(lod) for clump in self.clumps[::lod["keep"]]]
 
 
 # --- A style ----------------------------------------------------------------------------
 
 
 def check(style):
-    """Exits naming a field no layer has: a typo would otherwise go unseen."""
-    for layer in style.get("layers", []) + [spec["tail"] for spec in style.get("braids", [])]:
+    """Exits naming a field no layer, braid, bun, tail or tie has: a typo
+    would otherwise go unseen."""
+    for layer in style.get("layers", []) + [spec["tail"] for spec in style.get("braids", []) if "tail" in spec]:
         unknown = set(layer) - LAYER_FIELDS
         if unknown:
             fail(f"{style['id']}: a layer has no {', '.join(sorted(unknown))}")
+    for kind, fields, required in (("braids", BRAID_FIELDS, ("path", "width", "depth", "strand", "turns")),
+                                   ("buns", BUN_FIELDS, ("centre", "size", "clumps", "width", "thickness")),
+                                   ("tails", TAIL_FIELDS, ("path", "radius", "clumps", "width", "thickness"))):
+        for spec in style.get(kind, []):
+            unknown = set(spec) - fields
+            if unknown:
+                fail(f"{style['id']}: a {kind[:-1]} has no {', '.join(sorted(unknown))}")
+            missing = [field for field in required if field not in spec]
+            if missing:
+                fail(f"{style['id']}: a {kind[:-1]} needs {', '.join(missing)}")
+            unknown = set(spec.get("tie") or {}) - TIE_FIELDS if kind != "braids" else set()
+            if unknown:
+                fail(f"{style['id']}: a {kind[:-1]}'s tie has no {', '.join(sorted(unknown))}")
+            if kind != "braids" and spec.get("tie") and "radius" not in spec["tie"]:
+                fail(f"{style['id']}: a {kind[:-1]}'s tie needs a radius")
+
+
+def mirrored(point):
+    """[point] (a curve's, on the head or hanging free) mirrored to the
+    character's other side."""
+    if point[0] == "p":
+        return ["p", -point[1]] + list(point[2:])
+    return [-point[0]] + list(point[1:])
+
+
+def braid_specs(style):
+    """[style]'s braids, each with "mirror" followed by its mirror image
+    (#221: twin braids), in the order they are made."""
+    specs = []
+    for spec in style.get("braids", []):
+        specs.append(spec)
+        if spec.get("mirror"):
+            specs.append(dict(spec, path=[mirrored(point) for point in spec["path"]]))
+    return specs
+
+
+def subdivisions_of(cap, index, lod):
+    """How finely a cap ([cap], hair_scalp.cap_of()) is made at level of
+    detail [index] ([lod], one of LODS): its "subdivisions" there, or the
+    LOD's."""
+    return lod["cap"] if cap["subdivisions"] is None else cap["subdivisions"][index]
+
+
+def cap_clearance(cap, rest):
+    """How far (metres) the scalp cap [cap] (a hair_scalp.Piece) lies off
+    the skin of [rest] (a Rest) at least, where it is as solid as it gets,
+    at its faces' middles (#222): the cap's faces are flat, and at the
+    coarsest cap one sagged to 0.07 mm under the skin behind the ear, which
+    showed through a gap between the clumps."""
+    solid = cap.cover >= cap.cover.max() - 0.01
+    faces = [list(face) for face in cap.faces if solid[list(face)].all()]
+    if not faces:
+        return None
+    depth, _ = rest.depth(numpy.array([cap.vertices[face].mean(axis=0) for face in faces]))
+    return float(depth.min())
 
 
 def sculpt(style, rest):
     """[style] (hair_scalp.load_style()) on [rest] (a Rest), at each of LODS:
     one mesh object per level of detail, named <id>, <id>_lod1 and so on, of
-    the strand material, in the neutral body's space. Returns them and how
-    many clumps the layers have."""
+    the strand material, in the neutral body's space. Returns them, how
+    many clumps the layers, buns and tails have, each level's anchors
+    (hair_scalp.Piece: an (n, 3) array in the order of its vertices), and
+    how far LOD0's scalp cap lies off the skin at least (cap_clearance(); a
+    beard's: None)."""
     check(style)
     rng = numpy.random.default_rng(style.get("seed", 0))
     layers = [layer_clumps(layer, rng, rest) for layer in style.get("layers", [])]
-    braids = [Braid(spec, rng, rest) for spec in style.get("braids", [])]
+    braids = [Braid(spec, rng, rest) for spec in braid_specs(style)]
+    gathered = [Bun(spec, rng, rest) for spec in style.get("buns", [])] + \
+        [Tail(spec, rng, rest) for spec in style.get("tails", [])]
     # Layer by layer, under to over, and in each, the clumps that stand
-    # further off over those that lie closer.
+    # further off over those that lie closer; then the buns and tails, over
+    # the hair gathered into them.
     order = [clump for clumps in layers for clump in sorted(clumps, key=lambda c: c.rank)]
+    order += [clump for mass in gathered for clump in mass.clumps]
     settle(order + [clump for braid in braids for clump in braid.tail], rest)
-    lods = []
+    lods, anchors = [], []
+    clear = None
+    limit = None
+    if style.get("kind", "hair") == "beard":
+        def limit(points):
+            towards = points - rest.frame.centre
+            return hair_scalp.edge_cover(style, towards / numpy.linalg.norm(towards, axis=1, keepdims=True))
     for i, lod in enumerate(LODS):
-        parts = [hair_scalp.scalp_cap(style, rest.body, None, CAP_OCCLUSION, True, lod["cap"], lod.get("refine", 0))]
+        if style.get("kind", "hair") == "beard":
+            parts = [hair_scalp.skin_cap(style, rest.frame, CAP_OCCLUSION, lod["skin"], lod.get("skin_refine", 0))]
+        else:
+            cap = hair_scalp.cap_of(style)
+            parts = [hair_scalp.scalp_cap(style, rest.body, None, CAP_OCCLUSION * cap["tone"], True,
+                                          subdivisions_of(cap, i, lod), lod.get("refine", 0), cap)]
+            if i == 0:
+                clear = cap_clearance(parts[0], rest)
+            if "stubble" in style:
+                stubble = hair_scalp.cap_of(style, "stubble")
+                parts.append(hair_scalp.stubble_cap(style, rest.body, CAP_OCCLUSION, subdivisions_of(stubble, i, lod),
+                                                    lod.get("refine", 0)))
         for clumps in layers:
-            parts += [clump.mesh(lod) for clump in clumps[::lod["keep"]]]
+            parts += [clump.mesh(lod, limit) for clump in clumps[::lod["keep"]]]
         for braid in braids:
             parts += braid.meshes(lod)
+        for mass in gathered:
+            parts += mass.meshes(lod)
         lods.append(hair_scalp.build_object(style["id"] + (f"_lod{i}" if i else ""), parts))
-    return lods, sum(len(clumps) for clumps in layers)
+        anchors.append(numpy.concatenate([part.anchors for part in parts]))
+    return lods, sum(len(clumps) for clumps in layers) + sum(len(mass.clumps) for mass in gathered), anchors, clear

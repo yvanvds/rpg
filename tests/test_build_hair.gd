@@ -13,23 +13,46 @@ extends CleanupTest
 ## - Hair above the chin follows the head bone alone; below the collar it
 ##   follows the neck, the spine and the collarbones, not the head or the
 ##   arms.
+## - The beards (#205; tests/test_beards.gd tests them as the game wears
+##   them): above the mouth, on the face, a beard follows the head; the
+##   long wild beard, on the chest, follows the body, and under the chin
+##   the neck bone (#218).
 ## - The side braid hangs past the shoulder; the mane falls over the
-##   forehead, and the receding hair leaves it bare (#202). On top of the
+##   forehead, and the receding hair leaves it bare (#202). A braid with
+##   "mirror" is made on either side (#221): the twin braids hang past the
+##   shoulders, one each side, each the other's mirror image. On top of the
 ##   head no hair stands further off than [constant TOP_REACH] (#213: the
-##   mane's flyaways stuck up off the crown).
-## - The same data file always gives the same files.
+##   mane's flyaways stuck up off the crown), but for the crest's
+##   ([constant CREST_REACH], #204). The short styles (#204) end above the
+##   collar; the rest of the hair there follows the head alone.
+## - The short styles' curls roll up at their ends, the buzz cut is its cap
+##   alone, and the crest's sides are stubble (#204): each builds, and
+##   tests/test_short_hair.gd checks them as the game wears them.
+## - The same data file always gives the same files, and the approved
+##   styles in assets/hair/ are what it builds, byte for byte (#222: a tool
+##   change must leave them as they are).
+## - The short styles' scalp caps lie off the skin (#222): where a coarse
+##   cap's flat face met the skin, it showed through a gap between the
+##   clumps as a dot.
 ## - The files are quantized (KHR_mesh_quantization, #211): the shapes'
 ##   moves as sparse 16-bit integers, the normals and the weights as 16-bit
 ##   integers; the styles in assets/hair/ too.
 ## - The styles ride the joints the body shapes move (#215): their sidecars
 ##   say so, and they carry none of the shapes that only move joints
 ##   ([constant JOINTS_ONLY]); the styles in assets/hair/ too.
-## - A data file with a field it does not know, or a style it does not have,
-##   is refused, and says which.
+## - A data file with a field it does not know (in a layer, its "cap" or
+##   its "stubble", a bun, a tail or a tie, #220), a beard's "back" line
+##   that does not run from the bottom up (#218), or a style it does not
+##   have, is refused, and says which.
 
 const TOOL := "res://tools/blender/build_hair.py"
 const STYLES := "res://tools/blender/hair/"
 const STYLE := "hair_side_braid"
+## A beard the tool's refusals are tried on, and a style with a bun and one
+## with a tail (#220).
+const BEARD := "beard_full"
+const TIED := "hair_topknot"
+const TAILED := "hair_low_ponytail"
 ## Where the whole set is built once, for the tests that read it (the
 ## scratch directory is emptied before each test).
 const BUILT := "user://test_build_hair/"
@@ -64,6 +87,48 @@ const TOP_REACH := 0.18
 ## The body shapes whose whole move the joints carry, under the hair (#215):
 ## a style that rides the joints keeps none of them.
 const JOINTS_ONLY: Array[String] = ["leg_length_neg", "leg_length_pos", "foot_size_neg", "foot_size_pos"]
+## How many styles of each kind have data files: the first three
+## hairstyles (#203), the short ones (#204), the tied-up ones (#220), the
+## long and braided ones (#221) and the beards (#205).
+const COUNTS := {"hair": 23, "beard": 9}
+## The hairstyles that hang below the collar (the others end above it).
+const LONG: Array[String] = ["hair_receding_long", "hair_side_braid", "hair_wild_mane", "hair_half_up_knot",
+		"hair_low_ponytail", "hair_long_braid", "hair_straight_long", "hair_twin_braids", "hair_wavy_long"]
+## The style with a mirrored braid (#221), and how far apart (metres) the
+## middles of its two braids' hanging ends may lie from mirror images.
+const TWIN := "hair_twin_braids"
+const MIRRORED := 0.005
+## The crest stands up off the crown, by design: it may reach CREST_REACH
+## from the cranium's middle (metres).
+const CREST := "hair_crest"
+const CREST_REACH := 0.22
+## The neutral body's mouth (y, metres): above it, in front of FACE_FRONT
+## (z), a beard lies on the face, and follows the head alone (at least
+## FACE_HEAD).
+const MOUTH := 1.60
+const FACE_FRONT := 0.1
+const FACE_HEAD := 0.999
+## Below CHEST (y, metres: build_hair.py's BEARD_NECK_FROM, less the 4 cm a
+## curl or a wave takes a strand off its clump's line, by which it is
+## weighted) the long wild beard follows the head by at most CHEST_HEAD:
+## between there and the chin it eases from the one to the other. Between
+## NECK_LOW and NECK_HIGH it follows the neck bone by at least NECK_SHARE
+## (#218): going from the head straight to the chest, its lower half swung
+## sideways, and the braids far out, as the head turned.
+const LONG_BEARD := "beard_wild_long"
+const CHEST := 1.44
+const CHEST_HEAD := 0.001
+const NECK_LOW := 1.47
+const NECK_HIGH := 1.49
+const NECK_SHARE := 0.5
+## The short styles (#204, #222), and the least their scalp caps lie off the
+## skin (metres; build_hair.py prints it). The coarsest cap, which the long
+## and tied-up styles keep, reaches 0.07 mm under the skin behind the ear.
+const SHORT: Array[String] = ["hair_buzz_cut", "hair_crest", "hair_crop_side_part", "hair_pixie_cut",
+		"hair_short_curls", "hair_slicked_back", "hair_springy_curls", "hair_tousled"]
+const CAP_CLEAR := 0.0003
+## Where the manifest says which styles are approved.
+const MANIFEST := "res://tools/asset_manifest.json"
 
 static var _built := ""
 static var _run_output := []
@@ -83,10 +148,11 @@ func after_all() -> void:
 		OS.execute("rm", PackedStringArray(["-rf", _built]))
 
 
-func _style_ids() -> PackedStringArray:
+## The ids of the styles with data files, of [param kind] ("" for all).
+func _style_ids(kind := "") -> PackedStringArray:
 	var found := PackedStringArray()
 	for file in DirAccess.get_files_at(STYLES):
-		if file.ends_with(".json"):
+		if file.ends_with(".json") and (kind == "" or _data(file.get_basename()).get("kind", "hair") == kind):
 			found.append(file.get_basename())
 	return found
 
@@ -135,7 +201,8 @@ func test_it_builds_every_style_and_the_strand_texture() -> void:
 	if not _built_ok():
 		return
 	var ids := _style_ids()
-	assert_eq(ids.size(), 3, "the first three styles have data files: %s" % ids)
+	for kind: String in COUNTS:
+		assert_eq(_style_ids(kind).size(), COUNTS[kind], "%d styles of %s have data files: %s" % [COUNTS[kind], kind, ids])
 	var files := Array(DirAccess.get_files_at(_built))
 	files.sort()
 	var expected := ["hair_strands.png"]
@@ -146,7 +213,8 @@ func test_it_builds_every_style_and_the_strand_texture() -> void:
 	for id in ids:
 		var sidecar := _data(id, _built)
 		assert_eq(HairStyle.dict_problem(sidecar), "", "%s's sidecar is valid" % id)
-		assert_eq([sidecar.get("kind"), sidecar.get("fit"), sidecar.get("strands")], ["hair", "soft", true], id)
+		assert_eq([sidecar.get("kind"), sidecar.get("fit"), sidecar.get("strands")],
+				[_data(id).get("kind", "hair"), "soft", true], id)
 		assert_eq(sidecar.get("albedo"), "hair_strands.png", "%s takes the strand texture beside it" % id)
 		assert_eq(sidecar.get("replaces"), _data(id).get("replaces", []), "%s names the old ids it replaces" % id)
 		_assert_levels(_built.path_join(id + ".glb"), sidecar, id)
@@ -264,7 +332,7 @@ func _assert_levels(path: String, sidecar: Dictionary, id: String) -> void:
 func test_hair_above_the_chin_follows_the_head_and_below_the_collar_the_body() -> void:
 	if not _built_ok():
 		return
-	for id in _style_ids():
+	for id in _style_ids("hair"):
 		var mesh: Dictionary = _meshes(_built.path_join(id + ".glb")).get(id, {})
 		if mesh.is_empty():
 			fail_test("%s has no LOD0" % id)
@@ -299,9 +367,72 @@ func test_hair_above_the_chin_follows_the_head_and_below_the_collar_the_body() -
 				on_body += 1 if body > 0.999 and other == 0.0 else 0
 		assert_gt(above, 0, "%s has hair above the chin" % id)
 		assert_eq(head_only, above, "%s: %d of %d vertices above the chin follow the head alone" % [id, head_only, above])
-		assert_gt(below, 0, "%s hangs below the collar" % id)
+		if id in LONG:
+			assert_gt(below, 0, "%s hangs below the collar" % id)
 		assert_eq(on_body, below,
 				"%s: %d of %d vertices below the collar follow the neck, spine and collarbones alone" % [id, on_body, below])
+
+
+func test_a_beard_follows_the_head_on_the_face_and_the_body_on_the_chest() -> void:
+	if not _built_ok():
+		return
+	for id in _style_ids("beard"):
+		var shares := _bone_shares(id)
+		var points: PackedVector3Array = shares.points
+		var face := 0
+		var head_only := 0
+		var below := 0
+		var on_body := 0
+		var middle := 0
+		var on_neck := 0
+		for i in points.size():
+			if points[i].y > MOUTH and points[i].z > FACE_FRONT:
+				face += 1
+				head_only += 1 if shares.head[i] >= FACE_HEAD else 0
+			elif points[i].y < CHEST:
+				below += 1
+				on_body += 1 if shares.head[i] <= CHEST_HEAD else 0
+			if points[i].y > NECK_LOW and points[i].y < NECK_HIGH:
+				middle += 1
+				on_neck += 1 if shares.neck[i] >= NECK_SHARE else 0
+
+		assert_gt(face, 0, "%s has a moustache" % id)
+		assert_eq(head_only, face, "%s: %d of %d vertices on the face follow the head" % [id, head_only, face])
+		if id == LONG_BEARD:
+			assert_gt(below, 0, "%s hangs down the chest" % id)
+			assert_eq(on_body, below, "%s: %d of %d vertices on the chest follow the body, not the head" % [id, on_body, below])
+			assert_gt(middle, 0, "%s hangs past the neck" % id)
+			assert_eq(on_neck, middle, "%s: %d of %d vertices under the chin follow the neck" % [id, on_neck, middle])
+
+
+## The LOD0 of built style [param id]: {"points", "head": each vertex's
+## weight on the head bone, "body": on BODY_BONES, "neck": on neck_01}.
+func _bone_shares(id: String) -> Dictionary:
+	var mesh: Dictionary = _meshes(_built.path_join(id + ".glb")).get(id, {})
+	var binds: PackedStringArray = mesh.binds
+	var points: PackedVector3Array = mesh.arrays[Mesh.ARRAY_VERTEX]
+	var bones: PackedInt32Array = mesh.arrays[Mesh.ARRAY_BONES]
+	var weights: PackedFloat32Array = mesh.arrays[Mesh.ARRAY_WEIGHTS]
+	var per := bones.size() / points.size()
+	var head := PackedFloat32Array()
+	var body := PackedFloat32Array()
+	var neck := PackedFloat32Array()
+	for i in points.size():
+		var on_head := 0.0
+		var on_body := 0.0
+		var on_neck := 0.0
+		for k in per:
+			var bone := binds[bones[i * per + k]]
+			if bone == "head":
+				on_head += weights[i * per + k]
+			elif bone in BODY_BONES:
+				on_body += weights[i * per + k]
+			if bone == "neck_01":
+				on_neck += weights[i * per + k]
+		head.append(on_head)
+		body.append(on_body)
+		neck.append(on_neck)
+	return {"points": points, "head": head, "body": body, "neck": neck}
 
 
 func test_the_braid_hangs_and_the_mane_falls_over_the_forehead() -> void:
@@ -321,17 +452,41 @@ func test_the_braid_hangs_and_the_mane_falls_over_the_forehead() -> void:
 	assert_eq(on_forehead(receding), 0, "the receding hair leaves it bare")
 
 
+func test_a_mirrored_braid_is_made_on_either_side() -> void:
+	if not _built_ok():
+		return
+	assert_true(_data(TWIN).braids.size() == 1 and _data(TWIN).braids[0].get("mirror", false),
+			"%s's data gives one braid, mirrored" % TWIN)
+	var points: PackedVector3Array = _meshes(_built.path_join(TWIN + ".glb"))[TWIN].arrays[Mesh.ARRAY_VERTEX]
+	var sums := {"left": Vector3.ZERO, "right": Vector3.ZERO}
+	var counts := {"left": 0, "right": 0}
+	for point in points:
+		if point.y < COLLAR - HANGS:
+			var side := "left" if point.x > 0.0 else "right"
+			sums[side] += point
+			counts[side] += 1
+	assert_gt(counts.left, 0, "a braid hangs past the left shoulder")
+	assert_gt(counts.right, 0, "and one past the right")
+	if counts.left == 0 or counts.right == 0:
+		return
+	var left: Vector3 = sums.left / counts.left
+	var right: Vector3 = sums.right / counts.right
+	assert_lt(left.distance_to(Vector3(-right.x, right.y, right.z)), MIRRORED,
+			"the two hang as mirror images: %s and %s" % [left, right])
+
+
 func test_no_hair_stands_far_off_the_top_of_the_head() -> void:
 	if not _built_ok():
 		return
-	for id in _style_ids():
+	for id in _style_ids("hair"):
 		var points: PackedVector3Array = _meshes(_built.path_join(id + ".glb"))[id].arrays[Mesh.ARRAY_VERTEX]
 		var reach := 0.0
 		for point in points:
 			if point.y > TOP:
 				reach = maxf(reach, point.distance_to(CRANIUM))
-		assert_lt(reach, TOP_REACH, "%s: on top of the head, hair reaches %.3f m from the cranium's middle (at most %.2f)"
-				% [id, reach, TOP_REACH])
+		var most := CREST_REACH if id == CREST else TOP_REACH
+		assert_lt(reach, most, "%s: on top of the head, hair reaches %.3f m from the cranium's middle (at most %.2f)"
+				% [id, reach, most])
 
 
 func test_the_same_data_gives_the_same_files() -> void:
@@ -348,6 +503,34 @@ func test_the_same_data_gives_the_same_files() -> void:
 				FileAccess.get_sha256(_scratch("second").path_join(file)), "%s is the same" % file)
 
 
+func test_the_approved_styles_are_what_it_builds() -> void:
+	if not _built_ok():
+		return
+	var assets: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(MANIFEST)).assets
+	var approved := 0
+	# Their meshes: a sidecar built outside the repo names the texture beside it.
+	for id in _style_ids():
+		var file := id + ".glb"
+		if assets.get("res://assets/hair/" + file, {}).get("status", "") != "approved":
+			continue
+		approved += 1
+		assert_eq(FileAccess.get_sha256(_built.path_join(file)), FileAccess.get_sha256("res://assets/hair/" + file),
+				"the approved %s is what the tool builds" % file)
+	assert_gt(approved, 0, "some styles are approved")
+
+
+func test_the_short_styles_caps_lie_off_the_skin() -> void:
+	if not _built_ok():
+		return
+	for id in SHORT:
+		var found := RegEx.create_from_string("build_hair.py: %s: .*its cap (-?[0-9.]+) mm off the skin" % id).search(
+				_run_output[1])
+		assert_not_null(found, "the tool says how far %s's cap lies off the skin" % id)
+		if found != null:
+			assert_gt(found.get_string(1).to_float() / 1000.0, CAP_CLEAR,
+					"%s's cap lies %s mm off the skin (at least %.1f)" % [id, found.get_string(1), CAP_CLEAR * 1000.0])
+
+
 func test_it_names_a_field_or_a_style_it_does_not_know() -> void:
 	if not _has_blender():
 		pending("Blender is not installed")
@@ -361,6 +544,37 @@ func test_it_names_a_field_or_a_style_it_does_not_know() -> void:
 	var unknown := _blender(TOOL, ["--out", _scratch("none"), "--only", "hair_bald_spot"])
 	assert_ne(unknown[0], 0)
 	assert_string_contains(unknown[1], "hair_bald_spot")
+	for field: String in ["cap", "stubble"]:
+		var capped := _data(STYLE)
+		capped[field] = {"hairline": [[0, 22], [180, -56]], "grit": 2}
+		_write(_scratch(field).path_join(STYLE + ".json"), JSON.stringify(capped))
+		var refused := _blender(TOOL, ["--out", _scratch(field + "_out"), "--styles", _scratch(field)])
+		assert_ne(refused[0], 0, "a %s with a field it does not know is refused" % field)
+		assert_string_contains(refused[1], "grit")
+	var bun := _data(TIED)
+	bun.buns[0]["turn"] = 2
+	_write(_scratch("bun").path_join(TIED + ".json"), JSON.stringify(bun))
+	var bun_run := _blender(TOOL, ["--out", _scratch("bun_out"), "--styles", _scratch("bun")])
+	assert_ne(bun_run[0], 0, "a bun with a field it does not know is refused")
+	assert_string_contains(bun_run[1], "turn")
+	var tail := _data(TAILED)
+	tail.tails[0].tie["colour"] = "red"
+	_write(_scratch("tail").path_join(TAILED + ".json"), JSON.stringify(tail))
+	var tail_run := _blender(TOOL, ["--out", _scratch("tail_out"), "--styles", _scratch("tail")])
+	assert_ne(tail_run[0], 0, "a tail's tie with a field it does not know is refused")
+	assert_string_contains(tail_run[1], "colour")
+	var untied := _data(TAILED)
+	untied.tails[0].erase("radius")
+	_write(_scratch("untied").path_join(TAILED + ".json"), JSON.stringify(untied))
+	var untied_run := _blender(TOOL, ["--out", _scratch("untied_out"), "--styles", _scratch("untied")])
+	assert_ne(untied_run[0], 0, "a tail needs a radius")
+	assert_string_contains(untied_run[1], "radius")
+	var falling := _data(BEARD)
+	falling.area.back = [[30, 80], [-30, 82]]
+	_write(_scratch("falling").path_join(BEARD + ".json"), JSON.stringify(falling))
+	var back := _blender(TOOL, ["--out", _scratch("falling_out"), "--styles", _scratch("falling")])
+	assert_ne(back[0], 0, "a beard's \"back\" line runs from the bottom up")
+	assert_string_contains(back[1], "back")
 	var renamed := _data(STYLE)
 	renamed.id = "hair_other"
 	_write(_scratch("renamed").path_join(STYLE + ".json"), JSON.stringify(renamed))

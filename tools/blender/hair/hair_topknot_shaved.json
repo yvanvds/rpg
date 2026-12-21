@@ -1,0 +1,41 @@
+{
+	"id": "hair_topknot_shaved",
+	"name": "Topknot, shaved sides",
+	"replaces": ["hair_topknot_shaved_sides_4"],
+	"seed": 73,
+	"_comment": "A warrior's topknot: the sides and the nape shaved to stubble, the hair on top combed up to a knot tied on the crown.",
+	"hairline": [[0, 22], [24, 21], [36, 32], [55, 42], [90, 47], [125, 43], [145, 32], [160, 14], [170, 2], [180, -4]],
+	"edge": {"fade": 6, "ragged": 2},
+	"whorl": [180, 78],
+	"cap": {"lift": 0.3, "grain": [2, 2], "subdivisions": [5, 4, 3]},
+	"stubble": {"hairline": [[0, 22], [30, 20], [48, 14], [60, 0], [70, -14], [80, -17], [100, -20], [112, -36], [130, -50], [180, -56]], "edge": {"fade": 8, "ragged": 2.5}, "lift": 0.1, "subdivisions": [5, 4, 3], "grain": [1, 2], "cover": 0.42, "tone": 0.8, "dots": true},
+	"layers": [
+		{
+			"_comment": "The front of the strip: from the hairline up over the top, to the knot.",
+			"mirror": true, "clumps": 6, "width": [2.6, 3.2, 1.8], "vary": 0.3, "thickness": 0.8, "twist": 8, "jitter": 0.4, "wave": [0.2, 1.0], "gather": [2, 0.4], "start": [0.0, 0.02], "length": [0.98, 1.0], "shade": 0.8, "root": 1.4, "fray": 0.02, "tip": 0.7,
+			"guides": [
+				[[0, 23, 0.1], [0, 44, 0.6], [0, 64, 0.8], ["p", 0, 0.6, 9.8]],
+				[[26, 23, 0.1], [30, 44, 0.6], [40, 64, 0.8], ["p", 0.7, 0.9, 9.8]],
+				[[50, 41, 0.1], [62, 54, 0.6], [80, 66, 0.8], ["p", 1.1, 1.6, 9.8]],
+				[[90, 48, 0.1], [100, 58, 0.6], [115, 68, 0.8], ["p", 1.2, 2.4, 9.8]]
+			]
+		},
+		{
+			"_comment": "The back of the strip: up from where the stubble ends, to the knot.",
+			"mirror": true, "clumps": 5, "width": [2.6, 3.2, 1.8], "vary": 0.3, "thickness": 0.8, "twist": 8, "jitter": 0.4, "wave": [0.2, 1.0], "gather": [2, 0.4], "start": [0.0, 0.02], "length": [0.98, 1.0], "shade": 0.75, "root": 1.4, "fray": 0.02, "tip": 0.7,
+			"guides": [
+				[[92, 47, 0.1], [104, 56, 0.6], [120, 64, 0.7], ["p", 1.2, 2.5, 9.6]],
+				[[146, 30, 0.1], [150, 46, 0.6], [156, 62, 0.7], ["p", 0.8, 3.1, 9.5]],
+				[[180, -3, 0.1], [180, 22, 0.6], [180, 46, 0.7], ["p", 0, 3.3, 9.5]]
+			]
+		}
+	],
+	"buns": [
+		{
+			"_comment": "The knot: the gathered hair wound once and a bit round itself, tied at its foot.",
+			"centre": ["p", 0, 2.6, 12.4], "axis": [180, 78], "size": [3.0, 5.4], "turns": 1.2,
+			"clumps": 9, "width": [2.0, 2.8, 1.2], "vary": 0.25, "thickness": 1.0, "twist": 10, "jitter": 0.3, "shade": 0.75, "root": 0.6, "fray": 0.15, "tip": 0.35,
+			"tie": {"radius": 1.6, "width": 1.2}
+		}
+	]
+}

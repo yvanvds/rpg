@@ -1,0 +1,48 @@
+{
+	"id": "hair_half_up_knot",
+	"name": "Half-up knot",
+	"replaces": ["hair_half_up_knot_3"],
+	"seed": 97,
+	"_comment": "Long straight hair: the top half combed back to a small knot at the back of the crown, the rest falling straight down the back and over the shoulders.",
+	"hairline": [[0, 22], [30, 20], [48, 14], [60, 0], [70, -14], [80, -17], [100, -20], [112, -36], [130, -50], [180, -56]],
+	"edge": {"fade": 8, "ragged": 2.5},
+	"whorl": [180, 50],
+	"cap": {"lift": 0.3, "grain": [2, 2]},
+	"layers": [
+		{
+			"_comment": "Under: the back's hair, from under the knot straight down between the shoulder blades.",
+			"mirror": true, "clumps": 10, "width": [3.0, 4.6, 3.0], "vary": 0.35, "thickness": 1.0, "twist": 10, "jitter": 0.8, "wave": [0.3, 1.0], "gather": [2, 0.4], "start": [0.0, 0.03], "length": [0.85, 1.0], "shade": 0.7, "root": 2.0, "fray": 0.3, "tip": 0.45,
+			"guides": [
+				[[180, 34, 0.2], [180, 0, 1.0], [180, -30, 1.4], ["p", 0.4, 11.6, -14], ["p", 0.7, 13.4, -27], ["p", 0.8, 14.0, -42]],
+				[[145, 28, 0.2], [148, -4, 1.0], [152, -30, 1.4], ["p", 4.6, 10.6, -14], ["p", 5.6, 12.8, -27], ["p", 5.8, 13.8, -41]],
+				[[112, 14, 0.2], [118, -12, 1.0], [126, -34, 1.4], ["p", 8.0, 7.2, -14], ["p", 9.6, 10.8, -26], ["p", 10.0, 12.6, -39]]
+			]
+		},
+		{
+			"_comment": "Over the shoulders: the hair from behind the ears that falls in front.",
+			"mirror": true, "clumps": 6, "width": [3.0, 4.4, 3.0], "vary": 0.3, "thickness": 1.1, "twist": 12, "jitter": 0.6, "wave": [0.3, 1.0], "gather": [2, 0.4], "length": [0.88, 1.0], "shade": 0.75, "root": 1.8, "fray": 0.3, "tip": 0.45,
+			"guides": [
+				[[94, -6, 0.2], [108, -16, 1.0], [120, -30, 1.5], ["p", 8.4, 2.8, -12], ["p", 9.6, -2.4, -21], ["p", 9.0, -8.6, -29], ["p", 8.0, -11.4, -40]],
+				[[102, -2, 0.2], [114, -12, 1.0], [126, -26, 1.6], ["p", 9.6, 3.8, -12], ["p", 11.6, -1.0, -21], ["p", 11.8, -7.2, -29], ["p", 11.2, -10.8, -39]]
+			]
+		},
+		{
+			"_comment": "The top half: from the hairline back over the top and above the ears, to the knot.",
+			"mirror": true, "clumps": 10, "width": [2.6, 3.4, 1.8], "vary": 0.3, "thickness": 0.8, "twist": 8, "jitter": 0.4, "wave": [0.2, 1.0], "gather": [2, 0.4], "start": [0.0, 0.02], "length": [0.98, 1.0], "shade": 0.8, "root": 1.8, "fray": 0.02, "tip": 0.7,
+			"guides": [
+				[[0, 22, 0.1], [0, 50, 0.7], [0, 80, 0.9], [180, 62, 1.0], ["p", 0, 6.6, 8.4]],
+				[[32, 19, 0.1], [40, 48, 0.7], [80, 68, 0.9], [160, 58, 1.0], ["p", 0.7, 6.7, 8.2]],
+				[[62, -4, 0.1], [76, 22, 0.7], [110, 40, 0.9], [150, 46, 1.0], ["p", 1.1, 6.9, 7.7]],
+				[[80, -17, 0.1], [96, 6, 0.8], [122, 24, 1.0], [152, 38, 1.1], ["p", 1.1, 7.1, 7.1]]
+			]
+		}
+	],
+	"buns": [
+		{
+			"_comment": "The knot: small, wound once round, tied at its foot.",
+			"centre": ["p", 0, 8.6, 8.8], "axis": [180, 35], "size": [2.6, 4.6], "turns": 1.2,
+			"clumps": 8, "width": [1.8, 2.6, 1.2], "vary": 0.25, "thickness": 1.0, "twist": 10, "jitter": 0.3, "shade": 0.75, "root": 0.6, "fray": 0.15, "tip": 0.35,
+			"tie": {"radius": 1.4, "width": 1.0}
+		}
+	]
+}
