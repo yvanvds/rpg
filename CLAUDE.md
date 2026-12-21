@@ -84,11 +84,15 @@ prints, by which CI decides too. Where a test goes:
 - A `test_*.gd` anywhere else under `tests/` is in neither set: gate 2
   refuses to start.
 
-Measured on the owner's machine (24 cores, so 8 checks at a time and 4 shards,
-Blender installed) with nothing else running (#237): gate 1 takes about 21 s
-(93 s with one check after another, #184), and gate 2 about 100 s with
-`RPG_SKIP_LLM_TESTS=1` (405 s before the asset tests left it), or
-360 to 430 s with `--assets`. The live-LLM tests run after the shards, in one
+Measured on the owner's machine (24 cores, so 8 checks at a time, and 12
+shards for the game tests or 4 with `--assets`; Blender installed) with
+nothing else running: gate 1 takes about 21 s (93 s with one check after
+another, #184), and gate 2 about 45 s with `RPG_SKIP_LLM_TESTS=1` (#239; 93 s
+on 4 shards, 64 s on 6, 55 s on 8), or 360 to 430 s with `--assets` (#237).
+`tools/run_tests.py` gives the game tests one shard per 2 cores, at most 12,
+because each keeps less than half a core busy; with `--assets` it gives the
+run one per 6 cores, at most 4, because a Blender shard keeps about 4 busy.
+The live-LLM tests run after the shards, in one
 process with the caller's `user://`; in #181 they added about 235 s. In one
 process (`godot --headless -s addons/gut/gut_cmdln.gd -gdir=res://tests -gexit`,
 as CI runs them; `-gdir=res://tests/assets` for the asset tests), the game
@@ -98,8 +102,10 @@ least twice these times before cutting it off.
 Most of the asset tests' time is the tests that run Blender
 (`tests/assets/test_build_hair.gd`, 240 to 300 s, and
 `tests/assets/test_cleanup_*.gd`); the game tests' longest is
-`tests/test_village_walk.gd`, about 40 s. A run takes at least as long as its
-longest script, so split a script that grows past a shard's share.
+`tests/test_village_walk.gd`, about 42 s, which on 12 shards runs alone in
+one and is what the run waits for. A run takes at least as long as its
+longest script, so split a script that grows past a shard's share (about
+30 s for the game tests on 12 shards).
 `tools/run_tests.py` deals the scripts out by the times in its `SECONDS`;
 each run prints its slowest scripts, timed whole with `before_all()` and
 `after_all()`, and the ones far off from `SECONDS`: update it from those.
@@ -168,11 +174,14 @@ own worktree, `~/.cache/work-issues/rpg/lane-<x>` on branch `wi/lane-<x>`
   theme errors, because the theme loads before the fonts are imported; they
   are harmless, and the next run doesn't print them.
 - Setup (every batch): none; gate 1 reimports what changed.
-- Load (measured again in #184): with both gates running in two lanes at
-  once, each lane took about 385 s (gate 1 about 22 s, gate 2 about 360 s),
-  against about 290 s for one checkout alone (gate 2's part from #181). The
-  load average peaked near 46 on 24 cores, at least 17 GB of the 61 GB of
-  memory stayed available, and no test failed under it. Don't raise `--jobs`
+- Load (measured again in #239): with both gates running in two lanes at
+  once, each lane took 72 to 75 s (gate 1 26 to 28 s, gate 2 about 46 s on
+  its 12 shards), against about 65 s for one checkout alone; on 4, 6 and 8
+  shards gate 2 took 95, 68 and 59 s there, about as long as alone. The load
+  average peaked near 10 on 24 cores, at least 35 GB of the 61 GB of memory
+  stayed available, and no test failed under it. With the Blender tests in
+  (#184, now `--assets`), each lane took about 385 s, the load average
+  peaked near 46 and at least 17 GB stayed available. Don't raise `--jobs`
   or `--shards` in a lane.
 - Env for parallel runs, in every command:
   `XDG_DATA_HOME=$HOME/.cache/work-issues/rpg/xdg-data/lane-<x>`,

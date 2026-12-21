@@ -38,9 +38,11 @@ runs nothing all fail the gate.
   live isolation test would pass vacuously). Each process's output (<shard>.log),
   JUnit results (<shard>.xml) and script times (<shard>.times) are kept beside
   them until the next run.
-- **Shards**: by default one per CORES_PER_SHARD cores, at most MAX_SHARDS, so
-  that two lanes can run this at once. The scripts are dealt out by SECONDS,
-  the longest first, the same way every time, and each shard runs its own
+- **Shards**: by default, for the game tests one per GAME_CORES_PER_SHARD
+  cores, at most GAME_MAX_SHARDS, and with --assets one per
+  ASSET_CORES_PER_SHARD cores, at most ASSET_MAX_SHARDS, so that two lanes
+  can run this at once (#239). The scripts are dealt out by SECONDS, the
+  longest first, the same way every time, and each shard runs its own
   longest first. A run takes at least as long as its longest script, so split
   one that outgrows a shard's share.
 - **Script times**: a GUT hook, tools/gut_script_times.gd, times each script
@@ -68,9 +70,14 @@ import xml.etree.ElementTree as ET
 PROG = "run_tests.py"
 REPO = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
-# A shard that cleans models up in Blender keeps about 4 cores busy.
-CORES_PER_SHARD = 6
-MAX_SHARDS = 4
+# How many shards a run has by default: one per so many cores, at most so
+# many. A shard of game tests keeps less than half a core busy, and on 12 the
+# longest script, alone in its shard, is what the run waits for (#239). A
+# shard that cleans models up in Blender (--assets) keeps about 4 busy.
+GAME_CORES_PER_SHARD = 2
+GAME_MAX_SHARDS = 12
+ASSET_CORES_PER_SHARD = 6
+ASSET_MAX_SHARDS = 4
 
 TESTS_DIR = "tests"
 ASSETS_DIR = "tests/assets"
@@ -210,8 +217,11 @@ def llm_tests_run():
     return os.environ.get(SKIP_LLM, "") in ("", "0") and shutil.which("claude") is not None
 
 
-def default_shards():
-    return max(1, min(MAX_SHARDS, len(os.sched_getaffinity(0)) // CORES_PER_SHARD))
+def default_shards(assets=False):
+    """How many shards a run of the game tests has by default here, or with
+    [assets] one of both sets: by the cores this process may use."""
+    per, most = (ASSET_CORES_PER_SHARD, ASSET_MAX_SHARDS) if assets else (GAME_CORES_PER_SHARD, GAME_MAX_SHARDS)
+    return max(1, min(most, len(os.sched_getaffinity(0)) // per))
 
 
 def deal(scripts, count):
@@ -368,8 +378,9 @@ def wait(runs, may_skip):
 
 def main():
     parser = argparse.ArgumentParser(prog=PROG, description=__doc__.splitlines()[0])
-    parser.add_argument("--shards", type=int, default=default_shards(),
-                        help="how many processes to share the scripts over (default here: %(default)s)")
+    parser.add_argument("--shards", type=int,
+                        help="how many processes to share the scripts over (default here: "
+                             f"{default_shards()}, or {default_shards(True)} with --assets)")
     parser.add_argument("--assets", action="store_true",
                         help="run the asset tests (tests/assets/) too: for a change to an asset tool or an asset")
     parser.add_argument("--list", action="store_true", help="print each shard's scripts, and run nothing")
@@ -377,6 +388,8 @@ def main():
                         help="print the paths of the asset tools and assets (git pathspecs), and run nothing")
     parser.add_argument("--godot", default="godot", help="the Godot to run (default: the one on PATH)")
     args = parser.parse_args()
+    if args.shards is None:
+        args.shards = default_shards(args.assets)
     if args.shards < 1:
         parser.error("--shards must be at least 1")
     if args.asset_paths:
