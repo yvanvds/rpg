@@ -26,6 +26,11 @@ extends GutTest
 ##   (tests/test_long_hair.gd measures it, within its limits).
 ## - The buzz cut is a thin layer on the scalp, and the crest's sides are
 ##   shaved to stubble while its middle stands up.
+## - The known defects fixed (#222): the curls cover the whole head, from
+##   the crown to the nape and the hairline, not a ring round the top; the
+##   stubble and the buzz cut are drawn in dots (the vertex colour's blue
+##   is 0), and no other hair is (tests/test_build_hair.gd checks that
+##   their scalp caps stay off the skin).
 
 const BASE_BODY := preload("res://scenes/characters/base_body.tscn")
 const LONG_HAIR := preload("res://tests/test_long_hair.gd")
@@ -88,6 +93,28 @@ const SIDES := [1.70, 1.78]
 const STUBBLE_LIFT := 0.003
 const CROWN := 1.798
 const CREST_HEIGHT := 0.06
+## The curly styles (#222), and how far off the skin (metres) a vertex
+## stands that is a curl rather than the cap under them (its lift is 5 mm).
+const CURLY: Array[String] = ["hair_short_curls", "hair_springy_curls"]
+const CURL_LIFT := 0.008
+## The patches of the scalp each must have curls in: [CURL_PATCH] degrees
+## square, seen from the cranium's middle, the middle of each at least
+## [CURL_INSIDE] degrees inside the style's hairline (tools/blender/hair/),
+## and under [CURL_TOP] (round the whorl, where the clumps begin, they are
+## not counted). Before #222 the curls rolled up in a ring round the top of
+## the head, and the patches along the nape and the forehead had none.
+const CRANIUM := Vector3(0.0, 1.72, 0.05)
+const CURL_PATCH := 10.0
+const CURL_INSIDE := 6.0
+const CURL_TOP := 70.0
+## Of the patches in each band of elevation round the head, at least
+## [CURL_BAND] have curls (#222: the two bands along the nape had none),
+## and of all of them [CURL_ALL].
+const CURL_BAND := 0.6
+const CURL_ALL := 0.85
+## The styles drawn in dots where (#222): everywhere, or where they are
+## stubble (the tied-up topknot's shaved sides too, #220).
+const DOTS := {"hair_buzz_cut": "everywhere", "hair_crest": "stubble", "hair_topknot_shaved": "stubble"}
 
 var _model: Node3D
 
@@ -293,12 +320,7 @@ func test_short_hair_stays_out_of_the_body_and_the_breastplate() -> void:
 
 
 func test_the_buzz_cut_is_thin_and_the_crest_has_shaved_sides() -> void:
-	var body: MeshInstance3D = _skeleton().find_child("Body", true, false)
-	var skin := {"positions": PackedVector3Array(), "normals": PackedVector3Array()}
-	for surface in body.mesh.get_surface_count():
-		var arrays := body.mesh.surface_get_arrays(surface)
-		skin.positions.append_array(arrays[Mesh.ARRAY_VERTEX])
-		skin.normals.append_array(arrays[Mesh.ARRAY_NORMAL])
+	var skin := _skin()
 	var buzz := _lift(HairStyle.find("hair_buzz_cut").get_lod_mesh(0), skin)
 	var thickest := 0.0
 	for lift in buzz.lifts:
@@ -330,3 +352,113 @@ static func _lift(mesh: Mesh, skin: Dictionary) -> Dictionary:
 		var i := nearest[n]
 		lifts.append(INF if i < 0 else (points[n] - skin.positions[i]).dot(skin.normals[i]))
 	return {"points": points, "lifts": lifts}
+
+
+
+func test_the_curls_cover_the_whole_head() -> void:
+	var skin := _skin()
+	for id in CURLY:
+		var hairline: Array = _style_data(id).hairline
+		var found := _lift(HairStyle.find(id).get_lod_mesh(0), skin)
+		var curled := {}
+		for i in found.points.size():
+			if found.lifts[i] > CURL_LIFT:
+				curled[_patch(found.points[i])] = true
+		# Each band of elevation, round the head: how many of its patches
+		# inside the hairline have curls.
+		var all := 0
+		var covered := 0
+		var elevation := -90.0
+		while elevation + CURL_PATCH <= CURL_TOP:
+			var patches := 0
+			var with_curls := 0
+			var azimuth := -180.0
+			while azimuth < 180.0:
+				var line := maxf(_hairline_at(hairline, absf(azimuth)), _hairline_at(hairline, absf(azimuth + CURL_PATCH)))
+				if elevation + CURL_PATCH / 2.0 >= line + CURL_INSIDE:
+					patches += 1
+					with_curls += 1 if curled.has(Vector2i(int(azimuth), int(elevation))) else 0
+				azimuth += CURL_PATCH
+			if patches > 0:
+				var share := float(with_curls) / patches
+				assert_gte(share, CURL_BAND, "%s, elevation %d to %d: curls on %d of %d patches (at least %d%%)"
+						% [id, elevation, elevation + CURL_PATCH, with_curls, patches, CURL_BAND * 100.0])
+				all += patches
+				covered += with_curls
+			elevation += CURL_PATCH
+		assert_gt(all, 100, "%s: the patches inside its hairline are counted" % id)
+		assert_gte(float(covered) / maxi(all, 1), CURL_ALL, "%s: curls on %d of %d patches of the scalp (at least %d%%)"
+				% [id, covered, all, CURL_ALL * 100.0])
+
+
+## The patch of the scalp [param point] (the neutral body's space) lies over:
+## its azimuth's and elevation's lower ends (degrees, as the style's data
+## files give them), [constant CURL_PATCH] apart.
+static func _patch(point: Vector3) -> Vector2i:
+	var towards := (point - CRANIUM).normalized()
+	var azimuth := rad_to_deg(atan2(towards.x, towards.z))
+	var elevation := rad_to_deg(asin(clampf(towards.y, -1.0, 1.0)))
+	return Vector2i(int(floorf((azimuth + 180.0) / CURL_PATCH) * CURL_PATCH - 180.0),
+			int(floorf((elevation + 90.0) / CURL_PATCH) * CURL_PATCH - 90.0))
+
+
+## The elevation of [param hairline] ([azimuth, elevation] points) at
+## [param azimuth], as tools/blender/hair_scalp.py reads it.
+static func _hairline_at(hairline: Array, azimuth: float) -> float:
+	for i in range(1, hairline.size()):
+		if azimuth <= hairline[i][0]:
+			var share := inverse_lerp(float(hairline[i - 1][0]), float(hairline[i][0]), azimuth)
+			return lerpf(hairline[i - 1][1], hairline[i][1], share)
+	return hairline[-1][1]
+
+
+func _style_data(id: String) -> Dictionary:
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://tools/blender/hair/%s.json" % id))
+	return parsed if parsed is Dictionary else {}
+
+
+func test_stubble_and_the_buzz_cut_are_drawn_in_dots() -> void:
+	var skin := _skin()
+	for id: String in STYLES + ["hair_topknot_shaved"]:
+		for lod in BUDGET.size():
+			var arrays := HairStyle.find(id).get_lod_mesh(lod).surface_get_arrays(0)
+			var colours: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+			var dotted := 0
+			var strands := 0
+			for colour in colours:
+				if colour.b < 0.05:
+					dotted += 1
+				elif is_equal_approx(colour.b, colour.r):
+					strands += 1
+			assert_eq(dotted + strands, colours.size(), "%s LOD%d: the blue is 0 (dots) or repeats the red" % [id, lod])
+			match DOTS.get(id, ""):
+				"everywhere":
+					assert_eq(dotted, colours.size(), "%s LOD%d is drawn in dots" % [id, lod])
+				"stubble":
+					assert_gt(dotted, 0, "%s LOD%d's stubble is drawn in dots" % [id, lod])
+					assert_gt(strands, 0, "%s LOD%d's hair is drawn in strands" % [id, lod])
+				_:
+					assert_eq(dotted, 0, "%s LOD%d is drawn in strands" % [id, lod])
+	# Where the crest is shaved, it is dots.
+	var crest := _lift(HairStyle.find("hair_crest").get_lod_mesh(0), skin)
+	var colours: PackedColorArray = HairStyle.find("hair_crest").get_lod_mesh(0).surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+	var sides := 0
+	var dots := 0
+	for i in crest.points.size():
+		var point: Vector3 = crest.points[i]
+		if absf(point.x) > CREST_SIDE and point.y > SIDES[0] and point.y < SIDES[1]:
+			sides += 1
+			dots += 1 if colours[i].b < 0.05 else 0
+	assert_gt(sides, 0, "the crest has stubble on the sides")
+	assert_eq(dots, sides, "the crest's sides are dots: %d of %d vertices" % [dots, sides])
+
+
+## The neutral body's skin: its "positions" and "normals".
+func _skin() -> Dictionary:
+	var body: MeshInstance3D = _skeleton().find_child("Body", true, false)
+	var skin := {"positions": PackedVector3Array(), "normals": PackedVector3Array()}
+	for surface in body.mesh.get_surface_count():
+		var arrays := body.mesh.surface_get_arrays(surface)
+		skin.positions.append_array(arrays[Mesh.ARRAY_VERTEX])
+		skin.normals.append_array(arrays[Mesh.ARRAY_NORMAL])
+	return skin

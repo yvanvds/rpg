@@ -38,13 +38,22 @@ same number of points):
                  growing to that radius, from that share of its length on
     roll         [cm, turns, from]: from that share of its length on, its
                  end rolls up in a flat spiral lying on the sheet, the circle
-                 that radius at first, narrowing (#204): tight curls
+                 that radius at first, narrowing (#204): tight curls. A
+                 fourth number, degrees, stands the spiral up off the sheet
+                 (#222; 90: upright, a loop over its root), so that seen from
+                 above it is not a flat whorl
     gather       [clumps, share]: so many neighbours at a time lean together
                  towards their tips, by that share, and sway and curl alike:
                  bigger locks, with gaps between them, instead of a curtain
     start        [earliest, latest], the share of the curve where a clump
                  begins: roots spread over the scalp instead of in one row
+    scatter      true: the roots spread evenly over "start" and across the
+                 guides (a golden-ratio lattice), not at random (#222): short
+                 curls that cover the head without bare patches
     length       [shortest, longest], the share of the curve a clump follows
+    span         [shortest, longest], in place of "length": the share of the
+                 curve a clump follows from where it begins (#222), so that
+                 clumps that begin far along it are as long as the others
     flick        cm the tips turn outwards
     root, fray   cm over which a clump's strands begin at its root (1.5), and
                  the share of it over which they end at its tip (0.2)
@@ -127,7 +136,8 @@ import hair_scalp  # noqa: E402
 PROG = "hair_clumps.py"
 CM = 0.01
 LAYER_FIELDS = {"_comment", "guides", "clumps", "width", "vary", "thickness", "twist", "jitter", "wave", "curl",
-                "roll", "gather", "start", "length", "flick", "root", "fray", "tip", "mirror", "shade", "tone", "spread"}
+                "roll", "gather", "start", "scatter", "length", "span", "flick", "root", "fray", "tip", "mirror",
+                "shade", "tone", "spread"}
 # A clump's own fields, which a bun's and a tail's clumps take too (#220).
 CLUMP_FIELDS = {"_comment", "clumps", "width", "vary", "thickness", "twist", "jitter", "wave", "curl", "flick",
                 "root", "fray", "tip", "shade", "tone"}
@@ -197,6 +207,9 @@ LIMIT_REACH = 0.03
 BUN_FOOT = 0.8
 TAIL_WIDEST = 0.3
 TIE_SHADE = 0.45
+# A layer's "scatter" (#222) steps each clump's start on by this share of its
+# range: the golden ratio's, so that no two land near one another.
+SCATTER_STEP = (math.sqrt(5.0) - 1.0) / 2.0
 
 
 def fail(message):
@@ -586,8 +599,12 @@ def rolled(line, spec, rng, hand):
     at first and narrowing to a quarter of it, each round a clump's
     thickness further out, so the rounds lie on one another rather than in
     one another: a curl's end seen face-on, as in tight curls. [hand] is
-    which way it turns."""
-    radius, turns, begin = spec["roll"]
+    which way it turns. A fourth number in the roll (#222) stands the
+    spiral up by so many degrees, about the line's own direction: at 90 it
+    is upright, a loop that rises over where it begins, its rounds side by
+    side."""
+    radius, turns, begin = spec["roll"][:3]
+    stand = math.radians(spec["roll"][3]) if len(spec["roll"]) > 3 else 0.0
     radius *= CM * rng.uniform(0.8, 1.2)
     turns *= rng.uniform(0.85, 1.15)
     along = arc(line)
@@ -600,6 +617,9 @@ def rolled(line, spec, rng, hand):
     tangent = line[first + 1] - line[first - 1]
     tangent = unit_rows(tangent - out * (tangent @ out))
     across = numpy.cross(tangent, out)
+    if stand:
+        across, out = (across * math.cos(stand) + out * math.sin(stand) * hand,
+                       out * math.cos(stand) - across * math.sin(stand) * hand)
     start = line[first]
     centre = start + across * radius * hand
     count = max(int(turns * 40), 8)
@@ -643,7 +663,12 @@ def layer_clumps(layer, rng, rest):
             left -= 1
             spot = (i + 0.5 + rng.uniform(-0.35, 0.35)) / count
             begin = rng.uniform(earliest, latest)
+            if layer.get("scatter"):
+                begin = earliest + (latest - earliest) * ((i + 0.5) * SCATTER_STEP % 1.0)
             reach = shortest + (longest - shortest) * (0.65 * shared["reach"] + 0.35 * rng.uniform(0, 1))
+            if "span" in layer:
+                low, high = layer["span"]
+                reach = min(begin + low + (high - low) * (reach - shortest) / max(longest - shortest, 1e-9), 1.0)
             lift = rng.uniform(0, 0.8) * layer["thickness"] * CM
             lines = []
             for where in (spot, shared["spot"]):
@@ -985,12 +1010,28 @@ def subdivisions_of(cap, index, lod):
     return lod["cap"] if cap["subdivisions"] is None else cap["subdivisions"][index]
 
 
+def cap_clearance(cap, rest):
+    """How far (metres) the scalp cap [cap] (a hair_scalp.Piece) lies off
+    the skin of [rest] (a Rest) at least, where it is as solid as it gets,
+    at its faces' middles (#222): the cap's faces are flat, and at the
+    coarsest cap one sagged to 0.07 mm under the skin behind the ear, which
+    showed through a gap between the clumps."""
+    solid = cap.cover >= cap.cover.max() - 0.01
+    faces = [list(face) for face in cap.faces if solid[list(face)].all()]
+    if not faces:
+        return None
+    depth, _ = rest.depth(numpy.array([cap.vertices[face].mean(axis=0) for face in faces]))
+    return float(depth.min())
+
+
 def sculpt(style, rest):
     """[style] (hair_scalp.load_style()) on [rest] (a Rest), at each of LODS:
     one mesh object per level of detail, named <id>, <id>_lod1 and so on, of
     the strand material, in the neutral body's space. Returns them, how
-    many clumps the layers, buns and tails have, and each level's anchors
-    (hair_scalp.Piece: an (n, 3) array in the order of its vertices)."""
+    many clumps the layers, buns and tails have, each level's anchors
+    (hair_scalp.Piece: an (n, 3) array in the order of its vertices), and
+    how far LOD0's scalp cap lies off the skin at least (cap_clearance(); a
+    beard's: None)."""
     check(style)
     rng = numpy.random.default_rng(style.get("seed", 0))
     layers = [layer_clumps(layer, rng, rest) for layer in style.get("layers", [])]
@@ -1004,6 +1045,7 @@ def sculpt(style, rest):
     order += [clump for mass in gathered for clump in mass.clumps]
     settle(order + [clump for braid in braids for clump in braid.tail], rest)
     lods, anchors = [], []
+    clear = None
     limit = None
     if style.get("kind", "hair") == "beard":
         def limit(points):
@@ -1016,6 +1058,8 @@ def sculpt(style, rest):
             cap = hair_scalp.cap_of(style)
             parts = [hair_scalp.scalp_cap(style, rest.body, None, CAP_OCCLUSION * cap["tone"], True,
                                           subdivisions_of(cap, i, lod), lod.get("refine", 0), cap)]
+            if i == 0:
+                clear = cap_clearance(parts[0], rest)
             if "stubble" in style:
                 stubble = hair_scalp.cap_of(style, "stubble")
                 parts.append(hair_scalp.stubble_cap(style, rest.body, CAP_OCCLUSION, subdivisions_of(stubble, i, lod),
@@ -1028,4 +1072,4 @@ def sculpt(style, rest):
             parts += mass.meshes(lod)
         lods.append(hair_scalp.build_object(style["id"] + (f"_lod{i}" if i else ""), parts))
         anchors.append(numpy.concatenate([part.anchors for part in parts]))
-    return lods, sum(len(clumps) for clumps in layers) + sum(len(mass.clumps) for mass in gathered), anchors
+    return lods, sum(len(clumps) for clumps in layers) + sum(len(mass.clumps) for mass in gathered), anchors, clear

@@ -10,12 +10,12 @@
 	"shade": 0.2049,
 	"strands": true,
 	"lods": [
-		24422,
-		6202,
-		1566
+		21806,
+		5128,
+		1698
 	],
-	"shapes": 25,
-	"clumps": 82,
+	"shapes": 24,
+	"clumps": 102,
 	"replaces": [
 		"hair_short_curls_1"
 	]

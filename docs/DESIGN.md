@@ -2734,7 +2734,15 @@ no hairstyle is cut from a bust any more
   (`rendering/anti_aliasing/quality/msaa_3d`; see [Tech choices](#tech-choices)).
   A clump's inner side is lit as its top, less the sky's light and without
   the rim light, which lit it pale (#203). The rim light lights the hair's
-  own colour rather than adding one of its own (#213).
+  own colour rather than adding one of its own (#213). Where the vertex
+  colour's blue is 0 (elsewhere it repeats the red, the occlusion), the
+  strands are short dots instead (#222): stubble and the buzz cut. Each dot
+  is a short stroke along the strands, in a cell of its own, in its own
+  tone; the cover says how many there are and how large, from a few small
+  specks to dots that fill their cells. Far off, a dot under a pixel is
+  kept by the pixels that meet it, so the surface thins out at random;
+  fading the dots into a partial alpha instead does not work, as the alpha
+  scissor cuts a surface that is evenly under half to nothing.
 - **Levels of detail**: a style's `.glb` holds `<id>`, `<id>_lod1` and
   `<id>_lod2`, each skinned to the body; `CharacterHair` wears them as one
   `Hair` node with a mesh per level, each drawn over its stretch of distance
@@ -2810,18 +2818,19 @@ no hairstyle is cut from a bust any more
 Since #204 the short and cropped hairstyles are made by the same tool, each
 from its data file in `tools/blender/hair/`, without a bust or a GPU, and are
 `draft` until the owner's review. Each replaces a bust cut, whose id still
-names it (`"replaces"`), and whose cut files are gone:
+names it (`"replaces"`), and whose cut files are gone (triangles since
+#222):
 
 | Style | Replaces | LOD0 | LOD1 | LOD2 |
 |---|---|---|---|---|
 | `hair_buzz_cut` | `hair_buzz_cut_3` | 11,584 | 928 | 250 |
-| `hair_crop_side_part` | `hair_crop_side_part_3` | 14,946 | 2,060 | 558 |
+| `hair_crop_side_part` | `hair_crop_side_part_3` | 14,880 | 2,048 | 554 |
 | `hair_slicked_back` | `hair_slicked_back_4` | 10,074 | 2,836 | 854 |
-| `hair_tousled` | `hair_tousled_short_1`, `hair_tousled_short_4` | 7,606 | 2,030 | 720 |
+| `hair_tousled` | `hair_tousled_short_1`, `hair_tousled_short_4` | 10,326 | 2,822 | 736 |
 | `hair_pixie_cut` | `hair_pixie_cut_2` | 15,600 | 2,192 | 614 |
-| `hair_short_curls` | `hair_short_curls_1` | 24,422 | 6,202 | 1,566 |
-| `hair_springy_curls` | `hair_short_curls_2` | 23,684 | 5,894 | 1,674 |
-| `hair_crest` | `hair_crest_1` | 20,955 | 2,312 | 652 |
+| `hair_short_curls` | `hair_short_curls_1` | 21,806 | 5,128 | 1,698 |
+| `hair_springy_curls` | `hair_short_curls_2` | 23,692 | 5,488 | 1,830 |
+| `hair_crest` | `hair_crest_1` | 20,765 | 2,256 | 648 |
 
 - **One tousled style**: the two tousled busts (`hair_tousled_short_1`,
   "tousled", and `hair_tousled_short_4`, "tousled and swept") were nearly
@@ -2835,13 +2844,62 @@ names it (`"replaces"`), and whose cut files are gone:
     styles lay their clumps over a cap that shows between them.
   - *Stubble* (`"stubble"`): a second, short cap under the hair, down to a
     hairline of its own, for shaved sides: the crest's middle stands up from
-    the stubble on either side. Full cover with a fine grain reads as
-    buzzed hair; partial cover does not read as stubble, as the strand
+    the stubble on either side. Full cover with a fine grain read as
+    buzzed hair; partial cover did not read as stubble, as the strand
     texture's mask runs in streaks along the strands, so a thinner cover
-    shows stripes.
+    showed stripes. Since #222 stubble is drawn in dots (below).
   - *Curls that roll up* (a layer's `"roll"`, [radius in cm, turns, from
     where along the clump]): a clump's end winds into a spiral lying on the
     head, for short curls and the springier, tighter ones.
+- **The known defects fixed** (#222), after the owner's review of the
+  overview and the worn grids, in the tool where they were general and in
+  a style's data where they were its own. Each new field is opt-in: every
+  style that does not use one builds byte for byte as before (the three
+  approved styles, the beards, and the tied-up and long styles but the
+  shaved topknot).
+  - *Stubble that reads as stubble, and a buzz cut that reads as one*
+    (tool, and the data of the crest, the shaved topknot and the buzz
+    cut): a cap's or the stubble's `"dots": true` draws its strands as
+    short dots, with skin between them (see "The strands need a shader of
+    their own"). The stubble lies 1 mm off the skin at 0.42 cover, the
+    dots about 2 by 3 mm; the buzz cut is a cap of dots at full cover,
+    which fill their cells and leave a little scalp showing, with a
+    stippled hairline where the cover fades. It no longer reads as a close
+    crop, nor the shaved sides as buzzed hair. The shaved topknot (#220)
+    shares the stubble.
+  - *Curls that cover the whole head* (tool, and the two curly styles'
+    data). A rolled clump ends at its roll, and every clump ran to the
+    guide's end, so the rolls sat between 45% and 78% of the guides: a
+    ring round the top of the head, the crown only stalks, the nape and
+    the forehead plain cap. A layer's `"scatter": true` now spreads its
+    clumps' starts evenly over its `"start"` range and across its guides
+    (a golden-ratio lattice), and its `"span"` gives each clump a share of
+    the guide from where it begins, so that the clumps are short locks
+    rooted all over the head, down to the nape and over the hairline. The
+    short curls are such locks curling round their own line (`"curl"`):
+    loose ringlets, 102 clumps. The springy curls are shorter locks whose
+    ends roll up, and a roll's fourth number now stands the spiral up off
+    the sheet (75 degrees), a loop over its root rather than a flat whorl,
+    which read as a snail: 111 clumps over a darker cap.
+  - *The crest's back* (data): its back locks lay out straight back off
+    the head and hung off the nape in a bunch; they now lie down the back
+    of the head, shorter towards the nape. *The pale dotted line* along
+    the base of the spikes was the skin showing through where the
+    crest's cap met the full stubble cap; with the stubble in dots it is
+    gone.
+  - *The side-parted crop's tuft* (data): the guides that cross the front
+    of the crown stood 0.9 to 1.4 cm off it; now 0.4 to 1.0.
+  - *The tousled fringe* (data) ends in pointed locks of unlike lengths,
+    gathered in threes, closer to the forehead, rather than a blunt bowl.
+    *Its bright dot* was the skin showing through a gap between clumps,
+    behind the ear, where its coarse scalp cap (the LOD's own,
+    subdivisions 3) came within 0.1 mm of the skin, one face's middle
+    0.07 mm under it: its cap is now finer (`[4, 4, 3]`, 1.5 mm off the
+    skin). The tool prints how far LOD0's cap lies off the skin
+    (`hair_clumps.cap_clearance()`), and the short styles' must clear it
+    by 0.3 mm. The coarse cap meets the skin at the same place on every
+    style that keeps it, the approved ones too, under longer hair: that is
+    #223.
 - **What the tests hold them to** (`tests/test_short_hair.gd`, and the
   tool's `tests/test_build_hair.gd`): soft, in strands, riding the joints,
   their levels within the budget; the old ids still name them, and all 25
@@ -2856,7 +2914,11 @@ names it (`"replaces"`), and whose cut files are gone:
   buzz cut lies within 8 mm of the scalp; the crest's sides are stubble, and
   its middle stands at least 6 cm over the crown (on top of the head it may
   reach 22 cm from the cranium's middle, where the others keep within
-  18 cm).
+  18 cm). Since #222: the curls cover every band of the scalp round the
+  head, from the nape to the crown; the stubble, the shaved topknot's and
+  the buzz cut are drawn in dots and no other hair is; the short styles'
+  caps lie at least 0.3 mm off the skin; and the approved styles are what
+  the tool builds, byte for byte.
 
 #### Tied-up procedural hairstyles
 

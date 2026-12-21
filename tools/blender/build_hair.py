@@ -12,7 +12,9 @@ For each style:
    hair_scalp.skin_cap(), in the beard's own frame), at each level of detail
    (hair_clumps.LODS), kept off the body's skin and, over the chest and
    shoulders, off the outermost chest piece in assets/gear/ (hair_clumps.
-   Rest): hair lies on a breastplate rather than through it.
+   Rest): hair lies on a breastplate rather than through it. It prints how
+   far LOD0's scalp cap lies off the skin at least (#222; hair_clumps.
+   cap_clearance()).
 2. Skin: hair above the chin (HEAD_DOWN_TO) is rigid on the head bone; below
    the collar (BODY_FROM) it moves as the skin nearest it does, by that
    skin's weights for the neck, spine and collarbones only (BODY_BONES): an
@@ -276,7 +278,7 @@ def build(style, out_dir, shade):
     body = hair_body.Body()
     rest = hair_clumps.Rest(body, hair_body.chest_trees(), hair_scalp.frame_of(style, body))
     beard = style.get("kind", "hair") == "beard"
-    lods, clumps, anchors = hair_clumps.sculpt(style, rest)
+    lods, clumps, anchors, clear = hair_clumps.sculpt(style, rest)
     surface = body.surface(REST_ZONES)
     table = body.weights(list(HAIR_BONES))
     offsets = joint_offsets()
@@ -305,7 +307,7 @@ def build(style, out_dir, shade):
         f.write(json.dumps(data, indent="\t") + "\n")
     print(f"{PROG}: {style['id']}: {clumps} clumps, {len(hair_clumps.braid_specs(style))} braids, "
           f"{'/'.join(map(str, triangles))} triangles, {len(shapes)} of {len(fit_gear.shape_names(body.mesh))} "
-          "body shapes")
+          "body shapes" + ("" if clear is None else f", its cap {clear * 1000:.2f} mm off the skin"))
 
 
 def main():

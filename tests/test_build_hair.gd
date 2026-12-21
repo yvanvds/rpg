@@ -28,7 +28,12 @@ extends CleanupTest
 ## - The short styles' curls roll up at their ends, the buzz cut is its cap
 ##   alone, and the crest's sides are stubble (#204): each builds, and
 ##   tests/test_short_hair.gd checks them as the game wears them.
-## - The same data file always gives the same files.
+## - The same data file always gives the same files, and the approved
+##   styles in assets/hair/ are what it builds, byte for byte (#222: a tool
+##   change must leave them as they are).
+## - The short styles' scalp caps lie off the skin (#222): where a coarse
+##   cap's flat face met the skin, it showed through a gap between the
+##   clumps as a dot.
 ## - The files are quantized (KHR_mesh_quantization, #211): the shapes'
 ##   moves as sparse 16-bit integers, the normals and the weights as 16-bit
 ##   integers; the styles in assets/hair/ too.
@@ -116,6 +121,14 @@ const CHEST_HEAD := 0.001
 const NECK_LOW := 1.47
 const NECK_HIGH := 1.49
 const NECK_SHARE := 0.5
+## The short styles (#204, #222), and the least their scalp caps lie off the
+## skin (metres; build_hair.py prints it). The coarsest cap, which the long
+## and tied-up styles keep, reaches 0.07 mm under the skin behind the ear.
+const SHORT: Array[String] = ["hair_buzz_cut", "hair_crest", "hair_crop_side_part", "hair_pixie_cut",
+		"hair_short_curls", "hair_slicked_back", "hair_springy_curls", "hair_tousled"]
+const CAP_CLEAR := 0.0003
+## Where the manifest says which styles are approved.
+const MANIFEST := "res://tools/asset_manifest.json"
 
 static var _built := ""
 static var _run_output := []
@@ -488,6 +501,34 @@ func test_the_same_data_gives_the_same_files() -> void:
 	for file in files:
 		assert_eq(FileAccess.get_sha256(_scratch("first").path_join(file)),
 				FileAccess.get_sha256(_scratch("second").path_join(file)), "%s is the same" % file)
+
+
+func test_the_approved_styles_are_what_it_builds() -> void:
+	if not _built_ok():
+		return
+	var assets: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(MANIFEST)).assets
+	var approved := 0
+	# Their meshes: a sidecar built outside the repo names the texture beside it.
+	for id in _style_ids():
+		var file := id + ".glb"
+		if assets.get("res://assets/hair/" + file, {}).get("status", "") != "approved":
+			continue
+		approved += 1
+		assert_eq(FileAccess.get_sha256(_built.path_join(file)), FileAccess.get_sha256("res://assets/hair/" + file),
+				"the approved %s is what the tool builds" % file)
+	assert_gt(approved, 0, "some styles are approved")
+
+
+func test_the_short_styles_caps_lie_off_the_skin() -> void:
+	if not _built_ok():
+		return
+	for id in SHORT:
+		var found := RegEx.create_from_string("build_hair.py: %s: .*its cap (-?[0-9.]+) mm off the skin" % id).search(
+				_run_output[1])
+		assert_not_null(found, "the tool says how far %s's cap lies off the skin" % id)
+		if found != null:
+			assert_gt(found.get_string(1).to_float() / 1000.0, CAP_CLEAR,
+					"%s's cap lies %s mm off the skin (at least %.1f)" % [id, found.get_string(1), CAP_CLEAR * 1000.0])
 
 
 func test_it_names_a_field_or_a_style_it_does_not_know() -> void:

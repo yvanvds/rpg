@@ -8,7 +8,7 @@
 	"edge": {"fade": 6, "ragged": 2},
 	"whorl": [180, 78],
 	"cap": {"lift": 0.3, "grain": [2, 2], "subdivisions": [5, 4, 3]},
-	"stubble": {"hairline": [[0, 22], [30, 20], [48, 14], [60, 0], [70, -14], [80, -17], [100, -20], [112, -36], [130, -50], [180, -56]], "edge": {"fade": 8, "ragged": 2.5}, "lift": 0.12, "subdivisions": [5, 4, 3], "grain": [6, 10], "tone": 0.8},
+	"stubble": {"hairline": [[0, 22], [30, 20], [48, 14], [60, 0], [70, -14], [80, -17], [100, -20], [112, -36], [130, -50], [180, -56]], "edge": {"fade": 8, "ragged": 2.5}, "lift": 0.1, "subdivisions": [5, 4, 3], "grain": [1, 2], "cover": 0.42, "tone": 0.8, "dots": true},
 	"layers": [
 		{
 			"_comment": "The front of the strip: from the hairline up over the top, to the knot.",

@@ -27,7 +27,9 @@ the cap every style had before):
             "grain": [across, along],   how many times finer its strands
                                     run across the head and along them
             "cover": C,             the share of the strands that is there
-            "tone": T}              how dark its occlusion is (1: as is)
+            "tone": T,              how dark its occlusion is (1: as is)
+            "dots": D}              drawn as short dots rather than strands
+                                    (#222): stubble, a buzz cut
 
 and a hairstyle may keep a second, shorter cap under its hair (shaved sides,
 a crest's):
@@ -75,7 +77,10 @@ The vertex colour's red is occlusion painted into the hair (the roots, the
 creases between the clumps), its green the cover: the share of the strands
 that is there (1: solid), which scenes/characters/painterly_hair_strands.
 gdshader cuts the surface by, strand by strand, along the strand texture's
-alpha. Its alpha is 1: no body zone (scenes/characters/painterly.gdshaderinc).
+alpha. Its blue repeats the red, except on a cap drawn in dots ("dots",
+#222), where it is 0: the shader draws its strands there as short dots, each
+there or not as the cover says, with the skin between them. Its alpha is 1:
+no body zone (scenes/characters/painterly.gdshaderinc).
 """
 
 import json
@@ -129,8 +134,10 @@ TEXTURE_ALONG = 0.32
 # skin; CAP_LIFT unless given), "subdivisions" (the icosphere's, at each level of detail; the
 # LOD's own unless given), "grain" ([across, along]: how many times finer
 # its strands are, and how many times shorter), "cover" (the share of its
-# strands that is there) and "tone" (how light it is painted).
-CAP = {"lift": None, "subdivisions": None, "grain": [1, 1], "cover": 1.0, "tone": 1.0}
+# strands that is there), "tone" (how light it is painted) and "dots" (#222:
+# whether its strands are short dots, so that skin shows between them, as
+# stubble, rather than strands, which a thinner cover cuts into stripes).
+CAP = {"lift": None, "subdivisions": None, "grain": [1, 1], "cover": 1.0, "tone": 1.0, "dots": False}
 STUBBLE = dict(CAP, hairline=None, edge=None)
 # How far (degrees) the stubble reaches in under the hair's own cap, past
 # where that is solid.
@@ -427,7 +434,7 @@ def cap_piece(cap, centre, whorl, above, fade, occlusion, spec=None, cover=None)
     uv = numpy.stack([around * turns, out * 0.1 / TEXTURE_ALONG * spec["grain"][1]], axis=1)
     if cover is None:
         cover = numpy.clip(above(unit) / fade, 0.0, 1.0) if fade else numpy.ones(len(co))
-    piece = Piece.of(cap, uv, numpy.full(len(co), occlusion), STRANDS, cover * spec["cover"])
+    piece = Piece.of(cap, uv, numpy.full(len(co), occlusion), STRANDS, cover * spec["cover"], spec["dots"])
     return piece.unwrapped(turns)
 
 
@@ -582,9 +589,10 @@ class Piece:
     and each vertex's anchor (the vertex itself unless given): the point
     whose skin it moves with (build_hair.py, #218). A curl's vertices are
     anchored on the clump's line before it curled, so the curl moves as one
-    instead of each of its turns with the skin nearest it."""
+    instead of each of its turns with the skin nearest it. A piece in
+    [dots] (#222) is drawn as short dots rather than strands."""
 
-    def __init__(self, vertices, faces, uv, occlusion, material, normals, cover=None, anchors=None):
+    def __init__(self, vertices, faces, uv, occlusion, material, normals, cover=None, anchors=None, dots=False):
         self.vertices = numpy.asarray(vertices, dtype=float)
         self.faces = [tuple(int(i) for i in face) for face in faces]
         self.uv = numpy.asarray(uv, dtype=float)
@@ -593,14 +601,15 @@ class Piece:
         self.normals = numpy.asarray(normals, dtype=float)
         self.cover = numpy.ones(len(self.vertices)) if cover is None else numpy.asarray(cover, dtype=float)
         self.anchors = self.vertices if anchors is None else numpy.asarray(anchors, dtype=float)
+        self.dots = dots
 
     @staticmethod
-    def of(obj, uv, occlusion, material, cover=None):
+    def of(obj, uv, occlusion, material, cover=None, dots=False):
         """Takes [obj] out of the scene as a Piece."""
         normals = numpy.empty(len(obj.data.vertices) * 3)
         obj.data.vertices.foreach_get("normal", normals)
         piece = Piece(hair_body.coords(obj), [p.vertices[:] for p in obj.data.polygons], uv, occlusion, material,
-                      normals.reshape(-1, 3), cover)
+                      normals.reshape(-1, 3), cover, dots=dots)
         bpy.data.objects.remove(obj)
         return piece
 
@@ -618,13 +627,13 @@ class Piece:
         uv = self.uv[index]
         uv[len(self.vertices):, 0] += turns
         return Piece(self.vertices[index], faces, uv, self.occlusion[index], self.material, self.normals[index],
-                     self.cover[index], self.anchors[index])
+                     self.cover[index], self.anchors[index], self.dots)
 
 
 def build_object(name, parts):
     """One mesh object of the [parts], a material per material name."""
     vertices = numpy.concatenate([part.vertices for part in parts])
-    faces, slots, uv, occlusion, names = [], [], [], [], []
+    faces, slots, uv, occlusion, blue, names = [], [], [], [], [], []
     start = 0
     for part in parts:
         if part.material not in names:
@@ -633,6 +642,7 @@ def build_object(name, parts):
         slots += [names.index(part.material)] * len(part.faces)
         uv.append(part.uv)
         occlusion.append(part.occlusion)
+        blue.append(numpy.zeros(len(part.occlusion)) if part.dots else part.occlusion)
         start += len(part.vertices)
     mesh = bpy.data.meshes.new(name)
     mesh.from_pydata([tuple(v) for v in vertices], [], faces)
@@ -647,7 +657,8 @@ def build_object(name, parts):
     shades = numpy.concatenate(occlusion)[loops]
     colour = mesh.color_attributes.new("Color", "FLOAT_COLOR", "CORNER")
     cover = numpy.concatenate([part.cover for part in parts])[loops]
-    colour.data.foreach_set("color", numpy.stack([shades, cover, shades, numpy.ones(len(loops))],
+    blues = numpy.concatenate(blue)[loops]
+    colour.data.foreach_set("color", numpy.stack([shades, cover, blues, numpy.ones(len(loops))],
                                                  axis=1).astype(numpy.float32).ravel())
     mesh.color_attributes.active_color = colour
     mesh.update()

@@ -10,12 +10,12 @@
 	"shade": 0.2049,
 	"strands": true,
 	"lods": [
-		7606,
-		2030,
-		720
+		10326,
+		2822,
+		736
 	],
-	"shapes": 29,
-	"clumps": 57,
+	"shapes": 33,
+	"clumps": 59,
 	"replaces": [
 		"hair_tousled_short_1",
 		"hair_tousled_short_4"
