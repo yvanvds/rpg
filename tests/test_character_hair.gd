@@ -151,11 +151,11 @@ func test_apply_puts_on_swaps_and_takes_off_the_hair_in_its_colour() -> void:
 	looks.apply(_model)
 	assert_eq(CharacterHair.style_node(_model, "beard"), beard_node, "the same beard is not put on again")
 	assert_eq(CharacterHair.style_mesh(_model, "beard").get_instance_shader_parameter(&"hair_color"), looks.hair_color)
-	looks.hair = "hair_buzz_cut_3"
+	looks.hair = "hair_buzz_cut"
 	looks.beard = ""
 	looks.apply(_model)
 	worn = CharacterHair.worn(_model)
-	assert_eq(worn.hair.id, "hair_buzz_cut_3", "a new hairstyle in place of the old")
+	assert_eq(worn.hair.id, "hair_buzz_cut", "a new hairstyle in place of the old")
 	assert_false(worn.has("beard"), "no beard")
 	assert_null(_skeleton().get_node_or_null("Beard"))
 	assert_eq(CharacterHair.style_mesh(_model, "hair").get_instance_shader_parameter(&"hair_color"), looks.hair_color)
@@ -163,7 +163,7 @@ func test_apply_puts_on_swaps_and_takes_off_the_hair_in_its_colour() -> void:
 
 func test_a_hairstyle_follows_the_head_fit() -> void:
 	var looks := CharacterAppearance.preset("dwarf")
-	looks.hair = "hair_short_curls_1"
+	looks.hair = "hair_top_bun_1"
 	looks.apply(_model)
 	var mesh := CharacterHair.style_mesh(_model, "hair")
 	var expected := CharacterGear.head_transform(_model, CharacterAppearance.applied_weights(_model))
@@ -232,7 +232,7 @@ func test_head_pieces_hide_the_hair_and_the_full_helm_the_beard() -> void:
 	assert_true(hair.visible and beard.visible, "taken off: both show again")
 
 	CharacterGear.wear(_model, GearPiece.find("full_helm"))
-	looks.hair = "hair_pixie_cut_2"
+	looks.hair = "hair_pixie_cut"
 	looks.beard = "beard_spade"
 	looks.apply(_model)
 	assert_false(CharacterHair.style_node(_model, "hair").visible, "a hairstyle put on under a helm is hidden")

@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://dv22dbe2fyqa3"
-path="res://.godot/imported/hair_buzz_cut_3.glb-152dabaf17b2740eb653ce654d743ae1.scn"
+uid="uid://27mhuv0lohcm"
+path="res://.godot/imported/hair_buzz_cut.glb-b988b80073e772d6a980317849e4094b.scn"
 
 [deps]
 
-source_file="res://assets/hair/hair_buzz_cut_3.glb"
-dest_files=["res://.godot/imported/hair_buzz_cut_3.glb-152dabaf17b2740eb653ce654d743ae1.scn"]
+source_file="res://assets/hair/hair_buzz_cut.glb"
+dest_files=["res://.godot/imported/hair_buzz_cut.glb-b988b80073e772d6a980317849e4094b.scn"]
 
 [params]
 

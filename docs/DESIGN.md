@@ -2581,9 +2581,11 @@ Known gaps:
 **Decided on 2026-12-20 (#179): hair is made procedurally**, as sculpted
 clumps and braids swept along guide curves over a scalp cap, with a data file
 per style. It replaces the hair cut from AI busts (#43). The first three
-styles are in the game since #203, and the beards since #205
-([Procedural beards](#procedural-beards)); the other hairstyles are still
-the bust cuts until #204 makes them
+styles are in the game since #203, the beards since #205
+([Procedural beards](#procedural-beards)) and the short and cropped
+hairstyles since #204 ([Short procedural hairstyles](#short-procedural-hairstyles));
+the tied-up and the long or braided hairstyles are still the bust cuts
+until #220 and #221 make them
 ([below](#hair-cut-from-ai-busts-being-replaced)).
 
 - **Why not the bust cut**: image-to-3D fuses hair and mannequin into one
@@ -2785,14 +2787,70 @@ the bust cuts until #204 makes them
   with the head turned, walking and from the player camera's distance, for
   the owner's review; with `--sheet closeups`, the head up close (the
   fringe, the hairline, the temple, the crown, the nape and the collar),
-  bare-chested and in the iron breastplate (#213).
-- **Then**: the rest of the hairstyles (#204), and retiring `fit_hair.py`
-  and the busts (#206). The beards followed in #205
-  ([Procedural beards](#procedural-beards)).
+  bare-chested and in the iron breastplate (#213); with `--sheet overview`,
+  every procedural hairstyle (or those `--only` names) on one sheet, a row
+  each, from the front, three-quarters, the side and the back on the human,
+  the elf and the dwarf presets, bare-chested (#204).
+- **Then**: the tied-up and the long or braided hairstyles (#220, #221,
+  split off #204), and retiring `fit_hair.py` and the busts (#206). The
+  beards followed in #205 ([Procedural beards](#procedural-beards)).
 - **What is left of the prototypes** (#206 retires it):
   `tools/blender/proto_hair_key.py` (the colour cut, not chosen) and
   `tools/render_proto_hair.gd` (its comparison grids). Neither writes to
   `assets/`.
+
+#### Short procedural hairstyles
+
+Since #204 the short and cropped hairstyles are made by the same tool, each
+from its data file in `tools/blender/hair/`, without a bust or a GPU, and are
+`draft` until the owner's review. Each replaces a bust cut, whose id still
+names it (`"replaces"`), and whose cut files are gone:
+
+| Style | Replaces | LOD0 | LOD1 | LOD2 |
+|---|---|---|---|---|
+| `hair_buzz_cut` | `hair_buzz_cut_3` | 11,584 | 928 | 250 |
+| `hair_crop_side_part` | `hair_crop_side_part_3` | 14,946 | 2,060 | 558 |
+| `hair_slicked_back` | `hair_slicked_back_4` | 10,074 | 2,836 | 854 |
+| `hair_tousled` | `hair_tousled_short_1`, `hair_tousled_short_4` | 7,606 | 2,030 | 720 |
+| `hair_pixie_cut` | `hair_pixie_cut_2` | 15,600 | 2,192 | 614 |
+| `hair_short_curls` | `hair_short_curls_1` | 24,422 | 6,202 | 1,566 |
+| `hair_springy_curls` | `hair_short_curls_2` | 23,684 | 5,894 | 1,674 |
+| `hair_crest` | `hair_crest_1` | 20,955 | 2,312 | 652 |
+
+- **One tousled style**: the two tousled busts (`hair_tousled_short_1`,
+  "tousled", and `hair_tousled_short_4`, "tousled and swept") were nearly
+  the same, so they became one style, which both old ids name.
+- **What the tool gained** (each a field of the data file, not a case for one
+  style; the defaults leave every style before it as it was, file for file):
+  - *The cap* (`"cap"`): how far it lies off the scalp, how finely it
+    follows it at each level of detail, how fine its strands are across the
+    head and along them, how much of them there is and how dark it is. The
+    buzz cut is its cap alone, close and fine-grained; the other short
+    styles lay their clumps over a cap that shows between them.
+  - *Stubble* (`"stubble"`): a second, short cap under the hair, down to a
+    hairline of its own, for shaved sides: the crest's middle stands up from
+    the stubble on either side. Full cover with a fine grain reads as
+    buzzed hair; partial cover does not read as stubble, as the strand
+    texture's mask runs in streaks along the strands, so a thinner cover
+    shows stripes.
+  - *Curls that roll up* (a layer's `"roll"`, [radius in cm, turns, from
+    where along the clump]): a clump's end winds into a spiral lying on the
+    head, for short curls and the springier, tighter ones.
+- **What the tests hold them to** (`tests/test_short_hair.gd`, and the
+  tool's `tests/test_build_hair.gd`): soft, in strands, riding the joints,
+  their levels within the budget; the old ids still name them, and all 25
+  hairstyle ids the creator offered before #203 still load and are worn;
+  head pieces hide them; above the chin they follow the head alone, so they
+  stay put on the head as it turns and as the legs' length moves it; they
+  follow the head size slider, and over the cranium stay out of the head at
+  either end of it (lower, around the ears, its smallest end pulls the skin
+  in under any hair, the long styles' too); and on the three presets,
+  standing, with the head turned and walking, at most 0.5% of a style lies
+  inside the body at LOD0 and LOD1 (2.5% at LOD2), as the long styles. The
+  buzz cut lies within 8 mm of the scalp; the crest's sides are stubble, and
+  its middle stands at least 6 cm over the crown (on top of the head it may
+  reach 22 cm from the cranium's middle, where the others keep within
+  18 cm).
 
 #### Procedural beards
 
@@ -2898,9 +2956,10 @@ tuning (#179).
   [docs/ASSET_PIPELINE.md](ASSET_PIPELINE.md), "The hair_01 framing").
   [`tools/blender/hair_styles.json`](../tools/blender/hair_styles.json)
   lists each style the game offers: its id (the model's), the name the
-  creator shows, its kind (`hair` or `beard`) and its source. 22
+  creator shows, its kind (`hair` or `beard`) and its source. 13
   hairstyles (25 until #203 made the long receding hair, the side braid and
-  the wild mane procedurally). The 8 beards were cut here too until #205
+  the wild mane procedurally, and #204 the nine short and cropped busts, as
+  eight styles). The 8 beards were cut here too until #205
   made them procedurally ([Procedural beards](#procedural-beards)); what
   follows about beards describes those cuts, and the tool still reads a
   beard's fields until #206 retires it.

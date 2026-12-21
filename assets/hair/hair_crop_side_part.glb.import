@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://bj60nksglg21j"
-path="res://.godot/imported/hair_crest_1.glb-0e7c1a9edb27c51877f13eec4d0ee066.scn"
+uid="uid://b0kxrvkxja4in"
+path="res://.godot/imported/hair_crop_side_part.glb-97e3c13c554581aae108fa5afa242cfe.scn"
 
 [deps]
 
-source_file="res://assets/hair/hair_crest_1.glb"
-dest_files=["res://.godot/imported/hair_crest_1.glb-0e7c1a9edb27c51877f13eec4d0ee066.scn"]
+source_file="res://assets/hair/hair_crop_side_part.glb"
+dest_files=["res://.godot/imported/hair_crop_side_part.glb-97e3c13c554581aae108fa5afa242cfe.scn"]
 
 [params]
 

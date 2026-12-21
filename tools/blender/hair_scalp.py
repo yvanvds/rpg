@@ -17,6 +17,26 @@ crown unless the style says otherwise), and it ends softly (#202):
     "edge": {"fade": F, "ragged": R}    the cap thins out over F degrees about
                                         the line, which wanders R degrees
 
+The cap itself may be shaped (#204; each field optional, the defaults give
+the cap every style had before):
+
+    "cap": {"lift": L,              it lies L cm off the scalp at the top
+                                    (CAP_LIFT), easing down to its edge
+            "subdivisions": [a, b, c],  how finely it follows the scalp at
+                                    each level of detail (the LOD's own)
+            "grain": [across, along],   how many times finer its strands
+                                    run across the head and along them
+            "cover": C,             the share of the strands that is there
+            "tone": T}              how dark its occlusion is (1: as is)
+
+and a hairstyle may keep a second, shorter cap under its hair (shaved sides,
+a crest's):
+
+    "stubble": {"hairline": [...],  where the stubble grows: below the
+                                    style's own hairline, down to this one
+                "edge": {...},      its edge (the style's when left out)
+                ... and a cap's fields}
+
 A beard ("kind": "beard", #205) grows on the face, so its angles are seen
 from BEARD_CENTRE instead, inside the jaw and level with the mouth: elevation 0
 is the mouth's height, -90 straight down the neck. Its points on the skin lie
@@ -93,6 +113,17 @@ EDGE = {"fade": 9.0, "ragged": 3.5}
 TEXTURE_SIZE = 1024
 TEXTURE_ACROSS = 0.16
 TEXTURE_ALONG = 0.32
+# A style's "cap" and its "stubble" (#204): how the cap is made where it is
+# the hair itself rather than what lies under the clumps. "lift" (cm off the
+# skin; CAP_LIFT unless given), "subdivisions" (the icosphere's, at each level of detail; the
+# LOD's own unless given), "grain" ([across, along]: how many times finer
+# its strands are, and how many times shorter), "cover" (the share of its
+# strands that is there) and "tone" (how light it is painted).
+CAP = {"lift": None, "subdivisions": None, "grain": [1, 1], "cover": 1.0, "tone": 1.0}
+STUBBLE = dict(CAP, hairline=None, edge=None)
+# How far (degrees) the stubble reaches in under the hair's own cap, past
+# where that is solid.
+STUBBLE_UNDER = 4.0
 
 
 def fail(message):
@@ -135,6 +166,18 @@ def load_style(path):
     unknown = set(style.get("edge", {})) - set(EDGE)
     if unknown:
         fail(f"{path}: an \"edge\" has no {', '.join(sorted(unknown))}")
+    for name, fields in (("cap", CAP), ("stubble", STUBBLE)):
+        unknown = set(style.get(name, {})) - set(fields) - {"_comment"}
+        if unknown:
+            fail(f"{path}: a \"{name}\" has no {', '.join(sorted(unknown))}")
+    if "stubble" in style:
+        stubble = style["stubble"]
+        if style.get("kind", "hair") != "hair" or not line_ok(stubble.get("hairline"), 2) \
+                or stubble["hairline"][-1][0] != 180:
+            fail(f"{path}: a \"stubble\" is a hairstyle's, and has a \"hairline\" from azimuth 0 to 180")
+        unknown = set(stubble.get("edge") or {}) - set(EDGE)
+        if unknown:
+            fail(f"{path}: the stubble's \"edge\" has no {', '.join(sorted(unknown))}")
     return style
 
 
@@ -263,15 +306,24 @@ def ragged(style, directions):
     return out * dict(EDGE, **style.get("edge", {}))["ragged"]
 
 
-def scalp_cap(style, body, covered=None, occlusion=0.62, soft=False, subdivisions=CAP_SUBDIVISIONS, refine=0):
-    """The scalp cap: the cranium's own surface above the hairline, CAP_LIFT
-    off the skin, as a Piece of the strand material. Its strands run out from
-    the whorl. [covered] (a function of directions, positive where there is
-    hair) trims it further; [occlusion] is how light it is painted. A [soft]
-    cap thins out along the hairline, for a shader that knows the cover.
-    Along the hairline its faces are split [refine] times more (#213): the
-    cover is drawn between the vertices, and on the cap's wide faces the
-    line it thins out along showed as steps."""
+def cap_of(style, name="cap"):
+    """[style]'s "cap" or "stubble" ([name]), its fields filled in from CAP
+    or STUBBLE."""
+    return dict(CAP if name == "cap" else STUBBLE, **style.get(name, {}))
+
+
+def scalp_cap(style, body, covered=None, occlusion=0.62, soft=False, subdivisions=CAP_SUBDIVISIONS, refine=0,
+              spec=None):
+    """The scalp cap: the cranium's own surface above the hairline, off the
+    skin by its [spec]'s lift (cap_of(); CAP_LIFT unless given), as a Piece of
+    the strand material. Its strands run out from the whorl, as fine and as
+    short as its grain. [covered] (a function of directions, positive where
+    there is hair) trims it further; [occlusion] is how light it is painted.
+    A [soft] cap thins out along the hairline, for a shader that knows the
+    cover. Along the hairline its faces are split [refine] times more
+    (#213): the cover is drawn between the vertices, and on the cap's wide
+    faces the line it thins out along showed as steps."""
+    spec = spec or CAP
     fade = dict(EDGE, **style.get("edge", {}))["fade"] if soft else 0.0
 
     def above(directions):
@@ -309,20 +361,39 @@ def scalp_cap(style, body, covered=None, occlusion=0.62, soft=False, subdivision
     radius = skin_radius(Frame(CENTRE, body.tree), towards)
     value = numpy.where(numpy.isnan(radius), -1.0, value)
     edge = numpy.clip(value / CAP_EDGE, 0.0, 1.0)
-    lift = CAP_EDGE_LIFT + (CAP_LIFT - CAP_EDGE_LIFT) * edge
+    top = CAP_LIFT if spec["lift"] is None else spec["lift"] / 100
+    lift = CAP_EDGE_LIFT + (top - CAP_EDGE_LIFT) * edge
     radius = numpy.nan_to_num(radius, nan=0.1)
     body_build.set_coords(mesh, CENTRE + towards * (radius + lift)[:, None])
     hair_body.cut(cap, hair_body.split(cap, value))
     if not len(mesh.polygons):
         fail(f"{style['id']}: the cap is empty")
-    return cap_piece(cap, CENTRE, style.get("whorl", WHORL), above, fade, occlusion)
+    return cap_piece(cap, CENTRE, style.get("whorl", WHORL), above, fade, occlusion, spec)
 
 
-def cap_piece(cap, centre, whorl, above, fade, occlusion):
+def stubble_cap(style, body, occlusion, subdivisions, refine=0):
+    """A style's "stubble" (#204): a second cap, below the hair's own, down
+    to the stubble's hairline (shaved sides, a crest's), in its own lift,
+    grain and cover (cap_of()). It reaches STUBBLE_UNDER degrees in under
+    the hair's cap, past where that is solid, and no further."""
+    stubble = cap_of(style, "stubble")
+    own = dict(style, hairline=stubble["hairline"], edge=stubble["edge"] or style.get("edge", {}))
+    fade = dict(EDGE, **style.get("edge", {}))["fade"]
+
+    def under_hair(directions):
+        return fade + STUBBLE_UNDER - (above_hairline(style, directions) + ragged(style, directions) + fade / 2)
+
+    return scalp_cap(own, body, under_hair, occlusion * stubble["tone"], True, subdivisions, refine, stubble)
+
+
+def cap_piece(cap, centre, whorl, above, fade, occlusion, spec=None):
     """The cap object [cap] as a Piece: its strands run out from [whorl]
-    ([azimuth, elevation] from [centre]), and it thins out over [fade]
-    degrees where [above] (a function of directions from [centre]) falls to
-    0."""
+    ([azimuth, elevation] from [centre]), as fine and as short as [spec]'s
+    grain, and as many as its cover (cap_of(); CAP unless given), and it
+    thins out over [fade] degrees where [above] (a function of directions
+    from [centre]) falls to 0."""
+    spec = spec or CAP
+    turns = int(round(CAP_TURNS * spec["grain"][0]))
     co = hair_body.coords(cap) - centre
     unit = co / numpy.linalg.norm(co, axis=1, keepdims=True)
     pole = direction(*whorl)
@@ -330,10 +401,10 @@ def cap_piece(cap, centre, whorl, above, fade, occlusion):
     side /= numpy.linalg.norm(side)
     around = numpy.arctan2(unit @ numpy.cross(pole, side), unit @ side) / (2 * math.pi)
     out = numpy.arccos(numpy.clip(unit @ pole, -1.0, 1.0))
-    uv = numpy.stack([around * CAP_TURNS, out * 0.1 / TEXTURE_ALONG], axis=1)
+    uv = numpy.stack([around * turns, out * 0.1 / TEXTURE_ALONG * spec["grain"][1]], axis=1)
     cover = numpy.clip(above(unit) / fade, 0.0, 1.0) if fade else numpy.ones(len(co))
-    piece = Piece.of(cap, uv, numpy.full(len(co), occlusion), STRANDS, cover)
-    return piece.unwrapped(CAP_TURNS)
+    piece = Piece.of(cap, uv, numpy.full(len(co), occlusion), STRANDS, cover * spec["cover"])
+    return piece.unwrapped(turns)
 
 
 def in_area(style, directions):

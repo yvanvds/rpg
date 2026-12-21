@@ -19,7 +19,12 @@ extends CleanupTest
 ## - The side braid hangs past the shoulder; the mane falls over the
 ##   forehead, and the receding hair leaves it bare (#202). On top of the
 ##   head no hair stands further off than [constant TOP_REACH] (#213: the
-##   mane's flyaways stuck up off the crown).
+##   mane's flyaways stuck up off the crown), but for the crest's
+##   ([constant CREST_REACH], #204). The short styles (#204) end above the
+##   collar; the rest of the hair there follows the head alone.
+## - The short styles' curls roll up at their ends, the buzz cut is its cap
+##   alone, and the crest's sides are stubble (#204): each builds, and
+##   tests/test_short_hair.gd checks them as the game wears them.
 ## - The same data file always gives the same files.
 ## - The files are quantized (KHR_mesh_quantization, #211): the shapes'
 ##   moves as sparse 16-bit integers, the normals and the weights as 16-bit
@@ -27,8 +32,9 @@ extends CleanupTest
 ## - The styles ride the joints the body shapes move (#215): their sidecars
 ##   say so, and they carry none of the shapes that only move joints
 ##   ([constant JOINTS_ONLY]); the styles in assets/hair/ too.
-## - A data file with a field it does not know, or a style it does not have,
-##   is refused, and says which.
+## - A data file with a field it does not know (in a layer, its "cap" or
+##   its "stubble"), or a style it does not have, is refused, and says
+##   which.
 
 const TOOL := "res://tools/blender/build_hair.py"
 const STYLES := "res://tools/blender/hair/"
@@ -68,8 +74,14 @@ const TOP_REACH := 0.18
 ## a style that rides the joints keeps none of them.
 const JOINTS_ONLY: Array[String] = ["leg_length_neg", "leg_length_pos", "foot_size_neg", "foot_size_pos"]
 ## How many styles of each kind have data files: the first three
-## hairstyles (#203) and the beards (#205).
-const COUNTS := {"hair": 3, "beard": 9}
+## hairstyles (#203), the short ones (#204) and the beards (#205).
+const COUNTS := {"hair": 11, "beard": 9}
+## The hairstyles that hang below the collar (the others end above it).
+const LONG: Array[String] = ["hair_receding_long", "hair_side_braid", "hair_wild_mane"]
+## The crest stands up off the crown, by design: it may reach CREST_REACH
+## from the cranium's middle (metres).
+const CREST := "hair_crest"
+const CREST_REACH := 0.22
 ## The neutral body's mouth (y, metres): above it, in front of FACE_FRONT
 ## (z), a beard lies on the face, and follows the head alone (at least
 ## FACE_HEAD).
@@ -320,7 +332,8 @@ func test_hair_above_the_chin_follows_the_head_and_below_the_collar_the_body() -
 				on_body += 1 if body > 0.999 and other == 0.0 else 0
 		assert_gt(above, 0, "%s has hair above the chin" % id)
 		assert_eq(head_only, above, "%s: %d of %d vertices above the chin follow the head alone" % [id, head_only, above])
-		assert_gt(below, 0, "%s hangs below the collar" % id)
+		if id in LONG:
+			assert_gt(below, 0, "%s hangs below the collar" % id)
 		assert_eq(on_body, below,
 				"%s: %d of %d vertices below the collar follow the neck, spine and collarbones alone" % [id, on_body, below])
 
@@ -401,8 +414,9 @@ func test_no_hair_stands_far_off_the_top_of_the_head() -> void:
 		for point in points:
 			if point.y > TOP:
 				reach = maxf(reach, point.distance_to(CRANIUM))
-		assert_lt(reach, TOP_REACH, "%s: on top of the head, hair reaches %.3f m from the cranium's middle (at most %.2f)"
-				% [id, reach, TOP_REACH])
+		var most := CREST_REACH if id == CREST else TOP_REACH
+		assert_lt(reach, most, "%s: on top of the head, hair reaches %.3f m from the cranium's middle (at most %.2f)"
+				% [id, reach, most])
 
 
 func test_the_same_data_gives_the_same_files() -> void:
@@ -432,6 +446,13 @@ func test_it_names_a_field_or_a_style_it_does_not_know() -> void:
 	var unknown := _blender(TOOL, ["--out", _scratch("none"), "--only", "hair_bald_spot"])
 	assert_ne(unknown[0], 0)
 	assert_string_contains(unknown[1], "hair_bald_spot")
+	for field: String in ["cap", "stubble"]:
+		var capped := _data(STYLE)
+		capped[field] = {"hairline": [[0, 22], [180, -56]], "grit": 2}
+		_write(_scratch(field).path_join(STYLE + ".json"), JSON.stringify(capped))
+		var refused := _blender(TOOL, ["--out", _scratch(field + "_out"), "--styles", _scratch(field)])
+		assert_ne(refused[0], 0, "a %s with a field it does not know is refused" % field)
+		assert_string_contains(refused[1], "grit")
 	var renamed := _data(STYLE)
 	renamed.id = "hair_other"
 	_write(_scratch("renamed").path_join(STYLE + ".json"), JSON.stringify(renamed))

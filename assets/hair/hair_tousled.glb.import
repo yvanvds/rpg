@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://cp3syd8dpbv0u"
-path="res://.godot/imported/hair_tousled_short_4.glb-e2fea8f27e6fdfeb23252bd4b255e178.scn"
+uid="uid://dw1665rct24w7"
+path="res://.godot/imported/hair_tousled.glb-077679d2a7c56f7a463cece3481a0dc7.scn"
 
 [deps]
 
-source_file="res://assets/hair/hair_tousled_short_4.glb"
-dest_files=["res://.godot/imported/hair_tousled_short_4.glb-e2fea8f27e6fdfeb23252bd4b255e178.scn"]
+source_file="res://assets/hair/hair_tousled.glb"
+dest_files=["res://.godot/imported/hair_tousled.glb-077679d2a7c56f7a463cece3481a0dc7.scn"]
 
 [params]
 

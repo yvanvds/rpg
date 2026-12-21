@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://brbsmafhmjf3"
-path="res://.godot/imported/hair_slicked_back_4.glb-2868da290ff44b7555feea5e86168603.scn"
+uid="uid://cn53v2ki2oo86"
+path="res://.godot/imported/hair_slicked_back.glb-22b59e87202ec67ec8cd8eb51478b062.scn"
 
 [deps]
 
-source_file="res://assets/hair/hair_slicked_back_4.glb"
-dest_files=["res://.godot/imported/hair_slicked_back_4.glb-2868da290ff44b7555feea5e86168603.scn"]
+source_file="res://assets/hair/hair_slicked_back.glb"
+dest_files=["res://.godot/imported/hair_slicked_back.glb-22b59e87202ec67ec8cd8eb51478b062.scn"]
 
 [params]
 

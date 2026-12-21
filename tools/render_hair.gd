@@ -17,10 +17,14 @@ extends SceneTree
 ## the side, with the head turned, and from the player camera's distance; bare-headed and
 ## bare-chested, then with a hairstyle (--hair, the receding long hair
 ## unless given) and in the iron breastplate, as hair and beard are worn
-## together. It needs a real renderer, not --headless. From the repo root:
+## together. With --sheet overview it renders the styles (#204) into one
+## image, <out>/hair_overview.png: a row per style, bare-chested, on the
+## human, elf and dwarf presets in turn, from the front, three-quarter, the
+## side and the back (OVERVIEW_VIEWS). It needs a real renderer, not
+## --headless. From the repo root:
 ##
 ##     xvfb-run -a godot --path . -s tools/render_hair.gd -- --out DIR [--only ID]... [--tile PIXELS]
-##         [--sheet worn|closeups|beards] [--hair ID]
+##         [--sheet worn|closeups|beards|overview] [--hair ID]
 ##
 ## Without --only it renders every hairstyle drawn in strands (the procedural
 ## ones), or with --sheet beards every beard drawn in strands. The poses
@@ -77,6 +81,14 @@ const BEARD_VIEWS := [
 	{"name": "head turned", "pose": "idle", "share": 0.0, "head": HEAD_TURN, "turn": -20.0, "distance": 1.05, "look": -0.1, "rise": 0.03},
 	{"name": "play distance", "pose": "idle", "share": 0.0, "head": 0.0, "turn": -40.0, "distance": 4.13, "look": -0.4, "rise": 0.5},
 ]
+## The overview's views (--sheet overview), on each preset in turn: the
+## head and shoulders from the front, three-quarter, the side and the back.
+const OVERVIEW_VIEWS := [
+	{"name": "front", "pose": "idle", "share": 0.0, "head": 0.0, "turn": 0.0, "distance": 1.05, "look": -0.03, "rise": 0.04},
+	{"name": "three-quarter", "pose": "idle", "share": 0.0, "head": 0.0, "turn": -40.0, "distance": 1.05, "look": -0.03, "rise": 0.04},
+	{"name": "side", "pose": "idle", "share": 0.0, "head": 0.0, "turn": -90.0, "distance": 1.05, "look": -0.03, "rise": 0.04},
+	{"name": "back", "pose": "idle", "share": 0.0, "head": 0.0, "turn": 180.0, "distance": 1.05, "look": -0.03, "rise": 0.04},
+]
 ## The hairstyle the beards are shown with (--hair).
 const BEARD_HAIR := "hair_receding_long"
 ## What each --sheet shows: the kind of style, its views, its chest pieces
@@ -86,6 +98,7 @@ const SHEETS := {
 	"worn": {"kind": "hair", "views": VIEWS, "gear": GEAR, "file": "_worn.png"},
 	"closeups": {"kind": "hair", "views": CLOSEUPS, "gear": ["iron_breastplate"], "file": "_closeups.png"},
 	"beards": {"kind": "beard", "views": BEARD_VIEWS, "gear": ["iron_breastplate"], "file": "_beard.png"},
+	"overview": {"kind": "hair", "views": OVERVIEW_VIEWS, "gear": [], "file": "hair_overview.png"},
 }
 const DEFAULT_TILE := 300
 const CAPTION := 34
@@ -189,6 +202,25 @@ func _render_all(options: Dictionary) -> void:
 	DirAccess.make_dir_recursive_absolute(options.out)
 	var stage := _stage(options.tile)
 	var failed := false
+	if options.sheet == "overview":
+		var lines := []
+		var columns := []
+		for race in RACES:
+			for view: Dictionary in sheet.views:
+				columns.append({"name": "%s, %s" % [race, view.name]})
+		for id in ids:
+			var tiles: Array[Image] = []
+			for i in RACES.size():
+				var row: Dictionary = await _render_row(stage, {"hair": id, "beard": ""}, RACES[i], Color.html(COLOURS[i]), "",
+						sheet.views)
+				tiles.append_array(row.tiles)
+			lines.append({"label": HairStyle.find(id).name, "tiles": tiles})
+		var overview := await _compose("Hairstyles", lines, options.tile, columns)
+		var path: String = options.out.path_join(sheet.file)
+		failed = overview.save_png(path) != OK
+		print("render_hair.gd: wrote %s" % ProjectSettings.globalize_path(path))
+		quit(1 if failed else 0)
+		return
 	for id in ids:
 		var rows := []
 		for gear in [""] + sheet.gear:
@@ -197,7 +229,7 @@ func _render_all(options: Dictionary) -> void:
 				if sheet.kind == "beard":
 					looks = {"hair": options.hair if gear != "" else "", "beard": id}
 				rows.append(await _render_row(stage, looks, RACES[i], Color.html(COLOURS[i]), gear, sheet.views))
-		var grid := await _compose(id, rows, options.tile, sheet.views)
+		var grid := await _compose("%s  |  %s" % [id, HairStyle.find(id).name], rows, options.tile, sheet.views)
 		var file: String = options.out.path_join(id + sheet.file)
 		failed = grid.save_png(file) != OK or failed
 		print("render_hair.gd: wrote %s" % ProjectSettings.globalize_path(file))
@@ -261,13 +293,13 @@ func _render_row(stage: Dictionary, styles: Dictionary, race: String, color: Col
 
 
 ## One image of [param rows] (from [method _render_row]) in [param views],
-## with captions.
-func _compose(id: String, rows: Array, tile: int, views: Array) -> Image:
+## with captions, under [param title].
+func _compose(title: String, rows: Array, tile: int, views: Array) -> Image:
 	var viewport := SubViewport.new()
 	viewport.size = Vector2i(tile * views.size(), CAPTION * 2 + tile * rows.size())
 	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	root.add_child(viewport)
-	_caption(viewport, "%s  |  %s" % [id, HairStyle.find(id).name], Rect2(0, 0, viewport.size.x, CAPTION))
+	_caption(viewport, title, Rect2(0, 0, viewport.size.x, CAPTION))
 	for v in views.size():
 		_caption(viewport, views[v].name, Rect2(v * tile, CAPTION, tile, CAPTION))
 	for r in rows.size():

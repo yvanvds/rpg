@@ -33,6 +33,9 @@ same number of points):
     wave         [cm, waves along the clump]: it sways from side to side
     curl         [cm, turns, from]: it winds round its own line, the circle
                  growing to that radius, from that share of its length on
+    roll         [cm, turns, from]: from that share of its length on, its
+                 end rolls up in a flat spiral lying on the sheet, the circle
+                 that radius at first, narrowing (#204): tight curls
     gather       [clumps, share]: so many neighbours at a time lean together
                  towards their tips, by that share, and sway and curl alike:
                  bigger locks, with gaps between them, instead of a curtain
@@ -97,7 +100,7 @@ import hair_scalp  # noqa: E402
 PROG = "hair_clumps.py"
 CM = 0.01
 LAYER_FIELDS = {"_comment", "guides", "clumps", "width", "vary", "thickness", "twist", "jitter", "wave", "curl",
-                "gather", "start", "length", "flick", "root", "fray", "tip", "mirror", "shade", "tone", "spread"}
+                "roll", "gather", "start", "length", "flick", "root", "fray", "tip", "mirror", "shade", "tone", "spread"}
 # The levels of detail: "across" a clump's strips of faces (one less where
 # it is narrower than NARROW metres, down to two), "step" the length
 # (metres) and "turn" the bend (radians) one ring of it spans at most, "keep"
@@ -407,6 +410,8 @@ class Clump:
             # neighbours cut them off in straight lines.
             off = off + size * 0.5 * (1 + numpy.cos(angle))
         line = smooth(line + across * sideways[:, None] + out * off[:, None], SMOOTH * 0.7)
+        if "roll" in spec:
+            line = rolled(line, spec, rng, shared["hand"])
         self.line = keep_off(line, CLEAR + 0.3 * self.thickness(at), rest)
         self.settled = None
         self.rank = 0.0
@@ -505,6 +510,38 @@ class Clump:
         return hair_scalp.Piece(vertices.reshape(-1, 3), faces_of(len(points), len(x)), uv.reshape(-1, 2),
                                 (shade[:, None] * painted[None, :]).reshape(-1), hair_scalp.STRANDS,
                                 normals.reshape(-1, 3), cover.reshape(-1))
+
+
+def rolled(line, spec, rng, hand):
+    """[line] (FINE points) with its end rolled up (a layer's "roll",
+    #204: [cm, turns, from]): from that share of its length on, it winds
+    round in a flat spiral that lies on the sheet, the circle that radius
+    at first and narrowing to a quarter of it, each round a clump's
+    thickness further out, so the rounds lie on one another rather than in
+    one another: a curl's end seen face-on, as in tight curls. [hand] is
+    which way it turns."""
+    radius, turns, begin = spec["roll"]
+    radius *= CM * rng.uniform(0.8, 1.2)
+    turns *= rng.uniform(0.85, 1.15)
+    along = arc(line)
+    first = int(numpy.searchsorted(along, along[-1] * begin))
+    first = min(max(first, 2), len(line) - 2)
+    # In the sheet: square to the way out of the head, even where the
+    # clump still rises off the scalp, so the spiral lies on the hair
+    # rather than standing up off it.
+    out = outward(line[first:first + 1])[0]
+    tangent = line[first + 1] - line[first - 1]
+    tangent = unit_rows(tangent - out * (tangent @ out))
+    across = numpy.cross(tangent, out)
+    start = line[first]
+    centre = start + across * radius * hand
+    count = max(int(turns * 40), 8)
+    angle = numpy.linspace(0.0, 2 * math.pi * turns, count)[1:]
+    size = radius * (1 - 0.75 * angle / angle[-1])
+    rise = spec["thickness"] * CM * angle / (2 * math.pi)
+    spiral = (centre + size[:, None] * (-hand * across[None, :] * numpy.cos(angle)[:, None]
+                                        + tangent[None, :] * numpy.sin(angle)[:, None]) + out[None, :] * rise[:, None])
+    return even(numpy.concatenate([line[:first + 1], spiral]), FINE)
 
 
 def between(guides, spot):
@@ -711,6 +748,13 @@ def check(style):
             fail(f"{style['id']}: a layer has no {', '.join(sorted(unknown))}")
 
 
+def subdivisions_of(cap, index, lod):
+    """How finely a cap ([cap], hair_scalp.cap_of()) is made at level of
+    detail [index] ([lod], one of LODS): its "subdivisions" there, or the
+    LOD's."""
+    return lod["cap"] if cap["subdivisions"] is None else cap["subdivisions"][index]
+
+
 def sculpt(style, rest):
     """[style] (hair_scalp.load_style()) on [rest] (a Rest), at each of LODS:
     one mesh object per level of detail, named <id>, <id>_lod1 and so on, of
@@ -729,7 +773,13 @@ def sculpt(style, rest):
         if style.get("kind", "hair") == "beard":
             parts = [hair_scalp.skin_cap(style, rest.frame, CAP_OCCLUSION, lod["skin"], lod.get("skin_refine", 0))]
         else:
-            parts = [hair_scalp.scalp_cap(style, rest.body, None, CAP_OCCLUSION, True, lod["cap"], lod.get("refine", 0))]
+            cap = hair_scalp.cap_of(style)
+            parts = [hair_scalp.scalp_cap(style, rest.body, None, CAP_OCCLUSION * cap["tone"], True,
+                                          subdivisions_of(cap, i, lod), lod.get("refine", 0), cap)]
+            if "stubble" in style:
+                stubble = hair_scalp.cap_of(style, "stubble")
+                parts.append(hair_scalp.stubble_cap(style, rest.body, CAP_OCCLUSION, subdivisions_of(stubble, i, lod),
+                                                    lod.get("refine", 0)))
         for clumps in layers:
             parts += [clump.mesh(lod) for clump in clumps[::lod["keep"]]]
         for braid in braids:

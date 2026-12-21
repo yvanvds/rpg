@@ -33,7 +33,8 @@ extends GutTest
 ##   tighter limits than the chest pieces' above ([constant COLLAR_AT_REST],
 ##   [constant COLLAR_STANDING]).
 ## - The owner's renders (tools/render_hair.gd) read their command line and
-##   show the long styles by default, or their close-ups.
+##   show the procedural styles by default, or their close-ups, or all of
+##   them on one sheet (#204).
 
 const BASE_BODY := preload("res://scenes/characters/base_body.tscn")
 ## The poses the owner's renders show (tools/render_hair.gd).
@@ -156,15 +157,26 @@ func test_the_renderer_reads_its_command_line_and_shows_the_long_styles() -> voi
 	var closeups := RENDER.parse_args(PackedStringArray(["--out", "/x", "--sheet", "closeups"]))
 	assert_eq([closeups.error, closeups.sheet], ["", "closeups"], "--sheet closeups renders the close-ups")
 	assert_string_contains(RENDER.parse_args(PackedStringArray(["--out", "/x", "--sheet", "nape"])).error, "--sheet")
-	for sheet: Dictionary in RENDER.SHEETS.values():
-		assert_true(sheet.gear.has("iron_breastplate"), "every sheet shows the breastplate")
+	for name: String in RENDER.SHEETS:
+		if name != "overview":
+			assert_true(RENDER.SHEETS[name].gear.has("iron_breastplate"), "every sheet but the overview shows the breastplate")
+	var overview := RENDER.parse_args(PackedStringArray(["--out", "/x", "--sheet", "overview"]))
+	assert_eq([overview.error, overview.sheet], ["", "overview"], "--sheet overview renders every style on one sheet")
+	assert_eq(RENDER.SHEETS.overview.kind, "hair")
 	assert_ne(RENDER.parse_args(PackedStringArray(["--only", "hair_wild_mane"])).error, "", "--out is required")
 	assert_string_contains(RENDER.parse_args(PackedStringArray(["--out", "/x", "--only", "hair_bald_9"])).error, "hair_bald_9")
 	assert_ne(RENDER.parse_args(PackedStringArray(["--out", "/x", "--tile", "8"])).error, "")
 	assert_ne(RENDER.parse_args(PackedStringArray(["--out", "/x", "--bogus", "1"])).error, "")
 	var shown := RENDER.styles([] as Array[String])
 	shown.sort()
-	assert_eq(shown, STYLES, "by default, the styles drawn in strands")
+	var procedural: Array[String] = []
+	for file in DirAccess.get_files_at("res://tools/blender/hair/"):
+		if file.ends_with(".json") and file.begins_with("hair_"):
+			procedural.append(file.get_basename())
+	procedural.sort()
+	assert_eq(shown, procedural, "by default, the styles drawn in strands: the procedural ones")
+	for id in STYLES:
+		assert_true(id in shown, "%s is among them" % id)
 	assert_eq(RENDER.styles(["hair_side_braid_1"] as Array[String]), ["hair_side_braid"] as Array[String],
 			"an old id renders its new style")
 

@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://f6dw6xsge203"
-path="res://.godot/imported/hair_pixie_cut_2.glb-31108d7d0811445cc6730341ce7a159a.scn"
+uid="uid://blhmgujdo65fc"
+path="res://.godot/imported/hair_short_curls.glb-e8c3637d9916e9775e6cdd67e8dac3d4.scn"
 
 [deps]
 
-source_file="res://assets/hair/hair_pixie_cut_2.glb"
-dest_files=["res://.godot/imported/hair_pixie_cut_2.glb-31108d7d0811445cc6730341ce7a159a.scn"]
+source_file="res://assets/hair/hair_short_curls.glb"
+dest_files=["res://.godot/imported/hair_short_curls.glb-e8c3637d9916e9775e6cdd67e8dac3d4.scn"]
 
 [params]
 
