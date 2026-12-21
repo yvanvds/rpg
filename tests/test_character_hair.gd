@@ -2,13 +2,12 @@ extends GutTest
 ## Hairstyles and beards (#43; scripts/characters/hair_style.gd,
 ## character_hair.gd; docs/DESIGN.md, "Hair and beards"). Covered here:
 ##
-## - Every style tools/blender/hair_styles.json lists, and every one with a
-##   data file in tools/blender/hair/ (the procedural styles, #203), is in
-##   assets/hair/ with a valid sidecar, and nothing else is; each loads and
-##   attaches to a base body: a hairstyle cut from a bust on the head bone,
-##   a procedural one and a beard skinned with the body's skin (a
-##   procedural one the unshaped body's, as it rides the joints, #215; only
-##   a soft style may).
+## - Every style with a data file in tools/blender/hair/ (the procedural
+##   styles, #203) is in assets/hair/ with a valid sidecar, and nothing else
+##   is; each loads and attaches to a base body: a rigid hairstyle on the
+##   head bone, a soft one skinned with the body's skin (a procedural one
+##   the unshaped body's, as it rides the joints, #215; only a soft style
+##   may).
 ## - CharacterAppearance.apply puts on its hairstyle and beard, swaps them
 ##   when they change and takes them off for "", in the hair colour.
 ## - A rigid hairstyle follows the head fit, as a head piece does (none in
@@ -23,9 +22,10 @@ extends GutTest
 ## - NpcBody.top (where an NPC's nameplate floats) counts the hairstyle
 ##   where it sits on the head as soon as the model is built, and not
 ##   when a head piece hides it.
+## - No hairstyle comes in front of the throat (#170; kept when #206
+##   retired the bust cut's own tests).
 
 const BASE_BODY := preload("res://scenes/characters/base_body.tscn")
-const STYLES_JSON := "res://tools/blender/hair_styles.json"
 ## The procedural styles' data files (tools/blender/build_hair.py).
 const PROCEDURAL_DIR := "res://tools/blender/hair/"
 ## How close a baked beard vertex must be to the live one, in metres.
@@ -38,6 +38,13 @@ const PLATE_REACH := 0.1
 ## The share of a beard's vertices the breastplate may cover, mid-walk: the
 ## arms and the chest move under the beard, the beard with the head.
 const COVERED_SHARE := 0.02
+## The height of the neutral body's chin (y, metres).
+const CHIN := 1.54
+## In front of the throat: below the chin, in front of the neck's middle
+## and this close to the middle (metres). The ends of long strands lie on
+## the collarbones beside it.
+const THROAT_FRONT := 0.03
+const THROAT_HALF_WIDTH := 0.03
 
 var _model: Node3D
 
@@ -51,11 +58,10 @@ func _skeleton(model: Node3D = _model) -> Skeleton3D:
 	return model.find_children("*", "Skeleton3D", true, false)[0]
 
 
-## Every style the tools build: fit_hair.py's catalogue and build_hair.py's
-## data files, as {id, name, kind}.
+## Every style the tool builds: build_hair.py's data files, as {id, name,
+## kind}.
 func _catalogue() -> Array:
-	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(STYLES_JSON))
-	var styles: Array = data.styles.duplicate() if data is Dictionary else []
+	var styles := []
 	for file in DirAccess.get_files_at(PROCEDURAL_DIR):
 		if file.ends_with(".json"):
 			var style: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PROCEDURAL_DIR + file))
@@ -67,7 +73,7 @@ func test_the_catalogue_and_assets_hair_hold_the_same_styles() -> void:
 	var listed := {}
 	for style: Dictionary in _catalogue():
 		listed[style.id] = style
-	assert_gt(listed.size(), 0, "%s and %s list styles" % [STYLES_JSON, PROCEDURAL_DIR])
+	assert_gt(listed.size(), 0, "%s lists styles" % PROCEDURAL_DIR)
 	var found := HairStyle.ids()
 	assert_eq(found.size(), listed.size(), "assets/hair/ holds every listed style and no other")
 	for id: String in listed:
@@ -225,6 +231,33 @@ func test_a_beard_put_on_a_baked_model_is_baked_at_once() -> void:
 	looks.bake(_model)
 	assert_true(CharacterHair.wear(_model, HairStyle.find("beard_goatee")))
 	assert_eq(CharacterHair.style_mesh(_model, "beard").mesh.get_blend_shape_count(), 0)
+
+
+func test_no_hairstyle_comes_in_front_of_the_throat() -> void:
+	for id: String in HairStyle.ids("hair"):
+		var found := 0
+		for point in _style_points(id):
+			if point.y < CHIN and point.z > THROAT_FRONT and absf(point.x) < THROAT_HALF_WIDTH:
+				found += 1
+		assert_eq(found, 0, "%s has %d vertices in front of the throat" % [id, found])
+
+
+## The vertices of every level of [param id]'s committed mesh, in the
+## body's space (Godot's y up, +z the front).
+func _style_points(id: String) -> PackedVector3Array:
+	var scene: Node = (load(HairStyle.HAIR_DIR + id + ".glb") as PackedScene).instantiate()
+	var points := PackedVector3Array()
+	for mesh_instance: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
+		var placed := Transform3D.IDENTITY
+		var node: Node = mesh_instance
+		while node != scene:
+			placed = (node as Node3D).transform * placed
+			node = node.get_parent()
+		for surface in mesh_instance.mesh.get_surface_count():
+			for vertex: Vector3 in mesh_instance.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]:
+				points.append(placed * vertex)
+	scene.free()
+	return points
 
 
 func test_head_pieces_hide_the_hair_and_the_full_helm_the_beard() -> void:

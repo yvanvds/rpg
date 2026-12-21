@@ -1,16 +1,11 @@
-Hairstyles and beards: the hair and beards of the AI asset pipeline's
-queue_01 busts (assets/generated/queue_01/), cut from their mannequin busts
-and fitted to the base body; the procedural hairstyles, with their strand
-texture; and their shared materials.
+Hairstyles and beards: the procedural hairstyles and beards, with their
+strand texture, and their shared materials.
 
-Made for this project: tools/blender/fit_hair.py cuts and fits each style
-tools/blender/hair_styles.json lists (run it with
-`tools/blender/run.sh tools/blender/fit_hair.py`); the styles use the
-cleaned models' albedo textures in assets/generated/queue_01/.
-tools/blender/build_hair.py builds each procedural style from its data file
-in tools/blender/hair/, and the strand texture hair_strands.png, from code
-alone (run it with `tools/blender/run.sh tools/blender/build_hair.py`). See
-docs/DESIGN.md, "Hair and beards".
+Made for this project: tools/blender/build_hair.py builds each style from
+its data file in tools/blender/hair/, and the strand texture
+hair_strands.png, from code alone (run it with
+`tools/blender/run.sh tools/blender/build_hair.py`). See docs/DESIGN.md,
+"Hair and beards".
 
 License:
 CC0 1.0 Universal (CC0 1.0)

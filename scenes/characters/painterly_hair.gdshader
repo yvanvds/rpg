@@ -1,8 +1,10 @@
 // A painterly hairstyle or beard (docs/DESIGN.md, "Hair and beards"):
 // painterly.gdshader in the character's hair colour.
-// tools/blender/fit_hair.py cuts each style out of an AI pipeline model
-// whose hair was made in neutral greys, and measures its albedo's mean
-// linear luminance over the hair (the sidecar's "shade"). Here the albedo's
+// A style drawn with it has hair painted in neutral greys, and its sidecar
+// gives its albedo's mean linear luminance over the hair (its "shade"); the
+// hairstyles cut from AI busts were (until #206), and no style in
+// assets/hair/ is now: the procedural ones are drawn in strands
+// (painterly_hair_strands.gdshader). Here the albedo's
 // light and dark, divided by that, times the hair colour, is the colour:
 // the strands keep their painted shading, and the hair as a whole is the
 // colour the character chose. HairStyle sets the albedo and the shade on

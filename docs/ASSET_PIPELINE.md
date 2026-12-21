@@ -400,7 +400,6 @@ maximum duration the owner approved for the session (see
 | `tools/asset_pipeline/deadman.sh` | The dead-man switch: on the instance, destroys it at the session's deadline. |
 | `tools/asset_pipeline/fake_vast.py` | A stand-in for vast.ai's CLI, `ssh` and `scp`, for the tests. |
 | `tools/blender/cleanup_generated.py` | Raw model to game asset (Blender, one process per model). |
-| `tools/blender/fit_hair.py` | Cuts the hairstyles and beards `tools/blender/hair_styles.json` lists out of their cleaned busts and fits them to the base body, into `assets/hair/` (docs/DESIGN.md, "Hair and beards"). Being replaced by procedural hair (#179). |
 | `tools/blender/make_mannequin_bust.py` | Makes `tools/blender/mannequin_bust.json`, the mannequin bust the cleanup turns hair and beards by, from a raw bust with a short, symmetric style. See [Mannequin busts](#mannequin-busts). |
 | `tools/blender/sample_dense_glb.py` | Dense stand-in raw models (a hair bust, one with a braid behind one shoulder, a messy chest, a slatted crate, a leaning box, an open bin, an oval barrel, a vase with a cast shadow, a pair of boots, a vase on a plinth with a cast shadow fused to it, a leafy shrub), to try the cleanup without a GPU run. |
 | `tools/render_cleanup_review.gd` | Renders the cleaned models in the painterly prop shader, to check them by eye. |
@@ -612,11 +611,13 @@ mannequin bust** (head, neck and shoulders, matte pale blue-grey), turned
   bust is the same plain shape every time, in a colour no hair has, and the
   hair is painted in **neutral warm greys**, so the baked texture tells hair
   from bust, and the hair-colour tint (#43) has a neutral base to work on.
-  `tools/blender/fit_hair.py` does it for the approved busts, by where each
-  face lies against a bald bust and by its colour, and fits the hair to the
-  base body (docs/DESIGN.md, "Hair and beards"). **This method is being
-  replaced**: since #179 hair is made procedurally, with no AI images or
-  models, so make no new hair or beard batches.
+  **This method was dropped**: since #179 hair is made procedurally, with
+  no AI images or models, so make no new hair or beard batches. The tool
+  that cut the hair from the approved busts (`fit_hair.py`) was retired in
+  #206 (docs/DESIGN.md, "The bust cut (retired)"): the cut fused hair and
+  mannequin, and left holes and jagged edges. The busts stay, tagged
+  `keep`, and so does the cleanup's support for them
+  ([Mannequin busts](#mannequin-busts)).
 - **Beards** use the same bust, with no hair on the head, so a beard can be
   cut away the same way.
 - Hair is kept to shoulder length in this framing (the bust ends there).
@@ -625,20 +626,19 @@ mannequin bust** (head, neck and shoulders, matte pale blue-grey), turned
 
 ### The hair_key_01 framing (tried, not chosen)
 
-`hair_key_01` (#179) is three hairstyles, 8 images each, in `painterly_v5`
-with the framing `hair_on_blue_mannequin_3q`: the bust of
-`hair_on_mannequin_3q` in a **bright blue** no hair has, so that colour alone
-tells hair from mannequin, and with the hair as long as the style asks. It was
-made to compare this with procedural hair, and **procedural hair was chosen**
-(docs/DESIGN.md, "Hair and beards"). What it showed, should a mannequin be
-keyed by colour again:
+`hair_key_01` (#179) put three hairstyles on a **bright blue** mannequin (the
+framing `hair_on_blue_mannequin_3q`), so that colour alone told hair from
+mannequin, with the hair as long as the style asked. It was made to compare
+this with procedural hair, and **procedural hair was chosen**
+(docs/DESIGN.md, "Hair and beards"); #206 removed the framing and the
+prototype that cut its busts. The batch file stays as a record. What it
+showed, should a mannequin be keyed by colour again:
 
 - **The prompt works**: the mannequin was blue all over in 24 of 24 images,
   and 22 of them had no blue in the hair either. Two had blue reflections in
   it.
 - **The key works**: one threshold, found for each bust, told hair from
-  mannequin on all 6 models, with no hints
-  (`tools/blender/proto_hair_key.py`).
+  mannequin on all 6 models, with no hints.
 - **The image doesn't show the back, and the model makes it up**: a loose
   wisp or tuft at the nape, a flat hem. One bust that passed the culling
   (`hair_receding_long_3`) has a torn lattice for the back of its hair in the
@@ -702,10 +702,6 @@ Say in the rule which issue or session it came from.
 - `hair_on_mannequin_3q`: the hair (or beard) on the bald, pale blue-grey
   bust, turned three-quarters; the whole head and hair in the frame; hair in
   neutral warm greys, at most to the shoulders.
-- `hair_on_blue_mannequin_3q` (tried for #179, not in use): the mannequin
-  bright blue all over, shaded but never grey; no blue in the hair, neither
-  reflections nor glints; the hair whole, to its tips, and not resting on the
-  ground.
 - `character_apose`: the whole figure, head to feet, in an A-pose, from the
   front.
 - `bark_painted` (and the older `bark_flat`): the texture fills the image

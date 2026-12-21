@@ -2,8 +2,8 @@ class_name HairStyle
 extends RefCounted
 ## One hairstyle's or beard's model and metadata (docs/DESIGN.md, "Hair and
 ## beards"), from assets/hair/: the sidecar <id>.json written next to the
-## style's <id>.glb, by tools/blender/build_hair.py (the procedural styles)
-## or tools/blender/fit_hair.py (the styles cut from AI busts).
+## style's <id>.glb, by tools/blender/build_hair.py (the procedural styles).
+## The hairstyles cut from AI busts, the rigid ones, were retired in #206.
 ##
 ## [codeblock]
 ## var style := HairStyle.find("hair_low_ponytail")
@@ -11,7 +11,7 @@ extends RefCounted
 ## [/codeblock]
 ##
 ## A style is [b]rigid[/b] or [b]soft[/b] (its sidecar's "fit"). A rigid
-## hairstyle (a bust cut) is in the neutral head's space, put on the head
+## hairstyle (none in assets/hair/ since #221) is in the neutral head's space, put on the head
 ## bone like a head piece. A soft style is skinned to the base body's rig and
 ## carries the body's blend shapes: a beard follows the jaw, chin and mouth
 ## sliders, and a procedural hairstyle is rigid on the head above the chin
@@ -60,7 +60,7 @@ var id := ""
 var name := ""
 ## "hair" or "beard".
 var kind := ""
-## "rigid" (a hairstyle cut from a bust) or "soft".
+## "rigid" (a hairstyle on the head bone; none since #221) or "soft".
 var fit := ""
 ## The skeleton bone a rigid hairstyle goes on (&"" for a soft style).
 var bone := &""

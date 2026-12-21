@@ -12,7 +12,7 @@ extends RefCounted
 ## CharacterAppearance.apply puts on the appearance's hair and beard and
 ## sets their colour, so most code never calls this directly.
 ##
-## - A [b]rigid[/b] hairstyle (cut from a bust) goes on the head bone (a
+## - A [b]rigid[/b] hairstyle (none in assets/hair/ since #221) goes on the head bone (a
 ##   BoneAttachment3D named [constant HAIR_NODE]), placed like a rigid head
 ##   piece (CharacterGear.head_transform): it follows the head joint, the
 ##   head-size bone scale and the way the body shapes grow or shrink the

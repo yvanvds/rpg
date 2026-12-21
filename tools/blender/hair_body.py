@@ -1,8 +1,7 @@
 """The base body as hair is fitted to it: its surface, its zones, its skin
 weights and its shapes, the chest gear over it, and the mesh helpers the hair
 tools share (docs/DESIGN.md, "Hair and beards"). Used by build_hair.py (the
-procedural hair), fit_hair.py (the bust cut, retired in #206) and
-proto_hair_key.py (#179's option A).
+procedural hair), hair_scalp.py and hair_clumps.py.
 
 No style is read here: everything takes meshes and numbers.
 """
@@ -58,15 +57,6 @@ def signed_distance(tree, points):
 
 def srgb_to_linear(values):
     return numpy.where(values <= 0.04045, values / 12.92, ((values + 0.055) / 1.055) ** 2.4)
-
-
-def vertex_neighbours(mesh):
-    neighbours = [[] for _ in mesh.vertices]
-    for edge in mesh.edges:
-        a, b = edge.vertices
-        neighbours[a].append(b)
-        neighbours[b].append(a)
-    return neighbours
 
 
 def edge_array(mesh):
@@ -165,26 +155,16 @@ class Body:
     surface."""
 
     def __init__(self):
-        from mathutils.kdtree import KDTree
         self.armature, self.mesh = fit_gear.load_body()
         self.zone_names = fit_gear.zone_names()
         self.vertex_zones = fit_gear.body_vertex_zones(self.mesh)
         self.co = coords(self.mesh)
         self.tree = bvh(self.mesh)
-        self.kd = KDTree(len(self.co))
-        for i, point in enumerate(self.co):
-            self.kd.insert(point, i)
-        self.kd.balance()
         first = numpy.array([polygon.vertices[0] for polygon in self.mesh.data.polygons])
         self.face_zones = self.vertex_zones[first]
 
     def zone_index(self, name):
         return self.zone_names.index(name)
-
-    def zones_at(self, points):
-        """The zone name of the body vertex nearest each of [points]."""
-        names = numpy.array(self.zone_names)
-        return names[[self.vertex_zones[self.kd.find(point)[1]] for point in points]]
 
     def triangles(self, zones=None):
         """The body's triangles (n, 3) as vertex indices, only those whose
