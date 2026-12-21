@@ -88,7 +88,9 @@ the plait and "strand" (the strands' thickness), cm, at its [start, end],
 "tail" (a layer's fields for the clumps of its loose end, and its "spread").
 Without a "tail" (#220) the plait runs the whole path, untied: a crown braid
 round the head, its end over its start. With "mirror" (#221) the braid is made
-again on the other side, its path's mirror image: twin braids.
+again on the other side, its path's mirror image: twin braids. A beard's
+braid hangs from the chin (#225; hanging()): build_hair.py keeps it on the
+neck bone rather than the chest.
 
 Hair gathered by a tie (#220) is a layer whose guides all end at the tie,
 and what the tie holds:
@@ -206,6 +208,9 @@ SETTLE_ROUNDS = 3
 # A beard's edge thins a clump out over its first LIMIT_REACH metres (Clump.
 # mesh()).
 LIMIT_REACH = 0.03
+# A beard's braid (#225) hangs (Braid.meshes(), hanging()): wholly down to
+# BRAID_HANG[0] of its path, its end by BRAID_HANG[1].
+BRAID_HANG = (0.5, 0.6)
 # A bun's clumps (#220) begin this share of its height up from its base (-1:
 # its very foot), where its tie is; a tail is widest this share of its path
 # from its tie; a tie is painted this dark.
@@ -246,18 +251,7 @@ def resolve(curve, frame):
     return numpy.array(places), numpy.array(lifts), numpy.array(on_head)
 
 
-def spline(points, at):
-    """The Catmull-Rom curve through [points] (n, k), at the
-    parameters [at] (0..1)."""
-    points = numpy.asarray(points, dtype=float)
-    if points.ndim == 1:
-        points = points[:, None]
-    ends = numpy.concatenate([2 * points[:1] - points[1:2], points, 2 * points[-1:] - points[-2:-1]])
-    where = numpy.clip(numpy.asarray(at), 0.0, 1.0) * (len(points) - 1)
-    segment = numpy.minimum(where.astype(int), len(points) - 2)
-    t = (where - segment)[:, None]
-    a, b, c, d = (ends[segment + i] for i in range(4))
-    return 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t ** 2 + (3 * b - a - 3 * c + d) * t ** 3)
+spline = hair_scalp.spline
 
 
 def arc(points):
@@ -586,7 +580,8 @@ class Clump:
             cover = numpy.minimum(cover, numpy.maximum(limit(anchors), free * free * (3 - 2 * free))[:, None])
         return hair_scalp.Piece(vertices.reshape(-1, 3), faces_of(len(points), len(x)), uv.reshape(-1, 2),
                                 (shade[:, None] * painted[None, :]).reshape(-1), hair_scalp.STRANDS,
-                                normals.reshape(-1, 3), cover.reshape(-1), numpy.repeat(anchors, len(x), axis=0))
+                                normals.reshape(-1, 3), cover.reshape(-1),
+                                numpy.repeat(anchors, len(x), axis=0)).hung(roots=self.base[0])
 
     def anchors(self, at):
         """Where the rings at the shares [at] of its length are anchored
@@ -807,6 +802,9 @@ class Braid:
                 unit_rows(at_places(across, own, at)))
 
     def meshes(self, lod):
+        """The plait's three strands, its tie and its loose end at [lod],
+        each hanging as hanging() says (a beard's: build_hair.py weights it
+        so)."""
         share = numpy.linspace(0.0, 1.0, int(lod["per_turn"] * self.turns) + 1)
         middle, out, across = self.frame(share * self.tie)
         # It grows out of the hair gathered into it, instead of starting at
@@ -828,15 +826,27 @@ class Braid:
             thick = strand * swell * loose
             pieces.append(tube(line, strand_out, strand_across, thick * (1.12 + 0.2 * over),
                                thick * (0.95 + 0.15 * over), lod["sides"], 0.1 if lod["sides"] > 6 else 0.0,
-                               0.74 + 0.26 * over, self.places[k], middle))
+                               0.74 + 0.26 * over, self.places[k], middle).hung(
+                numpy.repeat(hanging(share * self.tie), lod["sides"] + 1)))
         if lod["sides"] > 4 and self.tail:
             axis = unit_rows(self.path[-1] - self.path[-4])
             band = self.end[0] + axis * numpy.linspace(-0.011, 0.011, 5)[:, None]
             size = self.strand[1] * 1.15 * numpy.array([0.8, 1.06, 1.1, 1.06, 0.8])
             pieces.append(tube(band, numpy.tile(self.end[1], (5, 1)), numpy.tile(self.end[2], (5, 1)), size * 1.1,
                                size, lod["sides"], 0.0, numpy.full(5, 0.45), self.places[3],
-                               numpy.tile(self.end[0], (5, 1))))
-        return pieces + [clump.mesh(lod) for clump in self.tail]
+                               numpy.tile(self.end[0], (5, 1))).hung(hanging(self.tie)))
+        return pieces + [clump.mesh(lod).hung(hanging(1.0)) for clump in self.tail]
+
+
+def hanging(share):
+    """How much of a braid hangs at [share] of its path (#225): stays on the
+    neck bone, as a beard's chin does, rather than going onto the body under
+    it (build_hair.hair_weights()): all of it down to BRAID_HANG[0], easing
+    to BRAID_HANG[1] at its end. Weighted by height alone, its top on the
+    chin and its end on the chest, a beard's braid swung out diagonally as
+    the head turned."""
+    t = numpy.clip((numpy.asarray(share, dtype=float) - BRAID_HANG[0]) / (1.0 - BRAID_HANG[0]), 0.0, 1.0)
+    return 1.0 - (1.0 - BRAID_HANG[1]) * t * t * (3 - 2 * t)
 
 
 # --- Buns and tails (#220) ------------------------------------------------------------
@@ -1035,7 +1045,8 @@ def sculpt(style, rest):
     one mesh object per level of detail, named <id>, <id>_lod1 and so on, of
     the strand material, in the neutral body's space. Returns them, how
     many clumps the layers, buns and tails have, each level's anchors
-    (hair_scalp.Piece: an (n, 3) array in the order of its vertices), and
+    (hair_scalp.Piece: {"anchors", "roots": (n, 3) arrays, "hang": (n,)},
+    in the order of its vertices), and
     how far LOD0's scalp cap lies off the skin at least (cap_clearance(); a
     beard's: None)."""
     check(style)
@@ -1077,5 +1088,6 @@ def sculpt(style, rest):
         for mass in gathered:
             parts += mass.meshes(lod)
         lods.append(hair_scalp.build_object(style["id"] + (f"_lod{i}" if i else ""), parts))
-        anchors.append(numpy.concatenate([part.anchors for part in parts]))
+        anchors.append({key: numpy.concatenate([getattr(part, key) for part in parts])
+                        for key in ("anchors", "hang", "roots")})
     return lods, sum(len(clumps) for clumps in layers) + sum(len(mass.clumps) for mass in gathered), anchors, clear

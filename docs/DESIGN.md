@@ -3099,8 +3099,9 @@ data file in `tools/blender/hair/` (`"kind": "beard"`), without a bust or a
 GPU: the goatee, the handlebar moustache, the boxed beard, the short boxed
 beard (new: its bust could not be cut, #170, #174), the forked, full, spade
 and braided beards and the long wild beard. The owner approved them on
-2026-12-21 (#223). The tool's additions are general, for the hair to
-come (#204) as much as the beards:
+2026-12-21 (#223); #225 rebuilt every one with the fixes below, and they
+are `draft` again until the owner has seen them. The tool's additions are
+general, for the hair to come (#204) as much as the beards:
 
 - **Their own frame.** A beard's angles and points are taken from
   `BEARD_CENTRE` (`hair_scalp.py`: in the middle of the jaw, at the
@@ -3123,13 +3124,22 @@ come (#204) as much as the beards:
   `"soft"` thins the strands out over that many centimetres of skin in
   from where the cap ends, the same on every part of the face, where
   `"fade"`, in degrees, stretched over the cheek's slanted skin into
-  2 to 3 cm teeth of strand tips.
+  2 to 3 cm teeth of strand tips. Since #225 the `"back"` line is a smooth
+  curve through its points (drawn straight between them, it read as a
+  ruled line), and `"soft_back"` thins the sideburn's back edge out over
+  its own, longer distance.
 - **The skin cap.** Under the clumps the outer skin itself is the cap
   (`hair_scalp.skin_cap`): its faces within the area, cut along the line,
   lifted off the skin and thinned out to the edge, so no skin shows
   through where the beard is dense. LOD0 splits the faces along the edge
   once more; LOD2 keeps a quarter of the faces (`"skin"` in
-  `hair_clumps.LODS`).
+  `hair_clumps.LODS`). Since #225 it is drawn in dots where it thins out
+  and a little further in (`hair_scalp.EDGE_DOTS`), as stubble is (#222),
+  and its strands are finer and shorter than a scalp's (`BEARD_CAP`):
+  cut by the cover, its strands ended in a comb of dark tips along the
+  cheek, and at the scalp's grain the dots were dashes several
+  millimetres long, still in one row. The clumps begin only where the cap
+  is solid (`EDGE_CLUMPS`).
 - **Weights.** A beard is weighted as the hair is, from lower down: down
   to under the chin (1.56 m on the neutral body) it follows the head bone
   alone, so the face part is rigid on the head; from there to 1.48 m it
@@ -3148,7 +3158,17 @@ come (#204) as much as the beards:
   moves as one rather than each of its turns as the skin nearest it. Its
   shapes and its riding the joints are the hair's (#215), so it follows
   the jaw, chin and mouth sliders, and the neck and chest under a long
-  beard.
+  beard. Since #225 a braid hangs (`hair_clumps.hanging()`): where it
+  would go onto the body it stays on the neck bone (all of it down to
+  half its length, 60% at its end), so with the head turned it follows
+  the chin round (its ends by half as far as the chin, where they moved a
+  quarter as far) instead of swinging out diagonally from the chin to
+  the chest; following the head all the way, it passed through the
+  breastplate. And under a body shape a beard's hair slides along the
+  skin with its root (`hair_body.transfer_shapes()`, `roots`), pushed out
+  only by the skin under it: on the dwarf's short neck a long beard was
+  squashed up from the chin to the chest, as the skin nearest it moved,
+  and now hangs from the chin.
 - **The ids they replaced**: each names the bust cut it replaces
   (`"replaces"`), so a save, an NPC sheet or the creator naming
   `beard_goatee_4`, `beard_handlebar_moustache_3`, `beard_boxed_short_3`
@@ -3162,13 +3182,13 @@ come (#204) as much as the beards:
   |---|---|---|---|
   | `beard_goatee` | 4,027 | 1,185 | 406 |
   | `beard_handlebar_moustache` | 2,308 | 622 | 177 |
-  | `beard_boxed_short` | 6,454 | 2,198 | 769 |
-  | `beard_boxed` | 7,804 | 2,507 | 710 |
-  | `beard_full` | 8,750 | 2,730 | 741 |
-  | `beard_spade` | 9,161 | 2,906 | 787 |
-  | `beard_forked` | 9,828 | 3,058 | 833 |
-  | `beard_braided` | 14,194 | 4,544 | 1,703 |
-  | `beard_wild_long` | 15,636 | 4,627 | 1,207 |
+  | `beard_boxed_short` | 6,474 | 2,212 | 775 |
+  | `beard_boxed` | 7,844 | 2,514 | 702 |
+  | `beard_full` | 8,752 | 2,742 | 740 |
+  | `beard_spade` | 9,166 | 2,916 | 786 |
+  | `beard_forked` | 9,863 | 3,058 | 831 |
+  | `beard_braided` | 14,247 | 4,558 | 1,706 |
+  | `beard_wild_long` | 15,735 | 4,679 | 1,203 |
 
 - **What the tests hold them to** (`tests/test_beards.gd`, as the game
   wears them; `tests/test_build_hair.gd`, the tool): the moustache covers
@@ -3188,9 +3208,16 @@ come (#204) as much as the beards:
   faces the collar. With the head turned 45 degrees either way, the jaw
   swings out over the collar and a long beard bends from the chin to the
   chest, which keeps its tip: on the dwarf, whose neck is short, the side
-  of the long wild beard dips behind the breastplate's collar (8.7% of it
-  at LOD0, limit 10%; 10% in #205) and a little into the body (0.9%,
-  limit 2%; 2.4% in #205), which the renders don't show.
+  of the long wild beard dips behind the breastplate's collar (9.1% of it
+  at LOD0, limit 10%; 10% in #205, 8.7% in #218) and a little into the
+  body (1.4%, limit 2%; 2.4% in #205, 0.9% in #218), which the renders
+  don't show: hanging from the chin rather than squashed up onto the
+  chest (#225), its side lies a little lower. Since #225 the braided
+  beard's braids' ends follow the chin round at least 0.4 as far as the
+  chin (measured: 0.49 on the human, 0.57 on the dwarf), and on the dwarf
+  at most 5% of the edges of a long beard's LOD0 below the neck are
+  squashed or stretched by more than 1.4 times against its median
+  (measured: 2.6% to 4.9%; 6.9% to 18.7% before).
 - **The known defects fixed** (#218), in the tool where they were
   general, in a beard's data where they were its own:
   - *The cheek edge*, a jagged comb of dark strand tips, worst on dark
