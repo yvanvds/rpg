@@ -20,6 +20,36 @@ deep under old forests. Digging it out drives the spirits away. That is the
 quiet conflict at the heart of the first village: steam against the old magic,
 told with both whimsy and sadness.
 
+## The continent
+
+![The continent, with the name and id of every feature](images/world_overview.jpg)
+
+The first draft of the whole realm (#245), for the owner to comment on: about
+16 × 16 km, with ocean all round it. The names are working names, and nobody in
+the game knows them yet. It is laid out in
+[`data/world/layout.json`](../data/world/layout.json); how that works is in
+[World building](design/world-building.md#the-continent).
+
+- **The north** is closed off by the **Frostspine**, the high range the dwarves
+  delve in, with the cold lake **Frosttarn** at its foot. Two forests lie at its
+  ends: the wet **Gloamwood** on the west coast, before the low **Western
+  Crags**, and the **Northfirs** in the north-east.
+- **The middle** is Mossbrook's country. The **River Moss** comes out of the
+  Frostspine, runs south through the **Elderwood** on the **Elder Hills**, and
+  passes Mossbrook on its east side. The **Brook Hills** close the valley to the
+  south, and the village's road crosses them by the **South Pass**. East of it
+  lies **Mirrormere**, the great lake, whose river joins the Moss.
+- **Downstream**, the Moss falls through a gorge in the **Gear Hills**, the
+  ground meant for Gearhaven, and reaches the sea past the **Southwood**.
+- **The flatlands** are the **Goldmead** in the west, round the shallow lake
+  **Reedwater**, and the **Long Acres** in the east.
+- **The east** has a second range, the **Ironback**, with the **Eastern Downs**
+  before it. In its lee, in the south-east, lies the desert, the **Ochre
+  Waste**, with one lake, the **Glasswater**.
+- **Gull Isle** lies off the south coast.
+
+No cities or towns are placed yet, except Mossbrook.
+
 ## Factions
 
 | Faction | In short | Wants |

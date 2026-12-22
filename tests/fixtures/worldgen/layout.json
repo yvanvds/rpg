@@ -1,0 +1,29 @@
+{
+	"_comment": "A small world for tests/assets/test_worldgen.gd: every type of feature once or more, 4 km across.",
+	"size": 4096,
+	"sea_level": 0,
+	"seed": 7,
+	"rock_above": 230,
+	"snow_above": 330,
+	"fixed_points": [
+		{"id": "village", "name": "Village", "at": [-200, 150]}
+	],
+	"features": [
+		{"id": "island", "type": "coast", "name": "Island", "height": 120, "center": [0, 0], "radius": 1450},
+		{"id": "spine", "type": "mountains", "name": "Spine", "width": 1000, "height": 480, "line": [[-600, -700], [600, -750]]},
+		{"id": "downs", "type": "hills", "name": "Downs", "height": 80, "center": [-700, 550], "radius": 400},
+		{"id": "mead", "type": "flatland", "name": "Mead", "outline": [[-400, 300], [300, 300], [300, 900], [-400, 900]]},
+		{"id": "waste", "type": "desert", "name": "Waste", "center": [600, 800], "radius": 300},
+		{"id": "wood", "type": "forest", "name": "Wood", "center": [-600, 0], "radius": 350},
+		{"id": "mere", "type": "lake", "name": "Mere", "depth": 12, "center": [650, 150], "radius": 200},
+		{"id": "tarn", "type": "lake", "name": "Tarn", "depth": 6, "center": [-800, -200], "radius": 130},
+		{"id": "gap", "type": "pass", "name": "Gap", "width": 250, "height": 60, "line": [[300, -300], [300, -1200]]},
+		{
+			"id": "long_river", "type": "river", "name": "Long River", "source": [-50, -700], "valley": 300,
+			"course": [[-50, -700, 220], [0, -200, 30], [0, 400, 20], [100, 1600, 0]]
+		},
+		{"id": "outflow", "type": "river", "name": "Outflow", "source": [650, 150]},
+		{"id": "side_beck", "type": "river", "name": "Side Beck", "source": [130, -150]},
+		{"id": "tarn_beck", "type": "river", "name": "Tarn Beck", "source": [-620, -500]}
+	]
+}

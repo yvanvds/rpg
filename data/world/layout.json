@@ -1,0 +1,179 @@
+{
+	"_comment": "The layout of the continent (#245). The format is in docs/design/world-building.md, \"The layout spec\"; build it with tools/worldgen/build_world.py. Metres, in the game's world coordinates: +x is east, +z is south, the origin is the middle.",
+	"size": 16384,
+	"sea_level": 0,
+	"seed": 245,
+	"rock_above": 430,
+	"snow_above": 640,
+	"fixed_points": [
+		{
+			"id": "mossbrook",
+			"name": "Mossbrook",
+			"at": [-900, -300],
+			"about": "The first village: on the west bank of a slow river, the Elderwood on the hills to its north, a pass on its south road."
+		}
+	],
+	"features": [
+		{
+			"id": "mainland", "type": "coast", "name": "Coast of Aerendel", "height": 95,
+			"about": "The continent. A deep bay in the south-west, a long cape in the south-east.",
+			"outline": [
+				[-1500, -6900], [200, -6500], [900, -5900], [1900, -6300], [3000, -7000], [4700, -6500], [5700, -5200], [5900, -3700],
+				[7000, -2300], [6700, -700], [5900, 300], [6600, 1500], [6300, 2800], [7000, 4200], [6300, 5700], [4700, 6700],
+				[3300, 6100], [2300, 5500], [1100, 6300], [-500, 6900], [-1600, 6000], [-2300, 4500], [-3300, 4600], [-4400, 5900],
+				[-5900, 5800], [-6700, 4300], [-6200, 2900], [-5400, 1900], [-6300, 900], [-7000, -500], [-6600, -1900], [-5600, -2800],
+				[-6100, -4200], [-5300, -5700], [-3600, -6100]
+			]
+		},
+		{
+			"id": "gull_isle", "type": "coast", "name": "Gull Isle", "height": 95, "center": [-3000, 6700], "radius": 480,
+			"about": "A small island off the south-west coast."
+		},
+		{
+			"id": "frostspine", "type": "mountains", "name": "The Frostspine", "width": 3400, "height": 1150,
+			"line": [[-4600, -4300], [-3300, -4900], [-1700, -4600], [-300, -5100], [1200, -4600], [2700, -5100]],
+			"about": "The high northern range, delved by the dwarves."
+		},
+		{
+			"id": "ironback", "type": "mountains", "name": "The Ironback", "width": 3000, "height": 1000,
+			"line": [[4300, -3300], [4800, -1700], [4500, -200], [4700, 1300], [4000, 2400]],
+			"about": "The eastern range. It keeps the rain from the desert south of it."
+		},
+		{
+			"id": "western_crags", "type": "mountains", "name": "The Western Crags", "width": 1900, "height": 620,
+			"line": [[-5000, -1800], [-4700, -700], [-4900, 300]],
+			"about": "A low, broken ridge by the west coast."
+		},
+		{
+			"id": "elder_hills", "type": "hills", "name": "The Elder Hills", "height": 150,
+			"outline": [[-2500, -3000], [-1000, -3200], [500, -2900], [1000, -2200], [700, -1300], [-200, -950], [-1500, -1000], [-2600, -1300], [-3100, -2100]],
+			"about": "Wooded hills north of Mossbrook, under the Elderwood."
+		},
+		{
+			"id": "brook_hills", "type": "hills", "name": "The Brook Hills", "height": 190,
+			"outline": [[-3000, 100], [-1500, 0], [-300, 200], [600, 500], [500, 1700], [-900, 1900], [-2600, 1500]],
+			"about": "The hills that close Mossbrook's valley to the south."
+		},
+		{
+			"id": "gear_hills", "type": "hills", "name": "The Gear Hills", "height": 230,
+			"outline": [[-1300, 2700], [200, 2500], [1500, 2900], [1500, 4300], [300, 4700], [-1200, 4300]],
+			"about": "Where the River Moss falls through a gorge: the ground for Gearhaven."
+		},
+		{
+			"id": "eastern_downs", "type": "hills", "name": "The Eastern Downs", "height": 120,
+			"outline": [[2100, -3400], [3500, -3300], [3700, -1700], [2900, -1300], [2100, -2100]],
+			"about": "Rolling foothills west of the Ironback."
+		},
+		{
+			"id": "goldmead", "type": "flatland", "name": "The Goldmead",
+			"outline": [[-5300, 1100], [-3600, 500], [-2600, 1900], [-2500, 3400], [-3700, 4100], [-5300, 3500]],
+			"about": "The wide western plain: farmland."
+		},
+		{
+			"id": "long_acres", "type": "flatland", "name": "The Long Acres",
+			"outline": [[800, 100], [2100, -300], [3200, 300], [3200, 1700], [2100, 2500], [1000, 2100]],
+			"about": "The plain between the Brook Hills and the Ironback."
+		},
+		{
+			"id": "ochre_waste", "type": "desert", "name": "The Ochre Waste",
+			"outline": [[2400, 3100], [3900, 2700], [5500, 3000], [5900, 4200], [5000, 5200], [3600, 5400], [2500, 4700]],
+			"about": "The desert, in the lee of the Ironback."
+		},
+		{
+			"id": "elderwood", "type": "forest", "name": "The Elderwood",
+			"outline": [[-2500, -3300], [-1000, -3500], [700, -3200], [1100, -2300], [1000, -1500], [300, -800], [-900, -750], [-1900, -900], [-3000, -1200], [-3500, -2200], [-3100, -2700]],
+			"about": "The old forest: ember-crystal under it, spirits in it."
+		},
+		{
+			"id": "brookwood", "type": "forest", "name": "The Brookwood",
+			"outline": [[-2700, 300], [-1500, 200], [-1100, 900], [-1500, 1700], [-2500, 1500]],
+			"about": "Woods on the Brook Hills, west of the pass."
+		},
+		{
+			"id": "gloamwood", "type": "forest", "name": "The Gloamwood",
+			"outline": [[-5900, -3300], [-4400, -2900], [-3900, -1900], [-4300, -1000], [-5900, -1100], [-6300, -2000]],
+			"about": "The wet forest of the north-west coast."
+		},
+		{
+			"id": "northfirs", "type": "forest", "name": "The Northfirs",
+			"outline": [[2800, -6100], [4200, -5700], [5200, -4500], [5000, -3700], [3900, -4000], [3000, -5000]],
+			"about": "Fir woods in the cold north-east corner."
+		},
+		{
+			"id": "southwood", "type": "forest", "name": "The Southwood",
+			"outline": [[-900, 4700], [300, 4900], [1500, 4600], [1900, 5400], [700, 6000], [-700, 6000]],
+			"about": "The forest on the south coast."
+		},
+		{
+			"id": "mirrormere", "type": "lake", "name": "Mirrormere", "depth": 45,
+			"outline": [[1500, -1900], [2100, -1700], [2500, -1100], [2200, -600], [1600, -700], [1300, -1200]],
+			"about": "The great lake in the middle of the continent."
+		},
+		{
+			"id": "frosttarn", "type": "lake", "name": "Frosttarn", "depth": 30, "center": [-3000, -3400], "radius": 330,
+			"about": "A cold lake at the foot of the Frostspine."
+		},
+		{
+			"id": "reedwater", "type": "lake", "name": "Reedwater", "depth": 8,
+			"outline": [[-4500, 2300], [-3900, 2100], [-3500, 2600], [-3900, 3100], [-4500, 2900]],
+			"about": "A shallow lake in the Goldmead."
+		},
+		{
+			"id": "glasswater", "type": "lake", "name": "The Glasswater", "depth": 6, "center": [4100, 4000], "radius": 330,
+			"about": "The one lake in the desert: an oasis."
+		},
+		{
+			"id": "south_pass", "type": "pass", "name": "The South Pass", "width": 420, "height": 85,
+			"line": [[-950, -50], [-900, 600], [-1000, 1300], [-950, 2100]],
+			"about": "The road south from Mossbrook, through the Brook Hills."
+		},
+		{
+			"id": "river_moss", "type": "river", "name": "The River Moss", "source": [-500, -4200], "valley": 700,
+			"course": [
+				[-500, -4200, 230], [-560, -3900, 95], [-600, -3600, 80], [-650, -3200, 73], [-700, -2700, 68], [-350, -2000, 65], [-650, -1200, 62], [-750, -300, 59], [-300, 150, 57],
+				[450, 500, 54], [750, 1300, 50], [500, 2200, 46], [100, 2900, 42], [200, 3500, 22], [0, 4100, 11],
+				[-500, 4900, 6], [-600, 5700, 3], [-900, 6400, 0]
+			],
+			"about": "Mossbrook's slow river: out of the Frostspine, through the Elderwood, past the village, down the gorge of the Gear Hills, to the sea."
+		},
+		{
+			"id": "frostwater", "type": "river", "name": "The Frostwater", "source": [1500, -4000], "valley": 500,
+			"course": [[1500, -4000, 190], [1500, -3400, 84], [1450, -2900, 78], [1650, -2300, 75], [1800, -1500, 72]],
+			"about": "From the Frostspine to Mirrormere."
+		},
+		{
+			"id": "mirror_river", "type": "river", "name": "The Mirror River", "source": [2000, -1000],
+			"about": "The outflow of Mirrormere."
+		},
+		{
+			"id": "tarn_beck", "type": "river", "name": "Tarn Beck", "source": [-3700, -4300],
+			"about": "From the snows of the Frostspine to Frosttarn."
+		},
+		{
+			"id": "fir_burn", "type": "river", "name": "The Fir Burn", "source": [3500, -4700],
+			"about": "From the Frostspine through the Northfirs to the north-east coast."
+		},
+		{
+			"id": "ironwash", "type": "river", "name": "The Ironwash", "source": [5000, -600],
+			"about": "From the Ironback to the east coast."
+		},
+		{
+			"id": "gloam_river", "type": "river", "name": "The Gloam", "source": [-3000, -3400],
+			"about": "The outflow of Frosttarn, through the Gloamwood to the west coast."
+		},
+		{
+			"id": "reed_river", "type": "river", "name": "The Reed River", "source": [-4000, 2600],
+			"about": "The outflow of Reedwater."
+		},
+		{
+			"id": "mead_brook", "type": "river", "name": "Mead Brook", "source": [-2700, 900], "valley": 400,
+			"course": [[-2700, 900, 100], [-3200, 1300, 50], [-3800, 2000, 38], [-3900, 2500, 34]],
+			"about": "From the Brook Hills over the Goldmead to Reedwater."
+		},
+		{
+			"id": "ochre_wadi", "type": "river", "name": "The Ochre Wadi", "source": [4000, 2500], "valley": 400,
+			"course": [[4000, 2500, 230], [4300, 3100, 76], [4150, 3600, 70], [4100, 4000, 68]],
+			"about": "From the southern end of the Ironback to the Glasswater, where it ends."
+		}
+	]
+}

@@ -90,9 +90,12 @@ More: [Crime and the law](design/law.md).
 
 One hand-authored map, written by Claude as data files and grown step by step.
 The first village is Mossbrook, in the realm of Aerendel; [`WORLD.md`](WORLD.md)
-is the readable overview of what is in it.
+is the readable overview of what is in it. The village will be one place on a
+continent of about 16 × 16 km with ocean all round it, which Claude lays out in
+a spec file and the owner judges from pictures.
 
-More: [World building](design/world-building.md), with the format of the data
+More: [World building](design/world-building.md), with
+[the continent](design/world-building.md#the-continent), the format of the data
 and the map.
 
 ### Player character
