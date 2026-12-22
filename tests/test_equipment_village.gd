@@ -248,6 +248,9 @@ func test_a_jerkin_crafted_in_chosen_colours_is_worn_with_a_helmet_and_a_sword()
 		assert_has(zones, zone, "%s hidden under the gear" % zone)
 	assert_true(CharacterGear.hides(model, "hair"), "the helmet hides the hair")
 	assert_false(CharacterGear.hides(model, "face"), "but not the face")
+	# None of it is built into the world's light, the sword included (#253).
+	for mesh: MeshInstance3D in _player.find_children("*", "MeshInstance3D", true, false):
+		assert_eq(mesh.gi_mode, GeometryInstance3D.GI_MODE_DYNAMIC, "%s moves" % _player.get_path_to(mesh))
 	await _shot("worn")
 
 	_inventory.close()

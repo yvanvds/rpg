@@ -222,3 +222,25 @@ func test_characters_are_kept_out_of_the_built_light() -> void:
 	var wall := MeshInstance3D.new()
 	add_child_autofree(wall)
 	assert_eq(wall.gi_mode, GeometryInstance3D.GI_MODE_STATIC)
+
+
+## A held weapon is not skinned: it hangs below a bone (#253).
+func test_what_hangs_on_a_bone_is_kept_out_of_the_built_light() -> void:
+	var character := Node3D.new()
+	var skeleton := Skeleton3D.new()
+	character.add_child(skeleton)
+	var attachment := BoneAttachment3D.new()
+	var grip := Node3D.new()
+	var weapon := MeshInstance3D.new()
+	grip.add_child(weapon)
+	attachment.add_child(grip)
+	skeleton.add_child(attachment)
+	add_child_autofree(character)
+	assert_eq(weapon.gi_mode, GeometryInstance3D.GI_MODE_DYNAMIC, "there with the character")
+	var helmet := MeshInstance3D.new()
+	attachment.add_child(helmet)
+	assert_eq(helmet.gi_mode, GeometryInstance3D.GI_MODE_DYNAMIC, "put on later")
+	var unlit := MeshInstance3D.new()
+	unlit.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	attachment.add_child(unlit)
+	assert_eq(unlit.gi_mode, GeometryInstance3D.GI_MODE_DISABLED, "a mode its scene chose stays")

@@ -224,6 +224,16 @@ func test_elowen_holds_her_staff_upright() -> void:
 	assert_false(elowen.inventory.has("leafcarved_staff"), "the worn staff is not in her inventory")
 
 
+## Whatever an NPC wears or holds moves with it, so SDFGI does not build it
+## into the world's light (GraphicsApplier, #253).
+func test_every_mesh_of_every_npc_is_kept_out_of_the_built_light() -> void:
+	for npc in _spawner.get_npcs():
+		var meshes := npc.find_children("*", "MeshInstance3D", true, false)
+		assert_false(meshes.is_empty(), "%s has meshes" % npc.npc_id)
+		for mesh: MeshInstance3D in meshes:
+			assert_eq(mesh.gi_mode, GeometryInstance3D.GI_MODE_DYNAMIC, "%s: %s" % [npc.npc_id, npc.get_path_to(mesh)])
+
+
 func test_npcs_go_to_their_morning_places() -> void:
 	for npc in _spawner.get_npcs():
 		var place := npc.scheduled_place()

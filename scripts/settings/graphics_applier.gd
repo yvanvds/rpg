@@ -184,10 +184,23 @@ func _on_node_added(node: Node) -> void:
 	elif node is MeshInstance3D:
 		# Characters move: they take bounced light, but SDFGI must not build
 		# them into the world, where they would leave a ghost behind.
-		if node.skin != null and node.gi_mode == GeometryInstance3D.GI_MODE_STATIC:
+		if node.gi_mode == GeometryInstance3D.GI_MODE_STATIC and _is_on_character(node):
 			node.gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC
 	elif node is SubViewport and node.is_in_group(VIEWPORT_GROUP):
 		apply_viewport(node)
+
+
+## Whether [param mesh] moves with a skeleton: skinned, or held or worn on
+## one of its bones (a weapon, a helmet), at any depth.
+static func _is_on_character(mesh: MeshInstance3D) -> bool:
+	if mesh.skin != null:
+		return true
+	var parent := mesh.get_parent()
+	while parent != null:
+		if parent is Skeleton3D:
+			return true
+		parent = parent.get_parent()
+	return false
 
 
 ## Tells the renderer the quality of the techniques in [param ids]. A

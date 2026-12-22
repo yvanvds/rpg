@@ -4624,8 +4624,9 @@ later.
   was off, as in every project made before 4.8. The renderer reads it only at
   start, so it is no setting. With SSAO off it changes nothing that shows.
 - **Characters** are kept out of what SDFGI builds (`gi_mode` dynamic, for
-  every skinned mesh): they take bounced light, but leave no ghost behind when
-  they walk on.
+  every skinned mesh and everything on a skeleton's bones, such as a held weapon
+  or a helmet): they take bounced light, but leave no ghost behind when they
+  walk on.
 - **Contact shadows are not blurred** (`shadow_contact_shadows_blur` 0): the
   blur is a noise pattern that only temporal anti-aliasing hides.
 
