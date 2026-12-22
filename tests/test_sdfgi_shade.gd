@@ -11,7 +11,8 @@ extends GutTest
 ## Every other material (the starter sets' props, the terrain) has no such
 ## shader, so three lights fill its shade (GiFill1 to 3 in
 ## scenes/env/world_environment.tscn, #252), which the painterly shaders
-## ignore. That is rendered too, from day to night.
+## ignore. That is rendered too, from day to night, with bark beside it: the
+## painterly shaders' fill dims less than the sun at night (#254).
 
 const BASE_BODY := preload("res://scenes/characters/base_body.tscn")
 const ENVIRONMENT := preload("res://scenes/env/world_environment.tscn")
@@ -37,7 +38,8 @@ const MAX_SHIFT := 0.025
 const MIN_BRIGHTNESS := 0.75
 ## The hours other materials are looked at, and how much brighter than
 ## without SDFGI their shade may get.
-const HOURS: Array[float] = [10.0, 19.0, 23.0]
+const NIGHT := 23.0
+const HOURS: Array[float] = [10.0, 19.0, NIGHT]
 const MAX_BRIGHTNESS := 1.35
 
 var _settings: Node
@@ -57,6 +59,34 @@ func test_every_painterly_shader_fills_the_shade() -> void:
 				"DIFFUSE_LIGHT += painterly_gi_fill(light, LIGHT_IS_DIRECTIONAL)"), path)
 		assert_true(FileAccess.get_file_as_string(path).contains(
 				"vec3 light = painterly_light(LIGHT_COLOR, LIGHT_IS_DIRECTIONAL, SPECULAR_AMOUNT);"), path)
+
+
+## The night's part of the painterly fill (#254) is for moonlight: by day and
+## until dusk the fill is as bright as the sun.
+func test_the_night_fill_is_gone_by_dusk() -> void:
+	var clock: Node = GameClockScript.new()
+	clock.paused = true
+	add_child_autofree(clock)
+	var environment := ENVIRONMENT.instantiate()
+	add_child_autofree(environment)
+	var cycle := SunCycle.new()
+	cycle.clock = clock
+	cycle.world_environment = environment
+	add_child_autofree(cycle)
+	var sun: DirectionalLight3D = environment.get_node("Sun")
+	# From the source: a headless renderer does not know a shader's defaults.
+	var default := RegEx.create_from_string("uniform float gi_fill_night_end[^=]*= ([0-9.]+);").search(
+			FileAccess.get_file_as_string("res://scenes/shaders/painterly_light.gdshaderinc"))
+	assert_not_null(default)
+	var end := default.get_string(1).to_float()
+	for hour: float in HOURS:
+		clock.set_time(hour)
+		cycle.update()
+		var brightness := sun.light_color.srgb_to_linear().get_luminance() * sun.light_energy
+		if hour == NIGHT:
+			assert_between(brightness, 0.001, end * 0.25, "moonlight gets nearly all of it")
+		else:
+			assert_gt(brightness, end, "the sun at %d:00 gets none" % hour)
 
 
 func test_shaded_skin_and_bark_keep_their_colour() -> void:
@@ -100,7 +130,7 @@ func test_shaded_skin_and_bark_keep_their_colour() -> void:
 
 ## A prop and the ground around it, all in shade, and a trunk in
 ## the painterly shader beside them, as the village's clock lights them.
-func test_other_materials_stay_readable_in_shade() -> void:
+func test_everything_stays_readable_in_shade_from_day_to_night() -> void:
 	if DisplayServer.get_name() == "headless":
 		pass_test("headless: the shade is rendered only with a display")
 		return
@@ -138,8 +168,8 @@ func test_other_materials_stay_readable_in_shade() -> void:
 	roof.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	viewport.add_child(roof)
 
-	var areas := {"prop": await _area_of(viewport, prop), "ground": await _area_of(viewport, ground)}
 	var bark := await _area_of(viewport, trunk)
+	var areas := {"prop": await _area_of(viewport, prop), "ground": await _area_of(viewport, ground), "bark": bark}
 	for hour in HOURS:
 		clock.set_time(hour)
 		_settings.set_value("gi", "off")

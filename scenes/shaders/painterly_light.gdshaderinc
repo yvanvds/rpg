@@ -41,6 +41,11 @@ global uniform float gi_fill;
 // The fill light painterly_gi_fill() adds, for a sun of energy 1.
 uniform vec4 gi_fill_color : source_color = vec4(0.72, 0.78, 0.86, 1.0);
 uniform float gi_fill_strength : hint_range(0.0, 2.0) = 0.55;
+// How much brighter than the sun the fill takes it to be when it is nearly
+// black, and the brightness from which the fill takes the sun as it is:
+// moonlight is far below it, the sun at dusk above it.
+uniform float gi_fill_night : hint_range(0.0, 0.3) = 0.14;
+uniform float gi_fill_night_end : hint_range(0.01, 1.0) = 0.6;
 
 // The light's colour, for light() to work with: [color] is its LIGHT_COLOR.
 // Black for the lights that fill the shade of every other material while
@@ -82,8 +87,9 @@ vec3 painterly_highlights(vec3 normal, vec3 light_dir, vec3 view, float n_dot_l)
 // shade; what it measures instead is much darker and has the ground's colour.
 // A shader cannot read or weaken SDFGI's light, so this puts part of the
 // ambient light back on top. [light] is the sun's (painterly_light()), and
-// the fill is as bright as that, so it dims at night with it; its shadows do
-// not take it away.
+// the fill dims with it; its shadows do not take it away. At night the sun
+// (moonlight then) dims to a ninth and the ambient light only to 0.3, so the
+// fill dims less than the sun: gi_fill_night (#254).
 vec3 painterly_gi_fill(vec3 light, bool directional) {
 	if (!directional) {
 		return vec3(0.0);
@@ -91,5 +97,9 @@ vec3 painterly_gi_fill(vec3 light, bool directional) {
 	// Not "brightness": painterly_prop has an instance uniform of that name,
 	// which Godot reads instead of the local variable (#252).
 	float luminance = dot(light, vec3(0.2126, 0.7152, 0.0722));
+	if (luminance <= 0.0) {
+		return vec3(0.0); // One of the fill lights, which painterly_light() blackens.
+	}
+	luminance += gi_fill_night * (1.0 - smoothstep(0.0, gi_fill_night_end, luminance));
 	return gi_fill * gi_fill_strength * luminance * gi_fill_color.rgb;
 }

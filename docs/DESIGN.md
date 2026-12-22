@@ -4660,7 +4660,7 @@ What the techniques do to the current art: the hair, the leaves and the
 terrain hold up with each of them. Reflections and glow show little by day,
 because hardly anything in the village is smooth or bright enough yet.
 
-**Shade with global illumination** (#251, #252). SDFGI takes the place of the
+**Shade with global illumination** (#251, #252, #254). SDFGI takes the place of the
 ambient light, the even blue-grey that keeps skin and bark their own colour in
 shade. What it measures instead is much darker and has the ground's colour,
 and light from the sky's ground half leaks up through the terrain, which is
@@ -4671,9 +4671,13 @@ Four things put it right, none of which does anything with SDFGI off:
 - The painterly shaders add a soft, cool **fill light** while SDFGI is on
   (`painterly_gi_fill()` in
   [`painterly_light.gdshaderinc`](../scenes/shaders/painterly_light.gdshaderinc)):
-  part of the ambient light, as bright as the sun is. A shader can neither
+  part of the ambient light, as bright as the sun is by day and at dusk. As
+  the sun fades to moonlight it dims less than the sun does (`gi_fill_night`,
+  #254), because the ambient light does too; without that, characters and
+  bark were darker at night than with SDFGI off. A shader can neither
   read nor weaken SDFGI's own light. `GraphicsApplier` tells the shaders
-  through the global uniform `gi_fill`.
+  through the global uniform `gi_fill`. Taking this fill from the fill lights
+  below was tried: scaled for the day, it was too bright at dusk and at night.
 - Every other material (the starter sets' props, the terrain) has no shader of
   ours to do that in, so three **fill lights** do it: `GiFill1` to `GiFill3` in
   `world_environment.tscn`, in the group `gi_fill_light`, which
@@ -4697,6 +4701,10 @@ on dirt and on grass (before the fill lights):
 The fill lights, by day, at dusk and at night:
 
 ![The barrel, the bushes and the ground by day, at dusk and at night: the defaults, and SDFGI and ultra before and after #252](images/settings_sdfgi_fill_lights.jpg)
+
+The painterly shaders' fill at dusk, at sunset and at night:
+
+![A character, bark and a barrel at 19:00, 20:00 and 23:00: the defaults, and SDFGI and ultra before and after #254](images/settings_sdfgi_night_fill.jpg)
 
 ### Anti-aliasing
 
