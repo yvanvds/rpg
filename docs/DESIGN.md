@@ -1488,7 +1488,8 @@ scripts; SQLite as an extra native dependency. Saves never go into the repo
   Continue (only when there is a save; it loads it), New game (opens the
   [character creator](#player-character); its Confirm starts afresh, and
   the save on disk is overwritten by the next save, while its Back leaves
-  the save alone) and Quit. Under
+  the save alone), Settings (the [settings window](#settings), over the
+  menu) and Quit. Under
   it a line says when the save was made and how long the game has been
   played, or why Continue can't be chosen. Up and down (keyboard or
   gamepad) move the focus between the items that can be chosen, and the
@@ -3403,8 +3404,9 @@ decided, what is only a direction and what is still open is in
   up to about 35 cm are walked up without jumping, and ramps up to 45°.
 - **Default keys:** WASD or arrows to move, Shift to sprint, Space to jump, E to
   interact, I for the [inventory](#items), B for the
-  [recipe book](#crafting), J for the [quest log](#quests), Esc to release the cursor and a
-  click to capture it again, F5 to save. Every
+  [recipe book](#crafting), J for the [quest log](#quests), Esc for the [settings](#settings),
+  F5 to save. Where there is no settings window (the test scenes), Esc
+  releases the cursor and a click captures it again. Every
   input is an action in the project's Input Map; nothing hard-codes a key. The
   movement keys are bound by physical position, so AZERTY gets ZQSD.
 - **Interaction:** anything usable (NPCs, crafting benches, doors) carries an
@@ -3939,6 +3941,9 @@ every outdoor scene instances it rather than setting up its own light.
   they read as painted props next to the wood.
   If a pack clashes, recolour its palette texture rather than adding
   per-scene lighting tweaks.
+- **Richer techniques** (global illumination, ambient occlusion, volumetric
+  fog, glow…) are off by default; the player turns them on in the
+  [settings](#settings). Their look is set in the same environment.
 - No toon or outline shader for now.
 
 [`scenes/debug/asset_showcase.tscn`](../scenes/debug/asset_showcase.tscn) lays
@@ -4397,6 +4402,11 @@ fantasy" look for the UI, which the 3D world's move to
     bordered well, filled with `brass-500` up to the value, and a 20 px
     brass knob lit at 35% 30% with its shadow, an SVG (`DPITexture`)
     written from the tokens for its normal, hover and disabled states;
+  - selects (`OptionButton`, #214, `.bv-select`): a 40 px well with the
+    value and a brass chevron, its popup marking the value in use with a
+    brass dot; and lever toggles (`CheckButton`, `.bv-toggle`): a 46 × 24 px
+    track, verdigris when on, with an 18 px brass knob, SVGs written from
+    the tokens like the slider's knob;
   - list rows: `ListRow`, a toggle Button (hover `surface-300`; selected = a
     brass diamond and a warm wash, never a coloured border) in a
     `ListColumn` VBox, plus `ItemList` and `PopupMenu`;
@@ -4466,6 +4476,11 @@ fantasy" look for the UI, which the 3D world's move to
     focused item is lit, with a diamond on each side, and the mouse moves
     the focus, so one item is active. Up and down go round the items that
     can be chosen; a disabled one can't take the focus.
+  - `BvField` (#214): a form control with its label above it (`UiLabel`) and
+    an optional hint below it (`Caption`): `create_select`, `create_range`
+    (with its value beside the slider) or `create_toggle` (which holds its
+    label itself). `value` is what it holds; `changed` tells when the player
+    changes it, not when a script does.
   - `BvTabs`: folder tabs (2–6, optionally with a count) that show one
     panel at a time. The selected tab has a brass top edge and joins the
     body. Left and right (wrapping) and Home and End switch tabs.
@@ -4484,8 +4499,8 @@ fantasy" look for the UI, which the 3D world's move to
     assistive tech, still with reduced motion), and the small (32 px)
     `SmallButton` and `SmallIronButton`.
 
-  The danger button, the lg button size and the Bar, Dial, Hud and Field
-  components are still to come.
+  The danger button, the lg button size, the Bar, Dial and Hud components
+  and the Field's checkbox and error state are still to come.
 - **HUD** (`scenes/ui/hud.tscn`, `Hud`, in the player scene), following
   `design_system/components/Hud`: no Window frames, and the centre third of
   the screen kept clear except for the world prompt.
@@ -4506,8 +4521,8 @@ fantasy" look for the UI, which the 3D world's move to
     saved", "Saving is off"); warnings and failures get their title
     colours. They fade per the motion rules.
 
-  Health, aether and stamina bars, dials, the hotbar, the minimap, the
-  pause menu and the settings window are still to come.
+  Health, aether and stamina bars, dials, the hotbar, the minimap and the
+  pause menu are still to come.
 
 ![HUD: the world prompt at Marta, with her nameplate](images/ui_hud_prompt.jpg)
 
@@ -4517,8 +4532,8 @@ fantasy" look for the UI, which the 3D world's move to
   the window (stretch mode `canvas_items`, aspect `expand`), so windows never
   reflow. The window opens at 1280×720. The `rpg/ui/scale` setting (0.8 to
   1.5, default 1.0) multiplies the scale. The `UiSettings` autoload applies
-  it at start and whenever settings change. A settings window is still to
-  come.
+  it at start and whenever settings change. The player sets it, and reduce
+  motion, on the Interface tab of the [settings window](#settings).
 - **Motion**: `UiMotion` has the standard timings: 100 ms for presses and
   hovers, 240 ms for toggles and toasts, and a 160 ms fade plus 8 px rise
   when a window opens. There's no bounce. With `rpg/ui/reduce_motion` on,
@@ -4545,6 +4560,97 @@ Page Down turns to its second page, every component with example content
 (run the scene with `-- --page=components` to start there):
 
 ![UI components](images/ui_components.jpg)
+
+## Settings
+
+The player's settings (#214): one window, opened with **Settings** in the
+main menu and with **Esc** in the game (until there is a pause menu). It has
+two tabs, Graphics and Interface. Controls, audio and gameplay settings come
+later.
+
+![The settings window in the village, with the ultra preset](images/ui_settings.jpg)
+
+- **The window** (`SettingsScreen`, `scenes/ui/settings_screen.tscn`) is a
+  `BvWindow` with a `BvField` per setting, one column, under section
+  headings. A change is applied and saved at once; there is no Apply. In the
+  game it stands at the right with no scrim, so the player sees what a
+  setting does while changing it, and the game clock is paused, so the light
+  stays the same meanwhile. Over the main menu it is modal. "Restore
+  defaults" is in the footer.
+- **The catalogue** (`SettingsCatalog`, `scripts/settings/`) lists every
+  setting: its id, tab, section, label, hint, what it can be and its
+  default. The window, the file and the checks follow from it, so a new
+  setting is one entry there (with its value in each preset, when presets
+  should set it) and the line that applies it.
+- **The `GameSettings` autoload** holds the values and saves them in
+  `user://settings.json`, never in the repo: only what differs from the
+  defaults. A value that is unknown or wrong falls back to its default, and
+  a damaged file to all of them. A script run with `godot -s` (the build
+  tools and the tests) neither reads nor writes the file: it gets the
+  defaults, so a committed render never depends on who made it.
+- **`GraphicsApplier` is the one place that applies graphics settings**: to
+  the renderer, the window, every `WorldEnvironment`, `Camera3D` environment,
+  `DirectionalLight3D` and `VoxelGI`, the main viewport and the `SubViewport`s
+  in the group `game_viewport` (the character creator's preview). What enters
+  the tree later gets the current settings as it enters. Other viewports
+  (icons, portraits) keep their own quality.
+- **A setting only turns a technique on or off and picks its quality.** How
+  it looks, such as the fog's density or the glow's threshold, is in
+  [`world_environment.tscn`](../scenes/env/world_environment.tscn), whose
+  techniques are all off.
+
+| Section | Settings |
+|---|---|
+| Lighting | global illumination (off, SDFGI, or VoxelGI, offered only where the scene has one) and its quality; ambient occlusion (SSAO); indirect light (SSIL); reflections (SSR); contact shadows of the sun; volumetric fog: each off, low, medium, high or ultra; glow, on or off |
+| Shadows | shadow quality: the sun's atlas (2048, 4096, 8192, 8192 px), the filter, and how far the sun's shadows reach (0.6, 1, 1.5 and 2 times the scene's 80 m). The near splits stay where they are in metres, so near shadows stay as sharp |
+| Quality | render scale (50 to 100%) and what upscales it (bilinear, FSR 1, FSR 2); model detail (the mesh LOD threshold: 2, 1, 0.5 or 0.25 px) |
+| Display | window mode (windowed, borderless, fullscreen), window size, V-Sync, frame rate cap |
+| Interface tab | interface scale, reduce motion |
+
+- **Presets** set the Lighting, Shadows and Quality sections. **Medium is the
+  default and the game's look as it was before there were settings**: every
+  technique off. Low lowers shadows, model detail and render scale (75%). High
+  adds ambient occlusion, indirect light, contact shadows and glow. Ultra has
+  every technique on. Settings that are no preset's read "Custom".
+- **Multi-bounce ambient occlusion** (Godot 4.8) is on in `project.godot`; it
+  was off, as in every project made before 4.8. The renderer reads it only at
+  start, so it is no setting. With SSAO off it changes nothing that shows.
+- **Characters** are kept out of what SDFGI builds (`gi_mode` dynamic, for
+  every skinned mesh): they take bounced light, but leave no ghost behind when
+  they walk on.
+- **Contact shadows are not blurred** (`shadow_contact_shadows_blur` 0): the
+  blur is a noise pattern that only temporal anti-aliasing hides.
+
+[`tools/review_graphics_settings.gd`](../tools/review_graphics_settings.gd)
+renders the village with each technique on alone and with the presets, and
+times a frame of each. By day, over the square and by the entrance path:
+
+![The square: each technique alone, and the high and ultra presets](images/settings_techniques_square.jpg)
+
+![A character, an oak and a berry bush: each technique alone, and the high and ultra presets](images/settings_techniques_close.jpg)
+
+A frame at 1920 × 1080 on an RTX 5070 Laptop GPU, in milliseconds (16.7 is
+60 fps), each technique at high:
+
+| | Square | Character |
+|---|---|---|
+| Defaults (medium) | 1.0 | 1.5 |
+| SDFGI | 2.6 | 3.5 |
+| SSAO | 1.7 | 2.2 |
+| SSIL | 1.6 | 2.2 |
+| SSR | 1.6 | 2.0 |
+| Contact shadows | 1.5 | 1.9 |
+| Volumetric fog | 1.3 | 1.6 |
+| Glow | 1.3 | 1.7 |
+| Low | 0.8 | 1.0 |
+| High | 2.7 | 3.6 |
+| Ultra | 5.8 | 7.1 |
+
+What the techniques do to the current art: the hair, the leaves and the
+terrain hold up with each of them. SDFGI is too strong on the painterly
+shaders: it tints shaded skin orange and shaded bark green (#251).
+Reflections and glow show little by day, because hardly anything in the
+village is smooth or bright enough yet.
 
 ## World
 
@@ -4747,7 +4853,9 @@ The first milestone is a vertical slice.
   whose sandbox would block the game from spawning the host's `claude` CLI.
   CI pins the same version in `.github/workflows/ci.yml` (`GODOT_VERSION`).
 - **GDScript**. Not C#, which would need the .NET build of Godot.
-- **Renderer**: Forward+, with V-Sync on and the frame rate capped at 60. The
+- **Renderer**: Forward+ (decided 2026-12-20: Godot 4 has no deferred
+  renderer, and the player has no choice of renderer), with V-Sync on and the
+  frame rate capped at 60 by default (see [Settings](#settings)). The
   target hardware is a laptop with a dedicated GPU (see
   [Art direction](#art-direction)). 3D is drawn with 4× MSAA (#203): the
   procedural hair's strands are cut out by alpha to coverage, which only

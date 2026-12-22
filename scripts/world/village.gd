@@ -15,8 +15,9 @@ extends Node3D
 ## CraftingPanel (scenes/ui/crafting_panel.tscn) the crafting bench opens,
 ## the RecipeBookScreen (scenes/ui/recipe_book_screen.tscn) the
 ## recipe_book action (B) opens, and the QuestLogScreen
-## (scenes/ui/quest_log_screen.tscn) the quest_log action (J) opens. The
-## areas hold the material pickups ([MaterialPickup]).
+## (scenes/ui/quest_log_screen.tscn) the quest_log action (J) opens, and the
+## SettingsScreen (scenes/ui/settings_screen.tscn) the settings action (Esc)
+## opens. The areas hold the material pickups ([MaterialPickup]).
 ##
 ## It holds the player's quests ([member quest_log]), checked against the
 ## world data, the NPCs' and the player's inventories and the map's place
@@ -98,6 +99,7 @@ var _called_for := ""
 @onready var crafting_panel: CraftingPanel = %CraftingPanel
 @onready var recipe_book_screen: RecipeBookScreen = %RecipeBookScreen
 @onready var quest_log_screen: QuestLogScreen = %QuestLogScreen
+@onready var settings_screen: SettingsScreen = %SettingsScreen
 ## The NpcSpawner (untyped: naming NpcSpawner here would make a preload
 ## cycle through scenes/npc/npc.tscn).
 @onready var npc_spawner: Node3D = $Npcs
@@ -117,6 +119,7 @@ func _ready() -> void:
 			func(id: String) -> bool: return get_place(id) != null,
 			clock)
 	quest_log_screen.setup(player, quest_log)
+	settings_screen.setup(player)
 	events.setup(get_node("/root/WorldData"), clock)
 	events.learned.connect(func(_event: Dictionary, npc_id: String) -> void: tell_news(npc_id))
 	for goods in OwnedGoods.all(self):

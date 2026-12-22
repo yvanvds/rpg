@@ -1,0 +1,9 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tests/fixtures/settings/probe.gd" id="1_probe"]
+[ext_resource type="PackedScene" path="res://scenes/env/world_environment.tscn" id="2_env"]
+
+[node name="Probe" type="Node"]
+script = ExtResource("1_probe")
+
+[node name="WorldEnvironment" parent="." instance=ExtResource("2_env")]

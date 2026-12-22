@@ -48,6 +48,7 @@
 [ext_resource type="PackedScene" path="res://assets/kaykit_medieval_hexagon/rock_single_C.gltf" id="46_rock_single_C"]
 [ext_resource type="PackedScene" path="res://assets/kenney_survival_kit/rock-a.glb" id="47_rock_a"]
 [ext_resource type="PackedScene" path="res://assets/kenney_survival_kit/rock-b.glb" id="48_rock_b"]
+[ext_resource type="PackedScene" path="res://scenes/ui/settings_screen.tscn" id="67_settings_screen"]
 [ext_resource type="Script" path="res://scripts/npc/npc_spawner.gd" id="49_npc_spawner"]
 [ext_resource type="Script" path="res://scripts/world/sun_cycle.gd" id="50_sun_cycle"]
 [ext_resource type="PackedScene" path="res://scenes/world/props/boiler.tscn" id="51_boiler"]
@@ -874,6 +875,9 @@ unique_name_in_owner = true
 unique_name_in_owner = true
 
 [node name="QuestLogScreen" parent="." instance=ExtResource("66_quest_log_screen")]
+unique_name_in_owner = true
+
+[node name="SettingsScreen" parent="." instance=ExtResource("67_settings_screen")]
 unique_name_in_owner = true
 
 [node name="Npcs" type="Node3D" parent="."]

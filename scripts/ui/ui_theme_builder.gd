@@ -138,6 +138,7 @@ const COMPONENT_TYPES := [
 	["NAMEPLATE_ROLE", &"NameplateRole", &"Label", "The nameplate's role (italic, on brass)."],
 	["THINKING", &"Thinking", &"HBoxContainer", "BvThinking: the three dots, 6 px apart."],
 	["THINKING_DOT", &"ThinkingDot", &"Panel", "BvThinking: one dot."],
+	["FIELD", &"Field", &"VBoxContainer", "BvField: the label, the control and the hint, space-1 apart."],
 ]
 
 ## The rarities, from the most common (ItemRarity).
@@ -319,6 +320,14 @@ const RANGE_KNOB_CENTER := Vector2(0.35, 0.3)
 ## top, with room for its shadow below.
 const RANGE_TEXTURE := Vector2i(24, 26)
 const RANGE_KNOB_TOP := 2
+## .bv-select: a bordered well, 40 px high, with a brass chevron on the right.
+const SELECT_MIN_HEIGHT := 40
+const SELECT_CHEVRON := 18
+## .bv-toggle: a 46 × 24 px lever track, verdigris when on, with an 18 px
+## brass knob 2 px inside its edge.
+const TOGGLE_TRACK := Vector2i(46, 24)
+const TOGGLE_KNOB := 18
+const TOGGLE_KNOB_INSET := 3
 
 
 # ---------------------------------------------------------------- Tokens
@@ -602,6 +611,8 @@ class _ThemeBuild:
 		_lists()
 		_scroll_bars()
 		_sliders()
+		_selects()
+		_toggles()
 		_tooltips()
 		_separators()
 		_containers()
@@ -1061,6 +1072,72 @@ class _ThemeBuild:
 		var tex := DPITexture.create_from_string(svg)
 		return _id(tex, "range_knob_" + state)
 
+	## The select (.bv-select) on OptionButton: a well with the value in body
+	## text and a brass chevron; hovering lights its border.
+	func _selects() -> void:
+		var styles := {}
+		var margin := floori((SELECT_MIN_HEIGHT - style_font("body").get_height(t.styles["body"].size)) / 2.0)
+		for state in ["normal", "hover", "pressed", "disabled"]:
+			var sb := well_style("select_" + state, true)
+			sb.border_color = {"hover": c("brass-500"), "pressed": c("brass-300"), "disabled": c("iron-500")}.get(state, c("iron-300"))
+			_margins(sb, space(3), margin)
+			styles[state] = sb
+		_button_type(&"OptionButton", styles, c("ink"), "body")
+		theme.set_color(&"font_disabled_color", &"OptionButton", c("ink-faint"))
+		theme.set_constant(&"arrow_margin", &"OptionButton", space(3))
+		theme.set_constant(&"modulate_arrow", &"OptionButton", 0)
+		theme.set_icon(&"arrow", &"OptionButton", _id(DPITexture.create_from_string(
+				"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"%d\" height=\"%d\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#%s\" stroke-width=\"2.5\"><path d=\"M6 9l6 6 6-6\"/></svg>"
+				% [SELECT_CHEVRON, SELECT_CHEVRON, c("brass-300").to_html(false)]), "select_chevron"))
+		# The popup's rows: a brass dot marks the value in use.
+		for on in [true, false]:
+			var dot := "<circle cx=\"8\" cy=\"8\" r=\"4\" fill=\"#%s\"/>" % c("brass-300").to_html(false) if on else ""
+			theme.set_icon(&"radio_checked" if on else &"radio_unchecked", &"PopupMenu", _id(DPITexture.create_from_string(
+					"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\">%s</svg>" % dot),
+					"popup_radio_" + ("on" if on else "off")))
+
+	## The lever toggle (.bv-toggle) on CheckButton: body text with the
+	## track after it; its state is the knob's side and the track's colour.
+	func _toggles() -> void:
+		var styles := {}
+		for state in ["normal", "hover", "pressed", "disabled"]:
+			var sb := _bv("toggle_" + state)
+			sb.corner_radius = radius(1)
+			_margins(sb, 0, space(1))
+			styles[state] = sb
+		_button_type(&"CheckButton", styles, c("ink"), "body")
+		theme.set_color(&"font_disabled_color", &"CheckButton", c("ink-faint"))
+		theme.set_constant(&"icon_max_width", &"CheckButton", 0)
+		for on in [true, false]:
+			for state in ["normal", "disabled"]:
+				var icon := ("checked" if on else "unchecked") + ("_disabled" if state == "disabled" else "")
+				var texture := _toggle_track(on, state)
+				theme.set_icon(StringName(icon), &"CheckButton", texture)
+				theme.set_icon(StringName(icon + "_mirrored"), &"CheckButton", texture)
+
+	## The toggle's track with its knob, [param on] or off, in [param state]
+	## ("normal" or "disabled"): an SVG from the tokens.
+	func _toggle_track(on: bool, state: String) -> DPITexture:
+		var tone := func(name: String) -> String: return _state_color(c(name), state).to_html(false)
+		var hair := stroke("hair")
+		var r := TOGGLE_KNOB / 2.0
+		var x := TOGGLE_TRACK.x - TOGGLE_KNOB_INSET - r if on else TOGGLE_KNOB_INSET + r
+		var stops := ""
+		for stop in KNOB_STOPS:
+			stops += "<stop offset=\"%s\" stop-color=\"#%s\"/>" % [_svg_number(stop[1]), tone.call(stop[0])]
+		var top: String = tone.call("verdigris-500" if on else "surface-well")
+		var bottom: String = tone.call("iron-700" if on else "surface-well")
+		var svg := "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"%d\" height=\"%d\" viewBox=\"0 0 %d %d\">" \
+				% [TOGGLE_TRACK.x, TOGGLE_TRACK.y, TOGGLE_TRACK.x, TOGGLE_TRACK.y] \
+				+ "<defs><linearGradient id=\"track\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#%s\"/><stop offset=\"1\" stop-color=\"#%s\"/></linearGradient>" % [top, bottom] \
+				+ "<radialGradient id=\"face\" cx=\"0.35\" cy=\"0.3\" r=\"0.95\">%s</radialGradient></defs>" % stops \
+				+ "<rect x=\"%s\" y=\"%s\" width=\"%d\" height=\"%d\" rx=\"%s\" fill=\"url(#track)\" stroke=\"#%s\" stroke-width=\"%d\"/>" \
+				% [_svg_number(hair / 2.0), _svg_number(hair / 2.0), TOGGLE_TRACK.x - hair, TOGGLE_TRACK.y - hair,
+					_svg_number((TOGGLE_TRACK.y - hair) / 2.0), tone.call("verdigris-500" if on else "iron-300"), hair] \
+				+ "<circle cx=\"%s\" cy=\"%s\" r=\"%s\" fill=\"url(#face)\"/></svg>" \
+				% [_svg_number(x), _svg_number(TOGGLE_TRACK.y / 2.0), _svg_number(r)]
+		return _id(DPITexture.create_from_string(svg), "toggle_%s_%s" % ["on" if on else "off", state])
+
 	## [param v] for an SVG attribute, to a thousandth.
 	static func _svg_number(v: float) -> String:
 		return String.num(v, 3)
@@ -1118,6 +1195,7 @@ class _ThemeBuild:
 		theme.set_constant(&"separation", &"FlushColumn", 0)
 		theme.set_constant(&"separation", &"TightRow", space(2))
 		theme.set_constant(&"separation", &"StatRows", STAT_GAP)
+		theme.set_constant(&"separation", &"Field", space(1))
 		_component_text()
 		_window()
 		_keycap()
