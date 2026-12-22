@@ -39,6 +39,9 @@ const VOXEL_GI := "voxel_gi"
 const BILINEAR := "bilinear"
 const FSR1 := "fsr1"
 const FSR2 := "fsr2"
+## What "screen_aa" can be besides [constant OFF].
+const FXAA := "fxaa"
+const SMAA := "smaa"
 ## What "window_mode" can be.
 const WINDOWED := "windowed"
 const BORDERLESS := "borderless"
@@ -76,6 +79,12 @@ const SETTINGS: Array[Dictionary] = [
 	{"id": "upscaler", "tab": GRAPHICS, "section": "Quality", "label": "Upscaling", "kind": CHOICE,
 		"choices": [[BILINEAR, "Bilinear"], [FSR1, "FSR 1"], [FSR2, "FSR 2"]], "default": FSR1,
 		"hint": "How a render scale below 100% fills the window."},
+	{"id": "msaa", "tab": GRAPHICS, "section": "Quality", "label": "Anti-aliasing (MSAA)", "kind": CHOICE,
+		"choices": [[OFF, "Off"], ["2x", "2×"], ["4x", "4×"], ["8x", "8×"]], "default": "4x",
+		"hint": "Smooths the outlines of models, and lets hair end in fine strands."},
+	{"id": "screen_aa", "tab": GRAPHICS, "section": "Quality", "label": "Edge smoothing", "kind": CHOICE,
+		"choices": [[OFF, "Off"], [FXAA, "FXAA"], [SMAA, "SMAA"]], "default": OFF,
+		"hint": "Smooths what MSAA can't: the edges of leaves, eyebrows and lashes."},
 	{"id": "lod", "tab": GRAPHICS, "section": "Quality", "label": "Model detail", "kind": CHOICE,
 		"choices": LEVELS, "default": MEDIUM, "hint": "How far away models keep their full detail."},
 	{"id": "window_mode", "tab": GRAPHICS, "section": "Display", "label": "Window mode", "kind": CHOICE,
@@ -102,23 +111,28 @@ const SETTINGS: Array[Dictionary] = [
 const PRESET_LABELS := [[LOW, "Low"], [MEDIUM, "Medium"], [HIGH, "High"], [ULTRA, "Ultra"]]
 ## What each preset sets: every preset has the same settings, those of the
 ## Lighting, Shadows and Quality sections. Medium is the defaults, the game's
-## own look; ultra has every technique on.
+## own look; ultra has every technique on. Low trades MSAA for SMAA, which
+## costs a third as much.
 const PRESETS := {
 	LOW: {
 		"gi": OFF, "gi_quality": MEDIUM, "ssao": OFF, "ssil": OFF, "ssr": OFF, "contact_shadows": OFF,
-		"volumetric_fog": OFF, "glow": false, "shadows": LOW, "render_scale": 0.75, "upscaler": FSR1, "lod": LOW,
+		"volumetric_fog": OFF, "glow": false, "shadows": LOW, "render_scale": 0.75, "upscaler": FSR1,
+		"msaa": OFF, "screen_aa": SMAA, "lod": LOW,
 	},
 	MEDIUM: {
 		"gi": OFF, "gi_quality": MEDIUM, "ssao": OFF, "ssil": OFF, "ssr": OFF, "contact_shadows": OFF,
-		"volumetric_fog": OFF, "glow": false, "shadows": MEDIUM, "render_scale": 1.0, "upscaler": FSR1, "lod": MEDIUM,
+		"volumetric_fog": OFF, "glow": false, "shadows": MEDIUM, "render_scale": 1.0, "upscaler": FSR1,
+		"msaa": "4x", "screen_aa": OFF, "lod": MEDIUM,
 	},
 	HIGH: {
 		"gi": OFF, "gi_quality": MEDIUM, "ssao": MEDIUM, "ssil": MEDIUM, "ssr": OFF, "contact_shadows": MEDIUM,
-		"volumetric_fog": OFF, "glow": true, "shadows": HIGH, "render_scale": 1.0, "upscaler": FSR1, "lod": HIGH,
+		"volumetric_fog": OFF, "glow": true, "shadows": HIGH, "render_scale": 1.0, "upscaler": FSR1,
+		"msaa": "4x", "screen_aa": SMAA, "lod": HIGH,
 	},
 	ULTRA: {
 		"gi": SDFGI, "gi_quality": HIGH, "ssao": HIGH, "ssil": HIGH, "ssr": HIGH, "contact_shadows": HIGH,
-		"volumetric_fog": HIGH, "glow": true, "shadows": ULTRA, "render_scale": 1.0, "upscaler": FSR1, "lod": ULTRA,
+		"volumetric_fog": HIGH, "glow": true, "shadows": ULTRA, "render_scale": 1.0, "upscaler": FSR1,
+		"msaa": "8x", "screen_aa": SMAA, "lod": ULTRA,
 	},
 }
 

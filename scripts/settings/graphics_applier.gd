@@ -76,6 +76,12 @@ const GI := {
 const LOD_THRESHOLD := {"low": 2.0, "medium": 1.0, "high": 0.5, "ultra": 0.25}
 const UPSCALERS := {"bilinear": Viewport.SCALING_3D_MODE_BILINEAR, "fsr1": Viewport.SCALING_3D_MODE_FSR,
 	"fsr2": Viewport.SCALING_3D_MODE_FSR2}
+const MSAA := {"off": Viewport.MSAA_DISABLED, "2x": Viewport.MSAA_2X, "4x": Viewport.MSAA_4X, "8x": Viewport.MSAA_8X}
+## The samples each takes, which the hair's shader needs to know (the global
+## shader uniform msaa_samples, painterly_hair_strands.gdshader).
+const MSAA_SAMPLES := {"off": 1, "2x": 2, "4x": 4, "8x": 8}
+const SCREEN_AA := {"off": Viewport.SCREEN_SPACE_AA_DISABLED, "fxaa": Viewport.SCREEN_SPACE_AA_FXAA,
+	"smaa": Viewport.SCREEN_SPACE_AA_SMAA}
 const WINDOW_MODES := {"windowed": Window.MODE_WINDOWED, "borderless": Window.MODE_FULLSCREEN,
 	"fullscreen": Window.MODE_EXCLUSIVE_FULLSCREEN}
 const VSYNC_MODES := {"off": DisplayServer.VSYNC_DISABLED, "on": DisplayServer.VSYNC_ENABLED,
@@ -84,9 +90,9 @@ const VSYNC_MODES := {"off": DisplayServer.VSYNC_DISABLED, "on": DisplayServer.V
 ## Which settings each part applies.
 const ENVIRONMENT_IDS: Array[String] = ["gi", "ssao", "ssil", "ssr", "volumetric_fog", "glow"]
 const SUN_IDS: Array[String] = ["shadows"]
-const VIEWPORT_IDS: Array[String] = ["render_scale", "upscaler", "lod", "shadows"]
+const VIEWPORT_IDS: Array[String] = ["render_scale", "upscaler", "msaa", "screen_aa", "lod", "shadows"]
 const RENDERER_IDS: Array[String] = ["gi", "gi_quality", "ssao", "ssil", "ssr", "contact_shadows",
-	"volumetric_fog", "shadows"]
+	"volumetric_fog", "msaa", "shadows"]
 
 ## Where a light or viewport keeps the values its scene gave it.
 const AUTHORED := &"graphics_authored"
@@ -154,12 +160,14 @@ func apply_sun(sun: DirectionalLight3D) -> void:
 	sun.directional_shadow_blend_splits = authored.directional_shadow_blend_splits or quality.blend
 
 
-## Sets the resolution and detail [param viewport] draws 3D at.
+## Sets the resolution, anti-aliasing and detail [param viewport] draws 3D at.
 func apply_viewport(viewport: Viewport) -> void:
 	var scale: float = settings.get_value("render_scale")
 	viewport.scaling_3d_mode = UPSCALERS[settings.get_value("upscaler")] if scale < 1.0 \
 			else Viewport.SCALING_3D_MODE_BILINEAR
 	viewport.scaling_3d_scale = scale
+	viewport.msaa_3d = MSAA[settings.get_value("msaa")]
+	viewport.screen_space_aa = SCREEN_AA[settings.get_value("screen_aa")]
 	viewport.mesh_lod_threshold = LOD_THRESHOLD[settings.get_value("lod")]
 	var authored := _authored(viewport, [&"positional_shadow_atlas_size"])
 	viewport.positional_shadow_atlas_size = int(authored.positional_shadow_atlas_size
@@ -214,6 +222,9 @@ func _apply_renderer(ids: Array[String]) -> void:
 		if _is_on("contact_shadows"):
 			ProjectSettings.set_setting(CONTACT_SHADOW + "shadow_length",
 					CONTACT_LENGTH[settings.get_value("contact_shadows")])
+	if "msaa" in ids:
+		var samples: int = MSAA_SAMPLES[settings.get_value("msaa")]
+		_tell("msaa_samples", samples, RenderingServer.global_shader_parameter_set.bind(&"msaa_samples", samples))
 	if "shadows" in ids:
 		var quality: Dictionary = SHADOWS[settings.get_value("shadows")]
 		_tell("sun_atlas", quality.atlas, RenderingServer.directional_shadow_atlas_set_size.bind(quality.atlas,

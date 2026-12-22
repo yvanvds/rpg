@@ -43,6 +43,12 @@ func test_the_defaults_are_the_projects() -> void:
 	assert_eq(ProjectSettings.get_setting("rendering/scaling_3d/scale"), defaults.render_scale)
 	assert_eq(ProjectSettings.get_setting("rendering/mesh_lod/lod_change/threshold_pixels"),
 			GraphicsApplier.LOD_THRESHOLD[defaults.lod])
+	var quality := "rendering/anti_aliasing/quality/"
+	assert_eq(defaults.msaa, "4x")
+	assert_eq(ProjectSettings.get_setting(quality + "msaa_3d"), GraphicsApplier.MSAA[defaults.msaa])
+	assert_eq(ProjectSettings.get_setting("shader_globals/msaa_samples").value, GraphicsApplier.MSAA_SAMPLES[defaults.msaa])
+	assert_eq(ProjectSettings.get_setting(quality + "screen_space_aa"), GraphicsApplier.SCREEN_AA[defaults.screen_aa])
+	assert_false(ProjectSettings.get_setting(quality + "use_taa"), "it smears moving faces and leaves")
 	var shadows: Dictionary = GraphicsApplier.SHADOWS[defaults.shadows]
 	assert_eq(ProjectSettings.get_setting("rendering/lights_and_shadows/directional_shadow/size"), shadows.atlas)
 	for kind in ["directional", "positional"]:

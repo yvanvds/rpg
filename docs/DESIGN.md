@@ -2735,8 +2735,14 @@ no hairstyle is cut from a bust any more, and #206 retired the bust cut
   times the hair colour, is the colour. The share of the strands that is there is in the vertex colour's
   green, and which go first is in the strand texture's alpha. The surface is
   cut, not blended (an alpha scissor with alpha to coverage), so its edges
-  need MSAA: the project draws 3D with 4× MSAA
-  (`rendering/anti_aliasing/quality/msaa_3d`; see [Tech choices](#tech-choices)).
+  need MSAA. The game draws 3D with 4× MSAA unless the player sets
+  otherwise ([Anti-aliasing](#anti-aliasing)). **Without MSAA the hair falls
+  back** to a plain cut at half cover (#212): alpha to coverage would cut the
+  strands thin and ragged there. The cut's clean edges are what FXAA and SMAA
+  can smooth; a dithered cut was tried, and they left its dots. Stubble far
+  off, drawn as a share of the skin, keeps that share of its pixels. The
+  shader reads the level from the global uniform `msaa_samples` (1 without
+  MSAA), which `GraphicsApplier` sets with the player's setting.
   A clump's inner side is lit as its top, less the sky's light and without
   the rim light, which lit it pale (#203). The rim light lights the hair's
   own colour rather than adding one of its own (#213). Where the vertex
@@ -4603,15 +4609,16 @@ later.
 |---|---|
 | Lighting | global illumination (off, SDFGI, or VoxelGI, offered only where the scene has one) and its quality; ambient occlusion (SSAO); indirect light (SSIL); reflections (SSR); contact shadows of the sun; volumetric fog: each off, low, medium, high or ultra; glow, on or off |
 | Shadows | shadow quality: the sun's atlas (2048, 4096, 8192, 8192 px), the filter, and how far the sun's shadows reach (0.6, 1, 1.5 and 2 times the scene's 80 m). The near splits stay where they are in metres, so near shadows stay as sharp |
-| Quality | render scale (50 to 100%) and what upscales it (bilinear, FSR 1, FSR 2); model detail (the mesh LOD threshold: 2, 1, 0.5 or 0.25 px) |
+| Quality | render scale (50 to 100%) and what upscales it (bilinear, FSR 1, FSR 2); anti-aliasing (MSAA off, 2×, 4× or 8×) and edge smoothing (off, FXAA or SMAA), see [Anti-aliasing](#anti-aliasing); model detail (the mesh LOD threshold: 2, 1, 0.5 or 0.25 px) |
 | Display | window mode (windowed, borderless, fullscreen), window size, V-Sync, frame rate cap |
 | Interface tab | interface scale, reduce motion |
 
 - **Presets** set the Lighting, Shadows and Quality sections. **Medium is the
   default and the game's look as it was before there were settings**: every
-  technique off. Low lowers shadows, model detail and render scale (75%). High
-  adds ambient occlusion, indirect light, contact shadows and glow. Ultra has
-  every technique on. Settings that are no preset's read "Custom".
+  technique off. Low lowers shadows, model detail and render scale (75%), and
+  smooths edges with SMAA instead of MSAA. High adds ambient occlusion,
+  indirect light, contact shadows, glow and SMAA. Ultra has every technique
+  on, with 8× MSAA and SMAA. Settings that are no preset's read "Custom".
 - **Multi-bounce ambient occlusion** (Godot 4.8) is on in `project.godot`; it
   was off, as in every project made before 4.8. The renderer reads it only at
   start, so it is no setting. With SSAO off it changes nothing that shows.
@@ -4642,15 +4649,46 @@ A frame at 1920 × 1080 on an RTX 5070 Laptop GPU, in milliseconds (16.7 is
 | Contact shadows | 1.5 | 1.9 |
 | Volumetric fog | 1.3 | 1.6 |
 | Glow | 1.3 | 1.7 |
-| Low | 0.8 | 1.0 |
-| High | 2.7 | 3.6 |
-| Ultra | 5.8 | 7.1 |
+| Low | 0.7 | 0.9 |
+| High | 2.9 | 3.8 |
+| Ultra | 6.2 | 7.6 |
 
 What the techniques do to the current art: the hair, the leaves and the
 terrain hold up with each of them. SDFGI is too strong on the painterly
 shaders: it tints shaded skin orange and shaded bark green (#251).
 Reflections and glow show little by day, because hardly anything in the
 village is smooth or bright enough yet.
+
+### Anti-aliasing
+
+Two settings (#212), because they smooth different edges:
+
+- **MSAA** (off, 2×, 4×, 8×; 4× by default) smooths the outlines of models,
+  and the hair's strands through alpha to coverage. Without it the hair falls
+  back to a plain cut ([Hair and beards](#hair-and-beards)).
+- **Edge smoothing** (off, FXAA, SMAA; off by default) is a filter over the
+  finished image. It is what smooths the other cut-out materials: the leaf
+  cards, eyebrows and eyelashes are cut with an alpha scissor, so their edges
+  are equally hard at every MSAA level. SMAA keeps the painting sharp; FXAA
+  softens it a little.
+- **TAA is not offered.** It smeared faces while the camera moved, and leaves
+  in the wind, whose sway gives the renderer no motion vectors.
+
+![The hair, brows, lashes and an oak's leaves at each level of anti-aliasing](images/settings_anti_aliasing.jpg)
+
+In milliseconds a frame, as above:
+
+| | Square | Character |
+|---|---|---|
+| MSAA off | 0.8 | 1.2 |
+| MSAA off, SMAA | 0.9 | 1.2 |
+| MSAA 2× | 0.9 | 1.3 |
+| MSAA 4× (default) | 1.0 | 1.5 |
+| MSAA 4×, SMAA | 1.1 | 1.6 |
+| MSAA 8× | 1.1 | 1.7 |
+
+FXAA costs no more than SMAA. The icons, portraits and review renders keep
+4× MSAA, whatever the player chose.
 
 ## World
 
@@ -4857,9 +4895,9 @@ The first milestone is a vertical slice.
   renderer, and the player has no choice of renderer), with V-Sync on and the
   frame rate capped at 60 by default (see [Settings](#settings)). The
   target hardware is a laptop with a dedicated GPU (see
-  [Art direction](#art-direction)). 3D is drawn with 4× MSAA (#203): the
-  procedural hair's strands are cut out by alpha to coverage, which only
-  smooths with MSAA ([Hair and beards](#hair-and-beards)).
+  [Art direction](#art-direction)). 3D is drawn with 4× MSAA by default
+  (#203), because the procedural hair's strands are cut out by alpha to
+  coverage; the player can change it ([Anti-aliasing](#anti-aliasing)).
 - **Blender**, run headless from scripts, is a build-time tool for making
   and cleaning up assets, with MPFB for the base body. The game never needs
   it at run time, and CI never runs it: it is not a gate.

@@ -150,3 +150,10 @@ clock/start_hour=8.0
 memory/recent_threshold_chars=1500
 ui/scale=1.0
 ui/reduce_motion=false
+
+[shader_globals]
+
+msaa_samples={
+"type": "int",
+"value": 4
+}

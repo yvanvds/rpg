@@ -1,12 +1,15 @@
 extends SceneTree
 ## Renders the village by day with each lighting technique of the settings
-## window on alone, with none and with the ultra preset, for the owner to
-## compare, and times a frame of each (docs/DESIGN.md, "Settings"). It sets
-## them through the GameSettings autoload, as the window does.
+## window on alone, with none, at each level of anti-aliasing and with the
+## presets, for the owner to compare, and times a frame of each
+## (docs/DESIGN.md, "Settings"). It sets them through the GameSettings
+## autoload, as the window does.
 ##
-## Two views ([constant VIEWS]): "square", over the village square; and
+## Three views ([constant VIEWS]): "square", over the village square;
 ## "close", a character with long hair and gear under an oak with a berry
-## bush, which the painterly shaders, the hair and the leaves are judged in.
+## bush, which the painterly shaders, the hair and the leaves are judged in;
+## and "hair", that character's head and shoulders, which anti-aliasing (#212)
+## is judged in: the strands' ends, the brows and lashes, the oak's leaves.
 ## The clock stands at 10:00 (--hour), and nothing moves.
 ##
 ## It writes <out>/<view>_<case>.png and <out>/frame_times.json (per view and
@@ -23,7 +26,7 @@ extends SceneTree
 
 const VILLAGE := preload("res://scenes/world/village.tscn")
 
-const VIEWS: Array[String] = ["square", "close"]
+const VIEWS: Array[String] = ["square", "close", "hair"]
 ## Case -> the settings it changes from the defaults, or the preset it is.
 const CASES := {
 	"defaults": {},
@@ -34,6 +37,15 @@ const CASES := {
 	"contact_shadows": {"contact_shadows": "high"},
 	"volumetric_fog": {"volumetric_fog": "high"},
 	"glow": {"glow": true},
+	"msaa_off": {"msaa": "off"},
+	"msaa_off_fxaa": {"msaa": "off", "screen_aa": "fxaa"},
+	"msaa_off_smaa": {"msaa": "off", "screen_aa": "smaa"},
+	"msaa_2x": {"msaa": "2x"},
+	"msaa_2x_smaa": {"msaa": "2x", "screen_aa": "smaa"},
+	"msaa_4x_fxaa": {"screen_aa": "fxaa"},
+	"msaa_4x_smaa": {"screen_aa": "smaa"},
+	"msaa_8x": {"msaa": "8x"},
+	"msaa_8x_smaa": {"msaa": "8x", "screen_aa": "smaa"},
 	"low": "low",
 	"high": "high",
 	"ultra": "ultra",
@@ -93,7 +105,7 @@ func _render_all(out: String, hour: float, views: Array[String], cases: Array[St
 	player.hud.toasts.visible = false
 	for frame in 60:
 		await physics_frame
-	var cameras := {"square": _square_camera(village), "close": _close_camera(village)}
+	var cameras := {"square": _square_camera(village), "close": _close_camera(village), "hair": _hair_camera(village)}
 	for frame in 10:
 		await physics_frame
 	village.process_mode = Node.PROCESS_MODE_DISABLED
@@ -162,6 +174,12 @@ func _close_camera(village: Village) -> Camera3D:
 				PhysicsRayQueryParameters3D.create(spot + Vector3.UP * 5.0, spot + Vector3.DOWN * 5.0))
 		node.global_position = ground.get("position", spot)
 	return _camera(village, at + Vector3(0.9, 1.7, 3.0), at + Vector3(-0.35, 1.25, 0.0), 50.0)
+
+
+## The same character's head and shoulders, with the oak behind.
+func _hair_camera(village: Village) -> Camera3D:
+	var head := village.player.global_position + Vector3(0.0, 1.55, 0.0)
+	return _camera(village, head + Vector3(0.35, 0.08, 1.15), head, 40.0)
 
 
 func _camera(village: Village, from: Vector3, to: Vector3, fov: float) -> Camera3D:

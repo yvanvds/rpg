@@ -46,6 +46,7 @@ func test_the_defaults_leave_the_scene_as_it_was_made() -> void:
 	assert_eq(_root.scaling_3d_scale, 1.0)
 	assert_eq(_root.mesh_lod_threshold, 1.0)
 	assert_eq(_root.msaa_3d, Viewport.MSAA_4X)
+	assert_eq(_root.screen_space_aa, Viewport.SCREEN_SPACE_AA_DISABLED)
 	assert_false(ProjectSettings.get_setting(CONTACT + "enabled"))
 
 
@@ -113,6 +114,22 @@ func test_render_scale_upscaler_and_model_detail_reach_the_viewport() -> void:
 	assert_eq(_root.scaling_3d_mode, Viewport.SCALING_3D_MODE_BILINEAR, "nothing to upscale")
 
 
+func test_anti_aliasing_reaches_the_viewport_and_the_hairs_shader_at_once() -> void:
+	var levels := {"off": [Viewport.MSAA_DISABLED, 1], "2x": [Viewport.MSAA_2X, 2], "8x": [Viewport.MSAA_8X, 8],
+		"4x": [Viewport.MSAA_4X, 4]}
+	assert_eq(levels.size(), SettingsCatalog.find("msaa").choices.size())
+	for level: String in levels:
+		_settings.set_value("msaa", level)
+		assert_eq(_root.msaa_3d, levels[level][0], level)
+		assert_eq(_settings.applier.renderer_state.msaa_samples, levels[level][1], "%s: the hair knows" % level)
+	var filters := {"fxaa": Viewport.SCREEN_SPACE_AA_FXAA, "smaa": Viewport.SCREEN_SPACE_AA_SMAA,
+		"off": Viewport.SCREEN_SPACE_AA_DISABLED}
+	for filter: String in filters:
+		_settings.set_value("screen_aa", filter)
+		assert_eq(_root.screen_space_aa, filters[filter], filter)
+		assert_eq(_root.msaa_3d, Viewport.MSAA_4X, "MSAA stays")
+
+
 func test_only_the_games_own_viewports_follow() -> void:
 	var icon_viewport := SubViewport.new()
 	add_child_autofree(icon_viewport)
@@ -161,15 +178,17 @@ func test_a_scene_loaded_after_a_change_gets_the_current_settings() -> void:
 ## The character creator's 3D preview is a viewport of its own, with a
 ## SunCycle that copies the environment.
 func test_the_character_creator_follows_the_settings() -> void:
-	_settings.set_values({"ssao": "high", "render_scale": 0.75})
+	_settings.set_values({"ssao": "high", "render_scale": 0.75, "msaa": "off"})
 	var creator: Control = CREATOR.instantiate()
 	add_child_autofree(creator)
 	var stage := creator.get_node("Preview/Viewport/Stage")
 	assert_true(stage.get_node("WorldEnvironment").environment.ssao_enabled)
 	assert_eq(creator.get_node("Preview/Viewport").scaling_3d_scale, 0.75)
+	assert_eq(creator.get_node("Preview/Viewport").msaa_3d, Viewport.MSAA_DISABLED)
 	_settings.reset()
 	assert_false(stage.get_node("WorldEnvironment").environment.ssao_enabled, "the copy is the one that changes")
 	assert_eq(creator.get_node("Preview/Viewport").scaling_3d_scale, 1.0)
+	assert_eq(creator.get_node("Preview/Viewport").msaa_3d, Viewport.MSAA_4X)
 
 
 func test_voxel_gi_shows_only_when_chosen() -> void:

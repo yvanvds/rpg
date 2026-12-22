@@ -12,9 +12,8 @@
 // (tools/blender/hair_scalp.py), and the albedo's alpha says which go first
 // as it falls. So the hairline, the roots and the tips thin out into strands
 // instead of ending in an edge, at no cost in triangles. Nothing is blended:
-// the surface is opaque or cut away, its edges smoothed by MSAA (the
-// project's rendering/anti_aliasing/quality/msaa_3d) through alpha to
-// coverage. HairStyle puts it on every style (each sidecar says
+// the surface is opaque or cut away, its edges smoothed by MSAA through
+// alpha to coverage. HairStyle puts it on every style (each sidecar says
 // "strands"), through assets/hair/hair_strands.tres. See
 // painterly.gdshaderinc.
 //
@@ -22,11 +21,21 @@
 // strands are short dots instead (#222): stubble, a buzz cut. The texture's
 // strands run the whole repeat, so a thinner cover cut them into stripes;
 // a dot is there or not by its own lot, and the skin shows between them.
+//
+// MSAA is a player setting (#212), and alpha to coverage needs it: without
+// MSAA it cut the strands' edges thin and ragged. So with msaa_samples at 1
+// the hair falls back to a plain cut at half cover (an alpha scissor), whose
+// clean edges the screen-space filters (FXAA, SMAA) can smooth. A dithered
+// cut was tried: the filters left its dots.
 shader_type spatial;
 render_mode cull_disabled, alpha_to_coverage;
 
 #define PAINTERLY_OWN_LIGHT
 #include "res://scenes/characters/painterly.gdshaderinc"
+
+// The samples of the game's MSAA, 1 without it: GraphicsApplier sets it with
+// the player's anti-aliasing (project.godot has the default's).
+global uniform int msaa_samples;
 
 // The hair's mean linear luminance in albedo_texture.
 uniform float shade : hint_range(0.001, 1.0) = 0.25;
@@ -142,7 +151,9 @@ void fragment() {
 		float far = 1.0 - smoothstep(dot_far.x, dot_far.y, wide);
 		if (far > lot(floor(FRAGCOORD.xy / 2.0)).y) {
 			float share = 1.0 - exp(-dot_far_cover * sqrt(COLOR.g) * PI * size.x * size.y);
-			ALPHA = far_alpha(share, FRAGCOORD.xy);
+			// Without MSAA, that share of the pixels, at random but the same
+			// ones every frame.
+			ALPHA = msaa_samples < 2 ? step(lot(floor(FRAGCOORD.xy) + 31.0).x, share) : far_alpha(share, FRAGCOORD.xy);
 			tone = 0.5;
 			edge = 0.5;
 			scissor = 0.0;
@@ -153,6 +164,15 @@ void fragment() {
 		// Over half a texel's change on screen, so far away it thins out evenly.
 		float kept = texel.a - (1.0 - COLOR.g);
 		ALPHA = COLOR.g > 0.99 ? 1.0 : clamp(kept / max(fwidth(kept), 0.02) + 0.5, 0.0, 1.0);
+	}
+	if (msaa_samples < 2) {
+		// The fallback: there or not, at half cover. The edge below 0 makes
+		// the engine's sharpened alpha 1 wherever the surface is kept, so
+		// alpha to coverage takes nothing more away.
+		ALPHA = step(0.5, ALPHA);
+		edge = -0.5;
+		scissor = 0.5;
+		coordinate = vec2(0.0);
 	}
 	ALBEDO = min(hair_color.rgb * clamp(light, 0.0, lightest), vec3(1.0));
 	ALPHA_SCISSOR_THRESHOLD = scissor;

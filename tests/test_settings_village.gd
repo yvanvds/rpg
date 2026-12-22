@@ -128,6 +128,10 @@ func test_changing_a_field_changes_the_village_at_once() -> void:
 	_screen.fields.render_scale.control.value = 0.75
 	assert_eq(get_viewport().scaling_3d_scale, 0.75)
 	assert_eq(_screen.fields.render_scale.get_value_text(), "75%")
+	_choose(_screen.fields.msaa, "off")
+	_choose(_screen.fields.screen_aa, "smaa")
+	assert_eq(get_viewport().msaa_3d, Viewport.MSAA_DISABLED)
+	assert_eq(get_viewport().screen_space_aa, Viewport.SCREEN_SPACE_AA_SMAA)
 	_choose(_screen.fields.ssao, "off")
 	assert_false(environment.ssao_enabled)
 	assert_true(environment.glow_enabled, "the others stay")
