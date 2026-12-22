@@ -19,6 +19,9 @@ extends Node
 
 ## The group of the SubViewports that show the game's 3D to the player.
 const VIEWPORT_GROUP := &"game_viewport"
+## The group of the DirectionalLight3Ds that fill the shade while SDFGI is on,
+## and are hidden without it (scenes/env/world_environment.tscn).
+const FILL_LIGHT_GROUP := &"gi_fill_light"
 
 const CONTACT_SHADOW := "rendering/lights_and_shadows/contact_shadow/"
 const DIRECTIONAL_SHADOW := "rendering/lights_and_shadows/directional_shadow/"
@@ -120,10 +123,13 @@ func apply(ids: Array[String]) -> void:
 			apply_environment(node.environment)
 	if _any(ids, SUN_IDS):
 		for node in root.find_children("*", "DirectionalLight3D", true, false):
-			apply_sun(node)
+			if not node.is_in_group(FILL_LIGHT_GROUP):
+				apply_sun(node)
 	if "gi" in ids:
 		for node in root.find_children("*", "VoxelGI", true, false):
 			node.visible = settings.get_value("gi") == SettingsCatalog.VOXEL_GI
+		for node in get_tree().get_nodes_in_group(FILL_LIGHT_GROUP):
+			node.visible = settings.get_value("gi") == SettingsCatalog.SDFGI
 	if _any(ids, VIEWPORT_IDS):
 		apply_viewport(root)
 		for node in get_tree().get_nodes_in_group(VIEWPORT_GROUP):
@@ -178,7 +184,10 @@ func _on_node_added(node: Node) -> void:
 	if node is WorldEnvironment or node is Camera3D:
 		apply_environment(node.environment)
 	elif node is DirectionalLight3D:
-		apply_sun(node)
+		if node.is_in_group(FILL_LIGHT_GROUP):
+			node.visible = settings.get_value("gi") == SettingsCatalog.SDFGI
+		else:
+			apply_sun(node)
 	elif node is VoxelGI:
 		node.visible = settings.get_value("gi") == SettingsCatalog.VOXEL_GI
 	elif node is MeshInstance3D:
@@ -231,7 +240,8 @@ func _apply_renderer(ids: Array[String]) -> void:
 		_tell("voxel_gi_quality", gi[2], RenderingServer.voxel_gi_set_quality.bind(gi[2]))
 	if "gi" in ids:
 		# SDFGI replaces the ambient light; the painterly shaders put some of
-		# it back (painterly_light.gdshaderinc). VoxelGI adds to it instead.
+		# it back (painterly_light.gdshaderinc), and the fill lights do for
+		# every other material. VoxelGI adds to it instead.
 		var fill := 1.0 if settings.get_value("gi") == SettingsCatalog.SDFGI else 0.0
 		_tell("gi_fill", fill, RenderingServer.global_shader_parameter_set.bind(&"gi_fill", fill))
 	if "contact_shadows" in ids:

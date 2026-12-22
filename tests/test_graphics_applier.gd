@@ -214,6 +214,29 @@ func test_the_painterly_shaders_fill_the_shade_only_with_sdfgi() -> void:
 	assert_eq(state.gi_fill, 0.0)
 
 
+func test_the_fill_lights_shine_only_with_sdfgi() -> void:
+	var fills := _env.get_children().filter(func(node: Node) -> bool: return node.is_in_group(GraphicsApplier.FILL_LIGHT_GROUP))
+	assert_eq(fills.size(), 3)
+	for fill: DirectionalLight3D in fills:
+		assert_false(fill.visible, "off by default: the look without SDFGI is as it was")
+		assert_false(fill.shadow_enabled)
+		assert_eq(fill.light_specular, 0.0, "what the painterly shaders know it by")
+		assert_eq(fill.light_bake_mode, Light3D.BAKE_DISABLED, "it does not bounce")
+	var reach: float = fills[0].directional_shadow_max_distance
+	_settings.set_value("gi", "voxel_gi")
+	assert_false(fills[0].visible, "VoxelGI leaves the ambient light")
+	_settings.apply_preset("ultra")
+	assert_true(fills.all(func(fill: Node) -> bool: return fill.visible))
+	assert_eq(fills[0].directional_shadow_max_distance, reach, "it is no sun")
+	assert_gt(_sun.light_specular, 0.0, "or the painterly shaders would take the sun for a fill light")
+	var later := ENVIRONMENT.instantiate()
+	add_child_autofree(later)
+	assert_true(later.get_node("GiFill1").visible, "a scene loaded later")
+	_settings.reset()
+	assert_false(fills.any(func(fill: Node) -> bool: return fill.visible))
+	assert_false(later.get_node("GiFill1").visible)
+
+
 func test_characters_are_kept_out_of_the_built_light() -> void:
 	var skinned := MeshInstance3D.new()
 	skinned.skin = Skin.new()

@@ -70,6 +70,21 @@ func test_night_is_darker_than_day() -> void:
 	assert_between(_cycle.daylight(_cycle.sunset_hour - 0.25), 0.01, 0.99, "dusk is in between")
 
 
+## The lights that fill the shade under global illumination (#252) stand in
+## for the ambient light, so they dim as it does.
+func test_the_fill_lights_dim_with_the_ambient_light() -> void:
+	var fill: DirectionalLight3D = _env.get_node("GiFill1")
+	_to_light(12.0)
+	var day_fill := fill.light_energy
+	var day_ambient := _env.environment.ambient_light_energy
+	assert_gt(day_fill, 0.0)
+	_to_light(1.0)
+	assert_almost_eq(fill.light_energy / day_fill, _env.environment.ambient_light_energy / day_ambient, 0.001)
+	assert_lt(fill.light_energy, day_fill * 0.5)
+	_to_light(12.0)
+	assert_almost_eq(fill.light_energy, day_fill, 0.001, "and come back by day")
+
+
 func test_the_shared_environment_is_not_changed() -> void:
 	var probe: WorldEnvironment = ENV_SCENE.instantiate()
 	var shared := probe.environment

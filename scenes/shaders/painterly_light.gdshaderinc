@@ -12,7 +12,7 @@
 // (the characters' skin scatter) around them:
 //
 //     float n_dot_l = dot(NORMAL, LIGHT);
-//     vec3 light = LIGHT_COLOR / PI;
+//     vec3 light = painterly_light(LIGHT_COLOR, LIGHT_IS_DIRECTIONAL, SPECULAR_AMOUNT);
 //     DIFFUSE_LIGHT += light * painterly_lit(n_dot_l, ATTENUATION);
 //     DIFFUSE_LIGHT += painterly_gi_fill(light, LIGHT_IS_DIRECTIONAL);
 //     SPECULAR_LIGHT += light * ATTENUATION * painterly_highlights(NORMAL, LIGHT, VIEW, n_dot_l);
@@ -41,6 +41,15 @@ global uniform float gi_fill;
 // The fill light painterly_gi_fill() adds, for a sun of energy 1.
 uniform vec4 gi_fill_color : source_color = vec4(0.72, 0.78, 0.86, 1.0);
 uniform float gi_fill_strength : hint_range(0.0, 2.0) = 0.55;
+
+// The light's colour, for light() to work with: [color] is its LIGHT_COLOR.
+// Black for the lights that fill the shade of every other material while
+// SDFGI is on (GiFill1 to 3 in scenes/env/world_environment.tscn, #252):
+// painterly_gi_fill() does that here. They are the directional lights without
+// specular light, so a sun must have some.
+vec3 painterly_light(vec3 color, bool directional, float specular) {
+	return directional && specular <= 0.0 ? vec3(0.0) : color / PI;
+}
 
 float banded(float value) {
 	float scaled = clamp(value, 0.0, 1.0) * bands;
@@ -72,13 +81,15 @@ vec3 painterly_highlights(vec3 normal, vec3 light_dir, vec3 view, float n_dot_l)
 // ambient light, whose even blue-grey keeps skin and bark their own colour in
 // shade; what it measures instead is much darker and has the ground's colour.
 // A shader cannot read or weaken SDFGI's light, so this puts part of the
-// ambient light back on top. [light] is the sun's (light()'s LIGHT_COLOR /
-// PI), and the fill is as bright as that, so it dims at night with it; its
-// shadows do not take it away.
+// ambient light back on top. [light] is the sun's (painterly_light()), and
+// the fill is as bright as that, so it dims at night with it; its shadows do
+// not take it away.
 vec3 painterly_gi_fill(vec3 light, bool directional) {
 	if (!directional) {
 		return vec3(0.0);
 	}
-	float brightness = dot(light, vec3(0.2126, 0.7152, 0.0722));
-	return gi_fill * gi_fill_strength * brightness * gi_fill_color.rgb;
+	// Not "brightness": painterly_prop has an instance uniform of that name,
+	// which Godot reads instead of the local variable (#252).
+	float luminance = dot(light, vec3(0.2126, 0.7152, 0.0722));
+	return gi_fill * gi_fill_strength * luminance * gi_fill_color.rgb;
 }
