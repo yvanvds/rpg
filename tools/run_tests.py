@@ -11,7 +11,7 @@ few Godot processes (shards) at the same time (#181).
 - **Two sets** (#237). The game tests are every tests/test_*.gd: they run
   every time, as one unsharded GUT run does (-gdir=res://tests). The asset
   tests, every tests/assets/test_*.gd, test the asset tools (tools/blender/,
-  tools/asset_pipeline/, the tools/*.gd generators and renderers, the triage
+  tools/asset_pipeline/, tools/worldgen/, the tools/*.gd generators and renderers, the triage
   app) and measure the assets they made. Once approved, an asset no longer
   changes, so they run only when asked for (--assets, or by hand in CI) or
   when a change touches one of ASSET_PATHS (CI runs them then on its own). A
@@ -93,6 +93,10 @@ ASSET_PATHS = [
     "tests/fixtures/asset_logs",
     "tools/blender",
     "tools/asset_pipeline",
+    # The world map's tool, its layout and its test spec (#245).
+    "tools/worldgen",
+    "data/world",
+    "tests/fixtures/worldgen",
     "tools/asset_manifest.gd",
     "tools/asset_manifest.json",
     "tools/asset_reviews.json",
@@ -170,6 +174,7 @@ SECONDS = {
     "tests/assets/test_short_hair.gd": 21,
     "tests/assets/test_tied_hair.gd": 20,
     "tests/assets/test_vast_session.gd": 15,
+    "tests/assets/test_worldgen.gd": 9,
 }
 
 # The same rule as tools/run_llm_tests.sh --list and tests/llm_test.gd.

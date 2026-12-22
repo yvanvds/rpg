@@ -1,0 +1,156 @@
+#!/usr/bin/env python3
+"""Builds the coarse map of the world from its layout spec, and pictures of it
+(#245; docs/design/world-building.md, "The coarse map").
+
+    tools/worldgen/build_world.py                 # layers and previews, in world_build/
+    tools/worldgen/build_world.py --docs          # and docs/images/world_overview.jpg
+    tools/worldgen/build_world.py --layers-only   # no pictures
+    tools/worldgen/build_world.py --spec FILE --out DIR --pixel 32
+
+It needs numpy, and Pillow for the pictures. From data/world/layout.json it
+writes, by default at 16 m a pixel:
+
+- the layers, as numpy .npy files: height, land, biome, water, water_level and
+  feature. The same spec gives the same bytes, every time;
+- map.json: what the numbers in the layers mean, and the rivers, lakes, fixed
+  points and highest point as data;
+- summary.txt, the same for people, which it also prints;
+- relief.png, biomes.png and overview.png.
+
+Exit codes: 0 done, 1 the layout is wrong (one line for each problem, naming
+the feature), 2 bad usage, or numpy or Pillow is missing.
+"""
+
+import argparse
+import json
+import os
+import sys
+
+PROG = "build_world.py"
+REPO = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+DOCS_IMAGE = os.path.join(REPO, "docs", "images", "world_overview.jpg")
+
+try:
+    import numpy as np
+except ImportError:
+    print(f"{PROG}: it needs numpy (the package python3-numpy)", file=sys.stderr)
+    sys.exit(2)
+
+import layout as layouts  # noqa: E402
+import terrain  # noqa: E402
+
+
+def describe(world):
+    """What map.json holds."""
+    area = (world.pixel / 1000.0) ** 2
+    names = {terrain.feature_number(f): f["id"] for f in world.layout["features"]}
+    land = int(world.land.sum())
+    top = int(np.argmax(np.where(world.land, world.height, -np.inf)))
+    x, z = world.place_of(top)
+
+    def end_of(river):
+        return "sea" if river.end == terrain.rivers.SEA else world.lakes[river.end - 1]["id"]
+
+    rivers = []
+    for river in world.rivers:
+        places = [world.place_of(cell) for cell in river.cells]
+        steps = zip(places, places[1:])
+        rivers.append({
+            "id": river.feature["id"],
+            "name": river.feature["name"],
+            "length": round(sum(((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2) ** 0.5 for a, b in steps), 1),
+            "joins": river.joins.feature["id"] if river.joins else "",
+            "ends_in": end_of(river),
+            "deepest_cut": round(max([world.height[divmod(c, world.size)] - level for c, level in zip(river.cells, river.levels)
+                                      if world.water[divmod(c, world.size)] == 0], default=0.0), 1),
+            "points": [[*place, round(level, 3)] for place, level in zip(places, river.levels)],
+        })
+    points = []
+    for point in world.layout["fixed_points"]:
+        cell = world.cell_of(point["at"])
+        points.append({"id": point["id"], "name": point["name"], "at": point["at"],
+                       "height": round(float(world.height[cell]), 1),
+                       "biome": terrain.BIOMES[world.biome[cell]]})
+    return {
+        "size": world.layout["size"], "pixel": world.pixel, "sea_level": world.sea_level, "seed": world.seed,
+        "biomes": terrain.BIOMES, "water": terrain.WATER,
+        "features": {str(number): name for number, name in sorted(names.items(), key=lambda item: item[1])},
+        "land_km2": round(land * area, 2),
+        "biome_share": {name: round(float((world.biome[world.land] == i).sum()) / max(land, 1), 4)
+                        for i, name in enumerate(terrain.BIOMES) if name != "sea"},
+        "highest": {"height": round(float(world.height.flat[top]), 1), "at": [x, z],
+                    "feature": names.get(int(world.features.flat[top]), "")},
+        "rivers": rivers,
+        "lakes": [{"id": lake["id"], "name": lake["name"], "level": round(world.lake_levels[i], 1),
+                   "km2": round(int((world.water == i).sum()) * area, 2)} for i, lake in enumerate(world.lakes, 1)],
+        "fixed_points": points,
+    }
+
+
+def summary(facts, layout):
+    size = facts["size"] / 1000
+    lines = [f"World: {size:g} x {size:g} km at {facts['pixel']:g} m a pixel, seed {facts['seed']}",
+             f"Land: {facts['land_km2']:.1f} km2, {100 * facts['land_km2'] / size ** 2:.0f}% of the map",
+             "", "Biomes, as a share of the land:"]
+    lines += [f"  {name:<10} {100 * share:5.1f}%" for name, share in facts["biome_share"].items()]
+    top = facts["highest"]
+    lines += ["", f"Highest point: {top['height']:.0f} m at ({top['at'][0]:.0f}, {top['at'][1]:.0f}), in {top['feature']}"]
+    lines += ["", "Rivers:"]
+    for river in facts["rivers"]:
+        end = "the sea" if river["ends_in"] == "sea" else river["ends_in"]
+        way = f"joins {river['joins']}, which ends in {end}" if river["joins"] else f"ends in {end}"
+        lines.append(f"  {river['id']:<18} {river['length'] / 1000:5.1f} km, {way}; deepest cut {river['deepest_cut']:.0f} m")
+    lines += ["", "Lakes:"]
+    lines += [f"  {lake['id']:<18} {lake['km2']:5.2f} km2, {lake['level']:.0f} m above the sea" for lake in facts["lakes"]]
+    lines += ["", "Fixed points:"]
+    lines += [f"  {p['id']:<18} at ({p['at'][0]:g}, {p['at'][1]:g}), {p['height']:.0f} m, {p['biome']}" for p in facts["fixed_points"]]
+    lines += ["", "Features:"]
+    lines += [f"  {f['id']:<18} {f['type']:<10} {f['name']}" for f in sorted(
+        layout["features"], key=lambda f: (list(layouts.TYPES).index(f["type"]), f["id"]))]
+    return "\n".join(lines) + "\n"
+
+
+def main():
+    parser = argparse.ArgumentParser(prog=PROG, description="Builds the coarse world map from its layout spec.")
+    parser.add_argument("--spec", default=os.path.join(REPO, "data", "world", "layout.json"), help="the layout")
+    parser.add_argument("--out", default=os.path.join(REPO, "world_build"), help="where the output goes")
+    parser.add_argument("--pixel", type=float, default=16.0, help="metres a pixel (default 16)")
+    parser.add_argument("--layers-only", action="store_true", help="make no pictures")
+    parser.add_argument("--docs", action="store_true", help="also write docs/images/world_overview.jpg")
+    args = parser.parse_args()
+    if args.pixel <= 0:
+        parser.error("--pixel must be above 0")
+    if args.docs and args.layers_only:
+        parser.error("--docs needs the pictures")
+    if not args.layers_only:
+        try:
+            import render
+        except ImportError:
+            print(f"{PROG}: the pictures need Pillow (the package python3-pillow); or use --layers-only", file=sys.stderr)
+            return 2
+    try:
+        layout = layouts.load(args.spec)
+        world = terrain.World(layout, args.pixel)
+    except layouts.LayoutError as error:
+        for problem in error.problems:
+            print(f"{PROG}: {args.spec}: {problem}", file=sys.stderr)
+        return 1
+
+    os.makedirs(args.out, exist_ok=True)
+    for name, layer in world.layers().items():
+        np.save(os.path.join(args.out, name + ".npy"), layer)
+    facts = describe(world)
+    with open(os.path.join(args.out, "map.json"), "w", encoding="utf-8") as f:
+        json.dump(facts, f, ensure_ascii=False)
+        f.write("\n")
+    text = summary(facts, layout)
+    with open(os.path.join(args.out, "summary.txt"), "w", encoding="utf-8") as f:
+        f.write(text)
+    if not args.layers_only:
+        render.write_previews(world, args.out, DOCS_IMAGE if args.docs else None)
+    print(text + f"\nWritten to {args.out}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

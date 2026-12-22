@@ -5,6 +5,122 @@ The world: its data files, its size and layout, and the map.
 - **One hand-authored map**, authored by Claude, **grown incrementally** over the
   course of the project.
 
+## The continent
+
+Decided with the owner on 2026-12-22 (#245). The map and its tool are built;
+the game does not use them yet, and is still played in Mossbrook's own scene
+(see [The map](#the-map)).
+
+- **What it is**: a continent with ocean all round it, with mountains, hills,
+  flatlands, deserts, forests and lakes, for 4 to 6 cities and about 50 towns,
+  and later more exotic places (dens, caves, a dwarven city).
+- **Size: about 16 × 16 km, centred on the world origin**, on the standard
+  single-precision build of Godot. Its
+  [large world coordinates](https://docs.godotengine.org/en/stable/tutorials/physics/large_world_coordinates.html)
+  table recommends at most 4096 to 8192 m from the origin for a third-person
+  game, so ±8192 m needs neither a double-precision build nor origin shifting.
+  8 × 8 km was rejected: too cramped for 56 settlements and several biomes.
+- **Claude writes the layout as a [spec file](#the-layout-spec); the owner
+  judges pictures of it** and says what to change, by the names of its
+  features. There is no GUI map tool in the loop.
+- **The order of work**: the heightmap first (the coarse map below, then two
+  trials: how to add detail, #246, and Terrain3D, #247), then the places of
+  cities and towns, then roads. A building generator and the world manager
+  come after the terrain.
+- **The direction for playing in it** (decided, not built): our own **world
+  manager**, which loads only what is near the player, and house **interiors
+  without a loading screen**.
+
+### The layout spec
+
+[`data/world/layout.json`](../../data/world/layout.json) describes the
+continent. `WorldData` does not read it; the tool below does, and checks it.
+
+- All coordinates are the game's **world coordinates in metres**, `[x, z]`: +x
+  is east, +z is south, the origin is the middle.
+- `size` (of the square world), `sea_level`, `seed`, and the heights above
+  which the ground is bare rock (`rock_above`) and snow (`snow_above`).
+- `fixed_points`: places the layout must respect, each with an `id`, a `name`,
+  its place `at` and optionally `about`. One under water is an error. Mossbrook
+  is the first: on the west bank of a slow river, the Elderwood on the hills to
+  its north, a pass on its south road. A test checks that. Its position is the
+  village's place in the world; the village scene has not moved.
+- `features`: each has an `id`, a `type`, a `name` and optionally `about` (a
+  note), and what its type needs. An **area** is an `outline` (three or more
+  points) or a `center` and a `radius`.
+
+| Type | Fields | What it does |
+|---|---|---|
+| `coast` | area, `height` | Land. The ground rises to `height` over 4 km from the shore. Islands are coasts too. |
+| `mountains` | `line`, `width`, `height` | A range along the line; `height` is about what its highest peaks add. |
+| `hills` | area, `height` | Hills up to that height. Heath, where nothing else grows. |
+| `flatland` | area | Calms the ground. Plains: farmland. |
+| `desert` | area | Low dunes, and desert. |
+| `forest` | area | Forest; the ground stays as it is. |
+| `lake` | area, `depth` | A lake, level with the lowest ground on its shore. |
+| `pass` | `line`, `width`, `height` | Cuts a way through hills or mountains, down to that height. |
+| `river` | `source`, and optionally `course` and `valley` | A river from there down to a lake or the sea. |
+
+- **A river finds its own way** downhill from its `source`. With a source in a
+  lake it is that lake's outflow. A `course`, points `[x, z, height]` that never
+  rise, makes it go somewhere: it cuts a valley, `valley` metres wide, down to
+  those heights, and the river stays in it. The heights should be lower than
+  the ground round them; where the ground is lower already they do nothing.
+- **Shapes are bent by noise**, by about 250 m and at most 640 m, so
+  nothing looks drawn with a ruler. Within 1.5 km of a fixed point that
+  fades out, to nothing at the point itself, so what lies beside it in the
+  layout lies beside it on the map.
+
+A spec that is wrong fails with a line for each problem, naming the feature: a
+type or field it doesn't know, a point outside the world, a fixed point under
+water, land at the edge of the world, a course that goes uphill, lakes too
+close together, and so on.
+
+### The coarse map
+
+```sh
+tools/worldgen/build_world.py          # everything, into world_build/ (gitignored)
+tools/worldgen/build_world.py --docs   # and the overview for the docs
+```
+
+It needs `python3` with numpy, and Pillow for the pictures, and takes about
+9 s. The code is in [`tools/worldgen/`](../../tools/worldgen/build_world.py):
+`layout.py` (the spec), `noise.py`, `terrain.py` (the layers), `rivers.py` and
+`render.py`. It writes, at 16 m a pixel (1024 × 1024; `--pixel` changes it):
+
+- **The layers**, as numpy `.npy` files with the north-west corner first:
+  `height` (32-bit float metres; under a lake, its bed), `land` (1, and 0 for
+  sea), `biome`, `water` (none, sea, lake, river), `water_level` (metres, NaN
+  where it is dry) and `feature` (which feature a pixel is part of: water first,
+  then the smallest that covers it).
+- **`map.json`**: what the numbers in the layers mean, and each river (with its
+  points and water levels), lake and fixed point as data.
+- **The previews**: `relief.png`, `biomes.png` with a legend, `overview.png`
+  with every feature's name and id and a kilometre grid, and `summary.txt`.
+
+How it works, and what later steps can count on:
+
+- **Deterministic**: the same spec gives the same bytes, whatever the order of
+  its features.
+- **Local**: a change to a feature changes the height only near it, because
+  the noise depends only on the position and the seed, and every shape fades
+  out to nothing. How near: within 640 m of the shape (the bending), plus
+  300 m for a lake, which blends its surroundings down to its shore, and 4 km
+  for a coast. Changing the `seed` changes everything.
+- **Rivers are not cut into the height layer.** A river can change its whole
+  course when something upstream changes, and that would break the rule above.
+  In a hollow it rises to the lowest rim and cuts through it; so its water
+  level, in `water_level` and `map.json`, never rises, and may lie below the
+  ground (`deepest_cut`). Whoever makes the detailed ground cuts the bed there.
+- Where rivers meet, the shorter one joins the longer one.
+- **Biomes** come from the areas, forest over desert over hills over flatland,
+  and grassland elsewhere; rock and snow come from the height.
+- Whether the layers are committed is decided when the game starts to use them.
+
+The tests are [`tests/assets/test_worldgen.gd`](../../tests/assets/test_worldgen.gd),
+with the asset tests, since this is a build-time tool that CI may lack numpy
+for; there they are pending.
+
 ## World data
 
 The authoring AI writes the world as **JSON under `data/`** (not Godot `.tres`

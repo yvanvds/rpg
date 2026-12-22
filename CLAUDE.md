@@ -76,10 +76,10 @@ Godot 4.8 binary on `PATH`. All commands are headless and need no display.
    gate 1 is what shows the error.
 
 **Asset tests** (#237). Once an asset is approved it doesn't change, so the
-tests of the asset tools (`tools/blender/`, `tools/asset_pipeline/`, the
-`tools/*.gd` generators and renderers, the triage app, the showcases) and the
-tests that measure or rebuild the assets they made are in `tests/assets/`,
-out of the normal gate 2 and CI runs. **Run gate 2 with `--assets` when your
+tests of the asset tools (`tools/blender/`, `tools/asset_pipeline/`,
+`tools/worldgen/`, the `tools/*.gd` generators and renderers, the triage
+app, the showcases) and the tests that measure or rebuild the assets they
+made are in `tests/assets/`, out of the normal gate 2 and CI runs. **Run gate 2 with `--assets` when your
 change touches an asset tool or an asset**: building, rebuilding or approving
 an asset, or changing a tool, its data, the manifest or a test in
 `tests/assets/`. Those are the paths `tools/run_tests.py --asset-paths`
@@ -303,7 +303,21 @@ status (`draft` or `approved`), in
   hand-edited `.blend`. Versions, the MPFB install and the asset licences are
   in [`docs/design/tech.md`](docs/design/tech.md).
 - **Python is allowed only under `tools/`**, because Blender's API and the AI
-  asset pipeline are Python-only. The game itself stays GDScript.
+  asset pipeline are Python-only, and the world map tool needs numpy. The game
+  itself stays GDScript.
+- **The world map** (#245): one command builds the coarse map of the
+  continent (height, biomes, water, features) and its previews from
+  [`data/world/layout.json`](data/world/layout.json) into `world_build/`
+  (gitignored). It needs numpy and Pillow, and takes about 9 s:
+
+  ```sh
+  tools/worldgen/build_world.py          # layers, previews and summary.txt
+  tools/worldgen/build_world.py --docs   # and docs/images/world_overview.jpg
+  ```
+
+  After a change to the layout, look at the previews, run it with `--docs`,
+  and commit that image with the layout. The spec's format is in
+  [`docs/design/world-building.md`](docs/design/world-building.md#the-layout-spec).
 - **The AI asset pipeline** (`tools/asset_pipeline/`, prompt batches in
   `asset_batches/`) runs on a rented GPU, following the runbook
   [`docs/ASSET_PIPELINE.md`](docs/ASSET_PIPELINE.md). **Rent a GPU or spend

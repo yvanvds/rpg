@@ -77,6 +77,10 @@ The engine, the tools and their versions.
     change), and `fit_gear.py --mesh FILE --spec FILE.json` prepares and
     fits a piece modelled elsewhere. See [Gear](gear.md) and
     [Asset lifecycle](assets.md).
+- **World map tool** (#245): `tools/worldgen/build_world.py`, in Python with
+  **numpy**, and **Pillow** for its pictures (the dev machine has numpy 2.4
+  and Pillow 12.3, from the distribution's packages). A build-time tool; see
+  [World building](world-building.md#the-coarse-map).
 - **AI asset pipeline** (#42): Python scripts in `tools/asset_pipeline/`
   that run on a rented GPU (vast.ai): Z-Image Turbo for text to image,
   Pixal3D for image to 3D, set up by `setup_instance.sh`, on an instance
