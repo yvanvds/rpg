@@ -1,9 +1,13 @@
 # Design
 
-This is the source of truth for what this project is building. Design decisions
-are recorded here; when a decision changes, update this document in the same
-change that implements it. Questions that are not yet settled are listed under
-[Open questions](#open-questions) and must not be treated as decided.
+This is the overview of what this project is building. The decisions about each
+concept are recorded in its own file under
+[`docs/design/`](design/README.md), which has the index and the conventions.
+The sections below that have not moved there yet (#249) are still the source of
+truth for their concept, and are edited here. When a decision changes, update
+the document that holds it in the same change that implements it. Questions that
+are not yet settled are listed under [Open questions](#open-questions) and must
+not be treated as decided.
 
 How the player's character grows is recorded in its own document,
 [`PROGRESSION.md`](PROGRESSION.md), which is the source of truth for it.
@@ -5054,7 +5058,8 @@ The first milestone is a vertical slice.
 ## Open questions
 
 These are not decided. Do not resolve them without the owner; when one is
-settled, move the decision into the relevant section above.
+settled, move the decision into its concept's file
+([`docs/design/`](design/README.md)).
 
 - **Asset triage**: the [queue and triage](#queue-and-triage) workflow is a
   work in progress. Still open: how often a `cleanup:<defect>` tag must
