@@ -8,11 +8,27 @@ A personal-experiment 3D RPG in Godot, focused on exploration, crafting and
 questing in a high-fantasy world with steampunk accents. Its content is
 AI-generated: Claude Code authors the world as data files at build time, and at
 play time the game queries an LLM for NPC dialogue, NPC decisions and crafting
-judgement. [`docs/DESIGN.md`](docs/DESIGN.md) is the source of truth for design
-decisions. Design changes get recorded there, in the same change that makes
-them; anything listed there under "Open questions" is not decided yet.
-Decisions about character progression go in
-[`docs/PROGRESSION.md`](docs/PROGRESSION.md) instead, in the same way.
+judgement.
+
+The design docs are the source of truth for design decisions (#248):
+
+- [`docs/DESIGN.md`](docs/DESIGN.md) is the **overview**: the basic concepts,
+  with links. Anything listed there under "Open questions" is not decided yet.
+- **Each concept has its own file** under `docs/design/`, listed with the
+  conventions in [`docs/design/README.md`](docs/design/README.md). A concept's
+  decisions are recorded in its file, in the same change that makes them.
+- **A new concept** gets a new file, a line in that index, and a short
+  paragraph with a link in `DESIGN.md`.
+- **Until the move is done (#249)**, a section that is still in `DESIGN.md` is
+  edited where it is. Add nothing new to `DESIGN.md` beyond a short paragraph
+  and a link: a new decision goes in its concept's file, which you create if it
+  doesn't exist yet.
+- Decisions about character progression go in
+  [`docs/PROGRESSION.md`](docs/PROGRESSION.md), in the same way.
+
+[`tests/test_doc_links.gd`](tests/test_doc_links.gd) (gate 2) fails on a dead
+link or `#heading` in the docs, and on a script that names a `docs/` file that
+doesn't exist.
 
 ## Workflow
 
