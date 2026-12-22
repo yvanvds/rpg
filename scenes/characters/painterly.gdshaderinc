@@ -1,4 +1,4 @@
-// The painterly character look (docs/DESIGN.md, "Art direction"), shared by
+// The painterly character look (docs/design/art-direction.md), shared by
 // painterly.gdshader, painterly_cutout.gdshader, painterly_eye.gdshader and
 // painterly_gear.gdshader. The materials in assets/characters/base_body/
 // and assets/gear/ set the uniforms.

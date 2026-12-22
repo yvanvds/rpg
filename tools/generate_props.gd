@@ -3,8 +3,8 @@ extends SceneTree
 ## (gears, pipe pieces, a valve and a boiler) and bushes, and the item models
 ## in res://assets/mossbrook_items/ (the base item types and the shapes the
 ## materials are drawn with), modelled in code as flat-shaded low-poly meshes
-## and written out as .glb files (docs/DESIGN.md, "Art direction" and
-## "Items").
+## and written out as .glb files (docs/design/art-direction.md and
+## docs/design/items.md).
 ##
 ## The free packs checked had no brass gears or pipes, and their bushes were
 ## textured leaf cards rather than flat low-poly, so these are made here.
@@ -16,7 +16,7 @@ extends SceneTree
 ## (ItemVisuals), so one model serves every item of a base type.
 ##
 ## Each model is an asset of its own (tools/asset_manifest.json,
-## docs/DESIGN.md, "Asset lifecycle"), named by its file name. A run builds
+## docs/design/assets.md), named by its file name. A run builds
 ## the models named with --only, every one with --all, or else only those
 ## missing or draft in the manifest; it refuses to overwrite an approved
 ## model without --force (tools/asset_manifest.gd). Run from the repo root,

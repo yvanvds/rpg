@@ -1,9 +1,9 @@
 class_name NpcSuspicion
 extends RefCounted
 ## How far an NPC suspects the player of something that happened
-## (docs/DESIGN.md, "Suspicion"), and what it does about it. All static: what
-## it goes by is in the event log (WorldEvents), with the NPC's knowledge of
-## each event.
+## (docs/design/law.md, "Suspicion"), and what it does about it. All static:
+## what it goes by is in the event log (WorldEvents), with the NPC's knowledge
+## of each event.
 ##
 ## Suspicion goes from 0 to [constant CERTAIN], per NPC and per event
 ## ([method of]). An NPC that saw the player do it is certain, and no words

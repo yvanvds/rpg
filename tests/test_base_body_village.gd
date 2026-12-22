@@ -1,7 +1,7 @@
 extends GutTest
 ## End-to-end: the player is the painterly base body in the village
-## (scenes/world/village.tscn; docs/DESIGN.md, "Player character" and "Art
-## direction").
+## (scenes/world/village.tscn; docs/design/player-character.md and
+## docs/design/art-direction.md).
 ##
 ## - The player's model is the base body, about 1.8 m tall, standing on the
 ##   ground, with its painterly materials. The NPCs with a "body" are on the

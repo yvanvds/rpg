@@ -2,7 +2,7 @@ class_name NpcKnowledge
 extends RefCounted
 ## What an NPC knows of the world: which lore entries (WorldData.lore_entries)
 ## are in its scopes, how well it knows them, and which of them its prompt
-## carries this turn (docs/DESIGN.md, "Knowledge scopes"). All static.
+## carries this turn (docs/design/knowledge.md, "Knowledge scopes"). All static.
 ##
 ## An entry belongs to one or more scopes; an NPC's sheet holds scopes, each
 ## at a depth ([code]"scopes": {"mossbrook": "common", "smithing": "deep"}[/code]).

@@ -1,8 +1,7 @@
 extends GutTest
-## AI-judged crafting with a FakeAiProvider (Crafter; docs/DESIGN.md,
-## "Crafting"): the judgement changes the pack and the recipe book only as
-## the engine allows; a known recipe is made again with no AI call; a
-## failure keeps the materials.
+## AI-judged crafting with a FakeAiProvider (Crafter; docs/design/crafting.md):
+## the judgement changes the pack and the recipe book only as the engine allows;
+## a known recipe is made again with no AI call; a failure keeps the materials.
 
 const WorldDataScript := preload("res://scripts/world/world_data.gd")
 

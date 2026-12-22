@@ -120,10 +120,11 @@ func test_the_committed_files_are_valid() -> void:
 		assert_eq(result[0], 0, "%s on the repo: %s" % [command, result[1]])
 
 
-## The owner's keep is what approves an AI pipeline asset (DESIGN.md,
-## "Queue and triage"): in the repo, every approved file with a pipeline
-## provenance belongs to a model whose verdict approves it and was applied.
-## The test sets' models (#139) are committed only once kept.
+## The owner's keep is what approves an AI pipeline asset
+## (docs/design/art-direction.md, "Queue and triage"): in the repo, every
+## approved file with a pipeline provenance belongs to a model whose verdict
+## approves it and was applied. The test sets' models (#139) are committed only
+## once kept.
 func test_every_approved_pipeline_asset_in_the_repo_was_kept() -> void:
 	var manifest: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tools/asset_manifest.json"))
 	var reviews: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tools/asset_reviews.json"))

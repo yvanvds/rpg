@@ -1,11 +1,11 @@
 class_name NpcConduct
 extends RefCounted
-## How the player treats an NPC in one conversation (docs/DESIGN.md,
+## How the player treats an NPC in one conversation (docs/design/law.md,
 ## "Conduct"). The model tags what it notices: a reply may carry a
 ## [code]conduct[/code], [code]{"kind": one of KINDS, "severity": 1 to 3}[/code],
-## and a [code]will_tell[/code], one of [constant TELLS]. The engine checks
-## both ([method problem], [method read]) and records the conduct in the event
-## log (WorldEvents), with the NPC and everyone within earshot as witnesses.
+## and a [code]will_tell[/code], one of [constant TELLS]. The engine checks both
+## ([method problem], [method read]) and records the conduct in the event log
+## (WorldEvents), with the NPC and everyone within earshot as witnesses.
 ##
 ## NpcBrain holds one for the conversation. The same conduct in several turns
 ## is one event that happened several times: one piece of news, while the

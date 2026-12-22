@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs a build-time Blender script headless (docs/DESIGN.md, "Tech choices").
+# Runs a build-time Blender script headless (docs/design/tech.md).
 #
 #     tools/blender/run.sh <script.py> [args...]
 #

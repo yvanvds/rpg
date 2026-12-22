@@ -1,6 +1,6 @@
 class_name WeaponHold
 extends SkeletonModifier3D
-## The right hand's hold on a worn weapon (docs/DESIGN.md, "Gear"), layered
+## The right hand's hold on a worn weapon (docs/design/gear.md), layered
 ## over whatever clip plays (idle, walk, run...). CharacterGear.wear puts
 ## one on the skeleton with a weapon, and take_off removes it.
 ##

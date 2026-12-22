@@ -1,6 +1,6 @@
 extends LlmTest
 ## End-to-end against the real `claude` CLI: AI-judged crafting at the
-## village's bench (docs/DESIGN.md, "Crafting"). The player gathers
+## village's bench (docs/design/crafting.md). The player gathers
 ## materials from the pickups round the village, crafts two different
 ## inventions at the bench (a charm of glowmoss, owl feather and spider
 ## silk; a spear of flint, oak and reed), finds them in the pack with their

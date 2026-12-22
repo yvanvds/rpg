@@ -1,6 +1,6 @@
 """Makes a skinned, shaped .glb smaller by storing its vertex data in the
 integer types KHR_mesh_quantization allows, for the procedural hair (#211;
-docs/DESIGN.md, "Hair and beards").
+docs/design/hair.md).
 
     quantize(path)
 

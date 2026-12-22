@@ -1,6 +1,6 @@
 extends GutTest
 ## Gear fitting (#39; scripts/characters/character_gear.gd, gear_piece.gd;
-## docs/DESIGN.md, "Gear"). Covered here:
+## docs/design/gear.md). Covered here:
 ##
 ## - A soft piece takes the body's blend-shape weights, is baked with the
 ##   body and still animates.

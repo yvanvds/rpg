@@ -1,7 +1,7 @@
 class_name NpcMemory
 extends RefCounted
 ## What one NPC remembers of the player, across conversations and play
-## sessions (docs/DESIGN.md, "NPC memory"). It is saved as
+## sessions (docs/design/npcs.md, "NPC memory"). It is saved as
 ## npc_memory/<npc id>.json in a save slot (see SaveSystem).
 ##
 ## Three layers:

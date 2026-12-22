@@ -1,10 +1,9 @@
 extends GutTest
 ## The rules the asset tools share (tools/asset_manifest.gd and its Python
-## twin tools/blender/asset_manifest.py; docs/DESIGN.md, "Asset
-## lifecycle"): a run without a target builds only missing or draft
-## assets, an approved asset is not overwritten without --force, and a run
-## lists what it wrote in the manifest as a draft. And the GDScript tools
-## name their assets as the manifest lists them.
+## twin tools/blender/asset_manifest.py; docs/design/assets.md): a run without a
+## target builds only missing or draft assets, an approved asset is not
+## overwritten without --force, and a run lists what it wrote in the manifest as
+## a draft. And the GDScript tools name their assets as the manifest lists them.
 
 const AssetManifest := preload("res://tools/asset_manifest.gd")
 const GenerateProps := preload("res://tools/generate_props.gd")

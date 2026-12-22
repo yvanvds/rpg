@@ -1,6 +1,6 @@
 extends SceneTree
 ## Renders the NPC portraits for the conversation panel (NpcPortrait,
-## docs/DESIGN.md, "Conversation"): each NPC in data/npcs/ as a
+## docs/design/conversation.md): each NPC in data/npcs/ as a
 ## head-and-shoulders bust of its own 3D model (built by NpcBody, as Npc
 ## builds it: the base body shaped to its sheet's "body" and wearing its
 ## gear, or its KayKit "model", unarmed), written to
@@ -15,7 +15,7 @@ extends SceneTree
 ## bust reads the same inside the porthole and on its own.
 ##
 ## Each portrait is an asset of its own (tools/asset_manifest.json,
-## docs/DESIGN.md, "Asset lifecycle"), named by the NPC's id, or
+## docs/design/assets.md), named by the NPC's id, or
 ## "silhouette". A run renders the portraits named with --only, every one
 ## with --all, or else only those missing or draft in the manifest; it
 ## refuses to overwrite an approved portrait without --force

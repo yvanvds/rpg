@@ -2,7 +2,7 @@ extends SceneTree
 ## Renders the village by day with each lighting technique of the settings
 ## window on alone, with none, at each level of anti-aliasing and with the
 ## presets, for the owner to compare, and times a frame of each
-## (docs/DESIGN.md, "Settings"). It sets them through the GameSettings
+## (docs/design/settings.md). It sets them through the GameSettings
 ## autoload, as the window does.
 ##
 ## Four views ([constant VIEWS]): "square", over the village square;

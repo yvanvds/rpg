@@ -2,7 +2,7 @@ class_name NpcNews
 extends RefCounted
 ## What an NPC's prompt says of what has happened (WorldEvents): the events
 ## that matter most to it, as far as [constant MAX_CHARS] goes
-## (docs/DESIGN.md, "World events"). All static.
+## (docs/design/knowledge.md, "World events"). All static.
 ##
 ## What the NPC saw itself is given as it was. What it was told it tells in a
 ## version of its own (NpcHearsay), kept in its memory; the prompt never has

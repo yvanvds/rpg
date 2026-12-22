@@ -1,6 +1,6 @@
 extends Node3D
 ## Debug scene for the body and face sliders (#36) and the races (#37;
-## docs/DESIGN.md, "Player character"): the base body with one plain slider
+## docs/design/player-character.md): the base body with one plain slider
 ## per entry in data/characters/sliders.json, generated from the file, a
 ## race picker, and Random and Reset. Picking a race moves the sliders into
 ## its ranges (CharacterAppearance.set_race), shows only the sliders it has

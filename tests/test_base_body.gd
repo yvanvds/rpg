@@ -1,6 +1,6 @@
 extends GutTest
 ## The player's model is the base body (scenes/characters/base_body.tscn;
-## docs/DESIGN.md, "Player character"): the MPFB human from
+## docs/design/player-character.md): the MPFB human from
 ## tools/blender/build_base_body.py with the Quaternius Universal Animation
 ## Library retargeted onto it. It has every animation the game names, loops
 ## the looping ones, plays the relaxed idle (#109) for "idle", stands about

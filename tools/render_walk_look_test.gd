@@ -3,7 +3,7 @@ extends SceneTree
 ## village, walking and then sprinting in a straight line, as frame
 ## sequences for the owner to judge in motion. A body moves at the base
 ## body's speed times the square root of its leg length relative to the base
-## body's (Player.body_speed_scale; docs/DESIGN.md, "Player character"), and
+## body's (Player.body_speed_scale; docs/design/player-character.md), and
 ## walk and run play at the rate that keeps its feet on the ground, so a
 ## short-legged body moves slower and steps a little faster than the base
 ## body.

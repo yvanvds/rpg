@@ -1,9 +1,9 @@
 class_name Witnesses
 extends RefCounted
 ## What the NPCs of a [Village] see and hear of the player, and what that makes
-## of a theft (docs/DESIGN.md, "Witnesses and evidence"). Kept crude on purpose:
-## distance, a free line of sight and daylight, with no vision cones and no
-## stealth.
+## of a theft (docs/design/law.md, "Witnesses and evidence"). Kept crude on
+## purpose: distance, a free line of sight and daylight, with no vision cones
+## and no stealth.
 ##
 ## [method theft] records that the player took something, with those who
 ## perceived it as witnesses. [method look_round], which the village calls every

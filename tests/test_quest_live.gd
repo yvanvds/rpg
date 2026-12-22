@@ -1,6 +1,6 @@
 extends LlmTest
 ## End-to-end against the real `claude` CLI: an AI-proposed quest from offer
-## to reward (docs/DESIGN.md, "Quests"). The player asks Marta, the quest
+## to reward (docs/design/quests.md). The player asks Marta, the quest
 ## giver, for work; she offers a quest (offer_quest), which the player
 ## accepts on the quest card. The player then does what she proposed,
 ## whatever it is: gathers materials from the village's pickups (fetch),

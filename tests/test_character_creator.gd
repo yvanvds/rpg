@@ -1,10 +1,11 @@
 extends GutTest
-## The character creator (scenes/ui/character_creator.tscn; docs/DESIGN.md,
-## "Player character"): its window and tabs in the Brass & Vellum look, one
-## slider per definition, Randomise within the race's ranges, switching race
-## into the new ranges, Reset to the preset, the hairstyle and beard
-## pickers (#43) with the long procedural hair (#203), the colours, the turntable and zoom, and Confirm and Back. Saves go to a test-only folder; the village
-## side is in test_character_creator_village.gd.
+## The character creator (scenes/ui/character_creator.tscn;
+## docs/design/player-character.md): its window and tabs in the Brass & Vellum
+## look, one slider per definition, Randomise within the race's ranges,
+## switching race into the new ranges, Reset to the preset, the hairstyle and
+## beard pickers (#43) with the long procedural hair (#203), the colours, the
+## turntable and zoom, and Confirm and Back. Saves go to a test-only folder; the
+## village side is in test_character_creator_village.gd.
 
 const SCENE := preload("res://scenes/ui/character_creator.tscn")
 const TEST_ROOT := "user://test_saves/character_creator"

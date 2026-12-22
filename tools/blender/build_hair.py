@@ -1,8 +1,7 @@
-"""Builds the game's procedural hairstyles and beards (docs/DESIGN.md, "Hair
-and beards"; #203, the beards since #205): each style's clumps and braids from
-its data file in tools/blender/hair/ (hair_clumps.py, hair_scalp.py), skinned
-to the base body so that long hair moves with it, and written to
-assets/hair/.
+"""Builds the game's procedural hairstyles and beards (docs/design/hair.md;
+#203, the beards since #205): each style's clumps and braids from its data file
+in tools/blender/hair/ (hair_clumps.py, hair_scalp.py), skinned to the base body
+so that long hair moves with it, and written to assets/hair/.
 
     tools/blender/run.sh tools/blender/build_hair.py [--only ID]... [--all] [--force] [--out DIR] [--styles DIR]
 

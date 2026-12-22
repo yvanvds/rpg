@@ -1,6 +1,6 @@
 extends SceneTree
 ## Renders the item icons: one per model a base type or material names in
-## data/items/ (docs/DESIGN.md, "Items"), written to the icon path the data
+## data/items/ (docs/design/items.md), written to the icon path the data
 ## gives, with its tint mask beside it (the icon's name + "_mask.png": white
 ## where the item's tint goes, black elsewhere).
 ##
@@ -11,13 +11,13 @@ extends SceneTree
 ## (scenes/items/item_icon.gdshader); a model without any is tinted all
 ## over, so its mask is its whole silhouette.
 ##
-## A worn base type (one with a "gear" piece, docs/DESIGN.md, "Gear") is
+## A worn base type (one with a "gear" piece, docs/design/gear.md) is
 ## drawn as its gear piece (GearPiece) with its tints white, and its mask is
 ## the piece's own tint mask, unshaded: R, G and B where the primary,
 ## secondary and trim channels go. A weapon is laid on its side first.
 ##
 ## Each icon (with its mask) is an asset of its own
-## (tools/asset_manifest.json, docs/DESIGN.md, "Asset lifecycle"), named by
+## (tools/asset_manifest.json, docs/design/assets.md), named by
 ## its file name (e.g. "amulet", "sword"). A run renders the icons named
 ## with --only (an icon's name or its res:// path; --icon=PATH is the same),
 ## every one with --all, or else only those missing or draft in the

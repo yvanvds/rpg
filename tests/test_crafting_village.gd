@@ -1,6 +1,6 @@
 extends GutTest
 ## End-to-end: crafting at the village's bench (scenes/world/village.tscn;
-## docs/DESIGN.md, "Crafting"), with a FakeAiProvider.
+## docs/design/crafting.md), with a FakeAiProvider.
 ##
 ## - The player uses the bench with the interact action: the crafting panel
 ##   opens, takes the controls and pauses the clock. Picking materials shows

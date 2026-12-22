@@ -1,20 +1,19 @@
-// A procedural hairstyle or beard, drawn strand by strand (docs/DESIGN.md,
-// "Hair and beards"; #202, in the game since #203; since #228 the only hair
-// material). The strand texture is painted in neutral greys, and the style's
-// sidecar gives its mean linear luminance over the hair (its "shade"): the
-// albedo's light and dark, divided by that, times the character's hair
-// colour, is the colour, so the strands keep their painted shading and the
-// hair as a whole is the colour the character chose. HairStyle sets the
-// albedo and the shade on each style's material; CharacterHair sets the
-// colour per instance, so every character with a style shares its one
-// material. The surface is cut out where the hair thins. The vertex colour's
-// green is the cover, the share of the strands that is there
-// (tools/blender/hair_scalp.py), and the albedo's alpha says which go first
-// as it falls. So the hairline, the roots and the tips thin out into strands
-// instead of ending in an edge, at no cost in triangles. Nothing is blended:
-// the surface is opaque or cut away, its edges smoothed by MSAA through
-// alpha to coverage. HairStyle puts it on every style (each sidecar says
-// "strands"), through assets/hair/hair_strands.tres. See
+// A procedural hairstyle or beard, drawn strand by strand (docs/design/hair.md;
+// #202, in the game since #203; since #228 the only hair material). The strand
+// texture is painted in neutral greys, and the style's sidecar gives its mean
+// linear luminance over the hair (its "shade"): the albedo's light and dark,
+// divided by that, times the character's hair colour, is the colour, so the
+// strands keep their painted shading and the hair as a whole is the colour the
+// character chose. HairStyle sets the albedo and the shade on each style's
+// material; CharacterHair sets the colour per instance, so every character with
+// a style shares its one material. The surface is cut out where the hair thins.
+// The vertex colour's green is the cover, the share of the strands that is
+// there (tools/blender/hair_scalp.py), and the albedo's alpha says which go
+// first as it falls. So the hairline, the roots and the tips thin out into
+// strands instead of ending in an edge, at no cost in triangles. Nothing is
+// blended: the surface is opaque or cut away, its edges smoothed by MSAA
+// through alpha to coverage. HairStyle puts it on every style (each sidecar
+// says "strands"), through assets/hair/hair_strands.tres. See
 // painterly.gdshaderinc.
 //
 // Where the vertex colour's blue is 0 (elsewhere it repeats the red), the

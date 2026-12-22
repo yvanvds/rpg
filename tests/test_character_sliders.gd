@@ -1,6 +1,6 @@
 extends GutTest
 ## The body and face sliders (data/characters/sliders.json, CharacterSliders;
-## docs/DESIGN.md, "Player character"): the file is valid, every slider
+## docs/design/player-character.md): the file is valid, every slider
 ## names blend shapes (or a bone) that exist on the base body, and the
 ## sliders and the build script's blend-shape manifest
 ## (assets/characters/base_body/blend_shapes.json) list the same shapes.

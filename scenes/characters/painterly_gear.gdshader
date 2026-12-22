@@ -1,4 +1,4 @@
-// A painterly gear piece (docs/DESIGN.md, "Gear"): painterly.gdshader with
+// A painterly gear piece (docs/design/gear.md): painterly.gdshader with
 // up to three tints. tools/blender/fit_gear.py bakes each piece a light
 // albedo and a tint mask (R, G and B where the primary, secondary and trim
 // channels lie); the albedo is multiplied by the channel's tint there and

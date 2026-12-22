@@ -2,9 +2,9 @@ extends LlmTest
 ## Live check of news through the real `claude` CLI: Marta was told that
 ## Brannoc was killed, but not who did it. Her telling is made (fast tier),
 ## and in two turns (smart tier) she says gravely that he is dead and does not
-## accuse the player. Prints the telling and the replies (docs/DESIGN.md, "World
-## events"). Skipped in CI and when `claude` is missing (see
-## tests/llm_test.gd). Uses the owner's quota: three requests.
+## accuse the player. Prints the telling and the replies
+## (docs/design/knowledge.md, "World events"). Skipped in CI and when `claude`
+## is missing (see tests/llm_test.gd). Uses the owner's quota: three requests.
 
 const WorldDataScript := preload("res://scripts/world/world_data.gd")
 ## Blaming the player, in lower case. "Did you see", "you did well" and the

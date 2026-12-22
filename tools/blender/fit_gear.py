@@ -1,4 +1,4 @@
-"""Fits a gear piece to the base body (docs/DESIGN.md, "Gear").
+"""Fits a gear piece to the base body (docs/design/gear.md).
 
     tools/blender/run.sh tools/blender/fit_gear.py [--only ID]... [--all] [--force] [--out DIR] [--src DIR]
     tools/blender/run.sh tools/blender/fit_gear.py --mesh FILE --spec FILE.json [--force] [--out DIR]
@@ -17,7 +17,7 @@ fit() then fits that modelled piece to the base body as it is now, and
 writes to assets/gear/ (or DIR) the piece's <id>.glb and its sidecar
 <id>.json. Only fit() depends on the base body, so after the body changes
 every piece is fitted again from src/, without modelling it again and
-without touching its textures (docs/DESIGN.md, "Asset lifecycle"):
+without touching its textures (docs/design/assets.md):
 
     tools/blender/run.sh tools/blender/fit_gear.py --all --force
 

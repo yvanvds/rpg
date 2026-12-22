@@ -1,6 +1,6 @@
 extends SceneTree
 ## Paints the stand-in textures of the procedural trees and bushes
-## (docs/DESIGN.md, "Trees and foliage") into res://assets/trees/textures/:
+## (docs/design/trees-and-foliage.md) into res://assets/trees/textures/:
 ## a tiling bark and RGBA leaf clumps, the stem at the bottom, the kind of
 ## image the AI asset pipeline is to make for trees later. They are drawn
 ## here in flat, painted steps of the foliage palette so that
@@ -33,7 +33,7 @@ const SUPERSAMPLE := 3
 
 const BARK: Array[Color] = [Color(0.2, 0.15, 0.11), Color(0.3, 0.22, 0.16), Color(0.4, 0.31, 0.22),
 	Color(0.5, 0.41, 0.3)]
-## Foliage greens that lean teal (docs/DESIGN.md, "Art direction"), dark to
+## Foliage greens that lean teal (docs/design/art-direction.md), dark to
 ## light.
 const LEAVES: Array[Color] = [Color(0.16, 0.33, 0.24), Color(0.24, 0.45, 0.31), Color(0.34, 0.56, 0.35),
 	Color(0.48, 0.66, 0.4)]

@@ -4,8 +4,7 @@ strand texture, and their shared materials.
 Made for this project: tools/blender/build_hair.py builds each style from
 its data file in tools/blender/hair/, and the strand texture
 hair_strands.png, from code alone (run it with
-`tools/blender/run.sh tools/blender/build_hair.py`). See docs/DESIGN.md,
-"Hair and beards".
+`tools/blender/run.sh tools/blender/build_hair.py`). See docs/design/hair.md.
 
 License:
 CC0 1.0 Universal (CC0 1.0)

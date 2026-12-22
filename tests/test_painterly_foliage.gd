@@ -1,6 +1,6 @@
 extends GutTest
 ## The painterly foliage shader (scenes/world/painterly_foliage.gdshader;
-## docs/DESIGN.md, "Trees and foliage", #92): the leaf cards' banded light
+## docs/design/trees-and-foliage.md, #92): the leaf cards' banded light
 ## and wind. The wind test scatters the oak with Scatter, as the world
 ## draws trees (MultiMeshInstance3D), and renders it twice a moment apart:
 ## with wind the leaves move, without it the two frames are the same. It

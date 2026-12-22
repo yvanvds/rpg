@@ -1,6 +1,6 @@
 class_name ItemRarity
 extends RefCounted
-## How rare an item looks in the UI (docs/DESIGN.md, "Items"). Items have a
+## How rare an item looks in the UI (docs/design/items.md). Items have a
 ## tier (1 to WorldData.MAX_TIER), not a rarity; this is the one place that
 ## maps one to the other: tier 1 is common, 2 uncommon, 3 rare. Epic and
 ## legendary exist in the design system but no tier maps to them yet.

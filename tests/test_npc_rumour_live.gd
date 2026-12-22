@@ -3,8 +3,8 @@ extends LlmTest
 ## Gearhaven, which she knows only by hearsay, Marta gets a telling of it
 ## (fast tier) and answers from that (smart tier), vaguely, and the same way
 ## in a second conversation. Prints the telling and the latencies
-## (docs/DESIGN.md, "Rumours"). Skipped in CI and when `claude` is missing
-## (see tests/llm_test.gd). Uses the owner's quota: three requests.
+## (docs/design/knowledge.md, "Rumours"). Skipped in CI and when `claude` is
+## missing (see tests/llm_test.gd). Uses the owner's quota: three requests.
 
 const WorldDataScript := preload("res://scripts/world/world_data.gd")
 ## The most words in a row that a telling may have in common with the entry.

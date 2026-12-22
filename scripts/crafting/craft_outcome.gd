@@ -1,7 +1,7 @@
 class_name CraftOutcome
 extends RefCounted
 ## What came of one attempt at the crafting bench (Crafter.craft or
-## Crafter.craft_known; docs/DESIGN.md, "Crafting").
+## Crafter.craft_known; docs/design/crafting.md).
 ##
 ## A failed attempt never raises: it comes back with [member success] false
 ## and a [member flavour_text] to show; the materials are kept.

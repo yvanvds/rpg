@@ -1,6 +1,6 @@
 class_name QuestLog
 extends RefCounted
-## The player's quests (docs/DESIGN.md, "Quests"), and the engine's half of
+## The player's quests (docs/design/quests.md), and the engine's half of
 ## AI-proposed quests: the checks that turn an NPC's offer_quest proposal
 ## into a Quest, and the game events that move it on ("AI proposes, engine
 ## disposes").

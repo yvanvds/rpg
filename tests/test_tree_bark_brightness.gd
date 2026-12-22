@@ -1,8 +1,8 @@
 extends GutTest
-## Each placed tree has its own bark brightness (#201; docs/DESIGN.md, "Trees
-## and foliage"), within its species' range, from where it stands: a tree
-## placed by itself (ProceduralTree sets the prop shader's instance uniform)
-## and the copies Scatter draws (MultiMesh custom data). That
+## Each placed tree has its own bark brightness (#201;
+## docs/design/trees-and-foliage.md), within its species' range, from where it
+## stands: a tree placed by itself (ProceduralTree sets the prop shader's
+## instance uniform) and the copies Scatter draws (MultiMesh custom data). That
 ## tools/generate_trees.gd reads a species' range and builds it in is
 ## tested with the tool (tests/assets/test_trees.gd; #237).
 ##

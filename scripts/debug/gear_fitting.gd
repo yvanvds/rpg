@@ -1,5 +1,5 @@
 extends Node3D
-## Debug scene for gear fitting (#39; docs/DESIGN.md, "Gear"): the base body
+## Debug scene for gear fitting (#39; docs/design/gear.md): the base body
 ## with a race picker, Random and Reset for its look, Walk, and one toggle
 ## per gear piece in assets/gear/. A slot holds one piece at a time, so
 ## turning a piece on turns off the other pieces of its slot. Every change

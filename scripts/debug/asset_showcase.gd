@@ -1,7 +1,7 @@
 extends Node3D
 ## Debug scene that lays out every imported model under res://assets/ on a
 ## ground plane, under the shared world environment, so the mixed packs can be
-## judged side by side (docs/DESIGN.md, "Art direction").
+## judged side by side (docs/design/art-direction.md).
 ##
 ## Models are found at run time, so a newly imported model shows up without
 ## editing this scene. Each pack gets its own rows: characters in front, then

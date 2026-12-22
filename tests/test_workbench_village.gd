@@ -1,6 +1,6 @@
 extends GutTest
 ## End-to-end: the crafting panel as the Brass & Vellum Workbench window
-## (scenes/ui/crafting_panel.tscn; docs/DESIGN.md, "Crafting") at the
+## (scenes/ui/crafting_panel.tscn; docs/design/crafting.md) at the
 ## village's bench (scenes/world/village.tscn), with a FakeAiProvider.
 ##
 ## - It is a BvWindow "Workbench": the pack's materials as BvSlots on the

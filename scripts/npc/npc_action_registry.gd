@@ -1,7 +1,7 @@
 class_name NpcActionRegistry
 extends RefCounted
 ## The actions an NPC may propose, each with a validator and an apply function
-## ("AI proposes, engine disposes", docs/DESIGN.md).
+## ("AI proposes, engine disposes", docs/design/runtime-ai.md).
 ##
 ## An action is a Dictionary from the model's reply: a "type" plus that type's
 ## params as sibling keys, e.g. [code]{"type": "walk_to", "target": "forge"}[/code].

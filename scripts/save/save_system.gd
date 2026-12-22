@@ -1,6 +1,6 @@
 extends Node
 ## The `SaveSystem` autoload: saves and loads the game as plain JSON files
-## under user:// (docs/DESIGN.md, "Save files").
+## under user:// (docs/design/saves.md).
 ##
 ## A save slot is a folder, [code]user://saves/<slot>/[/code]:
 ## - [code]meta.json[/code]: the save version, when the slot was started and

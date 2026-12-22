@@ -1,5 +1,5 @@
-"""Models the placeholder gear and fits it to the base body (docs/DESIGN.md,
-"Gear").
+"""Models the placeholder gear and fits it to the base body
+(docs/design/gear.md).
 
     tools/blender/run.sh tools/blender/build_placeholder_gear.py [--only ID]... [--all] [--force] [--out DIR]
 
@@ -8,11 +8,10 @@ fit_gear.fit_from_src(), to assets/gear/ (or DIR): its modelled mesh and
 spec in src/, its textures, and the fitted piece and its sidecar. It builds
 the pieces named with --only, every one with --all, or else only those with
 a file missing or draft in tools/asset_manifest.json, and refuses to
-overwrite an approved file without --force (docs/DESIGN.md, "Asset
-lifecycle"). To fit approved pieces again after the base body changed, run
-fit_gear.py, which does not model them again. With --out outside the repo's
-assets/gear/, the manifest is not read: every piece named, or every one, is
-built.
+overwrite an approved file without --force (docs/design/assets.md). To fit
+approved pieces again after the base body changed, run fit_gear.py, which does
+not model them again. With --out outside the repo's assets/gear/, the manifest
+is not read: every piece named, or every one, is built.
 
 The pieces: a leather jerkin (to the hip, short sleeves) and an iron
 breastplate (sleeveless) for the chest; a cap, a headscarf, an open helmet

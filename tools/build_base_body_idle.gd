@@ -1,7 +1,7 @@
 extends SceneTree
-## Builds the base body's idle (docs/DESIGN.md, "Animation", #109): a
-## relaxed, upright stance, written as an AnimationLibrary with one clip,
-## IDLE, to res://assets/characters/animations/base_body_idle.res, which
+## Builds the base body's idle (docs/design/player-character.md, "Animation",
+## #109): a relaxed, upright stance, written as an AnimationLibrary with one
+## clip, IDLE, to res://assets/characters/animations/base_body_idle.res, which
 ## scenes/characters/base_body.tscn loads as its "base_body" library
 ## (CharacterAnimations.BASE_BODY_CLIPS plays it as "base_body/Idle").
 ##

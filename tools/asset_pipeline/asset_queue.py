@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The asset request queue and the triage verdicts that feed it
-(docs/ASSET_PIPELINE.md, "Queue and triage"; docs/DESIGN.md, "Queue and
-triage", #132, #133).
+(docs/ASSET_PIPELINE.md, "Queue and triage"; docs/design/art-direction.md,
+"Queue and triage", #132, #133).
 
     python3 tools/asset_pipeline/asset_queue.py add [FILE] --source '#N' [flags] [--dry-run]
     python3 tools/asset_pipeline/asset_queue.py apply-reviews [--dry-run]

@@ -1,6 +1,6 @@
 extends GutTest
 ## End-to-end: the quest log as the Brass & Vellum Journal
-## (scenes/ui/quest_log_screen.tscn; docs/DESIGN.md, "Quests") in the
+## (scenes/ui/quest_log_screen.tscn; docs/design/quests.md) in the
 ## village (scenes/world/village.tscn), with a FakeAiProvider.
 ##
 ## - A BvWindow "Journal" with BvTabs: "Active" with its count and

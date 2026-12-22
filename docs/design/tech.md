@@ -1,0 +1,121 @@
+# Tech choices
+
+The engine, the tools and their versions.
+
+- **Godot 4.x**, standard (non-.NET) build. The project is on **Godot 4.8**
+  (4.8-stable), installed from the official Linux binary, not the Flatpak,
+  whose sandbox would block the game from spawning the host's `claude` CLI.
+  CI pins the same version in `.github/workflows/ci.yml` (`GODOT_VERSION`).
+- **GDScript**. Not C#, which would need the .NET build of Godot.
+- **Renderer**: Forward+ (decided 2026-12-20: Godot 4 has no deferred
+  renderer, and the player has no choice of renderer), with V-Sync on and the
+  frame rate capped at 60 by default (see [Settings](settings.md)). The
+  target hardware is a laptop with a dedicated GPU (see
+  [Art direction](art-direction.md)). 3D is drawn with 4× MSAA by default
+  (#203), because the procedural hair's strands are cut out by alpha to
+  coverage; the player can change it ([Anti-aliasing](settings.md#anti-aliasing)).
+- **Blender**, run headless from scripts, is a build-time tool for making
+  and cleaning up assets, with MPFB for the base body. The game never needs
+  it at run time, and CI never runs it: it is not a gate.
+  - **Versions**: Blender **4.2 LTS or newer** (the dev machine has 5.2.4
+    LTS) with the **MPFB 2.0.18** extension (build 20261010), installed from
+    extensions.blender.org into the user's Blender:
+    `blender --online-mode --command extension install --sync --enable mpfb`.
+  - **Convention**: scripts live in `tools/blender/*.py` and run through
+    [`tools/blender/run.sh`](../../tools/blender/run.sh)
+    (`tools/blender/run.sh <script.py> [args…]`), which finds `blender`
+    (or `$BLENDER`), checks the minimum version and runs the script with
+    `--background --python`. It loads the user's
+    preferences, not `--factory-startup`, so MPFB is enabled. Scripts take
+    their settings from code or data files, never from a hand-edited
+    `.blend`. Generated assets are committed, as with
+    `tools/generate_props.gd`, and listed in the
+    [asset manifest](assets.md); an approved one is not rebuilt.
+  - **Smoke test**: `tools/blender/run.sh tools/blender/smoke_mpfb.py`
+    builds a default MPFB human with the game-engine rig, exports a `.glb`
+    to a temporary directory and prints its counts (14,517 vertices,
+    53 bones, 8 blend shapes, which are MPFB's macro targets). The `.glb`
+    imports into Godot with a `Skeleton3D` and a skinned mesh.
+  - **Base body**: `tools/blender/run.sh tools/blender/build_base_body.py`
+    rebuilds `assets/characters/base_body/` (see
+    [Player character](player-character.md)), with the slider blend shapes
+    and their joint manifest (`blend_shapes.json`). It takes about 25 s; the
+    `.glb` is about 12 MB, as 95 blend shapes with normals (the local face
+    shapes are stored sparse). A rerun writes the same bytes: the script
+    writes its PNGs and manifest itself, and its occlusion rays follow a
+    fixed pattern. Like the gear's (#59), that is only a convenience while
+    iterating, not a requirement: the base body is approved, and rebuilding
+    it takes an issue with a reason (see
+    [Asset lifecycle](assets.md)). It fails when a face shape moves
+    the cranium;
+    `--check-face-target NAME` adds an MPFB target as an extra face shape,
+    to see that check fail (with `--out` a scratch directory). The body is
+    one asset, `base_body`: without `--only base_body --force` the script
+    leaves the approved body alone.
+  - **MPFB assets and licences**: the base mesh, its targets (the slider
+    shapes) and the built-in rigs with their weights, the game-engine rig
+    included, ship inside the extension and are **CC0** (MakeHuman released
+    them as CC0 in 2020). So a rigged base body needs **no asset pack**. The
+    eyes, eyebrows, eyelashes, teeth, tongue and skins a presentable body
+    needs come from the **MakeHuman system assets** pack
+    (`makehuman_system_assets_cc0.zip`), whose 94 assets are all **CC0**; it
+    is installed on the dev machine (MPFB's "Load pack", into the
+    extension's user data). The optional packs are mixed: Skins 01–03,
+    Eyebrows 01, Eyelashes 01 and Underwear 01 and 04 are CC0, but others
+    are **CC-BY** (among them Bodyparts 02, 03 and 06, and Underwear 02 and
+    03), and using an asset from one needs a [`CREDITS.md`](../../CREDITS.md)
+    row. The asset packs page
+    (<https://static.makehumancommunity.org/assets/assetpacks.html>) lists
+    each pack's licence. MPFB's own code is GPL-3.0-or-later; it is a tool and is not
+    shipped with the game.
+  - **Gear**: `tools/blender/run.sh tools/blender/build_placeholder_gear.py
+    --only ID` models, prepares and fits a placeholder piece in
+    `assets/gear/` (the others are approved, and the script refuses to
+    overwrite them without `--force`). `tools/blender/run.sh
+    tools/blender/fit_gear.py --all --force` refits every piece from
+    `assets/gear/src/` without modelling it again (after a base-body
+    change), and `fit_gear.py --mesh FILE --spec FILE.json` prepares and
+    fits a piece modelled elsewhere. See [Gear](gear.md) and
+    [Asset lifecycle](assets.md).
+- **AI asset pipeline** (#42): Python scripts in `tools/asset_pipeline/`
+  that run on a rented GPU (vast.ai): Z-Image Turbo for text to image,
+  Pixal3D for image to 3D, set up by `setup_instance.sh`, on an instance
+  `vast_session.py` rents, checks and destroys through vast.ai's CLI
+  (`vastai`, on the owner's machine; #86); and
+  `tools/blender/cleanup_generated.py`, run locally through `run.sh`. Like
+  Blender, they are build-time tools and not a gate; their `--dry-run`s,
+  which need only Python's standard library, are covered by the asset test
+  `tests/assets/test_asset_pipeline.gd`, and `vast_session.py`'s runs, against a
+  fake vast.ai CLI, by `tests/assets/test_vast_session.gd` (asset tests run
+  only when asked for or when a change touches an asset tool or an asset;
+  see [Asset lifecycle](assets.md)). `tests/assets/test_cleanup_generated.gd`
+  covers the cleanup's runs with a fake Blender, so in CI too; where Blender is
+  installed, the other `tests/assets/test_cleanup_*.gd` scripts clean up a
+  scripted messy chest and shrub (#88), square up a scripted leaning box
+  (#102) and round up a scripted oval barrel (#126), among others;
+  `tools/render_cleanup_review.gd` renders the results for review. The
+  runbook is
+  [`ASSET_PIPELINE.md`](../ASSET_PIPELINE.md); the licences are in
+  [AI pipeline licences](art-direction.md#ai-pipeline-licences).
+- **Trees**: [Cosmo Tree Gen](https://github.com/FrogCosmonaut/cosmo_tree_gen)
+  1.1.1 (MIT), vendored in `addons/cosmo_tree_gen/`; used at build time by
+  `tools/generate_trees.gd` (see [Trees and foliage](trees-and-foliage.md)).
+- **glTF**: Godot's own importer, plus the project's editor plugin
+  `addons/khr_mesh_quantization/`, which lets it read files that require
+  KHR_mesh_quantization (the procedural hair; see
+  [Hair and beards](hair.md), #211).
+- **Tests**: [GUT](https://github.com/bitwes/Gut) 9.7.1 (MIT), vendored in
+  `addons/gut/`. The live-LLM tests (scripts that extend `LlmTest`) are
+  skipped in CI and run weekly on the owner's machine instead, from a systemd
+  user timer (`tools/run_llm_tests.sh`, `tools/systemd/`), with the `claude`
+  CLI logged in there: no API key and no cloud runner. A failure files a `bug`
+  issue (decided 2026-12-13; see
+  [`CLAUDE.md`](../../CLAUDE.md#tests-that-need-the-runtime-ai)). Locally,
+  `tools/run_tests.py` shares the test scripts out over a few Godot
+  processes, each with its own `user://` (#181); CI runs them in one. The
+  asset tests (`tests/assets/`) run only when asked for, or when a change
+  touches an asset tool or an asset (#237; see
+  [Asset lifecycle](assets.md)). The
+  gates can run in two worktrees at once (`/work-issues` lanes, #106): each lane
+  sets its own `XDG_DATA_HOME`, so its `user://` is its own; see
+  [`CLAUDE.md`](../../CLAUDE.md#parallel).

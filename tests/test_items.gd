@@ -2,7 +2,7 @@ extends GutTest
 ## The item data (data/items/), the Item class and how items look
 ## (ItemVisuals, the models in res://assets/mossbrook_items/ and their
 ## icons, and gear drawn as its gear piece in up to three tints):
-## docs/DESIGN.md, "Items". The models and icons themselves are measured by
+## docs/design/items.md. The models and icons themselves are measured by
 ## an asset test (#237), tests/assets/test_item_models.gd.
 
 const WorldDataScript := preload("res://scripts/world/world_data.gd")

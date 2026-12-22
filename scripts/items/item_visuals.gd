@@ -1,7 +1,7 @@
 class_name ItemVisuals
 extends RefCounted
 ## How an Item looks: its stock model and icon, tinted with its colour
-## (docs/DESIGN.md, "Items").
+## (docs/design/items.md).
 ##
 ## A material is drawn with its own model and icon (data/items/materials.json);
 ## an item with its base type's (data/items/base_types.json). Item models
@@ -11,7 +11,7 @@ extends RefCounted
 ## tint goes), and is tinted in a shader (scenes/items/item_icon.gdshader).
 ##
 ## An item of a worn base type (one with a "slot" and a "gear" piece,
-## docs/DESIGN.md, "Gear") is drawn as its gear piece (GearPiece), in up to
+## docs/design/gear.md) is drawn as its gear piece (GearPiece), in up to
 ## three tints (Item.gear_tints; the piece's own colours fill the rest). Its
 ## icon's mask has the three channels in R, G and B.
 

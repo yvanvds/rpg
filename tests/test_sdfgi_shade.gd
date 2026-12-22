@@ -1,6 +1,6 @@
 extends GutTest
 ## Skin and bark keep their own colour in shade with global illumination on
-## (#251; docs/DESIGN.md, "Settings"): SDFGI replaces the ambient light with
+## (#251; docs/design/settings.md): SDFGI replaces the ambient light with
 ## darker light in the ground's colour, and the painterly shaders fill the
 ## shade (painterly_gi_fill(), scenes/shaders/painterly_light.gdshaderinc).
 ## How it looks is rendered only with a display (xvfb-run, not --headless):

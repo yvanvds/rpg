@@ -2,7 +2,7 @@ class_name OwnedGoods
 extends Interactable
 ## Something lying in the world that belongs to an NPC: a sword on the smith's
 ## rack, a loaf on the tavern's shelf (scenes/items/owned_goods.tscn;
-## docs/DESIGN.md, "Items").
+## docs/design/items.md).
 ##
 ## It shows the item's model and offers "Take", with the item's name and whose
 ## it is. Using it puts [member count] of the item in the player's pack, still

@@ -1,6 +1,6 @@
 extends GutTest
 ## End-to-end: the player's HUD in the village (scenes/world/village.tscn,
-## FakeAiProvider; docs/DESIGN.md, "UI").
+## FakeAiProvider; docs/design/ui.md).
 ##
 ## - Standing at an NPC, the bench or a pickup shows exactly one world prompt
 ##   keyhint, key E, verb "Talk", "Use" or "Gather", and the target's name.

@@ -1,7 +1,7 @@
 class_name GraphicsApplier
 extends Node
 ## The one place that applies the player's graphics settings (GameSettings;
-## docs/DESIGN.md, "Settings"): to the renderer and the window, and to every
+## docs/design/settings.md): to the renderer and the window, and to every
 ## scene's environments, sun, VoxelGI and game viewports. What enters the
 ## tree later gets the current settings as it enters.
 ##

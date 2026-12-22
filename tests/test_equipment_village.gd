@@ -1,6 +1,7 @@
 extends GutTest
 ## End-to-end: crafted gear worn in the village (scenes/world/village.tscn;
-## docs/DESIGN.md, "Items", "Crafting" and "Gear"), with a FakeAiProvider.
+## docs/design/items.md, docs/design/crafting.md and docs/design/gear.md), with
+## a FakeAiProvider.
 ##
 ## - A jerkin crafted at the bench in the colours asked for comes out in
 ##   them: its icon at the bench and in the pack is tinted per channel.

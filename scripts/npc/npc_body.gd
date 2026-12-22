@@ -1,6 +1,6 @@
 class_name NpcBody
 extends RefCounted
-## Builds an NPC's model (docs/DESIGN.md, "NPCs in the village"), for Npc
+## Builds an NPC's model (docs/design/npcs.md, "NPCs in the village"), for Npc
 ## and for the portraits (tools/render_npc_portraits.gd).
 ##
 ## [codeblock]

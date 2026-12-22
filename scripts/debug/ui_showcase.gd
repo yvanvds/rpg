@@ -2,7 +2,7 @@ extends Control
 ## The UI showcase (scenes/debug/ui_showcase.tscn): every type style, button
 ## variant and state, the input fields, a scrolling list, a panel, a well, a
 ## tooltip card and the interface glyphs, all drawn by the default theme
-## (docs/DESIGN.md, "UI"). It is the visual check against the HTML previews
+## (docs/design/ui.md). It is the visual check against the HTML previews
 ## in design_system/components/. Nothing here overrides the theme.
 ##
 ## A second page (UiComponentsPage) shows the components built on the

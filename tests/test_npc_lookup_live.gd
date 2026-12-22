@@ -2,7 +2,7 @@ extends LlmTest
 ## Live check of lookups through the real `claude` CLI (smart tier): asked a
 ## deep smithing question, Brannoc stalls in his own words, looks it up and
 ## answers from the entry; asked about the weather, he just answers. Prints
-## the latencies (docs/DESIGN.md, "Lookups"). Skipped in CI and when
+## the latencies (docs/design/knowledge.md, "Lookups"). Skipped in CI and when
 ## `claude` is missing (see tests/llm_test.gd). Uses the owner's quota: three
 ## requests.
 

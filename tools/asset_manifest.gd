@@ -1,7 +1,7 @@
 extends RefCounted
-## The asset manifest, tools/asset_manifest.json (docs/DESIGN.md, "Asset
-## lifecycle"), and the rules every asset tool shares: which assets a run
-## builds, and that an approved asset is not overwritten without --force.
+## The asset manifest, tools/asset_manifest.json (docs/design/assets.md), and
+## the rules every asset tool shares: which assets a run builds, and that an
+## approved asset is not overwritten without --force.
 ## tools/blender/asset_manifest.py is the same for the Blender scripts.
 ##
 ## A tool owns assets, each with an id and the files it writes (as

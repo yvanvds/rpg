@@ -1,7 +1,7 @@
 class_name NpcGrievances
 extends RefCounted
-## What an NPC holds against the player (docs/DESIGN.md, "Ways back"): a crime or
-## serious conduct against the NPC itself or someone it cares about leaves a
+## What an NPC holds against the player (docs/design/law.md, "Ways back"): a crime
+## or serious conduct against the NPC itself or someone it cares about leaves a
 ## grievance in its memory (NpcMemory.grievances). It is a ceiling on the NPC's
 ## attitude, lower the graver the event and the closer the victim. Time does not
 ## lift it, nor do words, a fine or penance; only what the player does for the NPC

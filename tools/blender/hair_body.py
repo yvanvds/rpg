@@ -1,6 +1,6 @@
 """The base body as hair is fitted to it: its surface, its zones, its skin
 weights and its shapes, the chest gear over it, and the mesh helpers the hair
-tools share (docs/DESIGN.md, "Hair and beards"). Used by build_hair.py (the
+tools share (docs/design/hair.md). Used by build_hair.py (the
 procedural hair), hair_scalp.py and hair_clumps.py.
 
 No style is read here: everything takes meshes and numbers.

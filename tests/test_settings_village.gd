@@ -1,6 +1,6 @@
 extends GutTest
 ## End-to-end: the settings window (scenes/ui/settings_screen.tscn;
-## docs/DESIGN.md, "Settings") in the village (scenes/world/village.tscn).
+## docs/design/settings.md) in the village (scenes/world/village.tscn).
 ##
 ## - Esc opens it anywhere the player has their controls, with no scrim, at
 ##   the side of the screen, and pauses the clock; Esc, the close knob and

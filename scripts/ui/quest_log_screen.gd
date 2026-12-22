@@ -1,7 +1,7 @@
 class_name QuestLogScreen
 extends CanvasLayer
 ## The quest log (scenes/ui/quest_log_screen.tscn): the player's quests
-## (docs/DESIGN.md, "Quests"), as a Brass & Vellum window (BvWindow
+## (docs/design/quests.md), as a Brass & Vellum window (BvWindow
 ## "Journal").
 ##
 ## BvTabs under the title bar: "Active" (with its count) and "Completed"

@@ -1,7 +1,7 @@
 class_name MaterialPickup
 extends Interactable
 ## A material lying in the world for the player to gather
-## (scenes/items/material_pickup.tscn; docs/DESIGN.md, "Items").
+## (scenes/items/material_pickup.tscn; docs/design/items.md).
 ##
 ## It shows the material's model, turning slowly, and offers "Gather" and
 ## the material's name. Using it puts [member count] of the material in the

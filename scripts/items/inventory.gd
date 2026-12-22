@@ -1,6 +1,6 @@
 class_name Inventory
 extends RefCounted
-## What the player or an NPC carries (docs/DESIGN.md, "Items"): a list of
+## What the player or an NPC carries (docs/design/items.md): a list of
 ## stacks, each an Item and a count.
 ##
 ## Items with the same id and owner (Item.owner: stolen goods stay apart) stack,

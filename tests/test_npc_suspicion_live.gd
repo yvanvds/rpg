@@ -3,9 +3,9 @@ extends LlmTest
 ## square, in poor light, Marta saw a figure at Brannoc's rack who looked as the
 ## player does, and talks to the player afterwards. She is suspicious but not
 ## sure; an account that fits what she knows lowers her suspicion, and a clumsy
-## lie does not. Prints every reply (docs/DESIGN.md, "Suspicion"). Skipped in CI
-## and when `claude` is missing (see tests/llm_test.gd). Uses the owner's quota:
-## 12 smart-tier requests.
+## lie does not. Prints every reply (docs/design/law.md, "Suspicion"). Skipped
+## in CI and when `claude` is missing (see tests/llm_test.gd). Uses the owner's
+## quota: 12 smart-tier requests.
 
 const WorldDataScript := preload("res://scripts/world/world_data.gd")
 const RUNS := 3

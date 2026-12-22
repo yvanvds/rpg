@@ -1,5 +1,5 @@
 extends GutTest
-## The recipe book (RecipeBook; docs/DESIGN.md, "Crafting"): recipes found
+## The recipe book (RecipeBook; docs/design/crafting.md): recipes found
 ## by their materials, and saved per save slot through the SaveSystem (the
 ## "recipes" section of world.json), to a test-only folder.
 

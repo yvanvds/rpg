@@ -1,7 +1,7 @@
 class_name AiProvider
 extends Node
-## Base class for runtime AI providers (see docs/DESIGN.md, "Runtime AI
-## providers").
+## Base class for runtime AI providers (see docs/design/runtime-ai.md, "Runtime
+## AI providers").
 ##
 ## Usage, from any node:
 ## [codeblock]

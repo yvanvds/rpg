@@ -14,7 +14,7 @@
 # weights, each pinned to the revision the pipeline was written against. It
 # takes no keys: every weight it fetches is public and ungated. It never
 # fetches RMBG-2.0 or MoGe-2, whose licences are non-commercial
-# (docs/DESIGN.md, "AI pipeline licences").
+# (docs/design/art-direction.md, "AI pipeline licences").
 #
 # Each finished step leaves a marker in $WORK/.rpg_setup/ holding what it
 # installed, and a rerun skips every step whose marker matches; delete a

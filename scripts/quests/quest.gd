@@ -1,6 +1,6 @@
 class_name Quest
 extends RefCounted
-## One quest (docs/DESIGN.md, "Quests"): a task an NPC proposed with the
+## One quest (docs/design/quests.md): a task an NPC proposed with the
 ## offer_quest action, which the engine checked and keeps (QuestLog).
 ##
 ## Objectives are Dictionaries, one per step, by [code]"type"[/code]:

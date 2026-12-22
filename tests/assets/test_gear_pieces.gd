@@ -1,6 +1,6 @@
 extends GutTest
 ## The gear pieces tools/blender/build_placeholder_gear.py and fit_gear.py
-## wrote to assets/gear/ (#39; docs/DESIGN.md, "Gear"), measured. An asset
+## wrote to assets/gear/ (#39; docs/design/gear.md), measured. An asset
 ## test (#237): how the game fits and wears a piece is in
 ## tests/test_character_gear.gd. Covered here:
 ##

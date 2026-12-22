@@ -1,8 +1,8 @@
-"""The asset manifest, tools/asset_manifest.json (docs/DESIGN.md, "Asset
-lifecycle"), and the rules every asset tool shares, for the Blender
-scripts: which assets a run builds, and that an approved asset is not
-overwritten without --force. It is tools/asset_manifest.gd in Python (the
-GDScript one is the one the unit tests cover); keep the two alike.
+"""The asset manifest, tools/asset_manifest.json (docs/design/assets.md), and
+the rules every asset tool shares, for the Blender scripts: which assets a run
+builds, and that an approved asset is not overwritten without --force. It is
+tools/asset_manifest.gd in Python (the GDScript one is the one the unit tests
+cover); keep the two alike.
 
 A tool owns assets, each with an id and the files it writes (as res://
 paths). A run's arguments name what it builds:

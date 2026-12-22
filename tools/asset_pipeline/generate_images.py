@@ -17,8 +17,8 @@ names a retired kind or framing (batch.py) is refused, dry run or not:
 nothing new is made of one (#232).
 
 The model is the diffusers ZImagePipeline from Tongyi-MAI/Z-Image-Turbo
-(Apache-2.0; docs/DESIGN.md, "AI pipeline licences"), pinned to a revision.
-Turbo takes 9 steps and no guidance (its model card).
+(Apache-2.0; docs/design/art-direction.md, "AI pipeline licences"), pinned to a
+revision. Turbo takes 9 steps and no guidance (its model card).
 """
 
 import os

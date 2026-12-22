@@ -1,7 +1,7 @@
 class_name InventoryScreen
 extends CanvasLayer
 ## The inventory screen (scenes/ui/inventory_screen.tscn): what the player
-## carries and wears (docs/DESIGN.md, "Items"), as a Brass & Vellum window
+## carries and wears (docs/design/items.md), as a Brass & Vellum window
 ## (BvWindow "Inventory"): on the left the three worn slots (chest, head and
 ## weapon, large BvSlots under a "Worn" heading, each named under it), on
 ## the right a BvGrid of the pack's BvSlots, 6 columns by 4 rows, empty

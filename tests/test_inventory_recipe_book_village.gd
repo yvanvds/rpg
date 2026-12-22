@@ -1,7 +1,7 @@
 extends GutTest
 ## End-to-end: the inventory and the recipe book as Brass & Vellum windows
 ## (scenes/ui/inventory_screen.tscn, scenes/ui/recipe_book_screen.tscn;
-## docs/DESIGN.md, "Items" and "Crafting") in the village
+## docs/design/items.md and docs/design/crafting.md) in the village
 ## (scenes/world/village.tscn), with a FakeAiProvider.
 ##
 ## - The inventory is a BvWindow of 24 BvSlots, 6 by 4: stacks show their

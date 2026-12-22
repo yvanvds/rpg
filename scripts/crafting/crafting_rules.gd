@@ -2,7 +2,7 @@ class_name CraftingRules
 extends RefCounted
 ## The engine's half of AI-judged crafting: the power budget, and the checks
 ## that turn the AI's proposal into an item the game allows
-## ("AI proposes, engine disposes"; docs/DESIGN.md, "Crafting").
+## ("AI proposes, engine disposes"; docs/design/crafting.md).
 ##
 ## Pure functions over the world data (the WorldData autoload, or any loaded
 ## scripts/world/world_data.gd).
@@ -120,7 +120,7 @@ static func resolve_reply(reply: Dictionary, chosen: Dictionary, world: Object) 
 
 ## An item of the base type [param proposal] names, held to a fixed
 ## [param budget] and at most tier [param max_tier], as a CraftOutcome: what
-## a quest reward "crafted" by an NPC is (docs/DESIGN.md, "Quests"). The
+## a quest reward "crafted" by an NPC is (docs/design/quests.md). The
 ## proposal is cleaned as a craft's item is (see [method resolve_reply]):
 ## stats the base type does not allow are dropped and the rest clamped to
 ## the budget; the name, description and tint are cut or replaced. An

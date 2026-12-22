@@ -1,6 +1,6 @@
 class_name CharacterAppearance
 extends RefCounted
-## How one character looks (docs/DESIGN.md, "Player character"): a race
+## How one character looks (docs/design/player-character.md): a race
 ## (CharacterRaces), the body and face slider values (CharacterSliders), a
 ## skin colour, an eye colour, a hairstyle, a beard and a hair colour
 ## (HairStyle, CharacterHair).

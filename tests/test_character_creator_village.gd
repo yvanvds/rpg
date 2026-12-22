@@ -1,8 +1,9 @@
 extends GutTest
 ## End-to-end: from the main menu's New game through the character creator
 ## (scenes/ui/character_creator.tscn) into the village
-## (scenes/world/village.tscn), and back from a save (docs/DESIGN.md,
-## "Player character" and "Save files"). Saves go to a test-only folder.
+## (scenes/world/village.tscn), and back from a save
+## (docs/design/player-character.md and docs/design/saves.md). Saves go to a
+## test-only folder.
 ##
 ## - New game opens the creator; a named, randomised elf with chosen colours,
 ##   a hairstyle and a beard picked in the Hair tab (#43) is confirmed; the

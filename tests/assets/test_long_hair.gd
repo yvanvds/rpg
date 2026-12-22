@@ -1,10 +1,9 @@
 extends GutTest
-## Long procedural hair as the game wears it (#203; docs/DESIGN.md, "Hair and
-## beards"): the styles tools/blender/build_hair.py wrote to assets/hair/
-## (tests/assets/test_build_hair.gd tests the tool). An asset test (#237):
-## how the game wears long hair in its levels of detail and bakes it, and
-## the ids of the bust-cut styles they replaced, are in
-## tests/test_character_hair.gd.
+## Long procedural hair as the game wears it (#203; docs/design/hair.md): the
+## styles tools/blender/build_hair.py wrote to assets/hair/
+## (tests/assets/test_build_hair.gd tests the tool). An asset test (#237): how
+## the game wears long hair in its levels of detail and bakes it, and the ids of
+## the bust-cut styles they replaced, are in tests/test_character_hair.gd.
 ##
 ## - Each is soft and drawn in strands, with its levels of detail within the
 ##   budget, each skinned to the body.
@@ -41,7 +40,7 @@ const RENDER := preload("res://tools/render_hair.gd")
 const STYLES: Array[String] = ["hair_receding_long", "hair_side_braid", "hair_wild_mane"]
 const RACES: Array[String] = ["human", "elf", "dwarf"]
 ## The most triangles a style may have at each level of detail
-## (docs/DESIGN.md, "Hair and beards"; approved with #202's look).
+## (docs/design/hair.md; approved with #202's look).
 const BUDGET: Array[int] = [25000, 8000, 2500]
 ## How far (metres) a vertex may lie under the skin or a piece's surface
 ## before it counts as inside.

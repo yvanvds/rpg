@@ -1,4 +1,4 @@
-// The painterly foliage look (docs/DESIGN.md, "Trees and foliage"): the leaf
+// The painterly foliage look (docs/design/trees-and-foliage.md): the leaf
 // cards of the procedural trees and bushes (tools/generate_trees.gd, with
 // Cosmo Tree Gen) in the banded light that characters and props use too
 // (scenes/shaders/painterly_light.gdshaderinc), so a crown shades as one

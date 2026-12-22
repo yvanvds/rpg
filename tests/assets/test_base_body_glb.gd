@@ -1,8 +1,8 @@
 extends GutTest
 ## The base body's file, assets/characters/base_body/base_body.glb, as
-## tools/blender/build_base_body.py wrote it (docs/DESIGN.md, "Player
-## character"). An asset test (#237): the player's model is tested as the
-## game uses it in tests/test_base_body.gd.
+## tools/blender/build_base_body.py wrote it (docs/design/player-character.md).
+## An asset test (#237): the player's model is tested as the game uses it in
+## tests/test_base_body.gd.
 
 const BASE_BODY_GLB := "res://assets/characters/base_body/base_body.glb"
 
