@@ -64,12 +64,13 @@ vec4 painterly_albedo(vec2 uv) {
 #ifndef PAINTERLY_OWN_LIGHT
 void light() {
 	float n_dot_l = dot(NORMAL, LIGHT);
-	vec3 light = LIGHT_COLOR / PI;
+	vec3 light = painterly_light(LIGHT_COLOR, LIGHT_IS_DIRECTIONAL, SPECULAR_AMOUNT);
 
 	// The terminator: where the light grazes the surface.
 	float terminator = smoothstep(-0.25, 0.1, n_dot_l) * (1.0 - smoothstep(0.1, 0.55, n_dot_l));
 	vec3 scatter = scatter_color.rgb * scatter_strength * terminator * ATTENUATION;
 	DIFFUSE_LIGHT += light * (painterly_lit(n_dot_l, ATTENUATION) + scatter);
+	DIFFUSE_LIGHT += painterly_gi_fill(light, LIGHT_IS_DIRECTIONAL);
 	SPECULAR_LIGHT += light * ATTENUATION * painterly_highlights(NORMAL, LIGHT, VIEW, n_dot_l);
 }
 #endif

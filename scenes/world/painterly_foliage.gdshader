@@ -70,9 +70,10 @@ void fragment() {
 
 void light() {
 	float n_dot_l = dot(NORMAL, LIGHT);
-	vec3 light = LIGHT_COLOR / PI;
+	vec3 light = painterly_light(LIGHT_COLOR, LIGHT_IS_DIRECTIONAL, SPECULAR_AMOUNT);
 	DIFFUSE_LIGHT += light * painterly_lit(n_dot_l, ATTENUATION);
 	DIFFUSE_LIGHT += light * ATTENUATION * backlight_color.rgb * backlight_strength
 			* clamp(-n_dot_l, 0.0, 1.0);
+	DIFFUSE_LIGHT += painterly_gi_fill(light, LIGHT_IS_DIRECTIONAL);
 	SPECULAR_LIGHT += light * ATTENUATION * painterly_highlights(NORMAL, LIGHT, VIEW, n_dot_l);
 }

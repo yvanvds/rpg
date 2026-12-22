@@ -5,8 +5,9 @@ extends Node
 ## it uniformly to the window (project settings display/window/stretch, mode
 ## canvas_items, aspect expand), so it never reflows. rpg/ui/scale (0.8 to
 ## 1.5) multiplies that scale. rpg/ui/reduce_motion makes UI motion instant
-## (UiMotion). Both are project settings, so a settings window can change
-## them at run time; the scale is applied again whenever settings change.
+## (UiMotion). Both are project settings, which GameSettings sets from what
+## the player chose in the settings window; the scale is applied again
+## whenever settings change.
 
 const SCALE_SETTING := "rpg/ui/scale"
 const REDUCE_MOTION_SETTING := "rpg/ui/reduce_motion"

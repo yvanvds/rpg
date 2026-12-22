@@ -3,8 +3,8 @@ extends Node
 ## Moves the sun with the GameClock: it rises in the east at
 ## [member sunrise_hour], stands highest in the south halfway through the day
 ## and sets in the west at [member sunset_hour]. At night a
-## dim, cool moonlight stands in for it, and the sky, fog and ambient light
-## dim.
+## dim, cool moonlight stands in for it, and the sky, fog, ambient light and
+## the fill lights of global illumination dim.
 ##
 ## Works on a WorldEnvironment like scenes/env/world_environment.tscn (with
 ## its "Sun" DirectionalLight3D). Its Environment is copied first, so the
@@ -32,6 +32,9 @@ var clock: Node
 
 var _sun: DirectionalLight3D
 var _environment: Environment
+## The lights that fill the shade under global illumination -> their energy
+## by day.
+var _fill_lights: Dictionary[DirectionalLight3D, float] = {}
 var _day_ambient := 1.0
 var _day_background := 1.0
 var _day_fog := 1.0
@@ -43,6 +46,10 @@ func _ready() -> void:
 	if world_environment == null:
 		return
 	_sun = world_environment.get_node_or_null("Sun") as DirectionalLight3D
+	for node in world_environment.get_children():
+		var fill := node as DirectionalLight3D
+		if fill != null and fill.is_in_group(GraphicsApplier.FILL_LIGHT_GROUP):
+			_fill_lights[fill] = fill.light_energy
 	if world_environment.environment != null:
 		_environment = world_environment.environment.duplicate()
 		world_environment.environment = _environment
@@ -70,8 +77,10 @@ func update() -> void:
 	var warm := clampf(1.0 - sun_height / 0.5, 0.0, 1.0)
 	_sun.light_color = night_color.lerp(day_color.lerp(dusk_color, warm), light)
 	_sun.light_energy = lerpf(night_energy, day_energy, light)
+	var ambient := lerpf(night_ambient, 1.0, light)
+	for fill in _fill_lights:
+		fill.light_energy = _fill_lights[fill] * ambient
 	if _environment != null:
-		var ambient := lerpf(night_ambient, 1.0, light)
 		_environment.ambient_light_energy = _day_ambient * ambient
 		_environment.background_energy_multiplier = _day_background * ambient
 		_environment.fog_light_energy = _day_fog * ambient

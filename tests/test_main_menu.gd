@@ -2,7 +2,7 @@ extends GutTest
 ## The main menu (scenes/ui/main_menu.tscn) in the Brass & Vellum look: the
 ## title in title-xl, a BvMenu with Continue (disabled, with the reason
 ## under it, when there is no save), New game (which opens the character
-## creator) and Quit, and up and down moving the focus. Saves go to a test-only folder. Run with a display
+## creator), Settings (which opens the settings window over it) and Quit, and up and down moving the focus. Saves go to a test-only folder. Run with a display
 ## (xvfb-run at 1920×1080, not --headless) to also save a screenshot to
 ## user://screenshots/main_menu.png.
 
@@ -53,7 +53,7 @@ func test_the_title_and_the_items_use_the_theme() -> void:
 	assert_eq(title.theme_type_variation, UiTokens.TYPE_TITLE_XL)
 	assert_string_contains((title.get_theme_font(&"font") as FontVariation).base_font.resource_path, "Cinzel")
 	assert_eq(_menu.menu.theme_type_variation, UiTokens.TYPE_MENU)
-	assert_eq(_menu.menu.get_items().map(func(b: Button) -> String: return b.text), ["CONTINUE", "NEW GAME", "QUIT"])
+	assert_eq(_menu.menu.get_items().map(func(b: Button) -> String: return b.text), ["CONTINUE", "NEW GAME", "SETTINGS", "QUIT"])
 	for item in _menu.menu.get_items():
 		assert_eq(item.theme_type_variation, UiTokens.TYPE_MENU_ITEM)
 	assert_eq(_menu.get_node("%Backdrop").color, UiTokens.SURFACE_0, "no world behind it: surface-0")
@@ -75,17 +75,20 @@ func test_without_a_save_continue_is_disabled_with_the_reason() -> void:
 func test_up_and_down_move_the_focus_and_skip_disabled_continue() -> void:
 	await _open()
 	Keys.press(get_viewport(), KEY_DOWN)
-	assert_eq(_focused(), _menu.quit_button, "down")
+	assert_eq(_focused(), _menu.settings_button, "down")
+	Keys.press(get_viewport(), KEY_DOWN)
+	assert_eq(_focused(), _menu.quit_button, "down again")
 	Keys.press(get_viewport(), KEY_DOWN)
 	assert_eq(_focused(), _menu.new_game_button, "down from the last wraps to the first that can be chosen")
 	Keys.press(get_viewport(), KEY_UP)
 	assert_eq(_focused(), _menu.quit_button, "up from the first wraps to the last")
 	Keys.press(get_viewport(), KEY_UP)
+	Keys.press(get_viewport(), KEY_UP)
 	assert_eq(_focused(), _menu.new_game_button, "up")
 	assert_eq(_menu.new_game_button.get_theme_color(&"font_focus_color"), UiTokens.ACCENT_TEXT, "the focused item is lit")
 
 
-func test_with_a_save_continue_is_the_default_and_up_down_go_round_all_three() -> void:
+func test_with_a_save_continue_is_the_default_and_up_down_go_round_them_all() -> void:
 	assert_eq(_saves.save_game(), OK)
 	await _open()
 	assert_false(_menu.continue_button.disabled)
@@ -114,6 +117,27 @@ func test_enter_on_new_game_opens_the_character_creator_and_starts_nothing() -> 
 	assert_signal_not_emitted(_menu, "game_started", "the creator starts the game, not the menu")
 	assert_false(_saves.session_active, "no session yet")
 	assert_eq(FileAccess.get_file_as_string(_saves.slot_path().path_join("meta.json")), meta, "the save is left alone")
+
+
+func test_settings_opens_over_the_menu_and_esc_returns_to_it() -> void:
+	await _open()
+	var screen := _menu.settings_screen
+	assert_false(screen.is_open())
+	Keys.press(get_viewport(), KEY_DOWN)
+	assert_eq(_focused(), _menu.settings_button)
+	Keys.press(get_viewport(), KEY_ENTER)
+	assert_true(screen.is_open(), "Settings opens the window")
+	var window := screen.get_bv_window()
+	assert_true(window.modal, "modal over the menu")
+	assert_true(window.is_ancestor_of(_focused()), "the window has the focus")
+	await wait_seconds(0.3)
+	var screen_rect := get_viewport().get_visible_rect()
+	assert_true(screen_rect.encloses(window.get_global_rect()), "the whole window is on screen")
+	assert_almost_eq(window.get_global_rect().get_center().x, screen_rect.get_center().x, 1.0, "in the middle")
+	await _shot("settings_main_menu")
+	Keys.press(get_viewport(), KEY_ESCAPE)
+	assert_false(screen.is_open(), "Esc closes it")
+	assert_eq(_focused(), _menu.settings_button, "back on the menu item")
 
 
 func _shot(file: String) -> void:

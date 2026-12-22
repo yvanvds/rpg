@@ -1,7 +1,7 @@
 class_name MainMenu
 extends Control
 ## The main menu (scenes/ui/main_menu.tscn), the game's main scene:
-## Continue, New game and Quit (docs/DESIGN.md, "Save files").
+## Continue, New game, Settings and Quit (docs/DESIGN.md, "Save files").
 ##
 ## The game's title in title-xl Cinzel, then a BvMenu (design_system/
 ## components/List): up and down move the focus, wrapping round, and the
@@ -14,7 +14,8 @@ extends Control
 ## there is no save. New game opens the character creator
 ## (CharacterCreator), which starts a fresh game when its character is
 ## confirmed; the save on disk is left alone until then, and overwritten by
-## the next save after. Quit quits.
+## the next save after. Settings opens the settings window (SettingsScreen)
+## over the menu. Quit quits.
 
 ## Emitted when a game is started from the save ([param continued] true).
 signal game_started(continued: bool)
@@ -28,6 +29,7 @@ const CREATOR_SCENE := "res://scenes/ui/character_creator.tscn"
 ## The menu items' ids.
 const CONTINUE := &"continue"
 const NEW_GAME := &"new_game"
+const SETTINGS := &"settings"
 const QUIT := &"quit"
 ## Why Continue can't be chosen.
 const NO_SAVE := "No saved game yet."
@@ -49,10 +51,12 @@ var over_world := false:
 
 var continue_button: Button
 var new_game_button: Button
+var settings_button: Button
 var quit_button: Button
 
 @onready var menu: BvMenu = %Menu
 @onready var save_info: Label = %SaveInfo
+@onready var settings_screen: SettingsScreen = %SettingsScreen
 @onready var _backdrop: ColorRect = %Backdrop
 @onready var _column: VBoxContainer = %Column
 
@@ -62,9 +66,12 @@ func _ready() -> void:
 	_column.add_theme_constant_override(&"separation", UiTokens.SPACE_7)
 	continue_button = menu.add_item("CONTINUE", CONTINUE)
 	new_game_button = menu.add_item("NEW GAME", NEW_GAME)
+	settings_button = menu.add_item("SETTINGS", SETTINGS)
 	quit_button = menu.add_item("QUIT", QUIT)
 	continue_button.pressed.connect(continue_game)
 	new_game_button.pressed.connect(new_game)
+	settings_button.pressed.connect(settings_screen.open)
+	settings_screen.closed.connect(settings_button.grab_focus)
 	quit_button.pressed.connect(quit)
 	refresh()
 

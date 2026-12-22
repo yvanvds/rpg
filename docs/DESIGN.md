@@ -474,7 +474,8 @@ Claude CLI provider, with a spinner that keeps turning while a request runs.
 - **Sun**: `SunCycle` in the village turns the sun with the clock: it rises in
   the east at 06:00, stands highest in the south at 13:00 and sets in the west
   at 20:00. At night a dim, cool moonlight takes over and the sky, fog and
-  ambient light dim.
+  ambient light dim, and so do the [fill lights](#settings) of global
+  illumination.
 - **Bodies** (#41): the village's `NpcSpawner` puts one `Npc`
   (`scenes/npc/npc.tscn`, a `CharacterBody3D`) at each NPC's spawn, and
   `NpcBody` builds its model, so each NPC looks different:
@@ -1488,7 +1489,8 @@ scripts; SQLite as an extra native dependency. Saves never go into the repo
   Continue (only when there is a save; it loads it), New game (opens the
   [character creator](#player-character); its Confirm starts afresh, and
   the save on disk is overwritten by the next save, while its Back leaves
-  the save alone) and Quit. Under
+  the save alone), Settings (the [settings window](#settings), over the
+  menu) and Quit. Under
   it a line says when the save was made and how long the game has been
   played, or why Continue can't be chosen. Up and down (keyboard or
   gamepad) move the focus between the items that can be chosen, and the
@@ -2734,8 +2736,14 @@ no hairstyle is cut from a bust any more, and #206 retired the bust cut
   times the hair colour, is the colour. The share of the strands that is there is in the vertex colour's
   green, and which go first is in the strand texture's alpha. The surface is
   cut, not blended (an alpha scissor with alpha to coverage), so its edges
-  need MSAA: the project draws 3D with 4× MSAA
-  (`rendering/anti_aliasing/quality/msaa_3d`; see [Tech choices](#tech-choices)).
+  need MSAA. The game draws 3D with 4× MSAA unless the player sets
+  otherwise ([Anti-aliasing](#anti-aliasing)). **Without MSAA the hair falls
+  back** to a plain cut at half cover (#212): alpha to coverage would cut the
+  strands thin and ragged there. The cut's clean edges are what FXAA and SMAA
+  can smooth; a dithered cut was tried, and they left its dots. Stubble far
+  off, drawn as a share of the skin, keeps that share of its pixels. The
+  shader reads the level from the global uniform `msaa_samples` (1 without
+  MSAA), which `GraphicsApplier` sets with the player's setting.
   A clump's inner side is lit as its top, less the sky's light and without
   the rim light, which lit it pale (#203). The rim light lights the hair's
   own colour rather than adding one of its own (#213). Where the vertex
@@ -3403,8 +3411,9 @@ decided, what is only a direction and what is still open is in
   up to about 35 cm are walked up without jumping, and ramps up to 45°.
 - **Default keys:** WASD or arrows to move, Shift to sprint, Space to jump, E to
   interact, I for the [inventory](#items), B for the
-  [recipe book](#crafting), J for the [quest log](#quests), Esc to release the cursor and a
-  click to capture it again, F5 to save. Every
+  [recipe book](#crafting), J for the [quest log](#quests), Esc for the [settings](#settings),
+  F5 to save. Where there is no settings window (the test scenes), Esc
+  releases the cursor and a click captures it again. Every
   input is an action in the project's Input Map; nothing hard-codes a key. The
   movement keys are bound by physical position, so AZERTY gets ZQSD.
 - **Interaction:** anything usable (NPCs, crafting benches, doors) carries an
@@ -3558,7 +3567,8 @@ cartoonish.
     the skin scatter, the vertex-colour occlusion and the body zones are the
     characters' alone. Ambient light, shadows and fog come from the
     [shared environment](#palette-and-lighting) as for everything else, so
-    it follows the day and night cycle.
+    it follows the day and night cycle. With SDFGI on, the banded light also
+    fills the shade ([Settings](#settings), #251).
   - **Materials**: one `ShaderMaterial` per surface in
     `assets/characters/base_body/` (`body_skin`, `underwear`, `eyes`,
     `eyebrows`, `eyelashes`), which the `.glb`'s import settings put on its
@@ -3939,6 +3949,9 @@ every outdoor scene instances it rather than setting up its own light.
   they read as painted props next to the wood.
   If a pack clashes, recolour its palette texture rather than adding
   per-scene lighting tweaks.
+- **Richer techniques** (global illumination, ambient occlusion, volumetric
+  fog, glow…) are off by default; the player turns them on in the
+  [settings](#settings). Their look is set in the same environment.
 - No toon or outline shader for now.
 
 [`scenes/debug/asset_showcase.tscn`](../scenes/debug/asset_showcase.tscn) lays
@@ -4397,6 +4410,11 @@ fantasy" look for the UI, which the 3D world's move to
     bordered well, filled with `brass-500` up to the value, and a 20 px
     brass knob lit at 35% 30% with its shadow, an SVG (`DPITexture`)
     written from the tokens for its normal, hover and disabled states;
+  - selects (`OptionButton`, #214, `.bv-select`): a 40 px well with the
+    value and a brass chevron, its popup marking the value in use with a
+    brass dot; and lever toggles (`CheckButton`, `.bv-toggle`): a 46 × 24 px
+    track, verdigris when on, with an 18 px brass knob, SVGs written from
+    the tokens like the slider's knob;
   - list rows: `ListRow`, a toggle Button (hover `surface-300`; selected = a
     brass diamond and a warm wash, never a coloured border) in a
     `ListColumn` VBox, plus `ItemList` and `PopupMenu`;
@@ -4466,6 +4484,11 @@ fantasy" look for the UI, which the 3D world's move to
     focused item is lit, with a diamond on each side, and the mouse moves
     the focus, so one item is active. Up and down go round the items that
     can be chosen; a disabled one can't take the focus.
+  - `BvField` (#214): a form control with its label above it (`UiLabel`) and
+    an optional hint below it (`Caption`): `create_select`, `create_range`
+    (with its value beside the slider) or `create_toggle` (which holds its
+    label itself). `value` is what it holds; `changed` tells when the player
+    changes it, not when a script does.
   - `BvTabs`: folder tabs (2–6, optionally with a count) that show one
     panel at a time. The selected tab has a brass top edge and joins the
     body. Left and right (wrapping) and Home and End switch tabs.
@@ -4484,8 +4507,8 @@ fantasy" look for the UI, which the 3D world's move to
     assistive tech, still with reduced motion), and the small (32 px)
     `SmallButton` and `SmallIronButton`.
 
-  The danger button, the lg button size and the Bar, Dial, Hud and Field
-  components are still to come.
+  The danger button, the lg button size, the Bar, Dial and Hud components
+  and the Field's checkbox and error state are still to come.
 - **HUD** (`scenes/ui/hud.tscn`, `Hud`, in the player scene), following
   `design_system/components/Hud`: no Window frames, and the centre third of
   the screen kept clear except for the world prompt.
@@ -4506,8 +4529,8 @@ fantasy" look for the UI, which the 3D world's move to
     saved", "Saving is off"); warnings and failures get their title
     colours. They fade per the motion rules.
 
-  Health, aether and stamina bars, dials, the hotbar, the minimap, the
-  pause menu and the settings window are still to come.
+  Health, aether and stamina bars, dials, the hotbar, the minimap and the
+  pause menu are still to come.
 
 ![HUD: the world prompt at Marta, with her nameplate](images/ui_hud_prompt.jpg)
 
@@ -4517,8 +4540,8 @@ fantasy" look for the UI, which the 3D world's move to
   the window (stretch mode `canvas_items`, aspect `expand`), so windows never
   reflow. The window opens at 1280×720. The `rpg/ui/scale` setting (0.8 to
   1.5, default 1.0) multiplies the scale. The `UiSettings` autoload applies
-  it at start and whenever settings change. A settings window is still to
-  come.
+  it at start and whenever settings change. The player sets it, and reduce
+  motion, on the Interface tab of the [settings window](#settings).
 - **Motion**: `UiMotion` has the standard timings: 100 ms for presses and
   hovers, 240 ms for toggles and toasts, and a 160 ms fade plus 8 px rise
   when a window opens. There's no bounce. With `rpg/ui/reduce_motion` on,
@@ -4545,6 +4568,174 @@ Page Down turns to its second page, every component with example content
 (run the scene with `-- --page=components` to start there):
 
 ![UI components](images/ui_components.jpg)
+
+## Settings
+
+The player's settings (#214): one window, opened with **Settings** in the
+main menu and with **Esc** in the game (until there is a pause menu). It has
+two tabs, Graphics and Interface. Controls, audio and gameplay settings come
+later.
+
+![The settings window in the village, with the ultra preset](images/ui_settings.jpg)
+
+- **The window** (`SettingsScreen`, `scenes/ui/settings_screen.tscn`) is a
+  `BvWindow` with a `BvField` per setting, one column, under section
+  headings. A change is applied and saved at once; there is no Apply. In the
+  game it stands at the right with no scrim, so the player sees what a
+  setting does while changing it, and the game clock is paused, so the light
+  stays the same meanwhile. Over the main menu it is modal. "Restore
+  defaults" is in the footer.
+- **The catalogue** (`SettingsCatalog`, `scripts/settings/`) lists every
+  setting: its id, tab, section, label, hint, what it can be and its
+  default. The window, the file and the checks follow from it, so a new
+  setting is one entry there (with its value in each preset, when presets
+  should set it) and the line that applies it.
+- **The `GameSettings` autoload** holds the values and saves them in
+  `user://settings.json`, never in the repo: only what differs from the
+  defaults. A value that is unknown or wrong falls back to its default, and
+  a damaged file to all of them. A script run with `godot -s` (the build
+  tools and the tests) neither reads nor writes the file: it gets the
+  defaults, so a committed render never depends on who made it.
+- **`GraphicsApplier` is the one place that applies graphics settings**: to
+  the renderer, the window, every `WorldEnvironment`, `Camera3D` environment,
+  `DirectionalLight3D` and `VoxelGI`, the main viewport and the `SubViewport`s
+  in the group `game_viewport` (the character creator's preview). What enters
+  the tree later gets the current settings as it enters. Other viewports
+  (icons, portraits) keep their own quality.
+- **A setting only turns a technique on or off and picks its quality.** How
+  it looks, such as the fog's density or the glow's threshold, is in
+  [`world_environment.tscn`](../scenes/env/world_environment.tscn), whose
+  techniques are all off.
+
+| Section | Settings |
+|---|---|
+| Lighting | global illumination (off, SDFGI, or VoxelGI, offered only where the scene has one) and its quality; ambient occlusion (SSAO); indirect light (SSIL); reflections (SSR); contact shadows of the sun; volumetric fog: each off, low, medium, high or ultra; glow, on or off |
+| Shadows | shadow quality: the sun's atlas (2048, 4096, 8192, 8192 px), the filter, and how far the sun's shadows reach (0.6, 1, 1.5 and 2 times the scene's 80 m). The near splits stay where they are in metres, so near shadows stay as sharp |
+| Quality | render scale (50 to 100%) and what upscales it (bilinear, FSR 1, FSR 2); anti-aliasing (MSAA off, 2×, 4× or 8×) and edge smoothing (off, FXAA or SMAA), see [Anti-aliasing](#anti-aliasing); model detail (the mesh LOD threshold: 2, 1, 0.5 or 0.25 px) |
+| Display | window mode (windowed, borderless, fullscreen), window size, V-Sync, frame rate cap |
+| Interface tab | interface scale, reduce motion |
+
+- **Presets** set the Lighting, Shadows and Quality sections. **Medium is the
+  default and the game's look as it was before there were settings**: every
+  technique off. Low lowers shadows, model detail and render scale (75%), and
+  smooths edges with SMAA instead of MSAA. High adds ambient occlusion,
+  indirect light, contact shadows, glow and SMAA. Ultra has every technique
+  on, with 8× MSAA and SMAA. Settings that are no preset's read "Custom".
+- **Multi-bounce ambient occlusion** (Godot 4.8) is on in `project.godot`; it
+  was off, as in every project made before 4.8. The renderer reads it only at
+  start, so it is no setting. With SSAO off it changes nothing that shows.
+- **Characters** are kept out of what SDFGI builds (`gi_mode` dynamic, for
+  every skinned mesh and everything on a skeleton's bones, such as a held weapon
+  or a helmet): they take bounced light, but leave no ghost behind when they
+  walk on.
+- **Contact shadows are not blurred** (`shadow_contact_shadows_blur` 0): the
+  blur is a noise pattern that only temporal anti-aliasing hides.
+
+[`tools/review_graphics_settings.gd`](../tools/review_graphics_settings.gd)
+renders the village with each technique on alone and with the presets, and
+times a frame of each. By day, over the square and by the entrance path:
+
+![The square: each technique alone, and the high and ultra presets](images/settings_techniques_square.jpg)
+
+![A character, an oak and a berry bush: each technique alone, and the high and ultra presets](images/settings_techniques_close.jpg)
+
+A frame at 1920 × 1080 on an RTX 5070 Laptop GPU, in milliseconds (16.7 is
+60 fps), each technique at high:
+
+| | Square | Character |
+|---|---|---|
+| Defaults (medium) | 1.0 | 1.5 |
+| SDFGI | 3.1 | 3.8 |
+| SSAO | 1.7 | 2.3 |
+| SSIL | 1.7 | 2.4 |
+| SSR | 1.6 | 2.1 |
+| Contact shadows | 1.5 | 2.1 |
+| Volumetric fog | 1.2 | 1.7 |
+| Glow | 1.2 | 1.8 |
+| Low | 0.7 | 1.0 |
+| High | 2.7 | 4.0 |
+| Ultra | 6.5 | 8.0 |
+
+What the techniques do to the current art: the hair, the leaves and the
+terrain hold up with each of them. Reflections and glow show little by day,
+because hardly anything in the village is smooth or bright enough yet.
+
+**Shade with global illumination** (#251, #252, #254). SDFGI takes the place of the
+ambient light, the even blue-grey that keeps skin and bark their own colour in
+shade. What it measures instead is much darker and has the ground's colour,
+and light from the sky's ground half leaks up through the terrain, which is
+one thin sheet. So shaded skin went orange, or brown at dusk, bark olive,
+and props and the ground nearly black at dusk and at night.
+Four things put it right, none of which does anything with SDFGI off:
+
+- The painterly shaders add a soft, cool **fill light** while SDFGI is on
+  (`painterly_gi_fill()` in
+  [`painterly_light.gdshaderinc`](../scenes/shaders/painterly_light.gdshaderinc)):
+  part of the ambient light, as bright as the sun is by day and at dusk. As
+  the sun fades to moonlight it dims less than the sun does (`gi_fill_night`,
+  #254), because the ambient light does too; without that, characters and
+  bark were darker at night than with SDFGI off. A shader can neither
+  read nor weaken SDFGI's own light. `GraphicsApplier` tells the shaders
+  through the global uniform `gi_fill`. Taking this fill from the fill lights
+  below was tried: scaled for the day, it was too bright at dusk and at night.
+- Every other material (the starter sets' props, the terrain) has no shader of
+  ours to do that in, so three **fill lights** do it: `GiFill1` to `GiFill3` in
+  `world_environment.tscn`, in the group `gi_fill_light`, which
+  `GraphicsApplier` shows only with SDFGI. They are directional lights
+  without shadows, highlights or bounce, from three sides and low (10°), so
+  they light upright sides evenly and the ground about half as much, which
+  is what each lacks. They have the ambient light's colour, and `SunCycle`
+  dims them at night as it dims the ambient light. The painterly shaders
+  ignore them (`painterly_light()`), and know them by having no specular
+  light: **a sun must have some**.
+- The sun bounces less off the ground (the sun's `light_indirect_energy`,
+  0.3 in `world_environment.tscn`).
+- SDFGI's occlusion is on there, which stops most of the leak.
+
+SDFGI's own energy (0.5 to 2) and bounce feedback (none) were tried first, and
+did not bring the colour back. The painterly shaders' fill, by day and at dusk,
+on dirt and on grass (before the fill lights):
+
+![A character on dirt and on grass, by day and at dusk: the defaults, and SDFGI and ultra before and after #251](images/settings_sdfgi_shade.jpg)
+
+The fill lights, by day, at dusk and at night:
+
+![The barrel, the bushes and the ground by day, at dusk and at night: the defaults, and SDFGI and ultra before and after #252](images/settings_sdfgi_fill_lights.jpg)
+
+The painterly shaders' fill at dusk, at sunset and at night:
+
+![A character, bark and a barrel at 19:00, 20:00 and 23:00: the defaults, and SDFGI and ultra before and after #254](images/settings_sdfgi_night_fill.jpg)
+
+### Anti-aliasing
+
+Two settings (#212), because they smooth different edges:
+
+- **MSAA** (off, 2×, 4×, 8×; 4× by default) smooths the outlines of models,
+  and the hair's strands through alpha to coverage. Without it the hair falls
+  back to a plain cut ([Hair and beards](#hair-and-beards)).
+- **Edge smoothing** (off, FXAA, SMAA; off by default) is a filter over the
+  finished image. It is what smooths the other cut-out materials: the leaf
+  cards, eyebrows and eyelashes are cut with an alpha scissor, so their edges
+  are equally hard at every MSAA level. SMAA keeps the painting sharp; FXAA
+  softens it a little.
+- **TAA is not offered.** It smeared faces while the camera moved, and leaves
+  in the wind, whose sway gives the renderer no motion vectors.
+
+![The hair, brows, lashes and an oak's leaves at each level of anti-aliasing](images/settings_anti_aliasing.jpg)
+
+In milliseconds a frame, as above:
+
+| | Square | Character |
+|---|---|---|
+| MSAA off | 0.8 | 1.2 |
+| MSAA off, SMAA | 0.9 | 1.2 |
+| MSAA 2× | 0.9 | 1.3 |
+| MSAA 4× (default) | 1.0 | 1.5 |
+| MSAA 4×, SMAA | 1.1 | 1.6 |
+| MSAA 8× | 1.1 | 1.7 |
+
+FXAA costs no more than SMAA. The icons, portraits and review renders keep
+4× MSAA, whatever the player chose.
 
 ## World
 
@@ -4747,11 +4938,13 @@ The first milestone is a vertical slice.
   whose sandbox would block the game from spawning the host's `claude` CLI.
   CI pins the same version in `.github/workflows/ci.yml` (`GODOT_VERSION`).
 - **GDScript**. Not C#, which would need the .NET build of Godot.
-- **Renderer**: Forward+, with V-Sync on and the frame rate capped at 60. The
+- **Renderer**: Forward+ (decided 2026-12-20: Godot 4 has no deferred
+  renderer, and the player has no choice of renderer), with V-Sync on and the
+  frame rate capped at 60 by default (see [Settings](#settings)). The
   target hardware is a laptop with a dedicated GPU (see
-  [Art direction](#art-direction)). 3D is drawn with 4× MSAA (#203): the
-  procedural hair's strands are cut out by alpha to coverage, which only
-  smooths with MSAA ([Hair and beards](#hair-and-beards)).
+  [Art direction](#art-direction)). 3D is drawn with 4× MSAA by default
+  (#203), because the procedural hair's strands are cut out by alpha to
+  coverage; the player can change it ([Anti-aliasing](#anti-aliasing)).
 - **Blender**, run headless from scripts, is a build-time tool for making
   and cleaning up assets, with MPFB for the base body. The game never needs
   it at run time, and CI never runs it: it is not a gate.

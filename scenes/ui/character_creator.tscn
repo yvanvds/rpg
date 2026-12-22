@@ -33,7 +33,7 @@ grow_horizontal = 2
 grow_vertical = 2
 stretch = true
 
-[node name="Viewport" type="SubViewport" parent="Preview"]
+[node name="Viewport" type="SubViewport" parent="Preview" groups=["game_viewport"]]
 own_world_3d = true
 handle_input_locally = false
 msaa_3d = 2

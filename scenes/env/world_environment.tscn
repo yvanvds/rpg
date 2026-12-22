@@ -21,12 +21,23 @@ ambient_light_energy = 0.9
 reflected_light_source = 2
 tonemap_mode = 2
 tonemap_white = 6.0
+sdfgi_use_occlusion = true
+glow_intensity = 0.5
+glow_bloom = 0.04
+glow_hdr_threshold = 0.75
 fog_enabled = true
 fog_light_color = Color(0.74, 0.8, 0.85, 1)
 fog_light_energy = 1.0
 fog_density = 0.0025
 fog_aerial_perspective = 0.2
 fog_sky_affect = 0.0
+volumetric_fog_density = 0.008
+volumetric_fog_albedo = Color(0.86, 0.9, 0.94, 1)
+volumetric_fog_anisotropy = 0.5
+volumetric_fog_gi_inject = 0.25
+volumetric_fog_length = 96.0
+volumetric_fog_ambient_inject = 0.6
+volumetric_fog_sky_affect = 0.0
 adjustment_enabled = true
 adjustment_contrast = 1.05
 adjustment_saturation = 0.95
@@ -38,6 +49,41 @@ environment = SubResource("Environment_main")
 transform = Transform3D(0.866025, -0.383022, 0.321394, 0, 0.642788, 0.766044, -0.5, -0.663414, 0.556670, 0, 20, 0)
 light_color = Color(1, 0.94, 0.84, 1)
 light_energy = 1.1
+light_indirect_energy = 0.3
 shadow_enabled = true
 shadow_opacity = 0.75
+shadow_contact_shadows_blur = 0.0
 directional_shadow_max_distance = 80.0
+
+[node name="GiFill1" type="DirectionalLight3D" parent="." groups=["gi_fill_light"]]
+transform = Transform3D(1, -0, 0, 0, 0.984808, 0.173648, -0, -0.173648, 0.984808, 0, 20, 0)
+visible = false
+light_color = Color(0.72, 0.78, 0.86, 1)
+light_energy = 0.4
+light_indirect_energy = 0.0
+light_volumetric_fog_energy = 0.0
+light_specular = 0.0
+light_bake_mode = 0
+sky_mode = 1
+
+[node name="GiFill2" type="DirectionalLight3D" parent="." groups=["gi_fill_light"]]
+transform = Transform3D(-0.5, -0.150384, 0.852869, 0, 0.984808, 0.173648, -0.866025, 0.086824, -0.492404, 0, 20, 0)
+visible = false
+light_color = Color(0.72, 0.78, 0.86, 1)
+light_energy = 0.4
+light_indirect_energy = 0.0
+light_volumetric_fog_energy = 0.0
+light_specular = 0.0
+light_bake_mode = 0
+sky_mode = 1
+
+[node name="GiFill3" type="DirectionalLight3D" parent="." groups=["gi_fill_light"]]
+transform = Transform3D(-0.5, 0.150384, -0.852869, 0, 0.984808, 0.173648, 0.866025, 0.086824, -0.492404, 0, 20, 0)
+visible = false
+light_color = Color(0.72, 0.78, 0.86, 1)
+light_energy = 0.4
+light_indirect_energy = 0.0
+light_volumetric_fog_energy = 0.0
+light_specular = 0.0
+light_bake_mode = 0
+sky_mode = 1

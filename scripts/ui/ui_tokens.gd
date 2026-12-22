@@ -315,3 +315,5 @@ const TYPE_NAMEPLATE_ROLE := &"NameplateRole"
 const TYPE_THINKING := &"Thinking"
 ## BvThinking: one dot.
 const TYPE_THINKING_DOT := &"ThinkingDot"
+## BvField: the label, the control and the hint, space-1 apart.
+const TYPE_FIELD := &"Field"
