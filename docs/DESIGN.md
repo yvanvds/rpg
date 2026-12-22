@@ -451,8 +451,10 @@ Claude CLI provider, with a spinner that keeps turning while a request runs.
   ordinary game AI: navmesh movement, schedules, simple behaviours.
 - The LLM sets **goals**. It is consulted only at meaningful moments:
   - when the player talks to the NPC;
-  - when a notable event happens near the NPC;
-  - periodically, roughly once per in-game day.
+  - when a notable event happens near the NPC.
+
+  What an NPC does when idle needs no LLM: see
+  [NPCs](design/npcs.md#idle-behaviour-needs-no-llm).
 - During a conversation the world may **slow down or pause** around the player
   to hide latency. Dialogue text may **stream**.
 - **Decided: the game clock pauses** while a conversation is open; it is not
@@ -4804,7 +4806,8 @@ as one line naming the file.
   [open question](#open-questions)), `age`, `role`, `faction` (an id, or
   `""` for none), `appearance`, `personality`, `speech_style`, `backstory`,
   `secrets`, `goals` and `knows` (lists of strings; `knows` is for personal
-  knowledge), `scopes` (`{scope id: depth}`, each `deep`, `common` or
+  knowledge; `secrets` is required but
+  [may be empty](design/npcs.md#every-resident-has-a-full-sheet)), `scopes` (`{scope id: depth}`, each `deep`, `common` or
   `rumour`), `relationships`
   (`{"npcs": {id: attitude}, "factions": {id: attitude}}`, and optionally
   `"ties": {npc id: "kin" or "friend"}` for the few who hear its

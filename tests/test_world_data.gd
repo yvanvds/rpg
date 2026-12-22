@@ -215,6 +215,23 @@ func test_broken_fixture_reports_specific_errors() -> void:
 	assert_eq(world.npc_ids(), ["ada", "cy", "eve"], "files with field errors are left out")
 
 
+func test_an_npc_may_have_no_secrets_but_must_say_so() -> void:
+	var world := _load(VALID_DIR)
+	assert_eq(world.errors, PackedStringArray())
+	assert_has(world.npc_ids(), "bo", "an empty list of secrets loads")
+	assert_eq(world.get_npc("bo").secrets, [])
+
+	var npc: Dictionary = world.get_npc("bo").duplicate(true)
+	npc.secrets = ["He waters the ale.", " "]
+	assert_false(world._check_fields("npcs/bo.json", npc, WorldDataScript.NPC_FIELDS), "a blank secret")
+	npc.erase("secrets")
+	assert_false(world._check_fields("npcs/bo.json", npc, WorldDataScript.NPC_FIELDS), "no \"secrets\" at all")
+	assert_eq(world.errors, PackedStringArray([
+		"npcs/bo.json: \"secrets\" must be a list of non-empty strings",
+		"npcs/bo.json: missing required field \"secrets\"",
+	]))
+
+
 func test_a_valid_body_loads() -> void:
 	var world := _load(VALID_DIR)
 	assert_eq(world.errors, PackedStringArray())

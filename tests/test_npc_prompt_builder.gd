@@ -178,6 +178,13 @@ func test_secrets_are_given_and_marked_as_guarded() -> void:
 	assert_string_contains(heading, "coaxes cleverly may draw them out")
 
 
+func test_npc_without_secrets_has_no_secrets_section() -> void:
+	assert_eq(_world.get_npc("bo").secrets, [])
+	var prompt := _prompt("bo")
+	assert_string_contains(prompt, "BO_PERSONALITY")
+	assert_false(prompt.contains("Your secrets"))
+
+
 func test_relationships_name_the_other_npcs_and_factions() -> void:
 	var prompt := _prompt("ada")
 	assert_string_contains(prompt, "- Bo (human innkeeper): BO_ATTITUDE: her cousin.")

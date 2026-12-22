@@ -41,7 +41,7 @@ The sections of `DESIGN.md` move here in #249. Until then:
 | File | Covers | Still elsewhere |
 |---|---|---|
 | `runtime-ai.md` *(not yet)* | The AI the game asks during play: providers, how a call is made, and how the engine checks every proposal (the NPC turn protocol). | [Runtime AI providers](../DESIGN.md#runtime-ai-providers), [AI proposes, engine disposes](../DESIGN.md#ai-proposes-engine-disposes) |
-| `npcs.md` *(not yet)* | What NPCs are and do: their sheets, schedules, behaviour in the world, bodies and memory. | [Real-time world, slow brain](../DESIGN.md#real-time-world-slow-brain), [NPC memory](../DESIGN.md#npc-memory) |
+| [`npcs.md`](npcs.md) | What NPCs are and do: their sheets, schedules, behaviour in the world, bodies and memory. | [Real-time world, slow brain](../DESIGN.md#real-time-world-slow-brain), [NPC memory](../DESIGN.md#npc-memory) |
 | `conversation.md` *(not yet)* | Talking to an NPC: the free text, the window, and hiding the wait. | [Conversation](../DESIGN.md#conversation) |
 | `knowledge-and-law.md` *(not yet)* | What an NPC knows, how news and rumours spread, and what the law does about a crime. | [Knowledge, events and the law](../DESIGN.md#knowledge-events-and-the-law) |
 | `saves.md` *(not yet)* | The save files: what is in them, and when they are written. | [Save files](../DESIGN.md#save-files) |

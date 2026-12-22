@@ -114,10 +114,12 @@ const TIES: Array[String] = ["kin", "friend"]
 const PLACE_FIELDS := {
 	"id": "text", "name": "text", "description": "text", "scopes?": "texts", "aliases?": "names", "summary?": "text",
 }
+## Not every NPC has a secret, so "secrets" may be empty; it is still required, so
+## that having none is written down and not forgotten.
 const NPC_FIELDS := {
 	"id": "text", "name": "text", "race": "text", "age": "age", "role": "text",
 	"appearance": "text", "personality": "text", "speech_style": "text", "backstory": "text",
-	"secrets": "texts", "goals": "texts", "knows": "texts", "scopes": "dict",
+	"secrets": "names", "goals": "texts", "knows": "texts", "scopes": "dict",
 	"relationships": "dict", "schedule": "dict", "inventory": "list",
 	"faction?": "string", "model?": "text", "quest_giver?": "bool", "quest_seed?": "text",
 	"body?": "dict",
