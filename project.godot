@@ -153,6 +153,10 @@ ui/reduce_motion=false
 
 [shader_globals]
 
+gi_fill={
+"type": "float",
+"value": 0.0
+}
 msaa_samples={
 "type": "int",
 "value": 4

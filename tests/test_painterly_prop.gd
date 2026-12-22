@@ -37,6 +37,7 @@ const ENVIRONMENT := preload("res://scenes/env/world_environment.tscn")
 const LIGHT_UNIFORMS: Array[String] = [
 	"bands", "band_softness", "wrap", "shadow_floor",
 	"rim_color", "rim_strength", "rim_width", "highlight_strength", "highlight_size",
+	"gi_fill_color", "gi_fill_strength",
 ]
 ## The characters' own uniforms, which a prop must not have.
 const CHARACTER_ONLY: Array[String] = ["scatter_color", "scatter_strength", "ao_strength", "hidden_zones"]

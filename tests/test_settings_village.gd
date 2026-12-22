@@ -161,6 +161,7 @@ func test_a_setting_that_does_nothing_now_is_disabled() -> void:
 	assert_true(_screen.fields.gi_quality.disabled)
 	_choose(_screen.fields.gi, "sdfgi")
 	assert_false(_screen.fields.gi_quality.disabled)
+	assert_eq(_settings.applier.renderer_state.gi_fill, 1.0, "the painterly shaders fill the shade (#251)")
 	assert_true(_screen.fields.upscaler.disabled, "nothing to upscale at 100%")
 	_screen.fields.render_scale.control.value = 0.5
 	assert_false(_screen.fields.upscaler.disabled)

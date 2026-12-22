@@ -70,6 +70,7 @@ void light() {
 	float terminator = smoothstep(-0.25, 0.1, n_dot_l) * (1.0 - smoothstep(0.1, 0.55, n_dot_l));
 	vec3 scatter = scatter_color.rgb * scatter_strength * terminator * ATTENUATION;
 	DIFFUSE_LIGHT += light * (painterly_lit(n_dot_l, ATTENUATION) + scatter);
+	DIFFUSE_LIGHT += painterly_gi_fill(light, LIGHT_IS_DIRECTIONAL);
 	SPECULAR_LIGHT += light * ATTENUATION * painterly_highlights(NORMAL, LIGHT, VIEW, n_dot_l);
 }
 #endif

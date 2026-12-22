@@ -5,11 +5,13 @@ extends SceneTree
 ## (docs/DESIGN.md, "Settings"). It sets them through the GameSettings
 ## autoload, as the window does.
 ##
-## Three views ([constant VIEWS]): "square", over the village square;
+## Four views ([constant VIEWS]): "square", over the village square;
 ## "close", a character with long hair and gear under an oak with a berry
 ## bush, which the painterly shaders, the hair and the leaves are judged in;
-## and "hair", that character's head and shoulders, which anti-aliasing (#212)
-## is judged in: the strands' ends, the brows and lashes, the oak's leaves.
+## "hair", that character's head and shoulders, which anti-aliasing (#212)
+## is judged in: the strands' ends, the brows and lashes, the oak's leaves;
+## and "grass", that character out on the grass instead of the dirt path,
+## for the colour global illumination bounces off the ground (#251).
 ## The clock stands at 10:00 (--hour), and nothing moves.
 ##
 ## It writes <out>/<view>_<case>.png and <out>/frame_times.json (per view and
@@ -26,7 +28,7 @@ extends SceneTree
 
 const VILLAGE := preload("res://scenes/world/village.tscn")
 
-const VIEWS: Array[String] = ["square", "close", "hair"]
+const VIEWS: Array[String] = ["square", "close", "hair", "grass"]
 ## Case -> the settings it changes from the defaults, or the preset it is.
 const CASES := {
 	"defaults": {},
@@ -106,6 +108,9 @@ func _render_all(out: String, hour: float, views: Array[String], cases: Array[St
 	for frame in 60:
 		await physics_frame
 	var cameras := {"square": _square_camera(village), "close": _close_camera(village), "hair": _hair_camera(village)}
+	var on_path := player.global_position
+	var on_grass := _on_ground(village, on_path + Vector3(5.0, 0.0, -6.0))
+	cameras["grass"] = _character_camera(village, on_grass)
 	for frame in 10:
 		await physics_frame
 	village.process_mode = Node.PROCESS_MODE_DISABLED
@@ -118,6 +123,7 @@ func _render_all(out: String, hour: float, views: Array[String], cases: Array[St
 	var times := {}
 	for view in views:
 		cameras[view].current = true
+		player.global_position = on_grass if view == "grass" else on_path
 		times[view] = {}
 		for case in cases:
 			settings.reset()
@@ -169,11 +175,20 @@ func _close_camera(village: Village) -> Camera3D:
 			["res://scenes/world/props/barrel.tscn", Vector3(-1.5, 0.0, -0.6)]]:
 		var node: Node3D = load(prop[0]).instantiate()
 		village.add_child(node)
-		var spot: Vector3 = at + prop[1]
-		var ground := village.get_world_3d().direct_space_state.intersect_ray(
-				PhysicsRayQueryParameters3D.create(spot + Vector3.UP * 5.0, spot + Vector3.DOWN * 5.0))
-		node.global_position = ground.get("position", spot)
+		node.global_position = _on_ground(village, at + prop[1])
+	return _character_camera(village, at)
+
+
+## The whole of a character that stands at [param at].
+func _character_camera(village: Village, at: Vector3) -> Camera3D:
 	return _camera(village, at + Vector3(0.9, 1.7, 3.0), at + Vector3(-0.35, 1.25, 0.0), 50.0)
+
+
+## [param spot] put on the ground under or over it.
+func _on_ground(village: Village, spot: Vector3) -> Vector3:
+	var ground := village.get_world_3d().direct_space_state.intersect_ray(
+			PhysicsRayQueryParameters3D.create(spot + Vector3.UP * 5.0, spot + Vector3.DOWN * 5.0))
+	return ground.get("position", spot)
 
 
 ## The same character's head and shoulders, with the oak behind.

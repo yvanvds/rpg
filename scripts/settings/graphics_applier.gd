@@ -216,6 +216,11 @@ func _apply_renderer(ids: Array[String]) -> void:
 		_tell("sdfgi_rays", gi[0], RenderingServer.environment_set_sdfgi_ray_count.bind(gi[0]))
 		_tell("gi_half_resolution", gi[1], RenderingServer.gi_set_use_half_resolution.bind(gi[1]))
 		_tell("voxel_gi_quality", gi[2], RenderingServer.voxel_gi_set_quality.bind(gi[2]))
+	if "gi" in ids:
+		# SDFGI replaces the ambient light; the painterly shaders put some of
+		# it back (painterly_light.gdshaderinc). VoxelGI adds to it instead.
+		var fill := 1.0 if settings.get_value("gi") == SettingsCatalog.SDFGI else 0.0
+		_tell("gi_fill", fill, RenderingServer.global_shader_parameter_set.bind(&"gi_fill", fill))
 	if "contact_shadows" in ids:
 		# The renderer reads these two every frame; there is no other way in.
 		ProjectSettings.set_setting(CONTACT_SHADOW + "enabled", _is_on("contact_shadows"))

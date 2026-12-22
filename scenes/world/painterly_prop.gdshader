@@ -117,5 +117,6 @@ void light() {
 	float n_dot_l = dot(NORMAL, LIGHT);
 	vec3 light = LIGHT_COLOR / PI;
 	DIFFUSE_LIGHT += light * painterly_lit(n_dot_l, ATTENUATION);
+	DIFFUSE_LIGHT += painterly_gi_fill(light, LIGHT_IS_DIRECTIONAL);
 	SPECULAR_LIGHT += light * ATTENUATION * painterly_highlights(NORMAL, LIGHT, VIEW, n_dot_l);
 }

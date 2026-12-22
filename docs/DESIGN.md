@@ -3566,7 +3566,8 @@ cartoonish.
     the skin scatter, the vertex-colour occlusion and the body zones are the
     characters' alone. Ambient light, shadows and fog come from the
     [shared environment](#palette-and-lighting) as for everything else, so
-    it follows the day and night cycle.
+    it follows the day and night cycle. With SDFGI on, the banded light also
+    fills the shade ([Settings](#settings), #251).
   - **Materials**: one `ShaderMaterial` per surface in
     `assets/characters/base_body/` (`body_skin`, `underwear`, `eyes`,
     `eyebrows`, `eyelashes`), which the `.glb`'s import settings put on its
@@ -4642,22 +4643,45 @@ A frame at 1920 × 1080 on an RTX 5070 Laptop GPU, in milliseconds (16.7 is
 | | Square | Character |
 |---|---|---|
 | Defaults (medium) | 1.0 | 1.5 |
-| SDFGI | 2.6 | 3.5 |
-| SSAO | 1.7 | 2.2 |
-| SSIL | 1.6 | 2.2 |
-| SSR | 1.6 | 2.0 |
-| Contact shadows | 1.5 | 1.9 |
-| Volumetric fog | 1.3 | 1.6 |
-| Glow | 1.3 | 1.7 |
-| Low | 0.7 | 0.9 |
-| High | 2.9 | 3.8 |
-| Ultra | 6.2 | 7.6 |
+| SDFGI | 2.8 | 3.8 |
+| SSAO | 1.7 | 2.3 |
+| SSIL | 1.7 | 2.4 |
+| SSR | 1.6 | 2.1 |
+| Contact shadows | 1.5 | 2.1 |
+| Volumetric fog | 1.2 | 1.7 |
+| Glow | 1.2 | 1.8 |
+| Low | 0.7 | 1.0 |
+| High | 2.7 | 4.0 |
+| Ultra | 6.4 | 7.9 |
 
 What the techniques do to the current art: the hair, the leaves and the
-terrain hold up with each of them. SDFGI is too strong on the painterly
-shaders: it tints shaded skin orange and shaded bark green (#251).
-Reflections and glow show little by day, because hardly anything in the
-village is smooth or bright enough yet.
+terrain hold up with each of them. Reflections and glow show little by day,
+because hardly anything in the village is smooth or bright enough yet.
+
+**Shade with global illumination** (#251). SDFGI takes the place of the
+ambient light, the even blue-grey that keeps skin and bark their own colour in
+shade. What it measures instead is much darker and has the ground's colour,
+and light from the sky's ground half leaks up through the terrain, which is
+one thin sheet. So shaded skin went orange, or brown at dusk, and bark olive.
+Three things put it right, none of which does anything with SDFGI off:
+
+- The painterly shaders add a soft, cool **fill light** while SDFGI is on
+  (`painterly_gi_fill()` in
+  [`painterly_light.gdshaderinc`](../scenes/shaders/painterly_light.gdshaderinc)):
+  part of the ambient light, as bright as the sun is. A shader can neither
+  read nor weaken SDFGI's own light. `GraphicsApplier` tells the shaders
+  through the global uniform `gi_fill`.
+- The sun bounces less off the ground (the sun's `light_indirect_energy`,
+  0.3 in `world_environment.tscn`).
+- SDFGI's occlusion is on there, which stops most of the leak.
+
+SDFGI's own energy (0.5 to 2) and bounce feedback (none) were tried first, and
+did not bring the colour back. Materials that are not painterly (the starter sets'
+props and the terrain) get no fill, so they are still darker with SDFGI than
+without, most of all at dusk and at night (#252). By day and at dusk, on dirt
+and on grass:
+
+![A character on dirt and on grass, by day and at dusk: the defaults, and SDFGI and ultra before and after #251](images/settings_sdfgi_shade.jpg)
 
 ### Anti-aliasing
 

@@ -14,6 +14,7 @@
 //     float n_dot_l = dot(NORMAL, LIGHT);
 //     vec3 light = LIGHT_COLOR / PI;
 //     DIFFUSE_LIGHT += light * painterly_lit(n_dot_l, ATTENUATION);
+//     DIFFUSE_LIGHT += painterly_gi_fill(light, LIGHT_IS_DIRECTIONAL);
 //     SPECULAR_LIGHT += light * ATTENUATION * painterly_highlights(NORMAL, LIGHT, VIEW, n_dot_l);
 //
 // light() reads NORMAL after fragment() has applied its NORMAL_MAP, so a
@@ -33,6 +34,13 @@ uniform float rim_width : hint_range(0.0, 1.0) = 0.35;
 
 uniform float highlight_strength : hint_range(0.0, 2.0) = 0.0;
 uniform float highlight_size : hint_range(0.0, 1.0) = 0.12;
+
+// 1 while SDFGI lights the scene, else 0: GraphicsApplier sets it with the
+// player's global illumination (project.godot has the default's).
+global uniform float gi_fill;
+// The fill light painterly_gi_fill() adds, for a sun of energy 1.
+uniform vec4 gi_fill_color : source_color = vec4(0.72, 0.78, 0.86, 1.0);
+uniform float gi_fill_strength : hint_range(0.0, 2.0) = 0.55;
 
 float banded(float value) {
 	float scaled = clamp(value, 0.0, 1.0) * bands;
@@ -57,4 +65,20 @@ vec3 painterly_highlights(vec3 normal, vec3 light_dir, vec3 view, float n_dot_l)
 	float shine = smoothstep(1.0 - highlight_size * 0.1, 1.0 - highlight_size * 0.08,
 			dot(reflect(-light_dir, normal), view));
 	return rim_color.rgb * rim * rim_strength + vec3(shine * highlight_strength);
+}
+
+// The soft, cool light from all round that fills the shade while SDFGI is on
+// (#251), and nothing without it. SDFGI takes the place of the environment's
+// ambient light, whose even blue-grey keeps skin and bark their own colour in
+// shade; what it measures instead is much darker and has the ground's colour.
+// A shader cannot read or weaken SDFGI's light, so this puts part of the
+// ambient light back on top. [light] is the sun's (light()'s LIGHT_COLOR /
+// PI), and the fill is as bright as that, so it dims at night with it; its
+// shadows do not take it away.
+vec3 painterly_gi_fill(vec3 light, bool directional) {
+	if (!directional) {
+		return vec3(0.0);
+	}
+	float brightness = dot(light, vec3(0.2126, 0.7152, 0.0722));
+	return gi_fill * gi_fill_strength * brightness * gi_fill_color.rgb;
 }

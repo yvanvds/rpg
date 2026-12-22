@@ -202,6 +202,18 @@ func test_voxel_gi_shows_only_when_chosen() -> void:
 	assert_false(voxel_gi.visible)
 
 
+func test_the_painterly_shaders_fill_the_shade_only_with_sdfgi() -> void:
+	var state: Dictionary = _settings.applier.renderer_state
+	_settings.set_value("gi", "sdfgi")
+	assert_eq(state.gi_fill, 1.0)
+	_settings.set_value("gi", "voxel_gi")
+	assert_eq(state.gi_fill, 0.0, "VoxelGI leaves the ambient light")
+	_settings.apply_preset("ultra")
+	assert_eq(state.gi_fill, 1.0)
+	_settings.reset()
+	assert_eq(state.gi_fill, 0.0)
+
+
 func test_characters_are_kept_out_of_the_built_light() -> void:
 	var skinned := MeshInstance3D.new()
 	skinned.skin = Skin.new()
