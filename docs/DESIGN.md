@@ -4806,8 +4806,8 @@ as one line naming the file.
   [open question](#open-questions)), `age`, `role`, `faction` (an id, or
   `""` for none), `appearance`, `personality`, `speech_style`, `backstory`,
   `secrets`, `goals` and `knows` (lists of strings; `knows` is for personal
-  knowledge; `secrets` [may be empty](design/npcs.md#every-resident-has-a-full-sheet),
-  once #257 lets it), `scopes` (`{scope id: depth}`, each `deep`, `common` or
+  knowledge; `secrets` is required but
+  [may be empty](design/npcs.md#every-resident-has-a-full-sheet)), `scopes` (`{scope id: depth}`, each `deep`, `common` or
   `rumour`), `relationships`
   (`{"npcs": {id: attitude}, "factions": {id: attitude}}`, and optionally
   `"ties": {npc id: "kin" or "friend"}` for the few who hear its

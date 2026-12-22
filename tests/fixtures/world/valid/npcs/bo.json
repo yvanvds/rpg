@@ -18,9 +18,7 @@
 	"personality": "BO_PERSONALITY",
 	"speech_style": "Quick.",
 	"backstory": "Born here.",
-	"secrets": [
-		"BO_SECRET"
-	],
+	"secrets": [],
 	"goals": [
 		"BO_GOAL"
 	],

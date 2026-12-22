@@ -44,7 +44,8 @@ for the time of day, waits 4 to 10 s, and wanders to another spot within 2 m
   there is no downside to writing the sheets over time.
 - **Not everyone has a secret, or a quest seed**: a minority has them. A sheet
   without a quest seed leaves `quest_seed` out. A sheet without a secret has an
-  empty `secrets` list, which `WorldData` still refuses (#257).
+  empty `secrets` list: the field stays required, so that having none is written
+  down and not forgotten.
 
 ### Known costs
 
