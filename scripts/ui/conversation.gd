@@ -1,7 +1,7 @@
 class_name Conversation
 extends CanvasLayer
 ## The conversation UI (scenes/ui/conversation.tscn): free-text talk with an
-## NPC in the world (docs/DESIGN.md, "Conversation").
+## NPC in the world (docs/design/conversation.md).
 ##
 ## It is the design system's Dialogue (design_system/components/Dialogue): a
 ## framed panel docked at the bottom centre, at most
@@ -29,7 +29,7 @@ extends CanvasLayer
 ## Bread.") and in the history. Rejected actions only go to the debug
 ## console.
 ##
-## Quests (docs/DESIGN.md, "Quests") come out of the talk: an accepted
+## Quests (docs/design/quests.md) come out of the talk: an accepted
 ## offer_quest shows a quest card in the panel, a parchment with the title,
 ## the giver, the description, the objectives and the reward, with Accept
 ## and Decline under it. The player may also agree in words: the NPC's
@@ -56,7 +56,7 @@ extends CanvasLayer
 ## [member end_delay_sec]), or when the NPC stops talking for another reason.
 ## The NPC then goes back to its schedule.
 ##
-## [b]A hearing[/b] (Hearing; docs/DESIGN.md, "The council hearing") is a
+## [b]A hearing[/b] (Hearing; docs/design/law.md, "The council hearing") is a
 ## conversation with several NPCs at once ([method open_hearing]). One of them
 ## answers each time: the porthole, the nameplate and the mood turn to that one, and
 ## [member npc] is who speaks now. There are no quests in it. When they have heard

@@ -1,6 +1,7 @@
 class_name Player
 extends CharacterBody3D
-## The third-person player (docs/DESIGN.md, "Camera and controls").
+## The third-person player (docs/design/player-character.md, "Camera and
+## controls").
 ##
 ## Moves relative to the camera, turns the model to face where it goes, and
 ## plays idle, walk or run by speed. The camera sits over the shoulder on a

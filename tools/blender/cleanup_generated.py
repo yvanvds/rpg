@@ -83,12 +83,12 @@ next model; the run then exits 1.
 
 Asset IDs are the raw files' names (<id>_<n>). It builds the ones named with
 --only, all with --all, else those missing or draft in
-tools/asset_manifest.json, refuses to overwrite an approved one without
---force, and lists what it writes as draft (docs/DESIGN.md, "Asset
-lifecycle"): all four files of each model, with the provenance to make it
-again: the batch, the asset's id, the variant and the sha256 of the source
-image (<images>/<id>_<n>.png; by default the directory above <in>). With --out elsewhere than the default,
-the manifest is not read or written, unless --manifest names one.
+tools/asset_manifest.json, refuses to overwrite an approved one without --force,
+and lists what it writes as draft (docs/design/assets.md): all four files of
+each model, with the provenance to make it again: the batch, the asset's id, the
+variant and the sha256 of the source image (<images>/<id>_<n>.png; by default
+the directory above <in>). With --out elsewhere than the default, the manifest
+is not read or written, unless --manifest names one.
 
 --dry-run validates the batch, finds the raw models and prints the plan; it
 also runs outside Blender (python3 tools/blender/cleanup_generated.py

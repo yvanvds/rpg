@@ -1,5 +1,5 @@
-"""Builds the player's base body (docs/DESIGN.md, "Player character" and
-"Art direction").
+"""Builds the player's base body (docs/design/player-character.md and
+docs/design/art-direction.md).
 
     tools/blender/run.sh tools/blender/build_base_body.py [--only base_body] [--force] [--out DIR]
 
@@ -32,7 +32,7 @@ underwear, and writes to assets/characters/base_body/ (or DIR):
   eye colour through it.
 
 The body is one asset, "base_body" (tools/asset_manifest.json,
-docs/DESIGN.md, "Asset lifecycle"): a run builds it only when one of its
+docs/design/assets.md): a run builds it only when one of its
 files is missing or draft, or when it is named (--only base_body, or
 --all), and refuses to overwrite it while it is approved without --force
 (tools/blender/asset_manifest.py). With --out outside the repo, the
@@ -49,7 +49,7 @@ directory, so the approved body is not in the way).
 Every setting is in this file; nothing comes from a .blend, so a rerun writes
 the same files. The source assets are MPFB's CC0 base mesh, targets and rig,
 and the CC0 MakeHuman system assets pack (eyes, eyebrows, eyelashes, skins);
-see docs/DESIGN.md, "Tech choices".
+see docs/design/tech.md.
 """
 
 import argparse
@@ -156,20 +156,19 @@ IRIS_BRIGHTNESS = 0.8
 
 # --- Body zones -----------------------------------------------------------------
 #
-# The body is split into zones that a gear piece can hide (docs/DESIGN.md,
-# "Gear"): each Body and Underwear vertex carries its zone's index i in its
-# vertex colour's alpha, as (i + 0.5) / ZONE_LEVELS; an alpha of 1 (the eyes,
-# brows and lashes, which have no vertex colour) is no zone. A vertex's zone
-# is the one whose bones carry most of its weight. The head bone's vertices
-# are split three ways: MPFB's "ears" group is "ears"; in front of the ears
-# and below FACE_ABOVE_BROWS over the top of the eyebrows is "face"; the
-# rest (the cranium, the back of the head and the jaw behind the ears) is
-# "head". The hips stay apart from the torso, so a chest piece that stops at
-# the hip can hide the torso alone. The upper arm's vertices within
-# SHOULDER_SHARE of the way from the shoulder joint to the elbow are
-# "shoulders", the rest "upper_arms": a short sleeve hides the shoulders, so
-# the arm cannot show through the sleeve or the armpit when it comes down
-# from the rest pose.
+# The body is split into zones that a gear piece can hide (docs/design/gear.md):
+# each Body and Underwear vertex carries its zone's index i in its vertex
+# colour's alpha, as (i + 0.5) / ZONE_LEVELS; an alpha of 1 (the eyes, brows and
+# lashes, which have no vertex colour) is no zone. A vertex's zone is the one
+# whose bones carry most of its weight. The head bone's vertices are split three
+# ways: MPFB's "ears" group is "ears"; in front of the ears and below
+# FACE_ABOVE_BROWS over the top of the eyebrows is "face"; the rest (the
+# cranium, the back of the head and the jaw behind the ears) is "head". The hips
+# stay apart from the torso, so a chest piece that stops at the hip can hide the
+# torso alone. The upper arm's vertices within SHOULDER_SHARE of the way from
+# the shoulder joint to the elbow are "shoulders", the rest "upper_arms": a
+# short sleeve hides the shoulders, so the arm cannot show through the sleeve or
+# the armpit when it comes down from the rest pose.
 ZONE_LEVELS = 16
 ZONES = {
     "head": {"head"},
@@ -410,7 +409,7 @@ def asset_path(relative):
     path = os.path.join(location.get_user_data(), relative)
     if not os.path.isfile(path):
         sys.exit(f"build_base_body.py: missing {relative}; load the MakeHuman system assets pack "
-                 "(docs/DESIGN.md, \"Tech choices\")")
+                 "(docs/design/tech.md)")
     return path
 
 

@@ -1,6 +1,6 @@
 extends GutTest
 ## Tests for tools/blender/run.sh, the wrapper that runs build-time Blender
-## scripts headless (docs/DESIGN.md, "Tech choices"). Real Blender is never
+## scripts headless (docs/design/tech.md). Real Blender is never
 ## started: each test points BLENDER at a fake that prints a version, so these
 ## run in CI, which has no Blender.
 

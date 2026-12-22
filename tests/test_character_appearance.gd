@@ -1,6 +1,6 @@
 extends GutTest
 ## CharacterAppearance (scripts/characters/character_appearance.gd;
-## docs/DESIGN.md, "Player character"): it round-trips through
+## docs/design/player-character.md): it round-trips through
 ## to_dict/from_dict and refuses bad input with a reason; apply() sets the
 ## blend shapes, the joints, the head size, the skin colour and the eye
 ## colour (#46); bake() gives one plain skinned mesh per part that matches

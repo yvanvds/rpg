@@ -1,10 +1,10 @@
 extends GutTest
 ## The hair at each level of the player's anti-aliasing (#212;
-## scenes/characters/painterly_hair_strands.gdshader; docs/DESIGN.md, "Hair
-## and beards"): alpha to coverage with MSAA, and a plain cut, its fallback,
-## without. The game tells the shader through the global uniform
-## msaa_samples (GraphicsApplier). What the hair looks like is rendered only
-## with a display (xvfb-run, not --headless).
+## scenes/characters/painterly_hair_strands.gdshader; docs/design/hair.md):
+## alpha to coverage with MSAA, and a plain cut, its fallback, without. The game
+## tells the shader through the global uniform msaa_samples (GraphicsApplier).
+## What the hair looks like is rendered only with a display (xvfb-run, not
+## --headless).
 
 const BASE_BODY := preload("res://scenes/characters/base_body.tscn")
 const ENVIRONMENT := preload("res://scenes/env/world_environment.tscn")

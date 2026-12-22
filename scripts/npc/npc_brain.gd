@@ -10,7 +10,7 @@ extends RefCounted
 ## A turn builds the prompts (NpcPromptBuilder) from the NPC's world data, asks the provider on the smart
 ## tier for a reply matching [constant RESPONSE_SCHEMA], then validates every
 ## proposed action with the NpcActionRegistry ("AI proposes, engine
-## disposes", docs/DESIGN.md). Accepted actions are applied; rejected ones
+## disposes", docs/design/runtime-ai.md). Accepted actions are applied; rejected ones
 ## are dropped with a logged reason. A failed or unusable reply never raises:
 ## the turn falls back to a "seems lost in thought" line.
 ##

@@ -1,6 +1,6 @@
 extends GutTest
 ## End-to-end: items in the village (scenes/world/village.tscn;
-## docs/DESIGN.md, "Items").
+## docs/design/items.md).
 ##
 ## - The material pickups stand on the ground where the player can walk.
 ## - The player walks (camera yaw and the move actions, real physics) to

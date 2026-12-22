@@ -1,8 +1,8 @@
 extends CleanupTest
-## The procedural hair tool, tools/blender/build_hair.py (#203; docs/DESIGN.md,
-## "Hair and beards"), run by Blender into a scratch directory (skipped when
-## Blender is not installed). The styles it wrote to assets/hair/ are tested
-## as the game wears them in tests/assets/test_long_hair.gd.
+## The procedural hair tool, tools/blender/build_hair.py (#203;
+## docs/design/hair.md), run by Blender into a scratch directory (skipped when
+## Blender is not installed). The styles it wrote to assets/hair/ are tested as
+## the game wears them in tests/assets/test_long_hair.gd.
 ##
 ## - It builds every style in tools/blender/hair/ and the strand texture they
 ##   share: a valid sidecar each (soft, in strands, naming the old ids it
@@ -61,7 +61,7 @@ const TAILED := "hair_low_ponytail"
 ## scratch directory is emptied before each test).
 const BUILT := "user://test_build_hair/"
 ## The most triangles a style may have at each level of detail
-## (docs/DESIGN.md, "Hair and beards"; approved with #202's look).
+## (docs/design/hair.md; approved with #202's look).
 const BUDGET: Array[int] = [25000, 8000, 2500]
 ## The neutral body's chin and collar (y, metres; build_hair.py's
 ## HEAD_DOWN_TO and BODY_FROM): rigid on the head above the one, following

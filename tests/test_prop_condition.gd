@@ -1,5 +1,5 @@
 extends GutTest
-## Per-instance wear on props (#89; docs/DESIGN.md, "Art direction"):
+## Per-instance wear on props (#89; docs/design/art-direction.md):
 ## PropCondition (scripts/world/prop_condition.gd) sets the painterly prop
 ## shader's instance uniform `wear`, which weathers the prop through its
 ## condition mask (R cavities, G edges, B metal). A prop without a mask

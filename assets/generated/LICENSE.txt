@@ -5,8 +5,8 @@ Made for this project: images by Z-Image Turbo from the batch files in
 asset_batches/; the models made 3D by Pixal3D and cleaned up by
 tools/blender/cleanup_generated.py, the textures finished by
 tools/asset_pipeline/finish_textures.py (docs/ASSET_PIPELINE.md). Neither
-model's licence claims what it makes; see docs/DESIGN.md, "AI pipeline
-licences".
+model's licence claims what it makes; see docs/design/art-direction.md, "AI
+pipeline licences".
 
 License:
 CC0 1.0 Universal (CC0 1.0)

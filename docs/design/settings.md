@@ -1,0 +1,169 @@
+# Settings
+
+The player's settings, and the graphics techniques they switch.
+
+The player's settings (#214): one window, opened with **Settings** in the
+main menu and with **Esc** in the game (until there is a pause menu). It has
+two tabs, Graphics and Interface. Controls, audio and gameplay settings come
+later.
+
+![The settings window in the village, with the ultra preset](../images/ui_settings.jpg)
+
+- **The window** (`SettingsScreen`, `scenes/ui/settings_screen.tscn`) is a
+  `BvWindow` with a `BvField` per setting, one column, under section
+  headings. A change is applied and saved at once; there is no Apply. In the
+  game it stands at the right with no scrim, so the player sees what a
+  setting does while changing it, and the game clock is paused, so the light
+  stays the same meanwhile. Over the main menu it is modal. "Restore
+  defaults" is in the footer.
+- **The catalogue** (`SettingsCatalog`, `scripts/settings/`) lists every
+  setting: its id, tab, section, label, hint, what it can be and its
+  default. The window, the file and the checks follow from it, so a new
+  setting is one entry there (with its value in each preset, when presets
+  should set it) and the line that applies it.
+- **The `GameSettings` autoload** holds the values and saves them in
+  `user://settings.json`, never in the repo: only what differs from the
+  defaults. A value that is unknown or wrong falls back to its default, and
+  a damaged file to all of them. A script run with `godot -s` (the build
+  tools and the tests) neither reads nor writes the file: it gets the
+  defaults, so a committed render never depends on who made it.
+- **`GraphicsApplier` is the one place that applies graphics settings**: to
+  the renderer, the window, every `WorldEnvironment`, `Camera3D` environment,
+  `DirectionalLight3D` and `VoxelGI`, the main viewport and the `SubViewport`s
+  in the group `game_viewport` (the character creator's preview). What enters
+  the tree later gets the current settings as it enters. Other viewports
+  (icons, portraits) keep their own quality.
+- **A setting only turns a technique on or off and picks its quality.** How
+  it looks, such as the fog's density or the glow's threshold, is in
+  [`world_environment.tscn`](../../scenes/env/world_environment.tscn), whose
+  techniques are all off.
+
+| Section | Settings |
+|---|---|
+| Lighting | global illumination (off, SDFGI, or VoxelGI, offered only where the scene has one) and its quality; ambient occlusion (SSAO); indirect light (SSIL); reflections (SSR); contact shadows of the sun; volumetric fog: each off, low, medium, high or ultra; glow, on or off |
+| Shadows | shadow quality: the sun's atlas (2048, 4096, 8192, 8192 px), the filter, and how far the sun's shadows reach (0.6, 1, 1.5 and 2 times the scene's 80 m). The near splits stay where they are in metres, so near shadows stay as sharp |
+| Quality | render scale (50 to 100%) and what upscales it (bilinear, FSR 1, FSR 2); anti-aliasing (MSAA off, 2×, 4× or 8×) and edge smoothing (off, FXAA or SMAA), see [Anti-aliasing](#anti-aliasing); model detail (the mesh LOD threshold: 2, 1, 0.5 or 0.25 px) |
+| Display | window mode (windowed, borderless, fullscreen), window size, V-Sync, frame rate cap |
+| Interface tab | interface scale, reduce motion |
+
+- **Presets** set the Lighting, Shadows and Quality sections. **Medium is the
+  default and the game's look as it was before there were settings**: every
+  technique off. Low lowers shadows, model detail and render scale (75%), and
+  smooths edges with SMAA instead of MSAA. High adds ambient occlusion,
+  indirect light, contact shadows, glow and SMAA. Ultra has every technique
+  on, with 8× MSAA and SMAA. Settings that are no preset's read "Custom".
+- **Multi-bounce ambient occlusion** (Godot 4.8) is on in `project.godot`; it
+  was off, as in every project made before 4.8. The renderer reads it only at
+  start, so it is no setting. With SSAO off it changes nothing that shows.
+- **Characters** are kept out of what SDFGI builds (`gi_mode` dynamic, for
+  every skinned mesh and everything on a skeleton's bones, such as a held weapon
+  or a helmet): they take bounced light, but leave no ghost behind when they
+  walk on.
+- **Contact shadows are not blurred** (`shadow_contact_shadows_blur` 0): the
+  blur is a noise pattern that only temporal anti-aliasing hides.
+
+[`tools/review_graphics_settings.gd`](../../tools/review_graphics_settings.gd)
+renders the village with each technique on alone and with the presets, and
+times a frame of each. By day, over the square and by the entrance path:
+
+![The square: each technique alone, and the high and ultra presets](../images/settings_techniques_square.jpg)
+
+![A character, an oak and a berry bush: each technique alone, and the high and ultra presets](../images/settings_techniques_close.jpg)
+
+A frame at 1920 × 1080 on an RTX 5070 Laptop GPU, in milliseconds (16.7 is
+60 fps), each technique at high:
+
+| | Square | Character |
+|---|---|---|
+| Defaults (medium) | 1.0 | 1.5 |
+| SDFGI | 3.1 | 3.8 |
+| SSAO | 1.7 | 2.3 |
+| SSIL | 1.7 | 2.4 |
+| SSR | 1.6 | 2.1 |
+| Contact shadows | 1.5 | 2.1 |
+| Volumetric fog | 1.2 | 1.7 |
+| Glow | 1.2 | 1.8 |
+| Low | 0.7 | 1.0 |
+| High | 2.7 | 4.0 |
+| Ultra | 6.5 | 8.0 |
+
+What the techniques do to the current art: the hair, the leaves and the
+terrain hold up with each of them. Reflections and glow show little by day,
+because hardly anything in the village is smooth or bright enough yet.
+
+**Shade with global illumination** (#251, #252, #254). SDFGI takes the place of the
+ambient light, the even blue-grey that keeps skin and bark their own colour in
+shade. What it measures instead is much darker and has the ground's colour,
+and light from the sky's ground half leaks up through the terrain, which is
+one thin sheet. So shaded skin went orange, or brown at dusk, bark olive,
+and props and the ground nearly black at dusk and at night.
+Four things put it right, none of which does anything with SDFGI off:
+
+- The painterly shaders add a soft, cool **fill light** while SDFGI is on
+  (`painterly_gi_fill()` in
+  [`painterly_light.gdshaderinc`](../../scenes/shaders/painterly_light.gdshaderinc)):
+  part of the ambient light, as bright as the sun is by day and at dusk. As
+  the sun fades to moonlight it dims less than the sun does (`gi_fill_night`,
+  #254), because the ambient light does too; without that, characters and
+  bark were darker at night than with SDFGI off. A shader can neither
+  read nor weaken SDFGI's own light. `GraphicsApplier` tells the shaders
+  through the global uniform `gi_fill`. Taking this fill from the fill lights
+  below was tried: scaled for the day, it was too bright at dusk and at night.
+- Every other material (the starter sets' props, the terrain) has no shader of
+  ours to do that in, so three **fill lights** do it: `GiFill1` to `GiFill3` in
+  `world_environment.tscn`, in the group `gi_fill_light`, which
+  `GraphicsApplier` shows only with SDFGI. They are directional lights
+  without shadows, highlights or bounce, from three sides and low (10°), so
+  they light upright sides evenly and the ground about half as much, which
+  is what each lacks. They have the ambient light's colour, and `SunCycle`
+  dims them at night as it dims the ambient light. The painterly shaders
+  ignore them (`painterly_light()`), and know them by having no specular
+  light: **a sun must have some**.
+- The sun bounces less off the ground (the sun's `light_indirect_energy`,
+  0.3 in `world_environment.tscn`).
+- SDFGI's occlusion is on there, which stops most of the leak.
+
+SDFGI's own energy (0.5 to 2) and bounce feedback (none) were tried first, and
+did not bring the colour back. The painterly shaders' fill, by day and at dusk,
+on dirt and on grass (before the fill lights):
+
+![A character on dirt and on grass, by day and at dusk: the defaults, and SDFGI and ultra before and after #251](../images/settings_sdfgi_shade.jpg)
+
+The fill lights, by day, at dusk and at night:
+
+![The barrel, the bushes and the ground by day, at dusk and at night: the defaults, and SDFGI and ultra before and after #252](../images/settings_sdfgi_fill_lights.jpg)
+
+The painterly shaders' fill at dusk, at sunset and at night:
+
+![A character, bark and a barrel at 19:00, 20:00 and 23:00: the defaults, and SDFGI and ultra before and after #254](../images/settings_sdfgi_night_fill.jpg)
+
+## Anti-aliasing
+
+Two settings (#212), because they smooth different edges:
+
+- **MSAA** (off, 2×, 4×, 8×; 4× by default) smooths the outlines of models,
+  and the hair's strands through alpha to coverage. Without it the hair falls
+  back to a plain cut ([Hair and beards](hair.md)).
+- **Edge smoothing** (off, FXAA, SMAA; off by default) is a filter over the
+  finished image. It is what smooths the other cut-out materials: the leaf
+  cards, eyebrows and eyelashes are cut with an alpha scissor, so their edges
+  are equally hard at every MSAA level. SMAA keeps the painting sharp; FXAA
+  softens it a little.
+- **TAA is not offered.** It smeared faces while the camera moved, and leaves
+  in the wind, whose sway gives the renderer no motion vectors.
+
+![The hair, brows, lashes and an oak's leaves at each level of anti-aliasing](../images/settings_anti_aliasing.jpg)
+
+In milliseconds a frame, as above:
+
+| | Square | Character |
+|---|---|---|
+| MSAA off | 0.8 | 1.2 |
+| MSAA off, SMAA | 0.9 | 1.2 |
+| MSAA 2× | 0.9 | 1.3 |
+| MSAA 4× (default) | 1.0 | 1.5 |
+| MSAA 4×, SMAA | 1.1 | 1.6 |
+| MSAA 8× | 1.1 | 1.7 |
+
+FXAA costs no more than SMAA. The icons, portraits and review renders keep
+4× MSAA, whatever the player chose.

@@ -1,6 +1,6 @@
 class_name Crafter
 extends RefCounted
-## AI-judged crafting (docs/DESIGN.md, "Crafting"): the player picks
+## AI-judged crafting (docs/design/crafting.md): the player picks
 ## materials from their pack and describes what they try to make; the
 ## runtime AI judges whether it works and what comes out, and the engine
 ## holds the result to the game's rules (CraftingRules) before it changes
@@ -27,8 +27,7 @@ const WorldDataScript := preload("res://scripts/world/world_data.gd")
 const SETTING_TIER := "rpg/crafting/tier"
 ## The most characters the system prompt and the user message may have
 ## together, with every material chosen (about 3,000 tokens). A test holds
-## the authored data to it. It was 9,000 until #76 (docs/DESIGN.md,
-## "Crafting").
+## the authored data to it. It was 9,000 until #76 (docs/design/crafting.md).
 const CHAR_BUDGET := 12000
 ## The longest intent the player can type.
 const INTENT_MAX := 300

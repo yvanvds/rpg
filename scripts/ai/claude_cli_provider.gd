@@ -27,8 +27,8 @@ extends AiProvider
 ## same path for every player, which tells the model nothing about them (#188).
 ## It exists on every Linux system, and only root can put a file in it or in /,
 ## its only parent. Not / itself: there the smart tier named an unknown item in
-## nearly twice as many quest offers (docs/DESIGN.md, "Runtime AI providers").
-## The process is launched through [constant LAUNCH_SCRIPT]:
+## nearly twice as many quest offers (docs/design/runtime-ai.md, "Runtime AI
+## providers"). The process is launched through [constant LAUNCH_SCRIPT]:
 ## OS.execute has no working-dir or environment argument, and [code]exec[/code]
 ## keeps the pid the CLI's own, so a timeout can kill it. Without stdin from
 ## /dev/null `claude -p` waits 3 s for stdin data on every call.

@@ -3,8 +3,9 @@ extends LlmTest
 ## is all but sure that it was the player who robbed him, but did not see it. The
 ## player either leaves the hearing without a word, or gives an account of themselves
 ## that someone can vouch for, which gets them a milder verdict. Prints every word
-## and lean (docs/DESIGN.md, "The council hearing"). Skipped in CI and when `claude`
-## is missing (see tests/llm_test.gd). Uses the owner's quota: 15 smart-tier requests.
+## and lean (docs/design/law.md, "The council hearing"). Skipped in CI and when
+## `claude` is missing (see tests/llm_test.gd). Uses the owner's quota: 15 smart-tier
+## requests.
 
 const WorldDataScript := preload("res://scripts/world/world_data.gd")
 const RUNS := 3

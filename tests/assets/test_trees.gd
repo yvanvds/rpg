@@ -1,5 +1,5 @@
 extends GutTest
-## The procedural trees and bushes (docs/DESIGN.md, "Trees and foliage",
+## The procedural trees and bushes (docs/design/trees-and-foliage.md,
 ## #92): tools/generate_trees.gd builds each species in data/trees/ with
 ## Cosmo Tree Gen (addons/cosmo_tree_gen/) into assets/trees/<id>.scn, in
 ## our own materials: the bark in the prop shader, the leaf cards in the

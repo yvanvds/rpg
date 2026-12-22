@@ -1,12 +1,11 @@
 extends GutTest
-## The long and braided procedural hairstyles (#221; docs/DESIGN.md, "Long
-## and braided procedural hairstyles"): the styles tools/blender/
+## The long and braided procedural hairstyles (#221; docs/design/hairstyles.md,
+## "Long and braided procedural hairstyles"): the styles tools/blender/
 ## build_hair.py wrote to assets/hair/ from their data files in
 ## tools/blender/hair/, as the game wears them (tests/assets/test_build_hair.gd
-## tests the tool, the twin braids' mirrored braid too). An asset test
-## (#237): the old ids they replaced, and Elowen, whose sheet named the
-## bust's straight hair, wearing the new one, are in
-## tests/test_character_hair.gd.
+## tests the tool, the twin braids' mirrored braid too). An asset test (#237):
+## the old ids they replaced, and Elowen, whose sheet named the bust's straight
+## hair, wearing the new one, are in tests/test_character_hair.gd.
 ##
 ## - Each is soft and drawn in strands, rides the joints the body shapes
 ##   move, and has its levels of detail within the budget, skinned to the

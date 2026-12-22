@@ -1,6 +1,6 @@
 extends SceneTree
 ## Renders what tools/generate_trees.gd made, for review by eye before a
-## species is approved (docs/DESIGN.md, "Trees and foliage"): each tree or
+## species is approved (docs/design/trees-and-foliage.md): each tree or
 ## bush at LOD0, in its own materials (the bark in the prop shader, the
 ## leaves in the foliage shader), next to the base body for scale and style,
 ## on a patch of ground under the game's environment with shadows.

@@ -1,0 +1,411 @@
+# Player character
+
+The player's body: the base body, its sliders, the races, the character creator
+and the animations; and the camera and the controls. What the body wears is in
+[Gear](gear.md), its hair in [Hair and beards](hair.md).
+
+- A **blank slate**, created by the player.
+- **Races**: the first playable races are **human, elf and dwarf**. Human is
+  the base body as it is; an elf is taller and slimmer, with pointed ears; a
+  dwarf is short and broad, with short legs, and is the stress test for
+  everything that has to fit any body. Further races, among them a gnome and a
+  clockwork/automaton race as the steampunk entry point, are an
+  [open question](../DESIGN.md#open-questions).
+- NPCs may react differently to the player's race. This emerges from the runtime
+  prompts; it is not scripted. The NPC's system prompt (#55) has a short
+  section, "The player, as you see them", built by
+  `NpcPromptBuilder.player_text` from the player's appearance and name:
+  - **Race**: "They are an elf." (the race's name from `races.json`).
+  - **Build**, only when it is unusual for the race: a height or weight slider
+    at least halfway from the race's preset to the end of the race's range
+    (`VISIBLE_TRAITS`, `VISIBLE_TRAIT_SHARE`) reads "unusually tall",
+    "short", "heavyset" or "slender" *for that race* ("They are a dwarf,
+    unusually tall for a dwarf.", though shorter than most humans). The face
+    sliders, colours and worn gear are not described yet.
+  - **Name**: given only once the NPC has learnt it, that is, when its
+    [memory](npcs.md#npc-memory) holds the name as a whole word (in any case) in a
+    fact, the summary or a remembered line ("You have learnt their name:
+    Tamsin."); until then the prompt says "You do not know their name, unless
+    they tell you." A name told in the current conversation is in the user
+    message at once and in the system prompt from the next turn. The name is
+    cut at 32 characters, the creator's limit. A name that is also a common
+    word ("Hope") counts as learnt once the word is remembered: a slip
+    towards an NPC that knows the name, accepted for a simple rule.
+
+  No look (the plain base body) and no name leave the section out.
+
+Decided on 2026-12-12. The base body is built and is the player's model
+(#35, a look test the owner judges), its body and face sliders and the
+baked appearance are built (#36), and so are the races (#37), the eye
+colour (#46), the character creator (#38) and gear fitting (#39).
+The player is the base body baked to the look made in the creator, and so
+are the NPCs of the playable races, each to the look its sheet gives (#41);
+an NPC of another race (Fizzwick, a gnome) is still a KayKit character (see
+[Art direction](art-direction.md)).
+
+- **One parametric base body** for every humanoid: an MPFB (MakeHuman's
+  Blender add-on) human, whose core assets are CC0, in underwear, on **one
+  game rig** with one animation set. Built (#35) by
+  [`tools/blender/build_base_body.py`](../../tools/blender/build_base_body.py)
+  with the headless Blender and MPFB toolchain (#34; see
+  [Tech choices](tech.md)) into `assets/characters/base_body/`, and
+  used through `scenes/characters/base_body.tscn`:
+  - **Neutral**: MPFB's default macros (gender, age, weight, muscle and race
+    mix all in the middle), with height at 0.6, so it stands about 1.80 m.
+  - **Lightly stylised proportions**, as MPFB targets baked into the mesh: a
+    slightly larger head (the head-scale targets at 0.3–0.35) and hands
+    (hand-scale at 0.35), slightly larger eyes and feet, and a smaller,
+    simpler nose and mouth. The weights are in the script's `STYLE_TARGETS`.
+  - **Parts**: the body, low-poly eyes, eyebrows (eyebrow001) and eyelashes
+    (eyelashes01) from the CC0 MakeHuman system assets, and simple underwear
+    (a band top and shorts) cut from the body's own faces by the script, so
+    it carries the body's UVs and weights. Hair and beards are separate
+    pieces ([Hair and beards](hair.md)). The look is in
+    [Art direction](art-direction.md).
+  - **Rig**: MPFB's game-engine rig (53 bones), exported at 1 unit = 1 m
+    facing +Z. Every part (body, underwear, eyes, eyebrows, eyelashes)
+    carries the slider blend shapes below.
+- **Body and face sliders** are blend shapes on that body (#36), defined as
+  data in [`data/characters/sliders.json`](../../data/characters/sliders.json)
+  (id, group, label, the blend shapes or bone it drives, min, max and
+  default), which `CharacterSliders` loads and validates (`WorldData`
+  reports its problems at startup):
+  - **Body** (15, plus head size): height, weight, muscle, feminine to
+    masculine, chest, shoulder width, waist, hips, torso length, leg length,
+    arm length, hand size, foot size, neck thickness and neck length.
+  - **Face** (30), in sub-groups: brows (height, angle, ridge), eyes (size,
+    spacing, height, tilt), nose (length, width, bridge, tip angle, nostrils,
+    depth), cheeks (cheekbones, fullness), jaw (width, angle), chin (length,
+    width, cleft, projection), mouth (width, height, corners, upper lip,
+    lower lip) and ears (size, angle, rotation, lobes). There is no eye-depth
+    slider: no MPFB target moves the eyeball, and pushing the lids alone
+    would push them through it.
+  - **Two-sided**: every shape slider runs from −1 to 1 and has two blend
+    shapes, `<id>_neg` and `<id>_pos`, the shapes at its two ends (MakeHuman's
+    "decr" and "incr" targets, which are not mirror images of each other); a
+    negative value drives the first, a positive value the second. Each end
+    is MPFB macro values (height, weight, muscle and gender run to MPFB's 0
+    and 1) or MPFB targets with weights, listed in the build script's
+    `BODY_SLIDERS` and `FACE_SLIDERS`. The exceptions are the race extras
+    (below): one-shape sliders, 0..1, whose one blend shape is named after
+    the slider.
+  - **The joints move with the shapes**: the build script refits the rig to
+    each shape and writes how far it moves each joint to
+    `assets/characters/base_body/blend_shapes.json`. `CharacterAppearance`
+    moves the skeleton's rests (and redoes the bind poses) to match, so
+    knees and elbows bend where the shaped body has them, and scales the
+    skeleton's motion scale with the hips' height above the `Root` bone
+    (the clips' hips track is in `Root`'s space, and some shapes, the
+    dwarf's among them, move `Root` up; #156). Every shape keeps the
+    soles where they were, so any body stands and walks on the ground.
+    The feet keep about their size while the legs scale, though, so on
+    legs shorter than the base body's the trailing ankle is lower at the
+    walk's toe-off, and the clip's downward-pointing toes went into the
+    ground (2.5 cm on the dwarf). A `ToeGround` modifier on the skeleton
+    (`scripts/characters/toe_ground.gd`, #159; on every body since #155,
+    as bigger feet's toes go in too) turns each foot's toes up at the
+    ball, every frame, just
+    enough to keep them out of the ground. Bigger feet also reach further
+    from the ankle to the ball, and the clips roll the foot over the ball
+    with the heel up at the same pitch on any foot, so the ball of a big
+    foot (the foot size slider at 1) went 2.4 cm into the ground in the
+    walk and 3.6 cm in the jog as the heel rose. Before the toes,
+    `ToeGround` turns each foot up at the ankle just enough to keep the
+    underside ahead of the ankle out of the ground (#164), short of
+    putting the heel in. Smaller feet are the mirror case: their ball
+    stayed off the ground as the heel rose, 1.4 cm above it in the jog
+    (the foot size slider at -1). So where a foot's underside ahead of
+    the ankle, toes included, reaches less far down than the base body's
+    would from the same ankle in the same pose (less what the foot's
+    ankle stands lower at rest), `ToeGround` turns it down at the ankle
+    by the difference (#168): fully where the base body's foot would be
+    within 1 cm of the ground, not at all from 4 cm up, so a swinging
+    foot keeps the clip's pitch; never below the floor, and at most 12°
+    (all of it would take 18° in the jog and more at the walk's toe-off,
+    which looks too pointed). Small feet then touch the ground with the
+    toes, about level with it, in the jog. The underside is the shaped
+    body's: the points furthest out in directions from ahead to down,
+    and the ball's underside, which bends with the toes as the skin
+    bends it; the base body's comes from the unshaped mesh. It turns
+    no bone but the feet and the toes, so the stride, the ground speed
+    and the planted feet stay the clip's.
+    Neither a build-time edit of the shared clip nor a scale could do it:
+    the bodies are shaped at play time, and at toe-off the leading foot
+    is already on the ground, so raising the hips would lift it off.
+  - **Face sliders never change the cranium**: a face shape that moves the
+    top of the head (within 3.5 cm of the crown) or the back of it (more
+    than 5 cm behind the head joint) by more than 2 mm fails the build. So
+    "face fullness" (MPFB's head-fat, which moves the back of the head) is
+    left out, and the ear-size targets run at 0.7. **Head size is a bone
+    scale** (the `Head` bone, 0.85–1.2). That is not the only thing that
+    changes the cranium, though: the height macro grows the whole head by
+    up to about 21% and shrinks it by up to 16%, and masculinity changes it
+    by about 4%. So the build script also fits each shape's change to the
+    cranium as a uniform scale about the head joint plus an offset, and
+    writes it to `blend_shapes.json` as the shape's `head` entry. A helmet
+    follows the bone scale and the sum of those fits (see [Gear](gear.md)).
+  - **Body zones**: the build script tags every body and underwear vertex
+    with a zone in its vertex colour's alpha, as `(index + 0.5) / 16`. The
+    zones are head, face, ears, neck, torso, hips, shoulders, upper arms,
+    forearms, hands, thighs, shins and feet. The eyes, brows and lashes have
+    no zone (alpha 1). A vertex takes the zone of its strongest bone, with
+    some exceptions:
+    - The head's vertices split into ears (MPFB's ear group), face (in front
+      of the ears and below the brows' top + 2 cm) and head.
+    - The hips (root and pelvis) stay apart from the torso, so a chest piece
+      that stops at the hip hides only the torso.
+    - The upper arm's first 36% from the shoulder is "shoulders", so a short
+      sleeve hides it.
+
+    The zone names, in index order, are written to
+    `assets/characters/base_body/zones.json`. The painterly shader cuts
+    away the zones in its `hidden_zones` instance parameter (a bit mask).
+  - **No guard rails**: any value within a slider's range is allowed, and
+    nothing nudges it towards a "nice" one.
+- **`CharacterAppearance`**
+  ([`scripts/characters/character_appearance.gd`](../../scripts/characters/character_appearance.gd))
+  holds one character's look: a race, the slider values (checked against
+  the race's ranges), a skin colour (a multiplier on the skin texture, set per instance
+  through the painterly shader's `instance_tint`), an eye colour (set per
+  instance on the eyes, through the eye shader's `eye_color`, which colours
+  only the irises: #46), a hairstyle and a beard (ids of
+  [Hair and beards](hair.md), `""` for none; a save without them
+  has none) and a hair colour, the hairstyle's and the beard's (#38, #43; a
+  save without it gets the default). The
+  colours are per-instance shader parameters, so they cost no material of
+  their own and survive `bake`. `set_color` keeps a colour at the 8 bits a
+  channel a save holds, so a saved look comes back exactly.
+  `randomize_sliders(rng, group)` and `reset_sliders(group)` (to the race's
+  preset) work on one slider group (a face group such as `face/nose`, or
+  `face` for all of them) or on every slider; `randomize_colors` and
+  `reset_colors` on the colours; `randomize_hair` (any hairstyle, and a
+  beard half the time, for every race) and `reset_hair` (none) on the
+  hairstyle and the beard.
+  `to_dict`/`from_dict` refuse an unknown race or slider, an out-of-range
+  value, a malformed colour or an unknown hairstyle or beard with a reason,
+  as the game data does.
+  `apply(model)` shapes a base-body instance live, and puts on its
+  hairstyle and beard (`CharacterHair`); `bake(model)` bakes it.
+  The debug scene `scenes/debug/character_sliders.tscn` has the model,
+  plain generated sliders, a race picker (which shows only the race's
+  sliders, within its ranges), Random and Reset (to the race's preset), and
+  a walk toggle; it is a test bench, not the creator.
+- **Races are a preset, slider ranges and race extras** on the same body
+  (#37), not models of their own: every race shares the one mesh, the one
+  rig, the one set of animations and the one set of gear.
+  [`data/characters/races.json`](../../data/characters/races.json) gives each
+  race an id, a name, a `preset` (slider values; a slider left out is at its
+  default), `ranges` (`[min, max]` per slider, where the race's range is
+  narrower than the slider's own) and `extras` (its race-only sliders).
+  `CharacterRaces` loads and validates it against the sliders, and
+  `WorldData` reports its problems at startup: every range must lie within
+  the slider's own, every preset value within the race's range, and no race
+  may set another race's extra.
+  - **Human**: the base body as it is: an empty preset and the full ranges.
+  - **Elf**: taller (about 1.96 m) and slimmer, with higher cheekbones and
+    a narrower jaw, chin and nose; its ranges cut off the heavy end of
+    weight, muscle, shoulders, neck, brow ridge, nose width, cheeks, jaw
+    and chin width, and the short end of height and chin length, so an elf
+    face runs longer and finer. Its extras are the **elf ears**: length,
+    point and tip angle (`elf_ear_length`, `elf_ear_point`,
+    `elf_ear_angle`).
+  - **Dwarf**: short (the preset stands about 1.37 m; the height slider
+    stops at −0.5 and leg length at 0, so the tallest dwarf is about
+    1.52 m), broad-shouldered, heavy, with short legs and arms, big hands, a
+    thick, short neck and a larger head. Its extras are a **dwarven build**
+    (`dwarf_build`, 0.3–1 for a dwarf: a broad, deep trunk, thick arms and
+    legs, broader hands and feet, a thicker neck and shorter legs, beyond
+    the shared sliders) and a **heavy brow** (`dwarf_brow`).
+    - **Arms as long for its legs as a human's** (#49): in the idle pose a
+      dwarf's hand hangs over the upper thigh, its knuckles at the same
+      share of its hip height as a human's (about 0.85 to 0.88 against
+      0.88; since #155 left the pelvis as modelled, which stands every
+      torso about 0.9 cm shorter over the hips, 0.81 to 0.86 against
+      0.87), for the shortest and the tallest dwarf the ranges allow as
+      well as the preset. (Measured at the fingertips until #109: the first
+      idle's fists held them by the knuckles. The relaxed idle's hands hang
+      open, and the dwarf's bigger hands carry its fingertips further down
+      its shorter legs: the shortest dwarf's reach its knee.) MPFB's height macro already shortens the arms with the body
+      (a little less than the legs), so arm length needs no extra link to
+      height. What made the arms too long was the dwarven build: MPFB's
+      arm `scale-horiz` targets scale along the arm, not across it, and
+      lengthened it by about a quarter, so the build now thickens the
+      arms with `scale-vert` and `scale-depth` instead.
+    - **The knee bend is decided**: in the idle stance a dwarf's knees bend
+      a few degrees more than a human's (#37): about 150° against 156° in
+      the first idle; in the relaxed one (#109), the standing knee about
+      165° against 171° and the free one 152° against 158°. The owner
+      reviewed it and approved it (#49); it is part of the dwarf's look, not
+      a fault to fix.
+  - **The extras' shapes** are built by `build_base_body.py` (`RACE_SHAPES`):
+    the dwarven build from MPFB targets; the elf ears and the heavy brow are
+    sculpted by the script, because MPFB's pointed-ear targets move the tip
+    by 2 cm at most, its brow target makes a sharp shelf when pushed further
+    and its forehead targets move the cranium. The ear sculpts move only
+    the upper ear, fading out where it joins the head; the brow sculpt
+    pushes the face around the eyebrows forward and down, fading with the
+    distance from them. All of them keep to the cranium rule.
+  - **Changing race** (`CharacterAppearance.set_race`) keeps as much of the
+    look as the new race allows: each slider moves to the nearest value in
+    the new race's range, and the race-only sliders the new race does not
+    have go back to their defaults. `CharacterAppearance.preset(race)`
+    starts from a race's preset; the creator (#38) offers it on Reset,
+    and when a race is picked while the look is still the old race's preset.
+    Within a race's range there are still no guard rails.
+  - **The same clips for every race**, at the same movement speed. The walk
+    and run play at the speed that matches the body's stride (#47; see
+    Animation below), so a dwarf, with its shorter legs, walks and runs with
+    quicker steps.
+
+![The human, elf and dwarf presets side by side, and their faces](../images/races.jpg)
+![The dwarf preset walking (top) and running (bottom)](../images/races_dwarf_moving.jpg)
+
+- **A deep character creator** on New game (#38), with fine face sculpting.
+  It has **no guard rails** against ugly results: making a good-looking
+  character is part of the challenge. The look stays stylised through the
+  materials, textures and base mesh, not by limiting the sliders.
+  `scenes/ui/character_creator.tscn` (`CharacterCreator`), between the main
+  menu and the village:
+  - **Preview**: the live, blend-shaped base body on a turntable in a
+    `SubViewport` of its own, with the shared world environment and a
+    `SunCycle` on a clock of its own. It fills the screen behind the
+    window, shifted so the character stands in the middle of the part the
+    window leaves free. Drag turns it; the wheel zooms from the full body
+    to a face close-up (framed from the posed head bone and the head size,
+    from a little below, as the idle bows the head a little). The
+    close-up follows the posed head bone on every frame with no lag, so the
+    face stays still on screen while the idle moves the body; the
+    full-body view eases to the idle's sway. Any change to the look snaps
+    the framing to the new shape at once; only the zoom itself eases. The view
+    bar under it picks the light (**Day**, the sun at 12:30, or
+    **Evening**, at 18:36) and jumps to **Body** or **Face**.
+  - **The window** ("Create Character", a `BvWindow`) has tabs: **Origin**
+    (the name, at most 32 characters, and the race: human, elf or dwarf),
+    **Body** and **Face** (one brass range slider per entry in
+    `sliders.json`, under its group's heading, the face in its
+    sub-groups; each group has Random and Reset), **Hair** (#43: a list of
+    the hairstyles and one of the beards, side by side, each a `BvList`
+    with **None** first; any race may wear any; Random and Reset) and
+    **Colours** (skin,
+    eyes and hair, each a colour picker for any colour and a row of
+    swatches: the skin shades, eye colours and hair colours
+    `CharacterAppearance.random` picks from; Random and Reset). Under the
+    tabs, Randomise all and Reset all (every slider, the colours, the
+    hairstyle and the beard; Reset all leaves no hair).
+    Only the sliders the race has show, each over the race's range, with
+    its value beside it.
+  - **Picking a race** keeps as much of the look as the new race allows
+    (`set_race`), except when the look is still the old race's preset:
+    then it becomes the new race's preset, so picking a race first shows
+    that race. The colours, the hairstyle and the beard are kept either way.
+  - **Back** (or the close knob, or Esc) returns to the main menu and
+    creates nothing; the save on disk is left alone. **Confirm**, once
+    there is a name, starts a new game in a game session with the name and
+    the look (`SaveSystem.new_game(start)`) and opens the village. There
+    the player's `set_appearance` puts a fresh base body baked to the look
+    in place of the model, and the village saves it in the `appearance`
+    section; a load bakes it again.
+
+![The character creator: the human preset, a randomised elf on the Face tab, its face close-up with chosen colours, and the same elf in the village after Confirm](../images/character_creator.jpg)
+
+- **Baked appearance**: outside the creator, the chosen appearance is baked
+  into a fixed mesh, so a unique character costs no more to draw than a stock
+  model (#36). `CharacterAppearance.bake(model)` replaces each part's mesh
+  with a copy that has the shapes baked in and no blend shapes, keeping its
+  skinning, materials and levels of detail (the shapes leave the topology
+  alone, so the base body's simplified index lists still fit); the moved
+  joints and the head scale stay on the skeleton. A baked model animates as
+  before but cannot be re-shaped. Baking takes 60–100 ms per character, at
+  load time. Measured (#36, 1280×720 on the dev machine's laptop GPU): 10
+  walking base bodies take about 0.19 ms of GPU time a frame, 10 baked
+  random characters about 0.23 ms, and 10 live blend-shaped ones about
+  2.2 ms.
+- **Culling a live body** (#53): the renderer culls a skinned mesh by its
+  bones' bounds, which the mesh keeps for its unshaped vertices; blend shapes
+  do not move them. A shape that moves a whole part (height moves the eyes,
+  brows and lashes up to half a metre) leaves that part's bounds behind, so
+  in a close-up it was culled. `apply` therefore grows each live part's cull
+  box (`extra_cull_margin`) by `CharacterAppearance.cull_margin`: each
+  shape's furthest vertex move times its weight, summed, times the head
+  scale. A soft gear piece put on a live body gets the same. A baked part's
+  bounds fit its shaped vertices, so `bake` sets its margin back to 0.
+- **Animation** for the new rig: the Quaternius Universal Animation Library,
+  retargeted at import (see [Art direction](art-direction.md)). The base body
+  walks at 1.6 m/s, a brisk walk for the walk clip, and runs (sprints) at
+  6.5 m/s on the jog clip; each plays at the speed at which its feet keep
+  pace with the ground (`CharacterAnimations.GROUND_SPEEDS`), so they do not
+  slide. A body with other legs has another stride (#47):
+  `CharacterAnimations.ground_speed_on` scales a clip's ground speed by the
+  body's thigh and shin lengths next to the base body's
+  (`CharacterAppearance.leg_scales`), weighted per clip
+  (`STRIDE_THIGH_SHARES`). The clips keep their joint rotations on any body,
+  so a planted foot's speed is the sum of what the thigh's and the shin's
+  swing give it; the weights are fitted to the planted-foot speeds of 17
+  bodies, the walk's within 6.3% and the jog's within 2% (refitted for the
+  retarget of #155, and #165). A foot is planted in the same frames on
+  every body, the ones where the base body's foot is at its lowest: the
+  foot turns the same way on any legs. Picked again on each body by the
+  foot's height, the frames moved with its proportions, and since the
+  jog's planted ankle speeds up through the stance, the jog of every body
+  at height −1 or +1 measured 7-13% faster than the fit (#165). The hips'
+  height alone does not do: it predicts the walk but misses the jog by
+  over 40%, where the thigh's swing works against the shin's while the
+  foot is down.
+- **Movement speed per body** (#51, decided): shorter legs walk and sprint
+  slower. A body moves at the base body's speeds times the square root of
+  its leg length (hip to ankle) next to the base body's
+  (`CharacterAppearance.speed_scale`, from its `leg_length_scale`):
+  the Froude rule, under which bodies of one build but another size move
+  with gaits that look alike. Short legs still step a little faster than the
+  base body, but far less than at one shared speed, where the dwarf preset
+  walked at 2.5× the walk clip's rate and the shortest legs the sliders make
+  (leg length and height both at −1) at 3×, which the owner judged too fast
+  in the look test. Long legs move a little faster. The look test,
+  `tools/render_walk_look_test.gd`, renders the base body, the dwarf preset
+  and those shortest legs walking and then sprinting through the village,
+  seen from the side and from the game's camera, as frame sequences, with
+  each one's speed and steps per second; tune the rule with it. The
+  player's walk and sprint follow it (`Player.body_speed_scale`), and so,
+  since #103, do a base-body NPC's walk and wander: the `Npc` speeds (walk
+  2 m/s, wander 1 m/s) are the base body's, and it moves at them times the
+  same scale (`Npc.body_speed_scale`, which sets the navigation agent's
+  `max_speed` too), so a dwarf villager walks like a dwarf player. A
+  KayKit stand-in keeps those speeds.
+- **NPCs use the same system** (#41, built): the same body, sliders, races
+  and gear. An NPC sheet's `body` gives the look and the worn gear, the
+  spawner builds the NPC from it, baked like the player (see
+  [NPCs in the village](npcs.md#npcs-in-the-village) and
+  [World data](world-building.md#world-data)).
+
+![Eight appearances from the sliders debug scene: five random, all sliders at −1, all at +1, and a stocky one](../images/character_sliders.jpg)
+![Walk frames of a random appearance: the knees bend where its long legs have them](../images/character_sliders_walk.jpg)
+![One face with brown and with blue eyes: the eye colour changes the irises only](../images/eye_colors.jpg)
+
+## Camera and controls
+
+- **Third-person, over the shoulder.** The camera sits on a `SpringArm3D`
+  behind and slightly right of the player's head, so walls pull it in instead
+  of being clipped; when it is pulled into the character, the character hides.
+  Mouse look with a captured cursor, pitch clamped, scroll wheel zoom within
+  limits.
+- **Movement is relative to the camera.** The character turns to face where it
+  walks, and plays idle, walk or run by speed. Sprint, jump and gravity; steps
+  up to about 35 cm are walked up without jumping, and ramps up to 45°.
+- **Default keys:** WASD or arrows to move, Shift to sprint, Space to jump, E to
+  interact, I for the [inventory](items.md), B for the
+  [recipe book](crafting.md), J for the [quest log](quests.md), Esc for the [settings](settings.md),
+  F5 to save. Where there is no settings window (the test scenes), Esc
+  releases the cursor and a click captures it again. Every
+  input is an action in the project's Input Map; nothing hard-codes a key. The
+  movement keys are bound by physical position, so AZERTY gets ZQSD.
+- **Interaction:** anything usable (NPCs, crafting benches, doors) carries an
+  `Interactable` node, with a verb (`prompt_verb`: "Talk", "Use",
+  "Gather", "Take") and a name (`prompt_name`: "Crafting bench"). The player is
+  offered the nearest one in front of them within 2 m, shown by the
+  [HUD](ui.md)'s world prompt ("E  Use" with "Crafting bench" under it), and
+  the interact action uses it. What it did is told in a toast
+  (`Player.show_message(eyebrow, title, body, kind)`).
+- The controller is `scenes/player/player.tscn`; `scenes/debug/player_test.tscn`
+  is a test ground with a ramp, steps, a wall and a test workbench.
+
+![Player test scene: walking, climbing steps, camera against the wall, workbench prompt](../images/player_test.jpg)

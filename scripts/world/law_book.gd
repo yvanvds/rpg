@@ -1,8 +1,8 @@
 class_name LawBook
 extends RefCounted
-## The law of each village (docs/DESIGN.md, "The law"): what NPCs reported of
-## the player, what whoever keeps the law there decided, and what the player has
-## yet to do about it. Owned by the engine: the model only picks a penalty.
+## The law of each village (docs/design/law.md, "The law"): what NPCs reported
+## of the player, what whoever keeps the law there decided, and what the player
+## has yet to do about it. Owned by the engine: the model only picks a penalty.
 ##
 ## [codeblock]
 ## law.file_reports()  # Each new report of a crime opens a case, or joins one.

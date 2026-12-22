@@ -1,7 +1,7 @@
 class_name CharacterHair
 extends RefCounted
 ## Puts a hairstyle and a beard (HairStyle) on a base-body character
-## (docs/DESIGN.md, "Hair and beards"), in the character's hair colour.
+## (docs/design/hair.md), in the character's hair colour.
 ##
 ## [codeblock]
 ## CharacterHair.wear(model, HairStyle.find("hair_low_ponytail"))

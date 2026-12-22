@@ -1,7 +1,7 @@
 class_name RecipeBook
 extends RefCounted
 ## The player's recipe book: the inventions they made at the crafting bench
-## (docs/DESIGN.md, "Crafting").
+## (docs/design/crafting.md).
 ##
 ## A recipe is what one successful craft made, kept so it can be made again
 ## without asking the AI:

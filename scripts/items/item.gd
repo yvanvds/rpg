@@ -1,6 +1,6 @@
 class_name Item
 extends RefCounted
-## One kind of thing the player or an NPC can carry (docs/DESIGN.md, "Items"):
+## One kind of thing the player or an NPC can carry (docs/design/items.md):
 ## a material, or an item of a base type (a ready-made item from
 ## data/items/items.json, or one crafted at the bench).
 ##

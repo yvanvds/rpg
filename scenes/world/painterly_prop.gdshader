@@ -1,4 +1,4 @@
-// The painterly prop look (docs/DESIGN.md, "Art direction"): an albedo
+// The painterly prop look (docs/design/art-direction.md): an albedo
 // texture times a tint, an optional normal map, and the banded light,
 // rim light and painted highlight characters use too
 // (scenes/shaders/painterly_light.gdshaderinc), so props and characters

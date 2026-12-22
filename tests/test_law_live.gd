@@ -2,7 +2,7 @@ extends LlmTest
 ## Live check of the council's decision (LawBook) through the real `claude` CLI:
 ## Brannoc saw the player take something of his. For one horseshoe that is back on
 ## his rack the council is mild; for a sword that is still gone it is harsher.
-## Prints every decision (docs/DESIGN.md, "The law"). Skipped in CI and when
+## Prints every decision (docs/design/law.md, "The law"). Skipped in CI and when
 ## `claude` is missing (see tests/llm_test.gd). Uses the owner's quota: 6 smart-tier
 ## requests.
 

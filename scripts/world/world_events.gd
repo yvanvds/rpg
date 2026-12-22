@@ -1,8 +1,8 @@
 class_name WorldEvents
 extends RefCounted
 ## What has happened in the world, and which NPC knows of it
-## (docs/DESIGN.md, "World events"). Owned by the engine: the model never
-## writes an event, it only reacts to the ones its NPC knows of (NpcNews).
+## (docs/design/knowledge.md, "World events"). Owned by the engine: the model
+## never writes an event, it only reacts to the ones its NPC knows of (NpcNews).
 ##
 ## [codeblock]
 ## # Marta saw it clearly; Elowen only heard it, and does not know who it was.

@@ -12,13 +12,14 @@ extends RefCounted
 ##   CHARACTER_SCENES with the clips in CLIPS. They share one rig and one set
 ##   of 76 clips; see CREDITS.md. The clips listed in LOOPING are set to loop
 ##   in each model's .glb.import file.
-## - The player is the base body (BASE_BODY_SCENE, docs/DESIGN.md, "Player
-##   character"): the MPFB human from tools/blender/build_base_body.py, with
-##   the Quaternius Universal Animation Library's clips (BASE_BODY_CLIPS),
-##   retargeted at import onto Godot's SkeletonProfileHumanoid. Those clips
-##   loop by their "_Loop" name suffix, which the import strips. Its idle is
-##   the library's idle reworked into a relaxed stance (#109), in a library
-##   of its own ("base_body", tools/build_base_body_idle.gd).
+## - The player is the base body (BASE_BODY_SCENE,
+##   docs/design/player-character.md): the MPFB human from
+##   tools/blender/build_base_body.py, with the Quaternius Universal Animation
+##   Library's clips (BASE_BODY_CLIPS), retargeted at import onto Godot's
+##   SkeletonProfileHumanoid. Those clips loop by their "_Loop" name suffix,
+##   which the import strips. Its idle is the library's idle reworked into a
+##   relaxed stance (#109), in a library of its own ("base_body",
+##   tools/build_base_body_idle.gd).
 ##
 ## [method play] and [method clip_for] find the right map from the clips an
 ## AnimationPlayer has ([method clips_for]), so callers never need to know

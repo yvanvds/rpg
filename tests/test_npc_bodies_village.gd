@@ -1,6 +1,6 @@
 extends GutTest
 ## End-to-end: the NPCs on the base-body system in the village (#41;
-## scenes/world/village.tscn; docs/DESIGN.md, "NPCs in the village").
+## scenes/world/village.tscn; docs/design/npcs.md, "NPCs in the village").
 ##
 ## - Marta, Elowen and Brannoc stand in the village on their own baked base
 ##   bodies, in their gear; Fizzwick, a gnome, on his KayKit model. Their

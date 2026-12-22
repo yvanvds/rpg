@@ -1,6 +1,6 @@
 class_name SettingsCatalog
 extends RefCounted
-## The player's settings (docs/DESIGN.md, "Settings"): which there are, what
+## The player's settings (docs/design/settings.md): which there are, what
 ## they can be, their defaults, and the graphics presets. Data only: the
 ## GameSettings autoload holds and saves the values, GraphicsApplier applies
 ## the graphics ones, and SettingsScreen shows one control for each entry of

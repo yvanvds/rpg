@@ -2,9 +2,9 @@ class_name JsonSchemaLite
 extends RefCounted
 ## A small JSON Schema checker for runtime AI replies.
 ##
-## The engine never trusts the model's output (see docs/DESIGN.md, "AI
-## proposes, engine disposes"), so every structured reply is checked here even
-## when the provider already enforced the schema.
+## The engine never trusts the model's output (see docs/design/runtime-ai.md,
+## "AI proposes, engine disposes"), so every structured reply is checked here
+## even when the provider already enforced the schema.
 ##
 ## Supported keywords: type (a name or a list of names), enum, const,
 ## properties, required, additionalProperties (bool or schema), items,

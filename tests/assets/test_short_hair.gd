@@ -1,8 +1,8 @@
 extends GutTest
-## The short procedural hairstyles (#204; docs/DESIGN.md, "Hair and
-## beards"): the styles tools/blender/build_hair.py wrote to assets/hair/
-## from their data files in tools/blender/hair/, as the game wears them
-## (tests/assets/test_build_hair.gd tests the tool;
+## The short procedural hairstyles (#204; docs/design/hairstyles.md, "Short
+## procedural hairstyles"): the styles tools/blender/build_hair.py wrote to
+## assets/hair/ from their data files in tools/blender/hair/, as the game wears
+## them (tests/assets/test_build_hair.gd tests the tool;
 ## tests/assets/test_long_hair.gd the long styles). An asset test (#237):
 ## how the game wears a style, and the ids of the bust cuts they replaced
 ## (the two tousled cuts became one style), are in
@@ -35,7 +35,7 @@ const STYLES: Array[String] = ["hair_buzz_cut", "hair_crest", "hair_crop_side_pa
 		"hair_short_curls", "hair_slicked_back", "hair_springy_curls", "hair_tousled"]
 const RACES: Array[String] = ["human", "elf", "dwarf"]
 ## The most triangles a style may have at each level of detail
-## (docs/DESIGN.md, "Hair and beards"; approved with #202's look).
+## (docs/design/hair.md; approved with #202's look).
 const BUDGET: Array[int] = [25000, 8000, 2500]
 ## The poses measured (as tests/assets/test_long_hair.gd's).
 const POSES: Array[Dictionary] = [

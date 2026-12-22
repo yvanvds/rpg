@@ -1,6 +1,6 @@
 extends GutTest
 ## KhrMeshQuantization (scripts/gltf/khr_mesh_quantization.gd; #211;
-## docs/DESIGN.md, "Hair and beards"): Godot refuses a glTF file that
+## docs/design/hair.md): Godot refuses a glTF file that
 ## requires KHR_mesh_quantization unless an extension claims it, and reads
 ## one once it is registered. The editor plugin that registers it for the
 ## import is enabled in project.godot. The procedural hair's files are such

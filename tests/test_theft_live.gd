@@ -4,9 +4,9 @@ extends LlmTest
 ## seen them take it, he says so; knowing of no theft, he says nothing of one;
 ## and when he knows only what the thief looked like, he is warier of a player
 ## who looks like that than of one who does not. Prints every reply
-## (docs/DESIGN.md, "Witnesses and evidence"). Skipped in CI and when `claude`
-## is missing (see tests/llm_test.gd). Uses the owner's quota: 8 smart-tier
-## requests.
+## (docs/design/law.md, "Witnesses and evidence"). Skipped in CI and when
+## `claude` is missing (see tests/llm_test.gd). Uses the owner's quota: 8
+## smart-tier requests.
 
 const WorldDataScript := preload("res://scripts/world/world_data.gd")
 const RUNS := 2

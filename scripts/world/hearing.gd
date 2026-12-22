@@ -1,6 +1,6 @@
 class_name Hearing
 extends RefCounted
-## One hearing (docs/DESIGN.md, "The council hearing"): the player answers a
+## One hearing (docs/design/law.md, "The council hearing"): the player answers a
 ## summons before those who keep the law in a village, all of them together. The
 ## Conversation shows it; the village opens it.
 ##

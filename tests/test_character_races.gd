@@ -1,10 +1,10 @@
 extends GutTest
-## The races (data/characters/races.json, CharacterRaces; docs/DESIGN.md,
-## "Player character"): human, elf and dwarf are a preset, slider ranges and
-## race extras on the one base body. Every preset lies within its race's
-## ranges and every range within the slider's own; an appearance is checked
-## against its race's ranges, and changing race moves the sliders into the
-## new race's ranges and resets the extras it does not have. The dwarf
+## The races (data/characters/races.json, CharacterRaces;
+## docs/design/player-character.md): human, elf and dwarf are a preset, slider
+## ranges and race extras on the one base body. Every preset lies within its
+## race's ranges and every range within the slider's own; an appearance is
+## checked against its race's ranges, and changing race moves the sliders into
+## the new race's ranges and resets the extras it does not have. The dwarf
 ## preset stands 1.30-1.45 m tall, the elf preset taller than the human's.
 ## The dwarf's arms reach as far down its legs as the human's (#49).
 

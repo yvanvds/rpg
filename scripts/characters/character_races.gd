@@ -1,6 +1,6 @@
 class_name CharacterRaces
 extends RefCounted
-## The playable races (docs/DESIGN.md, "Player character"), loaded and
+## The playable races (docs/design/player-character.md), loaded and
 ## validated from [code]data/characters/races.json[/code].
 ##
 ## [codeblock]

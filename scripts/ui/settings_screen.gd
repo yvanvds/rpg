@@ -1,10 +1,10 @@
 class_name SettingsScreen
 extends CanvasLayer
-## The settings window (scenes/ui/settings_screen.tscn; docs/DESIGN.md,
-## "Settings"): a BvWindow "Settings" with a BvTabs tab per tab of
+## The settings window (scenes/ui/settings_screen.tscn;
+## docs/design/settings.md): a BvWindow "Settings" with a BvTabs tab per tab of
 ## [SettingsCatalog], each a scrolling column of BvFields, one per setting,
-## under its section's heading. The Graphics tab starts with the presets.
-## Every change is applied and saved at once (the GameSettings autoload).
+## under its section's heading. The Graphics tab starts with the presets. Every
+## change is applied and saved at once (the GameSettings autoload).
 ##
 ## In the game ([method setup]) the settings action (Esc) opens it, anywhere
 ## the player has their controls. It stands at the right of the screen with

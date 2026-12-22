@@ -1,9 +1,9 @@
 extends SceneTree
-## Builds the Brass & Vellum UI from design_system/tokens.json (docs/DESIGN.md,
-## "UI"): scripts/ui/ui_tokens.gd (the UiTokens constants), the default theme
-## ui/theme/brass_vellum.tres, and the interface glyphs in assets/ui/icons/
-## (from design_system/components/bundle.js). Run it after changing a token,
-## then import, and commit what it wrote. From the repo root:
+## Builds the Brass & Vellum UI from design_system/tokens.json
+## (docs/design/ui.md): scripts/ui/ui_tokens.gd (the UiTokens constants), the
+## default theme ui/theme/brass_vellum.tres, and the interface glyphs in
+## assets/ui/icons/ (from design_system/components/bundle.js). Run it after
+## changing a token, then import, and commit what it wrote. From the repo root:
 ##
 ##     godot --headless -s tools/build_ui_theme.gd
 ##     godot --headless --import

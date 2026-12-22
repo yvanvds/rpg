@@ -1,7 +1,7 @@
 extends GutTest
 ## The engine's half of AI-judged crafting (CraftingRules): the power
 ## budget, and how the AI's proposal is clamped, cleaned or refused
-## (docs/DESIGN.md, "Crafting"). Uses the authored materials (data/items/).
+## (docs/design/crafting.md). Uses the authored materials (data/items/).
 
 const WorldDataScript := preload("res://scripts/world/world_data.gd")
 

@@ -1,6 +1,6 @@
 extends GutTest
 ## Every procedural hairstyle and beard tools/blender/build_hair.py wrote to
-## assets/hair/ (#43, #203; docs/DESIGN.md, "Hair and beards"), as a whole.
+## assets/hair/ (#43, #203; docs/design/hair.md), as a whole.
 ## An asset test (#237): tests/test_character_hair.gd tests how the game
 ## wears a style, on one or two. Covered here:
 ##

@@ -1,7 +1,7 @@
 extends SceneTree
-## Builds the procedural trees and bushes (docs/DESIGN.md, "Trees and
-## foliage") with Cosmo Tree Gen (addons/cosmo_tree_gen/): one species per
-## data file in res://data/trees/, written to res://assets/trees/<id>.scn.
+## Builds the procedural trees and bushes (docs/design/trees-and-foliage.md)
+## with Cosmo Tree Gen (addons/cosmo_tree_gen/): one species per data file in
+## res://data/trees/, written to res://assets/trees/<id>.scn.
 ##
 ## A species file names the generator's parameters (the addon's
 ## CosmoTrunkParams, CosmoBranchLevel and CosmoFoliageParams properties, by

@@ -1,7 +1,7 @@
 class_name RecipeBookScreen
 extends CanvasLayer
 ## The recipe book (scenes/ui/recipe_book_screen.tscn): the inventions the
-## player has made at the crafting bench (docs/DESIGN.md, "Crafting"), as a
+## player has made at the crafting bench (docs/design/crafting.md), as a
 ## Brass & Vellum window (BvWindow "Recipe Book").
 ##
 ## On the left a BvList of the recipes: each row has the item's slot, its

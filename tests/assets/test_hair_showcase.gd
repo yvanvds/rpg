@@ -1,8 +1,7 @@
 extends GutTest
-## End-to-end: every hairstyle and beard (#43; docs/DESIGN.md, "Hair and
-## beards") on the human, elf and dwarf presets, drawn in the shared world
-## environment, and a dwarf with a long beard over the iron breastplate
-## mid-walk.
+## End-to-end: every hairstyle and beard (#43; docs/design/hair.md) on the
+## human, elf and dwarf presets, drawn in the shared world environment, and a
+## dwarf with a long beard over the iron breastplate mid-walk.
 ##
 ## - Each style goes on each preset through CharacterAppearance.apply, as
 ##   the creator puts it on, in a hair colour of the preset's: it is worn,

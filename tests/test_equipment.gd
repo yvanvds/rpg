@@ -1,5 +1,5 @@
 extends GutTest
-## What the player wears (Equipment; docs/DESIGN.md, "Items"): equipping
+## What the player wears (Equipment; docs/design/items.md): equipping
 ## and unequipping move an item between the pack and its slot, all or
 ## nothing; a filled slot swaps; a full pack refuses to take gear off, with
 ## a reason; the equipment saves and loads whole. An NPC wears what its

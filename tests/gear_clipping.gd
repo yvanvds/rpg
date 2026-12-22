@@ -1,13 +1,13 @@
 class_name GearClipping
 extends RefCounted
-## Finds where a character's body shows through its gear (docs/DESIGN.md,
-## "Gear"), for the gear tests. The body and the piece are skinned on the
-## CPU in the skeleton's current pose. From every body vertex the gear does
-## not hide (outside its hidden zones), a short ray goes out along the
-## vertex normal and another goes in against it, both cast against the
-## posed piece. The body shows through where the inward ray meets the
-## piece's outer surface, and the outward ray does not meet the piece's
-## inner surface first. That is, the piece passes under the body's skin.
+## Finds where a character's body shows through its gear (docs/design/gear.md),
+## for the gear tests. The body and the piece are skinned on the CPU in the
+## skeleton's current pose. From every body vertex the gear does not hide
+## (outside its hidden zones), a short ray goes out along the vertex normal and
+## another goes in against it, both cast against the posed piece. The body shows
+## through where the inward ray meets the piece's outer surface, and the outward
+## ray does not meet the piece's inner surface first. That is, the piece passes
+## under the body's skin.
 ##
 ## Other cases do not count:
 ##

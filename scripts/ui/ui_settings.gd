@@ -1,5 +1,5 @@
 extends Node
-## Autoload "UiSettings": the player's UI settings (docs/DESIGN.md, "UI").
+## Autoload "UiSettings": the player's UI settings (docs/design/ui.md).
 ##
 ## The UI is laid out at 1920×1080 and the window's content scale stretches
 ## it uniformly to the window (project settings display/window/stretch, mode

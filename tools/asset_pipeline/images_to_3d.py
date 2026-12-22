@@ -25,12 +25,12 @@ its weights in $PIXAL3D_WEIGHTS (default /workspace/weights/Pixal3D), and
 gltf-transform at $GLTF_TRANSFORM (default /workspace/bin/gltf-transform, else
 on PATH).
 
-Only permissively licensed weights are used (docs/DESIGN.md, "AI pipeline
-licences"): Pixal3D's pipeline.json names RMBG-2.0 (non-commercial) for
+Only permissively licensed weights are used (docs/design/art-direction.md, "AI
+pipeline licences"): Pixal3D's pipeline.json names RMBG-2.0 (non-commercial) for
 background removal, so this script loads it from a copy of that file,
-pipeline_rpg.json, that names the MIT BiRefNet weights instead; and it
-gives Pixal3D the framing preset's field of view, so the non-commercial
-MoGe-2 model that would estimate one is never loaded.
+pipeline_rpg.json, that names the MIT BiRefNet weights instead; and it gives
+Pixal3D the framing preset's field of view, so the non-commercial MoGe-2 model
+that would estimate one is never loaded.
 
 --dry-run validates the batch and prints the plan: which images, which
 settings, which models it would load. --fake runs the batch with a stand-in
@@ -129,7 +129,7 @@ def write_config(weights, rembg_model):
     for refused in REFUSED:
         if refused in text.lower():
             sys.exit(f"{PROG}: {RPG_CONFIG} would still load \"{refused}\" weights, whose licence is "
-                     "non-commercial; see docs/DESIGN.md, \"AI pipeline licences\"")
+                     "non-commercial; see docs/design/art-direction.md, \"AI pipeline licences\"")
     with open(os.path.join(weights, RPG_CONFIG), "w") as f:
         f.write(text)
     return RPG_CONFIG
@@ -256,8 +256,8 @@ def main():
         parser.error("--fake-fail needs --fake")
     for name in (args.dinov3_model, args.rembg_model):
         if any(refused in name.lower() for refused in REFUSED):
-            sys.exit(f"{PROG}: {name}: its licence is non-commercial; see docs/DESIGN.md, "
-                     "\"AI pipeline licences\"")
+            sys.exit(f"{PROG}: {name}: its licence is non-commercial; see "
+                     "docs/design/art-direction.md, \"AI pipeline licences\"")
 
     batch = batches.load_or_exit(PROG, args.batch)
     run_dir = batch.run_dir(args.out)

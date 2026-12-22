@@ -1,7 +1,7 @@
 class_name CharacterGear
 extends RefCounted
-## Puts gear pieces (GearPiece) on a base-body character (docs/DESIGN.md,
-## "Gear"), one per slot (chest, head, weapon).
+## Puts gear pieces (GearPiece) on a base-body character (docs/design/gear.md),
+## one per slot (chest, head, weapon).
 ##
 ## [codeblock]
 ## CharacterGear.wear(model, GearPiece.find("leather_jerkin"), [Color.BROWN])

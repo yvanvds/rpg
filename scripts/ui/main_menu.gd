@@ -1,7 +1,7 @@
 class_name MainMenu
 extends Control
 ## The main menu (scenes/ui/main_menu.tscn), the game's main scene:
-## Continue, New game, Settings and Quit (docs/DESIGN.md, "Save files").
+## Continue, New game, Settings and Quit (docs/design/saves.md).
 ##
 ## The game's title in title-xl Cinzel, then a BvMenu (design_system/
 ## components/List): up and down move the focus, wrapping round, and the

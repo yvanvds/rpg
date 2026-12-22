@@ -1,6 +1,6 @@
 class_name Equipment
 extends RefCounted
-## What the player wears (docs/DESIGN.md, "Items"): one item in each gear
+## What the player wears (docs/design/items.md): one item in each gear
 ## slot, chest, head and weapon (GearPiece.SLOTS). An NPC wears what its
 ## sheet gives ([method from_entries]).
 ##

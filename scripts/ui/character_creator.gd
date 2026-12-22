@@ -1,7 +1,8 @@
 class_name CharacterCreator
 extends Control
-## The character creator (scenes/ui/character_creator.tscn; docs/DESIGN.md,
-## "Player character"), between the main menu's New game and the village.
+## The character creator (scenes/ui/character_creator.tscn;
+## docs/design/player-character.md), between the main menu's New game and the
+## village.
 ##
 ## Behind it a 3D preview of the character on a turntable, in the shared
 ## world environment: drag to turn it, scroll to zoom from the full body to

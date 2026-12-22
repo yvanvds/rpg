@@ -2,7 +2,7 @@
 class_name ProceduralTree
 extends Node3D
 ## The root of a tree or bush built by tools/generate_trees.gd
-## (docs/DESIGN.md, "Trees and foliage"): gives each placed tree its own bark
+## (docs/design/trees-and-foliage.md): gives each placed tree its own bark
 ## brightness (#201), within the range its species sets.
 ##
 ## The brightness follows from where the tree stands ([method brightness_at]),

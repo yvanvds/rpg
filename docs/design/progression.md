@@ -1,7 +1,7 @@
 # Character progression
 
 This is the source of truth for how the player's character grows: by learning,
-instead of by levels. It belongs to [`DESIGN.md`](DESIGN.md), which covers the
+instead of by levels. It belongs to [`DESIGN.md`](../DESIGN.md), which covers the
 rest of the game. When a decision here changes, update this document in the
 same change that implements it.
 
@@ -27,7 +27,7 @@ context, and decides nothing by itself. What isn't settled is listed under
   its own idea of truth. The player describes something in words to someone who
   judges it, and the words define what they get (an item, a spell, a move).
 - **Decided** (a rule of the whole game):
-  [AI proposes, engine disposes](DESIGN.md#ai-proposes-engine-disposes) holds
+  [AI proposes, engine disposes](runtime-ai.md#ai-proposes-engine-disposes) holds
   throughout. The engine owns skill, respect, deeds and insights; the model
   judges and proposes, and the engine checks and applies. An NPC can't be
   sweet-talked into teaching more than it knows.
@@ -53,7 +53,7 @@ of its own**:
 - **Decided**: learning a move or a spell uses up deeds or insights.
 - **Direction**:
   - Deeds and insights have tiers, like materials, and a power budget like
-    [crafting's](DESIGN.md#crafting). **Skill (or respect) decides whether it
+    [crafting's](crafting.md). **Skill (or respect) decides whether it
     works; the ingredient decides how strong it can be.**
   - Routine doesn't count: the tenth identical goblin is practice, not a deed.
     This prevents farming.
@@ -79,7 +79,7 @@ of its own**:
   Making a known recipe from the recipe book teaches nothing.
 
 This would change the current failure rule in
-[DESIGN.md, "Crafting"](DESIGN.md#crafting) (a failure keeps the materials).
+["Crafting"](crafting.md) (a failure keeps the materials).
 That rule **stays as it is** until an issue builds this.
 
 ## Magic
@@ -120,7 +120,7 @@ That rule **stays as it is** until an issue builds this.
 - **Direction**:
   - Used entries stay and show what they became ("Three wolves at the den. Told
     to the guard captain as: the Leg Sweep."), so it becomes the character's
-    biography. The layout can follow the [recipe book](DESIGN.md#crafting)
+    biography. The layout can follow the [recipe book](crafting.md)
     screen: a list on the left, details on the right.
   - Skill is never shown as a number. The journal has a page of **opinions**:
     quotes from NPCs (Brannoc: "Knows which end of the hammer to hold.").
@@ -142,7 +142,7 @@ That rule **stays as it is** until an issue builds this.
   learning yet.
 - **Gossip: trading.** A secret costs a secret; a betrayed source dries up.
 - **Sneaking: not being talked about.** The player improves when someone else
-  gets the blame. [World events](DESIGN.md#world-events) rules out a stealth
+  gets the blame. [World events](knowledge.md#world-events) rules out a stealth
   system, so this has to work from witnesses and evidence only.
 
 ## Much later
@@ -160,12 +160,12 @@ That rule **stays as it is** until an issue builds this.
 
 ## What it depends on
 
-- **Combat design**, an [open question in DESIGN.md](DESIGN.md#open-questions),
+- **Combat design**, an [open question in DESIGN.md](../DESIGN.md#open-questions),
   and a fixed list of **effects** the engine can execute (knock down, stagger,
   disarm; light, push, heal, reveal…). Moves and spells can only be made from
   those, as crafted items are from base types and stats. This is the largest
   piece of work.
-- **[Knowledge, events and the law](DESIGN.md#knowledge-events-and-the-law)**:
+- **[Knowledge, events and the law](knowledge.md)**:
   - #117 (the event log) is the natural source of deeds and of the player's
     record.
   - #116 and #117 (blurred, spreading news) are what make a boast grow.

@@ -1,10 +1,10 @@
 class_name HairStyle
 extends RefCounted
-## One hairstyle's or beard's model and metadata (docs/DESIGN.md, "Hair and
-## beards"), from assets/hair/: the sidecar <id>.json written next to the
-## style's <id>.glb, by tools/blender/build_hair.py (the procedural styles).
-## The hairstyles cut from AI busts were retired in #206, and what only they
-## used (a rigid fit on the head bone, a material without strands) in #228.
+## One hairstyle's or beard's model and metadata (docs/design/hair.md), from
+## assets/hair/: the sidecar <id>.json written next to the style's <id>.glb, by
+## tools/blender/build_hair.py (the procedural styles). The hairstyles cut from
+## AI busts were retired in #206, and what only they used (a rigid fit on the
+## head bone, a material without strands) in #228.
 ##
 ## [codeblock]
 ## var style := HairStyle.find("hair_low_ponytail")

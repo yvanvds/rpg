@@ -1,7 +1,7 @@
 class_name CraftingPanel
 extends CanvasLayer
 ## The crafting bench's panel (scenes/ui/crafting_panel.tscn): AI-judged
-## crafting (docs/DESIGN.md, "Crafting"), as a Brass & Vellum window
+## crafting (docs/design/crafting.md), as a Brass & Vellum window
 ## (BvWindow "Workbench").
 ##
 ## Using the CraftingBench opens it. On the left a BvGrid of the materials

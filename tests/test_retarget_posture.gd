@@ -1,8 +1,8 @@
 extends GutTest
 ## The Universal Animation Library's clips keep the posture they have on the
 ## library's own mannequin when they play on the base body (#155;
-## docs/DESIGN.md, "Animation"). Both are retargeted at import onto
-## SkeletonProfileHumanoid with the silhouette fix; its settings decide how
+## docs/design/player-character.md, "Animation"). Both are retargeted at import
+## onto SkeletonProfileHumanoid with the silhouette fix; its settings decide how
 ## each bone's turn carries over from one rig to the other.
 ##
 ## The mannequin is read straight from the library's .glb (GLTFDocument), so
@@ -41,7 +41,7 @@ const SHARES := 24
 ## Bone -> the bone its direction runs to (profile names): the limbs and the
 ## neck, which the silhouette fix aligns on both rigs. Not the feet: it
 ## leaves them as modelled, as the two rigs' balls sit differently over
-## their soles (docs/DESIGN.md, "Animation").
+## their soles (docs/design/player-character.md, "Animation").
 const SEGMENTS := {
 	&"Neck": &"Head",
 	&"LeftUpperArm": &"LeftLowerArm", &"LeftLowerArm": &"LeftHand",

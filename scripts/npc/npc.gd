@@ -1,7 +1,7 @@
 class_name Npc
 extends CharacterBody3D
 ## An NPC's body in the world (scenes/npc/npc.tscn): ordinary game AI, with
-## no LLM in the loop ("Real-time world, slow brain", docs/DESIGN.md).
+## no LLM in the loop ("Real-time world, slow brain", docs/design/npcs.md).
 ##
 ## The NPC goes where its schedule (data/npcs/, WorldData) names for the
 ## time of day on the GameClock, walking the navigation mesh, and stands

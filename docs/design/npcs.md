@@ -1,14 +1,107 @@
 # NPCs
 
 What NPCs are and do: their sheets, schedules, behaviour in the world, bodies
-and memory. What is built today is still described in `DESIGN.md`, under
-[Real-time world, slow brain](../DESIGN.md#real-time-world-slow-brain),
-[NPC memory](../DESIGN.md#npc-memory) and, for the fields of a sheet,
-[World data](../DESIGN.md#world-data), until #249 moves it here.
+and memory. The fields of a sheet are in
+[World data](world-building.md#world-data).
 
-Both decisions below were made with the owner on 2026-12-22 (#250), while
-planning the real world: 4 to 6 cities and about 50 towns, so more than 10,000
-residents.
+Two decisions here, [Idle behaviour needs no LLM](#idle-behaviour-needs-no-llm)
+and [Every resident has a full sheet](#every-resident-has-a-full-sheet), were
+made with the owner on 2026-12-22 (#250), while planning the real world: 4 to 6
+cities and about 50 towns, so more than 10,000 residents.
+
+## Real-time world, slow brain
+
+- The world runs in **real time**. An NPC's moment-to-moment behaviour is
+  ordinary game AI: navmesh movement, schedules, simple behaviours.
+- The LLM sets **goals**. It is consulted only at meaningful moments:
+  - when the player talks to the NPC;
+  - when a notable event happens near the NPC.
+
+  What an NPC does when idle needs no LLM: see
+  [below](#idle-behaviour-needs-no-llm).
+- During a conversation the world may **slow down or pause** around the player
+  to hide latency. Dialogue text may **stream**.
+- **Decided: the game clock pauses** while a conversation is open; it is not
+  slowed. The rest of the world keeps running: NPCs nearby go on idling and
+  wandering about their places, but no schedule moves on, so nobody walks off
+  mid-sentence and the player does not lose half an hour to a slow reply. A
+  pause is also simpler to reason about than a slowed clock (no hour is ever
+  half-crossed during a talk). The clock goes back to how it was (running or
+  paused) when the conversation closes.
+
+### NPCs in the village
+
+- **Game clock**: the `GameClock` autoload (`scripts/world/game_clock.gd`)
+  keeps the in-game time of day and emits `hour_changed`,
+  `time_of_day_changed` and `day_changed`. One in-game day takes 24 real
+  minutes by default (`rpg/clock/real_minutes_per_day`); the game starts at
+  08:00 (`rpg/clock/start_hour`). Both can be set on the command line, after
+  `--`: `godot -- --day-minutes=2 --hour=17.5`. The clock follows
+  `Engine.time_scale`.
+- **Times of day** (`TimeOfDay`): morning 06:00–12:00, afternoon 12:00–18:00,
+  evening 18:00–22:00 and night 22:00–06:00, over midnight. An NPC's
+  schedule names a place for each.
+- **Sun**: `SunCycle` in the village turns the sun with the clock: it rises in
+  the east at 06:00, stands highest in the south at 13:00 and sets in the west
+  at 20:00. At night a dim, cool moonlight takes over and the sky, fog and
+  ambient light dim, and so do the [fill lights](settings.md) of global
+  illumination.
+- **Bodies** (#41): the village's `NpcSpawner` puts one `Npc`
+  (`scenes/npc/npc.tscn`, a `CharacterBody3D`) at each NPC's spawn, and
+  `NpcBody` builds its model, so each NPC looks different:
+  - An NPC whose sheet has a `body` is on the player's
+    [base-body system](player-character.md): a fresh base body puts on the
+    [gear](gear.md) of the body's `equipment` (`Npc.equipment`, an
+    `Equipment` filled by `Equipment.from_entries`, in each item's colours),
+    is shaped to the body's `CharacterAppearance` and is baked with its gear,
+    like the player's. Its walk plays at the speed that keeps the feet on
+    the ground for its legs, as the player's does, and its nameplate floats
+    0.35 m over its head, its head piece or its hair, whatever its height
+    (a held weapon and hidden hair do not count). Marta (human), Elowen
+    (elf) and Brannoc (dwarf) are.
+  - An NPC without one (or whose `body` cannot be read) gets the KayKit
+    model its sheet's `model` names (Knight by default), with the model's
+    weapons and shields hidden. Fizzwick, a gnome, is: gnome is not a
+    decided race (see [Open questions](../DESIGN.md#open-questions)).
+  - A sheet's `body.equipment` may fill the `weapon` slot like any other
+    slot (#69); most villagers leave it empty for now. A worn weapon is held
+    in the right hand and carried as the player carries one when not
+    fighting: the hand closed round the handle, pointing down along the leg,
+    in the item's colours (see [Gear](gear.md)). A staff is carried upright
+    instead, like a walking staff (#70). There is no stowed state: a worn
+    weapon is always shown in the hand. Brannoc carries his smith's hammer,
+    and Elowen her leaf-carved staff.
+  - Worn gear is not in the NPC's `inventory`, so `give_item` cannot give
+    it (whether it should is an [open question](../DESIGN.md#open-questions)).
+  - The NPC bodies are outside the map's areas, so they are not baked into
+    the navigation mesh.
+- **Schedules**: an NPC walks (2 m/s on the base body, scaled by its legs:
+  see [Movement speed per body](player-character.md)) along a navigation path
+  to the place its schedule names for the time of day, then stands about
+  there: it waits 4–10 s, then wanders (1 m/s, scaled the same) to another
+  spot within 2 m of the marker.
+  Nothing moves until the navigation mesh is baked. NPCs avoid each other
+  with their `NavigationAgent3D`'s avoidance, and the player through a
+  `NavigationObstacle3D` on the player; an NPC that makes no headway for a
+  few seconds gives up where it is.
+- **Goals**: `Npc.set_goal({"type": "walk_to", "place": "<place id>"})`
+  overrides the schedule until the NPC gets there; it then stays at that
+  place until the time of day changes, when the schedule leads again. An
+  unknown place is refused with a reason. This is what the `walk_to` action
+  applies.
+- **Talking**: each NPC has an `Interactable` with the prompt "Talk" and
+  its name. Using it opens the [conversation](conversation.md): the NPC stops
+  and faces the player until the conversation ends (or the player ends up
+  more than 4 m away), then goes back to its schedule.
+- **Near the player**: a nameplate (`NpcNameplate`) shows over an NPC's
+  head within 10 m of the player: the name in Cinzel (`title-md`, in
+  `accent-text`) and the sheet's role under it in the flavour style, both
+  with a dark outline to read over the world. `Npc.distance_to_player()` and
+  `NpcSpawner.npcs_near_player(radius)` are cheap, for picking the NPCs that
+  get LLM time.
+
+![Talking to Marta at the well, the tavern in the evening and the smithy at night](../images/village_npcs.jpg)
+![Brannoc, Marta and Elowen on their base bodies next to Fizzwick on KayKit, a conversation with each, and Elowen standing and walking with her staff (tests/test_npc_bodies_village.gd)](../images/npc_bodies.jpg)
 
 ## Idle behaviour needs no LLM
 
@@ -17,7 +110,7 @@ residents.
 - **An NPC's idle activity is a weighted random pick** from an activity list of
   its own. Claude writes the list at build time, with the rest of the sheet.
 - The weights may shift with the NPC's state, for example after an event in the
-  [event log](../DESIGN.md#world-events), by plain rules. In most cases that is
+  [event log](knowledge.md#world-events), by plain rules. In most cases that is
   not needed.
 - **Dropped:** consulting the LLM about an NPC's goals periodically, roughly
   once per in-game day. It was planned but never built. What the AI would pick
@@ -25,7 +118,8 @@ residents.
   10,000 residents cannot work.
 - **What stays:** the LLM in conversations, and the `walk_to` goal an NPC can
   take on in one. Whether the LLM is also consulted when a notable event happens
-  near an NPC was not discussed, so that line in `DESIGN.md` is unchanged.
+  near an NPC was not discussed, so that line [above](#real-time-world-slow-brain) is
+  unchanged.
 - **A consequence:** an NPC in a part of the world that isn't loaded needs no
   simulation. When its surroundings load, what it is doing can be worked out
   from who it is, the time and a seed.
@@ -61,3 +155,82 @@ town is built:
 - **Loading**: `WorldData` loads every sheet at start.
 - **Tests**: some tests loop over every NPC.
 - **Portraits**: at about 55 KB each, they cannot all be committed.
+
+## NPC memory
+
+NPCs remember the player across sessions; their memory is persisted in
+[save files](saves.md), one file per NPC. Each `Npc` in the village holds
+an `NpcMemory` (`scripts/npc/npc_memory.gd`). Memory has three layers:
+
+1. **Recent**: the last interactions, kept verbatim. Every exchange of a
+   conversation (the player's line and the NPC's speech) is added with the
+   game time it happened at (`{"speaker", "text", "day", "time"}`); a turn
+   with a [lookup](knowledge.md#lookups) adds the stall and the answer as two lines of the
+   NPC's, in order. A turn
+   that fell back (provider error) adds nothing: the player sends the line
+   again.
+2. **Rolling summary**: older history, in the NPC's own words, first person.
+   When the recent layer holds more than **1,500 characters** of text
+   (`rpg/memory/recent_threshold_chars`), its oldest lines are folded into
+   the summary, enough to bring it down to half the threshold, by a
+   **fast-tier** call that rewrites the summary from the old summary and
+   those lines; they are then dropped from the recent layer. Compaction runs
+   **in the background after a conversation closes**, never during one. A
+   failed call (an error, an empty or JSON-wrapped summary) changes nothing,
+   and the next close tries again. The summary is at most **1,000
+   characters** (longer replies are cut).
+3. **Core facts and attitude**: up to **8 facts** about the player, which the
+   NPC adds itself with the `remember` action (at most **140 characters**
+   each), and an **attitude** from -100 (hostile) to 100 (devoted), 0 for a
+   stranger, with a label (hostile ≤ -60, wary ≤ -20, neutral, friendly ≥ 20,
+   devoted ≥ 60). Facts are never folded into the summary. A 9th or 10th
+   fact may wait; the next compaction (which then runs even without lines to
+   fold) asks the model which are the least important and forgets those, or
+   the oldest if its answer is unusable. Beyond 10, `remember` is refused
+   until then. The attitude moves each turn by the reply's `attitude_delta`,
+   rounded and **bounded to ±10 per turn**; when a reply has none, the mood
+   nudges it (happy +1, annoyed -1, angry -2). The NPC's mood at the end of
+   the last exchange is kept too. The engine adds facts of its own, through
+   the same checks: a quest turned in, and, when a conversation with
+   [extortion](law.md#conduct) is over, whether the NPC gave in (and what it handed
+   over) or stood firm.
+
+It also keeps the NPC's **grievances** (#123; `NpcGrievances`,
+`scripts/npc/npc_grievances.gd`): what the player did to it or to someone it cares
+about, each `{"about": event id, "what", "base", "deeds", "day", "time"}`. The
+lowest of their ceilings is the best the NPC can feel about the player:
+`attitude_delta` and the mood move the attitude only below it, and a new grievance
+takes a higher attitude down to it at once. Neither words, time nor compaction
+touch them; see [Ways back](law.md#ways-back) for where the ceilings lie and what raises
+them. A grievance that is made up for is kept, so that it does not come back. The
+**gifts** that counted are remembered too (`{"id", "day"}`). A save from before
+#123 has neither, and needs no migration: the NPC takes up what it knows of from
+the [event log](knowledge.md#world-events).
+
+Beside these, the memory keeps the NPC's **tellings**: what it knows only by
+hearsay, in the words it tells it in (`{"id", "telling", "day", "time"}`; see
+[Rumours](knowledge.md#rumours)). They are not about the player, so compaction leaves them
+alone. At most **24** are kept, of at most **280 characters** each; one more
+makes the NPC forget the one that has not come up for longest. A save from
+before #116 has none, and needs no migration.
+
+**In the prompt**, under "What you know about the player": the attitude and
+label, the last mood, the worst grievance ("You hold the theft from Ada against
+them. No words mend that, only deeds.", which takes its room from the lines), the
+facts, the summary, and the newest verbatim lines
+from earlier conversations (oldest first, with their game time) that fit in
+**1,200 characters**, each cut at 300. Lines of the current conversation are
+left out there, since they are in the user message. The tellings are not in
+this section but in one of their own, and only when they come up. With all
+caps full the
+section is about 3,850 characters (see the
+[prompt budget](runtime-ai.md#npc-turn-protocol)).
+
+**Entry format.** A line or a fact may carry an optional `source` (an NPC
+id): who it was heard from, when it was not first-hand. Nothing sets it yet;
+it is there so that gossip about the player fits in without a save migration.
+
+**Gossip**: NPCs pass on news of what happens in the world, each with its
+`source`. It is blurred on the way; this is a feature, not a bug. Who knows
+what is not in the NPC's memory but in the [event log](knowledge.md#world-events); the
+memory holds only how the NPC tells it (a telling, under `event:<event id>`).

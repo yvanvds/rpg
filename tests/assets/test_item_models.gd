@@ -1,7 +1,7 @@
 extends GutTest
 ## The item models tools/generate_props.gd wrote to
 ## res://assets/mossbrook_items/ and the gear icons
-## tools/render_item_icons.gd rendered (docs/DESIGN.md, "Items"), measured.
+## tools/render_item_icons.gd rendered (docs/design/items.md), measured.
 ## An asset test (#237): how the game draws and tints them is in
 ## tests/test_items.gd.
 ##

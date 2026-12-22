@@ -2,7 +2,7 @@ class_name NpcHearsay
 extends RefCounted
 ## What an NPC has only heard of: a text it has no first-hand knowledge of is
 ## blurred once, for that NPC, and the result (its telling) is kept in its
-## memory (docs/DESIGN.md, "Rumours"). All static.
+## memory (docs/design/knowledge.md, "Rumours"). All static.
 ##
 ## The NPC's prompt then holds the telling and never the full text, so the
 ## NPC is vague because it knows no better, and says the same every time.

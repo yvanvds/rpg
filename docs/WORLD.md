@@ -4,7 +4,7 @@ A readable overview of the authored world, for the owner. The data under
 [`data/`](../data/) is the source of truth: this page summarises it and must be
 kept consistent with it (a GUT test checks that every name and id below exists
 in the data). The format is described in
-[DESIGN.md](DESIGN.md#world-data).
+[World building](design/world-building.md#world-data).
 
 ## Aerendel
 
@@ -48,7 +48,7 @@ crystal mine** at the forest edge. Everyone has a stake in that vote.
 ## What people know
 
 Each NPC knows only the lore in its own scopes
-([DESIGN.md](DESIGN.md#knowledge-scopes)). The scopes are in
+([Knowledge and events](design/knowledge.md#knowledge-scopes)). The scopes are in
 [`data/lore/scopes.json`](../data/lore/scopes.json), the entries in
 [`data/lore/entries/`](../data/lore/entries/).
 
@@ -125,7 +125,7 @@ valley. Who is summoned is heard by both of them, at the Kettle. At worst it
 forbids all trade with them, or banishes them. There is always a way back: either
 of the two lifts a trade ban for a penance, some useful task, and the banished can
 get theirs from **Elowen**, at the forest edge. How it works is in
-[`DESIGN.md`](DESIGN.md#the-law).
+[Crime and the law](design/law.md#the-law).
 
 ## Materials and goods
 

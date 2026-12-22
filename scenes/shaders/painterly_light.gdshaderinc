@@ -1,4 +1,4 @@
-// The painterly lighting (docs/DESIGN.md, "Art direction") that characters
+// The painterly lighting (docs/design/art-direction.md) that characters
 // (scenes/characters/painterly.gdshaderinc) and props
 // (scenes/world/painterly_prop.gdshader) share, so the two match:
 //

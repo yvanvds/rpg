@@ -1,6 +1,6 @@
 extends GutTest
 ## ItemRarity: the one mapping from an item's tier to the rarity the UI
-## shows (docs/DESIGN.md, "Items").
+## shows (docs/design/items.md).
 
 
 func test_tiers_map_to_common_uncommon_and_rare() -> void:

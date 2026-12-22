@@ -2,7 +2,8 @@ extends GutTest
 ## No dead links in the docs (#248): every relative Markdown link in the
 ## project's documents points to a file that exists and, with a #heading, to a
 ## heading that file has; and every docs/ file a script or data file names
-## exists.
+## exists. The index of docs/design/ and docs/DESIGN.md link to every concept
+## file (#249).
 ##
 ## Links inside code (fences and `spans`) are not links, and are skipped. Only
 ## "# Heading" headings count, not underlined ones.
@@ -170,6 +171,19 @@ func test_the_docs_have_no_dead_links() -> void:
 		assert_true(FileAccess.file_exists(path), "%s exists" % path)
 		assert_has(files, path)
 	assert_eq("\n".join(scan(files, dead_links)), "", "every link leads to a file and a heading that exist")
+
+
+func test_the_index_and_the_overview_link_to_every_concept_file() -> void:
+	var index := FileAccess.get_file_as_string("res://docs/design/README.md")
+	var overview := FileAccess.get_file_as_string("res://docs/DESIGN.md")
+	var files := files_in(["res://docs/design/"], ["md"])
+	assert_has(files, "res://docs/design/runtime-ai.md")
+	for path in files:
+		var file := path.get_file()
+		if file == "README.md":
+			continue
+		assert_string_contains(index, "| [`%s`](%s) |" % [file, file])
+		assert_string_contains(overview, "](design/%s" % file)
 
 
 func test_the_docs_that_scripts_name_exist() -> void:

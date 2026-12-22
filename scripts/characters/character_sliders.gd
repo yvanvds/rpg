@@ -1,7 +1,7 @@
 class_name CharacterSliders
 extends RefCounted
-## The body and face sliders of the character creator (docs/DESIGN.md,
-## "Player character"), loaded and validated from
+## The body and face sliders of the character creator
+## (docs/design/player-character.md), loaded and validated from
 ## [code]data/characters/sliders.json[/code].
 ##
 ## [codeblock]

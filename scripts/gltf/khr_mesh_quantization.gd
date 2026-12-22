@@ -2,7 +2,7 @@
 class_name KhrMeshQuantization
 extends GLTFDocumentExtension
 ## Lets Godot read glTF files that require KHR_mesh_quantization: vertex
-## data stored in integer types (#211; docs/DESIGN.md, "Hair and beards").
+## data stored in integer types (#211; docs/design/hair.md).
 ## The procedural hair (tools/blender/build_hair.py, tools/blender/
 ## glb_quantize.py) stores its shapes, normals and weights that way, at a
 ## third less size. Godot 4.8 decodes those types already but does not list

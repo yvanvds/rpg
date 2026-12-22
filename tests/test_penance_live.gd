@@ -1,9 +1,9 @@
 extends LlmTest
 ## Live check of penance through the real `claude` CLI: asked by a player under a
 ## trade ban, Marta offers one that the engine accepts, and so does Elowen at the
-## forest edge for a banished player. Prints every conversation (docs/DESIGN.md,
-## "Ways back"). Skipped in CI and when `claude` is missing (see tests/llm_test.gd).
-## Uses the owner's quota: 4 to 12 smart-tier requests.
+## forest edge for a banished player. Prints every conversation
+## (docs/design/law.md, "Ways back"). Skipped in CI and when `claude` is missing
+## (see tests/llm_test.gd). Uses the owner's quota: 4 to 12 smart-tier requests.
 
 const WorldDataScript := preload("res://scripts/world/world_data.gd")
 const RUNS := 2

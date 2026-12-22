@@ -1,8 +1,8 @@
 extends GutTest
-## The base body's idle (#109; docs/DESIGN.md, "Animation"): a relaxed,
-## upright stance built by tools/build_base_body_idle.gd from the Universal
-## Animation Library's idle, which the player, the base-body NPCs and the
-## creator play for "idle". An asset test (#237): that the base body plays
+## The base body's idle (#109; docs/design/player-character.md, "Animation"): a
+## relaxed, upright stance built by tools/build_base_body_idle.gd from the
+## Universal Animation Library's idle, which the player, the base-body NPCs and
+## the creator play for "idle". An asset test (#237): that the base body plays
 ## it is tested in tests/test_base_body.gd.
 ##
 ## At the three race presets, through the whole cycle: the head and the

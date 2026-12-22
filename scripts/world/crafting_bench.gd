@@ -2,7 +2,7 @@ class_name CraftingBench
 extends Interactable
 ## The shared crafting bench: using it opens the village's CraftingPanel
 ## (scenes/ui/crafting_panel.tscn) for AI-judged crafting
-## (docs/DESIGN.md, "Crafting").
+## (docs/design/crafting.md).
 
 ## The toast when there is no crafting panel to open (the bench outside the
 ## village scene).

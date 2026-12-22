@@ -1,4 +1,4 @@
-"""The head a hairstyle is made on (docs/DESIGN.md, "Hair and beards"): its
+"""The head a hairstyle is made on (docs/design/hair.md): its
 angles, the scalp cap, the parts a style is built of before it is written, and
 the painted strand texture every procedural style shares. hair_clumps.py
 sculpts the clumps over the cap; build_hair.py writes the styles.

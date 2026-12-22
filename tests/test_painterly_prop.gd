@@ -1,6 +1,6 @@
 extends GutTest
 ## The painterly prop shader (scenes/world/painterly_prop.gdshader, #85;
-## docs/DESIGN.md, "Art direction"): an albedo, a subtle normal map for broad
+## docs/design/art-direction.md): an albedo, a subtle normal map for broad
 ## forms, and the banded light characters use too
 ## (scenes/shaders/painterly_light.gdshaderinc), without the characters' skin
 ## scatter, vertex-colour occlusion or body zones.

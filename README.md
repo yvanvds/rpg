@@ -77,7 +77,8 @@ directory (`user://saves/`, as JSON), outside the repo.
 
 ## Further reading
 
-- [`docs/DESIGN.md`](docs/DESIGN.md): the design document.
+- [`docs/DESIGN.md`](docs/DESIGN.md): the design, in short, with a link to the file
+  of each concept in [`docs/design/`](docs/design/README.md).
 - [`CLAUDE.md`](CLAUDE.md): working conventions for Claude Code in this repo.
 - [`CREDITS.md`](CREDITS.md): third-party asset attribution.
 

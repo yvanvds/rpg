@@ -1,11 +1,11 @@
 class_name PropCondition
 extends RefCounted
-## How worn a prop looks, from new to battered (docs/DESIGN.md, "Art
-## direction"; #89). Wear is a property of each instance, not of the mesh:
-## it is the painterly prop shader's instance uniform `wear`
-## (scenes/world/painterly_prop.gdshader), so every instance of a prop
-## shares one material, as CharacterGear's tints do. The shader reads the
-## prop's condition mask; a prop without one shows no wear.
+## How worn a prop looks, from new to battered (docs/design/art-direction.md;
+## #89). Wear is a property of each instance, not of the mesh: it is the
+## painterly prop shader's instance uniform `wear`
+## (scenes/world/painterly_prop.gdshader), so every instance of a prop shares
+## one material, as CharacterGear's tints do. The shader reads the prop's
+## condition mask; a prop without one shows no wear.
 ##
 ## [codeblock]
 ## PropCondition.set_wear(crate, 0.7)

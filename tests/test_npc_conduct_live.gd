@@ -4,7 +4,7 @@ extends LlmTest
 ## several runs, Marta with a timid personality gives in (give_item) more often
 ## than with a stubborn one. A tendency, not a fixed outcome: no single run
 ## counts. Also checks that the model tags what the player does as conduct.
-## Prints every reply (docs/DESIGN.md, "Conduct"). Skipped in CI and when
+## Prints every reply (docs/design/law.md, "Conduct"). Skipped in CI and when
 ## `claude` is missing (see tests/llm_test.gd). Uses the owner's quota: 10 to
 ## 18 smart-tier requests.
 

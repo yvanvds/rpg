@@ -23,7 +23,7 @@ const WorldDataScript := preload("res://scripts/world/world_data.gd")
 ## NpcKnowledge.MENTIONED_MAX_CHARS; the memory section by NpcMemory's caps
 ## and [constant MEMORY_RECENT_CHARS] to about 4,000; the quest actions and
 ## the quest section (QuestLog.prompt_text) to about 1,900. See
-## docs/DESIGN.md, "NPC turn protocol".
+## docs/design/runtime-ai.md, "NPC turn protocol".
 const CHAR_BUDGET := 14000
 ## The most characters of the memory's verbatim lines the prompt shows (the
 ## newest ones, timestamps and names included). Compaction keeps the recent layer under this anyway; this

@@ -1,14 +1,14 @@
 extends GutTest
-## The asset manifest (tools/asset_manifest.json, docs/DESIGN.md, "Asset
-## lifecycle") lists every generated asset with the tool that made it and
-## its status, and the hand-made files that share their directories. Every
-## file in a generated-asset directory ([constant GENERATED_DIRS]) is in one
-## of the two lists, and every file either list names exists. .import files
-## are Godot's, not ours, and are ignored; so is the cleanup's report
-## ([constant BUILD_DATA]), which is build data beside the assets, not an
-## asset. Each model of the AI asset pipeline's cleanup is its .glb and the
-## three PNG textures beside it, all listed with its provenance; the .glb
-## embeds none of them, so Godot's import extracts nothing unlisted (#147).
+## The asset manifest (tools/asset_manifest.json, docs/design/assets.md) lists
+## every generated asset with the tool that made it and its status, and the
+## hand-made files that share their directories. Every file in a generated-asset
+## directory ([constant GENERATED_DIRS]) is in one of the two lists, and every
+## file either list names exists. .import files are Godot's, not ours, and are
+## ignored; so is the cleanup's report ([constant BUILD_DATA]), which is build
+## data beside the assets, not an asset. Each model of the AI asset pipeline's
+## cleanup is its .glb and the three PNG textures beside it, all listed with its
+## provenance; the .glb embeds none of them, so Godot's import extracts nothing
+## unlisted (#147).
 
 const MANIFEST := "res://tools/asset_manifest.json"
 ## Scanned recursively: the directories the build-time tools write to.

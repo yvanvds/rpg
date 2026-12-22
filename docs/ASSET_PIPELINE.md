@@ -1,7 +1,7 @@
 # AI asset pipeline
 
 The runbook for making a batch of assets with the AI asset pipeline
-([Design: Art direction](DESIGN.md#art-direction), #42). One batch is one
+([Design: Art direction](design/art-direction.md), #42). One batch is one
 session on a rented GPU:
 
 1. Claude writes a **prompt batch**, `asset_batches/<batch>.json`.
@@ -28,12 +28,12 @@ leaf cluster's background on the GPU, and `finish_textures.py`, on your own
 machine, makes the textures. See [Tree textures](#tree-textures).
 
 The models' licences, and why the pipeline never loads RMBG-2.0 or MoGe-2,
-are in [Design: AI pipeline licences](DESIGN.md#ai-pipeline-licences).
+are in [Design: AI pipeline licences](design/art-direction.md#ai-pipeline-licences).
 
 ## Queue and triage
 
 Decided on 2026-12-15 (#132); the decisions and their reasons are in
-[Design: Queue and triage](DESIGN.md#queue-and-triage). **It is a work in
+[Design: Queue and triage](design/art-direction.md#queue-and-triage). **It is a work in
 progress**: the tag vocabulary, the recurrence threshold, the culling
 criteria and the estimate's figures are first guesses and will change.
 
@@ -559,7 +559,7 @@ it:
 
 Retired are the kinds `hair` and `beard` and their bust framing
 `hair_on_mannequin_3q` (owner's decision, 2026-12-21): the game's hair
-and beards are procedural (docs/DESIGN.md, "Hair and beards"), and the
+and beards are procedural (docs/design/hair.md), and the
 cleanup no longer supports the bust they were made on
 ([Mannequin busts](#mannequin-busts-retired)). They stay for `hair_01`,
 `queue_01` and `test3d_01`, whose oak, chest, lantern, sword and two ghost
@@ -576,7 +576,7 @@ The first GPU session (2026-12-14, #90) tried five versions of the style
 block on 36 varied assets (trees, furniture, objects, weapons, clothing,
 hair), with the same seeds. **`painterly_v5`** is the best of them and the
 default; `painterly_v1` (chunky forms, flat colour) read as a mobile-game
-cartoon, the look [Art direction](DESIGN.md#art-direction) moved away from.
+cartoon, the look [Art direction](design/art-direction.md) moved away from.
 
 **A style block never names a concrete thing**, not even as an example or
 an exception. The model puts whatever the style names into every asset:
@@ -595,7 +595,7 @@ goes on) when a style block names one of the `concrete_terms` in
 **Condition is not a style either.** A weathered style block
 (`painterly_v5_weathered`) was tried and barely changed the images. Wear is
 per instance, in the material (#89; see
-[Art direction](DESIGN.md#art-direction)), so assets are made in their
+[Art direction](design/art-direction.md)), so assets are made in their
 normal condition and there are no weathered style blocks.
 
 ### The single-object framings
@@ -651,7 +651,7 @@ mannequin bust** (head, neck and shoulders, matte pale blue-grey), turned
   **This method was dropped**: since #179 hair is made procedurally, with
   no AI images or models, so make no new hair or beard batches. The tool
   that cut the hair from the approved busts (`fit_hair.py`) was retired in
-  #206 (docs/DESIGN.md, "The bust cut (retired)"): the cut fused hair and
+  #206 (docs/design/hair.md, "The bust cut (retired)"): the cut fused hair and
   mannequin, and left holes and jagged edges. The owner let the busts go,
   and #227 deleted them and the cleanup's support for them
   ([Mannequin busts](#mannequin-busts-retired)). The batch file stays as
@@ -663,7 +663,7 @@ mannequin bust** (head, neck and shoulders, matte pale blue-grey), turned
   cut away the same way.
 - Hair is kept to shoulder length in this framing (the bust ends there).
   That is a limit of the framing, not of the game's hair: hairstyles don't
-  stop at the shoulders (docs/DESIGN.md, "Hair and beards").
+  stop at the shoulders (docs/design/hair.md).
 
 ### The hair_key_01 framing (tried, not chosen)
 
@@ -671,7 +671,7 @@ mannequin bust** (head, neck and shoulders, matte pale blue-grey), turned
 framing `hair_on_blue_mannequin_3q`), so that colour alone told hair from
 mannequin, with the hair as long as the style asked. It was made to compare
 this with procedural hair, and **procedural hair was chosen**
-(docs/DESIGN.md, "Hair and beards"); #206 removed the framing and the
+(docs/design/hair.md); #206 removed the framing and the
 prototype that cut its busts. The batch file stays as a record. What it
 showed, should a mannequin be keyed by colour again:
 
@@ -1240,7 +1240,7 @@ downloads is public and ungated, so no Hugging Face token is needed.
 
 ## Tree textures
 
-Trees and bushes are procedural ([Design: Trees and foliage](DESIGN.md#trees-and-foliage),
+Trees and bushes are procedural ([Design: Trees and foliage](design/trees-and-foliage.md),
 #92): Cosmo Tree Gen builds the trunk, branches and leaf cards from a species
 file in `data/trees/`. The pipeline makes only their **textures**, which
 image models do well (#99). Two kinds make a texture, not a model
@@ -1658,7 +1658,7 @@ From #96 and #163 until #227 the cleanup treated the kinds `hair` and
 `beard` (`"bust"` in `kinds.json`), made on a mannequin bust
 (`hair_on_mannequin_3q`), as busts. #227 removed that support with the
 busts of `queue_01` it rebuilt, once the owner let them go (the game's hair
-is procedural; docs/DESIGN.md, "Hair and beards"). The kinds and the
+is procedural; docs/design/hair.md). The kinds and the
 framing stay only for the batches, queue requests and sessions that name
 them, and #232 [retired](#retired-kinds-and-framings) them, so no new bust
 is made: one would now be cleaned as any other model standing on its
@@ -1899,7 +1899,7 @@ kind's texture size:
   the shell simplified to 30,000 triangles and shaded smooth, so the
   painterly shader's banded light follows the shapes, not the scan's noise;
 - the **condition mask**, for per-instance wear (#89; the prop shader's
-  `condition_mask`, see DESIGN.md, "Art direction"), 1 where the feature
+  `condition_mask`, see docs/design/art-direction.md), 1 where the feature
   is:
   - **R, cavities**: ambient occlusion of the shell (crevices, the gaps
     between planks);
@@ -1961,7 +1961,7 @@ shell can't be simplified to its ceiling even at 64 voxels. Such a model
 doesn't fail the run: the summary lists it apart from the failures.
 Trees and bushes are procedural instead, and the pipeline makes only
 their bark and leaf textures (see [Tree textures](#tree-textures) and
-[`DESIGN.md`](DESIGN.md#trees-and-foliage); #92, #99). Thin gear breaks
+[Trees and foliage](design/trees-and-foliage.md); #92, #99). Thin gear breaks
 up at 256 voxels too, but holds at 512, so it is cleaned up (see
 [Thin gear](#thin-gear)).
 
@@ -2224,8 +2224,8 @@ the model at each wear, one row per wear, to check the condition mask in
 use: grime in the cavities, scuffed edges, rust only on the metal. Add
 `--normal-strength 0 --normal-strength 0.5 --normal-strength 1` to render
 it without its normal map and at each strength of it, one row each, to see
-what the baked normal map adds (0.5 is the shader's default; DESIGN.md's
-prop look test). Look for: the front, upright; holes or melted
+what the baked normal map adds (0.5 is the shader's default; the prop
+look test in [Art direction](design/art-direction.md)). Look for: the front, upright; holes or melted
 details where the raw model had them right (compare with the source
 image); a texture that is smeared or has seams. The cleanup's report says
 the triangles, error and LODs. Open the condition mask too, to see that

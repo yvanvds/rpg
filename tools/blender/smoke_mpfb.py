@@ -1,5 +1,4 @@
-"""Smoke test for the headless Blender and MPFB toolchain (docs/DESIGN.md,
-"Tech choices").
+"""Smoke test for the headless Blender and MPFB toolchain (docs/design/tech.md).
 
 Creates a default MPFB human, adds MPFB's built-in game-engine rig, exports it
 as a .glb to a temporary directory (nothing is written to the repo) and prints

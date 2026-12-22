@@ -16,7 +16,7 @@ on:
 env:
   # The Godot version CI runs, as a godotengine/godot release tag without the
   # "-stable" suffix. This is the one place it is pinned: keep it in step with
-  # docs/DESIGN.md "Tech choices" and project.godot config/features.
+  # docs/design/tech.md and project.godot config/features.
   GODOT_VERSION: "4.8"
   # CI has no `claude` CLI; tests that need it skip themselves (see CLAUDE.md).
   RPG_SKIP_LLM_TESTS: "1"

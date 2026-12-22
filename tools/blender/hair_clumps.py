@@ -1,8 +1,8 @@
-"""The clumps and braids of a procedural hairstyle (docs/DESIGN.md, "Hair and
-beards"; #179, improved in #202, in the game since #203): clumps swept along
-guide curves over the base body's head, above a scalp cap (hair_scalp.py).
-No AI model and no GPU: each style is a data file. build_hair.py builds the
-styles and writes them to assets/hair/.
+"""The clumps and braids of a procedural hairstyle (docs/design/hair.md; #179,
+improved in #202, in the game since #203): clumps swept along guide curves over
+the base body's head, above a scalp cap (hair_scalp.py). No AI model and no GPU:
+each style is a data file. build_hair.py builds the styles and writes them to
+assets/hair/.
 
 A style (tools/blender/hair/<id>.json; its "id", "name", "kind", "replaces",
 "hairline", "edge" and "whorl" are hair_scalp.py's) has "layers", "braids",

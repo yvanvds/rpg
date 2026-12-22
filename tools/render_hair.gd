@@ -1,12 +1,11 @@
 extends SceneTree
-## Renders the game's hairstyles as the game wears them (docs/DESIGN.md, "Hair
-## and beards"; #203), for the owner to judge: for each style, one grid of the
-## human, elf and dwarf presets, each bare-chested and in each chest piece of
-## GEAR (a row each), standing, with the head turned, walking, and from the
-## player camera's distance (a column each), under the game's environment and
-## its MSAA. Each style goes on through CharacterAppearance.apply, as the
-## character creator puts it on, so the levels of detail are the ones the
-## camera's distance picks.
+## Renders the game's hairstyles as the game wears them (docs/design/hair.md;
+## #203), for the owner to judge: for each style, one grid of the human, elf and
+## dwarf presets, each bare-chested and in each chest piece of GEAR (a row
+## each), standing, with the head turned, walking, and from the player camera's
+## distance (a column each), under the game's environment and its MSAA. Each
+## style goes on through CharacterAppearance.apply, as the character creator
+## puts it on, so the levels of detail are the ones the camera's distance picks.
 ##
 ## It writes <out>/<id>_worn.png and nothing else. With --sheet closeups it
 ## writes <out>/<id>_closeups.png instead: the head up close (CLOSEUPS: the

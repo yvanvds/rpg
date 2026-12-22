@@ -1,10 +1,9 @@
 extends Node
-## Autoload "GameSettings": the player's settings (docs/DESIGN.md,
-## "Settings"). It holds a value for every setting of [SettingsCatalog],
-## saves them per player in [constant DEFAULT_PATH], and applies them at
-## start and whenever one changes: the graphics through its
-## [GraphicsApplier], the interface ones as the project settings that
-## UiSettings and UiMotion read.
+## Autoload "GameSettings": the player's settings (docs/design/settings.md). It
+## holds a value for every setting of [SettingsCatalog], saves them per player
+## in [constant DEFAULT_PATH], and applies them at start and whenever one
+## changes: the graphics through its [GraphicsApplier], the interface ones as
+## the project settings that UiSettings and UiMotion read.
 ##
 ## The file is JSON, [code]{"version": 1, "settings": {id: value}}[/code],
 ## and holds only what differs from the defaults. A value it can't use

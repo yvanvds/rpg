@@ -1,6 +1,6 @@
 class_name GearPiece
 extends RefCounted
-## One gear piece's model and metadata (docs/DESIGN.md, "Gear"), from
+## One gear piece's model and metadata (docs/design/gear.md), from
 ## assets/gear/: the sidecar <id>.json that tools/blender/fit_gear.py
 ## writes next to the piece's <id>.glb, albedo and tint mask.
 ##

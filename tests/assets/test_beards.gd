@@ -1,6 +1,6 @@
 extends GutTest
-## The procedural beards (#205; docs/DESIGN.md, "Hair and beards"): the
-## beards tools/blender/build_hair.py wrote to assets/hair/ from their data
+## The procedural beards (#205; docs/design/hairstyles.md, "Procedural beards"):
+## the beards tools/blender/build_hair.py wrote to assets/hair/ from their data
 ## files in tools/blender/hair/, as the game wears them
 ## (tests/assets/test_build_hair.gd tests the tool). An asset test (#237):
 ## how the game wears a beard, and the ids of the bust-cut beards they
@@ -39,7 +39,7 @@ const BEARDS: Array[String] = ["beard_boxed", "beard_boxed_short", "beard_braide
 		"beard_goatee", "beard_handlebar_moustache", "beard_spade", "beard_wild_long"]
 const RACES: Array[String] = ["human", "elf", "dwarf"]
 ## The most triangles a style may have at each level of detail
-## (docs/DESIGN.md, "Hair and beards"; approved with #202's look).
+## (docs/design/hair.md; approved with #202's look).
 const BUDGET: Array[int] = [25000, 8000, 2500]
 ## The neutral body's upper lip, under the nose and above the mouth, in the
 ## middle: no further to either side than MIDDLE, from UPPER_LIP_LOW to
