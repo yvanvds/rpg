@@ -1,0 +1,7 @@
+# What trial.py downloads and builds.
+addons/
+build/
+.godot/
+*.uid
+*.import
+__pycache__/

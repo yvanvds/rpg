@@ -7,7 +7,9 @@ project script parses, several scripts at the same time (#184).
     tools/check_scripts.py --list      # print the scripts it checks
 
 It exits 0 only when the import succeeds and `godot --check-only` exits 0 for
-every .gd file outside addons/ and .godot/. The import runs first, on its own:
+every .gd file outside addons/ and .godot/, and outside the folders with a
+.gdignore, which Godot doesn't see either (such as tools/trials/terrain3d/, a
+project of its own). The import runs first, on its own:
 the checks read the cache it writes, and none starts when it fails. A script
 that fails stops no other check, so one run shows every error.
 
@@ -61,11 +63,15 @@ def raise_error(error):
 
 
 def project_scripts():
-    """Every .gd file outside SKIPPED: paths from the repo root, sorted."""
+    """Every .gd file outside SKIPPED and any folder with a .gdignore: paths
+    from the repo root, sorted."""
     found = []
     for folder, folders, names in os.walk(REPO, onerror=raise_error):
         if folder == REPO:
             folders[:] = [name for name in folders if name not in SKIPPED]
+        if ".gdignore" in names:
+            folders.clear()
+            continue
         found += [os.path.relpath(os.path.join(folder, name), REPO) for name in names if name.endswith(".gd")]
     return sorted(found)
 
