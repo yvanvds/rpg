@@ -344,6 +344,11 @@ status (`draft` or `approved`), in
   `world_build/ground/relief.jpg`. It needs Landlab, in a virtual environment
   outside the repo; the setup is in
   [`docs/design/world-building.md`](docs/design/world-building.md#the-detailed-ground).
+- **The ground's regions** (#267): `tools/worldgen/build_regions.py` then turns
+  that ground into Terrain3D's painted files, in `world_build/terrain/`, in about
+  25 s; check them with `godot --headless -s tools/worldgen/check_regions.gd`. The
+  textures are generated assets, which **the owner approves**; see
+  [The ground's regions](docs/design/world-building.md#the-grounds-regions).
 - **The AI asset pipeline** (`tools/asset_pipeline/`, prompt batches in
   `asset_batches/`) runs on a rented GPU, following the runbook
   [`docs/ASSET_PIPELINE.md`](docs/ASSET_PIPELINE.md). **Rent a GPU or spend

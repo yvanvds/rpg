@@ -124,8 +124,9 @@ The engine, the tools and their versions.
   `tools/generate_trees.gd` (see [Trees and foliage](trees-and-foliage.md)).
 - **Ground**: [Terrain3D](https://github.com/TokisanGames/Terrain3D) 1.1.0
   (MIT), a GDExtension, vendored in `addons/terrain_3d/` (#264; see
-  [The ground in the game](world-building.md#the-ground-in-the-game)). Nothing
-  in the game uses it yet. `tests/test_terrain3d.gd` checks that it loads and
+  [The ground in the game](world-building.md#the-ground-in-the-game)). The
+  [regions](world-building.md#the-grounds-regions) of the continent are built for it
+  (#267), but nothing in the game uses it yet. `tests/test_terrain3d.gd` checks that it loads and
   works headless.
   - **A Godot upgrade waits for a Terrain3D release that supports the new
     version.** Its release notes name the versions: 1.1.0 supports Godot 4.5 to

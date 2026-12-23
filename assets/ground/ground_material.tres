@@ -1,0 +1,14 @@
+[gd_resource type="Terrain3DMaterial" format=3]
+
+[resource]
+_shader_parameters = {
+"blend_sharpness": 0.6,
+"dual_scale_far": 400.0,
+"dual_scale_near": 60.0,
+"dual_scale_reduction": 0.22,
+"dual_scale_texture": 5
+}
+world_background = 0
+dual_scaling_enabled = true
+macro_variation_enabled = false
+projection_enabled = true

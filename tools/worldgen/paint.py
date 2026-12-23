@@ -1,0 +1,162 @@
+"""Which texture lies where on the ground of the game (build_regions.py): from
+the biomes of the coarse map, how steep the ground is, how high, and the water.
+It needs scipy and numba.
+
+Each place gets the weight of every texture: first what grows in its biome, and
+then, over that, sand on shores, bare earth on slopes, rock where it is steep or
+high, snow above that, and stones in the rivers. The two heaviest are painted, as Terrain3D
+does it: a base, an overlay, and how much of the overlay shows. A colour laid
+over all of it varies the shade.
+
+What is painted at a place depends on that place only, never on the region.
+"""
+
+import json
+import os
+
+import numpy as np
+from scipy import ndimage
+
+import grids
+import runoff
+from noise import fractal, smoothstep
+
+# In the order of assets/ground/ground_textures.tres, which
+# tools/generate_ground_textures.py makes: a texture's place is its number.
+TEXTURES = ["meadow", "dry_grass", "forest_floor", "earth", "cobble", "rock", "sand", "snow"]
+NUMBER = {name: i for i, name in enumerate(TEXTURES)}
+
+# What lies in each biome on level ground. Rock and snow are bare because of their
+# height; where that ends, on the detailed ground, dry grass goes on.
+COVER = {"sea": "sand", "lake": "sand", "grassland": "meadow", "plains": "dry_grass", "heath": "dry_grass",
+         "forest": "forest_floor", "desert": "sand", "rock": "dry_grass", "snow": "dry_grass"}
+# Patches of something else in it: (texture, its weight at most against the 1 of
+# the cover, above which noise, -1 to 1, on which channel).
+PATCHES = {
+    "grassland": [("dry_grass", 0.85, 0.12, "patches"), ("earth", 0.8, 0.34, "bare")],
+    "plains": [("meadow", 0.9, 0.10, "patches"), ("earth", 0.8, 0.30, "bare")],
+    "heath": [("earth", 0.95, 0.14, "bare"), ("meadow", 0.8, 0.22, "patches")],
+    "forest": [("meadow", 0.8, 0.22, "patches"), ("earth", 0.8, 0.26, "bare")],
+    "desert": [("earth", 0.7, 0.30, "patches")],
+}
+PATCH_EDGE = 0.25  # of the noise, over which a patch sets in
+
+RAGGED = 26.0  # metres by which the borders of the biomes are frayed
+BARE = (25.0, 33.0)  # degrees: from where, and up to where, earth shows on a slope
+STEEP = (34.0, 42.0)  # and rock
+SNOW_SLIDES = (44.0, 54.0)  # and snow does not stay
+ROUGH = 6.0  # degrees by which noise moves those borders
+SNOW_LINE = 60.0  # metres by which it moves the rock and the snow line, as terrain.py does
+LINE_EDGE = 50.0  # metres of height over which either sets in
+BEACH = 2.5  # metres above the sea or a lake that are sand
+LAKE_NEAR = 5  # pixels of the coarse map round a lake that can be its shore
+RIVER_BANK = 5.0  # metres of earth beside a river's bed
+
+
+class Painter:
+    def __init__(self, folder):
+        """Of the world that is built in [folder]."""
+        with open(os.path.join(folder, "map.json"), encoding="utf-8") as f:
+            facts = json.load(f)
+        with open(os.path.join(folder, "ground", "water.json"), encoding="utf-8") as f:
+            water = json.load(f)
+        self.size, self.pixel, self.seed, self.sea_level = facts["size"], facts["pixel"], facts["seed"], facts["sea_level"]
+        self.rock_above, self.snow_above = facts["rock_above"], facts["snow_above"]
+        biome = np.load(os.path.join(folder, "biome.npy"))
+        self.biomes = facts["biomes"]
+        self.shares = [(biome == number).astype(np.float32) for number in range(len(self.biomes))]
+        self.river_half_width = water["river_half_width"]
+        self.rivers = [np.column_stack([np.array(river["points"], np.float64), np.zeros(len(river["points"]))]) for river in water["rivers"]]
+        # The level of the lake near each pixel, or far below everything.
+        numbers = {name: int(number) for number, name in facts["features"].items()}
+        features = np.load(os.path.join(folder, "feature.npy"))
+        self.lake_level = np.full(biome.shape, -1e6, np.float32)
+        for lake in water["lakes"]:
+            here = (biome == self.biomes.index("lake")) & (features == numbers[lake["id"]])
+            self.lake_level[ndimage.binary_dilation(here, iterations=LAKE_NEAR)] = lake["level"]
+
+    def _coarse_at(self, layer, x, z, order=1):
+        at = [(v + self.size / 2) / self.pixel - 0.5 for v in (z, x)]
+        return ndimage.map_coordinates(layer, at, output=np.float32, order=order, mode="nearest")
+
+    def _to_river(self, grid):
+        """Metres to the middle of the nearest river, infinity when it is far."""
+        reach = self.river_half_width + 2 * RIVER_BANK
+        found, last = np.full(grid.shape, np.inf), (grid.count - 1) * grid.pixel
+        for line in self.rivers:
+            low, high = line[:, :2].min(axis=0) - reach, line[:, :2].max(axis=0) + reach
+            if low[0] <= grid.x0 + last and low[1] <= grid.z0 + last and high[0] >= grid.x0 and high[1] >= grid.z0:
+                found = np.minimum(found, runoff.along_line(line, float(grid.x0), float(grid.z0), float(grid.pixel), grid.count, reach)[0])
+        return found
+
+    def weights(self, grid, height, slope):
+        """The weight of each of TEXTURES at each place of [grid], where the
+        ground has this [height] and [slope], in degrees."""
+        x, z = grid.places()
+
+        def noise(channel, wavelength, octaves):
+            return fractal(x, z, self.seed, channel, wavelength, octaves)
+
+        found = np.zeros((len(TEXTURES), *grid.shape), np.float32)
+
+        def lay(name, share):
+            """[name] over what is there, on this share of the ground."""
+            nonlocal found
+            found = found * (1.0 - share)
+            found[NUMBER[name]] += share
+
+        spots = {"patches": noise("patches", 110.0, 4), "bare": noise("bare", 38.0, 4)}
+        bent_x, bent_z = x + RAGGED * noise("ragged_x", 70.0, 4), z + RAGGED * noise("ragged_z", 70.0, 4)
+        for biome, share in zip(self.biomes, self.shares):
+            share = self._coarse_at(share, bent_x, bent_z)
+            if not share.any():
+                continue
+            found[NUMBER[COVER[biome]]] += share
+            for name, most, above, channel in PATCHES.get(biome, []):
+                found[NUMBER[name]] += share * most * smoothstep((spots[channel] - above) / PATCH_EDGE)
+        found /= found.sum(axis=0)
+
+        rough = ROUGH * noise("crags", 24.0, 3)
+        beach = BEACH + 1.6 * noise("beach", 40.0, 2)
+        lay("sand", smoothstep((self.sea_level + beach + 1.0 - height) / 1.6))
+        lay("sand", smoothstep((self._coarse_at(self.lake_level, x, z, 0) + 0.4 * beach + 0.5 - height) / 0.5))
+        sandy = found[NUMBER["sand"]]
+        lay("earth", 0.75 * _between(slope + rough, BARE) * (1.0 - sandy))
+        # The rock and the snow line, higher on level ground.
+        ragged = height + SNOW_LINE * noise("snow_line", 500.0, 4)
+        lay("rock", smoothstep((ragged + 2.0 * np.clip(slope - 25.0, -25.0, 25.0) - self.rock_above) / LINE_EDGE + 0.5))
+        lay("rock", _between(slope + rough, STEEP))
+        lay("snow", smoothstep((ragged - self.snow_above) / LINE_EDGE + 0.5) * (1.0 - _between(slope + rough, SNOW_SLIDES)))
+        # The sea bed has no river in it.
+        away = np.where(height > self.sea_level - 2.0, self._to_river(grid), np.inf) + 0.3 * rough
+        lay("earth", 0.8 * smoothstep((self.river_half_width + 2 * RIVER_BANK - away) / RIVER_BANK))
+        lay("cobble", smoothstep((self.river_half_width + 0.5 * RIVER_BANK - away) / (0.5 * RIVER_BANK)))
+        return found
+
+    def paint(self, grid, height):
+        """(the control map, in Terrain3D's 32 bits; the colour map, RGBA of 8
+        bits) of [grid]; [height] has a place more on every side."""
+        slope = np.degrees(np.arctan(np.hypot(height[1:-1, 2:] - height[1:-1, :-2], height[2:, 1:-1] - height[:-2, 1:-1]) / (2 * grid.pixel)))
+        weights = self.weights(grid, height[1:-1, 1:-1], slope)
+        order = np.argsort(-weights, axis=0, kind="stable")[:2]
+        first, second = np.take_along_axis(weights, order, axis=0)
+        blend = np.rint(255.0 * second / (first + second)).astype(np.uint32)
+        base = order[0].astype(np.uint32)
+        overlay = np.where(blend > 0, order[1], order[0]).astype(np.uint32)
+        control = base << 27 | overlay << 22 | blend << 14
+        x, z = grid.places()
+        shade = 0.88 + 0.12 * fractal(x, z, self.seed, "shade", 260.0, 5)
+        warmth = 0.07 * fractal(x, z, self.seed, "warmth", 600.0, 3)
+        # The alpha is how much rougher or smoother the ground is: a half is as it is.
+        colour = np.stack([shade + warmth, shade, shade - warmth, np.full_like(shade, 0.5)], axis=-1)
+        return control, np.rint(np.clip(colour, 0.0, 1.0) * 255.0).astype(np.uint8)
+
+
+def _between(slope, limits):
+    return smoothstep((slope - limits[0]) / (limits[1] - limits[0]))
+
+
+def region_grid(x, z, size, pixel):
+    """The places of a region of Terrain3D: [size] each way, the first at its
+    north-west corner."""
+    return grids.Grid(x * size * pixel, z * size * pixel, pixel, size)

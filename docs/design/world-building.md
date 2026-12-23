@@ -26,9 +26,10 @@ the game does not use them yet, and is still played in Mossbrook's own scene
 - **The order of work**: the terrain first, then the places of cities and
   towns, then roads. A building generator and the world manager come after the
   terrain. Of the terrain, the coarse map and the
-  [detailed ground](#the-detailed-ground) below are built (#265, #266, #273). The step after that,
-  [Terrain3D](#the-ground-in-the-game) for the ground in the game, is decided
-  (2026-12-23) but not built (#264, #267, #268).
+  [detailed ground](#the-detailed-ground) below are built (#265, #266, #273), and
+  so are the painted [regions](#the-grounds-regions) for
+  [Terrain3D](#the-ground-in-the-game), which draws the ground in the game (#264,
+  #267). A scene to walk on them comes next (#268).
 - **The direction for playing in it** (decided, not built): our own **world
   manager**, which loads only what is near the player, and house **interiors
   without a loading screen**.
@@ -96,7 +97,8 @@ It needs `python3` with numpy, and Pillow for the pictures, and takes about
   sea), `biome`, `water` (none, sea, lake, river), `water_level` (metres, NaN
   where it is dry) and `feature` (which feature a pixel is part of: water first,
   then the smallest that covers it).
-- **`map.json`**: what the numbers in the layers mean, and each river (with its
+- **`map.json`**: what the numbers in the layers mean, the heights of rock and
+  snow, and each river (with its
   points and water levels), lake, pass (with the points of its line) and fixed
   point as data.
 - **The previews**: `relief.png`, `biomes.png` with a legend, `overview.png`
@@ -252,6 +254,87 @@ Frostspine, 4.0 and 2.0 (with steeper short slopes, `SHORT`) left 36 % of it und
 45°; 1.8 and 0.9 (with less steep ones) gave 80 % and smoother faces. Now they are
 2.5 and 1.2. How the mountains look is for the owner to judge.
 
+### The ground's regions
+
+```sh
+tools/worldgen/build_regions.py                       # after build_ground.py: 25 s
+godot --headless -s tools/worldgen/check_regions.gd   # is it right? 5 s
+```
+
+It turns the detailed ground into the files Terrain3D reads, painted (#267), in
+`world_build/terrain/` (gitignored, **252 MB**). It needs no display and no GPU,
+but the environment of the detailed ground, and Godot with the project imported:
+
+- **`terrain3d_<x>_<z>.res`**: a region of 256 × 256 vertices, 2 m apart, for
+  each 512 × 512 m that is not all deeper than 40 m under the sea: 764 of the
+  1024. It holds the heights, which textures lie where, and a tint.
+- **`terrain.json`**: the spacing, the size of a region, the names of the
+  textures by number, and which ground it was made from. It is written last: a
+  folder without it is not whole.
+
+**To load them**, a `Terrain3D` gets `vertex_spacing`, then
+`data_directory`, before it enters the scene tree (1.1.0 crashes otherwise);
+`assets/ground/ground_textures.tres` as its assets and
+`assets/ground/ground_material.tres` as its material. See
+[`tools/worldgen/built_regions.gd`](../../tools/worldgen/built_regions.gd).
+
+**What lies where** ([`tools/worldgen/paint.py`](../../tools/worldgen/paint.py)),
+each over the ones before it, with frayed borders:
+
+| Texture | Where |
+|---|---|
+| `meadow` | Grassland, with patches of dry grass and earth |
+| `dry_grass` | Plains and heath, and high ground below the rock |
+| `forest_floor` | Forest, with small meadows |
+| `sand` | Desert, the beds of the sea and of lakes, and about 3 m above their water |
+| `earth` | Slopes from about 25°, river banks, and patches in most biomes |
+| `rock` | Slopes from about 34° (all rock from 42°), and above the layout's `rock_above`, higher where it is level |
+| `snow` | Above `snow_above`, but for slopes steeper than about 44 to 54° |
+| `cobble` | River beds; later also streets |
+
+- Terrain3D blends two textures at each vertex, by the heights in them, so one
+  shows between the dabs of the other. The two that weigh most there are used.
+- Of the land, 42 % is meadow, 14 % dry grass, 14 % rock, 13 % forest floor, 9 %
+  sand, 5 % earth, 2 % snow and 0.3 % river bed.
+- **`check_regions.gd`** loads the regions as the game does, and compares
+  `get_surface_height()` with the detailed ground at 2 million vertices (it may be
+  1 cm off, and is the same), and which regions are there. It also prints what
+  lies on the land and on its steep part.
+- **Pictures**: [`tools/worldgen/render_regions.gd`](../../tools/worldgen/render_regions.gd)
+  draws a mountain, a plain, a forest, a desert and the coast, or any other place
+  (`--view`), in about 10 s; it needs a GPU:
+
+  ```sh
+  xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . -s tools/worldgen/render_regions.gd -- --out DIR
+  ```
+
+Its tests,
+[`tests/assets/test_worldgen_regions.gd`](../../tests/assets/test_worldgen_regions.gd),
+paint a small island, and are pending without the environment, as in CI.
+
+#### The ground's textures
+
+Eight textures, in `assets/ground/`, painted by
+[`tools/generate_ground_textures.py`](../../tools/generate_ground_textures.py) in
+dabs of paint, from numbers alone: no photos, no AI, no licence to mind (CC0). Each
+is two tiles of 1024 × 1024: colour with height, and normal with roughness.
+**The owner approves them**; until then they are `draft` in the manifest.
+
+```sh
+tools/generate_ground_textures.py --only rock && godot --headless --import
+godot --headless -s tools/check_asset.gd -- --only rock_albedo
+```
+
+- The tiles are lossy WebP (9 MB in all; 30 MB as PNG), and the import compresses
+  them for the GPU, all in the same way, which Terrain3D needs.
+- `ground_textures.tres`, by the same tool, lists them in the order of their
+  numbers, with their size on the ground. `paint.py` has the same names in the
+  same order, and a build stops when they differ: after a change to the list,
+  build the regions again. A new look of a texture needs no new build.
+- `ground_material.tres` is written by hand: rock also gets a larger
+  copy of itself in the distance, so that its tiles don't show on a mountain, and
+  textures lie on steep ground without being stretched.
+
 ### Detail for the ground
 
 **Decided by the owner on 2026-12-23: erosion with Landlab** (B below), not
@@ -365,8 +448,8 @@ a continent of 16 km has to be a squeezed bigger one:
   the two has to win on the shared edge.
 - **2 m a pixel loses little**: B's walkable share there is within half a
   percent of that at 1 m, and the last metre is only noise.
-- Still to do: the shapes of river banks; the materials (#267). Craggier
-  mountains at their full height came with #266.
+- Still to do: the shapes of river banks. Craggier
+  mountains at their full height came with #266, and the materials with #267.
 - Not tried: erosion on top of A's ground, which might have the best of both. It
   has A's licence question.
 
@@ -406,9 +489,10 @@ tools for what is in it. They cut pads, roads and river beds into the heights,
 and paint them, when the world is built, instead of at load as today.
 
 The addon is in the project (#264; its version, what we left out and how to
-update it are in [Tech choices](tech.md)), but nothing uses it yet, and **the
-village still uses our own `Terrain`** (see [The map](#the-map)). The
-continent's regions come with #267, and a scene to walk on them with #268. What
+update it are in [Tech choices](tech.md)), and the continent's
+[regions](#the-grounds-regions) are built for it (#267), but the game does not use it
+yet: **the village still uses our own `Terrain`** (see [The map](#the-map)). A
+scene to walk on the continent comes with #268. What
 follows is the trial it was decided on (#247): can Terrain3D (1.1.0) draw and
 carry the whole continent, or does our own `Terrain` grow to do it?
 

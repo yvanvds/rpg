@@ -177,8 +177,8 @@ TOOLS = {
                   "tools/render_cleanup_review.gd", *QUEUE, *CLEANUP],
     },
     "worldgen": {
-        "tests": ["test_worldgen.gd", "test_worldgen_ground.gd"],
-        "paths": ["tools/worldgen/*.py", "tools/worldgen/requirements.txt", "tests/fixtures/worldgen"],
+        "tests": ["test_worldgen.gd", "test_worldgen_ground.gd", "test_worldgen_regions.gd"],
+        "paths": ["tools/worldgen/*.py", "tools/worldgen/*.gd", "tools/worldgen/requirements.txt", "tests/fixtures/worldgen"],
     },
     "asset_showcase": {
         "tests": ["test_asset_showcase.gd"],
@@ -193,6 +193,7 @@ TOOLS = {
 # trial. What one makes is checked by hand (tools/check_asset.gd, its renders).
 WITHOUT_TESTS = [
     "tools/build_base_body_idle.gd",
+    "tools/generate_ground_textures.py",
     "tools/generate_tree_textures.gd",
     "tools/render_npc_portraits.gd",
     "tools/render_tree_review.gd",
@@ -253,6 +254,7 @@ SECONDS = {
     "tests/assets/test_vast_session.gd": 15,
     "tests/assets/test_worldgen.gd": 5,
     "tests/assets/test_worldgen_ground.gd": 122,
+    "tests/assets/test_worldgen_regions.gd": 17,
 }
 
 # The same rule as tools/run_llm_tests.sh --list and tests/llm_test.gd.

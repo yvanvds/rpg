@@ -1,0 +1,281 @@
+extends GutTest
+## The ground's regions for Terrain3D (#267; docs/design/world-building.md, "The
+## ground's regions"): tools/worldgen/build_regions.py gives the heights of the
+## ground back, paints each biome with its texture, steep ground with rock, beaches
+## with sand and river beds with stones, and leaves deep sea out. And
+## tools/worldgen/check_regions.gd finds what is wrong with built regions. It uses a
+## small island of its own, whose ground is the coarse map with the water cut in,
+## without the erosion, which would take minutes; never the continent, which is
+## output and is checked by hand (#269). It needs the virtual environment of "The
+## detailed ground"; without it (CI has none) its tests are pending.
+
+const BuiltRegions := preload("res://tools/worldgen/built_regions.gd")
+const BUILD := "res://tools/worldgen/build_regions.py"
+const CHECK := "res://tools/worldgen/check_regions.gd"
+const SMALL := "res://tests/fixtures/worldgen/layout.json"
+const SCRATCH := "user://test_worldgen_regions/"
+## The island is 2 x 2 tiles of these, and 8 x 8 regions of 512 m.
+const TILE := 2048
+const VERTICES := 1025
+const PIXEL := 2.0
+## Pixels along the coarse map, and metres each.
+const COARSE := 256
+const COARSE_PIXEL := 16.0
+const HALF := 2048.0
+## A plateau in the grassland of the south, with sides of 60 degrees.
+const PLATEAU := Vector2(-380, 1130)
+
+static var _built := []
+
+var _heights := {}
+
+
+func before_all() -> void:
+	OS.execute("rm", PackedStringArray(["-rf", _scratch("")]))
+	DirAccess.make_dir_recursive_absolute(_scratch(""))
+
+
+func after_all() -> void:
+	OS.execute("rm", PackedStringArray(["-rf", _scratch("")]))
+
+
+func _scratch(path: String) -> String:
+	return ProjectSettings.globalize_path(SCRATCH).path_join(path)
+
+
+func _venv() -> String:
+	var venv := OS.get_environment("RPG_WORLDGEN_VENV")
+	return venv if not venv.is_empty() else OS.get_environment("HOME").path_join(".cache/rpg-worldgen/ground")
+
+
+## Runs a program: [exit code, combined output].
+func _run(program: String, args: Array) -> Array:
+	var output := []
+	var code := OS.execute(program, PackedStringArray(args), output, true)
+	return [code, "".join(output)]
+
+
+func _build(world: String, extra: Array = []) -> Array:
+	return _run("python3", ["-B", ProjectSettings.globalize_path(BUILD), "--world", _scratch(world), "--godot", OS.get_executable_path()] + extra)
+
+
+func _check(world: String) -> Array:
+	return _run(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"), "-s", CHECK, "--", "--world", _scratch(world)])
+
+
+## Makes the island and its regions, once for all tests; returns whether they are
+## there. Without the environment the test is pending.
+func _island() -> bool:
+	if _built.is_empty():
+		if _run(_venv().path_join("bin/python"), ["-c", "import landlab"])[0] != 0:
+			pending("there is no virtual environment with Landlab in " + _venv())
+			return false
+		_built = _run(_venv().path_join("bin/python"), ["-B", "-c", "\n".join(PackedStringArray([
+			"import json, os, sys; sys.path.insert(0, sys.argv[1])",
+			"import numpy as np, build_world, grids, layout, terrain, tiles, waters",
+			"spec, out = layout.load(sys.argv[2]), sys.argv[3]",
+			# Its peaks are too low for snow, and too steep.
+			"spec.update(rock_above=110, snow_above=170)",
+			"world = terrain.World(spec, 16.0)",
+			"build_world.write(world, spec, out)",
+			"os.makedirs(os.path.join(out, 'ground'))",
+			"island = tiles.Tiles(os.path.join(out, 'ground'), spec['size'], %d.0, %f)" % [TILE, PIXEL],
+			"water, coarse = waters.Waters(world), grids.Layer(grids.over_world(spec['size'], 16.0), world.height)",
+			"for name in island.names():",
+			"    grid = island.grid(name)",
+			"    x, z = grid.places()",
+			"    rise = 40 * np.clip((100 - np.hypot(x - %f, z - %f)) / 23, 0, 1)" % [PLATEAU.x, PLATEAU.y],
+			"    tiles.save(island.height_path(name), (water.shape(grid, coarse.at(grid)) + rise).astype(np.float32))",
+			"json.dump(water.describe(), open(os.path.join(out, 'ground', 'water.json'), 'w'))",
+			"json.dump({'size': spec['size'], 'tile': %d, 'pixel': %f, 'sea_level': 0.0, 'input': 'made_up'," % [TILE, PIXEL],
+			"           'tiles': {name: 'made_up' for name in island.names()}}, open(os.path.join(out, 'ground', 'ground.json'), 'w'))",
+		])), ProjectSettings.globalize_path("res://tools/worldgen"), ProjectSettings.globalize_path(SMALL), _scratch("island")])
+		if _built[0] == 0:
+			_built = _build("island", ["--jobs", "4"])
+	assert_eq(_built[0], 0, _built[1])
+	return _built[0] == 0
+
+
+## The island's terrain, as the game would load it.
+func _terrain() -> Terrain3D:
+	var terrain := BuiltRegions.open(_scratch("island"))
+	add_child_autofree(terrain)
+	terrain.set_clipmap_target(terrain)
+	return terrain
+
+
+## A .npy file is a header, whose length is at byte 8, and then the raw values.
+func _npy(path: String) -> PackedByteArray:
+	var bytes := FileAccess.get_file_as_bytes(_scratch(path))
+	return bytes.slice(10 + bytes.decode_u16(8))
+
+
+## The height of the ground at the vertex (x, z), counted from the north-west.
+func _ground(x: int, z: int) -> float:
+	var tile := Vector2i(x / (VERTICES - 1), z / (VERTICES - 1))
+	if not _heights.has(tile):
+		_heights[tile] = _npy("island/ground/height_x%dz%d.npy" % [tile.x, tile.y]).to_float32_array()
+	return _heights[tile][(z - tile.y * (VERTICES - 1)) * VERTICES + x - tile.x * (VERTICES - 1)]
+
+
+func _place(x: int, z: int) -> Vector3:
+	return Vector3(x * PIXEL - HALF, 0, z * PIXEL - HALF)
+
+
+## Degrees, between the vertices on both sides.
+func _slope(x: int, z: int) -> float:
+	return rad_to_deg(atan(Vector2(_ground(x + 1, z) - _ground(x - 1, z), _ground(x, z + 1) - _ground(x, z - 1)).length() / (2 * PIXEL)))
+
+
+func test_the_heights_come_back_and_deep_sea_has_no_region() -> void:
+	if not _island():
+		return
+	var data := _terrain().data
+	var worst := 0.0
+	var wrong := PackedStringArray()
+	var left_out := 0
+	for rz in 8:
+		for rx in 8:
+			var highest := -INF
+			for z in range(rz * 256, rz * 256 + 256, 3):
+				for x in range(rx * 256, rx * 256 + 256, 3):
+					highest = maxf(highest, _ground(x, z))
+			var there := data.has_region(Vector2i(rx - 4, rz - 4))
+			left_out += int(not there)
+			# Only every third vertex was looked at: close to the limit it can be either.
+			if there != (highest > -40.0) and absf(highest + 40.0) > 0.5:
+				wrong.append("%d, %d: at most %.1f m" % [rx, rz, highest])
+			if there:
+				for z in range(rz * 256, rz * 256 + 256, 15):
+					for x in range(rx * 256, rx * 256 + 256, 15):
+						worst = maxf(worst, absf(data.get_surface_height(_place(x, z)) - _ground(x, z)))
+	assert_eq(wrong, PackedStringArray(), "regions that should be there, or not")
+	assert_between(left_out, 1, 60, "some of the sea is deep")
+	assert_true(worst <= 0.01, "the heights are at most %f m off" % worst)
+
+
+func test_each_biome_has_its_texture() -> void:
+	if not _island():
+		return
+	var data := _terrain().data
+	var biomes := _npy("island/biome.npy")
+	var names: Array = JSON.parse_string(FileAccess.get_file_as_string(_scratch("island/map.json"))).biomes
+	var textures: Array = BuiltRegions.facts(_scratch("island")).textures
+	var expected := {"sea": "sand", "lake": "sand", "grassland": "meadow", "plains": "dry_grass", "heath": "dry_grass",
+			"forest": "forest_floor", "desert": "sand", "rock": "rock", "snow": "snow"}
+	var found := {}
+	for row in range(4, COARSE - 4):
+		for column in range(4, COARSE - 4):
+			# Well inside the biome, on ground that is neither steep nor a beach. The
+			# island's peaks are small, and steep all over.
+			var biome := biomes[row * COARSE + column]
+			var x := int(column * COARSE_PIXEL / PIXEL) + 4
+			var z := int(row * COARSE_PIXEL / PIXEL) + 4
+			var peak: bool = names[biome] in ["rock", "snow"]
+			var reach := 1 if peak else 4
+			var whole := [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1)].all(func(way: Vector2i) -> bool:
+					return biomes[(row + way.y * reach) * COARSE + column + way.x * reach] == biome)
+			if whole and data.has_regionp(_place(x, z)) and _slope(x, z) < (36.0 if peak else 20.0) and (names[biome] == "sea" or _ground(x, z) > 8.0):
+				var counts: Dictionary = found.get_or_add(names[biome], {})
+				var texture: String = textures[data.get_control_base_id(_place(x, z))]
+				counts[texture] = counts.get(texture, 0) + 1
+	for biome: String in expected:
+		var counts: Dictionary = found.get(biome, {})
+		var all: int = counts.values().reduce(func(sum: int, count: int) -> int: return sum + count, 0)
+		assert_gt(all, 0, "%s is on the island" % biome)
+		# The rest is patches of something else.
+		assert_gt(float(counts.get(expected[biome], 0)), 0.6 * all, "%s has mostly %s: %s" % [biome, expected[biome], counts])
+
+
+func test_steep_ground_is_rock_and_water_has_its_shores() -> void:
+	if not _island():
+		return
+	var data := _terrain().data
+	var textures: Array = BuiltRegions.facts(_scratch("island")).textures
+	# The sides of the plateau, all round, and its top.
+	var sides := {}
+	for i in 72:
+		var at := PLATEAU + Vector2.from_angle(TAU * i / 72.0) * 88.0
+		var texture: String = textures[data.get_control_base_id(Vector3(at.x, 0, at.y))]
+		sides[texture] = sides.get(texture, 0) + 1
+	assert_eq(sides, {"rock": 72}, "a slope of 60 degrees")
+	assert_ne(textures[data.get_control_base_id(Vector3(PLATEAU.x, 0, PLATEAU.y))], "rock", "level ground on top of it")
+
+	var stones := 0.0
+	var points := 0.0
+	for river: Dictionary in JSON.parse_string(FileAccess.get_file_as_string(_scratch("island/ground/water.json"))).rivers:
+		for point: Array in river.points:
+			var at := Vector3(point[0], 0, point[1])
+			if data.get_surface_height(at) > 0.0:
+				points += 1
+				stones += int(textures[data.get_control_base_id(at)] == "cobble")
+	assert_gt(points, 100.0)
+	assert_gt(stones, 0.95 * points, "stones in the beds of the rivers")
+
+	var beach := 0.0
+	var sand := 0.0
+	for z in range(2, 2 * VERTICES - 4, 7):
+		for x in range(2, 2 * VERTICES - 4, 7):
+			var height := _ground(x, z)
+			if height > -2.0 and height < 0.6 and _slope(x, z) < 20.0:
+				beach += 1
+				sand += int(textures[data.get_control_base_id(_place(x, z))] == "sand")
+	assert_gt(beach, 100.0)
+	assert_gt(sand, 0.9 * beach, "sand on the beach")
+
+
+func test_the_same_ground_gives_the_same_regions() -> void:
+	if not _island():
+		return
+	for part: String in ["ground", "map.json", "biome.npy", "feature.npy"]:
+		DirAccess.make_dir_recursive_absolute(_scratch("again"))
+		OS.execute("cp", PackedStringArray(["-r", _scratch("island").path_join(part), _scratch("again")]))
+	var result := _build("again", ["--jobs", "1"])
+	assert_eq(result[0], 0, result[1])
+	var files := DirAccess.get_files_at(_scratch("island/terrain"))
+	assert_eq(files, DirAccess.get_files_at(_scratch("again/terrain")))
+	for file in files:
+		assert_true(file == "terrain.json" or file.ends_with(".res"), "%s is left over" % file)
+		if file.ends_with(".res"):
+			var one: Terrain3DRegion = ResourceLoader.load(_scratch("island/terrain/" + file), "", ResourceLoader.CACHE_MODE_IGNORE)
+			var other: Terrain3DRegion = ResourceLoader.load(_scratch("again/terrain/" + file), "", ResourceLoader.CACHE_MODE_IGNORE)
+			for map in 3:
+				assert_true(one.get_map(map).get_data() == other.get_map(map).get_data(), "%s, map %d" % [file, map])
+
+
+func test_the_check_finds_nothing_wrong_and_then_what_is() -> void:
+	if not _island():
+		return
+	var result := _check("island")
+	assert_eq(result[0], 0, result[1])
+	assert_string_contains(result[1], "PASSED")
+
+	OS.execute("cp", PackedStringArray(["-r", _scratch("island"), _scratch("broken")]))
+	# One region gone, and the ground of a tile 20 cm higher.
+	DirAccess.remove_absolute(_scratch("broken/terrain").path_join(Terrain3DUtil.location_to_filename(Vector2i(0, 0))))
+	var path := _scratch("broken/ground/height_x0z0.npy")
+	var bytes := FileAccess.get_file_as_bytes(path)
+	var header := bytes.slice(0, 10 + bytes.decode_u16(8))
+	var heights := bytes.slice(header.size()).to_float32_array()
+	for i in heights.size():
+		heights[i] += 0.2
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_buffer(header + heights.to_byte_array())
+	file.close()
+	result = _check("broken")
+	assert_eq(result[0], 1, result[1])
+	for problem: String in ["region (0, 0), in tile x1z1, is missing", "their height is up to 0.200 m off"]:
+		assert_string_contains(result[1], problem)
+	assert_eq(_check("no_world")[0], 2, "without built regions")
+
+
+func test_without_a_whole_ground_it_builds_nothing() -> void:
+	if not _island():
+		return
+	assert_eq(_build("no_world")[0], 2)
+	OS.execute("cp", PackedStringArray(["-r", _scratch("island"), _scratch("half")]))
+	DirAccess.remove_absolute(_scratch("half/ground/height_x1z0.npy"))
+	var result := _build("half")
+	assert_eq(result[0], 2, result[1])
+	assert_string_contains(result[1], "1 tiles of the ground are not built: x1z0")
+	assert_false(result[1].contains("Traceback"), result[1])

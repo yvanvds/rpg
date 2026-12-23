@@ -227,6 +227,24 @@ func test_pictures_and_the_base_body_are_checked() -> void:
 	assert_eq(report.problems.size(), 1, "a cut-out that loses its coverage")
 
 
+func test_a_ground_texture_runs_on_over_its_edges() -> void:
+	var good := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	var bad := good.duplicate() as Image
+	for y in 64:
+		for x in 64:
+			var wave := 0.5 + 0.2 * sin(TAU * x / 64.0) + 0.2 * sin(TAU * y / 64.0)
+			good.set_pixel(x, y, Color(wave, wave, wave, wave))
+			bad.set_pixel(x, y, Color(x / 63.0, x / 63.0, x / 63.0))
+	good.generate_mipmaps()
+	var report := _report()
+	Checks.ground_texture(good, good, report)
+	assert_eq(report.problems, [] as Array[String])
+	report = _report()
+	Checks.ground_texture(bad, good, report)
+	for problem: String in ["without mipmaps", "a seam", "no heights"]:
+		assert_true(report.problems.any(func(found: String) -> bool: return found.contains(problem)), "%s: %s" % [problem, report.problems])
+
+
 # --- The command line ---------------------------------------------------------------
 
 

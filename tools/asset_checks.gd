@@ -629,6 +629,34 @@ static func tree_texture(import: ConfigFile, cut_out: bool, report: Report) -> v
 			"only a cut-out keeps its alpha-test coverage in its mipmaps")
 
 
+## A texture of the ground (tools/generate_ground_textures.py), as Terrain3D wants
+## it: its two tiles have one size and format, mipmaps, and something in their
+## alpha (the height; the roughness), and the first runs on over its edges.
+static func ground_texture(albedo: Image, normal: Image, report: Report) -> void:
+	report.expect(albedo.get_size() == normal.get_size() and albedo.get_width() == albedo.get_height(),
+			"its tiles are %s and %s, not square and of one size" % [albedo.get_size(), normal.get_size()])
+	report.expect(albedo.get_format() == normal.get_format(), "its tiles are not compressed in the same way")
+	report.expect(albedo.has_mipmaps() and normal.has_mipmaps(), "it is imported without mipmaps")
+	var picture := albedo.duplicate() as Image
+	if picture.is_compressed():
+		picture.decompress()
+	var last := picture.get_size() - Vector2i.ONE
+	var heights := Vector2(1.0, 0.0)
+	# How much a pixel differs from the next one, and over the edge of the tile.
+	var inside := 0.0
+	var over := 0.0
+	for i in last.x:
+		for line: Array in [[Vector2i(i, 0), Vector2i(i, 1), Vector2i(i, last.y)], [Vector2i(0, i), Vector2i(1, i), Vector2i(last.x, i)]]:
+			var pixels := line.map(func(at: Vector2i) -> Color: return picture.get_pixelv(at))
+			inside += absf(pixels[0].v - pixels[1].v)
+			over += absf(pixels[0].v - pixels[2].v)
+			heights = Vector2(minf(heights.x, pixels[0].a), maxf(heights.y, pixels[0].a))
+	# Compression, in blocks of four pixels, adds a little at every fourth.
+	report.expect(over <= 2.0 * inside + 0.01 * last.x, "it has a seam: its edges don't fit each other")
+	report.expect(heights.y - heights.x > 0.2, "it has no heights in its alpha")
+	report.note("%d x %d pixels; over its edge it changes %.1f times as much as inside" % [last.x + 1, last.y + 1, over / maxf(inside, 0.001)])
+
+
 ## An item's icon and its tint mask; a [param worn] piece's mask has a channel
 ## for each of its tints.
 static func icon(image: Image, mask: Image, worn: bool, report: Report) -> void:

@@ -88,6 +88,7 @@ def describe(world):
                        "biome": terrain.BIOMES[world.biome[cell]]})
     return {
         "size": world.layout["size"], "pixel": world.pixel, "sea_level": world.sea_level, "seed": world.seed,
+        "rock_above": world.layout["rock_above"], "snow_above": world.layout["snow_above"],
         "biomes": terrain.BIOMES, "water": terrain.WATER,
         "features": {str(number): name for number, name in sorted(names.items(), key=lambda item: item[1])},
         "land_km2": round(land * area, 2),
