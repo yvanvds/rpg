@@ -123,6 +123,8 @@ func test_godot_imports_a_cleaned_model_as_it_is_and_extracts_nothing() -> void:
 	var out := project.path_join("assets/generated/cleanup_sample")
 	var result := _blender(CLEANUP, ["--batch", ProjectSettings.globalize_path(BATCH), "--in", raw, "--out", out])
 	assert_eq(result[0], 0, result[1])
+	if result[0] != 0:
+		return
 	var output := []
 	var code := OS.execute(OS.get_executable_path(), PackedStringArray(["--headless", "--path", project, "--import"]),
 		output, true)
@@ -139,17 +141,34 @@ func test_godot_imports_a_cleaned_model_as_it_is_and_extracts_nothing() -> void:
 	found.sort()
 	assert_eq(found, expected, "the cleanup's four files and their .import files, and nothing extracted")
 	# Godot's import of it uses those textures.
-	_write(project.path_join("probe.gd"), PROBE)
-	output = []
-	code = OS.execute(OS.get_executable_path(), PackedStringArray(["--headless", "--path", project, "-s", "probe.gd"]),
-		output, true)
-	assert_eq(code, 0, "".join(output))
-	var lines := "".join(output).split("\n")
+	var probed := _probe(project)
+	assert_eq(probed[0], 0, probed[1])
+	var lines: PackedStringArray = probed[1].split("\n")
 	var used := Array(lines).filter(func(line: String) -> bool: return line.begins_with("sample_box_1_LOD"))
-	assert_eq(used.size(), 3, "LOD0 to LOD2: %s" % "".join(output))
+	assert_eq(used.size(), 3, "LOD0 to LOD2: %s" % probed[1])
 	for line: String in used:
 		assert_string_contains(line, " albedo res://assets/generated/cleanup_sample/sample_box_1_albedo.png "
 			+ "normal res://assets/generated/cleanup_sample/sample_box_1_normal.png", "its imported textures")
+
+
+func test_the_probe_of_a_model_that_is_missing_ends() -> void:
+	# Needs no Blender: a project the cleanup wrote no model into (#261).
+	var project := _scratch("project")
+	_write(project.path_join("project.godot"), "config_version=5\n")
+	var probed := _probe(project)
+	assert_eq(probed[0], 0, "it ends by itself, not at the time limit (124): %s" % probed[1])
+	assert_string_contains(probed[1], "sample_box_1.glb")
+	assert_false(probed[1].contains("sample_box_1_LOD"), "and it reports no mesh")
+
+
+## Runs PROBE in the Godot project at [param project]; returns [exit code,
+## output]. An error in a SceneTree script's _init() skips its quit(), and
+## Godot then runs on for ever (#261), so --quit-after ends it. The time limit
+## is a backstop: a probe that hangs fails (exit code 124).
+func _probe(project: String) -> Array:
+	_write(project.path_join("probe.gd"), PROBE)
+	return _run([], ["timeout", "60", OS.get_executable_path(), "--headless", "--path", project,
+		"--quit-after", "1", "-s", "probe.gd"])
 
 
 func test_lods_of_a_model_with_many_tiny_tunnels_reach_their_ratios_on_lod0s_texture() -> void:
