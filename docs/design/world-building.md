@@ -288,11 +288,12 @@ running. The experiment is done, so it has no tests any more (#269).
 tools for what is in it. They cut pads, roads and river beds into the heights,
 and paint them, when the world is built, instead of at load as today.
 
-It is not built yet, and **the village still uses our own `Terrain`** (see
-[The map](#the-map)). The addon comes with #264, the continent's regions with
-#267, and a scene to walk on them with #268. What follows is the trial it was
-decided on (#247): can Terrain3D (1.1.0) draw and carry the whole continent, or
-does our own `Terrain` grow to do it?
+The addon is in the project (#264; its version, what we left out and how to
+update it are in [Tech choices](tech.md)), but nothing uses it yet, and **the
+village still uses our own `Terrain`** (see [The map](#the-map)). The
+continent's regions come with #267, and a scene to walk on them with #268. What
+follows is the trial it was decided on (#247): can Terrain3D (1.1.0) draw and
+carry the whole continent, or does our own `Terrain` grow to do it?
 
 - **Why Terrain3D**: the whole continent is in memory at once and loads in
   1.5 s, a frame stays under 4 ms, everything can be done from a script without the
@@ -398,11 +399,11 @@ textures, holes, and the sea. That is most of what Terrain3D is.
   row in [`CREDITS.md`](../../CREDITS.md) as for GUT, and its notice with the
   game.
 - **The repo**: a script that names a `Terrain3D` class does not parse without
-  the addon, so every checkout needs it. The whole addon is 60 MB; with only the
-  Linux binaries it is 20 MB, about 6.5 MB compressed, and each update adds
-  about 3 MB of binaries to the history. Committing that, as we do with GUT, is
-  simpler than downloading it in every checkout and in CI. Building the game for
-  another system needs that system's binary.
+  the addon, so every checkout needs it. It is committed, as GUT is, which is
+  simpler than downloading it in every checkout and in CI. The whole addon is
+  60 MB; the part we keep is 8 MB, about 2.8 MB compressed, nearly all of it the
+  two Linux binaries, so each update adds about as much to the history. Building
+  the game for another system needs that system's binary.
 - **The world's files** (223 MB, and most change with the layout) do not belong
   in git. They are built from the layout, as `world_build/` is.
 - **The gates and CI**: with the addon in the project both gates passed and took
