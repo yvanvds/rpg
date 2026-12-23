@@ -11,6 +11,7 @@ extends GutTest
 
 const SCENE := preload("res://scenes/debug/world_walk.tscn")
 const GroundTrial := preload("res://scripts/debug/ground_trial.gd")
+const BuiltWater := preload("res://tools/worldgen/built_water.gd")
 const SCRATCH := "user://test_world_walk/"
 const SPACING := 2.0
 const SIZE := 256
@@ -79,12 +80,12 @@ func _build(world: String) -> void:
 	]})
 	# The lake, as one square of water.
 	var at := [LAKE.x - 100.0, LAKE.y - 100.0]
-	_write(world.path_join("water/water.json"), {"ground": "small", "meshes": [{"at": at, "vertices": 4, "triangles": 2}]})
+	_write(world.path_join("water/water.json"), {"ground": "small", "to_sea": true, "meshes": [{"at": at, "vertices": 4, "triangles": 2}]})
 	var corners := PackedVector3Array([Vector3(0, LAKE_LEVEL, 0), Vector3(200, LAKE_LEVEL, 0), Vector3(200, LAKE_LEVEL, 200), Vector3(0, LAKE_LEVEL, 200)])
 	var up := PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP])
 	var file := FileAccess.open(_scratch(world.path_join("water/water.bin")), FileAccess.WRITE)
 	file.store_buffer(corners.to_byte_array() + up.to_byte_array() + PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]).to_byte_array()
-			+ PackedInt32Array([0, 1, 2, 0, 2, 3]).to_byte_array())
+			+ PackedFloat32Array([1000.0, 1000.0, 1000.0, 1000.0]).to_byte_array() + PackedInt32Array([0, 1, 2, 0, 2, 3]).to_byte_array())
 
 
 func _region(place: Vector2i) -> Terrain3DRegion:
@@ -197,6 +198,7 @@ func test_every_kind_of_place_can_be_reached() -> void:
 	assert_lt(Vector2(player.global_position.x, player.global_position.z).distance_to(LAKE), 100.0)
 	assert_eq(_walk.water.get_child_count(), 1)
 	var box: AABB = _walk.water.get_child(0).global_transform * _walk.water.get_child(0).get_aabb()
+	assert_eq(_walk.water.get_child(0).mesh.surface_get_arrays(0)[Mesh.ARRAY_CUSTOM0], PackedFloat32Array([1000.0, 1000.0, 1000.0, 1000.0]), "far from the sea")
 	assert_almost_eq(box.position, Vector3(LAKE.x - 100, LAKE_LEVEL, LAKE.y - 100), Vector3.ONE * 0.01, "its water is at its level")
 
 	assert_true(_walk.go_to("tops"))
@@ -427,6 +429,15 @@ func test_without_built_water_it_says_so_and_goes_on() -> void:
 	assert_eq(_walk.water.get_child_count(), 0)
 	await wait_physics_frames(3)
 	assert_eq(_walk.player.hud.toasts.get_child_count(), 1, "a message about the water")
+
+
+## Water from before #288 does not say how far it is from the sea, so it cannot be read.
+func test_water_of_before_the_mouths_has_to_be_built_again() -> void:
+	DirAccess.make_dir_recursive_absolute(_scratch("old/water"))
+	_write("old/water/water.json", {"ground": "small", "meshes": [{"at": [0, 0], "vertices": 4, "triangles": 2}]})
+	assert_eq(BuiltWater.facts(_scratch("old")), {})
+	var water: Node3D = autofree(BuiltWater.open(_scratch("old")))
+	assert_eq(water.get_child_count(), 0)
 
 
 func test_the_command_line() -> void:

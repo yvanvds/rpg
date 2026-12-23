@@ -19,17 +19,11 @@
 shader_type spatial;
 render_mode cull_back, depth_draw_always, diffuse_burley, specular_schlick_ggx, shadows_disabled, skip_vertex_transform;
 
+#include "res://scenes/world/sea_colour.gdshaderinc"
+
 uniform float sea_level = 0.0;
 
-group_uniforms colour;
-uniform vec3 deep_color : source_color = vec3(0.06, 0.2, 0.3);
-uniform vec3 shallow_color : source_color = vec3(0.16, 0.46, 0.48);
-// How much of the light a metre of water takes: red, green, blue.
-uniform vec3 absorbs = vec3(0.85, 0.36, 0.3);
-// And how much of all of it the water scatters back.
-uniform float murk : hint_range(0.0, 2.0) = 0.12;
-// Metres of depth where the colour is mostly the deep one.
-uniform float deep_at : hint_range(0.1, 40.0) = 7.0;
+group_uniforms bottom;
 // Metres that the bottom seems to move, for a slope of 1 in the water above it.
 uniform float refraction : hint_range(0.0, 4.0) = 0.8;
 uniform float caustics : hint_range(0.0, 2.0) = 0.5;
@@ -167,9 +161,7 @@ void fragment() {
 	}
 	vec3 bottom = eye + found;
 	float below = max(place.y - bottom.y, 0.0);
-	// The light goes down through water steeper than one looks along it.
-	float down = sqrt(1.0 - (1.0 - to_eye.y * to_eye.y) / (1.33 * 1.33));
-	vec3 through = exp(-(absorbs + murk) * below / down);
+	vec3 through = sea_through(below, to_eye);
 	vec3 ground = textureLod(screen_texture, bent, 0.0).rgb;
 	float lines = min(texture(foam_noise_texture, bottom.xz / 5.3 + TIME * vec2(0.021, 0.013)).r,
 			texture(foam_noise_texture, bottom.zx / 4.1 - TIME * vec2(0.017, 0.019)).r);
@@ -182,8 +174,7 @@ void fragment() {
 	float foam_noise = texture(foam_noise_texture, (at + slope * 1.5 - vec2(0.11, 0.07) * TIME) / foam_size).r;
 	float foam = clamp(shore_mask * foam_shore_intensity * foam_noise * 1.5 - foam_height, 0.0, 1.0);
 
-	vec3 water = mix(shallow_color, deep_color, 1.0 - exp(-below / deep_at));
-	water *= mix(0.85, 1.15, gusts);
+	vec3 water = sea_water(below) * mix(0.85, 1.15, gusts);
 	ALBEDO = mix(water * (1.0 - through), foam_color, foam);
 	EMISSION = ground * through * (1.0 - mirrored) * (1.0 - foam);
 	ROUGHNESS = mix(ROUGHNESS, 0.9, foam);

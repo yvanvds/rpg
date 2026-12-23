@@ -443,7 +443,7 @@ tools/worldgen/build_water.py    # after build_ground.py: 4 s, and it checks its
 ```
 
 It makes the surfaces of the lakes and rivers (#268), in `world_build/water/`
-(gitignored, 13 MB), from the heights and `water.json` of the
+(gitignored, 14 MB), from the heights and `water.json` of the
 [detailed ground](#the-detailed-ground), whose environment it needs. The sea is not
 in them: that is Terrain3D's ocean mesh, with [a look of our own](#the-sea).
 
@@ -462,6 +462,15 @@ in them: that is Terrain3D's ocean mesh, with [a look of our own](#the-sea).
   the stones of a river's bed hardly show. Far away, where the ground is drawn in
   triangles wider than a river, the water is drawn slightly nearer than it is, or
   the ground would cover it in patches.
+- **A river becomes the sea** (#288). Over its last 55 m its white dies out and its
+  water takes the colour and the clearness of the sea's
+  ([`sea_colour.gdshaderinc`](../../scenes/world/sea_colour.gdshaderinc), which both
+  shaders use), and over the last 4 m it fades away over the sea that lies under it.
+  Each vertex has the metres that its water still has to go, along the river, until it
+  is as low as the waves reach. That works for a steep river and for a flat one, where
+  the height above the sea would not. It is 0 wherever the water ends in the sea, so no
+  edge of a mesh shows. The river keeps the sea covered until then, because the sea has
+  a line of foam where the river's bed comes up out of it.
 
 ### The sea
 
