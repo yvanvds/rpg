@@ -17,10 +17,15 @@ The engine, the tools and their versions.
 - **Blender**, run headless from scripts, is a build-time tool for making
   and cleaning up assets, with MPFB for the base body. The game never needs
   it at run time, and CI never runs it: it is not a gate.
-  - **Versions**: Blender **4.2 LTS or newer** (the dev machine has 5.2.4
-    LTS) with the **MPFB 2.0.18** extension (build 20261010), installed from
+  - **Versions**: Blender **4.2 LTS or newer** (the dev machine has 5.3.1)
+    with the **MPFB 2.0.18** extension (build 20261010), installed from
     extensions.blender.org into the user's Blender:
     `blender --online-mode --command extension install --sync --enable mpfb`.
+    Blender keeps extensions per minor version (`~/.config/blender/5.3/`), so
+    after an upgrade (5.2 to 5.3, #261) run that command again, and bring the
+    asset packs along by copying
+    `extensions/.user/blender_org/mpfb/data/` from the old version's
+    directory to the new one's.
   - **Convention**: scripts live in `tools/blender/*.py` and run through
     [`tools/blender/run.sh`](../../tools/blender/run.sh)
     (`tools/blender/run.sh <script.py> [args…]`), which finds `blender`
@@ -85,9 +90,13 @@ The engine, the tools and their versions.
     needs Landlab, Numba and PyTorch, in a virtual environment **outside the
     repo**, with its own Python 3.14. No other tool and no gate needs it; see
     [Repeating the comparison](world-building.md#repeating-the-comparison).
+    Erosion with Landlab was chosen on 2026-12-23; its tool is not built yet
+    (#265).
   - **The Terrain3D trial** (#247, `tools/trials/terrain3d/`) is a Godot project
-    of its own that downloads the addon Terrain3D 1.1.0. The game does not use
-    it; see [Repeating the trial](world-building.md#repeating-the-trial).
+    of its own that downloads the addon Terrain3D 1.1.0; see
+    [Repeating the trial](world-building.md#repeating-the-trial). The addon was
+    chosen for the ground on 2026-12-23, but it is not in the game's project yet
+    (#264).
 - **AI asset pipeline** (#42): Python scripts in `tools/asset_pipeline/`
   that run on a rented GPU (vast.ai): Z-Image Turbo for text to image,
   Pixal3D for image to 3D, set up by `setup_instance.sh`, on an instance

@@ -23,11 +23,12 @@ the game does not use them yet, and is still played in Mossbrook's own scene
 - **Claude writes the layout as a [spec file](#the-layout-spec); the owner
   judges pictures of it** and says what to change, by the names of its
   features. There is no GUI map tool in the loop.
-- **The order of work**: the heightmap first (the coarse map below, then two
-  trials, done but not decided: [how to add detail](#detail-for-the-ground),
-  #246, and [Terrain3D](#the-ground-in-the-game), #247), then the places of
-  cities and towns, then roads. A building generator and the world manager
-  come after the terrain.
+- **The order of work**: the terrain first, then the places of cities and
+  towns, then roads. A building generator and the world manager come after the
+  terrain. Of the terrain, the coarse map below is built. The two steps after
+  it are decided (2026-12-23) but not built: [erosion](#detail-for-the-ground)
+  for the detail (#265, #266), and [Terrain3D](#the-ground-in-the-game) for the
+  ground in the game (#264, #267, #268).
 - **The direction for playing in it** (decided, not built): our own **world
   manager**, which loads only what is near the player, and house **interiors
   without a loading screen**.
@@ -124,10 +125,13 @@ for; there they are pending.
 
 ### Detail for the ground
 
-An **experiment** (#246), not a decision: the coarse map has a height every
-16 m, and the ground needs one every metre or two. Three ways to get there were
-run on the same layout, on the owner's machine (RTX 5070 Laptop, 8 GB). The
-choice is an [open question](../DESIGN.md#open-questions).
+**Decided by the owner on 2026-12-23: erosion with Landlab** (B below), not
+Terrain Diffusion (A). It is not built yet: the tool is #265, and craggier
+mountains are #266. What follows is the experiment it was decided on.
+
+The coarse map has a height every 16 m, and the ground needs one every metre or
+two. Three ways to get there were run on the same layout (#246), on the owner's
+machine (RTX 5070 Laptop, 8 GB).
 
 - **A. Terrain Diffusion** ([the 30 m model](https://huggingface.co/xandergos/terrain-diffusion-30m)):
   an AI model of the real earth, given our heights and climate as a sketch.
@@ -137,7 +141,7 @@ choice is an [open question](../DESIGN.md#open-questions).
   Landlab rather than Fastscapelib, which is GPL and not on PyPI.
 - **C. The baseline**: the coarse map with fractal noise.
 
-**Recommended: B.** It keeps the layout, every river of the layout runs in a
+**Why B**: it keeps the layout, every river of the layout runs in a
 valley to its end, tiles fit together, it needs no GPU, and it is made of
 nothing but our own data. Its weak side is the mountains: rounder than A's, with
 a trace of the grid's directions, and the highest peak is 135 m lower.
@@ -232,9 +236,9 @@ a continent of 16 km has to be a squeezed bigger one:
   the two has to win on the shared edge.
 - **2 m a pixel loses little**: B's walkable share there is within half a
   percent of that at 1 m, and the last metre is only noise.
-- Still to do: turn the experiment into a tool of `tools/worldgen/` with tests;
-  make the mountains craggier, and raise the ranges in the layout to make up for
-  what erosion takes off; the shapes of river banks; the materials.
+- Still to do: turn the experiment into a tool of `tools/worldgen/` with tests
+  (#265); make the mountains craggier, and make up for the height that erosion
+  takes off (#266); the shapes of river banks; the materials.
 - Not tried: erosion on top of A's ground, which might have the best of both. It
   has A's licence question.
 
@@ -268,16 +272,18 @@ environment.
 
 ### The ground in the game
 
-A **trial** (#247), not a decision: can the Godot addon
-[Terrain3D](https://github.com/TokisanGames/Terrain3D) (1.1.0) draw and carry
-the whole continent, or does our own `Terrain` (see [The map](#the-map)) grow to
-do it? The choice is an [open question](../DESIGN.md#open-questions).
+**Decided by the owner on 2026-12-23: a mix.** The Godot addon
+[Terrain3D](https://github.com/TokisanGames/Terrain3D) for the ground itself
+(mesh, levels of detail, textures, holes, collision round the player), with
+**2 m between vertices and regions of 256 × 256 vertices** (512 m); our own
+tools for what is in it. They cut pads, roads and river beds into the heights,
+and paint them, when the world is built, instead of at load as today.
 
-**Recommended: a mix.** Terrain3D for the ground itself (mesh, levels of
-detail, textures, holes, collision round the player), with **2 m between
-vertices and regions of 256 × 256 vertices** (512 m); our own tools for what is
-in it. Pads, roads and river beds are cut into the heights and painted when the
-world is built, by a tool of `tools/worldgen/`, instead of at load as today.
+It is not built yet, and **the village still uses our own `Terrain`** (see
+[The map](#the-map)). The addon comes with #264, the continent's regions with
+#267, and a scene to walk on them with #268. What follows is the trial it was
+decided on (#247): can Terrain3D (1.1.0) draw and carry the whole continent, or
+does our own `Terrain` grow to do it?
 
 - **Why Terrain3D**: the whole continent is in memory at once and loads in
   1.5 s, a frame stays under 4 ms, everything can be done from a script without the
@@ -377,7 +383,7 @@ would be: storing and loading chunks on a thread, levels of detail that join
 without cracks, a far mesh of the whole continent, a shader that blends painted
 textures, holes, and the sea. That is most of what Terrain3D is.
 
-**What adopting it would mean**
+**What adopting it means**
 
 - **Licence**: MIT, so it may be in this public repo, with its `LICENSE.txt`, a
   row in [`CREDITS.md`](../../CREDITS.md) as for GUT, and its notice with the
