@@ -10,7 +10,18 @@ const OCEAN_LODS := 10
 ## The ocean of Terrain3D's example material, calm and murky enough that the end of
 ## the sea bed does not show. Its waves reach 0.35 m above its level at most, which
 ## build_water.py counts on.
-const OCEAN := {"height_scale": 0.4, "visible_depth": 25.0, "foam_height": 1.0}
+## Its foam is the shader's shore foam: a noise, times how near the ground is behind the
+## water, less foam_height. The water is as good as clear there, so the noise has to be
+## strong enough to close into a line: with the example's (an intensity of 1.3 over a
+## shore_blend of 1 m) only its peaks came through, as white specks on the sand (#278).
+const OCEAN := {
+	"height_scale": 0.4,
+	"visible_depth": 25.0,
+	"foam_height": 1.0,
+	"foam_shore_intensity": 6.0,
+	"foam_noise_scale": 0.6,
+	"shore_blend": 0.3,
+}
 
 
 ## What water.json of the built [param world] says; empty when there is none.

@@ -462,6 +462,10 @@ in them: that is Terrain3D's ocean mesh.
   the stones of a river's bed hardly show. Far away, where the ground is drawn in
   triangles wider than a river, the water is drawn slightly nearer than it is, or
   the ground would cover it in patches.
+- **The sea ends in a line of foam** (#278): on a flat beach a band that comes and goes
+  with the waves, on a steep one a thin edge. It is the foam of Terrain3D's ocean shader,
+  set in `OCEAN` in `built_water.gd` so strong that it closes. With the settings of the
+  shader's example only specks of it showed, as if they lay on the sand.
 
 ### A walk on the continent
 
