@@ -23,7 +23,7 @@ how the asset was made.
   in front of the owner anyway, and each tag already decides what happens
   to the model next; `keep` is the one that ends its review.
 - **Who approves the ground's textures: the owner** (#267), as they are the
-  look of the whole continent; see
+  look of the whole continent. The owner did not approve the first eight; see
   [The ground's textures](world-building.md#the-grounds-textures).
 - **What is frozen**: an approved asset's authored content, its shape and
   its paint. Derived steps may still rerun from the approved asset when what

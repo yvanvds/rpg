@@ -8,7 +8,8 @@ Changed on 2026-12-12 from the flat-shaded low-poly look of the free packs,
 which could not fill a whole world in one consistent style and read as too
 cartoonish.
 
-- **Painterly stylised realism.** Textures that look hand-painted, stylised
+- **Painterly stylised realism.** Stylised materials (see
+  [Painterly, for a material](#painterly-for-a-material)), stylised
   proportions, a strong palette and atmosphere. The quality bar is a
   well-made MMO of around 2012, but the style is described in our own words
   and copied from no one: no game's or artist's name ever goes into an asset
@@ -23,7 +24,8 @@ cartoonish.
   attribution goes in [`CREDITS.md`](../../CREDITS.md).
 - **Free assets** (CC0 preferred, e.g. Quaternius, Poly Haven) only for
   generic things such as rocks, trees and furniture, and only when they fit
-  the painterly look.
+  the painterly look. Ground textures come from CC0 scans first
+  ([below](#painterly-for-a-material)).
 - **Custom assets** are either modelled by scripts or made by the **AI asset
   pipeline**. Scripted models come from headless Blender, driven by Python
   (see [Tech choices](tech.md)), or from Godot
@@ -338,6 +340,24 @@ What is there now:
   about 1.8 m. Packs are brought to that scale in their
   `.import` files (`nodes/root_scale`): KayKit Medieval Hexagon ×5, Kenney ×4,
   so scenes place models at scale 1.
+
+## Painterly, for a material
+
+The owner's direction of 2026-12-23 (#276), after rejecting the ground textures of
+#267, which a script had painted in brush dabs. **Only a trial is made this way yet**;
+[The direction for the ground](world-building.md#the-direction-for-the-ground) says
+what else is meant for it. The approved characters and props, and their shaders,
+keep their look.
+
+- **Recognisable first, then stylised.** Sand is clearly sand. Then its small noisy
+  detail is calmed down, its shapes are made clear, and its colours are rich and
+  shift gently. **Never visible brush strokes on the ground**: the style block
+  `painterly_v5`, which asks for them, is not for ground.
+- **Things have their true size next to a person**; the rejected grass had blades
+  longer than an arm. Judge ground at eye level, with a person in the picture.
+- **Ground textures come from CC0 scans first**, simplified and recoloured. [A trial
+  of three grounds](world-building.md#the-trial-of-three-grounds) (#277) comes before
+  any rollout, and the owner judges it.
 
 ## Queue and triage
 

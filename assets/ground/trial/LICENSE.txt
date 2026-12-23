@@ -1,0 +1,22 @@
+The textures of the trial of three grounds: beach sand, grassland soil and mountain
+rock (issue #277).
+
+The *_albedo.webp and *_normal.webp files are made by tools/generate_ground_trial.py
+from these scans of Poly Haven, each CC0 (https://polyhaven.com/license):
+
+  sand_firm     sand_03            Charlotte Baglioni
+  sand_ripples  aerial_beach_01    Rob Tuytel
+  sand_shells   coast_sand_03      Rob Tuytel
+  soil_crumbs   brown_mud_dry      Rob Tuytel
+  soil_firm     forest_ground_05   Charlotte Baglioni
+  soil_turf     grass_ground       Charlotte Baglioni
+  rock_face     rock_face_03       Dario Barresi, Rico Cilliers
+  rock_cliff    marble_cliff_05    Amal Kumar
+  rock_scree    gray_rocks         Dimitrios Savva
+
+Each scan is at https://polyhaven.com/a/<scan>. The rest is made for this project.
+
+License:
+CC0 1.0 Universal (CC0 1.0)
+Public Domain Dedication
+https://creativecommons.org/publicdomain/zero/1.0/

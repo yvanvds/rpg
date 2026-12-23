@@ -294,7 +294,7 @@ each over the ones before it, with frayed borders:
 | `cobble` | River beds; later also streets |
 
 - Terrain3D blends two textures at each vertex, by the heights in them, so one
-  shows between the dabs of the other. The two that weigh most there are used.
+  shows through the other. The two that weigh most there are used.
 - Of the land, 42 % is meadow, 14 % dry grass, 14 % rock, 13 % forest floor, 9 %
   sand, 5 % earth, 2 % snow and 0.3 % river bed.
 - **`check_regions.gd`** loads the regions as the game does, and compares
@@ -319,7 +319,12 @@ Eight textures, in `assets/ground/`, painted by
 [`tools/generate_ground_textures.py`](../../tools/generate_ground_textures.py) in
 dabs of paint, from numbers alone: no photos, no AI, no licence to mind (CC0). Each
 is two tiles of 1024 × 1024: colour with height, and normal with roughness.
-**The owner approves them**; until then they are `draft` in the manifest.
+
+**The owner did not approve them** (2026-12-23): blades of grass longer than an arm,
+sand painted as brush strokes, one texture for each kind of ground, and tiles that
+show as squares. They stay, as `draft` in the manifest, until something replaces
+them. Don't make more in this way: see
+[The direction for the ground](#the-direction-for-the-ground).
 
 ```sh
 tools/generate_ground_textures.py --only rock && godot --headless --import
@@ -335,6 +340,101 @@ godot --headless -s tools/check_asset.gd -- --only rock_albedo
 - `ground_material.tres` is written by hand: rock also gets a larger
   copy of itself in the distance, so that its tiles don't show on a mountain, and
   textures lie on steep ground without being stretched.
+
+#### The direction for the ground
+
+The owner's direction of 2026-12-23 (#276). **It is not built yet**: the built
+continent has the eight textures above, one for each kind of ground, laid out by
+biome, slope, height and water as in [The ground's regions](#the-grounds-regions).
+[A trial of three grounds](#the-trial-of-three-grounds), beach sand,
+grassland soil and mountain rock, comes first (#277). What a single material should
+look like is in
+[Painterly, for a material](art-direction.md#painterly-for-a-material).
+
+- **Variation is what matters most**, on every kind of terrain. A kind of ground is
+  a family of 2 or 3 textures that are constantly mixed, not one texture.
+- **Layers at several scales**, on top of each other: a large-scale layer that isn't
+  seen as a texture varies the ground and hides the tiles.
+- **The land decides what lies where**: wet hollows, dry ridges, scree at the foot of
+  a cliff, which way a slope faces. Noise only breaks up the edges.
+- **River beds follow the river and its surroundings**: boulders and coarse stones in
+  steep streams, gravel in the foothills, sand, silt or mud in slow rivers, dark mud
+  and leaves in forest, pale sand in desert. One river changes along its course.
+  Stones are not the bed of every river.
+- **Coasts vary too**: wide sand, shingle, and rock where hills meet the sea.
+- **Grassland**: the ground is soil, without painted blades. The grass is 3D and
+  stands on it, mostly short, with knee-high patches here and there. Beyond the
+  distance at which grass is drawn, the ground takes on its colour.
+
+#### The trial of three grounds
+
+Beach sand, grassland soil and mountain rock, made from CC0 scans (#277), to be judged
+before any other ground is made. **The owner has not judged it yet.** It is only in the
+walk, and only with `--trial`; without it nothing changed.
+
+```sh
+godot --path . scenes/debug/world_walk.tscn -- --trial beach      # at -1770,5310
+godot --path . scenes/debug/world_walk.tscn -- --trial grassland  # at 334,256
+godot --path . scenes/debug/world_walk.tscn -- --trial mountain   # at 5220,1202
+godot --path . scenes/debug/world_walk.tscn -- --at -1770,5310 --look 320   # the same beach as it was
+```
+
+- **The three places are about 200 × 200 m each**, but with the option the new grounds
+  lie on the whole continent, so that nothing old shows round them: sand for the old
+  sand, rock for rock, and soil for meadow, dry grass and earth. Forest floor, cobble and
+  snow are the old textures. The regions are not built again: the shader reads
+  which old texture lies where. `--trial beach --at mirrormere` shows any other place.
+- **Three textures for each ground**, by
+  [`tools/generate_ground_trial.py`](../../tools/generate_ground_trial.py), from nine
+  scans of Poly Haven, listed there with their real width, their author and a SHA-256 of
+  each file; the downloads (150 MB) stay in `~/.cache/rpg-worldgen/scans/`:
+
+  | Ground | Textures |
+  | ------ | -------- |
+  | Sand | firm sand; the wind's ripples (30 m wide); shells and small stones |
+  | Soil | firm soil; crumbs and pebbles; moss and short turf |
+  | Rock | the face of the stone; a cliff's cracks and ledges (20 m wide); scree |
+
+- **Stylised**: slow stains are taken out, as they would show the tiles; fine noise is
+  calmed with a filter that keeps edges; shapes are made clearer; and the colours move
+  most of the way to a palette. The knobs are `LOOKS` in the tool. **Look at a scan's
+  normal map before choosing it**: several sands of Poly Haven are full of prints of
+  modern shoes, which show as soon as the light is low.
+- **A shader of its own**, [`ground_trial.gdshader`](../../scenes/world/ground_trial.gdshader),
+  in place of Terrain3D's. Each texture is laid in hexagons that are turned and shifted by
+  chance, so no tile shows. Noise of 23, 97, 410 and 2300 m decides which of the three
+  textures lies where, and makes the ground lighter, darker, warmer or cooler over tens
+  and hundreds of metres. The land has a say already: sand is wet by the sea, shells lie
+  along the tide line, scree lies where rock is less steep, and turf keeps off steep ground.
+- **Frame times**, before and after, at 1920 × 1080 on the owner's laptop
+  (2026-12-23), with a second Godot open. SDFGI stands for the owner's settings, which
+  also have SSAO, SSIL, SSR and volumetric fog:
+
+  | ms a frame | default settings | SDFGI |
+  | ---------- | ---------------- | ----- |
+  | Beach, eye level | 4.0 → 4.2 | 10.3 → 10.5 |
+  | Beach, near the feet | 3.5 → 3.8 | 9.5 → 10.1 |
+  | Beach, from 50 m up | 7.1 → 7.4 | 15.2 → 15.7 |
+  | Grassland, eye level | 3.8 → 3.9 | 10.3 → 10.6 |
+  | Grassland, near the feet | 3.7 → 3.9 | 10.2 → 10.3 |
+  | Grassland, from 50 m up | 5.7 → 5.8 | 13.1 → 13.2 |
+  | Mountain, eye level | 4.1 → 4.5 | 12.5 → 13.7 |
+  | Mountain, near the feet | 4.0 → 4.4 | 12.0 → 12.4 |
+  | Mountain, from 50 m up | 5.5 → 6.5 | 14.6 → 15.9 |
+
+- **Not solved yet**: without the 3D grass, the grassland is bare soil and moss, and
+  doesn't take on the colour of grass far away; and the shape of the ground is
+  as smooth as before, which shows most on rock.
+
+The pictures, of the old ground and the new from the same three points, are made with:
+
+```sh
+XDG_DATA_HOME=$HOME/.cache/rpg-worldgen/render xvfb-run -a -s "-screen 0 1920x1080x24" \
+  godot --path . -s tools/render_ground_trial.gd -- --out DIR --settings defaults --settings sdfgi
+```
+
+A change to the textures is made with `tools/generate_ground_trial.py --only sand_firm &&
+godot --headless --import`, and checked as in [The ground's textures](#the-grounds-textures).
 
 ### The water
 
@@ -362,6 +462,10 @@ in them: that is Terrain3D's ocean mesh.
   the stones of a river's bed hardly show. Far away, where the ground is drawn in
   triangles wider than a river, the water is drawn slightly nearer than it is, or
   the ground would cover it in patches.
+- **The sea ends in a line of foam** (#278): on a flat beach a band that comes and goes
+  with the waves, on a steep one a thin edge. It is the foam of Terrain3D's ocean shader,
+  set in `OCEAN` in `built_water.gd` so strong that it closes. With the settings of the
+  shader's example only specks of it showed, as if they lay on the sand.
 
 ### A walk on the continent
 
@@ -369,6 +473,7 @@ in them: that is Terrain3D's ocean mesh.
 godot --path . scenes/debug/world_walk.tscn                              # at Mossbrook
 godot --path . scenes/debug/world_walk.tscn -- --at mirrormere           # at a place of the layout
 godot --path . scenes/debug/world_walk.tscn -- --at 1200,-300 --look 90  # at x,z, looking east
+godot --path . scenes/debug/world_walk.tscn -- --trial beach             # with the trial's grounds (#277)
 ```
 
 A development scene (#268), apart from the village: the built ground with its water,
@@ -384,6 +489,11 @@ built world it says which commands build one.
   ground anywhere, for what stands farther from the player than the collision
   reaches (about 128 m). It is `get_surface_height()`, never `get_height()`, and says
   so where there is no ground: in a hole, and outside the regions.
+- **The light is the village's, for a view of kilometres** (`light()` in
+  [`built_regions.gd`](../../tools/worldgen/built_regions.gd)): less haze, shadows that
+  reach 400 m, and a volumetric fog of its own (#279), 0.0003 thick over 400 m. Fog
+  gets no thicker beyond its length, so that hides at most 11% of the far land; the
+  village's, 0.008 over 96 m, hid 54% and made everything grey-blue from 50 m up.
 - **Frame times**, at 1920 × 1080 with the default graphics settings (4× MSAA), of the
   whole scene with the player, on the owner's laptop (RTX 5070 Laptop, on mains,
   2026-12-23): **mountain top 3.4 ms, valley 3.4 ms, coast 2.8 ms**; on the shore of a
@@ -631,13 +741,13 @@ trees will cost more than the ground does.
   the sea bed showed as a straight edge at 20 m deep; with a murkier sea and
   regions down to 40 m it is gone. The mesh has one level, so lakes and rivers
   need water of our own.
-- **The look**: it can be painterly. A ground texture is two tiles, colour with
+- **The look**: it can be stylised. A ground texture is two tiles, colour with
   height and normal with roughness, all of one size (1024 × 1024 here); up to 32
-  of them, blended by height, so one shows between the dabs of the other. A
-  colour map tints whole areas, and the shader can be replaced by our own. We
-  need about eight: meadow, dry grass, forest floor, earth, cobble, rock, sand
-  and snow. The trial's six are made by a script, so there is no licence to
-  mind.
+  of them, blended by height, so one shows through the other. A colour map tints
+  whole areas, and the shader can be replaced by our own. The eight of #267 came
+  from this; since #276 each kind of ground is to be a
+  [family of textures](#the-direction-for-the-ground). The trial's six are made by
+  a script, so there is no licence to mind.
 - **Risks**: there is no region streaming; it is planned for 1.2 and exists as
   drafts (#1004 and #1059 there), and at 2 m we don't need it. `rebase()` for
   moving the origin (#1060 there) is still open; we don't need that either. In 1.1.0,

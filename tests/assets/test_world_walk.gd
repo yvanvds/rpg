@@ -4,11 +4,13 @@ extends GutTest
 ## hills, with a lake, a river, a mountain, a hole and the sea. The player walks over
 ## it without falling through; GroundHeight is what a ray hits, and copes with holes and
 ## the end of the world; every kind of place can be reached; flying and landing; the
-## list of places; and what it says without a built world. How the real continent's
+## list of places; the trial of three grounds (#277), which is only there when asked for;
+## and what it says without a built world. How the real continent's
 ## water fits its ground is checked by tools/worldgen/build_water.py, whose tests are in
 ## test_worldgen_regions.gd.
 
 const SCENE := preload("res://scenes/debug/world_walk.tscn")
+const GroundTrial := preload("res://scripts/debug/ground_trial.gd")
 const SCRATCH := "user://test_world_walk/"
 const SPACING := 2.0
 const SIZE := 256
@@ -109,12 +111,13 @@ func _write(path: String, data: Dictionary) -> void:
 	file.store_string(JSON.stringify(data))
 
 
-func _open(at := "", world := "world") -> void:
+func _open(at := "", world := "world", trial := "") -> void:
 	_walk = SCENE.instantiate()
 	_walk.read_arguments = false
 	_walk.world = _scratch(world)
 	_walk.layout = _scratch("layout.json")
 	_walk.start = at
+	_walk.trial = trial
 	add_child_autofree(_walk)
 
 
@@ -254,6 +257,103 @@ func test_flying_and_landing() -> void:
 	assert_true(_walk.flying)
 
 
+func test_the_trial_lays_its_grounds_and_adds_its_places() -> void:
+	_open("-60,40", "world", "beach")
+	assert_eq(_walk.problem, "")
+	assert_almost_eq(_walk.player.global_position, Vector3(-60, _ground(-60, 40), 40), Vector3(0.01, 0.1, 0.01), "a place of one's own goes first")
+	assert_eq(_walk.place_ids().slice(-3), ["trial_beach", "trial_grassland", "trial_mountain"])
+	assert_eq(_walk.place_ids()[0], "village", "beside the others")
+	var material: Terrain3DMaterial = _walk.terrain.material
+	assert_eq(material.resource_path, GroundTrial.MATERIAL)
+	assert_true(material.shader_override_enabled)
+	assert_eq(material.shader_override.resource_path, "res://scenes/world/ground_trial.gdshader")
+	assert_not_null(material.get(&"_shader_parameters").get(&"variation"), "the noise that varies the ground")
+
+	# Each texture is there, and has the number by which the shader knows it.
+	var assets: Terrain3DAssets = _walk.terrain.assets
+	var numbers := {}
+	for found: RegExMatch in RegEx.create_from_string("const int ([A-Z_]+) = (\\d+);").search_all(material.shader_override.code):
+		numbers[found.get_string(1).to_lower()] = found.get_string(2).to_int()
+	assert_eq(numbers.size(), 14, "five old ones and nine new ones")
+	for texture: String in numbers:
+		var asset := assets.get_texture_asset(numbers[texture])
+		assert_eq(asset.name, texture)
+		assert_not_null(asset.albedo_texture, texture)
+		assert_not_null(asset.normal_texture, texture)
+	assert_eq(assets.get_texture_count(), 17)
+	await wait_physics_frames(3)
+	assert_true(_walk.player.is_on_floor())
+
+	# This small world ends before the places of the real one: there it flies over the sea.
+	_walk.go_to("trial_grassland")
+	var at: Vector3 = _walk.player.global_position
+	assert_almost_eq(Vector2(at.x, at.z), Vector2(334, 256), Vector2.ONE * 0.01)
+	assert_almost_eq(_walk.player.get_facing(), Vector3.FORWARD, Vector3.ONE * 0.01, "as the place has it")
+
+
+func test_each_place_of_the_trial_is_where_one_starts() -> void:
+	for place: String in GroundTrial.PLACES:
+		_open("", "world", place)
+		var at: Array = GroundTrial.PLACES[place].at
+		var player: Vector3 = _walk.player.global_position
+		assert_almost_eq(Vector2(player.x, player.z), Vector2(at[0], at[1]), Vector2.ONE * 0.01, place)
+		_walk.free()
+
+
+func test_without_the_trial_the_ground_is_as_it_was() -> void:
+	# After a walk with it, which must not leave anything behind.
+	_open("village", "world", "mountain")
+	_walk.free()
+	_open()
+	assert_eq(_walk.trial, "")
+	assert_eq(_walk.terrain.material.resource_path, "res://assets/ground/ground_material.tres")
+	assert_false(_walk.terrain.material.shader_override_enabled)
+	assert_eq(_walk.terrain.assets.resource_path, "res://assets/ground/ground_textures.tres")
+	assert_eq(_walk.terrain.assets.get_texture_count(), 8)
+	assert_false(_walk.place_ids().any(func(id: String) -> bool: return id.begins_with("trial")))
+
+
+func test_volumetric_fog_leaves_the_far_land_its_colours() -> void:
+	var settings: Node = get_node("/root/GameSettings")
+	settings.set_values({"volumetric_fog": "medium"})
+	_open()
+	var look: Environment = _walk.find_children("*", "WorldEnvironment", true, false)[0].environment
+	assert_true(look.volumetric_fog_enabled, "the player's setting is on")
+	# Beyond its length the fog gets no thicker: this is the most it hides.
+	var hidden := 1.0 - exp(-look.volumetric_fog_density * look.volumetric_fog_length)
+	assert_between(hidden, 0.02, 0.2, "a light haze")
+	settings.reset()
+	# The village keeps its own.
+	var village: WorldEnvironment = autofree(load("res://scenes/env/world_environment.tscn").instantiate())
+	assert_ne(village.environment, look)
+	assert_almost_eq(village.environment.volumetric_fog_density, 0.008, 0.00001)
+
+
+## The foam that the ocean's shader puts where the water gets shallow, worked out from the
+## settings the walk gives it. Where the water is still half clear, a line of foam covers
+## nearly everything; with the specks of #278 there was none left there.
+func test_the_sea_ends_in_a_line_of_foam() -> void:
+	_open()
+	var sea: ShaderMaterial = _walk.terrain.ocean_material
+	assert_true(sea.get_shader_parameter("foam_enabled"))
+	assert_true(sea.get_shader_parameter("foam_shore_enabled"))
+	var noise: NoiseTexture2D = sea.get_shader_parameter("foam_noise_texture")
+	if noise.get_image() == null:
+		await noise.changed
+	var picture := noise.get_image()
+	var shore_mask := 0.5
+	var foamy := 0
+	var looked := 0
+	for y in range(0, picture.get_height(), 4):
+		for x in range(0, picture.get_width(), 4):
+			var foam: float = shore_mask * sea.get_shader_parameter("foam_shore_intensity") * picture.get_pixel(x, y).r * 1.5 - sea.get_shader_parameter("foam_height")
+			foamy += int(foam > 0.25)
+			looked += 1
+	assert_gt(foamy / float(looked), 0.8, "the part of the sea's edge with foam on it")
+	# And none far from the shore: waves alone, of 0.35 m at most, do not reach it.
+	assert_gt(sea.get_shader_parameter("foam_height"), 0.35)
+
+
 func test_a_place_is_picked_from_the_list() -> void:
 	_open()
 	await wait_process_frames(2)
@@ -305,7 +405,10 @@ func test_the_command_line() -> void:
 	var walk: Node3D = autofree(SCENE.instantiate())
 	walk._read_arguments(PackedStringArray(["--at", "-900,-300", "--look", "-45", "--world", "/somewhere"]))
 	assert_eq([walk.start, walk.look, walk.world, walk.problem], ["-900,-300", -45.0, "/somewhere", ""])
-	for wrong: Array in [["--at"], ["--look", "north"], ["mirrormere"]]:
+	assert_eq(walk.trial, "")
+	walk._read_arguments(PackedStringArray(["--trial", "beach"]))
+	assert_eq([walk.trial, walk.problem], ["beach", ""])
+	for wrong: Array in [["--at"], ["--look", "north"], ["mirrormere"], ["--trial"], ["--trial", "swamp"]]:
 		walk.problem = ""
 		walk._read_arguments(PackedStringArray(wrong))
 		assert_string_contains(walk.problem, "--at PLACE|X,Z", str(wrong))

@@ -184,7 +184,9 @@ TOOLS = {
         "tests": ["test_world_walk.gd"],
         "paths": ["scenes/debug/world_walk.tscn", "scripts/debug/world_walk.gd", "tools/measure_world_walk.gd",
                   "scripts/world/ground_height.gd", "scenes/world/water.gdshader", "scenes/world/water_material.tres",
-                  "tools/worldgen/built_regions.gd", "tools/worldgen/built_water.gd"],
+                  "tools/worldgen/built_regions.gd", "tools/worldgen/built_water.gd",
+                  "scripts/debug/ground_trial.gd", "scenes/world/ground_trial.gdshader",
+                  "assets/ground/trial/trial_material.tres", "assets/ground/trial/trial_textures.tres"],
     },
     "asset_showcase": {
         "tests": ["test_asset_showcase.gd"],
@@ -200,7 +202,9 @@ TOOLS = {
 WITHOUT_TESTS = [
     "tools/build_base_body_idle.gd",
     "tools/generate_ground_textures.py",
+    "tools/generate_ground_trial.py",
     "tools/generate_tree_textures.gd",
+    "tools/render_ground_trial.gd",
     "tools/render_npc_portraits.gd",
     "tools/render_tree_review.gd",
     "tools/render_walk_look_test.gd",

@@ -168,10 +168,10 @@ More: [Save files](design/saves.md).
 
 ### Art direction
 
-Painterly stylised realism: textures that look hand-painted, stylised
-proportions, a strong palette and atmosphere, on a laptop with a dedicated GPU.
-Assets are made by scripts or by an AI asset pipeline on a rented GPU, and
-replace the starter set's one at a time.
+Painterly stylised realism: materials that are recognisable first and then
+stylised, stylised proportions, a strong palette and atmosphere, on a laptop with
+a dedicated GPU. Assets are made by scripts or by an AI asset pipeline on a rented
+GPU, and replace the starter set's one at a time.
 
 More: [Art direction](design/art-direction.md), with the review of the
 pipeline's output and its licences. The runbook is
