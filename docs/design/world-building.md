@@ -462,6 +462,10 @@ in them: that is Terrain3D's ocean mesh, with [a look of our own](#the-sea).
   the stones of a river's bed hardly show. Far away, where the ground is drawn in
   triangles wider than a river, the water is drawn slightly nearer than it is, or
   the ground would cover it in patches.
+- **How deep the water is**, for its colour and its soft edge, is measured from its
+  surface, square to it, to what one sees through it (#293). Measured in height it was
+  nothing where a river climbs: there the bed that one sees through the water is higher
+  than the water in front of it. It holds from under water too.
 - **A river becomes the sea** (#288). Over its last 55 m its white dies out and its
   water takes the colour and the clearness of the sea's
   ([`sea_colour.gdshaderinc`](../../scenes/world/sea_colour.gdshaderinc), which both

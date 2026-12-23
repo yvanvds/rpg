@@ -5,7 +5,9 @@
 //   Two copies of the noise, half a period apart, take turns, so that it can run on
 //   without being pulled out of shape. In a lake they only drift with the wind.
 // - It hides the ground more the deeper it is, and at its very edge not at all, so the
-//   shore has no hard line.
+//   shore has no hard line. How deep is measured from the surface, across it, and not in
+//   height: up a river one sees a bed that is higher than the water in front of it (#293).
+//   So it also holds for an eye under water.
 // - Fast water is white.
 // - Far away the ground is drawn in triangles larger than a river, which would come through
 //   the water, or bury it. So from there on the water is opaque, and drawn as if it were
@@ -44,8 +46,12 @@ uniform float white_at : hint_range(0.0, 10.0) = 4.5;
 // How much of that is in flecks, not even.
 uniform float flecks : hint_range(0.0, 8.0) = 2.4;
 
-// Metres from the camera where that begins, and where it is complete; and how much
-// nearer it is then, as a part of the distance.
+// Of what one sees through the water, at least this part counts as depth. Along the water
+// the angle to it is too small to go by: its normal is that of several triangles together.
+uniform float grazing : hint_range(0.0, 0.5) = 0.05;
+
+// Metres from the camera where the drawing for far away begins, and where it is
+// complete; and how much nearer the water is then, as a part of the distance.
 uniform float far_from : hint_range(0.0, 5000.0) = 200.0;
 uniform float far_at : hint_range(0.0, 5000.0) = 900.0;
 uniform float far_nearer : hint_range(0.0, 0.1) = 0.012;
@@ -83,10 +89,13 @@ void fragment() {
 	vec3 noise = mix(ripple(world_place.xz, run, 0.0), ripple(world_place.xz, run, 0.5), turn);
 	float speed = length(UV);
 
-	// How deep the water is here, straight down, at what one sees through it.
-	float depth = textureLod(depth_texture, SCREEN_UV, 0.0).r;
+	// How deep the water is here, square to its surface, at what one sees through it.
+	// Not quite endless where that is the sky.
+	float depth = max(textureLod(depth_texture, SCREEN_UV, 0.0).r, 1e-7);
 	vec4 behind = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, depth, 1.0);
-	float below = max(world_place.y - (INV_VIEW_MATRIX * vec4(behind.xyz / behind.w, 1.0)).y, 0.0);
+	vec3 to_eye = mat3(INV_VIEW_MATRIX) * VIEW;
+	// From either side of the surface.
+	float below = distance(behind.xyz / behind.w, VERTEX) * max(abs(dot(to_eye, normalize(world_normal))), grazing);
 	below += 10.0 * smoothstep(far_from, far_at, length(VERTEX));
 
 	// Far away the ripples are smaller than a pixel.
@@ -102,7 +111,7 @@ void fragment() {
 	fast *= river;
 	float white = 0.85 * smoothstep(0.3, 0.9, fast * 0.8 + (noise.x + noise.y - 1.0 + patches) * flecks * smoothstep(0.0, 0.1, fast));
 	float murk = 1.0 - exp(-3.0 * below / clear_depth);
-	vec3 through = sea_through(below, mat3(INV_VIEW_MATRIX) * VIEW);
+	vec3 through = sea_through(below, to_eye);
 	vec3 water = mix(sea_water(below) * (1.0 - through), mix(shallow_color, deep_color, murk), river);
 	ALBEDO = mix(water, foam_color, white);
 	// The bed, as the sea shows its bottom.

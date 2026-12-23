@@ -302,11 +302,17 @@ func test_the_lakes_and_rivers_have_water_at_their_level_up_to_their_banks() -> 
 	var to_sea := {}
 	var sides := {}
 	var uphill := 0
+	# Triangles that tilt another way than their normals say: a little is right, at the
+	# edge of a fall. water.gdshader measures the
+	# depth of the water along the normal, so where a river falls it has to be right (#293).
+	var askew := PackedStringArray()
+	var steepest := 0.0
 	for part: MeshInstance3D in water.get_children():
 		var arrays := part.mesh.surface_get_arrays(0)
 		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		var left: PackedFloat32Array = arrays[Mesh.ARRAY_CUSTOM0]
 		var triangles: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
 		var places: Array[Vector2i] = []
 		for i in vertices.size():
 			var at := part.position + vertices[i]
@@ -320,11 +326,19 @@ func test_the_lakes_and_rivers_have_water_at_their_level_up_to_their_banks() -> 
 			var b := places[triangles[i + 1]]
 			var c := places[triangles[i + 2]]
 			uphill += int(Vector2(b - a).cross(c - a) <= 0)
+			var corners := [vertices[triangles[i]], vertices[triangles[i + 1]], vertices[triangles[i + 2]]]
+			var tilt: Vector3 = (corners[2] - corners[0]).cross(corners[1] - corners[0]).normalized()
+			steepest = maxf(steepest, rad_to_deg(tilt.angle_to(Vector3.UP)))
+			var normal := (normals[triangles[i]] + normals[triangles[i + 1]] + normals[triangles[i + 2]]).normalized()
+			if rad_to_deg(tilt.angle_to(normal)) > 25.0:
+				askew.append("%s: %.0f degrees" % [part.position + corners[0], rad_to_deg(tilt.angle_to(normal))])
 			for side: Array in [[a, b], [b, c], [c, a]]:
 				side.sort()
 				sides[side] = sides.get(side, 0) + 1
 	assert_gt(levels.size(), 1000)
 	assert_eq(uphill, 0, "all triangles have their front above")
+	assert_gt(steepest, 40.0, "there is a fall, where level normals would be wrong")
+	assert_eq(askew.slice(0, 10), PackedStringArray(), "triangles whose normals are not theirs")
 
 	# Where the water ends, it is inside the bank, or it has come down to the sea.
 	var ends := 0
