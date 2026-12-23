@@ -177,8 +177,8 @@ TOOLS = {
                   "tools/render_cleanup_review.gd", *QUEUE, *CLEANUP],
     },
     "worldgen": {
-        "tests": ["test_worldgen.gd"],
-        "paths": ["tools/worldgen/*.py", "tests/fixtures/worldgen"],
+        "tests": ["test_worldgen.gd", "test_worldgen_ground.gd"],
+        "paths": ["tools/worldgen/*.py", "tools/worldgen/requirements.txt", "tests/fixtures/worldgen"],
     },
     "asset_showcase": {
         "tests": ["test_asset_showcase.gd"],
@@ -252,6 +252,7 @@ SECONDS = {
     "tests/assets/test_cleanup_shapes.gd": 195,
     "tests/assets/test_vast_session.gd": 15,
     "tests/assets/test_worldgen.gd": 5,
+    "tests/assets/test_worldgen_ground.gd": 85,
 }
 
 # The same rule as tools/run_llm_tests.sh --list and tests/llm_test.gd.

@@ -110,6 +110,22 @@ def summary(facts, layout):
     return "\n".join(lines) + "\n"
 
 
+def write(world, layout, out):
+    """Writes everything but the pictures into the directory [out]; returns the
+    summary."""
+    os.makedirs(out, exist_ok=True)
+    for name, layer in world.layers().items():
+        np.save(os.path.join(out, name + ".npy"), layer)
+    facts = describe(world)
+    with open(os.path.join(out, "map.json"), "w", encoding="utf-8") as f:
+        json.dump(facts, f, ensure_ascii=False)
+        f.write("\n")
+    text = summary(facts, layout)
+    with open(os.path.join(out, "summary.txt"), "w", encoding="utf-8") as f:
+        f.write(text)
+    return text
+
+
 def main():
     parser = argparse.ArgumentParser(prog=PROG, description="Builds the coarse world map from its layout spec.")
     parser.add_argument("--spec", default=os.path.join(REPO, "data", "world", "layout.json"), help="the layout")
@@ -136,16 +152,7 @@ def main():
             print(f"{PROG}: {args.spec}: {problem}", file=sys.stderr)
         return 1
 
-    os.makedirs(args.out, exist_ok=True)
-    for name, layer in world.layers().items():
-        np.save(os.path.join(args.out, name + ".npy"), layer)
-    facts = describe(world)
-    with open(os.path.join(args.out, "map.json"), "w", encoding="utf-8") as f:
-        json.dump(facts, f, ensure_ascii=False)
-        f.write("\n")
-    text = summary(facts, layout)
-    with open(os.path.join(args.out, "summary.txt"), "w", encoding="utf-8") as f:
-        f.write(text)
+    text = write(world, layout, args.out)
     if not args.layers_only:
         render.write_previews(world, args.out, DOCS_IMAGE if args.docs else None)
     print(text + f"\nWritten to {args.out}")

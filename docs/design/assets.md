@@ -336,7 +336,9 @@ world is output**: the gates and CI neither build it nor measure it.
   (such as `tests/fixtures/worldgen/`), and run when the tool changes.
 - The real continent is checked by the build itself, or by a command run by hand
   after a build: [`tools/worldgen/check_world.py`](../../tools/worldgen/check_world.py)
-  for the coarse map. A new step adds its checks there, or a script beside it.
+  for the coarse map, and
+  [`tools/worldgen/check_ground.py`](../../tools/worldgen/check_ground.py) for the
+  detailed ground. A new step adds its checks there, or a script beside it.
 - A change to the layout (`data/world/layout.json`) runs no tests. Build it, run
   the check, and look at the previews.
 - What the game does with the terrain (loading it, walking on it) is a game test,

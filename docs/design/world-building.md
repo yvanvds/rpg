@@ -25,10 +25,11 @@ the game does not use them yet, and is still played in Mossbrook's own scene
   features. There is no GUI map tool in the loop.
 - **The order of work**: the terrain first, then the places of cities and
   towns, then roads. A building generator and the world manager come after the
-  terrain. Of the terrain, the coarse map below is built. The two steps after
-  it are decided (2026-12-23) but not built: [erosion](#detail-for-the-ground)
-  for the detail (#265, #266), and [Terrain3D](#the-ground-in-the-game) for the
-  ground in the game (#264, #267, #268).
+  terrain. Of the terrain, the coarse map and the
+  [detailed ground](#the-detailed-ground) below are built (#265); craggier
+  mountains are #266. The step after that,
+  [Terrain3D](#the-ground-in-the-game) for the ground in the game, is decided
+  (2026-12-23) but not built (#264, #267, #268).
 - **The direction for playing in it** (decided, not built): our own **world
   manager**, which loads only what is near the player, and house **interiors
   without a loading screen**.
@@ -114,7 +115,7 @@ How it works, and what later steps can count on:
   course when something upstream changes, and that would break the rule above.
   In a hollow it rises to the lowest rim and cuts through it; so its water
   level, in `water_level` and `map.json`, never rises, and may lie below the
-  ground (`deepest_cut`). Whoever makes the detailed ground cuts the bed there.
+  ground (`deepest_cut`). The detailed ground has the bed cut there.
 - Where rivers meet, the shorter one joins the longer one.
 - **Biomes** come from the areas, forest over desert over hills over flatland,
   and grassland elsewhere; rock and snow come from the height.
@@ -134,11 +135,87 @@ The tool's own tests,
 made-up world. They run when something in `tools/worldgen/` changes, and are
 pending where numpy is missing, as it may be in CI.
 
+### The detailed ground
+
+```sh
+tools/worldgen/build_ground.py                # the whole continent: about 5 minutes
+tools/worldgen/check_ground.py                # is it right? 5 s
+tools/worldgen/build_ground.py --only x3z3    # one tile, to look at a change (repeatable)
+```
+
+It turns the layout into the ground of the whole continent, with a height every
+**2 m** (#265). It builds the coarse map too, so the two always belong together,
+and writes into `world_build/ground/` (gitignored, 0.6 GB):
+
+- **`height_x<column>z<row>.npy`**: 8 × 8 tiles of 2048 m, x0z0 in the
+  north-west (`relief.jpg` has their names). Each has 1025 × 1025 heights in
+  32-bit float metres, row 0 in the north, at **whole multiples of 2 m** with
+  both edges included: the first of tile `x3z5` is at (3 × 2048 − 8192,
+  5 × 2048 − 8192). Neighbours have the same heights on their common edge.
+  Under water it is the bed.
+- **`water.json`**: each river as a line of points `[x, z, water level]`, about
+  8 m apart, and the level of each lake. The lines are smoother than the ones in
+  `map.json`, and the beds follow them. Up to `river_half_width` (7 m) from its
+  line a river is `river_depth` (1.5 m) deep; at `river_reach` (12.6 m) the
+  ground is above the water on both sides.
+- **The previews**: `relief.jpg` and `slope.jpg` of the continent at 8 m a
+  pixel, and `tile_<name>.jpg` with both for one tile at 2 m. In the slopes
+  green is under 25°, yellow to orange up to 45°, and red is too steep to walk.
+- `ground.json` (which layout and tool each tile was built from), and
+  `continent.npy` and `eroded/`, for the next run.
+
+How it works (`erode.py`, `waters.py`, `tiles.py` and `runoff.py` in
+[`tools/worldgen/`](../../tools/worldgen/build_ground.py)):
+
+- **Erosion with [Landlab](https://landlab.github.io/)**, as in
+  [the experiment](#detail-for-the-ground): once over the whole continent, at 16
+  and then 8 m a pixel, and then at 4 and 2 m for each tile on its own, with
+  256 m of its surroundings. Where two tiles meet, they go over into each other
+  across 64 m.
+- **The water is cut in after that**, at the levels of `map.json`: river beds,
+  banks and lake shores. Beside a river or a lake the ground is raised where it
+  would be lower than the water. All land is above the sea and all sea bed below
+  it, so the coast is where the coarse map has it.
+- **Level plots for towns and roads** will go between the two, in
+  `finish_tile()`: a tile's eroded ground is kept in `eroded/`, so such a step
+  doesn't have to erode it again.
+- **The same input gives the same bytes**, whatever the number of tiles at
+  once. What was eroded from the same layout and tool is used again, so a build
+  that was stopped goes on where it was (`--force` erodes it anew). With
+  `--only`, the other tiles stay as they were; the tool and the check say
+  which are of an earlier layout or tool.
+- **Time and memory**, on the owner's machine: 5 min 20 s with five tiles at
+  once and 16 GB, and 4 min 15 s with ten and 30 GB. The pass over the continent
+  takes 1 minute of that and 5.8 GB, and each tile 2.8 GB.
+  `--memory` (16 GB if not given) and `--jobs` set how many tiles it erodes at once.
+- **`check_ground.py`** checks what no gate does: every tile, the
+  common edges, that each river lies in its bed and between its banks down to
+  its end, that lakes hold their water, and the coast. It also prints the highest
+  peak and how much of the land can be walked. After #265
+  that is 835 m, against 967 m in the coarse map (#266), and 81 % under 25° and
+  96 % under 45°.
+
+It needs a virtual environment of about 0.9 GB outside the repo, with a Python
+of its own, because an upgrade of the system's Python breaks one that uses that.
+The tool goes on in it by itself (or in `$RPG_WORLDGEN_VENV`); the coarse map
+does without:
+
+```sh
+D=~/.cache/rpg-worldgen
+python3 -m venv $D/uv && $D/uv/bin/pip install uv
+$D/uv/bin/uv venv --managed-python --python 3.14 $D/ground
+$D/uv/bin/uv pip install --python $D/ground/bin/python -r tools/worldgen/requirements.txt
+```
+
+Its tests,
+[`tests/assets/test_worldgen_ground.gd`](../../tests/assets/test_worldgen_ground.gd),
+build a small island, and are pending without that environment, as in CI.
+
 ### Detail for the ground
 
 **Decided by the owner on 2026-12-23: erosion with Landlab** (B below), not
-Terrain Diffusion (A). It is not built yet: the tool is #265, and craggier
-mountains are #266. What follows is the experiment it was decided on.
+Terrain Diffusion (A). The tool is [above](#the-detailed-ground) (#265);
+craggier mountains are #266. What follows is the experiment it was decided on.
 
 The coarse map has a height every 16 m, and the ground needs one every metre or
 two. Three ways to get there were run on the same layout (#246), on the owner's
@@ -247,9 +324,8 @@ a continent of 16 km has to be a squeezed bigger one:
   the two has to win on the shared edge.
 - **2 m a pixel loses little**: B's walkable share there is within half a
   percent of that at 1 m, and the last metre is only noise.
-- Still to do: turn the experiment into a tool of `tools/worldgen/` with tests
-  (#265); make the mountains craggier, and make up for the height that erosion
-  takes off (#266); the shapes of river banks; the materials.
+- Still to do: make the mountains craggier, and make up for the height that
+  erosion takes off (#266); the shapes of river banks; the materials (#267).
 - Not tried: erosion on top of A's ground, which might have the best of both. It
   has A's licence question.
 

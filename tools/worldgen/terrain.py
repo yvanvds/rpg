@@ -151,7 +151,7 @@ class World:
 
     def _shape_ground(self):
         x, z, seed = self.x, self.z, self.seed
-        shore = np.full_like(x, -np.inf)  # metres inland
+        shore = np.full_like(x, -np.inf)  # metres inland, below 0 at sea
         base = np.zeros_like(x)
         for coast in of_type(self.layout, "coast"):
             inside = self._inside(coast, SEA_FALL)
@@ -159,6 +159,7 @@ class World:
             shore = np.maximum(shore, inside)
             base = np.maximum(base, coast["height"] * _rise(inside / COAST_RISE))
         self.land = ~_reached_from_edge(shore <= 0)
+        self.shore = shore
         edge = np.concatenate([self.land[0], self.land[-1], self.land[:, 0], self.land[:, -1]])
         if edge.any():
             coasts = ", ".join(label(c) for c in of_type(self.layout, "coast") if (
@@ -214,12 +215,13 @@ class World:
     def _lay_lakes(self):
         self.lakes = of_type(self.layout, "lake")
         self.lake_levels = {}
+        self.lake_insides = {}  # by a lake's number: metres inside its shore
         self.water = np.where(self.land, 0, rivers.SEA)
         ground, claimed = self.height.copy(), {}
         for number, lake in enumerate(self.lakes, 1):
             inside = self._inside(lake, LAKE_MARGIN)
             mask, near = inside > 0, inside > -np.inf
-            self.covers[lake["id"]] = mask
+            self.covers[lake["id"]], self.lake_insides[number] = mask, inside
             if not mask.any():
                 raise LayoutError([f"{label(lake)}: it is smaller than a pixel of the map"])
             for other, theirs in claimed.items():

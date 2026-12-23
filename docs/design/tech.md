@@ -90,8 +90,10 @@ The engine, the tools and their versions.
     needs Landlab, Numba and PyTorch, in a virtual environment **outside the
     repo**, with its own Python 3.14. No other tool and no gate needs it; see
     [Repeating the comparison](world-building.md#repeating-the-comparison).
-    Erosion with Landlab was chosen on 2026-12-23; its tool is not built yet
-    (#265).
+  - **The detailed ground** (#265, `tools/worldgen/build_ground.py`): erosion
+    with **Landlab** 2.12 (MIT) and **Numba** (BSD), in a smaller virtual
+    environment outside the repo, from `tools/worldgen/requirements.txt`; see
+    [The detailed ground](world-building.md#the-detailed-ground).
   - **The Terrain3D trial** (#247, `tools/trials/terrain3d/`) is a Godot project
     of its own that downloads the addon Terrain3D 1.1.0; see
     [Repeating the trial](world-building.md#repeating-the-trial). The addon was
