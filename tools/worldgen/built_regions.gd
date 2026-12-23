@@ -9,6 +9,12 @@ const WORLD := "res://world_build"
 ## Of the haze, for a view of kilometres; the village's is thicker.
 const FOG := 0.00006
 const SHADOWS := 400.0
+## Of the volumetric fog, when the player has it on. What lies beyond its length gets the
+## fog of that whole length, so the two together say how much of the far land it hides:
+## 1 - e^(-density * length), here 11%. With the village's (0.008 over 96 m) that was
+## 54%, and the land went grey-blue (#279).
+const VOLUMETRIC_FOG := 0.0003
+const VOLUMETRIC_FOG_LENGTH := SHADOWS
 
 
 ## What terrain.json of the built [param world] says; empty when there is none.
@@ -44,6 +50,8 @@ static func light() -> Node:
 	# Not the one that every scene shares.
 	var look: Environment = made.environment.duplicate(true)
 	look.fog_density = FOG
+	look.volumetric_fog_density = VOLUMETRIC_FOG
+	look.volumetric_fog_length = VOLUMETRIC_FOG_LENGTH
 	look.sky.sky_material.ground_bottom_color = look.sky.sky_material.ground_horizon_color
 	made.environment = look
 	made.get_node(^"Sun").directional_shadow_max_distance = SHADOWS

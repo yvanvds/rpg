@@ -485,6 +485,11 @@ built world it says which commands build one.
   ground anywhere, for what stands farther from the player than the collision
   reaches (about 128 m). It is `get_surface_height()`, never `get_height()`, and says
   so where there is no ground: in a hole, and outside the regions.
+- **The light is the village's, for a view of kilometres** (`light()` in
+  [`built_regions.gd`](../../tools/worldgen/built_regions.gd)): less haze, shadows that
+  reach 400 m, and a volumetric fog of its own (#279), 0.0003 thick over 400 m. Fog
+  gets no thicker beyond its length, so that hides at most 11% of the far land; the
+  village's, 0.008 over 96 m, hid 54% and made everything grey-blue from 50 m up.
 - **Frame times**, at 1920 × 1080 with the default graphics settings (4× MSAA), of the
   whole scene with the player, on the owner's laptop (RTX 5070 Laptop, on mains,
   2026-12-23): **mountain top 3.4 ms, valley 3.4 ms, coast 2.8 ms**; on the shore of a

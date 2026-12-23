@@ -36,7 +36,8 @@ later.
 - **A setting only turns a technique on or off and picks its quality.** How
   it looks, such as the fog's density or the glow's threshold, is in
   [`world_environment.tscn`](../../scenes/env/world_environment.tscn), whose
-  techniques are all off.
+  techniques are all off. The open world changes the fogs in its own copy
+  ([A walk on the continent](world-building.md#a-walk-on-the-continent)).
 
 | Section | Settings |
 |---|---|

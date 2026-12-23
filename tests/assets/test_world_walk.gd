@@ -313,6 +313,22 @@ func test_without_the_trial_the_ground_is_as_it_was() -> void:
 	assert_false(_walk.place_ids().any(func(id: String) -> bool: return id.begins_with("trial")))
 
 
+func test_volumetric_fog_leaves_the_far_land_its_colours() -> void:
+	var settings: Node = get_node("/root/GameSettings")
+	settings.set_values({"volumetric_fog": "medium"})
+	_open()
+	var look: Environment = _walk.find_children("*", "WorldEnvironment", true, false)[0].environment
+	assert_true(look.volumetric_fog_enabled, "the player's setting is on")
+	# Beyond its length the fog gets no thicker: this is the most it hides.
+	var hidden := 1.0 - exp(-look.volumetric_fog_density * look.volumetric_fog_length)
+	assert_between(hidden, 0.02, 0.2, "a light haze")
+	settings.reset()
+	# The village keeps its own.
+	var village: WorldEnvironment = autofree(load("res://scenes/env/world_environment.tscn").instantiate())
+	assert_ne(village.environment, look)
+	assert_almost_eq(village.environment.volumetric_fog_density, 0.008, 0.00001)
+
+
 func test_a_place_is_picked_from_the_list() -> void:
 	_open()
 	await wait_process_frames(2)
