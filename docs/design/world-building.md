@@ -294,7 +294,7 @@ each over the ones before it, with frayed borders:
 | `cobble` | River beds; later also streets |
 
 - Terrain3D blends two textures at each vertex, by the heights in them, so one
-  shows between the dabs of the other. The two that weigh most there are used.
+  shows through the other. The two that weigh most there are used.
 - Of the land, 42 % is meadow, 14 % dry grass, 14 % rock, 13 % forest floor, 9 %
   sand, 5 % earth, 2 % snow and 0.3 % river bed.
 - **`check_regions.gd`** loads the regions as the game does, and compares
@@ -319,7 +319,12 @@ Eight textures, in `assets/ground/`, painted by
 [`tools/generate_ground_textures.py`](../../tools/generate_ground_textures.py) in
 dabs of paint, from numbers alone: no photos, no AI, no licence to mind (CC0). Each
 is two tiles of 1024 × 1024: colour with height, and normal with roughness.
-**The owner approves them**; until then they are `draft` in the manifest.
+
+**The owner did not approve them** (2026-12-23): blades of grass longer than an arm,
+sand painted as brush strokes, one texture for each kind of ground, and tiles that
+show as squares. They stay, as `draft` in the manifest, until something replaces
+them. Don't make more in this way: see
+[The direction for the ground](#the-direction-for-the-ground).
 
 ```sh
 tools/generate_ground_textures.py --only rock && godot --headless --import
@@ -335,6 +340,31 @@ godot --headless -s tools/check_asset.gd -- --only rock_albedo
 - `ground_material.tres` is written by hand: rock also gets a larger
   copy of itself in the distance, so that its tiles don't show on a mountain, and
   textures lie on steep ground without being stretched.
+
+#### The direction for the ground
+
+The owner's direction of 2026-12-23 (#276). **It is not built yet**: the built
+continent has the eight textures above, one for each kind of ground, laid out by
+biome, slope, height and water as in [The ground's regions](#the-grounds-regions).
+A trial of three grounds, beach sand,
+grassland soil and mountain rock, comes first (#277). What a single material should
+look like is in
+[Painterly, for a material](art-direction.md#painterly-for-a-material).
+
+- **Variation is what matters most**, on every kind of terrain. A kind of ground is
+  a family of 2 or 3 textures that are constantly mixed, not one texture.
+- **Layers at several scales**, on top of each other: a large-scale layer that isn't
+  seen as a texture varies the ground and hides the tiles.
+- **The land decides what lies where**: wet hollows, dry ridges, scree at the foot of
+  a cliff, which way a slope faces. Noise only breaks up the edges.
+- **River beds follow the river and its surroundings**: boulders and coarse stones in
+  steep streams, gravel in the foothills, sand, silt or mud in slow rivers, dark mud
+  and leaves in forest, pale sand in desert. One river changes along its course.
+  Stones are not the bed of every river.
+- **Coasts vary too**: wide sand, shingle, and rock where hills meet the sea.
+- **Grassland**: the ground is soil, without painted blades. The grass is 3D and
+  stands on it, mostly short, with knee-high patches here and there. Beyond the
+  distance at which grass is drawn, the ground takes on its colour.
 
 ### The water
 
@@ -631,13 +661,13 @@ trees will cost more than the ground does.
   the sea bed showed as a straight edge at 20 m deep; with a murkier sea and
   regions down to 40 m it is gone. The mesh has one level, so lakes and rivers
   need water of our own.
-- **The look**: it can be painterly. A ground texture is two tiles, colour with
+- **The look**: it can be stylised. A ground texture is two tiles, colour with
   height and normal with roughness, all of one size (1024 × 1024 here); up to 32
-  of them, blended by height, so one shows between the dabs of the other. A
-  colour map tints whole areas, and the shader can be replaced by our own. We
-  need about eight: meadow, dry grass, forest floor, earth, cobble, rock, sand
-  and snow. The trial's six are made by a script, so there is no licence to
-  mind.
+  of them, blended by height, so one shows through the other. A colour map tints
+  whole areas, and the shader can be replaced by our own. The eight of #267 came
+  from this; since #276 each kind of ground is to be a
+  [family of textures](#the-direction-for-the-ground). The trial's six are made by
+  a script, so there is no licence to mind.
 - **Risks**: there is no region streaming; it is planned for 1.2 and exists as
   drafts (#1004 and #1059 there), and at 2 m we don't need it. `rebase()` for
   moving the origin (#1060 there) is still open; we don't need that either. In 1.1.0,
