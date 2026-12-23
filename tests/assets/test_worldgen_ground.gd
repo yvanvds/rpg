@@ -254,6 +254,41 @@ func test_hollows_are_filled_and_slopes_slide_evenly_all_round() -> void:
 	assert_string_contains(output[0], "bowl True True True")
 
 
+## A deep hollow in a plain is filled to its rim. Filled only in part, what is
+## left would be drained through a gorge, whose sides are scarps (#273). In a
+## range it is filled only in part, so that its valleys stay.
+func test_a_deep_hollow_leaves_no_scarps_on_a_plain() -> void:
+	if not _has_environment():
+		return
+	var script := "\n".join(PackedStringArray([
+		"import sys; sys.path.insert(0, sys.argv[1])",
+		"import numpy as np, erode, grids, layout, noise, terrain",
+		"world = terrain.World(layout.load(sys.argv[2]), erode.COARSE)",
+		# A plain at 60 m in the west of the island, and a pit of 45 m in it.
+		"away = np.hypot(world.x + 500, world.z - 600)",
+		"world.height += (60 - world.height) * noise.smoothstep((450 - away) / 200) - 45 * np.maximum(1 - away / 120, 0)",
+		"erosion = erode.Erosion(world)",
+		"grid = grids.over_world(erosion.size, erode.CONTINENT)",
+		"height, (x, z) = erosion.continent(), grid.places()",
+		"slope = np.degrees(np.arctan(np.hypot(*np.gradient(height, grid.pixel))))",
+		"near = np.hypot(x + 500, z - 600) < 200",
+		"print('plain', height[near].min() > 55, slope[near].max() < 10, height[near].min(), slope[near].max())",
+		# The same pit on level ground, there and in the middle of the range.
+		"grid = grids.over_world(erosion.size, erode.COARSE)",
+		"for name, at in (('plain', (-500, 600)), ('range', (870, -540))):",
+		"    away = np.hypot(*(v - w for v, w in zip(grid.places(), at)))",
+		"    pit = (100 - 45 * np.maximum(1 - away / 120, 0)).astype(np.float32)",
+		"    raised = (erosion.fill_hollows(pit, np.zeros(grid.shape, bool), grid) - pit).flat[pit.argmin()]",
+		"    print('pit in the', name, raised > 40 if name == 'plain' else abs(raised - erode.HOLLOW) < 0.01, raised)",
+	]))
+	var output := []
+	var code := OS.execute("env", PackedStringArray(["NUMBA_CACHE_DIR=" + _scratch("numba"), _venv().path_join("bin/python"),
+			"-B", "-c", script, ProjectSettings.globalize_path("res://tools/worldgen"), ProjectSettings.globalize_path(SMALL)]), output, true)
+	assert_eq(code, 0, output[0])
+	for line: String in ["plain True True", "pit in the plain True", "pit in the range True"]:
+		assert_string_contains(output[0], line)
+
+
 func _raise(tile: String, metres: float) -> void:
 	_change("broken", tile, func(_i: int, height: float) -> float: return height + metres)
 

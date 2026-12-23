@@ -68,9 +68,11 @@ PEAKS = (0.5, 0.7, 0.95)
 CRAGS = 2.5  # how many times rougher a range is than other ground as steep, before the erosion
 UNEVEN = 2.0  # how uneven the ground is for the water, against its fall over one pixel
 TRENCH = 3.0  # metres: how much lower a river's bed counts for the water, so that it stays in it
-# A hollow of the coarse map is filled, up to this many metres, and rises this
-# much (a tangent) away from where it runs over. Drained through a cut in its
-# rim instead, it gets a scarp all round, which the streams move outwards.
+# A hollow of the coarse map is filled to where it runs over, and rises this much
+# (a tangent, FAN) away from there. What is left of it is drained through a cut
+# in its rim, as deep as that: a gorge through a plain, with a scarp on both
+# sides (#273). So only in the ranges is there a limit, of this many metres:
+# their deep valleys stay, and the torrents open them.
 HOLLOW, FAN = 15.0, 0.006
 # The ranges are lifted while the continent is eroded, as much as it takes off:
 # until the mean over about MASSIF metres is what it should be. That is the coarse
@@ -188,6 +190,12 @@ class Erosion:
         np.add.at(inflow, (at[0][crossing], at[1][crossing]), drained[crossing])
         return inflow
 
+    def fill_hollows(self, surface, ends, grid):
+        """[surface] with its hollows filled: all the way on the plains, and up
+        to HOLLOW metres in the ranges. [ends] is where water ends."""
+        limit = HOLLOW / np.maximum(self._ranges.at(grid, 1), 1e-3)
+        return np.minimum(runoff.fill(surface, ends, np.float32(FAN * grid.pixel)), surface + limit)
+
     def _erode(self, height, grid, inflow=None):
         """One stage: [height] on [grid], eroded. [inflow] is how many m2 drain
         into each pixel from outside the grid."""
@@ -219,9 +227,7 @@ class Erosion:
         # A lake is an end, like the sea: what flows out of it is a river of its own.
         ends = ~land | lake
         if grid.pixel == COARSE:
-            filled = runoff.fill(surface, ends, np.float32(FAN * grid.pixel))
-            surface = np.minimum(np.minimum(filled, surface + HOLLOW), np.maximum(most, lowest)).astype(np.float32)
-            surface[ends] = filled[ends]
+            surface = np.where(ends, surface, np.minimum(self.fill_hollows(surface, ends, grid), np.maximum(most, lowest))).astype(np.float32)
         surface = runoff.flood(surface, ends)
 
         model = RasterModelGrid(grid.shape, xy_spacing=grid.pixel)

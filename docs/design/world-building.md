@@ -26,7 +26,7 @@ the game does not use them yet, and is still played in Mossbrook's own scene
 - **The order of work**: the terrain first, then the places of cities and
   towns, then roads. A building generator and the world manager come after the
   terrain. Of the terrain, the coarse map and the
-  [detailed ground](#the-detailed-ground) below are built (#265, #266). The step after that,
+  [detailed ground](#the-detailed-ground) below are built (#265, #266, #273). The step after that,
   [Terrain3D](#the-ground-in-the-game) for the ground in the game, is decided
   (2026-12-23) but not built (#264, #267, #268).
 - **The direction for playing in it** (decided, not built): our own **world
@@ -174,9 +174,12 @@ How it works (`erode.py`, `waters.py`, `tiles.py` and `runoff.py` in
   across 64 m.
 - **The ranges are lifted while they are worn down** (#266), as real mountains
   are; see [below](#the-mountains).
-- **A shallow hollow of the coarse map is filled** first, up to 15 m, and becomes
-  a plain that rises gently from where it runs over. Drained through a cut in its
-  rim, it got a sharp low scarp all round.
+- **The hollows of the coarse map are filled** first, to where they run over, and
+  become plains that rise gently from there. What is left of a hollow is drained
+  through a cut in its rim, as deep as the hollow: until #273 they were filled up
+  to 15 m, and the deeper ones on the plains, of up to 40 m, got a gorge with low
+  scarps along it. Only in the ranges is 15 m the limit (`HOLLOW`), so that their
+  valleys stay.
 - **The water is cut in after that**, at the levels of `map.json`: river beds,
   banks and lake shores. Beside a river or a lake the ground is raised where it
   would be lower than the water. All land is above the sea and all sea bed below
@@ -233,7 +236,7 @@ straight lines along the grid. Since #266 (`erode.py`):
   on the highest peaks. Slopes slide until they are as steep as their rock can
   stand, which is measured in 16 directions, so that the grid doesn't show.
 
-| | Coarse map | Erosion alone (#265) | Now (#266) |
+| | Coarse map | Erosion alone (#265) | Now (#266, #273) |
 |---|---|---|---|
 | Frostspine, highest | 952 m | 835 m | 976 m |
 | Ironback, highest | 967 m | 829 m | 898 m |
@@ -241,7 +244,7 @@ straight lines along the grid. Since #266 (`erode.py`):
 | Under 45°, in 2 × 2 km of the Frostspine | | 80 % | 73 % |
 | Under 45°, all land | | 96 % | 94 % |
 | Under 25°, all land | | 81 % | 76 % |
-| The south pass, steepest | | 25° | 31° |
+| The south pass, steepest | | 25° | 28° |
 
 **For craggier or smoother faces**, change the 4 m and 2 m values of `TORRENTS`.
 Craggier costs ground that can be walked. In trials on the same 2 × 2 km of the
