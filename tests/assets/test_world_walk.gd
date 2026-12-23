@@ -329,29 +329,57 @@ func test_volumetric_fog_leaves_the_far_land_its_colours() -> void:
 	assert_almost_eq(village.environment.volumetric_fog_density, 0.008, 0.00001)
 
 
-## The foam that the ocean's shader puts where the water gets shallow, worked out from the
-## settings the walk gives it. Where the water is still half clear, a line of foam covers
-## nearly everything; with the specks of #278 there was none left there.
+## The sea is drawn with our own shader (#287), at the level of the world, and gets what
+## Terrain3D tells the shader of its ocean mesh.
+func test_the_sea_has_its_own_look() -> void:
+	_open()
+	var sea: ShaderMaterial = _walk.terrain.ocean_material
+	assert_true(_walk.terrain.ocean_enabled)
+	assert_eq(sea.shader.resource_path, "res://scenes/world/sea.gdshader")
+	assert_almost_eq(float(sea.get_shader_parameter("sea_level")), 0.0, 0.0001)
+	var known := sea.shader.get_shader_uniform_list().map(func(uniform: Dictionary) -> String: return uniform.name)
+	for set_by_terrain: String in ["_mesh_size", "_subdiv", "_vertex_spacing", "_target_pos"]:
+		assert_has(known, set_by_terrain)
+
+
+## The waves reach no higher than build_water.py counts on: a river that ends lower than
+## that ends in the sea.
+func test_the_waves_are_as_high_as_the_rivers_count_on() -> void:
+	_open()
+	var counted := RegEx.create_from_string("(?m)^WAVES = ([0-9.]+)").search(FileAccess.get_file_as_string("res://tools/worldgen/build_water.py"))
+	var code: String = _walk.terrain.ocean_material.shader.code
+	var waves := RegEx.create_from_string("(?s)WAVE\\[WAVES\\] = \\{(.*?)\\};").search(code).get_string(1)
+	var highest := 0.0
+	for wave in RegEx.create_from_string("vec4\\(([^)]*)\\)").search_all(waves):
+		highest += wave.get_string(1).get_slice(",", 3).to_float()
+	assert_gt(highest, 0.0)
+	assert_between(highest * float(_walk.terrain.ocean_material.get_shader_parameter("swell")), 0.05, counted.get_string(1).to_float())
+
+
+## The foam that the sea's shader puts where the water gets shallow, worked out from its
+## settings. Just before the edge a line of foam covers nearly everything; with the specks
+## of #278 there was none left there.
 func test_the_sea_ends_in_a_line_of_foam() -> void:
 	_open()
 	var sea: ShaderMaterial = _walk.terrain.ocean_material
-	assert_true(sea.get_shader_parameter("foam_enabled"))
-	assert_true(sea.get_shader_parameter("foam_shore_enabled"))
 	var noise: NoiseTexture2D = sea.get_shader_parameter("foam_noise_texture")
 	if noise.get_image() == null:
 		await noise.changed
 	var picture := noise.get_image()
-	var shore_mask := 0.5
+	# Where the water is a third as deep as where the line begins.
+	var shore_mask := 1.0 - smoothstep(0.0, 1.0, 1.0 / 3.0)
+	var intensity: float = sea.get_shader_parameter("foam_shore_intensity")
+	var foam_height: float = sea.get_shader_parameter("foam_height")
 	var foamy := 0
 	var looked := 0
 	for y in range(0, picture.get_height(), 4):
 		for x in range(0, picture.get_width(), 4):
-			var foam: float = shore_mask * sea.get_shader_parameter("foam_shore_intensity") * picture.get_pixel(x, y).r * 1.5 - sea.get_shader_parameter("foam_height")
+			var foam: float = shore_mask * intensity * picture.get_pixel(x, y).r * 1.5 - foam_height
 			foamy += int(foam > 0.25)
 			looked += 1
 	assert_gt(foamy / float(looked), 0.8, "the part of the sea's edge with foam on it")
-	# And none far from the shore: waves alone, of 0.35 m at most, do not reach it.
-	assert_gt(sea.get_shader_parameter("foam_height"), 0.35)
+	# And none far from the shore, where the mask is 0.
+	assert_gt(foam_height, 0.0)
 
 
 func test_a_place_is_picked_from_the_list() -> void:

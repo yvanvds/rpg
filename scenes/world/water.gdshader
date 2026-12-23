@@ -1,6 +1,5 @@
 // The water of the continent's lakes and rivers (#268; docs/design/world-building.md,
-// "The water"), on the meshes of tools/worldgen/build_water.py. The sea is Terrain3D's
-// ocean; the colours here are chosen to go with it.
+// "The water"), on the meshes of tools/worldgen/build_water.py. The sea is sea.gdshader.
 //
 // - Its ripples run the way the water does: UV is that way, in m/s east and south.
 //   Two copies of the noise, half a period apart, take turns, so that it can run on

@@ -51,7 +51,7 @@ REPO = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
 CELLS = 256  # along a mesh, as along a region of build_regions.py
 BLOCK = 8  # cells along a square in the middle of a lake that is one piece
 LAKE_REACH = 16.0  # metres from the coarse map's lake where its shore can lie: a pixel
-WAVES = 0.35  # metres above its level that the sea reaches (built_water.gd): what ends lower ends in the sea
+WAVES = 0.35  # metres above its level that the sea reaches at most (scenes/world/sea.gdshader): what ends lower ends in the sea
 SLACK = 0.01  # metres
 # How fast a river runs: by the root of its fall, in m/s.
 SPEED, SLOWEST, FASTEST = 7.0, 0.3, 4.0

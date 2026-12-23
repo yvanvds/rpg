@@ -445,7 +445,7 @@ tools/worldgen/build_water.py    # after build_ground.py: 4 s, and it checks its
 It makes the surfaces of the lakes and rivers (#268), in `world_build/water/`
 (gitignored, 13 MB), from the heights and `water.json` of the
 [detailed ground](#the-detailed-ground), whose environment it needs. The sea is not
-in them: that is Terrain3D's ocean mesh.
+in them: that is Terrain3D's ocean mesh, with [a look of our own](#the-sea).
 
 - **The water has its vertices where the ground has them**, and goes on to the first
   ones that are dry. So it always ends inside its banks. Only the middle of a lake has
@@ -462,10 +462,43 @@ in them: that is Terrain3D's ocean mesh.
   the stones of a river's bed hardly show. Far away, where the ground is drawn in
   triangles wider than a river, the water is drawn slightly nearer than it is, or
   the ground would cover it in patches.
-- **The sea ends in a line of foam** (#278): on a flat beach a band that comes and goes
-  with the waves, on a steep one a thin edge. It is the foam of Terrain3D's ocean shader,
-  set in `OCEAN` in `built_water.gd` so strong that it closes. With the settings of the
-  shader's example only specks of it showed, as if they lay on the sand.
+
+### The sea
+
+[`sea.gdshader`](../../scenes/world/sea.gdshader), on Terrain3D's ocean mesh (#287).
+It takes the place of Terrain3D's example shader, whose waves had sharp creases: from
+above, the sun's reflection looked like crumpled foil. Our copy of that shader's first
+lines places the mesh; Terrain3D's own files stay as they are.
+
+- **Recognisable first, then stylised**, as [for a material](art-direction.md#painterly-for-a-material):
+  sand that shows through clear water, then turquoise, then deep blue. The colours are
+  richer than a real northern sea's.
+- **Round waves**: a swell of six waves, 0.2 m high at most, that moves the mesh, and
+  ripples of noise in five sizes on it. `build_water.py` counts on at most 0.35 m
+  (`WAVES`), and a test compares the two.
+- **What is smaller than a pixel makes the water rougher**, so the sun is a glitter
+  nearby and a soft gleam far away, and nothing flickers.
+- **Clear shallows**: the bottom is dimmed by the metres of water over it, red first, so
+  there is no edge where the sea gets opaque. Lines of light play on the bottom.
+- **A line of foam ends it** (#278): it closes where the water is a few centimetres deep.
+  On a flat beach there is a lace of foam before it, and it comes and goes with the
+  waves. Nothing that stands in the water gets foam round it.
+- **The mesh has a vertex every 2 m** near the camera, like the ground, so that the
+  edge of the sea follows the beach.
+- **Not solved yet**: at eye level the depth is what one looks at *through* the water, a
+  good deal farther than the bottom right below, so behind a wave the colour can jump
+  from turquoise to deep blue. The waves run the same way everywhere, not towards the
+  beach, and don't break. The sand does not stay wet behind them. Shadows fall on the
+  bottom, not on the water. With SDFGI the sea mirrors a duller sky.
+
+It costs as much as the example shader did, at 1920 × 1080 on the owner's laptop, before → after:
+
+| | Default settings, ms | With SDFGI and the other effects, ms |
+|---|---|---|
+| Straight down on the shore, from 50 m up | 2.9 → 2.9 | 7.6 → 7.6 |
+| The shore at a slant, from 50 m up | 4.6 → 4.6 | 9.8 → 9.9 |
+| Eye level, towards the horizon | 2.4 → 2.4 | 6.6 → 6.7 |
+| The sun's reflection, from 12 m up | 3.7 → 3.8 | 8.6 → 8.9 |
 
 ### A walk on the continent
 
