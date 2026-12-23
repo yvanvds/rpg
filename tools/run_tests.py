@@ -2,27 +2,34 @@
 """Gate 2 (CLAUDE.md, "Gates"): runs the GUT test scripts under tests/, in a
 few Godot processes (shards) at the same time (#181).
 
-    tools/run_tests.py               # run the game tests
-    tools/run_tests.py --assets      # and the asset tests
-    tools/run_tests.py --shards 1    # in one process, one script after another
-    tools/run_tests.py --list        # print which shard runs which script
-    tools/run_tests.py --asset-paths # print the paths that make a change an asset change
+    tools/run_tests.py                 # the game tests, and the tests of the asset tools you changed
+    tools/run_tests.py --tools build_hair,queue   # and these tools' tests instead (or: all, none)
+    tools/run_tests.py --only-tools    # without the game tests, while working on a tool
+    tools/run_tests.py --shards 1      # in one process at a time, one script after another
+    tools/run_tests.py --list          # print which shard runs which script
 
-- **Two sets** (#237). The game tests are every tests/test_*.gd: they run
-  every time, as one unsharded GUT run does (-gdir=res://tests). The asset
-  tests, every tests/assets/test_*.gd, test the asset tools (tools/blender/,
-  tools/asset_pipeline/, tools/worldgen/, tools/trials/, the tools/*.gd generators and renderers, the triage
-  app) and measure the assets they made. Once approved, an asset no longer
-  changes, so they run only when asked for (--assets, or by hand in CI) or
-  when a change touches one of ASSET_PATHS (CI runs them then on its own). A
-  test script anywhere else under tests/ is in neither set: the run refuses
-  to start.
+- **The game tests** are every tests/test_*.gd: they run every time, as one
+  unsharded GUT run does (-gdir=res://tests).
+- **The tool tests**, every tests/assets/test_*.gd, test the asset tools (#237,
+  #269). Each belongs to a tool in TOOLS below, and runs only when that tool
+  changed: when the change touches one of the tool's paths, or the script itself.
+  A helper that several tools use is in the paths of each. A change to an asset,
+  or a new one, runs none: an approved asset is just a file, which
+  tests/test_asset_manifest.gd (a game test) finds in the manifest, and
+  tools/check_asset.gd measures by hand before it is approved.
+- **The change** is what differs from where this branch left origin/main (or
+  main): commits, uncommitted edits and new files. --base REF compares with
+  another commit. CI (.github/workflows/ci.yml) chooses with the same code. Where
+  there is nothing to compare with, every tool's tests run. What a tool stands on
+  outside the repo is no change either: after an upgrade of Blender or Godot, run
+  them with --tools all.
+- A test script anywhere else under tests/, or in tests/assets/ but in no tool,
+  would never run: the run refuses to start.
 
-It runs each script of its set(s) in one shard. It exits 0 only when every
-process exits 0 and reports every script it was given, with no failing test
-and at least one test in each script. So a missing import cache, a script
-that doesn't parse (GUT skips both, and exits 0) and a shard that crashes or
-runs nothing all fail the gate.
+It runs each script in one shard. It exits 0 only when every process exits 0 and
+reports every script it was given, with no failing test and at least one test in
+each script. So a missing import cache, a script that doesn't parse (GUT skips
+both, and exits 0) and a shard that crashes or runs nothing all fail the gate.
 
 - **Live-LLM tests** (scripts that extend LlmTest, tests/llm_test.gd) run when
   `claude` is on PATH and RPG_SKIP_LLM_TESTS is unset, empty or 0: in a
@@ -38,13 +45,13 @@ runs nothing all fail the gate.
   live isolation test would pass vacuously). Each process's output (<shard>.log),
   JUnit results (<shard>.xml) and script times (<shard>.times) are kept beside
   them until the next run.
-- **Shards**: by default, for the game tests one per GAME_CORES_PER_SHARD
-  cores, at most GAME_MAX_SHARDS, and with --assets one per
-  ASSET_CORES_PER_SHARD cores, at most ASSET_MAX_SHARDS, so that two lanes
-  can run this at once (#239). The scripts are dealt out by SECONDS, the
-  longest first, the same way every time, and each shard runs its own
-  longest first. A run takes at least as long as its longest script, so split
-  one that outgrows a shard's share.
+- **Shards**: by default one per GAME_CORES_PER_SHARD cores for the game tests,
+  at most GAME_MAX_SHARDS; then, once they are done, one per
+  TOOL_CORES_PER_SHARD cores for the tool tests, at most TOOL_MAX_SHARDS, as
+  those run Blender. So two lanes can run this at once (#239). The scripts are
+  dealt out by SECONDS, the longest first, the same way every time, and each
+  shard runs its own longest first. A run takes at least as long as its longest
+  script, so split one that outgrows a shard's share.
 - **Script times**: a GUT hook, tools/gut_script_times.gd, times each script
   whole, before_all() and after_all() included, which the JUnit results leave
   out (#233). The run prints the slowest scripts, and the ones whose time is
@@ -73,58 +80,133 @@ REPO = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
 # How many shards a run has by default: one per so many cores, at most so
 # many. A shard of game tests keeps less than half a core busy, and on 12 the
 # longest script, alone in its shard, is what the run waits for (#239). A
-# shard that cleans models up in Blender (--assets) keeps about 4 busy.
+# shard that cleans models up in Blender (the tool tests) keeps about 4 busy.
 GAME_CORES_PER_SHARD = 2
 GAME_MAX_SHARDS = 12
-ASSET_CORES_PER_SHARD = 6
-ASSET_MAX_SHARDS = 4
+TOOL_CORES_PER_SHARD = 6
+TOOL_MAX_SHARDS = 4
 
 TESTS_DIR = "tests"
-ASSETS_DIR = "tests/assets"
-# The asset tools and the assets they made, and the asset tests and what
-# only they use (#237): git pathspecs, from the repo root. A change to one of
-# them runs the asset tests in CI (.github/workflows/ci.yml asks for them with
-# --asset-paths). tests/test_run_tests_py.gd checks that each still names a
-# file, and that they hold every tool and asset of tools/asset_manifest.json
-# and every tool and debug scene an asset test names.
-ASSET_PATHS = [
-    ASSETS_DIR,
-    "tests/fixtures/asset_batches",
-    "tests/fixtures/asset_logs",
-    "tools/blender",
-    "tools/asset_pipeline",
-    # The world map's tool, its layout and its test spec (#245).
-    "tools/worldgen",
-    "data/world",
-    "tests/fixtures/worldgen",
-    # The Terrain3D trial, which stands on that map (#247).
-    "tools/trials",
-    "tools/asset_manifest.gd",
-    "tools/asset_manifest.json",
-    "tools/asset_reviews.json",
+TOOL_TESTS_DIR = "tests/assets"
+
+# What several tools use: a change to one runs the tests of each of them.
+BATCHES = ["tools/asset_pipeline/batch.py", "tools/asset_pipeline/kinds.json", "tools/asset_pipeline/styles.json"]
+BLENDER = ["tools/blender/run.sh"]
+MANIFEST_GD = ["tools/asset_manifest.gd"]
+MANIFEST_PY = ["tools/blender/asset_manifest.py"]
+CLEANUP = ["tools/blender/cleanup_generated.py", "tools/blender/sample_dense_glb.py",
+           "tests/fixtures/asset_batches/cleanup_sample.json", *BATCHES, *BLENDER, *MANIFEST_PY]
+QUEUE = ["tools/asset_pipeline/asset_queue.py", "tools/asset_pipeline/review_tags.json",
+         "tools/asset_pipeline/timings.json", "tests/fixtures/asset_batches/two_images.json", *BATCHES, *MANIFEST_PY]
+
+# The asset tools that have tests (#269): each one's test scripts, in
+# tests/assets/, and the paths it is made of, from the repo root: a file, a
+# directory (all that is in it) or a pattern (* stays within a directory). They
+# are the tool's own code, the helpers it uses and its tests' samples; never the
+# assets it made, nor the data they are made from, as those are not tested, nor
+# the game's code, which the game tests cover. A new tool with tests gets an
+# entry here; one without goes in WITHOUT_TESTS.
+# tests/test_run_tests_py.gd checks that every path names a file, and that no
+# tool, and no helper a tool imports, is left out.
+TOOLS = {
+    "asset_manifest": {
+        "tests": ["test_asset_tools.gd"],
+        "paths": [*MANIFEST_GD, *MANIFEST_PY, "tools/generate_props.gd", "tools/render_item_icons.gd"],
+    },
+    "check_asset": {
+        "tests": ["test_check_asset.gd"],
+        "paths": ["tools/check_asset.gd", "tools/asset_checks.gd", "tools/gear_clipping.gd", "tools/render_hair.gd",
+                  "tools/asset_pipeline/kinds.json", "tools/asset_pipeline/review_tags.json", *MANIFEST_GD],
+    },
+    "blender": {
+        "tests": ["test_blender_run_sh.gd"],
+        "paths": ["tools/blender/smoke_mpfb.py", *BLENDER],
+    },
+    "build_hair": {
+        "tests": ["test_build_hair.gd"],
+        "paths": ["tools/blender/build_hair.py", "tools/blender/hair_*.py", "tools/blender/glb_quantize.py",
+                  "tools/blender/build_base_body.py", "tools/blender/fit_gear.py", "tests/fixtures/hair",
+                  "tests/assets/cleanup_test.gd", *BLENDER, *MANIFEST_PY],
+    },
+    "render_hair": {
+        "tests": ["test_render_hair.gd"],
+        "paths": ["tools/render_hair.gd"],
+    },
+    "generate_trees": {
+        "tests": ["test_trees.gd"],
+        "paths": ["tools/generate_trees.gd", "addons/cosmo_tree_gen", "tests/fixtures/trees", *MANIFEST_GD],
+    },
+    "gpu_rental": {
+        "tests": ["test_vast_session.gd"],
+        "paths": ["tools/asset_pipeline/vast_session.py", "tools/asset_pipeline/fake_vast.py",
+                  "tools/asset_pipeline/deadman.sh", "tools/asset_pipeline/instance_check.sh",
+                  "tools/asset_pipeline/memcheck.sh"],
+    },
+    "pipeline": {
+        "tests": ["test_asset_pipeline.gd"],
+        "paths": ["tools/asset_pipeline/contact_sheet.py", "tools/asset_pipeline/cut_out.py",
+                  "tools/asset_pipeline/finish_textures.py", "tools/asset_pipeline/generate_images.py",
+                  "tools/asset_pipeline/images_to_3d.py", "tools/asset_pipeline/setup_instance.sh",
+                  "tools/blender/cleanup_generated.py", "asset_runs/.gdignore",
+                  "tests/fixtures/asset_batches/broken_batch.json", "tests/fixtures/asset_batches/framing_check.json",
+                  "tests/fixtures/asset_batches/two_images.json",
+                  # The first batches, its samples: records, which don't change.
+                  "asset_batches/hair_01.json", "asset_batches/test3d_01.json", "asset_batches/test3d_02.json",
+                  "asset_batches/trees_01.json", *BATCHES, *MANIFEST_PY],
+    },
+    "cull": {
+        "tests": ["test_asset_cull.gd"],
+        "paths": ["tools/asset_pipeline/cull.py", "tools/asset_pipeline/contact_sheet.py", *BATCHES],
+    },
+    "queue": {
+        "tests": ["test_asset_queue.gd", "test_asset_queue_estimate.gd"],
+        "paths": ["tools/asset_pipeline/generate_images.py", "tests/fixtures/asset_logs", *QUEUE],
+    },
+    "cleanup": {
+        "tests": ["test_cleanup_garments.gd", "test_cleanup_generated.gd", "test_cleanup_props.gd",
+                  "test_cleanup_shadows.gd", "test_cleanup_shapes.gd"],
+        "paths": ["tests/assets/cleanup_test.gd", *CLEANUP],
+    },
+    "render_cleanup_review": {
+        "tests": ["test_render_cleanup_review.gd"],
+        "paths": ["tools/render_cleanup_review.gd"],
+    },
+    "triage": {
+        "tests": ["test_asset_triage.gd", "test_triage_sh.gd"],
+        "paths": ["triage", "scenes/debug/asset_triage.tscn", "scripts/debug/asset_triage*.gd",
+                  "tools/render_cleanup_review.gd", *QUEUE, *CLEANUP],
+    },
+    "worldgen": {
+        "tests": ["test_worldgen.gd"],
+        "paths": ["tools/worldgen/*.py", "tests/fixtures/worldgen"],
+    },
+    "asset_showcase": {
+        "tests": ["test_asset_showcase.gd"],
+        "paths": ["scenes/debug/asset_showcase.tscn", "scripts/debug/asset_showcase.gd"],
+    },
+    "gear_fitting": {
+        "tests": ["test_gear_fitting_debug.gd"],
+        "paths": ["scenes/debug/gear_fitting.tscn", "scripts/debug/gear_fitting.gd"],
+    },
+}
+# The asset tools without tests: each made assets that are approved, or was a
+# trial. What one makes is checked by hand (tools/check_asset.gd, its renders).
+WITHOUT_TESTS = [
     "tools/build_base_body_idle.gd",
-    "tools/generate_*.gd",
-    "tools/render_*.gd",
-    "assets",
-    "asset_batches",
-    "data/trees",
-    "addons/cosmo_tree_gen",
-    "scenes/debug/asset_*",
-    "scripts/debug/asset_*",
-    "scenes/debug/gear_fitting.tscn",
-    "scripts/debug/gear_fitting.gd",
-    "triage",
-    # What decides which tests run, so that a change to it runs both sets.
-    "tools/run_tests.py",
-    ".github/workflows/ci.yml",
+    "tools/generate_tree_textures.gd",
+    "tools/render_npc_portraits.gd",
+    "tools/render_tree_review.gd",
+    "tools/render_walk_look_test.gd",
+    "tools/blender/build_placeholder_gear.py",
+    "tools/trials",
+    "tools/worldgen/experiments",
 ]
 
 # About how long the scripts of 3 s or more take in a sharded run, whole
 # (before_all() and after_all() included), to share them out evenly; every
 # other script counts as DEFAULT_SECONDS. Only the balance depends on these.
 # Each run prints its slowest scripts, and the ones far off from these:
-# update them from that. #237 measured the game tests' in a run of their own,
-# and the asset tests' in a run with --assets.
+# update them from that.
 DEFAULT_SECONDS = 1
 SECONDS = {
     # The game tests.
@@ -146,7 +228,7 @@ SECONDS = {
     "tests/test_penance_village.gd": 4,
     "tests/test_player_controller.gd": 20,
     "tests/test_quests_village.gd": 11,
-    "tests/test_run_tests_py.gd": 9,
+    "tests/test_run_tests_py.gd": 15,
     "tests/test_save_game.gd": 10,
     "tests/test_theft_village.gd": 6,
     "tests/test_village.gd": 5,
@@ -156,28 +238,20 @@ SECONDS = {
     "tests/test_village_walk_from_workshop.gd": 20,
     "tests/test_workbench_village.gd": 4,
     "tests/test_world_events_village.gd": 3,
-    # The asset tests (--assets).
+    # The tool tests.
     "tests/assets/test_asset_pipeline.gd": 5,
     "tests/assets/test_asset_queue.gd": 5,
     "tests/assets/test_asset_queue_estimate.gd": 4,
-    "tests/assets/test_asset_showcase.gd": 5,
     "tests/assets/test_asset_triage.gd": 45,
-    "tests/assets/test_beards.gd": 57,
-    "tests/assets/test_braided_hair.gd": 17,
-    "tests/assets/test_build_hair.gd": 240,
-    "tests/assets/test_cleanup_garments.gd": 120,
+    "tests/assets/test_build_hair.gd": 23,
+    "tests/assets/test_check_asset.gd": 12,
+    "tests/assets/test_cleanup_garments.gd": 140,
     "tests/assets/test_cleanup_generated.gd": 3,
-    "tests/assets/test_cleanup_props.gd": 156,
-    "tests/assets/test_cleanup_shadows.gd": 93,
-    "tests/assets/test_cleanup_shapes.gd": 181,
-    "tests/assets/test_gear_fitting_debug.gd": 5,
-    "tests/assets/test_hair_showcase.gd": 6,
-    "tests/assets/test_long_hair.gd": 20,
-    "tests/assets/test_short_hair.gd": 21,
-    "tests/assets/test_tied_hair.gd": 20,
+    "tests/assets/test_cleanup_props.gd": 170,
+    "tests/assets/test_cleanup_shadows.gd": 120,
+    "tests/assets/test_cleanup_shapes.gd": 195,
     "tests/assets/test_vast_session.gd": 15,
-    "tests/assets/test_worldgen.gd": 9,
-    "tests/assets/test_worldgen_detail.gd": 8,
+    "tests/assets/test_worldgen.gd": 5,
 }
 
 # The same rule as tools/run_llm_tests.sh --list and tests/llm_test.gd.
@@ -201,19 +275,95 @@ def fail(message):
 
 
 def test_scripts():
-    """(game, asset, neither): every test_*.gd under tests/, as paths from the
+    """(game, tool, neither): every test_*.gd under tests/, as paths from the
     repo root, sorted. The game tests are tests/test_*.gd, which GUT's
-    -gdir=res://tests finds; the asset tests tests/assets/test_*.gd, which
-    -gdir=res://tests/assets finds; any other is in neither set."""
-    sets = {TESTS_DIR: [], ASSETS_DIR: []}
-    neither = []
+    -gdir=res://tests finds; the tool tests the scripts of tests/assets/ that a
+    tool in TOOLS has; any other is neither, and would never run."""
+    owned = {f"{TOOL_TESTS_DIR}/{script}" for tool in TOOLS.values() for script in tool["tests"]}
+    game, tool, neither = [], [], []
     for folder, folders, names in os.walk(os.path.join(REPO, TESTS_DIR)):
         folders[:] = [name for name in folders if not name.startswith(".")]
         for name in names:
             if name.startswith("test_") and name.endswith(".gd"):
                 path = os.path.relpath(os.path.join(folder, name), REPO)
-                sets.get(os.path.dirname(path), neither).append(path)
-    return sorted(sets[TESTS_DIR]), sorted(sets[ASSETS_DIR]), sorted(neither)
+                (game if os.path.dirname(path) == TESTS_DIR else tool if path in owned else neither).append(path)
+    return sorted(game), sorted(tool), sorted(neither)
+
+
+def matches(spec, path):
+    """Whether [path] is what [spec], one of a tool's paths, names: the file, a
+    file in the directory, or one that fits the pattern."""
+    pattern = "[^/]*".join(re.escape(part) for part in spec.split("*"))
+    return re.fullmatch(pattern + "(/.*)?", path) is not None
+
+
+def git(*args):
+    """What git prints, as lines, or None when it fails."""
+    try:
+        result = subprocess.run(["git", "-c", "core.quotepath=off", *args], cwd=REPO, capture_output=True, text=True)
+    except OSError:
+        return None
+    return result.stdout.splitlines() if result.returncode == 0 else None
+
+
+def changed_paths(base=None):
+    """The paths that differ from [base], or by default from where this branch
+    left origin/main (or main): committed, uncommitted and new files, a moved
+    file under both its names. None when there is nothing to compare with."""
+    for ref in [base] if base else ["origin/main", "main"]:
+        commit = git("rev-parse", "--verify", "--quiet", ref + "^{commit}")
+        if commit:
+            # Without a common ancestor (CI's shallow clone), [ref] itself.
+            start = git("merge-base", commit[0], "HEAD") or commit
+            changed = git("diff", "--name-only", "--no-renames", start[0], "--")
+            new = git("ls-files", "--others", "--exclude-standard")
+            if changed is not None and new is not None:
+                return changed + new
+    if base:
+        fail(f"git knows no commit {base} to compare with")
+    return None
+
+
+def tests_of_change(changed):
+    """{tool: (its test scripts to run, the first path that asks for them)} for
+    the [changed] paths: all of a tool's when one of its paths changed, else
+    those that changed themselves."""
+    chosen = {}
+    for name, tool in TOOLS.items():
+        scripts = [f"{TOOL_TESTS_DIR}/{script}" for script in tool["tests"]]
+        touched = [path for path in changed if any(matches(spec, path) for spec in tool["paths"])]
+        if not touched:
+            scripts = touched = [script for script in scripts if script in changed]
+        if touched:
+            chosen[name] = (scripts, touched[0])
+    return chosen
+
+
+def choose_tools(which, base=None):
+    """The tool tests to run for --tools [which] and --base [base], and why, as
+    lines to print."""
+    every = {name: [f"{TOOL_TESTS_DIR}/{script}" for script in tool["tests"]] for name, tool in TOOLS.items()}
+    reasons = []
+    if which == "changed":
+        changed = changed_paths(base)
+        if changed is None:
+            chosen = every
+            reasons.append("no commit to compare with: every tool's tests run")
+        else:
+            of_change = tests_of_change(changed)
+            chosen = {name: scripts for name, (scripts, _) in of_change.items()}
+            reasons += [f"{path} changed: the tests of {name} run" for name, (_, path) in of_change.items()]
+            if not chosen:
+                reasons.append("no asset tool changed: no tool tests run")
+    elif which in ("all", "none"):
+        chosen = every if which == "all" else {}
+    else:
+        names = which.split(",")
+        unknown = [name for name in names if name not in TOOLS]
+        if unknown:
+            fail(f"no tool {', '.join(unknown)}; --tools takes all, none, changed or any of {', '.join(TOOLS)}")
+        chosen = {name: every[name] for name in names}
+    return sorted({script for scripts in chosen.values() for script in scripts}), reasons
 
 
 def is_llm_test(script):
@@ -226,10 +376,10 @@ def llm_tests_run():
     return os.environ.get(SKIP_LLM, "") in ("", "0") and shutil.which("claude") is not None
 
 
-def default_shards(assets=False):
-    """How many shards a run of the game tests has by default here, or with
-    [assets] one of both sets: by the cores this process may use."""
-    per, most = (ASSET_CORES_PER_SHARD, ASSET_MAX_SHARDS) if assets else (GAME_CORES_PER_SHARD, GAME_MAX_SHARDS)
+def default_shards(tools=False):
+    """How many shards the game tests have by default here, or with [tools] the
+    tool tests: by the cores this process may use."""
+    per, most = (TOOL_CORES_PER_SHARD, TOOL_MAX_SHARDS) if tools else (GAME_CORES_PER_SHARD, GAME_MAX_SHARDS)
     return max(1, min(most, len(os.sched_getaffinity(0)) // per))
 
 
@@ -248,16 +398,19 @@ def deal(scripts, count):
     return [shard for shard in shards if shard]
 
 
-def plan(count, assets=False):
-    """({shard: its scripts}, the scripts of the live process, which runs after
-    them): the game tests, and with [assets] the asset tests too."""
-    game, asset, neither = test_scripts()
+def plan(count, tool_tests, with_game=True):
+    """({shard: its scripts} for the game tests, the same for [tool_tests], which
+    run after them, the scripts of the live process, which runs last). [count] is
+    the most shards at a time, or None for the default."""
+    game, tool, neither = test_scripts()
     if neither:
-        fail("in neither the game tests (tests/) nor the asset tests (tests/assets/): " + ", ".join(neither))
-    scripts = game + asset if assets else game
-    live = [script for script in scripts if is_llm_test(script)] if llm_tests_run() else []
-    shards = deal([script for script in scripts if script not in live], count)
-    return {f"shard-{i}": shard for i, shard in enumerate(shards, 1)}, live
+        fail(f"no tests/test_*.gd, and in no tool's tests (TOOLS in tools/{PROG}), so never run: " + ", ".join(neither))
+    game = game if with_game else []
+    live = [script for script in game if is_llm_test(script)] if llm_tests_run() else []
+    game_shards = deal([script for script in game if script not in live], count or default_shards())
+    tool_shards = deal([script for script in tool if script in tool_tests], count or default_shards(True))
+    return ({f"shard-{i}": shard for i, shard in enumerate(game_shards, 1)},
+            {f"tools-{i}": shard for i, shard in enumerate(tool_shards, 1)}, live)
 
 
 def data_dir():
@@ -388,27 +541,31 @@ def wait(runs, may_skip):
 def main():
     parser = argparse.ArgumentParser(prog=PROG, description=__doc__.splitlines()[0])
     parser.add_argument("--shards", type=int,
-                        help="how many processes to share the scripts over (default here: "
-                             f"{default_shards()}, or {default_shards(True)} with --assets)")
-    parser.add_argument("--assets", action="store_true",
-                        help="run the asset tests (tests/assets/) too: for a change to an asset tool or an asset")
+                        help="how many processes at a time to share the scripts over (default here: "
+                             f"{default_shards()} for the game tests, then {default_shards(True)} for the tool tests)")
+    parser.add_argument("--tools", default="changed", metavar="WHICH",
+                        help="whose tests to run: changed (the default: the asset tools this branch changes), all, "
+                             "none, or names with commas between them: " + ", ".join(TOOLS))
+    parser.add_argument("--only-tools", action="store_true", help="leave the game tests out")
+    parser.add_argument("--base", metavar="REF",
+                        help="the commit that says what changed (default: where this branch left origin/main)")
     parser.add_argument("--list", action="store_true", help="print each shard's scripts, and run nothing")
-    parser.add_argument("--asset-paths", action="store_true",
-                        help="print the paths of the asset tools and assets (git pathspecs), and run nothing")
     parser.add_argument("--godot", default="godot", help="the Godot to run (default: the one on PATH)")
     args = parser.parse_args()
-    if args.shards is None:
-        args.shards = default_shards(args.assets)
-    if args.shards < 1:
+    if args.shards is not None and args.shards < 1:
         parser.error("--shards must be at least 1")
-    if args.asset_paths:
-        print("\n".join(ASSET_PATHS))
-        return 0
-    shards, live = plan(args.shards, args.assets)
+    tool_tests, reasons = choose_tools(args.tools, args.base)
+    shards, tools, live = plan(args.shards, tool_tests, not args.only_tools)
+    # Beside --list's output, which CI reads.
+    for reason in reasons:
+        print(f"{PROG}: {reason}", file=sys.stderr if args.list else sys.stdout, flush=True)
     if args.list:
-        for name, scripts in list(shards.items()) + [(LIVE, live)]:
+        for name, scripts in [*shards.items(), *tools.items(), (LIVE, live)]:
             for script in scripts:
                 print(f"{name} res://{script}")
+        return 0
+    if not shards and not tools and not live:
+        print(f"{PROG}: PASSED: nothing to run")
         return 0
     if shutil.which(args.godot) is None:
         fail(f"`{args.godot}` is not on PATH")
@@ -422,21 +579,25 @@ def main():
         fail(f"another run is active in this checkout (it holds {data}/lock)")
     for name in os.listdir(data):
         path = os.path.join(data, name)
-        if re.fullmatch(rf"(shard-\d+|{LIVE})(\.log|\.xml|\.times)?", name):
+        if re.fullmatch(rf"((shard|tools)-\d+|{LIVE})(\.log|\.xml|\.times)?", name):
             shutil.rmtree(path) if os.path.isdir(path) else os.remove(path)
 
     # A live-LLM test that should run counts as a failure when it skips itself.
     may_skip = set() if live else {script for scripts in shards.values() for script in scripts if is_llm_test(script)}
     started = time.monotonic()
-    print(f"{PROG}: {sum(map(len, shards.values()))} {'game and asset' if args.assets else 'game'} scripts "
-          f"in {len(shards)} shard(s)"
-          + (f", then {len(live)} live-LLM scripts on their own" if live else "") + f"; logs in {data}", flush=True)
+    phases = [f"{sum(map(len, some.values()))} {what} scripts in {len(some)} shard(s)"
+              for some, what in ((shards, "game"), (tools, "tool")) if some]
+    if live:
+        phases.append(f"{len(live)} live-LLM scripts on their own")
+    print(f"{PROG}: {', then '.join(phases)}; logs in {data}", flush=True)
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
     runs = []
     try:
-        for name, scripts in shards.items():
-            runs.append(Run(name, scripts, args.godot, data, lock))
-        passed = wait(runs, may_skip)
+        passed = True
+        for some in (shards, tools):
+            for name, scripts in some.items():
+                runs.append(Run(name, scripts, args.godot, data, lock))
+            passed = wait([run for run in runs if run.name in some], may_skip) and passed
         if live:
             runs.append(Run(LIVE, live, args.godot, data, lock, own_user_data=False))
             passed = wait(runs[-1:], may_skip) and passed

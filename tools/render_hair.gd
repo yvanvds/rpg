@@ -27,13 +27,13 @@ extends SceneTree
 ##
 ## Without --only it renders every hairstyle, or with --sheet beards every
 ## beard. The poses
-## (stand(), walk_at(), turn_head()) are the ones tests/assets/test_long_hair.gd
+## (stand(), walk_at(), turn_head()) are the ones tools/asset_checks.gd
 ## measures.
 
 const BASE_BODY := preload("res://scenes/characters/base_body.tscn")
 const ENVIRONMENT := preload("res://scenes/env/world_environment.tscn")
 const RACES: Array[String] = ["human", "elf", "dwarf"]
-## A hair colour for each race's rows, as in tests/assets/test_hair_showcase.gd: dark
+## A hair colour for each race's rows: dark
 ## brown, flaxen and grey.
 const COLOURS: Array[String] = ["#3b2a1c", "#d8c08e", "#8c8782"]
 ## The chest pieces each preset is shown in after bare-chested, and their

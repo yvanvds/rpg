@@ -1,8 +1,8 @@
 extends GutTest
 ## The NPC portraits (NpcPortrait) rendered by tools/render_npc_portraits.gd:
 ## one for every NPC in the world data, and the silhouette for an NPC id
-## without one. Their size is measured by an asset test (#237),
-## tests/assets/test_npc_portraits.gd.
+## without one. Their size is checked by hand, with
+## tools/check_asset.gd (#269).
 
 const WorldDataScript := preload("res://scripts/world/world_data.gd")
 

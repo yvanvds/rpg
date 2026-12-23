@@ -3,7 +3,9 @@ extends GutTest
 ## twin tools/blender/asset_manifest.py; docs/design/assets.md): a run without a
 ## target builds only missing or draft assets, an approved asset is not
 ## overwritten without --force, and a run lists what it wrote in the manifest as
-## a draft. And the GDScript tools name their assets as the manifest lists them.
+## a draft. And the GDScript tools name their assets by their files. That the
+## committed manifest is in order is the library check's
+## (tests/test_asset_manifest.gd).
 
 const AssetManifest := preload("res://tools/asset_manifest.gd")
 const GenerateProps := preload("res://tools/generate_props.gd")
@@ -171,12 +173,6 @@ func test_an_entry_with_provenance_is_written_as_the_python_twin_writes_it() -> 
 	assert_eq(AssetManifest.open(SCRATCH).to_text(), text)
 
 
-func test_the_manifest_is_written_as_it_is_committed() -> void:
-	var committed := FileAccess.get_file_as_string(AssetManifest.PATH)
-	assert_eq(AssetManifest.open().to_text(), committed,
-		"writing the committed manifest gives the same text, so a tool's record() changes only its lines")
-
-
 func test_the_python_twin_agrees() -> void:
 	# tools/blender/asset_manifest.py run on its own checks the same rules
 	# and that it writes the committed manifest as it is.
@@ -192,21 +188,10 @@ func test_the_python_twin_agrees() -> void:
 # --- The tools' assets ----------------------------------------------------------
 
 
-## Every file [param owned] names is in the manifest, made by [param tool].
-func _assert_listed(owned: Dictionary, tool: String) -> void:
-	var manifest: RefCounted = AssetManifest.open()
-	assert_gt(owned.size(), 0, "%s owns assets" % tool)
-	for id: String in owned:
-		for file: String in owned[id]:
-			var entry: Dictionary = manifest.assets.get(file, {})
-			assert_eq(entry.get("tool", ""), tool, "%s (asset %s) is in the manifest, made by %s" % [file, id, tool])
-
-
 func test_generate_props_names_each_model_by_its_file() -> void:
 	var owned := GenerateProps.models()
 	assert_eq(owned["amulet"], ["res://assets/mossbrook_items/amulet.glb"])
 	assert_eq(owned["boiler"], ["res://assets/mossbrook_props/boiler.glb"])
-	_assert_listed(owned, "res://tools/generate_props.gd")
 
 
 func test_render_item_icons_names_each_icon_by_its_file() -> void:
@@ -219,7 +204,6 @@ func test_render_item_icons_names_each_icon_by_its_file() -> void:
 	assert_eq(owned["amulet"], ["res://assets/mossbrook_items/icons/amulet.png",
 		"res://assets/mossbrook_items/icons/amulet_mask.png"])
 	assert_eq(owned["sword"], ["res://assets/gear/icons/sword.png", "res://assets/gear/icons/sword_mask.png"])
-	_assert_listed(owned, "res://tools/render_item_icons.gd")
 	var as_names := RenderItemIcons._targets_as_names(PackedStringArray([
 		"--icon=res://assets/gear/icons/sword.png", "--only", "res://assets/mossbrook_items/icons/amulet.png",
 		"--only", "cog"]), owned)

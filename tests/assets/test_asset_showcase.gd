@@ -1,10 +1,12 @@
 extends GutTest
-## End-to-end test of the asset showcase scene: every model under
-## res://assets/ is laid out under the shared environment, in view of the
-## camera, and the characters cycle through idle, walk and run.
+## End-to-end test of the asset showcase scene: every model of the packs it
+## shows is laid out under the shared environment, in view of the camera, and the
+## characters cycle through idle, walk and run. It shows two outside packs here;
+## opened by hand, it shows everything under res://assets/ (#269).
 
 const SCENE := preload("res://scenes/debug/asset_showcase.tscn")
 const MODEL_EXTENSIONS: Array[String] = ["glb", "gltf"]
+const PACKS: Array[String] = ["kaykit_medieval_hexagon", "kenney_survival_kit"]
 
 var _scene: Node3D
 
@@ -12,15 +14,16 @@ var _scene: Node3D
 func before_each() -> void:
 	_scene = SCENE.instantiate()
 	_scene.cycle_sec = 0.2
+	_scene.only_packs = PACKS
 	add_child_autofree(_scene)
 	await wait_physics_frames(2)
 
 
-## Model files under res://assets/, found independently of the scene's own
-## discovery code.
+## The characters and the model files of [constant PACKS], found independently of
+## the scene's own discovery code.
 func _model_files_on_disk() -> PackedStringArray:
-	var paths := PackedStringArray()
-	for pack in DirAccess.get_directories_at("res://assets/"):
+	var paths := PackedStringArray(CharacterAnimations.CHARACTER_SCENES)
+	for pack in PACKS:
 		for file in DirAccess.get_files_at("res://assets/" + pack):
 			var path := "res://assets/%s/%s" % [pack, file]
 			# A model file imported as an animation library is not a model.

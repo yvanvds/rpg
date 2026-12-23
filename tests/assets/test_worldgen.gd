@@ -2,14 +2,15 @@ extends GutTest
 ## The coarse map of the world (#245; docs/design/world-building.md, "The
 ## coarse map"): tools/worldgen/build_world.py builds the same layers every
 ## time, a change to one feature stays near it, rivers run down to a lake or
-## the sea, and a bad layout fails with the feature's name. It uses a small
-## layout of its own on a small map, and then checks the real one,
-## data/world/layout.json. It needs python3 with numpy; without it (CI may
-## have none) its tests are pending.
+## the sea, and a bad layout fails with the feature's name. And
+## tools/worldgen/check_world.py finds what is wrong with a built world. It uses
+## a small layout of its own on a small map, never the real one: the built world
+## is output, which is checked by hand (#269). It needs python3 with numpy;
+## without it (CI may have none) its tests are pending.
 
 const TOOL := "res://tools/worldgen/build_world.py"
 const SMALL := "res://tests/fixtures/worldgen/layout.json"
-const LAYOUT := "res://data/world/layout.json"
+const CHECK := "res://tools/worldgen/check_world.py"
 const SCRATCH := "user://test_worldgen/"
 const LAYERS: Array[String] = ["height", "land", "biome", "water", "water_level", "feature"]
 ## Metres from a lake's shore, before or after a change, beyond which the
@@ -257,55 +258,37 @@ func test_it_writes_the_previews_and_a_summary() -> void:
 	assert_string_contains(result[1], text.strip_edges(), "it prints the summary too")
 
 
-func test_the_committed_layout_fits_mossbrook() -> void:
+## Runs check_world.py on the world built into [param out]: [exit code, output].
+func _check(out: String) -> Array:
+	var output := []
+	var code := OS.execute("python3", PackedStringArray(["-B", ProjectSettings.globalize_path(CHECK),
+			"--world", _scratch(out)]), output, true)
+	return [code, "".join(output)]
+
+
+func test_the_check_by_hand_finds_what_is_wrong_with_a_built_world() -> void:
 	if not _has("numpy"):
 		return
-	var result := _build(ProjectSettings.globalize_path(LAYOUT), "world", ["--layers-only"])
+	assert_eq(_build_layout(_small(), "checked")[0], 0)
+	var result := _check("checked")
 	assert_eq(result[0], 0, result[1])
-	if result[0] != 0:
-		return
-	_check_rivers("world")
-	var map := _map("world")
-	assert_eq(map.size, 16384.0)
-	var height: PackedFloat32Array = _layer("world", "height")
-	var biome: PackedByteArray = _layer("world", "biome")
-	var features: PackedInt32Array = _layer("world", "feature")
-	var fixed: Array = map.fixed_points.filter(func(p: Dictionary) -> bool: return p.id == "mossbrook")
-	assert_eq(fixed.size(), 1, "Mossbrook is a fixed point")
-	var home := Vector2(fixed[0].at[0], fixed[0].at[1])
-	var at := _index(map, home.x, home.y)
-	assert_eq(_layer("world", "land")[at], 1, "Mossbrook is on land")
-	assert_eq(_layer("world", "water")[at], Water.NONE, "and dry")
+	assert_string_contains(result[1], "PASSED: 4 rivers, 13 features, 1 fixed points")
 
-	var river: Dictionary = map.rivers.filter(func(r: Dictionary) -> bool: return r.id == "river_moss")[0]
-	var nearest := Vector2(INF, INF)
-	for point: Array in river.points:
-		if Vector2(point[0], point[1]).distance_to(home) < nearest.distance_to(home):
-			nearest = Vector2(point[0], point[1])
-	assert_between(nearest.x - home.x, 50.0, 250.0, "the river runs on its east side")
-	assert_lt(absf(nearest.y - home.y), 100.0)
-	assert_eq(river.ends_in, "sea", "and reaches the sea")
-	assert_eq(river.joins, "", "under its own name")
-
-	# North is -z.
-	for distance: float in [800.0, 1200.0, 1600.0, 2000.0]:
-		var north := _index(map, home.x, home.y - distance)
-		assert_eq(map.biomes[biome[north]], "forest", "the Elderwood, %d m north" % distance)
-	assert_gt(height[_index(map, home.x, home.y - 1600.0)], height[at] + 20.0, "it is on hills")
-	var pass_found := false
-	for distance in range(200, 2000, 16):
-		pass_found = pass_found or _name(map, features[_index(map, home.x, home.y + distance)]) == "south_pass"
-	assert_true(pass_found, "a pass lies to the south")
-
-	var on_map := {}
-	for number in features:
-		on_map[number] = true
-	var names := on_map.keys().map(func(number: int) -> String: return _name(map, number))
-	for id: String in map.features.values():
-		assert_has(names, id, "%s shows on the map" % id)
-
-
-## The id of the feature that a number in the feature layer stands for. The
-## layer's numbers are unsigned.
-func _name(map: Dictionary, number: int) -> String:
-	return map.features.get(str(number & 0xFFFFFFFF), "")
+	var map := _map("checked")
+	var side: Dictionary = map.rivers.filter(func(r: Dictionary) -> bool: return r.id == "side_beck")[0]
+	side.points[2][2] = 500
+	side.points.pop_back()
+	map.features["77"] = "atlantis"
+	map.fixed_points[0].at = [-1900, 1900]
+	map.fixed_points.append({"id": "mossbrook", "at": [-200, 150]})
+	var file := FileAccess.open(_scratch("checked/map.json"), FileAccess.WRITE)
+	file.store_string(JSON.stringify(map))
+	file.close()
+	result = _check("checked")
+	assert_eq(result[0], 1, result[1])
+	for problem: String in ["river \"side_beck\": it runs uphill at 1 points", "it runs above the ground at 1 points",
+			"it does not end in long_river, which it joins", "feature \"atlantis\": it does not show on the map",
+			"fixed point \"village\": it is not on dry land", "there is no river \"river_moss\"",
+			"Mossbrook: no pass lies to the south"]:
+		assert_string_contains(result[1], problem)
+	assert_eq(_check("no_world")[0], 2, "without a built world")

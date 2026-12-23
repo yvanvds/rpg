@@ -32,8 +32,8 @@ extends GutTest
 ## - A bad sidecar is refused, with a reason.
 ##
 ## The pieces themselves, which tools/blender/build_placeholder_gear.py and
-## fit_gear.py wrote to assets/gear/, are measured by an asset test (#237),
-## tests/assets/test_gear_pieces.gd.
+## fit_gear.py wrote to assets/gear/, are approved and not measured again
+## (#269); a new one is, by hand, with tools/check_asset.gd.
 
 const BASE_BODY := preload("res://scenes/characters/base_body.tscn")
 const PIECES := ["leather_jerkin", "iron_breastplate", "cap", "headscarf", "open_helmet", "full_helm", "sword", "hammer",

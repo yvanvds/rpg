@@ -5,9 +5,9 @@ extends GutTest
 ## Library retargeted onto it. It has every animation the game names, loops
 ## the looping ones, plays the relaxed idle (#109) for "idle", stands about
 ## 1.8 m tall, and its walk and run keep the feet on the ground at the
-## speeds CharacterAnimations gives. The base body's file and its idle are
-## measured by asset tests (#237): tests/assets/test_base_body_glb.gd and
-## tests/assets/test_base_body_idle.gd.
+## speeds CharacterAnimations gives. The base body's file is approved
+## and not measured again (#269); after a change to it, tools/check_asset.gd
+## does that by hand, and checks everything worn on it (--worn).
 
 const PLAYER_SCENE := preload("res://scenes/player/player.tscn")
 ## The relaxed idle tools/build_base_body_idle.gd built (#109).

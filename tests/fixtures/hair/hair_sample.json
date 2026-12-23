@@ -1,0 +1,43 @@
+{
+	"id": "hair_sample",
+	"name": "Sample hair",
+	"replaces": ["hair_sample_old"],
+	"seed": 5,
+	"_comment": "A hairstyle for tests/assets/test_build_hair.gd, with one of each thing build_hair.py makes in few clumps: a layer of clumps, a mirrored braid, a bun and a tail. No game style: it isn't in the asset manifest.",
+	"hairline": [[0, 22], [30, 20], [48, 14], [60, 0], [70, -14], [80, -17], [100, -20], [112, -36], [130, -50], [180, -56]],
+	"edge": {"fade": 8, "ragged": 2.5},
+	"whorl": [180, 70],
+	"cap": {"lift": 0.3, "grain": [2, 2]},
+	"layers": [
+		{
+			"mirror": true, "clumps": 4, "width": [2.6, 3.4, 1.8], "vary": 0.3, "thickness": 0.8, "twist": 8, "jitter": 0.4, "shade": 0.8, "root": 1.6, "fray": 0.02, "tip": 0.7,
+			"guides": [
+				[[0, 22, 0.1], [0, 44, 0.6], [0, 64, 0.8], ["p", 0, 0.6, 9.8]],
+				[[62, -4, 0.1], [70, 28, 0.6], [84, 60, 0.8], ["p", 1.1, 1.6, 9.8]],
+				[[95, -19, 0.1], [100, 20, 0.6], [112, 56, 0.8], ["p", 1.2, 2.4, 9.8]]
+			]
+		}
+	],
+	"braids": [
+		{
+			"mirror": true,
+			"path": [["p", 7.7, 4.5, -10.8], ["p", 9.0, 2.4, -13.5], ["p", 10.4, -0.6, -18.5], ["p", 10.4, -5.6, -23], ["p", 9.6, -10.4, -30], ["p", 9.0, -12.0, -38], ["p", 8.8, -12.2, -45]],
+			"width": [5.6, 4.0], "depth": [3.8, 3.0], "strand": [3.2, 2.3], "turns": 4, "tie": 0.82,
+			"tail": {"clumps": 2, "width": [1.7, 2.3, 1.1], "thickness": 1.2, "twist": 30, "jitter": 0.8, "spread": 1.2, "shade": 0.6, "root": 0.3}
+		}
+	],
+	"buns": [
+		{
+			"centre": ["p", 0, 2.6, 12.4], "axis": [180, 78], "size": [3.0, 5.4], "turns": 1.5, "rope": [1.4, 1.0],
+			"clumps": 3, "width": [2.0, 2.8, 1.2], "vary": 0.25, "thickness": 1.0, "twist": 10, "jitter": 0.3, "shade": 0.75, "root": 0.6, "fray": 0.15, "tip": 0.35,
+			"tie": {"radius": 1.6, "width": 1.0}
+		}
+	],
+	"tails": [
+		{
+			"path": [["p", 0, 11.0, -6.2], ["p", 0, 12.0, -9.5], ["p", 0, 12.6, -15], ["p", 0, 13.0, -21], ["p", 0, 13.4, -27], ["p", 0, 13.6, -31]],
+			"radius": [1.4, 3.0, 2.2], "clumps": 4, "width": [2.0, 3.0, 1.6], "vary": 0.3, "thickness": 1.0, "twist": 12, "jitter": 0.8, "length": [0.75, 1.0], "shade": 0.7, "root": 0.2, "fray": 0.35, "tip": 0.45,
+			"tie": {"radius": 1.7, "width": 1.8}
+		}
+	]
+}

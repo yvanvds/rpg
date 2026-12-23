@@ -104,11 +104,11 @@ The engine, the tools and their versions.
   (`vastai`, on the owner's machine; #86); and
   `tools/blender/cleanup_generated.py`, run locally through `run.sh`. Like
   Blender, they are build-time tools and not a gate; their `--dry-run`s,
-  which need only Python's standard library, are covered by the asset test
+  which need only Python's standard library, are covered by
   `tests/assets/test_asset_pipeline.gd`, and `vast_session.py`'s runs, against a
-  fake vast.ai CLI, by `tests/assets/test_vast_session.gd` (asset tests run
-  only when asked for or when a change touches an asset tool or an asset;
-  see [Asset lifecycle](assets.md)). `tests/assets/test_cleanup_generated.gd`
+  fake vast.ai CLI, by `tests/assets/test_vast_session.gd` (a tool's tests run
+  only when that tool changes; see
+  [Asset lifecycle](assets.md#the-tests-of-a-tool)). `tests/assets/test_cleanup_generated.gd`
   covers the cleanup's runs with a fake Blender, so in CI too; where Blender is
   installed, the other `tests/assets/test_cleanup_*.gd` scripts clean up a
   scripted messy chest and shrub (#88), square up a scripted leaning box
@@ -133,9 +133,9 @@ The engine, the tools and their versions.
   [`CLAUDE.md`](../../CLAUDE.md#tests-that-need-the-runtime-ai)). Locally,
   `tools/run_tests.py` shares the test scripts out over a few Godot
   processes, each with its own `user://` (#181); CI runs them in one. The
-  asset tests (`tests/assets/`) run only when asked for, or when a change
-  touches an asset tool or an asset (#237; see
-  [Asset lifecycle](assets.md)). The
+  tests of an asset tool (`tests/assets/`) run only when that tool changes,
+  and approved assets are not tested (#237, #269; see
+  [Asset lifecycle](assets.md#tests-and-checks)). The
   gates can run in two worktrees at once (`/work-issues` lanes, #106): each lane
   sets its own `XDG_DATA_HOME`, so its `user://` is its own; see
   [`CLAUDE.md`](../../CLAUDE.md#parallel).

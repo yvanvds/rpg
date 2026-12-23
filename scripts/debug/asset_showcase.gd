@@ -17,6 +17,8 @@ const CYCLE: Array[StringName] = [&"idle", &"walk", &"run"]
 
 ## Seconds each animation in CYCLE plays before the next one starts.
 @export var cycle_sec := 2.5
+## The pack folders under res://assets/ to show; every one when empty.
+@export var only_packs: Array[String] = []
 ## Rows wrap when they would get wider than this, in metres.
 @export var row_width := 40.0
 ## Gap between models and between rows, in metres.
@@ -61,13 +63,14 @@ func current_animation_for(index: int) -> StringName:
 
 ## Model paths under res://assets/, grouped by pack folder, sorted by name.
 ## Character models come first, as their own group. A model file imported as
-## something other than a scene (an animation library) is not a model.
-static func find_model_paths() -> Array[PackedStringArray]:
+## something other than a scene (an animation library) is not a model. With
+## [param only], only the packs it names are looked in.
+static func find_model_paths(only: Array[String] = []) -> Array[PackedStringArray]:
 	var groups: Array[PackedStringArray] = [PackedStringArray(CharacterAnimations.CHARACTER_SCENES)]
 	var packs := Array(ResourceLoader.list_directory(ASSETS_ROOT))
 	packs.sort()
 	for pack: String in packs:
-		if not pack.ends_with("/"):
+		if not pack.ends_with("/") or not (only.is_empty() or pack.trim_suffix("/") in only):
 			continue
 		var group := PackedStringArray()
 		var files := Array(ResourceLoader.list_directory(ASSETS_ROOT + pack))
@@ -85,7 +88,7 @@ static func find_model_paths() -> Array[PackedStringArray]:
 
 func _lay_out() -> void:
 	var groups: Array[Array] = []
-	for paths in find_model_paths():
+	for paths in find_model_paths(only_packs):
 		var group: Array[Node3D] = []
 		for path in paths:
 			group.append(_instantiate(path))

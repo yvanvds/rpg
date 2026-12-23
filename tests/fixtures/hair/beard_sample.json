@@ -1,0 +1,16 @@
+{
+	"id": "beard_sample",
+	"name": "Sample beard",
+	"kind": "beard",
+	"replaces": [],
+	"seed": 3,
+	"_comment": "A beard for tests/assets/test_build_hair.gd, in few clumps. No game style: it isn't in the asset manifest.",
+	"area": {"top": [[0, 9], [10, 10], [15, 7], [19, 2], [22, -10], [24, -22]], "bottom": [[0, -44], [12, -42], [20, -34], [24, -24]], "mouth": [[0, -7, 8.5], [10, -6, 7.5], [13.5, -3, 5], [15.5, 0, 2.5]]},
+	"edge": {"fade": 3, "ragged": 2, "soft": 0.5},
+	"layers": [
+		{"_comment": "Under the chin: short, forward and down.", "mirror": true, "clumps": 3, "width": [1.4, 1.8, 1.0], "thickness": 0.5, "twist": 15, "jitter": 0.3, "length": [0.85, 1.0], "shade": 0.6, "tone": 0.85, "guides": [[[0, -40, 0.3], ["p", 0, -8.8, -5.2], ["p", 0, -9.4, -7.2]], [[14, -36, 0.3], ["p", 1.4, -8.2, -5.0], ["p", 0.8, -8.8, -6.8]]]},
+		{"_comment": "The chin: down over it to a point.", "mirror": true, "clumps": 3, "width": [1.2, 1.7, 1.0], "vary": 0.3, "thickness": 0.65, "twist": 15, "jitter": 0.3, "wave": [0.2, 1.2], "gather": [2, 0.4], "start": [0.0, 0.1], "length": [0.85, 1.0], "shade": 0.8, "tip": 0.3, "guides": [[[1, -8, 0.3], [1, -18, 0.7], ["p", 0.3, -10.9, -5.6], ["p", 0.2, -10.0, -9.0]], [[13, -8, 0.3], [14, -20, 0.7], ["p", 1.4, -10.4, -5.8], ["p", 0.5, -9.7, -8.4]]]},
+		{"_comment": "Beside the mouth: the moustache's ends down to the chin.", "mirror": true, "clumps": 2, "width": [1.0, 1.4, 0.9], "thickness": 0.55, "twist": 15, "jitter": 0.3, "length": [0.9, 1.0], "shade": 0.8, "guides": [[[18, 3, 0.2], [20, -6, 0.5], ["p", 2.0, -10.8, -4.6]]]},
+		{"_comment": "The moustache: from under the nose over the upper lip, down to the mouth and out to its corners.", "mirror": true, "clumps": 3, "width": [1.2, 1.7, 1.1], "vary": 0.3, "thickness": 0.6, "twist": 15, "jitter": 0.4, "wave": [0.2, 1.0], "length": [0.9, 1.0], "shade": 0.8, "tone": 1.05, "root": 1.0, "guides": [[[0, 10, 0.2], [2, 5, 0.7], ["p", 1.0, -12.4, -1.2]], [[12, 10, 0.2], [18, 4, 0.7], ["p", 3.2, -10.8, -2.6]]]}
+	]
+}

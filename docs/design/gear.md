@@ -205,16 +205,16 @@ models nine CC0 pieces by script, and prepares and fits each one through
 Reset, Walk and one toggle per piece. Turning a piece on takes off the other
 piece in its slot.
 
-**Clipping.** The tests check that no body shows through a chest piece at
-the three race presets, standing and walking. The check (`GearClipping`,
-in `tests/`) skins the body and the piece on the CPU. A shown body vertex
+**Clipping.** No body may show through a chest piece at the three race
+presets, standing and walking. [The check by hand](assets.md#the-check-by-hand)
+measures that for a new or refitted piece, and the game tests for a character
+dressed in the game. The check (`GearClipping`, in `tools/`) skins the body and the piece on the CPU. A shown body vertex
 counts when the piece's outer surface lies under its skin. These cases are
 reported, not failed:
 
 - Where the arm meets a sleeve's cuff or an armhole as it moves (up to
   about 2.5 cm deep, hidden by the arm).
-- Any clipping on extreme bodies: the owner judges those from the
-  screenshots.
+- Any clipping on extreme bodies: judge those by eye, in the debug scene.
 
 The weapons get a check of their own (`GearClipping.weapon_through`): every
 edge of the held weapon is cast against the body, in the pose the

@@ -1,5 +1,6 @@
 extends GutTest
-## The clipping checks the gear tests use (tests/gear_clipping.gd), against
+## The clipping checks the gear tests and tools/check_asset.gd use
+## (tools/gear_clipping.gd), against
 ## clipping made on purpose, so it is known where it is (#210). Covered
 ## here:
 ##

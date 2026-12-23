@@ -425,9 +425,10 @@ python3 tools/asset_pipeline/vast_session.py --dry-run up --budget 5 --max-hours
 python3 tools/asset_pipeline/asset_queue.py apply-reviews --dry-run
 ```
 
-These scripts' tests are asset tests (#237): they run with
-`tools/run_tests.py --assets`, which a change to the pipeline runs, and CI
-runs them when a change touches the pipeline ([`CLAUDE.md`](../CLAUDE.md#gates)).
+Each script's tests run when that script, or a helper it uses, changes: locally
+with `tools/run_tests.py`, and in CI
+([Asset lifecycle](design/assets.md#the-tests-of-a-tool)). To run them anyway:
+`tools/run_tests.py --only-tools --tools pipeline,cull,queue,triage,gpu_rental,cleanup`.
 `tests/assets/test_asset_pipeline.gd` runs these, on `hair_01` and
 on a broken fixture batch, which every script must reject. It pins the full
 prompts `generate_images.py --dry-run` prints for `framing_check` and the
@@ -456,9 +457,8 @@ removes, three `cleanup:streaks` reach the threshold and two don't, a
 session's batch passes `generate_images.py --dry-run` and is refused while
 a reprompt waits, `add --replaces` with `--prompt` queues a ready reprompt
 from the replaced entry and refuses a flag it would not use, a bad file
-is rejected, and no `--dry-run` writes; and
-on the repo, every approved model with a pipeline provenance has an
-applied `keep`.
+is rejected, and no `--dry-run` writes. That an approved model has an applied
+`keep` is part of [the check by hand](design/assets.md#the-check-by-hand).
 `tests/assets/test_asset_queue_estimate.gd` runs `estimate` and `record-session`
 on a scratch queue and `timings.json`: the laptop stays on longer than
 the GPU runs (the cleanup is added), a queue of textures has no 3D step,
