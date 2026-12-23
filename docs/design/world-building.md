@@ -469,7 +469,8 @@ in them: that is Terrain3D's ocean mesh, with [a look of our own](#the-sea).
 - **A river becomes the sea** (#288). Over its last 55 m its white dies out and its
   water takes the colour and the clearness of the sea's
   ([`sea_colour.gdshaderinc`](../../scenes/world/sea_colour.gdshaderinc), which both
-  shaders use), and over the last 4 m it fades away over the sea that lies under it.
+  shaders use, with the depth right below it), and over the last 4 m it fades away over
+  the sea that lies under it.
   Each vertex has the metres that its water still has to go, along the river, until it
   is as low as the waves reach. That works for a steep river and for a flat one, where
   the height above the sea would not. It is 0 wherever the water ends in the sea, so no
@@ -491,6 +492,17 @@ lines places the mesh; Terrain3D's own files stay as they are.
   (`WAVES`), and a test compares the two.
 - **What is smaller than a pixel makes the water rougher**, so the sun is a glitter
   nearby and a soft gleam far away, and nothing flickers.
+- **As deep as the ground right below** (#292): the depth, for the colour and the foam,
+  comes from Terrain3D's height maps
+  ([`ground_depth.gdshaderinc`](../../scenes/world/ground_depth.gdshaderinc), which
+  `built_water.gd` feeds; the mouths of the rivers use it too). What lies straight behind the
+  water on the screen is no measure: at eye level that is tens of metres farther out, so
+  the colour jumped from turquoise to deep blue behind a wave. It only counts where
+  something stands in the water, nearer than the bottom. Where it is more than 40 m on, or
+  the sky, a plain sand colour takes the place of what one sees there, gradually.
+  At the very edge, where the ground is close behind the water, it is measured to that:
+  the ground's triangles lie some centimetres off the maps, which gave the edge steps.
+- **The swell calms down towards the beach**: from 4 m deep on, to half its height.
 - **Clear shallows**: the bottom is dimmed by the metres of water over it, red first, so
   there is no edge where the sea gets opaque. Lines of light play on the bottom.
 - **A line of foam ends it** (#278): it closes where the water is a few centimetres deep.
@@ -498,13 +510,12 @@ lines places the mesh; Terrain3D's own files stay as they are.
   waves. Nothing that stands in the water gets foam round it.
 - **The mesh has a vertex every 2 m** near the camera, like the ground, so that the
   edge of the sea follows the beach.
-- **Not solved yet**: at eye level the depth is what one looks at *through* the water, a
-  good deal farther than the bottom right below, so behind a wave the colour can jump
-  from turquoise to deep blue. The waves run the same way everywhere, not towards the
+- **Not solved yet**: the waves run the same way everywhere, not towards the
   beach, and don't break. The sand does not stay wet behind them. Shadows fall on the
   bottom, not on the water. With SDFGI the sea mirrors a duller sky.
 
-It costs as much as the example shader did, at 1920 × 1080 on the owner's laptop, before → after:
+It costs as much as the example shader did, at 1920 × 1080 on the owner's laptop, before → after #287
+(the height maps of #292 add at most 0.12 ms to each):
 
 | | Default settings, ms | With SDFGI and the other effects, ms |
 |---|---|---|

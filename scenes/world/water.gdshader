@@ -24,6 +24,7 @@ shader_type spatial;
 render_mode cull_disabled, shadows_disabled, specular_schlick_ggx;
 
 #include "res://scenes/world/sea_colour.gdshaderinc"
+#include "res://scenes/world/ground_depth.gdshaderinc"
 
 uniform vec3 deep_color : source_color = vec3(0.075, 0.16, 0.19);
 uniform vec3 shallow_color : source_color = vec3(0.2, 0.33, 0.32);
@@ -95,7 +96,8 @@ void fragment() {
 	vec4 behind = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, depth, 1.0);
 	vec3 to_eye = mat3(INV_VIEW_MATRIX) * VIEW;
 	// From either side of the surface.
-	float below = distance(behind.xyz / behind.w, VERTEX) * max(abs(dot(to_eye, normalize(world_normal))), grazing);
+	float path = distance(behind.xyz / behind.w, VERTEX);
+	float below = path * max(abs(dot(to_eye, normalize(world_normal))), grazing);
 	below += 10.0 * smoothstep(far_from, far_at, length(VERTEX));
 
 	// Far away the ripples are smaller than a pixel.
@@ -111,8 +113,10 @@ void fragment() {
 	fast *= river;
 	float white = 0.85 * smoothstep(0.3, 0.9, fast * 0.8 + (noise.x + noise.y - 1.0 + patches) * flecks * smoothstep(0.0, 0.1, fast));
 	float murk = 1.0 - exp(-3.0 * below / clear_depth);
-	vec3 through = sea_through(below, to_eye);
-	vec3 water = mix(sea_water(below) * (1.0 - through), mix(shallow_color, deep_color, murk), river);
+	// As the sea counts it, where it becomes the sea.
+	float sea = river < 1.0 ? sea_below(sea_depth(world_place.y - ground_at(world_place.xz), path, to_eye), path, to_eye) : below;
+	vec3 through = sea_through(sea, to_eye);
+	vec3 water = mix(sea_water(sea) * (1.0 - through), mix(shallow_color, deep_color, murk), river);
 	ALBEDO = mix(water, foam_color, white);
 	// The bed, as the sea shows its bottom.
 	EMISSION = textureLod(screen_texture, SCREEN_UV, 0.0).rgb * through * (1.0 - river) * (1.0 - white);

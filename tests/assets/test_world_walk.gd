@@ -344,6 +344,32 @@ func test_the_sea_has_its_own_look() -> void:
 		assert_has(known, set_by_terrain)
 
 
+## The depth of the sea, and of a river's mouth, is that of the ground right below (#292):
+## read from what the two shaders get, as ground_depth.gdshaderinc does.
+func test_the_water_knows_how_deep_the_ground_is() -> void:
+	_open()
+	var terrain: Terrain3D = _walk.terrain
+	for path: String in [BuiltWater.SEA_MATERIAL, BuiltWater.MATERIAL]:
+		var material: ShaderMaterial = load(path)
+		var known := material.shader.get_shader_uniform_list().map(func(uniform: Dictionary) -> String: return uniform.name)
+		for uniform: String in ["ground_heights", "ground_regions", "ground_region_size", "ground_spacing"]:
+			assert_has(known, uniform, path)
+		assert_eq(material.get_shader_parameter("ground_heights"), terrain.data.get_height_maps_rid())
+		var regions: PackedInt32Array = material.get_shader_parameter("ground_regions")
+		assert_eq(regions.size(), 32 * 32)
+		var size: int = material.get_shader_parameter("ground_region_size")
+		var spacing: float = material.get_shader_parameter("ground_spacing")
+		for place: Vector2 in [Vector2(440, 60), Vector2(-300, 470), Vector2(-430, -430), Vector2(100, -200)]:
+			var vertex := Vector2i((place / spacing).floor())
+			var region := Vector2i((Vector2(vertex) / size).floor())
+			var layer := regions[(region.y + 16) * 32 + region.x + 16] - 1
+			assert_between(layer, 0, 3, "the region at %s" % place)
+			var inside := vertex - region * size
+			assert_almost_eq(terrain.data.get_height_maps()[layer].get_pixelv(inside).r, _ground(place.x, place.y), 0.01)
+		assert_eq(regions[0], 0, "no region far out: deep")
+		assert_eq(Array(regions).count(0), 32 * 32 - 4)
+
+
 ## The waves reach no higher than build_water.py counts on: a river that ends lower than
 ## that ends in the sea.
 func test_the_waves_are_as_high_as_the_rivers_count_on() -> void:

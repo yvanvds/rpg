@@ -53,10 +53,24 @@ static func open(world: String) -> Node3D:
 	return water
 
 
-## Puts the sea round [param terrain], at [param level], out to the horizon.
+## Puts the sea round [param terrain], at [param level], out to the horizon. The terrain
+## must be in the tree: only then has it read the heights that the water's look needs.
 static func add_sea(terrain: Terrain3D, level: float) -> void:
 	terrain.ocean_mesh_lods = OCEAN_LODS
 	terrain.ocean_vertex_spacing = OCEAN_SPACING
 	terrain.ocean_material = load(SEA_MATERIAL)
 	terrain.ocean_material.set_shader_parameter("sea_level", level)
 	terrain.ocean_enabled = true
+	# The terrain keeps both by this, also before any water is there that uses the second.
+	var materials: Array[ShaderMaterial] = [terrain.ocean_material, load(MATERIAL)]
+	_show_ground(terrain, materials)
+	terrain.data.maps_changed.connect(_show_ground.bind(terrain, materials))
+
+
+## Gives the shaders of the water the heights of the ground (ground_depth.gdshaderinc, #292).
+static func _show_ground(terrain: Terrain3D, materials: Array[ShaderMaterial]) -> void:
+	for material in materials:
+		material.set_shader_parameter("ground_heights", terrain.data.get_height_maps_rid())
+		material.set_shader_parameter("ground_regions", terrain.data.get_region_map())
+		material.set_shader_parameter("ground_region_size", terrain.region_size)
+		material.set_shader_parameter("ground_spacing", terrain.vertex_spacing)

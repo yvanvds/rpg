@@ -7,7 +7,9 @@
 // - What is smaller than a pixel makes the water rougher instead. So the sun is a glitter
 //   nearby and a soft gleam far away, and nothing flickers.
 // - One sees the bottom through it, less the deeper it is, and red goes first. Sunlight
-//   gathers in lines on the bottom of the shallows.
+//   gathers in lines on the bottom of the shallows. How deep it is comes from the ground's
+//   height maps, right below the water. What lies behind it on the screen is tens of
+//   metres farther out at a flat angle, and jumps from one wave to the next (#292).
 // - Where it gets shallow there is foam: a lace that closes into a line at the edge (#278).
 //
 // It is drawn before the rivers and lakes (water.gdshader), so they are not in what one
@@ -20,6 +22,7 @@ shader_type spatial;
 render_mode cull_back, depth_draw_always, diffuse_burley, specular_schlick_ggx, shadows_disabled, skip_vertex_transform;
 
 #include "res://scenes/world/sea_colour.gdshaderinc"
+#include "res://scenes/world/ground_depth.gdshaderinc"
 
 uniform float sea_level = 0.0;
 
@@ -27,11 +30,20 @@ group_uniforms bottom;
 // Metres that the bottom seems to move, for a slope of 1 in the water above it.
 uniform float refraction : hint_range(0.0, 4.0) = 0.8;
 uniform float caustics : hint_range(0.0, 2.0) = 0.5;
+// What stands for the bottom where what one sees behind the water is much farther out, or
+// is the sky: that has nothing to do with the bottom right here. It goes over into it from
+// so many metres of water on, and all of it is that at the other number.
+uniform vec3 sand_color : source_color = vec3(0.61, 0.51, 0.355);
+uniform float beyond_from : hint_range(1.0, 1000.0) = 40.0;
+uniform float beyond_at : hint_range(1.0, 1000.0) = 160.0;
 group_uniforms;
 
 group_uniforms waves;
 // Of the swell: 1 is 0.3 m at most.
 uniform float swell : hint_range(0.0, 1.16) = 0.65;
+// The part of it that is left at the beach, and the metres of depth where it is whole.
+uniform float swell_at_shore : hint_range(0.0, 1.0) = 0.5;
+uniform float swell_whole_at : hint_range(0.1, 20.0) = 4.0;
 uniform sampler2D ripples : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float ripple_strength : hint_range(0.0, 2.0) = 0.3;
 uniform float smoothest : hint_range(0.0, 1.0) = 0.21;
@@ -70,6 +82,7 @@ const vec4 WAVE[WAVES] = {
 };
 
 varying vec3 place;
+varying float calm;
 
 // The swell at [at]: its slope in x and z, and its height. A wave shorter than a few times
 // [grain] is left out.
@@ -102,7 +115,8 @@ void vertex() {
 		vertex_fract * round((fract(place.xz * 0.25 * inv_scale) - 0.5) * 4.0);
 	place.xz -= shift * scale * vertex_lerp;
 
-	place.y = sea_level + swell_at(place.xz, scale * (1.0 + vertex_lerp)).z;
+	calm = mix(swell_at_shore, 1.0, smoothstep(0.0, swell_whole_at, sea_level - ground_at(place.xz)));
+	place.y = sea_level + calm * swell_at(place.xz, scale * (1.0 + vertex_lerp)).z;
 	VERTEX = (VIEW_MATRIX * vec4(place, 1.0)).xyz;
 }
 
@@ -132,7 +146,7 @@ void fragment() {
 	vec2 slope = 0.8 * (ripple(at, 23.0, vec2(1.1, 0.5)) + ripple(at.yx + 5.0, 17.0, vec2(-0.5, 0.9)).yx);
 	slope += 0.7 * (ripple(at + 3.0, 6.1, vec2(0.7, 0.1)) + ripple(at.yx, 4.7, vec2(0.45, -0.4)).yx);
 	slope += 0.5 * ripple(at, 1.7, vec2(0.3, 0.25));
-	slope = slope * strength + swell_at(at, grain).xy;
+	slope = slope * strength + calm * swell_at(at, grain).xy;
 
 	// What a pixel cannot show of the ripples makes the water rougher.
 	float lost = smoothstep(0.02, 1.2, grain);
@@ -150,8 +164,10 @@ void fragment() {
 	mat3 to_world = mat3(INV_VIEW_MATRIX);
 	vec3 eye = CAMERA_POSITION_WORLD;
 	vec3 straight = to_world * behind(SCREEN_UV, INV_PROJECTION_MATRIX);
-	float depth = max(place.y - eye.y - straight.y, 0.0);
-	vec2 bend = (mat3(VIEW_MATRIX) * vec3(slope.x, 0.0, slope.y)).xy * refraction * min(depth, 1.0) / max(away, 1.0);
+	float path = max(length(straight) - away, 0.0);
+	float depth = sea_depth(place.y - ground_at(at), path, to_eye);
+	float below = sea_below(depth, path, to_eye);
+	vec2 bend = (mat3(VIEW_MATRIX) * vec3(slope.x, 0.0, slope.y)).xy * refraction * min(below, 1.0) / max(away, 1.0);
 	vec2 bent = clamp(SCREEN_UV + bend, vec2(0.001), vec2(0.999));
 	vec3 found = to_world * behind(bent, INV_PROJECTION_MATRIX);
 	// Not what stands in front of the water, out of it, or in it nearer than the bottom.
@@ -160,7 +176,6 @@ void fragment() {
 		bent = SCREEN_UV;
 	}
 	vec3 bottom = eye + found;
-	float below = max(place.y - bottom.y, 0.0);
 	vec3 through = sea_through(below, to_eye);
 	vec3 ground = textureLod(screen_texture, bent, 0.0).rgb;
 	float lines = min(texture(foam_noise_texture, bottom.xz / 5.3 + TIME * vec2(0.021, 0.013)).r,
@@ -175,10 +190,11 @@ void fragment() {
 	float foam = clamp(shore_mask * foam_shore_intensity * foam_noise * 1.5 - foam_height, 0.0, 1.0);
 
 	vec3 water = sea_water(below) * mix(0.85, 1.15, gusts);
-	ALBEDO = mix(water * (1.0 - through), foam_color, foam);
-	EMISSION = ground * through * (1.0 - mirrored) * (1.0 - foam);
+	float beyond = smoothstep(beyond_from, beyond_at, path);
+	ALBEDO = mix(water * (1.0 - through) + sand_color * through * beyond * (1.0 - mirrored), foam_color, foam);
+	EMISSION = ground * through * (1.0 - beyond) * (1.0 - mirrored) * (1.0 - foam);
 	ROUGHNESS = mix(ROUGHNESS, 0.9, foam);
 	// 2% of the light, straight down.
 	SPECULAR = mix(0.35, 0.1, foam);
-	ALPHA = smoothstep(0.0, 0.03, depth);
+	ALPHA = smoothstep(0.0, 0.03, below);
 }
