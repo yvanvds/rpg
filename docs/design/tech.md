@@ -95,8 +95,8 @@ The engine, the tools and their versions.
   - **The Terrain3D trial** (#247, `tools/trials/terrain3d/`) is a Godot project
     of its own that downloads the addon Terrain3D 1.1.0; see
     [Repeating the trial](world-building.md#repeating-the-trial). The addon was
-    chosen for the ground on 2026-12-23, but it is not in the game's project yet
-    (#264).
+    chosen for the ground on 2026-12-23, and is in the game's project too (see
+    "Ground" below).
 - **AI asset pipeline** (#42): Python scripts in `tools/asset_pipeline/`
   that run on a rented GPU (vast.ai): Z-Image Turbo for text to image,
   Pixal3D for image to 3D, set up by `setup_instance.sh`, on an instance
@@ -120,6 +120,42 @@ The engine, the tools and their versions.
 - **Trees**: [Cosmo Tree Gen](https://github.com/FrogCosmonaut/cosmo_tree_gen)
   1.1.1 (MIT), vendored in `addons/cosmo_tree_gen/`; used at build time by
   `tools/generate_trees.gd` (see [Trees and foliage](trees-and-foliage.md)).
+- **Ground**: [Terrain3D](https://github.com/TokisanGames/Terrain3D) 1.1.0
+  (MIT), a GDExtension, vendored in `addons/terrain_3d/` (#264; see
+  [The ground in the game](world-building.md#the-ground-in-the-game)). Nothing
+  in the game uses it yet. `tests/test_terrain3d.gd` checks that it loads and
+  works headless.
+  - **A Godot upgrade waits for a Terrain3D release that supports the new
+    version.** Its release notes name the versions: 1.1.0 supports Godot 4.5 to
+    4.8.
+  - **What is in the repo** is the part a running game needs, 8 MB of the
+    release's 60: the Linux x86_64 binaries (debug for the editor and the gates,
+    release for an exported game), the shaders (the ocean mesh loads its
+    material from there), the icon and the licence. Left out are the binaries
+    for other systems, the C# bindings, the examples, and the editor plugin with
+    its brushes and importer: our tools build the ground from scripts. So
+    Terrain3D is not in the editor's list of plugins, and needs no enabling
+    there. Building the game for another system needs that system's binaries from
+    the same release.
+  - **To update it**, or to get those files back, take them from the release's
+    zip, never by hand. Set the version, and check the names in the zip against
+    the patterns:
+
+    ```sh
+    V=1.1.0 A=addons/terrain_3d Z=$(mktemp)
+    curl -fsSL -o $Z https://github.com/TokisanGames/Terrain3D/releases/download/v$V-stable/Terrain3D_v$V-stable.zip
+    sha256sum $Z   # 1.1.0: 51b78bc758f5759cbc8eaaab14e5cf4e8661717e265fdd760f5abf945f15b243
+    rm -r $A
+    unzip $Z $A/LICENSE.txt "$A/terrain.gdextension*" "$A/bin/libterrain.linux.*" "$A/icons/terrain3d.svg*" "$A/extras/shaders/*"
+    ```
+
+    Then read the release notes for changes to the API and the data format, and
+    run both gates. Commit the addon as gate 1 leaves it (Godot adds its own
+    settings to the icon's `.import` file), together with the new version and
+    checksum here and the new version in [`CREDITS.md`](../../CREDITS.md). The
+    first release after 1.1.0 is worth taking: it should have the fix for the
+    crash on setting `data_directory` in the scene tree (Terrain3D #1072), which
+    on 2026-12-23 no release had.
 - **glTF**: Godot's own importer, plus the project's editor plugin
   `addons/khr_mesh_quantization/`, which lets it read files that require
   KHR_mesh_quantization (the procedural hair; see
