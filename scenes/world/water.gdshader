@@ -115,8 +115,9 @@ void fragment() {
 	float murk = 1.0 - exp(-3.0 * below / clear_depth);
 	// As the sea counts it, where it becomes the sea.
 	float sea = river < 1.0 ? sea_below(sea_depth(world_place.y - ground_at(world_place.xz), path, to_eye), path, to_eye) : below;
-	vec3 through = sea_through(sea, to_eye);
-	vec3 water = mix(sea_water(sea) * (1.0 - through), mix(shallow_color, deep_color, murk), river);
+	float cold = sea_cold(world_place.xz);
+	vec3 through = sea_through(sea, to_eye, cold);
+	vec3 water = mix(sea_water(sea, cold) * (1.0 - through), mix(shallow_color, deep_color, murk), river);
 	ALBEDO = mix(water, foam_color, white);
 	// The bed, as the sea shows its bottom.
 	EMISSION = textureLod(screen_texture, SCREEN_UV, 0.0).rgb * through * (1.0 - river) * (1.0 - white);

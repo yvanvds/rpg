@@ -486,7 +486,15 @@ lines places the mesh; Terrain3D's own files stay as they are.
 
 - **Recognisable first, then stylised**, as [for a material](art-direction.md#painterly-for-a-material):
   sand that shows through clear water, then turquoise, then deep blue. The colours are
-  richer than a real northern sea's.
+  richer than a real sea's.
+- **Colder towards the north** (#294), so that the ends of the continent feel far apart:
+  turquoise off the desert and the south, blue-green halfway, and in the north grey-green
+  shallows that hide the bottom sooner, and steel blue. It goes by the z of each pixel,
+  gradually over 10 km, so there is no line to see, also not from the air. The colours,
+  the clearness and where it changes are the numbers in
+  [`sea_colour.gdshaderinc`](../../scenes/world/sea_colour.gdshaderinc), and nowhere
+  else: the river mouths read the same ones. With SDFGI on, the duller sky that the sea
+  mirrors in places shows more on the darker water.
 - **Round waves**: a swell of six waves, 0.2 m high at most, that moves the mesh, and
   ripples of noise in five sizes on it. `build_water.py` counts on at most 0.35 m
   (`WAVES`), and a test compares the two.

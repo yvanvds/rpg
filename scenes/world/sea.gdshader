@@ -10,6 +10,7 @@
 //   gathers in lines on the bottom of the shallows. How deep it is comes from the ground's
 //   height maps, right below the water. What lies behind it on the screen is tens of
 //   metres farther out at a flat angle, and jumps from one wave to the next (#292).
+// - It gets colder towards the north (#294): sea_colour.gdshaderinc.
 // - Where it gets shallow there is foam: a lace that closes into a line at the edge (#278).
 //
 // It is drawn before the rivers and lakes (water.gdshader), so they are not in what one
@@ -176,7 +177,8 @@ void fragment() {
 		bent = SCREEN_UV;
 	}
 	vec3 bottom = eye + found;
-	vec3 through = sea_through(below, to_eye);
+	float cold = sea_cold(at);
+	vec3 through = sea_through(below, to_eye, cold);
 	vec3 ground = textureLod(screen_texture, bent, 0.0).rgb;
 	float lines = min(texture(foam_noise_texture, bottom.xz / 5.3 + TIME * vec2(0.021, 0.013)).r,
 			texture(foam_noise_texture, bottom.zx / 4.1 - TIME * vec2(0.017, 0.019)).r);
@@ -189,7 +191,7 @@ void fragment() {
 	float foam_noise = texture(foam_noise_texture, (at + slope * 1.5 - vec2(0.11, 0.07) * TIME) / foam_size).r;
 	float foam = clamp(shore_mask * foam_shore_intensity * foam_noise * 1.5 - foam_height, 0.0, 1.0);
 
-	vec3 water = sea_water(below) * mix(0.85, 1.15, gusts);
+	vec3 water = sea_water(below, cold) * mix(0.85, 1.15, gusts);
 	float beyond = smoothstep(beyond_from, beyond_at, path);
 	ALBEDO = mix(water * (1.0 - through) + sand_color * through * beyond * (1.0 - mirrored), foam_color, foam);
 	EMISSION = ground * through * (1.0 - beyond) * (1.0 - mirrored) * (1.0 - foam);

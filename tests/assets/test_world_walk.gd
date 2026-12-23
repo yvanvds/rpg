@@ -344,6 +344,30 @@ func test_the_sea_has_its_own_look() -> void:
 		assert_has(known, set_by_terrain)
 
 
+## The sea gets colder and less clear towards the north (#294), over kilometres, and the
+## mouths of the rivers with it: both shaders use the numbers of sea_colour.gdshaderinc, which
+## neither material replaces with its own.
+func test_the_sea_is_colder_in_the_north() -> void:
+	for path: String in [BuiltWater.SEA_MATERIAL, BuiltWater.MATERIAL]:
+		var material: ShaderMaterial = load(path)
+		assert_string_contains(material.shader.code, "#include \"res://scenes/world/sea_colour.gdshaderinc\"")
+		assert_eq(RegEx.create_from_string("= sea_cold\\((at|world_place\\.xz)\\);").search_all(material.shader.code).size(), 1, "by the place in the world: " + path)
+		var known := material.shader.get_shader_uniform_list().map(func(uniform: Dictionary) -> String: return uniform.name)
+		assert_has(known, "sea_cold_from", path)
+		for id: String in known:
+			if id.begins_with("sea_") and id != "sea_level":
+				assert_null(material.get_shader_parameter(id), "%s sets its own %s" % [path, id])
+	var numbers := {}
+	var code := FileAccess.get_file_as_string("res://scenes/world/sea_colour.gdshaderinc")
+	for found in RegEx.create_from_string("(?m)^uniform \\w+ (\\w+).*= (?:vec3)?\\(?([-0-9., ]+)\\)?;").search_all(code):
+		numbers[found.get_string(1)] = found.get_string(2).split_floats(",")
+	assert_gt(numbers.sea_warm_until[0] - numbers.sea_cold_from[0], 5000.0, "nobody sees where it changes")
+	assert_gt(numbers.sea_cold_murk[0], numbers.sea_warm_murk[0], "less clear")
+	var warm: PackedFloat64Array = numbers.sea_warm_shallow
+	var cold: PackedFloat64Array = numbers.sea_cold_shallow
+	assert_lt(Color(cold[0], cold[1], cold[2]).get_luminance(), Color(warm[0], warm[1], warm[2]).get_luminance(), "darker shallows")
+
+
 ## The depth of the sea, and of a river's mouth, is that of the ground right below (#292):
 ## read from what the two shaders get, as ground_depth.gdshaderinc does.
 func test_the_water_knows_how_deep_the_ground_is() -> void:
