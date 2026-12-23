@@ -175,6 +175,7 @@ SECONDS = {
     "tests/assets/test_tied_hair.gd": 20,
     "tests/assets/test_vast_session.gd": 15,
     "tests/assets/test_worldgen.gd": 9,
+    "tests/assets/test_worldgen_detail.gd": 8,
 }
 
 # The same rule as tools/run_llm_tests.sh --list and tests/llm_test.gd.

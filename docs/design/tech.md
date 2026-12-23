@@ -81,6 +81,10 @@ The engine, the tools and their versions.
   **numpy**, and **Pillow** for its pictures (the dev machine has numpy 2.4
   and Pillow 12.3, from the distribution's packages). A build-time tool; see
   [World building](world-building.md#the-coarse-map).
+  - **Its terrain-detail experiment** (#246, `tools/worldgen/experiments/`)
+    needs Landlab, Numba and PyTorch, in a virtual environment **outside the
+    repo**, with its own Python 3.14. No other tool and no gate needs it; see
+    [Repeating the comparison](world-building.md#repeating-the-comparison).
 - **AI asset pipeline** (#42): Python scripts in `tools/asset_pipeline/`
   that run on a rented GPU (vast.ai): Z-Image Turbo for text to image,
   Pixal3D for image to 3D, set up by `setup_instance.sh`, on an instance

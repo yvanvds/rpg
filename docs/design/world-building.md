@@ -24,7 +24,8 @@ the game does not use them yet, and is still played in Mossbrook's own scene
   judges pictures of it** and says what to change, by the names of its
   features. There is no GUI map tool in the loop.
 - **The order of work**: the heightmap first (the coarse map below, then two
-  trials: how to add detail, #246, and Terrain3D, #247), then the places of
+  trials: [how to add detail](#detail-for-the-ground), #246, done but not
+  decided, and Terrain3D, #247), then the places of
   cities and towns, then roads. A building generator and the world manager
   come after the terrain.
 - **The direction for playing in it** (decided, not built): our own **world
@@ -120,6 +121,150 @@ How it works, and what later steps can count on:
 The tests are [`tests/assets/test_worldgen.gd`](../../tests/assets/test_worldgen.gd),
 with the asset tests, since this is a build-time tool that CI may lack numpy
 for; there they are pending.
+
+### Detail for the ground
+
+An **experiment** (#246), not a decision: the coarse map has a height every
+16 m, and the ground needs one every metre or two. Three ways to get there were
+run on the same layout, on the owner's machine (RTX 5070 Laptop, 8 GB). The
+choice is an [open question](../DESIGN.md#open-questions).
+
+- **A. Terrain Diffusion** ([the 30 m model](https://huggingface.co/xandergos/terrain-diffusion-30m)):
+  an AI model of the real earth, given our heights and climate as a sketch.
+- **B. Erosion** with [Landlab](https://landlab.github.io/): water, landslides
+  and creeping soil wear the coarse ground down, at 16 and 8 m a pixel for the
+  whole continent, then at 4 and 2 m for each tile; the last metre is noise.
+  Landlab rather than Fastscapelib, which is GPL and not on PyPI.
+- **C. The baseline**: the coarse map with fractal noise.
+
+**Recommended: B.** It keeps the layout, every river of the layout runs in a
+valley to its end, tiles fit together, it needs no GPU, and it is made of
+nothing but our own data. Its weak side is the mountains: rounder than A's, with
+a trace of the grid's directions, and the highest peak is 135 m lower.
+
+![The continent, six ways](../images/terrain_detail_overview.jpg)
+
+Dark blue is water that really gathers on that ground; red is where the layout
+wants its rivers and lakes.
+
+| | A 3.75× | A 7.5× | A 15× | A 7.5×, on our layout | B | C |
+|---|---|---|---|---|---|---|
+| Height: typical gap | 100 m | 61 m | 33 m | 22 m | 21 m | 0 m |
+| High ground | 19 % | 57 % | 81 % | 90 % | 87 % | 100 % |
+| Highest peak (layout: 967 m) | 541 m | 813 m | 1065 m | 1052 m | 832 m | 967 m |
+| Coast moved, median | 304 m | 115 m | 68 m | 208 m | 0 m | 0 m |
+| The four lakes hold water, mean | 32 % | 22 % | 24 % | 55 % | 98 % | 100 % |
+| Drains | 64 % | 46 % | 41 % | 37 % | 100 % | 57 % |
+| Rivers followed, mean of 10 | 10 % | 16 % | 16 % | 30 % | 100 % | 71 % |
+| Under 25° / 45°, whole continent at 8 m | 77 / 99 % | 77 / 97 % | 67 / 87 % | 68 / 90 % | 81 / 96 % | 80 / 93 % |
+| Under 25° / 45°, mountains at 1 m | 71 / 99 % | 41 / 84 % | 16 / 40 % | 18 / 55 % | 20 / 80 % | 21 / 64 % |
+| Under 25° / 45°, lowlands at 1 m | 100 / 100 % | 90 / 100 % | 67 / 91 % | 84 / 99 % | 94 / 100 % | 92 / 99 % |
+| Largest gap between tiles | 0.07 m | 0.12 m | 0.13 m | not measured | 0.03 m | 0 m |
+| Same result twice | yes | yes | yes | yes | yes | yes |
+| Whole continent, at its own pixel | 20 s | 55 s | 191 s | + 8 s | 66 s at 8 m | 1 s at 8 m |
+| One 2 × 2 km tile at 1 m from that | 1.6 s | 1.4 s | 0.9 s | 1.3 s | 18 s | 2 s |
+| 16 × 16 km at 1 m, estimated | 2 min | 2.5 min | 4 min | 2.5 min | 20 min | 2 min |
+| The same per km² | 0.5 s | 0.6 s | 1 s | 0.6 s | 4.5 s | 0.5 s |
+| Peak memory, whole continent and two tiles | 3.1 GB | 3.4 GB | 4.6 GB | 1.5 GB after A 7.5× | 5.2 GB | 0.9 GB |
+| Peak GPU memory, reserved | 4.0 GB | 4.0 GB | 4.0 GB | as A 7.5× | none | none |
+
+How to read it: *height* compares the ground with the coarse map, both smoothed
+over 100 m; *high ground* is the overlap of what lies above the rock line;
+*drains* is the share of the land whose water reaches a lake or the sea without
+a hollow deeper than 2 m; *rivers followed* lets water go at each source and
+asks how much of the layout's river it stays within 48 m of. **B is given the
+rivers and lakes, and A and C are not**, so those rows show what would still
+have to be added to A and C, not that B finds them by itself. The *gap between
+tiles* is between two tiles made separately, or for A, a crop made alone and as
+part of the whole. The estimates are those of the two crops times 32, plus the
+pass over the continent.
+
+![The mountains at 2 m a pixel](../images/terrain_detail_mountains.jpg)
+![In the mountains](../images/terrain_detail_mountains_view.jpg)
+![Round Mossbrook at 2 m a pixel](../images/terrain_detail_lowlands.jpg)
+![From near the ground in the lowlands, towards the mountains](../images/terrain_detail_lowlands_view.jpg)
+
+In the slope maps green is under 25°, yellow to orange up to 45°, and red is
+too steep to walk.
+
+**A: what the squeeze does.** One pixel of the model is 30 m of real earth, so
+a continent of 16 km has to be a squeezed bigger one:
+
+| Squeeze | The model's world | Game metres a pixel | Heights divided by | Slopes |
+|---|---|---|---|---|
+| 3.75× | 61 km | 8 | 3.75 | as on earth |
+| 7.5× | 123 km | 4 | 7.5 | as on earth |
+| 15× | 246 km | 2 | 7.5 | twice as steep |
+
+- **3.75×** walks well but is not our continent: the ranges are gone.
+- **7.5×** keeps the ranges and loses what is small: most lakes, and the Moss's
+  valley. **On our layout** (everything wider than about 300 m taken from the
+  coarse map again) brings the ranges back, but moves the coast further, and
+  drains worst of all.
+- **15×** looks best of all, with real ridges and gullies, but only 40 % of
+  the mountain crop is under 45°, and a mountain 2 km wide has the shapes of one
+  30 km wide. With natural slopes its peaks would have to be 14.5 km high in the
+  model's world, which it does not know.
+- It fits in 8 GB of VRAM, and nothing was rented. Its objections are the
+  layout, the rivers and the licence, not the hardware.
+- Its `--snr` setting works **the other way round** than its name says: 0.01
+  follows the sketch closely, 2 mostly ignores it. All runs here use 0.02 for the
+  height.
+
+**Licences** (checked 2026-12-22; not legal advice):
+
+| | Licence | Can we commit terrain made with it? |
+|---|---|---|
+| Landlab, Numba (B) | MIT, BSD | Yes: the terrain is made from our layout only. |
+| Terrain Diffusion's code and weights (A) | MIT; the model card does not name the licences of the training data | See the data below. |
+| Copernicus GLO-30 heights (A's training) | Free to use, change and redistribute, with a notice | Yes, with the notice. |
+| ETOPO 2022 (A's training) | NOAA; its page gives a citation, no licence | Probably. |
+| [WorldClim 2.1](https://www.worldclim.org/about.html) climate (A's training) | Non-commercial use only; **no redistribution without permission** | **Unclear**: whether that reaches what a model trained on it makes is not settled. |
+
+**What B takes for the whole world**:
+
+- One pass over the continent (66 s, 5.2 GB of memory), then 64 tiles of
+  2 × 2 km at 18 s each: about **20 minutes** in one process at 1 m a
+  pixel. Tiles don't depend on each other, so several can run at once, at about
+  2.6 GB each.
+- A tile is eroded with 256 m of its surroundings, which are then thrown away.
+  Two tiles made separately differ by 0.03 m at most where they meet; one of
+  the two has to win on the shared edge.
+- **2 m a pixel loses little**: B's walkable share there is within half a
+  percent of that at 1 m, and the last metre is only noise.
+- Still to do: turn the experiment into a tool of `tools/worldgen/` with tests;
+  make the mountains craggier, and raise the ranges in the layout to make up for
+  what erosion takes off; the shapes of river banks; the materials.
+- Not tried: erosion on top of A's ground, which might have the best of both. It
+  has A's licence question.
+
+#### Repeating the comparison
+
+The scripts are in [`tools/worldgen/experiments/`](../../tools/worldgen/experiments/detail.py).
+They need about 7 GB of Python packages, kept outside the repo, and for A an
+NVIDIA GPU and 1.1 GB of weights, which the first run downloads. The virtual
+environment has its own Python (`uv` installs it), because an upgrade of the
+system's Python breaks one that uses that.
+
+```sh
+D=~/.cache/rpg-worldgen
+python3 -m venv $D/uv && $D/uv/bin/pip install uv
+$D/uv/bin/uv venv --managed-python --python 3.14 $D/venv
+$D/uv/bin/uv pip install --python $D/venv/bin/python -r tools/worldgen/experiments/requirements.txt
+git clone https://github.com/xandergos/terrain-diffusion.git $D/terrain-diffusion
+git -C $D/terrain-diffusion checkout e8dcb4b1a834ab2f6b1a6f5256ed7c9f2f3e8230
+
+P=$D/venv/bin/python
+$P tools/worldgen/experiments/detail.py run --twice      # about 15 minutes
+$P tools/worldgen/experiments/detail.py seams            # do tiles fit?
+$P tools/worldgen/experiments/detail.py compare --docs   # numbers, and the images above
+```
+
+The results go to `world_build/detail/` (gitignored); `facts.json` there has all
+the numbers. The times above were measured on 2026-12-23, with nothing else
+running. [`tests/assets/test_worldgen_detail.gd`](../../tests/assets/test_worldgen_detail.gd)
+tests the parts the measurements stand on, and is pending without the
+environment.
 
 ## World data
 
