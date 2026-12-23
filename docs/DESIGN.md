@@ -254,6 +254,18 @@ settled, move the decision into its concept's file
 - **Live vs. pre-generated content**: how much world content is generated live
   during play versus pre-generated at build time. The current lean is "a lot at
   build time". (See [World building](design/world-building.md).)
+- **How the ground gets its detail**: three ways were compared (#246), and
+  the recommendation is **erosion**: it keeps the layout, its rivers all run to
+  the sea or a lake, and it needs no GPU and no one else's data. An AI model,
+  Terrain Diffusion, makes better mountains, but loses the rivers and lakes and
+  has an open licence question. The owner chooses. (See
+  [Detail for the ground](design/world-building.md#detail-for-the-ground).)
+- **What the ground is in the game**: the addon Terrain3D was tried on the
+  whole continent (#247), and the recommendation is **a mix**: Terrain3D for
+  the ground, 2 m between vertices in regions of 256, with pads, roads and
+  rivers cut into its heights by our own tools when the world is built. The
+  other way is to grow our own terrain code. The owner chooses. (See
+  [The ground in the game](design/world-building.md#the-ground-in-the-game).)
 - **Combat design**: combat exists but is rare. Nothing is designed yet. How
   the player gains moves is recorded in
   [`progression.md`](design/progression.md#fighting); they need a fixed list of

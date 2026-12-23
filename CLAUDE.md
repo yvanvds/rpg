@@ -48,7 +48,7 @@ Run from the repo root, in this order. `godot` is the standard (non-.NET)
 Godot 4.8 binary on `PATH`. All commands are headless and need no display.
 
 1. **Import and script check.** Exits 0 only if the import succeeds and every
-   project script (outside `addons/`) parses:
+   project script (outside `addons/` and any folder with a `.gdignore`) parses:
 
    ```sh
    tools/check_scripts.py

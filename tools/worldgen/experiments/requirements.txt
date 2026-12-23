@@ -1,0 +1,19 @@
+# What detail.py needs (#246), as measured with Python 3.14. The setup is in
+# docs/design/world-building.md, "Repeating the comparison".
+numpy==2.5.5
+scipy==1.18.1
+numba==0.68.1
+pillow==13.0.0
+# Way B, erosion.
+landlab==2.12.0
+# Way A, Terrain Diffusion; its own requirements.txt is mostly for training.
+torch==2.16.0
+torchvision==0.29.2
+diffusers==0.43.0
+ema-pytorch==0.8.5
+infinite-tensor==0.4.0
+safetensors==0.8.0
+h5py==3.16.0
+scikit-image==0.26.0
+matplotlib==3.11.2
+rasterio==1.5.2

@@ -24,7 +24,8 @@ the game does not use them yet, and is still played in Mossbrook's own scene
   judges pictures of it** and says what to change, by the names of its
   features. There is no GUI map tool in the loop.
 - **The order of work**: the heightmap first (the coarse map below, then two
-  trials: how to add detail, #246, and Terrain3D, #247), then the places of
+  trials, done but not decided: [how to add detail](#detail-for-the-ground),
+  #246, and [Terrain3D](#the-ground-in-the-game), #247), then the places of
   cities and towns, then roads. A building generator and the world manager
   come after the terrain.
 - **The direction for playing in it** (decided, not built): our own **world
@@ -120,6 +121,302 @@ How it works, and what later steps can count on:
 The tests are [`tests/assets/test_worldgen.gd`](../../tests/assets/test_worldgen.gd),
 with the asset tests, since this is a build-time tool that CI may lack numpy
 for; there they are pending.
+
+### Detail for the ground
+
+An **experiment** (#246), not a decision: the coarse map has a height every
+16 m, and the ground needs one every metre or two. Three ways to get there were
+run on the same layout, on the owner's machine (RTX 5070 Laptop, 8 GB). The
+choice is an [open question](../DESIGN.md#open-questions).
+
+- **A. Terrain Diffusion** ([the 30 m model](https://huggingface.co/xandergos/terrain-diffusion-30m)):
+  an AI model of the real earth, given our heights and climate as a sketch.
+- **B. Erosion** with [Landlab](https://landlab.github.io/): water, landslides
+  and creeping soil wear the coarse ground down, at 16 and 8 m a pixel for the
+  whole continent, then at 4 and 2 m for each tile; the last metre is noise.
+  Landlab rather than Fastscapelib, which is GPL and not on PyPI.
+- **C. The baseline**: the coarse map with fractal noise.
+
+**Recommended: B.** It keeps the layout, every river of the layout runs in a
+valley to its end, tiles fit together, it needs no GPU, and it is made of
+nothing but our own data. Its weak side is the mountains: rounder than A's, with
+a trace of the grid's directions, and the highest peak is 135 m lower.
+
+![The continent, six ways](../images/terrain_detail_overview.jpg)
+
+Dark blue is water that really gathers on that ground; red is where the layout
+wants its rivers and lakes.
+
+| | A 3.75× | A 7.5× | A 15× | A 7.5×, on our layout | B | C |
+|---|---|---|---|---|---|---|
+| Height: typical gap | 100 m | 61 m | 33 m | 22 m | 21 m | 0 m |
+| High ground | 19 % | 57 % | 81 % | 90 % | 87 % | 100 % |
+| Highest peak (layout: 967 m) | 541 m | 813 m | 1065 m | 1052 m | 832 m | 967 m |
+| Coast moved, median | 304 m | 115 m | 68 m | 208 m | 0 m | 0 m |
+| The four lakes hold water, mean | 32 % | 22 % | 24 % | 55 % | 98 % | 100 % |
+| Drains | 64 % | 46 % | 41 % | 37 % | 100 % | 57 % |
+| Rivers followed, mean of 10 | 10 % | 16 % | 16 % | 30 % | 100 % | 71 % |
+| Under 25° / 45°, whole continent at 8 m | 77 / 99 % | 77 / 97 % | 67 / 87 % | 68 / 90 % | 81 / 96 % | 80 / 93 % |
+| Under 25° / 45°, mountains at 1 m | 71 / 99 % | 41 / 84 % | 16 / 40 % | 18 / 55 % | 20 / 80 % | 21 / 64 % |
+| Under 25° / 45°, lowlands at 1 m | 100 / 100 % | 90 / 100 % | 67 / 91 % | 84 / 99 % | 94 / 100 % | 92 / 99 % |
+| Largest gap between tiles | 0.07 m | 0.12 m | 0.13 m | not measured | 0.03 m | 0 m |
+| Same result twice | yes | yes | yes | yes | yes | yes |
+| Whole continent, at its own pixel | 20 s | 55 s | 191 s | + 8 s | 66 s at 8 m | 1 s at 8 m |
+| One 2 × 2 km tile at 1 m from that | 1.6 s | 1.4 s | 0.9 s | 1.3 s | 18 s | 2 s |
+| 16 × 16 km at 1 m, estimated | 2 min | 2.5 min | 4 min | 2.5 min | 20 min | 2 min |
+| The same per km² | 0.5 s | 0.6 s | 1 s | 0.6 s | 4.5 s | 0.5 s |
+| Peak memory, whole continent and two tiles | 3.1 GB | 3.4 GB | 4.6 GB | 1.5 GB after A 7.5× | 5.2 GB | 0.9 GB |
+| Peak GPU memory, reserved | 4.0 GB | 4.0 GB | 4.0 GB | as A 7.5× | none | none |
+
+How to read it: *height* compares the ground with the coarse map, both smoothed
+over 100 m; *high ground* is the overlap of what lies above the rock line;
+*drains* is the share of the land whose water reaches a lake or the sea without
+a hollow deeper than 2 m; *rivers followed* lets water go at each source and
+asks how much of the layout's river it stays within 48 m of. **B is given the
+rivers and lakes, and A and C are not**, so those rows show what would still
+have to be added to A and C, not that B finds them by itself. The *gap between
+tiles* is between two tiles made separately, or for A, a crop made alone and as
+part of the whole. The estimates are those of the two crops times 32, plus the
+pass over the continent.
+
+![The mountains at 2 m a pixel](../images/terrain_detail_mountains.jpg)
+![In the mountains](../images/terrain_detail_mountains_view.jpg)
+![Round Mossbrook at 2 m a pixel](../images/terrain_detail_lowlands.jpg)
+![From near the ground in the lowlands, towards the mountains](../images/terrain_detail_lowlands_view.jpg)
+
+In the slope maps green is under 25°, yellow to orange up to 45°, and red is
+too steep to walk.
+
+**A: what the squeeze does.** One pixel of the model is 30 m of real earth, so
+a continent of 16 km has to be a squeezed bigger one:
+
+| Squeeze | The model's world | Game metres a pixel | Heights divided by | Slopes |
+|---|---|---|---|---|
+| 3.75× | 61 km | 8 | 3.75 | as on earth |
+| 7.5× | 123 km | 4 | 7.5 | as on earth |
+| 15× | 246 km | 2 | 7.5 | twice as steep |
+
+- **3.75×** walks well but is not our continent: the ranges are gone.
+- **7.5×** keeps the ranges and loses what is small: most lakes, and the Moss's
+  valley. **On our layout** (everything wider than about 300 m taken from the
+  coarse map again) brings the ranges back, but moves the coast further, and
+  drains worst of all.
+- **15×** looks best of all, with real ridges and gullies, but only 40 % of
+  the mountain crop is under 45°, and a mountain 2 km wide has the shapes of one
+  30 km wide. With natural slopes its peaks would have to be 14.5 km high in the
+  model's world, which it does not know.
+- It fits in 8 GB of VRAM, and nothing was rented. Its objections are the
+  layout, the rivers and the licence, not the hardware.
+- Its `--snr` setting works **the other way round** than its name says: 0.01
+  follows the sketch closely, 2 mostly ignores it. All runs here use 0.02 for the
+  height.
+
+**Licences** (checked 2026-12-22; not legal advice):
+
+| | Licence | Can we commit terrain made with it? |
+|---|---|---|
+| Landlab, Numba (B) | MIT, BSD | Yes: the terrain is made from our layout only. |
+| Terrain Diffusion's code and weights (A) | MIT; the model card does not name the licences of the training data | See the data below. |
+| Copernicus GLO-30 heights (A's training) | Free to use, change and redistribute, with a notice | Yes, with the notice. |
+| ETOPO 2022 (A's training) | NOAA; its page gives a citation, no licence | Probably. |
+| [WorldClim 2.1](https://www.worldclim.org/about.html) climate (A's training) | Non-commercial use only; **no redistribution without permission** | **Unclear**: whether that reaches what a model trained on it makes is not settled. |
+
+**What B takes for the whole world**:
+
+- One pass over the continent (66 s, 5.2 GB of memory), then 64 tiles of
+  2 × 2 km at 18 s each: about **20 minutes** in one process at 1 m a
+  pixel. Tiles don't depend on each other, so several can run at once, at about
+  2.6 GB each.
+- A tile is eroded with 256 m of its surroundings, which are then thrown away.
+  Two tiles made separately differ by 0.03 m at most where they meet; one of
+  the two has to win on the shared edge.
+- **2 m a pixel loses little**: B's walkable share there is within half a
+  percent of that at 1 m, and the last metre is only noise.
+- Still to do: turn the experiment into a tool of `tools/worldgen/` with tests;
+  make the mountains craggier, and raise the ranges in the layout to make up for
+  what erosion takes off; the shapes of river banks; the materials.
+- Not tried: erosion on top of A's ground, which might have the best of both. It
+  has A's licence question.
+
+#### Repeating the comparison
+
+The scripts are in [`tools/worldgen/experiments/`](../../tools/worldgen/experiments/detail.py).
+They need about 7 GB of Python packages, kept outside the repo, and for A an
+NVIDIA GPU and 1.1 GB of weights, which the first run downloads. The virtual
+environment has its own Python (`uv` installs it), because an upgrade of the
+system's Python breaks one that uses that.
+
+```sh
+D=~/.cache/rpg-worldgen
+python3 -m venv $D/uv && $D/uv/bin/pip install uv
+$D/uv/bin/uv venv --managed-python --python 3.14 $D/venv
+$D/uv/bin/uv pip install --python $D/venv/bin/python -r tools/worldgen/experiments/requirements.txt
+git clone https://github.com/xandergos/terrain-diffusion.git $D/terrain-diffusion
+git -C $D/terrain-diffusion checkout e8dcb4b1a834ab2f6b1a6f5256ed7c9f2f3e8230
+
+P=$D/venv/bin/python
+$P tools/worldgen/experiments/detail.py run --twice      # about 15 minutes
+$P tools/worldgen/experiments/detail.py seams            # do tiles fit?
+$P tools/worldgen/experiments/detail.py compare --docs   # numbers, and the images above
+```
+
+The results go to `world_build/detail/` (gitignored); `facts.json` there has all
+the numbers. The times above were measured on 2026-12-23, with nothing else
+running. [`tests/assets/test_worldgen_detail.gd`](../../tests/assets/test_worldgen_detail.gd)
+tests the parts the measurements stand on, and is pending without the
+environment.
+
+### The ground in the game
+
+A **trial** (#247), not a decision: can the Godot addon
+[Terrain3D](https://github.com/TokisanGames/Terrain3D) (1.1.0) draw and carry
+the whole continent, or does our own `Terrain` (see [The map](#the-map)) grow to
+do it? The choice is an [open question](../DESIGN.md#open-questions).
+
+**Recommended: a mix.** Terrain3D for the ground itself (mesh, levels of
+detail, textures, holes, collision round the player), with **2 m between
+vertices and regions of 256 × 256 vertices** (512 m); our own tools for what is
+in it. Pads, roads and river beds are cut into the heights and painted when the
+world is built, by a tool of `tools/worldgen/`, instead of at load as today.
+
+- **Why Terrain3D**: the whole continent is in memory at once and loads in
+  1.5 s, a frame stays under 4 ms, everything can be done from a script without the
+  editor or a GPU, and it holds at 8 km from the origin. Growing our own means
+  writing all of that ourselves (see below).
+- **Why 2 m**: 1 m takes four times the memory and disk space and shows little
+  more, as #246 found too. It would fit, if we ever need it.
+- **Why 256**: small regions leave out the most deep sea. 32 × 32 of them, the
+  most Terrain3D takes, are exactly our 16.4 km. A larger world would need
+  regions of 512.
+
+![A mountain top, a valley, the coast, and the corner of the world from 900 m up](../images/terrain3d_views.jpg)
+
+The ground is the coarse map with noise (way C above) and six textures a script
+painted. Rivers and lakes are not in it.
+
+| Whole continent, on the owner's machine | 2 m, regions of 256 | 1 m, regions of 512 |
+|---|---|---|
+| Regions of 512 × 512 m, out of 1024 | 760 | 761 |
+| On disk | 223 MB | 822 MB |
+| Making Terrain3D's files from ours | 3 s | 12 s |
+| Load, before the first frame | 1.5 s | 6.0 s |
+| Memory | 0.7 to 0.9 GB | 2.6 GB |
+| GPU memory | 0.6 GB | 2.5 GB |
+| Frame, mountain top, without / with the sea | 1.9 / 2.6 ms | 1.9 / 2.6 ms |
+| Frame, valley | 2.3 / 2.8 ms | 2.8 / 3.2 ms |
+| Frame, coast | 1.9 / 2.5 ms | 2.2 / 2.9 ms |
+| Frame, over the sea at the edge of the data | 1.6 / 3.6 ms | 1.7 / 3.6 ms |
+
+Frames are at 1920 × 1080 with 4× MSAA and a sun with shadows, drawn but not
+shown, on 2026-12-23 with the laptop **on battery**; on mains the 2 m frames
+were 10 to 20 % shorter. The village's square took 1.3 ms in the same way. An
+empty scene is 0.2 ms of each, and nothing grows on this ground yet: grass and
+trees will cost more than the ground does.
+
+**What we found**
+
+- **From a script**: importing heights (EXR without loss, 16-bit raw to 0.3 mm,
+  or straight from numbers), painting textures, cutting a hole, saving and
+  loading all work with `--headless`. Only pictures need a GPU. The addon's
+  menus and importer are for the editor, and we need none of them. Its option to
+  save 16-bit heights is no use to us: above 512 m its steps are 0.5 m.
+- **Collision** is there only round one target, by default 64 vertices far
+  (128 m at 2 m). Moving it costs 0.5 ms every 32 m walked, and 2 ms after a jump. Collision for
+  the whole world works too, but takes 11 s to build (46 s at 1 m).
+- **An NPC far from the player falls through the ground**: 20 m in 2 s.
+  It has to be put on `Terrain3DData.get_surface_height()`, which costs 1.5 µs
+  and is within 6 cm of what a ray hits (2 cm at 1 m). **Not `get_height()`**:
+  since 1.1 that is the height of the nearest vertex, up to 0.8 m off, although
+  a page of the manual still says otherwise.
+- **Holes** work for the eye, for rays and for navigation, and
+  `get_surface_height()` gives NaN there, as it does outside the regions. Their
+  edge follows the 2 m grid, so a cave mouth needs rocks round it, and walls and
+  a floor behind it: through a bare hole you see the sea far below.
+- **Navigation**, with the village's settings and only the ground, no houses:
+  500 × 500 m takes 4 s to bake, 256 × 256 m 1.1 s, and 128 × 128 m 0.3 s, at
+  1 m as at 2 m. On top of that comes getting the triangles from Terrain3D:
+  0.1 s for 500 m, 0.5 s at 1 m. The addon's own example does all of it on a
+  thread; here it was timed on the main one. So towns are best
+  baked when the world is built, and a bake round the player is for the wilds.
+- **At 8 km from the origin** nothing jitters. The same ground was put at
+  (832, 832) and at (8000, 8000), with a body walking and sprinting over it: it
+  never left the floor in either place, and its steps were nearly as even
+  (0.8 mm against 0.5 mm of change from one tick to the next). The two walks
+  ended up to 0.2 m apart after 80 m, probably because positions are rounded to
+  0.5 mm out there. The pictures differ by 0.3 on
+  a scale of 255 on average, in the finest blades of the grass and the edge of
+  the shadow.
+- **The sea**: outside the regions nothing is drawn, and nothing can be stood
+  on. The ocean mesh covers it to the horizon, with 10 levels of detail and the
+  sky's lower half in the colour of the haze. In its example shader the end of
+  the sea bed showed as a straight edge at 20 m deep; with a murkier sea and
+  regions down to 40 m it is gone. The mesh has one level, so lakes and rivers
+  need water of our own.
+- **The look**: it can be painterly. A ground texture is two tiles, colour with
+  height and normal with roughness, all of one size (1024 × 1024 here); up to 32
+  of them, blended by height, so one shows between the dabs of the other. A
+  colour map tints whole areas, and the shader can be replaced by our own. We
+  need about eight: meadow, dry grass, forest floor, earth, cobble, rock, sand
+  and snow. The trial's six are made by a script, so there is no licence to
+  mind.
+- **Risks**: there is no region streaming; it is planned for 1.2 and exists as
+  drafts (#1004 and #1059 there), and at 2 m we don't need it. `rebase()` for
+  moving the origin (#1060 there) is still open; we don't need that either. In 1.1.0,
+  setting `data_directory` when the terrain is already in the scene tree
+  crashes the game with regions of 256; set it before. That is fixed after 1.1.0
+  (#1072 there).
+
+![The same ground at 1 km and at 11 km from the origin](../images/terrain3d_edge.jpg)
+
+**Our own code instead.** `Terrain` builds a 512 m chunk of 2 m cells in 0.29 s
+(1.2 s with 1 m cells), without any roads or pads in it, on the main thread and
+with a height computed for each vertex. From heights that are stored, a smooth
+chunk takes 0.04 s (0.13 s) for the mesh, and under 1 ms for a
+`HeightMapShape3D`. So chunks round the player are within reach. Still to write
+would be: storing and loading chunks on a thread, levels of detail that join
+without cracks, a far mesh of the whole continent, a shader that blends painted
+textures, holes, and the sea. That is most of what Terrain3D is.
+
+**What adopting it would mean**
+
+- **Licence**: MIT, so it may be in this public repo, with its `LICENSE.txt`, a
+  row in [`CREDITS.md`](../../CREDITS.md) as for GUT, and its notice with the
+  game.
+- **The repo**: a script that names a `Terrain3D` class does not parse without
+  the addon, so every checkout needs it. The whole addon is 60 MB; with only the
+  Linux binaries it is 20 MB, about 6.5 MB compressed, and each update adds
+  about 3 MB of binaries to the history. Committing that, as we do with GUT, is
+  simpler than downloading it in every checkout and in CI. Building the game for
+  another system needs that system's binary.
+- **The world's files** (223 MB, and most change with the layout) do not belong
+  in git. They are built from the layout, as `world_build/` is.
+- **The gates and CI**: with the addon in the project both gates passed and took
+  as long as without it (gate 1 29 to 31 s, gate 2 42 s); its first import adds
+  2 s. That is with no test using it yet. It loads and works with `--headless`
+  in a plain Ubuntu 24.04 container without a GPU, so it should on CI's
+  `ubuntu-latest` too.
+- **Godot upgrades** wait for a Terrain3D release that supports the new version.
+
+#### Repeating the trial
+
+The trial is a Godot project of its own,
+[`tools/trials/terrain3d/`](../../tools/trials/terrain3d/trial.py), which the game
+and the gates don't see (its `.gdignore`). `setup` downloads the addon into
+it, checked against its SHA-256; nothing it downloads or builds is committed.
+
+```sh
+T=tools/trials/terrain3d/trial.py
+$T setup
+for s in 2 1; do $T world --spacing $s; $T measure --spacing $s; $T ground --spacing $s; $T edge --spacing $s; done
+$T own            # our own terrain code
+$T docs           # the images above
+```
+
+It needs numpy, Pillow, `xvfb-run` and an NVIDIA GPU, and takes about 10
+minutes, most of it for the 1 m world. All numbers
+end up in its `build/results.json`.
+[`tests/assets/test_terrain3d_trial.gd`](../../tests/assets/test_terrain3d_trial.gd)
+tests the world it is measured with.
 
 ## World data
 

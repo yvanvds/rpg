@@ -9,7 +9,8 @@ const CHECK_SCRIPTS := "res://tools/check_scripts.py"
 const SCRATCH := "user://test_check_scripts_py/"
 const SCRIPTS := ["a.gd", "scripts/b.gd", "scripts/deep/c.gd", "scripts/deep/d.gd", "tests/e.gd", "tests/f.gd"]
 ## Not project scripts, so never checked.
-const OTHERS := ["addons/x/addon.gd", ".godot/cached.gd", "scripts/notes.txt", "scripts/b.gd.uid"]
+const OTHERS := ["addons/x/addon.gd", ".godot/cached.gd", "scripts/notes.txt", "scripts/b.gd.uid",
+	"tools/trial/.gdignore", "tools/trial/g.gd", "tools/trial/deep/h.gd"]
 
 ## $FAKE_CHECK is mode=script[,script]: fail (Godot exits 1 after two lines of
 ## errors), warn (the same lines, exit 0) or crash (it is killed); the script
@@ -114,11 +115,12 @@ func _checked(processes: Dictionary) -> Array:
 
 
 func test_it_lists_exactly_the_scripts_find_does() -> void:
-	# The gate's command until #184, which checked them one after another.
+	# The gate's command until #184, which checked them one after another, and
+	# without the folders Godot ignores (#247).
 	var root := ProjectSettings.globalize_path("res://")
 	var output := []
-	OS.execute("find", PackedStringArray([root, "-name", "*.gd", "-not", "-path", root + "addons/*",
-		"-not", "-path", root + ".godot/*"]), output)
+	OS.execute("find", PackedStringArray([root, "-type", "d", "-exec", "test", "-e", "{}/.gdignore", ";", "-prune",
+		"-o", "-name", "*.gd", "-not", "-path", root + "addons/*", "-not", "-path", root + ".godot/*", "-print"]), output)
 	var expected: PackedStringArray = output[0].replace(root, "").split("\n", false)
 	expected.sort()
 	assert_gt(expected.size(), 200)
