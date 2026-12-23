@@ -45,7 +45,8 @@ continent. `WorldData` does not read it; the tool below does, and checks it.
 - `fixed_points`: places the layout must respect, each with an `id`, a `name`,
   its place `at` and optionally `about`. One under water is an error. Mossbrook
   is the first: on the west bank of a slow river, the Elderwood on the hills to
-  its north, a pass on its south road. A test checks that. Its position is the
+  its north, a pass on its south road. `tools/worldgen/check_world.py`
+  checks that, on the built map. Its position is the
   village's place in the world; the village scene has not moved.
 - `features`: each has an `id`, a `type`, a `name` and optionally `about` (a
   note), and what its type needs. An **area** is an `outline` (three or more
@@ -119,9 +120,19 @@ How it works, and what later steps can count on:
   and grassland elsewhere; rock and snow come from the height.
 - Whether the layers are committed is decided when the game starts to use them.
 
-The tests are [`tests/assets/test_worldgen.gd`](../../tests/assets/test_worldgen.gd),
-with the asset tests, since this is a build-time tool that CI may lack numpy
-for; there they are pending.
+**The built map is output: no gate and no CI run builds or measures it**
+([Asset lifecycle](assets.md#terrain-and-other-built-worlds)). After a change to
+the layout, build it and check it by hand:
+
+```sh
+tools/worldgen/build_world.py
+tools/worldgen/check_world.py    # rivers, features, Mossbrook's surroundings
+```
+
+The tool's own tests,
+[`tests/assets/test_worldgen.gd`](../../tests/assets/test_worldgen.gd), build a small
+made-up world. They run when something in `tools/worldgen/` changes, and are
+pending where numpy is missing, as it may be in CI.
 
 ### Detail for the ground
 
@@ -266,9 +277,7 @@ $P tools/worldgen/experiments/detail.py compare --docs   # numbers, and the imag
 
 The results go to `world_build/detail/` (gitignored); `facts.json` there has all
 the numbers. The times above were measured on 2026-12-23, with nothing else
-running. [`tests/assets/test_worldgen_detail.gd`](../../tests/assets/test_worldgen_detail.gd)
-tests the parts the measurements stand on, and is pending without the
-environment.
+running. The experiment is done, so it has no tests any more (#269).
 
 ### The ground in the game
 
@@ -420,9 +429,8 @@ $T docs           # the images above
 
 It needs numpy, Pillow, `xvfb-run` and an NVIDIA GPU, and takes about 10
 minutes, most of it for the 1 m world. All numbers
-end up in its `build/results.json`.
-[`tests/assets/test_terrain3d_trial.gd`](../../tests/assets/test_terrain3d_trial.gd)
-tests the world it is measured with.
+end up in its `build/results.json`. The trial is done, so it has no tests any
+more (#269).
 
 ## World data
 

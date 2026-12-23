@@ -40,11 +40,9 @@ how the asset was made.
   directories (licence files, the `ShaderMaterial`s). Hand-made and
   third-party assets elsewhere (MPFB, KayKit, Kenney, Quaternius, fonts) are
   out of its scope, and so are the UI theme files `tools/build_ui_theme.gd`
-  writes from the tokens (see [UI](ui.md)). `tests/assets/test_asset_manifest.gd`
-  fails when a file in a generated-asset directory (`assets/gear/`, `assets/mossbrook_props/`,
-  `assets/mossbrook_items/`, `assets/mossbrook_portraits/`,
-  `assets/characters/base_body/`) is not listed, or when the manifest names a
-  file that doesn't exist; `.import` files are ignored.
+  writes from the tokens (see [UI](ui.md)). The
+  [library check](#the-library-check) fails when the manifest and the files
+  disagree.
 - **At the start** every generated asset was marked `approved`, except the
   amulet (`assets/mossbrook_items/amulet.glb`, its icon and its mask), which
   had a known defect (#71) and was `draft`: its gem and setting had
@@ -103,23 +101,11 @@ how the asset was made.
   iterating on one asset, so that rebuilding it shows only the change you
   made. They are not a requirement: an approved asset is not rebuilt, so
   nothing depends on a rerun reproducing it.
-- **Approved assets are simply assets** (decided on 2026-12-21, #237): they
-  are not tested on every run. The tests of every asset tool (the Blender
-  scripts, the AI pipeline and its cleanup, the `tools/*.gd` generators and
-  renderers, the triage app and the showcases) and every test that measures
-  or rebuilds the assets they made are the **asset tests**, in
-  `tests/assets/`. They leave the normal gate 2 and CI runs, and run only
-  when asked for (`tools/run_tests.py --assets`, or by hand in CI) or when a
-  change touches an asset tool or its outputs: the paths
-  `tools/run_tests.py --asset-paths` prints, for which CI runs them by
-  itself. **A worker on an asset issue runs them** (building, rebuilding or
-  approving an asset, or changing a tool, its data or an asset test); see
-  [`CLAUDE.md`](../../CLAUDE.md#gates). What the game does with assets
-  (loading a style, wearing it, hiding it under headgear, the `replaces`
-  ids, the sidecar's contract, an NPC's sheet) stays in the game tests,
-  kept cheap: one or two assets, not every one on every preset. An approved
-  file is protected by the tools, which refuse to overwrite it without
-  `--force`, not by a test that rebuilds it.
+- **Approved assets are simply assets** (decided on 2026-12-21, #237, and
+  2026-12-23, #269): an approved asset is just a file. No test rebuilds it
+  or measures it again; what is tested, and when, is in
+  [Tests and checks](#tests-and-checks). The tools protect an approved file:
+  they refuse to overwrite it without `--force`.
 
 **Budgets of the AI pipeline's assets** (#88). A cleaned-up model gets as
 few triangles as keep it within an **error tolerance** of the raw scan, not
@@ -245,3 +231,113 @@ from one script per model:
   into many buildings and props.
 - **Tints**: one model in many colours, as the items' tint and the gear
   pieces' three channels already do.
+
+## Tests and checks
+
+Decided by the owner on 2026-12-23 (#269). The library will hold thousands of
+assets, and an approved one has no effect on whether the next change works. So:
+
+| What | When it runs | How long |
+|---|---|---|
+| [The library check](#the-library-check) | with the game tests, on every change | well under a second |
+| [The tests of a tool](#the-tests-of-a-tool) | when that tool changes | seconds; minutes for the Blender cleanup |
+| [The check by hand](#the-check-by-hand) | when you run it, on the assets you name | seconds an asset |
+| The game tests | on every change | see [`CLAUDE.md`](../../CLAUDE.md#gates) |
+
+**A new asset brings no test of its own.** Build it, look at its renders, run
+the check by hand on it, and list it in the manifest. Adding, rebuilding or
+approving an asset runs no tool tests, only the library check.
+
+A test of what the **game** does with an asset (loading a style, wearing it,
+hiding it under headgear, the `replaces` ids, a sidecar's contract, an NPC's
+sheet) is a game test, in `tests/`. It stays cheap: one or two assets, not every
+one on every preset.
+
+### The library check
+
+[`tests/test_asset_manifest.gd`](../../tests/test_asset_manifest.gd) is the only
+test that goes over every asset. It reads the manifest and the lists of files,
+and opens no asset:
+
+- Every file in a generated-asset directory is listed, and every listed file
+  exists, in one of those directories. `.import` files and the cleanup's
+  reports are ignored.
+- Every generated file has a tool, which exists, and a status.
+- A cleaned model is listed with its four files, with the same provenance.
+- The manifest is written as the tools write it.
+
+It takes about 30 ms for 5,000 assets. A new directory of generated assets goes
+in its `GENERATED_DIRS`.
+
+### The check by hand
+
+[`tools/check_asset.gd`](../../tools/check_asset.gd) measures the assets you
+name. It is neither a gate nor part of CI. Run it:
+
+- on a **new or rebuilt asset**, before it is approved;
+- on **everything worn on the base body**, after a change to that body, or after
+  refitting the gear.
+
+```sh
+godot --headless --import                                              # after building it
+godot --headless -s tools/check_asset.gd -- --only hair_topknot --only boiler
+godot --headless -s tools/check_asset.gd -- --worn                     # gear, hair and beards: about 2 minutes
+```
+
+It prints what it measured and each problem, and exits 1 when there is one. The
+limits are the ones the approved assets were held to when they were made, in
+[`tools/asset_checks.gd`](../../tools/asset_checks.gd):
+
+- **Every model**: its triangle budget, its size, standing on the ground.
+- **A gear piece or a hairstyle**: its sidecar, its skin and shapes, and clipping
+  with the body, and of the hair with each chest piece, on the three race
+  presets. Clipping on extreme bodies is only noted.
+- **An AI pipeline model**: what its batch entry asks for, its textures, and the
+  owner's `keep`.
+- **An icon, a portrait or a tree texture**: its size, its tint mask, how it is
+  imported.
+
+It looks at no picture, so it does not replace looking at the renders. A new
+kind of asset gets a function there, tried on a good and a broken sample in
+[`tests/assets/test_check_asset.gd`](../../tests/assets/test_check_asset.gd).
+
+### The tests of a tool
+
+The tests of the tools that make, rent, sort or show assets are in
+`tests/assets/`. Each belongs to a tool in `TOOLS` in
+[`tools/run_tests.py`](../../tools/run_tests.py), which lists the paths the tool is
+made of: its code, the helpers it uses and its tests' samples.
+
+- **They run when the change touches one of those paths**, locally
+  (`tools/run_tests.py`) and in CI, which asks the same script. A helper that
+  several tools use is in the paths of each, so changing it runs the tests of
+  all of them.
+- **They use small samples of their own** (`tests/fixtures/`, or made in the
+  test), or at most a few assets as examples; never the set of approved assets,
+  nor the data those are made from. So
+  `data/trees/`, `tools/blender/hair/`, `asset_batches/`, `data/world/`, the
+  manifest and the verdicts are not in a tool's paths.
+- **A new tool** that will be used again gets an entry in `TOOLS` with its paths
+  and its tests. A tool that is done once its asset is approved, and a trial, go
+  in `WITHOUT_TESTS`.
+  [`tests/test_run_tests_py.gd`](../../tests/test_run_tests_py.gd) fails when a
+  tool is in neither, or uses a helper that is not in its paths.
+- **An experiment** loses its tests once its decision is made. Its scripts stay,
+  as a record.
+- After an upgrade of Blender or Godot, run them all:
+  `tools/run_tests.py --tools all`.
+
+### Terrain and other built worlds
+
+The same rule holds for the ground of the world (#245, #265 to #268). **The built
+world is output**: the gates and CI neither build it nor measure it.
+
+- A terrain tool's tests build a small, made-up area of their own, in seconds
+  (such as `tests/fixtures/worldgen/`), and run when the tool changes.
+- The real continent is checked by the build itself, or by a command run by hand
+  after a build: [`tools/worldgen/check_world.py`](../../tools/worldgen/check_world.py)
+  for the coarse map. A new step adds its checks there, or a script beside it.
+- A change to the layout (`data/world/layout.json`) runs no tests. Build it, run
+  the check, and look at the previews.
+- What the game does with the terrain (loading it, walking on it) is a game test,
+  on one or two tiles.

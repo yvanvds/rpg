@@ -1,7 +1,7 @@
 class_name GearClipping
 extends RefCounted
 ## Finds where a character's body shows through its gear (docs/design/gear.md),
-## for the gear tests. The body and the piece are skinned on the CPU in the
+## for the gear tests and tools/check_asset.gd. The body and the piece are skinned on the CPU in the
 ## skeleton's current pose. From every body vertex the gear does not hide
 ## (outside its hidden zones), a short ray goes out along the vertex normal and
 ## another goes in against it, both cast against the posed piece. The body shows

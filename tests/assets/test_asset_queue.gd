@@ -120,32 +120,6 @@ func test_the_committed_files_are_valid() -> void:
 		assert_eq(result[0], 0, "%s on the repo: %s" % [command, result[1]])
 
 
-## The owner's keep is what approves an AI pipeline asset
-## (docs/design/art-direction.md, "Queue and triage"): in the repo, every
-## approved file with a pipeline provenance belongs to a model whose verdict
-## approves it and was applied. The test sets' models (#139) are committed only
-## once kept.
-func test_every_approved_pipeline_asset_in_the_repo_was_kept() -> void:
-	var manifest: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tools/asset_manifest.json"))
-	var reviews: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tools/asset_reviews.json"))
-	var tags: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(TAGS))["tags"]
-	var checked := 0
-	for path: String in manifest["assets"]:
-		var entry: Dictionary = manifest["assets"][path]
-		if not entry.has("batch"):
-			continue
-		var key := "%s/%s_%d" % [entry["batch"], entry["id"], int(entry["variant"])]
-		if entry["status"] != "approved":
-			assert_false(String(entry["batch"]).begins_with("test3d_"),
-				"%s: only the test sets' kept models are committed (#139)" % path)
-			continue
-		checked += 1
-		var verdict: Dictionary = reviews["verdicts"].get(key, {})
-		assert_eq(tags.get(verdict.get("tag", ""), {}).get("action", ""), "approve", "%s: %s was kept" % [path, key])
-		assert_true(verdict.has("applied"), "%s: the keep on %s was applied" % [path, key])
-	assert_gt(checked, 0, "the repo holds approved pipeline assets")
-
-
 func test_the_vocabulary_is_the_one_decided_in_132() -> void:
 	var tags: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(TAGS))
 	assert_eq(tags["tally_threshold"], 3.0)
@@ -578,26 +552,6 @@ func test_a_retired_kind_is_kept_in_a_taken_request_and_refused_in_a_new_one() -
 	_assert_rejected(["session", "busts_02"], "requests[1] (beard_full): not a valid batch entry: the kind "
 		+ "\"beard\" is retired")
 	assert_false(FileAccess.file_exists(_path("asset_batches/busts_02.json")), "no batch of a retired kind is made")
-
-
-## The owner withdrew the two beard-bust reprompts of #153 (#232): nothing in
-## the repo's queue waits for a retired kind, and the hair and beard kinds and
-## their bust framing are the only ones retired.
-func test_no_waiting_request_in_the_repo_names_a_retired_kind() -> void:
-	var kinds: Dictionary = JSON.parse_string(
-		FileAccess.get_file_as_string("res://tools/asset_pipeline/kinds.json"))["kinds"]
-	var framings: Dictionary = JSON.parse_string(
-		FileAccess.get_file_as_string("res://tools/asset_pipeline/styles.json"))["framing_presets"]
-	var retired: Array = kinds.keys().filter(func(k: String) -> bool: return kinds[k].get("retired", false))
-	assert_eq(retired, ["hair", "beard"])
-	var queue: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://asset_batches/queue.json"))
-	for request: Dictionary in queue["requests"]:
-		if request.has("session"):
-			continue
-		assert_false(request["kind"] in retired, "%s waits for a retired kind" % request["id"])
-		assert_false(framings[request["framing"]].get("retired", false), "%s waits for a retired framing"
-			% request["id"])
-		assert_false(request["id"] in ["beard_mutton_chops", "beard_chin_strap"], "%s was withdrawn" % request["id"])
 
 
 func test_a_duplicate_id_in_the_queue_is_rejected() -> void:

@@ -61,13 +61,16 @@ Godot 4.8 binary on `PATH`. All commands are headless and need no display.
    every script that failed; their errors are just above it.
 
 2. **Unit tests (GUT).** Runs the game tests, every `test_*.gd` directly in
-   `tests/`, shared out over a few Godot processes (shards), each with its
-   own `user://`; exits non-zero when a test fails, or when a script didn't
-   run or ran no tests:
+   `tests/`, and the tests of the asset tools your branch changes (below),
+   shared out over a few Godot processes (shards), each with its own
+   `user://`; exits non-zero when a test fails, or when a script didn't run
+   or ran no tests:
 
    ```sh
-   tools/run_tests.py            # the game tests: every change
-   tools/run_tests.py --assets   # and the asset tests: a change to an asset or its tool
+   tools/run_tests.py                      # every change
+   tools/run_tests.py --only-tools         # without the game tests, while working on a tool
+   tools/run_tests.py --tools all          # every tool's tests: after an upgrade of Blender or Godot
+   tools/run_tests.py --list --only-tools  # which tool tests this change runs, and why
    ```
 
    Run gate 1 first: on a fresh clone with no `.godot/` cache, GUT quits with
@@ -75,50 +78,55 @@ Godot 4.8 binary on `PATH`. All commands are headless and need no display.
    test script that fails to parse. `tools/run_tests.py` fails on both, but
    gate 1 is what shows the error.
 
-**Asset tests** (#237). Once an asset is approved it doesn't change, so the
-tests of the asset tools (`tools/blender/`, `tools/asset_pipeline/`,
-`tools/worldgen/`, the `tools/*.gd` generators and renderers, the triage
-app, the showcases) and the tests that measure or rebuild the assets they
-made are in `tests/assets/`, out of the normal gate 2 and CI runs. **Run gate 2 with `--assets` when your
-change touches an asset tool or an asset**: building, rebuilding or approving
-an asset, or changing a tool, its data, the manifest or a test in
-`tests/assets/`. Those are the paths `tools/run_tests.py --asset-paths`
-prints, by which CI decides too. Where a test goes:
+**Approved assets are not tested** (#269;
+[Tests and checks](docs/design/assets.md#tests-and-checks)). An approved asset
+is just a file: no test rebuilds it or measures it again, and a new asset
+brings no test of its own. Where a test goes:
 
-- A test of an asset tool, or of the assets themselves (their shape, size,
-  budget, clipping, every one of them), goes in `tests/assets/`. A new asset
-  tool's paths go in `ASSET_PATHS` in `tools/run_tests.py`;
-  [`tests/test_run_tests_py.gd`](tests/test_run_tests_py.gd) fails when a
-  tool or file of the manifest, or a tool an asset test names, is missing
-  from it.
-- A test of what the game does with assets (loading a style, wearing it,
-  hiding it under headgear, the `"replaces"` ids, a sidecar's contract, an
-  NPC's sheet) stays with the game tests, and stays cheap: one or two
-  assets, not every one on every preset. Split a script that holds both.
-- A `test_*.gd` anywhere else under `tests/` is in neither set: gate 2
-  refuses to start.
+- **What the game does with an asset** (loading a style, wearing it, hiding it
+  under headgear, the `"replaces"` ids, a sidecar's contract, an NPC's sheet)
+  is a game test, in `tests/`. It stays cheap: one or two assets, not every one
+  on every preset.
+- **An asset tool** (`tools/blender/`, `tools/asset_pipeline/`,
+  `tools/worldgen/`, the `tools/*.gd` generators and renderers, the triage app,
+  the showcases) is tested in `tests/assets/`, on small samples of its own,
+  never on the set of approved assets or their data. Its entry in `TOOLS` in
+  `tools/run_tests.py` lists its test scripts and the paths it is made of:
+  gate 2 and CI run its tests when the change touches one of those. A shared
+  helper is in the paths of every tool that uses it. A change to an asset, its
+  data or the manifest runs none.
+- **A new asset tool** gets an entry in `TOOLS`, or in `WITHOUT_TESTS` when it is
+  a trial or is done once its asset is approved.
+  [`tests/test_run_tests_py.gd`](tests/test_run_tests_py.gd) fails when a tool
+  is in neither, or uses a helper that is not in its paths. A `test_*.gd` that
+  is not a game test or in `TOOLS` never runs: gate 2 refuses to start.
+- **The whole library** has one test,
+  [`tests/test_asset_manifest.gd`](tests/test_asset_manifest.gd), a game test
+  that compares the manifest with the list of files and opens no asset.
+- **Measuring an asset** (triangles, size, standing on the ground, clipping) is
+  done by hand, with `tools/check_asset.gd` (see "Build-time tools").
 
 Measured on the owner's machine (24 cores, so 8 checks at a time, and 12
-shards for the game tests or 4 with `--assets`; Blender installed) with
+shards for the game tests, then 4 for the tool tests; Blender installed) with
 nothing else running: gate 1 takes about 21 s (93 s with one check after
-another, #184), and gate 2 about 45 s with `RPG_SKIP_LLM_TESTS=1` (#239; 93 s
-on 4 shards, 64 s on 6, 55 s on 8), or 360 to 430 s with `--assets` (#237).
-That 45 s was the village walk's, before #242 split it in two; its shards
-now hold about 30 s of scripts each (not yet measured on an idle machine).
+another, #184), and gate 2 about 40 s with `RPG_SKIP_LLM_TESTS=1` (93 s on 4
+shards in #239), plus the tests of the tools that changed: most tools take a
+few seconds, `build_hair` about 25 s, `triage` about 45 s, and `cleanup`, or all
+of them together, 190 to 230 s. (Before #269, with the tests of the approved
+assets, an asset change took 341 s.)
 `tools/run_tests.py` gives the game tests one shard per 2 cores, at most 12,
-because each keeps less than half a core busy; with `--assets` it gives the
-run one per 6 cores, at most 4, because a Blender shard keeps about 4 busy.
+because each keeps less than half a core busy; the tool tests get one per 6
+cores, at most 4, because a Blender shard keeps about 4 busy, and start when
+the game tests are done.
 The live-LLM tests run after the shards, in one
 process with the caller's `user://`; in #181 they added about 235 s. In one
 process (`godot --headless -s addons/gut/gut_cmdln.gd -gdir=res://tests -gexit`,
-as CI runs them; `-gdir=res://tests/assets` for the asset tests), the game
-tests' scripts take about 350 s together. Give a command that runs gate 2 at
-least twice these times before cutting it off.
+as CI runs them), the game tests' scripts take about 350 s together. Give a
+command that runs gate 2 at least twice these times before cutting it off.
 
-Most of the asset tests' time is the tests that run Blender
-(`tests/assets/test_build_hair.gd`, 240 to 300 s, and
-`tests/assets/test_cleanup_*.gd`); the game tests' longest are
-`tests/test_hearing_village.gd`, about 27 s, and the two halves of the
+The longest tool tests are the ones that run Blender
+(`tests/assets/test_cleanup_*.gd`, 90 to 220 s each); the game tests' longest
+are `tests/test_hearing_village.gd`, about 27 s, and the two halves of the
 village walk (`tests/test_village_walk.gd` and
 `tests/test_village_walk_from_workshop.gd`, about 23 s and 20 s; the walk
 was one script of about 42 s until #242). A run takes at least as long as its
@@ -137,13 +145,13 @@ request and on every push to `main`, on `ubuntu-latest`, as two jobs side by
 side, each running gate 2 in one process instead of shards:
 
 - **Import and GUT tests**: gate 1 and the game tests (`-gdir=res://tests`).
-- **Asset tests**: the asset tests (`-gdir=res://tests/assets`), only when
-  the change touches a path `tools/run_tests.py --asset-paths` prints,
-  against the base branch (a pull request) or the commit before (a push).
-  Otherwise it says so and skips them. To run them on a branch anyway, run
-  the workflow by hand (Actions > CI > Run workflow, `asset_tests`). CI has
-  no Blender, so the asset tests that need it skip there: an asset issue
-  runs them locally.
+- **Asset tool tests**: the tests of the tools the change touches, which
+  `tools/run_tests.py --list --only-tools` names, against the base branch (a
+  pull request) or the commit before (a push). When it names none, the job says
+  so and ends: a change to an asset alone runs none. To run every tool's tests
+  on a branch anyway, run the workflow by hand (Actions > CI > Run workflow,
+  `tool_tests`). CI has no Blender, so the tests that need it skip there: a
+  change to such a tool runs them locally.
 
 Each job prints its slowest scripts and fails when GUT ran zero tests. The
 Godot version CI uses is pinned in that file's `GODOT_VERSION`; when the
@@ -197,9 +205,9 @@ own worktree, `~/.cache/work-issues/rpg/lane-<x>` on branch `wi/lane-<x>`
   its 12 shards), against about 65 s for one checkout alone; on 4, 6 and 8
   shards gate 2 took 95, 68 and 59 s there, about as long as alone. The load
   average peaked near 10 on 24 cores, at least 35 GB of the 61 GB of memory
-  stayed available, and no test failed under it. With the Blender tests in
-  (#184, now `--assets`), each lane took about 385 s, the load average
-  peaked near 46 and at least 17 GB stayed available. Don't raise `--jobs`
+  stayed available, and no test failed under it. With every Blender test in
+  (#184; now only the tests of a tool that changed), each lane took about
+  385 s, the load average peaked near 46 and at least 17 GB stayed available. Don't raise `--jobs`
   or `--shards` in a lane.
 - Env for parallel runs, in every command:
   `XDG_DATA_HOME=$HOME/.cache/work-issues/rpg/xdg-data/lane-<x>`,
@@ -286,11 +294,19 @@ status (`draft` or `approved`), in
   you're satisfied with an asset you built, after checking its renders by
   eye, edit its entries to `approved` in the same commit; no tool approves.
 - **Never hand-edit generated output.**
-- **Run the asset tests** (`tools/run_tests.py --assets`, see "Gates") for
-  any change to an asset or an asset tool. They are out of the normal gate 2
-  and CI runs ([Asset lifecycle](docs/design/assets.md), #237), so
-  an asset issue is where they run; CI runs them on its pull request too,
-  without Blender.
+- **Check a new or rebuilt asset by hand** before you approve it, beside looking
+  at its renders, and after a change to the base body check everything worn on it.
+  It measures the sidecar, the triangles, the size, standing on the ground and
+  clipping, and exits 1 on a problem
+  ([The check by hand](docs/design/assets.md#the-check-by-hand), #269):
+
+  ```sh
+  godot --headless -s tools/check_asset.gd -- --only hair_topknot --only boiler
+  godot --headless -s tools/check_asset.gd -- --worn   # gear, hair and beards: about 2 minutes
+  ```
+
+  Don't write a test for the asset. A change to the **tool** runs that tool's
+  tests in gate 2 (see "Gates").
 - **Blender** (4.2 LTS or newer, with the MPFB extension) is a build-time
   dependency, **not a gate**: CI never runs it, and the game never needs it.
   Run a Blender script headless through the wrapper, which checks the version:
@@ -315,8 +331,11 @@ status (`draft` or `approved`), in
   tools/worldgen/build_world.py --docs   # and docs/images/world_overview.jpg
   ```
 
-  After a change to the layout, look at the previews, run it with `--docs`,
-  and commit that image with the layout. The spec's format is in
+  After a change to the layout, look at the previews, run
+  `tools/worldgen/check_world.py` on the result, build it with `--docs`,
+  and commit that image with the layout. The built world is output: no gate
+  builds or measures it
+  ([Terrain and other built worlds](docs/design/assets.md#terrain-and-other-built-worlds)). The spec's format is in
   [`docs/design/world-building.md`](docs/design/world-building.md#the-layout-spec).
 - **The AI asset pipeline** (`tools/asset_pipeline/`, prompt batches in
   `asset_batches/`) runs on a rented GPU, following the runbook

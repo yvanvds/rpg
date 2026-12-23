@@ -4,9 +4,8 @@ extends GutTest
 ## has a user:// of its own; and the run fails when any shard fails, crashes,
 ## runs nothing or leaves a script out. A fake Godot stands in for the real
 ## one: it writes the JUnit results GUT would, and does what $FAKE_GUT says.
-## The asset tests in tests/assets/ run only with --assets, and its asset
-## paths, which decide when CI runs them, hold every asset tool and asset
-## (#237).
+## The tests of an asset tool, in tests/assets/, run only when the change touches
+## that tool, here and in CI, and a change to an asset runs none (#269).
 
 const RUN_TESTS := "res://tools/run_tests.py"
 const RUN_LLM_TESTS := "res://tools/run_llm_tests.sh"
@@ -15,7 +14,11 @@ const TIMES_HOOK := "res://tools/gut_script_times.gd"
 const SLOW_SETUP := "res://tests/fixtures/run_tests/slow_setup.gd"
 const SCRATCH := "user://test_run_tests_py/"
 const ASSETS := "res://tests/assets"
-const MANIFEST := "res://tools/asset_manifest.json"
+const CI := "res://.github/workflows/ci.yml"
+## The scripts in tools/ that have nothing to do with assets: the gates, the
+## weekly run, the UI theme and the graphics settings.
+const NOT_ASSET_TOOLS: Array[String] = ["tools/build_ui_theme.gd", "tools/check_scripts.py", "tools/gut_script_times.gd",
+	"tools/review_graphics_settings.gd", "tools/run_llm_tests.sh", "tools/run_tests.py", "tools/systemd/install.sh"]
 ## Scripts that $FAKE_GUT names in these tests.
 const VICTIM := "tests/test_run_tests_py.gd"
 
@@ -111,7 +114,8 @@ func _run(args: Array, env: Array = [], wrapper: Array = []) -> Array:
 
 
 func _fake_run(mode: String, shards: int = 3, env: Array = []) -> Array:
-	return _run(["--shards", str(shards), "--godot", _scratch("fake_godot")], ["FAKE_GUT=" + mode] + env)
+	return _run(["--tools", "none", "--shards", str(shards), "--godot", _scratch("fake_godot")],
+			["FAKE_GUT=" + mode] + env)
 
 
 ## Puts the scratch `claude` first on PATH and lets the live-LLM tests run.
@@ -119,9 +123,10 @@ func _live_env() -> Array:
 	return ["RPG_SKIP_LLM_TESTS=", "PATH=%s:%s" % [_scratch("bin"), OS.get_environment("PATH")]]
 
 
-## --list's output as {shard: its scripts}.
-func _listed(args: Array, env: Array = [], wrapper: Array = []) -> Dictionary:
-	var result := _run(["--list"] + args, env, wrapper)
+## --list's output for the game tests, or [param tools] (--tools), as {shard:
+## its scripts}.
+func _listed(args: Array, env: Array = [], wrapper: Array = [], tools := "none") -> Dictionary:
+	var result := _run(["--list", "--tools", tools] + args, env, wrapper)
 	assert_eq(result[0], 0, result[1])
 	var shards := {}
 	for line: String in result[1].split("\n", false):
@@ -148,26 +153,50 @@ func _processes() -> Array:
 	return found
 
 
-## The scripts GUT itself finds for -gdir=res://tests (the game tests), or
-## with [param assets] for -gdir=res://tests/assets too.
-func _gut_scripts(assets := false) -> Array:
+## The scripts GUT itself finds for -gdir=res://tests (the game tests), or for
+## [param dir].
+func _gut_scripts(dir := "res://tests") -> Array:
 	var other: Node = autofree(GutMain.new())
-	var found: Array = other._get_files("res://tests", "test_", ".gd")
-	if assets:
-		found.append_array(other._get_files(ASSETS, "test_", ".gd"))
-		found.sort()
-	return found
+	return other._get_files(dir, "test_", ".gd")
 
 
-## The files git tracks that [param specs] (pathspecs) match, from the repo
-## root.
-func _tracked(specs: Array) -> PackedStringArray:
-	var argv := PackedStringArray(["-C", ProjectSettings.globalize_path("res://"), "ls-files", "--"])
-	for spec: String in specs:
-		argv.append(spec)
+## What the Python expression [param code] is, with run_tests.py as rt. It may
+## hold no double quote: OS.execute() passes it through a shell.
+func _python(code: String) -> Variant:
 	var output := []
-	assert_eq(OS.execute("git", argv, output, true), 0, "git ls-files: %s" % "".join(output))
-	return PackedStringArray("".join(output).split("\n", false))
+	var exit := OS.execute("python3", PackedStringArray(["-B", "-c", "import json, sys\nsys.path.insert(0, sys.argv[1])\n"
+			+ "import run_tests as rt\nprint(json.dumps(%s))" % code, ProjectSettings.globalize_path("res://tools")]),
+			output, true)
+	assert_eq(exit, 0, "".join(output))
+	return JSON.parse_string("".join(output))
+
+
+## run_tests.py's TOOLS: {tool: {tests, paths}}.
+func _tools() -> Dictionary:
+	return _python("rt.TOOLS")
+
+
+## The scripts of [param names], tools in TOOLS, sorted, from the repo root.
+func _tests_of(names: Array) -> Array:
+	var tools := _tools()
+	var scripts := []
+	for name: String in names:
+		for script: String in tools[name].tests:
+			scripts.append("tests/assets/" + script)
+	scripts.sort()
+	return scripts
+
+
+## The files of the repo, as git lists them: tracked or new, not ignored.
+func _repo_files() -> PackedStringArray:
+	var output := []
+	assert_eq(OS.execute("git", PackedStringArray(["-C", ProjectSettings.globalize_path("res://"), "ls-files", "--cached",
+			"--others", "--exclude-standard"]), output, true), 0, "git ls-files")
+	var files := {}
+	for path in "".join(output).split("\n", false):
+		if FileAccess.file_exists("res://" + path):
+			files[path] = true
+	return PackedStringArray(files.keys())
 
 
 func _live_scripts() -> Array:
@@ -186,22 +215,26 @@ func test_the_shards_together_have_every_script_gut_finds_once() -> void:
 	assert_eq(_listed(["--shards", "4"]), _listed(["--shards", "4"]), "they are dealt out the same way every time")
 
 
-func test_the_asset_tests_run_only_with_assets() -> void:
-	var assets := _gut_scripts(true).filter(func(path: String) -> bool: return path.begins_with(ASSETS + "/"))
-	assert_gt(assets.size(), 20, "tests/assets/ has the asset tests")
-	for path: String in assets:
+func test_the_tool_tests_are_apart_from_the_game_tests() -> void:
+	var tool_tests := _gut_scripts(ASSETS)
+	assert_gt(tool_tests.size(), 15, "tests/assets/ has the tool tests")
+	for path: String in tool_tests:
 		assert_false(path in _gut_scripts(), "GUT's -gdir=res://tests leaves %s out" % path)
-	var listed := _all_scripts(_listed(["--shards", "4"]))
-	assert_eq(listed.filter(func(path: String) -> bool: return path in assets), [], "the game tests have none of them")
-	for count in [1, 4]:
-		assert_eq(_all_scripts(_listed(["--shards", str(count), "--assets"])), _gut_scripts(true),
-				"with --assets, %d shards have both sets, each script once" % count)
+	for count: int in [1, 4]:
+		var all := _listed(["--shards", str(count)], [], [], "all")
+		assert_eq(all.size(), 2 * count, "each set has %d shards of its own" % count)
+		assert_eq(_all_scripts(all), _sorted(_gut_scripts() + tool_tests), "every script of both sets, once")
+	assert_eq(_all_scripts(_listed(["--only-tools"], [], [], "all")), _sorted(tool_tests))
+	assert_eq(_all_scripts(_listed(["--only-tools"], [], [], "cull,queue")), _res(_tests_of(["cull", "queue"])))
+	var unknown := _run(["--list", "--tools", "cull,anvil"])
+	assert_eq(unknown[0], 2, unknown[1])
+	assert_string_contains(unknown[1], "no tool anvil; --tools takes all, none, changed or any of asset_manifest, ")
 
 
 ## Without --shards, the game tests get one shard per 2 cores, at most 12, and
-## a run with --assets one per 6, at most 4 (#239): a shard of game tests
-## keeps less than half a core busy, one that runs Blender about 4. Checked
-## with run_tests.py on as many of the CPUs this process may use as there are.
+## the tool tests one per 6, at most 4 (#239): a shard of game tests keeps less
+## than half a core busy, one that runs Blender about 4. Checked with
+## run_tests.py on as many of the CPUs this process may use as there are.
 func test_the_default_shards_follow_the_cores_and_the_set() -> void:
 	if OS.execute("sh", PackedStringArray(["-c", "command -v taskset"])) != 0:
 		pending("taskset is not available")
@@ -216,65 +249,320 @@ func test_the_default_shards_follow_the_cores_and_the_set() -> void:
 		var wrapper := ["taskset", "-c", ",".join(cpus.slice(0, cores))]
 		assert_eq(_listed([], [], wrapper).size(), clampi(floori(cores / 2.0), 1, 12),
 				"the game tests on %d cores" % cores)
-		assert_eq(_listed(["--assets"], [], wrapper).size(), clampi(floori(cores / 6.0), 1, 4),
-				"--assets on %d cores" % cores)
+		assert_eq(_listed(["--only-tools"], [], wrapper, "all").size(), clampi(floori(cores / 6.0), 1, 4),
+				"the tool tests on %d cores" % cores)
 
 
-## A copy of run_tests.py in a scratch checkout with a test script in each
-## set and one in neither (tests/fixtures/): it refuses to start.
+func test_the_tool_tests_run_after_the_game_tests() -> void:
+	var result := _run(["--tools", "cull,worldgen", "--shards", "2", "--godot", _scratch("fake_godot")])
+	assert_eq(result[0], 0, result[1])
+	var last_game := 0.0
+	var first_tool := INF
+	var ran := []
+	for process: Dictionary in _processes():
+		if process.scripts[0].begins_with("tests/assets/"):
+			first_tool = minf(first_tool, process.started)
+			ran.append_array(process.scripts)
+		else:
+			last_game = maxf(last_game, process.ended)
+	assert_eq(_sorted(ran), _tests_of(["cull", "worldgen"]))
+	assert_gt(first_tool, last_game, "Blender does not load the machine while the game tests run")
+	var failed := _run(["--tools", "cull", "--only-tools", "--godot", _scratch("fake_godot")],
+			["FAKE_GUT=fail=tests/assets/test_asset_cull.gd"])
+	assert_eq(failed[0], 1, "a failing tool test fails the run: %s" % failed[1])
+	var nothing := _run(["--tools", "none", "--only-tools", "--godot", _scratch("fake_godot")])
+	assert_eq(nothing[0], 0, nothing[1])
+	assert_string_contains(nothing[1], "nothing to run")
+
+
+func _sorted(list: Array) -> Array:
+	var copy := list.duplicate()
+	copy.sort()
+	return copy
+
+
+## [param paths], from the repo root, as res:// ones.
+func _res(paths: Array) -> Array:
+	return paths.map(func(path: String) -> String: return "res://" + path)
+
+
+## Runs git in the scratch checkout; returns its output.
+func _git(args: Array) -> String:
+	var argv := PackedStringArray(["-C", _scratch("checkout"), "-c", "user.name=test", "-c", "user.email=test@example.invalid",
+			"-c", "commit.gpgsign=false", "-c", "init.defaultBranch=main", "-c", "core.hooksPath=/dev/null"])
+	for arg: String in args:
+		argv.append(arg)
+	var output := []
+	assert_eq(OS.execute("git", argv, output, true), 0, "git %s: %s" % [" ".join(args), "".join(output)])
+	return "".join(output).strip_edges()
+
+
+## Writes [param text] to [param path] in the scratch checkout.
+func _edit(path: String, text: String) -> void:
+	DirAccess.make_dir_recursive_absolute(_scratch("checkout").path_join(path).get_base_dir())
+	_write_program("checkout/" + path, text)
+
+
+func _commit(message: String) -> String:
+	_git(["add", "-A"])
+	_git(["commit", "-q", "-m", message])
+	return _git(["rev-parse", "HEAD"])
+
+
+## A git checkout with the real run_tests.py, a game test, every tool test (each
+## empty), three tools, an asset and the manifest, committed on main.
+func _make_checkout() -> void:
+	DirAccess.make_dir_recursive_absolute(_scratch("checkout"))
+	_edit("tools/run_tests.py", FileAccess.get_file_as_string(RUN_TESTS))
+	_edit("tests/test_game.gd", "extends GutTest\n")
+	for path: String in _tests_of(_tools().keys()):
+		_edit(path, "extends GutTest\n")
+	for path: String in ["tools/asset_pipeline/cull.py", "tools/asset_pipeline/batch.py", "tools/worldgen/noise.py",
+			"tools/asset_manifest.json", "assets/hair/crest.glb"]:
+		_edit(path, "one\n")
+	_git(["init", "-q"])
+	_commit("main")
+
+
+## The tool tests the scratch checkout's run_tests.py chooses.
+func _chosen(args: Array = []) -> Array:
+	var argv := PackedStringArray(["-B", _scratch("checkout/tools/run_tests.py"), "--list", "--only-tools", "--shards", "1"])
+	for arg: String in args:
+		argv.append(arg)
+	var output := []
+	assert_eq(OS.execute("python3", argv, output), 0, "".join(output))
+	return _sorted(Array("".join(output).split("\n", false)).map(func(line: String) -> String:
+			return line.get_slice("://", 1)))
+
+
+func test_a_change_to_a_tool_runs_only_that_tools_tests() -> void:
+	_make_checkout()
+	var cull := _tests_of(["cull"])
+	assert_eq(_chosen(), [], "nothing changed")
+	_edit("tools/asset_pipeline/cull.py", "two\n")
+	assert_eq(_chosen(), cull, "an edit that is not committed")
+	_git(["checkout", "-q", "-b", "work"])
+	_commit("cull")
+	assert_eq(_chosen(), cull, "and one that is, on a branch")
+	_edit("tools/worldgen/new_step.py", "new\n")
+	assert_eq(_chosen(), _sorted(cull + _tests_of(["worldgen"])), "a new file of another tool too")
+	_commit("worldgen")
+	assert_eq(_chosen(["--base", "HEAD^"]), _tests_of(["worldgen"]), "against the commit before")
+	assert_eq(_chosen(["--tools", "none"]), [])
+
+	# What main has gained since is not this branch's change.
+	_git(["checkout", "-q", "main"])
+	_edit("tools/asset_pipeline/batch.py", "two\n")
+	_commit("batch")
+	_git(["checkout", "-q", "work"])
+	assert_eq(_chosen(), _sorted(cull + _tests_of(["worldgen"])))
+	_git(["checkout", "-q", "main"])
+	_git(["mv", "tools/worldgen/noise.py", "tools/noise.py"])
+	assert_eq(_chosen(), _tests_of(["worldgen"]), "a file moved out of a tool")
+	_git(["branch", "-q", "-m", "main", "trunk"])
+	assert_eq(_chosen(), _tests_of(_tools().keys()), "with no main to compare with, every tool's")
+
+
+func test_a_change_to_an_asset_runs_no_tool_tests() -> void:
+	_make_checkout()
+	_edit("assets/hair/crest.glb", "rebuilt\n")
+	_edit("assets/hair/mohawk.glb", "new\n")
+	_edit("tools/asset_manifest.json", "with the new one\n")
+	assert_eq(_chosen(), [], "an asset rebuilt, a new one and their manifest")
+	for path: String in ["assets/hair/hair_crest/hair_crest.glb", "assets/generated/x_01/lamp_1.glb.import",
+			"tools/asset_manifest.json", "tools/asset_reviews.json", "tools/blender/hair/hair_crest.json",
+			"data/trees/oak.json", "data/world/layout.json", "asset_batches/queue.json", "asset_batches/lamps_01.json",
+			"scripts/characters/hair_style.gd", "tests/test_items.gd", "docs/DESIGN.md"]:
+		assert_eq(_python("rt.tests_of_change(['%s'])" % path), {}, "%s is part of no tool" % path)
+
+
+func test_a_shared_helper_runs_the_tests_of_every_tool_that_uses_it() -> void:
+	var users := {
+		"tools/asset_pipeline/batch.py": ["cleanup", "cull", "pipeline", "queue", "triage"],
+		"tools/blender/run.sh": ["blender", "build_hair", "cleanup", "triage"],
+		"tools/asset_manifest.gd": ["asset_manifest", "check_asset", "generate_trees"],
+		"tools/blender/asset_manifest.py": ["asset_manifest", "build_hair", "cleanup", "pipeline", "queue", "triage"],
+		"tools/gear_clipping.gd": ["check_asset"],
+		"tests/assets/cleanup_test.gd": ["build_hair", "cleanup"],
+	}
+	for path: String in users:
+		var chosen: Dictionary = _python("rt.tests_of_change(['%s'])" % path)
+		assert_eq(_sorted(chosen.keys()), users[path], path)
+		for tool: String in chosen:
+			assert_eq(_sorted(chosen[tool][0]), _tests_of([tool]), "all the tests of %s" % tool)
+	assert_eq(_python("rt.tests_of_change(['tests/assets/test_cleanup_props.gd'])"),
+			{"cleanup": [["tests/assets/test_cleanup_props.gd"], "tests/assets/test_cleanup_props.gd"]},
+			"a test script that changed runs alone")
+
+
+## The regular expressions that find what a file of a tool uses: in Python the
+## modules it imports, in GDScript what it loads and the classes it names.
+func _uses(path: String, files: PackedStringArray, classes: Dictionary) -> Array:
+	var source := FileAccess.get_file_as_string("res://" + path)
+	var used := []
+	if path.ends_with(".py"):
+		for found in RegEx.create_from_string("(?m)^\\s*(?:import|from) (\\w+)").search_all(source):
+			for folder: String in [path.get_base_dir(), "tools/blender", "tools/asset_pipeline"]:
+				if folder.path_join(found.get_string(1) + ".py") in files:
+					used.append(folder.path_join(found.get_string(1) + ".py"))
+					break
+	else:
+		for found in RegEx.create_from_string("(?:load\\(|path=)\"res://((?:tools|tests|scripts/debug|scenes/debug)/[^\"]+)\"") \
+				.search_all(source):
+			used.append(found.get_string(1))
+		for name: String in classes:
+			if RegEx.create_from_string("(?m)^[^#]*\\b%s\\b" % name).search(source) != null and classes[name] != path:
+				used.append(classes[name])
+	return used
+
+
+## Every tool is in run_tests.py's lists, with all that it uses, so a change to
+## it is never missed.
+func test_every_tool_and_what_it_uses_is_listed() -> void:
+	var files := _repo_files()
+	var tools := _tools()
+	var untested: Array = _python("rt.WITHOUT_TESTS")
+	# {path: the files it names}, for every path of a tool.
+	var specs := {}
+	for name: String in tools:
+		for path: String in tools[name].paths:
+			specs[path] = []
+	for path: String in untested:
+		specs[path] = []
+	# As run_tests.py's matches() reads them.
+	for spec: String in specs:
+		var pattern := RegEx.create_from_string("^" + spec.replace(".", "\\.").replace("*", "[^/]*") + "(/.*)?$")
+		for path in files:
+			if pattern.search(path) != null:
+				specs[spec].append(path)
+		assert_gt(specs[spec].size(), 0, "%s names a file" % spec)
+
+	var classes := {}
+	for path in files:
+		if path.ends_with(".gd") and (path.begins_with("tools/") or path.begins_with("tests/assets/")):
+			var found := RegEx.create_from_string("(?m)^class_name (\\w+)").search(
+					FileAccess.get_file_as_string("res://" + path))
+			if found != null:
+				classes[found.get_string(1)] = path
+	assert_has(classes, "GearClipping")
+	assert_has(classes, "CleanupTest")
+
+	var listed := {}
+	var owned := {}
+	for name: String in tools:
+		var mine := {}
+		for spec: String in tools[name].paths:
+			for path: String in specs[spec]:
+				mine[path] = true
+		for script: String in tools[name].tests:
+			var path := "tests/assets/" + script
+			assert_true(path in files, "%s exists" % path)
+			assert_false(owned.has(path), "%s belongs to one tool" % path)
+			owned[path] = true
+			mine[path] = true
+		for path: String in mine:
+			listed[path] = true
+			if path.get_extension() in ["py", "gd", "tscn"] and not path.begins_with("addons/"):
+				for used: String in _uses(path, files, classes):
+					assert_true(mine.has(used), "%s uses %s, so that is one of the paths of %s" % [path, used, name])
+	assert_eq(_sorted(owned.keys()), _gut_scripts(ASSETS).map(func(path: String) -> String:
+			return path.trim_prefix("res://")), "every script in tests/assets/ belongs to a tool")
+	for spec: String in untested:
+		for path: String in specs[spec]:
+			assert_false(listed.has(path), "%s is without tests, so in no tool" % path)
+			listed[path] = true
+	for path in files:
+		if path.begins_with("tools/") and path.get_extension() in ["py", "gd", "sh"]:
+			assert_ne(listed.has(path), path in NOT_ASSET_TOOLS,
+					"%s is in TOOLS or WITHOUT_TESTS (tools/run_tests.py)" % path)
+
+
+## The shell script of ci.yml's step that chooses the tests.
+func _ci_step() -> String:
+	var script := ""
+	var state := 0
+	for line in FileAccess.get_file_as_string(CI).split("\n"):
+		if state == 0 and line.strip_edges() == "- name: Which tests run":
+			state = 1
+		elif state == 1 and line.strip_edges() == "run: |":
+			state = 2
+		elif state == 2:
+			if line != "" and not line.begins_with("          "):
+				break
+			script += line.substr(10) + "\n"
+	return script
+
+
+## The options ci.yml's step gives GUT in the scratch checkout, for the job
+## [param job] of the event [param event].
+func _ci_options(event: String, job := "tools", before := "", asked := "") -> String:
+	var out := _scratch("github_output")
+	DirAccess.remove_absolute(out)
+	# In a file: OS.execute() with output goes through a shell, which would
+	# read the script's quotes and variables itself.
+	_write_program("step.sh", _ci_step())
+	var output := []
+	var code := OS.execute("env", PackedStringArray(["-C", _scratch("checkout"), "GITHUB_EVENT_NAME=" + event,
+			"GITHUB_OUTPUT=" + out, "SET=" + job, "BEFORE=" + before, "ASKED=" + asked, "bash", "-eo", "pipefail",
+			_scratch("step.sh")]), output, true)
+	assert_eq(code, 0, "".join(output))
+	var line := FileAccess.get_file_as_string(out).strip_edges()
+	assert_true(line.begins_with("options="), line)
+	return line.trim_prefix("options=")
+
+
+## GUT's option for the tests of [param names], the tools.
+func _gtest(names: Array) -> String:
+	return "-gtest=" + ",".join(_res(_tests_of(names)))
+
+
+## CI's own step, run as it is written: it asks run_tests.py, so it chooses as a
+## local run does.
+func test_ci_runs_the_tests_of_the_tools_that_changed() -> void:
+	assert_string_contains(_ci_step(), "tools/run_tests.py --list")
+	_make_checkout()
+	var every := _ci_options("workflow_dispatch", "tools", "", "true")
+	assert_eq(_sorted(every.trim_prefix("-gtest=").split(",")), _res(_tests_of(_tools().keys())), "all, when asked for")
+	assert_eq(_ci_options("workflow_dispatch", "tools", "", "false"), "", "or none")
+	assert_eq(_ci_options("push"), every, "a push of a new branch has no commit before it")
+
+	# A pull request is tested as its merge into the base branch.
+	_git(["checkout", "-q", "-b", "work"])
+	_edit("tools/asset_pipeline/cull.py", "two\n")
+	_commit("cull")
+	_edit("assets/hair/crest.glb", "rebuilt\n")
+	_commit("asset")
+	_git(["checkout", "-q", "main"])
+	_edit("tools/worldgen/noise.py", "two\n")
+	var base := _commit("worldgen, on main")
+	_git(["merge", "-q", "--no-ff", "-m", "merge", "work"])
+	assert_eq(_ci_options("pull_request"), _gtest(["cull"]), "only what the pull request changes")
+	assert_eq(_ci_options("pull_request", "game"), "-gdir=res://tests", "the other job runs the game tests")
+	_git(["remote", "add", "origin", _scratch("checkout")])
+	assert_eq(_ci_options("push", "tools", base), _gtest(["cull"]), "a push against the commit before it")
+
+	_edit("assets/hair/mohawk.glb", "new\n")
+	_edit("tools/asset_manifest.json", "with the new one\n")
+	_commit("an asset")
+	assert_eq(_ci_options("pull_request"), "", "an asset runs no tool tests")
+	assert_eq(_ci_options("pull_request", "game"), "-gdir=res://tests")
+
+
+## A test script that is in neither set, or in no tool, would never run: a copy
+## of run_tests.py in a scratch checkout refuses to start.
 func test_a_test_script_in_neither_set_stops_the_run() -> void:
-	var root := _scratch("checkout")
-	for folder in ["tools", "tests/assets", "tests/fixtures"]:
-		DirAccess.make_dir_recursive_absolute(root.path_join(folder))
-	var source := FileAccess.get_file_as_string(RUN_TESTS)
-	_write_program("checkout/tools/run_tests.py", source)
-	for path in ["tests/test_game.gd", "tests/assets/test_asset.gd"]:
-		_write_program("checkout/" + path, "extends GutTest\n")
-	var argv := PackedStringArray([root.path_join("tools/run_tests.py"), "--list", "--assets", "--shards", "1"])
+	_make_checkout()
+	var argv := PackedStringArray([_scratch("checkout/tools/run_tests.py"), "--list", "--tools", "cull", "--shards", "1"])
 	var output := []
 	assert_eq(OS.execute("python3", argv, output, true), 0, "".join(output))
-	assert_eq("".join(output).split("\n", false), PackedStringArray(["shard-1 res://tests/assets/test_asset.gd",
-			"shard-1 res://tests/test_game.gd"]), "each set's script")
-	_write_program("checkout/tests/fixtures/test_stray.gd", "extends GutTest\n")
-	output = []
-	assert_eq(OS.execute("python3", argv, output, true), 2, "".join(output))
-	assert_string_contains("".join(output), "in neither the game tests (tests/) nor the asset tests (tests/assets/): "
-			+ "tests/fixtures/test_stray.gd")
-
-
-## The paths CI runs the asset tests for (#237): each names a file, and
-## together they hold every tool and every file of the asset manifest, and
-## every tool and debug scene an asset test names.
-func test_the_asset_paths_hold_every_asset_tool_and_asset() -> void:
-	var result := _run(["--asset-paths"])
-	assert_eq(result[0], 0, result[1])
-	var specs := Array(result[1].strip_edges().split("\n", false))
-	assert_has(specs, "tests/assets", "the asset tests themselves")
-	for spec: String in specs:
-		assert_gt(_tracked([spec]).size(), 0, "%s names a file git tracks" % spec)
-	var covered := {}
-	for path in _tracked(specs):
-		covered[path] = true
-	var manifest: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(MANIFEST))
-	var named := {}
-	for path: String in manifest.assets:
-		named[path] = true
-		named[manifest.assets[path].tool] = true
-	for path: String in manifest.hand_made:
-		named[path] = true
-	var tool_path := RegEx.create_from_string("res://((?:tools|scenes/debug|scripts/debug)/[\\w/.-]+\\.\\w+)")
-	for file in DirAccess.get_files_at(ASSETS):
-		if file.ends_with(".gd"):
-			for found in tool_path.search_all(FileAccess.get_file_as_string(ASSETS.path_join(file))):
-				named["res://" + found.get_string(1)] = true
-	var tracked := {}
-	for path in _tracked(["."]):
-		tracked[path] = true
-	assert_gt(named.size(), 200, "the manifest's files and tools, and what the asset tests name")
-	for path: String in named:
-		var file := path.trim_prefix("res://")
-		if tracked.has(file):
-			assert_true(covered.has(file), "%s is an asset path" % file)
+	assert_eq("".join(output).split("\n", false), PackedStringArray(["shard-1 res://tests/test_game.gd",
+			"tools-1 res://tests/assets/test_asset_cull.gd"]), "each set's script")
+	for stray: String in ["tests/fixtures/test_stray.gd", "tests/assets/test_new_tool.gd"]:
+		_edit(stray, "extends GutTest\n")
+		output = []
+		assert_eq(OS.execute("python3", argv, output, true), 2, "".join(output))
+		assert_string_contains("".join(output), "so never run: " + stray)
+		DirAccess.remove_absolute(_scratch("checkout").path_join(stray))
 
 
 func test_live_llm_tests_run_on_their_own_after_the_shards() -> void:
@@ -346,10 +634,10 @@ func test_it_refuses_user_data_in_the_checkout_or_under_tmp() -> void:
 func test_it_refuses_a_second_run_in_the_same_checkout() -> void:
 	# The first run's fake Godot holds the lock while it starts the second,
 	# with the first one's XDG_DATA_HOME, not its own shard's.
-	_write_program("nested_godot", ("#!/bin/sh\nXDG_DATA_HOME='%s' '%s' --shards 1 --godot '%s' > '%s' 2>&1\n"
+	_write_program("nested_godot", ("#!/bin/sh\nXDG_DATA_HOME='%s' '%s' --tools none --shards 1 --godot '%s' > '%s' 2>&1\n"
 		+ "echo $? >> '%s'\nexit 1\n") % [_scratch("data"), ProjectSettings.globalize_path(RUN_TESTS),
 		_scratch("fake_godot"), _scratch("second.txt"), _scratch("second.txt")])
-	_run(["--shards", "1", "--godot", _scratch("nested_godot")])
+	_run(["--tools", "none", "--shards", "1", "--godot", _scratch("nested_godot")])
 	var second := FileAccess.get_file_as_string(_scratch("second.txt"))
 	assert_string_contains(second, "another run is active in this checkout")
 	assert_eq(second.strip_edges().get_slice("\n", 1), "2", "and it exits 2")

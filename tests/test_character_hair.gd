@@ -2,10 +2,8 @@ extends GutTest
 ## Hairstyles and beards as the game wears them (#43;
 ## scripts/characters/hair_style.gd, character_hair.gd; docs/design/hair.md), on
 ## one or two styles. The styles themselves, which tools/blender/build_hair.py
-## wrote to assets/hair/, are measured by the asset tests (#237):
-## tests/assets/test_hair_catalogue.gd (every style), test_short_hair.gd,
-## test_long_hair.gd, test_tied_hair.gd, test_braided_hair.gd and
-## test_beards.gd. Covered here:
+## wrote to assets/hair/, are approved and not measured again (#269); a new one
+## is, by hand, with tools/check_asset.gd. Covered here:
 ##
 ## - A sidecar must say it is soft and drawn in strands: the rigid fit and
 ##   the material without strands, the bust cuts', are gone (#228). And it

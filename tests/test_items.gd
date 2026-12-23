@@ -2,8 +2,8 @@ extends GutTest
 ## The item data (data/items/), the Item class and how items look
 ## (ItemVisuals, the models in res://assets/mossbrook_items/ and their
 ## icons, and gear drawn as its gear piece in up to three tints):
-## docs/design/items.md. The models and icons themselves are measured by
-## an asset test (#237), tests/assets/test_item_models.gd.
+## docs/design/items.md. The models and icons themselves are approved and
+## not measured again (#269); tools/check_asset.gd does that by hand.
 
 const WorldDataScript := preload("res://scripts/world/world_data.gd")
 const BASE_TYPE_IDS: Array[String] = ["blade", "spear", "hammer", "staff", "gauntlet", "goggles", "amulet",

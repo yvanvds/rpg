@@ -136,7 +136,10 @@ no hairstyle is cut from a bust any more, and #206 retired the bust cut
   (`CharacterAppearance.joint_move`). The joint offsets are translations only: the cranium's
   scale (`"head"` in `blend_shapes.json`) stays in the shapes, as taking it
   out made the ears' shapes bigger.
-- **What the tests hold it to** (`tests/assets/test_long_hair.gd`): on the human,
+- **What it was held to** when it was approved. No test measures it again
+  (#269); [the check by hand](assets.md#the-check-by-hand) holds a new style to
+  the limits per level in the poses below, but not to those at the ends of the
+  sliders, nor to the tighter ones under the breastplate's collar. On the human,
   elf and dwarf presets, standing, with the head turned 45 degrees either
   way and at four points of the walk, in each chest piece: at LOD0 at most
   0.5% of a style's vertices lie more than 3 mm under the skin, and at most

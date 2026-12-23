@@ -4,7 +4,7 @@ extends GutTest
 ## requires KHR_mesh_quantization unless an extension claims it, and reads
 ## one once it is registered. The editor plugin that registers it for the
 ## import is enabled in project.godot. The procedural hair's files are such
-## files, and the game wears them (tests/assets/test_long_hair.gd), so the import
+## files, and the game wears them (tests/test_character_hair.gd), so the import
 ## took them.
 
 const STYLE := "res://assets/hair/hair_side_braid.glb"

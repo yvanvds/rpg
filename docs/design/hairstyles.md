@@ -108,10 +108,11 @@ cut, whose id still names it (`"replaces"`), and whose cut files are gone
   owner had the affected styles rebuilt, the approved ones included, and on
   2026-12-21 approved every procedural hairstyle and beard as they are
   now: all are `approved`.
-- **What the tests hold them to** (the asset tests
-  `tests/assets/test_short_hair.gd` and the tool's
-  `tests/assets/test_build_hair.gd`; the old ids in
-  `tests/test_character_hair.gd`): soft, in strands, riding the joints,
+- **What they were held to** when they were approved. No test measures them
+  again (#269); [the check by hand](assets.md#the-check-by-hand) holds a new or
+  rebuilt style to what every style shares (the skin, the levels' budget, the
+  clipping), not to the shape of each one. The old ids are in
+  `tests/test_character_hair.gd`. Soft, in strands, riding the joints,
   their levels within the budget; the old ids still name them, and all 25
   hairstyle ids the creator offered before #203 still load and are worn;
   head pieces hide them; above the chin they follow the head alone, so they
@@ -191,8 +192,8 @@ replaces a bust cut, whose id still names it
   head; the low ponytail and the half-up knot's hair hang past the collar,
   so the head takes the hair on it along and the hair below the collar
   stays with the chest as the head turns.
-- **What the tests hold them to** (`tests/assets/test_tied_hair.gd`; the old ids
-  in `tests/test_character_hair.gd`; the tool in `tests/assets/test_build_hair.gd`):
+- **What they were held to** when they were approved (the old ids are in
+  `tests/test_character_hair.gd`):
   soft, in strands, riding the joints, their levels within the budget;
   the old ids name them; head pieces hide them; above the chin they stay
   on the head as it turns, as the body walks and as the legs' length moves
@@ -256,9 +257,8 @@ stops at the shoulders but the bob, which is cut at the chin by design:
   nearly all of it above the chin; the others hang past the collar, so the
   head takes the hair on it along and the hair below the collar stays
   with the chest as the head turns.
-- **What the tests hold them to** (`tests/assets/test_braided_hair.gd`; the old
-  ids in `tests/test_character_hair.gd`; the tool in `tests/assets/test_build_hair.gd`,
-  the mirrored braid too): soft, in strands, riding the joints, their
+- **What they were held to** when they were approved (the old ids are in
+  `tests/test_character_hair.gd`): soft, in strands, riding the joints, their
   levels within the budget; the old ids name them, and none of the 25
   hairstyle ids the creator offered before #203 names a bust cut any more;
   head pieces hide them; above the chin they stay on the head as it turns,
@@ -442,16 +442,14 @@ general, for the hair to come (#204) as much as the beards:
   | `beard_braided` | 14,247 | 4,558 | 1,706 |
   | `beard_wild_long` | 15,735 | 4,679 | 1,203 |
 
-- **What the tests hold them to** (`tests/assets/test_beards.gd`, as the game
-  wears them; `tests/assets/test_build_hair.gd`, the tool; the old ids and
-  wearing one in `tests/test_character_hair.gd`): the moustache covers
+- **What they were held to** when they were approved (the old ids and
+  wearing one are in `tests/test_character_hair.gd`): the moustache covers
   the middle of the upper lip and reaches up to the base of the nose and
   no higher than its tip; no beard lies over the nose; the long wild
   beard hangs well down the chest, and below the neck no beard reaches out
   past the chest; each follows the jaw, chin and mouth sliders, and above
   the mouth it stays on the head as it turns; the long beard lies on the
-  breastplate, not under it, standing and walking
-  (`tests/assets/test_beards.gd`). On the three
+  breastplate, not under it, standing and walking. On the three
   presets, standing and at two points of the walk, at LOD0 at most 2% of a
   beard's vertices lie more than 3 mm under the skin (measured: 0.1% since
   #230; 0.8%, 1.2% in #205), and at most 2% have a chest piece in front of

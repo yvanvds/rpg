@@ -47,15 +47,15 @@ Run the unit tests ([GUT](https://github.com/bitwes/Gut)), headless, in a few
 processes at once (Linux, needs Python 3):
 
 ```sh
-tools/run_tests.py            # the game tests
-tools/run_tests.py --assets   # and the asset tests, for a change to an asset or its tool
+tools/run_tests.py               # the game tests, and the tests of the asset tools you changed
+tools/run_tests.py --tools all   # the game tests, and the tests of every asset tool
 ```
 
 Or in one process, which takes a few times as long:
 
 ```sh
 godot --headless -s addons/gut/gut_cmdln.gd -gdir=res://tests -gexit          # the game tests
-godot --headless -s addons/gut/gut_cmdln.gd -gdir=res://tests/assets -gexit   # the asset tests
+godot --headless -s addons/gut/gut_cmdln.gd -gdir=res://tests/assets -gexit   # the tests of the asset tools
 ```
 
 The tests can also be run from the GUT panel in the editor. The full set of
