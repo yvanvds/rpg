@@ -345,7 +345,8 @@ world is output**: the gates and CI neither build it nor measure it.
   [`tools/worldgen/check_ground.py`](../../tools/worldgen/check_ground.py) for the
   detailed ground, and
   [`tools/worldgen/check_regions.gd`](../../tools/worldgen/check_regions.gd) for its
-  painted regions. A new step adds its checks there, or a script beside it.
+  painted regions. [`tools/worldgen/build_water.py`](../../tools/worldgen/build_water.py)
+  checks its own water. A new step adds its checks there, or a script beside it.
 - A change to the layout (`data/world/layout.json`) runs no tests. Build it, run
   the check, and look at the previews.
 - What the game does with the terrain (loading it, walking on it) is a game test,

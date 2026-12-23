@@ -1,10 +1,14 @@
 extends RefCounted
-## The built regions of the continent (build_regions.py), for the tools that look
-## at them: check_regions.gd and render_regions.gd.
+## The built regions of the continent (build_regions.py), for what shows them or looks
+## at them: check_regions.gd, render_regions.gd and scenes/debug/world_walk.tscn. Their
+## water is in built_water.gd.
 
 const TEXTURES := "res://assets/ground/ground_textures.tres"
 const MATERIAL := "res://assets/ground/ground_material.tres"
 const WORLD := "res://world_build"
+## Of the haze, for a view of kilometres; the village's is thicker.
+const FOG := 0.00006
+const SHADOWS := 400.0
 
 
 ## What terrain.json of the built [param world] says; empty when there is none.
@@ -31,3 +35,16 @@ static func open(world: String) -> Terrain3D:
 	terrain.assets = load(TEXTURES)
 	terrain.data_directory = world.path_join("terrain")
 	return terrain
+
+
+## The game's light and sky, for a view of kilometres: with less haze, down to below
+## the horizon, and shadows that reach farther. The caller adds it to the tree.
+static func light() -> Node:
+	var made: Node = load("res://scenes/env/world_environment.tscn").instantiate()
+	# Not the one that every scene shares.
+	var look: Environment = made.environment.duplicate(true)
+	look.fog_density = FOG
+	look.sky.sky_material.ground_bottom_color = look.sky.sky_material.ground_horizon_color
+	made.environment = look
+	made.get_node(^"Sun").directional_shadow_max_distance = SHADOWS
+	return made

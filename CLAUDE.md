@@ -349,6 +349,11 @@ status (`draft` or `approved`), in
   25 s; check them with `godot --headless -s tools/worldgen/check_regions.gd`. The
   textures are generated assets, which **the owner approves**; see
   [The ground's regions](docs/design/world-building.md#the-grounds-regions).
+- **The water and the walk** (#268): `tools/worldgen/build_water.py` makes the lakes
+  and rivers for that ground, in 4 s, and checks that they fit. Then
+  `godot --path . scenes/debug/world_walk.tscn -- --at mirrormere` walks on the
+  continent, from any place of the layout or `x,z`; see
+  [A walk on the continent](docs/design/world-building.md#a-walk-on-the-continent).
 - **The AI asset pipeline** (`tools/asset_pipeline/`, prompt batches in
   `asset_batches/`) runs on a rented GPU, following the runbook
   [`docs/ASSET_PIPELINE.md`](docs/ASSET_PIPELINE.md). **Rent a GPU or spend

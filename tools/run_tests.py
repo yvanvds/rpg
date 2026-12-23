@@ -180,6 +180,12 @@ TOOLS = {
         "tests": ["test_worldgen.gd", "test_worldgen_ground.gd", "test_worldgen_regions.gd"],
         "paths": ["tools/worldgen/*.py", "tools/worldgen/*.gd", "tools/worldgen/requirements.txt", "tests/fixtures/worldgen"],
     },
+    "world_walk": {
+        "tests": ["test_world_walk.gd"],
+        "paths": ["scenes/debug/world_walk.tscn", "scripts/debug/world_walk.gd", "tools/measure_world_walk.gd",
+                  "scripts/world/ground_height.gd", "scenes/world/water.gdshader", "scenes/world/water_material.tres",
+                  "tools/worldgen/built_regions.gd", "tools/worldgen/built_water.gd"],
+    },
     "asset_showcase": {
         "tests": ["test_asset_showcase.gd"],
         "paths": ["scenes/debug/asset_showcase.tscn", "scripts/debug/asset_showcase.gd"],
@@ -254,7 +260,8 @@ SECONDS = {
     "tests/assets/test_vast_session.gd": 15,
     "tests/assets/test_worldgen.gd": 5,
     "tests/assets/test_worldgen_ground.gd": 122,
-    "tests/assets/test_worldgen_regions.gd": 17,
+    "tests/assets/test_worldgen_regions.gd": 27,
+    "tests/assets/test_world_walk.gd": 11,
 }
 
 # The same rule as tools/run_llm_tests.sh --list and tests/llm_test.gd.

@@ -29,7 +29,8 @@ the game does not use them yet, and is still played in Mossbrook's own scene
   [detailed ground](#the-detailed-ground) below are built (#265, #266, #273), and
   so are the painted [regions](#the-grounds-regions) for
   [Terrain3D](#the-ground-in-the-game), which draws the ground in the game (#264,
-  #267). A scene to walk on them comes next (#268).
+  #267), and the [water](#the-water) (#268). One can already
+  [walk on it](#a-walk-on-the-continent), in a scene of its own.
 - **The direction for playing in it** (decided, not built): our own **world
   manager**, which loads only what is near the player, and house **interiors
   without a loading screen**.
@@ -335,6 +336,67 @@ godot --headless -s tools/check_asset.gd -- --only rock_albedo
   copy of itself in the distance, so that its tiles don't show on a mountain, and
   textures lie on steep ground without being stretched.
 
+### The water
+
+```sh
+tools/worldgen/build_water.py    # after build_ground.py: 4 s, and it checks its own work
+```
+
+It makes the surfaces of the lakes and rivers (#268), in `world_build/water/`
+(gitignored, 13 MB), from the heights and `water.json` of the
+[detailed ground](#the-detailed-ground), whose environment it needs. The sea is not
+in them: that is Terrain3D's ocean mesh.
+
+- **The water has its vertices where the ground has them**, and goes on to the first
+  ones that are dry. So it always ends inside its banks. Only the middle of a lake has
+  larger triangles. The four lakes and ten rivers are 98 meshes, one for each
+  512 × 512 m with water in it, of 437,000 triangles together.
+- **The build checks itself**, and writes nothing if something is wrong: no water
+  ends in the open, and every river has water at its level all along. After a new
+  ground, build it again; the walk below says so when it is of another ground.
+- **To load it**, see [`built_water.gd`](../../tools/worldgen/built_water.gd): a
+  `MeshInstance3D` for each mesh, and the settings of the sea. The water has no
+  collision, and there is no swimming yet: one walks on the bed.
+- **The look** is [`water.gdshader`](../../scenes/world/water.gdshader): ripples that
+  run with the river, white where it falls fast, and clear only at the edge, so that
+  the stones of a river's bed hardly show. Far away, where the ground is drawn in
+  triangles wider than a river, the water is drawn slightly nearer than it is, or
+  the ground would cover it in patches.
+
+### A walk on the continent
+
+```sh
+godot --path . scenes/debug/world_walk.tscn                              # at Mossbrook
+godot --path . scenes/debug/world_walk.tscn -- --at mirrormere           # at a place of the layout
+godot --path . scenes/debug/world_walk.tscn -- --at 1200,-300 --look 90  # at x,z, looking east
+```
+
+A development scene (#268), apart from the village: the built ground with its water,
+and the game's own player and controls. Nothing grows or stands on it yet. Without a
+built world it says which commands build one.
+
+- **Every fixed point and feature of the layout is a place**, by its id: the highest
+  peak of a range, the shore of a lake or a coast, the bank of a river halfway, and of
+  the others the middle. **P** opens the list of them.
+- **F flies**, at 60 m/s where the camera looks, and 300 m/s with sprint; jump rises.
+  F again lands. Past the last region there is no ground, so there one flies by itself.
+- **[`GroundHeight`](../../scripts/world/ground_height.gd)** gives the height of the
+  ground anywhere, for what stands farther from the player than the collision
+  reaches (about 128 m). It is `get_surface_height()`, never `get_height()`, and says
+  so where there is no ground: in a hole, and outside the regions.
+- **Frame times**, at 1920 × 1080 with the default graphics settings (4× MSAA), of the
+  whole scene with the player, on the owner's laptop (RTX 5070 Laptop, on mains,
+  2026-12-23): **mountain top 3.4 ms, valley 3.4 ms, coast 2.8 ms**; on the shore of a
+  lake 3.2 ms. The cap of 60 fps leaves 16.7 ms. To measure again, with pictures:
+
+  ```sh
+  xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . -s tools/measure_world_walk.gd -- --out DIR
+  ```
+
+Its test, [`tests/assets/test_world_walk.gd`](../../tests/assets/test_world_walk.gd),
+walks over a small world that it makes itself, and runs in CI too. The water's tests
+are in [`test_worldgen_regions.gd`](../../tests/assets/test_worldgen_regions.gd).
+
 ### Detail for the ground
 
 **Decided by the owner on 2026-12-23: erosion with Landlab** (B below), not
@@ -491,8 +553,8 @@ and paint them, when the world is built, instead of at load as today.
 The addon is in the project (#264; its version, what we left out and how to
 update it are in [Tech choices](tech.md)), and the continent's
 [regions](#the-grounds-regions) are built for it (#267), but the game does not use it
-yet: **the village still uses our own `Terrain`** (see [The map](#the-map)). A
-scene to walk on the continent comes with #268. What
+yet: **the village still uses our own `Terrain`** (see [The map](#the-map)).
+There is a scene of its own to [walk on the continent](#a-walk-on-the-continent) (#268). What
 follows is the trial it was decided on (#247): can Terrain3D (1.1.0) draw and
 carry the whole continent, or does our own `Terrain` grow to do it?
 

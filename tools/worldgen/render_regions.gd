@@ -9,9 +9,10 @@ extends SceneTree
 ##
 ## A view is a name, the camera's x and z, how high it stands above the ground, and
 ## where it looks: degrees from north over east, and up. It has the game's light,
-## with less haze, and the sea. Lakes and rivers are dry, as the regions are only the ground.
+## with less haze, and the sea. Lakes and rivers have their water if build_water.py has run.
 
 const BuiltRegions := preload("res://tools/worldgen/built_regions.gd")
+const BuiltWater := preload("res://tools/worldgen/built_water.gd")
 const VIEWS := {
 	"mountain": [-706.0, -4806.0, 6.0, 262.0, -14.0],
 	"plain": [2300.0, 1200.0, 3.0, 75.0, -4.0],
@@ -20,8 +21,6 @@ const VIEWS := {
 	"coast": [-2560.0, 4215.0, 6.0, 125.0, -8.0],
 }
 const SIZE := Vector2i(1920, 1080)
-## Of the haze, for a view of kilometres; the village's is thicker.
-const FOG := 0.00006
 
 
 func _init() -> void:
@@ -58,12 +57,7 @@ func _run() -> void:
 		return
 	DirAccess.make_dir_recursive_absolute(out)
 
-	var light: Node = load("res://scenes/env/world_environment.tscn").instantiate()
-	root.add_child(light)
-	var look: Environment = light.environment
-	look.fog_density = FOG
-	look.sky.sky_material.ground_bottom_color = look.sky.sky_material.ground_horizon_color
-	light.get_node("Sun").directional_shadow_max_distance = 400.0
+	root.add_child(BuiltRegions.light())
 	root.msaa_3d = Viewport.MSAA_4X
 	root.size = SIZE
 	var terrain := BuiltRegions.open(world)
@@ -75,10 +69,8 @@ func _run() -> void:
 	terrain.set_camera(camera)
 	# Enough rings of the mesh to see across the whole world.
 	terrain.mesh_lods = 7
-	terrain.ocean_mesh_lods = 10
-	terrain.ocean_enabled = true
-	for setting: Array in [["sea_level", BuiltRegions.facts(world).sea_level], ["height_scale", 0.4], ["visible_depth", 25.0], ["foam_height", 1.0]]:
-		terrain.ocean_material.set_shader_parameter(setting[0], setting[1])
+	BuiltWater.add_sea(terrain, BuiltRegions.facts(world).sea_level)
+	root.add_child(BuiltWater.open(world))
 
 	for view: String in views if not views.is_empty() else VIEWS:
 		var place: Array = views.get(view, VIEWS.get(view))

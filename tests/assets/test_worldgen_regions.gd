@@ -3,7 +3,9 @@ extends GutTest
 ## ground's regions"): tools/worldgen/build_regions.py gives the heights of the
 ## ground back, paints each biome with its texture, steep ground with rock, beaches
 ## with sand and river beds with stones, and leaves deep sea out. And
-## tools/worldgen/check_regions.gd finds what is wrong with built regions. It uses a
+## tools/worldgen/check_regions.gd finds what is wrong with built regions. On the same
+## ground, tools/worldgen/build_water.py makes the lakes and rivers (#268), which end
+## inside their banks. It uses a
 ## small island of its own, whose ground is the coarse map with the water cut in,
 ## without the erosion, which would take minutes; never the continent, which is
 ## output and is checked by hand (#269). It needs the virtual environment of "The
@@ -11,6 +13,8 @@ extends GutTest
 
 const BuiltRegions := preload("res://tools/worldgen/built_regions.gd")
 const BUILD := "res://tools/worldgen/build_regions.py"
+const BuiltWater := preload("res://tools/worldgen/built_water.gd")
+const WATER := "res://tools/worldgen/build_water.py"
 const CHECK := "res://tools/worldgen/check_regions.gd"
 const SMALL := "res://tests/fixtures/worldgen/layout.json"
 const SCRATCH := "user://test_worldgen_regions/"
@@ -279,3 +283,105 @@ func test_without_a_whole_ground_it_builds_nothing() -> void:
 	assert_eq(result[0], 2, result[1])
 	assert_string_contains(result[1], "1 tiles of the ground are not built: x1z0")
 	assert_false(result[1].contains("Traceback"), result[1])
+
+
+func _build_water(world: String) -> Array:
+	return _run("python3", ["-B", ProjectSettings.globalize_path(WATER), "--world", _scratch(world)])
+
+
+func test_the_lakes_and_rivers_have_water_at_their_level_up_to_their_banks() -> void:
+	if not _island():
+		return
+	var result := _build_water("island")
+	assert_eq(result[0], 0, result[1])
+	assert_eq(BuiltWater.facts(_scratch("island")).ground, "made_up")
+	var water: Node3D = autofree(BuiltWater.open(_scratch("island")))
+	# Vertex -> its level, and side of a triangle -> how many triangles have it.
+	var levels := {}
+	var sides := {}
+	var uphill := 0
+	for part: MeshInstance3D in water.get_children():
+		var arrays := part.mesh.surface_get_arrays(0)
+		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var triangles: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		var places: Array[Vector2i] = []
+		for i in vertices.size():
+			var at := part.position + vertices[i]
+			places.append(Vector2i(roundi((at.x + HALF) / PIXEL), roundi((at.z + HALF) / PIXEL)))
+			if absf(levels.get(places[i], at.y) - at.y) > 0.001:
+				fail_test("two meshes have different levels at %s" % at)
+			levels[places[i]] = at.y
+		for i in range(0, triangles.size(), 3):
+			var a := places[triangles[i]]
+			var b := places[triangles[i + 1]]
+			var c := places[triangles[i + 2]]
+			uphill += int(Vector2(b - a).cross(c - a) <= 0)
+			for side: Array in [[a, b], [b, c], [c, a]]:
+				side.sort()
+				sides[side] = sides.get(side, 0) + 1
+	assert_gt(levels.size(), 1000)
+	assert_eq(uphill, 0, "all triangles have their front above")
+
+	# Where the water ends, it is inside the bank, or it has come down to the sea.
+	var ends := 0
+	var gaps := PackedStringArray()
+	for side: Array in sides:
+		if sides[side] == 1:
+			ends += 1
+			for at: Vector2i in side:
+				if _ground(at.x, at.y) < levels[at] - 0.01 and levels[at] > 0.35:
+					gaps.append(str(_place(at.x, at.y)))
+	assert_gt(ends, 1000)
+	assert_eq(gaps.slice(0, 10), PackedStringArray(), "places where water ends above the ground")
+
+	var facts: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(_scratch("island/ground/water.json")))
+	assert_eq(facts.lakes.size(), 2)
+	for lake: Dictionary in facts.lakes:
+		var found := levels.values().filter(func(level: float) -> bool: return absf(level - lake.level) < 0.001)
+		assert_gt(found.size(), 500, "%s is at its level" % lake.id)
+	assert_eq(facts.rivers.size(), 4)
+	for river: Dictionary in facts.rivers:
+		var worst := 0.0
+		for i in range(1, river.points.size() - 1):
+			var point: Array = river.points[i]
+			if point[2] < 0.35:
+				continue
+			var at := Vector2i(roundi((point[0] + HALF) / PIXEL), roundi((point[1] + HALF) / PIXEL))
+			# The nearest vertex is up to 1.5 m away, on water that falls.
+			var fall := absf(river.points[i - 1][2] - river.points[i + 1][2]) / maxf(Vector2(river.points[i - 1][0] - river.points[i + 1][0], river.points[i - 1][1] - river.points[i + 1][1]).length(), 1.0)
+			worst = maxf(worst, absf(levels.get(at, -INF) - point[2]) - 6.0 * fall)
+		assert_lt(worst, 0.1, "%s is at its level all along" % river.id)
+
+
+func test_the_same_ground_gives_the_same_water() -> void:
+	if not _island():
+		return
+	var files := {}
+	for run in 2:
+		var result := _build_water("island")
+		assert_eq(result[0], 0, result[1])
+		for file: String in ["water.bin", "water.json"]:
+			var sum := FileAccess.get_sha256(_scratch("island/water").path_join(file))
+			assert_eq(files.get_or_add(file, sum), sum, file)
+
+
+func test_water_that_does_not_fit_its_ground_is_not_built() -> void:
+	if not _island():
+		return
+	assert_eq(_build_water("no_world")[0], 2, "without any ground")
+	OS.execute("cp", PackedStringArray(["-r", _scratch("island"), _scratch("leaking")]))
+	OS.execute("rm", PackedStringArray(["-rf", _scratch("leaking/water")]))
+	# A quarter of the island 3 m lower: its rivers and lakes stand above their banks.
+	var path := _scratch("leaking/ground/height_x0z0.npy")
+	var bytes := FileAccess.get_file_as_bytes(path)
+	var header := bytes.slice(0, 10 + bytes.decode_u16(8))
+	var heights := bytes.slice(header.size()).to_float32_array()
+	for i in heights.size():
+		heights[i] -= 3.0
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_buffer(header + heights.to_byte_array())
+	file.close()
+	var result := _build_water("leaking")
+	assert_eq(result[0], 1, result[1])
+	assert_string_contains(result[1], "the water ends in the open at")
+	assert_false(DirAccess.dir_exists_absolute(_scratch("leaking/water")), "nothing is written")

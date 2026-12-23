@@ -1,0 +1,93 @@
+// The water of the continent's lakes and rivers (#268; docs/design/world-building.md,
+// "The water"), on the meshes of tools/worldgen/build_water.py. The sea is Terrain3D's
+// ocean; the colours here are chosen to go with it.
+//
+// - Its ripples run the way the water does: UV is that way, in m/s east and south.
+//   Two copies of the noise, half a period apart, take turns, so that it can run on
+//   without being pulled out of shape. In a lake they only drift with the wind.
+// - It hides the ground more the deeper it is, and at its very edge not at all, so the
+//   shore has no hard line.
+// - Fast water is white.
+// - Far away the ground is drawn in triangles larger than a river, which would come through
+//   the water, or bury it. So from there on the water is opaque, and drawn as if it were
+//   a little nearer.
+//
+// The meshes go on under the banks, so nothing has to fit to the centimetre. They are
+// drawn after the sea (render_priority in water_material.tres), which lies under the rivers near
+// the coast.
+shader_type spatial;
+render_mode cull_disabled, shadows_disabled, specular_schlick_ggx;
+
+uniform vec3 deep_color : source_color = vec3(0.075, 0.16, 0.19);
+uniform vec3 shallow_color : source_color = vec3(0.2, 0.33, 0.32);
+uniform vec3 foam_color : source_color = vec3(0.8, 0.86, 0.86);
+// Metres of water that one sees through: to where it is nearly opaque.
+uniform float clear_depth : hint_range(0.1, 20.0) = 0.75;
+uniform float opacity : hint_range(0.0, 1.0) = 0.985;
+// Metres of depth over which the edge fades in.
+uniform float edge : hint_range(0.01, 1.0) = 0.12;
+uniform sampler2D ripples : filter_linear_mipmap_anisotropic, repeat_enable;
+// Metres that a copy of the noise covers.
+uniform float ripple_size : hint_range(1.0, 64.0) = 7.0;
+uniform float ripple_strength : hint_range(0.0, 1.0) = 0.22;
+uniform vec2 wind = vec2(0.25, 0.12);
+// Seconds that a copy runs before it starts again.
+uniform float period : hint_range(0.5, 10.0) = 3.0;
+// From which speed on, in m/s, water has white in it, and where it is mostly white.
+uniform float white_from : hint_range(0.0, 10.0) = 1.0;
+uniform float white_at : hint_range(0.0, 10.0) = 4.5;
+// How much of that is in flecks, not even.
+uniform float flecks : hint_range(0.0, 8.0) = 2.4;
+
+// Metres from the camera where that begins, and where it is complete; and how much
+// nearer it is then, as a part of the distance.
+uniform float far_from : hint_range(0.0, 5000.0) = 200.0;
+uniform float far_at : hint_range(0.0, 5000.0) = 900.0;
+uniform float far_nearer : hint_range(0.0, 0.1) = 0.012;
+
+uniform sampler2D depth_texture : hint_depth_texture, repeat_disable, filter_nearest;
+
+varying vec3 world_place;
+varying vec3 world_normal;
+
+void vertex() {
+	world_place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	world_normal = NORMAL;
+	// Nearer along the line of sight: at the same place on the screen.
+	vec3 seen = (VIEW_MATRIX * vec4(world_place, 1.0)).xyz;
+	POSITION = PROJECTION_MATRIX * vec4(seen * (1.0 - far_nearer * smoothstep(far_from, far_at, length(seen))), 1.0);
+}
+
+vec3 ripple(vec2 place, vec2 run, float phase) {
+	// Each turn starts elsewhere in the noise, so the same pattern does not come back.
+	vec2 start = vec2(0.37, 0.61) * floor(TIME / period + phase);
+	return texture(ripples, (place - run * fract(TIME / period + phase) * period) / ripple_size + start).xyz;
+}
+
+void fragment() {
+	vec2 run = UV + wind;
+	float turn = abs(fract(TIME / period) * 2.0 - 1.0);
+	vec3 noise = mix(ripple(world_place.xz, run, 0.0), ripple(world_place.xz, run, 0.5), turn);
+	float speed = length(UV);
+
+	// How deep the water is here, straight down, at what one sees through it.
+	float depth = textureLod(depth_texture, SCREEN_UV, 0.0).r;
+	vec4 behind = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, depth, 1.0);
+	float below = max(world_place.y - (INV_VIEW_MATRIX * vec4(behind.xyz / behind.w, 1.0)).y, 0.0);
+	below += 10.0 * smoothstep(far_from, far_at, length(VERTEX));
+
+	// Far away the ripples are smaller than a pixel.
+	float far = smoothstep(60.0, 900.0, -VERTEX.z);
+	vec2 bend = (noise.xy * 2.0 - 1.0) * ripple_strength * (1.0 + 0.4 * speed) * (1.0 - 0.8 * far);
+	NORMAL = normalize(mat3(VIEW_MATRIX) * normalize(world_normal + vec3(bend.x, 0.0, bend.y)));
+
+	float fast = clamp((speed - white_from) / (white_at - white_from), 0.0, 1.0);
+	// Over broad patches that stay where they are, as over boulders.
+	float patches = texture(ripples, world_place.xz / ripple_size * 0.23).x - 0.5;
+	float white = 0.85 * smoothstep(0.3, 0.9, fast * 0.8 + (noise.x + noise.y - 1.0 + patches) * flecks * step(0.001, fast));
+	float murk = 1.0 - exp(-3.0 * below / clear_depth);
+	ALBEDO = mix(mix(shallow_color, deep_color, murk), foam_color, white);
+	ALPHA = max(mix(0.45, opacity, murk), white) * smoothstep(0.0, edge, below);
+	ROUGHNESS = mix(mix(0.12, 0.35, far), 0.9, white);
+	SPECULAR = mix(0.5, 0.1, white);
+}

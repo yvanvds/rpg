@@ -1,0 +1,311 @@
+extends GutTest
+## End-to-end: the walk on the built continent (scenes/debug/world_walk.tscn, #268),
+## with the game's player on a small world that this test builds itself: 1 x 1 km of
+## hills, with a lake, a river, a mountain, a hole and the sea. The player walks over
+## it without falling through; GroundHeight is what a ray hits, and copes with holes and
+## the end of the world; every kind of place can be reached; flying and landing; the
+## list of places; and what it says without a built world. How the real continent's
+## water fits its ground is checked by tools/worldgen/build_water.py, whose tests are in
+## test_worldgen_regions.gd.
+
+const SCENE := preload("res://scenes/debug/world_walk.tscn")
+const SCRATCH := "user://test_world_walk/"
+const SPACING := 2.0
+const SIZE := 256
+## Vertices round here have a hole in the ground.
+const HOLE := Vector2(-120, -200)
+const LAKE := Vector2(-250, 150)
+const LAKE_LEVEL := 14.0
+const PEAK := Vector2(150, -300)
+const RIVER_Z := -100.0
+const RIVER_LEVEL := 12.0
+
+var _walk: Node3D
+
+
+func before_all() -> void:
+	_remove_scratch()
+	_build("world")
+	# The same ground, without any water built.
+	OS.execute("cp", PackedStringArray(["-r", _scratch("world"), _scratch("dry")]))
+	OS.execute("rm", PackedStringArray(["-r", _scratch("dry/water")]))
+
+
+func after_all() -> void:
+	_remove_scratch()
+
+
+func after_each() -> void:
+	for action: StringName in [&"move_forward", &"sprint", &"jump"]:
+		Input.action_release(action)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func _remove_scratch() -> void:
+	OS.execute("rm", PackedStringArray(["-rf", _scratch("")]))
+
+
+func _scratch(path: String) -> String:
+	return ProjectSettings.globalize_path(SCRATCH).path_join(path)
+
+
+## The ground: hills of up to 14 degrees, that go down to the sea in the south and the east.
+func _ground(x: float, z: float) -> float:
+	var height := 20.0 + 5.0 * sin(x / 30.0) * cos(z / 24.0)
+	height += 90.0 * exp(-Vector2(x, z).distance_squared_to(PEAK) / 5000.0)
+	height -= 60.0 * smoothstep(250.0, 500.0, maxf(x, z))
+	height = lerpf(LAKE_LEVEL - 4.0, height, smoothstep(30.0, 90.0, Vector2(x, z).distance_to(LAKE)))
+	return lerpf(RIVER_LEVEL - 1.5, height, smoothstep(7.0, 40.0, absf(z - RIVER_Z)))
+
+
+func _build(world: String) -> void:
+	for folder: String in ["terrain", "ground", "water"]:
+		DirAccess.make_dir_recursive_absolute(_scratch(world.path_join(folder)))
+	for rz in range(-1, 1):
+		for rx in range(-1, 1):
+			_region(Vector2i(rx, rz)).save(_scratch(world.path_join("terrain")).path_join(Terrain3DUtil.location_to_filename(Vector2i(rx, rz))))
+	_write(world.path_join("terrain/terrain.json"), {"spacing": SPACING, "region_size": SIZE, "regions": 4, "sea_level": 0.0, "ground": "small"})
+	_write(world.path_join("ground/water.json"), {"river_reach": 12.6, "lakes": [{"id": "mere", "level": LAKE_LEVEL}],
+			"rivers": [{"id": "beck", "points": range(-500, 200, 10).map(func(x: int) -> Array: return [x, RIVER_Z, RIVER_LEVEL])}]})
+	_write("layout.json", {"fixed_points": [{"id": "village", "name": "Village", "at": [-60, 40]}], "features": [
+		{"id": "land", "type": "coast", "name": "Land", "center": [200, 0], "radius": 500},
+		{"id": "tops", "type": "mountains", "name": "Tops", "width": 200, "line": [[100, -330], [200, -330]]},
+		{"id": "wood", "type": "forest", "name": "Wood", "outline": [[-100, 200], [100, 200], [100, 400], [-100, 400]]},
+		{"id": "gap", "type": "pass", "name": "Gap", "line": [[0, 0], [20, 50], [40, 100]]},
+		{"id": "mere", "type": "lake", "name": "Mere", "center": [LAKE.x, LAKE.y], "radius": 60},
+		{"id": "beck", "type": "river", "name": "Beck", "source": [-500, RIVER_Z]},
+	]})
+	# The lake, as one square of water.
+	var at := [LAKE.x - 100.0, LAKE.y - 100.0]
+	_write(world.path_join("water/water.json"), {"ground": "small", "meshes": [{"at": at, "vertices": 4, "triangles": 2}]})
+	var corners := PackedVector3Array([Vector3(0, LAKE_LEVEL, 0), Vector3(200, LAKE_LEVEL, 0), Vector3(200, LAKE_LEVEL, 200), Vector3(0, LAKE_LEVEL, 200)])
+	var up := PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP])
+	var file := FileAccess.open(_scratch(world.path_join("water/water.bin")), FileAccess.WRITE)
+	file.store_buffer(corners.to_byte_array() + up.to_byte_array() + PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]).to_byte_array()
+			+ PackedInt32Array([0, 1, 2, 0, 2, 3]).to_byte_array())
+
+
+func _region(place: Vector2i) -> Terrain3DRegion:
+	var heights := PackedFloat32Array()
+	var control := PackedInt32Array()
+	for z in SIZE:
+		for x in SIZE:
+			var at := Vector2(place * SIZE + Vector2i(x, z)) * SPACING
+			heights.append(_ground(at.x, at.y))
+			control.append(Terrain3DUtil.enc_hole(at.distance_to(HOLE) < 7.0))
+	var region := Terrain3DRegion.new()
+	region.location = place
+	region.region_size = SIZE
+	region.vertex_spacing = SPACING
+	region.height_map = Image.create_from_data(SIZE, SIZE, false, Image.FORMAT_RF, heights.to_byte_array())
+	region.control_map = Image.create_from_data(SIZE, SIZE, false, Image.FORMAT_RF, control.to_byte_array())
+	region.calc_height_range()
+	region.modified = true
+	return region
+
+
+func _write(path: String, data: Dictionary) -> void:
+	var file := FileAccess.open(_scratch(path), FileAccess.WRITE)
+	file.store_string(JSON.stringify(data))
+
+
+func _open(at := "", world := "world") -> void:
+	_walk = SCENE.instantiate()
+	_walk.read_arguments = false
+	_walk.world = _scratch(world)
+	_walk.layout = _scratch("layout.json")
+	_walk.start = at
+	add_child_autofree(_walk)
+
+
+func _press(key: Key) -> void:
+	var event := InputEventKey.new()
+	event.physical_keycode = key
+	event.pressed = true
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+
+func test_the_player_walks_over_the_ground() -> void:
+	_open()
+	assert_eq(_walk.problem, "")
+	assert_almost_eq(_walk.player.global_position, Vector3(-60, _ground(-60, 40), 40), Vector3(0.01, 0.1, 0.01), "at the first fixed point")
+	# Farther than the ground's collision reaches from there, and from one region to the
+	# next. Faster than the player is, or it would take half a minute.
+	_walk.go_to("-60,40", 60.0)
+	_walk.player.sprint_speed = 25.0
+	Input.action_press(&"move_forward")
+	Input.action_press(&"sprint")
+	var lowest := INF
+	var highest := -INF
+	var on_floor := 0
+	for tick in 480:
+		await get_tree().physics_frame
+		var at: Vector3 = _walk.player.global_position
+		var above := at.y - GroundHeight.at(_walk.terrain, at)
+		lowest = minf(lowest, above)
+		highest = maxf(highest, above)
+		on_floor += int(_walk.player.is_on_floor())
+	var walked: Vector3 = _walk.player.global_position - Vector3(-60, 0, 40)
+	assert_gt(Vector2(walked.x, walked.z).length(), 150.0, "it got somewhere")
+	assert_gt(walked.x, 60.0, "into the next region")
+	assert_gt(lowest, -0.15, "never under the ground")
+	assert_lt(highest, 2.0, "nor far above it")
+	assert_gt(on_floor, 300, "on it, most of the time")
+	assert_eq(_walk.falls, 0, "it was never put back")
+	assert_false(_walk.flying)
+
+
+func test_the_height_of_the_ground_is_what_a_ray_hits() -> void:
+	_open()
+	await wait_physics_frames(3)
+	var space := _walk.get_world_3d().direct_space_state
+	var worst := 0.0
+	for i in 400:
+		# All round, within the collision, and between the vertices too.
+		var way := Vector2.from_angle(i * 1.7) * 100.0 * sqrt(i / 400.0)
+		var at := Vector3(-60 + way.x, 0, 40 + way.y)
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 200, at + Vector3.DOWN * 50, 1, [_walk.player.get_rid()]))
+		assert_false(hit.is_empty(), "there is ground at %s" % at)
+		if not hit.is_empty():
+			worst = maxf(worst, absf(hit.position.y - GroundHeight.at(_walk.terrain, at)))
+	assert_lt(worst, 0.1, "metres between the two")
+	assert_gt(worst, 0.0)
+
+
+func test_there_is_no_height_in_a_hole_nor_outside_the_regions() -> void:
+	_open()
+	var hole := Vector3(HOLE.x, 3, HOLE.y)
+	for place: Vector3 in [hole, Vector3(-700, 3, 0), Vector3(0, 3, 9000)]:
+		assert_true(is_nan(GroundHeight.at(_walk.terrain, place)), "at %s" % place)
+		assert_eq(GroundHeight.at(_walk.terrain, place, 5.0), 5.0, "the caller's own height instead")
+		assert_false(GroundHeight.exists(_walk.terrain, place))
+		assert_eq(GroundHeight.on_ground(_walk.terrain, place), place, "nothing is moved there")
+	var beside := Vector3(HOLE.x + 20, 3, HOLE.y)
+	assert_true(GroundHeight.exists(_walk.terrain, beside))
+	assert_almost_eq(GroundHeight.on_ground(_walk.terrain, beside).y, _ground(beside.x, beside.z), 0.1)
+
+
+func test_every_kind_of_place_can_be_reached() -> void:
+	_open("mere")
+	var player: Player = _walk.player
+	assert_eq(_walk.place_ids(), ["village", "land", "tops", "wood", "gap", "mere", "beck"])
+	assert_between(player.global_position.y, LAKE_LEVEL + 0.9, LAKE_LEVEL + 3.0, "on the shore of the lake")
+	assert_lt(Vector2(player.global_position.x, player.global_position.z).distance_to(LAKE), 100.0)
+	assert_eq(_walk.water.get_child_count(), 1)
+	var box: AABB = _walk.water.get_child(0).global_transform * _walk.water.get_child(0).get_aabb()
+	assert_almost_eq(box.position, Vector3(LAKE.x - 100, LAKE_LEVEL, LAKE.y - 100), Vector3.ONE * 0.01, "its water is at its level")
+
+	assert_true(_walk.go_to("tops"))
+	assert_lt(Vector2(player.global_position.x, player.global_position.z).distance_to(PEAK), 12.0, "on the peak")
+	assert_true(_walk.go_to("beck"))
+	assert_between(absf(player.global_position.z - RIVER_Z), 13.0, 16.0, "on the bank of the river")
+	assert_true(_walk.go_to("land"))
+	assert_between(player.global_position.y, 1.0, 5.0, "by the sea")
+	assert_true(_walk.go_to("wood"))
+	assert_almost_eq(player.global_position, Vector3(0, _ground(0, 300), 300), Vector3(0.01, 0.1, 0.01))
+	assert_true(_walk.go_to("30.5, -20", 90.0))
+	assert_almost_eq(player.global_position, Vector3(30.5, _ground(30.5, -20), -20), Vector3(0.01, 0.1, 0.01))
+	assert_almost_eq(player.get_facing(), Vector3.RIGHT, Vector3.ONE * 0.01, "90 degrees is east")
+	assert_false(_walk.go_to("nowhere"))
+	assert_false(_walk.flying)
+	# The sea bed is no place to start on foot.
+	assert_true(_walk.go_to("500,0"))
+	assert_true(_walk.flying)
+	assert_almost_eq(player.global_position.y, 5.0, 0.01)
+	await wait_physics_frames(5)
+	assert_eq(_walk.falls, 0)
+
+
+func test_flying_and_landing() -> void:
+	_open()
+	await wait_physics_frames(2)
+	_press(KEY_F)
+	assert_true(_walk.flying)
+	var player: Player = _walk.player
+	Input.action_press(&"jump")
+	await wait_physics_frames(20)
+	Input.action_release(&"jump")
+	assert_gt(player.global_position.y, _ground(-60, 40) + 15.0, "jump rises")
+	_walk.player.look_toward(Vector3.RIGHT)
+	player.rotate_camera(Vector2(0, 300))
+	Input.action_press(&"move_forward")
+	await wait_physics_frames(60)
+	Input.action_release(&"move_forward")
+	var at := player.global_position
+	assert_gt(at.x, -45.0, "it goes where the camera looks")
+	assert_gte(at.y, GroundHeight.at(_walk.terrain, at) + 0.4, "but not into the ground")
+	_press(KEY_F)
+	assert_false(_walk.flying)
+	await wait_physics_frames(10)
+	assert_true(player.is_on_floor(), "it stands on the ground")
+	assert_almost_eq(player.global_position.y, GroundHeight.at(_walk.terrain, player.global_position), 0.15)
+	assert_eq(_walk.falls, 0)
+
+	# Past the end of the regions there is only sea.
+	_walk.fly()
+	player.global_position = Vector3(900, 10, 0)
+	_press(KEY_F)
+	assert_true(_walk.flying, "there is nothing to land on")
+	# On foot one does not get there: from the edge on it flies.
+	_walk.go_to("village")
+	player.global_position = Vector3(900, 10, 0)
+	await wait_physics_frames(3)
+	assert_true(_walk.flying)
+
+
+func test_a_place_is_picked_from_the_list() -> void:
+	_open()
+	await wait_process_frames(2)
+	_press(KEY_P)
+	var window: BvWindow = _walk.get_places_window()
+	assert_true(window.is_open())
+	assert_false(_walk.player.controls_enabled)
+	var rows: Array[BvListRow] = _walk.get_places_list().get_rows()
+	assert_eq(rows.map(func(row: BvListRow) -> String: return row.title), ["Village", "Land", "Tops", "Wood", "Gap", "Mere", "Beck"])
+	assert_eq(rows[2].meta, "Mountains")
+	assert_true(rows[0].row_selected, "where the player is")
+	_walk.get_places_list().activated.emit(2)
+	assert_false(window.is_open())
+	assert_true(_walk.player.controls_enabled)
+	var at: Vector3 = _walk.player.global_position
+	assert_lt(Vector2(at.x, at.z).distance_to(PEAK), 12.0)
+	await wait_process_frames(2)
+	_press(KEY_P)
+	assert_true(rows[2].row_selected, "where the player is now")
+	await wait_process_frames(2)
+
+
+func test_without_a_world_it_says_how_to_build_one() -> void:
+	_open("", "no_world")
+	assert_null(_walk.player)
+	assert_null(_walk.terrain)
+	for tool: String in ["build_ground.py", "build_regions.py", "build_water.py"]:
+		assert_string_contains(_walk.problem, "tools/worldgen/" + tool)
+		assert_true(FileAccess.file_exists("res://tools/worldgen/" + tool))
+	var window: BvWindow = _walk.get_node(^"Ui/Root/Problem")
+	assert_true(window.is_open())
+	assert_eq(window.body.get_node(^"Text").text, _walk.problem)
+	await wait_physics_frames(2)
+
+	_open("atlantis")
+	assert_string_contains(_walk.problem, "\"atlantis\"")
+	assert_string_contains(_walk.problem, "village, land, tops")
+
+
+func test_without_built_water_it_says_so_and_goes_on() -> void:
+	_open("mere", "dry")
+	assert_eq(_walk.problem, "")
+	assert_eq(_walk.water.get_child_count(), 0)
+	await wait_physics_frames(3)
+	assert_eq(_walk.player.hud.toasts.get_child_count(), 1, "a message about the water")
+
+
+func test_the_command_line() -> void:
+	var walk: Node3D = autofree(SCENE.instantiate())
+	walk._read_arguments(PackedStringArray(["--at", "-900,-300", "--look", "-45", "--world", "/somewhere"]))
+	assert_eq([walk.start, walk.look, walk.world, walk.problem], ["-900,-300", -45.0, "/somewhere", ""])
+	for wrong: Array in [["--at"], ["--look", "north"], ["mirrormere"]]:
+		walk.problem = ""
+		walk._read_arguments(PackedStringArray(wrong))
+		assert_string_contains(walk.problem, "--at PLACE|X,Z", str(wrong))

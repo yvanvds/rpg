@@ -1,0 +1,321 @@
+#!/usr/bin/env python3
+"""Makes the surfaces of the lakes and the rivers, for the detailed ground (#268;
+docs/design/world-building.md, "The water").
+
+    tools/worldgen/build_ground.py      # first: the detailed ground
+    tools/worldgen/build_water.py       # then this: world_build/water/
+    tools/worldgen/build_water.py --world DIR
+
+It reads the heights and water.json in world_build/ground/, and the coarse map's
+water.npy, which says where the lakes are. The sea is not in it: Terrain3D's ocean
+draws that. It writes, in world_build/water/, what built_water.gd reads:
+
+- water.bin: a mesh for each 512 x 512 m with water in it (the squares of
+  build_regions.py), one after another;
+- water.json: where each mesh lies and how large it is, and which ground they were
+  made for. It is written last, so without it the folder is not whole.
+
+The water has its vertices where the ground has them, 2 m apart, and goes on to the
+first ones that are dry; so it ends inside its banks, wherever those are. Only the
+middle of a lake has larger triangles. Each vertex also has the way its water runs,
+in m/s: nothing in a lake.
+
+Then it checks its own work: that no water ends in the open, and that each river
+has water at its level all along. The same input gives the same bytes. It needs the
+environment of build_ground.py.
+
+Exit codes: 0 done, 1 the water does not fit the ground (nothing is written), 2 bad
+usage, or no built ground there, or the environment is missing.
+"""
+
+import argparse
+import json
+import os
+import shutil
+import sys
+
+import ground_env
+
+PROG = "build_water.py"
+if __name__ == "__main__":
+    ground_env.enter(PROG)
+
+import numpy as np  # noqa: E402
+from scipy import ndimage  # noqa: E402
+
+import grids  # noqa: E402
+import runoff  # noqa: E402
+import tiles as tile_files  # noqa: E402
+
+REPO = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+CELLS = 256  # along a mesh, as along a region of build_regions.py
+BLOCK = 8  # cells along a square in the middle of a lake that is one piece
+LAKE_REACH = 16.0  # metres from the coarse map's lake where its shore can lie: a pixel
+WAVES = 0.35  # metres above its level that the sea reaches (built_water.gd): what ends lower ends in the sea
+SLACK = 0.01  # metres
+# How fast a river runs: by the root of its fall, in m/s.
+SPEED, SLOWEST, FASTEST = 7.0, 0.3, 4.0
+
+
+class Water:
+    """The water on the ground in [world]: at any grid of the ground's own vertices."""
+
+    def __init__(self, world):
+        self.tiles, self.ground = tile_files.Tiles.built(os.path.join(world, "ground"))
+        missing = [name for name in self.tiles.names() if not os.path.exists(self.tiles.height_path(name))]
+        if missing:
+            raise FileNotFoundError(f"{len(missing)} tiles of the ground are not built: {', '.join(missing[:8])}")
+        self.pixel, self.sea_level = self.tiles.pixel, self.ground["sea_level"]
+        with open(os.path.join(world, "ground", "water.json"), encoding="utf-8") as f:
+            facts = json.load(f)
+        self.reach = facts["river_reach"]
+        self.rivers = [(river["id"], *_courses(np.array(river["points"]))) for river in facts["rivers"]]
+        self._read_lakes(world, facts["lakes"])
+
+    def _read_lakes(self, world, lakes):
+        """Where each lake is, to the vertex: (its level, the grid round it, its water, and
+        the coarse map's lake)."""
+        with open(os.path.join(world, "map.json"), encoding="utf-8") as f:
+            coarse = json.load(f)
+        is_lake = np.load(os.path.join(world, "water.npy")) == coarse["water"].index("lake")
+        levels = np.load(os.path.join(world, "water_level.npy"))
+        half, wide = self.tiles.size / 2, coarse["pixel"]
+        self.lakes = []
+        for lake in lakes:
+            mask = is_lake & (np.abs(levels - lake["level"]) < 0.01)
+            if not mask.any():
+                raise ValueError(f"the lake {lake['id']} is not on the coarse map")
+            rows, columns = (np.flatnonzero(mask.any(axis=axis)) for axis in (1, 0))
+            first = [int(v[0] * wide - half - 4 * wide) for v in (columns, rows)]
+            across = max(int(v[-1] - v[0]) for v in (columns, rows)) + 9
+            grid = grids.Grid(first[0], first[1], self.pixel, round(across * wide / self.pixel) + 1)
+            x, z = (np.clip(((v + half) // wide).astype(int), 0, len(mask) - 1) for v in grid.axes())
+            core = mask[np.ix_(z, x)]
+            low = (self.tiles.read(grid) < lake["level"]) & (ndimage.distance_transform_edt(~core) * self.pixel <= LAKE_REACH)
+            parts, _ = ndimage.label(low)
+            there = np.unique(parts[core & low])
+            self.lakes.append((lake["level"], grid, np.isin(parts, there[there > 0]), core))
+
+    def at(self, grid):
+        """(the ground; the level of the water, on and just beside it, and NaN
+        elsewhere; which places are under water; and the way it runs) at [grid]."""
+        height = self.tiles.read(grid)
+        beside = np.sqrt(2) * self.pixel + 1e-6
+        level = np.full(grid.shape, np.nan)
+        flow, nearest = np.zeros((*grid.shape, 2)), np.full(grid.shape, np.inf)
+        for _, line, course in self.rivers:
+            if not _near(line, grid, self.reach + beside):
+                continue
+            where = float(grid.x0), float(grid.z0), float(grid.pixel), grid.count, float(self.reach + beside)
+            away, river, _ = runoff.along_line(line, *where)
+            _, east, south = runoff.along_line(course, *where)
+            # Where two rivers meet, the higher one runs down into the other.
+            level = np.where(np.isfinite(away), np.fmax(level, river), level)
+            flow = np.where((away < nearest)[..., None], np.stack([east, south], axis=-1), flow)
+            nearest = np.minimum(nearest, away)
+        wet = (nearest <= self.reach) & (height < level)
+        for lake, about, water, core in self.lakes:
+            mine, theirs = _overlap(grid, about)
+            if mine is None:
+                continue
+            water, core = water[theirs], core[theirs]
+            # Outside the lake a river has its own level, up to its banks.
+            here = ndimage.binary_dilation(water, np.ones((3, 3))) & (core | ~(nearest[mine] <= self.reach))
+            level[mine] = np.where(here, lake, level[mine])
+            flow[mine] = np.where((here & core)[..., None], 0.0, flow[mine])
+            wet[mine] = np.where(here, water, wet[mine])
+        return height, level, wet, flow
+
+
+def _courses(points):
+    """The line of a river twice, as runoff.along_line() takes it: with its level, and
+    with the way it runs, in m/s east and south."""
+    steps = np.hypot(*np.diff(points[:, :2], axis=0).T)
+    along = np.concatenate([[0.0], np.cumsum(np.maximum(steps, 1e-3))])
+    fall = np.maximum(ndimage.gaussian_filter1d(-np.gradient(points[:, 2], along), 2.0), 0.0)
+    way = np.gradient(points[:, :2], along, axis=0)
+    way /= np.maximum(np.hypot(*way.T), 1e-6)[:, None]
+    speed = np.clip(SPEED * np.sqrt(fall), SLOWEST, FASTEST)
+    return np.column_stack([points, fall]), np.column_stack([points[:, :2], way * speed[:, None]])
+
+
+def _near(line, grid, reach):
+    low, high = line[:, :2].min(axis=0) - reach, line[:, :2].max(axis=0) + reach
+    last = (grid.count - 1) * grid.pixel
+    return low[0] <= grid.x0 + last and low[1] <= grid.z0 + last and high[0] >= grid.x0 and high[1] >= grid.z0
+
+
+def _overlap(grid, other):
+    """The part of [grid] that [other] covers, as slices of each; (None, None) without any."""
+    mine, theirs = [], []
+    for start, begin in ((grid.z0, other.z0), (grid.x0, other.x0)):
+        shift = round((begin - start) / grid.pixel)
+        first, last = max(shift, 0), min(shift + other.count, grid.count)
+        if first >= last:
+            return None, None
+        mine.append(slice(first, last))
+        theirs.append(slice(first - shift, last - shift))
+    return tuple(mine), tuple(theirs)
+
+
+def _of_cells(values, combine):
+    """Per cell: its four corners, combined."""
+    return combine(combine(values[:-1, :-1], values[:-1, 1:]), combine(values[1:, :-1], values[1:, 1:]))
+
+
+def _slope(level, axis):
+    """The slope of the water along an axis, where there is water on one side at least."""
+    step = np.diff(level, axis=axis)
+    pad = [(0, 0), (0, 0)]
+    pad[axis] = (1, 1)
+    step = np.pad(step, pad, constant_values=np.nan)
+    before, after = (np.take(step, range(first, first + level.shape[axis]), axis) for first in (0, 1))
+    known = np.isfinite(before).astype(int) + np.isfinite(after)
+    return (np.nan_to_num(before) + np.nan_to_num(after)) / np.maximum(known, 1)
+
+
+def make_mesh(water, x0, z0):
+    """The water of the square whose north-west corner is (x0, z0): (its vertices from
+    that corner, their normals, their flow, its triangles, and where it ends in the
+    open), or None without any."""
+    # With a block more on every side, to know the neighbours.
+    grid = grids.Grid(x0, z0, water.pixel, CELLS + 1).grown(BLOCK * water.pixel)
+    height, level, wet, flow = water.at(grid)
+    if not wet.any():
+        return None
+    filled = _of_cells(wet, np.logical_or) & _of_cells(np.isfinite(level), np.logical_and)
+    # The sea takes over where a river has come down to it.
+    filled &= _of_cells(np.nan_to_num(level, nan=-np.inf), np.maximum) > water.sea_level + SLACK
+    touched = np.zeros(grid.shape, int)
+    for down in (0, 1):
+        for right in (0, 1):
+            touched[down:grid.count - 1 + down, right:grid.count - 1 + right] += filled
+    ends = (touched > 0) & (touched < 4)
+    ends[[0, -1]] = ends[:, [0, -1]] = False
+    known = np.nan_to_num(level, nan=-np.inf)
+    # Water that ends above the ground, or that should be there and is not.
+    open_ends = ((ends & (height < known - SLACK)) | (wet & (touched == 0))) & (known > water.sea_level + WAVES)
+
+    own = np.s_[BLOCK:BLOCK + CELLS]
+    if not filled[own, own].any():
+        return (None, open_ends[own, own])
+    still = wet & (flow == 0).all(axis=-1)
+    blocks = (grid.count - 1) // BLOCK
+    whole = np.zeros((blocks, blocks), bool)
+    for row in range(blocks):
+        for column in range(blocks):
+            part = np.s_[row * BLOCK:(row + 1) * BLOCK + 1, column * BLOCK:(column + 1) * BLOCK + 1]
+            whole[row, column] = still[part].all() and np.ptp(level[part]) == 0
+    number = np.arange(grid.count ** 2).reshape(grid.shape)
+    small = filled & ~np.kron(whole, np.ones((BLOCK, BLOCK), bool))
+    small[:BLOCK] = small[-BLOCK:] = small[:, :BLOCK] = small[:, -BLOCK:] = False
+    r, c = np.nonzero(small)
+    # Clockwise from above, which is the front in Godot.
+    a, b, d, e = number[r, c], number[r, c + 1], number[r + 1, c + 1], number[r + 1, c]
+    triangles = [np.stack([a, b, d, a, d, e], axis=1).reshape(-1, 3)]
+    for row, column in zip(*np.nonzero(whole[1:-1, 1:-1])):
+        row, column = row + 1, column + 1
+        triangles.append(_block(number, whole, row, column))
+    triangles = np.concatenate(triangles)
+    used, triangles = np.unique(triangles, return_inverse=True)
+    r, c = np.divmod(used, grid.count)
+    vertices = np.stack([(c - BLOCK) * water.pixel, level[r, c], (r - BLOCK) * water.pixel], axis=1)
+    normals = np.stack([-_slope(level, 1)[r, c] / water.pixel, np.ones(len(used)), -_slope(level, 0)[r, c] / water.pixel], axis=1)
+    normals /= np.linalg.norm(normals, axis=1)[:, None]
+    return (vertices, normals, flow[r, c], triangles.reshape(-1, 3)), open_ends[own, own]
+
+
+def _block(number, whole, row, column):
+    """A square of still water: a fan round its middle, with all the vertices of a side
+    where the next square is made of small ones, so that no crack can open."""
+    top, left = row * BLOCK, column * BLOCK
+    sides = [(whole[row - 1, column], [(top, left + i) for i in range(BLOCK)]),
+             (whole[row, column + 1], [(top + i, left + BLOCK) for i in range(BLOCK)]),
+             (whole[row + 1, column], [(top + BLOCK, left + BLOCK - i) for i in range(BLOCK)]),
+             (whole[row, column - 1], [(top + BLOCK - i, left) for i in range(BLOCK)])]
+    ring = [number[at] for plain, side in sides for at in (side[:1] if plain else side)]
+    middle = number[top + BLOCK // 2, left + BLOCK // 2]
+    return np.array([[middle, at, after] for at, after in zip(ring, ring[1:] + ring[:1])])
+
+
+def dry_places(water):
+    """The points of the rivers without water at their level."""
+    found = []
+    for name, line, _ in water.rivers:
+        for x, z, river, _ in line:
+            if river <= water.sea_level + WAVES:
+                continue
+            corner = [np.floor(v / water.pixel) * water.pixel for v in (x, z)]
+            _, level, wet, _ = water.at(grids.Grid(*corner, water.pixel, 2))
+            # Between two points it falls by that much at most, on the way to a corner.
+            slack = 0.05 + 3 * water.pixel * _steepest(line, x, z)
+            if not wet.all() or np.abs(level - river).max() > slack:
+                found.append((name, x, z))
+    return found
+
+
+def _steepest(line, x, z):
+    near = np.hypot(line[:, 0] - x, line[:, 1] - z) < 30
+    steps = np.hypot(*np.diff(line[near, :2], axis=0).T)
+    return float(np.max(np.abs(np.diff(line[near, 2])) / np.maximum(steps, 1.0), initial=0.0))
+
+
+def build(world):
+    water = Water(world)
+    side = CELLS * water.pixel
+    across = round(water.tiles.size / side)
+    meshes, parts, problems = [], [], []
+    for z in range(across):
+        for x in range(across):
+            corner = [v * side - water.tiles.size / 2 for v in (x, z)]
+            made = make_mesh(water, *corner)
+            if made is None:
+                continue
+            mesh, open_ends = made
+            for row, column in zip(*np.nonzero(open_ends)):
+                problems.append((corner[0] + column * water.pixel, corner[1] + row * water.pixel))
+            if mesh is None:
+                continue
+            vertices, normals, flow, triangles = mesh
+            meshes.append({"at": corner, "vertices": len(vertices), "triangles": len(triangles)})
+            parts += [vertices.astype("<f4"), normals.astype("<f4"), flow.astype("<f4"), triangles.astype("<i4")]
+    dry = dry_places(water)
+    for x, z in problems[:10]:
+        print(f"{PROG}: the water ends in the open at ({x:g}, {z:g})", file=sys.stderr)
+    for name, x, z in dry[:10]:
+        print(f"{PROG}: {name} has no water at its level at ({x:g}, {z:g})", file=sys.stderr)
+    if problems or dry:
+        print(f"{PROG}: FAILED: {len(problems)} places where water ends in the open, {len(dry)} points of rivers without water", file=sys.stderr)
+        return 1
+
+    out = os.path.join(world, "water")
+    shutil.rmtree(out, ignore_errors=True)
+    os.makedirs(out)
+    with open(os.path.join(out, "water.bin"), "wb") as f:
+        for part in parts:
+            f.write(part.tobytes())
+    facts = {"ground": water.ground["input"], "sea_level": water.sea_level, "meshes": meshes}
+    with open(os.path.join(out, "water.json.part"), "w", encoding="utf-8") as f:
+        json.dump(facts, f, indent=1)
+        f.write("\n")
+    os.replace(os.path.join(out, "water.json.part"), os.path.join(out, "water.json"))
+    size = os.path.getsize(os.path.join(out, "water.bin")) / 1e6
+    print(f"{len(water.lakes)} lakes and {len(water.rivers)} rivers, in {len(meshes)} meshes of "
+          f"{sum(mesh['triangles'] for mesh in meshes)} triangles, {size:.0f} MB: written to {out}")
+    print("No water ends in the open, and each river has water at its level all along.")
+    return 0
+
+
+def main():
+    parser = argparse.ArgumentParser(prog=PROG, description="Makes the surfaces of the lakes and the rivers.")
+    parser.add_argument("--world", default=os.path.join(REPO, "world_build"), help="where the ground is built; the water goes in its water/")
+    args = parser.parse_args()
+    try:
+        return build(os.path.abspath(args.world))
+    except (OSError, KeyError, ValueError) as error:
+        print(f"{PROG}: no whole ground in {args.world} (run build_ground.py first): {error}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())
