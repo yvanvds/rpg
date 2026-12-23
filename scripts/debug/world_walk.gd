@@ -7,13 +7,15 @@ extends Node3D
 ##     godot scenes/debug/world_walk.tscn -- --at mirrormere             # an id of the layout
 ##     godot scenes/debug/world_walk.tscn -- --at 1200,-300 --look 90    # x,z, and degrees from north over east
 ##     godot scenes/debug/world_walk.tscn -- --world DIR
+##     godot scenes/debug/world_walk.tscn -- --trial beach               # or grassland, mountain: the new grounds
 ##
 ## F flies (sprint is faster, jump rises) and lands again; P opens the list of places.
 ## Without a built world it says how to build one.
 
 const BuiltRegions := preload("res://tools/worldgen/built_regions.gd")
 const BuiltWater := preload("res://tools/worldgen/built_water.gd")
-const USAGE := "-- [--at PLACE|X,Z] [--look DEGREES] [--world DIR]"
+const GroundTrial := preload("res://scripts/debug/ground_trial.gd")
+const USAGE := "-- [--at PLACE|X,Z] [--look DEGREES] [--world DIR] [--trial beach|grassland|mountain]"
 const FLY := &"world_walk_fly"
 const PLACES := &"world_walk_places"
 ## The scene's own actions, which it adds to the Input Map while it runs.
@@ -37,6 +39,9 @@ const LIST_SIZE := Vector2(380, 460)
 @export var start := ""
 ## Degrees from north over east; as the place has it if not a number.
 @export var look := NAN
+## A place of the trial of three grounds (#277): one starts there unless [member start]
+## says otherwise, and the ground has the trial's look. Empty: the ground as it is.
+@export var trial := ""
 ## How fast flying is, in m/s, and how many times that with sprint.
 @export var fly_speed := 60.0
 @export var fly_sprint := 5.0
@@ -81,6 +86,8 @@ func _ready() -> void:
 				% [ProjectSettings.globalize_path(world), BUILD_COMMANDS]
 	if problem.is_empty():
 		_read_places()
+		if start.is_empty() and not trial.is_empty():
+			start = _trial_id(trial)
 		if start.is_empty():
 			start = place_ids()[0]
 		elif _coordinates(start) == Vector2.INF and not start in place_ids():
@@ -238,6 +245,8 @@ func _read_arguments(args: PackedStringArray) -> void:
 			look = value.to_float()
 		elif args[i] == "--world" and not value.is_empty():
 			world = value
+		elif args[i] == "--trial" and GroundTrial.PLACES.has(value):
+			trial = value
 		else:
 			problem = "It does not know \"%s\". Start it with:\n\n%s" % [" ".join([args[i], value]).strip_edges(), USAGE]
 			return
@@ -255,6 +264,8 @@ func _open_world(facts: Dictionary) -> void:
 	_sea_level = facts.sea_level
 	add_child(BuiltRegions.light())
 	terrain = BuiltRegions.open(world)
+	if not trial.is_empty():
+		GroundTrial.lay_on(terrain, _sea_level)
 	add_child(terrain)
 	var camera: Camera3D = player.get_node(^"%Camera3D")
 	camera.far = SEE
@@ -270,6 +281,10 @@ func _open_world(facts: Dictionary) -> void:
 				"Run tools/worldgen/build_water.py.", BvToasts.KIND_WARNING)
 
 
+static func _trial_id(place: String) -> String:
+	return "trial_" + place
+
+
 func _read_places() -> void:
 	var spec := BuiltRegions.read_json(layout)
 	for place: Dictionary in spec.get("fixed_points", []) + spec.get("features", []):
@@ -280,6 +295,9 @@ func _read_places() -> void:
 		_lakes[lake.id] = lake.level
 	for river: Dictionary in waters.get("rivers", []):
 		_rivers[river.id] = river.points
+	if not trial.is_empty():
+		for place: String in GroundTrial.PLACES:
+			_layout[_trial_id(place)] = GroundTrial.PLACES[place]
 	if _layout.is_empty():
 		_layout["middle"] = {"id": "middle", "name": "The Middle", "at": [0, 0]}
 
@@ -306,7 +324,7 @@ func _view_of(id: String) -> Array[Vector2]:
 			return [_highest(place), Vector2.ZERO]
 		"pass":
 			return [middle, _point(place.line[-1])]
-	return [middle, middle + Vector2(0, -1)]
+	return [middle, middle + Vector2.from_angle(deg_to_rad(place.get("look", 0.0) - 90.0))]
 
 
 static func _point(numbers: Array) -> Vector2:

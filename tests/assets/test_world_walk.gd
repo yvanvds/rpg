@@ -4,11 +4,13 @@ extends GutTest
 ## hills, with a lake, a river, a mountain, a hole and the sea. The player walks over
 ## it without falling through; GroundHeight is what a ray hits, and copes with holes and
 ## the end of the world; every kind of place can be reached; flying and landing; the
-## list of places; and what it says without a built world. How the real continent's
+## list of places; the trial of three grounds (#277), which is only there when asked for;
+## and what it says without a built world. How the real continent's
 ## water fits its ground is checked by tools/worldgen/build_water.py, whose tests are in
 ## test_worldgen_regions.gd.
 
 const SCENE := preload("res://scenes/debug/world_walk.tscn")
+const GroundTrial := preload("res://scripts/debug/ground_trial.gd")
 const SCRATCH := "user://test_world_walk/"
 const SPACING := 2.0
 const SIZE := 256
@@ -109,12 +111,13 @@ func _write(path: String, data: Dictionary) -> void:
 	file.store_string(JSON.stringify(data))
 
 
-func _open(at := "", world := "world") -> void:
+func _open(at := "", world := "world", trial := "") -> void:
 	_walk = SCENE.instantiate()
 	_walk.read_arguments = false
 	_walk.world = _scratch(world)
 	_walk.layout = _scratch("layout.json")
 	_walk.start = at
+	_walk.trial = trial
 	add_child_autofree(_walk)
 
 
@@ -254,6 +257,62 @@ func test_flying_and_landing() -> void:
 	assert_true(_walk.flying)
 
 
+func test_the_trial_lays_its_grounds_and_adds_its_places() -> void:
+	_open("-60,40", "world", "beach")
+	assert_eq(_walk.problem, "")
+	assert_almost_eq(_walk.player.global_position, Vector3(-60, _ground(-60, 40), 40), Vector3(0.01, 0.1, 0.01), "a place of one's own goes first")
+	assert_eq(_walk.place_ids().slice(-3), ["trial_beach", "trial_grassland", "trial_mountain"])
+	assert_eq(_walk.place_ids()[0], "village", "beside the others")
+	var material: Terrain3DMaterial = _walk.terrain.material
+	assert_eq(material.resource_path, GroundTrial.MATERIAL)
+	assert_true(material.shader_override_enabled)
+	assert_eq(material.shader_override.resource_path, "res://scenes/world/ground_trial.gdshader")
+	assert_not_null(material.get(&"_shader_parameters").get(&"variation"), "the noise that varies the ground")
+
+	# Each texture is there, and has the number by which the shader knows it.
+	var assets: Terrain3DAssets = _walk.terrain.assets
+	var numbers := {}
+	for found: RegExMatch in RegEx.create_from_string("const int ([A-Z_]+) = (\\d+);").search_all(material.shader_override.code):
+		numbers[found.get_string(1).to_lower()] = found.get_string(2).to_int()
+	assert_eq(numbers.size(), 14, "five old ones and nine new ones")
+	for texture: String in numbers:
+		var asset := assets.get_texture_asset(numbers[texture])
+		assert_eq(asset.name, texture)
+		assert_not_null(asset.albedo_texture, texture)
+		assert_not_null(asset.normal_texture, texture)
+	assert_eq(assets.get_texture_count(), 17)
+	await wait_physics_frames(3)
+	assert_true(_walk.player.is_on_floor())
+
+	# This small world ends before the places of the real one: there it flies over the sea.
+	_walk.go_to("trial_grassland")
+	var at: Vector3 = _walk.player.global_position
+	assert_almost_eq(Vector2(at.x, at.z), Vector2(334, 256), Vector2.ONE * 0.01)
+	assert_almost_eq(_walk.player.get_facing(), Vector3.FORWARD, Vector3.ONE * 0.01, "as the place has it")
+
+
+func test_each_place_of_the_trial_is_where_one_starts() -> void:
+	for place: String in GroundTrial.PLACES:
+		_open("", "world", place)
+		var at: Array = GroundTrial.PLACES[place].at
+		var player: Vector3 = _walk.player.global_position
+		assert_almost_eq(Vector2(player.x, player.z), Vector2(at[0], at[1]), Vector2.ONE * 0.01, place)
+		_walk.free()
+
+
+func test_without_the_trial_the_ground_is_as_it_was() -> void:
+	# After a walk with it, which must not leave anything behind.
+	_open("village", "world", "mountain")
+	_walk.free()
+	_open()
+	assert_eq(_walk.trial, "")
+	assert_eq(_walk.terrain.material.resource_path, "res://assets/ground/ground_material.tres")
+	assert_false(_walk.terrain.material.shader_override_enabled)
+	assert_eq(_walk.terrain.assets.resource_path, "res://assets/ground/ground_textures.tres")
+	assert_eq(_walk.terrain.assets.get_texture_count(), 8)
+	assert_false(_walk.place_ids().any(func(id: String) -> bool: return id.begins_with("trial")))
+
+
 func test_a_place_is_picked_from_the_list() -> void:
 	_open()
 	await wait_process_frames(2)
@@ -305,7 +364,10 @@ func test_the_command_line() -> void:
 	var walk: Node3D = autofree(SCENE.instantiate())
 	walk._read_arguments(PackedStringArray(["--at", "-900,-300", "--look", "-45", "--world", "/somewhere"]))
 	assert_eq([walk.start, walk.look, walk.world, walk.problem], ["-900,-300", -45.0, "/somewhere", ""])
-	for wrong: Array in [["--at"], ["--look", "north"], ["mirrormere"]]:
+	assert_eq(walk.trial, "")
+	walk._read_arguments(PackedStringArray(["--trial", "beach"]))
+	assert_eq([walk.trial, walk.problem], ["beach", ""])
+	for wrong: Array in [["--at"], ["--look", "north"], ["mirrormere"], ["--trial"], ["--trial", "swamp"]]:
 		walk.problem = ""
 		walk._read_arguments(PackedStringArray(wrong))
 		assert_string_contains(walk.problem, "--at PLACE|X,Z", str(wrong))

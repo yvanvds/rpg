@@ -90,7 +90,7 @@ static func kind_of(path: String, entry: Dictionary) -> String:
 			if parent == "mossbrook_portraits":
 				return "portrait"
 		"webp":
-			if folder.ends_with("/assets/ground") and path.ends_with("_albedo.webp"):
+			if folder.contains("/assets/ground") and path.ends_with("_albedo.webp"):
 				return "ground_texture"
 	return ""
 
