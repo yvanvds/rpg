@@ -548,9 +548,26 @@ func test_the_styles_in_the_repo_are_what_it_builds() -> void:
 		var file := id + ".glb"
 		var status: String = assets.get("res://assets/hair/" + file, {}).get("status", "")
 		approved += 1 if status == "approved" else 0
-		assert_eq(FileAccess.get_sha256(_built.path_join(file)), FileAccess.get_sha256("res://assets/hair/" + file),
+		assert_eq(_content_sha256(_built.path_join(file)), _content_sha256("res://assets/hair/" + file),
 				"the %s %s is what the tool builds" % [status, file])
 	assert_gt(approved, 0, "some styles are approved")
+
+
+## The SHA-256 of what the .glb at [param path] holds: all its JSON but
+## asset.generator, and every byte after it. The generator names the version
+## of Blender's exporter, so it changes with a Blender upgrade when the style
+## does not (#261).
+func _content_sha256(path: String) -> String:
+	var gltf := _gltf(path)
+	if gltf.is_empty():
+		return "no glTF in " + path
+	gltf.asset.erase("generator")
+	var bytes := FileAccess.get_file_as_bytes(path)
+	var hashing := HashingContext.new()
+	hashing.start(HashingContext.HASH_SHA256)
+	hashing.update(JSON.stringify(gltf, "", true, true).to_utf8_buffer())
+	hashing.update(bytes.slice(20 + bytes.decode_u32(12)))
+	return hashing.finish().hex_encode()
 
 
 func test_every_styles_cap_lies_off_the_skin() -> void:
