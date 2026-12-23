@@ -26,8 +26,7 @@ the game does not use them yet, and is still played in Mossbrook's own scene
 - **The order of work**: the terrain first, then the places of cities and
   towns, then roads. A building generator and the world manager come after the
   terrain. Of the terrain, the coarse map and the
-  [detailed ground](#the-detailed-ground) below are built (#265); craggier
-  mountains are #266. The step after that,
+  [detailed ground](#the-detailed-ground) below are built (#265, #266). The step after that,
   [Terrain3D](#the-ground-in-the-game) for the ground in the game, is decided
   (2026-12-23) but not built (#264, #267, #268).
 - **The direction for playing in it** (decided, not built): our own **world
@@ -98,7 +97,8 @@ It needs `python3` with numpy, and Pillow for the pictures, and takes about
   where it is dry) and `feature` (which feature a pixel is part of: water first,
   then the smallest that covers it).
 - **`map.json`**: what the numbers in the layers mean, and each river (with its
-  points and water levels), lake and fixed point as data.
+  points and water levels), lake, pass (with the points of its line) and fixed
+  point as data.
 - **The previews**: `relief.png`, `biomes.png` with a legend, `overview.png`
   with every feature's name and id and a kilometre grid, and `summary.txt`.
 
@@ -138,7 +138,7 @@ pending where numpy is missing, as it may be in CI.
 ### The detailed ground
 
 ```sh
-tools/worldgen/build_ground.py                # the whole continent: about 5 minutes
+tools/worldgen/build_ground.py                # the whole continent: about 8 minutes
 tools/worldgen/check_ground.py                # is it right? 5 s
 tools/worldgen/build_ground.py --only x3z3    # one tile, to look at a change (repeatable)
 ```
@@ -172,6 +172,11 @@ How it works (`erode.py`, `waters.py`, `tiles.py` and `runoff.py` in
   and then 8 m a pixel, and then at 4 and 2 m for each tile on its own, with
   256 m of its surroundings. Where two tiles meet, they go over into each other
   across 64 m.
+- **The ranges are lifted while they are worn down** (#266), as real mountains
+  are; see [below](#the-mountains).
+- **A shallow hollow of the coarse map is filled** first, up to 15 m, and becomes
+  a plain that rises gently from where it runs over. Drained through a cut in its
+  rim, it got a sharp low scarp all round.
 - **The water is cut in after that**, at the levels of `map.json`: river beds,
   banks and lake shores. Beside a river or a lake the ground is raised where it
   would be lower than the water. All land is above the sea and all sea bed below
@@ -184,16 +189,18 @@ How it works (`erode.py`, `waters.py`, `tiles.py` and `runoff.py` in
   that was stopped goes on where it was (`--force` erodes it anew). With
   `--only`, the other tiles stay as they were; the tool and the check say
   which are of an earlier layout or tool.
-- **Time and memory**, on the owner's machine: 5 min 20 s with five tiles at
-  once and 16 GB, and 4 min 15 s with ten and 30 GB. The pass over the continent
-  takes 1 minute of that and 5.8 GB, and each tile 2.8 GB.
+- **Time and memory**, on the owner's machine: 8 min 15 s with five tiles at
+  once and 16 GB. The pass over the continent takes 2 minutes of that and 6.1 GB,
+  and each tile 3.0 GB.
   `--memory` (16 GB if not given) and `--jobs` set how many tiles it erodes at once.
 - **`check_ground.py`** checks what no gate does: every tile, the
   common edges, that each river lies in its bed and between its banks down to
-  its end, that lakes hold their water, and the coast. It also prints the highest
-  peak and how much of the land can be walked. After #265
-  that is 835 m, against 967 m in the coarse map (#266), and 81 % under 25° and
-  96 % under 45°.
+  its end, that lakes hold their water, the coast, that the highest peak is
+  within 5 % of the coarse map's, that no place on the line of a pass is as steep as
+  45°, and that at least 70 % of the mountains is under 45°: of the 2 × 2 km of the
+  Frostspine that #246 compared, or of another square (`--crop`). It also prints
+  the height of each range, how much of the land can be walked, and whether steep
+  ground faces the grid's eight directions more than others.
 
 It needs a virtual environment of about 0.9 GB outside the repo, with a Python
 of its own, because an upgrade of the system's Python breaks one that uses that.
@@ -211,11 +218,42 @@ Its tests,
 [`tests/assets/test_worldgen_ground.gd`](../../tests/assets/test_worldgen_ground.gd),
 build a small island, and are pending without that environment, as in CI.
 
+#### The mountains
+
+Erosion alone took 130 m off the highest peak, and left smooth faces with
+straight lines along the grid. Since #266 (`erode.py`):
+
+- **Torrents cut the ranges**, and only those: a second erosion that hardly
+  depends on how much water a stream has, so there are gullies up to the crest,
+  with ridges between them.
+- **The ranges are lifted** in every step of the 16 and 8 m stages, until they are
+  as high again as in the coarse map. They get a little wider there, or their faces
+  would be too steep to walk. The layout is as it was.
+- **The rock differs** from place to place, over short distances too, and is harder
+  on the highest peaks. Slopes slide until they are as steep as their rock can
+  stand, which is measured in 16 directions, so that the grid doesn't show.
+
+| | Coarse map | Erosion alone (#265) | Now (#266) |
+|---|---|---|---|
+| Frostspine, highest | 952 m | 835 m | 976 m |
+| Ironback, highest | 967 m | 829 m | 898 m |
+| Western Crags, highest | 386 m | 319 m | 387 m |
+| Under 45°, in 2 × 2 km of the Frostspine | | 80 % | 73 % |
+| Under 45°, all land | | 96 % | 94 % |
+| Under 25°, all land | | 81 % | 76 % |
+| The south pass, steepest | | 25° | 31° |
+
+**For craggier or smoother faces**, change the 4 m and 2 m values of `TORRENTS`.
+Craggier costs ground that can be walked. In trials on the same 2 × 2 km of the
+Frostspine, 4.0 and 2.0 (with steeper short slopes, `SHORT`) left 36 % of it under
+45°; 1.8 and 0.9 (with less steep ones) gave 80 % and smoother faces. Now they are
+2.5 and 1.2. How the mountains look is for the owner to judge.
+
 ### Detail for the ground
 
 **Decided by the owner on 2026-12-23: erosion with Landlab** (B below), not
-Terrain Diffusion (A). The tool is [above](#the-detailed-ground) (#265);
-craggier mountains are #266. What follows is the experiment it was decided on.
+Terrain Diffusion (A). The tool is [above](#the-detailed-ground) (#265), and has
+craggier [mountains](#the-mountains) since #266. What follows is the experiment it was decided on.
 
 The coarse map has a height every 16 m, and the ground needs one every metre or
 two. Three ways to get there were run on the same layout (#246), on the owner's
@@ -324,8 +362,8 @@ a continent of 16 km has to be a squeezed bigger one:
   the two has to win on the shared edge.
 - **2 m a pixel loses little**: B's walkable share there is within half a
   percent of that at 1 m, and the last metre is only noise.
-- Still to do: make the mountains craggier, and make up for the height that
-  erosion takes off (#266); the shapes of river banks; the materials (#267).
+- Still to do: the shapes of river banks; the materials (#267). Craggier
+  mountains at their full height came with #266.
 - Not tried: erosion on top of A's ground, which might have the best of both. It
   has A's licence question.
 

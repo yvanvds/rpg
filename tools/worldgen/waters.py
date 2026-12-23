@@ -113,7 +113,7 @@ class Waters:
             near = np.isfinite(away)
             raised = np.minimum(bank, level + RISE - (BEHIND_BANK + np.maximum(fall, 0.0)) * np.maximum(away - edge - CROWN, 0.0))[near]
             least[near] = np.maximum(least[near], raised)
-            base[near] = np.maximum(base[near], (level - RIVER_DEPTH - 2.0 * np.maximum(fall, 0.0) * away)[near])
+            base[near] = np.maximum(base[near], level[near] - RIVER_DEPTH - 2.0 * np.maximum(fall[near], 0.0) * away[near])
             beds |= away <= half
             slow |= (away <= half) & (fall < FAST)
         return most, least, base, beds, slow

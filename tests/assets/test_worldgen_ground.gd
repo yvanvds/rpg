@@ -2,8 +2,8 @@ extends GutTest
 ## The detailed ground (#265; docs/design/world-building.md, "The detailed
 ## ground"): tools/worldgen/build_ground.py makes the same tiles whatever the
 ## number built at once, neighbours have the same heights on their common edge,
-## rivers lie in their beds, lakes hold water and the coast stays where the coarse
-## map has it. And tools/worldgen/check_ground.py finds what is wrong with a built
+## rivers lie in their beds, lakes hold water, the coast stays where the coarse
+## map has it, the mountains keep their height (#266) and the pass can be walked. And tools/worldgen/check_ground.py finds what is wrong with a built
 ## ground. It uses a small island of its own, never the continent: the built world
 ## is output, which is checked by hand (#269). It needs the virtual environment
 ## of that chapter; without it (CI has none) its tests are pending.
@@ -35,14 +35,16 @@ func _scratch(path: String) -> String:
 	return ProjectSettings.globalize_path(SCRATCH).path_join(path)
 
 
+func _venv() -> String:
+	var venv := OS.get_environment("RPG_WORLDGEN_VENV")
+	return venv if not venv.is_empty() else OS.get_environment("HOME").path_join(".cache/rpg-worldgen/ground")
+
+
 ## Whether the environment is there; when it isn't, the test is pending.
 func _has_environment() -> bool:
-	var venv := OS.get_environment("RPG_WORLDGEN_VENV")
-	if venv.is_empty():
-		venv = OS.get_environment("HOME").path_join(".cache/rpg-worldgen/ground")
-	var found := OS.execute(venv.path_join("bin/python"), PackedStringArray(["-c", "import landlab"])) == 0
+	var found := OS.execute(_venv().path_join("bin/python"), PackedStringArray(["-c", "import landlab"])) == 0
 	if not found:
-		pending("there is no virtual environment with Landlab in " + venv)
+		pending("there is no virtual environment with Landlab in " + _venv())
 	return found
 
 
@@ -69,8 +71,8 @@ func _island() -> bool:
 	return _built.island[0] == 0
 
 
-func _check(out: String) -> Array:
-	return _run(CHECK, ["--world", _scratch(out)])
+func _check(out: String, extra: Array = []) -> Array:
+	return _run(CHECK, ["--world", _scratch(out)] + extra)
 
 
 func _bytes(path: String) -> PackedByteArray:
@@ -168,7 +170,10 @@ func test_the_check_finds_nothing_wrong_and_then_what_is() -> void:
 		return
 	var result := _check("island")
 	assert_eq(result[0], 0, result[1])
-	assert_string_contains(result[1], "PASSED: 16 tiles, 4 rivers, 2 lakes")
+	# That the mountains are as high as in the coarse map and the pass can be walked, too.
+	for line: String in ["PASSED: 16 tiles, 4 rivers, 2 lakes", "Range \"spine\": ", "Pass \"gap\": at most "]:
+		assert_string_contains(result[1], line)
+	assert_false(result[1].contains("m square from"), "the Frostspine's square is not on this island")
 
 	OS.execute("cp", PackedStringArray(["-r", _scratch("island"), _scratch("broken")]))
 	# All of the ground 3 m higher: beds rise out of the water, and sea becomes land.
@@ -201,13 +206,66 @@ func test_the_check_finds_nothing_wrong_and_then_what_is() -> void:
 	assert_eq(_check("no_world")[0], 2, "without a built ground")
 
 
+func test_the_check_finds_mountains_that_are_too_low_or_too_steep() -> void:
+	if not _has_environment() or not _island():
+		return
+	OS.execute("cp", PackedStringArray(["-r", _scratch("island"), _scratch("worn")]))
+	# The mead is level: all of it can be walked.
+	var result := _check("worn", ["--crop", "-300", "400", "400"])
+	assert_eq(result[0], 0, result[1])
+	assert_string_contains(result[1], "Of the 400 m square from (-300, 400), ")
+	# The peaks cut off, and the north half in steps of 8 m.
+	for z in TILES:
+		for x in TILES:
+			_change("worn", "x%dz%d" % [x, z], func(i: int, height: float) -> float:
+				return minf(height, 200.0) + (8.0 if z < 2 and (i / SIDE) % 8 < 4 else 0.0))
+	result = _check("worn", ["--crop", "-1000", "-1000", "900"])
+	assert_eq(result[0], 1, result[1])
+	for problem: String in ["the highest peak: it is 208 m, not within 5% of the coarse map's",
+			"pass \"gap\": it is too steep to walk at ", "the mountains: "]:
+		assert_string_contains(result[1], problem)
+	assert_false(result[1].contains("Traceback"), result[1])
+
+
+## What the erosion does with the ground before the water runs over it, and with
+## its slopes (runoff.py): both must not show the directions of the grid.
+func test_hollows_are_filled_and_slopes_slide_evenly_all_round() -> void:
+	if not _has_environment():
+		return
+	var script := "\n".join(PackedStringArray([
+		"import sys; sys.path.insert(0, sys.argv[1])",
+		"import numpy as np, runoff",
+		"z, x = np.mgrid[-100:101, -100:101]",
+		"away = np.hypot(x, z)",
+		# A pit in high ground: its sides slide to a cone, which is round.
+		"cone = runoff.limit_slope(np.where(away < 1, 0, 1e4).astype(np.float32), 2.0, np.full(x.shape, 0.5, np.float32))",
+		"off = (cone / np.maximum(away, 1))[(away > 20) & (away < 90)]",
+		"print('cone', off.min() > 0.999, off.max() < 1.03)",
+		# A bowl 5 m deep in a plain that falls off to the west by 1 cm a pixel.
+		"ground = (10 + 0.01 * x - 5 * np.maximum(1 - away / 40, 0)).astype(np.float32)",
+		"filled = runoff.fill(ground, x == -100, np.float32(0.002))",
+		"print('bowl', (filled >= ground).all(), np.array_equal(filled[away > 45], ground[away > 45]), abs(filled[100, 100] - 9.68) < 0.1)",
+	]))
+	var output := []
+	var code := OS.execute("env", PackedStringArray(["NUMBA_CACHE_DIR=" + _scratch("numba"), _venv().path_join("bin/python"),
+			"-B", "-c", script, ProjectSettings.globalize_path("res://tools/worldgen")]), output, true)
+	assert_eq(code, 0, output[0])
+	assert_string_contains(output[0], "cone True True")
+	assert_string_contains(output[0], "bowl True True True")
+
+
 func _raise(tile: String, metres: float) -> void:
-	var path := "broken/ground/height_%s.npy" % tile
+	_change("broken", tile, func(_i: int, height: float) -> float: return height + metres)
+
+
+## Gives each height of a tile what [change] makes of its index and itself.
+func _change(out: String, tile: String, change: Callable) -> void:
+	var path := "%s/ground/height_%s.npy" % [out, tile]
 	var bytes := _bytes(path)
 	var header := bytes.slice(0, 10 + bytes.decode_u16(8))
-	var heights := _heights("broken", tile)
+	var heights := _heights(out, tile)
 	for i in heights.size():
-		heights[i] += metres
+		heights[i] = change.call(i, heights[i])
 	var file := FileAccess.open(_scratch(path), FileAccess.WRITE)
 	file.store_buffer(header)
 	file.store_buffer(heights.to_byte_array())

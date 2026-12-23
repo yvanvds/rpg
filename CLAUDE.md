@@ -338,7 +338,7 @@ status (`draft` or `approved`), in
   ([Terrain and other built worlds](docs/design/assets.md#terrain-and-other-built-worlds)). The spec's format is in
   [`docs/design/world-building.md`](docs/design/world-building.md#the-layout-spec).
 - **The detailed ground** (#265): `tools/worldgen/build_ground.py` erodes that
-  map into the ground of the whole continent, a height every 2 m, in about 5
+  map into the ground of the whole continent, a height every 2 m, in about 8
   minutes and up to 16 GB of memory (`--only x3z3` for one tile). Run
   `tools/worldgen/check_ground.py` on the result, and look at
   `world_build/ground/relief.jpg`. It needs Landlab, in a virtual environment

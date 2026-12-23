@@ -40,6 +40,21 @@ import layout as layouts  # noqa: E402
 import terrain  # noqa: E402
 
 
+# Metres between the points of a pass in map.json: less would show its pixels.
+PASS_STEP = 64.0
+
+
+def pass_points(world, line):
+    """[x, z, height] along the line of a pass, where it lies on the map."""
+    places = []
+    for a, b in zip(line, line[1:]):
+        steps = max(round(((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2) ** 0.5 / PASS_STEP), 1)
+        places += [[a[0] + (b[0] - a[0]) * i / steps, a[1] + (b[1] - a[1]) * i / steps] for i in range(steps)]
+    cells = [world.bent_cell(place) for place in [*places, line[-1]]]
+    return [[*world.place_of(cell), round(float(world.height.flat[cell]), 1)]
+            for i, cell in enumerate(cells) if i == 0 or cell != cells[i - 1]]
+
+
 def describe(world):
     """What map.json holds."""
     area = (world.pixel / 1000.0) ** 2
@@ -83,6 +98,9 @@ def describe(world):
         "rivers": rivers,
         "lakes": [{"id": lake["id"], "name": lake["name"], "level": round(world.lake_levels[i], 1),
                    "km2": round(int((world.water == i).sum()) * area, 2)} for i, lake in enumerate(world.lakes, 1)],
+        "ranges": [f["id"] for f in terrain.of_type(world.layout, "mountains")],
+        "passes": [{"id": f["id"], "name": f["name"], "points": pass_points(world, f["line"])}
+                   for f in terrain.of_type(world.layout, "pass")],
         "fixed_points": points,
     }
 

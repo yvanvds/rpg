@@ -3,7 +3,7 @@
 docs/design/world-building.md, "The detailed ground").
 
     tools/worldgen/build_ground.py
-    tools/worldgen/check_ground.py [--world DIR]
+    tools/worldgen/check_ground.py [--world DIR] [--crop X Z SIDE]
 
 The built world is output: no gate and no CI run builds or measures it. Run this
 after a build. It reads world_build/ (or --world) and nothing else, and checks
@@ -15,10 +15,16 @@ that
   uphill, and ends in its lake, the sea or the river it joins, at the levels of
   map.json;
 - every lake has its bed below its level and ground above that all round;
-- the coast is where the coarse map has it.
+- the coast is where the coarse map has it;
+- the highest peak is within 5% of the coarse map's (#266);
+- every pass of the layout can be walked: no place on its line is as steep as 45
+  degrees;
+- in the mountains, 70% of the ground is under that: in the square of the
+  Frostspine that #246 and #266 compare, or in --crop (its north-west corner and side,
+  in metres).
 
-It also prints the highest peak, against the coarse map's, and how much of the
-land can be walked. It needs the environment of build_ground.py.
+It also prints how high each range is, how much of the land can be walked, and
+how much of the steep ground faces along the grid. It needs the environment of build_ground.py.
 
 Exit codes: 0 all well, 1 something is wrong (a line for each problem), 2 bad
 usage, no built ground there, or the environment is missing.
@@ -41,6 +47,10 @@ from scipy import ndimage  # noqa: E402
 import grids  # noqa: E402
 import tiles as tile_files  # noqa: E402
 
+WALKABLE = 45.0  # degrees
+PEAK_OFF = 0.05  # how far the highest peak may be off
+CROP, CROP_WALKABLE = (-1632.0, -5728.0, 2048.0), 0.7
+STEEP = 22.0  # degrees: ground that shows which way it faces
 REPO = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 
 
@@ -61,6 +71,9 @@ class Ground:
             np.load(os.path.join(folder, name + ".npy")) for name in ("height", "water", "feature"))
         self.height = self.tiles.read(self.grid)
         self.by_river = self._near_rivers()
+        south, east = np.gradient(self.height, self.pixel)
+        self.steep = np.degrees(np.arctan(np.hypot(south, east)))
+        self.facing = np.degrees(np.arctan2(south, east))
 
     def cell(self, points):
         """The row and the column of the height nearest to each [x, z]."""
@@ -210,21 +223,61 @@ def check_coast(ground):
         yield f"the coast: {moved} pixels of the coarse map are land and not sea, or sea and not land"
 
 
-def describe(ground):
+def check_peak(ground):
+    peak, coarse = float(ground.height.max()), float(ground.coarse_height.max())
+    if abs(peak / coarse - 1) > PEAK_OFF:
+        yield f"the highest peak: it is {peak:.0f} m, not within {100 * PEAK_OFF:.0f}% of the coarse map's {coarse:.0f} m"
+
+
+def check_passes(ground):
+    for pass_ in ground.map["passes"]:
+        line = next(_across(pass_, 0.0))
+        steep = ground.steep[ground.cell(line)]
+        if (steep >= WALKABLE).any():
+            x, z = line[steep.argmax(), :2]
+            yield (f"pass \"{pass_['id']}\": it is too steep to walk at {int((steep >= WALKABLE).sum())} of {len(line)} points "
+                   f"({steep.max():.0f} degrees at ({x:.0f}, {z:.0f}))")
+
+
+def crop_walkable(ground, crop):
+    """How much of the square [crop] can be walked, or None where it is not in this world."""
+    x, z, side = crop
+    if min(x, z) < -ground.half or max(x, z) + side > ground.half:
+        return None
+    (row, last_row), (column, last_column) = ground.cell([[x, z], [x + side, z + side]])
+    return float((ground.steep[row:last_row + 1, column:last_column + 1] < WALKABLE).mean())
+
+
+def describe(ground, crop, share):
     """What is worth knowing beside whether it is right."""
     land = ground.height > ground.sea_level
     top = np.unravel_index(np.nanargmax(ground.height), ground.height.shape)
     x, z = (float(v[i]) for v, i in zip(ground.grid.axes(), (top[1], top[0])))
     peak, coarse = float(ground.height[top]), float(ground.coarse_height.max())
-    south, east = np.gradient(ground.height, ground.pixel)
-    steep = np.degrees(np.arctan(np.hypot(south, east)))[land]
-    return (f"The highest peak is {peak:.0f} m, at ({x:.0f}, {z:.0f}); {coarse:.0f} m in the coarse map ({100 * (peak / coarse - 1):+.0f}%).\n"
-            f"Of the land, {100 * float((steep < 25).mean()):.1f}% is under 25 degrees and {100 * float((steep < 45).mean()):.1f}% under 45.")
+    steep = ground.steep[land]
+    every = round(ground.map["pixel"] / ground.pixel)
+    yield f"The highest peak is {peak:.0f} m, at ({x:.0f}, {z:.0f}); {coarse:.0f} m in the coarse map ({100 * (peak / coarse - 1):+.1f}%)."
+    for number, name in sorted(ground.map["features"].items(), key=lambda item: item[1]):
+        here = ground.coarse_features == int(number)
+        if name in ground.map["ranges"] and here.any():
+            highest = ground.height[:-1, :-1][np.kron(here, np.ones((every, every), bool))].max()
+            yield f"Range \"{name}\": {highest:.0f} m; {ground.coarse_height[here].max():.0f} m in the coarse map."
+    yield f"Of the land, {100 * float((steep < 25).mean()):.1f}% is under 25 degrees and {100 * float((steep < WALKABLE).mean()):.1f}% under 45."
+    if share is not None:
+        yield f"Of the {crop[2]:.0f} m square from ({crop[0]:.0f}, {crop[1]:.0f}), {100 * share:.1f}% is under 45."
+    for pass_ in ground.map["passes"]:
+        steep = ground.steep[ground.cell(next(_across(pass_, 0.0)))]
+        yield f"Pass \"{pass_['id']}\": at most {steep.max():.0f} degrees along its line."
+    facing = ground.facing[land & (ground.steep > STEEP)]
+    off = np.abs((facing + 22.5) % 45.0 - 22.5)
+    yield (f"Of the steep ground, {100 * float((off < 2).mean()) if len(off) else 0:.1f}% faces within 2 degrees of one of the grid's "
+           "eight directions (8.9% if it faced anywhere).")
 
 
 def main():
     parser = argparse.ArgumentParser(prog=PROG, description="Checks the ground build_ground.py built.")
     parser.add_argument("--world", default=os.path.join(REPO, "world_build"), help="where it was built")
+    parser.add_argument("--crop", nargs=3, type=float, default=CROP, metavar=("X", "Z", "SIDE"), help="the mountains to walk in")
     args = parser.parse_args()
     try:
         ground = Ground(args.world)
@@ -235,8 +288,11 @@ def main():
     if np.isnan(ground.height).any():
         problems.append("the rest is checked only when every tile is built")
     else:
-        problems += [problem for check in (check_rivers, check_lakes, check_coast) for problem in check(ground)]
-        print(describe(ground))
+        problems += [problem for check in (check_rivers, check_lakes, check_coast, check_peak, check_passes) for problem in check(ground)]
+        share = crop_walkable(ground, args.crop)
+        if share is not None and share < CROP_WALKABLE:
+            problems.append(f"the mountains: {100 * share:.1f}% of the square can be walked, not {100 * CROP_WALKABLE:.0f}%")
+        print("\n".join(describe(ground, args.crop, share)))
     for problem in problems:
         print(f"{PROG}: {problem}", file=sys.stderr)
     print(f"{PROG}: {'FAILED' if problems else 'PASSED'}: {len(ground.tiles.names())} tiles, {len(ground.map['rivers'])} rivers, "

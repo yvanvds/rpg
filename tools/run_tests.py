@@ -252,7 +252,7 @@ SECONDS = {
     "tests/assets/test_cleanup_shapes.gd": 195,
     "tests/assets/test_vast_session.gd": 15,
     "tests/assets/test_worldgen.gd": 5,
-    "tests/assets/test_worldgen_ground.gd": 85,
+    "tests/assets/test_worldgen_ground.gd": 122,
 }
 
 # The same rule as tools/run_llm_tests.sh --list and tests/llm_test.gd.

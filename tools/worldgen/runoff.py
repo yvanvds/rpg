@@ -57,6 +57,35 @@ def flood(height, ends):
 
 
 @njit(cache=True)
+def fill(height, ends, step):
+    """[height] with its hollows filled, to where they run over, and [step]
+    metres a pixel more behind that, as if streams had filled them."""
+    n, m = height.shape
+    ground = height.copy()
+    done = ends.copy()
+    heap = [(np.float32(0), np.int64(0))]
+    heap.pop()
+    for r in range(n):
+        for c in range(m):
+            if ends[r, c] or r == 0 or c == 0 or r == n - 1 or c == m - 1:
+                heap.append((ground[r, c], np.int64(r * m + c)))
+                done[r, c] = True
+    heapq.heapify(heap)
+    while heap:
+        level, cell = heapq.heappop(heap)
+        r, c = cell // m, cell % m
+        for dr in range(-1, 2):
+            for dc in range(-1, 2):
+                rr, cc = r + dr, c + dc
+                if rr < 0 or cc < 0 or rr >= n or cc >= m or done[rr, cc]:
+                    continue
+                done[rr, cc] = True
+                ground[rr, cc] = max(ground[rr, cc], np.float32(level + step * (ACROSS if dr and dc else 1.0)))
+                heapq.heappush(heap, (ground[rr, cc], np.int64(rr * m + cc)))
+    return ground
+
+
+@njit(cache=True)
 def run_water(ground, ends):
     """Over [ground] without hollows: (the pixel each one drains to, -1 at an
     end, and how many pixels drain through each)."""
@@ -83,40 +112,28 @@ def run_water(ground, ends):
     return down, drained
 
 
+# The pixels round one, on one side of it, and how far they are: also those a
+# knight's move away, because with only the nearest eight a slope that slides
+# gets eight flat sides.
+_ROUND = np.array([(0, 1), (1, 0), (1, 1), (1, -1), (1, 2), (2, 1), (1, -2), (2, -1)])
+_FAR = np.hypot(_ROUND[:, 0], _ROUND[:, 1]).astype(np.float32)
+
+
 @njit(cache=True)
 def limit_slope(height, pixel, steepest):
     """[height] brought down until no pixel is steeper than its [steepest] (a
     tangent) above another: two sweeps of a distance transform."""
     n, m = height.shape
     h = height.copy()
-    for r in range(n):
-        for c in range(m):
-            v = h[r, c]
-            straight = pixel * steepest[r, c]
-            across = straight * ACROSS
-            if c > 0:
-                v = min(v, h[r, c - 1] + straight)
-            if r > 0:
-                v = min(v, h[r - 1, c] + straight)
-                if c > 0:
-                    v = min(v, h[r - 1, c - 1] + across)
-                if c < m - 1:
-                    v = min(v, h[r - 1, c + 1] + across)
-            h[r, c] = v
-    for r in range(n - 1, -1, -1):
-        for c in range(m - 1, -1, -1):
-            v = h[r, c]
-            straight = pixel * steepest[r, c]
-            across = straight * ACROSS
-            if c < m - 1:
-                v = min(v, h[r, c + 1] + straight)
-            if r < n - 1:
-                v = min(v, h[r + 1, c] + straight)
-                if c < m - 1:
-                    v = min(v, h[r + 1, c + 1] + across)
-                if c > 0:
-                    v = min(v, h[r + 1, c - 1] + across)
-            h[r, c] = v
+    for way in (-1, 1):
+        for i in range(n) if way < 0 else range(n - 1, -1, -1):
+            for j in range(m) if way < 0 else range(m - 1, -1, -1):
+                low, rise = h[i, j], np.float32(pixel) * steepest[i, j]
+                for k in range(len(_FAR)):
+                    r, c = i + way * _ROUND[k, 0], j + way * _ROUND[k, 1]
+                    if 0 <= r < n and 0 <= c < m:
+                        low = min(low, h[r, c] + rise * _FAR[k])
+                h[i, j] = low
     return h
 
 
