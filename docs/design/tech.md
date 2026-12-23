@@ -17,10 +17,15 @@ The engine, the tools and their versions.
 - **Blender**, run headless from scripts, is a build-time tool for making
   and cleaning up assets, with MPFB for the base body. The game never needs
   it at run time, and CI never runs it: it is not a gate.
-  - **Versions**: Blender **4.2 LTS or newer** (the dev machine has 5.2.4
-    LTS) with the **MPFB 2.0.18** extension (build 20261010), installed from
+  - **Versions**: Blender **4.2 LTS or newer** (the dev machine has 5.3.1)
+    with the **MPFB 2.0.18** extension (build 20261010), installed from
     extensions.blender.org into the user's Blender:
     `blender --online-mode --command extension install --sync --enable mpfb`.
+    Blender keeps extensions per minor version (`~/.config/blender/5.3/`), so
+    after an upgrade (5.2 to 5.3, #261) run that command again, and bring the
+    asset packs along by copying
+    `extensions/.user/blender_org/mpfb/data/` from the old version's
+    directory to the new one's.
   - **Convention**: scripts live in `tools/blender/*.py` and run through
     [`tools/blender/run.sh`](../../tools/blender/run.sh)
     (`tools/blender/run.sh <script.py> [args…]`), which finds `blender`
