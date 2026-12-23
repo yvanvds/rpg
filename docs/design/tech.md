@@ -90,8 +90,10 @@ The engine, the tools and their versions.
     needs Landlab, Numba and PyTorch, in a virtual environment **outside the
     repo**, with its own Python 3.14. No other tool and no gate needs it; see
     [Repeating the comparison](world-building.md#repeating-the-comparison).
-    Erosion with Landlab was chosen on 2026-12-23; its tool is not built yet
-    (#265).
+  - **The detailed ground** (#265, `tools/worldgen/build_ground.py`): erosion
+    with **Landlab** 2.12 (MIT) and **Numba** (BSD), in a smaller virtual
+    environment outside the repo, from `tools/worldgen/requirements.txt`; see
+    [The detailed ground](world-building.md#the-detailed-ground).
   - **The Terrain3D trial** (#247, `tools/trials/terrain3d/`) is a Godot project
     of its own that downloads the addon Terrain3D 1.1.0; see
     [Repeating the trial](world-building.md#repeating-the-trial). The addon was
@@ -122,8 +124,10 @@ The engine, the tools and their versions.
   `tools/generate_trees.gd` (see [Trees and foliage](trees-and-foliage.md)).
 - **Ground**: [Terrain3D](https://github.com/TokisanGames/Terrain3D) 1.1.0
   (MIT), a GDExtension, vendored in `addons/terrain_3d/` (#264; see
-  [The ground in the game](world-building.md#the-ground-in-the-game)). Nothing
-  in the game uses it yet. `tests/test_terrain3d.gd` checks that it loads and
+  [The ground in the game](world-building.md#the-ground-in-the-game)). The
+  [regions](world-building.md#the-grounds-regions) of the continent are built for it
+  (#267), and one can [walk on them](world-building.md#a-walk-on-the-continent) (#268), but
+  the game itself does not use it yet. `tests/test_terrain3d.gd` checks that it loads and
   works headless.
   - **A Godot upgrade waits for a Terrain3D release that supports the new
     version.** Its release notes name the versions: 1.1.0 supports Godot 4.5 to

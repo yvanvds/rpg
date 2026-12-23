@@ -1,0 +1,424 @@
+extends Node3D
+## A walk on the built continent (#268; docs/design/world-building.md, "A walk on the
+## continent"): its ground, its lakes, rivers and sea, and the game's own player.
+## There is nothing on it yet; the game itself is still played in the village.
+##
+##     godot scenes/debug/world_walk.tscn
+##     godot scenes/debug/world_walk.tscn -- --at mirrormere             # an id of the layout
+##     godot scenes/debug/world_walk.tscn -- --at 1200,-300 --look 90    # x,z, and degrees from north over east
+##     godot scenes/debug/world_walk.tscn -- --world DIR
+##
+## F flies (sprint is faster, jump rises) and lands again; P opens the list of places.
+## Without a built world it says how to build one.
+
+const BuiltRegions := preload("res://tools/worldgen/built_regions.gd")
+const BuiltWater := preload("res://tools/worldgen/built_water.gd")
+const USAGE := "-- [--at PLACE|X,Z] [--look DEGREES] [--world DIR]"
+const FLY := &"world_walk_fly"
+const PLACES := &"world_walk_places"
+## The scene's own actions, which it adds to the Input Map while it runs.
+const KEYS := {FLY: KEY_F, PLACES: KEY_P}
+const BUILD_COMMANDS := "tools/worldgen/build_ground.py\ntools/worldgen/build_regions.py\ntools/worldgen/build_water.py"
+## The rings of the ground's mesh, enough to see across the whole continent.
+const GROUND_LODS := 7
+const SEE := 30000.0
+## Flying stays this far above the ground and the sea.
+const ABOVE := 0.5
+## A body this far under the ground has fallen through it.
+const FALLEN := 2.0
+## Deeper than this under the sea one does not start on foot.
+const WADE := 1.2
+const LIST_SIZE := Vector2(380, 460)
+
+## Where the world is built, and the layout with its places.
+@export var world := "res://world_build"
+@export var layout := "res://data/world/layout.json"
+## An id of the layout, or "x,z"; the first fixed point if empty.
+@export var start := ""
+## Degrees from north over east; as the place has it if not a number.
+@export var look := NAN
+## How fast flying is, in m/s, and how many times that with sprint.
+@export var fly_speed := 60.0
+@export var fly_sprint := 5.0
+
+## False for a scene that another script runs, with arguments of its own.
+var read_arguments := true
+var terrain: Terrain3D
+var water: Node3D
+var flying := false
+## How many times the player was under the ground and was put back: never, if all is well.
+var falls := 0
+## What is wrong, as the window says it; "" when the world is there.
+var problem := ""
+
+var _sea_level := 0.0
+var _layout := {}
+## Id -> the level of a lake's water, and id -> a river's line.
+var _lakes := {}
+var _rivers := {}
+var _bank := 0.0
+var _place := ""
+var _list: BvList
+var _list_window: BvWindow
+var _status: Label
+
+@onready var player: Player = %Player
+@onready var _ui: Control = %Root
+
+
+func _ready() -> void:
+	for action: StringName in KEYS:
+		if not InputMap.has_action(action):
+			var key := InputEventKey.new()
+			key.physical_keycode = KEYS[action]
+			InputMap.add_action(action)
+			InputMap.action_add_event(action, key)
+	if read_arguments:
+		_read_arguments(OS.get_cmdline_user_args())
+	var facts := BuiltRegions.facts(world)
+	if problem.is_empty() and facts.is_empty():
+		problem = "There is no built continent in %s. Build it from the project's folder, which takes about ten minutes, and start again:\n\n%s" \
+				% [ProjectSettings.globalize_path(world), BUILD_COMMANDS]
+	if problem.is_empty():
+		_read_places()
+		if start.is_empty():
+			start = place_ids()[0]
+		elif _coordinates(start) == Vector2.INF and not start in place_ids():
+			problem = "There is no place \"%s\". The places are:\n\n%s" % [start, ", ".join(place_ids())]
+	if not problem.is_empty():
+		_show_problem()
+		return
+	_open_world(facts)
+	_build_ui()
+	go_to(start, look)
+
+
+func _exit_tree() -> void:
+	for action: StringName in KEYS:
+		if InputMap.has_action(action):
+			InputMap.erase_action(action)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if player == null or not player.controls_enabled:
+		return
+	if event.is_action_pressed(FLY):
+		if flying:
+			land()
+		else:
+			fly()
+	elif event.is_action_pressed(PLACES):
+		open_places()
+	else:
+		return
+	get_viewport().set_input_as_handled()
+
+
+func _process(_delta: float) -> void:
+	if player == null:
+		return
+	var at := player.global_position
+	_status.text = "%s   x %.0f   z %.0f   %.0f m up   %d fps" % ["Flying" if flying else "On foot", at.x, at.z, at.y - _sea_level,
+			Engine.get_frames_per_second()]
+
+
+func _physics_process(delta: float) -> void:
+	if player == null:
+		return
+	if flying:
+		_move_in_flight(delta)
+		return
+	var at := player.global_position
+	if not terrain.data.has_regionp(at):
+		fly()
+		player.show_message("Edge of the world", "Deep sea", "There is no ground from here on.")
+	elif at.y < GroundHeight.at(terrain, at, -INF) - FALLEN:
+		falls += 1
+		_put_down(at)
+
+
+## The ids of the layout's fixed points and features, in its order.
+func place_ids() -> Array:
+	return _layout.keys()
+
+
+## Puts the player at [param where], an id of the layout or "x,z", looking
+## [param heading] degrees from north over east, or as the place has it. Where there
+## is no ground to stand on, they fly. Returns whether there is such a place.
+func go_to(where: String, heading := NAN) -> bool:
+	var at := _coordinates(where)
+	var toward := at + Vector2(0, -1)
+	if at == Vector2.INF:
+		if not _layout.has(where):
+			return false
+		var view := _view_of(where)
+		at = view[0]
+		toward = view[1]
+	_place = where
+	var direction := Vector2.from_angle(deg_to_rad(heading - 90.0)) if is_finite(heading) else (toward - at).normalized()
+	player.look_toward(Vector3(direction.x, 0, direction.y))
+	var place := Vector3(at.x, _sea_level, at.y)
+	if GroundHeight.at(terrain, place, -INF) < _sea_level - WADE:
+		player.global_position = place + Vector3.UP * 5.0
+		fly()
+	else:
+		_put_down(place)
+	terrain.snap()
+	return true
+
+
+## Lets the player fly, from where they are.
+func fly() -> void:
+	flying = true
+	player.velocity = Vector3.ZERO
+	player.set_physics_process(false)
+	# A standing body in the air is only in the way. On foot the player shows it again.
+	(player.get_node(^"%Visual") as Node3D).hide()
+
+
+## Puts the flying player on the ground below, if there is any.
+func land() -> void:
+	if GroundHeight.exists(terrain, player.global_position):
+		_put_down(player.global_position)
+	else:
+		player.show_message("Cannot land", "Deep sea", "There is no ground here.", BvToasts.KIND_WARNING)
+
+
+## Opens the list of places; it takes the player's controls.
+func open_places() -> void:
+	player.set_controls_enabled(false)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_list_window.open()
+	_list.select(maxi(place_ids().find(_place), 0), true)
+	# The first time, the rows have no place yet to scroll to.
+	await get_tree().process_frame
+	var row := _list.get_rows()[_list.selected]
+	(_list.get_parent() as ScrollContainer).ensure_control_visible(row)
+
+
+func get_places_window() -> BvWindow:
+	return _list_window
+
+
+func get_places_list() -> BvList:
+	return _list
+
+
+func _put_down(at: Vector3) -> void:
+	flying = false
+	player.global_position = GroundHeight.on_ground(terrain, at)
+	player.velocity = Vector3.ZERO
+	player.reset_physics_interpolation()
+	# The collision is round the player: it has to be there before their next step.
+	terrain.collision.update()
+	player.set_physics_process(true)
+	# Forgets a jump asked for in the air.
+	player.set_controls_enabled(player.controls_enabled)
+
+
+func _move_in_flight(delta: float) -> void:
+	if not player.controls_enabled:
+		return
+	var input := Input.get_vector(&"move_left", &"move_right", &"move_forward", &"move_back")
+	var way := Basis.from_euler(Vector3(player.camera_pitch, player.camera_yaw, 0)) * Vector3(input.x, 0, input.y)
+	if Input.is_action_pressed(&"jump"):
+		way.y += 1.0
+	var speed := fly_speed * (fly_sprint if Input.is_action_pressed(&"sprint") else 1.0)
+	var at := player.global_position + way.limit_length() * speed * delta
+	at.y = maxf(at.y, maxf(GroundHeight.at(terrain, at, _sea_level), _sea_level) + ABOVE)
+	player.global_position = at
+
+
+func _read_arguments(args: PackedStringArray) -> void:
+	for i in range(0, args.size(), 2):
+		var value := args[i + 1] if i + 1 < args.size() else ""
+		if args[i] == "--at" and not value.is_empty():
+			start = value
+		elif args[i] == "--look" and value.is_valid_float():
+			look = value.to_float()
+		elif args[i] == "--world" and not value.is_empty():
+			world = value
+		else:
+			problem = "It does not know \"%s\". Start it with:\n\n%s" % [" ".join([args[i], value]).strip_edges(), USAGE]
+			return
+
+
+## "x,z" as a place, or Vector2.INF when it is something else.
+static func _coordinates(text: String) -> Vector2:
+	var parts := text.split(",")
+	if parts.size() != 2 or not (parts[0].strip_edges().is_valid_float() and parts[1].strip_edges().is_valid_float()):
+		return Vector2.INF
+	return Vector2(parts[0].to_float(), parts[1].to_float())
+
+
+func _open_world(facts: Dictionary) -> void:
+	_sea_level = facts.sea_level
+	add_child(BuiltRegions.light())
+	terrain = BuiltRegions.open(world)
+	add_child(terrain)
+	var camera: Camera3D = player.get_node(^"%Camera3D")
+	camera.far = SEE
+	terrain.set_camera(camera)
+	terrain.set_collision_target(player)
+	terrain.mesh_lods = GROUND_LODS
+	BuiltWater.add_sea(terrain, _sea_level)
+	water = BuiltWater.open(world)
+	add_child(water)
+	var water_facts := BuiltWater.facts(world)
+	if water_facts.get("ground") != facts.ground:
+		player.show_message("Lakes and rivers", "Not built" if water_facts.is_empty() else "Of an earlier ground",
+				"Run tools/worldgen/build_water.py.", BvToasts.KIND_WARNING)
+
+
+func _read_places() -> void:
+	var spec := BuiltRegions.read_json(layout)
+	for place: Dictionary in spec.get("fixed_points", []) + spec.get("features", []):
+		_layout[place.id] = place
+	var waters := BuiltRegions.read_json(world.path_join("ground/water.json"))
+	_bank = waters.get("river_reach", 0.0)
+	for lake: Dictionary in waters.get("lakes", []):
+		_lakes[lake.id] = lake.level
+	for river: Dictionary in waters.get("rivers", []):
+		_rivers[river.id] = river.points
+	if _layout.is_empty():
+		_layout["middle"] = {"id": "middle", "name": "The Middle", "at": [0, 0]}
+
+
+## Where to stand to see the place [param id], and what to look at from there: the
+## highest peak of a range, the shore of a lake or a coast, the bank of a river, and
+## else the middle.
+func _view_of(id: String) -> Array[Vector2]:
+	var place: Dictionary = _layout[id]
+	var middle := _middle_of(place)
+	match place.get("type", ""):
+		"coast":
+			return _walk_until(middle, Vector2(0, 8), func(height: float) -> bool: return height < _sea_level + 1.5)
+		"lake" when _lakes.has(id):
+			var shore := _walk_until(middle, Vector2(0, 4), func(height: float) -> bool: return height > _lakes[id] + 1.0)
+			return [shore[1], middle]
+		"river" when _rivers.has(id):
+			var line: Array = _rivers[id]
+			var half := line.size() / 2
+			var here := Vector2(line[half][0], line[half][1])
+			var on := Vector2(line[mini(half + 4, line.size() - 1)][0], line[mini(half + 4, line.size() - 1)][1])
+			return [here + (on - here).normalized().orthogonal() * (_bank + 2.0), on]
+		"mountains":
+			return [_highest(place), Vector2.ZERO]
+		"pass":
+			return [middle, _point(place.line[-1])]
+	return [middle, middle + Vector2(0, -1)]
+
+
+static func _point(numbers: Array) -> Vector2:
+	return Vector2(numbers[0], numbers[1])
+
+
+static func _middle_of(place: Dictionary) -> Vector2:
+	if place.has("at") or place.has("center") or place.has("source"):
+		return _point(place.get("at", place.get("center", place.get("source"))))
+	if place.has("line"):
+		return _point(place.line[place.line.size() / 2])
+	var sum := Vector2.ZERO
+	for corner: Array in place.outline:
+		sum += _point(corner)
+	return sum / place.outline.size()
+
+
+## Goes from [param from] in steps until the ground is as [param found] wants it, or
+## ends: [the last place before that, the first one there].
+func _walk_until(from: Vector2, step: Vector2, found: Callable) -> Array[Vector2]:
+	var at := from
+	while true:
+		var next := at + step
+		var height := GroundHeight.at(terrain, Vector3(next.x, 0, next.y))
+		if is_nan(height) or found.call(height):
+			return [at, next]
+		at = next
+	return []
+
+
+func _highest(range_of: Dictionary) -> Vector2:
+	var reach: float = range_of.width / 2.0
+	var box := Rect2(_point(range_of.line[0]), Vector2.ZERO)
+	for point: Array in range_of.line:
+		box = box.expand(_point(point))
+	return _highest_in(_highest_in(box.grow(reach), 32.0).grow(32.0), 2.0).position
+
+
+## The highest place on a grid over [param box], as a box of no size.
+func _highest_in(box: Rect2, step: float) -> Rect2:
+	var best := box.position
+	var most := -INF
+	for row in int(box.size.y / step) + 1:
+		for column in int(box.size.x / step) + 1:
+			var at := box.position + Vector2(column, row) * step
+			var height := GroundHeight.at(terrain, Vector3(at.x, 0, at.y), -INF)
+			if height > most:
+				most = height
+				best = at
+	return Rect2(best, Vector2.ZERO)
+
+
+func _show_problem() -> void:
+	printerr("world_walk.gd: " + problem)
+	# There is nothing to stand on.
+	player.free()
+	player = null
+	var window := BvWindow.create("World Walk")
+	window.name = "Problem"
+	window.get_close_button().hide()
+	var text := Label.new()
+	text.name = "Text"
+	text.text = problem
+	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	text.custom_minimum_size.x = LIST_SIZE.x * 1.5
+	window.body.add_child(text)
+	_ui.add_child(window)
+	window.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	window.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	window.grow_vertical = Control.GROW_DIRECTION_BOTH
+	window.open()
+
+
+func _build_ui() -> void:
+	var panel := PanelContainer.new()
+	panel.name = "Status"
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.position = Vector2(UiTokens.SPACE_5, UiTokens.SPACE_5)
+	_ui.add_child(panel)
+	var column := VBoxContainer.new()
+	panel.add_child(column)
+	_status = Label.new()
+	_status.theme_type_variation = UiTokens.TYPE_BODY_SM
+	column.add_child(_status)
+	var hints := HBoxContainer.new()
+	column.add_child(hints)
+	hints.add_child(BvKeyhint.create(Player.action_key_label(FLY), "Fly"))
+	hints.add_child(BvKeyhint.create(Player.action_key_label(&"sprint"), "Faster"))
+	hints.add_child(BvKeyhint.create(Player.action_key_label(PLACES), "Places"))
+
+	_list_window = BvWindow.create("Places")
+	_list_window.name = "Places"
+	_list = BvList.new()
+	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for id: String in place_ids():
+		var place: Dictionary = _layout[id]
+		_list.add_row(place.name, str(place.get("type", "place")).capitalize())
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = LIST_SIZE
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
+	scroll.add_child(_list)
+	_list_window.body.add_child(scroll)
+	_list_window.hide()
+	_ui.add_child(_list_window)
+	_list_window.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_list_window.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_list_window.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_list.activated.connect(func(index: int) -> void:
+		go_to(place_ids()[index])
+		_list_window.close())
+	_list_window.closed.connect(func() -> void:
+		player.set_controls_enabled(true)
+		if player.capture_mouse:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED)

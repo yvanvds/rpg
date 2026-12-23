@@ -18,7 +18,7 @@ __pycache__/
 asset_runs/*
 !asset_runs/.gdignore
 
-# The coarse map of the world and its previews, which
-# tools/worldgen/build_world.py builds from data/world/layout.json.
+# The built world and its previews: the coarse map (tools/worldgen/build_world.py)
+# and the detailed ground (build_ground.py), from data/world/layout.json.
 world_build/*
 !world_build/.gdignore

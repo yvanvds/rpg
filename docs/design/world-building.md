@@ -25,10 +25,12 @@ the game does not use them yet, and is still played in Mossbrook's own scene
   features. There is no GUI map tool in the loop.
 - **The order of work**: the terrain first, then the places of cities and
   towns, then roads. A building generator and the world manager come after the
-  terrain. Of the terrain, the coarse map below is built. The two steps after
-  it are decided (2026-12-23) but not built: [erosion](#detail-for-the-ground)
-  for the detail (#265, #266), and [Terrain3D](#the-ground-in-the-game) for the
-  ground in the game (#264, #267, #268).
+  terrain. Of the terrain, the coarse map and the
+  [detailed ground](#the-detailed-ground) below are built (#265, #266, #273), and
+  so are the painted [regions](#the-grounds-regions) for
+  [Terrain3D](#the-ground-in-the-game), which draws the ground in the game (#264,
+  #267), and the [water](#the-water) (#268). One can already
+  [walk on it](#a-walk-on-the-continent), in a scene of its own.
 - **The direction for playing in it** (decided, not built): our own **world
   manager**, which loads only what is near the player, and house **interiors
   without a loading screen**.
@@ -96,8 +98,10 @@ It needs `python3` with numpy, and Pillow for the pictures, and takes about
   sea), `biome`, `water` (none, sea, lake, river), `water_level` (metres, NaN
   where it is dry) and `feature` (which feature a pixel is part of: water first,
   then the smallest that covers it).
-- **`map.json`**: what the numbers in the layers mean, and each river (with its
-  points and water levels), lake and fixed point as data.
+- **`map.json`**: what the numbers in the layers mean, the heights of rock and
+  snow, and each river (with its
+  points and water levels), lake, pass (with the points of its line) and fixed
+  point as data.
 - **The previews**: `relief.png`, `biomes.png` with a legend, `overview.png`
   with every feature's name and id and a kilometre grid, and `summary.txt`.
 
@@ -114,7 +118,7 @@ How it works, and what later steps can count on:
   course when something upstream changes, and that would break the rule above.
   In a hollow it rises to the lowest rim and cuts through it; so its water
   level, in `water_level` and `map.json`, never rises, and may lie below the
-  ground (`deepest_cut`). Whoever makes the detailed ground cuts the bed there.
+  ground (`deepest_cut`). The detailed ground has the bed cut there.
 - Where rivers meet, the shorter one joins the longer one.
 - **Biomes** come from the areas, forest over desert over hills over flatland,
   and grassland elsewhere; rock and snow come from the height.
@@ -134,11 +138,270 @@ The tool's own tests,
 made-up world. They run when something in `tools/worldgen/` changes, and are
 pending where numpy is missing, as it may be in CI.
 
+### The detailed ground
+
+```sh
+tools/worldgen/build_ground.py                # the whole continent: about 8 minutes
+tools/worldgen/check_ground.py                # is it right? 5 s
+tools/worldgen/build_ground.py --only x3z3    # one tile, to look at a change (repeatable)
+```
+
+It turns the layout into the ground of the whole continent, with a height every
+**2 m** (#265). It builds the coarse map too, so the two always belong together,
+and writes into `world_build/ground/` (gitignored, 0.6 GB):
+
+- **`height_x<column>z<row>.npy`**: 8 × 8 tiles of 2048 m, x0z0 in the
+  north-west (`relief.jpg` has their names). Each has 1025 × 1025 heights in
+  32-bit float metres, row 0 in the north, at **whole multiples of 2 m** with
+  both edges included: the first of tile `x3z5` is at (3 × 2048 − 8192,
+  5 × 2048 − 8192). Neighbours have the same heights on their common edge.
+  Under water it is the bed.
+- **`water.json`**: each river as a line of points `[x, z, water level]`, about
+  8 m apart, and the level of each lake. The lines are smoother than the ones in
+  `map.json`, and the beds follow them. Up to `river_half_width` (7 m) from its
+  line a river is `river_depth` (1.5 m) deep; at `river_reach` (12.6 m) the
+  ground is above the water on both sides.
+- **The previews**: `relief.jpg` and `slope.jpg` of the continent at 8 m a
+  pixel, and `tile_<name>.jpg` with both for one tile at 2 m. In the slopes
+  green is under 25°, yellow to orange up to 45°, and red is too steep to walk.
+- `ground.json` (which layout and tool each tile was built from), and
+  `continent.npy` and `eroded/`, for the next run.
+
+How it works (`erode.py`, `waters.py`, `tiles.py` and `runoff.py` in
+[`tools/worldgen/`](../../tools/worldgen/build_ground.py)):
+
+- **Erosion with [Landlab](https://landlab.github.io/)**, as in
+  [the experiment](#detail-for-the-ground): once over the whole continent, at 16
+  and then 8 m a pixel, and then at 4 and 2 m for each tile on its own, with
+  256 m of its surroundings. Where two tiles meet, they go over into each other
+  across 64 m.
+- **The ranges are lifted while they are worn down** (#266), as real mountains
+  are; see [below](#the-mountains).
+- **The hollows of the coarse map are filled** first, to where they run over, and
+  become plains that rise gently from there. What is left of a hollow is drained
+  through a cut in its rim, as deep as the hollow: until #273 they were filled up
+  to 15 m, and the deeper ones on the plains, of up to 40 m, got a gorge with low
+  scarps along it. Only in the ranges is 15 m the limit (`HOLLOW`), so that their
+  valleys stay.
+- **The water is cut in after that**, at the levels of `map.json`: river beds,
+  banks and lake shores. Beside a river or a lake the ground is raised where it
+  would be lower than the water. All land is above the sea and all sea bed below
+  it, so the coast is where the coarse map has it.
+- **Level plots for towns and roads** will go between the two, in
+  `finish_tile()`: a tile's eroded ground is kept in `eroded/`, so such a step
+  doesn't have to erode it again.
+- **The same input gives the same bytes**, whatever the number of tiles at
+  once. What was eroded from the same layout and tool is used again, so a build
+  that was stopped goes on where it was (`--force` erodes it anew). With
+  `--only`, the other tiles stay as they were; the tool and the check say
+  which are of an earlier layout or tool.
+- **Time and memory**, on the owner's machine: 8 min 15 s with five tiles at
+  once and 16 GB. The pass over the continent takes 2 minutes of that and 6.1 GB,
+  and each tile 3.0 GB.
+  `--memory` (16 GB if not given) and `--jobs` set how many tiles it erodes at once.
+- **`check_ground.py`** checks what no gate does: every tile, the
+  common edges, that each river lies in its bed and between its banks down to
+  its end, that lakes hold their water, the coast, that the highest peak is
+  within 5 % of the coarse map's, that no place on the line of a pass is as steep as
+  45°, and that at least 70 % of the mountains is under 45°: of the 2 × 2 km of the
+  Frostspine that #246 compared, or of another square (`--crop`). It also prints
+  the height of each range, how much of the land can be walked, and whether steep
+  ground faces the grid's eight directions more than others.
+
+It needs a virtual environment of about 0.9 GB outside the repo, with a Python
+of its own, because an upgrade of the system's Python breaks one that uses that.
+The tool goes on in it by itself (or in `$RPG_WORLDGEN_VENV`); the coarse map
+does without:
+
+```sh
+D=~/.cache/rpg-worldgen
+python3 -m venv $D/uv && $D/uv/bin/pip install uv
+$D/uv/bin/uv venv --managed-python --python 3.14 $D/ground
+$D/uv/bin/uv pip install --python $D/ground/bin/python -r tools/worldgen/requirements.txt
+```
+
+Its tests,
+[`tests/assets/test_worldgen_ground.gd`](../../tests/assets/test_worldgen_ground.gd),
+build a small island, and are pending without that environment, as in CI.
+
+#### The mountains
+
+Erosion alone took 130 m off the highest peak, and left smooth faces with
+straight lines along the grid. Since #266 (`erode.py`):
+
+- **Torrents cut the ranges**, and only those: a second erosion that hardly
+  depends on how much water a stream has, so there are gullies up to the crest,
+  with ridges between them.
+- **The ranges are lifted** in every step of the 16 and 8 m stages, until they are
+  as high again as in the coarse map. They get a little wider there, or their faces
+  would be too steep to walk. The layout is as it was.
+- **The rock differs** from place to place, over short distances too, and is harder
+  on the highest peaks. Slopes slide until they are as steep as their rock can
+  stand, which is measured in 16 directions, so that the grid doesn't show.
+
+| | Coarse map | Erosion alone (#265) | Now (#266, #273) |
+|---|---|---|---|
+| Frostspine, highest | 952 m | 835 m | 976 m |
+| Ironback, highest | 967 m | 829 m | 898 m |
+| Western Crags, highest | 386 m | 319 m | 387 m |
+| Under 45°, in 2 × 2 km of the Frostspine | | 80 % | 73 % |
+| Under 45°, all land | | 96 % | 94 % |
+| Under 25°, all land | | 81 % | 76 % |
+| The south pass, steepest | | 25° | 28° |
+
+**For craggier or smoother faces**, change the 4 m and 2 m values of `TORRENTS`.
+Craggier costs ground that can be walked. In trials on the same 2 × 2 km of the
+Frostspine, 4.0 and 2.0 (with steeper short slopes, `SHORT`) left 36 % of it under
+45°; 1.8 and 0.9 (with less steep ones) gave 80 % and smoother faces. Now they are
+2.5 and 1.2. How the mountains look is for the owner to judge.
+
+### The ground's regions
+
+```sh
+tools/worldgen/build_regions.py                       # after build_ground.py: 25 s
+godot --headless -s tools/worldgen/check_regions.gd   # is it right? 5 s
+```
+
+It turns the detailed ground into the files Terrain3D reads, painted (#267), in
+`world_build/terrain/` (gitignored, **252 MB**). It needs no display and no GPU,
+but the environment of the detailed ground, and Godot with the project imported:
+
+- **`terrain3d_<x>_<z>.res`**: a region of 256 × 256 vertices, 2 m apart, for
+  each 512 × 512 m that is not all deeper than 40 m under the sea: 764 of the
+  1024. It holds the heights, which textures lie where, and a tint.
+- **`terrain.json`**: the spacing, the size of a region, the names of the
+  textures by number, and which ground it was made from. It is written last: a
+  folder without it is not whole.
+
+**To load them**, a `Terrain3D` gets `vertex_spacing`, then
+`data_directory`, before it enters the scene tree (1.1.0 crashes otherwise);
+`assets/ground/ground_textures.tres` as its assets and
+`assets/ground/ground_material.tres` as its material. See
+[`tools/worldgen/built_regions.gd`](../../tools/worldgen/built_regions.gd).
+
+**What lies where** ([`tools/worldgen/paint.py`](../../tools/worldgen/paint.py)),
+each over the ones before it, with frayed borders:
+
+| Texture | Where |
+|---|---|
+| `meadow` | Grassland, with patches of dry grass and earth |
+| `dry_grass` | Plains and heath, and high ground below the rock |
+| `forest_floor` | Forest, with small meadows |
+| `sand` | Desert, the beds of the sea and of lakes, and about 3 m above their water |
+| `earth` | Slopes from about 25°, river banks, and patches in most biomes |
+| `rock` | Slopes from about 34° (all rock from 42°), and above the layout's `rock_above`, higher where it is level |
+| `snow` | Above `snow_above`, but for slopes steeper than about 44 to 54° |
+| `cobble` | River beds; later also streets |
+
+- Terrain3D blends two textures at each vertex, by the heights in them, so one
+  shows between the dabs of the other. The two that weigh most there are used.
+- Of the land, 42 % is meadow, 14 % dry grass, 14 % rock, 13 % forest floor, 9 %
+  sand, 5 % earth, 2 % snow and 0.3 % river bed.
+- **`check_regions.gd`** loads the regions as the game does, and compares
+  `get_surface_height()` with the detailed ground at 2 million vertices (it may be
+  1 cm off, and is the same), and which regions are there. It also prints what
+  lies on the land and on its steep part.
+- **Pictures**: [`tools/worldgen/render_regions.gd`](../../tools/worldgen/render_regions.gd)
+  draws a mountain, a plain, a forest, a desert and the coast, or any other place
+  (`--view`), in about 10 s; it needs a GPU:
+
+  ```sh
+  xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . -s tools/worldgen/render_regions.gd -- --out DIR
+  ```
+
+Its tests,
+[`tests/assets/test_worldgen_regions.gd`](../../tests/assets/test_worldgen_regions.gd),
+paint a small island, and are pending without the environment, as in CI.
+
+#### The ground's textures
+
+Eight textures, in `assets/ground/`, painted by
+[`tools/generate_ground_textures.py`](../../tools/generate_ground_textures.py) in
+dabs of paint, from numbers alone: no photos, no AI, no licence to mind (CC0). Each
+is two tiles of 1024 × 1024: colour with height, and normal with roughness.
+**The owner approves them**; until then they are `draft` in the manifest.
+
+```sh
+tools/generate_ground_textures.py --only rock && godot --headless --import
+godot --headless -s tools/check_asset.gd -- --only rock_albedo
+```
+
+- The tiles are lossy WebP (9 MB in all; 30 MB as PNG), and the import compresses
+  them for the GPU, all in the same way, which Terrain3D needs.
+- `ground_textures.tres`, by the same tool, lists them in the order of their
+  numbers, with their size on the ground. `paint.py` has the same names in the
+  same order, and a build stops when they differ: after a change to the list,
+  build the regions again. A new look of a texture needs no new build.
+- `ground_material.tres` is written by hand: rock also gets a larger
+  copy of itself in the distance, so that its tiles don't show on a mountain, and
+  textures lie on steep ground without being stretched.
+
+### The water
+
+```sh
+tools/worldgen/build_water.py    # after build_ground.py: 4 s, and it checks its own work
+```
+
+It makes the surfaces of the lakes and rivers (#268), in `world_build/water/`
+(gitignored, 13 MB), from the heights and `water.json` of the
+[detailed ground](#the-detailed-ground), whose environment it needs. The sea is not
+in them: that is Terrain3D's ocean mesh.
+
+- **The water has its vertices where the ground has them**, and goes on to the first
+  ones that are dry. So it always ends inside its banks. Only the middle of a lake has
+  larger triangles. The four lakes and ten rivers are 98 meshes, one for each
+  512 × 512 m with water in it, of 437,000 triangles together.
+- **The build checks itself**, and writes nothing if something is wrong: no water
+  ends in the open, and every river has water at its level all along. After a new
+  ground, build it again; the walk below says so when it is of another ground.
+- **To load it**, see [`built_water.gd`](../../tools/worldgen/built_water.gd): a
+  `MeshInstance3D` for each mesh, and the settings of the sea. The water has no
+  collision, and there is no swimming yet: one walks on the bed.
+- **The look** is [`water.gdshader`](../../scenes/world/water.gdshader): ripples that
+  run with the river, white where it falls fast, and clear only at the edge, so that
+  the stones of a river's bed hardly show. Far away, where the ground is drawn in
+  triangles wider than a river, the water is drawn slightly nearer than it is, or
+  the ground would cover it in patches.
+
+### A walk on the continent
+
+```sh
+godot --path . scenes/debug/world_walk.tscn                              # at Mossbrook
+godot --path . scenes/debug/world_walk.tscn -- --at mirrormere           # at a place of the layout
+godot --path . scenes/debug/world_walk.tscn -- --at 1200,-300 --look 90  # at x,z, looking east
+```
+
+A development scene (#268), apart from the village: the built ground with its water,
+and the game's own player and controls. Nothing grows or stands on it yet. Without a
+built world it says which commands build one.
+
+- **Every fixed point and feature of the layout is a place**, by its id: the highest
+  peak of a range, the shore of a lake or a coast, the bank of a river halfway, and of
+  the others the middle. **P** opens the list of them.
+- **F flies**, at 60 m/s where the camera looks, and 300 m/s with sprint; jump rises.
+  F again lands. Past the last region there is no ground, so there one flies by itself.
+- **[`GroundHeight`](../../scripts/world/ground_height.gd)** gives the height of the
+  ground anywhere, for what stands farther from the player than the collision
+  reaches (about 128 m). It is `get_surface_height()`, never `get_height()`, and says
+  so where there is no ground: in a hole, and outside the regions.
+- **Frame times**, at 1920 × 1080 with the default graphics settings (4× MSAA), of the
+  whole scene with the player, on the owner's laptop (RTX 5070 Laptop, on mains,
+  2026-12-23): **mountain top 3.4 ms, valley 3.4 ms, coast 2.8 ms**; on the shore of a
+  lake 3.2 ms. The cap of 60 fps leaves 16.7 ms. To measure again, with pictures:
+
+  ```sh
+  xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . -s tools/measure_world_walk.gd -- --out DIR
+  ```
+
+Its test, [`tests/assets/test_world_walk.gd`](../../tests/assets/test_world_walk.gd),
+walks over a small world that it makes itself, and runs in CI too. The water's tests
+are in [`test_worldgen_regions.gd`](../../tests/assets/test_worldgen_regions.gd).
+
 ### Detail for the ground
 
 **Decided by the owner on 2026-12-23: erosion with Landlab** (B below), not
-Terrain Diffusion (A). It is not built yet: the tool is #265, and craggier
-mountains are #266. What follows is the experiment it was decided on.
+Terrain Diffusion (A). The tool is [above](#the-detailed-ground) (#265), and has
+craggier [mountains](#the-mountains) since #266. What follows is the experiment it was decided on.
 
 The coarse map has a height every 16 m, and the ground needs one every metre or
 two. Three ways to get there were run on the same layout (#246), on the owner's
@@ -247,9 +510,8 @@ a continent of 16 km has to be a squeezed bigger one:
   the two has to win on the shared edge.
 - **2 m a pixel loses little**: B's walkable share there is within half a
   percent of that at 1 m, and the last metre is only noise.
-- Still to do: turn the experiment into a tool of `tools/worldgen/` with tests
-  (#265); make the mountains craggier, and make up for the height that erosion
-  takes off (#266); the shapes of river banks; the materials.
+- Still to do: the shapes of river banks. Craggier
+  mountains at their full height came with #266, and the materials with #267.
 - Not tried: erosion on top of A's ground, which might have the best of both. It
   has A's licence question.
 
@@ -289,9 +551,10 @@ tools for what is in it. They cut pads, roads and river beds into the heights,
 and paint them, when the world is built, instead of at load as today.
 
 The addon is in the project (#264; its version, what we left out and how to
-update it are in [Tech choices](tech.md)), but nothing uses it yet, and **the
-village still uses our own `Terrain`** (see [The map](#the-map)). The
-continent's regions come with #267, and a scene to walk on them with #268. What
+update it are in [Tech choices](tech.md)), and the continent's
+[regions](#the-grounds-regions) are built for it (#267), but the game does not use it
+yet: **the village still uses our own `Terrain`** (see [The map](#the-map)).
+There is a scene of its own to [walk on the continent](#a-walk-on-the-continent) (#268). What
 follows is the trial it was decided on (#247): can Terrain3D (1.1.0) draw and
 carry the whole continent, or does our own `Terrain` grow to do it?
 

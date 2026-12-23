@@ -111,8 +111,8 @@ shards for the game tests, then 4 for the tool tests; Blender installed) with
 nothing else running: gate 1 takes about 21 s (93 s with one check after
 another, #184), and gate 2 about 40 s with `RPG_SKIP_LLM_TESTS=1` (93 s on 4
 shards in #239), plus the tests of the tools that changed: most tools take a
-few seconds, `build_hair` about 25 s, `triage` about 45 s, and `cleanup`, or all
-of them together, 190 to 230 s. (Before #269, with the tests of the approved
+few seconds, `build_hair` about 25 s, `triage` about 45 s, `worldgen` about 90 s,
+and `cleanup`, or all of them together, 190 to 230 s. (Before #269, with the tests of the approved
 assets, an asset change took 341 s.)
 `tools/run_tests.py` gives the game tests one shard per 2 cores, at most 12,
 because each keeps less than half a core busy; the tool tests get one per 6
@@ -337,6 +337,23 @@ status (`draft` or `approved`), in
   builds or measures it
   ([Terrain and other built worlds](docs/design/assets.md#terrain-and-other-built-worlds)). The spec's format is in
   [`docs/design/world-building.md`](docs/design/world-building.md#the-layout-spec).
+- **The detailed ground** (#265): `tools/worldgen/build_ground.py` erodes that
+  map into the ground of the whole continent, a height every 2 m, in about 8
+  minutes and up to 16 GB of memory (`--only x3z3` for one tile). Run
+  `tools/worldgen/check_ground.py` on the result, and look at
+  `world_build/ground/relief.jpg`. It needs Landlab, in a virtual environment
+  outside the repo; the setup is in
+  [`docs/design/world-building.md`](docs/design/world-building.md#the-detailed-ground).
+- **The ground's regions** (#267): `tools/worldgen/build_regions.py` then turns
+  that ground into Terrain3D's painted files, in `world_build/terrain/`, in about
+  25 s; check them with `godot --headless -s tools/worldgen/check_regions.gd`. The
+  textures are generated assets, which **the owner approves**; see
+  [The ground's regions](docs/design/world-building.md#the-grounds-regions).
+- **The water and the walk** (#268): `tools/worldgen/build_water.py` makes the lakes
+  and rivers for that ground, in 4 s, and checks that they fit. Then
+  `godot --path . scenes/debug/world_walk.tscn -- --at mirrormere` walks on the
+  continent, from any place of the layout or `x,z`; see
+  [A walk on the continent](docs/design/world-building.md#a-walk-on-the-continent).
 - **The AI asset pipeline** (`tools/asset_pipeline/`, prompt batches in
   `asset_batches/`) runs on a rented GPU, following the runbook
   [`docs/ASSET_PIPELINE.md`](docs/ASSET_PIPELINE.md). **Rent a GPU or spend

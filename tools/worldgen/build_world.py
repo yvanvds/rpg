@@ -40,6 +40,21 @@ import layout as layouts  # noqa: E402
 import terrain  # noqa: E402
 
 
+# Metres between the points of a pass in map.json: less would show its pixels.
+PASS_STEP = 64.0
+
+
+def pass_points(world, line):
+    """[x, z, height] along the line of a pass, where it lies on the map."""
+    places = []
+    for a, b in zip(line, line[1:]):
+        steps = max(round(((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2) ** 0.5 / PASS_STEP), 1)
+        places += [[a[0] + (b[0] - a[0]) * i / steps, a[1] + (b[1] - a[1]) * i / steps] for i in range(steps)]
+    cells = [world.bent_cell(place) for place in [*places, line[-1]]]
+    return [[*world.place_of(cell), round(float(world.height.flat[cell]), 1)]
+            for i, cell in enumerate(cells) if i == 0 or cell != cells[i - 1]]
+
+
 def describe(world):
     """What map.json holds."""
     area = (world.pixel / 1000.0) ** 2
@@ -73,6 +88,7 @@ def describe(world):
                        "biome": terrain.BIOMES[world.biome[cell]]})
     return {
         "size": world.layout["size"], "pixel": world.pixel, "sea_level": world.sea_level, "seed": world.seed,
+        "rock_above": world.layout["rock_above"], "snow_above": world.layout["snow_above"],
         "biomes": terrain.BIOMES, "water": terrain.WATER,
         "features": {str(number): name for number, name in sorted(names.items(), key=lambda item: item[1])},
         "land_km2": round(land * area, 2),
@@ -83,6 +99,9 @@ def describe(world):
         "rivers": rivers,
         "lakes": [{"id": lake["id"], "name": lake["name"], "level": round(world.lake_levels[i], 1),
                    "km2": round(int((world.water == i).sum()) * area, 2)} for i, lake in enumerate(world.lakes, 1)],
+        "ranges": [f["id"] for f in terrain.of_type(world.layout, "mountains")],
+        "passes": [{"id": f["id"], "name": f["name"], "points": pass_points(world, f["line"])}
+                   for f in terrain.of_type(world.layout, "pass")],
         "fixed_points": points,
     }
 
@@ -108,6 +127,22 @@ def summary(facts, layout):
     lines += [f"  {f['id']:<18} {f['type']:<10} {f['name']}" for f in sorted(
         layout["features"], key=lambda f: (list(layouts.TYPES).index(f["type"]), f["id"]))]
     return "\n".join(lines) + "\n"
+
+
+def write(world, layout, out):
+    """Writes everything but the pictures into the directory [out]; returns the
+    summary."""
+    os.makedirs(out, exist_ok=True)
+    for name, layer in world.layers().items():
+        np.save(os.path.join(out, name + ".npy"), layer)
+    facts = describe(world)
+    with open(os.path.join(out, "map.json"), "w", encoding="utf-8") as f:
+        json.dump(facts, f, ensure_ascii=False)
+        f.write("\n")
+    text = summary(facts, layout)
+    with open(os.path.join(out, "summary.txt"), "w", encoding="utf-8") as f:
+        f.write(text)
+    return text
 
 
 def main():
@@ -136,16 +171,7 @@ def main():
             print(f"{PROG}: {args.spec}: {problem}", file=sys.stderr)
         return 1
 
-    os.makedirs(args.out, exist_ok=True)
-    for name, layer in world.layers().items():
-        np.save(os.path.join(args.out, name + ".npy"), layer)
-    facts = describe(world)
-    with open(os.path.join(args.out, "map.json"), "w", encoding="utf-8") as f:
-        json.dump(facts, f, ensure_ascii=False)
-        f.write("\n")
-    text = summary(facts, layout)
-    with open(os.path.join(args.out, "summary.txt"), "w", encoding="utf-8") as f:
-        f.write(text)
+    text = write(world, layout, args.out)
     if not args.layers_only:
         render.write_previews(world, args.out, DOCS_IMAGE if args.docs else None)
     print(text + f"\nWritten to {args.out}")

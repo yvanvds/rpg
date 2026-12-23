@@ -1,0 +1,304 @@
+#!/usr/bin/env python3
+"""Checks the detailed ground that build_ground.py built, by hand (#265;
+docs/design/world-building.md, "The detailed ground").
+
+    tools/worldgen/build_ground.py
+    tools/worldgen/check_ground.py [--world DIR] [--crop X Z SIDE]
+
+The built world is output: no gate and no CI run builds or measures it. Run this
+after a build. It reads world_build/ (or --world) and nothing else, and checks
+that
+
+- every tile is there, whole, and of the same layout and tool;
+- tiles have the same heights on their common edge;
+- every river lies in its bed, below its water and between banks, never runs
+  uphill, and ends in its lake, the sea or the river it joins, at the levels of
+  map.json;
+- every lake has its bed below its level and ground above that all round;
+- the coast is where the coarse map has it;
+- the highest peak is within 5% of the coarse map's (#266);
+- every pass of the layout can be walked: no place on its line is as steep as 45
+  degrees;
+- in the mountains, 70% of the ground is under that: in the square of the
+  Frostspine that #246 and #266 compare, or in --crop (its north-west corner and side,
+  in metres).
+
+It also prints how high each range is, how much of the land can be walked, and
+how much of the steep ground faces along the grid. It needs the environment of build_ground.py.
+
+Exit codes: 0 all well, 1 something is wrong (a line for each problem), 2 bad
+usage, no built ground there, or the environment is missing.
+"""
+
+import argparse
+import json
+import os
+import sys
+
+import ground_env
+
+PROG = "check_ground.py"
+if __name__ == "__main__":
+    ground_env.enter(PROG)
+
+import numpy as np  # noqa: E402
+from scipy import ndimage  # noqa: E402
+
+import grids  # noqa: E402
+import tiles as tile_files  # noqa: E402
+
+WALKABLE = 45.0  # degrees
+PEAK_OFF = 0.05  # how far the highest peak may be off
+CROP, CROP_WALKABLE = (-1632.0, -5728.0, 2048.0), 0.7
+STEEP = 22.0  # degrees: ground that shows which way it faces
+REPO = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+
+
+class Ground:
+    """A built ground, all of it, beside the coarse map it was made from."""
+
+    def __init__(self, folder):
+        self.tiles, self.facts = tile_files.Tiles.built(os.path.join(folder, "ground"))
+        with open(os.path.join(folder, "map.json"), encoding="utf-8") as f:
+            self.map = json.load(f)
+        with open(os.path.join(folder, "ground", "water.json"), encoding="utf-8") as f:
+            self.water = json.load(f)
+        self.pixel, self.half = self.tiles.pixel, self.tiles.size / 2
+        self.grid = grids.Grid(-self.half, -self.half, self.pixel, round(self.tiles.size / self.pixel) + 1)
+        self.sea_level = self.facts["sea_level"]
+        # The coarse map: 0 is dry land, 1 sea, 2 a lake and 3 a river.
+        self.coarse_height, self.coarse_water, self.coarse_features = (
+            np.load(os.path.join(folder, name + ".npy")) for name in ("height", "water", "feature"))
+        self.height = self.tiles.read(self.grid)
+        self.by_river = self._near_rivers()
+        south, east = np.gradient(self.height, self.pixel)
+        self.steep = np.degrees(np.arctan(np.hypot(south, east)))
+        self.facing = np.degrees(np.arctan2(south, east))
+
+    def cell(self, points):
+        """The row and the column of the height nearest to each [x, z]."""
+        at = np.rint((np.asarray(points)[:, :2] + self.half) / self.pixel).astype(int)
+        return at[:, 1], at[:, 0]
+
+    def coarse_at(self, layer, x, z):
+        pixel = self.map["pixel"]
+        last = len(layer) - 1
+        return layer[np.clip(((z + self.half) // pixel).astype(int), 0, last), np.clip(((x + self.half) // pixel).astype(int), 0, last)]
+
+    def _near_rivers(self):
+        """Where a river and its banks are."""
+        near = np.zeros(self.height.shape, bool)
+        for river in self.water["rivers"]:
+            near[self.cell(np.concatenate(list(_across(river, 0.0))))] = True
+        return ndimage.distance_transform_edt(~near) * self.pixel <= self.water["river_reach"] + self.pixel
+
+
+def _across(river, away):
+    """The points [x, z, level] of a river about every metre, [away] metres to
+    its one side, and then to its other."""
+    points = np.array(river["points"])
+    along = np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(points[:, :2], axis=0).T))])
+    at = np.arange(0.0, along[-1] + 1.0)
+    line = np.stack([np.interp(at, along, points[:, i]) for i in range(3)], axis=1)
+    way = np.gradient(line[:, :2], axis=0)
+    way /= np.maximum(np.hypot(*way.T), 1e-9)[:, None]
+    for side in (-1.0, 1.0) if away else (1.0,):
+        yield np.column_stack([line[:, 0] - side * away * way[:, 1], line[:, 1] + side * away * way[:, 0], line[:, 2]])
+
+
+def check_tiles(ground):
+    source, step = ground.facts["input"], round(ground.tiles.side / ground.pixel)
+    built = {}
+    for name in ground.tiles.names():
+        path = ground.tiles.height_path(name)
+        if not os.path.exists(path):
+            yield f"tile {name}: it is not built"
+            continue
+        built[name] = np.load(path, mmap_mode="r")
+        if built[name].shape != (step + 1, step + 1) or not np.isfinite(built[name]).all():
+            yield f"tile {name}: it is not {step + 1} x {step + 1} heights"
+            del built[name]
+        elif ground.facts["tiles"].get(name) != source:
+            yield f"tile {name}: it is of an earlier layout or tool"
+    for name, height in built.items():
+        column, row = ground.tiles.place(name)
+        for other, ours, theirs in ((f"x{column + 1}z{row}", np.s_[:, -1], np.s_[:, 0]), (f"x{column}z{row + 1}", np.s_[-1], np.s_[0])):
+            if other in built and not np.array_equal(height[ours], built[other][theirs]):
+                gap = float(np.abs(height[ours] - built[other][theirs]).max())
+                yield f"tile {name}: its edge is up to {gap:.3f} m off from that of {other}"
+
+
+def check_rivers(ground):
+    of_map = {river["id"]: river for river in ground.map["rivers"]}
+    lines = {river["id"]: river for river in ground.water["rivers"]}
+    if set(of_map) != set(lines):
+        yield f"the rivers are not those of map.json: {', '.join(sorted(set(of_map) ^ set(lines)))}"
+        return
+    lakes = {lake["id"]: lake["level"] for lake in ground.map["lakes"]}
+    edge = ground.water["river_reach"]
+    open_water = ndimage.binary_dilation((ground.coarse_water == 1) | (ground.coarse_water == 2), np.ones((3, 3)))
+    for name, river in lines.items():
+        points, coarse = np.array(river["points"]), np.array(of_map[name]["points"])
+        uphill = int((np.diff(points[:, 2]) > 0).sum())
+        # Its own points are between those of the map, which it has too.
+        gap = np.abs(np.interp(np.linspace(0, 1, len(coarse)), np.linspace(0, 1, len(points)), points[:, 2]) - coarse[:, 2]).max() \
+            if len(points) == 2 * len(coarse) - 1 else np.abs(points[2::2, 2] - coarse[:, 2]).max()
+        middle = next(_across(river, 0.0))
+        # The nearest height is up to 0.71 pixels off, and more along the river in
+        # a bend: a fast river is that much lower there.
+        off = ground.pixel * ndimage.maximum_filter1d(np.abs(np.gradient(middle[:, 2])), 7)
+        bed = ground.height[ground.cell(middle)]
+        shallow = int((bed > middle[:, 2] - 0.8 * ground.water["river_depth"] + off).sum())
+        open_, checked = 0, 0
+        for bank in _across(river, edge):
+            x, z = bank[:, 0], bank[:, 1]
+            # Not where it runs into its end or out of its lake, nor where another joins it.
+            others = [np.array(other["points"])[:, :2] for other_name, other in lines.items() if other_name != name]
+            clear = ~ground.coarse_at(open_water, x, z)
+            for other in others:
+                clear &= _distance(bank[:, :2], other) > 2 * edge
+            open_ += int((ground.height[ground.cell(bank)][clear] < (bank[:, 2] - off)[clear]).sum())
+            checked += int(clear.sum())
+        for count, what in ((uphill, "runs uphill"), (shallow, "does not lie in a bed below its water"),
+                            (open_, f"has ground lower than its water beside it (of {checked})")):
+            if count:
+                yield f"river \"{name}\": it {what} at {count} points"
+        if gap > 0.01:
+            yield f"river \"{name}\": its water is up to {gap:.2f} m off from map.json"
+        x, z = points[-1:, 0], points[-1:, 1]
+        joins, ends_in = of_map[name]["joins"], of_map[name]["ends_in"]
+        if joins:
+            if _distance(points[-1:, :2], np.array(lines[joins]["points"])[:, :2])[0] > 1.0:
+                yield f"river \"{name}\": it does not end in {joins}, which it joins"
+        else:
+            kind = int(ground.coarse_at(ground.coarse_water, x, z)[0])
+            level = ground.sea_level if ends_in == "sea" else lakes[ends_in]
+            if kind != (1 if ends_in == "sea" else 2) or points[-1, 2] < level - 0.1 or ground.height[ground.cell(points[-1:])][0] >= level:
+                yield f"river \"{name}\": it does not end in {ends_in}"
+
+
+def _distance(places, points):
+    """From each of [places] to the nearest of [points], in metres."""
+    return np.array([np.hypot(*(points - place).T).min() for place in places])
+
+
+def check_lakes(ground):
+    levels = {lake["id"]: lake["level"] for lake in ground.water["lakes"]}
+    numbers = {name: int(number) for number, name in ground.map["features"].items()}
+    x, z = ground.grid.axes()
+    for lake in ground.map["lakes"]:
+        name, level = lake["id"], levels.get(lake["id"], np.nan)
+        if not abs(level - lake["level"]) <= 0.06:  # map.json has it to 0.1 m
+            yield f"lake \"{name}\": its level is {level} m, and {lake['level']} m in map.json"
+            continue
+        rows, columns = np.nonzero((ground.coarse_water == 2) & (ground.coarse_features == numbers[name]))
+        every = round(ground.map["pixel"] / ground.pixel)
+        room = 6
+        part = (slice(max(rows.min() - room, 0) * every, (rows.max() + 1 + room) * every),
+                slice(max(columns.min() - room, 0) * every, (columns.max() + 1 + room) * every))
+        height = ground.height[part]
+        inside = ground.coarse_at(np.where((ground.coarse_water == 2) & (ground.coarse_features == numbers[name]), 1, 0),
+                                  *np.meshgrid(x[part[1]], z[part[0]])) > 0
+        # Its water: all that hangs together with it and lies below its level,
+        # but for the rivers that run in and out.
+        deep = ndimage.binary_erosion(inside, iterations=every)
+        dry = float((height[deep] >= level).mean())
+        parts, _ = ndimage.label((height < level) & (~ground.by_river[part] | inside))
+        wet = np.isin(parts, np.setdiff1d(np.unique(parts[inside]), [0]))
+        away = ndimage.distance_transform_edt(~inside) * ground.pixel
+        spilt = float(away[wet].max())
+        if dry > 0:
+            yield f"lake \"{name}\": {100 * dry:.1f}% of its bed is above its level"
+        if spilt > 1.5 * ground.map["pixel"]:
+            yield f"lake \"{name}\": its water runs out over its shore, {spilt:.0f} m or more"
+
+
+def check_coast(ground):
+    every = round(ground.map["pixel"] / ground.pixel)
+    middles = ground.height[every // 2::every, every // 2::every]
+    rivers = ground.by_river[every // 2::every, every // 2::every]
+    sea = ground.coarse_water == 1
+    moved = int((((middles <= ground.sea_level) != sea) & ~rivers).sum())
+    if moved:
+        yield f"the coast: {moved} pixels of the coarse map are land and not sea, or sea and not land"
+
+
+def check_peak(ground):
+    peak, coarse = float(ground.height.max()), float(ground.coarse_height.max())
+    if abs(peak / coarse - 1) > PEAK_OFF:
+        yield f"the highest peak: it is {peak:.0f} m, not within {100 * PEAK_OFF:.0f}% of the coarse map's {coarse:.0f} m"
+
+
+def check_passes(ground):
+    for pass_ in ground.map["passes"]:
+        line = next(_across(pass_, 0.0))
+        steep = ground.steep[ground.cell(line)]
+        if (steep >= WALKABLE).any():
+            x, z = line[steep.argmax(), :2]
+            yield (f"pass \"{pass_['id']}\": it is too steep to walk at {int((steep >= WALKABLE).sum())} of {len(line)} points "
+                   f"({steep.max():.0f} degrees at ({x:.0f}, {z:.0f}))")
+
+
+def crop_walkable(ground, crop):
+    """How much of the square [crop] can be walked, or None where it is not in this world."""
+    x, z, side = crop
+    if min(x, z) < -ground.half or max(x, z) + side > ground.half:
+        return None
+    (row, last_row), (column, last_column) = ground.cell([[x, z], [x + side, z + side]])
+    return float((ground.steep[row:last_row + 1, column:last_column + 1] < WALKABLE).mean())
+
+
+def describe(ground, crop, share):
+    """What is worth knowing beside whether it is right."""
+    land = ground.height > ground.sea_level
+    top = np.unravel_index(np.nanargmax(ground.height), ground.height.shape)
+    x, z = (float(v[i]) for v, i in zip(ground.grid.axes(), (top[1], top[0])))
+    peak, coarse = float(ground.height[top]), float(ground.coarse_height.max())
+    steep = ground.steep[land]
+    every = round(ground.map["pixel"] / ground.pixel)
+    yield f"The highest peak is {peak:.0f} m, at ({x:.0f}, {z:.0f}); {coarse:.0f} m in the coarse map ({100 * (peak / coarse - 1):+.1f}%)."
+    for number, name in sorted(ground.map["features"].items(), key=lambda item: item[1]):
+        here = ground.coarse_features == int(number)
+        if name in ground.map["ranges"] and here.any():
+            highest = ground.height[:-1, :-1][np.kron(here, np.ones((every, every), bool))].max()
+            yield f"Range \"{name}\": {highest:.0f} m; {ground.coarse_height[here].max():.0f} m in the coarse map."
+    yield f"Of the land, {100 * float((steep < 25).mean()):.1f}% is under 25 degrees and {100 * float((steep < WALKABLE).mean()):.1f}% under 45."
+    if share is not None:
+        yield f"Of the {crop[2]:.0f} m square from ({crop[0]:.0f}, {crop[1]:.0f}), {100 * share:.1f}% is under 45."
+    for pass_ in ground.map["passes"]:
+        steep = ground.steep[ground.cell(next(_across(pass_, 0.0)))]
+        yield f"Pass \"{pass_['id']}\": at most {steep.max():.0f} degrees along its line."
+    facing = ground.facing[land & (ground.steep > STEEP)]
+    off = np.abs((facing + 22.5) % 45.0 - 22.5)
+    yield (f"Of the steep ground, {100 * float((off < 2).mean()) if len(off) else 0:.1f}% faces within 2 degrees of one of the grid's "
+           "eight directions (8.9% if it faced anywhere).")
+
+
+def main():
+    parser = argparse.ArgumentParser(prog=PROG, description="Checks the ground build_ground.py built.")
+    parser.add_argument("--world", default=os.path.join(REPO, "world_build"), help="where it was built")
+    parser.add_argument("--crop", nargs=3, type=float, default=CROP, metavar=("X", "Z", "SIDE"), help="the mountains to walk in")
+    args = parser.parse_args()
+    try:
+        ground = Ground(args.world)
+    except (OSError, ValueError, KeyError) as error:
+        print(f"{PROG}: no built ground in {args.world} (run build_ground.py first): {error}", file=sys.stderr)
+        return 2
+    problems = list(check_tiles(ground))
+    if np.isnan(ground.height).any():
+        problems.append("the rest is checked only when every tile is built")
+    else:
+        problems += [problem for check in (check_rivers, check_lakes, check_coast, check_peak, check_passes) for problem in check(ground)]
+        share = crop_walkable(ground, args.crop)
+        if share is not None and share < CROP_WALKABLE:
+            problems.append(f"the mountains: {100 * share:.1f}% of the square can be walked, not {100 * CROP_WALKABLE:.0f}%")
+        print("\n".join(describe(ground, args.crop, share)))
+    for problem in problems:
+        print(f"{PROG}: {problem}", file=sys.stderr)
+    print(f"{PROG}: {'FAILED' if problems else 'PASSED'}: {len(ground.tiles.names())} tiles, {len(ground.map['rivers'])} rivers, "
+          f"{len(ground.map['lakes'])} lakes, {len(problems)} problems")
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

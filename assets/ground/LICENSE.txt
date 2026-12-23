@@ -1,0 +1,13 @@
+Ground textures: meadow, dry grass, forest floor, earth, cobble, rock, sand and
+snow, and how Terrain3D lays them on the ground.
+
+Made for this project: painted by tools/generate_ground_textures.py, from
+numbers alone.
+
+License:
+CC0 1.0 Universal (CC0 1.0)
+Public Domain Dedication
+https://creativecommons.org/publicdomain/zero/1.0/
+
+To the extent possible under law, the authors have waived all copyright and
+related or neighboring rights to these textures.

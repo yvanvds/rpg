@@ -90,6 +90,11 @@ class World:
         row, column = divmod(int(cell), self.size)
         return float(self.x[row, column]), float(self.z[row, column])
 
+    def bent_cell(self, point):
+        """The pixel, as row * size + column, where the bending puts [x, z]: it
+        is moved as the shapes round it are."""
+        return int(np.argmin((self.bent_x - point[0]) ** 2 + (self.bent_z - point[1]) ** 2))
+
     # -- Shapes ------------------------------------------------------------
 
     def _bend(self):
@@ -151,7 +156,7 @@ class World:
 
     def _shape_ground(self):
         x, z, seed = self.x, self.z, self.seed
-        shore = np.full_like(x, -np.inf)  # metres inland
+        shore = np.full_like(x, -np.inf)  # metres inland, below 0 at sea
         base = np.zeros_like(x)
         for coast in of_type(self.layout, "coast"):
             inside = self._inside(coast, SEA_FALL)
@@ -159,6 +164,7 @@ class World:
             shore = np.maximum(shore, inside)
             base = np.maximum(base, coast["height"] * _rise(inside / COAST_RISE))
         self.land = ~_reached_from_edge(shore <= 0)
+        self.shore = shore
         edge = np.concatenate([self.land[0], self.land[-1], self.land[:, 0], self.land[:, -1]])
         if edge.any():
             coasts = ", ".join(label(c) for c in of_type(self.layout, "coast") if (
@@ -187,8 +193,10 @@ class World:
             peaks = np.maximum(peaks, feature["height"] * (0.45 * slope * slope + 0.55 * smoothstep(slope)))
         hills *= 0.3 + 0.7 * np.clip(0.5 + 0.9 * fractal(x, z, seed, "hills", 1100.0, 6), 0.0, 1.0)
         peaks *= swell * (0.3 + 0.7 * ridged(x, z, seed, "mountains", 1500.0, 7))
-        height = base + (rolling + dunes + hills + peaks) * smoothstep(shore / SHORE)
-        height = self._cut(height + self.sea_level)
+        fade = smoothstep(shore / SHORE)
+        height = self._cut(base + (rolling + dunes + hills + peaks) * fade + self.sea_level)
+        # Metres that the ranges add, after the cuts: the erosion lifts them (erode.py).
+        self.ranges = np.where(self.land, height - self._cut(base + (rolling + dunes + hills) * fade + self.sea_level), 0.0)
         lowest_land, highest_sea = self.sea_level + 0.5, self.sea_level - 0.5
         self.height = np.where(self.land, np.maximum(height, lowest_land),
                                np.minimum(self.sea_level - SEA_DEPTH * _rise(-shore / SEA_FALL), highest_sea))
@@ -214,12 +222,13 @@ class World:
     def _lay_lakes(self):
         self.lakes = of_type(self.layout, "lake")
         self.lake_levels = {}
+        self.lake_insides = {}  # by a lake's number: metres inside its shore
         self.water = np.where(self.land, 0, rivers.SEA)
         ground, claimed = self.height.copy(), {}
         for number, lake in enumerate(self.lakes, 1):
             inside = self._inside(lake, LAKE_MARGIN)
             mask, near = inside > 0, inside > -np.inf
-            self.covers[lake["id"]] = mask
+            self.covers[lake["id"]], self.lake_insides[number] = mask, inside
             if not mask.any():
                 raise LayoutError([f"{label(lake)}: it is smaller than a pixel of the map"])
             for other, theirs in claimed.items():
@@ -235,6 +244,7 @@ class World:
             low = level + 0.3
             beside = low + (ground - low) * smoothstep(-inside / LAKE_MARGIN)
             self.height = np.where(mask, bed, np.where(near, beside, self.height))
+            self.ranges = np.where(near, self.ranges * smoothstep(-inside / LAKE_MARGIN), self.ranges)
             self.water = np.where(mask, number, self.water)
 
     # -- Checks and water --------------------------------------------------
@@ -251,10 +261,8 @@ class World:
 
     def _trace_rivers(self):
         features = of_type(self.layout, "river")
-        # A source is moved by the bending as the shapes round it are, so that
-        # it stays in its lake or its valley.
-        starts = [int(np.argmin((self.bent_x - x) ** 2 + (self.bent_z - z) ** 2))
-                  for x, z in (feature["source"] for feature in features)]
+        # So a source stays in its lake or its valley.
+        starts = [self.bent_cell(feature["source"]) for feature in features]
         self.rivers = rivers.trace_all(features, starts, rivers.Tracer(
             self.height, self.water, self.lake_levels, self.sea_level, self.valleys))
         self.water_kind = np.where(self.water == rivers.SEA, SEA, np.where(self.water > 0, LAKE, NO_WATER))

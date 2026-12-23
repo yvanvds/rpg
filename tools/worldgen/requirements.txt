@@ -1,0 +1,8 @@
+# What build_ground.py and check_ground.py need (#265), as measured with Python
+# 3.14. The setup is in docs/design/world-building.md, "The detailed ground".
+# The coarse map (build_world.py) needs none of it: only numpy and Pillow.
+numpy==2.5.5
+scipy==1.18.1
+numba==0.68.1
+pillow==13.0.0
+landlab==2.12.0

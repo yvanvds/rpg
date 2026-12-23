@@ -22,6 +22,9 @@ how the asset was made.
   [Queue and triage](art-direction.md#queue-and-triage)). Triage puts every cleaned model
   in front of the owner anyway, and each tag already decides what happens
   to the model next; `keep` is the one that ends its review.
+- **Who approves the ground's textures: the owner** (#267), as they are the
+  look of the whole continent; see
+  [The ground's textures](world-building.md#the-grounds-textures).
 - **What is frozen**: an approved asset's authored content, its shape and
   its paint. Derived steps may still rerun from the approved asset when what
   they depend on changes: fitting a gear piece to the base body (its shape
@@ -296,6 +299,8 @@ limits are the ones the approved assets were held to when they were made, in
   owner's `keep`.
 - **An icon, a portrait or a tree texture**: its size, its tint mask, how it is
   imported.
+- **A ground texture** (by its `_albedo` tile): that its two tiles belong together,
+  and that it has no seam.
 
 It looks at no picture, so it does not replace looking at the renders. A new
 kind of asset gets a function there, tried on a good and a broken sample in
@@ -336,7 +341,12 @@ world is output**: the gates and CI neither build it nor measure it.
   (such as `tests/fixtures/worldgen/`), and run when the tool changes.
 - The real continent is checked by the build itself, or by a command run by hand
   after a build: [`tools/worldgen/check_world.py`](../../tools/worldgen/check_world.py)
-  for the coarse map. A new step adds its checks there, or a script beside it.
+  for the coarse map, and
+  [`tools/worldgen/check_ground.py`](../../tools/worldgen/check_ground.py) for the
+  detailed ground, and
+  [`tools/worldgen/check_regions.gd`](../../tools/worldgen/check_regions.gd) for its
+  painted regions. [`tools/worldgen/build_water.py`](../../tools/worldgen/build_water.py)
+  checks its own water. A new step adds its checks there, or a script beside it.
 - A change to the layout (`data/world/layout.json`) runs no tests. Build it, run
   the check, and look at the previews.
 - What the game does with the terrain (loading it, walking on it) is a game test,
