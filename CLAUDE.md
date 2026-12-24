@@ -38,6 +38,22 @@ doesn't exist.
 - The issues and PRs are the project's record of what was done, when and why.
   Keep changes scoped to their issue; anything else you find becomes a new issue.
 
+### Look and feel before done
+
+Visual work (ground, plants, props, animation, light) isn't done when its
+measurable criteria pass (#280).
+
+- **Its issue says in words** how it should look and feel.
+- **The worker looks at it in the running game**: at eye level, with the player
+  in view, and for movement over a series of frames. Then it compares that with
+  what was asked, adjusts, and looks again.
+- **It reports what is still wrong**, in the PR.
+- **The owner judges new looks.**
+
+The bar is in
+[Ambition and hardware](docs/design/art-direction.md#ambition-and-hardware) and
+[Movement and liveliness](docs/design/player-character.md#movement-and-liveliness).
+
 ### Branches
 
 - Integration branch: `main`.

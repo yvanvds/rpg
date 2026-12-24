@@ -1,8 +1,9 @@
 # Player character
 
 The player's body: the base body, its sliders, the races, the character creator
-and the animations; and the camera and the controls. What the body wears is in
-[Gear](gear.md), its hair in [Hair and beards](hair.md).
+and the animations; how characters should move; and the camera and the controls.
+What the body wears is in [Gear](gear.md), its hair in
+[Hair and beards](hair.md).
 
 - A **blank slate**, created by the player.
 - **Races**: the first playable races are **human, elf and dwarf**. Human is
@@ -380,6 +381,28 @@ an NPC of another race (Fizzwick, a gnome) is still a KayKit character (see
 ![Eight appearances from the sliders debug scene: five random, all sliders at −1, all at +1, and a stocky one](../images/character_sliders.jpg)
 ![Walk frames of a random appearance: the knees bend where its long legs have them](../images/character_sliders_walk.jpg)
 ![One face with brown and with blue eyes: the eye colour changes the irises only](../images/eye_colors.jpg)
+
+## Movement and liveliness
+
+**The owner's direction of 2026-12-23 (#280), for the player and the NPCs. It is not
+built yet**, apart from the parts named below.
+
+- **Poses are layered.** A clip is the base, and code puts the gaze, the hands and the
+  lean on top of it, so a character can look at someone while it walks or works. Today
+  code lays only the grip on a held weapon
+  ([`weapon_hold.gd`](../../scripts/characters/weapon_hold.gd)) and the fit of the
+  feet to the ground ([`toe_ground.gd`](../../scripts/characters/toe_ground.gd)) over
+  the clips, and tips the body of a [swimmer](#swimming).
+- **People have many small habits** on top of their routine, each person at their own
+  moments, so that no two do the same thing at once. No habit needs an LLM call
+  ([Idle behaviour needs no LLM](npcs.md#idle-behaviour-needs-no-llm)).
+- **Hands and feet meet what they touch**: a hand lies on the wall or the tool, and a
+  foot stands on the step or the slope. Today the feet only keep pace with flat ground
+  and stay out of it (see "Animation" above).
+- **Sources of clips**: besides the CC0 clip library, others may be used when their
+  licence allows redistribution, such as MIT (Microsoft Rocketbox, for example) or
+  CC-BY with a credit. Check each one's licence on its own page first, and follow
+  [the licensing rules](../../CLAUDE.md#asset-licensing).
 
 ## Camera and controls
 

@@ -10,22 +10,26 @@ cartoonish.
 
 - **Painterly stylised realism.** Stylised materials (see
   [Painterly, for a material](#painterly-for-a-material)), stylised
-  proportions, a strong palette and atmosphere. The quality bar is a
-  well-made MMO of around 2012, but the style is described in our own words
-  and copied from no one: no game's or artist's name ever goes into an asset
-  prompt.
-- **Target hardware: a laptop with a dedicated GPU.** Fidelity goes up from
-  the starter set, and the cost is managed with LODs, visibility ranges and
-  baked lighting and textures.
+  proportions, a strong palette and atmosphere. The style is described in our
+  own words and copied from no one: no game's or artist's name ever goes into
+  an asset prompt.
+- **The bar for fidelity is what today's hardware and engine can do**, and the
+  game should be **playable on a modest gaming laptop**: see
+  [Ambition and hardware](#ambition-and-hardware).
 - **Migrate one asset at a time.** The KayKit and Kenney assets described
   below stay until something replaces them, so a mixed look is expected for
   a while. There is no big-bang switch.
 - Licensing rules are in [`CLAUDE.md`](../../CLAUDE.md#asset-licensing);
   attribution goes in [`CREDITS.md`](../../CREDITS.md).
-- **Free assets** (CC0 preferred, e.g. Quaternius, Poly Haven) only for
-  generic things such as rocks, trees and furniture, and only when they fit
-  the painterly look. Ground textures come from CC0 scans first
-  ([below](#painterly-for-a-material)).
+- **The landscape starts from free assets** (decided on 2026-12-23, #280):
+  rocks, trees, bushes and ground plants start from good CC0 or CC-BY scans and
+  models (e.g. Poly Haven, Quaternius), **restyled into one family**, so that
+  they look like one world. Scripts and the AI pipeline are for what no library
+  has. Ground textures come from CC0 scans first
+  ([below](#painterly-for-a-material)). Approved assets stay, the
+  [procedural trees](trees-and-foliage.md) among them.
+- **Other generic things**, such as furniture, may be free assets too, when they
+  fit the painterly look.
 - **Custom assets** are either modelled by scripts or made by the **AI asset
   pipeline**. Scripted models come from headless Blender, driven by Python
   (see [Tech choices](tech.md)), or from Godot
@@ -340,6 +344,27 @@ What is there now:
   about 1.8 m. Packs are brought to that scale in their
   `.import` files (`nodes/root_scale`): KayKit Medieval Hexagon ×5, Kenney ×4,
   so scenes place models at scale 1.
+
+## Ambition and hardware
+
+Decided by the owner on 2026-12-23 (#280). Earlier wording aimed lower, out of
+worry about GPU performance, and that leads to outdated graphics.
+
+- **Aim for what today's hardware and engine can do**, in the painterly style
+  above. A technique or a level of detail is not left out only because a slower
+  laptop can't run it: it follows the [graphics settings](settings.md).
+- **"It should be playable on a modest gaming laptop."** That is a floor, reached
+  with the graphics presets. It is not a ceiling on the high ones.
+- **Working definition of the floor**, which the owner may still correct: a laptop
+  GPU of the RTX 4050 class, at 1920 × 1080, on the preset Medium, runs at 60 fps,
+  or at 30 fps in the heaviest places.
+- **The owner's laptop (RTX 5070) is faster than that**, so a frame time measured on
+  it is not yet proof for the floor. Say which GPU a figure comes from.
+- The cost is managed with LODs, visibility ranges, baked lighting and textures, and
+  the presets.
+
+How characters should move is in
+[Movement and liveliness](player-character.md#movement-and-liveliness).
 
 ## Painterly, for a material
 

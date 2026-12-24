@@ -11,8 +11,11 @@ implements it. Questions that are not yet settled are listed under
 ## Vision
 
 - A **personal-experiment 3D RPG** in Godot, built to goof around in during the
-  evening. It is not commercial and not meant to be polished. Others may pick it
-  up, but that is secondary.
+  evening. It is not commercial. Others may pick it up, but that is secondary.
+- **The look, the movement and the liveliness of the world are meant to be good**,
+  by the measure of what today's hardware and engine can do, and the game should
+  be playable on a modest gaming laptop (#280; see
+  [Ambition and hardware](design/art-direction.md#ambition-and-hardware)).
 - Focus: **exploration, crafting and questing**. Fighting can happen, but the
   world is *not* filled with enemies.
 - Theme: **high fantasy first, steampunk second**. Steampunk is an accent: gnome
@@ -103,10 +106,12 @@ and the map.
 A blank slate, made by the player in a deep character creator without guard
 rails. The first races are human, elf and dwarf. Every humanoid shares one
 parametric base body, one rig and one set of animations, and NPCs use the same
-system. The game is third-person, over the shoulder.
+system. The game is third-person, over the shoulder. Characters are meant to move
+in a lively way: gaze, hands and lean on top of the clips, and small habits of
+their own.
 
-More: [Player character](design/player-character.md), with the camera and the
-controls.
+More: [Player character](design/player-character.md), with the camera, the
+controls and [the direction for movement](design/player-character.md#movement-and-liveliness).
 
 ### Gear
 
@@ -169,9 +174,11 @@ More: [Save files](design/saves.md).
 ### Art direction
 
 Painterly stylised realism: materials that are recognisable first and then
-stylised, stylised proportions, a strong palette and atmosphere, on a laptop with
-a dedicated GPU. Assets are made by scripts or by an AI asset pipeline on a rented
-GPU, and replace the starter set's one at a time.
+stylised, stylised proportions, a strong palette and atmosphere. The bar for
+fidelity is what today's hardware and engine can do; the graphics presets keep the
+game playable on a modest gaming laptop. The landscape starts from good free scans
+and models. Other assets are made by scripts or by an AI asset pipeline on a rented
+GPU. They replace the starter set's one at a time.
 
 More: [Art direction](design/art-direction.md), with the review of the
 pipeline's output and its licences. The runbook is

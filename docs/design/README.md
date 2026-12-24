@@ -42,12 +42,12 @@ link to its file here. Decided with the owner on 2026-12-22 (#248), because
 | [`items.md`](items.md) | Materials and items: base types, rarity, models, the pack and what is worn. |
 | [`crafting.md`](crafting.md) | AI-judged crafting at the bench, its rules and the recipe book. |
 | [`quests.md`](quests.md) | Quests that come out of a conversation, and the journal. |
-| [`player-character.md`](player-character.md) | The player's body, races, the character creator and the animations; the camera and the controls. |
+| [`player-character.md`](player-character.md) | The player's body, races, the character creator and the animations; the direction for movement; the camera and the controls. |
 | [`gear.md`](gear.md) | Gear on a body: fitting a piece, its colours, and holding a weapon. |
 | [`hair.md`](hair.md) | How hair and beards are made and worn: the method, the tool, the shader and the format. |
 | [`hairstyles.md`](hairstyles.md) | The hairstyles and beards themselves, group by group, and what was fixed in their look. |
 | [`progression.md`](progression.md) | How the character grows, by learning. |
-| [`art-direction.md`](art-direction.md) | The look of the 3D world: style, materials, palette and lighting; the AI asset pipeline's place in it, the review of its output and its licences. |
+| [`art-direction.md`](art-direction.md) | The look of the 3D world: the ambition and the hardware it must run on, style, materials, palette and lighting; the AI asset pipeline's place in it, the review of its output and its licences. |
 | [`assets.md`](assets.md) | An asset's life from draft to approved, and the rules for rebuilding one. |
 | [`trees-and-foliage.md`](trees-and-foliage.md) | The procedural trees and bushes. |
 | [`ui.md`](ui.md) | The interface: the design system in Godot, the components and the screens. |

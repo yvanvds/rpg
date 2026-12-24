@@ -128,6 +128,10 @@ Today there is no activity list: an NPC walks to the place its schedule names
 for the time of day, waits 4 to 10 s, and wanders to another spot within 2 m
 (`scripts/npc/npc.gd`). No LLM is called for that either.
 
+How an NPC should move while it does all this, with a gaze of its own and small habits
+on top of its routine, is in
+[Movement and liveliness](player-character.md#movement-and-liveliness) (#280, not built).
+
 ## Every resident has a full sheet
 
 **Decided on 2026-12-22 (#250). Only Mossbrook's four are written.**

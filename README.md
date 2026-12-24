@@ -2,7 +2,8 @@
 
 A personal-experiment 3D RPG built in Godot, focused on exploration, crafting
 and questing in a high-fantasy world with steampunk accents. It is made for
-evening tinkering, not for sale or polish.
+evening tinkering, not for sale, but it is meant to look good, move well and feel
+alive.
 
 The experiment at its core: the content is AI-generated. Claude Code authors
 the world (lore, places, factions, items, NPCs) as data files, and during play
