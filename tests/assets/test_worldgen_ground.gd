@@ -186,7 +186,7 @@ func test_the_check_finds_nothing_wrong_and_then_what_is() -> void:
 	assert_eq(result[0], 1, result[1])
 	for problem: String in ["tile x1z2: its edge is up to 0.250 m off from that of x2z2",
 			"tile x1z1: its edge is up to 0.250 m off from that of x1z2", "river \"long_river\": it does not lie in a bed below its water",
-			"river \"side_beck\": it does not lie in a bed", "lake \"mere\": ", "the coast: "]:
+			"river \"side_beck\": it does not lie in a bed", "lake \"mere\": ", "or more is under less than 0.6 m of water", "the coast: "]:
 		assert_string_contains(result[1], problem)
 	assert_false(result[1].contains("Traceback"), result[1])
 
@@ -225,6 +225,38 @@ func test_the_check_finds_mountains_that_are_too_low_or_too_steep() -> void:
 			"pass \"gap\": it is too steep to walk at ", "the mountains: "]:
 		assert_string_contains(result[1], problem)
 	assert_false(result[1].contains("Traceback"), result[1])
+
+
+## Where the eroded ground comes up to a lake's level, its bed is no flat shoal just
+## under the water (#274): only its edge is shallow, and it goes on rolling.
+func test_a_lake_gets_deeper_away_from_its_shore() -> void:
+	if not _has_environment():
+		return
+	var script := "\n".join(PackedStringArray([
+		"import sys; sys.path.insert(0, sys.argv[1])",
+		"import numpy as np, grids, layout, terrain, waters",
+		"water = waters.Waters(terrain.World(layout.load(sys.argv[2]), 16.0))",
+		"grid = grids.Grid(200.0, -300.0, 2.0, 451)",  # Round the mere, 12 m deep.
+		"level, inside = max(water.lakes_at(grid), key=lambda lake: lake[1].max())",
+		"def bed(height, at=grid): return water.shape(at, np.full(at.shape, height))",
+		"high, low, still = level - bed(level + 5.0), level - bed(level - 24.0), np.isinf(water.banks(grid)[0])",
+		"far = inside > 40",
+		"south, east = np.gradient(high, 2.0)",
+		"print('edge', high[(inside > 0) & (inside < 2) & still].max() < 0.6, high[inside > 0].min() > 0.399)",
+		"print('far', high[far].min() > 0.6, high[inside > 100].min() > 1.2, high[far].max() < 12)",
+		"print('flat', (np.hypot(south, east) < 0.005)[far].mean() < 0.05)",
+		"print('deep ground stays', np.abs(low - 24)[inside > 0].max() < 0.2)",
+		"print('shore', ((level - high)[(inside <= 0) & (inside > -20) & still] >= level + 0.29).all())",
+		# Another grid gives the same: so tiles fit together.
+		"part = grids.Grid(500.0, 0.0, 2.0, 101)",
+		"print('everywhere', np.array_equal(bed(level + 5.0, part), bed(level + 5.0)[150:251, 150:251]))",
+	]))
+	var output := []
+	var code := OS.execute("env", PackedStringArray(["NUMBA_CACHE_DIR=" + _scratch("numba"), _venv().path_join("bin/python"),
+			"-B", "-c", script, ProjectSettings.globalize_path("res://tools/worldgen"), ProjectSettings.globalize_path(SMALL)]), output, true)
+	assert_eq(code, 0, output[0])
+	for line: String in ["edge True True", "far True True True", "flat True", "deep ground stays True", "shore True", "everywhere True"]:
+		assert_string_contains(output[0], line)
 
 
 ## What the erosion does with the ground before the water runs over it, and with

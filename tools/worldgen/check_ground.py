@@ -14,7 +14,8 @@ that
 - every river lies in its bed, below its water and between banks, never runs
   uphill, and ends in its lake, the sea or the river it joins, at the levels of
   map.json;
-- every lake has its bed below its level and ground above that all round;
+- every lake has its bed below its level, no shoals away from its shore (#274), and
+  ground above its level all round;
 - the coast is where the coarse map has it;
 - the highest peak is within 5% of the coarse map's (#266);
 - every pass of the layout can be walked: no place on its line is as steep as 45
@@ -50,6 +51,7 @@ import tiles as tile_files  # noqa: E402
 WALKABLE = 45.0  # degrees
 PEAK_OFF = 0.05  # how far the highest peak may be off
 CROP, CROP_WALKABLE = (-1632.0, -5728.0, 2048.0), 0.7
+SHOAL = (56.0, 0.6)  # metres from the shore from where a lake is deeper than so many metres
 STEEP = 22.0  # degrees: ground that shows which way it faces
 REPO = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 
@@ -203,12 +205,16 @@ def check_lakes(ground):
         # but for the rivers that run in and out.
         deep = ndimage.binary_erosion(inside, iterations=every)
         dry = float((height[deep] >= level).mean())
+        far = ndimage.distance_transform_edt(inside) * ground.pixel > SHOAL[0]
+        shoals = float((height[far] >= level - SHOAL[1]).mean()) if far.any() else 0.0
         parts, _ = ndimage.label((height < level) & (~ground.by_river[part] | inside))
         wet = np.isin(parts, np.setdiff1d(np.unique(parts[inside]), [0]))
         away = ndimage.distance_transform_edt(~inside) * ground.pixel
         spilt = float(away[wet].max())
         if dry > 0:
             yield f"lake \"{name}\": {100 * dry:.1f}% of its bed is above its level"
+        if shoals > 0:
+            yield f"lake \"{name}\": {100 * shoals:.1f}% of its bed {SHOAL[0]:.0f} m from the shore or more is under less than {SHOAL[1]} m of water"
         if spilt > 1.5 * ground.map["pixel"]:
             yield f"lake \"{name}\": its water runs out over its shore, {spilt:.0f} m or more"
 

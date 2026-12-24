@@ -7,7 +7,9 @@ lakes and the rivers of the coarse map, and the shape they give the ground.
   the water. Where the ground beside it lies lower it is raised, so the
   water always lies between banks.
 - **A lake** has its shore where the coarse map has it, and ground above its
-  level all round, but for the rivers.
+  level all round, but for the rivers. It gets deeper away from its shore: where
+  the ground under it comes up to its level, that is pressed down to a bed that
+  slopes and rolls (#274), and what lies deeper stays as it is.
 - **The coast** stays where it is: all land lies above the sea and all sea bed
   below it, but for the rivers' mouths.
 """
@@ -16,6 +18,7 @@ import numpy as np
 from scipy import ndimage
 
 import grids
+import noise
 import runoff
 import terrain
 
@@ -29,6 +32,13 @@ RISE = 0.3  # metres: how far the ground beside water is above it, at least
 CROWN = 4.0  # metres: how wide the raised ground beside a river is, more than the 2 m grid can miss
 BEHIND_BANK = 0.25  # tangent: how the raised ground beside a river falls off, or steeper by the river's own fall
 LAKE_EDGE = 0.4  # metres: how deep a lake is at its shore, at least
+# How deep it is away from there, at least: this share of the lake's "depth", from
+# this many metres inside its shore. Both roll with noise, whose longest waves are
+# this many metres: by up to the second number times as much, more or less.
+LAKE_SHARE, LAKE_SLOPE = (0.3, 0.8), (150.0, 0.5)
+LAKE_ROLL = 220.0
+LAKE_BUMPS = (40.0, 0.9, 3.0)  # and bumps on it: metres long, and high as a share of that depth, up to so many metres
+LAKE_SOFT = 0.7  # how gradually the bed goes over into deeper ground, against that depth
 SHORE = 24.0  # metres round a lake that are above its water
 BEHIND_SHORE = 0.25  # tangent: how the ground may fall off from there,
 SHORE_REACH = 200.0  # up to this many metres from the lake
@@ -66,11 +76,12 @@ def _line(river, world, lines):
 class Waters:
     def __init__(self, world):
         """[world] is the coarse terrain.World."""
-        self.sea_level = world.sea_level
+        self.sea_level, self.seed = world.sea_level, world.seed
         coarse = grids.over_world(world.layout["size"], world.pixel)
         # Metres inland. A hollow by the coast that the sea does not reach is land.
         inland = np.where(world.land, np.maximum(world.shore, 1.0), np.minimum(world.shore, -1.0))
         self._coast = grids.Layer(coarse, np.clip(inland, -200.0, 200.0))
+        self.lake_depths = [lake["depth"] for lake in world.lakes]
         self.lakes = [(lake["id"], float(world.lake_levels[number]),
                        grids.Layer(coarse, np.maximum(world.lake_insides[number], -terrain.LAKE_MARGIN)))
                       for number, lake in enumerate(world.lakes, 1)]
@@ -141,17 +152,34 @@ class Waters:
             "lakes": [{"id": name, "level": round(level, 3)} for name, level, _ in self.lakes],
         }
 
+    def _lake_depth(self, grid, inside, depth, eroded):
+        """How deep a lake is, [inside] metres from its shore: [depth] is the
+        layout's, and [eroded] how far its level is above the eroded ground. That is
+        more than what a lake has there at least, the more so the deeper that ground
+        lies, so that nothing in its bed is flat."""
+        x, z = grid.places()
+        share = LAKE_SHARE[0] * (1.0 + LAKE_SHARE[1] * noise.fractal(x, z, self.seed, "lake_bed", LAKE_ROLL, 6))
+        slope = LAKE_SLOPE[0] * (1.0 + LAKE_SLOPE[1] * noise.fractal(x, z, self.seed, "lake_slope", LAKE_ROLL, 2))
+        out = np.clip(inside / slope, 0.0, 1.0)
+        more = depth * share * (out + noise.smoothstep(out)) / 2
+        length, high, most = LAKE_BUMPS
+        more += np.minimum(high * more, most) * noise.fractal(x, z, self.seed, "lake_bumps", length, 4)
+        soft = np.maximum(LAKE_SOFT * more, 1e-3)
+        return LAKE_EDGE + more + soft * np.logaddexp(0.0, (eroded - LAKE_EDGE - more) / soft)
+
     def shape(self, grid, height):
         """[height] with the coast, the lakes and the rivers in it. What it
         gives at a place depends only on the height there."""
         land = self.land(grid)
         height = np.where(land, np.maximum(height, self.sea_level + COAST_STEP), np.minimum(height, self.sea_level - COAST_STEP))
         lake = np.zeros(grid.shape, bool)
-        for level, inside in self.lakes_at(grid):
+        for depth, (level, inside) in zip(self.lake_depths, self.lakes_at(grid)):
             shore = land & (inside <= 0) & (inside > -SHORE_REACH)
             height = np.where(shore, np.maximum(height, shore_height(level, inside)), height)
-            height = np.where(inside > 0, np.minimum(height, level - LAKE_EDGE), height)
-            lake |= inside > 0
+            here = inside > 0
+            if here.any():
+                height = np.where(here, level - self._lake_depth(grid, inside, depth, level - height), height)
+            lake |= here
         most, least, *_ = self.banks(grid)
         height = np.where(land & ~lake, np.maximum(height, least), height)
         return np.minimum(height, most).astype(np.float32)

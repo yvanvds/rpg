@@ -185,7 +185,11 @@ How it works (`erode.py`, `waters.py`, `tiles.py` and `runoff.py` in
   valleys stay.
 - **The water is cut in after that**, at the levels of `map.json`: river beds,
   banks and lake shores. Beside a river or a lake the ground is raised where it
-  would be lower than the water. All land is above the sea and all sea bed below
+  would be lower than the water. **A lake gets deeper away from its shore** (#274):
+  where the eroded ground comes up to its level, that is pressed down to a bed of
+  its own, which slopes from the edge to about a third of the layout's `depth`
+  some 150 m out, and rolls. Deeper ground stays as it is, and there are no
+  islands. All land is above the sea and all sea bed below
   it, so the coast is where the coarse map has it.
 - **Level plots for towns and roads** will go between the two, in
   `finish_tile()`: a tile's eroded ground is kept in `eroded/`, so such a step
@@ -201,7 +205,8 @@ How it works (`erode.py`, `waters.py`, `tiles.py` and `runoff.py` in
   `--memory` (16 GB if not given) and `--jobs` set how many tiles it erodes at once.
 - **`check_ground.py`** checks what no gate does: every tile, the
   common edges, that each river lies in its bed and between its banks down to
-  its end, that lakes hold their water, the coast, that the highest peak is
+  its end, that lakes hold their water and have no shoals (nothing under less than 0.6 m
+  of water 56 m from the shore), the coast, that the highest peak is
   within 5 % of the coarse map's, that no place on the line of a pass is as steep as
   45°, and that at least 70 % of the mountains is under 45°: of the 2 × 2 km of the
   Frostspine that #246 compared, or of another square (`--crop`). It also prints
