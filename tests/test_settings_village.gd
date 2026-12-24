@@ -107,9 +107,11 @@ func test_every_setting_has_a_field_with_its_value() -> void:
 	assert_eq(_screen.fields.keys(), SettingsCatalog.SETTINGS.map(func(s: Dictionary) -> String: return s.id))
 	for id in _screen.fields:
 		assert_eq(_screen.fields[id].value, _settings.get_value(id), id)
-	assert_eq(_screen.get_tabs().get_tabs().map(func(b: Button) -> String: return b.text), ["GRAPHICS", "INTERFACE"])
+	assert_eq(_screen.get_tabs().get_tabs().map(func(b: Button) -> String: return b.text), ["GRAPHICS", "CONTROLS", "INTERFACE"])
 	assert_true(_screen.fields.gi.is_visible_in_tree())
 	_screen.get_tabs().select(1)
+	assert_true(_screen.fields.look_to_dive.is_visible_in_tree())
+	_screen.get_tabs().select(2)
 	assert_true(_screen.fields.ui_scale.is_visible_in_tree())
 	assert_false(_screen.fields.gi.is_visible_in_tree())
 	_screen.get_tabs().select(0)

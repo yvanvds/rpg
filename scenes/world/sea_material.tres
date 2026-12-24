@@ -33,5 +33,7 @@ shader = ExtResource("1_sea")
 shader_parameter/ripples = SubResource("NoiseTexture2D_ripples")
 shader_parameter/foam_noise_texture = SubResource("NoiseTexture2D_foam")
 shader_parameter/swell = 0.65
+shader_parameter/swell_at_shore = 0.5
+shader_parameter/swell_whole_at = 4.0
 shader_parameter/foam_shore_intensity = 3.2
 shader_parameter/foam_height = 1.0

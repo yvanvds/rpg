@@ -57,6 +57,8 @@ const BASE_BODY_SCENE := "res://scenes/characters/base_body.tscn"
 ## above). The library has no gesture or use clip: both
 ## take the nearest, "gesture" the talking idle (as KayKit's "talk" shares
 ## its cheer) and "use_item" the interact reach.
+## The two swimming clips (#295) have the body round y 0, which is the surface of the
+## water: PlayerSwimming puts them there. KayKit has none.
 const BASE_BODY_CLIPS := {
 	&"idle": &"base_body/Idle",
 	&"walk": &"Walk",
@@ -67,6 +69,8 @@ const BASE_BODY_CLIPS := {
 	&"pick_up": &"PickUp_Table",
 	&"use_item": &"Interact",
 	&"sit": &"Sitting_Idle",
+	&"swim": &"Swim_Fwd",
+	&"swim_idle": &"Swim_Idle",
 }
 
 ## The ground speed, in m/s, at which a moving clip's feet do not slide when

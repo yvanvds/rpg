@@ -391,8 +391,8 @@ an NPC of another race (Fizzwick, a gnome) is still a KayKit character (see
 - **Movement is relative to the camera.** The character turns to face where it
   walks, and plays idle, walk or run by speed. Sprint, jump and gravity; steps
   up to about 35 cm are walked up without jumping, and ramps up to 45°.
-- **Default keys:** WASD or arrows to move, Shift to sprint, Space to jump, E to
-  interact, I for the [inventory](items.md), B for the
+- **Default keys:** WASD or arrows to move, Shift to sprint, Space to jump, C to
+  dive (see [Swimming](#swimming)), E to interact, I for the [inventory](items.md), B for the
   [recipe book](crafting.md), J for the [quest log](quests.md), Esc for the [settings](settings.md),
   F5 to save. Where there is no settings window (the test scenes), Esc
   releases the cursor and a click captures it again. Every
@@ -407,5 +407,44 @@ an NPC of another race (Fizzwick, a gnome) is still a KayKit character (see
   (`Player.show_message(eyebrow, title, body, kind)`).
 - The controller is `scenes/player/player.tscn`; `scenes/debug/player_test.tscn`
   is a test ground with a ramp, steps, a wall and a test workbench.
+
+### Swimming
+
+The player wades, swims and dives (#295) wherever a scene tells them where the water is
+(`Player.water`, a [`WaterLevel`](world-building.md#the-water-level)): on the
+continent, and not yet in the village, whose shallow river they still walk through.
+
+- **Wading** gets slower as the water rises, down to 45% of the walking speed. With the
+  water **to the chest** the player floats and swims, and they stand again where it comes to
+  just above the waist, 26 cm lower on the base body. The waves don't count for that. Both
+  depths follow the height of the body's neck, so a dwarf swims where a human still wades.
+- **At the surface** they swim with the head above water, at 1.4 m/s and with sprint at
+  2.8 m/s, times the body's speed scale, and go up and down with the sea's waves.
+- **Diving**: hold **C**, or swim on while looking down more than 40°. That second way can be
+  turned off in the [settings](settings.md) (Controls, "Look down to dive"). Under water
+  forward is where the camera looks, up and down too; **Space** comes up, C goes down. Who does
+  nothing floats up slowly. There is no breath and no drowning yet.
+- **A river carries the swimmer along**, as fast as it runs there. One of more than 1.4 m/s is
+  too strong to swim up, or 2.8 m/s with sprint: walk along the bank instead.
+- **The body**: the library's two swimming clips are made round the surface of the water, so
+  the model is put there ([`PlayerSwimming`](../../scripts/player/player_swimming.gd)), a little
+  deeper than they were made. It needs no posture fix of its own: the import has that for
+  every clip. The body tips the way a diver goes, and is kept off the bed at the hands
+  and at the feet.
+- **The feet's place is the player's place**, also while they swim: chest-deep under the
+  surface. So nothing jumps where walking becomes swimming.
+- **What is in the hand is put away** in the water, and is there again on land. It stays worn.
+- **The camera** never lies in the surface. At the surface it is lifted to stay above it when
+  one looks up, and it goes under only once the player has dived, and then comes nearer
+  and looks less steeply down when there is little water over them.
+- **A bank steeper than 45°** cannot be climbed out of the water, as it can't be on land: swim
+  on to a place where the shore is less steep.
+
+To judge it again, with the frames as films:
+
+```sh
+xvfb-run -a godot --path . --fixed-fps 30 --resolution 960x540 \
+    -s tools/render_swim_look_test.gd -- --out DIR
+```
 
 ![Player test scene: walking, climbing steps, camera against the wall, workbench prompt](../images/player_test.jpg)

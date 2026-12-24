@@ -456,7 +456,8 @@ in them: that is Terrain3D's ocean mesh, with [a look of our own](#the-sea).
   ground, build it again; the walk below says so when it is of another ground.
 - **To load it**, see [`built_water.gd`](../../tools/worldgen/built_water.gd): a
   `MeshInstance3D` for each mesh, and the settings of the sea. The water has no
-  collision, and there is no swimming yet: one walks on the bed.
+  collision: the player [swims](player-character.md#swimming) by the
+  [water level](#the-water-level).
 - **The look** is [`water.gdshader`](../../scenes/world/water.gdshader): ripples that
   run with the river, white where it falls fast, and clear only at the edge, so that
   the stones of a river's bed hardly show. Far away, where the ground is drawn in
@@ -531,6 +532,27 @@ It costs as much as the example shader did, at 1920 × 1080 on the owner's lapto
 | Eye level, towards the horizon | 2.4 → 2.4 | 6.6 → 6.7 |
 | The sun's reflection, from 12 m up | 3.7 → 3.8 | 8.6 → 8.9 |
 
+### The water level
+
+[`WaterLevel`](../../scripts/world/water_level.gd) tells where the water is (#295), as
+`GroundHeight` does for the ground: `at(place)` gives the kind of water there (sea, lake
+or river), its surface, its bed, its depth and its current, or null on dry land. Something
+is under water when it is lower than that surface.
+
+- **Lakes and rivers are looked up in the meshes that are drawn**, so it knows nothing of a
+  river's width or depth, and holds for any. A mesh is made ready when it is first asked
+  something, which takes 2 to 4 ms; after that a question takes some microseconds.
+- **The sea has the waves that one sees.** The node keeps their time and gives it to
+  `sea.gdshader`, because no script can read a shader's own `TIME`. The six waves are in both
+  files; a test compares them.
+- **Where a river meets the sea** the higher of the two counts, as on the screen.
+- **No water** in a hole in the ground. Past the last region the sea has no bottom. A dry
+  hollow below the level of the sea does not exist: the build keeps all land above it, and
+  the sea's mesh would fill it.
+
+`add_sea()` in [`built_water.gd`](../../tools/worldgen/built_water.gd) makes it, and `open()`
+adds the lakes and rivers.
+
 ### The water and SDFGI
 
 With SDFGI on, all of the water, the sea, the lakes and the rivers, still mirrors the sky,
@@ -583,7 +605,7 @@ built world it says which commands build one.
   peak of a range, the shore of a lake or a coast, the bank of a river halfway, and of
   the others the middle. **P** opens the list of them.
 - **F flies**, at 60 m/s where the camera looks, and 300 m/s with sprint; jump rises.
-  F again lands. Past the last region there is no ground, so there one flies by itself.
+  F again lands, or floats where the water is deep. Past the last region there is no ground, so there one flies by itself.
 - **[`GroundHeight`](../../scripts/world/ground_height.gd)** gives the height of the
   ground anywhere, for what stands farther from the player than the collision
   reaches (about 128 m). It is `get_surface_height()`, never `get_height()`, and says
@@ -603,7 +625,7 @@ built world it says which commands build one.
   ```
 
 Its test, [`tests/assets/test_world_walk.gd`](../../tests/assets/test_world_walk.gd),
-walks over a small world that it makes itself, and runs in CI too. The water's tests
+walks and swims over a small world that it makes itself, and runs in CI too. The water's tests
 are in [`test_worldgen_regions.gd`](../../tests/assets/test_worldgen_regions.gd).
 
 ### Detail for the ground

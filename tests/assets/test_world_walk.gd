@@ -3,7 +3,8 @@ extends GutTest
 ## with the game's player on a small world that this test builds itself: 1 x 1 km of
 ## hills, with a lake, a river, a mountain, a hole and the sea. The player walks over
 ## it without falling through; GroundHeight is what a ray hits, and copes with holes and
-## the end of the world; every kind of place can be reached; flying and landing; the
+## the end of the world; the player swims across the lake, and is carried down the river
+## (#295); every kind of place can be reached; flying and landing; the
 ## list of places; the trial of three grounds (#277), which is only there when asked for;
 ## and what it says without a built world. How the real continent's
 ## water fits its ground is checked by tools/worldgen/build_water.py, whose tests are in
@@ -22,8 +23,11 @@ const LAKE_LEVEL := 14.0
 const PEAK := Vector2(150, -300)
 const RIVER_Z := -100.0
 const RIVER_LEVEL := 12.0
+## The river's water runs east, in m/s.
+const RIVER_SPEED := 1.2
 
 var _walk: Node3D
+var _ticks := Engine.physics_ticks_per_second
 
 
 func before_all() -> void:
@@ -39,10 +43,11 @@ func after_all() -> void:
 
 
 func after_each() -> void:
-	for action: StringName in [&"move_forward", &"sprint", &"jump"]:
+	for action: StringName in [&"move_forward", &"sprint", &"jump", &"dive"]:
 		Input.action_release(action)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	Engine.time_scale = 1.0
+	Engine.physics_ticks_per_second = _ticks
 
 
 func _remove_scratch() -> void:
@@ -79,14 +84,18 @@ func _build(world: String) -> void:
 		{"id": "mere", "type": "lake", "name": "Mere", "center": [LAKE.x, LAKE.y], "radius": 60},
 		{"id": "beck", "type": "river", "name": "Beck", "source": [-500, RIVER_Z]},
 	]})
-	# The lake, as one square of water.
-	var at := [LAKE.x - 100.0, LAKE.y - 100.0]
-	_write(world.path_join("water/water.json"), {"ground": "small", "to_sea": true, "meshes": [{"at": at, "vertices": 4, "triangles": 2}]})
-	var corners := PackedVector3Array([Vector3(0, LAKE_LEVEL, 0), Vector3(200, LAKE_LEVEL, 0), Vector3(200, LAKE_LEVEL, 200), Vector3(0, LAKE_LEVEL, 200)])
-	var up := PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP])
+	# The lake and the river, each as one square of water.
 	var file := FileAccess.open(_scratch(world.path_join("water/water.bin")), FileAccess.WRITE)
-	file.store_buffer(corners.to_byte_array() + up.to_byte_array() + PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]).to_byte_array()
-			+ PackedFloat32Array([1000.0, 1000.0, 1000.0, 1000.0]).to_byte_array() + PackedInt32Array([0, 1, 2, 0, 2, 3]).to_byte_array())
+	var meshes := []
+	for water: Array in [[Rect2(LAKE.x - 100, LAKE.y - 100, 200, 200), LAKE_LEVEL, Vector2.ZERO], [Rect2(-500, RIVER_Z - 20, 700, 40), RIVER_LEVEL, Vector2(RIVER_SPEED, 0)]]:
+		var over: Rect2 = water[0]
+		meshes.append({"at": [over.position.x, over.position.y], "vertices": 4, "triangles": 2})
+		var corners := PackedVector3Array([Vector3(0, water[1], 0), Vector3(over.size.x, water[1], 0), Vector3(over.size.x, water[1], over.size.y), Vector3(0, water[1], over.size.y)])
+		var up := PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP])
+		file.store_buffer(corners.to_byte_array() + up.to_byte_array() + PackedVector2Array([water[2], water[2], water[2], water[2]]).to_byte_array()
+				+ PackedFloat32Array([1000.0, 1000.0, 1000.0, 1000.0]).to_byte_array() + PackedInt32Array([0, 1, 2, 0, 2, 3]).to_byte_array())
+	file.close()
+	_write(world.path_join("water/water.json"), {"ground": "small", "to_sea": true, "meshes": meshes})
 
 
 func _region(place: Vector2i) -> Terrain3DRegion:
@@ -121,6 +130,13 @@ func _open(at := "", world := "world", trial := "") -> void:
 	_walk.start = at
 	_walk.trial = trial
 	add_child_autofree(_walk)
+
+
+## Lets the game run four times as fast, in steps as long as they always are, to the end of
+## the test.
+func _hurry() -> void:
+	Engine.physics_ticks_per_second = _ticks * 4
+	Engine.time_scale = 4.0
 
 
 func _press(key: Key) -> void:
@@ -197,7 +213,7 @@ func test_every_kind_of_place_can_be_reached() -> void:
 	assert_eq(_walk.place_ids(), ["village", "land", "tops", "wood", "gap", "mere", "beck"])
 	assert_between(player.global_position.y, LAKE_LEVEL + 0.9, LAKE_LEVEL + 3.0, "on the shore of the lake")
 	assert_lt(Vector2(player.global_position.x, player.global_position.z).distance_to(LAKE), 100.0)
-	assert_eq(_walk.water.get_child_count(), 1)
+	assert_eq(_walk.water.get_child_count(), 2)
 	var box: AABB = _walk.water.get_child(0).global_transform * _walk.water.get_child(0).get_aabb()
 	assert_eq(_walk.water.get_child(0).mesh.surface_get_arrays(0)[Mesh.ARRAY_CUSTOM0], PackedFloat32Array([1000.0, 1000.0, 1000.0, 1000.0]), "far from the sea")
 	assert_almost_eq(box.position, Vector3(LAKE.x - 100, LAKE_LEVEL, LAKE.y - 100), Vector3.ONE * 0.01, "its water is at its level")
@@ -221,6 +237,108 @@ func test_every_kind_of_place_can_be_reached() -> void:
 	assert_almost_eq(player.global_position.y, 5.0, 0.01)
 	await wait_physics_frames(5)
 	assert_eq(_walk.falls, 0)
+
+
+func test_the_player_swims_across_the_lake() -> void:
+	_open("mere")
+	var player: Player = _walk.player
+	var from := Vector2(player.global_position.x, player.global_position.z)
+	Input.action_press(&"move_forward")
+	_hurry()
+	# The lake is some 150 m wide. Faster than the player is, or it would take a minute.
+	player.walk_speed = 6.0
+	player.swim_speed = 12.0
+	var states: Array[bool] = [false]
+	var worst := 0.0
+	for tick in 1800:
+		await get_tree().physics_frame
+		if player.swimming != states[-1]:
+			states.append(player.swimming)
+		if player.swimming and player.global_position.y < LAKE_LEVEL:
+			worst = maxf(worst, absf(player.global_position.y + player.get_float_depth() - LAKE_LEVEL))
+		if states.size() > 2 and player.global_position.y > LAKE_LEVEL + 0.3:
+			break
+	assert_eq(states, [false, true, false] as Array[bool], "in, across, and out")
+	assert_gt(player.global_position.y, LAKE_LEVEL + 0.2, "on the other side")
+	assert_gt(Vector2(player.global_position.x, player.global_position.z).distance_to(from), 100.0)
+	assert_lt(worst, 0.35, "at its surface all the way")
+	assert_eq(_walk.falls, 0)
+
+
+func test_the_river_carries_the_player_down() -> void:
+	_open("-300,-113")
+	var player: Player = _walk.player
+	_walk.go_to("-300,-113", 180.0)
+	_hurry()
+	Input.action_press(&"move_forward")
+	for tick in 900:
+		await get_tree().physics_frame
+		if player.global_position.z > RIVER_Z:
+			break
+	Input.action_release(&"move_forward")
+	assert_true(player.swimming)
+	var x := player.global_position.x
+	await wait_physics_frames(300)
+	assert_almost_eq(player.global_position.x - x, 5.0 * RIVER_SPEED, 0.5, "in five seconds, without a stroke")
+	assert_almost_eq(player.global_position.y, RIVER_LEVEL - player.get_float_depth(), 0.05)
+
+
+func test_where_the_water_is() -> void:
+	_open()
+	var level: WaterLevel = _walk.player.water
+	var here := level.at(Vector3(LAKE.x, 0, LAKE.y))
+	assert_eq(here.kind, WaterLevel.LAKE)
+	assert_almost_eq(here.surface, LAKE_LEVEL, 0.001)
+	assert_almost_eq(here.depth(), 4.0, 0.05)
+	here = level.at(Vector3(-300, 0, RIVER_Z))
+	assert_eq(here.kind, WaterLevel.RIVER)
+	assert_almost_eq(here.depth(), 1.5, 0.05)
+	assert_almost_eq(here.current, Vector3(RIVER_SPEED, 0, 0), Vector3.ONE * 0.001)
+	here = level.at(Vector3(480, 0, 0))
+	assert_eq(here.kind, WaterLevel.SEA)
+	assert_almost_eq(here.surface, 0.0, 0.2)
+	assert_almost_eq(here.ground, _ground(480, 0), 0.1)
+	assert_eq(level.at(Vector3(9000, 0, 0)).depth(), INF, "past the regions the sea has no bottom")
+	assert_null(level.at(Vector3(-60, 0, 40)), "the village")
+	assert_null(level.at(Vector3(HOLE.x, -50, HOLE.y)), "a hole in the ground, also far below the sea")
+
+
+## Who swims goes up and down with the waves that are drawn.
+func test_the_waves_are_those_of_the_shader() -> void:
+	_open()
+	var level: WaterLevel = _walk.player.water
+	var sea: ShaderMaterial = _walk.terrain.ocean_material
+	var code := sea.shader.code
+	var waves := RegEx.create_from_string("(?s)WAVE\\[WAVES\\] = \\{(.*?)\\};").search(code).get_string(1)
+	var drawn: Array[Vector4] = []
+	for wave in RegEx.create_from_string("vec4\\(([^)]*)\\)").search_all(waves):
+		var numbers := wave.get_string(1).split_floats(",")
+		drawn.append(Vector4(numbers[0], numbers[1], numbers[2], numbers[3]))
+	assert_eq(drawn, WaterLevel.WAVES)
+	# The rest of the sum, line for line: change scripts/world/water_level.gd with these.
+	for line: String in ["at += 3.0 * sin(at.yx * 0.031 + vec2(0.0, 1.7)) + 1.3 * sin(at.yx * 0.083 + vec2(2.1, 0.4));",
+			"float phase = dot(at, WAVE[i].xy) * k - swell_time * sqrt(9.8 * k);", "return sum * swell;",
+			"calm = mix(swell_at_shore, 1.0, smoothstep(0.0, swell_whole_at, sea_level - ground_at(place.xz)));"]:
+		assert_string_contains(code, line)
+	for id: String in ["swell", "swell_at_shore", "swell_whole_at"]:
+		assert_not_null(sea.get_shader_parameter(id), "%s is in the material, where the helper reads it" % id)
+	await wait_process_frames(3)
+	assert_gt(level.time, 0.0)
+	assert_almost_eq(float(sea.get_shader_parameter("swell_time")), level.time, 0.0001)
+
+
+func test_landing_on_water_one_floats() -> void:
+	_open("mere")
+	var player: Player = _walk.player
+	_walk.fly()
+	player.global_position = Vector3(LAKE.x, 40, LAKE.y)
+	_walk.land()
+	await wait_physics_frames(30)
+	assert_true(player.swimming)
+	assert_almost_eq(player.global_position.y, LAKE_LEVEL - player.get_float_depth(), 0.05)
+	_walk.fly()
+	assert_false(player.swimming)
+	assert_eq(player.motion_mode, CharacterBody3D.MOTION_MODE_GROUNDED)
 
 
 func test_flying_and_landing() -> void:

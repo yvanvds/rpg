@@ -1,0 +1,370 @@
+extends GutTest
+## The player in the water (#295), with physics stepping: a lake whose bed goes down from a
+## beach to 5 m, and a river of 2 m deep beside it, made here. They wade, swim, dive, come up
+## and come ashore; nothing jumps; the body stays out of the bed and the camera out of the
+## surface; the river carries them; a weapon is away meanwhile. The walk on the continent
+## does it on Terrain3D's ground (tests/assets/test_world_walk.gd).
+
+const PLAYER := preload("res://scenes/player/player.tscn")
+const ACTIONS: Array[StringName] = [&"move_forward", &"move_back", &"move_left", &"move_right", &"sprint", &"jump", &"dive"]
+const RIVER_X := 100.0
+const BOTTOM := -5.0
+## The game runs so many times as fast, in steps as long as they always are.
+const FAST := 5
+
+
+class Pool:
+	extends WaterLevel
+
+	## Beach at z > 0, and from there down, 1 in 4. The river has steep banks.
+	static func bed(x: float, z: float) -> float:
+		if x > 50.0:
+			return -2.0 if absf(x - RIVER_X) < 10.0 else 1.0
+		return clampf(z * 0.25 + 0.5, BOTTOM, 1.0)
+
+	func ground_at(place: Vector3) -> float:
+		return bed(place.x, place.z)
+
+
+var _player: Player
+var _water: Pool
+
+
+var _ticks := Engine.physics_ticks_per_second
+var _max_fps := Engine.max_fps
+
+
+func before_all() -> void:
+	Engine.physics_ticks_per_second = _ticks * FAST
+	Engine.time_scale = FAST
+	Engine.max_fps = 0
+
+
+func after_all() -> void:
+	Engine.physics_ticks_per_second = _ticks
+	Engine.time_scale = 1.0
+	Engine.max_fps = _max_fps
+
+
+func before_each() -> void:
+	var ground := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var corners := PackedVector3Array()
+	for part: Array in [[-40.0, 40.0], [60.0, 90.0], [90.0, 110.0], [110.0, 140.0]]:
+		for z in range(-100, 100, 2):
+			var a := Vector3(part[0], Pool.bed((part[0] + part[1]) / 2, z), z)
+			var b := Vector3(part[1], a.y, z)
+			var c := Vector3(part[1], Pool.bed((part[0] + part[1]) / 2, z + 2), z + 2)
+			var d := Vector3(part[0], c.y, z + 2)
+			corners.append_array([a, b, c, a, c, d])
+	shape.shape = ConcavePolygonShape3D.new()
+	(shape.shape as ConcavePolygonShape3D).set_faces(corners)
+	(shape.shape as ConcavePolygonShape3D).backface_collision = true
+	ground.add_child(shape)
+	add_child_autofree(ground)
+	_water = Pool.new()
+	add_child_autofree(_water)
+	_add(Rect2(-40, -100, 80, 200), Vector2.ZERO)
+	_add(Rect2(90, -100, 20, 200), Vector2(0, 1.0))
+	_player = PLAYER.instantiate()
+	_player.capture_mouse = false
+	_player.position = Vector3(0, 1.0, 4)
+	add_child_autofree(_player)
+	_player.water = _water
+
+
+func after_each() -> void:
+	for action in ACTIONS:
+		Input.action_release(action)
+	get_node("/root/GameSettings").reset()
+
+
+func _add(over: Rect2, flow: Vector2) -> void:
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3.ZERO, Vector3(over.size.x, 0, 0), Vector3(over.size.x, 0, over.size.y), Vector3(0, 0, over.size.y)])
+	arrays[Mesh.ARRAY_TEX_UV] = PackedVector2Array([flow, flow, flow, flow])
+	arrays[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 0, 2, 3])
+	_water.add_mesh(Vector3(over.position.x, 0, over.position.y), AABB(Vector3.ZERO, Vector3(over.size.x, 0, over.size.y)), arrays)
+
+
+func _hold(actions: Array) -> void:
+	for action in ACTIONS:
+		if action in actions:
+			Input.action_press(action)
+		else:
+			Input.action_release(action)
+
+
+## Steps until [param done], for [param most] ticks. Returns whether it was.
+func _until(done: Callable, most: int) -> bool:
+	for tick in most:
+		if done.call():
+			return true
+		await get_tree().physics_frame
+	return done.call()
+
+
+func _put(at: Vector3, ticks := 60) -> void:
+	_player.global_position = at
+	_player.velocity = Vector3.ZERO
+	await wait_physics_frames(ticks)
+
+
+func _lift() -> float:
+	return (_player.get_node(^"%Visual") as Node3D).position.y
+
+
+## Where a bone is now, in the world.
+func _joint(bone: StringName) -> Vector3:
+	var skeleton: Skeleton3D = _player.get_model().find_children("*", "Skeleton3D", true, false)[0]
+	return (skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone(bone))).origin
+
+
+func test_wading_gets_slower_and_becomes_swimming_and_back_without_a_jump() -> void:
+	_hold([&"move_forward"])
+	await wait_physics_frames(20)
+	var on_land := -_player.velocity.z
+	var knee := NAN
+	var changes := 0
+	var was := false
+	# So that the body is measured once for each step of the player.
+	_player._animation_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_PHYSICS
+	var began := NAN
+	var ended := NAN
+	var last_y := _player.global_position.y
+	var last_hips := NAN
+	var most_y := 0.0
+	var most_hips := 0.0
+	var turned := false
+	for tick in 3000:
+		await get_tree().physics_frame
+		var at := _player.global_position
+		if is_nan(knee) and at.y < -0.6:
+			knee = -_player.velocity.z
+		if _player.swimming != was:
+			was = _player.swimming
+			changes += 1
+			if was:
+				began = -at.y
+			else:
+				ended = -at.y
+		most_y = maxf(most_y, absf(at.y - last_y))
+		last_y = at.y
+		var hips := _joint(&"Hips").y
+		if is_finite(last_hips):
+			most_hips = maxf(most_hips, absf(hips - last_hips))
+		last_hips = hips
+		if not turned and at.z < -14.0:
+			turned = true
+			assert_almost_eq(at.y, -_player.get_float_depth(), 0.03, "it floats at one depth")
+			assert_almost_eq(-_player.velocity.z, _player.swim_speed, 0.05)
+			assert_eq(_player.current_animation, &"swim")
+			_hold([&"move_back"])
+		if turned and at.z > 3.0:
+			break
+	assert_eq(changes, 2, "in once and out once")
+	assert_almost_eq(on_land, _player.walk_speed, 0.05)
+	assert_lt(knee, on_land * 0.95, "slower in the water")
+	assert_almost_eq(began, _player.get_float_depth(), 0.05, "to the chest")
+	assert_between(began - ended, 0.15, 0.4, "a margin between the two")
+	assert_lt(most_y, 0.03, "metres in a step: no jump")
+	assert_lt(most_hips, 0.07, "nor of the body")
+	assert_false(_player.swimming)
+	await wait_physics_frames(30)
+	assert_almost_eq(_lift(), 0.0, 0.0001)
+	assert_eq(_player.motion_mode, CharacterBody3D.MOTION_MODE_GROUNDED)
+
+
+func test_between_the_two_depths_nothing_changes() -> void:
+	# Deep enough to go on swimming, and not to begin.
+	var depth := (_player.get_float_depth() + 1.54 * PlayerSwimming.STAND_SHARE) / 2.0
+	var there := Vector3(0, -depth, (-depth - 0.5) * 4.0)
+	await _put(there)
+	assert_false(_player.swimming)
+	_player._set_swimming(true)
+	await wait_physics_frames(60)
+	assert_true(_player.swimming)
+
+
+func test_treading_water_and_sprinting() -> void:
+	await _put(Vector3(0, -1.3, -18), 90)
+	assert_true(_player.swimming)
+	assert_eq(_player.current_animation, &"swim_idle")
+	assert_gt(_joint(&"Head").y, 0.05, "the head is above water")
+	assert_lt(_joint(&"Hips").y, -0.3, "and the body in it")
+	_hold([&"move_forward", &"sprint"])
+	await wait_physics_frames(80)
+	assert_almost_eq(-_player.velocity.z, _player.swim_sprint_speed, 0.05)
+	assert_gt(_joint(&"Head").y, -0.05)
+	assert_lt(_joint(&"Hips").y, -0.1, "it lies in the water and not on it")
+	assert_gt(_joint(&"Hips").y, -0.4)
+
+
+func test_diving_with_the_key_floating_up_and_coming_up_with_jump() -> void:
+	await _put(Vector3(0, -1.3, -40))
+	_hold([&"dive"])
+	assert_true(await _until(func() -> bool: return _player.global_position.y < -3.0, 180))
+	assert_true(_player.diving)
+	_hold([])
+	await wait_physics_frames(60)
+	var before := _player.global_position.y
+	await wait_physics_frames(60)
+	assert_almost_eq(_player.global_position.y - before, _player.float_up_speed, 0.05, "slowly up when nothing is pressed")
+	assert_true(_player.diving)
+	_hold([&"jump"])
+	assert_true(await _until(func() -> bool: return not _player.diving, 240))
+	_hold([])
+	await wait_physics_frames(40)
+	assert_almost_eq(_player.global_position.y, -_player.get_float_depth(), 0.03, "at the surface, and it stays there")
+	assert_true(_player.swimming)
+
+
+func test_looking_down_dives_unless_the_setting_is_off() -> void:
+	await _put(Vector3(0, -1.3, -30))
+	_player.camera_pitch = deg_to_rad(-55.0)
+	get_node("/root/GameSettings").set_value("look_to_dive", false)
+	_hold([&"move_forward"])
+	await wait_physics_frames(60)
+	assert_false(_player.diving)
+	get_node("/root/GameSettings").set_value("look_to_dive", true)
+	await wait_physics_frames(90)
+	assert_true(_player.diving)
+	assert_lt(_player.global_position.y, -1.8)
+	assert_gt((_player.get_node(^"%Visual") as Node3D).rotation.x, 0.3, "nose down")
+	# And up again the same way.
+	_player.camera_pitch = deg_to_rad(25.0)
+	assert_true(await _until(func() -> bool: return not _player.diving, 400))
+
+
+func test_every_body_stays_out_of_the_bed() -> void:
+	for race: String in ["human", "elf", "dwarf"]:
+		_hold([])
+		assert_true(_player.set_appearance(CharacterAppearance.preset(race)))
+		await _put(Vector3(0, -3.0, -30), 30)
+		var lowest := INF
+		var deepest := 0.0
+		# Down to the bed, along it up to the beach, and to a stop halfway.
+		for part: Array in [[[&"dive"], 150], [[&"move_back"], 200], [[], 90], [[&"dive", &"move_back"], 200]]:
+			_hold(part[0])
+			for tick: int in part[1]:
+				await get_tree().physics_frame
+				deepest = maxf(deepest, -_player.global_position.y)
+				if not _player.swimming:
+					break
+				for bone: StringName in [&"LeftToes", &"RightToes", &"LeftHand", &"RightHand", &"Head", &"Hips"]:
+					var at := _joint(bone)
+					lowest = minf(lowest, at.y - _water.ground_at(at))
+		assert_gt(deepest, 4.8, "%s was on the bed" % race)
+		assert_gt(lowest, 0.0, "%s: metres of a joint above the bed" % race)
+
+
+func test_a_river_carries_the_swimmer_along() -> void:
+	await _put(Vector3(RIVER_X, -1.3, -50), 90)
+	assert_true(_player.swimming)
+	assert_almost_eq(_player.velocity.z, 1.0, 0.02, "as fast as it runs")
+	assert_eq(_player.current_animation, &"swim_idle", "without a stroke")
+	_hold([&"move_forward"])
+	await wait_physics_frames(60)
+	assert_almost_eq(_player.velocity.z, 1.0 - _player.swim_speed, 0.05, "against it one hardly gets on")
+	_water._meshes[1].flow.fill(Vector2(0, 4.0))
+	await wait_physics_frames(80)
+	assert_gt(_player.velocity.z, 2.0, "and a torrent is too strong")
+	_hold([&"move_forward", &"sprint"])
+	await wait_physics_frames(80)
+	assert_gt(_player.velocity.z, 1.0, "also with sprint")
+
+
+func test_falling_in_is_braked() -> void:
+	_player.global_position = Vector3(0, 12, -40)
+	var deepest := 0.0
+	var went_under := false
+	for tick in 360:
+		await get_tree().physics_frame
+		deepest = minf(deepest, _player.global_position.y)
+		went_under = went_under or _player._camera_goes_under
+	assert_between(deepest, BOTTOM - 0.05, -1.8, "it goes under")
+	assert_false(went_under, "but the camera stays")
+	assert_almost_eq(_player.global_position.y, -_player.get_float_depth(), 0.05, "and it comes up by itself")
+
+
+func test_the_camera_never_lies_in_the_surface() -> void:
+	var camera: Camera3D = _player.get_node(^"%Camera3D")
+	await _put(Vector3(0, -1.3, -40))
+	# At the surface, wherever one looks.
+	for pitch in range(-70, 31, 10):
+		_player.camera_pitch = deg_to_rad(pitch)
+		await wait_physics_frames(3)
+		assert_gt(camera.global_position.y, 0.2, "at %d degrees" % pitch)
+	assert_almost_eq(camera.global_rotation.x, deg_to_rad(30.0), 0.01, "one can look up")
+	_player.camera_pitch = deg_to_rad(-15)
+	await wait_physics_frames(60)
+	var crossed := 0
+	var last := camera.global_position.y
+	var most := 0.0
+	for part: Array in [[[&"dive"], 100], [[&"move_forward"], 100], [[&"jump"], 160], [[], 60]]:
+		_hold(part[0])
+		for tick: int in part[1]:
+			await get_tree().physics_frame
+			var now := camera.global_position.y
+			crossed += int((now < 0.0) != (last < 0.0))
+			most = maxf(most, absf(now - last))
+			last = now
+	assert_eq(crossed, 2, "down once and up once")
+	assert_lt(most, 0.15, "metres in a step")
+	# Close under the surface, whichever way.
+	await _put(Vector3(0, -2.6, -40), 1)
+	_player.diving = true
+	_hold([&"dive"])
+	await wait_physics_frames(50)
+	_hold([])
+	for pitch in range(-70, 31, 10):
+		_player.camera_pitch = deg_to_rad(pitch)
+		await wait_physics_frames(3)
+		assert_true(_player.diving)
+		assert_lt(camera.global_position.y, -0.1, "at %d degrees" % pitch)
+	assert_almost_eq(_player.get_zoom(), 3.5, 0.001, "what the player asked for stays")
+
+
+func test_the_weapon_is_away_in_the_water() -> void:
+	CharacterGear.wear(_player.get_model(), GearPiece.find("staff"))
+	var node := CharacterGear.piece_node(_player.get_model(), "weapon")
+	var hold: WeaponHold = node.get_parent().get_node(CharacterGear.HOLD_NODE)
+	await _put(Vector3(0, -1.3, -20))
+	assert_true(_player.swimming)
+	assert_false(node.visible)
+	assert_false(hold.active, "the hand is open")
+	assert_true(CharacterGear.worn(_player.get_model()).has("weapon"), "it is still worn")
+	_player.leave_water()
+	await _put(Vector3(0, 1.0, 10))
+	assert_true(node.visible)
+	assert_true(hold.active)
+
+
+func test_a_place_in_the_water_is_saved_and_loaded() -> void:
+	await _put(Vector3(0, -1.3, -20), 90)
+	var saved := _player.save_state()
+	await _put(Vector3(0, 1.0, 10))
+	assert_false(_player.swimming)
+	_player.load_state(saved)
+	await wait_physics_frames(60)
+	assert_true(_player.swimming)
+	assert_almost_eq(_player.global_position, Vector3(0, -_player.get_float_depth(), -20), Vector3.ONE * 0.05)
+
+
+## In a world that tells of no water, as the village, all is as it was: one walks on the bed.
+func test_without_water_one_walks() -> void:
+	_player.water = null
+	await _put(Vector3(0, -4.0, -30), 90)
+	assert_false(_player.swimming)
+	assert_true(_player.is_on_floor())
+	_hold([&"move_forward"])
+	await wait_physics_frames(40)
+	assert_almost_eq(-_player.velocity.z, _player.walk_speed, 0.05)
+
+
+func test_the_controls() -> void:
+	assert_eq(Player.action_key_label(&"dive"), "C")
+	var setting := SettingsCatalog.find("look_to_dive")
+	assert_eq(setting.tab, SettingsCatalog.CONTROLS)
+	assert_string_contains(setting.hint, "(%s)" % Player.action_key_label(&"dive"))

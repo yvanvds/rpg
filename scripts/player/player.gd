@@ -10,8 +10,11 @@ extends CharacterBody3D
 ##
 ## Every input comes from the Input Map (project.godot): move_forward,
 ## move_back, move_left, move_right, sprint, jump, interact, camera_zoom_in,
-## camera_zoom_out, capture_cursor and release_cursor. Mouse motion turns the
+## camera_zoom_out, dive, capture_cursor and release_cursor. Mouse motion turns the
 ## camera while the cursor is captured.
+##
+## Where a scene gives them [member water], the player wades, swims and dives in it
+## ([PlayerSwimming] has the numbers). Without it there is none to swim in.
 ##
 ## The player's [Hud] (scenes/ui/hud.tscn) shows the world prompt for the
 ## offered interactable and the toasts: what goes into the pack, and the
@@ -33,6 +36,22 @@ extends CharacterBody3D
 ## Emitted when the interactable the player is offered changes (null: none).
 signal interactable_changed(interactable: Interactable)
 
+## The height of the base body's neck, in metres, and its skeleton's motion scale.
+const BASE_NECK_HEIGHT := 1.54
+const BASE_MOTION_SCALE := 0.9676
+## Seconds that the model takes from standing to swimming and back, and from treading water
+## to swimming: as long as their clips take.
+const AFLOAT_SEC := 0.4
+## The camera stays this far from the water's surface, above it or below, in metres. It
+## changes sides once the player is so far under it, or so near to it again, in
+## CAMERA_DIVE_SEC.
+const CAMERA_CLEARANCE := 0.3
+const CAMERA_DIVES_AT := 0.6
+const CAMERA_RISES_AT := 0.3
+const CAMERA_DIVE_SEC := 0.6
+## How far the point it turns round is above the surface at a swimmer's place.
+const SWIM_PIVOT := 0.45
+
 @export_group("Movement")
 ## The base body's walking speed, in m/s: a brisk walk for its walk clip.
 ## Another body walks at this times [method body_speed_scale] (#51).
@@ -50,6 +69,18 @@ signal interactable_changed(interactable: Interactable)
 @export var turn_speed := 12.0
 ## The tallest step, in metres, the player walks up without jumping.
 @export var max_step_height := 0.35
+
+@export_group("Swimming")
+## The base body's speed in the water, in m/s, and with sprint. Another body swims at this
+## times [method body_speed_scale], as it walks.
+@export var swim_speed := 1.4
+@export var swim_sprint_speed := 2.8
+## How fast the player floats up from a dive when they do nothing, in m/s.
+@export var float_up_speed := 0.35
+## How fast a swimmer reaches the target speed, in m/s².
+@export var swim_acceleration := 5.0
+## The swimmer's speed through the water at which the swimming clip plays as it was made.
+@export var stroke_speed := 1.5
 
 @export_group("Camera")
 ## Radians the camera turns per pixel of mouse motion.
@@ -86,6 +117,12 @@ var camera_pitch := deg_to_rad(-15.0)
 var current_interactable: Interactable = null
 ## The game animation (CharacterAnimations name) playing now.
 var current_animation := &""
+## Where the water is, or null in a world without any to swim in.
+var water: WaterLevel = null
+## Whether the player swims, and does not walk; and whether they do so under water, and not
+## at the surface.
+var swimming := false
+var diving := false
 ## False while something else has the controls (a conversation): the player
 ## stands still, ignores its actions and offers no interactable.
 var controls_enabled := true
@@ -104,10 +141,31 @@ var appearance: CharacterAppearance = null
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var _jump_requested := false
 var _animation_player: AnimationPlayer
+## The height of the model's neck, and its size next to the base body's.
+var _neck_height := BASE_NECK_HEIGHT
+var _body_size := 1.0
+## 0 on foot to 1 in the water, and 0 treading water to 1 swimming: the model goes over as
+## its clips do.
+var _afloat := 0.0
+var _stroke := 0.0
+var _dive_angle := 0.0
+## The water's surface and level at the last step, NAN when there was none.
+var _last_surface := NAN
+var _last_level := NAN
+## The camera distance the player asked for.
+var _zoom := 0.0
+var _pivot_height := 0.0
+## 0 for a camera above the water to 1 for one below, how far that keeps it from looking
+## down, and how far it is lifted out of the water.
+var _camera_under := 0.0
+var _camera_goes_under := false
+var _steepest_view := -PI
+var _camera_lift := 0.0
 
 @onready var _visual: Node3D = %Visual
 @onready var _camera_pivot: Node3D = %CameraPivot
 @onready var _spring_arm: SpringArm3D = %SpringArm3D
+@onready var _camera: Camera3D = %Camera3D
 ## The world prompt and the toasts.
 @onready var hud: Hud = %Hud
 
@@ -120,7 +178,10 @@ func _ready() -> void:
 	_show_gear()
 	hud.watch_inventory(inventory)
 	_spring_arm.add_excluded_object(get_rid())
-	_spring_arm.spring_length = clampf(_spring_arm.spring_length, min_zoom, max_zoom)
+	_zoom = clampf(_spring_arm.spring_length, min_zoom, max_zoom)
+	_spring_arm.spring_length = _zoom
+	_pivot_height = _camera_pivot.position.y
+	_measure_body()
 	_animation_player = CharacterAnimations.find_player(_visual)
 	_apply_camera_rotation()
 	_play(&"idle")
@@ -159,10 +220,32 @@ func _physics_process(delta: float) -> void:
 	var input := Vector2.ZERO
 	if controls_enabled:
 		input = Input.get_vector(&"move_left", &"move_right", &"move_forward", &"move_back")
+	var here := water.at(global_position) if water != null else null
+	_start_or_stop_swimming(here)
+	var direction := _swim(here, input, delta) if swimming else _walk(here, input, delta)
+	_jump_requested = false
+
+	if Vector2(direction.x, direction.z).length_squared() > 0.01:
+		_visual.rotation.y = lerp_angle(_visual.rotation.y,
+				PlayerMovement.yaw_facing(direction), 1.0 - exp(-turn_speed * delta))
+	_update_animation(here)
+	if water != null:
+		here = water.at(global_position)
+		_pose_in_water(here, delta)
+		_keep_camera_off_the_surface(here, delta)
+	_update_interactable()
+	_visual.visible = _spring_arm.get_hit_length() >= hide_model_within
+
+
+## One step on foot, on the ground or in the air, slower in the water of [param here].
+## Returns the way the player wants to go.
+func _walk(here: WaterLevel.Water, input: Vector2, delta: float) -> Vector3:
 	var direction := PlayerMovement.camera_relative_direction(input, camera_yaw)
 	var speed := body_sprint_speed() if controls_enabled and Input.is_action_pressed(&"sprint") \
 			else body_walk_speed()
 	var on_floor := is_on_floor()
+	if here != null and on_floor:
+		speed *= PlayerSwimming.wade_factor(here.level - global_position.y, get_float_depth())
 
 	var horizontal := Vector2(velocity.x, velocity.z).move_toward(
 			Vector2(direction.x, direction.z) * speed,
@@ -173,18 +256,169 @@ func _physics_process(delta: float) -> void:
 		velocity.y = jump_velocity
 	elif not on_floor:
 		velocity.y -= _gravity * delta
-	_jump_requested = false
 
 	if on_floor and velocity.y <= 0.0:
 		_step_up(delta)
 	move_and_slide()
+	return direction
 
-	if direction.length_squared() > 0.01:
-		_visual.rotation.y = lerp_angle(_visual.rotation.y,
-				PlayerMovement.yaw_facing(direction), 1.0 - exp(-turn_speed * delta))
-	_update_animation()
-	_update_interactable()
-	_visual.visible = _spring_arm.get_hit_length() >= hide_model_within
+
+## One step of swimming in [param here], which carries the player along. At the surface they
+## go up and down with it; a dive leaves it, and ends when they are back.
+func _swim(here: WaterLevel.Water, input: Vector2, delta: float) -> Vector3:
+	var rise := 0.0
+	var speed := swim_speed
+	if controls_enabled:
+		rise = Input.get_axis(&"dive", &"jump")
+		if Input.is_action_pressed(&"sprint"):
+			speed = swim_sprint_speed
+	speed *= body_speed_scale()
+	var floating := maxf(here.surface - get_float_depth(), here.ground)
+	if not diving and here.ground < floating - 0.2:
+		diving = rise < 0.0 or (input.y < -0.1 and camera_pitch < PlayerSwimming.LOOK_TO_DIVE and _look_to_dive())
+	var direction := PlayerSwimming.direction(input, rise, camera_yaw, camera_pitch) if diving \
+			else PlayerMovement.camera_relative_direction(input, camera_yaw)
+
+	var along := Vector2(velocity.x, velocity.z).move_toward(
+			Vector2(direction.x, direction.z) * speed + Vector2(here.current.x, here.current.z), swim_acceleration * delta)
+	velocity.x = along.x
+	velocity.z = along.y
+	# What the water does itself: a river goes down, and a wave up and down.
+	var last := _last_level if diving else _last_surface
+	var now := here.level if diving else here.surface
+	var lifted := clampf((now - last) / delta, -8.0, 8.0) if is_finite(last) else 0.0
+	var climb: float
+	if not diving:
+		climb = clampf((floating - global_position.y) * 5.0, -2.5, 2.5)
+	elif direction.is_zero_approx():
+		climb = float_up_speed
+	else:
+		climb = direction.y * speed
+	# Water stops a fall soon.
+	if absf(velocity.y - lifted) > 3.0:
+		velocity.y = lerpf(lifted, velocity.y, exp(-4.0 * delta))
+	velocity.y = move_toward(velocity.y, climb + lifted, 12.0 * delta)
+	_last_surface = here.surface
+	_last_level = here.level
+	move_and_slide()
+	if diving and climb >= 0.0 and global_position.y >= floating - 0.03:
+		diving = false
+	return direction
+
+
+func _start_or_stop_swimming(here: WaterLevel.Water) -> void:
+	# Without the waves, which would make a swimmer near the beach stand up and lie down.
+	var deep := here.level - global_position.y if here != null else -INF
+	if not swimming:
+		if deep >= get_float_depth():
+			_set_swimming(true)
+	elif here == null or (deep < _neck_height * PlayerSwimming.STAND_SHARE and _has_footing()):
+		_set_swimming(false)
+
+
+func _set_swimming(on: bool) -> void:
+	swimming = on
+	diving = false
+	_last_surface = NAN
+	_last_level = NAN
+	motion_mode = MOTION_MODE_FLOATING if on else MOTION_MODE_GROUNDED
+	_put_weapon_away()
+
+
+## Whether there is something under the player's feet that they can stand on.
+func _has_footing() -> bool:
+	var hit := KinematicCollision3D.new()
+	return test_move(global_transform, Vector3.DOWN * 0.1, hit) and hit.get_normal().angle_to(Vector3.UP) <= floor_max_angle
+
+
+## Puts the player on their feet at once, with the camera as it is on land. For whoever moves
+## them somewhere else: in water they swim again at the next step.
+func leave_water() -> void:
+	_set_swimming(false)
+	_afloat = 0.0
+	_stroke = 0.0
+	_dive_angle = 0.0
+	_visual.position.y = 0.0
+	_visual.rotation.x = 0.0
+	_camera_pivot.position.y = _pivot_height
+	_camera_goes_under = false
+	_camera_under = 0.0
+	_camera_lift = 0.0
+	_steepest_view = -PI
+	_spring_arm.spring_length = _zoom
+	_apply_camera_rotation()
+
+
+## How deep the player's origin is below the surface while they float there: the water comes
+## to the chest. In deeper water than this they swim.
+func get_float_depth() -> float:
+	return _neck_height * PlayerSwimming.FLOAT_SHARE
+
+
+## The swimmer's velocity through the water, in m/s: what the current does is left out.
+func _through_water(here: WaterLevel.Water) -> Vector3:
+	var through := velocity - (here.current if here != null else Vector3.ZERO)
+	if not diving:
+		through.y = 0.0
+	return through
+
+
+## Lays the model in the water of [param here], or lets it stand.
+func _pose_in_water(here: WaterLevel.Water, delta: float) -> void:
+	_afloat = move_toward(_afloat, 1.0 if swimming else 0.0, delta / AFLOAT_SEC)
+	_stroke = move_toward(_stroke, 1.0 if current_animation == &"swim" else 0.0, delta / AFLOAT_SEC)
+	if _afloat == 0.0 or here == null:
+		_visual.position.y = 0.0
+		_visual.rotation.x = 0.0
+		return
+	var through := _through_water(here)
+	var angle := -asin(clampf(through.y / maxf(through.length(), 0.7 * swim_speed), -0.9, 0.9)) if diving else 0.0
+	_dive_angle = lerpf(_dive_angle, angle, 1.0 - exp(-6.0 * delta))
+	var at := global_position
+	var ahead := get_facing() * _body_size
+	var lies := PlayerSwimming.pose(here.surface - at.y, at.y - here.ground, get_float_depth(), _body_size, _stroke,
+			_dive_angle, water.ground_at(at + ahead * PlayerSwimming.HANDS_AHEAD) - at.y,
+			water.ground_at(at - ahead * PlayerSwimming.FEET_BEHIND) - at.y,
+			water.ground_at(at - ahead * PlayerSwimming.TREAD_BEHIND) - at.y)
+	# Evenly, as the AnimationPlayer goes from one clip to the next.
+	_visual.position.y = lies.x * _afloat
+	_visual.rotation.x = lies.y * _afloat
+
+
+## Holds the camera above the water, or, once the player has dived, below it, whichever way
+## it looks: it never lies in the surface, and goes through it once.
+func _keep_camera_off_the_surface(here: WaterLevel.Water, delta: float) -> void:
+	var at := global_position
+	var under := here.surface - get_float_depth() - at.y if here != null and swimming else 0.0
+	_camera_goes_under = diving and under > (CAMERA_RISES_AT if _camera_goes_under else CAMERA_DIVES_AT)
+	_camera_under = move_toward(_camera_under, 1.0 if _camera_goes_under else 0.0, delta / CAMERA_DIVE_SEC)
+	var share := smoothstep(0.0, 1.0, _camera_under)
+
+	# What it turns round: the head on foot, and in the water a little above the back.
+	var height := _pivot_height
+	if here != null:
+		var back := lerpf(here.surface - at.y, PlayerSwimming.STROKE_LIFT * _body_size,
+				smoothstep(0.0, 1.0, under / (PlayerSwimming.UNDER_AT * _body_size)))
+		height = lerpf(height, back + SWIM_PIVOT, smoothstep(0.0, 1.0, _afloat))
+	_camera_pivot.position.y = height
+	height += at.y
+
+	var there := water.at(_camera.global_position)
+	var surface := there.surface if there != null else -INF
+	_steepest_view = -PI
+	_spring_arm.spring_length = _zoom
+	if share > 0.0 and here != null:
+		# Nearer to the player, and then less steep.
+		var room := maxf(surface, here.surface if there == null else -INF) - CAMERA_CLEARANCE - height
+		var down := sin(-camera_pitch)
+		var length := clampf(room / down, min_zoom, _zoom) if down > 0.0 and room > 0.0 else (min_zoom if down > 0.0 else _zoom)
+		_spring_arm.spring_length = lerpf(_zoom, length, share)
+		_steepest_view = lerpf(minf(camera_pitch, 0.0), -asin(clampf(room / length, -0.9, 1.0)), share)
+	_apply_camera_rotation()
+	var lift := surface + CAMERA_CLEARANCE - (height + sin(-_camera_pivot.rotation.x) * _spring_arm.get_hit_length())
+	lift = maxf(lift, 0.0) * (1.0 - share)
+	_camera_lift = maxf(lift, lerpf(_camera_lift, lift, 1.0 - exp(-8.0 * delta)))
+	_spring_arm.position = _camera_pivot.basis.inverse() * Vector3.UP * _camera_lift
 
 
 ## Gives the controls to the player ([param enabled] true) or takes them
@@ -206,12 +440,13 @@ func rotate_camera(relative: Vector2) -> void:
 ## Moves the camera [param amount] metres farther away (negative: closer),
 ## within min_zoom and max_zoom.
 func zoom(amount: float) -> void:
-	_spring_arm.spring_length = clampf(_spring_arm.spring_length + amount, min_zoom, max_zoom)
+	_zoom = clampf(_zoom + amount, min_zoom, max_zoom)
+	_spring_arm.spring_length = _zoom
 
 
-## The camera distance the player asked for; walls may pull it closer.
+## The camera distance the player asked for; walls, and water overhead, may pull it closer.
 func get_zoom() -> float:
-	return _spring_arm.spring_length
+	return _zoom
 
 
 ## Turns the model to face [param direction] at once.
@@ -243,6 +478,7 @@ func load_state(data: Dictionary) -> void:
 	if at is Array and at.size() == 3:
 		global_position = Vector3(float(at[0]), float(at[1]), float(at[2]))
 		velocity = Vector3.ZERO
+		leave_water()
 	_visual.rotation.y = float(data.get("facing", _visual.rotation.y))
 	camera_yaw = float(data.get("camera_yaw", camera_yaw))
 	camera_pitch = float(data.get("camera_pitch", camera_pitch))
@@ -295,7 +531,9 @@ func set_appearance(looks: CharacterAppearance) -> bool:
 	model.name = "Model"
 	_visual.move_child(model, 0)
 	appearance = looks
+	_measure_body()
 	_show_gear()
+	_put_weapon_away()
 	_animation_player = CharacterAnimations.find_player(model)
 	var playing := current_animation
 	current_animation = &""
@@ -418,6 +656,35 @@ func _show_gear() -> void:
 				CharacterGear.set_tints(model, slot, colours)
 		else:
 			CharacterGear.wear(model, piece, colours)
+	_put_weapon_away()
+
+
+## A swimmer has no weapon in the hand, which would be in the way of every stroke, and no
+## ground to keep the toes out of.
+func _put_weapon_away() -> void:
+	var model := get_model() if _visual != null and _visual.get_child_count() > 0 else null
+	if model == null:
+		return
+	CharacterGear.put_weapon_away(model, swimming)
+	var toes := model.find_children(ToeGround.NODE, "ToeGround", true, false)
+	if not toes.is_empty():
+		(toes[0] as ToeGround).active = not swimming
+
+
+func _measure_body() -> void:
+	var model := get_model() if _visual.get_child_count() > 0 else null
+	var skeletons := model.find_children("*", "Skeleton3D", true, false) if model != null else []
+	if skeletons.is_empty():
+		return
+	var skeleton: Skeleton3D = skeletons[0]
+	_neck_height = skeleton.get_bone_global_rest(skeleton.find_bone(&"Neck")).origin.y
+	_body_size = skeleton.motion_scale / BASE_MOTION_SCALE
+
+
+## Whether swimming on while looking down dives: the player's setting.
+func _look_to_dive() -> bool:
+	var settings := get_node_or_null(^"/root/GameSettings")
+	return settings == null or settings.get_value("look_to_dive")
 
 
 static func _refusal_eyebrow(problem: String, otherwise: String) -> String:
@@ -425,7 +692,7 @@ static func _refusal_eyebrow(problem: String, otherwise: String) -> String:
 
 
 func _apply_camera_rotation() -> void:
-	_camera_pivot.rotation = Vector3(camera_pitch, camera_yaw, 0.0)
+	_camera_pivot.rotation = Vector3(maxf(camera_pitch, _steepest_view), camera_yaw, 0.0)
 
 
 ## Lifts the player onto a step in the way, when the step is low enough to walk
@@ -455,11 +722,20 @@ func _step_up(delta: float) -> void:
 	global_position = ahead.origin + landing.get_travel()
 
 
-func _update_animation() -> void:
+func _update_animation(here: WaterLevel.Water) -> void:
+	if swimming:
+		var through := _through_water(here).length()
+		# Who falls in goes down feet first.
+		var plunges := not diving and velocity.y < -1.5
+		var swims := through > (0.35 if current_animation == &"swim" else 0.6) and not plunges
+		_play(&"swim" if swims else &"swim_idle", AFLOAT_SEC)
+		if _animation_player != null:
+			_animation_player.speed_scale = clampf(through / (stroke_speed * body_speed_scale()), 0.6, 1.8) if swims else 1.0
+		return
 	var speed := Vector2(velocity.x, velocity.z).length()
 	var body_scale := body_speed_scale()
 	var animation := PlayerMovement.animation_for_speed(speed, walk_speed * body_scale, sprint_speed * body_scale)
-	_play(animation)
+	_play(animation, AFLOAT_SEC if _afloat > 0.0 else 0.2)
 	if _animation_player == null:
 		return
 	_animation_player.speed_scale = animation_speed_scale(animation, speed)
@@ -485,10 +761,10 @@ func animation_speed_scale(animation: StringName, speed: float) -> float:
 	return clampf(speed / natural, 0.25, 4.0)
 
 
-func _play(animation: StringName) -> void:
+func _play(animation: StringName, blend := 0.2) -> void:
 	if animation == current_animation or _animation_player == null:
 		return
-	if CharacterAnimations.play(_animation_player, animation, 0.2):
+	if CharacterAnimations.play(_animation_player, animation, blend):
 		current_animation = animation
 
 

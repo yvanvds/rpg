@@ -45,6 +45,9 @@ uniform float swell : hint_range(0.0, 1.16) = 0.65;
 // The part of it that is left at the beach, and the metres of depth where it is whole.
 uniform float swell_at_shore : hint_range(0.0, 1.0) = 0.5;
 uniform float swell_whole_at : hint_range(0.1, 20.0) = 4.0;
+// Seconds that the swell has run. Not TIME, which no script can read: who swims goes up and
+// down with it. scripts/world/water_level.gd sets it, and has the same waves (#295).
+uniform float swell_time = 0.0;
 uniform sampler2D ripples : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float ripple_strength : hint_range(0.0, 2.0) = 0.3;
 uniform float smoothest : hint_range(0.0, 1.0) = 0.21;
@@ -94,7 +97,7 @@ vec3 swell_at(vec2 at, float grain) {
 	for (int i = 0; i < WAVES; i++) {
 		float k = TAU / WAVE[i].z;
 		// Long waves run faster than short ones.
-		float phase = dot(at, WAVE[i].xy) * k - TIME * sqrt(9.8 * k);
+		float phase = dot(at, WAVE[i].xy) * k - swell_time * sqrt(9.8 * k);
 		float height = WAVE[i].w * smoothstep(0.5, 0.2, grain / WAVE[i].z);
 		sum += height * vec3(WAVE[i].xy * k * cos(phase), sin(phase));
 	}

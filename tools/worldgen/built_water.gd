@@ -29,8 +29,9 @@ static func facts(world: String) -> Dictionary:
 
 
 ## The water of the built [param world]: a mesh for each 512 x 512 m with some in it.
-## Without any built it has no children. It has no collision.
-static func open(world: String) -> Node3D:
+## Without any built it has no children. It has no collision; [param level], if given,
+## gets to know where it is.
+static func open(world: String, level: WaterLevel = null) -> Node3D:
 	var water := Node3D.new()
 	water.name = "Water"
 	var file := FileAccess.open(world.path_join("water/water.bin"), FileAccess.READ)
@@ -57,12 +58,16 @@ static func open(world: String) -> Node3D:
 		part.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 		part.layers = LAYER
 		water.add_child(part)
+		if level != null:
+			level.add_mesh(part.position, mesh.get_aabb(), arrays)
 	return water
 
 
 ## Puts the sea round [param terrain], at [param level], out to the horizon. The terrain
 ## must be in the tree: only then has it read the heights that the water's look needs.
-static func add_sea(terrain: Terrain3D, level: float) -> void:
+## Returns what tells where the water is, which also moves the sea's waves; [method open]
+## adds the lakes and rivers to it.
+static func add_sea(terrain: Terrain3D, level: float) -> WaterLevel:
 	terrain.ocean_mesh_lods = OCEAN_LODS
 	terrain.ocean_vertex_spacing = OCEAN_SPACING
 	terrain.ocean_render_layers = LAYER
@@ -74,6 +79,13 @@ static func add_sea(terrain: Terrain3D, level: float) -> void:
 	_show_ground(terrain, materials)
 	terrain.data.maps_changed.connect(_show_ground.bind(terrain, materials))
 	terrain.add_child(_sky())
+	var water := WaterLevel.new()
+	water.name = "WaterLevel"
+	water.terrain = terrain
+	water.sea_level = level
+	water.sea_material = terrain.ocean_material
+	terrain.add_child(water)
+	return water
 
 
 ## The sky that the water mirrors, and that lights it, while SDFGI is on (#297). SDFGI puts

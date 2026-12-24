@@ -125,7 +125,8 @@ func _process(_delta: float) -> void:
 	if player == null:
 		return
 	var at := player.global_position
-	_status.text = "%s   x %.0f   z %.0f   %.0f m up   %d fps" % ["Flying" if flying else "On foot", at.x, at.z, at.y - _sea_level,
+	var how := "Flying" if flying else "Diving" if player.diving else "Swimming" if player.swimming else "On foot"
+	_status.text = "%s   x %.0f   z %.0f   %.0f m up   %d fps" % [how, at.x, at.z, at.y - _sea_level,
 			Engine.get_frames_per_second()]
 
 
@@ -178,12 +179,13 @@ func go_to(where: String, heading := NAN) -> bool:
 func fly() -> void:
 	flying = true
 	player.velocity = Vector3.ZERO
+	player.leave_water()
 	player.set_physics_process(false)
 	# A standing body in the air is only in the way. On foot the player shows it again.
 	(player.get_node(^"%Visual") as Node3D).hide()
 
 
-## Puts the flying player on the ground below, if there is any.
+## Puts the flying player on the ground below, or in the water over it, if there is any.
 func land() -> void:
 	if GroundHeight.exists(terrain, player.global_position):
 		_put_down(player.global_position)
@@ -214,6 +216,11 @@ func get_places_list() -> BvList:
 func _put_down(at: Vector3) -> void:
 	flying = false
 	player.global_position = GroundHeight.on_ground(terrain, at)
+	var there := player.water.at(at)
+	if there != null:
+		# In deep water they float, and do not start on the bed.
+		player.global_position.y = maxf(player.global_position.y, there.level - player.get_float_depth())
+	player.leave_water()
 	player.velocity = Vector3.ZERO
 	player.reset_physics_interpolation()
 	# The collision is round the player: it has to be there before their next step.
@@ -272,8 +279,8 @@ func _open_world(facts: Dictionary) -> void:
 	terrain.set_camera(camera)
 	terrain.set_collision_target(player)
 	terrain.mesh_lods = GROUND_LODS
-	BuiltWater.add_sea(terrain, _sea_level)
-	water = BuiltWater.open(world)
+	player.water = BuiltWater.add_sea(terrain, _sea_level)
+	water = BuiltWater.open(world, player.water)
 	add_child(water)
 	var water_facts := BuiltWater.facts(world)
 	if water_facts.get("ground") != facts.ground:
@@ -414,6 +421,7 @@ func _build_ui() -> void:
 	hints.add_child(BvKeyhint.create(Player.action_key_label(FLY), "Fly"))
 	hints.add_child(BvKeyhint.create(Player.action_key_label(&"sprint"), "Faster"))
 	hints.add_child(BvKeyhint.create(Player.action_key_label(PLACES), "Places"))
+	hints.add_child(BvKeyhint.create(Player.action_key_label(&"dive"), "Dive"))
 
 	_list_window = BvWindow.create("Places")
 	_list_window.name = "Places"
