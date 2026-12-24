@@ -18,8 +18,10 @@ func before_each() -> void:
 	add_child_autofree(_model)
 
 
+## The manifest's shapes, but for the expressions, which no slider drives.
 func _manifest_shapes() -> Array:
-	return JSON.parse_string(FileAccess.get_file_as_string(MANIFEST)).shapes.keys()
+	return JSON.parse_string(FileAccess.get_file_as_string(MANIFEST)).shapes.keys().filter(
+			func(shape: String) -> bool: return not ExpressionBake.is_expression(shape))
 
 
 func _meshes() -> Array[Node]:
@@ -60,7 +62,8 @@ func test_the_sliders_and_the_build_scripts_shapes_agree() -> void:
 	var body: MeshInstance3D = _model.find_child("Body", true, false)
 	var on_model := []
 	for i in body.mesh.get_blend_shape_count():
-		on_model.append(String(body.mesh.get_blend_shape_name(i)))
+		if not ExpressionBake.is_expression(body.mesh.get_blend_shape_name(i)):
+			on_model.append(String(body.mesh.get_blend_shape_name(i)))
 	on_model.sort()
 	assert_eq(on_model, from_manifest, "the model carries exactly the manifest's shapes")
 
@@ -68,8 +71,10 @@ func test_the_sliders_and_the_build_scripts_shapes_agree() -> void:
 func test_face_shapes_move_no_bones() -> void:
 	var manifest := CharacterAppearance.manifest_shapes()
 	for shape: String in manifest:
-		if manifest[shape].group == "face":
-			assert_eq(manifest[shape].bones, {}, "%s moves no joint" % shape)
+		if manifest[shape].group in ["face", "expression"]:
+			var moved: Array = manifest[shape].bones.keys().filter(func(bone: StringName) -> bool:
+				return not bone in CharacterFace.EYE_BONES)
+			assert_eq(moved, [], "%s moves no joint but the eyes'" % shape)
 
 
 func test_body_shapes_move_the_joints_with_them() -> void:

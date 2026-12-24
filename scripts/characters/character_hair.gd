@@ -93,6 +93,7 @@ static func wear(model: Node, style: HairStyle) -> bool:
 			CharacterAppearance.bake_mesh(mesh_instance)
 		mesh_instance.set_instance_shader_parameter(COLOR_PARAMETER, get_color(model))
 	CharacterGear.update_hidden(model)
+	CharacterFace.refresh(skeleton)
 	return true
 
 
@@ -123,8 +124,10 @@ static func take_off(model: Node, kind: String) -> void:
 	var node := style_node(model, kind)
 	if node == null:
 		return
-	node.get_parent().remove_child(node)
+	var skeleton := node.get_parent() as Skeleton3D
+	skeleton.remove_child(node)
 	node.free()
+	CharacterFace.refresh(skeleton)
 
 
 ## Puts on [param hair_id] and [param beard_id] ("" for none), each only

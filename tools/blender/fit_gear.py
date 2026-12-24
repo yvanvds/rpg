@@ -192,12 +192,15 @@ def zone_levels():
         return json.load(f)["levels"]
 
 
-def load_body():
+def load_body(expressions=False):
     """Imports the base body (assets/characters/base_body/base_body.glb) and
     returns its armature and its Body mesh, at the neutral shape (the
     importer sets every shape key to 1); the other parts are removed. The
     vertices the file splits along UV seams are merged again, so the body is
-    one closed surface for Surface Deform and for the shells grown from it."""
+    one closed surface for Surface Deform and for the shells grown from it.
+    What is worn gets the sliders' shapes only and has no use for the eyes'
+    bones: the expression shapes (#285) stay with [expressions] (a beard
+    follows them), the bones never."""
     before = set(bpy.data.objects)
     bpy.ops.import_scene.gltf(filepath=BODY_GLB)
     imported = set(bpy.data.objects) - before
@@ -215,8 +218,18 @@ def load_body():
     work.to_mesh(body.data)
     work.free()
     body.data.update()
-    for key in body.data.shape_keys.key_blocks:
-        key.value = 0.0
+    for key in list(body.data.shape_keys.key_blocks):
+        if key.name.startswith(body_build.EXPRESSION_PREFIX) and not expressions:
+            body.shape_key_remove(key)
+        else:
+            key.value = 0.0
+    bpy.context.view_layer.objects.active = armature
+    bpy.ops.object.mode_set(mode="EDIT")
+    for name in body_build.EYE_BONES:
+        bone = armature.data.edit_bones.get(name)
+        if bone is not None:
+            armature.data.edit_bones.remove(bone)
+    bpy.ops.object.mode_set(mode="OBJECT")
     return armature, body
 
 

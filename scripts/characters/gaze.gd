@@ -20,8 +20,8 @@ extends SkeletonModifier3D
 ## The clip's own small movements of the head (a nod, the idle's breathing) stay on
 ## top: the turn is measured from where the clip has held the head lately.
 ##
-## The eyes don't turn yet (#285). [member left_for_eyes] is what the head leaves to
-## them.
+## It leaves the eyes alone: [CharacterFace] turns them, and nothing calls it for that
+## yet (#286). [member left_for_eyes] is what the head leaves to them.
 ##
 ## Godot's LookAtModifier3D turns one bone. Two of them, on the neck and the head,
 ## made the head jump by over 20 degrees in one frame as a target went round the

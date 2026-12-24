@@ -62,6 +62,11 @@ _subresources={
 "use_external/fallback_path": "res://assets/characters/base_body/eyes.tres",
 "use_external/path": "res://assets/characters/base_body/eyes.tres"
 },
+"mouth": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/characters/base_body/mouth.tres",
+"use_external/path": "res://assets/characters/base_body/mouth.tres"
+},
 "underwear": {
 "use_external/enabled": true,
 "use_external/fallback_path": "res://assets/characters/base_body/underwear.tres",

@@ -7,8 +7,12 @@ Creates a neutral MPFB human with lightly stylised proportions, on MPFB's
 game-engine rig, with low-poly eyes, eyebrows, eyelashes and simple scripted
 underwear, and writes to assets/characters/base_body/ (or DIR):
 
-- base_body.glb: the skinned meshes Body, Underwear, Eyes, Eyebrows and
-  Eyelashes on the 53-bone rig, at 1 unit = 1 m, facing +Z. It carries no
+- base_body.glb: the skinned meshes Body, Underwear, Eyes, Eyebrows,
+  Eyelashes and Mouth (teeth, gums and tongue) on the 53-bone rig, at 1 unit
+  = 1 m, facing +Z. The eyes have two bones and a skin of their own on top of
+  it, eye_l and eye_r under the head, so they can turn (add_eye_bones()); the
+  other meshes' skin does not name them, so gear and hair skinned to the 53
+  bones still fit. It carries no
   textures; Godot gives each surface a painterly material
   (assets/characters/base_body/*.tres, see the .glb.import file). The Body and
   Underwear carry a per-vertex ambient-occlusion term in their vertex colour,
@@ -17,16 +21,21 @@ underwear, and writes to assets/characters/base_body/ (or DIR):
   Every mesh carries the slider blend shapes (BODY_SLIDERS, FACE_SLIDERS and
   the race extras' RACE_SHAPES below; data/characters/sliders.json maps the
   game's sliders onto them),
-  stored as sparse accessors (see fill_sparse_byte_offsets()).
+  stored as sparse accessors (see fill_sparse_byte_offsets()), and all but
+  the Eyes and the Underwear the expression shapes (EXPRESSIONS below), which
+  no slider drives.
 - zones.json: the body zones' names, in the order of their index, and how
   the alpha holds the index.
-- blend_shapes.json: the blend shapes' manifest: each one's group (body or
-  face), how far it moves each bone's joint, which the mesh cannot carry
+- blend_shapes.json: the blend shapes' manifest: each one's group (body,
+  face or expression), how far it moves each bone's joint, which the mesh cannot carry
   (see CharacterAppearance in scripts/characters/), and how it scales and
-  moves the cranium, which a helmet follows (fit_head()).
+  moves the cranium, which a helmet follows (fit_head()); and, for a slider
+  shape that opens the eyes further or less far, by how much, which a blink
+  follows ("lids", fit_lids()).
 - skin_albedo.png, eyes_albedo.png, eyebrows_albedo.png and
   eyelashes_albedo.png: the stylised textures (see stylise() below). The
   eyes' irises are grey, so the eye shader can colour them.
+- mouth_albedo.png: the plain colours of the teeth, the gums and the tongue.
 - eyes_iris_mask.png: white on the irises, black elsewhere (see
   iris_mask() below); the eye shader multiplies the iris by the character's
   eye colour through it.
@@ -48,7 +57,8 @@ directory, so the approved body is not in the way).
 
 Every setting is in this file; nothing comes from a .blend, so a rerun writes
 the same files. The source assets are MPFB's CC0 base mesh, targets and rig,
-and the CC0 MakeHuman system assets pack (eyes, eyebrows, eyelashes, skins);
+and the CC0 MakeHuman system assets pack (eyes, eyebrows, eyelashes, teeth,
+tongue, skins);
 see docs/design/tech.md.
 """
 
@@ -64,11 +74,12 @@ import zlib
 import bmesh
 import bpy
 import numpy
-from mathutils import Vector
+from mathutils import Quaternion, Vector
 from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import asset_manifest  # noqa: E402
+import glb_quantize  # noqa: E402
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 DEFAULT_OUT = os.path.join(REPO, "assets", "characters", "base_body")
@@ -114,6 +125,13 @@ STYLE_TARGETS = {
 EYES = "eyes/low-poly/low-poly.mhclo"
 EYEBROWS = "eyebrows/eyebrow001/eyebrow001.mhclo"
 EYELASHES = "eyelashes/eyelashes01/eyelashes01.mhclo"
+TEETH = "teeth/teeth_base/teeth_base.mhclo"
+TONGUE = "tongue/tongue01/tongue01.mhclo"
+# What build_human() puts on the body, by the name the shapes are kept under.
+# The teeth and the tongue are sampled whole and become one part, "Mouth"
+# (make_mouth()).
+PROXIES = {"Eyes": EYES, "Eyebrows": EYEBROWS, "Eyelashes": EYELASHES, "Teeth": TEETH, "Tongue": TONGUE}
+MOUTH_PROXIES = ("Teeth", "Tongue")
 EYE_TEXTURE = "eyes/materials/brownlight_eye.png"
 # The skin texture is the mean of these two, so it is neither male nor female.
 SKIN_TEXTURES = [
@@ -196,7 +214,25 @@ MATERIALS = {
     "Eyes": "eyes",
     "Eyebrows": "eyebrows",
     "Eyelashes": "eyelashes",
+    "Mouth": "mouth",
 }
+
+# The inside of the mouth (make_mouth()): how much of the teeth's 7,120
+# triangles is kept; how far back and down (metres) the teeth and the tongue
+# are set, so none shows between the closed lips and the upper teeth show under
+# the lip of an open mouth; the plain colours of mouth_albedo.png
+# (sRGB), a square each; what tells gums from teeth in MakeHuman's teeth
+# texture (its saturation); and the light in the mouth, painted in the vertex
+# colour as the occlusion is: 1 at the front teeth, MOUTH_DARKEST from
+# MOUTH_DEPTH (metres) behind them.
+TEETH_KEEP = 0.45
+MOUTH_SET_BACK = 0.002
+MOUTH_SET_DOWN = 0.003
+MOUTH_COLOURS = {"teeth": (0.90, 0.85, 0.75), "gums": (0.48, 0.21, 0.20), "tongue": (0.62, 0.29, 0.28)}
+MOUTH_SWATCH = 16
+GUM_SATURATION = 0.3
+MOUTH_DEPTH = 0.022
+MOUTH_DARKEST = 0.15
 
 
 # --- Slider blend shapes ------------------------------------------------------
@@ -355,6 +391,75 @@ BROW_FALLOFF = 0.014
 BROW_FORWARD = 0.016
 BROW_DOWN = 0.005
 
+# --- Expressions ---------------------------------------------------------------
+#
+# The shapes that move a face (#285; docs/design/player-character.md, "Faces that
+# move"): no slider drives them, and CharacterFace (scripts/characters/) mixes them
+# into moods. Each is MakeHuman's expression units with weights ({"units": ...}:
+# MPFB's targets/expression/units/, CC0 as all its targets, one for each of the
+# three ethnic macros, mixed as MACROS mixes those), and may add MPFB targets
+# ({"targets": ...}) and a scripted sculpt ({"sculpt": name}). They go in the
+# mesh as "ex_<name>", in the group "expression". Weights here say how far a shape
+# goes at 1.
+EXPRESSION_PREFIX = "ex_"
+# The bones the eyes turn on (add_eye_bones()), left and right. Nothing worn uses them.
+EYE_BONES = ("eye_l", "eye_r")
+
+
+def units(sculpt=None, targets=None, **weights):
+    spec = {"units": {name.replace("_", "-"): weight for name, weight in weights.items()}}
+    if sculpt:
+        spec["sculpt"] = sculpt
+    if targets:
+        spec["targets"] = targets
+    return spec
+
+
+EXPRESSIONS = {
+    # The lids. The upper lid does the closing, down to the lower lid.
+    "blink_l": units(eye_left_closure=1.0),
+    "blink_r": units(eye_right_closure=1.0),
+    "lids_narrow": units(eye_left_slit=1.0, eye_right_slit=1.0),
+    "lids_wide": units(eye_left_opened_up=1.0, eye_right_opened_up=1.0),
+    # The brows.
+    "brow_up_l": units(eyebrows_left_up=1.1, eyebrows_left_extern_up=0.7),
+    "brow_up_r": units(eyebrows_right_up=1.1, eyebrows_right_extern_up=0.7),
+    "brow_down": {"targets": {"eyebrows-trans-down": 0.6}},
+    # The inner ends up (worry), and down and together (anger).
+    "brow_worry": units(eyebrows_left_inner_up=1.3, eyebrows_right_inner_up=1.3, sculpt="brows_together_little"),
+    "brow_anger": units(eyebrows_left_down=0.9, eyebrows_right_down=0.9, nose_compression=1.0,
+                        sculpt="brows_together"),
+    # The mouth.
+    "smile": units(mouth_corner_puller=1.0),
+    "frown": units(mouth_depression=1.0),
+    "mouth_open": units(mouth_open=0.55, mouth_elevation=0.45),
+    "lips_press": units(mouth_compression=0.7, mouth_depression=0.5),
+    "lips_part": units(mouth_parling=0.9, mouth_depression_retraction=0.25),
+    "lips_round": units(mouth_pursing=0.8, mouth_protusion=0.2),
+    "lips_wide": units(mouth_retraction=1.0),
+    # What makes a smile and an anger believable.
+    "cheeks_up": {"sculpt": "cheeks"},
+    "nose_wrinkle": units(nose_left_elevation=1.0, nose_right_elevation=1.0, nose_compression=1.0),
+}
+# The "brows together" sculpts: the inner ends of the brows move this far
+# (metres) towards the middle, fading out over BROW_KNIT_WIDTH to the side.
+BROW_KNIT = 0.005
+BROW_KNIT_LITTLE = 0.002
+BROW_KNIT_WIDTH = 0.022
+# The "cheeks" sculpt: the cheek below each eye, CHEEK_AT (metres: to the side of
+# the eyeball's middle, and below it), swells out and up by CHEEK_MOVE (to the
+# side, forward, up), fading with the distance as exp(-(d / CHEEK_FALLOFF)^2).
+CHEEK_AT = (0.010, 0.032)
+CHEEK_MOVE = (0.0015, 0.0035, 0.004)
+CHEEK_FALLOFF = 0.015
+# The lids' fit (fit_lids()): a vertex is on the upper lid's edge when the blink
+# moves it at least LID_EDGE of the most it moves any, and on what the lid comes
+# down on when it moves it by no more than LID_STILL (metres). A change of the
+# opening below LID_EPSILON (a share of it) is left out of the manifest.
+LID_EDGE = 0.45
+LID_STILL = 0.0002
+LID_EPSILON = 0.005
+
 # The cranium, which no face shape may move by more than CRANIUM_TOLERANCE
 # (metres): the body vertices the head bone carries at least half of that lie
 # within CRANIUM_TOP of the crown, or more than CRANIUM_BEHIND behind the head
@@ -443,7 +548,7 @@ def build_human():
         sys.exit(f"build_base_body.py: MPFB has no built-in rig '{RIG}'")
 
     proxies = {}
-    for name, relative in (("Eyes", EYES), ("Eyebrows", EYEBROWS), ("Eyelashes", EYELASHES)):
+    for name, relative in PROXIES.items():
         proxies[name] = human.add_mhclo_asset(asset_path(relative), basemesh, asset_type=name,
                                               subdiv_levels=0, material_type="NONE")
     return basemesh, rig, proxies
@@ -477,11 +582,32 @@ def bone_heads(rig):
 
 def target_offsets(basemesh, spec):
     """The vertex offsets of MPFB targets with weights, on the full mesh."""
+    return file_offsets(basemesh, {target_path(name): weight for name, weight in spec.items()})
+
+
+def unit_offsets(basemesh, spec):
+    """The vertex offsets of MakeHuman's expression units with weights, each
+    the mix of its three ethnic versions that MACROS asks for."""
+    folder = os.path.join(mpfb("locationservice").LocationService.get_mpfb_data("targets"), "expression", "units")
+    total = sum(MACROS["race"].values())
+    files = {}
+    for name, weight in spec.items():
+        for race, share in MACROS["race"].items():
+            path = os.path.join(folder, race, f"{name}.target.gz")
+            if not os.path.isfile(path):
+                sys.exit(f"build_base_body.py: MPFB has no expression unit '{name}' ({path})")
+            files[path] = weight * share / total
+    return file_offsets(basemesh, files)
+
+
+def file_offsets(basemesh, files):
+    """The summed vertex offsets of the target [files] (path -> weight), on the
+    full mesh."""
     targets = mpfb("targetservice").TargetService
     base = coords(basemesh.data)
     offsets = numpy.zeros_like(base)
-    for name, weight in spec.items():
-        key = targets.load_target(basemesh, target_path(name), weight=1.0)
+    for path, weight in files.items():
+        key = targets.load_target(basemesh, path, weight=1.0)
         shaped = numpy.empty(base.size, dtype=numpy.float64)
         key.data.foreach_get("co", shaped)
         offsets += (shaped.reshape(-1, 3) - base) * weight
@@ -627,7 +753,39 @@ def sculpt_brow(subject, offsets):
     offsets[indices, 2] -= share * BROW_DOWN
 
 
+def knit_brows(subject, offsets, distance):
+    """The inner ends of the brows, and the skin around them, [distance] towards
+    the middle, less the further out, up and down they are."""
+    base = subject.base
+    brows = subject.proxies["Eyebrows"]
+    inner = numpy.abs(brows[:, 0]).min()
+    height = brows[numpy.abs(brows[:, 0]) < inner + 0.01, 2].mean()
+    joint = subject.rig.data.bones["head"].head_local
+    near = subject.body & (base[:, 1] < joint.y - 0.03)
+    out = numpy.abs(base[:, 0])
+    # From nothing in the middle to all of it at the brow's end.
+    share = smoothstep(numpy.clip(out / inner, 0.0, 1.0)) \
+        * numpy.exp(-(numpy.clip(out - inner, 0.0, None) / BROW_KNIT_WIDTH) ** 2) \
+        * numpy.exp(-((base[:, 2] - height) / BROW_FALLOFF) ** 2) * near
+    offsets[:, 0] -= numpy.sign(base[:, 0]) * share * distance
+
+
+def sculpt_cheeks(subject, offsets):
+    """The cheeks under the eyes, out and up, as a smile lifts them."""
+    base = subject.base
+    for bone, (centre, _) in eye_spheres(subject.proxies["Eyes"]).items():
+        side = 1.0 if bone == EYE_BONES[0] else -1.0
+        across = base[:, 0] - (centre[0] + side * CHEEK_AT[0])
+        height = base[:, 2] - (centre[2] - CHEEK_AT[1])
+        front = subject.body & (base[:, 1] < centre[1] + 0.02)
+        share = numpy.exp(-(across ** 2 + height ** 2) / CHEEK_FALLOFF ** 2) * front
+        offsets += share[:, None] * numpy.array([side * CHEEK_MOVE[0], -CHEEK_MOVE[1], CHEEK_MOVE[2]])
+
+
 SCULPTS = {
+    "cheeks": sculpt_cheeks,
+    "brows_together": lambda subject, offsets: knit_brows(subject, offsets, BROW_KNIT),
+    "brows_together_little": lambda subject, offsets: knit_brows(subject, offsets, BROW_KNIT_LITTLE),
     "ear_length": sculpt_ear_length,
     "ear_point": sculpt_ear_point,
     "ear_angle": sculpt_ear_angle,
@@ -651,7 +809,7 @@ def sample_shapes(basemesh, rig, proxies, face_extra):
     clothes = mpfb("clothesservice").ClothesService
     mhclo_class = mpfb("mhclo", "entities.clothes").Mhclo
     mhclos = {}
-    for name, relative in (("Eyes", EYES), ("Eyebrows", EYEBROWS), ("Eyelashes", EYELASHES)):
+    for name, relative in PROXIES.items():
         mhclos[name] = mhclo_class()
         mhclos[name].load(asset_path(relative))
         mhclos[name].clothes = proxies[name]
@@ -664,6 +822,8 @@ def sample_shapes(basemesh, rig, proxies, face_extra):
     base = coords(basemesh.data)
     base_bones = bone_heads(rig)
     base_proxies = {name: coords(proxy.data) for name, proxy in proxies.items()}
+    rest_eyes = eye_spheres(base_proxies["Eyes"])
+    tooth_islands = islands(proxies["Teeth"].data)
     body_group = basemesh.vertex_groups["body"].index
     body = numpy.array([any(g.group == body_group and g.weight > 0.5 for g in vertex.groups)
                         for vertex in basemesh.data.vertices])
@@ -675,30 +835,102 @@ def sample_shapes(basemesh, rig, proxies, face_extra):
             for suffix, spec in zip(("_neg", "_pos"), ends):
                 specs[slider + suffix] = (group, spec)
     specs.update(RACE_SHAPES)
+    specs.update({EXPRESSION_PREFIX + name: ("expression", spec) for name, spec in EXPRESSIONS.items()})
     for name in face_extra:
         specs["check_" + name] = ("face", {"targets": {name: 1.0}})
 
     shapes = {}
     subject = Subject(basemesh, base, rig, base_proxies)
     for name, (group, spec) in specs.items():
+        offsets = numpy.zeros_like(base)
         if "macros" in spec:
             offsets = macro_offsets(base, spec["macros"])
-        elif "sculpt" in spec:
-            offsets = sculpt_offsets(subject, spec["sculpt"])
-        else:
-            offsets = target_offsets(basemesh, spec["targets"])
+        if "units" in spec:
+            offsets += unit_offsets(basemesh, spec["units"])
+        if "targets" in spec:
+            offsets += target_offsets(basemesh, spec["targets"])
+        if "sculpt" in spec:
+            offsets += sculpt_offsets(subject, spec["sculpt"])
         offsets[:, 2] -= (base + offsets)[body, 2].min() - sole
         set_coords(basemesh.data, base + offsets)
         fit()
-        shapes[name] = {
-            "group": group,
-            "body": offsets,
-            "proxies": {n: coords(p.data) - base_proxies[n] for n, p in proxies.items()},
-            "bones": {b: head - base_bones[b] for b, head in bone_heads(rig).items()},
-        }
+        moved = {n: coords(p.data) - base_proxies[n] for n, p in proxies.items()}
+        bones = {b: head - base_bones[b] for b, head in bone_heads(rig).items()}
+        if group == "expression":
+            # The eyeballs and the joints stay: a face moves on them.
+            moved["Eyes"][:] = 0.0
+            moved.update(jaw_moves(basemesh, base, offsets, base_proxies, tooth_islands))
+            bones = {b: numpy.zeros(3) for b in bones}
+        eyes = eye_spheres(base_proxies["Eyes"] + moved["Eyes"])
+        for bone, (centre, _) in eyes.items():
+            bones[bone] = centre - rest_eyes[bone][0]
+        shapes[name] = {"group": group, "body": offsets, "proxies": moved, "bones": bones}
     set_coords(basemesh.data, base)
     fit()
     return shapes, body
+
+
+def eye_spheres(eyes):
+    """The eyeballs (the Eyes' vertices, both of them) as spheres fitted to
+    them: eye bone -> (centre, radius)."""
+    spheres = {}
+    for bone, sign in zip(EYE_BONES, (1.0, -1.0)):
+        points = eyes[eyes[:, 0] * sign > 0.0]
+        system = numpy.c_[2.0 * points, numpy.ones(len(points))]
+        solution = numpy.linalg.lstsq(system, (points ** 2).sum(axis=1), rcond=None)[0]
+        centre = solution[:3]
+        spheres[bone] = (centre, math.sqrt(solution[3] + centre @ centre))
+    return spheres
+
+
+def islands(mesh):
+    """Which connected part of [mesh] each vertex is in, as an index."""
+    edges = numpy.empty(len(mesh.edges) * 2, dtype=numpy.int64)
+    mesh.edges.foreach_get("vertices", edges)
+    first, second = edges.reshape(-1, 2).T
+    labels = numpy.arange(len(mesh.vertices))
+    while True:
+        lowest = numpy.minimum(labels[first], labels[second])
+        spread = labels.copy()
+        numpy.minimum.at(spread, first, lowest)
+        numpy.minimum.at(spread, second, lowest)
+        if (spread == labels).all():
+            return numpy.unique(labels, return_inverse=True)[1]
+        labels = spread
+
+
+def jaw_moves(basemesh, base, offsets, proxies, parts):
+    """How far an expression, which moves the full mesh by [offsets], moves the
+    teeth and the tongue ([proxies], at rest): the upper teeth not at all; the
+    lower ones and the tongue turn with the jaw, as MPFB's lower-teeth helper
+    does. MPFB's own fit stretches them: it scales the teeth by the distance
+    between the two rows, which grows as the mouth opens. [parts] are the
+    teeth's islands()."""
+    lower = base[in_group(basemesh, "helper-lower-teeth")]
+    moved = lower + offsets[in_group(basemesh, "helper-lower-teeth")]
+    # The turn and the shift that take the helper there best (Kabsch).
+    middle, after = lower.mean(axis=0), moved.mean(axis=0)
+    left, _, right = numpy.linalg.svd((lower - middle).T @ (moved - after))
+    flip = numpy.diag([1.0, 1.0, numpy.sign(numpy.linalg.det(left @ right))])
+    turn = left @ flip @ right
+    moves = {}
+    for name in MOUTH_PROXIES:
+        points = proxies[name]
+        moves[name] = (points - middle) @ turn + after - points
+    # The gums are one part, the largest; each tooth is its own. The lower half
+    # of the teeth, by the height of their middles, are the lower row, and the
+    # gums go with the nearest tooth.
+    teeth = proxies["Teeth"]
+    gums = parts == numpy.argmax(numpy.bincount(parts))
+    tooth_ids = numpy.unique(parts[~gums])
+    heights = numpy.array([teeth[parts == tooth][:, 2].mean() for tooth in tooth_ids])
+    lower_row = numpy.isin(parts, tooth_ids[numpy.argsort(heights)[:len(tooth_ids) // 2]])
+    to_upper, to_lower = (((teeth[gums][:, None, :] - teeth[row][None, :, :]) ** 2).sum(axis=2).min(axis=1)
+                          for row in (~gums & ~lower_row, lower_row))
+    still = ~lower_row
+    still[numpy.flatnonzero(gums)[to_lower < to_upper]] = False
+    moves["Teeth"][still] = 0.0
+    return moves
 
 
 def check_cranium(basemesh, rig, body, shapes):
@@ -715,7 +947,7 @@ def check_cranium(basemesh, rig, body, shapes):
     worst = 0.0
     broken = []
     for name, shape in shapes.items():
-        if shape["group"] != "face":
+        if shape["group"] == "body":
             continue
         moved = float(numpy.linalg.norm(shape["body"][cranium], axis=1).max())
         worst = max(worst, moved)
@@ -730,7 +962,9 @@ def check_cranium(basemesh, rig, body, shapes):
 
 def add_shape_keys(parts, shapes):
     """Adds every slider shape to every part as a shape key. The body and the
-    underwear take the full mesh's offsets through "source_index"."""
+    underwear take the full mesh's offsets through "source_index", the mouth
+    its proxies' (make_mouth()). The Eyes and the Underwear take no
+    expression."""
     for part_name, obj in parts.items():
         mesh = obj.data
         if part_name in ("Body", "Underwear"):
@@ -739,6 +973,8 @@ def add_shape_keys(parts, shapes):
         base = coords(mesh)
         obj.shape_key_add(name="Basis", from_mix=False)
         for name, shape in shapes.items():
+            if shape["group"] == "expression" and part_name in ("Eyes", "Underwear"):
+                continue
             if part_name in ("Body", "Underwear"):
                 offsets = shape["body"][source]
             else:
@@ -772,6 +1008,8 @@ def fit_head(basemesh, rig, body, brows, shapes):
     fits = {}
     worst = (0.0, "")
     for name, shape in shapes.items():
+        if shape["group"] == "expression":
+            continue
         moved = shape["body"][cranium] - shape["bones"]["head"]
         solution = numpy.linalg.lstsq(system, moved.ravel(), rcond=None)[0]
         residual = float(numpy.linalg.norm((moved.ravel() - system @ solution).reshape(-1, 3), axis=1).max())
@@ -783,9 +1021,44 @@ def fit_head(basemesh, rig, body, brows, shapes):
     return fits
 
 
-def write_manifest(path, shapes, head_fits):
+def fit_lids(basemesh, body, shapes):
+    """How much further each shape opens the eyes: the share it adds to the way
+    the upper lid goes to close them (negative: less far). The blink shapes fit
+    the base body's eyes; the game multiplies them by 1 plus the blend of these,
+    so they close bigger and smaller eyes too, and eyes another expression has
+    already narrowed. Prints how far (millimetres) the lids of an eye that two
+    shapes open or close further then miss each other at most."""
+    base = coords(basemesh.data)
+    edges, stops, ways = [], [], []
+    for side in "lr":
+        move = shapes[f"{EXPRESSION_PREFIX}blink_{side}"]["body"]
+        way = numpy.linalg.norm(move, axis=1) * body
+        edge = numpy.nonzero(way >= LID_EDGE * way.max())[0]
+        still = numpy.nonzero(body & (way < LID_STILL))[0]
+        closed = base[edge] + move[edge]
+        stops.append(still[[numpy.argmin(((base[still] - point) ** 2).sum(axis=1)) for point in closed]])
+        edges.append(edge)
+        ways.append(way[edge])
+    edge, stop, way = (numpy.concatenate(part) for part in (edges, stops, ways))
+    fits = {}
+    misses = []
+    for name, shape in shapes.items():
+        if name.startswith(f"{EXPRESSION_PREFIX}blink_"):
+            continue
+        opened = (shape["body"][edge] - shape["body"][stop])[:, 2]
+        share = float(opened.sum() / way.sum())
+        if abs(share) >= LID_EPSILON:
+            fits[name] = share
+        misses.append(float(numpy.abs(opened - share * way).max()))
+    print(f"build_base_body: {len(edge)} vertices on the lids' edges; {len(fits)} shapes change the opening; "
+          f"a blink that follows them misses by at most {sum(sorted(misses)[-2:]) * 1000:.1f} mm for two")
+    return fits
+
+
+def write_manifest(path, shapes, head_fits, lid_fits):
     """blend_shapes.json: each shape's group, its bone joint offsets and its
-    head fit (fit_head()), in glTF's axes (Y up, +Z forward) and metres."""
+    head fit (fit_head()), in glTF's axes (Y up, +Z forward) and metres, and its
+    lid fit (fit_lids())."""
     manifest = {}
     for name, shape in shapes.items():
         bones = {}
@@ -797,10 +1070,13 @@ def write_manifest(path, shapes, head_fits):
             x, y, z = head_fits[name]["offset"]
             manifest[name]["head"] = {"scale": round(head_fits[name]["scale"], 5) + 0.0,
                                       "offset": [round(float(v), 5) + 0.0 for v in (x, z, -y)]}
+        if name in lid_fits:
+            manifest[name]["lids"] = round(lid_fits[name], 3)
     lines = []
     for name, shape in manifest.items():
         bones = ",\n".join(f'\t\t\t\t"{bone}": {json.dumps(offset)}' for bone, offset in shape["bones"].items())
         head = f',\n\t\t\t"head": {json.dumps(shape["head"])}' if "head" in shape else ""
+        head += f',\n\t\t\t"lids": {json.dumps(shape["lids"])}' if "lids" in shape else ""
         lines.append(f'\t\t"{name}": {{\n\t\t\t"group": "{shape["group"]}",\n\t\t\t"bones": {{'
                      + (f"\n{bones}\n\t\t\t}}" if bones else "}") + head + "\n\t\t}")
     with open(path, "w") as out:
@@ -808,6 +1084,70 @@ def write_manifest(path, shapes, head_fits):
                   '\t"shapes": {\n' + ",\n".join(lines) + "\n\t}\n}\n")
     with open(path) as written:
         json.load(written)
+
+
+def make_mouth(rig, proxies, shapes):
+    """The teeth, the gums and the tongue as one part, "Mouth": the teeth with
+    TEETH_KEEP of their triangles, each face at its colour's square in
+    mouth_albedo.png, rigid on the head bone. Takes the two proxies out of
+    [proxies] and puts the part's shape offsets in [shapes] ("Mouth")."""
+    colours = list(MOUTH_COLOURS)
+    teeth_texture = load_rgba(asset_path("teeth/teeth_base/teeth.png"), 512)[..., :3]
+    vertices, faces, face_colours, moves = [], [], [], {name: [] for name in shapes}
+    for proxy in MOUTH_PROXIES:
+        obj = proxies.pop(proxy)
+        whole = coords(obj.data)
+        copy = obj.copy()
+        copy.data = obj.data.copy()
+        copy.modifiers.clear()
+        bpy.context.collection.objects.link(copy)
+        if proxy == "Teeth":
+            decimate = copy.modifiers.new("keep", "DECIMATE")
+            decimate.ratio = TEETH_KEEP
+        mesh = bpy.data.meshes.new_from_object(copy.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+        kept = coords(mesh)
+        # Each vertex that is left moves as the nearest one of the whole does.
+        nearest = numpy.array([numpy.argmin(((whole - point) ** 2).sum(axis=1)) for point in kept])
+        first = sum(len(part) for part in vertices)
+        vertices.append(kept)
+        for name, shape in shapes.items():
+            moves[name].append(shape["proxies"].pop(proxy)[nearest])
+        uvs = mesh.uv_layers.active.data
+        for polygon in mesh.polygons:
+            faces.append([first + v for v in polygon.vertices])
+            if proxy == "Tongue":
+                face_colours.append(colours.index("tongue"))
+                continue
+            u, v = numpy.mean([uvs[loop].uv for loop in polygon.loop_indices], axis=0)
+            size = len(teeth_texture)
+            texel = teeth_texture[min(int((1.0 - v) * size), size - 1), min(int(u * size), size - 1)]
+            saturation = (texel.max() - texel.min()) / max(texel.max(), 1e-4)
+            face_colours.append(colours.index("gums" if saturation > GUM_SATURATION else "teeth"))
+        for old in (copy, obj):
+            bpy.data.objects.remove(old)
+    base = numpy.concatenate(vertices)
+    base += (0.0, MOUTH_SET_BACK, -MOUTH_SET_DOWN)
+    mesh = bpy.data.meshes.new("Mouth")
+    mesh.from_pydata([tuple(point) for point in base], [], faces)
+    layer = mesh.uv_layers.new(name="UVMap")
+    for polygon, colour in zip(mesh.polygons, face_colours):
+        polygon.use_smooth = True
+        for loop in polygon.loop_indices:
+            layer.data[loop].uv = ((colour + 0.5) / len(colours), 0.5)
+    depth = numpy.clip((base[:, 1] - base[:, 1].min()) / MOUTH_DEPTH, 0.0, 1.0)
+    light = 1.0 - (1.0 - MOUTH_DARKEST) * smoothstep(depth)
+    attribute = mesh.color_attributes.new("Color", "BYTE_COLOR", "POINT")
+    for i, value in enumerate(light):
+        attribute.data[i].color = (value, value, value, 1.0)
+    mesh.color_attributes.active_color = attribute
+    mouth = bpy.data.objects.new("Mouth", mesh)
+    bpy.context.collection.objects.link(mouth)
+    mouth.vertex_groups.new(name="head").add(list(range(len(base))), 1.0, "REPLACE")
+    mouth.parent = rig
+    mouth.modifiers.new("Armature", "ARMATURE").object = rig
+    for name, shape in shapes.items():
+        shape["proxies"]["Mouth"] = numpy.concatenate(moves[name])
+    return mouth
 
 
 def bone_weights(obj, bones):
@@ -1082,6 +1422,11 @@ def write_textures(out_dir):
     mask_rgba[..., :3] = mask[..., None]
     write_png(os.path.join(out_dir, "eyes_iris_mask.png"), mask_rgba)
 
+    mouth = numpy.ones((MOUTH_SWATCH, MOUTH_SWATCH * len(MOUTH_COLOURS), 4), dtype=numpy.float32)
+    for i, colour in enumerate(MOUTH_COLOURS.values()):
+        mouth[:, i * MOUTH_SWATCH:(i + 1) * MOUTH_SWATCH, :3] = colour
+    write_png(os.path.join(out_dir, "mouth_albedo.png"), mouth)
+
     # Brows and lashes keep their alpha (the shader cuts them out) and take a
     # single dark colour from the shader; only the alpha matters here.
     for name, relative in (("eyebrows", EYEBROWS), ("eyelashes", EYELASHES)):
@@ -1094,7 +1439,9 @@ def write_textures(out_dir):
 # --- Export ------------------------------------------------------------------
 
 
-def export_glb(path, rig, parts):
+def export_glb(path, rig, parts, eyes):
+    """Writes the .glb. [eyes] are the eyeballs (eye_spheres()), for their
+    bones."""
     bpy.ops.object.select_all(action="DESELECT")
     rig.select_set(True)
     for obj in parts.values():
@@ -1120,6 +1467,81 @@ def export_glb(path, rig, parts):
         export_extras=False,
     )
     fill_sparse_byte_offsets(path)
+    add_eye_bones(path, eyes)
+
+
+def add_eye_bones(path, eyes):
+    """Gives the GLB at [path] a bone in the middle of each eyeball ([eyes],
+    eye_spheres()), a child of the head bone that lies as it does, and the
+    Eyes mesh a skin of these two alone. They are added to the file rather
+    than to the rig, because Blender writes one skin for the whole rig: the
+    other meshes' would then name 55 bones, and no gear or hair made for the
+    53 would fit it (CharacterGear._same_binds())."""
+    gltf, binary = glb_quantize.read_glb(path)
+    binary = bytearray(binary)
+    nodes = gltf["nodes"]
+    parents = {child: index for index, node in enumerate(nodes) for child in node.get("children", [])}
+    head = next(index for index, node in enumerate(nodes) if node.get("name") == "head")
+    to_head = numpy.identity(4)
+    index = head
+    while index is not None:
+        to_head = node_matrix(nodes[index]) @ to_head
+        index = parents.get(index)
+
+    def add_view(raw, target=None):
+        binary.extend(b"\0" * (-len(binary) % 4))
+        view = {"buffer": 0, "byteOffset": len(binary), "byteLength": len(raw)}
+        if target is not None:
+            view["target"] = target
+        binary.extend(raw)
+        gltf["bufferViews"].append(view)
+        return len(gltf["bufferViews"]) - 1
+
+    def add_accessor(values, kind, component_type, target=None):
+        view = add_view(values.tobytes(), target)
+        gltf["accessors"].append({"bufferView": view, "componentType": component_type, "count": len(values),
+                                  "type": kind})
+        return len(gltf["accessors"]) - 1
+
+    joints, binds = [], []
+    for name, (centre, _) in eyes.items():
+        x, y, z = centre
+        at = numpy.array([x, z, -y, 1.0])
+        joints.append(len(nodes))
+        nodes.append({"name": name, "translation": [float(v) for v in (numpy.linalg.inv(to_head) @ at)[:3]]})
+        bone = to_head.copy()
+        bone[:, 3] = at
+        binds.append(numpy.linalg.inv(bone).T)  # glTF's matrices are stored by column.
+    nodes[head].setdefault("children", []).extend(joints)
+    gltf["skins"].append({"name": "Eyes", "joints": joints,
+                          "inverseBindMatrices": add_accessor(numpy.array(binds, dtype="<f4").reshape(-1, 16),
+                                                              "MAT4", glb_quantize.FLOAT)})
+    holder = next(node for node in nodes if node.get("name") == "Eyes" and "mesh" in node)
+    holder["skin"] = len(gltf["skins"]) - 1
+    for primitive in gltf["meshes"][holder["mesh"]]["primitives"]:
+        attributes = primitive["attributes"]
+        points = glb_quantize.accessor_values(gltf, bytes(binary), attributes["POSITION"])
+        bones = numpy.zeros((len(points), 4), dtype=numpy.uint8)
+        # The character's left is +X, as in Blender.
+        bones[:, 0] = points[:, 0] < 0.0
+        weights = numpy.zeros((len(points), 4), dtype="<f4")
+        weights[:, 0] = 1.0
+        attributes["JOINTS_0"] = add_accessor(bones, "VEC4", glb_quantize.UNSIGNED_BYTE, glb_quantize.ARRAY_BUFFER)
+        attributes["WEIGHTS_0"] = add_accessor(weights, "VEC4", glb_quantize.FLOAT, glb_quantize.ARRAY_BUFFER)
+    gltf["buffers"][0]["byteLength"] = len(binary)
+    glb_quantize.write_glb(path, gltf, bytes(binary))
+
+
+def node_matrix(node):
+    """A glTF node's own transform, as a 4x4 matrix."""
+    if "matrix" in node:
+        return numpy.array(node["matrix"], dtype=numpy.float64).reshape(4, 4).T
+    x, y, z, w = node.get("rotation", (0.0, 0.0, 0.0, 1.0))
+    turn = Quaternion((w, x, y, z)).to_matrix()
+    matrix = numpy.identity(4)
+    matrix[:3, :3] = numpy.array(turn) * numpy.array(node.get("scale", (1.0, 1.0, 1.0)))
+    matrix[:3, 3] = node.get("translation", (0.0, 0.0, 0.0))
+    return matrix
 
 
 def fill_sparse_byte_offsets(path):
@@ -1153,7 +1575,7 @@ def fill_sparse_byte_offsets(path):
 
 # The files the body is made of, in the output directory.
 FILES = ("base_body.glb", "blend_shapes.json", "zones.json", "skin_albedo.png", "eyes_albedo.png",
-         "eyes_iris_mask.png", "eyebrows_albedo.png", "eyelashes_albedo.png")
+         "eyes_iris_mask.png", "mouth_albedo.png", "eyebrows_albedo.png", "eyelashes_albedo.png")
 ASSET_ID = "base_body"
 
 
@@ -1177,8 +1599,10 @@ def main():
     shapes, body = sample_shapes(basemesh, rig, proxies, args.check_face_target)
     check_cranium(basemesh, rig, body, shapes)
     head_fits = fit_head(basemesh, rig, body, coords(proxies["Eyebrows"].data), shapes)
+    lid_fits = fit_lids(basemesh, body, shapes)
 
     finish_body(basemesh)
+    proxies["Mouth"] = make_mouth(rig, proxies, shapes)
     parts = dict(proxies, Body=basemesh)
     rig.name = rig.data.name = "Armature"
     bake_vertex_ao(parts["Body"], body_zones(parts["Body"], rig, coords(proxies["Eyebrows"].data)))
@@ -1187,8 +1611,8 @@ def main():
     add_shape_keys(parts, shapes)
 
     # Exported facing +Z (glTF's front), with the feet at y = 0.
-    export_glb(os.path.join(out_dir, "base_body.glb"), rig, parts)
-    write_manifest(os.path.join(out_dir, "blend_shapes.json"), shapes, head_fits)
+    export_glb(os.path.join(out_dir, "base_body.glb"), rig, parts, eye_spheres(coords(proxies["Eyes"].data)))
+    write_manifest(os.path.join(out_dir, "blend_shapes.json"), shapes, head_fits, lid_fits)
     write_zones(os.path.join(out_dir, "zones.json"))
     write_textures(out_dir)
     if manifest is not None:

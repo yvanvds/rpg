@@ -165,6 +165,34 @@ func test_in_a_talk_they_look_each_other_in_the_face() -> void:
 			"after the talk both let go")
 
 
+func test_an_npc_s_face_can_be_moved_while_it_looks_at_the_player() -> void:
+	# Brannoc as the game made him: baked, bearded, his idle playing (#285).
+	var brannoc := _npc("brannoc")
+	_stand(brannoc, Vector3(0.0, 0.0, -2.0), Vector3.BACK)
+	_player.global_position = _on_ground(Vector3(1.0, 0.0, -0.8))
+	_player.velocity = Vector3.ZERO
+	assert_true(await wait_until(func() -> bool: return brannoc.gaze.is_looking(), 8.0))
+	await wait_seconds(2.0)
+	var face := CharacterFace.of(brannoc)
+	var skeleton := Gaze.skeleton_of(brannoc)
+	var skin: MeshInstance3D = skeleton.get_node(ExpressionBake.FACE_MESH)
+	var beard := CharacterHair.style_mesh(skeleton, "beard")
+	var frown := ExpressionBake.SHAPE_PREFIX + "frown"
+	face.set_shapes(CharacterFace.mood("angry"))
+	face.turn_eyes(Vector2(-0.3, 0.0))
+	await wait_physics_frames(10)
+	for mesh: MeshInstance3D in [skin, beard]:
+		assert_almost_eq(mesh.get_blend_shape_value(mesh.find_blend_shape_by_name(frown)),
+				float(CharacterFace.MOODS.angry[&"frown"]), 0.001, "%s frowns" % mesh.name)
+	var eye := skeleton.get_bone_global_pose(skeleton.find_bone(CharacterFace.EYE_BONES[0])).basis
+	var head := skeleton.get_bone_global_pose(skeleton.find_bone("Head")).basis
+	var rest := skeleton.get_bone_rest(skeleton.find_bone(CharacterFace.EYE_BONES[0])).basis
+	assert_almost_eq(Gaze.angles_of(head.inverse() * eye * rest.inverse() * Vector3.BACK).x, -0.3, 0.01,
+			"the clip and the gaze leave the eyes where they were turned")
+	face.set_shapes({})
+	face.turn_eyes(Vector2.ZERO)
+
+
 func test_npcs_together_look_at_each_other() -> void:
 	_player.global_position = _on_ground(Vector3(0.0, 0.0, 14.0))
 	var marta := _npc("marta")

@@ -15,10 +15,12 @@ extends RefCounted
 ## (scenes/characters/base_body.tscn): it sets the blend-shape weights on
 ## every mesh, moves the skeleton's joints with the shapes (the build
 ## script's manifest says how far each shape moves each joint, so knees and
-## elbows bend where the shaped body has them), sets the head bone's scale,
+## elbows bend where the shaped body has them, and the eyes turn about their
+## middles), sets the head bone's scale,
 ## tints the skin and the irises, and puts on the hairstyle and the beard in
 ## the hair colour. [method bake] then replaces each mesh with a copy
-## that has the shapes baked in and no blend shapes, so outside the creator
+## that has the shapes baked in and no blend shapes (but the expression
+## shapes, on the parts that have them: ExpressionBake), so outside the creator
 ## a unique character costs no more to draw than a stock one. A baked model
 ## keeps its skin and skeleton and animates as before, but can no longer be
 ## re-shaped: build a fresh instance for that.
@@ -425,12 +427,14 @@ func apply(model: Node) -> bool:
 		mesh.extra_cull_margin = cull_margin(mesh.mesh, weights) * bone_scale
 	skeleton.set_meta(META_WEIGHTS, weights)
 	CharacterGear.refit(model)
+	CharacterFace.refresh(skeleton)
 	return true
 
 
 ## Applies this appearance to [param model], then replaces each of its
 ## blend-shaped meshes with a baked copy: the same skinning, materials and
-## levels of detail, no blend shapes. Returns false if it could not apply.
+## levels of detail, no blend shapes but the expressions'. Returns false if it
+## could not apply.
 func bake(model: Node) -> bool:
 	if not apply(model):
 		return false
@@ -438,6 +442,7 @@ func bake(model: Node) -> bool:
 	for mesh_instance in _meshes(skeleton):
 		bake_mesh(mesh_instance)
 	skeleton.set_meta(META_BAKED, true)
+	CharacterFace.refresh(skeleton)
 	return true
 
 
@@ -487,6 +492,8 @@ static func shape_reaches(mesh: ArrayMesh) -> Dictionary:
 		var base: PackedVector3Array = mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]
 		var shapes := mesh.surface_get_blend_shape_arrays(surface)
 		for index in shapes.size():
+			if ExpressionBake.is_expression(mesh.get_blend_shape_name(index)):
+				continue
 			# The shapes hold positions, not offsets, in both blend-shape modes.
 			var moved: PackedVector3Array = shapes[index][Mesh.ARRAY_VERTEX]
 			var furthest := 0.0
@@ -501,11 +508,15 @@ static func shape_reaches(mesh: ArrayMesh) -> Dictionary:
 ## Replaces [param mesh_instance]'s mesh with a copy that has its current
 ## blend-shape mix baked in and no blend shapes, keeping its skinning,
 ## materials and levels of detail. A mesh without blend shapes is left
-## alone. The copy's bounds fit its shaped vertices, so the cull margin
-## [method apply] gave the mesh is dropped.
+## alone; one with expression shapes keeps those ([method ExpressionBake.bake]).
+## The copy's bounds fit its shaped vertices, so the cull margin [method apply]
+## gave the mesh is dropped.
 static func bake_mesh(mesh_instance: MeshInstance3D) -> void:
 	var source := mesh_instance.mesh as ArrayMesh
 	if source == null or source.get_blend_shape_count() == 0:
+		return
+	if ExpressionBake.has_expressions(source):
+		ExpressionBake.bake(mesh_instance)
 		return
 	var blended := mesh_instance.bake_mesh_from_current_blend_shape_mix()
 	var baked := ArrayMesh.new()
@@ -566,15 +577,23 @@ static func _fit_skeleton(skeleton: Skeleton3D, meshes: Array[MeshInstance3D], w
 		for bone in skeleton.get_bone_count():
 			rests.append(skeleton.get_bone_rest(bone))
 		var first_skin: Skin = null
+		var eye_skin: Skin = null
 		for mesh in meshes:
-			if mesh.skin != null and not mesh.get_meta(META_RIDES_JOINTS, false):
+			if mesh.name == EYE_MESH:
+				eye_skin = mesh.skin
+			elif first_skin == null and mesh.skin != null and not mesh.get_meta(META_RIDES_JOINTS, false):
 				first_skin = mesh.skin
-				break
-		skeleton.set_meta(META_ORIGINAL, {"rests": rests, "skin": first_skin, "motion_scale": skeleton.motion_scale})
+		skeleton.set_meta(META_ORIGINAL, {"rests": rests, "skin": first_skin, "eye_skin": eye_skin,
+				"motion_scale": skeleton.motion_scale})
 	var original: Dictionary = skeleton.get_meta(META_ORIGINAL)
 	var skin: Skin = original.skin
 	if skin == null:
 		return
+	# The eyes' own skin names their two bones, the body's all the others.
+	var eye_skin: Skin = original.eye_skin
+	var skins: Array[Skin] = [skin]
+	if eye_skin != null:
+		skins.append(eye_skin)
 	var count := skeleton.get_bone_count()
 	var order := _parents_first(skeleton)
 	var rests: Array[Transform3D] = original.rests
@@ -586,10 +605,11 @@ static func _fit_skeleton(skeleton: Skeleton3D, meshes: Array[MeshInstance3D], w
 
 	# Each bone's mesh-to-skeleton mapping at rest.
 	var mappings: Array[Transform3D] = global_rests.duplicate()
-	for bind in skin.get_bind_count():
-		var bone := _bind_bone(skeleton, skin, bind)
-		if bone >= 0:
-			mappings[bone] = global_rests[bone] * skin.get_bind_pose(bind)
+	for each in skins:
+		for bind in each.get_bind_count():
+			var bone := _bind_bone(skeleton, each, bind)
+			if bone >= 0:
+				mappings[bone] = global_rests[bone] * each.get_bind_pose(bind)
 
 	var offsets := _joint_offsets(skeleton, weights)
 	var origins: Array[Vector3] = []
@@ -606,19 +626,22 @@ static func _fit_skeleton(skeleton: Skeleton3D, meshes: Array[MeshInstance3D], w
 	for bone in count:
 		fitted[bone] = Transform3D(global_rests[bone].basis, origins[bone])
 
-	var fitted_skin: Skin = skin.duplicate()
-	for bind in skin.get_bind_count():
-		var bone := _bind_bone(skeleton, skin, bind)
-		if bone < 0:
-			continue
-		# The bone's mesh point (its joint) has moved by its offset; the new
-		# mapping takes the moved joint to the moved origin.
-		var joint := mappings[bone].affine_inverse() * global_rests[bone].origin + offsets[bone]
-		var mapping := Transform3D(mappings[bone].basis, origins[bone] - mappings[bone].basis * joint)
-		fitted_skin.set_bind_pose(bind, fitted[bone].affine_inverse() * mapping)
+	var fitted_skins := {}
+	for each in skins:
+		var fitted_skin: Skin = each.duplicate()
+		for bind in each.get_bind_count():
+			var bone := _bind_bone(skeleton, each, bind)
+			if bone < 0:
+				continue
+			# The bone's mesh point (its joint) has moved by its offset; the new
+			# mapping takes the moved joint to the moved origin.
+			var joint := mappings[bone].affine_inverse() * global_rests[bone].origin + offsets[bone]
+			var mapping := Transform3D(mappings[bone].basis, origins[bone] - mappings[bone].basis * joint)
+			fitted_skin.set_bind_pose(bind, fitted[bone].affine_inverse() * mapping)
+		fitted_skins[each] = fitted_skin
 	for mesh in meshes:
 		if mesh.skin != null and not mesh.get_meta(META_RIDES_JOINTS, false):
-			mesh.skin = fitted_skin
+			mesh.skin = fitted_skins[eye_skin if mesh.name == EYE_MESH else skin]
 
 	for bone in order:
 		var parent := skeleton.get_bone_parent(bone)
@@ -783,10 +806,11 @@ static func joint_move(model: Node, bone_name: StringName) -> Vector3:
 	return skeleton.get_bone_global_rest(bone).origin - original.origin
 
 
-## The build script's blend-shape manifest: shape name -> {"group": "body"
-## or "face", "bones": {skeleton bone name: joint offset}, and when the
-## shape changes the cranium, "head": {"scale": its share, "offset":
-## Vector3}}. Loaded once.
+## The build script's blend-shape manifest: shape name -> {"group": "body",
+## "face" or "expression", "bones": {skeleton bone name: joint offset}, when
+## the shape changes the cranium, "head": {"scale": its share, "offset":
+## Vector3}, and when it changes how far the eyes are open, "lids": by what
+## share (CharacterFace)}. Loaded once.
 static func manifest_shapes() -> Dictionary:
 	if not _manifest.is_empty():
 		return _manifest
@@ -802,6 +826,8 @@ static func manifest_shapes() -> Dictionary:
 			var name := bone_map.find_profile_bone_name(source)
 			bones[name if name != &"" else StringName(source)] = Vector3(offset[0], offset[1], offset[2])
 		_manifest[shape] = {"group": data.shapes[shape].group, "bones": bones}
+		if data.shapes[shape].has("lids"):
+			_manifest[shape].lids = float(data.shapes[shape].lids)
 		var head: Variant = data.shapes[shape].get("head")
 		if head is Dictionary:
 			_manifest[shape].head = {"scale": float(head.scale),

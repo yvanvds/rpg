@@ -102,7 +102,9 @@ no hairstyle is cut from a bust any more, and #206 retired the bust cut
   race shapes and the head, neck, shoulder and chest sliders; and
   `build_hair.py` keeps the clumps off the outermost chest piece in
   `assets/gear/` over the torso and shoulders, as it does a beard's, so
-  hair lies on a breastplate. Why not bones of its own (or
+  hair lies on a breastplate. A beard also follows the face's
+  [expressions](player-character.md#faces-that-move) (#285), as the skin at
+  its roots moves. Why not bones of its own (or
   physics): the engine animates no secondary bones, every animation would
   have to drive them, and the body's own weights already say how the skin
   under the hair moves; why not rigid on the head: hair on the shoulders

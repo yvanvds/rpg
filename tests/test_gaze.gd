@@ -89,7 +89,7 @@ func test_the_neck_takes_its_share_and_the_arms_none() -> void:
 			_skeleton.get_bone_global_pose(head).basis.get_rotation_quaternion())
 	assert_almost_eq(neck_turn / head_turn, Gaze.NECK_SHARE, 0.08)
 	for bone in _skeleton.get_bone_count():
-		if bone != neck and bone != head:
+		if bone != neck and bone != head and _skeleton.get_bone_parent(bone) != head:  # The eyes go with it.
 			assert_true(before[bone].is_equal_approx(_skeleton.get_bone_global_pose(bone)),
 					"%s stays" % _skeleton.get_bone_name(bone))
 

@@ -159,6 +159,26 @@ static func posed(mesh_instance: MeshInstance3D, skeleton: Skeleton3D) -> Dictio
 	return {"positions": positions, "normals": normals, "indices": arrays[Mesh.ARRAY_INDEX]}
 
 
+## The posed skin of [param skeleton]'s character: its Body, and of a baked one the
+## Face beside it, which has the triangles that the expressions move (ExpressionBake).
+## As [method posed], and "colors", the vertices' colours.
+static func posed_skin(skeleton: Skeleton3D) -> Dictionary:
+	var whole := {"positions": PackedVector3Array(), "normals": PackedVector3Array(), "indices": PackedInt32Array(),
+			"colors": PackedColorArray()}
+	for part: String in [ExpressionBake.BODY_MESH, ExpressionBake.FACE_MESH]:
+		var mesh := skeleton.find_child(part, true, false) as MeshInstance3D
+		if mesh == null:
+			continue
+		var skin := posed(mesh, skeleton)
+		var first: int = whole.positions.size()
+		whole.positions.append_array(skin.positions)
+		whole.normals.append_array(skin.normals)
+		whole.colors.append_array(mesh.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR])
+		for index: int in skin.indices:
+			whole.indices.append(first + index)
+	return whole
+
+
 ## Per Body vertex: whether it lies outside the zones the gear hides.
 static func _shown_mask(model: Node) -> PackedByteArray:
 	var skeleton: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
@@ -212,10 +232,9 @@ static func _cast(mesh: TriangleMesh, from: Vector3, direction: Vector3, length:
 ## last_weapon_grip.
 static func weapon_through(model: Node, skip_zones: PackedStringArray) -> Dictionary:
 	var skeleton: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
-	var body: MeshInstance3D = skeleton.find_child("Body", true, false)
 	var weapon := CharacterGear.piece_mesh(model, "weapon")
 	await skeleton.skeleton_updated
-	var skin := posed(body, skeleton)
+	var skin := posed_skin(skeleton)
 	var gear := posed(weapon, skeleton)
 	var grip := weapon.get_parent() as Node3D
 	var hand := skeleton.get_bone_global_pose(skeleton.find_bone(CharacterGear.HAND_BONE))
@@ -224,7 +243,7 @@ static func weapon_through(model: Node, skip_zones: PackedStringArray) -> Dictio
 	last_weapon_low = INF
 	for point: Vector3 in gear.positions:
 		last_weapon_low = minf(last_weapon_low, point.y)
-	var colors: PackedColorArray = body.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+	var colors: PackedColorArray = skin.colors
 	var names := GearPiece.zone_names()
 	var faces := PackedVector3Array()
 	var face_zones := PackedStringArray()

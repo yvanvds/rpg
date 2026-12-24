@@ -262,7 +262,7 @@ func test_shorter_legs_move_the_knees_and_hips_down() -> void:
 	assert_almost_eq(hips_before.y - skeleton.get_bone_global_rest(hips).origin.y, hips_drop, 0.0001)
 
 
-func test_bake_matches_the_live_mesh_and_drops_the_blend_shapes() -> void:
+func test_bake_matches_the_live_mesh_and_drops_the_sliders_blend_shapes() -> void:
 	var looks := _random(11)
 	looks.apply(_model)
 	var expected := {}
@@ -272,7 +272,11 @@ func test_bake_matches_the_live_mesh_and_drops_the_blend_shapes() -> void:
 	var material := _mesh("Body").mesh.surface_get_material(0)
 	assert_true(looks.bake(_model))
 	for mesh: MeshInstance3D in _model.find_children("*", "MeshInstance3D", true, false):
-		assert_eq(mesh.mesh.get_blend_shape_count(), 0, "%s has no blend shapes" % mesh.name)
+		for index in mesh.mesh.get_blend_shape_count():
+			assert_true(ExpressionBake.is_expression(mesh.mesh.get_blend_shape_name(index)),
+					"%s keeps the expressions only" % mesh.name)
+		if mesh.name == ExpressionBake.FACE_MESH:
+			continue  # A part of the live Body: test_character_face.gd compares it.
 		var baked: PackedVector3Array = mesh.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 		var live: PackedVector3Array = expected[mesh.name]
 		assert_eq(baked.size(), live.size())
