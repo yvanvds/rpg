@@ -59,15 +59,15 @@ func perceives_player(npc: Npc) -> String:
 
 
 ## Whether nothing but people stands between [param npc]'s eyes and
-## [param target].
-func sees(npc: Npc, target: Vector3) -> bool:
+## [param target], up to [param radius] metres from it.
+func sees(npc: Npc, target: Vector3, radius := TARGET_RADIUS) -> bool:
 	var query := PhysicsRayQueryParameters3D.create(npc.global_position + Vector3.UP * EYE_HEIGHT, target)
 	var people: Array[RID] = [_village.player.get_rid()]
 	for other: Npc in _village.npc_spawner.get_npcs():
 		people.append(other.get_rid())
 	query.exclude = people
 	var hit := npc.get_world_3d().direct_space_state.intersect_ray(query)
-	return hit.is_empty() or hit.position.distance_to(target) <= TARGET_RADIUS
+	return hit.is_empty() or hit.position.distance_to(target) <= radius
 
 
 ## What anyone sees of the player now: race, build, and what they wear.

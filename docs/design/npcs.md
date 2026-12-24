@@ -91,7 +91,7 @@ cities and about 50 towns, so more than 10,000 residents.
   applies.
 - **Talking**: each NPC has an `Interactable` with the prompt "Talk" and
   its name. Using it opens the [conversation](conversation.md): the NPC stops
-  and faces the player until the conversation ends (or the player ends up
+  and faces the player, [looking them in the face](#looking-at-people), until the conversation ends (or the player ends up
   more than 4 m away), then goes back to its schedule.
 - **Near the player**: a nameplate (`NpcNameplate`) shows over an NPC's
   head within 10 m of the player: the name in Cinzel (`title-md`, in
@@ -128,9 +128,33 @@ Today there is no activity list: an NPC walks to the place its schedule names
 for the time of day, waits 4 to 10 s, and wanders to another spot within 2 m
 (`scripts/npc/npc.gd`). No LLM is called for that either.
 
-How an NPC should move while it does all this, with a gaze of its own and small habits
-on top of its routine, is in
-[Movement and liveliness](player-character.md#movement-and-liveliness) (#280, not built).
+How an NPC should move while it does all this, with small habits on top of its routine, is in
+[Movement and liveliness](player-character.md#movement-and-liveliness) (#280). Its gaze is built:
+
+### Looking at people
+
+NPCs look at the player who comes by, and at each other (#281). It is plain game AI, with no
+LLM call: [`NpcAttention`](../../scripts/npc/npc_attention.gd) picks whom to look at, and
+[the gaze](player-character.md#the-gaze) turns the head while the NPC walks or stands on. All the
+numbers are first guesses, at the top of that script.
+
+- **The player in view is looked at for a moment**, 1 to 5 s, and then left alone for 10 to 28 s.
+  Within 3.5 m a newcomer is always looked at. Between that and 6 m, and on a second pass, it is a
+  matter of chance.
+- **In view** means within 80° of straight ahead, with nothing but people between the two faces.
+- **No two NPCs are the same**: how curious one is, how long it looks and how quickly it turns
+  come from a seed made of its id.
+- **What it knows of the player shows.** One that thinks well of them looks up to twice as long.
+  One that is wary (it suspects them enough to refuse trade, was last afraid of them, holds a
+  grievance, or has an attitude of -20 or less) watches them from 9 m, for 5 to 12 s at a time,
+  with a break of a few seconds.
+- **NPCs within 4 m of each other** exchange a look every 5 to 16 s, and the other looks back
+  more often than not.
+- **In a talk** the NPC looks at the player's face, and after them for a moment when it ends.
+- **A KayKit stand-in** (Fizzwick) has no gaze, but others look at him.
+- An NPC only looks round, five times a second, while the player is within 25 m.
+
+`tools/render_gaze_look_test.gd` renders it as films, for judging it by eye.
 
 ## Every resident has a full sheet
 

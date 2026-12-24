@@ -384,12 +384,12 @@ an NPC of another race (Fizzwick, a gnome) is still a KayKit character (see
 
 ## Movement and liveliness
 
-**The owner's direction of 2026-12-23 (#280), for the player and the NPCs. It is not
-built yet**, apart from the parts named below.
+**The owner's direction of 2026-12-23 (#280), for the player and the NPCs. Most of it is
+not built yet**: what is, is named below.
 
 - **Poses are layered.** A clip is the base, and code puts the gaze, the hands and the
   lean on top of it, so a character can look at someone while it walks or works. Today
-  code lays only the grip on a held weapon
+  code lays the [gaze](#the-gaze), the grip on a held weapon
   ([`weapon_hold.gd`](../../scripts/characters/weapon_hold.gd)) and the fit of the
   feet to the ground ([`toe_ground.gd`](../../scripts/characters/toe_ground.gd)) over
   the clips, and tips the body of a [swimmer](#swimming).
@@ -403,6 +403,25 @@ built yet**, apart from the parts named below.
   licence allows redistribution, such as MIT (Microsoft Rocketbox, for example) or
   CC-BY with a credit. Check each one's licence on its own page first, and follow
   [the licensing rules](../../CLAUDE.md#asset-licensing).
+
+### The gaze
+
+Every character on the base body can turn its head to a point, over whatever clip plays
+(#281; [`gaze.gd`](../../scripts/characters/gaze.gd)). Whom an NPC looks at, and when, is in
+[Looking at people](npcs.md#looking-at-people). The player looks at the NPC they talk with, and
+at nobody else yet.
+
+- **The neck takes 45% of the turn and the head the rest**, up to 65° to the side of the
+  chest, 28° up and 32° down, less up and down the further it is to the side. Someone who
+  goes round further than 105° is let go of. Hair, headgear, collars and the weapon hold were
+  looked at in renders at those limits.
+- **The turn is a spring**, so it eases in and out and never jumps, whatever the target does.
+- **The clip's own movements of the head stay on top**: nods, breathing, the sway of a walk.
+- **The face, not the eyes, is aimed**, 10° above the head bone's forward axis: at rest the
+  eyes look lower than the face does, and they can't turn yet (#285). What the head leaves to
+  them is in `Gaze.left_for_eyes`.
+- **Why not Godot's `LookAtModifier3D`**: it turns one bone. One on the neck and one on the
+  head made the head jump by 22° in a single frame when the target went round the character.
 
 ## Camera and controls
 

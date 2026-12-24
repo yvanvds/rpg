@@ -22,6 +22,10 @@ extends CharacterBody3D
 ## shaped to its sheet's "body" and wearing [member equipment], baked, or
 ## for an NPC without a body the KayKit stand-in its sheet's "model" names.
 ##
+## Over whatever it does, it looks at the player who comes by and at other NPCs
+## now and then, and at the player's face in a talk: its NpcAttention says whom,
+## and its Gaze turns the head (#281). A KayKit stand-in doesn't.
+##
 ## Set up with [method setup] before it enters the tree; NpcSpawner does it.
 
 ## Emitted when the NPC reaches the place of a goal set with set_goal().
@@ -48,6 +52,12 @@ const GOAL_WALK_TO := "walk_to"
 ## the end of the path.
 const WAYPOINT_DISTANCE := 0.5
 const ARRIVE_DISTANCE := 0.3
+## How often, in seconds, the NPC takes in who is around it, and how far away the
+## player may be for that, in metres: nobody sees it look from further.
+const LOOK_ROUND_SEC := 0.2
+const LOOK_ROUND_RANGE := 25.0
+## A line of sight to a face that ends this close to it, in metres, is free.
+const FACE_RADIUS := 0.15
 
 @export_group("Movement")
 ## The base body's speed walking to a place, in m/s. Another body walks at
@@ -107,6 +117,9 @@ var equipment := Equipment.new()
 ## How the NPC looks on the base body (its sheet's "body"), or null when it
 ## is a KayKit stand-in. Set when it enters the tree.
 var appearance: CharacterAppearance = null
+## Whom the NPC looks at, and what turns its head there; null for a KayKit stand-in.
+var attention: NpcAttention
+var gaze: Gaze
 
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var _rng := RandomNumberGenerator.new()
@@ -127,6 +140,9 @@ var _stuck_count := 0
 var _target := Vector3.ZERO
 var _path := PackedVector3Array()
 var _path_index := 0
+var _skeleton: Skeleton3D
+## Seconds until the NPC looks round again.
+var _look_round_in := 0.0
 
 @onready var agent: NavigationAgent3D = $NavigationAgent3D
 @onready var interactable: Interactable = $Interactable
@@ -154,6 +170,11 @@ func _ready() -> void:
 		appearance = NpcBody.appearance(sheet)
 		# Bodies differ in height, from a dwarf's to a tall elf's.
 		nameplate.position.y = NpcBody.top(model) + nameplate_above_head
+		gaze = Gaze.of(model)
+		attention = NpcAttention.new(hash(npc_id + " looks"))
+		# Not everyone at the same moment.
+		_look_round_in = fposmod(hash(npc_id) * 0.001, LOOK_ROUND_SEC)
+	_skeleton = Gaze.skeleton_of(model)
 	_animation_player = CharacterAnimations.find_player(model)
 	_body_speed_scale = CharacterAppearance.speed_scale(model)
 	nameplate.setup(display_name(), str(sheet.get("role", "")))
@@ -199,6 +220,11 @@ func get_facing() -> Vector3:
 	var facing := _visual.global_basis.z
 	facing.y = 0.0
 	return facing.normalized()
+
+
+## Where the NPC's eyes are, in the world.
+func eye_position() -> Vector3:
+	return Gaze.eyes_on(_skeleton)
 
 
 ## The distance to the player in metres, or INF when there is no player.
@@ -308,6 +334,8 @@ func start_talk(talker: Node3D, release_range := 0.0) -> void:
 		_state_before_talk = state
 	state = State.TALKING
 	player = talker
+	if attention != null:
+		attention.hold(talker)
 	_play(&"talk", true)
 
 
@@ -315,6 +343,8 @@ func start_talk(talker: Node3D, release_range := 0.0) -> void:
 func end_talk() -> void:
 	if state != State.TALKING:
 		return
+	if attention != null:
+		attention.release()
 	match _state_before_talk:
 		State.WALKING:
 			_walk_to_place(current_place)
@@ -339,6 +369,7 @@ func _physics_process(delta: float) -> void:
 		desired = _think(delta)
 	_move(desired, delta)
 	_update_animation()
+	_look(delta)
 	nameplate.visible = distance_to_player() <= nameplate_range
 
 
@@ -543,3 +574,59 @@ func _play(animation: StringName, restart := false) -> void:
 		return
 	if CharacterAnimations.play(_animation_player, animation, 0.2):
 		current_animation = animation
+
+
+## Looks at whom the attention is on now.
+func _look(delta: float) -> void:
+	if gaze == null:
+		return
+	_look_round_in -= delta
+	if _look_round_in <= 0.0:
+		_look_round_in += LOOK_ROUND_SEC
+		_look_round()
+	if is_instance_valid(attention.subject) and attention.subject.is_inside_tree():
+		gaze.look_at_point(_eyes_of(attention.subject), attention.quickness)
+	else:
+		gaze.let_go()
+
+
+func _look_round() -> void:
+	if village == null or distance_to_player() > LOOK_ROUND_RANGE:
+		attention.clear()
+		return
+	var before: Variant = attention.subject
+	attention.step(LOOK_ROUND_SEC, _people_in_sight(), func() -> Vector2:
+		return NpcAttention.regard(npc_id, memory, village.events))
+	var other := attention.subject as Npc
+	if other != null and other != before and other.attention != null:
+		other.attention.meet(self)
+
+
+## Everyone near whose face the NPC can see: the player, and the other NPCs when the
+## attention minds them.
+func _people_in_sight() -> Array[NpcAttention.Sight]:
+	var result: Array[NpcAttention.Sight] = []
+	_add_sight(result, player, NpcAttention.WARY_RANGE + 1.0)
+	if attention.minds_others():
+		for other: Npc in village.npc_spawner.get_npcs():
+			if other != self:
+				_add_sight(result, other, NpcAttention.OTHERS_RANGE + 1.0)
+	return result
+
+
+func _add_sight(sights: Array[NpcAttention.Sight], who: Node3D, sight_range: float) -> void:
+	if not is_instance_valid(who) or not who.is_inside_tree():
+		return
+	var offset := who.global_position - global_position
+	if offset.length_squared() > sight_range * sight_range:
+		return
+	offset.y = 0.0
+	var angle := absf(get_facing().signed_angle_to(offset, Vector3.UP))
+	if angle <= Gaze.LET_GO_YAW and village.witnesses.sees(self, _eyes_of(who), FACE_RADIUS):
+		sights.append(NpcAttention.Sight.new(who, offset.length(), angle, who == player))
+
+
+## Where the eyes of [param who] are: the player, another NPC, or a stand-in for one.
+static func _eyes_of(who: Node3D) -> Vector3:
+	return who.eye_position() if who.has_method(&"eye_position") \
+			else who.global_position + Vector3.UP * Witnesses.EYE_HEIGHT

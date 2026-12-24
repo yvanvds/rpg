@@ -146,6 +146,11 @@ var _jump_requested := false
 var _animation_player: AnimationPlayer
 ## The height of the model's neck, and its size next to the base body's.
 var _neck_height := BASE_NECK_HEIGHT
+## The model's skeleton, and what turns its head.
+var _skeleton: Skeleton3D
+var _gaze: Gaze
+## Whom the player looks at ([method watch]), or null.
+var _watched: Node3D
 var _body_size := 1.0
 ## 0 on foot to 1 in the water, and 0 treading water to 1 swimming: the model goes over as
 ## its clips do.
@@ -238,6 +243,7 @@ func _physics_process(delta: float) -> void:
 		_keep_camera_off_the_surface(here, delta)
 	_update_interactable()
 	_visual.visible = _spring_arm.get_hit_length() >= hide_model_within
+	_look()
 
 
 ## One step on foot, on the ground or in the air, slower in the water of [param here].
@@ -612,6 +618,17 @@ func get_facing() -> Vector3:
 	return facing.normalized()
 
 
+## Where the player's eyes are, in the world.
+func eye_position() -> Vector3:
+	return Gaze.eyes_on(_skeleton)
+
+
+## Looks at the face of [param who] (the NPC the player talks with, #281) until it is
+## told otherwise; null: at nobody.
+func watch(who: Node3D) -> void:
+	_watched = who
+
+
 ## Uses the current interactable, if there is one. Returns whether it did.
 func interact() -> bool:
 	if current_interactable == null:
@@ -685,14 +702,23 @@ func _put_weapon_away() -> void:
 		(toes[0] as ToeGround).active = not swimming
 
 
+func _look() -> void:
+	if _gaze == null:
+		return
+	if is_instance_valid(_watched) and _watched.is_inside_tree() and not swimming:
+		_gaze.look_at_point(_watched.eye_position())
+	else:
+		_gaze.let_go()
+
+
 func _measure_body() -> void:
 	var model := get_model() if _visual.get_child_count() > 0 else null
-	var skeletons := model.find_children("*", "Skeleton3D", true, false) if model != null else []
-	if skeletons.is_empty():
+	_skeleton = Gaze.skeleton_of(model)
+	_gaze = Gaze.of(model)
+	if _skeleton == null:
 		return
-	var skeleton: Skeleton3D = skeletons[0]
-	_neck_height = skeleton.get_bone_global_rest(skeleton.find_bone(&"Neck")).origin.y
-	_body_size = skeleton.motion_scale / BASE_MOTION_SCALE
+	_neck_height = _skeleton.get_bone_global_rest(_skeleton.find_bone(&"Neck")).origin.y
+	_body_size = _skeleton.motion_scale / BASE_MOTION_SCALE
 
 
 ## Whether swimming on while looking down dives: the player's setting.

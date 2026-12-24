@@ -356,6 +356,7 @@ func _turn_to(the_npc: Npc) -> void:
 	if npc == the_npc:
 		return
 	npc = the_npc
+	player.watch(npc)
 	_porthole.texture = NpcPortrait.load_for(npc.npc_id)
 	_name_label.text = npc.display_name()
 	_role_label.text = str(npc.sheet.get("role", "")).strip_edges()
@@ -396,6 +397,7 @@ func close() -> void:
 			one.end_talk()
 	_present.clear()
 	if is_instance_valid(player):
+		player.watch(null)
 		player.set_controls_enabled(true)
 	var the_clock := _clock()
 	if the_clock != null:
