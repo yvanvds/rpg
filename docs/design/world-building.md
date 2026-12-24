@@ -404,7 +404,7 @@ The owner's direction of 2026-12-23 (#276). **It is not built yet**: the built
 continent has the eight textures above, one for each kind of ground, laid out by
 biome, slope, height and water as in [The ground's regions](#the-grounds-regions).
 [A trial of three grounds](#the-trial-of-three-grounds), beach sand,
-grassland soil and mountain rock, comes first (#277). What a single material should
+grassland soil and mountain rock, comes first (#277, #282). What a single material should
 look like is in
 [Painterly, for a material](art-direction.md#painterly-for-a-material).
 
@@ -425,65 +425,136 @@ look like is in
 
 #### The trial of three grounds
 
-Beach sand, grassland soil and mountain rock, made from CC0 scans (#277), to be judged
-before any other ground is made. **The owner has not judged it yet.** It is only in the
-walk, and only with `--trial`; without it nothing changed.
+Beach sand, grassland soil and mountain rock, made from CC0 scans (#277). On 2026-12-23
+the owner said that it was the right direction, but too coarse and too dull; since then the
+grounds are mixed much finer and their colours are richer (#282). **The owner has not judged
+that yet.** It is only in the walk, and only with `--trial`; without it nothing changed.
 
 ```sh
 godot --path . scenes/debug/world_walk.tscn -- --trial beach      # at -1770,5310
 godot --path . scenes/debug/world_walk.tscn -- --trial grassland  # at 334,256
 godot --path . scenes/debug/world_walk.tscn -- --trial mountain   # at 5220,1202
+godot --path . scenes/debug/world_walk.tscn -- --trial border     # sand meets grassland
+godot --path . scenes/debug/world_walk.tscn -- --trial ledge      # rock meets grassland
 godot --path . scenes/debug/world_walk.tscn -- --at -1770,5310 --look 320   # the same beach as it was
 ```
 
-- **The three places are about 200 × 200 m each**, but with the option the new grounds
+- **The first three places are about 200 × 200 m each**, but with the option the new grounds
   lie on the whole continent, so that nothing old shows round them: sand for the old
   sand, rock for rock, and soil for meadow, dry grass and earth. Forest floor, cobble and
   snow are the old textures. The regions are not built again: the shader reads
   which old texture lies where. `--trial beach --at mirrormere` shows any other place.
-- **Three textures for each ground**, by
-  [`tools/generate_ground_trial.py`](../../tools/generate_ground_trial.py), from nine
+- **Four textures for each ground**, by
+  [`tools/generate_ground_trial.py`](../../tools/generate_ground_trial.py), from twelve
   scans of Poly Haven, listed there with their real width, their author and a SHA-256 of
-  each file; the downloads (150 MB) stay in `~/.cache/rpg-worldgen/scans/`:
+  each file; the downloads (210 MB) stay in `~/.cache/rpg-worldgen/scans/`:
 
   | Ground | Textures |
   | ------ | -------- |
-  | Sand | firm sand; the wind's ripples (30 m wide); shells and small stones |
-  | Soil | firm soil; crumbs and pebbles; moss and short turf |
-  | Rock | the face of the stone; a cliff's cracks and ledges (20 m wide); scree |
+  | Sand | firm sand; coarse sand with grit; the wind's ripples (30 m wide); shells and small stones |
+  | Soil | firm soil; cracked soil; crumbs and pebbles; moss and short turf |
+  | Rock | the face of the stone; a cliff's cracks and ledges (20 m wide); scree; broken stones |
 
 - **Stylised**: slow stains are taken out, as they would show the tiles; fine noise is
   calmed with a filter that keeps edges; shapes are made clearer; and the colours move
   most of the way to a palette. The knobs are `LOOKS` in the tool. **Look at a scan's
   normal map before choosing it**: several sands of Poly Haven are full of prints of
   modern shoes, which show as soon as the light is low.
-- **A shader of its own**, [`ground_trial.gdshader`](../../scenes/world/ground_trial.gdshader),
-  in place of Terrain3D's. Each texture is laid in hexagons that are turned and shifted by
-  chance, so no tile shows. Noise of 23, 97, 410 and 2300 m decides which of the three
-  textures lies where, and makes the ground lighter, darker, warmer or cooler over tens
-  and hundreds of metres. The land has a say already: sand is wet by the sea, shells lie
-  along the tide line, scree lies where rock is less steep, and turf keeps off steep ground.
-- **Frame times**, before and after, at 1920 × 1080 on the owner's laptop
-  (2026-12-23), with a second Godot open. SDFGI stands for the owner's settings, which
-  also have SSAO, SSIL, SSR and volumetric fog:
+- **Frame times**, before (#277) and after (#282), of the GPU at 1920 × 1080 on the owner's
+  laptop (RTX 5070 Laptop, 2026-12-25), the two in turns in the same run. SDFGI stands for
+  the owner's settings, which also have SSAO, SSIL, SSR and volumetric fog:
 
   | ms a frame | default settings | SDFGI |
   | ---------- | ---------------- | ----- |
-  | Beach, eye level | 4.0 → 4.2 | 10.3 → 10.5 |
-  | Beach, near the feet | 3.5 → 3.8 | 9.5 → 10.1 |
-  | Beach, from 50 m up | 7.1 → 7.4 | 15.2 → 15.7 |
-  | Grassland, eye level | 3.8 → 3.9 | 10.3 → 10.6 |
-  | Grassland, near the feet | 3.7 → 3.9 | 10.2 → 10.3 |
-  | Grassland, from 50 m up | 5.7 → 5.8 | 13.1 → 13.2 |
-  | Mountain, eye level | 4.1 → 4.5 | 12.5 → 13.7 |
-  | Mountain, near the feet | 4.0 → 4.4 | 12.0 → 12.4 |
-  | Mountain, from 50 m up | 5.5 → 6.5 | 14.6 → 15.9 |
+  | Beach, eye level | 2.2 → 4.0 | 6.1 → 9.3 |
+  | Beach, near the feet | 2.0 → 3.7 | 6.1 → 8.8 |
+  | Beach, from 50 m up | 3.9 → 6.9 | 8.7 → 15.1 |
+  | Grassland, eye level | 2.1 → 3.6 | 6.0 → 8.8 |
+  | Grassland, near the feet | 2.0 → 3.5 | 5.8 → 8.3 |
+  | Grassland, from 50 m up | 3.2 → 6.0 | 7.4 → 12.9 |
+  | Mountain, eye level | 2.5 → 4.4 | 7.9 → 13.2 |
+  | Mountain, near the feet | 2.4 → 4.0 | 7.1 → 10.8 |
+  | Mountain, from 50 m up | 3.5 → 6.4 | 8.9 → 16.3 |
+  | Sand and grassland, eye level | 2.5 → 4.6 | 6.3 → 9.9 |
+  | Sand and grassland, near the feet | 2.4 → 4.5 | 6.4 → 10.0 |
+  | Sand and grassland, from 50 m up | 3.8 → 6.9 | 8.4 → 14.8 |
+  | Rock and grassland, eye level | 3.1 → 5.7 | 8.8 → 15.4 |
+  | Rock and grassland, near the feet | 2.5 → 4.7 | 7.1 → 11.1 |
+  | Rock and grassland, from 50 m up | 4.5 → 8.5 | 9.7 → 19.1 |
 
-- **Not solved yet**: without the 3D grass, the grassland is bare soil and moss, and
-  doesn't take on the colour of grass far away; and the shape of the ground is
-  as smooth as before, which shows most on rock.
+  The defaults are the preset Medium. There a GPU of the RTX 4050 class, estimated as 1.8
+  times slower and not measured, would need 7 to 10 ms at eye level and 11 to 15 ms from 50 m
+  up, within the 16.7 ms of [the floor](art-direction.md#ambition-and-hardware). So the mixing
+  doesn't follow the graphics settings yet. But that is of a world with nothing on the ground:
+  measure it again when there is grass, and trees. With SDFGI, rock from 50 m up takes 16 to
+  19 ms on the laptop itself.
 
-The pictures, of the old ground and the new from the same three points, are made with:
+- **Not solved yet**: the shape of the ground is as smooth as before, and on very steep
+  rock the textures still look drawn out when seen along the slope. Rock is still busy
+  from 50 m up. The edge of the turf is sharp near by, because there is no 3D grass on it
+  yet (#283). And the ground flickers more than that of #277 when the camera moves, mostly at
+  hard edges between light and dark on rock and where sand meets turf: measured against
+  frames with four times the pixels, 1 to 4 % of the pixels there flicker clearly at eye
+  level, against 0.2 to 0.6 %.
+
+##### How a ground is mixed
+
+[`data/world/ground_mix.json`](../../data/world/ground_mix.json) says it, and
+[`GroundMix`](../../scripts/world/ground_mix.gd) gives it to a shader of our own,
+[`ground_trial.gdshader`](../../scenes/world/ground_trial.gdshader), in place of
+Terrain3D's. The shader knows no ground by name: **a new ground is a family in that file,
+and its textures**.
+
+- **A family is a stack of layers.** The first lies everywhere. Each of the others lies
+  where noise is high enough, on the share of the ground that its `cover` says. The noise
+  has five sizes: from patch to patch it is about 0.3, 0.5, 1.6, 6.5 and 22 m, and a patch is
+  about half as wide, so from 15 cm to 11 m. Each layer has its own part of each. The finest
+  are tufts, crumbs and pebbles; the finest three are strong in some places and weak in others.
+- **Edges follow the relief** of the textures: what stands out shows, so sand fills the gaps
+  between stones and soil lies in the cracks of rock. That holds between two families too.
+  What is painted is read a little beside its place, so the 2 m grid of the
+  regions doesn't show.
+- **With the distance** each noise ends where it gets finer than a pixel, and still counts
+  for how much there is of a layer, so the ground keeps its mean colour. The edges get
+  softer from close by, against flicker.
+- **No tiles**: each texture is laid in hexagons that are turned and shifted by chance.
+  Noise of 410 and 2300 m makes the whole lighter, darker, warmer and cooler.
+
+`painted` says for each texture that the regions are painted with which `family` it becomes,
+how `bare` that is (0 to 1), and its colour `afar`, for what grows there, with an
+`afar_strength`. The settings of a family:
+
+| Setting | What it does |
+| ------- | ------------ |
+| `cool`, `warm` | the colours, times its own, into which it goes over |
+| `tone` | how much lighter and darker it gets, in each of the five sizes, the finest first |
+| `bands`, `band_metres` | how much its colours lie in level bands, as in rock, and how thick those are |
+| `damp` | how dark it gets in damp hollows |
+| `shore` | how wet it gets by the sea; 1 unless it says otherwise |
+
+And those of a layer:
+
+| Setting | What it does |
+| ------- | ------------ |
+| `texture`, `times` | its texture, and how many times its real size it is laid |
+| `hexagon`, `turn` | the size of the hexagons, in tiles, and how far they are turned (1 is all round; little for ripples and cracks) |
+| `cover`, `sizes` | on what share of the ground it lies, and how much of each of the five sizes of noise is in its patches, the finest first |
+| `soft` | how gradually there is more of it |
+| `relief`, `bump` | how much its heights count at the edges, and how strong its bumps are |
+| `sides` | laid from all sides, for steep ground |
+| `shades` | it only makes what lies below it lighter and darker, as ripples do |
+| `slope` | from which slope there is less of it, and from which none, in degrees |
+| `bare`, `shore` | how much more of it there is on bare ground, and where the sea wets it |
+| `line` | a line along the sea: its height, its width and its strength |
+| `tint` | its colour, times that of the texture |
+| `from` | from how many metres away it shows |
+
+At most 12 layers in a family and 64 in all. A pixel only pays for the layers that show in it.
+
+##### The pictures of the trial
+
+Of the ground without the trial and with it, from the same points: at eye level, near the
+feet, from 10 m and 50 m up, and 10 m of ground straight from above. They are made with:
 
 ```sh
 XDG_DATA_HOME=$HOME/.cache/rpg-worldgen/render xvfb-run -a -s "-screen 0 1920x1080x24" \

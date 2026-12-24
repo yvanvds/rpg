@@ -190,6 +190,7 @@ TOOLS = {
                   "scenes/world/motes.gdshader", "scenes/world/mote.tres",
                   "tools/worldgen/built_regions.gd", "tools/worldgen/built_water.gd",
                   "scripts/debug/ground_trial.gd", "scenes/world/ground_trial.gdshader",
+                  "scripts/world/ground_mix.gd", "data/world/ground_mix.json",
                   "assets/ground/trial/trial_material.tres", "assets/ground/trial/trial_textures.tres"],
     },
     "asset_showcase": {

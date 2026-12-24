@@ -425,26 +425,29 @@ func test_the_trial_lays_its_grounds_and_adds_its_places() -> void:
 	_open("-60,40", "world", "beach")
 	assert_eq(_walk.problem, "")
 	assert_almost_eq(_walk.player.global_position, Vector3(-60, _ground(-60, 40), 40), Vector3(0.01, 0.1, 0.01), "a place of one's own goes first")
-	assert_eq(_walk.place_ids().slice(-3), ["trial_beach", "trial_grassland", "trial_mountain"])
+	assert_eq(_walk.place_ids().slice(-5), ["trial_beach", "trial_grassland", "trial_mountain", "trial_border", "trial_ledge"])
 	assert_eq(_walk.place_ids()[0], "village", "beside the others")
 	var material: Terrain3DMaterial = _walk.terrain.material
 	assert_eq(material.resource_path, GroundTrial.MATERIAL)
 	assert_true(material.shader_override_enabled)
 	assert_eq(material.shader_override.resource_path, "res://scenes/world/ground_trial.gdshader")
-	assert_not_null(material.get(&"_shader_parameters").get(&"variation"), "the noise that varies the ground")
+	var parameters: Dictionary = material.get(&"_shader_parameters")
+	assert_not_null(parameters.get("variation"), "the noise that varies the ground")
+	assert_eq(parameters.get("sea_level"), 0.0)
 
-	# Each texture is there, and has the number by which the shader knows it.
+	# Each texture is there, behind the old ones by whose numbers the ground is painted.
 	var assets: Terrain3DAssets = _walk.terrain.assets
-	var numbers := {}
-	for found: RegExMatch in RegEx.create_from_string("const int ([A-Z_]+) = (\\d+);").search_all(material.shader_override.code):
-		numbers[found.get_string(1).to_lower()] = found.get_string(2).to_int()
-	assert_eq(numbers.size(), 14, "five old ones and nine new ones")
-	for texture: String in numbers:
-		var asset := assets.get_texture_asset(numbers[texture])
-		assert_eq(asset.name, texture)
-		assert_not_null(asset.albedo_texture, texture)
-		assert_not_null(asset.normal_texture, texture)
-	assert_eq(assets.get_texture_count(), 17)
+	assert_eq(assets.get_texture_count(), 20)
+	for id in assets.get_texture_count():
+		var asset := assets.get_texture_asset(id)
+		assert_not_null(asset.albedo_texture, asset.name)
+		assert_not_null(asset.normal_texture, asset.name)
+	# And the shader has got the settings that mix them.
+	var mix := GroundMix.read()
+	assert_eq(GroundMix.problems(mix, assets), PackedStringArray())
+	var expected := GroundMix.parameters(mix, assets)
+	for parameter: String in expected:
+		assert_eq(parameters.get(parameter), expected[parameter], parameter)
 	await wait_physics_frames(3)
 	assert_true(_walk.player.is_on_floor())
 
@@ -453,6 +456,72 @@ func test_the_trial_lays_its_grounds_and_adds_its_places() -> void:
 	var at: Vector3 = _walk.player.global_position
 	assert_almost_eq(Vector2(at.x, at.z), Vector2(334, 256), Vector2.ONE * 0.01)
 	assert_almost_eq(_walk.player.get_facing(), Vector3.FORWARD, Vector3.ONE * 0.01, "as the place has it")
+
+
+func test_the_settings_of_the_grounds_fit_the_shader() -> void:
+	var code := FileAccess.get_file_as_string("res://scenes/world/ground_trial.gdshader")
+	var sizes := {}
+	for found: RegExMatch in RegEx.create_from_string("const int (MAX_[A-Z_]+) = (\\d+);").search_all(code):
+		sizes[found.get_string(1)] = found.get_string(2).to_int()
+	assert_eq(sizes.MAX_LAYERS_EACH, GroundMix.MAX_LAYERS_EACH)
+	var arrays := {}
+	for found: RegExMatch in RegEx.create_from_string("uniform vec4 (\\w+)\\[(MAX_[A-Z_]+)\\];").search_all(code):
+		arrays[found.get_string(1)] = sizes[found.get_string(2)]
+	var given := {}
+	var parameters := GroundMix.parameters(GroundMix.read(), load(GroundTrial.TEXTURES))
+	for parameter: String in parameters:
+		given[parameter] = parameters[parameter].size()
+	assert_eq(given, arrays, "each array of the shader, as long as it is there")
+
+
+func test_a_new_ground_needs_only_settings() -> void:
+	var assets: Terrain3DAssets = load(GroundTrial.TEXTURES)
+	var mix := {
+		"painted": {"meadow": {"family": "marsh", "bare": 0.5, "afar": [1.0, 1.0, 0.0], "afar_strength": 0.7}, "snow": {"family": "ice"}},
+		"families": {
+			"ice": {"layers": [{"texture": "snow"}]},
+			"marsh": {"cool": [0.5, 0.6, 0.7], "shore": 0.0, "bands": 0.4, "tone": [0.2, 0.1, 0.0, 0.0, 0.0], "layers": [
+				{"texture": "soil_firm"},
+				{"texture": "sand_ripples", "times": 2.0, "cover": 0.5, "sizes": [0.0, 3.0, 4.0, 0.0, 0.0], "sides": true, "shades": true},
+				{"texture": "soil_turf", "cover": 0.1, "sizes": [4.0, 3.0, 0.0, 0.0, 0.0], "soft": 0.0, "slope": [0, 60], "from": 25.0},
+			]},
+		},
+	}
+	assert_eq(GroundMix.problems(mix, assets), PackedStringArray())
+	var got := GroundMix.parameters(mix, assets)
+	assert_eq(got.painted_as[0], Vector4(1, 0.5, 0.7, 0), "the meadow is the second family")
+	assert_eq(got.painted_afar[0], Vector4(1, 1, 0, 0))
+	assert_eq(got.painted_as[7], Vector4(0, 0, 0, 0))
+	assert_almost_eq(got.family_layers[1], Vector4(1, 3, 0.4, 3), Vector4.ONE * 0.001, "its layers come after those of the first")
+	assert_almost_eq(got.family_cool[1], Vector4(0.5, 0.6, 0.7, 0), Vector4.ONE * 0.001)
+	assert_eq(got.layer_texture[2], Vector4(9, 0.5, 0.8, 1), "twice as large, so it repeats half as often")
+	assert_almost_eq(got.layer_sizes[2], Vector4(0.6, 0.8, 0, 0), Vector4.ONE * 0.001)
+	assert_eq(got.layer_finest[2].x, 0.0)
+	assert_almost_eq(got.layer_finest[3].x, 0.8, 0.001, "the finest of the five sizes")
+	assert_almost_eq(got.layer_sizes[3], Vector4(0.6, 0, 0, 0), Vector4.ONE * 0.001)
+	assert_almost_eq(got.family_finest[1].x, 0.2, 0.001)
+	assert_almost_eq(got.family_tone[1], Vector4(0.1, 0, 0, 0), Vector4.ONE * 0.001)
+	assert_eq(got.layer_cover[2].w, 3.0, "from all sides, and it only shades")
+	assert_almost_eq(got.layer_cover[2].x, 0.0, 0.001, "half of the noise is above its mean")
+	# One in ten of a normal spread lies above 1.28 times the usual distance from the mean.
+	assert_almost_eq(got.layer_cover[3].x, 1.2816 * sqrt(1.0 + 0.35 * 0.35), 0.002)
+	assert_almost_eq(got.layer_place[3].x, 0.5, 0.001, "it ends where the slope is 60 degrees")
+	assert_almost_eq(got.layer_place[3].y, 1.0, 0.001)
+	assert_lt(got.layer_place[2].x, 0.0, "the others lie on every slope")
+	assert_eq(got.layer_tint[3].w, 25.0)
+
+
+func test_wrong_settings_of_a_ground_are_named() -> void:
+	var assets: Terrain3DAssets = load(GroundTrial.TEXTURES)
+	assert_eq(GroundMix.problems({}, assets).size(), 1, "there is no family")
+	var problems := GroundMix.problems({
+		"painted": {"meadow": {"family": "swamp"}, "lava": {"family": "soil"}},
+		"families": {"soil": {"damp": 0.1, "colour": 1, "layers": [{"texture": "mud", "sizes": [1, 1]}, {"texture": "snow", "times": 0}]}, "rock": {}},
+	}, assets)
+	for part: String in ["unknown setting: colour", "no known texture: \"mud\"", "needs 5 numbers for sizes", "layer 1 of family soil has no size",
+			"family rock has 0 layers", "no known family: \"swamp\"", "painted lava is no texture"]:
+		assert_true(Array(problems).any(func(problem: String) -> bool: return problem.contains(part)), part)
+	assert_eq(problems.size(), 7)
 
 
 func test_each_place_of_the_trial_is_where_one_starts() -> void:

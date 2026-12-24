@@ -381,7 +381,7 @@ keep their look.
 - **Things have their true size next to a person**; the rejected grass had blades
   longer than an arm. Judge ground at eye level, with a person in the picture.
 - **Ground textures come from CC0 scans first**, simplified and recoloured. [A trial
-  of three grounds](world-building.md#the-trial-of-three-grounds) (#277) comes before
+  of three grounds](world-building.md#the-trial-of-three-grounds) (#277, #282) comes before
   any rollout, and the owner judges it.
 
 ## Queue and triage

@@ -7,7 +7,7 @@ extends Node3D
 ##     godot scenes/debug/world_walk.tscn -- --at mirrormere             # an id of the layout
 ##     godot scenes/debug/world_walk.tscn -- --at 1200,-300 --look 90    # x,z, and degrees from north over east
 ##     godot scenes/debug/world_walk.tscn -- --world DIR
-##     godot scenes/debug/world_walk.tscn -- --trial beach               # or grassland, mountain: the new grounds
+##     godot scenes/debug/world_walk.tscn -- --trial beach               # or grassland, mountain, border, ledge: the new grounds
 ##
 ## F flies (sprint is faster, jump rises) and lands again; P opens the list of places.
 ## Without a built world it says how to build one.
@@ -15,7 +15,7 @@ extends Node3D
 const BuiltRegions := preload("res://tools/worldgen/built_regions.gd")
 const BuiltWater := preload("res://tools/worldgen/built_water.gd")
 const GroundTrial := preload("res://scripts/debug/ground_trial.gd")
-const USAGE := "-- [--at PLACE|X,Z] [--look DEGREES] [--world DIR] [--trial beach|grassland|mountain]"
+const USAGE := "-- [--at PLACE|X,Z] [--look DEGREES] [--world DIR] [--trial beach|grassland|mountain|border|ledge]"
 const FLY := &"world_walk_fly"
 const PLACES := &"world_walk_places"
 ## The scene's own actions, which it adds to the Input Map while it runs.

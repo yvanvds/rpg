@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Makes the textures of the ground trial (#277; docs/design/world-building.md,
+"""Makes the textures of the ground trial (#277, #282; docs/design/world-building.md,
 "The trial of three grounds") in assets/ground/trial/ out of CC0 scans: beach sand,
-grassland soil and mountain rock, three textures for each.
+grassland soil and mountain rock, four textures for each.
 
     tools/generate_ground_trial.py                      # those that are missing or draft
     tools/generate_ground_trial.py --only rock_face     # one of them (repeatable)
     tools/generate_ground_trial.py --sheet FILE         # and a sheet: scan and texture
     godot --headless --import
 
-It downloads the scans (SCANS, 150 MB) once, to ~/.cache/rpg-worldgen/scans/, and
+It downloads the scans (SCANS, 210 MB) once, to ~/.cache/rpg-worldgen/scans/, and
 checks each file against its SHA-256. Each texture is two tiles of SIDE x SIDE pixels,
 as Terrain3D wants them: <name>_albedo.webp, with the height in alpha, and
 <name>_normal.webp (green is up), with the roughness in alpha. trial_textures.tres
@@ -48,7 +48,7 @@ QUALITY = 92
 AGENT = "ground-texture-fetch/1.0"
 
 # Scans of Poly Haven, all CC0, as each one's page says (polyhaven.com/a/<scan>, read
-# on 2026-12-23). The width is the real one, in metres, that Poly Haven gives.
+# on 2026-12-23 and 24). The width is the real one, in metres, that Poly Haven gives.
 SCANS = {
     "sand_03": (2, "Charlotte Baglioni", [
         "538453033d28a64c671b89389a6ee904184af18d365adb5a15d5ea9e1eb5705b",
@@ -104,36 +104,60 @@ SCANS = {
         "d272d949e55e720c4b91bff46eed8553af1e2402128a121899a758e2116aa1bf",
         "ddb30285cf411f4840d46d5c0040e23085bded545108c1d80101343be3c69def",
     ]),
+    "gravelly_sand": (2.48, "Dario Barresi", [
+        "cdab7130a67bc70f8c241b9ab2cd41b731d2baf1ec533939a333573b80070dd6",
+        "191985454de9403961aab2a6ffd33b6ca1e4c2715712e03f3c928a8140322719",
+        "ebbb750c2112813901f424e83c901a0bb103276755beb4fb9b7df7ab0e0732fc",
+        "c25baa34c381fcf18fbb132bc52a2eb8ec0fc339f0b30f3585defc06cc34a972",
+    ]),
+    "dry_ground_rocks": (4, "Rob Tuytel", [
+        "ebfb8b98b48a4fcafac354d1e206944824c549e93ea6d977f69664f0dc3dbb6a",
+        "6e4d9e19c8fb010aaebf7b95105d8b501c08590a0e03e0dbcc8cf98886edae4e",
+        "b50476ee925418fe81560bc0b2cb709f7f2d0309eed4e4ada89c6f47330f018f",
+        "b7dfe54e5e4585f8b07298f0f882db82d7edf59daeb1136091e7af7d24d0f8f5",
+    ]),
+    "rocks_ground_01": (2, "Rob Tuytel", [
+        "3397689c36be4fda00da2649fd81983fbcd6f5664189086a42ad404d6281bd48",
+        "5aec5c7e172b5c808c14756c2989632d55db8735d7d81da3c883645ad0324d7d",
+        "1b0fb23657be81ff1c7eb1dc09fe9bcf74126638fea22feda4a913999d615c0b",
+        "d81e3fa663a7bcc0b4d120f1aab0b870fba7074908d7e9a848900b9ce8047173",
+    ]),
 }
 FILES = {"diff": "jpg/2k/{0}/{0}_diff_2k.jpg", "normal": "jpg/2k/{0}/{0}_nor_gl_2k.jpg",
          "arm": "jpg/2k/{0}/{0}_arm_2k.jpg", "height": "png/2k/{0}/{0}_disp_2k.png"}
 URL = "https://dl.polyhaven.org/file/ph-assets/Textures/"
 
-# In the order of scenes/world/ground_trial.gdshader. For each texture: its scan; the
+# What data/world/ground_mix.json mixes, by these names. For each texture: its scan; the
 # colours of its darkest to its lightest places; how much of the scan's own colour is
 # kept beside them; how much of its fine noise; how strongly shapes are brought out; the
 # size of those shapes in metres; above which size (metres) stains are taken out, by
 # default a ninth of the tile; how dark its hollows are, by default 0.45; how strong the
 # normals are; and its roughness, from hollow to height.
 LOOKS = {
-    "sand_firm": dict(scan="sand_03", colours=[(180, 150, 108), (196, 167, 123), (205, 177, 133), (214, 189, 147)],
-                      own=0.1, fine=0.5, shapes=0.04, size=0.12, hollows=0.15, normal=1.3, rough=(0.95, 0.88)),
-    "sand_ripples": dict(scan="aerial_beach_01", colours=[(148, 119, 84), (184, 154, 112), (207, 179, 136), (228, 206, 166)],
+    "sand_firm": dict(scan="sand_03", colours=[(172, 134, 84), (203, 164, 109), (216, 181, 126), (229, 200, 150)],
+                      own=0.1, fine=0.9, shapes=0.04, size=0.12, hollows=0.15, normal=1.6, rough=(0.95, 0.88)),
+    "sand_ripples": dict(scan="aerial_beach_01", colours=[(146, 108, 66), (192, 152, 99), (217, 181, 127), (238, 213, 168)],
                          own=0.1, fine=0.6, shapes=0.10, size=0.5, normal=1.0, rough=(0.95, 0.88)),
-    "sand_shells": dict(scan="coast_sand_03", colours=[(166, 137, 98), (206, 177, 134), (228, 205, 166), (244, 232, 208)],
-                        own=0.12, fine=0.4, shapes=0.10, size=0.03, normal=0.9, rough=(0.95, 0.7)),
-    "soil_crumbs": dict(scan="brown_mud_dry", colours=[(63, 54, 41), (101, 88, 66), (133, 116, 89), (167, 149, 119)],
-                        own=0.3, fine=0.35, shapes=0.10, size=0.03, stains=0.1, normal=0.9, rough=(1.0, 0.85)),
-    "soil_firm": dict(scan="forest_ground_05", colours=[(78, 67, 50), (107, 92, 69), (128, 112, 86), (158, 141, 111)],
-                      own=0.3, fine=0.5, shapes=0.08, size=0.06, normal=1.0, rough=(0.98, 0.85)),
-    "soil_turf": dict(scan="grass_ground", colours=[(72, 74, 49), (98, 99, 65), (119, 118, 80), (147, 142, 102)],
-                      own=0.3, fine=0.45, shapes=0.10, size=0.06, stains=0.1, normal=0.9, rough=(1.0, 0.9)),
-    "rock_face": dict(scan="rock_face_03", colours=[(68, 65, 61), (111, 107, 100), (141, 135, 126), (175, 167, 154)],
-                      own=0.2, fine=0.6, shapes=0.14, size=0.12, normal=1.0, rough=(0.95, 0.75)),
+    "sand_shells": dict(scan="coast_sand_03", colours=[(160, 122, 78), (212, 176, 126), (234, 208, 166), (250, 238, 216)],
+                        own=0.35, fine=0.4, shapes=0.12, size=0.03, hollows=0.2, normal=1.0, rough=(0.95, 0.7)),
+    "soil_crumbs": dict(scan="brown_mud_dry", colours=[(56, 43, 29), (104, 81, 54), (141, 113, 78), (184, 156, 117)],
+                        own=0.35, fine=0.35, shapes=0.12, size=0.03, stains=0.1, normal=1.0, rough=(1.0, 0.85)),
+    "soil_firm": dict(scan="forest_ground_05", colours=[(76, 59, 41), (112, 88, 60), (137, 109, 76), (172, 144, 106)],
+                      own=0.3, fine=0.45, shapes=0.10, size=0.06, normal=1.0, rough=(0.98, 0.85)),
+    "soil_turf": dict(scan="grass_ground", colours=[(64, 68, 38), (96, 104, 55), (122, 127, 70), (160, 156, 98)],
+                      own=0.3, fine=0.45, shapes=0.12, size=0.06, stains=0.1, normal=1.0, rough=(1.0, 0.9)),
+    "rock_face": dict(scan="rock_face_03", colours=[(82, 73, 65), (122, 111, 98), (152, 139, 122), (192, 178, 156)],
+                      own=0.6, fine=0.4, shapes=0.18, size=0.12, normal=1.1, rough=(0.95, 0.75)),
     "rock_cliff": dict(scan="marble_cliff_05", colours=[(68, 65, 61), (111, 107, 100), (141, 135, 126), (175, 167, 154)],
                        own=0.2, fine=0.5, shapes=0.14, size=0.7, normal=1.0, rough=(0.95, 0.75)),
-    "rock_scree": dict(scan="gray_rocks", colours=[(62, 59, 54), (112, 107, 99), (142, 136, 125), (174, 166, 152)],
-                       own=0.12, fine=0.3, shapes=0.10, size=0.05, normal=1.0, rough=(0.95, 0.75)),
+    "rock_scree": dict(scan="gray_rocks", colours=[(48, 41, 36), (112, 101, 88), (148, 135, 118), (190, 177, 156)],
+                       own=0.5, fine=0.3, shapes=0.12, size=0.05, normal=1.2, rough=(0.95, 0.75)),
+    "sand_grit": dict(scan="gravelly_sand", colours=[(138, 98, 60), (202, 162, 107), (219, 184, 130), (243, 220, 180)],
+                      own=0.35, fine=0.8, shapes=0.10, size=0.03, hollows=0.3, normal=1.2, rough=(0.95, 0.85)),
+    "soil_cracked": dict(scan="dry_ground_rocks", colours=[(62, 48, 33), (119, 94, 64), (149, 122, 85), (194, 170, 132)],
+                         own=0.4, fine=0.5, shapes=0.12, size=0.04, stains=0.15, normal=1.2, rough=(1.0, 0.85)),
+    "rock_rubble": dict(scan="rocks_ground_01", colours=[(66, 57, 48), (118, 106, 91), (152, 139, 121), (198, 185, 164)],
+                        own=0.8, fine=0.35, shapes=0.12, size=0.08, stains=0.35, normal=1.2, rough=(0.95, 0.75)),
 }
 # Terrain3D's list starts with the old textures, with their numbers; those of the trial
 # are numbered on from there, in the order of LOOKS.
