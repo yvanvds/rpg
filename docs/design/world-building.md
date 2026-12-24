@@ -90,8 +90,9 @@ tools/worldgen/build_world.py --docs   # and the overview for the docs
 
 It needs `python3` with numpy, and Pillow for the pictures, and takes about
 9 s. The code is in [`tools/worldgen/`](../../tools/worldgen/build_world.py):
-`layout.py` (the spec), `noise.py`, `terrain.py` (the layers), `rivers.py` and
-`render.py`. It writes, at 16 m a pixel (1024 × 1024; `--pixel` changes it):
+`layout.py` (the spec), `noise.py`, `terrain.py` (the layers), `rivers.py`,
+`courses.py` (how the [rivers](#the-rivers) grow and wind) and `render.py`. It writes,
+at 16 m a pixel (1024 × 1024; `--pixel` changes it):
 
 - **The layers**, as numpy `.npy` files with the north-west corner first:
   `height` (32-bit float metres; under a lake, its bed), `land` (1, and 0 for
@@ -99,8 +100,8 @@ It needs `python3` with numpy, and Pillow for the pictures, and takes about
   where it is dry) and `feature` (which feature a pixel is part of: water first,
   then the smallest that covers it).
 - **`map.json`**: what the numbers in the layers mean, the heights of rock and
-  snow, and each river (with its
-  points and water levels), lake, pass (with the points of its line) and fixed
+  snow, and each river (with its points: `river_columns` says what the numbers of one
+  are), lake, pass (with the points of its line) and fixed
   point as data.
 - **The previews**: `relief.png`, `biomes.png` with a legend, `overview.png`
   with every feature's name and id and a kilometre grid, and `summary.txt`.
@@ -120,6 +121,7 @@ How it works, and what later steps can count on:
   level, in `water_level` and `map.json`, never rises, and may lie below the
   ground (`deepest_cut`). The detailed ground has the bed cut there.
 - Where rivers meet, the shorter one joins the longer one.
+- **They start small, grow and wind**: see [The rivers](#the-rivers).
 - **Biomes** come from the areas, forest over desert over hills over flatland,
   and grassland elsewhere; rock and snow come from the height.
 - Whether the layers are committed is decided when the game starts to use them.
@@ -156,18 +158,17 @@ and writes into `world_build/ground/` (gitignored, 0.6 GB):
   both edges included: the first of tile `x3z5` is at (3 × 2048 − 8192,
   5 × 2048 − 8192). Neighbours have the same heights on their common edge.
   Under water it is the bed.
-- **`water.json`**: each river as a line of points `[x, z, water level]`, about
-  8 m apart, and the level of each lake. The lines are smoother than the ones in
-  `map.json`, and the beds follow them. Up to `river_half_width` (7 m) from its
-  line a river is `river_depth` (1.5 m) deep; at `river_reach` (12.6 m) the
-  ground is above the water on both sides.
+- **`water.json`**: each river as a line of points 4 m apart, the same as in `map.json`,
+  and the level of each lake. Each point has its place, the level of the water, and how wide
+  and how deep the river is there (`river_columns` names them); the last number, `bank`,
+  is how many metres from the line the ground is above the water on both sides.
 - **The previews**: `relief.jpg` and `slope.jpg` of the continent at 8 m a
   pixel, and `tile_<name>.jpg` with both for one tile at 2 m. In the slopes
   green is under 25°, yellow to orange up to 45°, and red is too steep to walk.
 - `ground.json` (which layout and tool each tile was built from), and
   `continent.npy` and `eroded/`, for the next run.
 
-How it works (`erode.py`, `waters.py`, `tiles.py` and `runoff.py` in
+How it works (`erode.py`, `waters.py`, `courses.py`, `tiles.py` and `runoff.py` in
 [`tools/worldgen/`](../../tools/worldgen/build_ground.py)):
 
 - **Erosion with [Landlab](https://landlab.github.io/)**, as in
@@ -205,7 +206,9 @@ How it works (`erode.py`, `waters.py`, `tiles.py` and `runoff.py` in
   `--memory` (16 GB if not given) and `--jobs` set how many tiles it erodes at once.
 - **`check_ground.py`** checks what no gate does: every tile, the
   common edges, that each river lies in its bed and between its banks down to
-  its end, that lakes hold their water and have no shoals (nothing under less than 0.6 m
+  its end, that none gets narrower or shallower on its way, is as wide at its source as at
+  its end, turns sharply or crosses itself, that the fixed points are dry, that lakes
+  hold their water and have no shoals (nothing under less than 0.6 m
   of water 56 m from the shore), the coast, that the highest peak is
   within 5 % of the coarse map's, that no place on the line of a pass is as steep as
   45°, and that at least 70 % of the mountains is under 45°: of the 2 × 2 km of the
@@ -228,6 +231,55 @@ $D/uv/bin/uv pip install --python $D/ground/bin/python -r tools/worldgen/require
 Its tests,
 [`tests/assets/test_worldgen_ground.gd`](../../tests/assets/test_worldgen_ground.gd),
 build a small island, and are pending without that environment, as in CI.
+
+#### The rivers
+
+A river starts small and grows with the land that drains into it, and it winds (#290). Until
+then each was 14 m wide and 1.5 m deep from its source to its mouth. The code is
+[`courses.py`](../../tools/worldgen/courses.py); it works on the coarse map, because the
+erosion needs the beds before it begins.
+
+- **How much water**: a flood rises over the coarse map from the sea, the lakes and the
+  rivers, and each pixel drains to what reaches it first. A river has all the land beside it
+  so far, takes a clear step where another joins it, and starts with all that ran into the
+  lake when it leaves one.
+- **How wide and deep**: `width_of()` and `depth_of()` make the size of that land alone, so
+  they hold for any smaller stream too. The width goes by its root, about 6 m for 1 km², and
+  the depth by the width. Real figures would give narrow rivers on so small a continent, so
+  these are exaggerated. A river never gets narrower on its way, not in a gorge either.
+- **The mouth** gets wider over the last stretch, and once more right before the coast.
+  The bed goes on under the sea.
+- **The course** is the approved one without the steps of its pixels, in bends whose length
+  goes by the width (13 times), and in longer ones through the valley. Where a river falls
+  fast it is straighter. It keeps to its valley, off ground that is much higher or lower than
+  its water, and 110 m from a fixed point, and never turns more sharply than about its own
+  width.
+- **The banks**: steep (40°, which can just be walked) along a small stream and one that falls
+  fast, and low (13°) along a big slow river.
+- **A brook on the 2 m grid**: a bed narrower than the grid would have gaps. So it is at least
+  1.4 m to either side of the line, a little more than half the diagonal of a cell: then the
+  height nearest to the line lies in it everywhere, and so does one beside each diagonal step.
+  With steep banks the water is about 3 m wide there, also where `width` says 2.4 m.
+  `build_water.py` checks every half a metre that it is not cut off.
+- **Asking for it**: `Waters.rivers_at()` when the world is built, and in the game
+  [`WaterLevel`](#the-water-level).
+
+| | At its source | At its end, or the coast | Drains |
+|---|---|---|---|
+| The River Moss | 2.4 m wide, 0.3 m deep | 55 m wide, 2.7 m deep | 36.8 km² |
+| The Gloam, out of Frosttarn | 15 m wide, 1.1 m deep | 39 m wide, 2.1 m deep | 17.9 km² |
+| The Reed River, out of Reedwater | 11 m wide, 0.9 m deep | 22 m wide, 1.4 m deep | 5.2 km² |
+| The Mirror River, out of Mirrormere | 28 m wide, 1.6 m deep | 30 m wide, 1.7 m deep | 25.7 km² |
+| The Frostwater | 2.4 m wide, 0.3 m deep | 19 m wide, 1.2 m deep | 9.9 km² |
+| The Ironwash | 2.4 m wide, 0.3 m deep | 12 m wide, 0.9 m deep | 1.2 km² |
+| The Fir Burn | 2.4 m wide, 0.3 m deep | 11 m wide, 0.8 m deep | 0.9 km² |
+| Mead Brook | 2.4 m wide, 0.3 m deep | 6.4 m wide, 0.6 m deep | 1.0 km² |
+| The Ochre Wadi | 2.4 m wide, 0.3 m deep | 5.4 m wide, 0.5 m deep | 0.7 km² |
+| Tarn Beck | 2.4 m wide, 0.3 m deep | 5.0 m wide, 0.5 m deep | 0.6 km² |
+
+The River Moss is 12 m wide at Mossbrook. The numbers are at the top of `courses.py`:
+`WIDE` for wider rivers, `MOUTH` for their mouths, `BENDS` and `VALLEY_BENDS` for how
+they wind.
 
 #### The mountains
 
@@ -296,7 +348,7 @@ each over the ones before it, with frayed borders:
 | `earth` | Slopes from about 25°, river banks, and patches in most biomes |
 | `rock` | Slopes from about 34° (all rock from 42°), and above the layout's `rock_above`, higher where it is level |
 | `snow` | Above `snow_above`, but for slopes steeper than about 44 to 54° |
-| `cobble` | River beds; later also streets |
+| `cobble` | River beds and a strip beside brooks and those that fall fast, up to where the sand of the mouth begins; later also streets |
 
 - Terrain3D blends two textures at each vertex, by the heights in them, so one
   shows through the other. The two that weigh most there are used.
@@ -448,14 +500,14 @@ tools/worldgen/build_water.py    # after build_ground.py: 4 s, and it checks its
 ```
 
 It makes the surfaces of the lakes and rivers (#268), in `world_build/water/`
-(gitignored, 14 MB), from the heights and `water.json` of the
+(gitignored, 16 MB), from the heights and `water.json` of the
 [detailed ground](#the-detailed-ground), whose environment it needs. The sea is not
 in them: that is Terrain3D's ocean mesh, with [a look of our own](#the-sea).
 
 - **The water has its vertices where the ground has them**, and goes on to the first
   ones that are dry. So it always ends inside its banks. Only the middle of a lake has
-  larger triangles. The four lakes and ten rivers are 98 meshes, one for each
-  512 × 512 m with water in it, of 437,000 triangles together.
+  larger triangles. The four lakes and ten rivers are 94 meshes, one for each
+  512 × 512 m with water in it, of 436,000 triangles together.
 - **The build checks itself**, and writes nothing if something is wrong: no water
   ends in the open, and every river has water at its level all along. After a new
   ground, build it again; the walk below says so when it is of another ground.
@@ -467,7 +519,12 @@ in them: that is Terrain3D's ocean mesh, with [a look of our own](#the-sea).
   run with the river, white where it falls fast, and clear only at the edge, so that
   the stones of a river's bed hardly show. Far away, where the ground is drawn in
   triangles wider than a river, the water is drawn slightly nearer than it is, or
-  the ground would cover it in patches.
+  the ground would cover it in patches. Its edge is then where its own depth, which each
+  vertex has, comes to nothing: without that a brook on a far slope was as wide as its mesh (#290).
+- **How fast it runs** goes by the root of its fall, and a shallow stream is held back by
+  its bed: mostly 0.3 to 1 m/s where one can swim, up to 2.5 m/s in a few places, which is
+  less than a swimmer who sprints, and up to 4 m/s in the steep brooks. At its banks a river
+  is half as fast as in its middle.
 - **How deep the water is**, for its colour and its soft edge, is measured from its
   surface, square to it, to what one sees through it (#293). Measured in height it was
   nothing where a river climbs: there the bed that one sees through the water is higher
@@ -539,14 +596,16 @@ It costs as much as the example shader did, at 1920 × 1080 on the owner's lapto
 
 ### The water level
 
-[`WaterLevel`](../../scripts/world/water_level.gd) tells where the water is (#295), as
-`GroundHeight` does for the ground: `at(place)` gives the kind of water there (sea, lake
-or river), its surface, its bed, its depth and its current, or null on dry land. Something
-is under water when it is lower than that surface.
+[`WaterLevel`](../../scripts/world/water_level.gd) tells where the water is
+(#295), as `GroundHeight` does for the ground: `at(place)` gives the kind of
+water there (sea, lake or river), its surface, its bed, its depth, its current
+and, for a river, its width, or null on dry land. Something is under water when
+it is lower than that surface.
 
-- **Lakes and rivers are looked up in the meshes that are drawn**, so it knows nothing of a
-  river's width or depth, and holds for any. A mesh is made ready when it is first asked
-  something, which takes 2 to 4 ms; after that a question takes some microseconds.
+- **Lakes and rivers are looked up in the meshes that are drawn**, so it holds
+  for any width and depth. The width is a number of each vertex. A mesh is made
+  ready when it is first asked something, which takes 2 to 4 ms; after that a
+  question takes some microseconds.
 - **The sea has the waves that one sees.** The node keeps their time and gives it to
   `sea.gdshader`, because no script can read a shader's own `TIME`. The six waves are here and in
   [`sea_swell.gdshaderinc`](../../scenes/world/sea_swell.gdshaderinc); a test compares them.

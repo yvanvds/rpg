@@ -22,10 +22,10 @@ const SKY_SIZE := 100000.0
 
 
 ## What water.json of the built [param world] says; empty when there is none, or one from
-## before the water knew how far it is from the sea (#288): that has to be built again.
+## before the water knew how wide and deep it is (#290): that has to be built again.
 static func facts(world: String) -> Dictionary:
 	var built := BuiltRegions.read_json(world.path_join("water/water.json"))
-	return built if built.has("to_sea") else {}
+	return built if "depth" in built.get("vertex", []) else {}
 
 
 ## The water of the built [param world]: a mesh for each 512 x 512 m with some in it.
@@ -44,12 +44,12 @@ static func open(world: String, level: WaterLevel = null) -> Node3D:
 		arrays[Mesh.ARRAY_NORMAL] = file.get_buffer(count * 12).to_vector3_array()
 		# The way it runs, in m/s east and south.
 		arrays[Mesh.ARRAY_TEX_UV] = file.get_buffer(count * 8).to_vector2_array()
-		# The metres it still has to go to the sea.
-		arrays[Mesh.ARRAY_CUSTOM0] = file.get_buffer(count * 4).to_float32_array()
+		# The metres it still has to go to the sea, those that its river is wide, and its depth.
+		arrays[Mesh.ARRAY_CUSTOM0] = file.get_buffer(count * 12).to_float32_array()
 		arrays[Mesh.ARRAY_INDEX] = file.get_buffer(int(facts_of.triangles) * 12).to_int32_array()
 		var mesh := ArrayMesh.new()
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {},
-				Mesh.ARRAY_CUSTOM_R_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+				Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 		mesh.surface_set_material(0, material)
 		var part := MeshInstance3D.new()
 		part.mesh = mesh

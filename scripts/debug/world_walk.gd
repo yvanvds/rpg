@@ -61,7 +61,6 @@ var _layout := {}
 ## Id -> the level of a lake's water, and id -> a river's line.
 var _lakes := {}
 var _rivers := {}
-var _bank := 0.0
 var _place := ""
 var _list: BvList
 var _list_window: BvWindow
@@ -298,7 +297,6 @@ func _read_places() -> void:
 	for place: Dictionary in spec.get("fixed_points", []) + spec.get("features", []):
 		_layout[place.id] = place
 	var waters := BuiltRegions.read_json(world.path_join("ground/water.json"))
-	_bank = waters.get("river_reach", 0.0)
 	for lake: Dictionary in waters.get("lakes", []):
 		_lakes[lake.id] = lake.level
 	for river: Dictionary in waters.get("rivers", []):
@@ -326,8 +324,9 @@ func _view_of(id: String) -> Array[Vector2]:
 			var line: Array = _rivers[id]
 			var half := line.size() / 2
 			var here := Vector2(line[half][0], line[half][1])
-			var on := Vector2(line[mini(half + 4, line.size() - 1)][0], line[mini(half + 4, line.size() - 1)][1])
-			return [here + (on - here).normalized().orthogonal() * (_bank + 2.0), on]
+			var on := Vector2(line[mini(half + 8, line.size() - 1)][0], line[mini(half + 8, line.size() - 1)][1])
+			# The last of a point's numbers is how far from there the ground is dry.
+			return [here + (on - here).normalized().orthogonal() * (line[half][-1] + 2.0), on]
 		"mountains":
 			return [_highest(place), Vector2.ZERO]
 		"pass":

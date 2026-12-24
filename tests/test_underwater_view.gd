@@ -65,7 +65,9 @@ func _add(middle: Vector3, level: float, flow: Vector2, to_sea: float) -> void:
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(0, level, 0), Vector3(40, level, 0), Vector3(40, level, 40), Vector3(0, level, 40)])
 	arrays[Mesh.ARRAY_TEX_UV] = PackedVector2Array([flow, flow, flow, flow])
-	arrays[Mesh.ARRAY_CUSTOM0] = PackedFloat32Array([to_sea, to_sea, 0.0, 0.0] if to_sea < 100.0 else [to_sea, to_sea, to_sea, to_sea])
+	var after := 0.0 if to_sea < 100.0 else to_sea
+	# To the sea, wide and deep.
+	arrays[Mesh.ARRAY_CUSTOM0] = PackedFloat32Array([to_sea, 40.0, 2.0, to_sea, 40.0, 2.0, after, 40.0, 2.0, after, 40.0, 2.0])
 	arrays[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 0, 2, 3])
 	_water.add_mesh(middle - Vector3(20, 0, 20), AABB(Vector3(0, level, 0), Vector3(40, 0, 40)), arrays)
 

@@ -155,7 +155,11 @@ func test_rivers_lie_in_their_beds_and_lakes_hold_water() -> void:
 		for i in river.points.size():
 			var point: Array = river.points[i]
 			uphill += int(i > 0 and point[2] > river.points[i - 1][2])
-			dry += int(_height_at(tiles, point[0], point[1]) >= point[2])
+			# The nearest height is up to 1.42 m further up, where the water of a steep brook is
+			# higher too, by its fall there.
+			var above: Array = river.points[maxi(i - 1, 0)]
+			var fall := (float(above[2]) - float(point[2])) / maxf(Vector2(above[0] - point[0], above[1] - point[1]).length(), 0.01)
+			dry += int(_height_at(tiles, point[0], point[1]) >= point[2] + 1.42 * fall)
 		assert_eq(uphill, 0, "%s never runs uphill" % river.id)
 		assert_eq(dry, 0, "%s lies below its water" % river.id)
 	for lake: Dictionary in _json("island/map.json").lakes:
@@ -206,6 +210,32 @@ func test_the_check_finds_nothing_wrong_and_then_what_is() -> void:
 	assert_eq(_check("no_world")[0], 2, "without a built ground")
 
 
+## A river that gets narrower on its way, one that is as wide at its source as at its end, and
+## one with a corner (#290); and what map.json does not have.
+func test_the_check_finds_rivers_that_do_not_grow_or_turn_sharply() -> void:
+	if not _has_environment() or not _island():
+		return
+	OS.execute("cp", PackedStringArray(["-r", _scratch("island"), _scratch("odd")]))
+	var water := _json("odd/ground/water.json")
+	var rivers := {}
+	for river: Dictionary in water.rivers:
+		rivers[river.id] = river.points
+	rivers.long_river[200][3] -= 1.0
+	for point: Array in rivers.tarn_beck:
+		point[3] = 5.0
+	rivers.side_beck[20][0] += 6.0
+	var file := FileAccess.open(_scratch("odd/ground/water.json"), FileAccess.WRITE)
+	file.store_string(JSON.stringify(water))
+	file.close()
+	var result := _check("odd")
+	assert_eq(result[0], 1, result[1])
+	for problem: String in ["river \"long_river\": it gets narrower or shallower downstream at 1 points",
+			"river \"tarn_beck\": it is as wide at its source, 5.0 m, as at its end, 5.0 m", "river \"side_beck\": it turns sharply at ",
+			"river \"side_beck\": it is not where map.json has it"]:
+		assert_string_contains(result[1], problem)
+	assert_false(result[1].contains("Traceback"), result[1])
+
+
 func test_the_check_finds_mountains_that_are_too_low_or_too_steep() -> void:
 	if not _has_environment() or not _island():
 		return
@@ -239,7 +269,7 @@ func test_a_lake_gets_deeper_away_from_its_shore() -> void:
 		"grid = grids.Grid(200.0, -300.0, 2.0, 451)",  # Round the mere, 12 m deep.
 		"level, inside = max(water.lakes_at(grid), key=lambda lake: lake[1].max())",
 		"def bed(height, at=grid): return water.shape(at, np.full(at.shape, height))",
-		"high, low, still = level - bed(level + 5.0), level - bed(level - 24.0), np.isinf(water.banks(grid)[0])",
+		"high, low, still = level - bed(level + 5.0), level - bed(level - 24.0), np.isinf(water.banks(grid).most)",
 		"far = inside > 40",
 		"south, east = np.gradient(high, 2.0)",
 		"print('edge', high[(inside > 0) & (inside < 2) & still].max() < 0.6, high[inside > 0].min() > 0.399)",

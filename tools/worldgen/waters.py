@@ -1,11 +1,13 @@
 """Where the water is on the detailed ground (build_ground.py): the coast, the
 lakes and the rivers of the coarse map, and the shape they give the ground.
 
-- **A river** runs along the course that the coarse map traced, without the
-  steps of its pixels, at the levels of map.json. Its bed is RIVER_DEPTH below
-  that, RIVER_HALF_WIDTH to either side; its banks rise from there, to above
-  the water. Where the ground beside it lies lower it is raised, so the
-  water always lies between banks.
+- **A river** runs along the course that courses.py gives it, at the levels of map.json,
+  and has a width and a depth of its own at each point. Its bed is level across; its banks
+  rise from there, to above the water: steep along a small stream, and low along a big slow
+  river. Where the ground beside it lies lower it is raised, so the water always lies
+  between banks. A stream narrower than the grid can carry has a bed just wide enough to
+  have a height in it at every place along it, NARROW pixels to either side: on the 2 m
+  grid its water is some 3 m wide.
 - **A lake** has its shore where the coarse map has it, and ground above its
   level all round, but for the rivers. It gets deeper away from its shore: where
   the ground under it comes up to its level, that is pressed down to a bed that
@@ -17,15 +19,24 @@ lakes and the rivers of the coarse map, and the shape they give the ground.
 import numpy as np
 from scipy import ndimage
 
+import courses
 import grids
 import noise
 import runoff
 import terrain
+from courses import DEPTH, WIDTH
 
-RIVER_HALF_WIDTH = 7.0  # metres: of the bed, which is level across
-RIVER_DEPTH = 1.5
-BANK = 0.5  # tangent of a river's banks
-BANK_REACH = 120.0  # metres from a river within which it shapes the ground
+PIXEL = 2.0  # metres: of the detailed ground
+# How far a river's bed goes to either side at least, in pixels: more than half the
+# diagonal of one, so that the line of a river is never farther from a height in its bed.
+NARROW = 0.72
+# Tangents of a river's banks: of a big slow river, and of a small stream or one that
+# falls fast. A bank can always be walked out of.
+LOW_BANK, STEEP_BANK = 0.24, 0.85
+SMALL = (3.0, 16.0)  # metres wide: a small stream, and a river that no longer is
+STEEP_FOR, VALLEY_SIDE = 4.0, 0.5  # metres from its bed that a bank stays that steep, and how steep it may still be then
+STEEP_FALL = 0.12  # tangent: a river that falls so much has the steepest banks
+BANK_REACH = 120.0  # metres from its water within which a river shapes the ground
 VALLEY = 30.0  # metres from its bed from where the ground may rise ever more steeply,
 STEEPER = 0.012  # by this times the square of the metres past that: no cliff at BANK_REACH
 RISE = 0.3  # metres: how far the ground beside water is above it, at least
@@ -46,31 +57,21 @@ COAST_STEP = 0.05  # metres: how far land is above the sea and sea bed below it,
 FAST = 0.02  # tangent: a river that falls more than this is fast
 
 
-def _line(river, world, lines):
-    """The points [x, z, level, fall] of a river, about every 8 m. Its level at
-    each cell of the coarse map is what map.json has."""
-    cells, levels = list(river.cells), list(river.levels)
-    row, column = divmod(cells[0], world.size)
-    # An outflow starts in its lake, not beside it.
-    for beside in ((r, c) for r in range(row - 1, row + 2) for c in range(column - 1, column + 2)):
-        number = world.water[beside]
-        if number > 0 and abs(world.lake_levels[number] - levels[0]) < 1e-6:
-            cells, levels = [beside[0] * world.size + beside[1], *cells], [levels[0], *levels]
-            break
-    points = np.array([[*world.place_of(cell), level] for cell, level in zip(cells, levels)])
-    halfway = np.arange(2 * len(points) - 1) / 2
-    points = np.stack([np.interp(halfway, np.arange(len(points)), points[:, i]) for i in range(3)], axis=1)
-    if river.joins:
-        # The other river's course has been smoothed too: end in it, not beside it.
-        other = lines[river.joins.feature["id"]]
-        at = np.argmin(np.hypot(*(other[:, :2] - points[-1, :2]).T))
-        points[-1, :2] = other[at, :2]
-    ends = points[[0, -1], :2].copy()
-    points[:, :2] = ndimage.gaussian_filter1d(points[:, :2], 5.0, axis=0, mode="nearest")
-    points[[0, -1], :2] = ends
-    along = np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(points[:, :2], axis=0).T))]) + np.arange(len(points)) * 1e-3
-    fall = ndimage.gaussian_filter1d(-np.gradient(points[:, 2], along), 6.0)
-    return np.column_stack([points, fall])
+FAR = 1e6  # metres to a river that is not near
+BANK_SLOPE = 6  # the column of _with_banks()
+
+
+class Banks:
+    """How the rivers shape the ground of a grid: what it is at [most]; what it is at
+    [least], before it is cut down to the first; how low the streams beside a river can lie
+    ([base]), which is about its bed, and lower beside a river that falls fast; the same as
+    [least], but down at the bed ([low]); which places are [beds]; and which are beds of
+    [slow] rivers."""
+
+    def __init__(self, shape):
+        self.most = np.full(shape, np.inf)
+        self.least, self.base, self.low = (np.full(shape, -np.inf) for _ in range(3))
+        self.beds, self.slow = np.zeros(shape, bool), np.zeros(shape, bool)
 
 
 class Waters:
@@ -85,13 +86,8 @@ class Waters:
         self.lakes = [(lake["id"], float(world.lake_levels[number]),
                        grids.Layer(coarse, np.maximum(world.lake_insides[number], -terrain.LAKE_MARGIN)))
                       for number, lake in enumerate(world.lakes, 1)]
-        self.rivers = {}
-        left = list(world.rivers)
-        while left:
-            # A river that joins another comes after it.
-            river = next(r for r in left if not r.joins or r.joins.feature["id"] in self.rivers)
-            self.rivers[river.feature["id"]] = _line(river, world, self.rivers)
-            left.remove(river)
+        # By id: the points of courses.COLUMNS, and more, as in _with_banks().
+        self.rivers = {river.feature["id"]: _with_banks(river.line) for river in world.rivers}
 
     def land(self, grid):
         """Which places of [grid] are land, lakes and rivers included."""
@@ -101,54 +97,55 @@ class Waters:
         """For each lake: (its level, metres inside its shore)."""
         return [(level, inside.at(grid)) for _, level, inside in self.lakes]
 
-    def banks(self, grid):
-        """How the rivers shape the ground: (what it is at most; what it is at
-        least, before it is cut down to the first; how low the streams
-        beside it can lie, which is about its bed, and lower beside a river that
-        falls fast; which places are beds; and which are beds of slow rivers). A
-        bed is at least 1.5 pixels wide."""
-        half = max(RIVER_HALF_WIDTH, 0.75 * grid.pixel)
-        edge = half + (RIVER_DEPTH + RISE) / BANK
-        most = np.full(grid.shape, np.inf)
-        least, base = np.full(grid.shape, -np.inf), np.full(grid.shape, -np.inf)
-        beds, slow = np.zeros(grid.shape, bool), np.zeros(grid.shape, bool)
+    def rivers_at(self, grid, reach):
+        """For each river near [grid]: (metres to its middle, FAR beyond [reach] from its
+        water; and its level, width, depth, fall and the slope of its banks there)."""
         for line in self.rivers.values():
-            low, high = line[:, :2].min(axis=0) - BANK_REACH, line[:, :2].max(axis=0) + BANK_REACH
-            last = (grid.count - 1) * grid.pixel
-            if low[0] > grid.x0 + last or low[1] > grid.z0 + last or high[0] < grid.x0 or high[1] < grid.z0:
-                continue
-            away, level, fall = runoff.along_line(line, float(grid.x0), float(grid.z0), float(grid.pixel), grid.count, BANK_REACH)
+            if runoff.is_near(line, grid.x0, grid.z0, grid.pixel, grid.count, reach + line[:, WIDTH].max() / 2):
+                away, values = runoff.along_line(line, float(grid.x0), float(grid.z0), float(grid.pixel), grid.count,
+                                                 float(reach + line[:, WIDTH].max() / 2))
+                values[np.isinf(away)], away[np.isinf(away)] = 1.0, FAR  # numbers that one can calculate with
+                yield away, *np.moveaxis(values, -1, 0)
+
+    def banks(self, grid):
+        """How the rivers shape the ground of [grid]: its Banks."""
+        found = Banks(grid.shape)
+        for away, level, width, depth, fall, slope in self.rivers_at(grid, BANK_REACH):
+            half = _bed(width, depth, slope, grid.pixel)
+            edge = half + (depth + RISE) / slope
             up = np.maximum(away - half, 0.0)
-            bank = level - RIVER_DEPTH + BANK * up + STEEPER * np.maximum(up - VALLEY, 0.0) ** 2
-            most = np.minimum(most, bank)
-            near = np.isfinite(away)
-            raised = np.minimum(bank, level + RISE - (BEHIND_BANK + np.maximum(fall, 0.0)) * np.maximum(away - edge - CROWN, 0.0))[near]
-            least[near] = np.maximum(least[near], raised)
-            base[near] = np.maximum(base[near], level[near] - RIVER_DEPTH - 2.0 * np.maximum(fall[near], 0.0) * away[near])
-            beds |= away <= half
-            slow |= (away <= half) & (fall < FAST)
-        return most, least, base, beds, slow
+            near = away < FAR
+            rise = slope * up - np.maximum(slope - VALLEY_SIDE, 0.0) * np.maximum(up - STEEP_FOR, 0.0)
+            bank = np.where(near, level - depth + rise + STEEPER * np.maximum(up - VALLEY, 0.0) ** 2, np.inf)
+            found.most = np.minimum(found.most, bank)
+            fall = np.maximum(fall, 0.0)
+            raised = np.minimum(bank, level + RISE - (BEHIND_BANK + fall) * np.maximum(away - edge - CROWN, 0.0))
+            for name, height in (("least", raised), ("low", raised - depth - RISE), ("base", level - depth - 2.0 * fall * away)):
+                setattr(found, name, np.maximum(getattr(found, name), np.where(near, height, -np.inf)))
+            found.beds |= away <= half
+            found.slow |= (away <= half) & (fall < FAST)
+        return found
 
     def level_at(self, grid):
         """The level of the water at each place where the layout has any, and
         NaN elsewhere. The ground is under water where it lies below that."""
         level = np.where(self.land(grid), np.nan, self.sea_level)
-        for line in self.rivers.values():
-            away, river, _ = runoff.along_line(line, float(grid.x0), float(grid.z0), float(grid.pixel), grid.count,
-                                               RIVER_HALF_WIDTH + RIVER_DEPTH / BANK)
-            level = np.where(np.isfinite(away), np.fmax(level, river), level)
+        for away, river, width, depth, _, slope in self.rivers_at(grid, 2 * NARROW * PIXEL):
+            level = np.where(away <= _bed(width, depth, slope, PIXEL) + depth / slope, np.fmax(level, river), level)
         for lake, inside in self.lakes_at(grid):
             level = np.where(inside > 0, lake, level)
         return level
 
     def describe(self):
-        """What water.json holds."""
+        """What water.json holds. The last column of a river is how many metres from its line
+        the ground is above its water, on both sides."""
+        def points(line):
+            reach = _bed(line[:, WIDTH], line[:, DEPTH], line[:, BANK_SLOPE], PIXEL) + (line[:, DEPTH] + RISE) / line[:, BANK_SLOPE] + CROWN / 2
+            return [[*point, round(float(bank), 2)] for point, bank in zip(courses.points_of(line[:, :5]), reach)]
+
         return {
-            "river_half_width": RIVER_HALF_WIDTH, "river_depth": RIVER_DEPTH,
-            # Metres from a river's line where the ground is above its water, on both sides.
-            "river_reach": round(RIVER_HALF_WIDTH + (RIVER_DEPTH + RISE) / BANK + CROWN / 2, 3),
-            "rivers": [{"id": name, "points": [[round(float(v), 3) for v in point[:3]] for point in line]}
-                       for name, line in sorted(self.rivers.items())],
+            "river_columns": [*courses.COLUMNS, "bank"],
+            "rivers": [{"id": name, "points": points(line)} for name, line in sorted(self.rivers.items())],
             "lakes": [{"id": name, "level": round(level, 3)} for name, level, _ in self.lakes],
         }
 
@@ -180,12 +177,29 @@ class Waters:
             if here.any():
                 height = np.where(here, level - self._lake_depth(grid, inside, depth, level - height), height)
             lake |= here
-        most, least, *_ = self.banks(grid)
-        height = np.where(land & ~lake, np.maximum(height, least), height)
-        return np.minimum(height, most).astype(np.float32)
+        banks = self.banks(grid)
+        height = np.where(land & ~lake, np.maximum(height, banks.least), height)
+        return np.minimum(height, banks.most).astype(np.float32)
 
 
 def shore_height(level, inside):
     """How high the ground beside a lake is at least: a low bank all round,
     which falls off to the ground behind it."""
     return level + RISE - BEHIND_SHORE * np.maximum(-inside - SHORE, 0.0)
+
+
+def _with_banks(line):
+    """[line], and at each point the fall of its water and the slope of its banks, both
+    as tangents: steep along a small stream and one that falls fast, low along a big slow
+    one."""
+    fall = courses.fall_of(line)
+    small = 1.0 - noise.smoothstep((line[:, WIDTH] - SMALL[0]) / (SMALL[1] - SMALL[0]))
+    slope = LOW_BANK + (STEEP_BANK - LOW_BANK) * np.maximum(small, noise.smoothstep(fall / STEEP_FALL))
+    return np.column_stack([line, fall, slope])
+
+
+def _bed(width, depth, slope, pixel):
+    """How far the bed of a river goes to either side, before it rises to its banks: so that
+    the water is as wide as it should be, but at least so far that the bed of a small stream
+    has no gaps on a grid of this [pixel]."""
+    return np.maximum(width / 2 - depth / slope, NARROW * pixel)

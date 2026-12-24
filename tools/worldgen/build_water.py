@@ -19,7 +19,8 @@ The water has its vertices where the ground has them, 2 m apart, and goes on to 
 first ones that are dry; so it ends inside its banks, wherever those are. Only the
 middle of a lake has larger triangles. Each vertex also has the way its water runs,
 in m/s: nothing in a lake. And it has how many metres the water still has to go before
-it is down in the reach of the waves, where water.gdshader lets it fade into the sea.
+it is down in the reach of the waves, where water.gdshader lets it fade into the sea,
+how wide its river is there, and how deep it is, below 0 where the ground is higher.
 
 Then it checks its own work: that no water ends in the open, and that each river
 has water at its level all along. The same input gives the same bytes. It needs the
@@ -49,6 +50,8 @@ import runoff  # noqa: E402
 import tiles as tile_files  # noqa: E402
 
 REPO = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+COLUMNS = ["x", "z", "level", "width", "depth", "bank"]  # of the points of a river in water.json
+LEVEL, WIDTH, DEPTH, BANK = 2, 3, 4, 5
 CELLS = 256  # along a mesh, as along a region of build_regions.py
 BLOCK = 8  # cells along a square in the middle of a lake that is one piece
 LAKE_REACH = 16.0  # metres from the coarse map's lake where its shore can lie: a pixel
@@ -57,6 +60,8 @@ SLACK = 0.01  # metres
 FAR = 1000.0  # metres to the sea, for water that is farther from it or never gets there
 # How fast a river runs: by the root of its fall, in m/s.
 SPEED, SLOWEST, FASTEST = 7.0, 0.3, 4.0
+SPEED_DEPTH = 1.5  # metres deep: so fast in water of that depth, slower where it is shallower
+SLOWER = 0.5  # how much slower at its banks than in its middle
 
 
 class Water:
@@ -70,8 +75,9 @@ class Water:
         self.pixel, self.sea_level = self.tiles.pixel, self.ground["sea_level"]
         with open(os.path.join(world, "ground", "water.json"), encoding="utf-8") as f:
             facts = json.load(f)
-        self.reach = facts["river_reach"]
-        self.rivers = [(river["id"], *_courses(np.array(river["points"]), self.sea_level)) for river in facts["rivers"]]
+        if facts.get("river_columns") != COLUMNS:
+            raise ValueError("its water.json is of an earlier tool")
+        self.rivers = [(river["id"], _course(np.array(river["points"]), self.sea_level)) for river in facts["rivers"]]
         self._read_lakes(world, facts["lakes"])
 
     def _read_lakes(self, world, lakes):
@@ -101,60 +107,64 @@ class Water:
     def at(self, grid):
         """(the ground; the level of the water, on and just beside it, and NaN
         elsewhere; which places are under water; the way it runs; and the metres that
-        it still has to go to the sea) at [grid]."""
+        it still has to go to the sea and those that it is wide, as a last axis) at [grid]."""
         height = self.tiles.read(grid)
         beside = np.sqrt(2) * self.pixel + 1e-6
-        level = np.full(grid.shape, np.nan)
+        level, just_beside = np.full(grid.shape, np.nan), np.full(grid.shape, np.nan)
+        wet = np.zeros(grid.shape, bool)
         flow, nearest = np.zeros((*grid.shape, 2)), np.full(grid.shape, np.inf)
-        to_sea = np.full(grid.shape, FAR)
-        for _, line, course in self.rivers:
-            if not _near(line, grid, self.reach + beside):
+        to_sea, width = np.full(grid.shape, FAR), np.zeros(grid.shape)
+        in_river = np.zeros(grid.shape, bool)
+        for _, line in self.rivers:
+            reach = float(line[:, BANK].max() + beside)
+            if not runoff.is_near(line, grid.x0, grid.z0, grid.pixel, grid.count, reach):
                 continue
-            where = float(grid.x0), float(grid.z0), float(grid.pixel), grid.count, float(self.reach + beside)
-            away, river, left = runoff.along_line(line, *where)
-            _, east, south = runoff.along_line(course, *where)
+            away, values = runoff.along_line(line, float(grid.x0), float(grid.z0), float(grid.pixel), grid.count, reach)
+            river, across, _, bank, left, east, south = np.moveaxis(values, -1, 0)
+            away = np.where(away <= bank + beside, away, np.inf)
             # Where two rivers meet, the higher one runs down into the other.
-            level = np.where(np.isfinite(away), np.fmax(level, river), level)
-            flow = np.where((away < nearest)[..., None], np.stack([east, south], axis=-1), flow)
-            to_sea = np.where(away < nearest, left, to_sea)
-            nearest = np.minimum(nearest, away)
-        wet = (nearest <= self.reach) & (height < level)
+            level = np.where(away <= bank, np.fmax(level, river), level)
+            just_beside = np.where(np.isfinite(away), np.fmax(just_beside, river), just_beside)
+            wet |= (away <= bank) & (height < river)
+            in_river |= away <= bank
+            # Slower towards its banks. Of two rivers, the one that it lies farthest in.
+            pace = 1.0 - SLOWER * np.minimum(2 * away / across, 1.0) ** 2
+            mine = away - across / 2 < nearest
+            flow = np.where(mine[..., None], np.stack([east * pace, south * pace], axis=-1), flow)
+            to_sea, width = np.where(mine, left, to_sea), np.where(mine, across, width)
+            nearest = np.where(mine, away - across / 2, nearest)
+        level = np.where(np.isnan(level), just_beside, level)
         for lake, about, water, core in self.lakes:
             mine, theirs = _overlap(grid, about)
             if mine is None:
                 continue
             water, core = water[theirs], core[theirs]
             # Outside the lake a river has its own level, up to its banks.
-            here = ndimage.binary_dilation(water, np.ones((3, 3))) & (core | ~(nearest[mine] <= self.reach))
+            here = ndimage.binary_dilation(water, np.ones((3, 3))) & (core | ~in_river[mine])
             level[mine] = np.where(here, lake, level[mine])
             flow[mine] = np.where((here & core)[..., None], 0.0, flow[mine])
             to_sea[mine] = np.where(here & core, FAR, to_sea[mine])
+            width[mine] = np.where(here & core, 0.0, width[mine])
             wet[mine] = np.where(here, water, wet[mine])
-        return height, level, wet, flow, to_sea
+        return height, level, wet, flow, np.stack([to_sea, width], axis=-1)
 
 
-def _courses(points, sea_level):
-    """The line of a river twice, as runoff.along_line() takes it: with its level and the
-    metres it still has to go to the sea, and with the way it runs, in m/s east and
-    south."""
+def _course(points, sea_level):
+    """The line of a river as runoff.along_line() takes it: its points, and the metres it still
+    has to go to the sea and the way it runs in its middle, in m/s east and south."""
     steps = np.hypot(*np.diff(points[:, :2], axis=0).T)
     along = np.concatenate([[0.0], np.cumsum(np.maximum(steps, 1e-3))])
-    fall = np.maximum(ndimage.gaussian_filter1d(-np.gradient(points[:, 2], along), 2.0), 0.0)
+    fall = np.maximum(ndimage.gaussian_filter1d(-np.gradient(points[:, LEVEL], along), 16.0 / max(steps.mean(), 1e-3)), 0.0)
     way = np.gradient(points[:, :2], along, axis=0)
     way /= np.maximum(np.hypot(*way.T), 1e-6)[:, None]
-    speed = np.clip(SPEED * np.sqrt(fall), SLOWEST, FASTEST)
+    # Shallow water is held back by its bed.
+    speed = np.clip(SPEED * np.sqrt(fall) * np.cbrt(points[:, DEPTH] / SPEED_DEPTH), SLOWEST, FASTEST)
     # To its last point above the waves, so that it is 0 wherever the river may end.
-    above = np.flatnonzero(points[:, 2] > sea_level + WAVES)
+    above = np.flatnonzero(points[:, LEVEL] > sea_level + WAVES)
     to_sea = np.full(len(points), FAR)
     if len(above) < len(points):
         to_sea = np.clip(along[above[-1] if len(above) else 0] - along, 0.0, FAR)
-    return np.column_stack([points, to_sea]), np.column_stack([points[:, :2], way * speed[:, None]])
-
-
-def _near(line, grid, reach):
-    low, high = line[:, :2].min(axis=0) - reach, line[:, :2].max(axis=0) + reach
-    last = (grid.count - 1) * grid.pixel
-    return low[0] <= grid.x0 + last and low[1] <= grid.z0 + last and high[0] >= grid.x0 and high[1] >= grid.z0
+    return np.column_stack([points, to_sea, way * speed[:, None]])
 
 
 def _overlap(grid, other):
@@ -188,11 +198,11 @@ def _slope(level, axis):
 
 def make_mesh(water, x0, z0):
     """The water of the square whose north-west corner is (x0, z0): (its vertices from
-    that corner, their normals, their flow, their metres to the sea, its triangles, and
-    where it ends in the open), or None without any."""
+    that corner, their normals, their flow, their metres to the sea, width of the river and depth, its
+    triangles, and where it ends in the open), or None without any."""
     # With a block more on every side, to know the neighbours.
     grid = grids.Grid(x0, z0, water.pixel, CELLS + 1).grown(BLOCK * water.pixel)
-    height, level, wet, flow, to_sea = water.at(grid)
+    height, level, wet, flow, course = water.at(grid)
     if not wet.any():
         return None
     filled = _of_cells(wet, np.logical_or) & _of_cells(np.isfinite(level), np.logical_and)
@@ -234,7 +244,8 @@ def make_mesh(water, x0, z0):
     vertices = np.stack([(c - BLOCK) * water.pixel, level[r, c], (r - BLOCK) * water.pixel], axis=1)
     normals = np.stack([-_slope(level, 1)[r, c] / water.pixel, np.ones(len(used)), -_slope(level, 0)[r, c] / water.pixel], axis=1)
     normals /= np.linalg.norm(normals, axis=1)[:, None]
-    return (vertices, normals, flow[r, c], to_sea[r, c], triangles.reshape(-1, 3)), open_ends[own, own]
+    course = np.column_stack([course[r, c], level[r, c] - height[r, c]])
+    return (vertices, normals, flow[r, c], course, triangles.reshape(-1, 3)), open_ends[own, own]
 
 
 def _block(number, whole, row, column):
@@ -251,25 +262,33 @@ def _block(number, whole, row, column):
 
 
 def dry_places(water):
-    """The points of the rivers without water at their level."""
+    """The places in the middle of the rivers, every half a metre, without water at their
+    level. What is nearest to the middle must be under water, and where the river goes on
+    diagonally, one of the two beside that too: then it is never cut off, however narrow."""
     found = []
-    for name, line, _ in water.rivers:
-        for x, z, river, _ in line:
-            if river <= water.sea_level + WAVES:
-                continue
-            corner = [np.floor(v / water.pixel) * water.pixel for v in (x, z)]
-            _, level, wet, *_ = water.at(grids.Grid(*corner, water.pixel, 2))
-            # Between two points it falls by that much at most, on the way to a corner.
-            slack = 0.05 + 3 * water.pixel * _steepest(line, x, z)
-            if not wet.all() or np.abs(level - river).max() > slack:
-                found.append((name, x, z))
+    for name, line in water.rivers:
+        along = np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(line[:, :2], axis=0).T))])
+        at = np.arange(0.0, along[-1], 0.5)
+        x, z, river = (np.interp(at, along, line[:, i]) for i in (0, 1, LEVEL))
+        c, r = (np.rint(v / water.pixel).astype(int) for v in (x, z))
+        side = 64  # In pieces, as the ground is large.
+        dry = np.zeros(len(at), bool)
+        for piece in np.unique(np.stack([c // side, r // side], axis=1), axis=0):
+            here = np.flatnonzero((c // side == piece[0]) & (r // side == piece[1]))
+            first_c, first_r = piece * side - 1
+            _, level, wet, *_ = water.at(grids.Grid(first_c * water.pixel, first_r * water.pixel, water.pixel, side + 2))
+            after = np.minimum(here + 1, len(at) - 1)
+            a, b, to_a, to_b = r[here] - first_r, c[here] - first_c, r[after] - first_r, c[after] - first_c
+            # Between two places it falls by that much at most, on the way to a vertex.
+            slack = 0.05 + 2 * water.pixel * _steepest(river, 0.5)[here]
+            dry[here] = ~wet[a, b] | ~(wet[a, to_b] | wet[to_a, b]) | (np.abs(level[a, b] - river[here]) > slack)
+        found += [(name, x[i], z[i]) for i in np.flatnonzero(dry & (river > water.sea_level + WAVES))]
     return found
 
 
-def _steepest(line, x, z):
-    near = np.hypot(line[:, 0] - x, line[:, 1] - z) < 30
-    steps = np.hypot(*np.diff(line[near, :2], axis=0).T)
-    return float(np.max(np.abs(np.diff(line[near, 2])) / np.maximum(steps, 1.0), initial=0.0))
+def _steepest(levels, step):
+    """The steepest fall within 15 m of each of the places of a river, [step] metres apart."""
+    return ndimage.maximum_filter1d(np.abs(np.gradient(levels, step)), 2 * round(15.0 / step) + 1)
 
 
 def build(world):
@@ -288,9 +307,9 @@ def build(world):
                 problems.append((corner[0] + column * water.pixel, corner[1] + row * water.pixel))
             if mesh is None:
                 continue
-            vertices, normals, flow, to_sea, triangles = mesh
+            vertices, normals, flow, course, triangles = mesh
             meshes.append({"at": corner, "vertices": len(vertices), "triangles": len(triangles)})
-            parts += [vertices.astype("<f4"), normals.astype("<f4"), flow.astype("<f4"), to_sea.astype("<f4"), triangles.astype("<i4")]
+            parts += [vertices.astype("<f4"), normals.astype("<f4"), flow.astype("<f4"), course.astype("<f4"), triangles.astype("<i4")]
     dry = dry_places(water)
     for x, z in problems[:10]:
         print(f"{PROG}: the water ends in the open at ({x:g}, {z:g})", file=sys.stderr)
@@ -306,7 +325,7 @@ def build(world):
     with open(os.path.join(out, "water.bin"), "wb") as f:
         for part in parts:
             f.write(part.tobytes())
-    facts = {"ground": water.ground["input"], "sea_level": water.sea_level, "to_sea": True, "meshes": meshes}
+    facts = {"ground": water.ground["input"], "sea_level": water.sea_level, "vertex": ["place", "normal", "flow", "to_sea", "width", "depth"], "meshes": meshes}
     with open(os.path.join(out, "water.json.part"), "w", encoding="utf-8") as f:
         json.dump(facts, f, indent=1)
         f.write("\n")

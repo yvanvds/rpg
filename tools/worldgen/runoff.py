@@ -137,13 +137,20 @@ def limit_slope(height, pixel, steepest):
     return h
 
 
+def is_near(points, x0, z0, pixel, count, reach):
+    """Whether any place of a grid can lie within [reach] metres of the line through [points]."""
+    low, high = points[:, :2].min(axis=0) - reach, points[:, :2].max(axis=0) + reach
+    last = (count - 1) * pixel
+    return bool(low[0] <= x0 + last and low[1] <= z0 + last and high[0] >= x0 and high[1] >= z0)
+
+
 @njit(cache=True)
 def along_line(points, x0, z0, pixel, count, reach):
     """For the pixels of a grid: (metres to the nearest place on the line
-    through [points], infinity beyond [reach]; and the third and the fourth
-    value of the points there)."""
-    distance = np.full((count, count), np.inf)
-    third, fourth = np.zeros((count, count)), np.zeros((count, count))
+    through [points], infinity beyond [reach]; and, as a last axis, all the values that the
+    points have there after their x and z)."""
+    more = points.shape[1] - 2
+    distance, values = np.full((count, count), np.inf), np.zeros((count, count, more))
     for i in range(len(points) - 1):
         a, b = points[i], points[i + 1]
         c0 = max(int(np.floor((min(a[0], b[0]) - reach - x0) / pixel)), 0)
@@ -161,6 +168,19 @@ def along_line(points, x0, z0, pixel, count, reach):
                 d = np.sqrt(ox * ox + oz * oz)
                 if d <= reach and d < distance[r, c]:
                     distance[r, c] = d
-                    third[r, c] = a[2] + t * (b[2] - a[2])
-                    fourth[r, c] = a[3] + t * (b[3] - a[3])
-    return distance, third, fourth
+                    for k in range(more):
+                        values[r, c, k] = a[2 + k] + t * (b[2 + k] - a[2 + k])
+    return distance, values
+
+
+@njit(cache=True)
+def mark_near(marked, points, x0, z0, pixel):
+    """Marks the pixels of the square mask [marked] that lie as near to one of [points] as its
+    third value says, in metres."""
+    count = len(marked)
+    for i in range(len(points)):
+        x, z, reach = points[i]
+        for r in range(max(int(np.ceil((z - reach - z0) / pixel)), 0), min(int((z + reach - z0) / pixel) + 1, count)):
+            for c in range(max(int(np.ceil((x - reach - x0) / pixel)), 0), min(int((x + reach - x0) / pixel) + 1, count)):
+                if (x0 + c * pixel - x) ** 2 + (z0 + r * pixel - z) ** 2 <= reach * reach:
+                    marked[r, c] = True

@@ -26,6 +26,8 @@ const RIVER_Z := -100.0
 const RIVER_LEVEL := 12.0
 ## The river's water runs east, in m/s.
 const RIVER_SPEED := 1.2
+## For each corner of its water: metres to the sea, wide and deep.
+static var COURSE := PackedFloat32Array([1000.0, 20.0, 1.5, 1000.0, 20.0, 1.5, 1000.0, 20.0, 1.5, 1000.0, 20.0, 1.5])
 
 var _walk: Node3D
 var _ticks := Engine.physics_ticks_per_second
@@ -75,8 +77,8 @@ func _build(world: String) -> void:
 		for rx in range(-1, 1):
 			_region(Vector2i(rx, rz)).save(_scratch(world.path_join("terrain")).path_join(Terrain3DUtil.location_to_filename(Vector2i(rx, rz))))
 	_write(world.path_join("terrain/terrain.json"), {"spacing": SPACING, "region_size": SIZE, "regions": 4, "sea_level": 0.0, "ground": "small"})
-	_write(world.path_join("ground/water.json"), {"river_reach": 12.6, "lakes": [{"id": "mere", "level": LAKE_LEVEL}],
-			"rivers": [{"id": "beck", "points": range(-500, 200, 10).map(func(x: int) -> Array: return [x, RIVER_Z, RIVER_LEVEL])}]})
+	_write(world.path_join("ground/water.json"), {"river_columns": ["x", "z", "level", "width", "depth", "bank"], "lakes": [{"id": "mere", "level": LAKE_LEVEL}],
+			"rivers": [{"id": "beck", "points": range(-500, 200, 10).map(func(x: int) -> Array: return [x, RIVER_Z, RIVER_LEVEL, 20, 1.5, 12.6])}]})
 	_write("layout.json", {"fixed_points": [{"id": "village", "name": "Village", "at": [-60, 40]}], "features": [
 		{"id": "land", "type": "coast", "name": "Land", "center": [200, 0], "radius": 500},
 		{"id": "tops", "type": "mountains", "name": "Tops", "width": 200, "line": [[100, -330], [200, -330]]},
@@ -94,9 +96,9 @@ func _build(world: String) -> void:
 		var corners := PackedVector3Array([Vector3(0, water[1], 0), Vector3(over.size.x, water[1], 0), Vector3(over.size.x, water[1], over.size.y), Vector3(0, water[1], over.size.y)])
 		var up := PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP])
 		file.store_buffer(corners.to_byte_array() + up.to_byte_array() + PackedVector2Array([water[2], water[2], water[2], water[2]]).to_byte_array()
-				+ PackedFloat32Array([1000.0, 1000.0, 1000.0, 1000.0]).to_byte_array() + PackedInt32Array([0, 1, 2, 0, 2, 3]).to_byte_array())
+				+ COURSE.to_byte_array() + PackedInt32Array([0, 1, 2, 0, 2, 3]).to_byte_array())
 	file.close()
-	_write(world.path_join("water/water.json"), {"ground": "small", "to_sea": true, "meshes": meshes})
+	_write(world.path_join("water/water.json"), {"ground": "small", "vertex": ["place", "normal", "flow", "to_sea", "width", "depth"], "meshes": meshes})
 
 
 func _region(place: Vector2i) -> Terrain3DRegion:
@@ -216,7 +218,7 @@ func test_every_kind_of_place_can_be_reached() -> void:
 	assert_lt(Vector2(player.global_position.x, player.global_position.z).distance_to(LAKE), 100.0)
 	assert_eq(_walk.water.get_child_count(), 2)
 	var box: AABB = _walk.water.get_child(0).global_transform * _walk.water.get_child(0).get_aabb()
-	assert_eq(_walk.water.get_child(0).mesh.surface_get_arrays(0)[Mesh.ARRAY_CUSTOM0], PackedFloat32Array([1000.0, 1000.0, 1000.0, 1000.0]), "far from the sea")
+	assert_eq(_walk.water.get_child(0).mesh.surface_get_arrays(0)[Mesh.ARRAY_CUSTOM0], COURSE, "far from the sea, and how wide and deep")
 	assert_almost_eq(box.position, Vector3(LAKE.x - 100, LAKE_LEVEL, LAKE.y - 100), Vector3.ONE * 0.01, "its water is at its level")
 
 	assert_true(_walk.go_to("tops"))

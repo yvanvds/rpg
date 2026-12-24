@@ -25,6 +25,8 @@ const WAVES: Array[Vector4] = [
 	Vector4(0.80, 0.60, 47.0, 0.085), Vector4(0.98, -0.20, 31.0, 0.07), Vector4(0.28, 0.96, 23.0, 0.055),
 	Vector4(0.60, -0.80, 17.0, 0.04), Vector4(-0.45, 0.89, 12.5, 0.03), Vector4(0.91, 0.42, 9.3, 0.02),
 ]
+## The numbers in ARRAY_CUSTOM0 for each vertex.
+const COURSE := 3
 ## Higher than any water.
 const _ABOVE := 10000.0
 ## Metres to the side where to look again when a ray slips between two triangles.
@@ -49,6 +51,8 @@ class Water:
 	var waves := 0.0
 	## The metres that a river still has to go to the sea; 0 in the sea.
 	var to_sea := INF
+	## How wide a river is here, in metres, from bank to bank; 0 in a lake and the sea.
+	var width := 0.0
 
 	## Metres from its surface to its bed.
 	func depth() -> float:
@@ -62,7 +66,8 @@ class _Mesh:
 	var vertices: PackedVector3Array
 	var normals: PackedVector3Array
 	var flow: PackedVector2Array
-	var to_sea: PackedFloat32Array
+	# COURSE for each vertex: metres to the sea, metres wide, and deep.
+	var course: PackedFloat32Array
 	var indices: PackedInt32Array
 	# Made when the mesh is first asked something: it takes some milliseconds.
 	var triangles: TriangleMesh
@@ -87,8 +92,9 @@ func _process(delta: float) -> void:
 
 
 ## Adds a mesh of a lake or a river: its place, its bounds, and the arrays of a surface,
-## whose ARRAY_TEX_UV is the way the water runs, in m/s east and south. ARRAY_CUSTOM0, one
-## float each, is the metres it still has to go to the sea; without them it is far.
+## whose ARRAY_TEX_UV is the way the water runs, in m/s east and south. ARRAY_CUSTOM0,
+## three floats each, is the metres it still has to go to the sea, those that its river is
+## wide, and its depth; without them it is far, and its width not known.
 func add_mesh(at: Vector3, bounds: AABB, arrays: Array) -> void:
 	var mesh := _Mesh.new()
 	mesh.at = at
@@ -99,7 +105,7 @@ func add_mesh(at: Vector3, bounds: AABB, arrays: Array) -> void:
 	if arrays[Mesh.ARRAY_NORMAL] != null:
 		mesh.normals = arrays[Mesh.ARRAY_NORMAL]
 	if arrays[Mesh.ARRAY_CUSTOM0] != null:
-		mesh.to_sea = arrays[Mesh.ARRAY_CUSTOM0]
+		mesh.course = arrays[Mesh.ARRAY_CUSTOM0]
 	_meshes.append(mesh)
 
 
@@ -194,8 +200,10 @@ func _fresh(place: Vector3) -> Water:
 		water.current = Vector3(flow.x, 0, flow.y)
 		if not mesh.normals.is_empty():
 			water.normal = (mesh.normals[a] * share.x + mesh.normals[b] * share.y + mesh.normals[c] * share.z).normalized()
-		if not mesh.to_sea.is_empty():
-			water.to_sea = mesh.to_sea[a] * share.x + mesh.to_sea[b] * share.y + mesh.to_sea[c] * share.z
+		if not mesh.course.is_empty():
+			water.to_sea = mesh.course[COURSE * a] * share.x + mesh.course[COURSE * b] * share.y + mesh.course[COURSE * c] * share.z
+			water.width = mesh.course[COURSE * a + 1] * share.x + mesh.course[COURSE * b + 1] * share.y \
+					+ mesh.course[COURSE * c + 1] * share.z
 		water.kind = LAKE if flow.is_zero_approx() else RIVER
 		return water
 	return null

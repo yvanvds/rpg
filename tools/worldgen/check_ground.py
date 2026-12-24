@@ -12,8 +12,10 @@ that
 - every tile is there, whole, and of the same layout and tool;
 - tiles have the same heights on their common edge;
 - every river lies in its bed, below its water and between banks, never runs
-  uphill, and ends in its lake, the sea or the river it joins, at the levels of
-  map.json;
+  uphill, and ends in its lake, the sea or the river it joins, where map.json has it;
+- no river gets narrower or shallower on its way, or is as wide at its source as at its end
+  (#290), and none has a corner or crosses itself;
+- the fixed points are dry;
 - every lake has its bed below its level, no shoals away from its shore (#274), and
   ground above its level all round;
 - the coast is where the coarse map has it;
@@ -44,14 +46,22 @@ if __name__ == "__main__":
 
 import numpy as np  # noqa: E402
 from scipy import ndimage  # noqa: E402
+from scipy.spatial import cKDTree  # noqa: E402
 
+import courses  # noqa: E402
 import grids  # noqa: E402
+import runoff  # noqa: E402
 import tiles as tile_files  # noqa: E402
+from courses import DEPTH, LEVEL, WIDTH, X, Z  # noqa: E402
 
 WALKABLE = 45.0  # degrees
 PEAK_OFF = 0.05  # how far the highest peak may be off
 CROP, CROP_WALKABLE = (-1632.0, -5728.0, 2048.0), 0.7
 SHOAL = (56.0, 0.6)  # metres from the shore from where a lake is deeper than so many metres
+BANK = 5  # the last column of a river in water.json: metres from its line to dry ground
+GROWS = 0.01  # metres that a river is wider at its end than at its source, at least
+# Degrees between two steps of a river, and the radius of a bend against its width: what is a corner.
+CORNER, TIGHT = 35.0, 0.75
 STEEP = 22.0  # degrees: ground that shows which way it faces
 REPO = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 
@@ -91,21 +101,26 @@ class Ground:
         """Where a river and its banks are."""
         near = np.zeros(self.height.shape, bool)
         for river in self.water["rivers"]:
-            near[self.cell(np.concatenate(list(_across(river, 0.0))))] = True
-        return ndimage.distance_transform_edt(~near) * self.pixel <= self.water["river_reach"] + self.pixel
+            middle = next(_across(river, 0.0))[:, [X, Z, BANK]]
+            middle[:, 2] += self.pixel
+            runoff.mark_near(near, middle, -self.half, -self.half, self.pixel)
+        return near
 
 
-def _across(river, away):
-    """The points [x, z, level] of a river about every metre, [away] metres to
-    its one side, and then to its other."""
-    points = np.array(river["points"])
+def _across(line, away):
+    """The points of the line of a river or a pass about every metre: [x, z, and what else its
+    points have], moved [away] times their last value to its one side, and then to its other."""
+    points = np.array(line["points"])
     along = np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(points[:, :2], axis=0).T))])
     at = np.arange(0.0, along[-1] + 1.0)
-    line = np.stack([np.interp(at, along, points[:, i]) for i in range(3)], axis=1)
+    line = np.stack([np.interp(at, along, column) for column in points.T], axis=1)
     way = np.gradient(line[:, :2], axis=0)
     way /= np.maximum(np.hypot(*way.T), 1e-9)[:, None]
-    for side in (-1.0, 1.0) if away else (1.0,):
-        yield np.column_stack([line[:, 0] - side * away * way[:, 1], line[:, 1] + side * away * way[:, 0], line[:, 2]])
+    for side in (-away, away) if away else (0.0,):
+        moved = line.copy()
+        moved[:, X] -= side * line[:, -1] * way[:, 1]
+        moved[:, Z] += side * line[:, -1] * way[:, 0]
+        yield moved
 
 
 def check_tiles(ground):
@@ -137,51 +152,69 @@ def check_rivers(ground):
         yield f"the rivers are not those of map.json: {', '.join(sorted(set(of_map) ^ set(lines)))}"
         return
     lakes = {lake["id"]: lake["level"] for lake in ground.map["lakes"]}
-    edge = ground.water["river_reach"]
     open_water = ndimage.binary_dilation((ground.coarse_water == 1) | (ground.coarse_water == 2), np.ones((3, 3)))
     for name, river in lines.items():
         points, coarse = np.array(river["points"]), np.array(of_map[name]["points"])
-        uphill = int((np.diff(points[:, 2]) > 0).sum())
-        # Its own points are between those of the map, which it has too.
-        gap = np.abs(np.interp(np.linspace(0, 1, len(coarse)), np.linspace(0, 1, len(points)), points[:, 2]) - coarse[:, 2]).max() \
-            if len(points) == 2 * len(coarse) - 1 else np.abs(points[2::2, 2] - coarse[:, 2]).max()
+        uphill = int((np.diff(points[:, LEVEL]) > 0).sum())
+        narrower = int((np.diff(points[:, WIDTH]) < -0.02).sum() + (np.diff(points[:, DEPTH]) < -0.02).sum())
         middle = next(_across(river, 0.0))
         # The nearest height is up to 0.71 pixels off, and more along the river in
         # a bend: a fast river is that much lower there.
-        off = ground.pixel * ndimage.maximum_filter1d(np.abs(np.gradient(middle[:, 2])), 7)
+        off = ground.pixel * ndimage.maximum_filter1d(np.abs(np.gradient(middle[:, LEVEL])), 7)
         bed = ground.height[ground.cell(middle)]
-        shallow = int((bed > middle[:, 2] - 0.8 * ground.water["river_depth"] + off).sum())
+        shallow = int((bed > middle[:, LEVEL] - 0.8 * middle[:, DEPTH] + off).sum())
         open_, checked = 0, 0
-        for bank in _across(river, edge):
-            x, z = bank[:, 0], bank[:, 1]
+        others = [next(_across(other, 0.0)) for other_name, other in lines.items() if other_name != name]
+        for bank in _across(river, 1.0):
+            x, z = bank[:, X], bank[:, Z]
             # Not where it runs into its end or out of its lake, nor where another joins it.
-            others = [np.array(other["points"])[:, :2] for other_name, other in lines.items() if other_name != name]
             clear = ~ground.coarse_at(open_water, x, z)
             for other in others:
-                clear &= _distance(bank[:, :2], other) > 2 * edge
-            open_ += int((ground.height[ground.cell(bank)][clear] < (bank[:, 2] - off)[clear]).sum())
+                away, nearest = cKDTree(other[:, :2]).query(bank[:, :2])
+                clear &= away > other[nearest, BANK] + bank[:, BANK]
+            open_ += int((ground.height[ground.cell(bank)][clear] < (bank[:, LEVEL] - off)[clear]).sum())
             checked += int(clear.sum())
-        for count, what in ((uphill, "runs uphill"), (shallow, "does not lie in a bed below its water"),
+        for count, what in ((uphill, "runs uphill"), (narrower, "gets narrower or shallower downstream"),
+                            (shallow, "does not lie in a bed below its water"),
                             (open_, f"has ground lower than its water beside it (of {checked})")):
             if count:
                 yield f"river \"{name}\": it {what} at {count} points"
-        if gap > 0.01:
-            yield f"river \"{name}\": its water is up to {gap:.2f} m off from map.json"
+        if points[-1, WIDTH] < points[0, WIDTH] + GROWS:
+            yield f"river \"{name}\": it is as wide at its source, {points[0, WIDTH]:.1f} m, as at its end, {points[-1, WIDTH]:.1f} m"
+        yield from check_bends(name, points)
+        if points.shape[0] != coarse.shape[0] or np.abs(points[:, :5] - coarse).max() > 0.01:
+            yield f"river \"{name}\": it is not where map.json has it"
         x, z = points[-1:, 0], points[-1:, 1]
         joins, ends_in = of_map[name]["joins"], of_map[name]["ends_in"]
         if joins:
-            if _distance(points[-1:, :2], np.array(lines[joins]["points"])[:, :2])[0] > 1.0:
+            if cKDTree(np.array(lines[joins]["points"])[:, :2]).query(points[-1, :2])[0] > 1.0:
                 yield f"river \"{name}\": it does not end in {joins}, which it joins"
         else:
             kind = int(ground.coarse_at(ground.coarse_water, x, z)[0])
             level = ground.sea_level if ends_in == "sea" else lakes[ends_in]
-            if kind != (1 if ends_in == "sea" else 2) or points[-1, 2] < level - 0.1 or ground.height[ground.cell(points[-1:])][0] >= level:
+            if kind != (1 if ends_in == "sea" else 2) or points[-1, LEVEL] < level - 0.1 or ground.height[ground.cell(points[-1:])][0] >= level:
                 yield f"river \"{name}\": it does not end in {ends_in}"
 
 
-def _distance(places, points):
-    """From each of [places] to the nearest of [points], in metres."""
-    return np.array([np.hypot(*(points - place).T).min() for place in places])
+def check_bends(name, points):
+    """No corner in a river, and no place where it crosses itself."""
+    turn = courses.turns(points)
+    step = np.hypot(*np.diff(points[:, :2], axis=0).T)
+    radius = (step[:-1] + step[1:]) / 2 / np.maximum(turn, 1e-9)
+    worst = int(np.argmin(radius / points[1:-1, WIDTH]))
+    sharp = int((np.degrees(turn) > CORNER).sum() + (radius < TIGHT * points[1:-1, WIDTH]).sum())
+    if sharp:
+        yield (f"river \"{name}\": it turns sharply at {sharp} points (a radius of {radius[worst]:.0f} m where it is "
+               f"{points[worst + 1, WIDTH]:.0f} m wide, at ({points[worst + 1, X]:.0f}, {points[worst + 1, Z]:.0f}))")
+    for x, z in courses.crossings(points)[:1]:
+        yield f"river \"{name}\": it crosses itself at ({x:.0f}, {z:.0f})"
+
+
+def check_fixed_points(ground):
+    for point in ground.map["fixed_points"]:
+        at = ground.cell([point["at"]])
+        if ground.by_river[at][0] or ground.height[at][0] <= ground.sea_level or ground.coarse_at(ground.coarse_water, *np.array(point["at"])[:, None])[0]:
+            yield f"fixed point \"{point['id']}\": it is in a river, a lake or the sea"
 
 
 def check_lakes(ground):
@@ -271,6 +304,11 @@ def describe(ground, crop, share):
     yield f"Of the land, {100 * float((steep < 25).mean()):.1f}% is under 25 degrees and {100 * float((steep < WALKABLE).mean()):.1f}% under 45."
     if share is not None:
         yield f"Of the {crop[2]:.0f} m square from ({crop[0]:.0f}, {crop[1]:.0f}), {100 * share:.1f}% is under 45."
+    for river in ground.map["rivers"]:
+        points = np.array(river["points"])
+        straight = max(np.hypot(*(points[0, :2] - points[-1, :2])), 1.0)
+        yield (f"River \"{river['id']}\": {points[0, WIDTH]:.1f} m wide and {points[0, DEPTH]:.1f} m deep at its source, "
+               f"{points[-1, WIDTH]:.1f} m and {points[-1, DEPTH]:.1f} m at its end; {river['length'] / straight:.2f} times as long as a straight line.")
     for pass_ in ground.map["passes"]:
         steep = ground.steep[ground.cell(next(_across(pass_, 0.0)))]
         yield f"Pass \"{pass_['id']}\": at most {steep.max():.0f} degrees along its line."
@@ -294,7 +332,7 @@ def main():
     if np.isnan(ground.height).any():
         problems.append("the rest is checked only when every tile is built")
     else:
-        problems += [problem for check in (check_rivers, check_lakes, check_coast, check_peak, check_passes) for problem in check(ground)]
+        problems += [problem for check in (check_rivers, check_fixed_points, check_lakes, check_coast, check_peak, check_passes) for problem in check(ground)]
         share = crop_walkable(ground, args.crop)
         if share is not None and share < CROP_WALKABLE:
             problems.append(f"the mountains: {100 * share:.1f}% of the square can be walked, not {100 * CROP_WALKABLE:.0f}%")

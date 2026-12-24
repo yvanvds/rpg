@@ -159,11 +159,75 @@ func test_every_river_runs_down_to_a_lake_or_the_sea() -> void:
 	assert_eq(rivers.side_beck.joins, "long_river")
 
 
+## A river grows with the land that drains into it (#290): it starts small, takes a step where
+## another joins it, starts with the water of the lake it leaves, and winds on its way.
+func test_rivers_start_small_and_grow() -> void:
+	if not _has("numpy"):
+		return
+	var layout := _small()
+	layout.features.append({"id": "tarn_out", "type": "river", "name": "Tarn Out", "source": [-800, -200]})
+	# The mere runs out into the long river, which is still small there.
+	_feature(layout, "outflow").merge({"valley": 300, "course": [[650, 150, 25], [300, 300, 20], [0, 450, 15], [100, 1600, 0]]})
+	var result := _build_layout(layout, "growing")
+	assert_eq(result[0], 0, result[1])
+	_check_rivers("growing")
+	assert_eq(_check("growing")[0], 0)
+	var map := _map("growing")
+	assert_eq(map.river_columns, ["x", "z", "level", "width", "depth"])
+	var rivers := {}
+	for river: Dictionary in map.rivers:
+		rivers[river.id] = river
+		var narrower := 0
+		var sharpest := 0.0
+		var crosses := 0
+		for i in range(1, river.points.size()):
+			var at: Array = river.points[i]
+			var before: Array = river.points[i - 1]
+			narrower += int(at[3] < before[3] or at[4] < before[4])
+			if i > 1:
+				var way := _way(river.points, i)
+				sharpest = maxf(sharpest, absf(_way(river.points, i - 1).angle_to(way)))
+				for j in range(1, i - 1):
+					crosses += int(Geometry2D.segment_intersects_segment(Vector2(at[0], at[1]), Vector2(before[0], before[1]),
+							Vector2(river.points[j][0], river.points[j][1]), Vector2(river.points[j - 1][0], river.points[j - 1][1])) != null)
+		assert_eq(narrower, 0, "%s never gets narrower or shallower" % river.id)
+		assert_lt(rad_to_deg(sharpest), 35.0, "%s has no corner" % river.id)
+		assert_eq(crosses, 0, "%s does not cross itself" % river.id)
+		assert_gt(river.points[-1][3], river.points[0][3], "%s ends wider than it starts" % river.id)
+		if river.from_lake.is_empty():
+			assert_between(river.points[0][3], 1.0, 3.0, "%s is a brook at its source" % river.id)
+			assert_between(river.points[0][4], 0.1, 0.5, "%s is ankle to knee deep there" % river.id)
+
+	# What a river has is as its width squared, less that of a spring.
+	var spring: float = rivers.long_river.points[0][3] ** 2
+	var side: Array = rivers.outflow.points[-1]
+	var main: Array = rivers.long_river.points
+	var at := range(main.size()).filter(func(i: int) -> bool: return main[i][0] == side[0] and main[i][1] == side[1])
+	assert_eq(at.size(), 1)
+	var step: float = main[at[0]][3] ** 2 - main[at[0] - 1][3] ** 2
+	assert_eq(rivers.outflow.joins, "long_river")
+	assert_gt(main[at[0]][3], 1.5 * main[at[0] - 1][3], "a clear step where another river joins it")
+	assert_almost_eq(step, side[3] ** 2 - spring, 1.5, "by what that one has")
+
+	assert_gt(main[-1][3], 6.0 * main[0][3], "from a brook to a river")
+
+	assert_eq([rivers.tarn_beck.ends_in, rivers.tarn_out.from_lake], ["tarn", "tarn"])
+	assert_gt(rivers.tarn_out.points[0][3], rivers.tarn_beck.points[-1][3], "out of the tarn runs all that ran into it")
+
+	var first := Vector2(main[0][0], main[0][1])
+	assert_gt(rivers.long_river.length / first.distance_to(Vector2(main[-1][0], main[-1][1])), 1.05, "it winds")
+
+
+func _way(points: Array, i: int) -> Vector2:
+	return Vector2(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1])
+
+
 ## Checks every river of a built map against its layers.
 func _check_rivers(out: String) -> void:
 	var map := _map(out)
 	var water: PackedByteArray = _layer(out, "water")
 	var height: PackedFloat32Array = _layer(out, "height")
+	var across := roundi(map.size / map.pixel)
 	var by_id := {}
 	for river: Dictionary in map.rivers:
 		by_id[river.id] = river
@@ -177,7 +241,11 @@ func _check_rivers(out: String) -> void:
 			var pixel := _index(map, points[i][0], points[i][1])
 			# A lake's height is its bed.
 			if water[pixel] == Water.RIVER:
-				above_ground += int(points[i][2] > height[pixel] + 0.01)
+				# Between two pixels the ground is that of neither.
+				var highest := height[pixel]
+				for near: int in [-across - 1, -across, 1 - across, -1, 1, across - 1, across, across + 1]:
+					highest = maxf(highest, height[pixel + near])
+				above_ground += int(points[i][2] > highest + 0.01)
 			if i > 0:
 				uphill += int(points[i][2] > points[i - 1][2])
 				gaps += int(Vector2(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]).length() > map.pixel * 1.5)
@@ -277,7 +345,7 @@ func test_the_check_by_hand_finds_what_is_wrong_with_a_built_world() -> void:
 	var map := _map("checked")
 	var side: Dictionary = map.rivers.filter(func(r: Dictionary) -> bool: return r.id == "side_beck")[0]
 	side.points[2][2] = 500
-	side.points.pop_back()
+	side.points = side.points.slice(0, -3)
 	map.features["77"] = "atlantis"
 	map.fixed_points[0].at = [-1900, 1900]
 	map.fixed_points.append({"id": "mossbrook", "at": [-200, 150]})

@@ -5,7 +5,7 @@ ground's height, land and sea, biomes, water, and which feature is where.
 reach round it, because every shape fades out to exactly nothing and the noise
 depends only on the position (noise.py). The reach is BEND_REACH, plus
 LAKE_MARGIN for a lake and COAST_RISE for a coast. What rivers do is the one
-exception, so it is never in the height layer: see rivers.py.
+exception, so it is never in the height layer: see rivers.py and courses.py.
 
 The steps, each in an order that does not depend on the layout's: the coast
 gives the base height; hills and mountains stand on it; passes and river
@@ -16,6 +16,7 @@ import zlib
 
 import numpy as np
 
+import courses
 import rivers
 from layout import LayoutError, bounds, label, of_type
 from noise import fractal, ridged, smoothstep
@@ -265,14 +266,15 @@ class World:
         starts = [self.bent_cell(feature["source"]) for feature in features]
         self.rivers = rivers.trace_all(features, starts, rivers.Tracer(
             self.height, self.water, self.lake_levels, self.sea_level, self.valleys))
+        courses.lay_all(self, self.rivers)
         self.water_kind = np.where(self.water == rivers.SEA, SEA, np.where(self.water > 0, LAKE, NO_WATER))
         self.water_level = np.where(self.water == rivers.SEA, self.sea_level, np.nan)
         for number, level in self.lake_levels.items():
             self.water_level[self.water == number] = level
         for river in self.rivers:
             mask = np.zeros(self.height.shape, bool)
-            for cell, level in zip(river.cells, river.levels):
-                at = divmod(cell, self.size)
+            for point in river.line:
+                at, level = self.cell_of(point), point[courses.LEVEL]
                 if self.water[at] == 0:
                     mask[at] = True
                     self.water_kind[at] = RIVER
