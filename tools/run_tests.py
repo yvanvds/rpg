@@ -184,6 +184,8 @@ TOOLS = {
         "tests": ["test_world_walk.gd"],
         "paths": ["scenes/debug/world_walk.tscn", "scripts/debug/world_walk.gd", "tools/measure_world_walk.gd",
                   "scripts/world/ground_height.gd", "scenes/world/water.gdshader", "scenes/world/water_material.tres",
+                  "scenes/world/sea.gdshader", "scenes/world/sea_colour.gdshaderinc", "scenes/world/sea_material.tres",
+                  "scenes/world/ground_depth.gdshaderinc",
                   "tools/worldgen/built_regions.gd", "tools/worldgen/built_water.gd",
                   "scripts/debug/ground_trial.gd", "scenes/world/ground_trial.gdshader",
                   "assets/ground/trial/trial_material.tres", "assets/ground/trial/trial_textures.tres"],

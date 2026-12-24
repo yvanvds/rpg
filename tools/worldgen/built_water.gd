@@ -6,27 +6,26 @@ extends RefCounted
 const BuiltRegions := preload("res://tools/worldgen/built_regions.gd")
 const MATERIAL := "res://scenes/world/water_material.tres"
 ## The rings of the ocean's mesh, each twice as wide as the one before: to the horizon.
-const OCEAN_LODS := 10
-## The ocean of Terrain3D's example material, calm and murky enough that the end of
-## the sea bed does not show. Its waves reach 0.35 m above its level at most, which
-## build_water.py counts on.
-## Its foam is the shader's shore foam: a noise, times how near the ground is behind the
-## water, less foam_height. The water is as good as clear there, so the noise has to be
-## strong enough to close into a line: with the example's (an intensity of 1.3 over a
-## shore_blend of 1 m) only its peaks came through, as white specks on the sand (#278).
-const OCEAN := {
-	"height_scale": 0.4,
-	"visible_depth": 25.0,
-	"foam_height": 1.0,
-	"foam_shore_intensity": 6.0,
-	"foam_noise_scale": 0.6,
-	"shore_blend": 0.3,
-}
+const OCEAN_LODS := 11
+## Metres between the vertices of the first ring, as in the ground, so that the edge of
+## the sea follows the beach.
+const OCEAN_SPACING := 2.0
+## The sea's look, on Terrain3D's ocean mesh. Its waves reach 0.35 m above its level at
+## most, which build_water.py counts on.
+const SEA_MATERIAL := "res://scenes/world/sea_material.tres"
+## The render layer of all of the water, and of nothing else: the lights that fill the shade
+## under SDFGI leave it out (scenes/env/world_environment.tscn), and the sky below is only
+## for it (#297).
+const LAYER := 1 << 19
+## Metres that the sky for the water reaches: past what one sees, so it has no edge.
+const SKY_SIZE := 100000.0
 
 
-## What water.json of the built [param world] says; empty when there is none.
+## What water.json of the built [param world] says; empty when there is none, or one from
+## before the water knew how far it is from the sea (#288): that has to be built again.
 static func facts(world: String) -> Dictionary:
-	return BuiltRegions.read_json(world.path_join("water/water.json"))
+	var built := BuiltRegions.read_json(world.path_join("water/water.json"))
+	return built if built.has("to_sea") else {}
 
 
 ## The water of the built [param world]: a mesh for each 512 x 512 m with some in it.
@@ -44,23 +43,59 @@ static func open(world: String) -> Node3D:
 		arrays[Mesh.ARRAY_NORMAL] = file.get_buffer(count * 12).to_vector3_array()
 		# The way it runs, in m/s east and south.
 		arrays[Mesh.ARRAY_TEX_UV] = file.get_buffer(count * 8).to_vector2_array()
+		# The metres it still has to go to the sea.
+		arrays[Mesh.ARRAY_CUSTOM0] = file.get_buffer(count * 4).to_float32_array()
 		arrays[Mesh.ARRAY_INDEX] = file.get_buffer(int(facts_of.triangles) * 12).to_int32_array()
 		var mesh := ArrayMesh.new()
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {},
+				Mesh.ARRAY_CUSTOM_R_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 		mesh.surface_set_material(0, material)
 		var part := MeshInstance3D.new()
 		part.mesh = mesh
 		part.position = Vector3(facts_of.at[0], 0, facts_of.at[1])
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		part.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		part.layers = LAYER
 		water.add_child(part)
 	return water
 
 
-## Puts the sea round [param terrain], at [param level], out to the horizon.
+## Puts the sea round [param terrain], at [param level], out to the horizon. The terrain
+## must be in the tree: only then has it read the heights that the water's look needs.
 static func add_sea(terrain: Terrain3D, level: float) -> void:
 	terrain.ocean_mesh_lods = OCEAN_LODS
-	terrain.ocean_enabled = true
+	terrain.ocean_vertex_spacing = OCEAN_SPACING
+	terrain.ocean_render_layers = LAYER
+	terrain.ocean_material = load(SEA_MATERIAL)
 	terrain.ocean_material.set_shader_parameter("sea_level", level)
-	for setting: String in OCEAN:
-		terrain.ocean_material.set_shader_parameter(setting, OCEAN[setting])
+	terrain.ocean_enabled = true
+	# The terrain keeps both by this, also before any water is there that uses the second.
+	var materials: Array[ShaderMaterial] = [terrain.ocean_material, load(MATERIAL)]
+	_show_ground(terrain, materials)
+	terrain.data.maps_changed.connect(_show_ground.bind(terrain, materials))
+	terrain.add_child(_sky())
+
+
+## The sky that the water mirrors, and that lights it, while SDFGI is on (#297). SDFGI puts
+## something else in its place, up to some 100 m from the camera, with a hard edge: what it
+## measured near the water, or, on what takes no global illumination, the light on whatever
+## one sees behind the water. A reflection probe goes over both, and this one has nothing in
+## it but the sky. It is drawn once: whatever changes the sky must have it drawn again.
+static func _sky() -> ReflectionProbe:
+	var sky := ReflectionProbe.new()
+	sky.name = "SkyOnWater"
+	sky.add_to_group(GraphicsApplier.SDFGI_ONLY_GROUP)
+	sky.size = Vector3.ONE * SKY_SIZE
+	sky.blend_distance = 0.0
+	sky.cull_mask = 0
+	sky.reflection_mask = LAYER
+	return sky
+
+
+## Gives the shaders of the water the heights of the ground (ground_depth.gdshaderinc, #292).
+static func _show_ground(terrain: Terrain3D, materials: Array[ShaderMaterial]) -> void:
+	for material in materials:
+		material.set_shader_parameter("ground_heights", terrain.data.get_height_maps_rid())
+		material.set_shader_parameter("ground_regions", terrain.data.get_region_map())
+		material.set_shader_parameter("ground_region_size", terrain.region_size)
+		material.set_shader_parameter("ground_spacing", terrain.vertex_spacing)

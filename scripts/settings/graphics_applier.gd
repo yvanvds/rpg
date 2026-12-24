@@ -22,6 +22,9 @@ const VIEWPORT_GROUP := &"game_viewport"
 ## The group of the DirectionalLight3Ds that fill the shade while SDFGI is on,
 ## and are hidden without it (scenes/env/world_environment.tscn).
 const FILL_LIGHT_GROUP := &"gi_fill_light"
+## The group of whatever else is there only while SDFGI is on: the sky for the water
+## (tools/worldgen/built_water.gd).
+const SDFGI_ONLY_GROUP := &"sdfgi_only"
 
 const CONTACT_SHADOW := "rendering/lights_and_shadows/contact_shadow/"
 const DIRECTIONAL_SHADOW := "rendering/lights_and_shadows/directional_shadow/"
@@ -128,7 +131,7 @@ func apply(ids: Array[String]) -> void:
 	if "gi" in ids:
 		for node in root.find_children("*", "VoxelGI", true, false):
 			node.visible = settings.get_value("gi") == SettingsCatalog.VOXEL_GI
-		for node in get_tree().get_nodes_in_group(FILL_LIGHT_GROUP):
+		for node in get_tree().get_nodes_in_group(FILL_LIGHT_GROUP) + get_tree().get_nodes_in_group(SDFGI_ONLY_GROUP):
 			node.visible = settings.get_value("gi") == SettingsCatalog.SDFGI
 	if _any(ids, VIEWPORT_IDS):
 		apply_viewport(root)
@@ -188,6 +191,8 @@ func _on_node_added(node: Node) -> void:
 			node.visible = settings.get_value("gi") == SettingsCatalog.SDFGI
 		else:
 			apply_sun(node)
+	elif node.is_in_group(SDFGI_ONLY_GROUP):
+		node.visible = settings.get_value("gi") == SettingsCatalog.SDFGI
 	elif node is VoxelGI:
 		node.visible = settings.get_value("gi") == SettingsCatalog.VOXEL_GI
 	elif node is MeshInstance3D:

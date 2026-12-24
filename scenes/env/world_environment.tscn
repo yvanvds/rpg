@@ -63,6 +63,7 @@ light_energy = 0.4
 light_indirect_energy = 0.0
 light_volumetric_fog_energy = 0.0
 light_specular = 0.0
+light_cull_mask = 4294443007
 light_bake_mode = 0
 sky_mode = 1
 
@@ -74,6 +75,7 @@ light_energy = 0.4
 light_indirect_energy = 0.0
 light_volumetric_fog_energy = 0.0
 light_specular = 0.0
+light_cull_mask = 4294443007
 light_bake_mode = 0
 sky_mode = 1
 
@@ -85,5 +87,6 @@ light_energy = 0.4
 light_indirect_energy = 0.0
 light_volumetric_fog_energy = 0.0
 light_specular = 0.0
+light_cull_mask = 4294443007
 light_bake_mode = 0
 sky_mode = 1

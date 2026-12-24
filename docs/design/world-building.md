@@ -443,9 +443,9 @@ tools/worldgen/build_water.py    # after build_ground.py: 4 s, and it checks its
 ```
 
 It makes the surfaces of the lakes and rivers (#268), in `world_build/water/`
-(gitignored, 13 MB), from the heights and `water.json` of the
+(gitignored, 14 MB), from the heights and `water.json` of the
 [detailed ground](#the-detailed-ground), whose environment it needs. The sea is not
-in them: that is Terrain3D's ocean mesh.
+in them: that is Terrain3D's ocean mesh, with [a look of our own](#the-sea).
 
 - **The water has its vertices where the ground has them**, and goes on to the first
   ones that are dry. So it always ends inside its banks. Only the middle of a lake has
@@ -462,10 +462,109 @@ in them: that is Terrain3D's ocean mesh.
   the stones of a river's bed hardly show. Far away, where the ground is drawn in
   triangles wider than a river, the water is drawn slightly nearer than it is, or
   the ground would cover it in patches.
-- **The sea ends in a line of foam** (#278): on a flat beach a band that comes and goes
-  with the waves, on a steep one a thin edge. It is the foam of Terrain3D's ocean shader,
-  set in `OCEAN` in `built_water.gd` so strong that it closes. With the settings of the
-  shader's example only specks of it showed, as if they lay on the sand.
+- **How deep the water is**, for its colour and its soft edge, is measured from its
+  surface, square to it, to what one sees through it (#293). Measured in height it was
+  nothing where a river climbs: there the bed that one sees through the water is higher
+  than the water in front of it. It holds from under water too.
+- **A river becomes the sea** (#288). Over its last 55 m its white dies out and its
+  water takes the colour and the clearness of the sea's
+  ([`sea_colour.gdshaderinc`](../../scenes/world/sea_colour.gdshaderinc), which both
+  shaders use, with the depth right below it), and over the last 4 m it fades away over
+  the sea that lies under it.
+  Each vertex has the metres that its water still has to go, along the river, until it
+  is as low as the waves reach. That works for a steep river and for a flat one, where
+  the height above the sea would not. It is 0 wherever the water ends in the sea, so no
+  edge of a mesh shows. The river keeps the sea covered until then, because the sea has
+  a line of foam where the river's bed comes up out of it.
+
+### The sea
+
+[`sea.gdshader`](../../scenes/world/sea.gdshader), on Terrain3D's ocean mesh (#287).
+It takes the place of Terrain3D's example shader, whose waves had sharp creases: from
+above, the sun's reflection looked like crumpled foil. Our copy of that shader's first
+lines places the mesh; Terrain3D's own files stay as they are.
+
+- **Recognisable first, then stylised**, as [for a material](art-direction.md#painterly-for-a-material):
+  sand that shows through clear water, then turquoise, then deep blue. The colours are
+  richer than a real sea's.
+- **Colder towards the north** (#294), so that the ends of the continent feel far apart:
+  turquoise off the desert and the south, blue-green halfway, and in the north grey-green
+  shallows that hide the bottom sooner, and steel blue. It goes by the z of each pixel,
+  gradually over 10 km, so there is no line to see, also not from the air. The colours,
+  the clearness and where it changes are the numbers in
+  [`sea_colour.gdshaderinc`](../../scenes/world/sea_colour.gdshaderinc), and nowhere
+  else: the river mouths read the same ones.
+- **Round waves**: a swell of six waves, 0.2 m high at most, that moves the mesh, and
+  ripples of noise in five sizes on it. `build_water.py` counts on at most 0.35 m
+  (`WAVES`), and a test compares the two.
+- **What is smaller than a pixel makes the water rougher**, so the sun is a glitter
+  nearby and a soft gleam far away, and nothing flickers.
+- **As deep as the ground right below** (#292): the depth, for the colour and the foam,
+  comes from Terrain3D's height maps
+  ([`ground_depth.gdshaderinc`](../../scenes/world/ground_depth.gdshaderinc), which
+  `built_water.gd` feeds; the mouths of the rivers use it too). What lies straight behind the
+  water on the screen is no measure: at eye level that is tens of metres farther out, so
+  the colour jumped from turquoise to deep blue behind a wave. It only counts where
+  something stands in the water, nearer than the bottom. Where it is more than 40 m on, or
+  the sky, a plain sand colour takes the place of what one sees there, gradually.
+  At the very edge, where the ground is close behind the water, it is measured to that:
+  the ground's triangles lie some centimetres off the maps, which gave the edge steps.
+- **The swell calms down towards the beach**: from 4 m deep on, to half its height.
+- **Clear shallows**: the bottom is dimmed by the metres of water over it, red first, so
+  there is no edge where the sea gets opaque. Lines of light play on the bottom.
+- **A line of foam ends it** (#278): it closes where the water is a few centimetres deep.
+  On a flat beach there is a lace of foam before it, and it comes and goes with the
+  waves. Nothing that stands in the water gets foam round it.
+- **The mesh has a vertex every 2 m** near the camera, like the ground, so that the
+  edge of the sea follows the beach.
+- **Not solved yet**: the waves run the same way everywhere, not towards the
+  beach, and don't break. The sand does not stay wet behind them. Shadows fall on the
+  bottom, not on the water.
+
+It costs as much as the example shader did, at 1920 × 1080 on the owner's laptop, before → after #287
+(the height maps of #292 add at most 0.12 ms to each):
+
+| | Default settings, ms | With SDFGI and the other effects, ms |
+|---|---|---|
+| Straight down on the shore, from 50 m up | 2.9 → 2.9 | 7.6 → 7.6 |
+| The shore at a slant, from 50 m up | 4.6 → 4.6 | 9.8 → 9.9 |
+| Eye level, towards the horizon | 2.4 → 2.4 | 6.6 → 6.7 |
+| The sun's reflection, from 12 m up | 3.7 → 3.8 | 8.6 → 8.9 |
+
+### The water and SDFGI
+
+With SDFGI on, all of the water, the sea, the lakes and the rivers, still mirrors the sky,
+and has its light (#297). Up to some 100 m from the camera, Godot puts something else in
+place of the sky, with a hard edge where that ends:
+
+- on what takes global illumination, what SDFGI measured nearby. The sea had that, because
+  Terrain3D 1.1.0 gives the ocean's mesh the ground's `gi_mode`, not `ocean_gi_mode`;
+- on see-through things that take none, the light on whatever lies behind them on the
+  screen. The lakes and rivers had that: patches, and dark rivers.
+
+So no `gi_mode` is right for water. What does go over both is a **reflection probe**:
+`SkyOnWater`, which [`built_water.gd`](../../tools/worldgen/built_water.gd) adds, has
+nothing in it but the sky, and covers everything. It is there only while SDFGI is on (the
+group `sdfgi_only` of [`GraphicsApplier`](settings.md)), so without SDFGI nothing changes.
+
+- **The water has a render layer of its own**, 20. The probe is only for that layer, and
+  the lights that [fill the shade](settings.md) under SDFGI leave it out.
+- **The probe draws the sky once.** When the continent gets a day and a night, whatever
+  changes the sky has to have the probe drawn again.
+- It is nearly the look without SDFGI: the reflections are the same, and the water's own
+  colour is slightly lighter, by about 4 of 255 in red and less in green and blue, because
+  a probe has the light of the sky alone, without the environment's ambient colour.
+
+It costs nothing without SDFGI. With it, at 1920 × 1080 on the owner's laptop, with the
+other effects on, before → after:
+
+| | ms |
+|---|---|
+| The northern beach, at eye level | 5.2 → 5.3 |
+| The northern shore at a slant, from 50 m up | 9.4 → 9.5 |
+| The southern beach, at eye level | 5.8 → 5.9 |
+| The southern shore at a slant, from 50 m up | 9.1 → 9.3 |
+| Mirrormere, at eye level | 7.5 → 7.6 |
 
 ### A walk on the continent
 

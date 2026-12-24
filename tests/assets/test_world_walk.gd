@@ -11,6 +11,7 @@ extends GutTest
 
 const SCENE := preload("res://scenes/debug/world_walk.tscn")
 const GroundTrial := preload("res://scripts/debug/ground_trial.gd")
+const BuiltWater := preload("res://tools/worldgen/built_water.gd")
 const SCRATCH := "user://test_world_walk/"
 const SPACING := 2.0
 const SIZE := 256
@@ -41,6 +42,7 @@ func after_each() -> void:
 	for action: StringName in [&"move_forward", &"sprint", &"jump"]:
 		Input.action_release(action)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	Engine.time_scale = 1.0
 
 
 func _remove_scratch() -> void:
@@ -79,12 +81,12 @@ func _build(world: String) -> void:
 	]})
 	# The lake, as one square of water.
 	var at := [LAKE.x - 100.0, LAKE.y - 100.0]
-	_write(world.path_join("water/water.json"), {"ground": "small", "meshes": [{"at": at, "vertices": 4, "triangles": 2}]})
+	_write(world.path_join("water/water.json"), {"ground": "small", "to_sea": true, "meshes": [{"at": at, "vertices": 4, "triangles": 2}]})
 	var corners := PackedVector3Array([Vector3(0, LAKE_LEVEL, 0), Vector3(200, LAKE_LEVEL, 0), Vector3(200, LAKE_LEVEL, 200), Vector3(0, LAKE_LEVEL, 200)])
 	var up := PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP])
 	var file := FileAccess.open(_scratch(world.path_join("water/water.bin")), FileAccess.WRITE)
 	file.store_buffer(corners.to_byte_array() + up.to_byte_array() + PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]).to_byte_array()
-			+ PackedInt32Array([0, 1, 2, 0, 2, 3]).to_byte_array())
+			+ PackedFloat32Array([1000.0, 1000.0, 1000.0, 1000.0]).to_byte_array() + PackedInt32Array([0, 1, 2, 0, 2, 3]).to_byte_array())
 
 
 func _region(place: Vector2i) -> Terrain3DRegion:
@@ -197,6 +199,7 @@ func test_every_kind_of_place_can_be_reached() -> void:
 	assert_lt(Vector2(player.global_position.x, player.global_position.z).distance_to(LAKE), 100.0)
 	assert_eq(_walk.water.get_child_count(), 1)
 	var box: AABB = _walk.water.get_child(0).global_transform * _walk.water.get_child(0).get_aabb()
+	assert_eq(_walk.water.get_child(0).mesh.surface_get_arrays(0)[Mesh.ARRAY_CUSTOM0], PackedFloat32Array([1000.0, 1000.0, 1000.0, 1000.0]), "far from the sea")
 	assert_almost_eq(box.position, Vector3(LAKE.x - 100, LAKE_LEVEL, LAKE.y - 100), Vector3.ONE * 0.01, "its water is at its level")
 
 	assert_true(_walk.go_to("tops"))
@@ -329,29 +332,218 @@ func test_volumetric_fog_leaves_the_far_land_its_colours() -> void:
 	assert_almost_eq(village.environment.volumetric_fog_density, 0.008, 0.00001)
 
 
-## The foam that the ocean's shader puts where the water gets shallow, worked out from the
-## settings the walk gives it. Where the water is still half clear, a line of foam covers
-## nearly everything; with the specks of #278 there was none left there.
+## The sea is drawn with our own shader (#287), at the level of the world, and gets what
+## Terrain3D tells the shader of its ocean mesh.
+func test_the_sea_has_its_own_look() -> void:
+	_open()
+	var sea: ShaderMaterial = _walk.terrain.ocean_material
+	assert_true(_walk.terrain.ocean_enabled)
+	assert_eq(sea.shader.resource_path, "res://scenes/world/sea.gdshader")
+	assert_almost_eq(float(sea.get_shader_parameter("sea_level")), 0.0, 0.0001)
+	var known := sea.shader.get_shader_uniform_list().map(func(uniform: Dictionary) -> String: return uniform.name)
+	for set_by_terrain: String in ["_mesh_size", "_subdiv", "_vertex_spacing", "_target_pos"]:
+		assert_has(known, set_by_terrain)
+
+
+## The sea gets colder and less clear towards the north (#294), over kilometres, and the
+## mouths of the rivers with it: both shaders use the numbers of sea_colour.gdshaderinc, which
+## neither material replaces with its own.
+func test_the_sea_is_colder_in_the_north() -> void:
+	for path: String in [BuiltWater.SEA_MATERIAL, BuiltWater.MATERIAL]:
+		var material: ShaderMaterial = load(path)
+		assert_string_contains(material.shader.code, "#include \"res://scenes/world/sea_colour.gdshaderinc\"")
+		assert_eq(RegEx.create_from_string("= sea_cold\\((at|world_place\\.xz)\\);").search_all(material.shader.code).size(), 1, "by the place in the world: " + path)
+		var known := material.shader.get_shader_uniform_list().map(func(uniform: Dictionary) -> String: return uniform.name)
+		assert_has(known, "sea_cold_from", path)
+		for id: String in known:
+			if id.begins_with("sea_") and id != "sea_level":
+				assert_null(material.get_shader_parameter(id), "%s sets its own %s" % [path, id])
+	var numbers := {}
+	var code := FileAccess.get_file_as_string("res://scenes/world/sea_colour.gdshaderinc")
+	for found in RegEx.create_from_string("(?m)^uniform \\w+ (\\w+).*= (?:vec3)?\\(?([-0-9., ]+)\\)?;").search_all(code):
+		numbers[found.get_string(1)] = found.get_string(2).split_floats(",")
+	assert_gt(numbers.sea_warm_until[0] - numbers.sea_cold_from[0], 5000.0, "nobody sees where it changes")
+	assert_gt(numbers.sea_cold_murk[0], numbers.sea_warm_murk[0], "less clear")
+	var warm: PackedFloat64Array = numbers.sea_warm_shallow
+	var cold: PackedFloat64Array = numbers.sea_cold_shallow
+	assert_lt(Color(cold[0], cold[1], cold[2]).get_luminance(), Color(warm[0], warm[1], warm[2]).get_luminance(), "darker shallows")
+
+
+## While SDFGI is on, the water mirrors the sky and nothing else (#297): a reflection probe
+## with only the sky in it, for the water alone, goes over what SDFGI puts there.
+func test_the_water_has_the_sky_to_itself_under_sdfgi() -> void:
+	var settings: Node = get_node("/root/GameSettings")
+	settings.reset()
+	_open()
+	var sky: ReflectionProbe = _walk.terrain.get_node("SkyOnWater")
+	assert_false(sky.visible, "without SDFGI the look is as it was")
+	settings.set_value("gi", "sdfgi")
+	assert_true(sky.visible)
+	settings.set_value("gi", "off")
+	assert_false(sky.visible)
+	settings.set_value("gi", "sdfgi")
+	_walk.free()
+	_open()
+	sky = _walk.terrain.get_node("SkyOnWater")
+	assert_true(sky.visible, "a world opened later")
+	settings.reset()
+	assert_eq(sky.cull_mask, 0, "nothing else in it")
+	assert_gt(sky.size.x, 30000.0, "over the whole sea: it has no edge")
+	# All of the water, and only that, has the layer it is for.
+	assert_eq(sky.reflection_mask, BuiltWater.LAYER)
+	assert_eq(_walk.terrain.ocean_render_layers, BuiltWater.LAYER)
+	assert_eq(_walk.water.get_child(0).layers, BuiltWater.LAYER)
+	assert_eq(_walk.terrain.render_layers & BuiltWater.LAYER, 0)
+	assert_eq(_walk.player.get_node(^"%Camera3D").cull_mask & BuiltWater.LAYER, BuiltWater.LAYER, "one sees it")
+	# The lights that make up for SDFGI's darker shade leave it out: it has the sky's light.
+	var fills := _walk.find_children("*", "DirectionalLight3D", true, false).filter(func(node: Node) -> bool: return node.is_in_group(GraphicsApplier.FILL_LIGHT_GROUP))
+	assert_eq(fills.size(), 3)
+	for fill: DirectionalLight3D in fills:
+		assert_eq(fill.light_cull_mask, 0xFFFFFFFF & ~BuiltWater.LAYER)
+
+
+## How that looks, rendered only with a display (xvfb-run, not --headless): the water of the
+## sea and of the lake, from close by, has the same colours with SDFGI as without.
+func test_sdfgi_does_not_change_the_colour_of_the_water() -> void:
+	if DisplayServer.get_name() == "headless":
+		pass_test("headless: the water is rendered only with a display")
+		return
+	var settings: Node = get_node("/root/GameSettings")
+	settings.reset()
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(480, 270)
+	viewport.own_world_3d = true
+	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child_autofree(viewport)
+	_walk = SCENE.instantiate()
+	_walk.read_arguments = false
+	_walk.world = _scratch("world")
+	_walk.layout = _scratch("layout.json")
+	viewport.add_child(_walk)
+	_walk.set_physics_process(false)
+	_walk.player.set_physics_process(false)
+	_walk.player.hide()
+	_walk.get_node(^"Ui").hide()
+	_walk.player.hud.hide()
+	var camera := Camera3D.new()
+	camera.far = 20000.0
+	_walk.add_child(camera)
+	camera.make_current()
+	_walk.terrain.set_camera(camera)
+	await wait_process_frames(30)
+	# The waves stand still, so that two pictures can be compared.
+	Engine.time_scale = 0.0
+	# To the north-east, away from the glitter of the sun.
+	for view: Array in [["sea", Vector3(440, 4, -200), Vector3(80, -8, -60)], ["lake", Vector3(LAKE.x, LAKE_LEVEL + 3, LAKE.y + 20), Vector3(0, -8, -60)]]:
+		camera.look_at_from_position(view[1], view[1] + view[2])
+		settings.set_value("gi", "off")
+		var without := await _picture(viewport, view[0] + "_off")
+		settings.set_value("gi", "sdfgi")
+		var with := await _picture(viewport, view[0] + "_sdfgi")
+		_walk.terrain.get_node("SkyOnWater").hide()
+		var unhelped := await _picture(viewport, view[0] + "_sdfgi_alone")
+		var change := _change(without, with)
+		var alone := _change(without, unhelped)
+		gut.p("%s: %s, and %s with SDFGI alone" % [view[0], change, alone])
+		assert_lt(change[0], 0.04, "the %s looks the same" % view[0])
+		assert_lt(change[1], 0.04, "everywhere: no edge in the %s" % view[0])
+		assert_gt(alone[1], 0.07, "what SDFGI does to the %s shows here" % view[0])
+	Engine.time_scale = 1.0
+	settings.reset()
+
+
+func _picture(viewport: SubViewport, file: String) -> Image:
+	await wait_process_frames(60)
+	await RenderingServer.frame_post_draw
+	var image := viewport.get_texture().get_image()
+	DirAccess.make_dir_recursive_absolute("user://screenshots")
+	image.save_png("user://screenshots/water_%s.png" % file)
+	return image
+
+
+## How much patches of the water differ between two pictures: the most that one does, and
+## how far apart the change of one patch is from that of another.
+func _change(one: Image, other: Image) -> Array[float]:
+	var least := Vector3.INF
+	var most := -Vector3.INF
+	for y in range(145, 245, 20):
+		for x in range(20, 460, 20):
+			var change := Vector3.ZERO
+			for i in 400:
+				var was := one.get_pixel(x + i % 20, y + i / 20)
+				var now := other.get_pixel(x + i % 20, y + i / 20)
+				change += Vector3(now.r - was.r, now.g - was.g, now.b - was.b) / 400.0
+			least = least.min(change)
+			most = most.max(change)
+	var largest := most.abs().max(least.abs())
+	var apart := most - least
+	return [largest[largest.max_axis_index()], apart[apart.max_axis_index()]]
+
+
+## The depth of the sea, and of a river's mouth, is that of the ground right below (#292):
+## read from what the two shaders get, as ground_depth.gdshaderinc does.
+func test_the_water_knows_how_deep_the_ground_is() -> void:
+	_open()
+	var terrain: Terrain3D = _walk.terrain
+	for path: String in [BuiltWater.SEA_MATERIAL, BuiltWater.MATERIAL]:
+		var material: ShaderMaterial = load(path)
+		var known := material.shader.get_shader_uniform_list().map(func(uniform: Dictionary) -> String: return uniform.name)
+		for uniform: String in ["ground_heights", "ground_regions", "ground_region_size", "ground_spacing"]:
+			assert_has(known, uniform, path)
+		assert_eq(material.get_shader_parameter("ground_heights"), terrain.data.get_height_maps_rid())
+		var regions: PackedInt32Array = material.get_shader_parameter("ground_regions")
+		assert_eq(regions.size(), 32 * 32)
+		var size: int = material.get_shader_parameter("ground_region_size")
+		var spacing: float = material.get_shader_parameter("ground_spacing")
+		for place: Vector2 in [Vector2(440, 60), Vector2(-300, 470), Vector2(-430, -430), Vector2(100, -200)]:
+			var vertex := Vector2i((place / spacing).floor())
+			var region := Vector2i((Vector2(vertex) / size).floor())
+			var layer := regions[(region.y + 16) * 32 + region.x + 16] - 1
+			assert_between(layer, 0, 3, "the region at %s" % place)
+			var inside := vertex - region * size
+			assert_almost_eq(terrain.data.get_height_maps()[layer].get_pixelv(inside).r, _ground(place.x, place.y), 0.01)
+		assert_eq(regions[0], 0, "no region far out: deep")
+		assert_eq(Array(regions).count(0), 32 * 32 - 4)
+
+
+## The waves reach no higher than build_water.py counts on: a river that ends lower than
+## that ends in the sea.
+func test_the_waves_are_as_high_as_the_rivers_count_on() -> void:
+	_open()
+	var counted := RegEx.create_from_string("(?m)^WAVES = ([0-9.]+)").search(FileAccess.get_file_as_string("res://tools/worldgen/build_water.py"))
+	var code: String = _walk.terrain.ocean_material.shader.code
+	var waves := RegEx.create_from_string("(?s)WAVE\\[WAVES\\] = \\{(.*?)\\};").search(code).get_string(1)
+	var highest := 0.0
+	for wave in RegEx.create_from_string("vec4\\(([^)]*)\\)").search_all(waves):
+		highest += wave.get_string(1).get_slice(",", 3).to_float()
+	assert_gt(highest, 0.0)
+	assert_between(highest * float(_walk.terrain.ocean_material.get_shader_parameter("swell")), 0.05, counted.get_string(1).to_float())
+
+
+## The foam that the sea's shader puts where the water gets shallow, worked out from its
+## settings. Just before the edge a line of foam covers nearly everything; with the specks
+## of #278 there was none left there.
 func test_the_sea_ends_in_a_line_of_foam() -> void:
 	_open()
 	var sea: ShaderMaterial = _walk.terrain.ocean_material
-	assert_true(sea.get_shader_parameter("foam_enabled"))
-	assert_true(sea.get_shader_parameter("foam_shore_enabled"))
 	var noise: NoiseTexture2D = sea.get_shader_parameter("foam_noise_texture")
 	if noise.get_image() == null:
 		await noise.changed
 	var picture := noise.get_image()
-	var shore_mask := 0.5
+	# Where the water is a third as deep as where the line begins.
+	var shore_mask := 1.0 - smoothstep(0.0, 1.0, 1.0 / 3.0)
+	var intensity: float = sea.get_shader_parameter("foam_shore_intensity")
+	var foam_height: float = sea.get_shader_parameter("foam_height")
 	var foamy := 0
 	var looked := 0
 	for y in range(0, picture.get_height(), 4):
 		for x in range(0, picture.get_width(), 4):
-			var foam: float = shore_mask * sea.get_shader_parameter("foam_shore_intensity") * picture.get_pixel(x, y).r * 1.5 - sea.get_shader_parameter("foam_height")
+			var foam: float = shore_mask * intensity * picture.get_pixel(x, y).r * 1.5 - foam_height
 			foamy += int(foam > 0.25)
 			looked += 1
 	assert_gt(foamy / float(looked), 0.8, "the part of the sea's edge with foam on it")
-	# And none far from the shore: waves alone, of 0.35 m at most, do not reach it.
-	assert_gt(sea.get_shader_parameter("foam_height"), 0.35)
+	# And none far from the shore, where the mask is 0.
+	assert_gt(foam_height, 0.0)
 
 
 func test_a_place_is_picked_from_the_list() -> void:
@@ -399,6 +591,15 @@ func test_without_built_water_it_says_so_and_goes_on() -> void:
 	assert_eq(_walk.water.get_child_count(), 0)
 	await wait_physics_frames(3)
 	assert_eq(_walk.player.hud.toasts.get_child_count(), 1, "a message about the water")
+
+
+## Water from before #288 does not say how far it is from the sea, so it cannot be read.
+func test_water_of_before_the_mouths_has_to_be_built_again() -> void:
+	DirAccess.make_dir_recursive_absolute(_scratch("old/water"))
+	_write("old/water/water.json", {"ground": "small", "meshes": [{"at": [0, 0], "vertices": 4, "triangles": 2}]})
+	assert_eq(BuiltWater.facts(_scratch("old")), {})
+	var water: Node3D = autofree(BuiltWater.open(_scratch("old")))
+	assert_eq(water.get_child_count(), 0)
 
 
 func test_the_command_line() -> void:

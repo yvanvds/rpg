@@ -298,12 +298,21 @@ func test_the_lakes_and_rivers_have_water_at_their_level_up_to_their_banks() -> 
 	var water: Node3D = autofree(BuiltWater.open(_scratch("island")))
 	# Vertex -> its level, and side of a triangle -> how many triangles have it.
 	var levels := {}
+	# And the metres it still has to go to the sea.
+	var to_sea := {}
 	var sides := {}
 	var uphill := 0
+	# Triangles that tilt another way than their normals say: a little is right, at the
+	# edge of a fall. water.gdshader measures the
+	# depth of the water along the normal, so where a river falls it has to be right (#293).
+	var askew := PackedStringArray()
+	var steepest := 0.0
 	for part: MeshInstance3D in water.get_children():
 		var arrays := part.mesh.surface_get_arrays(0)
 		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var left: PackedFloat32Array = arrays[Mesh.ARRAY_CUSTOM0]
 		var triangles: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
 		var places: Array[Vector2i] = []
 		for i in vertices.size():
 			var at := part.position + vertices[i]
@@ -311,27 +320,45 @@ func test_the_lakes_and_rivers_have_water_at_their_level_up_to_their_banks() -> 
 			if absf(levels.get(places[i], at.y) - at.y) > 0.001:
 				fail_test("two meshes have different levels at %s" % at)
 			levels[places[i]] = at.y
+			to_sea[places[i]] = left[i]
 		for i in range(0, triangles.size(), 3):
 			var a := places[triangles[i]]
 			var b := places[triangles[i + 1]]
 			var c := places[triangles[i + 2]]
 			uphill += int(Vector2(b - a).cross(c - a) <= 0)
+			var corners := [vertices[triangles[i]], vertices[triangles[i + 1]], vertices[triangles[i + 2]]]
+			var tilt: Vector3 = (corners[2] - corners[0]).cross(corners[1] - corners[0]).normalized()
+			steepest = maxf(steepest, rad_to_deg(tilt.angle_to(Vector3.UP)))
+			var normal := (normals[triangles[i]] + normals[triangles[i + 1]] + normals[triangles[i + 2]]).normalized()
+			if rad_to_deg(tilt.angle_to(normal)) > 25.0:
+				askew.append("%s: %.0f degrees" % [part.position + corners[0], rad_to_deg(tilt.angle_to(normal))])
 			for side: Array in [[a, b], [b, c], [c, a]]:
 				side.sort()
 				sides[side] = sides.get(side, 0) + 1
 	assert_gt(levels.size(), 1000)
 	assert_eq(uphill, 0, "all triangles have their front above")
+	assert_gt(steepest, 40.0, "there is a fall, where level normals would be wrong")
+	assert_eq(askew.slice(0, 10), PackedStringArray(), "triangles whose normals are not theirs")
 
 	# Where the water ends, it is inside the bank, or it has come down to the sea.
 	var ends := 0
 	var gaps := PackedStringArray()
+	# Where it ends in the sea it has faded away (#288).
+	var mouths := 0
+	var seen := PackedStringArray()
 	for side: Array in sides:
 		if sides[side] == 1:
 			ends += 1
 			for at: Vector2i in side:
 				if _ground(at.x, at.y) < levels[at] - 0.01 and levels[at] > 0.35:
 					gaps.append(str(_place(at.x, at.y)))
+				elif _ground(at.x, at.y) < levels[at] - 0.01:
+					mouths += 1
+					if to_sea[at] > 0.0:
+						seen.append(str(_place(at.x, at.y)))
 	assert_gt(ends, 1000)
+	assert_gt(mouths, 0, "a river ends in the sea")
+	assert_eq(seen.slice(0, 10), PackedStringArray(), "places where a river ends in the sea with an edge")
 	assert_eq(gaps.slice(0, 10), PackedStringArray(), "places where water ends above the ground")
 
 	var facts: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(_scratch("island/ground/water.json")))
@@ -339,6 +366,8 @@ func test_the_lakes_and_rivers_have_water_at_their_level_up_to_their_banks() -> 
 	for lake: Dictionary in facts.lakes:
 		var found := levels.values().filter(func(level: float) -> bool: return absf(level - lake.level) < 0.001)
 		assert_gt(found.size(), 500, "%s is at its level" % lake.id)
+		var inside := to_sea.keys().filter(func(at: Vector2i) -> bool: return absf(levels[at] - lake.level) < 0.001 and to_sea[at] >= 1000.0)
+		assert_gt(inside.size(), 500, "%s does not fade" % lake.id)
 	assert_eq(facts.rivers.size(), 4)
 	for river: Dictionary in facts.rivers:
 		var worst := 0.0

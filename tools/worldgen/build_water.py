@@ -18,7 +18,8 @@ draws that. It writes, in world_build/water/, what built_water.gd reads:
 The water has its vertices where the ground has them, 2 m apart, and goes on to the
 first ones that are dry; so it ends inside its banks, wherever those are. Only the
 middle of a lake has larger triangles. Each vertex also has the way its water runs,
-in m/s: nothing in a lake.
+in m/s: nothing in a lake. And it has how many metres the water still has to go before
+it is down in the reach of the waves, where water.gdshader lets it fade into the sea.
 
 Then it checks its own work: that no water ends in the open, and that each river
 has water at its level all along. The same input gives the same bytes. It needs the
@@ -51,8 +52,9 @@ REPO = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
 CELLS = 256  # along a mesh, as along a region of build_regions.py
 BLOCK = 8  # cells along a square in the middle of a lake that is one piece
 LAKE_REACH = 16.0  # metres from the coarse map's lake where its shore can lie: a pixel
-WAVES = 0.35  # metres above its level that the sea reaches (built_water.gd): what ends lower ends in the sea
+WAVES = 0.35  # metres above its level that the sea reaches at most (scenes/world/sea.gdshader): what ends lower ends in the sea
 SLACK = 0.01  # metres
+FAR = 1000.0  # metres to the sea, for water that is farther from it or never gets there
 # How fast a river runs: by the root of its fall, in m/s.
 SPEED, SLOWEST, FASTEST = 7.0, 0.3, 4.0
 
@@ -69,7 +71,7 @@ class Water:
         with open(os.path.join(world, "ground", "water.json"), encoding="utf-8") as f:
             facts = json.load(f)
         self.reach = facts["river_reach"]
-        self.rivers = [(river["id"], *_courses(np.array(river["points"]))) for river in facts["rivers"]]
+        self.rivers = [(river["id"], *_courses(np.array(river["points"]), self.sea_level)) for river in facts["rivers"]]
         self._read_lakes(world, facts["lakes"])
 
     def _read_lakes(self, world, lakes):
@@ -98,20 +100,23 @@ class Water:
 
     def at(self, grid):
         """(the ground; the level of the water, on and just beside it, and NaN
-        elsewhere; which places are under water; and the way it runs) at [grid]."""
+        elsewhere; which places are under water; the way it runs; and the metres that
+        it still has to go to the sea) at [grid]."""
         height = self.tiles.read(grid)
         beside = np.sqrt(2) * self.pixel + 1e-6
         level = np.full(grid.shape, np.nan)
         flow, nearest = np.zeros((*grid.shape, 2)), np.full(grid.shape, np.inf)
+        to_sea = np.full(grid.shape, FAR)
         for _, line, course in self.rivers:
             if not _near(line, grid, self.reach + beside):
                 continue
             where = float(grid.x0), float(grid.z0), float(grid.pixel), grid.count, float(self.reach + beside)
-            away, river, _ = runoff.along_line(line, *where)
+            away, river, left = runoff.along_line(line, *where)
             _, east, south = runoff.along_line(course, *where)
             # Where two rivers meet, the higher one runs down into the other.
             level = np.where(np.isfinite(away), np.fmax(level, river), level)
             flow = np.where((away < nearest)[..., None], np.stack([east, south], axis=-1), flow)
+            to_sea = np.where(away < nearest, left, to_sea)
             nearest = np.minimum(nearest, away)
         wet = (nearest <= self.reach) & (height < level)
         for lake, about, water, core in self.lakes:
@@ -123,20 +128,27 @@ class Water:
             here = ndimage.binary_dilation(water, np.ones((3, 3))) & (core | ~(nearest[mine] <= self.reach))
             level[mine] = np.where(here, lake, level[mine])
             flow[mine] = np.where((here & core)[..., None], 0.0, flow[mine])
+            to_sea[mine] = np.where(here & core, FAR, to_sea[mine])
             wet[mine] = np.where(here, water, wet[mine])
-        return height, level, wet, flow
+        return height, level, wet, flow, to_sea
 
 
-def _courses(points):
-    """The line of a river twice, as runoff.along_line() takes it: with its level, and
-    with the way it runs, in m/s east and south."""
+def _courses(points, sea_level):
+    """The line of a river twice, as runoff.along_line() takes it: with its level and the
+    metres it still has to go to the sea, and with the way it runs, in m/s east and
+    south."""
     steps = np.hypot(*np.diff(points[:, :2], axis=0).T)
     along = np.concatenate([[0.0], np.cumsum(np.maximum(steps, 1e-3))])
     fall = np.maximum(ndimage.gaussian_filter1d(-np.gradient(points[:, 2], along), 2.0), 0.0)
     way = np.gradient(points[:, :2], along, axis=0)
     way /= np.maximum(np.hypot(*way.T), 1e-6)[:, None]
     speed = np.clip(SPEED * np.sqrt(fall), SLOWEST, FASTEST)
-    return np.column_stack([points, fall]), np.column_stack([points[:, :2], way * speed[:, None]])
+    # To its last point above the waves, so that it is 0 wherever the river may end.
+    above = np.flatnonzero(points[:, 2] > sea_level + WAVES)
+    to_sea = np.full(len(points), FAR)
+    if len(above) < len(points):
+        to_sea = np.clip(along[above[-1] if len(above) else 0] - along, 0.0, FAR)
+    return np.column_stack([points, to_sea]), np.column_stack([points[:, :2], way * speed[:, None]])
 
 
 def _near(line, grid, reach):
@@ -176,11 +188,11 @@ def _slope(level, axis):
 
 def make_mesh(water, x0, z0):
     """The water of the square whose north-west corner is (x0, z0): (its vertices from
-    that corner, their normals, their flow, its triangles, and where it ends in the
-    open), or None without any."""
+    that corner, their normals, their flow, their metres to the sea, its triangles, and
+    where it ends in the open), or None without any."""
     # With a block more on every side, to know the neighbours.
     grid = grids.Grid(x0, z0, water.pixel, CELLS + 1).grown(BLOCK * water.pixel)
-    height, level, wet, flow = water.at(grid)
+    height, level, wet, flow, to_sea = water.at(grid)
     if not wet.any():
         return None
     filled = _of_cells(wet, np.logical_or) & _of_cells(np.isfinite(level), np.logical_and)
@@ -222,7 +234,7 @@ def make_mesh(water, x0, z0):
     vertices = np.stack([(c - BLOCK) * water.pixel, level[r, c], (r - BLOCK) * water.pixel], axis=1)
     normals = np.stack([-_slope(level, 1)[r, c] / water.pixel, np.ones(len(used)), -_slope(level, 0)[r, c] / water.pixel], axis=1)
     normals /= np.linalg.norm(normals, axis=1)[:, None]
-    return (vertices, normals, flow[r, c], triangles.reshape(-1, 3)), open_ends[own, own]
+    return (vertices, normals, flow[r, c], to_sea[r, c], triangles.reshape(-1, 3)), open_ends[own, own]
 
 
 def _block(number, whole, row, column):
@@ -246,7 +258,7 @@ def dry_places(water):
             if river <= water.sea_level + WAVES:
                 continue
             corner = [np.floor(v / water.pixel) * water.pixel for v in (x, z)]
-            _, level, wet, _ = water.at(grids.Grid(*corner, water.pixel, 2))
+            _, level, wet, *_ = water.at(grids.Grid(*corner, water.pixel, 2))
             # Between two points it falls by that much at most, on the way to a corner.
             slack = 0.05 + 3 * water.pixel * _steepest(line, x, z)
             if not wet.all() or np.abs(level - river).max() > slack:
@@ -276,9 +288,9 @@ def build(world):
                 problems.append((corner[0] + column * water.pixel, corner[1] + row * water.pixel))
             if mesh is None:
                 continue
-            vertices, normals, flow, triangles = mesh
+            vertices, normals, flow, to_sea, triangles = mesh
             meshes.append({"at": corner, "vertices": len(vertices), "triangles": len(triangles)})
-            parts += [vertices.astype("<f4"), normals.astype("<f4"), flow.astype("<f4"), triangles.astype("<i4")]
+            parts += [vertices.astype("<f4"), normals.astype("<f4"), flow.astype("<f4"), to_sea.astype("<f4"), triangles.astype("<i4")]
     dry = dry_places(water)
     for x, z in problems[:10]:
         print(f"{PROG}: the water ends in the open at ({x:g}, {z:g})", file=sys.stderr)
@@ -294,7 +306,7 @@ def build(world):
     with open(os.path.join(out, "water.bin"), "wb") as f:
         for part in parts:
             f.write(part.tobytes())
-    facts = {"ground": water.ground["input"], "sea_level": water.sea_level, "meshes": meshes}
+    facts = {"ground": water.ground["input"], "sea_level": water.sea_level, "to_sea": True, "meshes": meshes}
     with open(os.path.join(out, "water.json.part"), "w", encoding="utf-8") as f:
         json.dump(facts, f, indent=1)
         f.write("\n")

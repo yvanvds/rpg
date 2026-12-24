@@ -1,22 +1,30 @@
 // The water of the continent's lakes and rivers (#268; docs/design/world-building.md,
-// "The water"), on the meshes of tools/worldgen/build_water.py. The sea is Terrain3D's
-// ocean; the colours here are chosen to go with it.
+// "The water"), on the meshes of tools/worldgen/build_water.py. The sea is sea.gdshader.
 //
 // - Its ripples run the way the water does: UV is that way, in m/s east and south.
 //   Two copies of the noise, half a period apart, take turns, so that it can run on
 //   without being pulled out of shape. In a lake they only drift with the wind.
 // - It hides the ground more the deeper it is, and at its very edge not at all, so the
-//   shore has no hard line.
+//   shore has no hard line. How deep is measured from the surface, across it, and not in
+//   height: up a river one sees a bed that is higher than the water in front of it (#293).
+//   So it also holds for an eye under water.
 // - Fast water is white.
 // - Far away the ground is drawn in triangles larger than a river, which would come through
 //   the water, or bury it. So from there on the water is opaque, and drawn as if it were
 //   a little nearer.
+// - Where a river comes to the sea (#288) its white dies out and its water becomes the
+//   sea's, and in the last metres it fades away, over the sea that lies under it. Not
+//   sooner: the sea has foam where the bed of the river comes up out of it. CUSTOM0 is how
+//   many metres it still has to go; it is 0 wherever the mesh ends in the sea.
 //
 // The meshes go on under the banks, so nothing has to fit to the centimetre. They are
 // drawn after the sea (render_priority in water_material.tres), which lies under the rivers near
 // the coast.
 shader_type spatial;
 render_mode cull_disabled, shadows_disabled, specular_schlick_ggx;
+
+#include "res://scenes/world/sea_colour.gdshaderinc"
+#include "res://scenes/world/ground_depth.gdshaderinc"
 
 uniform vec3 deep_color : source_color = vec3(0.075, 0.16, 0.19);
 uniform vec3 shallow_color : source_color = vec3(0.2, 0.33, 0.32);
@@ -39,20 +47,32 @@ uniform float white_at : hint_range(0.0, 10.0) = 4.5;
 // How much of that is in flecks, not even.
 uniform float flecks : hint_range(0.0, 8.0) = 2.4;
 
-// Metres from the camera where that begins, and where it is complete; and how much
-// nearer it is then, as a part of the distance.
+// Of what one sees through the water, at least this part counts as depth. Along the water
+// the angle to it is too small to go by: its normal is that of several triangles together.
+uniform float grazing : hint_range(0.0, 0.5) = 0.05;
+
+// Metres from the camera where the drawing for far away begins, and where it is
+// complete; and how much nearer the water is then, as a part of the distance.
 uniform float far_from : hint_range(0.0, 5000.0) = 200.0;
 uniform float far_at : hint_range(0.0, 5000.0) = 900.0;
 uniform float far_nearer : hint_range(0.0, 0.1) = 0.012;
 
+// Metres before the sea where a river begins to change, and where it begins to fade.
+// The fade is short, or the sea's line of foam on the bed shows from out at sea.
+uniform float mouth_from : hint_range(1.0, 200.0) = 55.0;
+uniform float mouth_fade : hint_range(1.0, 100.0) = 4.0;
+
 uniform sampler2D depth_texture : hint_depth_texture, repeat_disable, filter_nearest;
+uniform sampler2D screen_texture : hint_screen_texture, repeat_disable, filter_nearest;
 
 varying vec3 world_place;
 varying vec3 world_normal;
+varying float to_sea;
 
 void vertex() {
 	world_place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_normal = NORMAL;
+	to_sea = CUSTOM0.x;
 	// Nearer along the line of sight: at the same place on the screen.
 	vec3 seen = (VIEW_MATRIX * vec4(world_place, 1.0)).xyz;
 	POSITION = PROJECTION_MATRIX * vec4(seen * (1.0 - far_nearer * smoothstep(far_from, far_at, length(seen))), 1.0);
@@ -70,10 +90,14 @@ void fragment() {
 	vec3 noise = mix(ripple(world_place.xz, run, 0.0), ripple(world_place.xz, run, 0.5), turn);
 	float speed = length(UV);
 
-	// How deep the water is here, straight down, at what one sees through it.
-	float depth = textureLod(depth_texture, SCREEN_UV, 0.0).r;
+	// How deep the water is here, square to its surface, at what one sees through it.
+	// Not quite endless where that is the sky.
+	float depth = max(textureLod(depth_texture, SCREEN_UV, 0.0).r, 1e-7);
 	vec4 behind = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, depth, 1.0);
-	float below = max(world_place.y - (INV_VIEW_MATRIX * vec4(behind.xyz / behind.w, 1.0)).y, 0.0);
+	vec3 to_eye = mat3(INV_VIEW_MATRIX) * VIEW;
+	// From either side of the surface.
+	float path = distance(behind.xyz / behind.w, VERTEX);
+	float below = path * max(abs(dot(to_eye, normalize(world_normal))), grazing);
 	below += 10.0 * smoothstep(far_from, far_at, length(VERTEX));
 
 	// Far away the ripples are smaller than a pixel.
@@ -84,10 +108,20 @@ void fragment() {
 	float fast = clamp((speed - white_from) / (white_at - white_from), 0.0, 1.0);
 	// Over broad patches that stay where they are, as over boulders.
 	float patches = texture(ripples, world_place.xz / ripple_size * 0.23).x - 0.5;
-	float white = 0.85 * smoothstep(0.3, 0.9, fast * 0.8 + (noise.x + noise.y - 1.0 + patches) * flecks * step(0.001, fast));
+	// Not along a straight line across the river.
+	float river = smoothstep(0.0, mouth_from, to_sea * (1.0 + 1.5 * patches));
+	fast *= river;
+	float white = 0.85 * smoothstep(0.3, 0.9, fast * 0.8 + (noise.x + noise.y - 1.0 + patches) * flecks * smoothstep(0.0, 0.1, fast));
 	float murk = 1.0 - exp(-3.0 * below / clear_depth);
-	ALBEDO = mix(mix(shallow_color, deep_color, murk), foam_color, white);
-	ALPHA = max(mix(0.45, opacity, murk), white) * smoothstep(0.0, edge, below);
+	// As the sea counts it, where it becomes the sea.
+	float sea = river < 1.0 ? sea_below(sea_depth(world_place.y - ground_at(world_place.xz), path, to_eye), path, to_eye) : below;
+	float cold = sea_cold(world_place.xz);
+	vec3 through = sea_through(sea, to_eye, cold);
+	vec3 water = mix(sea_water(sea, cold) * (1.0 - through), mix(shallow_color, deep_color, murk), river);
+	ALBEDO = mix(water, foam_color, white);
+	// The bed, as the sea shows its bottom.
+	EMISSION = textureLod(screen_texture, SCREEN_UV, 0.0).rgb * through * (1.0 - river) * (1.0 - white);
+	ALPHA = max(mix(1.0, mix(0.45, opacity, murk), river), white) * smoothstep(0.0, edge, below) * smoothstep(0.0, mouth_fade, to_sea);
 	ROUGHNESS = mix(mix(0.12, 0.35, far), 0.9, white);
 	SPECULAR = mix(0.5, 0.1, white);
 }
