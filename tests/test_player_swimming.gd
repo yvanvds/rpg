@@ -241,6 +241,8 @@ func test_every_body_stays_out_of_the_bed() -> void:
 	for race: String in ["human", "elf", "dwarf"]:
 		_hold([])
 		assert_true(_player.set_appearance(CharacterAppearance.preset(race)))
+		# So that the body is measured once for each step of the player.
+		_player._animation_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_PHYSICS
 		await _put(Vector3(0, -3.0, -30), 30)
 		var lowest := INF
 		var deepest := 0.0

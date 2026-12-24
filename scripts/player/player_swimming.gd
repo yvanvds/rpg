@@ -43,6 +43,8 @@ const FEET_OVER_BED := 0.28
 const STROKE_LIFT := 0.93
 const CLEAR_OF_BED := 0.6
 const TREAD_LIFT := 1.42
+## Halfway from one clip to the other the feet hang lower than in either: so much higher then.
+const BETWEEN_LIFT := 0.06
 ## So far below the floating height a body has the pose of a diver altogether.
 const UNDER_AT := 0.6
 
@@ -85,4 +87,5 @@ static func pose(to_surface: float, to_bed: float, float_depth: float, size: flo
 	var length := (HANDS_AHEAD + FEET_BEHIND) * size
 	swim = lerpf(feet, hands, FEET_BEHIND * size / length)
 	down = asin(clampf((feet - hands) / length, -0.9, 0.9))
-	return Vector2(lerpf(tread, swim, stroke), down * stroke)
+	var between := BETWEEN_LIFT * size * 4.0 * stroke * (1.0 - stroke) * under
+	return Vector2(lerpf(tread, swim, stroke) + between, down * stroke)
