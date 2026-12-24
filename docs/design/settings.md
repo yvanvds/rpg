@@ -54,6 +54,9 @@ settings come later.
   smooths edges with SMAA instead of MSAA. High adds ambient occlusion,
   indirect light, contact shadows, glow and SMAA. Ultra has every technique
   on, with 8× MSAA and SMAA. Settings that are no preset's read "Custom".
+  Medium is also the preset that has to run on a modest gaming laptop; High and
+  Ultra may ask for more
+  ([Ambition and hardware](art-direction.md#ambition-and-hardware)).
 - **Multi-bounce ambient occlusion** (Godot 4.8) is on in `project.godot`; it
   was off, as in every project made before 4.8. The renderer reads it only at
   start, so it is no setting. With SSAO off it changes nothing that shows.

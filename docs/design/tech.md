@@ -10,8 +10,10 @@ The engine, the tools and their versions.
 - **Renderer**: Forward+ (decided 2026-12-20: Godot 4 has no deferred
   renderer, and the player has no choice of renderer), with V-Sync on and the
   frame rate capped at 60 by default (see [Settings](settings.md)). The
-  target hardware is a laptop with a dedicated GPU (see
-  [Art direction](art-direction.md)). 3D is drawn with 4× MSAA by default
+  game should be playable on a modest gaming laptop: for now, 1920 × 1080 on the
+  preset Medium with a GPU of the RTX 4050 class. That is a floor, not a ceiling
+  on the higher presets (#280; see
+  [Ambition and hardware](art-direction.md#ambition-and-hardware)). 3D is drawn with 4× MSAA by default
   (#203), because the procedural hair's strands are cut out by alpha to
   coverage; the player can change it ([Anti-aliasing](settings.md#anti-aliasing)).
 - **Blender**, run headless from scripts, is a build-time tool for making

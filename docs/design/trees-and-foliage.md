@@ -9,6 +9,11 @@ fragments however it was remeshed. So a tree is built from data instead: a
 trunk and branch mesh, with **leaf cards** (quads textured with a clump of
 leaves) along the last branches.
 
+Since 2026-12-23 (#280), **new** trees, bushes and ground plants start from good CC0 or
+CC-BY scans and models where a library has them, restyled to fit the rest
+([Art direction](art-direction.md)). The method below is for what no library has, and
+the approved species stay.
+
 - **The tool**: [Cosmo Tree Gen](https://github.com/FrogCosmonaut/cosmo_tree_gen)
   (MIT), vendored in `addons/cosmo_tree_gen/` at **v1.1.1** (commit
   `33d6dc8`). [`tools/generate_trees.gd`](../../tools/generate_trees.gd)
