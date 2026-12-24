@@ -49,6 +49,9 @@ const CAMERA_CLEARANCE := 0.3
 const CAMERA_DIVES_AT := 0.6
 const CAMERA_RISES_AT := 0.3
 const CAMERA_DIVE_SEC := 0.6
+## On its way through it skips this much on either side of the surface, in metres. Nearer, the
+## surface would cut through the near plane, and one would see half of each side (#296).
+const CAMERA_CUT := 0.07
 ## How far the point it turns round is above the surface at a swimmer's place.
 const SWIM_PIVOT := 0.45
 
@@ -156,11 +159,11 @@ var _last_level := NAN
 var _zoom := 0.0
 var _pivot_height := 0.0
 ## 0 for a camera above the water to 1 for one below, how far that keeps it from looking
-## down, and how far it is lifted out of the water.
+## down, and the height that it is held above, which sinks slowly where the water ends.
 var _camera_under := 0.0
 var _camera_goes_under := false
 var _steepest_view := -PI
-var _camera_lift := 0.0
+var _camera_floor := -INF
 
 @onready var _visual: Node3D = %Visual
 @onready var _camera_pivot: Node3D = %CameraPivot
@@ -343,7 +346,7 @@ func leave_water() -> void:
 	_camera_pivot.position.y = _pivot_height
 	_camera_goes_under = false
 	_camera_under = 0.0
-	_camera_lift = 0.0
+	_camera_floor = -INF
 	_steepest_view = -PI
 	_spring_arm.spring_length = _zoom
 	_apply_camera_rotation()
@@ -403,9 +406,11 @@ func _keep_camera_off_the_surface(here: WaterLevel.Water, delta: float) -> void:
 	_camera_pivot.position.y = height
 	height += at.y
 
-	var there := water.at(_camera.global_position)
+	var there := water.at(_camera.get_camera_transform().origin)
 	var surface := there.surface if there != null else -INF
 	_steepest_view = -PI
+	# The arm takes its new length after this step.
+	var blocked := _spring_arm.get_hit_length() < _spring_arm.spring_length - 0.01
 	_spring_arm.spring_length = _zoom
 	if share > 0.0 and here != null:
 		# Nearer to the player, and then less steep.
@@ -415,10 +420,19 @@ func _keep_camera_off_the_surface(here: WaterLevel.Water, delta: float) -> void:
 		_spring_arm.spring_length = lerpf(_zoom, length, share)
 		_steepest_view = lerpf(minf(camera_pitch, 0.0), -asin(clampf(room / length, -0.9, 1.0)), share)
 	_apply_camera_rotation()
-	var lift := surface + CAMERA_CLEARANCE - (height + sin(-_camera_pivot.rotation.x) * _spring_arm.get_hit_length())
-	lift = maxf(lift, 0.0) * (1.0 - share)
-	_camera_lift = maxf(lift, lerpf(_camera_lift, lift, 1.0 - exp(-8.0 * delta)))
-	_spring_arm.position = _camera_pivot.basis.inverse() * Vector3.UP * _camera_lift
+	# Where it would be by itself. What it is held above changes slowly, and not how far it is
+	# lifted: a lift that lags behind throws the camera up when one looks down fast (#296).
+	var reach := minf(_spring_arm.get_hit_length(), _spring_arm.spring_length) if blocked else _spring_arm.spring_length
+	var by_itself := height + sin(-_camera_pivot.rotation.x) * reach
+	var hold := surface + CAMERA_CLEARANCE
+	if hold < _camera_floor and by_itself < _camera_floor:
+		hold = lerpf(_camera_floor, maxf(hold, by_itself), 1.0 - exp(-8.0 * delta))
+	_camera_floor = hold
+	var lift := maxf(hold - by_itself, 0.0) * (1.0 - share)
+	var above := by_itself + lift - surface
+	if absf(above) < CAMERA_CUT:
+		lift += (CAMERA_CUT if above > 0.0 else -CAMERA_CUT) - above
+	_spring_arm.position = _camera_pivot.basis.inverse() * Vector3.UP * lift
 
 
 ## Gives the controls to the player ([param enabled] true) or takes them

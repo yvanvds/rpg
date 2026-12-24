@@ -13,6 +13,7 @@ extends GutTest
 const SCENE := preload("res://scenes/debug/world_walk.tscn")
 const GroundTrial := preload("res://scripts/debug/ground_trial.gd")
 const BuiltWater := preload("res://tools/worldgen/built_water.gd")
+const SWELL := "res://scenes/world/sea_swell.gdshaderinc"
 const SCRATCH := "user://test_world_walk/"
 const SPACING := 2.0
 const SIZE := 256
@@ -308,7 +309,7 @@ func test_the_waves_are_those_of_the_shader() -> void:
 	_open()
 	var level: WaterLevel = _walk.player.water
 	var sea: ShaderMaterial = _walk.terrain.ocean_material
-	var code := sea.shader.code
+	var code := sea.shader.code + FileAccess.get_file_as_string(SWELL)
 	var waves := RegEx.create_from_string("(?s)WAVE\\[WAVES\\] = \\{(.*?)\\};").search(code).get_string(1)
 	var drawn: Array[Vector4] = []
 	for wave in RegEx.create_from_string("vec4\\(([^)]*)\\)").search_all(waves):
@@ -325,6 +326,46 @@ func test_the_waves_are_those_of_the_shader() -> void:
 	await wait_process_frames(3)
 	assert_gt(level.time, 0.0)
 	assert_almost_eq(float(sea.get_shader_parameter("swell_time")), level.time, 0.0001)
+
+
+## The view under water (#296), with the player's own camera: on when they dive, and off when
+## they come up; and as a free camera goes through the sea, and down a hole lower than it.
+func test_the_view_changes_as_the_camera_dives_and_comes_up() -> void:
+	_open("mere")
+	var player: Player = _walk.player
+	var view: UnderwaterView = _walk.terrain.get_node(^"UnderwaterView")
+	var camera: Camera3D = player.get_node(^"%Camera3D")
+	_walk.fly()
+	player.global_position = Vector3(LAKE.x, 40, LAKE.y)
+	_walk.land()
+	await wait_physics_frames(60)
+	assert_false(view.visible, "at the surface")
+	for part: Array in [[&"dive", true], [&"jump", false]]:
+		Input.action_press(part[0])
+		var changes := 0
+		var last := view.visible
+		for frame in 400:
+			await get_tree().process_frame
+			await get_tree().process_frame
+			assert_eq(view.visible, camera.global_position.y < LAKE_LEVEL)
+			assert_eq(camera.get_cull_mask_value(20), not view.visible, "with one or the other surface")
+			changes += int(view.visible != last)
+			last = view.visible
+			if changes > 0 and absf(camera.global_position.y - LAKE_LEVEL) > 0.4:
+				break
+		Input.action_release(part[0])
+		assert_eq(view.visible, part[1])
+		assert_eq(changes, 1, "once")
+	player.set_physics_process(false)
+	_walk.set_physics_process(false)
+	var free := Camera3D.new()
+	_walk.add_child(free)
+	free.make_current()
+	for place: Array in [[Vector3(480, -1, 0), true], [Vector3(480, 1, 0), false], [Vector3(-300, RIVER_LEVEL - 0.5, RIVER_Z), true],
+			[Vector3(-300, RIVER_LEVEL + 0.5, RIVER_Z), false], [Vector3(HOLE.x, -20, HOLE.y), false], [Vector3(-60, -20, 40), false]]:
+		free.global_position = place[0]
+		await wait_process_frames(2)
+		assert_eq(view.visible, place[1], "at %s" % place[0])
 
 
 func test_landing_on_water_one_floats() -> void:
@@ -629,7 +670,7 @@ func test_the_water_knows_how_deep_the_ground_is() -> void:
 func test_the_waves_are_as_high_as_the_rivers_count_on() -> void:
 	_open()
 	var counted := RegEx.create_from_string("(?m)^WAVES = ([0-9.]+)").search(FileAccess.get_file_as_string("res://tools/worldgen/build_water.py"))
-	var code: String = _walk.terrain.ocean_material.shader.code
+	var code := FileAccess.get_file_as_string(SWELL)
 	var waves := RegEx.create_from_string("(?s)WAVE\\[WAVES\\] = \\{(.*?)\\};").search(code).get_string(1)
 	var highest := 0.0
 	for wave in RegEx.create_from_string("vec4\\(([^)]*)\\)").search_all(waves):

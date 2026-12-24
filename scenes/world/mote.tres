@@ -1,0 +1,11 @@
+[gd_resource type="QuadMesh" format=3]
+
+[ext_resource type="Shader" path="res://scenes/world/motes.gdshader" id="1_motes"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_motes"]
+render_priority = -127
+shader = ExtResource("1_motes")
+
+[resource]
+material = SubResource("ShaderMaterial_motes")
+size = Vector2(1, 1)

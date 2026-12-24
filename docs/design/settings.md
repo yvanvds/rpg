@@ -41,7 +41,7 @@ settings come later.
 
 | Section | Settings |
 |---|---|
-| Lighting | global illumination (off, SDFGI, or VoxelGI, offered only where the scene has one) and its quality; ambient occlusion (SSAO); indirect light (SSIL); reflections (SSR); contact shadows of the sun; volumetric fog: each off, low, medium, high or ultra; glow, on or off |
+| Lighting | global illumination (off, SDFGI, or VoxelGI, offered only where the scene has one) and its quality; ambient occlusion (SSAO); indirect light (SSIL); reflections (SSR); contact shadows of the sun; volumetric fog, which also says how finely the beams of light [under water](world-building.md#under-water) are drawn: each off, low, medium, high or ultra; glow, on or off |
 | Shadows | shadow quality: the sun's atlas (2048, 4096, 8192, 8192 px), the filter, and how far the sun's shadows reach (0.6, 1, 1.5 and 2 times the scene's 80 m). The near splits stay where they are in metres, so near shadows stay as sharp |
 | Quality | render scale (50 to 100%) and what upscales it (bilinear, FSR 1, FSR 2); anti-aliasing (MSAA off, 2×, 4× or 8×) and edge smoothing (off, FXAA or SMAA), see [Anti-aliasing](#anti-aliasing); model detail (the mesh LOD threshold: 2, 1, 0.5 or 0.25 px) |
 | Display | window mode (windowed, borderless, fullscreen), window size, V-Sync, frame rate cap |

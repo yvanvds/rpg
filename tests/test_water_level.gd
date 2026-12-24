@@ -39,6 +39,7 @@ func test_a_lake() -> void:
 	assert_eq(here.level, here.surface, "a lake has no waves")
 	assert_almost_eq(here.depth(), 2.0, 0.001)
 	assert_eq(here.current, Vector3.ZERO)
+	assert_eq([here.normal, here.to_sea, here.waves], [Vector3.UP, INF, 0.0])
 	# Where two triangles meet, and on the very edge.
 	for at: Vector3 in [Vector3(75, 0, 30), Vector3(52, 0, 20.8), Vector3(50, 0, 20), Vector3(60, 0, 20)]:
 		assert_not_null(_water.at(at), str(at))
@@ -57,12 +58,28 @@ func test_a_river_falls_and_runs() -> void:
 	assert_almost_eq(here.current, Vector3(-1.5, 0, 0.5), Vector3.ONE * 0.001)
 
 
+func test_how_a_river_lies_and_how_far_it_is_from_the_sea() -> void:
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(0, 5, 0), Vector3(40, 9, 0), Vector3(40, 9, 6), Vector3(0, 5, 6)])
+	var steep := Vector3(-0.1, 1, 0).normalized()
+	arrays[Mesh.ARRAY_NORMAL] = PackedVector3Array([Vector3.UP, steep, steep, Vector3.UP])
+	arrays[Mesh.ARRAY_TEX_UV] = PackedVector2Array([Vector2.LEFT, Vector2.LEFT, Vector2.LEFT, Vector2.LEFT])
+	arrays[Mesh.ARRAY_CUSTOM0] = PackedFloat32Array([10.0, 50.0, 50.0, 10.0])
+	arrays[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 0, 2, 3])
+	_water.add_mesh(Vector3(0, 0, 0), AABB(Vector3(0, 5, 0), Vector3(40, 4, 6)), arrays)
+	var here := _water.at(Vector3(20, 0, 2))
+	assert_almost_eq(here.to_sea, 30.0, 0.001)
+	assert_almost_eq(here.normal, Vector3(-0.05, 1, 0).normalized(), Vector3.ONE * 0.001)
+
+
 func test_the_sea_goes_up_and_down() -> void:
 	assert_null(_water.at(Vector3(-100, 0, 0)), "a world without a sea")
 	_water.sea_level = 0.0
 	var flat := _water.at(Vector3(-100, 0, 0))
 	assert_eq([flat.kind, flat.surface, flat.current], [WaterLevel.SEA, 0.0, Vector3.ZERO])
 	assert_almost_eq(flat.depth(), 10.0, 0.001)
+	assert_eq(flat.to_sea, 0.0)
 	assert_null(_water.at(Vector3(20, -5, 0)), "dry land, also under it")
 
 	var material: ShaderMaterial = load(SEA).duplicate()

@@ -15,7 +15,11 @@ const SEA := &"sea"
 const LAKE := &"lake"
 const RIVER := &"river"
 
-## The swell of sea.gdshader, number for number: the way each wave runs (x, z), its length
+## The render layer of all of the water that is drawn, and of nothing else (#297). A camera
+## under water leaves it out ([UnderwaterView]).
+const RENDER_LAYER := 1 << 19
+
+## The swell of sea_swell.gdshaderinc, number for number: the way each wave runs (x, z), its length
 ## and its height, in metres. tests/assets/test_world_walk.gd compares the two.
 const WAVES: Array[Vector4] = [
 	Vector4(0.80, 0.60, 47.0, 0.085), Vector4(0.98, -0.20, 31.0, 0.07), Vector4(0.28, 0.96, 23.0, 0.055),
@@ -39,6 +43,12 @@ class Water:
 	var ground: float
 	## The way it runs, in m/s; nothing in a lake and the sea.
 	var current := Vector3.ZERO
+	## Which way its surface faces, without waves: straight up but for a river that falls.
+	var normal := Vector3.UP
+	## The part of the sea's swell that it has here: none but in the sea.
+	var waves := 0.0
+	## The metres that a river still has to go to the sea; 0 in the sea.
+	var to_sea := INF
 
 	## Metres from its surface to its bed.
 	func depth() -> float:
@@ -50,7 +60,9 @@ class _Mesh:
 	var at: Vector3
 	var box: Rect2
 	var vertices: PackedVector3Array
+	var normals: PackedVector3Array
 	var flow: PackedVector2Array
+	var to_sea: PackedFloat32Array
 	var indices: PackedInt32Array
 	# Made when the mesh is first asked something: it takes some milliseconds.
 	var triangles: TriangleMesh
@@ -75,7 +87,8 @@ func _process(delta: float) -> void:
 
 
 ## Adds a mesh of a lake or a river: its place, its bounds, and the arrays of a surface,
-## whose ARRAY_TEX_UV is the way the water runs, in m/s east and south.
+## whose ARRAY_TEX_UV is the way the water runs, in m/s east and south. ARRAY_CUSTOM0, one
+## float each, is the metres it still has to go to the sea; without them it is far.
 func add_mesh(at: Vector3, bounds: AABB, arrays: Array) -> void:
 	var mesh := _Mesh.new()
 	mesh.at = at
@@ -83,6 +96,10 @@ func add_mesh(at: Vector3, bounds: AABB, arrays: Array) -> void:
 	mesh.vertices = arrays[Mesh.ARRAY_VERTEX]
 	mesh.flow = arrays[Mesh.ARRAY_TEX_UV]
 	mesh.indices = arrays[Mesh.ARRAY_INDEX]
+	if arrays[Mesh.ARRAY_NORMAL] != null:
+		mesh.normals = arrays[Mesh.ARRAY_NORMAL]
+	if arrays[Mesh.ARRAY_CUSTOM0] != null:
+		mesh.to_sea = arrays[Mesh.ARRAY_CUSTOM0]
 	_meshes.append(mesh)
 
 
@@ -112,8 +129,18 @@ func ground_at(place: Vector3) -> float:
 	return height
 
 
+## The part of the swell that the sea has over a bed at [param ground]: calm of sea.gdshader.
+func calm_at(ground: float) -> float:
+	if sea_material == null:
+		return 0.0
+	var at_shore: float = sea_material.get_shader_parameter("swell_at_shore")
+	var whole_at: float = sea_material.get_shader_parameter("swell_whole_at")
+	return lerpf(at_shore, 1.0, smoothstep(0.0, whole_at, sea_level - ground))
+
+
 ## How much higher than its level the sea is at [param place], over a bed at
-## [param ground]: calm and swell_at() of sea.gdshader, near the camera.
+## [param ground]: calm of sea.gdshader and swell_at() of sea_swell.gdshaderinc, near the
+## camera.
 func swell_at(place: Vector3, ground: float) -> float:
 	if sea_material == null:
 		return 0.0
@@ -123,10 +150,7 @@ func swell_at(place: Vector3, ground: float) -> float:
 	for wave in WAVES:
 		var k := TAU / wave.z
 		sum += wave.w * sin(at.dot(Vector2(wave.x, wave.y)) * k - time * sqrt(9.8 * k))
-	var at_shore: float = sea_material.get_shader_parameter("swell_at_shore")
-	var whole_at: float = sea_material.get_shader_parameter("swell_whole_at")
-	var calm := lerpf(at_shore, 1.0, smoothstep(0.0, whole_at, sea_level - ground))
-	return calm * sum * float(sea_material.get_shader_parameter("swell"))
+	return calm_at(ground) * sum * float(sea_material.get_shader_parameter("swell"))
 
 
 static func _sines(of: Vector2) -> Vector2:
@@ -140,6 +164,8 @@ func _sea(place: Vector3, ground: float) -> Water:
 	water.kind = SEA
 	water.level = sea_level
 	water.surface = sea_level + swell_at(place, ground)
+	water.waves = calm_at(ground)
+	water.to_sea = 0.0
 	return water
 
 
@@ -166,6 +192,10 @@ func _fresh(place: Vector3) -> Water:
 		var share := Geometry3D.get_triangle_barycentric_coords(hit.position, mesh.vertices[a], mesh.vertices[b], mesh.vertices[c])
 		var flow := mesh.flow[a] * share.x + mesh.flow[b] * share.y + mesh.flow[c] * share.z
 		water.current = Vector3(flow.x, 0, flow.y)
+		if not mesh.normals.is_empty():
+			water.normal = (mesh.normals[a] * share.x + mesh.normals[b] * share.y + mesh.normals[c] * share.z).normalized()
+		if not mesh.to_sea.is_empty():
+			water.to_sea = mesh.to_sea[a] * share.x + mesh.to_sea[b] * share.y + mesh.to_sea[c] * share.z
 		water.kind = LAKE if flow.is_zero_approx() else RIVER
 		return water
 	return null

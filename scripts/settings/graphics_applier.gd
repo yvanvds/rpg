@@ -69,6 +69,10 @@ const SSR := {"low": [32, true], "medium": [64, true], "high": [128, false], "ul
 const CONTACT_LENGTH := {"low": 0, "medium": 1, "high": 2, "ultra": 3}
 ## Level -> the fog volume's width (and height) and depth, in cells.
 const FOG_VOLUME := {"low": [48, 48], "medium": [64, 64], "high": [96, 96], "ultra": [128, 128]}
+## Volumetric fog -> the places along a line of sight where the view under water looks for
+## beams of light (UnderwaterView). Off has some too: there the water is thick enough to see
+## them in, and they cost little.
+const BEAM_STEPS := {"off": 8, "low": 8, "medium": 12, "high": 16, "ultra": 24}
 ## Level -> SDFGI's rays per probe, whether GI is drawn at half resolution,
 ## and VoxelGI's quality.
 const GI := {
@@ -133,6 +137,9 @@ func apply(ids: Array[String]) -> void:
 			node.visible = settings.get_value("gi") == SettingsCatalog.VOXEL_GI
 		for node in get_tree().get_nodes_in_group(FILL_LIGHT_GROUP) + get_tree().get_nodes_in_group(SDFGI_ONLY_GROUP):
 			node.visible = settings.get_value("gi") == SettingsCatalog.SDFGI
+	if "volumetric_fog" in ids:
+		for node in get_tree().get_nodes_in_group(UnderwaterView.GROUP):
+			_apply_underwater(node)
 	if _any(ids, VIEWPORT_IDS):
 		apply_viewport(root)
 		for node in get_tree().get_nodes_in_group(VIEWPORT_GROUP):
@@ -183,6 +190,10 @@ func apply_viewport(viewport: Viewport) -> void:
 			* SHADOWS[settings.get_value("shadows")].lamp_atlas)
 
 
+func _apply_underwater(view: UnderwaterView) -> void:
+	view.beam_steps = BEAM_STEPS[settings.get_value("volumetric_fog")]
+
+
 func _on_node_added(node: Node) -> void:
 	if node is WorldEnvironment or node is Camera3D:
 		apply_environment(node.environment)
@@ -193,6 +204,8 @@ func _on_node_added(node: Node) -> void:
 			apply_sun(node)
 	elif node.is_in_group(SDFGI_ONLY_GROUP):
 		node.visible = settings.get_value("gi") == SettingsCatalog.SDFGI
+	elif node is UnderwaterView:
+		_apply_underwater(node)
 	elif node is VoxelGI:
 		node.visible = settings.get_value("gi") == SettingsCatalog.VOXEL_GI
 	elif node is MeshInstance3D:

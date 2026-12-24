@@ -16,7 +16,7 @@ const SEA_MATERIAL := "res://scenes/world/sea_material.tres"
 ## The render layer of all of the water, and of nothing else: the lights that fill the shade
 ## under SDFGI leave it out (scenes/env/world_environment.tscn), and the sky below is only
 ## for it (#297).
-const LAYER := 1 << 19
+const LAYER := WaterLevel.RENDER_LAYER
 ## Metres that the sky for the water reaches: past what one sees, so it has no edge.
 const SKY_SIZE := 100000.0
 
@@ -66,8 +66,9 @@ static func open(world: String, level: WaterLevel = null) -> Node3D:
 ## Puts the sea round [param terrain], at [param level], out to the horizon. The terrain
 ## must be in the tree: only then has it read the heights that the water's look needs.
 ## Returns what tells where the water is, which also moves the sea's waves; [method open]
-## adds the lakes and rivers to it.
-static func add_sea(terrain: Terrain3D, level: float) -> WaterLevel:
+## adds the lakes and rivers to it. With a [param sun] the view under water is there too
+## ([UnderwaterView]), lit by it.
+static func add_sea(terrain: Terrain3D, level: float, sun: DirectionalLight3D = null) -> WaterLevel:
 	terrain.ocean_mesh_lods = OCEAN_LODS
 	terrain.ocean_vertex_spacing = OCEAN_SPACING
 	terrain.ocean_render_layers = LAYER
@@ -85,6 +86,8 @@ static func add_sea(terrain: Terrain3D, level: float) -> WaterLevel:
 	water.sea_level = level
 	water.sea_material = terrain.ocean_material
 	terrain.add_child(water)
+	if sun != null:
+		terrain.add_child(UnderwaterView.create(water, sun))
 	return water
 
 

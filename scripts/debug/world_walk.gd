@@ -269,7 +269,8 @@ static func _coordinates(text: String) -> Vector2:
 
 func _open_world(facts: Dictionary) -> void:
 	_sea_level = facts.sea_level
-	add_child(BuiltRegions.light())
+	var light := BuiltRegions.light()
+	add_child(light)
 	terrain = BuiltRegions.open(world)
 	if not trial.is_empty():
 		GroundTrial.lay_on(terrain, _sea_level)
@@ -279,7 +280,7 @@ func _open_world(facts: Dictionary) -> void:
 	terrain.set_camera(camera)
 	terrain.set_collision_target(player)
 	terrain.mesh_lods = GROUND_LODS
-	player.water = BuiltWater.add_sea(terrain, _sea_level)
+	player.water = BuiltWater.add_sea(terrain, _sea_level, light.get_node(^"Sun"))
 	water = BuiltWater.open(world, player.water)
 	add_child(water)
 	var water_facts := BuiltWater.facts(world)

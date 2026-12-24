@@ -31,6 +31,7 @@ render_mode cull_disabled, alpha_to_coverage;
 
 #define PAINTERLY_OWN_LIGHT
 #include "res://scenes/characters/painterly.gdshaderinc"
+#include "res://scenes/shaders/in_water.gdshaderinc"
 
 // The samples of the game's MSAA, 1 without it: GraphicsApplier sets it with
 // the player's anti-aliasing (project.godot has the default's).
@@ -173,7 +174,10 @@ void fragment() {
 		scissor = 0.5;
 		coordinate = vec2(0.0);
 	}
-	ALBEDO = min(hair_color.rgb * clamp(light, 0.0, lightest), vec3(1.0));
+	// To the renderer the strands are see-through, so the view under water leaves them out (#296).
+	vec3 through = in_water(VERTEX);
+	ALBEDO = min(hair_color.rgb * clamp(light, 0.0, lightest), vec3(1.0)) * through;
+	EMISSION = water_light * (1.0 - through);
 	ALPHA_SCISSOR_THRESHOLD = scissor;
 	ALPHA_ANTIALIASING_EDGE = edge;
 	ALPHA_TEXTURE_COORDINATE = coordinate;

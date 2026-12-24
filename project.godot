@@ -170,3 +170,11 @@ msaa_samples={
 "type": "int",
 "value": 4
 }
+water_light={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+water_takes={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}

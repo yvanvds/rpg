@@ -304,6 +304,7 @@ func test_the_camera_never_lies_in_the_surface() -> void:
 	var crossed := 0
 	var last := camera.global_position.y
 	var most := 0.0
+	var nearest := INF
 	for part: Array in [[[&"dive"], 100], [[&"move_forward"], 100], [[&"jump"], 160], [[], 60]]:
 		_hold(part[0])
 		for tick: int in part[1]:
@@ -311,8 +312,10 @@ func test_the_camera_never_lies_in_the_surface() -> void:
 			var now := camera.global_position.y
 			crossed += int((now < 0.0) != (last < 0.0))
 			most = maxf(most, absf(now - last))
+			nearest = minf(nearest, absf(now))
 			last = now
 	assert_eq(crossed, 2, "down once and up once")
+	assert_gt(nearest, Player.CAMERA_CUT - 0.005, "metres: the surface never cuts through the near plane")
 	assert_lt(most, 0.15, "metres in a step")
 	# Close under the surface, whichever way.
 	await _put(Vector3(0, -2.6, -40), 1)
@@ -326,6 +329,28 @@ func test_the_camera_never_lies_in_the_surface() -> void:
 		assert_true(_player.diving)
 		assert_lt(camera.global_position.y, -0.1, "at %d degrees" % pitch)
 	assert_almost_eq(_player.get_zoom(), 3.5, 0.001, "what the player asked for stays")
+
+
+## Looking up at the surface the camera is lifted out of the water. Looking down again it goes
+## straight to its own place, and not over it (#296).
+func test_the_camera_does_not_fly_up_when_one_looks_down_fast() -> void:
+	var camera: Camera3D = _player.get_node(^"%Camera3D")
+	await _put(Vector3(0, -1.3, -40))
+	_player.camera_pitch = deg_to_rad(-15)
+	await wait_physics_frames(90)
+	var own := camera.global_position.y
+	assert_gt(own, 1.0)
+	for steps: int in [1, 6, 15]:
+		_player.camera_pitch = deg_to_rad(30)
+		await wait_physics_frames(90)
+		assert_almost_eq(camera.global_position.y, Player.CAMERA_CLEARANCE, 0.02)
+		var highest := 0.0
+		for tick in steps + 60:
+			_player.camera_pitch = deg_to_rad(maxf(30.0 - 45.0 * (tick + 1) / steps, -15.0))
+			await get_tree().physics_frame
+			highest = maxf(highest, camera.global_position.y)
+		assert_lt(highest, own + 0.05, "in %d steps" % steps)
+		assert_almost_eq(camera.global_position.y, own, 0.05)
 
 
 func test_the_weapon_is_away_in_the_water() -> void:

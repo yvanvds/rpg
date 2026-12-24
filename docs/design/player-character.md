@@ -436,7 +436,9 @@ continent, and not yet in the village, whose shallow river they still walk throu
 - **What is in the hand is put away** in the water, and is there again on land. It stays worn.
 - **The camera** never lies in the surface. At the surface it is lifted to stay above it when
   one looks up, and it goes under only once the player has dived, and then comes nearer
-  and looks less steeply down when there is little water over them.
+  and looks less steeply down when there is little water over them. On its way through it
+  skips the 7 cm on either side of the surface, so that no frame shows half of each
+  (#296); what it sees below is [the view under water](world-building.md#under-water).
 - **A bank steeper than 45°** cannot be climbed out of the water, as it can't be on land: swim
   on to a place where the shore is less steep.
 
@@ -444,7 +446,7 @@ To judge it again, with the frames as films:
 
 ```sh
 xvfb-run -a godot --path . --fixed-fps 30 --resolution 960x540 \
-    -s tools/render_swim_look_test.gd -- --out DIR
+    -s tools/render_swim_look_test.gd -- --out DIR              # and --effects for SDFGI and the others
 ```
 
 ![Player test scene: walking, climbing steps, camera against the wall, workbench prompt](../images/player_test.jpg)

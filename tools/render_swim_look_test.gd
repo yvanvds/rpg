@@ -17,12 +17,16 @@ extends SceneTree
 ## It needs a built world, a real renderer, and --fixed-fps, so that every frame is as long:
 ##
 ##     xvfb-run -a godot --path . --fixed-fps 30 --resolution 960x540 \
-##         -s tools/render_swim_look_test.gd -- --out DIR [--at PLACE|X,Z DEGREES] [--only BODY]... [--view VIEW]... [--river]
+##         -s tools/render_swim_look_test.gd -- --out DIR [--at PLACE|X,Z DEGREES] [--only BODY]... [--view VIEW]... [--river] [--effects]
+##
+## With --effects it has SDFGI and the other effects on, and not the default settings.
 
 const SCENE := "res://scenes/debug/world_walk.tscn"
 const BODIES: Array[String] = ["human", "elf", "dwarf"]
 const VIEWS: Array[String] = ["game", "side", "cut"]
 const ACTIONS: Array[StringName] = [&"move_forward", &"move_back", &"move_left", &"move_right", &"sprint", &"jump", &"dive"]
+const EFFECTS := {"gi": "sdfgi", "ssao": "medium", "ssil": "high", "ssr": "medium", "contact_shadows": "medium",
+	"volumetric_fog": "medium", "screen_aa": "fxaa"}
 const ENDS: Array[StringName] = [&"LeftToes", &"RightToes", &"LeftHand", &"RightHand"]
 ## What the player does: the actions held, the seconds, and what ends it sooner.
 const DOES := [
@@ -42,6 +46,7 @@ var _out := ""
 var _at := "2307,-1318"
 var _look := 255.0
 var _does := DOES
+var _effects := false
 
 
 func _init() -> void:
@@ -62,6 +67,10 @@ func _init() -> void:
 			views.append(value)
 		elif args[0] == "--river":
 			_does = DOES_IN_A_RIVER
+			args = args.slice(1)
+			continue
+		elif args[0] == "--effects":
+			_effects = true
 			args = args.slice(1)
 			continue
 		else:
@@ -106,6 +115,8 @@ func _render(body: String, view: String) -> void:
 	var skeleton: Skeleton3D = player.get_model().find_children("*", "Skeleton3D", true, false)[0]
 	for frame in 20:
 		await process_frame
+	if _effects:
+		root.get_node(^"GameSettings").set_values(EFFECTS)
 
 	var side := player.get_facing().cross(Vector3.UP)
 	var shot := 0

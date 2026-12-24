@@ -543,8 +543,8 @@ is under water when it is lower than that surface.
   river's width or depth, and holds for any. A mesh is made ready when it is first asked
   something, which takes 2 to 4 ms; after that a question takes some microseconds.
 - **The sea has the waves that one sees.** The node keeps their time and gives it to
-  `sea.gdshader`, because no script can read a shader's own `TIME`. The six waves are in both
-  files; a test compares them.
+  `sea.gdshader`, because no script can read a shader's own `TIME`. The six waves are here and in
+  [`sea_swell.gdshaderinc`](../../scenes/world/sea_swell.gdshaderinc); a test compares them.
 - **Where a river meets the sea** the higher of the two counts, as on the screen.
 - **No water** in a hole in the ground. Past the last region the sea has no bottom. A dry
   hollow below the level of the sea does not exist: the build keeps all land above it, and
@@ -552,6 +552,59 @@ is under water when it is lower than that surface.
 
 `add_sea()` in [`built_water.gd`](../../tools/worldgen/built_water.gd) makes it, and `open()`
 adds the lakes and rivers.
+
+### Under water
+
+While the camera is under water, [`UnderwaterView`](../../scripts/world/underwater_view.gd)
+shows what one sees there (#296). `add_sea()` adds it with the water level, which tells it whether
+the camera is under, in what water, and how deep.
+
+- **One quad over the whole picture**,
+  [`underwater.gdshader`](../../scenes/world/underwater.gdshader). For each pixel it goes from
+  the eye through the water to what is seen there, or to the surface if that comes first.
+  The surface is a sum and not a mesh: a plane at the level of the water, tilted as the
+  river is, with the sea's own swell on it. So it knows nothing of a river's width or depth.
+- **The camera leaves out the water's meshes meanwhile**, by their
+  [render layer](#the-water-and-sdfgi). So all of it changes in one frame, and above water
+  nothing is different: the pictures are the same to the pixel.
+- **Each water has its own colour and clearness.** The sea's are those that one sees from above,
+  also where it gets [colder](#the-sea): the script reads them from `sea_colour.gdshaderinc`. A
+  lake is clearer the higher it lies, from greenish at the coast to blue-green in the
+  mountains, and a river is muddy; those are the constants `TARN`, `POND` and `RIVER`. A river
+  becomes the sea over the same 55 m as on the surface.
+- **Darker with depth**, and so also when one looks down.
+- **The surface** shows the sky and the sun where one looks up steeply, and mirrors the water at
+  a flat angle. Real water shows the sky only from 41° up, which the player's camera hardly
+  looks: here a ray bends less, so it begins at about 34°.
+- **Light**: the lines on the bed are the ones that one sees from above, and beams come down
+  from the surface. Specks drift with the current. At night all of it is dark: the script
+  takes the light from the sun (or the moon) and the environment, so that it is the same with SDFGI.
+- **What is see-through to the renderer is not in the picture that the quad colours**, and needs
+  [`in_water.gdshaderinc`](../../scenes/shaders/in_water.gdshaderinc) in its own shader. The hair
+  has it. Any glass, smoke or label that can be seen under water needs it too.
+- **Off where it is dry**: in a hole in the ground, also one lower than the sea, and in a
+  tunnel under a bed.
+- **The player's camera skips the last 7 cm** on either side of the surface
+  ([Swimming](player-character.md#swimming)), so the near plane never cuts through it.
+
+What it costs, at 1920 × 1080 on the owner's laptop, against a camera at the same place that
+draws the water's meshes instead:
+
+| | Low | Default | With SDFGI and the other effects |
+|---|---|---|---|
+| The sea, along the bed | 1.1 → 1.3 ms | 1.8 → 2.1 ms | 5.4 → 5.9 ms |
+| The sea, up at the surface | 0.8 → 1.1 ms | 1.1 → 1.6 ms | 3.8 → 4.5 ms |
+| Mirrormere, along the bed | 1.2 → 1.3 ms | 1.9 → 2.2 ms | 5.7 → 5.9 ms |
+| Mirrormere, up at the surface | 1.0 → 1.0 ms | 1.6 → 1.5 ms | 4.5 → 4.3 ms |
+| The Gloam River, along the bed | 1.4 → 1.4 ms | 2.1 → 2.3 ms | 6.1 → 6.2 ms |
+
+It gets cheaper with the render scale, and the setting for volumetric fog says how finely the
+beams are drawn. To look at it again, and measure:
+
+```sh
+xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . --fixed-fps 30 \
+    -s tools/render_underwater.gd -- --out DIR --hour 12 --hour 23 --time
+```
 
 ### The water and SDFGI
 
