@@ -236,7 +236,7 @@ SECONDS = {
     "tests/test_character_face.gd": 4,
     "tests/test_character_gear.gd": 7,
     "tests/test_check_scripts_py.gd": 22,
-    "tests/test_conversation.gd": 16,
+    "tests/test_conversation.gd": 28,
     "tests/test_conversation_dialogue.gd": 8,
     "tests/test_crafting_village.gd": 4,
     "tests/test_gaze_village.gd": 20,

@@ -24,8 +24,8 @@ hides the wait for the AI.
   the NPC's context from the world data. Until the reply starts the NPC's
   line is the three-dot thinking indicator ("Marta is thinking"; the dots
   stand still with reduced motion) and the field and buttons are disabled;
-  the speech then **streams** into the line as it arrives, and the NPC plays
-  its talk gesture. The mood is shown when the turn is done.
+  the speech then **streams** into the line as it arrives, and the NPC speaks:
+  it [gestures](npcs.md#speaking) until the speech is all there. The mood is shown when the turn is done.
   Accepted actions are applied through the action registry with the village's
   world hooks; a `walk_to` becomes a goal the NPC walks to once the
   conversation is over, and a `give_item` puts the items in the player's

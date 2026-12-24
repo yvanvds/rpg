@@ -21,7 +21,7 @@ extends CanvasLayer
 ## Each message is one NPC turn: while the AI works the NPC's line is the
 ## three-dot thinking indicator ("Marta is thinking") and the field and
 ## buttons are disabled; the reply's speech fills the line as it streams in
-## (when the provider streams), while the NPC plays its talk gesture. The
+## (when the provider streams), and the NPC speaks (Npc.speak). The
 ## NPC's accepted actions are applied through the action registry with the
 ## village's world hooks: a walk_to sets a goal the NPC walks to once the
 ## conversation is over, and a give_item moves the items into the player's
@@ -445,7 +445,7 @@ func send_message(text: String) -> void:
 	busy = false
 	_thinking.hide()
 	_tell_line(turn.speech, turn.fallback)
-	_live_line = -1
+	_end_line()
 	_show_mood(turn.mood)
 	for action in turn.accepted:
 		if action.type == "give_item":
@@ -632,26 +632,33 @@ func _on_stall(stall: String, session: int) -> void:
 	if session != _session:
 		return
 	_tell_line(stall)
-	_live_line = -1  # The answer is a line of its own.
+	_end_line()  # The answer is a line of its own.
 	_thinking.show()
 	stalled.emit(stall)
 
 
 ## Shows [param text] as the NPC's line, in the panel and in the history,
-## where it replaces the line being streamed in or else starts one (with the
-## talk gesture, unless it is a [param fallback] line).
+## where it replaces the line being streamed in or else starts one. The NPC
+## speaks what is new in it, unless it is a [param fallback] line.
 func _tell_line(text: String, fallback := false) -> void:
+	var is_new := _live_line < 0 or text != _line.text
 	_show_line(text, fallback)
 	var line := "[i]%s[/i]" % _escape(text) if fallback \
 			else "[b]%s:[/b] %s" % [_escape(npc.display_name()), _escape(text)]
 	if _live_line < 0:
 		_lines.append(line)
 		_live_line = _lines.size() - 1
-		if not fallback:
-			npc.talk_gesture()
 	else:
 		_lines[_live_line] = line
+	if is_new and not fallback:
+		npc.speak()
 	_render()
+
+
+## The NPC's line is whole: it stops speaking, and what comes next is a new line.
+func _end_line() -> void:
+	_live_line = -1
+	npc.stop_speaking()
 
 
 ## Starts compacting [param the_npc]'s memory if it has grown past its
@@ -759,8 +766,8 @@ func _hear_verdict(session: int) -> void:
 	_thinking.hide()
 	for id: String in the_hearing.words:
 		_turn_to(_present[id])
-		_live_line = -1
 		_tell_line(the_hearing.words[id])
+		_end_line()
 	_narrate("The verdict: %s" % npc.village.law.verdict_text(the_hearing.case))
 
 

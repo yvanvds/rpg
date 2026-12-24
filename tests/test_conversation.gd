@@ -119,7 +119,7 @@ func _say(text: String) -> void:
 
 func _reply(speech: String, mood := "neutral", actions := [], delay_sec := 0.3, stream := false) -> void:
 	_fake.replies.append({
-		"text": JSON.stringify({"speech": speech, "mood": mood, "actions": actions}),
+		"text": JSON.stringify({"speech": speech, "mood": mood, "actions": actions}, "", false),  # The speech first.
 		"delay_sec": delay_sec,
 		"stream": stream,
 	})
@@ -272,6 +272,84 @@ func test_streamed_speech_shows_before_the_turn_is_done() -> void:
 	var transcript := _conversation.get_transcript_text()
 	assert_string_contains(transcript, "Marta Hollyhock: " + speech)
 	assert_eq(transcript.count("Marta Hollyhock: Well"), 1, "the streamed line became the final one")
+
+
+func test_the_npc_gestures_only_while_it_speaks() -> void:
+	await _open_with(_marta)
+	await wait_seconds(0.5)
+	assert_eq(_marta.current_animation, &"idle", "nobody speaks yet")
+
+	# A long answer: she gestures until it is all there, longer than her clip takes.
+	_reply("Well now, the stew's on and the ale is cold, and that is all a body needs.", "happy", [], 2.5, true)
+	await _say("How is business?")
+	assert_true(await wait_until(_marta.is_speaking, TIMEOUT))
+	assert_eq(_marta.current_animation, &"talk")
+	var turn := await _wait_turn()
+	assert_false(turn.fallback, turn.error)
+	assert_false(_marta.is_speaking(), "that was all")
+	await wait_physics_frames(5)
+	assert_eq(_marta.current_animation, &"idle", "she listens while the player types")
+
+	# An answer that comes in at once: one whole gesture.
+	_reply("Aye.", "neutral", [], 0.05)
+	await _say("Is it hot?")
+	await _wait_turn()
+	assert_false(_marta.is_speaking())
+	await wait_physics_frames(5)
+	assert_eq(_marta.current_animation, &"talk", "she gestures for a short answer too")
+	assert_true(await wait_until(func() -> bool: return _marta.current_animation == &"idle", 4.0), "once")
+
+
+func test_the_npc_stops_gesturing_when_the_talk_ends() -> void:
+	await _open_with(_marta)
+	_reply("Well now, that is a long story, and it begins with my grandmother.", "happy", [], 5.0, true)
+	await _say("Tell me about the tavern.")
+	assert_true(await wait_until(_marta.is_speaking, TIMEOUT))
+	_conversation.close()
+	assert_false(_marta.is_speaking())
+	await wait_physics_frames(5)
+	assert_ne(_marta.current_animation, &"talk", "not at nobody")
+
+
+func test_the_npc_does_not_gesture_again_when_the_actions_have_come_in_too() -> void:
+	await _open_with(_marta)
+	# Her words are there at once; what she does takes the rest of the time.
+	_reply("Aye.", "neutral", [{"type": "offer_quest", "description": "Fetch glowcaps. ".repeat(60)}], 3.0, true)
+	await _say("Have you work for me?")
+	assert_true(await wait_until(_marta.is_speaking, TIMEOUT))
+	assert_true(await wait_until(func() -> bool: return _marta.current_animation == &"idle", 4.0))
+	assert_true(_conversation.busy, "the turn still runs")
+	var turn := await _wait_turn()
+	assert_false(turn.fallback, turn.error)
+	await wait_physics_frames(5)
+	assert_eq(_marta.current_animation, &"idle", "she has said it already")
+
+
+func test_the_npc_falls_silent_when_no_more_speech_comes_in() -> void:
+	await _open_with(_marta)
+	_marta.speak()
+	assert_true(_marta.is_speaking())
+	assert_true(await wait_until(func() -> bool: return not _marta.is_speaking(), 2.0),
+			"the actions of a reply come in after its words")
+	_conversation.close()
+	_marta.speak()
+	assert_false(_marta.is_speaking(), "only in a talk")
+
+
+func test_a_stand_in_gestures_once() -> void:
+	var fizzwick := _spawner.get_npc("fizzwick")
+	fizzwick.start_talk(_player, INF)
+	await wait_physics_frames(30)
+	fizzwick.speak()
+	assert_eq(fizzwick.current_animation, &"talk")
+	var speaks_on := func() -> bool:
+		fizzwick.speak()
+		return fizzwick.current_animation == &"idle"
+	assert_true(await wait_until(speaks_on, 4.0), "his clip doesn't loop")
+	assert_true(fizzwick.is_speaking())
+	await wait_physics_frames(5)
+	assert_eq(fizzwick.current_animation, &"idle", "nor start again while he speaks on")
+	fizzwick.end_talk()
 
 
 func test_the_conversation_keeps_its_context_and_remembers_it_next_time() -> void:

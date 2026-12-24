@@ -8,8 +8,9 @@ extends SceneTree
 ##   player walks past them, 2 m in front.
 ## - "near": the same walk, from close by, at eye level, on Marta and Brannoc.
 ## - "stroll": Marta and Brannoc walk towards the player and past.
-## - "talk": the player walks up to Marta from the side and talks with her, and
-##   leaves, with Brannoc beside them.
+## - "talk": the player walks up to Marta from the side and talks with her: a long
+##   answer, a silence, a short answer, and one the player walks away from (#310).
+##   Brannoc is beside them.
 ## - "company": Marta, Brannoc and Elowen stand together, with the player out of the
 ##   way.
 ## - "evening": the player walks to the tavern in the evening, where people are by
@@ -37,6 +38,21 @@ const SCENES: Array[String] = ["pass", "near", "stroll", "talk", "company", "eve
 const AWAY := Vector3(0.0, 0.0, -30.0)
 ## Which way the scenes in the square go.
 const ALONG := Vector3(1.0, 0.0, 0.0)
+
+
+## Streams its replies in by the film's time, which isn't the clock's.
+class FilmProvider:
+	extends FakeAiProvider
+
+	func _poll_job(job: AiJob) -> AiResult:
+		var text: String = job.data.reply.text
+		var share := (Engine.get_process_frames() - int(job.data.started_frame)) \
+				/ (float(job.data.reply.delay_sec) * FPS)
+		if share >= 1.0:
+			return _result_from_reply(text, job.schema)
+		_emit_partial(job, text.left(int(text.length() * share)))
+		return null
+
 
 var _village: Village
 var _player: Player
@@ -144,10 +160,12 @@ func _stroll() -> void:
 
 
 func _talk() -> void:
-	var provider := FakeAiProvider.new()
+	var provider := FilmProvider.new()
 	_village.add_child(provider)
-	provider.replies.append({"text": JSON.stringify({"speech": "Good day to you! Sit down, there is stew.",
-			"mood": "happy", "attitude_delta": 1, "actions": []})})
+	for reply: Array in [["Good day to you! Sit down, there is stew.", 5.0], ["Aye.", 0.3],
+			["Safe travels, then, and mind the road.", 5.0]]:
+		provider.replies.append({"text": JSON.stringify({"speech": reply[0], "mood": "happy",
+				"attitude_delta": 1, "actions": []}, "", false), "delay_sec": reply[1]})
 	_village.conversation.provider = provider
 	_stand("marta", Vector3(0.0, 0.0, -2.0), Vector3.BACK)
 	_stand("brannoc", Vector3(2.2, 0.0, -1.6), Vector3(-0.8, 0.0, 1.0))
@@ -167,7 +185,11 @@ func _talk() -> void:
 	_camera.current = true
 	await _record(2.0)
 	_village.conversation.send_message("Good day.")
-	await _record(4.0)
+	await _record(8.0)
+	_village.conversation.send_message("Is it hot?")
+	await _record(5.0)
+	_village.conversation.send_message("I must go.")
+	await _record(2.0)
 	_village.conversation.close()
 	await _record(0.5)
 	Input.action_press(&"move_forward")

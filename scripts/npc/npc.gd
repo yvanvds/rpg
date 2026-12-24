@@ -26,6 +26,10 @@ extends CharacterBody3D
 ## now and then, and at the player's face in a talk: its NpcAttention says whom,
 ## and its Gaze turns the head (#281). A KayKit stand-in doesn't.
 ##
+## It gestures while it speaks (#310): the Conversation calls [method speak] for
+## every bit of its speech that comes in and [method stop_speaking] when that is all,
+## and [method is_speaking] tells whoever else goes by it.
+##
 ## Set up with [method setup] before it enters the tree; NpcSpawner does it.
 
 ## Emitted when the NPC reaches the place of a goal set with set_goal().
@@ -56,6 +60,13 @@ const ARRIVE_DISTANCE := 0.3
 ## player may be for that, in metres: nobody sees it look from further.
 const LOOK_ROUND_SEC := 0.2
 const LOOK_ROUND_RANGE := 25.0
+## How long, in seconds, the NPC counts as speaking after the last of its speech came
+## in, when nobody says that was all: the rest of a reply (its actions) may take a while.
+const SPEECH_PAUSE_SEC := 0.6
+## How long one animation takes to go over into the next, in seconds, and how long the
+## talk gesture takes to rise out of the idle and to sink back into it.
+const BLEND_SEC := 0.2
+const GESTURE_BLEND_SEC := 0.5
 ## A line of sight to a face that ends this close to it, in metres, is free.
 const FACE_RADIUS := 0.15
 
@@ -141,6 +152,10 @@ var _target := Vector3.ZERO
 var _path := PackedVector3Array()
 var _path_index := 0
 var _skeleton: Skeleton3D
+## Seconds the NPC still counts as speaking, and seconds its gesture still goes on
+## when it doesn't.
+var _speaking_left := 0.0
+var _gesture_left := 0.0
 ## Seconds until the NPC looks round again.
 var _look_round_in := 0.0
 
@@ -336,13 +351,15 @@ func start_talk(talker: Node3D, release_range := 0.0) -> void:
 	player = talker
 	if attention != null:
 		attention.hold(talker)
-	_play(&"talk", true)
 
 
-## Ends a talk; the NPC goes back to what it was doing.
+## Ends a talk; the NPC goes back to what it was doing, and stops speaking and
+## gesturing at once.
 func end_talk() -> void:
 	if state != State.TALKING:
 		return
+	_speaking_left = 0.0
+	_gesture_left = 0.0
 	if attention != null:
 		attention.release()
 	match _state_before_talk:
@@ -358,9 +375,26 @@ func is_talking() -> bool:
 	return state == State.TALKING
 
 
-## Plays the talk gesture again from the start: the NPC is speaking.
-func talk_gesture() -> void:
-	_play(&"talk", true)
+## The NPC speaks, in a talk: call it again for every bit of speech that comes in. It
+## gestures for as long as it speaks, and at least once through.
+func speak() -> void:
+	if state != State.TALKING:
+		return
+	if not is_speaking():
+		_play(&"talk", GESTURE_BLEND_SEC)
+		if current_animation == &"talk":
+			_gesture_left = _animation_player.current_animation_length
+	_speaking_left = SPEECH_PAUSE_SEC
+
+
+## The NPC has said it all. A gesture it has only just begun it still finishes.
+func stop_speaking() -> void:
+	_speaking_left = 0.0
+
+
+## Whether the NPC's speech is coming in now.
+func is_speaking() -> bool:
+	return _speaking_left > 0.0
 
 
 func _physics_process(delta: float) -> void:
@@ -368,7 +402,7 @@ func _physics_process(delta: float) -> void:
 	if village != null and village.is_navigation_ready():
 		desired = _think(delta)
 	_move(desired, delta)
-	_update_animation()
+	_update_animation(delta)
 	_look(delta)
 	nameplate.visible = distance_to_player() <= nameplate_range
 
@@ -542,14 +576,24 @@ func _turn_toward(direction: Vector3, delta: float) -> void:
 			1.0 - exp(-turn_speed * delta))
 
 
-func _update_animation() -> void:
+func _update_animation(delta: float) -> void:
+	var gestures := _is_gesturing()
+	_speaking_left = maxf(_speaking_left - delta, 0.0)
+	_gesture_left = maxf(_gesture_left - delta, 0.0)
 	var speed := Vector2(velocity.x, velocity.z).length()
-	if current_animation == &"talk" and _animation_player != null and _animation_player.is_playing() \
-			and speed < PlayerMovement.IDLE_SPEED:
-		return  # Let the gesture finish.
-	_play(&"idle" if speed < PlayerMovement.IDLE_SPEED else &"walk")
+	if speed >= PlayerMovement.IDLE_SPEED:
+		_play(&"walk")
+	elif not gestures:
+		_play(&"idle", GESTURE_BLEND_SEC if current_animation == &"talk" else BLEND_SEC)
 	if _animation_player != null:
 		_animation_player.speed_scale = animation_speed_scale(current_animation, speed)
+
+
+## Whether the talk gesture goes on. The base body's clip loops, so it never ends by
+## itself; a KayKit stand-in's plays once.
+func _is_gesturing() -> bool:
+	return current_animation == &"talk" and _animation_player.is_playing() \
+			and (is_speaking() or _gesture_left > 0.0)
 
 
 ## The playback speed for [param animation] at a ground speed of
@@ -569,10 +613,10 @@ func animation_speed_scale(animation: StringName, speed: float) -> float:
 	return clampf(speed / natural, 0.25, 4.0)
 
 
-func _play(animation: StringName, restart := false) -> void:
-	if _animation_player == null or (animation == current_animation and not restart):
+func _play(animation: StringName, blend := BLEND_SEC) -> void:
+	if _animation_player == null or animation == current_animation:
 		return
-	if CharacterAnimations.play(_animation_player, animation, 0.2):
+	if CharacterAnimations.play(_animation_player, animation, blend):
 		current_animation = animation
 
 

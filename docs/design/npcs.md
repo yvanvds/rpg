@@ -156,6 +156,18 @@ numbers are first guesses, at the top of that script.
 
 `tools/render_gaze_look_test.gd` renders it as films, for judging it by eye.
 
+### Speaking
+
+An NPC gestures when it speaks, not all through a talk (#310). `Npc.speak()` and
+`Npc.stop_speaking()` mark when its speech comes in, and `Npc.is_speaking()` says whether it does.
+
+- **The gesture lasts as long as the speech**, but at least once through its clip (2.9 s), so that
+  a short answer has a whole one. It rises out of the idle and sinks back into it in half a
+  second each.
+- **While the player types or the NPC thinks** it stands in its idle and looks at the player.
+- **When the talk ends**, the gesture ends too, also halfway.
+- **0.6 s without new speech** counts as silence: a reply's actions come in after its words.
+
 ## Every resident has a full sheet
 
 **Decided on 2026-12-22 (#250). Only Mossbrook's four are written.**
