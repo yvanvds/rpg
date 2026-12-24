@@ -11,11 +11,13 @@
 // - Fast water is white.
 // - Far away the ground is drawn in triangles larger than a river, which would come through
 //   the water, or bury it. So from there on the water is opaque, and drawn as if it were
-//   a little nearer.
+//   a little nearer. What lies behind it no longer tells where it ends then: its own depth
+//   does, or a brook would be as wide as its mesh (#290).
 // - Where a river comes to the sea (#288) its white dies out and its water becomes the
 //   sea's, and in the last metres it fades away, over the sea that lies under it. Not
 //   sooner: the sea has foam where the bed of the river comes up out of it. CUSTOM0 is how
-//   many metres it still has to go; it is 0 wherever the mesh ends in the sea.
+//   many metres it still has to go, which is 0 wherever the mesh ends in the sea; how wide the
+//   river is; and how deep the water is, below 0 where the ground is higher.
 //
 // The meshes go on under the banks, so nothing has to fit to the centimetre. They are
 // drawn after the sea (render_priority in water_material.tres), which lies under the rivers near
@@ -68,11 +70,13 @@ uniform sampler2D screen_texture : hint_screen_texture, repeat_disable, filter_n
 varying vec3 world_place;
 varying vec3 world_normal;
 varying float to_sea;
+varying float deep;
 
 void vertex() {
 	world_place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_normal = NORMAL;
 	to_sea = CUSTOM0.x;
+	deep = CUSTOM0.z;
 	// Nearer along the line of sight: at the same place on the screen.
 	vec3 seen = (VIEW_MATRIX * vec4(world_place, 1.0)).xyz;
 	POSITION = PROJECTION_MATRIX * vec4(seen * (1.0 - far_nearer * smoothstep(far_from, far_at, length(seen))), 1.0);
@@ -122,6 +126,9 @@ void fragment() {
 	// The bed, as the sea shows its bottom.
 	EMISSION = textureLod(screen_texture, SCREEN_UV, 0.0).rgb * through * (1.0 - river) * (1.0 - white);
 	ALPHA = max(mix(1.0, mix(0.45, opacity, murk), river), white) * smoothstep(0.0, edge, below) * smoothstep(0.0, mouth_fade, to_sea);
+	// Its own edge, from where the ground no longer gives it one.
+	float blur = max(fwidth(deep), 0.01);
+	ALPHA *= mix(1.0, smoothstep(-blur, blur, deep), smoothstep(0.5 * far_from, far_from, length(VERTEX)));
 	ROUGHNESS = mix(mix(0.12, 0.35, far), 0.9, white);
 	SPECULAR = mix(0.5, 0.1, white);
 }

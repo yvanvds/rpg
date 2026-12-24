@@ -14,6 +14,9 @@ source until a lake or the sea.
   than the river is in its way, and it goes round.
 - Where two rivers meet, the shorter one joins the longer one. Each is traced
   on its own first, so the order in the layout makes no difference.
+
+This gives the cells that a river goes through. Where it winds between them, and how
+wide and deep it is, comes from courses.py.
 """
 
 import heapq
@@ -30,6 +33,7 @@ class River:
     def __init__(self, feature, cells, levels, end):
         self.feature, self.cells, self.levels = feature, cells, levels
         self.end = end  # SEA or the number of a lake
+        self.leaves = 0  # the number of the lake it flows out of
         self.joins, self.join_at = None, 0  # another River, and where in its cells
 
     def lower(self, start, level):
@@ -100,7 +104,9 @@ class Tracer:
         for cell in path:
             level = min(level, self.surface(cell))
             levels.append(level)
-        return River(feature, path, levels, self.water[path[-1]])
+        river = River(feature, path, levels, self.water[path[-1]])
+        river.leaves = own_lake
+        return river
 
     def _way_out(self, feature, start, level, ends, closed):
         """The cells from a hollow (without [start]) to the first one that

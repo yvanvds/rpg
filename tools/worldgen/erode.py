@@ -140,7 +140,7 @@ class Erosion:
         self._continent = grids.Layer(grid, height)
         self._continent.at(grids.Grid(0.0, 0.0, 1.0, 1))  # so that the worker processes share its spline
         ends = height <= self.sea_level
-        beds = self.waters.banks(grid)[3]
+        beds = self.waters.banks(grid).beds
         down, drained = runoff.run_water(runoff.flood(np.where(beds & ~ends, height - np.float32(TRENCH), height), ends), ends)
         from_ = np.nonzero(down >= 0)[0]
         self._streams = from_, down[from_], drained[from_] * CONTINENT ** 2
@@ -215,11 +215,12 @@ class Erosion:
             at_shore = near & (inside >= -waters.SHORE)
             lowest[at_shore] = level + waters.RISE
             shore |= at_shore
-        most, least, base, beds, slow = self.waters.banks(grid)
+        banks = self.waters.banks(grid)
+        most, beds, slow = banks.most, banks.beds, banks.slow
         # The ground beside a river wears down no lower than its bed, or streams
         # would dig a deeper valley next to it. Its banks are raised at the end
         # (Waters.shape()): here they would keep those streams out of the river.
-        beside = np.maximum(np.minimum(base, surface), least - waters.RIVER_DEPTH - waters.RISE)
+        beside = np.maximum(np.minimum(banks.base, surface), banks.low)
         lowest = np.where(beds, most, np.minimum(np.maximum(lowest, beside), most)).astype(np.float32)
         surface = np.maximum(np.minimum(surface, most), lowest).astype(np.float32)
         surface[~land] = self.sea_level

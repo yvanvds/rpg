@@ -210,9 +210,11 @@ func test_steep_ground_is_rock_and_water_has_its_shores() -> void:
 	for river: Dictionary in JSON.parse_string(FileAccess.get_file_as_string(_scratch("island/ground/water.json"))).rivers:
 		for point: Array in river.points:
 			var at := Vector3(point[0], 0, point[1])
-			if data.get_surface_height(at) > 0.0:
+			if point[2] > 3.0:
 				points += 1
 				stones += int(textures[data.get_control_base_id(at)] == "cobble")
+			elif point[2] == 0.0 and data.has_regionp(at):
+				assert_eq(textures[data.get_control_base_id(at)], "sand", "the mouth of a river, at %s" % at)
 	assert_gt(points, 100.0)
 	assert_gt(stones, 0.95 * points, "stones in the beds of the rivers")
 
@@ -300,6 +302,7 @@ func test_the_lakes_and_rivers_have_water_at_their_level_up_to_their_banks() -> 
 	var levels := {}
 	# And the metres it still has to go to the sea.
 	var to_sea := {}
+	var widths := {}
 	var sides := {}
 	var uphill := 0
 	# Triangles that tilt another way than their normals say: a little is right, at the
@@ -320,7 +323,9 @@ func test_the_lakes_and_rivers_have_water_at_their_level_up_to_their_banks() -> 
 			if absf(levels.get(places[i], at.y) - at.y) > 0.001:
 				fail_test("two meshes have different levels at %s" % at)
 			levels[places[i]] = at.y
-			to_sea[places[i]] = left[i]
+			to_sea[places[i]] = left[3 * i]
+			widths[places[i]] = left[3 * i + 1]
+			assert_almost_eq(left[3 * i + 2], at.y - _ground(places[i].x, places[i].y), 0.001, "its depth")
 		for i in range(0, triangles.size(), 3):
 			var a := places[triangles[i]]
 			var b := places[triangles[i + 1]]
@@ -371,6 +376,7 @@ func test_the_lakes_and_rivers_have_water_at_their_level_up_to_their_banks() -> 
 	assert_eq(facts.rivers.size(), 4)
 	for river: Dictionary in facts.rivers:
 		var worst := 0.0
+		var off := 0.0
 		for i in range(1, river.points.size() - 1):
 			var point: Array = river.points[i]
 			if point[2] < 0.35:
@@ -379,7 +385,11 @@ func test_the_lakes_and_rivers_have_water_at_their_level_up_to_their_banks() -> 
 			# The nearest vertex is up to 1.5 m away, on water that falls.
 			var fall := absf(river.points[i - 1][2] - river.points[i + 1][2]) / maxf(Vector2(river.points[i - 1][0] - river.points[i + 1][0], river.points[i - 1][1] - river.points[i + 1][1]).length(), 1.0)
 			worst = maxf(worst, absf(levels.get(at, -INF) - point[2]) - 6.0 * fall)
+			# At its ends lie a lake and the river that it joins, which are wider.
+			if i > 20 and i < river.points.size() - 20:
+				off = maxf(off, absf(widths.get(at, -INF) - point[3]) / point[3])
 		assert_lt(worst, 0.1, "%s is at its level all along" % river.id)
+		assert_lt(off, 0.25, "%s knows how wide it is" % river.id)
 
 
 func test_the_same_ground_gives_the_same_water() -> void:

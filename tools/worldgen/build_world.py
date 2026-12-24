@@ -36,6 +36,7 @@ except ImportError:
     print(f"{PROG}: it needs numpy (the package python3-numpy)", file=sys.stderr)
     sys.exit(2)
 
+import courses  # noqa: E402
 import layout as layouts  # noqa: E402
 import terrain  # noqa: E402
 
@@ -68,17 +69,19 @@ def describe(world):
 
     rivers = []
     for river in world.rivers:
-        places = [world.place_of(cell) for cell in river.cells]
-        steps = zip(places, places[1:])
+        line = river.line
+        on_land = [world.water[world.cell_of(point)] == 0 for point in line]
+        cuts = (courses.sample(world, world.height, line[:, courses.X], line[:, courses.Z]) - line[:, courses.LEVEL])[on_land]
         rivers.append({
             "id": river.feature["id"],
             "name": river.feature["name"],
-            "length": round(sum(((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2) ** 0.5 for a, b in steps), 1),
+            "length": round(float(np.hypot(*np.diff(line[:, :2], axis=0).T).sum()), 1),
             "joins": river.joins.feature["id"] if river.joins else "",
             "ends_in": end_of(river),
-            "deepest_cut": round(max([world.height[divmod(c, world.size)] - level for c, level in zip(river.cells, river.levels)
-                                      if world.water[divmod(c, world.size)] == 0], default=0.0), 1),
-            "points": [[*place, round(level, 3)] for place, level in zip(places, river.levels)],
+            "from_lake": world.lakes[river.leaves - 1]["id"] if river.leaves else "",
+            "km2": round(float(river.drained[-1]) / 1e6, 2),
+            "deepest_cut": round(max(float(cuts.max(initial=0.0)), 0.0), 1),
+            "points": courses.points_of(river.line),
         })
     points = []
     for point in world.layout["fixed_points"]:
@@ -96,6 +99,7 @@ def describe(world):
                         for i, name in enumerate(terrain.BIOMES) if name != "sea"},
         "highest": {"height": round(float(world.height.flat[top]), 1), "at": [x, z],
                     "feature": names.get(int(world.features.flat[top]), "")},
+        "river_columns": courses.COLUMNS,
         "rivers": rivers,
         "lakes": [{"id": lake["id"], "name": lake["name"], "level": round(world.lake_levels[i], 1),
                    "km2": round(int((world.water == i).sum()) * area, 2)} for i, lake in enumerate(world.lakes, 1)],
@@ -118,7 +122,9 @@ def summary(facts, layout):
     for river in facts["rivers"]:
         end = "the sea" if river["ends_in"] == "sea" else river["ends_in"]
         way = f"joins {river['joins']}, which ends in {end}" if river["joins"] else f"ends in {end}"
-        lines.append(f"  {river['id']:<18} {river['length'] / 1000:5.1f} km, {way}; deepest cut {river['deepest_cut']:.0f} m")
+        first, last = river["points"][0], river["points"][-1]
+        lines.append(f"  {river['id']:<18} {river['length'] / 1000:5.1f} km, {first[3]:.0f} to {last[3]:.0f} m wide, from {river['km2']:.1f} km2, "
+                     f"{way}; deepest cut {river['deepest_cut']:.0f} m")
     lines += ["", "Lakes:"]
     lines += [f"  {lake['id']:<18} {lake['km2']:5.2f} km2, {lake['level']:.0f} m above the sea" for lake in facts["lakes"]]
     lines += ["", "Fixed points:"]

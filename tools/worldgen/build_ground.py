@@ -17,7 +17,8 @@ world_build/ground/:
 
 - height_x<column>z<row>.npy: the tiles, 1025 x 1025 heights in metres, both
   edges included; x0z0 is the north-west one;
-- water.json: the rivers as lines with the levels of their water, and the lakes;
+- water.json: the rivers as lines, with the level, the width and the depth at each point,
+  and the lakes;
 - ground.json: the size, the pixel, and which input each tile was built from;
 - relief.jpg and slope.jpg, and tile_<name>.jpg with both for one tile;
 - eroded/ and continent.npy, for the next run.
@@ -59,7 +60,7 @@ import tiles as tile_files  # noqa: E402
 START = time.perf_counter()
 HERE = os.path.dirname(os.path.abspath(__file__))
 # What the eroded ground depends on, beside the layout.
-SOURCES = ["layout.py", "noise.py", "terrain.py", "rivers.py", "grids.py", "runoff.py", "waters.py", "erode.py", "tiles.py"]
+SOURCES = ["layout.py", "noise.py", "terrain.py", "rivers.py", "courses.py", "grids.py", "runoff.py", "waters.py", "erode.py", "tiles.py"]
 PACKAGES = ["numpy", "scipy", "numba", "landlab"]
 # Gigabytes of memory, as measured: what this process keeps, and what each
 # process that erodes a tile of 2 km takes.

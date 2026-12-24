@@ -22,6 +22,7 @@ const RANGE := &"range"
 
 ## The settings window's tabs.
 const GRAPHICS := "Graphics"
+const CONTROLS := "Controls"
 const INTERFACE := "Interface"
 
 const OFF := "off"
@@ -100,6 +101,8 @@ const SETTINGS: Array[Dictionary] = [
 		"choices": [["30", "30"], ["60", "60"], ["90", "90"], ["120", "120"], ["144", "144"], ["240", "240"],
 			[UNLIMITED, "Unlimited"]],
 		"default": "60"},
+	{"id": "look_to_dive", "tab": CONTROLS, "section": "Swimming", "label": "Look down to dive", "kind": TOGGLE,
+		"default": true, "hint": "Swimming on while you look down dives. The dive key (C) always does."},
 	{"id": "ui_scale", "tab": INTERFACE, "section": "", "label": "Interface scale", "kind": CHOICE,
 		"choices": [["0.8", "80%"], ["0.9", "90%"], ["1.0", "100%"], ["1.1", "110%"], ["1.25", "125%"], ["1.5", "150%"]],
 		"default": "1.0"},

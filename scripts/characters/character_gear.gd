@@ -161,6 +161,16 @@ static func take_off(model: Node, slot: String) -> void:
 	_update_hidden(skeleton)
 
 
+## Hides the weapon in [param model]'s hand and lets the hand go ([param away]), or takes it
+## up again. It is still worn. A weapon that is put on is in the hand.
+static func put_weapon_away(model: Node, away: bool) -> void:
+	var node := piece_node(model, "weapon")
+	if node == null:
+		return
+	node.visible = not away
+	(_skeleton(model).get_node(HOLD_NODE) as WeaponHold).active = not away
+
+
 ## Slot -> the GearPiece [param model] wears there.
 static func worn(model: Node) -> Dictionary:
 	var result := {}

@@ -6,6 +6,7 @@ import os
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
+import courses
 import terrain
 
 FONT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "fonts", "EBGaramond-Variable.ttf")
@@ -61,9 +62,11 @@ class Canvas:
 
     def _rivers(self):
         for river in self.world.rivers:
-            points = [self.at(*self.world.place_of(cell)) for cell in river.cells]
-            if len(points) > 1:
-                self.draw.line(points, fill=WATER_COLOUR, width=5, joint="curve")
+            # Wider than they are, or most would not show.
+            points = [(*self.at(point[courses.X], point[courses.Z]), 1.0 + 0.09 * point[courses.WIDTH]) for point in river.line]
+            for (ax, ay, wide), (bx, by, _) in zip(points, points[1:]):
+                self.draw.line([(ax, ay), (bx, by)], fill=WATER_COLOUR, width=round(2 * wide))
+                self.draw.ellipse([bx - wide, by - wide, bx + wide, by + wide], fill=WATER_COLOUR)
 
     def text(self, xy, text, size, fill, anchor="mm"):
         self.draw.text(xy, text, font=_font(size), fill=fill, anchor=anchor, stroke_width=3, stroke_fill=PAPER)

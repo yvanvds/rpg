@@ -17,6 +17,7 @@ import os
 import numpy as np
 from scipy import ndimage
 
+import courses
 import grids
 import runoff
 from noise import fractal, smoothstep
@@ -50,7 +51,17 @@ SNOW_LINE = 60.0  # metres by which it moves the rock and the snow line, as terr
 LINE_EDGE = 50.0  # metres of height over which either sets in
 BEACH = 2.5  # metres above the sea or a lake that are sand
 LAKE_NEAR = 5  # pixels of the coarse map round a lake that can be its shore
-RIVER_BANK = 5.0  # metres of earth beside a river's bed
+# Metres of earth beside a river: so many, and so many more for each metre that it is wide,
+# up to the last.
+RIVER_BANK = (1.6, 0.25, 6.0)
+# How far a river's stones go on beside its water, in metres: along one that falls less than
+# the first tangent they lie only in it, along one that falls more than the second so far.
+STONY, STONES = (0.02, 0.09), (-0.6, 1.8)
+# A brook has some beside it too: BROOK of the way to the last, up to the first of these
+# widths, and none more at the second. Its bed is so narrow that it would have none in it.
+BROOK, BROOKS = 0.5, (4.0, 9.0)
+NARROWEST = 3.4  # metres: what the 2 m grid makes of a smaller stream (waters.py)
+MOUTH = (0.1, 2.0)  # metres above the sea: a river as low as the first has a bed of sand, and only above the second of stones
 
 
 class Painter:
@@ -65,8 +76,13 @@ class Painter:
         biome = np.load(os.path.join(folder, "biome.npy"))
         self.biomes = facts["biomes"]
         self.shares = [(biome == number).astype(np.float32) for number in range(len(self.biomes))]
-        self.river_half_width = water["river_half_width"]
-        self.rivers = [np.column_stack([np.array(river["points"], np.float64), np.zeros(len(river["points"]))]) for river in water["rivers"]]
+        columns = [water["river_columns"].index(name) for name in courses.COLUMNS]
+        self.rivers = []
+        for river in water["rivers"]:
+            line = np.array(river["points"], np.float64)[:, columns]
+            stony = np.maximum(_between(courses.fall_of(line), STONY), BROOK * (1.0 - _between(line[:, courses.WIDTH], BROOKS)))
+            stones = STONES[0] + (STONES[1] - STONES[0]) * stony
+            self.rivers.append(np.column_stack([line[:, [courses.X, courses.Z, courses.WIDTH, courses.LEVEL]], stones]))
         # The level of the lake near each pixel, or far below everything.
         numbers = {name: int(number) for number, name in facts["features"].items()}
         features = np.load(os.path.join(folder, "feature.npy"))
@@ -80,14 +96,20 @@ class Painter:
         return ndimage.map_coordinates(layer, at, output=np.float32, order=order, mode="nearest")
 
     def _to_river(self, grid):
-        """Metres to the middle of the nearest river, infinity when it is far."""
-        reach = self.river_half_width + 2 * RIVER_BANK
-        found, last = np.full(grid.shape, np.inf), (grid.count - 1) * grid.pixel
+        """(Metres to the edge of the nearest river's water, below 0 in it and infinity when it
+        is far; how wide its banks are there; the level of its water; and how far from it lie stones)."""
+        found, bank = np.full(grid.shape, np.inf), np.ones(grid.shape)
+        level, stones = np.zeros(grid.shape), np.zeros(grid.shape)
         for line in self.rivers:
-            low, high = line[:, :2].min(axis=0) - reach, line[:, :2].max(axis=0) + reach
-            if low[0] <= grid.x0 + last and low[1] <= grid.z0 + last and high[0] >= grid.x0 and high[1] >= grid.z0:
-                found = np.minimum(found, runoff.along_line(line, float(grid.x0), float(grid.z0), float(grid.pixel), grid.count, reach)[0])
-        return found
+            reach = float(line[:, 2].max() / 2 + 2 * RIVER_BANK[2])
+            if runoff.is_near(line, grid.x0, grid.z0, grid.pixel, grid.count, reach):
+                away, values = runoff.along_line(line, float(grid.x0), float(grid.z0), float(grid.pixel), grid.count, reach)
+                width = np.maximum(values[..., 0], NARROWEST)
+                away = away - width / 2
+                level, stones = np.where(away < found, values[..., 1], level), np.where(away < found, values[..., 2], stones)
+                bank = np.where(away < found, np.minimum(RIVER_BANK[0] + RIVER_BANK[1] * width, RIVER_BANK[2]), bank)
+                found = np.minimum(found, away)
+        return found, bank, level, stones
 
     def weights(self, grid, height, slope):
         """The weight of each of TEXTURES at each place of [grid], where the
@@ -127,10 +149,12 @@ class Painter:
         lay("rock", smoothstep((ragged + 2.0 * np.clip(slope - 25.0, -25.0, 25.0) - self.rock_above) / LINE_EDGE + 0.5))
         lay("rock", _between(slope + rough, STEEP))
         lay("snow", smoothstep((ragged - self.snow_above) / LINE_EDGE + 0.5) * (1.0 - _between(slope + rough, SNOW_SLIDES)))
-        # The sea bed has no river in it.
-        away = np.where(height > self.sea_level - 2.0, self._to_river(grid), np.inf) + 0.3 * rough
-        lay("earth", 0.8 * smoothstep((self.river_half_width + 2 * RIVER_BANK - away) / RIVER_BANK))
-        lay("cobble", smoothstep((self.river_half_width + 0.5 * RIVER_BANK - away) / (0.5 * RIVER_BANK)))
+        # The sea bed has no river in it, and the stones end in the sand of the mouth.
+        away, bank, level, stones = self._to_river(grid)
+        away = away + 0.06 * bank * rough
+        bare = smoothstep((level + 0.03 * rough - self.sea_level - MOUTH[0]) / (MOUTH[1] - MOUTH[0]))
+        lay("earth", 0.8 * bare * smoothstep((1.4 * bank - away) / bank))
+        lay("cobble", bare * smoothstep(stones - away))
         return found
 
     def paint(self, grid, height):

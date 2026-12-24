@@ -183,9 +183,11 @@ TOOLS = {
     "world_walk": {
         "tests": ["test_world_walk.gd"],
         "paths": ["scenes/debug/world_walk.tscn", "scripts/debug/world_walk.gd", "tools/measure_world_walk.gd",
-                  "scripts/world/ground_height.gd", "scenes/world/water.gdshader", "scenes/world/water_material.tres",
+                  "scripts/world/ground_height.gd", "scripts/world/water_level.gd", "scenes/world/water.gdshader", "scenes/world/water_material.tres",
                   "scenes/world/sea.gdshader", "scenes/world/sea_colour.gdshaderinc", "scenes/world/sea_material.tres",
-                  "scenes/world/ground_depth.gdshaderinc",
+                  "scenes/world/ground_depth.gdshaderinc", "scenes/world/sea_swell.gdshaderinc", "scenes/world/light_on_bed.gdshaderinc",
+                  "scripts/world/underwater_view.gd", "scenes/world/underwater_view.tscn", "scenes/world/underwater.gdshader",
+                  "scenes/world/motes.gdshader", "scenes/world/mote.tres",
                   "tools/worldgen/built_regions.gd", "tools/worldgen/built_water.gd",
                   "scripts/debug/ground_trial.gd", "scenes/world/ground_trial.gdshader",
                   "assets/ground/trial/trial_material.tres", "assets/ground/trial/trial_textures.tres"],
@@ -209,6 +211,8 @@ WITHOUT_TESTS = [
     "tools/render_ground_trial.gd",
     "tools/render_npc_portraits.gd",
     "tools/render_tree_review.gd",
+    "tools/render_swim_look_test.gd",
+    "tools/render_underwater.gd",
     "tools/render_walk_look_test.gd",
     "tools/blender/build_placeholder_gear.py",
     "tools/trials",
@@ -240,6 +244,7 @@ SECONDS = {
     "tests/test_npc_bodies_village.gd": 4,
     "tests/test_penance_village.gd": 4,
     "tests/test_player_controller.gd": 20,
+    "tests/test_player_swimming.gd": 23,
     "tests/test_quests_village.gd": 11,
     "tests/test_run_tests_py.gd": 15,
     "tests/test_save_game.gd": 10,
@@ -267,7 +272,7 @@ SECONDS = {
     "tests/assets/test_worldgen.gd": 5,
     "tests/assets/test_worldgen_ground.gd": 122,
     "tests/assets/test_worldgen_regions.gd": 27,
-    "tests/assets/test_world_walk.gd": 11,
+    "tests/assets/test_world_walk.gd": 21,
 }
 
 # The same rule as tools/run_llm_tests.sh --list and tests/llm_test.gd.

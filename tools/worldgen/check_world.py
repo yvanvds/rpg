@@ -53,6 +53,11 @@ class World:
         row, column = (min(max(int((v + half) // pixel), 0), len(grid) - 1) for v in (z, x))
         return grid[row, column]
 
+    def highest_near(self, x, z):
+        """The height of the highest of the pixels round (x, z)."""
+        half = self.facts["pixel"] / 2
+        return max(self.at("height", x + dx, z + dz) for dx in (-half, half) for dz in (-half, half))
+
     def water(self, x, z):
         return self.facts["water"][self.at("water", x, z)]
 
@@ -67,16 +72,16 @@ def check_rivers(world):
         steps = list(zip(points, points[1:]))
         uphill = sum(b[2] > a[2] for a, b in steps)
         gaps = sum(math.dist(a[:2], b[:2]) > world.facts["pixel"] * 1.5 for a, b in steps)
-        # A lake's height is its bed.
-        above = sum(level > world.at("height", x, z) + 0.01 for x, z, level in points if world.water(x, z) == "river")
+        # A lake's height is its bed. Between two pixels the ground is that of neither.
+        above = sum(level > world.highest_near(x, z) + 0.01 for x, z, level, *_ in points if world.water(x, z) == "river")
         for count, what in ((uphill, "runs uphill"), (gaps, "has a gap"), (above, "runs above the ground")):
             if count:
                 yield f"river \"{name}\": it {what} at {count} points"
-        x, z, _ = points[-1]
+        x, z = points[-1][:2]
         end = world.water(x, z)
         if river["joins"]:
             joined = rivers.get(river["joins"], {"points": []})
-            if [x, z] not in [point[:2] for point in joined["points"]]:
+            if min((math.dist(point[:2], [x, z]) for point in joined["points"]), default=math.inf) > 1.0:
                 yield f"river \"{name}\": it does not end in {river['joins']}, which it joins"
         elif end != ("sea" if river["ends_in"] == "sea" else "lake"):
             yield f"river \"{name}\": it ends in {end}, not in {river['ends_in']}"
