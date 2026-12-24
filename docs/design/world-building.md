@@ -493,8 +493,7 @@ lines places the mesh; Terrain3D's own files stay as they are.
   gradually over 10 km, so there is no line to see, also not from the air. The colours,
   the clearness and where it changes are the numbers in
   [`sea_colour.gdshaderinc`](../../scenes/world/sea_colour.gdshaderinc), and nowhere
-  else: the river mouths read the same ones. With SDFGI on, the duller sky that the sea
-  mirrors in places shows more on the darker water.
+  else: the river mouths read the same ones.
 - **Round waves**: a swell of six waves, 0.2 m high at most, that moves the mesh, and
   ripples of noise in five sizes on it. `build_water.py` counts on at most 0.35 m
   (`WAVES`), and a test compares the two.
@@ -520,7 +519,7 @@ lines places the mesh; Terrain3D's own files stay as they are.
   edge of the sea follows the beach.
 - **Not solved yet**: the waves run the same way everywhere, not towards the
   beach, and don't break. The sand does not stay wet behind them. Shadows fall on the
-  bottom, not on the water. With SDFGI the sea mirrors a duller sky.
+  bottom, not on the water.
 
 It costs as much as the example shader did, at 1920 × 1080 on the owner's laptop, before → after #287
 (the height maps of #292 add at most 0.12 ms to each):
@@ -531,6 +530,41 @@ It costs as much as the example shader did, at 1920 × 1080 on the owner's lapto
 | The shore at a slant, from 50 m up | 4.6 → 4.6 | 9.8 → 9.9 |
 | Eye level, towards the horizon | 2.4 → 2.4 | 6.6 → 6.7 |
 | The sun's reflection, from 12 m up | 3.7 → 3.8 | 8.6 → 8.9 |
+
+### The water and SDFGI
+
+With SDFGI on, all of the water, the sea, the lakes and the rivers, still mirrors the sky,
+and has its light (#297). Up to some 100 m from the camera, Godot puts something else in
+place of the sky, with a hard edge where that ends:
+
+- on what takes global illumination, what SDFGI measured nearby. The sea had that, because
+  Terrain3D 1.1.0 gives the ocean's mesh the ground's `gi_mode`, not `ocean_gi_mode`;
+- on see-through things that take none, the light on whatever lies behind them on the
+  screen. The lakes and rivers had that: patches, and dark rivers.
+
+So no `gi_mode` is right for water. What does go over both is a **reflection probe**:
+`SkyOnWater`, which [`built_water.gd`](../../tools/worldgen/built_water.gd) adds, has
+nothing in it but the sky, and covers everything. It is there only while SDFGI is on (the
+group `sdfgi_only` of [`GraphicsApplier`](settings.md)), so without SDFGI nothing changes.
+
+- **The water has a render layer of its own**, 20. The probe is only for that layer, and
+  the lights that [fill the shade](settings.md) under SDFGI leave it out.
+- **The probe draws the sky once.** When the continent gets a day and a night, whatever
+  changes the sky has to have the probe drawn again.
+- It is nearly the look without SDFGI: the reflections are the same, and the water's own
+  colour is slightly lighter, by about 4 of 255 in red and less in green and blue, because
+  a probe has the light of the sky alone, without the environment's ambient colour.
+
+It costs nothing without SDFGI. With it, at 1920 × 1080 on the owner's laptop, with the
+other effects on, before → after:
+
+| | ms |
+|---|---|
+| The northern beach, at eye level | 5.2 → 5.3 |
+| The northern shore at a slant, from 50 m up | 9.4 → 9.5 |
+| The southern beach, at eye level | 5.8 → 5.9 |
+| The southern shore at a slant, from 50 m up | 9.1 → 9.3 |
+| Mirrormere, at eye level | 7.5 → 7.6 |
 
 ### A walk on the continent
 

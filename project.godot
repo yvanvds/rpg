@@ -130,6 +130,10 @@ quest_log={
 ]
 }
 
+[layer_names]
+
+3d_render/layer_20="water"
+
 [rendering]
 
 renderer/rendering_method="forward_plus"

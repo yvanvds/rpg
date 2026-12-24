@@ -120,6 +120,8 @@ Four things put it right, none of which does anything with SDFGI off:
   dims them at night as it dims the ambient light. The painterly shaders
   ignore them (`painterly_light()`), and know them by having no specular
   light: **a sun must have some**.
+  They leave out the continent's water, which has
+  [the sky's own light](world-building.md#the-water-and-sdfgi) (#297).
 - The sun bounces less off the ground (the sun's `light_indirect_energy`,
   0.3 in `world_environment.tscn`).
 - SDFGI's occlusion is on there, which stops most of the leak.

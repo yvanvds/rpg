@@ -13,6 +13,12 @@ const OCEAN_SPACING := 2.0
 ## The sea's look, on Terrain3D's ocean mesh. Its waves reach 0.35 m above its level at
 ## most, which build_water.py counts on.
 const SEA_MATERIAL := "res://scenes/world/sea_material.tres"
+## The render layer of all of the water, and of nothing else: the lights that fill the shade
+## under SDFGI leave it out (scenes/env/world_environment.tscn), and the sky below is only
+## for it (#297).
+const LAYER := 1 << 19
+## Metres that the sky for the water reaches: past what one sees, so it has no edge.
+const SKY_SIZE := 100000.0
 
 
 ## What water.json of the built [param world] says; empty when there is none, or one from
@@ -49,6 +55,7 @@ static func open(world: String) -> Node3D:
 		part.position = Vector3(facts_of.at[0], 0, facts_of.at[1])
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		part.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		part.layers = LAYER
 		water.add_child(part)
 	return water
 
@@ -58,6 +65,7 @@ static func open(world: String) -> Node3D:
 static func add_sea(terrain: Terrain3D, level: float) -> void:
 	terrain.ocean_mesh_lods = OCEAN_LODS
 	terrain.ocean_vertex_spacing = OCEAN_SPACING
+	terrain.ocean_render_layers = LAYER
 	terrain.ocean_material = load(SEA_MATERIAL)
 	terrain.ocean_material.set_shader_parameter("sea_level", level)
 	terrain.ocean_enabled = true
@@ -65,6 +73,23 @@ static func add_sea(terrain: Terrain3D, level: float) -> void:
 	var materials: Array[ShaderMaterial] = [terrain.ocean_material, load(MATERIAL)]
 	_show_ground(terrain, materials)
 	terrain.data.maps_changed.connect(_show_ground.bind(terrain, materials))
+	terrain.add_child(_sky())
+
+
+## The sky that the water mirrors, and that lights it, while SDFGI is on (#297). SDFGI puts
+## something else in its place, up to some 100 m from the camera, with a hard edge: what it
+## measured near the water, or, on what takes no global illumination, the light on whatever
+## one sees behind the water. A reflection probe goes over both, and this one has nothing in
+## it but the sky. It is drawn once: whatever changes the sky must have it drawn again.
+static func _sky() -> ReflectionProbe:
+	var sky := ReflectionProbe.new()
+	sky.name = "SkyOnWater"
+	sky.add_to_group(GraphicsApplier.SDFGI_ONLY_GROUP)
+	sky.size = Vector3.ONE * SKY_SIZE
+	sky.blend_distance = 0.0
+	sky.cull_mask = 0
+	sky.reflection_mask = LAYER
+	return sky
 
 
 ## Gives the shaders of the water the heights of the ground (ground_depth.gdshaderinc, #292).

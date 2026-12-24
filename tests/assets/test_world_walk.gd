@@ -42,6 +42,7 @@ func after_each() -> void:
 	for action: StringName in [&"move_forward", &"sprint", &"jump"]:
 		Input.action_release(action)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	Engine.time_scale = 1.0
 
 
 func _remove_scratch() -> void:
@@ -366,6 +367,117 @@ func test_the_sea_is_colder_in_the_north() -> void:
 	var warm: PackedFloat64Array = numbers.sea_warm_shallow
 	var cold: PackedFloat64Array = numbers.sea_cold_shallow
 	assert_lt(Color(cold[0], cold[1], cold[2]).get_luminance(), Color(warm[0], warm[1], warm[2]).get_luminance(), "darker shallows")
+
+
+## While SDFGI is on, the water mirrors the sky and nothing else (#297): a reflection probe
+## with only the sky in it, for the water alone, goes over what SDFGI puts there.
+func test_the_water_has_the_sky_to_itself_under_sdfgi() -> void:
+	var settings: Node = get_node("/root/GameSettings")
+	settings.reset()
+	_open()
+	var sky: ReflectionProbe = _walk.terrain.get_node("SkyOnWater")
+	assert_false(sky.visible, "without SDFGI the look is as it was")
+	settings.set_value("gi", "sdfgi")
+	assert_true(sky.visible)
+	settings.set_value("gi", "off")
+	assert_false(sky.visible)
+	settings.set_value("gi", "sdfgi")
+	_walk.free()
+	_open()
+	sky = _walk.terrain.get_node("SkyOnWater")
+	assert_true(sky.visible, "a world opened later")
+	settings.reset()
+	assert_eq(sky.cull_mask, 0, "nothing else in it")
+	assert_gt(sky.size.x, 30000.0, "over the whole sea: it has no edge")
+	# All of the water, and only that, has the layer it is for.
+	assert_eq(sky.reflection_mask, BuiltWater.LAYER)
+	assert_eq(_walk.terrain.ocean_render_layers, BuiltWater.LAYER)
+	assert_eq(_walk.water.get_child(0).layers, BuiltWater.LAYER)
+	assert_eq(_walk.terrain.render_layers & BuiltWater.LAYER, 0)
+	assert_eq(_walk.player.get_node(^"%Camera3D").cull_mask & BuiltWater.LAYER, BuiltWater.LAYER, "one sees it")
+	# The lights that make up for SDFGI's darker shade leave it out: it has the sky's light.
+	var fills := _walk.find_children("*", "DirectionalLight3D", true, false).filter(func(node: Node) -> bool: return node.is_in_group(GraphicsApplier.FILL_LIGHT_GROUP))
+	assert_eq(fills.size(), 3)
+	for fill: DirectionalLight3D in fills:
+		assert_eq(fill.light_cull_mask, 0xFFFFFFFF & ~BuiltWater.LAYER)
+
+
+## How that looks, rendered only with a display (xvfb-run, not --headless): the water of the
+## sea and of the lake, from close by, has the same colours with SDFGI as without.
+func test_sdfgi_does_not_change_the_colour_of_the_water() -> void:
+	if DisplayServer.get_name() == "headless":
+		pass_test("headless: the water is rendered only with a display")
+		return
+	var settings: Node = get_node("/root/GameSettings")
+	settings.reset()
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(480, 270)
+	viewport.own_world_3d = true
+	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child_autofree(viewport)
+	_walk = SCENE.instantiate()
+	_walk.read_arguments = false
+	_walk.world = _scratch("world")
+	_walk.layout = _scratch("layout.json")
+	viewport.add_child(_walk)
+	_walk.set_physics_process(false)
+	_walk.player.set_physics_process(false)
+	_walk.player.hide()
+	_walk.get_node(^"Ui").hide()
+	_walk.player.hud.hide()
+	var camera := Camera3D.new()
+	camera.far = 20000.0
+	_walk.add_child(camera)
+	camera.make_current()
+	_walk.terrain.set_camera(camera)
+	await wait_process_frames(30)
+	# The waves stand still, so that two pictures can be compared.
+	Engine.time_scale = 0.0
+	# To the north-east, away from the glitter of the sun.
+	for view: Array in [["sea", Vector3(440, 4, -200), Vector3(80, -8, -60)], ["lake", Vector3(LAKE.x, LAKE_LEVEL + 3, LAKE.y + 20), Vector3(0, -8, -60)]]:
+		camera.look_at_from_position(view[1], view[1] + view[2])
+		settings.set_value("gi", "off")
+		var without := await _picture(viewport, view[0] + "_off")
+		settings.set_value("gi", "sdfgi")
+		var with := await _picture(viewport, view[0] + "_sdfgi")
+		_walk.terrain.get_node("SkyOnWater").hide()
+		var unhelped := await _picture(viewport, view[0] + "_sdfgi_alone")
+		var change := _change(without, with)
+		var alone := _change(without, unhelped)
+		gut.p("%s: %s, and %s with SDFGI alone" % [view[0], change, alone])
+		assert_lt(change[0], 0.04, "the %s looks the same" % view[0])
+		assert_lt(change[1], 0.04, "everywhere: no edge in the %s" % view[0])
+		assert_gt(alone[1], 0.07, "what SDFGI does to the %s shows here" % view[0])
+	Engine.time_scale = 1.0
+	settings.reset()
+
+
+func _picture(viewport: SubViewport, file: String) -> Image:
+	await wait_process_frames(60)
+	await RenderingServer.frame_post_draw
+	var image := viewport.get_texture().get_image()
+	DirAccess.make_dir_recursive_absolute("user://screenshots")
+	image.save_png("user://screenshots/water_%s.png" % file)
+	return image
+
+
+## How much patches of the water differ between two pictures: the most that one does, and
+## how far apart the change of one patch is from that of another.
+func _change(one: Image, other: Image) -> Array[float]:
+	var least := Vector3.INF
+	var most := -Vector3.INF
+	for y in range(145, 245, 20):
+		for x in range(20, 460, 20):
+			var change := Vector3.ZERO
+			for i in 400:
+				var was := one.get_pixel(x + i % 20, y + i / 20)
+				var now := other.get_pixel(x + i % 20, y + i / 20)
+				change += Vector3(now.r - was.r, now.g - was.g, now.b - was.b) / 400.0
+			least = least.min(change)
+			most = most.max(change)
+	var largest := most.abs().max(least.abs())
+	var apart := most - least
+	return [largest[largest.max_axis_index()], apart[apart.max_axis_index()]]
 
 
 ## The depth of the sea, and of a river's mouth, is that of the ground right below (#292):

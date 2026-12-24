@@ -214,6 +214,21 @@ func test_the_painterly_shaders_fill_the_shade_only_with_sdfgi() -> void:
 	assert_eq(state.gi_fill, 0.0)
 
 
+func test_what_is_only_for_sdfgi_shows_only_with_it() -> void:
+	var probe := ReflectionProbe.new()
+	probe.add_to_group(GraphicsApplier.SDFGI_ONLY_GROUP)
+	add_child_autofree(probe)
+	assert_false(probe.visible, "off by default")
+	_settings.set_value("gi", "sdfgi")
+	assert_true(probe.visible)
+	var later: ReflectionProbe = autofree(probe.duplicate())
+	later.visible = false
+	add_child(later)
+	assert_true(later.visible, "added later")
+	_settings.set_value("gi", "voxel_gi")
+	assert_false(probe.visible, "VoxelGI is not SDFGI")
+
+
 func test_the_fill_lights_shine_only_with_sdfgi() -> void:
 	var fills := _env.get_children().filter(func(node: Node) -> bool: return node.is_in_group(GraphicsApplier.FILL_LIGHT_GROUP))
 	assert_eq(fills.size(), 3)
