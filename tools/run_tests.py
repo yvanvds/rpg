@@ -178,7 +178,8 @@ TOOLS = {
     },
     "worldgen": {
         "tests": ["test_worldgen.gd", "test_worldgen_ground.gd", "test_worldgen_regions.gd"],
-        "paths": ["tools/worldgen/*.py", "tools/worldgen/*.gd", "tools/worldgen/requirements.txt", "tests/fixtures/worldgen"],
+        "paths": ["tools/worldgen/*.py", "tools/worldgen/*.gd", "tools/worldgen/requirements.txt", "tests/fixtures/worldgen",
+                  "scripts/world/ground_mix.gd", "data/world/ground_mix.json"],
     },
     "world_walk": {
         "tests": ["test_world_walk.gd"],
@@ -189,9 +190,9 @@ TOOLS = {
                   "scripts/world/underwater_view.gd", "scenes/world/underwater_view.tscn", "scenes/world/underwater.gdshader",
                   "scenes/world/motes.gdshader", "scenes/world/mote.tres",
                   "tools/worldgen/built_regions.gd", "tools/worldgen/built_water.gd",
-                  "scripts/debug/ground_trial.gd", "scenes/world/ground_trial.gdshader", "tools/ground_flicker.gd",
+                  "scripts/debug/ground_places.gd", "scenes/world/ground.gdshader", "tools/ground_flicker.gd",
                   "scripts/world/ground_mix.gd", "data/world/ground_mix.json",
-                  "assets/ground/trial/trial_material.tres", "assets/ground/trial/trial_textures.tres",
+                  "assets/ground/ground_material.tres", "assets/ground/ground_textures.tres",
                   "scripts/debug/light_trial.gd", "scenes/shaders/light_trial"],
     },
     "asset_showcase": {
@@ -207,12 +208,11 @@ TOOLS = {
 # trial. What one makes is checked by hand (tools/check_asset.gd, its renders).
 WITHOUT_TESTS = [
     "tools/build_base_body_idle.gd",
-    "tools/generate_ground_textures.py",
-    "tools/generate_ground_trial.py",
+    "tools/generate_grounds.py",
     "tools/generate_tree_textures.gd",
     "tools/render_face_look_test.gd",
     "tools/render_gaze_look_test.gd",
-    "tools/render_ground_trial.gd",
+    "tools/render_grounds.gd",
     "tools/render_light_trial.gd",
     "tools/render_npc_portraits.gd",
     "tools/render_tree_review.gd",
@@ -282,7 +282,7 @@ SECONDS = {
     "tests/assets/test_vast_session.gd": 15,
     "tests/assets/test_worldgen.gd": 5,
     "tests/assets/test_worldgen_ground.gd": 122,
-    "tests/assets/test_worldgen_regions.gd": 27,
+    "tests/assets/test_worldgen_regions.gd": 50,
     "tests/assets/test_world_walk.gd": 30,
 }
 

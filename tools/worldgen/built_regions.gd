@@ -3,8 +3,6 @@ extends RefCounted
 ## at them: check_regions.gd, render_regions.gd and scenes/debug/world_walk.tscn. Their
 ## water is in built_water.gd.
 
-const TEXTURES := "res://assets/ground/ground_textures.tres"
-const MATERIAL := "res://assets/ground/ground_material.tres"
 const WORLD := "res://world_build"
 ## Of the haze, for a view of kilometres; the village's is thicker.
 const FOG := 0.00006
@@ -29,16 +27,22 @@ static func read_json(path: String) -> Dictionary:
 	return found if found is Dictionary else {}
 
 
-## A Terrain3D with those regions and their textures. The caller adds it to the
+## What is wrong with the [method facts] of built regions, or "": they were painted with other
+## grounds than the game has now, so their numbers stand for something else.
+static func problem_of(found: Dictionary) -> String:
+	return "" if found.get("grounds") == GroundMix.grounds() else "they are painted with other grounds than the game has now"
+
+
+## A Terrain3D with those regions and the grounds on them. The caller adds it to the
 ## tree: only then does it read them, and it must have its folder by then, or
 ## Terrain3D 1.1.0 crashes. It also needs a camera or a clipmap target.
 static func open(world: String) -> Terrain3D:
 	var terrain := Terrain3D.new()
-	terrain.vertex_spacing = facts(world).spacing
+	var found := facts(world)
+	terrain.vertex_spacing = found.spacing
 	# Else it warns that its textures are not saved in a file.
 	terrain.free_editor_textures = false
-	terrain.material = load(MATERIAL)
-	terrain.assets = load(TEXTURES)
+	GroundMix.lay_on(terrain, found.sea_level)
 	terrain.data_directory = world.path_join("terrain")
 	return terrain
 

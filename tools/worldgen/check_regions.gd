@@ -9,12 +9,12 @@ extends SceneTree
 ## loads the regions as the game does, beside the detailed ground they were made
 ## from, and checks that
 ##
-## - they are of that ground, and their textures are the game's;
+## - they are of that ground, and painted with the grounds that the game has;
 ## - every place that is not deep sea has a region, and no deep sea has one;
 ## - Terrain3DData.get_surface_height() is within [constant OFF] of the ground, at every
 ##   [constant EVERY]th vertex each way.
 ##
-## It also prints how much of the land has which texture, and what lies on the
+## It also prints how much of the land is which ground, and what lies on the
 ## steep part of it. It exits 0 when all is well, 1 when something is wrong (a
 ## line for each problem), and 2 when there are no built regions.
 
@@ -61,9 +61,9 @@ func _check(world: String, facts: Dictionary, ground: Dictionary) -> void:
 	var terrain := BuiltRegions.open(world)
 	root.add_child(terrain)
 	terrain.set_clipmap_target(terrain)
-	var names := terrain.assets.texture_list.map(func(texture: Terrain3DTextureAsset) -> String: return texture.name)
-	if names != facts.textures:
-		_problems.append("their textures are %s, and the game's %s" % [facts.textures, names])
+	var names := GroundMix.grounds()
+	if not BuiltRegions.problem_of(facts).is_empty():
+		_problems.append(BuiltRegions.problem_of(facts))
 		return
 	if terrain.data.get_region_count() != facts.regions:
 		_problems.append("there are %d regions, not %d" % [terrain.data.get_region_count(), facts.regions])
@@ -98,10 +98,10 @@ func _check(world: String, facts: Dictionary, ground: Dictionary) -> void:
 					if not off <= worst:
 						worst = off
 					if height > facts.sea_level:
-						var texture := terrain.data.get_control_base_id(at)
-						land[texture] += 1
+						var lies := terrain.data.get_control_base_id(at)
+						land[lies] += 1
 						if terrain.data.get_normal(at).y < cos(deg_to_rad(STEEP)):
-							steep[texture] += 1
+							steep[lies] += 1
 	if not worst <= OFF:
 		_problems.append("their height is up to %.3f m off from the ground" % worst)
 	print("Heights: at most %.4f m off, at %d vertices." % [worst, checked])

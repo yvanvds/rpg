@@ -1,13 +1,43 @@
-Ground textures: meadow, dry grass, forest floor, earth, cobble, rock, sand and
-snow, and how Terrain3D lays them on the ground.
+The textures of the ground of the continent (issues #277, #282 and #305).
 
-Made for this project: painted by tools/generate_ground_textures.py, from
-numbers alone.
+The *_albedo.webp and *_normal.webp files are made by tools/generate_grounds.py from
+photo scans, each CC0.
+
+Of Poly Haven (https://polyhaven.com/license), each at https://polyhaven.com/a/<scan>:
+
+  sand_firm      sand_03              Charlotte Baglioni
+  sand_ripples   aerial_beach_01      Rob Tuytel
+  sand_shells    coast_sand_03        Rob Tuytel
+  soil_crumbs    brown_mud_dry        Rob Tuytel
+  soil_firm      forest_ground_05     Charlotte Baglioni
+  soil_turf      grass_ground         Charlotte Baglioni
+  rock_face      rock_face_03         Dario Barresi, Rico Cilliers
+  rock_cliff     marble_cliff_05      Amal Kumar
+  rock_scree     gray_rocks           Dimitrios Savva
+  sand_grit      gravelly_sand        Dario Barresi
+  soil_cracked   dry_ground_rocks     Rob Tuytel
+  rock_rubble    rocks_ground_01      Rob Tuytel
+  desert_crust   mud_cracked_dry_03   Dario Barresi, Dimitrios Savva
+  desert_gravel  red_dirt_mud_01      Rob Tuytel
+  leaves_small   forest_leaves_03     Rob Tuytel, Dimitrios Savva
+  leaves_large   dry_decay_leaves     Amal Kumar
+  needles        forrest_ground_03    Rob Tuytel
+  scree_blocks   rocks_ground_06      Rob Tuytel
+  gravel         rock_ground_02       Rob Tuytel
+  river_pebbles  ganges_river_pebbles Amal Kumar
+  snow_crust     snow_03              Rob Tuytel
+
+Of ambientCG (https://docs.ambientcg.com/license/), each at https://ambientcg.com/a/<scan>:
+
+  desert_ripples Ground055L           Lennart Demes
+  straw          ScatteredLeaves009   Lennart Demes
+  moss           Ground037            Lennart Demes
+  roots          Ground076            Lennart Demes
+  snow_soft      Snow014              Lennart Demes
+
+variation.webp and the rest are made for this project.
 
 License:
 CC0 1.0 Universal (CC0 1.0)
 Public Domain Dedication
 https://creativecommons.org/publicdomain/zero/1.0/
-
-To the extent possible under law, the authors have waived all copyright and
-related or neighboring rights to these textures.

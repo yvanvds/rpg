@@ -1,7 +1,7 @@
 extends RefCounted
 ## How much the ground flickers when the camera walks over it (#311;
 ## docs/design/world-building.md, "How a ground is mixed"): for
-## tools/render_ground_trial.gd, and for tests/assets/test_world_walk.gd on a small ground.
+## tools/render_grounds.gd, and for tests/assets/test_world_walk.gd on a small ground.
 ##
 ## Each frame of a short walk is compared with one of the same moment with four times the
 ## pixels. What differs by the same all the time is only less sharp; what differs by more

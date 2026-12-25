@@ -639,7 +639,7 @@ static func tree_texture(import: ConfigFile, cut_out: bool, report: Report) -> v
 			"only a cut-out keeps its alpha-test coverage in its mipmaps")
 
 
-## A texture of the ground (tools/generate_ground_textures.py), as Terrain3D wants
+## A texture of the ground (tools/generate_grounds.py), as Terrain3D wants
 ## it: its two tiles have one size and format, mipmaps, and something in their
 ## alpha (the height; the roughness), and the first runs on over its edges.
 static func ground_texture(albedo: Image, normal: Image, report: Report) -> void:
@@ -652,16 +652,18 @@ static func ground_texture(albedo: Image, normal: Image, report: Report) -> void
 		picture.decompress()
 	var last := picture.get_size() - Vector2i.ONE
 	var heights := Vector2(1.0, 0.0)
-	# How much a pixel differs from the next one, and over the edge of the tile.
+	# How much a pixel differs from the next one, and over the edge of the tile. Both over the
+	# border of two of the blocks of four pixels that it is compressed in, which adds a little:
+	# in smooth snow that is more than what changes within a block.
 	var inside := 0.0
 	var over := 0.0
 	for i in last.x:
-		for line: Array in [[Vector2i(i, 0), Vector2i(i, 1), Vector2i(i, last.y)], [Vector2i(0, i), Vector2i(1, i), Vector2i(last.x, i)]]:
+		for line: Array in [[Vector2i(i, 4), Vector2i(i, 3), Vector2i(i, 0), Vector2i(i, last.y)],
+				[Vector2i(4, i), Vector2i(3, i), Vector2i(0, i), Vector2i(last.x, i)]]:
 			var pixels := line.map(func(at: Vector2i) -> Color: return picture.get_pixelv(at))
 			inside += absf(pixels[0].v - pixels[1].v)
-			over += absf(pixels[0].v - pixels[2].v)
+			over += absf(pixels[2].v - pixels[3].v)
 			heights = Vector2(minf(heights.x, pixels[0].a), maxf(heights.y, pixels[0].a))
-	# Compression, in blocks of four pixels, adds a little at every fourth.
 	report.expect(over <= 2.0 * inside + 0.01 * last.x, "it has a seam: its edges don't fit each other")
 	report.expect(heights.y - heights.x > 0.2, "it has no heights in its alpha")
 	report.note("%d x %d pixels; over its edge it changes %.1f times as much as inside" % [last.x + 1, last.y + 1, over / maxf(inside, 0.001)])

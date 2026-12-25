@@ -5,14 +5,14 @@ extends GutTest
 ## it without falling through; GroundHeight is what a ray hits, and copes with holes and
 ## the end of the world; the player swims across the lake, and is carried down the river
 ## (#295); every kind of place can be reached; flying and landing; the
-## list of places; the trials of three grounds (#277) and of a smoother light (#284), which
-## are only there when asked for;
-## and what it says without a built world. How the real continent's
+## list of places; the grounds (#305) and the places to look at them; the trial of a smoother
+## light (#284), which is only there when asked for; and what it says without a built world,
+## or with one that was painted with other grounds. How the real continent's
 ## water fits its ground is checked by tools/worldgen/build_water.py, whose tests are in
 ## test_worldgen_regions.gd.
 
 const SCENE := preload("res://scenes/debug/world_walk.tscn")
-const GroundTrial := preload("res://scripts/debug/ground_trial.gd")
+const GroundPlaces := preload("res://scripts/debug/ground_places.gd")
 const GroundFlicker := preload("res://tools/ground_flicker.gd")
 const LightTrial := preload("res://scripts/debug/light_trial.gd")
 const BuiltWater := preload("res://tools/worldgen/built_water.gd")
@@ -79,7 +79,7 @@ func _build(world: String) -> void:
 	for rz in range(-1, 1):
 		for rx in range(-1, 1):
 			_region(Vector2i(rx, rz)).save(_scratch(world.path_join("terrain")).path_join(Terrain3DUtil.location_to_filename(Vector2i(rx, rz))))
-	_write(world.path_join("terrain/terrain.json"), {"spacing": SPACING, "region_size": SIZE, "regions": 4, "sea_level": 0.0, "ground": "small"})
+	_write(world.path_join("terrain/terrain.json"), {"spacing": SPACING, "region_size": SIZE, "regions": 4, "sea_level": 0.0, "ground": "small", "grounds": GroundMix.grounds()})
 	_write(world.path_join("ground/water.json"), {"river_columns": ["x", "z", "level", "width", "depth", "bank"], "lakes": [{"id": "mere", "level": LAKE_LEVEL}],
 			"rivers": [{"id": "beck", "points": range(-500, 200, 10).map(func(x: int) -> Array: return [x, RIVER_Z, RIVER_LEVEL, 20, 1.5, 12.6])}]})
 	_write("layout.json", {"fixed_points": [{"id": "village", "name": "Village", "at": [-60, 40]}], "features": [
@@ -216,7 +216,7 @@ func test_there_is_no_height_in_a_hole_nor_outside_the_regions() -> void:
 func test_every_kind_of_place_can_be_reached() -> void:
 	_open("mere")
 	var player: Player = _walk.player
-	assert_eq(_walk.place_ids(), ["village", "land", "tops", "wood", "gap", "mere", "beck"])
+	assert_eq(_walk.place_ids().slice(0, 7), ["village", "land", "tops", "wood", "gap", "mere", "beck"])
 	assert_between(player.global_position.y, LAKE_LEVEL + 0.9, LAKE_LEVEL + 3.0, "on the shore of the lake")
 	assert_lt(Vector2(player.global_position.x, player.global_position.z).distance_to(LAKE), 100.0)
 	assert_eq(_walk.water.get_child_count(), 2)
@@ -424,23 +424,24 @@ func test_flying_and_landing() -> void:
 	assert_true(_walk.flying)
 
 
-func test_the_trial_lays_its_grounds_and_adds_its_places() -> void:
-	_open("-60,40", "world", "beach")
+func test_the_grounds_lie_there_and_have_their_places() -> void:
+	_open("-60,40")
 	assert_eq(_walk.problem, "")
-	assert_almost_eq(_walk.player.global_position, Vector3(-60, _ground(-60, 40), 40), Vector3(0.01, 0.1, 0.01), "a place of one's own goes first")
-	assert_eq(_walk.place_ids().slice(-6), ["trial_beach", "trial_grassland", "trial_mountain", "trial_border", "trial_ledge", "trial_light"])
-	assert_eq(_walk.place_ids()[0], "village", "beside the others")
+	assert_eq(_walk.trial, "")
+	var ids: Array = _walk.place_ids()
+	assert_eq(ids.slice(7), GroundPlaces.PLACES.keys().map(func(place: String) -> String: return "ground_" + place), "behind those of the layout")
+	assert_eq(ids[0], "village")
 	var material: Terrain3DMaterial = _walk.terrain.material
-	assert_eq(material.resource_path, GroundTrial.MATERIAL)
+	assert_eq(material.resource_path, GroundMix.MATERIAL)
 	assert_true(material.shader_override_enabled)
-	assert_eq(material.shader_override.resource_path, "res://scenes/world/ground_trial.gdshader")
+	assert_eq(material.shader_override.resource_path, "res://scenes/world/ground.gdshader")
 	var parameters: Dictionary = material.get(&"_shader_parameters")
 	assert_not_null(parameters.get("variation"), "the noise that varies the ground")
 	assert_eq(parameters.get("sea_level"), 0.0)
 
-	# Each texture is there, behind the old ones by whose numbers the ground is painted.
 	var assets: Terrain3DAssets = _walk.terrain.assets
-	assert_eq(assets.get_texture_count(), 20)
+	assert_eq(assets.resource_path, GroundMix.TEXTURES)
+	assert_between(assets.get_texture_count(), 1, 32, "Terrain3D has room for them")
 	for id in assets.get_texture_count():
 		var asset := assets.get_texture_asset(id)
 		assert_not_null(asset.albedo_texture, asset.name)
@@ -455,14 +456,39 @@ func test_the_trial_lays_its_grounds_and_adds_its_places() -> void:
 	assert_true(_walk.player.is_on_floor())
 
 	# This small world ends before the places of the real one: there it flies over the sea.
-	_walk.go_to("trial_grassland")
-	var at: Vector3 = _walk.player.global_position
-	assert_almost_eq(Vector2(at.x, at.z), Vector2(334, 256), Vector2.ONE * 0.01)
+	for place: String in GroundPlaces.PLACES:
+		assert_true(_walk.go_to("ground_" + place), place)
+		var at: Vector3 = _walk.player.global_position
+		var there: Array = GroundPlaces.PLACES[place].at
+		assert_almost_eq(Vector2(at.x, at.z), Vector2(there[0], there[1]), Vector2.ONE * 0.01, place)
+	_walk.go_to("ground_grassland")
 	assert_almost_eq(_walk.player.get_facing(), Vector3.FORWARD, Vector3.ONE * 0.01, "as the place has it")
 
 
+func test_a_continent_painted_with_other_grounds_has_to_be_painted_again() -> void:
+	var path := "world/terrain/terrain.json"
+	var facts: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(_scratch(path)))
+	# As before #305, and with the same grounds in another order.
+	var before := facts.duplicate()
+	before.erase("grounds")
+	before.textures = ["meadow", "dry_grass"]
+	var turned := facts.duplicate(true)
+	turned.grounds.reverse()
+	for other: Dictionary in [before, turned]:
+		_write(path, other)
+		_open()
+		assert_null(_walk.terrain)
+		assert_string_contains(_walk.problem, "tools/worldgen/build_regions.py")
+		assert_false(_walk.problem.contains("build_ground.py"), "the ground itself is still right")
+		assert_true(_walk.get_node(^"Ui/Root/Problem").is_open())
+		_walk.free()
+	_write(path, facts)
+	_open()
+	assert_eq(_walk.problem, "")
+
+
 func test_the_settings_of_the_grounds_fit_the_shader() -> void:
-	var code := FileAccess.get_file_as_string("res://scenes/world/ground_trial.gdshader")
+	var code := FileAccess.get_file_as_string("res://scenes/world/ground.gdshader")
 	var sizes := {}
 	for found: RegExMatch in RegEx.create_from_string("const int (MAX_[A-Z_]+) = (\\d+);").search_all(code):
 		sizes[found.get_string(1)] = found.get_string(2).to_int()
@@ -471,13 +497,13 @@ func test_the_settings_of_the_grounds_fit_the_shader() -> void:
 	for found: RegExMatch in RegEx.create_from_string("uniform vec4 (\\w+)\\[(MAX_[A-Z_]+)\\];").search_all(code):
 		arrays[found.get_string(1)] = sizes[found.get_string(2)]
 	var given := {}
-	var parameters := GroundMix.parameters(GroundMix.read(), load(GroundTrial.TEXTURES))
+	var parameters := GroundMix.parameters(GroundMix.read(), load(GroundMix.TEXTURES))
 	for parameter: String in parameters:
 		given[parameter] = parameters[parameter].size()
 	assert_eq(given, arrays, "each array of the shader, as long as it is there")
 
 
-## Rendered only with a display (xvfb-run, not --headless): sand and meadow in stripes of 12 m, as
+## Rendered only with a display (xvfb-run, not --headless): beach and grassland in stripes of 12 m, as
 ## the camera walks over them (#311). Of #282, 4.9 % of the pixels flickered.
 func test_the_ground_is_calm_when_the_camera_moves() -> void:
 	if DisplayServer.get_name() == "headless":
@@ -500,18 +526,18 @@ func test_the_ground_is_calm_when_the_camera_moves() -> void:
 	camera.make_current()
 	var terrain := Terrain3D.new()
 	terrain.vertex_spacing = SPACING
-	GroundTrial.lay_on(terrain, -100.0)
+	GroundMix.lay_on(terrain, -100.0)
 	viewport.add_child(terrain)
 	terrain.set_camera(camera)
 	terrain.region_size = SIZE
-	var painted := [_texture_id(load(GroundTrial.TEXTURES), "sand"), _texture_id(load(GroundTrial.TEXTURES), "meadow")]
+	var painted := [GroundMix.grounds().find("beach"), GroundMix.grounds().find("grassland")]
 	var region := _region(Vector2i.ZERO)
 	region.height_map.fill(Color.BLACK)
 	var control := PackedInt32Array()
 	for z in SIZE:
 		for x in SIZE:
-			var meadow := 0.5 + 0.5 * sin((x + 0.4 * z) * SPACING * TAU / 24.0)
-			control.append(Terrain3DUtil.enc_base(painted[0]) | Terrain3DUtil.enc_overlay(painted[1]) | Terrain3DUtil.enc_blend(roundi(255 * meadow)))
+			var grass := 0.5 + 0.5 * sin((x + 0.4 * z) * SPACING * TAU / 24.0)
+			control.append(Terrain3DUtil.enc_base(painted[0]) | Terrain3DUtil.enc_overlay(painted[1]) | Terrain3DUtil.enc_blend(roundi(255 * grass)))
 	region.control_map = Image.create_from_data(SIZE, SIZE, false, Image.FORMAT_RF, control.to_byte_array())
 	region.calc_height_range()
 	terrain.data.add_region(region)
@@ -522,19 +548,12 @@ func test_the_ground_is_calm_when_the_camera_moves() -> void:
 	assert_lt(clear.x, 3.0, "and gets its detail gradually as one comes nearer")
 
 
-func _texture_id(assets: Terrain3DAssets, called: String) -> int:
-	for id in assets.get_texture_count():
-		if assets.get_texture_asset(id).name == called:
-			return id
-	return -1
-
-
 func test_a_new_ground_needs_only_settings() -> void:
-	var assets: Terrain3DAssets = load(GroundTrial.TEXTURES)
+	var assets: Terrain3DAssets = load(GroundMix.TEXTURES)
 	var mix := {
-		"painted": {"meadow": {"family": "marsh", "bare": 0.5, "afar": [1.0, 1.0, 0.0], "afar_strength": 0.7}, "snow": {"family": "ice"}},
+		"painted": {"bog": {"family": "marsh", "bare": 0.5, "afar": [1.0, 1.0, 0.0], "afar_strength": 0.7}, "floe": {"family": "ice"}},
 		"families": {
-			"ice": {"layers": [{"texture": "snow"}]},
+			"ice": {"layers": [{"texture": "snow_soft"}]},
 			"marsh": {"cool": [0.5, 0.6, 0.7], "shore": 0.0, "bands": 0.4, "tone": [0.2, 0.1, 0.0, 0.0, 0.0], "layers": [
 				{"texture": "soil_firm"},
 				{"texture": "sand_ripples", "times": 2.0, "cover": 0.5, "sizes": [0.0, 3.0, 4.0, 0.0, 0.0], "sides": true, "shades": true},
@@ -543,13 +562,14 @@ func test_a_new_ground_needs_only_settings() -> void:
 		},
 	}
 	assert_eq(GroundMix.problems(mix, assets), PackedStringArray())
+	assert_eq(GroundMix.grounds(mix), ["bog", "floe"], "by the numbers that the regions are painted with")
 	var got := GroundMix.parameters(mix, assets)
-	assert_eq(got.painted_as[0], Vector4(1, 0.5, 0.7, 0), "the meadow is the second family")
+	assert_eq(got.painted_as[0], Vector4(1, 0.5, 0.7, 0), "the bog is the second family")
 	assert_eq(got.painted_afar[0], Vector4(1, 1, 0, 0))
-	assert_eq(got.painted_as[7], Vector4(0, 0, 0, 0))
+	assert_eq(got.painted_as[1], Vector4(0, 0, 0, 0))
 	assert_almost_eq(got.family_layers[1], Vector4(1, 3, 0.4, 3), Vector4.ONE * 0.001, "its layers come after those of the first")
 	assert_almost_eq(got.family_cool[1], Vector4(0.5, 0.6, 0.7, 0), Vector4.ONE * 0.001)
-	assert_eq(got.layer_texture[2], Vector4(9, 0.5, 0.8, 1), "twice as large, so it repeats half as often")
+	assert_eq(got.layer_texture[2], Vector4(1, 0.5, 0.8, 1), "twice as large, so it repeats half as often")
 	assert_almost_eq(got.layer_sizes[2], Vector4(0.6, 0.8, 0, 0), Vector4.ONE * 0.001)
 	assert_eq(got.layer_finest[2].x, 0.0)
 	assert_almost_eq(got.layer_finest[3].x, 0.8, 0.001, "the finest of the five sizes")
@@ -567,38 +587,22 @@ func test_a_new_ground_needs_only_settings() -> void:
 
 
 func test_wrong_settings_of_a_ground_are_named() -> void:
-	var assets: Terrain3DAssets = load(GroundTrial.TEXTURES)
-	assert_eq(GroundMix.problems({}, assets).size(), 1, "there is no family")
+	var assets: Terrain3DAssets = load(GroundMix.TEXTURES)
+	assert_eq(GroundMix.problems({}, assets).size(), 2, "there is no family, and nothing is painted")
 	var problems := GroundMix.problems({
-		"painted": {"meadow": {"family": "swamp"}, "lava": {"family": "soil"}},
-		"families": {"soil": {"damp": 0.1, "colour": 1, "layers": [{"texture": "mud", "sizes": [1, 1]}, {"texture": "snow", "times": 0}]}, "rock": {}},
+		"painted": {"bog": {"family": "swamp"}},
+		"families": {"soil": {"damp": 0.1, "colour": 1, "layers": [{"texture": "mud", "sizes": [1, 1]}, {"texture": "snow_soft", "times": 0}]}, "rock": {}},
 	}, assets)
 	for part: String in ["unknown setting: colour", "no known texture: \"mud\"", "needs 5 numbers for sizes", "layer 1 of family soil has no size",
-			"family rock has 0 layers", "no known family: \"swamp\"", "painted lava is no texture"]:
+			"family rock has 0 layers", "no known family: \"swamp\""]:
 		assert_true(Array(problems).any(func(problem: String) -> bool: return problem.contains(part)), part)
-	assert_eq(problems.size(), 7)
-
-
-func test_each_place_of_the_trial_is_where_one_starts() -> void:
-	for place: String in GroundTrial.PLACES:
-		_open("", "world", place)
-		var at: Array = GroundTrial.PLACES[place].at
-		var player: Vector3 = _walk.player.global_position
-		assert_almost_eq(Vector2(player.x, player.z), Vector2(at[0], at[1]), Vector2.ONE * 0.01, place)
-		_walk.free()
-
-
-func test_without_the_trial_the_ground_is_as_it_was() -> void:
-	# After a walk with it, which must not leave anything behind.
-	_open("village", "world", "mountain")
-	_walk.free()
-	_open()
-	assert_eq(_walk.trial, "")
-	assert_eq(_walk.terrain.material.resource_path, "res://assets/ground/ground_material.tres")
-	assert_false(_walk.terrain.material.shader_override_enabled)
-	assert_eq(_walk.terrain.assets.resource_path, "res://assets/ground/ground_textures.tres")
-	assert_eq(_walk.terrain.assets.get_texture_count(), 8)
-	assert_false(_walk.place_ids().any(func(id: String) -> bool: return id.begins_with("trial")))
+	assert_eq(problems.size(), 6)
+	var many := {}
+	for i in 33:
+		many["ground_%d" % i] = {"family": "soil"}
+	var soil := {"soil": {"layers": [{"texture": "soil_firm"}]}}
+	assert_eq(GroundMix.problems({"painted": many, "families": soil}, assets).size(), 1, "a control map has room for 32")
+	assert_eq(GroundMix.problems({"painted": {}, "families": soil}, assets).size(), 1, "nothing to paint with")
 
 
 ## {mesh and surface: its material}, for every mesh of [param root] that is drawn.
@@ -959,8 +963,9 @@ func test_a_place_is_picked_from_the_list() -> void:
 	assert_true(window.is_open())
 	assert_false(_walk.player.controls_enabled)
 	var rows: Array[BvListRow] = _walk.get_places_list().get_rows()
-	assert_eq(rows.map(func(row: BvListRow) -> String: return row.title), ["Village", "Land", "Tops", "Wood", "Gap", "Mere", "Beck"])
+	assert_eq(rows.slice(0, 7).map(func(row: BvListRow) -> String: return row.title), ["Village", "Land", "Tops", "Wood", "Gap", "Mere", "Beck"])
 	assert_eq(rows[2].meta, "Mountains")
+	assert_eq([rows[7].title, rows[7].meta], ["Beach", "Ground"])
 	assert_true(rows[0].row_selected, "where the player is")
 	_walk.get_places_list().activated.emit(2)
 	assert_false(window.is_open())
@@ -1012,10 +1017,9 @@ func test_the_command_line() -> void:
 	walk._read_arguments(PackedStringArray(["--at", "-900,-300", "--look", "-45", "--world", "/somewhere"]))
 	assert_eq([walk.start, walk.look, walk.world, walk.problem], ["-900,-300", -45.0, "/somewhere", ""])
 	assert_eq(walk.trial, "")
-	for place: String in ["beach", "light"]:
-		walk._read_arguments(PackedStringArray(["--trial", place]))
-		assert_eq([walk.trial, walk.problem], [place, ""])
-	for wrong: Array in [["--at"], ["--look", "north"], ["mirrormere"], ["--trial"], ["--trial", "swamp"]]:
+	walk._read_arguments(PackedStringArray(["--trial", "light"]))
+	assert_eq([walk.trial, walk.problem], ["light", ""])
+	for wrong: Array in [["--at"], ["--look", "north"], ["mirrormere"], ["--trial"], ["--trial", "beach"]]:
 		walk.problem = ""
 		walk._read_arguments(PackedStringArray(wrong))
 		assert_string_contains(walk.problem, "--at PLACE|X,Z", str(wrong))

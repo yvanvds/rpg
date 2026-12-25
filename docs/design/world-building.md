@@ -325,35 +325,43 @@ but the environment of the detailed ground, and Godot with the project imported:
 
 - **`terrain3d_<x>_<z>.res`**: a region of 256 × 256 vertices, 2 m apart, for
   each 512 × 512 m that is not all deeper than 40 m under the sea: 764 of the
-  1024. It holds the heights, which textures lie where, and a tint.
+  1024. It holds the heights, which grounds lie where, and a tint.
 - **`terrain.json`**: the spacing, the size of a region, the names of the
-  textures by number, and which ground it was made from. It is written last: a
+  grounds by number, and which ground it was made from. It is written last: a
   folder without it is not whole.
 
 **To load them**, a `Terrain3D` gets `vertex_spacing`, then
-`data_directory`, before it enters the scene tree (1.1.0 crashes otherwise);
-`assets/ground/ground_textures.tres` as its assets and
-`assets/ground/ground_material.tres` as its material. See
+`data_directory`, before it enters the scene tree (1.1.0 crashes otherwise), and
+its textures and material from `GroundMix.lay_on()`. See
 [`tools/worldgen/built_regions.gd`](../../tools/worldgen/built_regions.gd).
 
 **What lies where** ([`tools/worldgen/paint.py`](../../tools/worldgen/paint.py)),
 each over the ones before it, with frayed borders:
 
-| Texture | Where |
+| Ground | Where |
 |---|---|
-| `meadow` | Grassland, with patches of dry grass and earth |
-| `dry_grass` | Plains and heath, and high ground below the rock |
-| `forest_floor` | Forest, with small meadows |
-| `sand` | Desert, the beds of the sea and of lakes, and about 3 m above their water |
+| `grassland` | Grassland, with patches of dry plains and bare earth |
+| `plains` | Plains, with patches of grassland and bare earth |
+| `heath` | Heath, and high ground below the rock |
+| `leaf_wood`, `fir_wood` | Forest, with small meadows: firs where it is cold, from about 285 m of height, and lower the farther north (50 m for each km), else leaf trees |
+| `desert`, `desert_pan` | Desert, with patches of hard, cracked ground |
+| `beach` | The beds of the sea and of lakes, and about 3 m above their water |
 | `earth` | Slopes from about 25°, river banks, and patches in most biomes |
-| `rock` | Slopes from about 34° (all rock from 42°), and above the layout's `rock_above`, higher where it is level |
+| `scree` | Instead of earth on such slopes in the mountains, from about 140 m below the layout's `rock_above` |
+| `rock` | Slopes from about 34° (all rock from 42°), and above `rock_above`, higher where it is level |
 | `snow` | Above `snow_above`, but for slopes steeper than about 44 to 54° |
-| `cobble` | River beds and a strip beside brooks and those that fall fast, up to where the sand of the mouth begins; later also streets |
+| `river_stones` | River beds and a strip beside brooks and those that fall fast, up to where the sand of the mouth begins |
 
-- Terrain3D blends two textures at each vertex, by the heights in them, so one
-  shows through the other. The two that weigh most there are used.
-- Of the land, 42 % is meadow, 14 % dry grass, 14 % rock, 13 % forest floor, 9 %
-  sand, 5 % earth, 2 % snow and 0.3 % river bed.
+- **The names are those of `painted`** in
+  [`data/world/ground_mix.json`](../../data/world/ground_mix.json), and a ground's number
+  is its place in that list (at most 32). They are kinds of ground, not textures: how one
+  looks is [mixed](#how-a-ground-is-mixed) from several, and can change without a new
+  build. After a change to the list itself, build the regions again (half a minute): until
+  then the walk says so and doesn't start.
+- Terrain3D blends two grounds at each vertex. The two that weigh most there are used.
+- Of the land, 42 % is grassland, 14 % rock, 13 % the floor of woods (2 % of firs), 8 %
+  plains, 6 % heath, 4 % beach, 4 % desert, 4 % bare earth, 2 % snow, 1 % scree and 0.3 %
+  river stones.
 - **`check_regions.gd`** loads the regions as the game does, and compares
   `get_surface_height()` with the detailed ground at 2 million vertices (it may be
   1 cm off, and is the same), and which regions are there. It also prints what
@@ -372,41 +380,57 @@ paint a small island, and are pending without the environment, as in CI.
 
 #### The ground's textures
 
-Eight textures, in `assets/ground/`, painted by
-[`tools/generate_ground_textures.py`](../../tools/generate_ground_textures.py) in
-dabs of paint, from numbers alone: no photos, no AI, no licence to mind (CC0). Each
-is two tiles of 1024 × 1024: colour with height, and normal with roughness.
+Twenty-six textures, in `assets/ground/`, made by
+[`tools/generate_grounds.py`](../../tools/generate_grounds.py) from CC0 scans (#277, #282, #305).
+Each is two tiles of 1024 × 1024: colour with height, and normal with roughness.
+Terrain3D can have 32, so there is room for six more, for beds and banks (#307).
 
-**The owner did not approve them** (2026-12-23): blades of grass longer than an arm,
-sand painted as brush strokes, one texture for each kind of ground, and tiles that
-show as squares. They stay, as `draft` in the manifest, until something replaces
-them. Don't make more in this way: see
-[The direction for the ground](#the-direction-for-the-ground).
+| For | Textures |
+| --- | -------- |
+| Beach | firm sand; coarse sand with grit; the wind's ripples (30 m wide); shells and small stones |
+| Grassland and bare earth | firm soil; cracked soil; crumbs and pebbles; moss and short turf |
+| Mountains | the face of the stone; a cliff's cracks and ledges (20 m wide); scree; broken stones; blocks in rubble |
+| Desert | small ripples; cracked mud; reddish gravel |
+| Plains and heath | straw and dry litter |
+| Woods | small leaves; large brown leaves; needles; moss; roots with needles |
+| Rivers | gravel; round pebbles |
+| Snow | soft snow; lumpy snow |
+
+**All are `draft`**: only the owner approves them. The owner approved the look of the beach, the
+grassland and the mountain on 2026-12-25, and has not judged the others yet. The eight
+textures before these, painted by a script in dabs of paint (#267), were not approved, and are gone:
+their blades of grass were longer than an arm, and their tiles showed as squares.
 
 ```sh
-tools/generate_ground_textures.py --only rock && godot --headless --import
-godot --headless -s tools/check_asset.gd -- --only rock_albedo
+tools/generate_grounds.py --only rock_face && godot --headless --import
+godot --headless -s tools/check_asset.gd -- --only rock_face_albedo
+tools/generate_grounds.py --only ground_textures --sheet FILE    # the list, and a sheet of all beside their scans
 ```
 
-- The tiles are lossy WebP (9 MB in all; 30 MB as PNG), and the import compresses
-  them for the GPU, all in the same way, which Terrain3D needs.
-- `ground_textures.tres`, by the same tool, lists them in the order of their
-  numbers, with their size on the ground. `paint.py` has the same names in the
-  same order, and a build stops when they differ: after a change to the list,
-  build the regions again. A new look of a texture needs no new build.
-- `ground_material.tres` is written by hand: rock also gets a larger
-  copy of itself in the distance, so that its tiles don't show on a mountain, and
-  textures lie on steep ground without being stretched.
+- **The scans** are of Poly Haven and ambientCG, listed in the tool with their author, their
+  real width and a SHA-256 of each file; the downloads (500 MB) stay in
+  `~/.cache/rpg-worldgen/scans/`. ambientCG gives no width for two of them, which is judged by
+  eye, and marked so.
+- **Look at a scan's normal map before choosing it**, lit from the side: many sands, muds and
+  snows are full of prints of modern shoes or tyres, which show as soon as the light is low.
+  And look at how it was made: some "scans" of ambientCG are procedural.
+- **Stylised**: slow stains are taken out, as they would show the tiles, of the leaves and
+  such once more at the end; fine noise is calmed with a filter that keeps edges; shapes
+  are made clearer; and the colours move most of the way to a palette. The knobs are `LOOKS`
+  in the tool.
+- The tiles are lossy WebP, 42 MB in all, and the import compresses them for the GPU, all in the
+  same way, which Terrain3D needs: 2.7 MB each pair, 70 MB in all.
+- `ground_textures.tres`, by the same tool, lists them with their size on the ground.
+  `ground_material.tres` is written by hand: it has our shader and the noise.
 
 #### The direction for the ground
 
-The owner's direction of 2026-12-23 (#276). **It is not built yet**: the built
-continent has the eight textures above, one for each kind of ground, laid out by
-biome, slope, height and water as in [The ground's regions](#the-grounds-regions).
-[A trial of three grounds](#the-trial-of-three-grounds), beach sand,
-grassland soil and mountain rock, comes first (#277, #282). What a single material should
-look like is in
-[Painterly, for a material](art-direction.md#painterly-for-a-material).
+The owner's direction of 2026-12-23 (#276). The grounds themselves follow it since #305:
+each kind is [a mix of several textures](#how-a-ground-is-mixed). What is **not built yet**:
+the land still decides what lies where by the simple rules of
+[The ground's regions](#the-grounds-regions) (#306), beds and coasts are the same
+everywhere (#307), and no grass stands on it (#283). What a single material should look like
+is in [Painterly, for a material](art-direction.md#painterly-for-a-material).
 
 - **Variation is what matters most**, on every kind of terrain. A kind of ground is
   a family of 2 or 3 textures that are constantly mixed, not one texture.
@@ -423,102 +447,11 @@ look like is in
   stands on it, mostly short, with knee-high patches here and there. Beyond the
   distance at which grass is drawn, the ground takes on its colour.
 
-#### The trial of three grounds
-
-Beach sand, grassland soil and mountain rock, made from CC0 scans (#277). On 2026-12-23
-the owner said that it was the right direction, but too coarse and too dull; since then the
-grounds are mixed much finer and their colours are richer (#282). On 2026-12-25 the owner
-approved that look, as the recipe for every other ground. It is only in the walk, and only
-with `--trial`; without it nothing changed.
-
-```sh
-godot --path . scenes/debug/world_walk.tscn -- --trial beach      # at -1770,5310
-godot --path . scenes/debug/world_walk.tscn -- --trial grassland  # at 334,256
-godot --path . scenes/debug/world_walk.tscn -- --trial mountain   # at 5220,1202
-godot --path . scenes/debug/world_walk.tscn -- --trial border     # sand meets grassland
-godot --path . scenes/debug/world_walk.tscn -- --trial ledge      # rock meets grassland
-godot --path . scenes/debug/world_walk.tscn -- --at -1770,5310 --look 320   # the same beach as it was
-```
-
-- **The first three places are about 200 × 200 m each**, but with the option the new grounds
-  lie on the whole continent, so that nothing old shows round them: sand for the old
-  sand, rock for rock, and soil for meadow, dry grass and earth. Forest floor, cobble and
-  snow are the old textures. The regions are not built again: the shader reads
-  which old texture lies where. `--trial beach --at mirrormere` shows any other place.
-- **Four textures for each ground**, by
-  [`tools/generate_ground_trial.py`](../../tools/generate_ground_trial.py), from twelve
-  scans of Poly Haven, listed there with their real width, their author and a SHA-256 of
-  each file; the downloads (210 MB) stay in `~/.cache/rpg-worldgen/scans/`:
-
-  | Ground | Textures |
-  | ------ | -------- |
-  | Sand | firm sand; coarse sand with grit; the wind's ripples (30 m wide); shells and small stones |
-  | Soil | firm soil; cracked soil; crumbs and pebbles; moss and short turf |
-  | Rock | the face of the stone; a cliff's cracks and ledges (20 m wide); scree; broken stones |
-
-- **Stylised**: slow stains are taken out, as they would show the tiles; fine noise is
-  calmed with a filter that keeps edges; shapes are made clearer; and the colours move
-  most of the way to a palette. The knobs are `LOOKS` in the tool. **Look at a scan's
-  normal map before choosing it**: several sands of Poly Haven are full of prints of
-  modern shoes, which show as soon as the light is low.
-- **Frame times**, of the first trial (#277), of the fine mixing (#282) and since it is calm
-  (#311), of the GPU at 1920 × 1080 on the owner's laptop (RTX 5070 Laptop, 2026-12-25), the three
-  in turns in the same run. SDFGI stands for the owner's settings, which also have SSAO, SSIL,
-  SSR and volumetric fog:
-
-  | ms a frame | default settings | SDFGI |
-  | ---------- | ---------------- | ----- |
-  | Beach, eye level | 2.3 → 4.0 → 3.8 | 6.0 → 9.0 → 8.6 |
-  | Beach, near the feet | 2.0 → 3.7 → 3.5 | 5.7 → 8.6 → 8.1 |
-  | Beach, from 50 m up | 4.0 → 7.0 → 6.6 | 8.7 → 15.1 → 14.2 |
-  | Grassland, eye level | 2.1 → 3.6 → 3.4 | 6.0 → 8.8 → 8.6 |
-  | Grassland, near the feet | 2.0 → 3.5 → 3.2 | 5.9 → 8.3 → 7.8 |
-  | Grassland, from 50 m up | 3.2 → 6.2 → 5.8 | 7.4 → 12.9 → 12.2 |
-  | Mountain, eye level | 2.5 → 4.4 → 4.1 | 7.7 → 12.9 → 12.2 |
-  | Mountain, near the feet | 2.4 → 4.0 → 3.8 | 7.1 → 10.8 → 10.3 |
-  | Mountain, from 50 m up | 3.5 → 6.5 → 6.1 | 9.0 → 16.4 → 15.6 |
-  | Sand and grassland, eye level | 2.5 → 4.5 → 4.2 | 6.4 → 10.0 → 9.6 |
-  | Sand and grassland, near the feet | 2.3 → 4.5 → 4.1 | 6.5 → 10.1 → 9.4 |
-  | Sand and grassland, from 50 m up | 3.9 → 6.9 → 6.7 | 8.7 → 14.8 → 14.0 |
-  | Rock and grassland, eye level | 3.1 → 5.7 → 5.4 | 8.7 → 15.1 → 14.4 |
-  | Rock and grassland, near the feet | 2.5 → 4.8 → 4.3 | 7.1 → 11.0 → 10.3 |
-  | Rock and grassland, from 50 m up | 4.2 → 8.6 → 7.8 | 9.8 → 19.1 → 18.5 |
-
-  The defaults are the preset Medium. There a GPU of the RTX 4050 class, estimated as 1.8
-  times slower and not measured, would need 6 to 10 ms at eye level and 10 to 14 ms from 50 m
-  up, within the 16.7 ms of [the floor](art-direction.md#ambition-and-hardware). So the mixing
-  doesn't follow the graphics settings yet. But that is of a world with nothing on the ground:
-  measure it again when there is grass, and trees. With SDFGI, rock from 50 m up takes 16 to
-  19 ms on the laptop itself.
-
-- **Not solved yet**: the shape of the ground is as smooth as before, and on very steep
-  rock the textures still look drawn out when seen along the slope. Rock is still busy
-  from 50 m up. The edge of the turf is sharp near by, because there is no 3D grass on it
-  yet (#283).
-
-- **How calm it is** when the camera walks at eye level, as [measured](#the-pictures-of-the-trial)
-  in % of the pixels, in the first trial (#277), with the fine mixing (#282) and now (#311). The
-  first column also counts where the ground gets more detail as one comes nearer:
-
-  | % of the pixels | change clearly | flicker |
-  | --------------- | -------------- | ------- |
-  | Beach | 0.2 → 0.3 → 0.2 | 0.2 → 0.2 → 0.2 |
-  | Grassland | 0.0 → 0.1 → 0.1 | 0.0 → 0.0 → 0.0 |
-  | Mountain | 0.2 → 2.0 → 0.6 | 0.0 → 0.3 → 0.0 |
-  | Sand and grassland | 0.6 → 4.4 → 0.3 | 0.1 → 1.0 → 0.1 |
-  | Rock and grassland | 0.3 → 1.3 → 0.2 | 0.0 → 0.2 → 0.0 |
-
-  What is left on the mountain doesn't flicker: it changes gradually as one comes nearer. Nearly
-  half of it is the shading of the cliffs, which gets weaker within the last few metres, where it
-  would be blurred; the rest is stones and patches that get their detail. From 50 m up, rock and
-  grassland is the one place that still changes more than in the first trial: 1.2 → 3.3 → 1.7,
-  of which 0.0 → 0.1 → 0.1 flickers.
-
-##### How a ground is mixed
+#### How a ground is mixed
 
 [`data/world/ground_mix.json`](../../data/world/ground_mix.json) says it, and
 [`GroundMix`](../../scripts/world/ground_mix.gd) gives it to a shader of our own,
-[`ground_trial.gdshader`](../../scenes/world/ground_trial.gdshader), in place of
+[`ground.gdshader`](../../scenes/world/ground.gdshader), in place of
 Terrain3D's. The shader knows no ground by name: **a new ground is a family in that file,
 and its textures**.
 
@@ -542,9 +475,9 @@ and its textures**.
 - **No tiles**: each texture is laid in hexagons that are turned and shifted by chance.
   Noise of 410 and 2300 m makes the whole lighter, darker, warmer and cooler.
 
-`painted` says for each texture that the regions are painted with which `family` it becomes,
-how `bare` that is (0 to 1), and its colour `afar`, for what grows there, with an
-`afar_strength`. The settings of a family:
+`painted` lists the grounds that the regions are painted with, and says for each which
+`family` it is, how `bare` that is (0 to 1), and its colour `afar`, for what grows there, with
+an `afar_strength`: grassland and the plains have the colour of grass from afar. The settings of a family:
 
 | Setting | What it does |
 | ------- | ------------ |
@@ -571,16 +504,78 @@ And those of a layer:
 | `tint` | its colour, times that of the texture |
 | `from` | from how many metres away it shows |
 
-At most 12 layers in a family and 64 in all. A pixel only pays for the layers that show in it.
+At most 12 layers in a family and 96 in all. A pixel only pays for the layers that show in it.
 
-##### The pictures of the trial
+**What it costs, and how calm it is.** Of the GPU, at 1920 × 1080 on the owner's laptop (RTX 5070
+Laptop, 2026-12-25), before (the eight painted textures, with Terrain3D's own shader) → after, at
+eye level · near the feet · from 50 m up. SDFGI stands for the owner's settings, which also have
+SSAO, SSIL, SSR and volumetric fog. The last two columns are
+[measured](#pictures-of-the-grounds) when the camera walks at eye level, in % of the pixels: what
+changes clearly also counts where the ground gets more detail as one comes nearer.
 
-Of the ground without the trial and with it, from the same points: at eye level, near the
-feet, from 10 m and 50 m up, and 10 m of ground straight from above. They are made with:
+| ms a frame | default settings | SDFGI | changes clearly | flickers |
+| ---------- | ---------------- | ----- | --------------- | -------- |
+| Beach | 2.2 → 4.2 · 1.8 → 3.8 · 4.2 → 7.4 | 6.1 → 9.5 · 5.7 → 8.9 · 9.1 → 14.5 | 0.2 % | 0.2 % |
+| Grassland | 2.0 → 3.8 · 1.9 → 3.5 · 3.4 → 6.5 | 6.2 → 9.4 · 5.9 → 8.5 · 8.2 → 13.3 | 0.0 % | 0.0 % |
+| Plains | 2.6 → 5.0 · 2.0 → 3.4 · 3.7 → 6.8 | 7.1 → 10.9 · 5.9 → 8.4 · 8.5 → 13.6 | 0.7 % | 0.0 % |
+| Heath | 2.8 → 5.4 · 2.2 → 4.4 · 3.4 → 6.3 | 7.7 → 12.0 · 6.4 → 9.9 · 8.2 → 12.8 | 0.5 % | 0.0 % |
+| Leaf wood | 2.1 → 3.8 · 2.0 → 3.5 · 3.8 → 6.7 | 6.1 → 8.9 · 5.9 → 8.4 · 8.6 → 13.4 | 0.1 % | 0.0 % |
+| Fir wood | 3.2 → 5.8 · 1.9 → 3.4 · 3.5 → 6.5 | 8.0 → 12.5 · 5.9 → 8.4 · 8.3 → 13.2 | 0.3 % | 0.1 % |
+| Desert | 1.9 → 3.7 · 1.8 → 3.7 · 3.3 → 6.2 | 5.7 → 8.7 · 5.6 → 8.6 · 8.0 → 12.8 | 0.1 % | 0.0 % |
+| Hard ground in the desert | 2.2 → 4.4 · 1.9 → 4.0 · 3.7 → 6.6 | 6.2 → 9.8 · 5.7 → 9.1 · 8.4 → 13.4 | 0.2 % | 0.0 % |
+| Bare earth | 2.8 → 5.4 · 2.5 → 4.9 · 4.6 → 9.3 | 8.0 → 12.2 · 7.5 → 11.3 · 10.1 → 18.4 | 0.0 % | 0.0 % |
+| Brook | 2.4 → 4.8 · 2.3 → 5.0 · 4.1 → 8.0 | 6.7 → 10.6 · 6.8 → 11.1 · 9.1 → 15.6 | 6.1 % | 5.5 % |
+| Scree | 2.8 → 5.8 · 2.1 → 4.2 · 3.4 → 8.7 | 8.5 → 14.2 · 6.5 → 9.6 · 8.6 → 18.2 | 0.5 % | 0.1 % |
+| Mountain | 2.2 → 4.6 · 2.1 → 4.2 · 3.2 → 6.7 | 7.7 → 13.2 · 7.2 → 11.4 · 8.7 → 15.8 | 0.6 % | 0.0 % |
+| Snow | 1.9 → 3.5 · 1.9 → 3.7 · 3.4 → 6.3 | 6.9 → 10.5 · 7.1 → 10.5 · 8.7 → 14.4 | 0.1 % | 0.0 % |
+| Beach and grassland | 2.5 → 4.7 · 2.2 → 4.6 · 4.1 → 7.4 | 6.8 → 10.5 · 6.5 → 10.2 · 9.0 → 14.4 | 0.3 % | 0.1 % |
+| Beach and leaf wood | 3.1 → 6.1 · 2.1 → 4.5 · 4.3 → 7.4 | 7.9 → 12.8 · 6.4 → 10.1 · 9.2 → 14.4 | 4.1 % | 0.3 % |
+| Rock and grassland | 2.6 → 5.9 · 2.2 → 5.0 · 3.9 → 9.3 | 8.3 → 15.0 · 7.0 → 11.7 · 9.1 → 19.7 | 0.2 % | 0.0 % |
+| Grassland and plains | 2.5 → 5.1 · 2.2 → 4.5 · 3.9 → 7.4 | 6.9 → 11.1 · 6.4 → 10.0 · 8.8 → 14.4 | 0.5 % | 0.0 % |
+| Grassland and heath | 2.5 → 5.4 · 2.2 → 5.0 · 3.8 → 7.3 | 6.8 → 11.5 · 6.5 → 10.9 · 8.6 → 14.3 | 0.6 % | 0.0 % |
+| Grassland and leaf wood | 2.5 → 5.0 · 2.2 → 4.4 · 3.6 → 6.9 | 7.0 → 11.3 · 6.4 → 9.9 · 8.4 → 13.6 | 0.0 % | 0.0 % |
+| Heath and leaf wood | 2.1 → 3.9 · 2.3 → 4.6 · 4.1 → 7.9 | 6.3 → 9.7 · 6.6 → 10.3 · 9.1 → 15.6 | 0.2 % | 0.0 % |
+| Leaf wood and fir wood | 2.2 → 5.1 · 2.0 → 4.7 · 3.6 → 8.1 | 6.6 → 11.7 · 6.0 → 10.5 · 8.4 → 16.1 | 0.1 % | 0.0 % |
+| Bare earth and grassland | 2.8 → 5.2 · 2.2 → 4.3 · 3.9 → 7.1 | 7.8 → 11.8 · 6.8 → 10.0 · 9.0 → 14.2 | 0.0 % | 0.0 % |
+| River and grassland | 2.3 → 4.1 · 2.1 → 3.6 · 3.7 → 6.8 | 6.8 → 9.8 · 6.3 → 8.6 · 8.5 → 13.6 | 24.1 % | 24.1 % |
+| River and leaf wood | 3.5 → 6.9 · 2.3 → 4.8 · 3.6 → 6.7 | 8.3 → 14.2 · 6.7 → 10.6 · 8.4 → 13.6 | 20.0 % | 20.8 % |
+| Desert and grassland | 2.8 → 5.5 · 2.2 → 4.9 · 3.8 → 7.3 | 7.2 → 11.7 · 6.5 → 10.8 · 8.6 → 14.4 | 0.5 % | 0.1 % |
+| Desert and rock | 2.4 → 5.0 · 2.3 → 4.9 · 4.3 → 8.5 | 7.5 → 12.5 · 7.3 → 12.0 · 9.7 → 17.5 | 0.1 % | 0.0 % |
+| Desert and a lake's shore | 1.8 → 4.2 · 1.8 → 4.6 · 3.7 → 7.3 | 5.4 → 9.4 · 5.6 → 10.3 · 8.5 → 14.5 | 0.0 % | 0.0 % |
+| Scree and rock | 2.5 → 4.9 · 2.6 → 5.4 · 4.4 → 9.7 | 7.8 → 12.9 · 8.1 → 13.7 · 9.8 → 20.3 | 2.3 % | 0.2 % |
+| Rock and snow | 2.3 → 5.8 · 2.3 → 5.7 · 3.7 → 8.0 | 7.4 → 14.0 · 7.5 → 14.0 · 9.1 → 17.0 | 10.4 % | 0.0 % |
+
+- **The defaults are the preset Medium.** There a GPU of the RTX 4050 class, estimated as 1.8 times
+  slower and not measured, would need 6 to 12 ms at eye level and 11 to 18 ms from 50 m up. Only
+  where scree or grassland meets rock, from the air, is that at or just over the 16.7 ms of
+  [the floor](art-direction.md#ambition-and-hardware). With SDFGI the mountains take 16 to
+  20 ms from the air on the laptop itself. And that is of a world
+  with nothing on the ground: measure it again when there is grass (#283), and trees.
+- **What makes it dearer** is how many layers and families show in a pixel. The beach, the grassland
+  and the mountain cost what they did with #311, 0 to 0.4 ms more at the defaults because there are
+  more families round them; rock and grassland from the air takes 0.8 ms more, because
+  scree now lies between them.
+- **Of the GPU's memory**, the walk's textures take 1003 MB, and took 897 MB with the eight.
+- **By a river the water moves**, which is what is counted there. Where snow lies on rock, and leaves
+  on sand, much changes and nearly nothing flickers: the edges between light and dark get sharper as
+  one comes nearer.
+
+**Not solved yet**: the shape of the ground is smooth, and on very steep rock the textures look
+drawn out when seen along the slope. Rock is busy from 50 m up. Edges of turf and moss are
+sharp near by, because there is no 3D grass yet (#283). From 50 m up, a woodland floor
+without trees still shows a trace of a pattern: the 1.6 m noise repeats every 7.3 m, so give it little weight
+in `sizes` where two layers differ much in colour, as leaves and moss do.
+
+#### Pictures of the grounds
+
+[`ground_places.gd`](../../scripts/debug/ground_places.gd) has a place for each ground, and one
+for each common border between two. All are in the walk, such as `--at ground_desert`. This takes
+their pictures, at eye level, near the feet, from 10 m and 50 m up, and of 10 m of ground straight
+from above, and prints the frame times:
 
 ```sh
 XDG_DATA_HOME=$HOME/.cache/rpg-worldgen/render xvfb-run -a -s "-screen 0 1920x1080x24" \
-  godot --path . -s tools/render_ground_trial.gd -- --out DIR --settings defaults --settings sdfgi
+  godot --path . -s tools/render_grounds.gd -- --out DIR --settings defaults --settings sdfgi
 ```
 
 How calm the ground is when the camera walks over it is measured with `--flicker`, which
@@ -588,16 +583,13 @@ also writes the frames of the walk:
 
 ```sh
 XDG_DATA_HOME=$HOME/.cache/rpg-worldgen/render xvfb-run -a -s "-screen 0 1920x1080x24" \
-  godot --path . -s tools/render_ground_trial.gd -- --out DIR --flicker --settings defaults --view eye
+  godot --path . -s tools/render_grounds.gd -- --out DIR --flicker --settings defaults --view eye
 ```
 
 It compares each frame with one of four times the pixels, and gives two percentages of the pixels
 ([`ground_flicker.gd`](../../tools/ground_flicker.gd)). The first also counts where the ground
 gets more detail as one comes nearer; the second only what really flickers. After a change to the
-shader, both should stay near those of the table [above](#the-trial-of-three-grounds).
-
-A change to the textures is made with `tools/generate_ground_trial.py --only sand_firm &&
-godot --headless --import`, and checked as in [The ground's textures](#the-grounds-textures).
+shader or the mix, both should stay near those of the table [above](#how-a-ground-is-mixed).
 
 ### The water
 
@@ -817,8 +809,8 @@ other effects on, before → after:
 godot --path . scenes/debug/world_walk.tscn                              # at Mossbrook
 godot --path . scenes/debug/world_walk.tscn -- --at mirrormere           # at a place of the layout
 godot --path . scenes/debug/world_walk.tscn -- --at 1200,-300 --look 90  # at x,z, looking east
-godot --path . scenes/debug/world_walk.tscn -- --trial beach             # with the trial's grounds (#277)
-godot --path . scenes/debug/world_walk.tscn -- --trial light             # and with people in a smoother light (#284)
+godot --path . scenes/debug/world_walk.tscn -- --at ground_desert        # at one of the grounds, or where two meet
+godot --path . scenes/debug/world_walk.tscn -- --trial light             # with people in a smoother light (#284)
 ```
 
 A development scene (#268), apart from the village: the built ground with its water,
@@ -827,7 +819,8 @@ built world it says which commands build one.
 
 - **Every fixed point and feature of the layout is a place**, by its id: the highest
   peak of a range, the shore of a lake or a coast, the bank of a river halfway, and of
-  the others the middle. **P** opens the list of them.
+  the others the middle. **P** opens the list of them. The places to
+  [look at the grounds](#pictures-of-the-grounds) are at its end.
 - **`--trial light`** has [the trial of a smoother light](art-direction.md#the-trial-of-a-smoother-light):
   L goes between that light and the present one, T through the times, X through the expressions.
 - **F flies**, at 60 m/s where the camera looks, and 300 m/s with sprint; jump rises.
@@ -1092,8 +1085,8 @@ trees will cost more than the ground does.
   height and normal with roughness, all of one size (1024 × 1024 here); up to 32
   of them, blended by height, so one shows through the other. A colour map tints
   whole areas, and the shader can be replaced by our own. The eight of #267 came
-  from this; since #276 each kind of ground is to be a
-  [family of textures](#the-direction-for-the-ground). The trial's six are made by
+  from this; since #305 each kind of ground is
+  [mixed from several](#how-a-ground-is-mixed). The trial's six are made by
   a script, so there is no licence to mind.
 - **Risks**: there is no region streaming; it is planned for 1.2 and exists as
   drafts (#1004 and #1059 there), and at 2 m we don't need it. `rebase()` for
