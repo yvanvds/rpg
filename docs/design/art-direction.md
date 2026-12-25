@@ -379,8 +379,8 @@ says what else is meant for it. Characters, props and foliage follow
 
 One light for skin, eyes, hair, gear, underwear, props and foliage: tried out on 2026-12-25 (#284), approved by
 the owner that day ("the new light works much better, keep it"), and rolled out in #317, whose
-rebuilt assets the owner approved the same day. The props of #318, the chest with its iron bands among them,
-are newer, and still wait for the owner. The new light replaced light that fell off in a few hard steps on every material alike.
+rebuilt assets the owner approved the same day. The owner also approved the 24 props of #318,
+the chest with its iron bands among them, that day (#350). The new light replaced light that fell off in a few hard steps on every material alike.
 
 ![Skin, hair, iron, leather, wood and brass in the sun, the shade, at dusk and by lamplight](../images/painterly_light.jpg)
 

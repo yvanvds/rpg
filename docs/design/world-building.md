@@ -597,7 +597,7 @@ shader or the mix, both should stay near those of the table [above](#how-a-groun
 
 3D grass on the grassland of the open world (#283), and in [tufts](#tufts-on-the-other-grounds) on the
 other grounds that show green (#330). **The owner approved the grass of the grassland** on 2026-12-25
-("grass looks great"), so it is there by default; the tufts wait for the owner's judgement. The owner's
+("grass looks great"), and the tufts later that day ("tufts look good"), so both are there by default. The owner's
 direction: mostly short, with patches to the knee here and there, and "fine grained randomisation". No
 asset file is part of it: the meshes are made by a script, and the rest is numbers.
 

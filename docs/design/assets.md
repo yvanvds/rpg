@@ -154,7 +154,9 @@ a fixed number:
 - **A prop that is kept is then built in more detail** (#317, #318), by
   `tools/blender/build_detailed_props.py`, and these budgets no longer hold
   for it. It has 5,000 to 24,000 triangles, set per prop, and Godot makes its
-  levels of detail at import, so there are no `_LOD` meshes. Its four textures
+  levels of detail at import, so there are no `_LOD` meshes. In the triage app,
+  L steps through those levels, from the full mesh to the coarsest, and the
+  line under the view gives each one's triangles (#352). Its four textures
   are WebP, 2048 pixels a side (18 MB of graphics memory), or 1024 (4.5 MB)
   for what is small or thin. All 25 in view at once took 0.1 ms a frame more
   than the cleaned-up ones on the owner's laptop, and 291 MB of textures

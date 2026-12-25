@@ -51,7 +51,7 @@ var verdicts := {}
 ## The reviews file's _comment, kept as it is.
 var _comment := ""
 ## Every generated model of the manifest, draft or not, by key: {key, batch,
-## stem, glb (absolute), files (res://), draft, detailed}.
+## stem, glb (absolute), files (res://), draft, approved, detailed}.
 var _models := {}
 
 
@@ -89,11 +89,13 @@ func reload() -> String:
 ## The models to triage, by key, sorted: every generated model whose files
 ## are all draft and that has no verdict, or was rebuilt since (see
 ## [method was_rebuilt]); with [param with_triaged] also the others that
-## have one.
-func models(with_triaged := false) -> Array[String]:
+## have one, and with [param with_approved] the approved ones, which take no
+## verdict (#353).
+func models(with_triaged := false, with_approved := false) -> Array[String]:
 	var keys: Array[String] = []
 	for key: String in _models:
-		if _models[key].draft and (with_triaged or not verdicts.has(key) or was_rebuilt(key)):
+		var waits: bool = _models[key].draft and (with_triaged or not verdicts.has(key) or was_rebuilt(key))
+		if waits or (with_approved and _models[key].approved):
 			keys.append(key)
 	keys.sort()
 	return keys
@@ -108,8 +110,8 @@ func was_rebuilt(key: String) -> bool:
 
 
 ## The model [param key]: {key, batch, stem, glb (its absolute path), files
-## (its res:// files), draft, detailed (built by [constant DETAILED_TOOL])};
-## empty when there is none.
+## (its res:// files), draft and approved (whether all its files are),
+## detailed (built by [constant DETAILED_TOOL])}; empty when there is none.
 func model(key: String) -> Dictionary:
 	return _models.get(key, {})
 
@@ -156,7 +158,8 @@ func describe(tag: String) -> String:
 ## [param in_source_image] (the problem was already visible in the source
 ## image), dated today, and writes the verdicts at once. A verdict it
 ## already had moves to the end of its previous ones. Returns "" or why it
-## was refused (an unknown model or tag, a missing note), writing nothing.
+## was refused (an unknown or approved model, an unknown tag, a missing
+## note), writing nothing.
 func set_verdict(key: String, tag: String, note := "", in_source_image := false) -> String:
 	if not _models.has(key) or not _models[key].draft:
 		return "no cleaned model %s waiting for a verdict" % key
@@ -174,6 +177,67 @@ func set_verdict(key: String, tag: String, note := "", in_source_image := false)
 		verdict.previous = previous
 	verdicts[key] = verdict
 	return _write_reviews()
+
+
+## The levels of detail of detailed prop [param key] as Godot imported it
+## (#352), from the full mesh to the coarsest, each a mesh of its own (see
+## [method levels_of]); empty when the prop is not imported.
+func import_levels(key: String) -> Array[ArrayMesh]:
+	var path := ProjectSettings.localize_path(str(model(key).get("glb", "")))
+	if not ResourceLoader.exists(path):
+		return []
+	var packed := load(path) as PackedScene
+	if packed == null:
+		return []
+	var scene := packed.instantiate()
+	var found := scene.find_children("*", "MeshInstance3D", true, false)
+	var mesh := (found[0] as MeshInstance3D).mesh as ArrayMesh if found.size() == 1 else null
+	scene.free()
+	return levels_of(mesh) if mesh != null else [] as Array[ArrayMesh]
+
+
+## [param mesh] at full detail, then at each level of detail it holds: its own
+## vertices and materials with that level's triangles, and no levels, so that
+## the renderer always draws all of it. Each surface has its own levels, with
+## the edge length from which the renderer may use them; there is a step for
+## every such length, in which each surface is at the coarsest level it allows,
+## as when the mesh moves away.
+static func levels_of(mesh: ArrayMesh) -> Array[ArrayMesh]:
+	var surfaces: Array[Dictionary] = []
+	var lengths: Array[float] = [0.0]
+	for i in mesh.get_surface_count():
+		var surface := RenderingServer.mesh_get_surface(mesh.get_rid(), i)
+		surfaces.append(surface)
+		for level: Dictionary in surface.get("lods", []):
+			if not lengths.has(level.edge_length):
+				lengths.append(level.edge_length)
+	lengths.sort()
+	var levels: Array[ArrayMesh] = []
+	for length in lengths:
+		var made := ArrayMesh.new()
+		for i in surfaces.size():
+			var arrays := mesh.surface_get_arrays(i)
+			var reached := 0.0
+			for level: Dictionary in surfaces[i].get("lods", []):
+				if level.edge_length <= length and level.edge_length > reached:
+					reached = level.edge_length
+					arrays[Mesh.ARRAY_INDEX] = _indices(level.index_data, surfaces[i].vertex_count)
+			made.add_surface_from_arrays(mesh.surface_get_primitive_type(i), arrays)
+			made.surface_set_material(i, mesh.surface_get_material(i))
+		levels.append(made)
+	return levels
+
+
+## The indices in [param bytes], as the renderer stores them: 2 bytes each for
+## a surface of at most 65,536 vertices, else 4.
+static func _indices(bytes: PackedByteArray, vertex_count: int) -> PackedInt32Array:
+	if vertex_count > 65536:
+		return bytes.to_int32_array()
+	var indices := PackedInt32Array()
+	indices.resize(bytes.size() / 2)
+	for i in indices.size():
+		indices[i] = bytes.decode_u16(i * 2)
+	return indices
 
 
 ## The cleanup's report on model [param key] (its entry in
@@ -327,10 +391,11 @@ func _cleaned_models(assets: Dictionary) -> Dictionary:
 		var stem := "%s_%d" % [entry.id, int(entry.variant)]
 		var key := "%s/%s" % [entry.batch, stem]
 		var model: Dictionary = found.get(key, {key = key, batch = entry.batch, stem = stem, glb = "",
-			files = [] as Array[String], draft = true, detailed = false})
+			files = [] as Array[String], draft = true, approved = true, detailed = false})
 		model.files.append(path)
 		model.detailed = model.detailed or entry.tool == DETAILED_TOOL
 		model.draft = model.draft and entry.get("status") == "draft"
+		model.approved = model.approved and entry.get("status") == "approved"
 		if path.ends_with(".glb"):
 			model.glb = _abs(path)
 		found[key] = model

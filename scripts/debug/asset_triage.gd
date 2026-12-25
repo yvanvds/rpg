@@ -9,12 +9,17 @@ extends Control
 ## - The models: every generated model under assets/generated/ whose files
 ##   are draft in tools/asset_manifest.json and that has no verdict yet, or
 ##   was built again since it was kept ("Show triaged" lists the others that
-##   have one too, to change it before it is applied).
+##   have one too, to change it before it is applied; "Show approved" lists
+##   the approved ones, to look at only: they take no verdict, #353).
 ## - The view: the model's LOD0 in the painterly prop shader (a detailed
 ##   prop's one mesh in its own materials, #334) under the review light, set
 ##   up by tools/render_cleanup_review.gd's own code. Drag
 ##   to turn, scroll to zoom; F, S and T show the front, side and top,
-##   orthographic, and O goes back to turning it; L steps through the LODs.
+##   orthographic, and O goes back to turning it; L steps through the LODs:
+##   the _LOD meshes of a cleaned model, or, of a detailed prop, the levels
+##   of detail that Godot made of its one mesh at import, from the full mesh
+##   to the coarsest (#352). Run godot --headless --import first, as
+##   ./triage does.
 ## - Beside it: the source image, if it is in $RPG_ASSET_DATA; the
 ##   cleanup's report, each value past its bound flagged; the tags (a
 ##   cleanup: tag picks its defect from a list); the note (required for
@@ -71,6 +76,8 @@ const PICK_DEFECT := "Pick a defect…"
 var data: AssetTriageData
 ## Whether models with a verdict are listed too.
 var show_triaged := false
+## Whether approved models are listed too (#353).
+var show_approved := false
 ## The key of each listed row.
 var keys: Array[String] = []
 ## Plain tag name -> its Button.
@@ -85,14 +92,17 @@ var view := ORBIT
 var lod := 0
 var lod_count := 0
 ## Whether the model shown is a prop of build_detailed_props.py: it has one
-## mesh, whose levels of detail Godot makes at import.
+## mesh, and its LODs are the levels of detail that Godot made at import.
 var detailed := false
+## Whether the detailed prop shown is imported; if not, its levels are unknown.
+var imported := false
 ## The last estimate: {estimate} or {error}.
 var last_estimate := {}
 
 var _list: BvList
 var _list_window: BvWindow
 var _triaged_toggle: CheckButton
+var _approved_toggle: CheckButton
 var _verdict_window: BvWindow
 var _heading: Label
 var _current: Label
@@ -146,7 +156,14 @@ func current_key() -> String:
 func set_show_triaged(on: bool) -> void:
 	show_triaged = on
 	_triaged_toggle.set_pressed_no_signal(on)
-	_refresh_list(maxi(data.models(on).find(current_key()), 0))
+	_refresh_list(maxi(_listed().find(current_key()), 0))
+
+
+## Lists the approved models too, or not.
+func set_show_approved(on: bool) -> void:
+	show_approved = on
+	_approved_toggle.set_pressed_no_signal(on)
+	_refresh_list(maxi(_listed().find(current_key()), 0))
 
 
 ## Shows listed model [param index].
@@ -390,6 +407,12 @@ func _build_list_window() -> BvWindow:
 	_triaged_toggle.text = "Show triaged"
 	_triaged_toggle.toggled.connect(set_show_triaged)
 	column.add_child(_triaged_toggle)
+	_approved_toggle = CheckButton.new()
+	_approved_toggle.name = "ShowApproved"
+	_approved_toggle.text = "Show approved"
+	_approved_toggle.tooltip_text = "To look at them: an approved model takes no verdict."
+	_approved_toggle.toggled.connect(set_show_approved)
+	column.add_child(_approved_toggle)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -487,7 +510,7 @@ func _build_verdict_window() -> BvWindow:
 	defect_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	defect_picker.item_selected.connect(func(index: int) -> void:
 		defect_picker.tooltip_text = data.describe(defect_picker.get_item_metadata(index))
-		cleanup_button.disabled = current_key() == "")
+		cleanup_button.disabled = not _takes_verdict(current_key()))
 	defects.add_child(defect_picker)
 	cleanup_button = Button.new()
 	cleanup_button.name = "Cleanup"
@@ -585,14 +608,26 @@ func _clear_defect() -> void:
 # --- Showing a model ----------------------------------------------------------
 
 
+## The models the list holds, by the two switches.
+func _listed() -> Array[String]:
+	return data.models(show_triaged, show_approved)
+
+
+## Whether model [param key] can be tagged: there is one, and it isn't approved.
+func _takes_verdict(key: String) -> bool:
+	return data.model(key).get("draft", false)
+
+
 ## Lists the models again and selects row [param index] (clamped).
 func _refresh_list(index: int) -> void:
-	keys = data.models(show_triaged)
+	keys = _listed()
 	_list.clear()
 	for key in keys:
 		var model := data.model(key)
 		var aside := ""
-		if data.verdicts.has(key):
+		if model.approved:
+			aside = "approved"
+		elif data.verdicts.has(key):
 			var verdict: Dictionary = data.verdicts[key]
 			aside = "rebuilt" if data.was_rebuilt(key) else (str(verdict.tag)
 				+ (" · applied" if verdict.has("applied") else ""))
@@ -612,8 +647,12 @@ func _show_model(key: String) -> void:
 	lod = 0
 	lod_count = 0
 	var enabled := key != ""
+	var taggable := _takes_verdict(key)
 	for button: Button in tag_buttons.values():
-		button.disabled = not enabled
+		button.disabled = not taggable
+	defect_picker.disabled = not taggable
+	note_field.editable = taggable
+	in_source_toggle.visible = taggable
 	_clear_defect()
 	_heading.text = key if enabled else "Nothing to triage"
 	_current.text = ""
@@ -628,6 +667,8 @@ func _show_model(key: String) -> void:
 			verdict.tag, verdict.date,
 			(", applied " + str(verdict.applied)) if verdict.has("applied") else "",
 			(": " + str(verdict.note)) if str(verdict.get("note", "")) != "" else ""]
+	if data.model(key).approved:
+		_current.text = "Approved, so it takes no verdict. " + _current.text
 	var loaded := REVIEW.load_model(data.model(key).glb)
 	if loaded.has("error"):
 		_status.text = "Can't show it: %s" % loaded.error
@@ -636,6 +677,8 @@ func _show_model(key: String) -> void:
 	_meshes = loaded.meshes
 	_box = loaded.box
 	detailed = loaded.detailed
+	if detailed:
+		_add_import_levels(data.import_levels(key))
 	_viewport.add_child(_model)
 	for i in range(_meshes.size()):
 		if _meshes.has(i):
@@ -645,6 +688,27 @@ func _show_model(key: String) -> void:
 	_distance = _box.size.length() * START_DISTANCE
 	show_lod(0)
 	_place_camera()
+
+
+## Makes [param levels], the levels of detail of the detailed prop shown (see
+## [method AssetTriageData.import_levels]), its LODs, in place of its mesh as
+## the .glb has it. With none, that mesh stays the only one.
+func _add_import_levels(levels: Array[ArrayMesh]) -> void:
+	imported = not levels.is_empty()
+	var full: MeshInstance3D = _meshes[0]
+	for i in levels.size():
+		var instance := full
+		if i > 0:
+			instance = MeshInstance3D.new()
+			instance.name = "Level%d" % (i + 1)
+			instance.transform = full.transform
+			instance.visible = false
+			full.get_parent().add_child(instance)
+		instance.mesh = levels[i]
+		for surface in levels[i].get_surface_count():
+			# The imported mesh's own materials, on every level.
+			instance.set_surface_override_material(surface, null)
+		_meshes[i] = instance
 
 
 func _show_numbers(key: String) -> void:
@@ -683,13 +747,18 @@ func _show_source(key: String) -> void:
 func _update_status() -> void:
 	if lod_count == 0:
 		return
-	var mesh := _meshes[lod] as MeshInstance3D
+	var mesh := (_meshes[lod] as MeshInstance3D).mesh as ArrayMesh
 	var triangles := 0
-	for surface in mesh.mesh.get_surface_count():
-		var arrays := mesh.mesh.surface_get_arrays(surface)
-		var indices: Variant = arrays[Mesh.ARRAY_INDEX]
-		triangles += (indices.size() if indices != null else (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()) / 3
-	var which := "One mesh" if detailed else "LOD%d of %d" % [lod, lod_count]
+	for surface in mesh.get_surface_count():
+		var indices := mesh.surface_get_array_index_len(surface)
+		triangles += (indices if indices > 0 else mesh.surface_get_array_len(surface)) / 3
+	var which := "LOD%d of %d" % [lod, lod_count]
+	if detailed and not imported:
+		which = "Full mesh (not imported, so its levels are unknown)"
+	elif detailed and lod_count == 1:
+		which = "Full mesh (Godot made no levels at import)"
+	elif detailed:
+		which = "Level %d of %d%s" % [lod + 1, lod_count, " (full mesh)" if lod == 0 else ""]
 	_status.text = "%s, %d triangles. %s view." % [which, triangles, String(view).capitalize()]
 
 

@@ -47,6 +47,35 @@ static func write(path: String, meshes := 1) -> void:
 	ResourceSaver.save(glass, path.get_basename() + "_glass.tres")
 
 
+## Stands in for the import of the prop that [method write] made at [param path]:
+## a scene that [method ResourceLoader.load] finds there, with one mesh of two
+## spheres, in the prop's materials, whose levels of detail Godot makes as its
+## importer does; none for [param levels] false. Hold on to what it returns: the
+## scene is gone with its last reference.
+static func import(path: String, levels := true) -> PackedScene:
+	var importer := ImporterMesh.new()
+	for surface in 2:
+		var shape := SphereMesh.new()
+		shape.radius = 0.4 - 0.2 * surface
+		shape.height = 2.0 * shape.radius
+		shape.radial_segments = 48 - 24 * surface
+		shape.rings = 24 - 12 * surface
+		var material: Material = load(path.get_basename() + ("_glass" if surface == 1 else "") + ".tres")
+		importer.add_surface(Mesh.PRIMITIVE_TRIANGLES, shape.get_mesh_arrays(), [], {}, material)
+	if levels:
+		importer.generate_lods(60.0, 25.0, [])
+	var scene := Node3D.new()
+	var instance := MeshInstance3D.new()
+	instance.mesh = importer.get_mesh()
+	scene.add_child(instance)
+	instance.owner = scene
+	var packed := PackedScene.new()
+	packed.pack(scene)
+	scene.free()
+	packed.take_over_path(ProjectSettings.localize_path(path))
+	return packed
+
+
 static func _texture(colour: Color) -> ImageTexture:
 	var image := Image.create(4, 4, false, Image.FORMAT_RGB8)
 	image.fill(colour)

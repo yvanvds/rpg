@@ -264,6 +264,7 @@ SECONDS = {
     "tests/test_quests_village.gd": 11,
     "tests/test_run_tests_py.gd": 15,
     "tests/test_save_game.gd": 10,
+    "tests/test_talk_camera_even_village.gd": 6,
     "tests/test_talk_camera_places_village.gd": 29,
     "tests/test_talk_camera_village.gd": 27,
     "tests/test_talk_step.gd": 18,

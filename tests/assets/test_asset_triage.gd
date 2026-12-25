@@ -7,7 +7,8 @@ extends GutTest
 ## - It lists exactly the cleaned models that are draft and have no
 ##   verdict; the verdicts it writes pass asset_queue.py's validation; a
 ##   reprompt without a note is refused; its tag buttons follow
-##   review_tags.json.
+##   review_tags.json. Approved models are listed only when asked for, are
+##   shown as the others are, and take no verdict (#353).
 ## - End to end, the scene loads a small cleaned model (made here in
 ##   Godot's own glTF writer, in the cleanup's layout: its albedo and
 ##   normal map PNGs beside it, referenced by URI, #147; and, when Blender is
@@ -211,6 +212,64 @@ func test_the_list_holds_exactly_the_draft_unreviewed_models() -> void:
 		_path("asset_data/two_images/brass_lantern_1.png"))
 
 
+func test_approved_models_are_listed_only_when_asked_for() -> void:
+	var data := _data()
+	data.verdicts["two_images/brass_lantern_2"] = {"tag": "reroll", "date": "2026-12-15"}
+	assert_eq(data.models(false, true), ["two_images/brass_lantern_1", "two_images/brass_lantern_3"] as Array[String],
+		"the approved one joins the one to triage, the triaged one doesn't")
+	assert_eq(data.models(true, true).size(), 3, "both filters together")
+	var manifest: Dictionary = _read_json("tools/asset_manifest.json")
+	manifest.assets[LANTERN % [3, "_albedo.png"]].status = "draft"
+	_write_json("tools/asset_manifest.json", manifest)
+	assert_does_not_have(_data().models(true, true), "two_images/brass_lantern_3", "one file of it is not approved")
+
+
+func test_end_to_end_an_approved_model_is_shown_and_takes_no_verdict() -> void:
+	for n in [1, 3]:
+		_make_glb(_path("assets/generated/two_images/brass_lantern_%d.glb" % n))
+	var reviews := {"_comment": "", "verdicts": {"two_images/brass_lantern_3": {"tag": "keep", "note": "",
+		"in_source_image": false, "date": "2026-12-15", "files": [], "applied": "2026-12-15"}}}
+	_write_json("tools/asset_reviews.json", reviews)
+	var before := FileAccess.get_file_as_string(_path("tools/asset_reviews.json"))
+	var scene := await _scene(_data())
+	var toggle: CheckButton = scene.find_child("ShowApproved", true, false)
+	assert_false(toggle.button_pressed, "off at the start")
+	assert_does_not_have(scene.keys, "two_images/brass_lantern_3")
+	var waiting: String = scene.get_list_window().get_footer_note().text
+	assert_eq(waiting, "2 to triage")
+
+	toggle.button_pressed = true
+	var index: int = scene.keys.find("two_images/brass_lantern_3")
+	assert_gt(index, -1, "the switch lists it")
+	assert_eq(scene.current_key(), "two_images/brass_lantern_1", "the one shown stays shown")
+	assert_eq(scene.get_list().get_rows()[index].aside, "approved")
+	assert_eq(scene.get_list_window().get_footer_note().text, waiting, "it doesn't wait for a verdict")
+	scene.select_model(index)
+	assert_not_null(scene.get_model(), "it is shown")
+	assert_string_contains(_status(scene), "LOD0 of 2, 12 triangles")
+	_press_l(scene)
+	assert_string_contains(_status(scene), "LOD1 of 2", "L steps through its LODs")
+	assert_string_contains(scene.find_child("Current", true, false).text, "Approved, so it takes no verdict. Verdict: keep")
+
+	for button: Button in scene.tag_buttons.values():
+		assert_true(button.disabled, "%s is off" % button.text)
+	assert_true(scene.defect_picker.disabled)
+	assert_false(scene.note_field.editable)
+	assert_false(scene.in_source_toggle.visible)
+	scene.defect_picker.select(0)
+	scene.defect_picker.item_selected.emit(0)
+	assert_true(scene.cleanup_button.disabled, "a defect picked doesn't turn Cleanup on")
+	assert_string_contains(scene.give_verdict("drop"), "waiting for a verdict", "and a verdict is refused")
+	assert_ne(scene.give_defect(), "")
+	assert_eq(FileAccess.get_file_as_string(_path("tools/asset_reviews.json")), before, "nothing is written")
+
+	scene.select_model(0)
+	assert_false((scene.tag_buttons["keep"] as Button).disabled, "a draft still takes one")
+	assert_false(scene.defect_picker.disabled)
+	toggle.button_pressed = false
+	assert_does_not_have(scene.keys, "two_images/brass_lantern_3")
+
+
 # --- The verdicts ---------------------------------------------------------------
 
 
@@ -315,6 +374,100 @@ func test_a_kept_model_that_was_built_again_waits_for_a_new_verdict() -> void:
 	assert_does_not_have(data.models(true), "two_images/chest_1", "an approved one is done")
 
 
+func _status(scene: Control) -> String:
+	return (scene.find_child("Status", true, false) as Label).text
+
+
+func _press_l(scene: Control) -> void:
+	var event := InputEventKey.new()
+	event.keycode = KEY_L
+	event.pressed = true
+	scene._unhandled_key_input(event)
+
+
+## The meshes shown now.
+func _shown(scene: Control) -> Array[Node]:
+	return scene.get_model().find_children("*", "MeshInstance3D", true, false).filter(
+		func(node: MeshInstance3D) -> bool: return node.visible)
+
+
+## What each step must draw, worked out from the renderer's own surfaces: the
+## triangles of each surface at each edge length where one of them changes.
+func _expected_triangles(mesh: ArrayMesh) -> Array[int]:
+	var changes := {0.0: 0}
+	for i in mesh.get_surface_count():
+		var surface := RenderingServer.mesh_get_surface(mesh.get_rid(), i)
+		var before: int = surface.index_count / 3
+		changes[0.0] += before
+		for level: Dictionary in surface.get("lods", []):
+			var now: int = level.index_data.size() / 6
+			changes[level.edge_length] = changes.get(level.edge_length, 0) + now - before
+			before = now
+	var lengths := changes.keys()
+	lengths.sort()
+	var total := 0
+	var out: Array[int] = []
+	for length: float in lengths:
+		total += changes[length]
+		out.append(total)
+	return out
+
+
+func test_l_steps_through_the_levels_the_import_made() -> void:
+	_add_chest()
+	var packed := DETAILED_SAMPLE.import(_path("assets/generated/two_images/chest_1.glb"))
+	var instance := packed.instantiate()
+	var expected := _expected_triangles((instance.get_child(0) as MeshInstance3D).mesh)
+	instance.free()
+	assert_gt(expected.size(), 2, "the sample has levels")
+	var scene := await _scene(_data())
+	var chest: int = scene.keys.find("two_images/chest_1")
+	scene.select_model(chest)
+	assert_eq(scene.lod_count, expected.size())
+	for step in expected.size():
+		var shown := _shown(scene)
+		assert_eq(shown.size(), 1, "one level at a time")
+		var mesh := (shown[0] as MeshInstance3D).mesh as ArrayMesh
+		var drawn := 0
+		for surface in mesh.get_surface_count():
+			var arrays := mesh.surface_get_arrays(surface)
+			var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+			var last := 0
+			for index in indices:
+				last = maxi(last, index)
+			assert_lt(last, (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size(), "its indices are read right")
+			drawn += indices.size() / 3
+			assert_false(RenderingServer.mesh_get_surface(mesh.get_rid(), surface).has("lods"),
+				"the renderer can't swap it for a coarser one")
+		assert_eq(drawn, expected[step])
+		assert_eq(((shown[0] as MeshInstance3D).get_active_material(1) as ShaderMaterial).shader,
+			DETAILED_SAMPLE.GLASS_SHADER, "in the prop's own materials")
+		var text := "Level %d of %d%s, %d triangles" % [step + 1, expected.size(), " (full mesh)" if step == 0 else "",
+			expected[step]]
+		assert_string_contains(_status(scene), text)
+		scene.set_view(&"side")
+		scene.set_view(&"orbit")
+		assert_string_contains(_status(scene), text, "it stays while the view turns")
+		_press_l(scene)
+	assert_eq(scene.lod, 0, "round again")
+	assert_string_contains(_status(scene), "Level 1 of %d (full mesh)" % expected.size())
+	_press_l(scene)
+	scene.select_model(0 if chest > 0 else 1)
+	scene.select_model(chest)
+	assert_eq(scene.lod, 0, "a prop starts at its full mesh")
+
+
+func test_a_detailed_prop_without_levels_says_so() -> void:
+	_add_chest()
+	var packed := DETAILED_SAMPLE.import(_path("assets/generated/two_images/chest_1.glb"), false)
+	assert_not_null(packed)
+	var scene := await _scene(_data())
+	scene.select_model(scene.keys.find("two_images/chest_1"))
+	assert_string_contains(_status(scene), "Full mesh (Godot made no levels at import)")
+	_press_l(scene)
+	assert_eq(_shown(scene).size(), 1, "L has nothing to step to")
+
+
 func test_end_to_end_a_detailed_prop_is_shown_and_kept() -> void:
 	_add_chest()
 	var scene := await _scene(_data())
@@ -327,8 +480,8 @@ func test_end_to_end_a_detailed_prop_is_shown_and_kept() -> void:
 	assert_true(mesh.visible)
 	assert_eq((mesh.get_active_material(1) as ShaderMaterial).shader, DETAILED_SAMPLE.GLASS_SHADER,
 		"in its own materials")
-	assert_string_contains(scene.find_child("Status", true, false).text, "One mesh, 24 triangles")
-	scene.show_lod(scene.lod + 1)
+	assert_string_contains(_status(scene), "Full mesh (not imported, so its levels are unknown), 24 triangles")
+	_press_l(scene)
 	assert_true(mesh.visible, "L has no other LOD to step to")
 	assert_string_contains(scene.find_child("Current", true, false).text, "Rebuilt since its verdict: keep, 2026-12-15")
 	var rows: Array[Dictionary] = scene.get_number_rows()
