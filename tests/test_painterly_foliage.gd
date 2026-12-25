@@ -1,6 +1,6 @@
 extends GutTest
 ## The painterly foliage shader (scenes/world/painterly_foliage.gdshader;
-## docs/design/trees-and-foliage.md, #92): the leaf cards' banded light
+## docs/design/trees-and-foliage.md, #92): the leaf cards' light
 ## and wind. The wind test scatters the oak with Scatter, as the world
 ## draws trees (MultiMeshInstance3D), and renders it twice a moment apart:
 ## with wind the leaves move, without it the two frames are the same. It
@@ -12,8 +12,8 @@ const GenerateTrees := preload("res://tools/generate_trees.gd")
 const FOLIAGE_SHADER := preload("res://scenes/world/painterly_foliage.gdshader")
 const ENVIRONMENT := preload("res://scenes/env/world_environment.tscn")
 
-## The uniforms of the shared banded light (scenes/shaders/painterly_light.gdshaderinc).
-const LIGHT_UNIFORMS: Array[String] = ["bands", "band_softness", "wrap", "shadow_floor", "rim_strength"]
+## The uniforms of the shared light (scenes/shaders/painterly_light.gdshaderinc), and of how leaves answer it.
+const LIGHT_UNIFORMS: Array[String] = ["reach", "roughness", "mirror", "backlight_strength"]
 const WIND_UNIFORMS: Array[String] = ["wind_direction", "wind_strength", "wind_speed", "wind_phase_scale"]
 
 
@@ -24,13 +24,13 @@ func _uniform_names(shader: Shader) -> Array[String]:
 	return names
 
 
-func test_the_foliage_shader_has_the_banded_light_and_the_wind() -> void:
+func test_the_foliage_shader_has_the_shared_light_and_the_wind() -> void:
 	var names := _uniform_names(FOLIAGE_SHADER)
 	for uniform in LIGHT_UNIFORMS + WIND_UNIFORMS + ["albedo_texture", "alpha_cutoff", "inner_shade"]:
 		assert_has(names, uniform)
 	var code := FOLIAGE_SHADER.code
 	assert_string_contains(code, "cull_disabled", "the cards are seen from both sides")
-	assert_string_contains(code, "painterly_lit(", "the leaves use the shared banded light")
+	assert_string_contains(code, "painterly_lit(", "the leaves use the shared light")
 	assert_string_contains(code, "ALPHA_SCISSOR_THRESHOLD", "the cards are cut out, not blended")
 
 

@@ -37,6 +37,7 @@ extends SceneTree
 ##     godot --headless --import
 
 const AssetManifest := preload("res://tools/asset_manifest.gd")
+const StudioSky := preload("res://tools/studio_sky.gd")
 const WorldDataScript := preload("res://scripts/world/world_data.gd")
 
 ## The size of an icon, in pixels; it is rendered at twice that and scaled
@@ -163,6 +164,7 @@ func _render(icon_path: String, job: Dictionary) -> void:
 	environment.ambient_light_color = Color(0.85, 0.88, 0.95)
 	environment.ambient_light_energy = 0.55
 	environment.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	StudioSky.mirror_in(environment)
 	var world_environment := WorldEnvironment.new()
 	world_environment.environment = environment
 	viewport.add_child(world_environment)

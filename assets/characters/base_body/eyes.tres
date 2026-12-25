@@ -10,7 +10,3 @@ shader = ExtResource("1_shader")
 shader_parameter/albedo_texture = ExtResource("2_albedo")
 shader_parameter/iris_mask = ExtResource("3_iris_mask")
 shader_parameter/ao_strength = 0.0
-shader_parameter/scatter_strength = 0.0
-shader_parameter/rim_strength = 0.0
-shader_parameter/highlight_strength = 0.8
-shader_parameter/highlight_size = 0.3

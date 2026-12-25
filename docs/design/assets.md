@@ -130,8 +130,8 @@ a fixed number:
   whose tunnels have closed, with LOD0's UVs carried over onto it: every
   LOD still shares LOD0's one texture and condition mask (#93).
 - The textures are an albedo and a **normal map of broad forms only**,
-  baked from the scan simplified to 30,000 triangles, so the banded light
-  of the [prop shader](art-direction.md) doesn't zigzag; and a **condition
+  baked from the scan simplified to 30,000 triangles, as the albedo has its fine
+  shading painted in already; and a **condition
   mask** beside the `.glb`, for per-instance wear (#89): R the cavities, G
   the convex edges, B the metal. Each bake fills the whole texture, so
   the LODs' faces that span the gaps between LOD0's UV islands never show

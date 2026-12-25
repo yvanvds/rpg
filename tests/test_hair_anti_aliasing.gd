@@ -9,8 +9,6 @@ extends GutTest
 const BASE_BODY := preload("res://scenes/characters/base_body.tscn")
 const ENVIRONMENT := preload("res://scenes/env/world_environment.tscn")
 const SHADER := preload("res://scenes/characters/painterly_hair_strands.gdshader")
-## Its fragment(), which the trial of a smoother light shares (#284).
-const FRAGMENT := preload("res://scenes/characters/painterly_hair_strands.gdshaderinc")
 const SAMPLES := &"msaa_samples"
 
 var _settings: Node
@@ -26,9 +24,8 @@ func after_each() -> void:
 
 func test_the_shader_has_alpha_to_coverage_and_the_fallback() -> void:
 	assert_string_contains(SHADER.code, "render_mode cull_disabled, alpha_to_coverage;")
-	assert_string_contains(SHADER.code, "#include \"%s\"" % FRAGMENT.resource_path)
-	assert_string_contains(FRAGMENT.code, "global uniform int msaa_samples;")
-	assert_string_contains(FRAGMENT.code, "if (msaa_samples < 2) {")
+	assert_string_contains(SHADER.code, "global uniform int msaa_samples;")
+	assert_string_contains(SHADER.code, "if (msaa_samples < 2) {")
 	assert_true(ProjectSettings.has_setting("shader_globals/msaa_samples"))
 
 

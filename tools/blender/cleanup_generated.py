@@ -652,6 +652,9 @@ def main():
     if out_dir == default_out or args.manifest:
         manifest = asset_manifest.Manifest(args.manifest or asset_manifest.PATH)
         owned = {stem: [asset_manifest.res_path(path) for path in paths.values()] for stem, paths in files.items()}
+        # Not what another tool has made since (build_detailed_props.py, #317).
+        own = asset_manifest.tool_path(__file__)
+        owned = {stem: paths for stem, paths in owned.items() if manifest.assets.get(paths[0], {}).get("tool", own) == own}
         if not owned and args.only:
             sys.exit(f"{PROG}: no raw model for {', '.join(args.only)} in {raw_dir}")
         build = manifest.select(PROG, owned, args) if owned else []

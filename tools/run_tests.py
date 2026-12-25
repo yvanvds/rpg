@@ -111,7 +111,7 @@ QUEUE = ["tools/asset_pipeline/asset_queue.py", "tools/asset_pipeline/review_tag
 TOOLS = {
     "asset_manifest": {
         "tests": ["test_asset_tools.gd"],
-        "paths": [*MANIFEST_GD, *MANIFEST_PY, "tools/generate_props.gd", "tools/render_item_icons.gd"],
+        "paths": [*MANIFEST_GD, *MANIFEST_PY, "tools/generate_props.gd", "tools/render_item_icons.gd", "tools/studio_sky.gd"],
     },
     "check_asset": {
         "tests": ["test_check_asset.gd"],
@@ -194,8 +194,7 @@ TOOLS = {
                   "scripts/world/ground_mix.gd", "data/world/ground_mix.json",
                   "assets/ground/ground_material.tres", "assets/ground/ground_textures.tres",
                   "scenes/world/ground_variation.gdshaderinc", "scenes/world/grass.gdshader", "scenes/world/grass_tufts.glsl",
-                  "scripts/world/grass_field.gd", "scripts/world/grass_map.gd", "scripts/world/grass_meshes.gd",
-                  "scripts/debug/light_trial.gd", "scenes/shaders/light_trial"],
+                  "scripts/world/grass_field.gd", "scripts/world/grass_map.gd", "scripts/world/grass_meshes.gd"],
     },
     "asset_showcase": {
         "tests": ["test_asset_showcase.gd"],
@@ -215,14 +214,15 @@ WITHOUT_TESTS = [
     "tools/render_face_look_test.gd",
     "tools/render_gaze_look_test.gd",
     "tools/render_grounds.gd",
-    "tools/render_light_trial.gd",
+    "tools/render_light_review.gd",
     "tools/render_npc_portraits.gd",
     "tools/render_tree_review.gd",
     "tools/render_swim_look_test.gd",
     "tools/render_underwater.gd",
     "tools/render_walk_look_test.gd",
-    "tools/blender/build_light_trial.py",
+    "tools/blender/build_detailed_props.py",
     "tools/blender/build_placeholder_gear.py",
+    "tools/blender/build_skin.py",
     "tools/trials",
     "tools/worldgen/experiments",
 ]

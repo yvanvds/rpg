@@ -6,7 +6,7 @@ extends SceneTree
 ## on a patch of ground under the game's environment with shadows.
 ##
 ## Two views side by side: from the front, lit from the side (the sun to
-## the left, so the crown's light bands and shadow side show); and from the
+## the left, so the crown's lit and shadow sides show); and from the
 ## front right, the sun behind the tree (the back light through the
 ## leaves). With --lods, a second row shows LOD1 and LOD2 from the front.
 ##

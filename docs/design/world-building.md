@@ -619,8 +619,9 @@ meshes are made by a script, and the rest is numbers.
   the ground is as it was.
 - **Gusts cross the field**, and bend it and make it lighter as they pass; each blade trembles in its own time. Within
   half a metre of the player's feet it bends aside.
-- **Its light is the engine's own**, in one place in [`grass.gdshader`](../../scenes/world/grass.gdshader), so that
-  another light for foliage (#317) only replaces that part. It throws no shadows.
+- **Its light is the engine's own** ([`grass.gdshader`](../../scenes/world/grass.gdshader)), as the ground's, because
+  the one goes over into the other. Leaves, props and people in [the painterly
+  light](art-direction.md#the-painterly-light) match it (looked at in #317). It throws no shadows.
 
 **Our own drawing, not Terrain3D's instancer** ([the trial](../../tools/trials/grass/instancer.gd)). On 200 × 200 m,
 of the GPU at 1920 × 1080 on Medium, on the owner's laptop (RTX 5070 Laptop, 2026-12-25):
@@ -889,7 +890,6 @@ godot --path . scenes/debug/world_walk.tscn -- --at mirrormere           # at a 
 godot --path . scenes/debug/world_walk.tscn -- --at 1200,-300 --look 90  # at x,z, looking east
 godot --path . scenes/debug/world_walk.tscn -- --at ground_desert        # at one of the grounds, or where two meet
 godot --path . scenes/debug/world_walk.tscn -- --grass                   # with 3D grass (#283)
-godot --path . scenes/debug/world_walk.tscn -- --trial light             # with people in a smoother light (#284)
 ```
 
 A development scene (#268), apart from the village: the built ground with its water,
@@ -902,8 +902,6 @@ one can ask for. Without a built world it says which commands build one.
   [look at the grounds](#pictures-of-the-grounds) are at its end.
 - **`--grass`** has [the grass](#the-grass) wherever grassland is, and starts in a meadow; G takes it
   away and brings it back.
-- **`--trial light`** has [the trial of a smoother light](art-direction.md#the-trial-of-a-smoother-light):
-  L goes between that light and the present one, T through the times, X through the expressions.
 - **F flies**, at 60 m/s where the camera looks, and 300 m/s with sprint; jump rises.
   F again lands, or floats where the water is deep. Past the last region there is no ground, so there one flies by itself.
 - **[`GroundHeight`](../../scripts/world/ground_height.gd)** gives the height of the

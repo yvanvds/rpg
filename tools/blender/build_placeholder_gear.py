@@ -45,6 +45,7 @@ import argparse
 import math
 import os
 import sys
+from types import SimpleNamespace
 
 import bmesh
 import bpy
@@ -60,7 +61,7 @@ import fit_gear  # noqa: E402
 # Shell and dome settings (metres): the gap kept to the body, the cloth or
 # plate thickness, and how many turns of smoothing and pushing out take the
 # body's detail out.
-JERKIN = {"gap": 0.008, "thickness": 0.004, "smooth": 10}
+JERKIN = {"gap": 0.008, "thickness": 0.004, "smooth": 30}
 # The jerkin's hem lies this far below the spine_01 joint (about the top of
 # the hip bone); its short sleeves cover this share of the upper arm.
 JERKIN_HEM_BELOW_WAIST = 0.075
@@ -85,6 +86,14 @@ BELT = 0.035
 RIM = 0.015
 # How many times the shell's edges are smoothed along themselves.
 EDGE_SMOOTH = 6
+
+# The body the chest pieces start from and are pushed out from (relaxed()):
+# how often it is smoothed, and by how much it shrinks and swells again each time.
+RELAX_TURNS = 150
+RELAX_STEPS = (0.5, -0.51)
+# Vertices of a shell nearer to each other than this (metres) become one, but not this near its edges.
+SHELL_DETAIL = 0.005
+SHELL_EDGE = 0.05
 
 CAP = {"gap": 0.008, "thickness": 0.004, "smooth": 12}
 # The cap's edge runs from this far above the brows at the front to this far
@@ -197,10 +206,11 @@ def parse_args():
 # --- Painted materials -----------------------------------------------------------
 
 
-def painted_material(name, light, dark, scale, distortion=0.0, cells=0.0):
-    """A material whose colour is painted between two greys by a noise
-    (strokes when [distortion] is high), plus hammer marks when [cells] is
-    above 0. The colour is light, so the tints carry the hue."""
+def painted_material(name, light, dark, scale, distortion=0.0):
+    """A material whose colour lies between two greys by a noise (strokes
+    when [distortion] is high). The colour is light, so the tints carry the
+    hue, and the two are near each other: the light shows larger patches as
+    stains."""
     material = fit_gear.node_material(name)
     nodes = material.node_tree.nodes
     links = material.node_tree.links
@@ -217,35 +227,16 @@ def painted_material(name, light, dark, scale, distortion=0.0, cells=0.0):
     ramp.color_ramp.elements[1].position = 0.7
     ramp.color_ramp.elements[1].color = (light, light, light, 1.0)
     links.new(noise.outputs["Fac"], ramp.inputs["Fac"])
-    colour = ramp.outputs["Color"]
-    if cells > 0.0:
-        voronoi = nodes.new("ShaderNodeTexVoronoi")
-        voronoi.feature = "DISTANCE_TO_EDGE"
-        voronoi.inputs["Scale"].default_value = cells
-        links.new(coordinates.outputs["Object"], voronoi.inputs["Vector"])
-        marks = nodes.new("ShaderNodeMapRange")
-        marks.inputs["From Min"].default_value = 0.0
-        marks.inputs["From Max"].default_value = 0.08
-        marks.inputs["To Min"].default_value = 0.8
-        marks.inputs["To Max"].default_value = 1.0
-        links.new(voronoi.outputs["Distance"], marks.inputs["Value"])
-        mix = nodes.new("ShaderNodeMix")
-        mix.data_type = "RGBA"
-        mix.blend_type = "MULTIPLY"
-        mix.inputs["Factor"].default_value = 1.0
-        links.new(colour, mix.inputs["A"])
-        links.new(marks.outputs["Result"], mix.inputs["B"])
-        colour = mix.outputs["Result"]
     shader = nodes.new("ShaderNodeBsdfPrincipled")
     shader.inputs["Metallic"].default_value = 0.0
-    links.new(colour, shader.inputs["Base Color"])
+    links.new(ramp.outputs["Color"], shader.inputs["Base Color"])
     output = nodes.new("ShaderNodeOutputMaterial")
     links.new(shader.outputs[0], output.inputs[0])
     return material
 
 
 def leather(name):
-    return painted_material(name, 0.95, 0.72, 40.0, distortion=2.0)
+    return painted_material(name, 0.95, 0.8, 60.0, distortion=1.0)
 
 
 def cloth(name):
@@ -253,7 +244,7 @@ def cloth(name):
 
 
 def metal(name):
-    return painted_material(name, 0.97, 0.75, 12.0, distortion=1.0, cells=18.0)
+    return painted_material(name, 0.97, 0.88, 30.0, distortion=0.5)
 
 
 def wood(name):
@@ -410,6 +401,26 @@ def push_out(work, body, gap_of):
             vertex.co += normal * (gap - height)
 
 
+def relaxed(body):
+    """The body without its small bumps, for a shell to start from and for
+    push_out(): it does not show them in its highlights. The body under a chest piece is
+    cut away, so they do not come through it. Two steps a turn, one that
+    smooths and one that swells it as much again, so it keeps its size."""
+    mesh = body.obj.data
+    co = numpy.zeros(len(mesh.vertices) * 3)
+    mesh.vertices.foreach_get("co", co)
+    co = co.reshape(-1, 3)
+    edges = numpy.zeros(len(mesh.edges) * 2, dtype=int)
+    mesh.edges.foreach_get("vertices", edges)
+    edges = numpy.concatenate([edges.reshape(-1, 2), edges.reshape(-1, 2)[:, ::-1]])
+    number = numpy.maximum(numpy.bincount(edges[:, 0], minlength=len(co)), 1)[:, None]
+    for _ in range(RELAX_TURNS):
+        for step in RELAX_STEPS:
+            mean = numpy.stack([numpy.bincount(edges[:, 0], co[edges[:, 1], i], len(co)) for i in range(3)], axis=1) / number
+            co = co + (mean - co) * step
+    return SimpleNamespace(co=co, bvh=BVHTree.FromPolygons(co.tolist(), [tuple(face.vertices) for face in mesh.polygons]))
+
+
 def settle(work, body, settings, gap_of=None):
     """Smoothing and pushing out in turns: the shell drapes over the body's
     hollows and tents over its bumps, and keeps its gap."""
@@ -449,14 +460,23 @@ def shell(body, name, materials, keep, settings, planes=(), gap_of=None, painter
     """A shell with [materials] from the body faces for which keep(face
     centre, face zones) is true, after cutting the body along [planes];
     painter(work), if given, paints the finished shell."""
+    smooth_body = relaxed(body)
     work = bmesh.new()
     work.from_mesh(body.obj.data)
     zone = work.verts.layers.int.new("zone")
     for vertex in work.verts:
         vertex[zone] = int(body.zones[vertex.index])
+        vertex.co = smooth_body.co[vertex.index]
     cut(work, planes)
     drop_faces(work, lambda face: not keep(numpy.array(face.calc_center_median()), {v[zone] for v in face.verts}))
-    settle(work, body, settings, gap_of)
+    # The skin's smallest faces would fold when the shell is thickened.
+    edge_points = KDTree(sum(v.is_boundary for v in work.verts))
+    for index, vertex in enumerate(v for v in work.verts if v.is_boundary):
+        edge_points.insert(vertex.co, index)
+    edge_points.balance()
+    inside = [edge for edge in work.edges if all(edge_points.find(v.co)[2] > SHELL_EDGE for v in edge.verts)]
+    bmesh.ops.dissolve_degenerate(work, edges=inside, dist=SHELL_DETAIL)
+    settle(work, smooth_body, settings, gap_of)
     if painter:
         painter(work)
     return to_object(work, name, materials)

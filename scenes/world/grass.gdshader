@@ -24,8 +24,8 @@ uniform float tip = 1.2;
 group_uniforms;
 
 // -- The light -------------------------------------------------------------------
-// The engine's own, as on the ground, because the one must go over into the other. All that the
-// grass gives it is here: another light only replaces this part (#317).
+// The engine's own, as on the ground, because the one must go over into the other: so not the painterly
+// light of leaves and props, which matches it by day, at dusk and at night (#317).
 uniform float shine : hint_range(0.0, 1.0) = 0.25;
 uniform float shines_through : hint_range(0.0, 1.0) = 0.35;
 

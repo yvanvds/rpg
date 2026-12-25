@@ -72,6 +72,9 @@ const SETTINGS: Array[Dictionary] = [
 		"choices": OFF_AND_LEVELS, "default": OFF, "hint": "Haze that the sun lights and shadows cut through."},
 	{"id": "glow", "tab": GRAPHICS, "section": "Lighting", "label": "Glow", "kind": TOGGLE, "default": false,
 		"hint": "The brightest parts of the image bleed light."},
+	{"id": "skin_light", "tab": GRAPHICS, "section": "Lighting", "label": "Light under the skin", "kind": CHOICE,
+		"choices": [[OFF, "Off"], [LOW, "Low"], [MEDIUM, "Medium"], [HIGH, "High"]], "default": LOW,
+		"hint": "Light spreads a little inside skin: softer noses and ears."},
 	{"id": "shadows", "tab": GRAPHICS, "section": "Shadows", "label": "Shadow quality", "kind": CHOICE,
 		"choices": LEVELS, "default": MEDIUM, "hint": "How sharp and smooth shadows are, and how far they reach."},
 	{"id": "render_scale", "tab": GRAPHICS, "section": "Quality", "label": "Render scale", "kind": RANGE,
@@ -121,22 +124,22 @@ const PRESET_LABELS := [[LOW, "Low"], [MEDIUM, "Medium"], [HIGH, "High"], [ULTRA
 const PRESETS := {
 	LOW: {
 		"gi": OFF, "gi_quality": MEDIUM, "ssao": OFF, "ssil": OFF, "ssr": OFF, "contact_shadows": OFF,
-		"volumetric_fog": OFF, "glow": false, "shadows": LOW, "render_scale": 0.75, "upscaler": FSR1,
+		"volumetric_fog": OFF, "glow": false, "skin_light": OFF, "shadows": LOW, "render_scale": 0.75, "upscaler": FSR1,
 		"msaa": OFF, "screen_aa": SMAA, "lod": LOW,
 	},
 	MEDIUM: {
 		"gi": OFF, "gi_quality": MEDIUM, "ssao": OFF, "ssil": OFF, "ssr": OFF, "contact_shadows": OFF,
-		"volumetric_fog": OFF, "glow": false, "shadows": MEDIUM, "render_scale": 1.0, "upscaler": FSR1,
+		"volumetric_fog": OFF, "glow": false, "skin_light": LOW, "shadows": MEDIUM, "render_scale": 1.0, "upscaler": FSR1,
 		"msaa": "4x", "screen_aa": OFF, "lod": MEDIUM,
 	},
 	HIGH: {
 		"gi": OFF, "gi_quality": MEDIUM, "ssao": MEDIUM, "ssil": MEDIUM, "ssr": OFF, "contact_shadows": MEDIUM,
-		"volumetric_fog": OFF, "glow": true, "shadows": HIGH, "render_scale": 1.0, "upscaler": FSR1,
+		"volumetric_fog": OFF, "glow": true, "skin_light": MEDIUM, "shadows": HIGH, "render_scale": 1.0, "upscaler": FSR1,
 		"msaa": "4x", "screen_aa": SMAA, "lod": HIGH,
 	},
 	ULTRA: {
 		"gi": SDFGI, "gi_quality": HIGH, "ssao": HIGH, "ssil": HIGH, "ssr": HIGH, "contact_shadows": HIGH,
-		"volumetric_fog": HIGH, "glow": true, "shadows": ULTRA, "render_scale": 1.0, "upscaler": FSR1,
+		"volumetric_fog": HIGH, "glow": true, "skin_light": HIGH, "shadows": ULTRA, "render_scale": 1.0, "upscaler": FSR1,
 		"msaa": "8x", "screen_aa": SMAA, "lod": ULTRA,
 	},
 }

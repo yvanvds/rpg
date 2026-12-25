@@ -1,0 +1,11 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://scenes/world/painterly_glass.gdshader" id="1_shader"]
+[ext_resource type="Texture2D" path="res://assets/generated/test3d_01/lantern_brass_1_condition.webp" id="2_condition"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_shader")
+shader_parameter/condition_mask = ExtResource("2_condition")
+shader_parameter/flame_at = Vector3(0, 0.088, 0.005)
+shader_parameter/flame_size = Vector2(0.022, 0.05)

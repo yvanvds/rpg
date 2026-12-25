@@ -54,12 +54,12 @@ the approved species stay.
   (`assets/trees/textures/`).
 - **The look**: the bark is in the [prop shader](art-direction.md)
   (`scenes/world/painterly_prop.gdshader`); the leaf cards are in
-  `scenes/world/painterly_foliage.gdshader`, the same banded light as
+  `scenes/world/painterly_foliage.gdshader`, the same [light](art-direction.md#the-painterly-light) as
   characters and props, with alpha cut-out (`alpha_cutoff`), the
   generator's **canopy normals** (each card's normal bent towards a
-  rounded shape round the whole crown, `leaf_canopy_normals`, so the light
-  bands run across the crown, not card by card), its inner-crown darkening
-  (`leaf_inner_ao`, painted in by `inner_shade`), a little back light, and
+  rounded shape round the whole crown, `leaf_canopy_normals`, so the
+  light runs across the crown, not card by card), its inner-crown darkening
+  (`leaf_inner_ao`, painted in by `inner_shade`), the light that comes through them from behind (`backlight_*`), and
   Cosmo Tree Gen's **wind sway** (the card's tip sways more than its stem,
   in a phase from its world position). The materials are hand-made,
   in `assets/trees/`: `oak_bark.tres` and `oak_leaves.tres` with the
@@ -109,8 +109,8 @@ What the spike found, on Godot 4.8 (the addon was made on 4.6.2):
    their albedo `albedo_texture`. The leaf textures are imported with
    mipmaps that keep their alpha-test coverage, so distant cards don't
    thin out.
-3. **The painterly look: acceptable.** The crown reads as one soft mass in
-   a few light bands, lighter on the sun's side, with the inner crown
+3. **The painterly look: acceptable.** The crown reads as one soft mass,
+   lighter on the sun's side, with the inner crown
    darker. Seen edge-on, some cards show as thin streaks, most in the
    bush. **Wind works when scattered**: `Scatter` draws trees as
    `MultiMeshInstance3D`s, and a MultiMesh instance's transform is part of

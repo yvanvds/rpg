@@ -9,27 +9,20 @@ extends Node3D
 ##     godot scenes/debug/world_walk.tscn -- --at ground_desert          # each ground, and where two meet (ground_places.gd)
 ##     godot scenes/debug/world_walk.tscn -- --world DIR
 ##     godot scenes/debug/world_walk.tscn -- --grass                     # with 3D grass (#283)
-##     godot scenes/debug/world_walk.tscn -- --trial light               # the smoother light (#284)
 ##
 ## F flies (sprint is faster, jump rises) and lands again; P opens the list of places.
 ## With --grass, G takes the grass away and brings it back.
-## With --trial light, L goes between that light and the present one, T through the times of the
-## day, and X through the people's expressions.
 ## Without a built world it says how to build one.
 
 const BuiltRegions := preload("res://tools/worldgen/built_regions.gd")
 const BuiltWater := preload("res://tools/worldgen/built_water.gd")
 const GroundPlaces := preload("res://scripts/debug/ground_places.gd")
-const LightTrial := preload("res://scripts/debug/light_trial.gd")
-const USAGE := "-- [--at PLACE|X,Z] [--look DEGREES] [--world DIR] [--grass] [--trial light]"
+const USAGE := "-- [--at PLACE|X,Z] [--look DEGREES] [--world DIR] [--grass]"
 const FLY := &"world_walk_fly"
 const PLACES := &"world_walk_places"
-const LIGHT := &"world_walk_light"
-const TIME := &"world_walk_time"
-const MOOD := &"world_walk_mood"
 const GRASS := &"world_walk_grass"
 ## The scene's own actions, which it adds to the Input Map while it runs.
-const KEYS := {FLY: KEY_F, PLACES: KEY_P, LIGHT: KEY_L, TIME: KEY_T, MOOD: KEY_X, GRASS: KEY_G}
+const KEYS := {FLY: KEY_F, PLACES: KEY_P, GRASS: KEY_G}
 const BUILD_COMMANDS := "tools/worldgen/build_ground.py\ntools/worldgen/build_regions.py\ntools/worldgen/build_water.py"
 ## The rings of the ground's mesh, enough to see across the whole continent.
 const GROUND_LODS := 7
@@ -40,7 +33,6 @@ const ABOVE := 0.5
 const FALLEN := 2.0
 ## Deeper than this under the sea one does not start on foot.
 const WADE := 1.2
-const TRIAL_PREFIX := "trial_"
 ## Where one starts with grass.
 const MEADOW := GroundPlaces.PREFIX + "meadow"
 const LIST_SIZE := Vector2(380, 460)
@@ -52,11 +44,8 @@ const LIST_SIZE := Vector2(380, 460)
 @export var start := ""
 ## Degrees from north over east; as the place has it if not a number.
 @export var look := NAN
-## [constant LightTrial.ID]: with the trial of a smoother light (#284). One starts there
-## unless [member start] says otherwise.
-@export var trial := ""
 ## With 3D grass on the grassland (#283), which the owner has not judged yet. One starts on it
-## unless [member start] or [member trial] says otherwise.
+## unless [member start] says otherwise.
 @export var with_grass := false
 ## How fast flying is, in m/s, and how many times that with sprint.
 @export var fly_speed := 60.0
@@ -66,8 +55,6 @@ const LIST_SIZE := Vector2(380, 460)
 var read_arguments := true
 var terrain: Terrain3D
 var water: Node3D
-## The people and the props of the trial of a smoother light, or null.
-var light_trial: LightTrial
 ## The grass, or null.
 var grass: GrassField
 var flying := false
@@ -108,8 +95,6 @@ func _ready() -> void:
 				% [ProjectSettings.globalize_path(world), BuiltRegions.problem_of(facts), BUILD_COMMANDS.split("\n")[1]]
 	if problem.is_empty():
 		_read_places()
-		if start.is_empty() and not trial.is_empty():
-			start = TRIAL_PREFIX + trial
 		if start.is_empty() and with_grass:
 			start = MEADOW
 		if start.is_empty():
@@ -123,8 +108,6 @@ func _ready() -> void:
 	if with_grass:
 		_open_grass()
 	go_to(start, look)
-	if trial == LightTrial.ID:
-		_open_light_trial()
 	_build_ui()
 
 
@@ -146,12 +129,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		open_places()
 	elif grass != null and event.is_action_pressed(GRASS):
 		grass.visible = not grass.visible
-	elif light_trial != null and event.is_action_pressed(LIGHT):
-		light_trial.set_smooth(not light_trial.smooth)
-	elif light_trial != null and event.is_action_pressed(TIME):
-		light_trial.next_time()
-	elif light_trial != null and event.is_action_pressed(MOOD):
-		light_trial.next_mood()
 	else:
 		return
 	get_viewport().set_input_as_handled()
@@ -164,8 +141,6 @@ func _process(_delta: float) -> void:
 	var how := "Flying" if flying else "Diving" if player.diving else "Swimming" if player.swimming else "On foot"
 	_status.text = "%s   x %.0f   z %.0f   %.0f m up   %d fps" % [how, at.x, at.z, at.y - _sea_level,
 			Engine.get_frames_per_second()]
-	if light_trial != null:
-		_status.text += "\n" + light_trial.describe()
 
 
 func _physics_process(delta: float) -> void:
@@ -295,8 +270,6 @@ func _read_arguments(args: PackedStringArray) -> void:
 			look = value.to_float()
 		elif args[i] == "--world" and not value.is_empty():
 			world = value
-		elif args[i] == "--trial" and value == LightTrial.ID:
-			trial = value
 		else:
 			problem = "It does not know \"%s\". Start it with:\n\n%s" % [" ".join([args[i], value]).strip_edges(), USAGE]
 			return
@@ -337,14 +310,6 @@ func _open_grass() -> void:
 	grass.walker = player
 
 
-func _open_light_trial() -> void:
-	light_trial = LightTrial.new()
-	light_trial.name = "LightTrial"
-	add_child(light_trial)
-	light_trial.dress_player(player)
-	light_trial.set_up(terrain, player.global_position, player.get_facing(), find_children("*", "WorldEnvironment", true, false)[0])
-
-
 func _read_places() -> void:
 	var spec := BuiltRegions.read_json(layout)
 	for place: Dictionary in spec.get("fixed_points", []) + spec.get("features", []):
@@ -358,8 +323,6 @@ func _read_places() -> void:
 		_layout["middle"] = {"id": "middle", "name": "The Middle", "at": [0, 0]}
 	for place: String in GroundPlaces.PLACES:
 		_layout[GroundPlaces.PREFIX + place] = GroundPlaces.PLACES[place].merged({"type": "ground"})
-	if not trial.is_empty():
-		_layout[TRIAL_PREFIX + trial] = LightTrial.PLACE
 
 
 ## Where to stand to see the place [param id], and what to look at from there: the
@@ -478,10 +441,6 @@ func _build_ui() -> void:
 	hints.add_child(BvKeyhint.create(Player.action_key_label(&"dive"), "Dive"))
 	if grass != null:
 		hints.add_child(BvKeyhint.create(Player.action_key_label(GRASS), "Grass"))
-	if light_trial != null:
-		hints.add_child(BvKeyhint.create(Player.action_key_label(LIGHT), "Light"))
-		hints.add_child(BvKeyhint.create(Player.action_key_label(TIME), "Time"))
-		hints.add_child(BvKeyhint.create(Player.action_key_label(MOOD), "Expression"))
 
 	_list_window = BvWindow.create("Places")
 	_list_window.name = "Places"

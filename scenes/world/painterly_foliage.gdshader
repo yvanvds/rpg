@@ -1,15 +1,14 @@
 // The painterly foliage look (docs/design/trees-and-foliage.md): the leaf
 // cards of the procedural trees and bushes (tools/generate_trees.gd, with
-// Cosmo Tree Gen) in the banded light that characters and props use too
-// (scenes/shaders/painterly_light.gdshaderinc), so a crown shades as one
-// soft mass.
+// Cosmo Tree Gen) in the light that everything shares
+// (scenes/shaders/painterly_light.gdshaderinc).
 //
 // - Cut-out cards: the albedo is an RGBA image of a leaf clump, the stem at
 //   the bottom; texels under alpha_cutoff are dropped (no blending, so the
 //   cards sort and cast shadows like solid geometry).
 // - Canopy normals: Cosmo Tree Gen bends each card's normals towards a
-//   rounded shape round the whole crown (leaf_canopy_normals), so the bands
-//   run across the crown, not card by card. Both faces of a card keep that
+//   rounded shape round the whole crown (leaf_canopy_normals), so the light
+//   falls off across the crown, not card by card. Both faces of a card keep that
 //   normal; a flipped back face would light the far side of every card.
 // - Inner shade: the generator darkens the cards deep in the crown through
 //   the vertex colour's red (leaf_inner_ao); inner_shade is how much of it
@@ -35,8 +34,13 @@ uniform float alpha_cutoff : hint_range(0.0, 1.0) = 0.5;
 // painted into the albedo: 0 none, 1 all of it.
 uniform float inner_shade : hint_range(0.0, 1.0) = 1.0;
 // Light through the leaves, from behind: its colour and strength.
-uniform vec4 backlight_color : source_color = vec4(0.55, 0.62, 0.3, 1.0);
-uniform float backlight_strength : hint_range(0.0, 1.0) = 0.25;
+uniform vec4 backlight_color : source_color = vec4(0.95, 1.0, 0.6, 1.0);
+uniform float backlight_strength : hint_range(0.0, 1.0) = 0.35;
+// Leaves are waxy: they shine a little in the sun and mirror a little of the sky, less so deep in the
+// crown. 0.5 mirrors 4% of what falls straight on them.
+uniform float roughness : hint_range(0.0, 1.0) = 0.6;
+uniform float mirror : hint_range(0.0, 1.0) = 0.25;
+varying float mirrored;
 
 uniform vec3 wind_direction = vec3(1.0, 0.0, 0.3);
 uniform float wind_strength : hint_range(0.0, 1.0, 0.01) = 0.1;
@@ -65,15 +69,18 @@ void fragment() {
 	ALPHA = albedo.a;
 	ALPHA_SCISSOR_THRESHOLD = alpha_cutoff;
 	NORMAL = FRONT_FACING ? NORMAL : -NORMAL;
-	ROUGHNESS = 1.0;
+	ROUGHNESS = roughness;
+	mirrored = mirror * COLOR.r;
+	SPECULAR = mirrored;
 }
 
 void light() {
 	float n_dot_l = dot(NORMAL, LIGHT);
 	vec3 light = painterly_light(LIGHT_COLOR, LIGHT_IS_DIRECTIONAL, SPECULAR_AMOUNT);
-	DIFFUSE_LIGHT += light * painterly_lit(n_dot_l, ATTENUATION);
+	DIFFUSE_LIGHT += light * ATTENUATION * painterly_lit(n_dot_l, reach);
 	DIFFUSE_LIGHT += light * ATTENUATION * backlight_color.rgb * backlight_strength
 			* clamp(-n_dot_l, 0.0, 1.0);
 	DIFFUSE_LIGHT += painterly_gi_fill(light, LIGHT_IS_DIRECTIONAL);
-	SPECULAR_LIGHT += light * ATTENUATION * painterly_highlights(NORMAL, LIGHT, VIEW, n_dot_l);
+	SPECULAR_LIGHT += light * painterly_glint(ATTENUATION, LIGHT_IS_DIRECTIONAL)
+			* painterly_highlight(NORMAL, LIGHT, VIEW, ROUGHNESS, vec3(0.16 * mirrored * mirrored));
 }

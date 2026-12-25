@@ -1360,7 +1360,7 @@ batch needs no Pixal3D, but the setup is the same). Steps 1 to 8 of
    Open `/tmp/oak_review/oak_review.png`. Look for: a seam or a double
    ridge where the bark tiles round and up the trunk; the bark's scale
    against the base body; leaf cards with a grey fringe, a cut-off leaf or
-   a stem that floats off its branch; the crown's light bands. Look at the trunk
+   a stem that floats off its branch; the light over the crown. Look at the trunk
    from behind too: the grain must run straight up it, with no V or seam
    (#197). Commit the kept textures, the materials and the oak with a `CREDITS.md` row for the
    batch (made for this project, CC0).
@@ -1897,7 +1897,7 @@ kind's texture size:
 - the **albedo**: the raw model's base colour;
 - a **normal map** (tangent space) of the **broad forms** only: baked from
   the shell simplified to 30,000 triangles and shaded smooth, so the
-  painterly shader's banded light follows the shapes, not the scan's noise;
+  painterly light follows the shapes, not the scan's noise;
 - the **condition mask**, for per-instance wear (#89; the prop shader's
   `condition_mask`, see docs/design/art-direction.md), 1 where the feature
   is:
@@ -1926,8 +1926,10 @@ approves or drops them together. Outside the project
 beside it the same way.
 
 The material is matte (roughness 1, metallic 0) and single-sided, for the
-[painterly prop shader](../scenes/world/painterly_prop.gdshader); metallic
-and roughness only survive in the mask.
+[painterly prop shader](../scenes/world/painterly_prop.gdshader); only the
+metallic survives, in the mask. Where a prop deserves more detail, and its roughness and
+occlusion too, `tools/blender/build_detailed_props.py` builds it again from the same raw model
+([Art direction](design/art-direction.md)); the cleanup then leaves it alone.
 
 Every bake **fills the whole texture**, not just a margin round LOD0's UV
 islands: each texel the bake doesn't reach (between the islands, or a spot

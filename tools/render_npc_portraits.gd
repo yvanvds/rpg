@@ -31,6 +31,7 @@ extends SceneTree
 
 const WorldDataScript := preload("res://scripts/world/world_data.gd")
 const AssetManifest := preload("res://tools/asset_manifest.gd")
+const StudioSky := preload("res://tools/studio_sky.gd")
 ## The silhouette's name, as a target.
 const SILHOUETTE_ID := "silhouette"
 
@@ -93,6 +94,7 @@ func _render_all(ids: Array, manifest: RefCounted) -> void:
 	environment.ambient_light_color = Color(0.78, 0.8, 0.9)
 	environment.ambient_light_energy = 0.45
 	environment.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	StudioSky.mirror_in(environment)
 	var world_environment := WorldEnvironment.new()
 	world_environment.environment = environment
 	viewport.add_child(world_environment)
@@ -166,10 +168,13 @@ func _frame(camera: Camera3D, model: Node3D) -> void:
 	# they move with the head, as far as the pose lifts or drops it.
 	var lift := head.y - (skeleton.global_transform * skeleton.get_bone_global_rest(bone).origin).y
 	var top := head.y
-	for instance: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
-		if instance.is_visible_in_tree():
-			var skinned := not instance.skeleton.is_empty()
-			top = maxf(top, (instance.global_transform * instance.get_aabb()).end.y + (lift if skinned else 0.0))
+	if NpcBody.is_base_body(model):
+		top = NpcBody.top(model) + lift
+	else:
+		for instance: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+			if instance.is_visible_in_tree():
+				var skinned := not instance.skeleton.is_empty()
+				top = maxf(top, (instance.global_transform * instance.get_aabb()).end.y + (lift if skinned else 0.0))
 	var bottom := head.y - (BASE_BODY_BUST_BELOW_HEAD if NpcBody.is_base_body(model) else BUST_BELOW_HEAD)
 	var height := (top - bottom) * (1.0 + 2.0 * MARGIN)
 	var centre := Vector3(head.x, (top + bottom) / 2.0, head.z)
