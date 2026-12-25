@@ -360,14 +360,21 @@ func test_the_view_changes_as_the_camera_dives_and_comes_up() -> void:
 	_walk.land()
 	await wait_physics_frames(60)
 	assert_false(view.visible, "at the surface")
+	# Steps as long as ever, with several frames to each, as on a fast display.
+	Engine.time_scale = 0.5
+	Engine.physics_ticks_per_second = _ticks / 2
 	var last := LastOfFrame.new()
 	add_child_autofree(last)
 	for part: Array in [[&"dive", true], [&"jump", false]]:
 		Input.action_press(part[0])
 		var changes := 0
 		var was := view.visible
+		var nearest := INF
 		for frame in 800:
+			# The mouse turns the camera also in frames without a physics step (#322).
+			player.rotate_camera(Vector2(0, 12.0 * sin(frame * 0.2)))
 			await last.processed
+			nearest = minf(nearest, absf(camera.global_position.y - LAKE_LEVEL))
 			assert_eq(view.visible, camera.global_position.y < LAKE_LEVEL)
 			assert_eq(camera.get_cull_mask_value(20), not view.visible, "with one or the other surface")
 			changes += int(view.visible != was)
@@ -377,6 +384,7 @@ func test_the_view_changes_as_the_camera_dives_and_comes_up() -> void:
 		Input.action_release(part[0])
 		assert_eq(view.visible, part[1])
 		assert_eq(changes, 1, "once")
+		assert_gt(nearest, Player.CAMERA_CUT - 0.0002, "metres: the surface never cuts through the near plane")
 	player.set_physics_process(false)
 	_walk.set_physics_process(false)
 	var free := Camera3D.new()

@@ -173,6 +173,8 @@ var _pivot_height := 0.0
 ## down, and the height that it is held above, which sinks slowly where the water ends.
 var _camera_under := 0.0
 var _camera_goes_under := false
+## Which side of the surface it is on now: it changes only once for each time that turns.
+var _camera_is_under := false
 var _steepest_view := -PI
 var _camera_floor := -INF
 
@@ -233,6 +235,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
+	# Since the last step the mouse has turned the camera, and the sea has moved (#322). In
+	# flight (the walk on the continent) there are no steps, and nothing holds the camera.
+	if water != null and is_physics_processing():
+		_lift_camera(water.at(_camera.get_camera_transform().origin), _spring_arm.get_hit_length(), 0.0)
 	if _face_life == null:
 		return
 	if _visual.visible and FaceLife.is_seen(self, _face_life.is_awake()):
@@ -372,6 +378,7 @@ func leave_water() -> void:
 	_visual.rotation.x = 0.0
 	_camera_pivot.position.y = _pivot_height
 	_camera_goes_under = false
+	_camera_is_under = false
 	_camera_under = 0.0
 	_camera_floor = -INF
 	_steepest_view = -PI
@@ -447,18 +454,28 @@ func _keep_camera_off_the_surface(here: WaterLevel.Water, delta: float) -> void:
 		_spring_arm.spring_length = lerpf(_zoom, length, share)
 		_steepest_view = lerpf(minf(camera_pitch, 0.0), -asin(clampf(room / length, -0.9, 1.0)), share)
 	_apply_camera_rotation()
+	_lift_camera(there, minf(_spring_arm.get_hit_length(), _spring_arm.spring_length) if blocked else _spring_arm.spring_length, delta)
+
+
+## Lifts the camera, on an arm of [param reach] metres, to where it is held above the water of
+## [param there], and out of the surface. Each step does it, and each frame before it is drawn.
+func _lift_camera(there: WaterLevel.Water, reach: float, delta: float) -> void:
+	var surface := there.surface if there != null else -INF
+	var share := smoothstep(0.0, 1.0, _camera_under)
 	# Where it would be by itself. What it is held above changes slowly, and not how far it is
 	# lifted: a lift that lags behind throws the camera up when one looks down fast (#296).
-	var reach := minf(_spring_arm.get_hit_length(), _spring_arm.spring_length) if blocked else _spring_arm.spring_length
-	var by_itself := height + sin(-_camera_pivot.rotation.x) * reach
+	var by_itself := _camera_pivot.global_position.y + sin(-_camera_pivot.rotation.x) * reach
 	var hold := surface + CAMERA_CLEARANCE
 	if hold < _camera_floor and by_itself < _camera_floor:
 		hold = lerpf(_camera_floor, maxf(hold, by_itself), 1.0 - exp(-8.0 * delta))
 	_camera_floor = hold
 	var lift := maxf(hold - by_itself, 0.0) * (1.0 - share)
 	var above := by_itself + lift - surface
-	if absf(above) < CAMERA_CUT:
-		lift += (CAMERA_CUT if above > 0.0 else -CAMERA_CUT) - above
+	# Once through it stays on that side, however fast one looks up and down meanwhile. Not by
+	# the water below a fall, when the player is in that above it.
+	if _camera_is_under != _camera_goes_under or global_position.y > surface:
+		_camera_is_under = above < 0.0
+	lift += (minf(above, -CAMERA_CUT) if _camera_is_under else maxf(above, CAMERA_CUT)) - above if there != null else 0.0
 	_spring_arm.position = _camera_pivot.basis.inverse() * Vector3.UP * lift
 
 

@@ -11,10 +11,16 @@ const RIVER_X := 100.0
 const BOTTOM := -5.0
 ## The game runs so many times as fast, in steps as long as they always are.
 const FAST := 5
+## Microseconds that a frame waits where there have to be more of them than steps. Without a
+## window it is 6900 by itself, which is less than half as many frames as steps here.
+const SHORT_WAIT := 500
 
 
 class Pool:
 	extends WaterLevel
+
+	## How high waves go over it, all of it at once, in metres.
+	var heave := 0.0
 
 	## Beach at z > 0, and from there down, 1 in 4. The river has steep banks.
 	static func bed(x: float, z: float) -> float:
@@ -25,6 +31,24 @@ class Pool:
 	func ground_at(place: Vector3) -> float:
 		return bed(place.x, place.z)
 
+	func at(place: Vector3) -> Water:
+		var found := super(place)
+		if found != null:
+			found.surface += heave * sin(time * 2.0)
+		return found
+
+
+## Has its turn after every other node of a frame: what one finds then is what is drawn.
+class LastOfFrame:
+	extends Node
+	signal processed
+
+	func _init() -> void:
+		process_priority = 1000
+
+	func _process(_delta: float) -> void:
+		processed.emit()
+
 
 var _player: Player
 var _water: Pool
@@ -32,6 +56,7 @@ var _water: Pool
 
 var _ticks := Engine.physics_ticks_per_second
 var _max_fps := Engine.max_fps
+var _wait := OS.low_processor_usage_mode_sleep_usec
 
 
 func before_all() -> void:
@@ -76,6 +101,7 @@ func before_each() -> void:
 func after_each() -> void:
 	for action in ACTIONS:
 		Input.action_release(action)
+	OS.low_processor_usage_mode_sleep_usec = _wait
 	get_node("/root/GameSettings").reset()
 
 
@@ -329,6 +355,59 @@ func test_the_camera_never_lies_in_the_surface() -> void:
 		assert_true(_player.diving)
 		assert_lt(camera.global_position.y, -0.1, "at %d degrees" % pitch)
 	assert_almost_eq(_player.get_zoom(), 3.5, 0.001, "what the player asked for stays")
+
+
+## With more frames than physics steps the mouse turns the camera also between two steps (#322).
+## What counts is each frame as it is drawn, so this looks after every node had its turn.
+func test_nor_when_the_mouse_turns_it_between_two_steps() -> void:
+	OS.low_processor_usage_mode_sleep_usec = SHORT_WAIT
+	# As on the continent, where the water comes after the player.
+	move_child(_water, -1)
+	var camera: Camera3D = _player.get_node(^"%Camera3D")
+	var last := LastOfFrame.new()
+	add_child_autofree(last)
+	# Degrees per second, and the height of the waves.
+	for part: Array in [[30.0, 0.0], [120.0, 0.0], [60.0, 0.2]]:
+		var speed: float = part[0]
+		_water.heave = part[1]
+		await _put(Vector3(0, -1.3, -40))
+		_player.camera_pitch = deg_to_rad(-15.0)
+		await wait_physics_frames(60)
+		var way := 1.0
+		var between := 0
+		var crossed := 0
+		var nearest := INF
+		var most := 0.0
+		var step := Engine.get_physics_frames()
+		var was := camera.global_position.y - _water.at(camera.global_position).surface
+		for doing: Array in [[&"dive", 2.0], [&"jump", 2.5], [&"dive", 2.0], [&"jump", 2.5]]:
+			_hold([doing[0]])
+			var left: float = doing[1]
+			while left > 0.0:
+				await get_tree().process_frame
+				var delta := get_process_delta_time()
+				left -= delta
+				if _player.camera_pitch < deg_to_rad(-60.0):
+					way = 1.0
+				elif _player.camera_pitch > deg_to_rad(20.0):
+					way = -1.0
+				_player.rotate_camera(Vector2(0, -way * deg_to_rad(speed) * delta / _player.mouse_sensitivity))
+				await last.processed
+				between += int(Engine.get_physics_frames() == step)
+				step = Engine.get_physics_frames()
+				var now := camera.global_position.y - _water.at(camera.global_position).surface
+				var through := (now < 0.0) != (was < 0.0)
+				crossed += int(through)
+				nearest = minf(nearest, absf(now))
+				most = maxf(most, absf(now - was) - (2.0 * Player.CAMERA_CUT if through else 0.0))
+				was = now
+		var how := "at %d degrees per second, with waves of %.1f m" % part
+		assert_gt(between, 50, "frames without a physics step")
+		assert_eq(crossed, 4, "once for each way, " + how)
+		assert_gt(nearest, Player.CAMERA_CUT - 0.0002, "metres from the surface, " + how)
+		assert_lt(most, 0.3, "metres in a frame, " + how)
+	# The signal has to be done before its node goes.
+	await get_tree().process_frame
 
 
 ## Looking up at the surface the camera is lifted out of the water. Looking down again it goes
