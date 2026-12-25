@@ -331,7 +331,7 @@ maximum duration the owner approved for the session (see
    | `reroll` | Queues the asset's batch entry again with a seed past every seed its id has used (in every batch and in the queue); `reason` `reroll`. |
    | `reprompt` | The same, with `reason` `reprompt` and `needs_prompt`: not ready until Claude rewrites the prompt. |
    | `tally` (`cleanup:<defect>`) | Counts towards the tally, and queues a reroll. |
-   | `drop` | Removes the asset's files (and their `.import` files) and their manifest entries. Withdraws a waiting request that makes the asset again (see below). |
+   | `drop` | Removes the asset's files (and their `.import` files) and their manifest entries, and a detailed prop's own materials beside its `.glb` (`<id>_<n>.tres`, `<id>_<n>_glass.tres`; the manifest lists them as `hand_made`, #347). A material that another file of the project uses stays, and it prints which file. Withdraws a waiting request that makes the asset again (see below). |
 
    An asset that is already waiting in the queue is not queued twice
    (two variants of one asset rerolled make one request); a reprompt turns

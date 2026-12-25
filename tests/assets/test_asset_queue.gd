@@ -18,6 +18,8 @@ const LANTERN := "res://assets/generated/two_images/brass_lantern_%d%s"
 ## The files of a cleaned model (tools/blender/cleanup_generated.py, #147):
 ## the .glb, the albedo and normal map it references, the condition mask.
 const SUFFIXES: Array[String] = [".glb", "_albedo.png", "_normal.png", "_condition.png"]
+## The materials of a detailed prop with glass (#347).
+const MATERIALS: Array[String] = [".tres", "_glass.tres"]
 const CLEANUP := "res://tools/blender/cleanup_generated.py"
 
 var _root := ""
@@ -196,6 +198,78 @@ func test_drop_removes_the_files_and_manifest_entries() -> void:
 		assert_true(assets.has(kept), "%s stays" % kept)
 		assert_true(FileAccess.file_exists(_path(kept.trim_prefix("res://"))))
 	assert_eq(_read_json("asset_batches/queue.json")["requests"], [], "a drop queues nothing")
+
+
+## Makes variants 1, 2 and 20 of the lantern detailed props
+## (tools/blender/build_detailed_props.py): materials of their own, which the
+## manifest lists as hand-made, and which each .glb's import file names.
+func _detail_the_lanterns() -> void:
+	var manifest: Dictionary = _read_json("tools/asset_manifest.json")
+	manifest.hand_made = ["res://assets/generated/LICENSE.txt"]
+	for n: int in [1, 2, 20]:
+		var glb: String = LANTERN % [n, ".glb"]
+		manifest.assets[glb] = {"tool": "res://tools/blender/build_detailed_props.py", "status": "draft",
+			"batch": "two_images", "id": "brass_lantern", "variant": n, "image_sha256": "ab".repeat(32)}
+		_write(glb.trim_prefix("res://"), "")
+		var used := PackedStringArray()
+		for suffix in MATERIALS:
+			var material: String = LANTERN % [n, suffix]
+			_write(material.trim_prefix("res://"), "[gd_resource type=\"ShaderMaterial\" format=3 uid=\"uid://lamp%d%s\"]\n"
+				% [n, "glass" if suffix == MATERIALS[1] else ""])
+			manifest.hand_made.append(material)
+			used.append("\"use_external/path\": \"%s\"" % material)
+		_write(glb.trim_prefix("res://") + ".import", "\n".join(used))
+	_write_json("tools/asset_manifest.json", manifest)
+
+
+func _assert_material(n: int, suffix: String, stays: bool) -> void:
+	var material: String = LANTERN % [n, suffix]
+	var listed: Array = _read_json("tools/asset_manifest.json")["hand_made"]
+	assert_eq(FileAccess.file_exists(_path(material.trim_prefix("res://"))), stays, "%s is there" % material)
+	assert_eq(listed.has(material), stays, "%s is in the manifest" % material)
+
+
+func test_drop_removes_a_detailed_props_own_materials() -> void:
+	_detail_the_lanterns()
+	_verdicts({"two_images/brass_lantern_2": _verdict("drop")})
+	var before := _snapshot()
+	var dry: Variant = _queue(["apply-reviews", "--dry-run"])
+	if dry == null:
+		pending("python3 is not available")
+		return
+	assert_eq(dry[0], 0, dry[1])
+	for suffix in MATERIALS:
+		assert_string_contains(dry[1], "removes the material " + LANTERN % [2, suffix])
+	assert_eq(_snapshot(), before, "--dry-run changes no file")
+	var result: Variant = _queue(["apply-reviews"])
+	assert_eq(result[0], 0, result[1])
+	for suffix in MATERIALS:
+		_assert_material(2, suffix, false)
+		_assert_material(1, suffix, true)
+		_assert_material(20, suffix, true)
+	assert_has(_read_json("tools/asset_manifest.json")["hand_made"], "res://assets/generated/LICENSE.txt")
+
+
+func test_drop_keeps_a_material_that_something_else_uses() -> void:
+	_detail_the_lanterns()
+	_write("scenes/lamp.tscn", "[ext_resource type=\"Material\" path=\"%s\" id=\"1\"]" % (LANTERN % [2, ".tres"]))
+	_write("scripts/lamp.gd", "const GLASS := preload(\"uid://lamp1glass\")")
+	# Neither of these uses one: a longer name, and a folder Godot ignores.
+	_write("scenes/other.tscn", "path=\"%s\" uid=\"uid://lamp20glass\"" % (LANTERN % [20, "_glass.tres"]))
+	_write("raw/.gdignore", "")
+	_write("raw/lamp.tscn", "path=\"%s\"" % (LANTERN % [2, "_glass.tres"]))
+	_verdicts({"two_images/brass_lantern_1": _verdict("drop"), "two_images/brass_lantern_2": _verdict("drop")})
+	var result: Variant = _queue(["apply-reviews"])
+	if result == null:
+		pending("python3 is not available")
+		return
+	assert_eq(result[0], 0, result[1])
+	assert_string_contains(result[1], "keeps the material %s, used by res://scenes/lamp.tscn" % (LANTERN % [2, ".tres"]))
+	assert_string_contains(result[1], "keeps the material %s, used by res://scripts/lamp.gd" % (LANTERN % [1, "_glass.tres"]))
+	_assert_material(2, ".tres", true)
+	_assert_material(1, "_glass.tres", true)
+	_assert_material(2, "_glass.tres", false)
+	_assert_material(1, ".tres", false)
 
 
 func test_a_cleanup_tag_counts_and_queues_a_reroll() -> void:
