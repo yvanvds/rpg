@@ -350,6 +350,8 @@ func test_talking_stops_the_npc_and_turns_it_to_the_player() -> void:
 
 
 func test_nameplate_shows_near_the_player_and_the_distance_helper() -> void:
+	# There are none until the camera is back from a talk (#314).
+	assert_true(await wait_until(func() -> bool: return not _player.talk_camera.is_active(), WALK_TIMEOUT))
 	var marta := _spawner.get_npc("marta")
 	_put_player(marta.global_position + Vector3(0.0, 0.5, 5.0), Vector3.FORWARD)
 	await wait_physics_frames(2)

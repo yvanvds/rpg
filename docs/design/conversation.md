@@ -17,8 +17,8 @@ hides the wait for the AI.
   window (the History button; Esc closes the window, not the conversation).
   There are no choices to pick from. Enter or Speak sends; Esc closes.
   While it is open the player's controls are taken
-  (typing does not walk), the mouse is freed, the camera swings 30° round the
-  player so the NPC is in view, and the game clock is paused (see
+  (typing does not walk), the mouse is freed, [the camera comes near](#the-camera),
+  and the game clock is paused (see
   [Real-time world, slow brain](npcs.md#real-time-world-slow-brain)).
 - **Turn flow**: each message is one `NpcBrain` turn on the smart tier, with
   the NPC's context from the world data. Until the reply starts the NPC's
@@ -92,3 +92,52 @@ hides the wait for the AI.
 ![Talking to Marta at the tavern: her reply streams in](../images/village_conversation.jpg)
 
 ![The History window: the whole conversation, in order](../images/conversation_history.jpg)
+
+## The camera
+
+In a talk the camera comes near, so that one can read the faces (#314). The owner's
+decision of 2026-12-25: **it shows the NPC and the player, both in close-up, unless a building
+or a prop makes that impossible.**
+
+- **Both faces, from beside the two.** The camera stands a little on the player's side, so
+  the NPC's face is seen more from the front (about 50° aside) and the player's more from the
+  side (about 70°). It comes as near as it can with both heads whole, above the panel
+  and with some room round them, until the NPC's head takes a quarter of the screen's height.
+- **How near that is depends on how far apart they stand**, on a 16:9 screen: with 1.4 m or less
+  between them a human NPC's head takes 25% of the height, at 1.6 m 21%, and at 2 m, the furthest one
+  can start a talk from, 17%. (A narrower screen shows them smaller: 13% at 2 m on 4:3.) Nearer, one of the two would leave the picture.
+- **A dwarf and a tall elf** also have to fit above each other. With more than 60 cm between
+  their eyes the lower face goes beside the panel instead of above it, when there is room.
+  So do both faces while a quest card makes the panel taller than half the screen.
+- **It looks for a free place** (`TalkCamera`): first the side it comes from, then the other
+  side, at five angles, then looking down a little more, and then the same nearer with a wider lens.
+  A place is free when nothing is between the camera and either face, round the camera, or
+  right before the lens. That goes by the colliders, and by the meshes of what has none, such as
+  leaves, or sticks out of its collider, such as a roof (`SightBlockers`).
+- **Where there is no such place**, between two walls, the NPC's face comes first: past the player's
+  shoulder, on either side, and otherwise from beside their head. When nothing at all is
+  free it looks through the player's eyes.
+- **During the talk** it stays where it is, and follows gently when somebody moves. When something stays in
+  the way for a moment, someone who comes to stand there, it goes to another place;
+  from a lesser place it goes back to one that shows both faces as soon as there is one.
+- **No jumps.** It eases in from where the player's camera was, in about a second, and back to it
+  after the talk, while the player already has the controls. On its way it goes round the player,
+  on the side where the NPC isn't, and comes nearer where a wall is in its way. The player turns to
+  the NPC as they would by themselves. Nameplates are away meanwhile: from so near they
+  would be larger than the heads.
+- **A hearing** has a framing of its own: from behind the player's shoulder, with the player at
+  the edge, all who judge from the front and as large as fits. It doesn't move when another speaks.
+- **It can be turned off** in the [settings](settings.md) (Interface, "Close view in a talk"; on by
+  default). Then the camera stays at the player's distance and swings 30° round them, as
+  it did before.
+
+The arithmetic is in `TalkFraming`, which knows no scene. To judge it again, as films (the
+scenes `view`, `view_dwarf`, `view_elf`, `view_wall`, `view_corner`, `view_alley`, `view_prop`,
+`view_moved`, `view_hearing` and `view_off`):
+
+```sh
+xvfb-run -a godot --path . --fixed-fps 30 --resolution 1280x720 \
+    -s tools/render_gaze_look_test.gd -- --out DIR --only view
+```
+
+![The camera of a talk: in the open, a dwarf with a tall elf, in a corner, between two houses, beside a quest card, and at a hearing](../images/talk_camera.jpg)

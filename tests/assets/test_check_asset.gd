@@ -51,7 +51,7 @@ func _box(size := 0.5, inside_out := false, tint := true) -> Node3D:
 
 ## [param mesh]'s copy with every vertex moved by [param move] (vertex, normal)
 ## -> vertex, its shapes and skin weights kept.
-func _moved(mesh: ArrayMesh, move: Callable) -> ArrayMesh:
+func _moved(mesh: ArrayMesh, move: Callable, lods := {}) -> ArrayMesh:
 	var out := ArrayMesh.new()
 	for shape in mesh.get_blend_shape_count():
 		out.add_blend_shape(mesh.get_blend_shape_name(shape))
@@ -61,7 +61,7 @@ func _moved(mesh: ArrayMesh, move: Callable) -> ArrayMesh:
 	for i in vertices.size():
 		vertices[i] = move.call(vertices[i], arrays[Mesh.ARRAY_NORMAL][i])
 	arrays[Mesh.ARRAY_VERTEX] = vertices
-	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, mesh.surface_get_blend_shape_arrays(0))
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, mesh.surface_get_blend_shape_arrays(0), lods)
 	out.surface_set_material(0, mesh.surface_get_material(0))
 	return out
 
@@ -165,12 +165,17 @@ func test_a_hairstyle_passes_and_a_broken_one_fails() -> void:
 	var broken := HairStyle.from_dict(sidecar)
 	broken.get_mesh()
 	broken._meshes[0] = _moved(broken._meshes[0], func(v: Vector3, _n: Vector3) -> Vector3: return v - Vector3(0, 0.03, 0))
+	# As Godot's import does by default: LOD2 thinned out further, to a triangle.
+	broken._meshes[2] = _moved(broken._meshes[2], func(v: Vector3, _n: Vector3) -> Vector3: return v,
+			{0.01: PackedInt32Array([0, 1, 2])})
 	broken.lods[1] += 10
 	report = _report()
 	Checks.hair(broken, sidecar, [] as Array[GearPiece], self, report)
 	var problems := "\n".join(report.problems)
 	assert_string_contains(problems, "of LOD0 lies inside the body", "3 cm too low")
 	assert_false(problems.contains("of LOD2"), "its other levels are in place")
+	assert_string_contains(problems, "LOD2 has levels of detail of Godot's own")
+	assert_false(problems.contains("LOD1 has levels"), "the import makes none")
 	assert_string_contains(problems, "LOD1 has 2384 triangles, its sidecar says 2394")
 
 	sidecar.erase("shade")

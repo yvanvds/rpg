@@ -14,7 +14,8 @@ extends GutTest
 ##   and drawn in strands.
 ## - Both are worn in their levels of detail, each skinned to the body,
 ##   drawn over its stretch of distance and in the hair colour; bake bakes
-##   each, and a style put on a baked model is baked at once.
+##   each, and a style put on a baked model is baked at once. The import
+##   thinned none of them out further (#315).
 ## - CharacterAppearance.apply puts on its hairstyle and beard, swaps them
 ##   when they change and takes them off for "", in the hair colour.
 ## - A beard's blend shapes take the face sliders' weights after apply, so
@@ -182,6 +183,10 @@ func test_hair_and_beard_are_worn_in_their_levels_of_detail_and_baked() -> void:
 	assert_eq(beard_levels.size(), 3, "the beard too is worn in its levels of detail")
 	for level in beard_levels:
 		assert_eq(level.skin, CharacterAppearance.original_skin(_model), "the beard's %s takes the unshaped body's skin" % level.name)
+	for level in levels + beard_levels:
+		var surface := RenderingServer.mesh_get_surface(level.mesh.get_rid(), 0)
+		assert_gt(int(surface.get("index_count", 0)), 0)
+		assert_eq(surface.get("lods", []).size(), 0, "the import thinned %s out further" % level.name)
 	assert_true(looks.bake(_model))
 	for kind: String in ["hair", "beard"]:
 		for level in CharacterHair.style_meshes(_model, kind):

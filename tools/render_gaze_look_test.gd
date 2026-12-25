@@ -11,9 +11,23 @@ extends SceneTree
 ## - "talk": the player walks up to Marta from the side and talks with her: a long
 ##   answer, a silence, a short answer, and one the player walks away from (#310).
 ##   Brannoc is beside them.
+## - "gesture", "gesture_beard" and "gesture_elf": a talk with Marta, Brannoc and Elowen
+##   from close by, from head to foot, to see that only the hands go up as they speak
+##   (#312): a long answer, one that comes in as fast as the real model's (1.5 s), one
+##   that begins as the hands still sink, and one the player walks away from.
 ## - "moods", "moods_beard" and "moods_elf": a talk with Marta, Brannoc and Elowen through
 ##   three moods each, from close by.
 ## - "moods_game": Marta's again, as the player sees it, with the panel.
+## - "view", "view_dwarf" and "view_elf": the player walks up to Marta, Brannoc and Elowen in
+##   the open and talks with them, through the player's own camera, with the panel (#314): the
+##   camera comes near and goes back. The player is a human, a tall elf and a dwarf; Elowen
+##   offers a quest, whose card makes the panel tall.
+## - "view_wall", "view_corner", "view_alley" and "view_prop": the same beside the tavern's wall,
+##   in the corner of two houses, between two houses, where there is no room beside them, and
+##   with a boiler on the side where the camera would stand.
+## - "view_moved": Fizzwick walks through the view, and Marta is moved, during the talk.
+## - "view_hearing": the council hears the player, before the tavern.
+## - "view_off": "view" with the setting off.
 ## - "company": Marta, Brannoc and Elowen stand together, with the player out of the
 ##   way.
 ## - "evening": the player walks to the tavern in the evening, where people are by
@@ -36,7 +50,8 @@ extends SceneTree
 const VILLAGE := preload("res://scenes/world/village.tscn")
 const SAVE_ROOT := "user://gaze_look_test_saves"
 const FPS := 30
-const SCENES: Array[String] = ["pass", "near", "stroll", "talk", "moods", "moods_beard", "moods_elf", "moods_game",
+const SCENES: Array[String] = ["pass", "near", "stroll", "talk", "gesture", "gesture_beard", "gesture_elf", "moods", "moods_beard", "moods_elf", "moods_game",
+		"view", "view_dwarf", "view_elf", "view_wall", "view_corner", "view_alley", "view_prop", "view_moved", "view_hearing", "view_off",
 		"company", "evening"]
 ## Someone out of the way stands here, from the square's centre.
 const AWAY := Vector3(0.0, 0.0, -30.0)
@@ -204,6 +219,50 @@ func _talk() -> void:
 	await _record(3.5)
 
 
+func _gesture() -> void:
+	await _gesture_through("marta")
+
+
+func _gesture_beard() -> void:
+	await _gesture_through("brannoc")
+
+
+func _gesture_elf() -> void:
+	await _gesture_through("elowen")
+
+
+func _gesture_through(id: String) -> void:
+	var provider := FilmProvider.new()
+	_village.add_child(provider)
+	for reply: Array in [["Good day to you! Sit down, there is stew.", 4.5], ["Aye, it is hot enough.", 1.5],
+			["That it is.", 1.5], ["Safe travels, then, and mind the road.", 5.0]]:
+		provider.replies.append({"text": JSON.stringify({"mood": "happy", "speech": reply[0], "actions": []}, "", false),
+				"delay_sec": reply[1]})
+	_village.conversation.provider = provider
+	for npc: Npc in _village.npc_spawner.get_npcs():
+		_stand(npc.npc_id, AWAY + ALONG * 3.0 * npc.get_index(), Vector3.BACK)
+	var npc: Npc = _village.npc_spawner.get_npc(id)
+	npc.nameplate_range = 0.0
+	_stand(id, Vector3(0.0, 0.0, -2.0), Vector3.BACK)
+	_put_player(Vector3(0.0, 0.0, -0.4), Vector3.FORWARD)
+	_look_from(Vector3(2.3, 1.3, -0.5), Vector3(0.1, 0.95, -1.8), 48.0)
+	await _record(0.5)
+	_village.conversation.open(npc, _player)
+	_village.conversation.visible = false
+	_camera.current = true
+	await _record(1.5)
+	_village.conversation.send_message("Good day.")
+	await _record(6.0)
+	_village.conversation.send_message("Is it hot?")
+	await _record(3.15)  # Its gesture is just over: the hands are on their way down.
+	_village.conversation.send_message("Good stew.")
+	await _record(5.0)
+	_village.conversation.send_message("I must go.")
+	await _record(2.0)
+	_village.conversation.close()
+	await _record(2.0)
+
+
 func _moods() -> void:
 	await _talk_through("marta", MARTA_SAYS)
 
@@ -253,6 +312,154 @@ func _talk_through(id: String, says: Array, close := true) -> void:
 		await _record(7.5)
 	_village.conversation.close()
 	await _record(4.0)
+
+
+func _view() -> void:
+	await _walk_up_and_talk("marta", Vector3(0.0, 0.0, -2.0), Vector3.BACK)
+
+
+func _view_off() -> void:
+	root.get_node("GameSettings").set_value("talk_camera", false)
+	await _view()
+	root.get_node("GameSettings").set_value("talk_camera", true)
+
+
+func _view_dwarf() -> void:
+	var looks := CharacterAppearance.preset("elf")
+	looks.set_value("height", 0.7)
+	_player.set_appearance(looks)
+	await _walk_up_and_talk("brannoc", Vector3(0.0, 0.0, -2.0), Vector3(0.6, 0.0, 1.0))
+
+
+func _view_elf() -> void:
+	_player.set_appearance(CharacterAppearance.preset("dwarf"))
+	await _walk_up_and_talk("elowen", Vector3(0.0, 0.0, -2.0), Vector3(-0.6, 0.0, 1.0), true)
+
+
+func _view_wall() -> void:
+	# The wall faces the square; both stand along it.
+	await _walk_up_and_talk("marta", Vector3(-17.0, 0.0, -4.1) - _village.get_place_position("square"), Vector3.BACK)
+
+
+func _view_corner() -> void:
+	_put_house(Vector3(-2.0, 0.0, 0.0))
+	_put_house(Vector3(2.0, 0.0, -5.0))
+	await _walk_up_and_talk("marta", Vector3(0.7, 0.0, -1.9), Vector3(0.7, 0.0, 1.0))
+
+
+func _view_alley() -> void:
+	_put_house(Vector3(-2.0, 0.0, -1.0))
+	_put_house(Vector3(3.4, 0.0, -1.0))
+	await _walk_up_and_talk("marta", Vector3(0.7, 0.0, -2.0), Vector3.BACK)
+
+
+func _view_prop() -> void:
+	var boiler: Node3D = load("res://scenes/world/props/boiler.tscn").instantiate()
+	_village.add_child(boiler)
+	boiler.global_position = _on_ground(Vector3(1.6, 0.0, -1.2))
+	await _walk_up_and_talk("marta", Vector3(0.0, 0.0, -2.0), Vector3.BACK)
+
+
+func _view_moved() -> void:
+	_prepare_view("marta", Vector3(0.0, 0.0, -2.0), Vector3.BACK, 1.6)
+	var fizzwick: Npc = _village.npc_spawner.get_npc("fizzwick")
+	_stand("fizzwick", Vector3(6.0, 0.0, -0.9), -ALONG)
+	await _record(1.0)
+	_village.conversation.open(_village.npc_spawner.get_npc("marta"), _player)
+	await _record(2.0)
+	# He comes to stand where the camera is.
+	fizzwick._set_target(_on_ground(Vector3(1.4, 0.0, -0.8)), 1.4)
+	fizzwick.state = Npc.State.WANDERING
+	await _record(7.0)
+	var marta: Npc = _village.npc_spawner.get_npc("marta")
+	for step in FPS:
+		marta.global_position += Vector3(-0.8, 0.0, 0.3) / FPS
+		await _record(1.0 / FPS)
+	await _record(3.0)
+	_village.conversation.close()
+	await _record(2.0)
+
+
+func _view_hearing() -> void:
+	var tavern := _village.get_place_position("tavern")
+	var square := _village.get_place_position("square")
+	_prepare_view("marta", tavern - square + Vector3(-0.5, 0.0, -1.3), ALONG, 5.0)
+	_stand("fizzwick", tavern - square + Vector3(-0.5, 0.0, 1.3), ALONG)
+	var provider := FilmProvider.new()
+	_village.add_child(provider)
+	for reply: Array in [["curious", "Brannoc is a neighbour, and he wants his sword back. Where were you that morning, dear?"],
+			["annoyed", "Hm! A sword doesn't walk off by itself. I'd know: I have tried to build one that does."]]:
+		provider.replies.append({"text": JSON.stringify({"mood": reply[0], "speech": reply[1], "actions": [], "lean": "mild"},
+				"", false), "delay_sec": 4.0})
+	var conversation := _village.conversation
+	provider.default_reply = {"text": JSON.stringify({"mood": "neutral", "speech": "So be it.", "actions": [], "lean": "mild"}),
+			"delay_sec": 1.0}
+	conversation.provider = provider
+	var event := _village.events.record("theft", WorldEvents.PLAYER, "brannoc", "smithy", {"brannoc": true})
+	_village.law._open("mossbrook", event.id, [])
+	Input.action_press(&"move_forward")
+	await _record(1.2)
+	Input.action_release(&"move_forward")
+	var judges: Array[Npc] = [_village.npc_spawner.get_npc("marta"), _village.npc_spawner.get_npc("fizzwick")]
+	conversation.open_hearing(_village.law.cases[-1], judges, _player)
+	await _record(2.5)
+	for said: String in ["I only borrowed it.", "What do you think, Fizzwick?"]:
+		conversation.send_message(said)
+		await _record(6.0)
+	conversation.close()
+	await _record(2.0)
+
+
+func _put_house(at: Vector3) -> void:
+	var house: Node3D = load("res://scenes/world/props/home_b.tscn").instantiate()
+	_village.add_child(house)
+	house.global_position = _on_ground(at)
+
+
+## The NPC [param id] stands at [param at], facing the player, who is [param distance] off.
+func _prepare_view(id: String, at: Vector3, facing: Vector3, distance: float) -> void:
+	for npc: Npc in _village.npc_spawner.get_npcs():
+		_stand(npc.npc_id, AWAY + ALONG * 3.0 * npc.get_index(), Vector3.BACK)
+	_stand(id, at, facing)
+	_put_player(at + facing.normalized() * distance, -facing.normalized())
+	_player.hud.visible = true
+
+
+## The player walks up to the NPC [param id], talks and leaves, as the player sees it.
+func _walk_up_and_talk(id: String, at: Vector3, facing: Vector3, with_quest := false) -> void:
+	var provider := FilmProvider.new()
+	_village.add_child(provider)
+	var npc: Npc = _village.npc_spawner.get_npc(id)
+	var actions := [{"type": "offer_quest", "title": "Glowcaps for the salve",
+			"description": "Fetch three glowcaps from the standing stones, for the hedge-warden's salve.",
+			"objectives": [{"type": "fetch", "item_id": "glowcap", "count": 3}],
+			"reward": {"item_id": "healing_salve", "count": 1}}] if with_quest else []
+	for one: Array in [["happy", "There you are! Sit down for a moment, and tell me how the road was.", []],
+			["sad", "I don't know how much longer it can go on like this. But we do what we can.", actions]]:
+		provider.replies.append({"text": JSON.stringify({"mood": one[0], "speech": one[1], "actions": one[2]}, "", false),
+				"delay_sec": 4.0})
+	_village.conversation.provider = provider
+	_prepare_view(id, at, facing, 4.0)
+	await _record(0.4)
+	Input.action_press(&"move_forward")
+	while _player.global_position.distance_to(npc.global_position) > 1.7:
+		await _record(1.0 / FPS)
+	Input.action_release(&"move_forward")
+	await _record(0.6)
+	_village.conversation.open(npc, _player)
+	await _record(2.5)
+	for said: String in ["Good day.", "How are things here?"]:
+		_village.conversation.send_message(said)
+		await _record(6.5)
+	if with_quest:
+		await _record(1.5)
+		_village.conversation.decline_offer()
+		await _record(3.0)
+	_village.conversation.close()
+	await _record(0.4)
+	Input.action_press(&"move_back")
+	await _record(1.6)
+	Input.action_release(&"move_back")
 
 
 func _evening() -> void:

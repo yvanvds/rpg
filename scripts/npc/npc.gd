@@ -29,6 +29,7 @@ extends CharacterBody3D
 ## It gestures while it speaks (#310): the Conversation calls [method speak] for
 ## every bit of its speech that comes in and [method stop_speaking] when that is all,
 ## and [method is_speaking] tells whoever else goes by it.
+## Its Gesture raises the hands, over the idle's legs (#312).
 ##
 ## Its face lives while the camera is near enough to see it (FaceLife, #286): it blinks, its
 ## eyes move, its mouth moves while it speaks, and it shows the mood the Conversation gives it
@@ -67,10 +68,8 @@ const LOOK_ROUND_RANGE := 25.0
 ## How long, in seconds, the NPC counts as speaking after the last of its speech came
 ## in, when nobody says that was all: the rest of a reply (its actions) may take a while.
 const SPEECH_PAUSE_SEC := 0.6
-## How long one animation takes to go over into the next, in seconds, and how long the
-## talk gesture takes to rise out of the idle and to sink back into it.
+## How long one animation takes to go over into the next, in seconds.
 const BLEND_SEC := 0.2
-const GESTURE_BLEND_SEC := 0.5
 ## A line of sight to a face that ends this close to it, in metres, is free.
 const FACE_RADIUS := 0.15
 ## How strongly the face at rest shows what the NPC is like, or makes of the player; and how
@@ -142,6 +141,8 @@ var appearance: CharacterAppearance = null
 ## Whom the NPC looks at, and what turns its head there; null for a KayKit stand-in.
 var attention: NpcAttention
 var gaze: Gaze
+## What raises its hands as it speaks; null for a KayKit stand-in, who has a clip for it.
+var gesture: Gesture
 ## What moves its face; null for a KayKit stand-in.
 var face_life: FaceLife
 
@@ -201,6 +202,7 @@ func _ready() -> void:
 		# Bodies differ in height, from a dwarf's to a tall elf's.
 		nameplate.position.y = NpcBody.top(model) + nameplate_above_head
 		gaze = Gaze.of(model)
+		gesture = Gesture.of(model)
 		attention = NpcAttention.new(hash(npc_id + " looks"))
 		face_life = FaceLife.new(CharacterFace.of(model), hash(npc_id + " face"))
 		# Not everyone at the same moment.
@@ -256,6 +258,11 @@ func get_facing() -> Vector3:
 ## Where the NPC's eyes are, in the world.
 func eye_position() -> Vector3:
 	return Gaze.eyes_on(_skeleton)
+
+
+## Half the height of the NPC's head, in metres (Gaze.head_radius_of).
+func head_radius() -> float:
+	return Gaze.head_radius_of(_visual.get_child(0))
 
 
 ## The distance to the player in metres, or INF when there is no player.
@@ -400,9 +407,13 @@ func speak() -> void:
 	if state != State.TALKING:
 		return
 	if not is_speaking():
-		_play(&"talk", GESTURE_BLEND_SEC)
-		if current_animation == &"talk":
-			_gesture_left = _animation_player.current_animation_length
+		if gesture != null:
+			gesture.start()
+			_gesture_left = gesture.length()
+		else:
+			_play(&"talk", Gesture.BLEND_SEC)
+			if current_animation == &"talk":
+				_gesture_left = _animation_player.current_animation_length
 	_speaking_left = SPEECH_PAUSE_SEC
 
 
@@ -455,7 +466,14 @@ func _physics_process(delta: float) -> void:
 	_move(desired, delta)
 	_update_animation(delta)
 	_look(delta)
-	nameplate.visible = distance_to_player() <= nameplate_range
+	nameplate.visible = distance_to_player() <= nameplate_range and not _is_close_view()
+
+
+## Whether the camera is near for a talk (TalkCamera): a nameplate would be larger than the
+## heads, and the panel has the name.
+func _is_close_view() -> bool:
+	var talker := player as Player
+	return talker != null and talker.talk_camera.is_active()
 
 
 ## Decides where to go this frame; returns the wanted horizontal velocity.
@@ -628,23 +646,27 @@ func _turn_toward(direction: Vector3, delta: float) -> void:
 
 
 func _update_animation(delta: float) -> void:
-	var gestures := _is_gesturing()
+	var gestures := is_gesturing()
 	_speaking_left = maxf(_speaking_left - delta, 0.0)
 	_gesture_left = maxf(_gesture_left - delta, 0.0)
 	var speed := Vector2(velocity.x, velocity.z).length()
 	if speed >= PlayerMovement.IDLE_SPEED:
 		_play(&"walk")
-	elif not gestures:
-		_play(&"idle", GESTURE_BLEND_SEC if current_animation == &"talk" else BLEND_SEC)
+	elif gesture != null or not gestures:
+		_play(&"idle", Gesture.BLEND_SEC if current_animation == &"talk" else BLEND_SEC)
+	if gesture != null and not gestures:
+		gesture.stop()
 	if _animation_player != null:
 		_animation_player.speed_scale = animation_speed_scale(current_animation, speed)
 
 
-## Whether the talk gesture goes on. The base body's clip loops, so it never ends by
-## itself; a KayKit stand-in's plays once.
-func _is_gesturing() -> bool:
-	return current_animation == &"talk" and _animation_player.is_playing() \
-			and (is_speaking() or _gesture_left > 0.0)
+## Whether the NPC gestures as it speaks. On the base body its hands do, over the idle
+## (or the last step of its walk), for as long as it takes; a KayKit stand-in plays a clip,
+## once.
+func is_gesturing() -> bool:
+	if gesture == null and (current_animation != &"talk" or not _animation_player.is_playing()):
+		return false
+	return is_speaking() or _gesture_left > 0.0
 
 
 ## The playback speed for [param animation] at a ground speed of

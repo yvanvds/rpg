@@ -251,5 +251,14 @@ func test_a_kaykit_model_has_no_gaze_but_eyes_to_look_at() -> void:
 	assert_between(Gaze.eyes_of(kaykit).y, 1.0, 2.2)
 
 
+func test_how_large_a_head_is() -> void:
+	assert_almost_eq(Gaze.head_radius_of(_model), 0.115, 0.005, "the plain base body's")
+	for race in CharacterRaces.get_default().ids():
+		var model: Node3D = load(CharacterAnimations.BASE_BODY_SCENE).instantiate()
+		add_child_autofree(model)
+		CharacterAppearance.preset(race).bake(model)
+		assert_between(Gaze.head_radius_of(model), 0.1, 0.14, race)
+
+
 func test_a_model_has_one_gaze() -> void:
 	assert_eq(Gaze.of(_model), _gaze)

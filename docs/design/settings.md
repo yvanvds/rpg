@@ -46,7 +46,7 @@ settings come later.
 | Quality | render scale (50 to 100%) and what upscales it (bilinear, FSR 1, FSR 2); anti-aliasing (MSAA off, 2×, 4× or 8×) and edge smoothing (off, FXAA or SMAA), see [Anti-aliasing](#anti-aliasing); model detail (the mesh LOD threshold: 2, 1, 0.5 or 0.25 px) |
 | Display | window mode (windowed, borderless, fullscreen), window size, V-Sync, frame rate cap |
 | Controls tab | look down to dive ([Swimming](player-character.md#swimming)), and which key dives |
-| Interface tab | interface scale, reduce motion |
+| Interface tab | interface scale, reduce motion, [the close view in a talk](conversation.md#the-camera) |
 
 - **Presets** set the Lighting, Shadows and Quality sections. **Medium is the
   default and the game's look as it was before there were settings**: every

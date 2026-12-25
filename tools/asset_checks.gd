@@ -154,6 +154,14 @@ static func _triangles(mesh: Mesh) -> int:
 	return count
 
 
+## Whether the import gave [param mesh] levels of detail of its own.
+static func _thinned(mesh: Mesh) -> bool:
+	for surface in mesh.get_surface_count():
+		if not RenderingServer.mesh_get_surface(mesh.get_rid(), surface).get("lods", []).is_empty():
+			return true
+	return false
+
+
 # --- Props and items ------------------------------------------------------------
 
 
@@ -375,6 +383,8 @@ static func hair(style: HairStyle, sidecar: Variant, pieces: Array[GearPiece], s
 		report.expect(counts[lod] <= HAIR_TRIANGLES[lod], "LOD%d has %d triangles, at most %d" % [
 				lod, counts[lod], HAIR_TRIANGLES[lod]])
 		report.expect(lod == 0 or counts[lod] < counts[lod - 1], "LOD%d is not lighter than the one before" % lod)
+		report.expect(not _thinned(style.get_lod_mesh(lod)),
+				"LOD%d has levels of detail of Godot's own: its .import must say meshes/generate_lods=false" % lod)
 	report.note("%s, triangles per level of detail: %s" % [style.kind, counts])
 	var mesh := style.get_mesh()
 	var shapes := range(mesh.get_blend_shape_count()).map(

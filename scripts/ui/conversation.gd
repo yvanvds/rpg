@@ -14,6 +14,7 @@ extends CanvasLayer
 ##
 ## [method open] starts a conversation with an Npc: the NPC stops and faces
 ## the player, the player's controls are taken away and the mouse is freed,
+## the camera comes near, to show both their faces (TalkCamera, #314; a setting turns it off),
 ## and the game clock is paused (the world goes on around the player: other
 ## NPCs keep idling, but nobody's schedule moves on). Enter (or Speak) sends
 ## what the player typed to the NPC's NpcBrain; Esc closes.
@@ -98,8 +99,9 @@ const GROUP := &"conversation"
 ## How long the panel stays up after the NPC ends the conversation, in
 ## seconds, so its last words can be read.
 @export var end_delay_sec := 3.0
-## How far the camera swings round the player when a conversation opens, in
-## degrees, so the NPC is not hidden behind the player's head.
+## With the close view off (the player's setting "talk_camera"; else see TalkCamera): how far
+## the camera swings round the player when a conversation opens, in degrees, so the NPC
+## is not hidden behind the player's head.
 @export var camera_turn_deg := 30.0
 
 ## .bv-dialogue: docked at the bottom centre, at most 960 px wide.
@@ -329,12 +331,18 @@ func _start(npcs: Array[Npc], the_player: Player) -> void:
 		_clock_was_paused = the_clock.paused
 		the_clock.paused = true
 	player.set_controls_enabled(false)
+	var close_view := _is_close_view_on()
 	var to_npc := middle - player.global_position
 	to_npc.y = 0.0
 	if to_npc.length() > 0.01:
-		player.look_toward(to_npc.normalized())
-		player.camera_yaw = wrapf(player.camera_yaw + deg_to_rad(camera_turn_deg), -PI, PI)
-		player.rotate_camera(Vector2.ZERO)
+		if close_view:
+			player.turn_toward(to_npc.normalized())
+		else:
+			player.look_toward(to_npc.normalized())
+			player.camera_yaw = wrapf(player.camera_yaw + deg_to_rad(camera_turn_deg), -PI, PI)
+			player.rotate_camera(Vector2.ZERO)
+	if close_view:
+		player.begin_talk_view(npcs, _panel)
 	for one in npcs:
 		# A council may stand further off than someone the player walks up to.
 		one.start_talk(player, INF if npcs.size() > 1 else 0.0)
@@ -401,6 +409,7 @@ func close() -> void:
 	_present.clear()
 	if is_instance_valid(player):
 		player.watch(null)
+		player.end_talk_view()
 		player.set_controls_enabled(true)
 	var the_clock := _clock()
 	if the_clock != null:
@@ -856,6 +865,12 @@ func _provider() -> AiProvider:
 
 func _world() -> NpcPromptBuilder.WorldDataScript:
 	return (world if world != null else get_node("/root/WorldData")) as NpcPromptBuilder.WorldDataScript
+
+
+## Whether the camera comes near in a talk: the player's setting.
+func _is_close_view_on() -> bool:
+	var settings := get_node_or_null(^"/root/GameSettings")
+	return settings == null or settings.get_value("talk_camera")
 
 
 func _clock() -> Node:
