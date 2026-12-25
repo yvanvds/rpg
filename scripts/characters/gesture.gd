@@ -17,6 +17,10 @@ extends SkeletonModifier3D
 ## stands in another stance, bent forward with the hips turned, and going over into it
 ## would read as a step.
 ##
+## A hand that holds a weapon or a tool doesn't gesture (#319): while the [WeaponHold] is
+## at work, that arm keeps the clip's pose, and the free one turns outwards, clear of
+## what the other holds.
+##
 ## It goes first of the skeleton's modifiers: a [WeaponHold] and the [Gaze] work on the
 ## pose it leaves.
 
@@ -32,12 +36,20 @@ const TRUNK: Array[StringName] = [&"Spine", &"Chest", &"UpperChest", &"Neck", &"
 ## come up to the chest (and to a beard, or the head of a staff).
 const UPPER_ARMS: Array[StringName] = [&"LeftUpperArm", &"RightUpperArm"]
 const ARMS_DOWN := deg_to_rad(12.0)
+## The arm a [WeaponHold] holds with, of [constant ARMS].
+const HOLDING_ARM := &"RightShoulder"
+## How far the free arm turns outwards about the upright while the other one holds
+## something. The talk clip's hands meet before the belly, where a staff or its hand is.
+const FREE_ARM_OUT := deg_to_rad(40.0)
 ## In how many places of the clip its mean pose is measured.
 const MEAN_SAMPLES := 24
 
 ## How far the gesture has come in, from 0 (the clip's pose) to 1. It eases.
 var _raised := 0.0
 var _on := false
+## How far the holding arm is left out, from 0 (both gesture) to 1. It eases too, for a
+## weapon that is taken up or put away meanwhile.
+var _holding := 0.0
 var _time := 0.0
 var _clip: Animation
 ## Per bone that takes part, its index and its track in the clip, the arms' first.
@@ -46,6 +58,8 @@ var _tracks := PackedInt32Array()
 var _arm_count := 0
 ## The upper arms, of [member _bones].
 var _upper_arms := PackedInt32Array()
+## The bones of the arm that may hold something, of [member _bones].
+var _holding_arm := PackedInt32Array()
 ## Per bone of the trunk, the inverse of the clip's mean rotation.
 var _from_mean: Array[Quaternion] = []
 
@@ -75,6 +89,7 @@ static func of(model: Node) -> Gesture:
 func start() -> void:
 	if _raised == 0.0:
 		_time = 0.0
+		_holding = 1.0 if _holds_something() else 0.0
 	_on = true
 
 
@@ -93,12 +108,21 @@ func weight() -> float:
 	return smoothstep(0.0, 1.0, _raised)
 
 
+## Whether the character has a weapon or a tool in the hand, not put away.
+func _holds_something() -> bool:
+	var skeleton := get_skeleton()
+	var hold := skeleton.get_node_or_null(CharacterGear.HOLD_NODE) as WeaponHold if skeleton != null else null
+	return hold != null and hold.active
+
+
 func _process_modification_with_delta(delta: float) -> void:
 	_raised = move_toward(_raised, 1.0 if _on else 0.0, delta / BLEND_SEC)
 	var skeleton := get_skeleton()
 	if _raised == 0.0 or skeleton == null:
 		return
+	_holding = move_toward(_holding, 1.0 if _holds_something() else 0.0, delta / BLEND_SEC)
 	var shows := weight()
+	var held := smoothstep(0.0, 1.0, _holding)
 	for i in _bones.size():
 		var pose := skeleton.get_bone_pose_rotation(_bones[i])
 		var talk := _clip.rotation_track_interpolate(_tracks[i], _time)
@@ -109,7 +133,11 @@ func _process_modification_with_delta(delta: float) -> void:
 			var shoulder := skeleton.get_bone_global_pose(skeleton.get_bone_parent(_bones[i])).basis
 			var side := (shoulder.get_rotation_quaternion().inverse() * Vector3.RIGHT).normalized()
 			talk = Quaternion(side, ARMS_DOWN) * talk
-		skeleton.set_bone_pose_rotation(_bones[i], pose.slerp(talk, shows))
+			if _bones[i] not in _holding_arm:
+				var up := (shoulder.get_rotation_quaternion().inverse() * Vector3.UP).normalized()
+				talk = Quaternion(up, FREE_ARM_OUT * held) * talk
+		var share := shows * (1.0 - held) if _bones[i] in _holding_arm else shows
+		skeleton.set_bone_pose_rotation(_bones[i], pose.slerp(talk, share))
 	_time = fposmod(_time + delta, _clip.length)
 
 
@@ -124,6 +152,8 @@ func _fit(skeleton: Skeleton3D, clip: Animation) -> void:
 	for bone in skeleton.get_bone_count():
 		if StringName(skeleton.get_bone_name(bone)) in ARMS or skeleton.get_bone_parent(bone) in arms:
 			arms.append(bone)
+			if skeleton.get_bone_name(bone) == HOLDING_ARM or skeleton.get_bone_parent(bone) in _holding_arm:
+				_holding_arm.append(bone)
 	for bone in arms:
 		_add(bone, tracks.get(skeleton.get_bone_name(bone), -1))
 	_arm_count = _bones.size()

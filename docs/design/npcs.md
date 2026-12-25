@@ -171,6 +171,10 @@ An NPC gestures when it speaks, not all through a talk (#310). `Npc.speak()` and
   little, as the talk clip stands bent forward with the hips turned; the arms are turned down
   by as much as it bends, so that the hands stay at the waist. The
   [gaze](#looking-at-people) turns the head over both.
+- **An NPC that holds something gestures with its free hand** (#319): Elowen with her staff and
+  Brannoc with his hammer. The holding arm stays as the idle has it. The free one turns
+  outwards, as the clip's hands meet before the belly, where the staff is. An NPC with empty
+  hands (Marta) uses both.
 - **A KayKit stand-in** (Fizzwick) has no such split: he plays his whole cheer clip, once.
 - **While the player types or the NPC thinks** it stands in its idle and looks at the player.
 - **When the talk ends**, the gesture ends too, also halfway.

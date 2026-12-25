@@ -330,6 +330,32 @@ func test_the_npc_s_feet_stay_where_they_are_as_it_gestures() -> void:
 	assert_true(_marta.gaze.is_looking(), "she looks at the player meanwhile")
 
 
+func test_an_npc_with_a_staff_gestures_with_its_free_hand() -> void:
+	var elowen := _spawner.get_npc("elowen")
+	await _open_with(elowen)
+	await wait_seconds(1.0)  # She has turned to the player.
+	var skeleton := Gaze.skeleton_of(elowen)
+	var bones: Array[int] = [skeleton.find_bone("LeftHand"), skeleton.find_bone("RightHand")]
+	var seen := {"nearest": INF, "places": [[], []]}
+	var look := func() -> void:
+		var hands := bones.map(func(bone: int) -> Vector3: return skeleton.get_bone_global_pose(bone).origin)
+		for i in hands.size():
+			seen.places[i].append(hands[i])
+		seen.nearest = minf(seen.nearest, hands[0].distance_to(hands[1]))
+	elowen.gaze.modification_processed.connect(look)
+	_reply("Well met.", "neutral", [], 0.05)
+	await _say("Good day.")
+	await _wait_turn()
+	assert_true(elowen.is_gesturing())
+	assert_true(await wait_until(func() -> bool: return not elowen.is_gesturing(), 4.0))
+	elowen.gaze.modification_processed.disconnect(look)
+	var furthest: Array = seen.places.map(func(places: Array) -> float:
+		return places.map(func(place: Vector3) -> float: return place.distance_to(places[0])).max())
+	assert_gt(furthest[0], 0.15, "her free hand goes up")
+	assert_lt(furthest[1], 0.06, "the one on the staff stays")
+	assert_gt(seen.nearest, 0.5, "and they stay well apart")
+
+
 func test_the_npc_stops_gesturing_when_the_talk_ends() -> void:
 	await _open_with(_marta)
 	_reply("Well now, that is a long story, and it begins with my grandmother.", "happy", [], 5.0, true)
