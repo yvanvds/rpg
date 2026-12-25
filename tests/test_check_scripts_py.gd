@@ -213,6 +213,32 @@ func test_it_cannot_pass_without_scripts_or_godot() -> void:
 	assert_eq(result[0], 2, "no Godot: " + result[1])
 
 
+## Godot exits 0 on each of these (#343).
+func test_an_asset_that_is_not_imported_fails_the_gate() -> void:
+	var settings := "[remap]\n\nimporter=\"texture\"\n%s\n[deps]\n\ndest_files=[\"res://.godot/imported/%s.ctex\"]\n"
+	_write("project/fine.png", "")
+	_write("project/fine.png.import", settings % ["", "fine"])
+	_write("project/.godot/imported/fine.ctex", "")
+	_write("project/kept.txt", "")
+	_write("project/kept.txt.import", "[remap]\n\nimporter=\"keep\"\n")
+	_write("project/unseen/.gdignore", "")
+	_write("project/unseen/a.png.import", settings % ["valid=false\n", "a"])
+	var result := _fake_run()
+	assert_eq(result[0], 0, result[1])
+	for victim: Array in [["broken.png", "valid=false\n", "fine", "Godot can't import it"],
+			["none.png", "", "none", "the import didn't make .godot/imported/none.ctex"],
+			["gone.png", "", "fine", "the asset is gone"]]:
+		_write("project/%s.import" % victim[0], settings % [victim[1], victim[2]])
+		if victim[0] != "gone.png":
+			_write("project/" + victim[0], "")
+		result = _fake_run()
+		assert_eq(result[0], 1, result[1])
+		assert_string_contains(result[1], "%s: FAILED: %s" % [victim[0], victim[3]])
+		assert_string_contains(result[1], "FAILED: 1 of 3 assets are not imported; no script was checked: " + victim[0])
+		assert_eq(_processes().keys(), ["import"], victim[0])
+		DirAccess.remove_absolute(_scratch("project/%s.import" % victim[0]))
+
+
 func test_the_real_godot_fails_on_a_parse_error_and_a_broken_project() -> void:
 	_write("project/good.gd", "class_name CheckScriptsGood\nextends Node\n")
 	_write("project/uses_good.gd", "extends CheckScriptsGood\n")
@@ -229,6 +255,12 @@ func test_the_real_godot_fails_on_a_parse_error_and_a_broken_project() -> void:
 	assert_string_contains(result[1], "Parse Error")
 	assert_string_contains(result[1], "res://broken.gd:3")
 	assert_string_contains(result[1], "FAILED: 1 of 3 scripts failed")
+
+	_write("project/broken.gd", "extends Node\n")
+	_write("project/image.png", "not an image")
+	result = _run(args)
+	assert_eq(result[0], 1, result[1])
+	assert_string_contains(result[1], "FAILED: 1 of 1 assets are not imported; no script was checked: image.png")
 
 	_write("project/project.godot", "config_version=5\n[application\n")
 	result = _run(args)
