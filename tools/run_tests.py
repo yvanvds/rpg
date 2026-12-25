@@ -122,6 +122,10 @@ TOOLS = {
         "tests": ["test_blender_run_sh.gd"],
         "paths": ["tools/blender/smoke_mpfb.py", *BLENDER],
     },
+    "build_base_body": {
+        "tests": ["test_build_base_body.gd"],
+        "paths": ["tools/blender/build_base_body.py", "tools/blender/glb_quantize.py", *BLENDER, *MANIFEST_PY],
+    },
     "build_hair": {
         "tests": ["test_build_hair.gd"],
         "paths": ["tools/blender/build_hair.py", "tools/blender/hair_*.py", "tools/blender/glb_quantize.py",
@@ -262,6 +266,8 @@ SECONDS = {
     "tests/test_save_game.gd": 10,
     "tests/test_talk_camera_places_village.gd": 29,
     "tests/test_talk_camera_village.gd": 27,
+    "tests/test_talk_step.gd": 18,
+    "tests/test_talk_step_village.gd": 22,
     "tests/test_theft_village.gd": 6,
     "tests/test_village.gd": 5,
     "tests/test_village_npc_day.gd": 24,
@@ -275,6 +281,7 @@ SECONDS = {
     "tests/assets/test_asset_queue.gd": 5,
     "tests/assets/test_asset_queue_estimate.gd": 4,
     "tests/assets/test_asset_triage.gd": 45,
+    "tests/assets/test_build_base_body.gd": 3,
     "tests/assets/test_build_hair.gd": 23,
     "tests/assets/test_check_asset.gd": 12,
     "tests/assets/test_cleanup_garments.gd": 140,

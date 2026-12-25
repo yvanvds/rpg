@@ -396,8 +396,7 @@ Terrain3D can have 32, so there is room for six more, for beds and banks (#307).
 | Rivers | gravel; round pebbles |
 | Snow | soft snow; lumpy snow |
 
-**All are `draft`**: only the owner approves them. The owner approved the look of the beach, the
-grassland and the mountain on 2026-12-25, and has not judged the others yet. The eight
+**All are `approved`**, by the owner on 2026-12-25, as only the owner approves them. The eight
 textures before these, painted by a script in dabs of paint (#267), were not approved, and are gone:
 their blades of grass were longer than an arm, and their tiles showed as squares.
 

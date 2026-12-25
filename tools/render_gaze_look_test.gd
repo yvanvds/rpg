@@ -28,6 +28,10 @@ extends SceneTree
 ## - "view_moved": Fizzwick walks through the view, and Marta is moved, during the talk.
 ## - "view_hearing": the council hears the player, before the tavern.
 ## - "view_off": "view" with the setting off.
+## - "step": the step up to the NPC as a talk opens (#329), from the side, from head to foot:
+##   the player comes up to Marta from 2 m, from 1.6 m while looking aside, and as a dwarf.
+## - "step_crate" and "step_closed": the same through the player's own camera, with a crate in
+##   between, and with the talk closed in the middle of the step.
 ## - "company": Marta, Brannoc and Elowen stand together, with the player out of the
 ##   way.
 ## - "evening": the player walks to the tavern in the evening, where people are by
@@ -52,6 +56,7 @@ const SAVE_ROOT := "user://gaze_look_test_saves"
 const FPS := 30
 const SCENES: Array[String] = ["pass", "near", "stroll", "talk", "gesture", "gesture_beard", "gesture_elf", "moods", "moods_beard", "moods_elf", "moods_game",
 		"view", "view_dwarf", "view_elf", "view_wall", "view_corner", "view_alley", "view_prop", "view_moved", "view_hearing", "view_off",
+		"step", "step_crate", "step_closed",
 		"company", "evening"]
 ## Someone out of the way stands here, from the square's centre.
 const AWAY := Vector3(0.0, 0.0, -30.0)
@@ -380,6 +385,47 @@ func _view_moved() -> void:
 	await _record(2.0)
 
 
+func _step() -> void:
+	for one: Array in [["human", 2.0, 0.0], ["human", 1.6, 1.1], ["dwarf", 2.0, 0.0]]:
+		_player.set_appearance(CharacterAppearance.preset(one[0]))
+		_prepare_view("marta", Vector3(0.0, 0.0, -2.0), Vector3.BACK, one[1])
+		_player.face(Vector3.FORWARD.rotated(Vector3.UP, one[2]))
+		_player.hud.visible = false
+		_look_from(Vector3(3.6, 1.1, -0.9), Vector3(0.0, 0.85, -0.9), 42.0)
+		await _record(0.7)
+		_village.conversation.open(_village.npc_spawner.get_npc("marta"), _player)
+		_village.conversation.visible = false
+		_camera.current = true
+		await _record(2.0)
+		_village.conversation.close()
+		_village.conversation.visible = true
+		await _record(1.0)
+
+
+func _step_crate() -> void:
+	var crate: Node3D = load("res://scenes/world/props/crate_big.tscn").instantiate()
+	_village.add_child(crate)
+	crate.global_position = _on_ground(Vector3(0.75, 0.0, -1.07))
+	await _open_and_close(3.0)
+
+
+func _step_closed() -> void:
+	await _open_and_close(0.4)
+	await _open_and_close(3.0)
+
+
+## A talk with Marta from 2 m, closed after [param seconds]; the player then walks back.
+func _open_and_close(seconds: float) -> void:
+	_prepare_view("marta", Vector3(0.0, 0.0, -2.0), Vector3.BACK, 1.99)
+	await _record(0.7)
+	_player.interact()
+	await _record(seconds)
+	_village.conversation.close()
+	Input.action_press(&"move_back")
+	await _record(1.5)
+	Input.action_release(&"move_back")
+
+
 func _view_hearing() -> void:
 	var tavern := _village.get_place_position("tavern")
 	var square := _village.get_place_position("square")
@@ -442,7 +488,7 @@ func _walk_up_and_talk(id: String, at: Vector3, facing: Vector3, with_quest := f
 	_prepare_view(id, at, facing, 4.0)
 	await _record(0.4)
 	Input.action_press(&"move_forward")
-	while _player.global_position.distance_to(npc.global_position) > 1.7:
+	while _player.global_position.distance_to(npc.global_position) > 1.95:
 		await _record(1.0 / FPS)
 	Input.action_release(&"move_forward")
 	await _record(0.6)

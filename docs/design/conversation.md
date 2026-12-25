@@ -103,10 +103,11 @@ or a prop makes that impossible.**
   the NPC's face is seen more from the front (about 50° aside) and the player's more from the
   side (about 70°). It comes as near as it can with both heads whole, above the panel
   and with some room round them, until the NPC's head takes a quarter of the screen's height.
-- **How near that is depends on how far apart they stand**, on a 16:9 screen: with 1.4 m or less
-  between them a human NPC's head takes 25% of the height, at 1.6 m 21%, and at 2 m, the furthest one
-  can start a talk from, 17%. (A narrower screen shows them smaller: 13% at 2 m on 4:3.) Nearer, one of the two would leave the picture.
-- **A dwarf and a tall elf** also have to fit above each other. With more than 60 cm between
+- **How near that is depends on how far apart they stand**, so the player [steps up to the
+  NPC](#the-step-up-to-the-npc). On a 16:9 screen a human NPC's head then takes 25% of the height, against
+  21% at 1.6 m and 17% at 2 m. (A narrower screen shows them smaller.) Nearer, one of the two would leave
+  the picture.
+- **Two of different heights** also have to fit above each other. With more than 40 cm between
   their eyes the lower face goes beside the panel instead of above it, when there is room.
   So do both faces while a quest card makes the panel taller than half the screen.
 - **It looks for a free place** (`TalkCamera`): first the side it comes from, then the other
@@ -129,15 +130,37 @@ or a prop makes that impossible.**
   the edge, all who judge from the front and as large as fits. It doesn't move when another speaks.
 - **It can be turned off** in the [settings](settings.md) (Interface, "Close view in a talk"; on by
   default). Then the camera stays at the player's distance and swings 30° round them, as
-  it did before.
+  it did before. The player doesn't step up either.
 
 The arithmetic is in `TalkFraming`, which knows no scene. To judge it again, as films (the
 scenes `view`, `view_dwarf`, `view_elf`, `view_wall`, `view_corner`, `view_alley`, `view_prop`,
-`view_moved`, `view_hearing` and `view_off`):
+`view_moved`, `view_hearing` and `view_off`; and for the step `step`, `step_crate` and `step_closed`):
 
 ```sh
 xvfb-run -a godot --path . --fixed-fps 30 --resolution 1280x720 \
-    -s tools/render_gaze_look_test.gd -- --out DIR --only view
+    -s tools/render_gaze_look_test.gd -- --out DIR --only view --only step
 ```
 
 ![The camera of a talk: in the open, a dwarf with a tall elf, in a corner, between two houses, beside a quest card, and at a hearing](../images/talk_camera.jpg)
+
+### The step up to the NPC
+
+A talk can open from 2 m, too far for large faces. So **the player walks up to the NPC as the
+camera eases in** (#329; the owner's decision of 2026-12-25).
+
+- **To about 1.2 m**, from middle to middle, with the walk animation, and facing the NPC. From 2 m that
+  takes under a second. Who stands nearer already, or less than 10 cm further, stays: nobody steps back.
+- **Further apart when one is much taller.** Above 40 cm between their eyes the distance is that
+  difference and 80 cm: 1.4 m for a dwarf with Elowen, 1.85 m for the tallest elf with Brannoc. Any nearer,
+  the lower face has no place beside the panel, and both faces would be smaller, not larger.
+- **How large the NPC's face is then**: 21 to 25% of the screen's height with up to 65 cm between their
+  eyes, 19 to 22% with up to 80 cm, and 14% for the tallest human or elf with Brannoc, a metre apart.
+- **Only where the player can walk**, in a straight line: up and down a step of 20 cm, but not onto a crate, off a
+  ledge, into water deeper than the ankles, or into somebody. With something in the way they
+  stop before it, or stay.
+- **Nothing waits for it.** The panel is there at once. The camera goes at once to where it has to be
+  when the player has arrived, so both are one movement. Closing the talk ends the step, and the
+  player has the controls.
+- **It belongs to the close view**: there is none with the setting off, nor at a hearing.
+
+`TalkStep` decides where it goes, and the player walks.

@@ -151,6 +151,14 @@ a fixed number:
   Universal, and not hand-editable). The 25 test-set models committed
   before (#139) were cleaned again in this layout; their extracted
   duplicates stay only in git history.
+- **A prop that is kept is then built in more detail** (#317, #318), by
+  `tools/blender/build_detailed_props.py`, and these budgets no longer hold
+  for it. It has 5,000 to 24,000 triangles, set per prop, and Godot makes its
+  levels of detail at import, so there are no `_LOD` meshes. Its four textures
+  are WebP, 2048 pixels a side (18 MB of graphics memory), or 1024 (4.5 MB)
+  for what is small or thin. All 25 in view at once took 0.1 ms a frame more
+  than the cleaned-up ones on the owner's laptop, and 291 MB of textures
+  instead of 253. See [Art direction](art-direction.md).
 - **Trees and foliage are out of scope.** Leaves, needles and twigs break
   up into fragments when the scan is remeshed, and a solid low-poly mesh
   can't stand for them; the cleanup reports such a model as needing a

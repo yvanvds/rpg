@@ -1078,11 +1078,37 @@ def write_manifest(path, shapes, head_fits, lid_fits):
         json.load(written)
 
 
+def nearest_in_part(whole, whole_parts, kept, kept_parts):
+    """For each of the points [kept], which are left of [whole] after a
+    decimation, the index of the nearest point of [whole] in the same part: what
+    it moves with. The parts are islands(). The nearest of all won't do: teeth
+    touch, and the rows overlap, so it can be of a tooth in the other row, and
+    then the jaw draws the tooth out into a fang (#331)."""
+    nearest = numpy.empty(len(kept), dtype=numpy.int64)
+    taken = set()
+    for part in numpy.unique(kept_parts):
+        mine = numpy.flatnonzero(kept_parts == part)
+        # The part it was: the one its points lie nearest to, all together.
+        best = None
+        for candidate in numpy.unique(whole_parts):
+            theirs = numpy.flatnonzero(whole_parts == candidate)
+            squares = ((kept[mine][:, None, :] - whole[theirs][None, :, :]) ** 2).sum(axis=2)
+            distance = numpy.sqrt(squares.min(axis=1)).mean()
+            if best is None or distance < best[0]:
+                best = (distance, candidate, theirs[squares.argmin(axis=1)])
+        _, was, nearest[mine] = best
+        if was in taken:
+            sys.exit("build_base_body.py: the decimation split a part of the mouth, or two lie in one place")
+        taken.add(was)
+    return nearest
+
+
 def make_mouth(rig, proxies, shapes):
     """The teeth, the gums and the tongue as one part, "Mouth": the teeth with
     TEETH_KEEP of their triangles, each face at its colour's square in
-    mouth_albedo.png, rigid on the head bone. Takes the two proxies out of
-    [proxies] and puts the part's shape offsets in [shapes] ("Mouth")."""
+    mouth_albedo.png, rigid on the head bone. A vertex that is left moves as
+    the nearest one of its own tooth (nearest_in_part()). Takes the two proxies
+    out of [proxies] and puts the part's shape offsets in [shapes] ("Mouth")."""
     colours = list(MOUTH_COLOURS)
     teeth_texture = load_rgba(asset_path("teeth/teeth_base/teeth.png"), 512)[..., :3]
     vertices, faces, face_colours, moves = [], [], [], {name: [] for name in shapes}
@@ -1098,8 +1124,7 @@ def make_mouth(rig, proxies, shapes):
             decimate.ratio = TEETH_KEEP
         mesh = bpy.data.meshes.new_from_object(copy.evaluated_get(bpy.context.evaluated_depsgraph_get()))
         kept = coords(mesh)
-        # Each vertex that is left moves as the nearest one of the whole does.
-        nearest = numpy.array([numpy.argmin(((whole - point) ** 2).sum(axis=1)) for point in kept])
+        nearest = nearest_in_part(whole, islands(obj.data), kept, islands(mesh))
         first = sum(len(part) for part in vertices)
         vertices.append(kept)
         for name, shape in shapes.items():

@@ -18,3 +18,5 @@ shader_parameter/matt = Vector2(0.55, 1)
 shader_parameter/metal_roughness = Vector2(0.2, 0.55)
 shader_parameter/metal_tint = Vector3(1.15, 0.78, 0.85)
 shader_parameter/metal_most = 0.85
+shader_parameter/rust_color = Color(0.3, 0.14, 0.07, 1)
+shader_parameter/rust_strength = 0.65

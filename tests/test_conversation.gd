@@ -152,7 +152,10 @@ func test_the_interact_action_opens_the_conversation_and_esc_closes_it() -> void
 	if DisplayServer.get_name() != "headless":
 		assert_eq(Input.mouse_mode, Input.MOUSE_MODE_VISIBLE, "the mouse is freed")
 
-	# Typing does not move the player.
+	# Typing does not move the player, who has stepped up to her first (#329).
+	assert_true(await wait_until(func() -> bool:
+		return _player._talk_step == null and _player.velocity.length() < 0.01, TIMEOUT))
+	assert_lt(_flat(_marta.global_position - _player.global_position).length(), 1.4, "nearer than the 1.5 m of before")
 	var at := _player.global_position
 	Input.action_press(&"move_forward")
 	await wait_physics_frames(20)

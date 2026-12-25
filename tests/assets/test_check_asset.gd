@@ -189,25 +189,25 @@ func test_a_hairstyle_passes_and_a_broken_one_fails() -> void:
 
 
 func test_a_generated_model_is_held_to_its_batch() -> void:
-	var path := "res://assets/generated/test3d_02/anvil_1.glb"
+	var path := "res://assets/generated/test3d_02/vest_ghost_1.glb"
 	var entry: Dictionary = CheckAsset.AssetManifest.open().assets[path]
 	var report := _report()
 	await CheckAsset.check(path, "generated", entry, self, report)
-	assert_eq(report.problems, [] as Array[String], "the anvil")
+	assert_eq(report.problems, [] as Array[String], "the vest")
 	var wanted := Checks.batch_asset(entry)
-	assert_eq([wanted.id, int(wanted.triangles)], ["anvil", 4000], "its batch's entry, with its kind's ceiling")
+	assert_eq([wanted.id, int(wanted.triangles)], ["vest_ghost", 8000], "its batch's entry, with its kind's ceiling")
 	wanted.merge({"triangles": 500, "size_m": 2.0, "origin": "center"}, true)
 	var model := Checks.load_model(path)
 	report = _report()
 	Checks.generated_model(model, wanted, report)
 	model.free()
 	var problems := "\n".join(report.problems)
-	for part: String in ["LOD0 has 878 triangles, at most 500", "its longest side is 0.90 m, not 2.00 m"]:
+	for part: String in ["LOD0 has 930 triangles, at most 500", "its longest side is 0.60 m, not 2.00 m"]:
 		assert_string_contains(problems, part)
 	# Approved without the owner's keep.
 	report = _report()
-	Checks._kept({"batch": "test3d_02", "id": "anvil", "variant": 9}, report)
-	assert_string_contains("\n".join(report.problems), "test3d_02/anvil_9 has no applied keep")
+	Checks._kept({"batch": "test3d_02", "id": "vest_ghost", "variant": 9}, report)
+	assert_string_contains("\n".join(report.problems), "test3d_02/vest_ghost_9 has no applied keep")
 
 
 func test_pictures_and_the_base_body_are_checked() -> void:
