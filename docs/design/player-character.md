@@ -493,7 +493,8 @@ eye. All its chances come from one seed, so everyone has moments of their own.
   behind and slightly right of the player's head, so walls pull it in instead
   of being clipped; when it is pulled into the character, the character hides.
   Mouse look with a captured cursor, pitch clamped, scroll wheel zoom within
-  limits.
+  limits. In a talk [another camera](conversation.md#the-camera) takes over, and gives the
+  view back after it.
 - **Movement is relative to the camera.** The character turns to face where it
   walks, and plays idle, walk or run by speed. Sprint, jump and gravity; steps
   up to about 35 cm are walked up without jumping, and ramps up to 45°.

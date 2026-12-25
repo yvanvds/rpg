@@ -36,6 +36,9 @@ const HEAD := &"Head"
 const EYES := Vector3(0.0, 0.07, 0.075)
 ## How far above a KayKit model's head joint its eyes are.
 const KAYKIT_EYES := 0.35
+## Half the height of the plain base body's head, and of a KayKit model's.
+const BASE_HEAD := 0.115
+const KAYKIT_HEAD := 0.45
 ## The way the face looks, above the head bone's forward axis. (The bind pose has
 ## the chin up, and the eyes level.)
 const FACE_PITCH := deg_to_rad(14.0)
@@ -127,6 +130,19 @@ static func eyes_on(skeleton: Skeleton3D) -> Vector3:
 	if bone < 0:
 		return Vector3.INF
 	return skeleton.global_transform * skeleton.get_bone_global_pose(bone).origin + Vector3.UP * KAYKIT_EYES
+
+
+## Half the height of the head of [param model], from the chin to the crown without the
+## hair, in metres: the eyes are halfway.
+static func head_radius_of(model: Node) -> float:
+	var skeleton := skeleton_of(model)
+	var body := skeleton.get_node_or_null(^"Body") as MeshInstance3D if skeleton != null else null
+	var eyes := skeleton.get_node_or_null(^"Eyes") as MeshInstance3D if skeleton != null else null
+	if body == null or eyes == null:
+		return KAYKIT_HEAD
+	if not CharacterAppearance.is_baked(model):
+		return BASE_HEAD  # The box round its mesh has room for every shape.
+	return body.get_aabb().end.y - eyes.get_aabb().get_center().y
 
 
 ## The skeleton of [param model], or null.

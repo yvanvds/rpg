@@ -52,6 +52,8 @@ const CAMERA_DIVE_SEC := 0.6
 ## On its way through it skips this much on either side of the surface, in metres. Nearer, the
 ## surface would cut through the near plane, and one would see half of each side (#296).
 const CAMERA_CUT := 0.07
+## How fast the player turns to whom they talk with, next to turn_speed.
+const TALK_TURN := 0.5
 ## How far the point it turns round is above the surface at a swimmer's place.
 const SWIM_PIVOT := 0.45
 
@@ -153,6 +155,8 @@ var _gaze: Gaze
 var _face_life: FaceLife
 ## Whom the player looks at ([method watch]), or null.
 var _watched: Node3D
+## Which way the player turns by themselves ([method turn_toward]), or zero.
+var _turns_to := Vector3.ZERO
 var _body_size := 1.0
 ## 0 on foot to 1 in the water, and 0 treading water to 1 swimming: the model goes over as
 ## its clips do.
@@ -176,6 +180,8 @@ var _camera_floor := -INF
 @onready var _camera_pivot: Node3D = %CameraPivot
 @onready var _spring_arm: SpringArm3D = %SpringArm3D
 @onready var _camera: Camera3D = %Camera3D
+## The camera of a talk, which takes over from [member _camera] for as long as it lasts.
+@onready var talk_camera: TalkCamera = %TalkCamera
 ## The world prompt and the toasts.
 @onready var hud: Hud = %Hud
 
@@ -247,13 +253,17 @@ func _physics_process(delta: float) -> void:
 	if Vector2(direction.x, direction.z).length_squared() > 0.01:
 		_visual.rotation.y = lerp_angle(_visual.rotation.y,
 				PlayerMovement.yaw_facing(direction), 1.0 - exp(-turn_speed * delta))
+	elif _turns_to != Vector3.ZERO and not controls_enabled:
+		_visual.rotation.y = lerp_angle(_visual.rotation.y,
+				PlayerMovement.yaw_facing(_turns_to), 1.0 - exp(-turn_speed * TALK_TURN * delta))
 	_update_animation(here)
 	if water != null:
 		here = water.at(global_position)
 		_pose_in_water(here, delta)
 		_keep_camera_off_the_surface(here, delta)
 	_update_interactable()
-	_visual.visible = _spring_arm.get_hit_length() >= hide_model_within
+	_visual.visible = not talk_camera.is_in_player(hide_model_within) if talk_camera.is_active() \
+			else _spring_arm.get_hit_length() >= hide_model_within
 	_look()
 
 
@@ -456,6 +466,7 @@ func _keep_camera_off_the_surface(here: WaterLevel.Water, delta: float) -> void:
 ## away (false: see [member controls_enabled]).
 func set_controls_enabled(enabled: bool) -> void:
 	controls_enabled = enabled
+	_turns_to = Vector3.ZERO
 	_jump_requested = false
 	_update_interactable()
 
@@ -483,6 +494,12 @@ func get_zoom() -> float:
 ## Turns the model to face [param direction] at once.
 func face(direction: Vector3) -> void:
 	_visual.rotation.y = PlayerMovement.yaw_facing(direction)
+
+
+## Turns the model round to [param direction], as the player does by themselves, while
+## something else has the controls.
+func turn_toward(direction: Vector3) -> void:
+	_turns_to = direction
 
 
 ## Turns the model to face [param direction] and puts the camera behind it.
@@ -632,6 +649,22 @@ func get_facing() -> Vector3:
 ## Where the player's eyes are, in the world.
 func eye_position() -> Vector3:
 	return Gaze.eyes_on(_skeleton)
+
+
+## Half the height of the player's head, in metres (Gaze.head_radius_of).
+func head_radius() -> float:
+	return Gaze.head_radius_of(get_model())
+
+
+## Has the camera show the faces of [param npcs] and the player, close, above
+## [param panel], until [method end_talk_view] (TalkCamera).
+func begin_talk_view(npcs: Array[Npc], panel: Control) -> void:
+	talk_camera.begin(self, _camera, npcs, panel)
+
+
+## Gives the view back to the player's own camera.
+func end_talk_view() -> void:
+	talk_camera.end()
 
 
 ## Looks at the face of [param who] (the NPC the player talks with, #281) until it is

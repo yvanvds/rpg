@@ -96,7 +96,8 @@ cities and about 50 towns, so more than 10,000 residents.
 - **Near the player**: a nameplate (`NpcNameplate`) shows over an NPC's
   head within 10 m of the player: the name in Cinzel (`title-md`, in
   `accent-text`) and the sheet's role under it in the flavour style, both
-  with a dark outline to read over the world. `Npc.distance_to_player()` and
+  with a dark outline to read over the world. In the close view of a
+  [talk](conversation.md#the-camera) there are none. `Npc.distance_to_player()` and
   `NpcSpawner.npcs_near_player(radius)` are cheap, for picking the NPCs that
   get LLM time.
 

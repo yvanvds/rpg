@@ -260,6 +260,11 @@ func eye_position() -> Vector3:
 	return Gaze.eyes_on(_skeleton)
 
 
+## Half the height of the NPC's head, in metres (Gaze.head_radius_of).
+func head_radius() -> float:
+	return Gaze.head_radius_of(_visual.get_child(0))
+
+
 ## The distance to the player in metres, or INF when there is no player.
 ## Cheap; meant for deciding which NPCs are near enough to matter.
 func distance_to_player() -> float:
@@ -461,7 +466,14 @@ func _physics_process(delta: float) -> void:
 	_move(desired, delta)
 	_update_animation(delta)
 	_look(delta)
-	nameplate.visible = distance_to_player() <= nameplate_range
+	nameplate.visible = distance_to_player() <= nameplate_range and not _is_close_view()
+
+
+## Whether the camera is near for a talk (TalkCamera): a nameplate would be larger than the
+## heads, and the panel has the name.
+func _is_close_view() -> bool:
+	var talker := player as Player
+	return talker != null and talker.talk_camera.is_active()
 
 
 ## Decides where to go this frame; returns the wanted horizontal velocity.

@@ -108,6 +108,8 @@ const SETTINGS: Array[Dictionary] = [
 		"default": "1.0"},
 	{"id": "reduce_motion", "tab": INTERFACE, "section": "", "label": "Reduce motion", "kind": TOGGLE,
 		"default": false, "hint": "Windows and messages appear at once."},
+	{"id": "talk_camera", "tab": INTERFACE, "section": "Conversation", "label": "Close view in a talk", "kind": TOGGLE,
+		"default": true, "hint": "The camera comes near, to show your face and theirs."},
 ]
 
 ## The presets, and what they are called.
