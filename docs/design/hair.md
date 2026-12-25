@@ -65,10 +65,11 @@ no hairstyle is cut from a bust any more, and #206 retired the bust cut
     strands rather than a point (the mane's fringe: `"tip": 0.6`).
   - *The braid* grows out of the hair gathered into it, instead of starting
     at its full width in a knob.
-  - *The rim light* lights the hair's own colour in the strand shader,
-    instead of adding a pale colour of its own: on dark hair it was several
+  - *The light at the edge* of the hair had a pale colour of its own in the strand shader: on
+    dark hair it was several
     times as bright as the hair, and the top of the head, seen from the side
-    or from above, showed a pale, flat wedge.
+    or from above, showed a pale, flat wedge. It took the hair's own colour; since #317 there
+    is no such light any more.
   - The styles' own: the mane's flyaways stand less far off, its fringe
     closes the forehead on the right, and the hair it lays under the rest
     is lighter; the side braid's sweep on the right is fuller, its braid
@@ -158,11 +159,10 @@ no hairstyle is cut from a bust any more, and #206 retired the bust cut
   collarbones, the breastplate the arms too.
 - **The strands need a shader of their own**:
   [`scenes/characters/painterly_hair_strands.gdshader`](../../scenes/characters/painterly_hair_strands.gdshader)
-  (its `fragment()` is in `painterly_hair_strands.gdshaderinc`, which the
-  [trial of a smoother light](art-direction.md#the-trial-of-a-smoother-light)
-  draws with its own light;
-  `assets/hair/hair_strands.tres`, every style's material: its sidecar
-  says `"strands": true`). It takes the hair colour as the bust cuts' shader
+  (`assets/hair/hair_strands.tres`, every style's material: its sidecar
+  says `"strands": true`). Its light is [the painterly light](art-direction.md#the-painterly-light),
+  with a soft band of light across the strands (`gloss_*`), as hair has: it answers a light as a
+  bundle of cylinders does, not as a smooth surface. It takes the hair colour as the bust cuts' shader
   did: the strand texture is painted in neutral greys, and the albedo's
   light and dark, divided by its mean luminance (the sidecar's `"shade"`),
   times the hair colour, is the colour. The share of the strands that is there is in the vertex colour's
@@ -177,8 +177,7 @@ no hairstyle is cut from a bust any more, and #206 retired the bust cut
   shader reads the level from the global uniform `msaa_samples` (1 without
   MSAA), which `GraphicsApplier` sets with the player's setting.
   A clump's inner side is lit as its top, less the sky's light and without
-  the rim light, which lit it pale (#203). The rim light lights the hair's
-  own colour rather than adding one of its own (#213). Where the vertex
+  the gloss, which lit it pale (#203). Where the vertex
   colour's blue is 0 (elsewhere it repeats the red, the occlusion), the
   strands are short dots instead (#222): stubble and the buzz cut. Each dot
   is a short stroke along the strands, in a cell of its own, in its own

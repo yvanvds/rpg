@@ -32,9 +32,10 @@ underwear, and writes to assets/characters/base_body/ (or DIR):
   moves the cranium, which a helmet follows (fit_head()); and, for a slider
   shape that opens the eyes further or less far, by how much, which a blink
   follows ("lids", fit_lids()).
-- skin_albedo.png, eyes_albedo.png, eyebrows_albedo.png and
-  eyelashes_albedo.png: the stylised textures (see stylise() below). The
-  eyes' irises are grey, so the eye shader can colour them.
+- eyes_albedo.png (stylised: see stylise() below), eyebrows_albedo.png and
+  eyelashes_albedo.png. The eyes' irises are grey, so the eye shader can
+  colour them. The skin's textures are an asset of their own
+  (tools/blender/build_skin.py).
 - mouth_albedo.png: the plain colours of the teeth, the gums and the tongue.
 - eyes_iris_mask.png: white on the irises, black elsewhere (see
   iris_mask() below); the eye shader multiplies the iris by the character's
@@ -133,11 +134,6 @@ TONGUE = "tongue/tongue01/tongue01.mhclo"
 PROXIES = {"Eyes": EYES, "Eyebrows": EYEBROWS, "Eyelashes": EYELASHES, "Teeth": TEETH, "Tongue": TONGUE}
 MOUTH_PROXIES = ("Teeth", "Tongue")
 EYE_TEXTURE = "eyes/materials/brownlight_eye.png"
-# The skin texture is the mean of these two, so it is neither male nor female.
-SKIN_TEXTURES = [
-    "skins/young_caucasian_male/young_lightskinned_male_diffuse.png",
-    "skins/young_caucasian_female/young_lightskinned_female_diffuse.png",
-]
 
 # Underwear is cut from the body: the faces that these bones carry most of
 # and whose centres lie between these heights (metres, relative to the named
@@ -154,15 +150,11 @@ TOP = {"bones": {"spine_02", "spine_03"},
 AO_RAYS = 64
 AO_DISTANCE = 0.12
 
-# The painterly filter (stylise()).
-SKIN_SIZE = 2048
-KUWAHARA_RADIUS = {"skin": 6, "eyes": 5}
-# How much of the photo texture's local light and dark is kept (1: all of
-# it). The shader paints the shading; the texture only keeps colour zones.
-CONTRAST = {"skin": 0.75, "eyes": 1.0}
+# The filter that simplifies the photo of the eyes (stylise()).
+KUWAHARA_RADIUS = 5
 COLOUR_BANDS = 8
 BAND_SOFTNESS = 0.6
-SATURATION = {"skin": 1.1, "eyes": 0.9}
+SATURATION = 0.9
 
 # The iris mask (iris_mask()): the eye texture's saturation, averaged over a
 # (2r+1)² box, rises from IRIS_SATURATION[0] (whites: 0) to
@@ -1375,16 +1367,10 @@ def soft_bands(rgb, saturation):
     return numpy.clip(grey + (banded - grey) * saturation, 0.0, 1.0)
 
 
-def stylise(rgba, kind):
-    """The painterly look: Kuwahara strokes twice, the local contrast taken
-    down, then soft colour bands."""
-    radius = KUWAHARA_RADIUS[kind]
-    rgb = rgba[..., :3]
-    rgb = kuwahara(kuwahara(rgb, radius), max(2, radius // 2))
-    local_mean = box_mean(rgb, 48)
-    rgb = local_mean + (rgb - local_mean) * CONTRAST[kind]
+def stylise(rgba):
+    """The eyes, simplified: Kuwahara strokes twice, then soft colour bands."""
     out = rgba.copy()
-    out[..., :3] = soft_bands(rgb, SATURATION[kind])
+    out[..., :3] = soft_bands(kuwahara(kuwahara(rgba[..., :3], KUWAHARA_RADIUS), KUWAHARA_RADIUS // 2), SATURATION)
     return out
 
 
@@ -1409,15 +1395,10 @@ def grey_irises(rgba, mask):
 
 
 def write_textures(out_dir):
-    skins = [load_rgba(asset_path(path), SKIN_SIZE) for path in SKIN_TEXTURES]
-    skin = sum(skins) / len(skins)
-    skin[..., 3] = 1.0
-    write_png(os.path.join(out_dir, "skin_albedo.png"), stylise(skin, "skin"))
-
     eyes = load_rgba(asset_path(EYE_TEXTURE), 512)
     eyes[..., 3] = 1.0
     mask = iris_mask(eyes[..., :3])
-    write_png(os.path.join(out_dir, "eyes_albedo.png"), grey_irises(stylise(eyes, "eyes"), mask))
+    write_png(os.path.join(out_dir, "eyes_albedo.png"), grey_irises(stylise(eyes), mask))
     mask_rgba = numpy.ones_like(eyes)
     mask_rgba[..., :3] = mask[..., None]
     write_png(os.path.join(out_dir, "eyes_iris_mask.png"), mask_rgba)
@@ -1574,7 +1555,7 @@ def fill_sparse_byte_offsets(path):
 
 
 # The files the body is made of, in the output directory.
-FILES = ("base_body.glb", "blend_shapes.json", "zones.json", "skin_albedo.png", "eyes_albedo.png",
+FILES = ("base_body.glb", "blend_shapes.json", "zones.json", "eyes_albedo.png",
          "eyes_iris_mask.png", "mouth_albedo.png", "eyebrows_albedo.png", "eyelashes_albedo.png")
 ASSET_ID = "base_body"
 

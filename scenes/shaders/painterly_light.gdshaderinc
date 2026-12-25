@@ -1,42 +1,26 @@
-// The painterly lighting (docs/design/art-direction.md) that characters
-// (scenes/characters/painterly.gdshaderinc) and props
-// (scenes/world/painterly_prop.gdshader) share, so the two match:
+// The painterly light (docs/design/art-direction.md, "The painterly light"), which skin, eyes, hair,
+// gear, props and foliage share, so that they look like one world. The ground and the grass on it have
+// the engine's own light, which this one meets on what is matt.
 //
-// - Direct light falls off in a few soft bands instead of a smooth gradient,
-//   and wraps a little past the terminator.
-// - A soft rim light on the lit side picks out the silhouette, and a small,
-//   hard-edged highlight reads as a painted catchlight.
+// - Direct light falls off smoothly. It reaches a little past the terminator, each colour as far as
+//   `reach` says: red farther than blue makes the terminator warm, as on skin.
+// - Materials answer it by their roughness and metal: a highlight with the shape of the standard one
+//   (GGX), whose strength at a grazing angle rises as on real surfaces. Metal, and what is smooth, also
+//   mirrors the sky: the engine does that, from METALLIC, ROUGHNESS and SPECULAR.
+// - A weak sheen at the edges of what is lit, for skin and cloth.
 //
-// A shader's light() calls painterly_lit() for the diffuse light and
-// painterly_highlights() for the specular, and adds anything of its own
-// (the characters' skin scatter) around them:
+// An opaque surface includes this, sets what painterly_surface_light.gdshaderinc asks for in
+// fragment(), and includes that at its end for its light(). Hair and leaves have a light() of their
+// own, of the same parts:
 //
-//     float n_dot_l = dot(NORMAL, LIGHT);
 //     vec3 light = painterly_light(LIGHT_COLOR, LIGHT_IS_DIRECTIONAL, SPECULAR_AMOUNT);
-//     DIFFUSE_LIGHT += light * painterly_lit(n_dot_l, ATTENUATION);
+//     DIFFUSE_LIGHT += light * ATTENUATION * painterly_lit(dot(NORMAL, LIGHT), reach);
 //     DIFFUSE_LIGHT += painterly_gi_fill(light, LIGHT_IS_DIRECTIONAL);
-//     SPECULAR_LIGHT += light * ATTENUATION * painterly_highlights(NORMAL, LIGHT, VIEW, n_dot_l);
-//
-// light() reads NORMAL after fragment() has applied its NORMAL_MAP, so a
-// normal-mapped surface is banded by its mapped normal.
 
-// Number of light bands and how soft their edges are (0 hard, 1 smooth).
-uniform float bands : hint_range(1.0, 8.0) = 3.0;
-uniform float band_softness : hint_range(0.0, 1.0) = 0.3;
-// How far the light wraps round past the terminator (0 none).
-uniform float wrap : hint_range(0.0, 1.0) = 0.3;
-// The darkest a lit surface's shadow side gets, before ambient light.
-uniform float shadow_floor : hint_range(0.0, 1.0) = 0.05;
+// How far past the terminator the light reaches, for red, green and blue (0 not at all).
+uniform vec3 reach = vec3(0.12, 0.08, 0.06);
 
-uniform vec4 rim_color : source_color = vec4(1.0, 0.95, 0.85, 1.0);
-uniform float rim_strength : hint_range(0.0, 2.0) = 0.35;
-uniform float rim_width : hint_range(0.0, 1.0) = 0.35;
-
-uniform float highlight_strength : hint_range(0.0, 2.0) = 0.0;
-uniform float highlight_size : hint_range(0.0, 1.0) = 0.12;
-
-// 1 while SDFGI lights the scene, else 0: GraphicsApplier sets it with the
-// player's global illumination (project.godot has the default's).
+// While SDFGI is on, 1, else 0 (GraphicsApplier, #251).
 global uniform float gi_fill;
 // The fill light painterly_gi_fill() adds, for a sun of energy 1.
 uniform vec4 gi_fill_color : source_color = vec4(0.72, 0.78, 0.86, 1.0);
@@ -56,29 +40,45 @@ vec3 painterly_light(vec3 color, bool directional, float specular) {
 	return directional && specular <= 0.0 ? vec3(0.0) : color / PI;
 }
 
-float banded(float value) {
-	float scaled = clamp(value, 0.0, 1.0) * bands;
-	float base = floor(scaled);
-	float edge = smoothstep(0.5 - band_softness * 0.5, 0.5 + band_softness * 0.5 + 0.0001, fract(scaled));
-	return min((base + edge) / bands, 1.0);
+// How lit a surface is, for the cosine n_dot_l between its normal and the light, when the light
+// reaches [how_far] past the terminator.
+vec3 painterly_lit(float n_dot_l, vec3 how_far) {
+	vec3 wrapped = clamp((n_dot_l + how_far) / (1.0 + how_far), 0.0, 1.0);
+	// Squared at the end where it goes out, so it goes out without an edge, and as much light in
+	// all as without any reach.
+	return wrapped * mix(wrapped, vec3(1.0), smoothstep(vec3(0.0), how_far * 2.0 + 0.001, wrapped));
 }
 
-// How lit the surface is (shadow_floor to 1), in bands, for the cosine
-// n_dot_l between its normal and the light and the light's attenuation.
-float painterly_lit(float n_dot_l, float attenuation) {
-	float wrapped = (n_dot_l + wrap) / (1.0 + wrap);
-	float lit = banded(wrapped * attenuation);
-	return shadow_floor + (1.0 - shadow_floor) * lit;
+// How much of a light's highlight is left where its attenuation is this. The sun of
+// world_environment.tscn leaves a quarter of itself in its shadows (shadow_opacity 0.75), as light
+// from all round. A glint of the sun there would be wrong.
+float painterly_glint(float attenuation, bool is_sun) {
+	return is_sun ? clamp((attenuation - 0.25) / 0.75, 0.0, 1.0) : attenuation;
 }
 
-// The rim light and the painted highlight, before the light's colour and
-// attenuation.
-vec3 painterly_highlights(vec3 normal, vec3 light_dir, vec3 view, float n_dot_l) {
-	float facing = 1.0 - clamp(dot(normal, view), 0.0, 1.0);
-	float rim = smoothstep(1.0 - rim_width, 1.0, facing) * smoothstep(-0.2, 0.4, n_dot_l);
-	float shine = smoothstep(1.0 - highlight_size * 0.1, 1.0 - highlight_size * 0.08,
-			dot(reflect(-light_dir, normal), view));
-	return rim_color.rgb * rim * rim_strength + vec3(shine * highlight_strength);
+// The highlight, times the light, for a surface that mirrors f0 of what falls straight on it.
+vec3 painterly_highlight(vec3 normal, vec3 light_dir, vec3 view, float roughness, vec3 f0) {
+	float n_dot_l = clamp(dot(normal, light_dir), 0.0, 1.0);
+	float n_dot_v = max(dot(normal, view), 0.0001);
+	vec3 halfway = normalize(light_dir + view);
+	float n_dot_h = clamp(dot(normal, halfway), 0.0, 1.0);
+	float l_dot_h = clamp(dot(light_dir, halfway), 0.0, 1.0);
+	float a = max(roughness * roughness, 0.004);
+	float d = n_dot_h * n_dot_h * (a * a - 1.0) + 1.0;
+	float spread = a * a / (d * d);
+	// Schlick-GGX, over 4 n_dot_l n_dot_v; the light's colour comes already divided by PI.
+	float k = a * 0.5;
+	float seen = 0.25 / ((n_dot_l * (1.0 - k) + k) * (n_dot_v * (1.0 - k) + k));
+	vec3 fresnel = f0 + (1.0 - f0) * pow(1.0 - l_dot_h, 5.0);
+	return fresnel * min(spread * seen, 60.0) * n_dot_l;
+}
+
+// What the albedo of a metal is multiplied with, so that it is not as blue as the sky that it mirrors:
+// [warmth] where it mirrors the top of the sky, and a quarter of that where it mirrors the horizon,
+// which is pale, or the ground. For fragment(); light() has to take it out again.
+vec3 painterly_sky_tint(float metallic, vec3 warmth, vec3 normal, vec3 view, mat4 inv_view) {
+	float up = (inv_view * vec4(reflect(-view, normal), 0.0)).y;
+	return mix(vec3(1.0), warmth, metallic * mix(0.25, 1.0, smoothstep(-0.1, 0.7, up)));
 }
 
 // The soft, cool light from all round that fills the shade while SDFGI is on

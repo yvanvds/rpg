@@ -58,6 +58,8 @@ func test_the_defaults_are_the_projects() -> void:
 	assert_eq([shadows.reach, shadows.lamp_atlas, shadows.blend], [1.0, 1.0, false], "the scene's own")
 	for technique in ["gi", "ssao", "ssil", "ssr", "contact_shadows", "volumetric_fog"]:
 		assert_eq(defaults[technique], SettingsCatalog.OFF, "%s is off" % technique)
+	assert_eq(ProjectSettings.get_setting("rendering/environment/subsurface_scattering/subsurface_scattering_quality"),
+			GraphicsApplier.SKIN_LIGHT[defaults.skin_light])
 	assert_false(defaults.glow)
 
 
@@ -84,7 +86,7 @@ func test_medium_is_the_defaults_and_ultra_has_every_technique() -> void:
 	var ultra: Dictionary = SettingsCatalog.PRESETS.ultra
 	assert_eq(ultra.gi, SettingsCatalog.SDFGI)
 	assert_true(ultra.glow)
-	for technique in ["ssao", "ssil", "ssr", "contact_shadows", "volumetric_fog"]:
+	for technique in ["ssao", "ssil", "ssr", "contact_shadows", "volumetric_fog", "skin_light"]:
 		assert_ne(ultra[technique], SettingsCatalog.OFF, technique)
 	var values := SettingsCatalog.defaults()
 	values.merge(ultra, true)

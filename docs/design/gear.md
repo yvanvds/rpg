@@ -82,7 +82,13 @@ modelled elsewhere; without `--mesh` it fits again pieces already in
 
 The textures are baked in Cycles: the diffuse colour, ambient occlusion and
 a tint mask, flattened into soft painterly bands. The mask's R, G and B are
-the primary, secondary and trim channels.
+the primary, secondary and trim channels. A bake goes on past its islands over the whole texture,
+so a seam never shows black.
+
+**In the light** (#317): smooth metal and leather show every bump of the body they are fitted to. So
+`fit_gear.py` smooths what a shape key moves (`calming()`), the jerkin and the breastplate are
+cut from a relaxed copy of the body, and the shader takes a piece's roughness and metal from its
+material ([The painterly light](art-direction.md#the-painterly-light)).
 
 **Placeholder gear.**
 [`tools/blender/build_placeholder_gear.py`](../../tools/blender/build_placeholder_gear.py)

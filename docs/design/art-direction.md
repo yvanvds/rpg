@@ -116,42 +116,33 @@ cartoonish.
   per batch.
 - **Characters** are built on one parametric base body; see
   [Player character](player-character.md) and [Gear](gear.md).
-- **Painterly character materials** (#35): the base body is painted by a
-  stylised texture plus a Godot shader, not by photo skin.
-  - **Texture**: `build_base_body.py` takes the mean of MPFB's young
-    light-skinned male and female skin textures, so it is neither, and runs a
-    Kuwahara filter over it twice (flat strokes of even colour that keep the
-    edges), takes the local contrast down to 75% (the shader does the
-    shading) and pulls the brightness into eight soft colour bands with a
-    little more saturation. The eyes get the same filter; then their irises
+- **Painterly character materials** (#35, #317): the base body is painted by textures and
+  shaders of its own, in [the light everything shares](#the-painterly-light).
+  - **Skin**: `tools/blender/build_skin.py` takes the mean of MPFB's young
+    light-skinned male and female skin textures, so it is neither; calms them once with a
+    filter that keeps the edges; and evens out the red of the legs, which showed as a stain. A
+    normal map and a roughness map (lips, lids, knuckles) come from the same skins. All three are
+    in `assets/characters/base_body/`.
+  - **Eyes**: `build_base_body.py` simplifies the texture with a Kuwahara filter. Then the irises
     are made grey (their light and dark kept, their mean brightness at 0.8)
     and an **iris mask** (`eyes_iris_mask.png`) marks them: the irises are
     the saturated part of MakeHuman's eye texture (`IRIS_SATURATION`,
-    `IRIS_MASK_RADIUS`, `IRIS_BRIGHTNESS`). The brows and
-    lashes keep only their alpha and get one dark colour from the material.
-    The knobs are the script's `KUWAHARA_RADIUS`, `CONTRAST`,
-    `COLOUR_BANDS`, `BAND_SOFTNESS` and `SATURATION`.
-  - **Painted occlusion**: the script casts rays from every body vertex and
+    `IRIS_MASK_RADIUS`, `IRIS_BRIGHTNESS`).
+  - **Brows and lashes** keep only their alpha and get one dark colour from the material.
+    They are blended over the skin and have mipmaps: cut out, a lash that is thinner than a
+    pixel came out ragged.
+  - **Painted occlusion**: `build_base_body.py` casts rays from every body vertex and
     stores the ambient occlusion in the vertex colour; the shader darkens the
     albedo by it (`ao_strength`), so creases read as painted in.
-  - **Shader**: `scenes/characters/painterly.gdshader` (and
+  - **Shaders**: `scenes/characters/painterly.gdshader` for the skin and the mouth,
     `painterly_cutout.gdshader` for the brows and lashes,
     `painterly_eye.gdshader` for the eyes and `painterly_gear.gdshader` for
-    gear, all sharing `painterly.gdshaderinc`) replaces the lighting: direct
-    light falls off in a few soft bands (`bands`, `band_softness`), wraps a
-    little past the terminator (`wrap`), tints the terminator warm as if
-    light scattered under the skin (`scatter_color`, `scatter_strength`) and
-    adds a soft rim on the lit side (`rim_*`). The bands, wrap, rim and
-    painted highlight are the **banded light characters and props share**
-    (`scenes/shaders/painterly_light.gdshaderinc`, #85), so the two match;
-    the skin scatter, the vertex-colour occlusion and the body zones are the
-    characters' alone. Ambient light, shadows and fog come from the
-    [shared environment](#palette-and-lighting) as for everything else, so
-    it follows the day and night cycle. With SDFGI on, the banded light also
-    fills the shade ([Settings](settings.md), #251).
+    gear and underwear, all sharing `painterly.gdshaderinc` (the albedo, the vertex-colour occlusion
+    and the body zones, which are the characters' alone). Hair has
+    `painterly_hair_strands.gdshader` ([Hair](hair.md)).
   - **Materials**: one `ShaderMaterial` per surface in
     `assets/characters/base_body/` (`body_skin`, `underwear`, `eyes`,
-    `eyebrows`, `eyelashes`), which the `.glb`'s import settings put on its
+    `eyebrows`, `eyelashes`, `mouth`), which the `.glb`'s import settings put on its
     surfaces. Tune the look there, in the editor, without rebuilding the
     body; the underwear's colour is its `tint`.
 
@@ -160,18 +151,31 @@ cartoonish.
   `tests/test_base_body_village.gd` under `xvfb-run`:
 
   ![Base body look test](../images/base_body_look_test.jpg)
-- **Painterly prop material** (#85): `scenes/world/painterly_prop.gdshader`
-  is for the AI asset pipeline's props (a low-poly mesh with an albedo and a
-  normal map baked from the dense raw model): `albedo_texture` times `tint`,
+- **The painterly prop material** (#85, #317): `scenes/world/painterly_prop.gdshader`
+  is for the AI asset pipeline's props, bark and rock: `albedo_texture` times `tint`,
   a `normal_texture` (tangent space, flat when unset) at `normal_strength`,
-  and the shared banded light, without the characters' skin scatter (a warm
-  glow at the terminator would look wrong on wood or metal), vertex-colour
-  occlusion or body zones.
-  - **The normal map carries broad forms only**, subtly: plank edges,
-    bevels, a barrel's bulge. `normal_strength` defaults to 0.5. With only
-    about three light bands, fine normal detail makes the band edges
-    zigzag, which reads as noise, not as painted steps; and the generated
-    albedo already has its shading painted in, so a strong normal map would
+  and how the material answers [the light](#the-painterly-light).
+  - **A `surface_texture` says that best**: R how open to the sky each place is, G its
+    roughness, B its metal. `matt` and `metal_roughness` say what its roughness of 0 and 1 means for
+    what is not metal and for metal; `metal_from` where metal begins; and `metal_tint` and
+    `metal_most` what colour the metal is, and how far it mirrors the sky instead of showing its painted
+    colour.
+  - **Without one**, the shader takes the metal from the condition mask below, and makes what
+    is painted darker a little rougher. The props of
+    `tools/blender/cleanup_generated.py` have it so, until each gets better maps (#318).
+  - **A prop in more detail**: `tools/blender/build_detailed_props.py` builds one again from
+    its raw scan, with a normal map of the scan itself and a `surface_texture`. The
+    iron-bound chest (15,920 triangles) and the brass lantern are made that way. Its numbers are in a
+    material written by hand beside it (`<id>_<n>.tres`), which the `.glb`'s import settings put on
+    it. The script's description says how to add a prop. The chest's bands are painted as wood in its
+    source image, so only its lock is metal.
+  - **Glass** has a shader of its own, `scenes/world/painterly_glass.gdshader`: what is behind it shows
+    through, and it mirrors the sky. The tool finds the panes by their colour and gives them a material of
+    their own (`<id>_<n>_glass.tres`). In a lantern the flame is painted on the glass, where the eye sees it
+    through the pane: the instance uniform `burning` lights it, beside a light in the scene.
+  - **The normal map of a cleaned prop carries broad forms only**: plank edges,
+    bevels, a barrel's bulge. The generated
+    albedo already has its shading painted in, so fine detail would
     shade the surface twice. The cleanup (#88) bakes it that way: from the
     scan simplified to 30,000 triangles and shaded smooth.
   - **Condition is per instance, through the material** (#89, decided on
@@ -193,7 +197,7 @@ cartoonish.
       the prop. Gameplay (durability, use) will drive it later.
     - As wear rises, the cavities darken with grime, the edges get lighter
       and scuffed, the metal rusts, and the whole surface loses a little
-      saturation. Each effect spreads from where its mask is strongest
+      saturation. Grime and rust are matt. Each effect spreads from where its mask is strongest
       (`wear_spread_floor`, `wear_spread_softness`), and the mask is read a
       mip level or two blurrier than the albedo (`mask_blur`), so the wear
       comes in broad strokes and still reads as painted. Colours and
@@ -203,28 +207,16 @@ cartoonish.
       gates every effect, so props without one look as before.
     - Pixal3D's metallic marks only some metal: on the test set's
       iron-bound chest the lock rusts, but the iron bands, painted brown in
-      the image, aren't marked metal and only scuff.
+      the image, aren't marked metal and only scuff. Brass tarnishes instead: the
+      lantern's `rust_color` is a dark green-brown. Its glass gets dirty from the corners.
 
-    The iron-bound chest of the local test set at wear 0, 0.5 and 1, under
-    the same light (`tools/render_cleanup_review.gd --wear`):
+    The iron-bound chest and the brass lantern at wear 0, 0.5 and 1, under the same light. For the
+    props of `cleanup_generated.py`, `tools/render_cleanup_review.gd --wear` renders such a row:
 
     ![Prop wear](../images/prop_wear.jpg)
   - The KayKit props keep their own materials; each moves to this shader
     when it is replaced, one asset at a time.
 
-  The look test (#101), on the iron-bound chest of the local test set as
-  `tools/blender/cleanup_generated.py` cleans it up: in the prop shader
-  with its baked albedo, without its baked normal map, with it at the
-  default `normal_strength` (0.5) and at 1.0; in the three-quarter view
-  and from the front, under the same light from the front left
-  (`tools/render_cleanup_review.gd --normal-strength`). The normal map
-  stays on broad forms: it rounds the lid and lifts the bevels of the
-  bands and the lock, and evens out a facet of the low-poly mesh across
-  the front, with no fine noise, no zigzag in the bands and no second
-  shading over the painted-in albedo. At 0.5 it is subtle; at 1.0 the lid
-  reads rounder and the band edges harder.
-
-  ![Painterly prop look test](../images/painterly_prop_look_test.jpg)
 - **Animation**: no Mixamo; its files may not be redistributed (see
   [`CLAUDE.md`](../../CLAUDE.md#asset-licensing)). CC0 sources come first: the
   Quaternius Universal Animation Library, and the KayKit clips retargeted to
@@ -371,8 +363,8 @@ How characters should move is in
 The owner's direction of 2026-12-23 (#276), after rejecting the ground textures of
 #267, which a script had painted in brush dabs. **The ground of the continent is made this
 way** (#305); [The direction for the ground](world-building.md#the-direction-for-the-ground)
-says what else is meant for it. The approved characters and props, and their shaders,
-keep their look; [a trial](#the-trial-of-a-smoother-light) shows another beside it.
+says what else is meant for it. Characters, props and foliage follow
+[the painterly light](#the-painterly-light).
 
 - **Recognisable first, then stylised.** Sand is clearly sand. Then its small noisy
   detail is calmed down, its shapes are made clear, and its colours are rich and
@@ -384,77 +376,70 @@ keep their look; [a trial](#the-trial-of-a-smoother-light) shows another beside 
   ([The ground's textures](world-building.md#the-grounds-textures)). The owner approved the
   look of three of them on 2026-12-25 (#282), as the recipe for the others (#305).
 
-### The trial of a smoother light
+## The painterly light
 
-Built on 2026-12-25 (#284), beside the light as it is: **a trial, which the owner has not
-judged yet**. Nothing of it is used outside the walk on the continent. The question is
-whether the banded light and the paint filter on the skin should go, for a
-light that falls off smoothly on materials that differ.
+One light for skin, eyes, hair, gear, underwear, props and foliage: tried out on 2026-12-25 (#284), approved by
+the owner that day ("the new light works much better, keep it"), and rolled out in #317. It replaced
+light that fell off in a few hard steps on every material alike.
 
-```sh
-godot --path . scenes/debug/world_walk.tscn -- --trial light
-```
+![Skin, hair, iron, leather, wood and brass in the sun, the shade, at dusk and by lamplight](../images/painterly_light.jpg)
 
-It opens before three people of the base body (a light, a dark and a green skin, in leather
-and in iron), the iron-bound chest, and the brass lantern on a barrel. **L** goes between the
-two lights, **T** through sun, shade, dusk, night, and night by the lantern, and **X** through
-the expressions.
+- **It falls off smoothly** ([`painterly_light.gdshaderinc`](../../scenes/shaders/painterly_light.gdshaderinc)),
+  and a little past the terminator: `reach`, per colour. On skin red reaches farther than blue, so it gets
+  warm there, as where light scatters under the skin.
+- **Materials differ by their roughness and metal**: skin, leather, iron and wood each have a highlight of
+  their own, and the engine mirrors the sky and the ground in what is smooth. The opaque ones share their
+  `light()` ([`painterly_surface_light.gdshaderinc`](../../scenes/shaders/painterly_surface_light.gdshaderinc));
+  hair and leaves have their own, from the same parts.
+- **Not physical on purpose**: a metal keeps some of its painted colour (`metal_most`) and takes less of the
+  sky's blue (`metal_warmth`), or iron in the shade is as blue as the sky. Cloth and skin get a little light
+  at their lit edges (`sheen_*`).
+- **Dark skin at night**: the down on skin scatters light, as much on dark skin as on pale. By moonlight
+  that is stronger than it really is (`down_night`), as a dark face had no shape at all then.
+- **Leaves** let the light through from behind (`backlight_*`).
+- **Ambient light, shadows and fog** come from the [shared environment](#palette-and-lighting) as for
+  everything else, so it follows the day and night. With SDFGI on, the light also
+  fills the shade ([Settings](settings.md), #251).
+- **A lamp's shadow** is best not wholly dark: give a lamp a `shadow_opacity` of about 0.8. By
+  lamplight there is nearly no other light, so whoever stands in someone's shadow is black
+  otherwise.
 
-- **The light** ([`smooth_light.gdshaderinc`](../../scenes/shaders/light_trial/smooth_light.gdshaderinc)):
-  smooth, and on skin red reaches farther past the terminator than blue (`reach`), so it
-  gets warm there. A highlight as real materials have, from roughness and metal; the
-  engine mirrors the sky and the ground in what is smooth.
-- **The skin**: the same MPFB skins, calmed once by a filter that keeps edges, without
-  bands, plus a normal map and a roughness map (lips, lids, knuckles). Its mean colour is the
-  approved one's, so the tints give the same skins. A little of the engine's subsurface
-  scattering (`under_skin`).
-- **Gear, hair, eyes, brows and lashes** keep their textures and get the light, with a
-  roughness and metal per tint channel (`FINISHES`). Hair has a soft band of light over
-  the strands in place of the rim.
-- **The chest and the lantern** are made again from their raw scans, without a GPU rental:
-  15,920 and 23,880 triangles, normal maps of the raw model, and its roughness, metal and
-  occlusion. The chest's bands are painted as wood in its source image, so only
-  its lock is metal.
-- **How it is built**: [`light_trial.gd`](../../scripts/debug/light_trial.gd) puts the trial's
-  materials over the approved ones and takes them off again. Its files, in
-  `assets/light_trial/`, are `draft`, and are made by
-  `tools/blender/run.sh tools/blender/build_light_trial.py --only skin` (or
-  `chest_ironbound_1`, `lantern_brass_1`), then `godot --headless --import`. The numbers of
-  the look are that script's constants and those of `light_trial.gd`.
-- **Not in it**: the [wear of a prop](assets.md), and any other asset.
+**What it costs**: the whole frame at 1920 × 1080 on the owner's RTX 5070 Laptop GPU, in milliseconds, with
+the light before it, and with this one with and without [light under the skin](settings.md) (measured on
+2026-12-25, the median of six):
 
-The pictures, and the frame times below:
+| | Defaults: before | now | without light under the skin | SDFGI: before | now | without |
+|---|---|---|---|---|---|---|
+| 20 people on the grassland | 5.0 | 5.5 | 5.1 | 11.8 | 12.4 | 11.9 |
+| The same, close by | 5.4 | 5.9 | 5.5 | 12.4 | 12.7 | 12.2 |
+| Among trees | 3.5 | 3.9 | 3.5 | 9.3 | 9.8 | 9.5 |
+| The village's square | 1.2 | 1.5 | 1.2 | 4.4 | 4.8 | 4.4 |
+| A character by an oak in the village | 1.7 | 2.1 | 1.7 | 5.3 | 5.8 | 5.4 |
+
+So the light itself costs next to nothing more, and what it adds is a pass of the engine that spreads light
+under the skin. That is a graphics setting, off in the Low preset.
+
+**The engine's own light** on the same materials comes close. This light adds the warm terminator, the
+sheen, the fill of the shade under SDFGI, and the down on dark skin.
+
+The pictures of every view, time of day, skin and setting, and the frame times:
 
 ```sh
 XDG_DATA_HOME=$HOME/.cache/rpg-worldgen/render xvfb-run -a -s "-screen 0 1920x1080x24" \
-  godot --path . -s tools/render_light_trial.gd -- --out DIR            # or --measure
+  godot --path . -s tools/render_light_review.gd -- --out DIR            # or --measure
 ```
 
-**Frame times**, at 1920 × 1080 on the owner's laptop (RTX 5070 Laptop, on mains, 2026-12-25),
-with twenty people in view in the sun, the median of six runs in each light by turns; the
-runs differ by at most 0.5 ms:
+**Still wrong** (2026-12-25):
 
-| | banded | smooth |
-|---|---|---|
-| Default settings, the whole crowd | 4.5 ms | 4.8 ms |
-| Default settings, close by | 4.9 ms | 5.5 ms |
-| With SDFGI and the heavier effects, the whole crowd | 10.2 ms | 11.0 ms |
-| With SDFGI and the heavier effects, close by | 11.0 ms | 12.8 ms |
-
-So the trial costs 0.3 to 1.7 ms there. It has not been measured on
-[the floor's GPU](#ambition-and-hardware).
-
-**Two alternatives**, on the sheets `choices_*`. The present light with six softer bands
-loses most of its hard steps too, for no work on assets; skin, leather and iron
-still answer the light alike, and the pale outline stays. The engine's own light on the trial's
-materials comes close to the trial's: what that adds is the warm terminator and the sheen, and the
-fill of the shade under SDFGI. So most of the gain is in the materials.
-
-**Still wrong**: lashes and the tails of the brows are still a little ragged in a close-up. A
-dark skin is nearly black at night, as in the present light. Iron in the shade is bluer than
-the present light has it. The gear's painted patches show on the breastplate, and a
-highlight shows the shape of the body through the placeholder gear. The lantern's glass is
-opaque. By the lantern, whoever stands in someone's shadow is darker than in the present light.
+- Dark skin at night has a shape again, but is still very dark, and so are all faces seen from the side in the
+  village at night, which has no lamps yet.
+- By lamplight, whoever stands in someone else's shadow is darker than in the light before, which had a floor under
+  its shadows. A lamp's `shadow_opacity` of 0.8 keeps them readable, no more.
+- The placeholder gear still shows some of the body's shape in the iron's highlight, and small creases under the
+  breastplate's rim. Its shapes are only calmed ([Gear](gear.md)); real models will replace it.
+- The other generated props have no maps of their own for roughness and metal: those are read from their
+  condition masks and their colours, so their painted highlights stay (#318).
+- Portraits have no light under the skin: the engine leaves it out where the background is see-through.
 
 ## Queue and triage
 

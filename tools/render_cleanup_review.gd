@@ -23,7 +23,7 @@ extends SceneTree
 ## --lod (repeatable; default 0) renders each LOD named, one row (or one
 ## row per wear) each, at LOD0's scale: to check that a LOD keeps the shape
 ## and the texture (#93). --normal-strength (repeatable, 0 to 2; default
-## the shader's own, 0.5) renders the model at each strength of its normal
+## the shader's own, 1) renders the model at each strength of its normal
 ## map, one row each, all under the same light; 0 renders it without its
 ## normal map (#101: to judge what the baked normal map adds). --ortho
 ## renders, instead of those two views, three straight on: the front, the

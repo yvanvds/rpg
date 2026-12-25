@@ -10,6 +10,9 @@ extends GutTest
 ## them; headless, they check the scene only.
 
 const SHADER := preload("res://scenes/world/painterly_prop.gdshader")
+const GLASS := preload("res://scenes/world/painterly_glass.gdshader")
+## A prop with glass, whose wear and flame are its instance's (#317).
+const LANTERN := preload("res://assets/generated/test3d_01/lantern_brass_1.glb")
 const ENVIRONMENT := preload("res://scenes/env/world_environment.tscn")
 const VIEW_SIZE := Vector2i(160, 160)
 
@@ -64,6 +67,30 @@ func test_two_instances_of_one_material_hold_different_wear() -> void:
 	assert_almost_eq(PropCondition.get_wear(new_crate), 0.1, 0.0001)
 	assert_almost_eq(PropCondition.get_wear(old_crate), 0.9, 0.0001)
 	assert_same(new_crate.material_override, old_crate.material_override, "they still share one material")
+
+
+func test_glass_gets_dirty_with_its_prop_and_shines_by_itself() -> void:
+	for uniform: String in ["wear", "burning"]:
+		assert_true(RegEx.create_from_string("instance uniform float %s\\b" % uniform).search(GLASS.code) != null, uniform)
+	# On one mesh, so what is an instance's own has a place that means the same, or nothing, to the other.
+	var places := {}
+	for shader: Shader in [SHADER, GLASS]:
+		for found in RegEx.create_from_string("instance uniform float (\\w+)[^=]*instance_index\\((\\d)\\)").search_all(shader.code):
+			assert_eq(places.get_or_add(found.get_string(2), found.get_string(1)), found.get_string(1))
+	assert_eq(places, {"0": "wear", "1": "brightness", "2": "burning"})
+	var lantern: Node3D = LANTERN.instantiate()
+	var other: Node3D = LANTERN.instantiate()
+	add_child_autofree(lantern)
+	add_child_autofree(other)
+	var mesh: MeshInstance3D = lantern.find_children("*", "MeshInstance3D", true, false)[0]
+	var shaders := range(mesh.mesh.get_surface_count()).map(func(surface: int) -> Shader: return (mesh.get_active_material(surface) as ShaderMaterial).shader)
+	assert_eq(shaders, [SHADER, GLASS], "brass, and panes")
+	PropCondition.set_wear(lantern, 0.6)
+	mesh.set_instance_shader_parameter(&"burning", 2.0)
+	assert_almost_eq(PropCondition.get_wear(lantern), 0.6, 0.0001)
+	assert_eq(PropCondition.get_wear(other), 0.0)
+	var unlit: MeshInstance3D = other.find_children("*", "MeshInstance3D", true, false)[0]
+	assert_eq(unlit.get_instance_shader_parameter(&"burning"), null, "one lantern burns, not every one")
 
 
 func test_wear_is_set_on_every_mesh_of_a_prop_and_clamped() -> void:

@@ -5,16 +5,15 @@ extends GutTest
 ## it without falling through; GroundHeight is what a ray hits, and copes with holes and
 ## the end of the world; the player swims across the lake, and is carried down the river
 ## (#295); every kind of place can be reached; flying and landing; the
-## list of places; the grounds (#305) and the places to look at them; the grass (#283) and the
-## trial of a smoother light (#284), which are only there when asked for; and what it says without a built world,
-## or with one that was painted with other grounds. How the real continent's
+## list of places; the grounds (#305) and the places to look at them; the grass (#283), which is
+## only there when asked for; and what it says without a built world, or with one that was
+## painted with other grounds. How the real continent's
 ## water fits its ground is checked by tools/worldgen/build_water.py, whose tests are in
 ## test_worldgen_regions.gd.
 
 const SCENE := preload("res://scenes/debug/world_walk.tscn")
 const GroundPlaces := preload("res://scripts/debug/ground_places.gd")
 const GroundFlicker := preload("res://tools/ground_flicker.gd")
-const LightTrial := preload("res://scripts/debug/light_trial.gd")
 const BuiltWater := preload("res://tools/worldgen/built_water.gd")
 const SWELL := "res://scenes/world/sea_swell.gdshaderinc"
 const SCRATCH := "user://test_world_walk/"
@@ -144,13 +143,12 @@ func _write(path: String, data: Dictionary) -> void:
 	file.store_string(JSON.stringify(data))
 
 
-func _open(at := "", world := "world", trial := "", with_grass := false) -> void:
+func _open(at := "", world := "world", with_grass := false) -> void:
 	_walk = SCENE.instantiate()
 	_walk.read_arguments = false
 	_walk.world = _scratch(world)
 	_walk.layout = _scratch("layout.json")
 	_walk.start = at
-	_walk.trial = trial
 	_walk.with_grass = with_grass
 	add_child_autofree(_walk)
 
@@ -461,7 +459,6 @@ func test_flying_and_landing() -> void:
 func test_the_grounds_lie_there_and_have_their_places() -> void:
 	_open("-60,40")
 	assert_eq(_walk.problem, "")
-	assert_eq(_walk.trial, "")
 	var ids: Array = _walk.place_ids()
 	assert_eq(ids.slice(7), GroundPlaces.PLACES.keys().map(func(place: String) -> String: return "ground_" + place), "behind those of the layout")
 	assert_eq(ids[0], "village")
@@ -652,9 +649,8 @@ func test_there_is_grass_when_it_is_asked_for() -> void:
 	assert_eq(_walk.problem, "")
 	_walk.free()
 
-	_open("-60,40", "world", LightTrial.ID, true)
+	_open("-60,40", "world", true)
 	assert_eq(_walk.problem, "")
-	assert_not_null(_walk.light_trial, "the two go together")
 	var map: GrassMap = _walk.grass.map
 	assert_eq(map.waiting, 0, "it is all there at once")
 	assert_gt(map.land[GrassMap.texel(Vector2i(-30, 20)) + 3], 0.9, "round the player's feet")
@@ -668,7 +664,7 @@ func test_there_is_grass_when_it_is_asked_for() -> void:
 	assert_true(_walk.grass.visible)
 	_walk.free()
 	# Where it starts by itself; this small world has some ground there too.
-	_open("", "world", "", true)
+	_open("", "world", true)
 	assert_eq(_walk.start, "ground_meadow")
 
 
@@ -680,7 +676,7 @@ func test_the_grass_stands_on_the_ground() -> void:
 	get_node("/root/GameSettings").reset()
 	var kinds := {}
 	for place: String in ["-60,40", "-205,150", "0,330", "100,-300", "-300,-113"]:
-		_open(place, "world", "", true)
+		_open(place, "world", true)
 		var camera := Camera3D.new()
 		_walk.add_child(camera)
 		var feet: Vector3 = _walk.player.global_position
@@ -718,126 +714,6 @@ func _sorted(tufts: PackedVector4Array) -> Array:
 	var sorted := Array(tufts)
 	sorted.sort()
 	return sorted
-
-
-## {mesh and surface: its material}, for every mesh of [param root] that is drawn.
-func _materials(root: Node) -> Dictionary:
-	var shown := {}
-	for mesh: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
-		if mesh.is_visible_in_tree() and mesh.mesh != null:
-			for surface in mesh.mesh.get_surface_count():
-				shown["%s %d" % [root.get_path_to(mesh), surface]] = mesh.get_active_material(surface)
-	return shown
-
-
-func _shaders(materials: Dictionary) -> Array:
-	var found := {}
-	for material: ShaderMaterial in materials.values():
-		found[material.shader.resource_path.trim_prefix("res://")] = true
-	return found.keys()
-
-
-func test_the_trial_of_a_smoother_light_goes_to_the_present_one_and_back() -> void:
-	_open("-60,40", "world", LightTrial.ID)
-	assert_eq(_walk.problem, "")
-	var stage: Node3D = _walk.light_trial
-	assert_eq(stage.people.keys(), ["light", "dark", "green"])
-	for thing: Node3D in stage.people.values() + stage.chest.values():
-		assert_almost_eq(thing.global_position.y, GroundHeight.at(_walk.terrain, thing.global_position), 0.05, "%s is on the ground" % thing.name)
-		assert_lt(thing.global_position.distance_to(_walk.player.global_position), 8.0, "and in front of the player")
-	await wait_physics_frames(2)
-
-	# It starts with the trial's: every mesh is in it, the player's and the hair and gear too.
-	assert_true(stage.smooth)
-	for model: Node3D in stage.people.values() + [_walk.player.get_model()]:
-		var smooth := _materials(model)
-		for part: String in ["Body", "Face", "Eyes", "Eyelashes", "Gear_chest", "Hair"]:
-			assert_true(smooth.keys().any(func(id: String) -> bool: return id.contains(part)), "%s has a %s" % [model.name, part])
-		for shader: String in _shaders(smooth):
-			assert_string_starts_with(shader, "scenes/shaders/light_trial/", model.name)
-	assert_eq([stage.chest[true].visible, stage.chest[false].visible], [true, false])
-	assert_eq([stage.lantern[true].visible, stage.lantern[false].visible], [true, false])
-	var dark := (stage.people.dark as Node3D).find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
-	var body: MeshInstance3D = dark.get_node(^"Body")
-	var face: MeshInstance3D = dark.get_node(^"Face")
-	var mouth: MeshInstance3D = dark.get_node(^"Mouth")
-	assert_string_contains((mouth.get_active_material(0) as ShaderMaterial).shader.resource_path, "light_trial", "hidden as long as it is shut")
-	assert_eq(body.get_active_material(0), face.get_active_material(0), "no seam between the body and the face")
-	assert_almost_eq((body.get_instance_shader_parameter(&"instance_tint") as Color).get_luminance(),
-			Color.html(LightTrial.PEOPLE[1].skin).get_luminance(), 0.01, "its own skin")
-	assert_string_contains((body.get_active_material(0) as ShaderMaterial).shader.code, "painterly_hidden()", "which its gear hides")
-	assert_eq(body.get_instance_shader_parameter(&"instance_tint"), face.get_instance_shader_parameter(&"instance_tint"))
-
-	# And with L everything is as it is without the trial.
-	_press(KEY_L)
-	assert_false(stage.smooth)
-	assert_string_contains(stage.describe(), "Banded light")
-	for model: Node3D in stage.people.values() + [_walk.player.get_model()]:
-		for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
-			for surface in mesh.mesh.get_surface_count():
-				assert_null(mesh.get_surface_override_material(surface))
-				assert_eq(mesh.get_active_material(surface), mesh.mesh.surface_get_material(surface))
-	assert_eq(_shaders(_materials(stage.chest[false])), ["scenes/world/painterly_prop.gdshader"])
-	assert_eq([stage.chest[true].visible, stage.chest[false].visible], [false, true])
-	_press(KEY_L)
-	assert_true(stage.smooth)
-	assert_string_contains(stage.describe(), "Smooth light")
-
-
-func test_the_trials_light_has_its_times_and_expressions() -> void:
-	_open("-60,40", "world", LightTrial.ID)
-	var stage: Node3D = _walk.light_trial
-	var sun: DirectionalLight3D = _walk.find_child("Sun", true, false)
-	var energies := {}
-	for time: String in LightTrial.TIMES:
-		assert_eq(stage.time, time)
-		assert_eq(stage.get_node(^"Shade").visible, time == "shade")
-		assert_eq(stage.lamp.visible, time == "lamp")
-		assert_string_contains(stage.describe(), LightTrial.TIMES[time].name)
-		energies[time] = sun.light_energy if sun.visible else 0.0
-		_press(KEY_T)
-	assert_eq(stage.time, "sun", "and round again")
-	assert_gt(energies.sun, energies.night)
-	_press(KEY_X)
-	assert_ne(stage.mood, "neutral")
-	var face: MeshInstance3D = (stage.people.light as Node3D).find_child("Face", true, false)
-	await wait_seconds(1.0)
-	var shaped := 0.0
-	for shape in face.get_blend_shape_count():
-		shaped = maxf(shaped, face.get_blend_shape_value(shape))
-	assert_gt(shaped, 0.1, "the face moves")
-
-
-## The trial makes materials of its own: the approved ones, which every character shares, keep
-## their shader and their values, and what is there without it knows nothing of it.
-func test_the_trial_of_the_light_changes_no_approved_material() -> void:
-	var approved := {}
-	for id: String in ["characters/base_body/body_skin", "characters/base_body/eyes", "characters/base_body/eyelashes",
-			"gear/gear_cloth", "gear/gear_metal", "hair/hair_strands"]:
-		approved[id] = load("res://assets/%s.tres" % id)
-	var before := approved.values().map(_all_of)
-	_open("-60,40", "world", LightTrial.ID)
-	_press(KEY_L)
-	_press(KEY_L)
-	assert_eq(approved.values().map(_all_of), before)
-	for material: Material in approved.values():
-		assert_false((material as ShaderMaterial).shader.resource_path.contains("light_trial"))
-	_walk.free()
-
-	_open()
-	assert_null(_walk.light_trial)
-	assert_eq(_walk.find_children("Person_*", "", true, false), [])
-	assert_null(_walk.get_node_or_null(^"LightTrial"))
-	_press(KEY_L)
-	for shader: String in _shaders(_materials(_walk.player.get_model())):
-		assert_false(shader.contains("light_trial"), "the player keeps the light as it is")
-
-
-func _all_of(material: ShaderMaterial) -> Dictionary:
-	var values := {"shader": material.shader.resource_path}
-	for uniform: Dictionary in material.shader.get_shader_uniform_list():
-		values[uniform.name] = material.get_shader_parameter(uniform.name)
-	return values
 
 
 func test_volumetric_fog_leaves_the_far_land_its_colours() -> void:
@@ -1131,10 +1007,7 @@ func test_the_command_line() -> void:
 	var walk: Node3D = autofree(SCENE.instantiate())
 	walk._read_arguments(PackedStringArray(["--at", "-900,-300", "--look", "-45", "--world", "/somewhere"]))
 	assert_eq([walk.start, walk.look, walk.world, walk.problem], ["-900,-300", -45.0, "/somewhere", ""])
-	assert_eq(walk.trial, "")
-	walk._read_arguments(PackedStringArray(["--trial", "light"]))
-	assert_eq([walk.trial, walk.problem], ["light", ""])
-	for wrong: Array in [["--at"], ["--look", "north"], ["mirrormere"], ["--trial"], ["--trial", "beach"]]:
+	for wrong: Array in [["--at"], ["--look", "north"], ["mirrormere"], ["--trial", "light"]]:
 		walk.problem = ""
 		walk._read_arguments(PackedStringArray(wrong))
 		assert_string_contains(walk.problem, "--at PLACE|X,Z", str(wrong))

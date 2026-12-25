@@ -1,9 +1,9 @@
 extends GutTest
 ## The painterly prop shader (scenes/world/painterly_prop.gdshader, #85;
-## docs/design/art-direction.md): an albedo, a subtle normal map for broad
-## forms, and the banded light characters use too
-## (scenes/shaders/painterly_light.gdshaderinc), without the characters' skin
-## scatter, vertex-colour occlusion or body zones.
+## docs/design/art-direction.md): an albedo, a normal map and how the material
+## answers the light, which is the one that everything shares (#317;
+## scenes/shaders/painterly_light.gdshaderinc), without the characters'
+## vertex-colour occlusion or body zones.
 ##
 ## The uniform checks read the shader's uniform list, which Godot fills under
 ## --headless too. Instance uniforms (the characters' hidden_zones) are not in
@@ -24,23 +24,12 @@ extends GutTest
 const SHADER := preload("res://scenes/world/painterly_prop.gdshader")
 const LIGHT_INCLUDE := "res://scenes/shaders/painterly_light.gdshaderinc"
 const CHARACTER_INCLUDE := "res://scenes/characters/painterly.gdshaderinc"
-const CHARACTER_SHADERS: Array[String] = [
-	"res://scenes/characters/painterly.gdshader",
-	"res://scenes/characters/painterly_cutout.gdshader",
-	"res://scenes/characters/painterly_eye.gdshader",
-	"res://scenes/characters/painterly_gear.gdshader",
-]
+const SURFACE_INCLUDE := "res://scenes/shaders/painterly_surface_light.gdshaderinc"
 const CRATE := preload("res://scenes/world/props/crate_big.tscn")
 const ENVIRONMENT := preload("res://scenes/env/world_environment.tscn")
 
-## The uniforms of the shared banded light.
-const LIGHT_UNIFORMS: Array[String] = [
-	"bands", "band_softness", "wrap", "shadow_floor",
-	"rim_color", "rim_strength", "rim_width", "highlight_strength", "highlight_size",
-	"gi_fill_color", "gi_fill_strength", "gi_fill_night", "gi_fill_night_end",
-]
 ## The characters' own uniforms, which a prop must not have.
-const CHARACTER_ONLY: Array[String] = ["scatter_color", "scatter_strength", "ao_strength", "hidden_zones"]
+const CHARACTER_ONLY: Array[String] = ["ao_strength", "hidden_zones"]
 
 ## The look test: one panel per crate, side by side.
 ## The camera is orthographic, VIEW_HEIGHT metres high, so the crates are
@@ -75,39 +64,16 @@ func test_the_prop_shader_has_an_albedo_and_a_normal_map() -> void:
 	assert_string_contains(SHADER.code, "NORMAL_MAP_DEPTH = normal_strength", false)
 
 
-func test_the_normal_map_is_subtle_by_default() -> void:
-	var found := RegEx.create_from_string("uniform float normal_strength[^=]*=\\s*([0-9.]+)").search(SHADER.code)
-	assert_not_null(found, "normal_strength has a default")
-	if found:
-		assert_almost_eq(found.get_string(1).to_float(), 0.5, 0.0001, "normal_strength defaults low (broad forms only)")
-
-
 func test_the_prop_shader_has_none_of_the_character_only_parts() -> void:
 	var names := _uniform_names(SHADER)
 	for uniform in CHARACTER_ONLY:
 		assert_does_not_have(names, uniform, "the prop shader has no %s" % uniform)
 	# The code a prop compiles: its own and the shared light's.
-	var code := SHADER.code + _code(LIGHT_INCLUDE)
+	var code := SHADER.code + _code(LIGHT_INCLUDE) + _code(SURFACE_INCLUDE)
 	for uniform in CHARACTER_ONLY:
 		assert_false(code.contains(uniform), "no %s in the prop shader's code" % uniform)
 	assert_null(RegEx.create_from_string("\\bCOLOR\\b").search(code), "a prop reads no vertex colour")
 	assert_false(code.contains(CHARACTER_INCLUDE), "a prop doesn't include the character shader")
-
-
-func test_props_and_characters_share_the_banded_light() -> void:
-	assert_string_contains(SHADER.code, LIGHT_INCLUDE, false)
-	assert_string_contains(_code(CHARACTER_INCLUDE), LIGHT_INCLUDE, false)
-	var prop_names := _uniform_names(SHADER)
-	for path in CHARACTER_SHADERS:
-		var names := _uniform_names(load(path) as Shader)
-		for uniform in LIGHT_UNIFORMS:
-			assert_has(names, uniform, "%s has %s" % [path.get_file(), uniform])
-			assert_has(prop_names, uniform, "the prop shader has %s" % uniform)
-		for uniform in ["scatter_color", "scatter_strength", "ao_strength"]:
-			assert_has(names, uniform, "%s keeps its %s" % [path.get_file(), uniform])
-	# The light is declared once, in the shared include.
-	assert_false(_code(CHARACTER_INCLUDE).contains("uniform float bands"), "the characters don't declare their own bands")
-	assert_false(SHADER.code.contains("uniform float bands"), "nor does the prop shader")
 
 
 func test_a_crate_in_the_prop_shader_side_by_side() -> void:
@@ -119,7 +85,7 @@ func test_a_crate_in_the_prop_shader_side_by_side() -> void:
 	var environment := ENVIRONMENT.instantiate()
 	viewport.add_child(environment)
 	# The sun from the left, a little in front and above, so the crate's
-	# front and top fall in different bands.
+	# front and top are lit differently.
 	var sun: DirectionalLight3D = environment.get_node("Sun")
 	sun.shadow_enabled = false
 	sun.basis = Basis.looking_at(Vector3(1.0, -0.55, -0.45))

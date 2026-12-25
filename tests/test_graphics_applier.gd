@@ -79,6 +79,15 @@ func test_a_techniques_level_reaches_the_renderer() -> void:
 	assert_false(ProjectSettings.get_setting(CONTACT + "enabled"))
 
 
+func test_the_light_under_the_skin_goes_off_with_the_low_preset() -> void:
+	var state: Dictionary = _settings.applier.renderer_state
+	for level: String in GraphicsApplier.SKIN_LIGHT:
+		_settings.set_value("skin_light", level)
+		assert_eq(state.get("skin_light", GraphicsApplier.SKIN_LIGHT.low), GraphicsApplier.SKIN_LIGHT[level], level)
+	_settings.set_values(SettingsCatalog.PRESETS.low)
+	assert_eq(state.skin_light, RenderingServer.SUB_SURFACE_SCATTERING_QUALITY_DISABLED)
+
+
 func test_shadow_quality_sets_the_atlas_the_filter_and_the_suns_splits() -> void:
 	var state: Dictionary = _settings.applier.renderer_state
 	var lamp_atlas := _root.positional_shadow_atlas_size

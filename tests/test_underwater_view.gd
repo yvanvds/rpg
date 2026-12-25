@@ -157,7 +157,8 @@ func test_the_sea_has_its_own_colours() -> void:
 		assert_string_contains(code, line, "change UnderwaterView._look_of_sea() with it")
 
 
-## Hair is see-through to the renderer, so its shader puts the water before it itself.
+## Hair, brows, lashes and glass are see-through to the renderer, so
+## their shaders put the water before them themselves.
 func test_what_is_see_through_gets_the_water_too() -> void:
 	assert_true(_look_from(LAKE_AT + Vector3.UP))
 	assert_eq(_view.see_through[0], _shows("takes"))
@@ -166,7 +167,8 @@ func test_what_is_see_through_gets_the_water_too() -> void:
 	assert_eq(_view.see_through, [Vector3.ZERO, Vector3.ZERO] as Array[Vector3], "above water nothing changes")
 	for id: String in ["water_takes", "water_light"]:
 		assert_eq(ProjectSettings.get_setting("shader_globals/" + id).value, Vector3.ZERO)
-	assert_string_contains((load("res://scenes/characters/painterly_hair_strands.gdshaderinc") as ShaderInclude).code, "in_water(VERTEX)")
+	for id: String in ["characters/painterly_hair_strands", "characters/painterly_cutout", "world/painterly_glass"]:
+		assert_string_contains((load("res://scenes/%s.gdshader" % id) as Shader).code, "in_water(VERTEX)", id)
 
 
 func test_a_river_becomes_the_sea_gradually() -> void:

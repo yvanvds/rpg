@@ -38,7 +38,8 @@ The files:
   from the nearest body face), and every body blend shape that moves the
   piece by more than SHAPE_EPSILON is reproduced on it as a shape key of the
   same name, made by binding the piece to the body with Surface Deform and
-  evaluating the body at each shape (the race-only shapes included). So the
+  evaluating the body at each shape (the race-only shapes included), without
+  the small bumps of the skin (calming()). So the
   game drives a piece's shapes with the same weights as the body's. Rigid
   pieces (slot "head") keep the neutral head's space: the game puts them on
   the head bone (by its bind pose), so they follow the head-size bone scale
@@ -127,12 +128,14 @@ BODY_REACH = 0.1
 # A body shape that moves no vertex of a soft piece by more than this
 # (metres) is left off it.
 SHAPE_EPSILON = 0.0001
+# How far around (metres) a shape's movement is averaged: a piece follows a
+# broad chest, and not the small bumps of the skin (#317).
+CALM_REACH = 0.018
 # Bones a soft piece's vertex may follow, as glTF allows four by default.
 MAX_INFLUENCES = 4
 
 # The textures (bake_textures()).
 TEXTURE_SIZE = 512
-BAKE_MARGIN = 8
 BAKE_SAMPLES = 32
 AO_DISTANCE = 0.08
 AO_STRENGTH = 0.55
@@ -285,10 +288,28 @@ def skin_to_body(piece, armature, body):
     deform.object = armature
 
 
+def calming(mesh):
+    """What calms a movement of [mesh]'s vertices (a vector each) when it is
+    multiplied with it: every vertex then moves as those within about
+    CALM_REACH of it do, on either side of the piece, so its lining stays
+    under it."""
+    points = numpy.empty(len(mesh.vertices) * 3, dtype=numpy.float32)
+    mesh.vertices.foreach_get("co", points)
+    points = points.reshape(-1, 3)
+    normals = numpy.empty(len(mesh.vertices) * 3, dtype=numpy.float32)
+    mesh.vertices.foreach_get("normal", normals)
+    normals = normals.reshape(-1, 3)
+    squares = (points ** 2).sum(axis=1)
+    apart = squares[:, None] + squares[None, :] - 2.0 * points @ points.T
+    # The arm by the chest is near it too, and does not lie as it does.
+    weights = numpy.exp(-0.5 * numpy.maximum(apart, 0.0) / CALM_REACH ** 2) * numpy.abs(normals @ normals.T)
+    return weights / weights.sum(axis=1, keepdims=True)
+
+
 def add_body_shapes(piece, body):
     """Reproduces every body blend shape that moves [piece] as a shape key
-    on it, through a Surface Deform bound to the neutral body. Returns the
-    names of the shapes kept."""
+    on it, through a Surface Deform bound to the neutral body, and calming().
+    Returns the names of the shapes kept."""
     keys = body.data.shape_keys.key_blocks
     for key in keys:
         key.value = 0.0
@@ -309,6 +330,7 @@ def add_body_shapes(piece, body):
 
     base = body_build.coords(piece.data)
     body_base = body_build.coords(body.data)
+    calm = calming(piece.data)
     shapes = {}
     for key in keys[1:]:
         key.value = 1.0
@@ -324,7 +346,7 @@ def add_body_shapes(piece, body):
             fail(f"{piece.name}: body shape {key.name} moves the piece by {moved * 1000:.0f} mm, more than "
                  f"the body ({limit * 1000:.0f} mm allowed): the Surface Deform bind is broken")
         if moved > SHAPE_EPSILON:
-            shapes[key.name] = shaped
+            shapes[key.name] = base + calm @ (shaped - base)
     bpy.context.view_layer.update()
     piece.modifiers.remove(deform)
     for modifier in piece.modifiers:
@@ -504,7 +526,10 @@ def bake_pass(piece, image, kind, materials):
         target.image = image
         nodes.active = target
     activate(piece)
-    settings = {"type": kind, "margin": BAKE_MARGIN, "use_clear": True}
+    settings = {"type": kind, "use_clear": True,
+                # Past its islands a bake goes on as at their edges, over the whole texture: else a narrow gap
+                # between two of them shows as a black slit.
+                "margin": image.size[0], "margin_type": "EXTEND"}
     if kind == "DIFFUSE":
         settings["pass_filter"] = {"COLOR"}
     bpy.ops.object.bake(**settings)

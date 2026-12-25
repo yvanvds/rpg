@@ -69,6 +69,9 @@ const REVIEWS := "res://tools/asset_reviews.json"
 const REVIEW_TAGS := "res://tools/asset_pipeline/review_tags.json"
 const BATCHES_DIR := "res://asset_batches/"
 const CLEANUP_SUFFIXES: Array[String] = [".glb", "_albedo.png", "_normal.png", "_condition.png"]
+## The props that are built in more detail, and the files of each.
+const DETAILED := "res://tools/blender/build_detailed_props.py"
+const DETAILED_SUFFIXES: Array[String] = [".glb", "_albedo.webp", "_normal.webp", "_surface.webp", "_condition.webp"]
 ## How far a generated model's longest side may be off its batch's size_m, and
 ## its middle to the side of its origin, as a share of size_m: the cleanup drops
 ## loose fragments after it has scaled and placed the model.
@@ -536,6 +539,9 @@ static func base_body(gltf: Dictionary, report: Report) -> void:
 ## manifest [param entry]: its four files, its textures beside it, its levels of
 ## detail within its batch's ceiling, its size and its origin.
 static func generated(path: String, entry: Dictionary, report: Report) -> void:
+	if entry.get("tool") == DETAILED:
+		detailed(path, entry, report)
+		return
 	var stem := path.get_basename()
 	for suffix in CLEANUP_SUFFIXES:
 		report.expect(FileAccess.file_exists(stem + suffix), "%s is missing" % (stem + suffix).get_file())
@@ -556,6 +562,35 @@ static func generated(path: String, entry: Dictionary, report: Report) -> void:
 			model.free()
 	if entry.get("status") == "approved":
 		_kept(entry, report)
+
+
+## A prop tools/blender/build_detailed_props.py wrote to [param path], with its
+## manifest [param entry]: its files, its materials beside it, its size and its
+## origin. Its triangles are noted: how many it has is for its tool to say, and
+## Godot makes its levels of detail.
+static func detailed(path: String, entry: Dictionary, report: Report) -> void:
+	for suffix in DETAILED_SUFFIXES:
+		report.expect(FileAccess.file_exists(path.get_basename() + suffix), "%s is missing" % (path.get_basename() + suffix).get_file())
+	report.expect(glb_json(path).get("images", []).is_empty(), "it has textures of its own, not its material's")
+	var wanted := batch_asset(entry)
+	if not report.expect(not wanted.is_empty(), "its batch %s has no asset %s" % [entry.get("batch"), entry.get("id")]):
+		return
+	var model := load_model(path)
+	if not report.expect(model != null, "its model does not load"):
+		return
+	var box := AABB()
+	var triangles := 0
+	for instance in _meshes(model):
+		var own := _placed(instance, model) * instance.mesh.get_aabb()
+		box = own if triangles == 0 else box.merge(own)
+		triangles += _triangles(instance.mesh)
+		for surface in instance.mesh.get_surface_count():
+			var material := instance.mesh.surface_get_material(surface)
+			report.expect(material is ShaderMaterial and material.resource_path.begins_with(path.get_basename()),
+					"its material \"%s\" is not one beside it" % instance.mesh.surface_get_name(surface))
+	report.note("%d triangles, %.2f x %.2f x %.2f m" % [triangles, box.size.x, box.size.y, box.size.z])
+	_size_and_origin(box, wanted, report)
+	model.free()
 
 
 ## The asset [param entry] (of the manifest) names in its batch file, with what
@@ -587,6 +622,11 @@ static func generated_model(model: Node3D, wanted: Dictionary, report: Report) -
 	report.expect(counts[0] <= ceiling, "LOD0 has %d triangles, at most %d" % [counts[0], ceiling])
 	for lod in range(1, counts.size()):
 		report.expect(counts[lod] < counts[lod - 1], "LOD%d is not lighter than the one before" % lod)
+	_size_and_origin(box, wanted, report)
+
+
+## The model whose bounds are [param box] has the size and the origin its batch gives it ([param wanted]).
+static func _size_and_origin(box: AABB, wanted: Dictionary, report: Report) -> void:
 	var size: float = wanted.size_m
 	var longest := box.get_longest_axis_size()
 	report.expect(absf(longest - size) <= size * SIZE_OFF, "its longest side is %.2f m, not %.2f m" % [longest, size])

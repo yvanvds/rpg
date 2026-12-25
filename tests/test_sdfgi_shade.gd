@@ -18,9 +18,8 @@ const BASE_BODY := preload("res://scenes/characters/base_body.tscn")
 const ENVIRONMENT := preload("res://scenes/env/world_environment.tscn")
 const BARK := preload("res://scenes/world/painterly_prop.gdshader")
 const SHADERS: Array[String] = [
-	"res://scenes/characters/painterly.gdshaderinc",
+	"res://scenes/shaders/painterly_surface_light.gdshaderinc",
 	"res://scenes/characters/painterly_hair_strands.gdshader",
-	"res://scenes/world/painterly_prop.gdshader",
 	"res://scenes/world/painterly_foliage.gdshader",
 ]
 const SIZE := Vector2i(240, 320)
@@ -58,7 +57,7 @@ func test_every_painterly_shader_fills_the_shade() -> void:
 		assert_true(FileAccess.get_file_as_string(path).contains(
 				"DIFFUSE_LIGHT += painterly_gi_fill(light, LIGHT_IS_DIRECTIONAL)"), path)
 		assert_true(FileAccess.get_file_as_string(path).contains(
-				"vec3 light = painterly_light(LIGHT_COLOR, LIGHT_IS_DIRECTIONAL, SPECULAR_AMOUNT);"), path)
+				"vec3 light = painterly_light(LIGHT_COLOR, LIGHT_IS_DIRECTIONAL, SPECULAR_AMOUNT)"), path)
 
 
 ## The night's part of the painterly fill (#254) is for moonlight: by day and
