@@ -374,12 +374,14 @@ says what else is meant for it. Characters, props and foliage follow
   longer than an arm. Judge ground at eye level, with a person in the picture.
 - **Ground textures come from CC0 scans first**, simplified and recoloured
   ([The ground's textures](world-building.md#the-grounds-textures)). The owner approved the
-  look of three of them on 2026-12-25 (#282), as the recipe for the others (#305).
+  look of three of them on 2026-12-25 (#282), as the recipe for the others (#305), and later that day
+  all of them.
 
 ## The painterly light
 
 One light for skin, eyes, hair, gear, underwear, props and foliage: tried out on 2026-12-25 (#284), approved by
-the owner that day ("the new light works much better, keep it"), and rolled out in #317. It replaced
+the owner that day ("the new light works much better, keep it"), and rolled out in #317, whose
+rebuilt assets the owner approved the same day. It replaced
 light that fell off in a few hard steps on every material alike.
 
 ![Skin, hair, iron, leather, wood and brass in the sun, the shade, at dusk and by lamplight](../images/painterly_light.jpg)
