@@ -11,6 +11,10 @@ extends SceneTree
 ## - "talk": the player walks up to Marta from the side and talks with her: a long
 ##   answer, a silence, a short answer, and one the player walks away from (#310).
 ##   Brannoc is beside them.
+## - "gesture", "gesture_beard" and "gesture_elf": a talk with Marta, Brannoc and Elowen
+##   from close by, from head to foot, to see that only the hands go up as they speak
+##   (#312): a long answer, one that comes in as fast as the real model's (1.5 s), one
+##   that begins as the hands still sink, and one the player walks away from.
 ## - "moods", "moods_beard" and "moods_elf": a talk with Marta, Brannoc and Elowen through
 ##   three moods each, from close by.
 ## - "moods_game": Marta's again, as the player sees it, with the panel.
@@ -36,7 +40,7 @@ extends SceneTree
 const VILLAGE := preload("res://scenes/world/village.tscn")
 const SAVE_ROOT := "user://gaze_look_test_saves"
 const FPS := 30
-const SCENES: Array[String] = ["pass", "near", "stroll", "talk", "moods", "moods_beard", "moods_elf", "moods_game",
+const SCENES: Array[String] = ["pass", "near", "stroll", "talk", "gesture", "gesture_beard", "gesture_elf", "moods", "moods_beard", "moods_elf", "moods_game",
 		"company", "evening"]
 ## Someone out of the way stands here, from the square's centre.
 const AWAY := Vector3(0.0, 0.0, -30.0)
@@ -202,6 +206,50 @@ func _talk() -> void:
 	await _record(0.5)
 	Input.action_press(&"move_forward")
 	await _record(3.5)
+
+
+func _gesture() -> void:
+	await _gesture_through("marta")
+
+
+func _gesture_beard() -> void:
+	await _gesture_through("brannoc")
+
+
+func _gesture_elf() -> void:
+	await _gesture_through("elowen")
+
+
+func _gesture_through(id: String) -> void:
+	var provider := FilmProvider.new()
+	_village.add_child(provider)
+	for reply: Array in [["Good day to you! Sit down, there is stew.", 4.5], ["Aye, it is hot enough.", 1.5],
+			["That it is.", 1.5], ["Safe travels, then, and mind the road.", 5.0]]:
+		provider.replies.append({"text": JSON.stringify({"mood": "happy", "speech": reply[0], "actions": []}, "", false),
+				"delay_sec": reply[1]})
+	_village.conversation.provider = provider
+	for npc: Npc in _village.npc_spawner.get_npcs():
+		_stand(npc.npc_id, AWAY + ALONG * 3.0 * npc.get_index(), Vector3.BACK)
+	var npc: Npc = _village.npc_spawner.get_npc(id)
+	npc.nameplate_range = 0.0
+	_stand(id, Vector3(0.0, 0.0, -2.0), Vector3.BACK)
+	_put_player(Vector3(0.0, 0.0, -0.4), Vector3.FORWARD)
+	_look_from(Vector3(2.3, 1.3, -0.5), Vector3(0.1, 0.95, -1.8), 48.0)
+	await _record(0.5)
+	_village.conversation.open(npc, _player)
+	_village.conversation.visible = false
+	_camera.current = true
+	await _record(1.5)
+	_village.conversation.send_message("Good day.")
+	await _record(6.0)
+	_village.conversation.send_message("Is it hot?")
+	await _record(3.15)  # Its gesture is just over: the hands are on their way down.
+	_village.conversation.send_message("Good stew.")
+	await _record(5.0)
+	_village.conversation.send_message("I must go.")
+	await _record(2.0)
+	_village.conversation.close()
+	await _record(2.0)
 
 
 func _moods() -> void:

@@ -191,7 +191,7 @@ func test_a_message_gets_the_scripted_reply_and_walk_to_happens_after_closing() 
 	assert_string_contains(transcript, "You: Could you meet me at the well?")
 	assert_string_contains(transcript, "Marta Hollyhock: To the well? Aye, I was going that way.")
 	assert_eq(_conversation.get_node("%MoodLabel").text, "happy")
-	assert_eq(_marta.current_animation, &"talk", "she gestures as she speaks")
+	assert_true(_marta.is_gesturing(), "she gestures as she speaks")
 	assert_false(transcript.contains("offer_quest"), "rejected actions are not shown to the player")
 	assert_false(transcript.contains("not supported"), "rejected actions are not shown to the player")
 	assert_eq(turn.rejected.size(), 1, "offer_quest was rejected")
@@ -277,18 +277,18 @@ func test_streamed_speech_shows_before_the_turn_is_done() -> void:
 func test_the_npc_gestures_only_while_it_speaks() -> void:
 	await _open_with(_marta)
 	await wait_seconds(0.5)
-	assert_eq(_marta.current_animation, &"idle", "nobody speaks yet")
+	assert_false(_marta.is_gesturing(), "nobody speaks yet")
 
 	# A long answer: she gestures until it is all there, longer than her clip takes.
 	_reply("Well now, the stew's on and the ale is cold, and that is all a body needs.", "happy", [], 2.5, true)
 	await _say("How is business?")
 	assert_true(await wait_until(_marta.is_speaking, TIMEOUT))
-	assert_eq(_marta.current_animation, &"talk")
+	assert_true(_marta.is_gesturing())
 	var turn := await _wait_turn()
 	assert_false(turn.fallback, turn.error)
 	assert_false(_marta.is_speaking(), "that was all")
 	await wait_physics_frames(5)
-	assert_eq(_marta.current_animation, &"idle", "she listens while the player types")
+	assert_false(_marta.is_gesturing(), "she listens while the player types")
 
 	# An answer that comes in at once: one whole gesture.
 	_reply("Aye.", "neutral", [], 0.05)
@@ -296,8 +296,38 @@ func test_the_npc_gestures_only_while_it_speaks() -> void:
 	await _wait_turn()
 	assert_false(_marta.is_speaking())
 	await wait_physics_frames(5)
-	assert_eq(_marta.current_animation, &"talk", "she gestures for a short answer too")
-	assert_true(await wait_until(func() -> bool: return _marta.current_animation == &"idle", 4.0), "once")
+	assert_true(_marta.is_gesturing(), "she gestures for a short answer too")
+	assert_true(await wait_until(func() -> bool: return not _marta.is_gesturing(), 4.0), "once")
+
+
+func test_the_npc_s_feet_stay_where_they_are_as_it_gestures() -> void:
+	await _open_with(_marta)
+	await wait_seconds(1.0)  # She has turned to the player.
+	var skeleton := Gaze.skeleton_of(_marta)
+	var feet: Array[int] = [skeleton.find_bone("LeftFoot"), skeleton.find_bone("RightFoot")]
+	var hand := skeleton.find_bone("RightHand")
+	var seen := {"feet": [], "furthest": 0.0, "low": INF, "high": -INF}
+	# As she is drawn: outside of its update a skeleton has the clip's pose.
+	var look := func() -> void:
+		var now := feet.map(func(bone: int) -> Vector3: return skeleton.get_bone_global_pose(bone).origin)
+		if seen.feet.is_empty():
+			seen.feet = now
+		for i in feet.size():
+			seen.furthest = maxf(seen.furthest, now[i].distance_to(seen.feet[i]))
+		seen.low = minf(seen.low, skeleton.get_bone_global_pose(hand).origin.y)
+		seen.high = maxf(seen.high, skeleton.get_bone_global_pose(hand).origin.y)
+	_marta.gaze.modification_processed.connect(look)
+	_reply("Aye.", "neutral", [], 0.05)
+	await _say("Is it hot?")
+	await _wait_turn()
+	assert_true(_marta.is_gesturing())
+	assert_true(await wait_until(func() -> bool: return not _marta.is_gesturing(), 4.0))
+	await wait_seconds(Gesture.BLEND_SEC + 0.2)
+	_marta.gaze.modification_processed.disconnect(look)
+	assert_eq(_marta.current_animation, &"idle", "on the idle's legs")
+	assert_gt(seen.high - seen.low, 0.1, "her hand goes up")
+	assert_lt(seen.furthest, 0.01, "and her feet stay")
+	assert_true(_marta.gaze.is_looking(), "she looks at the player meanwhile")
 
 
 func test_the_npc_stops_gesturing_when_the_talk_ends() -> void:
@@ -308,7 +338,7 @@ func test_the_npc_stops_gesturing_when_the_talk_ends() -> void:
 	_conversation.close()
 	assert_false(_marta.is_speaking())
 	await wait_physics_frames(5)
-	assert_ne(_marta.current_animation, &"talk", "not at nobody")
+	assert_false(_marta.is_gesturing(), "not at nobody")
 
 
 func test_the_npc_does_not_gesture_again_when_the_actions_have_come_in_too() -> void:
@@ -317,12 +347,12 @@ func test_the_npc_does_not_gesture_again_when_the_actions_have_come_in_too() -> 
 	_reply("Aye.", "neutral", [{"type": "offer_quest", "description": "Fetch glowcaps. ".repeat(60)}], 3.0, true)
 	await _say("Have you work for me?")
 	assert_true(await wait_until(_marta.is_speaking, TIMEOUT))
-	assert_true(await wait_until(func() -> bool: return _marta.current_animation == &"idle", 4.0))
+	assert_true(await wait_until(func() -> bool: return not _marta.is_gesturing(), 4.0))
 	assert_true(_conversation.busy, "the turn still runs")
 	var turn := await _wait_turn()
 	assert_false(turn.fallback, turn.error)
 	await wait_physics_frames(5)
-	assert_eq(_marta.current_animation, &"idle", "she has said it already")
+	assert_false(_marta.is_gesturing(), "she has said it already")
 
 
 func test_the_npc_falls_silent_when_no_more_speech_comes_in() -> void:

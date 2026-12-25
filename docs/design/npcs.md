@@ -164,9 +164,19 @@ An NPC gestures when it speaks, not all through a talk (#310). `Npc.speak()` and
 - **The gesture lasts as long as the speech**, but at least once through its clip (2.9 s), so that
   a short answer has a whole one. It rises out of the idle and sinks back into it in half a
   second each.
+- **Only the upper body gestures** (#312, [`Gesture`](../../scripts/characters/gesture.gd)): the
+  arms and hands take the talk clip's pose, and the hips and legs go on with the idle, so that the
+  feet stay where they are. The back keeps the idle's upright posture and only moves along a
+  little, as the talk clip stands bent forward with the hips turned; the arms are turned down
+  by as much as it bends, so that the hands stay at the waist. The
+  [gaze](#looking-at-people) turns the head over both.
+- **A KayKit stand-in** (Fizzwick) has no such split: he plays his whole cheer clip, once.
 - **While the player types or the NPC thinks** it stands in its idle and looks at the player.
 - **When the talk ends**, the gesture ends too, also halfway.
 - **0.6 s without new speech** counts as silence: a reply's actions come in after its words.
+
+To judge it by eye: the scenes `gesture`, `gesture_beard` and `gesture_elf` of
+`tools/render_gaze_look_test.gd`.
 
 ### Moods and speech
 
