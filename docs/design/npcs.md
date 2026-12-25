@@ -168,6 +168,22 @@ An NPC gestures when it speaks, not all through a talk (#310). `Npc.speak()` and
 - **When the talk ends**, the gesture ends too, also halfway.
 - **0.6 s without new speech** counts as silence: a reply's actions come in after its words.
 
+### Moods and speech
+
+The face of an NPC on the base body shows what it feels and that it speaks (#286;
+[Faces that live](player-character.md#faces-that-live)).
+
+- **In a talk** it shows the mood of the turn (`Npc.show_mood()`), from the moment the reply starts
+  to stream in: the mood is the first thing in the [reply](runtime-ai.md#npc-turn-protocol). It
+  holds it, more lightly, until the next turn's.
+- **The mouth moves while speech comes in** (`Npc.is_speaking()`) and stops with it. A reply that
+  comes in at once shows no moving mouth, and the gesture, which is played out, goes on after it.
+- **At rest** the face lightly shows what the NPC makes of the player: happy when it is fond of
+  them (an attitude of 18 or more), and annoyed, or afraid if it last was, when it is
+  [wary](#looking-at-people). Otherwise it shows the sheet's `resting_mood`: Marta's is happy,
+  Brannoc's annoyed and Elowen's sad. A neutral mood in a talk is this face too, and so is an
+  unknown one.
+
 ## Every resident has a full sheet
 
 **Decided on 2026-12-22 (#250). Only Mossbrook's four are written.**

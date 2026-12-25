@@ -232,6 +232,18 @@ func test_an_npc_may_have_no_secrets_but_must_say_so() -> void:
 	]))
 
 
+func test_a_resting_mood_is_one_an_npc_can_show() -> void:
+	var world := _load(VALID_DIR)
+	var npc: Dictionary = world.get_npc("bo").duplicate(true)
+	npc.resting_mood = "sad"
+	world._check_npc_refs("npcs/bo.json", npc)
+	assert_eq(world.errors, PackedStringArray())
+	npc.resting_mood = "hangry"
+	world._check_npc_refs("npcs/bo.json", npc)
+	assert_eq(world.errors.size(), 1)
+	assert_string_contains(world.errors[0], "npcs/bo.json: unknown \"resting_mood\" \"hangry\" (expected one of neutral,")
+
+
 func test_a_valid_body_loads() -> void:
 	var world := _load(VALID_DIR)
 	assert_eq(world.errors, PackedStringArray())

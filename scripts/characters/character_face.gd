@@ -3,7 +3,7 @@ extends RefCounted
 ## Moves the face of a character on the base body, live or baked: its expression
 ## shapes and its eyes (docs/design/player-character.md, "Faces that move"; #285).
 ## It only sets a face; what moves it over time (blinks, moods, talking) is up to
-## the caller.
+## the caller: in the game a [FaceLife].
 ##
 ## [codeblock]
 ## var face := CharacterFace.of(model)       # Null for a KayKit model.
@@ -116,6 +116,14 @@ func set_shapes(weights: Dictionary) -> void:
 	for shape: StringName in weights:
 		_keep(shape, weights[shape])
 	_write()
+
+
+## [method set_shapes] and [method turn_eyes] in one go, for a face that moves all the time.
+func set_face(weights: Dictionary, eyes: Vector2) -> void:
+	_weights.clear()
+	for shape: StringName in weights:
+		_keep(shape, weights[shape])
+	turn_eyes(eyes)
 
 
 ## Sets one shape and leaves the others.

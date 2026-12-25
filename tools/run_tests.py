@@ -239,6 +239,7 @@ SECONDS = {
     "tests/test_conversation.gd": 28,
     "tests/test_conversation_dialogue.gd": 8,
     "tests/test_crafting_village.gd": 4,
+    "tests/test_face_life_village.gd": 14,
     "tests/test_gaze_village.gd": 20,
     "tests/test_hearing_village.gd": 27,
     "tests/test_inventory_recipe_book_village.gd": 5,

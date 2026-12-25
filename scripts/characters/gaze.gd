@@ -20,8 +20,9 @@ extends SkeletonModifier3D
 ## The clip's own small movements of the head (a nod, the idle's breathing) stay on
 ## top: the turn is measured from where the clip has held the head lately.
 ##
-## It leaves the eyes alone: [CharacterFace] turns them, and nothing calls it for that
-## yet (#286). [member left_for_eyes] is what the head leaves to them.
+## The eyes are turned by a [FaceLife] (#286), which asks [method for_eyes] where to: they
+## get there first, and turn back in the head as it follows. [member tilt] leans the head to
+## one side, for a mood.
 ##
 ## Godot's LookAtModifier3D turns one bone. Two of them, on the neck and the head,
 ## made the head jump by over 20 degrees in one frame as a target went round the
@@ -32,12 +33,12 @@ const CHEST := &"UpperChest"
 const NECK := &"Neck"
 const HEAD := &"Head"
 ## The middle between the eyes, in the head bone's space, in metres.
-const EYES := Vector3(0.0, 0.032, 0.246)
+const EYES := Vector3(0.0, 0.07, 0.075)
 ## How far above a KayKit model's head joint its eyes are.
 const KAYKIT_EYES := 0.35
 ## The way the face looks, above the head bone's forward axis. (The bind pose has
 ## the chin up, and the eyes level.)
-const FACE_PITCH := deg_to_rad(10.0)
+const FACE_PITCH := deg_to_rad(14.0)
 
 ## How far the face turns to the side from the chest, and up and down from level.
 const MAX_YAW := deg_to_rad(65.0)
@@ -63,12 +64,18 @@ const MAX_SPEED := deg_to_rad(200.0)
 ## How long, in seconds, the clip holds the head somewhere else before the turn
 ## makes up for it.
 const CLIP_SETTLE_SEC := 1.0
+## The rate the head leans to one side at.
+const TILT_RATE := 3.0
+## Where the eyes look when they look at nothing: how far up from level.
+const AHEAD_PITCH := deg_to_rad(-4.0)
 ## Less than this, in radians (and radians per second), is no turn.
 const STILL := 0.0005
 
 ## What the head leaves to the eyes, as yaw (to the character's left) and pitch (up)
 ## from the head bone's forward axis, in radians; zero when nothing is looked at.
 var left_for_eyes := Vector2.ZERO
+## How far the head leans to the character's left, in radians. It gets there gently.
+var tilt := 0.0
 
 var _target := Vector3.ZERO
 var _looking := false
@@ -81,6 +88,9 @@ var _speed := Vector2.ZERO
 ## Where the clip has held the face lately, as yaw and pitch.
 var _clip := Vector2.ZERO
 var _at_rest := true
+var _leaning := 0.0
+## How far up the head bone's forward axis points.
+var _head_pitch := 0.0
 var _chest := -1
 var _neck := -1
 var _head := -1
@@ -149,13 +159,21 @@ func get_turn() -> Vector2:
 	return _turn
 
 
+## Where the eyes have to turn to from the head bone's forward axis, as yaw and pitch in
+## radians: to what is looked at, or else ahead, about level.
+func for_eyes() -> Vector2:
+	return left_for_eyes if is_looking() else Vector2(0.0, AHEAD_PITCH - _head_pitch)
+
+
 func _process_modification_with_delta(delta: float) -> void:
-	if _at_rest and not _looking:
-		return
 	var skeleton := get_skeleton()
 	if skeleton == null or not _find_bones(skeleton):
 		return
 	var head := skeleton.get_bone_global_pose(_head)
+	_leaning = lerpf(_leaning, tilt, 1.0 - exp(-TILT_RATE * delta))
+	if _at_rest and not _looking and absf(_leaning) < STILL:
+		_head_pitch = angles_of(head.basis.z).y
+		return
 	var clip := angles_of(head.basis * _face_axis())
 	_clip = clip if _at_rest else _clip + (clip - _clip) * (1.0 - exp(-delta / CLIP_SETTLE_SEC))
 
@@ -168,11 +186,12 @@ func _process_modification_with_delta(delta: float) -> void:
 		var room := lerpf(1.0, PITCH_AT_SIDE, absf(side) / MAX_YAW)
 		wanted = Vector2(side, clampf(aim.y, -MAX_DOWN * room, MAX_UP * room)) - _clip
 	_spring(wanted, _quickness if is_looking() else RETURN_QUICKNESS, delta)
-	_at_rest = not is_looking() and _turn.length() < STILL and _speed.length() < STILL
+	_at_rest = not is_looking() and _turn.length() < STILL and _speed.length() < STILL and absf(_leaning) < STILL
 	if _at_rest:
 		_turn = Vector2.ZERO
 		_speed = Vector2.ZERO
 		left_for_eyes = Vector2.ZERO
+		_head_pitch = angles_of(head.basis.z).y
 		return
 
 	# Within the neck's limits, wherever the clip has the chest; but never against
@@ -184,9 +203,14 @@ func _process_modification_with_delta(delta: float) -> void:
 	var from := _facing(clip).inverse()
 	_set_global_basis(skeleton, _neck,
 			_facing(clip.lerp(face, NECK_SHARE)) * from * skeleton.get_bone_global_pose(_neck).basis)
-	var turned := _facing(face) * from * head.basis
+	var facing := _facing(face)
+	var turned := Basis(facing.z, -_leaning) * facing * from * head.basis
 	_set_global_basis(skeleton, _head, turned)
-	left_for_eyes = angles_of(turned.inverse() * to_target) if is_looking() else Vector2.ZERO
+	_head_pitch = angles_of(turned.z).y
+	left_for_eyes = Vector2.ZERO
+	if is_looking():
+		var from_eyes := to_target + Vector3.UP * EYES.y - turned.orthonormalized() * EYES
+		left_for_eyes = angles_of(turned.inverse() * from_eyes)
 
 
 ## Moves the turn towards [param wanted] by a critically damped spring of rate

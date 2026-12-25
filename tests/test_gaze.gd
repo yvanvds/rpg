@@ -189,6 +189,61 @@ func test_what_the_head_leaves_to_the_eyes() -> void:
 	assert_almost_eq(rad_to_deg(_gaze.left_for_eyes.x), 90.0 - rad_to_deg(Gaze.MAX_YAW), 6.0, "the rest, past its limit")
 
 
+func test_the_eyes_look_right_at_the_point() -> void:
+	var face := CharacterFace.of(_model)
+	for yaw_deg: float in [-50.0, 0.0, 30.0]:
+		var point := _around(deg_to_rad(yaw_deg), 1.5)
+		_gaze.look_at_point(point)
+		_settle()
+		face.turn_eyes(_gaze.for_eyes())
+		var middle := Vector3.ZERO
+		var way := Vector3.ZERO
+		for name in CharacterFace.EYE_BONES:
+			var bone := _skeleton.find_bone(name)
+			var pose := _skeleton.get_bone_global_pose(bone)
+			middle += pose.origin * 0.5
+			way += pose.basis * _skeleton.get_bone_rest(bone).basis.inverse() * Vector3.BACK
+		assert_lt(middle.distance_to(Gaze.eyes_on(_skeleton)), 0.015, "that is where the eyes are")
+		assert_lt(rad_to_deg(way.angle_to(point - middle)), 2.0, "at %d degrees" % yaw_deg)
+
+
+func test_the_eyes_are_there_before_the_head() -> void:
+	_step()
+	_gaze.look_at_point(_around(deg_to_rad(40.0)))
+	_step()
+	var first := _gaze.for_eyes().x
+	_settle()
+	assert_gt(rad_to_deg(first), 35.0, "all of the way is the eyes'")
+	assert_lt(rad_to_deg(absf(_gaze.for_eyes().x)), 3.0, "and the head has taken it over")
+
+
+func test_eyes_that_look_at_nothing_look_ahead() -> void:
+	# The idle has the head bent forward.
+	_step()
+	var head := _skeleton.get_bone_global_pose(_skeleton.find_bone("Head")).basis
+	var way := head * Gaze._facing(_gaze.for_eyes()) * Vector3.BACK
+	assert_almost_eq(Gaze.angles_of(way).y, Gaze.AHEAD_PITCH, 0.01)
+
+
+func test_the_head_leans_to_a_side_and_back() -> void:
+	for looks: bool in [false, true]:
+		if looks:
+			_gaze.look_at_point(_around(0.3))
+		_settle()
+		var ear := func() -> float:
+			return rad_to_deg(asin(_skeleton.get_bone_global_pose(_skeleton.find_bone("Head")).basis.x.y))
+		_step()
+		var before: float = ear.call()
+		var face := _face()
+		_gaze.tilt = 0.14
+		_settle()
+		assert_almost_eq(ear.call() - before, -rad_to_deg(0.14), 1.5, "to its left")
+		assert_lt(rad_to_deg(_face().angle_to(face)), 4.0, "it still looks there")
+		_gaze.tilt = 0.0
+		_settle()
+		assert_almost_eq(ear.call(), before, 1.5)
+
+
 func test_a_kaykit_model_has_no_gaze_but_eyes_to_look_at() -> void:
 	var kaykit: Node3D = load(NpcBody.kaykit_path({"model": "Rogue"})).instantiate()
 	add_child_autofree(kaykit)

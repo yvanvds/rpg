@@ -149,6 +149,8 @@ var _neck_height := BASE_NECK_HEIGHT
 ## The model's skeleton, and what turns its head.
 var _skeleton: Skeleton3D
 var _gaze: Gaze
+## What moves its face: blinks and the eyes (#286).
+var _face_life: FaceLife
 ## Whom the player looks at ([method watch]), or null.
 var _watched: Node3D
 var _body_size := 1.0
@@ -222,6 +224,15 @@ func _unhandled_input(event: InputEvent) -> void:
 	else:
 		return
 	get_viewport().set_input_as_handled()
+
+
+func _process(delta: float) -> void:
+	if _face_life == null:
+		return
+	if _visual.visible and FaceLife.is_seen(self, _face_life.is_awake()):
+		_face_life.step(delta, _gaze.for_eyes(), _gaze.is_looking(), false)
+	else:
+		_face_life.sleep()
 
 
 func _physics_process(delta: float) -> void:
@@ -715,6 +726,8 @@ func _measure_body() -> void:
 	var model := get_model() if _visual.get_child_count() > 0 else null
 	_skeleton = Gaze.skeleton_of(model)
 	_gaze = Gaze.of(model)
+	var moving_face := CharacterFace.of(model)
+	_face_life = FaceLife.new(moving_face, hash("player")) if moving_face != null else null
 	if _skeleton == null:
 		return
 	_neck_height = _skeleton.get_bone_global_rest(_skeleton.find_bone(&"Neck")).origin.y

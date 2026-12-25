@@ -173,6 +173,8 @@ func test_an_npc_s_face_can_be_moved_while_it_looks_at_the_player() -> void:
 	_player.velocity = Vector3.ZERO
 	assert_true(await wait_until(func() -> bool: return brannoc.gaze.is_looking(), 8.0))
 	await wait_seconds(2.0)
+	assert_gt(CharacterFace.of(brannoc).get_eyes().length(), 0.02, "his eyes look at them too (#286)")
+	brannoc.set_process(false)  # What moves it by itself.
 	var face := CharacterFace.of(brannoc)
 	var skeleton := Gaze.skeleton_of(brannoc)
 	var skin: MeshInstance3D = skeleton.get_node(ExpressionBake.FACE_MESH)
@@ -189,8 +191,7 @@ func test_an_npc_s_face_can_be_moved_while_it_looks_at_the_player() -> void:
 	var rest := skeleton.get_bone_rest(skeleton.find_bone(CharacterFace.EYE_BONES[0])).basis
 	assert_almost_eq(Gaze.angles_of(head.inverse() * eye * rest.inverse() * Vector3.BACK).x, -0.3, 0.01,
 			"the clip and the gaze leave the eyes where they were turned")
-	face.set_shapes({})
-	face.turn_eyes(Vector2.ZERO)
+	brannoc.set_process(true)
 
 
 func test_npcs_together_look_at_each_other() -> void:

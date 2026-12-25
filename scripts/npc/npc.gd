@@ -30,6 +30,10 @@ extends CharacterBody3D
 ## every bit of its speech that comes in and [method stop_speaking] when that is all,
 ## and [method is_speaking] tells whoever else goes by it.
 ##
+## Its face lives while the camera is near enough to see it (FaceLife, #286): it blinks, its
+## eyes move, its mouth moves while it speaks, and it shows the mood the Conversation gives it
+## ([method show_mood]), or else its face at rest.
+##
 ## Set up with [method setup] before it enters the tree; NpcSpawner does it.
 
 ## Emitted when the NPC reaches the place of a goal set with set_goal().
@@ -69,6 +73,13 @@ const BLEND_SEC := 0.2
 const GESTURE_BLEND_SEC := 0.5
 ## A line of sight to a face that ends this close to it, in metres, is free.
 const FACE_RADIUS := 0.15
+## How strongly the face at rest shows what the NPC is like, or makes of the player; and how
+## often, in seconds, it looks that up.
+const REST_STRENGTH := 0.25
+const WARY_STRENGTH := 0.4
+const REST_CHECK_SEC := 3.0
+## From how fond of the player on (NpcAttention.regard) that shows.
+const FOND := 0.3
 
 @export_group("Movement")
 ## The base body's speed walking to a place, in m/s. Another body walks at
@@ -131,6 +142,8 @@ var appearance: CharacterAppearance = null
 ## Whom the NPC looks at, and what turns its head there; null for a KayKit stand-in.
 var attention: NpcAttention
 var gaze: Gaze
+## What moves its face; null for a KayKit stand-in.
+var face_life: FaceLife
 
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var _rng := RandomNumberGenerator.new()
@@ -158,6 +171,8 @@ var _speaking_left := 0.0
 var _gesture_left := 0.0
 ## Seconds until the NPC looks round again.
 var _look_round_in := 0.0
+## Seconds until the NPC's face at rest is looked up again.
+var _rest_check_in := 0.0
 
 @onready var agent: NavigationAgent3D = $NavigationAgent3D
 @onready var interactable: Interactable = $Interactable
@@ -187,6 +202,7 @@ func _ready() -> void:
 		nameplate.position.y = NpcBody.top(model) + nameplate_above_head
 		gaze = Gaze.of(model)
 		attention = NpcAttention.new(hash(npc_id + " looks"))
+		face_life = FaceLife.new(CharacterFace.of(model), hash(npc_id + " face"))
 		# Not everyone at the same moment.
 		_look_round_in = fposmod(hash(npc_id) * 0.001, LOOK_ROUND_SEC)
 	_skeleton = Gaze.skeleton_of(model)
@@ -362,6 +378,9 @@ func end_talk() -> void:
 	_gesture_left = 0.0
 	if attention != null:
 		attention.release()
+	if face_life != null:
+		face_life.relax()
+		_rest_check_in = 0.0
 	match _state_before_talk:
 		State.WALKING:
 			_walk_to_place(current_place)
@@ -395,6 +414,38 @@ func stop_speaking() -> void:
 ## Whether the NPC's speech is coming in now.
 func is_speaking() -> bool:
 	return _speaking_left > 0.0
+
+
+## Shows [param mood] (NpcBrain.MOODS) on the NPC's face for the rest of the talk, or until
+## the next one.
+func show_mood(mood: String) -> void:
+	if state == State.TALKING and face_life != null:
+		face_life.feel(mood)
+
+
+func _process(delta: float) -> void:
+	if face_life == null:
+		return
+	if not FaceLife.is_seen(self, face_life.is_awake()):
+		face_life.sleep()
+		return
+	_rest_check_in -= delta
+	if _rest_check_in <= 0.0:
+		_rest_check_in = REST_CHECK_SEC
+		_set_resting_face()
+	face_life.step(delta, gaze.for_eyes(), gaze.is_looking(), is_speaking())
+	gaze.tilt = face_life.get_tilt()
+
+
+## The face at rest goes by what the NPC makes of the player, or else by its sheet.
+func _set_resting_face() -> void:
+	var regard := NpcAttention.regard(npc_id, memory, village.events if village != null else null)
+	if regard.x > 0.0:
+		face_life.set_rest("afraid" if memory != null and memory.last_mood == "afraid" else "annoyed", WARY_STRENGTH)
+	elif regard.y >= FOND:
+		face_life.set_rest("happy", REST_STRENGTH * (1.0 + regard.y))
+	else:
+		face_life.set_rest(sheet.get("resting_mood", ""), REST_STRENGTH)
 
 
 func _physics_process(delta: float) -> void:

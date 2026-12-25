@@ -320,8 +320,8 @@ keeps at least 100 of its 1,000 characters.
 
 ```json
 {
-  "speech": "string",
   "mood": "neutral | happy | annoyed | angry | sad | afraid | curious",
+  "speech": "string",
   "attitude_delta": "number (optional)",
   "conduct": { "kind": "insult | threat | extortion | kindness", "severity": "1 to 3" },
   "will_tell": "no one | friends | everyone",
@@ -330,7 +330,9 @@ keeps at least 100 of its 1,000 characters.
 }
 ```
 
-`speech`, `mood` and `actions` are required. `attitude_delta` is how much the
+`mood`, `speech` and `actions` are required. The mood comes first, so that the NPC's
+face shows it while the speech streams in (#286); nothing breaks when a model answers in
+another order. `attitude_delta` is how much the
 exchange changed how the NPC feels about the player; the engine rounds it and
 bounds it (see [NPC memory](npcs.md#npc-memory)), and the prompt asks for a whole
 number from -10 to 10. It is a number rather than an integer in the schema so

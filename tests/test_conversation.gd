@@ -119,7 +119,7 @@ func _say(text: String) -> void:
 
 func _reply(speech: String, mood := "neutral", actions := [], delay_sec := 0.3, stream := false) -> void:
 	_fake.replies.append({
-		"text": JSON.stringify({"speech": speech, "mood": mood, "actions": actions}, "", false),  # The speech first.
+		"text": JSON.stringify({"mood": mood, "speech": speech, "actions": actions}, "", false),  # In this order.
 		"delay_sec": delay_sec,
 		"stream": stream,
 	})

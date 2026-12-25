@@ -1112,6 +1112,8 @@ as one line naming the file.
   (`[{"item_id", "count"}]`, each id a material or an item from `items/`),
   and optionally `model` (a KayKit Adventurers stand-in body: `Knight`,
   `Mage`, `Rogue` or `Barbarian`), `quest_giver` with a `quest_seed` idea,
+  `resting_mood` (one of the turn protocol's moods, which its
+  [face at rest](npcs.md#moods-and-speech) lightly shows)
   and `body` (#41): the NPC's look on the [base body](player-character.md).
   - `body` is a `CharacterAppearance` dict (`race`, `sliders`,
     `skin_color`, `eye_color`, and optionally `hair`, `beard` and

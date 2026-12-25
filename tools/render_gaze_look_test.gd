@@ -1,7 +1,7 @@
 extends SceneTree
-## Renders the gaze look test (#281): the NPCs of the real village looking at the
-## player who comes by, at each other and at the player's face in a talk, as frame
-## sequences for the owner to judge in motion.
+## Renders the gaze look test (#281) and the faces that live (#286): the NPCs of the real
+## village looking at the player who comes by, at each other and at the player's face in a
+## talk, and what their faces do, as frame sequences for the owner to judge in motion.
 ##
 ## The scenes ([constant SCENES]):
 ## - "pass": Marta, Brannoc and Elowen stand along the way in the square, and the
@@ -11,6 +11,9 @@ extends SceneTree
 ## - "talk": the player walks up to Marta from the side and talks with her: a long
 ##   answer, a silence, a short answer, and one the player walks away from (#310).
 ##   Brannoc is beside them.
+## - "moods", "moods_beard" and "moods_elf": a talk with Marta, Brannoc and Elowen through
+##   three moods each, from close by.
+## - "moods_game": Marta's again, as the player sees it, with the panel.
 ## - "company": Marta, Brannoc and Elowen stand together, with the player out of the
 ##   way.
 ## - "evening": the player walks to the tavern in the evening, where people are by
@@ -33,11 +36,16 @@ extends SceneTree
 const VILLAGE := preload("res://scenes/world/village.tscn")
 const SAVE_ROOT := "user://gaze_look_test_saves"
 const FPS := 30
-const SCENES: Array[String] = ["pass", "near", "stroll", "talk", "company", "evening"]
+const SCENES: Array[String] = ["pass", "near", "stroll", "talk", "moods", "moods_beard", "moods_elf", "moods_game",
+		"company", "evening"]
 ## Someone out of the way stands here, from the square's centre.
 const AWAY := Vector3(0.0, 0.0, -30.0)
 ## Which way the scenes in the square go.
 const ALONG := Vector3(1.0, 0.0, 0.0)
+
+const MARTA_SAYS := [["happy", "There you are, love! Sit down, the stew is hot and the bread is fresh today."],
+		["angry", "You took it from her shelf? Get out of my sight before I call the whole council!"],
+		["sad", "My mother stood behind this bar for thirty years. I don't know how much longer I can."]]
 
 
 ## Streams its replies in by the film's time, which isn't the clock's.
@@ -194,6 +202,57 @@ func _talk() -> void:
 	await _record(0.5)
 	Input.action_press(&"move_forward")
 	await _record(3.5)
+
+
+func _moods() -> void:
+	await _talk_through("marta", MARTA_SAYS)
+
+
+func _moods_beard() -> void:
+	await _talk_through("brannoc", [["annoyed", "The Company again. Nobody asks what it costs to keep a forge lit all winter."],
+			["happy", "Ha! That is the best news I have had since the thaw. Sit, sit."],
+			["afraid", "You saw them? On the north road? How many, tell me, and how far off?"]])
+
+
+func _moods_elf() -> void:
+	await _talk_through("elowen", [["curious", "A leaf with silver veins, you say? Where did you find such a thing?"],
+			["sad", "There were groves here once. I knew every tree of them by name."],
+			["neutral", "The path by the river is dry. You may take it before evening."]])
+
+
+func _moods_game() -> void:
+	await _talk_through("marta", MARTA_SAYS, false)
+
+
+## A talk with the NPC [param id] through [param says], [mood, speech] each, from
+## [param close] by or through the player's own camera.
+func _talk_through(id: String, says: Array, close := true) -> void:
+	var provider := FilmProvider.new()
+	_village.add_child(provider)
+	for one: Array in says:
+		provider.replies.append({"text": JSON.stringify({"mood": one[0], "speech": one[1], "actions": []}, "", false),
+				"delay_sec": 4.0})
+	_village.conversation.provider = provider
+	for npc: Npc in _village.npc_spawner.get_npcs():
+		_stand(npc.npc_id, AWAY + ALONG * 3.0 * npc.get_index(), Vector3.BACK)
+	var npc: Npc = _village.npc_spawner.get_npc(id)
+	_stand(id, Vector3(0.0, 0.0, -2.0), Vector3.BACK)
+	_put_player(Vector3(0.0, 0.0, -0.4), Vector3.FORWARD)
+	if close:
+		npc.nameplate_range = 0.0
+		var height := Gaze.eyes_of(npc).y - _on_ground(Vector3(0.0, 0.0, -2.0)).y
+		_look_from(Vector3(0.6, height + 0.05, -0.25), Vector3(0.04, height - 0.03, -1.9), 14.0)
+	await _record(3.0)
+	_village.conversation.open(npc, _player)
+	if close:
+		_village.conversation.visible = false
+		_camera.current = true
+	await _record(2.0)
+	for one: Array in says:
+		_village.conversation.send_message("Go on.")
+		await _record(7.5)
+	_village.conversation.close()
+	await _record(4.0)
 
 
 func _evening() -> void:

@@ -421,9 +421,13 @@ at nobody else yet.
   looked at in renders at those limits.
 - **The turn is a spring**, so it eases in and out and never jumps, whatever the target does.
 - **The clip's own movements of the head stay on top**: nods, breathing, the sway of a walk.
-- **The face, not the eyes, is aimed**, 10° above the head bone's forward axis: at rest the
-  eyes look lower than the face does. What the head leaves to them is in `Gaze.left_for_eyes`;
-  they can turn there ([Faces that move](#faces-that-move)), but nothing turns them yet (#286).
+- **The head aims the face, and the eyes do the rest.** The face looks 14° above the head
+  bone's forward axis, so that a head that looks straight ahead is upright, with the eyes a
+  little up in it. `Gaze.for_eyes()` says where they have to turn to look right at the point.
+  They are there within a tenth of a second and the head follows
+  ([Faces that live](#faces-that-live)). Looking at nothing, they look ahead, about level:
+  the clips bend the head forward, and the eyes would look at the ground.
+- **The head can lean** to one side (`Gaze.tilt`), for a mood.
 - **Why not Godot's `LookAtModifier3D`**: it turns one bone. One on the neck and one on the
   head made the head jump by 22° in a single frame when the target went round the character.
 
@@ -431,7 +435,7 @@ at nobody else yet.
 
 Every character on the base body has a face that can move (#285): expression shapes, and eyes
 that turn. [`CharacterFace`](../../scripts/characters/character_face.gd) sets both on a live or
-a baked model. **Nothing plays them in the game yet**: blinks, moods and talking are #286.
+a baked model; what plays them in the game is in [Faces that live](#faces-that-live).
 
 - **18 shapes**, from MakeHuman's CC0 expression units (`EXPRESSIONS` in
   `build_base_body.py`): a blink for each eye, eyes narrowed and wide; each brow up, both
@@ -459,6 +463,29 @@ a baked model. **Nothing plays them in the game yet**: blinks, moods and talking
 - **The look test**, `tools/render_face_look_test.gd`, renders the moods, each shape alone and
   the eyes on the three races, two faces with every slider at an end and two beards, and the
   moods on the villagers in a talk. Judge a change to the shapes or the moods with it.
+
+### Faces that live
+
+The player and every NPC on the base body have a [`FaceLife`](../../scripts/characters/face_life.gd)
+that moves the face (#286), with no LLM call. Its numbers are at the top of that script, tuned by
+eye. All its chances come from one seed, so everyone has moments of their own.
+
+- **Blinks** come 1.8 to 6.5 s apart, now and then two together, and often as the eyes jump far.
+- **The eyes** move over the face they look at, a degree or two at a time, and look away for about
+  a second every 3 to 8 s, so that nobody stares: more often while speaking or sad, less when
+  angry. Looking at nobody, they wander about straight ahead.
+- **A mood** ([Moods and speech](npcs.md#moods-and-speech)) comes in about half a second, is
+  strongest for its first 2 s and is then held at 60%. Moods go over into each other by a spring,
+  so none jumps. Curious and sad also lean the head, by 8° and 4°.
+- **While speaking** the mouth goes through sounds at random, in phrases with short rests; it
+  doesn't match the words. The mood's own mouth is weaker meanwhile, and the brows stress a phrase
+  now and then, which also shows over a full beard.
+- **Only within 12 m of the camera.** Further off the face is put at rest. Twenty faces near it
+  take about 1 ms of a frame's CPU time on the owner's laptop, and no GPU time that could be measured.
+- **The character creator has none**: a face that is being shaped stays still. Nor have the
+  portraits.
+- **The look test** is `tools/render_gaze_look_test.gd`, scenes `moods`, `moods_beard`,
+  `moods_elf` and `moods_game`: a talk through three moods, as a film.
 
 ## Camera and controls
 
