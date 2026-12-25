@@ -8,13 +8,13 @@ docs/design/world-building.md, "The ground's regions").
     tools/worldgen/build_regions.py --world DIR --jobs 4
 
 It reads world_build/ (or --world), and makes a region of 256 x 256 vertices, 2 m
-apart, of each 512 x 512 m that is not all deep sea: its heights, which textures
+apart, of each 512 x 512 m that is not all deep sea: its heights, which grounds
 lie on it (paint.py) and its shade. Godot, without a display or a GPU, then
 writes them (import_regions.gd) in world_build/terrain/:
 
 - terrain3d_<x>_<z>.res: the regions; what Terrain3D's data_directory takes;
 - terrain.json: the spacing, the size of a region, how many there are, the names
-  of the textures, and which ground it was made from. It is written last, so
+  of the grounds, and which ground it was made from. It is written last, so
   without it the folder is not whole.
 
 The same input gives the same regions. It needs the environment of
@@ -107,7 +107,7 @@ def build(world, jobs, godot):
         kept = sum(pool.imap_unordered(make_region, places, chunksize=4))
     say(f"{kept} of {len(places)} regions are painted; the others are deep sea")
 
-    facts = {"spacing": _tiles.pixel, "region_size": SIZE, "regions": kept, "textures": paint.TEXTURES,
+    facts = {"spacing": _tiles.pixel, "region_size": SIZE, "regions": kept, "grounds": paint.GROUNDS,
              "sea_level": _painter.sea_level, "deep": DEEP, "ground": ground["input"]}
     with open(os.path.join(_raw, "terrain.json"), "w", encoding="utf-8") as f:
         json.dump(facts, f, indent=1)

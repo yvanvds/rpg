@@ -1,14 +1,20 @@
 class_name GroundMix
 extends RefCounted
-## How the grounds of the continent are mixed (#282; docs/design/world-building.md, "How a
-## ground is mixed"): reads [constant PATH] and puts it in the arrays of the ground's shader,
-## scenes/world/ground_trial.gdshader. A new ground is a family in that file, and its textures.
+## The grounds of the continent and how they are mixed (#282, #305;
+## docs/design/world-building.md, "How a ground is mixed"): reads [constant PATH] and puts it in
+## the arrays of the ground's shader, scenes/world/ground.gdshader. A new ground is a family in
+## that file, and its textures.
+##
+## The regions are painted with the numbers of the grounds, not of the textures: a ground's
+## number is its place in [code]painted[/code]. tools/worldgen/paint.py reads the same list.
 
 const PATH := "res://data/world/ground_mix.json"
+const TEXTURES := "res://assets/ground/ground_textures.tres"
+const MATERIAL := "res://assets/ground/ground_material.tres"
 ## As in the shader.
 const MAX_PAINTED := 32
 const MAX_FAMILIES := 16
-const MAX_LAYERS := 64
+const MAX_LAYERS := 96
 const MAX_LAYERS_EACH := 12
 
 ## Every setting, with what it is when the file does not say. What each means is in
@@ -24,6 +30,23 @@ const PAINTED := {"family": "", "bare": 0.0, "afar": [1.0, 1.0, 1.0], "afar_stre
 static func read(path := PATH) -> Dictionary:
 	var found: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 	return found if found is Dictionary else {}
+
+
+## The grounds that the regions are painted with, in the order of their numbers.
+static func grounds(mix := read()) -> Array:
+	return mix.get("painted", {}).keys()
+
+
+## Lays the grounds on [param terrain], in or out of the tree.
+static func lay_on(terrain: Terrain3D, sea_level: float) -> void:
+	terrain.material = load(MATERIAL)
+	terrain.assets = load(TEXTURES)
+	# Not with set_shader_param(): Terrain3D 1.1.0 forgets what it is told before the terrain
+	# is in the tree.
+	var given: Dictionary = terrain.material.get(&"_shader_parameters").duplicate()
+	given.merge(parameters(read(), terrain.assets), true)
+	given["sea_level"] = sea_level
+	terrain.material.set(&"_shader_parameters", given)
 
 
 ## What is wrong with [param mix] for the textures of [param assets], a line for each; empty
@@ -51,10 +74,10 @@ static func problems(mix: Dictionary, assets: Terrain3DAssets) -> PackedStringAr
 				found.append(what + " has no size")
 	if count > MAX_LAYERS:
 		found.append("it has %d layers, and can have %d" % [count, MAX_LAYERS])
+	if painted.is_empty() or painted.size() > MAX_PAINTED:
+		found.append("it paints %d grounds, and must paint 1 to %d" % [painted.size(), MAX_PAINTED])
 	for id: String in painted:
 		_check(painted[id], PAINTED, "painted " + id, found)
-		if not names.has(id):
-			found.append("painted %s is no texture" % id)
 		if not families.has(painted[id].get("family", "")):
 			found.append("painted %s has no known family: \"%s\"" % [id, painted[id].get("family", "")])
 	return found
@@ -98,11 +121,12 @@ static func parameters(mix: Dictionary, assets: Terrain3DAssets) -> Dictionary:
 			arrays.layer_line[at] = Vector4(layer.line[0], layer.line[1], layer.line[2], layer.bump)
 			arrays.layer_tint[at] = _colour(layer.tint, layer.from)
 			at += 1
-	for id: String in mix.painted:
-		var painted := PAINTED.merged(mix.painted[id], true)
-		arrays.painted_as[names[id]] = Vector4(ids.find(painted.family), painted.bare, painted.afar_strength, 0)
+	var painted_ids: Array = mix.painted.keys()
+	for i in painted_ids.size():
+		var painted := PAINTED.merged(mix.painted[painted_ids[i]], true)
+		arrays.painted_as[i] = Vector4(ids.find(painted.family), painted.bare, painted.afar_strength, 0)
 		var colour := Color(painted.afar[0], painted.afar[1], painted.afar[2]).srgb_to_linear()
-		arrays.painted_afar[names[id]] = Vector4(colour.r, colour.g, colour.b, 0)
+		arrays.painted_afar[i] = Vector4(colour.r, colour.g, colour.b, 0)
 	return arrays
 
 

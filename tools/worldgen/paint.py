@@ -1,12 +1,14 @@
-"""Which texture lies where on the ground of the game (build_regions.py): from
+"""Which ground lies where in the game (build_regions.py): from
 the biomes of the coarse map, how steep the ground is, how high, and the water.
 It needs scipy and numba.
 
-Each place gets the weight of every texture: first what grows in its biome, and
-then, over that, sand on shores, bare earth on slopes, rock where it is steep or
-high, snow above that, and stones in the rivers. The two heaviest are painted, as Terrain3D
+Each place gets the weight of every ground: first what lies in its biome, and
+then, over that, sand on shores, bare earth on slopes, scree on those of the mountains,
+rock where it is steep or high, snow above that, and stones in the rivers. The two
+heaviest are painted, as Terrain3D
 does it: a base, an overlay, and how much of the overlay shows. A colour laid
-over all of it varies the shade.
+over all of it varies the shade. What a ground looks like is not known here: it is
+a family of textures, mixed by data/world/ground_mix.json.
 
 What is painted at a place depends on that place only, never on the region.
 """
@@ -22,29 +24,34 @@ import grids
 import runoff
 from noise import fractal, smoothstep
 
-# In the order of assets/ground/ground_textures.tres, which
-# tools/generate_ground_textures.py makes: a texture's place is its number.
-TEXTURES = ["meadow", "dry_grass", "forest_floor", "earth", "cobble", "rock", "sand", "snow"]
-NUMBER = {name: i for i, name in enumerate(TEXTURES)}
+# The grounds, by number: their order in the file that says how each of them is mixed.
+MIX = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "data", "world", "ground_mix.json")
+with open(MIX, encoding="utf-8") as _mix:
+    GROUNDS = list(json.load(_mix)["painted"])
+NUMBER = {name: i for i, name in enumerate(GROUNDS)}
 
 # What lies in each biome on level ground. Rock and snow are bare because of their
-# height; where that ends, on the detailed ground, dry grass goes on.
-COVER = {"sea": "sand", "lake": "sand", "grassland": "meadow", "plains": "dry_grass", "heath": "dry_grass",
-         "forest": "forest_floor", "desert": "sand", "rock": "dry_grass", "snow": "dry_grass"}
-# Patches of something else in it: (texture, its weight at most against the 1 of
+# height; where that ends, on the detailed ground, heath goes on.
+COVER = {"sea": "beach", "lake": "beach", "grassland": "grassland", "plains": "plains", "heath": "heath",
+         "forest": "leaf_wood", "desert": "desert", "rock": "heath", "snow": "heath"}
+# Patches of something else in it: (ground, its weight at most against the 1 of
 # the cover, above which noise, -1 to 1, on which channel).
 PATCHES = {
-    "grassland": [("dry_grass", 0.85, 0.12, "patches"), ("earth", 0.8, 0.34, "bare")],
-    "plains": [("meadow", 0.9, 0.10, "patches"), ("earth", 0.8, 0.30, "bare")],
-    "heath": [("earth", 0.95, 0.14, "bare"), ("meadow", 0.8, 0.22, "patches")],
-    "forest": [("meadow", 0.8, 0.22, "patches"), ("earth", 0.8, 0.26, "bare")],
-    "desert": [("earth", 0.7, 0.30, "patches")],
+    "grassland": [("plains", 0.85, 0.12, "patches"), ("earth", 0.8, 0.34, "bare")],
+    "plains": [("grassland", 0.9, 0.10, "patches"), ("earth", 0.8, 0.30, "bare")],
+    "heath": [("earth", 0.95, 0.14, "bare"), ("grassland", 0.8, 0.22, "patches")],
+    "forest": [("grassland", 0.8, 0.22, "patches"), ("earth", 0.8, 0.26, "bare")],
+    "desert": [("desert_pan", 2.0, 0.08, "patches")],
 }
 PATCH_EDGE = 0.25  # of the noise, over which a patch sets in
+# Firs take over from leaf trees where it is cold: from where, and up to where, in metres of
+# height. Each metre to the north counts as so much height, and noise moves it by so much.
+FIRS, NORTH, FIRS_RAGGED = (265.0, 305.0), 0.05, 45.0
 
 RAGGED = 26.0  # metres by which the borders of the biomes are frayed
-BARE = (25.0, 33.0)  # degrees: from where, and up to where, earth shows on a slope
+BARE = (25.0, 33.0)  # degrees: from where, and up to where, earth or scree shows on a slope
 STEEP = (34.0, 42.0)  # and rock
+SCREE = (-190.0, -90.0)  # metres from the rock line: from where, and up to where, the bare slopes are scree
 SNOW_SLIDES = (44.0, 54.0)  # and snow does not stay
 ROUGH = 6.0  # degrees by which noise moves those borders
 SNOW_LINE = 60.0  # metres by which it moves the rock and the snow line, as terrain.py does
@@ -112,14 +119,14 @@ class Painter:
         return found, bank, level, stones
 
     def weights(self, grid, height, slope):
-        """The weight of each of TEXTURES at each place of [grid], where the
+        """The weight of each of GROUNDS at each place of [grid], where the
         ground has this [height] and [slope], in degrees."""
         x, z = grid.places()
 
         def noise(channel, wavelength, octaves):
             return fractal(x, z, self.seed, channel, wavelength, octaves)
 
-        found = np.zeros((len(TEXTURES), *grid.shape), np.float32)
+        found = np.zeros((len(GROUNDS), *grid.shape), np.float32)
 
         def lay(name, share):
             """[name] over what is there, on this share of the ground."""
@@ -129,23 +136,30 @@ class Painter:
 
         spots = {"patches": noise("patches", 110.0, 4), "bare": noise("bare", 38.0, 4)}
         bent_x, bent_z = x + RAGGED * noise("ragged_x", 70.0, 4), z + RAGGED * noise("ragged_z", 70.0, 4)
+        firs = _between(height - NORTH * z + FIRS_RAGGED * noise("firs", 260.0, 4), FIRS)
         for biome, share in zip(self.biomes, self.shares):
             share = self._coarse_at(share, bent_x, bent_z)
             if not share.any():
                 continue
-            found[NUMBER[COVER[biome]]] += share
+            if biome == "forest":
+                found[NUMBER["fir_wood"]] += share * firs
+                found[NUMBER[COVER[biome]]] += share * (1.0 - firs)
+            else:
+                found[NUMBER[COVER[biome]]] += share
             for name, most, above, channel in PATCHES.get(biome, []):
                 found[NUMBER[name]] += share * most * smoothstep((spots[channel] - above) / PATCH_EDGE)
         found /= found.sum(axis=0)
 
         rough = ROUGH * noise("crags", 24.0, 3)
         beach = BEACH + 1.6 * noise("beach", 40.0, 2)
-        lay("sand", smoothstep((self.sea_level + beach + 1.0 - height) / 1.6))
-        lay("sand", smoothstep((self._coarse_at(self.lake_level, x, z, 0) + 0.4 * beach + 0.5 - height) / 0.5))
-        sandy = found[NUMBER["sand"]]
-        lay("earth", 0.75 * _between(slope + rough, BARE) * (1.0 - sandy))
+        lay("beach", smoothstep((self.sea_level + beach + 1.0 - height) / 1.6))
+        lay("beach", smoothstep((self._coarse_at(self.lake_level, x, z, 0) + 0.4 * beach + 0.5 - height) / 0.5))
+        sandy = found[[NUMBER[name] for name in ("beach", "desert", "desert_pan")]].sum(axis=0)
         # The rock and the snow line, higher on level ground.
         ragged = height + SNOW_LINE * noise("snow_line", 500.0, 4)
+        open_slope, high = _between(slope + rough, BARE) * (1.0 - sandy), _between(ragged - self.rock_above, SCREE)
+        lay("earth", 0.75 * open_slope * (1.0 - high))
+        lay("scree", open_slope * high)
         lay("rock", smoothstep((ragged + 2.0 * np.clip(slope - 25.0, -25.0, 25.0) - self.rock_above) / LINE_EDGE + 0.5))
         lay("rock", _between(slope + rough, STEEP))
         lay("snow", smoothstep((ragged - self.snow_above) / LINE_EDGE + 0.5) * (1.0 - _between(slope + rough, SNOW_SLIDES)))
@@ -154,7 +168,7 @@ class Painter:
         away = away + 0.06 * bank * rough
         bare = smoothstep((level + 0.03 * rough - self.sea_level - MOUTH[0]) / (MOUTH[1] - MOUTH[0]))
         lay("earth", 0.8 * bare * smoothstep((1.4 * bank - away) / bank))
-        lay("cobble", bare * smoothstep(stones - away))
+        lay("river_stones", bare * smoothstep(stones - away))
         return found
 
     def paint(self, grid, height):

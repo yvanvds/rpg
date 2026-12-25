@@ -1,93 +1,239 @@
-[gd_resource type="Terrain3DAssets" load_steps=25 format=3]
+[gd_resource type="Terrain3DAssets" format=3]
 
-[ext_resource type="Texture2D" path="res://assets/ground/meadow_albedo.webp" id="meadow_albedo"]
-[ext_resource type="Texture2D" path="res://assets/ground/meadow_normal.webp" id="meadow_normal"]
-[ext_resource type="Texture2D" path="res://assets/ground/dry_grass_albedo.webp" id="dry_grass_albedo"]
-[ext_resource type="Texture2D" path="res://assets/ground/dry_grass_normal.webp" id="dry_grass_normal"]
-[ext_resource type="Texture2D" path="res://assets/ground/forest_floor_albedo.webp" id="forest_floor_albedo"]
-[ext_resource type="Texture2D" path="res://assets/ground/forest_floor_normal.webp" id="forest_floor_normal"]
-[ext_resource type="Texture2D" path="res://assets/ground/earth_albedo.webp" id="earth_albedo"]
-[ext_resource type="Texture2D" path="res://assets/ground/earth_normal.webp" id="earth_normal"]
-[ext_resource type="Texture2D" path="res://assets/ground/cobble_albedo.webp" id="cobble_albedo"]
-[ext_resource type="Texture2D" path="res://assets/ground/cobble_normal.webp" id="cobble_normal"]
-[ext_resource type="Texture2D" path="res://assets/ground/rock_albedo.webp" id="rock_albedo"]
-[ext_resource type="Texture2D" path="res://assets/ground/rock_normal.webp" id="rock_normal"]
-[ext_resource type="Texture2D" path="res://assets/ground/sand_albedo.webp" id="sand_albedo"]
-[ext_resource type="Texture2D" path="res://assets/ground/sand_normal.webp" id="sand_normal"]
-[ext_resource type="Texture2D" path="res://assets/ground/snow_albedo.webp" id="snow_albedo"]
-[ext_resource type="Texture2D" path="res://assets/ground/snow_normal.webp" id="snow_normal"]
+[ext_resource type="Texture2D" path="res://assets/ground/sand_firm_albedo.webp" id="sand_firm_albedo"]
+[ext_resource type="Texture2D" path="res://assets/ground/sand_firm_normal.webp" id="sand_firm_normal"]
+[ext_resource type="Texture2D" path="res://assets/ground/sand_ripples_albedo.webp" id="sand_ripples_albedo"]
+[ext_resource type="Texture2D" path="res://assets/ground/sand_ripples_normal.webp" id="sand_ripples_normal"]
+[ext_resource type="Texture2D" path="res://assets/ground/sand_shells_albedo.webp" id="sand_shells_albedo"]
+[ext_resource type="Texture2D" path="res://assets/ground/sand_shells_normal.webp" id="sand_shells_normal"]
+[ext_resource type="Texture2D" path="res://assets/ground/soil_crumbs_albedo.webp" id="soil_crumbs_albedo"]
+[ext_resource type="Texture2D" path="res://assets/ground/soil_crumbs_normal.webp" id="soil_crumbs_normal"]
+[ext_resource type="Texture2D" path="res://assets/ground/soil_firm_albedo.webp" id="soil_firm_albedo"]
+[ext_resource type="Texture2D" path="res://assets/ground/soil_firm_normal.webp" id="soil_firm_normal"]
+[ext_resource type="Texture2D" path="res://assets/ground/soil_turf_albedo.webp" id="soil_turf_albedo"]
+[ext_resource type="Texture2D" path="res://assets/ground/soil_turf_normal.webp" id="soil_turf_normal"]
+[ext_resource type="Texture2D" path="res://assets/ground/rock_face_albedo.webp" id="rock_face_albedo"]
+[ext_resource type="Texture2D" path="res://assets/ground/rock_face_normal.webp" id="rock_face_normal"]
+[ext_resource type="Texture2D" path="res://assets/ground/rock_cliff_albedo.webp" id="rock_cliff_albedo"]
+[ext_resource type="Texture2D" path="res://assets/ground/rock_cliff_normal.webp" id="rock_cliff_normal"]
+[ext_resource type="Texture2D" path="res://assets/ground/rock_scree_albedo.webp" id="rock_scree_albedo"]
+[ext_resource type="Texture2D" path="res://assets/ground/rock_scree_normal.webp" id="rock_scree_normal"]
+[ext_resource type="Texture2D" path="res://assets/ground/sand_grit_albedo.webp" id="sand_grit_albedo"]
+[ext_resource type="Texture2D" path="res://assets/ground/sand_grit_normal.webp" id="sand_grit_normal"]
+[ext_resource type="Texture2D" path="res://assets/ground/soil_cracked_albedo.webp" id="soil_cracked_albedo"]
+[ext_resource type="Texture2D" path="res://assets/ground/soil_cracked_normal.webp" id="soil_cracked_normal"]
+[ext_resource type="Texture2D" path="res://assets/ground/rock_rubble_albedo.webp" id="rock_rubble_albedo"]
+[ext_resource type="Texture2D" path="res://assets/ground/rock_rubble_normal.webp" id="rock_rubble_normal"]
+[ext_resource type="Texture2D" path="res://assets/ground/desert_ripples_albedo.webp" id="desert_ripples_albedo"]
+[ext_resource type="Texture2D" path="res://assets/ground/desert_ripples_normal.webp" id="desert_ripples_normal"]
+[ext_resource type="Texture2D" path="res://assets/ground/desert_crust_albedo.webp" id="desert_crust_albedo"]
+[ext_resource type="Texture2D" path="res://assets/ground/desert_crust_normal.webp" id="desert_crust_normal"]
+[ext_resource type="Texture2D" path="res://assets/ground/desert_gravel_albedo.webp" id="desert_gravel_albedo"]
+[ext_resource type="Texture2D" path="res://assets/ground/desert_gravel_normal.webp" id="desert_gravel_normal"]
+[ext_resource type="Texture2D" path="res://assets/ground/straw_albedo.webp" id="straw_albedo"]
+[ext_resource type="Texture2D" path="res://assets/ground/straw_normal.webp" id="straw_normal"]
+[ext_resource type="Texture2D" path="res://assets/ground/leaves_small_albedo.webp" id="leaves_small_albedo"]
+[ext_resource type="Texture2D" path="res://assets/ground/leaves_small_normal.webp" id="leaves_small_normal"]
+[ext_resource type="Texture2D" path="res://assets/ground/leaves_large_albedo.webp" id="leaves_large_albedo"]
+[ext_resource type="Texture2D" path="res://assets/ground/leaves_large_normal.webp" id="leaves_large_normal"]
+[ext_resource type="Texture2D" path="res://assets/ground/needles_albedo.webp" id="needles_albedo"]
+[ext_resource type="Texture2D" path="res://assets/ground/needles_normal.webp" id="needles_normal"]
+[ext_resource type="Texture2D" path="res://assets/ground/moss_albedo.webp" id="moss_albedo"]
+[ext_resource type="Texture2D" path="res://assets/ground/moss_normal.webp" id="moss_normal"]
+[ext_resource type="Texture2D" path="res://assets/ground/roots_albedo.webp" id="roots_albedo"]
+[ext_resource type="Texture2D" path="res://assets/ground/roots_normal.webp" id="roots_normal"]
+[ext_resource type="Texture2D" path="res://assets/ground/scree_blocks_albedo.webp" id="scree_blocks_albedo"]
+[ext_resource type="Texture2D" path="res://assets/ground/scree_blocks_normal.webp" id="scree_blocks_normal"]
+[ext_resource type="Texture2D" path="res://assets/ground/gravel_albedo.webp" id="gravel_albedo"]
+[ext_resource type="Texture2D" path="res://assets/ground/gravel_normal.webp" id="gravel_normal"]
+[ext_resource type="Texture2D" path="res://assets/ground/river_pebbles_albedo.webp" id="river_pebbles_albedo"]
+[ext_resource type="Texture2D" path="res://assets/ground/river_pebbles_normal.webp" id="river_pebbles_normal"]
+[ext_resource type="Texture2D" path="res://assets/ground/snow_soft_albedo.webp" id="snow_soft_albedo"]
+[ext_resource type="Texture2D" path="res://assets/ground/snow_soft_normal.webp" id="snow_soft_normal"]
+[ext_resource type="Texture2D" path="res://assets/ground/snow_crust_albedo.webp" id="snow_crust_albedo"]
+[ext_resource type="Texture2D" path="res://assets/ground/snow_crust_normal.webp" id="snow_crust_normal"]
 
-[sub_resource type="Terrain3DTextureAsset" id="meadow"]
-name = "meadow"
+[sub_resource type="Terrain3DTextureAsset" id="sand_firm"]
+name = "sand_firm"
 id = 0
-albedo_texture = ExtResource("meadow_albedo")
-normal_texture = ExtResource("meadow_normal")
-normal_depth = 0.8
-uv_scale = 0.28
-detiling_rotation = 0.15
+albedo_texture = ExtResource("sand_firm_albedo")
+normal_texture = ExtResource("sand_firm_normal")
+uv_scale = 0.5
 
-[sub_resource type="Terrain3DTextureAsset" id="dry_grass"]
-name = "dry_grass"
+[sub_resource type="Terrain3DTextureAsset" id="sand_ripples"]
+name = "sand_ripples"
 id = 1
-albedo_texture = ExtResource("dry_grass_albedo")
-normal_texture = ExtResource("dry_grass_normal")
-normal_depth = 0.8
-uv_scale = 0.28
-detiling_rotation = 0.15
+albedo_texture = ExtResource("sand_ripples_albedo")
+normal_texture = ExtResource("sand_ripples_normal")
+uv_scale = 0.0333333
 
-[sub_resource type="Terrain3DTextureAsset" id="forest_floor"]
-name = "forest_floor"
+[sub_resource type="Terrain3DTextureAsset" id="sand_shells"]
+name = "sand_shells"
 id = 2
-albedo_texture = ExtResource("forest_floor_albedo")
-normal_texture = ExtResource("forest_floor_normal")
-normal_depth = 0.9
-uv_scale = 0.26
-detiling_rotation = 0.3
+albedo_texture = ExtResource("sand_shells_albedo")
+normal_texture = ExtResource("sand_shells_normal")
+uv_scale = 0.333333
 
-[sub_resource type="Terrain3DTextureAsset" id="earth"]
-name = "earth"
+[sub_resource type="Terrain3DTextureAsset" id="soil_crumbs"]
+name = "soil_crumbs"
 id = 3
-albedo_texture = ExtResource("earth_albedo")
-normal_texture = ExtResource("earth_normal")
-normal_depth = 0.9
-uv_scale = 0.2
-detiling_rotation = 0.3
+albedo_texture = ExtResource("soil_crumbs_albedo")
+normal_texture = ExtResource("soil_crumbs_normal")
+uv_scale = 0.769231
 
-[sub_resource type="Terrain3DTextureAsset" id="cobble"]
-name = "cobble"
+[sub_resource type="Terrain3DTextureAsset" id="soil_firm"]
+name = "soil_firm"
 id = 4
-albedo_texture = ExtResource("cobble_albedo")
-normal_texture = ExtResource("cobble_normal")
-normal_depth = 1.0
-uv_scale = 0.24
-detiling_rotation = 0.1
+albedo_texture = ExtResource("soil_firm_albedo")
+normal_texture = ExtResource("soil_firm_normal")
+uv_scale = 0.5
 
-[sub_resource type="Terrain3DTextureAsset" id="rock"]
-name = "rock"
+[sub_resource type="Terrain3DTextureAsset" id="soil_turf"]
+name = "soil_turf"
 id = 5
-albedo_texture = ExtResource("rock_albedo")
-normal_texture = ExtResource("rock_normal")
-normal_depth = 1.0
-uv_scale = 0.1
-detiling_rotation = 0.08
+albedo_texture = ExtResource("soil_turf_albedo")
+normal_texture = ExtResource("soil_turf_normal")
+uv_scale = 0.398406
 
-[sub_resource type="Terrain3DTextureAsset" id="sand"]
-name = "sand"
+[sub_resource type="Terrain3DTextureAsset" id="rock_face"]
+name = "rock_face"
 id = 6
-albedo_texture = ExtResource("sand_albedo")
-normal_texture = ExtResource("sand_normal")
-normal_depth = 0.7
-uv_scale = 0.14
-detiling_rotation = 0.08
+albedo_texture = ExtResource("rock_face_albedo")
+normal_texture = ExtResource("rock_face_normal")
+uv_scale = 0.37037
 
-[sub_resource type="Terrain3DTextureAsset" id="snow"]
-name = "snow"
+[sub_resource type="Terrain3DTextureAsset" id="rock_cliff"]
+name = "rock_cliff"
 id = 7
-albedo_texture = ExtResource("snow_albedo")
-normal_texture = ExtResource("snow_normal")
-normal_depth = 0.6
-uv_scale = 0.1
-detiling_rotation = 0.2
+albedo_texture = ExtResource("rock_cliff_albedo")
+normal_texture = ExtResource("rock_cliff_normal")
+uv_scale = 0.05
+
+[sub_resource type="Terrain3DTextureAsset" id="rock_scree"]
+name = "rock_scree"
+id = 8
+albedo_texture = ExtResource("rock_scree_albedo")
+normal_texture = ExtResource("rock_scree_normal")
+uv_scale = 0.555556
+
+[sub_resource type="Terrain3DTextureAsset" id="sand_grit"]
+name = "sand_grit"
+id = 9
+albedo_texture = ExtResource("sand_grit_albedo")
+normal_texture = ExtResource("sand_grit_normal")
+uv_scale = 0.403226
+
+[sub_resource type="Terrain3DTextureAsset" id="soil_cracked"]
+name = "soil_cracked"
+id = 10
+albedo_texture = ExtResource("soil_cracked_albedo")
+normal_texture = ExtResource("soil_cracked_normal")
+uv_scale = 0.25
+
+[sub_resource type="Terrain3DTextureAsset" id="rock_rubble"]
+name = "rock_rubble"
+id = 11
+albedo_texture = ExtResource("rock_rubble_albedo")
+normal_texture = ExtResource("rock_rubble_normal")
+uv_scale = 0.5
+
+[sub_resource type="Terrain3DTextureAsset" id="desert_ripples"]
+name = "desert_ripples"
+id = 12
+albedo_texture = ExtResource("desert_ripples_albedo")
+normal_texture = ExtResource("desert_ripples_normal")
+uv_scale = 0.333333
+
+[sub_resource type="Terrain3DTextureAsset" id="desert_crust"]
+name = "desert_crust"
+id = 13
+albedo_texture = ExtResource("desert_crust_albedo")
+normal_texture = ExtResource("desert_crust_normal")
+uv_scale = 0.666667
+
+[sub_resource type="Terrain3DTextureAsset" id="desert_gravel"]
+name = "desert_gravel"
+id = 14
+albedo_texture = ExtResource("desert_gravel_albedo")
+normal_texture = ExtResource("desert_gravel_normal")
+uv_scale = 0.666667
+
+[sub_resource type="Terrain3DTextureAsset" id="straw"]
+name = "straw"
+id = 15
+albedo_texture = ExtResource("straw_albedo")
+normal_texture = ExtResource("straw_normal")
+uv_scale = 0.588235
+
+[sub_resource type="Terrain3DTextureAsset" id="leaves_small"]
+name = "leaves_small"
+id = 16
+albedo_texture = ExtResource("leaves_small_albedo")
+normal_texture = ExtResource("leaves_small_normal")
+uv_scale = 0.434783
+
+[sub_resource type="Terrain3DTextureAsset" id="leaves_large"]
+name = "leaves_large"
+id = 17
+albedo_texture = ExtResource("leaves_large_albedo")
+normal_texture = ExtResource("leaves_large_normal")
+uv_scale = 0.5
+
+[sub_resource type="Terrain3DTextureAsset" id="needles"]
+name = "needles"
+id = 18
+albedo_texture = ExtResource("needles_albedo")
+normal_texture = ExtResource("needles_normal")
+uv_scale = 0.5
+
+[sub_resource type="Terrain3DTextureAsset" id="moss"]
+name = "moss"
+id = 19
+albedo_texture = ExtResource("moss_albedo")
+normal_texture = ExtResource("moss_normal")
+uv_scale = 0.47619
+
+[sub_resource type="Terrain3DTextureAsset" id="roots"]
+name = "roots"
+id = 20
+albedo_texture = ExtResource("roots_albedo")
+normal_texture = ExtResource("roots_normal")
+uv_scale = 0.4
+
+[sub_resource type="Terrain3DTextureAsset" id="scree_blocks"]
+name = "scree_blocks"
+id = 21
+albedo_texture = ExtResource("scree_blocks_albedo")
+normal_texture = ExtResource("scree_blocks_normal")
+uv_scale = 0.333333
+
+[sub_resource type="Terrain3DTextureAsset" id="gravel"]
+name = "gravel"
+id = 22
+albedo_texture = ExtResource("gravel_albedo")
+normal_texture = ExtResource("gravel_normal")
+uv_scale = 0.333333
+
+[sub_resource type="Terrain3DTextureAsset" id="river_pebbles"]
+name = "river_pebbles"
+id = 23
+albedo_texture = ExtResource("river_pebbles_albedo")
+normal_texture = ExtResource("river_pebbles_normal")
+uv_scale = 0.462963
+
+[sub_resource type="Terrain3DTextureAsset" id="snow_soft"]
+name = "snow_soft"
+id = 24
+albedo_texture = ExtResource("snow_soft_albedo")
+normal_texture = ExtResource("snow_soft_normal")
+uv_scale = 0.5
+
+[sub_resource type="Terrain3DTextureAsset" id="snow_crust"]
+name = "snow_crust"
+id = 25
+albedo_texture = ExtResource("snow_crust_albedo")
+normal_texture = ExtResource("snow_crust_normal")
+uv_scale = 0.5
 
 [resource]
-texture_list = Array[Terrain3DTextureAsset]([SubResource("meadow"), SubResource("dry_grass"), SubResource("forest_floor"), SubResource("earth"), SubResource("cobble"), SubResource("rock"), SubResource("sand"), SubResource("snow")])
+texture_list = Array[Terrain3DTextureAsset]([SubResource("sand_firm"), SubResource("sand_ripples"), SubResource("sand_shells"), SubResource("soil_crumbs"), SubResource("soil_firm"), SubResource("soil_turf"), SubResource("rock_face"), SubResource("rock_cliff"), SubResource("rock_scree"), SubResource("sand_grit"), SubResource("soil_cracked"), SubResource("rock_rubble"), SubResource("desert_ripples"), SubResource("desert_crust"), SubResource("desert_gravel"), SubResource("straw"), SubResource("leaves_small"), SubResource("leaves_large"), SubResource("needles"), SubResource("moss"), SubResource("roots"), SubResource("scree_blocks"), SubResource("gravel"), SubResource("river_pebbles"), SubResource("snow_soft"), SubResource("snow_crust")])

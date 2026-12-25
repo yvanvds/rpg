@@ -1,7 +1,7 @@
 extends GutTest
 ## The ground's regions for Terrain3D (#267; docs/design/world-building.md, "The
 ## ground's regions"): tools/worldgen/build_regions.py gives the heights of the
-## ground back, paints each biome with its texture, steep ground with rock, beaches
+## ground back, paints each biome with its ground, steep ground with rock, beaches
 ## with sand and river beds with stones, and leaves deep sea out. And
 ## tools/worldgen/check_regions.gd finds what is wrong with built regions. On the same
 ## ground, tools/worldgen/build_water.py makes the lakes and rivers (#268), which end
@@ -158,15 +158,15 @@ func test_the_heights_come_back_and_deep_sea_has_no_region() -> void:
 	assert_true(worst <= 0.01, "the heights are at most %f m off" % worst)
 
 
-func test_each_biome_has_its_texture() -> void:
+func test_each_biome_has_its_ground() -> void:
 	if not _island():
 		return
 	var data := _terrain().data
 	var biomes := _npy("island/biome.npy")
 	var names: Array = JSON.parse_string(FileAccess.get_file_as_string(_scratch("island/map.json"))).biomes
-	var textures: Array = BuiltRegions.facts(_scratch("island")).textures
-	var expected := {"sea": "sand", "lake": "sand", "grassland": "meadow", "plains": "dry_grass", "heath": "dry_grass",
-			"forest": "forest_floor", "desert": "sand", "rock": "rock", "snow": "snow"}
+	var grounds: Array = BuiltRegions.facts(_scratch("island")).grounds
+	var expected := {"sea": "beach", "lake": "beach", "grassland": "grassland", "plains": "plains", "heath": "heath",
+			"forest": "leaf_wood", "desert": "desert", "rock": "rock", "snow": "snow"}
 	var found := {}
 	for row in range(4, COARSE - 4):
 		for column in range(4, COARSE - 4):
@@ -181,8 +181,8 @@ func test_each_biome_has_its_texture() -> void:
 					return biomes[(row + way.y * reach) * COARSE + column + way.x * reach] == biome)
 			if whole and data.has_regionp(_place(x, z)) and _slope(x, z) < (36.0 if peak else 20.0) and (names[biome] == "sea" or _ground(x, z) > 8.0):
 				var counts: Dictionary = found.get_or_add(names[biome], {})
-				var texture: String = textures[data.get_control_base_id(_place(x, z))]
-				counts[texture] = counts.get(texture, 0) + 1
+				var lies: String = grounds[data.get_control_base_id(_place(x, z))]
+				counts[lies] = counts.get(lies, 0) + 1
 	for biome: String in expected:
 		var counts: Dictionary = found.get(biome, {})
 		var all: int = counts.values().reduce(func(sum: int, count: int) -> int: return sum + count, 0)
@@ -195,15 +195,15 @@ func test_steep_ground_is_rock_and_water_has_its_shores() -> void:
 	if not _island():
 		return
 	var data := _terrain().data
-	var textures: Array = BuiltRegions.facts(_scratch("island")).textures
+	var grounds: Array = BuiltRegions.facts(_scratch("island")).grounds
 	# The sides of the plateau, all round, and its top.
 	var sides := {}
 	for i in 72:
 		var at := PLATEAU + Vector2.from_angle(TAU * i / 72.0) * 88.0
-		var texture: String = textures[data.get_control_base_id(Vector3(at.x, 0, at.y))]
-		sides[texture] = sides.get(texture, 0) + 1
+		var lies: String = grounds[data.get_control_base_id(Vector3(at.x, 0, at.y))]
+		sides[lies] = sides.get(lies, 0) + 1
 	assert_eq(sides, {"rock": 72}, "a slope of 60 degrees")
-	assert_ne(textures[data.get_control_base_id(Vector3(PLATEAU.x, 0, PLATEAU.y))], "rock", "level ground on top of it")
+	assert_ne(grounds[data.get_control_base_id(Vector3(PLATEAU.x, 0, PLATEAU.y))], "rock", "level ground on top of it")
 
 	var stones := 0.0
 	var points := 0.0
@@ -212,9 +212,9 @@ func test_steep_ground_is_rock_and_water_has_its_shores() -> void:
 			var at := Vector3(point[0], 0, point[1])
 			if point[2] > 3.0:
 				points += 1
-				stones += int(textures[data.get_control_base_id(at)] == "cobble")
+				stones += int(grounds[data.get_control_base_id(at)] == "river_stones")
 			elif point[2] == 0.0 and data.has_regionp(at):
-				assert_eq(textures[data.get_control_base_id(at)], "sand", "the mouth of a river, at %s" % at)
+				assert_eq(grounds[data.get_control_base_id(at)], "beach", "the mouth of a river, at %s" % at)
 	assert_gt(points, 100.0)
 	assert_gt(stones, 0.95 * points, "stones in the beds of the rivers")
 
@@ -225,9 +225,57 @@ func test_steep_ground_is_rock_and_water_has_its_shores() -> void:
 			var height := _ground(x, z)
 			if height > -2.0 and height < 0.6 and _slope(x, z) < 20.0:
 				beach += 1
-				sand += int(textures[data.get_control_base_id(_place(x, z))] == "sand")
+				sand += int(grounds[data.get_control_base_id(_place(x, z))] == "beach")
 	assert_gt(beach, 100.0)
 	assert_gt(sand, 0.9 * beach, "sand on the beach")
+
+
+func test_bare_slopes_in_the_mountains_are_scree() -> void:
+	if not _island():
+		return
+	var data := _terrain().data
+	var grounds: Array = BuiltRegions.facts(_scratch("island")).grounds
+	var found := {}
+	for z in range(2, 2 * VERTICES - 4, 5):
+		for x in range(2, 2 * VERTICES - 4, 5):
+			# Its rock begins at 110 m, so its scree up to 190 m below that: also here.
+			var slope := _slope(x, z)
+			if _ground(x, z) > 30.0 and slope > 29.0 and slope < 32.0:
+				var lies: String = grounds[data.get_control_base_id(_place(x, z))]
+				found[lies] = found.get(lies, 0) + 1
+	assert_gt(found.get("scree", 0), 20, str(found))
+	assert_gt(found.get("scree", 0), 5 * found.get("earth", 0), str(found))
+
+
+## The island is too low and too far south for firs, so it is made colder.
+func test_the_floor_of_a_wood_is_of_firs_where_it_is_cold() -> void:
+	if not _island():
+		return
+	var result := _run(_venv().path_join("bin/python"), ["-B", "-c", "\n".join(PackedStringArray([
+		"import sys; sys.path.insert(0, sys.argv[1])",
+		"import json, os, numpy as np, build_regions, paint, tiles",
+		"built, _ = tiles.Tiles.built(os.path.join(sys.argv[2], 'ground'))",
+		"build_regions._tiles, painter = built, paint.Painter(sys.argv[2])",
+		"def woods():",
+		"    count = dict.fromkeys(['leaf_wood', 'fir_wood'], 0)",
+		"    for place in [(x, z) for z in range(-4, 4) for x in range(-4, 4)]:",
+		"        grid = paint.region_grid(*place, 256, built.pixel)",
+		"        control = painter.paint(grid, build_regions.ground_at(grid.grown(built.pixel)))[0]",
+		"        for name in count:",
+		"            count[name] += int((control >> 27 == paint.NUMBER[name]).sum())",
+		"    return count",
+		"mild = woods()",
+		"paint.FIRS = (-900.0, -800.0)",
+		"print(json.dumps([mild, woods()]))",
+	])), ProjectSettings.globalize_path("res://tools/worldgen"), _scratch("island")])
+	assert_eq(result[0], 0, result[1])
+	if result[0] != 0:
+		return
+	var counts: Array = JSON.parse_string(result[1].strip_edges().split("\n")[-1])
+	assert_gt(int(counts[0].leaf_wood), 1000)
+	assert_eq(int(counts[0].fir_wood), 0)
+	assert_eq(int(counts[1].leaf_wood), 0)
+	assert_eq(int(counts[1].fir_wood), int(counts[0].leaf_wood), "the same woods")
 
 
 func test_the_same_ground_gives_the_same_regions() -> void:

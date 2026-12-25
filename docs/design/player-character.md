@@ -545,7 +545,8 @@ continent, and not yet in the village, whose shallow river they still walk throu
   one looks up, and it goes under only once the player has dived, and then comes nearer
   and looks less steeply down when there is little water over them. On its way through it
   skips the 7 cm on either side of the surface, so that no frame shows half of each
-  (#296); what it sees below is [the view under water](world-building.md#under-water).
+  (#296). That holds for every frame drawn, also those between two physics steps, and once
+  through it stays on that side while the mouse turns it (#322). What it sees below is [the view under water](world-building.md#under-water).
 - **A bank steeper than 45°** cannot be climbed out of the water, as it can't be on land: swim
   on to a place where the shore is less steep.
 

@@ -11,7 +11,7 @@ extends Node3D
 ## is there, so without the trial everything looks as it did. What a character has set per
 ## instance (its skin, eye and hair colour, the tints and the zones of its gear) works on both.
 
-## The id for --trial, and the place it is at: as [constant GroundTrial.PLACES].
+## The id for --trial, and the place it is at: as [constant GroundPlaces.PLACES].
 const ID := "light"
 const PLACE := {"name": "Trial: Smoother Light", "at": [334, 256], "look": 0.0}
 const SHADERS := "res://scenes/shaders/light_trial/"

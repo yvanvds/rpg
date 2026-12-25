@@ -85,6 +85,11 @@ var time := 0.0
 var _meshes: Array[_Mesh] = []
 
 
+func _init() -> void:
+	# The sea is where it is drawn before any other node asks for it (Player's camera).
+	process_priority = -100
+
+
 func _process(delta: float) -> void:
 	time += delta
 	if sea_material != null:

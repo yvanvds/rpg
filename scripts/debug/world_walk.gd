@@ -6,8 +6,8 @@ extends Node3D
 ##     godot scenes/debug/world_walk.tscn
 ##     godot scenes/debug/world_walk.tscn -- --at mirrormere             # an id of the layout
 ##     godot scenes/debug/world_walk.tscn -- --at 1200,-300 --look 90    # x,z, and degrees from north over east
+##     godot scenes/debug/world_walk.tscn -- --at ground_desert          # each ground, and where two meet (ground_places.gd)
 ##     godot scenes/debug/world_walk.tscn -- --world DIR
-##     godot scenes/debug/world_walk.tscn -- --trial beach               # or grassland, mountain, border, ledge: the new grounds
 ##     godot scenes/debug/world_walk.tscn -- --trial light               # the smoother light (#284)
 ##
 ## F flies (sprint is faster, jump rises) and lands again; P opens the list of places.
@@ -17,9 +17,9 @@ extends Node3D
 
 const BuiltRegions := preload("res://tools/worldgen/built_regions.gd")
 const BuiltWater := preload("res://tools/worldgen/built_water.gd")
-const GroundTrial := preload("res://scripts/debug/ground_trial.gd")
+const GroundPlaces := preload("res://scripts/debug/ground_places.gd")
 const LightTrial := preload("res://scripts/debug/light_trial.gd")
-const USAGE := "-- [--at PLACE|X,Z] [--look DEGREES] [--world DIR] [--trial beach|grassland|mountain|border|ledge|light]"
+const USAGE := "-- [--at PLACE|X,Z] [--look DEGREES] [--world DIR] [--trial light]"
 const FLY := &"world_walk_fly"
 const PLACES := &"world_walk_places"
 const LIGHT := &"world_walk_light"
@@ -37,6 +37,7 @@ const ABOVE := 0.5
 const FALLEN := 2.0
 ## Deeper than this under the sea one does not start on foot.
 const WADE := 1.2
+const TRIAL_PREFIX := "trial_"
 const LIST_SIZE := Vector2(380, 460)
 
 ## Where the world is built, and the layout with its places.
@@ -46,9 +47,8 @@ const LIST_SIZE := Vector2(380, 460)
 @export var start := ""
 ## Degrees from north over east; as the place has it if not a number.
 @export var look := NAN
-## A place of the trial of three grounds (#277): one starts there unless [member start]
-## says otherwise, and the ground has the trial's look. Or [constant LightTrial.ID]: that
-## ground, and the trial of a smoother light on it (#284). Empty: the ground as it is.
+## [constant LightTrial.ID]: with the trial of a smoother light (#284). One starts there
+## unless [member start] says otherwise.
 @export var trial := ""
 ## How fast flying is, in m/s, and how many times that with sprint.
 @export var fly_speed := 60.0
@@ -93,10 +93,13 @@ func _ready() -> void:
 	if problem.is_empty() and facts.is_empty():
 		problem = "There is no built continent in %s. Build it from the project's folder, which takes about ten minutes, and start again:\n\n%s" \
 				% [ProjectSettings.globalize_path(world), BUILD_COMMANDS]
+	elif problem.is_empty() and not BuiltRegions.problem_of(facts).is_empty():
+		problem = "The regions of the continent in %s are of another version: %s. Paint them again from the project's folder, which takes half a minute, and start again:\n\n%s" \
+				% [ProjectSettings.globalize_path(world), BuiltRegions.problem_of(facts), BUILD_COMMANDS.split("\n")[1]]
 	if problem.is_empty():
 		_read_places()
 		if start.is_empty() and not trial.is_empty():
-			start = _trial_id(trial)
+			start = TRIAL_PREFIX + trial
 		if start.is_empty():
 			start = place_ids()[0]
 		elif _coordinates(start) == Vector2.INF and not start in place_ids():
@@ -271,7 +274,7 @@ func _read_arguments(args: PackedStringArray) -> void:
 			look = value.to_float()
 		elif args[i] == "--world" and not value.is_empty():
 			world = value
-		elif args[i] == "--trial" and _trial_places().has(value):
+		elif args[i] == "--trial" and value == LightTrial.ID:
 			trial = value
 		else:
 			problem = "It does not know \"%s\". Start it with:\n\n%s" % [" ".join([args[i], value]).strip_edges(), USAGE]
@@ -291,8 +294,6 @@ func _open_world(facts: Dictionary) -> void:
 	var light := BuiltRegions.light()
 	add_child(light)
 	terrain = BuiltRegions.open(world)
-	if not trial.is_empty():
-		GroundTrial.lay_on(terrain, _sea_level)
 	add_child(terrain)
 	var camera: Camera3D = player.get_node(^"%Camera3D")
 	camera.far = SEE
@@ -308,21 +309,12 @@ func _open_world(facts: Dictionary) -> void:
 				"Run tools/worldgen/build_water.py.", BvToasts.KIND_WARNING)
 
 
-## Every place of a trial, by what --trial calls it.
-static func _trial_places() -> Dictionary:
-	return GroundTrial.PLACES.merged({LightTrial.ID: LightTrial.PLACE})
-
-
 func _open_light_trial() -> void:
 	light_trial = LightTrial.new()
 	light_trial.name = "LightTrial"
 	add_child(light_trial)
 	light_trial.dress_player(player)
 	light_trial.set_up(terrain, player.global_position, player.get_facing(), find_children("*", "WorldEnvironment", true, false)[0])
-
-
-static func _trial_id(place: String) -> String:
-	return "trial_" + place
 
 
 func _read_places() -> void:
@@ -334,12 +326,12 @@ func _read_places() -> void:
 		_lakes[lake.id] = lake.level
 	for river: Dictionary in waters.get("rivers", []):
 		_rivers[river.id] = river.points
-	if not trial.is_empty():
-		var places := _trial_places()
-		for place: String in places:
-			_layout[_trial_id(place)] = places[place]
 	if _layout.is_empty():
 		_layout["middle"] = {"id": "middle", "name": "The Middle", "at": [0, 0]}
+	for place: String in GroundPlaces.PLACES:
+		_layout[GroundPlaces.PREFIX + place] = GroundPlaces.PLACES[place].merged({"type": "ground"})
+	if not trial.is_empty():
+		_layout[TRIAL_PREFIX + trial] = LightTrial.PLACE
 
 
 ## Where to stand to see the place [param id], and what to look at from there: the

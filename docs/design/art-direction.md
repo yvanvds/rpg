@@ -369,9 +369,9 @@ How characters should move is in
 ## Painterly, for a material
 
 The owner's direction of 2026-12-23 (#276), after rejecting the ground textures of
-#267, which a script had painted in brush dabs. **Only a trial is made this way yet**;
-[The direction for the ground](world-building.md#the-direction-for-the-ground) says
-what else is meant for it. The approved characters and props, and their shaders,
+#267, which a script had painted in brush dabs. **The ground of the continent is made this
+way** (#305); [The direction for the ground](world-building.md#the-direction-for-the-ground)
+says what else is meant for it. The approved characters and props, and their shaders,
 keep their look; [a trial](#the-trial-of-a-smoother-light) shows another beside it.
 
 - **Recognisable first, then stylised.** Sand is clearly sand. Then its small noisy
@@ -380,9 +380,9 @@ keep their look; [a trial](#the-trial-of-a-smoother-light) shows another beside 
   `painterly_v5`, which asks for them, is not for ground.
 - **Things have their true size next to a person**; the rejected grass had blades
   longer than an arm. Judge ground at eye level, with a person in the picture.
-- **Ground textures come from CC0 scans first**, simplified and recoloured. [A trial
-  of three grounds](world-building.md#the-trial-of-three-grounds) (#277, #282) comes before
-  any rollout, and the owner judges it.
+- **Ground textures come from CC0 scans first**, simplified and recoloured
+  ([The ground's textures](world-building.md#the-grounds-textures)). The owner approved the
+  look of three of them on 2026-12-25 (#282), as the recipe for the others (#305).
 
 ### The trial of a smoother light
 

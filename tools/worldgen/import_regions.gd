@@ -9,9 +9,6 @@ extends SceneTree
 ## bits) and its colour map (RGBA, 8 bits). It prints IMPORTED at the end, when all
 ## went well.
 
-## What the numbers of the textures in the control maps stand for.
-const TEXTURES := "res://assets/ground/ground_textures.tres"
-
 
 func _init() -> void:
 	var args := OS.get_cmdline_user_args()
@@ -24,12 +21,6 @@ func _init() -> void:
 ## Returns what went wrong, or "".
 func _run(raw: String, out: String) -> String:
 	var facts: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(raw.path_join("terrain.json")))
-	var assets: Terrain3DAssets = load(TEXTURES)
-	if assets == null:
-		return "%s does not load" % TEXTURES
-	var names := assets.texture_list.map(func(texture: Terrain3DTextureAsset) -> String: return texture.name)
-	if names != facts.textures:
-		return "the textures of paint.py, %s, are not those of %s, %s" % [facts.textures, TEXTURES, names]
 	var count := 0
 	for file in DirAccess.get_files_at(raw):
 		if file.get_extension() != "raw":
