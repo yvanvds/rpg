@@ -166,7 +166,7 @@ func test_what_is_see_through_gets_the_water_too() -> void:
 	assert_eq(_view.see_through, [Vector3.ZERO, Vector3.ZERO] as Array[Vector3], "above water nothing changes")
 	for id: String in ["water_takes", "water_light"]:
 		assert_eq(ProjectSettings.get_setting("shader_globals/" + id).value, Vector3.ZERO)
-	assert_string_contains((load("res://scenes/characters/painterly_hair_strands.gdshader") as Shader).code, "in_water(VERTEX)")
+	assert_string_contains((load("res://scenes/characters/painterly_hair_strands.gdshaderinc") as ShaderInclude).code, "in_water(VERTEX)")
 
 
 func test_a_river_becomes_the_sea_gradually() -> void:

@@ -372,7 +372,7 @@ The owner's direction of 2026-12-23 (#276), after rejecting the ground textures 
 #267, which a script had painted in brush dabs. **Only a trial is made this way yet**;
 [The direction for the ground](world-building.md#the-direction-for-the-ground) says
 what else is meant for it. The approved characters and props, and their shaders,
-keep their look.
+keep their look; [a trial](#the-trial-of-a-smoother-light) shows another beside it.
 
 - **Recognisable first, then stylised.** Sand is clearly sand. Then its small noisy
   detail is calmed down, its shapes are made clear, and its colours are rich and
@@ -383,6 +383,78 @@ keep their look.
 - **Ground textures come from CC0 scans first**, simplified and recoloured. [A trial
   of three grounds](world-building.md#the-trial-of-three-grounds) (#277, #282) comes before
   any rollout, and the owner judges it.
+
+### The trial of a smoother light
+
+Built on 2026-12-25 (#284), beside the light as it is: **a trial, which the owner has not
+judged yet**. Nothing of it is used outside the walk on the continent. The question is
+whether the banded light and the paint filter on the skin should go, for a
+light that falls off smoothly on materials that differ.
+
+```sh
+godot --path . scenes/debug/world_walk.tscn -- --trial light
+```
+
+It opens before three people of the base body (a light, a dark and a green skin, in leather
+and in iron), the iron-bound chest, and the brass lantern on a barrel. **L** goes between the
+two lights, **T** through sun, shade, dusk, night, and night by the lantern, and **X** through
+the expressions.
+
+- **The light** ([`smooth_light.gdshaderinc`](../../scenes/shaders/light_trial/smooth_light.gdshaderinc)):
+  smooth, and on skin red reaches farther past the terminator than blue (`reach`), so it
+  gets warm there. A highlight as real materials have, from roughness and metal; the
+  engine mirrors the sky and the ground in what is smooth.
+- **The skin**: the same MPFB skins, calmed once by a filter that keeps edges, without
+  bands, plus a normal map and a roughness map (lips, lids, knuckles). Its mean colour is the
+  approved one's, so the tints give the same skins. A little of the engine's subsurface
+  scattering (`under_skin`).
+- **Gear, hair, eyes, brows and lashes** keep their textures and get the light, with a
+  roughness and metal per tint channel (`FINISHES`). Hair has a soft band of light over
+  the strands in place of the rim.
+- **The chest and the lantern** are made again from their raw scans, without a GPU rental:
+  15,920 and 23,880 triangles, normal maps of the raw model, and its roughness, metal and
+  occlusion. The chest's bands are painted as wood in its source image, so only
+  its lock is metal.
+- **How it is built**: [`light_trial.gd`](../../scripts/debug/light_trial.gd) puts the trial's
+  materials over the approved ones and takes them off again. Its files, in
+  `assets/light_trial/`, are `draft`, and are made by
+  `tools/blender/run.sh tools/blender/build_light_trial.py --only skin` (or
+  `chest_ironbound_1`, `lantern_brass_1`), then `godot --headless --import`. The numbers of
+  the look are that script's constants and those of `light_trial.gd`.
+- **Not in it**: the [wear of a prop](assets.md), and any other asset.
+
+The pictures, and the frame times below:
+
+```sh
+XDG_DATA_HOME=$HOME/.cache/rpg-worldgen/render xvfb-run -a -s "-screen 0 1920x1080x24" \
+  godot --path . -s tools/render_light_trial.gd -- --out DIR            # or --measure
+```
+
+**Frame times**, at 1920 × 1080 on the owner's laptop (RTX 5070 Laptop, on mains, 2026-12-25),
+with twenty people in view in the sun, the median of six runs in each light by turns; the
+runs differ by at most 0.5 ms:
+
+| | banded | smooth |
+|---|---|---|
+| Default settings, the whole crowd | 4.5 ms | 4.8 ms |
+| Default settings, close by | 4.9 ms | 5.5 ms |
+| With SDFGI and the heavier effects, the whole crowd | 10.2 ms | 11.0 ms |
+| With SDFGI and the heavier effects, close by | 11.0 ms | 12.8 ms |
+
+So the trial costs 0.3 to 1.7 ms there. It has not been measured on
+[the floor's GPU](#ambition-and-hardware).
+
+**Two alternatives**, on the sheets `choices_*`. The present light with six softer bands
+loses most of its hard steps too, for no work on assets; skin, leather and iron
+still answer the light alike, and the pale outline stays. The engine's own light on the trial's
+materials comes close to the trial's: what that adds is the warm terminator and the sheen, and the
+fill of the shade under SDFGI. So most of the gain is in the materials.
+
+**Still wrong**: lashes and the tails of the brows are still a little ragged in a close-up. A
+dark skin is nearly black at night, as in the present light. Iron in the shade is bluer than
+the present light has it. The gear's painted patches show on the breastplate, and a
+highlight shows the shape of the body through the placeholder gear. The lantern's glass is
+opaque. By the lantern, whoever stands in someone's shadow is darker than in the present light.
 
 ## Queue and triage
 

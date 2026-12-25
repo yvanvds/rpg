@@ -191,7 +191,8 @@ TOOLS = {
                   "tools/worldgen/built_regions.gd", "tools/worldgen/built_water.gd",
                   "scripts/debug/ground_trial.gd", "scenes/world/ground_trial.gdshader",
                   "scripts/world/ground_mix.gd", "data/world/ground_mix.json",
-                  "assets/ground/trial/trial_material.tres", "assets/ground/trial/trial_textures.tres"],
+                  "assets/ground/trial/trial_material.tres", "assets/ground/trial/trial_textures.tres",
+                  "scripts/debug/light_trial.gd", "scenes/shaders/light_trial"],
     },
     "asset_showcase": {
         "tests": ["test_asset_showcase.gd"],
@@ -212,11 +213,13 @@ WITHOUT_TESTS = [
     "tools/render_face_look_test.gd",
     "tools/render_gaze_look_test.gd",
     "tools/render_ground_trial.gd",
+    "tools/render_light_trial.gd",
     "tools/render_npc_portraits.gd",
     "tools/render_tree_review.gd",
     "tools/render_swim_look_test.gd",
     "tools/render_underwater.gd",
     "tools/render_walk_look_test.gd",
+    "tools/blender/build_light_trial.py",
     "tools/blender/build_placeholder_gear.py",
     "tools/trials",
     "tools/worldgen/experiments",
@@ -278,7 +281,7 @@ SECONDS = {
     "tests/assets/test_worldgen.gd": 5,
     "tests/assets/test_worldgen_ground.gd": 122,
     "tests/assets/test_worldgen_regions.gd": 27,
-    "tests/assets/test_world_walk.gd": 21,
+    "tests/assets/test_world_walk.gd": 30,
 }
 
 # The same rule as tools/run_llm_tests.sh --list and tests/llm_test.gd.

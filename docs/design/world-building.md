@@ -783,6 +783,7 @@ godot --path . scenes/debug/world_walk.tscn                              # at Mo
 godot --path . scenes/debug/world_walk.tscn -- --at mirrormere           # at a place of the layout
 godot --path . scenes/debug/world_walk.tscn -- --at 1200,-300 --look 90  # at x,z, looking east
 godot --path . scenes/debug/world_walk.tscn -- --trial beach             # with the trial's grounds (#277)
+godot --path . scenes/debug/world_walk.tscn -- --trial light             # and with people in a smoother light (#284)
 ```
 
 A development scene (#268), apart from the village: the built ground with its water,
@@ -792,6 +793,8 @@ built world it says which commands build one.
 - **Every fixed point and feature of the layout is a place**, by its id: the highest
   peak of a range, the shore of a lake or a coast, the bank of a river halfway, and of
   the others the middle. **P** opens the list of them.
+- **`--trial light`** has [the trial of a smoother light](art-direction.md#the-trial-of-a-smoother-light):
+  L goes between that light and the present one, T through the times, X through the expressions.
 - **F flies**, at 60 m/s where the camera looks, and 300 m/s with sprint; jump rises.
   F again lands, or floats where the water is deep. Past the last region there is no ground, so there one flies by itself.
 - **[`GroundHeight`](../../scripts/world/ground_height.gd)** gives the height of the

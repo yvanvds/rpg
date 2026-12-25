@@ -158,7 +158,10 @@ no hairstyle is cut from a bust any more, and #206 retired the bust cut
   collarbones, the breastplate the arms too.
 - **The strands need a shader of their own**:
   [`scenes/characters/painterly_hair_strands.gdshader`](../../scenes/characters/painterly_hair_strands.gdshader)
-  (`assets/hair/hair_strands.tres`, every style's material: its sidecar
+  (its `fragment()` is in `painterly_hair_strands.gdshaderinc`, which the
+  [trial of a smoother light](art-direction.md#the-trial-of-a-smoother-light)
+  draws with its own light;
+  `assets/hair/hair_strands.tres`, every style's material: its sidecar
   says `"strands": true`). It takes the hair colour as the bust cuts' shader
   did: the strand texture is painted in neutral greys, and the albedo's
   light and dark, divided by its mean luminance (the sidecar's `"shade"`),
