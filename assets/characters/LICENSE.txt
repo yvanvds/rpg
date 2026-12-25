@@ -5,8 +5,9 @@ Made for this project: base_body/base_body.glb and its textures are written by
 tools/blender/build_base_body.py (run it with
 `tools/blender/run.sh tools/blender/build_base_body.py`). They are built from
 MakeHuman assets that were released as CC0 in September 2020: MPFB's base
-mesh, targets and game-engine rig, and, from the MakeHuman system assets pack,
-the low-poly eyes, eyebrow001, eyelashes01, the brownlight eye texture and the
+mesh, targets (the expression units among them) and game-engine rig, and, from
+the MakeHuman system assets pack, the low-poly eyes, eyebrow001, eyelashes01,
+teeth_base, tongue01, the brownlight eye texture and the
 young light-skinned male and female skin textures.
 MakeHuman: https://static.makehumancommunity.org/
 

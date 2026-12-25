@@ -5,13 +5,15 @@ extends GutTest
 ## it without falling through; GroundHeight is what a ray hits, and copes with holes and
 ## the end of the world; the player swims across the lake, and is carried down the river
 ## (#295); every kind of place can be reached; flying and landing; the
-## list of places; the trial of three grounds (#277), which is only there when asked for;
+## list of places; the trials of three grounds (#277) and of a smoother light (#284), which
+## are only there when asked for;
 ## and what it says without a built world. How the real continent's
 ## water fits its ground is checked by tools/worldgen/build_water.py, whose tests are in
 ## test_worldgen_regions.gd.
 
 const SCENE := preload("res://scenes/debug/world_walk.tscn")
 const GroundTrial := preload("res://scripts/debug/ground_trial.gd")
+const LightTrial := preload("res://scripts/debug/light_trial.gd")
 const BuiltWater := preload("res://tools/worldgen/built_water.gd")
 const SWELL := "res://scenes/world/sea_swell.gdshaderinc"
 const SCRATCH := "user://test_world_walk/"
@@ -425,26 +427,29 @@ func test_the_trial_lays_its_grounds_and_adds_its_places() -> void:
 	_open("-60,40", "world", "beach")
 	assert_eq(_walk.problem, "")
 	assert_almost_eq(_walk.player.global_position, Vector3(-60, _ground(-60, 40), 40), Vector3(0.01, 0.1, 0.01), "a place of one's own goes first")
-	assert_eq(_walk.place_ids().slice(-3), ["trial_beach", "trial_grassland", "trial_mountain"])
+	assert_eq(_walk.place_ids().slice(-6), ["trial_beach", "trial_grassland", "trial_mountain", "trial_border", "trial_ledge", "trial_light"])
 	assert_eq(_walk.place_ids()[0], "village", "beside the others")
 	var material: Terrain3DMaterial = _walk.terrain.material
 	assert_eq(material.resource_path, GroundTrial.MATERIAL)
 	assert_true(material.shader_override_enabled)
 	assert_eq(material.shader_override.resource_path, "res://scenes/world/ground_trial.gdshader")
-	assert_not_null(material.get(&"_shader_parameters").get(&"variation"), "the noise that varies the ground")
+	var parameters: Dictionary = material.get(&"_shader_parameters")
+	assert_not_null(parameters.get("variation"), "the noise that varies the ground")
+	assert_eq(parameters.get("sea_level"), 0.0)
 
-	# Each texture is there, and has the number by which the shader knows it.
+	# Each texture is there, behind the old ones by whose numbers the ground is painted.
 	var assets: Terrain3DAssets = _walk.terrain.assets
-	var numbers := {}
-	for found: RegExMatch in RegEx.create_from_string("const int ([A-Z_]+) = (\\d+);").search_all(material.shader_override.code):
-		numbers[found.get_string(1).to_lower()] = found.get_string(2).to_int()
-	assert_eq(numbers.size(), 14, "five old ones and nine new ones")
-	for texture: String in numbers:
-		var asset := assets.get_texture_asset(numbers[texture])
-		assert_eq(asset.name, texture)
-		assert_not_null(asset.albedo_texture, texture)
-		assert_not_null(asset.normal_texture, texture)
-	assert_eq(assets.get_texture_count(), 17)
+	assert_eq(assets.get_texture_count(), 20)
+	for id in assets.get_texture_count():
+		var asset := assets.get_texture_asset(id)
+		assert_not_null(asset.albedo_texture, asset.name)
+		assert_not_null(asset.normal_texture, asset.name)
+	# And the shader has got the settings that mix them.
+	var mix := GroundMix.read()
+	assert_eq(GroundMix.problems(mix, assets), PackedStringArray())
+	var expected := GroundMix.parameters(mix, assets)
+	for parameter: String in expected:
+		assert_eq(parameters.get(parameter), expected[parameter], parameter)
 	await wait_physics_frames(3)
 	assert_true(_walk.player.is_on_floor())
 
@@ -453,6 +458,72 @@ func test_the_trial_lays_its_grounds_and_adds_its_places() -> void:
 	var at: Vector3 = _walk.player.global_position
 	assert_almost_eq(Vector2(at.x, at.z), Vector2(334, 256), Vector2.ONE * 0.01)
 	assert_almost_eq(_walk.player.get_facing(), Vector3.FORWARD, Vector3.ONE * 0.01, "as the place has it")
+
+
+func test_the_settings_of_the_grounds_fit_the_shader() -> void:
+	var code := FileAccess.get_file_as_string("res://scenes/world/ground_trial.gdshader")
+	var sizes := {}
+	for found: RegExMatch in RegEx.create_from_string("const int (MAX_[A-Z_]+) = (\\d+);").search_all(code):
+		sizes[found.get_string(1)] = found.get_string(2).to_int()
+	assert_eq(sizes.MAX_LAYERS_EACH, GroundMix.MAX_LAYERS_EACH)
+	var arrays := {}
+	for found: RegExMatch in RegEx.create_from_string("uniform vec4 (\\w+)\\[(MAX_[A-Z_]+)\\];").search_all(code):
+		arrays[found.get_string(1)] = sizes[found.get_string(2)]
+	var given := {}
+	var parameters := GroundMix.parameters(GroundMix.read(), load(GroundTrial.TEXTURES))
+	for parameter: String in parameters:
+		given[parameter] = parameters[parameter].size()
+	assert_eq(given, arrays, "each array of the shader, as long as it is there")
+
+
+func test_a_new_ground_needs_only_settings() -> void:
+	var assets: Terrain3DAssets = load(GroundTrial.TEXTURES)
+	var mix := {
+		"painted": {"meadow": {"family": "marsh", "bare": 0.5, "afar": [1.0, 1.0, 0.0], "afar_strength": 0.7}, "snow": {"family": "ice"}},
+		"families": {
+			"ice": {"layers": [{"texture": "snow"}]},
+			"marsh": {"cool": [0.5, 0.6, 0.7], "shore": 0.0, "bands": 0.4, "tone": [0.2, 0.1, 0.0, 0.0, 0.0], "layers": [
+				{"texture": "soil_firm"},
+				{"texture": "sand_ripples", "times": 2.0, "cover": 0.5, "sizes": [0.0, 3.0, 4.0, 0.0, 0.0], "sides": true, "shades": true},
+				{"texture": "soil_turf", "cover": 0.1, "sizes": [4.0, 3.0, 0.0, 0.0, 0.0], "soft": 0.0, "slope": [0, 60], "from": 25.0},
+			]},
+		},
+	}
+	assert_eq(GroundMix.problems(mix, assets), PackedStringArray())
+	var got := GroundMix.parameters(mix, assets)
+	assert_eq(got.painted_as[0], Vector4(1, 0.5, 0.7, 0), "the meadow is the second family")
+	assert_eq(got.painted_afar[0], Vector4(1, 1, 0, 0))
+	assert_eq(got.painted_as[7], Vector4(0, 0, 0, 0))
+	assert_almost_eq(got.family_layers[1], Vector4(1, 3, 0.4, 3), Vector4.ONE * 0.001, "its layers come after those of the first")
+	assert_almost_eq(got.family_cool[1], Vector4(0.5, 0.6, 0.7, 0), Vector4.ONE * 0.001)
+	assert_eq(got.layer_texture[2], Vector4(9, 0.5, 0.8, 1), "twice as large, so it repeats half as often")
+	assert_almost_eq(got.layer_sizes[2], Vector4(0.6, 0.8, 0, 0), Vector4.ONE * 0.001)
+	assert_eq(got.layer_finest[2].x, 0.0)
+	assert_almost_eq(got.layer_finest[3].x, 0.8, 0.001, "the finest of the five sizes")
+	assert_almost_eq(got.layer_sizes[3], Vector4(0.6, 0, 0, 0), Vector4.ONE * 0.001)
+	assert_almost_eq(got.family_finest[1].x, 0.2, 0.001)
+	assert_almost_eq(got.family_tone[1], Vector4(0.1, 0, 0, 0), Vector4.ONE * 0.001)
+	assert_eq(got.layer_cover[2].w, 3.0, "from all sides, and it only shades")
+	assert_almost_eq(got.layer_cover[2].x, 0.0, 0.001, "half of the noise is above its mean")
+	# One in ten of a normal spread lies above 1.28 times the usual distance from the mean.
+	assert_almost_eq(got.layer_cover[3].x, 1.2816 * sqrt(1.0 + 0.35 * 0.35), 0.002)
+	assert_almost_eq(got.layer_place[3].x, 0.5, 0.001, "it ends where the slope is 60 degrees")
+	assert_almost_eq(got.layer_place[3].y, 1.0, 0.001)
+	assert_lt(got.layer_place[2].x, 0.0, "the others lie on every slope")
+	assert_eq(got.layer_tint[3].w, 25.0)
+
+
+func test_wrong_settings_of_a_ground_are_named() -> void:
+	var assets: Terrain3DAssets = load(GroundTrial.TEXTURES)
+	assert_eq(GroundMix.problems({}, assets).size(), 1, "there is no family")
+	var problems := GroundMix.problems({
+		"painted": {"meadow": {"family": "swamp"}, "lava": {"family": "soil"}},
+		"families": {"soil": {"damp": 0.1, "colour": 1, "layers": [{"texture": "mud", "sizes": [1, 1]}, {"texture": "snow", "times": 0}]}, "rock": {}},
+	}, assets)
+	for part: String in ["unknown setting: colour", "no known texture: \"mud\"", "needs 5 numbers for sizes", "layer 1 of family soil has no size",
+			"family rock has 0 layers", "no known family: \"swamp\"", "painted lava is no texture"]:
+		assert_true(Array(problems).any(func(problem: String) -> bool: return problem.contains(part)), part)
+	assert_eq(problems.size(), 7)
 
 
 func test_each_place_of_the_trial_is_where_one_starts() -> void:
@@ -475,6 +546,126 @@ func test_without_the_trial_the_ground_is_as_it_was() -> void:
 	assert_eq(_walk.terrain.assets.resource_path, "res://assets/ground/ground_textures.tres")
 	assert_eq(_walk.terrain.assets.get_texture_count(), 8)
 	assert_false(_walk.place_ids().any(func(id: String) -> bool: return id.begins_with("trial")))
+
+
+## {mesh and surface: its material}, for every mesh of [param root] that is drawn.
+func _materials(root: Node) -> Dictionary:
+	var shown := {}
+	for mesh: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		if mesh.is_visible_in_tree() and mesh.mesh != null:
+			for surface in mesh.mesh.get_surface_count():
+				shown["%s %d" % [root.get_path_to(mesh), surface]] = mesh.get_active_material(surface)
+	return shown
+
+
+func _shaders(materials: Dictionary) -> Array:
+	var found := {}
+	for material: ShaderMaterial in materials.values():
+		found[material.shader.resource_path.trim_prefix("res://")] = true
+	return found.keys()
+
+
+func test_the_trial_of_a_smoother_light_goes_to_the_present_one_and_back() -> void:
+	_open("-60,40", "world", LightTrial.ID)
+	assert_eq(_walk.problem, "")
+	var stage: Node3D = _walk.light_trial
+	assert_eq(stage.people.keys(), ["light", "dark", "green"])
+	for thing: Node3D in stage.people.values() + stage.chest.values():
+		assert_almost_eq(thing.global_position.y, GroundHeight.at(_walk.terrain, thing.global_position), 0.05, "%s is on the ground" % thing.name)
+		assert_lt(thing.global_position.distance_to(_walk.player.global_position), 8.0, "and in front of the player")
+	await wait_physics_frames(2)
+
+	# It starts with the trial's: every mesh is in it, the player's and the hair and gear too.
+	assert_true(stage.smooth)
+	for model: Node3D in stage.people.values() + [_walk.player.get_model()]:
+		var smooth := _materials(model)
+		for part: String in ["Body", "Face", "Eyes", "Eyelashes", "Gear_chest", "Hair"]:
+			assert_true(smooth.keys().any(func(id: String) -> bool: return id.contains(part)), "%s has a %s" % [model.name, part])
+		for shader: String in _shaders(smooth):
+			assert_string_starts_with(shader, "scenes/shaders/light_trial/", model.name)
+	assert_eq([stage.chest[true].visible, stage.chest[false].visible], [true, false])
+	assert_eq([stage.lantern[true].visible, stage.lantern[false].visible], [true, false])
+	var dark := (stage.people.dark as Node3D).find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+	var body: MeshInstance3D = dark.get_node(^"Body")
+	var face: MeshInstance3D = dark.get_node(^"Face")
+	var mouth: MeshInstance3D = dark.get_node(^"Mouth")
+	assert_string_contains((mouth.get_active_material(0) as ShaderMaterial).shader.resource_path, "light_trial", "hidden as long as it is shut")
+	assert_eq(body.get_active_material(0), face.get_active_material(0), "no seam between the body and the face")
+	assert_almost_eq((body.get_instance_shader_parameter(&"instance_tint") as Color).get_luminance(),
+			Color.html(LightTrial.PEOPLE[1].skin).get_luminance(), 0.01, "its own skin")
+	assert_string_contains((body.get_active_material(0) as ShaderMaterial).shader.code, "painterly_hidden()", "which its gear hides")
+	assert_eq(body.get_instance_shader_parameter(&"instance_tint"), face.get_instance_shader_parameter(&"instance_tint"))
+
+	# And with L everything is as it is without the trial.
+	_press(KEY_L)
+	assert_false(stage.smooth)
+	assert_string_contains(stage.describe(), "Banded light")
+	for model: Node3D in stage.people.values() + [_walk.player.get_model()]:
+		for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+			for surface in mesh.mesh.get_surface_count():
+				assert_null(mesh.get_surface_override_material(surface))
+				assert_eq(mesh.get_active_material(surface), mesh.mesh.surface_get_material(surface))
+	assert_eq(_shaders(_materials(stage.chest[false])), ["scenes/world/painterly_prop.gdshader"])
+	assert_eq([stage.chest[true].visible, stage.chest[false].visible], [false, true])
+	_press(KEY_L)
+	assert_true(stage.smooth)
+	assert_string_contains(stage.describe(), "Smooth light")
+
+
+func test_the_trials_light_has_its_times_and_expressions() -> void:
+	_open("-60,40", "world", LightTrial.ID)
+	var stage: Node3D = _walk.light_trial
+	var sun: DirectionalLight3D = _walk.find_child("Sun", true, false)
+	var energies := {}
+	for time: String in LightTrial.TIMES:
+		assert_eq(stage.time, time)
+		assert_eq(stage.get_node(^"Shade").visible, time == "shade")
+		assert_eq(stage.lamp.visible, time == "lamp")
+		assert_string_contains(stage.describe(), LightTrial.TIMES[time].name)
+		energies[time] = sun.light_energy if sun.visible else 0.0
+		_press(KEY_T)
+	assert_eq(stage.time, "sun", "and round again")
+	assert_gt(energies.sun, energies.night)
+	_press(KEY_X)
+	assert_ne(stage.mood, "neutral")
+	var face: MeshInstance3D = (stage.people.light as Node3D).find_child("Face", true, false)
+	await wait_seconds(1.0)
+	var shaped := 0.0
+	for shape in face.get_blend_shape_count():
+		shaped = maxf(shaped, face.get_blend_shape_value(shape))
+	assert_gt(shaped, 0.1, "the face moves")
+
+
+## The trial makes materials of its own: the approved ones, which every character shares, keep
+## their shader and their values, and what is there without it knows nothing of it.
+func test_the_trial_of_the_light_changes_no_approved_material() -> void:
+	var approved := {}
+	for id: String in ["characters/base_body/body_skin", "characters/base_body/eyes", "characters/base_body/eyelashes",
+			"gear/gear_cloth", "gear/gear_metal", "hair/hair_strands"]:
+		approved[id] = load("res://assets/%s.tres" % id)
+	var before := approved.values().map(_all_of)
+	_open("-60,40", "world", LightTrial.ID)
+	_press(KEY_L)
+	_press(KEY_L)
+	assert_eq(approved.values().map(_all_of), before)
+	for material: Material in approved.values():
+		assert_false((material as ShaderMaterial).shader.resource_path.contains("light_trial"))
+	_walk.free()
+
+	_open()
+	assert_null(_walk.light_trial)
+	assert_eq(_walk.find_children("Person_*", "", true, false), [])
+	assert_null(_walk.get_node_or_null(^"LightTrial"))
+	_press(KEY_L)
+	for shader: String in _shaders(_materials(_walk.player.get_model())):
+		assert_false(shader.contains("light_trial"), "the player keeps the light as it is")
+
+
+func _all_of(material: ShaderMaterial) -> Dictionary:
+	var values := {"shader": material.shader.resource_path}
+	for uniform: Dictionary in material.shader.get_shader_uniform_list():
+		values[uniform.name] = material.get_shader_parameter(uniform.name)
+	return values
 
 
 func test_volumetric_fog_leaves_the_far_land_its_colours() -> void:
@@ -768,8 +959,9 @@ func test_the_command_line() -> void:
 	walk._read_arguments(PackedStringArray(["--at", "-900,-300", "--look", "-45", "--world", "/somewhere"]))
 	assert_eq([walk.start, walk.look, walk.world, walk.problem], ["-900,-300", -45.0, "/somewhere", ""])
 	assert_eq(walk.trial, "")
-	walk._read_arguments(PackedStringArray(["--trial", "beach"]))
-	assert_eq([walk.trial, walk.problem], ["beach", ""])
+	for place: String in ["beach", "light"]:
+		walk._read_arguments(PackedStringArray(["--trial", place]))
+		assert_eq([walk.trial, walk.problem], [place, ""])
 	for wrong: Array in [["--at"], ["--look", "north"], ["mirrormere"], ["--trial"], ["--trial", "swamp"]]:
 		walk.problem = ""
 		walk._read_arguments(PackedStringArray(wrong))

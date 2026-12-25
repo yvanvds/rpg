@@ -138,6 +138,15 @@ func test_a_hairstyle_and_a_beard_attach_riding_the_joints() -> void:
 	assert_eq(_skeleton().get_children().filter(func(n: Node) -> bool: return n.name == "Hair").size(), 1)
 
 
+## How many blend shapes of [param mesh] a bake should have left out: all but the
+## expressions, which a beard follows (test_character_face.gd).
+func _slider_shapes(mesh: MeshInstance3D) -> int:
+	var count := 0
+	for index in mesh.mesh.get_blend_shape_count():
+		count += int(not ExpressionBake.is_expression(mesh.mesh.get_blend_shape_name(index)))
+	return count
+
+
 func test_hair_and_beard_are_worn_in_their_levels_of_detail_and_baked() -> void:
 	var looks := CharacterAppearance.preset("dwarf")
 	looks.hair = HAIR
@@ -169,7 +178,6 @@ func test_hair_and_beard_are_worn_in_their_levels_of_detail_and_baked() -> void:
 		assert_gt(driven, 0, "LOD%d takes the preset's shapes" % lod)
 	assert_eq(ends.slice(1), [HairStyle.LOD_DISTANCES[0], HairStyle.LOD_DISTANCES[1], 0.0],
 			"LOD0 is drawn up close, LOD1 to the middle distance and LOD2 beyond")
-	assert_eq(levels[0].visibility_range_end_margin, HairStyle.LOD_MARGIN, "the hand-over is blended")
 	var beard_levels := CharacterHair.style_meshes(_model, "beard")
 	assert_eq(beard_levels.size(), 3, "the beard too is worn in its levels of detail")
 	for level in beard_levels:
@@ -177,7 +185,7 @@ func test_hair_and_beard_are_worn_in_their_levels_of_detail_and_baked() -> void:
 	assert_true(looks.bake(_model))
 	for kind: String in ["hair", "beard"]:
 		for level in CharacterHair.style_meshes(_model, kind):
-			assert_eq(level.mesh.get_blend_shape_count(), 0, "the %s's %s is baked" % [kind, level.name])
+			assert_eq(_slider_shapes(level), 0, "the %s's %s is baked" % [kind, level.name])
 			assert_eq(level.get_instance_shader_parameter(&"hair_color"), looks.hair_color)
 	assert_true(CharacterHair.wear(_model, HairStyle.find("hair_side_braid")), "long hair put on a baked model")
 	for level in CharacterHair.style_meshes(_model, "hair"):
@@ -236,7 +244,7 @@ func test_a_beard_follows_the_face_sliders_and_survives_bake() -> void:
 
 	assert_true(looks.bake(_model))
 	beard = CharacterHair.style_mesh(_model, "beard")
-	assert_eq(beard.mesh.get_blend_shape_count(), 0, "the baked beard has no blend shapes")
+	assert_eq(_slider_shapes(beard), 0, "the baked beard has none of the sliders' blend shapes")
 	var baked: PackedVector3Array = beard.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	var worst := 0.0
 	for i in mini(baked.size(), shaped.size()):
@@ -251,7 +259,7 @@ func test_a_beard_put_on_a_baked_model_is_baked_at_once() -> void:
 	var looks := CharacterAppearance.preset("dwarf")
 	looks.bake(_model)
 	assert_true(CharacterHair.wear(_model, HairStyle.find("beard_goatee")))
-	assert_eq(CharacterHair.style_mesh(_model, "beard").mesh.get_blend_shape_count(), 0)
+	assert_eq(_slider_shapes(CharacterHair.style_mesh(_model, "beard")), 0)
 
 
 func test_head_pieces_hide_the_hair_and_the_full_helm_the_beard() -> void:

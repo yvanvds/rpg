@@ -22,6 +22,18 @@ extends CharacterBody3D
 ## shaped to its sheet's "body" and wearing [member equipment], baked, or
 ## for an NPC without a body the KayKit stand-in its sheet's "model" names.
 ##
+## Over whatever it does, it looks at the player who comes by and at other NPCs
+## now and then, and at the player's face in a talk: its NpcAttention says whom,
+## and its Gaze turns the head (#281). A KayKit stand-in doesn't.
+##
+## It gestures while it speaks (#310): the Conversation calls [method speak] for
+## every bit of its speech that comes in and [method stop_speaking] when that is all,
+## and [method is_speaking] tells whoever else goes by it.
+##
+## Its face lives while the camera is near enough to see it (FaceLife, #286): it blinks, its
+## eyes move, its mouth moves while it speaks, and it shows the mood the Conversation gives it
+## ([method show_mood]), or else its face at rest.
+##
 ## Set up with [method setup] before it enters the tree; NpcSpawner does it.
 
 ## Emitted when the NPC reaches the place of a goal set with set_goal().
@@ -48,6 +60,26 @@ const GOAL_WALK_TO := "walk_to"
 ## the end of the path.
 const WAYPOINT_DISTANCE := 0.5
 const ARRIVE_DISTANCE := 0.3
+## How often, in seconds, the NPC takes in who is around it, and how far away the
+## player may be for that, in metres: nobody sees it look from further.
+const LOOK_ROUND_SEC := 0.2
+const LOOK_ROUND_RANGE := 25.0
+## How long, in seconds, the NPC counts as speaking after the last of its speech came
+## in, when nobody says that was all: the rest of a reply (its actions) may take a while.
+const SPEECH_PAUSE_SEC := 0.6
+## How long one animation takes to go over into the next, in seconds, and how long the
+## talk gesture takes to rise out of the idle and to sink back into it.
+const BLEND_SEC := 0.2
+const GESTURE_BLEND_SEC := 0.5
+## A line of sight to a face that ends this close to it, in metres, is free.
+const FACE_RADIUS := 0.15
+## How strongly the face at rest shows what the NPC is like, or makes of the player; and how
+## often, in seconds, it looks that up.
+const REST_STRENGTH := 0.25
+const WARY_STRENGTH := 0.4
+const REST_CHECK_SEC := 3.0
+## From how fond of the player on (NpcAttention.regard) that shows.
+const FOND := 0.3
 
 @export_group("Movement")
 ## The base body's speed walking to a place, in m/s. Another body walks at
@@ -107,6 +139,11 @@ var equipment := Equipment.new()
 ## How the NPC looks on the base body (its sheet's "body"), or null when it
 ## is a KayKit stand-in. Set when it enters the tree.
 var appearance: CharacterAppearance = null
+## Whom the NPC looks at, and what turns its head there; null for a KayKit stand-in.
+var attention: NpcAttention
+var gaze: Gaze
+## What moves its face; null for a KayKit stand-in.
+var face_life: FaceLife
 
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var _rng := RandomNumberGenerator.new()
@@ -127,6 +164,15 @@ var _stuck_count := 0
 var _target := Vector3.ZERO
 var _path := PackedVector3Array()
 var _path_index := 0
+var _skeleton: Skeleton3D
+## Seconds the NPC still counts as speaking, and seconds its gesture still goes on
+## when it doesn't.
+var _speaking_left := 0.0
+var _gesture_left := 0.0
+## Seconds until the NPC looks round again.
+var _look_round_in := 0.0
+## Seconds until the NPC's face at rest is looked up again.
+var _rest_check_in := 0.0
 
 @onready var agent: NavigationAgent3D = $NavigationAgent3D
 @onready var interactable: Interactable = $Interactable
@@ -154,6 +200,12 @@ func _ready() -> void:
 		appearance = NpcBody.appearance(sheet)
 		# Bodies differ in height, from a dwarf's to a tall elf's.
 		nameplate.position.y = NpcBody.top(model) + nameplate_above_head
+		gaze = Gaze.of(model)
+		attention = NpcAttention.new(hash(npc_id + " looks"))
+		face_life = FaceLife.new(CharacterFace.of(model), hash(npc_id + " face"))
+		# Not everyone at the same moment.
+		_look_round_in = fposmod(hash(npc_id) * 0.001, LOOK_ROUND_SEC)
+	_skeleton = Gaze.skeleton_of(model)
 	_animation_player = CharacterAnimations.find_player(model)
 	_body_speed_scale = CharacterAppearance.speed_scale(model)
 	nameplate.setup(display_name(), str(sheet.get("role", "")))
@@ -199,6 +251,11 @@ func get_facing() -> Vector3:
 	var facing := _visual.global_basis.z
 	facing.y = 0.0
 	return facing.normalized()
+
+
+## Where the NPC's eyes are, in the world.
+func eye_position() -> Vector3:
+	return Gaze.eyes_on(_skeleton)
 
 
 ## The distance to the player in metres, or INF when there is no player.
@@ -308,13 +365,22 @@ func start_talk(talker: Node3D, release_range := 0.0) -> void:
 		_state_before_talk = state
 	state = State.TALKING
 	player = talker
-	_play(&"talk", true)
+	if attention != null:
+		attention.hold(talker)
 
 
-## Ends a talk; the NPC goes back to what it was doing.
+## Ends a talk; the NPC goes back to what it was doing, and stops speaking and
+## gesturing at once.
 func end_talk() -> void:
 	if state != State.TALKING:
 		return
+	_speaking_left = 0.0
+	_gesture_left = 0.0
+	if attention != null:
+		attention.release()
+	if face_life != null:
+		face_life.relax()
+		_rest_check_in = 0.0
 	match _state_before_talk:
 		State.WALKING:
 			_walk_to_place(current_place)
@@ -328,9 +394,58 @@ func is_talking() -> bool:
 	return state == State.TALKING
 
 
-## Plays the talk gesture again from the start: the NPC is speaking.
-func talk_gesture() -> void:
-	_play(&"talk", true)
+## The NPC speaks, in a talk: call it again for every bit of speech that comes in. It
+## gestures for as long as it speaks, and at least once through.
+func speak() -> void:
+	if state != State.TALKING:
+		return
+	if not is_speaking():
+		_play(&"talk", GESTURE_BLEND_SEC)
+		if current_animation == &"talk":
+			_gesture_left = _animation_player.current_animation_length
+	_speaking_left = SPEECH_PAUSE_SEC
+
+
+## The NPC has said it all. A gesture it has only just begun it still finishes.
+func stop_speaking() -> void:
+	_speaking_left = 0.0
+
+
+## Whether the NPC's speech is coming in now.
+func is_speaking() -> bool:
+	return _speaking_left > 0.0
+
+
+## Shows [param mood] (NpcBrain.MOODS) on the NPC's face for the rest of the talk, or until
+## the next one.
+func show_mood(mood: String) -> void:
+	if state == State.TALKING and face_life != null:
+		face_life.feel(mood)
+
+
+func _process(delta: float) -> void:
+	if face_life == null:
+		return
+	if not FaceLife.is_seen(self, face_life.is_awake()):
+		face_life.sleep()
+		return
+	_rest_check_in -= delta
+	if _rest_check_in <= 0.0:
+		_rest_check_in = REST_CHECK_SEC
+		_set_resting_face()
+	face_life.step(delta, gaze.for_eyes(), gaze.is_looking(), is_speaking())
+	gaze.tilt = face_life.get_tilt()
+
+
+## The face at rest goes by what the NPC makes of the player, or else by its sheet.
+func _set_resting_face() -> void:
+	var regard := NpcAttention.regard(npc_id, memory, village.events if village != null else null)
+	if regard.x > 0.0:
+		face_life.set_rest("afraid" if memory != null and memory.last_mood == "afraid" else "annoyed", WARY_STRENGTH)
+	elif regard.y >= FOND:
+		face_life.set_rest("happy", REST_STRENGTH * (1.0 + regard.y))
+	else:
+		face_life.set_rest(sheet.get("resting_mood", ""), REST_STRENGTH)
 
 
 func _physics_process(delta: float) -> void:
@@ -338,7 +453,8 @@ func _physics_process(delta: float) -> void:
 	if village != null and village.is_navigation_ready():
 		desired = _think(delta)
 	_move(desired, delta)
-	_update_animation()
+	_update_animation(delta)
+	_look(delta)
 	nameplate.visible = distance_to_player() <= nameplate_range
 
 
@@ -511,14 +627,24 @@ func _turn_toward(direction: Vector3, delta: float) -> void:
 			1.0 - exp(-turn_speed * delta))
 
 
-func _update_animation() -> void:
+func _update_animation(delta: float) -> void:
+	var gestures := _is_gesturing()
+	_speaking_left = maxf(_speaking_left - delta, 0.0)
+	_gesture_left = maxf(_gesture_left - delta, 0.0)
 	var speed := Vector2(velocity.x, velocity.z).length()
-	if current_animation == &"talk" and _animation_player != null and _animation_player.is_playing() \
-			and speed < PlayerMovement.IDLE_SPEED:
-		return  # Let the gesture finish.
-	_play(&"idle" if speed < PlayerMovement.IDLE_SPEED else &"walk")
+	if speed >= PlayerMovement.IDLE_SPEED:
+		_play(&"walk")
+	elif not gestures:
+		_play(&"idle", GESTURE_BLEND_SEC if current_animation == &"talk" else BLEND_SEC)
 	if _animation_player != null:
 		_animation_player.speed_scale = animation_speed_scale(current_animation, speed)
+
+
+## Whether the talk gesture goes on. The base body's clip loops, so it never ends by
+## itself; a KayKit stand-in's plays once.
+func _is_gesturing() -> bool:
+	return current_animation == &"talk" and _animation_player.is_playing() \
+			and (is_speaking() or _gesture_left > 0.0)
 
 
 ## The playback speed for [param animation] at a ground speed of
@@ -538,8 +664,64 @@ func animation_speed_scale(animation: StringName, speed: float) -> float:
 	return clampf(speed / natural, 0.25, 4.0)
 
 
-func _play(animation: StringName, restart := false) -> void:
-	if _animation_player == null or (animation == current_animation and not restart):
+func _play(animation: StringName, blend := BLEND_SEC) -> void:
+	if _animation_player == null or animation == current_animation:
 		return
-	if CharacterAnimations.play(_animation_player, animation, 0.2):
+	if CharacterAnimations.play(_animation_player, animation, blend):
 		current_animation = animation
+
+
+## Looks at whom the attention is on now.
+func _look(delta: float) -> void:
+	if gaze == null:
+		return
+	_look_round_in -= delta
+	if _look_round_in <= 0.0:
+		_look_round_in += LOOK_ROUND_SEC
+		_look_round()
+	if is_instance_valid(attention.subject) and attention.subject.is_inside_tree():
+		gaze.look_at_point(_eyes_of(attention.subject), attention.quickness)
+	else:
+		gaze.let_go()
+
+
+func _look_round() -> void:
+	if village == null or distance_to_player() > LOOK_ROUND_RANGE:
+		attention.clear()
+		return
+	var before: Variant = attention.subject
+	attention.step(LOOK_ROUND_SEC, _people_in_sight(), func() -> Vector2:
+		return NpcAttention.regard(npc_id, memory, village.events))
+	var other := attention.subject as Npc
+	if other != null and other != before and other.attention != null:
+		other.attention.meet(self)
+
+
+## Everyone near whose face the NPC can see: the player, and the other NPCs when the
+## attention minds them.
+func _people_in_sight() -> Array[NpcAttention.Sight]:
+	var result: Array[NpcAttention.Sight] = []
+	_add_sight(result, player, NpcAttention.WARY_RANGE + 1.0)
+	if attention.minds_others():
+		for other: Npc in village.npc_spawner.get_npcs():
+			if other != self:
+				_add_sight(result, other, NpcAttention.OTHERS_RANGE + 1.0)
+	return result
+
+
+func _add_sight(sights: Array[NpcAttention.Sight], who: Node3D, sight_range: float) -> void:
+	if not is_instance_valid(who) or not who.is_inside_tree():
+		return
+	var offset := who.global_position - global_position
+	if offset.length_squared() > sight_range * sight_range:
+		return
+	offset.y = 0.0
+	var angle := absf(get_facing().signed_angle_to(offset, Vector3.UP))
+	if angle <= Gaze.LET_GO_YAW and village.witnesses.sees(self, _eyes_of(who), FACE_RADIUS):
+		sights.append(NpcAttention.Sight.new(who, offset.length(), angle, who == player))
+
+
+## Where the eyes of [param who] are: the player, another NPC, or a stand-in for one.
+static func _eyes_of(who: Node3D) -> Vector3:
+	return who.eye_position() if who.has_method(&"eye_position") \
+			else who.global_position + Vector3.UP * Witnesses.EYE_HEIGHT

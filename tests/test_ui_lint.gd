@@ -41,6 +41,9 @@ const EXCEPTIONS: Array[String] = [
 	# colours.
 	"res://scenes/debug/asset_showcase.tscn",
 	"res://scenes/debug/player_test.tscn",
+	# The trial of a smoother light (#284) is one too: its people's skin, eyes and
+	# hair, and its lamp's light.
+	"res://scripts/debug/light_trial.gd",
 	# The NPC chat debug tool (#9) predates the design system: a plain
 	# backdrop and a spinner of its own.
 	"res://scenes/debug/npc_chat_debug.tscn",

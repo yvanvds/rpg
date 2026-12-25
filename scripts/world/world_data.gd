@@ -122,7 +122,7 @@ const NPC_FIELDS := {
 	"secrets": "names", "goals": "texts", "knows": "texts", "scopes": "dict",
 	"relationships": "dict", "schedule": "dict", "inventory": "list",
 	"faction?": "string", "model?": "text", "quest_giver?": "bool", "quest_seed?": "text",
-	"body?": "dict",
+	"body?": "dict", "resting_mood?": "text",
 }
 ## The fields an NPC's "body" may have: CharacterAppearance.to_dict's, and
 ## "equipment". "hair", "beard", "hair_color" and "equipment" may be left
@@ -663,6 +663,9 @@ func _check_npc_refs(file: String, npc: Dictionary) -> void:
 	if npc.has("model") and not ResourceLoader.exists("%s/%s.glb" % [MODEL_DIR, npc.model]):
 		errors.append("%s: \"model\" names unknown model \"%s\" (no %s/%s.glb)"
 				% [file, npc.model, MODEL_DIR, npc.model])
+	if npc.has("resting_mood") and not npc.resting_mood in CharacterFace.MOODS:
+		errors.append("%s: unknown \"resting_mood\" \"%s\" (expected one of %s)"
+				% [file, npc.resting_mood, ", ".join(CharacterFace.MOODS.keys())])
 	if npc.get("quest_giver", false) and not npc.has("quest_seed"):
 		errors.append("%s: a quest giver needs a \"quest_seed\"" % file)
 	if npc.has("body"):

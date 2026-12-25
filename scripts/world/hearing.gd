@@ -115,12 +115,12 @@ func speaker_for(text: String) -> String:
 
 
 ## The player says [param text]; all of them hear it, and [method speaker_for]
-## answers. Like NpcBrain.take_turn, which [param on_speech] is for. An answer that
+## answers. Like NpcBrain.take_turn, which [param on_speech] and [param on_mood] are for. An answer that
 ## fails does not count: the player may say it again. Must be awaited.
-func say(text: String, on_speech := Callable()) -> NpcTurnResult:
+func say(text: String, on_speech := Callable(), on_mood := Callable()) -> NpcTurnResult:
 	var id := speaker_for(text)
 	_speaking = _brains[id]
-	var turn: NpcTurnResult = await _speaking.take_turn(text, on_speech)
+	var turn: NpcTurnResult = await _speaking.take_turn(text, on_speech, Callable(), on_mood)
 	if not turn.fallback:
 		_statements += 1
 		_answered[id] = _statements

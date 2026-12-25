@@ -102,7 +102,9 @@ no hairstyle is cut from a bust any more, and #206 retired the bust cut
   race shapes and the head, neck, shoulder and chest sliders; and
   `build_hair.py` keeps the clumps off the outermost chest piece in
   `assets/gear/` over the torso and shoulders, as it does a beard's, so
-  hair lies on a breastplate. Why not bones of its own (or
+  hair lies on a breastplate. A beard also follows the face's
+  [expressions](player-character.md#faces-that-move) (#285), as the skin at
+  its roots moves. Why not bones of its own (or
   physics): the engine animates no secondary bones, every animation would
   have to drive them, and the body's own weights already say how the skin
   under the hair moves; why not rigid on the head: hair on the shoulders
@@ -156,7 +158,10 @@ no hairstyle is cut from a bust any more, and #206 retired the bust cut
   collarbones, the breastplate the arms too.
 - **The strands need a shader of their own**:
   [`scenes/characters/painterly_hair_strands.gdshader`](../../scenes/characters/painterly_hair_strands.gdshader)
-  (`assets/hair/hair_strands.tres`, every style's material: its sidecar
+  (its `fragment()` is in `painterly_hair_strands.gdshaderinc`, which the
+  [trial of a smoother light](art-direction.md#the-trial-of-a-smoother-light)
+  draws with its own light;
+  `assets/hair/hair_strands.tres`, every style's material: its sidecar
   says `"strands": true`). It takes the hair colour as the bust cuts' shader
   did: the strand texture is painted in neutral greys, and the albedo's
   light and dark, divided by its mean luminance (the sidecar's `"shade"`),
@@ -189,8 +194,10 @@ no hairstyle is cut from a bust any more, and #206 retired the bust cut
   `<id>_lod2`, each skinned to the body; `CharacterHair` wears them as one
   `Hair` node with a mesh per level, each drawn over its stretch of distance
   by its visibility range (`HairStyle.LOD_DISTANCES`: LOD0 to 3 m, LOD1 to
-  12 m, LOD2 beyond, a 25 cm margin blending the hand-over), as the trees'
-  LODs are. The import makes no LODs of its own (`meshes/generate_lods`
+  12 m, LOD2 beyond), as the trees' LODs are. The levels have no margin and
+  share one box, 2 m wider than the hair at rest so that it holds any pose
+  (`LodLevels`, `scripts/world/lod_levels.gd`), so that one is always drawn:
+  with Godot's margins, none was after a camera cut to a hand-over (#309). The import makes no LODs of its own (`meshes/generate_lods`
   off).
 - **Triangle budget** (proposed in #202, approved by the owner on 2026-12-20
   with the look): LOD0 at most 25,000, LOD1 8,000, LOD2 2,500. Every level is

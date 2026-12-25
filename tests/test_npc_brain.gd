@@ -194,12 +194,26 @@ func test_partial_speech_reads_the_speech_so_far() -> void:
 	assert_eq(NpcBrain.partial_speech("{\"speech\": \"cut \\u00"), "cut ", "a cut-off \\u escape is left out")
 
 
+func test_partial_mood_reads_the_mood_once_it_is_there() -> void:
+	assert_eq(NpcBrain.partial_mood(""), "")
+	assert_eq(NpcBrain.partial_mood("{\"mood\": \"ang"), "", "cut off")
+	assert_eq(NpcBrain.partial_mood("{\"mood\": \"angry\""), "angry")
+	assert_eq(NpcBrain.partial_mood("{ \"mood\":\"sad\", \"speech\": \"Oh"), "sad")
+	assert_eq(NpcBrain.partial_mood("{\"mood\": \"hangry\", \"speech\": \"Oh"), "", "not a mood")
+	assert_eq(NpcBrain.partial_mood("{\"speech\": \"A \\\"mood\\\": \\\"sad\\\""), "", "what it says is no mood")
+	assert_eq(NpcBrain.partial_mood("{\"speech\": \"She said \\\"no\\\".\", \"mood\": \"sad\""), "sad", "it may come last")
+
+
 func test_streamed_turn_shows_the_speech_as_it_arrives() -> void:
-	var reply := {"speech": "Gears, cogs and a great deal of patience.", "mood": "happy", "actions": []}
-	_provider.replies.append({"text": JSON.stringify(reply), "delay_sec": 0.4, "stream": true})
+	var reply := {"mood": "happy", "speech": "Gears, cogs and a great deal of patience.", "actions": []}
+	_provider.replies.append({"text": JSON.stringify(reply, "", false), "delay_sec": 0.4, "stream": true})
 	var seen: Array[String] = []
+	var moods: Array[String] = []
 	var turn: NpcTurnResult = await _brain.take_turn("What are you making?",
-			func(speech: String) -> void: seen.append(speech))
+			func(speech: String) -> void:
+				assert_eq(moods, ["happy"] as Array[String], "the mood before the speech, once")
+				seen.append(speech),
+			Callable(), func(mood: String) -> void: moods.append(mood))
 	assert_false(turn.fallback, turn.error)
 	assert_gt(seen.size(), 2, "the speech came in pieces")
 	for i in range(1, seen.size()):

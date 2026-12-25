@@ -41,9 +41,9 @@ const MATERIAL_PATH := "res://assets/hair/hair_strands.tres"
 ## and so on; the last has no end. The player's camera stands 3.5 m from the
 ## player, so LOD0 is for close-ups (the character creator, a conversation).
 const LOD_DISTANCES: Array[float] = [3.0, 12.0]
-## How far past a hand-over the one level stays drawn while the other comes
-## in, so a character on the line does not flicker between them.
-const LOD_MARGIN := 0.25
+## How far, in metres, a pose may carry the hair from where it is at rest: a
+## character who lies down moves the head by its height.
+const POSE_REACH := 2.0
 
 static var _styles := {}
 ## Old id -> the id of the style that replaces it, from the sidecars'

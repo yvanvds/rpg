@@ -75,12 +75,13 @@ const MOODS: Array[String] = ["neutral", "happy", "annoyed", "angry", "sad", "af
 ## The reply format. Action params are not in the schema: each action's shape
 ## is checked by its validator, so one bad action is dropped on its own
 ## instead of failing the whole reply. So are conduct and will_tell
-## (NpcConduct), and suspicion_delta (NpcSuspicion).
+## (NpcConduct), and suspicion_delta (NpcSuspicion). The mood comes before the speech, so
+## that the NPC's face shows it while the speech streams in (#286).
 const RESPONSE_SCHEMA := {
 	"type": "object",
 	"properties": {
-		"speech": {"type": "string"},
 		"mood": {"type": "string", "enum": MOODS},
+		"speech": {"type": "string"},
 		"attitude_delta": {"type": "number"},
 		"conduct": {},
 		"will_tell": {},
@@ -94,7 +95,7 @@ const RESPONSE_SCHEMA := {
 			},
 		},
 	},
-	"required": ["speech", "mood", "actions"],
+	"required": ["mood", "speech", "actions"],
 	"additionalProperties": false,
 }
 
@@ -197,7 +198,11 @@ func _init(id: String, world_data: NpcPromptBuilder.WorldDataScript, ai_provider
 ## [param on_stall], when valid, is called as [code]func(stall: String)[/code]
 ## when the NPC has said its stalling line and looks something up: the
 ## answer is still to come, and [param on_speech] then starts again with it.
-func take_turn(player_message: String, on_speech := Callable(), on_stall := Callable()) -> NpcTurnResult:
+##
+## [param on_mood], when valid, is called as [code]func(mood: String)[/code] once for each
+## reply that streams in, as soon as its mood is there: a preview, as the speech is.
+func take_turn(player_message: String, on_speech := Callable(), on_stall := Callable(),
+		on_mood := Callable()) -> NpcTurnResult:
 	var started := Time.get_ticks_msec()
 	_in_turn = true
 	if events != null and player_equipment != null:
@@ -207,10 +212,10 @@ func take_turn(player_message: String, on_speech := Callable(), on_stall := Call
 		await NpcNews.prepare(npc, events, memory, provider, timeout_sec, _heard_matter())
 	await _hear_rumours(_heard(player_message))
 	var waited_sec := (Time.get_ticks_msec() - started) / 1000.0
-	var turn := resolve(await _ask(player_message, on_speech))
+	var turn := resolve(await _ask(player_message, on_speech, on_mood))
 	# When nobody is there any more to hear the answer, it is not asked for.
 	if turn.looked_up != "" and not _abandoned:
-		turn = await _answer_after(turn, player_message, on_speech, on_stall)
+		turn = await _answer_after(turn, player_message, on_speech, on_stall, on_mood)
 	_remember("player", player_message)
 	if turn.stall != "":
 		_remember("npc", turn.stall)
@@ -266,7 +271,7 @@ func overhear(text: String, by := "") -> void:
 func closing_word(cue: String, left: bool) -> NpcTurnResult:
 	if events != null and memory != null:
 		await NpcNews.prepare(npc, events, memory, provider, timeout_sec, _heard_matter())
-	var turn := resolve(await _ask("", Callable(), "", {}, cue))
+	var turn := resolve(await _ask("", Callable(), Callable(), "", {}, cue))
 	if not turn.fallback:
 		_remember("npc", turn.speech)
 		if memory != null and not left:
@@ -324,11 +329,11 @@ func _heard(player_message: String) -> PackedStringArray:
 ## what it recalls, and asks for the answer with that in the prompt. Returns
 ## the whole turn.
 func _answer_after(first: NpcTurnResult, player_message: String, on_speech: Callable,
-		on_stall: Callable) -> NpcTurnResult:
+		on_stall: Callable, on_mood: Callable) -> NpcTurnResult:
 	if on_stall.is_valid():
 		on_stall.call(first.speech)
 	var recalled := world.get_lore_entry(first.looked_up)
-	var turn := resolve(await _ask(player_message, on_speech, first.speech, recalled), first)
+	var turn := resolve(await _ask(player_message, on_speech, on_mood, first.speech, recalled), first)
 	turn.stall = first.speech
 	turn.looked_up = first.looked_up
 	# What the player said is judged once: by the answer, or else by the stall.
@@ -349,7 +354,8 @@ func _answer_after(first: NpcTurnResult, player_message: String, on_speech: Call
 ## [param recalled] what the NPC thought back on (see
 ## NpcPromptBuilder.build_system_prompt). [param cue] replaces the player's line (see
 ## NpcPromptBuilder.build_user_message).
-func _ask(player_message: String, on_speech: Callable, stall := "", recalled := {}, cue := "") -> AiResult:
+func _ask(player_message: String, on_speech: Callable, on_mood: Callable, stall := "", recalled := {},
+		cue := "") -> AiResult:
 	var at_hearing := not hearing.is_empty()
 	var quests := registry.hooks.quest_prompt_text(npc) if registry.hooks != null and not at_hearing else ""
 	var without: Array[String] = []
@@ -373,11 +379,15 @@ func _ask(player_message: String, on_speech: Callable, stall := "", recalled := 
 			player_looks, _heard(player_message), recalled, news, situation_text(), more_format, hearing.get("text", ""))
 	var user_message := NpcPromptBuilder.build_user_message(npc, player_message, history, stall, cue)
 	var on_partial := Callable()
-	if on_speech.is_valid():
-		var shown := [""]
+	if on_speech.is_valid() or on_mood.is_valid():
+		var shown := ["", ""]
 		on_partial = func(json_so_far: String) -> void:
+			if on_mood.is_valid() and shown[1] == "":
+				shown[1] = partial_mood(json_so_far)
+				if shown[1] != "":
+					on_mood.call(shown[1])
 			var speech := partial_speech(json_so_far)
-			if speech != shown[0] and not breaks_character(speech):
+			if on_speech.is_valid() and speech != shown[0] and not breaks_character(speech):
 				shown[0] = speech
 				on_speech.call(speech)
 	return await provider.request(system_prompt, user_message, AiProvider.TIER_SMART,
@@ -597,6 +607,14 @@ static func partial_speech(json_so_far: String) -> String:
 				out += e  # \" \\ \/
 		i += 2
 	return out.strip_edges(true, false)
+
+
+## The mood in [param json_so_far], the start of a reply that is still streaming in, or ""
+## when it is not there yet or is none of [constant MOODS]. Pure.
+static func partial_mood(json_so_far: String) -> String:
+	var found := RegEx.create_from_string("^\\s*\\{\\s*(\"speech\"\\s*:\\s*\"([^\"\\\\]|\\\\.)*\"\\s*,\\s*)?\"mood\"\\s*:\\s*\"([a-z]+)\"") \
+			.search(json_so_far)
+	return found.get_string(3) if found != null and found.get_string(3) in MOODS else ""
 
 
 ## The line shown when the NPC's reply could not be used.

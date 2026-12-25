@@ -11,6 +11,8 @@ extends Node3D
 ## shader's instance uniform `brightness`
 ## (scenes/world/painterly_prop.gdshader). [Scatter] draws its copies without
 ## this node, and passes each copy's brightness as MultiMesh custom data.
+## A tree placed by itself also makes its LODs swap at the same moment, so that
+## one is always drawn (LodLevels), as Scatter does for its copies.
 ## Either way all trees of a species share one bark material, and the leaves,
 ## whose shader has no brightness, stay as they are.
 
@@ -23,8 +25,11 @@ const BRIGHTNESS_PARAMETER := &"brightness"
 
 func _ready() -> void:
 	var brightness := brightness_at(global_position, bark_brightness)
+	var levels: Array[GeometryInstance3D] = []
 	for mesh: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
 		mesh.set_instance_shader_parameter(BRIGHTNESS_PARAMETER, brightness)
+		levels.append(mesh)
+	LodLevels.share(levels, LodLevels.bounds(levels))
 
 
 ## The bark brightness, within [param brightness_range], of a tree at

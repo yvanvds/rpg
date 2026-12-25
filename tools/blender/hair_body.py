@@ -152,10 +152,10 @@ def cut(obj, keep):
 
 class Body:
     """The neutral base body (fit_gear.load_body()), its zones and its
-    surface."""
+    surface; with its expression shapes when [expressions]."""
 
-    def __init__(self):
-        self.armature, self.mesh = fit_gear.load_body()
+    def __init__(self, expressions=False):
+        self.armature, self.mesh = fit_gear.load_body(expressions)
         self.zone_names = fit_gear.zone_names()
         self.vertex_zones = fit_gear.body_vertex_zones(self.mesh)
         self.co = coords(self.mesh)

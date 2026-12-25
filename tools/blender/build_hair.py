@@ -44,7 +44,8 @@ For each style:
    SHAPE_LEAST. The shapes that only move the joints (leg length, foot
    size) drop out, and most of the others shrink to the vertices the
    joints do not carry far enough: the file holds about half the shape
-   data it would otherwise.
+   data it would otherwise. A beard also follows the face's expression
+   shapes ("ex_..."; #285), so it moves with the mouth and the jaw.
 4. Write: assets/hair/<id>.glb, the levels of detail as the meshes <id>,
    <id>_lod1 and <id>_lod2, each skinned to the base body's rig (the body's
    bones, in its order) and carrying its shapes, stored small
@@ -335,9 +336,9 @@ def texture_reference(out_dir):
 
 def build(style, out_dir, shade):
     bpy.ops.wm.read_homefile(use_empty=True)
-    body = hair_body.Body()
-    rest = hair_clumps.Rest(body, hair_body.chest_trees(), hair_scalp.frame_of(style, body))
     beard = style.get("kind", "hair") == "beard"
+    body = hair_body.Body(expressions=beard)
+    rest = hair_clumps.Rest(body, hair_body.chest_trees(), hair_scalp.frame_of(style, body))
     lods, clumps, anchors, clear = hair_clumps.sculpt(style, rest)
     surface = body.surface(REST_ZONES)
     table = body.weights(list(HAIR_BONES))

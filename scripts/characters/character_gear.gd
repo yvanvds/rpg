@@ -42,7 +42,7 @@ extends RefCounted
 
 const SLOTS := GearPiece.SLOTS
 ## The meshes the body zones are cut from.
-const ZONE_MESHES: Array[StringName] = [&"Body", &"Underwear"]
+const ZONE_MESHES: Array[StringName] = [&"Body", &"Face", &"Underwear"]
 ## The meshes hiding the face hides.
 const FACE_MESHES: Array[StringName] = [&"Eyes", &"Eyebrows", &"Eyelashes"]
 ## Nodes under the skeleton whose name begins with this are hair
@@ -422,6 +422,7 @@ static func _update_hidden(skeleton: Skeleton3D) -> void:
 		var mesh := skeleton.find_child(mesh_name, true, false) as Node3D
 		if mesh != null:
 			mesh.visible = not face
+	CharacterFace.show_mouth(skeleton)
 	var hair := hides(skeleton, "hair")
 	for node in skeleton.get_children():
 		if node is Node3D and String(node.name).begins_with(HAIR_PREFIX):

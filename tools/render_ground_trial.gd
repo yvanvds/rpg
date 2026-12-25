@@ -9,19 +9,22 @@ extends SceneTree
 ##     ... -- --out DIR --only beach --view above --ground new --settings defaults      # each repeatable
 ##
 ## It writes <place>_<view>_<ground>_<settings>.png, at 1920 x 1080: at eye level behind the
-## player, close to their feet, and from 50 m up; with the old and the new ground; and with
+## player, close to their feet, from 10 m and from 50 m up, and straight down on 10 m; with the old and the new ground; and with
 ## the default graphics settings and those that the owner plays with, SDFGI and all. The
 ## time is the mean of [constant TIMED] frames, as tools/measure_world_walk.gd takes it.
 
 const SCENE := "res://scenes/debug/world_walk.tscn"
 const GroundTrial := preload("res://scripts/debug/ground_trial.gd")
 const SIZE := Vector2i(1920, 1080)
-## The camera from the player's feet: how far behind them, to the right, up, and how many
-## degrees it looks up.
+## The camera from the player's feet: how far behind them, to the right, up, how many
+## degrees it looks up, and how many it sees from the top to the bottom.
 const VIEWS := {
-	"eye": [4.2, 0.9, 1.75, -9.0],
-	"feet": [1.5, 0.25, 1.35, -42.0],
-	"above": [55.0, 0.0, 50.0, -36.0],
+	"eye": [4.2, 0.9, 1.75, -9.0, 65.0],
+	"feet": [1.5, 0.25, 1.35, -42.0, 65.0],
+	"low": [11.0, 0.0, 10.0, -36.0, 65.0],
+	"above": [55.0, 0.0, 50.0, -36.0, 65.0],
+	# Straight down on 10 m of ground, and as far beside it as the picture is wide.
+	"down": [0.0, 0.0, 12.0, -90.0, 45.24],
 }
 const SETTINGS := {
 	"defaults": {},
@@ -79,7 +82,6 @@ func _run() -> void:
 	trial["old"] = [load("res://assets/ground/ground_material.tres"), load("res://assets/ground/ground_textures.tres")]
 	var camera := Camera3D.new()
 	camera.far = 30000.0
-	camera.fov = 65.0
 	walk.add_child(camera)
 	var settings: Node = root.get_node("GameSettings")
 	for place: String in picked["--only"]:
@@ -98,6 +100,7 @@ func _run() -> void:
 				var at: Vector3 = player.global_position - forward * from[0] + forward.cross(Vector3.UP) * from[1]
 				at.y = maxf(player.global_position.y if view != "above" else -INF, GroundHeight.at(terrain, at, 0.0)) + from[2]
 				camera.global_position = at
+				camera.fov = from[4]
 				camera.rotation = Vector3(deg_to_rad(from[3]), atan2(-forward.x, -forward.z), 0)
 				camera.make_current()
 				terrain.set_camera(camera)

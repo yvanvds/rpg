@@ -1,7 +1,11 @@
-// The ground of the trial of three grounds (#277; docs/design/world-building.md, "The
-// trial of three grounds"), in place of Terrain3D's own shader: beach sand, grassland
-// soil and mountain rock, each mixed from three textures made of scans
-// (tools/generate_ground_trial.py). Cobble, forest floor and snow stay as they were.
+// The ground of the trial of three grounds (#277, #282; docs/design/world-building.md, "The
+// trial of three grounds"), in place of Terrain3D's own shader.
+//
+// It knows no ground by name. Each number that is painted belongs to a family, and a family
+// is a list of layers of textures, one over the other. How much of the ground each layer
+// covers, in patches of which sizes and on which slopes, its colours and all the rest are
+// settings: data/world/ground_mix.json, which scripts/world/ground_mix.gd puts in the
+// arrays below.
 //
 // The vertex part, and the reading of the maps, is that of Terrain3D 1.1.0:
 // Copyright (c) 2023-2026 Cory Petkovsek, Roope Palmroos, and Contributors, MIT
@@ -38,36 +42,58 @@ group_uniforms;
 uniform sampler2D variation : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float sea_level = 0.0;
 
-group_uniforms look;
-// How much light and shade the ground gets over tens and over hundreds of metres.
-uniform float vary_near : hint_range(0.0, 1.0) = 0.20;
-uniform float vary_far : hint_range(0.0, 1.0) = 0.26;
-// The colours that each ground goes over into, on both sides of its own.
-uniform vec3 sand_pale = vec3(1.08, 1.06, 1.04);
-uniform vec3 sand_gold = vec3(1.02, 0.93, 0.80);
-uniform vec3 soil_dark = vec3(0.84, 0.86, 0.90);
-uniform vec3 soil_warm = vec3(1.12, 1.04, 0.90);
-uniform vec3 rock_cool = vec3(0.92, 0.95, 0.99);
-uniform vec3 rock_warm = vec3(1.18, 1.07, 0.92);
-uniform vec3 wet = vec3(0.60, 0.57, 0.54);
+// From scripts/world/ground_mix.gd, where the sizes of these arrays are too.
+group_uniforms mix;
+const int MAX_PAINTED = 32;
+const int MAX_FAMILIES = 16;
+const int MAX_LAYERS = 64;
+const int MAX_LAYERS_EACH = 12;
+// Of each number that is painted: its family, how bare it is, and how much of its colour
+// from afar it takes on; and that colour.
+uniform vec4 painted_as[MAX_PAINTED];
+uniform vec4 painted_afar[MAX_PAINTED];
+// Of each family: its first layer, how many it has, how much its colours lie in bands (as
+// in rock) and how many metres thick those are.
+uniform vec4 family_layers[MAX_FAMILIES];
+// The colours into which it goes over on both sides of its own. In w: how wet it gets by
+// the sea, and how dark where it is damp.
+uniform vec4 family_cool[MAX_FAMILIES];
+uniform vec4 family_warm[MAX_FAMILIES];
+// How much lighter and darker it gets in patches of each of the four sizes (NOISE_SIZE), and
+// in x of the other of the finest (FINEST).
+uniform vec4 family_tone[MAX_FAMILIES];
+uniform vec4 family_finest[MAX_FAMILIES];
+// Of each layer: the number of its texture, how often that repeats in a metre against its
+// real width, the size of the hexagons it is laid in and how far those are turned.
+uniform vec4 layer_texture[MAX_LAYERS];
+// Above which noise it lies there, how soft its edge is, how much of its relief counts, and
+// what it is: 1 when it is laid on from all sides, plus 2 when it only shades what is below.
+uniform vec4 layer_cover[MAX_LAYERS];
+// How much of each of the four sizes is in its patches, and in x of the other of the finest.
+uniform vec4 layer_sizes[MAX_LAYERS];
+uniform vec4 layer_finest[MAX_LAYERS];
+// The slopes on which it lies: the cosines where it ends and where it is all there. Then
+// how much more of it there is on bare ground, and where the sea wets it.
+uniform vec4 layer_place[MAX_LAYERS];
+// Its line above the sea: how high, how wide and how strong; and how strong its bumps are.
+uniform vec4 layer_line[MAX_LAYERS];
+// Its colour, times that of its texture. In w: from how many metres away it shows.
+uniform vec4 layer_tint[MAX_LAYERS];
 group_uniforms;
 
-// The numbers of the textures in trial_textures.tres. The first eight are those of
-// ground_textures.tres, by which the ground is painted.
-const int MEADOW = 0;
-const int DRY_GRASS = 1;
-const int EARTH = 3;
-const int ROCK = 5;
-const int SAND = 6;
-const int SAND_FIRM = 8;
-const int SAND_RIPPLES = 9;
-const int SAND_SHELLS = 10;
-const int SOIL_CRUMBS = 11;
-const int SOIL_FIRM = 12;
-const int SOIL_TURF = 13;
-const int ROCK_FACE = 14;
-const int ROCK_CLIFF = 15;
-const int ROCK_SCREE = 16;
+group_uniforms look;
+// How much light and shade every ground gets over tens and over hundreds of metres.
+uniform float vary_near : hint_range(0.0, 1.0) = 0.16;
+uniform float vary_far : hint_range(0.0, 1.0) = 0.22;
+uniform vec3 wet = vec3(0.52, 0.48, 0.45);
+// From where to where the ground takes on its colour from afar, in metres.
+uniform vec2 afar = vec2(18.0, 130.0);
+group_uniforms;
+
+// How far it is from patch to patch in each of the noises that mix the layers, in metres. A
+// patch is about half as wide.
+const vec4 NOISE_SIZE = vec4(0.5, 1.6, 6.5, 22.0);
+const float FINEST = 0.3;
 
 varying vec3 v_vertex;
 
@@ -193,12 +219,15 @@ vec3 random(vec2 cell) {
 // go over into each other by their heights. [colour] has the height, [normal] leans in
 // xy and has the roughness in w.
 void lay(int id, vec2 uv, vec2 ddx, vec2 ddy, float size, float turn, out vec4 colour, out vec4 normal) {
-	if (max(dot(ddx, ddx), dot(ddy, ddy)) > 0.25) {
-		// So far away that all of the tile is in one pixel.
+	// How much of a tile is in a pixel. Where a tile is only a few pixels there is nothing left
+	// in it to repeat, and before that its bumps are too small to see.
+	float inside = sqrt(max(dot(ddx, ddx), dot(ddy, ddy)));
+	if (inside > 0.1) {
 		colour = textureGrad(_texture_array_albedo, vec3(uv, float(id)), ddx, ddy);
-		normal = vec4(0.0, 0.0, 1.0, textureGrad(_texture_array_normal, vec3(uv, float(id)), ddx, ddy).a);
+		normal = vec4(0.0, 0.0, 1.0, 0.9);
 		return;
 	}
+	float bumps = 1.0 - smoothstep(0.015, 0.04, inside);
 	vec2 skewed = mat2(vec2(1.0, 0.0), vec2(-0.57735027, 1.15470054)) * uv / size;
 	vec2 cell = floor(skewed);
 	vec3 part = vec3(fract(skewed), 0.0);
@@ -213,7 +242,7 @@ void lay(int id, vec2 uv, vec2 ddx, vec2 ddy, float size, float turn, out vec4 c
 	normal = vec4(0.0);
 	float total = 0.0;
 	for (int i = 0; i < 3; i++) {
-		if (weights[i] < 0.02) {
+		if (weights[i] < 0.06) {
 			continue;
 		}
 		vec3 chance = random(cells[i]);
@@ -221,8 +250,11 @@ void lay(int id, vec2 uv, vec2 ddx, vec2 ddy, float size, float turn, out vec4 c
 		mat2 turned = mat2(vec2(cos(angle), sin(angle)), vec2(-sin(angle), cos(angle)));
 		vec3 at = vec3(turned * uv + chance.xy, float(id));
 		vec4 a = textureGrad(_texture_array_albedo, at, turned * ddx, turned * ddy);
-		vec4 n = textureGrad(_texture_array_normal, at, turned * ddx, turned * ddy);
-		n.xy = (n.xy * 2.0 - 1.0) * turned;
+		vec4 n = vec4(0.0, 0.0, 1.0, 0.9);
+		if (bumps > 0.0) {
+			vec4 found = textureGrad(_texture_array_normal, at, turned * ddx, turned * ddy);
+			n = vec4((found.xy * 2.0 - 1.0) * turned * bumps, 1.0, mix(0.9, found.a, bumps));
+		}
 		float weight = weights[i] * (0.15 + a.a * a.a);
 		colour += a * weight;
 		normal += n * weight;
@@ -230,14 +262,6 @@ void lay(int id, vec2 uv, vec2 ddx, vec2 ddy, float size, float turn, out vec4 c
 	}
 	colour /= total;
 	normal /= total;
-}
-
-// A texture seen from above.
-Layer from_above(int id, vec3 place, vec3 ddx, vec3 ddy, float size, float turn) {
-	float scale = _texture_uv_scale_array[id];
-	vec4 colour, normal;
-	lay(id, place.xz * scale, ddx.xz * scale, ddy.xz * scale, size, turn, colour, normal);
-	return Layer(colour.rgb, colour.a, vec3(normal.x, 0.0, -normal.y), normal.a);
 }
 
 // A texture on ground of any steepness: from above, from the side and from the front,
@@ -269,18 +293,47 @@ Layer from_all_sides(int id, vec3 place, vec3 ddx, vec3 ddy, vec3 faces, float s
 	return found;
 }
 
-// [top] over [base], on this [share] of the ground: near by, what stands out of either
-// shows, so that stones stick out of the sand round them; where [blur] is 1, too far away
-// for that, it is just the mix.
+// A layer over the ground, from above or from all sides, with a relief of its own.
+Layer texture_of(int i, vec3 place, vec3 ddx, vec3 ddy, vec3 faces) {
+	vec4 how = layer_texture[i];
+	place *= how.y;
+	ddx *= how.y;
+	ddy *= how.y;
+	if ((int(layer_cover[i].w) & 1) == 0) {
+		faces = vec3(0.0, 1.0, 0.0);
+	}
+	Layer found = from_all_sides(int(how.x), place, ddx, ddy, faces, how.z, how.w);
+	found.albedo *= layer_tint[i].rgb;
+	found.height = mix(0.5, found.height, layer_cover[i].z);
+	found.bump *= layer_line[i].w;
+	return found;
+}
+
+// How much the heights of two layers count against how much there is of either, and how
+// sharp the edge between them is.
+const float STANDS = 1.3;
+const float EDGE = 0.16;
+
+// The share of the ground below which nothing of a layer shows in over(), whatever the
+// heights are. Above 1 minus that, nothing shows of what is below it. Far away it is where a
+// layer would add less than 2 %.
+float least_share(float blur) {
+	return max(0.5 * (1.0 - mix(EDGE, 1.0, blur)) / (1.0 + STANDS * (1.0 - blur)), 0.08);
+}
+
+// [top] over [base], on this [share] of the ground. Near by, what stands out of either
+// shows: stones stick out of the sand round them, and soil lies in the cracks of rock.
+// Where [blur] is 1, too far away for that, it is just the mix.
 Layer over(Layer base, Layer top, float share, float blur) {
-	float at = share + (top.height - base.height) * 2.0 * share * (1.0 - share);
-	float edge = mix(0.10, 0.5, blur);
-	float t = smoothstep(0.5 - edge, 0.5 + edge, at);
+	float stands = STANDS * (1.0 - blur);
+	float at = (2.0 * share - 1.0) * (1.0 + stands) + (top.height - base.height) * stands;
+	float edge = mix(EDGE, 1.0, blur);
+	float t = smoothstep(-edge, edge, at);
 	return Layer(mix(base.albedo, top.albedo, t), mix(base.height, top.height, t), mix(base.bump, top.bump, t),
 			mix(base.rough, top.rough, t));
 }
 
-// How much lighter or darker than its mean a large texture is, to lay it over a fine one.
+// How much lighter or darker than its mean a texture is, to lay it over another.
 vec3 relief(int id, vec3 albedo) {
 	return albedo / textureLod(_texture_array_albedo, vec3(0.5, 0.5, float(id)), 16.0).rgb;
 }
@@ -289,15 +342,63 @@ vec2 turned_by(vec2 at, float angle) {
 	return vec2(cos(angle) * at.x - sin(angle) * at.y, sin(angle) * at.x + cos(angle) * at.y);
 }
 
+// The noise as how far it is from its mean, 1 being usual.
+vec4 noise_at(vec2 at) {
+	return (texture(variation, at) - 0.5) * 5.0;
+}
+
+const vec4 FIRST = vec4(1.0, 0.0, 0.0, 0.0);
+const vec4 SECOND = vec4(0.0, 1.0, 0.0, 0.0);
+const vec4 THIRD = vec4(0.0, 0.0, 1.0, 0.0);
+const vec4 FOURTH = vec4(0.0, 0.0, 0.0, 1.0);
+
+// values[index % 4], without an index.
+float one_of(vec4 values, int index) {
+	return dot(values, vec4(equal(ivec4(index & 3), ivec4(0, 1, 2, 3))));
+}
+
+// How much of a normal spread lies above [value]: 1 far above it, 0 far below.
+float share_above(float value, float spread) {
+	return smoothstep(-2.2, 2.2, value / spread);
+}
+
 void fragment() {
 	vec3 ddx = dFdxCoarse(v_vertex);
 	vec3 ddy = dFdyCoarse(v_vertex);
-	// Noise over single metres, tens and hundreds of metres; at angles to each other, so that
-	// nothing lines up where it repeats.
-	vec4 fine = texture(variation, turned_by(v_vertex.xz, 1.3) / 23.0);
-	vec4 small = texture(variation, v_vertex.xz / 97.0);
-	vec4 middle = texture(variation, turned_by(v_vertex.xz, 0.7) / 410.0);
-	vec4 large = texture(variation, turned_by(v_vertex.xz, 2.1) / 2300.0);
+	float pixel = max(length(ddx), length(ddy));
+	float away = length(v_vertex - INV_VIEW_MATRIX[3].xyz);
+	// The edges get softer from close by, for one that is sharper than a pixel flickers.
+	float blur = clamp((pixel - 0.003) / 0.05, 0.0, 1.0);
+
+	// Noise in five sizes that mix the layers, and in two larger ones that vary the whole. At
+	// angles to each other, so that nothing lines up where it repeats.
+	vec2 place = v_vertex.xz;
+	vec4 widest = noise_at(turned_by(place, 2.1) / 2300.0);
+	vec4 wide = noise_at(turned_by(place, 0.7) / 410.0);
+	vec4 noise3 = noise_at(place / 97.0);
+	vec4 noise2 = noise_at(turned_by(place, 1.3) / 29.0);
+	vec4 noise1 = noise_at(turned_by(place, 2.6) / 7.3);
+	vec4 noise0 = 0.7071 * (noise_at(turned_by(place, 0.4) / 2.3) + noise_at(turned_by(place, 1.9) / 3.1).yzwx);
+	// What is finer than a pixel is no longer in them. It still counts for how much of a layer
+	// there is, or the ground would change with the distance.
+	vec4 lost = smoothstep(0.08 * NOISE_SIZE, 0.5 * NOISE_SIZE, vec4(pixel));
+	noise0 *= 1.0 - lost.x;
+	noise1 *= 1.0 - lost.y;
+	noise2 *= 1.0 - lost.z;
+	noise3 *= 1.0 - lost.w;
+	// The finest, for tufts, crumbs and pebbles: only where it is not lost.
+	vec4 finest = vec4(0.0);
+	float lost_finest = smoothstep(0.08 * FINEST, 0.5 * FINEST, pixel);
+	if (lost_finest < 1.0) {
+		vec2 at = turned_by(place, 1.0) / 1.3;
+		vec2 other = turned_by(place, 2.3) / 1.7;
+		finest = (textureGrad(variation, at, turned_by(ddx.xz, 1.0) / 1.3, turned_by(ddy.xz, 1.0) / 1.3)
+				+ textureGrad(variation, other, turned_by(ddx.xz, 2.3) / 1.7, turned_by(ddy.xz, 2.3) / 1.7).wxyz - 1.0) * 3.5355;
+		finest *= 1.0 - lost_finest;
+	}
+	float strength_finest = clamp(1.0 + 0.4 * noise2.x + 0.3 * noise3.z, 0.25, 1.75);
+	// The finest are strong in some places and weak in others.
+	vec4 strength = vec4(clamp(1.0 + 0.45 * noise3.w, 0.3, 1.7), clamp(1.0 + 0.35 * wide.w, 0.4, 1.6), 1.0, 1.0);
 
 	// The ground between its vertices.
 	vec2 corner = floor(UV);
@@ -306,122 +407,170 @@ void fragment() {
 	vec2 slope = mix(mix(slope_at(corner), slope_at(corner + next.yx), part.x),
 			mix(slope_at(corner + next.xy), slope_at(corner + next.yy), part.x), part.y);
 	vec3 up = normalize(vec3(slope.x, 1.0, slope.y));
+	vec3 faces = pow(abs(up), vec3(10.0));
+	faces = max(faces / (faces.x + faces.y + faces.z) - 0.08, 0.0);
+	faces /= faces.x + faces.y + faces.z;
 
 	// What is painted there; read a little beside it, so that the edges don't follow the
 	// grid of the vertices.
-	vec2 beside = UV + (small.rg - 0.5) * 7.0;
+	vec2 beside = UV + (1.3 * noise3.xy + 0.75 * noise2.zw + 0.45 * noise1.xy + 0.25 * noise0.xy + 0.12 * finest.xy) * _vertex_density * 2.0;
 	corner = floor(beside);
 	part = min(fract(beside), 1.0 - 1e-7);
 	vec4 shares = vec4((1.0 - part.x) * (1.0 - part.y), part.x * (1.0 - part.y), (1.0 - part.x) * part.y, part.x * part.y);
 	vec4 tint = vec4(0.0);
-	float painted[8] = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0};
+	// The first four families there, how much there is of each, how bare it is, and its colour
+	// from afar. Vectors, because arrays that are written by an index are slow on a GPU.
+	ivec4 family = ivec4(-1);
+	vec4 painted = vec4(0.0);
+	vec4 bare = vec4(0.0);
+	mat4 far_colour = mat4(0.0);
 	for (int i = 0; i < 4; i++) {
 		ivec3 index = get_index_coord(corner + vec2(float(i & 1), float(i >> 1)));
 		if (index.z < 0) {
-			painted[SAND] += shares[i];
+			// Past the last region: what is painted right here goes on.
+			index = get_index_coord(floor(UV));
+		}
+		if (index.z < 0) {
 			tint += COLOR_MAP * shares[i];
 			continue;
 		}
 		uint control = floatBitsToUint(texelFetch(_control_maps, index, 0).r);
-		float over = float(control >> 14u & 0xFFu) / 255.0;
-		painted[min(control >> 27u & 0x1Fu, 7u)] += shares[i] * (1.0 - over);
-		painted[min(control >> 22u & 0x1Fu, 7u)] += shares[i] * over;
+		float upper = float(control >> 14u & 0xFFu) / 255.0;
+		uvec2 ids = uvec2(control >> 27u & 0x1Fu, control >> 22u & 0x1Fu);
+		vec2 parts = shares[i] * vec2(1.0 - upper, upper);
+		for (int j = 0; j < 2; j++) {
+			if (parts[j] < 0.004) {
+				continue;
+			}
+			vec4 as = painted_as[ids[j]];
+			vec4 here = vec4(equal(family, ivec4(int(as.x))));
+			if (here == vec4(0.0)) {
+				here = family.x < 0 ? FIRST : family.y < 0 ? SECOND : family.z < 0 ? THIRD : family.w < 0 ? FOURTH : vec4(0.0);
+				family = ivec4(mix(vec4(family), vec4(as.x), here));
+			}
+			here *= parts[j];
+			painted += here;
+			bare += here * as.y;
+			vec3 colour = painted_afar[ids[j]].rgb * as.z;
+			far_colour += mat4(here * colour.r, here * colour.g, here * colour.b, here * as.z);
+		}
 		tint += texelFetch(_color_maps, index, 0) * shares[i];
 	}
-	float soil = painted[MEADOW] + painted[DRY_GRASS] + painted[EARTH];
-	soil *= 0.5 + 0.5 * small.b + 0.5 * fine.b;
 
-	float shade = 1.0 + vary_near * (2.0 * middle.r - 1.0) + vary_far * (2.0 * large.r - 1.0);
-	float hue = clamp(0.5 + (middle.g - 0.5) + 1.2 * (large.g - 0.5), 0.0, 1.0);
+	float shade = max(1.0 + 0.4 * (vary_near * wide.x + vary_far * widest.x), 0.3);
+	// From cool, below 0, to warm.
+	float hue = 0.45 * wide.y + 0.6 * widest.y + 0.35 * noise3.y + 0.3 * noise2.y + 0.2 * noise1.y + 0.15 * noise0.y + 0.15 * finest.y;
+	float above = v_vertex.y - sea_level;
+	float shore = 1.0 - smoothstep(0.1, 0.75, above + 0.16 * wide.x + 0.12 * noise3.x + 0.06 * noise2.x + 0.03 * noise1.x);
+	float least = least_share(blur);
+	// The noises as the layers take them: a column for each size, a row for each layer in turn.
+	mat4 fields = mat4(noise0, noise1.yzwx, noise2.wxyz, noise3.zwxy);
+	vec4 lost_much = lost * lost;
+	float lost_finest_much = lost_finest * lost_finest;
+	float seen_afar = smoothstep(afar.x, afar.y, away);
 
-	float blur = smoothstep(0.02, 0.12, max(length(ddx), length(ddy)));
-	float away = length(v_vertex - INV_VIEW_MATRIX[3].xyz);
-	// The large textures are blurred close by, so there they show less.
-	float near_far = mix(0.35, 1.0, smoothstep(2.0, 15.0, away));
-	Layer sum = Layer(vec3(0.0), 0.0, vec3(0.0), 1.0);
+	Layer sum = Layer(vec3(0.0), 0.5, vec3(0.0), 1.0);
 	float total = 0.0;
+	for (int k = 0; k < 4; k++) {
+		vec4 here = k == 0 ? FIRST : k == 1 ? SECOND : k == 2 ? THIRD : FOURTH;
+		float much = dot(painted, here);
+		if (much < 0.004) {
+			continue;
+		}
+		int f = int(dot(vec4(family), here));
+		float bareness = dot(bare, here) / much;
+		// Tongues of each ground reach into the other.
+		float share = much * exp(0.45 * strength_finest * one_of(finest, f + 3) + 0.55 * strength.x * one_of(noise0, f) + 0.55 * one_of(noise1, f + 1) + 0.35 * one_of(noise2, f + 2));
+		share /= total + share;
+		total += much;
+		if (share < least) {
+			continue;
+		}
 
-	if (painted[SAND] > 0.01) {
-		float above = v_vertex.y - sea_level;
-		Layer sand = from_above(SAND_FIRM, v_vertex, ddx, ddy, 0.7, 1.0);
-		// Sand is soft: its hollows are hardly in the shade.
-		sand.height = mix(0.4, sand.height, 0.3);
-		// The wind's ripples lie over it, more in some places than in others, and hardly
-		// where it is wet.
-		float rippled = mix(0.3, 1.0, smoothstep(0.35, 0.62, 0.6 * middle.b + 0.4 * small.b)) * smoothstep(0.3, 1.2, above);
-		Layer ripples = from_above(SAND_RIPPLES, v_vertex, ddx, ddy, 0.8, 0.06);
-		sand.albedo *= mix(vec3(1.0), relief(SAND_RIPPLES, ripples.albedo), rippled * near_far);
-		sand.bump = sand.bump * (1.0 - 0.5 * rippled) + ripples.bump * 1.3 * rippled;
-		// Shells and small stones, where the waves leave them, and here and there.
-		float line = above - 0.9 - 1.1 * (middle.a - 0.5) - 0.9 * (small.a - 0.5);
-		float shells = 0.8 * exp(-line * line * 30.0) * smoothstep(0.35, 0.65, 0.5 * small.b + 0.5 * fine.b)
-				+ 0.7 * smoothstep(0.60, 0.80, 0.5 * small.g + 0.25 * middle.g + 0.25 * fine.g);
-		if (shells > 0.02) {
-			sand = over(sand, from_above(SAND_SHELLS, v_vertex, ddx, ddy, 0.7, 1.0), min(shells, 0.8), blur);
+		// First how much there is of each layer, and which is the lowest that shows.
+		vec4 layers = family_layers[f];
+		int lowest = int(layers.x);
+		int end = int(layers.x + layers.y);
+		vec4 amounts0 = vec4(0.0);
+		vec4 amounts1 = vec4(0.0);
+		vec4 amounts2 = vec4(0.0);
+		for (int i = lowest + 1; i < end; i++) {
+			// How far the noise there is above what this layer needs. Each layer takes other
+			// fields of it, so they don't all lie in the same places.
+			vec4 sizes = layer_sizes[i] * strength;
+			float fine = layer_finest[i].x * strength_finest;
+			int field = i - int(layers.x);
+			vec4 mine = vec4(equal(ivec4(field & 3), ivec4(0, 1, 2, 3)));
+			float there = dot(sizes, mine * fields) + dot(mine, fine * finest + 0.35 * wide);
+			vec4 where = layer_place[i];
+			there += where.z * bareness + where.w * shore;
+			there -= 5.0 * (1.0 - smoothstep(0.0, 1.0, (up.y - where.x) / (where.y - where.x)));
+			vec4 line = layer_line[i];
+			float from_line = (above - line.x - 0.25 * wide.z - 0.2 * noise3.z - 0.1 * noise2.z) / line.y;
+			there += line.z * exp(-from_line * from_line);
+			vec4 cover = layer_cover[i];
+			float amount = share_above(there - cover.x, sqrt(cover.y * cover.y + dot(sizes * sizes, lost_much) + fine * fine * lost_finest_much));
+			float from = layer_tint[i].w;
+			amount *= from > 0.0 ? smoothstep(from, 6.0 * from, away) : 1.0;
+			vec4 there_only = mine * amount;
+			amounts0 += field < 4 ? there_only : vec4(0.0);
+			amounts1 += field >= 4 && field < 8 ? there_only : vec4(0.0);
+			amounts2 += field >= 8 ? there_only : vec4(0.0);
+			if (cover.w < 2.0 && amount > 1.0 - least) {
+				lowest = i;
+			}
 		}
-		sand.albedo *= shade * mix(sand_pale, sand_gold, hue);
-		float wetness = 1.0 - smoothstep(0.1, 0.75, above + 0.8 * (middle.r - 0.5) + 0.5 * (small.r - 0.5));
-		sand.albedo *= mix(vec3(1.0), wet, wetness);
-		sand.rough = mix(sand.rough, 0.6, wetness);
-		sand.bump *= 1.0 - 0.6 * wetness;
-		sum = sand;
-		total = painted[SAND];
-	}
-	if (soil > 0.01) {
-		// Moss and short turf grow on part of the meadow, less on dry ground, and hardly on
-		// bare earth.
-		float bare = (painted[EARTH] + 0.45 * painted[DRY_GRASS]) / (painted[MEADOW] + painted[DRY_GRASS] + painted[EARTH]);
-		float turf = smoothstep(0.32, 0.68, 0.25 * middle.b + 0.35 * small.r + 0.3 * fine.r + 0.1 * large.b
-				- 0.25 * bare - 0.2 * (1.0 - up.y));
-		float crumbs = smoothstep(0.36, 0.64, 0.4 * small.b + 0.3 * middle.a + 0.3 * fine.b + 0.1 * bare);
-		Layer ground;
-		if (crumbs < 0.98) {
-			ground = from_above(SOIL_FIRM, v_vertex, ddx, ddy, 0.7, 1.0);
+		Layer ground = texture_of(lowest, v_vertex, ddx, ddy, faces);
+		for (int i = lowest + 1; i < end; i++) {
+			int field = i - int(layers.x);
+			float amount = one_of(field < 4 ? amounts0 : field < 8 ? amounts1 : amounts2, field);
+			vec4 cover = layer_cover[i];
+			bool shades = cover.w >= 2.0;
+			if (amount < (shades ? 0.05 : least)) {
+				continue;
+			}
+			Layer top = texture_of(i, v_vertex, ddx, ddy, faces);
+			if (!shades) {
+				ground = over(ground, top, amount, blur);
+				continue;
+			}
+			// It only shades what is below it, and less where one is so close that it is blurred.
+			int id = int(layer_texture[i].x);
+			float texel = 1.0 / (1024.0 * _texture_uv_scale_array[id] * layer_texture[i].y);
+			amount *= mix(0.3, 1.0, smoothstep(0.1, 0.6, pixel / texel));
+			ground.albedo *= pow(relief(id, top.albedo), vec3(amount * cover.z));
+			ground.height += (top.height - 0.5) * amount;
+			ground.bump = ground.bump * (1.0 - 0.4 * amount) + top.bump * amount;
 		}
-		if (crumbs > 0.02) {
-			Layer loose = from_above(SOIL_CRUMBS, v_vertex, ddx, ddy, 0.8, 1.0);
-			ground = crumbs < 0.98 ? over(ground, loose, crumbs, blur) : loose;
+
+		// Its colours, with bands in rock, and the sides that face the sun warmer.
+		float turn = hue;
+		float light = 1.0 + 0.4 * (dot(family_tone[f] * strength, vec4(noise0.z, noise1.z, noise2.z, noise3.z))
+				+ family_finest[f].x * strength_finest * finest.z);
+		if (layers.z > 0.0) {
+			float level = v_vertex.y + 1.2 * noise3.x + 0.35 * noise2.x + 0.1 * noise1.x;
+			vec4 band = noise_at(vec2(level / (8.0 * layers.w), dot(place, vec2(0.6, 0.8)) / 1900.0));
+			turn += layers.z * (1.3 * band.x + 1.5 * dot(up.xz, vec2(0.5, 0.86)));
+			light *= 1.0 + 0.13 * layers.z * band.y;
 		}
-		if (turf > 0.02) {
-			ground = over(ground, from_above(SOIL_TURF, v_vertex, ddx, ddy, 0.7, 1.0), turf, blur);
+		turn = clamp(0.6 * turn, -1.0, 1.0);
+		vec3 varied = turn < 0.0 ? mix(vec3(1.0), family_cool[f].rgb, -turn) : mix(vec3(1.0), family_warm[f].rgb, turn);
+		ground.albedo *= shade * max(light, 0.3) * varied;
+		// Damp in hollows here and there, and wet by the sea.
+		float damp = share_above(0.6 * noise1.w + 0.6 * noise2.w + 0.5 * noise3.w - 1.0 + 1.2 * (0.5 - ground.height), 0.45);
+		damp = max(damp * family_warm[f].w, shore * family_cool[f].w);
+		ground.albedo *= mix(vec3(1.0), wet, damp);
+		ground.rough = mix(ground.rough, 0.6, 0.8 * damp);
+		ground.bump *= 1.0 - 0.6 * shore * family_cool[f].w;
+		// Its colour from afar: that of what grows on it, with the light and shade it had.
+		vec4 grown = here * far_colour / much;
+		if (grown.a > 0.0) {
+			vec3 green = grown.rgb / grown.a;
+			const vec3 bright = vec3(0.2126, 0.7152, 0.0722);
+			float lit = sqrt(dot(ground.albedo, bright) / dot(green, bright));
+			ground.albedo = mix(ground.albedo, green * lit * varied, seen_afar * grown.a);
 		}
-		ground.albedo *= shade * mix(soil_dark, soil_warm, hue);
-		sum = over(sum, ground, soil / (total + soil), blur);
-		total += soil;
-	}
-	if (painted[ROCK] > 0.01) {
-		vec3 faces = pow(abs(up), vec3(9.0));
-		faces = max(faces / (faces.x + faces.y + faces.z) - 0.05, 0.0);
-		faces /= faces.x + faces.y + faces.z;
-		Layer rock = from_all_sides(ROCK_FACE, v_vertex, ddx, ddy, faces, 0.9, 1.0);
-		// The large cracks and ledges of a cliff, over the fine surface of the stone.
-		Layer cliff = from_all_sides(ROCK_CLIFF, v_vertex, ddx, ddy, faces, 0.9, 0.15);
-		rock.albedo *= pow(relief(ROCK_CLIFF, cliff.albedo), vec3(near_far));
-		// And the same again five times as large, for a whole mountainside.
-		if (away > 25.0) {
-			Layer side = from_all_sides(ROCK_CLIFF, v_vertex * 0.2, ddx * 0.2, ddy * 0.2, faces, 0.9, 0.15);
-			float seen = smoothstep(25.0, 150.0, away);
-			rock.albedo *= pow(relief(ROCK_CLIFF, side.albedo), vec3(0.9 * seen));
-			cliff.bump += side.bump * seen;
-		}
-		rock.bump = 1.1 * rock.bump + 1.2 * cliff.bump;
-		rock.height = 0.5 * rock.height + 0.5 * cliff.height;
-		// Loose stones where they stay lying.
-		float loose = 0.85 * smoothstep(0.86, 1.0, up.y + 0.35 * (small.g - 0.5) + 0.35 * (fine.g - 0.5));
-		if (loose > 0.02) {
-			rock = over(rock, from_above(ROCK_SCREE, v_vertex, ddx, ddy, 0.8, 1.0), loose, blur);
-		}
-		rock.albedo *= shade * mix(rock_cool, rock_warm, hue);
-		float share = painted[ROCK] * (0.6 + 0.8 * fine.a);
-		sum = over(sum, rock, share / (total + share), blur);
-		total += share;
-	}
-	// The grounds that are not in the trial, as they were.
-	for (int id = 2; id < 8; id++) {
-		if (id != EARTH && id != ROCK && id != SAND && painted[id] > 0.01) {
-			sum = over(sum, from_above(id, v_vertex, ddx, ddy, 0.8, 0.1), painted[id] / (total + painted[id]), blur);
-			total += painted[id];
-		}
+		sum = over(sum, ground, share, blur);
 	}
 
 	vec3 bump = sum.bump - up * dot(sum.bump, up);
@@ -429,6 +578,6 @@ void fragment() {
 	ALBEDO = sum.albedo * tint.rgb;
 	ROUGHNESS = sum.rough;
 	SPECULAR = 0.3;
-	AO = mix(0.65, 1.0, smoothstep(0.0, 0.45, sum.height));
-	AO_LIGHT_AFFECT = 0.25;
+	AO = mix(0.6, 1.0, smoothstep(0.0, 0.45, sum.height));
+	AO_LIGHT_AFFECT = 0.35;
 }

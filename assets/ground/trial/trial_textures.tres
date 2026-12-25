@@ -34,6 +34,12 @@
 [ext_resource type="Texture2D" path="res://assets/ground/trial/rock_cliff_normal.webp" id="rock_cliff_normal"]
 [ext_resource type="Texture2D" path="res://assets/ground/trial/rock_scree_albedo.webp" id="rock_scree_albedo"]
 [ext_resource type="Texture2D" path="res://assets/ground/trial/rock_scree_normal.webp" id="rock_scree_normal"]
+[ext_resource type="Texture2D" path="res://assets/ground/trial/sand_grit_albedo.webp" id="sand_grit_albedo"]
+[ext_resource type="Texture2D" path="res://assets/ground/trial/sand_grit_normal.webp" id="sand_grit_normal"]
+[ext_resource type="Texture2D" path="res://assets/ground/trial/soil_cracked_albedo.webp" id="soil_cracked_albedo"]
+[ext_resource type="Texture2D" path="res://assets/ground/trial/soil_cracked_normal.webp" id="soil_cracked_normal"]
+[ext_resource type="Texture2D" path="res://assets/ground/trial/rock_rubble_albedo.webp" id="rock_rubble_albedo"]
+[ext_resource type="Texture2D" path="res://assets/ground/trial/rock_rubble_normal.webp" id="rock_rubble_normal"]
 
 [sub_resource type="Terrain3DTextureAsset" id="meadow"]
 name = "meadow"
@@ -170,5 +176,26 @@ albedo_texture = ExtResource("rock_scree_albedo")
 normal_texture = ExtResource("rock_scree_normal")
 uv_scale = 0.555556
 
+[sub_resource type="Terrain3DTextureAsset" id="sand_grit"]
+name = "sand_grit"
+id = 17
+albedo_texture = ExtResource("sand_grit_albedo")
+normal_texture = ExtResource("sand_grit_normal")
+uv_scale = 0.403226
+
+[sub_resource type="Terrain3DTextureAsset" id="soil_cracked"]
+name = "soil_cracked"
+id = 18
+albedo_texture = ExtResource("soil_cracked_albedo")
+normal_texture = ExtResource("soil_cracked_normal")
+uv_scale = 0.25
+
+[sub_resource type="Terrain3DTextureAsset" id="rock_rubble"]
+name = "rock_rubble"
+id = 19
+albedo_texture = ExtResource("rock_rubble_albedo")
+normal_texture = ExtResource("rock_rubble_normal")
+uv_scale = 0.5
+
 [resource]
-texture_list = Array[Terrain3DTextureAsset]([SubResource("meadow"), SubResource("dry_grass"), SubResource("forest_floor"), SubResource("earth"), SubResource("cobble"), SubResource("rock"), SubResource("sand"), SubResource("snow"), SubResource("sand_firm"), SubResource("sand_ripples"), SubResource("sand_shells"), SubResource("soil_crumbs"), SubResource("soil_firm"), SubResource("soil_turf"), SubResource("rock_face"), SubResource("rock_cliff"), SubResource("rock_scree")])
+texture_list = Array[Terrain3DTextureAsset]([SubResource("meadow"), SubResource("dry_grass"), SubResource("forest_floor"), SubResource("earth"), SubResource("cobble"), SubResource("rock"), SubResource("sand"), SubResource("snow"), SubResource("sand_firm"), SubResource("sand_ripples"), SubResource("sand_shells"), SubResource("soil_crumbs"), SubResource("soil_firm"), SubResource("soil_turf"), SubResource("rock_face"), SubResource("rock_cliff"), SubResource("rock_scree"), SubResource("sand_grit"), SubResource("soil_cracked"), SubResource("rock_rubble")])

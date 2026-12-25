@@ -151,9 +151,9 @@ static func build_system_prompt(npc_id: String, world: WorldDataScript, action_l
 	_add_section(parts, "The hearing", hearing)
 
 	parts.append("""How to answer: reply with one JSON object and nothing else:
-{"speech": "...", "mood": "...", "attitude_delta": 0, "actions": [...]}
-- "speech": what you say aloud to the player, in character, in one to four sentences. No stage directions.
+{"mood": "...", "speech": "...", "attitude_delta": 0, "actions": [...]}
 - "mood": your mood after this exchange, one of: %s.
+- "speech": what you say aloud to the player, in character, in one to four sentences. No stage directions.
 - "attitude_delta": how much it changed how you feel about the player, a whole number from -%d to %d, \
 mostly 0.
 - "conduct": only if the player clearly treated you so, not in jest: {"kind": "%s", "severity": 1-%d}; \

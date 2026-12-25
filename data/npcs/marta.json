@@ -22,6 +22,7 @@
 		"hair_color": "#6b4a2b",
 		"equipment": {"chest": "homespun_tunic", "head": "red_headscarf"}
 	},
+	"resting_mood": "happy",
 	"personality": "Warm, shrewd and talkative. Knows everyone's business and loves to share it. Practical about money, sentimental about the village. Avoids taking sides out loud. Threats frighten her into giving way, but she cannot keep quiet about it for long.",
 	"speech_style": "Cheerful and chatty, full of gossip and \"love\" and \"dearie\". Changes the subject with food. Gets short and brisk when money comes up.",
 	"backstory": "Runs The Tipsy Kettle, the tavern her mother ran before her, and sits on the village council. Her glowcap stew is famous up and down the river, but the glowcaps at the forest edge have grown scarce, and so have her customers.",

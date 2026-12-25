@@ -392,6 +392,23 @@ func test_the_face_close_up_holds_the_face_still_through_the_idle() -> void:
 	assert_lt(drift, 0.01, "the head moved %.4f of the height over %d frames" % [drift, frames])
 
 
+## Nothing blinks or looks about while the player shapes a face (#286).
+func test_the_creator_s_face_stays_at_rest_whatever_the_sliders() -> void:
+	await _open()
+	for at_end: int in [0, -1, 1]:
+		for id: String in _creator.slider_controls:
+			var control: HSlider = _creator.slider_controls[id]
+			control.value = control.max_value if at_end > 0 else control.min_value if at_end < 0 else control.value
+		var moved := 0
+		var start := Time.get_ticks_msec()
+		while Time.get_ticks_msec() - start < 500:
+			await wait_process_frames(1)
+			for shape in CharacterFace.SHAPES:
+				moved += int(_model_shape(ExpressionBake.SHAPE_PREFIX + shape) != 0.0)
+			moved += int(CharacterFace.of(_creator.model).get_eyes() != Vector2.ZERO)
+		assert_eq(moved, 0, "sliders at %d" % at_end)
+
+
 ## #110: at the face close-up, after each change that reshapes the body,
 ## the top of the head and the chin are in view on every frame, not only
 ## once the camera has caught up.

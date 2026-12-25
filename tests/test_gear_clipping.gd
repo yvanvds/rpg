@@ -52,7 +52,7 @@ func _body() -> MeshInstance3D:
 
 
 func test_a_short_segment_meets_the_face_it_crosses() -> void:
-	var skin := GearClipping.posed(_body(), _skeleton())
+	var skin := GearClipping.posed_skin(_skeleton())
 	var faces := PackedVector3Array()
 	for i: int in skin.indices:
 		faces.append(skin.positions[i])
