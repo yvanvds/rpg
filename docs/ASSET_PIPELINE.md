@@ -233,8 +233,9 @@ scene that shows them with the game's own shader, importer and light:
 ```
 
 `./triage` works from any directory and passes extra arguments on to
-`godot`. Without it, run from the repo root:
-`godot --path . res://scenes/debug/asset_triage.tscn`.
+`godot`. It first imports what changed, because the detailed props are shown
+with their imported textures. Without it, run from the repo root:
+`godot --headless --import && godot --path . res://scenes/debug/asset_triage.tscn`.
 
 ![The triage app on the test set's beard bust: the list, the model turning, the source image, the cleanup's numbers, the tags and the queue's estimate](images/asset_triage.jpg)
 
@@ -243,10 +244,12 @@ and the side column share its width, the verdict and the estimate share
 the side column's height, and each panel scrolls, and its long lines wrap,
 when its content doesn't fit.
 
-- **The list** (left): every cleaned model of the manifest
-  (`cleanup_generated.py`'s, with its provenance) whose files are all
-  `draft` and that has no verdict in `tools/asset_reviews.json`. "Show
-  triaged" lists the ones with a verdict too (its tag beside it, and
+- **The list** (left): every generated model of the manifest
+  (`cleanup_generated.py`'s and `build_detailed_props.py`'s, with its
+  provenance) whose files are all
+  `draft` and that has no verdict in `tools/asset_reviews.json`, or that was
+  built again since its `keep` was applied ("rebuilt" beside it, #334). "Show
+  triaged" lists the others with a verdict too (its tag beside it, and
   whether it was applied), so a verdict can be changed before
   `apply-reviews` carries it out.
 - **The view** (middle): the model's LOD0 in the painterly prop shader,
@@ -254,7 +257,11 @@ when its content doesn't fit.
   `render_cleanup_review.gd`'s own code. Drag to turn it, scroll to zoom;
   F, S and T show the front, the right side and the top, orthographic, as
   `--ortho` does; O goes back to turning it; L steps through the LODs. The
-  line under it names the LOD and its triangles.
+  line under it names the LOD and its triangles. A prop of
+  `build_detailed_props.py` is shown with its own materials (`<id>_<n>.tres`,
+  and its glass). It has one mesh, so L does nothing: Godot makes its levels of
+  detail at import, and the view shows the full mesh. The cleanup's numbers are
+  of the model it replaced, so they are left out.
 - **The verdict** (right): the source image, small, from
   `$RPG_ASSET_DATA/<batch>/<id>_<n>.png` (else `asset_runs/`; it is never
   committed, and the view says when it is missing), to judge whether a
@@ -324,7 +331,7 @@ maximum duration the owner approved for the session (see
    | `reroll` | Queues the asset's batch entry again with a seed past every seed its id has used (in every batch and in the queue); `reason` `reroll`. |
    | `reprompt` | The same, with `reason` `reprompt` and `needs_prompt`: not ready until Claude rewrites the prompt. |
    | `tally` (`cleanup:<defect>`) | Counts towards the tally, and queues a reroll. |
-   | `drop` | Removes the asset's files (and their `.import` files) and their manifest entries. Withdraws a waiting request that makes the asset again (see below). |
+   | `drop` | Removes the asset's files (and their `.import` files) and their manifest entries, and a detailed prop's own materials beside its `.glb` (`<id>_<n>.tres`, `<id>_<n>_glass.tres`; the manifest lists them as `hand_made`, #347). A material that another file of the project uses stays, and it prints which file. Withdraws a waiting request that makes the asset again (see below). |
 
    An asset that is already waiting in the queue is not queued twice
    (two variants of one asset rerolled make one request); a reprompt turns
@@ -402,7 +409,7 @@ maximum duration the owner approved for the session (see
 | `tools/asset_pipeline/fake_vast.py` | A stand-in for vast.ai's CLI, `ssh` and `scp`, for the tests. |
 | `tools/blender/cleanup_generated.py` | Raw model to game asset (Blender, one process per model). |
 | `tools/blender/sample_dense_glb.py` | Dense stand-in raw models (a messy chest, a slatted crate, a leaning box, an open bin, an oval barrel, a vase with a cast shadow, a pair of boots, a vase on a plinth with a cast shadow fused to it, a leafy shrub), to try the cleanup without a GPU run. |
-| `tools/render_cleanup_review.gd` | Renders the cleaned models in the painterly prop shader, to check them by eye. |
+| `tools/render_cleanup_review.gd` | Renders the cleaned models and the detailed props in the painterly prop shader, to check them by eye. |
 | `triage`, `scenes/debug/asset_triage.tscn` | The triage app (`./triage` opens it): the owner tags the cleaned models (`scripts/debug/asset_triage.gd`, its data in `asset_triage_data.gd`). See [Triaging the models](#triaging-the-models). |
 | `$RPG_ASSET_DATA/<batch>/` | The raw outputs: `<id>_<n>.png` (the kept images), `manifest.json`, `cull.json` (Claude's cull log), `culled/<id>_<n>.png` (the dropped images, kept home for the audit), `contact_sheet.html`, `mattes/<id>_<n>.png` (a cut-out's matte), `models_raw/<id>_<n>.glb` (Pixal3D's output, 40–50 MB each; stays on the instance) and `models/<id>_<n>.glb` (the same, Draco-compressed to about 8 MB; fetched home). **Never committed.** See [The data directory](#the-data-directory). |
 | `tests/fixtures/asset_batches/two_images.json` | The smallest real batch (one prop, two variants): the tests' fixture, and the quick check of a new instance. |
@@ -466,7 +473,8 @@ the extensions archive shortens the setup, recorded times (the median of
 the recent sessions) replace the starting figures, an empty queue
 estimates zero, and the verdicts not applied yet are estimated apart.
 `tests/assets/test_asset_triage.gd` runs the triage app on a scratch project: it
-lists exactly the draft models with no verdict, the verdicts it writes pass
+lists exactly the draft models with no verdict or built again since they were
+kept, shows a detailed prop in its own materials, the verdicts it writes pass
 `asset_queue.py`'s validation (byte for byte as it writes them), a
 `reprompt` without a note is refused, a tag added to `review_tags.json`
 adds a button, a model tagged `keep` leaves the list (on a model Godot
@@ -1339,9 +1347,9 @@ batch needs no Pixal3D, but the setup is the same). Steps 1 to 8 of
    godot --headless --import
    ```
 
-4. **Point the oak at them.** Make `assets/trees/oak_bark.tres` and
-   `assets/trees/oak_leaves.tres`, copies of `bark.tres` and `leaves.tres`
-   (the berry bush keeps those) whose `albedo_texture` is the kept bark and
+4. **Point the oak at them.** In `assets/trees/oak_bark.tres` and
+   `assets/trees/oak_leaves.tres` (for another species, copies of these two
+   under its own name), set `albedo_texture` to the kept bark and
    leaf cluster (`res://assets/generated/trees_01/oak_bark_painted_<n>.png`,
    and likewise the leaves), and list them under `hand_made` in
    `tools/asset_manifest.json`. In `data/trees/oak.json`, set
@@ -2213,6 +2221,9 @@ three-quarter view. `--ortho` renders three straight, orthographic views
 instead, the front, the right side and the top, to see whether a boxy
 model's walls are upright and square (see [Squaring up](#squaring-up)), or
 a round one is round from above (see [Round footprints](#round-footprints)).
+A prop of `build_detailed_props.py` is rendered with its own materials, the
+`.tres` files beside it; run `godot --headless --import` first. Its one mesh is
+LOD 0.
 It needs a renderer, so run it under `xvfb-run` on a machine without a
 display:
 

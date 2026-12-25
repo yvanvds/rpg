@@ -2,17 +2,29 @@ extends GutTest
 ## The command line of tools/render_cleanup_review.gd, its
 ## --normal-strength option (#101): one row per strength of the normal map,
 ## 0 without it; and its --ortho option (#102): straight front, side and top
-## views instead of the front and three-quarter ones. The rendering itself needs a display and real models, so
+## views instead of the front and three-quarter ones. And what it loads of a
+## detailed prop (#334), on a stand-in. The rendering itself needs a display and real models, so
 ## it is checked by eye (docs/ASSET_PIPELINE.md, "Checking the cleanup").
 
 const TOOL := preload("res://tools/render_cleanup_review.gd")
 const SHADER := preload("res://scenes/world/painterly_prop.gdshader")
+const SAMPLE := preload("res://tests/assets/detailed_prop_sample.gd")
+const SCRATCH := "user://test_render_cleanup_review/"
 
 var _dir := ""
 
 
 func before_each() -> void:
 	_dir = ProjectSettings.globalize_path("res://tests")
+
+
+func after_all() -> void:
+	OS.execute("rm", PackedStringArray(["-rf", ProjectSettings.globalize_path(SCRATCH)]))
+
+
+## The path of a scratch prop [param stem], in a folder of its own.
+func _prop(stem: String) -> String:
+	return ProjectSettings.globalize_path(SCRATCH).path_join(stem).path_join(stem + ".glb")
 
 
 func _parse(args: Array[String]) -> Dictionary:
@@ -95,3 +107,45 @@ func test_the_camera_up_is_never_its_own_direction() -> void:
 	# The camera's basis looking down (towards -Y) with that up.
 	var basis := Basis.looking_at(Vector3.DOWN, TOOL.camera_up(Vector3.UP))
 	assert_almost_eq(basis.y.dot(Vector3.FORWARD), 1.0, 0.001, "the image's up is -Z")
+
+
+func test_a_detailed_prop_is_shown_with_its_own_materials() -> void:
+	var path := _prop("lamp_1")
+	SAMPLE.write(path)
+	var loaded: Dictionary = TOOL.load_model(path)
+	assert_false(loaded.has("error"), str(loaded.get("error", "")))
+	if loaded.has("error"):
+		return
+	autofree(loaded.model)
+	assert_true(loaded.detailed)
+	assert_eq(loaded.meshes.keys(), [0], "its one mesh is LOD0")
+	var mesh: MeshInstance3D = loaded.meshes[0]
+	assert_false(mesh.visible, "hidden, until its LOD is shown")
+	assert_almost_eq(loaded.box.size, Vector3(0.8, 0.6, 0.5), Vector3.ONE * 0.001)
+	assert_not_null(mesh.mesh.surface_get_arrays(0)[Mesh.ARRAY_TANGENT], "with the tangents a normal map needs")
+	var body := mesh.get_active_material(0) as ShaderMaterial
+	var glass := mesh.get_active_material(1) as ShaderMaterial
+	assert_eq(body.shader, SHADER)
+	assert_eq(glass.shader, SAMPLE.GLASS_SHADER, "the glass keeps its own shader")
+	var albedo := body.get_shader_parameter(&"albedo_texture") as Texture2D
+	assert_true(albedo.get_image().get_pixel(1, 1).is_equal_approx(SAMPLE.ALBEDO_COLOUR), "the .tres's texture")
+
+	assert_eq(loaded.looks.size(), 1, "only the body has a normal map")
+	var look: Dictionary = loaded.looks[0]
+	TOOL._set_normal_strength(look.material, look.normal_map, 2.0, look.strength)
+	assert_almost_eq(float(body.get_shader_parameter(&"normal_strength")), 2.0, 0.0001)
+	TOOL._set_normal_strength(look.material, look.normal_map, TOOL.DEFAULT_NORMAL_STRENGTH, look.strength)
+	assert_almost_eq(float(body.get_shader_parameter(&"normal_strength")), SAMPLE.NORMAL_STRENGTH, 0.0001,
+			"by default as strong as its material says")
+	PropCondition.set_wear(mesh, 0.5)
+	assert_almost_eq(PropCondition.get_wear(mesh), 0.5, 0.0001, "--wear reaches it")
+
+
+func test_a_detailed_prop_that_cannot_be_shown_is_an_error() -> void:
+	var path := _prop("no_glass_1")
+	SAMPLE.write(path)
+	DirAccess.remove_absolute(path.get_basename() + "_glass.tres")
+	assert_string_contains(TOOL.load_model(path).get("error", ""), "no_glass_1_glass.tres")
+	path = _prop("two_meshes_1")
+	SAMPLE.write(path, 2)
+	assert_string_contains(TOOL.load_model(path).get("error", ""), "one mesh, not 2")

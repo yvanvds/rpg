@@ -6,12 +6,13 @@ extends Control
 ##
 ##     godot --path . res://scenes/debug/asset_triage.tscn
 ##
-## - The models: every cleaned model under assets/generated/ whose files
-##   are draft in tools/asset_manifest.json and that has no verdict yet
-##   ("Show triaged" lists those that have one too, to change it before
-##   it is applied).
-## - The view: the model's LOD0 in the painterly prop shader under the
-##   review light, set up by tools/render_cleanup_review.gd's own code. Drag
+## - The models: every generated model under assets/generated/ whose files
+##   are draft in tools/asset_manifest.json and that has no verdict yet, or
+##   was built again since it was kept ("Show triaged" lists the others that
+##   have one too, to change it before it is applied).
+## - The view: the model's LOD0 in the painterly prop shader (a detailed
+##   prop's one mesh in its own materials, #334) under the review light, set
+##   up by tools/render_cleanup_review.gd's own code. Drag
 ##   to turn, scroll to zoom; F, S and T show the front, side and top,
 ##   orthographic, and O goes back to turning it; L steps through the LODs.
 ## - Beside it: the source image, if it is in $RPG_ASSET_DATA; the
@@ -83,6 +84,9 @@ var view := ORBIT
 ## The LOD shown, and how many the model has.
 var lod := 0
 var lod_count := 0
+## Whether the model shown is a prop of build_detailed_props.py: it has one
+## mesh, whose levels of detail Godot makes at import.
+var detailed := false
 ## The last estimate: {estimate} or {error}.
 var last_estimate := {}
 
@@ -590,7 +594,8 @@ func _refresh_list(index: int) -> void:
 		var aside := ""
 		if data.verdicts.has(key):
 			var verdict: Dictionary = data.verdicts[key]
-			aside = str(verdict.tag) + (" · applied" if verdict.has("applied") else "")
+			aside = "rebuilt" if data.was_rebuilt(key) else (str(verdict.tag)
+				+ (" · applied" if verdict.has("applied") else ""))
 		_list.add_row(model.stem, model.batch, aside)
 	_list_window.set_footer_note("%d to triage" % data.models(false).size())
 	if keys.is_empty():
@@ -619,7 +624,8 @@ func _show_model(key: String) -> void:
 		return
 	if data.verdicts.has(key):
 		var verdict: Dictionary = data.verdicts[key]
-		_current.text = "Verdict: %s, %s%s%s" % [verdict.tag, verdict.date,
+		_current.text = "%s: %s, %s%s%s" % ["Rebuilt since its verdict" if data.was_rebuilt(key) else "Verdict",
+			verdict.tag, verdict.date,
 			(", applied " + str(verdict.applied)) if verdict.has("applied") else "",
 			(": " + str(verdict.note)) if str(verdict.get("note", "")) != "" else ""]
 	var loaded := REVIEW.load_model(data.model(key).glb)
@@ -629,6 +635,7 @@ func _show_model(key: String) -> void:
 	_model = loaded.model
 	_meshes = loaded.meshes
 	_box = loaded.box
+	detailed = loaded.detailed
 	_viewport.add_child(_model)
 	for i in range(_meshes.size()):
 		if _meshes.has(i):
@@ -682,7 +689,8 @@ func _update_status() -> void:
 		var arrays := mesh.mesh.surface_get_arrays(surface)
 		var indices: Variant = arrays[Mesh.ARRAY_INDEX]
 		triangles += (indices.size() if indices != null else (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()) / 3
-	_status.text = "LOD%d of %d, %d triangles. %s view." % [lod, lod_count, triangles, String(view).capitalize()]
+	var which := "One mesh" if detailed else "LOD%d of %d" % [lod, lod_count]
+	_status.text = "%s, %d triangles. %s view." % [which, triangles, String(view).capitalize()]
 
 
 func _place_camera() -> void:

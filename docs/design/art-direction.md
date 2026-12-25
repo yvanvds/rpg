@@ -208,8 +208,8 @@ cartoonish.
       `tools/blender/build_detailed_props.py` corrects it. So the chest's bands rust as its lock does.
       Brass tarnishes instead: the lantern's `rust_color` is a dark green-brown. Its glass gets dirty from the corners.
 
-    The iron-bound chest and the brass lantern at wear 0, 0.5 and 1, under the same light. For the
-    props of `cleanup_generated.py`, `tools/render_cleanup_review.gd --wear` renders such a row:
+    The iron-bound chest and the brass lantern at wear 0, 0.5 and 1, under the same light.
+    `tools/render_cleanup_review.gd --wear` renders such a row of any generated prop:
 
     ![Prop wear](../images/prop_wear.jpg)
   - The KayKit props keep their own materials; each moves to this shader

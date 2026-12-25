@@ -15,4 +15,11 @@ if ! command -v godot >/dev/null 2>&1; then
 	exit 1
 fi
 
+# The app shows the props' imported textures (#334): bring them up to date first.
+if ! log="$(godot --headless --path . --import 2>&1)"; then
+	printf '%s\n' "$log" >&2
+	echo "triage: godot --headless --import failed." >&2
+	exit 1
+fi
+
 exec godot --path . "$SCENE" "$@"

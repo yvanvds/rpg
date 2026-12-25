@@ -1,5 +1,6 @@
 extends SceneTree
-## Renders what tools/blender/cleanup_generated.py made, for review by eye
+## Renders what tools/blender/cleanup_generated.py and
+## tools/blender/build_detailed_props.py made, for review by eye
 ## before an asset is approved (docs/ASSET_PIPELINE.md, "Checking the
 ## cleanup"): each .glb's LOD0 (or the LODs --lod names) in the painterly
 ## prop shader (scenes/world/painterly_prop.gdshader), with its albedo and
@@ -8,6 +9,11 @@ extends SceneTree
 ## under the game's environment, lit from the side, seen
 ## from the front (the model must face you) and in a three-quarter view
 ## like the prop framing's images. The background is transparent.
+##
+## A prop of build_detailed_props.py (#334) has one mesh, and its materials
+## in .tres files beside the .glb: it is shown with those, as the game shows
+## it. Their textures are imported ones, so run godot --headless --import
+## first. Its levels of detail are made at import, so it has no --lod but 0.
 ##
 ## It reads the .glb files where they are (outside the project too: they are
 ## loaded at run time, not imported) and writes <out>/<id>_<n>_review.png,
@@ -32,6 +38,8 @@ extends SceneTree
 ## Every view is orthographic, so a vertical edge stays vertical.
 
 const SHADER := preload("res://scenes/world/painterly_prop.gdshader")
+## GLTFState's flag that gives a mesh the tangents its normal map needs, as the import does.
+const GENERATE_TANGENTS := 8
 ## The condition mask's file, beside the .glb (tools/blender/cleanup_generated.py).
 const CONDITION_SUFFIX := "_condition.png"
 const ENVIRONMENT := preload("res://scenes/env/world_environment.tscn")
@@ -151,11 +159,9 @@ func _render(path: String, lods: Array[int], wears: Array[float], strengths: Arr
 	var meshes: Dictionary = loaded.meshes
 	for lod in lods:
 		if not meshes.has(lod):
-			push_error("render_cleanup_review.gd: %s has no _LOD%d mesh" % [path, lod])
+			push_error("render_cleanup_review.gd: %s has no LOD%d" % [path, lod])
 			model.free()
 			return null
-	var material: ShaderMaterial = loaded.material
-	var normal_map: Texture2D = loaded.normal_map
 
 	var viewport := SubViewport.new()
 	viewport.size = VIEW_SIZE
@@ -184,32 +190,40 @@ func _render(path: String, lods: Array[int], wears: Array[float], strengths: Arr
 		for wear in wears:
 			PropCondition.set_wear(shown, wear)
 			for strength in strengths:
-				_set_normal_strength(material, normal_map, strength)
+				for look: Dictionary in loaded.looks:
+					_set_normal_strength(look.material, look.normal_map, strength, look.strength)
 				await _render_row(viewport, camera, box, sheet, row, views)
 				row += 1
 	viewport.queue_free()
 	return sheet
 
 
-## The cleaned model at [param path] (a .glb of
-## tools/blender/cleanup_generated.py), set up for review as this tool
-## renders it, and as the triage app (scripts/debug/asset_triage.gd, #135)
-## shows it: every LOD in the painterly prop shader, with the model's
-## albedo, normal map and condition mask (beside the .glb), all hidden.
+## The model at [param path], set up for review as this tool renders it, and
+## as the triage app (scripts/debug/asset_triage.gd, #135) shows it, its
+## meshes hidden:
+## - a .glb of tools/blender/cleanup_generated.py: every LOD in the painterly
+##   prop shader, with the model's albedo, normal map and condition mask
+##   (beside the .glb);
+## - one of tools/blender/build_detailed_props.py, which has <id>.tres beside
+##   it (#334): its one mesh, as LOD 0, with its own materials.
 ## Returns {model (the scene, not in the tree), meshes (LOD number ->
-## MeshInstance3D), material (their ShaderMaterial), normal_map, box
-## (LOD0's bounds)}; or {error}, when the .glb can't be read or has no
-## _LOD0 mesh.
+## MeshInstance3D), looks (for each material with a normal map: {material,
+## normal_map, strength (its own, null for the shader's default)}), detailed
+## (whether it is of the second kind), box (LOD0's bounds)}; or {error}, when
+## the .glb or a material can't be read, or it has no mesh to show.
 static func load_model(path: String) -> Dictionary:
 	if not FileAccess.file_exists(path):
 		return {error = "there is no %s" % path}
 	var document := GLTFDocument.new()
 	var state := GLTFState.new()
-	if document.append_from_file(path, state) != OK:
+	var detailed := FileAccess.file_exists(path.get_basename() + ".tres")
+	if document.append_from_file(path, state, GENERATE_TANGENTS if detailed else 0) != OK:
 		return {error = "can't read %s" % path}
 	var model: Node = document.generate_scene(state)
 	if model == null:
 		return {error = "can't read %s" % path}
+	if detailed:
+		return _load_detailed(path, model)
 	var meshes := {}
 	for node in model.find_children("*", "MeshInstance3D", true, false):
 		var lod := String(node.name).get_slice("_LOD", 1)
@@ -236,8 +250,36 @@ static func load_model(path: String) -> Dictionary:
 			material.set_shader_parameter(&"condition_mask", ImageTexture.create_from_image(mask))
 	for lod: int in meshes:
 		(meshes[lod] as MeshInstance3D).material_override = material
-	return {model = model, meshes = meshes, material = material, normal_map = normal_map,
-		box = lod0.mesh.get_aabb()}
+	return {model = model, meshes = meshes, detailed = false, box = lod0.mesh.get_aabb(),
+		looks = [{material = material, normal_map = normal_map, strength = null}]}
+
+
+## [method load_model] for the scene [param model] of a detailed prop's .glb:
+## each surface gets a copy of the material of its name beside the .glb.
+static func _load_detailed(path: String, model: Node) -> Dictionary:
+	var found := model.find_children("*", "MeshInstance3D", true, false)
+	if found.size() != 1:
+		model.free()
+		return {error = "%s has a material beside it, so it should have one mesh, not %d" % [path, found.size()]}
+	var mesh: MeshInstance3D = found[0]
+	mesh.visible = false
+	var looks: Array[Dictionary] = []
+	for surface in mesh.mesh.get_surface_count():
+		var slot := mesh.mesh.surface_get_material(surface)
+		var file := path.get_base_dir().path_join("%s.tres" % (slot.resource_name if slot != null else ""))
+		var own: ShaderMaterial = null
+		if FileAccess.file_exists(file):
+			own = ResourceLoader.load(ProjectSettings.localize_path(file)) as ShaderMaterial
+		if own == null:
+			model.free()
+			return {error = "can't read the material %s; if it is there, run godot --headless --import" % file}
+		var material: ShaderMaterial = own.duplicate()
+		mesh.set_surface_override_material(surface, material)
+		var normal_map := material.get_shader_parameter(&"normal_texture") as Texture2D
+		if normal_map != null:
+			looks.append({material = material, normal_map = normal_map,
+				strength = material.get_shader_parameter(&"normal_strength")})
+	return {model = model, meshes = {0: mesh}, detailed = true, box = mesh.mesh.get_aabb(), looks = looks}
 
 
 ## Adds the game's environment to [param parent], its sun lit from the
@@ -276,12 +318,14 @@ static func camera_up(direction: Vector3) -> Vector3:
 
 
 ## Gives [param material] the normal map [param normal_map] at
-## [param strength]: none at 0, and the shader's default strength at
-## [constant DEFAULT_NORMAL_STRENGTH].
-static func _set_normal_strength(material: ShaderMaterial, normal_map: Texture2D, strength: float) -> void:
+## [param strength]: none at 0, and at [constant DEFAULT_NORMAL_STRENGTH] the
+## strength [param own] that the model's material has, or the shader's
+## default when that is null.
+static func _set_normal_strength(material: ShaderMaterial, normal_map: Texture2D, strength: float,
+		own: Variant = null) -> void:
 	material.set_shader_parameter(&"normal_texture", normal_map if strength != 0.0 else null)
 	if strength == DEFAULT_NORMAL_STRENGTH:
-		material.set_shader_parameter(&"normal_strength", null)
+		material.set_shader_parameter(&"normal_strength", own)
 	else:
 		material.set_shader_parameter(&"normal_strength", strength)
 

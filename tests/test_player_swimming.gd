@@ -14,6 +14,8 @@ const FAST := 5
 ## Microseconds that a frame waits where there have to be more of them than steps. Without a
 ## window it is 6900 by itself, which is less than half as many frames as steps here.
 const SHORT_WAIT := 500
+## The same as on a slow or busy machine: about six steps in a frame.
+const LONG_WAIT := 20000
 
 
 class Pool:
@@ -358,28 +360,40 @@ func test_the_camera_never_lies_in_the_surface() -> void:
 
 
 ## With more frames than physics steps the mouse turns the camera also between two steps (#322).
-## What counts is each frame as it is drawn, so this looks after every node had its turn.
+## What counts is each frame as it is drawn, so this looks after every node had its turn. The
+## mouse turns it after the last step of a frame, so frames with steps in them count as well.
+## None of it depends on how long a frame takes (#338): how far the camera goes is measured
+## from step to step, and in no frame does the mouse turn it further than it would in a step.
 func test_nor_when_the_mouse_turns_it_between_two_steps() -> void:
-	OS.low_processor_usage_mode_sleep_usec = SHORT_WAIT
 	# As on the continent, where the water comes after the player.
 	move_child(_water, -1)
 	var camera: Camera3D = _player.get_node(^"%Camera3D")
 	var last := LastOfFrame.new()
 	add_child_autofree(last)
-	# Degrees per second, and the height of the waves.
-	for part: Array in [[30.0, 0.0], [120.0, 0.0], [60.0, 0.2]]:
+	# How high the camera was above the surface at the last look, and the furthest it went
+	# from one look to the next.
+	var seen := {}
+	var look := func() -> void:
+		var now := camera.global_position.y - _water.at(camera.global_position).surface
+		var through: bool = (now < 0.0) != (seen.height < 0.0)
+		seen.most = maxf(seen.most, absf(now - seen.height) - (2.0 * Player.CAMERA_CUT if through else 0.0))
+		seen.height = now
+	# Degrees per second, the height of the waves, and how long a frame waits.
+	for part: Array in [[30.0, 0.0, SHORT_WAIT], [120.0, 0.0, SHORT_WAIT], [60.0, 0.2, SHORT_WAIT], [60.0, 0.2, LONG_WAIT]]:
 		var speed: float = part[0]
 		_water.heave = part[1]
+		OS.low_processor_usage_mode_sleep_usec = part[2]
 		await _put(Vector3(0, -1.3, -40))
 		_player.camera_pitch = deg_to_rad(-15.0)
 		await wait_physics_frames(60)
 		var way := 1.0
-		var between := 0
 		var crossed := 0
 		var nearest := INF
-		var most := 0.0
-		var step := Engine.get_physics_frames()
-		var was := camera.global_position.y - _water.at(camera.global_position).surface
+		seen.height = camera.global_position.y - _water.at(camera.global_position).surface
+		seen.most = 0.0
+		var under: bool = seen.height < 0.0
+		# Before each step, so after the one before it.
+		get_tree().physics_frame.connect(look)
 		for doing: Array in [[&"dive", 2.0], [&"jump", 2.5], [&"dive", 2.0], [&"jump", 2.5]]:
 			_hold([doing[0]])
 			var left: float = doing[1]
@@ -391,21 +405,17 @@ func test_nor_when_the_mouse_turns_it_between_two_steps() -> void:
 					way = 1.0
 				elif _player.camera_pitch > deg_to_rad(20.0):
 					way = -1.0
-				_player.rotate_camera(Vector2(0, -way * deg_to_rad(speed) * delta / _player.mouse_sensitivity))
+				_player.rotate_camera(Vector2(0, -way * deg_to_rad(speed) * minf(delta, 1.0 / _ticks) / _player.mouse_sensitivity))
 				await last.processed
-				between += int(Engine.get_physics_frames() == step)
-				step = Engine.get_physics_frames()
-				var now := camera.global_position.y - _water.at(camera.global_position).surface
-				var through := (now < 0.0) != (was < 0.0)
-				crossed += int(through)
-				nearest = minf(nearest, absf(now))
-				most = maxf(most, absf(now - was) - (2.0 * Player.CAMERA_CUT if through else 0.0))
-				was = now
-		var how := "at %d degrees per second, with waves of %.1f m" % part
-		assert_gt(between, 50, "frames without a physics step")
+				look.call()
+				crossed += int((seen.height < 0.0) != under)
+				under = seen.height < 0.0
+				nearest = minf(nearest, absf(seen.height))
+		get_tree().physics_frame.disconnect(look)
+		var how := "at %d degrees per second, with waves of %.1f m, in frames that wait %d us" % part
 		assert_eq(crossed, 4, "once for each way, " + how)
 		assert_gt(nearest, Player.CAMERA_CUT - 0.0002, "metres from the surface, " + how)
-		assert_lt(most, 0.3, "metres in a frame, " + how)
+		assert_lt(seen.most, 0.3, "metres in a step, " + how)
 	# The signal has to be done before its node goes.
 	await get_tree().process_frame
 

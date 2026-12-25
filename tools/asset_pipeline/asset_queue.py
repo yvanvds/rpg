@@ -112,6 +112,15 @@ PROGRESS = {"generate_images.py": re.compile(r"^generate_images\.py: \[([0-9]+)/
 RUN_START = {"generate_images.py": re.compile(r"^generate_images\.py: .*; [0-9]+ to make, "),
              "images_to_3d.py": re.compile(r"^images_to_3d\.py: .*; [0-9]+ to turn into models, ")}
 
+# What a detailed prop's materials are called: these after its .glb's name
+# (tools/blender/build_detailed_props.py).
+MATERIAL_SUFFIXES = (".tres", "_glass.tres")
+# The files of the project that can use a material, and the folders that only
+# list or describe assets.
+USER_TYPES = (".tscn", ".tres", ".import", ".gd", ".json")
+NOT_USERS = ("docs", "tools")
+RESOURCE_UID = re.compile(rb'^\[gd_resource [^\]]*\buid="(uid://[a-z0-9]+)"')
+
 Error = batches.BatchError
 
 
@@ -488,6 +497,45 @@ class Project:
                 files.add(path)
         return sorted(files)
 
+    def materials(self, files):
+        """The materials beside each .glb of [files] that are the model's own
+        by their name, but not in [files]: the manifest lists them as
+        hand-made, without provenance (#347)."""
+        found = [file[:-len(".glb")] + suffix for file in files if file.endswith(".glb")
+                 for suffix in MATERIAL_SUFFIXES]
+        return [file for file in found if file not in files
+                and (file in self.manifest.hand_made or os.path.exists(self.abs(file)))]
+
+    def users(self, materials, removed):
+        """{material: the project's files that name it, by its path or uid},
+        for each of [materials] (res:// paths), leaving out the material
+        itself and the files in [removed] (absolute paths)."""
+        names = {}
+        for file in materials:
+            names[file] = [file.encode()]
+            if os.path.exists(self.abs(file)):
+                with open(self.abs(file), "rb") as f:
+                    uid = RESOURCE_UID.match(f.readline())
+                if uid:
+                    names[file].append(uid.group(1))
+        users = {file: [] for file in materials}
+        for folder, folders, contents in os.walk(self.root):
+            # As Godot, not into hidden folders or those with a .gdignore.
+            folders[:] = sorted(name for name in folders if not name.startswith(".")
+                                and not (folder == self.root and name in NOT_USERS)
+                                and not os.path.exists(os.path.join(folder, name, ".gdignore")))
+            for name in sorted(contents):
+                path = os.path.join(folder, name)
+                if not name.endswith(USER_TYPES) or path in removed:
+                    continue
+                with open(path, "rb") as f:
+                    data = f.read()
+                for file in materials:
+                    if path != self.abs(file) and any(re.search(re.escape(text) + rb"(?![\w.])", data)
+                                                      for text in names[file]):
+                        users[file].append("res://" + os.path.relpath(path, self.root).replace(os.sep, "/"))
+        return users
+
     def queue_text(self):
         lines = [f"\t\t{dump(ordered(request, ENTRY_ORDER + QUEUE_KEYS))}" for request in self.requests]
         body = "[\n" + ",\n".join(lines) + "\n\t]" if lines else "[]"
@@ -677,6 +725,7 @@ def cmd_apply_reviews(project, args):
         print("no verdicts to apply")
         return 0
     pending, remove, errors = [], [], []
+    materials = {}
     manifest_changed = False
     for key, verdict in todo:
         tag = verdict["tag"]
@@ -708,6 +757,7 @@ def cmd_apply_reviews(project, args):
                         if os.path.exists(path):
                             remove.append(path)
                 print(f"{key}: {tag}: removes {', '.join(files) or 'nothing (no files)'}")
+                materials.update({material: f"{key}: {tag}" for material in project.materials(files)})
                 withdrawn = withdraw(project, key, pending)
                 if withdrawn:
                     print(f"{key}: {tag}: {withdrawn}")
@@ -728,6 +778,19 @@ def cmd_apply_reviews(project, args):
     errors = validate_queue(project.queue, project.config)
     if errors:
         raise Error(project.queue_path, errors)
+    # Only now is every file that goes known: one of those doesn't count as a user.
+    users = project.users(list(materials), set(remove)) if materials else {}
+    for material, by in materials.items():
+        if users[material]:
+            print(f"{by}: keeps the material {material}, used by {', '.join(users[material])}; "
+                  "check it, as the prop's textures go")
+            continue
+        print(f"{by}: removes the material {material}")
+        if material in project.manifest.hand_made:
+            project.manifest.hand_made.remove(material)
+            manifest_changed = True
+        if os.path.exists(project.abs(material)):
+            remove.append(project.abs(material))
     if args.dry_run:
         print(f"dry run; {len(todo)} verdicts would be applied; nothing written")
         return 0

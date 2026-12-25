@@ -8,11 +8,17 @@ const SCRATCH := "user://test_build_base_body/"
 const TEETH := 6
 ## How far the lower teeth of the sample go down (metres).
 const DROP := 0.01
+## The head of the sample is a box with this many faces to a side, of a centimetre each;
+## its mouth is a pit in the front, as wide as two faces and this deep.
+const HEAD := 6
+const PIT := 0.11
 
 ## Two rows of balls for teeth, which overlap as the rows of a closed mouth do, and one
 ## for a tongue. The shape "open" moves the lower row and the tongue down and leaves the
-## upper row. Prints what make_mouth() makes of it: how far each part's vertices go down,
-## least and most, and how many triangles the teeth had and have.
+## upper row. The head has the inside of its mouth in a piece of the UV map of its own, and
+## in "open" every point of it moves by its own amount. Prints what make_mouth() makes of
+## it: how far each part's vertices go down, least and most, how many triangles the teeth
+## had and have, how far forward the teeth came, at the bite and at the roots, and the lining.
 const SAMPLE := """
 import json, sys
 import bpy, numpy
@@ -39,6 +45,39 @@ def balls(name, centres):
     bpy.context.collection.objects.link(obj)
     return obj
 
+def head():
+    # The front, with a hole of two by two faces, and the pit behind it.
+    size, vertices, index, faces, inside = %d, [], {}, [], []
+    def at(x, y, z):
+        key = (round(x, 5), round(y, 5), round(z, 5))
+        if key not in index:
+            index[key] = len(vertices)
+            vertices.append(key)
+        return index[key]
+    step, half = 0.01, size * 0.01 / 2
+    for i in range(size):
+        for k in range(size):
+            x, z = i * step - half, k * step - half
+            if abs(x + step / 2) > step or abs(z + step / 2) > step:
+                faces.append([at(x, -0.02, z), at(x + step, -0.02, z), at(x + step, -0.02, z + step), at(x, -0.02, z + step)])
+                inside.append(False)
+    ring = [(-step, -step), (0, -step), (step, -step), (step, 0), (step, step), (0, step), (-step, step), (-step, 0)]
+    deep = int(round(%f / step))
+    for j in range(deep):
+        for (x, z), (u, v) in zip(ring, ring[1:] + ring[:1]):
+            y = -0.02 + j * step
+            faces.append([at(x, y, z), at(u, y, v), at(u, y + step, v), at(x, y + step, z)])
+            inside.append(True)
+    mesh = bpy.data.meshes.new("Head")
+    mesh.from_pydata(vertices, [], faces)
+    layer = mesh.uv_layers.new(name="UVMap")
+    for polygon in mesh.polygons:
+        for loop in polygon.loop_indices:
+            x, y, z = vertices[mesh.loops[loop].vertex_index]
+            layer.data[loop].uv = (x * 5 + (3 if inside[polygon.index] else 0), z * 5 + y)
+    mesh.attributes.new("source_index", "INT", "POINT").data.foreach_set("value", list(range(len(vertices)))[::-1])
+    return mesh, numpy.array(vertices)
+
 across = [i * 0.0095 for i in range(%d)]
 proxies = {"Teeth": balls("Teeth", [(x, -0.001, 0.003) for x in across] + [(x, 0.001, -0.003) for x in across]),
            "Tongue": balls("Tongue", [(0.02, 0.03, 0.0)])}
@@ -46,16 +85,54 @@ down = {name: numpy.zeros((len(obj.data.vertices), 3)) for name, obj in proxies.
 down["Teeth"][len(down["Teeth"]) // 2:, 2] = -%f
 down["Tongue"][:, 2] = -%f
 triangles = sum(len(polygon.vertices) - 2 for polygon in proxies["Teeth"].data.polygons)
-shapes = {"open": {"proxies": down}}
-mouth = tool.make_mouth(None, proxies, shapes)
+body, skin = head()
+stirred = numpy.arange(len(skin) * 3).reshape(-1, 3) * 1e-6
+shapes = {"open": {"group": "expression", "proxies": down, "body": stirred}}
+mouth = tool.make_mouth(None, proxies, shapes, body)
 parts = tool.islands(mouth.data)
-drops = -shapes["open"]["proxies"]["Mouth"][:, 2]
-tongue = parts[-1]
+moves = shapes["open"]["proxies"]["Mouth"]
+drops = -moves[:, 2]
+points = tool.coords(mouth.data)
+light = numpy.array([c.color[0] for c in mouth.data.color_attributes["Color"].data])
+# The pit is open at the back, so the lining is one part, the last.
+lining = parts == parts[-1]
+tongue = parts[~lining][-1]
+near = numpy.sqrt(((points[lining][:, None] - skin[None]) ** 2).sum(axis=2))
+depth = skin[near.argmin(axis=1)][:, 1] + 0.02
+teeth = numpy.array([(0.0, 0.0, 0.001), (0.0, 0.0, 0.012), (0.0, 0.0, -0.012), (0.0, 0.0, 0.03), (0.0, 0.0, -0.03)])
+face_to_face = numpy.array([(0.0, 0.0, 0.0), (0.0, 0.05, 0.0)])
+down_by = lambda metres: numpy.array([(0.0, 0.0, -metres), (0.0, 0.0, 1.0)])
 print("SAMPLE " + json.dumps({
-    "parts": [[drops[parts == part].min(), drops[parts == part].max()] for part in sorted(set(parts.tolist()))],
+    "parts": [[drops[parts == part].min(), drops[parts == part].max()] for part in sorted(set(parts[~lining].tolist()))],
+    "forward": (teeth - tool.bring_forward(teeth, 0.0))[:, 1].tolist(),
+    "follow": tool.follow_lips(face_to_face, down_by(0.008), face_to_face, down_by(0.005), 0.0).tolist(),
+    "heights": tool.bring_forward(teeth, 0.0)[:, 2].tolist(),
+    "lining_off": float(near.min(axis=1).max()),
+    "lining_in_pit": float(numpy.abs(points[lining][depth > 0.001][:, [0, 2]]).max()),
+    "lining_depth": float(depth.max()),
+    "lining_moves": float(numpy.abs(moves[lining] - stirred[::-1][near.argmin(axis=1)]).max()),
+    "lining_light": [float(light[lining][depth < 0.001].min()), float(light[lining][depth > 0.001].max())],
     "whole": triangles,
-    "kept": sum(len(p.vertices) - 2 for p in mouth.data.polygons if parts[p.vertices[0]] != tongue)}))
+    "kept": sum(len(p.vertices) - 2 for p in mouth.data.polygons if not lining[p.vertices[0]] and parts[p.vertices[0]] != tongue)}))
 """
+
+
+var _result := {}
+var _ran := false
+
+
+## What [method _sample] gives, made once for all the tests. Empty, with the test pending,
+## without Blender.
+func _made() -> Dictionary:
+	if OS.get_name() == "Windows" or OS.execute("sh", PackedStringArray(["-c", "command -v \"${BLENDER:-blender}\""])) != 0:
+		pending("Blender is not installed")
+		return {}
+	if not _ran:
+		_ran = true
+		_result = _sample()
+	if _result.is_empty():
+		fail_test("no sample")
+	return _result
 
 
 func after_all() -> void:
@@ -67,7 +144,7 @@ func _sample() -> Dictionary:
 	DirAccess.make_dir_recursive_absolute(SCRATCH)
 	var path := SCRATCH.path_join("sample.py")
 	var file := FileAccess.open(path, FileAccess.WRITE)
-	file.store_string(SAMPLE % [JSON.stringify(ProjectSettings.globalize_path("res://tools/blender")), TEETH, DROP, DROP])
+	file.store_string(SAMPLE % [JSON.stringify(ProjectSettings.globalize_path("res://tools/blender")), HEAD, PIT, TEETH, DROP, DROP])
 	file.close()
 	var output := []
 	var code := OS.execute(ProjectSettings.globalize_path(RUN_SH), PackedStringArray([ProjectSettings.globalize_path(path)]),
@@ -82,10 +159,7 @@ func _sample() -> Dictionary:
 
 
 func test_no_tooth_stretches_as_the_jaw_goes_down() -> void:
-	if OS.get_name() == "Windows" or OS.execute("sh", PackedStringArray(["-c", "command -v \"${BLENDER:-blender}\""])) != 0:
-		pending("Blender is not installed")
-		return
-	var made := _sample()
+	var made := _made()
 	if made.is_empty():
 		return
 	assert_lt(float(made.kept), 0.6 * float(made.whole), "the teeth lose triangles, which is when it went wrong (#331)")
@@ -98,3 +172,34 @@ func test_no_tooth_stretches_as_the_jaw_goes_down() -> void:
 		lowered += int(is_equal_approx(part[0], DROP))
 	assert_eq(still, TEETH, "the upper row stays with the skull")
 	assert_eq(lowered, TEETH + 1, "the lower row and the tongue go with the jaw")
+
+
+func test_the_teeth_stand_behind_the_lips_and_lean_out_from_the_gums() -> void:
+	var made := _made()
+	if made.is_empty():
+		return
+	assert_gt(float(made.forward[0]), 0.0, "where the rows meet they come forward (#341)")
+	assert_lt(float(made.forward[1]), float(made.forward[0]), "and less at the gums, where the lips are closer")
+	assert_almost_eq(float(made.forward[2]), float(made.forward[1]), 1e-6, "above as below")
+	for i in 4:
+		assert_almost_eq(float(made.heights[i]), [0.001, 0.012, -0.012, 0.03][i], 1e-6, "none goes up or down")
+	assert_gt(float(made.heights[4]), -0.025, "but the roots of the lower gum, which came through a short chin")
+
+
+func test_the_teeth_go_with_the_lips_when_a_slider_moves_them() -> void:
+	var made := _made()
+	if made.is_empty():
+		return
+	assert_almost_eq(float(made.follow[2]), 0.003, 1e-6, "MPFB's fit put them that much too low, through the lower lip (#341)")
+
+
+func test_the_mouth_has_a_dark_lining_that_moves_as_the_skin_does() -> void:
+	var made := _made()
+	if made.is_empty():
+		return
+	assert_between(float(made.lining_off), 0.0001, 0.001, "just in front of the skin (#341)")
+	assert_lt(float(made.lining_in_pit), 0.01, "on the side of the mouth, not in the flesh")
+	assert_between(float(made.lining_depth), 0.02, PIT - 0.001, "only behind the lips, not down to the throat")
+	assert_almost_eq(float(made.lining_moves), 0.0, 1e-7, "each point moves as its point of the skin")
+	assert_almost_eq(float(made.lining_light[0]), 1.0, 0.01, "at the edge of the lips it is as light as the gums")
+	assert_lt(float(made.lining_light[1]), 0.3, "and dark behind them")
