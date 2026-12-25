@@ -32,6 +32,19 @@ const RIVER_SPEED := 1.2
 ## For each corner of its water: metres to the sea, wide and deep.
 static var COURSE := PackedFloat32Array([1000.0, 20.0, 1.5, 1000.0, 20.0, 1.5, 1000.0, 20.0, 1.5, 1000.0, 20.0, 1.5])
 
+
+## Has its turn after every other node of a frame: what one finds then is what is drawn.
+class LastOfFrame:
+	extends Node
+	signal processed
+
+	func _init() -> void:
+		process_priority = 1000
+
+	func _process(_delta: float) -> void:
+		processed.emit()
+
+
 var _walk: Node3D
 var _ticks := Engine.physics_ticks_per_second
 
@@ -335,6 +348,8 @@ func test_the_waves_are_those_of_the_shader() -> void:
 
 ## The view under water (#296), with the player's own camera: on when they dive, and off when
 ## they come up; and as a free camera goes through the sea, and down a hole lower than it.
+## Every frame is right as it is drawn. At its start, when process_frame comes, it is not yet:
+## the physics step has moved the camera by then, and the view follows in _process() (#320).
 func test_the_view_changes_as_the_camera_dives_and_comes_up() -> void:
 	_open("mere")
 	var player: Player = _walk.player
@@ -345,17 +360,18 @@ func test_the_view_changes_as_the_camera_dives_and_comes_up() -> void:
 	_walk.land()
 	await wait_physics_frames(60)
 	assert_false(view.visible, "at the surface")
+	var last := LastOfFrame.new()
+	add_child_autofree(last)
 	for part: Array in [[&"dive", true], [&"jump", false]]:
 		Input.action_press(part[0])
 		var changes := 0
-		var last := view.visible
-		for frame in 400:
-			await get_tree().process_frame
-			await get_tree().process_frame
+		var was := view.visible
+		for frame in 800:
+			await last.processed
 			assert_eq(view.visible, camera.global_position.y < LAKE_LEVEL)
 			assert_eq(camera.get_cull_mask_value(20), not view.visible, "with one or the other surface")
-			changes += int(view.visible != last)
-			last = view.visible
+			changes += int(view.visible != was)
+			was = view.visible
 			if changes > 0 and absf(camera.global_position.y - LAKE_LEVEL) > 0.4:
 				break
 		Input.action_release(part[0])
