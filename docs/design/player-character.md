@@ -455,6 +455,9 @@ a baked model; what plays them in the game is in [Faces that live](#faces-that-l
   do not come through them with the sliders at their ends. The inside of the lips and cheeks is
   skin, and bright red, so the mouth has a dark lining just in front of it, which moves as that
   skin does (#341).
+  It is wet, but the gums less than the teeth and the tongue: they are few, large triangles, on which a
+  sharp highlight of the sun breaks into white streaks. Each has its roughness in a gradient in
+  `mouth.tres` (#340).
 - **A face for each mood** an NPC can answer with is in `CharacterFace.MOODS`, as a mix of
   shapes. Under a full beard the mouth hardly shows, so there the eyes and brows have to tell
   it.

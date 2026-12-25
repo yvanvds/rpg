@@ -215,7 +215,8 @@ MATERIALS = {
 # behind the lips (bring_forward()): MOUTH_FORWARD where the rows meet, and from
 # MOUTH_STRAIGHT above and below that MOUTH_LEAN less for each metre further, as
 # the lips come closer to the gums than to the teeth; the plain colours of
-# mouth_albedo.png (sRGB), a square each; what tells gums from teeth in
+# mouth_albedo.png (sRGB), a square each, in the order in which mouth.tres gives
+# each its roughness (a gradient, #340); what tells gums from teeth in
 # MakeHuman's teeth texture (its saturation); and the light in the mouth, painted
 # in the vertex colour as the occlusion is: 1 at the front teeth, MOUTH_DARKEST
 # from MOUTH_DEPTH (metres) behind them.
