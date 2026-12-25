@@ -47,11 +47,10 @@ the approved species stay.
   then trimmed with the stem on the bottom edge). They go into
   `assets/generated/<batch>/` like the pipeline's models; see
   [`ASSET_PIPELINE.md`](../ASSET_PIPELINE.md#tree-textures). The oak has
-  pipeline-made textures since 2026-12-20 (`trees_01`). Until a species'
-  materials point at such textures, as the berry bush's don't yet, it uses
-  stand-ins painted in code by
+  pipeline-made textures since 2026-12-20 (`trees_01`). The berry bush's
+  leaves don't yet: they use a stand-in painted in code by
   [`tools/generate_tree_textures.gd`](../../tools/generate_tree_textures.gd)
-  (`assets/trees/textures/`).
+  (`assets/trees/textures/`), and its recipe names the oak's bark.
 - **The look**: the bark is in the [prop shader](art-direction.md)
   (`scenes/world/painterly_prop.gdshader`); the leaf cards are in
   `scenes/world/painterly_foliage.gdshader`, the same [light](art-direction.md#the-painterly-light) as
@@ -63,8 +62,7 @@ the approved species stay.
   Cosmo Tree Gen's **wind sway** (the card's tip sways more than its stem,
   in a phase from its world position). The materials are hand-made,
   in `assets/trees/`: `oak_bark.tres` and `oak_leaves.tres` with the
-  pipeline's textures, and `bark.tres`, `leaves.tres` and
-  `berry_leaves.tres` with the stand-ins.
+  pipeline's textures, and `berry_leaves.tres` with the stand-in.
 - **Bushes** are the same tool: a species without a trunk
   (`create_trunk: false`), one level of short stems from the ground, densely
   covered in cards. The sample `berry_bush` is #88's berry bush, with
@@ -139,7 +137,7 @@ The sample berry bush, the same way as the single oak:
 Build, import, and render for review (`--only` names the species):
 
 ```sh
-godot --headless -s tools/generate_tree_textures.gd -- --only leaves   # stand-in textures
+godot --headless -s tools/generate_tree_textures.gd -- --only berry_leaves   # the stand-in texture
 godot --headless --import
 godot --headless -s tools/generate_trees.gd -- --only oak
 xvfb-run -a godot --path . -s tools/render_tree_review.gd -- --only oak --lods

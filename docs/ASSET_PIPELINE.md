@@ -1347,9 +1347,9 @@ batch needs no Pixal3D, but the setup is the same). Steps 1 to 8 of
    godot --headless --import
    ```
 
-4. **Point the oak at them.** Make `assets/trees/oak_bark.tres` and
-   `assets/trees/oak_leaves.tres`, copies of `bark.tres` and `leaves.tres`
-   (the berry bush keeps those) whose `albedo_texture` is the kept bark and
+4. **Point the oak at them.** In `assets/trees/oak_bark.tres` and
+   `assets/trees/oak_leaves.tres` (for another species, copies of these two
+   under its own name), set `albedo_texture` to the kept bark and
    leaf cluster (`res://assets/generated/trees_01/oak_bark_painted_<n>.png`,
    and likewise the leaves), and list them under `hand_made` in
    `tools/asset_manifest.json`. In `data/trees/oak.json`, set

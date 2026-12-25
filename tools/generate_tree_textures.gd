@@ -1,19 +1,15 @@
 extends SceneTree
 ## Paints the stand-in textures of the procedural trees and bushes
 ## (docs/design/trees-and-foliage.md) into res://assets/trees/textures/:
-## a tiling bark and RGBA leaf clumps, the stem at the bottom, the kind of
-## image the AI asset pipeline is to make for trees later. They are drawn
-## here in flat, painted steps of the foliage palette so that
-## tools/generate_trees.gd has something of our own to build with.
+## RGBA leaf clumps, the stem at the bottom, the kind of image the AI asset
+## pipeline makes for trees. They are drawn here in flat, painted steps of
+## the foliage palette, for a species that has no pipeline texture yet.
 ##
-## - bark: 256 x 256, tiles both ways; ridges running up the trunk, in
-##   four browns.
-## - leaves: 256 x 256; a rounded clump of broad leaves on a stem, in teal-
-##   leaning greens, lighter at the top.
-## - berry_leaves: the same clump with red berries among the leaves.
+## - berry_leaves: 256 x 256; a rounded clump of broad leaves on a stem, in
+##   teal-leaning greens, lighter at the top, with red berries among them.
 ##
-## Each texture's .import file gets mipmaps (and, for the leaves, mipmaps
-## that keep their alpha-test coverage), so Godot imports it for 3D.
+## Each texture's .import file gets mipmaps that keep their alpha-test
+## coverage, so Godot imports it for 3D.
 ##
 ## The output is deterministic. Each texture is an asset of its own
 ## (tools/asset_manifest.json): a run builds the textures named with
@@ -21,7 +17,7 @@ extends SceneTree
 ## to overwrite an approved one without --force. Run from the repo root,
 ## then import:
 ##
-##     godot --headless -s tools/generate_tree_textures.gd -- --only leaves
+##     godot --headless -s tools/generate_tree_textures.gd -- --only berry_leaves
 ##     godot --headless --import
 
 const AssetManifest := preload("res://tools/asset_manifest.gd")
@@ -31,8 +27,6 @@ const SIZE := 256
 ## Leaves are drawn this many times larger and scaled down, for soft edges.
 const SUPERSAMPLE := 3
 
-const BARK: Array[Color] = [Color(0.2, 0.15, 0.11), Color(0.3, 0.22, 0.16), Color(0.4, 0.31, 0.22),
-	Color(0.5, 0.41, 0.3)]
 ## Foliage greens that lean teal (docs/design/art-direction.md), dark to
 ## light.
 const LEAVES: Array[Color] = [Color(0.16, 0.33, 0.24), Color(0.24, 0.45, 0.31), Color(0.34, 0.56, 0.35),
@@ -41,7 +35,7 @@ const STEM := Color(0.3, 0.24, 0.15)
 const BERRY := Color(0.68, 0.13, 0.18)
 const BERRY_LIGHT := Color(0.9, 0.45, 0.42)
 
-const TEXTURES: Array[String] = ["bark", "leaves", "berry_leaves"]
+const TEXTURES: Array[String] = ["berry_leaves"]
 ## The alpha_cutoff of scenes/world/painterly_foliage.gdshader.
 const ALPHA_CUTOFF := 0.5
 
@@ -63,7 +57,7 @@ func _init() -> void:
 			push_error("generate_tree_textures.gd: could not write %s: %s" % [path, error_string(err)])
 			quit(1)
 			return
-		_set_import_params(path, id != "bark")
+		_set_import_params(path)
 		print("generate_tree_textures.gd: wrote %s" % path)
 		written.append(path)
 	manifest.record(written, "res://tools/generate_tree_textures.gd")
@@ -72,16 +66,15 @@ func _init() -> void:
 
 ## Sets the import parameters of [param path] in its .import file, made if
 ## missing, before Godot imports it: mipmaps, for textures seen at a
-## distance in 3D; and for a cut-out ([param cutout]), mipmaps that keep the
-## share of texels above the shader's alpha_cutoff, so the leaves don't thin
-## out with distance.
-static func _set_import_params(path: String, cutout: bool) -> void:
+## distance in 3D, that keep the share of texels above the shader's
+## alpha_cutoff, so the leaves don't thin out with distance.
+static func _set_import_params(path: String) -> void:
 	var import := ConfigFile.new()
 	import.load(path + ".import")
 	import.set_value("remap", "importer", "texture")
 	import.set_value("remap", "type", "CompressedTexture2D")
 	import.set_value("params", "mipmaps/generate", true)
-	import.set_value("params", "mipmaps/preserve_alpha_test_coverage", cutout)
+	import.set_value("params", "mipmaps/preserve_alpha_test_coverage", true)
 	import.set_value("params", "mipmaps/alpha_test_threshold", ALPHA_CUTOFF)
 	import.save(path + ".import")
 
@@ -94,42 +87,11 @@ static func textures() -> Dictionary:
 	return out
 
 
-## Bark: seamless noise stretched up the trunk into ridges, in flat steps.
-func _bark() -> Image:
-	var noise := FastNoiseLite.new()
-	noise.seed = 11
-	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	noise.frequency = 0.05
-	noise.fractal_octaves = 3
-	# Wide and short, then stretched to square: the ridges run up the trunk.
-	var image: Image = noise.get_seamless_image(SIZE, SIZE / 8)
-	image.convert(Image.FORMAT_RGBA8)
-	image.resize(SIZE, SIZE, Image.INTERPOLATE_CUBIC)
-	var detail := FastNoiseLite.new()
-	detail.seed = 12
-	detail.frequency = 0.08
-	var grain: Image = detail.get_seamless_image(SIZE, SIZE)
-	for y in SIZE:
-		for x in SIZE:
-			var value := image.get_pixel(x, y).r * 0.8 + grain.get_pixel(x, y).r * 0.2
-			var step := clampi(int(value * BARK.size()), 0, BARK.size() - 1)
-			image.set_pixel(x, y, BARK[step])
-	return image
-
-
-func _leaves() -> Image:
-	return _clump(false)
-
-
-func _berry_leaves() -> Image:
-	return _clump(true)
-
-
 ## A rounded clump of leaves on a stem from the bottom edge, drawn large and
 ## scaled down. The leaves at the back are darker; each leaf is lighter on
-## its upper half, as if lit from above. With [param berries], clusters of
-## red berries sit among the front leaves.
-func _clump(berries: bool) -> Image:
+## its upper half, as if lit from above. Clusters of red berries sit among
+## the front leaves.
+func _berry_leaves() -> Image:
 	var size := SIZE * SUPERSAMPLE
 	var image := Image.create(size, size, false, Image.FORMAT_RGBA8)
 	image.fill(Color(STEM, 0.0))
@@ -147,11 +109,10 @@ func _clump(berries: bool) -> Image:
 			var shade := clampi(layer + rng.randi_range(0, 1), 0, LEAVES.size() - 1)
 			_line(image, at - Vector2.from_angle(angle) * length * 0.5, at, 0.008 * size, STEM)
 			_leaf(image, at, angle, length, length * rng.randf_range(0.42, 0.52), shade)
-	if berries:
-		for i in 7:
-			var at := centre + Vector2.from_angle(rng.randf() * TAU) * radius * sqrt(rng.randf()) * 0.75
-			for b in 3:
-				_berry(image, at + Vector2.from_angle(rng.randf() * TAU) * 0.025 * size, 0.022 * size)
+	for i in 7:
+		var at := centre + Vector2.from_angle(rng.randf() * TAU) * radius * sqrt(rng.randf()) * 0.75
+		for b in 3:
+			_berry(image, at + Vector2.from_angle(rng.randf() * TAU) * 0.025 * size, 0.022 * size)
 	image.resize(SIZE, SIZE, Image.INTERPOLATE_LANCZOS)
 	return image
 
