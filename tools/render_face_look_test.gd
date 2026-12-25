@@ -10,7 +10,8 @@ extends SceneTree
 ## - "eyes": the eyes turned as far as they go, half and whole blinks, a blink
 ##   while looking down and one in a narrowed eye, from close by.
 ## - "talk": the moods on Marta, Brannoc and Elowen in the real village, from the
-##   player's side of a talk, with the player in view.
+##   player's side of a talk, with the player in view, shown as the game shows them
+##   ([method FaceLife.feel]): "neutral" is the NPC's own face at rest.
 ##
 ## Each writes <out>/<sheet>.png. It needs a real renderer, not --headless. From the
 ## repo root:
@@ -55,6 +56,9 @@ const EYE_POSES := [
 	{"name": "blink, wide", "shapes": {&"blink_l": 1.0, &"blink_r": 1.0, &"lids_wide": 1.0}},
 ]
 const FOV := 26.0
+## How long a mood in "talk" has been felt when its picture is taken, in seconds: the one
+## before is gone, and it is still at its strongest (FaceLife.FEEL_RATE, PEAK_SEC).
+const MOOD_SEC := 1.3
 
 var _live := false
 var _only_faces: PackedStringArray = []
@@ -210,8 +214,10 @@ func _talk(tile: int) -> Image:
 	village.add_child(camera)
 	var spot := village.get_place_position("square")
 	for id: String in ["marta", "brannoc", "elowen"]:
-		# The others out of the way, each on a place of its own, or they push each other.
+		# The others out of the way, each on a place of its own, or they push each other. They
+		# stay there, or they walk into the picture.
 		for other: Npc in village.npc_spawner.get_npcs():
+			other.set_physics_process(other.npc_id == id)
 			other.global_position = spot + Vector3(8.0 + 2.0 * other.get_index(), 0.0, 12.0)
 		await physics_frame
 		await physics_frame
@@ -227,15 +233,15 @@ func _talk(tile: int) -> Image:
 		var eyes := Gaze.eyes_of(npc)
 		camera.look_at_from_position(spot + Vector3(0.62, 1.7, 2.1), Vector3(spot.x + 0.08, eyes.y - 0.05, eyes.z))
 		camera.current = true
-		var face := CharacterFace.of(npc)
 		var tiles: Array[Image] = []
 		for mood: String in CharacterFace.MOODS:
-			face.set_shapes(CharacterFace.mood(mood))
-			for frame in 40 if tiles.is_empty() else 6:
+			# The NPC's own FaceLife sets the whole face every frame, so the mood goes through it.
+			npc.face_life.feel(mood)
+			var shown := 0.0
+			# The head has to turn to the player first. No picture in the middle of a blink.
+			while shown < (2.5 if tiles.is_empty() else MOOD_SEC) or npc.face_life._blink_time >= 0.0:
 				await process_frame
-			face.turn_eyes(npc.gaze.left_for_eyes)
-			await process_frame
-			await process_frame
+				shown += npc.get_process_delta_time()
 			await RenderingServer.frame_post_draw
 			tiles.append(root.get_texture().get_image())
 		rows.append({"label": id, "tiles": tiles})
