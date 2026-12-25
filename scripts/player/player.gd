@@ -8,6 +8,9 @@ extends CharacterBody3D
 ## SpringArm3D, so walls pull it in instead of being clipped. The player
 ## offers the nearest Interactable in front of them and uses it on interact.
 ##
+## The player moves in the physics steps, and a frame shows them between two of those
+## ([method get_drawn_place]); the camera is put in its place in every frame (#354).
+##
 ## Every input comes from the Input Map (project.godot): move_forward,
 ## move_back, move_left, move_right, sprint, jump, interact, camera_zoom_in,
 ## camera_zoom_out, dive, capture_cursor and release_cursor. Mouse motion turns the
@@ -179,6 +182,14 @@ var _camera_goes_under := false
 var _camera_is_under := false
 var _steepest_view := -PI
 var _camera_floor := -INF
+## How far the last physics step lifted the camera.
+var _camera_lift := 0.0
+## What that step made of the camera, and the one before it: the height of the pivot, the length
+## of the arm, the steepest view, and how far it is under.
+var _step := Vector4.ZERO
+var _step_before := Vector4.ZERO
+## The frame in which the player was last put somewhere else.
+var _put_in_frame := -1
 
 @onready var _visual: Node3D = %Visual
 @onready var _camera_pivot: Node3D = %CameraPivot
@@ -204,6 +215,7 @@ func _ready() -> void:
 	_measure_body()
 	_animation_player = CharacterAnimations.find_player(_visual)
 	_apply_camera_rotation()
+	_forget_steps()
 	_play(&"idle")
 	if capture_mouse:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -236,11 +248,15 @@ func _unhandled_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 
+## Who puts the player somewhere else at once calls [method Node.reset_physics_interpolation]
+## when they stand there, and nothing slides: the camera goes along.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_RESET_PHYSICS_INTERPOLATION and is_node_ready():
+		_forget_steps()
+
+
 func _process(delta: float) -> void:
-	# Since the last step the mouse has turned the camera, and the sea has moved (#322). In
-	# flight (the walk on the continent) there are no steps, and nothing holds the camera.
-	if water != null and is_physics_processing():
-		_lift_camera(water.at(_camera.get_camera_transform().origin), _spring_arm.get_hit_length(), 0.0)
+	_place_camera(delta)
 	if _face_life == null:
 		return
 	if _visual.visible and FaceLife.is_seen(self, _face_life.is_awake()):
@@ -269,6 +285,8 @@ func _physics_process(delta: float) -> void:
 		here = water.at(global_position)
 		_pose_in_water(here, delta)
 		_keep_camera_off_the_surface(here, delta)
+	_step_before = _step
+	_step = _camera_step()
 	_update_interactable()
 	_visual.visible = not talk_camera.is_in_player(hide_model_within) if talk_camera.is_active() \
 			else _spring_arm.get_hit_length() >= hide_model_within
@@ -393,7 +411,11 @@ func leave_water() -> void:
 	_steepest_view = -PI
 	_spring_arm.spring_length = _zoom
 	_spring_arm.position = Vector3.ZERO
+	_camera_lift = 0.0
 	_apply_camera_rotation()
+	reset_physics_interpolation()
+	# Which tells nobody where a tool has turned the interpolation off.
+	_forget_steps()
 
 
 ## How deep the player's origin is below the surface while they float there: the water comes
@@ -450,7 +472,7 @@ func _keep_camera_off_the_surface(here: WaterLevel.Water, delta: float) -> void:
 	_camera_pivot.position.y = height
 	height += at.y
 
-	var there := water.at(_camera.get_camera_transform().origin)
+	var there := water.at(_eye_at(_camera_pivot.global_position, _camera_pivot.basis, _spring_arm.get_hit_length()))
 	var surface := there.surface if there != null else -INF
 	_steepest_view = -PI
 	# The arm takes its new length after this step.
@@ -464,17 +486,21 @@ func _keep_camera_off_the_surface(here: WaterLevel.Water, delta: float) -> void:
 		_spring_arm.spring_length = lerpf(_zoom, length, share)
 		_steepest_view = lerpf(minf(camera_pitch, 0.0), -asin(clampf(room / length, -0.9, 1.0)), share)
 	_apply_camera_rotation()
-	_lift_camera(there, minf(_spring_arm.get_hit_length(), _spring_arm.spring_length) if blocked else _spring_arm.spring_length, delta)
+	var reach := minf(_spring_arm.get_hit_length(), _spring_arm.spring_length) if blocked else _spring_arm.spring_length
+	_camera_lift = _lift_over(there, height, _camera_pivot.rotation.x, reach, _camera_under, 0.0)
+	_spring_arm.position = _camera_pivot.basis.inverse() * Vector3.UP * _camera_lift
 
 
-## Lifts the camera, on an arm of [param reach] metres, to where it is held above the water of
-## [param there], and out of the surface. Each step does it, and each frame before it is drawn.
-func _lift_camera(there: WaterLevel.Water, reach: float, delta: float) -> void:
+## How far the camera has to be lifted to be held above the water of [param there], and out of
+## the surface, when it looks up by [param pitch] on an arm of [param reach] metres round a pivot
+## at [param height], and is [param under] on its way under water. Each step asks it, and each
+## frame before it is drawn.
+func _lift_over(there: WaterLevel.Water, height: float, pitch: float, reach: float, under: float, delta: float) -> float:
 	var surface := there.surface if there != null else -INF
-	var share := smoothstep(0.0, 1.0, _camera_under)
+	var share := smoothstep(0.0, 1.0, under)
 	# Where it would be by itself. What it is held above changes slowly, and not how far it is
 	# lifted: a lift that lags behind throws the camera up when one looks down fast (#296).
-	var by_itself := _camera_pivot.global_position.y + sin(-_camera_pivot.rotation.x) * reach
+	var by_itself := height + sin(-pitch) * reach
 	var hold := surface + CAMERA_CLEARANCE
 	if hold < _camera_floor and by_itself < _camera_floor:
 		hold = lerpf(_camera_floor, maxf(hold, by_itself), 1.0 - exp(-8.0 * delta))
@@ -486,7 +512,83 @@ func _lift_camera(there: WaterLevel.Water, reach: float, delta: float) -> void:
 	if _camera_is_under != _camera_goes_under or global_position.y > surface:
 		_camera_is_under = above < 0.0
 	lift += (minf(above, -CAMERA_CUT) if _camera_is_under else maxf(above, CAMERA_CUT)) - above if there != null else 0.0
-	_spring_arm.position = _camera_pivot.basis.inverse() * Vector3.UP * lift
+	return lift
+
+
+## Where this frame shows the player: between the last two physics steps (#354). What goes with
+## them on the screen goes by this, and the rules of the game by [member global_position].
+func get_drawn_place() -> Vector3:
+	# The engine works it out as a frame begins: it doesn't know yet of a jump since then.
+	return global_position if _put_in_frame == Engine.get_process_frames() else get_global_transform_interpolated().origin
+
+
+## Puts the camera where this frame shows it (#354): round the player as they are shown, between
+## the last two physics steps, or it would move by one step in one frame, and by none or two in
+## the next. What the mouse and the sea did since the last step it follows at once (#322), so it
+## looks again how far its arm reaches.
+func _place_camera(delta: float) -> void:
+	# In flight (the walk on the continent) there are no steps, and nothing holds the camera.
+	var walks := is_physics_processing()
+	var now := _camera_step()
+	if walks:
+		now = _step_before.lerp(_step, Engine.get_physics_interpolation_fraction() if is_physics_interpolated_and_enabled() else 1.0)
+	var pivot := get_drawn_place() + Vector3.UP * now.x
+	var angles := _camera_angles(now.z)
+	var turned := Basis.from_euler(angles)
+	var lift := _camera_lift
+	var reach := _free_reach(pivot + Vector3.UP * lift, turned, now.y)
+	if water != null and walks:
+		lift = _lift_over(water.at(_eye_at(pivot, turned, reach)), pivot.y, angles.x, reach, now.w, delta)
+	_camera.global_transform = Transform3D(turned, pivot + Vector3.UP * lift + turned.z * reach)
+
+
+func _camera_step() -> Vector4:
+	return Vector4(_camera_pivot.position.y, _spring_arm.spring_length, _steepest_view, _camera_under)
+
+
+## Has the camera where the player stands now, whatever was before.
+func _forget_steps() -> void:
+	_put_in_frame = Engine.get_process_frames()
+	_step = _camera_step()
+	_step_before = _step
+	_place_camera(0.0)
+
+
+## Where the camera's eye is, over the shoulder, when it looks as [param turned] from
+## [param reach] metres behind [param pivot].
+func _eye_at(pivot: Vector3, turned: Basis, reach: float) -> Vector3:
+	return pivot + turned * Vector3(_camera.h_offset, _camera.v_offset, reach)
+
+
+## How far the camera can go back from [param from], up to [param length] metres, before
+## something is in its way: what the arm finds in each physics step.
+func _free_reach(from: Vector3, turned: Basis, length: float) -> float:
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = _spring_arm.shape
+	query.transform = Transform3D(turned, from)
+	query.motion = turned.z * length
+	query.collision_mask = _spring_arm.collision_mask
+	query.exclude = [get_rid()]
+	var space := get_world_3d().direct_space_state
+	var found := space.cast_motion(query)[0]
+	if found >= 1.0:
+		return length
+	# The engine looks in 256 pieces, of more than a centimetre, and in some frames it is two or
+	# three of them off: along a wall the camera would tremble. So see where the shape touches.
+	var free := maxf(found - 4.0 / 256.0, 0.0)
+	var blocked := minf(found + 4.0 / 256.0, 1.0)
+	var touches := func(share: float) -> bool:
+		query.transform.origin = from + turned.z * length * share
+		return not space.intersect_shape(query, 1).is_empty()
+	if touches.call(free):
+		return length * found  # Something that it is in from the start, which doesn't count.
+	for i in 12:
+		var middle := (free + blocked) * 0.5
+		if touches.call(middle):
+			blocked = middle
+		else:
+			free = middle
+	return length * free
 
 
 ## Gives the controls to the player ([param enabled] true) or takes them
@@ -522,6 +624,7 @@ func get_zoom() -> float:
 ## Turns the model to face [param direction] at once.
 func face(direction: Vector3) -> void:
 	_visual.rotation.y = PlayerMovement.yaw_facing(direction)
+	_visual.reset_physics_interpolation()
 
 
 ## Turns the model round to [param direction], as the player does by themselves, while
@@ -538,9 +641,9 @@ func step_up_to(npc: Node3D) -> void:
 		_talk_step = null
 
 
-## Where the player stands, or will at the end of [method step_up_to].
+## Where the player is shown, or will stand at the end of [method step_up_to].
 func get_talk_place() -> Vector3:
-	return _talk_step.get_end() if _talk_step != null else global_position
+	return _talk_step.get_end() if _talk_step != null else get_drawn_place()
 
 
 ## Turns the model to face [param direction] and puts the camera behind it.
@@ -548,6 +651,7 @@ func look_toward(direction: Vector3) -> void:
 	face(direction)
 	camera_yaw = wrapf(PlayerMovement.yaw_facing(direction) + PI, -PI, PI)
 	_apply_camera_rotation()
+	_place_camera(0.0)
 
 
 ## Where the player is and looks, for a save (SaveSystem).
@@ -572,6 +676,7 @@ func load_state(data: Dictionary) -> void:
 	camera_yaw = float(data.get("camera_yaw", camera_yaw))
 	camera_pitch = float(data.get("camera_pitch", camera_pitch))
 	_apply_camera_rotation()
+	reset_physics_interpolation()
 	var saved_name: Variant = data.get("name")
 	if saved_name is String:
 		character_name = saved_name
@@ -819,7 +924,11 @@ static func _refusal_eyebrow(problem: String, otherwise: String) -> String:
 
 
 func _apply_camera_rotation() -> void:
-	_camera_pivot.rotation = Vector3(maxf(camera_pitch, _steepest_view), camera_yaw, 0.0)
+	_camera_pivot.rotation = _camera_angles(_steepest_view)
+
+
+func _camera_angles(steepest: float) -> Vector3:
+	return Vector3(maxf(camera_pitch, steepest), camera_yaw, 0.0)
 
 
 ## Lifts the player onto a step in the way, when the step is low enough to walk

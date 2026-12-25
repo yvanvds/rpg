@@ -135,6 +135,10 @@ quest_log={
 ]
 }
 
+[physics]
+
+common/physics_interpolation=true
+
 [layer_names]
 
 3d_render/layer_20="water"

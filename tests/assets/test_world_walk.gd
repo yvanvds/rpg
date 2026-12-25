@@ -345,6 +345,7 @@ func test_the_waves_are_those_of_the_shader() -> void:
 		assert_not_null(sea.get_shader_parameter(id), "%s is in the material, where the helper reads it" % id)
 	await wait_process_frames(3)
 	assert_gt(level.time, 0.0)
+	level._process(0.0)  # A physics step may have come since the last frame.
 	assert_almost_eq(float(sea.get_shader_parameter("swell_time")), level.time, 0.0001)
 
 

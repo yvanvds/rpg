@@ -46,6 +46,8 @@ const GROUP_CAMERA := Vector3(0.0, 2.2, 12.0)
 
 
 func _init() -> void:
+	# What it puts somewhere is there at once, and not a physics step later (#354).
+	physics_interpolation = false
 	var args := OS.get_cmdline_user_args()
 	var out := "user://tree_review"
 	var only: Array[String] = []

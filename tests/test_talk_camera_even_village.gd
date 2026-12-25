@@ -1,27 +1,23 @@
 extends TalkCameraVillage
 ## End-to-end: the camera of a talk goes and comes back at an even pace, also where walls make it
-## come nearer on its way, at any frame rate (#351). The frames are the test's own, all equally
-## long, so that a busy machine doesn't count.
+## come nearer on its way, at any frame rate (#351). The frames of [method _film] are the test's
+## own, all equally long, so that a busy machine doesn't count. Who moves by the physics is
+## filmed in real frames (#354): an NPC who walks, and the player who leaves.
 
-const RATES: Array[float] = [30.0, 60.0, 75.0, 144.0]
-const PHYSICS_RATE := 60.0
+const RATES: Array[float] = [30.0, 45.0, 60.0, 75.0, 144.0]
 ## The most its speed may differ from the mean of the speeds in the frames before and after, in m/s
 ## (as a second difference). Between two houses it was 14 to 24 before #351, and is under 1.
 const UNEVEN := 1.5
+## And that of an NPC, in real frames. Without the interpolation it is 1 to 4 (#354).
+const NPC_UNEVEN := 0.1
 
 
-## Lets the camera go on by [param rate] frames a second until [param done], as the player walks
-## by [param walk] metres a second, and returns where it was in each frame.
-func _film(rate: float, done: Callable, walk := Vector3.ZERO) -> PackedVector3Array:
+## Lets the camera go on by [param rate] frames a second until [param done], and returns where it
+## was in each frame.
+func _film(rate: float, done: Callable) -> PackedVector3Array:
 	var places: PackedVector3Array = [get_viewport().get_camera_3d().get_camera_transform().origin]
-	var since_step := 0.0
 	while not done.call() and places.size() < 10.0 * rate:
-		since_step += PHYSICS_RATE / rate
-		while since_step >= 1.0:
-			since_step -= 1.0
-			_player.global_position += walk / PHYSICS_RATE
-			_view._physics_process(1.0 / PHYSICS_RATE)
-		_view._advance(1.0 / rate, since_step)
+		_view._advance(1.0 / rate)
 		places.append(get_viewport().get_camera_3d().get_camera_transform().origin)
 	assert_true(done.call(), "it gets there")
 	return places
@@ -51,7 +47,6 @@ func _assert_no_wall(places: PackedVector3Array, name: String) -> void:
 func _open() -> void:
 	assert_true(_conversation.open(_npc("marta"), _player))
 	_view.set_process(false)
-	_view.set_physics_process(false)
 	await get_tree().process_frame  # The panel is laid out.
 
 
@@ -75,20 +70,66 @@ func test_between_two_houses_it_goes_and_comes_back_at_an_even_pace() -> void:
 		_assert_no_wall(back, "coming back")
 
 
-func test_it_goes_evenly_with_a_player_who_moves_by_the_physics() -> void:
-	var walk := Vector3(0.0, 0.0, 1.5)
-	_player.set_physics_process(false)
-	for rate in RATES:
+func test_it_goes_evenly_with_a_player_who_walks_off() -> void:
+	var max_fps := Engine.max_fps
+	var film := DrawnFrames.of([_view, _rig, _player.get_node(^"%Visual")] as Array[Node3D])
+	add_child_autofree(film)
+	for rate: int in [45, 75, 144]:
 		await _place("marta", Vector3(0.0, 0.0, -2.0), Vector3(0.0, 0.0, -0.8))
-		await _open()
-		# Not the first frames: the player starts at once here.
-		_assert_even(_film(rate, _view.has_arrived, walk).slice(int(rate * 0.1)), rate, "going")
+		await _talk("marta")
+		Engine.max_fps = rate
+		Input.action_press(&"move_back")
 		_conversation.close()
-		_view._advance(0.0, 1.0)
-		# At the very end it is the player's own camera, which goes on by the physics.
-		_assert_even(_film(rate, func() -> bool: return _view._done > 0.8, walk).slice(int(rate * 0.1)), rate, "coming back")
-		_film(rate, _is_back, walk)
-	_player.set_physics_process(true)
+		await wait_physics_frames(10)  # They get going at once.
+		film.start()
+		assert_true(await wait_until(_is_back, TIMEOUT))
+		await wait_physics_frames(10)
+		film.stop()
+		Input.action_release(&"move_back")
+		Engine.max_fps = max_fps
+		assert_gt(film.places.size(), 12, "frames")
+		assert_gt(film.mean_speed(2), 1.0, "the player walks")
+		assert_lt(film.unevenness(1), NPC_UNEVEN, "their own camera, at most %d frames a second" % rate)
+		# What the screen shows: the camera of the talk, and then the player's own.
+		var handed_over := film.places.size()
+		for i in film.places.size():
+			if film.places[i][0].origin.distance_to(film.places[i][1].origin) < 0.001:
+				handed_over = i
+				break
+		assert_between(handed_over, 1, film.places.size() - 2, "it comes to where that one is, and gives it the screen there")
+		for i in range(handed_over, film.places.size()):
+			film.places[i][0] = film.places[i][1]
+		assert_lt(film.unevenness(0), UNEVEN, "the camera on the screen, at most %d frames a second" % rate)
+
+
+func test_an_npc_walks_evenly_and_does_not_slide_when_put_elsewhere() -> void:
+	var max_fps := Engine.max_fps
+	var marta := _npc("marta")
+	var film := DrawnFrames.of([marta, marta._visual] as Array[Node3D])
+	add_child_autofree(film)
+	for rate: int in [45, 75, 144]:
+		await _place("marta", Vector3(0.0, 0.0, -2.0), AWAY)
+		marta._set_target(_on_ground(Vector3(0.0, 0.0, 6.0)), marta.body_walk_speed())
+		marta.state = Npc.State.WALKING
+		await wait_physics_frames(40)
+		Engine.max_fps = rate
+		film.start()
+		await wait_physics_frames(60)
+		film.stop()
+		Engine.max_fps = max_fps
+		assert_gt(film.mean_speed(1), 1.0, "she walks")
+		assert_lt(film.unevenness(1), NPC_UNEVEN, "at most %d frames a second" % rate)
+	var saved := marta.save_state()
+	var there := _on_ground(Vector3(8.0, 0.0, 0.0))
+	saved.position = [there.x, there.y, there.z]
+	Engine.max_fps = 144
+	marta.load_state(saved)
+	film.start()
+	while film.places.size() < 8:
+		await film.noted
+	Engine.max_fps = max_fps
+	for frame: Array in film.places:
+		assert_lt(frame[1].origin.distance_to(there), 0.5, "at once")
 
 
 func test_a_curve_under_what_is_free() -> void:

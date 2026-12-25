@@ -65,6 +65,8 @@ var _only_faces: PackedStringArray = []
 
 
 func _init() -> void:
+	# What it puts somewhere is there at once, and not a physics step later (#354).
+	physics_interpolation = false
 	var args := OS.get_cmdline_user_args()
 	var out := "user://face_look_test"
 	var sheets: Array[String] = []

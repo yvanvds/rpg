@@ -47,6 +47,7 @@ func before_each() -> void:
 	_sun.rotation.x = -1.0
 	add_child_autofree(_sun)
 	_camera = Camera3D.new()
+	_camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF  # As the player's: put in place in a frame.
 	add_child_autofree(_camera)
 	_camera.make_current()
 	_view = UnderwaterView.create(_water, _sun)
@@ -54,6 +55,7 @@ func before_each() -> void:
 	# The test takes the frames itself.
 	_view.set_process(false)
 	_water.set_process(false)
+	_water.set_physics_process(false)
 
 
 func after_each() -> void:
@@ -92,7 +94,7 @@ func test_it_goes_on_and_off_at_the_surface_of_each_water() -> void:
 		var at: Vector3 = water[0]
 		for turn in 3:
 			# The sea is somewhere else each time.
-			_water._process(1.7)
+			_water._physics_process(1.7)
 			at.y = _water.at(at).surface
 			assert_almost_eq(at.y, water[1], 0.25)
 			assert_false(_look_from(at + Vector3.UP * 0.02), "%s, just above" % water[2])
@@ -106,7 +108,7 @@ func test_it_goes_on_and_off_at_the_surface_of_each_water() -> void:
 func test_the_waves_go_over_a_camera_that_stays_where_it_is() -> void:
 	var seen := {}
 	for i in 400:
-		_water._process(0.05)
+		_water._physics_process(0.05)
 		var under := _look_from(SEA_AT)
 		assert_eq(under, _water.at(SEA_AT).surface > 0.0)
 		if under:
@@ -196,6 +198,7 @@ func test_a_river_becomes_the_sea_gradually() -> void:
 func test_it_follows_the_current_camera_and_gives_it_back_as_it_was() -> void:
 	assert_true(_look_from(LAKE_AT + Vector3.UP))
 	var other := Camera3D.new()
+	other.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child_autofree(other)
 	other.global_position = LAKE_AT + Vector3.UP * 10.0
 	other.make_current()

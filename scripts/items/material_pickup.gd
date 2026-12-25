@@ -61,6 +61,8 @@ func _ready() -> void:
 		return
 	_model = ItemVisuals.make_model(item, world, model_size)
 	if _model != null:
+		# It turns in each frame, and not with the physics (#354).
+		_model.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		add_child(_model)
 	if clock != null and clock.has_signal(&"day_changed"):
 		clock.day_changed.connect(func(_day: int) -> void: refresh())

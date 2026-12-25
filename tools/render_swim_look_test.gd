@@ -50,6 +50,8 @@ var _effects := false
 
 
 func _init() -> void:
+	# What it puts somewhere is there at once, and not a physics step later (#354).
+	physics_interpolation = false
 	var bodies: Array[String] = []
 	var views: Array[String] = []
 	var args := OS.get_cmdline_user_args()

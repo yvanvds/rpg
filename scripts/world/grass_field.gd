@@ -257,7 +257,7 @@ func _numbers() -> PackedByteArray:
 		numbers.append(Vector4(plane.normal.x, plane.normal.y, plane.normal.z, plane.d))
 	var eye := _camera.global_position
 	var green: Color = _look.green.srgb_to_linear()
-	var feet := walker.global_position if is_instance_valid(walker) else Vector3(0, -10000, 0)
+	var feet := walker.get_global_transform_interpolated().origin if is_instance_valid(walker) else Vector3(0, -10000, 0)
 	var viewport := _camera.get_viewport()
 	var rows := viewport.get_visible_rect().size.y * viewport.scaling_3d_scale if not viewport is Window else (viewport as Window).size.y * viewport.scaling_3d_scale
 	var pixel := 2.0 * tan(deg_to_rad(_camera.fov) / 2.0) / rows

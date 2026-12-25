@@ -123,10 +123,10 @@ class Subject:
 		speed = (speed - push * FOLLOW_RATE) * decay
 		head = head.lerp(_middle_of_head() - who.global_position, 1.0 - exp(-SWAY_RATE * delta))
 
-	## Where they are, or, as the player steps up to the NPC, where they will be: one
-	## movement of the camera for both.
+	## Where this frame shows them, or, as the player steps up to the NPC, where they will be:
+	## one movement of the camera for both.
 	func _stands_at() -> Vector3:
-		return (who as Player).get_talk_place() if who is Player else who.global_position
+		return (who as Player).get_talk_place() if who is Player else who.get_global_transform_interpolated().origin
 
 	func _middle_of_head() -> Vector3:
 		return who.eye_position() - who.get_facing() * radius * 0.5
@@ -209,11 +209,8 @@ var _takes := IN_SEC
 var _nearer: PackedFloat32Array = []
 ## Then: how far it has gone at each of its paces, as a share of the whole way.
 var _gone: PackedFloat32Array = []
-## The player's place and that of their own camera, at the last physics step and the one before,
-## and in between, as this frame shows them: those two move only with the physics.
-var _steps: Array[PackedVector3Array] = []
+## Where this frame shows the player.
 var _here: Vector3
-var _rig_at: Vector3
 ## The height the player stands at: it goes gently up a step.
 var _ground := 0.0
 ## The bearing it goes to, without a jump where the circle closes.
@@ -225,9 +222,7 @@ var _better_for := 0.0
 
 
 func _ready() -> void:
-	top_level = true
 	set_process(false)
-	set_physics_process(false)
 
 
 ## Shows [param npcs] and [param player], above [param panel], a control at the bottom of
@@ -240,9 +235,8 @@ func begin(player: Player, rig: Camera3D, npcs: Array[Npc], panel: Control) -> v
 	_rig = rig
 	_panel = panel
 	_me = Subject.new(player)
-	_ground = player.global_position.y
-	_steps = [_places(), _places()]
-	_between_steps(1.0)
+	_here = player.get_drawn_place()
+	_ground = _here.y
 	_them.clear()
 	var people: Array[CollisionObject3D] = [player]
 	for npc in npcs:
@@ -264,7 +258,6 @@ func begin(player: Player, rig: Camera3D, npcs: Array[Npc], panel: Control) -> v
 	if on_screen_now == rig:
 		current = true
 	set_process(true)
-	set_physics_process(true)
 
 
 ## Goes back to the player's own camera.
@@ -297,22 +290,17 @@ func get_free_part(beside := false) -> Rect2:
 	return Rect2(-USED_WIDTH, bottom, USED_WIDTH * 2.0, 1.0 - TOP_ROOM - bottom)
 
 
-func _physics_process(_delta: float) -> void:
-	if is_instance_valid(_rig) and _rig.is_inside_tree():
-		_steps = [_steps[1], _places()]
-
-
+## After the player's, who puts their own camera in its place.
 func _process(delta: float) -> void:
-	_advance(delta, Engine.get_physics_interpolation_fraction())
+	_advance(delta)
 
 
-## Goes on by [param delta] seconds, to a frame that is [param share] of the way from the last
-## physics step to the next.
-func _advance(delta: float, share: float) -> void:
+## Goes on by [param delta] seconds.
+func _advance(delta: float) -> void:
 	if not is_instance_valid(_rig) or not _rig.is_inside_tree():
 		_stop()
 		return
-	_between_steps(share)
+	_here = _player.get_drawn_place()
 	_me.follow(delta)
 	_ground = lerpf(_ground, _here.y, 1.0 - exp(-GROUND_RATE * delta))
 	for one in _them:
@@ -347,29 +335,11 @@ func _stop() -> void:
 	_better = null
 	_them.clear()
 	set_process(false)
-	set_physics_process(false)
 
 
 ## Where it wants to be now.
 func _goal() -> TalkFraming.Shot:
-	if not _leaving:
-		return _shot_from(stand)
-	var shot := _view_of(_rig)
-	# At the end it is where that camera is, which goes on by the physics.
-	shot.position = _rig_at.lerp(shot.position, smoothstep(0.85, 1.0, _done))
-	return shot
-
-
-func _places() -> PackedVector3Array:
-	return [_player.global_position, _rig.get_camera_transform().origin]
-
-
-## Where the player and their camera are in this frame, [param share] of the way between the last
-## two physics steps: at another frame rate than the physics' they would go on by one step in one
-## frame, and by none or two in the next.
-func _between_steps(share: float) -> void:
-	_here = _steps[0][0].lerp(_steps[1][0], share)
-	_rig_at = _steps[0][1].lerp(_steps[1][1], share)
+	return _view_of(_rig) if _leaving else _shot_from(stand)
 
 
 ## Where the picture on the screen comes from: this camera or [param rig].

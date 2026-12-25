@@ -71,6 +71,8 @@ const STEPS_PER_CYCLE := 2.0
 
 
 func _init() -> void:
+	# What it puts somewhere is there at once, and not a physics step later (#354).
+	physics_interpolation = false
 	var args := OS.get_cmdline_user_args()
 	var out := "user://walk_look_test"
 	var bodies: Array[String] = []

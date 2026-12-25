@@ -79,19 +79,32 @@ var terrain: Terrain3D
 var sea_level := NAN
 ## The sea's look, whose waves this moves; null for a sea without waves.
 var sea_material: ShaderMaterial
-## Seconds that the waves have run.
+## Seconds that the waves have run. They go on by the physics, as those who swim in them do, and
+## outside a physics step this is the time that the frame shows: between the last two steps (#354).
 var time := 0.0
 
 var _meshes: Array[_Mesh] = []
+## The time of the last physics step, and how long that was.
+var _stepped := 0.0
+var _step := 0.0
 
 
 func _init() -> void:
 	# The sea is where it is drawn before any other node asks for it (Player's camera).
 	process_priority = -100
+	process_physics_priority = -100
 
 
-func _process(delta: float) -> void:
-	time += delta
+func _physics_process(delta: float) -> void:
+	_stepped += delta
+	_step = delta
+	time = _stepped
+
+
+func _process(_delta: float) -> void:
+	time = _stepped
+	if is_inside_tree() and get_tree().physics_interpolation:
+		time -= _step * (1.0 - Engine.get_physics_interpolation_fraction())
 	if sea_material != null:
 		sea_material.set_shader_parameter("swell_time", time)
 

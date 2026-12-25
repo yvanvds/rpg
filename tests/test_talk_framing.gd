@@ -34,6 +34,7 @@ func test_the_picture_is_what_a_camera_there_shows() -> void:
 	var heads := _heads(1.5, 1.6, 1.3)
 	var shot := TalkFraming.fit(heads, SIDE, _lens, FREE, [0.25, 0.3])
 	var camera := Camera3D.new()
+	camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF  # As the game's: it is there at once.
 	add_child_autofree(camera)
 	camera.fov = shot.fov
 	camera.global_transform = Transform3D(shot.get_basis(), shot.position)

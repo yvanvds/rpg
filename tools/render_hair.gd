@@ -106,6 +106,8 @@ const FOV := 26.0
 
 
 func _init() -> void:
+	# What it puts somewhere is there at once, and not a physics step later (#354).
+	physics_interpolation = false
 	var options := parse_args(OS.get_cmdline_user_args())
 	if options.error != "":
 		push_error("render_hair.gd: " + options.error)

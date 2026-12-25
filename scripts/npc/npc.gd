@@ -246,6 +246,7 @@ func display_name() -> String:
 func face(direction: Vector3) -> void:
 	if Vector2(direction.x, direction.z).length_squared() > 1e-6:
 		_visual.rotation.y = PlayerMovement.yaw_facing(direction)
+		_visual.reset_physics_interpolation()
 
 
 ## The horizontal direction the model faces.
@@ -351,6 +352,7 @@ func load_state(data: Dictionary) -> void:
 		_path_index = 0
 	if data.has("facing"):
 		_visual.rotation.y = float(data.facing)
+	reset_physics_interpolation()
 	goal = {}
 	var saved_goal: Variant = data.get("goal", {})
 	if saved_goal is Dictionary and not saved_goal.is_empty() and check_goal(saved_goal) == "":
