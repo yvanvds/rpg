@@ -161,14 +161,13 @@ cartoonish.
     `metal_most` what colour the metal is, and how far it mirrors the sky instead of showing its painted
     colour.
   - **Without one**, the shader takes the metal from the condition mask below, and makes what
-    is painted darker a little rougher. The props of
-    `tools/blender/cleanup_generated.py` have it so, until each gets better maps (#318).
-  - **A prop in more detail**: `tools/blender/build_detailed_props.py` builds one again from
-    its raw scan, with a normal map of the scan itself and a `surface_texture`. The
-    iron-bound chest (15,920 triangles) and the brass lantern are made that way. Its numbers are in a
-    material written by hand beside it (`<id>_<n>.tres`), which the `.glb`'s import settings put on
-    it. The script's description says how to add a prop. The chest's bands are painted as wood in its
-    source image, so only its lock is metal.
+    is painted darker a little rougher. What `tools/blender/cleanup_generated.py` makes has it so.
+  - **Every generated prop is built in more detail** (#317, #318): `tools/blender/build_detailed_props.py`
+    makes one from its raw scan, with a normal map of the scan itself and a `surface_texture`. Its numbers
+    are in a material beside it (`<id>_<n>.tres`), which the tool starts and we tune by hand, and which the
+    `.glb`'s import settings put on it. The script's description says how to add a prop.
+  - **Metal is metal and wood is wood**: where the scan has it wrong, the tool's `"parts"` say what is what,
+    by place and colour. The chest's bands are painted as wood in its source image, for example, and are made iron.
   - **Glass** has a shader of its own, `scenes/world/painterly_glass.gdshader`: what is behind it shows
     through, and it mirrors the sky. The tool finds the panes by their colour and gives them a material of
     their own (`<id>_<n>_glass.tres`). In a lantern the flame is painted on the glass, where the eye sees it
@@ -186,7 +185,7 @@ cartoonish.
     condition**; only damaged *shapes* (a broken leg, a dented helmet) are
     separate assets.
     - The cleanup bakes a **condition mask** beside each `.glb`
-      (`<id>_<n>_condition.png`): **R cavities** (ambient occlusion, where
+      (`<id>_<n>_condition.png`, a `.webp` for a prop built in more detail): **R cavities** (ambient occlusion, where
       dirt collects), **G convex edges** (where the finish wears off
       first), **B metal** (Pixal3D's metallic, so only metal rusts). The
       shader reads it as `condition_mask`.
@@ -205,10 +204,9 @@ cartoonish.
       `wear_desaturation`), tuned by eye.
     - **No mask, no wear**: the mask defaults to transparent and its alpha
       gates every effect, so props without one look as before.
-    - Pixal3D's metallic marks only some metal: on the test set's
-      iron-bound chest the lock rusts, but the iron bands, painted brown in
-      the image, aren't marked metal and only scuff. Brass tarnishes instead: the
-      lantern's `rust_color` is a dark green-brown. Its glass gets dirty from the corners.
+    - Pixal3D's metallic marks only some metal, and some wood as metal: `"parts"` in
+      `tools/blender/build_detailed_props.py` corrects it. So the chest's bands rust as its lock does.
+      Brass tarnishes instead: the lantern's `rust_color` is a dark green-brown. Its glass gets dirty from the corners.
 
     The iron-bound chest and the brass lantern at wear 0, 0.5 and 1, under the same light. For the
     props of `cleanup_generated.py`, `tools/render_cleanup_review.gd --wear` renders such a row:
@@ -381,8 +379,8 @@ says what else is meant for it. Characters, props and foliage follow
 
 One light for skin, eyes, hair, gear, underwear, props and foliage: tried out on 2026-12-25 (#284), approved by
 the owner that day ("the new light works much better, keep it"), and rolled out in #317, whose
-rebuilt assets the owner approved the same day. It replaced
-light that fell off in a few hard steps on every material alike.
+rebuilt assets the owner approved the same day. The props of #318, the chest with its iron bands among them,
+are newer, and still wait for the owner. The new light replaced light that fell off in a few hard steps on every material alike.
 
 ![Skin, hair, iron, leather, wood and brass in the sun, the shade, at dusk and by lamplight](../images/painterly_light.jpg)
 
@@ -439,8 +437,11 @@ XDG_DATA_HOME=$HOME/.cache/rpg-worldgen/render xvfb-run -a -s "-screen 0 1920x10
   its shadows. A lamp's `shadow_opacity` of 0.8 keeps them readable, no more.
 - The placeholder gear still shows some of the body's shape in the iron's highlight, and small creases under the
   breastplate's rim. Its shapes are only calmed ([Gear](gear.md)); real models will replace it.
-- The other generated props have no maps of their own for roughness and metal: those are read from their
-  condition masks and their colours, so their painted highlights stay (#318).
+- The generated props keep the highlights and shadows their images were painted with, which don't move with the light:
+  on the goggles' lenses and the workbench's wood, for example. Only a new generation from a flatter image takes them away.
+- Some small metal parts are still only painted, as neither the scan nor their colour tells them apart: the crate's
+  nails, the hat's buckle and the studs on the gloves.
+- The potion's glass and its liquid are one opaque surface, and its liquid is coloured in by the tool, as the scan lost it.
 - Portraits have no light under the skin: the engine leaves it out where the background is see-through.
 
 ## Queue and triage

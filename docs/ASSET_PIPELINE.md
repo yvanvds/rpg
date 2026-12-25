@@ -1927,8 +1927,8 @@ beside it the same way.
 
 The material is matte (roughness 1, metallic 0) and single-sided, for the
 [painterly prop shader](../scenes/world/painterly_prop.gdshader); only the
-metallic survives, in the mask. Where a prop deserves more detail, and its roughness and
-occlusion too, `tools/blender/build_detailed_props.py` builds it again from the same raw model
+metallic survives, in the mask. So `tools/blender/build_detailed_props.py` builds each prop that is kept again
+from the same raw model, in more detail and with its roughness and occlusion
 ([Art direction](design/art-direction.md)); the cleanup then leaves it alone.
 
 Every bake **fills the whole texture**, not just a margin round LOD0's UV

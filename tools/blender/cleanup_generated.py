@@ -2236,8 +2236,8 @@ class Baker:
         self.material.node_tree.nodes.active = self.node
         set_materials(target, [self.material])
 
-    def bake(self, source, name, kind="EMIT", data=True):
-        image = self.bpy.data.images.new(name, self.size, self.size, alpha=False)
+    def bake(self, source, name, kind="EMIT", data=True, exact=False):
+        image = self.bpy.data.images.new(name, self.size, self.size, alpha=False, float_buffer=exact)
         if data:
             image.colorspace_settings.name = "Non-Color"
         self.node.image = image
@@ -2293,14 +2293,10 @@ def condition_mask(bpy, cavity, edges, metal, name):
     return mask
 
 
-def clean(bpy, job):
-    """Cleans the raw model up and writes the asset; returns the result."""
-    import numpy
-
-    s, name = job["settings"], job["name"]
-    bpy.ops.wm.read_homefile(use_empty=True)
-    source = import_raw(bpy, job["raw"])
-    raw_triangles = triangles(source)
+def placed(bpy, source, s, name):
+    """A copy of [source] (which it deletes) turned, scaled and placed, without the cast shadows at its base.
+    Returns the copy, how it was turned, its walls, how many shadows it dropped, how many of them were fused to
+    the model, and their share of the area."""
     plated, fused, shadow_share = 0, 0, 0.0
     for search in range(SHADOW_SEARCHES + 1):
         raw = copy_object(bpy, source, f"{name}_raw")
@@ -2327,6 +2323,18 @@ def clean(bpy, job):
         how += (f"; dropped {shadows} cast shadow{'s' if shadows != 1 else ''} at its base "
                 + (f"({fused} fused to it) " if fused else "")
                 + f"({shadow_share * 100:.2f}% of the area) and turned it again without them")
+    return raw, how, walls, shadows, fused, shadow_share
+
+
+def clean(bpy, job):
+    """Cleans the raw model up and writes the asset; returns the result."""
+    import numpy
+
+    s, name = job["settings"], job["name"]
+    bpy.ops.wm.read_homefile(use_empty=True)
+    source = import_raw(bpy, job["raw"])
+    raw_triangles = triangles(source)
+    raw, how, walls, shadows, fused, shadow_share = placed(bpy, source, s, name)
     squared, lean = square_up(raw, s, walls)
     rounded, oval = round_up(raw, s)
     size = extent(raw)
