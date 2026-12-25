@@ -63,7 +63,7 @@ The bar is in
 Run from the repo root, in this order. `godot` is the standard (non-.NET)
 Godot 4.8 binary on `PATH`. All commands are headless and need no display.
 
-1. **Import and script check.** Exits 0 only if the import succeeds and every
+1. **Import and script check.** Exits 0 only if every asset is imported and every
    project script (outside `addons/` and any folder with a `.gdignore`) parses:
 
    ```sh
@@ -73,8 +73,9 @@ Godot 4.8 binary on `PATH`. All commands are headless and need no display.
    It runs `godot --headless --import`, and when that succeeds, `godot
    --headless --check-only -s` on each script, several at the same time (one
    per core, at most 8). `--import` alone exits 0 even when a script has parse
-   errors, which is why the check is part of this gate. The last line names
-   every script that failed; their errors are just above it.
+   errors, which is why the check is part of this gate. It also exits 0 when an
+   asset can't be imported, so the gate looks for that itself (#343). The last
+   line names every script or asset that failed; their errors are just above it.
 
 2. **Unit tests (GUT).** Runs the game tests, every `test_*.gd` directly in
    `tests/`, and the tests of the asset tools your branch changes (below),
@@ -168,6 +169,33 @@ side, each running gate 2 in one process instead of shards:
   on a branch anyway, run the workflow by hand (Actions > CI > Run workflow,
   `tool_tests`). CI has no Blender, so the tests that need it skip there: a
   change to such a tool runs them locally.
+
+**CI keeps the imported assets** between runs (#343), because importing all of
+them takes 1.5 to 5 minutes there, and what changed 12 to 20 s:
+
+- **What is kept** is only `.godot/imported/`, in a GitHub cache.
+  [`tools/ci_import_cache.py`](tools/ci_import_cache.py) makes the key, from the
+  assets and from all else that decides on an import (the Godot version, the
+  addons, the import scripts, `project.godot`). Without a cache of exactly these
+  assets, the latest one of others is the start.
+- **A cache can't hide a failure.** Before the import, the tool deletes every
+  imported file that it can't show to be this checkout's: when the asset, its
+  `.import` file or the imported file itself changed, or the asset is gone. An
+  asset that reads other files (a `.gltf`, a `.glb` with its textures beside it)
+  is imported in every run. Then Godot imports what is missing, and gate 1 and
+  the tests run as they do without a cache.
+- **Who saves**: only the job "Import and GUT tests", when gate 1 passed. A pull
+  request's cache is its own; the one of a run on `main` is there for every pull
+  request, so the run on `main` after a merge imports new assets once more.
+- **One asset at a time** (`editor/import/use_multiple_threads=false`, only in
+  CI's own import step): with Godot's default, on a runner's 4 cores, the
+  compression of the `high_quality` textures gets one thread. The textures it
+  makes are the same, in about half the time.
+- **Size**: 390 to 525 MB each, of the 10 GB that GitHub keeps; it drops the
+  ones not used for longest. To import everything anew, delete them:
+  `gh cache list --key imported-`, then `gh cache delete ID`.
+
+A job is stopped after 30 minutes. One that imports everything took 12 to 16.
 
 Each job prints its slowest scripts and fails when GUT ran zero tests. The
 Godot version CI uses is pinned in that file's `GODOT_VERSION`; when the
