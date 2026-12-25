@@ -1,18 +1,22 @@
 #!/usr/bin/env python3
 """Gate 1 (CLAUDE.md, "Gates"): imports the project, then checks that every
-project script parses, several scripts at the same time (#184).
+asset was imported (#343) and that every project script parses, several scripts
+at the same time (#184).
 
     tools/check_scripts.py             # import, then check every script
     tools/check_scripts.py --jobs 1    # check one script after another
     tools/check_scripts.py --list      # print the scripts it checks
 
-It exits 0 only when the import succeeds and `godot --check-only` exits 0 for
-every .gd file outside addons/ and .godot/, and outside the folders with a
+It exits 0 only when every asset is imported, and `godot --check-only` exits 0
+for every .gd file outside addons/ and .godot/, and outside the folders with a
 .gdignore, which Godot doesn't see either (such as tools/trials/terrain3d/, a
-project of its own). The import runs first, on its own:
-the checks read the cache it writes, and none starts when it fails. A script
-that fails stops no other check, so one run shows every error.
+project of its own). The import runs first, on its own: the checks read the
+cache it writes, and none starts when it fails. A script that fails stops no
+other check, so one run shows every error.
 
+- **Assets**: Godot exits 0 when it can't import an asset. It writes
+  `valid=false` in the asset's .import file then, so that is what fails the gate,
+  like an .import file whose asset is gone, or whose imported files are missing.
 - **Output**: what Godot prints about a script is kept, and printed in one
   block under the script's name, so that the errors of checks that run at the
   same time never mix. The scripts that failed come last, and the last line
@@ -34,6 +38,7 @@ could not start (bad usage, no Godot, no scripts).
 import argparse
 import concurrent.futures
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -74,6 +79,37 @@ def project_scripts():
             continue
         found += [os.path.relpath(os.path.join(folder, name), REPO) for name in names if name.endswith(".gd")]
     return sorted(found)
+
+
+def asset_settings():
+    """The .import file of every asset that Godot sees: paths from the repo root,
+    sorted. It doesn't look in hidden folders, in those with a .gdignore, or in
+    another project."""
+    found = []
+    for folder, folders, names in os.walk(REPO, onerror=raise_error):
+        if ".gdignore" in names or (folder != REPO and "project.godot" in names):
+            folders.clear()
+            continue
+        folders[:] = [name for name in folders if not name.startswith(".")]
+        found += [os.path.relpath(os.path.join(folder, name), REPO) for name in names if name.endswith(".import")]
+    return sorted(found)
+
+
+def not_imported(settings):
+    """Why the asset of the .import file [settings] is not imported, or None."""
+    with open(os.path.join(REPO, settings), encoding="utf-8", errors="replace") as f:
+        text = f.read()
+    if re.search(r'^importer="(keep|skip)"', text, re.MULTILINE):
+        return None
+    if not os.path.exists(os.path.join(REPO, settings.removesuffix(".import"))):
+        return f"the asset is gone, but {settings} is still there"
+    if re.search(r"^valid=false", text, re.MULTILINE):
+        return (f"Godot can't import it; its errors are above when this run tried. It wrote valid=false in {settings}, "
+                "and doesn't try again before that line is gone (`git restore` that file)")
+    made = re.search(r"^dest_files=(.*)$", text, re.MULTILINE)
+    missing = [path for path in re.findall(r'"res://([^"]*)"', made.group(1) if made else "")
+               if not os.path.exists(os.path.join(REPO, path))]
+    return f"the import didn't make {', '.join(missing)}" if missing else None
 
 
 def default_jobs():
@@ -140,6 +176,14 @@ def main():
                           stdin=subprocess.DEVNULL).returncode
     if code != 0:
         print(f"{PROG}: FAILED: the import failed (Godot exited with {code}); no script was checked", flush=True)
+        return 1
+    reasons = {settings.removesuffix(".import"): not_imported(settings) for settings in asset_settings()}
+    failed = [asset for asset, reason in reasons.items() if reason]
+    if failed:
+        for asset in failed:
+            print(f"{asset}: FAILED: {reasons[asset]}")
+        print(f"{PROG}: FAILED: {len(failed)} of {len(reasons)} assets are not imported; no script was checked: "
+              f"{', '.join(failed)}", flush=True)
         return 1
     imported = time.monotonic()
     scripts = project_scripts()
