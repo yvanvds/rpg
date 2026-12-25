@@ -427,8 +427,9 @@ look like is in
 
 Beach sand, grassland soil and mountain rock, made from CC0 scans (#277). On 2026-12-23
 the owner said that it was the right direction, but too coarse and too dull; since then the
-grounds are mixed much finer and their colours are richer (#282). **The owner has not judged
-that yet.** It is only in the walk, and only with `--trial`; without it nothing changed.
+grounds are mixed much finer and their colours are richer (#282). On 2026-12-25 the owner
+approved that look, as the recipe for every other ground. It is only in the walk, and only
+with `--trial`; without it nothing changed.
 
 ```sh
 godot --path . scenes/debug/world_walk.tscn -- --trial beach      # at -1770,5310
@@ -460,30 +461,31 @@ godot --path . scenes/debug/world_walk.tscn -- --at -1770,5310 --look 320   # th
   most of the way to a palette. The knobs are `LOOKS` in the tool. **Look at a scan's
   normal map before choosing it**: several sands of Poly Haven are full of prints of
   modern shoes, which show as soon as the light is low.
-- **Frame times**, before (#277) and after (#282), of the GPU at 1920 × 1080 on the owner's
-  laptop (RTX 5070 Laptop, 2026-12-25), the two in turns in the same run. SDFGI stands for
-  the owner's settings, which also have SSAO, SSIL, SSR and volumetric fog:
+- **Frame times**, of the first trial (#277), of the fine mixing (#282) and since it is calm
+  (#311), of the GPU at 1920 × 1080 on the owner's laptop (RTX 5070 Laptop, 2026-12-25), the three
+  in turns in the same run. SDFGI stands for the owner's settings, which also have SSAO, SSIL,
+  SSR and volumetric fog:
 
   | ms a frame | default settings | SDFGI |
   | ---------- | ---------------- | ----- |
-  | Beach, eye level | 2.2 → 4.0 | 6.1 → 9.3 |
-  | Beach, near the feet | 2.0 → 3.7 | 6.1 → 8.8 |
-  | Beach, from 50 m up | 3.9 → 6.9 | 8.7 → 15.1 |
-  | Grassland, eye level | 2.1 → 3.6 | 6.0 → 8.8 |
-  | Grassland, near the feet | 2.0 → 3.5 | 5.8 → 8.3 |
-  | Grassland, from 50 m up | 3.2 → 6.0 | 7.4 → 12.9 |
-  | Mountain, eye level | 2.5 → 4.4 | 7.9 → 13.2 |
-  | Mountain, near the feet | 2.4 → 4.0 | 7.1 → 10.8 |
-  | Mountain, from 50 m up | 3.5 → 6.4 | 8.9 → 16.3 |
-  | Sand and grassland, eye level | 2.5 → 4.6 | 6.3 → 9.9 |
-  | Sand and grassland, near the feet | 2.4 → 4.5 | 6.4 → 10.0 |
-  | Sand and grassland, from 50 m up | 3.8 → 6.9 | 8.4 → 14.8 |
-  | Rock and grassland, eye level | 3.1 → 5.7 | 8.8 → 15.4 |
-  | Rock and grassland, near the feet | 2.5 → 4.7 | 7.1 → 11.1 |
-  | Rock and grassland, from 50 m up | 4.5 → 8.5 | 9.7 → 19.1 |
+  | Beach, eye level | 2.3 → 4.0 → 3.8 | 6.0 → 9.0 → 8.6 |
+  | Beach, near the feet | 2.0 → 3.7 → 3.5 | 5.7 → 8.6 → 8.1 |
+  | Beach, from 50 m up | 4.0 → 7.0 → 6.6 | 8.7 → 15.1 → 14.2 |
+  | Grassland, eye level | 2.1 → 3.6 → 3.4 | 6.0 → 8.8 → 8.6 |
+  | Grassland, near the feet | 2.0 → 3.5 → 3.2 | 5.9 → 8.3 → 7.8 |
+  | Grassland, from 50 m up | 3.2 → 6.2 → 5.8 | 7.4 → 12.9 → 12.2 |
+  | Mountain, eye level | 2.5 → 4.4 → 4.1 | 7.7 → 12.9 → 12.2 |
+  | Mountain, near the feet | 2.4 → 4.0 → 3.8 | 7.1 → 10.8 → 10.3 |
+  | Mountain, from 50 m up | 3.5 → 6.5 → 6.1 | 9.0 → 16.4 → 15.6 |
+  | Sand and grassland, eye level | 2.5 → 4.5 → 4.2 | 6.4 → 10.0 → 9.6 |
+  | Sand and grassland, near the feet | 2.3 → 4.5 → 4.1 | 6.5 → 10.1 → 9.4 |
+  | Sand and grassland, from 50 m up | 3.9 → 6.9 → 6.7 | 8.7 → 14.8 → 14.0 |
+  | Rock and grassland, eye level | 3.1 → 5.7 → 5.4 | 8.7 → 15.1 → 14.4 |
+  | Rock and grassland, near the feet | 2.5 → 4.8 → 4.3 | 7.1 → 11.0 → 10.3 |
+  | Rock and grassland, from 50 m up | 4.2 → 8.6 → 7.8 | 9.8 → 19.1 → 18.5 |
 
   The defaults are the preset Medium. There a GPU of the RTX 4050 class, estimated as 1.8
-  times slower and not measured, would need 7 to 10 ms at eye level and 11 to 15 ms from 50 m
+  times slower and not measured, would need 6 to 10 ms at eye level and 10 to 14 ms from 50 m
   up, within the 16.7 ms of [the floor](art-direction.md#ambition-and-hardware). So the mixing
   doesn't follow the graphics settings yet. But that is of a world with nothing on the ground:
   measure it again when there is grass, and trees. With SDFGI, rock from 50 m up takes 16 to
@@ -492,10 +494,25 @@ godot --path . scenes/debug/world_walk.tscn -- --at -1770,5310 --look 320   # th
 - **Not solved yet**: the shape of the ground is as smooth as before, and on very steep
   rock the textures still look drawn out when seen along the slope. Rock is still busy
   from 50 m up. The edge of the turf is sharp near by, because there is no 3D grass on it
-  yet (#283). And the ground flickers more than that of #277 when the camera moves, mostly at
-  hard edges between light and dark on rock and where sand meets turf: measured against
-  frames with four times the pixels, 1 to 4 % of the pixels there flicker clearly at eye
-  level, against 0.2 to 0.6 %.
+  yet (#283).
+
+- **How calm it is** when the camera walks at eye level, as [measured](#the-pictures-of-the-trial)
+  in % of the pixels, in the first trial (#277), with the fine mixing (#282) and now (#311). The
+  first column also counts where the ground gets more detail as one comes nearer:
+
+  | % of the pixels | change clearly | flicker |
+  | --------------- | -------------- | ------- |
+  | Beach | 0.2 → 0.3 → 0.2 | 0.2 → 0.2 → 0.2 |
+  | Grassland | 0.0 → 0.1 → 0.1 | 0.0 → 0.0 → 0.0 |
+  | Mountain | 0.2 → 2.0 → 0.6 | 0.0 → 0.3 → 0.0 |
+  | Sand and grassland | 0.6 → 4.4 → 0.3 | 0.1 → 1.0 → 0.1 |
+  | Rock and grassland | 0.3 → 1.3 → 0.2 | 0.0 → 0.2 → 0.0 |
+
+  What is left on the mountain doesn't flicker: it changes gradually as one comes nearer. Nearly
+  half of it is the shading of the cliffs, which gets weaker within the last few metres, where it
+  would be blurred; the rest is stones and patches that get their detail. From 50 m up, rock and
+  grassland is the one place that still changes more than in the first trial: 1.2 → 3.3 → 1.7,
+  of which 0.0 → 0.1 → 0.1 flickers.
 
 ##### How a ground is mixed
 
@@ -515,8 +532,13 @@ and its textures**.
   What is painted is read a little beside its place, so the 2 m grid of the
   regions doesn't show.
 - **With the distance** each noise ends where it gets finer than a pixel, and still counts
-  for how much there is of a layer, so the ground keeps its mean colour. The edges get
-  softer from close by, against flicker.
+  for how much there is of a layer, so the ground keeps its mean colour.
+- **It is calm when the camera moves** (#311). An edge gets as much wider as it moves about
+  within a pixel: by how far the noises and the heights of the textures go up and down there,
+  against how gradually there is more of that layer (`blur_of()` in the shader). So it is sharp
+  near by, and it doesn't depend on the ground. A wider edge is a fade that turns into an edge as
+  one walks to it; a narrower one flickers. Where families meet, the order in which the shader
+  finds them must not matter, for it changes from one square of the 2 m grid to the next.
 - **No tiles**: each texture is laid in hexagons that are turned and shifted by chance.
   Noise of 410 and 2300 m makes the whole lighter, darker, warmer and cooler.
 
@@ -560,6 +582,19 @@ feet, from 10 m and 50 m up, and 10 m of ground straight from above. They are ma
 XDG_DATA_HOME=$HOME/.cache/rpg-worldgen/render xvfb-run -a -s "-screen 0 1920x1080x24" \
   godot --path . -s tools/render_ground_trial.gd -- --out DIR --settings defaults --settings sdfgi
 ```
+
+How calm the ground is when the camera walks over it is measured with `--flicker`, which
+also writes the frames of the walk:
+
+```sh
+XDG_DATA_HOME=$HOME/.cache/rpg-worldgen/render xvfb-run -a -s "-screen 0 1920x1080x24" \
+  godot --path . -s tools/render_ground_trial.gd -- --out DIR --flicker --settings defaults --view eye
+```
+
+It compares each frame with one of four times the pixels, and gives two percentages of the pixels
+([`ground_flicker.gd`](../../tools/ground_flicker.gd)). The first also counts where the ground
+gets more detail as one comes nearer; the second only what really flickers. After a change to the
+shader, both should stay near those of the table [above](#the-trial-of-three-grounds).
 
 A change to the textures is made with `tools/generate_ground_trial.py --only sand_firm &&
 godot --headless --import`, and checked as in [The ground's textures](#the-grounds-textures).

@@ -314,11 +314,26 @@ Layer texture_of(int i, vec3 place, vec3 ddx, vec3 ddy, vec3 faces) {
 const float STANDS = 1.3;
 const float EDGE = 0.16;
 
-// The share of the ground below which nothing of a layer shows in over(), whatever the
-// heights are. Above 1 minus that, nothing shows of what is below it. Far away it is where a
-// layer would add less than 2 %.
+// How much of what makes an edge is finer than a pixel: 0 is all of it larger, 1 all finer.
+// [soft] is how gradually there is more of the layer (squared), [inside] what the noises do
+// within a pixel and [uneven] what the heights do. An edge gets as much wider as it moves
+// about within the pixel: narrower it flickers, and wider it is a fade that turns into an edge
+// as one comes nearer.
+float blur_of(float soft, float inside, float uneven) {
+	return sqrt((inside + soft * uneven) / (soft + inside));
+}
+
+float edge_of(float stands, float blur) {
+	float wide = (1.0 + stands) * blur;
+	return min(sqrt(EDGE * EDGE + wide * wide), 1.0);
+}
+
+// The share of the ground below which nothing of a layer shows in over(), unless its heights
+// are much higher than those below it, which they hardly ever are. Above 1 minus that, nothing
+// shows of what is below it. Far away it is where a layer would add less than 4 %.
 float least_share(float blur) {
-	return max(0.5 * (1.0 - mix(EDGE, 1.0, blur)) / (1.0 + STANDS * (1.0 - blur)), 0.08);
+	float stands = STANDS * (1.0 - blur);
+	return max(0.5 * (1.0 + 0.35 * stands - edge_of(stands, blur)) / (1.0 + stands), 0.12);
 }
 
 // [top] over [base], on this [share] of the ground. Near by, what stands out of either
@@ -327,7 +342,7 @@ float least_share(float blur) {
 Layer over(Layer base, Layer top, float share, float blur) {
 	float stands = STANDS * (1.0 - blur);
 	float at = (2.0 * share - 1.0) * (1.0 + stands) + (top.height - base.height) * stands;
-	float edge = mix(EDGE, 1.0, blur);
+	float edge = edge_of(stands, blur);
 	float t = smoothstep(-edge, edge, at);
 	return Layer(mix(base.albedo, top.albedo, t), mix(base.height, top.height, t), mix(base.bump, top.bump, t),
 			mix(base.rough, top.rough, t));
@@ -367,8 +382,19 @@ void fragment() {
 	vec3 ddy = dFdyCoarse(v_vertex);
 	float pixel = max(length(ddx), length(ddy));
 	float away = length(v_vertex - INV_VIEW_MATRIX[3].xyz);
-	// The edges get softer from close by, for one that is sharper than a pixel flickers.
-	float blur = clamp((pixel - 0.003) / 0.05, 0.0, 1.0);
+	// How much each noise, and the heights of the textures, go up and down within a pixel, all
+	// squared: for blur_of(). Of the layers all together, as if each size counts as much in
+	// them: for each on its own it looks the same and takes 0.4 ms more.
+	vec4 within = min(4.0 * pixel / NOISE_SIZE, vec4(1.0));
+	within *= within;
+	float within_finest = min(4.0 * pixel / FINEST, 1.0);
+	within_finest *= within_finest;
+	float inside = 0.2 * (dot(within, vec4(1.0)) + within_finest);
+	float uneven = 0.4 * clamp(log2(pixel / 0.002) / 3.5, 0.0, 1.0);
+	uneven *= uneven;
+	// The same between two families, where the noises also move what is painted (below).
+	float between = dot(within, vec4(0.2, 0.55, 1.4, 4.2)) + 0.07 * within_finest;
+	float blur_between = sqrt((between + 0.03 * uneven) / (0.16 + between));
 
 	// Noise in five sizes that mix the layers, and in two larger ones that vary the whole. At
 	// angles to each other, so that nothing lines up where it repeats.
@@ -380,15 +406,16 @@ void fragment() {
 	vec4 noise1 = noise_at(turned_by(place, 2.6) / 7.3);
 	vec4 noise0 = 0.7071 * (noise_at(turned_by(place, 0.4) / 2.3) + noise_at(turned_by(place, 1.9) / 3.1).yzwx);
 	// What is finer than a pixel is no longer in them. It still counts for how much of a layer
-	// there is, or the ground would change with the distance.
-	vec4 lost = smoothstep(0.08 * NOISE_SIZE, 0.5 * NOISE_SIZE, vec4(pixel));
+	// there is, or the ground would change with the distance. Not sooner than that: a pixel far
+	// away is long but narrow, and patches that go too soon come up as one walks to them.
+	vec4 lost = smoothstep(0.27 * NOISE_SIZE, 1.67 * NOISE_SIZE, vec4(pixel));
 	noise0 *= 1.0 - lost.x;
 	noise1 *= 1.0 - lost.y;
 	noise2 *= 1.0 - lost.z;
 	noise3 *= 1.0 - lost.w;
 	// The finest, for tufts, crumbs and pebbles: only where it is not lost.
 	vec4 finest = vec4(0.0);
-	float lost_finest = smoothstep(0.08 * FINEST, 0.5 * FINEST, pixel);
+	float lost_finest = smoothstep(0.27 * FINEST, 1.67 * FINEST, pixel);
 	if (lost_finest < 1.0) {
 		vec2 at = turned_by(place, 1.0) / 1.3;
 		vec2 other = turned_by(place, 2.3) / 1.7;
@@ -462,11 +489,8 @@ void fragment() {
 	float hue = 0.45 * wide.y + 0.6 * widest.y + 0.35 * noise3.y + 0.3 * noise2.y + 0.2 * noise1.y + 0.15 * noise0.y + 0.15 * finest.y;
 	float above = v_vertex.y - sea_level;
 	float shore = 1.0 - smoothstep(0.1, 0.75, above + 0.16 * wide.x + 0.12 * noise3.x + 0.06 * noise2.x + 0.03 * noise1.x);
-	float least = least_share(blur);
 	// The noises as the layers take them: a column for each size, a row for each layer in turn.
 	mat4 fields = mat4(noise0, noise1.yzwx, noise2.wxyz, noise3.zwxy);
-	vec4 lost_much = lost * lost;
-	float lost_finest_much = lost_finest * lost_finest;
 	float seen_afar = smoothstep(afar.x, afar.y, away);
 
 	Layer sum = Layer(vec3(0.0), 0.5, vec3(0.0), 1.0);
@@ -479,11 +503,13 @@ void fragment() {
 		}
 		int f = int(dot(vec4(family), here));
 		float bareness = dot(bare, here) / much;
-		// Tongues of each ground reach into the other.
-		float share = much * exp(0.45 * strength_finest * one_of(finest, f + 3) + 0.55 * strength.x * one_of(noise0, f) + 0.55 * one_of(noise1, f + 1) + 0.35 * one_of(noise2, f + 2));
-		share /= total + share;
-		total += much;
-		if (share < least) {
+		// Tongues of each ground reach into the other. The total is of these shares too: which
+		// family comes first changes from one square of the grid to the next, and must not show.
+		float share = much * exp(0.32 * strength_finest * one_of(finest, f + 3) + 0.39 * strength.x * one_of(noise0, f) + 0.39 * one_of(noise1, f + 1) + 0.25 * one_of(noise2, f + 2));
+		total += share;
+		share /= total;
+		// Worked out here and not once above the loop, which was slower (0.2 ms, NVIDIA).
+		if (share < least_share(blur_between)) {
 			continue;
 		}
 
@@ -509,9 +535,12 @@ void fragment() {
 			float from_line = (above - line.x - 0.25 * wide.z - 0.2 * noise3.z - 0.1 * noise2.z) / line.y;
 			there += line.z * exp(-from_line * from_line);
 			vec4 cover = layer_cover[i];
-			float amount = share_above(there - cover.x, sqrt(cover.y * cover.y + dot(sizes * sizes, lost_much) + fine * fine * lost_finest_much));
+			float soft = cover.y * cover.y;
+			float least = least_share(blur_of(soft, inside, uneven));
+			float amount = share_above(there - cover.x, sqrt(soft + inside));
 			float from = layer_tint[i].w;
 			amount *= from > 0.0 ? smoothstep(from, 6.0 * from, away) : 1.0;
+			amount = cover.w < 2.0 && amount < least ? 0.0 : amount;
 			vec4 there_only = mine * amount;
 			amounts0 += field < 4 ? there_only : vec4(0.0);
 			amounts1 += field >= 4 && field < 8 ? there_only : vec4(0.0);
@@ -526,12 +555,12 @@ void fragment() {
 			float amount = one_of(field < 4 ? amounts0 : field < 8 ? amounts1 : amounts2, field);
 			vec4 cover = layer_cover[i];
 			bool shades = cover.w >= 2.0;
-			if (amount < (shades ? 0.05 : least)) {
+			if (amount < (shades ? 0.05 : 0.0001)) {
 				continue;
 			}
 			Layer top = texture_of(i, v_vertex, ddx, ddy, faces);
 			if (!shades) {
-				ground = over(ground, top, amount, blur);
+				ground = over(ground, top, amount, blur_of(cover.y * cover.y, inside, uneven));
 				continue;
 			}
 			// It only shades what is below it, and less where one is so close that it is blurred.
@@ -570,7 +599,7 @@ void fragment() {
 			float lit = sqrt(dot(ground.albedo, bright) / dot(green, bright));
 			ground.albedo = mix(ground.albedo, green * lit * varied, seen_afar * grown.a);
 		}
-		sum = over(sum, ground, share, blur);
+		sum = over(sum, ground, share, blur_between);
 	}
 
 	vec3 bump = sum.bump - up * dot(sum.bump, up);

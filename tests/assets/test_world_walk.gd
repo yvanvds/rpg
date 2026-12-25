@@ -13,6 +13,7 @@ extends GutTest
 
 const SCENE := preload("res://scenes/debug/world_walk.tscn")
 const GroundTrial := preload("res://scripts/debug/ground_trial.gd")
+const GroundFlicker := preload("res://tools/ground_flicker.gd")
 const LightTrial := preload("res://scripts/debug/light_trial.gd")
 const BuiltWater := preload("res://tools/worldgen/built_water.gd")
 const SWELL := "res://scenes/world/sea_swell.gdshaderinc"
@@ -474,6 +475,58 @@ func test_the_settings_of_the_grounds_fit_the_shader() -> void:
 	for parameter: String in parameters:
 		given[parameter] = parameters[parameter].size()
 	assert_eq(given, arrays, "each array of the shader, as long as it is there")
+
+
+## Rendered only with a display (xvfb-run, not --headless): sand and meadow in stripes of 12 m, as
+## the camera walks over them (#311). Of #282, 4.9 % of the pixels flickered.
+func test_the_ground_is_calm_when_the_camera_moves() -> void:
+	if DisplayServer.get_name() == "headless":
+		pass_test("headless: the ground is rendered only with a display")
+		return
+	var settings: Node = get_node("/root/GameSettings")
+	settings.reset()
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(1920, 1080)
+	viewport.own_world_3d = true
+	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child_autofree(viewport)
+	var light := DirectionalLight3D.new()
+	light.rotation_degrees = Vector3(-50, 30, 0)
+	viewport.add_child(light)
+	var camera := Camera3D.new()
+	camera.fov = 65.0
+	viewport.add_child(camera)
+	camera.look_at_from_position(Vector3(64, 1.75, 90), Vector3(64, 0, 80))
+	camera.make_current()
+	var terrain := Terrain3D.new()
+	terrain.vertex_spacing = SPACING
+	GroundTrial.lay_on(terrain, -100.0)
+	viewport.add_child(terrain)
+	terrain.set_camera(camera)
+	terrain.region_size = SIZE
+	var painted := [_texture_id(load(GroundTrial.TEXTURES), "sand"), _texture_id(load(GroundTrial.TEXTURES), "meadow")]
+	var region := _region(Vector2i.ZERO)
+	region.height_map.fill(Color.BLACK)
+	var control := PackedInt32Array()
+	for z in SIZE:
+		for x in SIZE:
+			var meadow := 0.5 + 0.5 * sin((x + 0.4 * z) * SPACING * TAU / 24.0)
+			control.append(Terrain3DUtil.enc_base(painted[0]) | Terrain3DUtil.enc_overlay(painted[1]) | Terrain3DUtil.enc_blend(roundi(255 * meadow)))
+	region.control_map = Image.create_from_data(SIZE, SIZE, false, Image.FORMAT_RF, control.to_byte_array())
+	region.calc_height_range()
+	terrain.data.add_region(region)
+	await wait_process_frames(30)
+	var clear := await GroundFlicker.measure(viewport, terrain, camera, Vector3.FORWARD, 0.4, ProjectSettings.globalize_path("user://screenshots/ground_flicker"))
+	gut.p("%.2f %% change clearly, %.2f %% flicker" % [clear.x, clear.y])
+	assert_lt(clear.y, 0.5, "it is calm")
+	assert_lt(clear.x, 3.0, "and gets its detail gradually as one comes nearer")
+
+
+func _texture_id(assets: Terrain3DAssets, called: String) -> int:
+	for id in assets.get_texture_count():
+		if assets.get_texture_asset(id).name == called:
+			return id
+	return -1
 
 
 func test_a_new_ground_needs_only_settings() -> void:

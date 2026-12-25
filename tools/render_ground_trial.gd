@@ -7,14 +7,18 @@ extends SceneTree
 ##     XDG_DATA_HOME=DIR/xdg xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . \
 ##         -s tools/render_ground_trial.gd -- --out DIR
 ##     ... -- --out DIR --only beach --view above --ground new --settings defaults      # each repeatable
+##     ... -- --out DIR --flicker --ground new --settings defaults --view eye      # how calm it is
 ##
 ## It writes <place>_<view>_<ground>_<settings>.png, at 1920 x 1080: at eye level behind the
 ## player, close to their feet, from 10 m and from 50 m up, and straight down on 10 m; with the old and the new ground; and with
 ## the default graphics settings and those that the owner plays with, SDFGI and all. The
 ## time is the mean of [constant TIMED] frames, as tools/measure_world_walk.gd takes it.
+## With --flicker it measures instead how much of the new ground flickers when the camera
+## walks, as tools/ground_flicker.gd says, and writes the frames of that walk.
 
 const SCENE := "res://scenes/debug/world_walk.tscn"
 const GroundTrial := preload("res://scripts/debug/ground_trial.gd")
+const GroundFlicker := preload("res://tools/ground_flicker.gd")
 const SIZE := Vector2i(1920, 1080)
 ## The camera from the player's feet: how far behind them, to the right, up, how many
 ## degrees it looks up, and how many it sees from the top to the bottom.
@@ -42,9 +46,13 @@ func _init() -> void:
 
 func _run() -> void:
 	var out := ""
+	var flicker := false
 	var picked := {"--only": [], "--view": [], "--ground": [], "--settings": []}
 	var known := {"--only": GroundTrial.PLACES.keys(), "--view": VIEWS.keys(), "--ground": GROUNDS, "--settings": SETTINGS.keys()}
 	var args := OS.get_cmdline_user_args()
+	if "--flicker" in args:
+		flicker = true
+		args.remove_at(args.find("--flicker"))
 	for i in range(0, args.size(), 2):
 		var value := args[i + 1] if i + 1 < args.size() else ""
 		if args[i] == "--out" and not value.is_empty():
@@ -75,6 +83,7 @@ func _run() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	root.size = SIZE
 	(walk.get_node(^"Ui") as CanvasLayer).hide()
+	walk.player.visible = not flicker
 	walk.player.hud.hide()
 	walk.player.hud.toasts.hide()
 	var terrain: Terrain3D = walk.terrain
@@ -104,6 +113,13 @@ func _run() -> void:
 				camera.rotation = Vector3(deg_to_rad(from[3]), atan2(-forward.x, -forward.z), 0)
 				camera.make_current()
 				terrain.set_camera(camera)
+				if flicker:
+					terrain.material = trial.new[0]
+					terrain.assets = trial.new[1]
+					var walked := "_".join([place, view, "walk", set_name])
+					var clear := await GroundFlicker.measure(root, terrain, camera, forward, 0.0 if view == "above" else 0.35, out.path_join(walked))
+					print("%s: %.2f %% of the pixels change clearly, %.2f %% flicker" % [walked, clear.x, clear.y])
+					continue
 				for ground: String in picked["--ground"]:
 					terrain.material = trial[ground][0]
 					terrain.assets = trial[ground][1]
