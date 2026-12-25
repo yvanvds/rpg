@@ -129,6 +129,13 @@ func at(place: Vector3) -> Water:
 	return found
 
 
+## Whether there may be water in [param area] (x and z), for who looks at many places: false
+## where at() finds none anywhere in it. [param lowest] is that of the ground there.
+func may_be_in(area: Rect2, lowest: float) -> bool:
+	return (not is_nan(sea_level) and lowest < sea_level + 1.0) \
+			or _meshes.any(func(mesh: _Mesh) -> bool: return mesh.box.intersects(area, true))
+
+
 ## The height of the ground at the x and z of [param place]: -INF outside the world's
 ## regions, where the sea has no bottom, and INF in a hole, where there is no water.
 func ground_at(place: Vector3) -> float:

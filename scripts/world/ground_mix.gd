@@ -11,6 +11,12 @@ extends RefCounted
 const PATH := "res://data/world/ground_mix.json"
 const TEXTURES := "res://assets/ground/ground_textures.tres"
 const MATERIAL := "res://assets/ground/ground_material.tres"
+## From where to where the grounds take on their colour from afar, in metres: "afar" in the shader.
+const AFAR := Vector2(18.0, 130.0)
+## How much every ground varies over tens and over hundreds of metres: ground_variation.gdshaderinc.
+const VARY := Vector2(0.16, 0.22)
+## The texture that is the foot of the grass.
+const TURF := "soil_turf"
 ## As in the shader.
 const MAX_PAINTED := 32
 const MAX_FAMILIES := 16
@@ -24,7 +30,7 @@ const FAMILY := {"cool": [1.0, 1.0, 1.0], "warm": [1.0, 1.0, 1.0], "tone": [0.0,
 const LAYER := {"texture": "", "times": 1.0, "hexagon": 0.8, "turn": 1.0, "cover": 1.0, "sizes": [1.0, 1.0, 1.0, 1.0, 1.0],
 	"soft": 0.2, "relief": 1.0, "bump": 1.0, "sides": false, "shades": false, "slope": [90.0, 90.0], "bare": 0.0,
 	"shore": 0.0, "line": [0.0, 1.0, 0.0], "tint": [1.0, 1.0, 1.0], "from": 0.0}
-const PAINTED := {"family": "", "bare": 0.0, "afar": [1.0, 1.0, 1.0], "afar_strength": 0.0}
+const PAINTED := {"family": "", "bare": 0.0, "afar": [1.0, 1.0, 1.0], "afar_strength": 0.0, "grass": 0.0}
 
 
 static func read(path := PATH) -> Dictionary:
@@ -46,6 +52,8 @@ static func lay_on(terrain: Terrain3D, sea_level: float) -> void:
 	var given: Dictionary = terrain.material.get(&"_shader_parameters").duplicate()
 	given.merge(parameters(read(), terrain.assets), true)
 	given["sea_level"] = sea_level
+	# Until there is grass (GrassField).
+	given["afar_with_grass"] = Vector3(AFAR.x, AFAR.y, 0.0)
 	terrain.material.set(&"_shader_parameters", given)
 
 
@@ -124,10 +132,34 @@ static func parameters(mix: Dictionary, assets: Terrain3DAssets) -> Dictionary:
 	var painted_ids: Array = mix.painted.keys()
 	for i in painted_ids.size():
 		var painted := PAINTED.merged(mix.painted[painted_ids[i]], true)
-		arrays.painted_as[i] = Vector4(ids.find(painted.family), painted.bare, painted.afar_strength, 0)
+		arrays.painted_as[i] = Vector4(ids.find(painted.family), painted.bare, painted.afar_strength, painted.grass)
 		var colour := Color(painted.afar[0], painted.afar[1], painted.afar[2]).srgb_to_linear()
 		arrays.painted_afar[i] = Vector4(colour.r, colour.g, colour.b, 0)
 	return arrays
+
+
+## The parameters of scenes/world/grass.gdshader that depend on the ground: the colours of the first
+## that has grass on it, and where its first layer of turf lies, for the grass is thin where that is
+## not.
+static func look_of_grass(mix := read()) -> Dictionary:
+	for id: String in mix.painted:
+		var painted := PAINTED.merged(mix.painted[id], true)
+		if painted.grass <= 0.0:
+			continue
+		var family := FAMILY.merged(mix.families[painted.family], true)
+		var look := {"green": Color(painted.afar[0], painted.afar[1], painted.afar[2]),
+				"cool": Vector3(family.cool[0], family.cool[1], family.cool[2]), "warm": Vector3(family.warm[0], family.warm[1], family.warm[2])}
+		for i in family.layers.size():
+			var layer := LAYER.merged(family.layers[i], true)
+			if layer.texture == TURF:
+				# As in parameters() and in the ground's shader.
+				var sizes := _four(layer.sizes.slice(1))
+				look.turf_sizes = sizes / sqrt(sizes.length_squared() + layer.sizes[0] * layer.sizes[0])
+				look.turf_from = normal_above(layer.cover) * sqrt(1.0 + 0.35 * 0.35 + layer.soft * layer.soft)
+				look.turf_field = Vector4(int(i % 4 == 0), int(i % 4 == 1), int(i % 4 == 2), int(i % 4 == 3))
+				break
+		return look
+	return {}
 
 
 ## Above which value this [param share] of a normal spread lies, 0 to 1.

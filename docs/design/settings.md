@@ -43,7 +43,7 @@ settings come later.
 |---|---|
 | Lighting | global illumination (off, SDFGI, or VoxelGI, offered only where the scene has one) and its quality; ambient occlusion (SSAO); indirect light (SSIL); reflections (SSR); contact shadows of the sun; volumetric fog, which also says how finely the beams of light [under water](world-building.md#under-water) are drawn: each off, low, medium, high or ultra; glow, on or off |
 | Shadows | shadow quality: the sun's atlas (2048, 4096, 8192, 8192 px), the filter, and how far the sun's shadows reach (0.6, 1, 1.5 and 2 times the scene's 80 m). The near splits stay where they are in metres, so near shadows stay as sharp |
-| Quality | render scale (50 to 100%) and what upscales it (bilinear, FSR 1, FSR 2); anti-aliasing (MSAA off, 2×, 4× or 8×) and edge smoothing (off, FXAA or SMAA), see [Anti-aliasing](#anti-aliasing); model detail (the mesh LOD threshold: 2, 1, 0.5 or 0.25 px) |
+| Quality | render scale (50 to 100%) and what upscales it (bilinear, FSR 1, FSR 2); anti-aliasing (MSAA off, 2×, 4× or 8×) and edge smoothing (off, FXAA or SMAA), see [Anti-aliasing](#anti-aliasing); model detail (the mesh LOD threshold: 2, 1, 0.5 or 0.25 px, and how dense [the grass](world-building.md#the-grass) is and how far it reaches) |
 | Display | window mode (windowed, borderless, fullscreen), window size, V-Sync, frame rate cap |
 | Controls tab | look down to dive ([Swimming](player-character.md#swimming)), and which key dives |
 | Interface tab | interface scale, reduce motion, [the close view in a talk](conversation.md#the-camera) |

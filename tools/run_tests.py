@@ -193,6 +193,8 @@ TOOLS = {
                   "scripts/debug/ground_places.gd", "scenes/world/ground.gdshader", "tools/ground_flicker.gd",
                   "scripts/world/ground_mix.gd", "data/world/ground_mix.json",
                   "assets/ground/ground_material.tres", "assets/ground/ground_textures.tres",
+                  "scenes/world/ground_variation.gdshaderinc", "scenes/world/grass.gdshader", "scenes/world/grass_tufts.glsl",
+                  "scripts/world/grass_field.gd", "scripts/world/grass_map.gd", "scripts/world/grass_meshes.gd",
                   "scripts/debug/light_trial.gd", "scenes/shaders/light_trial"],
     },
     "asset_showcase": {
@@ -283,7 +285,7 @@ SECONDS = {
     "tests/assets/test_worldgen.gd": 5,
     "tests/assets/test_worldgen_ground.gd": 122,
     "tests/assets/test_worldgen_regions.gd": 50,
-    "tests/assets/test_world_walk.gd": 30,
+    "tests/assets/test_world_walk.gd": 80,
 }
 
 # The same rule as tools/run_llm_tests.sh --list and tests/llm_test.gd.

@@ -87,7 +87,7 @@ const SETTINGS: Array[Dictionary] = [
 		"choices": [[OFF, "Off"], [FXAA, "FXAA"], [SMAA, "SMAA"]], "default": OFF,
 		"hint": "Smooths what MSAA can't: the edges of leaves, eyebrows and lashes."},
 	{"id": "lod", "tab": GRAPHICS, "section": "Quality", "label": "Model detail", "kind": CHOICE,
-		"choices": LEVELS, "default": MEDIUM, "hint": "How far away models keep their full detail."},
+		"choices": LEVELS, "default": MEDIUM, "hint": "How far away models keep their full detail, and how much grass there is."},
 	{"id": "window_mode", "tab": GRAPHICS, "section": "Display", "label": "Window mode", "kind": CHOICE,
 		"choices": [[WINDOWED, "Windowed"], [BORDERLESS, "Borderless"], [FULLSCREEN, "Fullscreen"]],
 		"default": WINDOWED},

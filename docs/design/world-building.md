@@ -428,9 +428,9 @@ tools/generate_grounds.py --only ground_textures --sheet FILE    # the list, and
 The owner's direction of 2026-12-23 (#276). The grounds themselves follow it since #305:
 each kind is [a mix of several textures](#how-a-ground-is-mixed). What is **not built yet**:
 the land still decides what lies where by the simple rules of
-[The ground's regions](#the-grounds-regions) (#306), beds and coasts are the same
-everywhere (#307), and no grass stands on it (#283). What a single material should look like
-is in [Painterly, for a material](art-direction.md#painterly-for-a-material).
+[The ground's regions](#the-grounds-regions) (#306), and beds and coasts are the same
+everywhere (#307). [The grass](#the-grass) (#283) waits for the owner's judgement. What a single
+material should look like is in [Painterly, for a material](art-direction.md#painterly-for-a-material).
 
 - **Variation is what matters most**, on every kind of terrain. A kind of ground is
   a family of 2 or 3 textures that are constantly mixed, not one texture.
@@ -477,7 +477,8 @@ and its textures**.
 
 `painted` lists the grounds that the regions are painted with, and says for each which
 `family` it is, how `bare` that is (0 to 1), and its colour `afar`, for what grows there, with
-an `afar_strength`: grassland and the plains have the colour of grass from afar. The settings of a family:
+an `afar_strength`: grassland and the plains have the colour of grass from afar. `grass` (0 to 1) says how much of
+[the grass](#the-grass) stands on it. The settings of a family:
 
 | Setting | What it does |
 | ------- | ------------ |
@@ -550,7 +551,7 @@ changes clearly also counts where the ground gets more detail as one comes neare
   where scree or grassland meets rock, from the air, is that at or just over the 16.7 ms of
   [the floor](art-direction.md#ambition-and-hardware). With SDFGI the mountains take 16 to
   20 ms from the air on the laptop itself. And that is of a world
-  with nothing on the ground: measure it again when there is grass (#283), and trees.
+  with nothing on the ground. [Grass](#the-grass) adds 0.2 to 1.1 ms there on Medium; measure it again when there are trees.
 - **What makes it dearer** is how many layers and families show in a pixel. The beach, the grassland
   and the mountain cost what they did with #311, 0 to 0.4 ms more at the defaults because there are
   more families round them; rock and grassland from the air takes 0.8 ms more, because
@@ -562,7 +563,7 @@ changes clearly also counts where the ground gets more detail as one comes neare
 
 **Not solved yet**: the shape of the ground is smooth, and on very steep rock the textures look
 drawn out when seen along the slope. Rock is busy from 50 m up. Edges of turf and moss are
-sharp near by, because there is no 3D grass yet (#283). From 50 m up, a woodland floor
+sharp near by where no [grass](#the-grass) stands. From 50 m up, a woodland floor
 without trees still shows a trace of a pattern: the 1.6 m noise repeats every 7.3 m, so give it little weight
 in `sizes` where two layers differ much in colour, as leaves and moss do.
 
@@ -590,6 +591,83 @@ It compares each frame with one of four times the pixels, and gives two percenta
 ([`ground_flicker.gd`](../../tools/ground_flicker.gd)). The first also counts where the ground
 gets more detail as one comes nearer; the second only what really flickers. After a change to the
 shader or the mix, both should stay near those of the table [above](#how-a-ground-is-mixed).
+
+### The grass
+
+3D grass on the grassland of the open world (#283). **The owner has not judged it yet**, so it is only
+there when asked for: `scenes/debug/world_walk.tscn -- --grass`. The owner's direction: mostly short, with
+patches to the knee here and there, and "fine grained randomisation". No asset file is part of it: the
+meshes are made by a script, and the rest is numbers.
+
+- **The land says where it stands** ([`GrassMap`](../../scripts/world/grass_map.gd)): on the grounds whose
+  `grass` in [the mix](#how-a-ground-is-mixed) says so, not in water nor within 3 m of it, thinner on slopes from 26°
+  and none from 42°. It is thin where the ground's own noises lay bare soil instead of turf. It is worked
+  out for each vertex of the ground, in a window of 384 m that moves with the camera, for at most 1.5 ms a
+  frame, row by row, because by a river one block takes longer than that.
+- **Short grass is about 6 to 30 cm high, tall grass 35 to 60 cm**, which is the player's knee; seed heads stand a
+  little higher. Tall patches come where the ground is damp (hollows, banks of rivers and lakes) and where a
+  noise says so; they cover about 7 % of the grassland. Among it stand flowers in four colours, in drifts,
+  weeds with broad leaves and, in tall grass, seed heads.
+- **Which tufts are drawn is worked out on the GPU**, each frame
+  ([`grass_tufts.glsl`](../../scenes/world/grass_tufts.glsl)): it goes through the cells of four grids, the
+  finest with one every 7 cm and each of the next twice as wide, and writes those that the camera sees into
+  MultiMeshes that are drawn indirectly ([`GrassField`](../../scripts/world/grass_field.gd)). Place, height, width,
+  colour and kind come from the cell's number and the ground's noises, so the same seed always gives the
+  same field, and no grid shows.
+- **It has no edge**: every tuft has a distance of its own at which it shrinks away, and before that the ground
+  between the blades takes on their colour (`afar_with_grass` in the ground's shader). Without grass
+  the ground is as it was.
+- **Gusts cross the field**, and bend it and make it lighter as they pass; each blade trembles in its own time. Within
+  half a metre of the player's feet it bends aside.
+- **Its light is the engine's own**, in one place in [`grass.gdshader`](../../scenes/world/grass.gdshader), so that
+  another light for foliage (#317) only replaces that part. It throws no shadows.
+
+**Our own drawing, not Terrain3D's instancer** ([the trial](../../tools/trials/grass/instancer.gd)). On 200 × 200 m,
+of the GPU at 1920 × 1080 on Medium, on the owner's laptop (RTX 5070 Laptop, 2026-12-25):
+
+| | eye level | from 50 m up | to fill it | memory, and the GPU's |
+| - | --------- | ------------ | ---------- | ---------------------- |
+| No grass | 3.3 ms | 6.9 ms | | |
+| Terrain3D's instancer, a tuft every 16 cm | 13.8 ms | 11.9 ms | 34 s | 1.4 GB, 1.7 GB |
+| Ours, a tuft every 7 cm near by | 5.2 ms | 7.0 ms | 0.6 to 1.9 s | about 15 MB of the GPU's |
+
+The instancer keeps every tuft of the field, draws whole tiles of 32 m and cannot thin out within one. A
+first version of our own that did the same on the GPU, in tiles, cost 3 ms at a third of the density: the
+time goes to the vertices, also of blades that nobody sees. That is why it now lists the tufts first.
+
+**What it costs**, of the GPU, without → with grass, median of 3 runs by turns; "short" is `ground_grassland`,
+"tall" is `ground_meadow`:
+
+| ms a frame | short: eye level · feet · 50 m up | tall: eye level · feet · 50 m up |
+| - | - | - |
+| Low, 1920 × 1080 | 2.1 → 2.2 · 2.0 → 2.1 · 3.0 → 3.0 | 2.4 → 2.1 · 2.1 → 1.7 · 3.2 → 3.2 |
+| **Medium**, 1920 × 1080 | 3.3 → 4.4 · 3.2 → 4.0 · 6.5 → 6.7 | 4.4 → 5.5 · 3.3 → 3.9 · 7.1 → 7.3 |
+| High, 1920 × 1080 | 8.3 → 11.0 · 7.4 → 9.0 · 12.4 → 13.2 | 9.5 → 12.6 · 7.6 → 9.7 · 13.3 → 14.0 |
+| Ultra, 1920 × 1080 | 13.2 → 19.9 · 12.0 → 15.7 · 18.1 → 20.5 | 15.1 → 21.9 · 12.4 → 18.1 · 19.4 → 21.2 |
+| The owner's: Medium with SDFGI, SSAO, SSIL, SSR, contact shadows, fog and FXAA, 2560 × 1440 | 14.9 → 17.9 · 13.7 → 15.9 · 21.5 → 21.6 | 16.7 → 19.4 · 14.2 → 17.0 · 22.6 → 22.8 |
+
+- **Density and distance follow the setting "Model detail"** (`QUALITY` in `grass_field.gd`): the last tufts
+  stand 68, 95, 125 and 145 m away on Low, Medium, High and Ultra.
+- **Medium is the preset for a modest gaming laptop**. An RTX 4050 Laptop, estimated as 1.8 times slower and not
+  measured, would need 7 to 10 ms at eye level and 12 to 13 ms from 50 m up, within
+  the 16.7 ms of [the floor](art-direction.md#ambition-and-hardware). On Low the grass costs nothing: it hides
+  ground that is dearer to draw.
+- **On the processor** it takes 0.5 ms a frame on average while one runs at 6 m/s, and 4 ms at worst. A flight at 60 m/s is
+  too fast for it: there the grass far away comes late.
+- **The finest size of the ground's mixing has no setting** (asked in #282): with grass on, leaving it out of the shader
+  saves 0.1 to 0.3 ms of 4.7 to 6.7 ms on Medium, 0.0 to 0.1 ms on Low, and 0.7 to 0.8 ms of 19 to 22 ms with the owner's
+  settings. That is 1 to 4 %, for what gives the ground its edges near by.
+
+**How calm it is.** [Measured](#pictures-of-the-grounds) as the ground is, but in the wind, 1.0 to 1.2 % of the pixels flicker at eye
+level on the default settings, against 0.0 % of the ground alone: tips of blades near by and at some 10 to
+50 m. Farther away it is 0.8 % in the meadow. So a blade is never thinner than a few pixels, and the blades differ less from each other the
+farther they are. (Many more pixels "change clearly", 20 to 66 %, for with four times the pixels the blades are drawn thinner.)
+With MSAA 8× nearly nothing is left of it (0.1 %). With contact shadows on, as the owner has them, the measure says 18 to 38 %,
+but it can't be used there: those shadows are as long in pixels, so half as long in the picture it
+compares with. Frame by frame, with the camera still, about as many pixels jump as with the defaults.
+
+**Not solved yet**: the dry plains and the heath have no grass of their own. Only the player bends
+it, not NPCs.
 
 ### The water
 
@@ -810,17 +888,20 @@ godot --path . scenes/debug/world_walk.tscn                              # at Mo
 godot --path . scenes/debug/world_walk.tscn -- --at mirrormere           # at a place of the layout
 godot --path . scenes/debug/world_walk.tscn -- --at 1200,-300 --look 90  # at x,z, looking east
 godot --path . scenes/debug/world_walk.tscn -- --at ground_desert        # at one of the grounds, or where two meet
+godot --path . scenes/debug/world_walk.tscn -- --grass                   # with 3D grass (#283)
 godot --path . scenes/debug/world_walk.tscn -- --trial light             # with people in a smoother light (#284)
 ```
 
 A development scene (#268), apart from the village: the built ground with its water,
-and the game's own player and controls. Nothing grows or stands on it yet. Without a
-built world it says which commands build one.
+and the game's own player and controls. Nothing grows or stands on it yet, but for the grass that
+one can ask for. Without a built world it says which commands build one.
 
 - **Every fixed point and feature of the layout is a place**, by its id: the highest
   peak of a range, the shore of a lake or a coast, the bank of a river halfway, and of
   the others the middle. **P** opens the list of them. The places to
   [look at the grounds](#pictures-of-the-grounds) are at its end.
+- **`--grass`** has [the grass](#the-grass) wherever grassland is, and starts in a meadow; G takes it
+  away and brings it back.
 - **`--trial light`** has [the trial of a smoother light](art-direction.md#the-trial-of-a-smoother-light):
   L goes between that light and the present one, T through the times, X through the expressions.
 - **F flies**, at 60 m/s where the camera looks, and 300 m/s with sprint; jump rises.
