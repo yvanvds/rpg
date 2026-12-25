@@ -176,6 +176,67 @@ func set_verdict(key: String, tag: String, note := "", in_source_image := false)
 	return _write_reviews()
 
 
+## The levels of detail of detailed prop [param key] as Godot imported it
+## (#352), from the full mesh to the coarsest, each a mesh of its own (see
+## [method levels_of]); empty when the prop is not imported.
+func import_levels(key: String) -> Array[ArrayMesh]:
+	var path := ProjectSettings.localize_path(str(model(key).get("glb", "")))
+	if not ResourceLoader.exists(path):
+		return []
+	var packed := load(path) as PackedScene
+	if packed == null:
+		return []
+	var scene := packed.instantiate()
+	var found := scene.find_children("*", "MeshInstance3D", true, false)
+	var mesh := (found[0] as MeshInstance3D).mesh as ArrayMesh if found.size() == 1 else null
+	scene.free()
+	return levels_of(mesh) if mesh != null else [] as Array[ArrayMesh]
+
+
+## [param mesh] at full detail, then at each level of detail it holds: its own
+## vertices and materials with that level's triangles, and no levels, so that
+## the renderer always draws all of it. Each surface has its own levels, with
+## the edge length from which the renderer may use them; there is a step for
+## every such length, in which each surface is at the coarsest level it allows,
+## as when the mesh moves away.
+static func levels_of(mesh: ArrayMesh) -> Array[ArrayMesh]:
+	var surfaces: Array[Dictionary] = []
+	var lengths: Array[float] = [0.0]
+	for i in mesh.get_surface_count():
+		var surface := RenderingServer.mesh_get_surface(mesh.get_rid(), i)
+		surfaces.append(surface)
+		for level: Dictionary in surface.get("lods", []):
+			if not lengths.has(level.edge_length):
+				lengths.append(level.edge_length)
+	lengths.sort()
+	var levels: Array[ArrayMesh] = []
+	for length in lengths:
+		var made := ArrayMesh.new()
+		for i in surfaces.size():
+			var arrays := mesh.surface_get_arrays(i)
+			var reached := 0.0
+			for level: Dictionary in surfaces[i].get("lods", []):
+				if level.edge_length <= length and level.edge_length > reached:
+					reached = level.edge_length
+					arrays[Mesh.ARRAY_INDEX] = _indices(level.index_data, surfaces[i].vertex_count)
+			made.add_surface_from_arrays(mesh.surface_get_primitive_type(i), arrays)
+			made.surface_set_material(i, mesh.surface_get_material(i))
+		levels.append(made)
+	return levels
+
+
+## The indices in [param bytes], as the renderer stores them: 2 bytes each for
+## a surface of at most 65,536 vertices, else 4.
+static func _indices(bytes: PackedByteArray, vertex_count: int) -> PackedInt32Array:
+	if vertex_count > 65536:
+		return bytes.to_int32_array()
+	var indices := PackedInt32Array()
+	indices.resize(bytes.size() / 2)
+	for i in indices.size():
+		indices[i] = bytes.decode_u16(i * 2)
+	return indices
+
+
 ## The cleanup's report on model [param key] (its entry in
 ## cleanup_report.json beside the .glb), or empty.
 func report(key: String) -> Dictionary:

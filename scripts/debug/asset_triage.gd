@@ -14,7 +14,11 @@ extends Control
 ##   prop's one mesh in its own materials, #334) under the review light, set
 ##   up by tools/render_cleanup_review.gd's own code. Drag
 ##   to turn, scroll to zoom; F, S and T show the front, side and top,
-##   orthographic, and O goes back to turning it; L steps through the LODs.
+##   orthographic, and O goes back to turning it; L steps through the LODs:
+##   the _LOD meshes of a cleaned model, or, of a detailed prop, the levels
+##   of detail that Godot made of its one mesh at import, from the full mesh
+##   to the coarsest (#352). Run godot --headless --import first, as
+##   ./triage does.
 ## - Beside it: the source image, if it is in $RPG_ASSET_DATA; the
 ##   cleanup's report, each value past its bound flagged; the tags (a
 ##   cleanup: tag picks its defect from a list); the note (required for
@@ -85,8 +89,10 @@ var view := ORBIT
 var lod := 0
 var lod_count := 0
 ## Whether the model shown is a prop of build_detailed_props.py: it has one
-## mesh, whose levels of detail Godot makes at import.
+## mesh, and its LODs are the levels of detail that Godot made at import.
 var detailed := false
+## Whether the detailed prop shown is imported; if not, its levels are unknown.
+var imported := false
 ## The last estimate: {estimate} or {error}.
 var last_estimate := {}
 
@@ -636,6 +642,8 @@ func _show_model(key: String) -> void:
 	_meshes = loaded.meshes
 	_box = loaded.box
 	detailed = loaded.detailed
+	if detailed:
+		_add_import_levels(data.import_levels(key))
 	_viewport.add_child(_model)
 	for i in range(_meshes.size()):
 		if _meshes.has(i):
@@ -645,6 +653,27 @@ func _show_model(key: String) -> void:
 	_distance = _box.size.length() * START_DISTANCE
 	show_lod(0)
 	_place_camera()
+
+
+## Makes [param levels], the levels of detail of the detailed prop shown (see
+## [method AssetTriageData.import_levels]), its LODs, in place of its mesh as
+## the .glb has it. With none, that mesh stays the only one.
+func _add_import_levels(levels: Array[ArrayMesh]) -> void:
+	imported = not levels.is_empty()
+	var full: MeshInstance3D = _meshes[0]
+	for i in levels.size():
+		var instance := full
+		if i > 0:
+			instance = MeshInstance3D.new()
+			instance.name = "Level%d" % (i + 1)
+			instance.transform = full.transform
+			instance.visible = false
+			full.get_parent().add_child(instance)
+		instance.mesh = levels[i]
+		for surface in levels[i].get_surface_count():
+			# The imported mesh's own materials, on every level.
+			instance.set_surface_override_material(surface, null)
+		_meshes[i] = instance
 
 
 func _show_numbers(key: String) -> void:
@@ -683,13 +712,18 @@ func _show_source(key: String) -> void:
 func _update_status() -> void:
 	if lod_count == 0:
 		return
-	var mesh := _meshes[lod] as MeshInstance3D
+	var mesh := (_meshes[lod] as MeshInstance3D).mesh as ArrayMesh
 	var triangles := 0
-	for surface in mesh.mesh.get_surface_count():
-		var arrays := mesh.mesh.surface_get_arrays(surface)
-		var indices: Variant = arrays[Mesh.ARRAY_INDEX]
-		triangles += (indices.size() if indices != null else (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()) / 3
-	var which := "One mesh" if detailed else "LOD%d of %d" % [lod, lod_count]
+	for surface in mesh.get_surface_count():
+		var indices := mesh.surface_get_array_index_len(surface)
+		triangles += (indices if indices > 0 else mesh.surface_get_array_len(surface)) / 3
+	var which := "LOD%d of %d" % [lod, lod_count]
+	if detailed and not imported:
+		which = "Full mesh (not imported, so its levels are unknown)"
+	elif detailed and lod_count == 1:
+		which = "Full mesh (Godot made no levels at import)"
+	elif detailed:
+		which = "Level %d of %d%s" % [lod + 1, lod_count, " (full mesh)" if lod == 0 else ""]
 	_status.text = "%s, %d triangles. %s view." % [which, triangles, String(view).capitalize()]
 
 

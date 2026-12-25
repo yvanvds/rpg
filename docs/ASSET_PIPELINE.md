@@ -259,9 +259,11 @@ when its content doesn't fit.
   `--ortho` does; O goes back to turning it; L steps through the LODs. The
   line under it names the LOD and its triangles. A prop of
   `build_detailed_props.py` is shown with its own materials (`<id>_<n>.tres`,
-  and its glass). It has one mesh, so L does nothing: Godot makes its levels of
-  detail at import, and the view shows the full mesh. The cleanup's numbers are
-  of the model it replaced, so they are left out.
+  and its glass). It has one mesh, of which Godot makes the levels of detail at
+  import: L steps through those, from the full mesh to the coarsest and round
+  again (#352), and the line under the view says which it is, of how many, or
+  that Godot made none. The cleanup's numbers are of the model it replaced, so
+  they are left out.
 - **The verdict** (right): the source image, small, from
   `$RPG_ASSET_DATA/<batch>/<id>_<n>.png` (else `asset_runs/`; it is never
   committed, and the view says when it is missing), to judge whether a
@@ -474,7 +476,8 @@ the recent sessions) replace the starting figures, an empty queue
 estimates zero, and the verdicts not applied yet are estimated apart.
 `tests/assets/test_asset_triage.gd` runs the triage app on a scratch project: it
 lists exactly the draft models with no verdict or built again since they were
-kept, shows a detailed prop in its own materials, the verdicts it writes pass
+kept, shows a detailed prop in its own materials and steps through the levels
+of detail its import made, the verdicts it writes pass
 `asset_queue.py`'s validation (byte for byte as it writes them), a
 `reprompt` without a note is refused, a tag added to `review_tags.json`
 adds a button, a model tagged `keep` leaves the list (on a model Godot

@@ -315,6 +315,100 @@ func test_a_kept_model_that_was_built_again_waits_for_a_new_verdict() -> void:
 	assert_does_not_have(data.models(true), "two_images/chest_1", "an approved one is done")
 
 
+func _status(scene: Control) -> String:
+	return (scene.find_child("Status", true, false) as Label).text
+
+
+func _press_l(scene: Control) -> void:
+	var event := InputEventKey.new()
+	event.keycode = KEY_L
+	event.pressed = true
+	scene._unhandled_key_input(event)
+
+
+## The meshes shown now.
+func _shown(scene: Control) -> Array[Node]:
+	return scene.get_model().find_children("*", "MeshInstance3D", true, false).filter(
+		func(node: MeshInstance3D) -> bool: return node.visible)
+
+
+## What each step must draw, worked out from the renderer's own surfaces: the
+## triangles of each surface at each edge length where one of them changes.
+func _expected_triangles(mesh: ArrayMesh) -> Array[int]:
+	var changes := {0.0: 0}
+	for i in mesh.get_surface_count():
+		var surface := RenderingServer.mesh_get_surface(mesh.get_rid(), i)
+		var before: int = surface.index_count / 3
+		changes[0.0] += before
+		for level: Dictionary in surface.get("lods", []):
+			var now: int = level.index_data.size() / 6
+			changes[level.edge_length] = changes.get(level.edge_length, 0) + now - before
+			before = now
+	var lengths := changes.keys()
+	lengths.sort()
+	var total := 0
+	var out: Array[int] = []
+	for length: float in lengths:
+		total += changes[length]
+		out.append(total)
+	return out
+
+
+func test_l_steps_through_the_levels_the_import_made() -> void:
+	_add_chest()
+	var packed := DETAILED_SAMPLE.import(_path("assets/generated/two_images/chest_1.glb"))
+	var instance := packed.instantiate()
+	var expected := _expected_triangles((instance.get_child(0) as MeshInstance3D).mesh)
+	instance.free()
+	assert_gt(expected.size(), 2, "the sample has levels")
+	var scene := await _scene(_data())
+	var chest: int = scene.keys.find("two_images/chest_1")
+	scene.select_model(chest)
+	assert_eq(scene.lod_count, expected.size())
+	for step in expected.size():
+		var shown := _shown(scene)
+		assert_eq(shown.size(), 1, "one level at a time")
+		var mesh := (shown[0] as MeshInstance3D).mesh as ArrayMesh
+		var drawn := 0
+		for surface in mesh.get_surface_count():
+			var arrays := mesh.surface_get_arrays(surface)
+			var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+			var last := 0
+			for index in indices:
+				last = maxi(last, index)
+			assert_lt(last, (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size(), "its indices are read right")
+			drawn += indices.size() / 3
+			assert_false(RenderingServer.mesh_get_surface(mesh.get_rid(), surface).has("lods"),
+				"the renderer can't swap it for a coarser one")
+		assert_eq(drawn, expected[step])
+		assert_eq(((shown[0] as MeshInstance3D).get_active_material(1) as ShaderMaterial).shader,
+			DETAILED_SAMPLE.GLASS_SHADER, "in the prop's own materials")
+		var text := "Level %d of %d%s, %d triangles" % [step + 1, expected.size(), " (full mesh)" if step == 0 else "",
+			expected[step]]
+		assert_string_contains(_status(scene), text)
+		scene.set_view(&"side")
+		scene.set_view(&"orbit")
+		assert_string_contains(_status(scene), text, "it stays while the view turns")
+		_press_l(scene)
+	assert_eq(scene.lod, 0, "round again")
+	assert_string_contains(_status(scene), "Level 1 of %d (full mesh)" % expected.size())
+	_press_l(scene)
+	scene.select_model(0 if chest > 0 else 1)
+	scene.select_model(chest)
+	assert_eq(scene.lod, 0, "a prop starts at its full mesh")
+
+
+func test_a_detailed_prop_without_levels_says_so() -> void:
+	_add_chest()
+	var packed := DETAILED_SAMPLE.import(_path("assets/generated/two_images/chest_1.glb"), false)
+	assert_not_null(packed)
+	var scene := await _scene(_data())
+	scene.select_model(scene.keys.find("two_images/chest_1"))
+	assert_string_contains(_status(scene), "Full mesh (Godot made no levels at import)")
+	_press_l(scene)
+	assert_eq(_shown(scene).size(), 1, "L has nothing to step to")
+
+
 func test_end_to_end_a_detailed_prop_is_shown_and_kept() -> void:
 	_add_chest()
 	var scene := await _scene(_data())
@@ -327,8 +421,8 @@ func test_end_to_end_a_detailed_prop_is_shown_and_kept() -> void:
 	assert_true(mesh.visible)
 	assert_eq((mesh.get_active_material(1) as ShaderMaterial).shader, DETAILED_SAMPLE.GLASS_SHADER,
 		"in its own materials")
-	assert_string_contains(scene.find_child("Status", true, false).text, "One mesh, 24 triangles")
-	scene.show_lod(scene.lod + 1)
+	assert_string_contains(_status(scene), "Full mesh (not imported, so its levels are unknown), 24 triangles")
+	_press_l(scene)
 	assert_true(mesh.visible, "L has no other LOD to step to")
 	assert_string_contains(scene.find_child("Current", true, false).text, "Rebuilt since its verdict: keep, 2026-12-15")
 	var rows: Array[Dictionary] = scene.get_number_rows()
