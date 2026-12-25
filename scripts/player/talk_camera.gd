@@ -21,8 +21,9 @@ extends Camera3D
 ## their faces, whoever speaks.
 ##
 ## Every change is one movement: it goes round the player, on the side where the NPC is
-## not, and comes nearer where something is in its way. It follows who moves by a spring. When
-## the player steps up to the NPC ([TalkStep]) it goes at once to where it has to be then.
+## not, and comes nearer where something is in its way, in one bend and at an even pace (#351). It
+## follows who moves by a spring. When the player steps up to the NPC ([TalkStep]) it goes at once
+## to where it has to be then.
 
 ## What a place shows: both faces, the NPC past the player's shoulder, or the NPC as the
 ## player sees it.
@@ -84,9 +85,14 @@ const FOLLOW_RATE := 5.0
 const SWAY_RATE := 0.8
 const PANEL_RATE := 4.0
 const GROUND_RATE := 8.0
-## How fast it may go nearer or further to get past something, in metres for a whole movement.
-const DODGE := 9.0
-const DODGE_STEPS := 16
+## At how many steps of its way it looks what is there, and over which part of the way, twice
+## before and twice after, it spreads coming nearer to get past something.
+const WAY_STEPS := 48
+const BEND := 0.15
+## Then it goes at an even pace: turning by a radian counts as so many metres, and it looks at so
+## many places how long its way is.
+const TURN_AS_FAR := 1.5
+const PACES := 192
 
 
 ## One of those whose faces it shows.
@@ -196,11 +202,18 @@ var _blockers: SightBlockers
 var _active := false
 var _leaving := false
 ## The movement under way: where it began, how far it is (1: there), how long it takes, and
-## how near it must stay at each of its steps.
+## how much nearer it comes at each of its steps to get past what is in the way.
 var _from: Around
 var _done := 1.0
 var _takes := IN_SEC
-var _nearest: PackedFloat32Array = []
+var _nearer: PackedFloat32Array = []
+## Then: how far it has gone at each of its paces, as a share of the whole way.
+var _gone: PackedFloat32Array = []
+## The player's place and that of their own camera, at the last physics step and the one before,
+## and in between, as this frame shows them: those two move only with the physics.
+var _steps: Array[PackedVector3Array] = []
+var _here: Vector3
+var _rig_at: Vector3
 ## The height the player stands at: it goes gently up a step.
 var _ground := 0.0
 ## The bearing it goes to, without a jump where the circle closes.
@@ -214,6 +227,7 @@ var _better_for := 0.0
 func _ready() -> void:
 	top_level = true
 	set_process(false)
+	set_physics_process(false)
 
 
 ## Shows [param npcs] and [param player], above [param panel], a control at the bottom of
@@ -227,6 +241,8 @@ func begin(player: Player, rig: Camera3D, npcs: Array[Npc], panel: Control) -> v
 	_panel = panel
 	_me = Subject.new(player)
 	_ground = player.global_position.y
+	_steps = [_places(), _places()]
+	_between_steps(1.0)
 	_them.clear()
 	var people: Array[CollisionObject3D] = [player]
 	for npc in npcs:
@@ -248,6 +264,7 @@ func begin(player: Player, rig: Camera3D, npcs: Array[Npc], panel: Control) -> v
 	if on_screen_now == rig:
 		current = true
 	set_process(true)
+	set_physics_process(true)
 
 
 ## Goes back to the player's own camera.
@@ -280,12 +297,24 @@ func get_free_part(beside := false) -> Rect2:
 	return Rect2(-USED_WIDTH, bottom, USED_WIDTH * 2.0, 1.0 - TOP_ROOM - bottom)
 
 
+func _physics_process(_delta: float) -> void:
+	if is_instance_valid(_rig) and _rig.is_inside_tree():
+		_steps = [_steps[1], _places()]
+
+
 func _process(delta: float) -> void:
+	_advance(delta, Engine.get_physics_interpolation_fraction())
+
+
+## Goes on by [param delta] seconds, to a frame that is [param share] of the way from the last
+## physics step to the next.
+func _advance(delta: float, share: float) -> void:
 	if not is_instance_valid(_rig) or not _rig.is_inside_tree():
 		_stop()
 		return
+	_between_steps(share)
 	_me.follow(delta)
-	_ground = lerpf(_ground, _player.global_position.y, 1.0 - exp(-GROUND_RATE * delta))
+	_ground = lerpf(_ground, _here.y, 1.0 - exp(-GROUND_RATE * delta))
 	for one in _them:
 		one.follow(delta)
 	# It is laid out a frame after it opens.
@@ -305,7 +334,7 @@ func _process(delta: float) -> void:
 	var pivot := _pivot()
 	var to := Around.new(goal, pivot)
 	_bearing += wrapf(to.bearing - _bearing, -PI, PI)
-	_show(_between(to, _done).to_shot(pivot))
+	_show(_between(to, _share_of_way()).to_shot(pivot))
 
 
 func _stop() -> void:
@@ -318,11 +347,29 @@ func _stop() -> void:
 	_better = null
 	_them.clear()
 	set_process(false)
+	set_physics_process(false)
 
 
 ## Where it wants to be now.
 func _goal() -> TalkFraming.Shot:
-	return _view_of(_rig) if _leaving else _shot_from(stand)
+	if not _leaving:
+		return _shot_from(stand)
+	var shot := _view_of(_rig)
+	# At the end it is where that camera is, which goes on by the physics.
+	shot.position = _rig_at.lerp(shot.position, smoothstep(0.85, 1.0, _done))
+	return shot
+
+
+func _places() -> PackedVector3Array:
+	return [_player.global_position, _rig.get_camera_transform().origin]
+
+
+## Where the player and their camera are in this frame, [param share] of the way between the last
+## two physics steps: at another frame rate than the physics' they would go on by one step in one
+## frame, and by none or two in the next.
+func _between_steps(share: float) -> void:
+	_here = _steps[0][0].lerp(_steps[1][0], share)
+	_rig_at = _steps[0][1].lerp(_steps[1][1], share)
 
 
 ## Where the picture on the screen comes from: this camera or [param rig].
@@ -346,7 +393,7 @@ func _show(shot: TalkFraming.Shot) -> void:
 
 ## What it goes round: the player's head.
 func _pivot() -> Vector3:
-	return Vector3(_player.global_position.x, _ground + _me.head.y, _player.global_position.z)
+	return Vector3(_here.x, _ground + _me.head.y, _here.z)
 
 
 ## Starts the movement from [param before] to where it wants to be.
@@ -355,7 +402,8 @@ func _move(before: TalkFraming.Shot, seconds: float) -> void:
 	_takes = seconds
 	var pivot := _pivot()
 	_from = Around.new(before, pivot)
-	_nearest.clear()
+	_nearer.clear()
+	_gone.clear()
 	var goal := _goal()
 	if goal == null:
 		return
@@ -371,14 +419,85 @@ func _move(before: TalkFraming.Shot, seconds: float) -> void:
 	# How near it has to come on its way, from where the player is and from where they step to.
 	var there := _player.get_talk_place() + Vector3.UP * _me.head.y
 	var to_there := Around.new(goal, there)
-	for step in range(1, DODGE_STEPS):
-		var share := float(step) / DODGE_STEPS
+	var there_bearing := _bearing + wrapf(to_there.bearing - _bearing, -PI, PI)
+	var is_blocked := false
+	var distances: PackedFloat32Array = []
+	var free: PackedFloat32Array = []
+	for step in WAY_STEPS + 1:
+		var share := float(step) / WAY_STEPS
 		var at := _between(to, share)
-		var near := at.distance * _blockers.way_free(pivot, at.to_shot(pivot).position, ROOM * 0.75)
+		var too_far := at.distance * (1.0 - _blockers.way_free(pivot, at.to_shot(pivot).position, ROOM * 0.75))
 		if not there.is_equal_approx(pivot):
-			at = _between(to_there, share, _bearing + wrapf(to_there.bearing - _bearing, -PI, PI))
-			near = minf(near, at.distance * _blockers.way_free(there, at.to_shot(there).position, ROOM * 0.75))
-		_nearest.append(near)
+			var at_there := _between(to_there, share, there_bearing)
+			too_far = maxf(too_far, at_there.distance * (1.0 - _blockers.way_free(there, at_there.to_shot(there).position, ROOM * 0.75)))
+		# Where it starts and where it ends it is, whatever is there.
+		too_far *= smoothstep(0.0, 0.1, share) * smoothstep(1.0, 0.9, share)
+		is_blocked = is_blocked or too_far > 0.0
+		distances.append(at.distance)
+		free.append(at.distance - too_far)
+	if not is_blocked:
+		return
+	free = smooth_under(free, BEND)
+	for step in WAY_STEPS + 1:
+		_nearer.append(distances[step] - free[step])
+	var last := _between(to, 0.0).to_shot(pivot)
+	_gone.append(0.0)
+	for pace in range(1, PACES + 1):
+		var next := _between(to, float(pace) / PACES).to_shot(pivot)
+		var turned := last.get_basis().get_rotation_quaternion().angle_to(next.get_basis().get_rotation_quaternion())
+		_gone.append(_gone[-1] + Vector2(last.position.distance_to(next.position), turned * TURN_AS_FAR).length())
+		last = next
+	var length := maxf(_gone[-1], 0.001)
+	for pace in PACES + 1:
+		_gone[pace] /= length
+
+
+## Which part of its way the movement is at. Where it comes nearer to get past something, that part
+## of the way is longer, and takes longer.
+func _share_of_way() -> float:
+	if _gone.is_empty():
+		return _done
+	var gone := smoothstep(0.0, 1.0, _done)
+	var pace := clampi(_gone.bsearch(gone), 1, PACES)
+	var from := _gone[pace - 1]
+	var length := _gone[pace] - from
+	if length <= 0.0:
+		return float(pace) / PACES
+	# As a curve: a straight line from pace to pace would change its speed at each.
+	var before := maxi(pace - 2, 0)
+	var after := mini(pace + 1, PACES)
+	return clampf(cubic_interpolate_in_time(pace - 1, pace, before, after, (gone - from) / length,
+			length, _gone[before] - from, _gone[after] - from), pace - 1, pace) / PACES
+
+
+## A curve without corners that is nowhere above [param values], which are at even distances from
+## 0 to 1, and is the same as they are at both ends. It sinks over up to twice [param bend] before
+## a low value and rises over as much after it, and over less near the ends.
+static func smooth_under(values: PackedFloat32Array, bend: float) -> PackedFloat32Array:
+	var curve := values.duplicate()
+	var last := values.size() - 1
+	const PARTS := 8
+	for i in range(1, last):
+		# The mean, most of it from nearby, of the lowest within reach of each place within reach:
+		# each of those is at most the value here.
+		var reach := minf(bend * sin(PI * i / last), minf(i, last - i) / (2.0 * last)) * last
+		var sum := 0.0
+		var weights := 0.0
+		for part in range(1 - PARTS, PARTS):
+			var middle := i + reach * part / PARTS
+			var lowest := minf(_value_at(values, middle - reach), _value_at(values, middle + reach))
+			for j in range(ceili(middle - reach), floori(middle + reach) + 1):
+				lowest = minf(lowest, values[j])
+			var weight := 1.0 + cos(PI * part / PARTS)
+			sum += lowest * weight
+			weights += weight
+		curve[i] = sum / weights
+	return curve
+
+
+static func _value_at(values: PackedFloat32Array, place: float) -> float:
+	var i := clampi(floori(place), 0, values.size() - 2)
+	return lerpf(values[i], values[i + 1], clampf(place - i, 0.0, 1.0))
 
 
 ## The view [param share] of the way to [param to], whose bearing is [param bearing] when one
@@ -392,10 +511,11 @@ func _between(to: Around, share: float, bearing := _bearing) -> Around:
 	at.aside = lerpf(_from.aside, to.aside, eased)
 	at.pitch = lerpf(_from.pitch, to.pitch, eased)
 	at.fov = lerpf(_from.fov, to.fov, eased)
-	var dodged := at.distance
-	for step in _nearest.size():
-		dodged = minf(dodged, _nearest[step] + DODGE * absf(share - float(step + 1) / DODGE_STEPS))
-	at.distance = lerpf(at.distance, dodged, smoothstep(0.0, 0.1, share) * smoothstep(1.0, 0.9, share))
+	if not _nearer.is_empty():
+		var step := mini(int(share * WAY_STEPS), WAY_STEPS - 1)
+		var nearer := cubic_interpolate(_nearer[step], _nearer[step + 1], _nearer[maxi(step - 1, 0)],
+				_nearer[mini(step + 2, WAY_STEPS)], share * WAY_STEPS - step)
+		at.distance = maxf(at.distance - nearer, 0.0)
 	return at
 
 

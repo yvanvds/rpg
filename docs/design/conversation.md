@@ -123,7 +123,8 @@ or a prop makes that impossible.**
   from a lesser place it goes back to one that shows both faces as soon as there is one.
 - **No jumps.** It eases in from where the player's camera was, in about a second, and back to it
   after the talk, while the player already has the controls. On its way it goes round the player,
-  on the side where the NPC isn't, and comes nearer where a wall is in its way. The player turns to
+  on the side where the NPC isn't, and comes nearer where a wall is in its way: in one bend that
+  begins before the wall, and at an even pace, at any frame rate (#351). The player turns to
   the NPC as they would by themselves. Nameplates are away meanwhile: from so near they
   would be larger than the heads.
 - **A hearing** has a framing of its own: from behind the player's shoulder, with the player at
