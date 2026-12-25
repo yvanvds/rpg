@@ -122,6 +122,10 @@ TOOLS = {
         "tests": ["test_blender_run_sh.gd"],
         "paths": ["tools/blender/smoke_mpfb.py", *BLENDER],
     },
+    "build_base_body": {
+        "tests": ["test_build_base_body.gd"],
+        "paths": ["tools/blender/build_base_body.py", "tools/blender/glb_quantize.py", *BLENDER, *MANIFEST_PY],
+    },
     "build_hair": {
         "tests": ["test_build_hair.gd"],
         "paths": ["tools/blender/build_hair.py", "tools/blender/hair_*.py", "tools/blender/glb_quantize.py",
@@ -276,6 +280,7 @@ SECONDS = {
     "tests/assets/test_asset_queue.gd": 5,
     "tests/assets/test_asset_queue_estimate.gd": 4,
     "tests/assets/test_asset_triage.gd": 45,
+    "tests/assets/test_build_base_body.gd": 3,
     "tests/assets/test_build_hair.gd": 23,
     "tests/assets/test_check_asset.gd": 12,
     "tests/assets/test_cleanup_garments.gd": 140,

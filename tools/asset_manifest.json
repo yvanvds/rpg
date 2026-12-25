@@ -8,7 +8,7 @@
 		"res://assets/characters/base_body/eyelashes_albedo.png": {"tool": "res://tools/blender/build_base_body.py", "status": "approved"},
 		"res://assets/characters/base_body/eyes_albedo.png": {"tool": "res://tools/blender/build_base_body.py", "status": "approved"},
 		"res://assets/characters/base_body/eyes_iris_mask.png": {"tool": "res://tools/blender/build_base_body.py", "status": "approved"},
-		"res://assets/characters/base_body/mouth_albedo.png": {"tool": "res://tools/blender/build_base_body.py", "status": "draft"},
+		"res://assets/characters/base_body/mouth_albedo.png": {"tool": "res://tools/blender/build_base_body.py", "status": "approved"},
 		"res://assets/characters/base_body/skin_albedo.webp": {"tool": "res://tools/blender/build_skin.py", "status": "approved"},
 		"res://assets/characters/base_body/skin_normal.webp": {"tool": "res://tools/blender/build_skin.py", "status": "approved"},
 		"res://assets/characters/base_body/skin_roughness.webp": {"tool": "res://tools/blender/build_skin.py", "status": "approved"},
