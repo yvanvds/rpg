@@ -21,7 +21,8 @@ extends Camera3D
 ## their faces, whoever speaks.
 ##
 ## Every change is one movement: it goes round the player, on the side where the NPC is
-## not, and comes nearer where something is in its way. It follows who moves by a spring.
+## not, and comes nearer where something is in its way. It follows who moves by a spring. When
+## the player steps up to the NPC ([TalkStep]) it goes at once to where it has to be then.
 
 ## What a place shows: both faces, the NPC past the player's shoulder, or the NPC as the
 ## player sees it.
@@ -34,7 +35,7 @@ const MOVE_SEC := 1.2
 ## It takes longer than that where it has to go further round, in degrees per second.
 const TURN_RATE := 150.0
 ## The most of the screen's height that the NPC's head takes, from chin to crown, and the
-## player's; and both of them where they go on either side of the panel.
+## player's; and both of them where they go on either side of a tall panel.
 const HEAD_SIZE := 0.25
 const PLAYER_HEAD_SIZE := 0.31
 const BESIDE_HEAD_SIZE := 0.4
@@ -68,7 +69,7 @@ const PANEL_GUESS := -0.5
 ## as a whole: the faces then go on either side of it.
 const LEAST_ABOVE := 0.5
 ## Nor when one is so much taller, in metres, that above the panel both would be small.
-const TALLER := 0.6
+const TALLER := 0.4
 ## The room it needs round itself, and how close before it nothing may be, in metres.
 const ROOM := 0.2
 const BEFORE_LENS := 0.7
@@ -82,6 +83,7 @@ const BETTER_SEC := 1.5
 const FOLLOW_RATE := 5.0
 const SWAY_RATE := 0.8
 const PANEL_RATE := 4.0
+const GROUND_RATE := 8.0
 ## How fast it may go nearer or further to get past something, in metres for a whole movement.
 const DODGE := 9.0
 const DODGE_STEPS := 16
@@ -100,19 +102,25 @@ class Subject:
 	func _init(person: Node3D) -> void:
 		who = person
 		radius = person.head_radius()
-		place = person.global_position
-		head = _middle_of_head() - place
+		place = _stands_at()
+		head = _middle_of_head() - person.global_position
 
 	func follow(delta: float) -> void:
 		if not is_instance_valid(who) or not who.is_inside_tree():
 			return
 		# A critically damped spring, the same at any frame rate.
-		var offset := place - who.global_position
+		var at := _stands_at()
+		var offset := place - at
 		var push := (speed + offset * FOLLOW_RATE) * delta
 		var decay := exp(-FOLLOW_RATE * delta)
-		place = who.global_position + (offset + push) * decay
+		place = at + (offset + push) * decay
 		speed = (speed - push * FOLLOW_RATE) * decay
 		head = head.lerp(_middle_of_head() - who.global_position, 1.0 - exp(-SWAY_RATE * delta))
+
+	## Where they are, or, as the player steps up to the NPC, where they will be: one
+	## movement of the camera for both.
+	func _stands_at() -> Vector3:
+		return (who as Player).get_talk_place() if who is Player else who.global_position
 
 	func _middle_of_head() -> Vector3:
 		return who.eye_position() - who.get_facing() * radius * 0.5
@@ -193,6 +201,8 @@ var _from: Around
 var _done := 1.0
 var _takes := IN_SEC
 var _nearest: PackedFloat32Array = []
+## The height the player stands at: it goes gently up a step.
+var _ground := 0.0
 ## The bearing it goes to, without a jump where the circle closes.
 var _bearing := 0.0
 var _check_in := 0.0
@@ -216,6 +226,7 @@ func begin(player: Player, rig: Camera3D, npcs: Array[Npc], panel: Control) -> v
 	_rig = rig
 	_panel = panel
 	_me = Subject.new(player)
+	_ground = player.global_position.y
 	_them.clear()
 	var people: Array[CollisionObject3D] = [player]
 	for npc in npcs:
@@ -274,6 +285,7 @@ func _process(delta: float) -> void:
 		_stop()
 		return
 	_me.follow(delta)
+	_ground = lerpf(_ground, _player.global_position.y, 1.0 - exp(-GROUND_RATE * delta))
 	for one in _them:
 		one.follow(delta)
 	# It is laid out a frame after it opens.
@@ -334,7 +346,7 @@ func _show(shot: TalkFraming.Shot) -> void:
 
 ## What it goes round: the player's head.
 func _pivot() -> Vector3:
-	return _player.global_position + Vector3.UP * _me.head.y
+	return Vector3(_player.global_position.x, _ground + _me.head.y, _player.global_position.z)
 
 
 ## Starts the movement from [param before] to where it wants to be.
@@ -356,17 +368,25 @@ func _move(before: TalkFraming.Shot, seconds: float) -> void:
 		way -= signf(way) * TAU
 	_bearing = _from.bearing + way
 	_takes = maxf(seconds, absf(rad_to_deg(way)) / TURN_RATE)
-	# How near it has to come on its way.
+	# How near it has to come on its way, from where the player is and from where they step to.
+	var there := _player.get_talk_place() + Vector3.UP * _me.head.y
+	var to_there := Around.new(goal, there)
 	for step in range(1, DODGE_STEPS):
-		var at := _between(to, float(step) / DODGE_STEPS)
-		_nearest.append(at.distance * _blockers.way_free(pivot, at.to_shot(pivot).position, ROOM * 0.75))
+		var share := float(step) / DODGE_STEPS
+		var at := _between(to, share)
+		var near := at.distance * _blockers.way_free(pivot, at.to_shot(pivot).position, ROOM * 0.75)
+		if not there.is_equal_approx(pivot):
+			at = _between(to_there, share, _bearing + wrapf(to_there.bearing - _bearing, -PI, PI))
+			near = minf(near, at.distance * _blockers.way_free(there, at.to_shot(there).position, ROOM * 0.75))
+		_nearest.append(near)
 
 
-## The view [param share] of the way to [param to].
-func _between(to: Around, share: float) -> Around:
+## The view [param share] of the way to [param to], whose bearing is [param bearing] when one
+## goes round to it.
+func _between(to: Around, share: float, bearing := _bearing) -> Around:
 	var eased := smoothstep(0.0, 1.0, share)
 	var at := Around.new(to.to_shot(Vector3.ZERO), Vector3.ZERO)
-	at.bearing = lerpf(_from.bearing, _bearing, eased)
+	at.bearing = lerpf(_from.bearing, bearing, eased)
 	at.distance = lerpf(_from.distance, to.distance, eased)
 	at.height = lerpf(_from.height, to.height, eased)
 	at.aside = lerpf(_from.aside, to.aside, eased)
@@ -441,7 +461,7 @@ func _shot_from(from: Stand) -> TalkFraming.Shot:
 		var way := (-to_them).rotated(Vector3.UP, deg_to_rad(from.angle) * from.side)
 		way = way.rotated(way.cross(Vector3.UP).normalized(), deg_to_rad(from.lift))
 		return TalkFraming.fit(_heads(), way, TalkFraming.Lens.new(from.lens, aspect), free,
-				PackedFloat32Array([BESIDE_HEAD_SIZE, BESIDE_HEAD_SIZE] if from.beside else [HEAD_SIZE, PLAYER_HEAD_SIZE]))
+				PackedFloat32Array([BESIDE_HEAD_SIZE, BESIDE_HEAD_SIZE] if from.beside and is_tall else [HEAD_SIZE, PLAYER_HEAD_SIZE]))
 	var them := _heads()
 	them.pop_back()
 	var at := me.at

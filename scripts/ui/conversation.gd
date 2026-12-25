@@ -14,7 +14,8 @@ extends CanvasLayer
 ##
 ## [method open] starts a conversation with an Npc: the NPC stops and faces
 ## the player, the player's controls are taken away and the mouse is freed,
-## the camera comes near, to show both their faces (TalkCamera, #314; a setting turns it off),
+## the camera comes near, to show both their faces, and the player steps up to the NPC
+## (TalkCamera, #314, and TalkStep, #329; a setting turns both off),
 ## and the game clock is paused (the world goes on around the player: other
 ## NPCs keep idling, but nobody's schedule moves on). Enter (or Speak) sends
 ## what the player typed to the NPC's NpcBrain; Esc closes.
@@ -342,6 +343,8 @@ func _start(npcs: Array[Npc], the_player: Player) -> void:
 			player.camera_yaw = wrapf(player.camera_yaw + deg_to_rad(camera_turn_deg), -PI, PI)
 			player.rotate_camera(Vector2.ZERO)
 	if close_view:
+		if hearing == null and npcs.size() == 1:
+			player.step_up_to(npcs[0])
 		player.begin_talk_view(npcs, _panel)
 	for one in npcs:
 		# A council may stand further off than someone the player walks up to.

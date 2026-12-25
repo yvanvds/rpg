@@ -157,6 +157,8 @@ var _face_life: FaceLife
 var _watched: Node3D
 ## Which way the player turns by themselves ([method turn_toward]), or zero.
 var _turns_to := Vector3.ZERO
+## The step up to the NPC as a talk opens ([method step_up_to]), or null.
+var _talk_step: TalkStep
 var _body_size := 1.0
 ## 0 on foot to 1 in the water, and 0 treading water to 1 swimming: the model goes over as
 ## its clips do.
@@ -283,9 +285,16 @@ func _walk(here: WaterLevel.Water, input: Vector2, delta: float) -> Vector3:
 	if here != null and on_floor:
 		speed *= PlayerSwimming.wade_factor(here.level - global_position.y, get_float_depth())
 
-	var horizontal := Vector2(velocity.x, velocity.z).move_toward(
-			Vector2(direction.x, direction.z) * speed,
-			(acceleration if on_floor else air_acceleration) * delta)
+	var wanted := direction * speed
+	var change := acceleration if on_floor else air_acceleration
+	if _talk_step != null:
+		wanted = _talk_step.advance(delta)
+		_turns_to = _talk_step.get_direction()
+		if on_floor and Vector2(velocity.x, velocity.z).length() < wanted.length():
+			change = TalkStep.START
+		if _talk_step.is_over:
+			_talk_step = null
+	var horizontal := Vector2(velocity.x, velocity.z).move_toward(Vector2(wanted.x, wanted.z), change * delta)
 	velocity.x = horizontal.x
 	velocity.z = horizontal.y
 	if on_floor and _jump_requested:
@@ -485,6 +494,7 @@ func _lift_camera(there: WaterLevel.Water, reach: float, delta: float) -> void:
 func set_controls_enabled(enabled: bool) -> void:
 	controls_enabled = enabled
 	_turns_to = Vector3.ZERO
+	_talk_step = null
 	_jump_requested = false
 	_update_interactable()
 
@@ -518,6 +528,19 @@ func face(direction: Vector3) -> void:
 ## something else has the controls.
 func turn_toward(direction: Vector3) -> void:
 	_turns_to = direction
+
+
+## Walks up to [param npc], as near as one stands to talk ([TalkStep]), while something else
+## has the controls; whoever gives them back ends it. Who stands near already stays.
+func step_up_to(npc: Node3D) -> void:
+	_talk_step = TalkStep.new(self, npc)
+	if _talk_step.is_over:
+		_talk_step = null
+
+
+## Where the player stands, or will at the end of [method step_up_to].
+func get_talk_place() -> Vector3:
+	return _talk_step.get_end() if _talk_step != null else global_position
 
 
 ## Turns the model to face [param direction] and puts the camera behind it.
