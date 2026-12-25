@@ -406,7 +406,13 @@ func test_landing_on_water_one_floats() -> void:
 	await wait_physics_frames(30)
 	assert_true(player.swimming)
 	assert_almost_eq(player.global_position.y, LAKE_LEVEL - player.get_float_depth(), 0.05)
+	var arm: SpringArm3D = player.get_node(^"%SpringArm3D")
+	player.camera_pitch = deg_to_rad(30)
+	await wait_physics_frames(60)
+	assert_gt(arm.position.length(), 0.5, "the camera is lifted out of the water")
 	_walk.fly()
+	await wait_physics_frames(3)
+	assert_eq(arm.position, Vector3.ZERO, "and in flight it is not (#323)")
 	assert_false(player.swimming)
 	assert_eq(player.motion_mode, CharacterBody3D.MOTION_MODE_GROUNDED)
 

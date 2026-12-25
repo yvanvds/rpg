@@ -432,6 +432,20 @@ func test_the_camera_does_not_fly_up_when_one_looks_down_fast() -> void:
 		assert_almost_eq(camera.global_position.y, own, 0.05)
 
 
+## Who flies off (the walk on the continent) has no more steps to put the camera right (#323).
+func test_leaving_the_water_puts_the_camera_back_at_once() -> void:
+	var arm: SpringArm3D = _player.get_node(^"%SpringArm3D")
+	await _put(Vector3(0, -1.3, -40))
+	_player.camera_pitch = deg_to_rad(30)
+	await wait_physics_frames(90)
+	assert_gt(arm.position.length(), 1.0, "lifted out of the water")
+	_player.leave_water()
+	_player.set_physics_process(false)
+	assert_eq(arm.position, Vector3.ZERO)
+	await wait_process_frames(3)
+	assert_eq(arm.position, Vector3.ZERO, "and nothing lifts it again")
+
+
 func test_the_weapon_is_away_in_the_water() -> void:
 	CharacterGear.wear(_player.get_model(), GearPiece.find("staff"))
 	var node := CharacterGear.piece_node(_player.get_model(), "weapon")

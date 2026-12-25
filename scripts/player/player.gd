@@ -383,6 +383,7 @@ func leave_water() -> void:
 	_camera_floor = -INF
 	_steepest_view = -PI
 	_spring_arm.spring_length = _zoom
+	_spring_arm.position = Vector3.ZERO
 	_apply_camera_rotation()
 
 
