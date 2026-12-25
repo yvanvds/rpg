@@ -1183,7 +1183,10 @@ starts it. Its layout follows [`WORLD.md`](../WORLD.md#the-map).
   measured from the centre of its box, so a whole tile swaps LOD at once;
   such models are tiled by `lod_chunk_size` (16 m), so a copy swaps within
   about 11 m of its LOD distance, and every mesh of a tile shares one box,
-  so the trunk and the leaves swap together (#98). Gears, pipes and a boiler stand round Fizzwick's workshop.
+  so the trunk and the leaves swap together (#98). The ranges have no margins,
+  here or on a tree placed by itself (`LodLevels`,
+  `scripts/world/lod_levels.gd`): with them, no LOD was drawn after a camera cut
+  to a hand-over (#309). Gears, pipes and a boiler stand round Fizzwick's workshop.
 - **Boundaries** are natural, not invisible walls: outside the walkable area
   the ground climbs steeper than 45°, with the Elderwood on the hills to the
   north and woods all round; the river runs along the east side; a rockslide

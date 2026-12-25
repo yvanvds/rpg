@@ -178,7 +178,6 @@ func test_hair_and_beard_are_worn_in_their_levels_of_detail_and_baked() -> void:
 		assert_gt(driven, 0, "LOD%d takes the preset's shapes" % lod)
 	assert_eq(ends.slice(1), [HairStyle.LOD_DISTANCES[0], HairStyle.LOD_DISTANCES[1], 0.0],
 			"LOD0 is drawn up close, LOD1 to the middle distance and LOD2 beyond")
-	assert_eq(levels[0].visibility_range_end_margin, HairStyle.LOD_MARGIN, "the hand-over is blended")
 	var beard_levels := CharacterHair.style_meshes(_model, "beard")
 	assert_eq(beard_levels.size(), 3, "the beard too is worn in its levels of detail")
 	for level in beard_levels:

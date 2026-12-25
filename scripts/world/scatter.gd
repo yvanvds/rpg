@@ -135,10 +135,10 @@ func build() -> void:
 		groups[key].append(i)
 	for key in groups:
 		var lods := _has_lods(meshes[key[0]])
-		var tile_instances: Array[MultiMeshInstance3D] = []
+		var tile_instances: Array[GeometryInstance3D] = []
 		for entry in meshes[key[0]]:
 			var span := _combined_range(entry[2], visibility_range)
-			if span[2] > 0.0 and span[0] >= span[2]:
+			if span.y > 0.0 and span.x >= span.y:
 				continue  # This LOD starts beyond the scatter's own range.
 			var multimesh := MultiMesh.new()
 			multimesh.transform_format = MultiMesh.TRANSFORM_3D
@@ -154,17 +154,16 @@ func build() -> void:
 			instance.multimesh = multimesh
 			instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadow \
 					else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			instance.visibility_range_begin = span[0]
-			instance.visibility_range_begin_margin = span[1]
-			instance.visibility_range_end = span[2]
-			instance.visibility_range_end_margin = span[3]
+			instance.visibility_range_begin = span.x
+			instance.visibility_range_end = span.y
 			instance.set_meta(&"scatter_generated", true)
 			instance.top_level = true
 			add_child(instance)
 			tile_instances.append(instance)
 		if lods and not tile_instances.is_empty():
 			# One shared box: the range is measured from its centre, so the
-			# trunk and the leaves of a tile swap LOD together.
+			# trunk and the leaves of a tile swap LOD together, and one LOD is
+			# always drawn (LodLevels).
 			# (From the transforms, not the MultiMeshes: without a renderer
 			# a MultiMesh keeps no transforms.)
 			var bounds := AABB()
@@ -173,8 +172,7 @@ func build() -> void:
 				for copy: int in groups[key]:
 					var box := transforms[copy] * mesh_box
 					bounds = box if bounds.size == Vector3.ZERO else bounds.merge(box)
-			for instance in tile_instances:
-				instance.custom_aabb = bounds
+			LodLevels.share(tile_instances, bounds)
 
 	if collision_radius > 0.0:
 		var body := StaticBody3D.new()
@@ -213,21 +211,17 @@ func _slope_up(point: Vector2) -> float:
 ## visibility range: the model has LODs.
 static func _has_lods(entries: Array) -> bool:
 	for entry in entries:
-		if entry[2].x > 0.0 or entry[2].z > 0.0:
+		if entry[2] != Vector2.ZERO:
 			return true
 	return false
 
 
-## A mesh's visibility range [param span] (begin, begin margin, end, end margin;
-## an end of zero is no end) cut at [param limit] (zero: no limit), as an
-## array in the same order.
-static func _combined_range(span: Vector4, limit: float) -> Array[float]:
-	var end := span.z
-	var end_margin := span.w
-	if limit > 0.0 and (end <= 0.0 or limit < end):
-		end = limit
-		end_margin = 0.0
-	return [span.x, span.y, end, end_margin]
+## A mesh's visibility range [param span] (begin, end; an end of zero is no
+## end) cut at [param limit] (zero: no limit).
+static func _combined_range(span: Vector2, limit: float) -> Vector2:
+	if limit > 0.0 and (span.y <= 0.0 or limit < span.y):
+		return Vector2(span.x, limit)
+	return span
 
 
 ## The range of bark brightness of [param model]'s species; one that isn't a
@@ -241,7 +235,7 @@ static func _bark_brightness_range(model: PackedScene) -> Vector2:
 
 
 ## The meshes of [param model], each as [mesh, transform relative to the
-## model's root, visibility range (begin, begin margin, end, end margin)].
+## model's root, visibility range (begin, end)].
 static func _model_meshes(model: PackedScene) -> Array:
 	var result := []
 	var root := model.instantiate()
@@ -254,8 +248,7 @@ static func _model_meshes(model: PackedScene) -> Array:
 			xform = xform * (node as Node3D).transform
 		if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
 			var mi := node as MeshInstance3D
-			var span := Vector4(mi.visibility_range_begin, mi.visibility_range_begin_margin,
-					mi.visibility_range_end, mi.visibility_range_end_margin)
+			var span := Vector2(mi.visibility_range_begin, mi.visibility_range_end)
 			result.append([mi.mesh, xform, span])
 		for child in node.get_children():
 			stack.append([child, xform])

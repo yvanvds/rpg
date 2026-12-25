@@ -191,8 +191,10 @@ no hairstyle is cut from a bust any more, and #206 retired the bust cut
   `<id>_lod2`, each skinned to the body; `CharacterHair` wears them as one
   `Hair` node with a mesh per level, each drawn over its stretch of distance
   by its visibility range (`HairStyle.LOD_DISTANCES`: LOD0 to 3 m, LOD1 to
-  12 m, LOD2 beyond, a 25 cm margin blending the hand-over), as the trees'
-  LODs are. The import makes no LODs of its own (`meshes/generate_lods`
+  12 m, LOD2 beyond), as the trees' LODs are. The levels have no margin and
+  share one box, 2 m wider than the hair at rest so that it holds any pose
+  (`LodLevels`, `scripts/world/lod_levels.gd`), so that one is always drawn:
+  with Godot's margins, none was after a camera cut to a hand-over (#309). The import makes no LODs of its own (`meshes/generate_lods`
   off).
 - **Triangle budget** (proposed in #202, approved by the owner on 2026-12-20
   with the look): LOD0 at most 25,000, LOD1 8,000, LOD2 2,500. Every level is

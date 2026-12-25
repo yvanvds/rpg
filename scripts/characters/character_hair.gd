@@ -27,7 +27,7 @@ extends RefCounted
 ## carry it, and its shapes hold only the rest. A style with levels of
 ## detail is a Node3D of that name holding one such mesh per level
 ## ([constant LOD_NODES]), each drawn over its stretch of distance from the
-## camera (HairStyle.lod_range).
+## camera (HairStyle.lod_range), one of them always (LodLevels).
 ##
 ## A head piece that hides the hair (a cap, a helmet) hides the hairstyle;
 ## one that hides the face (a full helm) hides the beard too
@@ -75,16 +75,17 @@ static func wear(model: Node, style: HairStyle) -> bool:
 		meshes.append(holder)
 	else:
 		holder = Node3D.new()
+		var levels: Array[GeometryInstance3D] = []
 		for lod in style.lod_count():
 			var level := _soft_mesh(style.get_lod_mesh(lod), skin, weights, NodePath("../.."))
 			var span := style.lod_range(lod)
 			level.name = LOD_NODES[lod]
 			level.visibility_range_begin = span.x
-			level.visibility_range_begin_margin = HairStyle.LOD_MARGIN if span.x > 0.0 else 0.0
 			level.visibility_range_end = span.y
-			level.visibility_range_end_margin = HairStyle.LOD_MARGIN if span.y > 0.0 else 0.0
 			holder.add_child(level)
 			meshes.append(level)
+			levels.append(level)
+		LodLevels.share(levels, LodLevels.bounds(levels).grow(HairStyle.POSE_REACH))
 	holder.name = NODES[style.kind]
 	holder.set_meta(META_STYLE, style)
 	skeleton.add_child(holder)
