@@ -451,6 +451,10 @@ a baked model; what plays them in the game is in [Faces that live](#faces-that-l
 - **The mouth has an inside**: teeth, gums and a tongue, the lower row turning with the jaw.
   It is a part of its own (`Mouth`), drawn only while a shape can part the lips and no helmet
   hides the face.
+  The front teeth stand close behind the lips and go with them when a slider moves the mouth; they
+  do not come through them with the sliders at their ends. The inside of the lips and cheeks is
+  skin, and bright red, so the mouth has a dark lining just in front of it, which moves as that
+  skin does (#341).
 - **A face for each mood** an NPC can answer with is in `CharacterFace.MOODS`, as a mix of
   shapes. Under a full beard the mouth hardly shows, so there the eyes and brows have to tell
   it.
@@ -458,7 +462,7 @@ a baked model; what plays them in the game is in [Faces that live](#faces-that-l
   A shape costs 20 bytes of GPU memory for each vertex of its mesh, moved or not, so the baked
   body is split: the skin that a shape moves becomes the mesh `Face`, beside `Body`, with the
   same material. What is set on the one has to be set on the other. Each baked character takes
-  about 1.6 MB more for it, or 3.1 MB with a full beard, and no measurable GPU time. The live
+  about 2 MB more for it, or 3.5 MB with a full beard, and no measurable GPU time. The live
   body, shared by all, takes 10 MB more.
 - **The look test**, `tools/render_face_look_test.gd`, renders the moods, each shape alone and
   the eyes on the three races, two faces with every slider at an end and two beards, and the

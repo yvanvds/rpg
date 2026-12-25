@@ -8,7 +8,7 @@ game-engine rig, with low-poly eyes, eyebrows, eyelashes and simple scripted
 underwear, and writes to assets/characters/base_body/ (or DIR):
 
 - base_body.glb: the skinned meshes Body, Underwear, Eyes, Eyebrows,
-  Eyelashes and Mouth (teeth, gums and tongue) on the 53-bone rig, at 1 unit
+  Eyelashes and Mouth (teeth, gums, tongue and a dark lining) on the 53-bone rig, at 1 unit
   = 1 m, facing +Z. The eyes have two bones and a skin of their own on top of
   it, eye_l and eye_r under the head, so they can turn (add_eye_bones()); the
   other meshes' skin does not name them, so gear and hair skinned to the 53
@@ -210,21 +210,43 @@ MATERIALS = {
 }
 
 # The inside of the mouth (make_mouth()): how much of the teeth's 7,120
-# triangles is kept; how far back and down (metres) the teeth and the tongue
-# are set, so none shows between the closed lips and the upper teeth show under
-# the lip of an open mouth; the plain colours of mouth_albedo.png
-# (sRGB), a square each; what tells gums from teeth in MakeHuman's teeth
-# texture (its saturation); and the light in the mouth, painted in the vertex
-# colour as the occlusion is: 1 at the front teeth, MOUTH_DARKEST from
-# MOUTH_DEPTH (metres) behind them.
+# triangles is kept; how far down (metres) the teeth and the tongue are set, so
+# the upper teeth show under the lip of an open mouth; how far forward, up to
+# behind the lips (bring_forward()): MOUTH_FORWARD where the rows meet, and from
+# MOUTH_STRAIGHT above and below that MOUTH_LEAN less for each metre further, as
+# the lips come closer to the gums than to the teeth; the plain colours of
+# mouth_albedo.png (sRGB), a square each; what tells gums from teeth in
+# MakeHuman's teeth texture (its saturation); and the light in the mouth, painted
+# in the vertex colour as the occlusion is: 1 at the front teeth, MOUTH_DARKEST
+# from MOUTH_DEPTH (metres) behind them.
 TEETH_KEEP = 0.45
-MOUTH_SET_BACK = 0.002
 MOUTH_SET_DOWN = 0.003
+MOUTH_FORWARD = 0.003
+MOUTH_STRAIGHT = 0.004
+MOUTH_LEAN = 0.4
+# The roots of the lower gum, which nobody sees, reach through the chin of a face
+# with a short one: what is further than this (metres) under where the rows meet
+# keeps this share of the rest of its depth.
+MOUTH_ROOTS = 0.013
+MOUTH_ROOTS_KEEP = 0.4
+# What of the teeth and of the inside of the lips lies face to face (metres): this
+# far to each side and above and below where the rows meet, and this deep. The
+# teeth go with the lips there as a slider moves them (follow_lips()).
+MOUTH_FACING = (0.012, 0.012, 0.007)
 MOUTH_COLOURS = {"teeth": (0.90, 0.85, 0.75), "gums": (0.48, 0.21, 0.20), "tongue": (0.62, 0.29, 0.28)}
 MOUTH_SWATCH = 16
 GUM_SATURATION = 0.3
 MOUTH_DEPTH = 0.022
 MOUTH_DARKEST = 0.15
+# The lining (make_lining()): the inside of the lips and cheeks is skin, bright red
+# and lit as skin, so the mouth has a dark one in front of it: how far in front
+# (metres), how far back from the lips it goes, and how far from the edge of the
+# lips it is as dark as it gets, and how dark: not quite as the back of the mouth,
+# or the space before the teeth looks like a missing tooth.
+LINING_LIFT = 0.0004
+LINING_DEPTH = 0.085
+LINING_FADE = 0.007
+LINING_DARKEST = 0.25
 
 
 # --- Slider blend shapes ------------------------------------------------------
@@ -880,7 +902,12 @@ def islands(mesh):
     edges = numpy.empty(len(mesh.edges) * 2, dtype=numpy.int64)
     mesh.edges.foreach_get("vertices", edges)
     first, second = edges.reshape(-1, 2).T
-    labels = numpy.arange(len(mesh.vertices))
+    return connected(numpy.arange(len(mesh.vertices)), first, second)
+
+
+def connected(labels, first, second):
+    """[labels], a number for each thing, made the same for all that the pairs
+    [first] and [second] connect, and then counted from 0."""
     while True:
         lowest = numpy.minimum(labels[first], labels[second])
         spread = labels.copy()
@@ -1103,12 +1130,86 @@ def nearest_in_part(whole, whole_parts, kept, kept_parts):
     return nearest
 
 
-def make_mouth(rig, proxies, shapes):
+def bring_forward(points, middle):
+    """[points] of the teeth and the tongue, moved forward to behind the lips (see
+    MOUTH_FORWARD), with the roots of the lower gum pulled up (MOUTH_ROOTS).
+    [middle] is the height where the rows of teeth meet."""
+    away = numpy.clip(numpy.abs(points[:, 2] - middle) - MOUTH_STRAIGHT, 0.0, None)
+    moved = points.copy()
+    # Blender's front is -Y.
+    moved[:, 1] -= numpy.clip(MOUTH_FORWARD - MOUTH_LEAN * away, -MOUTH_FORWARD, None)
+    roots = middle - MOUTH_ROOTS
+    low = moved[:, 2] < roots
+    moved[low, 2] = roots + MOUTH_ROOTS_KEEP * (moved[low, 2] - roots)
+    return moved
+
+
+def follow_lips(teeth, moves, wall, wall_moves, middle):
+    """How much further than [moves], MPFB's fit, a slider shape has to move the
+    teeth (at [teeth]) for them to stay where they are behind the lips, of which
+    the inside is at [wall] and moves by [wall_moves]. The fit alone moves them
+    5 mm too far down for a low mouth, out through the lower lip (#341)."""
+    side, height, deep = MOUTH_FACING
+
+    def mean_move(points, by):
+        facing = ((numpy.abs(points[:, 0]) < side) & (numpy.abs(points[:, 2] - middle) < height)
+                  & (points[:, 1] < points[:, 1].min() + deep))
+        return by[facing].mean(axis=0)
+
+    return (mean_move(wall, wall_moves) - mean_move(teeth, moves)) * (0.0, 1.0, 1.0)
+
+
+def uv_islands(mesh):
+    """Which connected part of [mesh]'s UV map each face is in, as an index."""
+    uvs = mesh.uv_layers.active.data
+    corners, first, second = {}, [], []
+    for polygon in mesh.polygons:
+        for loop in polygon.loop_indices:
+            corner = (mesh.loops[loop].vertex_index, *(round(v, 5) for v in uvs[loop].uv))
+            first.append(polygon.index)
+            second.append(corners.setdefault(corner, polygon.index))
+    return connected(numpy.arange(len(mesh.polygons)), numpy.array(first), numpy.array(second))
+
+
+def make_lining(body, shapes, inside):
+    """A dark lining for the mouth, just in front of the inside of the lips and
+    cheeks: the points, the faces, the light at each point and each shape's
+    offsets. It is a copy of that part of [body], after finish_body(), and moves
+    as it does. That part has a piece of the UV map of its own, up to the edge
+    of the lips: the piece nearest to [inside], a point in the mouth."""
+    points = coords(body)
+    pieces = uv_islands(body)
+    middles = numpy.array([points[list(polygon.vertices)].mean(axis=0) for polygon in body.polygons])
+    piece = pieces[numpy.argmin(((middles - inside) ** 2).sum(axis=1))]
+    mine = [polygon for polygon in body.polygons if pieces[polygon.index] == piece]
+    seen = {}
+    for polygon in mine:
+        for edge in polygon.edge_keys:
+            seen[edge] = seen.get(edge, 0) + 1
+    rim = points[sorted({v for edge, times in seen.items() if times == 1 for v in edge})]
+    front = rim[:, 1].min()
+    faces = [list(polygon.vertices) for polygon in mine
+             if points[list(polygon.vertices), 1].max() < front + LINING_DEPTH]
+    used, faces_at = numpy.unique(numpy.concatenate(faces), return_inverse=True)
+    ends = numpy.cumsum([0] + [len(face) for face in faces])
+    from_rim = numpy.sqrt(((points[used][:, None, :] - rim[None, :, :]) ** 2).sum(axis=2).min(axis=1))
+    share = numpy.clip(from_rim / LINING_FADE, 0.0, 1.0)
+    normals = numpy.array([body.vertices[v].normal for v in used])
+    source = numpy.empty(len(body.vertices), dtype=numpy.int64)
+    body.attributes["source_index"].data.foreach_get("value", source)
+    return {"points": points[used] + normals * LINING_LIFT * (2.0 * share[:, None] - 1.0).clip(-0.5, 1.0),
+            "faces": [faces_at[a:b].tolist() for a, b in zip(ends[:-1], ends[1:])],
+            "light": 1.0 - (1.0 - LINING_DARKEST) * share,
+            "moves": {name: shape["body"][source[used]] for name, shape in shapes.items()}}
+
+
+def make_mouth(rig, proxies, shapes, body):
     """The teeth, the gums and the tongue as one part, "Mouth": the teeth with
     TEETH_KEEP of their triangles, each face at its colour's square in
     mouth_albedo.png, rigid on the head bone. A vertex that is left moves as
-    the nearest one of its own tooth (nearest_in_part()). Takes the two proxies
-    out of [proxies] and puts the part's shape offsets in [shapes] ("Mouth")."""
+    the nearest one of its own tooth (nearest_in_part()). With them the lining of
+    the mouth of [body] (make_lining()). Takes the two proxies out of [proxies]
+    and puts the part's shape offsets in [shapes] ("Mouth")."""
     colours = list(MOUTH_COLOURS)
     teeth_texture = load_rgba(asset_path("teeth/teeth_base/teeth.png"), 512)[..., :3]
     vertices, faces, face_colours, moves = [], [], [], {name: [] for name in shapes}
@@ -1124,8 +1225,12 @@ def make_mouth(rig, proxies, shapes):
             decimate.ratio = TEETH_KEEP
         mesh = bpy.data.meshes.new_from_object(copy.evaluated_get(bpy.context.evaluated_depsgraph_get()))
         kept = coords(mesh)
-        nearest = nearest_in_part(whole, islands(obj.data), kept, islands(mesh))
+        kept_parts = islands(mesh)
+        nearest = nearest_in_part(whole, islands(obj.data), kept, kept_parts)
         first = sum(len(part) for part in vertices)
+        if proxy == "Teeth":
+            # All but the gums, which are the largest part.
+            teeth = numpy.flatnonzero(kept_parts != numpy.argmax(numpy.bincount(kept_parts)))
         vertices.append(kept)
         for name, shape in shapes.items():
             moves[name].append(shape["proxies"].pop(proxy)[nearest])
@@ -1143,7 +1248,22 @@ def make_mouth(rig, proxies, shapes):
         for old in (copy, obj):
             bpy.data.objects.remove(old)
     base = numpy.concatenate(vertices)
-    base += (0.0, MOUTH_SET_BACK, -MOUTH_SET_DOWN)
+    base[:, 2] -= MOUTH_SET_DOWN
+    middle = base[teeth].mean(axis=0)[2]
+    base = bring_forward(base, middle)
+    depth = numpy.clip((base[:, 1] - base[:, 1].min()) / MOUTH_DEPTH, 0.0, 1.0)
+    light = 1.0 - (1.0 - MOUTH_DARKEST) * smoothstep(depth)
+    lining = make_lining(body, shapes, vertices[MOUTH_PROXIES.index("Tongue")].mean(axis=0))
+    faces += [[len(base) + v for v in face] for face in lining["faces"]]
+    face_colours += [colours.index("gums")] * len(lining["faces"])
+    for name, shape in shapes.items():
+        if shape["group"] != "expression":
+            further = follow_lips(base[teeth], numpy.concatenate(moves[name])[teeth], lining["points"],
+                                  lining["moves"][name], middle)
+            moves[name] = [move + further for move in moves[name]]
+        moves[name].append(lining["moves"][name])
+    base = numpy.concatenate((base, lining["points"]))
+    light = numpy.concatenate((light, lining["light"]))
     mesh = bpy.data.meshes.new("Mouth")
     mesh.from_pydata([tuple(point) for point in base], [], faces)
     layer = mesh.uv_layers.new(name="UVMap")
@@ -1151,8 +1271,6 @@ def make_mouth(rig, proxies, shapes):
         polygon.use_smooth = True
         for loop in polygon.loop_indices:
             layer.data[loop].uv = ((colour + 0.5) / len(colours), 0.5)
-    depth = numpy.clip((base[:, 1] - base[:, 1].min()) / MOUTH_DEPTH, 0.0, 1.0)
-    light = 1.0 - (1.0 - MOUTH_DARKEST) * smoothstep(depth)
     attribute = mesh.color_attributes.new("Color", "BYTE_COLOR", "POINT")
     for i, value in enumerate(light):
         attribute.data[i].color = (value, value, value, 1.0)
@@ -1608,7 +1726,7 @@ def main():
     lid_fits = fit_lids(basemesh, body, shapes)
 
     finish_body(basemesh)
-    proxies["Mouth"] = make_mouth(rig, proxies, shapes)
+    proxies["Mouth"] = make_mouth(rig, proxies, shapes, basemesh.data)
     parts = dict(proxies, Body=basemesh)
     rig.name = rig.data.name = "Armature"
     bake_vertex_ao(parts["Body"], body_zones(parts["Body"], rig, coords(proxies["Eyebrows"].data)))
