@@ -8,7 +8,8 @@ extends GutTest
 ## The camera cuts from beside the model, and from far off, to distances on
 ## both sides of every hand-over. What is drawn is worked out from the nodes by
 ## Godot's own rule (_drawn), and, with a display (xvfb-run, not --headless),
-## also counted in triangles as rendered.
+## also counted in triangles as rendered: a level whole, not thinned out by levels
+## of detail that the import made (#315).
 
 const BASE_BODY := preload("res://scenes/characters/base_body.tscn")
 const OAK := "res://assets/trees/oak.scn"
@@ -25,7 +26,6 @@ func before_each() -> void:
 	_viewport = SubViewport.new()
 	_viewport.size = Vector2i(64, 64)
 	_viewport.own_world_3d = true
-	_viewport.mesh_lod_threshold = 0.0  # Without the import's own LODs, which thin a mesh out.
 	_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child_autofree(_viewport)
 	_camera = Camera3D.new()

@@ -12,6 +12,7 @@ extends CleanupTest
 ##   budget, lighter than the one before, skinned to the base body's rig and
 ##   carrying body shapes, but none that only move joints (#215). LOD0 thins
 ##   out to nothing in places. The file is quantized (#211).
+##   Its .import tells Godot to make no levels of detail of its own (#315).
 ## - Hair above the chin follows the head bone alone; below the collar it
 ##   follows the neck, the spine and the collarbones, not the head or the
 ##   arms. A beard on the face follows the head (#205).
@@ -126,9 +127,14 @@ func test_it_builds_each_style_and_the_strand_texture() -> void:
 		return
 	var files := Array(DirAccess.get_files_at(_built))
 	files.sort()
-	assert_eq(files, ["beard_sample.glb", "beard_sample.json", "hair_sample.glb", "hair_sample.json", "hair_strands.png"],
-			"a .glb and a sidecar per style, and the strand texture")
+	assert_eq(files, ["beard_sample.glb", "beard_sample.glb.import", "beard_sample.json", "hair_sample.glb",
+			"hair_sample.glb.import", "hair_sample.json", "hair_strands.png"],
+			"a .glb, its import settings and a sidecar per style, and the strand texture")
 	for id: String in [HAIR, BEARD]:
+		var import := ConfigFile.new()
+		assert_eq(import.load(_built.path_join(id + ".glb.import")), OK)
+		assert_eq(import.get_value("params", "meshes/generate_lods", true), false,
+				"%s brings its levels of detail: Godot makes none (#315)" % id)
 		var sidecar := _data(id, _built)
 		assert_eq(HairStyle.dict_problem(sidecar), "", "%s's sidecar is valid" % id)
 		assert_eq([sidecar.get("kind"), sidecar.get("fit"), sidecar.get("strands")],

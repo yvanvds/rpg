@@ -197,8 +197,16 @@ no hairstyle is cut from a bust any more, and #206 retired the bust cut
   12 m, LOD2 beyond), as the trees' LODs are. The levels have no margin and
   share one box, 2 m wider than the hair at rest so that it holds any pose
   (`LodLevels`, `scripts/world/lod_levels.gd`), so that one is always drawn:
-  with Godot's margins, none was after a camera cut to a hand-over (#309). The import makes no LODs of its own (`meshes/generate_lods`
-  off).
+  with Godot's margins, none was after a camera cut to a hand-over (#309).
+- **The import makes no levels of its own**: `build_hair.py` writes
+  `meshes/generate_lods=false` in each style's `.import`, and
+  `tools/check_asset.gd` checks it. Until #315 (2026-12-25) only the first three
+  styles had it, and Godot thinned the others out further with distance. At
+  1920 × 1080 that began at about 11 m with the setting "Model detail" on Medium,
+  and between 5 and 8 m on Low, where loose curls lost some of their hair far
+  off. It saved next to nothing: with twenty people in view, 1.5 to 20 m away,
+  at most 0.04 ms of GPU time a frame (RTX 5070 Laptop), about as much as the
+  runs differ among themselves.
 - **Triangle budget** (proposed in #202, approved by the owner on 2026-12-20
   with the look): LOD0 at most 25,000, LOD1 8,000, LOD2 2,500. Every level is
   made from the same clumps, with fewer rings and faces, and LOD2 with half
