@@ -7,7 +7,8 @@ extends GutTest
 ## - It lists exactly the cleaned models that are draft and have no
 ##   verdict; the verdicts it writes pass asset_queue.py's validation; a
 ##   reprompt without a note is refused; its tag buttons follow
-##   review_tags.json.
+##   review_tags.json. Approved models are listed only when asked for, are
+##   shown as the others are, and take no verdict (#353).
 ## - End to end, the scene loads a small cleaned model (made here in
 ##   Godot's own glTF writer, in the cleanup's layout: its albedo and
 ##   normal map PNGs beside it, referenced by URI, #147; and, when Blender is
@@ -209,6 +210,64 @@ func test_the_list_holds_exactly_the_draft_unreviewed_models() -> void:
 	assert_eq(model.glb, _path("assets/generated/two_images/brass_lantern_1.glb"))
 	assert_eq(data.source_image_path("two_images/brass_lantern_1"),
 		_path("asset_data/two_images/brass_lantern_1.png"))
+
+
+func test_approved_models_are_listed_only_when_asked_for() -> void:
+	var data := _data()
+	data.verdicts["two_images/brass_lantern_2"] = {"tag": "reroll", "date": "2026-12-15"}
+	assert_eq(data.models(false, true), ["two_images/brass_lantern_1", "two_images/brass_lantern_3"] as Array[String],
+		"the approved one joins the one to triage, the triaged one doesn't")
+	assert_eq(data.models(true, true).size(), 3, "both filters together")
+	var manifest: Dictionary = _read_json("tools/asset_manifest.json")
+	manifest.assets[LANTERN % [3, "_albedo.png"]].status = "draft"
+	_write_json("tools/asset_manifest.json", manifest)
+	assert_does_not_have(_data().models(true, true), "two_images/brass_lantern_3", "one file of it is not approved")
+
+
+func test_end_to_end_an_approved_model_is_shown_and_takes_no_verdict() -> void:
+	for n in [1, 3]:
+		_make_glb(_path("assets/generated/two_images/brass_lantern_%d.glb" % n))
+	var reviews := {"_comment": "", "verdicts": {"two_images/brass_lantern_3": {"tag": "keep", "note": "",
+		"in_source_image": false, "date": "2026-12-15", "files": [], "applied": "2026-12-15"}}}
+	_write_json("tools/asset_reviews.json", reviews)
+	var before := FileAccess.get_file_as_string(_path("tools/asset_reviews.json"))
+	var scene := await _scene(_data())
+	var toggle: CheckButton = scene.find_child("ShowApproved", true, false)
+	assert_false(toggle.button_pressed, "off at the start")
+	assert_does_not_have(scene.keys, "two_images/brass_lantern_3")
+	var waiting: String = scene.get_list_window().get_footer_note().text
+	assert_eq(waiting, "2 to triage")
+
+	toggle.button_pressed = true
+	var index: int = scene.keys.find("two_images/brass_lantern_3")
+	assert_gt(index, -1, "the switch lists it")
+	assert_eq(scene.current_key(), "two_images/brass_lantern_1", "the one shown stays shown")
+	assert_eq(scene.get_list().get_rows()[index].aside, "approved")
+	assert_eq(scene.get_list_window().get_footer_note().text, waiting, "it doesn't wait for a verdict")
+	scene.select_model(index)
+	assert_not_null(scene.get_model(), "it is shown")
+	assert_string_contains(_status(scene), "LOD0 of 2, 12 triangles")
+	_press_l(scene)
+	assert_string_contains(_status(scene), "LOD1 of 2", "L steps through its LODs")
+	assert_string_contains(scene.find_child("Current", true, false).text, "Approved, so it takes no verdict. Verdict: keep")
+
+	for button: Button in scene.tag_buttons.values():
+		assert_true(button.disabled, "%s is off" % button.text)
+	assert_true(scene.defect_picker.disabled)
+	assert_false(scene.note_field.editable)
+	assert_false(scene.in_source_toggle.visible)
+	scene.defect_picker.select(0)
+	scene.defect_picker.item_selected.emit(0)
+	assert_true(scene.cleanup_button.disabled, "a defect picked doesn't turn Cleanup on")
+	assert_string_contains(scene.give_verdict("drop"), "waiting for a verdict", "and a verdict is refused")
+	assert_ne(scene.give_defect(), "")
+	assert_eq(FileAccess.get_file_as_string(_path("tools/asset_reviews.json")), before, "nothing is written")
+
+	scene.select_model(0)
+	assert_false((scene.tag_buttons["keep"] as Button).disabled, "a draft still takes one")
+	assert_false(scene.defect_picker.disabled)
+	toggle.button_pressed = false
+	assert_does_not_have(scene.keys, "two_images/brass_lantern_3")
 
 
 # --- The verdicts ---------------------------------------------------------------

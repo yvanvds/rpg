@@ -51,7 +51,7 @@ var verdicts := {}
 ## The reviews file's _comment, kept as it is.
 var _comment := ""
 ## Every generated model of the manifest, draft or not, by key: {key, batch,
-## stem, glb (absolute), files (res://), draft, detailed}.
+## stem, glb (absolute), files (res://), draft, approved, detailed}.
 var _models := {}
 
 
@@ -89,11 +89,13 @@ func reload() -> String:
 ## The models to triage, by key, sorted: every generated model whose files
 ## are all draft and that has no verdict, or was rebuilt since (see
 ## [method was_rebuilt]); with [param with_triaged] also the others that
-## have one.
-func models(with_triaged := false) -> Array[String]:
+## have one, and with [param with_approved] the approved ones, which take no
+## verdict (#353).
+func models(with_triaged := false, with_approved := false) -> Array[String]:
 	var keys: Array[String] = []
 	for key: String in _models:
-		if _models[key].draft and (with_triaged or not verdicts.has(key) or was_rebuilt(key)):
+		var waits: bool = _models[key].draft and (with_triaged or not verdicts.has(key) or was_rebuilt(key))
+		if waits or (with_approved and _models[key].approved):
 			keys.append(key)
 	keys.sort()
 	return keys
@@ -108,8 +110,8 @@ func was_rebuilt(key: String) -> bool:
 
 
 ## The model [param key]: {key, batch, stem, glb (its absolute path), files
-## (its res:// files), draft, detailed (built by [constant DETAILED_TOOL])};
-## empty when there is none.
+## (its res:// files), draft and approved (whether all its files are),
+## detailed (built by [constant DETAILED_TOOL])}; empty when there is none.
 func model(key: String) -> Dictionary:
 	return _models.get(key, {})
 
@@ -156,7 +158,8 @@ func describe(tag: String) -> String:
 ## [param in_source_image] (the problem was already visible in the source
 ## image), dated today, and writes the verdicts at once. A verdict it
 ## already had moves to the end of its previous ones. Returns "" or why it
-## was refused (an unknown model or tag, a missing note), writing nothing.
+## was refused (an unknown or approved model, an unknown tag, a missing
+## note), writing nothing.
 func set_verdict(key: String, tag: String, note := "", in_source_image := false) -> String:
 	if not _models.has(key) or not _models[key].draft:
 		return "no cleaned model %s waiting for a verdict" % key
@@ -388,10 +391,11 @@ func _cleaned_models(assets: Dictionary) -> Dictionary:
 		var stem := "%s_%d" % [entry.id, int(entry.variant)]
 		var key := "%s/%s" % [entry.batch, stem]
 		var model: Dictionary = found.get(key, {key = key, batch = entry.batch, stem = stem, glb = "",
-			files = [] as Array[String], draft = true, detailed = false})
+			files = [] as Array[String], draft = true, approved = true, detailed = false})
 		model.files.append(path)
 		model.detailed = model.detailed or entry.tool == DETAILED_TOOL
 		model.draft = model.draft and entry.get("status") == "draft"
+		model.approved = model.approved and entry.get("status") == "approved"
 		if path.ends_with(".glb"):
 			model.glb = _abs(path)
 		found[key] = model

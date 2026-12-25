@@ -251,7 +251,11 @@ when its content doesn't fit.
   built again since its `keep` was applied ("rebuilt" beside it, #334). "Show
   triaged" lists the others with a verdict too (its tag beside it, and
   whether it was applied), so a verdict can be changed before
-  `apply-reviews` carries it out.
+  `apply-reviews` carries it out. "Show approved", off when the app starts,
+  lists the approved models too, with "approved" beside them (#353). They are
+  there to look at: the view, L and the triangles work as for the others, but
+  the tag buttons are off and no verdict is written. "N to triage" never
+  counts them.
 - **The view** (middle): the model's LOD0 in the painterly prop shader,
   with its albedo, normal map and condition mask, under the review light:
   `render_cleanup_review.gd`'s own code. Drag to turn it, scroll to zoom;
@@ -476,7 +480,7 @@ the recent sessions) replace the starting figures, an empty queue
 estimates zero, and the verdicts not applied yet are estimated apart.
 `tests/assets/test_asset_triage.gd` runs the triage app on a scratch project: it
 lists exactly the draft models with no verdict or built again since they were
-kept, shows a detailed prop in its own materials and steps through the levels
+kept, lists an approved one only when asked and refuses it a verdict, shows a detailed prop in its own materials and steps through the levels
 of detail its import made, the verdicts it writes pass
 `asset_queue.py`'s validation (byte for byte as it writes them), a
 `reprompt` without a note is refused, a tag added to `review_tags.json`
