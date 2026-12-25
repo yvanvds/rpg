@@ -1,23 +1,23 @@
 extends Node3D
 ## A walk on the built continent (#268; docs/design/world-building.md, "A walk on the
 ## continent"): its ground, its lakes, rivers and sea, and the game's own player.
-## There is nothing on it yet; the game itself is still played in the village.
+## Only grass grows on it yet (#283, #330); the game itself is still played in the village.
 ##
 ##     godot scenes/debug/world_walk.tscn
 ##     godot scenes/debug/world_walk.tscn -- --at mirrormere             # an id of the layout
 ##     godot scenes/debug/world_walk.tscn -- --at 1200,-300 --look 90    # x,z, and degrees from north over east
 ##     godot scenes/debug/world_walk.tscn -- --at ground_desert          # each ground, and where two meet (ground_places.gd)
 ##     godot scenes/debug/world_walk.tscn -- --world DIR
-##     godot scenes/debug/world_walk.tscn -- --grass                     # with 3D grass (#283)
+##     godot scenes/debug/world_walk.tscn -- --no-grass                  # the bare ground
 ##
 ## F flies (sprint is faster, jump rises) and lands again; P opens the list of places.
-## With --grass, G takes the grass away and brings it back.
+## G takes the grass away and brings it back.
 ## Without a built world it says how to build one.
 
 const BuiltRegions := preload("res://tools/worldgen/built_regions.gd")
 const BuiltWater := preload("res://tools/worldgen/built_water.gd")
 const GroundPlaces := preload("res://scripts/debug/ground_places.gd")
-const USAGE := "-- [--at PLACE|X,Z] [--look DEGREES] [--world DIR] [--grass]"
+const USAGE := "-- [--at PLACE|X,Z] [--look DEGREES] [--world DIR] [--no-grass]"
 const FLY := &"world_walk_fly"
 const PLACES := &"world_walk_places"
 const GRASS := &"world_walk_grass"
@@ -33,8 +33,6 @@ const ABOVE := 0.5
 const FALLEN := 2.0
 ## Deeper than this under the sea one does not start on foot.
 const WADE := 1.2
-## Where one starts with grass.
-const MEADOW := GroundPlaces.PREFIX + "meadow"
 const LIST_SIZE := Vector2(380, 460)
 
 ## Where the world is built, and the layout with its places.
@@ -44,9 +42,8 @@ const LIST_SIZE := Vector2(380, 460)
 @export var start := ""
 ## Degrees from north over east; as the place has it if not a number.
 @export var look := NAN
-## With 3D grass on the grassland (#283), which the owner has not judged yet. One starts on it
-## unless [member start] says otherwise.
-@export var with_grass := false
+## With grass on the ground.
+@export var with_grass := true
 ## How fast flying is, in m/s, and how many times that with sprint.
 @export var fly_speed := 60.0
 @export var fly_sprint := 5.0
@@ -95,8 +92,6 @@ func _ready() -> void:
 				% [ProjectSettings.globalize_path(world), BuiltRegions.problem_of(facts), BUILD_COMMANDS.split("\n")[1]]
 	if problem.is_empty():
 		_read_places()
-		if start.is_empty() and with_grass:
-			start = MEADOW
 		if start.is_empty():
 			start = place_ids()[0]
 		elif _coordinates(start) == Vector2.INF and not start in place_ids():
@@ -259,9 +254,9 @@ func _move_in_flight(delta: float) -> void:
 
 
 func _read_arguments(args: PackedStringArray) -> void:
-	with_grass = "--grass" in args
-	if with_grass:
-		args.remove_at(args.find("--grass"))
+	with_grass = not "--no-grass" in args
+	if not with_grass:
+		args.remove_at(args.find("--no-grass"))
 	for i in range(0, args.size(), 2):
 		var value := args[i + 1] if i + 1 < args.size() else ""
 		if args[i] == "--at" and not value.is_empty():

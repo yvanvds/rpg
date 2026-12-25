@@ -428,7 +428,7 @@ The owner's direction of 2026-12-23 (#276). The grounds themselves follow it sin
 each kind is [a mix of several textures](#how-a-ground-is-mixed). What is **not built yet**:
 the land still decides what lies where by the simple rules of
 [The ground's regions](#the-grounds-regions) (#306), and beds and coasts are the same
-everywhere (#307). [The grass](#the-grass) (#283) waits for the owner's judgement. What a single
+everywhere (#307). What a single
 material should look like is in [Painterly, for a material](art-direction.md#painterly-for-a-material).
 
 - **Variation is what matters most**, on every kind of terrain. A kind of ground is
@@ -445,6 +445,8 @@ material should look like is in [Painterly, for a material](art-direction.md#pai
 - **Grassland**: the ground is soil, without painted blades. The grass is 3D and
   stands on it, mostly short, with knee-high patches here and there. Beyond the
   distance at which grass is drawn, the ground takes on its colour.
+- **Other grounds that show green have separate tufts**, with bare ground between them, never a thin
+  lawn (#330).
 
 #### How a ground is mixed
 
@@ -476,8 +478,8 @@ and its textures**.
 
 `painted` lists the grounds that the regions are painted with, and says for each which
 `family` it is, how `bare` that is (0 to 1), and its colour `afar`, for what grows there, with
-an `afar_strength`: grassland and the plains have the colour of grass from afar. `grass` (0 to 1) says how much of
-[the grass](#the-grass) stands on it. The settings of a family:
+an `afar_strength`: grassland and the plains have the colour of grass from afar. `grass` (0 to 1) says how much
+grass stands on it, and `tufts` that it stands in [tufts](#tufts-on-the-other-grounds) and of which kind. The settings of a family:
 
 | Setting | What it does |
 | ------- | ------------ |
@@ -550,7 +552,7 @@ changes clearly also counts where the ground gets more detail as one comes neare
   where scree or grassland meets rock, from the air, is that at or just over the 16.7 ms of
   [the floor](art-direction.md#ambition-and-hardware). With SDFGI the mountains take 16 to
   20 ms from the air on the laptop itself. And that is of a world
-  with nothing on the ground. [Grass](#the-grass) adds 0.2 to 1.1 ms there on Medium; measure it again when there are trees.
+  with nothing on the ground. [Grass](#the-grass) adds 0.2 to 1.1 ms there on Medium, and [tufts](#tufts-on-the-other-grounds) up to 0.4 ms; measure it again when there are trees.
 - **What makes it dearer** is how many layers and families show in a pixel. The beach, the grassland
   and the mountain cost what they did with #311, 0 to 0.4 ms more at the defaults because there are
   more families round them; rock and grassland from the air takes 0.8 ms more, because
@@ -593,10 +595,11 @@ shader or the mix, both should stay near those of the table [above](#how-a-groun
 
 ### The grass
 
-3D grass on the grassland of the open world (#283). **The owner has not judged it yet**, so it is only
-there when asked for: `scenes/debug/world_walk.tscn -- --grass`. The owner's direction: mostly short, with
-patches to the knee here and there, and "fine grained randomisation". No asset file is part of it: the
-meshes are made by a script, and the rest is numbers.
+3D grass on the grassland of the open world (#283), and in [tufts](#tufts-on-the-other-grounds) on the
+other grounds that show green (#330). **The owner approved the grass of the grassland** on 2026-12-25
+("grass looks great"), so it is there by default; the tufts wait for the owner's judgement. The owner's
+direction: mostly short, with patches to the knee here and there, and "fine grained randomisation". No
+asset file is part of it: the meshes are made by a script, and the rest is numbers.
 
 - **The land says where it stands** ([`GrassMap`](../../scripts/world/grass_map.gd)): on the grounds whose
   `grass` in [the mix](#how-a-ground-is-mixed) says so, not in water nor within 3 m of it, thinner on slopes from 26°
@@ -666,8 +669,68 @@ With MSAA 8× nearly nothing is left of it (0.1 %). With contact shadows on, as 
 but it can't be used there: those shadows are as long in pixels, so half as long in the picture it
 compares with. Frame by frame, with the camera still, about as many pixels jump as with the defaults.
 
-**Not solved yet**: the dry plains and the heath have no grass of their own. Only the player bends
-it, not NPCs.
+**Not solved yet**: only the player bends it, not NPCs.
+
+#### Tufts on the other grounds
+
+The owner on 2026-12-25: "other terrains which show greenery mixed with brown or yellow [...] have no grass
+at all. Maybe grass should exist there, but more sparse, like only some tufts?" So those grounds have
+separate tufts (#330), as [the mix](#how-a-ground-is-mixed) says: `grass` is the share of the places,
+one on every 56 × 56 cm, that has a tuft where the ground is green, and `tufts` the kind.
+
+| Ground | Tufts | Why |
+| - | - | - |
+| Plains | many, 12 to 46 cm, straw and dull green, some with seed heads | dry open land |
+| Heath | many, 12 to 42 cm, stiff and brownish | rough land |
+| Floor of leaf wood, of fir wood | few, 10 to 30 cm, dark | little light; the trees are still to come |
+| Bare earth, also the banks of rivers from 3 m off the water | few, 8 to 26 cm | poor soil |
+| Scree and rock | few, 7 to 22 cm, on the turf in the cracks, none from 42° | hardly any soil |
+| Beach, desert, desert pan, river stones, snow | none | they show no green |
+
+- **A tuft stands where the ground shows green**: on the patches of the layer that its kind names (`on`),
+  which the GPU works out as the ground's shader does; elsewhere only a few do (`strays`).
+- **It is a clump of many blades**, high in the middle and leaning out. The 64 cells of the four grids on
+  its 56 cm all go to it, so it is full near by, and far away one of them is left, with
+  wider blades. So it costs no cells that are not used, and is seen as far as the grass is.
+- **From grassland into another ground** the sward thins out over the whole stretch where both are painted, in
+  patches, and gets shorter and drier, while the tufts of the other ground set in.
+- **The ground keeps its own look**: the tufts take their colour from their kind and from the light, shade and
+  hue of the ground there, and go over into the ground's colour from afar as they get smaller.
+
+The settings of a kind, under `tufts` in the file:
+
+| Setting | What it does |
+| ------- | ------------ |
+| `on`, `strays` | the texture of the layer on whose patches it stands, and how many of its tufts stand elsewhere |
+| `high`, `wide` | the lowest and highest, and the narrowest and widest (from its middle), in metres |
+| `full`, `blade` | how many of its blades the widest has, and how wide a blade is, against the grassland's |
+| `lean`, `sways` | how far the blades lean out, and how much they give to the wind |
+| `fresh`, `old` | the colours between which each tuft has its own |
+| `dry`, `heads` | the share of its blades that is straw, and of the tufts that has seed heads |
+
+**What they cost**, of the GPU, without → with, in ms a frame, median of 3 runs by turns (2026-12-25, the owner's
+laptop; the settings are those of [the grass](#the-grass)):
+
+| | Low | Medium | High | Ultra | The owner's, 2560 × 1440 |
+| - | - | - | - | - | - |
+| Plains, eye level | 2.5 → 2.5 | 4.8 → 5.2 | 10.2 → 11.0 | 16.0 → 17.7 | 17.9 → 18.8 |
+| Plains, feet | 2.1 → 2.1 | 3.5 → 3.6 | 7.7 → 8.0 | 12.1 → 12.8 | 14.4 → 14.9 |
+| Plains, 50 m up | 3.1 → 3.1 | 6.9 → 7.0 | 13.0 → 13.3 | 18.8 → 19.5 | 22.6 → 22.7 |
+| Heath, eye level | 2.8 → 2.7 | 5.3 → 5.6 | 11.3 → 12.1 | 17.0 → 18.4 | 19.7 → 20.4 |
+| Heath, feet | 2.5 → 2.5 | 4.3 → 4.5 | 9.2 → 9.6 | 13.7 → 14.8 | 16.8 → 17.4 |
+| Heath, 50 m up | 3.0 → 3.0 | 6.4 → 6.4 | 12.2 → 12.3 | 17.9 → 18.3 | 21.6 → 21.6 |
+| Leaf wood, eye level | 1.9 → 2.0 | 3.7 → 3.8 | 8.3 → 8.4 | 13.2 → 13.4 | 14.5 → 14.7 |
+| Fir wood, eye level | 2.9 → 2.9 | 5.9 → 6.0 | 11.7 → 11.9 | 17.9 → 18.5 | 20.4 → 20.6 |
+| Bare earth, eye level | 2.7 → 2.7 | 5.2 → 5.2 | 11.4 → 11.4 | 17.3 → 17.4 | 19.7 → 19.7 |
+| Scree, eye level | 3.4 → 3.3 | 5.9 → 6.0 | 13.3 → 14.5 | 18.9 → 20.4 | 23.0 → 24.1 |
+| Rock, eye level | 2.6 → 2.6 | 4.4 → 4.4 | 12.4 → 12.4 | 18.2 → 18.2 | 22.4 → 22.3 |
+
+**How calm they are**, measured as the grass is: 0.1 % of the pixels flicker on the plains, 0.2 % on the heath and
+the scree, and at most 0.1 % on the others. Where grassland meets heath it is 1.1 %, as on the grassland; the wider
+the sward's thinning out, the more it is.
+
+**Not solved yet**: tufts throw no shadows, and right beside a river, where the moss is greenest, nothing grows, for grass
+keeps 3 m from the water.
 
 ### The water
 
@@ -888,19 +951,17 @@ godot --path . scenes/debug/world_walk.tscn                              # at Mo
 godot --path . scenes/debug/world_walk.tscn -- --at mirrormere           # at a place of the layout
 godot --path . scenes/debug/world_walk.tscn -- --at 1200,-300 --look 90  # at x,z, looking east
 godot --path . scenes/debug/world_walk.tscn -- --at ground_desert        # at one of the grounds, or where two meet
-godot --path . scenes/debug/world_walk.tscn -- --grass                   # with 3D grass (#283)
+godot --path . scenes/debug/world_walk.tscn -- --no-grass                # the bare ground
 ```
 
 A development scene (#268), apart from the village: the built ground with its water,
-and the game's own player and controls. Nothing grows or stands on it yet, but for the grass that
-one can ask for. Without a built world it says which commands build one.
+and the game's own player and controls. Only [grass](#the-grass) grows on it yet. Without a built world it says which commands build one.
 
 - **Every fixed point and feature of the layout is a place**, by its id: the highest
   peak of a range, the shore of a lake or a coast, the bank of a river halfway, and of
   the others the middle. **P** opens the list of them. The places to
   [look at the grounds](#pictures-of-the-grounds) are at its end.
-- **`--grass`** has [the grass](#the-grass) wherever grassland is, and starts in a meadow; G takes it
-  away and brings it back.
+- **G takes the grass away** and brings it back; with `--no-grass` there is none.
 - **F flies**, at 60 m/s where the camera looks, and 300 m/s with sprint; jump rises.
   F again lands, or floats where the water is deep. Past the last region there is no ground, so there one flies by itself.
 - **[`GroundHeight`](../../scripts/world/ground_height.gd)** gives the height of the

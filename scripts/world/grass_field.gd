@@ -1,7 +1,7 @@
 class_name GrassField
 extends Node3D
-## Grass on the ground of the open world, round the camera (#283; docs/design/world-building.md,
-## "The grass"). Where it stands and how high it is says [GrassMap], which this node keeps round
+## Grass on the ground of the open world, round the camera (#283, #330; docs/design/world-building.md,
+## "The grass"): the sward of the grassland, and the tufts of other grounds. Where it stands and how high it is says [GrassMap], which this node keeps round
 ## the camera. Which tufts the camera sees is worked out on the GPU, each frame, by
 ## scenes/world/grass_tufts.glsl, straight into the MultiMeshes that scenes/world/grass.gdshader
 ## draws. So a tuft that isn't seen costs nearly nothing, and nothing of it is on the CPU.
@@ -73,7 +73,9 @@ var _seed := 1
 var _material := ShaderMaterial.new()
 var _land: ImageTexture
 var _growth: ImageTexture
+var _grounds: ImageTexture
 var _look := {}
+var _tufts := PackedByteArray()
 var _finer := 1.0
 ## The tufts near by, farther away and far away, and the stems: a mesh, a MultiMesh and an instance
 ## of each, and for how many there is room.
@@ -86,6 +88,7 @@ var _shader := RID()
 var _pipeline := RID()
 var _sampler := RID()
 var _field := RID()
+var _kinds := RID()
 var _sets: Array[RID] = []
 
 
@@ -116,14 +119,16 @@ func _enter_tree() -> void:
 
 ## Grows the grass on [param terrain], which is in the tree and has the grounds of [GroundMix] on
 ## it, round [param camera].
-func begin(terrain: Terrain3D, water: WaterLevel, camera: Camera3D, random_seed := 1) -> void:
+func begin(terrain: Terrain3D, water: WaterLevel, camera: Camera3D, random_seed := 1, mix := GroundMix.read()) -> void:
 	_terrain = terrain
 	_camera = camera
 	_seed = random_seed
-	map = GrassMap.new(terrain, water, random_seed)
-	_look = GroundMix.look_of_grass()
+	map = GrassMap.new(terrain, water, random_seed, mix)
+	_look = GroundMix.look_of_grass(mix)
+	_tufts = GroundMix.tufts(mix).to_byte_array()
 	_land = ImageTexture.create_from_image(_land_image())
-	_growth = ImageTexture.create_from_image(_growth_image())
+	_growth = ImageTexture.create_from_image(_bytes_image(map.growth))
+	_grounds = ImageTexture.create_from_image(_bytes_image(map.grounds))
 	_set_quality()
 
 
@@ -215,8 +220,8 @@ func _make_lists() -> void:
 		RenderingServer.instance_geometry_set_cast_shadows_setting(instance, RenderingServer.SHADOW_CASTING_SETTING_OFF)
 		_lists.append(list)
 		_instances.append(instance)
-	RenderingServer.call_on_render_thread(_set_up.bind(_lists.duplicate(), _land.get_rid(), _growth.get_rid(),
-			(_terrain.material.get(&"_shader_parameters").variation as Texture2D).get_rid(), COMPUTE.get_spirv()))
+	RenderingServer.call_on_render_thread(_set_up.bind(_lists.duplicate(), _land.get_rid(), _growth.get_rid(), _grounds.get_rid(),
+			(_terrain.material.get(&"_shader_parameters").variation as Texture2D).get_rid(), _tufts, COMPUTE.get_spirv()))
 
 
 func _free_lists() -> void:
@@ -275,7 +280,7 @@ func _numbers() -> PackedByteArray:
 
 # -- On the renderer's thread ----------------------------------------------------
 
-func _set_up(lists: Array[RID], land: RID, growth: RID, variation: RID, code: RDShaderSPIRV) -> void:
+func _set_up(lists: Array[RID], land: RID, growth: RID, grounds: RID, variation: RID, kinds: PackedByteArray, code: RDShaderSPIRV) -> void:
 	var device := RenderingServer.get_rendering_device()
 	_shader = device.shader_create_from_spirv(code)
 	_pipeline = device.compute_pipeline_create(_shader)
@@ -286,9 +291,11 @@ func _set_up(lists: Array[RID], land: RID, growth: RID, variation: RID, code: RD
 	state.repeat_v = RenderingDevice.SAMPLER_REPEAT_MODE_REPEAT
 	_sampler = device.sampler_create(state)
 	_field = device.uniform_buffer_create(FIELD_BYTES)
+	_kinds = device.uniform_buffer_create(kinds.size(), kinds)
 	var given: Array[RDUniform] = [_uniform(RenderingDevice.UNIFORM_TYPE_UNIFORM_BUFFER, 0, [_field])]
-	for texture: RID in [land, growth, variation]:
+	for texture: RID in [land, growth, variation, grounds]:
 		given.append(_uniform(RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, given.size(), [_sampler, RenderingServer.texture_get_rd_texture(texture)]))
+	given.append(_uniform(RenderingDevice.UNIFORM_TYPE_UNIFORM_BUFFER, given.size(), [_kinds]))
 	var made: Array[RDUniform] = []
 	for list in lists:
 		made.append(_uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, made.size(), [RenderingServer.multimesh_get_command_buffer_rd_rid(list)]))
@@ -311,7 +318,7 @@ static func _uniform(type: RenderingDevice.UniformType, binding: int, ids: Array
 func _take_down() -> void:
 	var device := RenderingServer.get_rendering_device()
 	# The set of the lists went with them.
-	for rid: RID in _sets + [_field, _sampler, _pipeline, _shader]:
+	for rid: RID in _sets + [_field, _kinds, _sampler, _pipeline, _shader]:
 		if rid.is_valid() and (not rid in _sets or device.uniform_set_is_valid(rid)):
 			device.free_rid(rid)
 	_sets.clear()
@@ -341,12 +348,13 @@ func _list_tufts(numbers: PackedByteArray, grids: Array[PackedFloat32Array]) -> 
 
 func _show_map() -> void:
 	_land.update(_land_image())
-	_growth.update(_growth_image())
+	_growth.update(_bytes_image(map.growth))
+	_grounds.update(_bytes_image(map.grounds))
 
 
 func _land_image() -> Image:
 	return Image.create_from_data(GrassMap.SIZE, GrassMap.SIZE, false, Image.FORMAT_RGBAF, map.land.to_byte_array())
 
 
-func _growth_image() -> Image:
-	return Image.create_from_data(GrassMap.SIZE, GrassMap.SIZE, false, Image.FORMAT_RGBA8, map.growth)
+static func _bytes_image(bytes: PackedByteArray) -> Image:
+	return Image.create_from_data(GrassMap.SIZE, GrassMap.SIZE, false, Image.FORMAT_RGBA8, bytes)

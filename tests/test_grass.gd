@@ -2,7 +2,8 @@ extends GutTest
 ## The grass of the open world (GrassMap and GrassField, #283) on a small ground that this
 ## test makes: a meadow of 256 x 256 m with a pond in a hollow, a hill with steep sides, and rock.
 ## The grass stands on the surface, keeps off rock, water and steep slopes, is short with tall
-## patches, and is the same for the same seed; and the field follows the graphics settings.
+## patches, and is the same for the same seed; and the field follows the graphics settings. On the rock
+## it stands in tufts (#330).
 ##
 ## Where each tuft stands is worked out on the GPU by scenes/world/grass_tufts.glsl, from this map
 ## alone; tests/assets/test_world_walk.gd looks at those where there is one.
@@ -148,6 +149,69 @@ func test_it_stands_only_on_grounds_that_have_grass() -> void:
 	assert_eq(look.turf_field, Vector4(0, 1, 0, 0), "and stands where the turf lies, the second layer here")
 
 
+func test_the_map_says_which_grounds_have_tufts() -> void:
+	var ids := GroundMix.grounds()
+	for x in range(5, 120, 5):
+		var meadow := GrassMap.texel(Vector2i(x, int(ROCK_Z / SPACING)))
+		assert_eq(Array(_map.grounds.slice(meadow, meadow + 4)), [ids.find("grassland"), 0, 0, 0], "grass covers it")
+		var rock := GrassMap.texel(Vector2i(x, int(ROCK_Z / SPACING) + 1))
+		assert_eq(Array(_map.grounds.slice(rock, rock + 4)), [ids.find("rock"), 0, 0, 1], "tufts")
+		assert_gt(_map.land[rock + 3], 0.9)
+	# A ground without a value for it has none.
+	var mix := GroundMix.read()
+	mix.painted.rock.erase("grass")
+	var bare := GrassMap.new(_terrain, _water, 1, mix)
+	bare.move_to(Vector3(128, 0, 128))
+	bare.work()
+	assert_eq(bare.grounds[GrassMap.texel(Vector2i(50, 110)) + 3], 0)
+	for vertex: Vector2i in [Vector2i(12, 20), Vector2i(60, 64), Vector2i(100, 90)]:
+		var at := GrassMap.texel(vertex)
+		assert_eq(bare.growth.slice(at, at + 4), _map.growth.slice(at, at + 4), "the meadow is the same")
+
+
+func test_the_tufts_of_a_ground_are_its_settings() -> void:
+	var mix := {
+		"painted": {"meadow": {"family": "soil", "grass": 1.0}, "moor": {"family": "soil", "bare": 0.5, "grass": 0.25, "tufts": "wiry", "afar": [0, 1, 0], "afar_strength": 0.5},
+			"sand": {"family": "sand"}},
+		"tufts": {"wiry": {"on": "moss", "strays": 0.1, "high": [0.1, 0.3], "wide": [0.05, 0.2], "fresh": [1, 0, 0], "blade": 0.5, "sways": 0.4}},
+		"families": {"sand": {"layers": [{"texture": "sand_firm"}]}, "soil": {"layers": [{"texture": "soil_firm"}, {"texture": "soil_turf"},
+			{"texture": "moss", "cover": 0.5, "sizes": [3, 0, 4, 0, 0], "bare": -1.0}]}},
+	}
+	var assets: Terrain3DAssets = load(GroundMix.TEXTURES)
+	assert_eq(GroundMix.problems(mix, assets), PackedStringArray())
+	var got := GroundMix.tufts(mix)
+	assert_eq(got.size(), GroundMix.MAX_PAINTED * GroundMix.TUFTS_SIZE)
+	for at in got.size():
+		if at / GroundMix.TUFTS_SIZE != 1 and got[at] != Vector4.ZERO:
+			fail_test("only the moor has tufts, not %d" % (at / GroundMix.TUFTS_SIZE))
+	var moor := got.slice(GroundMix.TUFTS_SIZE, 2 * GroundMix.TUFTS_SIZE)
+	assert_almost_eq(moor[0], Vector4(0.25, 0.1, 0.5, 0.6), Vector4.ONE * 0.001, "half of the moss is on more than the mean, and there is less on bare ground")
+	assert_almost_eq(moor[1], Vector4(0, 0.8, 0, 0), Vector4.ONE * 0.001)
+	assert_eq(moor[2], Vector4(0, 0, 1, 0), "the moss is the third layer")
+	assert_eq(moor[4], Vector4(1, 0, 0, 0.5))
+	var painted_as: PackedVector4Array = GroundMix.parameters(mix, assets).painted_as
+	assert_eq([painted_as[0].w, painted_as[1].w], [1.0, 0.0], "only under the sward the ground takes on its colour at once")
+	mix.painted.moor.tufts = "soft"
+	mix.tufts.wiry.length = 2
+	var problems := Array(GroundMix.problems(mix, assets))
+	assert_eq(problems.size(), 2)
+	assert_string_contains(problems[0] + problems[1], "no known tufts: \"soft\"")
+	assert_string_contains(problems[0] + problems[1], "unknown setting: length")
+
+
+func test_the_shader_takes_the_tufts_as_they_are_given() -> void:
+	var tufts := FileAccess.get_file_as_string("res://scenes/world/grass_tufts.glsl")
+	var ground := tufts.get_slice("struct Ground {", 1).get_slice("};", 0)
+	assert_eq(ground.count("\tvec4 "), GroundMix.TUFTS_SIZE)
+	assert_string_contains(tufts, "Ground kinds[%d];" % GroundMix.MAX_PAINTED)
+	assert_string_contains(tufts, "const float SQUARE = %.2f;" % (GrassField.PITCH * (1 << (GrassField.LEVELS - 1))))
+	# As the ground's shader lays the layer on which they stand.
+	var code := FileAccess.get_file_as_string("res://scenes/world/ground.gdshader")
+	for line: String in ["clamp(1.0 + 0.4 * %snoise2.x + 0.3 * %snoise3.z, 0.25, 1.75)", "clamp(1.0 + 0.45 * %snoise3.w, 0.3, 1.7)", "mat4(%snoise0, %snoise1.yzwx, %snoise2.wxyz, %snoise3.zwxy)"]:
+		assert_string_contains(code, line.replace("%s", ""))
+		assert_string_contains(tufts, line.replace("%s", "n."))
+
+
 func test_it_is_mostly_short_with_tall_patches_where_it_is_damp() -> void:
 	var tall := 0
 	var count := 0
@@ -271,9 +335,9 @@ func test_the_grass_varies_as_the_ground_does() -> void:
 	assert_string_contains(ground, "vary_far : hint_range(0.0, 1.0) = %.2f;" % GroundMix.VARY.y)
 	# And the shader of the ground itself, which mixes them with its smaller ones.
 	var code := FileAccess.get_file_as_string("res://scenes/world/ground.gdshader")
-	for line: String in ["vec4 noise3 = noise_at(place / 97.0);", "vec4 noise2 = noise_at(turned_by(place, 1.3) / 29.0);",
-			"vec4 noise1 = noise_at(turned_by(place, 2.6) / 7.3);",
-			"vec4 noise0 = 0.7071 * (noise_at(turned_by(place, 0.4) / 2.3) + noise_at(turned_by(place, 1.9) / 3.1).yzwx);"]:
+	for line: String in ["noise3 = noise_at(place / 97.0);", "noise2 = noise_at(turned_by(place, 1.3) / 29.0);",
+			"noise1 = noise_at(turned_by(place, 2.6) / 7.3);",
+			"noise0 = 0.7071 * (noise_at(turned_by(place, 0.4) / 2.3) + noise_at(turned_by(place, 1.9) / 3.1).yzwx);"]:
 		assert_string_contains(code, line)
 		assert_string_contains(tufts, line)
 

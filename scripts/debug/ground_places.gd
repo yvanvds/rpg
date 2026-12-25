@@ -1,7 +1,7 @@
 extends RefCounted
 ## Where to look at the grounds of the continent (#305; docs/design/world-building.md, "How a
 ## ground is mixed"): one place for each, where it lies all round, and one on the common
-## borders between two. "meadow" is grassland too, where the grass (#283) stands high. They are in the list of places of the walk on the continent, and
+## borders between two. "meadow" is grassland too, where the grass stands high. They are in the list of places of the walk on the continent, and
 ## tools/render_grounds.gd takes its pictures there.
 
 ## Before a place's id in the walk: [code]world_walk.tscn -- --at ground_desert[/code].

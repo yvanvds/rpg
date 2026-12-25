@@ -1,13 +1,14 @@
 class_name GrassMap
 extends RefCounted
 ## Where the grass of the open world stands, how high it is, how damp its ground is, and where
-## flowers grow (#283; docs/design/world-building.md, "The grass"): the rules, worked out for
+## flowers grow (#283, #330; docs/design/world-building.md, "The grass"): the rules, worked out for
 ## each vertex of the ground, 2 m apart, in a square window that moves along with the camera.
 ## [GrassField] draws the grass from it, and needs no other maps.
 ##
 ## The land decides: grass stands on the grounds whose "grass" in data/world/ground_mix.json says
-## so, not on steep slopes and not in or right beside water. It is short, and tall in patches:
-## most where it is damp, in hollows and along water. The same seed gives the same grass
+## so, not on steep slopes and not in or right beside water. Where it covers the ground it is short, and
+## tall in patches: most where it is damp, in hollows and along water. On other grounds it stands in tufts,
+## and there the map says only which ground is painted: the GPU works out each tuft. The same seed gives the same grass
 ## everywhere, in whatever order the window came there.
 ##
 ## The window is a torus: a place always has the same texel, so that moving on only
@@ -29,9 +30,12 @@ const HOLLOW := 1.1
 ## Four floats for each vertex: the height of the ground, how much it rises to the east and to the
 ## south in a metre, and how much of the grass is allowed there: not in water nor on steep slopes.
 var land := PackedFloat32Array()
-## Four bytes for each: the share of the ground that is painted with grassland, how tall the grass
+## Four bytes for each: how much of the ground is covered with grass, as grassland is, how tall that
 ## is (0 short, 255 tall), how damp it is, and how many flowers there are.
 var growth := PackedByteArray()
+## Four bytes for each: the numbers of the two grounds that are painted there, how much there is of the
+## second, and 1 where either has grass in tufts.
+var grounds := PackedByteArray()
 ## Metres from vertex to vertex.
 var spacing := 2.0
 ## Which blocks are to be worked out still.
@@ -39,8 +43,9 @@ var waiting := 0
 
 var _terrain: Terrain3D
 var _water: WaterLevel
-## A ground's number -> its share of grass.
+## A ground's number -> its share of grass, if that covers it, and 1 if it has tufts instead.
 var _grass := PackedFloat32Array()
+var _tufts := PackedByteArray()
 var _patches := FastNoiseLite.new()
 var _regions := FastNoiseLite.new()
 var _flowers := FastNoiseLite.new()
@@ -62,8 +67,12 @@ func _init(terrain: Terrain3D, water: WaterLevel, random_seed := 1, mix := Groun
 	_water = water
 	spacing = terrain.vertex_spacing
 	for id: String in GroundMix.grounds(mix):
-		_grass.append(mix.painted[id].get("grass", 0.0))
+		var amount: float = mix.painted[id].get("grass", 0.0)
+		var covers := GroundMix.is_sward(mix.painted[id])
+		_grass.append(amount if covers else 0.0)
+		_tufts.append(int(amount > 0.0 and not covers))
 	_grass.resize(GroundMix.MAX_PAINTED)
+	_tufts.resize(GroundMix.MAX_PAINTED)
 	for noise: Array in [[_patches, 21.0, 3], [_regions, 140.0, 2], [_flowers, 26.0, 3]]:
 		noise[0].seed = random_seed * 3 + noise[2]
 		noise[0].noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
@@ -71,6 +80,7 @@ func _init(terrain: Terrain3D, water: WaterLevel, random_seed := 1, mix := Groun
 		noise[0].fractal_octaves = noise[2]
 	land.resize(SIZE * SIZE * 4)
 	growth.resize(SIZE * SIZE * 4)
+	grounds.resize(SIZE * SIZE * 4)
 	_blocks.resize(BLOCKS * BLOCKS)
 	_blocks.fill(NOWHERE)
 	for z in range(-BLOCKS / 2, BLOCKS / 2):
@@ -235,6 +245,7 @@ func _grow(begun: _Begun, z: int) -> void:
 		var height := heights[here]
 		land[at + 3] = 0.0
 		growth.encode_u32(at, 0)
+		grounds.encode_u32(at, 0)
 		if not is_finite(height):
 			continue
 		land[at] = height
@@ -244,8 +255,16 @@ func _grow(begun: _Begun, z: int) -> void:
 		land[at + 2] = south
 		place.x = vertex.x * spacing
 		place.z = vertex.y * spacing
-		var grown := _painted(data, place)
+		var base := data.get_control_base_id(place) & 31
+		var upper := data.get_control_overlay_id(place) & 31
+		var blend := data.get_control_blend(place) if base != upper else 0.0
+		var grown := lerpf(_grass[base], _grass[upper], blend)
+		var in_tufts := _tufts[base] == 1 or _tufts[upper] == 1 and blend > 0.0
 		growth[at] = roundi(255.0 * grown)
+		grounds[at] = base
+		grounds[at + 1] = upper
+		grounds[at + 2] = roundi(255.0 * blend)
+		grounds[at + 3] = int(in_tufts)
 		var slope := rad_to_deg(atan(sqrt(east * east + south * south)))
 		var allowed := 1.0 - smoothstep(SLOPE.x, SLOPE.y, slope)
 		var to_water := _to_water(wet, side, here)
@@ -254,7 +273,7 @@ func _grow(begun: _Begun, z: int) -> void:
 		if to_water <= 1.5:
 			allowed = 0.0
 		land[at + 3] = allowed
-		if grown <= 0.0 or allowed <= 0.0:
+		if grown <= 0.0 and not in_tufts or allowed <= 0.0:
 			continue
 
 		var around := 0.0
@@ -264,19 +283,14 @@ func _grow(begun: _Begun, z: int) -> void:
 		var by_water := 1.0 - smoothstep(2.0, BY_WATER + 0.5, to_water)
 		var region := _regions.get_noise_2d(place.x, place.z)
 		var damp := clampf(maxf(0.42 + 0.5 * hollow + 0.5 * region - slope / 90.0, 0.85 * by_water), 0.0, 1.0)
+		growth[at + 2] = roundi(255.0 * damp)
+		if grown <= 0.0:
+			continue
 		var patch := _patches.get_noise_2d(place.x, place.z)
 		var tall := smoothstep(0.4, 0.62, 0.8 * patch + 1.15 * (damp - 0.42) + 0.08)
 		growth[at + 1] = roundi(255.0 * tall)
-		growth[at + 2] = roundi(255.0 * damp)
 		var flowers := smoothstep(0.12, 0.5, _flowers.get_noise_2d(place.x, place.z) + 0.3 * region)
 		growth[at + 3] = roundi(255.0 * flowers)
-
-
-## The share of the ground at a vertex that is painted with grounds on which grass stands.
-func _painted(data: Terrain3DData, place: Vector3) -> float:
-	var base := _grass[data.get_control_base_id(place) & 31]
-	var upper := _grass[data.get_control_overlay_id(place) & 31]
-	return base if base == upper else lerpf(base, upper, data.get_control_blend(place))
 
 
 ## How many vertices it is to the nearest that is under water; INF if that is far.
