@@ -1,0 +1,295 @@
+class_name GrassMap
+extends RefCounted
+## Where the grass of the open world stands, how high it is, how damp its ground is, and where
+## flowers grow (#283; docs/design/world-building.md, "The grass"): the rules, worked out for
+## each vertex of the ground, 2 m apart, in a square window that moves along with the camera.
+## [GrassField] draws the grass from it, and needs no other maps.
+##
+## The land decides: grass stands on the grounds whose "grass" in data/world/ground_mix.json says
+## so, not on steep slopes and not in or right beside water. It is short, and tall in patches:
+## most where it is damp, in hollows and along water. The same seed gives the same grass
+## everywhere, in whatever order the window came there.
+##
+## The window is a torus: a place always has the same texel, so that moving on only
+## changes the blocks that come into it.
+
+## Vertices on a side of a block, which is worked out in one go, and blocks on a side of the window.
+const BLOCK := 8
+const BLOCKS := 24
+const SIZE := BLOCK * BLOCKS
+## Degrees: up to the first there is as much grass as on level ground, from the second on none.
+const SLOPE := Vector2(26.0, 42.0)
+## Vertices from water (2 m each) within which grass grows higher.
+const BY_WATER := 5
+## How many vertices away the ground is compared, to find hollows, and how much deeper than that
+## a hollow is that is damp all over, in metres.
+const ROUND := 7
+const HOLLOW := 1.1
+
+## Four floats for each vertex: the height of the ground, how much it rises to the east and to the
+## south in a metre, and how much of the grass is allowed there: not in water nor on steep slopes.
+var land := PackedFloat32Array()
+## Four bytes for each: the share of the ground that is painted with grassland, how tall the grass
+## is (0 short, 255 tall), how damp it is, and how many flowers there are.
+var growth := PackedByteArray()
+## Metres from vertex to vertex.
+var spacing := 2.0
+## Which blocks are to be worked out still.
+var waiting := 0
+
+var _terrain: Terrain3D
+var _water: WaterLevel
+## A ground's number -> its share of grass.
+var _grass := PackedFloat32Array()
+var _patches := FastNoiseLite.new()
+var _regions := FastNoiseLite.new()
+var _flowers := FastNoiseLite.new()
+## The block in the window's middle, and for each place in the window the block that is worked
+## out there, or NOWHERE.
+var _middle := NOWHERE
+var _blocks: Array[Vector2i] = []
+## The block that is being worked out, and how far that is.
+var _begun: _Begun
+## The way out from the middle, block by block.
+var _outward: Array[Vector2i] = []
+
+const NOWHERE := Vector2i(1 << 30, 1 << 30)
+
+
+## [param water] may be null where there is none.
+func _init(terrain: Terrain3D, water: WaterLevel, random_seed := 1, mix := GroundMix.read()) -> void:
+	_terrain = terrain
+	_water = water
+	spacing = terrain.vertex_spacing
+	for id: String in GroundMix.grounds(mix):
+		_grass.append(mix.painted[id].get("grass", 0.0))
+	_grass.resize(GroundMix.MAX_PAINTED)
+	for noise: Array in [[_patches, 21.0, 3], [_regions, 140.0, 2], [_flowers, 26.0, 3]]:
+		noise[0].seed = random_seed * 3 + noise[2]
+		noise[0].noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+		noise[0].frequency = 1.0 / noise[1]
+		noise[0].fractal_octaves = noise[2]
+	land.resize(SIZE * SIZE * 4)
+	growth.resize(SIZE * SIZE * 4)
+	_blocks.resize(BLOCKS * BLOCKS)
+	_blocks.fill(NOWHERE)
+	for z in range(-BLOCKS / 2, BLOCKS / 2):
+		for x in range(-BLOCKS / 2, BLOCKS / 2):
+			_outward.append(Vector2i(x, z))
+	_outward.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		var far_a := (Vector2(a) + Vector2.ONE * 0.5).length_squared()
+		var far_b := (Vector2(b) + Vector2.ONE * 0.5).length_squared()
+		return far_a < far_b if far_a != far_b else (a.y < b.y if a.y != b.y else a.x < b.x))
+
+
+## Metres on a side of a block.
+func block_size() -> float:
+	return BLOCK * spacing
+
+
+## How far from the middle of the window the map holds, whichever way.
+func reach() -> float:
+	return (BLOCKS / 2 - 1) * block_size()
+
+
+## Moves the window to round [param place]. What comes into it has no grass until
+## [method work] has been there. Returns whether anything changed.
+func move_to(place: Vector3) -> bool:
+	var middle := Vector2i((Vector2(place.x, place.z) / block_size()).round())
+	if middle == _middle:
+		return false
+	_middle = middle
+	if _begun != null:
+		# It may be out of the window now.
+		_clear(_begun.block)
+		_begun = null
+	waiting = 0
+	for offset in _outward:
+		var block := middle + offset
+		var at := _index(block)
+		if _blocks[at] == block:
+			continue
+		waiting += 1
+		if _blocks[at] != NOWHERE:
+			_blocks[at] = NOWHERE
+			_clear(block)
+	return true
+
+
+## Works out the nearest blocks that are waiting, for about [param milliseconds], or all of them. A
+## block that is not done then goes on the next time. Returns whether anything changed.
+func work(milliseconds := INF) -> bool:
+	if waiting == 0:
+		return false
+	var until := Time.get_ticks_usec() + milliseconds * 1000.0
+	var changed := false
+	for offset in _outward:
+		var block := _middle + offset
+		var at := _index(block)
+		if _blocks[at] == block:
+			continue
+		if _begun == null or _begun.block != block:
+			_begun = _begin(block)
+		while not _go_on(_begun):
+			if Time.get_ticks_usec() > until:
+				return changed
+		_begun = null
+		_blocks[at] = block
+		waiting -= 1
+		changed = true
+		if waiting == 0 or Time.get_ticks_usec() > until:
+			break
+	return changed
+
+
+## The number in [member land] and [member growth] at which the vertex (x, z), counted in vertices
+## from the middle of the world, begins.
+static func texel(vertex: Vector2i) -> int:
+	return (posmod(vertex.y, SIZE) * SIZE + posmod(vertex.x, SIZE)) * 4
+
+
+static func _index(block: Vector2i) -> int:
+	return posmod(block.y, BLOCKS) * BLOCKS + posmod(block.x, BLOCKS)
+
+
+func _clear(block: Vector2i) -> void:
+	for z in BLOCK:
+		var at := texel(block * BLOCK + Vector2i(0, z))
+		for x in BLOCK:
+			land[at + 4 * x + 3] = 0.0
+
+
+## A block that is being worked out: a row of its water at a time, and then a row of its grass, for by a
+## river it takes longer than there is in a frame.
+class _Begun:
+	var block: Vector2i
+	## Of the block and round it, with side vertices on a side: the first, its height, and whether it is
+	## under water: empty where there is none at all.
+	var from: Vector2i
+	var side: int
+	var heights := PackedFloat32Array()
+	var wet := PackedByteArray()
+	## The rows that are done.
+	var wet_rows := 0
+	var rows := 0
+
+
+func _begin(block: Vector2i) -> _Begun:
+	var begun := _Begun.new()
+	begun.block = block
+	begun.side = BLOCK + 2 * ROUND + 1
+	begun.from = block * BLOCK - Vector2i.ONE * ROUND
+	begun.heights.resize(begun.side * begun.side)
+	var lowest := INF
+	var place := Vector3.ZERO
+	for z in begun.side:
+		place.z = (begun.from.y + z) * spacing
+		for x in begun.side:
+			place.x = (begun.from.x + x) * spacing
+			# At a vertex, which is what this gives; not between them (GroundHeight).
+			var height := _terrain.data.get_height(place)
+			begun.heights[z * begun.side + x] = height
+			if is_finite(height):
+				lowest = minf(lowest, height)
+	if lowest == INF:
+		_clear(block)
+		begun.rows = BLOCK
+	elif _water != null and _water.may_be_in(Rect2(Vector2(begun.from) * spacing, Vector2.ONE * (begun.side - 1) * spacing), lowest):
+		begun.wet.resize(begun.side * begun.side)
+	return begun
+
+
+## Does the next row. Returns whether that was the last.
+func _go_on(begun: _Begun) -> bool:
+	if begun.rows < BLOCK and not begun.wet.is_empty() and begun.wet_rows < begun.side:
+		# Only as far round the block as it looks for water.
+		var margin := ROUND - BY_WATER
+		if begun.wet_rows >= margin and begun.wet_rows < begun.side - margin:
+			_look_for_water(begun, begun.wet_rows, margin)
+		begun.wet_rows += 1
+		return false
+	if begun.rows < BLOCK:
+		_grow(begun, begun.rows)
+		begun.rows += 1
+	return begun.rows >= BLOCK
+
+
+func _look_for_water(begun: _Begun, z: int, margin: int) -> void:
+	for x in range(margin, begun.side - margin):
+		var height := begun.heights[z * begun.side + x]
+		var place := Vector3((begun.from.x + x) * spacing, height, (begun.from.y + z) * spacing)
+		begun.wet[z * begun.side + x] = int(is_finite(height) and _water.at(place) != null)
+
+
+func _grow(begun: _Begun, z: int) -> void:
+	var data := _terrain.data
+	var block := begun.block
+	var side := begun.side
+	var heights := begun.heights
+	var wet := begun.wet
+	var place := Vector3.ZERO
+	for x in BLOCK:
+		var vertex := block * BLOCK + Vector2i(x, z)
+		var at := texel(vertex)
+		var here := (z + ROUND) * side + x + ROUND
+		var height := heights[here]
+		land[at + 3] = 0.0
+		growth.encode_u32(at, 0)
+		if not is_finite(height):
+			continue
+		land[at] = height
+		var east := (_or(heights[here + 1], height) - _or(heights[here - 1], height)) / (2.0 * spacing)
+		var south := (_or(heights[here + side], height) - _or(heights[here - side], height)) / (2.0 * spacing)
+		land[at + 1] = east
+		land[at + 2] = south
+		place.x = vertex.x * spacing
+		place.z = vertex.y * spacing
+		var grown := _painted(data, place)
+		growth[at] = roundi(255.0 * grown)
+		var slope := rad_to_deg(atan(sqrt(east * east + south * south)))
+		var allowed := 1.0 - smoothstep(SLOPE.x, SLOPE.y, slope)
+		var to_water := _to_water(wet, side, here)
+		# One vertex from the water still none: between vertices the map is a slope, which must
+		# not reach into it.
+		if to_water <= 1.5:
+			allowed = 0.0
+		land[at + 3] = allowed
+		if grown <= 0.0 or allowed <= 0.0:
+			continue
+
+		var around := 0.0
+		for step: int in [-ROUND, ROUND, -ROUND * side, ROUND * side, -5 - 5 * side, 5 - 5 * side, -5 + 5 * side, 5 + 5 * side]:
+			around += _or(heights[here + step], height)
+		var hollow := clampf((around / 8.0 - height) / HOLLOW, -1.0, 1.0)
+		var by_water := 1.0 - smoothstep(2.0, BY_WATER + 0.5, to_water)
+		var region := _regions.get_noise_2d(place.x, place.z)
+		var damp := clampf(maxf(0.42 + 0.5 * hollow + 0.5 * region - slope / 90.0, 0.85 * by_water), 0.0, 1.0)
+		var patch := _patches.get_noise_2d(place.x, place.z)
+		var tall := smoothstep(0.4, 0.62, 0.8 * patch + 1.15 * (damp - 0.42) + 0.08)
+		growth[at + 1] = roundi(255.0 * tall)
+		growth[at + 2] = roundi(255.0 * damp)
+		var flowers := smoothstep(0.12, 0.5, _flowers.get_noise_2d(place.x, place.z) + 0.3 * region)
+		growth[at + 3] = roundi(255.0 * flowers)
+
+
+## The share of the ground at a vertex that is painted with grounds on which grass stands.
+func _painted(data: Terrain3DData, place: Vector3) -> float:
+	var base := _grass[data.get_control_base_id(place) & 31]
+	var upper := _grass[data.get_control_overlay_id(place) & 31]
+	return base if base == upper else lerpf(base, upper, data.get_control_blend(place))
+
+
+## How many vertices it is to the nearest that is under water; INF if that is far.
+static func _to_water(wet: PackedByteArray, side: int, here: int) -> float:
+	if wet.is_empty():
+		return INF
+	var nearest := INF
+	for z in range(-BY_WATER, BY_WATER + 1):
+		for x in range(-BY_WATER, BY_WATER + 1):
+			if wet[here + z * side + x] == 1:
+				nearest = minf(nearest, sqrt(x * x + z * z))
+	return nearest
+
+
+static func _or(height: float, otherwise: float) -> float:
+	return height if is_finite(height) else otherwise

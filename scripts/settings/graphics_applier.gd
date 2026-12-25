@@ -140,6 +140,9 @@ func apply(ids: Array[String]) -> void:
 	if "volumetric_fog" in ids:
 		for node in get_tree().get_nodes_in_group(UnderwaterView.GROUP):
 			_apply_underwater(node)
+	if "lod" in ids:
+		for node in get_tree().get_nodes_in_group(GrassField.GROUP):
+			_apply_grass(node)
 	if _any(ids, VIEWPORT_IDS):
 		apply_viewport(root)
 		for node in get_tree().get_nodes_in_group(VIEWPORT_GROUP):
@@ -194,6 +197,11 @@ func _apply_underwater(view: UnderwaterView) -> void:
 	view.beam_steps = BEAM_STEPS[settings.get_value("volumetric_fog")]
 
 
+## How dense the grass is, and how far away it ends.
+func _apply_grass(field: GrassField) -> void:
+	field.quality = settings.get_value("lod")
+
+
 func _on_node_added(node: Node) -> void:
 	if node is WorldEnvironment or node is Camera3D:
 		apply_environment(node.environment)
@@ -206,6 +214,8 @@ func _on_node_added(node: Node) -> void:
 		node.visible = settings.get_value("gi") == SettingsCatalog.SDFGI
 	elif node is UnderwaterView:
 		_apply_underwater(node)
+	elif node is GrassField:
+		_apply_grass(node)
 	elif node is VoxelGI:
 		node.visible = settings.get_value("gi") == SettingsCatalog.VOXEL_GI
 	elif node is MeshInstance3D:

@@ -38,8 +38,7 @@ uniform highp sampler2DArray _texture_array_albedo : source_color, filter_linear
 uniform highp sampler2DArray _texture_array_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 group_uniforms;
 
-// Four fields of smooth noise, and the level of the sea.
-uniform sampler2D variation : filter_linear_mipmap_anisotropic, repeat_enable;
+#include "res://scenes/world/ground_variation.gdshaderinc"
 uniform float sea_level = 0.0;
 
 // From scripts/world/ground_mix.gd, where the sizes of these arrays are too.
@@ -48,8 +47,8 @@ const int MAX_PAINTED = 32;
 const int MAX_FAMILIES = 16;
 const int MAX_LAYERS = 96;
 const int MAX_LAYERS_EACH = 12;
-// Of each number that is painted: its family, how bare it is, and how much of its colour
-// from afar it takes on; and that colour.
+// Of each number that is painted: its family, how bare it is, how much of its colour from afar
+// it takes on, and 1 where grass stands on it; and that colour.
 uniform vec4 painted_as[MAX_PAINTED];
 uniform vec4 painted_afar[MAX_PAINTED];
 // Of each family: its first layer, how many it has, how much its colours lie in bands (as
@@ -82,12 +81,12 @@ uniform vec4 layer_tint[MAX_LAYERS];
 group_uniforms;
 
 group_uniforms look;
-// How much light and shade every ground gets over tens and over hundreds of metres.
-uniform float vary_near : hint_range(0.0, 1.0) = 0.16;
-uniform float vary_far : hint_range(0.0, 1.0) = 0.22;
 uniform vec3 wet = vec3(0.52, 0.48, 0.45);
 // From where to where the ground takes on its colour from afar, in metres.
 uniform vec2 afar = vec2(18.0, 130.0);
+// The same for the grounds on which grass stands (GrassField): nearer, for it ends sooner. In z how
+// much of that colour shines through between its blades, from the very start.
+uniform vec3 afar_with_grass = vec3(18.0, 130.0, 0.0);
 group_uniforms;
 
 // How far it is from patch to patch in each of the noises that mix the layers, in metres. A
@@ -353,15 +352,6 @@ vec3 relief(int id, vec3 albedo) {
 	return albedo / textureLod(_texture_array_albedo, vec3(0.5, 0.5, float(id)), 16.0).rgb;
 }
 
-vec2 turned_by(vec2 at, float angle) {
-	return vec2(cos(angle) * at.x - sin(angle) * at.y, sin(angle) * at.x + cos(angle) * at.y);
-}
-
-// The noise as how far it is from its mean, 1 being usual.
-vec4 noise_at(vec2 at) {
-	return (texture(variation, at) - 0.5) * 5.0;
-}
-
 const vec4 FIRST = vec4(1.0, 0.0, 0.0, 0.0);
 const vec4 SECOND = vec4(0.0, 1.0, 0.0, 0.0);
 const vec4 THIRD = vec4(0.0, 0.0, 1.0, 0.0);
@@ -399,8 +389,8 @@ void fragment() {
 	// Noise in five sizes that mix the layers, and in two larger ones that vary the whole. At
 	// angles to each other, so that nothing lines up where it repeats.
 	vec2 place = v_vertex.xz;
-	vec4 widest = noise_at(turned_by(place, 2.1) / 2300.0);
-	vec4 wide = noise_at(turned_by(place, 0.7) / 410.0);
+	vec4 widest = widest_noise(place);
+	vec4 wide = wide_noise(place);
 	vec4 noise3 = noise_at(place / 97.0);
 	vec4 noise2 = noise_at(turned_by(place, 1.3) / 29.0);
 	vec4 noise1 = noise_at(turned_by(place, 2.6) / 7.3);
@@ -451,6 +441,8 @@ void fragment() {
 	vec4 painted = vec4(0.0);
 	vec4 bare = vec4(0.0);
 	mat4 far_colour = mat4(0.0);
+	vec2 seen_afar = vec2(smoothstep(afar.x, afar.y, away), smoothstep(afar_with_grass.x, afar_with_grass.y, away));
+	seen_afar.y = mix(afar_with_grass.z, 1.0, seen_afar.y);
 	for (int i = 0; i < 4; i++) {
 		ivec3 index = get_index_coord(corner + vec2(float(i & 1), float(i >> 1)));
 		if (index.z < 0) {
@@ -478,20 +470,20 @@ void fragment() {
 			here *= parts[j];
 			painted += here;
 			bare += here * as.y;
-			vec3 colour = painted_afar[ids[j]].rgb * as.z;
-			far_colour += mat4(here * colour.r, here * colour.g, here * colour.b, here * as.z);
+			float strength = as.z * (as.w > 0.0 ? seen_afar.y : seen_afar.x);
+			vec3 colour = painted_afar[ids[j]].rgb * strength;
+			far_colour += mat4(here * colour.r, here * colour.g, here * colour.b, here * strength);
 		}
 		tint += texelFetch(_color_maps, index, 0) * shares[i];
 	}
 
-	float shade = max(1.0 + 0.4 * (vary_near * wide.x + vary_far * widest.x), 0.3);
+	float shade = shade_of(wide, widest);
 	// From cool, below 0, to warm.
 	float hue = 0.45 * wide.y + 0.6 * widest.y + 0.35 * noise3.y + 0.3 * noise2.y + 0.2 * noise1.y + 0.15 * noise0.y + 0.15 * finest.y;
 	float above = v_vertex.y - sea_level;
 	float shore = 1.0 - smoothstep(0.1, 0.75, above + 0.16 * wide.x + 0.12 * noise3.x + 0.06 * noise2.x + 0.03 * noise1.x);
 	// The noises as the layers take them: a column for each size, a row for each layer in turn.
 	mat4 fields = mat4(noise0, noise1.yzwx, noise2.wxyz, noise3.zwxy);
-	float seen_afar = smoothstep(afar.x, afar.y, away);
 
 	Layer sum = Layer(vec3(0.0), 0.5, vec3(0.0), 1.0);
 	float total = 0.0;
@@ -582,8 +574,7 @@ void fragment() {
 			turn += layers.z * (1.3 * band.x + 1.5 * dot(up.xz, vec2(0.5, 0.86)));
 			light *= 1.0 + 0.13 * layers.z * band.y;
 		}
-		turn = clamp(0.6 * turn, -1.0, 1.0);
-		vec3 varied = turn < 0.0 ? mix(vec3(1.0), family_cool[f].rgb, -turn) : mix(vec3(1.0), family_warm[f].rgb, turn);
+		vec3 varied = colour_of(turn, family_cool[f].rgb, family_warm[f].rgb);
 		ground.albedo *= shade * max(light, 0.3) * varied;
 		// Damp in hollows here and there, and wet by the sea.
 		float damp = share_above(0.6 * noise1.w + 0.6 * noise2.w + 0.5 * noise3.w - 1.0 + 1.2 * (0.5 - ground.height), 0.45);
@@ -597,7 +588,7 @@ void fragment() {
 			vec3 green = grown.rgb / grown.a;
 			const vec3 bright = vec3(0.2126, 0.7152, 0.0722);
 			float lit = sqrt(dot(ground.albedo, bright) / dot(green, bright));
-			ground.albedo = mix(ground.albedo, green * lit * varied, seen_afar * grown.a);
+			ground.albedo = mix(ground.albedo, green * lit * varied, grown.a);
 		}
 		sum = over(sum, ground, share, blur_between);
 	}

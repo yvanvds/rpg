@@ -1,0 +1,294 @@
+extends GutTest
+## The grass of the open world (GrassMap and GrassField, #283) on a small ground that this
+## test makes: a meadow of 256 x 256 m with a pond in a hollow, a hill with steep sides, and rock.
+## The grass stands on the surface, keeps off rock, water and steep slopes, is short with tall
+## patches, and is the same for the same seed; and the field follows the graphics settings.
+##
+## Where each tuft stands is worked out on the GPU by scenes/world/grass_tufts.glsl, from this map
+## alone; tests/assets/test_world_walk.gd looks at those where there is one.
+
+const SPACING := 2.0
+const SIDE := 128
+const POND := Vector2(60, 60)
+const POND_LEVEL := 8.0
+const HILL := Vector2(180, 70)
+## East of the hill, rock; the last vertex of the meadow is on this line.
+const ROCK_Z := 200.0
+
+var _terrain: Terrain3D
+var _water: WaterLevel
+var _map: GrassMap
+
+
+func before_all() -> void:
+	_terrain = Terrain3D.new()
+	_terrain.vertex_spacing = SPACING
+	_terrain.free_editor_textures = false
+	GroundMix.lay_on(_terrain, -100.0)
+	add_child(_terrain)
+	_terrain.set_clipmap_target(_terrain)
+	_terrain.change_region_size(SIDE)
+	var heights := PackedFloat32Array()
+	var control := PackedInt32Array()
+	var grass := GroundMix.grounds().find("grassland")
+	var rock := GroundMix.grounds().find("rock")
+	for z in SIDE:
+		for x in SIDE:
+			var at := Vector2(x, z) * SPACING
+			heights.append(_ground(at.x, at.y))
+			control.append(Terrain3DUtil.enc_base(grass if at.y <= ROCK_Z else rock))
+	var region := Terrain3DRegion.new()
+	region.location = Vector2i.ZERO
+	region.region_size = SIDE
+	region.vertex_spacing = SPACING
+	region.height_map = Image.create_from_data(SIDE, SIDE, false, Image.FORMAT_RF, heights.to_byte_array())
+	region.control_map = Image.create_from_data(SIDE, SIDE, false, Image.FORMAT_RF, control.to_byte_array())
+	region.calc_height_range()
+	_terrain.data.add_region(region)
+	_water = WaterLevel.new()
+	_water.terrain = _terrain
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3.ZERO, Vector3(80, 0, 0), Vector3(80, 0, 80), Vector3(0, 0, 80)])
+	arrays[Mesh.ARRAY_TEX_UV] = PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
+	arrays[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 0, 2, 3])
+	_water.add_mesh(Vector3(POND.x - 40, POND_LEVEL, POND.y - 40), AABB(Vector3.ZERO, Vector3(80, 0, 80)), arrays)
+	_map = _grown()
+
+
+func after_all() -> void:
+	_water.free()
+	_terrain.free()
+	get_node("/root/GameSettings").reset()
+
+
+func _ground(x: float, z: float) -> float:
+	var at := Vector2(x, z)
+	return 10.0 + 0.6 * sin(x / 13.0) * cos(z / 17.0) - 4.0 * exp(-at.distance_squared_to(POND) / 400.0) \
+			+ 30.0 * smoothstep(34.0, 8.0, at.distance_to(HILL))
+
+
+func _grown(random_seed := 1, from := Vector3(128, 0, 128)) -> GrassMap:
+	var map := GrassMap.new(_terrain, _water, random_seed)
+	map.move_to(from)
+	map.work()
+	return map
+
+
+## What the shader reads at a place: the four values round it, mixed.
+func _at(map: GrassMap, values: Variant, place: Vector2, which: int) -> float:
+	var on := place / SPACING
+	var corner := Vector2i(on.floor())
+	var part := on - Vector2(corner)
+	var upper := lerpf(values[GrassMap.texel(corner) + which], values[GrassMap.texel(corner + Vector2i(1, 0)) + which], part.x)
+	var lower := lerpf(values[GrassMap.texel(corner + Vector2i(0, 1)) + which], values[GrassMap.texel(corner + Vector2i.ONE) + which], part.x)
+	return lerpf(upper, lower, part.y)
+
+
+func _allowed(place: Vector2) -> float:
+	return _at(_map, _map.land, place, 3)
+
+
+## Places all over the meadow, between the vertices too.
+func _places() -> Array[Vector2]:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1
+	var places: Array[Vector2] = []
+	for i in 3000:
+		places.append(Vector2(rng.randf_range(4, 250), rng.randf_range(4, 250)))
+	return places
+
+
+func test_it_stands_on_the_surface() -> void:
+	var worst := 0.0
+	for place in _places():
+		var there := GroundHeight.at(_terrain, Vector3(place.x, 0, place.y))
+		worst = maxf(worst, absf(_at(_map, _map.land, place, 0) - there))
+	assert_lt(worst, 0.12, "metres above or below it, on the steepest side of the hill too")
+	# And the slope it is lit by.
+	for vertex: Vector2i in [Vector2i(20, 80), Vector2i(82, 35)]:
+		var at := Vector2(vertex) * SPACING
+		var east := (_ground(at.x + 2, at.y) - _ground(at.x - 2, at.y)) / 4.0
+		assert_almost_eq(_map.land[GrassMap.texel(vertex) + 1], east, 0.001)
+
+
+func test_it_keeps_off_water_and_steep_slopes() -> void:
+	var wet := 0
+	var grown := 0
+	for place in _places():
+		var at := Vector3(place.x, 0, place.y)
+		if _water.at(at) != null:
+			wet += 1
+			assert_eq(_allowed(place), 0.0, "under water at %s" % place)
+		elif _allowed(place) > 0.9:
+			grown += 1
+	assert_gt(wet, 20, "there is a pond")
+	assert_gt(grown, 2000, "and most of the meadow is not in it")
+	var slopes := {}
+	for x in range(150, 210):
+		var steep := rad_to_deg(atan(absf(_ground(x + 1, HILL.y) - _ground(x - 1, HILL.y)) / 2.0))
+		if steep > 46.0:
+			slopes.steep = true
+			assert_lt(_allowed(Vector2(x, HILL.y)), 0.02, "%d degrees at %d" % [steep, x])
+		elif steep < 20.0:
+			slopes.gentle = true
+			assert_gt(_allowed(Vector2(x, HILL.y)), 0.5, "%d degrees at %d" % [steep, x])
+	assert_eq(slopes.size(), 2, "the hill has both")
+
+
+func test_it_stands_only_on_grounds_that_have_grass() -> void:
+	for x in range(10, 240, 10):
+		assert_eq(_at(_map, _map.growth, Vector2(x, ROCK_Z), 0), 255.0, "grassland")
+		assert_eq(_at(_map, _map.growth, Vector2(x, ROCK_Z + 2.0), 0), 0.0, "rock")
+	assert_eq(_at(_map, _map.land, Vector2(-9, 100), 3), 0.0, "and there is none past the end of the world")
+	var grounds := {"meadow": {"family": "soil", "grass": 0.5, "afar": [1, 0, 0]}, "rock": {"family": "rock"}}
+	var look := GroundMix.look_of_grass({"painted": grounds, "families": {"rock": {}, "soil": {"warm": [2, 1, 1], "layers": [{"texture": "soil_firm"}, {"texture": "soil_turf", "cover": 0.5}]}}})
+	assert_eq(look.green, Color.RED, "it has the colour of its ground from afar")
+	assert_eq(look.warm, Vector3(2, 1, 1))
+	assert_eq(look.turf_field, Vector4(0, 1, 0, 0), "and stands where the turf lies, the second layer here")
+
+
+func test_it_is_mostly_short_with_tall_patches_where_it_is_damp() -> void:
+	var tall := 0
+	var count := 0
+	var by_pond := 0.0
+	var elsewhere := 0.0
+	var pond_count := 0
+	for z in range(0, 100):
+		for x in range(0, SIDE):
+			var at := GrassMap.texel(Vector2i(x, z))
+			if _map.land[at + 3] < 0.5:
+				continue
+			var high := _map.growth[at + 1] / 255.0
+			count += 1
+			tall += int(high > 0.5)
+			if Vector2(x, z).distance_to(POND / SPACING) < 13.0:
+				by_pond += high
+				pond_count += 1
+			else:
+				elsewhere += high
+	assert_between(float(tall) / count, 0.04, 0.35, "of the meadow has tall grass")
+	assert_gt(by_pond / pond_count, 1.5 * elsewhere / (count - pond_count), "more of it round the pond")
+
+
+func test_the_same_seed_gives_the_same_grass() -> void:
+	var again := _grown()
+	assert_eq(again.land, _map.land)
+	assert_eq(again.growth, _map.growth)
+	var other := _grown(2)
+	assert_eq(other.land, _map.land, "the ground is the same")
+	assert_ne(other.growth, _map.growth, "but the patches lie elsewhere")
+	# From wherever one comes, and in whatever steps it is worked out.
+	var walked := GrassMap.new(_terrain, _water, 1)
+	for x in range(-600, 129, 104):
+		walked.move_to(Vector3(x, 0, 128))
+		walked.work(0.0)
+	assert_gt(walked.waiting, 0)
+	while walked.waiting > 0:
+		walked.work(0.5)
+	assert_false(walked.work(), "it is done")
+	for vertex: Vector2i in [Vector2i(3, 3), Vector2i(30, 44), Vector2i(90, 35), Vector2i(125, 99)]:
+		var at := GrassMap.texel(vertex)
+		assert_eq(walked.land.slice(at, at + 4), _map.land.slice(at, at + 4), str(vertex))
+		assert_eq(walked.growth.slice(at, at + 4), _map.growth.slice(at, at + 4), str(vertex))
+
+
+## A little of it in each frame, by the pond too, as when the player walks.
+func test_it_is_the_same_when_it_is_worked_out_bit_by_bit() -> void:
+	var map := GrassMap.new(_terrain, _water)
+	map.move_to(Vector3(128, 0, 128))
+	var steps := 0
+	while map.waiting > 0:
+		var before := map.waiting
+		var changed := map.work(0.0)
+		assert_eq(changed, map.waiting < before, "it says when there is something new")
+		steps += 1
+		if steps > 20000:
+			fail_test("it never ends")
+			return
+	assert_gt(steps, 4 * GrassMap.BLOCKS * GrassMap.BLOCKS, "in small steps")
+	assert_eq(map.land, _map.land)
+	assert_eq(map.growth, _map.growth)
+
+
+func test_the_window_follows_and_forgets_what_it_leaves() -> void:
+	var map := _grown()
+	assert_false(map.move_to(Vector3(129, 0, 127)), "a metre is nothing")
+	assert_true(map.move_to(Vector3(128 + 16 * GrassMap.BLOCKS, 0, 128)), "a whole window to the east")
+	for value in GrassMap.SIZE * GrassMap.SIZE:
+		if map.land[value * 4 + 3] != 0.0:
+			fail_test("grass is left of where it was")
+			return
+	assert_eq(map.waiting, GrassMap.BLOCKS * GrassMap.BLOCKS)
+
+
+func _field(at: Vector3) -> GrassField:
+	var camera: Camera3D = autofree(Camera3D.new())
+	add_child(camera)
+	camera.global_position = at
+	var field := GrassField.new()
+	add_child_autofree(field)
+	field.begin(_terrain, _water, camera)
+	field.snap()
+	return field
+
+
+func test_the_map_reaches_farther_than_the_grass() -> void:
+	for quality: String in GrassField.QUALITY:
+		var ends: Vector4 = GrassField.QUALITY[quality].ends
+		assert_lte(ends.w, _map.reach(), quality)
+		assert_true(ends.x < ends.y and ends.y < ends.z and ends.z < ends.w, "it thins out as one walks away")
+	assert_eq(GrassField.QUALITY.keys(), SettingsCatalog.choice_values(SettingsCatalog.find("lod")))
+
+
+func test_the_graphics_settings_say_how_much_grass_there_is() -> void:
+	var settings: Node = get_node("/root/GameSettings")
+	settings.reset()
+	var field := _field(Vector3(130, 12, 130))
+	assert_eq(field.quality, "medium", "the defaults")
+	var before := 0.0
+	for preset: String in ["low", "medium", "high", "ultra"]:
+		settings.set_values(SettingsCatalog.PRESETS[preset])
+		assert_eq(field.quality, preset)
+		var cells := 0.0
+		for grid: PackedFloat32Array in field._grids():
+			cells += grid[2] * grid[2]
+		assert_gt(cells, before, "%s has more than the one before" % preset)
+		before = cells
+	settings.reset()
+
+
+## The compute shader has the ground's noises of its own, because it cannot include them.
+func test_the_grass_varies_as_the_ground_does() -> void:
+	var ground := FileAccess.get_file_as_string("res://scenes/world/ground_variation.gdshaderinc")
+	var tufts := FileAccess.get_file_as_string("res://scenes/world/grass_tufts.glsl")
+	for line: String in ["return vec2(cos(angle) * at.x - sin(angle) * at.y, sin(angle) * at.x + cos(angle) * at.y);",
+			"return noise_at(turned_by(place, 2.1) / 2300.0);", "return noise_at(turned_by(place, 0.7) / 410.0);",
+			"float turn = clamp(0.6 * hue, -1.0, 1.0);", "return turn < 0.0 ? mix(vec3(1.0), cool, -turn) : mix(vec3(1.0), warm, turn);"]:
+		assert_string_contains(ground, line)
+		assert_string_contains(tufts, line)
+	assert_string_contains(ground, "vary_near : hint_range(0.0, 1.0) = %.2f;" % GroundMix.VARY.x)
+	assert_string_contains(ground, "vary_far : hint_range(0.0, 1.0) = %.2f;" % GroundMix.VARY.y)
+	# And the shader of the ground itself, which mixes them with its smaller ones.
+	var code := FileAccess.get_file_as_string("res://scenes/world/ground.gdshader")
+	for line: String in ["vec4 noise3 = noise_at(place / 97.0);", "vec4 noise2 = noise_at(turned_by(place, 1.3) / 29.0);",
+			"vec4 noise1 = noise_at(turned_by(place, 2.6) / 7.3);",
+			"vec4 noise0 = 0.7071 * (noise_at(turned_by(place, 0.4) / 2.3) + noise_at(turned_by(place, 1.9) / 3.1).yzwx);"]:
+		assert_string_contains(code, line)
+		assert_string_contains(tufts, line)
+
+
+func test_without_grass_the_ground_keeps_its_colours() -> void:
+	var field := _field(Vector3(130, 12, 130))
+	var afar := func() -> Vector3: return _terrain.material.get(&"_shader_parameters").afar_with_grass
+	var without := Vector3(GroundMix.AFAR.x, GroundMix.AFAR.y, 0.0)
+	assert_lt(afar.call().y, without.y, "it is green nearer by")
+	assert_gt(afar.call().z, 0.0, "and between the blades")
+	field.hide()
+	assert_eq(afar.call(), without)
+	field.show()
+	assert_lt(afar.call().y, GroundMix.AFAR.y)
+	field.free()
+	assert_eq(afar.call(), without)
+	var code := FileAccess.get_file_as_string("res://scenes/world/ground.gdshader")
+	assert_string_contains(code, "uniform vec2 afar = vec2(%.1f, %.1f);" % [GroundMix.AFAR.x, GroundMix.AFAR.y])

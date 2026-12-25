@@ -5,8 +5,8 @@ extends GutTest
 ## it without falling through; GroundHeight is what a ray hits, and copes with holes and
 ## the end of the world; the player swims across the lake, and is carried down the river
 ## (#295); every kind of place can be reached; flying and landing; the
-## list of places; the grounds (#305) and the places to look at them; the trial of a smoother
-## light (#284), which is only there when asked for; and what it says without a built world,
+## list of places; the grounds (#305) and the places to look at them; the grass (#283) and the
+## trial of a smoother light (#284), which are only there when asked for; and what it says without a built world,
 ## or with one that was painted with other grounds. How the real continent's
 ## water fits its ground is checked by tools/worldgen/build_water.py, whose tests are in
 ## test_worldgen_regions.gd.
@@ -26,6 +26,8 @@ const LAKE := Vector2(-250, 150)
 const LAKE_LEVEL := 14.0
 const PEAK := Vector2(150, -300)
 const RIVER_Z := -100.0
+## South of this line the ground is painted as rock, and else as grassland.
+const ROCK_Z := 340.0
 const RIVER_LEVEL := 12.0
 ## The river's water runs east, in m/s.
 const RIVER_SPEED := 1.2
@@ -124,7 +126,8 @@ func _region(place: Vector2i) -> Terrain3DRegion:
 		for x in SIZE:
 			var at := Vector2(place * SIZE + Vector2i(x, z)) * SPACING
 			heights.append(_ground(at.x, at.y))
-			control.append(Terrain3DUtil.enc_hole(at.distance_to(HOLE) < 7.0))
+			control.append(Terrain3DUtil.enc_hole(at.distance_to(HOLE) < 7.0) \
+					| Terrain3DUtil.enc_base(GroundMix.grounds().find("rock" if at.y > ROCK_Z else "grassland")))
 	var region := Terrain3DRegion.new()
 	region.location = place
 	region.region_size = SIZE
@@ -141,13 +144,14 @@ func _write(path: String, data: Dictionary) -> void:
 	file.store_string(JSON.stringify(data))
 
 
-func _open(at := "", world := "world", trial := "") -> void:
+func _open(at := "", world := "world", trial := "", with_grass := false) -> void:
 	_walk = SCENE.instantiate()
 	_walk.read_arguments = false
 	_walk.world = _scratch(world)
 	_walk.layout = _scratch("layout.json")
 	_walk.start = at
 	_walk.trial = trial
+	_walk.with_grass = with_grass
 	add_child_autofree(_walk)
 
 
@@ -633,6 +637,87 @@ func test_wrong_settings_of_a_ground_are_named() -> void:
 	var soil := {"soil": {"layers": [{"texture": "soil_firm"}]}}
 	assert_eq(GroundMix.problems({"painted": many, "families": soil}, assets).size(), 1, "a control map has room for 32")
 	assert_eq(GroundMix.problems({"painted": {}, "families": soil}, assets).size(), 1, "nothing to paint with")
+
+
+func test_there_is_grass_when_it_is_asked_for() -> void:
+	_open("-60,40")
+	assert_null(_walk.grass)
+	assert_eq(get_tree().get_nodes_in_group(GrassField.GROUP), [])
+	assert_eq(_walk.terrain.material.get(&"_shader_parameters").afar_with_grass, Vector3(GroundMix.AFAR.x, GroundMix.AFAR.y, 0.0), "the ground is as it was")
+	_press(KEY_G)
+	assert_null(_walk.grass)
+	_walk._read_arguments(PackedStringArray(["--at", "village", "--grass"]))
+	assert_true(_walk.with_grass)
+	assert_eq(_walk.start, "village")
+	assert_eq(_walk.problem, "")
+	_walk.free()
+
+	_open("-60,40", "world", LightTrial.ID, true)
+	assert_eq(_walk.problem, "")
+	assert_not_null(_walk.light_trial, "the two go together")
+	var map: GrassMap = _walk.grass.map
+	assert_eq(map.waiting, 0, "it is all there at once")
+	assert_gt(map.land[GrassMap.texel(Vector2i(-30, 20)) + 3], 0.9, "round the player's feet")
+	assert_eq(_walk.grass.walker, _walk.player)
+	_walk.go_to("300,-60")
+	assert_gt(map.land[GrassMap.texel(Vector2i(150, -30)) + 3], 0.9, "and where they go")
+	_press(KEY_G)
+	assert_false(_walk.grass.visible)
+	assert_eq(_walk.terrain.material.get(&"_shader_parameters").afar_with_grass, Vector3(GroundMix.AFAR.x, GroundMix.AFAR.y, 0.0))
+	_press(KEY_G)
+	assert_true(_walk.grass.visible)
+	_walk.free()
+	# Where it starts by itself; this small world has some ground there too.
+	_open("", "world", "", true)
+	assert_eq(_walk.start, "ground_meadow")
+
+
+## Worked out on the GPU, so only with a display (xvfb-run, not --headless): the tufts that are drawn.
+func test_the_grass_stands_on_the_ground() -> void:
+	if RenderingServer.get_rendering_device() == null:
+		pass_test("headless: the tufts are listed only with a display")
+		return
+	get_node("/root/GameSettings").reset()
+	var kinds := {}
+	for place: String in ["-60,40", "-205,150", "0,330", "100,-300", "-300,-113"]:
+		_open(place, "world", "", true)
+		var camera := Camera3D.new()
+		_walk.add_child(camera)
+		var feet: Vector3 = _walk.player.global_position
+		camera.look_at_from_position(feet + Vector3(0, 6, 9), feet)
+		camera.make_current()
+		_walk.grass.set_camera(camera)
+		_walk.grass.snap()
+		await wait_process_frames(4)
+		var tufts: PackedVector4Array = _walk.grass.drawn()
+		assert_gt(tufts.size(), 500, "at %s" % place)
+		var worst := 0.0
+		for i in range(0, tufts.size(), 7):
+			var tuft := tufts[i]
+			var at := Vector3(tuft.x, tuft.y, tuft.z)
+			worst = maxf(worst, absf(tuft.y - GroundHeight.at(_walk.terrain, at)))
+			kinds["short" if tuft.w < 0.3 else "tall"] = true
+			assert_between(tuft.w, 0.0, 0.75, "as high as grass is")
+			if _walk.player.water.at(at) != null:
+				fail_test("grass in the water at %s" % at)
+			# The edge between two grounds is a few metres wide.
+			if tuft.z > ROCK_Z + 14.0:
+				fail_test("grass on the rock at %s" % at)
+		assert_lt(worst, 0.12, "metres from the ground, at %s" % place)
+		# The same again, however often one comes.
+		_walk.go_to("400,-400")
+		_walk.go_to(place)
+		await wait_process_frames(4)
+		var again: PackedVector4Array = _walk.grass.drawn()
+		assert_eq(_sorted(again), _sorted(tufts), "the same field")
+		_walk.free()
+	assert_eq(kinds.size(), 2, "short grass, and tall")
+
+
+func _sorted(tufts: PackedVector4Array) -> Array:
+	var sorted := Array(tufts)
+	sorted.sort()
+	return sorted
 
 
 ## {mesh and surface: its material}, for every mesh of [param root] that is drawn.

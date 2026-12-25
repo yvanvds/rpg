@@ -8,13 +8,16 @@ extends SceneTree
 ##         -s tools/render_grounds.gd -- --out DIR
 ##     ... -- --out DIR --only beach --view above --settings defaults      # each repeatable
 ##     ... -- --out DIR --flicker --settings defaults --view eye           # how calm it is
+##     ... -- --out DIR --only grassland --grass                           # with 3D grass (#283)
+##     ... -- --out DIR --only grassland --grass --wind --view eye         # and frames of the wind in it
 ##
 ## It writes <place>_<view>_<settings>.png, at 1920 x 1080: at eye level behind the
 ## player, close to their feet, from 10 m and from 50 m up, and straight down on 10 m; with
 ## the default graphics settings and those that the owner plays with, SDFGI and all. The
 ## time is the mean of [constant TIMED] frames, as tools/measure_world_walk.gd takes it.
 ## With --flicker it measures instead how much of the ground flickers when the camera
-## walks, as tools/ground_flicker.gd says, and writes the frames of that walk.
+## walks, as tools/ground_flicker.gd says, and writes the frames of that walk. With --wind it
+## writes [constant WIND_FRAMES] frames of the wind, 30 for each second.
 
 const SCENE := "res://scenes/debug/world_walk.tscn"
 const GroundPlaces := preload("res://scripts/debug/ground_places.gd")
@@ -37,6 +40,7 @@ const SETTINGS := {
 }
 const SETTLE := 90
 const TIMED := 200
+const WIND_FRAMES := 180
 
 
 func _init() -> void:
@@ -46,12 +50,20 @@ func _init() -> void:
 func _run() -> void:
 	var out := ""
 	var flicker := false
+	var grass := false
+	var wind := false
 	var picked := {"--only": [], "--view": [], "--settings": []}
 	var known := {"--only": GroundPlaces.PLACES.keys(), "--view": VIEWS.keys(), "--settings": SETTINGS.keys()}
 	var args := OS.get_cmdline_user_args()
 	if "--flicker" in args:
 		flicker = true
 		args.remove_at(args.find("--flicker"))
+	if "--grass" in args:
+		grass = true
+		args.remove_at(args.find("--grass"))
+	if "--wind" in args:
+		wind = true
+		args.remove_at(args.find("--wind"))
 	for i in range(0, args.size(), 2):
 		var value := args[i + 1] if i + 1 < args.size() else ""
 		if args[i] == "--out" and not value.is_empty():
@@ -74,6 +86,7 @@ func _run() -> void:
 
 	var walk: Node3D = load(SCENE).instantiate()
 	walk.read_arguments = false
+	walk.with_grass = grass
 	root.add_child(walk)
 	if not walk.problem.is_empty():
 		_fail(walk.problem)
@@ -88,6 +101,8 @@ func _run() -> void:
 	var camera := Camera3D.new()
 	camera.far = 30000.0
 	walk.add_child(camera)
+	if grass:
+		walk.grass.set_camera(camera)
 	var settings: Node = root.get_node("GameSettings")
 	for place: String in picked["--only"]:
 		walk.go_to(GroundPlaces.PREFIX + place)
@@ -109,10 +124,15 @@ func _run() -> void:
 				camera.rotation = Vector3(deg_to_rad(from[3]), atan2(-forward.x, -forward.z), 0)
 				camera.make_current()
 				terrain.set_camera(camera)
+				if grass:
+					walk.grass.snap()
 				if flicker:
 					var walked := "_".join([place, view, "walk", set_name])
-					var clear := await GroundFlicker.measure(root, terrain, camera, forward, 0.0 if view == "above" else 0.35, out.path_join(walked))
+					var clear := await GroundFlicker.measure(root, terrain, camera, forward, 0.0 if view == "above" else 0.35, out.path_join(walked), walk.grass)
 					print("%s: %.2f %% of the pixels change clearly, %.2f %% flicker" % [walked, clear.x, clear.y])
+					continue
+				if wind and grass:
+					await _film(walk.grass, out.path_join("_".join([place, view, "wind", set_name])))
 					continue
 				for frame in 8:
 					await process_frame
@@ -121,6 +141,19 @@ func _run() -> void:
 				root.get_texture().get_image().save_png(path)
 				print("%s: %.2f ms a frame, gpu %.2f ms" % [path.get_file(), time.x, time.y])
 	quit()
+
+
+func _film(grass: GrassField, folder: String) -> void:
+	DirAccess.make_dir_recursive_absolute(folder)
+	grass.wind_blows = false
+	for i in WIND_FRAMES:
+		grass.wind_time = i / 30.0
+		for frame in 2:
+			await process_frame
+		RenderingServer.force_draw(false, 0.0001)
+		root.get_texture().get_image().save_png(folder.path_join("%03d.png" % i))
+	grass.wind_blows = true
+	print("%s: %d frames, 30 a second" % [folder, WIND_FRAMES])
 
 
 ## Milliseconds: (a whole frame, the GPU's part).

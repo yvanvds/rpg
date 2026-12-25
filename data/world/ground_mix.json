@@ -1,6 +1,6 @@
 {
 	"painted": {
-		"grassland": {"family": "soil", "afar": [0.42, 0.46, 0.23], "afar_strength": 0.8},
+		"grassland": {"family": "soil", "afar": [0.42, 0.46, 0.23], "afar_strength": 0.8, "grass": 1.0},
 		"plains": {"family": "plains", "afar": [0.57, 0.53, 0.29], "afar_strength": 0.75},
 		"heath": {"family": "heath", "afar": [0.42, 0.38, 0.26], "afar_strength": 0.55},
 		"leaf_wood": {"family": "leaf_wood"},

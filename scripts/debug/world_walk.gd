@@ -8,9 +8,11 @@ extends Node3D
 ##     godot scenes/debug/world_walk.tscn -- --at 1200,-300 --look 90    # x,z, and degrees from north over east
 ##     godot scenes/debug/world_walk.tscn -- --at ground_desert          # each ground, and where two meet (ground_places.gd)
 ##     godot scenes/debug/world_walk.tscn -- --world DIR
+##     godot scenes/debug/world_walk.tscn -- --grass                     # with 3D grass (#283)
 ##     godot scenes/debug/world_walk.tscn -- --trial light               # the smoother light (#284)
 ##
 ## F flies (sprint is faster, jump rises) and lands again; P opens the list of places.
+## With --grass, G takes the grass away and brings it back.
 ## With --trial light, L goes between that light and the present one, T through the times of the
 ## day, and X through the people's expressions.
 ## Without a built world it says how to build one.
@@ -19,14 +21,15 @@ const BuiltRegions := preload("res://tools/worldgen/built_regions.gd")
 const BuiltWater := preload("res://tools/worldgen/built_water.gd")
 const GroundPlaces := preload("res://scripts/debug/ground_places.gd")
 const LightTrial := preload("res://scripts/debug/light_trial.gd")
-const USAGE := "-- [--at PLACE|X,Z] [--look DEGREES] [--world DIR] [--trial light]"
+const USAGE := "-- [--at PLACE|X,Z] [--look DEGREES] [--world DIR] [--grass] [--trial light]"
 const FLY := &"world_walk_fly"
 const PLACES := &"world_walk_places"
 const LIGHT := &"world_walk_light"
 const TIME := &"world_walk_time"
 const MOOD := &"world_walk_mood"
+const GRASS := &"world_walk_grass"
 ## The scene's own actions, which it adds to the Input Map while it runs.
-const KEYS := {FLY: KEY_F, PLACES: KEY_P, LIGHT: KEY_L, TIME: KEY_T, MOOD: KEY_X}
+const KEYS := {FLY: KEY_F, PLACES: KEY_P, LIGHT: KEY_L, TIME: KEY_T, MOOD: KEY_X, GRASS: KEY_G}
 const BUILD_COMMANDS := "tools/worldgen/build_ground.py\ntools/worldgen/build_regions.py\ntools/worldgen/build_water.py"
 ## The rings of the ground's mesh, enough to see across the whole continent.
 const GROUND_LODS := 7
@@ -38,6 +41,8 @@ const FALLEN := 2.0
 ## Deeper than this under the sea one does not start on foot.
 const WADE := 1.2
 const TRIAL_PREFIX := "trial_"
+## Where one starts with grass.
+const MEADOW := GroundPlaces.PREFIX + "meadow"
 const LIST_SIZE := Vector2(380, 460)
 
 ## Where the world is built, and the layout with its places.
@@ -50,6 +55,9 @@ const LIST_SIZE := Vector2(380, 460)
 ## [constant LightTrial.ID]: with the trial of a smoother light (#284). One starts there
 ## unless [member start] says otherwise.
 @export var trial := ""
+## With 3D grass on the grassland (#283), which the owner has not judged yet. One starts on it
+## unless [member start] or [member trial] says otherwise.
+@export var with_grass := false
 ## How fast flying is, in m/s, and how many times that with sprint.
 @export var fly_speed := 60.0
 @export var fly_sprint := 5.0
@@ -60,6 +68,8 @@ var terrain: Terrain3D
 var water: Node3D
 ## The people and the props of the trial of a smoother light, or null.
 var light_trial: LightTrial
+## The grass, or null.
+var grass: GrassField
 var flying := false
 ## How many times the player was under the ground and was put back: never, if all is well.
 var falls := 0
@@ -100,6 +110,8 @@ func _ready() -> void:
 		_read_places()
 		if start.is_empty() and not trial.is_empty():
 			start = TRIAL_PREFIX + trial
+		if start.is_empty() and with_grass:
+			start = MEADOW
 		if start.is_empty():
 			start = place_ids()[0]
 		elif _coordinates(start) == Vector2.INF and not start in place_ids():
@@ -108,6 +120,8 @@ func _ready() -> void:
 		_show_problem()
 		return
 	_open_world(facts)
+	if with_grass:
+		_open_grass()
 	go_to(start, look)
 	if trial == LightTrial.ID:
 		_open_light_trial()
@@ -130,6 +144,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			fly()
 	elif event.is_action_pressed(PLACES):
 		open_places()
+	elif grass != null and event.is_action_pressed(GRASS):
+		grass.visible = not grass.visible
 	elif light_trial != null and event.is_action_pressed(LIGHT):
 		light_trial.set_smooth(not light_trial.smooth)
 	elif light_trial != null and event.is_action_pressed(TIME):
@@ -194,6 +210,8 @@ func go_to(where: String, heading := NAN) -> bool:
 	else:
 		_put_down(place)
 	terrain.snap()
+	if grass != null:
+		grass.snap()
 	return true
 
 
@@ -266,6 +284,9 @@ func _move_in_flight(delta: float) -> void:
 
 
 func _read_arguments(args: PackedStringArray) -> void:
+	with_grass = "--grass" in args
+	if with_grass:
+		args.remove_at(args.find("--grass"))
 	for i in range(0, args.size(), 2):
 		var value := args[i + 1] if i + 1 < args.size() else ""
 		if args[i] == "--at" and not value.is_empty():
@@ -307,6 +328,13 @@ func _open_world(facts: Dictionary) -> void:
 	if water_facts.get("ground") != facts.ground:
 		player.show_message("Lakes and rivers", "Not built" if water_facts.is_empty() else "Of an earlier ground",
 				"Run tools/worldgen/build_water.py.", BvToasts.KIND_WARNING)
+
+
+func _open_grass() -> void:
+	grass = GrassField.new()
+	add_child(grass)
+	grass.begin(terrain, player.water, player.get_node(^"%Camera3D"))
+	grass.walker = player
 
 
 func _open_light_trial() -> void:
@@ -448,6 +476,8 @@ func _build_ui() -> void:
 	hints.add_child(BvKeyhint.create(Player.action_key_label(&"sprint"), "Faster"))
 	hints.add_child(BvKeyhint.create(Player.action_key_label(PLACES), "Places"))
 	hints.add_child(BvKeyhint.create(Player.action_key_label(&"dive"), "Dive"))
+	if grass != null:
+		hints.add_child(BvKeyhint.create(Player.action_key_label(GRASS), "Grass"))
 	if light_trial != null:
 		hints.add_child(BvKeyhint.create(Player.action_key_label(LIGHT), "Light"))
 		hints.add_child(BvKeyhint.create(Player.action_key_label(TIME), "Time"))

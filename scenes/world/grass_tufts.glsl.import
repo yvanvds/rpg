@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://cg1jkd61x8n4d"
+path="res://.godot/imported/grass_tufts.glsl-e19b3ae3ca2ce4163325c064a74e09c7.res"
+
+[deps]
+
+source_file="res://scenes/world/grass_tufts.glsl"
+dest_files=["res://.godot/imported/grass_tufts.glsl-e19b3ae3ca2ce4163325c064a74e09c7.res"]
+
+[params]
+
