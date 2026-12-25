@@ -5,8 +5,8 @@ extends GutTest
 ## it without falling through; GroundHeight is what a ray hits, and copes with holes and
 ## the end of the world; the player swims across the lake, and is carried down the river
 ## (#295); every kind of place can be reached; flying and landing; the
-## list of places; the grounds (#305) and the places to look at them; the grass (#283), which is
-## only there when asked for; and what it says without a built world, or with one that was
+## list of places; the grounds (#305) and the places to look at them; the grass (#283, #330), which
+## one can leave out; and what it says without a built world, or with one that was
 ## painted with other grounds. How the real continent's
 ## water fits its ground is checked by tools/worldgen/build_water.py, whose tests are in
 ## test_worldgen_regions.gd.
@@ -636,15 +636,15 @@ func test_wrong_settings_of_a_ground_are_named() -> void:
 	assert_eq(GroundMix.problems({"painted": {}, "families": soil}, assets).size(), 1, "nothing to paint with")
 
 
-func test_there_is_grass_when_it_is_asked_for() -> void:
+func test_there_is_grass_unless_one_wants_none() -> void:
 	_open("-60,40")
 	assert_null(_walk.grass)
 	assert_eq(get_tree().get_nodes_in_group(GrassField.GROUP), [])
 	assert_eq(_walk.terrain.material.get(&"_shader_parameters").afar_with_grass, Vector3(GroundMix.AFAR.x, GroundMix.AFAR.y, 0.0), "the ground is as it was")
 	_press(KEY_G)
 	assert_null(_walk.grass)
-	_walk._read_arguments(PackedStringArray(["--at", "village", "--grass"]))
-	assert_true(_walk.with_grass)
+	_walk._read_arguments(PackedStringArray(["--at", "village", "--no-grass"]))
+	assert_false(_walk.with_grass)
 	assert_eq(_walk.start, "village")
 	assert_eq(_walk.problem, "")
 	_walk.free()
@@ -662,10 +662,9 @@ func test_there_is_grass_when_it_is_asked_for() -> void:
 	assert_eq(_walk.terrain.material.get(&"_shader_parameters").afar_with_grass, Vector3(GroundMix.AFAR.x, GroundMix.AFAR.y, 0.0))
 	_press(KEY_G)
 	assert_true(_walk.grass.visible)
-	_walk.free()
-	# Where it starts by itself; this small world has some ground there too.
-	_open("", "world", true)
-	assert_eq(_walk.start, "ground_meadow")
+	_walk._read_arguments(PackedStringArray(["--at", "village"]))
+	assert_true(_walk.with_grass)
+	assert_true((autofree(SCENE.instantiate()) as Node3D).with_grass, "by itself")
 
 
 ## Worked out on the GPU, so only with a display (xvfb-run, not --headless): the tufts that are drawn.
@@ -696,9 +695,6 @@ func test_the_grass_stands_on_the_ground() -> void:
 			assert_between(tuft.w, 0.0, 0.75, "as high as grass is")
 			if _walk.player.water.at(at) != null:
 				fail_test("grass in the water at %s" % at)
-			# The edge between two grounds is a few metres wide.
-			if tuft.z > ROCK_Z + 14.0:
-				fail_test("grass on the rock at %s" % at)
 		assert_lt(worst, 0.12, "metres from the ground, at %s" % place)
 		# The same again, however often one comes.
 		_walk.go_to("400,-400")
@@ -708,6 +704,78 @@ func test_the_grass_stands_on_the_ground() -> void:
 		assert_eq(_sorted(again), _sorted(tufts), "the same field")
 		_walk.free()
 	assert_eq(kinds.size(), 2, "short grass, and tall")
+
+
+## Three strips of ground, seen from above: one with many tufts, one with few and one without.
+func test_tufts_stand_in_clumps_as_many_as_the_ground_says() -> void:
+	if RenderingServer.get_rendering_device() == null:
+		pass_test("headless: the tufts are listed only with a display")
+		return
+	get_node("/root/GameSettings").reset()
+	var mix := GroundMix.read()
+	mix.painted = {"many": mix.painted.plains.merged({"grass": 0.6}, true), "few": mix.painted.plains.merged({"grass": 0.12}, true), "none": mix.painted.desert}
+	const SIDE := 64
+	const STRIP := 40.0
+	var terrain: Terrain3D = autofree(Terrain3D.new())
+	terrain.vertex_spacing = SPACING
+	terrain.free_editor_textures = false
+	GroundMix.lay_on(terrain, -100.0)
+	add_child(terrain)
+	terrain.set_clipmap_target(terrain)
+	terrain.change_region_size(SIDE)
+	var control := PackedInt32Array()
+	for z in SIDE:
+		for x in SIDE:
+			control.append(Terrain3DUtil.enc_base(mini(int(x * SPACING / STRIP), 2)))
+	var region := Terrain3DRegion.new()
+	# Where both coordinates are below 0, of which not every GPU takes the remainder in the same way.
+	region.location = Vector2i(-1, -1)
+	region.region_size = SIDE
+	region.vertex_spacing = SPACING
+	region.height_map = Image.create_empty(SIDE, SIDE, false, Image.FORMAT_RF)
+	region.control_map = Image.create_from_data(SIDE, SIDE, false, Image.FORMAT_RF, control.to_byte_array())
+	region.calc_height_range()
+	terrain.data.add_region(region)
+	var camera: Camera3D = autofree(Camera3D.new())
+	add_child(camera)
+	camera.fov = 100.0
+	camera.make_current()
+	var fields: Array[Array] = []
+	for random_seed: int in [1, 1, 2]:
+		var field := GrassField.new()
+		add_child(field)
+		field.quality = "high"
+		field.begin(terrain, null, camera, random_seed, mix)
+		var drawn: Array = []
+		for strip in 3:
+			# So near that the finest grid is there too.
+			var middle := Vector3((strip + 0.5) * STRIP - SIDE * SPACING, 0.0, -64.0)
+			camera.look_at_from_position(middle + Vector3.UP * 9.0, middle, Vector3.FORWARD)
+			field.snap()
+			await wait_process_frames(4)
+			var tufts: Array[Vector2] = []
+			for tuft in field.drawn():
+				if absf(tuft.x - camera.position.x) < 7.0 and absf(tuft.z - middle.z) < 7.0:
+					tufts.append(Vector2(tuft.x, tuft.z))
+			tufts.sort()
+			drawn.append(tufts)
+		fields.append(drawn)
+		field.free()
+	assert_eq(fields[0], fields[1], "the same seed gives the same field")
+	assert_ne(fields[0], fields[2], "and another seed another")
+	var many: Array[Vector2] = fields[0][0]
+	var few: Array[Vector2] = fields[0][1]
+	assert_gt(few.size(), 20)
+	assert_gt(many.size(), 3 * few.size(), "with five times the value")
+	assert_eq(fields[0][2], [], "no value, no grass")
+	# How many others stand within 15 cm of one, against how many would if they stood evenly.
+	for tufts: Array[Vector2] in [many, few]:
+		var near := 0
+		for i in range(0, tufts.size(), 5):
+			for other in tufts:
+				near += int(tufts[i].distance_squared_to(other) < 0.15 * 0.15)
+		var beside := float(near) / ceili(tufts.size() / 5.0) - 1.0
+		assert_gt(beside, 3.0 * tufts.size() / (14.0 * 14.0) * PI * 0.15 * 0.15, "in clumps")
 
 
 func _sorted(tufts: PackedVector4Array) -> Array:

@@ -1,4 +1,4 @@
-// The grass of the open world (#283; docs/design/world-building.md, "The grass"): tufts of
+// The grass of the open world (#283, #330; docs/design/world-building.md, "The grass"): tufts of
 // blades, and flowers and seed heads on stems. The meshes are those of
 // scripts/world/grass_meshes.gd, which only say which part of which blade a vertex is, and
 // the tufts are those of grass_tufts.glsl, which works out all that is the same for a tuft: this
@@ -89,6 +89,10 @@ void vertex() {
 	float tremble = (0.6 * sin(wind_time * 5.1 - phase) + 0.4 * sin(wind_time * 8.3 - 1.7 * phase)) * (0.2 + 1.4 * gust) * near;
 	float gives = mix(0.8, 1.2, blade) * (weed ? 0.35 : 1.0);
 	bend = bend * gives + facing * lean * 0.62;
+	if (kind < 0.0) {
+		// One of a clump, which leans out of it.
+		bend += turned(fract(-kind) * TAU / 0.99) * (floor(-kind) - 1.0) / 32.0;
+	}
 	bend += (0.1 * wind_way + 0.08 * vec2(-wind_way.y, wind_way.x)) * tremble * gives;
 	// It keeps its length: what bends far comes down.
 	float far = dot(bend, bend);

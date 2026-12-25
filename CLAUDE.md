@@ -47,6 +47,10 @@ measurable criteria pass (#280).
 - **The worker looks at it in the running game**: at eye level, with the player
   in view, and for movement over a series of frames. Then it compares that with
   what was asked, adjusts, and looks again.
+- **While adjusting, render only two or three views** that show the problem.
+  Render the full set (every race, time of day and preset the issue asks for)
+  once before the change and once at the end; if that shows a new fault, fix it
+  and render the full set again. No check is dropped, only repeats (#344).
 - **It reports what is still wrong**, in the PR.
 - **The owner judges new looks.**
 
@@ -253,6 +257,27 @@ own worktree, `~/.cache/work-issues/rpg/lane-<x>` on branch `wi/lane-<x>`
   (#184; now only the tests of a tool that changed), each lane took about
   385 s, the load average peaked near 46 and at least 17 GB stayed available. Don't raise `--jobs`
   or `--shards` in a lane.
+- Memory: 8G for gate 2, or both gates. Reserve what the job needs with
+  `heavy-run --mem`, not more: a worker waits for all it reserves. Peaks are
+  from `~/.cache/heavy-run/log.tsv` (2026-12-23 to 25, #344); update a figure
+  when a job outgrows it.
+
+  | Job | Peak | Reserve |
+  |---|---|---|
+  | Gate 2, or both gates in one command | 7.9 GB | 8G |
+  | Gate 1 alone | 6.5 GB | 7G |
+  | One render, film or timing in Godot | 3.4 GB (97 %) | 3G |
+  | One or a few GUT scripts | 2.3 GB (97 %) | 2G; 5G for the worldgen tools |
+  | `godot --headless --import` | 3.0 GB | 3G |
+  | `build_detailed_props.py` | 6.5 GB | 7G |
+  | Other Blender builds | mostly under 3 GB | 3G, or as measured |
+  | `build_ground.py`, whole continent | 14.9 GB (once 24.9, with more at once) | 18G |
+
+  - Run both gates in one command, so that you queue once:
+    `heavy-run --mem 8G -- bash -c "tools/check_scripts.py && tools/run_tests.py"`.
+  - Jobs side by side in one command: add them up.
+  - Don't put a render in the gates' reservation: it would wait for 8G.
+  - This changes only what is reserved: every test and check still runs.
 - Env for parallel runs, in every command:
   `XDG_DATA_HOME=$HOME/.cache/work-issues/rpg/xdg-data/lane-<x>`,
   `RPG_SKIP_LLM_TESTS=1` and

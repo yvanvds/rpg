@@ -48,7 +48,7 @@ const int MAX_FAMILIES = 16;
 const int MAX_LAYERS = 96;
 const int MAX_LAYERS_EACH = 12;
 // Of each number that is painted: its family, how bare it is, how much of its colour from afar
-// it takes on, and 1 where grass stands on it; and that colour.
+// it takes on, and more than 0 where grass covers it; and that colour.
 uniform vec4 painted_as[MAX_PAINTED];
 uniform vec4 painted_afar[MAX_PAINTED];
 // Of each family: its first layer, how many it has, how much its colours lie in bands (as
@@ -84,7 +84,7 @@ group_uniforms look;
 uniform vec3 wet = vec3(0.52, 0.48, 0.45);
 // From where to where the ground takes on its colour from afar, in metres.
 uniform vec2 afar = vec2(18.0, 130.0);
-// The same for the grounds on which grass stands (GrassField): nearer, for it ends sooner. In z how
+// The same for the grounds that grass covers (GrassField): nearer, for it ends sooner. In z how
 // much of that colour shines through between its blades, from the very start.
 uniform vec3 afar_with_grass = vec3(18.0, 130.0, 0.0);
 group_uniforms;

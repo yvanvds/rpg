@@ -1,6 +1,6 @@
 #[compute]
 #version 450
-// Which tufts of grass there are round the camera (#283; docs/design/world-building.md, "The
+// Which tufts of grass there are round the camera (#283, #330; docs/design/world-building.md, "The
 // grass"): for scripts/world/grass_field.gd, each frame. grass.gdshader draws them.
 //
 // Every invocation is a cell of a grid that lies still in the world. All the rest follows from the
@@ -12,6 +12,11 @@
 //
 // Farther away the tufts thin out, cell by cell, as they sink into the ground, and the blades
 // that are left get wider, so that none is much narrower than a pixel.
+//
+// Where grass covers the ground, a cell is a tuft at its own place. On other grounds with grass the
+// 64 cells of a square of 56 cm (one of the coarsest grid, three of the next, and so on) all go to one
+// clump, if there is one, with bare ground round it. So a clump has blades enough at any
+// distance, and the last of them stand as far away as the last of the sward.
 layout(local_size_x = 8, local_size_y = 8) in;
 
 // As GrassField fills them. The colours are linear.
@@ -55,6 +60,24 @@ layout(push_constant, std430) uniform Grid {
 layout(set = 0, binding = 1) uniform sampler2D land;
 layout(set = 0, binding = 2) uniform sampler2D growth;
 layout(set = 0, binding = 3) uniform sampler2D variation;
+// Which two grounds are painted at a vertex, how much there is of the second, and whether either
+// has clumps: bytes, not to be mixed.
+layout(set = 0, binding = 4) uniform sampler2D grounds;
+
+// Of each ground that has grass in clumps, as GroundMix.tufts() fills them. The colours are linear.
+struct Ground {
+	vec4 amount;  // The share of the squares that has a clump, that where the ground is not green, and as Field.more.w and the finest noise.
+	vec4 turf_sizes;
+	vec4 turf_field;
+	vec4 sizes;   // Metres: the lowest and highest, and the narrowest and widest clump, from its middle.
+	vec4 fresh;   // The colour of a fresh one, and how wide its blades are.
+	vec4 old;     // That of an old one, and the share of its blades that is dry.
+	vec4 afar;    // The colour of the ground from afar, and how much of it that has.
+	vec4 habit;   // How far it leans out, how much it gives to the wind, the share with seed heads, and how full it is.
+};
+layout(set = 0, binding = 5, std140) uniform Grounds {
+	Ground kinds[32];
+};
 
 // What one draws with: indices, instances, and where they begin.
 struct Draw {
@@ -88,6 +111,13 @@ const float GRASS = 0.0;
 const float WEED = 1.0;
 const float SEEDS = 2.0;
 const float FLOWER = 3.0;
+// One of a clump: -1 and less, for how far it leans out of that, in steps of 1/32, and which way, as the
+// part after the point.
+const float CLUMP = -1.0;
+// A square with room for a clump is 1 << FINEST_CELLS cells of the finest grid wide, and one of the coarsest.
+const int FINEST_CELLS = 3;
+// The side of that square, in metres: GrassField.PITCH times 8.
+const float SQUARE = 0.56;
 
 // -- As in ground_variation.gdshaderinc, line for line ---------------------------
 
@@ -136,75 +166,131 @@ vec2 map_at(vec2 place) {
 	return (place + 0.5 * field.more.z) / field.widths.w;
 }
 
-void main() {
-	ivec2 cell = grid.first + ivec2(gl_GlobalInvocationID.xy);
-	bool stems = grid.level == 4;
-	// A cell that is in the next grid too is done there.
-	if (grid.level < 3 && ((cell.x | cell.y) & 1) == 0) {
-		return;
-	}
-	vec4 chance = random(cell, 10 * grid.level);
-	vec4 chance2 = random(cell, 10 * grid.level + 1);
-	vec2 place = (vec2(cell) + chance.xy) * grid.pitch;
+// All the noises of the ground at a place.
+struct Noises {
+	vec4 widest;
+	vec4 wide;
+	vec4 noise3;
+	vec4 noise2;
+	vec4 noise1;
+	vec4 noise0;
+};
 
-	// Each tuft has a distance of its own at which it is gone.
-	vec4 ends = field.ends;
-	float from = grid.level == 0 ? 0.35 * ends.x : grid.level == 1 ? 0.8 * ends.x : grid.level == 2 ? 0.8 * ends.y : grid.level == 3 ? 0.7 * ends.z : 0.3 * ends.z;
-	float to = grid.level == 0 ? ends.x : grid.level == 1 ? ends.y : grid.level == 3 ? ends.w : ends.z;
-	float gone = max(mix(from, to, chance.z), 0.01);
-	vec4 ground = textureLod(land, map_at(place), 0.0);
-	vec3 root = vec3(place.x, ground.x, place.y);
-	float away = distance(root, field.eye.xyz);
-	if (away > gone || ground.w <= 0.0) {
-		return;
-	}
+Noises noises_at(vec2 place) {
+	Noises n;
+	n.widest = widest_noise(place);
+	n.wide = wide_noise(place);
+	n.noise3 = noise_at(place / 97.0);
+	n.noise2 = noise_at(turned_by(place, 1.3) / 29.0);
+	n.noise1 = noise_at(turned_by(place, 2.6) / 7.3);
+	n.noise0 = 0.7071 * (noise_at(turned_by(place, 0.4) / 2.3) + noise_at(turned_by(place, 1.9) / 3.1).yzwx);
+	return n;
+}
+
+// The noises as the layers of the ground take them, as in ground.gdshader.
+mat4 fields_of(Noises n) {
+	return mat4(n.noise0, n.noise1.yzwx, n.noise2.wxyz, n.noise3.zwxy);
+}
+
+// How far beside its place the ground reads what is painted there.
+vec2 beside(Noises n) {
+	return 2.0 * (1.3 * n.noise3.xy + 0.75 * n.noise2.zw + 0.45 * n.noise1.xy + 0.25 * n.noise0.xy);
+}
+
+float hue_of(Noises n) {
+	return 0.45 * n.wide.y + 0.6 * n.widest.y + 0.35 * n.noise3.y + 0.3 * n.noise2.y + 0.2 * n.noise1.y + 0.15 * n.noise0.y;
+}
+
+float seasoned_of(Noises n) {
+	return 0.5 + 0.5 * clamp(0.45 * n.noise1.z + 0.35 * n.noise2.x + 0.35 * n.noise0.y, -1.0, 1.0);
+}
+
+// Whether the camera can't see it there, to within [margin] metres.
+bool is_hidden(vec3 root, float margin) {
 	for (int i = 0; i < 4; i++) {
-		if (dot(field.planes[i].xyz, root) - field.planes[i].w > 0.7) {
-			return;
+		if (dot(field.planes[i].xyz, root) - field.planes[i].w > margin) {
+			return true;
 		}
 	}
+	return false;
+}
 
+// How far a tuft bends: gusts cross the field, and feet that stand there push it aside, and down.
+vec2 bent(vec2 place, float height, float gives) {
+	vec2 way = field.wind.xy;
+	vec2 blown = place - way * field.wind.z * field.eye.w;
+	float gust = noise_at(turned_by(blown, 0.5) * vec2(1.0, 0.6) / 130.0).z + 0.45 * noise_at(turned_by(blown, 1.1) / 47.0).x;
+	gust = smoothstep(-0.6, 2.0, gust);
+	vec2 bend = way * (0.1 + field.wind.w * gust) * gives;
+	vec2 aside = place - field.feet.xz;
+	float pressed = 1.0 - smoothstep(0.15, 1.0, length(aside) / field.feet.w);
+	pressed *= 1.0 - smoothstep(0.3, 0.6, abs(height - field.feet.y));
+	return bend + aside / max(length(aside), 0.01) * 1.3 * pressed;
+}
+
+void draw(Tuft tuft, float away) {
+	int list = grid.level == 4 ? 3 : away < 0.75 * field.ends.y * 0.5 ? 0 : away < field.ends.y ? 1 : 2;
+	uint at;
+	// Past the room there is, it takes its count back.
+	if (list == 0) {
+		at = atomicAdd(draws0.instances, 1u);
+		if (at < field.room.x) { tufts0[at] = tuft; } else { atomicAdd(draws0.instances, 0xffffffffu); }
+	} else if (list == 1) {
+		at = atomicAdd(draws1.instances, 1u);
+		if (at < field.room.y) { tufts1[at] = tuft; } else { atomicAdd(draws1.instances, 0xffffffffu); }
+	} else if (list == 2) {
+		at = atomicAdd(draws2.instances, 1u);
+		if (at < field.room.z) { tufts2[at] = tuft; } else { atomicAdd(draws2.instances, 0xffffffffu); }
+	} else {
+		at = atomicAdd(draws3.instances, 1u);
+		if (at < field.room.w) { tufts3[at] = tuft; } else { atomicAdd(draws3.instances, 0xffffffffu); }
+	}
+}
+
+// A cell of the sward. Returns whether the ground there is all covered by it, so that there is no
+// room for clumps, or has its tuft.
+bool sward(ivec2 cell, vec4 chance, vec4 chance2, vec2 place, vec3 root, vec4 ground, float away, float gone) {
+	bool stems = grid.level == 4;
+	vec4 ends = field.ends;
 	// The noises that mix the ground, so that grass is thin where that is bare.
-	vec4 widest = widest_noise(place);
-	vec4 wide = wide_noise(place);
-	vec4 noise3 = noise_at(place / 97.0);
-	vec4 noise2 = noise_at(turned_by(place, 1.3) / 29.0);
-	vec4 noise1 = noise_at(turned_by(place, 2.6) / 7.3);
-	vec4 noise0 = 0.7071 * (noise_at(turned_by(place, 0.4) / 2.3) + noise_at(turned_by(place, 1.9) / 3.1).yzwx);
-	float turf = dot(field.turf_sizes, field.turf_field * mat4(noise0, noise1.yzwx, noise2.wxyz, noise3.zwxy))
-			+ 0.35 * dot(field.turf_field, wide) - field.more.w;
+	Noises n = noises_at(place);
+	float turf = dot(field.turf_sizes, field.turf_field * fields_of(n)) + 0.35 * dot(field.turf_field, n.wide) - field.more.w;
 	turf = smoothstep(-1.1, 0.5, turf);
-	// Read as far beside its place as the ground reads what is painted there.
-	vec2 beside = 2.0 * (1.3 * noise3.xy + 0.75 * noise2.zw + 0.45 * noise1.xy + 0.25 * noise0.xy);
-	vec4 grown = textureLod(growth, map_at(place + beside), 0.0);
-	float tall = smoothstep(0.3, 0.7, grown.y + 0.14 * noise1.w + 0.1 * noise0.w + 0.3 * (chance2.w - 0.5));
+	vec4 grown = textureLod(growth, map_at(place + beside(n)), 0.0);
+	if (grown.x < 0.02) {
+		return false;
+	}
+	// Towards another ground it thins out, in patches, and gets shorter and drier.
+	float covers = smoothstep(0.2, 0.85, grown.x + (0.3 * n.noise0.w + 0.25 * n.noise1.y) * grown.x * (1.0 - grown.x) * 2.0);
+	float tall = smoothstep(0.3, 0.7, grown.y + 0.14 * n.noise1.w + 0.1 * n.noise0.w + 0.3 * (chance2.w - 0.5));
 	float damp = grown.z;
-	float much = ground.w * smoothstep(0.35, 0.65, grown.x) * mix(mix(0.82, 1.0, turf), 1.0, tall);
+	float much = ground.w * covers * mix(mix(0.82, 1.0, turf), 1.0, tall);
 
 	// -- Its kind and its height. --
 	float kind = GRASS;
 	if (stems) {
 		// Seed heads where it is tall, and flowers here and there.
 		if (chance2.x < 0.85 * grown.w * (1.0 - 0.75 * tall) + 0.012) {
-			kind = FLOWER + min(fract(0.5 + 0.35 * noise2.y + 0.25 * noise1.w + 0.35 * chance.x), 0.99);
+			kind = FLOWER + min(fract(0.5 + 0.35 * n.noise2.y + 0.25 * n.noise1.w + 0.35 * chance.x), 0.99);
 		} else {
 			kind = SEEDS;
-			much *= 0.5 * tall * smoothstep(-0.6, 0.9, noise1.z + 0.5 * noise2.z);
+			much *= 0.5 * tall * smoothstep(-0.6, 0.9, n.noise1.z + 0.5 * n.noise2.z);
 		}
-	} else if (tall < 0.5 && random(cell, 10 * grid.level + 2).x < 0.03 + 0.09 * smoothstep(0.4, 1.6, noise1.x + 0.4 * noise0.z)) {
+	} else if (tall < 0.5 && random(cell, 10 * grid.level + 2).x < 0.03 + 0.09 * smoothstep(0.4, 1.6, n.noise1.x + 0.4 * n.noise0.z)) {
 		// Here and there a weed with a few broad leaves that lie low.
 		kind = WEED;
 	}
 	float there = (1.0 - smoothstep(0.75 * gone, gone, away)) * smoothstep(0.0, 0.12, much - chance.w);
 	if (there < 0.03) {
-		return;
+		return covers > 0.99;
 	}
 	// Farther away the blades differ less from each other and from the ground, and are never thinner
 	// than a few pixels: or they flicker.
 	float near = 1.0 - smoothstep(0.15 * ends.y, 0.55 * ends.z, away);
-	float seasoned = 0.5 + 0.5 * clamp(0.45 * noise1.z + 0.35 * noise2.x + 0.35 * noise0.y, -1.0, 1.0);
+	float seasoned = seasoned_of(n);
 	float high = mix(field.heights.x, field.heights.y, clamp(0.65 * seasoned + 0.35 * chance2.y + 0.15 * (damp - 0.4), 0.0, 1.0)) * mix(0.5, 1.0, turf);
 	high = mix(high, mix(field.heights.z, field.heights.w, clamp(0.55 * chance2.y + 0.45 * seasoned, 0.0, 1.0)), tall);
+	high *= mix(0.75, 1.0, covers);
 	float blade = field.widths.x * mix(0.8, 1.25, chance2.z) * mix(1.0, 1.35, tall);
 	float spread = field.widths.y * mix(0.8, 1.3, chance2.z);
 	float pixel = field.widths.z * away;
@@ -222,44 +308,135 @@ void main() {
 	}
 	high *= there;
 
-	// -- The wind: gusts cross the field. --
-	vec2 way = field.wind.xy;
-	vec2 blown = place - way * field.wind.z * field.eye.w;
-	float gust = noise_at(turned_by(blown, 0.5) * vec2(1.0, 0.6) / 130.0).z + 0.45 * noise_at(turned_by(blown, 1.1) / 47.0).x;
-	gust = smoothstep(-0.6, 2.0, gust);
-	vec2 bend = way * (0.1 + field.wind.w * gust) * mix(0.75, 1.0, tall);
-	// Aside for the feet that stand there, and down.
-	vec2 aside = place - field.feet.xz;
-	float pressed = 1.0 - smoothstep(0.15, 1.0, length(aside) / field.feet.w);
-	pressed *= 1.0 - smoothstep(0.3, 0.6, abs(ground.x - field.feet.y));
-	bend += aside / max(length(aside), 0.01) * 1.3 * pressed;
-
 	// -- The colour. --
-	float hue = 0.45 * wide.y + 0.6 * widest.y + 0.35 * noise3.y + 0.3 * noise2.y + 0.2 * noise1.y + 0.15 * noise0.y;
-	float shade = shade_of(wide, widest);
+	float shade = shade_of(n.wide, n.widest);
 	// About as light as the ground makes it, from the soil and the turf below it.
-	vec3 plain = 0.68 * field.green.rgb * shade * colour_of(hue, field.cool.rgb, field.warm.rgb);
+	vec3 plain = 0.68 * field.green.rgb * shade * colour_of(hue_of(n), field.cool.rgb, field.warm.rgb);
 	vec3 own = 1.35 * plain * mix(vec3(0.6, 0.92, 0.5), vec3(1.0, 1.02, 0.62), clamp(0.5 + 0.5 * (seasoned - 0.5) + 0.7 * (chance2.z - 0.5) - 0.5 * (damp - 0.42), 0.0, 1.0));
 	if (kind == WEED) {
 		own *= vec3(0.75, 1.05, 0.8);
 	}
-	float dry = 0.07 + 0.2 * tall * seasoned + 0.2 * smoothstep(0.4, 0.05, damp);
+	float dry = 0.07 + 0.2 * tall * seasoned + 0.2 * smoothstep(0.4, 0.05, damp) + 0.3 * (1.0 - covers);
+	draw(Tuft(vec4(root, high), vec4(bent(place, ground.x, mix(0.75, 1.0, tall)), blade, spread), vec4(ground.yz, kind, chance.x),
+			vec4(own, near), vec4(plain, dry)), away);
+	return true;
+}
 
-	Tuft tuft = Tuft(vec4(root, high), vec4(bend, blade, spread), vec4(ground.yz, kind, chance.x), vec4(own, near), vec4(plain, dry));
-	int list = stems ? 3 : away < 0.75 * ends.y * 0.5 ? 0 : away < ends.y ? 1 : 2;
-	uint at;
-	// Past the room there is, it takes its count back.
-	if (list == 0) {
-		at = atomicAdd(draws0.instances, 1u);
-		if (at < field.room.x) { tufts0[at] = tuft; } else { atomicAdd(draws0.instances, 0xffffffffu); }
-	} else if (list == 1) {
-		at = atomicAdd(draws1.instances, 1u);
-		if (at < field.room.y) { tufts1[at] = tuft; } else { atomicAdd(draws1.instances, 0xffffffffu); }
-	} else if (list == 2) {
-		at = atomicAdd(draws2.instances, 1u);
-		if (at < field.room.z) { tufts2[at] = tuft; } else { atomicAdd(draws2.instances, 0xffffffffu); }
-	} else {
-		at = atomicAdd(draws3.instances, 1u);
-		if (at < field.room.w) { tufts3[at] = tuft; } else { atomicAdd(draws3.instances, 0xffffffffu); }
+// A cell of the clump in the square where it is, if there is one.
+void clump(ivec2 cell, vec4 chance, vec4 chance2, float gone) {
+	bool stems = grid.level == 4;
+	ivec2 square = stems ? ivec2(floor((vec2(cell) + 0.5) * grid.pitch / SQUARE)) : cell >> (FINEST_CELLS - grid.level);
+	vec4 one = random(square, 100);
+	vec4 two = random(square, 101);
+	vec4 three = random(square, 102);
+	vec2 middle = (vec2(square) + one.xy) * SQUARE;
+	Noises n = noises_at(middle);
+
+	// The ground it is on: that of one of the four vertices round it, by chance, as near as each is.
+	vec2 on = (middle + beside(n)) / field.more.z;
+	ivec2 vertex = ivec2(floor(on)) + ivec2(greaterThan(fract(on), two.xy));
+	int side = textureSize(grounds, 0).x;
+	// Never the remainder of a number below 0, which a GPU may take as it likes.
+	vec4 painted = texelFetch(grounds, (vertex + 65536 * side) % side, 0);
+	if (painted.w == 0.0) {
+		return;
 	}
+	// Of the two that are painted there one of those with clumps, by chance too. Where there is less of those
+	// than of something else, it is that which shows: no clumps on the sand of a beach by a wood.
+	int first = int(255.0 * painted.x + 0.5);
+	int second = int(255.0 * painted.y + 0.5);
+	vec2 parts = vec2(1.0 - painted.z, painted.z) * step(1e-4, vec2(kinds[first].amount.x, kinds[second].amount.x));
+	float shows = smoothstep(0.45, 0.85, parts.x + parts.y);
+	if (shows <= 0.0) {
+		return;
+	}
+	Ground kind = kinds[two.z * (parts.x + parts.y) < parts.y ? second : first];
+	// How green the ground is there: as ground.gdshader lays the layer that is.
+	vec4 finest = (textureLod(variation, turned_by(middle, 1.0) / 1.3, 0.0) + textureLod(variation, turned_by(middle, 2.3) / 1.7, 0.0).wxyz - 1.0) * 3.5355;
+	float strength_finest = clamp(1.0 + 0.4 * n.noise2.x + 0.3 * n.noise3.z, 0.25, 1.75);
+	vec4 strength = vec4(clamp(1.0 + 0.45 * n.noise3.w, 0.3, 1.7), clamp(1.0 + 0.35 * n.wide.w, 0.4, 1.6), 1.0, 1.0);
+	float green = dot(kind.turf_sizes * strength, kind.turf_field * fields_of(n))
+			+ dot(kind.turf_field, kind.amount.w * strength_finest * finest + 0.35 * n.wide) - kind.amount.z;
+	green = smoothstep(-0.5, 0.4, green);
+	vec4 land_there = textureLod(land, map_at(middle), 0.0);
+	if (one.z >= kind.amount.x * mix(kind.amount.y, 1.0, green) * shows * land_there.w || (stems && three.z >= kind.habit.z)) {
+		return;
+	}
+
+	// Many are small and few are large, and where the ground is not green they are small.
+	float large = pow(two.w, 1.6) * mix(0.35, 1.0, green);
+	float wide = mix(kind.sizes.z, kind.sizes.w, large);
+	float full = clamp(kind.habit.w * mix(0.35, 1.0, large), 0.0, 1.0);
+	// The one that is left far away always stands there.
+	if (grid.level < 3 && chance.w > full) {
+		return;
+	}
+	float angle = TAU * chance.x;
+	float out_ = pow(chance.y, 0.6);
+	vec2 aside = vec2(cos(angle), sin(angle)) * out_;
+	vec2 place = middle + aside * wide * (1.0 + 0.3 * sin(2.0 * angle + TAU * three.x) + 0.2 * sin(5.0 * angle + TAU * three.w));
+	vec4 ground = textureLod(land, map_at(place), 0.0);
+	vec3 root = vec3(place.x, ground.x, place.y);
+	float away = distance(root, field.eye.xyz);
+	if (away > gone || ground.w <= 0.0 || is_hidden(root, 0.7)) {
+		return;
+	}
+	float there = 1.0 - smoothstep(0.75 * gone, gone, away);
+	if (there < 0.03) {
+		return;
+	}
+	float near = 1.0 - smoothstep(0.15 * field.ends.y, 0.55 * field.ends.z, away);
+	float seasoned = seasoned_of(n);
+	float damp = textureLod(growth, map_at(middle), 0.0).z;
+
+	// The highest in the middle.
+	float high = mix(kind.sizes.x, kind.sizes.y, clamp(0.45 * large + 0.4 * three.x + 0.3 * (damp - 0.4), 0.0, 1.0));
+	high *= mix(1.0, 0.6, out_ * out_) * mix(0.75, 1.2, chance2.y) * there;
+	float blade = field.widths.x * kind.fresh.w * mix(0.8, 1.25, chance2.z);
+	float pixel = field.widths.z * away;
+	float spread = 0.45 * wide * mix(0.7, 1.2, chance2.z);
+	float what = CLUMP - floor(32.0 * clamp(kind.habit.x * out_, 0.0, 1.9)) - 0.99 * chance.x;
+	if (stems) {
+		what = SEEDS;
+		high *= mix(1.15, 1.4, chance2.y);
+		blade = 0.0022;
+	}
+	blade = max(blade, (stems ? 0.7 : 1.7) * pixel);
+
+	// Each clump has its own age, and in it the blades differ a little.
+	vec3 varied = shade_of(n.wide, n.widest) * colour_of(hue_of(n), field.cool.rgb, field.warm.rgb);
+	float age = clamp(0.5 + 0.9 * (three.y - 0.5) + 0.5 * (seasoned - 0.5) + 0.35 * (chance2.z - 0.5) - 0.35 * (green - 0.5) - 0.6 * (damp - 0.42), 0.0, 1.0);
+	vec3 own = 0.9 * varied * mix(kind.fresh.rgb, kind.old.rgb, age);
+	vec3 plain = mix(own * 0.8, 0.68 * varied * kind.afar.rgb, 0.8 * kind.afar.w);
+	draw(Tuft(vec4(root, high), vec4(bent(place, ground.x, kind.habit.y), blade, spread), vec4(ground.yz, what, stems ? chance2.x : chance.z),
+			vec4(own, near), vec4(plain, kind.old.w * mix(0.6, 1.4, age))), away);
+}
+
+void main() {
+	ivec2 cell = grid.first + ivec2(gl_GlobalInvocationID.xy);
+	// A cell that is in the next grid too is done there.
+	if (grid.level < 3 && ((cell.x | cell.y) & 1) == 0) {
+		return;
+	}
+	vec4 chance = random(cell, 10 * grid.level);
+	vec4 chance2 = random(cell, 10 * grid.level + 1);
+	vec2 place = (vec2(cell) + chance.xy) * grid.pitch;
+
+	// Each tuft has a distance of its own at which it is gone.
+	vec4 ends = field.ends;
+	float from = grid.level == 0 ? 0.35 * ends.x : grid.level == 1 ? 0.8 * ends.x : grid.level == 2 ? 0.8 * ends.y : grid.level == 3 ? 0.7 * ends.z : 0.3 * ends.z;
+	float to = grid.level == 0 ? ends.x : grid.level == 1 ? ends.y : grid.level == 3 ? ends.w : ends.z;
+	float gone = max(mix(from, to, chance.z), 0.01);
+	vec4 ground = textureLod(land, map_at(place), 0.0);
+	vec3 root = vec3(place.x, ground.x, place.y);
+	float away = distance(root, field.eye.xyz);
+	// A clump is never farther than this from its cells.
+	const float ROUND = 1.0;
+	if (away > gone + ROUND || is_hidden(root, 0.7 + ROUND)) {
+		return;
+	}
+	if (away <= gone && ground.w > 0.0 && !is_hidden(root, 0.7) && sward(cell, chance, chance2, place, root, ground, away, gone)) {
+		return;
+	}
+	clump(cell, chance, chance2, gone);
 }

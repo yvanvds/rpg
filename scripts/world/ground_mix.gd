@@ -30,7 +30,11 @@ const FAMILY := {"cool": [1.0, 1.0, 1.0], "warm": [1.0, 1.0, 1.0], "tone": [0.0,
 const LAYER := {"texture": "", "times": 1.0, "hexagon": 0.8, "turn": 1.0, "cover": 1.0, "sizes": [1.0, 1.0, 1.0, 1.0, 1.0],
 	"soft": 0.2, "relief": 1.0, "bump": 1.0, "sides": false, "shades": false, "slope": [90.0, 90.0], "bare": 0.0,
 	"shore": 0.0, "line": [0.0, 1.0, 0.0], "tint": [1.0, 1.0, 1.0], "from": 0.0}
-const PAINTED := {"family": "", "bare": 0.0, "afar": [1.0, 1.0, 1.0], "afar_strength": 0.0, "grass": 0.0}
+const PAINTED := {"family": "", "bare": 0.0, "afar": [1.0, 1.0, 1.0], "afar_strength": 0.0, "grass": 0.0, "tufts": ""}
+const TUFTS := {"on": "", "strays": 0.0, "high": [0.15, 0.35], "wide": [0.05, 0.18], "full": 0.5, "blade": 1.0, "lean": 0.4,
+	"sways": 1.0, "fresh": [0.42, 0.46, 0.23], "old": [0.66, 0.58, 0.34], "dry": 0.2, "heads": 0.0}
+## How many times four numbers a ground has in grass_tufts.glsl.
+const TUFTS_SIZE := 8
 
 
 static func read(path := PATH) -> Dictionary:
@@ -41,6 +45,12 @@ static func read(path := PATH) -> Dictionary:
 ## The grounds that the regions are painted with, in the order of their numbers.
 static func grounds(mix := read()) -> Array:
 	return mix.get("painted", {}).keys()
+
+
+## Whether grass covers the ground [param painted] as a sward. On others that have grass it stands in
+## separate tufts, of the kind that "tufts" says.
+static func is_sward(painted: Dictionary) -> bool:
+	return painted.get("grass", 0.0) > 0.0 and painted.get("tufts", "").is_empty()
 
 
 ## Lays the grounds on [param terrain], in or out of the tree.
@@ -88,6 +98,11 @@ static func problems(mix: Dictionary, assets: Terrain3DAssets) -> PackedStringAr
 		_check(painted[id], PAINTED, "painted " + id, found)
 		if not families.has(painted[id].get("family", "")):
 			found.append("painted %s has no known family: \"%s\"" % [id, painted[id].get("family", "")])
+		var kind: String = painted[id].get("tufts", "")
+		if not kind.is_empty() and not mix.get("tufts", {}).has(kind):
+			found.append("painted %s has no known tufts: \"%s\"" % [id, kind])
+	for id: String in mix.get("tufts", {}):
+		_check(mix.tufts[id], TUFTS, "tufts " + id, found)
 	return found
 
 
@@ -132,19 +147,19 @@ static func parameters(mix: Dictionary, assets: Terrain3DAssets) -> Dictionary:
 	var painted_ids: Array = mix.painted.keys()
 	for i in painted_ids.size():
 		var painted := PAINTED.merged(mix.painted[painted_ids[i]], true)
-		arrays.painted_as[i] = Vector4(ids.find(painted.family), painted.bare, painted.afar_strength, painted.grass)
+		arrays.painted_as[i] = Vector4(ids.find(painted.family), painted.bare, painted.afar_strength, painted.grass if is_sward(painted) else 0.0)
 		var colour := Color(painted.afar[0], painted.afar[1], painted.afar[2]).srgb_to_linear()
 		arrays.painted_afar[i] = Vector4(colour.r, colour.g, colour.b, 0)
 	return arrays
 
 
 ## The parameters of scenes/world/grass.gdshader that depend on the ground: the colours of the first
-## that has grass on it, and where its first layer of turf lies, for the grass is thin where that is
+## that is covered with it, and where its first layer of turf lies, for the grass is thin where that is
 ## not.
 static func look_of_grass(mix := read()) -> Dictionary:
 	for id: String in mix.painted:
 		var painted := PAINTED.merged(mix.painted[id], true)
-		if painted.grass <= 0.0:
+		if not is_sward(painted):
 			continue
 		var family := FAMILY.merged(mix.families[painted.family], true)
 		var look := {"green": Color(painted.afar[0], painted.afar[1], painted.afar[2]),
@@ -152,14 +167,61 @@ static func look_of_grass(mix := read()) -> Dictionary:
 		for i in family.layers.size():
 			var layer := LAYER.merged(family.layers[i], true)
 			if layer.texture == TURF:
-				# As in parameters() and in the ground's shader.
-				var sizes := _four(layer.sizes.slice(1))
-				look.turf_sizes = sizes / sqrt(sizes.length_squared() + layer.sizes[0] * layer.sizes[0])
-				look.turf_from = normal_above(layer.cover) * sqrt(1.0 + 0.35 * 0.35 + layer.soft * layer.soft)
-				look.turf_field = Vector4(int(i % 4 == 0), int(i % 4 == 1), int(i % 4 == 2), int(i % 4 == 3))
+				look.merge(_patches_of(layer, i))
 				break
 		return look
-	return {}
+	return {"green": Color.WHITE, "cool": Vector3.ONE, "warm": Vector3.ONE}
+
+
+## The tufts of every ground, by its number, as the Grounds in grass_tufts.glsl: four numbers
+## [constant TUFTS_SIZE] times for each of [constant MAX_PAINTED].
+static func tufts(mix := read()) -> PackedVector4Array:
+	var values := PackedVector4Array()
+	values.resize(MAX_PAINTED * TUFTS_SIZE)
+	var ids: Array = mix.painted.keys()
+	for i in ids.size():
+		var painted := PAINTED.merged(mix.painted[ids[i]], true)
+		if painted.grass <= 0.0 or is_sward(painted):
+			continue
+		var kind := TUFTS.merged(mix.tufts[painted.tufts], true)
+		# Where the first layer of the texture lies on which they stand; or anywhere.
+		var patches := {"turf_sizes": Vector4.ZERO, "turf_finest": 0.0, "turf_from": -9.0, "turf_field": Vector4.ZERO}
+		var layers: Array = mix.families[painted.family].layers
+		for k in layers.size():
+			var layer := LAYER.merged(layers[k], true)
+			if layer.texture == kind.on:
+				patches = _patches_of(layer, k)
+				patches.turf_from -= layer.bare * painted.bare
+				break
+		var afar := Color(painted.afar[0], painted.afar[1], painted.afar[2]).srgb_to_linear()
+		var fresh := Color(kind.fresh[0], kind.fresh[1], kind.fresh[2]).srgb_to_linear()
+		var old := Color(kind.old[0], kind.old[1], kind.old[2]).srgb_to_linear()
+		var numbers := [
+			Vector4(painted.grass, kind.strays, patches.turf_from, patches.turf_finest),
+			patches.turf_sizes,
+			patches.turf_field,
+			Vector4(kind.high[0], kind.high[1], kind.wide[0], kind.wide[1]),
+			Vector4(fresh.r, fresh.g, fresh.b, kind.blade),
+			Vector4(old.r, old.g, old.b, kind.dry),
+			Vector4(afar.r, afar.g, afar.b, painted.afar_strength),
+			Vector4(kind.lean, kind.sways, kind.heads, kind.full),
+		]
+		for k in TUFTS_SIZE:
+			values[i * TUFTS_SIZE + k] = numbers[k]
+	return values
+
+
+## Where the patches of [param layer] lie, the [param number]-th of its family, as in parameters() and
+## in the ground's shader.
+static func _patches_of(layer: Dictionary, number: int) -> Dictionary:
+	var sizes := _four(layer.sizes.slice(1))
+	var strength := sqrt(sizes.length_squared() + layer.sizes[0] * layer.sizes[0])
+	return {
+		"turf_sizes": sizes / strength,
+		"turf_finest": layer.sizes[0] / strength,
+		"turf_from": normal_above(layer.cover) * sqrt(1.0 + 0.35 * 0.35 + layer.soft * layer.soft),
+		"turf_field": Vector4(int(number % 4 == 0), int(number % 4 == 1), int(number % 4 == 2), int(number % 4 == 3)),
+	}
 
 
 ## Above which value this [param share] of a normal spread lies, 0 to 1.

@@ -8,8 +8,8 @@ extends SceneTree
 ##         -s tools/render_grounds.gd -- --out DIR
 ##     ... -- --out DIR --only beach --view above --settings defaults      # each repeatable
 ##     ... -- --out DIR --flicker --settings defaults --view eye           # how calm it is
-##     ... -- --out DIR --only grassland --grass                           # with 3D grass (#283)
-##     ... -- --out DIR --only grassland --grass --wind --view eye         # and frames of the wind in it
+##     ... -- --out DIR --no-grass                                         # the bare ground
+##     ... -- --out DIR --only plains --wind --view eye                    # frames of the wind in the grass
 ##
 ## It writes <place>_<view>_<settings>.png, at 1920 x 1080: at eye level behind the
 ## player, close to their feet, from 10 m and from 50 m up, and straight down on 10 m; with
@@ -50,7 +50,7 @@ func _init() -> void:
 func _run() -> void:
 	var out := ""
 	var flicker := false
-	var grass := false
+	var grass := true
 	var wind := false
 	var picked := {"--only": [], "--view": [], "--settings": []}
 	var known := {"--only": GroundPlaces.PLACES.keys(), "--view": VIEWS.keys(), "--settings": SETTINGS.keys()}
@@ -58,9 +58,9 @@ func _run() -> void:
 	if "--flicker" in args:
 		flicker = true
 		args.remove_at(args.find("--flicker"))
-	if "--grass" in args:
-		grass = true
-		args.remove_at(args.find("--grass"))
+	if "--no-grass" in args:
+		grass = false
+		args.remove_at(args.find("--no-grass"))
 	if "--wind" in args:
 		wind = true
 		args.remove_at(args.find("--wind"))
