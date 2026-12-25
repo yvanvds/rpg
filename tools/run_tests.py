@@ -173,12 +173,12 @@ TOOLS = {
     },
     "render_cleanup_review": {
         "tests": ["test_render_cleanup_review.gd"],
-        "paths": ["tools/render_cleanup_review.gd"],
+        "paths": ["tools/render_cleanup_review.gd", "tests/assets/detailed_prop_sample.gd"],
     },
     "triage": {
         "tests": ["test_asset_triage.gd", "test_triage_sh.gd"],
         "paths": ["triage", "scenes/debug/asset_triage.tscn", "scripts/debug/asset_triage*.gd",
-                  "tools/render_cleanup_review.gd", *QUEUE, *CLEANUP],
+                  "tools/render_cleanup_review.gd", "tests/assets/detailed_prop_sample.gd", *QUEUE, *CLEANUP],
     },
     "worldgen": {
         "tests": ["test_worldgen.gd", "test_worldgen_ground.gd", "test_worldgen_regions.gd"],

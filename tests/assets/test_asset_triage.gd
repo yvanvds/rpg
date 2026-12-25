@@ -25,6 +25,8 @@ const CLEANUP := "res://tools/blender/cleanup_generated.py"
 const SAMPLE := "res://tools/blender/sample_dense_glb.py"
 const RUN_SH := "res://tools/blender/run.sh"
 const CLEANUP_SAMPLE := "res://tests/fixtures/asset_batches/cleanup_sample.json"
+const DETAILED := "res://tools/blender/build_detailed_props.py"
+const DETAILED_SAMPLE := preload("res://tests/assets/detailed_prop_sample.gd")
 const SCRATCH := "user://test_asset_triage/"
 ## The cleaned lanterns of the two_images batch: <n> and the suffix.
 const LANTERN := "res://assets/generated/two_images/brass_lantern_%d%s"
@@ -280,6 +282,73 @@ func test_the_file_reads_as_the_queue_tool_writes_it() -> void:
 	assert_eq(code, 0, "".join(output))
 	assert_eq(FileAccess.get_file_as_string(_path("tools/asset_reviews.json")), "".join(output),
 		"byte for byte what apply-reviews would write, so its diffs stay small")
+
+
+# --- The detailed props ----------------------------------------------------------
+
+
+## Adds a chest of build_detailed_props.py (#334) to the scratch project, with
+## [param status] in the manifest and the "keep" that approved the cleanup's
+## model it replaced.
+func _add_chest(status := "draft") -> void:
+	DETAILED_SAMPLE.write(_path("assets/generated/two_images/chest_1.glb"))
+	var manifest: Dictionary = _read_json("tools/asset_manifest.json")
+	for suffix: String in [".glb", "_albedo.webp"]:
+		manifest.assets["res://assets/generated/two_images/chest_1" + suffix] = {"tool": DETAILED, "status": status,
+			"batch": "two_images", "id": "chest", "variant": 1, "image_sha256": "ab".repeat(32)}
+	_write_json("tools/asset_manifest.json", manifest)
+	_write_json("tools/asset_reviews.json", {"_comment": "", "verdicts": {"two_images/chest_1": {
+		"tag": "keep", "note": "", "in_source_image": false, "date": "2026-12-15", "files": [], "applied": "2026-12-15"}}})
+	_write("assets/generated/two_images/cleanup_report.json", JSON.stringify({"chest_1": {"lods": [400, 200]}}))
+
+
+func test_a_kept_model_that_was_built_again_waits_for_a_new_verdict() -> void:
+	_add_chest()
+	var data := _data()
+	assert_has(data.models(), "two_images/chest_1", "its files are drafts again")
+	assert_true(data.was_rebuilt("two_images/chest_1"))
+	data.verdicts["two_images/chest_1"].tag = "reroll"
+	assert_does_not_have(data.models(), "two_images/chest_1", "an applied reroll waits for the queue, not for the owner")
+	_add_chest("approved")
+	data = _data()
+	assert_false(data.was_rebuilt("two_images/chest_1"))
+	assert_does_not_have(data.models(true), "two_images/chest_1", "an approved one is done")
+
+
+func test_end_to_end_a_detailed_prop_is_shown_and_kept() -> void:
+	_add_chest()
+	var scene := await _scene(_data())
+	scene.select_model(scene.keys.find("two_images/chest_1"))
+	assert_eq(scene.current_key(), "two_images/chest_1")
+	assert_not_null(scene.get_model(), scene.find_child("Status", true, false).text)
+	if scene.get_model() == null:
+		return
+	var mesh: MeshInstance3D = scene.get_model().find_children("*", "MeshInstance3D", true, false)[0]
+	assert_true(mesh.visible)
+	assert_eq((mesh.get_active_material(1) as ShaderMaterial).shader, DETAILED_SAMPLE.GLASS_SHADER,
+		"in its own materials")
+	assert_string_contains(scene.find_child("Status", true, false).text, "One mesh, 24 triangles")
+	scene.show_lod(scene.lod + 1)
+	assert_true(mesh.visible, "L has no other LOD to step to")
+	assert_string_contains(scene.find_child("Current", true, false).text, "Rebuilt since its verdict: keep, 2026-12-15")
+	var rows: Array[Dictionary] = scene.get_number_rows()
+	assert_eq(rows.size(), 1)
+	assert_string_contains(rows[0].text, "more detail", "not the numbers of the model it replaced")
+
+	(scene.tag_buttons["keep"] as Button).pressed.emit()
+	await wait_process_frames(1)
+	assert_eq(scene.get_problem_label().text, "")
+	assert_does_not_have(scene.keys, "two_images/chest_1", "it has left the list")
+	var verdict: Dictionary = _read_json("tools/asset_reviews.json")["verdicts"]["two_images/chest_1"]
+	assert_eq(verdict.files.size(), 2, "the new files")
+	assert_false(verdict.has("applied"), "to be applied")
+	assert_eq(verdict.previous.size(), 1, "the earlier keep is kept")
+	if not _has_python():
+		return
+	var applied := _queue(["apply-reviews"])
+	assert_eq(applied[0], 0, applied[1])
+	assert_eq(_read_json("tools/asset_manifest.json").assets["res://assets/generated/two_images/chest_1.glb"].status,
+		"approved", "asset_queue.py approves it")
 
 
 # --- The report -----------------------------------------------------------------

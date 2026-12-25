@@ -14,12 +14,16 @@ extends RefCounted
 ## tools/asset_pipeline/asset_queue.py apply-reviews, which Claude runs.
 ## Every path is absolute, so the tests point it at scratch copies.
 
-## The tool that writes the cleaned models (their manifest entries' tool).
+## The tools that write the models to triage (their manifest entries' tool):
+## the cleanup, and the one that builds a kept prop again in more detail (#334).
 const CLEANUP_TOOL := "res://tools/blender/cleanup_generated.py"
+const DETAILED_TOOL := "res://tools/blender/build_detailed_props.py"
 ## The report the cleanup keeps beside a batch's cleaned models.
 const REPORT_NAME := "cleanup_report.json"
 const MANIFEST := "tools/asset_manifest.json"
 const REVIEWS := "tools/asset_reviews.json"
+## The action of the tag that approves a model.
+const APPROVE := "approve"
 ## A tally tag's action, and its name's prefix (cleanup:<defect>).
 const TALLY := "tally"
 const TALLY_PREFIX := "cleanup:"
@@ -46,8 +50,8 @@ var tags := {}
 var verdicts := {}
 ## The reviews file's _comment, kept as it is.
 var _comment := ""
-## Every cleaned model of the manifest, draft or not, by key: {key, batch,
-## stem, glb (absolute), files (res://), draft}.
+## Every generated model of the manifest, draft or not, by key: {key, batch,
+## stem, glb (absolute), files (res://), draft, detailed}.
 var _models := {}
 
 
@@ -82,20 +86,30 @@ func reload() -> String:
 	return ""
 
 
-## The models to triage, by key, sorted: every cleaned model whose files
-## are all draft and that has no verdict; with [param with_triaged] also
-## those that have one.
+## The models to triage, by key, sorted: every generated model whose files
+## are all draft and that has no verdict, or was rebuilt since (see
+## [method was_rebuilt]); with [param with_triaged] also the others that
+## have one.
 func models(with_triaged := false) -> Array[String]:
 	var keys: Array[String] = []
 	for key: String in _models:
-		if _models[key].draft and (with_triaged or not verdicts.has(key)):
+		if _models[key].draft and (with_triaged or not verdicts.has(key) or was_rebuilt(key)):
 			keys.append(key)
 	keys.sort()
 	return keys
 
 
+## Whether model [param key] was kept, and that approved it, but it is a
+## draft again: it was built again since, and waits for a new verdict.
+func was_rebuilt(key: String) -> bool:
+	var verdict: Dictionary = verdicts.get(key, {})
+	return (_models.has(key) and _models[key].draft and verdict.has("applied")
+		and tags.get(verdict.get("tag"), {}).get("action") == APPROVE)
+
+
 ## The model [param key]: {key, batch, stem, glb (its absolute path), files
-## (its res:// files), draft}; empty when there is none.
+## (its res:// files), draft, detailed (built by [constant DETAILED_TOOL])};
+## empty when there is none.
 func model(key: String) -> Dictionary:
 	return _models.get(key, {})
 
@@ -175,8 +189,12 @@ func report(key: String) -> Dictionary:
 
 
 ## The report's numbers for model [param key], one row each: {label, text,
-## flagged (past its bound)}; one row saying so when there is no report.
+## flagged (past its bound)}; one row saying so when there is no report. For
+## a detailed prop the report is of the cleanup's model that it replaced.
 func numbers(key: String) -> Array[Dictionary]:
+	if model(key).get("detailed", false):
+		return [{label = "Report", text = "built again in more detail, so the cleanup's numbers don't apply",
+			flagged = false}]
 	return report_rows(report(key))
 
 
@@ -295,22 +313,23 @@ func _abs(res: String) -> String:
 	return root.path_join(res.trim_prefix("res://"))
 
 
-## {key: model} for every cleaned model in the manifest's [param assets]:
-## a .glb of the cleanup with its provenance; its files are every entry
-## with the same batch, id and variant.
+## {key: model} for every generated model in the manifest's [param assets]:
+## a .glb of one of the two tools with its provenance; its files are every
+## entry of theirs with the same batch, id and variant.
 func _cleaned_models(assets: Dictionary) -> Dictionary:
 	var found := {}
 	for path: String in assets:
 		var entry: Variant = assets[path]
-		if not entry is Dictionary or entry.get("tool") != CLEANUP_TOOL:
+		if not entry is Dictionary or not entry.get("tool") in [CLEANUP_TOOL, DETAILED_TOOL]:
 			continue
 		if not (entry.get("batch") is String and entry.get("id") is String and entry.get("variant") is float):
 			continue
 		var stem := "%s_%d" % [entry.id, int(entry.variant)]
 		var key := "%s/%s" % [entry.batch, stem]
 		var model: Dictionary = found.get(key, {key = key, batch = entry.batch, stem = stem, glb = "",
-			files = [] as Array[String], draft = true})
+			files = [] as Array[String], draft = true, detailed = false})
 		model.files.append(path)
+		model.detailed = model.detailed or entry.tool == DETAILED_TOOL
 		model.draft = model.draft and entry.get("status") == "draft"
 		if path.ends_with(".glb"):
 			model.glb = _abs(path)
