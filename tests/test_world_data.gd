@@ -333,6 +333,7 @@ func test_only_an_adult_with_a_flat_chest_may_have_no_top() -> void:
 func test_an_npc_without_underwear_is_refused() -> void:
 	var body := _valid_body()
 	body.equipment = {"under_top": null, "under_bottom": ""}
+	body.sliders = {"masculinity": -1.0}
 	assert_eq(_body_errors(body), PackedStringArray([
 		"npcs/bo.json: \"body.equipment.under_top\" is empty, but this NPC has a bust, and so always wears a top (leave the slot out for the plain one)",
 		"npcs/bo.json: \"body.equipment.under_bottom\" is empty, but an NPC always wears underwear (leave the slot out for the plain set)",

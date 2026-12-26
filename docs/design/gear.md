@@ -237,8 +237,9 @@ smooth and without anatomical detail. It is not modelled further.
   ([`CharacterBust`](../../scripts/characters/character_bust.gd)): how far the chest stands out at its fullest, from
   halfway between where it begins and the fold under it. Broad chest muscles stand out over their whole
   height, so they count for little. From `limit_mm` on, in
-  [`data/characters/bust.json`](../../data/characters/bust.json), it is a bust. That is 20 mm, which is a proposal: the
-  owner picks it from the pictures of `tools/render_underwear.gd -- --sheet bust`. The creator, the game, the NPCs, the
+  [`data/characters/bust.json`](../../data/characters/bust.json), it is a bust. The owner picked it on 2026-12-26 from the
+  pictures of `tools/render_underwear.gd -- --sheet bust`: the top is on from the step of 31 mm and off at the one before
+  it, 27 mm, so the limit is 29 mm. The untouched body of every race, at 23 to 24 mm, starts without the top. The creator, the game, the NPCs, the
   data check and the picture tools all ask `CharacterBust.has_bust()`.
 - **The player always chooses.** The [character creator](player-character.md) has Automatic, On and Off for the top, for
   everybody. In the game the player can take off either piece and put it on again; who starts without the top has it in

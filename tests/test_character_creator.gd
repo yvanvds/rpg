@@ -311,6 +311,7 @@ func test_the_hair_tab_picks_a_hairstyle_and_a_beard_or_none() -> void:
 
 func test_the_preview_wears_the_plain_underwear() -> void:
 	await _open()
+	_creator.slider_controls.masculinity.value = -1.0  # a bust, so the top too
 	var on := CharacterGear.worn(_creator.model)
 	assert_eq(on.size(), CharacterGear.UNDERWEAR.size(), "and nothing else")
 	for slot: String in CharacterGear.UNDERWEAR:
