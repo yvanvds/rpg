@@ -303,7 +303,7 @@ limits are the ones the approved assets were held to when they were made, in
 
 - **Every model**: its triangle budget, its size, standing on the ground.
 - **A gear piece or a hairstyle**: its sidecar, its skin and shapes, and clipping
-  with the body, and of the hair with each chest piece, on the three race
+  with the body, and of the hair and the underwear with each chest piece, on the three race
   presets. Clipping on extreme bodies is only noted.
 - **An AI pipeline model**: what its batch entry asks for, its textures, and the
   owner's `keep`.

@@ -15,7 +15,8 @@ extends Control
 ##   their groups (the face in sub-groups: brows, eyes, nose…), each group
 ##   with Random and Reset. Only the sliders the race has show, each over
 ##   the race's range; the full range is allowed: no guard rails. At the top of
-##   Body is the underwear: whether its top is on, for anybody (#373). Under Automatic it follows
+##   Body is the underwear: the set and its colour (UnderwearSets, #300), any for anybody; until the player
+##   picks a set it is the one that is usual for the race. And whether its top is on (#373). Under Automatic it follows
 ##   the body, live: on when it has a bust (CharacterBust). On and Off stay as they are, whatever
 ##   the sliders, Randomise and Reset do;
 ## - Skin: age, freckles and moles, scars and body hair, sliders like those;
@@ -74,6 +75,8 @@ const TOP_ON := "On"
 const TOP_OFF := "Off"
 const TOP_CHOICES: Array[String] = [TOP_AUTOMATIC, TOP_ON, TOP_OFF]
 const TOP_NOTE := "Automatic puts the top on a body with a bust. In the game you can always change it."
+## The colour of a set that was not dyed.
+const AS_MADE := "As it comes"
 ## The light presets: the hour the preview's sun stands at.
 const LIGHTS := {"Day": 12.5, "Evening": 18.6}
 const DEFAULT_LIGHT := "Day"
@@ -131,6 +134,10 @@ var zoom := 0.0
 var yaw := START_YAW
 ## Whether the underwear's top is on: one of [constant TOP_CHOICES].
 var top_choice := TOP_AUTOMATIC
+## The set of underwear the player picked ("" for none: it is the race's usual one), and its dye, a Color (null: as it
+## comes).
+var underwear_choice := ""
+var underwear_dye: Variant = null
 ## The light preset showing.
 var light := DEFAULT_LIGHT
 
@@ -149,6 +156,10 @@ var hair_lists := {}
 var hair_choices := {}
 ## Top choice -> its button.
 var top_buttons := {}
+## The list of the sets of underwear, its colour picker, and the button that is pressed while it has no dye.
+var underwear_picker: OptionButton
+var underwear_color_picker: ColorPickerButton
+var as_made_button: Button
 ## Light name -> its button.
 var light_buttons := {}
 var name_edit: LineEdit
@@ -200,7 +211,6 @@ func _ready() -> void:
 	preview.gui_input.connect(_on_preview_input)
 	_build_view_bar()
 	_build_window()
-	CharacterGear.wear_underwear(model, false)
 	CharacterAnimations.play(CharacterAnimations.find_player(model), &"idle")
 	set_light(DEFAULT_LIGHT)
 	_sync_controls()
@@ -306,7 +316,29 @@ func set_top(choice: String) -> void:
 		return
 	top_choice = choice
 	_sync_controls()
-	_show_top()
+	_show_underwear()
+
+
+## Picks the set of underwear [param set_id] (UnderwearSets). Returns why it cannot, or "".
+func set_underwear(set_id: String) -> String:
+	if UnderwearSets.find(set_id).is_empty():
+		return "no underwear \"%s\"" % set_id
+	underwear_choice = set_id
+	_sync_controls()
+	_show_underwear()
+	return ""
+
+
+## Dyes the underwear [param dye], a Color; null leaves it as it comes.
+func set_underwear_dye(dye: Variant) -> void:
+	underwear_dye = dye
+	_sync_controls()
+	_show_underwear()
+
+
+## The id of the set of underwear the character starts with.
+func get_underwear() -> String:
+	return underwear_choice if underwear_choice != "" else UnderwearSets.usual(appearance.race)
 
 
 ## Whether the character starts with the top on.
@@ -355,18 +387,27 @@ func reset_colors() -> void:
 ## camera never lags a new shape.
 func apply() -> void:
 	appearance.apply(model)
-	_show_top()
+	_show_underwear()
 	if is_node_ready():
 		_frame(0.0, true)
 		_place_camera()
 	appearance_changed.emit()
 
 
-## Puts the top on the preview or takes it off. While a slider is held it doesn't go on and off
+## Puts the underwear on the preview, its top only if it is on. While a slider is held the top doesn't go on and off
 ## round the limit; once it is let go, only the shape counts.
-func _show_top() -> void:
+func _show_underwear() -> void:
 	_has_bust = CharacterBust.still_has_bust(appearance, _has_bust) if _sliding else CharacterBust.has_bust(appearance)
-	CharacterGear.show_top(model, wears_top())
+	var world := get_node("/root/WorldData")
+	var chosen := UnderwearSets.items(get_underwear(), world, underwear_dye)
+	for slot: String in chosen:
+		var piece := ItemVisuals.gear_piece(chosen[slot], world)
+		if slot == Equipment.TOP_SLOT and not wears_top():
+			CharacterGear.take_off(model, slot)
+		elif CharacterGear.worn(model).get(slot) != piece:
+			CharacterGear.wear(model, piece, chosen[slot].gear_tints())
+		else:
+			CharacterGear.set_tints(model, slot, chosen[slot].gear_tints())
 
 
 # ---------------------------------------------------------------- the view
@@ -417,11 +458,12 @@ func confirm_problem() -> String:
 func start_state() -> Dictionary:
 	var world := get_node("/root/WorldData")
 	var worn := Equipment.new(world)
-	worn.wear_underwear(wears_top())
+	var chosen := UnderwearSets.items(get_underwear(), world, underwear_dye)
+	worn.wear_underwear(wears_top(), chosen)
 	var state := {"player": {"name": get_character_name()}, "appearance": appearance.to_dict(), "equipment": worn.to_dict()}
 	if not wears_top():
 		var pack := Inventory.new()
-		pack.add(Item.from_data(world, Equipment.UNDERWEAR[Equipment.TOP_SLOT]), 1, false)
+		pack.add(chosen[Equipment.TOP_SLOT], 1, false)
 		state.inventory = pack.to_dict()
 	return state
 
@@ -603,7 +645,7 @@ func _sliders_panel(tab: int) -> Control:
 	return scroll
 
 
-## The underwear, at the top of the Body tab: whether its top is on.
+## The underwear, at the top of the Body tab: its set, its colour, and whether its top is on.
 func _underwear_section() -> Control:
 	var section := VBoxContainer.new()
 	section.name = "Underwear"
@@ -611,13 +653,33 @@ func _underwear_section() -> Control:
 	heading.text = "Underwear"
 	heading.theme_type_variation = UiTokens.TYPE_TITLE_MD
 	section.add_child(heading)
-	var row := HBoxContainer.new()
-	row.name = "Top"
-	section.add_child(row)
-	var label := Label.new()
-	label.text = "Top"
-	label.custom_minimum_size.x = LABEL_WIDTH
-	row.add_child(label)
+	var set_row := _labelled_row("Set", section)
+	underwear_picker = OptionButton.new()
+	underwear_picker.name = "Picker"
+	underwear_picker.accessibility_name = "Underwear"
+	underwear_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	underwear_picker.clip_text = true
+	for entry: Dictionary in UnderwearSets.all():
+		underwear_picker.add_item(entry.name)
+	underwear_picker.item_selected.connect(func(index: int) -> void:
+		if not _updating:
+			set_underwear(UnderwearSets.all()[index].id))
+	set_row.add_child(underwear_picker)
+	var color_row := _labelled_row("Colour", section)
+	underwear_color_picker = _color_picker("Underwear colour", set_underwear_dye)
+	color_row.add_child(underwear_color_picker)
+	var swatches := HFlowContainer.new()
+	swatches.name = "Swatches"
+	swatches.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	as_made_button = _small_button(AS_MADE, UiTokens.TYPE_SMALL_IRON_BUTTON)
+	as_made_button.name = "AsMade"
+	as_made_button.toggle_mode = true
+	as_made_button.pressed.connect(set_underwear_dye.bind(null))
+	swatches.add_child(as_made_button)
+	for dye: Dictionary in UnderwearSets.colours():
+		swatches.add_child(_swatch(dye.name, UnderwearSets.color_of(dye), set_underwear_dye))
+	color_row.add_child(swatches)
+	var row := _labelled_row("Top", section)
 	var group := ButtonGroup.new()
 	for choice in TOP_CHOICES:
 		var button := _small_button(choice, UiTokens.TYPE_SMALL_IRON_BUTTON)
@@ -635,6 +697,18 @@ func _underwear_section() -> Control:
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	section.add_child(note)
 	return section
+
+
+## A row in [param section] that begins with [param text], named after it.
+func _labelled_row(text: String, section: Control) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.name = text
+	section.add_child(row)
+	var label := Label.new()
+	label.text = text
+	label.custom_minimum_size.x = LABEL_WIDTH * 0.5
+	row.add_child(label)
+	return row
 
 
 ## The Hair tab: a list of hairstyles and one of beards, side by side,
@@ -688,16 +762,7 @@ func _colours_panel() -> Control:
 		label.custom_minimum_size.x = LABEL_WIDTH * 0.5
 		label.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		row.add_child(label)
-		var picker := ColorPickerButton.new()
-		picker.name = "Picker"
-		picker.edit_alpha = false
-		picker.custom_minimum_size = PICKER_SIZE
-		picker.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-		picker.accessibility_name = COLOR_LABELS[kind]
-		picker.tooltip_text = "Any colour"
-		picker.color_changed.connect(func(color: Color) -> void:
-			if not _updating:
-				set_color(kind, color))
+		var picker := _color_picker(COLOR_LABELS[kind], func(picked: Color) -> void: set_color(kind, picked))
 		row.add_child(picker)
 		color_pickers[kind] = picker
 		var swatches := HFlowContainer.new()
@@ -710,24 +775,40 @@ func _colours_panel() -> Control:
 			as_hair_button.pressed.connect(reset_body_hair_color)
 			swatches.add_child(as_hair_button)
 		for color in CharacterAppearance.swatches(kind):
-			swatches.add_child(_swatch(kind, color))
+			swatches.add_child(_swatch(COLOR_LABELS[kind], color, func(picked: Color) -> void: set_color(kind, picked)))
 		row.add_child(swatches)
 		panel.add_child(row)
 	return panel
 
 
-func _swatch(kind: String, color: Color) -> Button:
+## A button that lets the player pick any colour for [param text], and calls [param on_picked] with it.
+func _color_picker(text: String, on_picked: Callable) -> ColorPickerButton:
+	var picker := ColorPickerButton.new()
+	picker.name = "Picker"
+	picker.edit_alpha = false
+	picker.custom_minimum_size = PICKER_SIZE
+	picker.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	picker.accessibility_name = text
+	picker.tooltip_text = "Any colour"
+	picker.color_changed.connect(func(color: Color) -> void:
+		if not _updating:
+			on_picked.call(color))
+	return picker
+
+
+## A button with [param color] on it, for [param text], that calls [param on_picked] with it.
+func _swatch(text: String, color: Color, on_picked: Callable) -> Button:
 	var button := Button.new()
 	button.theme_type_variation = UiTokens.TYPE_GHOST_BUTTON
 	button.custom_minimum_size = Vector2(SWATCH_SIZE, SWATCH_SIZE)
-	button.accessibility_name = "%s colour #%s" % [COLOR_LABELS[kind], color.to_html(false)]
+	button.accessibility_name = "%s colour #%s" % [text, color.to_html(false)]
 	button.tooltip_text = "#" + color.to_html(false)
 	var face := ColorRect.new()
 	face.color = color
 	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	face.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, UiTokens.SPACE_1)
 	button.add_child(face)
-	button.pressed.connect(set_color.bind(kind, color))
+	button.pressed.connect(on_picked.bind(color))
 	return button
 
 
@@ -790,7 +871,7 @@ func _slider_row(slider: Dictionary) -> Control:
 	control.drag_started.connect(func() -> void: _sliding = true)
 	control.drag_ended.connect(func(_changed: bool) -> void:
 		_sliding = false
-		_show_top())
+		_show_underwear())
 	row.add_child(control)
 	var value := Label.new()
 	value.name = "Value"
@@ -835,6 +916,12 @@ func _sync_controls() -> void:
 	for kind: String in color_pickers:
 		color_pickers[kind].color = appearance.get_color(kind)
 	as_hair_button.set_pressed_no_signal(not appearance.own_body_hair_color)
+	var sets := UnderwearSets.all()
+	var chosen := UnderwearSets.find(get_underwear())
+	underwear_picker.select(sets.find(chosen))
+	underwear_color_picker.color = underwear_dye if underwear_dye is Color else \
+			UnderwearSets.items(chosen.id, get_node("/root/WorldData"))["under_bottom"].tint
+	as_made_button.set_pressed_no_signal(underwear_dye == null)
 	for choice: String in top_buttons:
 		top_buttons[choice].set_pressed_no_signal(choice == top_choice)
 	_updating = false

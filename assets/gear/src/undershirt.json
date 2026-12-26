@@ -1,0 +1,18 @@
+{
+	"_comment": "Generated; do not edit. The modelled piece (fitted again from here by fit_gear.py).",
+	"spec": {
+		"name": "Sleeveless undershirt",
+		"slot": "under_top",
+		"zones": [],
+		"finish": "cotton",
+		"loose": 0.03,
+		"tints": {
+			"primary": "#ddd3bd",
+			"secondary": "#b7a88a",
+			"trim": "#8a6a48"
+		},
+		"id": "undershirt",
+		"normal": "undershirt_normal.webp",
+		"uv_metres": 0.99
+	}
+}

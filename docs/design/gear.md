@@ -135,7 +135,7 @@ models nine CC0 pieces by script, and prepares and fits each one through
 - `GearPiece` loads a piece from its sidecar, checks the sidecar, and
   gives the mesh with a copy of its finish's material: `gear_cloth.tres` or
   `gear_metal.tres`, on `scenes/characters/painterly_gear.gdshader`, or `gear_linen.tres`,
-  on `painterly_woven_gear.gdshader`, which adds the piece's normal map and the weave.
+  `gear_cotton.tres`, `gear_wool.tres` or `gear_silk.tres`, on `painterly_woven_gear.gdshader`, which adds the piece's normal map and the weave.
 - `CharacterGear` puts pieces on a base-body model, one per slot:
   - **Soft**: a `MeshInstance3D` on the skeleton that uses the body's skin.
     Its blend shapes take the weights `CharacterAppearance.apply` gives the
@@ -209,7 +209,11 @@ models nine CC0 pieces by script, and prepares and fits each one through
       staff stands well above his head. The 30° keeps the staff clear of
       the run's swaying head and the dwarf's wide stance.
   - `apply` refits the head piece, the grip and the fist for a new look.
-- Wearing a piece sets the zones it hides on the body and the underwear. Hiding
+- Wearing a piece sets the zones it hides on the body and the underwear; what
+  underwear hides only on the body, not on itself. It hides skin that it covers
+  completely, such as the upper arms in the sleeves of the woollen undershirt:
+  then none can come through, and the sleeve can lie close enough to go under a
+  jerkin's. Hiding
   the face also hides the eyes, brows and lashes, and the beard. Hiding the
   hair hides any node on the skeleton named `Hair*` (the hairstyle). Taking
   the piece off shows them again. So the full helm hides the hairstyle and
@@ -227,8 +231,8 @@ smooth and without anatomical detail. It is not modelled further.
 **Who wears it:**
 
 - **The plain set** is a chest band and short drawers of undyed linen (`Equipment.UNDERWEAR`;
-  `CharacterGear.UNDERWEAR` for a model without equipment). Every new character and every NPC starts with the
-  drawers on.
+  `CharacterGear.UNDERWEAR` for a model without equipment). An NPC whose sheet names nothing else has it. A new
+  character starts in the set picked in the creator (#300, below), with at least its bottom on.
 - **The top follows the bust, never a gender** (#373, decided by the owner on 2026-12-26): it is on when the body has
   a bust, and off when the chest is flat. The reason: the game has only sliders between feminine and masculine,
   and no hard choice, and that stays so; but a chest band on a flat-chested dwarf with a beard is absurd.
@@ -275,6 +279,36 @@ chest piece reaches lower than that.
 | Linen chest band | under_top | A band round the chest, sewn at the sides, laced at the front over a strip of cloth. |
 | Linen drawers | under_bottom | Two halves, sewn up the middle and inside the legs, gathered on a drawstring at the waist. |
 
+**More sets** (#300, 2026-12-26; not yet approved) are cut and sewn in the same way by
+[`tools/blender/build_underwear_sets.py`](../../tools/blender/build_underwear_sets.py). Each is a top and a bottom, two
+items of their own, and any top goes with any bottom, because all bottoms end at the same waist:
+
+| Set | Top | Bottom | Cloth | Usual for |
+|---|---|---|---|---|
+| Linen | Chest band | Short drawers | linen | humans |
+| Laced | Bodice on straps, laced at the front over a strip of cloth | Knee-length drawers, gathered in a band | brushed cotton, linen | dwarves |
+| Cotton | Sleeveless undershirt | Shorts with three buttons | cotton | |
+| Wool | Undershirt with long sleeves and four buttons | Long johns to the ankles | knitted wool | |
+| Wrap | A cloth wound round the chest | A cloth wrapped round hips and thighs, with a sash | linen | |
+| Silk | Camisole with five brass clasps | Short drawers with an embroidered hem | dyed silk | elves |
+
+- **Everybody can wear every set.** "Usual for" (`usual_for` in
+  [`data/characters/underwear.json`](../../data/characters/underwear.json)) says only which one the creator begins with for a
+  race, and nothing about a set asks for a body: the texts speak of the clothes.
+- **A set can be dyed** (`UnderwearSets.items`): the dye is the primary tint, and the hems and bands get a
+  darker shade of it. Cords, buttons and clasps keep their own colour. The dyes are in the same file, and the creator
+  allows any colour.
+- **An undershirt or camisole is tucked in.** What lies under the waist has a body zone of its own
+  (`CharacterGear.TUCKED_ZONE`, after the body's own), which is hidden while something is worn on the hips, or a chest
+  piece. A top like that also hangs from what stands out instead of following every hollow (`"loose"` in its spec).
+- **NPCs**: a sheet names what somebody wears by race, region and trade, where it shows: the legs under a chest piece.
+  Brannoc has the dwarves' knee-length drawers and Elowen the elves' silk ones.
+- **Selling them** waits for a trade system: they are ordinary items, with an icon, a name and a tier.
+- Cotton, wool and silk each get wet and dry [in their own way](player-character.md#wet-and-dry), and all of them stay
+  opaque when wet.
+- `tools/render_underwear.gd -- --sheet sets` makes one picture for each set, on a light and a heavy build of the three
+  races, with a flat and a full chest.
+
 There is one mesh for each piece. The body's shape keys make it a cut for each build: `fit_gear.py`
 follows each shape more closely than it does for other gear, and keeps the cloth off the skin in it
 (`keep_off()`). What is on the legs is also checked in the game's own strides, and moved out where a raised thigh
@@ -296,6 +330,8 @@ reported, not failed:
 - Where the arm meets a sleeve's cuff or an armhole as it moves (up to
   about 2.5 cm deep, hidden by the arm).
 - Any clipping on extreme bodies: judge those by eye, in the debug scene.
+
+For underwear, the check also puts each chest piece over it: none of it may show through (#300).
 
 The weapons get a check of their own (`GearClipping.weapon_through`): every
 edge of the held weapon is cast against the body, in the pose the

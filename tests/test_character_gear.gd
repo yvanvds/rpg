@@ -162,8 +162,8 @@ func test_a_piece_hides_exactly_its_zones() -> void:
 		var mask := CharacterGear.zone_mask(expected)
 		assert_eq(body.get_instance_shader_parameter(&"hidden_zones"), mask, "%s hides %s" % [id, expected])
 		for slot in GearPiece.UNDER_SLOTS:
-			assert_eq(CharacterGear.piece_mesh(_model, slot).get_instance_shader_parameter(&"hidden_zones"), mask,
-					"on the underwear too")
+			assert_eq(CharacterGear.piece_mesh(_model, slot).get_instance_shader_parameter(&"hidden_zones"),
+					mask | 1 << CharacterGear.TUCKED_ZONE, "on the underwear too")
 		CharacterGear.take_off(_model, piece.slot)
 		assert_eq(body.get_instance_shader_parameter(&"hidden_zones"), 0, "%s off: all shown" % id)
 	# Two pieces: both pieces' zones.
@@ -173,6 +173,38 @@ func test_a_piece_hides_exactly_its_zones() -> void:
 			CharacterGear.zone_mask(["torso", "shoulders", "head", "ears", "face"]))
 	CharacterGear.take_off(_model, "head")
 	assert_eq(body.get_instance_shader_parameter(&"hidden_zones"), CharacterGear.zone_mask(["torso", "shoulders"]))
+
+
+func test_a_long_top_is_tucked_in_where_something_covers_its_end() -> void:
+	assert_false(CharacterGear.TUCKED_ZONE < GearPiece.zone_names().size(), "a zone of its own, not one of the body's")
+	CharacterGear.wear(_model, GearPiece.find("undershirt"))
+	var top := CharacterGear.piece_mesh(_model, "under_top")
+	var zones := {}
+	for color: Color in top.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]:
+		zones[int(floor(color.a * 16.0))] = true
+	assert_has(zones, CharacterGear.TUCKED_ZONE, "its end is marked")
+	assert_eq(top.get_instance_shader_parameter(&"hidden_zones"), 0, "over bare hips all of it shows")
+	CharacterGear.wear(_model, GearPiece.find("shorts"))
+	assert_eq(top.get_instance_shader_parameter(&"hidden_zones"), 1 << CharacterGear.TUCKED_ZONE, "tucked in the shorts")
+	assert_eq(_mesh("Body").get_instance_shader_parameter(&"hidden_zones"), 0, "the body has nothing there to hide")
+	CharacterGear.take_off(_model, "under_bottom")
+	CharacterGear.wear(_model, GearPiece.find("iron_breastplate"))
+	assert_eq(top.get_instance_shader_parameter(&"hidden_zones"),
+			CharacterGear.zone_mask(["torso"]) | 1 << CharacterGear.TUCKED_ZONE, "and under a breastplate")
+
+
+func test_a_long_sleeve_hides_the_arm_in_it_and_not_itself() -> void:
+	var body := _mesh("Body")
+	CharacterGear.wear(_model, GearPiece.find("wool_shirt"))
+	var arm := CharacterGear.zone_mask(["shoulders", "upper_arms"])
+	assert_eq(body.get_instance_shader_parameter(&"hidden_zones"), arm, "no skin comes through a sleeve that lies close")
+	assert_eq(CharacterGear.piece_mesh(_model, "under_top").get_instance_shader_parameter(&"hidden_zones"), 0)
+	CharacterGear.wear(_model, GearPiece.find("iron_breastplate"))
+	assert_eq(body.get_instance_shader_parameter(&"hidden_zones"), arm | CharacterGear.zone_mask(["torso"]))
+	assert_eq(CharacterGear.piece_mesh(_model, "under_top").get_instance_shader_parameter(&"hidden_zones"),
+			CharacterGear.zone_mask(["torso"]) | 1 << CharacterGear.TUCKED_ZONE, "the sleeves show beside a breastplate")
+	CharacterGear.take_off(_model, "under_top")
+	assert_eq(body.get_instance_shader_parameter(&"hidden_zones"), CharacterGear.zone_mask(["torso"]), "the arm is back")
 
 
 func test_the_full_helm_hides_hair_ears_and_face_and_the_cap_only_hair() -> void:

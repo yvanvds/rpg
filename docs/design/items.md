@@ -24,7 +24,7 @@ the [world data](world-building.md#world-data)):
     and a `gear` piece from `assets/gear/` ([Gear](gear.md)) for that slot:
     blade (the sword), hammer, staff (#70), jerkin (the leather jerkin),
     breastplate (the iron breastplate), chest band and drawers (the linen
-    [underwear](gear.md#underwear), #299), cap, headscarf (#41), helmet (the
+    [underwear](gear.md#underwear), #299), one for each piece of the other sets of underwear (#300), cap, headscarf (#41), helmet (the
     open helmet) and great helm (the full helm). Its `mesh` is the piece's model, its icon is rendered from
     the piece, and its `tint` is the piece's primary colour.
 - `materials.json`: 14 **materials** fitting the lore (oak branch, river reed,
@@ -38,7 +38,7 @@ the [world data](world-building.md#world-data)):
 - `items.json`: **ready-made items**, the NPCs' goods (healing salve, spirit
   charm, horseshoe, glowcap stew, ale, bread) and ready-made gear (a leather
   jerkin, an iron breastplate, a felt cap, an open helmet, a full helm, an
-  iron sword and a smith's hammer, the linen underwear, and what the NPCs wear (#41): Marta's
+  iron sword and a smith's hammer, the six sets of underwear, and what the NPCs wear (#41): Marta's
   homespun tunic and red headscarf, Elowen's warden's jerkin and
   leaf-carved staff (#70) and Brannoc's smith's jerkin): a base type, a name, a tier, a tint,
   stats (only the base type's keys) and a description. Gear gives

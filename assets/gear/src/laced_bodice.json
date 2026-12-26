@@ -1,0 +1,17 @@
+{
+	"_comment": "Generated; do not edit. The modelled piece (fitted again from here by fit_gear.py).",
+	"spec": {
+		"name": "Laced bodice",
+		"slot": "under_top",
+		"zones": [],
+		"finish": "cotton",
+		"tints": {
+			"primary": "#8c5f4e",
+			"secondary": "#6d4639",
+			"trim": "#cdb88f"
+		},
+		"id": "laced_bodice",
+		"normal": "laced_bodice_normal.webp",
+		"uv_metres": 0.87
+	}
+}

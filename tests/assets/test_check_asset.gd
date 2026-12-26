@@ -142,6 +142,24 @@ func test_a_gear_piece_passes_and_a_broken_one_fails() -> void:
 	assert_string_contains(report.problems[0], "its sidecar is not valid: unknown body zone \"wings\"")
 
 
+func test_underwear_that_comes_through_a_chest_piece_fails() -> void:
+	var sidecar := Checks.read_json(GearPiece.GEAR_DIR + "linen_drawers.json")
+	var wide := GearPiece.from_dict(sidecar)
+	wide._mesh = _moved(wide.get_mesh(), func(v: Vector3, n: Vector3) -> Vector3: return v + n * 0.03)
+	var report := _report()
+	await Checks.gear(wide, sidecar, self, report, [GearPiece.find(PIECE)] as Array[GearPiece])
+	assert_string_contains("\n".join(report.problems), "the underwear shows through %s" % PIECE, "3 cm too wide (#300)")
+
+
+func test_a_sleeve_too_thick_for_a_jerkin_fails() -> void:
+	var sidecar := Checks.read_json(GearPiece.GEAR_DIR + "wool_shirt.json")
+	var thick := GearPiece.from_dict(sidecar)
+	thick._mesh = _moved(thick.get_mesh(), func(v: Vector3, n: Vector3) -> Vector3: return v + n * 0.012)
+	var report := _report()
+	await Checks.gear(thick, sidecar, self, report, [GearPiece.find(PIECE)] as Array[GearPiece])
+	assert_string_contains("\n".join(report.problems), "the underwear shows through %s" % PIECE, "1.2 cm too thick")
+
+
 func test_a_weapon_passes_and_one_too_long_fails() -> void:
 	var report := _report()
 	await CheckAsset.check(GearPiece.GEAR_DIR + "sword.glb", "gear", {}, self, report)

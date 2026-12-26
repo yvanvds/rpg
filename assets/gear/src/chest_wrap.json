@@ -1,0 +1,17 @@
+{
+	"_comment": "Generated; do not edit. The modelled piece (fitted again from here by fit_gear.py).",
+	"spec": {
+		"name": "Chest wrap",
+		"slot": "under_top",
+		"zones": [],
+		"finish": "linen",
+		"tints": {
+			"primary": "#d6b98c",
+			"secondary": "#a5593c",
+			"trim": "#a5593c"
+		},
+		"id": "chest_wrap",
+		"normal": "chest_wrap_normal.webp",
+		"uv_metres": 0.96
+	}
+}

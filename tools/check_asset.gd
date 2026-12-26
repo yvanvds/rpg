@@ -150,7 +150,7 @@ static func check(path: String, kind: String, entry: Dictionary, stage: Node, re
 	var sidecar: Variant = Checks.read_json(path.get_basename() + ".json")
 	match kind:
 		"gear":
-			await Checks.gear(GearPiece.from_dict(sidecar, path.get_base_dir() + "/"), sidecar, stage, report)
+			await Checks.gear(GearPiece.from_dict(sidecar, path.get_base_dir() + "/"), sidecar, stage, report, chest_pieces())
 		"hair":
 			Checks.hair(HairStyle.from_dict(sidecar, path.get_base_dir() + "/"), sidecar, chest_pieces(), stage, report)
 			Checks.quantized(Checks.glb_json(path), report)
@@ -192,7 +192,7 @@ static func _image(path: String) -> Image:
 	return (load(path) as Texture2D).get_image() if ResourceLoader.exists(path) else null
 
 
-## The chest pieces in assets/gear/, which hair must lie on.
+## The chest pieces in assets/gear/, which hair must lie on and underwear must stay under.
 static func chest_pieces() -> Array[GearPiece]:
 	var found: Array[GearPiece] = []
 	for id in GearPiece.ids():

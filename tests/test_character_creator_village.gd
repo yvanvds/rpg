@@ -276,6 +276,7 @@ func test_the_top_follows_the_body_or_the_choice_into_the_game_and_a_save() -> v
 		_open_creator_alone()
 		_creator.set_race("dwarf")
 		_creator.set_hair("beard", "beard_full")
+		_creator.set_underwear("linen")
 		_creator.top_buttons[case.top].pressed.emit()
 		_creator.slider_controls.masculinity.value = case.masculinity
 		_creator.tabs.select(CharacterCreator.BODY)
@@ -300,6 +301,37 @@ func test_the_top_follows_the_body_or_the_choice_into_the_game_and_a_save() -> v
 			assert_eq(_worn(), Equipment.UNDERWEAR)
 		_village.free()
 		_saves.end_session()
+
+
+func test_chosen_underwear_and_its_colour_are_worn_in_the_game_and_after_loading() -> void:
+	var dye := Color.html(UnderwearSets.colours()[5].colour)
+	_saves.new_game()
+	_open_creator_alone()
+	_creator.set_race("human")
+	_creator.set_top(CharacterCreator.TOP_ON)
+	_creator.set_underwear("wool")
+	_creator.set_underwear_dye(dye)
+	_creator.tabs.select(CharacterCreator.BODY)
+	await _shot("creator_underwear")
+	_creator.name_edit.text = NAME
+	_creator.name_edit.text_changed.emit(NAME)
+	_creator.confirm_button.pressed.emit()
+	for loaded in [false, true]:
+		if loaded:
+			await _wait_navigation()
+			assert_eq(_saves.save_game(), OK)
+			_village.free()
+			_saves.new_game()
+			assert_eq(_saves.load_game(), OK)
+			_start_village()
+		var when := "after loading" if loaded else "in the game"
+		assert_eq(_worn(), {"under_top": "wool_shirt", "under_bottom": "long_johns"}, when)
+		for slot: String in GearPiece.UNDER_SLOTS:
+			assert_eq(CharacterGear.worn(_village.player.get_model())[slot].id, _worn()[slot], when)
+			assert_eq((CharacterGear.get_tints(_village.player.get_model(), slot).primary as Color).to_html(false),
+					dye.to_html(false), "%s: %s in its colour" % [when, slot])
+	await _shot("underwear_in_the_game")
+	await _wait_navigation()
 
 
 func test_back_from_the_creator_returns_to_the_menu_and_leaves_the_save() -> void:

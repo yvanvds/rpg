@@ -1,0 +1,17 @@
+{
+	"_comment": "Generated; do not edit. The modelled piece (fitted again from here by fit_gear.py).",
+	"spec": {
+		"name": "Shorts",
+		"slot": "under_bottom",
+		"zones": [],
+		"finish": "cotton",
+		"tints": {
+			"primary": "#ddd3bd",
+			"secondary": "#b7a88a",
+			"trim": "#8a6a48"
+		},
+		"id": "shorts",
+		"normal": "shorts_normal.webp",
+		"uv_metres": 0.67
+	}
+}

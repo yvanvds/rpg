@@ -87,13 +87,17 @@ static func is_none(entry: Variant) -> bool:
 	return entry == null or (entry is String and entry == "")
 
 
-## Puts the plain underwear in the slots for it that are empty (from no pack); the top only if [param top].
-func wear_underwear(top := true) -> void:
+## Puts underwear in the slots for it that are empty (from no pack); the top only if [param top]. It is the
+## plain set, or [param chosen]: slot -> Item (UnderwearSets.items).
+func wear_underwear(top := true, chosen := {}) -> void:
 	var put_on := false
 	for slot: String in UNDERWEAR:
-		if slot == TOP_SLOT and not top:
+		if (slot == TOP_SLOT and not top) or _worn.has(slot):
 			continue
-		if world != null and not _worn.has(slot) and world.has_item(UNDERWEAR[slot]):
+		if chosen.has(slot):
+			_worn[slot] = chosen[slot]
+			put_on = true
+		elif world != null and world.has_item(UNDERWEAR[slot]):
 			_worn[slot] = Item.from_data(world, UNDERWEAR[slot])
 			put_on = true
 	if put_on:

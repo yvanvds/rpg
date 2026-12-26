@@ -21,7 +21,7 @@
 		"hair": "hair_receding_long",
 		"beard": "beard_braided",
 		"hair_color": "#8c8782",
-		"equipment": {"chest": "smiths_jerkin", "weapon": "smiths_hammer"}
+		"equipment": {"chest": "smiths_jerkin", "weapon": "smiths_hammer", "under_bottom": "knee_drawers"}
 	},
 	"resting_mood": "annoyed",
 	"personality": "Gruff, practical and stubborn, with a dry sense of humour. Proud of honest work. Believes the village will die without new trade, and resents being cast as the villain for saying so. Threats only make him dig in his heels.",

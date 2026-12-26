@@ -1,0 +1,15 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://scenes/characters/painterly_woven_gear.gdshader" id="1_shader"]
+[ext_resource type="Texture2D" path="res://assets/gear/linen_weave_normal.webp" id="2_weave"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_shader")
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/ao_strength = 0.0
+shader_parameter/roughness = Vector4(0.88, 0.88, 0.8, 0.88)
+shader_parameter/mirror = 0.3
+shader_parameter/weave_texture = ExtResource("2_weave")
+shader_parameter/weave_metres = 0.0144
+shader_parameter/weave_strength = 0.45

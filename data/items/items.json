@@ -73,6 +73,96 @@
 			"description": "Short drawers of undyed linen, gathered on a drawstring and washed soft."
 		},
 		{
+			"id": "laced_bodice",
+			"name": "Laced bodice",
+			"base_type": "bodice",
+			"tier": 1,
+			"tints": {"primary": "#8c5f4e", "secondary": "#6d4639", "trim": "#cdb88f"},
+			"stats": {},
+			"description": "A bodice of brushed cotton, with thin reeds sewn in its seams to keep it straight. The lacing does the rest."
+		},
+		{
+			"id": "knee_drawers",
+			"name": "Knee-length drawers",
+			"base_type": "knee_drawers",
+			"tier": 1,
+			"tints": {"primary": "#dccfb4", "secondary": "#c4b18d", "trim": "#8d6f4c"},
+			"stats": {},
+			"description": "Roomy linen drawers, gathered in a band above the knee. Good for a day in the saddle, or at the anvil."
+		},
+		{
+			"id": "undershirt",
+			"name": "Sleeveless undershirt",
+			"base_type": "undershirt",
+			"tier": 1,
+			"tints": {"primary": "#ddd3bd", "secondary": "#b7a88a", "trim": "#8a6a48"},
+			"stats": {},
+			"description": "A shirt of soft cotton without sleeves, bound at the neck and the arms. It suits everybody, which is why everybody has one."
+		},
+		{
+			"id": "shorts",
+			"name": "Shorts",
+			"base_type": "shorts",
+			"tier": 1,
+			"tints": {"primary": "#ddd3bd", "secondary": "#b7a88a", "trim": "#8a6a48"},
+			"stats": {},
+			"description": "Short cotton trousers with three horn buttons, cut close so that nothing rubs on a long road."
+		},
+		{
+			"id": "wool_shirt",
+			"name": "Woollen undershirt",
+			"base_type": "wool_shirt",
+			"tier": 1,
+			"tints": {"primary": "#a4584a", "secondary": "#82443a", "trim": "#d8c6a0"},
+			"stats": {},
+			"description": "A long-sleeved shirt of northern wool, knitted tight. It is still warm when it is wet."
+		},
+		{
+			"id": "long_johns",
+			"name": "Long johns",
+			"base_type": "long_johns",
+			"tier": 1,
+			"tints": {"primary": "#a4584a", "secondary": "#82443a", "trim": "#d8c6a0"},
+			"stats": {},
+			"description": "Woollen trousers from the hips to the ankles. In the north they come off when the snow does."
+		},
+		{
+			"id": "chest_wrap",
+			"name": "Chest wrap",
+			"base_type": "chest_wrap",
+			"tier": 1,
+			"tints": {"primary": "#d6b98c", "secondary": "#a5593c", "trim": "#a5593c"},
+			"stats": {},
+			"description": "A long cloth with a red border, wound four times round the chest. The desert folk shake the sand out and wind it on again."
+		},
+		{
+			"id": "hip_wrap",
+			"name": "Hip wrap",
+			"base_type": "hip_wrap",
+			"tier": 1,
+			"tints": {"primary": "#d6b98c", "secondary": "#a5593c", "trim": "#a5593c"},
+			"stats": {},
+			"description": "A light cloth wrapped round the hips and tied with its own sash. It lets every breath of wind through."
+		},
+		{
+			"id": "silk_camisole",
+			"name": "Silk camisole",
+			"base_type": "camisole",
+			"tier": 2,
+			"tints": {"primary": "#5f8a86", "secondary": "#46696a", "trim": "#c9a35a"},
+			"stats": {},
+			"description": "Dyed silk, closed with five brass clasps that a clockmaker would be proud of."
+		},
+		{
+			"id": "silk_drawers",
+			"name": "Silk drawers",
+			"base_type": "fine_drawers",
+			"tier": 2,
+			"tints": {"primary": "#5f8a86", "secondary": "#46696a", "trim": "#c9a35a"},
+			"stats": {},
+			"description": "Silk drawers with a line of leaves sewn over the hem, and two small brass clasps at the waist."
+		},
+		{
 			"id": "leather_jerkin",
 			"name": "Leather jerkin",
 			"base_type": "jerkin",

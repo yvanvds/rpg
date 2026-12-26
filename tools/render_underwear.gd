@@ -14,6 +14,10 @@ extends SceneTree
 ## - cloth: the front, the hem and the back of the cloth, very close.
 ## - moving: a step, a stride and a stroke of swimming.
 ## - gear: under each chest piece of GEAR.
+## - legs: from the front, the side and the back, from the waist down, for long pieces.
+## - sets (only when asked for): one picture for each set of data/characters/underwear.json, set_<id>_<time>.png, or those
+##   of --set: a light and a heavy build of each race, with a flat chest (the first pictures) and a full one, both pieces on
+##   (#300).
 ## - bust (only when asked for): one picture for each race, bust_<race>_<time>.png, for the owner to pick the
 ##   limit in data/characters/bust.json from which a body has a bust (#373): the chest from flat to full in numbered steps, from
 ##   the front and the side, without and with the top. A line marks the limit.
@@ -75,13 +79,33 @@ const BUST_STEPS: Array[float] = [10.0, 12.0, 14.0, 16.0, 17.0, 18.0, 19.0, 20.0
 const BUST_TILE := Vector2i(270, 270)
 ## How many metres each of its pictures shows from top to bottom.
 const BUST_SEES := 0.52
-const SHEETS := {"near": NEAR, "play": PLAY, "cloth": CLOTH, "moving": MOVING, "gear": NEAR}
+const LEGS := [
+	{"name": "front", "turn": 0.0, "look": 0.33, "sees": 0.62, "distance": 3.0},
+	{"name": "three-quarter", "turn": -40.0, "look": 0.33, "sees": 0.62, "distance": 3.0},
+	{"name": "side", "turn": -90.0, "look": 0.33, "sees": 0.62, "distance": 3.0},
+	{"name": "back", "turn": 180.0, "look": 0.33, "sees": 0.62, "distance": 3.0},
+]
+## The sheet of a set: its rows, and in each a flat and a full chest from these sides.
+const SET_VIEWS := [
+	{"name": "front", "turn": -12.0, "look": 0.47, "sees": 0.98, "distance": 4.0},
+	{"name": "side", "turn": -75.0, "look": 0.47, "sees": 0.98, "distance": 4.0},
+	{"name": "back", "turn": 168.0, "look": 0.47, "sees": 0.98, "distance": 4.0},
+]
+const SET_BUILDS := {"light": {"weight": -0.6, "muscle": 0.0}, "heavy": {"weight": 0.85, "muscle": 0.3}}
+const SET_CHESTS := {"flat": {"masculinity": 0.7, "chest": -0.4}, "full": {"masculinity": -0.8, "chest": 0.8}}
+const SET_LOOKS := {
+	"human": {"skin": "#8f6a55", "hair": "hair_short_curls", "hair_color": "#1e1915"},
+	"elf": {"skin": "#f0dccb", "hair": "hair_top_bun", "hair_color": "#d8c08e"},
+	"dwarf": {"skin": "#e0b89c", "hair": "hair_topknot", "hair_color": "#a8542c"},
+}
+const SHEETS := {"near": NEAR, "play": PLAY, "cloth": CLOTH, "moving": MOVING, "gear": NEAR, "legs": LEGS, "sets": SET_VIEWS}
 const GEAR: Array[String] = ["leather_jerkin", "iron_breastplate"]
 ## The hour, and whether something keeps the sun off.
 const TIMES := {"sun": {"hour": 10.0, "shade": false}, "shade": {"hour": 10.0, "shade": true}}
 const GROUND := Color(0.42, 0.42, 0.34)
 const TILE := Vector2i(460, 560)
 const PLAY_TILE := Vector2i(400, 560)
+const SET_TILE := Vector2i(300, 540)
 
 
 ## A stand-in for the GameClock, for the SunCycle.
@@ -96,7 +120,7 @@ func _init() -> void:
 
 
 func _run(args: PackedStringArray) -> void:
-	var chosen := {"--out": [], "--sheet": [], "--time": [], "--who": [], "--only": []}
+	var chosen := {"--out": [], "--sheet": [], "--time": [], "--who": [], "--only": [], "--set": []}
 	for i in range(0, args.size() - 1, 2):
 		if not chosen.has(args[i]):
 			push_error("render_underwear.gd: unknown argument %s" % args[i])
@@ -119,7 +143,19 @@ func _run(args: PackedStringArray) -> void:
 		if chosen["--sheet"].is_empty():
 			quit()
 			return
-	for sheet: String in chosen["--sheet"] if not chosen["--sheet"].is_empty() else SHEETS.keys():
+	if "sets" in chosen["--sheet"]:
+		chosen["--sheet"].erase("sets")
+		for entry: Dictionary in UnderwearSets.all():
+			if not chosen["--set"].is_empty() and not entry.id in chosen["--set"]:
+				continue
+			for time: String in chosen["--time"] if not chosen["--time"].is_empty() else TIMES.keys():
+				var file := out.path_join("set_%s_%s.png" % [entry.id, time])
+				(await _set_sheet([entry.top, entry.bottom], time)).save_png(file)
+				print("render_underwear.gd: wrote ", file)
+		if chosen["--sheet"].is_empty():
+			quit()
+			return
+	for sheet: String in chosen["--sheet"] if not chosen["--sheet"].is_empty() else ["near", "play", "cloth", "moving", "gear"]:
 		for time: String in chosen["--time"] if not chosen["--time"].is_empty() else TIMES.keys():
 			var rows := []
 			for who: String in chosen["--who"] if not chosen["--who"].is_empty() else WHO.keys():
@@ -133,9 +169,28 @@ func _run(args: PackedStringArray) -> void:
 
 ## The pictures of one of [constant WHO] in [param sheet]'s views, side by side.
 func _row(who: String, gear: String, sheet: String, time: String, only: Array) -> Array[Image]:
-	var viewport := _stage(PLAY_TILE if sheet == "play" else TILE, time)
+	return await _pictures(WHO[who], gear, SHEETS[sheet], PLAY_TILE if sheet == "play" else TILE, time, only)
+
+
+## The sheet of the set of [param pieces].
+func _set_sheet(pieces: Array, time: String) -> Image:
+	var rows := []
+	for race: String in SET_LOOKS:
+		for build: String in SET_BUILDS:
+			var row: Array[Image] = []
+			for chest: String in SET_CHESTS:
+				var person: Dictionary = SET_LOOKS[race].duplicate()
+				person.race = race
+				person.sliders = SET_BUILDS[build].merged(SET_CHESTS[chest])
+				row.append_array(await _pictures(person, "", SET_VIEWS, SET_TILE, time, pieces))
+			rows.append(row)
+	return _sheet(rows)
+
+
+## The pictures in [param views] of [param person], as in [constant WHO], who wears the pieces [param only].
+func _pictures(person: Dictionary, gear: String, views: Array, tile: Vector2i, time: String, only: Array) -> Array[Image]:
+	var viewport := _stage(tile, time)
 	var ground: Node3D = viewport.get_node("Ground")
-	var person: Dictionary = WHO[who]
 	var looks := CharacterAppearance.preset(person.race)
 	for slider: String in person.sliders:
 		looks.set_value(slider, person.sliders[slider])
@@ -156,7 +211,7 @@ func _row(who: String, gear: String, sheet: String, time: String, only: Array) -
 	viewport.add_child(camera)
 	camera.current = true
 	var tiles: Array[Image] = []
-	for view: Dictionary in SHEETS[sheet]:
+	for view: Dictionary in views:
 		RenderHair.pose_at(model, view.get("pose", &"idle"), view.get("share", 0.0))
 		# A swimmer lies round the ground's height, which is the water's.
 		ground.visible = view.look > 0.0

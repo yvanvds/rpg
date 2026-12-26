@@ -1,0 +1,19 @@
+{
+	"_comment": "Generated; do not edit. The modelled piece (fitted again from here by fit_gear.py).",
+	"spec": {
+		"name": "Silk drawers",
+		"slot": "under_bottom",
+		"zones": [
+			"hips"
+		],
+		"finish": "silk",
+		"tints": {
+			"primary": "#5f8a86",
+			"secondary": "#46696a",
+			"trim": "#c9a35a"
+		},
+		"id": "silk_drawers",
+		"normal": "silk_drawers_normal.webp",
+		"uv_metres": 0.69
+	}
+}

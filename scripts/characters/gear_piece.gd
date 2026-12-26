@@ -30,6 +30,9 @@ const FINISHES := {
 	"cloth": "res://assets/gear/gear_cloth.tres",
 	"metal": "res://assets/gear/gear_metal.tres",
 	"linen": "res://assets/gear/gear_linen.tres",
+	"cotton": "res://assets/gear/gear_cotton.tres",
+	"wool": "res://assets/gear/gear_wool.tres",
+	"silk": "res://assets/gear/gear_silk.tres",
 }
 ## The body zones' names, in the order of their index, written by
 ## tools/blender/build_base_body.py.
@@ -41,7 +44,8 @@ const DEFAULT_CARRY_DOWN := 50.0
 ## along the leg) or "upright" (like a walking staff).
 const CARRIES: Array[String] = ["down", "upright"]
 ## What a finish is made of, a key of CharacterWetness.MATERIALS, and the pieces that are made of something else.
-const FINISH_MATERIALS := {"cloth": &"cloth", "metal": &"iron", "linen": &"linen"}
+const FINISH_MATERIALS := {"cloth": &"cloth", "metal": &"iron", "linen": &"linen", "cotton": &"cotton",
+		"wool": &"wool", "silk": &"silk"}
 const OTHER_MATERIALS := {"leather_jerkin": &"leather", "staff": &"wood"}
 ## The bone each kind goes on, as the build scripts name it (MPFB's rig);
 ## [member bone] is the skeleton's name for it.
@@ -60,7 +64,7 @@ var kind := ""
 var zones := PackedStringArray()
 ## For a head piece: which of hair, ears and face it hides.
 var hides := PackedStringArray()
-## "cloth", "metal" or "linen": the game material it starts from.
+## One of [constant FINISHES]: the game material it starts from.
 var finish := "cloth"
 ## What it is made of, which says how it gets wet: a key of CharacterWetness.MATERIALS.
 var material := &"cloth"
@@ -303,7 +307,8 @@ func _load_model() -> void:
 	if uv_metres > 0.0:
 		look.set_shader_parameter(&"uv_metres", uv_metres)
 	var wets: Dictionary = CharacterWetness.MATERIALS[material]
-	look.set_shader_parameter(&"soaks", Vector4(wets.soaks, wets.get("straps", wets.soaks), wets.soaks, wets.soaks))
+	look.set_shader_parameter(&"soaks", Vector4(wets.soaks, wets.get("straps", wets.soaks), wets.get("clasps", wets.soaks),
+			wets.soaks))
 	look.set_shader_parameter(&"wet_roughness", wets.roughness)
 	look.resource_name = id
 	for surface in _mesh.get_surface_count():

@@ -1,0 +1,24 @@
+{
+	"_comment": "The underwear a new character can start with (docs/design/gear.md, \"Underwear\"; #300). Each set is two items (data/items/items.json), and anybody can wear any of them; \"usual_for\" only says which one the creator begins with for a race. The colours are dyes for the cloth: cords, buttons and clasps keep their own.",
+	"sets": [
+		{"id": "linen", "name": "Linen band and drawers", "top": "linen_chest_band", "bottom": "linen_drawers", "usual_for": ["human"]},
+		{"id": "laced", "name": "Laced bodice and knee-length drawers", "top": "laced_bodice", "bottom": "knee_drawers", "usual_for": ["dwarf"]},
+		{"id": "cotton", "name": "Sleeveless undershirt and shorts", "top": "undershirt", "bottom": "shorts", "usual_for": []},
+		{"id": "wool", "name": "Woollen long johns", "top": "wool_shirt", "bottom": "long_johns", "usual_for": []},
+		{"id": "wrap", "name": "Desert wrap", "top": "chest_wrap", "bottom": "hip_wrap", "usual_for": []},
+		{"id": "silk", "name": "Dyed silk with brass clasps", "top": "silk_camisole", "bottom": "silk_drawers", "usual_for": ["elf"]}
+	],
+	"colours": [
+		{"name": "Undyed", "colour": "#dfcfae"},
+		{"name": "Bleached", "colour": "#ece7dc"},
+		{"name": "Ochre", "colour": "#c89a4c"},
+		{"name": "Rust", "colour": "#a55a3a"},
+		{"name": "Madder", "colour": "#96413a"},
+		{"name": "Plum", "colour": "#6e4a62"},
+		{"name": "Woad", "colour": "#4d6a8a"},
+		{"name": "Teal", "colour": "#4f7f7c"},
+		{"name": "Moss", "colour": "#6d7a4a"},
+		{"name": "Walnut", "colour": "#6a4e3a"},
+		{"name": "Soot", "colour": "#3f3d3e"}
+	]
+}
