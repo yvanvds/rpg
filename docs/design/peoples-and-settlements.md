@@ -30,7 +30,8 @@ house or a street. Those are planned when a town is built, one at a time.
 - **Fairies** are tribal as well, in small groves, some in unexpected places.
 - The clockwork race is still an [open question](../DESIGN.md#open-questions).
 
-The lore data, from which the NPCs speak, does not know all this yet (#389).
+The NPCs know this from the [lore](../WORLD.md#what-people-know) (#389): the peoples and the
+cities are common knowledge, and the dryads' part in the Elder Pact is the wardens'.
 
 ## Sizes, and who can go in
 
@@ -70,9 +71,9 @@ There are four kinds. How one is written down is in
   Gloamwood, the Southwood and the Northfirs; and nine small ones of fairies, such
   as on an island in the Moss Fens and in a hidden valley of the Frostspine.
 
-All but the places and peoples of the six cities is a first draft: the names, the
-towns, the tribes and the groves. **The owner judges it on the map**, before the
-road network starts.
+The owner chose the places and peoples of the six cities. The rest was Claude's
+proposal: the names, the towns, the tribes and the groves. **The owner approved it
+all on the map** on 2026-12-26, so the road network can start from it.
 
 They come before roads and nature, because both need them: roads go from one to the
 next, level plots change the ground, and groves change what grows there. Filling in

@@ -1845,6 +1845,9 @@ is 2 m wide at its narrowest, and a chamber 25 m across and 10 m high.
 **Can a dwarven city be built this way? Yes**: the ground, the light, the camera and the saves all work under a hill, in the
 same scene and without a loading screen. What a city still needs is [below](#what-a-dwarven-city-needs).
 
+**The owner's verdict (2026-12-26): it looks good, and it stays in the world.** Its opening looks clearly man-made, which suits
+mine entrances and the like. Why this cave was made is a story still to be written.
+
 ### How a cave is made
 
 - **Its place and shape are data**, in [`data/world/caves.json`](../../data/world/caves.json): the mouth, the way in as a line of

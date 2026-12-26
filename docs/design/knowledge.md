@@ -53,6 +53,9 @@ is described in [World data](world-building.md#world-data)):
   do, **common wins**, then deep, then rumour: what is everyday knowledge in
   one scope needs no lookup because another holds it deeply. An entry that
   shares no scope with the NPC is never in its prompt.
+- **What every grown-up knows of the realm** is in the scope `aerendel`, which all
+  have at `common` (#389): which cities there are and whose, and how the peoples
+  live. What a far city is like is an entry of its own, a rumour to most.
 - A `common` entry is always in the prompt **in brief** (its one-line
   `summary`; an entry without one is given whole), and **in full** in a turn
   where its name or an alias comes up, as whole words in any case, in the

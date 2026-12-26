@@ -3,11 +3,13 @@
 	"name": "the forest spirits",
 	"aliases": [
 		"spirits",
-		"forest spirit"
+		"forest spirit",
+		"dryads",
+		"dryad"
 	],
 	"scopes": [
 		"elderwood"
 	],
-	"summary": "Where they linger, glowmoss and glowcaps shine.",
-	"text": "The forest spirits are shy and seldom seen: a light between the trunks, a breath in the wind chimes. Where they linger, glowmoss and glowcaps shine and grey owls keep watch. Where ember-crystal is dug, or the Pact is forgotten, they go quiet, the glow fades and the owls move on. They answer to kindness and kept promises, never to commands."
+	"summary": "The dryads; glowcaps mark them.",
+	"text": "The forest spirits are the dryads. They live in tribes, in old groves, and some at the edge of a town, as ordinary people. Most are shy and seldom seen: a light between the trunks, a breath in the wind chimes. Where they linger, glowmoss and glowcaps shine and grey owls keep watch. Where ember-crystal is dug, or the Pact is forgotten, they go quiet, the glow fades and the owls move on. They answer to kindness and kept promises, never to commands."
 }

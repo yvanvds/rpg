@@ -1,0 +1,16 @@
+{
+	"id": "cities",
+	"name": "the cities",
+	"aliases": [
+		"Underfrost",
+		"Evenbough",
+		"Barleymoot",
+		"Copperquay",
+		"Stillmere"
+	],
+	"scopes": [
+		"aerendel"
+	],
+	"summary": "Gearhaven, Underfrost, Evenbough, Barleymoot, Copperquay, Stillmere.",
+	"text": "Aerendel has six cities. Gearhaven, in a gorge down the river, is the gnomes'. The dwarves' Underfrost lies underground, in the Frostspine. The elves have Evenbough, in the Gloamwood, and the humans Barleymoot, where the Barley Water meets the Moss. Two are mixed: Copperquay, the harbour at the mouth of the Verdigris, and Stillmere, on the lake Mirrormere. A few of another people live in every city."
+}
