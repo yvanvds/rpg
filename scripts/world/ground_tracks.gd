@@ -40,7 +40,7 @@ const LOOKS := 0.5
 ## Less of a ground that takes tracks than this, and a foot leaves nothing.
 const LEAST := 0.25
 ## Metres that a character may be above the ground and still be on it, not on a stone or a floor; and those that the
-## round foot of its capsule is wide, for that stands higher on a slope.
+## foot of its collision shape is wide, for that stands higher on a slope.
 const ON := 0.16
 const CAPSULE := 0.45
 ## Metres above the sea under which waves may come, and seconds in which they wash a print out.
@@ -232,10 +232,8 @@ func _physics_process(delta: float) -> void:
 			continue
 		var to := 0.0
 		if walker.sinks > 0.0 and who.is_physics_processing() and not who.get(&"swimming") == true:
-			# On a slope the round foot of a capsule stands above the ground: the body comes down to it too.
-			# In a jump it stays as it was.
-			var above := _height_above(who)
-			to = walker.sinks + maxf(above, 0.0) if is_finite(above) else walker.sunk
+			# In a jump it stays as it was. That the feet are on the ground, on slopes too, is FootGround's.
+			to = walker.sinks if is_finite(_height_above(who)) else walker.sunk
 		if who.velocity.length() > 0.2 or to == 0.0:
 			_stand(walker, move_toward(walker.sunk, to, SINKS * delta))
 

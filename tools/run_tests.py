@@ -280,6 +280,7 @@ SECONDS = {
     "tests/test_even_motion.gd": 13,
     "tests/test_face_life_village.gd": 14,
     "tests/test_gaze_village.gd": 20,
+    "tests/test_foot_ground.gd": 15,
     "tests/test_ground_tracks.gd": 19,
     "tests/test_hearing_village.gd": 27,
     "tests/test_inventory_recipe_book_village.gd": 5,

@@ -1231,7 +1231,8 @@ there is less of the soft one, and on a stone or a crust in the sand there is ha
   deepest. A foot that turns or slides where it stands leaves another print. Whatever stands above the ground, as a stone or a floor, and
   whoever swims or flies, leaves none.
 - **The body sinks in as deep as the foot does**, or it would stand on top of its own print. It moves only what is
-  seen, not the player's collision.
+  seen, not the player's collision. That the feet are on a slope at all is
+  [for every ground](player-character.md#feet-on-the-ground).
 - **The prints are in a map of heights on the GPU**, round the player: 1024² to 4096² of 1 to 2 cm, so 9 to 25 m far
   ([`tracks.glsl`](../../scenes/world/tracks.glsl) presses them in and fills them up). The map moves as
   [the grass's](#the-grass) does: a place always has the same texel, so nothing swims. The prints fade out before its edge. Those

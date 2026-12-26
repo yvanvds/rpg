@@ -951,6 +951,7 @@ func _measure_body() -> void:
 	var model := get_model() if _visual.get_child_count() > 0 else null
 	_skeleton = Gaze.skeleton_of(model)
 	_gaze = Gaze.of(model)
+	FootGround.put_on(model, self)
 	var moving_face := CharacterFace.of(model)
 	_face_life = FaceLife.new(moving_face, hash("player")) if moving_face != null else null
 	if _skeleton == null:
