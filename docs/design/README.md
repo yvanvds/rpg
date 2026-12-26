@@ -53,6 +53,8 @@ link to its file here. Decided with the owner on 2026-12-22 (#248), because
 | [`ui.md`](ui.md) | The interface: the design system in Godot, the components and the screens. |
 | [`settings.md`](settings.md) | The player's settings, and the graphics techniques they switch. |
 | [`world-building.md`](world-building.md) | The world: its data files, its size and layout, and the map. |
+| [`peoples-and-settlements.md`](peoples-and-settlements.md) | The peoples and how they live, the sizes of their houses, and where the cities, towns, camps and groves are. |
+| [`day-and-night.md`](day-and-night.md) | The sky over a day: the sun, dusk, the stars and the two moons with their phases, and the light they give. |
 | [`tech.md`](tech.md) | The engine, the tools and their versions. |
 
 These are not design files, and stay where they are: [`WORLD.md`](../WORLD.md)

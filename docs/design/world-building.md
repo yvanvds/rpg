@@ -24,7 +24,7 @@ the game does not use them yet, and is still played in Mossbrook's own scene
   judges pictures of it** and says what to change, by the names of its
   features. There is no GUI map tool in the loop.
 - **The order of work**: the terrain first, then the places of cities and
-  towns, then roads. A building generator and the world manager come after the
+  towns ([planned](peoples-and-settlements.md#the-settlements), #381), then roads. A building generator and the world manager come after the
   terrain. Of the terrain, the coarse map and the
   [detailed ground](#the-detailed-ground) below are built (#265, #266, #273), and
   so are the painted [regions](#the-grounds-regions) for
@@ -85,6 +85,7 @@ continent. `WorldData` does not read it; the tool below does, and checks it.
   goes on under the river's own name. An arm keeps to its `course` too, and needs one; it
   has no arms itself. Three arms or more that reach the sea, the river itself included, are
   a delta. The land between them is a `marsh`.
+- `settlements`, optionally: see [below](#the-settlements).
 - **Shapes are bent by noise**, by about 250 m and at most 640 m, so
   nothing looks drawn with a ruler. Within 1.5 km of a fixed point that
   fades out, to nothing at the point itself, so what lies beside it in the
@@ -96,11 +97,37 @@ water, land at the edge of the world, a course that goes uphill, lakes too
 close together, a tributary that doesn't reach its river, arms that take all the water,
 and so on.
 
+#### The settlements
+
+`settlements` in the layout are the places where people live (#381): which there are,
+and why, is in [Peoples and settlements](peoples-and-settlements.md). The code is
+[`settlements.py`](../../tools/worldgen/settlements.py). Each has:
+
+| Field | What it is |
+|---|---|
+| `id`, `name` | As of a feature. An id is used once in the whole layout; only a settlement at a fixed point has the id of that, and its place. |
+| `kind` | `city`, `town`, `camp` or `grove`. |
+| `at` | Its middle, `[x, z]`. |
+| `radius` or `outline` | Its footprint: metres round `at`, or three or more points round it. |
+| `people` | Its main peoples, one or more of `human`, `elf`, `dwarf`, `gnome`, `goblin`, `dryad` and `fairy`. |
+| `others` | Who else lives there; may be empty. |
+| `why` | One sentence: why it is there. |
+| `tribe`, `in_use` | Only of a camp, which needs them: whose it is, and whether that tribe lives in it now. |
+| `underground` | Optional: `true` when it lies under the ground above it. |
+
+- **They change nothing of the map**: no height, river or biome. So a new one makes
+  `build_ground.py` erode nothing again.
+- **Their places are those of the built map**, and are not bent as the shapes of
+  the features are. Choose one by looking at the map, not at the outlines.
+- **It is an error**, with a line that names the settlement, when its middle is in the
+  sea, a lake or a river, more than half of its footprint is under water, two
+  footprints overlap, or a kind or a people is unknown.
+
 ### The coarse map
 
 ```sh
 tools/worldgen/build_world.py          # everything, into world_build/ (gitignored)
-tools/worldgen/build_world.py --docs   # and the overview for the docs
+tools/worldgen/build_world.py --docs   # and the overview and the features for the docs
 ```
 
 It needs `python3` with numpy, and Pillow for the pictures, and takes about
@@ -116,10 +143,11 @@ at 16 m a pixel (1024 × 1024; `--pixel` changes it):
   then the smallest that covers it).
 - **`map.json`**: what the numbers in the layers mean, the heights of rock and
   snow, and each river (with its points: `river_columns` says what the numbers of one
-  are), lake, pass (with the points of its line) and fixed
-  point as data.
+  are), lake, pass (with the points of its line), fixed
+  point and settlement as data.
 - **The previews**: `relief.png`, `biomes.png` with a legend, `overview.png`
-  with every feature's name and id and a kilometre grid, and `summary.txt`.
+  with the settlements, a mark for each kind, `features.png` with every feature's name
+  and id, both with a kilometre grid, and `summary.txt`.
 
 How it works, and what later steps can count on:
 
@@ -355,8 +383,8 @@ The smaller ones are [the brooks](#the-brooks).
 
 - **The Moss** is as it was from its source to below Mossbrook. Ships can sail its last
   3.9 km, from where it leaves the gorge of the Gear Hills, 8 m above the sea. There it is
-  110 m wide, and just above its delta 150 m. The gorge is where they must stop: the place for
-  a harbour town, later.
+  110 m wide, and just above its delta 150 m. The gorge is where they must stop: there lies
+  [Gearhaven](peoples-and-settlements.md#the-settlements), as planned in #381.
 - **Its delta** has four arms, in the **Moss Fens**, low islands and marsh barely above the
   water, for which the coast goes some 500 m farther out there. The Withy Arm in the west and the
   Heron Arm in the east take 20 % of the water each, and the small Eel Arm 8 %. Ships take
@@ -1412,8 +1440,11 @@ group `sdfgi_only` of [`GraphicsApplier`](settings.md)), so without SDFGI nothin
 
 - **The water has a render layer of its own**, 20. The probe is only for that layer, and
   the lights that [fill the shade](settings.md) under SDFGI leave it out.
-- **The probe draws the sky once.** When the continent gets a day and a night, whatever
-  changes the sky has to have the probe drawn again.
+- **The probe draws the sky once.** Whatever changes the sky has to have the probe drawn
+  again; the game does, every 0.02 hours.
+- **At night the sky is too dark to light the water** (#379). So in the game the probe gives the
+  water the ambient light too, which `SunCycle.light_from_above()` works out, and the water is as light with SDFGI as
+  without, by day and at night.
 - It is nearly the look without SDFGI: the reflections are the same, and the water's own
   colour is slightly lighter, by about 4 of 255 in red and less in green and blue, because
   a probe has the light of the sky alone, without the environment's ambient colour.
@@ -1801,6 +1832,95 @@ It needs numpy, Pillow, `xvfb-run` and an NVIDIA GPU, and takes about 10
 minutes, most of it for the 1 m world. All numbers
 end up in its `build/results.json`. The trial is done, so it has no tests any
 more (#269).
+
+## A cave
+
+The trial of a space under the ground (#383): one cave, reached on foot from the continent without a loading screen. It
+lies at x -835, z 358, east of the South Pass and some 660 m from Mossbrook, "Trial Cave" in the
+[list of places](#a-walk-on-the-continent) (**P**): an entrance in a hillside, 40 m of passage that goes down and bends twice and
+is 2 m wide at its narrowest, and a chamber 25 m across and 10 m high.
+
+![Going into the cave and out again, by day and at night](../images/cave_views.jpg)
+
+**Can a dwarven city be built this way? Yes**: the ground, the light, the camera and the saves all work under a hill, in the
+same scene and without a loading screen. What a city still needs is [below](#what-a-dwarven-city-needs).
+
+### How a cave is made
+
+- **Its place and shape are data**, in [`data/world/caves.json`](../../data/world/caves.json): the mouth, the way in as a line of
+  points with a width and a height, chambers, lamps, and how far daylight comes. Another cave is another entry; the
+  file says what each number is.
+- **`Caves`** ([`caves.gd`](../../scripts/world/caves.gd)) digs them when the world opens, for the game as for the walk. It cuts the hole in
+  the ground in memory, so the built world stays as it is and needs no new build.
+- **`CaveShape`** ([`cave_shape.gd`](../../scripts/world/cave_shape.gd)) works out the rock from those numbers, noise and the
+  ground's own heights, as one closed skin: the passage, the chamber, and at the mouth an outcrop that ends under the
+  ground all round. It is a stand-in for real models: simple rock, with the textures of the ground.
+- **`Cave`** ([`cave.gd`](../../scripts/world/cave.gd)) puts that in the world, solid, with its light and lamps.
+
+### What works, and what one has to know
+
+- **Holes in Terrain3D 1.1.0** are a bit of the control map, for each vertex. Our importer of the regions keeps it, the shader leaves out
+  what touches such a vertex, and so does the collision, but not all of it: of the four cells round one, two
+  keep the triangle at their far corner. Two holes side by side need the vertex between them too.
+  The collision has to be built again after a hole is cut (`collision.update()` with `rebuild`).
+- **`get_height()` does not know of holes**; `get_surface_height()` gives NaN in all four cells round one.
+- **From far away the hole is closed.** The ground has fewer vertices from 192 m on. A hole in one that is left would be 8 m wide
+  there, so the hole is only made of vertices that go. In the mouth the ground would then show: a dark
+  sheet stands before it from 170 m on.
+- **The seam** is rock that lies over the edge of the hole and goes down into the ground past it. It covers those triangles
+  too, whether they are there or not: a first version did not, and the sky showed through beside the sill. Beside the hole the cave stays
+  25 cm under the ground, or that would hang in it.
+- **What asks for the height of the ground** gets the hill over a cave. `GroundHeight.floor_under()` gives the floor of the cave
+  that a place is in, and `is_under()` says whether it is in one. The check for falling through the ground, landing, and going on from a save use
+  them; `WaterLevel` finds no water in a cave, whatever flows over it. Grass keeps one vertex away from a hole.
+- **Light has no idea of a roof**: the sky's light, the lights that fill the shade with SDFGI on, and the quarter of the sun
+  that its shadows let through all reach into a cave. So:
+  - the rock has the share of daylight in each vertex, and [its shader](../../scenes/world/cave_rock.gdshader) takes only that;
+  - what stands in the cave gets its light from reflection probes with nothing in them but an ambient light, one every 5 m and one for
+    the chamber. They go over SDFGI too, whose light leaks through thin rock;
+  - the sun's shadows get whole and the fill lights go out by where the player is.
+
+  By day and at night it looks nearly the same with SDFGI as without. A little light is left where there is none (`LEAST_LIGHT`), or one would see nothing at all.
+- **The camera** looks 60 cm past the player's shoulder, and in a passage 2 m wide that was inside the wall. It now
+  keeps clear of what is beside it, everywhere ([Camera and controls](player-character.md#camera-and-controls)). With that a dwarf and the tallest elf
+  walk through without the camera ever in the rock.
+
+### What it costs
+
+Measured on 2026-12-26 on the owner's machine, at 1920 x 1080, by day, with the time that the graphics card needs for a frame:
+
+| Where | Default settings | With SDFGI |
+|---|---|---|
+| On the hill, 25 m before the mouth | 6.6 ms | 14.2 ms |
+| 2 m before the mouth | 6.6 ms | 13.9 ms |
+| In the passage, 14 m in | 2.7 ms | 6.6 ms |
+| In the chamber, looking back | 3.1 ms | 7.3 ms |
+
+So inside is cheaper than outside, and at the mouth it costs no more than on the hill before it.
+The rock is 19,000 vertices and 38,000 triangles. Opening the world takes about 0.12 s longer for it, and 0.5 s of work on another
+thread, while the water loads.
+
+### What a dwarven city needs
+
+- **Models instead of noise**: halls, stairs and streets as pieces that fit. Only the hole and what is said above about light and floors carries over; the
+  mouth of a city is better a façade in a cliff than an outcrop.
+- **Floors over each other.** `floor_under()` knows one floor for each cave at a place. Halls over each other need it to look for the nearest one below.
+- **NPCs**: the ground has collision only round the player, and a navigation mesh made from the heights does not go
+  inside. The city's own floor is solid everywhere, and needs a navigation mesh of its own, joined to the hill's at the gate.
+- **Loading by distance.** This cave is there from the start. A city should only be read when one comes near, on a
+  thread, as the [brooks](#the-water) are.
+- **Not drawing the hill from inside**, and halls that hide each other (occluders): from inside, the land outside is still drawn, behind the rock.
+- **Light of its own.** Lamps do not bounce off the walls: SDFGI is shut out. A room for each hall works, with an ambient light that fits its
+  lamps; baked light is the next thing to try.
+- **Above the sea.** The sea's mesh goes on under all the land, so in a hall lower than 0 m one would stand in it. Until it gets a hole of its own, build higher.
+
+Its tests are [`tests/test_caves.gd`](../../tests/test_caves.gd), which walks in and out in the game on a small world of its
+own, and [`tests/test_cave_shape.gd`](../../tests/test_cave_shape.gd). To look at it again, and measure:
+
+```sh
+XDG_DATA_HOME=DIR/xdg xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . --fixed-fps 30 \
+    -s tools/render_cave_look.gd -- --out DIR --hour 13 --hour 23 --time
+```
 
 ## World data
 

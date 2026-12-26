@@ -41,11 +41,8 @@ cities and about 50 towns, so more than 10,000 residents.
 - **Times of day** (`TimeOfDay`): morning 06:00–12:00, afternoon 12:00–18:00,
   evening 18:00–22:00 and night 22:00–06:00, over midnight. An NPC's
   schedule names a place for each.
-- **Sun**: `SunCycle` in the village turns the sun with the clock: it rises in
-  the east at 06:00, stands highest in the south at 13:00 and sets in the west
-  at 20:00. At night a dim, cool moonlight takes over and the sky, fog and
-  ambient light dim, and so do the [fill lights](settings.md) of global
-  illumination.
+- **Sun and moons**: `SunCycle` turns the sun with the clock, from 06:00 to
+  20:00, and lights the night by two moons ([Day and night](day-and-night.md)).
 - **Bodies** (#41): the village's `NpcSpawner` puts one `Npc`
   (`scenes/npc/npc.tscn`, a `CharacterBody3D`) at each NPC's spawn, and
   `NpcBody` builds its model, so each NPC looks different:
@@ -61,8 +58,8 @@ cities and about 50 towns, so more than 10,000 residents.
     (elf) and Brannoc (dwarf) are.
   - An NPC without one (or whose `body` cannot be read) gets the KayKit
     model its sheet's `model` names (Knight by default), with the model's
-    weapons and shields hidden. Fizzwick, a gnome, is: gnome is not a
-    decided race (see [Open questions](../DESIGN.md#open-questions)).
+    weapons and shields hidden. Fizzwick, a gnome, is: gnomes have no
+    body yet ([The peoples](peoples-and-settlements.md#the-peoples), #384).
   - Every NPC wears [underwear](gear.md#underwear) (#299): the plain set, or what
     its sheet's `body.equipment` names in `under_top` and `under_bottom`. The
     top is there only when the body has a bust, because the clothes follow the

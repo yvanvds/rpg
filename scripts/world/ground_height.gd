@@ -6,6 +6,12 @@ extends RefCounted
 ##
 ## It is Terrain3DData.get_surface_height(), within 6 cm of what a ray would hit. Do
 ## not use get_height(): that is the height of the nearest vertex, up to 0.8 m off.
+##
+## Under the ground there may be a cave ([Caves], #383), and [method at] is then the hill over it. What can be in one
+## asks [method floor_under] and [method is_under].
+
+## Metres that something may be under the ground and still be on it.
+const SUNK := 0.5
 
 
 ## The height of the ground of [param terrain] at the x and z of [param place], or
@@ -23,3 +29,22 @@ static func exists(terrain: Terrain3D, place: Vector3) -> bool:
 ## [param place] on the ground, or as it is where there is none.
 static func on_ground(terrain: Terrain3D, place: Vector3) -> Vector3:
 	return Vector3(place.x, at(terrain, place, place.y), place.z)
+
+
+## The height of what is under who is at [param place]: the floor of the cave that they are in, and else the ground,
+## as [method at] has it.
+static func floor_under(terrain: Terrain3D, place: Vector3, otherwise := NAN) -> float:
+	var height := _cave_floor(terrain, place)
+	return height if is_finite(height) else at(terrain, place, otherwise)
+
+
+## Whether [param place] is in a cave, with or without the ground over it.
+static func is_under(terrain: Terrain3D, place: Vector3) -> bool:
+	return is_finite(_cave_floor(terrain, place))
+
+
+static func _cave_floor(terrain: Terrain3D, place: Vector3) -> float:
+	var caves := Caves.of(terrain)
+	if caves == null or place.y > at(terrain, place, INF) - SUNK:
+		return NAN
+	return caves.floor_at(place)

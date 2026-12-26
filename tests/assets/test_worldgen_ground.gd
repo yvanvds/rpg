@@ -145,12 +145,20 @@ func test_the_same_input_gives_the_same_bytes_whatever_the_number_at_once() -> v
 	for file: String in files:
 		assert_true(_bytes("again/ground/" + file) == _bytes("island/ground/" + file), file)
 
-	# Again from the island's own files: nothing is eroded twice, unless forced.
+	# Again from the island's own files: nothing is eroded twice, unless forced. Not for a new
+	# settlement either, which changes nothing of the ground (#381).
 	var before := _bytes("island/ground/height_x2z1.npy")
-	result = _build("island", ["--only", "x2z1"])
+	var settlements := """"settlements": [{"id": "village", "name": "Village", "kind": "town", "at": [-200, 150], "radius": 60,
+			"people": ["human"], "others": [], "why": "A ford."}],"""
+	var spec := FileAccess.open(_scratch("settled.json"), FileAccess.WRITE)
+	# In its text: Godot reads every number as a float, and that is other input.
+	spec.store_string(FileAccess.get_file_as_string(SMALL).replace("\"features\": [", settlements + "\"features\": ["))
+	spec.close()
+	result = _build("island", ["--only", "x2z1"], _scratch("settled.json"))
 	assert_eq(result[0], 0, result[1])
 	assert_false(result[1].contains("is eroded"), result[1])
 	assert_true(_bytes("island/ground/height_x2z1.npy") == before, "x2z1, joined again")
+	assert_eq(_json("island/map.json").settlements.size(), 1, "the settlement was in it")
 	assert_eq(_build("island", ["--only", "x9z1"])[0], 2, "there is no such tile")
 
 

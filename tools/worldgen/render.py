@@ -1,6 +1,7 @@
 """The pictures of the world map (build_world.py): shaded relief, biomes with a
-legend, and an overview that names every feature."""
+legend, an overview of the settlements, and a map that names every feature."""
 
+import math
 import os
 
 import numpy as np
@@ -31,6 +32,10 @@ BIOME_COLOURS = {
 }
 INK, PAPER = (34, 28, 22), (250, 244, 228)
 MARK = (176, 32, 28)
+# How a settlement is marked: the colour of its mark and its name, and the mark's reach in pixels.
+SETTLEMENT_LOOKS = {"city": (MARK, 13), "town": (INK, 8), "camp": ((150, 60, 4), 13), "camp, not in use": ((150, 60, 4), 11),
+                    "dryad grove": ((14, 82, 40), 13), "fairy grove": ((124, 34, 122), 14)}
+NAME_SIZES = {"city": 42, "town": 28, "camp": 25, "dryad grove": 25, "fairy grove": 25}
 # The colour of a feature's name, by its type.
 NAME_COLOURS = {"river": (16, 58, 104), "lake": (16, 58, 104), "coast": (12, 44, 72), "forest": (18, 60, 26),
                 "mountains": (72, 36, 22), "pass": (120, 28, 24), "desert": (122, 66, 10)}
@@ -97,7 +102,7 @@ class Canvas:
             self.draw.ellipse([bx - wide, by - wide, bx + wide, by + wide], fill=colour)
 
     def text(self, xy, text, size, fill, anchor="mm"):
-        self.draw.text(xy, text, font=_font(size), fill=fill, anchor=anchor, stroke_width=3, stroke_fill=PAPER)
+        self.draw.text(xy, text, font=_font(size), fill=fill, anchor=anchor, stroke_width=3 if size > 26 else 2, stroke_fill=PAPER)
 
     def point_mark(self, point, size=9):
         x, y = self.at(*point["at"])
@@ -195,47 +200,131 @@ def _anchor(world, feature):
     return float(xs[nearest]), float(zs[nearest])
 
 
-def _names(canvas):
-    """Every feature's name over its id, each where it covers no other."""
-    taken = []
+class Names:
+    """Puts names on a map, each where it covers no other."""
+
+    def __init__(self, canvas):
+        self.canvas = canvas
+        self.taken = [(0, WIDTH - 190, 380, WIDTH)]  # the scale bar and the key
+        # Where ships sail, and the arms of a river, stay clear.
+        for river in canvas.world.rivers:
+            shown = river.line[river.ships_from:] if river.ships_from is not None else river.line if river.arm_of else []
+            for point in shown[::10]:
+                self.keep(canvas.at(*point[:2]), 3 + point[courses.WIDTH] * canvas.scale / 2)
+
+    def keep(self, at, reach):
+        """Nothing goes over what is within [reach] pixels of a place."""
+        self.taken.append((at[0] - reach, at[1] - reach, at[0] + reach, at[1] + reach))
+
+    def put(self, at, lines, colour, beside=0.0, tied=True):
+        """[(text, size)] over one another in the middle of [at], or [beside] so many pixels from
+        it, and else as near as there is room; far away it is [tied] to it with a line."""
+        width = max(_font(size).getlength(text) for text, size in lines) / 2 + 6
+        height = sum(size for _, size in lines) * 0.5 + 2
+        x, y = min(max(at[0], width + 50), WIDTH - width - 10), min(max(at[1], 70), WIDTH - 110)
+        places = [(x + side * (width + beside), y) for side in (1, -1)] + [(x, y + side * (height + beside)) for side in (-1, 1)] if beside else []
+        # Outwards in a spiral, until it is clear of the others.
+        places += [(x + 7.5 * step ** 0.6 * np.cos(step * 2.399963), y + 5.0 * step ** 0.6 * np.sin(step * 2.399963)) for step in range(600)]
+        for cx, cy in places:
+            box = (cx - width, cy - height, cx + width, cy + height)
+            if box[0] > 0 and box[2] < WIDTH and box[3] < WIDTH and all(
+                    box[2] < t[0] or box[0] > t[2] or box[3] < t[1] or box[1] > t[3] for t in self.taken):
+                break
+        self.taken.append(box)
+        if tied and math.hypot(cx - x, cy - y) > (width + height + beside if beside else 60):
+            self.canvas.draw.line([at, (cx, cy)], fill=colour, width=2)
+        top = box[1] + 2
+        for text, size in lines:
+            self.canvas.text((cx, top + size / 2), text, size, colour)
+            top += size
+
+
+def _feature_names(names, features, with_ids):
+    """The names of [features], with their ids or, smaller, without."""
+    canvas = names.canvas
+    order = {"mountains": 0, "coast": 1, "lake": 2, "pass": 3}
+    for feature in sorted(features, key=lambda f: (order.get(f["type"], 4), f["id"])):
+        place = _anchor(canvas.world, feature)
+        if place is not None:
+            lines = [(feature["name"], 30), (feature["id"], 22)] if with_ids else [(feature["name"], 26)]
+            names.put(canvas.at(*place), lines, NAME_COLOURS.get(feature["type"], INK), tied=with_ids)
+
+
+def _all_features(canvas):
+    """Every feature's name over its id, and the fixed points."""
+    names = Names(canvas)
     for point in canvas.world.layout["fixed_points"]:
         canvas.point_mark(point)
-        x, y = canvas.at(*point["at"])
-        canvas.text((x - 16, y), point["name"], 36, MARK, "rm")
-        taken += [canvas.draw.textbbox((x - 16, y), point["name"], font=_font(36), anchor="rm"), (x - 12, y - 12, x + 12, y + 12)]
-    # Where ships sail, and the arms of a river, stay clear.
-    for river in canvas.world.rivers:
-        shown = river.line[river.ships_from:] if river.ships_from is not None else river.line if river.arm_of else []
-        for point in shown[::10]:
-            (x, y), wide = canvas.at(*point[:2]), 3 + point[courses.WIDTH] * canvas.scale / 2
-            taken.append((x - wide, y - wide, x + wide, y + wide))
-    taken.append((0, WIDTH - 190, 380, WIDTH))  # the scale bar and the key
-    order = {"mountains": 0, "coast": 1, "lake": 2, "pass": 3}
-    for feature in sorted(canvas.world.layout["features"], key=lambda f: (order.get(f["type"], 4), f["id"])):
-        place = _anchor(canvas.world, feature)
-        if place is None:
-            continue
-        x, y = canvas.at(*place)
-        width = max(_font(30).getlength(feature["name"]), _font(22).getlength(feature["id"])) / 2 + 6
-        x = min(max(x, width + 50), WIDTH - width - 10)
-        y = min(max(y, 70), WIDTH - 110)
-        for step in range(400):
-            # Outwards in a spiral, until it is clear of the others.
-            angle, away = step * 2.399963, 5.0 * step ** 0.6
-            cx, cy = x + away * 1.5 * np.cos(angle), y + away * np.sin(angle)
-            box = (cx - width, cy - 24, cx + width, cy + 32)
-            if box[3] < WIDTH and all(box[2] < t[0] or box[0] > t[2] or box[3] < t[1] or box[1] > t[3] for t in taken):
-                break
-        taken.append(box)
-        colour = NAME_COLOURS.get(feature["type"], INK)
-        if (cx - x) ** 2 + (cy - y) ** 2 > 60 ** 2:
-            canvas.draw.line([(x, y), (cx, cy)], fill=colour, width=2)
-        canvas.text((cx, cy - 8), feature["name"], 30, colour)
-        canvas.text((cx, cy + 18), feature["id"], 22, colour)
+        names.keep(canvas.at(*point["at"]), 12)
+        names.put(canvas.at(*point["at"]), [(point["name"], 36)], MARK, 16)
+    _feature_names(names, canvas.world.layout["features"], True)
 
 
-def write_previews(world, out, brooks=(), docs_image=None):
-    """[brooks] are the lines of those of the detailed ground, if that is built."""
+def _look_of(settlement):
+    """Which of SETTLEMENT_LOOKS a settlement has."""
+    if settlement["kind"] == "camp":
+        return "camp" if settlement["in_use"] else "camp, not in use"
+    if settlement["kind"] == "grove":
+        return "fairy grove" if "fairy" in settlement["people"] else "dryad grove"
+    return settlement["kind"]
+
+
+def _settlement_mark(draw, at, look):
+    """A square for a city, a dot for a town, a tent for a camp, a leaf for a grove of dryads and a star for one of fairies."""
+    (x, y), (colour, size) = at, SETTLEMENT_LOOKS[look]
+    if look == "city":
+        draw.rectangle([x - size, y - size, x + size, y + size], fill=colour, outline=PAPER, width=3)
+        draw.rectangle([x - size / 3, y - size / 3, x + size / 3, y + size / 3], fill=PAPER)
+    elif look == "town":
+        draw.ellipse([x - size, y - size, x + size, y + size], fill=colour, outline=PAPER, width=3)
+    elif look.startswith("camp"):
+        corners = [(x, y - size), (x + size, y + 0.8 * size), (x - size, y + 0.8 * size)]
+        draw.polygon(corners, fill=PAPER if "not" in look else colour, outline=colour if "not" in look else PAPER, width=3)
+    elif look == "dryad grove":
+        draw.polygon([(x, y - size), (x + 0.75 * size, y), (x, y + size), (x - 0.75 * size, y)], fill=colour, outline=PAPER, width=3)
+    else:
+        reach = [size if i % 2 == 0 else 0.4 * size for i in range(10)]
+        draw.polygon([(x + r * math.sin(i * math.pi / 5), y - r * math.cos(i * math.pi / 5)) for i, r in enumerate(reach)],
+                     fill=colour, outline=PAPER, width=2)
+
+
+def _settlements(canvas):
+    """The settlements with their names, a mark for each kind, and the footprint of a city; and the names of
+    the land round them, but of the rivers only those for ships."""
+    world, draw = canvas.world, canvas.draw
+    names, all_of_them = Names(canvas), world.layout.get("settlements", [])
+    order = list(SETTLEMENT_LOOKS)
+    shown = sorted(all_of_them, key=lambda s: (order.index(_look_of(s)), s["id"]))
+    places = [(canvas.at(*s["at"]), s["name"], _look_of(s)) for s in shown]
+    # A place the ground depends on that nobody lives in, or not yet.
+    lived_in = {s["id"] for s in shown}
+    places += [(canvas.at(*p["at"]), p["name"], "town") for p in world.layout["fixed_points"] if p["id"] not in lived_in]
+    for settlement in shown:
+        if settlement["kind"] == "city":
+            corners = settlement.get("outline") or [[settlement["at"][0] + settlement["radius"] * math.cos(i * math.pi / 32),
+                                                      settlement["at"][1] + settlement["radius"] * math.sin(i * math.pi / 32)] for i in range(64)]
+            draw.line([canvas.at(*corner) for corner in corners + corners[:1]], fill=MARK, width=3)
+    for at, _, look in places:
+        _settlement_mark(draw, at, look)
+        names.keep(at, SETTLEMENT_LOOKS[look][1] + 2)
+    count = {look: sum(place[2] == look for place in places) for look in order}
+    lines = [(look, f"{look} ({count[look]})") for look in order if count[look]]
+    box = (WIDTH - 330, WIDTH - 40 - 44 * len(lines), WIDTH - 40, WIDTH - 24)
+    names.taken.append(box)
+    for at, name, look in places:
+        colour, size = SETTLEMENT_LOOKS[look]
+        names.put(at, [(name, NAME_SIZES[look.split(",")[0]])], colour, size + 3)
+    _feature_names(names, [f for f in world.layout["features"] if f["type"] != "river" or "ships_from" in f], False)
+    draw.rectangle(box, fill=PAPER, outline=INK)
+    for i, (look, text) in enumerate(lines):
+        y = box[1] + 30 + 44 * i
+        _settlement_mark(draw, (box[0] + 34, y), look)
+        draw.text((box[0] + 68, y), text, font=_font(28), fill=INK, anchor="lm")
+
+
+def write_previews(world, out, brooks=(), docs_images=None):
+    """[brooks] are the lines of those of the detailed ground, if that is built. The two maps with
+    names go into the folder [docs_images] too."""
     relief = Canvas(world, _relief(world), brooks)
     relief.scale_bar()
     relief.ships_key()
@@ -248,11 +337,14 @@ def write_previews(world, out, brooks=(), docs_image=None):
         biomes.point_mark(point)
     biomes.image.save(os.path.join(out, "biomes.png"))
     # Between the two: the ground's shape, with the biomes' colours in it.
-    overview = Canvas(world, 0.45 * _relief(world) + 0.55 * _biomes(world), brooks)
-    _grid(overview)
-    _names(overview)
-    overview.scale_bar()
-    overview.ships_key()
-    overview.image.save(os.path.join(out, "overview.png"))
-    if docs_image:
-        overview.image.resize((DOCS_WIDTH, DOCS_WIDTH), Image.LANCZOS).save(docs_image, quality=88)
+    ground = 0.45 * _relief(world) + 0.55 * _biomes(world)
+    for name, draw in (("overview", _settlements), ("features", _all_features)):
+        picture = Canvas(world, ground, brooks)
+        _grid(picture)
+        draw(picture)
+        picture.scale_bar()
+        picture.ships_key()
+        picture.image.save(os.path.join(out, name + ".png"))
+        if docs_images:
+            picture.image.resize((DOCS_WIDTH, DOCS_WIDTH), Image.LANCZOS).save(
+                os.path.join(docs_images, f"world_{name}.jpg"), quality=88)

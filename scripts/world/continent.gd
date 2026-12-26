@@ -32,6 +32,8 @@ const SETTLE_FRAMES_MAX := 240
 const OFF_GROUND := 0.3
 ## Hours in the game after which the sky that the water mirrors is drawn again.
 const SKY_AGE := 0.02
+## With so much of the light from above the water is as light with SDFGI as without, by day and at night.
+const LIGHT_ON_WATER := 0.75
 
 ## Goes back to the menu; replaces the world with [constant MAIN_MENU_SCENE] when not valid. Tests
 ## replace it.
@@ -43,7 +45,7 @@ var _has_place := false
 var _was_flying := false
 var _clock_was_paused := false
 var _loading := false
-## The hour of the sky that the water mirrors: far from any before the first.
+## The hour of the sky that the water mirrors, counted from the first day on: far from any before the first.
 var _sky_hour := -INF
 
 @onready var inventory_screen: InventoryScreen = %InventoryScreen
@@ -132,6 +134,7 @@ func _arrive() -> void:
 	sun_cycle.name = "SunCycle"
 	sun_cycle.world_environment = light
 	add_child(sun_cycle)
+	caves.sun_cycle = sun_cycle
 
 
 func _save_player() -> Dictionary:
@@ -149,7 +152,8 @@ func _load_player(data: Dictionary) -> void:
 ## Goes on where the save has the player: exactly there, unless the ground has changed.
 func _go_on() -> void:
 	var at := player.global_position
-	var ground := GroundHeight.at(terrain, at, -INF)
+	# In a cave that is its floor, and not the hill over it.
+	var ground := GroundHeight.floor_under(terrain, at, -INF)
 	var there := player.water.at(at)
 	var highest := there.surface + OFF_GROUND if there != null else ground + PUT_FROM
 	if _was_flying or ground == -INF:
@@ -176,10 +180,17 @@ func _renew_sky_for_water() -> void:
 	var sky := terrain.get_node_or_null(^"SkyOnWater") as ReflectionProbe
 	if sky == null:
 		return
-	var due := absf(_clock.hour - _sky_hour) > SKY_AGE
+	var hour: float = _clock.day * 24.0 + _clock.hour
+	var due := absf(hour - _sky_hour) > SKY_AGE
 	sky.update_mode = ReflectionProbe.UPDATE_ALWAYS if due else ReflectionProbe.UPDATE_ONCE
 	if due:
-		_sky_hour = _clock.hour
+		_sky_hour = hour
+		# The probe knows only the sky, and at night most of the light is not from there.
+		# The cycle comes after this node in a frame.
+		sun_cycle.update()
+		sky.ambient_mode = ReflectionProbe.AMBIENT_COLOR
+		sky.ambient_color = sun_cycle.light_from_above()
+		sky.ambient_color_energy = LIGHT_ON_WATER
 
 
 ## Without a world there is nothing to play, nor to save.

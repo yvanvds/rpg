@@ -81,8 +81,8 @@ _erosion, _tiles = None, None
 
 
 def input_of(layout, side):
-    """A short name for everything the eroded ground depends on."""
-    parts = [json.dumps(layout, sort_keys=True), f"tile {side:g}"]
+    """A short name for everything the eroded ground depends on. Not the settlements: they lie on it (#381)."""
+    parts = [json.dumps({key: value for key, value in layout.items() if key != "settlements"}, sort_keys=True), f"tile {side:g}"]
     parts += [f"{package} {importlib.metadata.version(package)}" for package in PACKAGES]
     for source in SOURCES:
         with open(os.path.join(HERE, source), encoding="utf-8") as f:

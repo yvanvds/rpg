@@ -198,6 +198,8 @@ class _Begun:
 	var side: int
 	var heights := PackedFloat32Array()
 	var wet := PackedByteArray()
+	## Whether the ground has a hole here (Caves): there and right beside it nothing grows.
+	var open := false
 	## The rows that are done.
 	var wet_rows := 0
 	var rows := 0
@@ -220,6 +222,13 @@ func _begin(block: Vector2i) -> _Begun:
 			begun.heights[z * begun.side + x] = height
 			if is_finite(height):
 				lowest = minf(lowest, height)
+	var caves := Caves.of(_terrain)
+	if caves != null:
+		for hole in caves.get_holes():
+			var there := Vector2i(roundi(hole.x / spacing), roundi(hole.z / spacing)) - begun.from
+			if Rect2i(0, 0, begun.side, begun.side).has_point(there):
+				begun.heights[there.y * begun.side + there.x] = NAN
+				begun.open = true
 	if lowest == INF:
 		_clear(block)
 		begun.rows = BLOCK
@@ -298,7 +307,7 @@ func _grow(begun: _Begun, z: int) -> void:
 		var allowed := 1.0 - smoothstep(SLOPE.x, SLOPE.y, slope)
 		# Where the map does not say how far the water is (by the sea), one vertex from it still none: between
 		# vertices this is a slope, which must not reach into it.
-		if not by_water and _is_by_water(wet, side, here):
+		if not by_water and _is_by_water(wet, side, here) or begun.open and _is_by_hole(heights, side, here):
 			allowed = 0.0
 		land[at + 3] = allowed
 		growth[at + 2] = roundi(255.0 * damp)
@@ -323,6 +332,14 @@ static func _is_by_water(wet: PackedByteArray, side: int, here: int) -> bool:
 		return false
 	for row: int in [here - side, here, here + side]:
 		if wet[row - 1] == 1 or wet[row] == 1 or wet[row + 1] == 1:
+			return true
+	return false
+
+
+## Whether one of the vertices round this one is a hole.
+static func _is_by_hole(heights: PackedFloat32Array, side: int, here: int) -> bool:
+	for row: int in [here - side, here, here + side]:
+		if is_nan(heights[row - 1]) or is_nan(heights[row]) or is_nan(heights[row + 1]):
 			return true
 	return false
 

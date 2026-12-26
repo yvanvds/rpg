@@ -159,7 +159,8 @@ static func _fill(mesh: _Mesh, arrays: Array) -> void:
 
 
 ## The water at the x and z of [param place], whatever its y is, or null where the ground
-## is dry. Something is under water when its y is less than the surface of that.
+## is dry. Something is under water when its y is less than the surface of that. In a cave ([Caves]) there is none,
+## whatever lies on the ground over it.
 func at(place: Vector3) -> Water:
 	var ground := ground_at(place)
 	var found := _fresh(place)
@@ -171,7 +172,7 @@ func at(place: Vector3) -> Water:
 	# Where a river comes to the sea the higher one is seen.
 	if found == null or (sea != null and sea.surface > found.surface):
 		found = sea
-	if found == null or not found.surface > ground:
+	if found == null or not found.surface > ground or terrain != null and GroundHeight.is_under(terrain, place):
 		return null
 	found.ground = ground
 	return found
