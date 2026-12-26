@@ -734,6 +734,81 @@ func test_the_grass_stands_on_the_ground() -> void:
 	assert_eq(kinds.size(), 2, "short grass, and tall")
 
 
+## Metres: how wide each of the three strips of [method _strips] is.
+const STRIP := 40.0
+
+
+## Level ground in three strips from west to east, painted with [param ids] and as damp (0 to 1) as [param damp] says.
+func _strips(ids: Array[int], damp: Array[float]) -> Terrain3D:
+	const SIDE := 64
+	var terrain: Terrain3D = autofree(Terrain3D.new())
+	terrain.vertex_spacing = SPACING
+	terrain.free_editor_textures = false
+	GroundMix.lay_on(terrain, -100.0)
+	add_child(terrain)
+	terrain.set_clipmap_target(terrain)
+	terrain.change_region_size(SIDE)
+	var region := Terrain3DRegion.new()
+	# Where both coordinates are below 0, of which not every GPU takes the remainder in the same way.
+	region.location = Vector2i(-1, -1)
+	region.region_size = SIDE
+	region.vertex_spacing = SPACING
+	region.height_map = Image.create_empty(SIDE, SIDE, false, Image.FORMAT_RF)
+	var control := PackedInt32Array()
+	region.color_map = Image.create_empty(SIDE, SIDE, false, Image.FORMAT_RGBA8)
+	for z in SIDE:
+		for x in SIDE:
+			var strip := mini(int(x * SPACING / STRIP), 2)
+			control.append(Terrain3DUtil.enc_base(ids[strip]))
+			region.color_map.set_pixel(x, z, Color(1, 1, 1, damp[strip]))
+	region.control_map = Image.create_from_data(SIDE, SIDE, false, Image.FORMAT_RF, control.to_byte_array())
+	region.calc_height_range()
+	terrain.data.add_region(region)
+	return terrain
+
+
+## Has [param camera] look straight down on the middle of a strip, from so near that the finest grid is there too.
+func _look_down_on(camera: Camera3D, strip: int) -> Vector3:
+	var middle := Vector3((strip - 1.0) * STRIP - 68.0, 0.0, -64.0)
+	camera.look_at_from_position(middle + Vector3.UP * 9.0, middle, Vector3.FORWARD)
+	return middle
+
+
+## Where the land is dry the sward is short and thin, and where it is damp high (#365).
+func test_the_sward_is_short_and_thin_where_it_is_dry() -> void:
+	if RenderingServer.get_rendering_device() == null:
+		pass_test("headless: the tufts are listed only with a display")
+		return
+	get_node("/root/GameSettings").reset()
+	var camera: Camera3D = autofree(Camera3D.new())
+	add_child(camera)
+	camera.fov = 100.0
+	camera.make_current()
+	var terrain := _strips([0, 0, 0], [0.1, 0.5, 0.9])
+	var field: GrassField = autofree(GrassField.new())
+	add_child(field)
+	field.begin(terrain, null, camera)
+	var count := []
+	var high := []
+	for strip in 3:
+		var middle := _look_down_on(camera, strip)
+		field.snap()
+		await wait_process_frames(4)
+		var sum := 0.0
+		var tufts := 0
+		for tuft in field.drawn():
+			if absf(tuft.x - middle.x) < 7.0 and absf(tuft.z - middle.z) < 7.0:
+				sum += tuft.w
+				tufts += 1
+		count.append(tufts)
+		high.append(sum / maxi(tufts, 1))
+	gut.p("tufts %s, metres high %s" % [count, high])
+	assert_gt(count[0], 100, "some grass stands there")
+	assert_lt(count[0], 0.8 * count[1], "thinner where it is dry")
+	assert_lt(high[0], 0.75 * high[1], "and shorter")
+	assert_gt(high[2], 1.2 * high[1], "and higher where it is damp")
+
+
 ## Three strips of ground, seen from above: one with many tufts, one with few and one without.
 func test_tufts_stand_in_clumps_as_many_as_the_ground_says() -> void:
 	if RenderingServer.get_rendering_device() == null:
@@ -742,32 +817,11 @@ func test_tufts_stand_in_clumps_as_many_as_the_ground_says() -> void:
 	get_node("/root/GameSettings").reset()
 	var mix := GroundMix.read()
 	mix.painted = {"many": mix.painted.plains.merged({"grass": 0.6}, true), "few": mix.painted.plains.merged({"grass": 0.12}, true), "none": mix.painted.desert}
-	const SIDE := 64
-	const STRIP := 40.0
-	var terrain: Terrain3D = autofree(Terrain3D.new())
-	terrain.vertex_spacing = SPACING
-	terrain.free_editor_textures = false
-	GroundMix.lay_on(terrain, -100.0)
-	add_child(terrain)
-	terrain.set_clipmap_target(terrain)
-	terrain.change_region_size(SIDE)
-	var control := PackedInt32Array()
-	for z in SIDE:
-		for x in SIDE:
-			control.append(Terrain3DUtil.enc_base(mini(int(x * SPACING / STRIP), 2)))
-	var region := Terrain3DRegion.new()
-	# Where both coordinates are below 0, of which not every GPU takes the remainder in the same way.
-	region.location = Vector2i(-1, -1)
-	region.region_size = SIDE
-	region.vertex_spacing = SPACING
-	region.height_map = Image.create_empty(SIDE, SIDE, false, Image.FORMAT_RF)
-	region.control_map = Image.create_from_data(SIDE, SIDE, false, Image.FORMAT_RF, control.to_byte_array())
-	region.calc_height_range()
-	terrain.data.add_region(region)
 	var camera: Camera3D = autofree(Camera3D.new())
 	add_child(camera)
 	camera.fov = 100.0
 	camera.make_current()
+	var terrain := _strips([0, 1, 2], [0.5, 0.5, 0.5])
 	var fields: Array[Array] = []
 	for random_seed: int in [1, 1, 2]:
 		var field := GrassField.new()
@@ -777,8 +831,7 @@ func test_tufts_stand_in_clumps_as_many_as_the_ground_says() -> void:
 		var drawn: Array = []
 		for strip in 3:
 			# So near that the finest grid is there too.
-			var middle := Vector3((strip + 0.5) * STRIP - SIDE * SPACING, 0.0, -64.0)
-			camera.look_at_from_position(middle + Vector3.UP * 9.0, middle, Vector3.FORWARD)
+			var middle := _look_down_on(camera, strip)
 			field.snap()
 			await wait_process_frames(4)
 			var tufts: Array[Vector2] = []

@@ -6,7 +6,9 @@ extends RefCounted
 ## [GrassField] draws the grass from it, and needs no other maps.
 ##
 ## The land decides: grass stands on the grounds whose "grass" in data/world/ground_mix.json says
-## so, not on steep slopes and not in or right beside water. Where it covers the ground it is short, and
+## so, not on steep slopes and not in or right beside water. How damp a place is it does not work out: that, and
+## where stones lie and loose soil gathered, is painted, by the causes that decide on the ground too
+## (tools/worldgen/causes.py, #365). Where grass covers the ground it is short, and
 ## tall in patches: most where it is damp, in hollows and along water. On other grounds it stands in tufts,
 ## and there the map says only which ground is painted: the GPU works out each tuft. The same seed gives the same grass
 ## everywhere, in whatever order the window came there.
@@ -20,12 +22,8 @@ const BLOCKS := 24
 const SIZE := BLOCK * BLOCKS
 ## Degrees: up to the first there is as much grass as on level ground, from the second on none.
 const SLOPE := Vector2(26.0, 42.0)
-## Vertices from water (2 m each) within which grass grows higher.
-const BY_WATER := 5
-## How many vertices away the ground is compared, to find hollows, and how much deeper than that
-## a hollow is that is damp all over, in metres.
-const ROUND := 7
-const HOLLOW := 1.1
+## How many vertices round a block it looks at.
+const ROUND := 1
 ## The place across the water where there is none near, as tools/worldgen/beds.py puts it in the blue of
 ## the colour map: 0 in the middle of a brook, and 1 at the edge of a river, a brook or a lake.
 const NO_WATER := 6.0
@@ -34,14 +32,16 @@ const NO_WATER := 6.0
 ## south in a metre, and how much of the grass is allowed there: not in water nor on steep slopes.
 var land := PackedFloat32Array()
 ## Four bytes for each: how much of the ground is covered with grass, as grassland is, how tall that
-## is (0 short, 255 tall), how damp it is, and how many flowers there are.
+## is (0 short, 255 tall), how damp it is (0 driest, 255 soaked, and halfway where no cause says anything), and
+## how many flowers there are.
 var growth := PackedByteArray()
 ## Four bytes for each: the numbers of the two grounds that are painted there, how much there is of the
-## second, and 1 where either has grass in tufts.
+## second, and 1 where either has grass in tufts, or there may be some by the water.
 var grounds := PackedByteArray()
-## The place across the water for each (NO_WATER). It is right between vertices too: grass stands up to the edge
+## Two floats for each: the place across the water (NO_WATER), and how much more turf the causes lay there than there is
+## without them, as the ground's shader counts it. The first is right between vertices too: grass stands up to the edge
 ## of a brook that is narrower than they are apart.
-var across := PackedFloat32Array()
+var lies := PackedFloat32Array()
 ## Metres from vertex to vertex.
 var spacing := 2.0
 ## Which blocks are to be worked out still.
@@ -52,6 +52,9 @@ var _water: WaterLevel
 ## A ground's number -> its share of grass, if that covers it, and 1 if it has tufts instead.
 var _grass := PackedFloat32Array()
 var _tufts := PackedByteArray()
+var _by_water := PackedByteArray()
+## What damp, loose soil and stones do to the turf of a ground.
+var _turf := PackedVector3Array()
 ## Whether a ground lies only in the water (GroundMix, "bed").
 var _beds := PackedByteArray()
 var _patches := FastNoiseLite.new()
@@ -79,9 +82,12 @@ func _init(terrain: Terrain3D, water: WaterLevel, random_seed := 1, mix := Groun
 		var covers := GroundMix.is_sward(mix.painted[id])
 		_grass.append(amount if covers else 0.0)
 		_tufts.append(int(amount > 0.0 and not covers))
+		_by_water.append(int(covers and not mix.painted[id].get("by_water", "").is_empty()))
 		_beds.append(int(mix.painted[id].get("bed", 0.0) > 0.0))
 	_grass.resize(GroundMix.MAX_PAINTED)
 	_tufts.resize(GroundMix.MAX_PAINTED)
+	_by_water.resize(GroundMix.MAX_PAINTED)
+	_turf = GroundMix.turf_by_causes(mix)
 	_beds.resize(GroundMix.MAX_PAINTED)
 	for noise: Array in [[_patches, 21.0, 3], [_regions, 140.0, 2], [_flowers, 26.0, 3]]:
 		noise[0].seed = random_seed * 3 + noise[2]
@@ -91,8 +97,9 @@ func _init(terrain: Terrain3D, water: WaterLevel, random_seed := 1, mix := Groun
 	land.resize(SIZE * SIZE * 4)
 	growth.resize(SIZE * SIZE * 4)
 	grounds.resize(SIZE * SIZE * 4)
-	across.resize(SIZE * SIZE)
-	across.fill(NO_WATER)
+	lies.resize(SIZE * SIZE * 2)
+	for i in SIZE * SIZE:
+		lies[2 * i] = NO_WATER
 	_blocks.resize(BLOCKS * BLOCKS)
 	_blocks.fill(NOWHERE)
 	for z in range(-BLOCKS / 2, BLOCKS / 2):
@@ -199,7 +206,7 @@ class _Begun:
 func _begin(block: Vector2i) -> _Begun:
 	var begun := _Begun.new()
 	begun.block = block
-	begun.side = BLOCK + 2 * ROUND + 1
+	begun.side = BLOCK + 2 * ROUND
 	begun.from = block * BLOCK - Vector2i.ONE * ROUND
 	begun.heights.resize(begun.side * begun.side)
 	var lowest := INF
@@ -224,10 +231,7 @@ func _begin(block: Vector2i) -> _Begun:
 ## Does the next row. Returns whether that was the last.
 func _go_on(begun: _Begun) -> bool:
 	if begun.rows < BLOCK and not begun.wet.is_empty() and begun.wet_rows < begun.side:
-		# Only as far round the block as it looks for water.
-		var margin := ROUND - BY_WATER
-		if begun.wet_rows >= margin and begun.wet_rows < begun.side - margin:
-			_look_for_water(begun, begun.wet_rows, margin)
+		_look_for_water(begun, begun.wet_rows)
 		begun.wet_rows += 1
 		return false
 	if begun.rows < BLOCK:
@@ -236,8 +240,8 @@ func _go_on(begun: _Begun) -> bool:
 	return begun.rows >= BLOCK
 
 
-func _look_for_water(begun: _Begun, z: int, margin: int) -> void:
-	for x in range(margin, begun.side - margin):
+func _look_for_water(begun: _Begun, z: int) -> void:
+	for x in begun.side:
 		var height := begun.heights[z * begun.side + x]
 		var place := Vector3((begun.from.x + x) * spacing, height, (begun.from.y + z) * spacing)
 		begun.wet[z * begun.side + x] = int(is_finite(height) and _water.at(place) != null)
@@ -267,61 +271,60 @@ func _grow(begun: _Begun, z: int) -> void:
 		land[at + 2] = south
 		place.x = vertex.x * spacing
 		place.z = vertex.y * spacing
-		var base := data.get_control_base_id(place) & 31
-		var upper := data.get_control_overlay_id(place) & 31
-		var blend := data.get_control_blend(place) if base != upper else 0.0
+		# As tools/worldgen/paint.py writes it, and the ground's shader reads it.
+		var control := data.get_control(place)
+		var base := control >> 27 & 31
+		var upper := control >> 22 & 31
+		var blend := (control >> 14 & 255) / 255.0 if base != upper else 0.0
+		var damp := data.get_roughness(place)
+		var causes := Vector3(2.0 * damp - 1.0, _signed(control >> 9) / 15.0, _signed(control >> 4) / 15.0)
 		if _beds[base] != _beds[upper]:
 			# The bed ends at the water's edge, and what lies beside it begins there.
 			base = upper if _beds[base] == 1 else base
 			upper = base
 			blend = 0.0
 		var to_edge := 2.0 * NO_WATER * (data.get_color(place).b - 0.5)
-		across[at / 4] = to_edge
+		lies[at / 2] = to_edge
+		lies[at / 2 + 1] = causes.dot(_turf[base].lerp(_turf[upper], blend))
 		var grown := lerpf(_grass[base], _grass[upper], blend)
 		var in_tufts := _tufts[base] == 1 or _tufts[upper] == 1 and blend > 0.0
 		growth[at] = roundi(255.0 * grown)
 		grounds[at] = base
 		grounds[at + 1] = upper
 		grounds[at + 2] = roundi(255.0 * blend)
-		grounds[at + 3] = int(in_tufts)
+		var by_water := absf(to_edge) < 0.98 * NO_WATER
+		grounds[at + 3] = int(in_tufts or by_water and (_by_water[base] == 1 or _by_water[upper] == 1))
 		var slope := rad_to_deg(atan(sqrt(east * east + south * south)))
 		var allowed := 1.0 - smoothstep(SLOPE.x, SLOPE.y, slope)
-		var to_water := _to_water(wet, side, here)
 		# Where the map does not say how far the water is (by the sea), one vertex from it still none: between
 		# vertices this is a slope, which must not reach into it.
-		if to_water <= 1.5 and to_edge > 0.98 * NO_WATER:
+		if not by_water and _is_by_water(wet, side, here):
 			allowed = 0.0
 		land[at + 3] = allowed
-		if grown <= 0.0 and not in_tufts or allowed <= 0.0:
-			continue
-
-		var around := 0.0
-		for step: int in [-ROUND, ROUND, -ROUND * side, ROUND * side, -5 - 5 * side, 5 - 5 * side, -5 + 5 * side, 5 + 5 * side]:
-			around += _or(heights[here + step], height)
-		var hollow := clampf((around / 8.0 - height) / HOLLOW, -1.0, 1.0)
-		var by_water := 1.0 - smoothstep(2.0, BY_WATER + 0.5, to_water)
-		var region := _regions.get_noise_2d(place.x, place.z)
-		var damp := clampf(maxf(0.42 + 0.5 * hollow + 0.5 * region - slope / 90.0, 0.85 * by_water), 0.0, 1.0)
 		growth[at + 2] = roundi(255.0 * damp)
-		if grown <= 0.0:
+		if grown <= 0.0 or allowed <= 0.0:
 			continue
 		var patch := _patches.get_noise_2d(place.x, place.z)
-		var tall := smoothstep(0.4, 0.62, 0.8 * patch + 1.15 * (damp - 0.42) + 0.08)
+		var region := _regions.get_noise_2d(place.x, place.z)
+		var tall := smoothstep(0.4, 0.62, 0.8 * patch + 0.45 * region + (0.3 if causes.x > 0.0 else 0.9) * causes.x + 0.08)
 		growth[at + 1] = roundi(255.0 * tall)
 		var flowers := smoothstep(0.12, 0.5, _flowers.get_noise_2d(place.x, place.z) + 0.3 * region)
 		growth[at + 3] = roundi(255.0 * flowers)
 
 
-## How many vertices it is to the nearest that is under water; INF if that is far.
-static func _to_water(wet: PackedByteArray, side: int, here: int) -> float:
+## A number of five bits with a sign.
+static func _signed(bits: int) -> int:
+	return (bits & 31) - 32 * (bits >> 4 & 1)
+
+
+## Whether one of the vertices round this one is under water, or it is itself.
+static func _is_by_water(wet: PackedByteArray, side: int, here: int) -> bool:
 	if wet.is_empty():
-		return INF
-	var nearest := INF
-	for z in range(-BY_WATER, BY_WATER + 1):
-		for x in range(-BY_WATER, BY_WATER + 1):
-			if wet[here + z * side + x] == 1:
-				nearest = minf(nearest, sqrt(x * x + z * z))
-	return nearest
+		return false
+	for row: int in [here - side, here, here + side]:
+		if wet[row - 1] == 1 or wet[row] == 1 or wet[row + 1] == 1:
+			return true
+	return false
 
 
 static func _or(height: float, otherwise: float) -> float:

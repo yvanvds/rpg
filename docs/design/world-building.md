@@ -670,8 +670,7 @@ the fewer) and how `damp` it is.
 - [`tests/assets/test_worldgen_causes.gd`](../../tests/assets/test_worldgen_causes.gd) has a small made-up
   ground for each cause, and is pending without the environment.
 
-**Not solved yet**: the 3D grass goes by a damp of its own, not by the causes, so where a dry place still is
-grassland it can be as lush as a wet one (#365).
+The 3D grass goes by the same `damp`, `loose` and `stones` ([the grass](#the-grass), #365).
 
 #### Beds, banks and coasts
 
@@ -705,7 +704,8 @@ water. So a river goes over from one bed to the next over some hundred metres, a
   colour map **the place across the water**: 0 in the middle of a brook, 1 at the edge, up to 6. That is
   right between the vertices too. The ground's shader shows the one below 1 and the other above it, with a
   ragged edge, and makes the first centimetres outside it wet. The grass stands up to the same edge.
-- **Not here**: loose boulders, reeds and water plants, as models. What lies there is only paint.
+- **Not here**: loose boulders and water plants, as models. What lies there is only paint. On the banks stand
+  [rushes](#tufts-on-the-other-grounds).
 - [`tests/assets/test_worldgen_beds.gd`](../../tests/assets/test_worldgen_beds.gd) has small made-up rivers, brooks, coasts
   and a lake, and is pending without the environment.
 
@@ -833,8 +833,10 @@ and its textures**.
 
 `painted` lists the grounds that the regions are painted with, and says for each which
 `family` it is, how `bare` that is (0 to 1), and its colour `afar`, for what grows there, with
-an `afar_strength`: grassland and the plains have the colour of grass from afar. `grass` (0 to 1) says how much
-grass stands on it, and `tufts` that it stands in [tufts](#tufts-on-the-other-grounds) and of which kind. `bed` above 0 says
+an `afar_strength`: grassland and the plains have the colour of grass from afar. `afar_dry` is that colour where the
+land is dry, if it is another one there. `grass` (0 to 1) says how much
+grass stands on it, and `tufts` that it stands in [tufts](#tufts-on-the-other-grounds) and of which kind; `by_water`
+is the kind that stands in a closed cover of grass on wet banks. `bed` above 0 says
 that it lies only [in the water](#beds-banks-and-coasts). The settings of a family:
 
 | Setting | What it does |
@@ -984,9 +986,19 @@ asset file is part of it: the meshes are made by a script, and the rest is numbe
   and none from 42°. It is thin where the ground's own noises lay bare soil instead of turf. It is worked
   out for each vertex of the ground, in a window of 384 m that moves with the camera, for at most 1.5 ms a
   frame, row by row, because by a river one block takes longer than that.
+- **It goes by the same causes as the ground** (#365): how damp a place is, and where stones lie and loose soil
+  gathered, is what [the causes](#the-land-decides) paint there, and it follows it as the ground's shader does. Where
+  no cause says anything it is as the owner approved it.
+  - **Dry** (knolls, slopes to the south): half as high, 5 to 15 cm, with narrower blades, thin where the ground is bare
+    or stony, and yellow, with much straw and some seed heads. Some patches are greener and others more bleached.
+  - **Damp** (hollows, slopes to the north, by water): higher, broader and greener, tall in many patches but never all
+    over, with [rushes](#tufts-on-the-other-grounds) on wet banks.
+  - **From afar** the ground takes on the same colour: it turns as much warmer or cooler with the damp, and where it is dry
+    it goes over into `afar_dry`. So nothing changes its colour as one walks to it. Between thin dry
+    blades the ground shows through more.
 - **Short grass is about 6 to 30 cm high, tall grass 35 to 60 cm**, which is the player's knee; seed heads stand a
-  little higher. Tall patches come where the ground is damp (hollows, banks of rivers and lakes) and where a
-  noise says so; they cover about 7 % of the grassland. Among it stand flowers in four colours, in drifts,
+  little higher. Tall patches come where the ground is damp and where a
+  noise says so. Among it stand flowers in four colours, in drifts,
   weeds with broad leaves and, in tall grass, seed heads.
 - **Which tufts are drawn is worked out on the GPU**, each frame
   ([`grass_tufts.glsl`](../../scenes/world/grass_tufts.glsl)): it goes through the cells of four grids, the
@@ -1047,6 +1059,22 @@ With MSAA 8× nearly nothing is left of it (0.1 %). With contact shadows on, as 
 but it can't be used there: those shadows are as long in pixels, so half as long in the picture it
 compares with. Frame by frame, with the camera still, about as many pixels jump as with the defaults.
 
+**What following the causes costs** (#365), before → after, of the GPU on the default settings at 1920 × 1080, one run each
+(2026-12-26, the owner's laptop, with other work on the machine): between 0.6 ms less and 0.4 ms more, where the dearer ground
+shows between thin grass. The flicker, in the same order, is of all pixels:
+
+| | Eye level | Flicker |
+| - | - | - |
+| Dry knoll (`ground_dry_knoll`) | 5.7 → 6.2 ms | 0.5 → 0.5 % |
+| Slope to the south (`ground_grassland`) | 5.7 → 5.6 ms | 1.4 → 0.8 % |
+| Wet hollow (`ground_wet_hollow`) | 9.9 → 10.0 ms | 1.8 → 1.4 % |
+| Meadow (`ground_meadow`) | 7.2 → 6.6 ms | 1.1 → 1.3 % |
+| Brook in grassland, with moving water (`ground_brook`) | 6.4 → 6.4 ms | 2.5 → 2.8 % |
+| Marsh (`ground_marsh`) | 4.4 → 4.4 ms | 0.9 → 0.9 % |
+
+On the processor the map takes a third of the time it took, for it no longer looks for hollows and water round each
+vertex: 100 to 210 ms for a whole window, against 300 to 650 ms.
+
 **Not solved yet**: only the player bends it, not NPCs.
 
 #### Tufts on the other grounds
@@ -1075,6 +1103,12 @@ one on every 56 × 56 cm, that has a tuft where the ground is green, and `tufts`
   patches, and gets shorter and drier, while the tufts of the other ground set in.
 - **The ground keeps its own look**: the tufts take their colour from their kind and from the light, shade and
   hue of the ground there, and go over into the ground's colour from afar as they get smaller.
+
+- **Where it is damp** the tufts are higher and greener, and where it is dry lower and older, and there are more or fewer as
+  [the causes](#the-land-decides) put more or less turf or moss there (#365).
+- **Rushes stand on wet banks in the grassland** (`by_water`, kind `bank`, #365): in groups with gaps, up to 85 cm high,
+  within some 2 m of a brook, or 1 m above the water of a river or a lake.
+  A clump takes a part of the cells of the sward round it, so it costs none.
 
 The settings of a kind, under `tufts` in the file:
 

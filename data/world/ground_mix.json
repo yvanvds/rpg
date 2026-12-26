@@ -1,6 +1,6 @@
 {
 	"painted": {
-		"grassland": {"family": "soil", "afar": [0.42, 0.46, 0.23], "afar_strength": 0.8, "grass": 1.0},
+		"grassland": {"family": "soil", "afar": [0.42, 0.46, 0.23], "afar_dry": [0.52, 0.49, 0.27], "afar_strength": 0.8, "grass": 1.0, "by_water": "bank"},
 		"plains": {"family": "plains", "afar": [0.57, 0.53, 0.29], "afar_strength": 0.75, "grass": 0.95, "tufts": "dry"},
 		"heath": {"family": "heath", "afar": [0.42, 0.38, 0.26], "afar_strength": 0.55, "grass": 0.75, "tufts": "wiry"},
 		"leaf_wood": {"family": "leaf_wood", "grass": 0.3, "tufts": "soft"},
@@ -27,6 +27,7 @@
 	},
 	"tufts": {
 		"rushes": {"on": "soil_turf", "strays": 0.18, "high": [0.14, 0.62], "wide": [0.05, 0.22], "full": 1.0, "blade": 0.75, "lean": 0.5, "sways": 0.8, "fresh": [0.28, 0.36, 0.16], "old": [0.52, 0.46, 0.25], "dry": 0.18, "heads": 0.12},
+		"bank": {"on": "soil_turf", "high": [0.4, 0.85], "wide": [0.05, 0.2], "full": 1.0, "blade": 0.85, "lean": 0.35, "sways": 0.7, "fresh": [0.27, 0.36, 0.14], "old": [0.44, 0.43, 0.2], "dry": 0.12, "heads": 0.3},
 		"dry": {"on": "soil_turf", "strays": 0.27, "high": [0.12, 0.46], "wide": [0.04, 0.24], "full": 1.0, "blade": 0.68, "lean": 0.75, "sways": 0.9, "fresh": [0.42, 0.41, 0.19], "old": [0.62, 0.5, 0.25], "dry": 0.3, "heads": 0.3},
 		"wiry": {"on": "moss", "strays": 0.2, "high": [0.12, 0.42], "wide": [0.05, 0.2], "full": 1.0, "blade": 0.65, "lean": 0.75, "sways": 0.45, "fresh": [0.31, 0.35, 0.18], "old": [0.47, 0.39, 0.25], "dry": 0.15, "heads": 0.1},
 		"soft": {"on": "moss", "strays": 0.08, "high": [0.12, 0.3], "wide": [0.05, 0.16], "full": 0.5, "blade": 1.15, "lean": 0.9, "sways": 0.7, "fresh": [0.25, 0.33, 0.14], "old": [0.36, 0.36, 0.19], "dry": 0.06},

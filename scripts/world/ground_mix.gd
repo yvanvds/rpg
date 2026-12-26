@@ -31,7 +31,8 @@ const LAYER := {"texture": "", "times": 1.0, "hexagon": 0.8, "turn": 1.0, "cover
 	"soft": 0.2, "relief": 1.0, "bump": 1.0, "sides": false, "shades": false, "slope": [90.0, 90.0], "bare": 0.0,
 	"wet": 0.0, "loose": 0.0, "stones": 0.0,
 	"shore": 0.0, "line": [0.0, 1.0, 0.0], "tint": [1.0, 1.0, 1.0], "from": 0.0}
-const PAINTED := {"family": "", "bare": 0.0, "afar": [1.0, 1.0, 1.0], "afar_strength": 0.0, "grass": 0.0, "tufts": "", "bed": 0.0}
+const PAINTED := {"family": "", "bare": 0.0, "afar": [1.0, 1.0, 1.0], "afar_dry": [1.0, 1.0, 1.0], "afar_strength": 0.0, "grass": 0.0, "tufts": "",
+	"by_water": "", "bed": 0.0}
 const TUFTS := {"on": "", "strays": 0.0, "high": [0.15, 0.35], "wide": [0.05, 0.18], "full": 0.5, "blade": 1.0, "lean": 0.4,
 	"sways": 1.0, "fresh": [0.42, 0.46, 0.23], "old": [0.66, 0.58, 0.34], "dry": 0.2, "heads": 0.0}
 ## How many times four numbers a ground has in grass_tufts.glsl.
@@ -99,9 +100,10 @@ static func problems(mix: Dictionary, assets: Terrain3DAssets) -> PackedStringAr
 		_check(painted[id], PAINTED, "painted " + id, found)
 		if not families.has(painted[id].get("family", "")):
 			found.append("painted %s has no known family: \"%s\"" % [id, painted[id].get("family", "")])
-		var kind: String = painted[id].get("tufts", "")
-		if not kind.is_empty() and not mix.get("tufts", {}).has(kind):
-			found.append("painted %s has no known tufts: \"%s\"" % [id, kind])
+		for key: String in ["tufts", "by_water"]:
+			var kind: String = painted[id].get(key, "")
+			if not kind.is_empty() and not mix.get("tufts", {}).has(kind):
+				found.append("painted %s has no known tufts: \"%s\"" % [id, kind])
 	for id: String in mix.get("tufts", {}):
 		_check(mix.tufts[id], TUFTS, "tufts " + id, found)
 	return found
@@ -111,7 +113,7 @@ static func problems(mix: Dictionary, assets: Terrain3DAssets) -> PackedStringAr
 static func parameters(mix: Dictionary, assets: Terrain3DAssets) -> Dictionary:
 	var names := _names(assets)
 	var arrays := {}
-	for array: Array in [["painted_as", MAX_PAINTED], ["painted_afar", MAX_PAINTED], ["family_layers", MAX_FAMILIES],
+	for array: Array in [["painted_as", MAX_PAINTED], ["painted_afar", MAX_PAINTED], ["painted_dry", MAX_PAINTED], ["family_layers", MAX_FAMILIES],
 			["family_cool", MAX_FAMILIES], ["family_warm", MAX_FAMILIES], ["family_tone", MAX_FAMILIES], ["family_finest", MAX_FAMILIES],
 			["layer_texture", MAX_LAYERS], ["layer_cover", MAX_LAYERS], ["layer_sizes", MAX_LAYERS], ["layer_finest", MAX_LAYERS],
 			["layer_place", MAX_LAYERS], ["layer_land", MAX_LAYERS], ["layer_line", MAX_LAYERS], ["layer_tint", MAX_LAYERS]]:
@@ -152,6 +154,8 @@ static func parameters(mix: Dictionary, assets: Terrain3DAssets) -> Dictionary:
 		arrays.painted_as[i] = Vector4(ids.find(painted.family), painted.bare, painted.afar_strength, painted.grass if is_sward(painted) else 0.0)
 		var colour := Color(painted.afar[0], painted.afar[1], painted.afar[2]).srgb_to_linear()
 		arrays.painted_afar[i] = Vector4(colour.r, colour.g, colour.b, painted.bed)
+		var dry := _dry(painted)
+		arrays.painted_dry[i] = Vector4(dry.r, dry.g, dry.b, 0)
 	return arrays
 
 
@@ -164,7 +168,7 @@ static func look_of_grass(mix := read()) -> Dictionary:
 		if not is_sward(painted):
 			continue
 		var family := FAMILY.merged(mix.families[painted.family], true)
-		var look := {"green": Color(painted.afar[0], painted.afar[1], painted.afar[2]),
+		var look := {"green": Color(painted.afar[0], painted.afar[1], painted.afar[2]), "dry": _dry(painted).linear_to_srgb(),
 				"cool": Vector3(family.cool[0], family.cool[1], family.cool[2]), "warm": Vector3(family.warm[0], family.warm[1], family.warm[2])}
 		for i in family.layers.size():
 			var layer := LAYER.merged(family.layers[i], true)
@@ -172,7 +176,7 @@ static func look_of_grass(mix := read()) -> Dictionary:
 				look.merge(_patches_of(layer, i))
 				break
 		return look
-	return {"green": Color.WHITE, "cool": Vector3.ONE, "warm": Vector3.ONE}
+	return {"green": Color.WHITE, "dry": Color.WHITE, "cool": Vector3.ONE, "warm": Vector3.ONE}
 
 
 ## The tufts of every ground, by its number, as the Grounds in grass_tufts.glsl: four numbers
@@ -183,23 +187,17 @@ static func tufts(mix := read()) -> PackedVector4Array:
 	var ids: Array = mix.painted.keys()
 	for i in ids.size():
 		var painted := PAINTED.merged(mix.painted[ids[i]], true)
-		if painted.grass <= 0.0 or is_sward(painted):
+		var sward := is_sward(painted)
+		if painted.grass <= 0.0 or sward and painted.by_water.is_empty():
 			continue
-		var kind := TUFTS.merged(mix.tufts[painted.tufts], true)
-		# Where the first layer of the texture lies on which they stand; or anywhere.
-		var patches := {"turf_sizes": Vector4.ZERO, "turf_finest": 0.0, "turf_from": -9.0, "turf_field": Vector4.ZERO}
-		var layers: Array = mix.families[painted.family].layers
-		for k in layers.size():
-			var layer := LAYER.merged(layers[k], true)
-			if layer.texture == kind.on:
-				patches = _patches_of(layer, k)
-				patches.turf_from -= layer.bare * painted.bare
-				break
+		var kind := TUFTS.merged(mix.tufts[painted.by_water if sward else painted.tufts], true)
+		var patches := _foot_of(painted, kind.on, mix)
 		var afar := Color(painted.afar[0], painted.afar[1], painted.afar[2]).srgb_to_linear()
 		var fresh := Color(kind.fresh[0], kind.fresh[1], kind.fresh[2]).srgb_to_linear()
 		var old := Color(kind.old[0], kind.old[1], kind.old[2]).srgb_to_linear()
 		var numbers := [
-			Vector4(painted.grass, kind.strays, patches.turf_from, patches.turf_finest),
+			# Below 0 for those that stand in a sward, only by the water.
+			Vector4(-1.0 if sward else painted.grass, kind.strays, patches.turf_from, patches.turf_finest),
 			patches.turf_sizes,
 			patches.turf_field,
 			Vector4(kind.high[0], kind.high[1], kind.wide[0], kind.wide[1]),
@@ -213,6 +211,38 @@ static func tufts(mix := read()) -> PackedVector4Array:
 	return values
 
 
+## How much more there is of the layer on which the grass of each ground stands, by its number, where the
+## land is damp, where loose soil gathered and where stones lie: as "wet", "loose" and "stones" of that layer.
+static func turf_by_causes(mix := read()) -> PackedVector3Array:
+	var values := PackedVector3Array()
+	values.resize(MAX_PAINTED)
+	var ids: Array = mix.painted.keys()
+	for i in ids.size():
+		var painted := PAINTED.merged(mix.painted[ids[i]], true)
+		if painted.grass > 0.0:
+			values[i] = _foot_of(painted, TURF if is_sward(painted) else mix.tufts[painted.tufts].get("on", ""), mix).turf_land
+	return values
+
+
+## Where the first layer with the texture [param on] lies on the ground [param painted]; everywhere, if it
+## has none.
+static func _foot_of(painted: Dictionary, on: String, mix: Dictionary) -> Dictionary:
+	var layers: Array = mix.families[painted.family].layers
+	for i in layers.size():
+		var layer := LAYER.merged(layers[i], true)
+		if layer.texture == on:
+			var patches := _patches_of(layer, i)
+			patches.turf_from -= layer.bare * painted.bare
+			return patches
+	return {"turf_sizes": Vector4.ZERO, "turf_finest": 0.0, "turf_from": -9.0, "turf_field": Vector4.ZERO, "turf_land": Vector3.ZERO}
+
+
+## The colour that the ground [param painted] has from afar where it is dry: linear.
+static func _dry(painted: Dictionary) -> Color:
+	var colour: Array = painted.afar if painted.afar_dry == PAINTED.afar_dry else painted.afar_dry
+	return Color(colour[0], colour[1], colour[2]).srgb_to_linear()
+
+
 ## Where the patches of [param layer] lie, the [param number]-th of its family, as in parameters() and
 ## in the ground's shader.
 static func _patches_of(layer: Dictionary, number: int) -> Dictionary:
@@ -223,6 +253,7 @@ static func _patches_of(layer: Dictionary, number: int) -> Dictionary:
 		"turf_finest": layer.sizes[0] / strength,
 		"turf_from": normal_above(layer.cover) * sqrt(1.0 + 0.35 * 0.35 + layer.soft * layer.soft),
 		"turf_field": Vector4(int(number % 4 == 0), int(number % 4 == 1), int(number % 4 == 2), int(number % 4 == 3)),
+		"turf_land": Vector3(layer.wet, layer.loose, layer.stones),
 	}
 
 
