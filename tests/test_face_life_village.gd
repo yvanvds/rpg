@@ -99,19 +99,26 @@ func test_the_npc_s_face_shows_the_mood_and_speaks_while_the_reply_comes_in() ->
 	assert_almost_eq(_shown(&"mouth_open"), 0.0, 0.01, "and stops with the words")
 	assert_gt(_shown(&"brow_anger"), 0.5, "but stays angry")
 
-	# The next mood takes its place without a jump.
+	# The next mood takes its place without a jump. Some frames take long, as on a busy machine,
+	# and the one after such a frame is short (#395): each movement goes by the time of its own
+	# frame, and with one physics step in a frame at most no jump is lost in a long one.
+	var steps := Engine.max_physics_steps_per_frame
+	Engine.max_physics_steps_per_frame = 1
 	_reply("Oh, you paid for it. Then sit down, love.", "happy", [], 1.0, true)
 	_conversation.send_message("I paid.")
 	var before := _shown(&"brow_anger")
 	var worst := 0.0
 	var waited := 0
 	while (_shown(&"cheeks_up") < 0.8 or _shown(&"brow_anger") > 0.05) and waited < 600:
-		await wait_process_frames(1)
 		waited += 1
-		# As much as a spring of that rate moves in the frame, and a little more.
+		if waited % 5 == 0:
+			OS.delay_msec(80)
+		# As much as a spring of that rate moves in the frame that has begun, and a little more.
 		var most := FaceLife.FEEL_RATE * get_process_delta_time() * 0.5 + 0.02
+		await get_tree().process_frame  # The next one begins.
 		worst = maxf(worst, absf(_shown(&"brow_anger") - before) / most)
 		before = _shown(&"brow_anger")
+	Engine.max_physics_steps_per_frame = steps
 	assert_lt(waited, 600, "she looks happy now")
 	assert_lt(worst, 1.0, "no jump")
 

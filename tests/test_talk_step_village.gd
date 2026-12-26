@@ -13,12 +13,13 @@ func _apart(npc: Npc) -> float:
 	return Vector2(way.x, way.z).length()
 
 
-## The fastest the player goes until [param done], in m/s, and the camera with it (_watch).
+## The fastest the player goes until [param done], in m/s, and the camera with it (_watch, in
+## which they make one physics step in a frame at most).
 func _watch_both(done: Callable) -> Vector3:
 	var most := [0.0]
 	var last := [_player.global_position]
 	var camera := await _watch(func() -> bool:
-		most[0] = maxf(most[0], _player.global_position.distance_to(last[0]) / maxf(get_process_delta_time(), 1.0 / 60.0))
+		most[0] = maxf(most[0], _player.global_position.distance_to(last[0]) * Engine.physics_ticks_per_second)
 		last[0] = _player.global_position
 		return done.call())
 	return Vector3(camera.x, camera.y, most[0])
@@ -49,6 +50,28 @@ func test_from_far_they_end_up_near_and_the_face_is_large() -> void:
 		assert_gt(_player.get_facing().dot(_player.global_position.direction_to(npc.global_position)), 0.98)
 		_conversation.close()
 	_player.set_appearance(CharacterAppearance.preset("human"))
+
+
+## #395: frames that take long, as on a busy machine, are no jump, and a jump among them is seen.
+func test_what_is_measured_does_not_go_by_how_busy_the_machine_is() -> void:
+	for jump: bool in [false, true]:
+		await _place("marta", HERE, FAR)
+		_player.face(Vector3.FORWARD.rotated(Vector3.UP, 1.0))
+		_conversation.open(_npc("marta"), _player)
+		var frames := [0]
+		var most := await _watch_both(func() -> bool:
+			frames[0] += 1
+			if frames[0] % 5 == 0:
+				OS.delay_msec(80)
+			if jump and frames[0] == 30:
+				_view._done += 0.1
+				_player.global_position += Vector3.BACK * 0.1
+			return _view.has_arrived())
+		var name := "with a jump" if jump else "without one"
+		assert_eq(most.x > 12.0, jump, "the camera, %s: %.1f m/s" % [name, most.x])
+		assert_eq(most.z > 3.5, jump, "the player, %s: %.1f m/s" % [name, most.z])
+		_conversation.close()
+		assert_true(await wait_until(func() -> bool: return not _view.is_active(), TIMEOUT))
 
 
 func test_with_something_in_between_the_player_stops_and_the_camera_finds_a_view() -> void:
