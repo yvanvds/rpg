@@ -36,6 +36,10 @@ MARK = (176, 32, 28)
 SETTLEMENT_LOOKS = {"city": (MARK, 13), "town": (INK, 8), "camp": ((150, 60, 4), 13), "camp, not in use": ((150, 60, 4), 11),
                     "dryad grove": ((14, 82, 40), 13), "fairy grove": ((124, 34, 122), 14)}
 NAME_SIZES = {"city": 42, "town": 28, "camp": 25, "dryad grove": 25, "fairy grove": 25}
+# A road on the overview, by its importance: its colour, how wide it is in pixels, and whether it is a row of dashes.
+ROAD_LOOKS = {"main": ((122, 38, 22), 7, False), "lesser": ((122, 38, 22), 3, False), "track": ((122, 38, 22), 3, True), "path": ((14, 82, 40), 3, True)}
+ROAD_NAMES = {"main": "road between cities", "lesser": "road between towns", "track": "track to a camp", "path": "path to a grove"}
+ROAD_DASH = 5  # points of the road in a dash, and as many between two
 # The colour of a feature's name, by its type.
 NAME_COLOURS = {"river": (16, 58, 104), "lake": (16, 58, 104), "coast": (12, 44, 72), "forest": (18, 60, 26),
                 "mountains": (72, 36, 22), "pass": (120, 28, 24), "desert": (122, 66, 10)}
@@ -64,6 +68,7 @@ class Canvas:
         self.world, self.image = world, _image(colours)
         self.draw = ImageDraw.Draw(self.image)
         self.scale = WIDTH / world.layout["size"]
+        self.roads = ()  # Those of the overview.
         self._brooks(brooks)
         self._rivers()
 
@@ -288,6 +293,27 @@ def _settlement_mark(draw, at, look):
                      fill=colour, outline=PAPER, width=2)
 
 
+def _road(draw, places, look, paper=True):
+    """A road through [places], in pixels."""
+    colour, wide, dashed = ROAD_LOOKS[look]
+    if not dashed:
+        if paper:
+            draw.line(places, fill=PAPER, width=wide + 3, joint="curve")
+        draw.line(places, fill=colour, width=wide, joint="curve")
+        return
+    for i in range(0, len(places) - 1, 2 * ROAD_DASH):
+        draw.line(places[i:i + ROAD_DASH + 1], fill=colour, width=wide)
+
+
+def _roads(canvas, roads):
+    """The roads, the most important ones last."""
+    for look in reversed(ROAD_LOOKS):
+        for road, line in roads:
+            if road["importance"] == look:
+                # A point every 8 m, which is a pixel.
+                _road(canvas.draw, [canvas.at(*point[:2]) for point in np.concatenate([line[:-1:4], line[-1:]])], look)
+
+
 def _settlements(canvas):
     """The settlements with their names, a mark for each kind, and the footprint of a city; and the names of
     the land round them, but of the rivers only those for ships."""
@@ -309,8 +335,11 @@ def _settlements(canvas):
         names.keep(at, SETTLEMENT_LOOKS[look][1] + 2)
     count = {look: sum(place[2] == look for place in places) for look in order}
     lines = [(look, f"{look} ({count[look]})") for look in order if count[look]]
+    of_roads = [look for look in ROAD_LOOKS if any(road["importance"] == look for road, _ in canvas.roads)]
     box = (WIDTH - 330, WIDTH - 40 - 44 * len(lines), WIDTH - 40, WIDTH - 24)
-    names.taken.append(box)
+    # Above what ships_key() draws: in the other corner it would cover the roads there.
+    road_box = (44, WIDTH - 204 - 16 - 44 * len(of_roads), 60 + 2000 * canvas.scale + 60, WIDTH - 204)
+    names.taken += [box, road_box] if of_roads else [box]
     for at, name, look in places:
         colour, size = SETTLEMENT_LOOKS[look]
         names.put(at, [(name, NAME_SIZES[look.split(",")[0]])], colour, size + 3)
@@ -320,10 +349,16 @@ def _settlements(canvas):
         y = box[1] + 30 + 44 * i
         _settlement_mark(draw, (box[0] + 34, y), look)
         draw.text((box[0] + 68, y), text, font=_font(28), fill=INK, anchor="lm")
+    if of_roads:
+        draw.rectangle(road_box, fill=PAPER, outline=INK)
+    for i, look in enumerate(of_roads):
+        y = road_box[1] + 30 + 44 * i
+        _road(draw, [(road_box[0] + 16 + 3 * step, y) for step in range(24)], look, False)
+        draw.text((road_box[0] + 102, y), ROAD_NAMES[look], font=_font(28), fill=INK, anchor="lm")
 
 
-def write_previews(world, out, brooks=(), docs_images=None):
-    """[brooks] are the lines of those of the detailed ground, if that is built. The two maps with
+def write_previews(world, out, brooks=(), roads=(), docs_images=None):
+    """[brooks] are the lines of those of the detailed ground, and [roads] what is known of each road there and its line, if that is built. The two maps with
     names go into the folder [docs_images] too."""
     relief = Canvas(world, _relief(world), brooks)
     relief.scale_bar()
@@ -341,6 +376,8 @@ def write_previews(world, out, brooks=(), docs_images=None):
     for name, draw in (("overview", _settlements), ("features", _all_features)):
         picture = Canvas(world, ground, brooks)
         _grid(picture)
+        picture.roads = roads if name == "overview" else ()
+        _roads(picture, picture.roads)
         draw(picture)
         picture.scale_bar()
         picture.ships_key()

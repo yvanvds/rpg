@@ -2,7 +2,7 @@ extends RefCounted
 ## Where to look at the grounds of the continent (#305; docs/design/world-building.md, "How a
 ## ground is mixed"): one place for each, where it lies all round, and one on the common
 ## borders between two. "meadow" is grassland too, where the grass stands high, and so are "dry_knoll" and
-## "wet_hollow" (#365). They are in the list of places of the walk on the continent, and
+## "wet_hollow" (#365). The last are on the roads (#382), along them. They are in the list of places of the walk on the continent, and
 ## tools/render_grounds.gd takes its pictures there.
 
 ## Before a place's id in the walk: [code]world_walk.tscn -- --at ground_desert[/code].
@@ -51,4 +51,9 @@ const PLACES := {
 	"desert_lake": {"name": "Desert and the Shore of a Lake", "at": [3976, 3986], "look": 146.0},
 	"scree_rock": {"name": "Scree and Rock", "at": [3386, -5106], "look": 348.0},
 	"rock_snow": {"name": "Rock and Snow", "at": [4458, -1438], "look": 160.0},
+	"road_cobbles": {"name": "Cobbled Road to Barleymoot", "at": [1873, 1401], "look": 231.0},
+	"road_earth": {"name": "Road from Hazelwick to Linnetford", "at": [-2804, -325], "look": 207.0},
+	"road_trail": {"name": "Elven Trail by Fellgate", "at": [-5291, -2660], "look": 257.0},
+	"road_track": {"name": "Goblin Track to Crow Steps", "at": [-3588, -814], "look": 251.0},
+	"road_deer_path": {"name": "Deer Path to the Old Grove", "at": [-1166, -841], "look": 191.0},
 }

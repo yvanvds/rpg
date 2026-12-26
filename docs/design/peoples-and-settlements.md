@@ -73,7 +73,7 @@ There are four kinds. How one is written down is in
 
 The owner chose the places and peoples of the six cities. The rest was Claude's
 proposal: the names, the towns, the tribes and the groves. **The owner approved it
-all on the map** on 2026-12-26, so the road network can start from it.
+all on the map** on 2026-12-26, and [the roads](world-building.md#the-roads) join them (#382).
 
 They come before roads and nature, because both need them: roads go from one to the
 next, level plots change the ground, and groves change what grows there. Filling in

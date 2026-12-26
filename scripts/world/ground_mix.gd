@@ -32,7 +32,7 @@ const LAYER := {"texture": "", "times": 1.0, "hexagon": 0.8, "turn": 1.0, "cover
 	"wet": 0.0, "loose": 0.0, "stones": 0.0,
 	"shore": 0.0, "line": [0.0, 1.0, 0.0], "tint": [1.0, 1.0, 1.0], "from": 0.0, "holds": 1.0}
 const PAINTED := {"family": "", "bare": 0.0, "afar": [1.0, 1.0, 1.0], "afar_dry": [1.0, 1.0, 1.0], "afar_strength": 0.0, "grass": 0.0, "tufts": "",
-	"by_water": "", "bed": 0.0, "tracks": "", "tracks_wet": "", "loose": ""}
+	"by_water": "", "bed": 0.0, "tracks": "", "tracks_wet": "", "loose": "", "road": 0.0, "worn": [0.0, 1.0, 0.0]}
 const TUFTS := {"on": "", "strays": 0.0, "high": [0.15, 0.35], "wide": [0.05, 0.18], "full": 0.5, "blade": 1.0, "lean": 0.4,
 	"sways": 1.0, "fresh": [0.42, 0.46, 0.23], "old": [0.66, 0.58, 0.34], "dry": 0.2, "heads": 0.0}
 ## What a foot does to a ground (GroundTracks). The lengths are in metres, and "lasts" is in seconds.
@@ -41,6 +41,9 @@ const TRACKS := {"deep": 0.03, "rim": 0.01, "wall": 0.03, "ragged": 0.01, "sole"
 ## What lies loose on a ground ([LooseGround]): how many of its grains glint, how much of it the wind takes along, both
 ## from 0 to 1, and the colour of that in the air.
 const LOOSE := {"glints": 0.0, "blows": 0.0, "colour": [1.0, 1.0, 1.0]}
+## The place across a road where there is none near, as tools/worldgen/paint.py puts it in the red of the colour map: 0 in
+## the middle of a road, and 1 at its edge.
+const NO_ROAD := 4.0
 ## How many times four numbers a ground has in grass_tufts.glsl.
 const TUFTS_SIZE := 8
 
@@ -181,6 +184,9 @@ static func parameters(mix: Dictionary, assets: Terrain3DAssets) -> Dictionary:
 		arrays.painted_afar[i] = Vector4(colour.r, colour.g, colour.b, painted.bed)
 		var dry := _dry(painted)
 		arrays.painted_dry[i] = Vector4(dry.r, dry.g, dry.b, 0)
+		if painted.road > 0.0:
+			# A road has no colour of its own from afar.
+			arrays.painted_dry[i] = Vector4(painted.worn[0], maxf(painted.worn[1], 0.01), painted.worn[2], painted.road / 2.0)
 		if not painted.loose.is_empty():
 			var lies := LOOSE.merged(mix.loose[painted.loose], true)
 			arrays.painted_loose[i] = Vector4(lies.glints, lies.blows, 0, 0)
@@ -250,6 +256,41 @@ static func turf_by_causes(mix := read()) -> PackedVector3Array:
 		if painted.grass > 0.0:
 			values[i] = _foot_of(painted, TURF if is_sward(painted) else mix.tufts[painted.tufts].get("on", ""), mix).turf_land
 	return values
+
+
+## Metres from the middle of a road to its edge, of every ground by its number; 0 for what is no road (#382).
+static func roads(mix := read()) -> PackedFloat32Array:
+	var found := PackedFloat32Array()
+	for id: String in grounds(mix):
+		found.append(mix.painted[id].get("road", 0.0) / 2.0)
+	found.resize(MAX_PAINTED)
+	return found
+
+
+## How far the middle of a road is from [param place], 1 being its edge, and [constant NO_ROAD] where none is near, as
+## the ground's shader has it from the red of the colour map. [param halves] is what [method roads] gives. At the vertices
+## beside a road, the maps say that half is road and half what lies beside it: this says which of them a place is.
+static func across_road(terrain: Terrain3D, place: Vector3, halves: PackedFloat32Array) -> float:
+	var on := Vector2(place.x, place.z) / terrain.vertex_spacing
+	var corner := on.floor()
+	var part := on - corner
+	var across := PackedFloat32Array()
+	var half := 0.1
+	for i in 4:
+		var vertex := Vector3(corner.x + (i & 1), 0.0, corner.y + (i >> 1)) * terrain.vertex_spacing
+		if not terrain.data.has_regionp(vertex):
+			across.append(NO_ROAD)
+			continue
+		var control := terrain.data.get_control(vertex)
+		half = maxf(half, maxf(halves[control >> 27 & 31], halves[control >> 22 & 31]))
+		across.append(2.0 * NO_ROAD * (terrain.data.get_color(vertex).r - 0.5))
+	# Two sides of one road are no farther apart than that: these are of two roads, with land between them.
+	var most := maxf(maxf(across[0], across[1]), maxf(across[2], across[3]))
+	var least := minf(minf(across[0], across[1]), minf(across[2], across[3]))
+	if most > 0.0 and least < 0.0 and most - least > 1.6 * terrain.vertex_spacing / half:
+		for i in 4:
+			across[i] = absf(across[i])
+	return absf(lerpf(lerpf(across[0], across[1], part.x), lerpf(across[2], across[3], part.x), part.y))
 
 
 ## What a foot does to each ground, by its number: its settings as [constant TRACKS] has them, dry and wet by the sea, or

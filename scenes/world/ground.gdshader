@@ -54,7 +54,8 @@ const int MAX_LAYERS_EACH = 12;
 // lies only in the water of a river or a lake (tools/worldgen/beds.py).
 uniform vec4 painted_as[MAX_PAINTED];
 uniform vec4 painted_afar[MAX_PAINTED];
-// Its colour from afar where the land is dry.
+// Its colour from afar where the land is dry. Of a road, half of its width in w, more than 0, and before that where it is
+// worn: how far from its middle, as a part of that half, how wide, and how many metres deep.
 uniform vec4 painted_dry[MAX_PAINTED];
 // What lies loose on it: how much of it glints, and how much the wind takes along.
 uniform vec4 painted_loose[MAX_PAINTED];
@@ -104,8 +105,11 @@ group_uniforms;
 // patch is about half as wide.
 const vec4 NOISE_SIZE = vec4(0.5, 1.6, 6.5, 22.0);
 const float FINEST = 0.3;
-// How sharp the edge of a bed is, across the water as water_across() has it.
+// How sharp the edge of a bed is, across the water as across_at() has it.
 const float BED_EDGE = 3.2;
+// The same of a road, and where there is none near, as across_at() has it.
+const float ROAD_EDGE = 3.4;
+const float NO_ROAD = 4.0;
 
 // How much of the light it mirrors straight on, as the engine's SPECULAR has it.
 const float SHINE = 0.3;
@@ -212,12 +216,17 @@ vec2 slope_at(vec2 place) {
 }
 
 // The blue of the colour map as the place across the water: 0 in the middle of a brook and 1 at the
-// edge of any water, below 0 to one side of a brook, and 6 where there is none near (beds.py). The rest of
-// that map is a colour, so the blue comes as light, and back it goes.
-float water_across(ivec3 index) {
-	float blue = texelFetch(_color_maps, index, 0).b;
-	blue = blue <= 0.0031308 ? 12.92 * blue : 1.055 * pow(blue, 1.0 / 2.4) - 0.055;
-	return 12.0 * blue - 6.0;
+// edge of any water, below 0 to one side of a brook, and 6 where there is none near (beds.py). In the same way its red
+// is the place across a road (paint.py), up to 4. The rest of that map is a colour, so they come as light, and back they go:
+// those of four vertices at once.
+vec4 across_at(vec4 light, float most) {
+	return 2.0 * most * mix(1.055 * pow(light, vec4(1.0 / 2.4)) - 0.055, 12.92 * light, lessThanEqual(light, vec4(0.0031308))) - most;
+}
+
+// Half the width of the road that is painted at a vertex, or 0.
+float road_at(ivec3 index) {
+	uint control = floatBitsToUint(texelFetch(_control_maps, index, 0).r);
+	return max(painted_dry[control >> 27u & 0x1Fu].w, painted_dry[control >> 22u & 0x1Fu].w);
 }
 
 // -- Textures --------------------------------------------------------------------
@@ -488,24 +497,62 @@ void fragment() {
 
 	// How far the water is. It is right between the vertices too, so a brook can be narrower than they
 	// are apart.
-	vec4 to_water = vec4(6.0);
+	vec4 to_water = vec4(1.0);
+	vec4 to_road = vec4(1.0);
 	for (int i = 0; i < 4; i++) {
 		ivec3 index = get_index_coord(corner + vec2(float(i & 1), float(i >> 1)));
 		if (index.z >= 0) {
-			to_water[i] = water_across(index);
+			vec2 found = texelFetch(_color_maps, index, 0).rb;
+			to_road[i] = found.x;
+			to_water[i] = found.y;
 		}
 	}
+	to_water = across_at(to_water, 6.0);
 	float across = abs(mix(mix(to_water.x, to_water.y, part.x), mix(to_water.z, to_water.w, part.x), part.y));
 
+	// The same for a road: how far its middle is, 1 being its edge, and which way that gets more.
+	float road = NO_ROAD;
+	vec2 from_road = vec2(0.0);
+	vec2 on_road = vec2(1.0, 0.0);
+	bool by_road = min(min(to_road.x, to_road.y), min(to_road.z, to_road.w)) < 0.95;
+	if (by_road) {
+		to_road = across_at(to_road, NO_ROAD);
+		float most = max(max(to_road.x, to_road.y), max(to_road.z, to_road.w));
+		float least = min(min(to_road.x, to_road.y), min(to_road.z, to_road.w));
+		if (most > 0.0 && least < 0.0) {
+			float half_wide = 0.1;
+			for (int i = 0; i < 4; i++) {
+				ivec3 index = get_index_coord(corner + vec2(float(i & 1), float(i >> 1)));
+				half_wide = index.z < 0 ? half_wide : max(half_wide, road_at(index));
+			}
+			// Two sides of one road are no farther apart than that: these are of two roads, with land between them.
+			if (most - least > 3.2 / (_vertex_density * 2.0 * half_wide)) {
+				to_road = abs(to_road);
+			}
+		}
+		road = mix(mix(to_road.x, to_road.y, part.x), mix(to_road.z, to_road.w, part.x), part.y);
+		from_road = vec2(mix(to_road.y - to_road.x, to_road.w - to_road.z, part.y),
+				mix(to_road.z - to_road.x, to_road.w - to_road.y, part.x)) * _vertex_density * sign(road);
+		road = abs(road);
+		// Of a road there is all within its sides, and of the others all beside it. Its sides are worn: grass grows into it here, and
+		// there people walk beside it. Farther away than a pixel shows of that, its edge is as wide as the pixel.
+		float worn_to = road + 0.1 * finest.y + 0.13 * noise0.w + 0.13 * noise1.y + 0.08 * noise2.z;
+		float road_edge = (1.0 - worn_to) / sqrt(1.0 / (ROAD_EDGE * ROAD_EDGE) + pixel * pixel * dot(from_road, from_road));
+		on_road = min(exp(vec2(-2.0, 2.0) * clamp(road_edge, -2.6, 2.6)), 1.0);
+	}
+
 	// What is painted there; read a little beside it, so that the edges don't follow the
-	// grid of the vertices. Not by the water, whose bed has to lie below it.
-	float beside_much = mix(0.12, 1.0, smoothstep(1.2, 5.0, across));
+	// grid of the vertices. Not by the water, whose bed has to lie below it, nor by a road.
+	float beside_much = mix(0.12, 1.0, smoothstep(1.2, 5.0, across) * smoothstep(1.3, 3.2, road));
 	vec2 beside = UV + beside_much * (1.3 * noise3.xy + 0.75 * noise2.zw + 0.45 * noise1.xy + 0.25 * noise0.xy + 0.12 * finest.xy) * _vertex_density * 2.0;
 	// Of a bed there is all in the water and nothing beside it, and of the others the other way round:
 	// both are painted there. Its edge is ragged.
 	float bed = BED_EDGE * (1.0 - across + 0.16 * finest.w + 0.2 * noise0.y + 0.18 * noise1.z);
 	bed = clamp(bed, -2.6, 2.6);
 	vec2 in_water = min(exp(vec2(-2.0, 2.0) * bed), 1.0);
+	// What there is of a road, and where that is worn.
+	vec4 of_road = vec4(0.0);
+	vec4 worn = vec4(0.0);
 	corner = floor(beside);
 	part = min(fract(beside), 1.0 - 1e-7);
 	vec4 shares = vec4((1.0 - part.x) * (1.0 - part.y), part.x * (1.0 - part.y), (1.0 - part.x) * part.y, part.x * part.y);
@@ -550,21 +597,35 @@ void fragment() {
 				family = ivec4(mix(vec4(family), vec4(as.x), here));
 			}
 			here *= parts[j] * (painted_afar[ids[j]].w > 0.0 ? in_water.y : in_water.x);
+			vec4 far_or_road = painted_dry[ids[j]];
+			if (by_road) {
+				here *= far_or_road.w > 0.0 ? on_road.y : on_road.x;
+				of_road += far_or_road.w > 0.0 ? here : vec4(0.0);
+				worn = far_or_road.w > 0.0 ? far_or_road : worn;
+			}
 			painted += here;
 			loose += dot(here, vec4(1.0)) * painted_loose[ids[j]].xy;
 			bare += here * as.y;
 			float strength = as.z * (as.w > 0.0 ? between_blades : seen_afar.x);
-			vec3 colour = mix(painted_afar[ids[j]].rgb, painted_dry[ids[j]].rgb, dry) * strength;
+			vec3 colour = mix(painted_afar[ids[j]].rgb, far_or_road.rgb, dry) * strength;
 			far_colour += mat4(here * colour.r, here * colour.g, here * colour.b, here * strength);
 		}
 		// Two numbers of five bits with a sign.
 		land += vec2(ivec2(int(control << 18u) >> 27, int(control << 23u) >> 27)) * shares[i] / 15.0;
 	}
-	// The blue is not a colour: that has as much less of it as it has more red.
-	tint.b = tint.g * tint.g / max(tint.r, 0.01);
+	// Only the green is a colour: the shade. Some parts are a little warmer than others.
+	tint.rgb = tint.g * vec3(1.0 + 0.02 * widest.w, 1.0, 1.0 - 0.02 * widest.w);
 	float all_painted = max(painted.x + painted.y + painted.z + painted.w, 0.0001);
 	painted /= all_painted;
 	loose /= all_painted;
+	// Its ruts, or its middle, where nothing grows: how deep, and how that changes away from the middle.
+	vec2 rut = vec2(0.0);
+	if (worn.w > 0.0) {
+		float aside = (road + 0.05 * noise1.x + 0.04 * noise0.x - worn.x) / worn.y;
+		float deep = exp(-aside * aside);
+		bare -= of_road * (1.0 - deep);
+		rut = vec2(1.0, -2.0 * aside / worn.y) * deep * worn.z * dot(of_road, vec4(1.0)) / all_painted;
+	}
 	// From dry, -1, to soaked, 1.
 	float moist = 2.0 * tint.a - 1.0;
 
@@ -686,6 +747,9 @@ void fragment() {
 		sum = over(sum, ground, share, blur_between);
 	}
 
+	// The sides of a rut lean to it, and it is a bit darker, for it is trodden and holds the water.
+	sum.bump.xz += rut.y * from_road;
+	sum.albedo *= 1.0 - clamp(2.4 * rut.x, 0.0, 0.4);
 	// Where feet have been: trodden firm, so less light comes in, and wet sand gets darker and smoother.
 	float open = 1.0;
 	float holds = sum.holds * track.near;

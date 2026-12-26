@@ -99,6 +99,7 @@ var _player: CollisionObject3D
 var _sun: DirectionalLight3D
 var _sea_level := -INF
 var _kinds: Array[Dictionary] = []
+var _roads := PackedFloat32Array()
 var _noise: Image
 var _due := 0.0
 var _looked := INF
@@ -130,6 +131,7 @@ func begin(terrain: Terrain3D, water: WaterLevel, player: CollisionObject3D, sun
 	_sun = sun
 	_sea_level = water.sea_level if water != null else -INF
 	_kinds = GroundMix.loose(mix)
+	_roads = GroundMix.roads(mix)
 	var variation: Texture2D = terrain.material.get(&"_shader_parameters").get(&"variation")
 	_noise = variation.get_image() if variation != null else null
 	if _noise != null and _noise.is_compressed():
@@ -150,7 +152,14 @@ func loose_at(place: Vector3) -> Dictionary:
 		return {}
 	# As tools/worldgen/paint.py writes it, and the ground's shader reads it.
 	var control := _terrain.data.get_control(place)
-	var number := control >> 27 & 31 if (control >> 14 & 255) < 128 else control >> 22 & 31
+	var base := control >> 27 & 31
+	var upper := control >> 22 & 31
+	var number := base if (control >> 14 & 255) < 128 else upper
+	if _roads[base] != _roads[upper]:
+		# What lies beside a road goes on up to its edge.
+		if GroundMix.across_road(_terrain, place, _roads) < 1.0:
+			return {}
+		number = upper if _roads[base] > 0.0 else base
 	return _kinds[number] if number < _kinds.size() else {}
 
 

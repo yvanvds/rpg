@@ -102,6 +102,7 @@ var _sea_level := NAN
 ## By the number of a ground: its tracks dry and wet, and whether it lies only in the water.
 var _kinds: Array[Array] = []
 var _beds: Array[bool] = []
+var _roads := PackedFloat32Array()
 var _noise: Image
 ## By the instance id of the character, which may be gone.
 var _walkers: Dictionary[int, _Walker] = {}
@@ -163,6 +164,7 @@ func begin(terrain: Terrain3D, water: WaterLevel, player: CharacterBody3D, mix :
 	_kinds = GroundMix.tracks(mix)
 	for id: String in GroundMix.grounds(mix):
 		_beds.append(mix.painted[id].get("bed", 0.0) > 0.0)
+	_roads = GroundMix.roads(mix)
 	var variation: Texture2D = terrain.material.get(&"_shader_parameters").get(&"variation")
 	_noise = variation.get_image() if variation != null else null
 	if _noise != null and _noise.is_compressed():
@@ -200,6 +202,7 @@ func ground_at(place: Vector3) -> Array:
 	var wet := _is_wet(place)
 	var most := 0.0
 	var all := 0.0
+	var by_road := false
 	var found := {}
 	for i in 4:
 		var offset := Vector2(i & 1, i >> 1)
@@ -212,7 +215,11 @@ func ground_at(place: Vector3) -> Array:
 		var base := control >> 27 & 31
 		var upper := control >> 22 & 31
 		var blend := (control >> 14 & 255) / 255.0
-		if _is_bed(base) != _is_bed(upper):
+		if _roads[base] != _roads[upper]:
+			# What lies beside a road goes on up to its edge.
+			blend = 1.0 if _roads[base] > 0.0 else 0.0
+			by_road = true
+		elif _is_bed(base) != _is_bed(upper):
 			# Who leaves tracks stands beside the water, where the bed is not.
 			blend = 1.0 if _is_bed(base) else 0.0
 		for one: Array in [[base, share * (1.0 - blend)], [upper, share * blend]]:
@@ -222,6 +229,9 @@ func ground_at(place: Vector3) -> Array:
 			if one[1] > most:
 				most = one[1]
 				found = _kinds[one[0]][1 if wet else 0]
+	if by_road and all > 0.0 and GroundMix.across_road(_terrain, place, _roads) < 1.0:
+		# A road is trodden firm.
+		return [{}, 0.0]
 	return [found, all] if all >= LEAST else [{}, 0.0]
 
 

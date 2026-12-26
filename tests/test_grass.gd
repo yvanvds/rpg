@@ -334,6 +334,38 @@ func test_grass_stands_up_to_the_edge_of_a_narrow_brook() -> void:
 	_terrain.data.update_maps()
 
 
+## A road through the meadow (#382), whose place comes from the red of the colour map, as tools/worldgen/paint.py
+## puts it there.
+func test_no_grass_grows_on_a_road_and_it_is_short_beside_it() -> void:
+	const ROAD_X := 101.0
+	var region := _terrain.data.get_region(Vector2i.ZERO)
+	var control := region.control_map
+	var colour := region.color_map
+	var ids := GroundMix.grounds()
+	var half: float = GroundMix.read().painted.road.road / 2.0
+	region.control_map = control.duplicate()
+	region.color_map = Image.create_empty(SIDE, SIDE, false, Image.FORMAT_RGBA8)
+	for z in SIDE:
+		for x in SIDE:
+			var across := clampf((x * SPACING - ROAD_X) / half, -GrassMap.NO_ROAD, GrassMap.NO_ROAD)
+			region.color_map.set_pixel(x, z, Color(0.5 + 0.5 * across / GrassMap.NO_ROAD, 0.5, 1.0, 0.5))
+			if absf(x * SPACING - ROAD_X) < half + 3.3:
+				var both := Terrain3DUtil.enc_base(ids.find("grassland")) | Terrain3DUtil.enc_overlay(ids.find("road")) | Terrain3DUtil.enc_blend(128)
+				region.control_map.set_pixel(x, z, Color(Terrain3DUtil.as_float(both), 0, 0))
+	_terrain.data.update_maps()
+	var map := _grown()
+	for z in range(100, 180, 7):
+		for side: float in [-1.0, 1.0]:
+			assert_lt(_at(map, map.land, Vector2(ROAD_X + side * 0.4 * half, z), 3), 0.05, "none on it")
+			var beside := Vector2(ROAD_X + side * (half + 4.0), z)
+			assert_eq(_at(map, map.land, beside, 3), _allowed(beside), "all of it right beside it")
+			assert_eq(_at(map, map.growth, beside, 0), 255.0, "of the grass of the land")
+			assert_lte(_at(map, map.growth, beside, 1), _at(_map, _map.growth, beside, 1), "but it is trodden shorter")
+	region.control_map = control
+	region.color_map = colour
+	_terrain.data.update_maps()
+
+
 ## A little of it in each frame, by the pond too, as when the player walks.
 func test_it_is_the_same_when_it_is_worked_out_bit_by_bit() -> void:
 	var map := GrassMap.new(_terrain, _water)

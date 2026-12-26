@@ -137,7 +137,7 @@ func test_the_same_input_gives_the_same_bytes_whatever_the_number_at_once() -> v
 	OS.execute("cp", PackedStringArray(["-r", _scratch("island"), _scratch("again")]))
 	var files := Array(DirAccess.get_files_at(_scratch("island/ground"))).filter(func(file: String) -> bool:
 		return file.ends_with(".npy") and file != "continent.npy" or file == "water.json")
-	assert_eq(files.size(), 3 * TILES * TILES + 2, "heights, drained and wetness, the points of the brooks and water.json")
+	assert_eq(files.size(), 3 * TILES * TILES + 3, "heights, drained and wetness, the points of the brooks and the roads, and water.json")
 	for file: String in files:
 		DirAccess.remove_absolute(_scratch("again/ground/" + file))
 	result = _build("again", ["--jobs", "1"])
@@ -195,7 +195,7 @@ func test_the_check_finds_nothing_wrong_and_then_what_is() -> void:
 	var result := _check("island")
 	assert_eq(result[0], 0, result[1])
 	# That the mountains are as high as in the coarse map and the pass can be walked, too.
-	for line: String in [" brooks, 2 lakes, 0 problems", "PASSED: 16 tiles, 4 rivers, ", "Range \"spine\": ", "Pass \"gap\": at most "]:
+	for line: String in [" brooks, 0 roads, 2 lakes, 0 problems", "PASSED: 16 tiles, 4 rivers, ", "Range \"spine\": ", "Pass \"gap\": at most "]:
 		assert_string_contains(result[1], line)
 	assert_false(result[1].contains("m square from"), "the Frostspine's square is not on this island")
 

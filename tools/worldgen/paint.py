@@ -12,7 +12,8 @@ two heaviest are painted, as Terrain3D does it: a base, an overlay, and how much
 the overlay shows. A colour laid over all of it varies the shade. What a ground looks like is not
 known here: it is a family of textures, mixed by data/world/ground_mix.json. Beside water the
 one is a bed and the other what lies on the bank, and the colour's blue says how far it is to the
-edge, so that the shader can draw a brook that is narrower than a pixel here. The ground's shader
+edge, so that the shader can draw a brook that is narrower than a pixel here. So it is with a road
+(#382; roads.py): the red says how far its middle is. The ground's shader
 is told how damp a place is, how much loose soil and leaves gathered there, and how many stones, so
 that it mixes by the same causes.
 
@@ -30,6 +31,7 @@ import causes
 import courses
 import grids
 import ribbons
+import roads
 import runoff
 import streams
 import tiles
@@ -77,6 +79,11 @@ RILL_STONES, RILL_EARTH = 0.6, 0.8
 # below the second there is none.
 EDGE_SHOWS, UNDER_WATER = 5.9, -0.85
 MOUTH = (0.1, 2.0)  # metres above the sea: a river as low as the first has the bed of the sea, and only above the second its own
+# What each surface of roads.py is painted as.
+ROADS = {"cobbles": "cobbles", "earth": "road", "trail": "trail", "track": "track", "deer_path": "deer_path"}
+# How far across a road a place is, in halves of its width: at most, and where there is none near. The shader and
+# the grass have it too. And metres beside a road that it is painted, for the shader reads what lies there a bit aside.
+NO_ROAD, BESIDE_ROAD = 4.0, 3.3
 
 
 class Drained(tiles.Tiles):
@@ -123,6 +130,8 @@ class Painter:
         for _, _, line in ribbons.read(os.path.join(folder, "ground"), water):
             spring = np.clip(1.0 - np.arange(len(line)) * streams.STEP / SPRING_STONES, 0.0, 1.0)
             self.brooks.append(self._line(line[:, [streams.X, streams.Z, streams.WIDTH, streams.LEVEL]], beds.brook_fall(line), beds.brook_bend(line), spring))
+        # Each road: x, z and its width, and which ground it is.
+        self.roads = [(line[:, [roads.X, roads.Z, roads.WIDTH]], NUMBER[ROADS[road["surface"]]]) for road, line in roads.read(os.path.join(folder, "ground"))]
         settings = streams.read_settings()
         self.rill, self.brook = settings["rill"], settings["stream"]
         self.drained = Drained.built(os.path.join(folder, "ground"))[0]
@@ -182,6 +191,23 @@ class Painter:
                 across = np.where(np.abs(at) < np.abs(across), at, across)
         width, level, bend, spring, *fits = found
         return edge, across, width, level, bend, spring, np.array(fits), shows
+
+    def _road_at(self, grid):
+        """What the nearest road is to each place of [grid]: (the place across it, 0 in its middle, 1 at its edge, below 0 to its
+        left and NO_ROAD where there is none near; and the number of its ground, or -1 where it is not painted)."""
+        across, ground = np.full(grid.shape, NO_ROAD), np.full(grid.shape, -1)
+        for line, number in self.roads:
+            half = float(line[:, 2].max()) / 2
+            reach = max(NO_ROAD * half, half + BESIDE_ROAD)
+            if not runoff.is_near(line, grid.x0, grid.z0, grid.pixel, grid.count, reach):
+                continue
+            away, values = runoff.along_line(line, float(grid.x0), float(grid.z0), float(grid.pixel), grid.count, reach)
+            away = np.where(np.isfinite(away), away, 1e6)
+            at = np.minimum(away / half, NO_ROAD)
+            nearer = at < np.abs(across)
+            across = np.where(nearer, np.where(values[..., -1] < 0, -at, at), across)
+            ground = np.where((nearer | (ground < 0)) & (away <= half + BESIDE_ROAD), number, ground)
+        return across, ground
 
     def _rills(self, grid):
         """How much each place is a rill, 0 to 1."""
@@ -361,6 +387,11 @@ class Painter:
         under = wet & (across < UNDER_WATER) & ~by_brook
         order = np.where(under, beds_order, np.where(by_edge, np.stack([order[0], beds_order[0]]), order))
         first, second = np.where(under, beds_shares, np.where(by_edge, 0.5, shares))
+        # So it is with a road, too. At the water it ends where the bed begins.
+        by_road, road = self._road_at(grid)
+        on = (road >= 0) & ~under
+        order = np.where(on, np.stack([np.where(by_edge & (np.abs(by_road) < 1.2), order[1], order[0]), road]), order)
+        first, second = np.where(on, 0.5, first), np.where(on, 0.5, second)
         blend = np.rint(255.0 * second / (first + second)).astype(np.uint32)
         base = order[0].astype(np.uint32)
         overlay = np.where(blend > 0, order[1], order[0]).astype(np.uint32)
@@ -371,10 +402,9 @@ class Painter:
         control = base << 27 | overlay << 22 | blend << 14 | loose << 9 | stones << 4
         x, z = grid.places()
         shade = 0.88 + 0.12 * fractal(x, z, self.seed, "shade", 260.0, 5)
-        warmth = 0.07 * fractal(x, z, self.seed, "warmth", 600.0, 3)
-        # The blue follows from the red and the green, so it has something else to say: how far the water is.
+        # Only the green is a colour. The red says how far a road is, and the blue how far the water is.
         # The alpha is how damp the ground is, in as many steps: a half is as it is.
-        colour = np.stack([shade + warmth, shade, beds.as_colour(across), 0.5 + 0.5 * np.rint(15.0 * look["damp"]) / 15.0], axis=-1)
+        colour = np.stack([0.5 + 0.5 * by_road / NO_ROAD, shade, beds.as_colour(across), 0.5 + 0.5 * np.rint(15.0 * look["damp"]) / 15.0], axis=-1)
         return control, np.rint(np.clip(colour, 0.0, 1.0) * 255.0).astype(np.uint8)
 
 

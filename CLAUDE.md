@@ -410,28 +410,31 @@ status (`draft` or `approved`), in
 
   After a change to the layout, look at the previews, run
   `tools/worldgen/check_world.py` on the result, build it with `--docs`,
-  and commit those images with the layout. The built world is output: no gate
+  and commit those images with the layout. The overview shows the roads only when the detailed
+  ground (below) is built with the same settlements, so build that first. The built world is output: no gate
   builds or measures it
   ([Terrain and other built worlds](docs/design/assets.md#terrain-and-other-built-worlds)). The spec's format is in
   [`docs/design/world-building.md`](docs/design/world-building.md#the-layout-spec).
 - **The detailed ground** (#265): `tools/worldgen/build_ground.py` erodes that
   map into the ground of the whole continent, a height every 2 m, with its brooks
-  (#291, set in [`data/world/streams.json`](data/world/streams.json)), in 9 to 14
+  (#291, set in [`data/world/streams.json`](data/world/streams.json)) and its roads (#382, set in
+  [`data/world/roads.json`](data/world/roads.json)), in 9 to 14
   minutes and up to 16 GB of memory (measured before #304; with `--jobs 3`, on
-  2026-12-26, 12 minutes and 10.2 GB; `--only x3z3` for one tile). Run
+  2026-12-26, 13 minutes and 10.2 GB, or 3 to 4 when only the settlements, the brooks or the roads changed;
+  `--only x3z3` for one tile). Run
   `tools/worldgen/check_ground.py` on the result, and look at
   `world_build/ground/relief.jpg`. It needs Landlab, in a virtual environment
   outside the repo; the setup is in
   [`docs/design/world-building.md`](docs/design/world-building.md#the-detailed-ground).
 - **The ground's regions** (#267): `tools/worldgen/build_regions.py` then turns
   that ground into Terrain3D's painted files, in `world_build/terrain/`, in 95 to
-  105 s (2026-12-26, with other work on 6 to 9 cores); check them with `godot --headless -s tools/worldgen/check_regions.gd`. What lies
+  125 s (2026-12-26, with other work going on); check them with `godot --headless -s tools/worldgen/check_regions.gd`. What lies
   where is set in [`data/world/ground_causes.json`](data/world/ground_causes.json);
   `tools/worldgen/preview_causes.py` draws the causes (#306). The
   textures are generated assets, which **the owner approves**; see
   [The ground's regions](docs/design/world-building.md#the-grounds-regions).
 - **The water and the walk** (#268): `tools/worldgen/build_water.py` makes the lakes,
-  rivers and brooks for that ground, in 60 to 70 s (2026-12-26, with other work on
+  rivers and brooks for that ground, in 60 to 85 s (2026-12-26, with other work on
   3 to 8 cores), and checks that they fit. Then
   `godot --path . scenes/debug/world_walk.tscn -- --at mirrormere` walks on the
   continent, from any place of the layout or `x,z`; see

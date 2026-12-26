@@ -24,7 +24,7 @@ the game does not use them yet, and is still played in Mossbrook's own scene
   judges pictures of it** and says what to change, by the names of its
   features. There is no GUI map tool in the loop.
 - **The order of work**: the terrain first, then the places of cities and
-  towns ([planned](peoples-and-settlements.md#the-settlements), #381), then roads. A building generator and the world manager come after the
+  towns ([planned](peoples-and-settlements.md#the-settlements), #381), then [the roads](#the-roads) (#382). A building generator and the world manager come after the
   terrain. Of the terrain, the coarse map and the
   [detailed ground](#the-detailed-ground) below are built (#265, #266, #273), and
   so are the painted [regions](#the-grounds-regions) for
@@ -123,6 +123,19 @@ and why, is in [Peoples and settlements](peoples-and-settlements.md). The code i
   sea, a lake or a river, more than half of its footprint is under water, two
   footprints overlap, or a kind or a people is unknown.
 
+`roads` in the layout says only what the land can't tell of [the roads](#the-roads); the code is
+[`road_plan.py`](../../tools/worldgen/road_plan.py). Each entry has:
+
+| Field | What it is |
+|---|---|
+| `between` | The ids of two settlements: there is a road from the one to the other. |
+| `through` | Optional: points `[x, z]` that it passes, in that order. |
+| `never` | Optional, `true`: no road goes straight from the one to the other. With a single settlement in `between`, none goes there at all. |
+| `about` | Optional: why. |
+
+There are two: Mossbrook's road over the South Pass, and no path to Hollowheart. As the settlements,
+they erode nothing again.
+
 ### The coarse map
 
 ```sh
@@ -146,7 +159,8 @@ at 16 m a pixel (1024 × 1024; `--pixel` changes it):
   are), lake, pass (with the points of its line), fixed
   point and settlement as data.
 - **The previews**: `relief.png`, `biomes.png` with a legend, `overview.png`
-  with the settlements, a mark for each kind, `features.png` with every feature's name
+  with the settlements, a mark for each kind, and the roads by their importance (once the detailed ground is
+  built with these settlements), `features.png` with every feature's name
   and id, both with a kilometre grid, and `summary.txt`.
 
 How it works, and what later steps can count on:
@@ -199,7 +213,7 @@ pending where numpy is missing, as it may be in CI.
 ### The detailed ground
 
 ```sh
-tools/worldgen/build_ground.py                # the whole continent: 12 to 14 minutes, or 3 when only the brooks changed
+tools/worldgen/build_ground.py                # the whole continent: 13 to 14 minutes, or 3 to 4 when only the brooks, the settlements or the roads changed
 tools/worldgen/check_ground.py                # is it right? 20 s
 tools/worldgen/build_ground.py --only x3z3    # one tile, to look at a change (repeatable)
 ```
@@ -219,6 +233,7 @@ and writes into `world_build/ground/` (gitignored, 1 GB):
   and how deep the river is there (`river_columns` names them); the last number, `bank`,
   is how many metres from the line the ground is above the water on both sides. It also has
   [the brooks](#the-brooks), whose points are in **`streams.npy`**.
+- **`roads.json`** and **`roads.npy`**: [the roads](#the-roads), and a point of each every 2 m.
 - **`drained_<tile>.npy`** and **`wetness_<tile>.npy`**, as large as the heights: how much water
   runs through each place, and how wet it is. See [Drainage and wetness](#drainage-and-wetness).
 - **The previews**: `relief.jpg` and `slope.jpg` of the continent at 8 m a
@@ -253,19 +268,22 @@ How it works (`erode.py`, `waters.py`, `courses.py`, `tiles.py` and `runoff.py` 
   it, so the coast is where the coarse map has it. A large river gets a
   [valley of its own](#large-rivers).
 - **The brooks come last** (#291), over the whole continent at once: see [below](#the-brooks).
-- **Level plots for towns and roads** will go between the erosion and the water, in
+- **[The roads](#the-roads) are laid after the brooks** (#382), on the finished ground.
+- **Level plots for towns** can go between the erosion and the water, in
   `shape_tile()`: a tile's eroded ground is kept in `eroded/`, so such a step
   doesn't have to erode it again.
 - **The same input gives the same bytes**, whatever the number of tiles at
   once. What was eroded from the same layout and tool is used again, so a build
-  that was stopped goes on where it was (`--force` erodes it anew), and a change to the brooks
+  that was stopped goes on where it was (`--force` erodes it anew), and a change to the brooks or the roads
   erodes nothing. `--only` erodes only those tiles. The brooks run over all of the ground, so they are
   laid anew over whatever is there, and a tile that was never eroded is as coarse as the continent:
   they are only right when all tiles are built. The tool and the check say
   which tiles are of an earlier layout or tool.
 - **Time and memory**, on the owner's machine: 8 min 15 s with five tiles at
   once and 16 GB, measured before #304. With that and three tiles at once it took 12 min 7 s, and the
-  brooks add about 1 minute: with everything eroded, a build takes 2 min 5 s and 4.5 GB. The
+  brooks add about 1 minute. The roads (#382) take 40 to 75 s more, nearly all of it to find the ways. With everything eroded, a
+  build takes 2 min 48 s to 3 min 39 s and 4.6 GB (2026-12-26, three at once, with other work on the machine; 2 min 5 s before
+  the roads). The
   pass over the continent takes 2 minutes of it and 6.3 GB, and each tile 3.1 GB.
   `--memory` (16 GB if not given) and `--jobs` set how many tiles it erodes at once.
 - **`check_ground.py`** checks what no gate does: every tile, the
@@ -276,7 +294,7 @@ How it works (`erode.py`, `waters.py`, `courses.py`, `tiles.py` and `runoff.py` 
   that each arm is under water from bank to bank down to the sea, that rivers have one level
   where they meet and part, without dry ground in it, that every [brook](#the-brooks) runs down
   between its banks to the water that it flows into and crosses no other, that every tile has its
-  drainage and wetness, that the fixed points are dry, that lakes
+  drainage and wetness, that [the roads](#the-roads) are right, that the fixed points are dry, that lakes
   hold their water and have no shoals (nothing under less than 0.6 m
   of water 56 m from the shore), the coast, that the highest peak is
   within 5 % of the coarse map's, that no place on the line of a pass is as steep as
@@ -586,6 +604,71 @@ Two layers of the whole continent, for what comes after: the paint of the ground
   much water comes down to a place against how steep it is there, and by how far and how high it is
   from water: up to 22 m away, and 1.2 m above it.
 
+#### The roads
+
+[`roads.py`](../../tools/worldgen/roads.py) lays a road network over the finished ground (#382), by the settings in
+[`data/world/roads.json`](../../data/world/roads.json). Nobody draws it: the land decides, and
+[the layout](#the-settlements) says only what the land can't.
+
+- **Which there are**: a city or town is joined to its nearest neighbours, unless one comes there already over
+  other roads in less than 1.45 times (`detour`) what the direct way costs. So every city and town on the same land can be
+  reached from every other. Gull Isle has no road: Gullwick is reached by ship (`by_ship`). A camp of
+  goblins gets a track from the nearest road, a grove of dryads a deer path, and a grove of fairies nothing:
+  no road comes within 45 m of one, or goes through any grove.
+- **Where they run**: the cheapest way over a grid of 8 m, in 16 directions. A metre costs more on a slope (twice as much
+  at 5.5 % along the road), in a wood, a marsh or snow, beside a river, and across water; there is a bit of noise in it, so
+  that they wind on a plain. **Where a road lies already it costs a third**, so roads run together and fork. The ways between
+  the cities are laid first. They keep 20 m from lakes and the sea, and away from the mouths of [caves](#a-cave).
+- **What they are**:
+
+  | Importance | Between | Steepest |
+  |---|---|---|
+  | `main` | cities, and the towns on the way from one to another | 12 % |
+  | `lesser` | the other towns | 15 % |
+  | `track` | a road and a camp | 22 % |
+  | `path` | a road and a grove of dryads | not levelled |
+
+  | Surface | Where | Width |
+  |---|---|---|
+  | `cobbles` | between a city of humans and a town at most 2.2 km from it | 5.4 or 4.4 m |
+  | `earth` | elsewhere, with two ruts | 5 or 3.8 m |
+  | `trail` | to a town or city of elves, unless it comes from a city with humans | 2.4 or 2 m |
+  | `track` | to a camp: mud, stones and ruts | 2.3 m |
+  | `deer_path` | to a grove of dryads | 1.6 m of trodden grass, with a bare line of half a metre in it |
+
+  The roads of gnomes are 0.78 times as wide. None can be narrower than 1.45 m, or the vertices couldn't say where it is.
+- **Across water**: every crossing is in `roads.json`, a `ford` or a `bridge` with its place (`at`), the `width` and `depth` of
+  the water, its level, how high the road is there, how long it is (`span`), and its `direction` in degrees from north over
+  east. A road turns square to the water: at least 45°, most of them over 80°. What can be waded is a ford (up to 3 m
+  wide and 0.4 m deep on a main road, 9 m and 0.75 m on a lesser one), the rest a bridge. **The bridges are not
+  built yet**, only marked: the road ends at the water's edge at the height of the deck. One of them, over the
+  Verdigris at Copperquay, crosses a river that ships sail (`ships`), so it has to open.
+- **How they lie in the land**: along its line a road follows the ground, smoothed, and never steeper than its limit; on
+  a slope that cuts or raises the ground by up to about 6 m (7.7 m at most, in a bank). Across, the road and 1.5 m
+  beside it are level, and banks go over into the land, at most 32° up and 24° down where they begin. Within a few
+  metres of water the ground stays as it is, so no bed is filled.
+- **They come after the brooks**, and not between the erosion and the water as the issue proposed: rain runs along a
+  levelled road, so the brooks would have flowed in the roads. Now a road knows every brook and crosses it squarely,
+  and all 847 brooks stay where they were.
+- **A road ends at the edge of a settlement's footprint**, or just past the river that lies there, as at Copperquay. Streets are for later.
+- **`roads.json`** has each stretch between two forks or settlements: `from`, `to`, `importance`, `surface`, `width`, `length` and
+  `crossings`. Its points are `count` rows of `roads.npy` from `first` on: x, z, height, width.
+- **How they are painted**: a [ground](#how-a-ground-is-mixed) for each surface, on every vertex up to 3.3 m beside it. The
+  vertices are 2 m apart, wider than a path, so the colour map's **red** says how far the middle of the road
+  is, in halves of its width up to 4, and the shader draws the edge between them, as with [the beds](#beds-banks-and-coasts).
+  Noise wears it away: grass grows into the road here, and there people walk beside it. Whatever else reads the grounds
+  near a road asks `GroundMix.across_road()` which of the two a place is, as the prints and what the wind blows do. Red was the warm tint of the land
+  until then; the shader makes that itself now. The [grass](#the-grass) stops at the road and is trodden short beside it.
+- **`check_ground.py`** checks that every town is reached, how steep each road and its ground are, that the ground lies at its height,
+  that none runs through a lake, a bed, a settlement or a grove, and that each place where it meets water is a ford or a bridge.
+- **As built** (2026-12-26): 124 km in 156 stretches, 38 km of them main roads, 75 km lesser ones, 9 km tracks and 2 km paths;
+  10 km are cobbles, 98 km earth and 6 km trail. They cross water at 146 fords and 28 bridges; 10 of the fords
+  and 16 of the bridges are over rivers. No main road is steeper than 12 %, no lesser one than 15 % and no track than 21 %.
+- **To look at them**: `--at ground_road_cobbles`, `ground_road_earth`, `ground_road_trail`, `ground_road_track` and `ground_road_deer_path` in
+  [the walk](#a-walk-on-the-continent). **The owner approved how they look**, and the cobbles, on 2026-12-26.
+
+Their tests, [`tests/assets/test_worldgen_roads.gd`](../../tests/assets/test_worldgen_roads.gd), settle the small island.
+
 #### The mountains
 
 Erosion alone took 130 m off the highest peak, and left smooth faces with
@@ -630,9 +713,9 @@ but the environment of the detailed ground, and Godot with the project imported:
 
 - **`terrain3d_<x>_<z>.res`**: a region of 256 × 256 vertices, 2 m apart, for
   each 512 × 512 m that is not all deeper than 40 m under the sea: 774 of the
-  1024. It holds the heights, which grounds lie where, a tint, and four numbers for the shader:
-  how damp a place is, how much loose soil and leaves gathered there, how many stones, and [how far the water
-  is](#beds-banks-and-coasts).
+  1024. It holds the heights, which grounds lie where, a shade, and five numbers for the shader:
+  how damp a place is, how much loose soil and leaves gathered there, how many stones, [how far the water
+  is](#beds-banks-and-coasts), and [how far the middle of a road](#the-roads).
 - **`terrain.json`**: the spacing, the size of a region, the names of the
   grounds by number, and which ground it was made from. It is written last: a
   folder without it is not whole.
@@ -661,12 +744,13 @@ lies over them, each over the ones before it:
 | `snow` | Above `snow_above`, but for slopes steeper than about 44 to 54° |
 | `boulders`, `river_stones`, `river_sand`, `mud_bed`, `leaf_mud`, `wadi` | The [beds](#beds-banks-and-coasts) of rivers, brooks and lakes, only under water; that of the sea is `beach` |
 | `gravel_bar`, `sand_bar`, `mud` | Banks: gravel, sand and mud beside [such beds](#beds-banks-and-coasts); mud on the coast of a marsh; and gravel in the rills |
+| `cobbles`, `road`, `trail`, `track`, `deer_path` | The [roads](#the-roads), each on both sides of its middle |
 
 - **The names are those of `painted`** in
   [`data/world/ground_mix.json`](../../data/world/ground_mix.json), and a ground's number
   is its place in that list (at most 32). They are kinds of ground, not textures: how one
   looks is [mixed](#how-a-ground-is-mixed) from several, and can change without a new
-  build. After a change to the list itself, build the regions again (a minute): until
+  build. After a change to the list itself, build the regions again (two minutes): until
   then the walk says so and doesn't start.
 - Terrain3D blends two grounds at each vertex. The two that weigh most there are used.
 - Of the land, 36 % is grassland, 12 % rock, 10 % the floor of woods (2 % of firs), 9 %
@@ -796,10 +880,10 @@ has a height only every 2 m. The line of the coast itself is smooth, also where 
 
 #### The ground's textures
 
-Thirty textures, in `assets/ground/`, made by
-[`tools/generate_grounds.py`](../../tools/generate_grounds.py) from CC0 scans (#277, #282, #305, #307).
+Thirty-one textures, in `assets/ground/`, made by
+[`tools/generate_grounds.py`](../../tools/generate_grounds.py) from CC0 scans (#277, #282, #305, #307, #382).
 Each is two tiles of 1024 × 1024: colour with height, and normal with roughness.
-Terrain3D can have 32, so there is room for two more.
+Terrain3D can have 32, so there is room for one more.
 
 | For | Textures |
 | --- | -------- |
@@ -811,9 +895,10 @@ Terrain3D can have 32, so there is room for two more.
 | Woods | small leaves; large brown leaves; needles; moss; roots with needles |
 | Rivers and coasts | gravel; round pebbles; large round cobbles; shingle of small pebbles; smooth wet mud; coarse wet sand with stones |
 | Snow | soft snow; lumpy snow |
+| Roads | cobbles |
 
-**The first 26 are `approved`**, by the owner on 2026-12-25, as only the owner approves them; the last four, for beds,
-banks and coasts (#307), are still `draft`. The eight
+**The first 26 are `approved`**, by the owner on 2026-12-25, as only the owner approves them, and so are the cobbles of
+the paved roads (#382), on 2026-12-26; the four for beds, banks and coasts (#307) are still `draft`. The eight
 textures before these, painted by a script in dabs of paint (#267), were not approved, and are gone:
 their blades of grass were longer than an arm, and their tiles showed as squares.
 
@@ -903,7 +988,10 @@ grass stands on it, and `tufts` that it stands in [tufts](#tufts-on-the-other-gr
 is the kind that stands in a closed cover of grass on wet banks. `bed` above 0 says
 that it lies only [in the water](#beds-banks-and-coasts). `tracks` is the kind of [print](#tracks-in-snow-and-sand) that
 feet leave in it, and `tracks_wet` that where the sea keeps it wet; without them they leave none.
-`loose` is what [lies loose](#glints-and-what-the-wind-blows) on it, glints and blows; without it nothing does. The settings of a family:
+`loose` is what [lies loose](#glints-and-what-the-wind-blows) on it, glints and blows; without it nothing does.
+`road` is the usual width in metres of [a road](#the-roads), and `worn` where
+that is worn to the bare ground: how far from its middle and how wide, as parts of half its width, and how
+many metres deep. There, and only there, the ground is as `bare` as it says. The settings of a family:
 
 | Setting | What it does |
 | ------- | ------------ |
@@ -1224,7 +1312,8 @@ walk and in the game.
 | Wet sand: the beach by the sea, sand banks in rivers | 1.3 cm, sharp, with heel, ball and toes; darker and smoother | 4 minutes, or until a wave comes | nothing |
 
 Rock, soil, grassland and the hard ground in the desert take none. Where two grounds meet a print gets as much shallower as
-there is less of the soft one, and on a stone or a crust in the sand there is hardly any of it.
+there is less of the soft one, and on a stone or a crust in the sand there is hardly any of it. [A road](#the-roads) is trodden firm: it
+takes none, and right beside it the snow or the sand takes all.
 
 - **Where a foot comes down is read from the bones**, not from the clip: `Footfalls`
   ([`footfalls.gd`](../../scripts/world/footfalls.gd)) sees the ball of a foot come to the ground and stay behind as the body goes on, and lift again. So a

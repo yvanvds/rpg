@@ -165,6 +165,39 @@ func test_other_grounds_take_none() -> void:
 		_tracks.free()
 		_player.free()
 
+## A road over the snow and the sand (#382), from north to south at x 121, as tools/worldgen/paint.py paints one: it is half
+## of what the maps say up to 3.3 m beside it, and the red of the colour says where its edge is.
+func test_a_road_takes_none_and_the_ground_beside_it_all() -> void:
+	const ROAD_X := 121.0
+	var region := _terrain.data.get_region(Vector2i.ZERO)
+	var control := region.control_map
+	var colour := region.color_map
+	var ids := GroundMix.grounds()
+	var half := GroundMix.roads()[ids.find("cobbles")]
+	region.control_map = control.duplicate()
+	region.color_map = Image.create_empty(SIDE, SIDE, false, Image.FORMAT_RGBA8)
+	region.color_map.fill(Color(1.0, 0.5, 1.0, 0.5))
+	for z in SIDE:
+		for x in SIDE:
+			var from := x * SPACING - ROAD_X
+			region.color_map.set_pixel(x, z, Color(0.5 + 0.5 * clampf(from / half / GroundMix.NO_ROAD, -1.0, 1.0), 0.5, 1.0, 0.5))
+			if absf(from) < half + 3.3:
+				var land := Terrain3DUtil.get_base(Terrain3DUtil.as_uint(control.get_pixel(x, z).r))
+				var both := Terrain3DUtil.enc_base(land) | Terrain3DUtil.enc_overlay(ids.find("cobbles")) | Terrain3DUtil.enc_blend(128)
+				region.control_map.set_pixel(x, z, Color(Terrain3DUtil.as_float(both), 0, 0))
+	_terrain.data.update_maps()
+	await _start("snow")
+	for ground: String in ["snow", "desert"]:
+		for side: float in [-1.0, 1.0]:
+			var beside: Array = _tracks.ground_at(_on(ground, ROAD_X + side * (half + 0.4)))
+			assert_eq(_tracks.ground_at(_on(ground, ROAD_X + side * (half - 0.4)))[1], 0.0, "none on the stones over " + ground)
+			assert_eq(beside, _tracks.ground_at(_on(ground, 60.0)), "right beside them as anywhere: " + ground)
+			assert_almost_eq(beside[1], 1.0, 0.001)
+	region.control_map = control
+	region.color_map = colour
+	_terrain.data.update_maps()
+
+
 
 func test_each_ground_has_prints_of_its_own_kind() -> void:
 	var mix := GroundMix.read()
