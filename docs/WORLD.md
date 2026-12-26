@@ -13,7 +13,7 @@ elves, dwarves, humans and gnomes have long lived side by side. High fantasy
 first, steampunk second: steam engines and brass gadgets are new, rare and much
 talked about.
 
-Long ago the **Elder Pact** bound the forest spirits to guard the land in
+Long ago the **Elder Pact** bound the forest spirits, the dryads, to guard the land in
 return for respect. Forty years ago the gnome tinkerers of **Gearhaven**
 learned to fire their boilers with **ember-crystal**, a glowing stone found
 deep under old forests. Digging it out drives the spirits away. That is the
@@ -24,10 +24,10 @@ told with both whimsy and sadness.
 
 ![The continent, with its cities, towns, camps and groves](images/world_overview.jpg)
 
-The first draft of the whole realm (#245), with the rivers of #303, for the owner to
-comment on: about
-16 × 16 km, with ocean all round it. The names are working names, and nobody in
-the game knows them yet. It is laid out in
+The whole realm (#245), with the rivers of #303: about 16 × 16 km, with ocean all
+round it. The owner approved this map on 2026-12-26. Of its names, people in the game
+know the cities and what lies beside them, and those round Mossbrook
+([What people know](#what-people-know)). It is laid out in
 [`data/world/layout.json`](../data/world/layout.json); how that works is in
 [World building](design/world-building.md#the-continent). A second map has
 [the name and id of every feature](images/world_features.jpg).
@@ -58,8 +58,8 @@ the game knows them yet. It is laid out in
 
 ### Cities, towns, camps and groves
 
-They are planned on the map (#381), for the owner to judge; only Mossbrook is
-built, as [a map of its own](#the-map). Each has its people, its footprint and the
+They are planned on the map (#381), which the owner approved on 2026-12-26; only
+Mossbrook is built, as [a map of its own](#the-map). Each has its people, its footprint and the
 reason why it is there in the layout. How the peoples live is in
 [Peoples and settlements](design/peoples-and-settlements.md).
 
@@ -135,8 +135,9 @@ Each NPC knows only the lore in its own scopes
 | Scope | Kind | Entries | Held by |
 |---|---|---|---|
 | `mossbrook` | place | the village and its places above, the Elderwood (`elderwood`) | all four: common |
-| `elderwood` | place | `elderwood`, the Elder Pact (`elder_pact`), the forest spirits (`forest_spirits`), the old grove (`old_grove`) | Elowen: common |
-| `gearhaven` | place | Gearhaven (`gearhaven`), the gnome city of steam, many days down the river | Fizzwick: common; the others: rumour |
+| `aerendel` | place | the six cities, with their peoples and places (`cities`); how the peoples live, goblins, dryads and fairies among them (`peoples`) | all four: common |
+| `elderwood` | place | `elderwood`, the Elder Pact (`elder_pact`), the forest spirits, who are the dryads (`forest_spirits`), the old grove (`old_grove`) | Elowen: common |
+| `gearhaven` | place | Gearhaven (`gearhaven`), the gnome city of steam, two days' walk down the river | Fizzwick: common; the others: rumour |
 | `smithing` | trade | `tempering`, `iron_and_steel` | Brannoc: deep |
 | `mining` | trade | ember-crystal (`ember_crystal`) | Brannoc: common |
 | `herbalism` | trade | herbal remedies (`remedies`), `glowcaps` | Elowen: deep |

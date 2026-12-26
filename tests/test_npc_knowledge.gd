@@ -114,10 +114,10 @@ func test_the_brain_passes_the_players_line_and_the_recent_lines() -> void:
 
 func test_each_mossbrook_npc_has_its_common_entries_and_none_outside_its_scopes() -> void:
 	var expected := {
-		"brannoc": ["elderwood", "ember_crystal"],
-		"elowen": ["elder_pact", "elderwood", "forest_spirits", "old_grove"],
-		"fizzwick": ["council", "elderwood", "gearhaven"],
-		"marta": ["council", "elderwood"],
+		"brannoc": ["cities", "elderwood", "ember_crystal", "peoples"],
+		"elowen": ["cities", "elder_pact", "elderwood", "forest_spirits", "old_grove", "peoples"],
+		"fizzwick": ["cities", "council", "elderwood", "gearhaven", "peoples"],
+		"marta": ["cities", "council", "elderwood", "peoples"],
 	}
 	assert_eq(_game.npc_ids(), expected.keys())
 	var every_name := PackedStringArray(_game.lore_entries.values().map(

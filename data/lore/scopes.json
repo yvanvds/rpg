@@ -1,6 +1,11 @@
 {
 	"scopes": [
 		{
+			"id": "aerendel",
+			"kind": "place",
+			"name": "Aerendel"
+		},
+		{
 			"id": "mossbrook",
 			"kind": "place",
 			"name": "Mossbrook"

@@ -1,0 +1,15 @@
+{
+	"id": "peoples",
+	"name": "the peoples",
+	"aliases": [
+		"goblins",
+		"goblin",
+		"fairies",
+		"fairy"
+	],
+	"scopes": [
+		"aerendel"
+	],
+	"summary": "Goblins live in camps, dryads in groves.",
+	"text": "Elves, dwarves, humans and gnomes live in cities and towns, and the towns are the most mixed. Goblins are people like any other, and not evil. They live in tribes, without cities, and each tribe moves between two or three camps. Dryads and fairies are tribal too, and live in groves, the fairies in small ones, some in unexpected places. Some dryads live at the edge of a town, as ordinary people. Now and then a goblin or a fairy lives in a city."
+}
