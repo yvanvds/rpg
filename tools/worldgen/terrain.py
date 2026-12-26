@@ -43,10 +43,12 @@ AREA_FADE = 600.0
 LAKE_MARGIN = 300.0
 ROLLING = 75.0  # metres: the relief of open land
 DUNES = 16.0  # metres: the relief of a desert
+# Metres inside the edge of a marsh over which the ground comes down to it, and its own relief.
+MARSH_FADE, MARSH_ROLL = 350.0, 1.2
 
 NO_WATER, SEA, LAKE, RIVER = 0, 1, 2, 3
 WATER = ["none", "sea", "lake", "river"]
-BIOMES = ["sea", "lake", "grassland", "plains", "heath", "forest", "desert", "rock", "snow"]
+BIOMES = ["sea", "lake", "grassland", "plains", "heath", "forest", "desert", "rock", "snow", "marsh"]
 BIOME = {name: i for i, name in enumerate(BIOMES)}
 
 
@@ -195,16 +197,29 @@ class World:
         hills *= 0.3 + 0.7 * np.clip(0.5 + 0.9 * fractal(x, z, seed, "hills", 1100.0, 6), 0.0, 1.0)
         peaks *= swell * (0.3 + 0.7 * ridged(x, z, seed, "mountains", 1500.0, 7))
         fade = smoothstep(shore / SHORE)
-        height = self._cut(base + (rolling + dunes + hills + peaks) * fade + self.sea_level)
+        marshes = self._marshes()
+        height = self._cut(base + (rolling + dunes + hills + peaks) * fade + self.sea_level, marshes)
         # Metres that the ranges add, after the cuts: the erosion lifts them (erode.py).
-        self.ranges = np.where(self.land, height - self._cut(base + (rolling + dunes + hills) * fade + self.sea_level), 0.0)
+        self.ranges = np.where(self.land, height - self._cut(base + (rolling + dunes + hills) * fade + self.sea_level, marshes), 0.0)
         lowest_land, highest_sea = self.sea_level + 0.5, self.sea_level - 0.5
         self.height = np.where(self.land, np.maximum(height, lowest_land),
                                np.minimum(self.sea_level - SEA_DEPTH * _rise(-shore / SEA_FALL), highest_sea))
 
-    def _cut(self, height):
-        """[height] with the passes and the river valleys cut into it."""
+    def _marshes(self):
+        """Of each marsh: (how much each pixel is in it, 0 to 1; how high the ground is there)."""
+        found = []
+        for feature in of_type(self.layout, "marsh"):
+            inside = self._inside(feature)
+            self.covers[feature["id"]] = inside > 0
+            roll = MARSH_ROLL * fractal(self.x, self.z, self.seed, "marsh", 260.0, 4)
+            found.append((smoothstep(inside / MARSH_FADE), feature["height"] + roll))
+        return found
+
+    def _cut(self, height, marshes):
+        """[height] with the passes and the river valleys cut into it, and lowered to the [marshes]."""
         depth = np.zeros_like(height)
+        for share, floor in marshes:
+            depth = np.maximum(depth, np.maximum(height - floor, 0.0) * share)
         for feature in of_type(self.layout, "pass", "river"):
             if feature["type"] == "pass":
                 width, line = feature["width"], [[*p, feature["height"]] for p in feature["line"]]
@@ -264,8 +279,18 @@ class World:
         features = of_type(self.layout, "river")
         # So a source stays in its lake or its valley.
         starts = [self.bent_cell(feature["source"]) for feature in features]
+        ways = {feature["id"]: self._cells_along(feature["course"]) for feature in features if "arm_of" in feature}
+        for feature in features:
+            places = [feature[key] for key in ("ships_from",) if key in feature]
+            places += [arm["source"] for arm in features if arm.get("arm_of") == feature["id"]]
+            if places:
+                # From the first of them on it keeps to its course too.
+                way = self._cells_along(feature["course"])
+                line = np.array([self.place_of(cell) for cell in way])
+                first = min(int(np.argmin(np.hypot(*(line - self.place_of(self.bent_cell(place))).T))) for place in places)
+                ways[feature["id"]] = way[first:]
         self.rivers = rivers.trace_all(features, starts, rivers.Tracer(
-            self.height, self.water, self.lake_levels, self.sea_level, self.valleys))
+            self.height, self.water, self.lake_levels, self.sea_level, self.valleys), ways)
         courses.lay_all(self, self.rivers)
         self.water_kind = np.where(self.water == rivers.SEA, SEA, np.where(self.water > 0, LAKE, NO_WATER))
         self.water_level = np.where(self.water == rivers.SEA, self.sea_level, np.nan)
@@ -274,12 +299,30 @@ class World:
         for river in self.rivers:
             mask = np.zeros(self.height.shape, bool)
             for point in river.line:
-                at, level = self.cell_of(point), point[courses.LEVEL]
-                if self.water[at] == 0:
-                    mask[at] = True
-                    self.water_kind[at] = RIVER
-                    self.water_level[at] = np.fmin(self.water_level[at], level)
+                for at in self._cells_within(point, point[courses.WIDTH] / 2):
+                    if self.water[at] == 0:
+                        mask[at] = True
+                        self.water_kind[at] = RIVER
+                        self.water_level[at] = np.fmin(self.water_level[at], point[courses.LEVEL])
             self.covers[river.feature["id"]] = mask
+
+    def _cells_along(self, line):
+        """The pixels along a line of the layout, side by side, where the bending puts it."""
+        places = [(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t) for a, b in zip(line, line[1:]) for t in np.arange(0.0, 1.0, 0.125)]
+        found = []
+        for cell in (self.bent_cell(place) for place in [*places, line[-1]]):
+            found += rivers.between(found[-1], cell, self.size)[1:] if found else [cell]
+        return found
+
+    def _cells_within(self, point, reach):
+        """(row, column) of the pixel that holds [x, z], and of those whose middle is within [reach] metres."""
+        row, column = self.cell_of(point)
+        yield row, column
+        more = int(reach / self.pixel + 0.5)
+        for r in range(max(row - more, 0), min(row + more + 1, self.size)):
+            for c in range(max(column - more, 0), min(column + more + 1, self.size)):
+                if (r, c) != (row, column) and (self.x[r, c] - point[0]) ** 2 + (self.z[r, c] - point[1]) ** 2 <= reach * reach:
+                    yield r, c
 
     # -- Names and biomes --------------------------------------------------
 
@@ -297,7 +340,7 @@ class World:
     def _choose_biomes(self):
         biome = np.full(self.height.shape, BIOME["grassland"], np.uint8)
         # Each of these goes over the ones before it.
-        for kind, name in (("flatland", "plains"), ("hills", "heath"), ("desert", "desert"), ("forest", "forest")):
+        for kind, name in (("flatland", "plains"), ("hills", "heath"), ("desert", "desert"), ("forest", "forest"), ("marsh", "marsh")):
             for feature in of_type(self.layout, kind):
                 biome[self.covers[feature["id"]]] = BIOME[name]
         ragged = self.height + 60.0 * fractal(self.x, self.z, self.seed, "snow_line", 500.0, 4)

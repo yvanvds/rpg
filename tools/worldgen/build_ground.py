@@ -25,7 +25,10 @@ world_build/ground/:
 
 The same input gives the same bytes, whatever --jobs. Then run check_ground.py.
 
-Exit codes: 0 done, 1 the layout is wrong (one line for each problem), 2 bad
+It does not know rivers for ships and rivers with arms yet (#304): it stops at a layout
+that has them, before it writes anything.
+
+Exit codes: 0 done, 1 the layout is wrong or has such a river (one line for each), 2 bad
 usage, or the environment is missing.
 """
 
@@ -219,6 +222,13 @@ def build(args, layout, world, parser):
     print(f"Written to {folder}: {', '.join(asked) if args.only else f'{len(names)} tiles'}")
 
 
+def not_yet(layout):
+    """What this cannot build yet: the rivers for ships and the arms of a delta (#303)."""
+    return [f"{layouts.label(feature)}: the detailed ground cannot have {what} yet (#304)"
+            for feature in layouts.of_type(layout, "river")
+            for field, what in (("ships_from", "a river for ships"), ("arm_of", "an arm of a river")) if field in feature]
+
+
 def main():
     parser = argparse.ArgumentParser(prog=PROG, description="Builds the detailed ground of the world from its layout spec.")
     parser.add_argument("--spec", default=os.path.join(build_world.REPO, "data", "world", "layout.json"), help="the layout")
@@ -233,6 +243,8 @@ def main():
         parser.error("--jobs must be at least 1")
     try:
         layout = layouts.load(args.spec)
+        if not_yet(layout):
+            raise layouts.LayoutError(not_yet(layout))
         world = terrain.World(layout, erode.COARSE)
     except layouts.LayoutError as error:
         for problem in error.problems:

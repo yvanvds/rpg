@@ -24,7 +24,8 @@ told with both whimsy and sadness.
 
 ![The continent, with the name and id of every feature](images/world_overview.jpg)
 
-The first draft of the whole realm (#245), for the owner to comment on: about
+The first draft of the whole realm (#245), with the rivers of #303, for the owner to
+comment on: about
 16 × 16 km, with ocean all round it. The names are working names, and nobody in
 the game knows them yet. It is laid out in
 [`data/world/layout.json`](../data/world/layout.json); how that works is in
@@ -40,12 +41,18 @@ the game knows them yet. It is laid out in
   south, and the village's road crosses them by the **South Pass**. East of it
   lies **Mirrormere**, the great lake, whose river joins the Moss.
 - **Downstream**, the Moss falls through a gorge in the **Gear Hills**, the
-  ground meant for Gearhaven, and reaches the sea past the **Southwood**.
+  ground meant for Gearhaven. From there on it is a great river that ships can
+  sail. It reaches the sea past the **Southwood**, in a delta of four arms
+  between the low islands of the **Moss Fens**.
 - **The flatlands** are the **Goldmead** in the west, round the shallow lake
   **Reedwater**, and the **Long Acres** in the east.
 - **The east** has a second range, the **Ironback**, with the **Eastern Downs**
   before it. In its lee, in the south-east, lies the desert, the **Ochre
-  Waste**, with one lake, the **Glasswater**.
+  Waste**, with one lake, the **Glasswater**. Round it runs the **Verdigris**,
+  the other river for ships, from the Ironback to the south coast.
+- **Smaller rivers** run to every coast: the **Rime**, the **Skerry Water** and
+  the **Hoarwash** to the north, the **Slate River** to the east, the **Hazel**
+  to the west and the **Sedge** to the south-west.
 - **Gull Isle** lies off the south coast.
 
 No cities or towns are placed yet, except Mossbrook.

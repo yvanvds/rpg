@@ -19,10 +19,12 @@ LAND_COLOURS = [(0, (126, 154, 98)), (60, (147, 170, 108)), (140, (186, 184, 126
                 (430, (150, 125, 100)), (620, (156, 148, 142)), (800, (240, 240, 240))]
 SEA_COLOURS = [(-120, (38, 74, 104)), (-60, (58, 104, 134)), (0, (120, 168, 182))]
 WATER_COLOUR = (52, 108, 150)
+# Where ships can sail a river, and the dashes along its middle: so many metres, and as many between.
+SHIPS_COLOUR, SHIPS_LINE, SHIPS_DASH = (24, 62, 116), (236, 226, 190), 110.0
 BIOME_COLOURS = {
     "sea": (62, 106, 136), "lake": WATER_COLOUR, "grassland": (158, 184, 112), "plains": (214, 203, 128),
     "heath": (164, 146, 110), "forest": (62, 104, 66), "desert": (226, 180, 112), "rock": (134, 128, 124),
-    "snow": (246, 246, 248),
+    "snow": (246, 246, 248), "marsh": (92, 140, 128),
 }
 INK, PAPER = (34, 28, 22), (250, 244, 228)
 MARK = (176, 32, 28)
@@ -61,12 +63,27 @@ class Canvas:
         return (x + half) * self.scale, (z + half) * self.scale
 
     def _rivers(self):
+        # As wide as they are, and a pixel more on each side, or the small ones would not show.
+        # They end where the sea begins.
+        points = {river: [(*self.at(point[courses.X], point[courses.Z]), 1.0 + point[courses.WIDTH] * self.scale / 2)
+                          for point in river.line if self.world.water[self.world.cell_of(point)] != terrain.rivers.SEA]
+                  for river in self.world.rivers}
         for river in self.world.rivers:
-            # Wider than they are, or most would not show.
-            points = [(*self.at(point[courses.X], point[courses.Z]), 1.0 + 0.09 * point[courses.WIDTH]) for point in river.line]
-            for (ax, ay, wide), (bx, by, _) in zip(points, points[1:]):
-                self.draw.line([(ax, ay), (bx, by)], fill=WATER_COLOUR, width=round(2 * wide))
-                self.draw.ellipse([bx - wide, by - wide, bx + wide, by + wide], fill=WATER_COLOUR)
+            self._stroke(points[river], WATER_COLOUR)
+        for river in self.world.rivers:
+            if river.ships_from is not None:
+                self._stroke(points[river][river.ships_from:], SHIPS_COLOUR)
+        every = round(SHIPS_DASH / courses.STEP)
+        for river in self.world.rivers:
+            if river.ships_from is not None:
+                ways = [(x, y) for x, y, _ in points[river][river.ships_from:]]
+                for i in range(every // 2, len(ways) - every, 2 * every):
+                    self.draw.line(ways[i:i + every], fill=SHIPS_LINE, width=2)
+
+    def _stroke(self, points, colour):
+        for (ax, ay, wide), (bx, by, _) in zip(points, points[1:]):
+            self.draw.line([(ax, ay), (bx, by)], fill=colour, width=round(2 * wide))
+            self.draw.ellipse([bx - wide, by - wide, bx + wide, by + wide], fill=colour)
 
     def text(self, xy, text, size, fill, anchor="mm"):
         self.draw.text(xy, text, font=_font(size), fill=fill, anchor=anchor, stroke_width=3, stroke_fill=PAPER)
@@ -84,6 +101,17 @@ class Canvas:
                                 fill=INK if i == 0 else PAPER, outline=INK)
         for i in range(3):
             self.draw.text((x + i * length / 2, y - 6), f"{i} km" if i else "0", font=_font(24), fill=INK, anchor="mb")
+
+
+    def ships_key(self):
+        """What the colour of a ship river means, beside the scale bar."""
+        if all(river.ships_from is None for river in self.world.rivers):
+            return
+        x, y = 60, WIDTH - 154
+        self.draw.rectangle([x - 16, y - 34, x + 2000 * self.scale + 60, y + 18], fill=PAPER, outline=INK)
+        self.draw.rectangle([x, y - 18, x + 70, y + 2], fill=SHIPS_COLOUR)
+        self.draw.line([(x + 10, y - 8), (x + 60, y - 8)], fill=SHIPS_LINE, width=2)
+        self.draw.text((x + 86, y - 8), "ships can sail here", font=_font(28), fill=INK, anchor="lm")
 
 
 def _font(size):
@@ -142,6 +170,10 @@ def _anchor(world, feature):
         length = max((x * x + z * z) ** 0.5, 1.0)
         out = 1.0 + 700.0 / length
         return x * out, z * out
+    if "arm_of" in feature:
+        # The arms of a river lie close together: at their mouths there is room.
+        line = next(river.line for river in world.rivers if river.feature is feature)
+        return float(line[-1, courses.X]), float(line[-1, courses.Z])
     mask = world.features == terrain.feature_number(feature)
     if not mask.any():
         mask = world.covers[feature["id"]]
@@ -160,6 +192,13 @@ def _names(canvas):
         x, y = canvas.at(*point["at"])
         canvas.text((x - 16, y), point["name"], 36, MARK, "rm")
         taken += [canvas.draw.textbbox((x - 16, y), point["name"], font=_font(36), anchor="rm"), (x - 12, y - 12, x + 12, y + 12)]
+    # Where ships sail, and the arms of a river, stay clear.
+    for river in canvas.world.rivers:
+        shown = river.line[river.ships_from:] if river.ships_from is not None else river.line if river.arm_of else []
+        for point in shown[::10]:
+            (x, y), wide = canvas.at(*point[:2]), 3 + point[courses.WIDTH] * canvas.scale / 2
+            taken.append((x - wide, y - wide, x + wide, y + wide))
+    taken.append((0, WIDTH - 190, 380, WIDTH))  # the scale bar and the key
     order = {"mountains": 0, "coast": 1, "lake": 2, "pass": 3}
     for feature in sorted(canvas.world.layout["features"], key=lambda f: (order.get(f["type"], 4), f["id"])):
         place = _anchor(canvas.world, feature)
@@ -174,7 +213,7 @@ def _names(canvas):
             angle, away = step * 2.399963, 5.0 * step ** 0.6
             cx, cy = x + away * 1.5 * np.cos(angle), y + away * np.sin(angle)
             box = (cx - width, cy - 24, cx + width, cy + 32)
-            if all(box[2] < t[0] or box[0] > t[2] or box[3] < t[1] or box[1] > t[3] for t in taken):
+            if box[3] < WIDTH and all(box[2] < t[0] or box[0] > t[2] or box[3] < t[1] or box[1] > t[3] for t in taken):
                 break
         taken.append(box)
         colour = NAME_COLOURS.get(feature["type"], INK)
@@ -187,10 +226,12 @@ def _names(canvas):
 def write_previews(world, out, docs_image=None):
     relief = Canvas(world, _relief(world))
     relief.scale_bar()
+    relief.ships_key()
     relief.image.save(os.path.join(out, "relief.png"))
     biomes = Canvas(world, _biomes(world))
     _legend(biomes)
     biomes.scale_bar()
+    biomes.ships_key()
     for point in world.layout["fixed_points"]:
         biomes.point_mark(point)
     biomes.image.save(os.path.join(out, "biomes.png"))
@@ -199,6 +240,7 @@ def write_previews(world, out, docs_image=None):
     _grid(overview)
     _names(overview)
     overview.scale_bar()
+    overview.ships_key()
     overview.image.save(os.path.join(out, "overview.png"))
     if docs_image:
         overview.image.resize((DOCS_WIDTH, DOCS_WIDTH), Image.LANCZOS).save(docs_image, quality=88)

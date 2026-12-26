@@ -62,15 +62,29 @@ continent. `WorldData` does not read it; the tool below does, and checks it.
 | `flatland` | area | Calms the ground. Plains: farmland. |
 | `desert` | area | Low dunes, and desert. |
 | `forest` | area | Forest; the ground stays as it is. |
+| `marsh` | area, `height` | Brings the ground down to about that height, within 350 m of its edge. Marsh. |
 | `lake` | area, `depth` | A lake, level with the lowest ground on its shore. |
 | `pass` | `line`, `width`, `height` | Cuts a way through hills or mountains, down to that height. |
-| `river` | `source`, and optionally `course` and `valley` | A river from there down to a lake or the sea. |
+| `river` | `source`, and optionally `course` and `valley`, `joins`, `ships_from` and `ship_width`, `arm_of` and `share` | A river from there down to a lake, the sea or another river. |
 
 - **A river finds its own way** downhill from its `source`. With a source in a
   lake it is that lake's outflow. A `course`, points `[x, z, height]` that never
   rise, makes it go somewhere: it cuts a valley, `valley` metres wide, down to
   those heights, and the river stays in it. The heights should be lower than
   the ground round them; where the ground is lower already they do nothing.
+- **A tributary** `joins` the river with that id: it ends there, and it is an error when it
+  doesn't get there. Without `joins` the tool finds out by itself where rivers meet, and
+  the shorter one joins the longer one; but a tributary with a `course` needs it, because
+  its valley ends at the other river.
+- **A river for ships** (#303) has `ships_from`, the place `[x, z]` from where they can sail
+  it, and `ship_width`, how wide it is there and how wide at the coast, before its mouth
+  opens (`[110, 150]`). It must end in the sea. From that place on it keeps to its `course`,
+  apart from its bends, so it needs one.
+- **An arm** is a river that leaves another: `arm_of` is the id of that one, `share` how much
+  of all its water the arm takes, 0 to 1, and `source` where it leaves. What the arms leave
+  goes on under the river's own name. An arm keeps to its `course` too, and needs one; it
+  has no arms itself. Three arms or more that reach the sea, the river itself included, are
+  a delta. The land between them is a `marsh`.
 - **Shapes are bent by noise**, by about 250 m and at most 640 m, so
   nothing looks drawn with a ruler. Within 1.5 km of a fixed point that
   fades out, to nothing at the point itself, so what lies beside it in the
@@ -79,7 +93,8 @@ continent. `WorldData` does not read it; the tool below does, and checks it.
 A spec that is wrong fails with a line for each problem, naming the feature: a
 type or field it doesn't know, a point outside the world, a fixed point under
 water, land at the edge of the world, a course that goes uphill, lakes too
-close together, and so on.
+close together, a tributary that doesn't reach its river, arms that take all the water,
+and so on.
 
 ### The coarse map
 
@@ -120,7 +135,13 @@ How it works, and what later steps can count on:
   In a hollow it rises to the lowest rim and cuts through it; so its water
   level, in `water_level` and `map.json`, never rises, and may lie below the
   ground (`deepest_cut`). The detailed ground has the bed cut there.
-- Where rivers meet, the shorter one joins the longer one.
+- Where rivers meet, the shorter one joins the longer one, unless the layout says which
+  one it `joins`.
+- **`water` has a river as wide as it is**, where that is more than a pixel. In `map.json` a
+  river also has `arm_of`, `share` and `ships_from`: the number of its first point where
+  ships can sail, or null.
+- **In the previews** the rivers are as wide as they are, plus 8 m on each side so that the
+  small ones show. Where ships can sail they are dark, with dashes along the middle.
 - **They start small, grow and wind**: see [The rivers](#the-rivers).
 - **Biomes** come from the areas, forest over desert over hills over flatland,
   and grassland elsewhere; rock and snow come from the height.
@@ -135,9 +156,16 @@ tools/worldgen/build_world.py
 tools/worldgen/check_world.py    # rivers, features, Mossbrook's surroundings
 ```
 
+Of the rivers it checks that each runs down, on the ground, to the water it ends in; that
+none crosses itself or another, runs into the water of one it doesn't meet, or comes within
+40 m of a fixed point; that a river for ships is at least 100 m wide and 4 m deep from
+`ships_from` to the sea and falls at most 6 m in a kilometre; that no river gets narrower
+but where an arm leaves it; and that a delta has three arms or more, which reach the sea
+and carry together what the river had.
+
 The tool's own tests,
 [`tests/assets/test_worldgen.gd`](../../tests/assets/test_worldgen.gd), build a small
-made-up world. They run when something in `tools/worldgen/` changes, and are
+made-up world, and another with a river for ships and its delta. They run when something in `tools/worldgen/` changes, and are
 pending where numpy is missing, as it may be in CI.
 
 ### The detailed ground
@@ -147,6 +175,10 @@ tools/worldgen/build_ground.py                # the whole continent: about 8 min
 tools/worldgen/check_ground.py                # is it right? 5 s
 tools/worldgen/build_ground.py --only x3z3    # one tile, to look at a change (repeatable)
 ```
+
+**It cannot build the layout of #303 yet**: it does not know rivers for ships and arms, and
+stops with a line for each before it writes anything. That is #304. Until then
+`world_build/ground/` is of the layout before that.
 
 It turns the layout into the ground of the whole continent, with a height every
 **2 m** (#265). It builds the coarse map too, so the two always belong together,
@@ -246,10 +278,20 @@ erosion needs the beds before it begins.
 - **How wide and deep**: `width_of()` and `depth_of()` make the size of that land alone, so
   they hold for any smaller stream too. The width goes by its root, about 6 m for 1 km², and
   the depth by the width. Real figures would give narrow rivers on so small a continent, so
-  these are exaggerated. A river never gets narrower on its way, not in a gorge either.
+  these are exaggerated. A river never gets narrower on its way, not in a gorge either; only
+  where an arm leaves it.
+- **A river for ships** (#303) is wider than its land makes it, because on so small a
+  continent that never gives one. The layout says how wide it is where ships can begin and at
+  the coast. Between those it grows with the water it gets, so with a step where a tributary
+  joins it. Before that place it widens over 14 m for each metre that it gains. Its depth goes
+  by its width, as everywhere: 4.1 m at 100 m, 5.5 m at 150 m. It falls ever more gently on
+  its way to the sea, so it has no rapids.
+- **Arms**: water is counted as width times depth. An arm takes its share of that, and the
+  river goes on with the rest: one of 150 m that gives away 48 % is 102 m wide after that.
+- **Where a river joins another** it comes down to the level of that one over its last 150 m.
 - **The mouth** gets wider over the last stretch, and once more right before the coast.
   The bed goes on under the sea.
-- **The course** is the approved one without the steps of its pixels, in bends whose length
+- **The course** is the traced one without the steps of its pixels, in bends whose length
   goes by the width (13 times), and in longer ones through the valley. Where a river falls
   fast it is straighter. It keeps to its valley, off ground that is much higher or lower than
   its water, and 110 m from a fixed point, and never turns more sharply than about its own
@@ -264,18 +306,53 @@ erosion needs the beds before it begins.
 - **Asking for it**: `Waters.rivers_at()` when the world is built, and in the game
   [`WaterLevel`](#the-water-level).
 
-| | At its source | At its end, or the coast | Drains |
-|---|---|---|---|
-| The River Moss | 2.4 m wide, 0.3 m deep | 55 m wide, 2.7 m deep | 36.8 km² |
-| The Gloam, out of Frosttarn | 15 m wide, 1.1 m deep | 39 m wide, 2.1 m deep | 17.9 km² |
-| The Reed River, out of Reedwater | 11 m wide, 0.9 m deep | 22 m wide, 1.4 m deep | 5.2 km² |
-| The Mirror River, out of Mirrormere | 28 m wide, 1.6 m deep | 30 m wide, 1.7 m deep | 25.7 km² |
-| The Frostwater | 2.4 m wide, 0.3 m deep | 19 m wide, 1.2 m deep | 9.9 km² |
-| The Ironwash | 2.4 m wide, 0.3 m deep | 12 m wide, 0.9 m deep | 1.2 km² |
-| The Fir Burn | 2.4 m wide, 0.3 m deep | 11 m wide, 0.8 m deep | 0.9 km² |
-| Mead Brook | 2.4 m wide, 0.3 m deep | 6.4 m wide, 0.6 m deep | 1.0 km² |
-| The Ochre Wadi | 2.4 m wide, 0.3 m deep | 5.4 m wide, 0.5 m deep | 0.7 km² |
-| Tarn Beck | 2.4 m wide, 0.3 m deep | 5.0 m wide, 0.5 m deep | 0.6 km² |
+##### The river systems
+
+Decided with the owner on 2026-12-24 (#303): the rivers of #290 are good, but there were only
+middling ones, ten of them. So there are large rivers for ships now, river systems and a delta.
+The brooks and rills are #291.
+
+- **The Moss** is as it was from its source to below Mossbrook. Ships can sail its last
+  3.8 km, from where it leaves the gorge of the Gear Hills, 8 m above the sea. There it is
+  110 m wide, and just above its delta 150 m. The gorge is where they must stop: the place for
+  a harbour town, later.
+- **Its delta** has four arms, in the **Moss Fens**, low islands and marsh barely above the
+  water, for which the coast goes some 500 m farther out there. The Withy Arm in the west and the
+  Heron Arm in the east take 20 % of the water each, and the small Eel Arm 8 %. Ships take
+  the river itself, which is still 101 m wide and 4.2 m deep.
+- **The Verdigris** is new, in the south-east: from the Ironback round the Ochre Waste, of
+  which it only passes the edge, to the sea behind the cape. Ships can sail its last 4.9 km,
+  from 9 m above the sea; it is 105 to 125 m wide there, before its mouth opens. It has no
+  delta: one is enough.
+- **Middle rivers**, on every coast and in every plain: the Rime, the Skerry Water and the
+  Hoarwash in the north, the Slate River in the east, the Sedge in the south-west and the
+  Hazel in the west, and those that feed the two large ones.
+- **What stayed**: the mountains, the hills, the lakes, the pass, the fixed point and the coast, but
+  at the delta. A new river with a course cuts a valley, as every one does. The Mirror River,
+  the Frostwater and the Gloam are a little smaller, because others now take a part of their land.
+
+| | At its source | At its end, or the coast | Drains | Its tributaries |
+|---|---|---|---|---|
+| The River Moss, what its arms leave | 2.4 m wide, 0.3 m deep | 154 m wide, 5.6 m deep | 28.2 km² | from the west Fallow Beck and the Withy Brook, from the east the Mirror River, the Barley Water and the Cog Burn |
+| The Verdigris | 2.4 m wide, 0.3 m deep | 187 m wide, 6.5 m deep | 11.3 km² | from the west Cinder Beck and the Southing, from the east Rust Beck and Gannet Brook |
+| The Mirror River, out of Mirrormere | 22 m wide, 1.4 m deep | 28 m wide, 1.6 m deep | 22.1 km² | Elder Beck |
+| The Frostwater, into Mirrormere | 2.4 m wide, 0.3 m deep | 14 m wide, 1.0 m deep | 5.7 km² | Downs Beck |
+| The Gloam, out of Frosttarn | 15 m wide, 1.1 m deep | 31 m wide, 1.8 m deep | 12.4 km² | from the north Fell Beck, from the south Heron Beck |
+| The Hazel | 2.4 m wide, 0.3 m deep | 27 m wide, 1.6 m deep | 9.0 km² | from the north Crag Beck, from the south Linnet Brook |
+| The Cog Burn | 2.4 m wide, 0.3 m deep | 16 m wide, 1.1 m deep | 7.1 km² |  |
+| The Barley Water | 2.4 m wide, 0.3 m deep | 13 m wide, 0.9 m deep | 4.6 km² |  |
+| Fallow Beck | 2.4 m wide, 0.3 m deep | 13 m wide, 0.9 m deep | 4.7 km² |  |
+| The Withy Brook | 2.4 m wide, 0.3 m deep | 13 m wide, 0.9 m deep | 4.7 km² |  |
+| The Reed River, out of Reedwater | 11 m wide, 0.8 m deep | 20 m wide, 1.3 m deep | 4.7 km² |  |
+| The Slate River | 2.4 m wide, 0.3 m deep | 16 m wide, 1.1 m deep | 3.2 km² | from the north Tansy Beck, from the south Anvil Beck |
+| The Rime | 2.4 m wide, 0.3 m deep | 15 m wide, 1.1 m deep | 2.7 km² | Larch Beck |
+| The Sedge | 2.4 m wide, 0.3 m deep | 14 m wide, 1.0 m deep | 2.3 km² | from the west Rush Brook, from the east Lapwing Brook |
+| The Hoarwash | 2.4 m wide, 0.3 m deep | 8.8 m wide, 0.7 m deep | 0.8 km² |  |
+| The Skerry Water | 2.4 m wide, 0.3 m deep | 8.1 m wide, 0.7 m deep | 0.7 km² |  |
+| The Ironwash | 2.4 m wide, 0.3 m deep | 10 m wide, 0.8 m deep | 1.2 km² |  |
+| The Fir Burn | 2.4 m wide, 0.3 m deep | 8.9 m wide, 0.7 m deep | 0.9 km² |  |
+
+The others are 2.4 m wide at their source and 3 to 13 m at their end.
 
 The River Moss is 12 m wide at Mossbrook. The numbers are at the top of `courses.py`:
 `WIDE` for wider rivers, `MOUTH` for their mouths, `BENDS` and `VALLEY_BENDS` for how

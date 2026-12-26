@@ -11,6 +11,11 @@ and reads the layers and map.json in world_build/ (or --world). It checks that
 
 - every river runs down, on the ground, without a gap, to the river it joins, a
   lake or the sea;
+- no river crosses itself or another, or runs through a fixed point;
+- a river for ships is wide and deep enough for them from where they can sail it to the sea,
+  without a narrow place, and falls gently;
+- the arms of a river begin in it, and carry together what it had; a delta (a river with arms
+  that ends in the sea) has three or more, which all reach the sea;
 - every feature shows on the map, and every fixed point is on dry land;
 - Mossbrook lies as its scene has it: a river 50 to 250 m to its east, which
   reaches the sea under its own name, the Elderwood on the hills to its north and
@@ -29,6 +34,13 @@ import sys
 PROG = "check_world.py"
 REPO = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 LAYERS = ("height", "land", "biome", "water", "feature")
+# What a ship needs: metres of width and of depth, and at most this fall, as a tangent (some
+# 0.8 m/s of current in build_water.py).
+SHIPS, SHIPS_FALL = (100.0, 4.0), 0.006
+ROUND_MEETING = 3.0  # how many times the width of the wider river two rivers run side by side where they meet
+DELTA_ARMS = 3  # with the river itself
+CARRIED = 0.04  # how far width times depth may be off where an arm leaves
+FIXED_CLEAR = 40.0  # metres of dry ground between a river and a fixed point, at least
 
 try:
     import numpy as np
@@ -87,6 +99,121 @@ def check_rivers(world):
             yield f"river \"{name}\": it ends in {end}, not in {river['ends_in']}"
 
 
+def crossing(a, b):
+    """The first place where two lines of points cross, as (x, z), or None."""
+    way, theirs = np.diff(a, axis=0), np.diff(b, axis=0)
+    for i in range(len(way)):
+        to = b[:-1] - a[i]
+        cross = way[i, 0] * theirs[:, 1] - way[i, 1] * theirs[:, 0]
+        with np.errstate(divide="ignore", invalid="ignore"):
+            t = (to[:, 0] * theirs[:, 1] - to[:, 1] * theirs[:, 0]) / cross
+            u = (to[:, 0] * way[i, 1] - to[:, 1] * way[i, 0]) / cross
+        # Not at the end of a step: the next one of the same river begins there, and one that joins it ends there.
+        if ((t > 1e-6) & (t < 1 - 1e-6) & (u > 1e-6) & (u < 1 - 1e-6)).any():
+            return tuple(a[i])
+    return None
+
+
+def shared_water(river, other):
+    """The first place where a river lies in the water of [other], but round where one joins the
+    other or leaves it, as (x, z), or None."""
+    a, b = np.array(river["points"]), np.array(other["points"])
+    if river["joins"] == other["id"]:
+        meet = a[-1]
+    elif other["joins"] == river["id"]:
+        meet = b[-1]
+    elif river["arm_of"] == other["id"]:
+        meet = a[0]
+    elif other["arm_of"] == river["id"]:
+        meet = b[0]
+    elif river["joins"] and river["joins"] == other["joins"] and math.dist(a[-1][:2], b[-1][:2]) < b[-1][3] + a[-1][3]:
+        return None  # They come together where both join a third.
+    else:
+        meet = None
+    for x, z, _, width, *_ in a[::4]:
+        away = np.hypot(b[:, 0] - x, b[:, 1] - z)
+        at = int(away.argmin())
+        near = away[at] < (width + b[at, 3]) / 2
+        if near and (meet is None or math.dist(meet[:2], (x, z)) > ROUND_MEETING * max(width, b[at, 3])):
+            return x, z
+    return None
+
+
+def check_crossings(world):
+    rivers = {river["id"]: river for river in world.facts["rivers"] if len(river["points"]) > 1}
+    lines = {name: np.array(river["points"])[:, :2] for name, river in rivers.items()}
+    names = sorted(lines)
+    for i, name in enumerate(names):
+        for other in names[i:]:
+            a, b = lines[name], lines[other]
+            if (a.min(axis=0) > b.max(axis=0)).any() or (b.min(axis=0) > a.max(axis=0)).any():
+                continue
+            at = crossing(a, b)
+            if at:
+                yield f"river \"{name}\": it crosses {'itself' if other == name else other} at ({at[0]:.0f}, {at[1]:.0f})"
+    for name in names:
+        river = rivers[name]
+        for other in names:
+            at = shared_water(river, rivers[other]) if other != name else None
+            if at:
+                yield f"river \"{name}\": its water runs into that of {other} at ({at[0]:.0f}, {at[1]:.0f}), where they do not meet"
+    for river in world.facts["rivers"]:
+        for point in world.facts["fixed_points"]:
+            dry = min(math.dist(p[:2], point["at"]) - p[3] / 2 for p in river["points"])
+            if dry < FIXED_CLEAR:
+                yield f"river \"{river['id']}\": it runs {'through' if dry < 0 else f'{dry:.0f} m from'} fixed point \"{point['id']}\""
+
+
+def check_ships(world):
+    rivers = world.facts["rivers"]
+    for river in rivers:
+        first = river["ships_from"]
+        if first is None:
+            continue
+        where = f"river \"{river['id']}\": ships"
+        points = np.array(river["points"])[first:]
+        for column, need, what in ((3, SHIPS[0], "wide"), (4, SHIPS[1], "deep")):
+            worst = points[np.argmin(points[:, column])]
+            if worst[column] < need:
+                yield f"{where} need it {need:g} m {what}, and it is {worst[column]:.1f} m at ({worst[0]:.0f}, {worst[1]:.0f})"
+        steps = np.maximum(np.hypot(*np.diff(points[:, :2], axis=0).T), 1e-6)
+        # Over 40 m, because the levels are rounded.
+        down, along = (np.convolve(v, np.ones(min(10, len(v))), "valid") for v in (-np.diff(points[:, 2]), steps))
+        fall = down / along
+        if fall.max() > SHIPS_FALL:
+            at = points[np.argmax(fall)]
+            yield f"{where} cannot sail up where it falls {1000 * fall.max():.1f} m in a kilometre, at ({at[0]:.0f}, {at[1]:.0f})"
+        if river["joins"] or river["ends_in"] != "sea":
+            yield f"{where} do not get to the sea"
+
+
+def check_sizes(world):
+    """No river gets narrower on its way, but where an arm leaves it, and there none of its water is lost."""
+    for river in world.facts["rivers"]:
+        points = np.array(river["points"])
+        arms = {}
+        for arm in world.facts["rivers"]:
+            if arm["arm_of"] == river["id"]:
+                away = np.hypot(*(points[:, :2] - arm["points"][0][:2]).T)
+                if away.min() > 1.0:
+                    yield f"river \"{arm['id']}\": it does not begin in {river['id']}, which it is an arm of"
+                else:
+                    arms.setdefault(int(away.argmin()), []).append(arm)
+        for i in np.flatnonzero(np.diff(points[:, 3]) < 0):
+            if i + 1 not in arms:
+                yield f"river \"{river['id']}\": it gets narrower at ({points[i, 0]:.0f}, {points[i, 1]:.0f})"
+        for i, there in arms.items():
+            had = points[max(i - 1, 0), 3] * points[max(i - 1, 0), 4]
+            carried = points[i, 3] * points[i, 4] + sum(arm["points"][0][3] * arm["points"][0][4] for arm in there)
+            if abs(carried / had - 1.0) > CARRIED:
+                yield (f"river \"{river['id']}\": where {' and '.join(arm['id'] for arm in there)} leaves it, "
+                       f"they carry {100 * carried / had:.0f}% of what it had")
+        if arms and river["ends_in"] == "sea":
+            reach = [arm["id"] for there in arms.values() for arm in there if arm["ends_in"] == "sea" and not arm["joins"]]
+            if len(reach) + 1 < DELTA_ARMS:
+                yield f"river \"{river['id']}\": its delta has {len(reach) + 1} arms that reach the sea, not {DELTA_ARMS} or more"
+
+
 def check_places(world):
     shown = set(np.unique(world.layers["feature"]).tolist())
     for number, name in world.names.items():
@@ -134,7 +261,8 @@ def main():
     except (OSError, ValueError, KeyError) as error:
         print(f"{PROG}: no built world in {args.world} (run build_world.py first): {error}", file=sys.stderr)
         return 2
-    problems = [problem for check in (check_rivers, check_places, check_mossbrook) for problem in check(world)]
+    checks = (check_rivers, check_crossings, check_ships, check_sizes, check_places, check_mossbrook)
+    problems = [problem for check in checks for problem in check(world)]
     for problem in problems:
         print(f"{PROG}: {problem}", file=sys.stderr)
     print(f"{PROG}: {'FAILED' if problems else 'PASSED'}: {len(world.facts['rivers'])} rivers, "

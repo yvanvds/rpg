@@ -18,12 +18,14 @@ TYPES = {
     "flatland": {},
     "desert": {},
     "forest": {},
+    "marsh": {"height": "number"},
     "lake": {"depth": "positive"},
     "pass": {"line": "line", "width": "positive", "height": "number"},
     "river": {"source": "point"},
 }
-OPTIONAL = {"river": {"course": "course", "valley": "positive"}}
-AREAS = ("coast", "hills", "flatland", "desert", "forest", "lake")
+OPTIONAL = {"river": {"course": "course", "valley": "positive", "ships_from": "point", "ship_width": "widths",
+                      "joins": "text", "arm_of": "text", "share": "share"}}
+AREAS = ("coast", "hills", "flatland", "desert", "forest", "marsh", "lake")
 WORLD_FIELDS = {"size": "positive", "sea_level": "number", "seed": "integer", "rock_above": "number",
                 "snow_above": "number", "fixed_points": "list", "features": "list"}
 ID = re.compile(r"[a-z][a-z0-9_]*")
@@ -100,6 +102,10 @@ def _fault(value, kind):
         return "" if isinstance(value, str) and value else "a text"
     if kind == "point":
         return "" if _is_point(value) else "a point [x, z]"
+    if kind == "share":
+        return "" if _is_number(value) and 0 < value < 1 else "a number between 0 and 1"
+    if kind == "widths":
+        return "" if _is_point(value) and 0 < value[0] <= value[1] else "two widths in metres, the second at least the first"
     length, point = (3, "[x, z, height]") if kind == "course" else (2, "[x, z]")
     good = isinstance(value, list) and len(value) >= LEAST[kind] and all(_is_point(p, length) for p in value)
     return "" if good else f"a list of {LEAST[kind]} or more points {point}"
@@ -158,6 +164,9 @@ def check(layout):
             _check_inside(label(point), [point["at"]], half, problems)
     for feature in layout["features"]:
         _check_feature(feature, half, problems)
+    if not problems:
+        _check_arms(of_type(layout, "river"), problems)
+        _check_joins(of_type(layout, "river"), problems)
     if not any(feature.get("type") == "coast" for feature in layout["features"]):
         problems.append("world: it needs a feature of type \"coast\"")
     return problems
@@ -177,7 +186,7 @@ def _check_feature(feature, half, problems):
         required.update({"outline": "outline"} if "outline" in feature else {"center": "point", "radius": "positive"})
     if not _check_fields(feature, where, required, {"about": "text", **OPTIONAL.get(kind, {})}, problems):
         return
-    points = [feature["source"]] if kind == "river" else []
+    points = [feature[field] for field in ("source", "ships_from") if field in feature]
     box = bounds(feature)
     if box:
         points += [box[:2], box[2:]] if "center" in feature else \
@@ -186,8 +195,49 @@ def _check_feature(feature, half, problems):
     if kind == "river":
         if ("course" in feature) != ("valley" in feature):
             problems.append(f"{where}: a \"course\" and a \"valley\" (its width) go together")
+        if ("ships_from" in feature) != ("ship_width" in feature):
+            problems.append(f"{where}: \"ships_from\" and \"ship_width\" go together")
+        if "ships_from" in feature and "course" not in feature:
+            problems.append(f"{where}: a river for ships needs a \"course\"")
+        if ("arm_of" in feature) != ("share" in feature):
+            problems.append(f"{where}: \"arm_of\" and \"share\" go together")
+        if "ships_from" in feature and "joins" in feature:
+            problems.append(f"{where}: ships cannot get to the sea on a river that joins another")
+        if "arm_of" in feature and "joins" in feature:
+            problems.append(f"{where}: an arm joins no river")
+        if "arm_of" in feature and "course" not in feature:
+            problems.append(f"{where}: an arm needs a \"course\"")
+        if "arm_of" in feature and "ships_from" in feature:
+            problems.append(f"{where}: an arm has no \"ships_from\"; ships take the river that it leaves")
         course = feature.get("course", [])
         for before, after in zip(course, course[1:]):
             if after[2] > before[2]:
                 problems.append(f"{where}: its course rises from {before[2]:g} m to {after[2]:g} m "
                                 f"at ({after[0]:g}, {after[1]:g})")
+
+
+def _check_arms(rivers, problems):
+    """Whether every arm leaves a river that can have arms, and leaves it some water."""
+    shares = {river["id"]: 0.0 for river in rivers if "course" in river and "arm_of" not in river and "joins" not in river}
+    for arm in rivers:
+        if "arm_of" not in arm:
+            continue
+        if arm["arm_of"] not in shares:
+            problems.append(f"{label(arm)}: \"arm_of\" must be a river with a \"course\" that is no arm itself "
+                            f"and joins no other, and \"{arm['arm_of']}\" is not")
+        else:
+            shares[arm["arm_of"]] += arm["share"]
+    problems += [f"river \"{river}\": its arms take all its water, {share:g} of it" for river, share in shares.items() if share >= 1]
+
+
+def _check_joins(rivers, problems):
+    """Whether what a river should join is a river, which does not in the end join that one."""
+    joins = {river["id"]: river.get("joins") for river in rivers}
+    for river in rivers:
+        after, steps = river.get("joins"), 0
+        if after and after not in joins:
+            problems.append(f"{label(river)}: \"joins\" must be a river, and \"{after}\" is not")
+        while joins.get(after) and steps < len(joins):
+            after, steps = joins[after], steps + 1
+        if after == river["id"] or steps == len(joins):
+            problems.append(f"{label(river)}: the river that it joins comes back to it")

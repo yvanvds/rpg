@@ -33,7 +33,8 @@ NUMBER = {name: i for i, name in enumerate(GROUNDS)}
 # What lies in each biome on level ground. Rock and snow are bare because of their
 # height; where that ends, on the detailed ground, heath goes on.
 COVER = {"sea": "beach", "lake": "beach", "grassland": "grassland", "plains": "plains", "heath": "heath",
-         "forest": "leaf_wood", "desert": "desert", "rock": "heath", "snow": "heath"}
+         "forest": "leaf_wood", "desert": "desert", "rock": "heath", "snow": "heath",
+         "marsh": "grassland"}
 # Patches of something else in it: (ground, its weight at most against the 1 of
 # the cover, above which noise, -1 to 1, on which channel).
 PATCHES = {

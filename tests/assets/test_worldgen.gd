@@ -10,6 +10,8 @@ extends GutTest
 
 const TOOL := "res://tools/worldgen/build_world.py"
 const SMALL := "res://tests/fixtures/worldgen/layout.json"
+## A river for ships, with a delta and tributaries.
+const SHIP_RIVER := "res://tests/fixtures/worldgen/ship_river.json"
 const CHECK := "res://tools/worldgen/check_world.py"
 const SCRATCH := "user://test_worldgen/"
 const LAYERS: Array[String] = ["height", "land", "biome", "water", "water_level", "feature"]
@@ -41,8 +43,8 @@ func _has(module: String) -> bool:
 	return found
 
 
-func _small() -> Dictionary:
-	var layout: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SMALL))
+func _small(path := SMALL) -> Dictionary:
+	var layout: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
 	layout.seed = int(layout.seed)  # Godot reads every number as a float.
 	return layout
 
@@ -218,6 +220,100 @@ func test_rivers_start_small_and_grow() -> void:
 	assert_gt(rivers.long_river.length / first.distance_to(Vector2(main[-1][0], main[-1][1])), 1.05, "it winds")
 
 
+## A river for ships (#303) is as wide as the layout says from where they can sail it to the
+## sea, and falls gently; its arms leave it, reach the sea and carry together what it had; and
+## a tributary joins it from each side.
+func test_a_river_for_ships_with_a_delta() -> void:
+	if not _has("numpy"):
+		return
+	var result := _build_layout(_small(SHIP_RIVER), "ships")
+	assert_eq(result[0], 0, result[1])
+	_check_rivers("ships")
+	result = _check("ships")
+	assert_eq(result[0], 0, result[1])
+	var rivers := {}
+	for river: Dictionary in _map("ships").rivers:
+		rivers[river.id] = river
+	var main: Array = rivers.main.points
+	var first := int(rivers.main.ships_from)
+	assert_between(first, 1, main.size() - 1)
+	assert_lt(Vector2(main[first][0], main[first][1]).distance_to(Vector2(-100, 0)), 400.0, "about where the layout says")
+	assert_null(rivers.west_beck.ships_from)
+	assert_almost_eq(main[first][3], 110.0, 1.0)
+
+	# It gets that wide little by little, and narrower only where an arm leaves it.
+	var splits := {}
+	for arm: String in ["west_arm", "east_arm"]:
+		assert_eq([rivers[arm].arm_of, rivers[arm].joins, rivers[arm].ends_in], ["main", "", "sea"], arm)
+		var start: Array = rivers[arm].points[0]
+		var at := range(main.size()).filter(func(i: int) -> bool: return main[i][0] == start[0] and main[i][1] == start[1])
+		assert_eq(at.size(), 1, "%s begins in the river" % arm)
+		assert_eq(start[2], main[at[0]][2], "%s begins at its level" % arm)
+		splits[at[0]] = arm
+	for i in range(1, main.size()):
+		var change: float = main[i][3] - main[i - 1][3]
+		if i in splits:
+			var arm: Array = rivers[splits[i]].points[0]
+			assert_lt(change, -5.0, "%s takes water" % splits[i])
+			assert_almost_eq((main[i][3] * main[i][4] + arm[3] * arm[4]) / (main[i - 1][3] * main[i - 1][4]), 1.0, 0.03,
+					"what goes on and %s carry what came" % splits[i])
+		elif change < 0.0 or (i < first and change > 1.0):
+			fail_test("its width goes from %s to %s m at point %d" % [main[i - 1][3], main[i][3], i])
+	var narrowest: float = main.slice(first).map(func(p: Array) -> float: return p[3]).min()
+	assert_gt(narrowest, 100.0)
+
+	# No fall in it is steeper than the one before it, so it has no rapids.
+	var steeper := 0
+	for i in range(first + 40, main.size() - 20, 20):
+		steeper += int(main[i][2] - main[i + 20][2] > main[i - 20][2] - main[i][2] + 0.02)
+	assert_eq(steeper, 0, "it falls ever more gently")
+
+	var sides := {}
+	for beck: String in ["west_beck", "east_beck"]:
+		assert_eq(rivers[beck].joins, "main")
+		var points: Array = rivers[beck].points
+		sides[signf(points[0][0] - points[-1][0])] = beck
+		var steepest := 0.0
+		for i in range(points.size() - 30, points.size()):
+			steepest = maxf(steepest, points[i - 1][2] - points[i][2])
+		assert_lt(steepest, 1.0, "%s does not fall into it" % beck)
+	assert_eq(sides.size(), 2, "one from each side")
+
+
+func test_the_check_by_hand_finds_what_is_wrong_with_a_river_for_ships() -> void:
+	if not _has("numpy"):
+		return
+	assert_eq(_build_layout(_small(SHIP_RIVER), "bad_ships")[0], 0)
+	var map := _map("bad_ships")
+	var rivers := {}
+	for river: Dictionary in map.rivers:
+		rivers[river.id] = river
+	var main: Array = rivers.main.points
+	var first := int(rivers.main.ships_from)
+	rivers.main.ships_from = first  # Godot reads every number as a float.
+	main[first + 20][3] = 80
+	main[first + 30][4] = 3
+	for point: Array in main.slice(0, first + 60):
+		point[2] += 5
+	map.fixed_points[0].at = [main[first + 5][0], main[first + 5][1]]
+	rivers.east_arm.ends_in = "tarn"
+	rivers.west_arm.points[0][3] = 20
+	# It runs over the river, and ends in it all the same.
+	var across: Array = main[first + 90]
+	var beck: Array = rivers.west_beck.points
+	beck.insert(beck.size() - 1, [across[0] + 300, across[1], beck[-1][2], 5, 0.5])
+	var file := FileAccess.open(_scratch("bad_ships/map.json"), FileAccess.WRITE)
+	file.store_string(JSON.stringify(map))
+	file.close()
+	var result := _check("bad_ships")
+	assert_eq(result[0], 1, result[1])
+	for problem: String in ["river \"main\": ships need it 100 m wide, and it is 80.0 m at", "river \"main\": ships need it 4 m deep, and it is 3.0 m at",
+			"river \"main\": ships cannot sail up where it falls", "river \"main\": it gets narrower at",
+			"river \"main\": it runs through fixed point \"quay\"", "where west_arm leaves it, they carry",
+			"river \"main\": its delta has 2 arms that reach the sea, not 3 or more", "it crosses west_beck at"]:
+		assert_string_contains(result[1], problem)
+
+
 func _way(points: Array, i: int) -> Vector2:
 	return Vector2(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1])
 
@@ -299,9 +395,29 @@ func test_a_bad_layout_fails_and_names_the_feature() -> void:
 				"lake \"tarn\": it runs into the sea"],
 		"lakes too close": [func(l: Dictionary) -> void: _feature(l, "tarn").center = [300, 150],
 				"lake \"tarn\": it is less than 600 m from lake \"mere\""],
+		"a river for ships without its width": [func(l: Dictionary) -> void: _feature(l, "main").erase("ship_width"),
+				"river \"main\": \"ships_from\" and \"ship_width\" go together", SHIP_RIVER],
+		"a river for ships that gets narrower": [func(l: Dictionary) -> void: _feature(l, "main").ship_width = [150, 110],
+				"river \"main\": \"ship_width\" must be two widths in metres, the second at least the first", SHIP_RIVER],
+		"an arm of nothing": [func(l: Dictionary) -> void: _feature(l, "west_arm").arm_of = "nile",
+				"river \"west_arm\": \"arm_of\" must be a river with a \"course\" that is no arm itself and joins no other, and \"nile\" is not", SHIP_RIVER],
+		"an arm of an arm": [func(l: Dictionary) -> void: _feature(l, "west_arm").arm_of = "east_arm",
+				"that is no arm itself and joins no other, and \"east_arm\" is not", SHIP_RIVER],
+		"an arm with more than there is": [func(l: Dictionary) -> void: _feature(l, "west_arm").share = 1.5,
+				"river \"west_arm\": \"share\" must be a number between 0 and 1", SHIP_RIVER],
+		"arms that take all": [func(l: Dictionary) -> void: _feature(l, "west_arm").share = 0.8,
+				"river \"main\": its arms take all its water", SHIP_RIVER],
+		"an arm that ends on dry land": [func(l: Dictionary) -> void: _feature(l, "west_arm").course.pop_back(),
+				"river \"west_arm\": its course does not come to a lake or the sea", SHIP_RIVER],
+		"a river that joins nothing": [func(l: Dictionary) -> void: _feature(l, "west_beck").joins = "nile",
+				"river \"west_beck\": \"joins\" must be a river, and \"nile\" is not", SHIP_RIVER],
+		"a river that joins itself": [func(l: Dictionary) -> void: _feature(l, "west_beck").joins = "west_beck",
+				"river \"west_beck\": the river that it joins comes back to it", SHIP_RIVER],
+		"a river that does not come to the one it joins": [func(l: Dictionary) -> void: _feature(l, "west_beck").course.pop_back(),
+				"river \"west_beck\": it finds no way along its course to a lake or the sea, or to \"main\"", SHIP_RIVER],
 	}
 	for case: String in cases:
-		var layout := _small()
+		var layout := _small(cases[case][2] if cases[case].size() > 2 else SMALL)
 		cases[case][0].call(layout)
 		var result := _build_layout(layout, "bad")
 		assert_eq(result[0], 1, "%s fails: %s" % [case, result[1]])
