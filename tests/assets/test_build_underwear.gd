@@ -1,6 +1,6 @@
 extends GutTest
 ## Tests for tools/blender/build_underwear.py, and for how fit_gear.py keeps what is worn on the
-## skin off it, on small samples of their own, never on a piece that the game has (#269).
+## skin off it and takes the slivers out of a chest piece, on small samples of their own, never on a piece that the game has (#269).
 ## They need Blender, but not MPFB, and are skipped without Blender.
 
 const RUN_SH := "res://tools/blender/run.sh"
@@ -97,7 +97,38 @@ rest = tool.body_build.coords(loose.data)
 out = fit_gear.keep_off_in_stride(loose, rig, leg, rest, tool.body_build.coords(leg.data),
                                   numpy.array([vertex.normal for vertex in leg.data.vertices]))
 stride = numpy.linalg.norm(out - rest, axis=1)
+
+# A flat plate that is split along a seam, as a file has it, with a cut 0.1 mm beside a row of its vertices.
+def plate():
+    columns = [0.0, 0.01, 0.02, 0.0201, 0.03, 0.04]
+    work = bmesh.new()
+    for part in (columns[:4], columns[3:]):
+        rows = [[work.verts.new((x, k * 0.01, 0.0)) for x in part] for k in range(5)]
+        for a, b in zip(rows, rows[1:]):
+            for i in range(len(part) - 1):
+                work.faces.new((a[i], a[i + 1], b[i + 1]))
+                work.faces.new((a[i], b[i + 1], b[i]))
+    map = work.loops.layers.uv.new("UVMap")
+    for face in work.faces:
+        for loop in face.loops:
+            loop[map].uv = (loop.vert.co.x * 10.0 + (0.5 if face.calc_center_median().x > 0.0201 else 0.0), loop.vert.co.y * 10.0)
+    return tool.to_object(work, "plate")
+
+# How upright the worst normal of [obj] is in a shape that moves each vertex a little differently.
+def upright(obj):
+    at = tool.body_build.coords(obj.data)
+    obj.shape_key_add(name="Basis")
+    key = obj.shape_key_add(name="shape")
+    key.data.foreach_set("co", (at + numpy.sin(at[:, :1] * 1e5) * [[0.0002, 0.0, 0.0]]).astype(numpy.float32).ravel())
+    return float(numpy.array(key.normals_vertex_get()).reshape(-1, 3)[:, 2].min())
+
+slivered, clean = plate(), plate()
+fit_gear.without_slivers(clean)
+islands = {round(loop.uv.x - 10.0 * clean.data.vertices[clean.data.loops[i].vertex_index].co.x, 1)
+           for i, loop in enumerate(clean.data.uv_layers.active.data)}
 print("SAMPLE " + json.dumps({
+    "plate_verts": len(clean.data.vertices), "plate_area": sum(p.area for p in clean.data.polygons), "plate_islands": len(islands),
+    "slivered": upright(slivered), "clean": upright(clean),
     "torn": torn, "mended": mended, "stride": float(stride.max()), "stride_foot": float(stride[numpy.abs(rest[:, 2] - 0.75) < 0.05].max()),
     "stride_most": fit_gear.STRIDE_MOST + fit_gear.STRIDE_LAST_MOST,
     "panels": [(half.max(0) - half.min(0)).tolist() for half in halves],
@@ -200,6 +231,17 @@ func test_cloth_goes_with_a_leg_that_is_raised() -> void:
 	assert_lt(float(made.mended), 0.5, "evened out")
 	assert_between(float(made.stride), 0.0005, float(made.stride_most) + 0.0001, "moved out at the hip, and not too far")
 	assert_lt(float(made.stride_foot), 0.0015, "hardly where the leg keeps its form")
+
+
+func test_a_chest_piece_has_no_slivers_that_turn_over_in_a_shape() -> void:
+	var made := _made()
+	if made.is_empty():
+		return
+	assert_lt(float(made.slivered), 0.0, "a sliver's normal turns over, and shows as a spot (#358)")
+	assert_gt(float(made.clean), 0.99, "without it they stay upright")
+	assert_eq(int(made.plate_verts), 25, "one surface of 5 by 5 vertices")
+	assert_almost_eq(float(made.plate_area), 0.0016, 0.00001, "whole")
+	assert_eq(int(made.plate_islands), 2, "each side of the seam keeps its place in the textures")
 
 
 func test_a_cut_runs_along_its_line() -> void:

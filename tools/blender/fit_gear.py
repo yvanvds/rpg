@@ -40,7 +40,8 @@ The files:
   piece by more than SHAPE_EPSILON is reproduced on it as a shape key of the
   same name, made by binding the piece to the body with Surface Deform and
   evaluating the body at each shape (the race-only shapes included), without
-  the small bumps of the skin (calming()). So the
+  the small bumps of the skin (calming()). A chest piece first loses the
+  slivers its painted bands' cuts left (without_slivers()). So the
   game drives a piece's shapes with the same weights as the body's. Rigid
   pieces (slot "head") keep the neutral head's space: the game puts them on
   the head bone (by its bind pose), so they follow the head-size bone scale
@@ -124,6 +125,8 @@ BONES = {"rigid": "head", "weapon": "hand_r"}
 
 # Seam vertices closer than this (metres) are merged (load_body()).
 SEAM_MERGE = 1e-6
+# Vertices of a chest piece nearer to each other than this (metres) become one (without_slivers()).
+SLIVER = 0.0005
 # A soft piece's vertex may move in a shape by no more than SHAPE_LIMIT times
 # the most the shape moves the body, plus SHAPE_SLACK (metres); a fit that
 # does is broken (a bad Surface Deform bind), and fails.
@@ -332,6 +335,24 @@ def skin_to_body(piece, armature, body):
     piece.parent = armature
     deform = piece.modifiers.new("Armature", "ARMATURE")
     deform.object = armature
+
+
+def without_slivers(piece):
+    """Makes [piece] one surface again, which its file splits along the texture's seams, and takes the slivers out that
+    the cuts for its painted bands left all over it. In a shape a sliver turns over at the least movement, and the
+    normal of its corners with it: the faces around it then show as a light or dark spot (#358)."""
+    mesh = piece.data
+    work = bmesh.new()
+    work.from_mesh(mesh)
+    bmesh.ops.remove_doubles(work, verts=work.verts, dist=SEAM_MERGE)
+    bmesh.ops.dissolve_degenerate(work, edges=work.edges, dist=SLIVER)
+    bmesh.ops.triangulate(work, faces=[face for face in work.faces if len(face.verts) > 3])
+    work.to_mesh(mesh)
+    work.free()
+    # The file's normals are those of the split surface.
+    if "custom_normal" in mesh.attributes:
+        mesh.attributes.remove(mesh.attributes["custom_normal"])
+    mesh.update()
 
 
 def mend_weights(piece, body):
@@ -1072,6 +1093,8 @@ def fit(piece, src, armature, body, out_dir):
         check_reach(piece, body)
     report = ""
     if kind == "soft":
+        if spec["slot"] not in UNDER:
+            without_slivers(piece)
         skin_to_body(piece, armature, body)
         if spec["slot"] in UNDER:
             mend_weights(piece, body)

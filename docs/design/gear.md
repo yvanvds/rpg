@@ -58,6 +58,9 @@ modelled elsewhere; without `--mesh` it fits again pieces already in
     included, through Surface Deform on the shaped body. A shape that moves
     the piece more than 1.5× as far as it moves the body (plus 5 mm) fails
     the fit. So does a vertex more than 10 cm from the body.
+  - A chest piece is first made one surface again and loses its slivers, the triangles with a side under
+    0.5 mm that the cuts for its painted bands left (#358). A sliver turns over in a shape, and its normals
+    showed as a light or dark spot on a heavy build.
   - The piece's binds are the body's, in the body's order.
 - **Rigid** (head): left in the neutral head's space. The tool reports how
   far each shape pushes the visible head out under the piece.
