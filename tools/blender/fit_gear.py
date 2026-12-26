@@ -41,7 +41,9 @@ The files:
   same name, made by binding the piece to the body with Surface Deform and
   evaluating the body at each shape (the race-only shapes included), without
   the small bumps of the skin (calming()). A chest piece first loses the
-  slivers its painted bands' cuts left (without_slivers()). So the
+  slivers its painted bands' cuts left (without_slivers()), and one without
+  sleeves its folds (without_folds()); it gets a lining that shows in its
+  armholes (add_lining()). So the
   game drives a piece's shapes with the same weights as the body's. Rigid
   pieces (slot "head") keep the neutral head's space: the game puts them on
   the head bone (by its bind pose), so they follow the head-size bone scale
@@ -142,6 +144,9 @@ SHAPE_EPSILON = 0.0001
 CALM_REACH = 0.018
 # The same for what lies on the skin, and how much of a vertex's height over the skin every shape leaves it (keep_off()).
 UNDER_CALM_REACH = 0.014
+# Round the armholes of a sleeveless chest piece this one instead, over this far from them (sleeveless()).
+ARMHOLE_CALM_REACH = 0.045
+ARMHOLE_CALM_WIDTH = 0.09
 KEEP_OFF = 1.0
 KEEP_OFF_TURNS = 4
 # Where the skin weights of what lies on the skin differ by more than the first of these between two neighbours they are
@@ -180,6 +185,24 @@ STRIDE_LAST_TURNS = 6
 STRIDE_LAST_MOST = 0.003
 # How much of a move goes straight off the skin, and not the way that the stride asks for.
 STRIDE_STRAIGHT = 0.25
+# Two faces of a sleeveless chest piece whose normals' product is under this are folded over each other; how many
+# turns of evening out they get at most (without_folds()).
+FOLDED = -0.3
+UNFOLD_TURNS = 60
+# What one sees through the armholes of a sleeveless chest piece (add_lining(); metres): the lining goes this far in
+# from the edge of the skin that shows, lies this high over the skin there and, from LINING_SINK in, this high (below it),
+# and up to LINING_FRONT_HEIGHT more at the front, where a plate stands off further: one would see through
+# between the two, in at one armhole and out at the other. Its
+# outer edge is evened out in this many turns, runs this far past the cut skin (a share of the evened-out field), and
+# is turned down this far, into the skin of the arm, so that it leaves no gap.
+LINING_DEPTH = 0.13
+LINING_SINK = 0.04
+LINING_HEIGHT = 0.0015
+LINING_INNER_HEIGHT = -0.004
+LINING_FRONT_HEIGHT = 0.01
+LINING_TURNS = 12
+LINING_OVER = 0.03
+LINING_HEM = 0.004
 # Bones a soft piece's vertex may follow, as glTF allows four by default.
 MAX_INFLUENCES = 4
 
@@ -355,6 +378,175 @@ def without_slivers(piece):
     mesh.update()
 
 
+def without_folds(piece):
+    """Evens out [piece] where it folds over itself: thickening a shell folds its inner side and its rim where it
+    turns sharply, as at the armpit, and the body's shapes make a crease of it (#364). Only the corners of folded
+    faces move, each towards those beside it, until none is folded. Returns how many folds there were and are left."""
+    work = bmesh.new()
+    work.from_mesh(piece.data)
+    folds = []
+    for _ in range(UNFOLD_TURNS):
+        work.normal_update()
+        folded = [edge for edge in work.edges if len(edge.link_faces) == 2
+                  and edge.link_faces[0].normal.dot(edge.link_faces[1].normal) < FOLDED]
+        folds.append(len(folded))
+        if not folded:
+            break
+        moved = {}
+        for vertex in dict.fromkeys(v for edge in folded for face in edge.link_faces for v in face.verts):
+            others = [edge.other_vert(vertex).co for edge in vertex.link_edges]
+            moved[vertex] = vertex.co.lerp(sum(others[1:], others[0].copy()) / len(others), 0.5)
+        for vertex, co in moved.items():
+            vertex.co = co
+    work.to_mesh(piece.data)
+    work.free()
+    piece.data.update()
+    return folds[0], folds[-1]
+
+
+def sleeveless(spec):
+    """Whether the piece of [spec] ends at the shoulder: it hides the torso and leaves the skin of the arm."""
+    return spec["slot"] == "chest" and "torso" in spec.get("zones", []) and "shoulders" not in spec.get("zones", [])
+
+
+def armhole_edge(body, zones):
+    """The edges (two vertices each) of [body]'s mesh between the torso and the arm: in their middles the skin is cut off under a
+    sleeveless chest piece. [zones] is body_vertex_zones()."""
+    names = zone_names()
+    arm = numpy.isin(zones, [names.index("shoulders"), names.index("upper_arms")])
+    torso = zones == names.index("torso")
+    edges = numpy.array([edge.vertices[:] for edge in body.data.edges])
+    a, b = edges[:, 0], edges[:, 1]
+    across = (arm[a] & torso[b]) | (arm[b] & torso[a])
+    return edges[across]
+
+
+def distances(points, others):
+    """How far each of [points] is from the nearest of [others]."""
+    return numpy.array([numpy.sqrt(((others - point) ** 2).sum(axis=1).min()) for point in points])
+
+
+def lining_place(piece, textures, piece_id):
+    """A place (u, v) in the textures <piece_id>_*.png of the directory [textures] with the piece's secondary
+    material, such as a belt's leather, of middling brightness."""
+    looks = {}
+    for kind in ("mask", "albedo"):
+        path = os.path.join(textures, f"{piece_id}_{kind}.png")
+        if not os.path.exists(path):
+            fail(f"{piece_id}: the lining of its armholes needs {path}")
+        image = bpy.data.images.load(path)
+        looks[kind] = numpy.array(image.pixels[:]).reshape(image.size[1], image.size[0], -1)[..., :3]
+        bpy.data.images.remove(image)
+    uvs = piece.data.uv_layers.active.data
+    places = numpy.array([numpy.mean([uvs[i].uv for i in face.loop_indices], axis=0) for face in piece.data.polygons])
+
+    def at(look):
+        height, width = look.shape[:2]
+        return look[(places[:, 1] * height).astype(int) % height, (places[:, 0] * width).astype(int) % width]
+
+    secondary = numpy.flatnonzero(at(looks["mask"])[:, 1] > 0.95)
+    if not len(secondary):
+        fail(f"{piece_id}: it has no secondary material for the lining of its armholes")
+    light = at(looks["albedo"])[secondary].sum(axis=1)
+    return places[secondary[numpy.argsort(light, kind="stable")[len(light) // 2]]]
+
+
+def add_lining(piece, body, place):
+    """Joins to the fitted [piece], a sleeveless one, what is worn under it, as far as one can look in through the
+    armholes: without it one looks through the hidden torso, out at the other side (#364). It is the body's own
+    surface there, with its weights and shapes, so it stays on the skin in every shape and pose. It goes a little
+    over the skin of the arm, whose cut edge is ragged, and sinks into the body under the piece. It takes its colour
+    from [place] in the piece's textures."""
+    zones = body_vertex_zones(body)
+    names = zone_names()
+    base = body_build.coords(body.data)
+    across = armhole_edge(body, zones)
+    far = distances(base, base[across].mean(axis=1))
+    # 1 on the torso and 0 on the arm, evened out: the lining ends along a line of it that runs beside every place
+    # where the skin is cut.
+    arm = numpy.isin(zones, [names.index(name) for name in ("shoulders", "upper_arms", "forearms", "hands")])
+    inside = 1.0 - arm.astype(float)
+    edges = numpy.array([edge.vertices[:] for edge in body.data.edges])
+    both = numpy.concatenate([edges, edges[:, ::-1]])
+    number = numpy.maximum(numpy.bincount(both[:, 0], minlength=len(base)), 1)
+    for _ in range(LINING_TURNS):
+        inside = 0.5 * inside + 0.5 * numpy.bincount(both[:, 0], inside[both[:, 1]], len(base)) / number
+    line = float(inside[across].mean(axis=1).min()) - LINING_OVER
+    normals = numpy.array([vertex.normal[:] for vertex in body.data.vertices])
+    depth = numpy.where(inside > line, numpy.clip(far / LINING_SINK, 0.0, 1.0), 0.0) * (arm == 0)
+    inner = LINING_INNER_HEIGHT + LINING_FRONT_HEIGHT * numpy.maximum(-normals[:, 1], 0.0)
+    lift = normals * (LINING_HEIGHT + (inner - LINING_HEIGHT) * depth)[:, None]
+
+    lining = body.copy()
+    lining.data = body.data.copy()
+    bpy.context.collection.objects.link(lining)
+    for key in lining.data.shape_keys.key_blocks:
+        co = numpy.empty(base.size, dtype=numpy.float32)
+        key.data.foreach_get("co", co)
+        key.data.foreach_set("co", (co + lift.ravel()).astype(numpy.float32))
+    body_build.set_coords(lining.data, base + lift)
+    work = bmesh.new()
+    work.from_mesh(lining.data)
+    work.verts.ensure_lookup_table()
+    value = {vertex: inside[vertex.index] - line for vertex in work.verts}
+    # Only the torso and the arm: the neck shows in the collar, and the jaw is near too.
+    beyond = {vertex for vertex in work.verts
+              if far[vertex.index] >= LINING_DEPTH or not (arm[vertex.index] or zones[vertex.index] == names.index("torso"))}
+    drop = [face for face in work.faces if any(v in beyond for v in face.verts) or all(value[v] <= 0.0 for v in face.verts)]
+    bmesh.ops.delete(work, geom=drop, context="FACES")
+    bmesh.ops.delete(work, geom=[v for v in work.verts if not v.link_faces], context="VERTS")
+    for edge in list(work.edges):
+        a, b = edge.verts
+        if value[a] * value[b] < 0.0:
+            _, made = bmesh.utils.edge_split(edge, a, value[a] / (value[a] - value[b]))
+            value[made] = 0.0
+    for face in list(work.faces):
+        on = [v for v in face.verts if value[v] == 0.0]
+        if len(on) == 2 and not any(on[1] in edge.verts for edge in on[0].link_edges):
+            bmesh.utils.face_split(face, on[0], on[1])
+    bmesh.ops.delete(work, geom=[f for f in work.faces if any(value[v] < 0.0 for v in f.verts)], context="FACES")
+    bmesh.ops.delete(work, geom=[v for v in work.verts if not v.link_faces], context="VERTS")
+    work.normal_update()
+    end = [edge for edge in work.edges if edge.is_boundary and all(value[v] == 0.0 for v in edge.verts)]
+    down = {v: v.normal * -LINING_HEM for edge in end for v in edge.verts}
+    hem = bmesh.ops.extrude_edge_only(work, edges=end)["geom"]
+    for edge in end:
+        edge.smooth = False
+    places = {tuple(v.co): move for v, move in down.items()}
+    for vertex in [v for v in hem if isinstance(v, bmesh.types.BMVert)]:
+        move = places[tuple(vertex.co)]
+        vertex.co += move
+        for layer in work.verts.layers.shape.values():
+            vertex[layer] = vertex[layer] + move
+    bmesh.ops.triangulate(work, faces=[face for face in work.faces if len(face.verts) > 3])
+    for face in work.faces:
+        face.material_index = 0
+        face.smooth = True
+        for loop in face.loops:
+            loop[work.loops.layers.uv.active].uv = place
+    work.to_mesh(lining.data)
+    work.free()
+
+    mesh = lining.data
+    for attribute in list(mesh.color_attributes):
+        mesh.color_attributes.remove(attribute)
+    if "custom_normal" in mesh.attributes:
+        mesh.attributes.remove(mesh.attributes["custom_normal"])
+    mesh.uv_layers.active.name = piece.data.uv_layers.active.name
+    mesh.materials.clear()
+    mesh.materials.append(piece.data.materials[0])
+    rest = body_build.coords(mesh)
+    for key in list(mesh.shape_keys.key_blocks[1:]):
+        co = numpy.empty(rest.size, dtype=numpy.float32)
+        key.data.foreach_get("co", co)
+        if numpy.linalg.norm(co.reshape(-1, 3) - rest, axis=1).max() <= SHAPE_EPSILON:
+            lining.shape_key_remove(key)
+    activate(piece)
+    lining.select_set(True)
+    with bpy.context.temp_override(object=piece, active_object=piece, selected_editable_objects=[piece, lining]):
+        bpy.ops.object.join()
+
+
 def mend_weights(piece, body):
     """Evens out the skin weights of [piece] where they jump from one vertex to the next. Loose cloth between the legs
     is nearest to one thigh here and to the other a little further, and a stride would tear it apart. Its middle goes
@@ -511,11 +703,13 @@ def keep_off_in_stride(piece, armature, body, cloth, skin, normals):
     return cloth
 
 
-def calming(mesh, reach=CALM_REACH):
+def calming(mesh, reach=CALM_REACH, armholes=None):
     """What calms a movement of [mesh]'s vertices (a vector each) when it is
     multiplied with it: every vertex then moves as those within about
     [reach] of it do, on either side of the piece, so its lining stays
-    under it."""
+    under it. Round the [armholes] (the middles of armhole_edge()'s edges) of a sleeveless piece it is ARMHOLE_CALM_REACH, and
+    there which way the surface faces doesn't count: the armpit moves this way and that in a shape, the rim turns
+    every way, and it folded over itself (#364)."""
     points = numpy.empty(len(mesh.vertices) * 3, dtype=numpy.float32)
     mesh.vertices.foreach_get("co", points)
     points = points.reshape(-1, 3)
@@ -525,7 +719,13 @@ def calming(mesh, reach=CALM_REACH):
     squares = (points ** 2).sum(axis=1)
     apart = squares[:, None] + squares[None, :] - 2.0 * points @ points.T
     # The arm by the chest is near it too, and does not lie as it does.
-    weights = numpy.exp(-0.5 * numpy.maximum(apart, 0.0) / reach ** 2) * numpy.abs(normals @ normals.T)
+    alike = numpy.abs(normals @ normals.T)
+    if armholes is not None:
+        near = 1.0 - numpy.clip(distances(points, armholes) / ARMHOLE_CALM_WIDTH, 0.0, 1.0)
+        near = (near * near * (3.0 - 2.0 * near))[:, None]
+        reach = reach + (ARMHOLE_CALM_REACH - reach) * near
+        alike = alike + (1.0 - alike) * near
+    weights = numpy.exp(-0.5 * numpy.maximum(apart, 0.0) / reach ** 2) * alike
     return weights / weights.sum(axis=1, keepdims=True)
 
 
@@ -572,13 +772,13 @@ def beside(points, base, faces):
     return lambda moves: (moves[corners] * weights[:, :, None]).sum(axis=1)
 
 
-def add_body_shapes(piece, body, under=False, armature=None):
+def add_body_shapes(piece, body, under=False, armature=None, armholes=None):
     """Reproduces every body blend shape that moves [piece] as a shape key
     on it, through a Surface Deform bound to the neutral body, and calming();
     what is worn [under] the other clothes lies on the skin, so it moves as the skin next to it does (beside(); a loose
     leg went out like a wing with the Surface Deform) and keeps off it (keep_off()),
     and with the body's [armature] also in a stride, as it is and in the shapes STRIDE_SHAPES.
-    Returns the names of the shapes kept."""
+    [armholes] is for calming(). Returns the names of the shapes kept."""
     keys = body.data.shape_keys.key_blocks
     for key in keys:
         key.value = 0.0
@@ -606,7 +806,7 @@ def add_body_shapes(piece, body, under=False, armature=None):
 
     base = body_build.coords(piece.data)
     body_base = body_build.coords(body.data)
-    calm = calming(piece.data, UNDER_CALM_REACH if under else CALM_REACH)
+    calm = calming(piece.data, UNDER_CALM_REACH if under else CALM_REACH, armholes)
     if under:
         from mathutils.bvhtree import BVHTree
         faces = [tuple(face.vertices) for face in body.data.polygons]
@@ -1063,13 +1263,15 @@ def fit_from_src(piece_id, out_dir, src_dir):
     bpy.ops.wm.read_homefile(use_empty=True)
     armature, body = load_body()
     piece = import_mesh(os.path.join(src_dir, f"{piece_id}.glb"))
-    fit(piece, src, armature, body, out_dir)
+    # A fit to another directory finds the textures beside src/.
+    there = os.path.exists(os.path.join(out_dir, f"{piece_id}_mask.png"))
+    fit(piece, src, armature, body, out_dir, out_dir if there else os.path.dirname(src_dir))
 
 
-def fit(piece, src, armature, body, out_dir):
+def fit(piece, src, armature, body, out_dir, textures=None):
     """Fits [piece] (a piece prepare() wrote, read back) as its [src] says
     and writes its mesh and sidecar to [out_dir]. [armature] and [body] are
-    load_body()'s."""
+    load_body()'s. Its textures are in [textures], or else in [out_dir]."""
     spec = src["spec"]
     check_spec(spec)
     os.makedirs(out_dir, exist_ok=True)
@@ -1095,12 +1297,20 @@ def fit(piece, src, armature, body, out_dir):
     if kind == "soft":
         if spec["slot"] not in UNDER:
             without_slivers(piece)
+        if sleeveless(spec):
+            report = ", %d folds, %d left" % without_folds(piece)
         skin_to_body(piece, armature, body)
         if spec["slot"] in UNDER:
             mend_weights(piece, body)
-        shapes = add_body_shapes(piece, body, spec["slot"] in UNDER, armature if spec["slot"] == "under_bottom" else None)
+        armholes = body_build.coords(body.data)[armhole_edge(body, body_vertex_zones(body))].mean(axis=1) \
+            if sleeveless(spec) else None
+        shapes = add_body_shapes(piece, body, spec["slot"] in UNDER, armature if spec["slot"] == "under_bottom" else None,
+                                 armholes)
+        if armholes is not None:
+            add_lining(piece, body, lining_place(piece, textures or out_dir, piece_id))
+            shapes = shape_names(piece)
         extra = {"shapes": len(shapes)}
-        report = f", {len(shapes)} of {len(shape_names(body))} body shapes"
+        report += f", {len(shapes)} of {len(shape_names(body))} body shapes"
     elif kind == "rigid":
         hidden = list(spec.get("zones", [])) + [zone for zone in ("ears", "face") if zone in spec.get("hides", [])]
         worst = head_clearance(piece, armature, body, hidden)[:3]
