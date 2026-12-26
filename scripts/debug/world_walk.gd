@@ -33,8 +33,14 @@ const SEE := 30000.0
 const ABOVE := 0.5
 ## A body this far under the ground has fallen through it.
 const FALLEN := 2.0
-## Who is put down comes from so many metres above the ground: higher than any stone.
+## Who is put down comes from so many metres above the ground: higher than any stone, and in a cave
+## under its roof.
 const PUT_FROM := 2.5
+const PUT_FROM_IN_CAVE := 0.3
+## A place on the ground, and not in what is under it.
+const FROM_ABOVE := 10000.0
+## In front of the mouth of a cave, in metres.
+const BEFORE_CAVE := 8.0
 ## Deeper than this under the sea one does not start on foot.
 const WADE := 1.2
 const LIST_SIZE := Vector2(380, 460)
@@ -42,6 +48,7 @@ const LIST_SIZE := Vector2(380, 460)
 ## Where the world is built, and the layout with its places.
 @export var world := "res://world_build"
 @export var layout := "res://data/world/layout.json"
+@export var caves_file := Caves.FILE
 ## An id of the layout, or "x,z"; the first fixed point if empty.
 @export var start := ""
 ## Degrees from north over east; as the place has it if not a number.
@@ -57,6 +64,7 @@ var read_arguments := true
 var terrain: Terrain3D
 ## The sky and the sun.
 var light: WorldEnvironment
+var caves: Caves
 var water: Node3D
 ## The stones of the brooks, or null, and the boulders of the rapids.
 var stones: BrookStones
@@ -162,7 +170,7 @@ func _physics_process(delta: float) -> void:
 	if not terrain.data.has_regionp(at):
 		fly()
 		player.show_message("Edge of the world", "Deep sea", "There is no ground from here on.")
-	elif at.y < GroundHeight.at(terrain, at, -INF) - FALLEN:
+	elif at.y < GroundHeight.floor_under(terrain, at, -INF) - FALLEN:
 		falls += 1
 		_put_down(at)
 
@@ -192,7 +200,7 @@ func go_to(where: String, heading := NAN) -> bool:
 		player.global_position = place + Vector3.UP * 5.0
 		fly()
 	else:
-		_put_down(place)
+		_put_down(place + Vector3.UP * FROM_ABOVE)
 	_show_round_player()
 	return true
 
@@ -214,9 +222,9 @@ func fly() -> void:
 	(player.get_node(^"%Visual") as Node3D).hide()
 
 
-## Puts the flying player on the ground below, or in the water over it, if there is any.
+## Puts the flying player on the ground below, or on the floor of the cave they are in, or in the water over it, if there is any.
 func land() -> void:
-	if GroundHeight.exists(terrain, player.global_position):
+	if is_finite(GroundHeight.floor_under(terrain, player.global_position)):
 		_put_down(player.global_position)
 	else:
 		player.show_message("Cannot land", "Deep sea", "There is no ground here.", BvToasts.KIND_WARNING)
@@ -244,14 +252,15 @@ func get_places_list() -> BvList:
 
 func _put_down(at: Vector3) -> void:
 	flying = false
-	player.global_position = GroundHeight.on_ground(terrain, at)
+	var put_from := PUT_FROM_IN_CAVE if GroundHeight.is_under(terrain, at) else PUT_FROM
+	player.global_position = Vector3(at.x, GroundHeight.floor_under(terrain, at, at.y), at.z)
 	_make_ground_solid()
 	# From above, or they would be in a stone, or halfway in the ground of a steep slope, and not get out (#371).
-	var above := player.global_transform.translated(Vector3.UP * PUT_FROM)
+	var above := player.global_transform.translated(Vector3.UP * put_from)
 	var landing := KinematicCollision3D.new()
-	if player.test_move(above, Vector3.DOWN * PUT_FROM, landing):
+	if player.test_move(above, Vector3.DOWN * put_from, landing):
 		player.global_position = above.origin + landing.get_travel()
-	var there := player.water.at(at)
+	var there := player.water.at(player.global_position)
 	if there != null:
 		# In deep water they float, and do not start on the bed.
 		player.global_position.y = maxf(player.global_position.y, there.level - player.get_float_depth())
@@ -280,7 +289,10 @@ func _move_in_flight(delta: float) -> void:
 		way.y += 1.0
 	var speed := fly_speed * (fly_sprint if Input.is_action_pressed(&"sprint") else 1.0)
 	var at := player.global_position + way.limit_length() * speed * delta
-	at.y = maxf(at.y, maxf(GroundHeight.at(terrain, at, _sea_level), _sea_level) + ABOVE)
+	var lowest := GroundHeight.floor_under(terrain, at, _sea_level)
+	if not GroundHeight.is_under(terrain, at):
+		lowest = maxf(lowest, _sea_level)
+	at.y = maxf(at.y, lowest + ABOVE)
 	player.global_position = at
 
 
@@ -315,6 +327,7 @@ func _open_world(facts: Dictionary) -> void:
 	add_child(light)
 	terrain = BuiltRegions.open(world)
 	add_child(terrain)
+	caves = Caves.dig(terrain, light, player, caves_file)
 	var camera: Camera3D = player.get_node(^"%Camera3D")
 	camera.far = SEE
 	terrain.set_camera(camera)
@@ -332,6 +345,10 @@ func _open_world(facts: Dictionary) -> void:
 	if water_facts.get("ground") != facts.ground:
 		player.show_message("Lakes and rivers", "Not built" if water_facts.is_empty() else "Of an earlier ground",
 				"Run tools/worldgen/build_water.py.", BvToasts.KIND_WARNING)
+	caves.finish()
+	for cave in Caves.read(caves_file):
+		if not caves.has_node(NodePath(cave.id)) and cave.id != start:
+			_layout.erase(cave.id)  # There is no ground for it in this world.
 
 
 func _open_grass() -> void:
@@ -354,6 +371,10 @@ func _read_places() -> void:
 	for brook: Dictionary in waters.get("streams", []):
 		if brook.name != "":
 			_layout[brook.id] = brook.merged({"type": "brook", "at": brook.half})
+	for cave in Caves.read(caves_file):
+		var ahead := Vector2.from_angle(deg_to_rad(cave.heading - 90.0))
+		var mouth := Vector2(cave.mouth[0], cave.mouth[1]) - ahead * BEFORE_CAVE
+		_layout[cave.id] = {"id": cave.id, "name": cave.name, "type": "cave", "at": [mouth.x, mouth.y], "look": cave.heading}
 	if _layout.is_empty():
 		_layout["middle"] = {"id": "middle", "name": "The Middle", "at": [0, 0]}
 	for place: String in GroundPlaces.PLACES:

@@ -1,15 +1,21 @@
 [gd_scene format=3]
 
-[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
-sky_top_color = Color(0.36, 0.55, 0.8, 1)
-sky_horizon_color = Color(0.76, 0.82, 0.86, 1)
-sky_curve = 0.12
-ground_bottom_color = Color(0.32, 0.36, 0.28, 1)
-ground_horizon_color = Color(0.76, 0.82, 0.86, 1)
-sun_angle_max = 20.0
+[ext_resource type="Shader" path="res://scenes/env/sky.gdshader" id="1_sky"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_sky"]
+shader = ExtResource("1_sky")
+shader_parameter/sky_top_color = Color(0.36, 0.55, 0.8, 1)
+shader_parameter/sky_horizon_color = Color(0.76, 0.82, 0.86, 1)
+shader_parameter/sky_curve = 0.12
+shader_parameter/ground_bottom_color = Color(0.32, 0.36, 0.28, 1)
+shader_parameter/ground_horizon_color = Color(0.76, 0.82, 0.86, 1)
+shader_parameter/ground_curve = 0.02
+shader_parameter/sun_angle_max = 20.0
+shader_parameter/sun_curve = 0.15
 
 [sub_resource type="Sky" id="Sky_main"]
-sky_material = SubResource("ProceduralSkyMaterial_sky")
+sky_material = SubResource("ShaderMaterial_sky")
+process_mode = 2
 
 [sub_resource type="Environment" id="Environment_main"]
 background_mode = 2

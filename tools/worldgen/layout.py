@@ -3,6 +3,7 @@ format is described in docs/design/world-building.md ("The layout spec").
 
 It is standard library only. Every problem is one line that names the feature
 or fixed point it is in; load() raises them all at once, as a LayoutError.
+What the settlements must be is in settlements.py.
 """
 
 import json
@@ -28,6 +29,7 @@ OPTIONAL = {"river": {"course": "course", "valley": "positive", "ships_from": "p
 AREAS = ("coast", "hills", "flatland", "desert", "forest", "marsh", "lake")
 WORLD_FIELDS = {"size": "positive", "sea_level": "number", "seed": "integer", "rock_above": "number",
                 "snow_above": "number", "fixed_points": "list", "features": "list"}
+WORLD_OPTIONAL = {"settlements": "list"}
 ID = re.compile(r"[a-z][a-z0-9_]*")
 # The points a line, an outline and a course have at least.
 LEAST = {"line": 2, "outline": 3, "course": 2}
@@ -60,6 +62,7 @@ def load(path):
     # By id, so that nothing can depend on the order in the file.
     layout["features"].sort(key=lambda feature: feature["id"])
     layout["fixed_points"].sort(key=lambda point: point["id"])
+    layout.get("settlements", []).sort(key=lambda settlement: settlement["id"])
     return layout
 
 
@@ -98,6 +101,8 @@ def _fault(value, kind):
         return "" if isinstance(value, int) and not isinstance(value, bool) else "a whole number"
     if kind == "list":
         return "" if isinstance(value, list) else "a list"
+    if kind == "yes or no":
+        return "" if isinstance(value, bool) else "true or false"
     if kind == "text":
         return "" if isinstance(value, str) and value else "a text"
     if kind == "point":
@@ -139,7 +144,7 @@ def check(layout):
     problems = []
     if not isinstance(layout, dict):
         return ["it must be a JSON object"]
-    if not _check_fields(layout, "world", WORLD_FIELDS, {}, problems):
+    if not _check_fields(layout, "world", WORLD_FIELDS, WORLD_OPTIONAL, problems):
         return problems
     if layout["rock_above"] >= layout["snow_above"]:
         problems.append("world: \"rock_above\" must be below \"snow_above\"")
@@ -169,6 +174,9 @@ def check(layout):
         _check_joins(of_type(layout, "river"), problems)
     if not any(feature.get("type") == "coast" for feature in layout["features"]):
         problems.append("world: it needs a feature of type \"coast\"")
+    if not problems:
+        import settlements  # here, because it uses the checks of this module
+        settlements.check(layout, problems)
     return problems
 
 

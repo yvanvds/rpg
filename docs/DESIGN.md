@@ -96,13 +96,31 @@ The first village is Mossbrook, in the realm of Aerendel; [`WORLD.md`](WORLD.md)
 is the readable overview of what is in it. The game is played on a
 continent of about 16 × 16 km with ocean all round it, which Claude lays out in
 a spec file and the owner judges from pictures. The village will be one place on
-it; until then the continent has no towns and NPCs, and the village with
+it; until then nothing is built on the continent and no NPCs live there, and the village with
 everything in it is a map of its own, started by hand.
 
 More: [World building](design/world-building.md), with
 [the continent](design/world-building.md#the-continent),
 [the game on it](design/world-building.md#the-game-on-the-continent), the format of the data
 and the village's map.
+
+### Peoples and settlements
+
+Humans, elves, dwarves and gnomes live in cities and towns, mostly mixed; goblins
+in camps, and dryads and fairies in groves. The continent has a plan of six cities,
+about 50 towns, and the camps and groves, each with its reason to be there. They are
+places on the map; each is built later, one at a time.
+
+More: [Peoples and settlements](design/peoples-and-settlements.md).
+
+### Day and night
+
+A day passes in 24 minutes, with dusk, dawn and a dark night with stars. Two
+moons in different colours cross it, each with phases of its own that follow from
+the clock's day, so the nights differ, and both are full together only seldom.
+They light the land, and later magic and vows can depend on them.
+
+More: [Day and night](design/day-and-night.md).
 
 ### Player character
 
@@ -275,9 +293,10 @@ settled, move the decision into its concept's file
   one value, and more, listed in
   [its own file](design/progression.md#open-questions).
 - **Race list**: the first races are decided (human, elf and dwarf; see
-  [Player character](design/player-character.md)). Still open: which races come next,
-  including a **gnome** (Fizzwick, in `data/npcs/fizzwick.json`, is one) and
-  the clockwork/automaton race.
+  [Player character](design/player-character.md)), and so is that gnomes, goblins
+  and dryads follow, and that fairies are NPCs only for now
+  ([The peoples](design/peoples-and-settlements.md#the-peoples)). Still open: the
+  clockwork/automaton race.
 - **Gear and NPCs**: can an NPC `give_item` gear it is wearing, and is a gear
   item given to an NPC worn? (See [Gear](design/gear.md).)
 - **NPC weapons on display**: is an NPC's weapon always shown, or can it be

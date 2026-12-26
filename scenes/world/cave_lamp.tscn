@@ -1,0 +1,21 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/generated/test3d_01/lantern_brass_1.glb" id="1_model"]
+
+[node name="Lamp" type="Node3D"]
+
+[node name="Model" parent="." instance=ExtResource("1_model")]
+
+[node name="lantern_brass_1" parent="Model" index="0"]
+cast_shadow = 0
+instance_shader_parameters/burning = 8.0
+
+[node name="Light" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)
+light_color = Color(1, 0.67, 0.36, 1)
+light_energy = 3.0
+shadow_enabled = true
+omni_range = 20.0
+omni_attenuation = 1.0
+
+[editable path="Model"]

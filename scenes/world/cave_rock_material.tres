@@ -1,0 +1,19 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://scenes/world/cave_rock.gdshader" id="1_shader"]
+[ext_resource type="Texture2D" path="res://assets/ground/rock_face_albedo.webp" id="2_rock"]
+[ext_resource type="Texture2D" path="res://assets/ground/rock_face_normal.webp" id="3_rock_normal"]
+[ext_resource type="Texture2D" path="res://assets/ground/rock_cliff_albedo.webp" id="4_cliff"]
+[ext_resource type="Texture2D" path="res://assets/ground/rock_rubble_albedo.webp" id="5_floor"]
+[ext_resource type="Texture2D" path="res://assets/ground/rock_rubble_normal.webp" id="6_floor_normal"]
+[ext_resource type="Texture2D" path="res://assets/ground/moss_albedo.webp" id="7_moss"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_shader")
+shader_parameter/rock_albedo = ExtResource("2_rock")
+shader_parameter/rock_normal = ExtResource("3_rock_normal")
+shader_parameter/cliff_albedo = ExtResource("4_cliff")
+shader_parameter/floor_albedo = ExtResource("5_floor")
+shader_parameter/floor_normal = ExtResource("6_floor_normal")
+shader_parameter/moss_albedo = ExtResource("7_moss")

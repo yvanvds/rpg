@@ -22,14 +22,15 @@ told with both whimsy and sadness.
 
 ## The continent
 
-![The continent, with the name and id of every feature](images/world_overview.jpg)
+![The continent, with its cities, towns, camps and groves](images/world_overview.jpg)
 
 The first draft of the whole realm (#245), with the rivers of #303, for the owner to
 comment on: about
 16 × 16 km, with ocean all round it. The names are working names, and nobody in
 the game knows them yet. It is laid out in
 [`data/world/layout.json`](../data/world/layout.json); how that works is in
-[World building](design/world-building.md#the-continent).
+[World building](design/world-building.md#the-continent). A second map has
+[the name and id of every feature](images/world_features.jpg).
 
 - **The north** is closed off by the **Frostspine**, the high range the dwarves
   delve in, with the cold lake **Frosttarn** at its foot. Two forests lie at its
@@ -40,8 +41,8 @@ the game knows them yet. It is laid out in
   passes Mossbrook on its east side. The **Brook Hills** close the valley to the
   south, and the village's road crosses them by the **South Pass**. East of it
   lies **Mirrormere**, the great lake, whose river joins the Moss.
-- **Downstream**, the Moss falls through a gorge in the **Gear Hills**, the
-  ground meant for Gearhaven. From there on it is a great river that ships can
+- **Downstream**, the Moss falls through a gorge in the **Gear Hills**,
+  where Gearhaven lies. From there on it is a great river that ships can
   sail. It reaches the sea past the **Southwood**, in a delta of four arms
   between the low islands of the **Moss Fens**.
 - **The flatlands** are the **Goldmead** in the west, round the shallow lake
@@ -55,7 +56,49 @@ the game knows them yet. It is laid out in
   to the west and the **Sedge** to the south-west.
 - **Gull Isle** lies off the south coast.
 
-No cities or towns are placed yet, except Mossbrook.
+### Cities, towns, camps and groves
+
+They are planned on the map (#381), for the owner to judge; only Mossbrook is
+built, as [a map of its own](#the-map). Each has its people, its footprint and the
+reason why it is there in the layout. How the peoples live is in
+[Peoples and settlements](design/peoples-and-settlements.md).
+
+| City | People | Why there |
+|---|---|---|
+| **Gearhaven** | gnomes; some humans, dwarves and goblins | The gorge of the Gear Hills: the fall of the Moss drives its wheels, and ships can come up to its lower end. |
+| **Underfrost** | dwarves; some humans and gnomes | Old halls under the Frostspine, along the ore, at the spring of the Frostwater. |
+| **Evenbough** | elves; some humans and fairies | The heart of the Gloamwood, with the tallest trees of the continent. |
+| **Barleymoot** | humans; some elves, dwarves and gnomes | Where the Barley Water brings the corn of the Long Acres to the Moss. |
+| **Copperquay** | humans, dwarves and gnomes; some elves and goblins | The deep harbour at the mouth of the Verdigris, for copper and glass. |
+| **Stillmere** | humans and elves; some dwarves, gnomes and fairies | On the shore of Mirrormere and on piles over it, where the roads of the middle meet. |
+
+The towns:
+
+- **The middle**: Mossbrook; Passfoot at the other end of the South Pass; Hazelwick,
+  Brookholt and Twowaters; Kilncote and Mossgill north of the Elderwood.
+- **Round Mirrormere and the Long Acres**: Coldford, the market below Underfrost;
+  Wethercote on the Downs; Stonybridge and Barleyhead under the Ironback; Millbarley
+  and Sheafham in the corn.
+- **The south**: Cogwater, Withybridge and Withyend round the Gear Hills; Acornby by
+  the Southwood; Eelstow in the Fens; Cocklestrand, Baywick and, on Gull Isle, Gullwick.
+- **The west**: Fellgate and Gloammouth, the ways into the Gloamwood; Heronby,
+  Linnetford and Cragfoot; Honeywell, Reedby, Goldthorpe and Lapwing Green on and
+  round the Goldmead; Sedgeford; and on the coast Kelpwick, Samphire, Hazelmouth and
+  Sedgemouth.
+- **The north**: Tarnhold on Frosttarn; Fellstrand, Hoarhaven, Saltgarth, Skerrymouth
+  and Rimemouth on the coast; Larchwick and Burnmouth by the Northfirs.
+- **The east**: Tansyfield, Anvilstead, Slatemouth, Washford and Rustwell, beyond the
+  Ironback.
+- **The south-east**: Copperhithe, where ships must stop on the Verdigris; Gannetby;
+  Dustgate, the last wells before the desert, and Sandglass, in it.
+
+Five **goblin tribes** have two or three camps each, and live in one of them: the
+Rattlepots and the Crowstones at the Western Crags, the Downjacks on the Eastern
+Downs, the Dusthares and the Greenspoons at the edge of the Ochre Waste. **Dryads**
+have five groves: the Old Grove above Mossbrook, Hollowheart in the middle of the
+Elderwood, Rainmother in the Gloamwood, the Lantern Oaks in the Southwood and the
+Winter Mothers in the Northfirs. **Fairies** have nine small ones, from Heron Ring in
+the Moss Fens to Snow Cup, high in the Frostspine.
 
 ## Factions
 
@@ -205,6 +248,5 @@ hand (`weapon` slot, #70); Brannoc short and broad, in a scorched smith's
 jerkin, with his smith's hammer in his hand. Marta carries no weapon. What
 their `appearance` names that the base body cannot show yet stays in the
 text only: hair (and Brannoc's braided grey beard), Brannoc's apron, and
-Elowen's long hooded cloak. Fizzwick is a gnome, which is not a decided race yet, so he
-stays on his KayKit Adventurers stand-in (`model`: Rogue). The race list
-beyond human, elf and dwarf is still an open question.
+Elowen's long hooded cloak. Fizzwick is a gnome, a race that has no body yet, so he
+stays on his KayKit Adventurers stand-in (`model`: Rogue).

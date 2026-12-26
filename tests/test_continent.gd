@@ -238,6 +238,9 @@ func test_a_new_game_goes_on_where_it_was_left() -> void:
 	assert_almost_eq(player.global_position, place, Vector3.ONE * 0.02, "at the same place")
 	assert_almost_eq(float(_clock.hour), hour, 0.1, "at the same hour")
 	assert_lt(_continent.sun_cycle.daylight(_clock.hour), 0.01, "and it is night")
+	var sky: ShaderMaterial = _continent.light.environment.sky.sky_material
+	assert_eq(sky.get_shader_parameter(&"night"), 1.0, "with a dark sky")
+	assert_almost_eq(sky.get_shader_parameter(&"to_moon")[Moons.LARGE], Moons.direction(Moons.LARGE, 1, hour), Vector3.ONE * 0.03, "and the moon where it was")
 	assert_eq(player.character_name, "Wren")
 	assert_eq(player.appearance.to_dict(), looks, "looking the same")
 	assert_eq(player.equipment.to_dict(), worn, "in the same clothes")

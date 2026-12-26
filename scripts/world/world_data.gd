@@ -44,8 +44,8 @@ extends Node
 ## load.
 ##
 ## An NPC's "race" is a plain string, so an NPC of a race the body system
-## does not know yet (a gnome: the race list is an open question,
-## docs/DESIGN.md) can still be in the world, on its KayKit "model". An NPC
+## does not know yet (a gnome, #384: docs/design/peoples-and-settlements.md)
+## can still be in the world, on its KayKit "model". An NPC
 ## on the base body has a "body": a CharacterAppearance dict
 ## (CharacterAppearance.to_dict: race, sliders, colours, hairstyle and
 ## beard) plus its worn

@@ -55,6 +55,8 @@ const CAMERA_DIVE_SEC := 0.6
 ## On its way through it skips this much on either side of the surface, in metres. Nearer, the
 ## surface would cut through the near plane, and one would see half of each side (#296).
 const CAMERA_CUT := 0.07
+## The room that the camera's eye needs beside it, in metres: more than its near plane's corners are away.
+const CAMERA_EYE := 0.15
 ## Metres that the player goes onto a step at once, at least: the rim of their shape is a bit round for Jolt, and
 ## on less of it the step's edge would seem too steep to stand on.
 const STEP_ONTO := 0.06
@@ -202,6 +204,9 @@ var _put_in_frame := -1
 @onready var _camera_pivot: Node3D = %CameraPivot
 @onready var _spring_arm: SpringArm3D = %SpringArm3D
 @onready var _camera: Camera3D = %Camera3D
+## How far to the side the camera's eye is, over the shoulder.
+@onready var _shoulder := _camera.h_offset
+@onready var _eye_shape := SphereShape3D.new()
 ## The camera of a talk, which takes over from [member _camera] for as long as it lasts.
 @onready var talk_camera: TalkCamera = %TalkCamera
 ## The world prompt and the toasts.
@@ -220,6 +225,7 @@ func _ready() -> void:
 	_zoom = clampf(_spring_arm.spring_length, min_zoom, max_zoom)
 	_spring_arm.spring_length = _zoom
 	_pivot_height = _camera_pivot.position.y
+	_eye_shape.radius = CAMERA_EYE
 	_measure_body()
 	_animation_player = CharacterAnimations.find_player(_visual)
 	_apply_camera_rotation()
@@ -556,6 +562,9 @@ func _place_camera(delta: float) -> void:
 	if water != null and walks:
 		lift = _lift_over(water.at(_eye_at(pivot, turned, reach)), pivot.y, angles.x, reach, now.w, delta)
 	_camera.global_transform = Transform3D(turned, pivot + Vector3.UP * lift + turned.z * reach)
+	# Over the shoulder, but not in the wall beside them (#383). Away from it, it goes back slowly.
+	var aside := _free_aside(_camera.global_position, turned) if walks else _shoulder
+	_camera.h_offset = minf(aside, lerpf(_camera.h_offset, _shoulder, 1.0 - exp(-6.0 * delta)) if delta > 0.0 else _shoulder)
 
 
 func _camera_step() -> Vector4:
@@ -605,6 +614,17 @@ func _free_reach(from: Vector3, turned: Basis, length: float) -> float:
 		else:
 			free = middle
 	return length * free
+
+
+## How far the camera's eye can go to the side of [param from], up to [member _shoulder], and stay clear of what is there.
+func _free_aside(from: Vector3, turned: Basis) -> float:
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = _eye_shape
+	query.transform = Transform3D(turned, from)
+	query.motion = turned.x * _shoulder
+	query.collision_mask = _spring_arm.collision_mask
+	query.exclude = [get_rid()]
+	return _shoulder * get_world_3d().direct_space_state.cast_motion(query)[0]
 
 
 ## Gives the controls to the player ([param enabled] true) or takes them

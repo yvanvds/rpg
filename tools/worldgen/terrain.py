@@ -18,6 +18,7 @@ import numpy as np
 
 import courses
 import rivers
+import settlements
 from layout import LayoutError, bounds, label, of_type
 from noise import fractal, ridged, smoothstep
 
@@ -81,6 +82,7 @@ class World:
         self._lay_lakes()
         self._check_places()
         self._trace_rivers()
+        settlements.check_places(self)
         self._name_features()
         self._choose_biomes()
 

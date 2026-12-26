@@ -1,0 +1,27 @@
+{
+	"_comment": "The caves (#383): docs/design/world-building.md, 'A cave'. 'mouth' is x and z, in metres from the middle of the continent, and 'heading' the way in, in degrees from north over east. 'way' is the middle of the floor, from the mouth inwards: metres ahead, metres to the right, metres up from the ground at the mouth, and how wide and how high it is there. A chamber is round: its middle in the same way, how far across and how high. 'daylight' is how many metres in the last daylight ends, and another 'seed' gives other bumps in the rock. A lamp stands on the floor, so many metres ahead and to the right, and the last number is how bright it is.",
+	"caves": [
+		{
+			"id": "trial_cave",
+			"name": "Trial Cave",
+			"mouth": [-835, 358],
+			"heading": 90,
+			"way": [
+				[0, 0, 0, 3.4, 3.1],
+				[6, 0, -0.4, 3.0, 2.9],
+				[13, 0.5, -1.8, 2.8, 2.7],
+				[17.5, 4.5, -2.9, 2.2, 2.5],
+				[19.5, 10.5, -4.0, 2.0, 2.4],
+				[23, 15.5, -5.0, 2.4, 2.6],
+				[29, 18.5, -6.0, 3.4, 3.4],
+				[36, 20, -6.4, 4.5, 4.0]
+			],
+			"chambers": [
+				{"at": [42, 21, -6.4], "across": 25, "high": 10}
+			],
+			"daylight": 17,
+			"seed": 5,
+			"lamps": [[21.9, 12.5, 0.6], [36, 13.5, 1], [50, 25, 1]]
+		}
+	]
+}

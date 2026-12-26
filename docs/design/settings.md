@@ -115,10 +115,13 @@ Four things put it right, none of which does anything with SDFGI off:
 - The painterly shaders add a soft, cool **fill light** while SDFGI is on
   (`painterly_gi_fill()` in
   [`painterly_light.gdshaderinc`](../../scenes/shaders/painterly_light.gdshaderinc)):
-  part of the ambient light, as bright as the sun is by day and at dusk. As
-  the sun fades to moonlight it dims less than the sun does (`gi_fill_night`,
-  #254), because the ambient light does too; without that, characters and
-  bark were darker at night than with SDFGI off. A shader can neither
+  part of the ambient light, as bright as the sun is by day. As
+  the sun fades to moonlight it dims less than the sun does, because the ambient
+  light does too; without that, characters and bark were darker at night than with
+  SDFGI off (`gi_fill_night`, #254). At dusk and dawn the sky gives most of the
+  light and the sun hardly any (`gi_fill_dusk`): `SunCycle` tells the shaders how
+  far it is by the global uniform `twilight`, and at night the fill has the
+  cooler colour of [the night's ambient light](day-and-night.md#the-light) (#379). A shader can neither
   read nor weaken SDFGI's own light. `GraphicsApplier` tells the shaders
   through the global uniform `gi_fill`. Taking this fill from the fill lights
   below was tried: scaled for the day, it was too bright at dusk and at night.
@@ -129,7 +132,8 @@ Four things put it right, none of which does anything with SDFGI off:
   without shadows, highlights or bounce, from three sides and low (10°), so
   they light upright sides evenly and the ground about half as much, which
   is what each lacks. They have the ambient light's colour, and `SunCycle`
-  dims them at night as it dims the ambient light. The painterly shaders
+  dims them at night, less than it dims the ambient light, since SDFGI finds
+  almost no light in a dark sky (#379). The painterly shaders
   ignore them (`painterly_light()`), and know them by having no specular
   light: **a sun must have some**.
   They leave out the continent's water, which has

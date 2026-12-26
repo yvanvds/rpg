@@ -56,7 +56,8 @@ static func light() -> Node:
 	look.fog_density = FOG
 	look.volumetric_fog_density = VOLUMETRIC_FOG
 	look.volumetric_fog_length = VOLUMETRIC_FOG_LENGTH
-	look.sky.sky_material.ground_bottom_color = look.sky.sky_material.ground_horizon_color
+	var sky: ShaderMaterial = look.sky.sky_material
+	sky.set_shader_parameter(&"ground_bottom_color", sky.get_shader_parameter(&"ground_horizon_color"))
 	made.environment = look
 	made.get_node(^"Sun").directional_shadow_max_distance = SHADOWS
 	return made

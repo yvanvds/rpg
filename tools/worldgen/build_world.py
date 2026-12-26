@@ -3,7 +3,7 @@
 (#245; docs/design/world-building.md, "The coarse map").
 
     tools/worldgen/build_world.py                 # layers and previews, in world_build/
-    tools/worldgen/build_world.py --docs          # and docs/images/world_overview.jpg
+    tools/worldgen/build_world.py --docs          # and docs/images/world_overview.jpg and world_features.jpg
     tools/worldgen/build_world.py --layers-only   # no pictures
     tools/worldgen/build_world.py --spec FILE --out DIR --pixel 32
 
@@ -13,9 +13,10 @@ writes, by default at 16 m a pixel:
 - the layers, as numpy .npy files: height, land, biome, water, water_level and
   feature. The same spec gives the same bytes, every time;
 - map.json: what the numbers in the layers mean, and the rivers, lakes, fixed
-  points and highest point as data;
+  points, settlements and highest point as data;
 - summary.txt, the same for people, which it also prints;
-- relief.png, biomes.png and overview.png, with the brooks if build_ground.py has made them for
+- relief.png, biomes.png, overview.png (the settlements) and features.png (every feature's name and
+  id), with the brooks if build_ground.py has made them for
   this map.
 
 Exit codes: 0 done, 1 the layout is wrong (one line for each problem, naming
@@ -29,7 +30,7 @@ import sys
 
 PROG = "build_world.py"
 REPO = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
-DOCS_IMAGE = os.path.join(REPO, "docs", "images", "world_overview.jpg")
+DOCS_IMAGES = os.path.join(REPO, "docs", "images")
 
 try:
     import numpy as np
@@ -40,6 +41,7 @@ except ImportError:
 import courses  # noqa: E402
 import layout as layouts  # noqa: E402
 import terrain  # noqa: E402
+from settlements import KINDS  # noqa: E402
 
 
 # Metres between the points of a pass in map.json: less would show its pixels.
@@ -94,6 +96,10 @@ def describe(world):
         points.append({"id": point["id"], "name": point["name"], "at": point["at"],
                        "height": round(float(world.height[cell]), 1),
                        "biome": terrain.BIOMES[world.biome[cell]]})
+    settlements = []
+    for settlement in world.layout.get("settlements", []):
+        cell = world.cell_of(settlement["at"])
+        settlements.append({**settlement, "height": round(float(world.height[cell]), 1), "biome": terrain.BIOMES[world.biome[cell]]})
     return {
         "size": world.layout["size"], "pixel": world.pixel, "sea_level": world.sea_level, "seed": world.seed,
         "rock_above": world.layout["rock_above"], "snow_above": world.layout["snow_above"],
@@ -112,6 +118,7 @@ def describe(world):
         "passes": [{"id": f["id"], "name": f["name"], "points": pass_points(world, f["line"])}
                    for f in terrain.of_type(world.layout, "pass")],
         "fixed_points": points,
+        "settlements": settlements,
     }
 
 
@@ -141,6 +148,11 @@ def summary(facts, layout):
     lines += [f"  {lake['id']:<18} {lake['km2']:5.2f} km2, {lake['level']:.0f} m above the sea" for lake in facts["lakes"]]
     lines += ["", "Fixed points:"]
     lines += [f"  {p['id']:<18} at ({p['at'][0]:g}, {p['at'][1]:g}), {p['height']:.0f} m, {p['biome']}" for p in facts["fixed_points"]]
+    lines += ["", "Settlements:"]
+    for s in sorted(facts["settlements"], key=lambda s: (KINDS.index(s["kind"]), s["id"])):
+        people = ", ".join(s["people"]) + (f" (also {', '.join(s['others'])})" if s["others"] else "")
+        tribe = f"; {s['tribe']}, {'in use' if s['in_use'] else 'not in use'}" if s["kind"] == "camp" else ""
+        lines.append(f"  {s['id']:<18} {s['kind']:<6} {s['name']} at ({s['at'][0]:g}, {s['at'][1]:g}), {s['height']:.0f} m, {s['biome']}: {people}{tribe}")
     lines += ["", "Features:"]
     lines += [f"  {f['id']:<18} {f['type']:<10} {f['name']}" for f in sorted(
         layout["features"], key=lambda f: (list(layouts.TYPES).index(f["type"]), f["id"]))]
@@ -183,7 +195,7 @@ def main():
     parser.add_argument("--out", default=os.path.join(REPO, "world_build"), help="where the output goes")
     parser.add_argument("--pixel", type=float, default=16.0, help="metres a pixel (default 16)")
     parser.add_argument("--layers-only", action="store_true", help="make no pictures")
-    parser.add_argument("--docs", action="store_true", help="also write docs/images/world_overview.jpg")
+    parser.add_argument("--docs", action="store_true", help="also write world_overview.jpg and world_features.jpg in docs/images/")
     args = parser.parse_args()
     if args.pixel <= 0:
         parser.error("--pixel must be above 0")
@@ -205,7 +217,7 @@ def main():
 
     text = write(world, layout, args.out)
     if not args.layers_only:
-        render.write_previews(world, args.out, brooks_of(world, args.out), DOCS_IMAGE if args.docs else None)
+        render.write_previews(world, args.out, brooks_of(world, args.out), DOCS_IMAGES if args.docs else None)
     print(text + f"\nWritten to {args.out}")
     return 0
 

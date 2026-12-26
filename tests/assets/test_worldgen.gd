@@ -53,6 +53,27 @@ func _feature(layout: Dictionary, id: String) -> Dictionary:
 	return layout.features.filter(func(f: Dictionary) -> bool: return f.id == id)[0]
 
 
+## A settlement of the layout, for the small world: a town, or what [param more] makes of it.
+func _settlement(id: String, at: Array, more := {}) -> Dictionary:
+	var settlement := {"id": id, "name": id.capitalize(), "kind": "town", "at": at, "radius": 60,
+			"people": ["human"], "others": ["elf"], "why": "A ford."}
+	settlement.merge(more, true)
+	return settlement
+
+
+## Puts into [param layout] a settlement of every kind, on dry land.
+func _settle(layout: Dictionary) -> void:
+	layout.settlements = [
+		_settlement("bigton", [500, -100], {"kind": "city", "outline": [[380, -250], [640, -220], [600, 20], [400, 40]], "underground": true}),
+		_settlement("village", [-200, 150]),
+		_settlement("hollow", [600, 800], {"kind": "camp", "people": ["goblin"], "others": [], "tribe": "The Pots", "in_use": true}),
+		_settlement("old_hollow", [450, 900], {"kind": "camp", "people": ["goblin"], "others": [], "tribe": "The Pots", "in_use": false}),
+		_settlement("ring", [-600, 0], {"kind": "grove", "people": ["dryad"], "others": []}),
+		_settlement("dell", [-450, -100], {"kind": "grove", "people": ["fairy"], "others": []}),
+	]
+	layout.settlements[0].erase("radius")
+
+
 ## Writes [param layout] and builds it into the directory [param out];
 ## returns [exit code, combined output].
 func _build_layout(layout: Dictionary, out: String, extra: Array = ["--layers-only"]) -> Array:
@@ -111,6 +132,30 @@ func test_the_same_layout_gives_the_same_bytes_in_any_order() -> void:
 		for out: String in ["again", "reversed"]:
 			assert_true(FileAccess.get_file_as_bytes(_scratch("%s/%s.npy" % [out, layer])) == bytes,
 					"%s is the same, %s" % [layer, out])
+
+
+## They are planned on the map (#381), and what is planned changes nothing of it.
+func test_the_settlements_change_no_layer_of_the_map() -> void:
+	if not _has("numpy"):
+		return
+	assert_eq(_build_layout(_small(), "empty")[0], 0)
+	assert_eq(_map("empty").settlements, [], "a layout needs none")
+	var layout := _small()
+	_settle(layout)
+	var result := _build_layout(layout, "settled")
+	assert_eq(result[0], 0, result[1])
+	for layer in LAYERS:
+		assert_true(FileAccess.get_file_as_bytes(_scratch("settled/%s.npy" % layer))
+				== FileAccess.get_file_as_bytes(_scratch("empty/%s.npy" % layer)), "%s is the same" % layer)
+	var settled := {}
+	for settlement: Dictionary in _map("settled").settlements:
+		settled[settlement.id] = settlement
+	assert_eq(settled.keys(), ["bigton", "dell", "hollow", "old_hollow", "ring", "village"])
+	assert_eq([settled.ring.kind, settled.ring.people, settled.ring.biome], ["grove", ["dryad"], "forest"])
+	assert_eq([settled.hollow.tribe, settled.hollow.in_use, settled.old_hollow.in_use], ["The Pots", true, false])
+	assert_gt(settled.village.height, 0.0)
+	assert_string_contains(result[1], "old_hollow         camp   Old Hollow at (450, 900)")
+	assert_string_contains(result[1], "goblin; The Pots, not in use")
 
 
 func test_changing_a_lake_changes_the_height_only_near_it() -> void:
@@ -472,9 +517,50 @@ func test_a_bad_layout_fails_and_names_the_feature() -> void:
 				"river \"west_beck\": the river that it joins comes back to it", SHIP_RIVER],
 		"a river that does not come to the one it joins": [func(l: Dictionary) -> void: _feature(l, "west_beck").course.pop_back(),
 				"river \"west_beck\": it finds no way along its course to a lake or the sea, or to \"main\"", SHIP_RIVER],
+		"settlements that are no list": [func(l: Dictionary) -> void: l.settlements = {}, "world: \"settlements\" must be a list"],
+		"a town outside the world": [func(l: Dictionary) -> void: l.settlements[1].merge({"id": "far", "at": [2030, 0]}, true),
+				"settlement \"far\": (2090, 60) is outside the world"],
+		"a town in the sea": [func(l: Dictionary) -> void: l.settlements[1].merge({"id": "wet", "at": [-1900, 1900]}, true),
+				"settlement \"wet\": (-1900, 1900) is outside the land, in the sea"],
+		"a town in a lake": [func(l: Dictionary) -> void: l.settlements[1].merge({"id": "wet", "at": [650, 150]}, true),
+				"settlement \"wet\": (650, 150) is under water, in lake \"mere\""],
+		"a camp in a camp": [func(l: Dictionary) -> void: l.settlements[3].at = [590, 900],
+				"settlement \"old_hollow\": it overlaps settlement \"hollow\""],
+		"a town over the edge of a city": [func(l: Dictionary) -> void: l.settlements[4].at = [350, -100],
+				"settlement \"ring\": it overlaps settlement \"bigton\""],
+		"a town in the middle of a city": [func(l: Dictionary) -> void: l.settlements[4].merge({"at": [500, -100], "radius": 5}, true),
+				"settlement \"ring\": it overlaps settlement \"bigton\""],
+		"a city over a city": [func(l: Dictionary) -> void:
+				l.settlements[4].merge({"at": [360, -100], "outline": [[340, -120], [700, -110], [340, -80]]}, true)
+				l.settlements[4].erase("radius"),
+				"settlement \"ring\": it overlaps settlement \"bigton\""],
+		"an unknown kind": [func(l: Dictionary) -> void: l.settlements[1].kind = "hamlet",
+				"settlement \"village\": unknown kind \"hamlet\" (one of city, town, camp, grove)"],
+		"an unknown people": [func(l: Dictionary) -> void: l.settlements[1].others = ["orc"],
+				"settlement \"village\": unknown people \"orc\" (one of human, elf, dwarf, gnome, goblin, dryad, fairy)"],
+		"a people twice": [func(l: Dictionary) -> void: l.settlements[1].others = ["human"],
+				"settlement \"village\": \"human\" is in its peoples twice"],
+		"a town of nobody": [func(l: Dictionary) -> void: l.settlements[1].people = [],
+				"settlement \"village\": \"people\" must name one people or more"],
+		"a settlement's id used twice": [func(l: Dictionary) -> void: l.settlements[3].id = "hollow",
+				"settlement \"hollow\": the id is used twice"],
+		"a settlement with the id of a feature": [func(l: Dictionary) -> void: l.settlements[3].id = "mere",
+				"settlement \"mere\": the id is used twice"],
+		"a settlement away from its fixed point": [func(l: Dictionary) -> void: l.settlements[1].at = [-200, 200],
+				"settlement \"village\": it must be at (-200, 150), as the fixed point with its id"],
+		"a town without a reason": [func(l: Dictionary) -> void: l.settlements[1].erase("why"),
+				"settlement \"village\": \"why\" is missing"],
+		"a camp without a tribe": [func(l: Dictionary) -> void: l.settlements[2].erase("tribe"),
+				"settlement \"hollow\": \"tribe\" is missing"],
+		"a town without a size": [func(l: Dictionary) -> void: l.settlements[1].erase("radius"),
+				"settlement \"village\": it needs either a \"radius\" or an \"outline\""],
+		"a city beside its outline": [func(l: Dictionary) -> void: l.settlements[0].at = [200, -100],
+				"settlement \"bigton\": its \"at\" must lie inside its \"outline\""],
 	}
 	for case: String in cases:
 		var layout := _small(cases[case][2] if cases[case].size() > 2 else SMALL)
+		if "settlement" in cases[case][1]:
+			_settle(layout)
 		cases[case][0].call(layout)
 		var result := _build_layout(layout, "bad")
 		assert_eq(result[0], 1, "%s fails: %s" % [case, result[1]])
@@ -483,12 +569,35 @@ func test_a_bad_layout_fails_and_names_the_feature() -> void:
 	assert_false(DirAccess.dir_exists_absolute(_scratch("bad")), "a bad layout writes nothing")
 
 
+func test_a_settlement_lies_beside_a_river_and_not_in_it() -> void:
+	if not _has("numpy"):
+		return
+	var layout := _small()
+	assert_eq(_build_layout(layout, "dry")[0], 0)
+	var points: Array = _map("dry").rivers.filter(func(r: Dictionary) -> bool: return r.id == "long_river")[0].points
+	var at := [points[points.size() / 2][0], points[points.size() / 2][1]]
+	layout.settlements = [_settlement("bridge", at)]
+	var result := _build_layout(layout, "in_river")
+	assert_eq(result[0], 1, result[1])
+	assert_string_contains(result[1], "settlement \"bridge\": (%s, %s) is under water, in river \"long_river\"" % [snapped(at[0], 0.001), snapped(at[1], 0.001)])
+	layout.settlements[0].at[0] -= 70
+	assert_eq(_build_layout(layout, "by_river")[0], 0, "its footprint may lie over the river")
+	# On the shore of the mere, but nearly all of it in the water.
+	layout.settlements = [_settlement("pier", [330, 150], {"outline": [[320, 130], [800, 60], [800, 240], [320, 170]]})]
+	layout.settlements[0].erase("radius")
+	result = _build_layout(layout, "pier")
+	assert_eq(result[0], 1, result[1])
+	assert_string_contains(result[1], "% of its footprint is under water")
+
+
 func test_it_writes_the_previews_and_a_summary() -> void:
 	if not _has("numpy") or not _has("PIL"):
 		return
-	var result := _build_layout(_small(), "pictures", [])
+	var layout := _small()
+	_settle(layout)
+	var result := _build_layout(layout, "pictures", [])
 	assert_eq(result[0], 0, result[1])
-	for picture: String in ["relief", "biomes", "overview"]:
+	for picture: String in ["relief", "biomes", "overview", "features"]:
 		var image := Image.load_from_file(_scratch("pictures/%s.png" % picture))
 		assert_not_null(image, picture)
 		if image:

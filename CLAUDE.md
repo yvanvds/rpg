@@ -398,19 +398,19 @@ status (`draft` or `approved`), in
   asset pipeline are Python-only, and the world map tool needs numpy. The game
   itself stays GDScript.
 - **The world map** (#245): one command builds the coarse map of the
-  continent (height, biomes, water, features) and its previews from
+  continent (height, biomes, water, features, settlements) and its previews from
   [`data/world/layout.json`](data/world/layout.json) into `world_build/`
   (gitignored). It needs numpy and Pillow, and takes about 12 s (2026-12-26, with
   other work on 1 to 2 cores):
 
   ```sh
   tools/worldgen/build_world.py          # layers, previews and summary.txt
-  tools/worldgen/build_world.py --docs   # and docs/images/world_overview.jpg
+  tools/worldgen/build_world.py --docs   # and world_overview.jpg and world_features.jpg in docs/images/
   ```
 
   After a change to the layout, look at the previews, run
   `tools/worldgen/check_world.py` on the result, build it with `--docs`,
-  and commit that image with the layout. The built world is output: no gate
+  and commit those images with the layout. The built world is output: no gate
   builds or measures it
   ([Terrain and other built worlds](docs/design/assets.md#terrain-and-other-built-worlds)). The spec's format is in
   [`docs/design/world-building.md`](docs/design/world-building.md#the-layout-spec).
