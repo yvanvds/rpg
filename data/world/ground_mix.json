@@ -5,14 +5,14 @@
 		"heath": {"family": "heath", "afar": [0.42, 0.38, 0.26], "afar_strength": 0.55, "grass": 0.75, "tufts": "wiry"},
 		"leaf_wood": {"family": "leaf_wood", "grass": 0.3, "tufts": "soft"},
 		"fir_wood": {"family": "fir_wood", "grass": 0.25, "tufts": "shade"},
-		"beach": {"family": "sand", "tracks": "dry_sand", "tracks_wet": "wet_sand"},
-		"desert": {"family": "desert", "tracks": "dry_sand"},
-		"desert_pan": {"family": "desert", "bare": 1.0},
+		"beach": {"family": "sand", "tracks": "dry_sand", "tracks_wet": "wet_sand", "loose": "dry_sand"},
+		"desert": {"family": "desert", "tracks": "dry_sand", "loose": "dry_sand"},
+		"desert_pan": {"family": "desert", "bare": 1.0, "loose": "blown_sand"},
 		"earth": {"family": "soil", "bare": 1.0, "grass": 0.3, "tufts": "poor"},
 		"river_stones": {"family": "river", "bed": 1.0},
 		"scree": {"family": "scree", "grass": 0.4, "tufts": "cracks"},
 		"rock": {"family": "rock", "grass": 0.35, "tufts": "cracks"},
-		"snow": {"family": "snow", "tracks": "snow"},
+		"snow": {"family": "snow", "tracks": "snow", "loose": "snow"},
 		"marsh": {"family": "marsh", "afar": [0.36, 0.38, 0.2], "afar_strength": 0.55, "grass": 0.85, "tufts": "rushes"},
 		"boulders": {"family": "boulders", "bed": 1.0},
 		"river_sand": {"family": "river_sand", "bed": 1.0},
@@ -29,6 +29,11 @@
 		"snow": {"deep": 0.07, "rim": 0.016, "wall": 0.036, "ragged": 0.012, "sole": 0.15, "drag": 0.16, "sinks": 0.06, "lasts": 600, "puff": 1.0, "puff_colour": [0.86, 0.9, 0.97], "puff_hangs": 1.3},
 		"dry_sand": {"deep": 0.032, "rim": 0.013, "wall": 0.06, "ragged": 0.014, "drag": 0.06, "sinks": 0.018, "lasts": 100, "puff": 0.7, "puff_colour": [0.85, 0.71, 0.5], "puff_hangs": 0.8},
 		"wet_sand": {"deep": 0.013, "rim": 0.003, "wall": 0.012, "ragged": 0.002, "sole": 1.0, "sinks": 0.004, "lasts": 240}
+	},
+	"loose": {
+		"snow": {"glints": 1.0, "blows": 1.0, "colour": [0.93, 0.95, 0.99]},
+		"dry_sand": {"glints": 0.4, "blows": 0.8, "colour": [0.9, 0.74, 0.53]},
+		"blown_sand": {"glints": 0.0, "blows": 0.6, "colour": [0.9, 0.74, 0.53]}
 	},
 	"tufts": {
 		"rushes": {"on": "soil_turf", "strays": 0.18, "high": [0.14, 0.62], "wide": [0.05, 0.22], "full": 1.0, "blade": 0.75, "lean": 0.5, "sways": 0.8, "fresh": [0.28, 0.36, 0.16], "old": [0.52, 0.46, 0.25], "dry": 0.18, "heads": 0.12},

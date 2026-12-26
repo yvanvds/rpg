@@ -32,12 +32,15 @@ const LAYER := {"texture": "", "times": 1.0, "hexagon": 0.8, "turn": 1.0, "cover
 	"wet": 0.0, "loose": 0.0, "stones": 0.0,
 	"shore": 0.0, "line": [0.0, 1.0, 0.0], "tint": [1.0, 1.0, 1.0], "from": 0.0, "holds": 1.0}
 const PAINTED := {"family": "", "bare": 0.0, "afar": [1.0, 1.0, 1.0], "afar_dry": [1.0, 1.0, 1.0], "afar_strength": 0.0, "grass": 0.0, "tufts": "",
-	"by_water": "", "bed": 0.0, "tracks": "", "tracks_wet": ""}
+	"by_water": "", "bed": 0.0, "tracks": "", "tracks_wet": "", "loose": ""}
 const TUFTS := {"on": "", "strays": 0.0, "high": [0.15, 0.35], "wide": [0.05, 0.18], "full": 0.5, "blade": 1.0, "lean": 0.4,
 	"sways": 1.0, "fresh": [0.42, 0.46, 0.23], "old": [0.66, 0.58, 0.34], "dry": 0.2, "heads": 0.0}
 ## What a foot does to a ground (GroundTracks). The lengths are in metres, and "lasts" is in seconds.
 const TRACKS := {"deep": 0.03, "rim": 0.01, "wall": 0.03, "ragged": 0.01, "sole": 0.0, "drag": 0.0, "sinks": 0.0, "lasts": 120.0,
 	"puff": 0.0, "puff_colour": [1.0, 1.0, 1.0], "puff_hangs": 1.0}
+## What lies loose on a ground ([LooseGround]): how many of its grains glint, how much of it the wind takes along, both
+## from 0 to 1, and the colour of that in the air.
+const LOOSE := {"glints": 0.0, "blows": 0.0, "colour": [1.0, 1.0, 1.0]}
 ## How many times four numbers a ground has in grass_tufts.glsl.
 const TUFTS_SIZE := 8
 
@@ -111,6 +114,11 @@ static func problems(mix: Dictionary, assets: Terrain3DAssets) -> PackedStringAr
 			var kind: String = painted[id].get(key, "")
 			if not kind.is_empty() and not mix.get("tracks", {}).has(kind):
 				found.append("painted %s has no known tracks: \"%s\"" % [id, kind])
+		var lies: String = painted[id].get("loose", "")
+		if not lies.is_empty() and not mix.get("loose", {}).has(lies):
+			found.append("painted %s has nothing known that lies loose: \"%s\"" % [id, lies])
+	for id: String in mix.get("loose", {}):
+		_check(mix.loose[id], LOOSE, "loose " + id, found)
 	for id: String in mix.get("tufts", {}):
 		_check(mix.tufts[id], TUFTS, "tufts " + id, found)
 	for id: String in mix.get("tracks", {}):
@@ -124,7 +132,8 @@ static func problems(mix: Dictionary, assets: Terrain3DAssets) -> PackedStringAr
 static func parameters(mix: Dictionary, assets: Terrain3DAssets) -> Dictionary:
 	var names := _names(assets)
 	var arrays := {}
-	for array: Array in [["painted_as", MAX_PAINTED], ["painted_afar", MAX_PAINTED], ["painted_dry", MAX_PAINTED], ["family_layers", MAX_FAMILIES],
+	for array: Array in [["painted_as", MAX_PAINTED], ["painted_afar", MAX_PAINTED], ["painted_dry", MAX_PAINTED],
+			["painted_loose", MAX_PAINTED], ["family_layers", MAX_FAMILIES],
 			["family_cool", MAX_FAMILIES], ["family_warm", MAX_FAMILIES], ["family_tone", MAX_FAMILIES], ["family_finest", MAX_FAMILIES],
 			["layer_texture", MAX_LAYERS], ["layer_cover", MAX_LAYERS], ["layer_sizes", MAX_LAYERS], ["layer_finest", MAX_LAYERS],
 			["layer_place", MAX_LAYERS], ["layer_land", MAX_LAYERS], ["layer_line", MAX_LAYERS], ["layer_tint", MAX_LAYERS]]:
@@ -132,10 +141,10 @@ static func parameters(mix: Dictionary, assets: Terrain3DAssets) -> Dictionary:
 		values.resize(array[1])
 		arrays[array[0]] = values
 	var ids: Array = mix.families.keys()
-	# The families of the grounds that take tracks: the shader draws them on those alone.
+	# The families of the grounds that take tracks, or on which something lies loose: the shader draws those on them alone.
 	var soft := {}
 	for id: String in mix.painted:
-		if not mix.painted[id].get("tracks", "").is_empty():
+		if not (mix.painted[id].get("tracks", "") + mix.painted[id].get("loose", "")).is_empty():
 			soft[mix.painted[id].family] = true
 	var at := 0
 	for f in ids.size():
@@ -172,6 +181,9 @@ static func parameters(mix: Dictionary, assets: Terrain3DAssets) -> Dictionary:
 		arrays.painted_afar[i] = Vector4(colour.r, colour.g, colour.b, painted.bed)
 		var dry := _dry(painted)
 		arrays.painted_dry[i] = Vector4(dry.r, dry.g, dry.b, 0)
+		if not painted.loose.is_empty():
+			var lies := LOOSE.merged(mix.loose[painted.loose], true)
+			arrays.painted_loose[i] = Vector4(lies.glints, lies.blows, 0, 0)
 	return arrays
 
 
@@ -252,6 +264,15 @@ static func tracks(mix := read()) -> Array[Array]:
 			continue
 		var of_dry := TRACKS.merged(mix.tracks[dry], true)
 		found.append([of_dry, of_dry if wet.is_empty() else TRACKS.merged(mix.tracks[wet], true)])
+	return found
+
+
+## What lies loose on each ground, by its number: its settings as [constant LOOSE] has them, or an empty dictionary.
+static func loose(mix := read()) -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	for id: String in grounds(mix):
+		var lies: String = mix.painted[id].get("loose", "")
+		found.append({} if lies.is_empty() else LOOSE.merged(mix.loose[lies], true))
 	return found
 
 

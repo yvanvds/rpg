@@ -902,7 +902,8 @@ land is dry, if it is another one there. `grass` (0 to 1) says how much
 grass stands on it, and `tufts` that it stands in [tufts](#tufts-on-the-other-grounds) and of which kind; `by_water`
 is the kind that stands in a closed cover of grass on wet banks. `bed` above 0 says
 that it lies only [in the water](#beds-banks-and-coasts). `tracks` is the kind of [print](#tracks-in-snow-and-sand) that
-feet leave in it, and `tracks_wet` that where the sea keeps it wet; without them they leave none. The settings of a family:
+feet leave in it, and `tracks_wet` that where the sea keeps it wet; without them they leave none.
+`loose` is what [lies loose](#glints-and-what-the-wind-blows) on it, glints and blows; without it nothing does. The settings of a family:
 
 | Setting | What it does |
 | ------- | ------------ |
@@ -929,7 +930,7 @@ And those of a layer:
 | `line` | a line along the sea: its height, its width and its strength |
 | `tint` | its colour, times that of the texture |
 | `from` | from how many metres away it shows |
-| `holds` | how much of a [print](#tracks-in-snow-and-sand) it takes: 1 unless it says otherwise, 0 for stones |
+| `holds` | how much of a [print](#tracks-in-snow-and-sand) it takes, and how much of it [glints and blows](#glints-and-what-the-wind-blows) where the ground has that: 1 unless it says otherwise, 0 for stones |
 
 At most 12 layers in a family, 24 families and 128 layers in all. A pixel only pays for the layers that show in it.
 
@@ -1280,8 +1281,67 @@ xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . --fixed-fps 30 -s tools/r
 ```
 
 **Not solved yet**: at noon the tracks in snow and on a dry beach are faint, and a puff of snow hardly shows against snow in the sun;
-with a low sun both are clear. Everyone leaves the print of a bare foot, for there is no footwear yet. The grass doesn't use the map: it bends only for
+with a low sun both are clear. The owner looked at the prints and the puffs on 2026-12-26 and approved them as they are.
+Everyone leaves the print of a bare foot, for there is no footwear yet. The grass doesn't use the map: it bends only for
 the player.
+
+### Glints, and what the wind blows
+
+Snow and dry sand glint in the sun, and gusts drive them over the ground (#336). `LooseGround`
+([`loose_ground.gd`](../../scripts/world/loose_ground.gd)) does it, on the walk and in the game. The owner approved the look on
+2026-12-27, from films of the snow and the desert at noon and in low sun, as that of a strong wind. The glints were taken out of the
+shade after that, which made them slightly different, and more to see by moonlight.
+
+- **A glint** is a grain that mirrors the light to the eye. The ground's shader
+  ([`ground_loose.gdshaderinc`](../../scenes/world/ground_loose.gdshaderinc)) divides the ground in squares of 2 cm, each with a
+  grain that leans its own way, and lights the few that lean halfway between the eye and the sun or the moon. So they go out and
+  others light up as one moves, and by moonlight they are faint. There are none in the shade: that is why the ground's shader has a
+  `light()` of its own, for a shadow lets a quarter of the sun through, in which they would still show. It repeats the light of the
+  engine: with the glints off, 12 views of snow, desert, grassland and mountain, at noon, in low sun and by moonlight, were within 1 of 255 of
+  those with the engine's own. An upgrade of Godot that changes its light has to be followed there.
+- **They are no noise**: a glint is a dot of about two pixels, never less, the squares get larger with the distance, so that there are
+  about as many everywhere on the screen, and they fade out before 14 m from the eye.
+- **The wind is that of [the grass](#the-grass)**: the same gusts, which cross the land at 5.5 m/s. Only a strong one drives snow and
+  sand along (`DRIVES`). Standing in one place one sees something blow within 10 m for about 5 s (mostly 3 to 10), and then nothing
+  for 8 to 9 s (mostly 3 to 15, at times 40).
+- **The wind is always strong yet.** The owner wants it to rise and fall at random, over minutes and hours: more of this the stronger it is, and
+  none on a calm summer day. All that blows here already goes by one number, `LooseGround.strength`, from 0 to 1.
+- **Streaks run over the ground** in it, up to 90 m away, drawn by the ground's shader: lighter where it is thick, with some shade between,
+  for snow can hardly be lighter than snow.
+- **Low veils go along** ([`blown_veils.gd`](../../scripts/world/blown_veils.gd)): rows of soft clouds, 40 to 110 cm high, which start within
+  40 m of the player and follow the ground for 2 to 3 seconds. They fade out at the ground, so there is no edge.
+- **Off a ridge** a plume goes on into the air: where the ground falls away behind the wind, up to 350 m away.
+- **More where it is open**: a hollow has less than a height.
+- **Not indoors**: a veil doesn't set out under a roof, and is gone before it comes to a wall, for it looks for both when it sets out; and there
+  are no streaks round who is under a roof or in a cave. The continent has no buildings yet; the tests set a wall and a roof.
+- **Settings** ([Settings](settings.md)): "Glints", on or off, and "Blowing snow and sand", off to ultra. Low has neither. With "Reduce motion"
+  nothing blows; the glints stay, for they move only as one does oneself.
+
+What lies loose on a ground is in data, under `loose` in [`ground_mix.json`](../../data/world/ground_mix.json), with its name at the
+ground: snow, dry sand on the beach and in the desert, and sand that blows over the hard ground there. The wet edge of a beach has none.
+
+| Setting | What it does |
+| ------- | ------------ |
+| `glints` | how strong its glints are, from 0 to 1 |
+| `blows` | how much of it the wind takes along, from 0 to 1 |
+| `colour` | its colour in the air |
+
+**What it costs**, of the GPU, in ms a frame while it blows (2026-12-27, on the owner's laptop, one run, without another render). Differences
+below about 0.2 are noise:
+
+| | Without | Glints | Blowing | Both |
+| - | - | - | - | - |
+| Medium, 1920 × 1080: snow on a ridge · desert | 6.1 · 5.4 | 0.0 · 0.0 | +0.3 · +0.4 | +0.1 · +0.2 |
+| The owner's settings, 2560 × 1440: the same | 25.7 · 18.0 | 0.0 · +0.1 | +0.3 · +1.2 | +0.5 · +1.2 |
+
+The look test, a film of a walk while a gust comes by, and with `--time` the measurement:
+
+```sh
+xvfb-run -a -s "-screen 0 2560x1440x24" godot --path . --fixed-fps 30 -s tools/render_loose_ground.gd -- --out DIR --at snow --hour 17.5
+```
+
+**Not solved yet**: the plumes off ridges are faint, and easily missed. On sunlit snow the veils stand out little; they are clearer against
+dark ground and in low sun. Who looks along the wind down a steep slope sees them as short bars across it.
 
 ### The water
 
@@ -1579,7 +1639,7 @@ godot --path . scenes/debug/world_walk.tscn -- --no-grass                # the b
 
 A development scene (#268), without saves, clothes or a clock: the built ground with its water,
 and the game's own player and controls. [The game](#the-game-on-the-continent) is made of it. Only [grass](#the-grass) grows on it yet, and feet leave
-[tracks](#tracks-in-snow-and-sand). Without a built world it says which commands build one.
+[tracks](#tracks-in-snow-and-sand) in snow and sand, which [glint and blow](#glints-and-what-the-wind-blows). Without a built world it says which commands build one.
 
 - **Every fixed point and feature of the layout is a place**, by its id: the highest
   peak of a range, the shore of a lake or a coast, the bank of a river halfway, and of

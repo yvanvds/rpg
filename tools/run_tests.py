@@ -218,7 +218,9 @@ TOOLS = {
                   "scripts/world/grass_field.gd", "scripts/world/grass_map.gd", "scripts/world/grass_meshes.gd",
                   "scripts/world/ground_tracks.gd", "scripts/world/footfalls.gd", "scripts/world/foot_puffs.gd",
                   "scenes/world/ground_tracks.gdshaderinc", "scenes/world/tracks.glsl", "scenes/world/tracks_smaller.glsl",
-                  "scenes/world/foot_puff.gdshader"],
+                  "scenes/world/foot_puff.gdshader",
+                  "scripts/world/loose_ground.gd", "scripts/world/blown_veils.gd",
+                  "scenes/world/ground_loose.gdshaderinc", "scenes/world/blown_veil.gdshader"],
     },
     "asset_showcase": {
         "tests": ["test_asset_showcase.gd"],
@@ -240,6 +242,7 @@ WITHOUT_TESTS = [
     "tools/render_gaze_look_test.gd",
     "tools/render_grounds.gd",
     "tools/render_light_review.gd",
+    "tools/render_loose_ground.gd",
     "tools/render_night_look.gd",
     "tools/render_npc_portraits.gd",
     "tools/render_skin.gd",

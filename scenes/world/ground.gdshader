@@ -40,6 +40,7 @@ group_uniforms;
 
 #include "res://scenes/world/ground_variation.gdshaderinc"
 #include "res://scenes/world/ground_tracks.gdshaderinc"
+#include "res://scenes/world/ground_loose.gdshaderinc"
 uniform float sea_level = 0.0;
 
 // From scripts/world/ground_mix.gd, where the sizes of these arrays are too.
@@ -55,6 +56,8 @@ uniform vec4 painted_as[MAX_PAINTED];
 uniform vec4 painted_afar[MAX_PAINTED];
 // Its colour from afar where the land is dry.
 uniform vec4 painted_dry[MAX_PAINTED];
+// What lies loose on it: how much of it glints, and how much the wind takes along.
+uniform vec4 painted_loose[MAX_PAINTED];
 // Of each family: its first layer, how many it has, how much its colours lie in bands (as
 // in rock) and how many metres thick those are.
 uniform vec4 family_layers[MAX_FAMILIES];
@@ -104,7 +107,14 @@ const float FINEST = 0.3;
 // How sharp the edge of a bed is, across the water as water_across() has it.
 const float BED_EDGE = 3.2;
 
+// How much of the light it mirrors straight on, as the engine's SPECULAR has it.
+const float SHINE = 0.3;
+// How bright a glint is, as a share of the sun's light.
+const float GLINT = 0.4;
+
 varying vec3 v_vertex;
+// How much of a glint there is, for light().
+varying float v_glint;
 
 // -- Terrain3D's maps and mesh ---------------------------------------------------
 
@@ -507,6 +517,8 @@ void fragment() {
 	vec4 bare = vec4(0.0);
 	// How much loose soil and leaves gathered here, and how many stones: -1 to 1, and 0 where nothing says so.
 	vec2 land = vec2(0.0);
+	// How much of it glints, and how much the wind takes along.
+	vec2 loose = vec2(0.0);
 	mat4 far_colour = mat4(0.0);
 	vec2 seen_afar = vec2(smoothstep(afar.x, afar.y, away), smoothstep(afar_with_grass.x, afar_with_grass.y, away));
 	for (int i = 0; i < 4; i++) {
@@ -539,6 +551,7 @@ void fragment() {
 			}
 			here *= parts[j] * (painted_afar[ids[j]].w > 0.0 ? in_water.y : in_water.x);
 			painted += here;
+			loose += dot(here, vec4(1.0)) * painted_loose[ids[j]].xy;
 			bare += here * as.y;
 			float strength = as.z * (as.w > 0.0 ? between_blades : seen_afar.x);
 			vec3 colour = mix(painted_afar[ids[j]].rgb, painted_dry[ids[j]].rgb, dry) * strength;
@@ -551,6 +564,7 @@ void fragment() {
 	tint.b = tint.g * tint.g / max(tint.r, 0.01);
 	float all_painted = max(painted.x + painted.y + painted.z + painted.w, 0.0001);
 	painted /= all_painted;
+	loose /= all_painted;
 	// From dry, -1, to soaked, 1.
 	float moist = 2.0 * tint.a - 1.0;
 
@@ -685,11 +699,60 @@ void fragment() {
 		sum.rough = mix(sum.rough, 0.45, 0.6 * pressed_wet);
 		open = 1.0 - 0.5 * firm;
 	}
+	// What the wind takes along is dry, and so is what glints.
+	loose *= sum.holds * (1.0 - shore) * (1.0 - water_edge);
+	float blown = 0.0;
+	if (loose.y * drift_open > 0.01) {
+		blown = loose.y * streaks_at(place, ddx.xz, ddy.xz, away);
+		// It hides the grain of the ground, and is lighter; between the streaks it throws a little shade.
+		vec3 light_one = min(1.12 * sum.albedo + 0.05, vec3(0.95));
+		// On snow, which can hardly be lighter, that shade is what one sees, and it is blue.
+		vec3 shade_one = mix(vec3(0.8), vec3(0.42, 0.55, 0.77), smoothstep(0.45, 0.7, sum.albedo.b));
+		sum.albedo = mix(sum.albedo, light_one, max(blown, 0.0)) * mix(vec3(1.0), shade_one, max(-blown, 0.0));
+		sum.bump *= 1.0 - 0.85 * max(blown, 0.0);
+	}
 	vec3 bump = sum.bump - up * dot(sum.bump, up);
 	NORMAL = normalize(mat3(VIEW_MATRIX) * normalize(up + bump));
 	ALBEDO = sum.albedo * tint.rgb;
 	ROUGHNESS = sum.rough;
-	SPECULAR = 0.3;
+	SPECULAR = SHINE;
 	AO = open * mix(0.6, 1.0, smoothstep(0.0, 0.45, sum.height));
 	AO_LIGHT_AFFECT = 0.35;
+	v_glint = 0.0;
+	if (loose.x * glints > 0.01 && away < glints_end) {
+		vec3 to_eye = normalize(INV_VIEW_MATRIX[3].xyz - v_vertex);
+		v_glint = loose.x * glint_at(place, normalize(to_eye + to_light), ddx.xz, ddy.xz)
+				* (1.0 - smoothstep(0.55, 1.0, away / glints_end)) * (1.0 - track.trodden);
+	}
+}
+
+float schlick(float cosine) {
+	float left = 1.0 - cosine;
+	return left * left * left * left * left;
+}
+
+// The engine's own light (diffuse_burley and specular_schlick_ggx), and the glints on top. They are here, and not a
+// smoothness in fragment(), because only here one knows what is in the shade: a shadow lets through a quarter of the
+// sun, in which a glint would still be the brightest there is.
+void light() {
+	vec3 half_way = normalize(VIEW + LIGHT);
+	float to_sun = clamp(dot(NORMAL, LIGHT), 0.0, 1.0);
+	float to_eye = max(dot(NORMAL, VIEW), 1e-4);
+	float light_half = clamp(dot(LIGHT, half_way), 0.0, 1.0);
+	float normal_half = clamp(dot(NORMAL, half_way), 0.0, 1.0);
+	float grazing = 2.0 * light_half * light_half * ROUGHNESS - 0.5;
+	DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION / PI * to_sun * (1.0 + grazing * schlick(to_eye)) * (1.0 + grazing * schlick(to_sun));
+	float alpha = ROUGHNESS * ROUGHNESS;
+	float a = normal_half * alpha;
+	float k = alpha / (1.0 - normal_half * normal_half + a * a);
+	float spread = k * k / PI;
+	float seen = 0.5 / mix(2.0 * to_sun * to_eye, to_sun + to_eye, alpha);
+	const float STRAIGHT = 0.16 * SHINE * SHINE;
+	const float FLAT = min(50.0 * STRAIGHT, 1.0);
+	float mirrored = to_sun * spread * seen * mix(STRAIGHT, FLAT, schlick(light_half));
+	// The lights that fill the shade have no SPECULAR_AMOUNT.
+	if (LIGHT_IS_DIRECTIONAL && v_glint > 0.0) {
+		mirrored += GLINT * glints * v_glint * v_glint * v_glint * smoothstep(0.4, 0.9, ATTENUATION);
+	}
+	SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * SPECULAR_AMOUNT * mirrored;
 }

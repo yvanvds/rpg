@@ -131,6 +131,20 @@ func test_the_footprints_follow_the_presets() -> void:
 	assert_eq(later.quality, "off", "one that comes later too")
 
 
+func test_glints_and_blowing_snow_follow_the_settings() -> void:
+	var loose := LooseGround.new()
+	add_child_autofree(loose)
+	for preset: String in SettingsCatalog.PRESETS:
+		_settings.set_values(SettingsCatalog.PRESETS[preset])
+		assert_eq([loose.glints, loose.quality], [preset != "low", "off" if preset == "low" else preset])
+	_settings.set_value("reduce_motion", true)
+	assert_true(loose.still)
+	_settings.set_values({"glints": false, "drift": "off"})
+	var later := LooseGround.new()
+	add_child_autofree(later)
+	assert_eq([later.glints, later.quality, later.still], [false, "off", true], "one that comes later too")
+
+
 func test_render_scale_upscaler_and_model_detail_reach_the_viewport() -> void:
 	_settings.set_values({"render_scale": 0.5, "lod": "low"})
 	assert_eq(_root.scaling_3d_scale, 0.5)

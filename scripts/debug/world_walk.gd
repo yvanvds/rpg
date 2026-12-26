@@ -73,6 +73,8 @@ var boulders: BrookStones
 var grass: GrassField
 ## The tracks in snow and sand.
 var tracks: GroundTracks
+## The glints on snow and sand, and what the wind blows of them.
+var loose: LooseGround
 var flying := false
 ## How many times the player was under the ground and was put back: never, if all is well.
 var falls := 0
@@ -124,6 +126,10 @@ func _ready() -> void:
 	tracks = GroundTracks.new()
 	add_child(tracks)
 	tracks.begin(terrain, player.water, player)
+	loose = LooseGround.new()
+	loose.grass = grass
+	add_child(loose)
+	loose.begin(terrain, player.water, player, light.get_node(^"Sun"))
 	_arrive()
 	_build_ui()
 
