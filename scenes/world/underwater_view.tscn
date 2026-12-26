@@ -13,6 +13,7 @@ size = Vector2(2, 2)
 
 [node name="UnderwaterView" type="Node3D"]
 process_priority = 100
+physics_interpolation_mode = 2
 visible = false
 script = ExtResource("1_view")
 

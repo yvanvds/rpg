@@ -24,6 +24,8 @@ const SIZE := Vector2i(1920, 1080)
 
 
 func _init() -> void:
+	# What it puts somewhere is there at once, and not a physics step later (#354).
+	physics_interpolation = false
 	_run.call_deferred()
 
 

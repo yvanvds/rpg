@@ -61,6 +61,8 @@ var _world: WorldDataScript
 
 
 func _init() -> void:
+	# What it puts somewhere is there at once, and not a physics step later (#354).
+	physics_interpolation = false
 	_world = WorldDataScript.new()
 	_world.load_dir(WorldDataScript.DEFAULT_DIR)
 	var owned := {}

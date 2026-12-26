@@ -441,6 +441,8 @@ func _build_view() -> Control:
 	column.add_child(_view_box)
 	_viewport = SubViewport.new()
 	_viewport.own_world_3d = true
+	# The camera moves in each frame, and not with the physics.
+	_viewport.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_viewport.msaa_3d = Viewport.MSAA_4X
 	_view_box.add_child(_viewport)
 	REVIEW.add_stage(_viewport)

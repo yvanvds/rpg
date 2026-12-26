@@ -107,6 +107,7 @@ func spawn_all() -> void:
 		add_child(npc)
 		npc.global_position = spawn.global_position
 		npc.face(-spawn.global_basis.z)
+		npc.reset_physics_interpolation()
 		_npcs[id] = npc
 
 

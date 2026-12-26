@@ -91,7 +91,7 @@ func test_the_sea_goes_up_and_down() -> void:
 	var fastest := 0.0
 	var last := NAN
 	for i in 1200:
-		_water._process(0.05)
+		_water._physics_process(0.05)
 		var here := _water.at(Vector3(-100, 0, 40))
 		assert_eq(here.level, 0.0)
 		highest = maxf(highest, here.surface)
@@ -104,8 +104,10 @@ func test_the_sea_goes_up_and_down() -> void:
 	assert_between(lowest, -0.2, -0.08)
 	assert_lt(at_shore, highest * 0.7, "calmer in the shallows")
 	assert_lt(fastest, 0.4, "m/s: it does not jump")
-	assert_almost_eq(float(material.get_shader_parameter("swell_time")), _water.time, 0.001, "the shader has the same time")
 	assert_almost_eq(_water.time, 60.0, 0.001)
+	_water._process(0.05)
+	assert_between(_water.time, 59.949, 60.001, "a frame shows it between the last two steps")
+	assert_almost_eq(float(material.get_shader_parameter("swell_time")), _water.time, 0.001, "the shader has the same time")
 	assert_eq(_water.at(Vector3(-2000, 0, 0)).depth(), INF, "no bottom out there")
 
 

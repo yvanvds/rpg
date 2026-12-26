@@ -61,6 +61,8 @@ const ICON_ARG := "--icon="
 
 
 func _init() -> void:
+	# What it puts somewhere is there at once, and not a physics step later (#354).
+	physics_interpolation = false
 	var world: WorldDataScript = WorldDataScript.new()
 	world.load_dir(WorldDataScript.DEFAULT_DIR)
 	var jobs := {}

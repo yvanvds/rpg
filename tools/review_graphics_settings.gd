@@ -59,6 +59,8 @@ const TIMED_FRAMES := 200
 
 
 func _init() -> void:
+	# What it puts somewhere is there at once, and not a physics step later (#354).
+	physics_interpolation = false
 	var args := OS.get_cmdline_user_args()
 	var out := "user://graphics_review"
 	var hour := 10.0

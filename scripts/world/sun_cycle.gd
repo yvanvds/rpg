@@ -46,6 +46,9 @@ func _ready() -> void:
 	if world_environment == null:
 		return
 	_sun = world_environment.get_node_or_null("Sun") as DirectionalLight3D
+	if _sun != null:
+		# It goes on in each frame, and not with the physics (#354).
+		_sun.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	for node in world_environment.get_children():
 		var fill := node as DirectionalLight3D
 		if fill != null and fill.is_in_group(GraphicsApplier.FILL_LIGHT_GROUP):

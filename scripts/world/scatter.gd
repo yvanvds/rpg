@@ -151,6 +151,8 @@ func build() -> void:
 				if multimesh.use_custom_data:
 					multimesh.set_instance_custom_data(i, Color(bark_brightness[copy], 0.0, 0.0, 0.0))
 			var instance := MultiMeshInstance3D.new()
+			# They never move, and with it the renderer keeps their places three times (#354).
+			instance.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 			instance.multimesh = multimesh
 			instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadow \
 					else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

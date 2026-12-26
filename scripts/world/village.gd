@@ -428,6 +428,7 @@ func spawn_player() -> void:
 	player.global_position = player_spawn.global_position
 	player.velocity = Vector3.ZERO
 	player.look_toward(-player_spawn.global_basis.z)
+	player.reset_physics_interpolation()
 
 
 ## The [Place] marker for [param place_id], or null when the map has none.

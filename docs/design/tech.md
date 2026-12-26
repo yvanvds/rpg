@@ -16,6 +16,27 @@ The engine, the tools and their versions.
   [Ambition and hardware](art-direction.md#ambition-and-hardware)). 3D is drawn with 4× MSAA by default
   (#203), because the procedural hair's strands are cut out by alpha to
   coverage; the player can change it ([Anti-aliasing](settings.md#anti-aliasing)).
+- **Frames between the physics steps** (#354): the physics goes on 60 times a second, and
+  a frame shows whatever moves with it between its last two steps, by Godot's physics
+  interpolation (`physics/common/physics_interpolation`). Without it the world judders at
+  any frame rate that isn't a whole part of 60: at 45 fps every third frame moved on by two
+  steps and the others by one, and at 144 more than half of them by none.
+  - **What it costs**: who moves is shown up to one step (17 ms) late, at 60 fps too. The mouse
+    turns the camera without delay. A faster physics rate would have cost more CPU time
+    and still judder at other rates, and one that follows the frame rate would make the
+    game itself depend on it.
+  - **Who moves something does it in `_physics_process()`.** What goes on in each frame
+    instead (a camera, a pickup that turns, the sun) gets
+    `physics_interpolation_mode` Off, or it lags and trembles. The swell of the sea goes on by
+    the physics too, as those who swim in it do.
+  - **Who puts something elsewhere at once** calls `reset_physics_interpolation()` on it
+    when it stands there, or it slides there for one step. `Player.leave_water()`,
+    `face()` and `load_state()` do that by themselves.
+  - **What follows somebody on the screen** goes by where they are drawn:
+    `Player.get_drawn_place()`, or `get_global_transform_interpolated()`. The rules of the game
+    go by `global_position`.
+  - **The tools that take pictures** turn it off, as they put things in place in the middle
+    of a frame. `tests/drawn_frames.gd` measures how evenly something is drawn.
 - **Blender**, run headless from scripts, is a build-time tool for making
   and cleaning up assets, with MPFB for the base body. The game never needs
   it at run time, and CI never runs it: it is not a gate.

@@ -40,8 +40,11 @@ shape = SubResource("SphereShape3D_camera")
 spring_length = 3.5
 margin = 0.1
 
-[node name="Camera3D" type="Camera3D" parent="CameraPivot/SpringArm3D"]
+[node name="Camera3D" type="Camera3D" parent="."]
 unique_name_in_owner = true
+physics_interpolation_mode = 2
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 3.5)
+top_level = true
 h_offset = 0.6
 current = true
 fov = 70.0
@@ -50,6 +53,8 @@ far = 300.0
 
 [node name="TalkCamera" type="Camera3D" parent="."]
 unique_name_in_owner = true
+physics_interpolation_mode = 2
+top_level = true
 script = ExtResource("4_talk_camera")
 
 [node name="Hud" parent="." instance=ExtResource("3_hud")]
