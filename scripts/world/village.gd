@@ -1,6 +1,8 @@
 class_name Village
 extends Node3D
-## The village map (scenes/world/village.tscn), the game's main scene.
+## The village map (scenes/world/village.tscn). The game was played here until the continent
+## (#378, scenes/world/continent.tscn), which has no village yet; start it by hand with
+## [code]godot scenes/world/village.tscn[/code].
 ##
 ## The map is made of areas: NavigationRegion3D children of this node, each
 ## holding everything the area is made of: its [Terrain], roads, buildings,
@@ -60,8 +62,8 @@ extends Node3D
 ## picked it up.
 signal navigation_ready
 
-const SAVE_SECTIONS := ["clock", "player", "appearance", "inventory", "equipment", "recipes", "pickups", "goods",
-	"quests", "events", "law"]
+## Beside the player's own, [constant PlayerSave.SECTIONS].
+const SAVE_SECTIONS := ["pickups", "goods", "quests", "events", "law"]
 ## How often, in seconds, the player's distance to the places quests send
 ## them to is checked.
 const VISIT_CHECK_SEC := 0.25
@@ -139,15 +141,9 @@ func _ready() -> void:
 	conversation.opened.connect(func(_npc: Npc) -> void: witnesses.look_round())
 	if clock != null:
 		clock.hour_changed.connect(_on_hour_changed)
+	PlayerSave.register(player)
 	var save_system := _save_system()
 	if save_system != null:
-		if clock != null:
-			save_system.register_section("clock", clock.save_state, clock.load_state)
-		save_system.register_section("player", player.save_state, player.load_state)
-		save_system.register_section("appearance", player.appearance_state, player.load_appearance)
-		save_system.register_section("inventory", player.inventory.to_dict, player.inventory.load_dict)
-		save_system.register_section("equipment", player.equipment.to_dict, player.equipment.load_dict)
-		save_system.register_section("recipes", player.recipe_book.to_dict, player.recipe_book.load_dict)
 		save_system.register_section("pickups", save_pickups, load_pickups)
 		save_system.register_section("goods", save_goods, load_goods)
 		save_system.register_section("quests", quest_log.to_dict, quest_log.load_dict)
@@ -161,6 +157,7 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	PlayerSave.unregister(self)
 	var save_system := _save_system()
 	if save_system != null:
 		for section in SAVE_SECTIONS:
@@ -349,23 +346,9 @@ func give_gift(npc: Npc, item: Item) -> bool:
 	return true
 
 
-## Saves the game (the save_game action) and tells the player how it went.
-## Outside a game session (the village run on its own, or in a test) it
-## only says saving is off. Returns whether it saved.
+## Saves the game (the save_game action); see [method PlayerSave.save_game].
 func save_game() -> bool:
-	var save_system := _save_system()
-	if save_system == null or not save_system.session_active:
-		player.show_message("Saving is off", "No game session", "Start the game from the main menu.",
-				BvToasts.KIND_WARNING)
-		return false
-	var err: Error = save_system.save_game()
-	if err == OK:
-		var clock := get_node_or_null("/root/GameClock")
-		player.show_message("Game saved", "Day %d, %s" % [clock.day, clock.format_time()] if clock != null else "")
-	else:
-		player.show_message("Save failed", error_string(err), "Try again, or quit and check the disk.",
-				BvToasts.KIND_DANGER)
-	return err == OK
+	return PlayerSave.save_game(player)
 
 
 ## Which pickups are gathered, for a save: [code]{pickup path: day gathered}[/code],

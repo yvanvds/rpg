@@ -263,6 +263,7 @@ SECONDS = {
     "tests/test_character_face.gd": 4,
     "tests/test_character_gear.gd": 7,
     "tests/test_check_scripts_py.gd": 26,
+    "tests/test_continent.gd": 18,
     "tests/test_ci_import_cache_py.gd": 16,
     "tests/test_conversation.gd": 28,
     "tests/test_conversation_dialogue.gd": 8,

@@ -1429,6 +1429,38 @@ other effects on, before → after:
 | The southern shore at a slant, from 50 m up | 9.1 → 9.3 |
 | Mirrormere, at eye level | 7.5 → 7.6 |
 
+### The game on the continent
+
+**Decided by the owner on 2026-12-26 (#378): the game starts on the continent**, and
+no longer in the village. The world is what is being worked on, so it is what one sees by
+starting the game; towns and NPCs come back later.
+
+- **New game and Continue** open [`scenes/world/continent.tscn`](../../scenes/world/continent.tscn).
+  A new game starts at the layout's first fixed point, Mossbrook, on its first morning.
+- **What needs no NPC is there**: the character with its looks and clothes, the clock with
+  sun and night, the pack (I), the recipe book (B), the settings (Esc) and
+  [saving](saves.md) (F5, and on quit), with the place where the player is, also in the
+  water or in flight. NPCs, quests, the law and the crafting bench are only in
+  [the village](#the-map).
+- **The tools of the walk stay at hand** for now: **F** flies and lands, **P** opens the list of
+  places, **G** hides the grass. In flight a panel says so; on foot nothing of it shows.
+- **It is the walk below** with a game round it: `Continent`
+  ([`continent.gd`](../../scripts/world/continent.gd)) extends its script, so what is
+  built for the one is there in the other.
+- **Loading** takes 4.5 to 5.5 s from the menu or the creator (2.5 to 3 s of it reading the world;
+  the owner's laptop, 2026-12-26). Meanwhile the menu's title stands on the menu's black
+  (`LoadingCover`), and the clock stands still. The cover lifts after 45 frames more, when the
+  player stands, the grass and the stones near by are there and the light has settled, so that nothing pops up or falls into place.
+- **Without a built world**, or with one of an earlier version, a window says which commands
+  build it, and leads back to the menu. The save is left as it was. `world_build/` is not in
+  git, so a fresh clone starts with that.
+- **With SDFGI** the sky that the water mirrors is a probe that is drawn once
+  ([The water and SDFGI](#the-water-and-sdfgi)); here it is drawn again every 0.02 hours, or a
+  lake would be as bright at night as by day.
+
+Its test, [`tests/test_continent.gd`](../../tests/test_continent.gd), plays through the
+menus on a small world that it makes itself.
+
 ### A walk on the continent
 
 ```sh
@@ -1439,8 +1471,8 @@ godot --path . scenes/debug/world_walk.tscn -- --at ground_desert        # at on
 godot --path . scenes/debug/world_walk.tscn -- --no-grass                # the bare ground
 ```
 
-A development scene (#268), apart from the village: the built ground with its water,
-and the game's own player and controls. Only [grass](#the-grass) grows on it yet. Without a built world it says which commands build one.
+A development scene (#268), without saves, clothes or a clock: the built ground with its water,
+and the game's own player and controls. [The game](#the-game-on-the-continent) is made of it. Only [grass](#the-grass) grows on it yet. Without a built world it says which commands build one.
 
 - **Every fixed point and feature of the layout is a place**, by its id: the highest
   peak of a range, the shore of a lake or a coast, the bank of a river halfway, and of
@@ -1873,9 +1905,16 @@ forest edge. [`WORLD.md`](../WORLD.md) is the readable overview.
 
 ## The map
 
-The village map is [`scenes/world/village.tscn`](../../scenes/world/village.tscn),
-where the game is played; the main menu (see [Save files](saves.md))
-starts it. Its layout follows [`WORLD.md`](../WORLD.md#the-map).
+The village map is [`scenes/world/village.tscn`](../../scenes/world/village.tscn).
+Until #378 the game was played there; now it is
+[on the continent](#the-game-on-the-continent), and the village waits for its place
+there. Start it by hand, from the repo root:
+
+```sh
+godot scenes/world/village.tscn
+```
+
+Everything in it works, but it is not a game from the main menu, so nothing is saved. Its layout follows [`WORLD.md`](../WORLD.md#the-map).
 
 ![Mossbrook from above](../images/village_top_down.jpg)
 

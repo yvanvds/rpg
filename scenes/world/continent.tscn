@@ -1,0 +1,38 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/world/continent.gd" id="1_continent"]
+[ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2_player"]
+[ext_resource type="PackedScene" path="res://scenes/ui/inventory_screen.tscn" id="3_inventory_screen"]
+[ext_resource type="PackedScene" path="res://scenes/ui/recipe_book_screen.tscn" id="4_recipe_book_screen"]
+[ext_resource type="PackedScene" path="res://scenes/ui/settings_screen.tscn" id="5_settings_screen"]
+[ext_resource type="PackedScene" path="res://scenes/ui/loading_cover.tscn" id="6_loading_cover"]
+
+[node name="Continent" type="Node3D"]
+script = ExtResource("1_continent")
+
+[node name="Player" parent="." instance=ExtResource("2_player")]
+unique_name_in_owner = true
+
+[node name="Ui" type="CanvasLayer" parent="."]
+
+[node name="Root" type="Control" parent="Ui"]
+unique_name_in_owner = true
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="InventoryScreen" parent="." instance=ExtResource("3_inventory_screen")]
+unique_name_in_owner = true
+
+[node name="RecipeBookScreen" parent="." instance=ExtResource("4_recipe_book_screen")]
+unique_name_in_owner = true
+
+[node name="SettingsScreen" parent="." instance=ExtResource("5_settings_screen")]
+unique_name_in_owner = true
+
+[node name="LoadingCover" parent="." instance=ExtResource("6_loading_cover")]
+unique_name_in_owner = true

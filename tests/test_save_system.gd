@@ -90,6 +90,23 @@ func test_a_system_registering_after_the_load_gets_its_data() -> void:
 	assert_eq(fresh, {}, "after New game nothing is handed out")
 
 
+func test_what_nobody_registered_for_stays_in_the_save() -> void:
+	var data: Dictionary = _saves.collect()
+	data.world.quests = {"next": 3}
+	data.directories.npc_memory = {"bo": {"summary": "I know them."}}
+	assert_eq(_saves.write_slot(data), OK)
+	assert_eq(_saves.load_game(), OK)
+	_saves.unregister_directory("npc_memory")
+	_clock.day = 9
+	assert_eq(_saves.save_game(), OK)
+	var saved: Dictionary = _saves.read_slot()
+	assert_eq(saved.world.quests, {"next": 3.0})
+	assert_eq(saved.directories.npc_memory, {"bo": {"summary": "I know them."}})
+	assert_eq(int(saved.world.clock.day), 9, "and the rest is new")
+	_saves.new_game()
+	assert_does_not_have(_saves.collect().world, "quests", "a new game knows nothing of it")
+
+
 func test_a_new_game_can_start_from_given_sections() -> void:
 	assert_eq(_saves.save_game(), OK)
 	var before := FileAccess.get_file_as_string(_slot().path_join(_saves.WORLD_FILE))

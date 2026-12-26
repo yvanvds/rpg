@@ -1,0 +1,304 @@
+extends GutTest
+## End-to-end: the game on the continent (scenes/world/continent.tscn, #378;
+## docs/design/world-building.md, "The game on the continent"), through the main menu, the character
+## creator and the SaveSystem, on a small world that this test makes itself. Saves go to a test-only
+## folder.
+##
+## - New game, creator, continent; walk, change clothes, save by closing the window, Continue: the
+##   same character at the same place, at the same hour.
+## - A save made in the village opens at the start with its character, clothes, pack and clock, and
+##   what it knows of NPCs, quests, events and law is still there after saving again.
+## - One goes on in flight, and is put on the ground when the save has them under it.
+## - Without a built world it says how to build one and leads back to the menu, and the save stays
+##   as it was.
+##
+## What one does in the world is tested with the walk that it extends
+## (tests/assets/test_world_walk.gd).
+
+const SCENE := preload("res://scenes/world/continent.tscn")
+const MENU_SCENE := preload("res://scenes/ui/main_menu.tscn")
+const CREATOR_SCENE := preload("res://scenes/ui/character_creator.tscn")
+const TEST_ROOT := "user://test_saves/continent"
+const SCRATCH := "user://test_continent"
+const TIMEOUT := 30.0
+const SPACING := 2.0
+const SIZE := 64
+const START := Vector2(-20, 30)
+
+var _saves: Node
+var _clock: Node
+var _saved := {}
+var _menu: MainMenu
+var _creator: CharacterCreator
+var _continent: Continent
+var _world := SCRATCH.path_join("world")
+var _has_started := false
+
+
+func before_all() -> void:
+	_saves = get_tree().root.get_node("SaveSystem")
+	_clock = get_tree().root.get_node("GameClock")
+	_saved = {"root": _saves.root_dir, "paused": _clock.paused, "hour": _clock.hour, "day": _clock.day}
+	_saves.root_dir = TEST_ROOT
+	_build_world()
+
+
+func after_all() -> void:
+	_saves.delete_slot()
+	_saves.end_session()
+	_saves.new_game()
+	_saves.quit_callback = Callable()
+	_saves.root_dir = _saved.root
+	_clock.day = _saved.day
+	_clock.set_time(_saved.hour)
+	_clock.paused = _saved.paused
+
+
+func before_each() -> void:
+	_world = SCRATCH.path_join("world")
+	_saves.delete_slot()
+	_restart()
+
+
+func after_each() -> void:
+	Input.action_release(&"move_forward")
+	_free_game()
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+## Ground that rises to the east.
+func _ground(x: float) -> float:
+	return 20.0 + x * 0.05
+
+
+## 256 x 256 m of ground, and a layout with one place.
+func _build_world() -> void:
+	DirAccess.make_dir_recursive_absolute(_world.path_join("terrain"))
+	for z in [-1, 0]:
+		for x in [-1, 0]:
+			var heights := PackedFloat32Array()
+			var control := PackedInt32Array()
+			for i in SIZE * SIZE:
+				heights.append(_ground((x * SIZE + i % SIZE) * SPACING))
+				control.append(Terrain3DUtil.enc_base(GroundMix.grounds().find("grassland")))
+			var region := Terrain3DRegion.new()
+			region.location = Vector2i(x, z)
+			region.region_size = SIZE
+			region.vertex_spacing = SPACING
+			region.height_map = Image.create_from_data(SIZE, SIZE, false, Image.FORMAT_RF, heights.to_byte_array())
+			region.control_map = Image.create_from_data(SIZE, SIZE, false, Image.FORMAT_RF, control.to_byte_array())
+			region.calc_height_range()
+			region.modified = true
+			region.save(_world.path_join("terrain").path_join(Terrain3DUtil.location_to_filename(region.location)))
+	_write(_world.path_join("terrain/terrain.json"), {"spacing": SPACING, "region_size": SIZE, "regions": 4, "sea_level": 0.0,
+			"ground": "small", "grounds": GroundMix.grounds()})
+	_write(SCRATCH.path_join("layout.json"), {"fixed_points": [{"id": "home", "name": "Home", "at": [START.x, START.y]}]})
+
+
+func _write(path: String, data: Dictionary) -> void:
+	FileAccess.open(path, FileAccess.WRITE).store_string(JSON.stringify(data))
+
+
+func _read(path: String) -> Variant:
+	return JSON.parse_string(FileAccess.get_file_as_string(_saves.slot_path().path_join(path)))
+
+
+## As when the game was just started: nothing in memory.
+func _restart() -> void:
+	_free_game()
+	_saves.end_session()
+	_saves.new_game()
+	_clock.paused = false
+	_clock.day = 1
+	_clock.set_time(13.0)
+
+
+func _free_game() -> void:
+	for node: Variant in [_continent, _menu, _creator]:
+		if is_instance_valid(node):
+			node.free()
+
+
+func _open_menu() -> void:
+	_menu = MENU_SCENE.instantiate()
+	_menu.game_starter = _start_continent
+	_menu.creator_opener = func() -> void:
+		_creator = CREATOR_SCENE.instantiate()
+		_creator.game_starter = _start_continent
+		add_child(_creator)
+	add_child(_menu)
+
+
+func _start_continent() -> void:
+	for screen: Variant in [_menu, _creator]:
+		if is_instance_valid(screen):
+			screen.queue_free()
+	_has_started = false
+	_continent = SCENE.instantiate()
+	_continent.get_node("%Player").capture_mouse = false
+	_continent.world = _world
+	_continent.layout = SCRATCH.path_join("layout.json")
+	_continent.with_grass = false
+	_continent.started.connect(func() -> void: _has_started = true)
+	add_child(_continent)
+
+
+func _wait_for_start() -> void:
+	assert_true(_continent.cover.visible, "something is to be seen while it loads")
+	assert_false(_continent.player.controls_enabled)
+	await wait_until(func() -> bool: return _has_started, TIMEOUT)
+	assert_true(_has_started, "the game started")
+	assert_false(_continent.cover.visible)
+	assert_true(_continent.player.controls_enabled)
+
+
+## Continue, from a fresh menu.
+func _continue() -> void:
+	_open_menu()
+	assert_false(_menu.continue_button.disabled)
+	_menu.continue_button.pressed.emit()
+	await _wait_for_start()
+
+
+func _close_window() -> void:
+	_saves.quit_callback = func() -> void: pass
+	_saves.notification(NOTIFICATION_WM_CLOSE_REQUEST)
+
+
+## What a save made in the village holds.
+func _village_save() -> Dictionary:
+	var pack := Inventory.new()
+	pack.add(_world_item("iron_breastplate"))
+	var worn := Equipment.new(get_tree().root.get_node("WorldData"))
+	var bag := Inventory.new()
+	bag.add(_world_item("leather_jerkin"))
+	worn.equip(bag, "leather_jerkin")
+	return {
+		"meta": {"save_version": 1, "created": "2026-12-20T10:00:00Z", "saved": "2026-12-20T11:00:00Z", "play_time_sec": 60.0},
+		"world": {
+			"clock": {"day": 3, "hour": 17.25},
+			"player": {"position": [12.0, 2.0, 100.0], "facing": 1.0, "camera_yaw": 1.0, "camera_pitch": -0.2, "name": "Tamsin"},
+			"appearance": CharacterAppearance.preset("dwarf").to_dict(),
+			"inventory": pack.to_dict(),
+			"equipment": worn.to_dict(),
+			"recipes": {"recipes": []},
+			"pickups": {"Mossbrook/Pickup": 2},
+			"npcs": {"marta": {"goal": {"type": "walk_to", "place": "well"}}},
+			"quests": {"next": 4, "quests": [{"id": "quest_3"}]},
+			"events": {"next": 2, "events": [{"id": "event_1"}]},
+			"law": {"next": 1, "cases": []},
+		},
+		"directories": {"npc_memory": {"marta": {"npc_id": "marta", "summary": "I have met Tamsin."}}},
+	}
+
+
+func _world_item(id: String) -> Item:
+	return Item.from_data(get_tree().root.get_node("WorldData"), id)
+
+
+func test_the_main_menu_starts_the_continent() -> void:
+	assert_eq(ProjectSettings.get_setting("application/run/main_scene"), "res://scenes/ui/main_menu.tscn")
+	assert_eq(MainMenu.GAME_SCENE, SCENE.resource_path)
+
+
+func test_a_new_game_goes_on_where_it_was_left() -> void:
+	_open_menu()
+	_menu.new_game_button.pressed.emit()
+	_creator.set_race("elf")
+	_creator.name_edit.text = "Wren"
+	assert_true(_creator.confirm())
+	var looks := _creator.appearance.to_dict()
+	await _wait_for_start()
+	var player := _continent.player
+	assert_almost_eq(player.global_position, Vector3(START.x, _ground(START.x), START.y), Vector3(0.1, 0.1, 0.1), "at the first fixed point")
+	assert_eq(player.character_name, "Wren")
+	assert_almost_eq(float(_clock.hour), 8.0, 0.1, "in the morning, whatever the hour was in the menu")
+	assert_almost_eq(_continent.sun_cycle.clock.hour, float(_clock.hour), 0.001)
+	assert_false(_continent.get_node("Ui/Root/Status").visible, "on foot nothing of a tool is to be seen")
+	assert_eq(_continent.falls, 0)
+
+	Input.action_press(&"move_forward")
+	await wait_seconds(1.0)
+	Input.action_release(&"move_forward")
+	await wait_seconds(0.5)
+	assert_gt(player.global_position.distance_to(Vector3(START.x, _ground(START.x), START.y)), 0.8, "one walks")
+	player.inventory.add(_world_item("leather_jerkin"))
+	assert_true(player.equip("leather_jerkin"))
+	assert_true(_continent.inventory_screen.open(), "the pack opens")
+	_continent.inventory_screen.close()
+
+	_clock.set_time(21.5)
+	_close_window()
+	var place := player.global_position
+	var hour: float = _clock.hour
+	var worn := player.equipment.to_dict()
+	_restart()
+	await _continue()
+	player = _continent.player
+	assert_almost_eq(player.global_position, place, Vector3.ONE * 0.02, "at the same place")
+	assert_almost_eq(float(_clock.hour), hour, 0.1, "at the same hour")
+	assert_lt(_continent.sun_cycle.daylight(_clock.hour), 0.01, "and it is night")
+	assert_eq(player.character_name, "Wren")
+	assert_eq(player.appearance.to_dict(), looks, "looking the same")
+	assert_eq(player.equipment.to_dict(), worn, "in the same clothes")
+	assert_eq(_continent.falls, 0)
+
+
+func test_a_save_from_the_village_opens_at_the_start_and_keeps_what_it_knows() -> void:
+	var before := _village_save()
+	assert_eq(_saves.write_slot(before), OK)
+	await _continue()
+	var player := _continent.player
+	assert_almost_eq(player.global_position, Vector3(START.x, _ground(START.x), START.y), Vector3(0.1, 0.1, 0.1), "not at the village's coordinates")
+	assert_eq(player.character_name, "Tamsin")
+	assert_eq(player.appearance.race, "dwarf")
+	assert_eq(player.equipment.get_item("chest").id, "leather_jerkin")
+	assert_eq(player.inventory.count_of("iron_breastplate"), 1)
+	assert_eq(_clock.day, 3)
+	assert_almost_eq(float(_clock.hour), 17.25, 0.1)
+
+	assert_true(_continent.save_game())
+	var world: Dictionary = _read("world.json")
+	for section: String in ["pickups", "npcs", "quests", "events", "law"]:
+		assert_eq(world[section], JSON.parse_string(JSON.stringify(before.world[section])), "%s is still in it" % section)
+	assert_eq(_read("npc_memory/marta.json"), before.directories.npc_memory.marta)
+	assert_eq(world.player.map, Continent.MAP, "and it is at home here now")
+
+
+func test_one_goes_on_in_flight_and_never_under_the_ground() -> void:
+	var data := _village_save()
+	data.world.player = {"position": [40.0, 80.0, 10.0], "facing": 1.0, "camera_yaw": 1.0, "camera_pitch": -0.2, "name": "Tamsin",
+			"map": Continent.MAP, "flying": true}
+	assert_eq(_saves.write_slot(data), OK)
+	await _continue()
+	assert_true(_continent.flying)
+	assert_almost_eq(_continent.player.global_position, Vector3(40, 80, 10), Vector3.ONE * 0.01)
+	assert_true(_continent.get_node("Ui/Root/Status").visible, "which says how to land")
+
+	data.world.player.position = [40.0, 5.0, 10.0]
+	data.world.player.flying = false
+	_saves.write_slot(data)
+	_restart()
+	await _continue()
+	assert_false(_continent.flying)
+	assert_almost_eq(_continent.player.global_position, Vector3(40, _ground(40), 10), Vector3.ONE * 0.1, "on the ground")
+
+
+func test_without_a_built_world_it_says_so_and_leads_back() -> void:
+	_saves.write_slot(_village_save())
+	var before := FileAccess.get_file_as_string(_saves.slot_path().path_join("world.json"))
+	_world = SCRATCH.path_join("nothing")
+	_open_menu()
+	_menu.continue_button.pressed.emit()
+	await wait_until(func() -> bool: return _continent.problem != "", TIMEOUT)
+	await wait_process_frames(2)
+	assert_string_contains(_continent.problem, "tools/worldgen/build_ground.py")
+	var window: BvWindow = _continent.get_node("Ui/Root/Problem")
+	assert_true(window.is_visible_in_tree())
+	assert_lt(_continent.cover.layer, (_continent.get_node("Ui") as CanvasLayer).layer, "nothing covers it")
+	_close_window()
+	assert_eq(FileAccess.get_file_as_string(_saves.slot_path().path_join("world.json")), before, "the save is as it was")
+	var backs := [0]
+	_continent.menu_opener = func() -> void: backs[0] += 1
+	window.primary_pressed.emit()
+	assert_eq(backs[0], 1, "and one can go back")

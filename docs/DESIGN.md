@@ -93,13 +93,16 @@ More: [Crime and the law](design/law.md).
 
 One hand-authored map, written by Claude as data files and grown step by step.
 The first village is Mossbrook, in the realm of Aerendel; [`WORLD.md`](WORLD.md)
-is the readable overview of what is in it. The village will be one place on a
+is the readable overview of what is in it. The game is played on a
 continent of about 16 × 16 km with ocean all round it, which Claude lays out in
-a spec file and the owner judges from pictures.
+a spec file and the owner judges from pictures. The village will be one place on
+it; until then the continent has no towns and NPCs, and the village with
+everything in it is a map of its own, started by hand.
 
 More: [World building](design/world-building.md), with
-[the continent](design/world-building.md#the-continent), the format of the data
-and the map.
+[the continent](design/world-building.md#the-continent),
+[the game on it](design/world-building.md#the-game-on-the-continent), the format of the data
+and the village's map.
 
 ### Player character
 
@@ -238,7 +241,8 @@ The first milestone is a vertical slice.
 **Status (2026-12-12, after #16): playable.** Every item above is done:
 
 - [x] CLI bridge proof: `scenes/debug/npc_chat_debug.tscn` (#5, #6).
-- [x] Walk around Mossbrook in third person (`scenes/world/village.tscn`).
+- [x] Walk around Mossbrook in third person (`scenes/world/village.tscn`; since
+  #378 a map [started by hand](design/world-building.md#the-map)).
 - [x] Four NPCs to talk to in free text, who remember the player across
   saves ([Conversation](design/conversation.md), [NPC memory](design/npcs.md#npc-memory)).
 - [x] Marta, the quest giver, offers a quest of her own making, which can be

@@ -453,14 +453,14 @@ func confirm_problem() -> String:
 
 
 ## What the new game starts from: world.json sections, the "player" with the
-## name, the "appearance", and the "equipment", the underwear. A top that is not on is in the pack ("inventory"), so
+## name, the "appearance", the "clock" at its first morning, and the "equipment", the underwear. A top that is not on is in the pack ("inventory"), so
 ## that the player can still put it on.
 func start_state() -> Dictionary:
 	var world := get_node("/root/WorldData")
 	var worn := Equipment.new(world)
 	var chosen := UnderwearSets.items(get_underwear(), world, underwear_dye)
 	worn.wear_underwear(wears_top(), chosen)
-	var state := {"player": {"name": get_character_name()}, "appearance": appearance.to_dict(), "equipment": worn.to_dict()}
+	var state := {"clock": get_node("/root/GameClock").start_state(), "player": {"name": get_character_name()}, "appearance": appearance.to_dict(), "equipment": worn.to_dict()}
 	if not wears_top():
 		var pack := Inventory.new()
 		pack.add(chosen[Equipment.TOP_SLOT], 1, false)

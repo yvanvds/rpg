@@ -1,7 +1,9 @@
 extends Node3D
 ## A walk on the built continent (#268; docs/design/world-building.md, "A walk on the
 ## continent"): its ground, its lakes, rivers and sea, and the game's own player.
-## Only grass grows on it yet (#283, #330); the game itself is still played in the village.
+## Only grass grows on it yet (#283, #330). The game is played on the same world, by a script that
+## extends this one, without its arguments and with the player's clothes, clock and saves:
+## scripts/world/continent.gd (#378).
 ##
 ##     godot scenes/debug/world_walk.tscn
 ##     godot scenes/debug/world_walk.tscn -- --at mirrormere             # an id of the layout
@@ -53,6 +55,8 @@ const LIST_SIZE := Vector2(380, 460)
 ## False for a scene that another script runs, with arguments of its own.
 var read_arguments := true
 var terrain: Terrain3D
+## The sky and the sun.
+var light: WorldEnvironment
 var water: Node3D
 ## The stones of the brooks, or null, and the boulders of the rapids.
 var stones: BrookStones
@@ -107,8 +111,13 @@ func _ready() -> void:
 	_open_world(facts)
 	if with_grass:
 		_open_grass()
-	go_to(start, look)
+	_arrive()
 	_build_ui()
+
+
+## Puts the player in the world for the first time.
+func _arrive() -> void:
+	go_to(start, look)
 
 
 func _exit_tree() -> void:
@@ -184,10 +193,15 @@ func go_to(where: String, heading := NAN) -> bool:
 		fly()
 	else:
 		_put_down(place)
+	_show_round_player()
+	return true
+
+
+## Has the ground and the grass round the player there at once.
+func _show_round_player() -> void:
 	terrain.snap()
 	if grass != null:
 		grass.snap()
-	return true
 
 
 ## Lets the player fly, from where they are.
@@ -231,11 +245,7 @@ func get_places_list() -> BvList:
 func _put_down(at: Vector3) -> void:
 	flying = false
 	player.global_position = GroundHeight.on_ground(terrain, at)
-	# The collision is round the player: it has to be there before their next step.
-	terrain.collision.update()
-	for solid: BrookStones in [stones, boulders]:
-		if solid != null:
-			solid.solidify_near(at)
+	_make_ground_solid()
 	# From above, or they would be in a stone, or halfway in the ground of a steep slope, and not get out (#371).
 	var above := player.global_transform.translated(Vector3.UP * PUT_FROM)
 	var landing := KinematicCollision3D.new()
@@ -251,6 +261,14 @@ func _put_down(at: Vector3) -> void:
 	player.set_physics_process(true)
 	# Forgets a jump asked for in the air.
 	player.set_controls_enabled(player.controls_enabled)
+
+
+## The collision is round the player: it has to be there before their next step.
+func _make_ground_solid() -> void:
+	terrain.collision.update()
+	for solid: BrookStones in [stones, boulders]:
+		if solid != null:
+			solid.solidify_near(player.global_position)
 
 
 func _move_in_flight(delta: float) -> void:
@@ -293,7 +311,7 @@ static func _coordinates(text: String) -> Vector2:
 
 func _open_world(facts: Dictionary) -> void:
 	_sea_level = facts.sea_level
-	var light := BuiltRegions.light()
+	light = BuiltRegions.light()
 	add_child(light)
 	terrain = BuiltRegions.open(world)
 	add_child(terrain)
