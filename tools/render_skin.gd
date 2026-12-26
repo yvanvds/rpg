@@ -74,6 +74,8 @@ var _scale := 1.0
 
 
 func _init() -> void:
+	# What it puts somewhere is there at once, and not a physics step later (#354).
+	physics_interpolation = false
 	_run.call_deferred(OS.get_cmdline_user_args())
 
 
