@@ -273,7 +273,7 @@ an NPC of another race (Fizzwick, a gnome) is still a KayKit character (see
   character is part of the challenge. The look stays stylised through the
   materials, textures and base mesh, not by limiting the sliders.
   `scenes/ui/character_creator.tscn` (`CharacterCreator`), between the main
-  menu and the village:
+  menu and the world:
   - **Preview**: the live, blend-shaped base body on a turntable in a
     `SubViewport` of its own, with the shared world environment and a
     `SunCycle` on a clock of its own. It fills the screen behind the
@@ -321,9 +321,9 @@ an NPC of another race (Fizzwick, a gnome) is still a KayKit character (see
   - **Back** (or the close knob, or Esc) returns to the main menu and
     creates nothing; the save on disk is left alone. **Confirm**, once
     there is a name, starts a new game in a game session with the name,
-    the look and the underwear (`SaveSystem.new_game(start)`) and opens the village. There
+    the look and the underwear (`SaveSystem.new_game(start)`) and opens the world. There
     the player's `set_appearance` puts a fresh base body baked to the look
-    in place of the model, and the village saves it in the `appearance`
+    in place of the model, and the game saves it in the `appearance`
     section; a load bakes it again.
 
 ![The character creator: the human preset, a randomised elf on the Face tab, its face close-up with chosen colours, and the same elf in the village after Confirm](../images/character_creator.jpg)

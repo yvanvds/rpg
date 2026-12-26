@@ -66,7 +66,7 @@ gates a change must pass is listed in [`CLAUDE.md`](CLAUDE.md#gates).
 
 | Path       | Contents                                                                 |
 | ---------- | ------------------------------------------------------------------------ |
-| `scenes/`  | Godot scenes (`.tscn`). `scenes/ui/main_menu.tscn` is the main scene; it starts `scenes/world/village.tscn`. |
+| `scenes/`  | Godot scenes (`.tscn`). `scenes/ui/main_menu.tscn` is the main scene; it starts `scenes/world/continent.tscn`, which needs a [built world](docs/design/world-building.md#the-game-on-the-continent). |
 | `scripts/` | GDScript code.                                                           |
 | `assets/`  | Imported art, audio and fonts, with their `.import` sidecar files.        |
 | `data/`    | Authored world content (lore, places, factions, items, NPCs) as data files. |

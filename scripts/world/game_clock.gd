@@ -37,11 +37,14 @@ var hour := DEFAULT_START_HOUR
 ## The day number, from 1.
 var day := 1
 
+var _start_hour := DEFAULT_START_HOUR
+
 
 func _ready() -> void:
 	real_minutes_per_day = ProjectSettings.get_setting(SETTING_MINUTES_PER_DAY, DEFAULT_MINUTES_PER_DAY)
 	hour = TimeOfDay.wrap_hour(ProjectSettings.get_setting(SETTING_START_HOUR, DEFAULT_START_HOUR))
 	apply_command_line(OS.get_cmdline_user_args())
+	_start_hour = hour
 
 
 func _process(delta: float) -> void:
@@ -103,6 +106,11 @@ func format_time() -> String:
 ## The clock for a save (SaveSystem): [code]{"day": int, "hour": float}[/code].
 func save_state() -> Dictionary:
 	return {"day": day, "hour": hour}
+
+
+## The same for the first morning of a new game, however long the player was in the menus before it.
+func start_state() -> Dictionary:
+	return {"day": 1, "hour": _start_hour}
 
 
 ## Sets the clock from [method save_state]'s data, emitting hour_changed and

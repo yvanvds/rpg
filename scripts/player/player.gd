@@ -145,6 +145,8 @@ var recipe_book := RecipeBook.new()
 var equipment := Equipment.new()
 ## The name chosen in the character creator; "" for none.
 var character_name := ""
+## Which map the player's place is on, for a save: "" is the village, whose saves never said it.
+var map := ""
 ## How the player looks ([method set_appearance]), or null for the plain
 ## base body.
 var appearance: CharacterAppearance = null
@@ -670,19 +672,29 @@ func look_toward(direction: Vector3) -> void:
 
 ## Where the player is and looks, for a save (SaveSystem).
 func save_state() -> Dictionary:
-	return {
+	var state := {
 		"position": [global_position.x, global_position.y, global_position.z],
 		"facing": _visual.rotation.y,
 		"camera_yaw": camera_yaw,
 		"camera_pitch": camera_pitch,
 		"name": character_name,
 	}
+	if map != "":
+		state.map = map
+	return state
 
 
-## Puts the player back as [method save_state] found it.
-func load_state(data: Dictionary) -> void:
+## Puts the player back as [method save_state] found it; with only the name when that was on another
+## [member map], or nowhere yet. Returns whether they were put somewhere.
+func load_state(data: Dictionary) -> bool:
+	var saved_name: Variant = data.get("name")
+	if saved_name is String:
+		character_name = saved_name
+	if data.get("map", "") != map:
+		return false
 	var at: Variant = data.get("position")
-	if at is Array and at.size() == 3:
+	var placed: bool = at is Array and at.size() == 3
+	if placed:
 		global_position = Vector3(float(at[0]), float(at[1]), float(at[2]))
 		velocity = Vector3.ZERO
 		leave_water()
@@ -692,9 +704,7 @@ func load_state(data: Dictionary) -> void:
 	camera_pitch = float(data.get("camera_pitch", camera_pitch))
 	_apply_camera_rotation()
 	reset_physics_interpolation()
-	var saved_name: Variant = data.get("name")
-	if saved_name is String:
-		character_name = saved_name
+	return placed
 
 
 ## How fast this body moves next to the base body (#51): the square root

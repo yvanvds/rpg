@@ -22,8 +22,8 @@ signal game_started(continued: bool)
 ## Emitted when New game opens the character creator.
 signal creator_opened
 
-## The scene a game is played in.
-const GAME_SCENE := "res://scenes/world/village.tscn"
+## The scene a game is played in: the continent (#378). The village is started by hand.
+const GAME_SCENE := "res://scenes/world/continent.tscn"
 ## The scene New game opens.
 const CREATOR_SCENE := "res://scenes/ui/character_creator.tscn"
 ## The menu items' ids.

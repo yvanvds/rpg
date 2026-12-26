@@ -22,8 +22,11 @@ extends Node
 ## [code]{entry id: Dictionary}[/code] (each written as
 ## [code]<directory>/<entry id>.json[/code]), and its load callable takes the
 ## same back (only the entries in the save). A system that registers after a
-## save was loaded (the village is built after Continue) gets its data at
+## save was loaded (the world is built after Continue) gets its data at
 ## once.
+##
+## What a save holds for a system that isn't there (the village's NPCs and
+## quests, on the continent) goes into the next save as it was.
 ##
 ## [b]Atomic saves.[/b] A save is written whole into
 ## [code]<slot>.tmp/[/code], then swapped in: the old slot is renamed to
@@ -186,17 +189,17 @@ func save_game() -> Error:
 	return write_slot(collect())
 
 
-## The data a save would write now:
+## The data a save would write now, with what was loaded for systems that are not registered:
 ## [code]{"meta": {...}, "world": {section: {...}}, "directories": {name: {id: {...}}}}[/code].
 func collect() -> Dictionary:
 	if created == "":
 		created = _now()
-	var world := {}
+	var world: Dictionary = _loaded.get("world", {}).duplicate(true)
 	for section in _sections:
 		var fn: Callable = _sections[section].save
 		if fn.is_valid():
 			world[section] = fn.call()
-	var dirs := {}
+	var dirs: Dictionary = _loaded.get("directories", {}).duplicate(true)
 	for directory in _directories:
 		var fn: Callable = _directories[directory].save
 		if fn.is_valid():

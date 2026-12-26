@@ -436,6 +436,8 @@ status (`draft` or `approved`), in
   `godot --path . scenes/debug/world_walk.tscn -- --at mirrormere` walks on the
   continent, from any place of the layout or `x,z`; see
   [A walk on the continent](docs/design/world-building.md#a-walk-on-the-continent).
+  [The game itself](docs/design/world-building.md#the-game-on-the-continent) is played on that
+  world too (#378); the village is started by hand, with `godot scenes/world/village.tscn`.
 - **The AI asset pipeline** (`tools/asset_pipeline/`, prompt batches in
   `asset_batches/`) runs on a rented GPU, following the runbook
   [`docs/ASSET_PIPELINE.md`](docs/ASSET_PIPELINE.md). **Rent a GPU or spend

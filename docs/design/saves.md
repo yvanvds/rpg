@@ -13,7 +13,7 @@ scripts; SQLite as an extra native dependency. Saves never go into the repo
   - `meta.json`: `save_version`, `created` and `saved` (UTC, ISO 8601) and
     `play_time_sec`;
   - `world.json`: one key per system: `clock` (`day`, `hour`), `player`
-    (position, facing, camera, and the name chosen in the
+    (position, facing, camera, the `map` they are on, whether they are `flying`, and the name chosen in the
     [character creator](player-character.md)), `appearance` (the player's
     look, `CharacterAppearance.to_dict`: race, slider values, skin, eye and
     hair colours, hairstyle and beard ids), `inventory` (the player's pack: its stacks,
@@ -48,15 +48,21 @@ scripts; SQLite as an extra native dependency. Saves never go into the repo
 - **`SaveSystem` autoload** (`scripts/save/save_system.gd`). It does not know
   the game's systems: each one registers a section of `world.json`
   (`register_section(name, save, load)`) or a directory of the slot
-  (`register_directory(name, save, load)`). The village registers the clock,
+  (`register_directory(name, save, load)`). Every map registers the clock,
   the player, the player's appearance, the player's inventory, the player's
-  equipment, the recipe book, the pickups, the goods, the quests, the events and the law, its
+  equipment and the recipe book (`PlayerSave`); the village also the pickups, the goods, the quests,
+  the events and the law, and its
   `NpcSpawner` the NPCs and their memories. A system that
-  registers after a save was loaded (the village is built after Continue)
+  registers after a save was loaded (the world is built after Continue)
   gets its part at once. A new game starts from nothing, or from what the
   character creator hands `new_game(start)`: the `player` section with the
-  name and the `appearance` section, which the village's player gets the
-  same way.
+  name, the `appearance`, the underwear and the `clock` at 8:00 on day 1, which the
+  player gets the same way.
+- **What nobody registered for is kept** (#378): the next save has it as the last one did. The game is played on
+  [the continent](world-building.md#the-game-on-the-continent), which has no NPCs, quests, events and law yet, so
+  what a save made in the village knows of them waits there.
+- **A place belongs to a map**: `map` is `continent`, and a save without it was made in the village. A map that finds
+  another's place in the save starts the player at its own start, with everything else as saved.
 - **Atomic**: a save is written whole into `<slot>.tmp/`, then swapped in:
   the old slot is renamed to `<slot>.old/`, the new one renamed into place,
   and the old one deleted. A crash before the swap leaves the previous save
@@ -66,7 +72,8 @@ scripts; SQLite as an extra native dependency. Saves never go into the repo
   an older one is brought up to date by the migrations registered in
   `SaveSystem.migrations` (none yet).
 - **When**: on quit (closing the window) and on F5 (the `save_game` action),
-  but only in a **game session**, started from the main menu. A scene run on
+  but only in a **game session**, started from the main menu; not when there is no built world to
+  play in. A scene run on
   its own, and every test, is not a session, so it never touches the
   player's save; tests that save point the save system at a test-only
   folder (`user://test_saves/`).

@@ -1,0 +1,200 @@
+class_name Continent
+extends "res://scripts/debug/world_walk.gd"
+## The continent (scenes/world/continent.tscn), where the game is played (#378;
+## docs/design/world-building.md, "The game on the continent"). The main menu starts it.
+##
+## The world, and what one does in it, is that of the walk it extends: the built ground with its
+## water and grass, and for now also flying, the list of places and hiding the grass. This adds what
+## makes it a game: the character with its clothes, the pack, the recipe book and the settings, the
+## clock with its sun and night, and saving and loading. There are no towns, NPCs, quests or law here
+## yet; what a save of the village holds of them stays in it (SaveSystem.collect).
+##
+## A new game starts at the layout's first fixed point, and so does a save made in the village, whose
+## coordinates mean nothing here. A save made here goes on where the player was, also in the water or
+## in flight.
+##
+## Everything loads behind the [LoadingCover], which lifts when the player stands and what is round
+## them is there: [signal started]. Without a built world a window says how to build one, and leads
+## back to the menu; the save is then left alone.
+
+## Emitted when the cover has lifted. The player has the controls from when it began to.
+signal started
+
+## This map in a save ([member Player.map]).
+const MAP := "continent"
+const MAIN_MENU_SCENE := "res://scenes/ui/main_menu.tscn"
+## The frames drawn behind the cover at least, in which the near brooks and stones are read, the
+## shaders are made and the light settles, and at most, however the player is.
+const SETTLE_FRAMES := 45
+const SETTLE_FRAMES_MAX := 240
+## Metres that a saved place may be under the ground, or above water, before the player is put down
+## there anew: the ground is another one, from a later build.
+const OFF_GROUND := 0.3
+## Hours in the game after which the sky that the water mirrors is drawn again.
+const SKY_AGE := 0.02
+
+## Goes back to the menu; replaces the world with [constant MAIN_MENU_SCENE] when not valid. Tests
+## replace it.
+var menu_opener := Callable()
+var sun_cycle: SunCycle
+
+## Whether the save says where on this map the player is, and that they fly there.
+var _has_place := false
+var _was_flying := false
+var _clock_was_paused := false
+var _loading := false
+## The hour of the sky that the water mirrors: far from any before the first.
+var _sky_hour := -INF
+
+@onready var inventory_screen: InventoryScreen = %InventoryScreen
+@onready var recipe_book_screen: RecipeBookScreen = %RecipeBookScreen
+@onready var settings_screen: SettingsScreen = %SettingsScreen
+@onready var cover: LoadingCover = %LoadingCover
+@onready var _clock: Node = get_node(^"/root/GameClock")
+
+
+func _ready() -> void:
+	# Its command line is the clock's (--hour), not that of the walk.
+	read_arguments = false
+	player.map = MAP
+	_loading = true
+	_clock_was_paused = _clock.paused
+	_clock.paused = true
+	player.set_controls_enabled(false)
+	_run(false)
+	await cover.say("Opening the world")
+	super()
+	if problem.is_empty():
+		_run(true)
+		await _settle()
+	_let_time_go()
+	if not problem.is_empty():
+		cover.stand_behind()
+		return
+	player.set_controls_enabled(true)
+	await cover.lift()
+	started.emit()
+
+
+func _exit_tree() -> void:
+	super()
+	PlayerSave.unregister(self)
+	_let_time_go()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed(&"save_game") and player != null and not _loading:
+		save_game()
+		get_viewport().set_input_as_handled()
+	else:
+		super(event)
+
+
+func _process(delta: float) -> void:
+	super(delta)
+	if player == null:
+		return
+	# On foot it is a game, and no tool.
+	(_ui.get_node(^"Status") as Control).visible = flying
+	_renew_sky_for_water()
+
+
+## Saves the game (the save_game action); see [method PlayerSave.save_game].
+func save_game() -> bool:
+	return PlayerSave.save_game(player)
+
+
+## Nothing in the world moves before it is there.
+func _run(on: bool) -> void:
+	set_process(on)
+	set_physics_process(on)
+	if not on:
+		player.set_physics_process(false)
+
+
+func _let_time_go() -> void:
+	if _loading:
+		_loading = false
+		_clock.paused = _clock_was_paused
+
+
+func _arrive() -> void:
+	inventory_screen.setup(player)
+	recipe_book_screen.setup(player)
+	settings_screen.setup(player)
+	PlayerSave.register(player, _save_player, _load_player)
+	if _has_place:
+		_go_on()
+	else:
+		go_to(start, look)
+	# After the clock is as it was saved.
+	sun_cycle = SunCycle.new()
+	sun_cycle.name = "SunCycle"
+	sun_cycle.world_environment = light
+	add_child(sun_cycle)
+
+
+func _save_player() -> Dictionary:
+	var state := player.save_state()
+	if flying:
+		state.flying = true
+	return state
+
+
+func _load_player(data: Dictionary) -> void:
+	_has_place = player.load_state(data)
+	_was_flying = _has_place and data.get("flying", false) == true
+
+
+## Goes on where the save has the player: exactly there, unless the ground has changed.
+func _go_on() -> void:
+	var at := player.global_position
+	var ground := GroundHeight.at(terrain, at, -INF)
+	var there := player.water.at(at)
+	var highest := there.surface + OFF_GROUND if there != null else ground + PUT_FROM
+	if _was_flying or ground == -INF:
+		fly()
+	elif at.y < ground - OFF_GROUND or at.y > highest:
+		_put_down(at)
+	else:
+		_make_ground_solid()
+		player.set_physics_process(true)
+	_show_round_player()
+
+
+## Waits until what is round the player is there, and they stand, swim or fly.
+func _settle() -> void:
+	for frame in SETTLE_FRAMES_MAX:
+		await get_tree().process_frame
+		if frame >= SETTLE_FRAMES and (flying or player.swimming or player.is_on_floor()):
+			return
+
+
+## The sky that the water mirrors with SDFGI (BuiltWater._sky) is drawn once, as light or dark as it
+## is then: so now and then it is drawn again, in one frame.
+func _renew_sky_for_water() -> void:
+	var sky := terrain.get_node_or_null(^"SkyOnWater") as ReflectionProbe
+	if sky == null:
+		return
+	var due := absf(_clock.hour - _sky_hour) > SKY_AGE
+	sky.update_mode = ReflectionProbe.UPDATE_ALWAYS if due else ReflectionProbe.UPDATE_ONCE
+	if due:
+		_sky_hour = _clock.hour
+
+
+## Without a world there is nothing to play, nor to save.
+func _show_problem() -> void:
+	get_node(^"/root/SaveSystem").end_session()
+	super()
+	var window: BvWindow = _ui.get_node(^"Problem")
+	window.title = "No World Yet"
+	var back := window.set_actions("Back to the menu")[0]
+	back.grab_focus()
+	window.primary_pressed.connect(_open_menu)
+
+
+func _open_menu() -> void:
+	if menu_opener.is_valid():
+		menu_opener.call()
+	else:
+		get_tree().change_scene_to_file(MAIN_MENU_SCENE)
