@@ -354,5 +354,433 @@
 			"course": [[2760, 5040, 28], [3470, 5490, 20], [3980, 5950, 8], [4270, 6350, 0.6]],
 			"about": "From the south-western edge of the Ochre Waste to the mouth of the Verdigris."
 		}
+	],
+	"settlements": [
+		{
+			"id": "gearhaven", "name": "Gearhaven", "kind": "city", "at": [-150, 3700],
+			"outline": [[130, 2920], [330, 3050], [330, 3500], [130, 3800], [-60, 4120], [-470, 4120], [-500, 3700], [-420, 3450], [-120, 3200]],
+			"people": ["gnome"], "others": ["human", "dwarf", "goblin"],
+			"why": "The gorge of the Gear Hills: the fall of the Moss drives its wheels, and ships from the sea can come up to its lower end and no further."
+		},
+		{
+			"id": "underfrost", "name": "Underfrost", "kind": "city", "at": [1800, -4400], "radius": 420, "underground": true,
+			"people": ["dwarf"], "others": ["human", "gnome"],
+			"why": "The old halls under the Frostspine follow the ore, and the spring of the Frostwater gives them water and drives their hammers."
+		},
+		{
+			"id": "evenbough", "name": "Evenbough", "kind": "city", "at": [-5750, -1950], "radius": 360,
+			"people": ["elf"], "others": ["human", "fairy"],
+			"why": "The level heart of the Gloamwood, between the Western Crags and the sea: the wettest wood of the continent, with its tallest trees."
+		},
+		{
+			"id": "barleymoot", "name": "Barleymoot", "kind": "city", "at": [1120, 1560], "radius": 360,
+			"people": ["human"], "others": ["elf", "dwarf", "gnome"],
+			"why": "Where the Barley Water meets the Moss: the corn of the Long Acres comes down the one, and goes to Gearhaven on the other."
+		},
+		{
+			"id": "copperquay", "name": "Copperquay", "kind": "city", "at": [4650, 6280], "radius": 380,
+			"people": ["human", "dwarf", "gnome"], "others": ["elf", "goblin"],
+			"why": "The mouth of the Verdigris, behind the cape: the one deep harbour of the south-east, for the copper and glass that come down the river."
+		},
+		{
+			"id": "stillmere", "name": "Stillmere", "kind": "city", "at": [1380, -780], "radius": 360,
+			"people": ["human", "elf"], "others": ["dwarf", "gnome", "fairy"],
+			"why": "On the shore of Mirrormere beside its outflow, and on piles over the shallows: the roads from the mountains, the Long Acres and the valley of the Moss meet at the lake."
+		},
+		{
+			"id": "mossbrook", "name": "Mossbrook", "kind": "town", "at": [-900, -300], "radius": 130,
+			"people": ["human"], "others": ["elf", "dwarf", "gnome"],
+			"why": "Good fields on the west bank of a slow river, at the edge of the Elderwood."
+		},
+		{
+			"id": "passfoot", "name": "Passfoot", "kind": "town", "at": [-950, 2200], "radius": 140,
+			"people": ["human", "gnome"], "others": ["dwarf"],
+			"why": "The south end of the South Pass, by the ford of Fallow Beck: the last inn before the hills."
+		},
+		{
+			"id": "hazelwick", "name": "Hazelwick", "kind": "town", "at": [-2550, -850], "radius": 130,
+			"people": ["human"], "others": ["elf"],
+			"why": "The springs of the Hazel, and the hazel coppice round them: hurdles, baskets and nuts."
+		},
+		{
+			"id": "brookholt", "name": "Brookholt", "kind": "town", "at": [-2100, 1950], "radius": 120,
+			"people": ["human"], "others": ["dryad", "elf"],
+			"why": "The foot of the Brookwood: woodworkers, who fell only what its groves can spare."
+		},
+		{
+			"id": "twowaters", "name": "Twowaters", "kind": "town", "at": [300, 100], "radius": 120,
+			"people": ["human"], "others": ["elf", "gnome"],
+			"why": "The dry rise above the meeting of the Mirror River and the Moss, where the road along the one crosses the other."
+		},
+		{
+			"id": "kilncote", "name": "Kilncote", "kind": "town", "at": [-1500, -3700], "radius": 110,
+			"people": ["human"], "others": ["dwarf", "dryad"],
+			"why": "The north edge of the Elderwood: charcoal burners, who take only the wood that has fallen, as the Pact asks."
+		},
+		{
+			"id": "mossgill", "name": "Mossgill", "kind": "town", "at": [-380, -3550], "radius": 120,
+			"people": ["dwarf", "human"], "others": [],
+			"why": "Where the young Moss leaves the Frostspine: the first ford, and stone from the slopes above it."
+		},
+		{
+			"id": "coldford", "name": "Coldford", "kind": "town", "at": [1600, -3350], "radius": 150,
+			"people": ["dwarf", "human"], "others": ["gnome"],
+			"why": "The ford of the Frostwater below Underfrost: the market where the halls buy their corn and sell their iron."
+		},
+		{
+			"id": "wethercote", "name": "Wethercote", "kind": "town", "at": [2200, -2400], "radius": 130,
+			"people": ["human"], "others": ["goblin", "dwarf"],
+			"why": "Sheep on the Eastern Downs, and Downs Beck to wash the wool."
+		},
+		{
+			"id": "stonybridge", "name": "Stonybridge", "kind": "town", "at": [3450, -1150], "radius": 140,
+			"people": ["dwarf", "human"], "others": ["goblin"],
+			"why": "The bridge over Stony Beck, below the lead mines of the Ironback."
+		},
+		{
+			"id": "barleyhead", "name": "Barleyhead", "kind": "town", "at": [3400, 850], "radius": 140,
+			"people": ["dwarf", "human"], "others": ["gnome"],
+			"why": "Where the Barley Water leaves the Ironback with force enough for smelters and stamp mills."
+		},
+		{
+			"id": "millbarley", "name": "Millbarley", "kind": "town", "at": [2300, 1050], "radius": 140,
+			"people": ["human"], "others": ["gnome"],
+			"why": "The middle of the Long Acres: the mills on the Barley Water grind the corn of the whole plain."
+		},
+		{
+			"id": "sheafham", "name": "Sheafham", "kind": "town", "at": [2500, 2100], "radius": 140,
+			"people": ["human"], "others": ["dwarf"],
+			"why": "The dry southern Long Acres: wheat, and the great barns that keep it."
+		},
+		{
+			"id": "cogwater", "name": "Cogwater", "kind": "town", "at": [1450, 3700], "radius": 130,
+			"people": ["gnome"], "others": ["human", "dwarf"],
+			"why": "The Cog Burn turns the wheels of the workshops for which Gearhaven has no room or no patience."
+		},
+		{
+			"id": "withybridge", "name": "Withybridge", "kind": "town", "at": [-2150, 3000], "radius": 130,
+			"people": ["human"], "others": ["gnome"],
+			"why": "The bridge over the Withy Brook on the road from the Goldmead to Gearhaven, with osier beds along the water."
+		},
+		{
+			"id": "withyend", "name": "Withyend", "kind": "town", "at": [-1550, 4250], "radius": 120,
+			"people": ["gnome", "human"], "others": ["dryad"],
+			"why": "The gentle side of the Gear Hills: orchards and market gardens, which feed Gearhaven."
+		},
+		{
+			"id": "acornby", "name": "Acornby", "kind": "town", "at": [2050, 5100], "radius": 120,
+			"people": ["elf", "human"], "others": ["dryad"],
+			"why": "The east edge of the Southwood: pigs under the oaks, and bark for the tanners."
+		},
+		{
+			"id": "eelstow", "name": "Eelstow", "kind": "town", "at": [50, 6500], "radius": 110,
+			"people": ["human"], "others": ["gnome", "fairy"],
+			"why": "The firmest island of the Moss Fens, between two arms of the river: eels, reed and wildfowl."
+		},
+		{
+			"id": "cocklestrand", "name": "Cocklestrand", "kind": "town", "at": [3050, 5850], "radius": 110,
+			"people": ["human"], "others": ["elf"],
+			"why": "The wide sands of the south coast: cockles, and a beach for small boats."
+		},
+		{
+			"id": "baywick", "name": "Baywick", "kind": "town", "at": [-2550, 4250], "radius": 110,
+			"people": ["human"], "others": ["elf", "gnome"],
+			"why": "The head of the great southern bay, the shortest way from the Goldmead to the sea."
+		},
+		{
+			"id": "gullwick", "name": "Gullwick", "kind": "town", "at": [-2950, 6650], "radius": 100,
+			"people": ["human"], "others": ["dwarf"],
+			"why": "The only village on Gull Isle: fishing, and the light that shows ships the mouth of the Moss."
+		},
+		{
+			"id": "tarnhold", "name": "Tarnhold", "kind": "town", "at": [-2500, -3500], "radius": 140,
+			"people": ["dwarf"], "others": ["human", "elf"],
+			"why": "The dry shore of Frosttarn, below the western mines of the Frostspine: char from the lake, slate from the slopes."
+		},
+		{
+			"id": "fellgate", "name": "Fellgate", "kind": "town", "at": [-4700, -2600], "radius": 130,
+			"people": ["elf", "human"], "others": ["dwarf"],
+			"why": "Where Fell Beck meets the Gloam, at the one gap between the Frostspine and the Western Crags: the way into the Gloamwood."
+		},
+		{
+			"id": "gloammouth", "name": "Gloammouth", "kind": "town", "at": [-5700, -3150], "radius": 130,
+			"people": ["elf"], "others": ["human", "dryad"],
+			"why": "The mouth of the Gloam: the harbour of the elves, with timber for boats at its back."
+		},
+		{
+			"id": "kelpwick", "name": "Kelpwick", "kind": "town", "at": [-6000, -4400], "radius": 120,
+			"people": ["human"], "others": ["elf"],
+			"why": "Kelp on the rocks of the north-west coast, burnt to ash for glass and soap."
+		},
+		{
+			"id": "heronby", "name": "Heronby", "kind": "town", "at": [-3650, -1500], "radius": 130,
+			"people": ["human", "elf"], "others": [],
+			"why": "Wet meadows on Heron Beck, in the lee of the Western Crags: cattle, butter and cheese."
+		},
+		{
+			"id": "samphire", "name": "Samphire", "kind": "town", "at": [-6550, -600], "radius": 110,
+			"people": ["human"], "others": ["elf"],
+			"why": "An open beach on the west coast, with salt marsh behind it: herring, samphire and sea salt."
+		},
+		{
+			"id": "hazelmouth", "name": "Hazelmouth", "kind": "town", "at": [-6200, 850], "radius": 140,
+			"people": ["human"], "others": ["dwarf", "elf", "gnome"],
+			"why": "The mouth of the Hazel: the harbour that ships the corn and honey of the Goldmead."
+		},
+		{
+			"id": "cragfoot", "name": "Cragfoot", "kind": "town", "at": [-4400, 850], "radius": 130,
+			"people": ["human", "dwarf"], "others": ["goblin"],
+			"why": "Where the Hazel passes the end of the Western Crags: whetstones and tin, and goblins to trade with."
+		},
+		{
+			"id": "linnetford", "name": "Linnetford", "kind": "town", "at": [-3250, 0], "radius": 130,
+			"people": ["human"], "others": ["elf"],
+			"why": "The ford of the Hazel on the road from Mossbrook to the west coast."
+		},
+		{
+			"id": "honeywell", "name": "Honeywell", "kind": "town", "at": [-3150, 1350], "radius": 130,
+			"people": ["human"], "others": ["fairy"],
+			"why": "Mead Brook, between the heather of the Brook Hills and the clover of the Goldmead: bees, and the mead that is made of their honey."
+		},
+		{
+			"id": "reedby", "name": "Reedby", "kind": "town", "at": [-4050, 1750], "radius": 140,
+			"people": ["human"], "others": ["gnome"],
+			"why": "The north shore of Reedwater, where Mead Brook runs in: pike and perch, and reed for every roof of the plain."
+		},
+		{
+			"id": "goldthorpe", "name": "Goldthorpe", "kind": "town", "at": [-5000, 2750], "radius": 140,
+			"people": ["human"], "others": ["gnome", "dwarf"],
+			"why": "The best soil of the Goldmead: wheat as far as one can see, and the yearly horse fair."
+		},
+		{
+			"id": "lapwing_green", "name": "Lapwing Green", "kind": "town", "at": [-3400, 3850], "radius": 130,
+			"people": ["human"], "others": [],
+			"why": "Lapwing Brook at the southern edge of the Goldmead: geese, and flax retted in the brook."
+		},
+		{
+			"id": "sedgeford", "name": "Sedgeford", "kind": "town", "at": [-4350, 4450], "radius": 130,
+			"people": ["human"], "others": ["gnome"],
+			"why": "The ford of the Sedge, on the road from the Goldmead to the south-west coast."
+		},
+		{
+			"id": "sedgemouth", "name": "Sedgemouth", "kind": "town", "at": [-4700, 5600], "radius": 130,
+			"people": ["human"], "others": ["elf", "dwarf"],
+			"why": "The mouth of the Sedge: a harbour for fishing boats and for the wool of the south-west."
+		},
+		{
+			"id": "fellstrand", "name": "Fellstrand", "kind": "town", "at": [-4550, -5550], "radius": 120,
+			"people": ["human", "dwarf"], "others": [],
+			"why": "The grass between the Frostspine and the sea: hardy sheep, and driftwood from every storm."
+		},
+		{
+			"id": "hoarhaven", "name": "Hoarhaven", "kind": "town", "at": [-2580, -6230], "radius": 130,
+			"people": ["human"], "others": ["dwarf"],
+			"why": "The mouth of the Hoarwash, the one sheltered landing on the north-west coast."
+		},
+		{
+			"id": "saltgarth", "name": "Saltgarth", "kind": "town", "at": [-1250, -6980], "radius": 110,
+			"people": ["human"], "others": [],
+			"why": "The flat northern cape, with wind and room for salt pans: the salt that keeps the fish of the whole coast."
+		},
+		{
+			"id": "skerrymouth", "name": "Skerrymouth", "kind": "town", "at": [900, -6150], "radius": 140,
+			"people": ["dwarf", "human"], "others": ["gnome"],
+			"why": "The bight at the mouth of the Skerry Water: the harbour of the dwarves for stone and iron."
+		},
+		{
+			"id": "rimemouth", "name": "Rimemouth", "kind": "town", "at": [3400, -6950], "radius": 130,
+			"people": ["human"], "others": ["dwarf", "elf"],
+			"why": "The mouth of the Rime: whalers, and rafts of fir from the woods upstream."
+		},
+		{
+			"id": "larchwick", "name": "Larchwick", "kind": "town", "at": [4280, -5650], "radius": 130,
+			"people": ["human"], "others": ["dwarf", "dryad"],
+			"why": "Larch Beck, in the middle of the Northfirs: sawmills, and masts for every harbour of the north."
+		},
+		{
+			"id": "burnmouth", "name": "Burnmouth", "kind": "town", "at": [5450, -4430], "radius": 120,
+			"people": ["human"], "others": ["elf"],
+			"why": "The mouth of the Fir Burn: cod, boats built of the firs behind the beach, and the pitch to caulk them."
+		},
+		{
+			"id": "tansyfield", "name": "Tansyfield", "kind": "town", "at": [5750, -2950], "radius": 120,
+			"people": ["human"], "others": ["fairy"],
+			"why": "The sheltered meadows on Tansy Beck: plants for dyers and healers."
+		},
+		{
+			"id": "anvilstead", "name": "Anvilstead", "kind": "town", "at": [5650, -2050], "radius": 130,
+			"people": ["dwarf"], "others": ["gnome", "human"],
+			"why": "Where Anvil Beck comes down to the Slate River: iron from the Ironback, and water for the hammers."
+		},
+		{
+			"id": "slatemouth", "name": "Slatemouth", "kind": "town", "at": [6800, -1950], "radius": 140,
+			"people": ["human", "dwarf"], "others": ["gnome"],
+			"why": "The mouth of the Slate River: the harbour for the slate and iron of the eastern Ironback."
+		},
+		{
+			"id": "washford", "name": "Washford", "kind": "town", "at": [6000, 0], "radius": 120,
+			"people": ["human"], "others": ["dwarf"],
+			"why": "The ford of the Ironwash, on the road along the east coast: gold dust in the gravel, but never much."
+		},
+		{
+			"id": "rustwell", "name": "Rustwell", "kind": "town", "at": [6300, 1750], "radius": 120,
+			"people": ["human"], "others": ["dwarf", "elf"],
+			"why": "The red springs of Rust Beck, which are said to cure anything, and the baths beside them."
+		},
+		{
+			"id": "copperhithe", "name": "Copperhithe", "kind": "town", "at": [5700, 2800], "radius": 140,
+			"people": ["dwarf", "human"], "others": ["gnome", "goblin"],
+			"why": "The highest place that ships can reach on the Verdigris: the copper of the southern Ironback is loaded here."
+		},
+		{
+			"id": "gannetby", "name": "Gannetby", "kind": "town", "at": [6550, 4200], "radius": 120,
+			"people": ["human"], "others": ["elf"],
+			"why": "Gannet Brook, the only sweet water between the Verdigris and the south-east coast: down and eggs from the sea birds."
+		},
+		{
+			"id": "sandglass", "name": "Sandglass", "kind": "town", "at": [4550, 3700], "radius": 130,
+			"people": ["human", "gnome"], "others": ["goblin"],
+			"why": "The shore of the Glasswater, the one lake of the Ochre Waste: glassmakers, who have sand and sun for nothing."
+		},
+		{
+			"id": "dustgate", "name": "Dustgate", "kind": "town", "at": [2400, 3800], "radius": 130,
+			"people": ["human"], "others": ["goblin", "gnome"],
+			"why": "The last wells before the Ochre Waste, on the road from Gearhaven to the desert: mules, water skins and guides."
+		},
+		{
+			"id": "kettle_ledge", "name": "Kettle Ledge", "kind": "camp", "at": [-5450, 100], "radius": 60, "tribe": "The Rattlepots", "in_use": true,
+			"people": ["goblin"], "others": [],
+			"why": "The south-west foot of the Western Crags: poor grass that nobody ploughs, and tin to pick for pots."
+		},
+		{
+			"id": "lid_rock", "name": "Lid Rock", "kind": "camp", "at": [-5650, -500], "radius": 60, "tribe": "The Rattlepots", "in_use": false,
+			"people": ["goblin"], "others": [],
+			"why": "Shelter from the west wind under the Crags: the winter camp of the Rattlepots."
+		},
+		{
+			"id": "crow_steps", "name": "Crow Steps", "kind": "camp", "at": [-4050, -550], "radius": 60, "tribe": "The Crowstones", "in_use": true,
+			"people": ["goblin"], "others": [],
+			"why": "The stony eastern foot of the Western Crags, with goat paths up to the old quarries."
+		},
+		{
+			"id": "feather_hollow", "name": "Feather Hollow", "kind": "camp", "at": [-4200, 100], "radius": 60, "tribe": "The Crowstones", "in_use": false,
+			"people": ["goblin"], "others": [],
+			"why": "A hollow by Crag Beck: the Crowstones come here when the goats have eaten Crow Steps bare."
+		},
+		{
+			"id": "jacks_knoll", "name": "Jack's Knoll", "kind": "camp", "at": [2950, -2150], "radius": 60, "tribe": "The Downjacks", "in_use": true,
+			"people": ["goblin"], "others": [],
+			"why": "The bare top of the Eastern Downs: a wide view, rabbits, and no farmer who wants it."
+		},
+		{
+			"id": "burrow_bank", "name": "Burrow Bank", "kind": "camp", "at": [2800, -2950], "radius": 60, "tribe": "The Downjacks", "in_use": false,
+			"people": ["goblin"], "others": [],
+			"why": "A dry bank above Downs Beck, dug full of holes in which the Downjacks spend a hard winter."
+		},
+		{
+			"id": "windlass", "name": "Windlass", "kind": "camp", "at": [2950, -1800], "radius": 60, "tribe": "The Downjacks", "in_use": false,
+			"people": ["goblin"], "others": [],
+			"why": "The southern Downs, near the road to the mines: the camp from which the Downjacks sell what they found."
+		},
+		{
+			"id": "hare_wells", "name": "Hare Wells", "kind": "camp", "at": [3100, 3350], "radius": 60, "tribe": "The Dusthares", "in_use": true,
+			"people": ["goblin"], "others": [],
+			"why": "The north-west edge of the Ochre Waste: a seep that gives water for one tribe and no more."
+		},
+		{
+			"id": "long_shadow", "name": "Long Shadow", "kind": "camp", "at": [2900, 4500], "radius": 60, "tribe": "The Dusthares", "in_use": false,
+			"people": ["goblin"], "others": [],
+			"why": "The western dunes: the Dusthares come here for the salt."
+		},
+		{
+			"id": "drumsand", "name": "Drumsand", "kind": "camp", "at": [3450, 4900], "radius": 60, "tribe": "The Dusthares", "in_use": false,
+			"people": ["goblin"], "others": [],
+			"why": "The southern dunes, which hum in a dry wind: the place of the yearly feast of the Dusthares."
+		},
+		{
+			"id": "spoon_bend", "name": "Spoon Bend", "kind": "camp", "at": [5450, 3500], "radius": 60, "tribe": "The Greenspoons", "in_use": true,
+			"people": ["goblin"], "others": [],
+			"why": "The edge of the Ochre Waste above the Verdigris: thorn scrub, and copper washed out by the river, from which the tribe makes its spoons."
+		},
+		{
+			"id": "green_shelf", "name": "Green Shelf", "kind": "camp", "at": [5300, 4650], "radius": 60, "tribe": "The Greenspoons", "in_use": false,
+			"people": ["goblin"], "others": [],
+			"why": "The dry shelf above the bend of the Verdigris: fishing, when the river is low."
+		},
+		{
+			"id": "cinder_camp", "name": "Cinder Camp", "kind": "camp", "at": [4850, 3000], "radius": 60, "tribe": "The Greenspoons", "in_use": false,
+			"people": ["goblin"], "others": [],
+			"why": "The last bushes along Cinder Beck: shade in the hottest month."
+		},
+		{
+			"id": "old_grove", "name": "The Old Grove", "kind": "grove", "at": [-1100, -1050], "radius": 70,
+			"people": ["dryad"], "others": [],
+			"why": "The oldest trees of the southern Elderwood, up the path from Mossbrook: the wardens still bring their offerings here."
+		},
+		{
+			"id": "hollowheart", "name": "Hollowheart", "kind": "grove", "at": [-2300, -2000], "radius": 80,
+			"people": ["dryad"], "others": [],
+			"why": "The middle of the Elderwood, on the Elder Hills, where no road ever went."
+		},
+		{
+			"id": "rainmother", "name": "Rainmother", "kind": "grove", "at": [-5300, -1400], "radius": 80,
+			"people": ["dryad"], "others": [],
+			"why": "The old heart of the Gloamwood under the Western Crags, where the rain comes down first."
+		},
+		{
+			"id": "lantern_oaks", "name": "Lantern Oaks", "kind": "grove", "at": [900, 5300], "radius": 80,
+			"people": ["dryad"], "others": [],
+			"why": "The oldest oaks of the Southwood, which glow at night where the moss is thick."
+		},
+		{
+			"id": "winter_mothers", "name": "The Winter Mothers", "kind": "grove", "at": [4800, -5000], "radius": 80,
+			"people": ["dryad"], "others": [],
+			"why": "Nine firs in the Northfirs that are older than any tale about them."
+		},
+		{
+			"id": "heron_ring", "name": "Heron Ring", "kind": "grove", "at": [-850, 6550], "radius": 40,
+			"people": ["fairy"], "others": [],
+			"why": "An island in the Moss Fens that no path and no channel leads to."
+		},
+		{
+			"id": "snow_cup", "name": "Snow Cup", "kind": "grove", "at": [-1420, -4720], "radius": 40,
+			"people": ["fairy"], "others": [],
+			"why": "A hidden valley high in the Frostspine, where flowers stand in the snow."
+		},
+		{
+			"id": "thimble_dell", "name": "Thimble Dell", "kind": "grove", "at": [-1850, 1000], "radius": 40,
+			"people": ["fairy"], "others": [],
+			"why": "A dell on top of the Brookwood, with foxgloves as high as a man."
+		},
+		{
+			"id": "poppy_ring", "name": "Poppy Ring", "kind": "grove", "at": [-4400, 1500], "radius": 40,
+			"people": ["fairy"], "others": [],
+			"why": "A ring of poppies in the corn of the Goldmead, which every farmer ploughs round."
+		},
+		{
+			"id": "tinkle_copse", "name": "Tinkle Copse", "kind": "grove", "at": [2800, 500], "radius": 40,
+			"people": ["fairy"], "others": [],
+			"why": "The only trees left in the middle of the Long Acres, and nobody remembers who spared them."
+		},
+		{
+			"id": "wadi_garden", "name": "The Wadi Garden", "kind": "grove", "at": [4150, 3000], "radius": 40,
+			"people": ["fairy"], "others": [],
+			"why": "A bend of the Ochre Wadi that flowers all year, in the middle of the desert."
+		},
+		{
+			"id": "foam_garden", "name": "The Foam Garden", "kind": "grove", "at": [-3050, 7000], "radius": 40,
+			"people": ["fairy"], "others": [],
+			"why": "The seaward side of Gull Isle, where the sea thrift glows after a storm."
+		},
+		{
+			"id": "skerry_lights", "name": "Skerry Lights", "kind": "grove", "at": [1500, -5900], "radius": 40,
+			"people": ["fairy"], "others": [],
+			"why": "Wind-bent birches above the bight of the north coast: sailors steer by lights that no one lit."
+		},
+		{
+			"id": "elder_cradle", "name": "Elder Cradle", "kind": "grove", "at": [150, -2450], "radius": 40,
+			"people": ["fairy"], "others": [],
+			"why": "A clearing in the eastern Elderwood, near the spring of Elder Beck."
+		}
 	]
 }

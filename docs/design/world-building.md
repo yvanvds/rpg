@@ -24,7 +24,7 @@ the game does not use them yet, and is still played in Mossbrook's own scene
   judges pictures of it** and says what to change, by the names of its
   features. There is no GUI map tool in the loop.
 - **The order of work**: the terrain first, then the places of cities and
-  towns, then roads. A building generator and the world manager come after the
+  towns ([planned](peoples-and-settlements.md#the-settlements), #381), then roads. A building generator and the world manager come after the
   terrain. Of the terrain, the coarse map and the
   [detailed ground](#the-detailed-ground) below are built (#265, #266, #273), and
   so are the painted [regions](#the-grounds-regions) for
@@ -85,6 +85,7 @@ continent. `WorldData` does not read it; the tool below does, and checks it.
   goes on under the river's own name. An arm keeps to its `course` too, and needs one; it
   has no arms itself. Three arms or more that reach the sea, the river itself included, are
   a delta. The land between them is a `marsh`.
+- `settlements`, optionally: see [below](#the-settlements).
 - **Shapes are bent by noise**, by about 250 m and at most 640 m, so
   nothing looks drawn with a ruler. Within 1.5 km of a fixed point that
   fades out, to nothing at the point itself, so what lies beside it in the
@@ -96,11 +97,37 @@ water, land at the edge of the world, a course that goes uphill, lakes too
 close together, a tributary that doesn't reach its river, arms that take all the water,
 and so on.
 
+#### The settlements
+
+`settlements` in the layout are the places where people live (#381): which there are,
+and why, is in [Peoples and settlements](peoples-and-settlements.md). The code is
+[`settlements.py`](../../tools/worldgen/settlements.py). Each has:
+
+| Field | What it is |
+|---|---|
+| `id`, `name` | As of a feature. An id is used once in the whole layout; only a settlement at a fixed point has the id of that, and its place. |
+| `kind` | `city`, `town`, `camp` or `grove`. |
+| `at` | Its middle, `[x, z]`. |
+| `radius` or `outline` | Its footprint: metres round `at`, or three or more points round it. |
+| `people` | Its main peoples, one or more of `human`, `elf`, `dwarf`, `gnome`, `goblin`, `dryad` and `fairy`. |
+| `others` | Who else lives there; may be empty. |
+| `why` | One sentence: why it is there. |
+| `tribe`, `in_use` | Only of a camp, which needs them: whose it is, and whether that tribe lives in it now. |
+| `underground` | Optional: `true` when it lies under the ground above it. |
+
+- **They change nothing of the map**: no height, river or biome. So a new one makes
+  `build_ground.py` erode nothing again.
+- **Their places are those of the built map**, and are not bent as the shapes of
+  the features are. Choose one by looking at the map, not at the outlines.
+- **It is an error**, with a line that names the settlement, when its middle is in the
+  sea, a lake or a river, more than half of its footprint is under water, two
+  footprints overlap, or a kind or a people is unknown.
+
 ### The coarse map
 
 ```sh
 tools/worldgen/build_world.py          # everything, into world_build/ (gitignored)
-tools/worldgen/build_world.py --docs   # and the overview for the docs
+tools/worldgen/build_world.py --docs   # and the overview and the features for the docs
 ```
 
 It needs `python3` with numpy, and Pillow for the pictures, and takes about
@@ -116,10 +143,11 @@ at 16 m a pixel (1024 × 1024; `--pixel` changes it):
   then the smallest that covers it).
 - **`map.json`**: what the numbers in the layers mean, the heights of rock and
   snow, and each river (with its points: `river_columns` says what the numbers of one
-  are), lake, pass (with the points of its line) and fixed
-  point as data.
+  are), lake, pass (with the points of its line), fixed
+  point and settlement as data.
 - **The previews**: `relief.png`, `biomes.png` with a legend, `overview.png`
-  with every feature's name and id and a kilometre grid, and `summary.txt`.
+  with the settlements, a mark for each kind, `features.png` with every feature's name
+  and id, both with a kilometre grid, and `summary.txt`.
 
 How it works, and what later steps can count on:
 
@@ -355,8 +383,8 @@ The smaller ones are [the brooks](#the-brooks).
 
 - **The Moss** is as it was from its source to below Mossbrook. Ships can sail its last
   3.9 km, from where it leaves the gorge of the Gear Hills, 8 m above the sea. There it is
-  110 m wide, and just above its delta 150 m. The gorge is where they must stop: the place for
-  a harbour town, later.
+  110 m wide, and just above its delta 150 m. The gorge is where they must stop: there lies
+  [Gearhaven](peoples-and-settlements.md#the-settlements), as planned in #381.
 - **Its delta** has four arms, in the **Moss Fens**, low islands and marsh barely above the
   water, for which the coast goes some 500 m farther out there. The Withy Arm in the west and the
   Heron Arm in the east take 20 % of the water each, and the small Eel Arm 8 %. Ships take

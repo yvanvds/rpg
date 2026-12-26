@@ -61,8 +61,8 @@ cities and about 50 towns, so more than 10,000 residents.
     (elf) and Brannoc (dwarf) are.
   - An NPC without one (or whose `body` cannot be read) gets the KayKit
     model its sheet's `model` names (Knight by default), with the model's
-    weapons and shields hidden. Fizzwick, a gnome, is: gnome is not a
-    decided race (see [Open questions](../DESIGN.md#open-questions)).
+    weapons and shields hidden. Fizzwick, a gnome, is: gnomes have no
+    body yet ([The peoples](peoples-and-settlements.md#the-peoples), #384).
   - Every NPC wears [underwear](gear.md#underwear) (#299): the plain set, or what
     its sheet's `body.equipment` names in `under_top` and `under_bottom`. The
     top is there only when the body has a bust, because the clothes follow the

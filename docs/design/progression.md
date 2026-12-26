@@ -55,7 +55,7 @@ of its own**:
   - Deeds and insights have tiers, like materials, and a power budget like
     [crafting's](crafting.md). **Skill (or respect) decides whether it
     works; the ingredient decides how strong it can be.**
-  - Routine doesn't count: the tenth identical goblin is practice, not a deed.
+  - Routine doesn't count: the tenth wolf is practice, not a deed.
     This prevents farming.
   - The supply never runs dry: besides books, which are finite, there are
     renewable sources (new dens, rare events, rival fighters, seasonal sights).

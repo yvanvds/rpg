@@ -9,9 +9,10 @@ What the body wears is in [Gear](gear.md), its hair in
 - **Races**: the first playable races are **human, elf and dwarf**. Human is
   the base body as it is; an elf is taller and slimmer, with pointed ears; a
   dwarf is short and broad, with short legs, and is the stress test for
-  everything that has to fit any body. Further races, among them a gnome and a
-  clockwork/automaton race as the steampunk entry point, are an
-  [open question](../DESIGN.md#open-questions).
+  everything that has to fit any body. Gnomes, goblins and dryads
+  become playable later (decided on 2026-12-26, #381, not built; see
+  [The peoples](peoples-and-settlements.md#the-peoples)). A clockwork/automaton
+  race as the steampunk entry point is an [open question](../DESIGN.md#open-questions).
 - NPCs may react differently to the player's race. This emerges from the runtime
   prompts; it is not scripted. The NPC's system prompt (#55) has a short
   section, "The player, as you see them", built by

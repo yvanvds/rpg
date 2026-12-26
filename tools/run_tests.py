@@ -312,7 +312,7 @@ SECONDS = {
     "tests/assets/test_cleanup_shadows.gd": 120,
     "tests/assets/test_cleanup_shapes.gd": 195,
     "tests/assets/test_vast_session.gd": 15,
-    "tests/assets/test_worldgen.gd": 9,
+    "tests/assets/test_worldgen.gd": 16,
     "tests/assets/test_worldgen_causes.gd": 16,
     "tests/assets/test_worldgen_beds.gd": 26,
     "tests/assets/test_worldgen_delta.gd": 196,
