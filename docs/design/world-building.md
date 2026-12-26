@@ -901,7 +901,8 @@ an `afar_strength`: grassland and the plains have the colour of grass from afar.
 land is dry, if it is another one there. `grass` (0 to 1) says how much
 grass stands on it, and `tufts` that it stands in [tufts](#tufts-on-the-other-grounds) and of which kind; `by_water`
 is the kind that stands in a closed cover of grass on wet banks. `bed` above 0 says
-that it lies only [in the water](#beds-banks-and-coasts). The settings of a family:
+that it lies only [in the water](#beds-banks-and-coasts). `tracks` is the kind of [print](#tracks-in-snow-and-sand) that
+feet leave in it, and `tracks_wet` that where the sea keeps it wet; without them they leave none. The settings of a family:
 
 | Setting | What it does |
 | ------- | ------------ |
@@ -928,6 +929,7 @@ And those of a layer:
 | `line` | a line along the sea: its height, its width and its strength |
 | `tint` | its colour, times that of the texture |
 | `from` | from how many metres away it shows |
+| `holds` | how much of a [print](#tracks-in-snow-and-sand) it takes: 1 unless it says otherwise, 0 for stones |
 
 At most 12 layers in a family, 24 families and 128 layers in all. A pixel only pays for the layers that show in it.
 
@@ -1207,6 +1209,78 @@ the scree, and at most 0.1 % on the others. Where grassland meets heath it is 1.
 the sward's thinning out, the more it is.
 
 **Not solved yet**: tufts throw no shadows.
+
+### Tracks in snow and sand
+
+Feet leave prints in snow and sand, and kick up what is loose (#335). `GroundTracks`
+([`ground_tracks.gd`](../../scripts/world/ground_tracks.gd)) does it, for the player and for every NPC near by, on the
+walk and in the game.
+
+| Ground | A print | It lasts | At the feet |
+| - | - | - | - |
+| Snow | 7 cm deep, with a raised, crumbly edge and dragged toes; blue inside, as shade in snow is | 10 minutes | white puffs, that hang for a second |
+| Dry sand: the beach, the desert | a dimple of 3 cm whose walls slid in, without a clear shape | 100 seconds | a little sand, that falls soon |
+| Wet sand: the beach by the sea, sand banks in rivers | 1.3 cm, sharp, with heel, ball and toes; darker and smoother | 4 minutes, or until a wave comes | nothing |
+
+Rock, soil, grassland and the hard ground in the desert take none. Where two grounds meet a print gets as much shallower as
+there is less of the soft one, and on a stone or a crust in the sand there is hardly any of it.
+
+- **Where a foot comes down is read from the bones**, not from the clip: `Footfalls`
+  ([`footfalls.gd`](../../scripts/world/footfalls.gd)) sees the ball of a foot come to the ground and stay behind as the body goes on, and lift again. So a
+  print has the foot's place and direction in every gait and on both kinds of rig. Who runs presses deeper, and who lands
+  deepest. A foot that turns or slides where it stands leaves another print. Whatever stands above the ground, as a stone or a floor, and
+  whoever swims or flies, leaves none.
+- **The body sinks in as deep as the foot does**, or it would stand on top of its own print. It moves only what is
+  seen, not the player's collision.
+- **The prints are in a map of heights on the GPU**, round the player: 1024² to 4096² of 1 to 2 cm, so 9 to 25 m far
+  ([`tracks.glsl`](../../scenes/world/tracks.glsl) presses them in and fills them up). The map moves as
+  [the grass's](#the-grass) does: a place always has the same texel, so nothing swims. The prints fade out before its edge. Those
+  just outside it are remembered, and pressed in again when the player comes back.
+- **The ground's shader draws them** ([`ground_tracks.gdshaderinc`](../../scenes/world/ground_tracks.gdshaderinc)): slope,
+  colour and how light gets in, and within 9 m of the eye it looks into a print, whose near wall hides its floor. The ground's
+  mesh is 2 m wide, so the outline of a slope has no dents in it. Ripples and crumbs are gone where a foot has been.
+- **A puff** ([`foot_puffs.gd`](../../scripts/world/foot_puffs.gd)) is a few soft clouds and some grains, which a shader moves by itself.
+- **Nothing is saved**: after loading, the ground is untouched. The prints would have filled up by themselves anyway.
+- **The setting "Footprints"** ([Settings](settings.md)) is off, low, medium, high or ultra. Off takes the prints, the puffs and the sinking away.
+
+What a foot does is in data, so another soft ground (mud, ash) needs only an entry under `tracks` in
+[`ground_mix.json`](../../data/world/ground_mix.json), and its name at the ground:
+
+| Setting | What it does |
+| ------- | ------------ |
+| `deep`, `rim` | how deep a walking foot presses, and how high the edge is raised round it, in metres |
+| `wall`, `ragged` | how wide its walls are, and how uneven its edge is, in metres |
+| `sole` | how clearly it has the shape of a foot with its toes, from 0 (a long hole) to 1 |
+| `drag` | how far the toes drag, in metres |
+| `sinks` | how deep the body stands in it, in metres |
+| `lasts` | the seconds in which a print fills up |
+| `puff`, `puff_colour`, `puff_hangs` | how much flies up (0 for nothing), its colour, and for how many seconds, more or less |
+
+**What it costs**, of the GPU, in ms a frame, without → with the prints → with five puffs of snow in the air too, from eye level behind the
+player, by turns, the mean of 3 (2026-12-26, the owner's laptop, with other work on the machine):
+
+| | Low | Medium | High | Ultra | The owner's, 2560 × 1440 |
+| - | - | - | - | - | - |
+| Snow | 3.62 → 3.29 → 3.42 | 6.26 → 6.47 → 6.62 | 15.36 → 15.67 → 15.90 | 20.29 → 20.54 → 21.71 | 26.97 → 26.71 → 26.95 |
+| Desert | 2.64 → 2.58 → 2.70 | 4.87 → 4.86 → 5.10 | 10.31 → 10.17 → 10.53 | 15.40 → 15.85 → 16.08 | 18.68 → 18.77 → 18.92 |
+| Beach by the sea | 2.87 → 2.91 → 3.01 | 5.49 → 5.49 → 5.80 | 10.58 → 10.69 → 11.10 | 18.38 → 18.25 → 18.57 | 22.94 → 20.94 → 21.19 |
+
+On Medium that is at most 0.2 ms for the prints and 0.3 ms for the puffs of a run. The prints are within the noise: some
+of their differences are below 0, on the beach with the owner's settings by 2 ms. Where no print is near the ground's
+shader draws as before. The jobs that press prints in and fill them up come on top and were not timed: a print is some
+50 × 50 texels, and each frame a 64th of the map is filled.
+
+**How calm they are**, [measured](#pictures-of-the-grounds) as the ground is, on Medium, behind the player: 0.0 % of the pixels flicker in the desert, with the prints and without.
+
+The look test, with pictures or a film of a walk, and the measurements:
+
+```sh
+xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . --fixed-fps 30 -s tools/render_tracks.gd -- --out DIR --at snow --hour 18.3 --film
+```
+
+**Not solved yet**: at noon the tracks in snow and on a dry beach are faint, and a puff of snow hardly shows against snow in the sun;
+with a low sun both are clear. Everyone leaves the print of a bare foot, for there is no footwear yet. The grass doesn't use the map: it bends only for
+the player.
 
 ### The water
 
@@ -1503,7 +1577,8 @@ godot --path . scenes/debug/world_walk.tscn -- --no-grass                # the b
 ```
 
 A development scene (#268), without saves, clothes or a clock: the built ground with its water,
-and the game's own player and controls. [The game](#the-game-on-the-continent) is made of it. Only [grass](#the-grass) grows on it yet. Without a built world it says which commands build one.
+and the game's own player and controls. [The game](#the-game-on-the-continent) is made of it. Only [grass](#the-grass) grows on it yet, and feet leave
+[tracks](#tracks-in-snow-and-sand). Without a built world it says which commands build one.
 
 - **Every fixed point and feature of the layout is a place**, by its id: the highest
   peak of a range, the shore of a lake or a coast, the bank of a river halfway, and of

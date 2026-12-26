@@ -30,11 +30,14 @@ const FAMILY := {"cool": [1.0, 1.0, 1.0], "warm": [1.0, 1.0, 1.0], "tone": [0.0,
 const LAYER := {"texture": "", "times": 1.0, "hexagon": 0.8, "turn": 1.0, "cover": 1.0, "sizes": [1.0, 1.0, 1.0, 1.0, 1.0],
 	"soft": 0.2, "relief": 1.0, "bump": 1.0, "sides": false, "shades": false, "slope": [90.0, 90.0], "bare": 0.0,
 	"wet": 0.0, "loose": 0.0, "stones": 0.0,
-	"shore": 0.0, "line": [0.0, 1.0, 0.0], "tint": [1.0, 1.0, 1.0], "from": 0.0}
+	"shore": 0.0, "line": [0.0, 1.0, 0.0], "tint": [1.0, 1.0, 1.0], "from": 0.0, "holds": 1.0}
 const PAINTED := {"family": "", "bare": 0.0, "afar": [1.0, 1.0, 1.0], "afar_dry": [1.0, 1.0, 1.0], "afar_strength": 0.0, "grass": 0.0, "tufts": "",
-	"by_water": "", "bed": 0.0}
+	"by_water": "", "bed": 0.0, "tracks": "", "tracks_wet": ""}
 const TUFTS := {"on": "", "strays": 0.0, "high": [0.15, 0.35], "wide": [0.05, 0.18], "full": 0.5, "blade": 1.0, "lean": 0.4,
 	"sways": 1.0, "fresh": [0.42, 0.46, 0.23], "old": [0.66, 0.58, 0.34], "dry": 0.2, "heads": 0.0}
+## What a foot does to a ground (GroundTracks). The lengths are in metres, and "lasts" is in seconds.
+const TRACKS := {"deep": 0.03, "rim": 0.01, "wall": 0.03, "ragged": 0.01, "sole": 0.0, "drag": 0.0, "sinks": 0.0, "lasts": 120.0,
+	"puff": 0.0, "puff_colour": [1.0, 1.0, 1.0], "puff_hangs": 1.0}
 ## How many times four numbers a ground has in grass_tufts.glsl.
 const TUFTS_SIZE := 8
 
@@ -104,8 +107,16 @@ static func problems(mix: Dictionary, assets: Terrain3DAssets) -> PackedStringAr
 			var kind: String = painted[id].get(key, "")
 			if not kind.is_empty() and not mix.get("tufts", {}).has(kind):
 				found.append("painted %s has no known tufts: \"%s\"" % [id, kind])
+		for key: String in ["tracks", "tracks_wet"]:
+			var kind: String = painted[id].get(key, "")
+			if not kind.is_empty() and not mix.get("tracks", {}).has(kind):
+				found.append("painted %s has no known tracks: \"%s\"" % [id, kind])
 	for id: String in mix.get("tufts", {}):
 		_check(mix.tufts[id], TUFTS, "tufts " + id, found)
+	for id: String in mix.get("tracks", {}):
+		_check(mix.tracks[id], TRACKS, "tracks " + id, found)
+		if mix.tracks[id].get("lasts", 1.0) <= 0.0:
+			found.append("tracks %s do not last" % id)
 	return found
 
 
@@ -121,6 +132,11 @@ static func parameters(mix: Dictionary, assets: Terrain3DAssets) -> Dictionary:
 		values.resize(array[1])
 		arrays[array[0]] = values
 	var ids: Array = mix.families.keys()
+	# The families of the grounds that take tracks: the shader draws them on those alone.
+	var soft := {}
+	for id: String in mix.painted:
+		if not mix.painted[id].get("tracks", "").is_empty():
+			soft[mix.painted[id].family] = true
 	var at := 0
 	for f in ids.size():
 		var family := FAMILY.merged(mix.families[ids[f]], true)
@@ -144,7 +160,7 @@ static func parameters(mix: Dictionary, assets: Terrain3DAssets) -> Dictionary:
 			var ends := cos(deg_to_rad(layer.slope[1])) if layer.slope[1] < 90.0 else -2.0
 			var all := cos(deg_to_rad(layer.slope[0])) if layer.slope[1] < 90.0 else -1.0
 			arrays.layer_place[at] = Vector4(ends, all, layer.bare, layer.shore)
-			arrays.layer_land[at] = Vector4(layer.wet, layer.loose, layer.stones, 0)
+			arrays.layer_land[at] = Vector4(layer.wet, layer.loose, layer.stones, layer.holds if soft.has(ids[f]) else 0.0)
 			arrays.layer_line[at] = Vector4(layer.line[0], layer.line[1], layer.line[2], layer.bump)
 			arrays.layer_tint[at] = _colour(layer.tint, layer.from)
 			at += 1
@@ -222,6 +238,21 @@ static func turf_by_causes(mix := read()) -> PackedVector3Array:
 		if painted.grass > 0.0:
 			values[i] = _foot_of(painted, TURF if is_sward(painted) else mix.tufts[painted.tufts].get("on", ""), mix).turf_land
 	return values
+
+
+## What a foot does to each ground, by its number: its settings as [constant TRACKS] has them, dry and wet by the sea, or
+## null twice where it leaves nothing.
+static func tracks(mix := read()) -> Array[Array]:
+	var found: Array[Array] = []
+	for id: String in grounds(mix):
+		var dry: String = mix.painted[id].get("tracks", "")
+		var wet: String = mix.painted[id].get("tracks_wet", "")
+		if dry.is_empty():
+			found.append([null, null])
+			continue
+		var of_dry := TRACKS.merged(mix.tracks[dry], true)
+		found.append([of_dry, of_dry if wet.is_empty() else TRACKS.merged(mix.tracks[wet], true)])
+	return found
 
 
 ## Where the first layer with the texture [param on] lies on the ground [param painted]; everywhere, if it

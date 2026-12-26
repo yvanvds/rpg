@@ -661,6 +661,30 @@ func test_a_new_ground_needs_only_settings() -> void:
 	assert_eq(got.layer_tint[3].w, 25.0)
 
 
+func test_a_ground_says_what_a_foot_does_to_it() -> void:
+	var assets: Terrain3DAssets = load(GroundMix.TEXTURES)
+	var mix := {
+		"painted": {"ash": {"family": "ash", "tracks": "soft", "tracks_wet": "firm"}, "drift": {"family": "ash", "tracks": "soft"}, "slab": {"family": "slab"}},
+		"tracks": {"soft": {"deep": 0.05, "puff": 1.0}, "firm": {"deep": 0.01}},
+		"families": {"ash": {"layers": [{"texture": "snow_soft"}, {"texture": "rock_rubble", "holds": 0.2}]}, "slab": {"layers": [{"texture": "snow_soft"}]}},
+	}
+	assert_eq(GroundMix.problems(mix, assets), PackedStringArray())
+	var tracks := GroundMix.tracks(mix)
+	assert_eq([tracks[0][0].deep, tracks[0][1].deep], [0.05, 0.01], "dry, and wet by the sea")
+	assert_eq(tracks[0][0].wall, GroundMix.TRACKS.wall, "what it doesn't say is as usual")
+	assert_eq(tracks[1][1].deep, 0.05, "the same when wet, if it says nothing")
+	assert_eq(tracks[2], [null, null], "a slab takes none")
+	var land: PackedVector4Array = GroundMix.parameters(mix, assets).layer_land
+	assert_almost_eq(Vector3(land[0].w, land[1].w, land[2].w), Vector3(1.0, 0.2, 0.0), Vector3.ONE * 0.001, "and the shader draws them so")
+	mix.tracks.soft.lasts = 0
+	mix.painted.slab.tracks = "tar"
+	mix.tracks.firm.depth = 1
+	var problems := GroundMix.problems(mix, assets)
+	for part: String in ["tracks soft do not last", "no known tracks: \"tar\"", "unknown setting: depth"]:
+		assert_true(Array(problems).any(func(problem: String) -> bool: return problem.contains(part)), part)
+	assert_eq(problems.size(), 3)
+
+
 func test_wrong_settings_of_a_ground_are_named() -> void:
 	var assets: Terrain3DAssets = load(GroundMix.TEXTURES)
 	assert_eq(GroundMix.problems({}, assets).size(), 2, "there is no family, and nothing is painted")

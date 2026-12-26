@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://doyf63odccfoo"
+path="res://.godot/imported/tracks.glsl-48c06e2e6e39e7a66e286c011afd9e5f.res"
+
+[deps]
+
+source_file="res://scenes/world/tracks.glsl"
+dest_files=["res://.godot/imported/tracks.glsl-48c06e2e6e39e7a66e286c011afd9e5f.res"]
+
+[params]
+

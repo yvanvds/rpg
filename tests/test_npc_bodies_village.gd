@@ -21,6 +21,8 @@ extends GutTest
 ##   its leg length next to the base body's (#103), the player's rule
 ##   (#51): Brannoc walks slower than Marta, Elowen faster, and Fizzwick
 ##   at his own speed; walking through the village, Brannoc keeps to his.
+## - The feet of an NPC on either rig can leave tracks (Footfalls, #335):
+##   left and right in turns, pointing where it goes.
 ## - Talking to each opens the conversation with the NPC's own portrait,
 ##   rendered from its new body (tools/render_npc_portraits.gd).
 ##
@@ -287,6 +289,39 @@ func test_elowen_walks_with_her_staff_upright() -> void:
 	_camera.current = true
 	await _shot("elowen_walking")
 	elowen.clear_goal()
+
+
+func test_their_feet_come_down_in_turns() -> void:
+	_player.global_position = _village.get_place_position("square") + Vector3(0.0, 0.3, 30.0)
+	_player.velocity = Vector3.ZERO
+	for id: String in ["marta", "fizzwick"]:
+		var npc := _spawner.get_npc(id)
+		assert_true(npc.is_in_group(Footfalls.GROUP), id)
+		npc.set_physics_process(true)
+		npc.global_position = _village.get_npc_spawn(id).global_position
+		npc.velocity = Vector3.ZERO
+		assert_eq(npc.set_goal({"type": "walk_to", "place": "square"}), "", id)
+		assert_true(await wait_until(func() -> bool: return npc.velocity.length() > 0.8, TIMEOUT, id + " is walking"))
+		# Its feet slide as it sets off.
+		await wait_seconds(1.0)
+		var feet := Footfalls.new(npc)
+		var sides: Array[bool] = []
+		var along := 0
+		var until := Time.get_ticks_msec() + 20000
+		while sides.size() < 8 and Time.get_ticks_msec() < until:
+			await get_tree().process_frame
+			for fall in feet.step(get_process_delta_time()):
+				sides.append(fall.left)
+				along += int(fall.way.dot(Vector2(npc.velocity.x, npc.velocity.z).normalized()) > 0.6)
+				assert_between(fall.length, 0.1, 0.45, "%s: as long as a foot" % id)
+				assert_lt(fall.place.distance_to(npc.global_position), 0.8, "%s: under the body" % id)
+		assert_gte(sides.size(), 8, id)
+		assert_gte(along, sides.size() - 1, "%s: its toes point where it goes" % id)
+		var turns := 0
+		for i in range(1, sides.size()):
+			turns += int(sides[i] != sides[i - 1])
+		assert_gte(turns, sides.size() - 2, "%s: left and right in turns, %s" % [id, sides])
+		npc.clear_goal()
 
 
 ## Last: it sends Brannoc off and the player away, which the line-up and

@@ -213,6 +213,7 @@ func _ready() -> void:
 	nameplate.setup(display_name(), str(sheet.get("role", "")))
 	agent.max_speed = body_walk_speed()
 	agent.velocity_computed.connect(func(v: Vector3) -> void: _safe_velocity = v)
+	add_to_group(Footfalls.GROUP)
 	_play(&"idle")
 
 

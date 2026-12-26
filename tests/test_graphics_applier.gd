@@ -117,6 +117,20 @@ func test_shadow_quality_sets_the_atlas_the_filter_and_the_suns_splits() -> void
 	assert_eq(_root.positional_shadow_atlas_size, lamp_atlas)
 
 
+func test_the_footprints_follow_the_presets() -> void:
+	var tracks := GroundTracks.new()
+	add_child_autofree(tracks)
+	assert_eq(tracks.quality, "medium")
+	for preset: String in SettingsCatalog.PRESETS:
+		_settings.set_values(SettingsCatalog.PRESETS[preset])
+		assert_eq(tracks.quality, preset)
+	_settings.set_value("tracks", "off")
+	assert_eq(tracks.quality, "off")
+	var later := GroundTracks.new()
+	add_child_autofree(later)
+	assert_eq(later.quality, "off", "one that comes later too")
+
+
 func test_render_scale_upscaler_and_model_detail_reach_the_viewport() -> void:
 	_settings.set_values({"render_scale": 0.5, "lod": "low"})
 	assert_eq(_root.scaling_3d_scale, 0.5)

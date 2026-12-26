@@ -5,7 +5,7 @@ extends GutTest
 ## folder.
 ##
 ## - New game, creator, continent; walk, change clothes, save by closing the window, Continue: the
-##   same character at the same place, at the same hour.
+##   same character at the same place, at the same hour; but the tracks in the snow are gone (#335).
 ## - A save made in the village opens at the start with its character, clothes, pack and clock, and
 ##   what it knows of NPCs, quests, events and law is still there after saving again.
 ## - One goes on in flight, and is put on the ground when the save has them under it.
@@ -66,7 +66,7 @@ func after_each() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
-## Ground that rises to the east.
+## Ground that rises to the east, under snow.
 func _ground(x: float) -> float:
 	return 20.0 + x * 0.05
 
@@ -80,7 +80,7 @@ func _build_world() -> void:
 			var control := PackedInt32Array()
 			for i in SIZE * SIZE:
 				heights.append(_ground((x * SIZE + i % SIZE) * SPACING))
-				control.append(Terrain3DUtil.enc_base(GroundMix.grounds().find("grassland")))
+				control.append(Terrain3DUtil.enc_base(GroundMix.grounds().find("snow")))
 			var region := Terrain3DRegion.new()
 			region.location = Vector2i(x, z)
 			region.region_size = SIZE
@@ -222,6 +222,8 @@ func test_a_new_game_goes_on_where_it_was_left() -> void:
 	Input.action_release(&"move_forward")
 	await wait_seconds(0.5)
 	assert_gt(player.global_position.distance_to(Vector3(START.x, _ground(START.x), START.y)), 0.8, "one walks")
+	var tracks := _continent.tracks.prints.size()
+	assert_gt(tracks, 2, "and leaves tracks")
 	player.inventory.add(_world_item("leather_jerkin"))
 	assert_true(player.equip("leather_jerkin"))
 	assert_true(_continent.inventory_screen.open(), "the pack opens")
@@ -241,6 +243,9 @@ func test_a_new_game_goes_on_where_it_was_left() -> void:
 	var sky: ShaderMaterial = _continent.light.environment.sky.sky_material
 	assert_eq(sky.get_shader_parameter(&"night"), 1.0, "with a dark sky")
 	assert_almost_eq(sky.get_shader_parameter(&"to_moon")[Moons.LARGE], Moons.direction(Moons.LARGE, 1, hour), Vector3.ONE * 0.03, "and the moon where it was")
+	assert_lt(_continent.tracks.prints.size(), tracks, "none but where the player stands")
+	for print in _continent.tracks.prints:
+		assert_lt(print.place.distance_to(Vector2(place.x, place.z)), 0.4)
 	assert_eq(player.character_name, "Wren")
 	assert_eq(player.appearance.to_dict(), looks, "looking the same")
 	assert_eq(player.equipment.to_dict(), worn, "in the same clothes")

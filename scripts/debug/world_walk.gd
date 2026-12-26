@@ -71,6 +71,8 @@ var stones: BrookStones
 var boulders: BrookStones
 ## The grass, or null.
 var grass: GrassField
+## The tracks in snow and sand.
+var tracks: GroundTracks
 var flying := false
 ## How many times the player was under the ground and was put back: never, if all is well.
 var falls := 0
@@ -119,6 +121,9 @@ func _ready() -> void:
 	_open_world(facts)
 	if with_grass:
 		_open_grass()
+	tracks = GroundTracks.new()
+	add_child(tracks)
+	tracks.begin(terrain, player.water, player)
 	_arrive()
 	_build_ui()
 

@@ -39,6 +39,7 @@ uniform highp sampler2DArray _texture_array_normal : hint_normal, filter_linear_
 group_uniforms;
 
 #include "res://scenes/world/ground_variation.gdshaderinc"
+#include "res://scenes/world/ground_tracks.gdshaderinc"
 uniform float sea_level = 0.0;
 
 // From scripts/world/ground_mix.gd, where the sizes of these arrays are too.
@@ -78,7 +79,7 @@ uniform vec4 layer_finest[MAX_LAYERS];
 // how much more of it there is on bare ground, and where the sea wets it.
 uniform vec4 layer_place[MAX_LAYERS];
 // How much more of it there is where the land is damp, where loose soil and leaves gathered, and
-// where stones lie (tools/worldgen/causes.py).
+// where stones lie (tools/worldgen/causes.py). In w: how much of a footprint it takes.
 uniform vec4 layer_land[MAX_LAYERS];
 // Its line above the sea: how high, how wide and how strong; and how strong its bumps are.
 uniform vec4 layer_line[MAX_LAYERS];
@@ -217,6 +218,8 @@ struct Layer {
 	float height;
 	vec3 bump;
 	float rough;
+	// How much of a footprint it takes.
+	float holds;
 };
 
 vec3 random(vec2 cell) {
@@ -285,11 +288,11 @@ void lay(int id, vec2 uv, vec2 ddx, vec2 ddy, float size, float turn, out vec4 c
 // as much of each as the ground faces that way.
 Layer from_all_sides(int id, vec3 place, vec3 ddx, vec3 ddy, vec3 faces, float size, float turn) {
 	float scale = _texture_uv_scale_array[id];
-	Layer found = Layer(vec3(0.0), 0.0, vec3(0.0), 0.0);
+	Layer found = Layer(vec3(0.0), 0.0, vec3(0.0), 0.0, 0.0);
 	vec4 colour, normal;
 	if (faces.y > 0.0) {
 		lay(id, place.xz * scale, ddx.xz * scale, ddy.xz * scale, size, turn, colour, normal);
-		found = Layer(colour.rgb * faces.y, colour.a * faces.y, vec3(normal.x, 0.0, -normal.y) * faces.y, normal.a * faces.y);
+		found = Layer(colour.rgb * faces.y, colour.a * faces.y, vec3(normal.x, 0.0, -normal.y) * faces.y, normal.a * faces.y, 0.0);
 	}
 	if (faces.x > 0.0) {
 		const vec2 down = vec2(1.0, -1.0);
@@ -310,9 +313,13 @@ Layer from_all_sides(int id, vec3 place, vec3 ddx, vec3 ddy, vec3 faces, float s
 	return found;
 }
 
-// A layer over the ground, from above or from all sides, with a relief of its own.
-Layer texture_of(int i, vec3 place, vec3 ddx, vec3 ddy, vec3 faces) {
+// A layer over the ground, from above or from all sides, with a relief of its own. It is [blurred] so many times where
+// a foot has been, if it is one that takes a footprint.
+Layer texture_of(int i, vec3 place, vec3 ddx, vec3 ddy, vec3 faces, float blurred) {
 	vec4 how = layer_texture[i];
+	blurred = mix(1.0, blurred, layer_land[i].w);
+	ddx *= blurred;
+	ddy *= blurred;
 	place *= how.y;
 	ddx *= how.y;
 	ddy *= how.y;
@@ -323,6 +330,7 @@ Layer texture_of(int i, vec3 place, vec3 ddx, vec3 ddy, vec3 faces) {
 	found.albedo *= layer_tint[i].rgb;
 	found.height = mix(0.5, found.height, layer_cover[i].z);
 	found.bump *= layer_line[i].w;
+	found.holds = layer_land[i].w;
 	return found;
 }
 
@@ -362,7 +370,7 @@ Layer over(Layer base, Layer top, float share, float blur) {
 	float edge = edge_of(stands, blur);
 	float t = smoothstep(-edge, edge, at);
 	return Layer(mix(base.albedo, top.albedo, t), mix(base.height, top.height, t), mix(base.bump, top.bump, t),
-			mix(base.rough, top.rough, t));
+			mix(base.rough, top.rough, t), mix(base.holds, top.holds, t));
 }
 
 // How much lighter or darker than its mean a texture is, to lay it over another.
@@ -464,6 +472,10 @@ void fragment() {
 	faces = max(faces / (faces.x + faces.y + faces.z) - 0.08, 0.0);
 	faces /= faces.x + faces.y + faces.z;
 
+	// Where feet have been, and how much of the grain of the ground is gone there.
+	Track track = track_on(v_vertex, INV_VIEW_MATRIX[3].xyz, up, away, pixel, ddx.xz, ddy.xz);
+	float blurred = max(1.0, TRACK_BLUR * track.trodden / pixel);
+
 	// How far the water is. It is right between the vertices too, so a brook can be narrower than they
 	// are apart.
 	vec4 to_water = vec4(6.0);
@@ -552,7 +564,7 @@ void fragment() {
 	// The noises as the layers take them: a column for each size, a row for each layer in turn.
 	mat4 fields = mat4(noise0, noise1.yzwx, noise2.wxyz, noise3.zwxy);
 
-	Layer sum = Layer(vec3(0.0), 0.5, vec3(0.0), 1.0);
+	Layer sum = Layer(vec3(0.0), 0.5, vec3(0.0), 1.0, 0.0);
 	float total = 0.0;
 	for (int k = 0; k < 4; k++) {
 		vec4 here = k == 0 ? FIRST : k == 1 ? SECOND : k == 2 ? THIRD : FOURTH;
@@ -608,7 +620,7 @@ void fragment() {
 				lowest = i;
 			}
 		}
-		Layer ground = texture_of(lowest, v_vertex, ddx, ddy, faces);
+		Layer ground = texture_of(lowest, v_vertex, ddx, ddy, faces, blurred);
 		for (int i = lowest + 1; i < end; i++) {
 			int field = i - int(layers.x);
 			float amount = one_of(field < 4 ? amounts0 : field < 8 ? amounts1 : amounts2, field);
@@ -617,7 +629,7 @@ void fragment() {
 			if (amount < (shades ? 0.05 : 0.0001)) {
 				continue;
 			}
-			Layer top = texture_of(i, v_vertex, ddx, ddy, faces);
+			Layer top = texture_of(i, v_vertex, ddx, ddy, faces, blurred);
 			if (!shades) {
 				ground = over(ground, top, amount, blur_of(cover.y * cover.y, inside, uneven));
 				continue;
@@ -625,7 +637,7 @@ void fragment() {
 			// It only shades what is below it, and less where one is so close that it is blurred.
 			int id = int(layer_texture[i].x);
 			float texel = 1.0 / (1024.0 * _texture_uv_scale_array[id] * layer_texture[i].y);
-			amount *= mix(0.3, 1.0, smoothstep(0.1, 0.6, pixel / texel));
+			amount *= mix(0.3, 1.0, smoothstep(0.1, 0.6, pixel / texel)) * (1.0 - track.trodden);
 			ground.albedo *= pow(relief(id, top.albedo), vec3(amount * cover.z));
 			ground.height += (top.height - 0.5) * amount;
 			ground.bump = ground.bump * (1.0 - 0.4 * amount) + top.bump * amount;
@@ -660,11 +672,24 @@ void fragment() {
 		sum = over(sum, ground, share, blur_between);
 	}
 
+	// Where feet have been: trodden firm, so less light comes in, and wet sand gets darker and smoother.
+	float open = 1.0;
+	float holds = sum.holds * track.near;
+	if (holds > 0.0) {
+		float firm = holds * clamp(-track.high / TRACK_DEEP, 0.0, 1.0);
+		float pressed_wet = shore * smoothstep(0.05, 0.35, firm);
+		sum.bump -= holds * vec3(track.rises.x, 0.0, track.rises.y);
+		sum.albedo *= 1.0 - 0.14 * firm - 0.26 * pressed_wet;
+		// In snow the light goes round in it, and what comes out is blue.
+		sum.albedo = pow(sum.albedo, vec3(1.0 + 0.8 * firm * smoothstep(0.45, 0.7, sum.albedo.b)));
+		sum.rough = mix(sum.rough, 0.45, 0.6 * pressed_wet);
+		open = 1.0 - 0.5 * firm;
+	}
 	vec3 bump = sum.bump - up * dot(sum.bump, up);
 	NORMAL = normalize(mat3(VIEW_MATRIX) * normalize(up + bump));
 	ALBEDO = sum.albedo * tint.rgb;
 	ROUGHNESS = sum.rough;
 	SPECULAR = 0.3;
-	AO = mix(0.6, 1.0, smoothstep(0.0, 0.45, sum.height));
+	AO = open * mix(0.6, 1.0, smoothstep(0.0, 0.45, sum.height));
 	AO_LIGHT_AFFECT = 0.35;
 }

@@ -5,14 +5,14 @@
 		"heath": {"family": "heath", "afar": [0.42, 0.38, 0.26], "afar_strength": 0.55, "grass": 0.75, "tufts": "wiry"},
 		"leaf_wood": {"family": "leaf_wood", "grass": 0.3, "tufts": "soft"},
 		"fir_wood": {"family": "fir_wood", "grass": 0.25, "tufts": "shade"},
-		"beach": {"family": "sand"},
-		"desert": {"family": "desert"},
+		"beach": {"family": "sand", "tracks": "dry_sand", "tracks_wet": "wet_sand"},
+		"desert": {"family": "desert", "tracks": "dry_sand"},
 		"desert_pan": {"family": "desert", "bare": 1.0},
 		"earth": {"family": "soil", "bare": 1.0, "grass": 0.3, "tufts": "poor"},
 		"river_stones": {"family": "river", "bed": 1.0},
 		"scree": {"family": "scree", "grass": 0.4, "tufts": "cracks"},
 		"rock": {"family": "rock", "grass": 0.35, "tufts": "cracks"},
-		"snow": {"family": "snow"},
+		"snow": {"family": "snow", "tracks": "snow"},
 		"marsh": {"family": "marsh", "afar": [0.36, 0.38, 0.2], "afar_strength": 0.55, "grass": 0.85, "tufts": "rushes"},
 		"boulders": {"family": "boulders", "bed": 1.0},
 		"river_sand": {"family": "river_sand", "bed": 1.0},
@@ -20,10 +20,15 @@
 		"leaf_mud": {"family": "leaf_mud", "bed": 1.0},
 		"wadi": {"family": "wadi", "bed": 1.0},
 		"gravel_bar": {"family": "river", "bare": 1.0, "grass": 0.2, "tufts": "poor"},
-		"sand_bar": {"family": "river_sand", "bare": 1.0, "grass": 0.15, "tufts": "poor"},
+		"sand_bar": {"family": "river_sand", "bare": 1.0, "grass": 0.15, "tufts": "poor", "tracks": "wet_sand"},
 		"mud": {"family": "mud", "bare": 1.0, "grass": 0.4, "tufts": "rushes"},
 		"shingle": {"family": "shingle", "grass": 0.05, "tufts": "cracks"},
 		"sea_rock": {"family": "sea_rock"}
+	},
+	"tracks": {
+		"snow": {"deep": 0.07, "rim": 0.016, "wall": 0.036, "ragged": 0.012, "sole": 0.15, "drag": 0.16, "sinks": 0.06, "lasts": 600, "puff": 1.0, "puff_colour": [0.86, 0.9, 0.97], "puff_hangs": 1.3},
+		"dry_sand": {"deep": 0.032, "rim": 0.013, "wall": 0.06, "ragged": 0.014, "drag": 0.06, "sinks": 0.018, "lasts": 100, "puff": 0.7, "puff_colour": [0.85, 0.71, 0.5], "puff_hangs": 0.8},
+		"wet_sand": {"deep": 0.013, "rim": 0.003, "wall": 0.012, "ragged": 0.002, "sole": 1.0, "sinks": 0.004, "lasts": 240}
 	},
 	"tufts": {
 		"rushes": {"on": "soil_turf", "strays": 0.18, "high": [0.14, 0.62], "wide": [0.05, 0.22], "full": 1.0, "blade": 0.75, "lean": 0.5, "sways": 0.8, "fresh": [0.28, 0.36, 0.16], "old": [0.52, 0.46, 0.25], "dry": 0.18, "heads": 0.12},
@@ -43,8 +48,8 @@
 				{"texture": "sand_grit", "hexagon": 0.7, "cover": 0.45, "sizes": [1.5, 1.1, 1.0, 0.7, 0.5], "soft": 0.25, "relief": 0.6},
 				{"texture": "sand_ripples", "turn": 0.12, "cover": 0.5, "sizes": [0.0, 0.1, 0.4, 1.0, 1.0], "soft": 0.6, "shades": true, "bump": 1.5, "shore": -4.0, "relief": 0.3},
 				{"texture": "sand_ripples", "times": 0.25, "turn": 0.2, "cover": 0.4, "sizes": [0.0, 0.2, 0.6, 1.0, 0.6], "soft": 0.5, "shades": true, "relief": 0.1, "shore": -4.0, "bump": 1.1},
-				{"texture": "sand_shells", "hexagon": 0.7, "cover": 0.055, "sizes": [1.4, 1.0, 0.9, 0.6, 0.3], "line": [0.9, 0.2, 1.3], "soft": 1.1, "tint": [1.12, 1.0, 0.8]},
-				{"texture": "sand_shells", "times": 1.8, "hexagon": 0.7, "cover": 0.04, "sizes": [1.4, 1.0, 0.8, 0.4, 0.3], "soft": 0.9, "tint": [0.96, 0.94, 0.9], "line": [1.0, 0.25, 0.7]}
+				{"texture": "sand_shells", "hexagon": 0.7, "cover": 0.055, "sizes": [1.4, 1.0, 0.9, 0.6, 0.3], "line": [0.9, 0.2, 1.3], "soft": 1.1, "tint": [1.12, 1.0, 0.8], "holds": 0.35},
+				{"texture": "sand_shells", "times": 1.8, "hexagon": 0.7, "cover": 0.04, "sizes": [1.4, 1.0, 0.8, 0.4, 0.3], "soft": 0.9, "tint": [0.96, 0.94, 0.9], "line": [1.0, 0.25, 0.7], "holds": 0.35}
 			]
 		},
 		"soil": {
@@ -77,9 +82,9 @@
 			"layers": [
 				{"texture": "desert_ripples", "hexagon": 1.1, "turn": 0.06, "relief": 0.4},
 				{"texture": "sand_firm", "hexagon": 0.7, "cover": 0.4, "sizes": [0.1, 0.3, 0.8, 1.0, 1.0], "soft": 0.7, "relief": 0.3, "tint": [1.0, 0.84, 0.68]},
-				{"texture": "desert_gravel", "hexagon": 0.7, "cover": 0.24, "sizes": [1.2, 1.0, 1.0, 1.0, 0.8], "soft": 0.5, "bare": 0.9, "stones": 1.0, "loose": -0.8},
-				{"texture": "desert_crust", "cover": 0.07, "sizes": [0.4, 0.5, 1.0, 1.2, 0.9], "soft": 0.35, "bare": 1.6, "slope": [8, 20], "wet": 1.0},
-				{"texture": "rock_rubble", "times": 0.7, "hexagon": 0.7, "cover": 0.025, "sizes": [1.2, 1.0, 0.8, 0.5, 0.4], "bare": 0.2, "soft": 0.8, "tint": [1.55, 1.18, 0.86], "stones": 1.7},
+				{"texture": "desert_gravel", "hexagon": 0.7, "cover": 0.24, "sizes": [1.2, 1.0, 1.0, 1.0, 0.8], "soft": 0.5, "bare": 0.9, "stones": 1.0, "loose": -0.8, "holds": 0.25},
+				{"texture": "desert_crust", "cover": 0.07, "sizes": [0.4, 0.5, 1.0, 1.2, 0.9], "soft": 0.35, "bare": 1.6, "slope": [8, 20], "wet": 1.0, "holds": 0.1},
+				{"texture": "rock_rubble", "times": 0.7, "hexagon": 0.7, "cover": 0.025, "sizes": [1.2, 1.0, 0.8, 0.5, 0.4], "bare": 0.2, "soft": 0.8, "tint": [1.55, 1.18, 0.86], "stones": 1.7, "holds": 0.0},
 				{"texture": "sand_ripples", "turn": 0.12, "cover": 0.5, "sizes": [0.0, 0.1, 0.4, 1.0, 1.0], "soft": 0.6, "shades": true, "bump": 1.6, "relief": 0.35}
 			]
 		},
@@ -157,7 +162,7 @@
 			"layers": [
 				{"texture": "sand_coarse", "hexagon": 0.7, "tint": [0.92, 0.9, 0.86]},
 				{"texture": "mud", "hexagon": 0.7, "cover": 0.14, "sizes": [0.3, 0.6, 1.0, 1.0, 0.7], "soft": 1.0, "wet": 0.4, "tint": [1.7, 1.6, 1.42]},
-				{"texture": "shingle", "hexagon": 0.7, "cover": 0.12, "sizes": [0.9, 1.0, 1.0, 0.9, 0.6], "soft": 0.5, "stones": 0.8, "bare": 0.3, "tint": [0.85, 0.82, 0.78]},
+				{"texture": "shingle", "hexagon": 0.7, "cover": 0.12, "sizes": [0.9, 1.0, 1.0, 0.9, 0.6], "soft": 0.5, "stones": 0.8, "bare": 0.3, "tint": [0.85, 0.82, 0.78], "holds": 0.0},
 				{"texture": "sand_ripples", "times": 0.12, "turn": 0.1, "cover": 0.5, "sizes": [0.0, 0.2, 0.7, 1.0, 0.8], "soft": 0.6, "shades": true, "relief": 0.35, "bump": 1.4}
 			]
 		},
@@ -229,7 +234,7 @@
 				{"texture": "snow_crust", "hexagon": 0.7, "cover": 0.24, "sizes": [0.6, 0.6, 1.0, 1.0, 0.7], "soft": 0.7},
 				{"texture": "desert_ripples", "times": 2.4, "turn": 0.08, "cover": 0.32, "sizes": [0.0, 0.2, 0.7, 1.0, 1.0], "soft": 0.6, "shades": true, "relief": 0.12, "bump": 0.8},
 				{"texture": "sand_ripples", "times": 0.6, "turn": 0.12, "cover": 0.5, "sizes": [0.0, 0.1, 0.5, 1.0, 1.0], "soft": 0.6, "shades": true, "relief": 0.12, "bump": 1.4},
-				{"texture": "rock_rubble", "times": 1.4, "hexagon": 0.7, "cover": 0.012, "sizes": [0.8, 0.9, 1.0, 0.6, 0.4], "soft": 0.4, "tint": [0.85, 0.87, 0.92], "stones": 1.0}
+				{"texture": "rock_rubble", "times": 1.4, "hexagon": 0.7, "cover": 0.012, "sizes": [0.8, 0.9, 1.0, 0.6, 0.4], "soft": 0.4, "tint": [0.85, 0.87, 0.92], "stones": 1.0, "holds": 0.0}
 			]
 		}
 	}

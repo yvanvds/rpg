@@ -147,6 +147,9 @@ func apply(ids: Array[String]) -> void:
 	if "lod" in ids:
 		for node in get_tree().get_nodes_in_group(GrassField.GROUP):
 			_apply_grass(node)
+	if "tracks" in ids:
+		for node in get_tree().get_nodes_in_group(GroundTracks.GROUP):
+			_apply_tracks(node)
 	if _any(ids, VIEWPORT_IDS):
 		apply_viewport(root)
 		for node in get_tree().get_nodes_in_group(VIEWPORT_GROUP):
@@ -206,6 +209,11 @@ func _apply_grass(field: GrassField) -> void:
 	field.quality = settings.get_value("lod")
 
 
+## Whether feet leave prints, how fine those are and how far away they end.
+func _apply_tracks(tracks: GroundTracks) -> void:
+	tracks.quality = settings.get_value("tracks")
+
+
 func _on_node_added(node: Node) -> void:
 	if node is WorldEnvironment or node is Camera3D:
 		apply_environment(node.environment)
@@ -220,6 +228,8 @@ func _on_node_added(node: Node) -> void:
 		_apply_underwater(node)
 	elif node is GrassField:
 		_apply_grass(node)
+	elif node is GroundTracks:
+		_apply_tracks(node)
 	elif node is VoxelGI:
 		node.visible = settings.get_value("gi") == SettingsCatalog.VOXEL_GI
 	elif node is MeshInstance3D:
