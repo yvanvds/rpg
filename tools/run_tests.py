@@ -193,7 +193,7 @@ TOOLS = {
     },
     "worldgen": {
         "tests": ["test_worldgen.gd", "test_worldgen_delta.gd", "test_worldgen_ground.gd", "test_worldgen_regions.gd",
-                  "test_worldgen_causes.gd", "test_worldgen_beds.gd"],
+                  "test_worldgen_causes.gd", "test_worldgen_beds.gd", "test_worldgen_torrents.gd"],
         "paths": ["tools/worldgen/*.py", "tools/worldgen/*.gd", "tools/worldgen/requirements.txt", "tests/fixtures/worldgen",
                   "scripts/world/ground_mix.gd", "data/world/ground_mix.json", "data/world/ground_causes.json",
                   "data/world/streams.json", "data/world/beds_and_banks.json"],
@@ -202,6 +202,7 @@ TOOLS = {
         "tests": ["test_world_walk.gd"],
         "paths": ["scenes/debug/world_walk.tscn", "scripts/debug/world_walk.gd", "tools/measure_world_walk.gd",
                   "scripts/world/ground_height.gd", "scripts/world/water_level.gd", "scenes/world/water.gdshader", "scenes/world/water_material.tres", "scenes/world/brook_material.tres",
+                  "scripts/world/brook_water.gd", "scripts/world/brook_stones.gd", "scenes/world/brook_stone.gdshader", "scenes/world/brook_stone_material.tres",
                   "scenes/world/sea.gdshader", "scenes/world/sea_colour.gdshaderinc", "scenes/world/sea_material.tres",
                   "scenes/world/ground_depth.gdshaderinc", "scenes/world/sea_swell.gdshaderinc", "scenes/world/sea_ripples.gdshaderinc",
                   "scenes/world/light_on_bed.gdshaderinc",

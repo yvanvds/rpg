@@ -416,7 +416,8 @@ brooks of its own. The settings are in [`data/world/streams.json`](../../data/wo
 - **It grows** by the same rule as [the rivers](#the-rivers), but from 0.35 m at its spring to 1 m
   after 30 m. The widest are 11 m at their end.
 - **It winds** without any regularity, more on level ground, but in no bend so tight that its bed would cut into
-  its own bank. On a slope it falls in pools and small steps of up to 0.75 m. It has a bed, banks that rise gently
+  its own bank. On a slope it falls in pools and small steps of up to 0.75 m, and its water in smaller ones between
+  stones ([The steep brooks](#the-steep-brooks)). It has a bed, banks that rise gently
   at first and then steeper, and a small valley of its own, 9 m to either side.
 - **It comes up in a small pool**, 1.7 m wide and 4.5 m long, that lies in stones and mud (#307).
 - **A rill has no water**, which is a choice: it is a gully of 0.1 to 0.3 m deep with stones and bare
@@ -442,8 +443,33 @@ is to a brook or a river on average:
 **The water is a ribbon** ([`ribbons.py`](../../tools/worldgen/ribbons.py)). The heights are 2 m
 apart, so water that begins and ends at those, as that of the rivers does, is about 3 m wide at least.
 The hollow of a brook still is that wide, but not what one sees of [its bed](#beds-banks-and-coasts). But its water is a mesh of its own along the line, 1.5 m a step,
-as wide as the brook is, with both edges down in the bed. It costs 1.70 million triangles for the
-whole continent, of which only those within 1.4 km are drawn: see [The water](#the-water).
+as wide as the brook is, with both edges down in the bed. It costs 4.2 million triangles for the
+whole continent, of which only those within 1.4 km are read and drawn: see [The water](#the-water).
+
+##### The steep brooks
+
+Where a brook falls by more than about 4 m in 100 m it is a **torrent**, wholly so from 13 m on
+(#367): it falls from pool to pool, over ledges and between stones. Of the 426 km, 214 have something of
+it and 151 are wholly so. Before that its
+water was one white sheet from bank to bank, on a line of points 1.5 m apart, and it hung up to 2 m above the
+bottom of its gully, because the tool that cuts the bed cuts it deeper than it needs where it is steep.
+[`torrents.py`](../../tools/worldgen/torrents.py) works it out from the ground, when the water is
+built. The ground itself is as it was.
+
+- **The water lies at the bottom of the gully**, 10 to 50 cm deep in its middle. Its banks are where the rock comes
+  up out of it, and not where a mesh ends.
+- **Ledges** hold it up by 10 to 32 cm, 1 to 10 m apart, the closer the steeper it is, and no two are as
+  far apart or as high. None runs straight across: each vertex of it is farther up or down the
+  brook than the next. Between two ledges the water is nearly level, and where the bottom rises there is a longer pool.
+- **Stones** lie on most ledges and beside the water, from 20 cm to 1.2 m wide: 376,000 in all, in
+  `stones.bin` ([`brook_stones.gd`](../../scripts/world/brook_stones.gd)). They have three shapes, made
+  when the game starts, in the rock texture of the ground. They are dark where they are wet, and mossy in the
+  woods and on grass (`MOSS` in `build_water.py`). One walks through them: they have no collision.
+- **Its look** is in [`water.gdshader`](../../scenes/world/water.gdshader): a pool is clear and dark, with the foam of
+  the last fall floating out into it, and a fall is strands of white with the rock between them. The higher the
+  fall, the whiter. All of that follows the brook and not the map, at one speed, so nothing draws it out.
+- **From far away** a torrent is a thin, broken thread with the rock of its bed in it, and it changes
+  little by little into the darker brook at the foot of the slope. The rivers of the layout have none of this yet.
 
 ##### Drainage and wetness
 
@@ -1048,11 +1074,11 @@ the sward's thinning out, the more it is.
 ### The water
 
 ```sh
-tools/worldgen/build_water.py    # after build_ground.py: 25 s, and it checks its own work
+tools/worldgen/build_water.py    # after build_ground.py: 45 s, and it checks its own work
 ```
 
 It makes the surfaces of the lakes, the rivers and the brooks, in `world_build/water/`
-(gitignored, 114 MB, of which 80 MB for the brooks), from the heights and `water.json` of the
+(gitignored, 260 MB, of which 226 MB for the brooks and their stones), from the heights and `water.json` of the
 [detailed ground](#the-detailed-ground), whose environment it needs. The sea is not
 in them: that is Terrain3D's ocean mesh, with [a look of our own](#the-sea).
 
@@ -1061,14 +1087,15 @@ in them: that is Terrain3D's ocean mesh, with [a look of our own](#the-sea).
   large river has larger triangles, where that is at most 4 mm off. The four lakes and 40 rivers are
   248 meshes, one for each 512 × 512 m with water in it, of 919,000 triangles together. With the ten
   rivers before #303 they were 94, of 436,000 (16 MB).
-- **The brooks are ribbons** (#291; [The brooks](#the-brooks)): 567 meshes more, one for each such square
-  with brooks in it, of 1.70 million triangles together. They have a material of their own,
+- **The brooks are ribbons** (#291; [The brooks](#the-brooks)): 1,592 meshes more, one for each 256 × 256 m
+  with brooks in it, of 4.17 million triangles together. They have a material of their own,
   [`brook_material.tres`](../../scenes/world/brook_material.tres), with the same shader: a brook is
   so shallow that one sees its stones everywhere, and its ripples are smaller. Beyond 1.4 km they are
-  not drawn (`BROOKS_END` in `built_water.gd`): there one of 2 m is less than a pixel wide. All of it is
-  read at the start: 93 ms and 191 MB of memory for all the water, against 46 ms and 63 MB without the
-  brooks. In the valleys with the most brooks a frame takes as long as before at eye level, or up
-  to 0.7 ms longer, and 0.9 to 1.1 ms longer from 200 m up (5.5 to 9.7 ms in all).
+  not drawn: there one of 2 m is less than a pixel wide.
+- **The brooks and their stones are only read near the camera** (#367), by
+  [`brook_water.gd`](../../scripts/world/brook_water.gd), a mesh in each frame, the nearest first, which takes 0.7 ms and
+  at most 1.5 ms. The start takes 60 ms and 72 MB of memory for the lakes and the rivers. With the smaller brooks of
+  before #367 it was 135 ms and 205 MB for all of them, and it would have been 230 ms and 400 MB now.
 - **A brook becomes the water that it ends in** (#362): another brook, a river or a lake. Its ribbon
   goes on in that, and both surfaces lie there. Over the first metres (1.6 m, and 0.8 m more for
   each metre that it is wide, or up to the middle part of a small brook) its level and its current
@@ -1077,7 +1104,7 @@ in them: that is Terrain3D's ocean mesh, with [a look of our own](#the-sea).
   surface of that is level: nearer the bank the surface goes down into the bed, and from the other
   side one would look over it at a stream that is half gone. So no edge of a mesh shows, no gap
   opens, and the ripples of the side brook die out in the larger one. Each vertex of a brook has two
-  numbers for it ("of_brooks" in `water.json`), and the brooks are drawn after the rivers, and each
+  numbers for it (the first of "of_brooks" in `water.json`), and the brooks are drawn after the rivers, and each
   brook after the one that it ends in. Water built before that has to be built again.
 - **Where rivers meet and part there is one surface** (#304). Its level, its current, its metres to
   the sea and its width go over from one river to the other, by how far a place lies in each.
@@ -1086,7 +1113,8 @@ in them: that is Terrain3D's ocean mesh, with [a look of our own](#the-sea).
   water at its level all along. After a new
   ground, build it again; the walk below says so when it is of another ground.
 - **To load it**, see [`built_water.gd`](../../tools/worldgen/built_water.gd): a
-  `MeshInstance3D` for each mesh, and the settings of the sea. The water has no
+  `MeshInstance3D` for each mesh of the lakes and the rivers, a node for the brooks and one for their stones, and
+  the settings of the sea. The water has no
   collision: the player [swims](player-character.md#swimming) by the
   [water level](#the-water-level).
 - **The look** is [`water.gdshader`](../../scenes/world/water.gdshader): ripples that
@@ -1187,7 +1215,7 @@ it is lower than that surface.
 
 - **Lakes, rivers and brooks are looked up in the meshes that are drawn**, so it holds
   for any width and depth. The meshes are kept by squares of 512 m, so that a question looks at a
-  few of them and not at all 813. Where two lie over each other, as at the end of a brook, the
+  few of them and not at all 1,840. One of a brook is read from the file when it is first asked something. Where two lie over each other, as at the end of a brook, the
   higher one counts. The width is a number of each vertex. A mesh is made
   ready when it is first asked something, which takes 2 to 4 ms; after that a
   question takes some microseconds.

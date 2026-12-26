@@ -6,9 +6,7 @@ extends RefCounted
 const BuiltRegions := preload("res://tools/worldgen/built_regions.gd")
 const MATERIAL := "res://scenes/world/water_material.tres"
 ## The same for the brooks (#291), which are shallow: a hand of water already hides their bed.
-const BROOK_MATERIAL := "res://scenes/world/brook_material.tres"
-## Metres up to which a brook is drawn: there one of 2 m is not a pixel wide any more.
-const BROOKS_END := 1400.0
+const BROOK_MATERIAL := BrookWater.MATERIAL
 ## The rings of the ocean's mesh, each twice as wide as the one before: to the horizon.
 const OCEAN_LODS := 11
 ## Metres between the vertices of the first ring, as in the ground, so that the edge of
@@ -26,14 +24,14 @@ const SKY_SIZE := 100000.0
 
 
 ## What water.json of the built [param world] says; empty when there is none, or one from
-## before the brooks went over into the water that they end in (#362): that has to be built again.
+## before the steep brooks had ledges and stones (#367): that has to be built again.
 static func facts(world: String) -> Dictionary:
 	var built := BuiltRegions.read_json(world.path_join("water/water.json"))
-	return built if built.has("of_brooks") else {}
+	return built if built.has("stones") else {}
 
 
 ## The water of the built [param world]: a mesh for each 512 x 512 m with a lake or a river in it,
-## and one for each with a brook, which is only drawn near the camera.
+## and the brooks ([BrookWater]) with their stones ([BrookStones]), which are only there near the camera.
 ## Without any built it has no children. It has no collision; [param level], if given,
 ## gets to know where it is.
 static func open(world: String, level: WaterLevel = null) -> Node3D:
@@ -42,10 +40,7 @@ static func open(world: String, level: WaterLevel = null) -> Node3D:
 	var file := FileAccess.open(world.path_join("water/water.bin"), FileAccess.READ)
 	var built := facts(world)
 	var rivers: Array = built.get("meshes", [])
-	var brooks: Array = built.get("brooks", [])
-	for i in rivers.size() + brooks.size():
-		var is_brook := i >= rivers.size()
-		var facts_of: Dictionary = brooks[i - rivers.size()] if is_brook else rivers[i]
+	for facts_of: Dictionary in rivers:
 		var count := int(facts_of.vertices)
 		var arrays := []
 		arrays.resize(Mesh.ARRAY_MAX)
@@ -55,26 +50,24 @@ static func open(world: String, level: WaterLevel = null) -> Node3D:
 		arrays[Mesh.ARRAY_TEX_UV] = file.get_buffer(count * 8).to_vector2_array()
 		# The metres it still has to go to the sea, those that its river is wide, and its depth.
 		arrays[Mesh.ARRAY_CUSTOM0] = file.get_buffer(count * 12).to_float32_array()
-		var format := Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
-		if is_brook:
-			# How far it has gone over into the water that it ends in, and how much it has of a river's colour, from 0 to 1.
-			arrays[Mesh.ARRAY_CUSTOM1] = file.get_buffer(count * 8).to_float32_array()
-			format |= Mesh.ARRAY_CUSTOM_RG_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT
 		arrays[Mesh.ARRAY_INDEX] = file.get_buffer(int(facts_of.triangles) * 12).to_int32_array()
 		var mesh := ArrayMesh.new()
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, format)
-		mesh.surface_set_material(0, load(BROOK_MATERIAL if is_brook else MATERIAL))
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+		mesh.surface_set_material(0, load(MATERIAL))
 		var part := MeshInstance3D.new()
 		part.mesh = mesh
 		part.position = Vector3(facts_of.at[0], 0, facts_of.at[1])
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		part.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 		part.layers = LAYER
-		if is_brook:
-			part.visibility_range_end = BROOKS_END
 		water.add_child(part)
 		if level != null:
 			level.add_mesh(part.position, mesh.get_aabb(), arrays)
+	if not built.get("brooks", []).is_empty():
+		water.add_child(BrookWater.open(world.path_join("water/water.bin"), file.get_position(), built.brooks, level))
+	var stones := BrookStones.open(world.path_join("water/stones.bin"), built.get("stones", {}))
+	if stones != null:
+		water.add_child(stones)
 	return water
 
 

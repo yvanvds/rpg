@@ -28,6 +28,8 @@ const RIVER_Z := -100.0
 ## South of this line the ground is painted as rock, and else as grassland.
 const ROCK_Z := 340.0
 const RIVER_LEVEL := 12.0
+## The stones of the brook, from the corners of their squares.
+const STONES := [Vector3(3, 20, 4), Vector3(20, 20, 9), Vector3(5, 20, 6)]
 ## The river's water runs east, in m/s.
 const RIVER_SPEED := 1.2
 ## For each corner of its water: metres to the sea, wide and deep.
@@ -116,9 +118,23 @@ func _build(world: String) -> void:
 		var corners := PackedVector3Array([Vector3(0, water[1], 0), Vector3(over.size.x, water[1], 0), Vector3(over.size.x, water[1], over.size.y), Vector3(0, water[1], over.size.y)])
 		var up := PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP])
 		file.store_buffer(corners.to_byte_array() + up.to_byte_array() + PackedVector2Array([water[2], water[2], water[2], water[2]]).to_byte_array()
-				+ COURSE.to_byte_array() + (PackedFloat32Array([0, 0, 0, 0, 0, 0, 0, 0]).to_byte_array() if meshes.size() == 3 else PackedByteArray()) + PackedInt32Array([0, 1, 2, 0, 2, 3]).to_byte_array())
+				+ COURSE.to_byte_array() + (_zeros(4 * 16) if meshes.size() == 3 else PackedByteArray()) + PackedInt32Array([0, 1, 2, 0, 2, 3]).to_byte_array())
 	file.close()
-	_write(world.path_join("water/water.json"), {"ground": "small", "vertex": ["place", "normal", "flow", "to_sea", "width", "depth"], "of_brooks": ["gone", "river"], "meshes": meshes.slice(0, 2), "brooks": meshes.slice(2)})
+	meshes[2].box = [-0.1, LAKE_LEVEL - 0.2, -0.1, 2.1, LAKE_LEVEL, 2.1]
+	# Its stones: two of the first shape in the square round the origin, and one of the second far away.
+	var stones := FileAccess.open(_scratch(world.path_join("water/stones.bin")), FileAccess.WRITE)
+	stones.store_buffer(PackedInt32Array([0, 0, 0, 2, 0, 14, 0, 2, 0, 1]).to_byte_array())
+	for at: Vector3 in STONES:
+		stones.store_buffer(PackedFloat32Array([0.3, 0, 0, at.x, 0, 0.2, 0, at.y, 0, 0, 0.3, at.z, 15.0, 0.5, 0.0, 0.0]).to_byte_array())
+	stones.close()
+	_write(world.path_join("water/water.json"), {"ground": "small", "vertex": ["place", "normal", "flow", "to_sea", "width", "depth"], "of_brooks": ["gone", "river", "torrent", "foam", "along", "aside"], "meshes": meshes.slice(0, 2), "brooks": meshes.slice(2),
+			"stones": {"cell": 32.0, "squares": 2, "shapes": 2, "count": 3}})
+
+
+func _zeros(count: int) -> PackedByteArray:
+	var bytes := PackedByteArray()
+	bytes.resize(count)
+	return bytes
 
 
 func _region(place: Vector2i) -> Terrain3DRegion:
@@ -237,9 +253,7 @@ func test_every_kind_of_place_can_be_reached() -> void:
 	assert_eq(_walk.place_ids().slice(0, 8), ["village", "land", "tops", "wood", "gap", "mere", "beck", "rill_brook"])
 	assert_between(player.global_position.y, LAKE_LEVEL + 0.9, LAKE_LEVEL + 3.0, "on the shore of the lake")
 	assert_lt(Vector2(player.global_position.x, player.global_position.z).distance_to(LAKE), 100.0)
-	assert_eq(_walk.water.get_child_count(), 3)
-	var brook: MeshInstance3D = _walk.water.get_child(2)
-	assert_eq([brook.mesh.surface_get_material(0).resource_path, brook.visibility_range_end, brook.layers], [BuiltWater.BROOK_MATERIAL, BuiltWater.BROOKS_END, BuiltWater.LAYER])
+	assert_eq(_walk.water.get_child_count(), 4, "the lake, the river, the brooks and their stones")
 	assert_eq(_walk.water.get_child(0).visibility_range_end, 0.0, "a lake is drawn however far it is")
 	var box: AABB = _walk.water.get_child(0).global_transform * _walk.water.get_child(0).get_aabb()
 	assert_eq(_walk.water.get_child(0).mesh.surface_get_arrays(0)[Mesh.ARRAY_CUSTOM0], COURSE, "far from the sea, and how wide and deep")
@@ -1064,6 +1078,59 @@ func test_without_a_world_it_says_how_to_build_one() -> void:
 	assert_string_contains(_walk.problem, "village, land, tops")
 
 
+## The water of the brooks (#291) and the stones in them (#367) are only read where the camera is near, but one can ask for the
+## water anywhere.
+func test_brooks_and_their_stones_are_there_when_one_comes_near() -> void:
+	_open("0,0")
+	var brooks: BrookWater = _walk.water.get_node("Brooks")
+	await wait_process_frames(3)
+	assert_eq(brooks.get_child_count(), 1)
+	var brook: MeshInstance3D = brooks.get_child(0)
+	assert_eq([brook.mesh.surface_get_material(0).resource_path, brook.visibility_range_end, brook.layers], [BuiltWater.BROOK_MATERIAL, BrookWater.END, BuiltWater.LAYER])
+	assert_eq(brook.position, Vector3(LAKE.x - 1, 0, LAKE.y - 1))
+	brooks.show_near(Vector3(LAKE.x + BrookWater.END + 150, 0, LAKE.y))
+	assert_false(brook.is_queued_for_deletion(), "it stays a bit longer than it is drawn")
+	brooks.show_near(Vector3(LAKE.x + BrookWater.END + 250, 0, LAKE.y))
+	assert_true(brook.is_queued_for_deletion())
+	var alone := WaterLevel.new()
+	autofree(alone)
+	autofree(BuiltWater.open(_scratch("world"), alone))
+	assert_almost_eq(alone.at(Vector3(LAKE.x, 0, LAKE.y)).surface, LAKE_LEVEL, 0.001)
+
+	var stones: BrookStones = _walk.water.get_node("Stones")
+	assert_eq(stones.count(), 2, "those near the player")
+	var there: MultiMesh = stones.find_children("*", "MultiMeshInstance3D", true, false)[0].multimesh
+	assert_eq(there.instance_count, 2)
+	# Without a display a MultiMesh keeps no places, so they are those that it gets.
+	var numbers := stones.numbers_of(Vector2i.ZERO)
+	assert_eq(numbers.map(func(of_shape: PackedFloat32Array) -> int: return of_shape.size()), [2 * BrookStones.NUMBERS, 0])
+	var second := numbers[0].slice(BrookStones.NUMBERS)
+	assert_almost_eq(Vector3(second[3], second[7], second[11]), STONES[1], Vector3.ONE * 0.001)
+	assert_almost_eq(second[12], 15.0, 0.001, "the level of the water beside it")
+	stones.show_near(Vector3(14.5 * 32, 0, 0))
+	assert_eq(stones.count(), 1, "and the other one there")
+	stones.show_near(Vector3(3000, 0, 0))
+	assert_eq(stones.count(), 0)
+
+
+func test_the_stones_are_round_about_and_closed() -> void:
+	for shape in 3:
+		for times: int in BrookStones.DIVIDED:
+			var arrays := BrookStones.rock(shape, times).surface_get_arrays(0)
+			var places: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+			var triangles: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+			assert_eq(triangles.size(), 60 * int(pow(4, times)))
+			assert_eq(places.size(), 10 * int(pow(4, times)) + 2, "each corner once, so there is no crack")
+			var inward := 0
+			for i in places.size():
+				inward += int(normals[i].dot(places[i]) <= 0.0 or places[i].length() < 0.4 or places[i].length() > 1.2)
+			assert_eq(inward, 0)
+			# Clockwise from outside, or one would look into it.
+			var a := places[triangles[0]]
+			assert_lt((places[triangles[1]] - a).cross(places[triangles[2]] - a).dot(a), 0.0)
+
+
 func test_without_built_water_it_says_so_and_goes_on() -> void:
 	_open("mere", "dry")
 	assert_eq(_walk.problem, "")
@@ -1073,12 +1140,12 @@ func test_without_built_water_it_says_so_and_goes_on() -> void:
 
 
 ## Water from before #288 does not say how far it is from the sea, and that from before #362 not how far a brook has
-## gone over into other water, so it cannot be read.
+## gone over into other water, nor that from before #367 which stones lie in it, so it cannot be read.
 func test_water_of_before_the_mouths_has_to_be_built_again() -> void:
 	DirAccess.make_dir_recursive_absolute(_scratch("old/water"))
 	_write("old/water/water.json", {"ground": "small", "meshes": [{"at": [0, 0], "vertices": 4, "triangles": 2}]})
 	assert_eq(BuiltWater.facts(_scratch("old")), {})
-	_write("old/water/water.json", {"ground": "small", "meshes": [], "brooks": [{"at": [0, 0], "vertices": 4, "triangles": 2}]})
+	_write("old/water/water.json", {"ground": "small", "meshes": [], "brooks": [{"at": [0, 0], "vertices": 4, "triangles": 2}], "of_brooks": ["gone", "river"]})
 	assert_eq(BuiltWater.facts(_scratch("old")), {})
 	var water: Node3D = autofree(BuiltWater.open(_scratch("old")))
 	assert_eq(water.get_child_count(), 0)

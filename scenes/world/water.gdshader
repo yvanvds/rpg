@@ -26,6 +26,11 @@
 //   0, and from 1 on nothing is left; and how much it has got already of the colour of a river. The
 //   current of its mesh has turned into that of the other by then.
 //   For this the brooks are drawn after the rivers, and a brook after the one that it ends in.
+// - A steep brook is a torrent (#367): it falls from pool to pool. How much of one it is and its foam are in
+//   CUSTOM1 too. Its white and its ripples follow the brook, by UV2: how many metres along it, and how far aside in
+//   halves of its width. They run on at one speed, so nothing draws them out. A pool is clear, foam floats out into
+//   it, and a fall is strands of white with the rock showing between them. Too far away to see a ledge it is a
+//   broken thread, with the rock of its bed in it.
 //
 // The meshes go on under the banks, so nothing has to fit to the centimetre. They are
 // drawn after the sea (render_priority in water_material.tres), which lies under the rivers near
@@ -89,6 +94,14 @@ uniform float mouth_fade_wide : hint_range(0.0, 2.0) = 0.6;
 uniform float sea_level = -10000.0;
 uniform float swell_reach : hint_range(0.05, 2.0) = 0.35;
 
+// In a torrent: how fast its foam and its falls run, in m/s, and how opaque its water is where it is not deep at all.
+uniform float foam_speed = 0.8;
+uniform float fall_speed = 2.3;
+uniform float torrent_opacity : hint_range(0.0, 1.0) = 0.16;
+// How white its threads are, and how opaque it is between them, where it is too far away to see its ledges.
+uniform float torrent_far_white : hint_range(0.0, 1.0) = 0.8;
+uniform float torrent_far_opacity : hint_range(0.0, 1.0) = 0.45;
+
 uniform sampler2D depth_texture : hint_depth_texture, repeat_disable, filter_nearest;
 uniform sampler2D screen_texture : hint_screen_texture, repeat_disable, filter_nearest;
 
@@ -97,7 +110,7 @@ varying vec3 world_normal;
 varying float to_sea;
 varying float wide;
 varying float deep;
-varying vec2 joins;
+varying vec4 joins;
 
 void vertex() {
 	world_place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -105,7 +118,7 @@ void vertex() {
 	to_sea = CUSTOM0.x;
 	wide = CUSTOM0.y;
 	deep = CUSTOM0.z;
-	joins = CUSTOM1.xy;
+	joins = CUSTOM1;
 	float above = (world_place.y - sea_level) / swell_reach;
 	if (above < 1.0) {
 		// It stays above the sea, whose waves are lower than swell_reach.
@@ -122,6 +135,12 @@ vec3 ripple(vec2 place, vec2 run, float phase) {
 	// Each turn starts elsewhere in the noise, so the same pattern does not come back.
 	vec2 start = vec2(0.37, 0.61) * floor(TIME / period + phase);
 	return texture(ripples, (place - run * fract(TIME / period + phase) * period) / ripple_size + start).xyz;
+}
+
+// The noise of a torrent, from -0.5 to 0.5: [at] metres along it and aside, with patches that long and wide, at a speed.
+float along_torrent(vec2 at, float speed, vec2 size) {
+	at.x -= speed * TIME;
+	return texture(ripples, at / size).x + texture(ripples, at.yx / size.yx * vec2(1.7, 1.9) + 0.37).y - 1.0;
 }
 
 void fragment() {
@@ -152,6 +171,17 @@ void fragment() {
 	// Not along a straight line across the river.
 	float river = smoothstep(0.0, max(mouth_from, mouth_wide * wide), to_sea * (1.0 + 1.5 * patches));
 	fast *= river;
+	float torrent = joins.z;
+	// Metres along it and aside, and how many of those a pixel covers.
+	vec2 at = vec2(UV2.x, UV2.y * 0.5 * wide);
+	float seen = max(length(dFdx(at)), length(dFdy(at)));
+	float too_far = smoothstep(0.05, 0.22, seen);
+	if (torrent > 0.0) {
+		vec2 down = normalize(UV + vec2(1e-4, 0.0));
+		vec2 waves = texture(ripples, (at - vec2(0.45 * TIME, 0.0)) / 1.3).xy + texture(ripples, (at.yx - vec2(0.0, 0.8 * TIME)) / 0.9 + 0.5).xy - 1.0;
+		waves *= ripple_strength * (0.5 + 1.6 * joins.w) * (1.0 - too_far);
+		bend = mix(bend, down * waves.x + vec2(-down.y, down.x) * waves.y, torrent);
+	}
 	vec3 normal = normalize(world_normal + vec3(bend.x, 0.0, bend.y));
 	float rough = mix(0.12, 0.35, far);
 	float gusts = 0.5;
@@ -166,6 +196,22 @@ void fragment() {
 	}
 	NORMAL = normalize(mat3(VIEW_MATRIX) * normal);
 	float white = 0.85 * smoothstep(0.3, 0.9, fast * 0.8 + (noise.x + noise.y - 1.0 + patches) * flecks * smoothstep(0.0, 0.1, fast));
+	float ragged_side = 1.0;
+	if (torrent > 0.0) {
+		float falls = smoothstep(0.1, 0.5, 1.0 - normalize(world_normal).y);
+		float lace = along_torrent(at, foam_speed, vec2(3.4, 2.5)) + 0.6 * along_torrent(at + 3.1, foam_speed * 1.3, vec2(1.3, 1.1));
+		float strands = along_torrent(at, fall_speed, vec2(3.2, 0.6)) + 0.5 * along_torrent(at + 5.7, fall_speed * 1.25, vec2(1.6, 0.3));
+		// More water comes down in one place than beside it, and that stays so.
+		float more = along_torrent(at + 11.0, 0.0, vec2(5.0, 1.3)) + 0.5 * along_torrent(at, 0.0, vec2(1.7, 0.5));
+		float froth = 0.9 * smoothstep(0.3, 0.75, joins.w * (0.72 + 1.1 * more) + 1.25 * mix(lace, strands, falls) * smoothstep(0.0, 0.25, joins.w));
+		// Threads of some metres, for the falls and the pools that are too small to see: along it, and not bars across it.
+		vec2 thread_at = vec2(at.x + 2.5 * UV2.y, 0.0);
+		float threads = texture(ripples, thread_at / 70.0 + vec2(0.0, 0.3 + 0.13 * UV2.y)).x + texture(ripples, thread_at / 27.0 + vec2(0.0, 0.7 - 0.11 * UV2.y)).y - 1.0;
+		froth = mix(froth, torrent_far_white * smoothstep(-0.3, 0.35, threads), too_far);
+		white = mix(white, froth, smoothstep(0.0, 0.4, torrent));
+		// Its sides break up between the stones.
+		ragged_side = mix(1.0, smoothstep(1.3, 0.85, abs(UV2.y) + 0.7 * lace * (1.0 - too_far)), torrent);
+	}
 	float murk = 1.0 - exp(-3.0 * below / clear_depth);
 	// As the sea counts it, where it becomes the sea.
 	float sea = river < 1.0 ? sea_below(sea_depth(world_place.y - ground_at(world_place.xz), path, to_eye), path, to_eye) : below;
@@ -178,7 +224,8 @@ void fragment() {
 	float fade = max(mouth_fade, mouth_fade_wide * (wide - 40.0));
 	// The bed of a large river is lower than the sea far inland: then the sea lies in it, under the river.
 	float over_sea = smoothstep(1.0, 0.0, world_place.y - deep - sea_level);
-	ALPHA = max(mix(1.0, mix(clear_opacity, mix(opacity, 1.0, over_sea), murk), river), white) * smoothstep(0.0, edge, below) * smoothstep(0.0, fade, to_sea * (1.0 + 1.5 * patches));
+	ALPHA = max(mix(1.0, mix(mix(clear_opacity, torrent_opacity, torrent), mix(opacity, 1.0, over_sea), murk), river), white) * smoothstep(0.0, edge, below) * smoothstep(0.0, fade, to_sea * (1.0 + 1.5 * patches));
+	ALPHA *= ragged_side * mix(1.0, mix(torrent_far_opacity, 1.0, white), torrent * too_far);
 	// Where it becomes the water that it ends in: not along a straight line.
 	float left = 1.0 - clamp(joins.x, 0.0, 1.0);
 	ALPHA *= smoothstep(0.0, 1.0, left + 3.0 * (noise.x - 0.5) * left * (1.0 - left));

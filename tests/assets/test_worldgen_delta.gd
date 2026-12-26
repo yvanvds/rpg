@@ -318,18 +318,21 @@ func test_a_brook_goes_over_into_the_water_that_it_ends_in() -> void:
 	# squares fit to the centimetre.
 	var sides := {}
 	var water: Node3D = autofree(BuiltWater.open(_scratch("island")))
-	for part: MeshInstance3D in water.get_children():
-		var arrays := part.mesh.surface_get_arrays(0)
-		if part.visibility_range_end == 0.0:
-			only_rivers.add_mesh(part.position, part.mesh.get_aabb(), arrays)
-			continue
+	for part: Node in water.get_children():
+		if part is MeshInstance3D:
+			only_rivers.add_mesh(part.position, part.mesh.get_aabb(), part.mesh.surface_get_arrays(0))
+	var brooks: BrookWater = water.get_node("Brooks")
+	for number in brooks.count():
+		var arrays := brooks.arrays_of(number)
+		var corner := brooks.place_of(number)
 		var places: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-		var gone: PackedFloat32Array = arrays[Mesh.ARRAY_CUSTOM1]
-		assert_eq(gone.size(), 2 * places.size())
+		# Four half floats for each vertex.
+		var joins: PackedByteArray = arrays[Mesh.ARRAY_CUSTOM1]
+		assert_eq(joins.size(), 8 * places.size())
 		var triangles: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 		for i in range(0, triangles.size(), 3):
 			for side: Array in [[0, 1], [1, 2], [2, 0]]:
-				var found := side.map(func(k: int) -> Array: return [places[triangles[i + k]] + part.position, gone[2 * triangles[i + k]]])
+				var found := side.map(func(k: int) -> Array: return [places[triangles[i + k]] + corner, joins.decode_half(8 * triangles[i + k])])
 				found.sort_custom(func(one: Array, other: Array) -> bool: return one[0] < other[0])
 				var key := [Vector3i((found[0][0] * 100.0).round()), Vector3i((found[1][0] * 100.0).round())]
 				sides[key] = [sides.get(key, [0])[0] + 1, found]
@@ -537,9 +540,9 @@ func test_the_water_is_one_where_rivers_meet_and_part() -> void:
 
 	# No place has two surfaces, but where a brook comes in: a side belongs to two triangles at most.
 	var sides := {}
-	for part: MeshInstance3D in BuiltWater.open(_scratch("island")).get_children():
-		autofree(part.get_parent())
-		if part.visibility_range_end > 0.0:
+	for node: Node in autofree(BuiltWater.open(_scratch("island"))).get_children():
+		var part := node as MeshInstance3D
+		if part == null:
 			continue
 		var arrays := part.mesh.surface_get_arrays(0)
 		var places: Array = Array(arrays[Mesh.ARRAY_VERTEX]).map(func(v: Vector3) -> Vector2i: return Vector2i(roundi((v.x + part.position.x) * 2), roundi((v.z + part.position.z) * 2)))

@@ -23,8 +23,10 @@ go before it is down at the sea, where water.gdshader lets it fade away over tha
 how wide its river is there, and how deep it is, below 0 where the ground is higher.
 
 The brooks (#291) are narrower than that grid: each is a ribbon along its line (ribbons.py). Their
-meshes come after the others, in "brooks", and their vertices have two numbers more: how far the brook has gone over
-into the water that it ends in, and how much it has of the colour of a river (#362).
+meshes, of half that size, come after the others, in "brooks", with the box that each lies in, and their vertices have more: how far the brook has gone over
+into the water that it ends in, and how much it has of the colour of a river (#362); how much of a torrent it is and how much
+foam it has (#367), these four as half floats; and how far along the brook it is and how far aside. The stones in the steep
+brooks are in stones.bin: for each square with any of them where they are in that file, and then the numbers of a MultiMesh.
 
 Where rivers meet, and where an arm leaves one (#304), there is one surface: its level, its
 current and the rest go over from one river to the other, by how far a place lies in each.
@@ -56,6 +58,7 @@ import grids  # noqa: E402
 import ribbons  # noqa: E402
 import runoff  # noqa: E402
 import tiles as tile_files  # noqa: E402
+import torrents  # noqa: E402
 
 REPO = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 COLUMNS = ["x", "z", "level", "width", "depth", "bank"]  # of the points of a river in water.json
@@ -72,6 +75,10 @@ FAR = 1000.0  # metres to the sea, for water that is farther from it or never ge
 # How fast a river runs: by the root of its fall, in m/s.
 SPEED, SLOWEST, FASTEST = 7.0, 0.3, 4.0
 SPEED_DEPTH = 1.5  # metres deep: so fast in water of that depth, slower where it is shallower
+BROOKS_PARTS = 2  # squares of brooks along the side of a mesh of the other water: they are read as one comes near
+STONES_CELL = 32.0  # metres along a square of stones, which are drawn together
+# How mossy the stones are in each biome, where that is not nothing.
+MOSS = {"forest": 0.9, "marsh": 0.8, "grassland": 0.45, "heath": 0.4, "plains": 0.15}
 SLOWER = 0.5  # how much slower at its banks than in its middle
 
 
@@ -90,6 +97,7 @@ class Water:
             raise ValueError("its water.json is of an earlier tool")
         self.rivers = [(river["id"], _course(np.array(river["points"]), self.sea_level)) for river in facts["rivers"]]
         self._read_lakes(world, facts["lakes"])
+        self._read_moss(world)
         self.streams = ribbons.read(os.path.join(world, "ground"), facts)
 
     def _read_lakes(self, world, lakes):
@@ -115,6 +123,17 @@ class Water:
             parts, _ = ndimage.label(low)
             there = np.unique(parts[core & low])
             self.lakes.append((lake["level"], grid, np.isin(parts, there[there > 0]), core))
+
+    def _read_moss(self, world):
+        with open(os.path.join(world, "map.json"), encoding="utf-8") as f:
+            coarse = json.load(f)
+        moss = np.array([MOSS.get(biome, 0.0) for biome in coarse["biomes"]])[np.load(os.path.join(world, "biome.npy"))]
+        self._moss, self._moss_pixel = ndimage.gaussian_filter(moss, 1.5), coarse["pixel"]
+
+    def moss_at(self, places):
+        """How mossy a stone is at each of the [places], from 0 to 1."""
+        columns, rows = (np.clip(((places[:, i] + self.tiles.size / 2) // self._moss_pixel).astype(int), 0, len(self._moss) - 1) for i in (0, 1))
+        return self._moss[rows, columns]
 
     def at(self, grid):
         """(the ground; the level of the water, on and just beside it, and NaN
@@ -396,9 +415,10 @@ def build(world):
             parts += [vertices.astype("<f4"), normals.astype("<f4"), flow.astype("<f4"), course.astype("<f4"), triangles.astype("<i4")]
     dry = dry_places(water)
     brooks, facts_of_brooks = make_brooks(water), []
-    for corner, vertices, normals, flow, course, joins, triangles in ribbons.make(brooks, side, water.tiles.size):
-        facts_of_brooks.append({"at": corner, "vertices": len(vertices), "triangles": len(triangles)})
-        parts += [vertices.astype("<f4"), normals.astype("<f4"), flow.astype("<f4"), course.astype("<f4"), joins.astype("<f4"), triangles.astype("<i4")]
+    for corner, vertices, normals, flow, course, joins, along, triangles in ribbons.make(brooks, side / BROOKS_PARTS, water.tiles.size):
+        box = [round(float(v), 2) for v in (*(vertices.min(axis=0) - 0.01), *(vertices.max(axis=0) + 0.01))]
+        facts_of_brooks.append({"at": corner, "vertices": len(vertices), "triangles": len(triangles), "box": box})
+        parts += [vertices.astype("<f4"), normals.astype("<f4"), flow.astype("<f4"), course.astype("<f4"), joins.astype("<f2"), along.astype("<f4"), triangles.astype("<i4")]
     for brook in brooks:
         problems += [tuple(place) for place in brook.open]
         dry += [(brook.name, *place) for place in brook.dry]
@@ -419,8 +439,13 @@ def build(world):
     with open(os.path.join(out, "water.bin"), "wb") as f:
         for part in parts:
             f.write(part.tobytes())
+    squares, stones = ribbons.stones(brooks, water.moss_at, STONES_CELL)
+    with open(os.path.join(out, "stones.bin"), "wb") as f:
+        f.write(squares.astype("<i4").tobytes())
+        f.write(stones.astype("<f4").tobytes())
     facts = {"ground": water.ground["input"], "sea_level": water.sea_level, "vertex": ["place", "normal", "flow", "to_sea", "width", "depth"],
-             "of_brooks": ["gone", "river"], "meshes": meshes, "brooks": facts_of_brooks}
+             "of_brooks": ["gone", "river", "torrent", "foam", "along", "aside"], "meshes": meshes, "brooks": facts_of_brooks,
+             "stones": {"cell": STONES_CELL, "squares": len(squares), "shapes": torrents.SHAPES, "count": len(stones)}}
     with open(os.path.join(out, "water.json.part"), "w", encoding="utf-8") as f:
         json.dump(facts, f, indent=1)
         f.write("\n")
@@ -429,7 +454,8 @@ def build(world):
     print(f"{len(water.lakes)} lakes and {len(water.rivers)} rivers, in {len(meshes)} meshes of "
           f"{sum(mesh['triangles'] for mesh in meshes)} triangles, {size:.0f} MB: written to {out}")
     if brooks:
-        print(f"{len(brooks)} brooks, in {len(facts_of_brooks)} of those meshes more, of {sum(mesh['triangles'] for mesh in facts_of_brooks)} triangles.")
+        print(f"{len(brooks)} brooks, in {len(facts_of_brooks)} meshes more, of {sum(mesh['triangles'] for mesh in facts_of_brooks)} triangles, "
+              f"and {len(stones)} stones in them.")
     print("No water ends in the open, there is no step where rivers meet, and each river has water at its level all along.")
     return 0
 
