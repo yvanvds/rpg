@@ -1,7 +1,8 @@
 // The stones of the steep brooks (#367; scripts/world/brook_stones.gd), in the rock of the ground's own
 // textures. They are dark and shiny where the water wets them, and mossy on top in the woods.
 //
-// INSTANCE_CUSTOM: the level of the water beside it, how light it is, and how mossy it is.
+// INSTANCE_CUSTOM: the level of the water beside it, how light it is, how mossy it is, and how much higher than others it is wet, in
+// metres: in rapids the water splashes (#374).
 shader_type spatial;
 render_mode specular_schlick_ggx;
 
@@ -40,7 +41,7 @@ void fragment() {
 	float grown = own.z * smoothstep(0.35, 0.8, normal.y + 0.7 * (stone.a - 0.5) + 0.5 * (own.y - 0.5));
 	colour = mix(colour, texture(moss, place.xz / moss_size).rgb * 0.8, grown);
 
-	float wet = 1.0 - smoothstep(0.2, 1.0, (place.y - own.x) / wet_up_to + 0.8 * (stone.a - 0.5));
+	float wet = 1.0 - smoothstep(0.2, 1.0, (place.y - own.x) / (wet_up_to + own.w) + 0.8 * (stone.a - 0.5));
 	ALBEDO = colour * mix(1.0, 0.58, wet);
 	ROUGHNESS = mix(0.92, 0.42, wet * (1.0 - 0.6 * grown));
 	SPECULAR = 0.4;

@@ -42,7 +42,7 @@ for name, fall, wide in (('level', 0.004, 1.2), ('small', 0.8, 1.2), ('wide', 0.
         'same': bool(np.array_equal(ribbon.vertices, make().vertices)),
     }
     if name == 'wide':
-        squares, sorted_stones = ribbons.stones([ribbon], lambda places: np.zeros(len(places)), 32.0)
+        squares, sorted_stones = ribbons.stones([stones], 32.0)
         found['file'] = {'counts': squares[:, 3:].sum(axis=0).tolist(), 'first': squares[:, 2].tolist(), 'of_square': squares[:, 3:].sum(axis=1).tolist(),
                          'inside': bool(((sorted_stones[:, [3, 11]] >= 0) & (sorted_stones[:, [3, 11]] <= 32)).all()), 'all': len(sorted_stones)}
 print(json.dumps(found))

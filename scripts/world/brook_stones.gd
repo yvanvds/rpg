@@ -2,7 +2,8 @@ class_name BrookStones
 extends Node3D
 ## The stones of the steep brooks (#367; docs/design/world-building.md, "The steep brooks"): those that
 ## the water falls over and between, and those that lie beside it. Where each lies, how large it
-## is and how it lies is worked out by tools/worldgen/torrents.py, with the water.
+## is and how it lies is worked out by tools/worldgen/torrents.py, with the water. And the boulders of the
+## rapids (#374; rapids.py), in a file of their own: larger and fewer, and seen from farther away.
 ##
 ## There are hundreds of thousands, so none are read before the camera is near. Each square of them
 ## is a MultiMesh for each shape, with fewer triangles farther away.
@@ -12,9 +13,11 @@ extends Node3D
 ## once, before the walker's own step. So they are also there for someone who is put somewhere else.
 
 const MATERIAL := "res://scenes/world/brook_stone_material.tres"
-## Metres from the camera up to where they are drawn, and up to where they have all their triangles.
+## Metres from the camera up to where they are drawn, and up to where they have all their triangles; and the same for boulders.
 const END := 110.0
 const NEAR := 26.0
+const END_OF_BOULDERS := 900.0
+const NEAR_OF_BOULDERS := 40.0
 ## The numbers of each stone in the file: those of a MultiMesh with custom data.
 const NUMBERS := 16
 ## How often the sides of a stone's first shape are divided, near and far.
@@ -34,6 +37,10 @@ const SOLID_AT_ONCE := 3.0
 ## Who can bump against the stones, or null.
 var walker: Node3D
 
+## Metres from the camera up to where these are drawn, and up to where they have all their triangles.
+var end := END
+var near := NEAR
+
 var _path := ""
 ## The square (column, row) -> where it is in the file: its first stone, and how many it has of each shape.
 var _squares: Dictionary[Vector2i, PackedInt32Array] = {}
@@ -49,6 +56,16 @@ var _corners: Array[PackedVector3Array] = []
 var _solid: Dictionary[Vector2i, StaticBody3D] = {}
 ## The numbers of the squares that have solid blocks: each has several.
 var _numbers: Dictionary[Vector2i, Array] = {}
+
+
+## The boulders of the rapids, as [method open] gives the stones of the brooks.
+static func open_boulders(path: String, facts: Dictionary) -> BrookStones:
+	var boulders := open(path, facts)
+	if boulders != null:
+		boulders.name = "Boulders"
+		boulders.end = END_OF_BOULDERS
+		boulders.near = NEAR_OF_BOULDERS
+	return boulders
 
 
 ## The stones of the file at [param path], as water.json describes them in [param facts]; null if there are none.
@@ -174,7 +191,7 @@ func _process(_delta: float) -> void:
 ## forgets those far from it.
 func show_near(place: Vector3, most := 1 << 30) -> void:
 	var here := Vector2(place.x, place.z)
-	var reach := END + _cell
+	var reach := end + _cell
 	for square: Vector2i in _shown.keys():
 		if _away(square, here) > reach + _cell:
 			_shown[square].queue_free()
@@ -236,8 +253,8 @@ func _read(square: Vector2i) -> Node3D:
 			part.multimesh = stones
 			part.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 			# Its distance is that of its middle.
-			part.visibility_range_begin = 0.0 if far == 0 else NEAR + _cell / 2
-			part.visibility_range_end = NEAR + _cell / 2 if far == 0 else END
+			part.visibility_range_begin = 0.0 if far == 0 else near + _cell / 2
+			part.visibility_range_end = near + _cell / 2 if far == 0 else end
 			if far == 1:
 				part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			node.add_child(part)

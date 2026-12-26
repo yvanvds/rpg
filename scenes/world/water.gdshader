@@ -33,6 +33,9 @@
 //   broken thread, with the rock of its bed in it.
 // - A river that is steep, from its source on (#370) or farther down (#372), is a torrent there too, with the mesh and the material of
 //   a brook. That fades away over the river's own surface where it is calm, which has come up under it before by the same CUSTOM1.
+// - Where a wide river is steep it has rapids (#374), whose mesh has the waves and the hollows round the boulders, and goes over
+//   into the river in the same way. There the third number of CUSTOM1 is below 0, down to -1, and the fourth is how much foam
+//   there is. It drifts with the current of the mesh, in lace; the water under it is paler from the air in it, and dark and smooth where there is none.
 //
 // The meshes go on under the banks, so nothing has to fit to the centimetre. They are
 // drawn after the sea (render_priority in water_material.tres), which lies under the rivers near
@@ -104,6 +107,13 @@ uniform float torrent_opacity : hint_range(0.0, 1.0) = 0.16;
 uniform float torrent_far_white : hint_range(0.0, 1.0) = 0.8;
 uniform float torrent_far_opacity : hint_range(0.0, 1.0) = 0.45;
 
+// In rapids: the colour of water with much air in it, how little one sees through it at least, metres that a copy of the
+// noise of the foam covers, and seconds that it runs.
+uniform vec3 aerated_color : source_color = vec3(0.3, 0.45, 0.46);
+uniform float rapids_foam_size : hint_range(0.5, 10.0) = 2.6;
+uniform float rapids_murk : hint_range(0.0, 1.0) = 0.96;
+uniform float rapids_period : hint_range(0.2, 5.0) = 1.3;
+
 uniform sampler2D depth_texture : hint_depth_texture, repeat_disable, filter_nearest;
 uniform sampler2D screen_texture : hint_screen_texture, repeat_disable, filter_nearest;
 
@@ -145,6 +155,18 @@ float along_torrent(vec2 at, float speed, vec2 size) {
 	return texture(ripples, at / size).x + texture(ripples, at.yx / size.yx * vec2(1.7, 1.9) + 0.37).y - 1.0;
 }
 
+// The same noise for rapids: finer, and in shorter turns, as the current differs much from place to place there.
+vec3 rapids_noise(vec2 place, vec2 run, float size) {
+	float turns = TIME / rapids_period;
+	vec3 found = vec3(0.0);
+	for (float half_turn = 0.0; half_turn < 0.6; half_turn += 0.5) {
+		float phase = fract(turns + half_turn);
+		vec2 start = vec2(0.37, 0.61) * floor(turns + half_turn);
+		found += texture(ripples, (place - run * (phase - 0.5) * rapids_period) / size + start).xyz * (1.0 - abs(phase * 2.0 - 1.0));
+	}
+	return found;
+}
+
 void fragment() {
 	vec2 run = UV + wind;
 	float turn = abs(fract(TIME / period) * 2.0 - 1.0);
@@ -173,7 +195,8 @@ void fragment() {
 	// Not along a straight line across the river.
 	float river = smoothstep(0.0, max(mouth_from, mouth_wide * wide), to_sea * (1.0 + 1.5 * patches));
 	fast *= river;
-	float torrent = joins.z;
+	float torrent = max(joins.z, 0.0);
+	float rapids = max(-joins.z, 0.0);
 	// Metres along it and aside, and how many of those a pixel covers.
 	vec2 at = vec2(UV2.x, UV2.y * 0.5 * wide);
 	float seen = max(length(dFdx(at)), length(dFdy(at)));
@@ -183,6 +206,15 @@ void fragment() {
 		vec2 waves = texture(ripples, (at - vec2(0.45 * TIME, 0.0)) / 1.3).xy + texture(ripples, (at.yx - vec2(0.0, 0.8 * TIME)) / 0.9 + 0.5).xy - 1.0;
 		waves *= ripple_strength * (0.5 + 1.6 * joins.w) * (1.0 - too_far);
 		bend = mix(bend, down * waves.x + vec2(-down.y, down.x) * waves.y, torrent);
+	}
+	vec3 churn = vec3(0.5);
+	vec3 lace = vec3(0.5);
+	if (rapids > 0.0) {
+		churn = rapids_noise(world_place.xz, UV, rapids_foam_size);
+		lace = rapids_noise(world_place.zx + 7.3, UV.yx, rapids_foam_size * 0.36);
+		// Rough where it foams, and smooth where it runs deep and undisturbed.
+		vec2 waves = (churn.xy * 2.0 - 1.0) + 0.9 * (lace.yx * 2.0 - 1.0);
+		bend = mix(bend, waves * ripple_strength * (1.0 + 0.9 * joins.w) * (1.0 - 0.8 * far), rapids);
 	}
 	vec3 normal = normalize(world_normal + vec3(bend.x, 0.0, bend.y));
 	float rough = mix(0.12, 0.35, far);
@@ -196,6 +228,7 @@ void fragment() {
 		normal = normalize(mix(sea_normal(slope, strength, to_eye), normal, river));
 		rough = mix(sea_roughness(strength, grain), rough, river);
 	}
+	rough = max(rough, 0.26 * rapids);
 	NORMAL = normalize(mat3(VIEW_MATRIX) * normal);
 	float white = 0.85 * smoothstep(0.3, 0.9, fast * 0.8 + (noise.x + noise.y - 1.0 + patches) * flecks * smoothstep(0.0, 0.1, fast));
 	float ragged_side = 1.0;
@@ -215,19 +248,35 @@ void fragment() {
 		// Its sides break up between the stones.
 		ragged_side = mix(1.0, smoothstep(1.3, 0.85, abs(UV2.y) + 0.7 * lace * (1.0 - too_far)), torrent);
 	}
-	float murk = 1.0 - exp(-3.0 * below / clear_depth);
+	vec3 foam = foam_color;
+	float air = 0.0;
+	if (rapids > 0.0) {
+		// Some round the boulders too, and along the banks.
+		float edges = (1.0 - smoothstep(0.03, 0.3, below)) * smoothstep(0.1, 0.7, joins.w + 0.25 * speed);
+		float much = max(joins.w, 0.5 * edges);
+		// In broad patches, in streaks down the river, in clots and in bubbles.
+		float holes = 0.6 * along_torrent(at, 1.2, vec2(17.0, 6.0)) + 0.8 * along_torrent(at, 1.7, vec2(6.0, 1.5)) + 1.1 * (churn.x + churn.y - 1.0) + 0.9 * (lace.x + lace.y - 1.0);
+		float froth = smoothstep(0.38, 0.7, much + holes * smoothstep(0.0, 0.25, much));
+		white = max(white * (1.0 - rapids), 0.94 * froth * smoothstep(0.0, 0.3, rapids));
+		foam = mix(foam, foam_color * clamp(0.8 + 0.55 * holes, 0.55, 1.1), rapids);
+		// Seen along the water it has the darker colour of the water behind it.
+		air = rapids * 0.6 * smoothstep(0.05, 0.9, joins.w) * smoothstep(0.02, 0.2, abs(dot(to_eye, normalize(world_normal))));
+	}
+	// With air in it one hardly sees through it: else each stone under it is a sheet of glass.
+	float murk = max(1.0 - exp(-3.0 * below / clear_depth), rapids_murk * rapids);
 	// As the sea counts it, where it becomes the sea.
 	float sea = river < 1.0 ? sea_below(sea_depth(world_place.y - ground_at(world_place.xz), path, to_eye), path, to_eye) : below;
 	float cold = sea_cold(world_place.xz);
 	vec3 through = sea_through(sea, to_eye, cold);
 	vec3 water = mix(sea_water(sea, cold) * mix(0.85, 1.15, gusts) * (1.0 - through), mix(mix(shallow_color, river_shallow_color, joins.y), mix(deep_color, river_deep_color, joins.y), murk), river);
-	ALBEDO = mix(water, foam_color, white);
+	water = mix(water, aerated_color, air);
+	ALBEDO = mix(water, foam, white);
 	// The bed, as the sea shows its bottom.
 	EMISSION = textureLod(screen_texture, SCREEN_UV, 0.0).rgb * through * (1.0 - river) * (1.0 - white);
 	float fade = max(mouth_fade, mouth_fade_wide * (wide - 40.0));
 	// The bed of a large river is lower than the sea far inland: then the sea lies in it, under the river.
 	float over_sea = smoothstep(1.0, 0.0, world_place.y - deep - sea_level);
-	ALPHA = max(mix(1.0, mix(mix(clear_opacity, torrent_opacity, torrent), mix(opacity, 1.0, over_sea), murk), river), white) * smoothstep(0.0, edge, below) * smoothstep(0.0, fade, to_sea * (1.0 + 1.5 * patches));
+	ALPHA = max(mix(1.0, mix(mix(clear_opacity, torrent_opacity, torrent), mix(opacity, 1.0, over_sea), murk), river), white) * smoothstep(0.0, mix(edge, 0.03, rapids), below) * smoothstep(0.0, fade, to_sea * (1.0 + 1.5 * patches));
 	ALPHA *= ragged_side * mix(1.0, mix(torrent_far_opacity, 1.0, white), torrent * too_far);
 	// Where it becomes the water that it ends in: not along a straight line.
 	float left = 1.0 - clamp(joins.x, 0.0, 1.0);
@@ -236,5 +285,6 @@ void fragment() {
 	float blur = max(fwidth(deep), 0.01);
 	ALPHA *= mix(1.0, smoothstep(-blur, blur, deep), smoothstep(0.5 * far_from, far_from, length(VERTEX)));
 	ROUGHNESS = mix(rough, 0.9, white);
-	SPECULAR = mix(mix(0.35, 0.5, river), 0.1, white);
+	// Less of the sky in rapids: at each crest, which one sees along, it would be a pale rim as of glass.
+	SPECULAR = mix(mix(mix(0.35, 0.5, river), 0.2, rapids), 0.1, white);
 }

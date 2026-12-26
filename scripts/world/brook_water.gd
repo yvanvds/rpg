@@ -1,12 +1,15 @@
 class_name BrookWater
 extends Node3D
 ## The water of the brooks (#291, #367; docs/design/world-building.md, "The water"), and of the steep parts of
-## the rivers, which are like them (#370, #372): a mesh for each square with any in it, as tools/worldgen/build_water.py makes them.
+## the rivers, which are like them (#370, #372), and of the rapids of wide rivers (#374): a mesh for each square with any in it, as
+## tools/worldgen/build_water.py makes them.
 ##
 ## All of them together are hundreds of megabytes, so a mesh is only read when the camera comes near, and
 ## forgotten when it is far away again. [WaterLevel] reads one by itself when it is asked for the water there.
 
 const MATERIAL := "res://scenes/world/brook_material.tres"
+## Rapids are a piece of their river, and look as that does.
+const MATERIAL_OF_RAPIDS := "res://scenes/world/water_material.tres"
 ## Metres up to which a brook is drawn: there one of 2 m is not a pixel wide any more.
 const END := 1400.0
 ## The same for the steep part of a river, which is up to 9 m wide: farther on the haze has it.
@@ -14,6 +17,8 @@ const END_OF_RIVER := 6000.0
 ## Metres that those of the rivers count as farther away when what is transparent is sorted: a brook that ends in one is
 ## drawn after it.
 const UNDER_BROOKS := 8000.0
+## And that rapids count as nearer: they are drawn after their river, whose material they have, where they go over into it.
+const OVER_RIVER := 8000.0
 ## Metres more from which on a mesh is read, and so many more again until it is forgotten.
 const AHEAD := 100.0
 ## Metres that the camera moves before the brooks near it are looked for again.
@@ -44,7 +49,7 @@ static func open(path: String, first: int, facts: Array, level: WaterLevel = nul
 		var bounds := AABB(low, Vector3(part.box[3], part.box[4], part.box[5]) - low)
 		var number := brooks._parts.size()
 		brooks._parts.append({"first": first, "vertices": int(part.vertices), "triangles": int(part.triangles),
-				"at": Vector3(part.at[0], 0, part.at[1]), "bounds": bounds, "end": END_OF_RIVER if part.of == "river" else END})
+				"at": Vector3(part.at[0], 0, part.at[1]), "bounds": bounds, "end": END if part.of == "brook" else END_OF_RIVER, "of": part.of})
 		first += int(part.vertices) * VERTEX + int(part.triangles) * TRIANGLE
 		if level != null:
 			level.add_later(brooks._parts[-1].at, bounds, brooks.arrays_of.bind(number))
@@ -122,7 +127,8 @@ func arrays_of(number: int) -> Array:
 func _instance(number: int) -> MeshInstance3D:
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays_of(number), [], {}, FORMAT)
-	mesh.surface_set_material(0, load(MATERIAL))
+	var in_rapids: bool = _parts[number].of == "rapids"
+	mesh.surface_set_material(0, load(MATERIAL_OF_RAPIDS if in_rapids else MATERIAL))
 	var part := MeshInstance3D.new()
 	part.mesh = mesh
 	part.position = _parts[number].at
@@ -130,6 +136,8 @@ func _instance(number: int) -> MeshInstance3D:
 	part.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	part.layers = WaterLevel.RENDER_LAYER
 	part.visibility_range_end = _parts[number].end
-	if part.visibility_range_end > END:
+	if in_rapids:
+		part.sorting_offset = OVER_RIVER
+	elif part.visibility_range_end > END:
 		part.sorting_offset = -UNDER_BROOKS
 	return part

@@ -24,14 +24,15 @@ const SKY_SIZE := 100000.0
 
 
 ## What water.json of the built [param world] says; empty when there is none, or one from
-## before the rivers fell as steep brooks do from their source on (#370): that has to be built again.
+## before the rivers fell as steep brooks do from their source on (#370): that has to be built again. One from before the wide
+## ones had rapids (#374) is whole without them.
 static func facts(world: String) -> Dictionary:
 	var built := BuiltRegions.read_json(world.path_join("water/water.json"))
 	return built if "gone" in built.get("vertex", []) else {}
 
 
 ## The water of the built [param world]: a mesh for each 512 x 512 m with a lake or a river in it,
-## and the brooks and the steep parts of the rivers ([BrookWater]) with their stones ([BrookStones]), which are only there near the camera.
+## and the brooks and the steep parts of the rivers ([BrookWater]) with their stones ([BrookStones]), and the rapids of the wide rivers with their boulders, which are only there near the camera.
 ## Without any built it has no children. The water has no collision, and the stones only with [method BrookStones.make_solid]; [param level], if given,
 ## gets to know where it is.
 static func open(world: String, level: WaterLevel = null) -> Node3D:
@@ -70,6 +71,9 @@ static func open(world: String, level: WaterLevel = null) -> Node3D:
 	var stones := BrookStones.open(world.path_join("water/stones.bin"), built.get("stones", {}))
 	if stones != null:
 		water.add_child(stones)
+	var boulders := BrookStones.open_boulders(world.path_join("water/boulders.bin"), built.get("boulders", {}))
+	if boulders != null:
+		water.add_child(boulders)
 	return water
 
 
