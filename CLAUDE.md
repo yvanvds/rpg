@@ -407,7 +407,8 @@ status (`draft` or `approved`), in
   ([Terrain and other built worlds](docs/design/assets.md#terrain-and-other-built-worlds)). The spec's format is in
   [`docs/design/world-building.md`](docs/design/world-building.md#the-layout-spec).
 - **The detailed ground** (#265): `tools/worldgen/build_ground.py` erodes that
-  map into the ground of the whole continent, a height every 2 m, in about 8
+  map into the ground of the whole continent, a height every 2 m, with its brooks
+  (#291, set in [`data/world/streams.json`](data/world/streams.json)), in 9 to 14
   minutes and up to 16 GB of memory (`--only x3z3` for one tile). Run
   `tools/worldgen/check_ground.py` on the result, and look at
   `world_build/ground/relief.jpg`. It needs Landlab, in a virtual environment
@@ -418,8 +419,8 @@ status (`draft` or `approved`), in
   25 s; check them with `godot --headless -s tools/worldgen/check_regions.gd`. The
   textures are generated assets, which **the owner approves**; see
   [The ground's regions](docs/design/world-building.md#the-grounds-regions).
-- **The water and the walk** (#268): `tools/worldgen/build_water.py` makes the lakes
-  and rivers for that ground, in 4 s, and checks that they fit. Then
+- **The water and the walk** (#268): `tools/worldgen/build_water.py` makes the lakes,
+  rivers and brooks for that ground, in 25 s, and checks that they fit. Then
   `godot --path . scenes/debug/world_walk.tscn -- --at mirrormere` walks on the
   continent, from any place of the layout or `x,z`; see
   [A walk on the continent](docs/design/world-building.md#a-walk-on-the-continent).

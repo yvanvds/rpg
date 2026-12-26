@@ -5,6 +5,10 @@ extends RefCounted
 
 const BuiltRegions := preload("res://tools/worldgen/built_regions.gd")
 const MATERIAL := "res://scenes/world/water_material.tres"
+## The same for the brooks (#291), which are shallow: a hand of water already hides their bed.
+const BROOK_MATERIAL := "res://scenes/world/brook_material.tres"
+## Metres up to which a brook is drawn: there one of 2 m is not a pixel wide any more.
+const BROOKS_END := 1400.0
 ## The rings of the ocean's mesh, each twice as wide as the one before: to the horizon.
 const OCEAN_LODS := 11
 ## Metres between the vertices of the first ring, as in the ground, so that the edge of
@@ -22,21 +26,26 @@ const SKY_SIZE := 100000.0
 
 
 ## What water.json of the built [param world] says; empty when there is none, or one from
-## before the water knew how wide and deep it is (#290): that has to be built again.
+## before there were brooks (#291): that has to be built again.
 static func facts(world: String) -> Dictionary:
 	var built := BuiltRegions.read_json(world.path_join("water/water.json"))
-	return built if "depth" in built.get("vertex", []) else {}
+	return built if built.has("brooks") else {}
 
 
-## The water of the built [param world]: a mesh for each 512 x 512 m with some in it.
+## The water of the built [param world]: a mesh for each 512 x 512 m with a lake or a river in it,
+## and one for each with a brook, which is only drawn near the camera.
 ## Without any built it has no children. It has no collision; [param level], if given,
 ## gets to know where it is.
 static func open(world: String, level: WaterLevel = null) -> Node3D:
 	var water := Node3D.new()
 	water.name = "Water"
 	var file := FileAccess.open(world.path_join("water/water.bin"), FileAccess.READ)
-	var material: Material = load(MATERIAL)
-	for facts_of: Dictionary in facts(world).get("meshes", []):
+	var built := facts(world)
+	var rivers: Array = built.get("meshes", [])
+	var brooks: Array = built.get("brooks", [])
+	for i in rivers.size() + brooks.size():
+		var is_brook := i >= rivers.size()
+		var facts_of: Dictionary = brooks[i - rivers.size()] if is_brook else rivers[i]
 		var count := int(facts_of.vertices)
 		var arrays := []
 		arrays.resize(Mesh.ARRAY_MAX)
@@ -50,13 +59,15 @@ static func open(world: String, level: WaterLevel = null) -> Node3D:
 		var mesh := ArrayMesh.new()
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {},
 				Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
-		mesh.surface_set_material(0, material)
+		mesh.surface_set_material(0, load(BROOK_MATERIAL if is_brook else MATERIAL))
 		var part := MeshInstance3D.new()
 		part.mesh = mesh
 		part.position = Vector3(facts_of.at[0], 0, facts_of.at[1])
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		part.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 		part.layers = LAYER
+		if is_brook:
+			part.visibility_range_end = BROOKS_END
 		water.add_child(part)
 		if level != null:
 			level.add_mesh(part.position, mesh.get_aabb(), arrays)
@@ -76,7 +87,7 @@ static func add_sea(terrain: Terrain3D, level: float, sun: DirectionalLight3D = 
 	terrain.ocean_material.set_shader_parameter("sea_level", level)
 	terrain.ocean_enabled = true
 	# The terrain keeps both by this, also before any water is there that uses the second.
-	var materials: Array[ShaderMaterial] = [terrain.ocean_material, load(MATERIAL)]
+	var materials: Array[ShaderMaterial] = [terrain.ocean_material, load(MATERIAL), load(BROOK_MATERIAL)]
 	_show_ground(terrain, materials)
 	terrain.data.maps_changed.connect(_show_ground.bind(terrain, materials))
 	terrain.add_child(_sky())
@@ -85,6 +96,12 @@ static func add_sea(terrain: Terrain3D, level: float, sun: DirectionalLight3D = 
 	water.terrain = terrain
 	water.sea_level = level
 	water.sea_material = terrain.ocean_material
+	# Where the rivers come to the sea they have its waves.
+	water.river_materials = materials.slice(1)
+	for material in water.river_materials:
+		material.set_shader_parameter("sea_level", level)
+		for number: String in ["swell", "swell_at_shore", "swell_whole_at"]:
+			material.set_shader_parameter(number, terrain.ocean_material.get_shader_parameter(number))
 	terrain.add_child(water)
 	if sun != null:
 		terrain.add_child(UnderwaterView.create(water, sun))

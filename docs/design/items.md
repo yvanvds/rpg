@@ -20,10 +20,11 @@ the [world data](world-building.md#world-data)):
   luck, efficiency, healing, potency, nourishment), a stock `mesh`, an
   `icon` and a default `tint`. Food was added to the issue's list for the
   tavern's stew and bread.
-  - A **worn** base type also has a `slot` (`chest`, `head` or `weapon`)
+  - A **worn** base type also has a `slot` (`chest`, `head`, `weapon`, `under_top` or `under_bottom`)
     and a `gear` piece from `assets/gear/` ([Gear](gear.md)) for that slot:
     blade (the sword), hammer, staff (#70), jerkin (the leather jerkin),
-    breastplate (the iron breastplate), cap, headscarf (#41), helmet (the
+    breastplate (the iron breastplate), chest band and drawers (the linen
+    [underwear](gear.md#underwear), #299), cap, headscarf (#41), helmet (the
     open helmet) and great helm (the full helm). Its `mesh` is the piece's model, its icon is rendered from
     the piece, and its `tint` is the piece's primary colour.
 - `materials.json`: 14 **materials** fitting the lore (oak branch, river reed,
@@ -37,7 +38,7 @@ the [world data](world-building.md#world-data)):
 - `items.json`: **ready-made items**, the NPCs' goods (healing salve, spirit
   charm, horseshoe, glowcap stew, ale, bread) and ready-made gear (a leather
   jerkin, an iron breastplate, a felt cap, an open helmet, a full helm, an
-  iron sword and a smith's hammer, and what the NPCs wear (#41): Marta's
+  iron sword and a smith's hammer, the linen underwear, and what the NPCs wear (#41): Marta's
   homespun tunic and red headscarf, Elowen's warden's jerkin and
   leaf-carved staff (#70) and Brannoc's smith's jerkin): a base type, a name, a tier, a tint,
   stats (only the base type's keys) and a description. Gear gives
@@ -88,8 +89,9 @@ removing are all or nothing, so a full pack never takes half a gift. The
 village saves the pack as the `inventory` section of `world.json`.
 
 **Equipment** (`Equipment`, `scripts/items/equipment.gd`; the player's
-`equipment`): three slots, chest, head and weapon, each holding one item of
-a worn base type. Equipping takes one of the item out of the pack and puts
+`equipment`): three slots, chest, head and weapon, and two for
+[underwear](gear.md#underwear), top and bottom, each holding one item of
+a worn base type. Everyone starts with the plain underwear on; an NPC cannot take it off. Equipping takes one of the item out of the pack and puts
 it in its base type's slot; unequipping puts it back. Both are all or
 nothing:
 
@@ -112,14 +114,15 @@ village saves the equipment as the `equipment` section of `world.json`.
 close knob close it too; it does not open while something else has the
 player's controls (a conversation, the recipe book), so only one of the two
 is open at a time. On the left, under a "Worn" heading, the three worn
-slots (large `BvSlot`s named Chest, Head and Weapon under them); on the
+slots (large `BvSlot`s named Chest, Head and Weapon under them), and beside
+them, under "Underwear", the Top and the Bottom; on the
 right, under "Pack", a `BvGrid` of the pack's 24 `BvSlot`s, 6 by 4, empty
 ones included as the empty variant, each with the item's tinted icon, its
 count and its rarity's edge. A `BvTooltip`, on hover and at once on focus,
 gives the name in its rarity's colour, the type line (the base type, or
 "Material", and the rarity in words), the stats with their signs, the tier
 and a material's properties (or, for gear, how it is worn: "Worn on the
-body", "Worn on the head", "Held in the hand") in `body-sm`, and the
+body", "Worn on the head", "Held in the hand", "Underwear, on the hips") in `body-sm`, and the
 description in quotes. The arrow keys and the d-pad move the selection (the
 focused slot, with the brass outline) through the slots, and the tooltip
 follows it. The footer counts the used slots ("17 / 24") and has one

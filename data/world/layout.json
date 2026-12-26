@@ -20,7 +20,7 @@
 			"outline": [
 				[-1500, -6900], [200, -6500], [900, -5900], [1900, -6300], [3000, -7000], [4700, -6500], [5700, -5200], [5900, -3700],
 				[7000, -2300], [6700, -700], [5900, 300], [6600, 1500], [6300, 2800], [7000, 4200], [6300, 5700], [4700, 6700],
-				[3300, 6100], [2300, 5500], [1100, 6300], [-500, 6900], [-1600, 6000], [-2300, 4500], [-3300, 4600], [-4400, 5900],
+				[3300, 6100], [2300, 5500], [820, 6370], [590, 6650], [310, 7210], [-340, 7580], [-690, 7500], [-990, 7170], [-1400, 6540], [-1600, 6000], [-2300, 4500], [-3300, 4600], [-4400, 5900],
 				[-5900, 5800], [-6700, 4300], [-6200, 2900], [-5400, 1900], [-6300, 900], [-7000, -500], [-6600, -1900], [-5600, -2800],
 				[-6100, -4200], [-5300, -5700], [-3600, -6100]
 			]
@@ -105,6 +105,11 @@
 			"about": "The forest on the south coast."
 		},
 		{
+			"id": "moss_fens", "type": "marsh", "name": "The Moss Fens", "height": 2.2,
+			"outline": [[-670, 5280], [-320, 5410], [220, 5580], [440, 6020], [830, 6630], [320, 7540], [-780, 7700], [-1570, 7070], [-1660, 5990], [-1250, 5550]],
+			"about": "The low islands and the marsh between the arms of the Moss."
+		},
+		{
 			"id": "mirrormere", "type": "lake", "name": "Mirrormere", "depth": 45,
 			"outline": [[1500, -1900], [2100, -1700], [2500, -1100], [2200, -600], [1600, -700], [1300, -1200]],
 			"about": "The great lake in the middle of the continent."
@@ -131,10 +136,11 @@
 			"id": "river_moss", "type": "river", "name": "The River Moss", "source": [-500, -4200], "valley": 700,
 			"course": [
 				[-500, -4200, 230], [-560, -3900, 95], [-600, -3600, 80], [-650, -3200, 73], [-700, -2700, 68], [-350, -2000, 65], [-650, -1200, 62], [-750, -300, 59], [-300, 150, 57],
-				[450, 500, 54], [750, 1300, 50], [500, 2200, 46], [100, 2900, 42], [200, 3500, 22], [0, 4100, 11],
-				[-500, 4900, 6], [-600, 5700, 3], [-900, 6400, 0]
+				[450, 500, 54], [750, 1300, 50], [500, 2200, 46], [100, 2900, 42], [200, 3500, 22], [0, 4100, 8],
+				[-390, 4930, 5.3], [-610, 5490, 3.5], [-450, 5930, 2.3], [-340, 6530, 1.2], [-430, 7680, 0]
 			],
-			"about": "Mossbrook's slow river: out of the Frostspine, through the Elderwood, past the village, down the gorge of the Gear Hills, to the sea."
+			"ships_from": [20, 4130], "ship_width": [110, 150],
+			"about": "Mossbrook's slow river: out of the Frostspine, through the Elderwood, past the village and down the gorge of the Gear Hills. From there ships can sail it, through its delta to the sea."
 		},
 		{
 			"id": "frostwater", "type": "river", "name": "The Frostwater", "source": [1500, -4000], "valley": 500,
@@ -174,6 +180,179 @@
 			"id": "ochre_wadi", "type": "river", "name": "The Ochre Wadi", "source": [4000, 2500], "valley": 400,
 			"course": [[4000, 2500, 230], [4300, 3100, 76], [4150, 3600, 70], [4100, 4000, 68]],
 			"about": "From the southern end of the Ironback to the Glasswater, where it ends."
+		},
+		{
+			"id": "moss_west_arm", "type": "river", "name": "The Withy Arm", "source": [-660, 5530], "valley": 400,
+			"arm_of": "river_moss", "share": 0.2,
+			"course": [[-660, 5530, 3.4], [-1000, 5790, 2.3], [-1210, 6190, 1.2], [-1060, 7360, 0]],
+			"about": "The western arm of the delta of the Moss."
+		},
+		{
+			"id": "moss_east_arm", "type": "river", "name": "The Heron Arm", "source": [-630, 5590], "valley": 400,
+			"arm_of": "river_moss", "share": 0.2,
+			"course": [[-630, 5590, 3.0], [-180, 5590, 2.3], [-20, 5910, 1.5], [110, 6400, 0.7], [430, 7330, 0]],
+			"about": "The eastern arm of the delta of the Moss."
+		},
+		{
+			"id": "moss_middle_arm", "type": "river", "name": "The Eel Arm", "source": [-290, 6220], "valley": 300,
+			"arm_of": "river_moss", "share": 0.08,
+			"course": [[-290, 6220, 1.6], [-90, 6660, 0.9], [-140, 7620, 0]],
+			"about": "The smallest arm of the delta of the Moss, between the river itself and the eastern one."
+		},
+		{
+			"id": "barley_water", "type": "river", "name": "The Barley Water", "source": [4150, 770], "valley": 500,
+			"joins": "river_moss",
+			"course": [[4150, 770, 230], [3550, 720, 76], [2580, 830, 70], [2070, 1200, 64], [1210, 1680, 56], [610, 1870, 48]],
+			"about": "From the Ironback over the Long Acres to the Moss."
+		},
+		{
+			"id": "fallow_beck", "type": "river", "name": "Fallow Beck", "source": [-2270, 2130], "valley": 450,
+			"joins": "river_moss",
+			"course": [[-2270, 2130, 85], [-1530, 2100, 62], [-750, 2260, 55], [-380, 2330, 50], [260, 2420, 45]],
+			"about": "From the western Brook Hills, past the end of the South Pass, to the Moss."
+		},
+		{
+			"id": "cog_burn", "type": "river", "name": "The Cog Burn", "source": [1880, 2540], "valley": 450,
+			"joins": "river_moss",
+			"course": [[1880, 2540, 72], [1700, 2830, 54], [1520, 3520, 43], [1200, 4450, 28], [780, 4870, 20], [190, 4690, 12], [-290, 4890, 5.5]],
+			"about": "Round the eastern Gear Hills and the Southwood to the Moss, below its gorge."
+		},
+		{
+			"id": "withy_brook", "type": "river", "name": "The Withy Brook", "source": [-3280, 2920], "valley": 450,
+			"joins": "river_moss",
+			"course": [[-3280, 2920, 58], [-2080, 2840, 36], [-1680, 3780, 30], [-1570, 4370, 20], [-1060, 4680, 12], [-420, 5030, 5.3]],
+			"about": "From the Goldmead, round the western Gear Hills, to the Moss below its gorge."
+		},
+		{
+			"id": "elder_beck", "type": "river", "name": "Elder Beck", "source": [590, -2530], "valley": 400,
+			"joins": "mirror_river",
+			"course": [[590, -2530, 100], [850, -1920, 84], [950, -1160, 74], [860, -430, 66]],
+			"about": "From the eastern Elder Hills to the Mirror River."
+		},
+		{
+			"id": "downs_beck", "type": "river", "name": "Downs Beck", "source": [3120, -2930], "valley": 350,
+			"joins": "frostwater",
+			"course": [[3120, -2930, 140], [2610, -2840, 98], [1930, -2450, 80], [1630, -2310, 75]],
+			"about": "From the Eastern Downs to the Frostwater."
+		},
+		{
+			"id": "stony_beck", "type": "river", "name": "Stony Beck", "source": [4280, -1290], "valley": 450,
+			"course": [[4280, -1290, 230], [3410, -1180, 90], [2950, -1240, 80], [2370, -1020, 73]],
+			"about": "From the Ironback, south of the Eastern Downs, to Mirrormere."
+		},
+		{
+			"id": "heron_beck", "type": "river", "name": "Heron Beck", "source": [-3520, -780], "valley": 400,
+			"joins": "gloam_river",
+			"course": [[-3520, -780, 92], [-3960, -1630, 66], [-3840, -2170, 61], [-3950, -2550, 58]],
+			"about": "From the open land east of the Western Crags to the Gloam."
+		},
+		{
+			"id": "fell_beck", "type": "river", "name": "Fell Beck", "source": [-4160, -3920], "valley": 350,
+			"joins": "gloam_river",
+			"course": [[-4160, -3920, 400], [-4440, -3460, 200], [-4680, -3010, 42], [-5100, -2590, 27]],
+			"about": "From the western end of the Frostspine to the Gloam."
+		},
+		{
+			"id": "hazel", "type": "river", "name": "The Hazel", "source": [-2580, -1190], "valley": 500,
+			"course": [[-2580, -1190, 74], [-2960, -220, 68], [-3100, 300, 62], [-3770, 320, 50], [-4340, 830, 34], [-5220, 1140, 16], [-6200, 1030, 0]],
+			"about": "From below the Elder Hills, round the south of the Western Crags, to the west coast."
+		},
+		{
+			"id": "crag_beck", "type": "river", "name": "Crag Beck", "source": [-4560, -770],
+			"joins": "hazel",
+			"about": "From the Western Crags to the Hazel."
+		},
+		{
+			"id": "linnet_brook", "type": "river", "name": "Linnet Brook", "source": [-2700, 350],
+			"joins": "hazel",
+			"about": "From the Brook Hills to the Hazel."
+		},
+		{
+			"id": "sedge", "type": "river", "name": "The Sedge", "source": [-4430, 3270], "valley": 500,
+			"course": [[-4430, 3270, 56], [-4660, 3880, 38], [-4450, 4690, 22], [-4510, 5180, 9], [-4570, 6090, 0]],
+			"about": "From the Goldmead to the south-west coast."
+		},
+		{
+			"id": "rush_brook", "type": "river", "name": "Rush Brook", "source": [-5500, 4040], "valley": 400,
+			"joins": "sedge",
+			"course": [[-5500, 4040, 34], [-5180, 4550, 25], [-4750, 4930, 15], [-4480, 5190, 8]],
+			"about": "From the hills of the south-west coast to the Sedge."
+		},
+		{
+			"id": "lapwing_brook", "type": "river", "name": "Lapwing Brook", "source": [-3700, 3370], "valley": 400,
+			"joins": "sedge",
+			"course": [[-3700, 3370, 48], [-3770, 3930, 31], [-4050, 4550, 24], [-4430, 4860, 17]],
+			"about": "From the southern Goldmead to the Sedge."
+		},
+		{
+			"id": "rime", "type": "river", "name": "The Rime", "source": [3040, -5010], "valley": 500,
+			"course": [[3040, -5010, 360], [3440, -5310, 60], [4010, -5750, 28], [3680, -6220, 12], [3510, -6810, 0]],
+			"about": "From the Frostspine through the Northfirs to the north coast."
+		},
+		{
+			"id": "larch_beck", "type": "river", "name": "Larch Beck", "source": [4110, -4920], "valley": 400,
+			"joins": "rime",
+			"course": [[4110, -4920, 90], [4180, -5210, 55], [4150, -5570, 28], [3890, -5970, 18]],
+			"about": "From the Northfirs to the Rime."
+		},
+		{
+			"id": "skerry_water", "type": "river", "name": "The Skerry Water", "source": [370, -4830], "valley": 400,
+			"course": [[370, -4830, 380], [440, -5460, 170], [510, -5830, 20], [830, -6240, 0]],
+			"about": "From the high valleys of the Frostspine to the bight in the north coast."
+		},
+		{
+			"id": "hoarwash", "type": "river", "name": "The Hoarwash", "source": [-2310, -5040], "valley": 400,
+			"course": [[-2310, -5040, 340], [-2180, -5720, 62], [-2240, -6290, 14], [-2530, -6680, 0]],
+			"about": "From the Frostspine to the north-west coast."
+		},
+		{
+			"id": "slate_river", "type": "river", "name": "The Slate River", "source": [5080, -2740], "valley": 500,
+			"course": [[5080, -2740, 250], [5290, -2480, 130], [5650, -2310, 42], [6130, -1990, 24], [6450, -1840, 9], [7240, -2120, 0]],
+			"about": "From the Ironback to the east coast."
+		},
+		{
+			"id": "anvil_beck", "type": "river", "name": "Anvil Beck", "source": [5180, -1340],
+			"joins": "slate_river",
+			"about": "From the Ironback to the Slate River."
+		},
+		{
+			"id": "tansy_beck", "type": "river", "name": "Tansy Beck", "source": [5080, -3430], "valley": 400,
+			"joins": "slate_river",
+			"course": [[5080, -3430, 150], [5590, -3010, 24], [5830, -2630, 20], [6140, -2030, 16]],
+			"about": "From the foot of the Ironback to the Slate River."
+		},
+		{
+			"id": "verdigris", "type": "river", "name": "The Verdigris", "source": [4890, 1830], "valley": 700,
+			"ships_from": [5720, 2920], "ship_width": [105, 125],
+			"course": [
+				[4890, 1830, 430], [5340, 1930, 56], [5520, 2090, 32], [5620, 2480, 16.5], [5720, 2920, 9], [5840, 3200, 7.8], [5950, 3650, 6.8], [5980, 4190, 5.7],
+				[6170, 4590, 4.6], [5880, 4980, 3.6], [5310, 5420, 2.8], [4920, 5840, 2.0], [4600, 5900, 1.3], [4420, 6220, 0.8], [4180, 6400, 0.4], [3910, 6670, 0]
+			],
+			"about": "The river of the south-east: out of the Ironback, round the Ochre Waste, and to the sea behind the cape. Ships can sail the half of it. The copper in its springs gives it its name."
+		},
+		{
+			"id": "cinder_beck", "type": "river", "name": "Cinder Beck", "source": [4900, 2500], "valley": 450,
+			"joins": "verdigris",
+			"course": [[4900, 2500, 85], [5180, 2580, 32], [5290, 2910, 20], [5690, 2970, 9]],
+			"about": "From the southern end of the Ironback, past the edge of the Ochre Waste, to the Verdigris."
+		},
+		{
+			"id": "rust_beck", "type": "river", "name": "Rust Beck", "source": [5770, 1280], "valley": 350,
+			"joins": "verdigris",
+			"course": [[5770, 1280, 140], [5870, 1700, 27], [5830, 2140, 19], [5670, 2680, 11]],
+			"about": "From the eastern spur of the Ironback to the Verdigris."
+		},
+		{
+			"id": "gannet_brook", "type": "river", "name": "Gannet Brook", "source": [6390, 4060], "valley": 350,
+			"joins": "verdigris",
+			"course": [[6390, 4060, 20], [6390, 4330, 12], [6200, 4420, 5]],
+			"about": "From the low hills of the south-east coast to the Verdigris."
+		},
+		{
+			"id": "southing_brook", "type": "river", "name": "The Southing", "source": [2760, 5040], "valley": 450,
+			"joins": "verdigris",
+			"course": [[2760, 5040, 28], [3470, 5490, 20], [3980, 5950, 8], [4270, 6350, 0.6]],
+			"about": "From the south-western edge of the Ochre Waste to the mouth of the Verdigris."
 		}
 	]
 }

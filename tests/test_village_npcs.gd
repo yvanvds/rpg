@@ -124,7 +124,7 @@ func test_marta_elowen_and_brannoc_are_on_the_base_body_and_fizzwick_on_kaykit()
 	var fizzwick := _spawner.get_npc("fizzwick")
 	assert_false(NpcBody.has_body(fizzwick.sheet), "Fizzwick is a gnome: no body yet")
 	assert_eq(fizzwick.get_node("Visual/Model").scene_file_path, "%s/Rogue.glb" % NpcBody.MODEL_DIR)
-	assert_true(fizzwick.equipment.is_empty())
+	assert_eq(fizzwick.equipment.worn().keys(), Equipment.UNDER_SLOTS, "no gear")
 	var marta := _spawner.get_npc("marta")
 	assert_eq(CharacterGear.worn(marta.get_node("Visual/Model")).get("head"), GearPiece.find("headscarf"),
 			"Marta wears her red headscarf")
@@ -133,7 +133,7 @@ func test_marta_elowen_and_brannoc_are_on_the_base_body_and_fizzwick_on_kaykit()
 
 ## [param model] is [param npc]'s base body: baked to the sheet's body, with
 ## each item of its equipment on as its gear piece, in the item's colours,
-## and nothing else.
+## the plain underwear where its sheet names none, and nothing else.
 func _assert_on_base_body(npc: Npc, model: Node, sheet: Dictionary) -> void:
 	var id := npc.npc_id
 	assert_true(NpcBody.is_base_body(model), "%s is on the base body" % id)
@@ -145,8 +145,8 @@ func _assert_on_base_body(npc: Npc, model: Node, sheet: Dictionary) -> void:
 	var body_mesh: MeshInstance3D = model.find_child("Body", true, false)
 	assert_eq(body_mesh.mesh.get_blend_shape_count(), 0, "%s's mesh is baked: no blend shapes" % id)
 	var worn := CharacterGear.worn(model)
-	var equipment: Dictionary = sheet.body.get("equipment", {})
-	assert_eq(worn.keys().size(), equipment.size(), "%s wears exactly its sheet's gear" % id)
+	var equipment: Dictionary = sheet.body.get("equipment", {}).merged(Equipment.UNDERWEAR)
+	assert_eq(worn.keys().size(), equipment.size(), "%s wears exactly its sheet's gear, and underwear" % id)
 	for slot: String in equipment:
 		var item := npc.equipment.get_item(slot)
 		assert_not_null(item, "%s's %s is in its equipment" % [id, slot])

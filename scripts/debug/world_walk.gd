@@ -314,6 +314,10 @@ func _read_places() -> void:
 		_lakes[lake.id] = lake.level
 	for river: Dictionary in waters.get("rivers", []):
 		_rivers[river.id] = river.points
+	# Of the brooks (#291) those with a name.
+	for brook: Dictionary in waters.get("streams", []):
+		if brook.name != "":
+			_layout[brook.id] = brook.merged({"type": "brook", "at": brook.half})
 	if _layout.is_empty():
 		_layout["middle"] = {"id": "middle", "name": "The Middle", "at": [0, 0]}
 	for place: String in GroundPlaces.PLACES:
@@ -321,7 +325,7 @@ func _read_places() -> void:
 
 
 ## Where to stand to see the place [param id], and what to look at from there: the
-## highest peak of a range, the shore of a lake or a coast, the bank of a river, and
+## highest peak of a range, the shore of a lake or a coast, the bank of a river or a brook, and
 ## else the middle.
 func _view_of(id: String) -> Array[Vector2]:
 	var place: Dictionary = _layout[id]
@@ -339,6 +343,10 @@ func _view_of(id: String) -> Array[Vector2]:
 			var on := Vector2(line[mini(half + 8, line.size() - 1)][0], line[mini(half + 8, line.size() - 1)][1])
 			# The last of a point's numbers is how far from there the ground is dry.
 			return [here + (on - here).normalized().orthogonal() * (line[half][-1] + 2.0), on]
+		"brook":
+			var halfway := Vector2(place.half[0], place.half[1])
+			var down := (Vector2(place.end[0], place.end[1]) - halfway).normalized()
+			return [halfway + down.orthogonal() * (place.width[1] / 2.0 + 2.5), halfway + down * 2.0]
 		"mountains":
 			return [_highest(place), Vector2.ZERO]
 		"pass":

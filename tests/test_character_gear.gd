@@ -151,7 +151,7 @@ func test_a_soft_piece_is_baked_with_the_body_and_still_animates() -> void:
 
 func test_a_piece_hides_exactly_its_zones() -> void:
 	var body := _mesh("Body")
-	var underwear := _mesh("Underwear")
+	CharacterGear.wear_underwear(_model)
 	for id in PIECES:
 		var piece := GearPiece.find(id)
 		assert_true(CharacterGear.wear(_model, piece))
@@ -161,7 +161,9 @@ func test_a_piece_hides_exactly_its_zones() -> void:
 				expected.append(part)
 		var mask := CharacterGear.zone_mask(expected)
 		assert_eq(body.get_instance_shader_parameter(&"hidden_zones"), mask, "%s hides %s" % [id, expected])
-		assert_eq(underwear.get_instance_shader_parameter(&"hidden_zones"), mask, "on the underwear too")
+		for slot in GearPiece.UNDER_SLOTS:
+			assert_eq(CharacterGear.piece_mesh(_model, slot).get_instance_shader_parameter(&"hidden_zones"), mask,
+					"on the underwear too")
 		CharacterGear.take_off(_model, piece.slot)
 		assert_eq(body.get_instance_shader_parameter(&"hidden_zones"), 0, "%s off: all shown" % id)
 	# Two pieces: both pieces' zones.

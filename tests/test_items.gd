@@ -7,7 +7,7 @@ extends GutTest
 
 const WorldDataScript := preload("res://scripts/world/world_data.gd")
 const BASE_TYPE_IDS: Array[String] = ["blade", "spear", "hammer", "staff", "gauntlet", "goggles", "amulet",
-	"potion", "gadget", "tool", "trinket", "food", "jerkin", "breastplate", "cap", "headscarf",
+	"potion", "gadget", "tool", "trinket", "food", "jerkin", "breastplate", "chest_band", "drawers", "cap", "headscarf",
 	"helmet", "great_helm"]
 ## Worn base type -> [slot, gear piece].
 const WORN := {
@@ -15,6 +15,7 @@ const WORN := {
 	"jerkin": ["chest", "leather_jerkin"],
 	"breastplate": ["chest", "iron_breastplate"], "cap": ["head", "cap"], "headscarf": ["head", "headscarf"], "helmet": ["head", "open_helmet"],
 	"great_helm": ["head", "full_helm"],
+	"chest_band": ["under_top", "linen_chest_band"], "drawers": ["under_bottom", "linen_drawers"],
 }
 
 var _world: WorldDataScript

@@ -4,6 +4,8 @@
 //
 //     varying float mirrored;   // SPECULAR again.
 //     varying vec3 sky_tint;    // What ALBEDO was multiplied with for the sky's light alone (1 for nothing).
+//
+// With THIN_SKIN defined, light also comes through it, as much as its varying light_through says.
 
 // How warm the edge of the sun's shadow is, for skin.
 uniform float shadow_warmth : hint_range(0.0, 1.0) = 0.0;
@@ -15,6 +17,13 @@ uniform float sheen_power : hint_range(1.0, 8.0) = 4.0;
 // down_night times as much: dark skin was nearly black then (#317).
 uniform float down_strength : hint_range(0.0, 0.1) = 0.0;
 uniform float down_night : hint_range(1.0, 40.0) = 20.0;
+
+#ifdef THIN_SKIN
+// What comes through where the skin is thin, for a light behind it: the colour of blood. The shader sets the
+// varying light_through, 0 to 1.
+uniform vec3 through_color = vec3(1.0, 0.32, 0.18);
+uniform float through_strength : hint_range(0.0, 2.0) = 0.22;
+#endif
 
 void light() {
 	vec3 light = painterly_light(LIGHT_COLOR, LIGHT_IS_DIRECTIONAL, SPECULAR_AMOUNT) / sky_tint;
@@ -31,6 +40,13 @@ void light() {
 		vec3 sheen = sheen_color.rgb * sheen_strength * edge_on * (1.0 - METALLIC);
 		DIFFUSE_LIGHT += light * shadow * (painterly_lit(n_dot_l, reach) + sheen);
 		DIFFUSE_LIGHT += painterly_gi_fill(light, LIGHT_IS_DIRECTIONAL);
+#ifdef THIN_SKIN
+		if (light_through > 0.0) {
+			float behind = clamp(0.25 - 0.75 * n_dot_l, 0.0, 1.0) * mix(0.45, 1.0, clamp(-dot(VIEW, LIGHT), 0.0, 1.0));
+			DIFFUSE_LIGHT += light * painterly_glint(ATTENUATION, LIGHT_IS_DIRECTIONAL) * through_color
+					* (through_strength * light_through * behind);
+		}
+#endif
 		vec3 f0 = mix(vec3(0.16 * mirrored * mirrored), ALBEDO, METALLIC);
 		SPECULAR_LIGHT += light * painterly_glint(ATTENUATION, LIGHT_IS_DIRECTIONAL)
 				* painterly_highlight(NORMAL, LIGHT, VIEW, ROUGHNESS, f0);

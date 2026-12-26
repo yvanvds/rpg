@@ -81,7 +81,7 @@ const GI := {
 	"high": [RenderingServer.ENV_SDFGI_RAY_COUNT_32, false, RenderingServer.VOXEL_GI_QUALITY_HIGH],
 	"ultra": [RenderingServer.ENV_SDFGI_RAY_COUNT_64, false, RenderingServer.VOXEL_GI_QUALITY_HIGH],
 }
-## Light under the skin -> how finely the renderer spreads it (painterly.gdshader).
+## Light under the skin -> how finely the renderer spreads it (painterly_skin.gdshader).
 const SKIN_LIGHT := {"off": RenderingServer.SUB_SURFACE_SCATTERING_QUALITY_DISABLED,
 	"low": RenderingServer.SUB_SURFACE_SCATTERING_QUALITY_LOW, "medium": RenderingServer.SUB_SURFACE_SCATTERING_QUALITY_MEDIUM,
 	"high": RenderingServer.SUB_SURFACE_SCATTERING_QUALITY_HIGH}
@@ -106,7 +106,7 @@ const ENVIRONMENT_IDS: Array[String] = ["gi", "ssao", "ssil", "ssr", "volumetric
 const SUN_IDS: Array[String] = ["shadows"]
 const VIEWPORT_IDS: Array[String] = ["render_scale", "upscaler", "msaa", "screen_aa", "lod", "shadows"]
 const RENDERER_IDS: Array[String] = ["gi", "gi_quality", "ssao", "ssil", "ssr", "contact_shadows",
-	"volumetric_fog", "skin_light", "msaa", "shadows"]
+	"volumetric_fog", "skin_light", "skin_detail", "msaa", "shadows"]
 
 ## Where a light or viewport keeps the values its scene gave it.
 const AUTHORED := &"graphics_authored"
@@ -285,6 +285,9 @@ func _apply_renderer(ids: Array[String]) -> void:
 	if "skin_light" in ids:
 		var skin: int = SKIN_LIGHT[settings.get_value("skin_light")]
 		_tell("skin_light", skin, RenderingServer.sub_surface_scattering_set_quality.bind(skin))
+	if "skin_detail" in ids:
+		var detail := 1.0 if settings.get_value("skin_detail") else 0.0
+		_tell("skin_detail", detail, RenderingServer.global_shader_parameter_set.bind(&"skin_detail", detail))
 	if "msaa" in ids:
 		var samples: int = MSAA_SAMPLES[settings.get_value("msaa")]
 		_tell("msaa_samples", samples, RenderingServer.global_shader_parameter_set.bind(&"msaa_samples", samples))

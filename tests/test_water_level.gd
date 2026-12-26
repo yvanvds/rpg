@@ -74,6 +74,28 @@ func test_how_a_river_lies_how_wide_it_is_and_how_far_from_the_sea() -> void:
 	assert_almost_eq(here.normal, Vector3(-0.05, 1, 0).normalized(), Vector3.ONE * 0.001)
 
 
+## Where a brook comes to a river (#291), the mesh of either goes on under that of the other.
+func test_the_highest_of_two_rivers_counts() -> void:
+	_add(Vector3(20, 0, 0), Vector2(40, 6), 5.0, 5.0, Vector2(-1, 0), Vector2(-1, 0))
+	_add(Vector3(20, 0, 0), Vector2(40, 6), 4.0, 8.0, Vector2(0, 2), Vector2(0, 2))
+	var here := _water.at(Vector3(22, 0, 3))
+	assert_almost_eq(here.surface, 5.0, 0.001)
+	assert_almost_eq(here.current, Vector3(-1, 0, 0), Vector3.ONE * 0.001)
+	here = _water.at(Vector3(50, 0, 3))
+	assert_almost_eq(here.surface, 7.0, 0.001)
+	assert_almost_eq(here.current, Vector3(0, 0, 2), Vector3.ONE * 0.001)
+
+
+func test_water_is_found_all_over_a_mesh_and_far_from_the_middle() -> void:
+	# From one square of WaterLevel.SQUARE metres into the next ones, on both sides of 0.
+	_add(Vector3(-300, 0, -900), Vector2(900, 1000), 80.0, 80.0)
+	for at: Vector3 in [Vector3(-299, 0, -899), Vector3(599, 0, 99), Vector3(-1, 0, -1), Vector3(520, 0, -520)]:
+		assert_not_null(_water.at(at), str(at))
+		assert_true(_water.may_be_in(Rect2(at.x, at.z, 1, 1), 0.0), str(at))
+	assert_null(_water.at(Vector3(-301, 0, 0)))
+	assert_false(_water.may_be_in(Rect2(610, 0, 5, 5), 0.0))
+
+
 func test_the_sea_goes_up_and_down() -> void:
 	assert_null(_water.at(Vector3(-100, 0, 0)), "a world without a sea")
 	_water.sea_level = 0.0
@@ -85,6 +107,9 @@ func test_the_sea_goes_up_and_down() -> void:
 
 	var material: ShaderMaterial = load(SEA).duplicate()
 	_water.sea_material = material
+	var river := ShaderMaterial.new()
+	river.shader = load("res://scenes/world/water.gdshader")
+	_water.river_materials = [river]
 	var highest := 0.0
 	var lowest := 0.0
 	var at_shore := 0.0
@@ -108,6 +133,7 @@ func test_the_sea_goes_up_and_down() -> void:
 	_water._process(0.05)
 	assert_between(_water.time, 59.949, 60.001, "a frame shows it between the last two steps")
 	assert_almost_eq(float(material.get_shader_parameter("swell_time")), _water.time, 0.001, "the shader has the same time")
+	assert_eq(river.get_shader_parameter("swell_time"), material.get_shader_parameter("swell_time"), "and the mouths of the rivers")
 	assert_eq(_water.at(Vector3(-2000, 0, 0)).depth(), INF, "no bottom out there")
 
 

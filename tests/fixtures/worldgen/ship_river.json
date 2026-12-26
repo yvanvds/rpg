@@ -1,0 +1,37 @@
+{
+	"_comment": "A river for ships for tests/assets/test_worldgen.gd: with a delta of three arms and a tributary on each side, 8 km across.",
+	"size": 8192,
+	"sea_level": 0,
+	"seed": 11,
+	"rock_above": 430,
+	"snow_above": 640,
+	"fixed_points": [
+		{"id": "quay", "name": "Quay", "at": [500, 300]}
+	],
+	"features": [
+		{"id": "island", "type": "coast", "name": "Island", "height": 95, "center": [0, 0], "radius": 3000},
+		{"id": "spine", "type": "mountains", "name": "Spine", "width": 1600, "height": 700, "line": [[-1200, -1700], [1200, -1700]]},
+		{"id": "fens", "type": "marsh", "name": "Fens", "height": 2, "outline": [[-300, 1500], [300, 1500], [1500, 2900], [0, 3400], [-1500, 2900]]},
+		{
+			"id": "main", "type": "river", "name": "Main", "source": [0, -1500], "valley": 600,
+			"course": [[0, -1500, 200], [100, -800, 30], [-100, 0, 6], [0, 800, 4], [0, 1700, 2.2], [0, 2400, 1], [0, 3400, 0]],
+			"ships_from": [-100, 0], "ship_width": [110, 150]
+		},
+		{
+			"id": "west_arm", "type": "river", "name": "West Arm", "source": [0, 1650], "valley": 300, "arm_of": "main", "share": 0.25,
+			"course": [[0, 1650, 2.2], [-550, 2100, 1.2], [-900, 3000, 0]]
+		},
+		{
+			"id": "east_arm", "type": "river", "name": "East Arm", "source": [0, 1800], "valley": 300, "arm_of": "main", "share": 0.2,
+			"course": [[0, 1800, 2], [550, 2200, 1.1], [900, 3000, 0]]
+		},
+		{
+			"id": "west_beck", "type": "river", "name": "West Beck", "source": [-1500, -300], "valley": 300, "joins": "main",
+			"course": [[-1500, -300, 40], [-800, 200, 15], [-50, 500, 4]]
+		},
+		{
+			"id": "east_beck", "type": "river", "name": "East Beck", "source": [1500, 500], "valley": 300, "joins": "main",
+			"course": [[1500, 500, 40], [800, 900, 12], [0, 1100, 3]]
+		}
+	]
+}

@@ -95,6 +95,7 @@ func _build(world: String) -> void:
 			_region(Vector2i(rx, rz)).save(_scratch(world.path_join("terrain")).path_join(Terrain3DUtil.location_to_filename(Vector2i(rx, rz))))
 	_write(world.path_join("terrain/terrain.json"), {"spacing": SPACING, "region_size": SIZE, "regions": 4, "sea_level": 0.0, "ground": "small", "grounds": GroundMix.grounds()})
 	_write(world.path_join("ground/water.json"), {"river_columns": ["x", "z", "level", "width", "depth", "bank"], "lakes": [{"id": "mere", "level": LAKE_LEVEL}],
+			"streams": [{"id": "rill_brook", "name": "Rill Brook", "width": [0.4, 1.4], "half": [40, 200, 20], "end": [140, 200, 15]}, {"id": "brook_1_2", "name": ""}],
 			"rivers": [{"id": "beck", "points": range(-500, 200, 10).map(func(x: int) -> Array: return [x, RIVER_Z, RIVER_LEVEL, 20, 1.5, 12.6])}]})
 	_write("layout.json", {"fixed_points": [{"id": "village", "name": "Village", "at": [-60, 40]}], "features": [
 		{"id": "land", "type": "coast", "name": "Land", "center": [200, 0], "radius": 500},
@@ -107,7 +108,9 @@ func _build(world: String) -> void:
 	# The lake and the river, each as one square of water.
 	var file := FileAccess.open(_scratch(world.path_join("water/water.bin")), FileAccess.WRITE)
 	var meshes := []
-	for water: Array in [[Rect2(LAKE.x - 100, LAKE.y - 100, 200, 200), LAKE_LEVEL, Vector2.ZERO], [Rect2(-500, RIVER_Z - 20, 700, 40), RIVER_LEVEL, Vector2(RIVER_SPEED, 0)]]:
+	for water: Array in [[Rect2(LAKE.x - 100, LAKE.y - 100, 200, 200), LAKE_LEVEL, Vector2.ZERO], [Rect2(-500, RIVER_Z - 20, 700, 40), RIVER_LEVEL, Vector2(RIVER_SPEED, 0)],
+			# And a brook, that goes on under the lake.
+			[Rect2(LAKE.x - 1, LAKE.y - 1, 2, 2), LAKE_LEVEL - 0.1, Vector2.RIGHT]]:
 		var over: Rect2 = water[0]
 		meshes.append({"at": [over.position.x, over.position.y], "vertices": 4, "triangles": 2})
 		var corners := PackedVector3Array([Vector3(0, water[1], 0), Vector3(over.size.x, water[1], 0), Vector3(over.size.x, water[1], over.size.y), Vector3(0, water[1], over.size.y)])
@@ -115,7 +118,7 @@ func _build(world: String) -> void:
 		file.store_buffer(corners.to_byte_array() + up.to_byte_array() + PackedVector2Array([water[2], water[2], water[2], water[2]]).to_byte_array()
 				+ COURSE.to_byte_array() + PackedInt32Array([0, 1, 2, 0, 2, 3]).to_byte_array())
 	file.close()
-	_write(world.path_join("water/water.json"), {"ground": "small", "vertex": ["place", "normal", "flow", "to_sea", "width", "depth"], "meshes": meshes})
+	_write(world.path_join("water/water.json"), {"ground": "small", "vertex": ["place", "normal", "flow", "to_sea", "width", "depth"], "meshes": meshes.slice(0, 2), "brooks": meshes.slice(2)})
 
 
 func _region(place: Vector2i) -> Terrain3DRegion:
@@ -231,10 +234,13 @@ func test_there_is_no_height_in_a_hole_nor_outside_the_regions() -> void:
 func test_every_kind_of_place_can_be_reached() -> void:
 	_open("mere")
 	var player: Player = _walk.player
-	assert_eq(_walk.place_ids().slice(0, 7), ["village", "land", "tops", "wood", "gap", "mere", "beck"])
+	assert_eq(_walk.place_ids().slice(0, 8), ["village", "land", "tops", "wood", "gap", "mere", "beck", "rill_brook"])
 	assert_between(player.global_position.y, LAKE_LEVEL + 0.9, LAKE_LEVEL + 3.0, "on the shore of the lake")
 	assert_lt(Vector2(player.global_position.x, player.global_position.z).distance_to(LAKE), 100.0)
-	assert_eq(_walk.water.get_child_count(), 2)
+	assert_eq(_walk.water.get_child_count(), 3)
+	var brook: MeshInstance3D = _walk.water.get_child(2)
+	assert_eq([brook.mesh.surface_get_material(0).resource_path, brook.visibility_range_end, brook.layers], [BuiltWater.BROOK_MATERIAL, BuiltWater.BROOKS_END, BuiltWater.LAYER])
+	assert_eq(_walk.water.get_child(0).visibility_range_end, 0.0, "a lake is drawn however far it is")
 	var box: AABB = _walk.water.get_child(0).global_transform * _walk.water.get_child(0).get_aabb()
 	assert_eq(_walk.water.get_child(0).mesh.surface_get_arrays(0)[Mesh.ARRAY_CUSTOM0], COURSE, "far from the sea, and how wide and deep")
 	assert_almost_eq(box.position, Vector3(LAKE.x - 100, LAKE_LEVEL, LAKE.y - 100), Vector3.ONE * 0.01, "its water is at its level")
@@ -243,6 +249,8 @@ func test_every_kind_of_place_can_be_reached() -> void:
 	assert_lt(Vector2(player.global_position.x, player.global_position.z).distance_to(PEAK), 12.0, "on the peak")
 	assert_true(_walk.go_to("beck"))
 	assert_between(absf(player.global_position.z - RIVER_Z), 13.0, 16.0, "on the bank of the river")
+	assert_true(_walk.go_to("rill_brook"))
+	assert_almost_eq(absf(player.global_position.z - 200.0), 3.2, 0.01, "on the bank of the brook, halfway")
 	assert_true(_walk.go_to("land"))
 	assert_between(player.global_position.y, 1.0, 5.0, "by the sea")
 	assert_true(_walk.go_to("wood"))
@@ -309,7 +317,7 @@ func test_where_the_water_is() -> void:
 	var level: WaterLevel = _walk.player.water
 	var here := level.at(Vector3(LAKE.x, 0, LAKE.y))
 	assert_eq(here.kind, WaterLevel.LAKE)
-	assert_almost_eq(here.surface, LAKE_LEVEL, 0.001)
+	assert_almost_eq(here.surface, LAKE_LEVEL, 0.001, "and not that of the brook that ends in it")
 	assert_almost_eq(here.depth(), 4.0, 0.05)
 	here = level.at(Vector3(-300, 0, RIVER_Z))
 	assert_eq(here.kind, WaterLevel.RIVER)
@@ -339,7 +347,8 @@ func test_the_waves_are_those_of_the_shader() -> void:
 	# The rest of the sum, line for line: change scripts/world/water_level.gd with these.
 	for line: String in ["at += 3.0 * sin(at.yx * 0.031 + vec2(0.0, 1.7)) + 1.3 * sin(at.yx * 0.083 + vec2(2.1, 0.4));",
 			"float phase = dot(at, WAVE[i].xy) * k - swell_time * sqrt(9.8 * k);", "return sum * swell;",
-			"calm = mix(swell_at_shore, 1.0, smoothstep(0.0, swell_whole_at, sea_level - ground_at(place.xz)));"]:
+			"return mix(swell_at_shore, 1.0, smoothstep(0.0, swell_whole_at, depth));",
+			"calm = swell_over(sea_level - ground_at(place.xz));"]:
 		assert_string_contains(code, line)
 	for id: String in ["swell", "swell_at_shore", "swell_whole_at"]:
 		assert_not_null(sea.get_shader_parameter(id), "%s is in the material, where the helper reads it" % id)
@@ -461,7 +470,7 @@ func test_the_grounds_lie_there_and_have_their_places() -> void:
 	_open("-60,40")
 	assert_eq(_walk.problem, "")
 	var ids: Array = _walk.place_ids()
-	assert_eq(ids.slice(7), GroundPlaces.PLACES.keys().map(func(place: String) -> String: return "ground_" + place), "behind those of the layout")
+	assert_eq(ids.slice(8), GroundPlaces.PLACES.keys().map(func(place: String) -> String: return "ground_" + place), "behind those of the layout")
 	assert_eq(ids[0], "village")
 	var material: Terrain3DMaterial = _walk.terrain.material
 	assert_eq(material.resource_path, GroundMix.MATERIAL)
@@ -1023,9 +1032,9 @@ func test_a_place_is_picked_from_the_list() -> void:
 	assert_true(window.is_open())
 	assert_false(_walk.player.controls_enabled)
 	var rows: Array[BvListRow] = _walk.get_places_list().get_rows()
-	assert_eq(rows.slice(0, 7).map(func(row: BvListRow) -> String: return row.title), ["Village", "Land", "Tops", "Wood", "Gap", "Mere", "Beck"])
+	assert_eq(rows.slice(0, 8).map(func(row: BvListRow) -> String: return row.title), ["Village", "Land", "Tops", "Wood", "Gap", "Mere", "Beck", "Rill Brook"])
 	assert_eq(rows[2].meta, "Mountains")
-	assert_eq([rows[7].title, rows[7].meta], ["Beach", "Ground"])
+	assert_eq([rows[8].title, rows[8].meta], ["Beach", "Ground"])
 	assert_true(rows[0].row_selected, "where the player is")
 	_walk.get_places_list().activated.emit(2)
 	assert_false(window.is_open())

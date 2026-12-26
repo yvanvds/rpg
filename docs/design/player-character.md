@@ -45,7 +45,7 @@ an NPC of another race (Fizzwick, a gnome) is still a KayKit character (see
 [Art direction](art-direction.md)).
 
 - **One parametric base body** for every humanoid: an MPFB (MakeHuman's
-  Blender add-on) human, whose core assets are CC0, in underwear, on **one
+  Blender add-on) human, whose core assets are CC0, on **one
   game rig** with one animation set. Built (#35) by
   [`tools/blender/build_base_body.py`](../../tools/blender/build_base_body.py)
   with the headless Blender and MPFB toolchain (#34; see
@@ -59,15 +59,18 @@ an NPC of another race (Fizzwick, a gnome) is still a KayKit character (see
     simpler nose and mouth. The weights are in the script's `STYLE_TARGETS`.
   - **Parts**: the body, low-poly eyes, eyebrows (eyebrow001), eyelashes
     (eyelashes01) and the inside of the mouth (teeth_base and tongue01, as one part)
-    from the CC0 MakeHuman system assets, and simple underwear
-    (a band top and shorts) cut from the body's own faces by the script, so
-    it carries the body's UVs and weights. Hair and beards are separate
+    from the CC0 MakeHuman system assets. Hair and beards are separate
     pieces ([Hair and beards](hair.md)). The look is in
     [Art direction](art-direction.md).
+  - **Underwear** is clothing, not part of the body (#299): two pieces of
+    [gear](gear.md#underwear) that every character starts with. Where they
+    lie, the body's surface is smooth and without anatomical detail
+    (`make_plain()`, and the same places of the skin's textures in
+    `build_skin.py`), in every shape. It is not modelled further.
   - **Rig**: MPFB's game-engine rig (53 bones), exported at 1 unit = 1 m
     facing +Z, and a bone for each eye under the head, which only the eyes'
     own skin uses: what is worn keeps the 53. Every part carries the slider
-    blend shapes below; all but the eyes and the underwear also carry the
+    blend shapes below; all but the eyes also carry the
     expressions ([Faces that move](#faces-that-move)).
 - **Body and face sliders** are blend shapes on that body (#36), defined as
   data in [`data/characters/sliders.json`](../../data/characters/sliders.json)
@@ -148,7 +151,7 @@ an NPC of another race (Fizzwick, a gnome) is still a KayKit character (see
     cranium as a uniform scale about the head joint plus an offset, and
     writes it to `blend_shapes.json` as the shape's `head` entry. A helmet
     follows the bone scale and the sum of those fits (see [Gear](gear.md)).
-  - **Body zones**: the build script tags every body and underwear vertex
+  - **Body zones**: the build script tags every body vertex
     with a zone in its vertex colour's alpha, as `(index + 0.5) / 16`. The
     zones are head, face, ears, neck, torso, hips, shoulders, upper arms,
     forearms, hands, thighs, shins and feet. The eyes, brows and lashes have
@@ -386,6 +389,19 @@ an NPC of another race (Fizzwick, a gnome) is still a KayKit character (see
 ![Walk frames of a random appearance: the knees bend where its long legs have them](../images/character_sliders_walk.jpg)
 ![One face with brown and with blue eyes: the eye colour changes the irises only](../images/eye_colors.jpg)
 
+## The skin
+
+How the skin is made and drawn is in [Art direction](art-direction.md#the-skin). What a character shows of it is set
+by [`CharacterSkin`](../../scripts/characters/character_skin.gd) (#301), per instance, on the body and on the
+[face](#faces-that-move) that is split off it:
+
+- **The form follows the sliders**: muscles show more with the muscle slider and less with weight; bones show more on the
+  thin, and less under muscles. A heavy body is soft. `CharacterAppearance` sets both whenever it shapes a
+  body, so they move with a slider, and nothing is saved for them.
+- **Traces of the world** are four amounts from 0 to 1: wet, mud, sunburn and red with cold. The shader draws all
+  four; so far only wet skin is used by the game. They are not saved.
+- **A swimmer comes out of the water wet**, and dries in patches in about a minute. Wading doesn't wet the skin.
+
 ## Movement and liveliness
 
 **The owner's direction of 2026-12-23 (#280), for the player and the NPCs. Most of it is
@@ -540,6 +556,7 @@ continent, and not yet in the village, whose shallow river they still walk throu
   turned off in the [settings](settings.md) (Controls, "Look down to dive"). Under water
   forward is where the camera looks, up and down too; **Space** comes up, C goes down. Who does
   nothing floats up slowly. There is no breath and no drowning yet.
+- **The skin gets wet**, and dries on land: [The skin](#the-skin).
 - **A river carries the swimmer along**, as fast as it runs there. One of more than 1.4 m/s is
   too strong to swim up, or 2.8 m/s with sprint: walk along the bank instead.
 - **The body**: the library's two swimming clips are made round the surface of the water, so

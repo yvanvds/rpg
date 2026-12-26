@@ -1,8 +1,8 @@
 class_name Equipment
 extends RefCounted
 ## What the player wears (docs/design/items.md): one item in each gear
-## slot, chest, head and weapon (GearPiece.SLOTS). An NPC wears what its
-## sheet gives ([method from_entries]).
+## slot, chest, head and weapon, and the underwear's two (GearPiece.SLOTS). An
+## NPC wears what its sheet gives ([method from_entries]).
 ##
 ## Only an item of a worn base type (one with a "slot" and a "gear" piece in
 ## data/items/base_types.json) goes in, in its base type's slot. Equipping
@@ -18,6 +18,10 @@ extends RefCounted
 ## equipment.unequip(player.inventory, "chest")
 ## [/codeblock]
 ##
+## Everyone starts with plain underwear on ([constant UNDERWEAR],
+## [method wear_underwear]; docs/design/gear.md, "Underwear"). The player may take
+## it off; whoever [member keeps_underwear] may only change it for another.
+##
 ## [method to_dict] and [method load_dict] save and load it (SaveSystem,
 ## the "equipment" section of world.json).
 
@@ -25,16 +29,23 @@ extends RefCounted
 signal changed
 
 const SLOTS := GearPiece.SLOTS
+const UNDER_SLOTS := GearPiece.UNDER_SLOTS
+## The underwear everyone starts with: slot -> item id (data/items/items.json).
+const UNDERWEAR := {"under_top": "linen_chest_band", "under_bottom": "linen_drawers"}
 ## How a refusal for a full pack begins.
 const PACK_FULL_PREFIX := "Your pack is full"
 ## The slots' names, as the player reads them.
-const SLOT_NAMES := {"chest": "Chest", "head": "Head", "weapon": "Weapon"}
+const SLOT_NAMES := {"chest": "Chest", "head": "Head", "weapon": "Weapon",
+	"under_top": "Underwear, top", "under_bottom": "Underwear, bottom"}
 ## How an item of each slot is worn, for its item card.
-const WORN_TEXT := {"chest": "Worn on the body", "head": "Worn on the head", "weapon": "Held in the hand"}
+const WORN_TEXT := {"chest": "Worn on the body", "head": "Worn on the head", "weapon": "Held in the hand",
+	"under_top": "Underwear, on the chest", "under_bottom": "Underwear, on the hips"}
 
 ## The world data base types come from (the WorldData autoload or a loaded
 ## scripts/world/world_data.gd).
 var world: Object
+## Whether its wearer always has underwear on: every NPC, and any character that is not an adult.
+var keeps_underwear := false
 
 ## slot -> Item.
 var _worn := {}
@@ -46,7 +57,8 @@ func _init(world_data: Object = null) -> void:
 
 ## Equipment wearing [param slots] ([code]{slot: item id}[/code], as an NPC
 ## sheet's "body.equipment"), with the items from [param world]. The items
-## come from no pack: an NPC's worn gear is not in its inventory. A slot
+## come from no pack: an NPC's worn gear is not in its inventory. The
+## underwear the sheet leaves out is the plain set. A slot
 ## that is not a gear slot, an unknown item, or an item that is not worn in
 ## that slot is left out, with an error (WorldData reports them in the data).
 static func from_entries(world: Object, slots: Dictionary) -> Equipment:
@@ -59,7 +71,20 @@ static func from_entries(world: Object, slots: Dictionary) -> Equipment:
 			push_error("Equipment: %s is not worn in the %s slot" % [item.id, JSON.stringify(slot)])
 		else:
 			equipment._worn[slot] = item
+	equipment.keeps_underwear = true
+	equipment.wear_underwear()
 	return equipment
+
+
+## Puts the plain underwear in the slots for it that are empty (from no pack).
+func wear_underwear() -> void:
+	var put_on := false
+	for slot: String in UNDERWEAR:
+		if world != null and not _worn.has(slot) and world.has_item(UNDERWEAR[slot]):
+			_worn[slot] = Item.from_data(world, UNDERWEAR[slot])
+			put_on = true
+	if put_on:
+		changed.emit()
 
 
 ## The item worn in [param slot], or null.
@@ -123,6 +148,8 @@ func unequip_problem(inventory: Inventory, slot: String) -> String:
 	var item := get_item(slot)
 	if item == null:
 		return "Nothing is worn there."
+	if keeps_underwear and slot in UNDER_SLOTS:
+		return "The %s stays on." % item.display_name
 	if not inventory.can_add(item):
 		return PACK_FULL_PREFIX + ": make room to take off the %s." % item.display_name
 	return ""
@@ -150,28 +177,41 @@ func clear() -> void:
 
 
 ## The equipment for a save: [code]{"slots": {slot: Item.to_dict()}}[/code].
+## Underwear that was taken off is null: a save from before there was any has
+## no such slot.
 func to_dict() -> Dictionary:
 	var slots := {}
 	for slot in SLOTS:
 		if _worn.has(slot):
 			slots[slot] = (_worn[slot] as Item).to_dict()
+		elif slot in UNDER_SLOTS:
+			slots[slot] = null
 	return {"slots": slots}
 
 
 ## Replaces what is worn with what [method to_dict] saved. A slot that is
 ## not a gear slot, or an item that cannot be read, is skipped with an
-## error; nothing else is checked, so a load never loses an item.
+## error; nothing else is checked, so a load never loses an item. A save that
+## says nothing about the underwear has the plain set on.
 func load_dict(data: Dictionary) -> void:
 	_worn.clear()
+	var taken_off: Array[String] = []
 	var slots: Variant = data.get("slots", {})
 	if slots is Dictionary:
 		for slot: Variant in slots:
 			if not slot in SLOTS:
 				push_error("Equipment: unknown slot %s in the save" % JSON.stringify(slot))
 				continue
+			if slots[slot] == null and slot in UNDER_SLOTS:
+				taken_off.append(slot)
+				continue
 			var item := Item.from_dict(slots[slot])
 			if item != null:
 				_worn[slot] = item
+	for slot: String in UNDERWEAR:
+		if not _worn.has(slot) and (keeps_underwear or not slot in taken_off) and world != null \
+				and world.has_item(UNDERWEAR[slot]):
+			_worn[slot] = Item.from_data(world, UNDERWEAR[slot])
 	changed.emit()
 
 

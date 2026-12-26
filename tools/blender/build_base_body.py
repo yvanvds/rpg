@@ -4,25 +4,26 @@ docs/design/art-direction.md).
     tools/blender/run.sh tools/blender/build_base_body.py [--only base_body] [--force] [--out DIR]
 
 Creates a neutral MPFB human with lightly stylised proportions, on MPFB's
-game-engine rig, with low-poly eyes, eyebrows, eyelashes and simple scripted
-underwear, and writes to assets/characters/base_body/ (or DIR):
+game-engine rig, with low-poly eyes, eyebrows and eyelashes, and writes to
+assets/characters/base_body/ (or DIR). Underwear is worn, as gear is
+(tools/blender/build_underwear.py, #299); the body under it is plain (PLAIN below).
 
-- base_body.glb: the skinned meshes Body, Underwear, Eyes, Eyebrows,
+- base_body.glb: the skinned meshes Body, Eyes, Eyebrows,
   Eyelashes and Mouth (teeth, gums, tongue and a dark lining) on the 53-bone rig, at 1 unit
   = 1 m, facing +Z. The eyes have two bones and a skin of their own on top of
   it, eye_l and eye_r under the head, so they can turn (add_eye_bones()); the
   other meshes' skin does not name them, so gear and hair skinned to the 53
   bones still fit. It carries no
   textures; Godot gives each surface a painterly material
-  (assets/characters/base_body/*.tres, see the .glb.import file). The Body and
-  Underwear carry a per-vertex ambient-occlusion term in their vertex colour,
+  (assets/characters/base_body/*.tres, see the .glb.import file). The Body
+  carries a per-vertex ambient-occlusion term in their vertex colour,
   which the skin shader paints in, and their body zone in its alpha (see
   ZONES below), so the game can hide the zones a gear piece covers.
   Every mesh carries the slider blend shapes (BODY_SLIDERS, FACE_SLIDERS and
   the race extras' RACE_SHAPES below; data/characters/sliders.json maps the
   game's sliders onto them),
   stored as sparse accessors (see fill_sparse_byte_offsets()), and all but
-  the Eyes and the Underwear the expression shapes (EXPRESSIONS below), which
+  the Eyes the expression shapes (EXPRESSIONS below), which
   no slider drives.
 - zones.json: the body zones' names, in the order of their index, and how
   the alpha holds the index.
@@ -135,16 +136,10 @@ PROXIES = {"Eyes": EYES, "Eyebrows": EYEBROWS, "Eyelashes": EYELASHES, "Teeth": 
 MOUTH_PROXIES = ("Teeth", "Tongue")
 EYE_TEXTURE = "eyes/materials/brownlight_eye.png"
 
-# Underwear is cut from the body: the faces that these bones carry most of
-# and whose centres lie between these heights (metres, relative to the named
-# bone's head), pushed out along the normals. Edge vertices this close to one
-# of the heights are moved onto it, so the hems run level.
-UNDERWEAR_OFFSET = 0.006
-UNDERWEAR_HEM_SNAP = 0.03
-BRIEFS = {"bones": {"pelvis", "spine_01", "thigh_l", "thigh_r"},
-          "from": ("thigh_l", -0.13), "to": ("spine_01", 0.03)}
-TOP = {"bones": {"spine_02", "spine_03"},
-       "from": ("spine_03", 0.0), "to": ("spine_03", 0.20)}
+# Where the body is plain, under its underwear (make_plain()): what MakeHuman models within
+# this radius of these points (metres, Blender's axes, on the neutral body) is smoothed away, in
+# every shape. build_skin.py does the same to the skin's textures.
+PLAIN = [((0.106, -0.156, 1.317), 0.027), ((-0.106, -0.156, 1.317), 0.027), ((0.0, -0.02, 0.862), 0.032)]
 
 # Ambient occlusion per vertex: rays per vertex and how far they look.
 AO_RAYS = 64
@@ -167,7 +162,7 @@ IRIS_BRIGHTNESS = 0.8
 # --- Body zones -----------------------------------------------------------------
 #
 # The body is split into zones that a gear piece can hide (docs/design/gear.md):
-# each Body and Underwear vertex carries its zone's index i in its vertex
+# each Body vertex carries its zone's index i in its vertex
 # colour's alpha, as (i + 0.5) / ZONE_LEVELS; an alpha of 1 (the eyes, brows and
 # lashes, which have no vertex colour) is no zone. A vertex's zone is the one
 # whose bones carry most of its weight. The head bone's vertices are split three
@@ -202,7 +197,6 @@ SHOULDER_SHARE = 0.36
 # Material (surface) names; the Godot import maps each to a .tres material.
 MATERIALS = {
     "Body": "body_skin",
-    "Underwear": "underwear",
     "Eyes": "eyes",
     "Eyebrows": "eyebrows",
     "Eyelashes": "eyelashes",
@@ -980,23 +974,23 @@ def check_cranium(basemesh, rig, body, shapes):
           f"by at most {worst * 1000:.2f} mm")
 
 
-def add_shape_keys(parts, shapes):
-    """Adds every slider shape to every part as a shape key. The body and the
-    underwear take the full mesh's offsets through "source_index", the mouth
-    its proxies' (make_mouth()). The Eyes and the Underwear take no
-    expression."""
+def add_shape_keys(parts, shapes, plain):
+    """Adds every slider shape to every part as a shape key. The body takes
+    the full mesh's offsets through "source_index", made [plain] as the body
+    is (make_plain()), the mouth its proxies' (make_mouth()). The Eyes take
+    no expression."""
     for part_name, obj in parts.items():
         mesh = obj.data
-        if part_name in ("Body", "Underwear"):
+        if part_name == "Body":
             source = numpy.empty(len(mesh.vertices), dtype=numpy.int64)
             mesh.attributes["source_index"].data.foreach_get("value", source)
         base = coords(mesh)
         obj.shape_key_add(name="Basis", from_mix=False)
         for name, shape in shapes.items():
-            if shape["group"] == "expression" and part_name in ("Eyes", "Underwear"):
+            if shape["group"] == "expression" and part_name == "Eyes":
                 continue
-            if part_name in ("Body", "Underwear"):
-                offsets = shape["body"][source]
+            if part_name == "Body":
+                offsets = plain(shape["body"][source])
             else:
                 offsets = shape["proxies"][part_name]
             key = obj.shape_key_add(name=name, from_mix=False)
@@ -1286,53 +1280,60 @@ def make_mouth(rig, proxies, shapes, body):
     return mouth
 
 
-def bone_weights(obj, bones):
-    """The summed weight of [bones] on each vertex of a mesh."""
-    groups = {group.index for group in obj.vertex_groups if group.name in bones}
-    return [sum(element.weight for element in vertex.groups if element.group in groups)
-            for vertex in obj.data.vertices]
+def plain_vertices(points):
+    """Which of [points], on the neutral body, are to be plain (PLAIN)."""
+    return numpy.any([numpy.linalg.norm(points - numpy.array(centre), axis=1) < radius
+                      for centre, radius in PLAIN], axis=0)
 
 
-def make_underwear(rig, body):
-    """Copies the body faces of the briefs and the top into a new mesh, pushed
-    out a little, keeping the body's UVs, colours and weights. A face is kept
-    when its centre lies between the part's heights and the part's bones
-    carry most of its weight; the hems are then levelled to those heights."""
-    def height(spec):
-        bone, offset = spec
-        return (rig.matrix_world @ rig.data.bones[bone].head_local).z + offset
-
+def make_plain(body):
+    """What takes the modelled detail off the finished [body] where it is to be plain: a function
+    that turns its vertices, or how far a shape moves them, into those of the surface that bends
+    least between the vertices round it. It is one linear step for them all, so every mix of
+    sliders is as smooth."""
     mesh = body.data
-    keep = set()
-    hems = []
-    for part in (BRIEFS, TOP):
-        low, high = height(part["from"]), height(part["to"])
-        hems += [low, high]
-        weights = bone_weights(body, part["bones"])
-        for polygon in mesh.polygons:
-            weight = sum(weights[i] for i in polygon.vertices) / len(polygon.vertices)
-            if low <= polygon.center.z <= high and weight >= 0.5:
-                keep.add(polygon.index)
+    points = coords(mesh)
+    inside = plain_vertices(points)
+    mesh.calc_loop_triangles()
+    triangles = numpy.empty(len(mesh.loop_triangles) * 3, dtype=numpy.int64)
+    mesh.loop_triangles.foreach_get("vertices", triangles)
+    triangles = triangles.reshape(-1, 3)
+    # The surface's Laplacian, from the triangles within two rings of what moves.
+    near = inside
+    for _ in range(2):
+        grown = near.copy()
+        grown[triangles[near[triangles].any(axis=1)]] = True
+        near = grown
+    counted = near[triangles].all(axis=1)
+    # Round what moves, some vertices have triangles that do not count: their Laplacian does not either.
+    whole = near.copy()
+    whole[triangles[~counted]] = False
+    triangles = triangles[counted]
+    used = numpy.flatnonzero(near)
+    place = numpy.full(len(points), -1)
+    place[used] = numpy.arange(len(used))
+    laplacian = numpy.zeros((len(used), len(used)))
+    areas = numpy.zeros(len(used))
+    for corner in range(3):
+        a, b, c = (triangles[:, (corner + i) % 3] for i in range(3))
+        to_b, to_c = points[b] - points[a], points[c] - points[a]
+        twice = numpy.linalg.norm(numpy.cross(to_b, to_c), axis=1)
+        weight = 0.5 * (to_b * to_c).sum(axis=1) / twice
+        for i, j in ((b, c), (c, b)):
+            numpy.add.at(laplacian, (place[i], place[j]), weight)
+            numpy.add.at(laplacian, (place[i], place[i]), -weight)
+        numpy.add.at(areas, place[a], twice / 6.0)
+    rows = whole[used]
+    bend = laplacian[rows] / numpy.sqrt(areas[rows])[:, None]
+    moves = inside[used]
+    solve = -numpy.linalg.lstsq(bend[:, moves], bend[:, ~moves], rcond=None)[0]
 
-    underwear = body.copy()
-    underwear.data = body.data.copy()
-    underwear.name = underwear.data.name = "Underwear"
-    bpy.context.collection.objects.link(underwear)
-    work = bmesh.new()
-    work.from_mesh(underwear.data)
-    work.faces.ensure_lookup_table()
-    bmesh.ops.delete(work, geom=[f for f in work.faces if f.index not in keep], context="FACES")
-    for vertex in work.verts:
-        if vertex.is_boundary:
-            nearest = min(hems, key=lambda z: abs(z - vertex.co.z))
-            if abs(nearest - vertex.co.z) < UNDERWEAR_HEM_SNAP:
-                vertex.co.z = nearest
-    work.normal_update()
-    for vertex in work.verts:
-        vertex.co += vertex.normal * UNDERWEAR_OFFSET
-    work.to_mesh(underwear.data)
-    work.free()
-    return underwear
+    def plain(values):
+        out = values.copy()
+        out[used[moves]] = solve @ values[used[~moves]]
+        return out
+
+    return plain
 
 
 def body_zones(body, rig, brows):
@@ -1727,13 +1728,14 @@ def main():
     lid_fits = fit_lids(basemesh, body, shapes)
 
     finish_body(basemesh)
+    plain = make_plain(basemesh)
+    set_coords(basemesh.data, plain(coords(basemesh.data)))
     proxies["Mouth"] = make_mouth(rig, proxies, shapes, basemesh.data)
     parts = dict(proxies, Body=basemesh)
     rig.name = rig.data.name = "Armature"
     bake_vertex_ao(parts["Body"], body_zones(parts["Body"], rig, coords(proxies["Eyebrows"].data)))
-    parts["Underwear"] = make_underwear(rig, parts["Body"])
     assign_materials(parts)
-    add_shape_keys(parts, shapes)
+    add_shape_keys(parts, shapes, plain)
 
     # Exported facing +Z (glTF's front), with the feet at y = 0.
     export_glb(os.path.join(out_dir, "base_body.glb"), rig, parts, eye_spheres(coords(proxies["Eyes"].data)))

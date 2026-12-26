@@ -28,6 +28,7 @@ var _updating := false
 
 func _ready() -> void:
 	_rng.seed = random_seed
+	CharacterGear.wear_underwear(model)
 	_build_window()
 	_play(&"idle")
 	apply()
@@ -47,10 +48,11 @@ func set_worn(piece_id: String, on: bool) -> void:
 	changed.emit()
 
 
-## Takes every piece off.
+## Takes every piece off, down to the plain underwear.
 func take_all_off() -> void:
 	for slot: String in CharacterGear.SLOTS:
 		CharacterGear.take_off(model, slot)
+	CharacterGear.wear_underwear(model)
 	_sync_controls()
 	changed.emit()
 

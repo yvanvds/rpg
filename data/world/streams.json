@@ -1,0 +1,42 @@
+{
+	"_comment": "The brooks (tools/worldgen/streams.py; docs/design/world-building.md, \"The brooks\"). rain: how much of the rain on each biome runs off, so how dense the brooks are there; mountains: at least so much in a range. stream, rill: from how many m2 of rain on there is a brook, and a rill. names: the brook nearest to a place gets this id and name.",
+	"rain": {
+		"grassland": 0.45, "plains": 0.35, "heath": 0.8, "forest": 1.0, "desert": 0.04,
+		"rock": 1.0, "snow": 1.0, "marsh": 0.3, "mountains": 1.0
+	},
+	"stream": 26000,
+	"rill": 6000,
+	"names": [
+		{"id": "otter_beck", "name": "Otter Beck", "at": [3050, -3763]},
+		{"id": "wagtail_beck", "name": "Wagtail Beck", "at": [-1504, -3573]},
+		{"id": "kittiwake_beck", "name": "Kittiwake Beck", "at": [4912, -3833]},
+		{"id": "alder_brook", "name": "Alder Brook", "at": [-5689, -1051]},
+		{"id": "smelter_beck", "name": "Smelter Beck", "at": [5428, 338]},
+		{"id": "moth_brook", "name": "Moth Brook", "at": [-2606, -2331]},
+		{"id": "fern_brook", "name": "Fern Brook", "at": [-1988, -1596]},
+		{"id": "icicle_beck", "name": "Icicle Beck", "at": [-1682, -3851]},
+		{"id": "ouzel_beck", "name": "Ouzel Beck", "at": [3395, -2095]},
+		{"id": "bramble_brook", "name": "Bramble Brook", "at": [-2288, 158]},
+		{"id": "hart_beck", "name": "Hart Beck", "at": [656, -3596]},
+		{"id": "saltbush_brook", "name": "Saltbush Brook", "at": [2218, 4704]},
+		{"id": "minnow_brook", "name": "Minnow Brook", "at": [2829, -176]},
+		{"id": "marten_beck", "name": "Marten Beck", "at": [1145, -3710]},
+		{"id": "puffin_beck", "name": "Puffin Beck", "at": [-2173, -5768]},
+		{"id": "tern_beck", "name": "Tern Beck", "at": [1332, -5604]},
+		{"id": "kettle_beck", "name": "Kettle Beck", "at": [3894, 1257]},
+		{"id": "hare_brook", "name": "Hare Brook", "at": [-1583, 1503]},
+		{"id": "raven_beck", "name": "Raven Beck", "at": [-206, -3829]},
+		{"id": "goshawk_beck", "name": "Goshawk Beck", "at": [3154, -3175]},
+		{"id": "piston_beck", "name": "Piston Beck", "at": [3703, 531]},
+		{"id": "copper_beck", "name": "Copper Beck", "at": [5865, -1374]},
+		{"id": "goat_beck", "name": "Goat Beck", "at": [-2520, -4193]},
+		{"id": "petrel_beck", "name": "Petrel Beck", "at": [-426, -6054]},
+		{"id": "wren_beck", "name": "Wren Beck", "at": [2606, -4055]},
+		{"id": "miller_brook", "name": "Miller Brook", "at": [161, -702]},
+		{"id": "sleet_beck", "name": "Sleet Beck", "at": [-1112, -6166]},
+		{"id": "curlew_beck", "name": "Curlew Beck", "at": [-16, -6021]},
+		{"id": "lizard_brook", "name": "Lizard Brook", "at": [3162, 2901]},
+		{"id": "snipe_brook", "name": "Snipe Brook", "at": [-1584, 2985]},
+		{"id": "clover_brook", "name": "Clover Brook", "at": [1841, 2763]}
+	]
+}

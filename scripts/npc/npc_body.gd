@@ -11,7 +11,8 @@ extends RefCounted
 ## player's base-body system: a fresh base body
 ## (CharacterAnimations.BASE_BODY_SCENE) wearing the gear of its equipment
 ## (CharacterGear, in each item's colours), shaped to the body's
-## CharacterAppearance and baked with its gear (CharacterAppearance.bake).
+## CharacterAppearance and baked with its gear (CharacterAppearance.bake). It always
+## has underwear on: the plain set where its equipment has none.
 ## An NPC without one (or whose body cannot be read) gets the KayKit
 ## Adventurers stand-in its "model" names, with the weapons and shields the
 ## model comes holding hidden. A base-body NPC carries a weapon only when
@@ -39,8 +40,8 @@ static func appearance(sheet: Dictionary) -> CharacterAppearance:
 	return CharacterAppearance.from_dict(sheet.body)
 
 
-## The equipment of [param sheet]'s body, its items from [param world]: an
-## empty one when it has none.
+## The equipment of [param sheet]'s body, its items from [param world]: only
+## underwear when it has none.
 static func equipment(sheet: Dictionary, world: Object) -> Equipment:
 	var slots: Variant = sheet.body.get("equipment", {}) if has_body(sheet) else {}
 	return Equipment.from_entries(world, slots if slots is Dictionary else {})
@@ -57,7 +58,7 @@ static func kaykit_path(sheet: Dictionary) -> String:
 
 ## Builds the model of [param sheet]'s NPC as a child of [param parent],
 ## named [constant MODEL_NAME], and returns it: the base body shaped to its
-## appearance and wearing [param worn] (null: nothing), baked; or, without
+## appearance and wearing [param worn] (null: underwear alone), baked; or, without
 ## a body, the KayKit model.
 static func build(sheet: Dictionary, worn: Equipment, parent: Node) -> Node3D:
 	var looks := appearance(sheet)
@@ -67,6 +68,7 @@ static func build(sheet: Dictionary, worn: Equipment, parent: Node) -> Node3D:
 		parent.add_child(model)
 		if worn != null:
 			_wear(model, worn)
+		CharacterGear.wear_underwear(model)
 		if looks.bake(model):
 			return model
 		model.free()

@@ -1,5 +1,5 @@
-// Skin: the Body, the Face and the inside of the Mouth, cut away in the body zones the character's gear
-// hides. See painterly.gdshaderinc.
+// The inside of the Mouth, cut away in the body zones the character's gear hides. The skin has
+// painterly_skin.gdshader. See painterly.gdshaderinc.
 shader_type spatial;
 
 #include "res://scenes/characters/painterly.gdshaderinc"

@@ -387,7 +387,8 @@ func shape_weights() -> Dictionary:
 ## blend-shape weights, the joints (and the skeleton's ToeGround, which
 ## keeps the feet and the toes out of the ground, #159, #164, and smaller
 ## planted feet on it, #168), the head
-## size, the skin colour and the eye colour, and puts on the hairstyle and the beard
+## size, the skin colour, the muscles and bones that show through the skin (CharacterSkin) and the eye
+## colour, and puts on the hairstyle and the beard
 ## (CharacterHair) in the hair colour: their blend shapes take the same
 ## weights. Gear it wears
 ## follows (CharacterGear): a soft piece's blend shapes take the same weights,
@@ -414,6 +415,7 @@ func apply(model: Node) -> bool:
 			mesh.set_instance_shader_parameter(SKIN_TINT_PARAMETER, skin_color)
 		elif mesh.name == EYE_MESH:
 			mesh.set_instance_shader_parameter(EYE_COLOR_PARAMETER, eye_color)
+	CharacterSkin.set_form(skeleton, self)
 	_fit_skeleton(skeleton, meshes, weights)
 	_fit_toe_ground(skeleton, meshes, weights)
 	var bone_scale := 1.0

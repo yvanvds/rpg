@@ -33,13 +33,15 @@ fitted.
 
 The files:
 
-- <id>.glb: the piece. Soft pieces (slot "chest") are skinned to the base
+- <id>.glb: the piece. Soft pieces (slots "chest", "under_top" and
+  "under_bottom") are skinned to the base
   body's rig: their skin weights are copied from the body (a Data Transfer
   from the nearest body face), and every body blend shape that moves the
   piece by more than SHAPE_EPSILON is reproduced on it as a shape key of the
   same name, made by binding the piece to the body with Surface Deform and
   evaluating the body at each shape (the race-only shapes included), without
-  the small bumps of the skin (calming()). So the
+  the small bumps of the skin (calming()). A chest piece first loses the
+  slivers its painted bands' cuts left (without_slivers()). So the
   game drives a piece's shapes with the same weights as the body's. Rigid
   pieces (slot "head") keep the neutral head's space: the game puts them on
   the head bone (by its bind pose), so they follow the head-size bone scale
@@ -64,7 +66,10 @@ The spec, a JSON object:
     {"id": "leather_jerkin", "name": "Leather jerkin", "slot": "chest",
      "zones": ["torso"],          # body zones it hides (zones.json)
      "hides": ["hair"],           # head pieces: any of hair, ears, face
-     "finish": "cloth",           # the game material: cloth or metal
+     "finish": "cloth",           # the game material: cloth, metal or linen
+     "normal": "x_normal.webp",   # optional: a normal map of its own
+     "uv_metres": 0.7,            # with it: the metres of cloth that one unit
+                                  # of its texture coordinates is, for the weave
      "tints": {"primary": "#7a5a3a", "secondary": "#4a3324", "trim": "#b08a55"},
      "texture_size": 1024,        # optional, TEXTURE_SIZE by default
      "carry": {"down": 50}}       # weapons, optional: carried pointing
@@ -105,9 +110,11 @@ DEFAULT_OUT = os.path.join(REPO, "assets", "gear")
 # The modelled pieces (prepare()), under the gear directory.
 SRC = "src"
 
-SLOTS = {"chest": "soft", "head": "rigid", "weapon": "weapon"}
+SLOTS = {"chest": "soft", "head": "rigid", "weapon": "weapon", "under_top": "soft", "under_bottom": "soft"}
+# What is worn under the other clothes: it lies on the skin itself, so it follows each shape closely (keep_off()).
+UNDER = ("under_top", "under_bottom")
 HIDES = ("hair", "ears", "face")
-FINISHES = ("cloth", "metal")
+FINISHES = ("cloth", "metal", "linen")
 CHANNELS = ("primary", "secondary", "trim")
 # What a weapon's "carry" may give, one of them (degrees; the game's
 # GearPiece.carry_down and carry_lean).
@@ -118,6 +125,8 @@ BONES = {"rigid": "head", "weapon": "hand_r"}
 
 # Seam vertices closer than this (metres) are merged (load_body()).
 SEAM_MERGE = 1e-6
+# Vertices of a chest piece nearer to each other than this (metres) become one (without_slivers()).
+SLIVER = 0.0005
 # A soft piece's vertex may move in a shape by no more than SHAPE_LIMIT times
 # the most the shape moves the body, plus SHAPE_SLACK (metres); a fit that
 # does is broken (a bad Surface Deform bind), and fails.
@@ -131,6 +140,46 @@ SHAPE_EPSILON = 0.0001
 # How far around (metres) a shape's movement is averaged: a piece follows a
 # broad chest, and not the small bumps of the skin (#317).
 CALM_REACH = 0.018
+# The same for what lies on the skin, and how much of a vertex's height over the skin every shape leaves it (keep_off()).
+UNDER_CALM_REACH = 0.014
+KEEP_OFF = 1.0
+KEEP_OFF_TURNS = 4
+# Where the skin weights of what lies on the skin differ by more than the first of these between two neighbours they are
+# evened out, in full from the second on, this many vertices around and in this many turns (mend_weights()).
+WEIGHT_JUMP = (0.2, 0.4)
+MEND_RINGS = 2
+MEND_TURNS = 6
+# The vertices this near the middle (metres) are its middle.
+MEND_MIDDLE = 0.004
+# The strides that what is on the legs must keep off the skin in: how the left and the right thigh are turned from the hips
+# (an axis times degrees; x is negative when a thigh is raised) in the game's own clips, at 0, 25, 50 and 75 % of each.
+STRIDES = (
+    ((0, 0, 0), (0, 0, 0)),
+    ((9, 10, 0), (-2, 0, 1)),  # idle
+    ((-18, 3, -1), (29, -9, -1)), ((4, 8, 0), (-23, -3, 1)), ((18, 10, 1), (-18, -2, 1)), ((-23, 4, -1), (-3, -7, 0)),  # walk
+    ((-33, 11, -2), (43, 0, -2)), ((31, 3, 1), (-74, -6, 4)), ((43, 1, 2), (-33, -11, 2)), ((-73, 6, -4), (31, -3, -1)),  # run
+    ((-16, -31, -1), (-16, 32, 1)), ((9, 7, 0), (9, -7, 0)), ((-47, -39, -2), (-47, 36, 2)),  # swim
+)
+# The body shapes that it is checked in, beside the neutral body: a race's whole build.
+STRIDE_SHAPES = ("dwarf_build",)
+# By how much it keeps off it (metres), and how far under it the skin's own vertices stay. Skin that is deeper than
+# STRIDE_DEEPEST lies in the fold of the hip, and not under the cloth.
+STRIDE_GAP = 0.004
+STRIDE_SKIN_GAP = 0.003
+STRIDE_DEEPEST = 0.01
+# Only what is further than the first of these under the spine_01 joint (metres) is moved, in full from the second on:
+# the chest pieces' hems are at up to 0.075.
+STRIDE_BELOW = (0.08, 0.105)
+# It is moved out in turns, each by this share of what is short, at most this far (metres) and spread out this far
+# around; then, for what is left, in a few turns more, a little and only where it is.
+STRIDE_TURNS = 10
+STRIDE_STEP = 1.5
+STRIDE_MOST = 0.012
+STRIDE_CALM_REACH = 0.012
+STRIDE_LAST_TURNS = 6
+STRIDE_LAST_MOST = 0.003
+# How much of a move goes straight off the skin, and not the way that the stride asks for.
+STRIDE_STRAIGHT = 0.25
 # Bones a soft piece's vertex may follow, as glTF allows four by default.
 MAX_INFLUENCES = 4
 
@@ -288,10 +337,184 @@ def skin_to_body(piece, armature, body):
     deform.object = armature
 
 
-def calming(mesh):
+def without_slivers(piece):
+    """Makes [piece] one surface again, which its file splits along the texture's seams, and takes the slivers out that
+    the cuts for its painted bands left all over it. In a shape a sliver turns over at the least movement, and the
+    normal of its corners with it: the faces around it then show as a light or dark spot (#358)."""
+    mesh = piece.data
+    work = bmesh.new()
+    work.from_mesh(mesh)
+    bmesh.ops.remove_doubles(work, verts=work.verts, dist=SEAM_MERGE)
+    bmesh.ops.dissolve_degenerate(work, edges=work.edges, dist=SLIVER)
+    bmesh.ops.triangulate(work, faces=[face for face in work.faces if len(face.verts) > 3])
+    work.to_mesh(mesh)
+    work.free()
+    # The file's normals are those of the split surface.
+    if "custom_normal" in mesh.attributes:
+        mesh.attributes.remove(mesh.attributes["custom_normal"])
+    mesh.update()
+
+
+def mend_weights(piece, body):
+    """Evens out the skin weights of [piece] where they jump from one vertex to the next. Loose cloth between the legs
+    is nearest to one thigh here and to the other a little further, and a stride would tear it apart. Its middle goes
+    with the middle of the skin, which follows the hips."""
+    mesh = piece.data
+    points = body_build.coords(mesh)
+    # A glTF file splits its vertices along the texture's seams.
+    _, first, whole = numpy.unique(numpy.round(points / 1e-5).astype(int), axis=0, return_index=True, return_inverse=True)
+    whole = whole.reshape(-1)
+    weights = numpy.zeros((len(points), len(piece.vertex_groups)))
+    for vertex in mesh.vertices:
+        for group in vertex.groups:
+            weights[vertex.index, group.group] = group.weight
+    even = weights[first]
+    edges = numpy.zeros(len(mesh.edges) * 2, dtype=int)
+    mesh.edges.foreach_get("vertices", edges)
+    edges = numpy.unique(numpy.sort(whole[edges].reshape(-1, 2), axis=1), axis=0)
+    edges = edges[edges[:, 0] != edges[:, 1]]
+    here, there = numpy.concatenate([edges, edges[:, ::-1]]).T
+    count = numpy.bincount(here, minlength=len(even))[:, None]
+    jump = numpy.zeros(len(even))
+    numpy.maximum.at(jump, here, numpy.abs(even[here] - even[there]).max(axis=1))
+    torn = numpy.clip((jump - WEIGHT_JUMP[0]) / (WEIGHT_JUMP[1] - WEIGHT_JUMP[0]), 0.0, 1.0)
+    if torn.max() <= 0.0:
+        return
+    for _ in range(MEND_RINGS):
+        wider = torn.copy()
+        numpy.maximum.at(wider, here, torn[there] * 0.8)
+        torn = wider
+    middle = numpy.flatnonzero((numpy.abs(points[first][:, 0]) < MEND_MIDDLE) & (torn > 0.0))
+    skin = body_build.coords(body.data)
+    of_skin = numpy.flatnonzero(numpy.abs(skin[:, 0]) < 1e-4)
+    held = numpy.zeros((len(middle), even.shape[1]))
+    for row, i in enumerate(middle):
+        nearest = of_skin[numpy.argmin(numpy.linalg.norm(skin[of_skin] - points[first][i], axis=1))]
+        for group in body.data.vertices[int(nearest)].groups:
+            held[row, piece.vertex_groups[body.vertex_groups[group.group].name].index] = group.weight
+    for _ in range(MEND_TURNS):
+        even[middle] = held
+        mean = numpy.zeros_like(even)
+        numpy.add.at(mean, here, even[there])
+        even += (mean / numpy.maximum(count, 1) - even) * torn[:, None]
+    even[middle] = held
+    mended = even[whole]
+    for i in numpy.flatnonzero(torn[whole] > 0.0):
+        strongest = numpy.argsort(mended[i])[::-1][:MAX_INFLUENCES]
+        total = mended[i, strongest].sum()
+        for group in range(len(piece.vertex_groups)):
+            if group in strongest and mended[i, group] > 0.001:
+                piece.vertex_groups[group].add([int(i)], mended[i, group] / total, "REPLACE")
+            elif weights[i, group] > 0.0:
+                piece.vertex_groups[group].remove([int(i)])
+
+
+def limb_weights(obj, armature):
+    """How much each vertex of [obj] follows the left and the right leg."""
+    legs = []
+    for name in ("thigh_l", "thigh_r"):
+        bone = armature.data.bones[name]
+        legs.append({name} | {child.name for child in bone.children_recursive})
+    shares = numpy.zeros((len(obj.data.vertices), 2))
+    names = [group.name for group in obj.vertex_groups]
+    for vertex in obj.data.vertices:
+        total = sum(group.weight for group in vertex.groups) or 1.0
+        for group in vertex.groups:
+            for side in range(2):
+                if names[group.group] in legs[side]:
+                    shares[vertex.index, side] += group.weight / total
+    return shares
+
+
+def keep_off_in_stride(piece, armature, body, cloth, skin, normals):
+    """[cloth], the points of [piece], moved out where the skin (the points [skin] of [body], and their [normals]) comes
+    through it in a stride (STRIDES): the thigh swells in front of the hip when it is raised."""
+    from mathutils import Matrix, Vector
+    from mathutils.bvhtree import BVHTree
+    joints = [numpy.array(armature.data.bones[name].head_local) for name in ("thigh_l", "thigh_r")]
+    skin_legs, cloth_legs = limb_weights(body, armature), limb_weights(piece, armature)
+    faces = [tuple(face.vertices) for face in body.data.polygons]
+    triangles = numpy.array([(face.vertices[0], face.vertices[i], face.vertices[i + 1]) for face in piece.data.polygons
+                             for i in range(1, len(face.vertices) - 1)])
+    # It goes out in a broad swell: a narrow one shows as a ridge when the legs are still.
+    calm = calming(piece.data, STRIDE_CALM_REACH)
+    start = cloth.copy()
+    straight = heights(cloth, BVHTree.FromPolygons(skin.tolist(), faces))[1]
+    near_calm = calming(piece.data, UNDER_CALM_REACH * 0.5)
+    pushed, last = numpy.zeros_like(cloth), numpy.zeros_like(cloth)
+    # What is higher stays where it is: a chest piece goes over it. The neutral piece has the heights for each shape.
+    below = armature.data.bones["spine_01"].head_local[2] - body_build.coords(piece.data)[:, 2]
+    of_legs = numpy.clip((below - STRIDE_BELOW[0]) / (STRIDE_BELOW[1] - STRIDE_BELOW[0]), 0.0, 1.0)[:, None]
+
+    def turned(shares, angles):
+        """The rest of the way that each vertex goes, as the game blends it: a matrix and an offset each."""
+        matrices = numpy.tile(numpy.eye(3), (len(shares), 1, 1))
+        offsets = numpy.zeros((len(shares), 3))
+        for side, angle in enumerate(angles):
+            axis = Vector([math.radians(value) for value in angle])
+            turn = numpy.array(Matrix.Rotation(axis.length, 3, axis))
+            matrices += shares[:, side, None, None] * (turn - numpy.eye(3))
+            offsets += shares[:, side, None] * (joints[side] - turn @ joints[side])
+        return matrices, offsets
+
+    # The skin that can come through it: what is near it at rest.
+    rest = BVHTree.FromPolygons(cloth.tolist(), triangles.tolist())
+    under = [i for i, point in enumerate(skin.tolist()) if rest.find_nearest(point, 0.03)[0] is not None]
+    skins, trees = [], []
+    for angles in STRIDES:
+        matrices, offsets = turned(skin_legs, angles)
+        posed = numpy.einsum("nij,nj->ni", matrices, skin) + offsets
+        skins.append((posed[under], numpy.einsum("nij,nj->ni", matrices[under], normals[under])))
+        trees.append(BVHTree.FromPolygons(posed.tolist(), faces))
+    for turn in range(STRIDE_TURNS + STRIDE_LAST_TURNS):
+        push = numpy.zeros_like(cloth)
+        for angles, (points_under, normals_under), tree in zip(STRIDES, skins, trees):
+            matrices, offsets = turned(cloth_legs, angles)
+            posed = numpy.einsum("nij,nj->ni", matrices, cloth) + offsets
+            points = numpy.concatenate([posed, posed[triangles].mean(axis=1)])
+            height, away = heights(points, tree)
+            short = numpy.where(height > -STRIDE_DEEPEST, numpy.maximum(STRIDE_GAP - height, 0.0), 0.0)
+            moves = away * short[:, None]
+            here = moves[:len(posed)].copy()
+            between = moves[len(posed):]
+            for corner in range(3):
+                rows = triangles[:, corner]
+                more = numpy.linalg.norm(between, axis=1) > numpy.linalg.norm(here[rows], axis=1)
+                here[rows[more]] = between[more]
+            over = BVHTree.FromPolygons(posed.tolist(), triangles.tolist())
+            for point, normal in zip(points_under, normals_under):
+                # As tools/gear_clipping.gd looks: no cloth over it, and the outside of cloth under it.
+                normal = Vector(normal).normalized()
+                start_at = Vector(point) + normal * STRIDE_SKIN_GAP
+                if over.ray_cast(start_at, normal, 0.04)[0] is not None:
+                    continue
+                _, out, index, through = over.ray_cast(start_at, -normal, 0.025)
+                if index is None or out.dot(normal) <= 0.0:
+                    continue
+                for corner in triangles[index]:
+                    if through > numpy.linalg.norm(here[corner]):
+                        here[corner] = numpy.array(normal) * through
+            # A move sideways would open the cloth beside it, so it goes partly straight off the skin.
+            size = numpy.linalg.norm(here, axis=1)[:, None]
+            asked = numpy.einsum("nij,nj->ni", numpy.linalg.pinv(matrices), here)
+            here = (1.0 - STRIDE_STRAIGHT) * asked + STRIDE_STRAIGHT * straight * size
+            bigger = numpy.linalg.norm(here, axis=1) > numpy.linalg.norm(push, axis=1)
+            push[bigger] = here[bigger]
+        # Then the little that is left is put right where it is.
+        ends = turn >= STRIDE_TURNS
+        moved, most = (last, STRIDE_LAST_MOST) if ends else (pushed, STRIDE_MOST)
+        moved += push * STRIDE_STEP
+        moved *= numpy.minimum(1.0, most / numpy.maximum(numpy.linalg.norm(moved, axis=1)[:, None], 1e-9))
+        cloth = start + (calm @ pushed + near_calm @ last) * of_legs
+    most = numpy.linalg.norm(cloth - start, axis=1)
+    print(f"fit_gear: {piece.name}: {(most > 0.0005).sum()} vertices moved out for a stride, at most {most.max() * 1000:.1f} mm")
+    return cloth
+
+
+def calming(mesh, reach=CALM_REACH):
     """What calms a movement of [mesh]'s vertices (a vector each) when it is
     multiplied with it: every vertex then moves as those within about
-    CALM_REACH of it do, on either side of the piece, so its lining stays
+    [reach] of it do, on either side of the piece, so its lining stays
     under it."""
     points = numpy.empty(len(mesh.vertices) * 3, dtype=numpy.float32)
     mesh.vertices.foreach_get("co", points)
@@ -302,19 +525,72 @@ def calming(mesh):
     squares = (points ** 2).sum(axis=1)
     apart = squares[:, None] + squares[None, :] - 2.0 * points @ points.T
     # The arm by the chest is near it too, and does not lie as it does.
-    weights = numpy.exp(-0.5 * numpy.maximum(apart, 0.0) / CALM_REACH ** 2) * numpy.abs(normals @ normals.T)
+    weights = numpy.exp(-0.5 * numpy.maximum(apart, 0.0) / reach ** 2) * numpy.abs(normals @ normals.T)
     return weights / weights.sum(axis=1, keepdims=True)
 
 
-def add_body_shapes(piece, body):
+def heights(points, tree):
+    """How far each of [points] lies over the surface of [tree] (a BVHTree), below it negative, and which way is out."""
+    out = numpy.zeros(len(points))
+    away = numpy.zeros((len(points), 3))
+    for i, point in enumerate(points):
+        near, normal, _, _ = tree.find_nearest(point)
+        out[i] = (point - numpy.array(near)) @ numpy.array(normal)
+        away[i] = normal
+    return out, away
+
+
+def keep_off(shaped, height, calm, body_shaped, faces):
+    """[shaped] (a piece's points in one body shape) moved out where they lie nearer to that shape's skin than KEEP_OFF
+    times their [height] over the neutral one. What is round a point goes some way with it ([calm])."""
+    from mathutils.bvhtree import BVHTree
+    tree = BVHTree.FromPolygons(body_shaped.tolist(), faces)
+    for turn in range(KEEP_OFF_TURNS):
+        now, away = heights(shaped, tree)
+        short = numpy.maximum(height * KEEP_OFF - now, 0.0)
+        if short.max() < 0.0002:
+            break
+        push = away * short[:, None]
+        shaped = shaped + (numpy.where(short[:, None] > 0.0, push, calm @ push) if turn < KEEP_OFF_TURNS - 1 else push)
+    return shaped
+
+
+def beside(points, base, faces):
+    """What gives each of [points] the movement of the skin next to it, from that of the body's vertices: three of
+    them and their weights, on the nearest of [faces] of the body [base]."""
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+    from mathutils.interpolate import poly_3d_calc
+    triangles = [(face[0], face[i], face[i + 1]) for face in faces for i in range(1, len(face) - 1)]
+    tree = BVHTree.FromPolygons(base.tolist(), triangles)
+    corners = numpy.zeros((len(points), 3), dtype=int)
+    weights = numpy.zeros((len(points), 3))
+    for i, point in enumerate(points):
+        near, _, index, _ = tree.find_nearest(point)
+        corners[i] = triangles[index]
+        weights[i] = poly_3d_calc([Vector(base[k]) for k in triangles[index]], near)
+    return lambda moves: (moves[corners] * weights[:, :, None]).sum(axis=1)
+
+
+def add_body_shapes(piece, body, under=False, armature=None):
     """Reproduces every body blend shape that moves [piece] as a shape key
-    on it, through a Surface Deform bound to the neutral body, and calming().
+    on it, through a Surface Deform bound to the neutral body, and calming();
+    what is worn [under] the other clothes lies on the skin, so it moves as the skin next to it does (beside(); a loose
+    leg went out like a wing with the Surface Deform) and keeps off it (keep_off()),
+    and with the body's [armature] also in a stride, as it is and in the shapes STRIDE_SHAPES.
     Returns the names of the shapes kept."""
     keys = body.data.shape_keys.key_blocks
     for key in keys:
         key.value = 0.0
     for modifier in body.modifiers:
         modifier.show_viewport = False
+
+    def in_stride(cloth, key, skin):
+        normals = numpy.array(key.normals_vertex_get(), dtype=numpy.float64).reshape(-1, 3)
+        return keep_off_in_stride(piece, armature, body, cloth, skin, normals)
+
+    if armature is not None:
+        body_build.set_coords(piece.data, in_stride(body_build.coords(piece.data), keys[0], body_build.coords(body.data)))
     activate(piece)
     deform = piece.modifiers.new("fit", "SURFACE_DEFORM")
     deform.target = body
@@ -330,7 +606,13 @@ def add_body_shapes(piece, body):
 
     base = body_build.coords(piece.data)
     body_base = body_build.coords(body.data)
-    calm = calming(piece.data)
+    calm = calming(piece.data, UNDER_CALM_REACH if under else CALM_REACH)
+    if under:
+        from mathutils.bvhtree import BVHTree
+        faces = [tuple(face.vertices) for face in body.data.polygons]
+        height, _ = heights(base, BVHTree.FromPolygons(body_base.tolist(), faces))
+        height = numpy.maximum(height, 0.0)
+        follow = beside(base, body_base, faces)
     shapes = {}
     for key in keys[1:]:
         key.value = 1.0
@@ -341,12 +623,18 @@ def add_body_shapes(piece, body):
         moved = numpy.linalg.norm(shaped - base, axis=1).max()
         body_shaped = numpy.empty(body_base.size, dtype=numpy.float64)
         key.data.foreach_get("co", body_shaped)
-        limit = numpy.linalg.norm(body_shaped.reshape(-1, 3) - body_base, axis=1).max() * SHAPE_LIMIT + SHAPE_SLACK
+        body_shaped = body_shaped.reshape(-1, 3)
+        limit = numpy.linalg.norm(body_shaped - body_base, axis=1).max() * SHAPE_LIMIT + SHAPE_SLACK
         if moved > limit:
             fail(f"{piece.name}: body shape {key.name} moves the piece by {moved * 1000:.0f} mm, more than "
                  f"the body ({limit * 1000:.0f} mm allowed): the Surface Deform bind is broken")
         if moved > SHAPE_EPSILON:
-            shapes[key.name] = base + calm @ (shaped - base)
+            moves = follow(body_shaped - body_base) if under else shaped - base
+            shapes[key.name] = base + calm @ moves
+            if under:
+                shapes[key.name] = keep_off(shapes[key.name], height, calm, body_shaped, faces)
+            if armature is not None and key.name in STRIDE_SHAPES:
+                shapes[key.name] = in_stride(shapes[key.name], key, body_shaped)
     bpy.context.view_layer.update()
     piece.modifiers.remove(deform)
     for modifier in piece.modifiers:
@@ -650,7 +938,8 @@ def export_piece(path, piece, armature):
         export_animations=False,
         export_materials="EXPORT",
         export_image_format="NONE",
-        export_vertex_color="NONE",
+        # Only what is worn under other clothes has them: the body zone each vertex lies in (build_underwear.py).
+        export_vertex_color="ACTIVE" if piece.data.color_attributes else "NONE",
         export_tangents=False,
         export_extras=False,
     )
@@ -702,6 +991,7 @@ def write_sidecar(path, spec, extra):
         "albedo": f"{spec['id']}_albedo.png",
         "mask": f"{spec['id']}_mask.png",
     }
+    data.update({key: spec[key] for key in ("normal", "uv_metres") if key in spec})
     data.update(extra)
     with open(path, "w") as out:
         out.write(json.dumps(data, indent="\t") + "\n")
@@ -741,6 +1031,24 @@ def prepare(piece, spec, out_dir, src_dir):
         src["weapon"] = {"grip_from_end": grip, "length": length, "handle_length": handle}
     ensure_uvs(piece)
     bake_textures(piece, spec.get("texture_size", TEXTURE_SIZE), out_dir, piece_id)
+    store(piece, src, src_dir)
+
+
+def store_modelled(piece, spec, src_dir):
+    """Writes [piece], modelled with its UVs and with textures of its own, to [src_dir] as prepare() does."""
+    check_spec(spec)
+    os.makedirs(src_dir, exist_ok=True)
+    piece.name = piece.data.name = spec["id"]
+    piece.data.materials.clear()
+    piece.data.materials.append(bpy.data.materials.new(spec["id"]))
+    for polygon in piece.data.polygons:
+        polygon.material_index = 0
+    store(piece, {"_comment": "Generated; do not edit. The modelled piece (fitted again from here by fit_gear.py).",
+                  "spec": spec}, src_dir)
+
+
+def store(piece, src, src_dir):
+    piece_id = src["spec"]["id"]
     export_piece(os.path.join(src_dir, f"{piece_id}.glb"), piece, None)
     with open(os.path.join(src_dir, f"{piece_id}.json"), "w") as out:
         out.write(json.dumps(src, indent="\t") + "\n")
@@ -785,8 +1093,12 @@ def fit(piece, src, armature, body, out_dir):
         check_reach(piece, body)
     report = ""
     if kind == "soft":
+        if spec["slot"] not in UNDER:
+            without_slivers(piece)
         skin_to_body(piece, armature, body)
-        shapes = add_body_shapes(piece, body)
+        if spec["slot"] in UNDER:
+            mend_weights(piece, body)
+        shapes = add_body_shapes(piece, body, spec["slot"] in UNDER, armature if spec["slot"] == "under_bottom" else None)
         extra = {"shapes": len(shapes)}
         report = f", {len(shapes)} of {len(shape_names(body))} body shapes"
     elif kind == "rigid":

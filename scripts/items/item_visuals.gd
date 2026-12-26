@@ -43,7 +43,7 @@ static func gear_piece(item: Item, world: Object) -> GearPiece:
 	return GearPiece.find(gear) if gear != "" else null
 
 
-## The slot an item is worn in ("chest", "head" or "weapon"), or "" when it
+## The slot an item is worn in (one of GearPiece.SLOTS), or "" when it
 ## is not worn.
 static func slot_of(item: Item, world: Object) -> String:
 	if item == null or item.kind != Item.KIND_ITEM:

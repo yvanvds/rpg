@@ -129,9 +129,21 @@ func test_the_same_input_gives_the_same_bytes_whatever_the_number_at_once() -> v
 		for x in 2:
 			var path := "ground/eroded/x%dz%d.npy" % [x, z]
 			assert_true(_bytes("again/" + path) == _bytes("island/" + path), path)
-	assert_true(_bytes("again/ground/height_x0z0.npy") == _bytes("island/ground/height_x0z0.npy"), "x0z0, joined to its neighbours")
-	assert_true(_bytes("again/ground/water.json") == _bytes("island/ground/water.json"), "water.json")
+	assert_eq(_json("again/ground/water.json").rivers, _json("island/ground/water.json").rivers)
 	assert_false(FileAccess.file_exists(_scratch("again/ground/height_x3z3.npy")), "--only builds no other tile")
+
+	# All of it from what is eroded, by one after another: joined, and with its brooks (#291).
+	OS.execute("rm", PackedStringArray(["-rf", _scratch("again")]))
+	OS.execute("cp", PackedStringArray(["-r", _scratch("island"), _scratch("again")]))
+	var files := Array(DirAccess.get_files_at(_scratch("island/ground"))).filter(func(file: String) -> bool:
+		return file.ends_with(".npy") and file != "continent.npy" or file == "water.json")
+	assert_eq(files.size(), 3 * TILES * TILES + 2, "heights, drained and wetness, the points of the brooks and water.json")
+	for file: String in files:
+		DirAccess.remove_absolute(_scratch("again/ground/" + file))
+	result = _build("again", ["--jobs", "1"])
+	assert_eq(result[0], 0, result[1])
+	for file: String in files:
+		assert_true(_bytes("again/ground/" + file) == _bytes("island/ground/" + file), file)
 
 	# Again from the island's own files: nothing is eroded twice, unless forced.
 	var before := _bytes("island/ground/height_x2z1.npy")
@@ -175,7 +187,7 @@ func test_the_check_finds_nothing_wrong_and_then_what_is() -> void:
 	var result := _check("island")
 	assert_eq(result[0], 0, result[1])
 	# That the mountains are as high as in the coarse map and the pass can be walked, too.
-	for line: String in ["PASSED: 16 tiles, 4 rivers, 2 lakes", "Range \"spine\": ", "Pass \"gap\": at most "]:
+	for line: String in [" brooks, 2 lakes, 0 problems", "PASSED: 16 tiles, 4 rivers, ", "Range \"spine\": ", "Pass \"gap\": at most "]:
 		assert_string_contains(result[1], line)
 	assert_false(result[1].contains("m square from"), "the Frostspine's square is not on this island")
 
@@ -387,6 +399,32 @@ func test_a_changed_layout_makes_the_other_tiles_old() -> void:
 	assert_eq(result[0], 1, result[1])
 	assert_string_contains(result[1], "tile x1z1: it is of an earlier layout or tool")
 	assert_false(result[1].contains("tile x2z1: it is of an earlier"), result[1])
+
+
+func test_wrong_settings_of_the_brooks_are_named() -> void:
+	if not _has_environment():
+		return
+	var script := "\n".join(PackedStringArray([
+		"import json, sys; sys.path.insert(0, sys.argv[1])",
+		"import streams",
+		"good = streams.read_settings()",
+		"name = {'id': 'one', 'name': 'One', 'at': [0, 0]}",
+		"for change in ({'rain': {'plains': 1}}, {'rill': good['stream'] + 1}, {'names': [name, name]}, None):",
+		"    wrong = dict(good, **change) if change else {'rain': good['rain']}",
+		"    json.dump(wrong, open(sys.argv[2], 'w'))",
+		"    try:",
+		"        streams.read_settings(sys.argv[2])",
+		"        print('read')",
+		"    except streams.SettingsError as error:",
+		"        print(error)",
+	]))
+	var output := []
+	var code := OS.execute("env", PackedStringArray(["NUMBA_CACHE_DIR=" + _scratch("numba"), _venv().path_join("bin/python"),
+			"-B", "-c", script, ProjectSettings.globalize_path("res://tools/worldgen"), _scratch("streams.json")]), output, true)
+	assert_eq(code, 0, output[0])
+	for line: String in ["\"rain\" must have ", "a rill must need less water", "two names have the same id", "it has no names, rill, stream"]:
+		assert_string_contains(output[0], line)
+	assert_false(output[0].contains("read\n"), output[0])
 
 
 func test_it_draws_the_relief_and_the_slope() -> void:

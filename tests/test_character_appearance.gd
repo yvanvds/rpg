@@ -163,7 +163,7 @@ func test_apply_sets_the_blend_shapes_head_size_and_skin() -> void:
 	looks.set_value("head_size", 1.15)
 	looks.skin_color = Color.html("#8d5f3e")
 	assert_true(looks.apply(_model))
-	for part in ["Body", "Eyes", "Underwear"]:
+	for part in ["Body", "Eyes"]:
 		var mesh := _mesh(part)
 		assert_almost_eq(mesh.get_blend_shape_value(mesh.find_blend_shape_by_name("nose_width_neg")), 0.6, 0.0001)
 		assert_eq(mesh.get_blend_shape_value(mesh.find_blend_shape_by_name("nose_width_pos")), 0.0)
@@ -179,7 +179,7 @@ func test_apply_sets_the_eye_colour_on_the_eyes_alone() -> void:
 	looks.skin_color = Color.html("#8d5f3e")
 	assert_true(looks.apply(_model))
 	assert_eq(_mesh("Eyes").get_instance_shader_parameter(&"eye_color"), looks.eye_color)
-	for part in ["Body", "Underwear", "Eyebrows", "Eyelashes"]:
+	for part in ["Body", "Eyebrows", "Eyelashes"]:
 		assert_null(_mesh(part).get_instance_shader_parameter(&"eye_color"), "%s has no eye colour" % part)
 	assert_eq(_mesh("Eyes").get_instance_shader_parameter(&"instance_tint"), Color.WHITE,
 			"the skin colour does not tint the whites")

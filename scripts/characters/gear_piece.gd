@@ -9,16 +9,18 @@ extends RefCounted
 ## CharacterGear.wear(model, piece)
 ## [/codeblock]
 ##
-## A piece is one of three kinds, by its slot: [b]soft[/b] (chest), skinned
-## to the base body's rig and carrying the body's blend shapes; [b]rigid[/b]
+## A piece is one of three kinds, by its slot: [b]soft[/b] (chest, and the
+## underwear's two: [constant UNDER_SLOTS]), skinned to the base body's rig and carrying the body's blend shapes; [b]rigid[/b]
 ## (head), in the neutral head's space, put on the head bone; and
 ## [b]weapon[/b], with its grip at the origin and its long axis along +Y
 ## from the grip to the tip (the widest direction across it along ±Z). The
 ## pieces are loaded once and shared.
 
 const GEAR_DIR := "res://assets/gear/"
-const SLOTS: Array[String] = ["chest", "head", "weapon"]
-const KINDS := {"chest": "soft", "head": "rigid", "weapon": "weapon"}
+const SLOTS: Array[String] = ["chest", "head", "weapon", "under_top", "under_bottom"]
+const KINDS := {"chest": "soft", "head": "rigid", "weapon": "weapon", "under_top": "soft", "under_bottom": "soft"}
+## The slots of the underwear (docs/design/gear.md, "Underwear"): worn under the rest, which hides it.
+const UNDER_SLOTS: Array[String] = ["under_top", "under_bottom"]
 ## What a head piece may hide besides body zones.
 const HIDES: Array[String] = ["hair", "ears", "face"]
 const CHANNELS: Array[String] = ["primary", "secondary", "trim"]
@@ -27,6 +29,7 @@ const CHANNELS: Array[String] = ["primary", "secondary", "trim"]
 const FINISHES := {
 	"cloth": "res://assets/gear/gear_cloth.tres",
 	"metal": "res://assets/gear/gear_metal.tres",
+	"linen": "res://assets/gear/gear_linen.tres",
 }
 ## The body zones' names, in the order of their index, written by
 ## tools/blender/build_base_body.py.
@@ -46,7 +49,7 @@ static var _zones := PackedStringArray()
 
 var id := ""
 var name := ""
-## "chest", "head" or "weapon".
+## One of [constant SLOTS].
 var slot := ""
 ## "soft", "rigid" or "weapon" (from the slot).
 var kind := ""
@@ -54,8 +57,12 @@ var kind := ""
 var zones := PackedStringArray()
 ## For a head piece: which of hair, ears and face it hides.
 var hides := PackedStringArray()
-## "cloth" or "metal": the game material it starts from.
+## "cloth", "metal" or "linen": the game material it starts from.
 var finish := "cloth"
+## The file of its own normal map ("" for none), and how many metres of cloth one unit of its texture coordinates
+## is, for a finish with a weave (0 for none).
+var normal := ""
+var uv_metres := 0.0
 ## The default tints: channel ("primary", "secondary", "trim") -> Color.
 var tints := {}
 ## The skeleton bone a rigid piece or a weapon goes on ("" for a soft
@@ -139,6 +146,8 @@ static func from_dict(data: Variant, dir := GEAR_DIR) -> GearPiece:
 	piece.zones = PackedStringArray(data.get("zones", []))
 	piece.hides = PackedStringArray(data.get("hides", []))
 	piece.finish = data.get("finish", "cloth")
+	piece.normal = data.get("normal", "")
+	piece.uv_metres = float(data.get("uv_metres", 0.0))
 	for channel in CHANNELS:
 		piece.tints[channel] = Color.html(data.get("tints", {}).get(channel, "#ffffff"))
 	if data.has("bone"):
@@ -177,6 +186,11 @@ static func dict_problem(data: Variant) -> String:
 			return "\"hides\" may hold %s, not %s" % [", ".join(HIDES), JSON.stringify(hidden)]
 	if not data.get("finish", "cloth") in FINISHES:
 		return "unknown finish %s" % JSON.stringify(data.get("finish"))
+	if not data.get("normal", "") is String:
+		return "\"normal\" must be a file name"
+	var metres: Variant = data.get("uv_metres", 0.0)
+	if not (metres is float or metres is int) or metres < 0.0:
+		return "\"uv_metres\" must be a length (metres)"
 	var tint_data: Variant = data.get("tints", {})
 	if not tint_data is Dictionary:
 		return "\"tints\" must be an object"
@@ -278,6 +292,10 @@ func _load_model() -> void:
 	var material: ShaderMaterial = load(FINISHES[finish]).duplicate()
 	material.set_shader_parameter(&"albedo_texture", load(_path + id + "_albedo.png"))
 	material.set_shader_parameter(&"tint_mask", load(_path + id + "_mask.png"))
+	if normal != "":
+		material.set_shader_parameter(&"normal_texture", load(_path + normal))
+	if uv_metres > 0.0:
+		material.set_shader_parameter(&"uv_metres", uv_metres)
 	material.resource_name = id
 	for surface in _mesh.get_surface_count():
 		_mesh.surface_set_material(surface, material)

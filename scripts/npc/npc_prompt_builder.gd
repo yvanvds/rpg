@@ -272,7 +272,7 @@ static func looks_text(looks: CharacterAppearance) -> String:
 
 ## What an NPC sees of what the player wears and carries ([param equipment]):
 ## "They are armed (Short sword) and wear: Leather jerkin. They look
-## dangerous."
+## dangerous." The underwear is left out: it is no news that they wear any.
 static func gear_text(equipment: Equipment) -> String:
 	var weapon := equipment.get_item("weapon")
 	var text := "They are unarmed" if weapon == null else "They are armed (%s)" % weapon.display_name
@@ -280,7 +280,7 @@ static func gear_text(equipment: Equipment) -> String:
 	var clothes := PackedStringArray()
 	for slot: String in Equipment.SLOTS:
 		var item := equipment.get_item(slot)
-		if item == null:
+		if item == null or slot in Equipment.UNDER_SLOTS:
 			continue
 		menace += float(item.stats.get("damage", 0.0)) + float(item.stats.get("defense", 0.0))
 		if slot != "weapon":

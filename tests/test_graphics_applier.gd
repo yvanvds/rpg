@@ -88,6 +88,13 @@ func test_the_light_under_the_skin_goes_off_with_the_low_preset() -> void:
 	assert_eq(state.skin_light, RenderingServer.SUB_SURFACE_SCATTERING_QUALITY_DISABLED)
 
 
+func test_the_low_preset_has_the_cheaper_skin() -> void:
+	var state: Dictionary = _settings.applier.renderer_state
+	for preset: String in SettingsCatalog.PRESETS:
+		_settings.set_values(SettingsCatalog.PRESETS[preset])
+		assert_eq(state.get("skin_detail", 1.0), 0.0 if preset == "low" else 1.0, preset)
+
+
 func test_shadow_quality_sets_the_atlas_the_filter_and_the_suns_splits() -> void:
 	var state: Dictionary = _settings.applier.renderer_state
 	var lamp_atlas := _root.positional_shadow_atlas_size

@@ -43,14 +43,14 @@ settings come later.
 |---|---|
 | Lighting | global illumination (off, SDFGI, or VoxelGI, offered only where the scene has one) and its quality; ambient occlusion (SSAO); indirect light (SSIL); reflections (SSR); contact shadows of the sun; volumetric fog, which also says how finely the beams of light [under water](world-building.md#under-water) are drawn: each off, low, medium, high or ultra; glow, on or off; and light under the skin, off or up to high |
 | Shadows | shadow quality: the sun's atlas (2048, 4096, 8192, 8192 px), the filter, and how far the sun's shadows reach (0.6, 1, 1.5 and 2 times the scene's 80 m). The near splits stay where they are in metres, so near shadows stay as sharp |
-| Quality | render scale (50 to 100%) and what upscales it (bilinear, FSR 1, FSR 2); anti-aliasing (MSAA off, 2×, 4× or 8×) and edge smoothing (off, FXAA or SMAA), see [Anti-aliasing](#anti-aliasing); model detail (the mesh LOD threshold: 2, 1, 0.5 or 0.25 px, and how dense [the grass](world-building.md#the-grass) is and how far it reaches) |
+| Quality | render scale (50 to 100%) and what upscales it (bilinear, FSR 1, FSR 2); anti-aliasing (MSAA off, 2×, 4× or 8×) and edge smoothing (off, FXAA or SMAA), see [Anti-aliasing](#anti-aliasing); model detail (the mesh LOD threshold: 2, 1, 0.5 or 0.25 px, and how dense [the grass](world-building.md#the-grass) is and how far it reaches); skin detail, on or off |
 | Display | window mode (windowed, borderless, fullscreen), window size, V-Sync, frame rate cap |
 | Controls tab | look down to dive ([Swimming](player-character.md#swimming)), and which key dives |
 | Interface tab | interface scale, reduce motion, [the close view in a talk](conversation.md#the-camera) |
 
 - **Presets** set the Lighting, Shadows and Quality sections. **Medium is the
   default and the game's look as it was before there were settings**: every
-  technique off, but for a little light under the skin. Low lowers shadows, model detail and render scale (75%), leaves out the light under the skin, and
+  technique off, but for a little light under the skin. Low lowers shadows, model detail and render scale (75%), leaves out the light under the skin and the skin's detail, and
   smooths edges with SMAA instead of MSAA. High adds ambient occlusion,
   indirect light, contact shadows, glow and SMAA. Ultra has every technique
   on, with 8× MSAA and SMAA. Settings that are no preset's read "Custom".
@@ -68,6 +68,9 @@ settings come later.
   [the skin's shader](art-direction.md#the-painterly-light)): the shadow of a nose gets a soft, warm edge.
   It costs 0.3 to 0.4 ms a frame on the owner's laptop as soon as any skin is in view, however little,
   which is most of what the painterly light costs more than the one before it.
+- **Skin detail** (#301): pores from near, and light through ears and fingers
+  ([The skin](art-direction.md#the-skin)). Without it the skin keeps its colours, muscles and bones. The shader reads it
+  from the global parameter `skin_detail`.
 - **Contact shadows are not blurred** (`shadow_contact_shadows_blur` 0): the
   blur is a noise pattern that only temporal anti-aliasing hides.
 

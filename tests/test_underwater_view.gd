@@ -245,3 +245,4 @@ func test_the_script_and_the_shaders_agree() -> void:
 			assert_not_null(RegEx.create_from_string("(?m)^uniform \\w+ %s\\b" % id).search(code), "%s has %s" % [shader[0], id])
 	var river := FileAccess.get_file_as_string("res://scenes/world/water.gdshader")
 	assert_string_contains(river, "mouth_from : hint_range(1.0, 200.0) = %.1f;" % UnderwaterView.MOUTH)
+	assert_string_contains(river, "mouth_wide : hint_range(0.0, 5.0) = %.1f;" % UnderwaterView.MOUTH_WIDE)

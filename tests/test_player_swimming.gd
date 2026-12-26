@@ -16,6 +16,9 @@ const FAST := 5
 const SHORT_WAIT := 500
 ## The same as on a slow or busy machine: about six steps in a frame.
 const LONG_WAIT := 20000
+## Seconds of the game in which the camera has to be through the surface and settled. Coming up
+## takes it 2.0 to 2.6 (#357).
+const MOST_SEC := 10.0
 
 
 class Pool:
@@ -218,6 +221,23 @@ func test_wading_gets_slower_and_becomes_swimming_and_back_without_a_jump() -> v
 	assert_eq(_player.motion_mode, CharacterBody3D.MOTION_MODE_GROUNDED)
 
 
+## Out of the water the skin is wet, and dries in about a minute; a new look doesn't dry it (#301).
+func test_a_swimmer_comes_out_wet_and_dries() -> void:
+	assert_eq(CharacterSkin.get_trace(_player.get_model(), CharacterSkin.WET), 0.0)
+	await _put(Vector3(0, -1.3, -18), 90)
+	assert_true(_player.swimming)
+	assert_eq(CharacterSkin.get_trace(_player.get_model(), CharacterSkin.WET), 1.0)
+	await _put(Vector3(0, 1.0, 4), roundi(Player.DRY_SEC / 4.0 * _ticks))
+	assert_false(_player.swimming)
+	assert_almost_eq(CharacterSkin.get_trace(_player.get_model(), CharacterSkin.WET), 0.75, 0.05, "after a quarter")
+	assert_true(_player.set_appearance(CharacterAppearance.preset("elf")))
+	assert_almost_eq(CharacterSkin.get_trace(_player.get_model(), CharacterSkin.WET), 0.75, 0.05)
+	_player._wet = 0.05
+	await wait_physics_frames(roundi(Player.DRY_SEC * 0.06 * _ticks))
+	assert_eq(CharacterSkin.get_trace(_player.get_model(), CharacterSkin.WET), 0.0, "dry in the end")
+	assert_between(Player.DRY_SEC, 40.0, 90.0)
+
+
 func test_between_the_two_depths_nothing_changes() -> void:
 	# Deep enough to go on swimming, and not to begin.
 	var depth := (_player.get_float_depth() + 1.54 * PlayerSwimming.STAND_SHARE) / 2.0
@@ -311,7 +331,10 @@ func test_a_river_carries_the_swimmer_along() -> void:
 	_hold([&"move_forward"])
 	await wait_physics_frames(60)
 	assert_almost_eq(_player.velocity.z, 1.0 - _player.swim_speed, 0.05, "against it one hardly gets on")
-	_water._meshes[1].flow.fill(Vector2(0, 4.0))
+	for meshes: Array in _water._meshes.values():
+		for mesh: WaterLevel._Mesh in meshes:
+			if not mesh.flow[0].is_zero_approx():
+				mesh.flow.fill(Vector2(0, 4.0))
 	await wait_physics_frames(80)
 	assert_gt(_player.velocity.z, 2.0, "and a torrent is too strong")
 	_hold([&"move_forward", &"sprint"])
@@ -382,7 +405,8 @@ func test_the_camera_never_lies_in_the_surface() -> void:
 ## mouse turns it after the last step of a frame, so frames with steps in them count as well.
 ## None of it depends on how long a frame takes (#338): how far the camera goes is measured
 ## by the steps that a frame is long, and in no frame does the mouse turn it further than it
-## would in a step.
+## would in a step. Each dive and each way up goes on until the camera is through and settled:
+## how long that takes depends on the waves and on how long a frame is (#357).
 func test_nor_when_the_mouse_turns_it_between_two_steps() -> void:
 	# As on the continent, where the water comes after the player.
 	move_child(_water, -1)
@@ -399,6 +423,7 @@ func test_nor_when_the_mouse_turns_it_between_two_steps() -> void:
 		seen.height = now
 	# Degrees per second, the height of the waves, and how long a frame waits.
 	for part: Array in [[30.0, 0.0, SHORT_WAIT], [120.0, 0.0, SHORT_WAIT], [60.0, 0.2, SHORT_WAIT], [60.0, 0.2, LONG_WAIT]]:
+		var how := "at %d degrees per second, with waves of %.1f m, in frames that wait %d us" % part
 		var speed: float = part[0]
 		_water.heave = part[1]
 		OS.low_processor_usage_mode_sleep_usec = part[2]
@@ -413,11 +438,14 @@ func test_nor_when_the_mouse_turns_it_between_two_steps() -> void:
 		var under: bool = seen.height < 0.0
 		for doing: Array in [[&"dive", 2.0], [&"jump", 2.5], [&"dive", 2.0], [&"jump", 2.5]]:
 			_hold([doing[0]])
-			var left: float = doing[1]
-			while left > 0.0:
+			var down: bool = doing[0] == &"dive"
+			var least: float = doing[1]
+			var gone := 0.0
+			var settled := false
+			while gone < least or (not settled and gone < MOST_SEC):
 				await get_tree().process_frame
 				var delta := get_process_delta_time()
-				left -= delta
+				gone += delta
 				if _player.camera_pitch < deg_to_rad(-60.0):
 					way = 1.0
 				elif _player.camera_pitch > deg_to_rad(20.0):
@@ -428,7 +456,8 @@ func test_nor_when_the_mouse_turns_it_between_two_steps() -> void:
 				crossed += int((seen.height < 0.0) != under)
 				under = seen.height < 0.0
 				nearest = minf(nearest, absf(seen.height))
-		var how := "at %d degrees per second, with waves of %.1f m, in frames that wait %d us" % part
+				settled = under == down and _player._camera_under == (1.0 if down else 0.0)
+			assert_true(settled, "the camera is through after %.1f s of %s, %s" % [gone, doing[0], how])
 		assert_eq(crossed, 4, "once for each way, " + how)
 		assert_gt(nearest, Player.CAMERA_CUT - 0.0002, "metres from the surface, " + how)
 		assert_lt(seen.most, 0.3, "metres in a step, " + how)

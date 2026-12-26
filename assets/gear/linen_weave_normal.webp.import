@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cqxrmrwx7el4h"
-path.bptc="res://.godot/imported/skin_roughness.webp-28bc8a3d1cc3819538b173e1b9ecadbf.bptc.ctex"
+uid="uid://bar55lfadih20"
+path.bptc="res://.godot/imported/linen_weave_normal.webp-444106d1545f0ef60e3870ce5e4b4234.bptc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -11,8 +11,8 @@ metadata={
 
 [deps]
 
-source_file="res://assets/characters/base_body/skin_roughness.webp"
-dest_files=["res://.godot/imported/skin_roughness.webp-28bc8a3d1cc3819538b173e1b9ecadbf.bptc.ctex"]
+source_file="res://assets/gear/linen_weave_normal.webp"
+dest_files=["res://.godot/imported/linen_weave_normal.webp-444106d1545f0ef60e3870ce5e4b4234.bptc.ctex"]
 
 [params]
 
@@ -23,7 +23,7 @@ compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

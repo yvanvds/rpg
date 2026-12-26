@@ -1,0 +1,17 @@
+{
+	"_comment": "Generated; do not edit. The modelled piece (fitted again from here by fit_gear.py).",
+	"spec": {
+		"name": "Linen chest band",
+		"slot": "under_top",
+		"zones": [],
+		"finish": "linen",
+		"tints": {
+			"primary": "#dfcba6",
+			"secondary": "#cfb98f",
+			"trim": "#a98d62"
+		},
+		"id": "linen_chest_band",
+		"normal": "linen_chest_band_normal.webp",
+		"uv_metres": 0.57
+	}
+}

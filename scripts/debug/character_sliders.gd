@@ -34,6 +34,7 @@ var _updating := false
 
 func _ready() -> void:
 	_rng.seed = random_seed
+	CharacterGear.wear_underwear(model)
 	_build_window()
 	_play(&"idle")
 	apply()

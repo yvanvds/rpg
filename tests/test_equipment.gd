@@ -3,7 +3,9 @@ extends GutTest
 ## and unequipping move an item between the pack and its slot, all or
 ## nothing; a filled slot swaps; a full pack refuses to take gear off, with
 ## a reason; the equipment saves and loads whole. An NPC wears what its
-## sheet gives, without a pack (Equipment.from_entries).
+## sheet gives, without a pack (Equipment.from_entries). Everyone starts with
+## plain underwear on (#299): the player may take it off, and a save remembers
+## that; an NPC keeps some on.
 
 const WorldDataScript := preload("res://scripts/world/world_data.gd")
 
@@ -132,7 +134,7 @@ func test_the_equipment_saves_and_loads_whole_with_its_colours() -> void:
 	_equipment.equip(_pack, "crafted_red_jerkin")
 	_equipment.equip(_pack, "iron_sword")
 	var saved: Dictionary = JSON.parse_string(JSON.stringify(_equipment.to_dict()))
-	assert_eq(saved.slots.keys(), ["chest", "weapon"])
+	assert_eq(saved.slots.keys(), ["chest", "under_bottom", "under_top", "weapon"])
 
 	var again := Equipment.new(_world)
 	watch_signals(again)
@@ -144,7 +146,7 @@ func test_the_equipment_saves_and_loads_whole_with_its_colours() -> void:
 	assert_null(again.get_item("head"))
 
 	again.load_dict({})
-	assert_true(again.is_empty(), "an empty section is nothing worn")
+	assert_eq(again.worn().keys(), Equipment.UNDER_SLOTS, "an empty section is the plain underwear and no more")
 
 
 func test_a_broken_save_entry_is_skipped() -> void:
@@ -152,7 +154,7 @@ func test_a_broken_save_entry_is_skipped() -> void:
 	again.load_dict({"slots": {"feet": Item.from_data(_world, "iron_sword").to_dict(), "head": {"id": "x"},
 			"weapon": Item.from_data(_world, "iron_sword").to_dict()}})
 	assert_push_error_count(2, "an unknown slot and an unreadable item")
-	assert_eq(again.worn().keys(), ["weapon"], "the rest loads")
+	assert_eq(again.worn().keys(), ["weapon"] + Equipment.UNDER_SLOTS, "the rest loads")
 
 
 func test_an_npcs_equipment_is_worn_from_its_sheet_without_a_pack() -> void:
@@ -166,7 +168,47 @@ func test_an_npcs_equipment_is_worn_from_its_sheet_without_a_pack() -> void:
 func test_an_npcs_equipment_leaves_out_what_does_not_fit() -> void:
 	var worn := Equipment.from_entries(_world, {"chest": "red_headscarf", "head": "crown", "feet": "smiths_jerkin"})
 	assert_push_error_count(3, "each misfit is an error")
-	assert_true(worn.is_empty(), "nothing is worn")
+	assert_eq(worn.worn().keys(), Equipment.UNDER_SLOTS, "nothing but underwear is worn")
+
+
+func test_underwear_comes_off_and_a_save_remembers_it() -> void:
+	_equipment.wear_underwear()
+	for slot: String in Equipment.UNDERWEAR:
+		assert_eq(_equipment.get_item(slot).id, Equipment.UNDERWEAR[slot], "the plain set is on")
+	assert_eq(_equipment.unequip(_pack, "under_top"), "")
+	assert_eq(_pack.count_of("linen_chest_band"), 1, "it goes in the pack")
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(_equipment.to_dict()))
+	var again := Equipment.new(_world)
+	again.load_dict(saved)
+	assert_null(again.get_item("under_top"), "what was off stays off")
+	assert_eq(again.get_item("under_bottom").id, "linen_drawers", "what was on stays on")
+	assert_eq(_equipment.equip(_pack, "linen_chest_band"), "")
+	assert_eq(_equipment.get_item("under_top").id, "linen_chest_band", "on again")
+	assert_true(_pack.is_empty())
+
+
+func test_a_save_from_before_there_was_underwear_has_the_plain_set_on() -> void:
+	var old := {"slots": {"chest": Item.from_data(_world, "leather_jerkin").to_dict()}}
+	_equipment.load_dict(old)
+	assert_eq(_equipment.worn().keys(), ["chest", "under_top", "under_bottom"])
+	assert_eq(_equipment.get_item("under_bottom").id, "linen_drawers")
+
+
+func test_an_npc_never_goes_without_underwear() -> void:
+	var worn := Equipment.from_entries(_world, {"chest": "homespun_tunic"})
+	for slot: String in Equipment.UNDERWEAR:
+		assert_eq(worn.get_item(slot).id, Equipment.UNDERWEAR[slot], "%s: the plain one" % slot)
+		assert_ne(worn.unequip(_pack, slot), "", "it stays on")
+		assert_not_null(worn.get_item(slot))
+	assert_true(_pack.is_empty())
+	assert_eq(worn.unequip(_pack, "chest"), "", "the rest comes off")
+	var dyed := Item.from_data(_world, "linen_drawers")
+	dyed.id = "dyed_drawers"
+	_pack.add(dyed)
+	assert_eq(worn.equip(_pack, "dyed_drawers"), "", "and it can be changed for another")
+	assert_eq(worn.get_item("under_bottom").id, "dyed_drawers")
+	worn.load_dict({"slots": {"under_top": null, "under_bottom": null}})
+	assert_eq(worn.worn().keys(), Equipment.UNDER_SLOTS, "nor does a save take it off")
 
 
 func test_the_one_that_is_put_on_is_the_one_that_was_chosen() -> void:

@@ -15,7 +15,8 @@ writes, by default at 16 m a pixel:
 - map.json: what the numbers in the layers mean, and the rivers, lakes, fixed
   points and highest point as data;
 - summary.txt, the same for people, which it also prints;
-- relief.png, biomes.png and overview.png.
+- relief.png, biomes.png and overview.png, with the brooks if build_ground.py has made them for
+  this map.
 
 Exit codes: 0 done, 1 the layout is wrong (one line for each problem, naming
 the feature), 2 bad usage, or numpy or Pillow is missing.
@@ -79,6 +80,10 @@ def describe(world):
             "joins": river.joins.feature["id"] if river.joins else "",
             "ends_in": end_of(river),
             "from_lake": world.lakes[river.leaves - 1]["id"] if river.leaves else "",
+            "arm_of": river.arm_of.feature["id"] if river.arm_of else "",
+            "share": river.feature.get("share", 1.0),
+            # The first of its points where ships can sail; from there on they can to its end.
+            "ships_from": river.ships_from,
             "km2": round(float(river.drained[-1]) / 1e6, 2),
             "deepest_cut": round(max(float(cuts.max(initial=0.0)), 0.0), 1),
             "points": courses.points_of(river.line),
@@ -123,6 +128,13 @@ def summary(facts, layout):
         end = "the sea" if river["ends_in"] == "sea" else river["ends_in"]
         way = f"joins {river['joins']}, which ends in {end}" if river["joins"] else f"ends in {end}"
         first, last = river["points"][0], river["points"][-1]
+        if river["arm_of"]:
+            way = f"an arm of {river['arm_of']} with {100 * river['share']:.0f}% of its water, {way}"
+        if river["ships_from"] is not None:
+            ships = river["points"][river["ships_from"]:]
+            sailed = sum(np.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(ships, ships[1:]))
+            way += (f"; ships can sail its last {sailed / 1000:.1f} km, from {ships[0][2]:.1f} m above the sea, "
+                    f"at least {min(p[3] for p in ships):.0f} m wide and {min(p[4] for p in ships):.1f} m deep")
         lines.append(f"  {river['id']:<18} {river['length'] / 1000:5.1f} km, {first[3]:.0f} to {last[3]:.0f} m wide, from {river['km2']:.1f} km2, "
                      f"{way}; deepest cut {river['deepest_cut']:.0f} m")
     lines += ["", "Lakes:"]
@@ -133,6 +145,20 @@ def summary(facts, layout):
     lines += [f"  {f['id']:<18} {f['type']:<10} {f['name']}" for f in sorted(
         layout["features"], key=lambda f: (list(layouts.TYPES).index(f["type"]), f["id"]))]
     return "\n".join(lines) + "\n"
+
+
+def brooks_of(world, out):
+    """The lines of the brooks (#291), if the detailed ground of this same map is built in [out]; else none."""
+    try:
+        with open(os.path.join(out, "ground", "water.json"), encoding="utf-8") as f:
+            water = json.load(f)
+        points = np.load(os.path.join(out, "ground", "streams.npy")).astype(float)
+        rivers = {river["id"]: [point[:len(courses.COLUMNS)] for point in river["points"]] for river in water["rivers"]}
+        if rivers != {river.feature["id"]: courses.points_of(river.line) for river in world.rivers}:
+            return []
+        return [points[stream["first"]:stream["first"] + stream["count"]] for stream in water["streams"]]
+    except (OSError, ValueError, KeyError):
+        return []
 
 
 def write(world, layout, out):
@@ -179,7 +205,7 @@ def main():
 
     text = write(world, layout, args.out)
     if not args.layers_only:
-        render.write_previews(world, args.out, DOCS_IMAGE if args.docs else None)
+        render.write_previews(world, args.out, brooks_of(world, args.out), DOCS_IMAGE if args.docs else None)
     print(text + f"\nWritten to {args.out}")
     return 0
 
