@@ -104,7 +104,7 @@ tools/worldgen/build_world.py --docs   # and the overview for the docs
 ```
 
 It needs `python3` with numpy, and Pillow for the pictures, and takes about
-9 s. The code is in [`tools/worldgen/`](../../tools/worldgen/build_world.py):
+12 s. The code is in [`tools/worldgen/`](../../tools/worldgen/build_world.py):
 `layout.py` (the spec), `noise.py`, `terrain.py` (the layers), `rivers.py`,
 `courses.py` (how the [rivers](#the-rivers) grow and wind) and `render.py`. It writes,
 at 16 m a pixel (1024 × 1024; `--pixel` changes it):
@@ -592,7 +592,7 @@ Frostspine, 4.0 and 2.0 (with steeper short slopes, `SHORT`) left 36 % of it und
 ### The ground's regions
 
 ```sh
-tools/worldgen/build_regions.py                       # after build_ground.py: 50 s
+tools/worldgen/build_regions.py                       # after build_ground.py: about 100 s, with other work on 6 to 9 cores
 godot --headless -s tools/worldgen/check_regions.gd   # is it right? 5 s
 ```
 

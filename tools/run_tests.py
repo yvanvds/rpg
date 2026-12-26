@@ -311,13 +311,13 @@ SECONDS = {
     "tests/assets/test_vast_session.gd": 15,
     "tests/assets/test_worldgen.gd": 9,
     "tests/assets/test_worldgen_causes.gd": 16,
-    "tests/assets/test_worldgen_beds.gd": 18,
-    "tests/assets/test_worldgen_delta.gd": 161,
-    "tests/assets/test_worldgen_ground.gd": 187,
-    "tests/assets/test_worldgen_regions.gd": 137,
+    "tests/assets/test_worldgen_beds.gd": 26,
+    "tests/assets/test_worldgen_delta.gd": 196,
+    "tests/assets/test_worldgen_ground.gd": 233,
+    "tests/assets/test_worldgen_regions.gd": 149,
     "tests/assets/test_worldgen_rapids.gd": 8,
-    "tests/assets/test_worldgen_torrents.gd": 23,
-    "tests/assets/test_world_walk.gd": 109,
+    "tests/assets/test_worldgen_torrents.gd": 10,
+    "tests/assets/test_world_walk.gd": 161,
 }
 
 # The same rule as tools/run_llm_tests.sh --list and tests/llm_test.gd.
