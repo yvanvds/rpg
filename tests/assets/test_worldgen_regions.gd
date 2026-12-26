@@ -98,6 +98,7 @@ func _island() -> bool:
 			"for name in island.names():",
 			"    drained = np.where(island.grid(name).places()[1] == %f, np.float32(20000), np.float32(0))" % RILL_Z,
 			"    tiles.save(os.path.join(out, 'ground', f'drained_{name}.npy'), drained)",
+			"    tiles.save(os.path.join(out, 'ground', f'wetness_{name}.npy'), (drained > 0).astype(np.uint8) * np.uint8(255))",
 			"json.dump({'size': spec['size'], 'tile': %d, 'pixel': %f, 'sea_level': 0.0, 'input': 'made_up'," % [TILE, PIXEL],
 			"           'tiles': {name: 'made_up' for name in island.names()}}, open(os.path.join(out, 'ground', 'ground.json'), 'w'))",
 		])), ProjectSettings.globalize_path("res://tools/worldgen"), ProjectSettings.globalize_path(SMALL), _scratch("island")])
@@ -172,8 +173,8 @@ func test_each_biome_has_its_ground() -> void:
 	var biomes := _npy("island/biome.npy")
 	var names: Array = JSON.parse_string(FileAccess.get_file_as_string(_scratch("island/map.json"))).biomes
 	var grounds: Array = BuiltRegions.facts(_scratch("island")).grounds
-	var expected := {"sea": "beach", "lake": "beach", "grassland": "grassland", "plains": "plains", "heath": "heath",
-			"forest": "leaf_wood", "desert": "desert", "rock": "rock", "snow": "snow"}
+	var expected := {"sea": ["beach"], "lake": ["beach"], "grassland": ["grassland"], "plains": ["plains"], "heath": ["heath"],
+			"forest": ["leaf_wood"], "desert": ["desert", "desert_pan"]}
 	var found := {}
 	for row in range(4, COARSE - 4):
 		for column in range(4, COARSE - 4):
@@ -190,12 +191,25 @@ func test_each_biome_has_its_ground() -> void:
 				var counts: Dictionary = found.get_or_add(names[biome], {})
 				var lies: String = grounds[data.get_control_base_id(_place(x, z))]
 				counts[lies] = counts.get(lies, 0) + 1
+	# Its peaks are hardly higher than the lines of rock and snow are ragged: scree lies among the rock, and there
+	# is only more snow on them than lower (test_worldgen_causes.gd has a slope as high as a mountain).
+	assert_gt(_share(found, "snow", ["snow"]), 1.5 * _share(found, "rock", ["snow"]), "snow lies on the peaks: %s" % found)
+	assert_gt(_share(found, "rock", ["rock", "scree"]), 0.6, "rock and scree lie below it: %s" % found)
 	for biome: String in expected:
-		var counts: Dictionary = found.get(biome, {})
-		var all: int = counts.values().reduce(func(sum: int, count: int) -> int: return sum + count, 0)
-		assert_gt(all, 0, "%s is on the island" % biome)
+		assert_has(found, biome, "%s is on the island" % biome)
 		# The rest is patches of something else.
-		assert_gt(float(counts.get(expected[biome], 0)), 0.6 * all, "%s has mostly %s: %s" % [biome, expected[biome], counts])
+		assert_gt(_share(found, biome, expected[biome]), 0.6, "%s has mostly %s: %s" % [biome, expected[biome], found.get(biome)])
+
+
+## What part of the places in a biome has one of these grounds.
+func _share(found: Dictionary, biome: String, grounds: Array) -> float:
+	var counts: Dictionary = found.get(biome, {})
+	var all := 0
+	var these := 0
+	for ground: String in counts:
+		all += counts[ground]
+		these += counts[ground] if ground in grounds else 0
+	return these / maxf(all, 1.0)
 
 
 func test_steep_ground_is_rock_and_water_has_its_shores() -> void:
@@ -283,7 +297,7 @@ func test_the_floor_of_a_wood_is_of_firs_where_it_is_cold() -> void:
 		"    count = dict.fromkeys(['leaf_wood', 'fir_wood'], 0)",
 		"    for place in [(x, z) for z in range(-4, 4) for x in range(-4, 4)]:",
 		"        grid = paint.region_grid(*place, 256, built.pixel)",
-		"        control = painter.paint(grid, build_regions.ground_at(grid.grown(built.pixel)))[0]",
+		"        control = painter.paint(grid, build_regions.ground_at(grid.grown(painter.margin)))[0]",
 		"        for name in count:",
 		"            count[name] += int((control >> 27 == paint.NUMBER[name]).sum())",
 		"    return count",

@@ -416,7 +416,9 @@ status (`draft` or `approved`), in
   [`docs/design/world-building.md`](docs/design/world-building.md#the-detailed-ground).
 - **The ground's regions** (#267): `tools/worldgen/build_regions.py` then turns
   that ground into Terrain3D's painted files, in `world_build/terrain/`, in about
-  25 s; check them with `godot --headless -s tools/worldgen/check_regions.gd`. The
+  50 s; check them with `godot --headless -s tools/worldgen/check_regions.gd`. What lies
+  where is set in [`data/world/ground_causes.json`](data/world/ground_causes.json);
+  `tools/worldgen/preview_causes.py` draws the causes (#306). The
   textures are generated assets, which **the owner approves**; see
   [The ground's regions](docs/design/world-building.md#the-grounds-regions).
 - **The water and the walk** (#268): `tools/worldgen/build_water.py` makes the lakes,

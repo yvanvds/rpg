@@ -9,8 +9,9 @@ docs/design/world-building.md, "The ground's regions").
 
 It reads world_build/ (or --world), and makes a region of 256 x 256 vertices, 2 m
 apart, of each 512 x 512 m that is not all deep sea: its heights, which grounds
-lie on it (paint.py) and its shade. Godot, without a display or a GPU, then
-writes them (import_regions.gd) in world_build/terrain/:
+lie on it (paint.py) by what the land is like there (causes.py), and its shade.
+Godot, without a display or a GPU, then writes them (import_regions.gd) in
+world_build/terrain/:
 
 - terrain3d_<x>_<z>.res: the regions; what Terrain3D's data_directory takes;
 - terrain.json: the spacing, the size of a region, how many there are, the names
@@ -57,18 +58,19 @@ _painter, _tiles, _raw = None, None, None  # What the workers get from this proc
 def ground_at(grid):
     """The ground at [grid]; past the edge of the world it goes on level."""
     height = _tiles.read(grid)
-    for line, inside in ((np.s_[0], np.s_[1]), (np.s_[:, 0], np.s_[:, 1])):
-        if np.isnan(height[line]).all():
-            height[line] = height[inside]
-    return height
+    x, z = grid.axes()
+    half = _tiles.size / 2
+    inside = [np.clip(np.arange(grid.count), *np.flatnonzero(np.abs(at) <= half)[[0, -1]]) for at in (z, x)]
+    return height[np.ix_(*inside)]
 
 
 def make_region(place):
     """Writes <x>_<z>.raw for import_regions.gd: the heights, the control map and
     the colour map, one after another. Returns whether there is a region."""
     grid = paint.region_grid(*place, SIZE, _tiles.pixel)
-    height = ground_at(grid.grown(_tiles.pixel))
-    inside = height[1:-1, 1:-1]
+    height = ground_at(grid.grown(_painter.margin))
+    more = round(_painter.margin / _tiles.pixel)
+    inside = height[more:-more, more:-more]
     if inside.max() < _painter.sea_level + DEEP:
         return False
     control, colour = _painter.paint(grid, height)

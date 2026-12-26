@@ -445,8 +445,8 @@ whole continent, of which only those within 1.4 km are drawn: see [The water](#t
 
 ##### Drainage and wetness
 
-Two layers of the whole continent, for what comes after: the paint of the ground (#306), the beds and
-banks (#307) and plants. Each is a numpy file for each tile, with one number for each height.
+Two layers of the whole continent, for what comes after: the paint of the ground, which reads both
+([The land decides](#the-land-decides)), the beds and banks (#307) and plants. Each is a numpy file for each tile, with one number for each height.
 
 - **`drained_<tile>.npy`** (32-bit float): the m² of full rain whose water runs through that
   place. On a slope it is spread out, and from a rill on it is a line of single places. In a river, a
@@ -489,17 +489,18 @@ Frostspine, 4.0 and 2.0 (with steeper short slopes, `SHORT`) left 36 % of it und
 ### The ground's regions
 
 ```sh
-tools/worldgen/build_regions.py                       # after build_ground.py: 25 s
+tools/worldgen/build_regions.py                       # after build_ground.py: 50 s
 godot --headless -s tools/worldgen/check_regions.gd   # is it right? 5 s
 ```
 
 It turns the detailed ground into the files Terrain3D reads, painted (#267), in
-`world_build/terrain/` (gitignored, **258 MB**). It needs no display and no GPU,
+`world_build/terrain/` (gitignored, **355 MB**). It needs no display and no GPU,
 but the environment of the detailed ground, and Godot with the project imported:
 
 - **`terrain3d_<x>_<z>.res`**: a region of 256 × 256 vertices, 2 m apart, for
   each 512 × 512 m that is not all deeper than 40 m under the sea: 774 of the
-  1024. It holds the heights, which grounds lie where, and a tint.
+  1024. It holds the heights, which grounds lie where, a tint, and three numbers for the shader:
+  how damp a place is, how much loose soil and leaves gathered there, and how many stones.
 - **`terrain.json`**: the spacing, the size of a region, the names of the
   grounds by number, and which ground it was made from. It is written last: a
   folder without it is not whole.
@@ -509,33 +510,35 @@ but the environment of the detailed ground, and Godot with the project imported:
 its textures and material from `GroundMix.lay_on()`. See
 [`tools/worldgen/built_regions.gd`](../../tools/worldgen/built_regions.gd).
 
-**What lies where** ([`tools/worldgen/paint.py`](../../tools/worldgen/paint.py)),
-each over the ones before it, with frayed borders:
+**What lies where** ([`tools/worldgen/paint.py`](../../tools/worldgen/paint.py)): the grounds of
+the biomes round a place compete, and [the land decides](#the-land-decides) which is the strongest. The rest
+lies over them, each over the ones before it:
 
 | Ground | Where |
 |---|---|
-| `grassland` | Grassland, with patches of dry plains and bare earth |
-| `plains` | Plains, with patches of grassland and bare earth |
-| `heath` | Heath, and high ground below the rock |
-| `leaf_wood`, `fir_wood` | Forest, with small meadows: firs where it is cold, from about 285 m of height, and lower the farther north (50 m for each km), else leaf trees |
-| `desert`, `desert_pan` | Desert, with patches of hard, cracked ground |
+| `grassland` | Grassland, and the hollows and wet places of most other biomes |
+| `plains` | Plains; and dry ridges and slopes to the south in grassland |
+| `heath` | Heath, and more and more of it from a third of the way up to the layout's `rock_above` |
+| `leaf_wood`, `fir_wood` | Forest, with small meadows: firs where it is cold, from about 285 m of height, and lower the farther north (50 m for each km), in hollows and on slopes to the north, else leaf trees |
+| `marsh` | Marsh, with patches of grassland |
+| `desert`, `desert_pan` | Desert, with hard, cracked ground in its hollows |
+| `earth` | Patches in most biomes, mostly on knolls; slopes from about 25°, the banks of rivers and brooks; in a marsh the bars of its rivers, as mud |
 | `beach` | The beds of the sea and of lakes, and about 3 m above their water, in a marsh only some 0.4 m; and the bars of [large rivers](#large-rivers) |
-| `earth` | Slopes from about 25°, the banks of rivers and brooks, rills, and patches in most biomes; in a marsh the bars of its rivers, as mud |
-| `scree` | Instead of earth on such slopes in the mountains, from about 140 m below the layout's `rock_above` |
+| `scree` | At the foot of cliffs; instead of earth on slopes in the mountains, from about 190 to 90 m below `rock_above`; and in hollows above that line |
 | `rock` | Slopes from about 34° (all rock from 42°), and above `rock_above`, higher where it is level |
 | `snow` | Above `snow_above`, but for slopes steeper than about 44 to 54° |
-| `river_stones` | The beds of rivers, [brooks](#the-brooks) and rills, and a strip beside small rivers and those that fall fast, up to where the sand of the mouth begins |
+| `river_stones` | The beds of rivers, [brooks](#the-brooks) and rills, as stony gullies, and a strip beside small rivers and those that fall fast, up to where the sand of the mouth begins |
 
 - **The names are those of `painted`** in
   [`data/world/ground_mix.json`](../../data/world/ground_mix.json), and a ground's number
   is its place in that list (at most 32). They are kinds of ground, not textures: how one
   looks is [mixed](#how-a-ground-is-mixed) from several, and can change without a new
-  build. After a change to the list itself, build the regions again (half a minute): until
+  build. After a change to the list itself, build the regions again (a minute): until
   then the walk says so and doesn't start.
 - Terrain3D blends two grounds at each vertex. The two that weigh most there are used.
-- Of the land, 42 % is grassland, 14 % rock, 12 % the floor of woods (2 % of firs), 8 %
-  plains, 6 % heath, 4 % beach, 4 % desert, 5 % bare earth, 2 % snow, 1 % scree and 0.8 %
-  river stones.
+- Of the land, 35 % is grassland, 12 % rock, 10 % the floor of woods (2 % of firs), 9 %
+  plains, 8 % scree, 5 % heath, 5 % bare earth, 4 % beach, 4 % desert, 3 % river stones, 2 % snow and
+  1 % marsh. Before #306 it was 42 % grassland and 1 % scree.
 - **`check_regions.gd`** loads the regions as the game does, and compares
   `get_surface_height()` with the detailed ground at 2 million vertices (it may be
   1 cm off, and is the same), and which regions are there. It also prints what
@@ -551,6 +554,55 @@ each over the ones before it, with frayed borders:
 Its tests,
 [`tests/assets/test_worldgen_regions.gd`](../../tests/assets/test_worldgen_regions.gd),
 paint a small island, and are pending without the environment, as in CI.
+
+#### The land decides
+
+Since #306 what the land is like at a place decides which ground lies there, and noise only breaks up
+the edges. [`causes.py`](../../tools/worldgen/causes.py) works out ten **causes**, each from 0 to 1, and
+**[`data/world/ground_causes.json`](../../data/world/ground_causes.json) is the one place for their
+settings**: where each begins and is all there (`from`), and what it does.
+
+| Cause | Where | What it does |
+|---|---|---|
+| `wet` | By water, and where much water comes down on little slope ([wetness](#drainage-and-wetness)) | Turf and marsh, no dry plains or heath; damp, dark ground with more moss |
+| `hollow` | Lower than the land within some 10 to 70 m | Fine soil gathers: turf, leaves, little rock; damp. High up, snow stays and scree lies |
+| `ridge` | Higher than the land round it | Dry plains, bare earth, stones; rock begins 60 m lower and snow 90 m higher |
+| `cliff_foot` | Where the stones of a slope above it, that lie still at 28.5°, would reach | Scree |
+| `fallen_stones` | The same at 22°, so farther out | Single stones on whatever lies there |
+| `north` | Slopes to the north | Damp and mossy; firs and snow go down 45 and 80 m farther |
+| `south` | Slopes to the south | Drier: more plains and earth; snow ends 70 m higher |
+| `high` | From about a third of the way up to `rock_above` | Meadow goes over into heath, with more stones |
+| `deep_wood` | Where nearly all the land round it is wood | Leaves and needles lie thick |
+| `edge_of_wood` | Where some of it is, and less than three quarters | They get thin, and soil shows |
+
+What a cause can do, with a number that may be below 0:
+
+- **`favours`**: how much stronger a ground gets where the cause is. The one that is strongest at a place lies there.
+- **`damp`, `loose`, `stones`**: go to the ground's shader, which mixes the textures of a ground by them
+  (`wet`, `loose` and `stones` of [a layer](#how-a-ground-is-mixed)).
+- **`rock`, `snow`, `firs`**: metres by which it lowers the line above which those begin; **`steep`**: by how many
+  degrees a slope has to be steeper to be rock.
+
+`biomes` in the same file gives each biome its `cover`, the `patches` of other grounds in it (the lower the number,
+the fewer) and how `damp` it is.
+
+- **Borders are wide and ragged**: the share of each biome is spread over 125 m to both sides, so two of
+  them interlock in patches over some 100 to 250 m, instead of meeting at a line.
+- **What is painted at a place depends on that place only**: a region works its causes out from the ground up to
+  112 m past its sides, so there are no seams, and the same input gives the same regions.
+- **To see the causes**: a picture of each for the whole continent, in about 70 s, or a sheet of one place:
+
+  ```sh
+  tools/worldgen/preview_causes.py                              # world_build/causes/*.jpg
+  tools/worldgen/preview_causes.py --at 1200,-300 --metres 600  # at_1200_-300.jpg there
+  ```
+
+- **After a change** to the settings, build the regions again and look at them in the walk.
+- [`tests/assets/test_worldgen_causes.gd`](../../tests/assets/test_worldgen_causes.gd) has a small made-up
+  ground for each cause, and is pending without the environment.
+
+**Not solved yet**: the 3D grass goes by a damp of its own, not by the causes, so where a dry place still is
+grassland it can be as lush as a wet one (#365).
 
 #### The ground's textures
 
@@ -599,9 +651,8 @@ tools/generate_grounds.py --only ground_textures --sheet FILE    # the list, and
 #### The direction for the ground
 
 The owner's direction of 2026-12-23 (#276). The grounds themselves follow it since #305:
-each kind is [a mix of several textures](#how-a-ground-is-mixed). What is **not built yet**:
-the land still decides what lies where by the simple rules of
-[The ground's regions](#the-grounds-regions) (#306), and beds and coasts are the same
+each kind is [a mix of several textures](#how-a-ground-is-mixed), and since #306
+[the land decides](#the-land-decides) what lies where. What is **not built yet**: beds and coasts are the same
 everywhere (#307). What a single
 material should look like is in [Painterly, for a material](art-direction.md#painterly-for-a-material).
 
@@ -648,7 +699,10 @@ and its textures**.
   one walks to it; a narrower one flickers. Where families meet, the order in which the shader
   finds them must not matter, for it changes from one square of the 2 m grid to the next.
 - **No tiles**: each texture is laid in hexagons that are turned and shifted by chance.
-  Noise of 410 and 2300 m makes the whole lighter, darker, warmer and cooler.
+  Noise of 410 and 2300 m makes the whole lighter, darker, warmer and cooler. The noises of 1.6 and 6.5 m
+  repeat every 7.3 and 29 m, which showed from 200 m up as a fine grid: every ten metres or so they now go over
+  into another part of their tile, turned (`unrepeated_noise()`, #306). And where a texture's tile is only a few
+  pixels, it is its mean colour.
 
 `painted` lists the grounds that the regions are painted with, and says for each which
 `family` it is, how `bare` that is (0 to 1), and its colour `afar`, for what grows there, with
@@ -676,13 +730,34 @@ And those of a layer:
 | `shades` | it only makes what lies below it lighter and darker, as ripples do |
 | `slope` | from which slope there is less of it, and from which none, in degrees |
 | `bare`, `shore` | how much more of it there is on bare ground, and where the sea wets it |
+| `wet`, `loose`, `stones` | how much more of it there is where the land is damp, where loose soil and leaves gathered, and where stones lie, by [the causes](#the-land-decides); below 0 less there, and more where it is dry, bare or clear |
 | `line` | a line along the sea: its height, its width and its strength |
 | `tint` | its colour, times that of the texture |
 | `from` | from how many metres away it shows |
 
 At most 12 layers in a family and 96 in all. A pixel only pays for the layers that show in it.
 
-**What it costs, and how calm it is.** Of the GPU, at 1920 × 1080 on the owner's laptop (RTX 5070
+**What the causes cost** (#306): whole frames in the walk, with the grass, before → after, in ms, at 1920 × 1080 with
+the default settings on the owner's laptop (2026-12-26, one run each, with other work on the machine). At eye level
+it is 0 to 0.6 ms more, but for the snow, of which there is more in view now, and from the air 0.1 to 1.6 ms, mostly for
+the noises that no longer repeat:
+
+| | Eye level | From 50 m | From 300 m |
+| - | - | - | - |
+| Grassland | 3.8 → 4.0 | 7.7 → 8.8 | 8.4 → 9.3 |
+| Plains | 5.3 → 5.9 | 8.6 → 9.6 | 7.9 → 8.8 |
+| Heath | 5.9 → 5.8 | 7.9 → 8.7 | 7.7 → 8.6 |
+| Leaf wood | 5.1 → 5.0 | 8.5 → 10.1 | 7.6 → 8.9 |
+| Fir wood | 6.5 → 6.5 | 8.3 → 8.3 | 8.7 → 9.3 |
+| Desert | 3.3 → 3.5 | 6.4 → 7.5 | 6.5 → 7.6 |
+| Rock | 5.1 → 5.2 | 4.9 → 5.0 | 7.2 → 7.6 |
+| Snow | 2.9 → 3.8 | 4.2 → 5.8 | 5.0 → 6.1 |
+| Marsh | 5.4 → 5.6 | 8.1 → 9.7 | 7.8 → 9.1 |
+
+How calm it is has not changed: when the camera walks at eye level, 0 to 0.3 % of the pixels flicker, and 0.9 to 1.2 %
+where grassland, its borders with heath, or the marsh are.
+
+**What it cost with #305, and how calm it is.** Of the GPU, at 1920 × 1080 on the owner's laptop (RTX 5070
 Laptop, 2026-12-25), before (the eight painted textures, with Terrain3D's own shader) → after, at
 eye level · near the feet · from 50 m up. SDFGI stands for the owner's settings, which also have
 SSAO, SSIL, SSR and volumetric fog. The last two columns are
@@ -738,9 +813,7 @@ changes clearly also counts where the ground gets more detail as one comes neare
 
 **Not solved yet**: the shape of the ground is smooth, and on very steep rock the textures look
 drawn out when seen along the slope. Rock is busy from 50 m up. Edges of turf and moss are
-sharp near by where no [grass](#the-grass) stands. From 50 m up, a woodland floor
-without trees still shows a trace of a pattern: the 1.6 m noise repeats every 7.3 m, so give it little weight
-in `sizes` where two layers differ much in colour, as leaves and moss do.
+sharp near by where no [grass](#the-grass) stands.
 
 #### Pictures of the grounds
 
@@ -856,6 +929,7 @@ one on every 56 × 56 cm, that has a tuft where the ground is green, and `tufts`
 | - | - | - |
 | Plains | many, 12 to 46 cm, straw and dull green, some with seed heads | dry open land |
 | Heath | many, 12 to 42 cm, stiff and brownish | rough land |
+| Marsh | many, 14 to 62 cm, upright and dark, as rushes | wet land |
 | Floor of leaf wood, of fir wood | few, 10 to 30 cm, dark | little light; the trees are still to come |
 | Bare earth, also the banks of rivers from 3 m off the water | few, 8 to 26 cm | poor soil |
 | Scree and rock | few, 7 to 22 cm, on the turf in the cracks, none from 42° | hardly any soil |

@@ -2,13 +2,16 @@
 the biomes of the coarse map, how steep the ground is, how high, and the water.
 It needs scipy and numba.
 
-Each place gets the weight of every ground: first what lies in its biome, and
-then, over that, sand on shores, bare earth on slopes, scree on those of the mountains,
-rock where it is steep or high, snow above that, and stones in the rivers. The two
-heaviest are painted, as Terrain3D
-does it: a base, an overlay, and how much of the overlay shows. A colour laid
-over all of it varies the shade. What a ground looks like is not known here: it is
-a family of textures, mixed by data/world/ground_mix.json.
+The land decides (#306): causes.py says how wet a place is, whether it is a hollow or a
+ridge and so on, and data/world/ground_causes.json which grounds that favours. Those of the
+biomes round a place compete, with noise that only breaks up their edges, and the strongest
+lies there. Over that come sand on shores, bare earth on slopes, scree on those of the mountains
+and at the foot of cliffs, rock where it is steep or high, snow above that, and stones in the
+rivers. The two heaviest are painted, as Terrain3D does it: a base, an overlay, and how much of
+the overlay shows. A colour laid over all of it varies the shade. What a ground looks like is not
+known here: it is a family of textures, mixed by data/world/ground_mix.json. The ground's shader
+is told how damp a place is, how much loose soil and leaves gathered there, and how many stones, so
+that it mixes by the same causes.
 
 What is painted at a place depends on that place only, never on the region.
 """
@@ -19,6 +22,7 @@ import os
 import numpy as np
 from scipy import ndimage
 
+import causes
 import courses
 import grids
 import ribbons
@@ -34,34 +38,25 @@ with open(MIX, encoding="utf-8") as _mix:
     GROUNDS = list(json.load(_mix)["painted"])
 NUMBER = {name: i for i, name in enumerate(GROUNDS)}
 
-# What lies in each biome on level ground. Rock and snow are bare because of their
-# height; where that ends, on the detailed ground, heath goes on.
-COVER = {"sea": "beach", "lake": "beach", "grassland": "grassland", "plains": "plains", "heath": "heath",
-         "forest": "leaf_wood", "desert": "desert", "rock": "heath", "snow": "heath",
-         "marsh": "grassland"}
-# Patches of something else in it: (ground, its weight at most against the 1 of
-# the cover, above which noise, -1 to 1, on which channel).
-PATCHES = {
-    "grassland": [("plains", 0.85, 0.12, "patches"), ("earth", 0.8, 0.34, "bare")],
-    "plains": [("grassland", 0.9, 0.10, "patches"), ("earth", 0.8, 0.30, "bare")],
-    "heath": [("earth", 0.95, 0.14, "bare"), ("grassland", 0.8, 0.22, "patches")],
-    "forest": [("grassland", 0.8, 0.22, "patches"), ("earth", 0.8, 0.26, "bare")],
-    "desert": [("desert_pan", 2.0, 0.08, "patches")],
-    "marsh": [("earth", 0.9, 0.16, "bare")],
-}
-PATCH_EDGE = 0.25  # of the noise, over which a patch sets in
+# The land's biomes compete with each other round their borders: how far the share of each is spread, in metres,
+# and what counts for one that is nowhere near.
+SPREAD, NOWHERE = 125.0, 0.004
+# The noise in which the grounds compete, for each its own: (metres long, octaves, how strong).
+COMPETE = ((260.0, 3, 5.0), (52.0, 4, 3.0))
+SHARP = 3.6  # how sharp the borders between them are
 # Firs take over from leaf trees where it is cold: from where, and up to where, in metres of
 # height. Each metre to the north counts as so much height, and noise moves it by so much.
 FIRS, NORTH, FIRS_RAGGED = (265.0, 305.0), 0.05, 45.0
 
-RAGGED = 26.0  # metres by which the borders of the biomes are frayed
 BARE = (25.0, 33.0)  # degrees: from where, and up to where, earth or scree shows on a slope
 STEEP = (34.0, 42.0)  # and rock
 SCREE = (-190.0, -90.0)  # metres from the rock line: from where, and up to where, the bare slopes are scree
 SNOW_SLIDES = (44.0, 54.0)  # and snow does not stay
 ROUGH = 6.0  # degrees by which noise moves those borders
-SNOW_LINE = 60.0  # metres by which it moves the rock and the snow line, as terrain.py does
-LINE_EDGE = 50.0  # metres of height over which either sets in
+# Metres by which it moves the rock and the snow line: over 500 m, as terrain.py does, and over 60 m.
+SNOW_LINE, SNOW_EDGE = 60.0, 85.0
+LINE_EDGE = (120.0, 45.0)  # metres of height over which rock and snow set in
+SCREE_IN = 0.75  # how much of the rock above its line is scree, in a hollow
 BEACH = 2.5  # metres above the sea or a lake that are sand
 MARSH_BEACH = 0.45  # and above the sea in a marsh, which would be all sand
 LAKE_NEAR = 5  # pixels of the coarse map round a lake that can be its shore
@@ -79,8 +74,8 @@ NARROWEST = 3.4  # metres: what the 2 m grid makes of a smaller stream (waters.p
 # above it, where the ground is no steeper than from the third to the fourth number, in degrees.
 BARS = (1.7, 0.45, 5.0, 9.0)
 # A brook (#291): how much of its bed is stones on level ground, and the tangent from which on it is all stones; how
-# many metres of earth lie beside it, on average; and how much darker and smoother the ground is that it wets.
-BROOK_STONES, BROOK_BANK, WETS = (0.72, 0.05), 1.3, (0.24, 0.16)
+# many metres of earth lie beside it, on average.
+BROOK_STONES, BROOK_BANK = (0.72, 0.05), 1.3
 RILL_STONES, RILL_EARTH = 0.85, 0.75  # and of a rill, where it is nearly a brook
 MOUTH = (0.1, 2.0)  # metres above the sea: a river as low as the first has a bed of sand, and only above the second of stones
 
@@ -108,7 +103,18 @@ class Painter:
         self.rock_above, self.snow_above = facts["rock_above"], facts["snow_above"]
         biome = np.load(os.path.join(folder, "biome.npy"))
         self.biomes = facts["biomes"]
-        self.shares = [(biome == number).astype(np.float32) for number in range(len(self.biomes))]
+        self.settings = causes.read_settings(GROUNDS)
+        # The share of each biome in the land round a place, as if the sea and the lakes were land too.
+        shares = {name: biome == number for number, name in enumerate(self.biomes) if name in self.settings["biomes"]}
+        missing = set(self.biomes) - set(shares) - {"sea", "lake"}
+        if missing:
+            raise ValueError(f"data/world/ground_causes.json has no biome {', '.join(sorted(missing))}")
+        spread = {name: ndimage.gaussian_filter(share.astype(np.float64), SPREAD / self.pixel) for name, share in shares.items()}
+        land = sum(spread.values()) + 1e-9
+        self.shares = {name: (share / land).astype(np.float32) for name, share in spread.items() if shares[name].any()}
+        self.marsh = shares["marsh"].astype(np.float32) if "marsh" in shares else np.zeros(biome.shape, np.float32)
+        self.causes = causes.Causes(folder, self.settings, self.rock_above, self._wood)
+        self.margin = self.causes.margin
         columns = [water["river_columns"].index(name) for name in courses.COLUMNS]
         self.rivers = []
         arms = {river["id"] for river in facts["rivers"] if river["arm_of"]}
@@ -134,6 +140,9 @@ class Painter:
     def _coarse_at(self, layer, x, z, order=1):
         at = [(v + self.size / 2) / self.pixel - 0.5 for v in (z, x)]
         return ndimage.map_coordinates(layer, at, output=np.float32, order=order, mode="nearest")
+
+    def _wood(self, grid):
+        return self._coarse_at(self.shares["forest"], *grid.places()) if "forest" in self.shares else np.zeros(grid.shape, np.float32)
 
     def _to_river(self, grid):
         """(Metres to the edge of the nearest river's water, below 0 in it and infinity when it
@@ -169,15 +178,43 @@ class Painter:
         rill = np.maximum(rill, 0.55 * ndimage.maximum_filter(rill, 3))[1:-1, 1:-1]
         return found, fall, np.where(found > 0, rill, 0.0)
 
-    def weights(self, grid, height, slope):
-        """(The weight of each of GROUNDS at each place of [grid], where the
-        ground has this [height] and [slope], in degrees; and how much a brook or a rill wets it, 0 to 1)."""
+    def _compete(self, x, z, there, noise, height):
+        """The weight of each ground of the biomes round a place, together 1."""
+        found, strength = np.zeros((len(GROUNDS), *x.shape), np.float32), {}
+
+        def lay(name, share, more):
+            if name not in strength:
+                strength[name] = (sum(strong * noise(f"compete_{name}_{i}", long, octaves) for i, (long, octaves, strong) in enumerate(COMPETE))
+                                  + causes.sum_of(there, self.settings, name))
+            found[NUMBER[name]] += np.exp(SHARP * (share + strength[name] + more))
+
+        for biome, layer in self.shares.items():
+            share = self._coarse_at(layer, x, z)
+            if share.max() <= NOWHERE:
+                continue
+            share = np.where(share > NOWHERE, np.log(np.maximum(share, NOWHERE)), -np.inf)
+            lay(self.settings["biomes"][biome]["cover"], share, 0.0)
+            for name, less in self.settings["biomes"][biome].get("patches", {}).items():
+                lay(name, share, less)
+        woods = found[NUMBER["leaf_wood"]]
+        if woods.any():
+            firs = _between(height - NORTH * z + FIRS_RAGGED * noise("firs", 260.0, 4) + causes.sum_of(there, self.settings, "firs"), FIRS)
+            found[NUMBER["fir_wood"]] += woods * firs
+            found[NUMBER["leaf_wood"]] = woods * (1.0 - firs)
+        total = found.sum(axis=0)
+        # Far out at sea there is no land to go by.
+        found[NUMBER["beach"]] += total <= 0.0
+        return found / np.where(total > 0.0, total, 1.0)
+
+    def weights(self, grid, height, slope, there):
+        """(The weight of each of GROUNDS at each place of [grid], where the ground has this [height] and [slope],
+        in degrees, and [there] is what causes.py says of it; and how much a brook or a rill wets it, 0 to 1)."""
         x, z = grid.places()
 
         def noise(channel, wavelength, octaves):
             return fractal(x, z, self.seed, channel, wavelength, octaves)
 
-        found = np.zeros((len(GROUNDS), *grid.shape), np.float32)
+        found = self._compete(x, z, there, noise, height)
 
         def lay(name, share):
             """[name] over what is there, on this share of the ground."""
@@ -185,41 +222,29 @@ class Painter:
             found = found * (1.0 - share)
             found[NUMBER[name]] += share
 
-        spots = {"patches": noise("patches", 110.0, 4), "bare": noise("bare", 38.0, 4)}
-        bent_x, bent_z = x + RAGGED * noise("ragged_x", 70.0, 4), z + RAGGED * noise("ragged_z", 70.0, 4)
-        firs = _between(height - NORTH * z + FIRS_RAGGED * noise("firs", 260.0, 4), FIRS)
-        for biome, share in zip(self.biomes, self.shares):
-            share = self._coarse_at(share, bent_x, bent_z)
-            if not share.any():
-                continue
-            if biome == "forest":
-                found[NUMBER["fir_wood"]] += share * firs
-                found[NUMBER[COVER[biome]]] += share * (1.0 - firs)
-            else:
-                found[NUMBER[COVER[biome]]] += share
-            for name, most, above, channel in PATCHES.get(biome, []):
-                found[NUMBER[name]] += share * most * smoothstep((spots[channel] - above) / PATCH_EDGE)
-        found /= found.sum(axis=0)
-
         rough = ROUGH * noise("crags", 24.0, 3)
         beach = BEACH + 1.6 * noise("beach", 40.0, 2)
-        marsh = self._coarse_at(self.shares[self.biomes.index("marsh")], x, z) if "marsh" in self.biomes else 0.0
+        marsh = self._coarse_at(self.marsh, x, z)
         top = beach + 1.0 + (MARSH_BEACH * (0.6 + 0.4 * beach / BEACH) - beach - 1.0) * marsh
         lay("beach", smoothstep((self.sea_level + top - height) / (1.6 - 1.2 * marsh)))
         lay("beach", smoothstep((self._coarse_at(self.lake_level, x, z, 0) + 0.4 * beach + 0.5 - height) / 0.5))
         sandy = found[[NUMBER[name] for name in ("beach", "desert", "desert_pan")]].sum(axis=0)
         # The rock and the snow line, higher on level ground.
-        ragged = height + SNOW_LINE * noise("snow_line", 500.0, 4)
+        ragged = height + SNOW_LINE * noise("snow_line", 500.0, 4) + SNOW_EDGE * noise("snow_edge", 60.0, 4)
         open_slope, high = _between(slope + rough, BARE) * (1.0 - sandy), _between(ragged - self.rock_above, SCREE)
         lay("earth", 0.75 * open_slope * (1.0 - high))
         lay("scree", open_slope * high)
-        lay("rock", smoothstep((ragged + 2.0 * np.clip(slope - 25.0, -25.0, 25.0) - self.rock_above) / LINE_EDGE + 0.5))
-        lay("rock", _between(slope + rough, STEEP))
-        lay("snow", smoothstep((ragged - self.snow_above) / LINE_EDGE + 0.5) * (1.0 - _between(slope + rough, SNOW_SLIDES)))
+        rock = smoothstep((ragged + causes.sum_of(there, self.settings, "rock") + 2.0 * np.clip(slope - 25.0, -25.0, 25.0) - self.rock_above) / LINE_EDGE[0] + 0.5)
+        lay("rock", rock)
+        # What falls off the rock lies in its hollows, and at its foot.
+        lay("scree", SCREE_IN * rock * there["hollow"])
+        lay("scree", smoothstep(there["cliff_foot"] * (1.3 + 1.8 * noise("scree", 30.0, 4))))
+        lay("rock", _between(slope + rough - causes.sum_of(there, self.settings, "steep"), STEEP))
+        lay("snow", smoothstep((ragged + causes.sum_of(there, self.settings, "snow") - self.snow_above) / LINE_EDGE[1] + 0.5) * (1.0 - _between(slope + rough, SNOW_SLIDES)))
         # The brooks and the rills. Snow lies over the smallest.
         to_brook, falls, rills = self._brooks_at(grid)
         dry = np.float32(1.0) - found[NUMBER["snow"]] * 0.6
-        rills = rills * dry * smoothstep(0.9 + 0.9 * spots["bare"])
+        rills = rills * dry * smoothstep(0.9 + 0.9 * noise("bare", 38.0, 4))
         lay("earth", RILL_EARTH * rills * (1.0 - sandy))
         lay("river_stones", RILL_STONES * rills * (0.65 + 0.35 * _between(slope, (4.0, 16.0))))
         ragged_bank = np.maximum(BROOK_BANK * (1.0 + 1.6 * noise("brook_bank", 9.0, 3)), 0.2)
@@ -241,28 +266,45 @@ class Painter:
             lay("earth", bars * marsh)
         return found, wets
 
+    def look(self, grid, there, wets):
+        """What the shader is told: Name of an effect -> how much, from -1 to 1. [wets] is how much a brook wets it."""
+        x, z = grid.places()
+        found = {name: causes.sum_of(there, self.settings, name) for name in causes.EFFECTS}
+        for biome, layer in self.shares.items():
+            for name in causes.EFFECTS:
+                much = self.settings["biomes"][biome].get(name, 0.0)
+                if much:
+                    found[name] = found[name] + much * self._coarse_at(layer, x, z)
+        found["damp"] = found["damp"] + (np.maximum(found["damp"], 1.0) - found["damp"]) * wets
+        return {name: np.clip(much, -1.0, 1.0) for name, much in found.items()}
+
     def paint(self, grid, height):
         """(the control map, in Terrain3D's 32 bits; the colour map, RGBA of 8
-        bits) of [grid]; [height] has a place more on every side."""
+        bits) of [grid]; [height] has [margin] metres more on every side."""
+        there = self.causes.at(grid, height)
+        more = round(self.margin / grid.pixel) - 1
+        height = height[more:-more, more:-more]
         slope = np.degrees(np.arctan(np.hypot(height[1:-1, 2:] - height[1:-1, :-2], height[2:, 1:-1] - height[:-2, 1:-1]) / (2 * grid.pixel)))
-        weights, wets = self.weights(grid, height[1:-1, 1:-1], slope)
+        weights, wets = self.weights(grid, height[1:-1, 1:-1], slope, there)
         order = np.argsort(-weights, axis=0, kind="stable")[:2]
         first, second = np.take_along_axis(weights, order, axis=0)
         blend = np.rint(255.0 * second / (first + second)).astype(np.uint32)
         base = order[0].astype(np.uint32)
         overlay = np.where(blend > 0, order[1], order[0]).astype(np.uint32)
-        control = base << 27 | overlay << 22 | blend << 14
+        look = self.look(grid, there, wets)
+        # In the bits in which Terrain3D has the turn and the size of a texture, which our shader
+        # doesn't use: two numbers from -15 to 15, so that 0 is a place without any cause.
+        loose, stones = (np.rint(15.0 * look[name]).astype(np.int32).astype(np.uint32) & np.uint32(31) for name in ("loose", "stones"))
+        control = base << 27 | overlay << 22 | blend << 14 | loose << 9 | stones << 4
         x, z = grid.places()
         shade = 0.88 + 0.12 * fractal(x, z, self.seed, "shade", 260.0, 5)
-        shade = shade * (1.0 - WETS[0] * wets)
         warmth = 0.07 * fractal(x, z, self.seed, "warmth", 600.0, 3)
-        # The alpha is how much rougher or smoother the ground is: a half is as it is.
-        colour = np.stack([shade + warmth, shade, shade - warmth, 0.5 - WETS[1] * wets], axis=-1)
+        # The alpha is how damp the ground is, in as many steps: a half is as it is.
+        colour = np.stack([shade + warmth, shade, shade - warmth, 0.5 + 0.5 * np.rint(15.0 * look["damp"]) / 15.0], axis=-1)
         return control, np.rint(np.clip(colour, 0.0, 1.0) * 255.0).astype(np.uint8)
 
 
-def _between(slope, limits):
-    return smoothstep((slope - limits[0]) / (limits[1] - limits[0]))
+_between = causes.between
 
 
 def region_grid(x, z, size, pixel):

@@ -335,8 +335,12 @@ func test_the_grass_varies_as_the_ground_does() -> void:
 	assert_string_contains(ground, "vary_far : hint_range(0.0, 1.0) = %.2f;" % GroundMix.VARY.y)
 	# And the shader of the ground itself, which mixes them with its smaller ones.
 	var code := FileAccess.get_file_as_string("res://scenes/world/ground.gdshader")
-	for line: String in ["noise3 = noise_at(place / 97.0);", "noise2 = noise_at(turned_by(place, 1.3) / 29.0);",
-			"noise1 = noise_at(turned_by(place, 2.6) / 7.3);",
+	for line: String in ["return turned_by(at, 2.4 * index) + fract(vec2(0.7549, 0.5698) * index);", "float t = smoothstep(0.25, 0.75, fract(step));",
+			"return vec2(1.0 - t, t) / sqrt(1.0 - 2.0 * t + 2.0 * t * t);"]:
+		assert_string_contains(ground, line)
+		assert_string_contains(tufts, line)
+	for line: String in ["noise3 = noise_at(place / 97.0);", "noise2 = unrepeated_noise(turned_by(place, 1.3) / 29.0, ",
+			"noise1 = unrepeated_noise(turned_by(place, 2.6) / 7.3, ",
 			"noise0 = 0.7071 * (noise_at(turned_by(place, 0.4) / 2.3) + noise_at(turned_by(place, 1.9) / 3.1).yzwx);"]:
 		assert_string_contains(code, line)
 		assert_string_contains(tufts, line)

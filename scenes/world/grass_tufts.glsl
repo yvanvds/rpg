@@ -137,6 +137,15 @@ vec4 wide_noise(vec2 place) {
 	return noise_at(turned_by(place, 0.7) / 410.0);
 }
 
+vec2 part_of_tile(vec2 at, float index) {
+	return turned_by(at, 2.4 * index) + fract(vec2(0.7549, 0.5698) * index);
+}
+
+vec2 parts_of(float step) {
+	float t = smoothstep(0.25, 0.75, fract(step));
+	return vec2(1.0 - t, t) / sqrt(1.0 - 2.0 * t + 2.0 * t * t);
+}
+
 float shade_of(vec4 wide, vec4 widest) {
 	return max(1.0 + 0.4 * (field.more.x * wide.x + field.more.y * widest.x), 0.3);
 }
@@ -166,6 +175,13 @@ vec2 map_at(vec2 place) {
 	return (place + 0.5 * field.more.z) / field.widths.w;
 }
 
+// As in ground.gdshader.
+vec4 unrepeated_noise(vec2 at, float wide) {
+	vec2 much = parts_of(0.8 * wide);
+	float index = floor(0.8 * wide);
+	return noise_at(part_of_tile(at, index)) * much.x + noise_at(part_of_tile(at, index + 1.0)) * much.y;
+}
+
 // All the noises of the ground at a place.
 struct Noises {
 	vec4 widest;
@@ -181,8 +197,8 @@ Noises noises_at(vec2 place) {
 	n.widest = widest_noise(place);
 	n.wide = wide_noise(place);
 	n.noise3 = noise_at(place / 97.0);
-	n.noise2 = noise_at(turned_by(place, 1.3) / 29.0);
-	n.noise1 = noise_at(turned_by(place, 2.6) / 7.3);
+	n.noise2 = unrepeated_noise(turned_by(place, 1.3) / 29.0, n.wide.w);
+	n.noise1 = unrepeated_noise(turned_by(place, 2.6) / 7.3, 2.0 * n.wide.w);
 	n.noise0 = 0.7071 * (noise_at(turned_by(place, 0.4) / 2.3) + noise_at(turned_by(place, 1.9) / 3.1).yzwx);
 	return n;
 }
