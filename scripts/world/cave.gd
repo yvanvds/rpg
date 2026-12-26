@@ -1,0 +1,117 @@
+class_name Cave
+extends Node3D
+## One cave in the world ([Caves]): the rock of its [CaveShape], solid, with lamps, and the light that
+## what stands in it gets.
+##
+## Light: a [ReflectionProbe] in each part of the way and in each chamber gives what stands there the daylight that comes so far
+## in, in place of the light of the sky, or of SDFGI. The rock is on a render layer of its own, for which one probe has all of
+## the light from outside: it takes its share of that vertex by vertex, as the shape says (cave_rock.gdshader).
+
+const ROCK := preload("res://scenes/world/cave_rock_material.tres")
+const LAMP := preload("res://scenes/world/cave_lamp.tscn")
+## The render layer of the rock.
+const RENDER_LAYER := 1 << 18
+## Metres of the way for each probe, how far one goes over into the next, and how far they reach into the rock.
+const ROOM := 5.0
+const ROOM_BLEND := 1.6
+## What one sees by where there is no light at all.
+const LEAST_LIGHT := Color(0.15, 0.16, 0.18)
+## How much of the colour of the light from outside is gone inside.
+const GREYER := 0.6
+## From so many metres the ground is whole, and what is dark in the mouth is painted before it.
+const FAR := 170.0
+
+var shape: CaveShape
+var data: Dictionary
+## Probe -> its share of daylight.
+var _rooms: Dictionary[ReflectionProbe, float] = {}
+var _on_rock: ReflectionProbe
+
+
+func _init(of: CaveShape, from: Dictionary) -> void:
+	shape = of
+	data = from
+	name = data.id
+	transform = shape.place
+
+
+func _ready() -> void:
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, shape.arrays)
+	mesh.surface_set_material(0, ROCK)
+	var rock := MeshInstance3D.new()
+	rock.name = "Rock"
+	rock.mesh = mesh
+	rock.layers = RENDER_LAYER
+	add_child(rock)
+	var body := StaticBody3D.new()
+	body.name = "Body"
+	var solid := CollisionShape3D.new()
+	solid.shape = mesh.create_trimesh_shape()
+	body.add_child(solid)
+	add_child(body)
+	_add_rooms()
+	var bounds := mesh.get_aabb().grow(ROOM_BLEND + 0.5)
+	_on_rock = _add_probe(bounds.get_center(), bounds.size, RENDER_LAYER)
+	_add_far_mouth()
+	for at: Array in data.get("lamps", []):
+		var lamp: Node3D = LAMP.instantiate()
+		lamp.position = Vector3(at[1], shape.section_at(at[1], -at[0]).floor, -at[0])
+		(lamp.get_node(^"Light") as OmniLight3D).light_energy *= at[2]
+		add_child(lamp)
+
+
+## Gives the rock and the rooms their share of [param light], that from all round outside.
+func light_rooms(light: Color) -> void:
+	# What comes in is as much from the ground before the mouth as from the sky: less blue.
+	var grey := light.get_luminance()
+	light = light.lerp(Color(grey, grey, grey), GREYER)
+	_on_rock.ambient_color = light
+	for probe in _rooms:
+		var color := (light.srgb_to_linear() * _rooms[probe] + LEAST_LIGHT.srgb_to_linear()).linear_to_srgb()
+		color.a = 1.0
+		if probe.ambient_color != color:
+			probe.ambient_color = color
+
+
+func _add_rooms() -> void:
+	for room in shape.rooms(ROOM):
+		if room[3] > 0.6:
+			continue  # Too near the hill's own ground, and as light as outside.
+		var probe := _add_probe(room[0] + Vector3.UP * room[1].y / 2.0, room[1] + Vector3.ONE * 2.0 * ROOM_BLEND,
+				~(RENDER_LAYER | WaterLevel.RENDER_LAYER) & 0xFFFFF)
+		probe.rotation.y = room[2]
+		_rooms[probe] = room[3]
+
+
+## A probe with nothing in it: no light comes from there but the ambient.
+func _add_probe(at: Vector3, size: Vector3, layers: int) -> ReflectionProbe:
+	var probe := ReflectionProbe.new()
+	probe.position = at
+	probe.size = size
+	probe.blend_distance = ROOM_BLEND
+	probe.interior = true
+	probe.cull_mask = 0
+	probe.reflection_mask = layers
+	probe.ambient_mode = ReflectionProbe.AMBIENT_COLOR
+	add_child(probe)
+	return probe
+
+
+## From afar the ground has no hole: it would show in the mouth.
+func _add_far_mouth() -> void:
+	var mouth := shape.mouth()
+	var dark := MeshInstance3D.new()
+	dark.name = "FarMouth"
+	var quad := QuadMesh.new()
+	quad.size = Vector2(mouth[1].x * 2.0, mouth[1].y)
+	var black := StandardMaterial3D.new()
+	black.albedo_color = Color(0.02, 0.02, 0.025)
+	black.roughness = 1.0
+	black.metallic_specular = 0.0
+	quad.material = black
+	dark.mesh = quad
+	dark.position = mouth[0] + Vector3.UP * mouth[1].y / 2.0
+	dark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	dark.visibility_range_begin = FAR
+	add_child(dark)

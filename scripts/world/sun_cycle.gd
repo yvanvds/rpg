@@ -64,6 +64,9 @@ const POLE := Vector3(0.0, 0.574, -0.819)
 ## The GameClock (or a stand-in with an "hour" property, and a "day" if it is not always the first).
 var clock: Node
 
+## How much of the fill lights is left: they shine through a roof, so less for who is under one ([Caves]).
+var fill_share := 1.0
+
 var _sun: DirectionalLight3D
 var _environment: Environment
 var _sky: ShaderMaterial
@@ -139,7 +142,7 @@ func update() -> void:
 
 	var ambient := lerpf(1.0, lerpf(night_ambient, moonlit_ambient, moonlight), dark)
 	for fill in _fill_lights:
-		fill.light_energy = _fill_lights[fill].energy * ambient * lerpf(1.0, night_fill, pow(dark, 3.0))
+		fill.light_energy = _fill_lights[fill].energy * ambient * lerpf(1.0, night_fill, pow(dark, 3.0)) * fill_share
 		fill.light_color = _fill_lights[fill].color.lerp(night_ambient_color, dark)
 	if _environment == null:
 		return

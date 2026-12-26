@@ -590,6 +590,7 @@ eye. All its chances come from one seed, so everyone has moments of their own.
 - **Third-person, over the shoulder.** The camera is at the end of an arm
   behind and slightly right of the player's head, so walls pull it in instead
   of being clipped; when it is pulled into the character, the character hides.
+  Beside a wall it comes nearer to the middle, so that it never looks from inside it (#383).
   Mouse look with a captured cursor, pitch clamped, scroll wheel zoom within
   limits. It is put in its place in every frame, round the player
   [as that frame shows them](tech.md), so it goes on evenly at any frame rate and turns at

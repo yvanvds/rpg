@@ -134,6 +134,7 @@ func _arrive() -> void:
 	sun_cycle.name = "SunCycle"
 	sun_cycle.world_environment = light
 	add_child(sun_cycle)
+	caves.sun_cycle = sun_cycle
 
 
 func _save_player() -> Dictionary:
@@ -151,7 +152,8 @@ func _load_player(data: Dictionary) -> void:
 ## Goes on where the save has the player: exactly there, unless the ground has changed.
 func _go_on() -> void:
 	var at := player.global_position
-	var ground := GroundHeight.at(terrain, at, -INF)
+	# In a cave that is its floor, and not the hill over it.
+	var ground := GroundHeight.floor_under(terrain, at, -INF)
 	var there := player.water.at(at)
 	var highest := there.surface + OFF_GROUND if there != null else ground + PUT_FROM
 	if _was_flying or ground == -INF:
