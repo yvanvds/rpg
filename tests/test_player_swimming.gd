@@ -139,6 +139,14 @@ func _put(at: Vector3, ticks := 60) -> void:
 	await wait_physics_frames(ticks)
 
 
+## Goes on for [param ticks] physics steps, and until the frame they end in is done. The camera is
+## put in its place once in a frame, and where drawn frames take long all those steps are in one:
+## before its end the camera still is where the frame before showed it (#354).
+func _until_drawn(frame: LastOfFrame, ticks: int) -> void:
+	await wait_physics_frames(ticks)
+	await frame.processed
+
+
 func _lift() -> float:
 	return (_player.get_node(^"%Visual") as Node3D).position.y
 
@@ -326,17 +334,17 @@ func test_falling_in_is_braked() -> void:
 
 func test_the_camera_never_lies_in_the_surface() -> void:
 	var camera: Camera3D = _player.get_node(^"%Camera3D")
-	await _put(Vector3(0, -1.3, -40))
-	# At the surface, wherever one looks.
-	for pitch in range(-70, 31, 10):
-		_player.camera_pitch = deg_to_rad(pitch)
-		await wait_physics_frames(3)
-		assert_gt(camera.global_position.y, 0.2, "at %d degrees" % pitch)
-	assert_almost_eq(camera.global_rotation.x, deg_to_rad(30.0), 0.01, "one can look up")
-	_player.camera_pitch = deg_to_rad(-15)
-	await wait_physics_frames(60)
 	var frame := LastOfFrame.new()
 	add_child_autofree(frame)
+	await _put(Vector3(0, -1.3, -40))
+	# At the surface, wherever one looks: also up.
+	for pitch in range(-70, 31, 10):
+		_player.camera_pitch = deg_to_rad(pitch)
+		await _until_drawn(frame, 3)
+		assert_almost_eq(camera.global_rotation.x, deg_to_rad(pitch), 0.01, "one can look at %d degrees" % pitch)
+		assert_gt(camera.global_position.y, 0.2, "at %d degrees" % pitch)
+	_player.camera_pitch = deg_to_rad(-15)
+	await wait_physics_frames(60)
 	var crossed := 0
 	var last := camera.global_position.y
 	var most := 0.0
@@ -351,7 +359,6 @@ func test_the_camera_never_lies_in_the_surface() -> void:
 			most = maxf(most, absf(now - last) / _steps_in_frame())
 			nearest = minf(nearest, absf(now))
 			last = now
-	await get_tree().process_frame  # The signal has to be done before its node goes.
 	assert_eq(crossed, 2, "down once and up once")
 	assert_gt(nearest, Player.CAMERA_CUT - 0.005, "metres: the surface never cuts through the near plane")
 	assert_lt(most, 0.15, "metres in a step")
@@ -363,10 +370,11 @@ func test_the_camera_never_lies_in_the_surface() -> void:
 	_hold([])
 	for pitch in range(-70, 31, 10):
 		_player.camera_pitch = deg_to_rad(pitch)
-		await wait_physics_frames(3)
+		await _until_drawn(frame, 3)
 		assert_true(_player.diving)
 		assert_lt(camera.global_position.y, -0.1, "at %d degrees" % pitch)
 	assert_almost_eq(_player.get_zoom(), 3.5, 0.001, "what the player asked for stays")
+	await get_tree().process_frame  # The signal has to be done before its node goes.
 
 
 ## With more frames than physics steps the mouse turns the camera also between two steps (#322).
@@ -457,11 +465,14 @@ func test_leaving_the_water_puts_the_camera_back_at_once() -> void:
 	_player.camera_pitch = deg_to_rad(30)
 	await wait_physics_frames(90)
 	assert_gt(arm.position.length(), 1.0, "lifted out of the water")
+	var camera: Camera3D = _player.get_node(^"%Camera3D")
+	assert_gt(camera.global_position.y, 0.2)
 	_player.leave_water()
 	_player.set_physics_process(false)
 	assert_eq(arm.position, Vector3.ZERO)
 	await wait_process_frames(3)
 	assert_eq(arm.position, Vector3.ZERO, "and nothing lifts it again")
+	assert_lt(camera.global_position.y, -1.0, "nor the camera, which no longer hangs on the arm (#354)")
 
 
 func test_the_weapon_is_away_in_the_water() -> void:
