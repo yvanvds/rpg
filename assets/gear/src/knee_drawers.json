@@ -1,0 +1,19 @@
+{
+	"_comment": "Generated; do not edit. The modelled piece (fitted again from here by fit_gear.py).",
+	"spec": {
+		"name": "Knee-length drawers",
+		"slot": "under_bottom",
+		"zones": [
+			"hips"
+		],
+		"finish": "linen",
+		"tints": {
+			"primary": "#dccfb4",
+			"secondary": "#c4b18d",
+			"trim": "#8d6f4c"
+		},
+		"id": "knee_drawers",
+		"normal": "knee_drawers_normal.webp",
+		"uv_metres": 1.22
+	}
+}

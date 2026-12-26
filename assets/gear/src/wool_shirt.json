@@ -1,0 +1,21 @@
+{
+	"_comment": "Generated; do not edit. The modelled piece (fitted again from here by fit_gear.py).",
+	"spec": {
+		"name": "Woollen undershirt",
+		"slot": "under_top",
+		"zones": [
+			"shoulders",
+			"upper_arms"
+		],
+		"finish": "wool",
+		"loose": 0.026,
+		"tints": {
+			"primary": "#a4584a",
+			"secondary": "#82443a",
+			"trim": "#d8c6a0"
+		},
+		"id": "wool_shirt",
+		"normal": "wool_shirt_normal.webp",
+		"uv_metres": 1.49
+	}
+}

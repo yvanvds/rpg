@@ -36,6 +36,9 @@ const STONES := [Vector3(3, 20, 4), Vector3(20, 20, 9), Vector3(5, 20, 6)]
 ## is above the ground, and half as wide and as high as they are. A large one, a small one, and two next to each other.
 const LARGE_AT := Vector2(0, 7 * 32)
 const LARGE := [[Vector2(16, 16), 0.2, 0.7, 0.6], [Vector2(7, 16), 0.0, 0.4, 0.2], [Vector2(24, 8), 0.2, 0.7, 0.6], [Vector2(25.6, 8), 0.2, 0.7, 0.6]]
+## The boulder of the rapids (#374), and half as wide and as high as it is.
+const BOULDER := Vector2(48, 296)
+const BOULDER_SIZE := 1.6
 ## The river's water runs east, in m/s.
 const RIVER_SPEED := 1.2
 ## For each corner of its water: metres to the sea, wide and deep.
@@ -117,8 +120,9 @@ func _build(world: String) -> void:
 	var file := FileAccess.open(_scratch(world.path_join("water/water.bin")), FileAccess.WRITE)
 	var meshes := []
 	for water: Array in [[Rect2(LAKE.x - 100, LAKE.y - 100, 200, 200), LAKE_LEVEL, Vector2.ZERO], [Rect2(-500, RIVER_Z - 20, 700, 40), RIVER_LEVEL, Vector2(RIVER_SPEED, 0)],
-			# And a brook, that goes on under the lake, and the steep part of a river, on a slope far away.
-			[Rect2(LAKE.x - 1, LAKE.y - 1, 2, 2), LAKE_LEVEL - 0.1, Vector2.RIGHT], [Rect2(LAKE.x + STEEP_AT, LAKE.y, 2, 2), LAKE_LEVEL, Vector2.RIGHT]]:
+			# And a brook, that goes on under the lake, and the steep part of a river, on a slope far away, and rapids beside that.
+			[Rect2(LAKE.x - 1, LAKE.y - 1, 2, 2), LAKE_LEVEL - 0.1, Vector2.RIGHT], [Rect2(LAKE.x + STEEP_AT, LAKE.y, 2, 2), LAKE_LEVEL, Vector2.RIGHT],
+			[Rect2(LAKE.x + STEEP_AT, LAKE.y + 10, 2, 2), LAKE_LEVEL, Vector2.RIGHT]]:
 		var over: Rect2 = water[0]
 		meshes.append({"at": [over.position.x, over.position.y], "vertices": 4, "triangles": 2})
 		var corners := PackedVector3Array([Vector3(0, water[1], 0), Vector3(over.size.x, water[1], 0), Vector3(over.size.x, water[1], over.size.y), Vector3(0, water[1], over.size.y)])
@@ -126,9 +130,9 @@ func _build(world: String) -> void:
 		file.store_buffer(corners.to_byte_array() + up.to_byte_array() + PackedVector2Array([water[2], water[2], water[2], water[2]]).to_byte_array()
 				+ COURSE.to_byte_array() + _zeros(4 * (16 if meshes.size() >= 3 else 8)) + PackedInt32Array([0, 1, 2, 0, 2, 3]).to_byte_array())
 	file.close()
-	for i in [2, 3]:
+	for i in [2, 3, 4]:
 		meshes[i].box = [-0.1, LAKE_LEVEL - 0.2, -0.1, 2.1, LAKE_LEVEL + 0.1, 2.1]
-		meshes[i].of = ["brook", "river"][i - 2]
+		meshes[i].of = ["brook", "river", "rapids"][i - 2]
 	# Its stones: two of the first shape in the square round the origin, and one of the second far away.
 	var stones := FileAccess.open(_scratch(world.path_join("water/stones.bin")), FileAccess.WRITE)
 	stones.store_buffer(PackedInt32Array([0, 0, 0, 2, 0, 14, 0, 2, 0, 1, 0, 7, 3, LARGE.size(), 0]).to_byte_array())
@@ -139,8 +143,12 @@ func _build(world: String) -> void:
 		stones.store_buffer(PackedFloat32Array([stone[2], 0, 0, stone[0].x, 0, stone[3], 0, _ground(place.x, place.y) + stone[1], 0, 0, stone[2], stone[0].y,
 				0.0, 0.5, 0.0, 0.0]).to_byte_array())
 	stones.close()
+	var boulders := FileAccess.open(_scratch(world.path_join("water/boulders.bin")), FileAccess.WRITE)
+	boulders.store_buffer(PackedInt32Array([0, 4, 0, 1, 0]).to_byte_array() + PackedFloat32Array([BOULDER_SIZE, 0, 0, BOULDER.x, 0, BOULDER_SIZE, 0, _ground(BOULDER.x, BOULDER.y),
+			0, 0, BOULDER_SIZE, BOULDER.y - 256.0, 0.0, 0.5, 0.0, 0.3]).to_byte_array())
+	boulders.close()
 	_write(world.path_join("water/water.json"), {"ground": "small", "vertex": ["place", "normal", "flow", "to_sea", "width", "depth", "gone", "river", "torrent", "foam"], "of_brooks": ["along", "aside"], "meshes": meshes.slice(0, 2), "brooks": meshes.slice(2),
-			"stones": {"cell": 32.0, "squares": 3, "shapes": 2, "count": 3 + LARGE.size()}})
+			"stones": {"cell": 32.0, "squares": 3, "shapes": 2, "count": 3 + LARGE.size()}, "boulders": {"cell": 64.0, "squares": 1, "shapes": 2, "count": 1}})
 
 
 func _zeros(count: int) -> PackedByteArray:
@@ -265,7 +273,7 @@ func test_every_kind_of_place_can_be_reached() -> void:
 	assert_eq(_walk.place_ids().slice(0, 8), ["village", "land", "tops", "wood", "gap", "mere", "beck", "rill_brook"])
 	assert_between(player.global_position.y, LAKE_LEVEL + 0.9, LAKE_LEVEL + 3.0, "on the shore of the lake")
 	assert_lt(Vector2(player.global_position.x, player.global_position.z).distance_to(LAKE), 100.0)
-	assert_eq(_walk.water.get_child_count(), 4, "the lake, the river, the brooks and their stones")
+	assert_eq(_walk.water.get_child_count(), 5, "the lake, the river, the brooks, their stones and the boulders of the rapids")
 	assert_eq(_walk.water.get_child(0).visibility_range_end, 0.0, "a lake is drawn however far it is")
 	var box: AABB = _walk.water.get_child(0).global_transform * _walk.water.get_child(0).get_aabb()
 	assert_eq(_walk.water.get_child(0).mesh.surface_get_arrays(0)[Mesh.ARRAY_CUSTOM0], COURSE, "far from the sea, and how wide and deep")
@@ -1149,7 +1157,7 @@ func test_brooks_and_their_stones_are_there_when_one_comes_near() -> void:
 	_open("0,0")
 	var brooks: BrookWater = _walk.water.get_node("Brooks")
 	await wait_process_frames(3)
-	assert_eq(brooks.get_child_count(), 2, "the brook, and the steep part of a river, which one sees from much farther (#370)")
+	assert_eq(brooks.get_child_count(), 3, "the brook, and the steep part of a river and rapids, which one sees from much farther (#370, #374)")
 	var brook: MeshInstance3D = brooks.get_child(0)
 	var steep: MeshInstance3D = brooks.get_child(1)
 	assert_eq([steep.position, steep.visibility_range_end], [Vector3(LAKE.x + STEEP_AT, 0, LAKE.y), BrookWater.END_OF_RIVER])
@@ -1180,6 +1188,29 @@ func test_brooks_and_their_stones_are_there_when_one_comes_near() -> void:
 	assert_eq(stones.count(), 1, "and the other one there")
 	stones.show_near(Vector3(3000, 0, 0))
 	assert_eq(stones.count(), 0)
+
+
+## The rapids of a wide river (#374) are a piece of it: they have its material, and are drawn over it. Their boulders are there from
+## much farther than the stones of a brook, and as solid as those.
+func test_rapids_look_like_their_river_and_have_solid_boulders() -> void:
+	_open("%f,%f" % [BOULDER.x, BOULDER.y + 300.0])
+	await wait_process_frames(4)
+	# The nearest comes first, whichever that is.
+	var there: Array = _walk.water.get_node("Brooks").get_children().filter(func(part: MeshInstance3D) -> bool: return part.position.is_equal_approx(Vector3(LAKE.x + STEEP_AT, 0, LAKE.y + 10)))
+	assert_eq(there.size(), 1)
+	var rapids: MeshInstance3D = there[0]
+	assert_eq([rapids.mesh.surface_get_material(0).resource_path, rapids.visibility_range_end], [BuiltWater.MATERIAL, BrookWater.END_OF_RIVER])
+	assert_gt(rapids.sorting_offset, 0.0)
+	var boulders: BrookStones = _walk.boulders
+	assert_eq(boulders.count(), 1, "one sees it from 300 m")
+	assert_eq(_walk.stones.count(), 0, "but not the stones of a brook")
+	assert_eq(boulders.find_children("*", "MultiMeshInstance3D", true, false).map(func(part: MultiMeshInstance3D) -> float: return part.visibility_range_end).max(),
+			BrookStones.END_OF_BOULDERS)
+	_walk.go_to("%f,%f" % [BOULDER.x, BOULDER.y])
+	await wait_physics_frames(30)
+	var player: Player = _walk.player
+	assert_true(player.is_on_floor())
+	assert_between(player.global_position.y - _ground(BOULDER.x, BOULDER.y), 0.9, 1.8, "one stands on it")
 
 
 ## Puts the player [param from] metres south of a place among the large stones, and lets them run north so many [param ticks].

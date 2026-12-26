@@ -45,7 +45,7 @@ SIZE, UNEQUAL, SIZES = 0.2, 0.5, (0.11, 0.62)
 BARE = 0.3
 LOOSE, ASIDE = 0.9, (0.45, 1.7)
 SHAPES = 3  # meshes of brook_stones.gd
-STONE = 16  # numbers of each, as a MultiMesh has them: 12 of its transform, the level of the water beside it, how light it is, its moss, and none
+STONE = 16  # numbers of each, as a MultiMesh has them: 12 of its transform, the level of the water beside it, how light it is, its moss, and how much higher it is wet
 
 # The steep upper part of a river (#370), which is a torrent too. Tangents: where it is no more than the first it is calm, and somewhere
 # it is more than the second; metres of calm water that end it, and in which it has to begin; and how wide it is at most, in metres.
@@ -62,15 +62,34 @@ def _smooth(values, metres):
     return np.convolve(np.pad(values, reach, mode="edge"), kernel / kernel.sum(), "valid")
 
 
+def lying(middles, sizes, turn, lean):
+    """The transforms of stones, twelve numbers each as a MultiMesh has them: half as large as [sizes] round their own axes, then turned, then leaning
+    by so much east and south."""
+    cos, sin, none = np.cos(turn), np.sin(turn), np.zeros(len(turn))
+    turned = np.stack([np.stack([cos, none, sin], 1), np.stack([none, none + 1, none], 1), np.stack([-sin, none, cos], 1)], axis=1)
+    up = np.stack([lean[:, 0], none + 1, lean[:, 1]], axis=1)
+    up /= np.linalg.norm(up, axis=1)[:, None]
+    east = np.cross(up, np.array([0.0, 0.0, 1.0]))
+    east /= np.linalg.norm(east, axis=1)[:, None]
+    leaning = np.stack([east, up, np.cross(east, up)], axis=2)
+    basis = leaning @ turned * sizes[:, None]
+    return np.concatenate([basis, middles[..., None]], axis=2).reshape(-1, 12)
+
+
 def on_line(column, at):
     """The x or the z of places [at] metres along a line, from that [column] of its points: round its bends, and not from point to point."""
     return CubicSpline(np.arange(len(column)), column)(at / STEP)
 
 
+def fall_of(level):
+    """The tangent by which a river falls, from its [level] at each FINE metres, without what is only some metres long."""
+    return _smooth(-np.gradient(level, FINE), OVER)
+
+
 def stretches(level, width):
     """The steep parts of a river: [(the metres from its source where one begins, and where it ends)]; from its [level] and its [width]
     at each FINE metres. One that begins at 0 is steep from its source on."""
-    fall = _smooth(-np.gradient(level, FINE), OVER)
+    fall = fall_of(level)
     fall[np.maximum.accumulate(width > WIDEST)] = 0.0
     steep = np.concatenate([[0], np.flatnonzero(fall > CALM)])
     found = []
@@ -259,15 +278,6 @@ class Torrent:
         lean = random.normal(0.0, 0.18, (len(size), 2))
         # Round its own axes, then turned, then leaning a bit, and down the slope with the ground.
         sizes = np.stack([size * random.uniform(0.85, 1.35, len(size)), high, size * random.uniform(0.75, 1.1, len(size))], axis=1)
-        cos, sin, none = np.cos(turn), np.sin(turn), np.zeros(len(size))
-        turned = np.stack([np.stack([cos, none, sin], 1), np.stack([none, none + 1, none], 1), np.stack([-sin, none, cos], 1)], axis=1)
-        up = np.stack([lean[:, 0] + 0.25 * way[:, 0], none + 1, lean[:, 1] + 0.25 * way[:, 1]], axis=1)
-        up /= np.linalg.norm(up, axis=1)[:, None]
-        east = np.cross(up, np.array([0.0, 0.0, 1.0]))
-        east /= np.linalg.norm(east, axis=1)[:, None]
-        leaning = np.stack([east, up, np.cross(east, up)], axis=2)
-        basis = leaning @ turned * sizes[:, None]
-        origin = np.stack([places[:, 0], middle, places[:, 1]], axis=1)
-        transform = np.concatenate([basis, origin[..., None]], axis=2).reshape(-1, 12)
+        transform = lying(np.stack([places[:, 0], middle, places[:, 1]], axis=1), sizes, turn, lean + 0.25 * way)
         light = random.uniform(0.0, 1.0, len(size))
-        return np.column_stack([transform, water, light, moss_at(places), none])[kept]
+        return np.column_stack([transform, water, light, moss_at(places), np.zeros(len(size))])[kept]

@@ -32,6 +32,9 @@ meshes, of half that size, and those of the steep rivers come after the others, 
 the box that each lies in and what it is "of". Their vertices have more: how far along the brook
 they are and how far aside. The stones in the steep ones are in stones.bin: for each square with any of them where they are in that file, and then the numbers of a MultiMesh.
 
+A river that is too wide for that has rapids where it is steep (rapids.py, #374), in meshes that are "of" rapids: there "torrent" is below 0, down to -1.
+Their boulders are in boulders.bin, which is as stones.bin, but its squares are larger: one sees them from farther away.
+
 Where rivers meet, and where an arm leaves one (#304), there is one surface: its level, its
 current and the rest go over from one river to the other, by how far a place lies in each.
 
@@ -59,6 +62,7 @@ import numpy as np  # noqa: E402
 from scipy import ndimage  # noqa: E402
 
 import grids  # noqa: E402
+import rapids  # noqa: E402
 import ribbons  # noqa: E402
 import runoff  # noqa: E402
 import tiles as tile_files  # noqa: E402
@@ -80,12 +84,15 @@ FAR = 1000.0  # metres to the sea, for water that is farther from it or never ge
 SPEED, SLOWEST, FASTEST = 7.0, 0.3, 4.0
 SPEED_DEPTH = 1.5  # metres deep: so fast in water of that depth, slower where it is shallower
 BROOKS_PARTS = 2  # squares of brooks along the side of a mesh of the other water: they are read as one comes near
+RAPIDS_PARTS = 8  # the same for the rapids, whose vertices are close together
 STONES_CELL = 32.0  # metres along a square of stones, which are drawn together
+BOULDERS_CELL = 64.0  # and of those of the rapids, which one sees from much farther
 # How mossy the stones are in each biome, where that is not nothing.
 MOSS = {"forest": 0.9, "marsh": 0.8, "grassland": 0.45, "heath": 0.4, "plains": 0.15}
 # A steep part of a river, whose water is a ribbon as that of a brook (#370, #372): metres of calm water before it goes over into
 # the river, at either end, those that it keeps from where the river ends or meets another, and how long it is at least.
 STEEP_CALM, STEEP_FREE, STEEP_LEAST = 6.0, 20.0, 60.0
+MOUTH = (2.0, 1.2)  # metres round the end of a brook in which rapids are calm, and so many more for each metre that it is wide
 SLOWER = 0.5  # how much slower at its banks than in its middle
 
 
@@ -134,9 +141,9 @@ class Water:
 
     def _find_steeps(self):
         """Where rivers fall as a steep brook does, from their source on (#370) or farther down (#372): [steeps], for each river the
-        metres from its source between which it has a ribbon. Each river also gets how far its own surface is gone at each
-        point, for that is only where the ribbon is not."""
-        self.steeps = {}
+        metres from its source between which it has a ribbon. And where wide ones have [rapids] (#374). Each river also gets how far its
+        own surface is gone at each point, for that is only where those are not."""
+        self.steeps, self.rapids = {}, {}
         for i, (name, line) in enumerate(self.rivers):
             along = _along(line)
             fine = np.arange(0.0, along[-1], torrents.FINE)
@@ -144,20 +151,25 @@ class Water:
             # Not where it ends, where another river comes in, or where an arm leaves it.
             kept = [along[-1]] + [_meets(line, along, other[end]) for other_name, other in self.rivers if other_name != name for end in (0, -1)]
             gone = np.full(len(line), ribbons.ALL_THERE)
-            for first, until in torrents.stretches(*(np.interp(fine, along, line[:, at]) for at in (LEVEL, WIDTH))):
-                if first == 0.0 and any(self._in_lake(line[0], *lake) for lake in self.lakes):
-                    continue
-                middle = (first + until) / 2 if first > 0.0 else 0.0
-                first = max([first - goes_over] + [at + STEEP_FREE for at in kept if at < middle]) if first > 0.0 else 0.0
-                until = min([until + goes_over] + [at - STEEP_FREE for at in kept if at >= middle])
-                if until - first <= STEEP_LEAST:
-                    continue
-                first, until = (round(at / ribbons.STEP) * ribbons.STEP for at in (first, until))
-                self.steeps.setdefault(name, []).append((first, until))
-                here = (until - ribbons.GOES - along) / ribbons.COMES
-                if first > 0.0:
-                    here = np.minimum(here, (along - first - ribbons.GOES) / ribbons.COMES)
-                gone = np.maximum(gone, np.clip(here, ribbons.ALL_THERE, -ribbons.ALL_THERE))
+            level, width = (np.interp(fine, along, line[:, at]) for at in (LEVEL, WIDTH))
+            for found, all_of in ((torrents.stretches(level, width), self.steeps), (rapids.stretches(level, width), self.rapids)):
+                for first, until in found:
+                    from_source = first == 0.0 and all_of is self.steeps
+                    if from_source and any(self._in_lake(line[0], *lake) for lake in self.lakes):
+                        continue
+                    middle = 0.0 if from_source else (first + until) / 2
+                    first = 0.0 if from_source else max([first - goes_over] + [at + STEEP_FREE for at in kept if at < middle])
+                    until = min([until + goes_over] + [at - STEEP_FREE for at in kept if at >= middle])
+                    if until - first <= STEEP_LEAST:
+                        continue
+                    first, until = (round(at / ribbons.STEP) * ribbons.STEP for at in (first, until))
+                    all_of.setdefault(name, []).append((first, until))
+                    here = (until - ribbons.GOES - along) / ribbons.COMES
+                    if first > 0.0:
+                        here = np.minimum(here, (along - first - ribbons.GOES) / ribbons.COMES)
+                    gone = np.maximum(gone, np.clip(here, ribbons.ALL_THERE, -ribbons.ALL_THERE))
+                # Rapids keep off its source, and off its torrents too.
+                kept += [0.0] + [at for part in self.steeps.get(name, []) for at in part]
             self.rivers[i] = (name, np.column_stack([line, gone]))
 
     @staticmethod
@@ -269,7 +281,7 @@ def _speed(fall, depth):
 
 
 def make_brooks(water):
-    """The ribbons of the steep parts of the rivers, and those of all brooks."""
+    """The ribbons of the steep parts of the rivers, those of all brooks, and the rapids of the wide rivers."""
     size = water.tiles.size
     grid = grids.Grid(-size / 2, -size / 2, water.pixel, round(size / water.pixel) + 1)
     ground = water.tiles.read(grid)
@@ -288,6 +300,14 @@ def make_brooks(water):
         for first, until in water.steeps.get(name, []):
             points, itself = ribbons.part_of(line[:, :5], line[:, 7:9], first, until)
             steeps.setdefault(name, []).append(ribbons.Ribbon(ground, grid, lambda line: np.zeros(len(line), bool), (name, None, points), _speed, FAR, itself))
+
+    falling = []
+    for name, line in water.rivers:
+        for first, until in water.rapids.get(name, []):
+            points, itself = ribbons.part_of(line[:, :5], line[:, 7:9], first, until)
+            # Where a brook comes in the water is as it was.
+            mouths = [(*brook[-1, :2], MOUTH[0] + MOUTH[1] * brook[-1, WIDTH]) for _, other, brook in water.streams if other == name]
+            falling.append(rapids.Rapids(ground, grid, name, points, itself.line[:, 3:5], mouths, FASTEST, FAR))
 
     def other_water(line, other):
         """What a stream ends in, and whether that is a brook, or the ribbon of a river, which is like one."""
@@ -318,7 +338,7 @@ def make_brooks(water):
         if other != "sea":
             end = ribbons.Other(line, *other_water(line, other))
         made[name] = ribbons.Ribbon(ground, grid, in_other, stream, _speed, FAR, end)
-    return [steep for of_river in steeps.values() for steep in of_river], list(made.values())
+    return [steep for of_river in steeps.values() for steep in of_river], list(made.values()), falling
 
 
 def _overlap(grid, other):
@@ -494,13 +514,14 @@ def build(world):
             meshes.append({"at": corner, "vertices": len(vertices), "triangles": len(triangles)})
             parts += [vertices.astype("<f4"), normals.astype("<f4"), flow.astype("<f4"), course.astype("<f4"), joins.astype("<f2"), triangles.astype("<i4")]
     dry = dry_places(water)
-    (steeps, brooks), facts_of_brooks = make_brooks(water), []
+    (steeps, brooks, falling), facts_of_brooks = make_brooks(water), []
     of_all = [(part, name) for of, name in ((steeps, "river"), (brooks, "brook")) for part in ribbons.make(of, side / BROOKS_PARTS, water.tiles.size)]
+    of_all += [(part, "rapids") for part in rapids.make(falling, side / RAPIDS_PARTS, water.tiles.size)]
     for (corner, vertices, normals, flow, course, joins, along, triangles), name in of_all:
         box = [round(float(v), 2) for v in (*(vertices.min(axis=0) - 0.01), *(vertices.max(axis=0) + 0.01))]
         facts_of_brooks.append({"at": corner, "vertices": len(vertices), "triangles": len(triangles), "box": box, "of": name})
         parts += [vertices.astype("<f4"), normals.astype("<f4"), flow.astype("<f4"), course.astype("<f4"), joins.astype("<f2"), along.astype("<f4"), triangles.astype("<i4")]
-    for brook in steeps + brooks:
+    for brook in steeps + brooks + falling:
         problems += [tuple(place) for place in brook.open]
         dry += [(brook.name, *place) for place in brook.dry]
     for x, z in problems[:10]:
@@ -520,13 +541,16 @@ def build(world):
     with open(os.path.join(out, "water.bin"), "wb") as f:
         for part in parts:
             f.write(part.tobytes())
-    squares, stones = ribbons.stones(steeps + brooks, water.moss_at, STONES_CELL)
-    with open(os.path.join(out, "stones.bin"), "wb") as f:
-        f.write(squares.astype("<i4").tobytes())
-        f.write(stones.astype("<f4").tobytes())
+    of_stones = {}
+    for name, cell, found in (("stones", STONES_CELL, [ribbon.torrent.stones(ribbon.own, water.moss_at) for ribbon in steeps + brooks]),
+                              ("boulders", BOULDERS_CELL, [one.boulders(water.moss_at) for one in falling])):
+        squares, stones = ribbons.stones(found, cell)
+        with open(os.path.join(out, f"{name}.bin"), "wb") as f:
+            f.write(squares.astype("<i4").tobytes())
+            f.write(stones.astype("<f4").tobytes())
+        of_stones[name] = {"cell": cell, "squares": len(squares), "shapes": torrents.SHAPES, "count": len(stones)}
     facts = {"ground": water.ground["input"], "sea_level": water.sea_level, "vertex": ["place", "normal", "flow", "to_sea", "width", "depth", "gone", "river", "torrent", "foam"],
-             "of_brooks": ["along", "aside"], "meshes": meshes, "brooks": facts_of_brooks,
-             "stones": {"cell": STONES_CELL, "squares": len(squares), "shapes": torrents.SHAPES, "count": len(stones)}}
+             "of_brooks": ["along", "aside"], "meshes": meshes, "brooks": facts_of_brooks, **of_stones}
     with open(os.path.join(out, "water.json.part"), "w", encoding="utf-8") as f:
         json.dump(facts, f, indent=1)
         f.write("\n")
@@ -538,9 +562,13 @@ def build(world):
         parts = [part for of_river in water.steeps.values() for part in of_river]
         print(f"{len(water.steeps)} rivers fall as steep brooks, in {sum(first == 0.0 for first, _ in parts)} parts from their source on and "
               f"{sum(first > 0.0 for first, _ in parts)} farther down, over {sum(until - first for first, until in parts) / 1000:.1f} km together.")
+    if falling:
+        parts = [part for of_river in water.rapids.values() for part in of_river]
+        print(f"{len(water.rapids)} wide rivers have rapids, in {len(parts)} parts over {sum(until - first for first, until in parts):.0f} m together, "
+              f"with {of_stones['boulders']['count']} stones in them.")
     if brooks:
         print(f"{len(brooks)} brooks, in {len(facts_of_brooks)} meshes more with those, of {sum(mesh['triangles'] for mesh in facts_of_brooks)} triangles, "
-              f"and {len(stones)} stones in them.")
+              f"and {of_stones['stones']['count']} stones in them.")
     print("No water ends in the open, there is no step where rivers meet, and each river has water at its level all along.")
     return 0
 

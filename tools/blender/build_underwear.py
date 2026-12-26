@@ -124,6 +124,7 @@ NORMAL_SIZE = 2048
 PANELS_APART = 0.03
 HEM = {"hem": 0.014, "waist": 0.024, "opening": 0.013}
 STITCH = 0.0042
+RIB = 0.0045
 
 
 # --- Cloth ---------------------------------------------------------------------------------------
@@ -165,6 +166,23 @@ def snap_cut(work, value, keep_side=None, among=None):
         bmesh.ops.delete(work, geom=drop, context="FACES")
         bmesh.ops.delete(work, geom=[v for v in work.verts if not v.link_faces], context="VERTS")
     return {v for v in on if v.is_valid}
+
+
+def coarser(work, shortest):
+    """Makes one point of the ends of each edge of [work] that is shorter than [shortest], a few edges apart at a time, so
+    that a row of short edges, as round a wrist, leaves its share of points and not a hole of one large face."""
+    for _ in range(40):
+        used, chosen = set(), []
+        for edge in sorted((e for e in work.edges if e.calc_length() < shortest), key=lambda e: e.calc_length()):
+            a, b = edge.verts
+            beside = [{e.other_vert(v) for e in v.link_edges} for v in (a, b)]
+            if a in used or b in used or len(beside[0] & beside[1]) > 2:
+                continue
+            chosen.append(edge)
+            used |= beside[0] | beside[1]
+        if not chosen:
+            return
+        bmesh.ops.collapse(work, edges=chosen)
 
 
 def mark_seams(work, vertices):
@@ -275,86 +293,100 @@ def around(shape, angle):
 
 
 def band_sheet(dummy):
-    """The chest band: a strip round the chest, open at the front. Angle 0 is the front."""
-    base = dummy.joint["spine_03"]
-    middle = numpy.array([0.0, base[1] - 0.045])
-    angles = numpy.linspace(0.0, 2.0 * math.pi, BAND_AROUND, endpoint=False)
-    heights = numpy.array([[base[2] + around(BAND_BOTTOM, a) + (around(BAND_TOP, a) - around(BAND_BOTTOM, a)) * k / BAND_UP
-                            for a in angles] for k in range(BAND_UP + 1)])
+    """The chest band: a strip round the chest, open at the front and sewn at both sides."""
+    sides = (round(BAND_AROUND * 0.25), BAND_AROUND - round(BAND_AROUND * 0.25))
+    return tube_sheet(dummy, BAND_TOP, BAND_BOTTOM, (BAND_AROUND, BAND_UP), BAND_OPENING, BAND_TAUT, sides,
+                      base=dummy.joint["spine_03"][2]), \
+        lambda edge: "opening" if abs(edge.verts[0].co.x) < 0.015 and abs(edge.verts[1].co.x) < 0.015 \
+        and edge.verts[0].co.y < 0.0 else "hem"
+
+
+def tube_sheet(dummy, top, bottom, faces, opening, taut, seams, ease=lambda _z: GAP, base=0.0):
+    """A strip round the trunk between the heights [bottom] and [top] (around()) over [base], of [faces] (around, up). It is open at
+    the front, where [opening] is half of the gap (at the bottom, at the top), or closed there when that is None.
+    [taut] is as BAND_TAUT, [seams] are the columns where it is sewn, and ease(height) how far it lies off the skin.
+    Angle 0 is the front."""
+    around_, up = faces
+    middle = numpy.array([0.0, dummy.joint["spine_03"][1] - 0.045])
+    angles = numpy.linspace(0.0, 2.0 * math.pi, around_, endpoint=False)
+    heights = numpy.array([[base + around(bottom, a) + (around(top, a) - around(bottom, a)) * k / up
+                            for a in angles] for k in range(up + 1)])
     radii = numpy.zeros_like(heights)
-    for k in range(BAND_UP + 1):
+    for k in range(up + 1):
         for i, a in enumerate(angles):
             ray = Vector((math.sin(a), -math.cos(a), 0.0))
             hit = dummy.smooth.ray_cast(Vector((*middle, heights[k, i])), ray)
             radii[k, i] = hit[3]
         hull = hull_radii(radii[k], angles)
         front = 0.5 + 0.5 * numpy.cos(angles)
-        radii[k] += (hull - radii[k]) * (BAND_TAUT[1] + (BAND_TAUT[0] - BAND_TAUT[1]) * front)
+        radii[k] += (hull - radii[k]) * (taut[1] + (taut[0] - taut[1]) * front)
     for _ in range(6):
         padded = numpy.concatenate([radii[:1], radii, radii[-1:]])
         soft = (padded[:-2] + 2.0 * padded[1:-1] + padded[2:]) / 4.0
         soft = (numpy.roll(soft, 1, 1) + 2.0 * soft + numpy.roll(soft, -1, 1)) / 4.0
         radii = numpy.maximum(soft, radii - 0.001)
-    radii += GAP
+    radii += numpy.vectorize(ease)(heights)
 
     def point(k, angle):
-        at = angle / (2.0 * math.pi) * BAND_AROUND
+        at = angle / (2.0 * math.pi) * around_
         i = int(math.floor(at))
         share = at - i
-        i, j = i % BAND_AROUND, (i + 1) % BAND_AROUND
+        i, j = i % around_, (i + 1) % around_
         r = radii[k, i] * (1.0 - share) + radii[k, j] * share
         z = heights[k, i] * (1.0 - share) + heights[k, j] * share
         return Vector((middle[0] + math.sin(angle) * r, middle[1] - math.cos(angle) * r, z))
 
     work = bmesh.new()
     rows = []
-    for k in range(BAND_UP + 1):
-        half = BAND_OPENING[0] + (BAND_OPENING[1] - BAND_OPENING[0]) * k / BAND_UP
+    for k in range(up + 1):
+        if opening is None:
+            row = [work.verts.new(point(k, 2.0 * math.pi * i / around_)) for i in range(around_)]
+            rows.append(row + row[:1])
+            continue
+        half = opening[0] + (opening[1] - opening[0]) * k / up
         start = math.asin(half / radii[k, 0])
-        rows.append([work.verts.new(point(k, start + (2.0 * math.pi - 2.0 * start) * i / BAND_AROUND))
-                     for i in range(BAND_AROUND + 1)])
-    for k in range(BAND_UP):
-        for i in range(BAND_AROUND):
+        rows.append([work.verts.new(point(k, start + (2.0 * math.pi - 2.0 * start) * i / around_))
+                     for i in range(around_ + 1)])
+    for k in range(up):
+        for i in range(around_):
             work.faces.new((rows[k][i], rows[k][i + 1], rows[k + 1][i + 1], rows[k + 1][i]))
-    # Sewn at both sides.
-    for column in (round(BAND_AROUND * 0.25), BAND_AROUND - round(BAND_AROUND * 0.25)):
+    for column in seams:
         mark_seams(work, {row[column] for row in rows})
-    kinds = {}
-    for name, vertices in (("hem", rows[0]), ("hem", rows[-1]), ("opening", [r[0] for r in rows]),
-                           ("opening", [r[-1] for r in rows])):
-        kinds.update({frozenset((a.co.copy().freeze(), b.co.copy().freeze())): name
-                      for a, b in zip(vertices, vertices[1:])})
     bmesh.ops.recalc_face_normals(work, faces=work.faces)
-    return work, lambda edge: "opening" if abs(edge.verts[0].co.x) < 0.015 and abs(edge.verts[1].co.x) < 0.015 \
-        and edge.verts[0].co.y < 0.0 else "hem"
+    return work
 
 
-def drawers_sheet(dummy):
+def waist_height(dummy, y):
+    """The height of the drawers' waist, at the front, the back or between."""
+    front, back = (dummy.joint["spine_01"][2] + WAIST[side] for side in ("front", "back"))
+    return front + (back - front) * float(smoothstep(numpy.array(y - dummy.joint["pelvis"][1]), -0.09, 0.09))
+
+
+def drawers_sheet(dummy, legs_end=LEGS_END, ease=None, merge=0.007, evenly=False):
     """The drawers: cut from the smooth body's own faces, halved until they are small, and widened down the
-    legs. Sewn up the middle, front and back, and inside the legs."""
+    legs. Sewn up the middle, front and back, and inside the legs. The legs end [legs_end] under the thigh joints;
+    ease(height) is how far they lie off the skin. Points nearer to each other than [merge] become one, with [evenly] as
+    in coarser()."""
     joint = dummy.joint
-    waist_front, waist_back = (joint["spine_01"][2] + WAIST[side] for side in ("front", "back"))
-    end = joint["thigh_l"][2] - LEGS_END
+    waist_back = joint["spine_01"][2] + WAIST["back"]
+    end = joint["thigh_l"][2] - legs_end
     names = dummy.body.names
     zones = dummy.body.zones
-    wanted = {names.index(name) for name in ("torso", "hips", "thighs")}
+    wanted = {names.index(name) for name in ("torso", "hips", "thighs", "shins")}
     work = bmesh.new()
     verts = [work.verts.new(co) for co in dummy.co]
     for face in dummy.faces:
         if all(zones[i] in wanted for i in face) and end - 0.05 < dummy.co[list(face), 2].mean() < waist_back + 0.05:
             work.faces.new([verts[i] for i in face])
     bmesh.ops.delete(work, geom=[v for v in work.verts if not v.link_faces], context="VERTS")
-    bmesh.ops.dissolve_degenerate(work, edges=work.edges, dist=0.007)
+    if evenly:
+        coarser(work, merge)
+    else:
+        bmesh.ops.dissolve_degenerate(work, edges=work.edges, dist=merge)
     bmesh.ops.triangulate(work, faces=[f for f in work.faces if len(f.verts) > 4])
     bmesh.ops.subdivide_edges(work, edges=work.edges, cuts=1, use_grid_fill=True, smooth=0.0)
     snap_cut(work, lambda co: co.x)
-    middle = dummy.joint["pelvis"][1]
-
-    def waist(co):
-        share = smoothstep(numpy.array(co.y - middle), -0.09, 0.09)
-        return co.z - (waist_front + (waist_back - waist_front) * float(share))
-
-    snap_cut(work, waist, keep_side=-1)
+    snap_cut(work, lambda co: co.z - waist_height(dummy, co.y), keep_side=-1)
     snap_cut(work, lambda co: co.z - end, keep_side=1)
     # Between the legs the cloth hangs lower, and down the legs it is wider.
     crotch = min(v.co.z for v in work.verts if abs(v.co.x) < 1e-4)
@@ -363,8 +395,7 @@ def drawers_sheet(dummy):
     for vertex in work.verts:
         co = vertex.co.copy()
         down = float(smoothstep(numpy.array(crotch + 0.12 - co.z), 0.0, 0.12 + crotch - end))
-        ease = GAP + LEG_EASE * down
-        vertex.co = co + vertex.normal * ease
+        vertex.co = co + vertex.normal * (GAP + LEG_EASE * down if ease is None else ease(co.z))
         under = max(0.0, 1.0 - abs(co.x) / 0.05) * max(0.0, 1.0 - max(co.z - crotch, 0.0) / 0.05)
         vertex.co.z -= CROTCH_DROP * under
         if vertex in centre:
@@ -380,12 +411,18 @@ def drawers_sheet(dummy):
     # The seams: up the middle, and inside each leg from there to its end.
     mark_seams(work, centre)
     lowest = min(centre, key=lambda v: v.co.z)
+    # A long leg's seam goes on along the inside of the leg's bones.
+    bones = [joint[name] for name in ("foot_l", "calf_l")] + [(0.07, lowest.co.y - 0.016, lowest.co.z - 0.1)]
+    bones = numpy.array(bones + [(0.07, lowest.co.y, lowest.co.z)])
     for side in (1.0, -1.0):
         def off(co):
-            return co.y - lowest.co.y - (co.z - lowest.co.z) * 0.16
+            if legs_end < 0.2:
+                return co.y - lowest.co.y - (co.z - lowest.co.z) * 0.16
+            return co.y - float(numpy.interp(co.z, bones[:, 2], bones[:, 1]))
 
         def leg(co, side=side):
-            return -1e-5 <= co.x * side < 0.07 and co.z < lowest.co.z + 0.012
+            wide = 0.07 if legs_end < 0.2 else float(numpy.interp(co.z, bones[:, 2], bones[:, 0]))
+            return -1e-5 <= co.x * side < wide and co.z < lowest.co.z + 0.012
 
         snap_cut(work, off, among=leg)
         for edge in seam_down(lowest, off, leg):
@@ -836,14 +873,17 @@ def threads(size, metres, seed):
     return numpy.clip(total, 0.0, 1.0)
 
 
-def paint(mesh, kind_of, metres, strip, size, eyelets):
-    """The height (metres) of what is sewn, the light and dark of the cloth, and the tint channels."""
+def paint(mesh, kind_of, metres, strip, size, eyelets, look):
+    """The height (metres) of what is sewn, the light and dark of the cloth, and the tint channels. [look] is as sew()'s."""
     positions, there = over_triangles(mesh, size, body_build.coords(mesh))
     lines = edge_lines(mesh, kind_of)
     height = numpy.zeros((size, size))
     light = numpy.ones((size, size))
     second = numpy.zeros((size, size))
+    hems, gathered = dict(HEM, **look.get("hems", {})), look.get("gathered", ("waist",))
     for kind, group in lines.items():
+        if kind == "seam" and not look.get("seams", True):
+            continue
         if kind == "seam":
             # Two panels sewn together, turned to one side and sewn down: a groove, and a ridge along it.
             away, along = distances(group, size, metres, 0.02)
@@ -854,8 +894,8 @@ def paint(mesh, kind_of, metres, strip, size, eyelets):
             height -= 0.0004 * sewn
             light *= 1.0 - 0.30 * numpy.exp(-(away / 0.0010) ** 2) - 0.12 * sewn
             continue
-        deep = HEM[kind]
-        reach = 0.09 if kind == "waist" else 0.05
+        deep = hems[kind]
+        reach = 0.09 if kind in gathered else 0.05
         away, along = distances(group, size, metres, reach)
         sewn = stitches(away, along, deep - 0.0022)
         pucker = wavy(along, [0.005, 0.011], 7) * 0.00035
@@ -866,7 +906,11 @@ def paint(mesh, kind_of, metres, strip, size, eyelets):
         # Small creases run out of the stitches; under a drawstring the cloth is gathered.
         fade = numpy.exp(-numpy.maximum(away - deep, 0.0) / 0.009) * (1.0 - smoothstep(away, reach * 0.6, reach)) * smoothstep(away, deep - 0.001, deep + 0.004)
         height += 0.0005 * fade * wavy(along, [0.008, 0.013], 11)
-        if kind == "waist":
+        if kind in look.get("ribbed", ()):
+            ribs = numpy.cos(2.0 * math.pi * along / RIB) * (1.0 - smoothstep(away, deep - 0.002, deep))
+            height += 0.0005 * ribs
+            light *= 1.0 + 0.05 * ribs
+        if kind in gathered:
             gathers = wavy(along, [0.010, 0.016, 0.027], 23)
             fade = numpy.exp(-numpy.maximum(away - deep, 0.0) / 0.034) * (1.0 - smoothstep(away, reach * 0.6, reach))
             height += 0.0016 * gathers * fade * (0.35 + 0.65 * smoothstep(away, 0.0, deep + 0.006))
@@ -882,7 +926,10 @@ def paint(mesh, kind_of, metres, strip, size, eyelets):
         across = (positions[..., 2] - centre[2]) / (0.0045 + 0.10 * numpy.maximum(aside, 0.0))
         pull = numpy.exp(-across ** 2) * numpy.exp(-aside / 0.045) * smoothstep(aside, 0.003, 0.010)
         height += numpy.where(same, 0.0013 * pull, 0.0)
-    slubs = threads(size, metres, 5)
+    third = numpy.zeros((size, size))
+    if "draw" in look:
+        height, light, second, third = look["draw"](positions, there, height, light, second)
+    slubs = threads(size, metres, 5) * look.get("slubs", 1.0)
     height += 0.00012 * build_skin.blur(slubs, 0.8) * 2.0
     light *= 1.0 - 0.10 * build_skin.blur(slubs, 0.7)
     # It was washed often: larger, faint patches.
@@ -901,13 +948,22 @@ def paint(mesh, kind_of, metres, strip, size, eyelets):
     cord = (u > -0.006) & (u < CORD_STRIP + 0.006) & (v > -0.006) & (v < 0.020)
     turns = u / CORD_TWIST + (v - 0.003) / (2.0 * math.pi * CORD)
     strand = numpy.abs(numpy.sin(math.pi * turns * 1.0))
-    height[cord] = (0.0009 * numpy.sqrt(strand))[cord]
-    light[cord] = (0.62 + 0.38 * strand ** 0.6)[cord]
+    if look.get("strip", "cord") == "cord":
+        height[cord] = (0.0009 * numpy.sqrt(strand))[cord]
+        light[cord] = (0.62 + 0.38 * strand ** 0.6)[cord]
+    elif look["strip"] == "cloth":
+        # Twisted cloth: folds that run along it.
+        folds = numpy.abs(numpy.sin(math.pi * ((v - 0.003) / 0.0036 + u / 0.05)))
+        height[cord] = (0.0012 * numpy.sqrt(folds))[cord]
+        light[cord] = (0.70 + 0.30 * folds ** 0.6)[cord]
+    else:
+        height[cord], light[cord] = 0.0, 1.0
     light *= 0.90
     mask = numpy.zeros((size, size, 4))
-    mask[..., 0] = 1.0 - second
-    mask[..., 1] = second
-    mask[cord] = (0.0, 0.0, 1.0, 1.0)
+    mask[..., 0] = 1.0 - numpy.maximum(second, third)
+    mask[..., 1] = numpy.where(third > 0.5, 0.0, second)
+    mask[..., 2] = third
+    mask[cord] = (0.0, 1.0, 0.0, 1.0) if look.get("strip") == "cloth" else (0.0, 0.0, 1.0, 1.0)
     mask[..., 3] = 1.0
     return height, light, mask, there
 
@@ -993,10 +1049,13 @@ def to_object(work, name):
     return obj
 
 
-def sew(piece_id, sheet, dummy, held, settings, out_dir, cords, eyelets, extra=None):
+def sew(piece_id, sheet, dummy, held, settings, out_dir, cords, eyelets, extra=None, look=None):
     """Makes the piece from its [sheet] ((bmesh, kind_of)). eyelets(obj) gives where its eyelets are, and
     cords(work, obj, strip, size) lays its cords. [extra] is more of its cloth, laid flat with it, that does
-    not fall. Returns the piece and how many metres one unit of its textures is."""
+    not fall. [look] says what is drawn on the cloth: "hems" (as HEM), which of these are "gathered" and "ribbed",
+    whether the "seams" show, how much there is of the thicker threads ("slubs"), what the cords are of ("strip":
+    "cord", "cloth" or "plain"), and draw(positions, there, height, light, second), which gives the last three back
+    with more on them, and where the third tint is. Returns the piece and how many metres one unit of its textures is."""
     work, kind_of = sheet
     obj = to_object(work, piece_id)
     fallen = len(obj.data.vertices)
@@ -1015,7 +1074,7 @@ def sew(piece_id, sheet, dummy, held, settings, out_dir, cords, eyelets, extra=N
         behind = {i for i in range(fallen, len(obj.data.vertices))}
         tree_points = numpy.array([obj.data.vertices[i].co for i in behind])
         drape(fine, dummy, lambda co: 1.0 if numpy.linalg.norm(tree_points - numpy.array(co), axis=1).min() < 0.0008
-              or extra_holds(co) else held(co), settings)
+              else held(co), settings)
     # The piece goes through the middle of what is finer than its own faces.
     points = body_build.coords(fine.data)
     edges = numpy.zeros(len(fine.data.edges) * 2, dtype=int)
@@ -1037,7 +1096,7 @@ def sew(piece_id, sheet, dummy, held, settings, out_dir, cords, eyelets, extra=N
     subsurf = fine.modifiers.new("smooth", "SUBSURF")
     subsurf.levels = subsurf.render_levels = 1
     folds, open_ = bake_folds(fine, obj, NORMAL_SIZE)
-    height, light, mask, _ = paint(obj.data, kind_of, metres, strip, NORMAL_SIZE, eyelets(obj))
+    height, light, mask, _ = paint(obj.data, kind_of, metres, strip, NORMAL_SIZE, eyelets(obj), look or {})
     write_textures(out_dir, piece_id, folds, open_, height, light, mask, metres)
     bpy.data.objects.remove(fine)
     for _ in range(2):
@@ -1045,10 +1104,6 @@ def sew(piece_id, sheet, dummy, held, settings, out_dir, cords, eyelets, extra=N
     hem(obj, metres)
     add_cords(obj, lambda work: cords(work, obj, strip, metres))
     return obj, metres
-
-
-def extra_holds(_co):
-    return False
 
 
 def give_zones(obj, dummy, tucked=None):
@@ -1139,17 +1194,20 @@ def on_front(obj, x, z):
     return hit.y if hit is not None else 0.0
 
 
+def at_crotch(dummy, point):
+    """1 where the legs meet, 0 a little beside, before, behind and above it."""
+    low = dummy.joint["thigh_l"][2]
+    return float(smoothstep(numpy.array(-abs(point[0])), -0.045, -0.015)
+                 * smoothstep(numpy.array(low - point[2]), CROTCH_FROM, CROTCH_FROM + 0.03)
+                 * smoothstep(numpy.array(point[2] - low), -CROTCH_FROM - 0.07, -CROTCH_FROM - 0.045))
+
+
 def make_drawers(dummy, out_dir):
     base = dummy.joint["spine_01"][2]
     front_z = base + WAIST["front"] - DRAWSTRING_BELOW_WAIST
-    middle = dummy.joint["pelvis"][1]
-
-    def waist(co):
-        share = float(smoothstep(numpy.array(co.y - middle), -0.09, 0.09))
-        return base + WAIST["front"] + (WAIST["back"] - WAIST["front"]) * share
 
     def held(co):
-        return 1.0 if waist(co) - co.z < HEM["waist"] * 0.8 else 0.0
+        return 1.0 if waist_height(dummy, co.y) - co.z < HEM["waist"] * 0.8 else 0.0
 
     def places(obj):
         return [(side * DRAWSTRING_EYELET, on_front(obj, side * DRAWSTRING_EYELET, front_z), front_z) for side in (1.0, -1.0)]
@@ -1157,20 +1215,13 @@ def make_drawers(dummy, out_dir):
     def cords(work, obj, strip, size):
         bow(work, Front(obj, dummy, front_z), strip, size, 1.0, (DRAWSTRING_EYELET, 0.0), 0.07)
 
-    def crotch(point):
-        """1 where the legs meet, 0 a little beside, before, behind and above it."""
-        low = dummy.joint["thigh_l"][2]
-        return float(smoothstep(numpy.array(-abs(point[0])), -0.045, -0.015)
-                     * smoothstep(numpy.array(low - point[2]), CROTCH_FROM, CROTCH_FROM + 0.03)
-                     * smoothstep(numpy.array(point[2] - low), -CROTCH_FROM - 0.07, -CROTCH_FROM - 0.045))
-
     def gap(point):
         leg = float(smoothstep(numpy.array(base + HANGS_AT[0] - point[2]), 0.0, 0.03))
         least = GAP * 0.8 + (LEG_GAP - GAP * 0.8) * leg
-        return least + (CROTCH_GAP - least) * crotch(point)
+        return least + (CROTCH_GAP - least) * at_crotch(dummy, point)
 
     def limit(point):
-        if crotch(point) > 0.0:
+        if at_crotch(dummy, point) > 0.0:
             return 0.03
         share = float(smoothstep(numpy.array(base + HANGS_AT[0] - point[2]), 0.0, HANGS_AT[0] - HANGS_AT[1]))
         return HANGS[0] + (HANGS[1] - HANGS[0]) * share
@@ -1218,11 +1269,12 @@ def write_weave(path):
 
 
 MAKERS = {"linen_chest_band": make_band, "linen_drawers": make_drawers}
+CLOSE_BY = {WEAVE: (WEAVE_FILE, write_weave)}
 
 
-def parse_args():
+def parse_args(prog, about):
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-    parser = argparse.ArgumentParser(prog=PROG, description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(prog=prog, description=about.splitlines()[0])
     parser.add_argument("--out", metavar="DIR", default=fit_gear.DEFAULT_OUT,
                         help="where to write the pieces (default: %(default)s)")
     asset_manifest.add_arguments(parser)
@@ -1234,39 +1286,42 @@ def files_of(piece_id, out_dir, src_dir):
     return modelled + [os.path.join(out_dir, f"{piece_id}_normal.webp")], fitted
 
 
-def main():
-    args = parse_args()
+def build(script, about, pieces, makers, close_by):
+    """Builds what the command line asks of [script] (its file; [about] is its docstring): [pieces], each its spec for
+    fit_gear.py, made by [makers], and [close_by], the textures of the cloths close by: a file and what writes it."""
+    prog = os.path.basename(script)
+    args = parse_args(prog, about)
     out_dir = os.path.abspath(args.out)
     src_dir = os.path.join(out_dir, fit_gear.SRC)
-    files = {piece_id: files_of(piece_id, out_dir, src_dir) for piece_id in PIECES}
-    files[WEAVE] = ([os.path.join(out_dir, WEAVE_FILE)], [])
+    files = {piece_id: files_of(piece_id, out_dir, src_dir) for piece_id in pieces}
+    files.update({name: ([os.path.join(out_dir, file)], []) for name, (file, _) in close_by.items()})
     manifest = asset_manifest.Manifest() if out_dir == fit_gear.DEFAULT_OUT else None
     if manifest is not None:
         owned = {piece_id: [asset_manifest.res_path(f) for f in modelled + fitted]
                  for piece_id, (modelled, fitted) in files.items()}
-        build = manifest.select(PROG, owned, args)
+        chosen = manifest.select(prog, owned, args)
     else:
         unknown = [piece_id for piece_id in args.only if piece_id not in files]
         if unknown:
-            sys.exit(f"{PROG}: no asset \"{unknown[0]}\" (expected one of {', '.join(files)})")
-        build = [piece_id for piece_id in files if piece_id in args.only or not args.only]
+            sys.exit(f"{prog}: no asset \"{unknown[0]}\" (expected one of {', '.join(files)})")
+        chosen = [piece_id for piece_id in files if piece_id in args.only or not args.only]
     os.makedirs(src_dir, exist_ok=True)
-    if WEAVE in build:
-        write_weave(files[WEAVE][0][0])
+    for name in (one for one in chosen if one in close_by):
+        close_by[name][1](files[name][0][0])
         if manifest is not None:
-            manifest.record([asset_manifest.res_path(files[WEAVE][0][0])], asset_manifest.tool_path(__file__))
-    for piece_id in (one for one in build if one != WEAVE):
+            manifest.record([asset_manifest.res_path(files[name][0][0])], asset_manifest.tool_path(script))
+    for piece_id in (one for one in chosen if one in pieces):
         bpy.ops.wm.read_homefile(use_empty=True)
         dummy = Dummy()
-        piece, metres = MAKERS[piece_id](dummy, out_dir)
-        spec = dict(PIECES[piece_id], id=piece_id, normal=f"{piece_id}_normal.webp", uv_metres=round(metres, 4))
+        piece, metres = makers[piece_id](dummy, out_dir)
+        spec = dict(pieces[piece_id], id=piece_id, normal=f"{piece_id}_normal.webp", uv_metres=round(metres, 4))
         fit_gear.store_modelled(piece, spec, src_dir)
         fit_gear.fit_from_src(piece_id, out_dir, src_dir)
         if manifest is not None:
             modelled, fitted = files[piece_id]
-            manifest.record([asset_manifest.res_path(f) for f in modelled], asset_manifest.tool_path(__file__))
+            manifest.record([asset_manifest.res_path(f) for f in modelled], asset_manifest.tool_path(script))
             manifest.record([asset_manifest.res_path(f) for f in fitted], asset_manifest.tool_path(fit_gear.__file__))
 
 
 if __name__ == "__main__":
-    main()
+    build(__file__, __doc__, PIECES, MAKERS, CLOSE_BY)

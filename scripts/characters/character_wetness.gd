@@ -35,6 +35,10 @@ const MATERIALS := {
 	SKIN: {"dries": 60.0},
 	HAIR: {"dries": 150.0},
 	&"linen": {"dries": 110.0, "soaks": 1.0, "roughness": 0.55, "creeps": 0.05},
+	&"cotton": {"dries": 130.0, "soaks": 1.0, "roughness": 0.55, "creeps": 0.05},
+	&"wool": {"dries": 260.0, "soaks": 0.9, "roughness": 0.7, "creeps": 0.03},
+	# Its clasps, the third channel, are of brass.
+	&"silk": {"dries": 75.0, "soaks": 1.0, "roughness": 0.4, "creeps": 0.04, "clasps": 0.0},
 	&"cloth": {"dries": 150.0, "soaks": 1.0, "roughness": 0.6, "creeps": 0.06},
 	&"leather": {"dries": 120.0, "soaks": 0.8, "roughness": 0.5, "creeps": 0.02},
 	&"wood": {"dries": 90.0, "soaks": 0.7, "roughness": 0.45, "creeps": 0.02},

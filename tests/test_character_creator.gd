@@ -327,6 +327,61 @@ func test_the_preview_wears_the_plain_underwear() -> void:
 	assert_gt(followed, 0, "it follows the sliders")
 
 
+## Slot -> gear piece id of the underwear on the preview.
+func _underwear_on() -> Dictionary:
+	var on := {}
+	for slot: String in CharacterGear.worn(_creator.model):
+		on[slot] = CharacterGear.worn(_creator.model)[slot].id
+	return on
+
+
+func test_everybody_can_choose_any_underwear_and_its_colour() -> void:
+	await _open()
+	_creator.set_top(CharacterCreator.TOP_ON)
+	for race: String in _creator.race_buttons:
+		_creator.set_race(race)
+		assert_eq(_creator.get_underwear(), UnderwearSets.usual(race), "%s: begins with what is usual" % race)
+		assert_eq(_underwear_on().under_bottom, UnderwearSets.find(UnderwearSets.usual(race)).bottom, "and wears it")
+	for race: String in _creator.race_buttons:
+		_creator.set_race(race)
+		for i in UnderwearSets.all().size():
+			var entry: Dictionary = UnderwearSets.all()[i]
+			_creator.underwear_picker.select(i)
+			_creator.underwear_picker.item_selected.emit(i)
+			assert_eq(_underwear_on(), {"under_top": entry.top, "under_bottom": entry.bottom}, "%s: %s" % [race, entry.id])
+	_creator.set_underwear("cotton")
+	_creator.randomize_group()
+	_creator.reset_group()
+	_creator.set_race("elf")
+	assert_eq(_creator.get_underwear(), "cotton", "what was picked stays, whatever the race, Randomise and Reset do")
+	assert_eq(_creator.underwear_picker.selected, 2, "and the list shows it")
+	assert_ne(_creator.set_underwear("tin"), "", "there is no such set")
+	assert_eq(_creator.get_underwear(), "cotton")
+
+	assert_true(_creator.as_made_button.button_pressed, "it was not dyed")
+	var own: Color = CharacterGear.get_tints(_creator.model, "under_top").primary
+	var swatches: Node = _creator.underwear_color_picker.get_parent().get_node("Swatches")
+	(swatches.get_child(7) as Button).pressed.emit()
+	var dye := Color.html(UnderwearSets.colours()[6].colour)
+	for slot: String in GearPiece.UNDER_SLOTS:
+		assert_eq(CharacterGear.get_tints(_creator.model, slot).primary, dye, "%s: dyed at once" % slot)
+	assert_eq(_creator.underwear_color_picker.color, dye)
+	assert_false(_creator.as_made_button.button_pressed)
+	_creator.set_underwear("wool")
+	assert_eq(CharacterGear.get_tints(_creator.model, "under_bottom").primary, dye, "another set gets the dye too")
+	_creator.set_underwear("cotton")
+	_creator.set_top(CharacterCreator.TOP_OFF)
+	var start := _creator.start_state()
+	assert_eq(start.equipment.slots.under_top, null, "the top is off")
+	assert_eq(start.equipment.slots.under_bottom.id, "shorts")
+	assert_eq(Color.html(start.equipment.slots.under_bottom.tint), dye)
+	assert_eq(start.inventory.stacks[0].item.id, "undershirt", "the set's own top is in the pack")
+	assert_eq(Color.html(start.inventory.stacks[0].item.tint), dye, "dyed as well")
+	_creator.as_made_button.pressed.emit()
+	_creator.set_top(CharacterCreator.TOP_ON)
+	assert_eq(CharacterGear.get_tints(_creator.model, "under_top").primary, own, "and back")
+
+
 func _top_is_on() -> bool:
 	return CharacterGear.worn(_creator.model).has(CharacterGear.TOP_SLOT)
 
@@ -604,7 +659,7 @@ func test_confirm_needs_a_name_then_starts_a_session_with_the_character() -> voi
 	var start := _creator.start_state()
 	assert_eq(start.player, {"name": "Wren Ashdown"}, "the name, trimmed")
 	assert_eq(start.appearance, _creator.appearance.to_dict())
-	assert_eq(start.equipment.slots.under_bottom.id, "linen_drawers", "the drawers")
+	assert_eq(start.equipment.slots.under_bottom.id, UnderwearSets.find(UnderwearSets.usual("elf")).bottom, "the drawers")
 	# A system that registers now (the village's player) gets the start.
 	var got := {}
 	_saves.register_section("appearance", func() -> Dictionary: return {}, func(data: Dictionary) -> void: got.merge(data))

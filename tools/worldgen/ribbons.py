@@ -322,10 +322,10 @@ def make(ribbons, side, size):
         yield corner, *(np.concatenate(values) for values in found), np.concatenate(triangles)
 
 
-def stones(ribbons, moss_at, cell):
-    """The stones of all the [ribbons], as a file for scripts/world/brook_stones.gd: (for each square of [cell] metres
+def stones(found, cell):
+    """The stones of a list of arrays, as a file for scripts/world/brook_stones.gd: (for each square of [cell] metres
     with any: its column and its row, its first stone, and how many it has of each shape; the numbers of all stones, by that)."""
-    found = np.concatenate([ribbon.torrent.stones(ribbon.own, moss_at) for ribbon in ribbons] or [np.zeros((0, torrents.STONE))])
+    found = np.concatenate([np.zeros((0, torrents.STONE)), *found])
     square = np.floor(found[:, [3, 11]] / cell).astype(np.int64)
     shape = np.arange(len(found)) % torrents.SHAPES
     order = np.lexsort([shape, square[:, 0], square[:, 1]])

@@ -7,7 +7,9 @@ extends GutTest
 
 const WorldDataScript := preload("res://scripts/world/world_data.gd")
 const BASE_TYPE_IDS: Array[String] = ["blade", "spear", "hammer", "staff", "gauntlet", "goggles", "amulet",
-	"potion", "gadget", "tool", "trinket", "food", "jerkin", "breastplate", "chest_band", "drawers", "cap", "headscarf",
+	"potion", "gadget", "tool", "trinket", "food", "jerkin", "breastplate", "chest_band", "drawers",
+	"bodice", "knee_drawers", "undershirt", "shorts", "wool_shirt", "long_johns", "chest_wrap", "hip_wrap", "camisole",
+	"fine_drawers", "cap", "headscarf",
 	"helmet", "great_helm"]
 ## Worn base type -> [slot, gear piece].
 const WORN := {
@@ -16,6 +18,11 @@ const WORN := {
 	"breastplate": ["chest", "iron_breastplate"], "cap": ["head", "cap"], "headscarf": ["head", "headscarf"], "helmet": ["head", "open_helmet"],
 	"great_helm": ["head", "full_helm"],
 	"chest_band": ["under_top", "linen_chest_band"], "drawers": ["under_bottom", "linen_drawers"],
+	"bodice": ["under_top", "laced_bodice"], "knee_drawers": ["under_bottom", "knee_drawers"],
+	"undershirt": ["under_top", "undershirt"], "shorts": ["under_bottom", "shorts"],
+	"wool_shirt": ["under_top", "wool_shirt"], "long_johns": ["under_bottom", "long_johns"],
+	"chest_wrap": ["under_top", "chest_wrap"], "hip_wrap": ["under_bottom", "hip_wrap"],
+	"camisole": ["under_top", "silk_camisole"], "fine_drawers": ["under_bottom", "silk_drawers"],
 }
 
 var _world: WorldDataScript

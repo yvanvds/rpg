@@ -310,6 +310,10 @@ an NPC of another race (Fizzwick, a gnome) is still a KayKit character (see
     waits until the chest is a little past the limit, so that it doesn't flicker. On and Off stay as chosen,
     whatever the sliders, Randomise and Reset do. The words speak of the clothes and the body, and never of men and
     women: there is no choice between those anywhere in the game.
+  - **The underwear itself** (#300) is chosen there too: a set from the list, and its colour, as it comes, one of the
+    dyes or any other ([Underwear](gear.md#underwear)). Every set is there for everybody. Until the player picks one it
+    is the set that is usual for the race. What is picked is worn in the game and saved; if the top is off, it is in
+    the pack, dyed as well.
   - **Picking a race** keeps as much of the look as the new race allows
     (`set_race`), except when the look is still the old race's preset:
     then it becomes the new race's preset, so picking a race first shows
@@ -457,10 +461,13 @@ Decided in #361. [`CharacterWetness`](../../scripts/characters/character_wetness
   | Iron and brass | 45 s | keeps its colour, and carries drops |
   | Skin | 60 s | a little darker, with beads |
   | Wood | 90 s | darker |
+  | Silk | 75 s | much darker and smoother, and never see-through; its brass clasps carry drops |
   | Linen | 110 s | much darker, and never see-through |
   | Leather | 120 s | darker and smoother, with a few drops |
+  | Cotton | 130 s | much darker, and never see-through |
   | Hair and beards | 150 s | much darker, in heavier strands, with a clear band of light |
   | Other cloth | 150 s | much darker |
+  | Wool | 260 s | much darker, and never see-through |
 
 - **A piece of gear is of the material of its finish**, unless `GearPiece.OTHER_MATERIALS` says otherwise: the jerkin is
   of leather and the staff of wood. The straps of an iron piece are of leather.

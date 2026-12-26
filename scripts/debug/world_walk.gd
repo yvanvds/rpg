@@ -54,8 +54,9 @@ const LIST_SIZE := Vector2(380, 460)
 var read_arguments := true
 var terrain: Terrain3D
 var water: Node3D
-## The stones of the brooks, or null.
+## The stones of the brooks, or null, and the boulders of the rapids.
 var stones: BrookStones
+var boulders: BrookStones
 ## The grass, or null.
 var grass: GrassField
 var flying := false
@@ -232,8 +233,9 @@ func _put_down(at: Vector3) -> void:
 	player.global_position = GroundHeight.on_ground(terrain, at)
 	# The collision is round the player: it has to be there before their next step.
 	terrain.collision.update()
-	if stones != null:
-		stones.solidify_near(at)
+	for solid: BrookStones in [stones, boulders]:
+		if solid != null:
+			solid.solidify_near(at)
 	# From above, or they would be in a stone, or halfway in the ground of a steep slope, and not get out (#371).
 	var above := player.global_transform.translated(Vector3.UP * PUT_FROM)
 	var landing := KinematicCollision3D.new()
@@ -304,8 +306,10 @@ func _open_world(facts: Dictionary) -> void:
 	water = BuiltWater.open(world, player.water)
 	add_child(water)
 	stones = water.get_node_or_null(^"Stones")
-	if stones != null:
-		stones.make_solid(terrain, player)
+	boulders = water.get_node_or_null(^"Boulders")
+	for solid: BrookStones in [stones, boulders]:
+		if solid != null:
+			solid.make_solid(terrain, player)
 	var water_facts := BuiltWater.facts(world)
 	if water_facts.get("ground") != facts.ground:
 		player.show_message("Lakes and rivers", "Not built" if water_facts.is_empty() else "Of an earlier ground",

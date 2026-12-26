@@ -1,0 +1,18 @@
+{
+	"_comment": "Generated; do not edit. The modelled piece (fitted again from here by fit_gear.py).",
+	"spec": {
+		"name": "Silk camisole",
+		"slot": "under_top",
+		"zones": [],
+		"finish": "silk",
+		"loose": 0.024,
+		"tints": {
+			"primary": "#5f8a86",
+			"secondary": "#46696a",
+			"trim": "#c9a35a"
+		},
+		"id": "silk_camisole",
+		"normal": "silk_camisole_normal.webp",
+		"uv_metres": 0.97
+	}
+}

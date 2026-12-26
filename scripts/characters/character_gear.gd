@@ -31,7 +31,7 @@ extends RefCounted
 ## Wearing a piece hides the body zones it declares (and for a head piece
 ## the ears, the face and the hair, as it says); the painterly shader cuts
 ## them away through the Body's hidden_zones, and the underwear with them: its
-## vertices have the zones of the skin under it. Hiding the
+## vertices have the zones of the skin under it, and a long top is tucked in ([constant TUCKED_ZONE]). Hiding the
 ## face also hides the eyes, brows and lashes, and the beard
 ## (CharacterHair); hiding the hair hides any node under the skeleton whose
 ## name begins with "Hair" (the hairstyle). Taking the piece off shows them
@@ -60,6 +60,10 @@ const HAIR_PREFIX := "Hair"
 ## the face hides it.
 const BEARD_NODE := "Beard"
 const HIDDEN_ZONES_PARAMETER := &"hidden_zones"
+## The zone of what a long top tucks in at the waist (tools/blender/build_underwear_sets.py), after the body's
+## own: hidden under what is worn on the hips, and under a chest piece.
+const TUCKED_ZONE := 13
+const TORSO_ZONE := "torso"
 const TINT_PARAMETERS := {"primary": &"tint_primary", "secondary": &"tint_secondary", "trim": &"tint_trim"}
 const HEAD_BONE := &"Head"
 const HAND_BONE := &"RightHand"
@@ -245,10 +249,13 @@ static func get_tints(model: Node, slot: String) -> Dictionary:
 
 
 ## The body zones [param model]'s gear hides, by name: the pieces' own,
-## plus "ears" and "face" for a head piece that hides them.
-static func hidden_zones(model: Node) -> PackedStringArray:
+## plus "ears" and "face" for a head piece that hides them. Without [param under], only those that
+## the underwear doesn't hide itself: a long-sleeved shirt hides the arm in it, but not its own sleeve.
+static func hidden_zones(model: Node, under := true) -> PackedStringArray:
 	var zones := PackedStringArray()
 	for piece: GearPiece in worn(model).values():
+		if not under and piece.slot in GearPiece.UNDER_SLOTS:
+			continue
 		var own := piece.zones.duplicate()
 		for part in ["ears", "face"]:
 			if part in piece.hides:
@@ -442,10 +449,14 @@ static func _update_hidden(skeleton: Skeleton3D) -> void:
 		var mesh := skeleton.find_child(mesh_name, true, false) as GeometryInstance3D
 		if mesh != null:
 			mesh.set_instance_shader_parameter(HIDDEN_ZONES_PARAMETER, mask)
+	var over := zone_mask(hidden_zones(skeleton, false))
+	var tucked := 0
+	if skeleton.has_node(NODE_PREFIX + "under_bottom") or over & zone_mask([TORSO_ZONE]):
+		tucked = 1 << TUCKED_ZONE
 	for slot in GearPiece.UNDER_SLOTS:
 		var under := skeleton.get_node_or_null(NODE_PREFIX + slot) as GeometryInstance3D
 		if under != null:
-			under.set_instance_shader_parameter(HIDDEN_ZONES_PARAMETER, mask)
+			under.set_instance_shader_parameter(HIDDEN_ZONES_PARAMETER, over | tucked)
 	var face := hides(skeleton, "face")
 	for mesh_name in FACE_MESHES:
 		var mesh := skeleton.find_child(mesh_name, true, false) as Node3D

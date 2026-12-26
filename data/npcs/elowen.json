@@ -21,7 +21,7 @@
 		"hair": "hair_straight_long",
 		"beard": "",
 		"hair_color": "#3b2a1c",
-		"equipment": {"chest": "warden_jerkin", "weapon": "leafcarved_staff"}
+		"equipment": {"chest": "warden_jerkin", "weapon": "leafcarved_staff", "under_bottom": "silk_drawers"}
 	},
 	"resting_mood": "sad",
 	"personality": "Calm, patient and watchful, carrying a deep, quiet grief. Kind to strangers and animals, cool towards anything that smokes. Sharply funny when she forgets to be solemn. Threats leave her cold: she has outlived worse.",

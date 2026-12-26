@@ -203,6 +203,21 @@ func test_the_top_is_left_off_when_the_body_has_no_bust() -> void:
 			"linen_chest_band", "or name one, on any body")
 
 
+func test_a_new_character_can_start_in_another_set() -> void:
+	var dye := Color.html("#4d6a8a")
+	_equipment.wear_underwear(true, UnderwearSets.items("wrap", _world, dye))
+	assert_eq(_equipment.get_item("under_top").id, "chest_wrap")
+	assert_eq(_equipment.get_item("under_bottom").id, "hip_wrap")
+	var again := Equipment.new(_world)
+	again.load_dict(JSON.parse_string(JSON.stringify(_equipment.to_dict())))
+	var bottom := again.get_item("under_bottom")
+	assert_eq(bottom.id, "hip_wrap", "a save keeps it")
+	assert_eq(bottom.gear_tints().primary.to_html(false), dye.to_html(false), "and its dye")
+	_pack.add(Item.from_data(_world, "undershirt"))
+	assert_eq(again.equip(_pack, "undershirt"), "", "a top of one set goes with the bottom of another")
+	assert_eq(again.get_item("under_bottom").id, "hip_wrap")
+
+
 func test_a_save_from_before_there_was_underwear_has_the_plain_set_on() -> void:
 	var old := {"slots": {"chest": Item.from_data(_world, "leather_jerkin").to_dict()}}
 	_equipment.load_dict(old)

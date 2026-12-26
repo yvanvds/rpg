@@ -1,0 +1,20 @@
+{
+	"_comment": "Generated; do not edit. The modelled piece (fitted again from here by fit_gear.py).",
+	"spec": {
+		"name": "Long johns",
+		"slot": "under_bottom",
+		"zones": [
+			"hips",
+			"thighs"
+		],
+		"finish": "wool",
+		"tints": {
+			"primary": "#a4584a",
+			"secondary": "#82443a",
+			"trim": "#d8c6a0"
+		},
+		"id": "long_johns",
+		"normal": "long_johns_normal.webp",
+		"uv_metres": 1.28
+	}
+}

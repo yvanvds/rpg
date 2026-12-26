@@ -130,10 +130,13 @@ brings no test of its own. Where a test goes:
 Measured on the owner's machine (24 cores, so 8 checks at a time, and 12
 shards for the game tests, then 4 for the tool tests; Blender installed) with
 nothing else running: gate 1 takes about 21 s (93 s with one check after
-another, #184), and gate 2 about 40 s with `RPG_SKIP_LLM_TESTS=1` (93 s on 4
-shards in #239), plus the tests of the tools that changed: most tools take a
-few seconds, `build_hair` about 25 s, `triage` about 45 s, `worldgen` about 90 s,
-and `cleanup`, or all of them together, 190 to 230 s. (Before #269, with the tests of the approved
+another, #184), and gate 2 about 40 s with `RPG_SKIP_LLM_TESTS=1` in #239 (93 s on 4
+shards), plus the tests of the tools that changed: most tools take a
+few seconds, `build_hair` about 25 s, `triage` about 45 s,
+and `cleanup` 190 to 230 s. Those of `worldgen` and `world_walk` together take
+about 235 s, measured on 2026-12-26 while other work kept about 3 of the 24
+cores busy, not alone. In that run the game tests took 64 s and the whole of gate 2
+299 s (#359). (Before #269, with the tests of the approved
 assets, an asset change took 341 s.)
 `tools/run_tests.py` gives the game tests one shard per 2 cores, at most 12,
 because each keeps less than half a core busy; the tool tests get one per 6
@@ -142,15 +145,16 @@ the game tests are done.
 The live-LLM tests run after the shards, in one
 process with the caller's `user://`; in #181 they added about 235 s. In one
 process (`godot --headless -s addons/gut/gut_cmdln.gd -gdir=res://tests -gexit`,
-as CI runs them), the game tests' scripts take about 350 s together. Give a
+as CI runs them), the game tests took 677 s on CI on 2026-12-26. Give a
 command that runs gate 2 at least twice these times before cutting it off.
 
 The longest tool tests are the ones that run Blender
-(`tests/assets/test_cleanup_*.gd`, 90 to 220 s each); the game tests' longest
-are `tests/test_hearing_village.gd`, about 27 s, and the two halves of the
-village walk (`tests/test_village_walk.gd` and
-`tests/test_village_walk_from_workshop.gd`, about 23 s and 20 s; the walk
-was one script of about 42 s until #242). A run takes at least as long as its
+(`tests/assets/test_cleanup_*.gd`, 90 to 220 s each) and those that build ground
+(`tests/assets/test_worldgen_ground.gd` about 235 s, `test_worldgen_delta.gd` 195 s,
+`test_world_walk.gd` 160 s and `test_worldgen_regions.gd` 150 s, in that same run); the game tests' longest
+are `tests/test_player_swimming.gd`, about 42 s, `tests/test_conversation.gd`,
+about 33 s, and `tests/test_talk_camera_places_village.gd`, about 29 s (the
+village walk was one script of about 42 s until #242, which halved it). A run takes at least as long as its
 longest script, so split a script that grows past a shard's share (about
 30 s for the game tests on 12 shards).
 `tools/run_tests.py` deals the scripts out by the times in its `SECONDS`;
@@ -257,21 +261,24 @@ own worktree, `~/.cache/work-issues/rpg/lane-<x>` on branch `wi/lane-<x>`
   (#184; now only the tests of a tool that changed), each lane took about
   385 s, the load average peaked near 46 and at least 17 GB stayed available. Don't raise `--jobs`
   or `--shards` in a lane.
-- Memory: 8G for gate 2, or both gates. Reserve what the job needs with
+- Memory: 8G for gate 2, or both gates; 11G when the tests of `worldgen`
+  and `world_walk` run too. Reserve what the job needs with
   `heavy-run --mem`, not more: a worker waits for all it reserves. Peaks are
-  from `~/.cache/heavy-run/log.tsv` (2026-12-23 to 25, #344); update a figure
+  from `~/.cache/heavy-run/log.tsv` (2026-12-23 to 26, #344, #359); update a figure
   when a job outgrows it.
 
   | Job | Peak | Reserve |
   |---|---|---|
   | Gate 2, or both gates in one command | 7.9 GB | 8G |
+  | The same, with the tests of `worldgen` and `world_walk` | 9.8 GB | 11G |
   | Gate 1 alone | 6.5 GB | 7G |
   | One render, film or timing in Godot | 3.4 GB (97 %) | 3G |
   | One or a few GUT scripts | 2.3 GB (97 %) | 2G; 5G for the worldgen tools |
   | `godot --headless --import` | 3.0 GB | 3G |
   | `build_detailed_props.py` | 6.5 GB | 7G |
   | Other Blender builds | mostly under 3 GB | 3G, or as measured |
-  | `build_ground.py`, whole continent | 14.9 GB (once 24.9, with more at once) | 18G |
+  | `build_ground.py`, whole continent | 14.9 GB before #304 (once 24.9, with more at once) | 18G |
+  | The same with `--jobs 3` | 10.2 GB | 13G |
 
   - Run both gates in one command, so that you queue once:
     `heavy-run --mem 8G -- bash -c "tools/check_scripts.py && tools/run_tests.py"`.
@@ -393,7 +400,8 @@ status (`draft` or `approved`), in
 - **The world map** (#245): one command builds the coarse map of the
   continent (height, biomes, water, features) and its previews from
   [`data/world/layout.json`](data/world/layout.json) into `world_build/`
-  (gitignored). It needs numpy and Pillow, and takes about 9 s:
+  (gitignored). It needs numpy and Pillow, and takes about 12 s (2026-12-26, with
+  other work on 1 to 2 cores):
 
   ```sh
   tools/worldgen/build_world.py          # layers, previews and summary.txt
@@ -409,20 +417,22 @@ status (`draft` or `approved`), in
 - **The detailed ground** (#265): `tools/worldgen/build_ground.py` erodes that
   map into the ground of the whole continent, a height every 2 m, with its brooks
   (#291, set in [`data/world/streams.json`](data/world/streams.json)), in 9 to 14
-  minutes and up to 16 GB of memory (`--only x3z3` for one tile). Run
+  minutes and up to 16 GB of memory (measured before #304; with `--jobs 3`, on
+  2026-12-26, 12 minutes and 10.2 GB; `--only x3z3` for one tile). Run
   `tools/worldgen/check_ground.py` on the result, and look at
   `world_build/ground/relief.jpg`. It needs Landlab, in a virtual environment
   outside the repo; the setup is in
   [`docs/design/world-building.md`](docs/design/world-building.md#the-detailed-ground).
 - **The ground's regions** (#267): `tools/worldgen/build_regions.py` then turns
-  that ground into Terrain3D's painted files, in `world_build/terrain/`, in about
-  50 s; check them with `godot --headless -s tools/worldgen/check_regions.gd`. What lies
+  that ground into Terrain3D's painted files, in `world_build/terrain/`, in 95 to
+  105 s (2026-12-26, with other work on 6 to 9 cores); check them with `godot --headless -s tools/worldgen/check_regions.gd`. What lies
   where is set in [`data/world/ground_causes.json`](data/world/ground_causes.json);
   `tools/worldgen/preview_causes.py` draws the causes (#306). The
   textures are generated assets, which **the owner approves**; see
   [The ground's regions](docs/design/world-building.md#the-grounds-regions).
 - **The water and the walk** (#268): `tools/worldgen/build_water.py` makes the lakes,
-  rivers and brooks for that ground, in 25 s, and checks that they fit. Then
+  rivers and brooks for that ground, in 60 to 70 s (2026-12-26, with other work on
+  3 to 8 cores), and checks that they fit. Then
   `godot --path . scenes/debug/world_walk.tscn -- --at mirrormere` walks on the
   continent, from any place of the layout or `x,z`; see
   [A walk on the continent](docs/design/world-building.md#a-walk-on-the-continent).

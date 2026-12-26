@@ -126,8 +126,9 @@ func test_marta_elowen_and_brannoc_are_on_the_base_body_and_fizzwick_on_kaykit()
 	assert_false(CharacterGear.worn(_spawner.get_npc("brannoc").get_node("Visual/Model")).has("under_top"))
 	var young: Dictionary = _spawner.get_npc("brannoc").sheet.duplicate(true)
 	young.age = 15
-	assert_eq(NpcBody.equipment(young, _world_data()).worn().keys().filter(
-			func(slot: String) -> bool: return slot in Equipment.UNDER_SLOTS), Equipment.UNDER_SLOTS, "who is not an adult always does")
+	var on := NpcBody.equipment(young, _world_data()).worn()
+	for slot: String in Equipment.UNDER_SLOTS:
+		assert_has(on, slot, "who is not an adult always does")
 	var fizzwick := _spawner.get_npc("fizzwick")
 	assert_false(NpcBody.has_body(fizzwick.sheet), "Fizzwick is a gnome: no body yet")
 	assert_eq(fizzwick.get_node("Visual/Model").scene_file_path, "%s/Rogue.glb" % NpcBody.MODEL_DIR)

@@ -104,7 +104,7 @@ tools/worldgen/build_world.py --docs   # and the overview for the docs
 ```
 
 It needs `python3` with numpy, and Pillow for the pictures, and takes about
-9 s. The code is in [`tools/worldgen/`](../../tools/worldgen/build_world.py):
+12 s. The code is in [`tools/worldgen/`](../../tools/worldgen/build_world.py):
 `layout.py` (the spec), `noise.py`, `terrain.py` (the layers), `rivers.py`,
 `courses.py` (how the [rivers](#the-rivers) grow and wind) and `render.py`. It writes,
 at 16 m a pixel (1024 × 1024; `--pixel` changes it):
@@ -515,10 +515,36 @@ where it comes down 28 m, the Slate River over 130 m and the Larch Beck over 70 
 - **It has ledges from a fall of 6 m in 100 m on**, where a brook has them from 10 on: else the upper half of the Slate River's had none.
 - **The Slate River is 9 m wide there**, twice as wide as most torrents. Its ribbon has twelve vertices across, and its ledges run askew
   by about 2 m at most: with more, one lay along the river like a slab of dark glass.
-- **The Mirror River stays as it is**: 50 m of it fall by more than 8 m in 100 m, but it is 28 m wide. A ribbon with ledges from bank to bank would be a
-  row of weirs there. It would need rapids, with stones and waves of their own (#374).
+- **A river of more than 10 m wide** has [rapids](#the-rapids-of-the-wide-rivers) there instead.
 - **It costs next to nothing**: at 1920 × 1080 on the owner's laptop, before → after, looking up the Rust Beck 4.6 → 4.5 ms a frame, up the Slate
   River 7.1 → 6.9, up the Larch Beck 4.1 → 4.3, and on the Slate River from 60 m above 8.7 → 8.8 (2026-12-26, with nothing else on the machine).
+
+###### The rapids of the wide rivers
+
+Where a river of more than 10 m wide falls by more than 8 m in 100 m over 40 m of its length at least, it has **rapids** (#374). Ledges from
+bank to bank, as those of a torrent, would be a row of weirs there. There are three: the Mirror River at 552 to 614 m and at 2291 to 2391 m from its
+source, 22 and 28 m wide, and the Verdigris at 838 to 1045 m, 14 to 32 m wide. The Gloam falls as fast for 14 m only, and keeps some flecks
+of white.
+
+- **Boulders stand in the river**, 0.8 to 2.3 m from their middle to their side, in groups of one to six and none in a row, with smaller stones along the banks: 687 in
+  all. A way that winds down between them stays free, so one can swim down it. Some lie just under the water.
+- **How the water runs round them is worked out**, by the shallow-water equations on a grid of 25 cm
+  ([`shallow.py`](../../tools/worldgen/shallow.py), about 15 s for all three). So it piles up before a boulder, falls away beside it, leaves a hollow behind it
+  and slides down the free way in long tongues. The level of the river stays what it was on average, and its bed and its banks do too.
+- **Waves stand in it** where it runs fast, one behind the other, 3 to 6.5 m apart: as long as a wave is that runs up the river as fast as the water comes down.
+- **The foam** comes from where fast water runs into slower water, behind the boulders and on the crests. It drifts down with the current and
+  thins out. Where none comes the water is dark and smooth.
+  One hardly sees through the water of rapids, or the side of each low boulder would shine through the crest before it, as in a shell of glass.
+- **Its surface** is a mesh with a vertex every 50 cm ([`rapids.py`](../../tools/worldgen/rapids.py)), 115,000 triangles in all, in place of the river's own. It goes
+  over into that over 26 m at either end, as a torrent does. Where a brook comes in, nothing stands and the water is as it was.
+- **[`WaterLevel`](#the-water-level) reads the same mesh**, so a swimmer goes up and down with what one sees. The current is up to 4 m/s, more than a swimmer
+  can do, but beside a boulder at most 0.8, or it would hold them in a gap that is too narrow for them.
+- **The boulders are solid**, as [the stones of the brooks](#the-steep-brooks) are, and in a file of their own, `boulders.bin`: one sees them from
+  900 m and not 110 m.
+- **What it costs**: at 1920 × 1080 on the owner's laptop, without → with, beside the Mirror River 5.1 → 5.1 ms a frame, from 38 m above it 9.8 → 10.2, beside
+  the Verdigris 9.1 → 9.4 and from 40 m above it 8.6 → 9.3. Over 17 views it is 0.3 ms more on average and 0.9 at most, straight down on the Mirror
+  River; two runs of the same differ by up to 0.5 (2026-12-26, one run with it and two without). `water.bin` grows by 4.8 MB.
+- **Not solved yet**: the waves themselves stand still, and only their ripples and foam run. There is no spray in the air. A swimmer who pushes on into a corner between two boulders can be held there for some seconds.
 
 ##### Drainage and wetness
 
@@ -566,7 +592,7 @@ Frostspine, 4.0 and 2.0 (with steeper short slopes, `SHORT`) left 36 % of it und
 ### The ground's regions
 
 ```sh
-tools/worldgen/build_regions.py                       # after build_ground.py: 50 s
+tools/worldgen/build_regions.py                       # after build_ground.py: about 100 s, with other work on 6 to 9 cores
 godot --headless -s tools/worldgen/check_regions.gd   # is it right? 5 s
 ```
 
@@ -1157,7 +1183,7 @@ the sward's thinning out, the more it is.
 ### The water
 
 ```sh
-tools/worldgen/build_water.py    # after build_ground.py: 45 s, and it checks its own work
+tools/worldgen/build_water.py    # after build_ground.py: 1 to 2 minutes, and it checks its own work
 ```
 
 It makes the surfaces of the lakes, the rivers and the brooks, in `world_build/water/`
@@ -1168,11 +1194,11 @@ in them: that is Terrain3D's ocean mesh, with [a look of our own](#the-sea).
 - **The water has its vertices where the ground has them**, and goes on to the first
   ones that are dry. So it always ends inside its banks. Only the middle of a lake and of a
   large river has larger triangles, where that is at most 4 mm off. The four lakes and 40 rivers are
-  214 meshes, one for each 512 × 512 m with water in it, of 867,000 triangles together, without [the steep parts of the
-  rivers](#the-steep-upper-part-of-a-river), which are ribbons. With the ten
+  214 meshes, one for each 512 × 512 m with water in it, of 862,000 triangles together, without [the steep parts of the
+  rivers](#the-steep-upper-part-of-a-river), which are ribbons, and [the rapids](#the-rapids-of-the-wide-rivers). With the ten
   rivers before #303 they were 94, of 436,000 (16 MB).
-- **The brooks are ribbons** (#291; [The brooks](#the-brooks)): 1,699 meshes more with those of the steep rivers, one for each 256 × 256 m
-  with any in it, of 4.86 million triangles together. They have a material of their own,
+- **The brooks are ribbons** (#291; [The brooks](#the-brooks)): 1,719 meshes more with those of the steep rivers and the rapids, one for each 256 × 256 m
+  with any in it (64 × 64 m of rapids), of 4.97 million triangles together. They have a material of their own,
   [`brook_material.tres`](../../scenes/world/brook_material.tres), with the same shader: a brook is
   so shallow that one sees its stones everywhere, and its ripples are smaller. Beyond 1.4 km they are
   not drawn: there one of 2 m is less than a pixel wide.
@@ -1197,7 +1223,7 @@ in them: that is Terrain3D's ocean mesh, with [a look of our own](#the-sea).
   water at its level all along. After a new
   ground, build it again; the walk below says so when it is of another ground.
 - **To load it**, see [`built_water.gd`](../../tools/worldgen/built_water.gd): a
-  `MeshInstance3D` for each mesh of the lakes and the rivers, a node for the brooks and one for their stones, and
+  `MeshInstance3D` for each mesh of the lakes and the rivers, a node for the brooks, one for their stones and one for the boulders of the rapids, and
   the settings of the sea. The water has no
   collision: the player [swims](player-character.md#swimming) by the
   [water level](#the-water-level).
@@ -1209,7 +1235,7 @@ in them: that is Terrain3D's ocean mesh, with [a look of our own](#the-sea).
   vertex has, comes to nothing: without that a brook on a far slope was as wide as its mesh (#290).
 - **How fast it runs** goes by the root of its fall, and a shallow stream is held back by
   its bed: mostly 0.3 to 1 m/s where one can swim, up to 2.5 m/s in a few places, which is
-  less than a swimmer who sprints, and up to 4 m/s in the steep brooks. At its banks a river
+  less than a swimmer who sprints, and up to 4 m/s in the steep brooks and in the rapids. At its banks a river
   is half as fast as in its middle.
 - **How deep the water is**, for its colour and its soft edge, is measured from its
   surface, square to it, to what one sees through it (#293). Measured in height it was

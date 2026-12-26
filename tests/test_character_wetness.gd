@@ -65,8 +65,8 @@ func test_a_swimmer_is_wet_all_over_and_each_material_dries_in_its_own_time() ->
 	_stay(31.0, 0.0)
 	assert_eq(_skin_at(1.0), 0.0)
 	assert_gt(_wetness.amount(CharacterWetness.HAIR, 1.0), 0.0)
-	_stay(100.0, 0.0)
-	assert_true(_wetness.is_dry(), "all of it")
+	_stay(200.0, 0.0)
+	assert_true(_wetness.is_dry(), "all of it, wool the last")
 
 
 func test_who_wades_is_wet_up_to_the_water_and_no_higher() -> void:

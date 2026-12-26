@@ -132,8 +132,9 @@ TOOLS = {
                   "tools/blender/glb_quantize.py", *BLENDER, *MANIFEST_PY],
     },
     "build_underwear": {
-        "tests": ["test_build_underwear.gd"],
-        "paths": ["tools/blender/build_underwear.py", "tools/blender/fit_gear.py", "tools/blender/build_base_body.py",
+        "tests": ["test_build_underwear.gd", "test_build_underwear_sets.gd"],
+        "paths": ["tools/blender/build_underwear.py", "tools/blender/build_underwear_sets.py", "tools/blender/fit_gear.py",
+                  "tools/blender/build_base_body.py",
                   "tools/blender/build_placeholder_gear.py", "tools/blender/build_skin.py", "tools/blender/skin_*.py",
                   "tools/blender/glb_quantize.py", *BLENDER, *MANIFEST_PY],
     },
@@ -193,7 +194,7 @@ TOOLS = {
     },
     "worldgen": {
         "tests": ["test_worldgen.gd", "test_worldgen_delta.gd", "test_worldgen_ground.gd", "test_worldgen_regions.gd",
-                  "test_worldgen_causes.gd", "test_worldgen_beds.gd", "test_worldgen_torrents.gd"],
+                  "test_worldgen_causes.gd", "test_worldgen_beds.gd", "test_worldgen_torrents.gd", "test_worldgen_rapids.gd"],
         "paths": ["tools/worldgen/*.py", "tools/worldgen/*.gd", "tools/worldgen/requirements.txt", "tests/fixtures/worldgen",
                   "scripts/world/ground_mix.gd", "data/world/ground_mix.json", "data/world/ground_causes.json",
                   "data/world/streams.json", "data/world/beds_and_banks.json"],
@@ -302,6 +303,7 @@ SECONDS = {
     "tests/assets/test_build_base_body.gd": 3,
     "tests/assets/test_build_hair.gd": 23,
     "tests/assets/test_build_underwear.gd": 4,
+    "tests/assets/test_build_underwear_sets.gd": 4,
     "tests/assets/test_check_asset.gd": 12,
     "tests/assets/test_cleanup_garments.gd": 140,
     "tests/assets/test_cleanup_generated.gd": 3,
@@ -311,11 +313,13 @@ SECONDS = {
     "tests/assets/test_vast_session.gd": 15,
     "tests/assets/test_worldgen.gd": 9,
     "tests/assets/test_worldgen_causes.gd": 16,
-    "tests/assets/test_worldgen_beds.gd": 18,
-    "tests/assets/test_worldgen_delta.gd": 161,
-    "tests/assets/test_worldgen_ground.gd": 187,
-    "tests/assets/test_worldgen_regions.gd": 137,
-    "tests/assets/test_world_walk.gd": 109,
+    "tests/assets/test_worldgen_beds.gd": 26,
+    "tests/assets/test_worldgen_delta.gd": 196,
+    "tests/assets/test_worldgen_ground.gd": 233,
+    "tests/assets/test_worldgen_regions.gd": 149,
+    "tests/assets/test_worldgen_rapids.gd": 8,
+    "tests/assets/test_worldgen_torrents.gd": 10,
+    "tests/assets/test_world_walk.gd": 161,
 }
 
 # The same rule as tools/run_llm_tests.sh --list and tests/llm_test.gd.

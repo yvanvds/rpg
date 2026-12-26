@@ -117,7 +117,7 @@ SLOTS = {"chest": "soft", "head": "rigid", "weapon": "weapon", "under_top": "sof
 # What is worn under the other clothes: it lies on the skin itself, so it follows each shape closely (keep_off()).
 UNDER = ("under_top", "under_bottom")
 HIDES = ("hair", "ears", "face")
-FINISHES = ("cloth", "metal", "linen")
+FINISHES = ("cloth", "metal", "linen", "cotton", "wool", "silk")
 CHANNELS = ("primary", "secondary", "trim")
 # What a weapon's "carry" may give, one of them (degrees; the game's
 # GearPiece.carry_down and carry_lean).
@@ -145,6 +145,11 @@ SHAPE_EPSILON = 0.0001
 CALM_REACH = 0.018
 # The same for what lies on the skin, and how much of a vertex's height over the skin every shape leaves it (keep_off()).
 UNDER_CALM_REACH = 0.014
+# A loose top (its spec's "loose", metres) has a reach of its own: it hangs from what stands out, and spans the hollow beside
+# it. In full from this far over the spine_01 joint on; under it, it is tucked in, and follows the skin.
+LOOSE_FROM = (0.02, 0.10)
+# And in full up to this far from the middle, not from the second on: a sleeve lies on the arm all round.
+LOOSE_TO = (0.14, 0.19)
 # Round the armholes of a sleeveless chest piece this one instead, over this far from them (sleeveless()).
 ARMHOLE_CALM_REACH = 0.045
 ARMHOLE_CALM_WIDTH = 0.09
@@ -772,6 +777,15 @@ def calming(mesh, reach=CALM_REACH, armholes=None):
     return weights / weights.sum(axis=1, keepdims=True)
 
 
+def loose_reach(piece, armature, loose):
+    """The reach of calming() for each vertex of the top [piece], which is [loose] (LOOSE_FROM)."""
+    points = body_build.coords(piece.data)
+    over = points[:, 2] - armature.data.bones["spine_01"].head_local[2]
+    share = numpy.clip((over - LOOSE_FROM[0]) / (LOOSE_FROM[1] - LOOSE_FROM[0]), 0.0, 1.0) \
+        * (1.0 - numpy.clip((numpy.abs(points[:, 0]) - LOOSE_TO[0]) / (LOOSE_TO[1] - LOOSE_TO[0]), 0.0, 1.0))
+    return (UNDER_CALM_REACH + (loose - UNDER_CALM_REACH) * share * share * (3.0 - 2.0 * share))[:, None]
+
+
 def heights(points, tree):
     """How far each of [points] lies over the surface of [tree] (a BVHTree), below it negative, and which way is out."""
     out = numpy.zeros(len(points))
@@ -815,13 +829,14 @@ def beside(points, base, faces):
     return lambda moves: (moves[corners] * weights[:, :, None]).sum(axis=1)
 
 
-def add_body_shapes(piece, body, under=False, armature=None, armholes=None):
+def add_body_shapes(piece, body, under=False, armature=None, armholes=None, loose=None):
     """Reproduces every body blend shape that moves [piece] as a shape key
     on it, through a Surface Deform bound to the neutral body, and calming();
     what is worn [under] the other clothes lies on the skin, so it moves as the skin next to it does (beside(); a loose
     leg went out like a wing with the Surface Deform) and keeps off it (keep_off()),
     and with the body's [armature] also in a stride, as it is and in the shapes STRIDE_SHAPES.
-    [armholes] is for calming(). Returns the names of the shapes kept."""
+    [armholes] is for calming(), and [loose] is its reach for each vertex, if it isn't the usual one. Returns the names of
+    the shapes kept."""
     keys = body.data.shape_keys.key_blocks
     for key in keys:
         key.value = 0.0
@@ -849,7 +864,7 @@ def add_body_shapes(piece, body, under=False, armature=None, armholes=None):
 
     base = body_build.coords(piece.data)
     body_base = body_build.coords(body.data)
-    calm = calming(piece.data, UNDER_CALM_REACH if under else CALM_REACH, armholes)
+    calm = calming(piece.data, loose if loose is not None else UNDER_CALM_REACH if under else CALM_REACH, armholes)
     if under:
         from mathutils.bvhtree import BVHTree
         faces = [tuple(face.vertices) for face in body.data.polygons]
@@ -1209,6 +1224,8 @@ def check_spec(spec):
     for channel in spec.get("tints", {}):
         if channel not in CHANNELS:
             fail(f"unknown tint channel \"{channel}\" (expected one of {', '.join(CHANNELS)})")
+    if "loose" in spec and (spec["slot"] != "under_top" or not isinstance(spec["loose"], float) or not 0.0 < spec["loose"] < 0.1):
+        fail("only a top worn on the skin is \"loose\", by a length (metres)")
     if "carry" in spec:
         if spec["slot"] != "weapon" or not isinstance(spec["carry"], dict):
             fail("only a weapon has a \"carry\", an object")
@@ -1350,7 +1367,7 @@ def fit(piece, src, armature, body, out_dir, textures=None):
         if armholes is not None:
             even_armholes(piece, armholes)
         shapes = add_body_shapes(piece, body, spec["slot"] in UNDER, armature if spec["slot"] == "under_bottom" else None,
-                                 armholes)
+                                 armholes, loose_reach(piece, armature, spec["loose"]) if "loose" in spec else None)
         if armholes is not None:
             add_lining(piece, body, lining_place(piece, textures or out_dir, piece_id))
             shapes = shape_names(piece)

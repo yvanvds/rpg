@@ -25,6 +25,8 @@ const GEAR_TRIANGLES := 12000
 ## Body zones whose contact with a chest piece is the arm meeting a sleeve's
 ## cuff or an armhole's rim as it moves: noted, not a problem.
 const OPENING_ZONES: Array[String] = ["shoulders", "upper_arms"]
+## Body zones that a long top's end lies on, tucked in under the other clothes (CharacterGear.TUCKED_ZONE): noted too.
+const TUCKED_IN: Array[String] = ["hips", "thighs"]
 ## The fist holds a weapon's handle, so the hand's own faces are not checked.
 const HOLDING_ZONES: PackedStringArray = ["hands"]
 const SHARES: Array[float] = [0.0, 0.25, 0.5, 0.75]
@@ -49,6 +51,9 @@ const THROAT_HALF_WIDTH := 0.03
 const DEPTH := 0.003
 const REACH := 0.03
 const PIECE_REACH := 0.1
+## What lies nearer to the skin of the arm than this (metres) is the lining of a sleeveless chest piece's armholes (#364):
+## a sleeve goes over it.
+const LINING := 0.0025
 ## The cell of the grid the nearest skin is looked up in (metres): a vertex
 ## further than this from every skin vertex is outside the body.
 const CELL := 0.03
@@ -274,9 +279,9 @@ static func _skeleton(model: Node) -> Skeleton3D:
 
 ## A gear piece: its sidecar, its triangles and, worn on the three race
 ## presets, that a chest piece lets no body through (standing and walking; underwear
-## also running and swimming), nor the plain underwear, and
-## that a weapon is clear of the body and the ground. Await it.
-static func gear(piece: GearPiece, sidecar: Variant, stage: Node, report: Report) -> void:
+## also running and swimming), nor the plain underwear, that underwear does not show through the
+## chest pieces [param chests], and that a weapon is clear of the body and the ground. Await it.
+static func gear(piece: GearPiece, sidecar: Variant, stage: Node, report: Report, chests: Array[GearPiece] = []) -> void:
 	var problem := GearPiece.dict_problem(sidecar)
 	if not report.expect(problem == "", "its sidecar is not valid: " + problem) \
 			or not report.expect(piece != null and piece.get_mesh() != null, "its model does not load"):
@@ -291,20 +296,20 @@ static func gear(piece: GearPiece, sidecar: Variant, stage: Node, report: Report
 		var bound := piece.get_skin() != null and CharacterGear._same_binds(skin, piece.get_skin())
 		model.free()
 		if report.expect(bound, "its skin does not bind the body's bones in their order"):
-			_soft_gear(piece, stage, report)
+			_soft_gear(piece, chests, stage, report)
 	elif piece.kind == "weapon":
 		await _weapon(piece, stage, report)
 
 
-static func _soft_gear(piece: GearPiece, stage: Node, report: Report) -> void:
+static func _soft_gear(piece: GearPiece, chests: Array[GearPiece], stage: Node, report: Report) -> void:
 	for race in RACES:
-		for problem: String in _body_through(piece, CharacterAppearance.preset(race), stage, report, race):
+		for problem: String in _body_through(piece, CharacterAppearance.preset(race), chests, stage, report, race):
 			report.problems.append(problem)
 	# Extreme bodies are judged by eye, in scenes/debug/gear_fitting.tscn.
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 39
 	for race in RACES:
-		for problem: String in _body_through(piece, extreme(rng, race), stage, report, "an extreme " + race):
+		for problem: String in _body_through(piece, extreme(rng, race), chests, stage, report, "an extreme " + race):
 			report.note(problem)
 
 
@@ -319,9 +324,10 @@ static func extreme(rng: RandomNumberGenerator, race: String) -> CharacterAppear
 
 
 ## Where a body of [param looks] shows through [param piece], or the plain underwear
-## through a chest piece: a line for each pose it does in. The arm at an opening is noted.
-static func _body_through(piece: GearPiece, looks: CharacterAppearance, stage: Node, report: Report,
-		who: String) -> Array[String]:
+## through a chest piece, or [param piece], if it is underwear, through one of [param chests]: a line for each
+## pose it does in. The arm at an opening is noted.
+static func _body_through(piece: GearPiece, looks: CharacterAppearance, chests: Array[GearPiece], stage: Node,
+		report: Report, who: String) -> Array[String]:
 	var found: Array[String] = []
 	var model := _body(stage)
 	looks.bake(model)
@@ -330,14 +336,13 @@ static func _body_through(piece: GearPiece, looks: CharacterAppearance, stage: N
 	CharacterGear.wear(model, piece)
 	var openings := 0
 	var deepest := 0.0
+	var tucked := 0
+	var sleeves: Array[float] = []
 	for clip in UNDER_CLIPS if piece.slot in GearPiece.UNDER_SLOTS else CLIPS:
 		for share in SHARES:
 			RenderHair.pose_at(model, clip, share)
 			if piece.slot == "chest":
-				var through := _underwear_through(model)
-				if through > 0:
-					found.append("on %s, %s at %d%%, the underwear shows through it (%d vertices)" % [
-							who, clip, share * 100, through])
+				_note_underwear(model, "it", "on %s, %s at %d%%" % [who, clip, share * 100], found, sleeves)
 			GearClipping.find(model, piece.slot)
 			var zones := {}
 			for i in GearClipping.last_zones.size():
@@ -345,20 +350,43 @@ static func _body_through(piece: GearPiece, looks: CharacterAppearance, stage: N
 				if zone in OPENING_ZONES:
 					openings += 1
 					deepest = maxf(deepest, GearClipping.last_depths[i])
+				elif piece.slot == "under_top" and zone in TUCKED_IN:
+					tucked += 1
 				else:
 					zones[zone] = zones.get(zone, 0) + 1
 			if not zones.is_empty():
 				found.append("on %s, %s at %d%%, the body shows through it (vertices by zone: %s)" % [
 						who, clip, share * 100, zones])
+	if tucked > 0:
+		report.note("on %s, the end that is tucked in lies in the skin of the hips and thighs at %d vertices" % [who, tucked])
 	if openings > 0:
 		report.note("on %s, the arm meets its openings at %d vertices, up to %.1f mm" % [who, openings, deepest * 1000.0])
+	if piece.slot in GearPiece.UNDER_SLOTS:
+		for over in chests:
+			CharacterGear.wear(model, over)
+			for clip in CLIPS:
+				for share in SHARES:
+					RenderHair.pose_at(model, clip, share)
+					_note_underwear(model, over.id, "on %s, %s at %d%%" % [who, clip, share * 100], found, sleeves)
+	if not sleeves.is_empty():
+		report.note("on %s, a sleeve lies on the edge of a chest piece's armhole at %d vertices, up to %.1f mm" % [
+				who, sleeves.size(), sleeves.max() * 1000.0])
 	model.free()
 	return found
 
 
+## Adds to [param found] whether the underwear shows through the chest piece over it, [param what], in this pose
+## ([param where]). Where a sleeve lies less than DEPTH over the edge of an armhole goes in [param sleeves] instead.
+static func _note_underwear(model: Node3D, what: String, where: String, found: Array[String], sleeves: Array[float]) -> void:
+	var through := _underwear_through(model, sleeves)
+	if through > 0:
+		found.append("%s, the underwear shows through %s (%d vertices)" % [where, what, through])
+
+
 ## How many vertices of the underwear of [param model], as it is posed, lie outside the chest piece over them,
-## in a body zone that it does not hide.
-static func _underwear_through(model: Node3D) -> int:
+## in a body zone that it does not hide. Those of a sleeve that lie less than DEPTH outside it are not counted: how far
+## each does is added to [param sleeves].
+static func _underwear_through(model: Node3D, sleeves: Array[float]) -> int:
 	var skeleton := _skeleton(model)
 	var skin := GearClipping.posed_skin(skeleton)
 	var over := GearClipping.posed(CharacterGear.piece_mesh(model, "chest"), skeleton)
@@ -366,20 +394,33 @@ static func _underwear_through(model: Node3D) -> int:
 	for index: int in over.indices:
 		faces.append(over.positions[index])
 	var surface := GearClipping.surface(faces)
-	var hidden := CharacterGear.zone_mask(CharacterGear.hidden_zones(model))
 	var through := 0
+	var names := GearPiece.zone_names()
 	for slot in GearPiece.UNDER_SLOTS:
 		var mesh := CharacterGear.piece_mesh(model, slot)
+		if mesh == null:
+			continue
+		var hidden: int = mesh.get_instance_shader_parameter(CharacterGear.HIDDEN_ZONES_PARAMETER)
 		var points: PackedVector3Array = GearClipping.posed(mesh, skeleton).positions
 		var colors: PackedColorArray = mesh.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
 		var nearest := _nearest(points, skin.positions)
 		for n in points.size():
-			if nearest[n] < 0 or (hidden >> int(floor(colors[n].a * 16.0))) & 1 != 0:
+			var zone := int(floor(colors[n].a * 16.0))
+			if nearest[n] < 0 or (hidden >> zone) & 1 != 0:
 				continue
 			var out: Vector3 = skin.normals[nearest[n]]
-			if GearClipping.cross(surface, points[n] + out * 0.0005, points[n] + out * REACH).is_empty() \
-					and not GearClipping.cross(surface, points[n] - out * 0.0005, points[n] - out * REACH).is_empty():
-				through += 1
+			var under := GearClipping.cross(surface, points[n] - out * 0.0005, points[n] - out * REACH)
+			if under.is_empty() \
+					or not GearClipping.cross(surface, points[n] + out * 0.0005, points[n] + out * REACH).is_empty():
+				continue
+			var at: Vector3 = under.position
+			if zone < names.size() and names[zone] in OPENING_ZONES:
+				if (at - skin.positions[nearest[n]]).dot(out) < LINING:
+					continue
+				if points[n].distance_to(at) < DEPTH:
+					sleeves.append(points[n].distance_to(at))
+					continue
+			through += 1
 	return through
 
 
