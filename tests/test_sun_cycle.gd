@@ -132,9 +132,18 @@ func test_the_light_comes_from_the_moon_that_gives_the_most() -> void:
 	_at(small_full, 23.5)
 	assert_gt(_sun.global_basis.z.dot(Moons.direction(Moons.SMALL, small_full, 23.5)), 0.99, "now the small one")
 	assert_lt(_sun.light_energy, both)
-	var amber: Color = Moons.color(Moons.SMALL)
-	assert_gt(_sun.light_color.r / _sun.light_color.b, _cycle.night_color.r / _cycle.night_color.b if amber.r > amber.b else 0.0,
-			"and its light has some of its colour")
+	var chosen := Moons.small_color
+	for name: String in Moons.SMALL_COLORS:
+		Moons.small_color = name
+		_cycle.update()
+		assert_gt(_likeness(_sun.light_color, Moons.SMALL_COLORS[name]),
+				_likeness(_cycle.night_color, Moons.SMALL_COLORS[name]) + 0.03, "its light has some of its colour: %s" % name)
+	Moons.small_color = chosen
+
+
+## How alike two colours are but for their brightness: 1 when they are the same.
+func _likeness(one: Color, other: Color) -> float:
+	return Vector3(one.r, one.g, one.b).normalized().dot(Vector3(other.r, other.g, other.b).normalized())
 
 
 ## Nobody sees the one light turn from the sun to a moon, or from one moon to the other: it is out then.

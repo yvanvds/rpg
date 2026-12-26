@@ -7,11 +7,12 @@ that NPCs live by, are in [NPCs](npcs.md#npcs-in-the-village).
 ## The moons
 
 **Decided by the owner on 2026-12-26 (#379): there are two moons, in different
-colours.** The world has no names for them yet.
+colours, and the small one is green**, not amber, chosen from pictures of
+both. The world has no names for them yet.
 
 | | The large moon | The small moon |
 |---|---|---|
-| Colour | pale silver | amber or green: **the owner picks**; amber until then |
+| Colour | pale silver | green |
 | From full to full | 12 days | 5 days |
 | Full for the first time | the night of day 2 to 3 | the night of day 3 to 4 |
 | Highest | 48° | 34° |
@@ -30,7 +31,8 @@ colours.** The world has no names for them yet.
   scene is needed. Magic and vows are meant to use it
   ([Character progression](progression.md)).
 - **The small moon's colour is one setting**: `Moons.small_color`, one of
-  `Moons.SMALL_COLORS`. The sky, the disc and the moonlight take it from there.
+  `Moons.SMALL_COLORS`, which keeps the amber too. The sky, the disc and the
+  moonlight take it from there.
 
 ## The light
 
@@ -41,7 +43,7 @@ sky goes on getting darker until about 21:25, and gets light again from 04:35.
 
 - **One light with shadows.** At night it comes from the moon that gives the
   most light, which depends on how full it is and how high it stands. Its colour
-  is that of all the light there is, so an amber moon alone makes a warmer
+  is that of all the light there is, so the small moon alone makes a greener
   night. With no moon up there is a little light of the stars from above.
 - **It changes places in the dark.** The less one of them leads (the sun, a moon,
   the stars), the weaker the light, so it is out at the moment when another

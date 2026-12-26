@@ -24,7 +24,7 @@ const ALL := [LARGE, SMALL]
 const SMALL_COLORS := {"amber": Color(1.0, 0.55, 0.17), "green": Color(0.36, 0.92, 0.5)}
 const LARGE_COLOR := Color(0.86, 0.9, 1.0)
 ## Which of [constant SMALL_COLORS] the small moon has. This is the only place that says so.
-static var small_color := "amber"
+static var small_color := "green"
 
 ## Days from one full moon to the next: together both are full once in 60 days.
 const CYCLES := {LARGE: 12.0, SMALL: 5.0}
