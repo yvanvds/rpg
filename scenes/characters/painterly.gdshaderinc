@@ -1,5 +1,5 @@
 // What every painterly character surface shares (docs/design/art-direction.md, "The painterly
-// character material"): painterly.gdshader (skin), painterly_eye, painterly_cutout, painterly_gear and
+// character material"): painterly_skin.gdshader, painterly (the mouth), painterly_eye, painterly_cutout, painterly_gear and
 // painterly_hair_strands. The materials in assets/characters/base_body/, assets/gear/ and assets/hair/
 // set the uniforms.
 //

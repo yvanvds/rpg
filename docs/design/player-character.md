@@ -389,6 +389,19 @@ an NPC of another race (Fizzwick, a gnome) is still a KayKit character (see
 ![Walk frames of a random appearance: the knees bend where its long legs have them](../images/character_sliders_walk.jpg)
 ![One face with brown and with blue eyes: the eye colour changes the irises only](../images/eye_colors.jpg)
 
+## The skin
+
+How the skin is made and drawn is in [Art direction](art-direction.md#the-skin). What a character shows of it is set
+by [`CharacterSkin`](../../scripts/characters/character_skin.gd) (#301), per instance, on the body and on the
+[face](#faces-that-move) that is split off it:
+
+- **The form follows the sliders**: muscles show more with the muscle slider and less with weight; bones show more on the
+  thin, and less under muscles. A heavy body is soft. `CharacterAppearance` sets both whenever it shapes a
+  body, so they move with a slider, and nothing is saved for them.
+- **Traces of the world** are four amounts from 0 to 1: wet, mud, sunburn and red with cold. The shader draws all
+  four; so far only wet skin is used by the game. They are not saved.
+- **A swimmer comes out of the water wet**, and dries in patches in about a minute. Wading doesn't wet the skin.
+
 ## Movement and liveliness
 
 **The owner's direction of 2026-12-23 (#280), for the player and the NPCs. Most of it is
@@ -543,6 +556,7 @@ continent, and not yet in the village, whose shallow river they still walk throu
   turned off in the [settings](settings.md) (Controls, "Look down to dive"). Under water
   forward is where the camera looks, up and down too; **Space** comes up, C goes down. Who does
   nothing floats up slowly. There is no breath and no drowning yet.
+- **The skin gets wet**, and dries on land: [The skin](#the-skin).
 - **A river carries the swimmer along**, as fast as it runs there. One of more than 1.4 m/s is
   too strong to swim up, or 2.8 m/s with sprint: walk along the bank instead.
 - **The body**: the library's two swimming clips are made round the surface of the water, so

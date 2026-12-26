@@ -10,6 +10,7 @@ const PLAYER := preload("res://scenes/player/player.tscn")
 ## The shaders with the shared light(), and those with one of their own.
 const SURFACES: Array[String] = [
 	"res://scenes/characters/painterly.gdshader",
+	"res://scenes/characters/painterly_skin.gdshader",
 	"res://scenes/characters/painterly_cutout.gdshader",
 	"res://scenes/characters/painterly_eye.gdshader",
 	"res://scenes/characters/painterly_gear.gdshader",

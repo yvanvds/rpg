@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cqxrmrwx7el4h"
-path.bptc="res://.godot/imported/skin_roughness.webp-28bc8a3d1cc3819538b173e1b9ecadbf.bptc.ctex"
+uid="uid://dfg7rrtmertp7"
+path.bptc="res://.godot/imported/skin_masks.png-f3a529dc58eb14f7be512f194689c2fd.bptc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -11,8 +11,8 @@ metadata={
 
 [deps]
 
-source_file="res://assets/characters/base_body/skin_roughness.webp"
-dest_files=["res://.godot/imported/skin_roughness.webp-28bc8a3d1cc3819538b173e1b9ecadbf.bptc.ctex"]
+source_file="res://assets/characters/base_body/skin_masks.png"
+dest_files=["res://.godot/imported/skin_masks.png-f3a529dc58eb14f7be512f194689c2fd.bptc.ctex"]
 
 [params]
 

@@ -120,9 +120,8 @@ cartoonish.
   shaders of its own, in [the light everything shares](#the-painterly-light).
   - **Skin**: `tools/blender/build_skin.py` takes the mean of MPFB's young
     light-skinned male and female skin textures, so it is neither; calms them once with a
-    filter that keeps the edges; and evens out the red of the legs, which showed as a stain. A
-    normal map and a roughness map (lips, lids, knuckles) come from the same skins. All three are
-    in `assets/characters/base_body/`.
+    filter that keeps the edges; and evens out the red of the legs, which showed as a stain. What
+    it adds to them, and how it is drawn, is in [The skin](#the-skin).
   - **Eyes**: `build_base_body.py` simplifies the texture with a Kuwahara filter. Then the irises
     are made grey (their light and dark kept, their mean brightness at 0.8)
     and an **iris mask** (`eyes_iris_mask.png`) marks them: the irises are
@@ -134,7 +133,8 @@ cartoonish.
   - **Painted occlusion**: `build_base_body.py` casts rays from every body vertex and
     stores the ambient occlusion in the vertex colour; the shader darkens the
     albedo by it (`ao_strength`), so creases read as painted in.
-  - **Shaders**: `scenes/characters/painterly.gdshader` for the skin and the mouth,
+  - **Shaders**: `scenes/characters/painterly_skin.gdshader` for the skin,
+    `painterly.gdshader` for the mouth,
     `painterly_cutout.gdshader` for the brows and lashes,
     `painterly_eye.gdshader` for the eyes and `painterly_gear.gdshader` for
     gear (`painterly_woven_gear.gdshader` for linen, with a weave), all sharing `painterly.gdshaderinc` (the albedo, the vertex-colour occlusion
@@ -378,6 +378,58 @@ says what else is meant for it. Characters, props and foliage follow
   ([The ground's textures](world-building.md#the-grounds-textures)). The owner approved the
   look of three of them on 2026-12-25 (#282), as the recipe for the others (#305), and later that day
   all of them.
+
+## The skin
+
+Decided in #301: a body to look at from near, on which pores, bones and muscles show, and which is still
+painterly, a little calmer and richer than a photograph. The owner has not judged its look yet.
+[`painterly_skin.gdshader`](../../scenes/characters/painterly_skin.gdshader) puts it together from six textures of
+[`tools/blender/build_skin.py`](../../tools/blender/build_skin.py), in `assets/characters/base_body/`:
+
+- **Colour** varies over the body: redder where blood shows (nose, cheeks, ears, knuckles, elbows, knees, toes), faint
+  veins, and soft patches. Its mean stays what it was, so a skin tint means the same as before.
+- **Form**: collarbones, shoulder blades, ribs, the spine, muscles, sinews, knees and elbows are sculpted in numbers
+  ([`skin_form.py`](../../tools/blender/skin_form.py)), in two layers, one of muscles and one of bones. The game shows
+  as much of each [as the sliders say](player-character.md#the-skin). They are only slopes and shade: **the shape of the
+  body is unchanged**, so silhouettes, gear and hair are too. What underwear covers has none of it.
+- **From near**, a tile of furrows and pores that repeats, strongest on the nose and cheeks. It fades out
+  between 1.8 and 3.2 m from the eye, where a pixel no longer shows it.
+- **Light comes through** ears and fingers with a light behind them, faintly, and only within about 3 m of the eye:
+  farther off the shadow map is too coarse, and an ear in its head's shadow glowed.
+- **No seams**: everything that is added, but for the pores, is made in space
+  ([`skin_surface.py`](../../tools/blender/skin_surface.py)) and not on the texture, so both sides of a seam are the same
+  place. The MakeHuman skins themselves are painted differently on both sides of a seam, which showed as a
+  light line down a bare back; `matched()` makes the two sides alike.
+- **No scans**: the only pictures in it are the CC0 MakeHuman skins that were there already.
+
+**What it costs**: the graphics card's time for a picture of 1920 × 1080 with 20 people in underwear, with the sun
+and the sky and nothing else, on the owner's RTX 5070 Laptop GPU at its full clock (2026-12-26, the least of 10 to 16
+rounds, old and new by turns), in milliseconds:
+
+| | Before | Now | Skin detail off | Wet |
+|---|---|---|---|---|
+| 20 people, from 4 m | 1.12 | 1.16 | 1.16 | 1.19 |
+| The same, close by | 1.74 | 1.83 | 1.81 | 1.88 |
+
+At 24 m the difference is about 0.01 ms. The textures take 19 MB instead of 16, once for all characters. So it
+costs little, and the [setting](settings.md) that turns the detail off saves little too: on the Low preset most is
+saved by leaving out the light under the skin.
+
+**Pictures** of people of every race, thin, strong and heavy, light and dark, dry or wet:
+
+```sh
+xvfb-run -a godot --path . -s tools/render_skin.gd -- --out DIR        # and --wet 1, --detail low
+```
+
+**Still wrong** (2026-12-26):
+
+- The face has pores and colour, but no form of its own beyond its shape: a thin face has no hollower cheeks, and
+  a strong neck few cords.
+- On the palest skin the face is whiter than the neck and the body, as it was before: the head keeps the colours of
+  its MakeHuman skin.
+- The form is light and shade, so it doesn't change the outline: a strong arm seen against the sky is as smooth as before.
+- Muscles don't tense or move with a pose.
+- Skin gets wet, but hair, beards and clothes stay dry.
 
 ## The painterly light
 

@@ -1,16 +1,22 @@
 [gd_resource type="ShaderMaterial" format=3]
 
-[ext_resource type="Shader" path="res://scenes/characters/painterly.gdshader" id="1_shader"]
+[ext_resource type="Shader" path="res://scenes/characters/painterly_skin.gdshader" id="1_shader"]
 [ext_resource type="Texture2D" path="res://assets/characters/base_body/skin_albedo.webp" id="2_albedo"]
 [ext_resource type="Texture2D" path="res://assets/characters/base_body/skin_normal.webp" id="3_normal"]
-[ext_resource type="Texture2D" path="res://assets/characters/base_body/skin_roughness.webp" id="4_roughness"]
+[ext_resource type="Texture2D" path="res://assets/characters/base_body/skin_surface.webp" id="4_surface"]
+[ext_resource type="Texture2D" path="res://assets/characters/base_body/skin_form.png" id="5_form"]
+[ext_resource type="Texture2D" path="res://assets/characters/base_body/skin_masks.png" id="6_masks"]
+[ext_resource type="Texture2D" path="res://assets/characters/base_body/skin_detail.png" id="7_detail"]
 
 [resource]
 render_priority = 0
 shader = ExtResource("1_shader")
 shader_parameter/albedo_texture = ExtResource("2_albedo")
 shader_parameter/normal_texture = ExtResource("3_normal")
-shader_parameter/roughness_texture = ExtResource("4_roughness")
+shader_parameter/surface_texture = ExtResource("4_surface")
+shader_parameter/form_texture = ExtResource("5_form")
+shader_parameter/mask_texture = ExtResource("6_masks")
+shader_parameter/detail_texture = ExtResource("7_detail")
 shader_parameter/tint = Color(1, 1, 1, 1)
 shader_parameter/ao_strength = 0.6
 shader_parameter/reach = Vector3(0.34, 0.12, 0.07)

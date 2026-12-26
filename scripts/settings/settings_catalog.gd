@@ -91,6 +91,8 @@ const SETTINGS: Array[Dictionary] = [
 		"hint": "Smooths what MSAA can't: the edges of leaves, eyebrows and lashes."},
 	{"id": "lod", "tab": GRAPHICS, "section": "Quality", "label": "Model detail", "kind": CHOICE,
 		"choices": LEVELS, "default": MEDIUM, "hint": "How far away models keep their full detail, and how much grass there is."},
+	{"id": "skin_detail", "tab": GRAPHICS, "section": "Quality", "label": "Skin detail", "kind": TOGGLE, "default": true,
+		"hint": "Pores from near, and light through ears and fingers."},
 	{"id": "window_mode", "tab": GRAPHICS, "section": "Display", "label": "Window mode", "kind": CHOICE,
 		"choices": [[WINDOWED, "Windowed"], [BORDERLESS, "Borderless"], [FULLSCREEN, "Fullscreen"]],
 		"default": WINDOWED},
@@ -125,22 +127,22 @@ const PRESETS := {
 	LOW: {
 		"gi": OFF, "gi_quality": MEDIUM, "ssao": OFF, "ssil": OFF, "ssr": OFF, "contact_shadows": OFF,
 		"volumetric_fog": OFF, "glow": false, "skin_light": OFF, "shadows": LOW, "render_scale": 0.75, "upscaler": FSR1,
-		"msaa": OFF, "screen_aa": SMAA, "lod": LOW,
+		"msaa": OFF, "screen_aa": SMAA, "lod": LOW, "skin_detail": false,
 	},
 	MEDIUM: {
 		"gi": OFF, "gi_quality": MEDIUM, "ssao": OFF, "ssil": OFF, "ssr": OFF, "contact_shadows": OFF,
 		"volumetric_fog": OFF, "glow": false, "skin_light": LOW, "shadows": MEDIUM, "render_scale": 1.0, "upscaler": FSR1,
-		"msaa": "4x", "screen_aa": OFF, "lod": MEDIUM,
+		"msaa": "4x", "screen_aa": OFF, "lod": MEDIUM, "skin_detail": true,
 	},
 	HIGH: {
 		"gi": OFF, "gi_quality": MEDIUM, "ssao": MEDIUM, "ssil": MEDIUM, "ssr": OFF, "contact_shadows": MEDIUM,
 		"volumetric_fog": OFF, "glow": true, "skin_light": MEDIUM, "shadows": HIGH, "render_scale": 1.0, "upscaler": FSR1,
-		"msaa": "4x", "screen_aa": SMAA, "lod": HIGH,
+		"msaa": "4x", "screen_aa": SMAA, "lod": HIGH, "skin_detail": true,
 	},
 	ULTRA: {
 		"gi": SDFGI, "gi_quality": HIGH, "ssao": HIGH, "ssil": HIGH, "ssr": HIGH, "contact_shadows": HIGH,
 		"volumetric_fog": HIGH, "glow": true, "skin_light": HIGH, "shadows": ULTRA, "render_scale": 1.0, "upscaler": FSR1,
-		"msaa": "8x", "screen_aa": SMAA, "lod": ULTRA,
+		"msaa": "8x", "screen_aa": SMAA, "lod": ULTRA, "skin_detail": true,
 	},
 }
 

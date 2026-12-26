@@ -126,10 +126,15 @@ TOOLS = {
         "tests": ["test_build_base_body.gd"],
         "paths": ["tools/blender/build_base_body.py", "tools/blender/glb_quantize.py", *BLENDER, *MANIFEST_PY],
     },
+    "build_skin": {
+        "tests": ["test_build_skin.gd"],
+        "paths": ["tools/blender/build_skin.py", "tools/blender/skin_*.py", "tools/blender/build_base_body.py",
+                  "tools/blender/glb_quantize.py", *BLENDER, *MANIFEST_PY],
+    },
     "build_underwear": {
         "tests": ["test_build_underwear.gd"],
         "paths": ["tools/blender/build_underwear.py", "tools/blender/fit_gear.py", "tools/blender/build_base_body.py",
-                  "tools/blender/build_placeholder_gear.py", "tools/blender/build_skin.py",
+                  "tools/blender/build_placeholder_gear.py", "tools/blender/build_skin.py", "tools/blender/skin_*.py",
                   "tools/blender/glb_quantize.py", *BLENDER, *MANIFEST_PY],
     },
     "build_hair": {
@@ -227,6 +232,7 @@ WITHOUT_TESTS = [
     "tools/render_grounds.gd",
     "tools/render_light_review.gd",
     "tools/render_npc_portraits.gd",
+    "tools/render_skin.gd",
     "tools/render_tree_review.gd",
     "tools/render_swim_look_test.gd",
     "tools/render_underwater.gd",

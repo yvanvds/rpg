@@ -379,10 +379,11 @@ func test_a_change_to_an_asset_runs_no_tool_tests() -> void:
 func test_a_shared_helper_runs_the_tests_of_every_tool_that_uses_it() -> void:
 	var users := {
 		"tools/asset_pipeline/batch.py": ["cleanup", "cull", "pipeline", "queue", "triage"],
-		"tools/blender/run.sh": ["blender", "build_base_body", "build_hair", "build_underwear", "cleanup", "triage"],
+		"tools/blender/run.sh": ["blender", "build_base_body", "build_hair", "build_skin", "build_underwear", "cleanup",
+				"triage"],
 		"tools/asset_manifest.gd": ["asset_manifest", "check_asset", "generate_trees"],
-		"tools/blender/asset_manifest.py": ["asset_manifest", "build_base_body", "build_hair", "build_underwear", "cleanup",
-				"pipeline", "queue", "triage"],
+		"tools/blender/asset_manifest.py": ["asset_manifest", "build_base_body", "build_hair", "build_skin", "build_underwear",
+				"cleanup", "pipeline", "queue", "triage"],
 		"tools/gear_clipping.gd": ["check_asset"],
 		"tests/assets/cleanup_test.gd": ["build_hair", "cleanup"],
 	}

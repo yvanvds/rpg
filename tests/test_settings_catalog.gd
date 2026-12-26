@@ -47,6 +47,7 @@ func test_the_defaults_are_the_projects() -> void:
 	assert_eq(defaults.msaa, "4x")
 	assert_eq(ProjectSettings.get_setting(quality + "msaa_3d"), GraphicsApplier.MSAA[defaults.msaa])
 	assert_eq(ProjectSettings.get_setting("shader_globals/msaa_samples").value, GraphicsApplier.MSAA_SAMPLES[defaults.msaa])
+	assert_eq(ProjectSettings.get_setting("shader_globals/skin_detail").value == 1.0, defaults.skin_detail)
 	assert_eq(ProjectSettings.get_setting("shader_globals/gi_fill").value, 0.0, "global illumination is off")
 	assert_eq(ProjectSettings.get_setting(quality + "screen_space_aa"), GraphicsApplier.SCREEN_AA[defaults.screen_aa])
 	assert_false(ProjectSettings.get_setting(quality + "use_taa"), "it smears moving faces and leaves")

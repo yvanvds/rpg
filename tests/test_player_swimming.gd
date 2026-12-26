@@ -218,6 +218,23 @@ func test_wading_gets_slower_and_becomes_swimming_and_back_without_a_jump() -> v
 	assert_eq(_player.motion_mode, CharacterBody3D.MOTION_MODE_GROUNDED)
 
 
+## Out of the water the skin is wet, and dries in about a minute; a new look doesn't dry it (#301).
+func test_a_swimmer_comes_out_wet_and_dries() -> void:
+	assert_eq(CharacterSkin.get_trace(_player.get_model(), CharacterSkin.WET), 0.0)
+	await _put(Vector3(0, -1.3, -18), 90)
+	assert_true(_player.swimming)
+	assert_eq(CharacterSkin.get_trace(_player.get_model(), CharacterSkin.WET), 1.0)
+	await _put(Vector3(0, 1.0, 4), roundi(Player.DRY_SEC / 4.0 * _ticks))
+	assert_false(_player.swimming)
+	assert_almost_eq(CharacterSkin.get_trace(_player.get_model(), CharacterSkin.WET), 0.75, 0.05, "after a quarter")
+	assert_true(_player.set_appearance(CharacterAppearance.preset("elf")))
+	assert_almost_eq(CharacterSkin.get_trace(_player.get_model(), CharacterSkin.WET), 0.75, 0.05)
+	_player._wet = 0.05
+	await wait_physics_frames(roundi(Player.DRY_SEC * 0.06 * _ticks))
+	assert_eq(CharacterSkin.get_trace(_player.get_model(), CharacterSkin.WET), 0.0, "dry in the end")
+	assert_between(Player.DRY_SEC, 40.0, 90.0)
+
+
 func test_between_the_two_depths_nothing_changes() -> void:
 	# Deep enough to go on swimming, and not to begin.
 	var depth := (_player.get_float_depth() + 1.54 * PlayerSwimming.STAND_SHARE) / 2.0
