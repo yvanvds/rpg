@@ -4,6 +4,12 @@ ribbon along the line of each, as wide as the brook is, whatever the grid of the
 It is level across, and its two edges go down into the ground, so it ends in its bed and
 never in the open. A vertex has what one of the other water has: see build_water.py. The ribbon
 is cut up by the same squares, so that only the brooks near the camera are drawn.
+
+Where it ends in other water that has a surface of its own (#362), both lie there, and the ribbon
+goes over into the other: over the first metres inside the edge of that its level and its current become
+those of the other, and water.gdshader lets it fade away by one more number of each vertex, "gone": up to 0
+it is all there, and from 1 on nothing of it is left. In a river or a lake it goes on for some metres to do that. Those
+have another colour, deeper and bluer: "river" says how much of that it has got already, all of it before it begins to go.
 """
 
 import numpy as np
@@ -17,8 +23,20 @@ INNER, OUTER = 0.62, 1.32  # its four vertices across, in halves of its width
 UNEVEN = (0.3, 4.5)  # how much wider and narrower it gets, each side by itself, in waves of so many metres
 IN_BED = 0.05  # metres that its edges lie under the ground, at least
 OVER = (0.02, 0.12)  # metres that it stands above the ground at its inner vertices: at least, and at most above its level
-UNDER_OTHER = 0.03  # metres that it is lower in the water that it ends in, which covers it
+UNDER_OTHER = 0.01  # metres that it is lower in the water that it ends in, where nothing of it is left
+JOINS = (1.6, 0.8)  # metres over which it goes over into that, at most, and so many more for each metre that it is wide
+IN_RIVER = 0.38  # which part of the half of the width of a river it never reaches
+# In a brook: from its inner vertices on, as parts of the way from those to the outer ones. Farther out its water goes down
+# into its bed, and from the other bank one looks over that at the stream behind it, which has to be all there.
+IN_BROOK = (0.05, -0.65)
+# Its current turns to that of the other, by at most so many m/s for each of those metres, or its ripples would be drawn out.
+TURNS = 0.6
+SPREADS = 0.12  # how much wider it gets there with each point that it goes on for
+BESIDE = 0.5  # metres inside the edge of a river or a lake from where its own sides fade away too, as they no longer end in a bed
 OPEN = 0.005  # metres above the ground: an edge as high as that ends in the open
+NEAR = 12.0  # metres from its end within which the line of the other water is looked at
+FROM = 9  # points of the stream that tell from which side it comes
+ALL_THERE = -4.0  # how far it is gone where it is not
 SEA = 0.03  # metres above the sea: as low as that a brook has become the sea
 SMOOTH = 3.0  # metres over which its slope and its speed are smoothed
 
@@ -35,48 +53,153 @@ def read(folder, facts):
     return found
 
 
+class Other:
+    """The water that a stream ends in, by a line of points: (x, z, level, the way that it runs east and south in m/s; and on its
+    left and on its right how many metres from the line it begins and where it is all there). Without a [line] it is a lake,
+    whose shore is where the stream ends. In what is [wide], so not in a brook, the stream has no bed for its own sides."""
+
+    def __init__(self, stream, line=None, wide=True):
+        end, way = stream[-1, :2], stream[-1, :2] - stream[-3, :2]
+        self.end, self.way, self.level = end, way / max(np.hypot(*way), 1e-9), stream[-1, LEVEL]
+        self.width = stream[-1, WIDTH]
+        self.over = JOINS[0] + JOINS[1] * self.width
+        self.wide, self.line, self.right = wide, None, True
+        if line is None:
+            return
+        near = np.flatnonzero(np.hypot(*(line[:, :2] - end).T) < NEAR + line[:, 5])
+        self.line = line[max(near[0] - 1, 0):near[-1] + 2]
+        # The side that it comes from: that of its last metres together, for it may end just across the line.
+        away, values = self._beside(stream[-FROM:, :2])
+        self.right = away.sum() >= 0
+        begins, whole = values[-1, 5:] if self.right else values[-1, 3:5]
+        self.over = max(min(self.over, begins - whole), 0.1)
+
+    def _beside(self, places):
+        """How far [places] are to the right of its line, and the rest of its points there."""
+        first, step = self.line[:-1, :2], np.diff(self.line[:, :2], axis=0)
+        long = np.maximum((step ** 2).sum(axis=1), 1e-9)
+        off = places[:, None] - first
+        share = np.clip((off * step).sum(axis=2) / long, 0.0, 1.0)
+        off -= share[..., None] * step
+        away = np.hypot(off[..., 0], off[..., 1])
+        each, best = np.arange(len(places)), away.argmin(axis=1)
+        share = share[each, best][:, None]
+        side = np.sign(step[best, 0] * off[each, best, 1] - step[best, 1] * off[each, best, 0])
+        return side * away[each, best], self.line[best, 2:] * (1 - share) + self.line[best + 1, 2:] * share
+
+    def at(self, places):
+        """(how many metres [places] lie past its nearer edge, how far the stream is gone there, the level of this, the way it
+        runs, and how many metres they lie outside it, on either side)."""
+        if self.line is None:
+            inside = (places - self.end) @ self.way
+            return inside, inside / self.over, np.full(len(places), self.level), np.zeros((len(places), 2)), -inside
+        away, values = self._beside(places)
+        begins, whole = values[:, 5:].T if self.right else values[:, 3:5].T
+        inside = begins - (away if self.right else -away)
+        gone = inside / np.clip(begins - whole, 0.1, JOINS[0] + JOINS[1] * self.width)
+        return inside, gone, values[:, 0], values[:, 1:3], np.abs(away) - begins
+
+    def goes_on(self, stream, is_wet):
+        """The points of [stream] with those that it needs to go over into this: ever more the way that this runs."""
+        points, way = [stream], self.way
+        while len(points) < 12:
+            last = points[-1][-1]
+            _, gone, _, flow, _ = (values[0] for values in self.at(last[None, :2]))
+            if gone >= 1.0:
+                break
+            way = way + 0.35 * flow / max(np.hypot(*flow), 0.3)
+            way = way / max(np.hypot(*way), 1e-9)
+            point = last.copy()
+            point[:2] += way * STEP
+            point[LEVEL] = min(self.at(point[None, :2])[2][0], last[LEVEL])
+            point[WIDTH] *= 1.0 + SPREADS
+            if not is_wet(point):
+                break
+            points.append(point[None])
+        return np.concatenate(points)
+
+
+def river_line(line, flow):
+    """The [line] of a river as Other takes it, from its points (x, z, level, width)."""
+    begins = line[:, WIDTH] / 2
+    whole = begins * IN_RIVER
+    return np.column_stack([line[:, :3], flow, begins, whole, begins, whole])
+
+
+def _ways(line):
+    """(the metres along a stream, the way that it runs, and its fall) at each of its points."""
+    way = np.gradient(line[:, :2], axis=0)
+    way /= np.maximum(np.hypot(*way.T), 1e-9)[:, None]
+    return np.arange(len(line)) * STEP, way, np.maximum(streams._smooth(-np.gradient(line[:, LEVEL], STEP), SMOOTH), 0.0)
+
+
 class Ribbon:
     """The ribbon of one stream: [vertices] (four for each point: x, y, z), [normals], [flow] and [course] as those of
-    build_water.make_mesh(), and which of its edges end in the [open]."""
+    build_water.make_mesh(), how far it is gone into the water that it ends in and how much it has of a river's colour
+    ([joins]), which of its edges end in the [open], and its [line] as Other takes it. [other] is the water that it ends in,
+    if that is not the sea."""
 
-    def __init__(self, ground, grid, water, stream, speed_of, far):
-        name, into, line = stream
-        count = len(line)
-        way = np.gradient(line[:, :2], axis=0)
-        way /= np.maximum(np.hypot(*way.T), 1e-9)[:, None]
-        across = np.stack([-way[:, 1], way[:, 0]], axis=1)
-        along = np.arange(count) * STEP
-        own = line[-1, X] * 0.713 + line[-1, Z] * 0.371
-        sides = [1.0 + UNEVEN[0] * np.clip(1.5 * noise.fractal(along / UNEVEN[1], np.full(count, own + side), 1, "ribbon", 1.0, 2), -1.0, 1.0) for side in (0.0, 7.3)]
-        half = line[:, WIDTH] / 2
-        off = np.stack([-OUTER * sides[0], -INNER * sides[0], INNER * sides[1], OUTER * sides[1]], axis=1) * half[:, None]
-        places = line[:, None, :2] + off[..., None] * across[:, None]
+    def __init__(self, ground, grid, water, stream, speed_of, far, other=None):
+        self.name, into, line = stream
 
         def heights(ground, places):
             rows, columns = ((places[..., i].ravel() - v) / grid.pixel for i, v in ((1, grid.z0), (0, grid.x0)))
             return streams.heights_at(ground, rows, columns, True).reshape(places.shape[:-1])
 
+        joined = water(line)
+        if other is not None:
+            line = other.goes_on(line, lambda point: heights(ground, point[None, :2])[0] < point[LEVEL] - OPEN)
+            joined = np.concatenate([joined, np.ones(len(line) - len(joined), bool)])
+        count = len(line)
+        along, way, fall = _ways(line)
+        across = np.stack([-way[:, 1], way[:, 0]], axis=1)
+        own = line[-1, X] * 0.713 + line[-1, Z] * 0.371
+        sides = [1.0 + UNEVEN[0] * np.clip(1.5 * noise.fractal(along / UNEVEN[1], np.full(count, own + side), 1, "ribbon", 1.0, 2), -1.0, 1.0) for side in (0.0, 7.3)]
+        half = line[:, WIDTH] / 2
+        off = np.stack([-OUTER * sides[0], -INNER * sides[0], INNER * sides[1], OUTER * sides[1]], axis=1) * half[:, None]
+        places = line[:, None, :2] + off[..., None] * across[:, None]
         highest, lowest = heights(ground, places), -heights(-ground, places)
         level = np.repeat(line[:, LEVEL, None], 4, axis=1)
         inner = np.clip(highest[:, 1:3] + OVER[0], level[:, 1:3], level[:, 1:3] + OVER[1])
         level[:, 1:3] = inner
-        # In what it ends in there is water beside it, and no ground.
-        joined = water(line)
-        level[joined] -= UNDER_OTHER
-        level[:, [0, 3]] = np.minimum(level[:, [0, 3]], lowest[:, [0, 3]] - IN_BED)
-        self.open = line[(level[:, [0, 3]] > highest[:, [0, 3]] + OPEN).any(axis=1)][:, :2]
+        speed = speed_of(fall, line[:, courses.DEPTH])
+        pace = np.array([0.6, 1.0, 1.0, 0.6])
+        self.flow = way[:, None] * speed[:, None, None] * pace[None, :, None]
+        self.gone = np.full(level.shape, ALL_THERE)
+        if other is not None:
+            inside, gone, its_level, its_flow, outside = other.at(places.reshape(-1, 2))
+            inside = inside.reshape(level.shape)
+            gone = np.maximum(gone.reshape(level.shape), 1.0 - (along[-1] - along)[:, None] / other.over)
+            if other.wide:
+                gone[:, [0, 3]] += np.clip(inside[:, [0, 3]] / BESIDE, 0.0, 1.0)
+            # Not where it comes near that water, or crosses its line, before its end.
+            before = np.flatnonzero((outside.reshape(level.shape)[:, 1:3].min(axis=1) > 1.0) | (along[-1] - along > 2 * NEAR))
+            start = min(before[-1] + 1, count - 2) if len(before) else 0
+            self.gone[start:] = np.maximum(gone[start:], ALL_THERE)
+            share = np.clip(self.gone, 0.0, 1.0)
+            level += share * (its_level.reshape(level.shape) - UNDER_OTHER - level)
+            # But its bed doesn't come through it.
+            level[:, 1:3] = np.maximum(level[:, 1:3], np.minimum(highest[:, 1:3] + OVER[0], inner))
+            turn = its_flow.reshape(*level.shape, 2) - self.flow
+            most = TURNS * other.over / np.maximum(np.hypot(turn[..., 0], turn[..., 1]), 1e-6)
+            self.flow += (share * np.minimum(most, 1.0))[..., None] * turn
+        river = np.clip(1.0 + self.gone, 0.0, 1.0) if other is not None and other.wide else np.zeros(level.shape)
+        # And for the brooks that end in this one: its own level goes down to its bed from its inner vertices to the outer ones.
+        ends = [np.abs(off[:, inner] + share * (off[:, outer] - off[:, inner])) for inner, outer in ((1, 0), (2, 3)) for share in IN_BROOK]
+        self.line = np.column_stack([line[:, :3], self.flow[:, 1], *ends])
+        self.joins = np.stack([self.gone, river], axis=-1)
+        # Its sides go down into the bed, but not where nothing of them is left.
+        seen = self.gone[:, [0, 3]] < 1.0
+        level[:, [0, 3]] = np.where(seen, np.minimum(level[:, [0, 3]], lowest[:, [0, 3]] - IN_BED), level[:, [0, 3]])
+        self.open = line[(seen & (level[:, [0, 3]] > highest[:, [0, 3]] + OPEN)).any(axis=1)][:, :2]
         # Where the ground in its middle comes through it.
         middle = heights(ground, line[:, None, :2])[:, 0]
         self.dry = line[(middle >= line[:, LEVEL]) & ~joined][:, :2]
-        fall = np.maximum(streams._smooth(-np.gradient(line[:, LEVEL], STEP), SMOOTH), 0.0)
-        speed = speed_of(fall, line[:, courses.DEPTH])
         # The metres to where it is as low as the sea.
         left = np.maximum(along[np.argmax(line[:, LEVEL] <= line[-1, LEVEL] + SEA)] - along, 0.0) if into == "sea" else np.full(count, far)
-        pace = np.array([0.6, 1.0, 1.0, 0.6])
         self.vertices = np.stack([places[..., 0], level, places[..., 1]], axis=-1)
         normal = np.stack([fall * way[:, 0], np.ones(count), fall * way[:, 1]], axis=1)
         self.normals = np.repeat((normal / np.linalg.norm(normal, axis=1)[:, None])[:, None], 4, axis=1)
-        self.flow = way[:, None] * speed[:, None, None] * pace[None, :, None]
         self.course = np.stack([np.repeat(left[:, None], 4, axis=1), np.repeat(line[:, WIDTH, None], 4, axis=1), level - (highest + lowest) / 2], axis=-1)
 
     def pieces(self, side, half):
@@ -91,16 +214,17 @@ class Ribbon:
 
 def make(ribbons, side, size):
     """A mesh of all the [ribbons] in each square of [side] metres: [(its north-west corner, vertices from that corner,
-    normals, flow, course, triangles)], row by row."""
+    normals, flow, course, joins, triangles)], row by row. A brook comes after the one that it ends in, and so is drawn over
+    it, if [ribbons] are in that order."""
     squares = {}
     for ribbon in ribbons:
         for square, first, last in ribbon.pieces(side, size / 2):
             squares.setdefault(square[::-1], []).append((ribbon, first, last))
     for (row, column), parts in sorted(squares.items(), key=lambda item: item[0]):
         corner = [column * side - size / 2, row * side - size / 2]
-        found, triangles, count = [[], [], [], []], [], 0
+        found, triangles, count = [[], [], [], [], []], [], 0
         for ribbon, first, last in parts:
-            for into, values in zip(found, (ribbon.vertices - [corner[0], 0.0, corner[1]], ribbon.normals, ribbon.flow, ribbon.course)):
+            for into, values in zip(found, (ribbon.vertices - [corner[0], 0.0, corner[1]], ribbon.normals, ribbon.flow, ribbon.course, ribbon.joins)):
                 into.append(values[first:last + 1].reshape(-1, values.shape[-1]))
             a = count + (np.arange(last - first)[:, None] * 4 + np.arange(3)).ravel()
             # Clockwise from above, as the other water. The right side of a stream comes last across.

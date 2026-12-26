@@ -819,6 +819,9 @@ the noises that no longer repeat:
 
 How calm it is has not changed: when the camera walks at eye level, 0 to 0.3 % of the pixels flicker, and 0.9 to 1.2 %
 where grassland, its borders with heath, or the marsh are.
+The beds, banks and coasts of [#307](#beds-banks-and-coasts) are as calm, measured with the water hidden, which moves by
+itself: boulders, the wadi, shingle and a rock coast 0.0 %, leaves and mud in a wood 0.2 %, mud of the delta 0.5 %, and where grass stands beside the
+water (a spring, a brook in grassland, sand of a brook) 0.8 to 1.1 %.
 
 **What it cost with #305, and how calm it is.** Of the GPU, at 1920 × 1080 on the owner's laptop (RTX 5070
 Laptop, 2026-12-25), before (the eight painted textures, with Terrain3D's own shader) → after, at
@@ -1049,7 +1052,7 @@ tools/worldgen/build_water.py    # after build_ground.py: 25 s, and it checks it
 ```
 
 It makes the surfaces of the lakes, the rivers and the brooks, in `world_build/water/`
-(gitignored, 104 MB, of which 70 MB for the brooks), from the heights and `water.json` of the
+(gitignored, 114 MB, of which 80 MB for the brooks), from the heights and `water.json` of the
 [detailed ground](#the-detailed-ground), whose environment it needs. The sea is not
 in them: that is Terrain3D's ocean mesh, with [a look of our own](#the-sea).
 
@@ -1066,6 +1069,16 @@ in them: that is Terrain3D's ocean mesh, with [a look of our own](#the-sea).
   read at the start: 93 ms and 191 MB of memory for all the water, against 46 ms and 63 MB without the
   brooks. In the valleys with the most brooks a frame takes as long as before at eye level, or up
   to 0.7 ms longer, and 0.9 to 1.1 ms longer from 200 m up (5.5 to 9.7 ms in all).
+- **A brook becomes the water that it ends in** (#362): another brook, a river or a lake. Its ribbon
+  goes on in that, and both surfaces lie there. Over the first metres (1.6 m, and 0.8 m more for
+  each metre that it is wide, or up to the middle part of a small brook) its level and its current
+  turn into those of the other, it takes a river's bluer colour, and it fades away over the other.
+  The fade follows the edge of the other water, unevenly. In a brook it begins only where the
+  surface of that is level: nearer the bank the surface goes down into the bed, and from the other
+  side one would look over it at a stream that is half gone. So no edge of a mesh shows, no gap
+  opens, and the ripples of the side brook die out in the larger one. Each vertex of a brook has two
+  numbers for it ("of_brooks" in `water.json`), and the brooks are drawn after the rivers, and each
+  brook after the one that it ends in. Water built before that has to be built again.
 - **Where rivers meet and part there is one surface** (#304). Its level, its current, its metres to
   the sea and its width go over from one river to the other, by how far a place lies in each.
 - **The build checks itself**, and writes nothing if something is wrong: no water

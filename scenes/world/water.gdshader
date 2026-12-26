@@ -21,6 +21,11 @@
 // - The sea's swell runs up into it, the less the higher the river lies above the sea (#304).
 //   So the two become one surface: a large river is so flat that it has centimetres to fall
 //   over its last hundreds of metres, and the waves would come through it there.
+// - Where a brook ends in another one, a river or a lake (#362) both surfaces lie there, and the brook
+//   fades away over the other, which goes on under it. CUSTOM1 says how far it is gone: all there up to
+//   0, and from 1 on nothing is left; and how much it has got already of the colour of a river. The
+//   current of its mesh has turned into that of the other by then.
+//   For this the brooks are drawn after the rivers, and a brook after the one that it ends in.
 //
 // The meshes go on under the banks, so nothing has to fit to the centimetre. They are
 // drawn after the sea (render_priority in water_material.tres), which lies under the rivers near
@@ -35,6 +40,9 @@ render_mode cull_disabled, shadows_disabled, specular_schlick_ggx;
 
 uniform vec3 deep_color : source_color = vec3(0.075, 0.16, 0.19);
 uniform vec3 shallow_color : source_color = vec3(0.2, 0.33, 0.32);
+// Those of the rivers and lakes, which have the defaults of the two above: for a brook that comes into one.
+uniform vec3 river_deep_color : source_color = vec3(0.075, 0.16, 0.19);
+uniform vec3 river_shallow_color : source_color = vec3(0.2, 0.33, 0.32);
 uniform vec3 foam_color : source_color = vec3(0.8, 0.86, 0.86);
 // Metres of water that one sees through: to where it is nearly opaque.
 uniform float clear_depth : hint_range(0.1, 20.0) = 0.75;
@@ -89,6 +97,7 @@ varying vec3 world_normal;
 varying float to_sea;
 varying float wide;
 varying float deep;
+varying vec2 joins;
 
 void vertex() {
 	world_place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -96,6 +105,7 @@ void vertex() {
 	to_sea = CUSTOM0.x;
 	wide = CUSTOM0.y;
 	deep = CUSTOM0.z;
+	joins = CUSTOM1.xy;
 	float above = (world_place.y - sea_level) / swell_reach;
 	if (above < 1.0) {
 		// It stays above the sea, whose waves are lower than swell_reach.
@@ -161,7 +171,7 @@ void fragment() {
 	float sea = river < 1.0 ? sea_below(sea_depth(world_place.y - ground_at(world_place.xz), path, to_eye), path, to_eye) : below;
 	float cold = sea_cold(world_place.xz);
 	vec3 through = sea_through(sea, to_eye, cold);
-	vec3 water = mix(sea_water(sea, cold) * mix(0.85, 1.15, gusts) * (1.0 - through), mix(shallow_color, deep_color, murk), river);
+	vec3 water = mix(sea_water(sea, cold) * mix(0.85, 1.15, gusts) * (1.0 - through), mix(mix(shallow_color, river_shallow_color, joins.y), mix(deep_color, river_deep_color, joins.y), murk), river);
 	ALBEDO = mix(water, foam_color, white);
 	// The bed, as the sea shows its bottom.
 	EMISSION = textureLod(screen_texture, SCREEN_UV, 0.0).rgb * through * (1.0 - river) * (1.0 - white);
@@ -169,6 +179,9 @@ void fragment() {
 	// The bed of a large river is lower than the sea far inland: then the sea lies in it, under the river.
 	float over_sea = smoothstep(1.0, 0.0, world_place.y - deep - sea_level);
 	ALPHA = max(mix(1.0, mix(clear_opacity, mix(opacity, 1.0, over_sea), murk), river), white) * smoothstep(0.0, edge, below) * smoothstep(0.0, fade, to_sea * (1.0 + 1.5 * patches));
+	// Where it becomes the water that it ends in: not along a straight line.
+	float left = 1.0 - clamp(joins.x, 0.0, 1.0);
+	ALPHA *= smoothstep(0.0, 1.0, left + 3.0 * (noise.x - 0.5) * left * (1.0 - left));
 	// Its own edge, from where the ground no longer gives it one.
 	float blur = max(fwidth(deep), 0.01);
 	ALPHA *= mix(1.0, smoothstep(-blur, blur, deep), smoothstep(0.5 * far_from, far_from, length(VERTEX)));

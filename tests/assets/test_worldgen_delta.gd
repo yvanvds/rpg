@@ -5,7 +5,8 @@ extends GutTest
 ## beck that joins it: the ground, the water and the regions. Then: the ground is the same
 ## whatever the number of tiles built at once; the river lies in a flat valley, deepest in the
 ## outside of its bends; its water is one surface where it splits and where the beck comes in;
-## brooks run into all of it (#291), each to its end and never up, and who stands in one has wet feet;
+## brooks run into all of it (#291), each to its end and never up, and become the water that they end in (#362), and who stands
+## in one has wet feet;
 ## check_ground.py and build_water.py find a river that ships cannot sail, an arm that is cut
 ## off and a step where rivers meet; and the player swims in the river and in each arm of it. It needs the virtual environment with Landlab; without it (CI has none)
 ## its tests are pending.
@@ -287,6 +288,113 @@ func test_brooks_run_down_into_other_water() -> void:
 	assert_gt(into.get("brook", 0), 0, str(into))
 	var ids := brooks.map(func(brook: Dictionary) -> String: return brook.id)
 	assert_eq(ids.size(), ends.size(), "each has an id of its own")
+
+
+## Where a brook ends in other water (#362) no edge of its mesh shows, and no gap: what of its outline is not in the ground
+## has gone over into the other water, and up to there it is all there.
+func test_a_brook_goes_over_into_the_water_that_it_ends_in() -> void:
+	if not _island():
+		return
+	var rivers := _rivers()
+	var into := {}
+	var ends: Array[Dictionary] = []
+	for brook: Dictionary in _brooks():
+		if brook.flows_into != "sea":
+			ends.append(brook)
+			into["river" if brook.flows_into in rivers else "brook"] = true
+	assert_eq(into.size(), 2, "some end in a river, and some in a brook")
+	var level := WaterLevel.new()
+	autofree(level)
+	level.terrain = BuiltRegions.open(_scratch("island"))
+	add_child_autofree(level.terrain)
+	# The rivers by themselves, and the lines of the brooks.
+	var only_rivers := WaterLevel.new()
+	autofree(only_rivers)
+	only_rivers.terrain = level.terrain
+	var lines := {}
+	for brook: Dictionary in _brooks():
+		lines[brook.id] = brook.points
+	# Each side of a triangle: how many have it, and its ends as [place, how far it is gone]. The parts of a brook in two
+	# squares fit to the centimetre.
+	var sides := {}
+	var water: Node3D = autofree(BuiltWater.open(_scratch("island")))
+	for part: MeshInstance3D in water.get_children():
+		var arrays := part.mesh.surface_get_arrays(0)
+		if part.visibility_range_end == 0.0:
+			only_rivers.add_mesh(part.position, part.mesh.get_aabb(), arrays)
+			continue
+		var places: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var gone: PackedFloat32Array = arrays[Mesh.ARRAY_CUSTOM1]
+		assert_eq(gone.size(), 2 * places.size())
+		var triangles: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		for i in range(0, triangles.size(), 3):
+			for side: Array in [[0, 1], [1, 2], [2, 0]]:
+				var found := side.map(func(k: int) -> Array: return [places[triangles[i + k]] + part.position, gone[2 * triangles[i + k]]])
+				found.sort_custom(func(one: Array, other: Array) -> bool: return one[0] < other[0])
+				var key := [Vector3i((found[0][0] * 100.0).round()), Vector3i((found[1][0] * 100.0).round())]
+				sides[key] = [sides.get(key, [0])[0] + 1, found]
+	var gone_at := {}
+	var shown := []
+	var gaps := []
+	var elsewhere := 0
+	for side: Array in sides.values():
+		for vertex: Array in side[1]:
+			var at := Vector2(vertex[0].x, vertex[0].z)
+			for brook in ends:
+				if at.distance_to(Vector2(brook.end[0], brook.end[1])) > 12.0:
+					continue
+				gone_at[brook.id] = maxf(gone_at.get(brook.id, 0.0), vertex[1])
+				if side[0] == 1 and vertex[1] < 1.0 and vertex[0].y > level.ground_at(vertex[0]) + 0.01:
+					shown.append([brook.id, vertex])
+				if vertex[1] > 0.3 and vertex[0].y > level.ground_at(vertex[0]) + 0.01:
+					var other: Array = lines.get(brook.flows_into, [])
+					if not (only_rivers.at(vertex[0]) != null if other.is_empty()
+							else other.any(func(point: Array) -> bool: return at.distance_to(_place(point)) < point[WIDTH] / 2.0 + 0.4)):
+						gaps.append([brook.id, vertex])
+			if vertex[1] > 0.0:
+				elsewhere += int(not ends.any(func(brook: Dictionary) -> bool: return at.distance_to(Vector2(brook.end[0], brook.end[1])) < 26.0))
+	assert_eq(elsewhere, 0, "it is all there but at its end")
+	assert_eq(shown, [], "no edge shows")
+	assert_eq(gone_at.size(), ends.size())
+	assert_gt(gone_at.values().min(), 0.99, "nothing of it is left in the end")
+	assert_eq(gaps, [], "where a part of it is gone the other water is")
+
+
+## A brook that comes to a narrow river may end just across the middle of it, or have crossed its line before. It is still
+## all there up to that river, and not gone from its spring on. And where it falls short of the middle it goes on into it.
+func test_a_brook_is_all_there_up_to_the_end_wherever_that_lies_in_the_river() -> void:
+	if OS.execute(_venv().path_join("bin/python"), PackedStringArray(["-c", "import landlab"])) != 0:
+		pending("there is no virtual environment with Landlab in " + _venv())
+		return
+	const MAKE := """
+import json, sys
+sys.path.insert(0, sys.argv[1])
+import numpy as np, grids, ribbons
+grid = grids.Grid(-128.0, -128.0, 2.0, 129)
+east = np.arange(-120.0, 121.0, 8.0)
+river = ribbons.river_line(np.column_stack([east, 0 * east, 0 * east, 0 * east + 2.4]), np.column_stack([0 * east + 0.5, 0 * east]))
+found = {}
+for name, end, bend in (('across', 1.8, 0.0), ('short', -1.0, 0.0), ('crossed', -0.2, 1.0)):
+    south = np.arange(end - 90.0, end + 0.1, 1.5)
+    # The bent one is south of the river between 40 and 60 m from its end.
+    south = south + bend * 75.0 * np.exp(-((south - end + 50.0) / 9.0) ** 2)
+    line = np.column_stack([np.linspace(-20.0, 0.0, len(south)), south, 0 * south, 0 * south + 1.1, 0 * south + 0.2])
+    ribbon = ribbons.Ribbon(np.full(grid.shape, -0.2), grid, lambda line: np.zeros(len(line), bool), (name, 'river', line),
+                            lambda fall, depth: 0 * fall + 0.5, 1000.0, ribbons.Other(line, river))
+    middle = ribbon.gone[:, 1:3].mean(axis=1)
+    found[name] = {'gone_from': len(line) - int(np.argmax(middle > 0)), 'last': float(ribbon.gone[-1].min()), 'more': len(middle) - len(line)}
+print(json.dumps(found))
+"""
+	var output := []
+	var code := OS.execute(_venv().path_join("bin/python"), PackedStringArray(["-B", "-c", MAKE, ProjectSettings.globalize_path(TOOLS)]), output, true)
+	assert_eq(code, 0, "".join(output))
+	if code != 0:
+		return
+	var found: Dictionary = JSON.parse_string(output[0])
+	for id: String in found:
+		assert_between(int(found[id].gone_from), -4, 4, "%s: points before its end from where it goes" % id)
+		assert_gte(float(found[id].last), 0.99, "%s: nothing is left in the end" % id)
+	assert_eq([int(found.across.more), int(found.short.more) > 0], [0, true], "it goes on only where it has to")
 
 
 ## The water of a brook is where its line is, and as wide as it says: narrower than the 2 m of the

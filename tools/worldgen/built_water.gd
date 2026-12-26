@@ -26,10 +26,10 @@ const SKY_SIZE := 100000.0
 
 
 ## What water.json of the built [param world] says; empty when there is none, or one from
-## before there were brooks (#291): that has to be built again.
+## before the brooks went over into the water that they end in (#362): that has to be built again.
 static func facts(world: String) -> Dictionary:
 	var built := BuiltRegions.read_json(world.path_join("water/water.json"))
-	return built if built.has("brooks") else {}
+	return built if built.has("of_brooks") else {}
 
 
 ## The water of the built [param world]: a mesh for each 512 x 512 m with a lake or a river in it,
@@ -55,10 +55,14 @@ static func open(world: String, level: WaterLevel = null) -> Node3D:
 		arrays[Mesh.ARRAY_TEX_UV] = file.get_buffer(count * 8).to_vector2_array()
 		# The metres it still has to go to the sea, those that its river is wide, and its depth.
 		arrays[Mesh.ARRAY_CUSTOM0] = file.get_buffer(count * 12).to_float32_array()
+		var format := Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
+		if is_brook:
+			# How far it has gone over into the water that it ends in, and how much it has of a river's colour, from 0 to 1.
+			arrays[Mesh.ARRAY_CUSTOM1] = file.get_buffer(count * 8).to_float32_array()
+			format |= Mesh.ARRAY_CUSTOM_RG_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT
 		arrays[Mesh.ARRAY_INDEX] = file.get_buffer(int(facts_of.triangles) * 12).to_int32_array()
 		var mesh := ArrayMesh.new()
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {},
-				Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, format)
 		mesh.surface_set_material(0, load(BROOK_MATERIAL if is_brook else MATERIAL))
 		var part := MeshInstance3D.new()
 		part.mesh = mesh
