@@ -543,6 +543,7 @@ static func shape_reaches(mesh: ArrayMesh) -> Dictionary:
 ## blend-shape mix baked in and no blend shapes, keeping its skinning,
 ## materials and levels of detail. A mesh without blend shapes is left
 ## alone; one with expression shapes keeps those ([method ExpressionBake.bake]).
+## The copy knows where its vertices are on someone who stands ([method CharacterWetness.places]).
 ## The copy's bounds fit its shaped vertices, so the cull margin [method apply]
 ## gave the mesh is dropped.
 static func bake_mesh(mesh_instance: MeshInstance3D) -> void:
@@ -560,6 +561,9 @@ static func bake_mesh(mesh_instance: MeshInstance3D) -> void:
 		var weights: Variant = arrays[Mesh.ARRAY_WEIGHTS]
 		if weights != null and weights.size() == arrays[Mesh.ARRAY_VERTEX].size() * 8:
 			flags |= Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS
+		arrays[Mesh.ARRAY_CUSTOM0] = CharacterWetness.places(mesh_instance, source, arrays)
+		if arrays[Mesh.ARRAY_CUSTOM0] != null:
+			flags |= CharacterWetness.PLACES_FORMAT
 		baked.add_surface_from_arrays(source.surface_get_primitive_type(surface), arrays, [],
 				_lods(source, surface), flags)
 		baked.surface_set_material(surface, source.surface_get_material(surface))

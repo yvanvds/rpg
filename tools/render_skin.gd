@@ -203,7 +203,10 @@ func _row(who: String, sheet: String, time: String, only: Array) -> Array[Image]
 		CharacterGear.wear(model, GearPiece.find(id))
 	looks_of(who, _marks).bake(model)
 	if _wet > 0.0:
-		CharacterSkin.set_trace(model, CharacterSkin.WET, _wet)
+		var wetness := CharacterWetness.new()
+		wetness.step(1.0, CharacterWetness.ALL_OVER)
+		wetness.step((1.0 - _wet) * CharacterWetness.MATERIALS[CharacterWetness.SKIN].dries, 0.0)
+		wetness.show_on(model)
 	var height := NpcBody.top(model)
 	var skeleton: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
 	RenderHair.pose_at(model, &"idle", 0.0)

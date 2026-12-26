@@ -59,7 +59,7 @@ func test_a_slider_changes_the_form_at_once() -> void:
 
 
 func test_a_baked_body_and_its_face_have_the_same_form_and_traces() -> void:
-	CharacterSkin.set_trace(_model, CharacterSkin.WET, 0.5)
+	CharacterSkin.set_trace(_model, CharacterSkin.MUD, 0.5)
 	assert_true(_looks({"muscle": 0.7, "age": 0.4, "freckles_face": 0.6, "scar_throat": 1.0, "body_hair_chest": 0.3}, "dwarf").bake(_model))
 	for parameter in CharacterSkin.PARAMETERS:
 		var body: Variant = _skin("Body").get_instance_shader_parameter(parameter)
@@ -114,11 +114,11 @@ func test_an_npc_s_sheet_can_give_it_scars_age_and_body_hair() -> void:
 
 func test_each_trace_is_its_own() -> void:
 	assert_true(_looks().bake(_model))
-	CharacterSkin.set_trace(_model, CharacterSkin.WET, 2.0)
+	CharacterSkin.set_trace(_model, CharacterSkin.COLD, 2.0)
 	CharacterSkin.set_trace(_model, CharacterSkin.SUNBURN, 0.25)
-	assert_eq(_skin("Face").get_instance_shader_parameter(CharacterSkin.TRACES_PARAMETER), Vector4(1.0, 0.0, 0.25, 0.0))
-	CharacterSkin.set_trace(_model, CharacterSkin.WET, 0.0)
-	assert_eq(CharacterSkin.get_trace(_model, CharacterSkin.WET), 0.0)
+	assert_eq(_skin("Face").get_instance_shader_parameter(CharacterSkin.TRACES_PARAMETER), Vector3(0.0, 0.25, 1.0))
+	CharacterSkin.set_trace(_model, CharacterSkin.COLD, 0.0)
+	assert_eq(CharacterSkin.get_trace(_model, CharacterSkin.COLD), 0.0)
 	assert_eq(CharacterSkin.get_trace(_model, CharacterSkin.SUNBURN), 0.25)
 	assert_eq(CharacterSkin.get_trace(_model, CharacterSkin.MUD), 0.0)
 

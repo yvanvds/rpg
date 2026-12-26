@@ -2,13 +2,14 @@ class_name CharacterSkin
 extends RefCounted
 ## What shows on a character's skin beside its colour (docs/design/player-character.md, "The skin"; #301, #360): the
 ## form of its muscles and bones, which follows the sliders, its age, freckles, moles, scars and body hair, which are
-## sliders of their own, and the traces that the world leaves on it.
+## sliders of their own, and the traces that the world leaves on it. Water is not one of them: that is on the hair and
+## the gear too ([CharacterWetness]).
 ##
 ## All are parameters of each instance of scenes/characters/painterly_skin.gdshader, on the Body and, once
 ## the character is baked, on its Face. CharacterAppearance sets the form and the marks.
 ##
 ## [codeblock]
-## CharacterSkin.set_trace(model, CharacterSkin.WET, 1.0)   # just out of the water
+## CharacterSkin.set_trace(model, CharacterSkin.COLD, 1.0)
 ## [/codeblock]
 
 ## The shader's parameters.
@@ -22,8 +23,7 @@ const HAIR_COLOR_PARAMETER := &"body_hair_color"
 const PARAMETERS: Array[StringName] = [FORM_PARAMETER, TRACES_PARAMETER, MARKS_PARAMETER, SCARS_PARAMETER,
 		HAIR_PARAMETER, HAIR_COLOR_PARAMETER]
 ## The traces, by their place in the parameter. Each goes from 0 (none) to 1.
-enum {WET, MUD, SUNBURN, COLD}
-const TRACE_COUNT := 4
+enum {MUD, SUNBURN, COLD}
 
 ## The sliders of data/characters/sliders.json that show on the skin, beside [constant SCARS]. The first
 ## goes into the form's parameter, the next four are the marks and the last three the hair, in the order of
@@ -103,8 +103,7 @@ static func pack_scars(amounts: PackedFloat64Array) -> Vector2i:
 	return packed
 
 
-## Leaves [param amount] (0 to 1) of [param trace] ([constant WET], [constant MUD], [constant SUNBURN] or
-## [constant COLD]) on the skin of [param model].
+## Leaves [param amount] (0 to 1) of [param trace] ([constant MUD], [constant SUNBURN] or [constant COLD]) on the skin of [param model].
 static func set_trace(model: Node, trace: int, amount: float) -> void:
 	for mesh in _skins(model):
 		var traces := _traces(mesh)
@@ -118,9 +117,9 @@ static func get_trace(model: Node, trace: int) -> float:
 	return _traces(skins[0])[trace] if not skins.is_empty() else 0.0
 
 
-static func _traces(mesh: MeshInstance3D) -> Vector4:
+static func _traces(mesh: MeshInstance3D) -> Vector3:
 	var traces: Variant = mesh.get_instance_shader_parameter(TRACES_PARAMETER)
-	return traces if traces is Vector4 else Vector4.ZERO
+	return traces if traces is Vector3 else Vector3.ZERO
 
 
 ## The meshes of [param model] that are skin: the Body, and the Face of a baked one.

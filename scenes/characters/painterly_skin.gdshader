@@ -9,10 +9,12 @@
 // - Light comes through where it is thin: ears and fingers.
 // - What one character has and another has not: freckles, moles, scars, body hair and age. Each has its place in
 //   the textures, and the character's parameters say how much of it shows. Who has none pays for none.
-// - traces: what the world leaves on it, each 0 to 1. CharacterSkin sets them.
+// - Water, up to where it came (wet.gdshaderinc). CharacterWetness sets it.
+// - traces: what else the world leaves on it, each 0 to 1. CharacterSkin sets them.
 shader_type spatial;
 
 #define THIN_SKIN
+#define GETS_WET
 #include "res://scenes/characters/painterly.gdshaderinc"
 
 uniform sampler2D normal_texture : hint_normal, filter_linear_mipmap_anisotropic;
@@ -97,8 +99,8 @@ instance uniform ivec2 skin_scars = ivec2(0);
 // Hair on the chest (x), the arms (y) and the legs (z).
 instance uniform vec4 body_hair = vec4(0.0);
 instance uniform vec4 body_hair_color : source_color = vec4(0.07, 0.03, 0.02, 1.0);
-// Wet, muddy, burnt by the sun, red with cold.
-instance uniform vec4 traces = vec4(0.0);
+// Muddy, burnt by the sun, red with cold.
+instance uniform vec3 traces = vec3(0.0);
 // The graphics setting: 0 without pores and without light through ears and fingers, 1 with.
 global uniform float skin_detail;
 
@@ -210,28 +212,32 @@ void fragment() {
 
 	float near = (1.0 - smoothstep(detail_until.x, detail_until.y, far)) * skin_detail;
 	float patches = surface.a;
-	bool traced = any(greaterThan(traces, vec4(0.0)));
+	bool traced = any(greaterThan(traces, vec3(0.0)));
+	float wet = wetness();
 	bool head = UV.x > 0.635 && UV.y < 0.86;
 	vec2 at = UV * (head ? detail_repeats.x : detail_repeats.y);
 	if (near > 0.0) {
 		vec4 detail = texture(detail_texture, at);
-		float pores = surface.r * near * (1.0 - 0.7 * traces.x) * (1.0 + 0.7 * age) * (1.0 - 0.8 * smoother);
+		float pores = surface.r * near * (1.0 - 0.7 * wet) * (1.0 + 0.7 * age) * (1.0 - 0.8 * smoother);
 		slope += (detail.rg * 2.0 - 1.0) * detail_strength * pores;
 		ALBEDO *= 1.0 - (1.0 - detail.b) * detail_shade * pores;
 		rough += (1.0 - detail.b) * 0.10 * pores;
 	}
 
 	if (traced) {
-		ALBEDO *= mix(vec3(1.0), cold_color, traces.w * mask.b);
-		ALBEDO *= mix(vec3(1.0), sunburn_color, traces.z * surface.b * (0.8 + 0.4 * patches));
-		// It dries in patches. Water fills the furrows, darkens the skin a little and mirrors the sky.
-		float wet = smoothstep(patches * 0.6, patches * 0.6 + 0.4, traces.x);
+		ALBEDO *= mix(vec3(1.0), cold_color, traces.z * mask.b);
+		ALBEDO *= mix(vec3(1.0), sunburn_color, traces.y * surface.b * (0.8 + 0.4 * patches));
+	}
+	if (wet > 0.0) {
+		// Water fills the furrows, darkens the skin a little and mirrors the sky.
 		ALBEDO = mix(ALBEDO, ALBEDO * ALBEDO * 0.35 + ALBEDO * 0.62, wet * 0.8);
 		// It stands on it in beads, some large and some small, and not as a film, which would look oiled.
 		vec2 beads = texture(detail_texture, at * 0.31).rg * 2.0 - 1.0 + (texture(detail_texture, at.yx * 0.13 + 0.4).rg * 2.0 - 1.0) * 0.8;
 		slope += beads * 0.13 * wet;
 		rough = mix(rough, 0.31 + 0.16 * patches, wet);
-		float mud = smoothstep(0.75 - patches, 1.0 - patches, traces.y * 0.95) * step(0.001, traces.y);
+	}
+	if (traces.x > 0.0) {
+		float mud = smoothstep(0.75 - patches, 1.0 - patches, traces.x * 0.95);
 		ALBEDO = mix(ALBEDO, mud_color.rgb * (0.75 + 0.5 * patches), mud * 0.92);
 		rough = mix(rough, mix(0.9, 0.45, wet), mud);
 		light_through *= 1.0 - mud;
@@ -241,7 +247,7 @@ void fragment() {
 	NORMAL_MAP_DEPTH = 1.0;
 	ROUGHNESS = clamp(rough, 0.1, 1.0);
 	// A crease mirrors less of the sky.
-	mirrored = mirror * mix(0.4, 1.0, open) * mix(1.0, 1.1, traces.x);
+	mirrored = mirror * mix(0.4, 1.0, open) * mix(1.0, 1.1, wet);
 	SPECULAR = mirrored;
 	SSS_STRENGTH = under_skin;
 	sky_tint = vec3(1.0);

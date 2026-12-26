@@ -454,7 +454,49 @@ xvfb-run -a godot --path . -s tools/render_skin.gd -- --out DIR        # and --w
   shade of the hair, and the lines beside the mouth.
 - Age changes only the skin: no sunken cheeks or sagging jaw, and the eyebrows stay dark over grey hair.
 - A scar through the eyebrow doesn't part its hair.
-- Skin gets wet, but hair, beards and clothes stay dry.
+
+## Water on skin, hair and gear
+
+Decided in #361; [the rules](player-character.md#wet-and-dry) are with the player. The owner has not judged the look yet.
+
+- **Cloth and leather** get darker and richer in colour, and smoother. The weave shows less. Wet linen stays opaque.
+- **Iron** keeps its colour. Drops stand on it, small ones and longer ones that run down; they are drawn up to about
+  3 m from the eye, and farther off the iron only glistens a little more.
+- **Hair** runs together in fewer, heavier strands, much darker, with a stronger and narrower band of light. Its shape
+  stays the same.
+- **Skin** has beads, as since #301, over freckles, scars and body hair alike.
+- **Edges and patches** are made in space, as someone stands, and not on the textures: they run on from the skin over
+  the clothes, without seams.
+
+**What it costs**: the graphics card's time for a picture of 1920 × 1080 with 20 people in it, dressed and with hair, with
+the sun and the sky and nothing else, on the owner's RTX 5070 Laptop GPU (2026-12-26, the least of three runs of 12 rounds,
+old and new by turns), in milliseconds:
+
+| | Before | Everyone dry | Wet all over | Waded to the hips |
+|---|---|---|---|---|
+| 20 people, from 4 m | 1.47 | 1.52 | 1.65 | 1.64 |
+| The same, close by | 3.05 | 3.19 | 3.78 | 3.51 |
+| The same, at 24 m | 0.62 | 0.63 | 0.67 | 0.67 |
+
+Runs differ by up to 0.07. So 20 dry people cost 0.01 to 0.14 ms more, and look as before: the pictures before and after
+are the same but for at most 15 pixels a view. The heights of the vertices take 0.7 MB for a dressed character
+with long hair, and no time in the bake that can be measured.
+
+**Pictures** of people who swim or wade, come ashore and dry, in the sun and at dusk, on the built continent:
+
+```sh
+xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . --fixed-fps 30 \
+    -s tools/render_wet_look_test.gd -- --out DIR      # --walk for the way ashore too, or --measure
+```
+
+**Still wrong** (2026-12-26):
+
+- Wet hair and wet cloth keep their shape: hair doesn't lie flat against the head, and linen doesn't cling.
+- Nothing drips, and there are no wet footprints.
+- Black hair hardly changes when it gets wet, but for its shine.
+- Eyebrows and lashes stay dry.
+- Leather and the cap look blotchy while they dry.
+- On long fair hair the band of light has a hard edge on a few strands.
 
 ## The painterly light
 

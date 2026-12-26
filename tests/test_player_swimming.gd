@@ -221,21 +221,61 @@ func test_wading_gets_slower_and_becomes_swimming_and_back_without_a_jump() -> v
 	assert_eq(_player.motion_mode, CharacterBody3D.MOTION_MODE_GROUNDED)
 
 
-## Out of the water the skin is wet, and dries in about a minute; a new look doesn't dry it (#301).
+## How wet the player's [param mesh] is at [param height] metres above the soles, as its shader is told.
+func _wet_at(mesh: String, height: float) -> float:
+	var part: MeshInstance3D = _player.get_model().find_children(mesh, "MeshInstance3D", true, false)[0]
+	var lines: Variant = part.get_instance_shader_parameter(CharacterWetness.LINES_PARAMETER)
+	var amounts: Variant = part.get_instance_shader_parameter(CharacterWetness.AMOUNTS_PARAMETER)
+	for i in 4:
+		if lines != null and height <= lines[i]:
+			return amounts[i]
+	return 0.0
+
+
+## Out of the water skin and clothes are wet, and the skin dries in about a minute; a new look doesn't dry it (#301, #361).
 func test_a_swimmer_comes_out_wet_and_dries() -> void:
-	assert_eq(CharacterSkin.get_trace(_player.get_model(), CharacterSkin.WET), 0.0)
+	const PARTS: Array[String] = ["Body", "Gear_under_bottom"]
+	var dries: float = CharacterWetness.MATERIALS[CharacterWetness.SKIN].dries
+	assert_between(dries, 40.0, 90.0)
+	for part in PARTS:
+		assert_eq(_wet_at(part, 1.0), 0.0)
 	await _put(Vector3(0, -1.3, -18), 90)
 	assert_true(_player.swimming)
-	assert_eq(CharacterSkin.get_trace(_player.get_model(), CharacterSkin.WET), 1.0)
-	await _put(Vector3(0, 1.0, 4), roundi(Player.DRY_SEC / 4.0 * _ticks))
+	for part in PARTS:
+		assert_eq(_wet_at(part, 1.8), 1.0, part)
+	await _put(Vector3(0, 1.0, 4), roundi(dries / 4.0 * _ticks))
 	assert_false(_player.swimming)
-	assert_almost_eq(CharacterSkin.get_trace(_player.get_model(), CharacterSkin.WET), 0.75, 0.05, "after a quarter")
-	assert_true(_player.set_appearance(CharacterAppearance.preset("elf")))
-	assert_almost_eq(CharacterSkin.get_trace(_player.get_model(), CharacterSkin.WET), 0.75, 0.05)
-	_player._wet = 0.05
-	await wait_physics_frames(roundi(Player.DRY_SEC * 0.06 * _ticks))
-	assert_eq(CharacterSkin.get_trace(_player.get_model(), CharacterSkin.WET), 0.0, "dry in the end")
-	assert_between(Player.DRY_SEC, 40.0, 90.0)
+	assert_almost_eq(_wet_at("Body", 1.0), 0.75, 0.05, "after a quarter")
+	assert_gt(_wet_at("Gear_under_bottom", 1.0), _wet_at("Body", 1.0), "linen takes longer")
+	var looks := CharacterAppearance.preset("elf")
+	looks.hair = "hair_wavy_long"
+	assert_true(_player.set_appearance(looks))
+	assert_almost_eq(_wet_at("Body", 1.0), 0.75, 0.05)
+	assert_almost_eq(_wet_at("Face", 1.7), 0.75, 0.05)
+	assert_gt(_amount_of_hair(), 0.8, "and the hair it has now")
+	_player._wetness.step(dries * 0.7, 0.0)
+	await wait_physics_frames(roundi(dries * 0.1 * _ticks))
+	assert_eq(_wet_at("Body", 1.0), 0.0, "dry in the end")
+
+
+func _amount_of_hair() -> float:
+	return CharacterHair.style_mesh(_player.get_model(), "hair").get_instance_shader_parameter(CharacterWetness.AMOUNTS_PARAMETER).x
+
+
+## Who wades is wet up to where the water came, and not above it, on skin and linen alike (#361).
+func test_wading_wets_what_was_under_water() -> void:
+	await _put(Vector3(0, -0.85, -5.4), 60)
+	assert_false(_player.swimming)
+	var depth := -_player.global_position.y
+	assert_between(depth, 0.7, 0.95, "to the hips")
+	await _put(Vector3(0, 1.0, 4), 30)
+	for part: String in ["Body", "Gear_under_bottom"]:
+		assert_gt(_wet_at(part, depth - 0.05), 0.9, part)
+		assert_eq(_wet_at(part, depth + 0.1), 0.0, part)
+	# A saved game is of someone dry.
+	_player.load_state(_player.save_state())
+	await wait_physics_frames(2)
+	assert_eq(_wet_at("Body", 0.1), 0.0)
 
 
 func test_between_the_two_depths_nothing_changes() -> void:

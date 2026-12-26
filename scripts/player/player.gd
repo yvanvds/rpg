@@ -45,9 +45,6 @@ const BASE_MOTION_SCALE := 0.9676
 ## Seconds that the model takes from standing to swimming and back, and from treading water
 ## to swimming: as long as their clips take.
 const AFLOAT_SEC := 0.4
-## Seconds that the skin takes to get wet in the water, and to dry out of it (#301).
-const SOAK_SEC := 0.5
-const DRY_SEC := 60.0
 ## The camera stays this far from the water's surface, above it or below, in metres. It
 ## changes sides once the player is so far under it, or so near to it again, in
 ## CAMERA_DIVE_SEC.
@@ -171,9 +168,8 @@ var _body_size := 1.0
 var _afloat := 0.0
 var _stroke := 0.0
 var _dive_angle := 0.0
-## How wet the skin is, 0 to 1, and how wet the model shows it. It is not saved.
-var _wet := 0.0
-var _shown_wet := 0.0
+## How wet skin, hair and gear are (#361).
+var _wetness := CharacterWetness.new()
 ## The water's surface and level at the last step, NAN when there was none.
 var _last_surface := NAN
 var _last_level := NAN
@@ -294,7 +290,7 @@ func _physics_process(delta: float) -> void:
 		_keep_camera_off_the_surface(here, delta)
 	_step_before = _step
 	_step = _camera_step()
-	_soak_or_dry(delta)
+	_soak_or_dry(here, delta)
 	_update_interactable()
 	_visual.visible = not talk_camera.is_in_player(hide_model_within) if talk_camera.is_active() \
 			else _spring_arm.get_hit_length() >= hide_model_within
@@ -462,13 +458,11 @@ func _pose_in_water(here: WaterLevel.Water, delta: float) -> void:
 	_visual.rotation.x = lies.y * _afloat
 
 
-## The swimmer's skin gets wet, and dries on land.
-func _soak_or_dry(delta: float) -> void:
-	_wet = move_toward(_wet, 1.0 if swimming else 0.0, delta / (SOAK_SEC if swimming else DRY_SEC))
-	if absf(_wet - _shown_wet) < 0.01 and (_wet == _shown_wet or (_wet > 0.0 and _wet < 1.0)):
-		return
-	_shown_wet = _wet
-	CharacterSkin.set_trace(get_model(), CharacterSkin.WET, _wet)
+## A swimmer gets wet all over, and who wades up to where the water of [param here] comes; it dries on land.
+func _soak_or_dry(here: WaterLevel.Water, delta: float) -> void:
+	var depth := CharacterWetness.ALL_OVER if swimming else here.surface - global_position.y if here != null else 0.0
+	_wetness.step(delta, depth)
+	_wetness.show_on(get_model())
 
 
 ## Holds the camera above the water, or, once the player has dived, below it, whichever way
@@ -689,6 +683,7 @@ func load_state(data: Dictionary) -> void:
 		global_position = Vector3(float(at[0]), float(at[1]), float(at[2]))
 		velocity = Vector3.ZERO
 		leave_water()
+		_wetness.dry()
 	_visual.rotation.y = float(data.get("facing", _visual.rotation.y))
 	camera_yaw = float(data.get("camera_yaw", camera_yaw))
 	camera_pitch = float(data.get("camera_pitch", camera_pitch))
@@ -742,7 +737,6 @@ func set_appearance(looks: CharacterAppearance) -> bool:
 	model.name = "Model"
 	_visual.move_child(model, 0)
 	appearance = looks
-	CharacterSkin.set_trace(model, CharacterSkin.WET, _shown_wet)
 	_measure_body()
 	_show_gear()
 	_put_weapon_away()
@@ -895,6 +889,7 @@ func _show_gear() -> void:
 				CharacterGear.set_tints(model, slot, colours)
 		else:
 			CharacterGear.wear(model, piece, colours)
+	_wetness.show_on(model, true)
 	_put_weapon_away()
 
 

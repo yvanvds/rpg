@@ -5,6 +5,7 @@
 // character wearing a piece shares the one material. See painterly.gdshaderinc.
 // painterly_gear.gdshader is this; painterly_woven_gear.gdshader adds a normal map and a weave (WOVEN).
 
+#define GETS_WET
 #include "res://scenes/characters/painterly.gdshaderinc"
 
 uniform sampler2D tint_mask : hint_default_black, filter_linear_mipmap;
@@ -20,6 +21,10 @@ uniform float roughness_painted : hint_range(0.0, 1.0) = 0.1;
 uniform float mirror : hint_range(0.0, 1.0) = 0.35;
 // Under an open sky a metal would be as blue as that sky: this takes some of it away (painterly_sky_tint()).
 uniform vec3 metal_warmth = vec3(1.5, 0.94, 0.52);
+// Wet: how much water each channel takes, 0 to 1, and gets dark by; on what takes none it stands in drops. And
+// how rough it is then. CharacterWetness says it for each material (GearPiece).
+uniform vec4 soaks = vec4(1.0);
+uniform float wet_roughness : hint_range(0.0, 1.0) = 0.6;
 #ifdef WOVEN
 // The piece's own folds, hems and seams, and the weave of its cloth, a texture that repeats: one unit of UV is
 // uv_metres of cloth, and the texture shows weave_metres of it.
@@ -47,17 +52,38 @@ void fragment() {
 	vec3 painted = painterly_albedo(UV).rgb;
 	METALLIC = dot(metal, mask);
 	sky_tint = painterly_sky_tint(METALLIC, metal_warmth, NORMAL, VIEW, INV_VIEW_MATRIX);
-	ALBEDO = painted * dye * sky_tint;
+	vec3 color = painted * dye;
 	float dark = 1.0 - dot(painted, vec3(0.2126, 0.7152, 0.0722));
 	ROUGHNESS = clamp(dot(roughness, mask) + (dark - 0.5) * roughness_painted, 0.12, 1.0);
+	mirrored = mirror;
+	float wet = wetness();
+	float soaked = 0.0;
+	// Not by how wet it is here: the drops ask the pixels beside this one.
+	if (wet_amounts.x > 0.0) {
+		float takes = dot(soaks, mask);
+		soaked = wet * takes;
+		// Water between the threads: darker, and its colour richer. It stays opaque.
+		color = mix(color, color * (0.30 + 0.34 * color), soaked);
+		ROUGHNESS = mix(ROUGHNESS, wet_roughness, soaked);
+		mirrored = mix(mirrored, 0.42, soaked);
+		if (soaks != vec4(1.0)) {
+			vec4 drops = wet_drops(wet) * (1.0 - takes);
+			NORMAL = wet_bump(NORMAL, VERTEX, drops.xyz);
+			float drop = drops.w;
+			ROUGHNESS = mix(ROUGHNESS, 0.12, drop * 0.85);
+			// From farther off the drops only make it glisten a little.
+			ROUGHNESS *= 1.0 - 0.22 * wet * (1.0 - takes) * (1.0 - drop);
+			color *= 1.0 - 0.12 * wet * (1.0 - takes);
+		}
+	}
+	ALBEDO = color * sky_tint;
 #ifdef WOVEN
 	vec2 folds = texture(normal_texture, UV).rg * 2.0 - 1.0;
 	vec2 cloth = UV * uv_metres / weave_metres;
 	vec2 weave = texture(weave_texture, cloth).rg * 2.0 - 1.0;
 	float threads_in_pixel = max(length(dFdx(cloth)), length(dFdy(cloth))) * weave_threads;
-	weave *= weave_strength * (1.0 - smoothstep(0.25, 0.6, threads_in_pixel));
+	weave *= weave_strength * (1.0 - 0.45 * soaked) * (1.0 - smoothstep(0.25, 0.6, threads_in_pixel));
 	NORMAL_MAP = vec3((folds * normal_strength + weave) * 0.5 + 0.5, 1.0);
 #endif
-	mirrored = mirror;
 	SPECULAR = mirrored;
 }

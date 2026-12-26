@@ -40,6 +40,9 @@ const DEFAULT_CARRY_DOWN := 50.0
 ## What a weapon's "carry" may hold, one of them: "down" (pointing down
 ## along the leg) or "upright" (like a walking staff).
 const CARRIES: Array[String] = ["down", "upright"]
+## What a finish is made of, a key of CharacterWetness.MATERIALS, and the pieces that are made of something else.
+const FINISH_MATERIALS := {"cloth": &"cloth", "metal": &"iron", "linen": &"linen"}
+const OTHER_MATERIALS := {"leather_jerkin": &"leather", "staff": &"wood"}
 ## The bone each kind goes on, as the build scripts name it (MPFB's rig);
 ## [member bone] is the skeleton's name for it.
 const BONE_MAP_PATH := "res://assets/characters/bone_maps/mpfb_game_engine.tres"
@@ -59,6 +62,8 @@ var zones := PackedStringArray()
 var hides := PackedStringArray()
 ## "cloth", "metal" or "linen": the game material it starts from.
 var finish := "cloth"
+## What it is made of, which says how it gets wet: a key of CharacterWetness.MATERIALS.
+var material := &"cloth"
 ## The file of its own normal map ("" for none), and how many metres of cloth one unit of its texture coordinates
 ## is, for a finish with a weave (0 for none).
 var normal := ""
@@ -146,6 +151,7 @@ static func from_dict(data: Variant, dir := GEAR_DIR) -> GearPiece:
 	piece.zones = PackedStringArray(data.get("zones", []))
 	piece.hides = PackedStringArray(data.get("hides", []))
 	piece.finish = data.get("finish", "cloth")
+	piece.material = OTHER_MATERIALS.get(piece.id, FINISH_MATERIALS[piece.finish])
 	piece.normal = data.get("normal", "")
 	piece.uv_metres = float(data.get("uv_metres", 0.0))
 	for channel in CHANNELS:
@@ -289,13 +295,16 @@ func _load_model() -> void:
 	_mesh = source.mesh.duplicate()
 	_skin = source.skin
 	root.free()
-	var material: ShaderMaterial = load(FINISHES[finish]).duplicate()
-	material.set_shader_parameter(&"albedo_texture", load(_path + id + "_albedo.png"))
-	material.set_shader_parameter(&"tint_mask", load(_path + id + "_mask.png"))
+	var look: ShaderMaterial = load(FINISHES[finish]).duplicate()
+	look.set_shader_parameter(&"albedo_texture", load(_path + id + "_albedo.png"))
+	look.set_shader_parameter(&"tint_mask", load(_path + id + "_mask.png"))
 	if normal != "":
-		material.set_shader_parameter(&"normal_texture", load(_path + normal))
+		look.set_shader_parameter(&"normal_texture", load(_path + normal))
 	if uv_metres > 0.0:
-		material.set_shader_parameter(&"uv_metres", uv_metres)
-	material.resource_name = id
+		look.set_shader_parameter(&"uv_metres", uv_metres)
+	var wets: Dictionary = CharacterWetness.MATERIALS[material]
+	look.set_shader_parameter(&"soaks", Vector4(wets.soaks, wets.get("straps", wets.soaks), wets.soaks, wets.soaks))
+	look.set_shader_parameter(&"wet_roughness", wets.roughness)
+	look.resource_name = id
 	for surface in _mesh.get_surface_count():
-		_mesh.surface_set_material(surface, material)
+		_mesh.surface_set_material(surface, look)

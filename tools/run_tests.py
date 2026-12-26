@@ -240,6 +240,7 @@ WITHOUT_TESTS = [
     "tools/render_underwater.gd",
     "tools/render_underwear.gd",
     "tools/render_walk_look_test.gd",
+    "tools/render_wet_look_test.gd",
     "tools/blender/build_detailed_props.py",
     "tools/trials",
     "tools/worldgen/experiments",
