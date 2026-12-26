@@ -61,6 +61,11 @@ modelled elsewhere; without `--mesh` it fits again pieces already in
   - A chest piece is first made one surface again and loses its slivers, the triangles with a side under
     0.5 mm that the cuts for its painted bands left (#358). A sliver turns over in a shape, and its normals
     showed as a light or dark spot on a heavy build.
+  - A chest piece **without sleeves** (it hides the torso, not the shoulders) is also evened out where thickening it
+    folded its rim, and moves more smoothly round its armholes, so that they don't crease (#364). It gets a
+    **lining**, in its secondary colour (the breastplate's leather): the body's own surface round the armhole, from
+    just over the skin of the arm to 13 cm in under the piece. Without it one looks through the hidden torso, out at the
+    other side. It shows as the edge of a leather vest under the plate.
   - The piece's binds are the body's, in the body's order.
 - **Rigid** (head): left in the neutral head's space. The tool reports how
   far each shape pushes the visible head out under the piece.
@@ -101,7 +106,7 @@ models nine CC0 pieces by script, and prepares and fits each one through
 | Piece | Slot | Hides | How it is modelled |
 |---|---|---|---|
 | Leather jerkin | chest | torso, shoulders | Cut from the body's faces, with short sleeves; it stops at the hip. Lacing, hem and cuff bands. |
-| Iron breastplate | chest | torso | Sleeveless, with a belt and rims. |
+| Iron breastplate | chest | torso | Sleeveless, with a belt and rims; a leather lining shows in the armholes. |
 | Cap | head | hair | — |
 | Headscarf | head | hair | Covers the tops of the ears; a hem band, and a knot with two tails at the nape (#41, for Marta). |
 | Open helmet | head | hair, ears | Has a nasal. |

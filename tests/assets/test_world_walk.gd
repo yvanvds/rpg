@@ -116,9 +116,9 @@ func _build(world: String) -> void:
 		var corners := PackedVector3Array([Vector3(0, water[1], 0), Vector3(over.size.x, water[1], 0), Vector3(over.size.x, water[1], over.size.y), Vector3(0, water[1], over.size.y)])
 		var up := PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP])
 		file.store_buffer(corners.to_byte_array() + up.to_byte_array() + PackedVector2Array([water[2], water[2], water[2], water[2]]).to_byte_array()
-				+ COURSE.to_byte_array() + PackedInt32Array([0, 1, 2, 0, 2, 3]).to_byte_array())
+				+ COURSE.to_byte_array() + (PackedFloat32Array([0, 0, 0, 0, 0, 0, 0, 0]).to_byte_array() if meshes.size() == 3 else PackedByteArray()) + PackedInt32Array([0, 1, 2, 0, 2, 3]).to_byte_array())
 	file.close()
-	_write(world.path_join("water/water.json"), {"ground": "small", "vertex": ["place", "normal", "flow", "to_sea", "width", "depth"], "meshes": meshes.slice(0, 2), "brooks": meshes.slice(2)})
+	_write(world.path_join("water/water.json"), {"ground": "small", "vertex": ["place", "normal", "flow", "to_sea", "width", "depth"], "of_brooks": ["gone", "river"], "meshes": meshes.slice(0, 2), "brooks": meshes.slice(2)})
 
 
 func _region(place: Vector2i) -> Terrain3DRegion:
@@ -632,9 +632,9 @@ func test_wrong_settings_of_a_ground_are_named() -> void:
 	assert_eq(GroundMix.problems({}, assets).size(), 2, "there is no family, and nothing is painted")
 	var problems := GroundMix.problems({
 		"painted": {"bog": {"family": "swamp"}},
-		"families": {"soil": {"damp": 0.1, "colour": 1, "layers": [{"texture": "mud", "sizes": [1, 1]}, {"texture": "snow_soft", "times": 0}]}, "rock": {}},
+		"families": {"soil": {"damp": 0.1, "colour": 1, "layers": [{"texture": "tar", "sizes": [1, 1]}, {"texture": "snow_soft", "times": 0}]}, "rock": {}},
 	}, assets)
-	for part: String in ["unknown setting: colour", "no known texture: \"mud\"", "needs 5 numbers for sizes", "layer 1 of family soil has no size",
+	for part: String in ["unknown setting: colour", "no known texture: \"tar\"", "needs 5 numbers for sizes", "layer 1 of family soil has no size",
 			"family rock has 0 layers", "no known family: \"swamp\""]:
 		assert_true(Array(problems).any(func(problem: String) -> bool: return problem.contains(part)), part)
 	assert_eq(problems.size(), 6)
@@ -1072,10 +1072,13 @@ func test_without_built_water_it_says_so_and_goes_on() -> void:
 	assert_eq(_walk.player.hud.toasts.get_child_count(), 1, "a message about the water")
 
 
-## Water from before #288 does not say how far it is from the sea, so it cannot be read.
+## Water from before #288 does not say how far it is from the sea, and that from before #362 not how far a brook has
+## gone over into other water, so it cannot be read.
 func test_water_of_before_the_mouths_has_to_be_built_again() -> void:
 	DirAccess.make_dir_recursive_absolute(_scratch("old/water"))
 	_write("old/water/water.json", {"ground": "small", "meshes": [{"at": [0, 0], "vertices": 4, "triangles": 2}]})
+	assert_eq(BuiltWater.facts(_scratch("old")), {})
+	_write("old/water/water.json", {"ground": "small", "meshes": [], "brooks": [{"at": [0, 0], "vertices": 4, "triangles": 2}]})
 	assert_eq(BuiltWater.facts(_scratch("old")), {})
 	var water: Node3D = autofree(BuiltWater.open(_scratch("old")))
 	assert_eq(water.get_child_count(), 0)

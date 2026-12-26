@@ -65,6 +65,7 @@ static func bake(part: MeshInstance3D) -> void:
 		if is_expression(source.get_blend_shape_name(index)):
 			part.set_blend_shape_value(index, 0.0)
 	var arrays := part.bake_mesh_from_current_blend_shape_mix().surface_get_arrays(0)
+	arrays[Mesh.ARRAY_CUSTOM0] = CharacterWetness.places(part, source, arrays)
 	part.extra_cull_margin = 0.0
 	if shapes.kept.is_empty():
 		part.mesh = _mesh(source, arrays, shapes, CharacterAppearance._lods(source, 0))
@@ -83,8 +84,8 @@ static func bake(part: MeshInstance3D) -> void:
 	face.visible = part.visible
 	face.mesh = _mesh(source, _face_arrays(arrays, shapes), shapes, shapes.face_lods)
 	part.add_sibling(face)
-	for parameter: StringName in [CharacterAppearance.SKIN_TINT_PARAMETER, CharacterGear.HIDDEN_ZONES_PARAMETER,
-			CharacterSkin.FORM_PARAMETER, CharacterSkin.TRACES_PARAMETER]:
+	for parameter: StringName in [CharacterAppearance.SKIN_TINT_PARAMETER, CharacterGear.HIDDEN_ZONES_PARAMETER] \
+			+ CharacterSkin.PARAMETERS:
 		var value: Variant = part.get_instance_shader_parameter(parameter)
 		if value != null:
 			face.set_instance_shader_parameter(parameter, value)
@@ -119,6 +120,8 @@ static func _mesh(source: ArrayMesh, arrays: Array, shapes: _Source, lods: Dicti
 	var flags := 0
 	if arrays[Mesh.ARRAY_WEIGHTS].size() == arrays[Mesh.ARRAY_VERTEX].size() * 8:
 		flags |= Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS
+	if arrays[Mesh.ARRAY_CUSTOM0] != null:
+		flags |= CharacterWetness.PLACES_FORMAT
 	mesh.add_surface_from_arrays(source.surface_get_primitive_type(0), arrays, targets, lods, flags)
 	mesh.surface_set_material(0, source.surface_get_material(0))
 	mesh.surface_set_name(0, source.surface_get_name(0))
@@ -129,7 +132,7 @@ static func _mesh(source: ArrayMesh, arrays: Array, shapes: _Source, lods: Dicti
 ## The face's arrays, from the whole body's [param arrays] with the sliders baked in.
 static func _face_arrays(arrays: Array, shapes: _Source) -> Array:
 	var face := shapes.fixed.duplicate()
-	for kind: int in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TANGENT]:
+	for kind: int in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TANGENT, Mesh.ARRAY_CUSTOM0]:
 		face[kind] = _picked(arrays[kind], shapes.kept, arrays[Mesh.ARRAY_VERTEX].size())
 	face[Mesh.ARRAY_INDEX] = shapes.face_indices
 	return face

@@ -1,0 +1,28 @@
+{
+	"beds": {
+		"boulders": {"fall": [[0.03, -3.0], [0.08, -0.5], [0.2, 1.2], [0.6, 2.0]], "land": {"marsh": -2.0, "desert": -0.6, "rock": 0.6, "snow": 0.6}},
+		"river_stones": {"fall": [[0.0007, -1.6], [0.003, 0.1], [0.015, 1.1], [0.06, 1.0], [0.3, 0.0], [0.8, -0.6]], "land": {"marsh": -1.0, "plains": -0.8, "forest": -0.4}},
+		"river_sand": {"fall": [[0.0005, 0.5], [0.0025, 0.9], [0.008, 0.4], [0.03, -0.8], [0.1, -2.5]], "width": [[1.5, -0.4], [12, 0.2]], "land": {"forest": -0.7, "plains": 2.6, "marsh": -0.8}},
+		"mud_bed": {"fall": [[0.0005, 1.1], [0.002, 0.5], [0.008, -0.5], [0.03, -2.0]], "width": [[3, 0.3], [15, -0.2], [60, 0.0]], "land": {"marsh": 2.2, "desert": -1.5}},
+		"leaf_mud": {"base": -1.6, "fall": [[0.003, 0.0], [0.05, -0.1], [0.12, -1.5], [0.4, -3.0]], "width": [[3, 0.0], [12, -0.5], [25, -2.0]], "land": {"forest": 3.7}},
+		"wadi": {"base": -2.0, "land": {"desert": 4.2}}
+	},
+	"banks": {
+		"gravel_bar": {"beside": {"boulders": 0.9, "river_stones": 1.0}, "inside": 1.3, "outside": -0.9, "above": 0.8},
+		"sand_bar": {"beside": {"river_sand": 1.0}, "inside": 1.3, "outside": -0.9, "above": 0.7},
+		"mud": {"beside": {"mud_bed": 1.1, "leaf_mud": 0.8}, "inside": 0.7, "outside": -0.2, "above": 0.55},
+		"earth": {"beside": {"river_stones": 0.45, "river_sand": 0.6, "leaf_mud": 0.6, "mud_bed": 0.2}, "inside": -0.9, "outside": 1.2, "above": 3.0}
+	},
+	"lakes": {
+		"mud": {"bed": "mud_bed", "base": 0.0, "steep": [[0.03, 0.4], [0.07, 0.0], [0.12, -0.8]], "land": {"plains": 0.1, "marsh": 2.0, "forest": 0.5, "desert": -2.0}},
+		"beach": {"bed": "river_sand", "base": 0.3, "land": {"plains": 0.4, "marsh": -1.0, "desert": 0.4, "forest": -0.4}},
+		"shingle": {"bed": "river_stones", "base": 0.0, "steep": [[0.05, -0.4], [0.12, 1.0], [0.3, 2.0]], "land": {"rock": 1.5, "snow": 1.5, "heath": 0.6, "desert": -0.8, "marsh": -1.5}},
+		"desert": {"bed": "wadi", "base": -2.5, "land": {"desert": 5.0}}
+	},
+	"coasts": {
+		"beach": {"up_to": 2.5, "base": 0.3, "steep": [[0.045, 0.4], [0.068, -0.4], [0.1, -1.5]], "land": {"marsh": -2.0}},
+		"shingle": {"up_to": 1.9, "steep": [[0.04, -1.0], [0.055, 0.4], [0.08, 1.0], [0.15, 0.4]], "land": {"marsh": -2.0, "desert": -1.0, "forest": 0.2}},
+		"sea_rock": {"up_to": 3.2, "steep": [[0.055, -3.0], [0.072, -0.4], [0.095, 1.4], [0.2, 2.6]], "land": {"marsh": -2.0}},
+		"mud": {"up_to": 0.45, "base": -2.5, "land": {"marsh": 5.5}}
+	}
+}

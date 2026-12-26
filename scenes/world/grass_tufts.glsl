@@ -79,6 +79,9 @@ layout(set = 0, binding = 5, std140) uniform Grounds {
 	Ground kinds[32];
 };
 
+// The place across the water (GrassMap.across): 1 at its edge.
+layout(set = 0, binding = 6) uniform sampler2D water;
+
 // What one draws with: indices, instances, and where they begin.
 struct Draw {
 	uint indices;
@@ -137,6 +140,15 @@ vec4 wide_noise(vec2 place) {
 	return noise_at(turned_by(place, 0.7) / 410.0);
 }
 
+vec2 part_of_tile(vec2 at, float index) {
+	return turned_by(at, 2.4 * index) + fract(vec2(0.7549, 0.5698) * index);
+}
+
+vec2 parts_of(float step) {
+	float t = smoothstep(0.25, 0.75, fract(step));
+	return vec2(1.0 - t, t) / sqrt(1.0 - 2.0 * t + 2.0 * t * t);
+}
+
 float shade_of(vec4 wide, vec4 widest) {
 	return max(1.0 + 0.4 * (field.more.x * wide.x + field.more.y * widest.x), 0.3);
 }
@@ -166,6 +178,13 @@ vec2 map_at(vec2 place) {
 	return (place + 0.5 * field.more.z) / field.widths.w;
 }
 
+// As in ground.gdshader.
+vec4 unrepeated_noise(vec2 at, float wide) {
+	vec2 much = parts_of(0.8 * wide);
+	float index = floor(0.8 * wide);
+	return noise_at(part_of_tile(at, index)) * much.x + noise_at(part_of_tile(at, index + 1.0)) * much.y;
+}
+
 // All the noises of the ground at a place.
 struct Noises {
 	vec4 widest;
@@ -181,8 +200,8 @@ Noises noises_at(vec2 place) {
 	n.widest = widest_noise(place);
 	n.wide = wide_noise(place);
 	n.noise3 = noise_at(place / 97.0);
-	n.noise2 = noise_at(turned_by(place, 1.3) / 29.0);
-	n.noise1 = noise_at(turned_by(place, 2.6) / 7.3);
+	n.noise2 = unrepeated_noise(turned_by(place, 1.3) / 29.0, n.wide.w);
+	n.noise1 = unrepeated_noise(turned_by(place, 2.6) / 7.3, 2.0 * n.wide.w);
 	n.noise0 = 0.7071 * (noise_at(turned_by(place, 0.4) / 2.3) + noise_at(turned_by(place, 1.9) / 3.1).yzwx);
 	return n;
 }
@@ -192,9 +211,20 @@ mat4 fields_of(Noises n) {
 	return mat4(n.noise0, n.noise1.yzwx, n.noise2.wxyz, n.noise3.zwxy);
 }
 
-// How far beside its place the ground reads what is painted there.
-vec2 beside(Noises n) {
-	return 2.0 * (1.3 * n.noise3.xy + 0.75 * n.noise2.zw + 0.45 * n.noise1.xy + 0.25 * n.noise0.xy);
+float across_water(vec2 place) {
+	return abs(textureLod(water, map_at(place), 0.0).x);
+}
+
+// The ground, and how much of the grass is allowed there: none in the water, and less right beside it.
+vec4 land_at(vec2 place) {
+	vec4 found = textureLod(land, map_at(place), 0.0);
+	found.w *= smoothstep(1.0, 1.7, across_water(place));
+	return found;
+}
+
+// How far beside its place the ground reads what is painted there. Not by the water.
+vec2 beside(Noises n, vec2 place) {
+	return 2.0 * mix(0.12, 1.0, smoothstep(1.2, 5.0, across_water(place))) * (1.3 * n.noise3.xy + 0.75 * n.noise2.zw + 0.45 * n.noise1.xy + 0.25 * n.noise0.xy);
 }
 
 float hue_of(Noises n) {
@@ -256,7 +286,7 @@ bool sward(ivec2 cell, vec4 chance, vec4 chance2, vec2 place, vec3 root, vec4 gr
 	Noises n = noises_at(place);
 	float turf = dot(field.turf_sizes, field.turf_field * fields_of(n)) + 0.35 * dot(field.turf_field, n.wide) - field.more.w;
 	turf = smoothstep(-1.1, 0.5, turf);
-	vec4 grown = textureLod(growth, map_at(place + beside(n)), 0.0);
+	vec4 grown = textureLod(growth, map_at(place + beside(n, place)), 0.0);
 	if (grown.x < 0.02) {
 		return false;
 	}
@@ -333,7 +363,7 @@ void clump(ivec2 cell, vec4 chance, vec4 chance2, float gone) {
 	Noises n = noises_at(middle);
 
 	// The ground it is on: that of one of the four vertices round it, by chance, as near as each is.
-	vec2 on = (middle + beside(n)) / field.more.z;
+	vec2 on = (middle + beside(n, middle)) / field.more.z;
 	ivec2 vertex = ivec2(floor(on)) + ivec2(greaterThan(fract(on), two.xy));
 	int side = textureSize(grounds, 0).x;
 	// Never the remainder of a number below 0, which a GPU may take as it likes.
@@ -358,7 +388,7 @@ void clump(ivec2 cell, vec4 chance, vec4 chance2, float gone) {
 	float green = dot(kind.turf_sizes * strength, kind.turf_field * fields_of(n))
 			+ dot(kind.turf_field, kind.amount.w * strength_finest * finest + 0.35 * n.wide) - kind.amount.z;
 	green = smoothstep(-0.5, 0.4, green);
-	vec4 land_there = textureLod(land, map_at(middle), 0.0);
+	vec4 land_there = land_at(middle);
 	if (one.z >= kind.amount.x * mix(kind.amount.y, 1.0, green) * shows * land_there.w || (stems && three.z >= kind.habit.z)) {
 		return;
 	}
@@ -375,7 +405,7 @@ void clump(ivec2 cell, vec4 chance, vec4 chance2, float gone) {
 	float out_ = pow(chance.y, 0.6);
 	vec2 aside = vec2(cos(angle), sin(angle)) * out_;
 	vec2 place = middle + aside * wide * (1.0 + 0.3 * sin(2.0 * angle + TAU * three.x) + 0.2 * sin(5.0 * angle + TAU * three.w));
-	vec4 ground = textureLod(land, map_at(place), 0.0);
+	vec4 ground = land_at(place);
 	vec3 root = vec3(place.x, ground.x, place.y);
 	float away = distance(root, field.eye.xyz);
 	if (away > gone || ground.w <= 0.0 || is_hidden(root, 0.7)) {
@@ -427,7 +457,7 @@ void main() {
 	float from = grid.level == 0 ? 0.35 * ends.x : grid.level == 1 ? 0.8 * ends.x : grid.level == 2 ? 0.8 * ends.y : grid.level == 3 ? 0.7 * ends.z : 0.3 * ends.z;
 	float to = grid.level == 0 ? ends.x : grid.level == 1 ? ends.y : grid.level == 3 ? ends.w : ends.z;
 	float gone = max(mix(from, to, chance.z), 0.01);
-	vec4 ground = textureLod(land, map_at(place), 0.0);
+	vec4 ground = land_at(place);
 	vec3 root = vec3(place.x, ground.x, place.y);
 	float away = distance(root, field.eye.xyz);
 	// A clump is never farther than this from its cells.

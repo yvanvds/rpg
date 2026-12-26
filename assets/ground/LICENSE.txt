@@ -1,4 +1,4 @@
-The textures of the ground of the continent (issues #277, #282 and #305).
+The textures of the ground of the continent (issues #277, #282, #305 and #307).
 
 The *_albedo.webp and *_normal.webp files are made by tools/generate_grounds.py from
 photo scans, each CC0.
@@ -26,6 +26,10 @@ Of Poly Haven (https://polyhaven.com/license), each at https://polyhaven.com/a/<
   gravel         rock_ground_02       Rob Tuytel
   river_pebbles  ganges_river_pebbles Amal Kumar
   snow_crust     snow_03              Rob Tuytel
+  river_cobbles  dry_river_pebbles    Amal Kumar
+  shingle        floor_pebbles_01     Rob Tuytel
+  mud            damp_beach_sand_02   Dimitrios Savva
+  sand_coarse    low_tide_rocks       Dimitrios Savva
 
 Of ambientCG (https://docs.ambientcg.com/license/), each at https://ambientcg.com/a/<scan>:
 

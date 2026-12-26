@@ -29,6 +29,7 @@
 shader_type spatial;
 render_mode cull_disabled, alpha_to_coverage;
 
+#define GETS_WET
 #include "res://scenes/characters/painterly.gdshaderinc"
 #include "res://scenes/shaders/in_water.gdshaderinc"
 
@@ -69,11 +70,23 @@ uniform float gloss : hint_range(0.0, 2.0) = 0.35;
 uniform float gloss_power : hint_range(1.0, 200.0) = 28.0;
 uniform float gloss_own : hint_range(0.0, 1.0) = 0.7;
 
+group_uniforms wet;
+// Wet hair (#361): how dark it gets, how much stronger and narrower its band of light, and how far
+// neighbouring strands run together into one (levels of the texture's mipmaps).
+uniform float wet_dark : hint_range(0.0, 1.0) = 0.30;
+uniform float wet_gloss : hint_range(1.0, 10.0) = 4.0;
+uniform float wet_gloss_power : hint_range(1.0, 10.0) = 3.0;
+uniform float wet_together : hint_range(0.0, 6.0) = 1.6;
+// How much of it parts between those.
+uniform float wet_parts : hint_range(0.0, 1.0) = 0.35;
+group_uniforms;
+
 // 1 on a clump's inner side (a back face), 0 on its outer side.
 varying float inner;
 // Which way the strand runs, in view space, and the hair's colour, for light().
 varying vec3 along;
 varying vec3 own;
+varying float soaked;
 
 // The way the texture's V goes over the surface at [at], in view space.
 vec3 strand_direction(vec3 at, vec2 uv) {
@@ -145,6 +158,16 @@ void fragment() {
 	vec4 texel = painterly_albedo(UV);
 	float light = dot(texel.rgb, vec3(0.2126, 0.7152, 0.0722)) / shade;
 	ROUGHNESS = 1.0;
+	soaked = wetness();
+	float cover = COLOR.g;
+	if (soaked > 0.0) {
+		// Its strands stick together in fewer and heavier ones, smooth, with dark gaps between.
+		vec3 heavy = texture(albedo_texture, UV, wet_together).rgb;
+		float strand = dot(heavy, vec3(0.2126, 0.7152, 0.0722)) / shade;
+		float together = strand * strand * strand * mix(1.0, painted_ao, ao_strength);
+		light = mix(light, together, soaked * 0.6) * mix(1.0, wet_dark, soaked);
+		cover *= 1.0 - soaked * wet_parts * smoothstep(1.0, 0.7, strand) * smoothstep(1.0, 0.6, COLOR.g);
+	}
 	// A clump is an arch, open below: light its underside as its top, or it shows
 	// as a black slit where the eye meets it edge on; but give it less of the
 	// sky, which it does not face.
@@ -177,11 +200,11 @@ void fragment() {
 			scissor = 0.0;
 			coordinate = vec2(0.0);
 		}
-		light = (1.0 - dot_tones / 2.0 + dot_tones * tone) * mix(1.0, painted_ao, ao_strength);
+		light = (1.0 - dot_tones / 2.0 + dot_tones * tone) * mix(1.0, painted_ao, ao_strength) * mix(1.0, wet_dark, soaked);
 	} else {
 		// Over half a texel's change on screen, so far away it thins out evenly.
-		float kept = texel.a - (1.0 - COLOR.g);
-		ALPHA = COLOR.g > 0.99 ? 1.0 : clamp(kept / max(fwidth(kept), 0.02) + 0.5, 0.0, 1.0);
+		float kept = texel.a - (1.0 - cover);
+		ALPHA = cover > 0.99 ? 1.0 : clamp(kept / max(fwidth(kept), 0.02) + 0.5, 0.0, 1.0);
 	}
 	if (msaa_samples < 2) {
 		// The fallback: there or not, at half cover. The edge below 0 makes
@@ -210,7 +233,11 @@ void light() {
 	vec3 light = painterly_light(LIGHT_COLOR, LIGHT_IS_DIRECTIONAL, SPECULAR_AMOUNT);
 	DIFFUSE_LIGHT += light * ATTENUATION * painterly_lit(n_dot_l, reach);
 	DIFFUSE_LIGHT += painterly_gi_fill(light, LIGHT_IS_DIRECTIONAL) * mix(1.0, inner_ambient, inner);
-	float off = dot(normalize(along), normalize(LIGHT + VIEW));
-	float band = pow(max(1.0 - off * off, 0.0), gloss_power * 0.5) * smoothstep(-0.1, 0.5, n_dot_l) * (1.0 - inner);
-	SPECULAR_LIGHT += light * painterly_glint(ATTENUATION, LIGHT_IS_DIRECTIONAL) * band * gloss * mix(vec3(0.08), own * 2.0, gloss_own);
+	// The strand's way is one for each triangle. A wet band is clear enough to show that, so it follows the
+	// surface, which is smooth.
+	vec3 way = normalize(along);
+	way = normalize(way - NORMAL * dot(way, NORMAL) * soaked);
+	float off = dot(way, normalize(LIGHT + VIEW));
+	float band = pow(max(1.0 - off * off, 0.0), gloss_power * mix(1.0, wet_gloss_power, soaked) * 0.5) * smoothstep(-0.1, 0.5, n_dot_l) * (1.0 - inner);
+	SPECULAR_LIGHT += light * painterly_glint(ATTENUATION, LIGHT_IS_DIRECTIONAL) * band * gloss * mix(1.0, wet_gloss, soaked) * mix(vec3(0.08), own * 2.0, gloss_own);
 }

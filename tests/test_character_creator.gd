@@ -88,7 +88,7 @@ func test_the_window_tabs_and_controls_use_the_components_and_theme() -> void:
 	assert_eq(_creator.window.title, CharacterCreator.TITLE)
 	assert_eq(_creator.window.theme_type_variation, UiTokens.TYPE_WINDOW_FRAME)
 	assert_eq(_creator.tabs.get_tabs().map(func(tab: Button) -> String: return tab.text),
-			["ORIGIN", "BODY", "FACE", "HAIR", "COLOURS"])
+			["ORIGIN", "BODY", "FACE", "SKIN", "HAIR", "COLOURS"])
 	assert_eq(_creator.window.get_actions().map(func(b: Button) -> String: return b.text), ["BACK", "CONFIRM"])
 	assert_eq(_creator.window.get_actions()[1], _creator.confirm_button, "Confirm is the primary action, last")
 	assert_eq(_creator.race_buttons.keys(), ["human", "elf", "dwarf"])
@@ -98,7 +98,7 @@ func test_the_window_tabs_and_controls_use_the_components_and_theme() -> void:
 	assert_eq(_creator.appearance.to_dict(), CharacterAppearance.preset("human").to_dict(), "it starts at the preset")
 	assert_eq(_creator.slider_controls.size(), CharacterSliders.get_default().sliders.size(),
 			"one slider for every entry in sliders.json")
-	assert_eq(_creator.color_pickers.keys(), ["skin", "eye", "hair"])
+	assert_eq(_creator.color_pickers.keys(), ["skin", "eye", "hair", "body_hair"])
 	assert_eq(_creator.hair_lists.keys(), ["hair", "beard"])
 	for kind: String in _creator.hair_lists:
 		assert_true(_creator.hair_lists[kind] is BvList, "the %s picker is a BvList" % kind)
@@ -118,6 +118,47 @@ func test_the_face_tab_has_a_section_per_face_group() -> void:
 			"face_mouth", "face_ears"])
 	var body: Control = _creator.tabs.get_panel(CharacterCreator.BODY)
 	assert_eq(body.get_node("Groups").get_children().map(func(node: Node) -> String: return node.name), ["body"])
+
+
+func test_the_skin_tab_marks_the_preview_and_resets_a_group() -> void:
+	await _open(4)
+	var skin: Control = _creator.tabs.get_panel(CharacterCreator.SKIN)
+	assert_eq(skin.get_node("Groups").get_children().map(func(node: Node) -> String: return node.name),
+			["skin_age", "skin_marks", "skin_scars", "skin_hair"])
+	var body: MeshInstance3D = _creator.model.find_child("Body", true, false)
+	_creator.slider_controls.freckles_face.value = 0.8
+	_creator.slider_controls.scar_nose.value = 0.6
+	assert_almost_eq(body.get_instance_shader_parameter(CharacterSkin.MARKS_PARAMETER).x, 0.8, 0.0001)
+	assert_ne(body.get_instance_shader_parameter(CharacterSkin.SCARS_PARAMETER), Vector2i.ZERO)
+	_creator.reset_group("skin/scars")
+	assert_eq(body.get_instance_shader_parameter(CharacterSkin.SCARS_PARAMETER), Vector2i.ZERO)
+	assert_almost_eq(_creator.appearance.get_value("freckles_face"), 0.8, 0.0001, "the other groups stay")
+	var marked := false
+	for i in 12:
+		_creator.randomize_group("skin/marks")
+		marked = marked or _creator.appearance.get_value("moles") > 0.0
+	assert_true(marked, "Random gives some people moles")
+	assert_eq(_creator.appearance.get_value("age"), 0.0, "and leaves the age")
+
+
+func test_the_body_hair_follows_the_hair_until_it_has_a_colour() -> void:
+	await _open()
+	var body: MeshInstance3D = _creator.model.find_child("Body", true, false)
+	_creator.color_pickers.hair.color_changed.emit(Color(UiTokens.BRASS_300))
+	assert_eq(body.get_instance_shader_parameter(CharacterSkin.HAIR_COLOR_PARAMETER), _creator.appearance.hair_color)
+	assert_eq(_creator.color_pickers.body_hair.color, _creator.appearance.hair_color)
+	assert_true(_creator.as_hair_button.button_pressed)
+	_creator.color_pickers.body_hair.color_changed.emit(Color(UiTokens.IRON_500))
+	assert_false(_creator.as_hair_button.button_pressed)
+	_creator.color_pickers.hair.color_changed.emit(Color(UiTokens.BRASS_300))
+	assert_eq(body.get_instance_shader_parameter(CharacterSkin.HAIR_COLOR_PARAMETER), _creator.appearance.body_hair_color)
+	_creator.set_race("elf")
+	assert_true(_creator.appearance.own_body_hair_color, "another race keeps it")
+	_creator.as_hair_button.pressed.emit()
+	assert_eq(_creator.appearance.to_dict().body_hair_color, "")
+	assert_true(_creator.as_hair_button.button_pressed)
+	_creator.set_race("dwarf")
+	assert_false(_creator.appearance.own_body_hair_color)
 
 
 func test_randomise_stays_within_the_races_ranges() -> void:

@@ -7,6 +7,10 @@
 [ext_resource type="Texture2D" path="res://assets/characters/base_body/skin_form.png" id="5_form"]
 [ext_resource type="Texture2D" path="res://assets/characters/base_body/skin_masks.png" id="6_masks"]
 [ext_resource type="Texture2D" path="res://assets/characters/base_body/skin_detail.png" id="7_detail"]
+[ext_resource type="Texture2D" path="res://assets/characters/base_body/skin_marks.png" id="8_marks"]
+[ext_resource type="Texture2D" path="res://assets/characters/base_body/skin_hair.png" id="9_hair"]
+[ext_resource type="Texture2D" path="res://assets/characters/base_body/skin_where.png" id="10_where"]
+[ext_resource type="Texture2D" path="res://assets/characters/base_body/skin_age.png" id="11_age"]
 
 [resource]
 render_priority = 0
@@ -17,6 +21,10 @@ shader_parameter/surface_texture = ExtResource("4_surface")
 shader_parameter/form_texture = ExtResource("5_form")
 shader_parameter/mask_texture = ExtResource("6_masks")
 shader_parameter/detail_texture = ExtResource("7_detail")
+shader_parameter/marks_texture = ExtResource("8_marks")
+shader_parameter/hair_texture = ExtResource("9_hair")
+shader_parameter/where_texture = ExtResource("10_where")
+shader_parameter/age_texture = ExtResource("11_age")
 shader_parameter/tint = Color(1, 1, 1, 1)
 shader_parameter/ao_strength = 0.6
 shader_parameter/reach = Vector3(0.34, 0.12, 0.07)

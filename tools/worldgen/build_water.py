@@ -23,7 +23,8 @@ go before it is down at the sea, where water.gdshader lets it fade away over tha
 how wide its river is there, and how deep it is, below 0 where the ground is higher.
 
 The brooks (#291) are narrower than that grid: each is a ribbon along its line (ribbons.py). Their
-meshes come after the others, in "brooks".
+meshes come after the others, in "brooks", and their vertices have two numbers more: how far the brook has gone over
+into the water that it ends in, and how much it has of the colour of a river (#362).
 
 Where rivers meet, and where an arm leaves one (#304), there is one surface: its level, its
 current and the rest go over from one river to the other, by how far a place lies in each.
@@ -206,7 +207,24 @@ def make_brooks(water):
         ended = np.logical_and.accumulate(level_there[::-1])[::-1] & (np.hypot(*(line[:, :2] - line[-1, :2]).T) < 6.0)
         return ended & (ground[rows, columns] < line[:, 2])
 
-    return [ribbons.Ribbon(ground, grid, in_other, stream, _speed, FAR) for stream in water.streams]
+    lines = {name: ribbons.river_line(line[:, :4], line[:, 7:9]) for name, line in water.rivers}
+    into = {name: other for name, other, _ in water.streams}
+
+    def order(stream):
+        name, count = stream[0], 0
+        while into.get(name) in into:
+            name, count = into[name], count + 1
+        return count
+
+    made = {}
+    # Each after the one that it ends in.
+    for stream in sorted(water.streams, key=order):
+        name, other, line = stream
+        end = None
+        if other != "sea":
+            end = ribbons.Other(line, made[other].line if other in made else lines.get(other), wide=other not in made)
+        made[name] = ribbons.Ribbon(ground, grid, in_other, stream, _speed, FAR, end)
+    return list(made.values())
 
 
 def _overlap(grid, other):
@@ -378,12 +396,12 @@ def build(world):
             parts += [vertices.astype("<f4"), normals.astype("<f4"), flow.astype("<f4"), course.astype("<f4"), triangles.astype("<i4")]
     dry = dry_places(water)
     brooks, facts_of_brooks = make_brooks(water), []
-    for corner, vertices, normals, flow, course, triangles in ribbons.make(brooks, side, water.tiles.size):
+    for corner, vertices, normals, flow, course, joins, triangles in ribbons.make(brooks, side, water.tiles.size):
         facts_of_brooks.append({"at": corner, "vertices": len(vertices), "triangles": len(triangles)})
-        parts += [vertices.astype("<f4"), normals.astype("<f4"), flow.astype("<f4"), course.astype("<f4"), triangles.astype("<i4")]
-    for (name, *_), brook in zip(water.streams, brooks):
+        parts += [vertices.astype("<f4"), normals.astype("<f4"), flow.astype("<f4"), course.astype("<f4"), joins.astype("<f4"), triangles.astype("<i4")]
+    for brook in brooks:
         problems += [tuple(place) for place in brook.open]
-        dry += [(name, *place) for place in brook.dry]
+        dry += [(brook.name, *place) for place in brook.dry]
     for x, z in problems[:10]:
         print(f"{PROG}: the water ends in the open at ({x:g}, {z:g})", file=sys.stderr)
     for x, z in steps[:10]:
@@ -401,7 +419,8 @@ def build(world):
     with open(os.path.join(out, "water.bin"), "wb") as f:
         for part in parts:
             f.write(part.tobytes())
-    facts = {"ground": water.ground["input"], "sea_level": water.sea_level, "vertex": ["place", "normal", "flow", "to_sea", "width", "depth"], "meshes": meshes, "brooks": facts_of_brooks}
+    facts = {"ground": water.ground["input"], "sea_level": water.sea_level, "vertex": ["place", "normal", "flow", "to_sea", "width", "depth"],
+             "of_brooks": ["gone", "river"], "meshes": meshes, "brooks": facts_of_brooks}
     with open(os.path.join(out, "water.json.part"), "w", encoding="utf-8") as f:
         json.dump(facts, f, indent=1)
         f.write("\n")

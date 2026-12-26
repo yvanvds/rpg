@@ -10,9 +10,13 @@
 //   (index + 0.5) / 16 (assets/characters/base_body/zones.json); CharacterGear sets the zones a
 //   character's gear covers as a bit mask, per instance, and the surface is cut away there
 //   (painterly_hidden() is true). An alpha of 1 is no zone.
+// - Water: with GETS_WET defined, what was under water is wet (wet.gdshaderinc).
 // - The light is the one everything shares: scenes/shaders/painterly_light.gdshaderinc.
 
 #include "res://scenes/shaders/painterly_light.gdshaderinc"
+#ifdef GETS_WET
+#include "res://scenes/characters/wet.gdshaderinc"
+#endif
 
 uniform sampler2D albedo_texture : source_color, filter_linear_mipmap_anisotropic, hint_default_white;
 uniform vec4 tint : source_color = vec4(1.0);
@@ -31,6 +35,9 @@ void vertex() {
 	painted_ao = COLOR.r;
 	int zone = int(floor(COLOR.a * ZONE_LEVELS));
 	zone_hidden = zone < int(ZONE_LEVELS) && ((hidden_zones >> zone) & 1) != 0 ? 1.0 : 0.0;
+#ifdef GETS_WET
+	wet_place = wet_place_of(VERTEX, CUSTOM0.xyz);
+#endif
 }
 
 // Whether this fragment lies in a hidden body zone. Where a triangle spans a

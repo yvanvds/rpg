@@ -45,6 +45,7 @@ RAINS = [*terrain.BIOMES[2:], "mountains"]  # what the settings have a "rain" fo
 
 STEP = 1.5  # metres between the points of a stream
 SPRING = 0.35  # metres: how wide a stream is without any land, as courses.SPRING for a river
+POOL = (1.7, 2.3, 2.3)  # metres: the water that stands at its spring: how wide it is, where its middle is, and half its length
 OPENS = (0.35, 30.0)  # at its spring it is this part as wide, and so many metres on as wide as it should be
 SHORTEST = 70.0  # metres: a shorter one stays a rill
 BANKS_REACH, ONTO_BANK = 14.0, 0.05  # metres beside a river where its raised banks don't count for the water, and the tangent there
@@ -57,14 +58,17 @@ SPREADS = 2.0  # above a rill the water spreads over the slope: by its fall, to 
 SMOOTH = 7.0  # metres: how far the steps of the grid are smoothed out
 # Bends, in metres: (how long by its width, at least and at most; how far to the side, as a part of that),
 # and longer ones of its valley (how long, and how far to the side).
-BENDS, WANDERS = (11.0, 11.0, 60.0, 0.2), (85.0, 7.0)
-CALM = (0.02, 0.16, 0.25)  # as in courses.py: by its fall, how much of them is left
+BENDS, WANDERS = (11.0, 11.0, 60.0, 0.27), (85.0, 7.0)
+TIGHTEST = 1.6  # metres from the inner bank of a bend to its middle, at least: or its bed cuts into its own bank
+CALM = (0.02, 0.2, 0.4)  # as in courses.py: by its fall, how much of them is left
 HIGHER, LOWER = 0.7, 0.5  # metres that the ground beside its way may be higher or lower where it winds
 APART = 4.0  # metres that are left between two streams, or they become one
 SINKS = (0.22, 0.1)  # metres that its water lies below the ground, and so much more for each metre of width
 SHALLOW = 0.05  # metres of water at the edge of its bed
 LIES_ON = 0.04  # metres that the water stands above the ground in the middle of a stream, at least
-BANK, BANK_STEEP, VALLEY_SIDE = 0.62, 1.4, 0.34  # tangents: its bank, for so many metres, and its small valley from there
+# Its bank and its small valley: the tangent beside its bed, how much steeper it gets with each metre, and up to what.
+# Not steep at once: on a grid of 2 m that would be a row of lumps.
+BANK, BANK_STEEPER, VALLEY_SIDE = 0.16, 0.16, 0.42
 VALLEY = 9.0  # metres from its bed up to which it shapes the ground, ever less
 LIP, FALLS_OFF = 0.1, 0.25  # metres that the ground beside it is above its water at least, for LIP_WIDE; and how it falls off
 LIP_WIDE = 1.6
@@ -391,6 +395,25 @@ def _resampled(line):
     return np.stack([np.interp(at, along, column) for column in line.T], axis=1)
 
 
+def _no_tight_bends(line):
+    """[line], smoother where its bends are too tight for its width (TIGHTEST)."""
+    least = width_of(line[:, 2]) / 2 + TIGHTEST
+    for _ in range(25):
+        way = np.gradient(line[:, :2], axis=0)
+        turns = np.gradient(way, axis=0)
+        bent = np.abs(way[:, 0] * turns[:, 1] - way[:, 1] * turns[:, 0]) / np.maximum(np.hypot(*way.T), 1e-6) ** 3
+        tight = bent * least > 1.0
+        # Its ends stay where they are.
+        tight[:2] = tight[-3:] = False
+        if not tight.any():
+            break
+        there = _smooth(ndimage.maximum_filter1d(tight.astype(float), 7), 1.5)
+        line = line.copy()
+        for column in range(2):
+            line[:, column] += there * (_smooth(line[:, column], 1.5) - line[:, column])
+    return _resampled(line)
+
+
 def _smooth_line(line, metres):
     return _resampled(np.column_stack([_smooth(line[:, 0], metres), _smooth(line[:, 1], metres), line[:, 2:]]))
 
@@ -527,7 +550,7 @@ class Streams:
         far = _smooth(np.minimum(np.abs(offsets), room) * np.where(offsets < 0, -1.0, 1.0), 2.5)
         moved = line.copy()
         moved[:, :2] += far[:, None] * np.stack([-way[:, 1], way[:, 0]], axis=1)
-        return _smooth_line(_resampled(moved), 1.2)
+        return _no_tight_bends(_smooth_line(_resampled(moved), 1.2))
 
     def _turned(self, line):
         """[line], turned to the water of the layout where it comes near that."""
@@ -561,11 +584,12 @@ class Streams:
             # It comes in at a slant, if there is room for that.
             at = min(at + int(0.6 * np.hypot(*(into.line[at, :2] - line[end, :2])) / STEP), len(into.line) - 1)
             line = _resampled(np.concatenate([line[:end], [[*into.line[at, :2], line[end, 2]]]]))
-            line = _smooth_line(line, 1.5)
+            line = _no_tight_bends(_smooth_line(line, 1.5))
         water = np.maximum.accumulate(line[:, 2])
         width = np.maximum.accumulate(_smooth(width_of(water), 4.0))
         along = np.arange(len(line)) * STEP
         width *= OPENS[0] + (1.0 - OPENS[0]) * noise.smoothstep(along / OPENS[1])
+        width = np.maximum(width, POOL[0] * np.sqrt(np.maximum(1.0 - ((along - POOL[1]) / POOL[2]) ** 2, 0.0)))
         return Stream(np.column_stack([line[:, :2], np.full(len(line), np.inf), width, courses.depth_of(width)]), water, into, at)
 
     # -- Their levels, and the ground --
@@ -741,6 +765,13 @@ def _cut_rills(ground, water, taken, lowest, rill, stream, pixel):
 
 
 @njit(cache=True)
+def _bank(out):
+    """How high the ground is so many metres from the bed of a stream, above its edge."""
+    bends = min(out, (VALLEY_SIDE - BANK) / BANK_STEEPER)
+    return BANK * bends + 0.5 * BANK_STEEPER * bends * bends + VALLEY_SIDE * (out - bends)
+
+
+@njit(cache=True)
 def _shape(ground, wet, lowest, near, which, rows, columns, level, width, depth, pixel, lower):
     """Raises the bed of a stream to under its water and the ground beside it to above that, or, with [lower], cuts its bed and its valley. [near]
     and [which] are room to work in: all infinite, and are so again afterwards."""
@@ -775,7 +806,7 @@ def _shape(ground, wet, lowest, near, which, rows, columns, level, width, depth,
                         if out <= 0:
                             most = level[at] - max(depth[at] * (1.0 - (away / half) ** 2), SHALLOW)
                         else:
-                            most = level[at] - SHALLOW + BANK * min(out, BANK_STEEP) + VALLEY_SIDE * max(out - BANK_STEEP, 0.0)
+                            most = level[at] - SHALLOW + _bank(out)
                         off = ground[r, c] - max(most, lowest[r, c])
                         if off > 0:
                             part = min(max(out / VALLEY, 0.0), 1.0)

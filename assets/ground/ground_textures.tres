@@ -52,6 +52,14 @@
 [ext_resource type="Texture2D" path="res://assets/ground/snow_soft_normal.webp" id="snow_soft_normal"]
 [ext_resource type="Texture2D" path="res://assets/ground/snow_crust_albedo.webp" id="snow_crust_albedo"]
 [ext_resource type="Texture2D" path="res://assets/ground/snow_crust_normal.webp" id="snow_crust_normal"]
+[ext_resource type="Texture2D" path="res://assets/ground/river_cobbles_albedo.webp" id="river_cobbles_albedo"]
+[ext_resource type="Texture2D" path="res://assets/ground/river_cobbles_normal.webp" id="river_cobbles_normal"]
+[ext_resource type="Texture2D" path="res://assets/ground/shingle_albedo.webp" id="shingle_albedo"]
+[ext_resource type="Texture2D" path="res://assets/ground/shingle_normal.webp" id="shingle_normal"]
+[ext_resource type="Texture2D" path="res://assets/ground/mud_albedo.webp" id="mud_albedo"]
+[ext_resource type="Texture2D" path="res://assets/ground/mud_normal.webp" id="mud_normal"]
+[ext_resource type="Texture2D" path="res://assets/ground/sand_coarse_albedo.webp" id="sand_coarse_albedo"]
+[ext_resource type="Texture2D" path="res://assets/ground/sand_coarse_normal.webp" id="sand_coarse_normal"]
 
 [sub_resource type="Terrain3DTextureAsset" id="sand_firm"]
 name = "sand_firm"
@@ -235,5 +243,33 @@ albedo_texture = ExtResource("snow_crust_albedo")
 normal_texture = ExtResource("snow_crust_normal")
 uv_scale = 0.5
 
+[sub_resource type="Terrain3DTextureAsset" id="river_cobbles"]
+name = "river_cobbles"
+id = 26
+albedo_texture = ExtResource("river_cobbles_albedo")
+normal_texture = ExtResource("river_cobbles_normal")
+uv_scale = 0.5
+
+[sub_resource type="Terrain3DTextureAsset" id="shingle"]
+name = "shingle"
+id = 27
+albedo_texture = ExtResource("shingle_albedo")
+normal_texture = ExtResource("shingle_normal")
+uv_scale = 0.333333
+
+[sub_resource type="Terrain3DTextureAsset" id="mud"]
+name = "mud"
+id = 28
+albedo_texture = ExtResource("mud_albedo")
+normal_texture = ExtResource("mud_normal")
+uv_scale = 0.534759
+
+[sub_resource type="Terrain3DTextureAsset" id="sand_coarse"]
+name = "sand_coarse"
+id = 29
+albedo_texture = ExtResource("sand_coarse_albedo")
+normal_texture = ExtResource("sand_coarse_normal")
+uv_scale = 0.460829
+
 [resource]
-texture_list = Array[Terrain3DTextureAsset]([SubResource("sand_firm"), SubResource("sand_ripples"), SubResource("sand_shells"), SubResource("soil_crumbs"), SubResource("soil_firm"), SubResource("soil_turf"), SubResource("rock_face"), SubResource("rock_cliff"), SubResource("rock_scree"), SubResource("sand_grit"), SubResource("soil_cracked"), SubResource("rock_rubble"), SubResource("desert_ripples"), SubResource("desert_crust"), SubResource("desert_gravel"), SubResource("straw"), SubResource("leaves_small"), SubResource("leaves_large"), SubResource("needles"), SubResource("moss"), SubResource("roots"), SubResource("scree_blocks"), SubResource("gravel"), SubResource("river_pebbles"), SubResource("snow_soft"), SubResource("snow_crust")])
+texture_list = Array[Terrain3DTextureAsset]([SubResource("sand_firm"), SubResource("sand_ripples"), SubResource("sand_shells"), SubResource("soil_crumbs"), SubResource("soil_firm"), SubResource("soil_turf"), SubResource("rock_face"), SubResource("rock_cliff"), SubResource("rock_scree"), SubResource("sand_grit"), SubResource("soil_cracked"), SubResource("rock_rubble"), SubResource("desert_ripples"), SubResource("desert_crust"), SubResource("desert_gravel"), SubResource("straw"), SubResource("leaves_small"), SubResource("leaves_large"), SubResource("needles"), SubResource("moss"), SubResource("roots"), SubResource("scree_blocks"), SubResource("gravel"), SubResource("river_pebbles"), SubResource("snow_soft"), SubResource("snow_crust"), SubResource("river_cobbles"), SubResource("shingle"), SubResource("mud"), SubResource("sand_coarse")])

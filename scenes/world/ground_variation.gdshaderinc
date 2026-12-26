@@ -26,6 +26,19 @@ vec4 wide_noise(vec2 place) {
 	return noise_at(turned_by(place, 0.7) / 410.0);
 }
 
+// Where a noise is read in the [index]-th patch of unrepeated_noise(): each is turned, and shows another
+// part of its tile.
+vec2 part_of_tile(vec2 at, float index) {
+	return turned_by(at, 2.4 * index) + fract(vec2(0.7549, 0.5698) * index);
+}
+
+// How strong the first of two parts is that go over into each other, and the second, so that
+// both together are as strong as one.
+vec2 parts_of(float step) {
+	float t = smoothstep(0.25, 0.75, fract(step));
+	return vec2(1.0 - t, t) / sqrt(1.0 - 2.0 * t + 2.0 * t * t);
+}
+
 float shade_of(vec4 wide, vec4 widest) {
 	return max(1.0 + 0.4 * (vary_near * wide.x + vary_far * widest.x), 0.3);
 }

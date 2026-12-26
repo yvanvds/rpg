@@ -8,7 +8,11 @@
 		{"id": "face/jaw", "label": "Jaw"},
 		{"id": "face/chin", "label": "Chin"},
 		{"id": "face/mouth", "label": "Mouth"},
-		{"id": "face/ears", "label": "Ears"}
+		{"id": "face/ears", "label": "Ears"},
+		{"id": "skin/age", "label": "Age"},
+		{"id": "skin/marks", "label": "Freckles and moles"},
+		{"id": "skin/scars", "label": "Scars"},
+		{"id": "skin/hair", "label": "Body hair"}
 	],
 	"sliders": [
 		{"id": "height", "group": "body", "label": "Height", "shapes": ["height_neg", "height_pos"], "min": -1, "max": 1, "default": 0},
@@ -61,6 +65,25 @@
 		{"id": "ear_lobes", "group": "face/ears", "label": "Ear lobes", "shapes": ["ear_lobes_neg", "ear_lobes_pos"], "min": -1, "max": 1, "default": 0},
 		{"id": "elf_ear_length", "group": "face/ears", "label": "Ear length", "shapes": ["elf_ear_length"], "min": 0, "max": 1, "default": 0},
 		{"id": "elf_ear_point", "group": "face/ears", "label": "Ear point", "shapes": ["elf_ear_point"], "min": 0, "max": 1, "default": 0},
-		{"id": "elf_ear_angle", "group": "face/ears", "label": "Ear tip angle", "shapes": ["elf_ear_angle"], "min": 0, "max": 1, "default": 0}
+		{"id": "elf_ear_angle", "group": "face/ears", "label": "Ear tip angle", "shapes": ["elf_ear_angle"], "min": 0, "max": 1, "default": 0},
+		{"id": "age", "group": "skin/age", "label": "Age", "skin": true, "min": 0, "max": 1, "default": 0, "odds": 0.6},
+		{"id": "freckles_face", "group": "skin/marks", "label": "Freckles, face", "skin": true, "min": 0, "max": 1, "default": 0, "odds": 0.35},
+		{"id": "freckles_body", "group": "skin/marks", "label": "Freckles, body", "skin": true, "min": 0, "max": 1, "default": 0, "odds": 0.35},
+		{"id": "moles", "group": "skin/marks", "label": "Moles", "skin": true, "min": 0, "max": 1, "default": 0, "odds": 0.7},
+		{"id": "moles_where", "group": "skin/marks", "label": "Moles, which ones", "skin": true, "min": 0, "max": 1, "default": 0},
+		{"id": "scar_brow", "group": "skin/scars", "label": "Brow, left", "skin": true, "min": 0, "max": 1, "default": 0, "odds": 0.08},
+		{"id": "scar_nose", "group": "skin/scars", "label": "Nose", "skin": true, "min": 0, "max": 1, "default": 0, "odds": 0.08},
+		{"id": "scar_cheek", "group": "skin/scars", "label": "Cheek, right", "skin": true, "min": 0, "max": 1, "default": 0, "odds": 0.08},
+		{"id": "scar_lip", "group": "skin/scars", "label": "Lip and chin, left", "skin": true, "min": 0, "max": 1, "default": 0, "odds": 0.08},
+		{"id": "scar_throat", "group": "skin/scars", "label": "Throat", "skin": true, "min": 0, "max": 1, "default": 0, "odds": 0.08},
+		{"id": "scar_shoulder", "group": "skin/scars", "label": "Claws, left shoulder", "skin": true, "min": 0, "max": 1, "default": 0, "odds": 0.08},
+		{"id": "scar_side", "group": "skin/scars", "label": "Belly, right", "skin": true, "min": 0, "max": 1, "default": 0, "odds": 0.08},
+		{"id": "scar_back", "group": "skin/scars", "label": "Back", "skin": true, "min": 0, "max": 1, "default": 0, "odds": 0.08},
+		{"id": "scar_forearm", "group": "skin/scars", "label": "Forearm, right", "skin": true, "min": 0, "max": 1, "default": 0, "odds": 0.08},
+		{"id": "scar_hand", "group": "skin/scars", "label": "Burn, left hand", "skin": true, "min": 0, "max": 1, "default": 0, "odds": 0.08},
+		{"id": "scar_shin", "group": "skin/scars", "label": "Shin, right", "skin": true, "min": 0, "max": 1, "default": 0, "odds": 0.08},
+		{"id": "body_hair_chest", "group": "skin/hair", "label": "Chest and belly", "skin": true, "min": 0, "max": 1, "default": 0, "odds": 0.4},
+		{"id": "body_hair_arms", "group": "skin/hair", "label": "Arms", "skin": true, "min": 0, "max": 1, "default": 0, "odds": 0.5},
+		{"id": "body_hair_legs", "group": "skin/hair", "label": "Legs", "skin": true, "min": 0, "max": 1, "default": 0, "odds": 0.5}
 	]
 }

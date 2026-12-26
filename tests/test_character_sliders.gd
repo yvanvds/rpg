@@ -1,7 +1,7 @@
 extends GutTest
 ## The body and face sliders (data/characters/sliders.json, CharacterSliders;
 ## docs/design/player-character.md): the file is valid, every slider
-## names blend shapes (or a bone) that exist on the base body, and the
+## names blend shapes (or a bone) that exist on the base body, or shows on the skin (#360), and the
 ## sliders and the build script's blend-shape manifest
 ## (assets/characters/base_body/blend_shapes.json) list the same shapes.
 
@@ -53,6 +53,18 @@ func test_every_bone_slider_names_a_bone() -> void:
 	assert_eq(_sliders.get_slider("head_size").get("bone"), "Head")
 
 
+func test_what_shows_on_the_skin_is_what_character_skin_knows() -> void:
+	var on_skin := _sliders.sliders.filter(func(slider: Dictionary) -> bool: return slider.has("skin")).map(
+			func(slider: Dictionary) -> String: return slider.id)
+	var known: Array[String] = [CharacterSkin.AGE]
+	known += CharacterSkin.MARKS + CharacterSkin.SCARS + CharacterSkin.BODY_HAIR
+	on_skin.sort()
+	known.sort()
+	assert_eq(on_skin, known)
+	for id: String in known:
+		assert_eq(_sliders.get_slider(id).default, 0.0, "%s: an old save opens without" % id)
+
+
 func test_the_sliders_and_the_build_scripts_shapes_agree() -> void:
 	var from_sliders := Array(_sliders.shape_names())
 	var from_manifest := _manifest_shapes()
@@ -101,7 +113,10 @@ func test_bad_sliders_are_rejected_with_a_reason() -> void:
 		"unknown group": _with(good, "group", "tail"),
 		"\"min\" must be below \"max\"": _with(good, "min", 2),
 		"\"default\" must be within": _with(good, "default", 3),
-		"either \"shapes\" or \"bone\"": _with(good, "bone", "Head"),
+		"either \"shapes\", \"bone\" or \"skin\"": _with(good, "bone", "Head"),
+		"a skin slider cannot": _with(_without(good, "shapes"), "skin", true),
+		"\"skin\" must be true": _with(_with(_without(good, "shapes"), "skin", "yes"), "min", 0),
+		"\"odds\" must be": _with(good, "odds", 2),
 		"one or two blend shape names": _with(good, "shapes", ["a", "b", "c"]),
 		"must include 0": _with(_with(good, "min", 0.2), "default", 0.5),
 		"cannot go below 0": _with(good, "shapes", ["a"]),

@@ -65,14 +65,12 @@ var _wait := OS.low_processor_usage_mode_sleep_usec
 
 
 func before_all() -> void:
-	Engine.physics_ticks_per_second = _ticks * FAST
-	Engine.time_scale = FAST
+	_run_at(FAST)
 	Engine.max_fps = 0
 
 
 func after_all() -> void:
-	Engine.physics_ticks_per_second = _ticks
-	Engine.time_scale = 1.0
+	_run_at(1)
 	Engine.max_fps = _max_fps
 
 
@@ -107,7 +105,14 @@ func after_each() -> void:
 	for action in ACTIONS:
 		Input.action_release(action)
 	OS.low_processor_usage_mode_sleep_usec = _wait
+	_run_at(FAST)
 	get_node("/root/GameSettings").reset()
+
+
+## Runs the game [param times] as fast, in steps as long as they always are.
+func _run_at(times: int) -> void:
+	Engine.physics_ticks_per_second = _ticks * times
+	Engine.time_scale = times
 
 
 func _add(over: Rect2, flow: Vector2) -> void:
@@ -221,21 +226,61 @@ func test_wading_gets_slower_and_becomes_swimming_and_back_without_a_jump() -> v
 	assert_eq(_player.motion_mode, CharacterBody3D.MOTION_MODE_GROUNDED)
 
 
-## Out of the water the skin is wet, and dries in about a minute; a new look doesn't dry it (#301).
+## How wet the player's [param mesh] is at [param height] metres above the soles, as its shader is told.
+func _wet_at(mesh: String, height: float) -> float:
+	var part: MeshInstance3D = _player.get_model().find_children(mesh, "MeshInstance3D", true, false)[0]
+	var lines: Variant = part.get_instance_shader_parameter(CharacterWetness.LINES_PARAMETER)
+	var amounts: Variant = part.get_instance_shader_parameter(CharacterWetness.AMOUNTS_PARAMETER)
+	for i in 4:
+		if lines != null and height <= lines[i]:
+			return amounts[i]
+	return 0.0
+
+
+## Out of the water skin and clothes are wet, and the skin dries in about a minute; a new look doesn't dry it (#301, #361).
 func test_a_swimmer_comes_out_wet_and_dries() -> void:
-	assert_eq(CharacterSkin.get_trace(_player.get_model(), CharacterSkin.WET), 0.0)
+	const PARTS: Array[String] = ["Body", "Gear_under_bottom"]
+	var dries: float = CharacterWetness.MATERIALS[CharacterWetness.SKIN].dries
+	assert_between(dries, 40.0, 90.0)
+	for part in PARTS:
+		assert_eq(_wet_at(part, 1.0), 0.0)
 	await _put(Vector3(0, -1.3, -18), 90)
 	assert_true(_player.swimming)
-	assert_eq(CharacterSkin.get_trace(_player.get_model(), CharacterSkin.WET), 1.0)
-	await _put(Vector3(0, 1.0, 4), roundi(Player.DRY_SEC / 4.0 * _ticks))
+	for part in PARTS:
+		assert_eq(_wet_at(part, 1.8), 1.0, part)
+	await _put(Vector3(0, 1.0, 4), roundi(dries / 4.0 * _ticks))
 	assert_false(_player.swimming)
-	assert_almost_eq(CharacterSkin.get_trace(_player.get_model(), CharacterSkin.WET), 0.75, 0.05, "after a quarter")
-	assert_true(_player.set_appearance(CharacterAppearance.preset("elf")))
-	assert_almost_eq(CharacterSkin.get_trace(_player.get_model(), CharacterSkin.WET), 0.75, 0.05)
-	_player._wet = 0.05
-	await wait_physics_frames(roundi(Player.DRY_SEC * 0.06 * _ticks))
-	assert_eq(CharacterSkin.get_trace(_player.get_model(), CharacterSkin.WET), 0.0, "dry in the end")
-	assert_between(Player.DRY_SEC, 40.0, 90.0)
+	assert_almost_eq(_wet_at("Body", 1.0), 0.75, 0.05, "after a quarter")
+	assert_gt(_wet_at("Gear_under_bottom", 1.0), _wet_at("Body", 1.0), "linen takes longer")
+	var looks := CharacterAppearance.preset("elf")
+	looks.hair = "hair_wavy_long"
+	assert_true(_player.set_appearance(looks))
+	assert_almost_eq(_wet_at("Body", 1.0), 0.75, 0.05)
+	assert_almost_eq(_wet_at("Face", 1.7), 0.75, 0.05)
+	assert_gt(_amount_of_hair(), 0.8, "and the hair it has now")
+	_player._wetness.step(dries * 0.7, 0.0)
+	await wait_physics_frames(roundi(dries * 0.1 * _ticks))
+	assert_eq(_wet_at("Body", 1.0), 0.0, "dry in the end")
+
+
+func _amount_of_hair() -> float:
+	return CharacterHair.style_mesh(_player.get_model(), "hair").get_instance_shader_parameter(CharacterWetness.AMOUNTS_PARAMETER).x
+
+
+## Who wades is wet up to where the water came, and not above it, on skin and linen alike (#361).
+func test_wading_wets_what_was_under_water() -> void:
+	await _put(Vector3(0, -0.85, -5.4), 60)
+	assert_false(_player.swimming)
+	var depth := -_player.global_position.y
+	assert_between(depth, 0.7, 0.95, "to the hips")
+	await _put(Vector3(0, 1.0, 4), 30)
+	for part: String in ["Body", "Gear_under_bottom"]:
+		assert_gt(_wet_at(part, depth - 0.05), 0.9, part)
+		assert_eq(_wet_at(part, depth + 0.1), 0.0, part)
+	# A saved game is of someone dry.
+	_player.load_state(_player.save_state())
+	await wait_physics_frames(2)
+	assert_eq(_wet_at("Body", 0.1), 0.0)
 
 
 func test_between_the_two_depths_nothing_changes() -> void:
@@ -461,6 +506,41 @@ func test_nor_when_the_mouse_turns_it_between_two_steps() -> void:
 		assert_eq(crossed, 4, "once for each way, " + how)
 		assert_gt(nearest, Player.CAMERA_CUT - 0.0002, "metres from the surface, " + how)
 		assert_lt(seen.most, 0.3, "metres in a step, " + how)
+	# The signal has to be done before its node goes.
+	await get_tree().process_frame
+
+
+## On its way through the camera would be above the surface looking down and below it looking up.
+## Once through it stays there, also when the mouse is so fast that each frame looks the other
+## way (#363). Without that it went back and forth, from about 240 degrees per second.
+func test_nor_does_a_fast_mouse_take_it_back_through() -> void:
+	move_child(_water, -1)
+	var camera: Camera3D = _player.get_node(^"%Camera3D")
+	var last := LastOfFrame.new()
+	add_child_autofree(last)
+	await _put(Vector3(0, -1.3, -40))
+	# As fast as one plays, for enough frames in the 0.6 s that it is on its way.
+	_run_at(1)
+	OS.low_processor_usage_mode_sleep_usec = SHORT_WAIT
+	var under := false
+	var looks_up := false
+	for doing: StringName in [&"dive", &"jump"]:
+		_hold([doing])
+		var goal := 1.0 if doing == &"dive" else 0.0
+		var crossed := 0
+		var gone := 0.0
+		while gone < 0.5 or (_player._camera_under != goal and gone < MOST_SEC):
+			await get_tree().process_frame
+			gone += get_process_delta_time()
+			looks_up = not looks_up
+			var pitch := deg_to_rad(20.0 if looks_up else -60.0)
+			_player.rotate_camera(Vector2(0, (_player.camera_pitch - pitch) / _player.mouse_sensitivity))
+			await last.processed
+			var is_under := camera.global_position.y < 0.0
+			crossed += int(is_under != under)
+			under = is_under
+		assert_eq(_player._camera_under, goal, "the camera is through after %.1f s of %s" % [gone, doing])
+		assert_eq(crossed, 1, "once through the surface with %s" % doing)
 	# The signal has to be done before its node goes.
 	await get_tree().process_frame
 

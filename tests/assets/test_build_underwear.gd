@@ -1,6 +1,6 @@
 extends GutTest
 ## Tests for tools/blender/build_underwear.py, and for how fit_gear.py keeps what is worn on the
-## skin off it and takes the slivers out of a chest piece, on small samples of their own, never on a piece that the game has (#269).
+## skin off it, takes the slivers and folds out of a chest piece and lines its armholes, on small samples of their own, never on a piece that the game has (#269).
 ## They need Blender, but not MPFB, and are skipped without Blender.
 
 const RUN_SH := "res://tools/blender/run.sh"
@@ -126,7 +126,50 @@ slivered, clean = plate(), plate()
 fit_gear.without_slivers(clean)
 islands = {round(loop.uv.x - 10.0 * clean.data.vertices[clean.data.loops[i].vertex_index].co.x, 1)
            for i, loop in enumerate(clean.data.uv_layers.active.data)}
+
+# A plate with a corner that is turned over its neighbours.
+work = bmesh.new()
+bmesh.ops.create_grid(work, x_segments=8, y_segments=8, size=0.04)
+bmesh.ops.triangulate(work, faces=work.faces[:])
+work.verts.ensure_lookup_table()
+min(work.verts, key=lambda v: v.co.length).co.x += 0.025
+folds = fit_gear.without_folds(tool.to_object(work, "folded"))
+
+# A skin that is the torso up to x = 0 and the shoulder past it, and a plate over the torso.
+def sheet(name, x_from, x_to, z):
+    work = bmesh.new()
+    rows = [[work.verts.new((x * 0.01, y * 0.01, z)) for x in range(x_from, x_to + 1)] for y in range(21)]
+    for a, b in zip(rows, rows[1:]):
+        for i in range(len(a) - 1):
+            work.faces.new((a[i], a[i + 1], b[i + 1], b[i]))
+    work.loops.layers.uv.new("UVMap")
+    obj = tool.to_object(work, name)
+    obj.data.materials.append(bpy.data.materials.new(name))
+    obj.shape_key_add(name="Basis")
+    key = obj.shape_key_add(name="shape")
+    key.data.foreach_set("co", (tool.body_build.coords(obj.data) + [0.0, 0.0, 0.05]).astype(numpy.float32).ravel())
+    key.value = 0.0
+    obj.vertex_groups.new(name="spine").add(range(len(obj.data.vertices)), 1.0, "REPLACE")
+    return obj
+
+torso = sheet("skin", -20, 10, 0.0)
+names = fit_gear.zone_names()
+attribute = torso.data.color_attributes.new("Color", "FLOAT_COLOR", "POINT")
+for vertex, colour in zip(torso.data.vertices, attribute.data):
+    colour.color = (1.0, 1.0, 1.0, (names.index("torso" if vertex.co.x < 0.001 else "shoulders") + 0.5) / fit_gear.zone_levels())
+over_torso = sheet("over", -20, 0, 0.01)
+plate_verts = len(over_torso.data.vertices)
+fit_gear.add_lining(over_torso, torso, (0.25, 0.75))
+lined = tool.body_build.coords(over_torso.data)[plate_verts:]
+shaped = numpy.array([point.co for point in over_torso.data.shape_keys.key_blocks["shape"].data])[plate_verts:]
+lining_uv = {tuple(round(c, 3) for c in over_torso.data.uv_layers.active.data[i].uv)
+             for face in over_torso.data.polygons if min(face.vertices) >= plate_verts for i in face.loop_indices}
+
 print("SAMPLE " + json.dumps({
+    "folds": folds, "lining_from": float(lined[:, 0].min()), "lining_to": float(lined[:, 0].max()),
+    "lining_top": float(lined[:, 2].max()), "lining_hem": float(lined[lined[:, 0] > 0.005][:, 2].min()),
+    "lining_moves": float(numpy.abs(shaped - lined - [0.0, 0.0, 0.05]).max()), "lining_uv": sorted(lining_uv),
+    "lining_loose": sum(not v.groups for v in over_torso.data.vertices), "lining_colours": len(over_torso.data.color_attributes),
     "plate_verts": len(clean.data.vertices), "plate_area": sum(p.area for p in clean.data.polygons), "plate_islands": len(islands),
     "slivered": upright(slivered), "clean": upright(clean),
     "torn": torn, "mended": mended, "stride": float(stride.max()), "stride_foot": float(stride[numpy.abs(rest[:, 2] - 0.75) < 0.05].max()),
@@ -242,6 +285,29 @@ func test_a_chest_piece_has_no_slivers_that_turn_over_in_a_shape() -> void:
 	assert_eq(int(made.plate_verts), 25, "one surface of 5 by 5 vertices")
 	assert_almost_eq(float(made.plate_area), 0.0016, 0.00001, "whole")
 	assert_eq(int(made.plate_islands), 2, "each side of the seam keeps its place in the textures")
+
+
+func test_a_chest_piece_does_not_fold_over_itself() -> void:
+	var made := _made()
+	if made.is_empty():
+		return
+	assert_gt(int(made.folds[0]), 0, "the sample is folded")
+	assert_eq(int(made.folds[1]), 0, "and evened out (#364)")
+
+
+func test_one_sees_a_lining_through_the_armhole() -> void:
+	var made := _made()
+	if made.is_empty():
+		return
+	assert_gt(float(made.lining_to), 0.005, "it goes on past the middle of the faces where the skin is cut (#364)")
+	assert_lt(float(made.lining_to), 0.05, "and not far down the arm")
+	assert_between(float(made.lining_from), -0.131, -0.1, "and far enough in under the plate")
+	assert_between(float(made.lining_top), 0.0005, 0.005, "it lies on the skin, under the plate")
+	assert_lt(float(made.lining_hem), 0.0, "its edge goes into the skin")
+	assert_almost_eq(float(made.lining_moves), 0.0, 0.00001, "it moves in a shape as the skin does")
+	assert_eq(int(made.lining_loose), 0, "every vertex follows the bones")
+	assert_eq(int(made.lining_colours), 0, "the skin's colours stay with the skin")
+	assert_eq(made.lining_uv.size(), 1, "it has one colour")
 
 
 func test_a_cut_runs_along_its_line() -> void:

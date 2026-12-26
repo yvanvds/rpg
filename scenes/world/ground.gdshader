@@ -44,11 +44,12 @@ uniform float sea_level = 0.0;
 // From scripts/world/ground_mix.gd, where the sizes of these arrays are too.
 group_uniforms mix;
 const int MAX_PAINTED = 32;
-const int MAX_FAMILIES = 16;
-const int MAX_LAYERS = 96;
+const int MAX_FAMILIES = 24;
+const int MAX_LAYERS = 128;
 const int MAX_LAYERS_EACH = 12;
 // Of each number that is painted: its family, how bare it is, how much of its colour from afar
-// it takes on, and more than 0 where grass covers it; and that colour.
+// it takes on, and more than 0 where grass covers it; and that colour. In its w: more than 0 for what
+// lies only in the water of a river or a lake (tools/worldgen/beds.py).
 uniform vec4 painted_as[MAX_PAINTED];
 uniform vec4 painted_afar[MAX_PAINTED];
 // Of each family: its first layer, how many it has, how much its colours lie in bands (as
@@ -74,6 +75,9 @@ uniform vec4 layer_finest[MAX_LAYERS];
 // The slopes on which it lies: the cosines where it ends and where it is all there. Then
 // how much more of it there is on bare ground, and where the sea wets it.
 uniform vec4 layer_place[MAX_LAYERS];
+// How much more of it there is where the land is damp, where loose soil and leaves gathered, and
+// where stones lie (tools/worldgen/causes.py).
+uniform vec4 layer_land[MAX_LAYERS];
 // Its line above the sea: how high, how wide and how strong; and how strong its bumps are.
 uniform vec4 layer_line[MAX_LAYERS];
 // Its colour, times that of its texture. In w: from how many metres away it shows.
@@ -93,6 +97,8 @@ group_uniforms;
 // patch is about half as wide.
 const vec4 NOISE_SIZE = vec4(0.5, 1.6, 6.5, 22.0);
 const float FINEST = 0.3;
+// How sharp the edge of a bed is, across the water as water_across() has it.
+const float BED_EDGE = 3.2;
 
 varying vec3 v_vertex;
 
@@ -191,6 +197,15 @@ vec2 slope_at(vec2 place) {
 			here - texelFetch(_height_maps, get_index_coord(place + vec2(0.0, 1.0)), 0).r) * _vertex_density;
 }
 
+// The blue of the colour map as the place across the water: 0 in the middle of a brook and 1 at the
+// edge of any water, below 0 to one side of a brook, and 6 where there is none near (beds.py). The rest of
+// that map is a colour, so the blue comes as light, and back it goes.
+float water_across(ivec3 index) {
+	float blue = texelFetch(_color_maps, index, 0).b;
+	blue = blue <= 0.0031308 ? 12.92 * blue : 1.055 * pow(blue, 1.0 / 2.4) - 0.055;
+	return 12.0 * blue - 6.0;
+}
+
 // -- Textures --------------------------------------------------------------------
 
 // What a texture gives at a place: its bump is where the normal leans in the world.
@@ -218,11 +233,11 @@ vec3 random(vec2 cell) {
 // go over into each other by their heights. [colour] has the height, [normal] leans in
 // xy and has the roughness in w.
 void lay(int id, vec2 uv, vec2 ddx, vec2 ddy, float size, float turn, out vec4 colour, out vec4 normal) {
-	// How much of a tile is in a pixel. Where a tile is only a few pixels there is nothing left
-	// in it to repeat, and before that its bumps are too small to see.
+	// How much of a tile is in a pixel. Where a tile is only a few pixels just its mean is left,
+	// or it would show as a grid, and before that its bumps are too small to see.
 	float inside = sqrt(max(dot(ddx, ddx), dot(ddy, ddy)));
-	if (inside > 0.1) {
-		colour = textureGrad(_texture_array_albedo, vec3(uv, float(id)), ddx, ddy);
+	if (inside > 0.15) {
+		colour = textureLod(_texture_array_albedo, vec3(0.5, 0.5, float(id)), 16.0);
 		normal = vec4(0.0, 0.0, 1.0, 0.9);
 		return;
 	}
@@ -362,6 +377,24 @@ float one_of(vec4 values, int index) {
 	return dot(values, vec4(equal(ivec4(index & 3), ivec4(0, 1, 2, 3))));
 }
 
+// A noise whose tiles would show from the air as a grid: every ten metres or so, as [wide] goes up and
+// down, it goes over into another part of its tile, turned.
+vec4 unrepeated_noise(vec2 at, float wide) {
+	vec2 much = parts_of(0.8 * wide);
+	float index = floor(0.8 * wide);
+	vec2 ddx = dFdx(at);
+	vec2 ddy = dFdy(at);
+	vec4 found = vec4(0.0);
+	for (int i = 0; i < 2; i++) {
+		if (much[i] > 0.0) {
+			float angle = 2.4 * index;
+			found += (textureGrad(variation, part_of_tile(at, index), turned_by(ddx, angle), turned_by(ddy, angle)) - 0.5) * 5.0 * much[i];
+		}
+		index += 1.0;
+	}
+	return found;
+}
+
 // How much of a normal spread lies above [value]: 1 far above it, 0 far below.
 float share_above(float value, float spread) {
 	return smoothstep(-2.2, 2.2, value / spread);
@@ -392,8 +425,8 @@ void fragment() {
 	vec4 widest = widest_noise(place);
 	vec4 wide = wide_noise(place);
 	vec4 noise3 = noise_at(place / 97.0);
-	vec4 noise2 = noise_at(turned_by(place, 1.3) / 29.0);
-	vec4 noise1 = noise_at(turned_by(place, 2.6) / 7.3);
+	vec4 noise2 = unrepeated_noise(turned_by(place, 1.3) / 29.0, wide.w);
+	vec4 noise1 = unrepeated_noise(turned_by(place, 2.6) / 7.3, 2.0 * wide.w);
 	vec4 noise0 = 0.7071 * (noise_at(turned_by(place, 0.4) / 2.3) + noise_at(turned_by(place, 1.9) / 3.1).yzwx);
 	// What is finer than a pixel is no longer in them. It still counts for how much of a layer
 	// there is, or the ground would change with the distance. Not sooner than that: a pixel far
@@ -428,9 +461,26 @@ void fragment() {
 	faces = max(faces / (faces.x + faces.y + faces.z) - 0.08, 0.0);
 	faces /= faces.x + faces.y + faces.z;
 
+	// How far the water is. It is right between the vertices too, so a brook can be narrower than they
+	// are apart.
+	vec4 to_water = vec4(6.0);
+	for (int i = 0; i < 4; i++) {
+		ivec3 index = get_index_coord(corner + vec2(float(i & 1), float(i >> 1)));
+		if (index.z >= 0) {
+			to_water[i] = water_across(index);
+		}
+	}
+	float across = abs(mix(mix(to_water.x, to_water.y, part.x), mix(to_water.z, to_water.w, part.x), part.y));
+
 	// What is painted there; read a little beside it, so that the edges don't follow the
-	// grid of the vertices.
-	vec2 beside = UV + (1.3 * noise3.xy + 0.75 * noise2.zw + 0.45 * noise1.xy + 0.25 * noise0.xy + 0.12 * finest.xy) * _vertex_density * 2.0;
+	// grid of the vertices. Not by the water, whose bed has to lie below it.
+	float beside_much = mix(0.12, 1.0, smoothstep(1.2, 5.0, across));
+	vec2 beside = UV + beside_much * (1.3 * noise3.xy + 0.75 * noise2.zw + 0.45 * noise1.xy + 0.25 * noise0.xy + 0.12 * finest.xy) * _vertex_density * 2.0;
+	// Of a bed there is all in the water and nothing beside it, and of the others the other way round:
+	// both are painted there. Its edge is ragged.
+	float bed = BED_EDGE * (1.0 - across + 0.16 * finest.w + 0.2 * noise0.y + 0.18 * noise1.z);
+	bed = clamp(bed, -2.6, 2.6);
+	vec2 in_water = min(exp(vec2(-2.0, 2.0) * bed), 1.0);
 	corner = floor(beside);
 	part = min(fract(beside), 1.0 - 1e-7);
 	vec4 shares = vec4((1.0 - part.x) * (1.0 - part.y), part.x * (1.0 - part.y), (1.0 - part.x) * part.y, part.x * part.y);
@@ -440,6 +490,8 @@ void fragment() {
 	ivec4 family = ivec4(-1);
 	vec4 painted = vec4(0.0);
 	vec4 bare = vec4(0.0);
+	// How much loose soil and leaves gathered here, and how many stones: -1 to 1, and 0 where nothing says so.
+	vec2 land = vec2(0.0);
 	mat4 far_colour = mat4(0.0);
 	vec2 seen_afar = vec2(smoothstep(afar.x, afar.y, away), smoothstep(afar_with_grass.x, afar_with_grass.y, away));
 	seen_afar.y = mix(afar_with_grass.z, 1.0, seen_afar.y);
@@ -467,7 +519,7 @@ void fragment() {
 				here = family.x < 0 ? FIRST : family.y < 0 ? SECOND : family.z < 0 ? THIRD : family.w < 0 ? FOURTH : vec4(0.0);
 				family = ivec4(mix(vec4(family), vec4(as.x), here));
 			}
-			here *= parts[j];
+			here *= parts[j] * (painted_afar[ids[j]].w > 0.0 ? in_water.y : in_water.x);
 			painted += here;
 			bare += here * as.y;
 			float strength = as.z * (as.w > 0.0 ? seen_afar.y : seen_afar.x);
@@ -475,13 +527,23 @@ void fragment() {
 			far_colour += mat4(here * colour.r, here * colour.g, here * colour.b, here * strength);
 		}
 		tint += texelFetch(_color_maps, index, 0) * shares[i];
+		// Two numbers of five bits with a sign.
+		land += vec2(ivec2(int(control << 18u) >> 27, int(control << 23u) >> 27)) * shares[i] / 15.0;
 	}
+	// The blue is not a colour: that has as much less of it as it has more red.
+	tint.b = tint.g * tint.g / max(tint.r, 0.01);
+	float all_painted = max(painted.x + painted.y + painted.z + painted.w, 0.0001);
+	painted /= all_painted;
+	// From dry, -1, to soaked, 1.
+	float moist = 2.0 * tint.a - 1.0;
 
 	float shade = shade_of(wide, widest);
 	// From cool, below 0, to warm.
 	float hue = 0.45 * wide.y + 0.6 * widest.y + 0.35 * noise3.y + 0.3 * noise2.y + 0.2 * noise1.y + 0.15 * noise0.y + 0.15 * finest.y;
 	float above = v_vertex.y - sea_level;
 	float shore = 1.0 - smoothstep(0.1, 0.75, above + 0.16 * wide.x + 0.12 * noise3.x + 0.06 * noise2.x + 0.03 * noise1.x);
+	// Wet at the water's edge, as far as it splashes.
+	float water_edge = 1.0 - smoothstep(1.0, 1.9, across + 0.3 * noise1.w + 0.2 * noise0.z);
 	// The noises as the layers take them: a column for each size, a row for each layer in turn.
 	mat4 fields = mat4(noise0, noise1.yzwx, noise2.wxyz, noise3.zwxy);
 
@@ -494,7 +556,7 @@ void fragment() {
 			continue;
 		}
 		int f = int(dot(vec4(family), here));
-		float bareness = dot(bare, here) / much;
+		float bareness = dot(bare, here) / (much * all_painted);
 		// Tongues of each ground reach into the other. The total is of these shares too: which
 		// family comes first changes from one square of the grid to the next, and must not show.
 		float share = much * exp(0.32 * strength_finest * one_of(finest, f + 3) + 0.39 * strength.x * one_of(noise0, f) + 0.39 * one_of(noise1, f + 1) + 0.25 * one_of(noise2, f + 2));
@@ -521,7 +583,7 @@ void fragment() {
 			vec4 mine = vec4(equal(ivec4(field & 3), ivec4(0, 1, 2, 3)));
 			float there = dot(sizes, mine * fields) + dot(mine, fine * finest + 0.35 * wide);
 			vec4 where = layer_place[i];
-			there += where.z * bareness + where.w * shore;
+			there += where.z * bareness + where.w * shore + dot(layer_land[i].xyz, vec3(moist, land));
 			there -= 5.0 * (1.0 - smoothstep(0.0, 1.0, (up.y - where.x) / (where.y - where.x)));
 			vec4 line = layer_line[i];
 			float from_line = (above - line.x - 0.25 * wide.z - 0.2 * noise3.z - 0.1 * noise2.z) / line.y;
@@ -565,7 +627,7 @@ void fragment() {
 		}
 
 		// Its colours, with bands in rock, and the sides that face the sun warmer.
-		float turn = hue;
+		float turn = hue - 0.7 * moist;
 		float light = 1.0 + 0.4 * (dot(family_tone[f] * strength, vec4(noise0.z, noise1.z, noise2.z, noise3.z))
 				+ family_finest[f].x * strength_finest * finest.z);
 		if (layers.z > 0.0) {
@@ -576,14 +638,14 @@ void fragment() {
 		}
 		vec3 varied = colour_of(turn, family_cool[f].rgb, family_warm[f].rgb);
 		ground.albedo *= shade * max(light, 0.3) * varied;
-		// Damp in hollows here and there, and wet by the sea.
-		float damp = share_above(0.6 * noise1.w + 0.6 * noise2.w + 0.5 * noise3.w - 1.0 + 1.2 * (0.5 - ground.height), 0.45);
-		damp = max(damp * family_warm[f].w, shore * family_cool[f].w);
+		// Damp where the land is, and in hollows here and there, and wet by the sea.
+		float damp = share_above(0.6 * noise1.w + 0.6 * noise2.w + 0.5 * noise3.w - 1.0 + 1.9 * moist + 1.2 * (0.5 - ground.height), 0.45);
+		damp = max(max(damp, water_edge) * family_warm[f].w, shore * family_cool[f].w);
 		ground.albedo *= mix(vec3(1.0), wet, damp);
 		ground.rough = mix(ground.rough, 0.6, 0.8 * damp);
 		ground.bump *= 1.0 - 0.6 * shore * family_cool[f].w;
 		// Its colour from afar: that of what grows on it, with the light and shade it had.
-		vec4 grown = here * far_colour / much;
+		vec4 grown = here * far_colour / (much * all_painted);
 		if (grown.a > 0.0) {
 			vec3 green = grown.rgb / grown.a;
 			const vec3 bright = vec3(0.2126, 0.7152, 0.0722);

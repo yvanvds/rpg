@@ -19,8 +19,8 @@ const VARY := Vector2(0.16, 0.22)
 const TURF := "soil_turf"
 ## As in the shader.
 const MAX_PAINTED := 32
-const MAX_FAMILIES := 16
-const MAX_LAYERS := 96
+const MAX_FAMILIES := 24
+const MAX_LAYERS := 128
 const MAX_LAYERS_EACH := 12
 
 ## Every setting, with what it is when the file does not say. What each means is in
@@ -29,8 +29,9 @@ const FAMILY := {"cool": [1.0, 1.0, 1.0], "warm": [1.0, 1.0, 1.0], "tone": [0.0,
 	"bands": 0.0, "band_metres": 3.0, "shore": 1.0, "damp": 0.0, "layers": []}
 const LAYER := {"texture": "", "times": 1.0, "hexagon": 0.8, "turn": 1.0, "cover": 1.0, "sizes": [1.0, 1.0, 1.0, 1.0, 1.0],
 	"soft": 0.2, "relief": 1.0, "bump": 1.0, "sides": false, "shades": false, "slope": [90.0, 90.0], "bare": 0.0,
+	"wet": 0.0, "loose": 0.0, "stones": 0.0,
 	"shore": 0.0, "line": [0.0, 1.0, 0.0], "tint": [1.0, 1.0, 1.0], "from": 0.0}
-const PAINTED := {"family": "", "bare": 0.0, "afar": [1.0, 1.0, 1.0], "afar_strength": 0.0, "grass": 0.0, "tufts": ""}
+const PAINTED := {"family": "", "bare": 0.0, "afar": [1.0, 1.0, 1.0], "afar_strength": 0.0, "grass": 0.0, "tufts": "", "bed": 0.0}
 const TUFTS := {"on": "", "strays": 0.0, "high": [0.15, 0.35], "wide": [0.05, 0.18], "full": 0.5, "blade": 1.0, "lean": 0.4,
 	"sways": 1.0, "fresh": [0.42, 0.46, 0.23], "old": [0.66, 0.58, 0.34], "dry": 0.2, "heads": 0.0}
 ## How many times four numbers a ground has in grass_tufts.glsl.
@@ -113,7 +114,7 @@ static func parameters(mix: Dictionary, assets: Terrain3DAssets) -> Dictionary:
 	for array: Array in [["painted_as", MAX_PAINTED], ["painted_afar", MAX_PAINTED], ["family_layers", MAX_FAMILIES],
 			["family_cool", MAX_FAMILIES], ["family_warm", MAX_FAMILIES], ["family_tone", MAX_FAMILIES], ["family_finest", MAX_FAMILIES],
 			["layer_texture", MAX_LAYERS], ["layer_cover", MAX_LAYERS], ["layer_sizes", MAX_LAYERS], ["layer_finest", MAX_LAYERS],
-			["layer_place", MAX_LAYERS], ["layer_line", MAX_LAYERS], ["layer_tint", MAX_LAYERS]]:
+			["layer_place", MAX_LAYERS], ["layer_land", MAX_LAYERS], ["layer_line", MAX_LAYERS], ["layer_tint", MAX_LAYERS]]:
 		var values := PackedVector4Array()
 		values.resize(array[1])
 		arrays[array[0]] = values
@@ -141,6 +142,7 @@ static func parameters(mix: Dictionary, assets: Terrain3DAssets) -> Dictionary:
 			var ends := cos(deg_to_rad(layer.slope[1])) if layer.slope[1] < 90.0 else -2.0
 			var all := cos(deg_to_rad(layer.slope[0])) if layer.slope[1] < 90.0 else -1.0
 			arrays.layer_place[at] = Vector4(ends, all, layer.bare, layer.shore)
+			arrays.layer_land[at] = Vector4(layer.wet, layer.loose, layer.stones, 0)
 			arrays.layer_line[at] = Vector4(layer.line[0], layer.line[1], layer.line[2], layer.bump)
 			arrays.layer_tint[at] = _colour(layer.tint, layer.from)
 			at += 1
@@ -149,7 +151,7 @@ static func parameters(mix: Dictionary, assets: Terrain3DAssets) -> Dictionary:
 		var painted := PAINTED.merged(mix.painted[painted_ids[i]], true)
 		arrays.painted_as[i] = Vector4(ids.find(painted.family), painted.bare, painted.afar_strength, painted.grass if is_sward(painted) else 0.0)
 		var colour := Color(painted.afar[0], painted.afar[1], painted.afar[2]).srgb_to_linear()
-		arrays.painted_afar[i] = Vector4(colour.r, colour.g, colour.b, 0)
+		arrays.painted_afar[i] = Vector4(colour.r, colour.g, colour.b, painted.bed)
 	return arrays
 
 

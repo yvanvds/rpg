@@ -69,7 +69,8 @@ settings come later.
   It costs 0.3 to 0.4 ms a frame on the owner's laptop as soon as any skin is in view, however little,
   which is most of what the painterly light costs more than the one before it.
 - **Skin detail** (#301): pores from near, and light through ears and fingers
-  ([The skin](art-direction.md#the-skin)). Without it the skin keeps its colours, muscles and bones. The shader reads it
+  ([The skin](art-direction.md#the-skin)). Without it the skin keeps its colours, muscles and bones, and
+  freckles, moles and scars are drawn to 10 m instead of 20 (#360). The shader reads it
   from the global parameter `skin_detail`.
 - **Contact shadows are not blurred** (`shadow_contact_shadows_blur` 0): the
   blur is a noise pattern that only temporal anti-aliasing hides.
