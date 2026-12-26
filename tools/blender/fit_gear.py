@@ -42,7 +42,8 @@ The files:
   evaluating the body at each shape (the race-only shapes included), without
   the small bumps of the skin (calming()). A chest piece first loses the
   slivers its painted bands' cuts left (without_slivers()), and one without
-  sleeves its folds (without_folds()); it gets a lining that shows in its
+  sleeves its folds (without_folds()) and the jumps in the skin weights of
+  its armholes (even_armholes()); it gets a lining that shows in its
   armholes (add_lining()). So the
   game drives a piece's shapes with the same weights as the body's. Rigid
   pieces (slot "head") keep the neutral head's space: the game puts them on
@@ -147,6 +148,10 @@ UNDER_CALM_REACH = 0.014
 # Round the armholes of a sleeveless chest piece this one instead, over this far from them (sleeveless()).
 ARMHOLE_CALM_REACH = 0.045
 ARMHOLE_CALM_WIDTH = 0.09
+# How far around the skin weights are averaged there, and how much more the lowest and the highest place of an armhole follow
+# the upper arm than that: what doesn't follow it (1 - its share) is raised to this power (even_armholes()).
+ARMHOLE_WEIGHT_REACH = 0.03
+ARMHOLE_FOLLOW = (1.25, 0.6)
 KEEP_OFF = 1.0
 KEEP_OFF_TURNS = 4
 # Where the skin weights of what lies on the skin differ by more than the first of these between two neighbours they are
@@ -556,10 +561,7 @@ def mend_weights(piece, body):
     # A glTF file splits its vertices along the texture's seams.
     _, first, whole = numpy.unique(numpy.round(points / 1e-5).astype(int), axis=0, return_index=True, return_inverse=True)
     whole = whole.reshape(-1)
-    weights = numpy.zeros((len(points), len(piece.vertex_groups)))
-    for vertex in mesh.vertices:
-        for group in vertex.groups:
-            weights[vertex.index, group.group] = group.weight
+    weights = weights_of(piece)
     even = weights[first]
     edges = numpy.zeros(len(mesh.edges) * 2, dtype=int)
     mesh.edges.foreach_get("vertices", edges)
@@ -591,14 +593,56 @@ def mend_weights(piece, body):
         even += (mean / numpy.maximum(count, 1) - even) * torn[:, None]
     even[middle] = held
     mended = even[whole]
-    for i in numpy.flatnonzero(torn[whole] > 0.0):
-        strongest = numpy.argsort(mended[i])[::-1][:MAX_INFLUENCES]
-        total = mended[i, strongest].sum()
-        for group in range(len(piece.vertex_groups)):
-            if group in strongest and mended[i, group] > 0.001:
-                piece.vertex_groups[group].add([int(i)], mended[i, group] / total, "REPLACE")
-            elif weights[i, group] > 0.0:
-                piece.vertex_groups[group].remove([int(i)])
+    set_weights(piece, mended, numpy.flatnonzero(torn[whole] > 0.0))
+
+
+def weights_of(obj):
+    """The skin weights of [obj]: a row for each vertex, a column for each vertex group."""
+    weights = numpy.zeros((len(obj.data.vertices), len(obj.vertex_groups)))
+    for vertex in obj.data.vertices:
+        for group in vertex.groups:
+            weights[vertex.index, group.group] = group.weight
+    return weights
+
+
+def set_weights(obj, weights, rows):
+    """Gives the vertices [rows] of [obj] their [weights] (as weights_of()'s), of the strongest MAX_INFLUENCES groups."""
+    for i in rows:
+        strongest = [g for g in numpy.argsort(weights[i])[::-1][:MAX_INFLUENCES] if weights[i, g] > 0.001]
+        total = weights[i, strongest].sum()
+        for group in obj.data.vertices[int(i)].groups[:]:
+            obj.vertex_groups[group.group].remove([int(i)])
+        for group in strongest:
+            obj.vertex_groups[int(group)].add([int(i)], weights[i, group] / total, "REPLACE")
+
+
+def near_armholes(points, armholes):
+    """How near each of [points] is to the [armholes]: 1 at them, 0 from ARMHOLE_CALM_WIDTH on."""
+    near = 1.0 - numpy.clip(distances(points, armholes) / ARMHOLE_CALM_WIDTH, 0.0, 1.0)
+    return near * near * (3.0 - 2.0 * near)
+
+
+def even_armholes(piece, armholes):
+    """Evens out the skin weights of the sleeveless [piece] round its [armholes] (as in calming()). The rim lies between
+    the arm and the chest: one vertex is nearest to the one and the next to the other, and an arm that reached forward
+    tore it into points (#368). Under the arm it then follows the arm a little more, and on the shoulder a little less
+    (ARMHOLE_FOLLOW): the armpit's back and the shoulder came through it when the arm went up."""
+    points = body_build.coords(piece.data)
+    near = near_armholes(points, armholes)
+    apart = ((points[:, None] - points[None]) ** 2).sum(axis=2)
+    around = numpy.exp(-0.5 * apart / ARMHOLE_WEIGHT_REACH ** 2)
+    weights = weights_of(piece)
+    even = around @ weights / around.sum(axis=1, keepdims=True)
+    low, high = armholes[:, 2].min(), armholes[:, 2].max()
+    up = numpy.clip((points[:, 2] - low) / (high - low), 0.0, 1.0)
+    follow = ARMHOLE_FOLLOW[0] + (ARMHOLE_FOLLOW[1] - ARMHOLE_FOLLOW[0]) * up
+    for side in ("l", "r"):
+        arm = piece.vertex_groups[f"upperarm_{side}"].index
+        rest = 1.0 - even[:, arm]
+        left = rest ** follow
+        even *= (left / numpy.maximum(rest, 1e-6))[:, None]
+        even[:, arm] = 1.0 - left
+    set_weights(piece, weights + (even - weights) * near[:, None], numpy.flatnonzero(near > 0.0))
 
 
 def limb_weights(obj, armature):
@@ -721,8 +765,7 @@ def calming(mesh, reach=CALM_REACH, armholes=None):
     # The arm by the chest is near it too, and does not lie as it does.
     alike = numpy.abs(normals @ normals.T)
     if armholes is not None:
-        near = 1.0 - numpy.clip(distances(points, armholes) / ARMHOLE_CALM_WIDTH, 0.0, 1.0)
-        near = (near * near * (3.0 - 2.0 * near))[:, None]
+        near = near_armholes(points, armholes)[:, None]
         reach = reach + (ARMHOLE_CALM_REACH - reach) * near
         alike = alike + (1.0 - alike) * near
     weights = numpy.exp(-0.5 * numpy.maximum(apart, 0.0) / reach ** 2) * alike
@@ -1304,6 +1347,8 @@ def fit(piece, src, armature, body, out_dir, textures=None):
             mend_weights(piece, body)
         armholes = body_build.coords(body.data)[armhole_edge(body, body_vertex_zones(body))].mean(axis=1) \
             if sleeveless(spec) else None
+        if armholes is not None:
+            even_armholes(piece, armholes)
         shapes = add_body_shapes(piece, body, spec["slot"] in UNDER, armature if spec["slot"] == "under_bottom" else None,
                                  armholes)
         if armholes is not None:

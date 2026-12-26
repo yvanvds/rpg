@@ -62,7 +62,9 @@ modelled elsewhere; without `--mesh` it fits again pieces already in
     0.5 mm that the cuts for its painted bands left (#358). A sliver turns over in a shape, and its normals
     showed as a light or dark spot on a heavy build.
   - A chest piece **without sleeves** (it hides the torso, not the shoulders) is also evened out where thickening it
-    folded its rim, and moves more smoothly round its armholes, so that they don't crease (#364). It gets a
+    folded its rim, and moves more smoothly round its armholes, so that they don't crease (#364). Its skin weights are
+    evened out there too, so that a raised arm (swimming) doesn't tear the rim into points; the rim follows the arm a
+    little more in the armpit and a little less on the shoulder, so that neither comes through it (#368). It gets a
     **lining**, in its secondary colour (the breastplate's leather): the body's own surface round the armhole, from
     just over the skin of the arm to 13 cm in under the piece. Without it one looks through the hidden torso, out at the
     other side. It shows as the edge of a leather vest under the plate.
