@@ -31,6 +31,8 @@
 //   halves of its width. They run on at one speed, so nothing draws them out. A pool is clear, foam floats out into
 //   it, and a fall is strands of white with the rock showing between them. Too far away to see a ledge it is a
 //   broken thread, with the rock of its bed in it.
+// - A river that is steep from its source on is a torrent there too (#370), with the mesh and the material of a brook. That fades
+//   away over the river's own surface where it is calm, which has come up under it before by the same CUSTOM1.
 //
 // The meshes go on under the banks, so nothing has to fit to the centimetre. They are
 // drawn after the sea (render_priority in water_material.tres), which lies under the rivers near

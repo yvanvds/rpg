@@ -391,6 +391,8 @@ func test_the_lakes_and_rivers_have_water_at_their_level_up_to_their_banks() -> 
 	# And the metres it still has to go to the sea.
 	var to_sea := {}
 	var widths := {}
+	# And how far it is gone, where the river has the water of a brook upstream (#370).
+	var gone := {}
 	var sides := {}
 	var uphill := 0
 	# Triangles that tilt another way than their normals say: a little is right, at the
@@ -398,8 +400,9 @@ func test_the_lakes_and_rivers_have_water_at_their_level_up_to_their_banks() -> 
 	# depth of the water along the normal, so where a river falls it has to be right (#293).
 	var askew := PackedStringArray()
 	var steepest := 0.0
-	for part: MeshInstance3D in water.get_children():
+	for part: MeshInstance3D in water.get_children().filter(func(node: Node) -> bool: return node is MeshInstance3D):
 		var arrays := part.mesh.surface_get_arrays(0)
+		var joins: PackedByteArray = arrays[Mesh.ARRAY_CUSTOM1]
 		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		var left: PackedFloat32Array = arrays[Mesh.ARRAY_CUSTOM0]
 		var triangles: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
@@ -413,6 +416,7 @@ func test_the_lakes_and_rivers_have_water_at_their_level_up_to_their_banks() -> 
 			levels[places[i]] = at.y
 			to_sea[places[i]] = left[3 * i]
 			widths[places[i]] = left[3 * i + 1]
+			gone[places[i]] = joins.decode_half(8 * i)
 			assert_almost_eq(left[3 * i + 2], at.y - _ground(places[i].x, places[i].y), 0.001, "its depth")
 		for i in range(0, triangles.size(), 3):
 			var a := places[triangles[i]]
@@ -430,7 +434,7 @@ func test_the_lakes_and_rivers_have_water_at_their_level_up_to_their_banks() -> 
 				sides[side] = sides.get(side, 0) + 1
 	assert_gt(levels.size(), 1000)
 	assert_eq(uphill, 0, "all triangles have their front above")
-	assert_gt(steepest, 40.0, "there is a fall, where level normals would be wrong")
+	assert_gt(steepest, 26.0, "it falls somewhere, where level normals would be wrong")
 	assert_eq(askew.slice(0, 10), PackedStringArray(), "triangles whose normals are not theirs")
 
 	# Where the water ends, it is inside the bank, or it has come down to the sea.
@@ -443,6 +447,8 @@ func test_the_lakes_and_rivers_have_water_at_their_level_up_to_their_banks() -> 
 		if sides[side] == 1:
 			ends += 1
 			for at: Vector2i in side:
+				if gone[at] >= 1.0:
+					continue
 				if _ground(at.x, at.y) < levels[at] - 0.01 and levels[at] > 0.35:
 					gaps.append(str(_place(at.x, at.y)))
 				elif _ground(at.x, at.y) < levels[at] - 0.01:
@@ -462,6 +468,11 @@ func test_the_lakes_and_rivers_have_water_at_their_level_up_to_their_banks() -> 
 		var inside := to_sea.keys().filter(func(at: Vector2i) -> bool: return absf(levels[at] - lake.level) < 0.001 and to_sea[at] >= 1000.0)
 		assert_gt(inside.size(), 500, "%s does not fade" % lake.id)
 	assert_eq(facts.rivers.size(), 4)
+	# All of the water, with the ribbons.
+	var all := WaterLevel.new()
+	autofree(all)
+	autofree(BuiltWater.open(_scratch("island"), all))
+	var as_brooks := {}
 	for river: Dictionary in facts.rivers:
 		var worst := 0.0
 		var off := 0.0
@@ -471,6 +482,13 @@ func test_the_lakes_and_rivers_have_water_at_their_level_up_to_their_banks() -> 
 				continue
 			var at := Vector2i(roundi((point[0] + HALF) / PIXEL), roundi((point[1] + HALF) / PIXEL))
 			# The nearest vertex is up to 1.5 m away, on water that falls.
+			if gone.get(at, 1.0) > 0.0:
+				# It falls as a steep brook there, from its source on: over ledges, and never far from its level.
+				var here := all.at(Vector3(point[0], 0, point[1]))
+				assert_true(here != null and absf(here.level - point[2]) < 1.0, "%s has water at %s" % [river.id, at])
+				assert_eq(as_brooks.get(river.id, 0), i - 1, "without a gap")
+				as_brooks[river.id] = i
+				continue
 			var fall := absf(river.points[i - 1][2] - river.points[i + 1][2]) / maxf(Vector2(river.points[i - 1][0] - river.points[i + 1][0], river.points[i - 1][1] - river.points[i + 1][1]).length(), 1.0)
 			worst = maxf(worst, absf(levels.get(at, -INF) - point[2]) - 6.0 * fall)
 			# At its ends lie a lake and the river that it joins, which are wider.
@@ -478,6 +496,8 @@ func test_the_lakes_and_rivers_have_water_at_their_level_up_to_their_banks() -> 
 				off = maxf(off, absf(widths.get(at, -INF) - point[3]) / point[3])
 		assert_lt(worst, 0.1, "%s is at its level all along" % river.id)
 		assert_lt(off, 0.25, "%s knows how wide it is" % river.id)
+	assert_between(as_brooks.size(), 1, 3, "a river that is steep from its source on falls as a brook there, and not every river")
+	assert_gt(as_brooks.values().max(), 15, "over more than 60 m")
 
 
 func test_the_same_ground_gives_the_same_water() -> void:

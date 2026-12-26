@@ -24,14 +24,14 @@ const SKY_SIZE := 100000.0
 
 
 ## What water.json of the built [param world] says; empty when there is none, or one from
-## before the steep brooks had ledges and stones (#367): that has to be built again.
+## before the rivers fell as steep brooks do from their source on (#370): that has to be built again.
 static func facts(world: String) -> Dictionary:
 	var built := BuiltRegions.read_json(world.path_join("water/water.json"))
-	return built if built.has("stones") else {}
+	return built if "gone" in built.get("vertex", []) else {}
 
 
 ## The water of the built [param world]: a mesh for each 512 x 512 m with a lake or a river in it,
-## and the brooks ([BrookWater]) with their stones ([BrookStones]), which are only there near the camera.
+## and the brooks and the steep upper parts of the rivers ([BrookWater]) with their stones ([BrookStones]), which are only there near the camera.
 ## Without any built it has no children. It has no collision; [param level], if given,
 ## gets to know where it is.
 static func open(world: String, level: WaterLevel = null) -> Node3D:
@@ -50,9 +50,11 @@ static func open(world: String, level: WaterLevel = null) -> Node3D:
 		arrays[Mesh.ARRAY_TEX_UV] = file.get_buffer(count * 8).to_vector2_array()
 		# The metres it still has to go to the sea, those that its river is wide, and its depth.
 		arrays[Mesh.ARRAY_CUSTOM0] = file.get_buffer(count * 12).to_float32_array()
+		# How far it is gone, where a river has the water of a brook upstream (#370), and three that are 0 here.
+		arrays[Mesh.ARRAY_CUSTOM1] = file.get_buffer(count * 8)
 		arrays[Mesh.ARRAY_INDEX] = file.get_buffer(int(facts_of.triangles) * 12).to_int32_array()
 		var mesh := ArrayMesh.new()
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, BrookWater.FORMAT)
 		mesh.surface_set_material(0, load(MATERIAL))
 		var part := MeshInstance3D.new()
 		part.mesh = mesh

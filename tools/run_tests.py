@@ -314,7 +314,7 @@ SECONDS = {
     "tests/assets/test_worldgen_beds.gd": 18,
     "tests/assets/test_worldgen_delta.gd": 161,
     "tests/assets/test_worldgen_ground.gd": 187,
-    "tests/assets/test_worldgen_regions.gd": 80,
+    "tests/assets/test_worldgen_regions.gd": 137,
     "tests/assets/test_world_walk.gd": 109,
 }
 

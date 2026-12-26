@@ -443,7 +443,7 @@ is to a brook or a river on average:
 **The water is a ribbon** ([`ribbons.py`](../../tools/worldgen/ribbons.py)). The heights are 2 m
 apart, so water that begins and ends at those, as that of the rivers does, is about 3 m wide at least.
 The hollow of a brook still is that wide, but not what one sees of [its bed](#beds-banks-and-coasts). But its water is a mesh of its own along the line, 1.5 m a step,
-as wide as the brook is, with both edges down in the bed. It costs 4.2 million triangles for the
+as wide as the brook is, with both edges down in the bed. It costs 4.9 million triangles for the
 whole continent, of which only those within 1.4 km are read and drawn: see [The water](#the-water).
 
 ##### The steep brooks
@@ -459,9 +459,9 @@ built. The ground itself is as it was.
 - **The water lies at the bottom of the gully**, 10 to 50 cm deep in its middle. Its banks are where the rock comes
   up out of it, and not where a mesh ends.
 - **Ledges** hold it up by 10 to 32 cm, 1 to 10 m apart, the closer the steeper it is, and no two are as
-  far apart or as high. None runs straight across: each vertex of it is farther up or down the
-  brook than the next. Between two ledges the water is nearly level, and where the bottom rises there is a longer pool.
-- **Stones** lie on most ledges and beside the water, from 20 cm to 1.2 m wide: 376,000 in all, in
+  far apart or as high. None runs straight across: it bends up and down the brook, in a curve (with each vertex by
+  itself it had sharp teeth, that looked like glass from upstream). Between two ledges the water is nearly level, and where the bottom rises there is a longer pool.
+- **Stones** lie on most ledges and beside the water, from 20 cm to 1.2 m wide: 402,000 in all with those of the steep rivers, in
   `stones.bin` ([`brook_stones.gd`](../../scripts/world/brook_stones.gd)). They have three shapes, made
   when the game starts, in the rock texture of the ground. They are dark where they are wet, and mossy in the
   woods and on grass (`MOSS` in `build_water.py`). One walks through them: they have no collision.
@@ -469,7 +469,31 @@ built. The ground itself is as it was.
   the last fall floating out into it, and a fall is strands of white with the rock between them. The higher the
   fall, the whiter. All of that follows the brook and not the map, at one speed, so nothing draws it out.
 - **From far away** a torrent is a thin, broken thread with the rock of its bed in it, and it changes
-  little by little into the darker brook at the foot of the slope. The rivers of the layout have none of this yet.
+  little by little into the darker brook at the foot of the slope.
+- **Wide water has no stairs** (#370): where it is more than 3 m wide, a ledge straight from bank to bank looks built. There it
+  runs askew, by up to some metres, and is lower where it lies farther down the gully. The pools differ more in length, and few ledges are
+  without a stone.
+
+###### The steep upper part of a river
+
+A river of [the layout](#the-rivers) begins 2.4 m wide, as a large brook, and 25 of the 40 fall fast from their source on. That part
+is a torrent too, 16.3 km in all (#370). Until then it was one sheet on the 2 m grid: from far away a dark blue band down the
+mountain, most clearly the upper Moss.
+
+- **How far**: from its source to where it falls by less than 5 m in 100 m for the next 120 m (`head()` in `torrents.py`). It is no
+  part of a river that is more than 10 m wide, that comes out of a lake, or in which another river comes in. So the
+  gorges and the confluences are as they were.
+- **It has the ribbon of a brook** there, with the same ledges, stones and look, in the bed that the river has already. Its course and its width are
+  those of the river, and its level is too, but for the ledges: about 70 % of its length within 20 cm, and over 99 % within half a metre. Only
+  above a few falls of 1 to 2 m it is higher.
+- **It goes over into the calm river** along its way, over 26 m: it has got the river's bluer colour by then, the river's own surface comes up
+  under it over 14 m, and then the ribbon fades away over that in 12 m. Below that every vertex of the river is where it was.
+- **One sees it from 6 km** and not 1.4 km, as it is up to 7 m wide.
+- **It costs next to nothing**: at 1920 × 1080 on the owner's laptop, before → after, looking up the Moss 6.3 → 6.0 ms a frame, up
+  Fell Beck 7.2 → 7.3, up the Slate River 8.3 → 8.4, and on the Moss from 200 m above 9.0 → 8.9 (2026-12-26, one
+  run each, one after the other; a second run after it was the same for the first two and slower for the others, with other work on the machine).
+- **Not done** (#372): steep stretches farther down a river, after a calm one of more than 120 m: 100 m of the Rust Beck, and 50 to 60 m of the
+  Slate River, the Larch Beck and the Mirror River. They are still one sheet with flecks of white.
 
 ##### Drainage and wetness
 
@@ -1078,17 +1102,18 @@ tools/worldgen/build_water.py    # after build_ground.py: 45 s, and it checks it
 ```
 
 It makes the surfaces of the lakes, the rivers and the brooks, in `world_build/water/`
-(gitignored, 260 MB, of which 226 MB for the brooks and their stones), from the heights and `water.json` of the
+(gitignored, 293 MB, of which 258 MB for the brooks, the steep rivers and their stones), from the heights and `water.json` of the
 [detailed ground](#the-detailed-ground), whose environment it needs. The sea is not
 in them: that is Terrain3D's ocean mesh, with [a look of our own](#the-sea).
 
 - **The water has its vertices where the ground has them**, and goes on to the first
   ones that are dry. So it always ends inside its banks. Only the middle of a lake and of a
   large river has larger triangles, where that is at most 4 mm off. The four lakes and 40 rivers are
-  248 meshes, one for each 512 × 512 m with water in it, of 919,000 triangles together. With the ten
+  214 meshes, one for each 512 × 512 m with water in it, of 868,000 triangles together, without [the steep upper parts of the
+  rivers](#the-steep-upper-part-of-a-river), which are ribbons. With the ten
   rivers before #303 they were 94, of 436,000 (16 MB).
-- **The brooks are ribbons** (#291; [The brooks](#the-brooks)): 1,592 meshes more, one for each 256 × 256 m
-  with brooks in it, of 4.17 million triangles together. They have a material of their own,
+- **The brooks are ribbons** (#291; [The brooks](#the-brooks)): 1,695 meshes more with those of the steep rivers, one for each 256 × 256 m
+  with any in it, of 4.85 million triangles together. They have a material of their own,
   [`brook_material.tres`](../../scenes/world/brook_material.tres), with the same shader: a brook is
   so shallow that one sees its stones everywhere, and its ripples are smaller. Beyond 1.4 km they are
   not drawn: there one of 2 m is less than a pixel wide.
@@ -1104,7 +1129,7 @@ in them: that is Terrain3D's ocean mesh, with [a look of our own](#the-sea).
   surface of that is level: nearer the bank the surface goes down into the bed, and from the other
   side one would look over it at a stream that is half gone. So no edge of a mesh shows, no gap
   opens, and the ripples of the side brook die out in the larger one. Each vertex of a brook has two
-  numbers for it (the first of "of_brooks" in `water.json`), and the brooks are drawn after the rivers, and each
+  numbers for it ("gone" and "river" in `water.json`), and the brooks are drawn after the rivers, and each
   brook after the one that it ends in. Water built before that has to be built again.
 - **Where rivers meet and part there is one surface** (#304). Its level, its current, its metres to
   the sea and its width go over from one river to the other, by how far a place lies in each.
@@ -1215,7 +1240,7 @@ it is lower than that surface.
 
 - **Lakes, rivers and brooks are looked up in the meshes that are drawn**, so it holds
   for any width and depth. The meshes are kept by squares of 512 m, so that a question looks at a
-  few of them and not at all 1,840. One of a brook is read from the file when it is first asked something. Where two lie over each other, as at the end of a brook, the
+  few of them and not at all 1,900. One of a brook is read from the file when it is first asked something. Where two lie over each other, as at the end of a brook, the
   higher one counts. The width is a number of each vertex. A mesh is made
   ready when it is first asked something, which takes 2 to 4 ms; after that a
   question takes some microseconds.

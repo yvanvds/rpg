@@ -27,6 +27,11 @@ UNLIKE = (0.6, 2.0)  # and so much shorter or longer than that
 DROPS = (0.15, 0.25, 0.45)  # metres that a fall is long: at least, more for each metre that it is high, at most
 CROOKED = (0.4, 0.3, 0.8)  # how far a ledge bends up and down the brook: of the pool, of its width, and in metres, at most
 HANGS = 0.3  # and no farther than its gully falls so many metres, or its water would hang in the air
+# In water wider than so many metres ledges from bank to bank look like stairs (#370). So there one bends so many metres more for each metre
+# more, and goes down with its gully where it bends down the brook, wholly so where the water is ASKEW metres wide; it varies more in
+# width, up to so much; pools are up to so many times longer; and fewer ledges are bare.
+BROAD, ASKEW, BENDS_MORE, NARROWER, LONGER = 3.0, 4.0, 0.45, (0.08, 0.2), (0.4, 0.8)
+CURVED = 1.4  # how much more the vertices of a ledge bend together, as each goes along with those beside it
 APART = 0.03  # metres that two vertices are apart along the brook, at least
 FROM_ENDS = (5.0, 6.0)  # metres from its spring, and from other water, without ledges
 FOAM = (0.5, 0.1)  # of 1 at the foot of a fall, what is left some way into the pool, and at the next ledge
@@ -38,6 +43,10 @@ BARE = 0.3
 LOOSE, ASIDE = 0.9, (0.45, 1.7)
 SHAPES = 3  # meshes of brook_stones.gd
 STONE = 16  # numbers of each, as a MultiMesh has them: 12 of its transform, the level of the water beside it, how light it is, its moss, and none
+
+# The steep upper part of a river (#370), which is a torrent too. Tangents: where it is no more than the first it is calm, and somewhere
+# it is more than the second; metres of calm water that end it, and in which it has to begin; and how wide it is at most, in metres.
+CALM, FALLS_FAST, ENDS_AFTER, WIDEST = 0.05, 0.1, 120.0, 10.0
 
 
 def _smooth(values, metres):
@@ -51,6 +60,16 @@ def _smooth(values, metres):
 def on_line(column, at):
     """The x or the z of places [at] metres along a line, from that [column] of its points: round its bends, and not from point to point."""
     return CubicSpline(np.arange(len(column)), column)(at / STEP)
+
+
+def head(level, width):
+    """How many metres of a river are steep from its source on, 0 if none; from its [level] and its [width] at each FINE metres."""
+    fall = _smooth(-np.gradient(level, FINE), OVER)
+    fall[np.maximum.accumulate(width > WIDEST)] = 0.0
+    steep = np.concatenate([[0], np.flatnonzero(fall > CALM)])
+    gap = np.flatnonzero(np.diff(steep) > ENDS_AFTER / FINE)
+    last = steep[gap[0]] if len(gap) else steep[-1]
+    return float(last * FINE) if (fall[:last + 1] > FALLS_FAST).any() else 0.0
 
 
 class Torrent:
@@ -111,7 +130,7 @@ class Torrent:
             if not is_pool:
                 wide = width[here]
                 holds = min(LEDGE[0] + LEDGE[1] * wide, LEDGE[2])
-                length = np.clip((1.2 * holds + 0.1) / falls[here] * 1.2, LONG[0] + LONG[1] * wide, LONG[2]) * random.uniform(*UNLIKE)
+                length = np.clip((1.2 * holds + 0.1) / falls[here] * 1.2, LONG[0] + LONG[1] * wide, LONG[2]) * random.uniform(UNLIKE[0], UNLIKE[1] + min(LONGER[0] * max(wide - BROAD, 0.0), LONGER[1]))
                 drop = level - value(self.level, at + length)
                 is_pool = drop < LEAST
             if is_pool:
@@ -122,7 +141,15 @@ class Torrent:
             falling = np.clip(DROPS[0] + DROPS[1] * drop, DROPS[0], DROPS[2])
             ledge = max(at + length - falling, at + 0.35)
             foot = ledge + falling
-            crooked = random.uniform(-1.0, 1.0, across) * min(CROOKED[0] * (ledge - at), CROOKED[1] * wide, CROOKED[2], HANGS / falls[here])
+            more = max(wide - BROAD, 0.0)
+            crooked = random.uniform(-1.0, 1.0, across)
+            if across > 4:
+                # In a curve: each by itself they are teeth, which one sees as glass from upstream.
+                crooked = np.clip(CURVED * np.convolve(np.pad(crooked, 1, mode="edge"), [0.25, 0.5, 0.25], "valid"), -1.0, 1.0)
+            if more > 0.0:
+                # Askew as a whole too, to either side.
+                crooked = 0.6 * crooked + 0.7 * random.uniform(-1.0, 1.0) * np.linspace(-1.0, 1.0, across)
+            crooked *= min(CROOKED[0] * (ledge - at), CROOKED[1] * wide, CROOKED[2] + BENDS_MORE * more, HANGS / (1.0 - 0.8 * self._askew(wide)) / falls[here])
             low = value(self.lowest, ledge)
             at_ledge = min(level - 0.01, max(min(level, value(self.level, ledge) + holds), low))
             slides = np.clip((level - at_ledge) / (ledge - at) / 0.6, 0.0, 1.0)
@@ -136,7 +163,7 @@ class Torrent:
                 level_before = rows[-1][3] if rows else level
                 rows.append((place, straight, 1.0, min(in_pool, level_before), foam * FOAM[0] * max(1.0 - 1.2 * share, 0.0) + 0.55 * slides))
             at_ledge = min(at_ledge, rows[-1][3] if rows else at_ledge)
-            narrow = random.uniform(0.75, 1.0)
+            narrow = random.uniform(0.75 - min(NARROWER[0] * more, NARROWER[1]), 1.0)
             rows.append((ledge, crooked, narrow, at_ledge, FOAM[1] + 0.55 * slides))
             at_foot = max(value(self.level, foot) - 0.3 * (value(self.level, foot) - value(self.lowest, foot)), value(self.lowest, foot))
             level = min(at_foot, at_ledge - 0.02)
@@ -154,6 +181,17 @@ class Torrent:
         return along, offsets, narrow, level, np.interp(along, fine, self.is_steep), np.interp(along, fine, looks), foam
 
     @staticmethod
+    def _askew(width):
+        return np.clip((width - BROAD) / (ASKEW - BROAD), 0.0, 1.0)
+
+    def lower(self, along, at, width):
+        """How many metres the water is lower than the level of its row at each vertex [at] metres along it, for rows at [along]."""
+        if not self.any:
+            return np.zeros(at.shape)
+        fine = np.arange(len(self.level)) * FINE
+        return (np.interp(along, fine, self.level)[:, None] - np.interp(at, fine, self.level)) * self._askew(width)[:, None]
+
+    @staticmethod
     def _size(random):
         return float(np.clip(SIZE * np.exp(UNEQUAL * random.normal()), *SIZES))
 
@@ -166,7 +204,7 @@ class Torrent:
         found = []  # metres along and aside, the level that its top has, or NaN for one that lies on the ground, half its width, and the water beside it
         for ledge, level, drop in self.ledges:
             wide = float(np.interp(ledge / STEP, np.arange(len(line)), line[:, WIDTH]))
-            count = 1 if random.uniform() < BARE else random.integers(2, 4 + int(wide / 0.8))
+            count = 1 if random.uniform() < BARE * min(BROAD / wide, 1.0) ** 2 else random.integers(2, 4 + int(wide / 0.8))
             for i in range(count):
                 aside = random.uniform(0.35, 0.62) * random.choice([-1.0, 1.0]) if count == 1 else random.uniform(-0.62, 0.62)
                 size = self._size(random) * (0.8 + 0.12 * wide)

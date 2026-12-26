@@ -1,7 +1,7 @@
 class_name BrookWater
 extends Node3D
-## The water of the brooks (#291, #367; docs/design/world-building.md, "The water"): a mesh for each square
-## with brooks in it, as tools/worldgen/build_water.py makes them.
+## The water of the brooks (#291, #367; docs/design/world-building.md, "The water"), and of the steep upper parts of
+## the rivers, which are like them (#370): a mesh for each square with any in it, as tools/worldgen/build_water.py makes them.
 ##
 ## All of them together are hundreds of megabytes, so a mesh is only read when the camera comes near, and
 ## forgotten when it is far away again. [WaterLevel] reads one by itself when it is asked for the water there.
@@ -9,6 +9,11 @@ extends Node3D
 const MATERIAL := "res://scenes/world/brook_material.tres"
 ## Metres up to which a brook is drawn: there one of 2 m is not a pixel wide any more.
 const END := 1400.0
+## The same for the steep part of a river, which is up to 7 m wide: farther on the haze has it.
+const END_OF_RIVER := 6000.0
+## Metres that those of the rivers count as farther away when what is transparent is sorted: a brook that ends in one is
+## drawn after it.
+const UNDER_BROOKS := 8000.0
 ## Metres more from which on a mesh is read, and so many more again until it is forgotten.
 const AHEAD := 100.0
 ## Metres that the camera moves before the brooks near it are looked for again.
@@ -16,9 +21,12 @@ const MOVED := 16.0
 ## The bytes of a vertex: its place, normal, flow, course, joins, and how far along the brook it is and how far aside.
 const VERTEX := 12 + 12 + 8 + 12 + 8 + 8
 const TRIANGLE := 12
+## How a surface has the numbers of its vertices: three floats in ARRAY_CUSTOM0, and four halves in ARRAY_CUSTOM1.
+const FORMAT := Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT | Mesh.ARRAY_CUSTOM_RGBA_HALF << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT
 
 var _path := ""
-## For each mesh: where it is in the file, how many vertices and triangles it has, its place and its bounds from there.
+## For each mesh: where it is in the file, how many vertices and triangles it has, its place and its bounds from there,
+## and the metres up to which it is drawn.
 var _parts: Array[Dictionary] = []
 var _shown: Dictionary[int, MeshInstance3D] = {}
 var _looked_at := Vector2.INF
@@ -36,7 +44,7 @@ static func open(path: String, first: int, facts: Array, level: WaterLevel = nul
 		var bounds := AABB(low, Vector3(part.box[3], part.box[4], part.box[5]) - low)
 		var number := brooks._parts.size()
 		brooks._parts.append({"first": first, "vertices": int(part.vertices), "triangles": int(part.triangles),
-				"at": Vector3(part.at[0], 0, part.at[1]), "bounds": bounds})
+				"at": Vector3(part.at[0], 0, part.at[1]), "bounds": bounds, "end": END_OF_RIVER if part.of == "river" else END})
 		first += int(part.vertices) * VERTEX + int(part.triangles) * TRIANGLE
 		if level != null:
 			level.add_later(brooks._parts[-1].at, bounds, brooks.arrays_of.bind(number))
@@ -59,9 +67,9 @@ func show_near(place: Vector3, most := 1 << 30) -> void:
 	var missing := []
 	for i in _parts.size():
 		var away := _away(i, here)
-		if away < END + AHEAD and i not in _shown:
+		if away < _parts[i].end + AHEAD and i not in _shown:
 			missing.append([away, i])
-		elif away > END + 2 * AHEAD and i in _shown:
+		elif away > _parts[i].end + 2 * AHEAD and i in _shown:
 			_shown[i].queue_free()
 			_shown.erase(i)
 	missing.sort()
@@ -113,8 +121,7 @@ func arrays_of(number: int) -> Array:
 
 func _instance(number: int) -> MeshInstance3D:
 	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays_of(number), [], {},
-			Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT | Mesh.ARRAY_CUSTOM_RGBA_HALF << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays_of(number), [], {}, FORMAT)
 	mesh.surface_set_material(0, load(MATERIAL))
 	var part := MeshInstance3D.new()
 	part.mesh = mesh
@@ -122,5 +129,7 @@ func _instance(number: int) -> MeshInstance3D:
 	part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	part.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	part.layers = WaterLevel.RENDER_LAYER
-	part.visibility_range_end = END
+	part.visibility_range_end = _parts[number].end
+	if part.visibility_range_end > END:
+		part.sorting_offset = -UNDER_BROOKS
 	return part

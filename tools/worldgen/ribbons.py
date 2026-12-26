@@ -15,6 +15,7 @@ Where a brook is steep it falls over ledges and between stones (#367): torrents.
 """
 
 import numpy as np
+from scipy.interpolate import CubicSpline
 
 import courses
 import noise
@@ -25,6 +26,7 @@ from streams import LEVEL, STEP, WIDTH, X, Z
 INNER, OUTER = 0.62, 1.32  # its four vertices across, in halves of its width
 # And of one that is steep somewhere and at least so many metres wide, so that a ledge does not run straight across it.
 WIDE, MORE = 1.6, 0.21
+WIDER, STILL_MORE = 3.6, (0.13, 0.38)  # the same with eight
 UNEVEN = (0.3, 4.5)  # how much wider and narrower it gets, each side by itself, in waves of so many metres
 IN_BED = 0.05  # metres that its edges lie under the ground, at least
 OVER = (0.02, 0.12)  # metres that it stands above the ground at its inner vertices: at least, and at most above its level
@@ -44,6 +46,11 @@ FROM = 9  # points of the stream that tell from which side it comes
 ALL_THERE = -4.0  # how far it is gone where it is not
 SEA = 0.03  # metres above the sea: as low as that a brook has become the sea
 SMOOTH = 3.0  # metres over which its slope and its speed are smoothed
+
+# Where a river falls as a brook does (#370): metres over which its own surface comes up under the ribbon, and over which that
+# then fades away over it; and those before all that over which the ribbon gets a river's colour.
+COMES, GOES, COLOURS = 14.0, 12.0, 40.0
+ROUND = 0.3  # how wide its ribbon is where it begins, of the width of the river
 
 
 def read(folder, facts):
@@ -104,6 +111,10 @@ class Other:
         gone = inside / np.clip(begins - whole, 0.1, JOINS[0] + JOINS[1] * self.width)
         return inside, gone, values[:, 0], values[:, 1:3], np.abs(away) - begins
 
+    def colour(self, gone, left):
+        """How much the stream has of a river's colour, by how far it is [gone] and the metres that are [left] of it."""
+        return np.clip(1.0 + gone, 0.0, 1.0) if self.wide else np.zeros(gone.shape)
+
     def goes_on(self, stream, is_wet):
         """The points of [stream] with those that it needs to go over into this: ever more the way that this runs."""
         points, way = [stream], self.way
@@ -124,11 +135,44 @@ class Other:
         return np.concatenate(points)
 
 
+class Itself(Other):
+    """The same river where it goes on calmly, for the ribbon of its steep part (#370), which ends in the middle of it: so that
+    goes over into it along its way, and not from its side."""
+
+    def __init__(self, line, flow):
+        self.line, self.over, self.wide = river_line(line, flow), GOES, False
+
+    def goes_on(self, stream, is_wet):
+        return stream
+
+    def at(self, places):
+        _, values = self._beside(places)
+        none = np.zeros(len(places))
+        return none, none + ALL_THERE, values[:, 0], values[:, 1:3], none
+
+    def colour(self, gone, left):
+        return noise.smoothstep(1.0 - (left - COMES - GOES) / COLOURS)
+
+
 def river_line(line, flow):
     """The [line] of a river as Other takes it, from its points (x, z, level, width)."""
     begins = line[:, WIDTH] / 2
     whole = begins * IN_RIVER
     return np.column_stack([line[:, :3], flow, begins, whole, begins, whole])
+
+
+def head_of(line, flow, until):
+    """The first [until] metres of a river as a stream, from its points (x, z, level, width, depth) and its [flow]: (points STEP
+    metres apart, and the water that it ends in)."""
+    at = np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(line[:, :2], axis=0).T))])
+    along = np.arange(round(until / STEP) + 1) * STEP
+    points = np.column_stack([CubicSpline(at, line[:, :2])(along), *(np.interp(along, at, line[:, i]) for i in range(2, 5))])
+    flow = np.column_stack([np.interp(along, at, flow[:, i]) for i in (0, 1)])
+    last = Itself(points[-round(2 * (COMES + GOES) / STEP):].copy(), flow[-round(2 * (COMES + GOES) / STEP):])
+    # It comes up round.
+    from_end = 1.0 - np.minimum(along / np.maximum(points[:, WIDTH], 1e-6), 1.0)
+    points[:, WIDTH] *= np.maximum(np.sqrt(1.0 - from_end ** 2), ROUND)
+    return points, last
 
 
 def _ways(line):
@@ -162,7 +206,8 @@ class Ribbon:
         in_other = np.append(np.flatnonzero(joined), len(joined))[0] * STEP
         acrosses = np.array([-OUTER, -INNER, INNER, OUTER])
         if self.torrent.any and line[:, WIDTH].max() >= WIDE:
-            acrosses = np.array([-OUTER, -INNER, -MORE, MORE, INNER, OUTER])
+            inner = [MORE] if line[:, WIDTH].max() < WIDER else STILL_MORE
+            acrosses = np.array([*(-v for v in (OUTER, INNER, *inner[::-1])), *inner, INNER, OUTER])
         along, on, narrow, levels, steep, looks, foam = self.torrent.rows(line, len(self.own), len(acrosses))
         joined = along >= in_other
         straight = np.stack([torrents.on_line(line[:, i], along) for i in (0, 1)], axis=-1)
@@ -186,7 +231,9 @@ class Ribbon:
         off = np.where(acrosses < 0, sides[0][:, None], sides[1][:, None]) * acrosses * (half * narrow)[:, None]
         places = on_line + off[..., None] * across
         highest, lowest = heights(ground, places), -heights(-ground, places)
-        level = np.repeat(levels[:, None], len(acrosses), axis=1)
+        # Where a ledge of wide water bends down the brook it is lower, and never does the water rise.
+        level = np.minimum.accumulate(levels[:, None] - self.torrent.lower(along, at, width), axis=0)
+        level = np.maximum(level, levels[-1])
         # In a torrent its banks and its stones come through it.
         inner = np.clip(highest[:, 1:-1] + OVER[0], level[:, 1:-1], level[:, 1:-1] + OVER[1] * (1.0 - steep[:, None]))
         level[:, 1:-1] = inner
@@ -211,7 +258,7 @@ class Ribbon:
             turn = its_flow.reshape(*level.shape, 2) - self.flow
             most = TURNS * other.over / np.maximum(np.hypot(turn[..., 0], turn[..., 1]), 1e-6)
             self.flow += (share * np.minimum(most, 1.0))[..., None] * turn
-        river = np.clip(1.0 + self.gone, 0.0, 1.0) if other is not None and other.wide else np.zeros(level.shape)
+        river = np.zeros(level.shape) if other is None else other.colour(self.gone, np.repeat((long - along)[:, None], len(acrosses), axis=1))
         # And for the brooks that end in this one: its own level goes down to its bed from its inner vertices to the outer ones.
         ends = [np.abs(off[:, inner] + share * (off[:, outer] - off[:, inner])) for inner, outer in ((1, 0), (-2, -1)) for share in IN_BROOK]
         self.line = np.column_stack([on_line[:, len(acrosses) // 2], levels, self.flow[:, 1], *ends])

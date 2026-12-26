@@ -28,6 +28,8 @@ const RIVER_Z := -100.0
 ## South of this line the ground is painted as rock, and else as grassland.
 const ROCK_Z := 340.0
 const RIVER_LEVEL := 12.0
+## Metres east of the lake where the steep part of a river is: farther than a brook is drawn.
+const STEEP_AT := 3000.0
 ## The stones of the brook, from the corners of their squares.
 const STONES := [Vector3(3, 20, 4), Vector3(20, 20, 9), Vector3(5, 20, 6)]
 ## The river's water runs east, in m/s.
@@ -111,23 +113,25 @@ func _build(world: String) -> void:
 	var file := FileAccess.open(_scratch(world.path_join("water/water.bin")), FileAccess.WRITE)
 	var meshes := []
 	for water: Array in [[Rect2(LAKE.x - 100, LAKE.y - 100, 200, 200), LAKE_LEVEL, Vector2.ZERO], [Rect2(-500, RIVER_Z - 20, 700, 40), RIVER_LEVEL, Vector2(RIVER_SPEED, 0)],
-			# And a brook, that goes on under the lake.
-			[Rect2(LAKE.x - 1, LAKE.y - 1, 2, 2), LAKE_LEVEL - 0.1, Vector2.RIGHT]]:
+			# And a brook, that goes on under the lake, and the steep part of a river, on a slope far away.
+			[Rect2(LAKE.x - 1, LAKE.y - 1, 2, 2), LAKE_LEVEL - 0.1, Vector2.RIGHT], [Rect2(LAKE.x + STEEP_AT, LAKE.y, 2, 2), LAKE_LEVEL, Vector2.RIGHT]]:
 		var over: Rect2 = water[0]
 		meshes.append({"at": [over.position.x, over.position.y], "vertices": 4, "triangles": 2})
 		var corners := PackedVector3Array([Vector3(0, water[1], 0), Vector3(over.size.x, water[1], 0), Vector3(over.size.x, water[1], over.size.y), Vector3(0, water[1], over.size.y)])
 		var up := PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP])
 		file.store_buffer(corners.to_byte_array() + up.to_byte_array() + PackedVector2Array([water[2], water[2], water[2], water[2]]).to_byte_array()
-				+ COURSE.to_byte_array() + (_zeros(4 * 16) if meshes.size() == 3 else PackedByteArray()) + PackedInt32Array([0, 1, 2, 0, 2, 3]).to_byte_array())
+				+ COURSE.to_byte_array() + _zeros(4 * (16 if meshes.size() >= 3 else 8)) + PackedInt32Array([0, 1, 2, 0, 2, 3]).to_byte_array())
 	file.close()
-	meshes[2].box = [-0.1, LAKE_LEVEL - 0.2, -0.1, 2.1, LAKE_LEVEL, 2.1]
+	for i in [2, 3]:
+		meshes[i].box = [-0.1, LAKE_LEVEL - 0.2, -0.1, 2.1, LAKE_LEVEL + 0.1, 2.1]
+		meshes[i].of = ["brook", "river"][i - 2]
 	# Its stones: two of the first shape in the square round the origin, and one of the second far away.
 	var stones := FileAccess.open(_scratch(world.path_join("water/stones.bin")), FileAccess.WRITE)
 	stones.store_buffer(PackedInt32Array([0, 0, 0, 2, 0, 14, 0, 2, 0, 1]).to_byte_array())
 	for at: Vector3 in STONES:
 		stones.store_buffer(PackedFloat32Array([0.3, 0, 0, at.x, 0, 0.2, 0, at.y, 0, 0, 0.3, at.z, 15.0, 0.5, 0.0, 0.0]).to_byte_array())
 	stones.close()
-	_write(world.path_join("water/water.json"), {"ground": "small", "vertex": ["place", "normal", "flow", "to_sea", "width", "depth"], "of_brooks": ["gone", "river", "torrent", "foam", "along", "aside"], "meshes": meshes.slice(0, 2), "brooks": meshes.slice(2),
+	_write(world.path_join("water/water.json"), {"ground": "small", "vertex": ["place", "normal", "flow", "to_sea", "width", "depth", "gone", "river", "torrent", "foam"], "of_brooks": ["along", "aside"], "meshes": meshes.slice(0, 2), "brooks": meshes.slice(2),
 			"stones": {"cell": 32.0, "squares": 2, "shapes": 2, "count": 3}})
 
 
@@ -1084,14 +1088,18 @@ func test_brooks_and_their_stones_are_there_when_one_comes_near() -> void:
 	_open("0,0")
 	var brooks: BrookWater = _walk.water.get_node("Brooks")
 	await wait_process_frames(3)
-	assert_eq(brooks.get_child_count(), 1)
+	assert_eq(brooks.get_child_count(), 2, "the brook, and the steep part of a river, which one sees from much farther (#370)")
 	var brook: MeshInstance3D = brooks.get_child(0)
+	var steep: MeshInstance3D = brooks.get_child(1)
+	assert_eq([steep.position, steep.visibility_range_end], [Vector3(LAKE.x + STEEP_AT, 0, LAKE.y), BrookWater.END_OF_RIVER])
+	assert_lt(steep.sorting_offset, brook.sorting_offset, "a brook that ends in it is drawn over it")
 	assert_eq([brook.mesh.surface_get_material(0).resource_path, brook.visibility_range_end, brook.layers], [BuiltWater.BROOK_MATERIAL, BrookWater.END, BuiltWater.LAYER])
 	assert_eq(brook.position, Vector3(LAKE.x - 1, 0, LAKE.y - 1))
 	brooks.show_near(Vector3(LAKE.x + BrookWater.END + 150, 0, LAKE.y))
 	assert_false(brook.is_queued_for_deletion(), "it stays a bit longer than it is drawn")
 	brooks.show_near(Vector3(LAKE.x + BrookWater.END + 250, 0, LAKE.y))
 	assert_true(brook.is_queued_for_deletion())
+	assert_false(steep.is_queued_for_deletion())
 	var alone := WaterLevel.new()
 	autofree(alone)
 	autofree(BuiltWater.open(_scratch("world"), alone))
@@ -1140,12 +1148,15 @@ func test_without_built_water_it_says_so_and_goes_on() -> void:
 
 
 ## Water from before #288 does not say how far it is from the sea, and that from before #362 not how far a brook has
-## gone over into other water, nor that from before #367 which stones lie in it, so it cannot be read.
+## gone over into other water, nor that from before #367 which stones lie in it, and that from before #370 has the steep
+## rivers as one sheet, so it cannot be read.
 func test_water_of_before_the_mouths_has_to_be_built_again() -> void:
 	DirAccess.make_dir_recursive_absolute(_scratch("old/water"))
 	_write("old/water/water.json", {"ground": "small", "meshes": [{"at": [0, 0], "vertices": 4, "triangles": 2}]})
 	assert_eq(BuiltWater.facts(_scratch("old")), {})
 	_write("old/water/water.json", {"ground": "small", "meshes": [], "brooks": [{"at": [0, 0], "vertices": 4, "triangles": 2}], "of_brooks": ["gone", "river"]})
+	assert_eq(BuiltWater.facts(_scratch("old")), {})
+	_write("old/water/water.json", {"ground": "small", "vertex": ["place", "normal", "flow", "to_sea", "width", "depth"], "meshes": [], "brooks": [], "stones": {"squares": 0}})
 	assert_eq(BuiltWater.facts(_scratch("old")), {})
 	var water: Node3D = autofree(BuiltWater.open(_scratch("old")))
 	assert_eq(water.get_child_count(), 0)
