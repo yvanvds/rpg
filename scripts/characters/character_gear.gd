@@ -39,7 +39,8 @@ extends RefCounted
 ## per-instance shader parameters, so they cost no material of their own.
 ##
 ## The base body has no clothes of its own. Whoever shows a character that wears
-## no underwear by its equipment puts the plain set on ([method wear_underwear]).
+## no underwear by its equipment puts the plain set on ([method wear_underwear]), its top only on
+## a body with a bust (CharacterBust) unless somebody chose.
 ##
 ## Wear gear after CharacterAppearance.apply (or bake) or before: apply
 ## calls [method refit], so the gear follows a new look either way.
@@ -47,8 +48,9 @@ extends RefCounted
 const SLOTS := GearPiece.SLOTS
 ## The meshes the body zones are cut from.
 const ZONE_MESHES: Array[StringName] = [&"Body", &"Face"]
-## The plain underwear every character starts with: slot -> gear piece.
+## The plain underwear characters start with: slot -> gear piece.
 const UNDERWEAR := {"under_top": "linen_chest_band", "under_bottom": "linen_drawers"}
+const TOP_SLOT := "under_top"
 ## The meshes hiding the face hides.
 const FACE_MESHES: Array[StringName] = [&"Eyes", &"Eyebrows", &"Eyelashes"]
 ## Nodes under the skeleton whose name begins with this are hair
@@ -148,12 +150,21 @@ static func wear(model: Node, piece: GearPiece, tints: Variant = []) -> bool:
 	return true
 
 
-## Puts the plain underwear ([constant UNDERWEAR]) on [param model] in the slots that hold none.
-static func wear_underwear(model: Node) -> void:
+## Puts the plain underwear ([constant UNDERWEAR]) on [param model] in the slots that hold none; the top
+## only if [param top].
+static func wear_underwear(model: Node, top := true) -> void:
 	var on := worn(model)
 	for slot: String in UNDERWEAR:
-		if not on.has(slot):
+		if not on.has(slot) and (top or slot != TOP_SLOT):
 			wear(model, GearPiece.find(UNDERWEAR[slot]))
+
+
+## Puts the plain top on [param model], unless it wears one, or takes off what it wears there.
+static func show_top(model: Node, on: bool) -> void:
+	if not on:
+		take_off(model, TOP_SLOT)
+	elif not worn(model).has(TOP_SLOT):
+		wear(model, GearPiece.find(UNDERWEAR[TOP_SLOT]))
 
 
 ## Takes the piece in [param slot] off [param model], if any, and shows

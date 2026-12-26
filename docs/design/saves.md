@@ -20,7 +20,7 @@ scripts; SQLite as an extra native dependency. Saves never go into the repo
     each a whole item and a count), `equipment` (what the player wears:
     each filled slot, `chest`, `head`, `weapon`, `under_top` or
     `under_bottom`, with its whole item, colours included; an
-    [underwear](gear.md#underwear) slot is `null` when it was taken off, and a
+    [underwear](gear.md#underwear) slot is `null` when nothing is on there, and a
     save without that slot loads with the plain set on),
     `recipes` (the player's
     [recipe book](crafting.md)), `pickups` (the gathered material pickups, by

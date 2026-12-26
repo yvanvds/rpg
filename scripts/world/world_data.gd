@@ -53,7 +53,8 @@ extends Node
 ## `characters/races.json` and the NPC's own "race", its sliders known and
 ## in the race's range, its hairstyle and beard "" or one of assets/hair/
 ## (HairStyle), and each item a ready-made item worn in that slot (NpcBody
-## builds the model from it).
+## builds the model from it). Only "under_top" may be null, "there is none", and only for an adult
+## without a bust (NpcBody.wears_top).
 
 const DEFAULT_DIR := "res://data"
 const TIMES_OF_DAY: Array[String] = ["morning", "afternoon", "evening", "night"]
@@ -728,7 +729,12 @@ func _check_body(file: String, npc: Dictionary) -> void:
 		var item_id: Variant = worn[slot]
 		if not str(slot) in GearPiece.SLOTS:
 			errors.append("%s: %s: unknown slot \"%s\" (expected one of %s)" % [file, where, slot, ", ".join(GearPiece.SLOTS)])
-		elif slot in GearPiece.UNDER_SLOTS and (item_id == null or str(item_id) == ""):
+		elif slot == Equipment.TOP_SLOT and Equipment.is_none(item_id):
+			var looks := CharacterAppearance.from_dict(body) if CharacterAppearance.dict_problem(body) == "" else null
+			if looks != null and NpcBody.wears_top(npc, looks):
+				errors.append("%s: %s is empty, but this NPC %s, and so always wears a top (leave the slot out for the plain one)"
+						% [file, where, "has a bust" if CharacterBust.has_bust(looks) else "is not an adult"])
+		elif slot in GearPiece.UNDER_SLOTS and Equipment.is_none(item_id):
 			errors.append("%s: %s is empty, but an NPC always wears underwear (leave the slot out for the plain set)"
 					% [file, where])
 		elif not item_id is String or not has_item(item_id):

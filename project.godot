@@ -137,6 +137,8 @@ quest_log={
 
 [physics]
 
+3d/physics_engine="Jolt Physics"
+
 common/physics_interpolation=true
 
 [layer_names]

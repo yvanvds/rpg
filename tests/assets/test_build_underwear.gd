@@ -1,6 +1,6 @@
 extends GutTest
 ## Tests for tools/blender/build_underwear.py, and for how fit_gear.py keeps what is worn on the
-## skin off it, takes the slivers and folds out of a chest piece and lines its armholes, on small samples of their own, never on a piece that the game has (#269).
+## skin off it, takes the slivers and folds out of a chest piece, evens out its armholes and lines them, on small samples of their own, never on a piece that the game has (#269).
 ## They need Blender, but not MPFB, and are skipped without Blender.
 
 const RUN_SH := "res://tools/blender/run.sh"
@@ -165,7 +165,30 @@ shaped = numpy.array([point.co for point in over_torso.data.shape_keys.key_block
 lining_uv = {tuple(round(c, 3) for c in over_torso.data.uv_layers.active.data[i].uv)
              for face in over_torso.data.polygons if min(face.vertices) >= plate_verts for i in face.loop_indices}
 
+# An upright plate that ends at an armhole at x = 0, whose edge follows the arm in every other row.
+work = bmesh.new()
+rows = [[work.verts.new((x * 0.01, 0.0, z * 0.01)) for x in range(-20, 1)] for z in range(21)]
+for a, b in zip(rows, rows[1:]):
+    for i in range(20):
+        work.faces.new((a[i], a[i + 1], b[i + 1], b[i]))
+rim = tool.to_object(work, "rim")
+groups = [rim.vertex_groups.new(name=bone) for bone in ("spine", "upperarm_l", "upperarm_r")]
+at = tool.body_build.coords(rim.data)
+for vertex, (x, _, z) in enumerate(at):
+    groups[1 if x > -0.025 and round(z * 100) %% 2 else 0].add([vertex], 1.0, "REPLACE")
+
+def tear():
+    weights = fit_gear.weights_of(rim)
+    return max(float(numpy.abs(weights[a] - weights[b]).max()) for a, b in (edge.vertices for edge in rim.data.edges))
+
+ragged = tear()
+fit_gear.even_armholes(rim, numpy.array([(0.0, 0.0, z * 0.01) for z in range(21)]))
+even = fit_gear.weights_of(rim)
+edge = {height: float(even[numpy.argmin(numpy.linalg.norm(at - [0.0, 0.0, height], axis=1)), 1]) for height in (0.05, 0.15)}
+
 print("SAMPLE " + json.dumps({
+    "ragged": ragged, "evened": tear(), "arm_low": edge[0.05], "arm_high": edge[0.15],
+    "even_sum": float(numpy.abs(even.sum(axis=1) - 1.0).max()), "even_far": float(even[at[:, 0] < -0.095, 0].min()),
     "folds": folds, "lining_from": float(lined[:, 0].min()), "lining_to": float(lined[:, 0].max()),
     "lining_top": float(lined[:, 2].max()), "lining_hem": float(lined[lined[:, 0] > 0.005][:, 2].min()),
     "lining_moves": float(numpy.abs(shaped - lined - [0.0, 0.0, 0.05]).max()), "lining_uv": sorted(lining_uv),
@@ -293,6 +316,18 @@ func test_a_chest_piece_does_not_fold_over_itself() -> void:
 		return
 	assert_gt(int(made.folds[0]), 0, "the sample is folded")
 	assert_eq(int(made.folds[1]), 0, "and evened out (#364)")
+
+
+func test_an_armhole_does_not_tear_when_the_arm_is_raised() -> void:
+	var made := _made()
+	if made.is_empty():
+		return
+	assert_gt(float(made.ragged), 0.9, "in the sample one vertex of the rim follows the arm and the next doesn't")
+	assert_lt(float(made.evened), 0.25, "and evened out they go together (#368)")
+	assert_gt(float(made.arm_low), float(made.arm_high) + 0.02, "under the arm it follows it more than on the shoulder")
+	assert_gt(float(made.arm_high), 0.05, "where it still follows it")
+	assert_almost_eq(float(made.even_sum), 0.0, 0.001, "every vertex follows the bones in full")
+	assert_almost_eq(float(made.even_far), 1.0, 0.0001, "the chest is left as it was")
 
 
 func test_one_sees_a_lining_through_the_armhole() -> void:

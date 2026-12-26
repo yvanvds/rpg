@@ -391,15 +391,19 @@ func test_the_lakes_and_rivers_have_water_at_their_level_up_to_their_banks() -> 
 	# And the metres it still has to go to the sea.
 	var to_sea := {}
 	var widths := {}
+	# And how far it is gone, where the river has the water of a brook upstream (#370).
+	var gone := {}
 	var sides := {}
 	var uphill := 0
-	# Triangles that tilt another way than their normals say: a little is right, at the
-	# edge of a fall. water.gdshader measures the
-	# depth of the water along the normal, so where a river falls it has to be right (#293).
+	# Triangles that tilt another way than their normals say: a little is right, where the fall
+	# changes. water.gdshader measures the
+	# depth of the water along the normal, so where a river falls it has to be right (#293). Where one falls
+	# steeply it is a ribbon (#370, #372), so what is left falls by 8 degrees at most.
 	var askew := PackedStringArray()
 	var steepest := 0.0
-	for part: MeshInstance3D in water.get_children():
+	for part: MeshInstance3D in water.get_children().filter(func(node: Node) -> bool: return node is MeshInstance3D):
 		var arrays := part.mesh.surface_get_arrays(0)
+		var joins: PackedByteArray = arrays[Mesh.ARRAY_CUSTOM1]
 		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		var left: PackedFloat32Array = arrays[Mesh.ARRAY_CUSTOM0]
 		var triangles: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
@@ -413,6 +417,7 @@ func test_the_lakes_and_rivers_have_water_at_their_level_up_to_their_banks() -> 
 			levels[places[i]] = at.y
 			to_sea[places[i]] = left[3 * i]
 			widths[places[i]] = left[3 * i + 1]
+			gone[places[i]] = joins.decode_half(8 * i)
 			assert_almost_eq(left[3 * i + 2], at.y - _ground(places[i].x, places[i].y), 0.001, "its depth")
 		for i in range(0, triangles.size(), 3):
 			var a := places[triangles[i]]
@@ -423,14 +428,14 @@ func test_the_lakes_and_rivers_have_water_at_their_level_up_to_their_banks() -> 
 			var tilt: Vector3 = (corners[2] - corners[0]).cross(corners[1] - corners[0]).normalized()
 			steepest = maxf(steepest, rad_to_deg(tilt.angle_to(Vector3.UP)))
 			var normal := (normals[triangles[i]] + normals[triangles[i + 1]] + normals[triangles[i + 2]]).normalized()
-			if rad_to_deg(tilt.angle_to(normal)) > 25.0:
+			if rad_to_deg(tilt.angle_to(normal)) > 6.0:
 				askew.append("%s: %.0f degrees" % [part.position + corners[0], rad_to_deg(tilt.angle_to(normal))])
 			for side: Array in [[a, b], [b, c], [c, a]]:
 				side.sort()
 				sides[side] = sides.get(side, 0) + 1
 	assert_gt(levels.size(), 1000)
 	assert_eq(uphill, 0, "all triangles have their front above")
-	assert_gt(steepest, 40.0, "there is a fall, where level normals would be wrong")
+	assert_gt(steepest, 8.0, "it falls somewhere, where level normals would be wrong")
 	assert_eq(askew.slice(0, 10), PackedStringArray(), "triangles whose normals are not theirs")
 
 	# Where the water ends, it is inside the bank, or it has come down to the sea.
@@ -443,6 +448,8 @@ func test_the_lakes_and_rivers_have_water_at_their_level_up_to_their_banks() -> 
 		if sides[side] == 1:
 			ends += 1
 			for at: Vector2i in side:
+				if gone[at] >= 1.0:
+					continue
 				if _ground(at.x, at.y) < levels[at] - 0.01 and levels[at] > 0.35:
 					gaps.append(str(_place(at.x, at.y)))
 				elif _ground(at.x, at.y) < levels[at] - 0.01:
@@ -462,6 +469,12 @@ func test_the_lakes_and_rivers_have_water_at_their_level_up_to_their_banks() -> 
 		var inside := to_sea.keys().filter(func(at: Vector2i) -> bool: return absf(levels[at] - lake.level) < 0.001 and to_sea[at] >= 1000.0)
 		assert_gt(inside.size(), 500, "%s does not fade" % lake.id)
 	assert_eq(facts.rivers.size(), 4)
+	# All of the water, with the ribbons.
+	var all := WaterLevel.new()
+	autofree(all)
+	autofree(BuiltWater.open(_scratch("island"), all))
+	# For each river the first and the last of its points in each part where it falls as a brook does.
+	var as_brooks: Dictionary[String, Array] = {}
 	for river: Dictionary in facts.rivers:
 		var worst := 0.0
 		var off := 0.0
@@ -471,6 +484,15 @@ func test_the_lakes_and_rivers_have_water_at_their_level_up_to_their_banks() -> 
 				continue
 			var at := Vector2i(roundi((point[0] + HALF) / PIXEL), roundi((point[1] + HALF) / PIXEL))
 			# The nearest vertex is up to 1.5 m away, on water that falls.
+			if gone.get(at, 1.0) > 0.0:
+				# It falls as a steep brook there: over ledges, and never far from its level.
+				var here := all.at(Vector3(point[0], 0, point[1]))
+				assert_true(here != null and absf(here.level - point[2]) < 1.0, "%s has water at %s" % [river.id, at])
+				var parts: Array = as_brooks.get_or_add(river.id, [])
+				if parts.is_empty() or parts[-1][1] < i - 1:
+					parts.append([i, i])
+				parts[-1][1] = i
+				continue
 			var fall := absf(river.points[i - 1][2] - river.points[i + 1][2]) / maxf(Vector2(river.points[i - 1][0] - river.points[i + 1][0], river.points[i - 1][1] - river.points[i + 1][1]).length(), 1.0)
 			worst = maxf(worst, absf(levels.get(at, -INF) - point[2]) - 6.0 * fall)
 			# At its ends lie a lake and the river that it joins, which are wider.
@@ -478,6 +500,16 @@ func test_the_lakes_and_rivers_have_water_at_their_level_up_to_their_banks() -> 
 				off = maxf(off, absf(widths.get(at, -INF) - point[3]) / point[3])
 		assert_lt(worst, 0.1, "%s is at its level all along" % river.id)
 		assert_lt(off, 0.25, "%s knows how wide it is" % river.id)
+	assert_between(as_brooks.size(), 1, 3, "a steep river falls as a brook, and not every river")
+	for river: String in as_brooks:
+		var parts := as_brooks[river]
+		assert_eq(parts[0][0], 1, "%s is steep from its source on" % river)
+		assert_gt(parts[0][1], 15, "over more than 60 m, without a gap")
+	# And the long one once more farther down (#372), after calm water.
+	assert_eq(as_brooks.values().map(func(parts: Array) -> int: return parts.size()).max(), 2)
+	assert_eq(as_brooks.long_river.size(), 2)
+	assert_gt(as_brooks.long_river[1][0] - as_brooks.long_river[0][1], 20, "80 m of its own surface between them")
+	assert_gt(as_brooks.long_river[1][1] - as_brooks.long_river[1][0], 15, "without a gap")
 
 
 func test_the_same_ground_gives_the_same_water() -> void:

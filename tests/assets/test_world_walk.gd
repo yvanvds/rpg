@@ -28,6 +28,14 @@ const RIVER_Z := -100.0
 ## South of this line the ground is painted as rock, and else as grassland.
 const ROCK_Z := 340.0
 const RIVER_LEVEL := 12.0
+## Metres east of the lake where the steep part of a river is: farther than a brook is drawn.
+const STEEP_AT := 3000.0
+## The stones of the brook, from the corners of their squares.
+const STONES := [Vector3(3, 20, 4), Vector3(20, 20, 9), Vector3(5, 20, 6)]
+## The corner of the square with those that one can bump against (#371), and those: from that corner, how high their middle
+## is above the ground, and half as wide and as high as they are. A large one, a small one, and two next to each other.
+const LARGE_AT := Vector2(0, 7 * 32)
+const LARGE := [[Vector2(16, 16), 0.2, 0.7, 0.6], [Vector2(7, 16), 0.0, 0.4, 0.2], [Vector2(24, 8), 0.2, 0.7, 0.6], [Vector2(25.6, 8), 0.2, 0.7, 0.6]]
 ## The river's water runs east, in m/s.
 const RIVER_SPEED := 1.2
 ## For each corner of its water: metres to the sea, wide and deep.
@@ -109,16 +117,36 @@ func _build(world: String) -> void:
 	var file := FileAccess.open(_scratch(world.path_join("water/water.bin")), FileAccess.WRITE)
 	var meshes := []
 	for water: Array in [[Rect2(LAKE.x - 100, LAKE.y - 100, 200, 200), LAKE_LEVEL, Vector2.ZERO], [Rect2(-500, RIVER_Z - 20, 700, 40), RIVER_LEVEL, Vector2(RIVER_SPEED, 0)],
-			# And a brook, that goes on under the lake.
-			[Rect2(LAKE.x - 1, LAKE.y - 1, 2, 2), LAKE_LEVEL - 0.1, Vector2.RIGHT]]:
+			# And a brook, that goes on under the lake, and the steep part of a river, on a slope far away.
+			[Rect2(LAKE.x - 1, LAKE.y - 1, 2, 2), LAKE_LEVEL - 0.1, Vector2.RIGHT], [Rect2(LAKE.x + STEEP_AT, LAKE.y, 2, 2), LAKE_LEVEL, Vector2.RIGHT]]:
 		var over: Rect2 = water[0]
 		meshes.append({"at": [over.position.x, over.position.y], "vertices": 4, "triangles": 2})
 		var corners := PackedVector3Array([Vector3(0, water[1], 0), Vector3(over.size.x, water[1], 0), Vector3(over.size.x, water[1], over.size.y), Vector3(0, water[1], over.size.y)])
 		var up := PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP])
 		file.store_buffer(corners.to_byte_array() + up.to_byte_array() + PackedVector2Array([water[2], water[2], water[2], water[2]]).to_byte_array()
-				+ COURSE.to_byte_array() + (PackedFloat32Array([0, 0, 0, 0, 0, 0, 0, 0]).to_byte_array() if meshes.size() == 3 else PackedByteArray()) + PackedInt32Array([0, 1, 2, 0, 2, 3]).to_byte_array())
+				+ COURSE.to_byte_array() + _zeros(4 * (16 if meshes.size() >= 3 else 8)) + PackedInt32Array([0, 1, 2, 0, 2, 3]).to_byte_array())
 	file.close()
-	_write(world.path_join("water/water.json"), {"ground": "small", "vertex": ["place", "normal", "flow", "to_sea", "width", "depth"], "of_brooks": ["gone", "river"], "meshes": meshes.slice(0, 2), "brooks": meshes.slice(2)})
+	for i in [2, 3]:
+		meshes[i].box = [-0.1, LAKE_LEVEL - 0.2, -0.1, 2.1, LAKE_LEVEL + 0.1, 2.1]
+		meshes[i].of = ["brook", "river"][i - 2]
+	# Its stones: two of the first shape in the square round the origin, and one of the second far away.
+	var stones := FileAccess.open(_scratch(world.path_join("water/stones.bin")), FileAccess.WRITE)
+	stones.store_buffer(PackedInt32Array([0, 0, 0, 2, 0, 14, 0, 2, 0, 1, 0, 7, 3, LARGE.size(), 0]).to_byte_array())
+	for at: Vector3 in STONES:
+		stones.store_buffer(PackedFloat32Array([0.3, 0, 0, at.x, 0, 0.2, 0, at.y, 0, 0, 0.3, at.z, 15.0, 0.5, 0.0, 0.0]).to_byte_array())
+	for stone: Array in LARGE:
+		var place: Vector2 = LARGE_AT + stone[0]
+		stones.store_buffer(PackedFloat32Array([stone[2], 0, 0, stone[0].x, 0, stone[3], 0, _ground(place.x, place.y) + stone[1], 0, 0, stone[2], stone[0].y,
+				0.0, 0.5, 0.0, 0.0]).to_byte_array())
+	stones.close()
+	_write(world.path_join("water/water.json"), {"ground": "small", "vertex": ["place", "normal", "flow", "to_sea", "width", "depth", "gone", "river", "torrent", "foam"], "of_brooks": ["along", "aside"], "meshes": meshes.slice(0, 2), "brooks": meshes.slice(2),
+			"stones": {"cell": 32.0, "squares": 3, "shapes": 2, "count": 3 + LARGE.size()}})
+
+
+func _zeros(count: int) -> PackedByteArray:
+	var bytes := PackedByteArray()
+	bytes.resize(count)
+	return bytes
 
 
 func _region(place: Vector2i) -> Terrain3DRegion:
@@ -237,9 +265,7 @@ func test_every_kind_of_place_can_be_reached() -> void:
 	assert_eq(_walk.place_ids().slice(0, 8), ["village", "land", "tops", "wood", "gap", "mere", "beck", "rill_brook"])
 	assert_between(player.global_position.y, LAKE_LEVEL + 0.9, LAKE_LEVEL + 3.0, "on the shore of the lake")
 	assert_lt(Vector2(player.global_position.x, player.global_position.z).distance_to(LAKE), 100.0)
-	assert_eq(_walk.water.get_child_count(), 3)
-	var brook: MeshInstance3D = _walk.water.get_child(2)
-	assert_eq([brook.mesh.surface_get_material(0).resource_path, brook.visibility_range_end, brook.layers], [BuiltWater.BROOK_MATERIAL, BuiltWater.BROOKS_END, BuiltWater.LAYER])
+	assert_eq(_walk.water.get_child_count(), 4, "the lake, the river, the brooks and their stones")
 	assert_eq(_walk.water.get_child(0).visibility_range_end, 0.0, "a lake is drawn however far it is")
 	var box: AABB = _walk.water.get_child(0).global_transform * _walk.water.get_child(0).get_aabb()
 	assert_eq(_walk.water.get_child(0).mesh.surface_get_arrays(0)[Mesh.ARRAY_CUSTOM0], COURSE, "far from the sea, and how wide and deep")
@@ -716,6 +742,81 @@ func test_the_grass_stands_on_the_ground() -> void:
 	assert_eq(kinds.size(), 2, "short grass, and tall")
 
 
+## Metres: how wide each of the three strips of [method _strips] is.
+const STRIP := 40.0
+
+
+## Level ground in three strips from west to east, painted with [param ids] and as damp (0 to 1) as [param damp] says.
+func _strips(ids: Array[int], damp: Array[float]) -> Terrain3D:
+	const SIDE := 64
+	var terrain: Terrain3D = autofree(Terrain3D.new())
+	terrain.vertex_spacing = SPACING
+	terrain.free_editor_textures = false
+	GroundMix.lay_on(terrain, -100.0)
+	add_child(terrain)
+	terrain.set_clipmap_target(terrain)
+	terrain.change_region_size(SIDE)
+	var region := Terrain3DRegion.new()
+	# Where both coordinates are below 0, of which not every GPU takes the remainder in the same way.
+	region.location = Vector2i(-1, -1)
+	region.region_size = SIDE
+	region.vertex_spacing = SPACING
+	region.height_map = Image.create_empty(SIDE, SIDE, false, Image.FORMAT_RF)
+	var control := PackedInt32Array()
+	region.color_map = Image.create_empty(SIDE, SIDE, false, Image.FORMAT_RGBA8)
+	for z in SIDE:
+		for x in SIDE:
+			var strip := mini(int(x * SPACING / STRIP), 2)
+			control.append(Terrain3DUtil.enc_base(ids[strip]))
+			region.color_map.set_pixel(x, z, Color(1, 1, 1, damp[strip]))
+	region.control_map = Image.create_from_data(SIDE, SIDE, false, Image.FORMAT_RF, control.to_byte_array())
+	region.calc_height_range()
+	terrain.data.add_region(region)
+	return terrain
+
+
+## Has [param camera] look straight down on the middle of a strip, from so near that the finest grid is there too.
+func _look_down_on(camera: Camera3D, strip: int) -> Vector3:
+	var middle := Vector3((strip - 1.0) * STRIP - 68.0, 0.0, -64.0)
+	camera.look_at_from_position(middle + Vector3.UP * 9.0, middle, Vector3.FORWARD)
+	return middle
+
+
+## Where the land is dry the sward is short and thin, and where it is damp high (#365).
+func test_the_sward_is_short_and_thin_where_it_is_dry() -> void:
+	if RenderingServer.get_rendering_device() == null:
+		pass_test("headless: the tufts are listed only with a display")
+		return
+	get_node("/root/GameSettings").reset()
+	var camera: Camera3D = autofree(Camera3D.new())
+	add_child(camera)
+	camera.fov = 100.0
+	camera.make_current()
+	var terrain := _strips([0, 0, 0], [0.1, 0.5, 0.9])
+	var field: GrassField = autofree(GrassField.new())
+	add_child(field)
+	field.begin(terrain, null, camera)
+	var count := []
+	var high := []
+	for strip in 3:
+		var middle := _look_down_on(camera, strip)
+		field.snap()
+		await wait_process_frames(4)
+		var sum := 0.0
+		var tufts := 0
+		for tuft in field.drawn():
+			if absf(tuft.x - middle.x) < 7.0 and absf(tuft.z - middle.z) < 7.0:
+				sum += tuft.w
+				tufts += 1
+		count.append(tufts)
+		high.append(sum / maxi(tufts, 1))
+	gut.p("tufts %s, metres high %s" % [count, high])
+	assert_gt(count[0], 100, "some grass stands there")
+	assert_lt(count[0], 0.8 * count[1], "thinner where it is dry")
+	assert_lt(high[0], 0.75 * high[1], "and shorter")
+	assert_gt(high[2], 1.2 * high[1], "and higher where it is damp")
+
+
 ## Three strips of ground, seen from above: one with many tufts, one with few and one without.
 func test_tufts_stand_in_clumps_as_many_as_the_ground_says() -> void:
 	if RenderingServer.get_rendering_device() == null:
@@ -724,32 +825,11 @@ func test_tufts_stand_in_clumps_as_many_as_the_ground_says() -> void:
 	get_node("/root/GameSettings").reset()
 	var mix := GroundMix.read()
 	mix.painted = {"many": mix.painted.plains.merged({"grass": 0.6}, true), "few": mix.painted.plains.merged({"grass": 0.12}, true), "none": mix.painted.desert}
-	const SIDE := 64
-	const STRIP := 40.0
-	var terrain: Terrain3D = autofree(Terrain3D.new())
-	terrain.vertex_spacing = SPACING
-	terrain.free_editor_textures = false
-	GroundMix.lay_on(terrain, -100.0)
-	add_child(terrain)
-	terrain.set_clipmap_target(terrain)
-	terrain.change_region_size(SIDE)
-	var control := PackedInt32Array()
-	for z in SIDE:
-		for x in SIDE:
-			control.append(Terrain3DUtil.enc_base(mini(int(x * SPACING / STRIP), 2)))
-	var region := Terrain3DRegion.new()
-	# Where both coordinates are below 0, of which not every GPU takes the remainder in the same way.
-	region.location = Vector2i(-1, -1)
-	region.region_size = SIDE
-	region.vertex_spacing = SPACING
-	region.height_map = Image.create_empty(SIDE, SIDE, false, Image.FORMAT_RF)
-	region.control_map = Image.create_from_data(SIDE, SIDE, false, Image.FORMAT_RF, control.to_byte_array())
-	region.calc_height_range()
-	terrain.data.add_region(region)
 	var camera: Camera3D = autofree(Camera3D.new())
 	add_child(camera)
 	camera.fov = 100.0
 	camera.make_current()
+	var terrain := _strips([0, 1, 2], [0.5, 0.5, 0.5])
 	var fields: Array[Array] = []
 	for random_seed: int in [1, 1, 2]:
 		var field := GrassField.new()
@@ -759,8 +839,7 @@ func test_tufts_stand_in_clumps_as_many_as_the_ground_says() -> void:
 		var drawn: Array = []
 		for strip in 3:
 			# So near that the finest grid is there too.
-			var middle := Vector3((strip + 0.5) * STRIP - SIDE * SPACING, 0.0, -64.0)
-			camera.look_at_from_position(middle + Vector3.UP * 9.0, middle, Vector3.FORWARD)
+			var middle := _look_down_on(camera, strip)
 			field.snap()
 			await wait_process_frames(4)
 			var tufts: Array[Vector2] = []
@@ -1064,6 +1143,137 @@ func test_without_a_world_it_says_how_to_build_one() -> void:
 	assert_string_contains(_walk.problem, "village, land, tops")
 
 
+## The water of the brooks (#291) and the stones in them (#367) are only read where the camera is near, but one can ask for the
+## water anywhere.
+func test_brooks_and_their_stones_are_there_when_one_comes_near() -> void:
+	_open("0,0")
+	var brooks: BrookWater = _walk.water.get_node("Brooks")
+	await wait_process_frames(3)
+	assert_eq(brooks.get_child_count(), 2, "the brook, and the steep part of a river, which one sees from much farther (#370)")
+	var brook: MeshInstance3D = brooks.get_child(0)
+	var steep: MeshInstance3D = brooks.get_child(1)
+	assert_eq([steep.position, steep.visibility_range_end], [Vector3(LAKE.x + STEEP_AT, 0, LAKE.y), BrookWater.END_OF_RIVER])
+	assert_lt(steep.sorting_offset, brook.sorting_offset, "a brook that ends in it is drawn over it")
+	assert_eq([brook.mesh.surface_get_material(0).resource_path, brook.visibility_range_end, brook.layers], [BuiltWater.BROOK_MATERIAL, BrookWater.END, BuiltWater.LAYER])
+	assert_eq(brook.position, Vector3(LAKE.x - 1, 0, LAKE.y - 1))
+	brooks.show_near(Vector3(LAKE.x + BrookWater.END + 150, 0, LAKE.y))
+	assert_false(brook.is_queued_for_deletion(), "it stays a bit longer than it is drawn")
+	brooks.show_near(Vector3(LAKE.x + BrookWater.END + 250, 0, LAKE.y))
+	assert_true(brook.is_queued_for_deletion())
+	assert_false(steep.is_queued_for_deletion())
+	var alone := WaterLevel.new()
+	autofree(alone)
+	autofree(BuiltWater.open(_scratch("world"), alone))
+	assert_almost_eq(alone.at(Vector3(LAKE.x, 0, LAKE.y)).surface, LAKE_LEVEL, 0.001)
+
+	var stones: BrookStones = _walk.water.get_node("Stones")
+	assert_eq(stones.count(), 2, "those near the player")
+	var there: MultiMesh = stones.find_children("*", "MultiMeshInstance3D", true, false)[0].multimesh
+	assert_eq(there.instance_count, 2)
+	# Without a display a MultiMesh keeps no places, so they are those that it gets.
+	var numbers := stones.numbers_of(Vector2i.ZERO)
+	assert_eq(numbers.map(func(of_shape: PackedFloat32Array) -> int: return of_shape.size()), [2 * BrookStones.NUMBERS, 0])
+	var second := numbers[0].slice(BrookStones.NUMBERS)
+	assert_almost_eq(Vector3(second[3], second[7], second[11]), STONES[1], Vector3.ONE * 0.001)
+	assert_almost_eq(second[12], 15.0, 0.001, "the level of the water beside it")
+	stones.show_near(Vector3(14.5 * 32, 0, 0))
+	assert_eq(stones.count(), 1, "and the other one there")
+	stones.show_near(Vector3(3000, 0, 0))
+	assert_eq(stones.count(), 0)
+
+
+## Puts the player [param from] metres south of a place among the large stones, and lets them run north so many [param ticks].
+## Returns how far north of that place they come, and the highest they get above the ground on the way.
+func _run_north_to(place: Vector2, from: float, ticks: int) -> Vector2:
+	var at := LARGE_AT + place
+	_walk.go_to("%f,%f" % [at.x, at.y + from], 0.0)
+	Input.action_press(&"move_forward")
+	Input.action_press(&"sprint")
+	var highest := 0.0
+	for tick in ticks:
+		await get_tree().physics_frame
+		var here: Vector3 = _walk.player.global_position
+		highest = maxf(highest, here.y - GroundHeight.at(_walk.terrain, here))
+	Input.action_release(&"move_forward")
+	Input.action_release(&"sprint")
+	return Vector2(at.y - _walk.player.global_position.z, highest)
+
+
+## #371.
+func test_one_walks_into_a_large_stone_and_over_a_small_one() -> void:
+	_open()
+	# From where none of it is solid yet, and faster than the player is.
+	_walk.player.sprint_speed = 20.0
+	var came := await _run_north_to(LARGE[0][0], 20.0, 120)
+	assert_between(came.x, -1.2, -0.7, "up to the stone, and not into it")
+	assert_lt(came.y, 0.25, "nor onto it")
+	came = await _run_north_to(LARGE[1][0], 4.0, 60)
+	assert_gt(came.x, 3.0, "over the small one")
+	assert_lt(came.y, 0.25, "as if it were not there")
+	var middle: Vector2 = (LARGE[2][0] + LARGE[3][0]) / 2
+	came = await _run_north_to(middle, 4.0, 60)
+	assert_between(came.x, -1.0, 0.0, "not through the narrow gap between two")
+	_walk.player.camera_yaw = PI
+	Input.action_press(&"move_forward")
+	await wait_physics_frames(60)
+	assert_lt(LARGE_AT.y + middle.y - _walk.player.global_position.z, came.x - 1.0, "and back out of it")
+
+
+func test_who_is_put_down_on_a_large_stone_stands_on_it() -> void:
+	_open()
+	var at: Vector2 = LARGE_AT + LARGE[0][0]
+	_walk.go_to("%f,%f" % [at.x, at.y])
+	await wait_physics_frames(30)
+	var player: Player = _walk.player
+	assert_true(player.is_on_floor())
+	assert_almost_eq(Vector2(player.global_position.x, player.global_position.z), at, Vector2.ONE * 0.2)
+	assert_between(player.global_position.y - _ground(at.x, at.y), 0.45, 0.9, "on top of it")
+	player._jump_requested = true
+	await wait_physics_frames(10)
+	assert_false(player.is_on_floor(), "and gets off")
+
+
+func test_the_stones_are_solid_only_round_the_player() -> void:
+	_open()
+	var stones: BrookStones = _walk.stones
+	_walk.player.set_physics_process(false)
+	_walk.set_physics_process(false)
+	var solid := func() -> int: return stones.find_children("*", "StaticBody3D", true, false).filter(func(body: Node) -> bool: return not body.is_queued_for_deletion()).size()
+	await wait_physics_frames(3)
+	assert_eq(solid.call(), 0, "none near the village")
+	var at: Vector2 = LARGE_AT + LARGE[0][0]
+	# A bit farther off than what has to be there at once: a block of 8 m in each step.
+	_walk.player.global_position = Vector3(at.x + 0.1, 20, at.y - 12)
+	await wait_physics_frames(1)
+	var first: int = solid.call()
+	await wait_physics_frames(20)
+	assert_lt(first, solid.call(), "one after the other")
+	assert_eq(solid.call(), 2, "the blocks with a large stone")
+	_walk.player.global_position = Vector3(LAKE.x, 20, LAKE.y)
+	await wait_physics_frames(2)
+	assert_eq(solid.call(), 0, "gone again")
+	stones.solidify_near(Vector3(at.x, 0, at.y), 0)
+	assert_eq(solid.call(), 1, "the one that one stands in is there at once")
+
+
+func test_the_stones_are_round_about_and_closed() -> void:
+	for shape in 3:
+		for times: int in BrookStones.DIVIDED:
+			var arrays := BrookStones.rock(shape, times).surface_get_arrays(0)
+			var places: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+			var triangles: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+			assert_eq(triangles.size(), 60 * int(pow(4, times)))
+			assert_eq(places.size(), 10 * int(pow(4, times)) + 2, "each corner once, so there is no crack")
+			var inward := 0
+			for i in places.size():
+				inward += int(normals[i].dot(places[i]) <= 0.0 or places[i].length() < 0.4 or places[i].length() > 1.2)
+			assert_eq(inward, 0)
+			# Clockwise from outside, or one would look into it.
+			var a := places[triangles[0]]
+			assert_lt((places[triangles[1]] - a).cross(places[triangles[2]] - a).dot(a), 0.0)
+
+
 func test_without_built_water_it_says_so_and_goes_on() -> void:
 	_open("mere", "dry")
 	assert_eq(_walk.problem, "")
@@ -1073,12 +1283,15 @@ func test_without_built_water_it_says_so_and_goes_on() -> void:
 
 
 ## Water from before #288 does not say how far it is from the sea, and that from before #362 not how far a brook has
-## gone over into other water, so it cannot be read.
+## gone over into other water, nor that from before #367 which stones lie in it, and that from before #370 has the steep
+## rivers as one sheet, so it cannot be read.
 func test_water_of_before_the_mouths_has_to_be_built_again() -> void:
 	DirAccess.make_dir_recursive_absolute(_scratch("old/water"))
 	_write("old/water/water.json", {"ground": "small", "meshes": [{"at": [0, 0], "vertices": 4, "triangles": 2}]})
 	assert_eq(BuiltWater.facts(_scratch("old")), {})
-	_write("old/water/water.json", {"ground": "small", "meshes": [], "brooks": [{"at": [0, 0], "vertices": 4, "triangles": 2}]})
+	_write("old/water/water.json", {"ground": "small", "meshes": [], "brooks": [{"at": [0, 0], "vertices": 4, "triangles": 2}], "of_brooks": ["gone", "river"]})
+	assert_eq(BuiltWater.facts(_scratch("old")), {})
+	_write("old/water/water.json", {"ground": "small", "vertex": ["place", "normal", "flow", "to_sea", "width", "depth"], "meshes": [], "brooks": [], "stones": {"squares": 0}})
 	assert_eq(BuiltWater.facts(_scratch("old")), {})
 	var water: Node3D = autofree(BuiltWater.open(_scratch("old")))
 	assert_eq(water.get_child_count(), 0)

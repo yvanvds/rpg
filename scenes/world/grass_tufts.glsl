@@ -6,8 +6,9 @@
 // Every invocation is a cell of a grid that lies still in the world. All the rest follows from the
 // number of its cell: where in it the tuft stands, how high it is, its kind and its colour. So the
 // same grass is there whenever one comes back, and nothing repeats. Whether there is grass, and how
-// tall and damp it is, comes from the maps of scripts/world/grass_map.gd; its colour from the
-// noises of the ground below. What the camera does not see is left out, so that the blades of the
+// tall it is and how damp the land, comes from the maps of scripts/world/grass_map.gd; its colour from the
+// noises of the ground below. Where it is dry it stands short, thin and yellow, and where it is damp high,
+// dense and green, as the ground below it goes by the same damp (#365). What the camera does not see is left out, so that the blades of the
 // others, which are what costs time, can be many.
 //
 // Farther away the tufts thin out, cell by cell, as they sink into the ground, and the blades
@@ -16,7 +17,8 @@
 // Where grass covers the ground, a cell is a tuft at its own place. On other grounds with grass the
 // 64 cells of a square of 56 cm (one of the coarsest grid, three of the next, and so on) all go to one
 // clump, if there is one, with bare ground round it. So a clump has blades enough at any
-// distance, and the last of them stand as far away as the last of the sward.
+// distance, and the last of them stand as far away as the last of the sward. By the water such clumps stand
+// in the sward too, and take a part of its cells.
 layout(local_size_x = 8, local_size_y = 8) in;
 
 // As GrassField fills them. The colours are linear.
@@ -27,6 +29,8 @@ layout(set = 0, binding = 0, std140) uniform Field {
 	// How far away the last tufts of each grid stand.
 	vec4 ends;
 	vec4 green;
+	// The same where the land is dry.
+	vec4 dry;
 	vec4 cool;
 	vec4 warm;
 	// Where the ground has turf: how much of each noise, and which of its fields; from where on is
@@ -66,7 +70,7 @@ layout(set = 0, binding = 4) uniform sampler2D grounds;
 
 // Of each ground that has grass in clumps, as GroundMix.tufts() fills them. The colours are linear.
 struct Ground {
-	vec4 amount;  // The share of the squares that has a clump, that where the ground is not green, and as Field.more.w and the finest noise.
+	vec4 amount;  // The share of the squares that has a clump, below 0 for those in a sward by the water, that where the ground is not green, and as Field.more.w and the finest noise.
 	vec4 turf_sizes;
 	vec4 turf_field;
 	vec4 sizes;   // Metres: the lowest and highest, and the narrowest and widest clump, from its middle.
@@ -79,8 +83,8 @@ layout(set = 0, binding = 5, std140) uniform Grounds {
 	Ground kinds[32];
 };
 
-// The place across the water (GrassMap.across): 1 at its edge.
-layout(set = 0, binding = 6) uniform sampler2D water;
+// The place across the water, 1 at its edge, and how much more turf the causes lay there (GrassMap.lies).
+layout(set = 0, binding = 6) uniform sampler2D lies;
 
 // What one draws with: indices, instances, and where they begin.
 struct Draw {
@@ -149,6 +153,10 @@ vec2 parts_of(float step) {
 	return vec2(1.0 - t, t) / sqrt(1.0 - 2.0 * t + 2.0 * t * t);
 }
 
+float dry_of(float moist) {
+	return smoothstep(0.05, 0.8, -moist);
+}
+
 float shade_of(vec4 wide, vec4 widest) {
 	return max(1.0 + 0.4 * (field.more.x * wide.x + field.more.y * widest.x), 0.3);
 }
@@ -212,7 +220,7 @@ mat4 fields_of(Noises n) {
 }
 
 float across_water(vec2 place) {
-	return abs(textureLod(water, map_at(place), 0.0).x);
+	return abs(textureLod(lies, map_at(place), 0.0).x);
 }
 
 // The ground, and how much of the grass is allowed there: none in the water, and less right beside it.
@@ -227,8 +235,9 @@ vec2 beside(Noises n, vec2 place) {
 	return 2.0 * mix(0.12, 1.0, smoothstep(1.2, 5.0, across_water(place))) * (1.3 * n.noise3.xy + 0.75 * n.noise2.zw + 0.45 * n.noise1.xy + 0.25 * n.noise0.xy);
 }
 
-float hue_of(Noises n) {
-	return 0.45 * n.wide.y + 0.6 * n.widest.y + 0.35 * n.noise3.y + 0.3 * n.noise2.y + 0.2 * n.noise1.y + 0.15 * n.noise0.y;
+// From cool to warm, which the damp turns as it does that of the ground.
+float hue_of(Noises n, float moist) {
+	return 0.45 * n.wide.y + 0.6 * n.widest.y + 0.35 * n.noise3.y + 0.3 * n.noise2.y + 0.2 * n.noise1.y + 0.15 * n.noise0.y - 0.7 * moist;
 }
 
 float seasoned_of(Noises n) {
@@ -285,26 +294,32 @@ bool sward(ivec2 cell, vec4 chance, vec4 chance2, vec2 place, vec3 root, vec4 gr
 	// The noises that mix the ground, so that grass is thin where that is bare.
 	Noises n = noises_at(place);
 	float turf = dot(field.turf_sizes, field.turf_field * fields_of(n)) + 0.35 * dot(field.turf_field, n.wide) - field.more.w;
-	turf = smoothstep(-1.1, 0.5, turf);
-	vec4 grown = textureLod(growth, map_at(place + beside(n, place)), 0.0);
+	vec2 painted_at = map_at(place + beside(n, place));
+	turf = smoothstep(-1.1, 0.5, turf + textureLod(lies, painted_at, 0.0).y);
+	vec4 grown = textureLod(growth, painted_at, 0.0);
 	if (grown.x < 0.02) {
 		return false;
 	}
 	// Towards another ground it thins out, in patches, and gets shorter and drier.
 	float covers = smoothstep(0.2, 0.85, grown.x + (0.3 * n.noise0.w + 0.25 * n.noise1.y) * grown.x * (1.0 - grown.x) * 2.0);
 	float tall = smoothstep(0.3, 0.7, grown.y + 0.14 * n.noise1.w + 0.1 * n.noise0.w + 0.3 * (chance2.w - 0.5));
-	float damp = grown.z;
-	float much = ground.w * covers * mix(mix(0.82, 1.0, turf), 1.0, tall);
+	float moist = 2.0 * grown.z - 1.0;
+	float dry = dry_of(moist);
+	// Dry grass is not all as dry: some patches are green still, and others bleached.
+	float parched = clamp(dry * (1.0 + 0.45 * n.noise1.x + 0.35 * n.noise2.w + 0.3 * n.noise0.z), 0.0, 1.0);
+	// Nor is it as lush all over where it is damp.
+	float lush = clamp(smoothstep(0.1, 0.9, moist) * (0.85 + 0.4 * n.noise2.w + 0.35 * n.noise1.x), 0.0, 1.0);
+	float much = ground.w * covers * mix(mix(mix(0.82, 0.2, dry), 1.0 - 0.15 * dry, turf), 1.0, tall);
 
 	// -- Its kind and its height. --
 	float kind = GRASS;
 	if (stems) {
-		// Seed heads where it is tall, and flowers here and there.
+		// Seed heads where it is tall or dry, and flowers here and there.
 		if (chance2.x < 0.85 * grown.w * (1.0 - 0.75 * tall) + 0.012) {
 			kind = FLOWER + min(fract(0.5 + 0.35 * n.noise2.y + 0.25 * n.noise1.w + 0.35 * chance.x), 0.99);
 		} else {
 			kind = SEEDS;
-			much *= 0.5 * tall * smoothstep(-0.6, 0.9, n.noise1.z + 0.5 * n.noise2.z);
+			much *= 0.5 * max(tall, 0.6 * dry) * smoothstep(-0.6, 0.9, n.noise1.z + 0.5 * n.noise2.z);
 		}
 	} else if (tall < 0.5 && random(cell, 10 * grid.level + 2).x < 0.03 + 0.09 * smoothstep(0.4, 1.6, n.noise1.x + 0.4 * n.noise0.z)) {
 		// Here and there a weed with a few broad leaves that lie low.
@@ -318,14 +333,15 @@ bool sward(ivec2 cell, vec4 chance, vec4 chance2, vec2 place, vec3 root, vec4 gr
 	// than a few pixels: or they flicker.
 	float near = 1.0 - smoothstep(0.15 * ends.y, 0.55 * ends.z, away);
 	float seasoned = seasoned_of(n);
-	float high = mix(field.heights.x, field.heights.y, clamp(0.65 * seasoned + 0.35 * chance2.y + 0.15 * (damp - 0.4), 0.0, 1.0)) * mix(0.5, 1.0, turf);
-	high = mix(high, mix(field.heights.z, field.heights.w, clamp(0.55 * chance2.y + 0.45 * seasoned, 0.0, 1.0)), tall);
+	float high = mix(field.heights.x, field.heights.y, clamp(0.65 * seasoned + 0.35 * chance2.y + 0.1 * lush, 0.0, 1.0)) * mix(0.5 + 0.2 * dry, 1.0, turf);
+	high *= mix(1.0, 0.5, mix(dry, parched, 0.5)) * mix(1.0, 1.35, lush);
+	high = mix(high, mix(field.heights.z, field.heights.w, clamp(0.55 * chance2.y + 0.45 * seasoned, 0.0, 1.0)) * mix(1.0, 1.1, lush), tall);
 	high *= mix(0.75, 1.0, covers);
-	float blade = field.widths.x * mix(0.8, 1.25, chance2.z) * mix(1.0, 1.35, tall);
+	float blade = field.widths.x * mix(0.8, 1.25, chance2.z) * mix(1.0, 1.35, tall) * mix(1.0, 0.75, dry) * mix(1.0, 1.15, lush);
 	float spread = field.widths.y * mix(0.8, 1.3, chance2.z);
 	float pixel = field.widths.z * away;
 	if (stems) {
-		high = kind == SEEDS ? high * mix(1.0, 1.22, chance2.y) : high + mix(0.03, 0.12, chance2.y);
+		high = kind == SEEDS ? high * mix(1.0, 1.22, chance2.y) + 0.12 * dry * chance2.z : high + mix(0.03, 0.12, chance2.y);
 		blade = max(0.0022, 0.7 * pixel);
 		spread *= 1.5;
 	} else {
@@ -341,19 +357,21 @@ bool sward(ivec2 cell, vec4 chance, vec4 chance2, vec2 place, vec3 root, vec4 gr
 	// -- The colour. --
 	float shade = shade_of(n.wide, n.widest);
 	// About as light as the ground makes it, from the soil and the turf below it.
-	vec3 plain = 0.68 * field.green.rgb * shade * colour_of(hue_of(n), field.cool.rgb, field.warm.rgb);
-	vec3 own = 1.35 * plain * mix(vec3(0.6, 0.92, 0.5), vec3(1.0, 1.02, 0.62), clamp(0.5 + 0.5 * (seasoned - 0.5) + 0.7 * (chance2.z - 0.5) - 0.5 * (damp - 0.42), 0.0, 1.0));
+	vec3 plain = 0.68 * mix(field.green.rgb, field.dry.rgb, dry) * shade * colour_of(hue_of(n, moist), field.cool.rgb, field.warm.rgb);
+	vec3 own = mix(vec3(0.6, 0.92, 0.5), vec3(1.0, 1.02, 0.62), clamp(0.5 + 0.5 * (seasoned - 0.5) + 0.7 * (chance2.z - 0.5) - 0.3 * moist, 0.0, 1.0));
+	own = 1.35 * plain * mix(own, vec3(1.0, 0.95, 0.75), 0.7 * parched);
 	if (kind == WEED) {
 		own *= vec3(0.75, 1.05, 0.8);
 	}
-	float dry = 0.07 + 0.2 * tall * seasoned + 0.2 * smoothstep(0.4, 0.05, damp) + 0.3 * (1.0 - covers);
+	float straw = 0.07 + 0.2 * tall * seasoned + parched * mix(0.25, 0.75, seasoned) + 0.3 * (1.0 - covers);
 	draw(Tuft(vec4(root, high), vec4(bent(place, ground.x, mix(0.75, 1.0, tall)), blade, spread), vec4(ground.yz, kind, chance.x),
-			vec4(own, near), vec4(plain, dry)), away);
+			vec4(own, near), vec4(plain, straw)), away);
 	return true;
 }
 
-// A cell of the clump in the square where it is, if there is one.
-void clump(ivec2 cell, vec4 chance, vec4 chance2, float gone) {
+// A cell of the clump in the square where it is, if there is one: of a ground that has them, or, with [in_sward], one of
+// those that stand in the sward by the water. Returns whether the cell is part of one.
+bool clump(ivec2 cell, vec4 chance, vec4 chance2, float gone, bool in_sward) {
 	bool stems = grid.level == 4;
 	ivec2 square = stems ? ivec2(floor((vec2(cell) + 0.5) * grid.pitch / SQUARE)) : cell >> (FINEST_CELLS - grid.level);
 	vec4 one = random(square, 100);
@@ -369,28 +387,40 @@ void clump(ivec2 cell, vec4 chance, vec4 chance2, float gone) {
 	// Never the remainder of a number below 0, which a GPU may take as it likes.
 	vec4 painted = texelFetch(grounds, (vertex + 65536 * side) % side, 0);
 	if (painted.w == 0.0) {
-		return;
+		return false;
 	}
-	// Of the two that are painted there one of those with clumps, by chance too. Where there is less of those
-	// than of something else, it is that which shows: no clumps on the sand of a beach by a wood.
 	int first = int(255.0 * painted.x + 0.5);
 	int second = int(255.0 * painted.y + 0.5);
-	vec2 parts = vec2(1.0 - painted.z, painted.z) * step(1e-4, vec2(kinds[first].amount.x, kinds[second].amount.x));
-	float shows = smoothstep(0.45, 0.85, parts.x + parts.y);
-	if (shows <= 0.0) {
-		return;
+	vec4 map = textureLod(growth, map_at(middle), 0.0);
+	vec2 lies_there = textureLod(lies, map_at(middle), 0.0).xy;
+	float moist = 2.0 * map.z - 1.0;
+	float shows;
+	Ground kind;
+	if (in_sward) {
+		// Where it is wet and near the water's edge, in groups, with gaps through which one gets to it.
+		kind = kinds[kinds[first].amount.x < 0.0 ? first : second];
+		shows = kind.amount.x < 0.0 ? smoothstep(0.3, 0.8, moist) * (1.0 - smoothstep(2.0, 4.2, abs(lies_there.x))) : 0.0;
+		shows *= smoothstep(0.0, 1.1, n.noise2.y + 0.6 * n.noise1.x);
+	} else {
+		// Of the two that are painted there one of those with clumps, by chance too. Where there is less of those
+		// than of something else, it is that which shows: no clumps on the sand of a beach by a wood.
+		vec2 parts = vec2(1.0 - painted.z, painted.z) * step(1e-4, vec2(kinds[first].amount.x, kinds[second].amount.x));
+		shows = smoothstep(0.45, 0.85, parts.x + parts.y);
+		kind = kinds[two.z * (parts.x + parts.y) < parts.y ? second : first];
 	}
-	Ground kind = kinds[two.z * (parts.x + parts.y) < parts.y ? second : first];
+	if (shows <= 0.0) {
+		return false;
+	}
 	// How green the ground is there: as ground.gdshader lays the layer that is.
 	vec4 finest = (textureLod(variation, turned_by(middle, 1.0) / 1.3, 0.0) + textureLod(variation, turned_by(middle, 2.3) / 1.7, 0.0).wxyz - 1.0) * 3.5355;
 	float strength_finest = clamp(1.0 + 0.4 * n.noise2.x + 0.3 * n.noise3.z, 0.25, 1.75);
 	vec4 strength = vec4(clamp(1.0 + 0.45 * n.noise3.w, 0.3, 1.7), clamp(1.0 + 0.35 * n.wide.w, 0.4, 1.6), 1.0, 1.0);
 	float green = dot(kind.turf_sizes * strength, kind.turf_field * fields_of(n))
 			+ dot(kind.turf_field, kind.amount.w * strength_finest * finest + 0.35 * n.wide) - kind.amount.z;
-	green = smoothstep(-0.5, 0.4, green);
+	green = in_sward ? 1.0 : smoothstep(-0.5, 0.4, green + lies_there.y);
 	vec4 land_there = land_at(middle);
-	if (one.z >= kind.amount.x * mix(kind.amount.y, 1.0, green) * shows * land_there.w || (stems && three.z >= kind.habit.z)) {
-		return;
+	if (one.z >= abs(kind.amount.x) * mix(kind.amount.y, 1.0, green) * shows * land_there.w || (stems && three.z >= kind.habit.z)) {
+		return false;
 	}
 
 	// Many are small and few are large, and where the ground is not green they are small.
@@ -399,7 +429,7 @@ void clump(ivec2 cell, vec4 chance, vec4 chance2, float gone) {
 	float full = clamp(kind.habit.w * mix(0.35, 1.0, large), 0.0, 1.0);
 	// The one that is left far away always stands there.
 	if (grid.level < 3 && chance.w > full) {
-		return;
+		return false;
 	}
 	float angle = TAU * chance.x;
 	float out_ = pow(chance.y, 0.6);
@@ -409,18 +439,17 @@ void clump(ivec2 cell, vec4 chance, vec4 chance2, float gone) {
 	vec3 root = vec3(place.x, ground.x, place.y);
 	float away = distance(root, field.eye.xyz);
 	if (away > gone || ground.w <= 0.0 || is_hidden(root, 0.7)) {
-		return;
+		return true;
 	}
 	float there = 1.0 - smoothstep(0.75 * gone, gone, away);
 	if (there < 0.03) {
-		return;
+		return true;
 	}
 	float near = 1.0 - smoothstep(0.15 * field.ends.y, 0.55 * field.ends.z, away);
 	float seasoned = seasoned_of(n);
-	float damp = textureLod(growth, map_at(middle), 0.0).z;
 
 	// The highest in the middle.
-	float high = mix(kind.sizes.x, kind.sizes.y, clamp(0.45 * large + 0.4 * three.x + 0.3 * (damp - 0.4), 0.0, 1.0));
+	float high = mix(kind.sizes.x, kind.sizes.y, clamp(0.45 * large + 0.4 * three.x + 0.2 * moist, 0.0, 1.0));
 	high *= mix(1.0, 0.6, out_ * out_) * mix(0.75, 1.2, chance2.y) * there;
 	float blade = field.widths.x * kind.fresh.w * mix(0.8, 1.25, chance2.z);
 	float pixel = field.widths.z * away;
@@ -434,12 +463,13 @@ void clump(ivec2 cell, vec4 chance, vec4 chance2, float gone) {
 	blade = max(blade, (stems ? 0.7 : 1.7) * pixel);
 
 	// Each clump has its own age, and in it the blades differ a little.
-	vec3 varied = shade_of(n.wide, n.widest) * colour_of(hue_of(n), field.cool.rgb, field.warm.rgb);
-	float age = clamp(0.5 + 0.9 * (three.y - 0.5) + 0.5 * (seasoned - 0.5) + 0.35 * (chance2.z - 0.5) - 0.35 * (green - 0.5) - 0.6 * (damp - 0.42), 0.0, 1.0);
+	vec3 varied = shade_of(n.wide, n.widest) * colour_of(hue_of(n, moist), field.cool.rgb, field.warm.rgb);
+	float age = clamp(0.5 + 0.9 * (three.y - 0.5) + 0.5 * (seasoned - 0.5) + 0.35 * (chance2.z - 0.5) - 0.35 * (green - 0.5) - 0.35 * moist, 0.0, 1.0);
 	vec3 own = 0.9 * varied * mix(kind.fresh.rgb, kind.old.rgb, age);
 	vec3 plain = mix(own * 0.8, 0.68 * varied * kind.afar.rgb, 0.8 * kind.afar.w);
 	draw(Tuft(vec4(root, high), vec4(bent(place, ground.x, kind.habit.y), blade, spread), vec4(ground.yz, what, stems ? chance2.x : chance.z),
 			vec4(own, near), vec4(plain, kind.old.w * mix(0.6, 1.4, age))), away);
+	return true;
 }
 
 void main() {
@@ -465,8 +495,12 @@ void main() {
 	if (away > gone + ROUND || is_hidden(root, 0.7 + ROUND)) {
 		return;
 	}
+	// Far enough from the water that the whole square is.
+	if (across_water(place) < 5.5 && clump(cell, chance, chance2, gone, true)) {
+		return;
+	}
 	if (away <= gone && ground.w > 0.0 && !is_hidden(root, 0.7) && sward(cell, chance, chance2, place, root, ground, away, gone)) {
 		return;
 	}
-	clump(cell, chance, chance2, gone);
+	clump(cell, chance, chance2, gone, false);
 }

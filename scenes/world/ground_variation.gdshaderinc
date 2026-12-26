@@ -39,6 +39,11 @@ vec2 parts_of(float step) {
 	return vec2(1.0 - t, t) / sqrt(1.0 - 2.0 * t + 2.0 * t * t);
 }
 
+// How dry the land is, 0 to 1, for how damp it is from -1 to 1: 0 where nothing makes it dry.
+float dry_of(float moist) {
+	return smoothstep(0.05, 0.8, -moist);
+}
+
 float shade_of(vec4 wide, vec4 widest) {
 	return max(1.0 + 0.4 * (vary_near * wide.x + vary_far * widest.x), 0.3);
 }

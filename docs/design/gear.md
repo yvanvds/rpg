@@ -62,7 +62,9 @@ modelled elsewhere; without `--mesh` it fits again pieces already in
     0.5 mm that the cuts for its painted bands left (#358). A sliver turns over in a shape, and its normals
     showed as a light or dark spot on a heavy build.
   - A chest piece **without sleeves** (it hides the torso, not the shoulders) is also evened out where thickening it
-    folded its rim, and moves more smoothly round its armholes, so that they don't crease (#364). It gets a
+    folded its rim, and moves more smoothly round its armholes, so that they don't crease (#364). Its skin weights are
+    evened out there too, so that a raised arm (swimming) doesn't tear the rim into points; the rim follows the arm a
+    little more in the armpit and a little less on the shoulder, so that neither comes through it (#368). It gets a
     **lining**, in its secondary colour (the breastplate's leather): the body's own surface round the armhole, from
     just over the skin of the arm to 13 cm in under the piece. Without it one looks through the hidden torso, out at the
     other side. It shows as the edge of a leather vest under the plate.
@@ -224,16 +226,31 @@ smooth and without anatomical detail. It is not modelled further.
 
 **Who wears it:**
 
-- **A new character and every NPC start with the plain set on**: a chest band and short drawers of undyed
-  linen (`Equipment.UNDERWEAR`; `CharacterGear.UNDERWEAR` for a model without equipment). The character
-  creator shows the character in it.
-- **The player can take it off**, for their own character. A save keeps an empty slot as `null`; a save from
-  before there was underwear has no such slot, and opens with the plain set on.
-- **An NPC always has it on.** Its sheet may name another piece in `body.equipment`; what it leaves out is the
-  plain set. The data check refuses a sheet that empties a slot, and `Equipment.keeps_underwear` refuses to take
-  it off. `NpcBody` dresses a model that has no equipment at all.
-- **A character that is not an adult always keeps it on**, whoever it is: `keeps_underwear` is the rule for that
-  too. The playable races are adults, and so is every character that the creator makes.
+- **The plain set** is a chest band and short drawers of undyed linen (`Equipment.UNDERWEAR`;
+  `CharacterGear.UNDERWEAR` for a model without equipment). Every new character and every NPC starts with the
+  drawers on.
+- **The top follows the bust, never a gender** (#373, decided by the owner on 2026-12-26): it is on when the body has
+  a bust, and off when the chest is flat. The reason: the game has only sliders between feminine and masculine,
+  and no hard choice, and that stays so; but a chest band on a flat-chested dwarf with a beard is absurd.
+  A beard, a race or a name plays no part.
+- **What a bust is** is measured on the body as all its sliders shape it
+  ([`CharacterBust`](../../scripts/characters/character_bust.gd)): how far the chest stands out at its fullest, from
+  halfway between where it begins and the fold under it. Broad chest muscles stand out over their whole
+  height, so they count for little. From `limit_mm` on, in
+  [`data/characters/bust.json`](../../data/characters/bust.json), it is a bust. The owner picked it on 2026-12-26 from the
+  pictures of `tools/render_underwear.gd -- --sheet bust`: the top is on from the step of 31 mm and off at the one before
+  it, 27 mm, so the limit is 29 mm. The untouched body of every race, at 23 to 24 mm, starts without the top. The creator, the game, the NPCs, the
+  data check and the picture tools all ask `CharacterBust.has_bust()`.
+- **The player always chooses.** The [character creator](player-character.md) has Automatic, On and Off for the top, for
+  everybody. In the game the player can take off either piece and put it on again; who starts without the top has it in
+  the pack. A save keeps an empty slot as `null`; a save from before there was underwear has no such slot, and
+  opens with the plain set on.
+- **An NPC** follows the same rule, unless its sheet names another piece in `body.equipment`, or says with `null` in
+  `under_top` that there is no top. **One with a bust always wears a top**: the data check refuses a sheet that says
+  otherwise. It also refuses one that empties `under_bottom`, and `Equipment.keeps_underwear` refuses to take off
+  what is on. `NpcBody` dresses a model that has no equipment at all.
+- **A character that is not an adult always wears both pieces**, whatever its body: an NPC whose sheet gives an `age`
+  under 18 (`NpcBody.wears_top`). The playable races are adults, and so is every character that the creator makes.
 - NPCs say nothing about it: `NpcPromptBuilder.gear_text` leaves it out.
 
 **Under other gear** it is hidden where that gear covers it, through the body zones: each of its vertices has
@@ -266,7 +283,8 @@ doesn't tear the seam apart (`mend_weights()`).
 
 **Debug scene.** `scenes/debug/gear_fitting.tscn` has a race picker, Random,
 Reset, Walk and one toggle per piece. Turning a piece on takes off the other
-piece in its slot. It starts in the plain underwear.
+piece in its slot. It starts in the plain underwear, both pieces on any body: the
+scene is there to see how they fit.
 
 **Clipping.** No body may show through a chest piece at the three race
 presets, standing and walking. [The check by hand](assets.md#the-check-by-hand)

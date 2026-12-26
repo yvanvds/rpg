@@ -28,6 +28,8 @@ var _fake: FakeAiProvider
 var _marta: Npc
 var _clock: Node
 var _saved_clock := {}
+## The answers that came in and that no test has waited for yet.
+var _turns: Array[NpcTurnResult] = []
 
 
 func before_all() -> void:
@@ -41,6 +43,7 @@ func before_all() -> void:
 	add_child(_village)
 	_spawner = _village.get_node("Npcs")
 	_conversation = _village.conversation
+	_conversation.turn_finished.connect(func(turn: NpcTurnResult) -> void: _turns.append(turn))
 	_fake = FakeAiProvider.new()
 	add_child(_fake)
 	_conversation.provider = _fake
@@ -61,6 +64,7 @@ func after_all() -> void:
 
 func before_each() -> void:
 	_conversation.close()
+	_turns.clear()
 	_conversation.timeout_sec = 0.0
 	_fake.replies.clear()
 	_clock.paused = true
@@ -125,10 +129,10 @@ func _reply(speech: String, mood := "neutral", actions := [], delay_sec := 0.3, 
 	})
 
 
+## The NPC's next answer that no test has waited for yet. A quick one can be in already as this is called.
 func _wait_turn() -> NpcTurnResult:
-	watch_signals(_conversation)
-	await wait_for_signal(_conversation.turn_finished, TIMEOUT, "the NPC answers")
-	return get_signal_parameters(_conversation, "turn_finished")[0]
+	assert_true(await wait_until(func() -> bool: return not _turns.is_empty(), TIMEOUT), "the NPC answers")
+	return _turns.pop_front()
 
 
 func test_the_interact_action_opens_the_conversation_and_esc_closes_it() -> void:

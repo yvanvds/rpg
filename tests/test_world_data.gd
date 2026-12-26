@@ -261,10 +261,11 @@ func test_a_valid_body_loads() -> void:
 
 ## The errors the body [param body] of an otherwise valid human NPC gets, in
 ## the valid fixture's world (its "smock" is chest gear, its "loaf" food).
-func _body_errors(body: Dictionary) -> PackedStringArray:
+func _body_errors(body: Dictionary, age := 40) -> PackedStringArray:
 	var world := _load(VALID_DIR)
 	var npc: Dictionary = world.get_npc("bo").duplicate(true)
 	npc.body = body
+	npc.age = age
 	world._check_body("npcs/bo.json", npc)
 	return world.errors
 
@@ -314,11 +315,27 @@ func test_each_body_problem_is_one_line_naming_the_file() -> void:
 	]))
 
 
+func test_only_an_adult_with_a_flat_chest_may_have_no_top() -> void:
+	var body := _valid_body()
+	body.equipment = {"under_top": null}
+	body.sliders = {"masculinity": 0.9}
+	assert_eq(_body_errors(body), PackedStringArray(), "a flat chest")
+	body.sliders = {"masculinity": -0.5}
+	assert_eq(_body_errors(body), PackedStringArray([
+		"npcs/bo.json: \"body.equipment.under_top\" is empty, but this NPC has a bust, and so always wears a top (leave the slot out for the plain one)",
+	]))
+	body.sliders = {"masculinity": 0.9}
+	assert_eq(_body_errors(body, 15), PackedStringArray([
+		"npcs/bo.json: \"body.equipment.under_top\" is empty, but this NPC is not an adult, and so always wears a top (leave the slot out for the plain one)",
+	]))
+
+
 func test_an_npc_without_underwear_is_refused() -> void:
 	var body := _valid_body()
 	body.equipment = {"under_top": null, "under_bottom": ""}
+	body.sliders = {"masculinity": -1.0}
 	assert_eq(_body_errors(body), PackedStringArray([
-		"npcs/bo.json: \"body.equipment.under_top\" is empty, but an NPC always wears underwear (leave the slot out for the plain set)",
+		"npcs/bo.json: \"body.equipment.under_top\" is empty, but this NPC has a bust, and so always wears a top (leave the slot out for the plain one)",
 		"npcs/bo.json: \"body.equipment.under_bottom\" is empty, but an NPC always wears underwear (leave the slot out for the plain set)",
 	]))
 	body.equipment = {"under_top": "smock"}

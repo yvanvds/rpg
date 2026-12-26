@@ -187,6 +187,22 @@ func test_underwear_comes_off_and_a_save_remembers_it() -> void:
 	assert_true(_pack.is_empty())
 
 
+func test_the_top_is_left_off_when_the_body_has_no_bust() -> void:
+	_equipment.wear_underwear(false)
+	assert_eq(_equipment.worn().keys(), ["under_bottom"], "only the drawers")
+	var again := Equipment.new(_world)
+	again.load_dict(JSON.parse_string(JSON.stringify(_equipment.to_dict())))
+	assert_eq(again.worn().keys(), ["under_bottom"], "after a load too")
+	_pack.add(Item.from_data(_world, "linen_chest_band"))
+	assert_eq(again.equip(_pack, "linen_chest_band"), "", "the player may put one on")
+	for entry: Variant in [null, ""]:
+		var npc := Equipment.from_entries(_world, {"under_top": entry}, false)
+		assert_eq(npc.worn().keys(), ["under_bottom"], "a sheet may say that there is none")
+		assert_not_null(Equipment.from_entries(_world, {"under_top": entry}, true).get_item("under_top"), "but not with a bust")
+	assert_eq(Equipment.from_entries(_world, {"under_top": "linen_chest_band"}, false).get_item("under_top").id,
+			"linen_chest_band", "or name one, on any body")
+
+
 func test_a_save_from_before_there_was_underwear_has_the_plain_set_on() -> void:
 	var old := {"slots": {"chest": Item.from_data(_world, "leather_jerkin").to_dict()}}
 	_equipment.load_dict(old)

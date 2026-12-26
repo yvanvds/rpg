@@ -1,7 +1,8 @@
 extends RefCounted
 ## Where to look at the grounds of the continent (#305; docs/design/world-building.md, "How a
 ## ground is mixed"): one place for each, where it lies all round, and one on the common
-## borders between two. "meadow" is grassland too, where the grass stands high. They are in the list of places of the walk on the continent, and
+## borders between two. "meadow" is grassland too, where the grass stands high, and so are "dry_knoll" and
+## "wet_hollow" (#365). They are in the list of places of the walk on the continent, and
 ## tools/render_grounds.gd takes its pictures there.
 
 ## Before a place's id in the walk: [code]world_walk.tscn -- --at ground_desert[/code].
@@ -11,6 +12,8 @@ const PLACES := {
 	"beach": {"name": "Beach", "at": [-6631, -575], "look": 191.0},
 	"grassland": {"name": "Grassland", "at": [334, 256], "look": 0.0},
 	"meadow": {"name": "Tall Grass over a Valley", "at": [424, 172], "look": 20.0},
+	"dry_knoll": {"name": "Grassland on a Dry Knoll", "at": [-80, 2264], "look": 20.0},
+	"wet_hollow": {"name": "Grassland in a Wet Hollow", "at": [-2160, -2832], "look": 0.0},
 	"plains": {"name": "Dry Plains", "at": [2062, 1606], "look": 60.0},
 	"heath": {"name": "Heath", "at": [-1102, 1926], "look": 0.0},
 	"leaf_wood": {"name": "Floor of a Leaf Wood", "at": [466, 5334], "look": 300.0},

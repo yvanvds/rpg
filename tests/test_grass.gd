@@ -145,6 +145,9 @@ func test_it_stands_only_on_grounds_that_have_grass() -> void:
 	var grounds := {"meadow": {"family": "soil", "grass": 0.5, "afar": [1, 0, 0]}, "rock": {"family": "rock"}}
 	var look := GroundMix.look_of_grass({"painted": grounds, "families": {"rock": {}, "soil": {"warm": [2, 1, 1], "layers": [{"texture": "soil_firm"}, {"texture": "soil_turf", "cover": 0.5}]}}})
 	assert_eq(look.green, Color.RED, "it has the colour of its ground from afar")
+	assert_eq(look.dry, Color.RED, "where it is dry too, unless it says otherwise")
+	grounds.meadow.afar_dry = [0, 0, 1]
+	assert_eq(GroundMix.look_of_grass({"painted": grounds, "families": {"rock": {}, "soil": {}}}).dry, Color.BLUE)
 	assert_eq(look.warm, Vector3(2, 1, 1))
 	assert_eq(look.turf_field, Vector4(0, 1, 0, 0), "and stands where the turf lies, the second layer here")
 
@@ -191,6 +194,16 @@ func test_the_tufts_of_a_ground_are_its_settings() -> void:
 	assert_eq(moor[4], Vector4(1, 0, 0, 0.5))
 	var painted_as: PackedVector4Array = GroundMix.parameters(mix, assets).painted_as
 	assert_eq([painted_as[0].w, painted_as[1].w], [1.0, 0.0], "only under the sward the ground takes on its colour at once")
+	# A sward has some only by the water, which a share below 0 says.
+	mix.painted.meadow.by_water = "wiry"
+	assert_eq(GroundMix.problems(mix, assets), PackedStringArray())
+	var banks := GroundMix.tufts(mix)
+	assert_eq(banks[0].x, -1.0)
+	assert_eq(banks[4], Vector4(1, 0, 0, 0.5))
+	assert_eq(banks.slice(GroundMix.TUFTS_SIZE), got.slice(GroundMix.TUFTS_SIZE), "and the moor is the same")
+	mix.painted.meadow.by_water = "reeds"
+	assert_eq(GroundMix.problems(mix, assets), PackedStringArray(["painted meadow has no known tufts: \"reeds\""]))
+	mix.painted.meadow.by_water = ""
 	mix.painted.moor.tufts = "soft"
 	mix.tufts.wiry.length = 2
 	var problems := Array(GroundMix.problems(mix, assets))
@@ -212,27 +225,55 @@ func test_the_shader_takes_the_tufts_as_they_are_given() -> void:
 		assert_string_contains(tufts, line.replace("%s", "n."))
 
 
-func test_it_is_mostly_short_with_tall_patches_where_it_is_damp() -> void:
+## The share of the meadow with tall grass, between two lines of vertices.
+func _tall(map: GrassMap, from: int, to: int) -> float:
 	var tall := 0
 	var count := 0
-	var by_pond := 0.0
-	var elsewhere := 0.0
-	var pond_count := 0
 	for z in range(0, 100):
-		for x in range(0, SIDE):
+		for x in range(from, to):
 			var at := GrassMap.texel(Vector2i(x, z))
-			if _map.land[at + 3] < 0.5:
-				continue
-			var high := _map.growth[at + 1] / 255.0
-			count += 1
-			tall += int(high > 0.5)
-			if Vector2(x, z).distance_to(POND / SPACING) < 13.0:
-				by_pond += high
-				pond_count += 1
-			else:
-				elsewhere += high
-	assert_between(float(tall) / count, 0.04, 0.35, "of the meadow has tall grass")
-	assert_gt(by_pond / pond_count, 1.5 * elsewhere / (count - pond_count), "more of it round the pond")
+			if map.land[at + 3] >= 0.5:
+				count += 1
+				tall += int(map.growth[at + 1] > 127)
+	return float(tall) / count
+
+
+func test_it_is_mostly_short_with_tall_patches() -> void:
+	assert_between(_tall(_map, 0, SIDE), 0.02, 0.3, "of the meadow has tall grass")
+
+
+## What tools/worldgen/paint.py says of the land, and the ground's shader goes by (#365): in the alpha of the colour map
+## and in the control map. Here dry with stones to the west, damp with loose soil to the east, and nothing between.
+func test_it_goes_by_the_causes_that_the_ground_is_painted_with() -> void:
+	const DRY := 42
+	const DAMP := 84
+	var region := _terrain.data.get_region(Vector2i.ZERO)
+	var control := region.control_map
+	var colour := region.color_map
+	var grass := Terrain3DUtil.enc_base(GroundMix.grounds().find("grassland"))
+	region.control_map = control.duplicate()
+	region.color_map = Image.create_empty(SIDE, SIDE, false, Image.FORMAT_RGBA8)
+	for z in SIDE:
+		for x in SIDE:
+			region.color_map.set_pixel(x, z, Color(1, 1, 1, 0.1 if x < DRY else 0.9 if x >= DAMP else 0.5))
+			# Loose soil and stones, five bits with a sign each: -9 and 12 of 15, or 6 and -3.
+			var gathered := (-9 & 31) << 9 | 12 << 4 if x < DRY else 6 << 9 | (-3 & 31) << 4 if x >= DAMP else 0
+			region.control_map.set_pixel(x, z, Color(Terrain3DUtil.as_float(grass | gathered), 0, 0))
+	_terrain.data.update_maps()
+	var map := _grown()
+	region.control_map = control
+	region.color_map = colour
+	_terrain.data.update_maps()
+	var turf: Vector3 = GroundMix.turf_by_causes()[GroundMix.grounds().find("grassland")]
+	assert_gt(turf.x, 0.0, "the turf of grassland likes the damp")
+	for about: Array in [[20, 0.1, Vector3(-0.8, -0.6, 0.8)], [60, 0.5, Vector3.ZERO], [100, 0.9, Vector3(0.8, 0.4, -0.2)]]:
+		var at := GrassMap.texel(Vector2i(about[0], 85))
+		assert_almost_eq(map.growth[at + 2] / 255.0, about[1], 0.005, "as damp as it is painted")
+		assert_almost_eq(map.lies[at / 2 + 1], turf.dot(about[2]), 0.02, "and as much turf as the shader lays there")
+	var middle := _tall(map, DRY, DAMP)
+	assert_lt(_tall(map, 0, DRY), 0.01, "none is tall where it is dry")
+	assert_gt(_tall(map, DAMP, SIDE), 0.2, "and much where it is damp")
+	assert_almost_eq(middle, _tall(_map, DRY, DAMP), 0.0001, "where nothing is said it is as it was")
 
 
 func test_the_same_seed_gives_the_same_grass() -> void:
@@ -278,14 +319,16 @@ func test_grass_stands_up_to_the_edge_of_a_narrow_brook() -> void:
 	var map := _grown()
 	for z in range(100, 180, 7):
 		for off: float in [0.0, 0.5, 1.0]:
-			var at := GrassMap.texel(Vector2i(50, z / 2)) / 4
-			var there := absf(lerpf(map.across[at], map.across[at + 1], 0.5 + off / SPACING))
+			var at := GrassMap.texel(Vector2i(50, z / 2)) / 2
+			var there := absf(lerpf(map.lies[at], map.lies[at + 2], 0.5 + off / SPACING))
 			assert_almost_eq(there, off / 0.5, 0.06, "%.1f m from its middle" % off)
 		for side: float in [-1.0, 1.0]:
 			var beside := Vector2(BROOK_X + side, z)
 			assert_eq(_at(map, map.growth, beside, 0), 255.0, "and all the grass of the land right beside it")
 			assert_eq(_at(map, map.land, beside, 3), _allowed(beside))
-	assert_eq(_map.across[0], GrassMap.NO_WATER, "a ground without that says there is none")
+	assert_eq(map.grounds[GrassMap.texel(Vector2i(50, 60)) + 3], 1, "rushes may stand there")
+	assert_eq(map.grounds[GrassMap.texel(Vector2i(60, 60)) + 3], 0, "but not farther away")
+	assert_eq(_map.lies[0], GrassMap.NO_WATER, "a ground without that says there is none")
 	region.control_map = control
 	region.color_map = colour
 	_terrain.data.update_maps()
@@ -361,7 +404,7 @@ func test_the_grass_varies_as_the_ground_does() -> void:
 	var ground := FileAccess.get_file_as_string("res://scenes/world/ground_variation.gdshaderinc")
 	var tufts := FileAccess.get_file_as_string("res://scenes/world/grass_tufts.glsl")
 	for line: String in ["return vec2(cos(angle) * at.x - sin(angle) * at.y, sin(angle) * at.x + cos(angle) * at.y);",
-			"return noise_at(turned_by(place, 2.1) / 2300.0);", "return noise_at(turned_by(place, 0.7) / 410.0);",
+			"return smoothstep(0.05, 0.8, -moist);", "return noise_at(turned_by(place, 2.1) / 2300.0);", "return noise_at(turned_by(place, 0.7) / 410.0);",
 			"float turn = clamp(0.6 * hue, -1.0, 1.0);", "return turn < 0.0 ? mix(vec3(1.0), cool, -turn) : mix(vec3(1.0), warm, turn);"]:
 		assert_string_contains(ground, line)
 		assert_string_contains(tufts, line)
@@ -369,6 +412,8 @@ func test_the_grass_varies_as_the_ground_does() -> void:
 	assert_string_contains(ground, "vary_far : hint_range(0.0, 1.0) = %.2f;" % GroundMix.VARY.y)
 	# And the shader of the ground itself, which mixes them with its smaller ones.
 	var code := FileAccess.get_file_as_string("res://scenes/world/ground.gdshader")
+	assert_string_contains(code, "float turn = hue - 0.7 * moist;")
+	assert_string_contains(tufts, "+ 0.15 * n.noise0.y - 0.7 * moist;")
 	for line: String in ["return turned_by(at, 2.4 * index) + fract(vec2(0.7549, 0.5698) * index);", "float t = smoothstep(0.25, 0.75, fract(step));",
 			"return vec2(1.0 - t, t) / sqrt(1.0 - 2.0 * t + 2.0 * t * t);"]:
 		assert_string_contains(ground, line)

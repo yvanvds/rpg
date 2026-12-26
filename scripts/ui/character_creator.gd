@@ -14,7 +14,10 @@ extends Control
 ## - Body and Face: one slider per entry in data/characters/sliders.json, in
 ##   their groups (the face in sub-groups: brows, eyes, nose…), each group
 ##   with Random and Reset. Only the sliders the race has show, each over
-##   the race's range; the full range is allowed: no guard rails;
+##   the race's range; the full range is allowed: no guard rails. At the top of
+##   Body is the underwear: whether its top is on, for anybody (#373). Under Automatic it follows
+##   the body, live: on when it has a bust (CharacterBust). On and Off stay as they are, whatever
+##   the sliders, Randomise and Reset do;
 ## - Skin: age, freckles and moles, scars and body hair, sliders like those;
 ## - Hair: a hairstyle and a beard (HairStyle), each picked from a list
 ##   with "None" first, with Random and Reset; any race may have any;
@@ -34,8 +37,8 @@ extends Control
 ## Back (the footer's safe action, the close knob or Esc) returns to the
 ## main menu and creates nothing: the save on disk is left alone. Confirm,
 ## once the character has a name, starts a new game in a game session
-## (SaveSystem.new_game) with the name in the "player" section and the look
-## in the "appearance" section, and opens the village, where the player is
+## (SaveSystem.new_game) with the name in the "player" section, the look
+## in the "appearance" section and the underwear in "equipment", and opens the village, where the player is
 ## baked to it.
 
 ## Emitted when Confirm starts the game.
@@ -65,6 +68,12 @@ const AS_HAIR := "As the hair"
 const HAIR_KINDS: Array[String] = ["hair", "beard"]
 const HAIR_LABELS := {"hair": "Hairstyle", "beard": "Beard"}
 const NO_HAIR := "None"
+## The choices for the underwear's top.
+const TOP_AUTOMATIC := "Automatic"
+const TOP_ON := "On"
+const TOP_OFF := "Off"
+const TOP_CHOICES: Array[String] = [TOP_AUTOMATIC, TOP_ON, TOP_OFF]
+const TOP_NOTE := "Automatic puts the top on a body with a bust. In the game you can always change it."
 ## The light presets: the hour the preview's sun stands at.
 const LIGHTS := {"Day": 12.5, "Evening": 18.6}
 const DEFAULT_LIGHT := "Day"
@@ -120,6 +129,8 @@ var rng := RandomNumberGenerator.new()
 ## The preview's zoom, 0 (body) to 1 (face), and the turntable's angle.
 var zoom := 0.0
 var yaw := START_YAW
+## Whether the underwear's top is on: one of [constant TOP_CHOICES].
+var top_choice := TOP_AUTOMATIC
 ## The light preset showing.
 var light := DEFAULT_LIGHT
 
@@ -136,6 +147,8 @@ var as_hair_button: Button
 ## its rows ("" for None, first).
 var hair_lists := {}
 var hair_choices := {}
+## Top choice -> its button.
+var top_buttons := {}
 ## Light name -> its button.
 var light_buttons := {}
 var name_edit: LineEdit
@@ -150,6 +163,9 @@ var window: BvWindow
 var _shown_zoom := 0.0
 var _dragging := false
 var _updating := false
+## Whether a slider is held, and whether the body last counted as one with a bust.
+var _sliding := false
+var _has_bust := true
 ## Slider group id -> its section (heading, buttons and rows).
 var _group_sections := {}
 var _clock := PreviewClock.new()
@@ -184,7 +200,7 @@ func _ready() -> void:
 	preview.gui_input.connect(_on_preview_input)
 	_build_view_bar()
 	_build_window()
-	CharacterGear.wear_underwear(model)
+	CharacterGear.wear_underwear(model, false)
 	CharacterAnimations.play(CharacterAnimations.find_player(model), &"idle")
 	set_light(DEFAULT_LIGHT)
 	_sync_controls()
@@ -284,6 +300,20 @@ func reset_hair() -> void:
 	apply()
 
 
+## Chooses whether the underwear's top is on: one of [constant TOP_CHOICES].
+func set_top(choice: String) -> void:
+	if not choice in TOP_CHOICES:
+		return
+	top_choice = choice
+	_sync_controls()
+	_show_top()
+
+
+## Whether the character starts with the top on.
+func wears_top() -> bool:
+	return _has_bust if top_choice == TOP_AUTOMATIC else top_choice == TOP_ON
+
+
 ## Random values for the sliders of [param group] (a slider group id such as
 ## "body" or "face/nose", "face" for every face group), or for every slider,
 ## every colour, the hairstyle and the beard when "".
@@ -325,10 +355,18 @@ func reset_colors() -> void:
 ## camera never lags a new shape.
 func apply() -> void:
 	appearance.apply(model)
+	_show_top()
 	if is_node_ready():
 		_frame(0.0, true)
 		_place_camera()
 	appearance_changed.emit()
+
+
+## Puts the top on the preview or takes it off. While a slider is held it doesn't go on and off
+## round the limit; once it is let go, only the shape counts.
+func _show_top() -> void:
+	_has_bust = CharacterBust.still_has_bust(appearance, _has_bust) if _sliding else CharacterBust.has_bust(appearance)
+	CharacterGear.show_top(model, wears_top())
 
 
 # ---------------------------------------------------------------- the view
@@ -374,9 +412,18 @@ func confirm_problem() -> String:
 
 
 ## What the new game starts from: world.json sections, the "player" with the
-## name and the "appearance".
+## name, the "appearance", and the "equipment", the underwear. A top that is not on is in the pack ("inventory"), so
+## that the player can still put it on.
 func start_state() -> Dictionary:
-	return {"player": {"name": get_character_name()}, "appearance": appearance.to_dict()}
+	var world := get_node("/root/WorldData")
+	var worn := Equipment.new(world)
+	worn.wear_underwear(wears_top())
+	var state := {"player": {"name": get_character_name()}, "appearance": appearance.to_dict(), "equipment": worn.to_dict()}
+	if not wears_top():
+		var pack := Inventory.new()
+		pack.add(Item.from_data(world, Equipment.UNDERWEAR[Equipment.TOP_SLOT]), 1, false)
+		state.inventory = pack.to_dict()
+	return state
 
 
 ## Starts a new game with this character. Returns false (and does nothing)
@@ -540,6 +587,8 @@ func _sliders_panel(tab: int) -> Control:
 	list.name = "Groups"
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(list)
+	if tab == BODY:
+		list.add_child(_underwear_section())
 	var definitions := appearance.definitions
 	for group in definitions.groups:
 		if not String(group.id).begins_with(SLIDER_TABS[tab]):
@@ -552,6 +601,40 @@ func _sliders_panel(tab: int) -> Control:
 		list.add_child(section)
 		_group_sections[group.id] = section
 	return scroll
+
+
+## The underwear, at the top of the Body tab: whether its top is on.
+func _underwear_section() -> Control:
+	var section := VBoxContainer.new()
+	section.name = "Underwear"
+	var heading := Label.new()
+	heading.text = "Underwear"
+	heading.theme_type_variation = UiTokens.TYPE_TITLE_MD
+	section.add_child(heading)
+	var row := HBoxContainer.new()
+	row.name = "Top"
+	section.add_child(row)
+	var label := Label.new()
+	label.text = "Top"
+	label.custom_minimum_size.x = LABEL_WIDTH
+	row.add_child(label)
+	var group := ButtonGroup.new()
+	for choice in TOP_CHOICES:
+		var button := _small_button(choice, UiTokens.TYPE_SMALL_IRON_BUTTON)
+		button.name = choice
+		button.accessibility_name = "Top: " + choice
+		button.toggle_mode = true
+		button.button_group = group
+		button.pressed.connect(set_top.bind(choice))
+		row.add_child(button)
+		top_buttons[choice] = button
+	var note := Label.new()
+	note.name = "Note"
+	note.text = TOP_NOTE
+	note.theme_type_variation = UiTokens.TYPE_FLAVOR
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	section.add_child(note)
+	return section
 
 
 ## The Hair tab: a list of hairstyles and one of beards, side by side,
@@ -704,6 +787,10 @@ func _slider_row(slider: Dictionary) -> Control:
 	control.value_changed.connect(func(value: float) -> void:
 		if not _updating:
 			set_slider(slider.id, value))
+	control.drag_started.connect(func() -> void: _sliding = true)
+	control.drag_ended.connect(func(_changed: bool) -> void:
+		_sliding = false
+		_show_top())
 	row.add_child(control)
 	var value := Label.new()
 	value.name = "Value"
@@ -748,6 +835,8 @@ func _sync_controls() -> void:
 	for kind: String in color_pickers:
 		color_pickers[kind].color = appearance.get_color(kind)
 	as_hair_button.set_pressed_no_signal(not appearance.own_body_hair_color)
+	for choice: String in top_buttons:
+		top_buttons[choice].set_pressed_no_signal(choice == top_choice)
 	_updating = false
 
 

@@ -74,6 +74,8 @@ class _Mesh:
 	# COURSE for each vertex: metres to the sea, metres wide, and deep.
 	var course: PackedFloat32Array
 	var indices: PackedInt32Array
+	# Gives the arrays when they are first needed; not valid if they are there.
+	var read: Callable
 	# Made when the mesh is first asked something: it takes some milliseconds.
 	var triangles: TriangleMesh
 
@@ -125,8 +127,28 @@ func _process(_delta: float) -> void:
 ## wide, and its depth; without them it is far, and its width not known.
 func add_mesh(at: Vector3, bounds: AABB, arrays: Array) -> void:
 	var mesh := _Mesh.new()
+	_fill(mesh, arrays)
+	_add(mesh, at, bounds)
+
+
+## The same for a mesh whose arrays are not read yet: [param read] gives them, when the water there is first
+## asked for.
+func add_later(at: Vector3, bounds: AABB, read: Callable) -> void:
+	var mesh := _Mesh.new()
+	mesh.read = read
+	_add(mesh, at, bounds)
+
+
+func _add(mesh: _Mesh, at: Vector3, bounds: AABB) -> void:
 	mesh.at = at
 	mesh.box = Rect2(at.x + bounds.position.x, at.z + bounds.position.z, bounds.size.x, bounds.size.z)
+	for square in _squares(mesh.box):
+		if square not in _meshes:
+			_meshes[square] = []
+		_meshes[square].append(mesh)
+
+
+static func _fill(mesh: _Mesh, arrays: Array) -> void:
 	mesh.vertices = arrays[Mesh.ARRAY_VERTEX]
 	mesh.flow = arrays[Mesh.ARRAY_TEX_UV]
 	mesh.indices = arrays[Mesh.ARRAY_INDEX]
@@ -134,10 +156,6 @@ func add_mesh(at: Vector3, bounds: AABB, arrays: Array) -> void:
 		mesh.normals = arrays[Mesh.ARRAY_NORMAL]
 	if arrays[Mesh.ARRAY_CUSTOM0] != null:
 		mesh.course = arrays[Mesh.ARRAY_CUSTOM0]
-	for square in _squares(mesh.box):
-		if square not in _meshes:
-			_meshes[square] = []
-		_meshes[square].append(mesh)
 
 
 ## The water at the x and z of [param place], whatever its y is, or null where the ground
@@ -267,6 +285,8 @@ func _fresh(place: Vector3) -> Water:
 
 
 static func _index(mesh: _Mesh) -> void:
+	if mesh.read.is_valid():
+		_fill(mesh, mesh.read.call())
 	var corners := PackedVector3Array()
 	corners.resize(mesh.indices.size())
 	for i in mesh.indices.size():

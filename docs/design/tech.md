@@ -16,6 +16,11 @@ The engine, the tools and their versions.
   [Ambition and hardware](art-direction.md#ambition-and-hardware)). 3D is drawn with 4× MSAA by default
   (#203), because the procedural hair's strands are cut out by alpha to
   coverage; the player can change it ([Anti-aliasing](settings.md#anti-aliasing)).
+- **Jolt Physics** (#371; `physics/3d/physics_engine`), which Godot brings along. With Godot Physics the player's cylinder sank some
+  centimetres into the sides of a narrow gully, or between two stones, and could not move any more, nor jump, mostly far from the middle of
+  the world. With Jolt that didn't happen in any of our tests, and on the
+  continent a physics step's scripts take 0.15 ms instead of 0.35. Jolt reserves some 45 MB of memory for itself, of which it used next to nothing there. For Jolt the rim of a cylinder is a bit round, so the player goes 6 cm onto a step at
+  once (`Player.STEP_ONTO`).
 - **Frames between the physics steps** (#354): the physics goes on 60 times a second, and
   a frame shows whatever moves with it between its last two steps, by Godot's physics
   interpolation (`physics/common/physics_interpolation`). Without it the world judders at

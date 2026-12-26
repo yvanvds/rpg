@@ -12,7 +12,7 @@ extends RefCounted
 ## (CharacterAnimations.BASE_BODY_SCENE) wearing the gear of its equipment
 ## (CharacterGear, in each item's colours), shaped to the body's
 ## CharacterAppearance and baked with its gear (CharacterAppearance.bake). It always
-## has underwear on: the plain set where its equipment has none.
+## has underwear on: the plain set where its equipment has none, the top only if it has a bust ([method wears_top]).
 ## An NPC without one (or whose body cannot be read) gets the KayKit
 ## Adventurers stand-in its "model" names, with the weapons and shields the
 ## model comes holding hidden. A base-body NPC carries a weapon only when
@@ -24,6 +24,8 @@ const MODEL_DIR := "res://assets/kaykit_adventurers"
 const DEFAULT_MODEL := "Knight"
 ## The name of the built model, under its parent.
 const MODEL_NAME := "Model"
+## From this age on an NPC, of whatever race, is an adult.
+const ADULT_AGE := 18
 
 
 ## Whether [param sheet] puts its NPC on the base body: it has a "body".
@@ -40,11 +42,17 @@ static func appearance(sheet: Dictionary) -> CharacterAppearance:
 	return CharacterAppearance.from_dict(sheet.body)
 
 
+## Whether the NPC of [param sheet] has a top on where its sheet names none: when its body, shaped to [param looks]
+## (its [method appearance]), has a bust (CharacterBust), and always when it is not an adult or cannot be read (#373).
+static func wears_top(sheet: Dictionary, looks: CharacterAppearance) -> bool:
+	return looks == null or float(sheet.get("age", 0)) < ADULT_AGE or CharacterBust.has_bust(looks)
+
+
 ## The equipment of [param sheet]'s body, its items from [param world]: only
 ## underwear when it has none.
 static func equipment(sheet: Dictionary, world: Object) -> Equipment:
 	var slots: Variant = sheet.body.get("equipment", {}) if has_body(sheet) else {}
-	return Equipment.from_entries(world, slots if slots is Dictionary else {})
+	return Equipment.from_entries(world, slots if slots is Dictionary else {}, wears_top(sheet, appearance(sheet)))
 
 
 ## The KayKit model file of [param sheet]'s "model" (or the default).
@@ -68,7 +76,7 @@ static func build(sheet: Dictionary, worn: Equipment, parent: Node) -> Node3D:
 		parent.add_child(model)
 		if worn != null:
 			_wear(model, worn)
-		CharacterGear.wear_underwear(model)
+		CharacterGear.wear_underwear(model, wears_top(sheet, looks))
 		if looks.bake(model):
 			return model
 		model.free()

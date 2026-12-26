@@ -34,7 +34,7 @@ var _updating := false
 
 func _ready() -> void:
 	_rng.seed = random_seed
-	CharacterGear.wear_underwear(model)
+	CharacterGear.wear_underwear(model, false)
 	_build_window()
 	_play(&"idle")
 	apply()
@@ -77,6 +77,7 @@ func use_appearance(looks: CharacterAppearance) -> void:
 
 func apply() -> void:
 	appearance.apply(model)
+	CharacterGear.show_top(model, CharacterBust.has_bust(appearance))
 	appearance_changed.emit()
 
 

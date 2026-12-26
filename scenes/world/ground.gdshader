@@ -52,6 +52,8 @@ const int MAX_LAYERS_EACH = 12;
 // lies only in the water of a river or a lake (tools/worldgen/beds.py).
 uniform vec4 painted_as[MAX_PAINTED];
 uniform vec4 painted_afar[MAX_PAINTED];
+// Its colour from afar where the land is dry.
+uniform vec4 painted_dry[MAX_PAINTED];
 // Of each family: its first layer, how many it has, how much its colours lie in bands (as
 // in rock) and how many metres thick those are.
 uniform vec4 family_layers[MAX_FAMILIES];
@@ -89,7 +91,8 @@ uniform vec3 wet = vec3(0.52, 0.48, 0.45);
 // From where to where the ground takes on its colour from afar, in metres.
 uniform vec2 afar = vec2(18.0, 130.0);
 // The same for the grounds that grass covers (GrassField): nearer, for it ends sooner. In z how
-// much of that colour shines through between its blades, from the very start.
+// much of that colour shines through between its blades, from the very start; less where it is dry, for
+// there it stands thin.
 uniform vec3 afar_with_grass = vec3(18.0, 130.0, 0.0);
 group_uniforms;
 
@@ -494,7 +497,6 @@ void fragment() {
 	vec2 land = vec2(0.0);
 	mat4 far_colour = mat4(0.0);
 	vec2 seen_afar = vec2(smoothstep(afar.x, afar.y, away), smoothstep(afar_with_grass.x, afar_with_grass.y, away));
-	seen_afar.y = mix(afar_with_grass.z, 1.0, seen_afar.y);
 	for (int i = 0; i < 4; i++) {
 		ivec3 index = get_index_coord(corner + vec2(float(i & 1), float(i >> 1)));
 		if (index.z < 0) {
@@ -505,6 +507,10 @@ void fragment() {
 			tint += COLOR_MAP * shares[i];
 			continue;
 		}
+		vec4 look = texelFetch(_color_maps, index, 0);
+		tint += look * shares[i];
+		float dry = dry_of(2.0 * look.a - 1.0);
+		float between_blades = mix(afar_with_grass.z * (1.0 - 0.7 * dry), 1.0, seen_afar.y);
 		uint control = floatBitsToUint(texelFetch(_control_maps, index, 0).r);
 		float upper = float(control >> 14u & 0xFFu) / 255.0;
 		uvec2 ids = uvec2(control >> 27u & 0x1Fu, control >> 22u & 0x1Fu);
@@ -522,11 +528,10 @@ void fragment() {
 			here *= parts[j] * (painted_afar[ids[j]].w > 0.0 ? in_water.y : in_water.x);
 			painted += here;
 			bare += here * as.y;
-			float strength = as.z * (as.w > 0.0 ? seen_afar.y : seen_afar.x);
-			vec3 colour = painted_afar[ids[j]].rgb * strength;
+			float strength = as.z * (as.w > 0.0 ? between_blades : seen_afar.x);
+			vec3 colour = mix(painted_afar[ids[j]].rgb, painted_dry[ids[j]].rgb, dry) * strength;
 			far_colour += mat4(here * colour.r, here * colour.g, here * colour.b, here * strength);
 		}
-		tint += texelFetch(_color_maps, index, 0) * shares[i];
 		// Two numbers of five bits with a sign.
 		land += vec2(ivec2(int(control << 18u) >> 27, int(control << 23u) >> 27)) * shares[i] / 15.0;
 	}
