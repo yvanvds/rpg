@@ -276,7 +276,7 @@ SECONDS = {
     "tests/test_npc_bodies_village.gd": 4,
     "tests/test_penance_village.gd": 4,
     "tests/test_player_controller.gd": 20,
-    "tests/test_player_swimming.gd": 30,
+    "tests/test_player_swimming.gd": 41,
     "tests/test_quests_village.gd": 11,
     "tests/test_run_tests_py.gd": 15,
     "tests/test_save_game.gd": 10,

@@ -65,14 +65,12 @@ var _wait := OS.low_processor_usage_mode_sleep_usec
 
 
 func before_all() -> void:
-	Engine.physics_ticks_per_second = _ticks * FAST
-	Engine.time_scale = FAST
+	_run_at(FAST)
 	Engine.max_fps = 0
 
 
 func after_all() -> void:
-	Engine.physics_ticks_per_second = _ticks
-	Engine.time_scale = 1.0
+	_run_at(1)
 	Engine.max_fps = _max_fps
 
 
@@ -107,7 +105,14 @@ func after_each() -> void:
 	for action in ACTIONS:
 		Input.action_release(action)
 	OS.low_processor_usage_mode_sleep_usec = _wait
+	_run_at(FAST)
 	get_node("/root/GameSettings").reset()
+
+
+## Runs the game [param times] as fast, in steps as long as they always are.
+func _run_at(times: int) -> void:
+	Engine.physics_ticks_per_second = _ticks * times
+	Engine.time_scale = times
 
 
 func _add(over: Rect2, flow: Vector2) -> void:
@@ -501,6 +506,41 @@ func test_nor_when_the_mouse_turns_it_between_two_steps() -> void:
 		assert_eq(crossed, 4, "once for each way, " + how)
 		assert_gt(nearest, Player.CAMERA_CUT - 0.0002, "metres from the surface, " + how)
 		assert_lt(seen.most, 0.3, "metres in a step, " + how)
+	# The signal has to be done before its node goes.
+	await get_tree().process_frame
+
+
+## On its way through the camera would be above the surface looking down and below it looking up.
+## Once through it stays there, also when the mouse is so fast that each frame looks the other
+## way (#363). Without that it went back and forth, from about 240 degrees per second.
+func test_nor_does_a_fast_mouse_take_it_back_through() -> void:
+	move_child(_water, -1)
+	var camera: Camera3D = _player.get_node(^"%Camera3D")
+	var last := LastOfFrame.new()
+	add_child_autofree(last)
+	await _put(Vector3(0, -1.3, -40))
+	# As fast as one plays, for enough frames in the 0.6 s that it is on its way.
+	_run_at(1)
+	OS.low_processor_usage_mode_sleep_usec = SHORT_WAIT
+	var under := false
+	var looks_up := false
+	for doing: StringName in [&"dive", &"jump"]:
+		_hold([doing])
+		var goal := 1.0 if doing == &"dive" else 0.0
+		var crossed := 0
+		var gone := 0.0
+		while gone < 0.5 or (_player._camera_under != goal and gone < MOST_SEC):
+			await get_tree().process_frame
+			gone += get_process_delta_time()
+			looks_up = not looks_up
+			var pitch := deg_to_rad(20.0 if looks_up else -60.0)
+			_player.rotate_camera(Vector2(0, (_player.camera_pitch - pitch) / _player.mouse_sensitivity))
+			await last.processed
+			var is_under := camera.global_position.y < 0.0
+			crossed += int(is_under != under)
+			under = is_under
+		assert_eq(_player._camera_under, goal, "the camera is through after %.1f s of %s" % [gone, doing])
+		assert_eq(crossed, 1, "once through the surface with %s" % doing)
 	# The signal has to be done before its node goes.
 	await get_tree().process_frame
 
