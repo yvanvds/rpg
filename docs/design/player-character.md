@@ -290,11 +290,13 @@ an NPC of another race (Fizzwick, a gnome) is still a KayKit character (see
     (the name, at most 32 characters, and the race: human, elf or dwarf),
     **Body** and **Face** (one brass range slider per entry in
     `sliders.json`, under its group's heading, the face in its
-    sub-groups; each group has Random and Reset), **Hair** (#43: a list of
+    sub-groups; each group has Random and Reset), **Skin** (#360: sliders
+    too, for [age, freckles, moles, scars and body hair](#freckles-scars-body-hair-and-age)),
+    **Hair** (#43: a list of
     the hairstyles and one of the beards, side by side, each a `BvList`
     with **None** first; any race may wear any; Random and Reset) and
     **Colours** (skin,
-    eyes and hair, each a colour picker for any colour and a row of
+    eyes, hair and body hair, which is as the hair until it gets a colour of its own, each a colour picker for any colour and a row of
     swatches: the skin shades, eye colours and hair colours
     `CharacterAppearance.random` picks from; Random and Reset). Under the
     tabs, Randomise all and Reset all (every slider, the colours, the
@@ -401,6 +403,31 @@ by [`CharacterSkin`](../../scripts/characters/character_skin.gd) (#301), per ins
 - **Traces of the world** are four amounts from 0 to 1: wet, mud, sunburn and red with cold. The shader draws all
   four; so far only wet skin is used by the game. They are not saved.
 - **A swimmer comes out of the water wet**, and dries in patches in about a minute. Wading doesn't wet the skin.
+
+### Freckles, scars, body hair and age
+
+Decided in #360. They are sliders in [`sliders.json`](../../data/characters/sliders.json), like those of the body, with
+`"skin": true` in place of the shapes they drive, so they are saved, checked, randomised and reset like the others, and
+an NPC's sheet sets them in its `body`. All go from 0 to 1 and are 0 by default: **an old save, and a sheet that
+says nothing, has the unmarked skin of a young adult**, as before.
+
+- **Age** (`age`): lines on the forehead, round the eyes and from the nose past the mouth, bags under the eyes, rings and
+  cords on the neck, spots, coarser pores, and bones and sinews that show more. It changes the skin, not the shape of
+  the face, and not the colour of the hair.
+- **Freckles** on the face and on the body apart (`freckles_face`, `freckles_body`), most on the nose, cheeks and shoulders.
+- **Moles** (`moles`), up to about 55, and which ones (`moles_where`), so that two people with as many have them in other
+  places.
+- **Eleven scars**, each with its place and a slider of its own for how clear it is, from faded to just healed:
+  through the left brow, across the nose, on the right cheek, from lip to chin, on the throat, claws on the left shoulder,
+  on the belly, on the back, on the right forearm, a burn on the left hand, and on the right shin (`scar_brow` to
+  `scar_shin`).
+- **Body hair** on chest and belly, arms and legs (`body_hair_chest`, `body_hair_arms`, `body_hair_legs`), for anyone. Its colour is
+  that of the hair, whatever that becomes, unless `body_hair_color` gives it its own (`""` is as the hair).
+- **What linen underwear covers has none of the hair, freckles or moles**, also when it is taken off.
+- **Random is not even here**: a slider with `odds` is above 0 only that often, and then more often a little than much,
+  so most people have a mole or two, some have freckles, and few have a scar.
+
+The village's NPCs don't have any yet. Whether they get some is up to the owner.
 
 ## Movement and liveliness
 

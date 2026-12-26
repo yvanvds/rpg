@@ -1,4 +1,4 @@
-"""Builds the skin of the base body (docs/design/art-direction.md, "Painterly character materials"), six
+"""Builds the skin of the base body (docs/design/art-direction.md, "Painterly character materials"), ten
 textures beside it in assets/characters/base_body/, which scenes/characters/painterly_skin.gdshader puts together:
 
     tools/blender/run.sh tools/blender/build_skin.py [--only skin] [--force] [--out DIR]
@@ -16,15 +16,21 @@ textures beside it in assets/characters/base_body/, which scenes/characters/pain
 - skin_masks.png: how light each place is for those muscles (red) and bones (green), blood (blue) and how
   thin the skin is, where light comes through (alpha).
 - skin_detail.png: a tile of skin from very near, that repeats: furrows and pores.
+- What one character has and another has not (skin_marks.py), of which the game shows what each has:
+  skin_marks.png, red the freckles, green the moles and the scars; skin_hair.png the body hair, without the head (HAIR_PART); skin_where.png, which is
+  small and is not smoothed, red which mole is near, green which scar, blue where hair grows and what is the face; and
+  skin_age.png, of the head alone (AGE_PART), the slopes of an old face's lines (red and green), how light they are
+  (blue) and its spots (alpha).
 
 All of what is made here, and not taken from the skins, is made in space (skin_surface.py), so it has no seams.
 
-The six are one asset, "skin", in tools/asset_manifest.json. It reads the body from base_body.glb, so it runs
+The ten are one asset, "skin", in tools/asset_manifest.json. It reads the body from base_body.glb, so it runs
 after tools/blender/build_base_body.py. The skins are in the CC0 MakeHuman system assets pack; see
 docs/design/tech.md.
 """
 
 import argparse
+import copy
 import os
 import sys
 
@@ -35,11 +41,13 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import asset_manifest  # noqa: E402
 import build_base_body as body  # noqa: E402
 import skin_form  # noqa: E402
+import skin_marks  # noqa: E402
 import skin_surface  # noqa: E402
 
 PROG = "build_skin.py"
 ASSET_ID = "skin"
-FILES = ("skin_albedo.webp", "skin_normal.webp", "skin_surface.webp", "skin_form.png", "skin_masks.png", "skin_detail.png")
+FILES = ("skin_albedo.webp", "skin_normal.webp", "skin_surface.webp", "skin_form.png", "skin_masks.png", "skin_detail.png",
+         "skin_marks.png", "skin_hair.png", "skin_where.png", "skin_age.png")
 WEBP_QUALITY = 92
 # The mean of these two, so it is neither male nor female.
 SKIN_TEXTURES = [
@@ -53,6 +61,14 @@ FORM_SIZE = 1024
 FORM_MARGIN = 12
 # The steepest slope that skin_form.png holds: FORM_STEEPEST in painterly_skin.gdshader.
 FORM_STEEPEST = 0.6
+# A pixel of skin_where.png is this many of the marks' wide.
+WHERE_STEP = 4
+# The part of the texture that skin_age.png shows, as shares: (left, top, right, bottom); age_part in the shader.
+AGE_PART = (0.63, 0.16, 1.0, 0.86)
+AGE_SIZE = 1024
+# The same for skin_hair.png, which is all but the head: hair_part.
+HAIR_PART = (0.0, 0.10, 0.66, 1.0)
+HAIR_SIZE = 2048
 # Linear, over the skin's islands: that of the texture it had until #317.
 MEAN_COLOUR = numpy.array([0.69207, 0.35272, 0.21788])
 
@@ -262,10 +278,55 @@ def build_form(surface, paths):
     body.write_png(paths[1], filled(pixels.image(masks), pixels.inside))
 
 
+def part_of(surface, part, size):
+    """The form of the skin on a texture of its own, of [size], which shows [part] of the others."""
+    left, top, right, bottom = part
+    uv = (surface.uv - (left, top)) / (right - left, bottom - top)
+    within = ((uv > 0.0) & (uv < 1.0)).all(axis=(1, 2))
+    some = copy.copy(surface)
+    some.corners, some.uv = surface.corners[within], uv[within]
+    return skin_form.Form(skin_surface.Pixels(some, size, FORM_MARGIN), body.PLAIN)
+
+
+def build_marks(form, paths):
+    """Freckles, moles, scars and body hair."""
+    pixels = form.pixels
+    marks = skin_marks.Marks(form, noise)
+    nothing = numpy.zeros_like(marks.freckles)
+    body.write_png(paths[0], opaque(pixels.image(numpy.stack([marks.freckles, marks.raised, nothing], axis=-1))))
+    where = numpy.stack([numpy.where(marks.mole > 0.0, 1.0 + marks.mole * 253.0, 0.0), marks.scar, marks.region], axis=-1) / 255.0
+    middle = WHERE_STEP // 2
+    body.write_png(paths[1], opaque(pixels.image(where)[middle::WHERE_STEP, middle::WHERE_STEP]))
+
+
+def build_hair(surface, path):
+    """The body hair, on a texture without the head, so that a hair is a little finer."""
+    form = part_of(surface, HAIR_PART, HAIR_SIZE)
+    hair = skin_marks.Marks(form, noise, HAIR_PART).hair()
+    nothing = numpy.zeros_like(hair)
+    body.write_png(path, opaque(form.pixels.image(numpy.stack([hair, nothing, nothing], axis=-1))))
+
+
+def build_age(surface, path):
+    """The lines of an old face, on a texture of the head alone."""
+    form = part_of(surface, AGE_PART, AGE_SIZE)
+    pixels = form.pixels
+    age = skin_marks.Age(form, noise)
+    slopes = numpy.clip(pixels.slopes(age.relief) / FORM_STEEPEST, -1.0, 1.0) * 0.5 + 0.5
+    picture = numpy.concatenate([slopes, form.shade(age.relief, 6.0, 0.0011)[:, None], age.spots[:, None]], axis=-1)
+    body.write_png(path, filled(pixels.image(picture), pixels.inside))
+
+
+def opaque(rgb):
+    return numpy.concatenate([rgb, numpy.ones_like(rgb[..., :1])], axis=-1)
+
+
 def build(paths):
     surface = skin_surface.Body(os.path.join(body.DEFAULT_OUT, "base_body.glb"))
     build_detail(paths[5])
     build_form(surface, paths[3:5])
+    build_hair(surface, paths[7])
+    build_age(surface, paths[9])
 
     skins = [body.load_rgba(body.asset_path(path), SKIN_SIZE)[..., :3] for path in SKIN_TEXTURES]
     skin = sum(skins) / len(skins)
@@ -291,6 +352,7 @@ def build(paths):
 
     form = skin_form.Form(pixels, body.PLAIN)
     tone = skin_form.Tone(form)
+    build_marks(form, [paths[6], paths[8]])
 
     colour = calm(skin)
     grey = luminance(colour.astype(numpy.float32))[..., None]

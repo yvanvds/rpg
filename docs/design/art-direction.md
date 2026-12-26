@@ -383,7 +383,7 @@ says what else is meant for it. Characters, props and foliage follow
 
 Decided in #301: a body to look at from near, on which pores, bones and muscles show, and which is still
 painterly, a little calmer and richer than a photograph. The owner has not judged its look yet.
-[`painterly_skin.gdshader`](../../scenes/characters/painterly_skin.gdshader) puts it together from six textures of
+[`painterly_skin.gdshader`](../../scenes/characters/painterly_skin.gdshader) puts it together from ten textures of
 [`tools/blender/build_skin.py`](../../tools/blender/build_skin.py), in `assets/characters/base_body/`:
 
 - **Colour** varies over the body: redder where blood shows (nose, cheeks, ears, knuckles, elbows, knees, toes), faint
@@ -400,6 +400,14 @@ painterly, a little calmer and richer than a photograph. The owner has not judge
   ([`skin_surface.py`](../../tools/blender/skin_surface.py)) and not on the texture, so both sides of a seam are the same
   place. The MakeHuman skins themselves are painted differently on both sides of a seam, which showed as a
   light line down a bare back; `matched()` makes the two sides alike.
+- **What one has and another has not** (#360,
+  [the choices](player-character.md#freckles-scars-body-hair-and-age)) is drawn once for all, by
+  [`skin_marks.py`](../../tools/blender/skin_marks.py), in space too: every freckle, hair and mole has a rank, and a slider
+  lets them up one after the other, so nothing moves over the skin. Scars are cuts with a slope of their own. A hair is
+  drawn along the skin, the way it lies there. Past 5 m hair is only a shade, and past 20 m (10 m without skin
+  detail) freckles, moles and scars are not drawn. Someone who has none of it costs next to nothing more.
+- **Old skin is sculpted in numbers** as well. MakeHuman has old skins, but all of them have the wrinkles of the same
+  photograph, so they are not used.
 - **No scans**: the only pictures in it are the CC0 MakeHuman skins that were there already.
 
 **What it costs**: the graphics card's time for a picture of 1920 × 1080 with 20 people in underwear, with the sun
@@ -415,10 +423,22 @@ At 24 m the difference is about 0.01 ms. The textures take 19 MB instead of 16, 
 costs little, and the [setting](settings.md) that turns the detail off saves little too: on the Low preset most is
 saved by leaving out the light under the skin.
 
+The same with [freckles, moles, scars, hair and age](player-character.md#freckles-scars-body-hair-and-age) (#360),
+measured in one run on 2026-12-26 (the least of 24 rounds, by turns; the card ran at about 1.9 GHz, so compare these
+only with each other):
+
+| | Before | Nobody has any | All have some | All, skin detail off |
+|---|---|---|---|---|
+| 20 people, from 4 m | 1.53 | 1.57 | 1.61 | 1.62 |
+| The same, close by | 2.42 | 2.44 | 2.52 | 2.49 |
+| The same, at 24 m | 0.62 | 0.63 | 0.64 | 0.63 |
+
+Differences of 0.02 or less are noise. The four new textures take 7.7 MB, so all ten take 27 MB, once for all characters.
+
 **Pictures** of people of every race, thin, strong and heavy, light and dark, dry or wet:
 
 ```sh
-xvfb-run -a godot --path . -s tools/render_skin.gd -- --out DIR        # and --wet 1, --detail low
+xvfb-run -a godot --path . -s tools/render_skin.gd -- --out DIR        # and --wet 1, --detail low, --marks no
 ```
 
 **Still wrong** (2026-12-26):
@@ -429,6 +449,11 @@ xvfb-run -a godot --path . -s tools/render_skin.gd -- --out DIR        # and --w
   its MakeHuman skin.
 - The form is light and shade, so it doesn't change the outline: a strong arm seen against the sky is as smooth as before.
 - Muscles don't tense or move with a pose.
+- Hair on the body is painted: it doesn't stand out from the outline of an arm, and on the darkest skin dark hair hardly shows.
+- Freckles, moles, scars and the lines of age are for near by. At the distance of play little of them is left: some
+  shade of the hair, and the lines beside the mouth.
+- Age changes only the skin: no sunken cheeks or sagging jaw, and the eyebrows stay dark over grey hair.
+- A scar through the eyebrow doesn't part its hair.
 - Skin gets wet, but hair, beards and clothes stay dry.
 
 ## The painterly light

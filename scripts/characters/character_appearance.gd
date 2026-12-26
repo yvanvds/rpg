@@ -3,7 +3,8 @@ extends RefCounted
 ## How one character looks (docs/design/player-character.md): a race
 ## (CharacterRaces), the body and face slider values (CharacterSliders), a
 ## skin colour, an eye colour, a hairstyle, a beard and a hair colour
-## (HairStyle, CharacterHair).
+## (HairStyle, CharacterHair), and the colour of its body hair. Age, freckles,
+## moles, scars and body hair are sliders too (CharacterSkin).
 ##
 ## [codeblock]
 ## var looks := CharacterAppearance.from_dict(saved)
@@ -98,6 +99,10 @@ var hair := ""
 ## The beard's id (HairStyle, kind "beard"); "" for none.
 var beard := ""
 var hair_color := Color.html(DEFAULT_HAIR_COLOR)
+## Whether the body hair has a colour of its own, [member body_hair_color].
+## If not, it is as the hair ([method get_color]).
+var own_body_hair_color := false
+var body_hair_color := Color.html(DEFAULT_HAIR_COLOR)
 ## The slider definitions this appearance is checked against.
 var definitions: CharacterSliders
 ## The races this appearance is checked against.
@@ -170,6 +175,7 @@ func to_dict() -> Dictionary:
 		"hair": hair,
 		"beard": beard,
 		"hair_color": "#" + hair_color.to_html(false),
+		"body_hair_color": "#" + body_hair_color.to_html(false) if own_body_hair_color else "",
 	}
 
 
@@ -192,6 +198,8 @@ static func from_dict(data: Variant, slider_definitions: CharacterSliders = null
 	looks.hair = HairStyle.canonical_id(data.get("hair", ""))
 	looks.beard = HairStyle.canonical_id(data.get("beard", ""))
 	looks.hair_color = Color.html(data.get("hair_color", DEFAULT_HAIR_COLOR))
+	if data.get("body_hair_color", "") != "":
+		looks.set_color("body_hair", Color.html(data.body_hair_color))
 	return looks
 
 
@@ -222,6 +230,9 @@ static func dict_problem(data: Variant, slider_definitions: CharacterSliders = n
 			return "\"%s\" must be \"\" or one of %s" % [kind, ", ".join(HairStyle.ids(kind))]
 	if data.has("hair_color") and (not data.hair_color is String or not Color.html_is_valid(data.hair_color)):
 		return "\"hair_color\" must be a colour such as \"#4a3324\""
+	var body_hair: Variant = data.get("body_hair_color", "")
+	if not body_hair is String or (body_hair != "" and not Color.html_is_valid(body_hair)):
+		return "\"body_hair_color\" must be \"\" (as the hair) or a colour such as \"#4a3324\""
 	return ""
 
 
@@ -249,7 +260,7 @@ static func _number(value: float) -> String:
 
 
 ## An appearance of race [param race_id] with every slider it has at a
-## random value in the race's range, and a random skin, eye and hair colour.
+## random value in the race's range ([method randomize_sliders]), and a random skin, eye and hair colour.
 static func random(rng: RandomNumberGenerator, race_id := DEFAULT_RACE,
 		slider_definitions: CharacterSliders = null, race_definitions: CharacterRaces = null) -> CharacterAppearance:
 	var looks := CharacterAppearance.new(slider_definitions, race_definitions)
@@ -267,12 +278,17 @@ static func in_group(slider: Dictionary, group: String) -> bool:
 
 
 ## Sets every slider of [param group] (every slider when "") that the race
-## has to a random value anywhere in the race's range.
+## has to a random value anywhere in the race's range. One with "odds" is
+## more often at its lowest than not, or a little above it: not everyone has
+## scars.
 func randomize_sliders(rng: RandomNumberGenerator, group := "") -> void:
 	for slider in definitions.sliders:
 		if in_group(slider, group) and races.applies(race, slider.id):
 			var span := races.slider_range(race, slider.id)
-			sliders[slider.id] = rng.randf_range(span[0], span[1])
+			var share := rng.randf()
+			if slider.has("odds"):
+				share = share * share if rng.randf() < slider.odds else 0.0
+			sliders[slider.id] = lerpf(span[0], span[1], share)
 
 
 ## Puts every slider of [param group] (every slider when "") back at the
@@ -297,15 +313,18 @@ func is_preset() -> bool:
 
 ## A random skin colour (between the [constant SKIN_RANGE] shades), eye
 ## colour ([constant EYE_COLORS]) and hair colour ([constant HAIR_COLORS]).
+## The body hair is as the hair.
 func randomize_colors(rng: RandomNumberGenerator) -> void:
 	var shade := rng.randf() * (SKIN_RANGE.size() - 1)
 	var step := mini(int(shade), SKIN_RANGE.size() - 2)
 	set_color("skin", Color.html(SKIN_RANGE[step]).lerp(Color.html(SKIN_RANGE[step + 1]), shade - step))
 	eye_color = Color.html(EYE_COLORS[rng.randi_range(0, EYE_COLORS.size() - 1)])
 	hair_color = Color.html(HAIR_COLORS[rng.randi_range(0, HAIR_COLORS.size() - 1)])
+	reset_body_hair_color()
 
 
-## Colour [param kind]: "skin", "eye" or "hair".
+## Colour [param kind]: "skin", "eye", "hair" or "body_hair", which is the
+## hair's when it has none of its own.
 func get_color(kind: String) -> Color:
 	match kind:
 		"skin":
@@ -314,11 +333,13 @@ func get_color(kind: String) -> Color:
 			return eye_color
 		"hair":
 			return hair_color
+		"body_hair":
+			return body_hair_color if own_body_hair_color else hair_color
 	push_error("CharacterAppearance: unknown colour \"%s\"" % kind)
 	return skin_color
 
 
-## Sets colour [param kind] ("skin", "eye" or "hair") to [param color], at
+## Sets colour [param kind] ("skin", "eye", "hair" or "body_hair") to [param color], at
 ## the precision a save keeps (8 bits a channel, no alpha), so the look a
 ## save gives back is this one exactly.
 func set_color(kind: String, color: Color) -> void:
@@ -330,8 +351,17 @@ func set_color(kind: String, color: Color) -> void:
 			eye_color = kept
 		"hair":
 			hair_color = kept
+		"body_hair":
+			own_body_hair_color = true
+			body_hair_color = kept
 		_:
 			push_error("CharacterAppearance: unknown colour \"%s\"" % kind)
+
+
+## Gives the body hair the colour of the hair.
+func reset_body_hair_color() -> void:
+	own_body_hair_color = false
+	body_hair_color = Color.html(DEFAULT_HAIR_COLOR)
 
 
 ## A random hairstyle, and a beard or none, each with even odds: the
@@ -349,15 +379,16 @@ func reset_hair() -> void:
 	beard = ""
 
 
-## The default skin, eye and hair colours.
+## The default skin, eye and hair colours, and body hair as the hair.
 func reset_colors() -> void:
 	skin_color = Color.html(DEFAULT_SKIN_COLOR)
 	eye_color = Color.html(DEFAULT_EYE_COLOR)
 	hair_color = Color.html(DEFAULT_HAIR_COLOR)
+	reset_body_hair_color()
 
 
-## The colours the creator offers for [param which] ("skin", "eye" or
-## "hair"), as Colors.
+## The colours the creator offers for [param which] ("skin", "eye",
+## "hair" or "body_hair"), as Colors.
 static func swatches(which: String) -> PackedColorArray:
 	var hexes: Array[String] = []
 	match which:
@@ -365,7 +396,7 @@ static func swatches(which: String) -> PackedColorArray:
 			hexes = SKIN_RANGE
 		"eye":
 			hexes = EYE_COLORS
-		"hair":
+		"hair", "body_hair":
 			hexes = HAIR_COLORS
 	var colors := PackedColorArray()
 	for hex in hexes:
@@ -387,7 +418,7 @@ func shape_weights() -> Dictionary:
 ## blend-shape weights, the joints (and the skeleton's ToeGround, which
 ## keeps the feet and the toes out of the ground, #159, #164, and smaller
 ## planted feet on it, #168), the head
-## size, the skin colour, the muscles and bones that show through the skin (CharacterSkin) and the eye
+## size, the skin colour, what shows on the skin (CharacterSkin) and the eye
 ## colour, and puts on the hairstyle and the beard
 ## (CharacterHair) in the hair colour: their blend shapes take the same
 ## weights. Gear it wears
@@ -416,6 +447,7 @@ func apply(model: Node) -> bool:
 		elif mesh.name == EYE_MESH:
 			mesh.set_instance_shader_parameter(EYE_COLOR_PARAMETER, eye_color)
 	CharacterSkin.set_form(skeleton, self)
+	CharacterSkin.set_marks(skeleton, self)
 	_fit_skeleton(skeleton, meshes, weights)
 	_fit_toe_ground(skeleton, meshes, weights)
 	var bone_scale := 1.0

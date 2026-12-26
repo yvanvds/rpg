@@ -15,10 +15,12 @@ extends Control
 ##   their groups (the face in sub-groups: brows, eyes, nose…), each group
 ##   with Random and Reset. Only the sliders the race has show, each over
 ##   the race's range; the full range is allowed: no guard rails;
+## - Skin: age, freckles and moles, scars and body hair, sliders like those;
 ## - Hair: a hairstyle and a beard (HairStyle), each picked from a list
 ##   with "None" first, with Random and Reset; any race may have any;
-## - Colours: skin, eyes and hair (the hairstyle's and the beard's), each a
-##   colour picker and a row of swatches, with Random and Reset.
+## - Colours: skin, eyes, hair (the hairstyle's and the beard's) and body
+##   hair, each a colour picker and a row of swatches, with Random and Reset.
+##   The body hair is as the hair until it gets a colour of its own.
 ## Under the tabs, Randomise all and Reset all. Reset goes back to the
 ## race's preset (and the default colours, and no hair or beard). Every change shapes the live,
 ## blend-shaped preview at once (CharacterAppearance.apply); nothing is
@@ -48,12 +50,16 @@ const TITLE := "Create Character"
 const ORIGIN := 0
 const BODY := 1
 const FACE := 2
-const HAIR := 3
-const COLOURS := 4
-const TAB_TITLES: Array[String] = ["Origin", "Body", "Face", "Hair", "Colours"]
+const SKIN := 3
+const HAIR := 4
+const COLOURS := 5
+const TAB_TITLES: Array[String] = ["Origin", "Body", "Face", "Skin", "Hair", "Colours"]
+## The tabs that hold slider groups, and what the ids of their groups begin with.
+const SLIDER_TABS := {BODY: "body", FACE: "face", SKIN: "skin"}
 ## The colours, as CharacterAppearance.get_color and set_color name them.
-const COLOR_KINDS: Array[String] = ["skin", "eye", "hair"]
-const COLOR_LABELS := {"skin": "Skin", "eye": "Eyes", "hair": "Hair"}
+const COLOR_KINDS: Array[String] = ["skin", "eye", "hair", "body_hair"]
+const COLOR_LABELS := {"skin": "Skin", "eye": "Eyes", "hair": "Hair", "body_hair": "Body hair"}
+const AS_HAIR := "As the hair"
 ## The hair pickers: HairStyle's kinds, their headings, and the row for
 ## none.
 const HAIR_KINDS: Array[String] = ["hair", "beard"]
@@ -124,6 +130,8 @@ var _value_labels := {}
 var race_buttons := {}
 ## Colour kind -> its ColorPickerButton.
 var color_pickers := {}
+## In the Colours tab: pressed while the body hair is as the hair.
+var as_hair_button: Button
 ## Hair kind ("hair", "beard") -> its BvList, and the style id of each of
 ## its rows ("" for None, first).
 var hair_lists := {}
@@ -219,7 +227,8 @@ func set_race(race_id: String) -> String:
 		if appearance.is_preset():
 			var looks := CharacterAppearance.preset(race_id)
 			for kind in COLOR_KINDS:
-				looks.set_color(kind, appearance.get_color(kind))
+				if kind != "body_hair" or appearance.own_body_hair_color:
+					looks.set_color(kind, appearance.get_color(kind))
 			looks.hair = appearance.hair
 			looks.beard = appearance.beard
 			appearance = looks
@@ -230,9 +239,16 @@ func set_race(race_id: String) -> String:
 	return ""
 
 
-## Sets colour [param kind] ("skin", "eye" or "hair").
+## Sets colour [param kind] (one of [constant COLOR_KINDS]).
 func set_color(kind: String, color: Color) -> void:
 	appearance.set_color(kind, color)
+	_sync_controls()
+	apply()
+
+
+## Gives the body hair the colour of the hair, whatever that becomes.
+func reset_body_hair_color() -> void:
+	appearance.reset_body_hair_color()
 	_sync_controls()
 	apply()
 
@@ -443,8 +459,8 @@ func _build_window() -> void:
 	window.body.add_child(content)
 	tabs = BvTabs.new()
 	tabs.name = "Tabs"
-	var panels: Array[Control] = [_origin_panel(), _sliders_panel(BODY), _sliders_panel(FACE), _hair_panel(),
-			_colours_panel()]
+	var panels: Array[Control] = [_origin_panel(), _sliders_panel(BODY), _sliders_panel(FACE), _sliders_panel(SKIN),
+			_hair_panel(), _colours_panel()]
 	for i in panels.size():
 		panels[i].size_flags_vertical = Control.SIZE_EXPAND_FILL
 		content.add_child(panels[i])
@@ -515,7 +531,7 @@ func _origin_panel() -> Control:
 	return panel
 
 
-## The Body or Face tab: a scrolling list of its slider groups.
+## The Body, Face or Skin tab: a scrolling list of its slider groups.
 func _sliders_panel(tab: int) -> Control:
 	var scroll := ScrollContainer.new()
 	scroll.name = TAB_TITLES[tab] + "Panel"
@@ -526,8 +542,7 @@ func _sliders_panel(tab: int) -> Control:
 	scroll.add_child(list)
 	var definitions := appearance.definitions
 	for group in definitions.groups:
-		var is_face: bool = String(group.id).begins_with("face")
-		if is_face != (tab == FACE):
+		if not String(group.id).begins_with(SLIDER_TABS[tab]):
 			continue
 		var section := VBoxContainer.new()
 		section.name = String(group.id).replace("/", "_")
@@ -605,6 +620,12 @@ func _colours_panel() -> Control:
 		var swatches := HFlowContainer.new()
 		swatches.name = "Swatches"
 		swatches.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if kind == "body_hair":
+			as_hair_button = _small_button(AS_HAIR, UiTokens.TYPE_SMALL_IRON_BUTTON)
+			as_hair_button.name = "AsHair"
+			as_hair_button.toggle_mode = true
+			as_hair_button.pressed.connect(reset_body_hair_color)
+			swatches.add_child(as_hair_button)
 		for color in CharacterAppearance.swatches(kind):
 			swatches.add_child(_swatch(kind, color))
 		row.add_child(swatches)
@@ -713,7 +734,7 @@ func _sync_controls() -> void:
 		control.max_value = span[1]
 		control.value = appearance.get_value(id)
 		var slider := appearance.definitions.get_slider(id)
-		var format := "%.2f" if slider.has("bone") else "%+.2f"
+		var format := "%.2f" if slider.has("bone") or slider.has("skin") else "%+.2f"
 		_value_labels[id].text = format % appearance.get_value(id)
 	for group: String in _group_sections:
 		var section: Control = _group_sections[group]
@@ -726,6 +747,7 @@ func _sync_controls() -> void:
 		hair_lists[kind].select(maxi(hair_choices[kind].find(chosen), 0))
 	for kind: String in color_pickers:
 		color_pickers[kind].color = appearance.get_color(kind)
+	as_hair_button.set_pressed_no_signal(not appearance.own_body_hair_color)
 	_updating = false
 
 

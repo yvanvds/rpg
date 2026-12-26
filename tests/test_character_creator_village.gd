@@ -6,7 +6,8 @@ extends GutTest
 ## test-only folder.
 ##
 ## - New game opens the creator; a named, randomised elf with chosen colours,
-##   a hairstyle and a beard picked in the Hair tab (#43) is confirmed; the
+##   a hairstyle and a beard picked in the Hair tab (#43), and freckles, a
+##   scar and body hair from the Skin tab (#360), is confirmed; the
 ##   village's player has the name and the look, baked, wearing the
 ##   hairstyle and the beard in the hair colour; the save holds the race,
 ##   every slider value, the colours, the hairstyle, the beard and the name;
@@ -123,7 +124,7 @@ func _skeleton(model: Node) -> Skeleton3D:
 ## slider values equal up to the last bit a JSON round trip may change.
 func _assert_same_looks(actual: Dictionary, expected: Dictionary, what: String) -> void:
 	assert_eq(actual.race, expected.race, "%s: the race" % what)
-	for field in ["skin_color", "eye_color", "hair_color", "hair", "beard"]:
+	for field in ["skin_color", "eye_color", "hair_color", "hair", "beard", "body_hair_color"]:
 		assert_eq(actual[field], expected[field], "%s: %s" % [what, field])
 	assert_eq(actual.sliders.keys(), expected.sliders.keys(), "%s: every slider" % what)
 	for id: String in expected.sliders:
@@ -142,6 +143,14 @@ func _assert_baked(player: Player, looks: CharacterAppearance) -> void:
 	assert_eq(body.get_instance_shader_parameter(&"instance_tint"), looks.skin_color)
 	var eyes: MeshInstance3D = model.find_child("Eyes", true, false)
 	assert_eq(eyes.get_instance_shader_parameter(&"eye_color"), looks.eye_color)
+	for skin: String in ["Body", "Face"]:
+		var mesh: MeshInstance3D = model.find_child(skin, true, false)
+		assert_almost_eq(mesh.get_instance_shader_parameter(CharacterSkin.MARKS_PARAMETER).x, looks.get_value("freckles_face"),
+				0.0001, "%s: the freckles" % skin)
+		assert_almost_eq(mesh.get_instance_shader_parameter(CharacterSkin.HAIR_PARAMETER).y, looks.get_value("body_hair_arms"),
+				0.0001, "%s: the body hair" % skin)
+		assert_eq(mesh.get_instance_shader_parameter(CharacterSkin.HAIR_COLOR_PARAMETER), looks.get_color("body_hair"))
+		assert_ne(mesh.get_instance_shader_parameter(CharacterSkin.SCARS_PARAMETER), Vector2i.ZERO, "%s: the scar" % skin)
 	assert_eq(player.get_model().get_index(), 0, "the model stays the visual's first child")
 	assert_not_null(CharacterAnimations.find_player(model), "and animates")
 	var worn := CharacterHair.worn(model)
@@ -171,6 +180,11 @@ func test_new_game_confirm_starts_the_village_with_the_character_and_the_save_gi
 	_creator.tabs.select(CharacterCreator.FACE)
 	_creator.randomize_group()
 	await _shot("creator_random")
+	_creator.tabs.select(CharacterCreator.SKIN)
+	_creator.slider_controls.freckles_face.value = 0.9
+	_creator.slider_controls.scar_cheek.value = 0.8
+	_creator.slider_controls.body_hair_arms.value = 0.7
+	await _shot("creator_skin")
 	_creator.tabs.select(CharacterCreator.HAIR)
 	var hair_list: BvList = _creator.hair_lists.hair
 	hair_list.get_rows()[hair_list.get_rows().size() - 2].grab_focus()
@@ -184,6 +198,7 @@ func test_new_game_confirm_starts_the_village_with_the_character_and_the_save_gi
 	_creator.tabs.select(CharacterCreator.COLOURS)
 	_creator.color_pickers.eye.get_parent().get_node("Swatches").get_child(2).pressed.emit()
 	_creator.color_pickers.hair.get_parent().get_node("Swatches").get_child(5).pressed.emit()
+	_creator.color_pickers.body_hair.get_parent().get_node("Swatches").get_child(3).pressed.emit()
 	_creator.set_zoom(1.0)
 	await wait_seconds(0.8)
 	await _shot("creator_face")
@@ -193,6 +208,9 @@ func test_new_game_confirm_starts_the_village_with_the_character_and_the_save_gi
 	var looks := CharacterAppearance.from_dict(_creator.appearance.to_dict())
 	var chosen := _creator.appearance.to_dict()
 	assert_eq(chosen.race, "elf")
+	assert_almost_eq(chosen.sliders.freckles_face, 0.9, 0.0001)
+	assert_almost_eq(chosen.sliders.scar_cheek, 0.8, 0.0001)
+	assert_ne(chosen.body_hair_color, "")
 	assert_eq(chosen.sliders.size(), _creator.slider_controls.keys().filter(
 			func(id: String) -> bool: return looks.races.applies("elf", id)).size(), "every elf slider is set")
 

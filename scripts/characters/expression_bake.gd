@@ -83,8 +83,8 @@ static func bake(part: MeshInstance3D) -> void:
 	face.visible = part.visible
 	face.mesh = _mesh(source, _face_arrays(arrays, shapes), shapes, shapes.face_lods)
 	part.add_sibling(face)
-	for parameter: StringName in [CharacterAppearance.SKIN_TINT_PARAMETER, CharacterGear.HIDDEN_ZONES_PARAMETER,
-			CharacterSkin.FORM_PARAMETER, CharacterSkin.TRACES_PARAMETER]:
+	for parameter: StringName in [CharacterAppearance.SKIN_TINT_PARAMETER, CharacterGear.HIDDEN_ZONES_PARAMETER] \
+			+ CharacterSkin.PARAMETERS:
 		var value: Variant = part.get_instance_shader_parameter(parameter)
 		if value != null:
 			face.set_instance_shader_parameter(parameter, value)

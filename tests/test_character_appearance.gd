@@ -74,6 +74,42 @@ func test_the_hair_colour_round_trips_and_defaults_when_left_out() -> void:
 	assert_string_contains(CharacterAppearance.dict_problem(_with("hair_color", "auburn")), "\"hair_color\" must be a colour")
 
 
+func test_body_hair_has_the_colour_of_the_hair_until_it_gets_its_own() -> void:
+	var looks := CharacterAppearance.new()
+	looks.set_color("hair", Color.html("#a8542c"))
+	assert_eq(looks.get_color("body_hair"), looks.hair_color)
+	assert_eq(looks.to_dict().body_hair_color, "")
+	assert_eq(CharacterAppearance.from_dict(looks.to_dict()).get_color("body_hair"), looks.hair_color)
+	looks.set_color("body_hair", Color.html("#8c8782"))
+	looks.set_color("hair", Color.html("#1e1915"))
+	assert_eq(looks.to_dict().body_hair_color, "#8c8782")
+	var again := CharacterAppearance.from_dict(looks.to_dict())
+	assert_eq(again.get_color("body_hair"), Color.html("#8c8782"), "its own, also after loading")
+	assert_eq(again.to_dict(), looks.to_dict())
+	again.reset_colors()
+	assert_eq(again.to_dict().body_hair_color, "")
+	assert_eq(CharacterAppearance.from_dict(_valid_dict()).to_dict().body_hair_color, "", "a look saved without one")
+	assert_string_contains(CharacterAppearance.dict_problem(_with("body_hair_color", "grey")), "\"body_hair_color\" must be")
+
+
+## Everyone with every scar would be no one's idea of random (#360).
+func test_random_gives_some_people_some_marks() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 360
+	var scars := 0
+	var hairy := 0
+	var old := 0
+	for i in 200:
+		var looks := CharacterAppearance.random(rng)
+		for scar in CharacterSkin.SCARS:
+			scars += int(looks.get_value(scar) > 0.0)
+		hairy += int(looks.get_value("body_hair_arms") > 0.0)
+		old += int(looks.get_value("age") > 0.5)
+	assert_between(scars / 200.0, 0.5, 1.4, "scars a head")
+	assert_between(hairy, 60, 140)
+	assert_between(old, 10, 70, "most are not old")
+
+
 func test_set_color_keeps_what_a_save_keeps() -> void:
 	var looks := CharacterAppearance.new()
 	var odd := Color(0.123456, 0.654321, 0.333333)
@@ -133,6 +169,7 @@ func test_bad_input_is_rejected_with_a_reason() -> void:
 		"slider \"head_size\" is 0.5": _with_slider("head_size", 0.5),
 		"\"skin_color\" must be a colour": _with("skin_color", "peach"),
 		"\"eye_color\" must be a colour": _with("eye_color", "#12345"),
+		"slider \"scar_nose\" is -0.5, outside 0..1": _with_slider("scar_nose", -0.5),
 		"unknown race \"troll\"": _with("race", "troll"),
 		"must be a number": _with_slider("height", "tall"),
 		"\"sliders\" must be an object": _with("sliders", []),
