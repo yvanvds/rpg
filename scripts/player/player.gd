@@ -205,6 +205,7 @@ func _ready() -> void:
 	inventory.max_slots = inventory_slots
 	if equipment.world == null:
 		equipment.world = get_node_or_null("/root/WorldData")
+	equipment.wear_underwear()
 	equipment.changed.connect(_show_gear)
 	_show_gear()
 	hud.watch_inventory(inventory)

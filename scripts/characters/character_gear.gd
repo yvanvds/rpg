@@ -1,14 +1,14 @@
 class_name CharacterGear
 extends RefCounted
 ## Puts gear pieces (GearPiece) on a base-body character (docs/design/gear.md),
-## one per slot (chest, head, weapon).
+## one per slot (chest, head, weapon, and the underwear's top and bottom).
 ##
 ## [codeblock]
 ## CharacterGear.wear(model, GearPiece.find("leather_jerkin"), [Color.BROWN])
 ## CharacterGear.take_off(model, "chest")
 ## [/codeblock]
 ##
-## - A [b]soft[/b] piece (chest) goes on the character's skeleton with the
+## - A [b]soft[/b] piece (chest, underwear) goes on the character's skeleton with the
 ##   body's skin, so it bends with the body; its blend shapes take the
 ##   weights CharacterAppearance applies to the body, and
 ##   CharacterAppearance.bake bakes it with the body. Put on a baked model,
@@ -30,19 +30,25 @@ extends RefCounted
 ##
 ## Wearing a piece hides the body zones it declares (and for a head piece
 ## the ears, the face and the hair, as it says); the painterly shader cuts
-## them away through the Body's and the Underwear's hidden_zones. Hiding the
+## them away through the Body's hidden_zones, and the underwear with them: its
+## vertices have the zones of the skin under it. Hiding the
 ## face also hides the eyes, brows and lashes, and the beard
 ## (CharacterHair); hiding the hair hides any node under the skeleton whose
 ## name begins with "Hair" (the hairstyle). Taking the piece off shows them
 ## again. Up to three tints (primary, secondary, trim) are
 ## per-instance shader parameters, so they cost no material of their own.
 ##
+## The base body has no clothes of its own. Whoever shows a character that wears
+## no underwear by its equipment puts the plain set on ([method wear_underwear]).
+##
 ## Wear gear after CharacterAppearance.apply (or bake) or before: apply
 ## calls [method refit], so the gear follows a new look either way.
 
 const SLOTS := GearPiece.SLOTS
 ## The meshes the body zones are cut from.
-const ZONE_MESHES: Array[StringName] = [&"Body", &"Face", &"Underwear"]
+const ZONE_MESHES: Array[StringName] = [&"Body", &"Face"]
+## The plain underwear every character starts with: slot -> gear piece.
+const UNDERWEAR := {"under_top": "linen_chest_band", "under_bottom": "linen_drawers"}
 ## The meshes hiding the face hides.
 const FACE_MESHES: Array[StringName] = [&"Eyes", &"Eyebrows", &"Eyelashes"]
 ## Nodes under the skeleton whose name begins with this are hair
@@ -140,6 +146,14 @@ static func wear(model: Node, piece: GearPiece, tints: Variant = []) -> bool:
 	_place(skeleton, holder, piece)
 	_update_hidden(skeleton)
 	return true
+
+
+## Puts the plain underwear ([constant UNDERWEAR]) on [param model] in the slots that hold none.
+static func wear_underwear(model: Node) -> void:
+	var on := worn(model)
+	for slot: String in UNDERWEAR:
+		if not on.has(slot):
+			wear(model, GearPiece.find(UNDERWEAR[slot]))
 
 
 ## Takes the piece in [param slot] off [param model], if any, and shows
@@ -417,6 +431,10 @@ static func _update_hidden(skeleton: Skeleton3D) -> void:
 		var mesh := skeleton.find_child(mesh_name, true, false) as GeometryInstance3D
 		if mesh != null:
 			mesh.set_instance_shader_parameter(HIDDEN_ZONES_PARAMETER, mask)
+	for slot in GearPiece.UNDER_SLOTS:
+		var under := skeleton.get_node_or_null(NODE_PREFIX + slot) as GeometryInstance3D
+		if under != null:
+			under.set_instance_shader_parameter(HIDDEN_ZONES_PARAMETER, mask)
 	var face := hides(skeleton, "face")
 	for mesh_name in FACE_MESHES:
 		var mesh := skeleton.find_child(mesh_name, true, false) as Node3D

@@ -28,6 +28,9 @@ const OPENING_ZONES: Array[String] = ["shoulders", "upper_arms"]
 ## The fist holds a weapon's handle, so the hand's own faces are not checked.
 const HOLDING_ZONES: PackedStringArray = ["hands"]
 const SHARES: Array[float] = [0.0, 0.25, 0.5, 0.75]
+## The clips a chest piece is looked at in, and what is worn on the skin.
+const CLIPS: Array[StringName] = [&"idle", &"walk"]
+const UNDER_CLIPS: Array[StringName] = [&"idle", &"walk", &"run", &"swim"]
 
 ## The most triangles a hairstyle or beard may have at each level of detail
 ## (docs/design/hair.md).
@@ -270,7 +273,8 @@ static func _skeleton(model: Node) -> Skeleton3D:
 
 
 ## A gear piece: its sidecar, its triangles and, worn on the three race
-## presets, that a chest piece lets no body through (standing and walking) and
+## presets, that a chest piece lets no body through (standing and walking; underwear
+## also running and swimming), nor the plain underwear, and
 ## that a weapon is clear of the body and the ground. Await it.
 static func gear(piece: GearPiece, sidecar: Variant, stage: Node, report: Report) -> void:
 	var problem := GearPiece.dict_problem(sidecar)
@@ -314,19 +318,26 @@ static func extreme(rng: RandomNumberGenerator, race: String) -> CharacterAppear
 	return looks
 
 
-## Where a body of [param looks] shows through [param piece], standing and
-## walking: a line for each pose it does in. The arm at an opening is noted.
+## Where a body of [param looks] shows through [param piece], or the plain underwear
+## through a chest piece: a line for each pose it does in. The arm at an opening is noted.
 static func _body_through(piece: GearPiece, looks: CharacterAppearance, stage: Node, report: Report,
 		who: String) -> Array[String]:
 	var found: Array[String] = []
 	var model := _body(stage)
 	looks.bake(model)
+	if piece.slot == "chest":
+		CharacterGear.wear_underwear(model)
 	CharacterGear.wear(model, piece)
 	var openings := 0
 	var deepest := 0.0
-	for clip: StringName in [&"idle", &"walk"]:
+	for clip in UNDER_CLIPS if piece.slot in GearPiece.UNDER_SLOTS else CLIPS:
 		for share in SHARES:
 			RenderHair.pose_at(model, clip, share)
+			if piece.slot == "chest":
+				var through := _underwear_through(model)
+				if through > 0:
+					found.append("on %s, %s at %d%%, the underwear shows through it (%d vertices)" % [
+							who, clip, share * 100, through])
 			GearClipping.find(model, piece.slot)
 			var zones := {}
 			for i in GearClipping.last_zones.size():
@@ -343,6 +354,33 @@ static func _body_through(piece: GearPiece, looks: CharacterAppearance, stage: N
 		report.note("on %s, the arm meets its openings at %d vertices, up to %.1f mm" % [who, openings, deepest * 1000.0])
 	model.free()
 	return found
+
+
+## How many vertices of the underwear of [param model], as it is posed, lie outside the chest piece over them,
+## in a body zone that it does not hide.
+static func _underwear_through(model: Node3D) -> int:
+	var skeleton := _skeleton(model)
+	var skin := GearClipping.posed_skin(skeleton)
+	var over := GearClipping.posed(CharacterGear.piece_mesh(model, "chest"), skeleton)
+	var faces := PackedVector3Array()
+	for index: int in over.indices:
+		faces.append(over.positions[index])
+	var surface := GearClipping.surface(faces)
+	var hidden := CharacterGear.zone_mask(CharacterGear.hidden_zones(model))
+	var through := 0
+	for slot in GearPiece.UNDER_SLOTS:
+		var mesh := CharacterGear.piece_mesh(model, slot)
+		var points: PackedVector3Array = GearClipping.posed(mesh, skeleton).positions
+		var colors: PackedColorArray = mesh.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+		var nearest := _nearest(points, skin.positions)
+		for n in points.size():
+			if nearest[n] < 0 or (hidden >> int(floor(colors[n].a * 16.0))) & 1 != 0:
+				continue
+			var out: Vector3 = skin.normals[nearest[n]]
+			if GearClipping.cross(surface, points[n] + out * 0.0005, points[n] + out * REACH).is_empty() \
+					and not GearClipping.cross(surface, points[n] - out * 0.0005, points[n] - out * REACH).is_empty():
+				through += 1
+	return through
 
 
 static func _weapon(piece: GearPiece, stage: Node, report: Report) -> void:

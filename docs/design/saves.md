@@ -18,8 +18,10 @@ scripts; SQLite as an extra native dependency. Saves never go into the repo
     look, `CharacterAppearance.to_dict`: race, slider values, skin, eye and
     hair colours, hairstyle and beard ids), `inventory` (the player's pack: its stacks,
     each a whole item and a count), `equipment` (what the player wears:
-    each filled slot, `chest`, `head` or `weapon`, with its whole item,
-    colours included; a save without it loads with nothing worn),
+    each filled slot, `chest`, `head`, `weapon`, `under_top` or
+    `under_bottom`, with its whole item, colours included; an
+    [underwear](gear.md#underwear) slot is `null` when it was taken off, and a
+    save without that slot loads with the plain set on),
     `recipes` (the player's
     [recipe book](crafting.md)), `pickups` (the gathered material pickups, by
     node path, and the day each was gathered), `goods` (the

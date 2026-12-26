@@ -1,0 +1,17 @@
+{
+	"_comment": "Generated; do not edit. The modelled piece (fitted again from here by fit_gear.py).",
+	"spec": {
+		"name": "Linen drawers",
+		"slot": "under_bottom",
+		"zones": [],
+		"finish": "linen",
+		"tints": {
+			"primary": "#dfcba6",
+			"secondary": "#cfb98f",
+			"trim": "#a98d62"
+		},
+		"id": "linen_drawers",
+		"normal": "linen_drawers_normal.webp",
+		"uv_metres": 0.73
+	}
+}

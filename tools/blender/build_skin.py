@@ -4,7 +4,7 @@ material"), three textures beside it in assets/characters/base_body/:
     tools/blender/run.sh tools/blender/build_skin.py [--only skin] [--force] [--out DIR]
 
 - skin_albedo.webp: two MPFB skins, averaged, and then only calmed: a filter that keeps edges takes away
-  pores and freckles. There is no paint filter over it. Its mean colour is MEAN_COLOUR, so that a skin
+  pores and freckles. Where the body is plain (build_base_body.PLAIN) it is as the skin round it. There is no paint filter over it. Its mean colour is MEAN_COLOUR, so that a skin
   tint gives the skin that the character creator shows, whatever is changed here.
 - skin_normal.webp: lips, lids, knuckles and creases, from the light and dark of the skins.
 - skin_roughness.webp: the lips shine more than the skin, the scalp not at all.
@@ -109,7 +109,7 @@ def smooth(values, low, high):
 
 def skin_islands(size):
     """Where the Body has skin in the texture (rows from the top), without the outermost
-    pixels, which the skins paint darker."""
+    pixels, which the skins paint darker; and where that is to be plain."""
     bpy.ops.wm.read_homefile(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=os.path.join(body.DEFAULT_OUT, "base_body.glb"))
     mesh = bpy.data.objects["Body"].data
@@ -118,10 +118,14 @@ def skin_islands(size):
     mesh.uv_layers[0].data.foreach_get("uv", uvs)
     loops = numpy.zeros(len(mesh.loop_triangles) * 3, dtype=int)
     mesh.loop_triangles.foreach_get("loops", loops)
+    vertices = numpy.zeros(len(mesh.loops), dtype=int)
+    mesh.loops.foreach_get("vertex_index", vertices)
+    plain = body.plain_vertices(body.coords(mesh))[vertices[loops]].reshape(-1, 3).any(axis=1)
     corners = uvs.reshape(-1, 2)[loops].reshape(-1, 3, 2)
     corners = numpy.stack([corners[..., 0], 1.0 - corners[..., 1]], axis=-1) * size
     inside = numpy.zeros((size, size), dtype=bool)
-    for a, b, c in corners:
+    plain_there = numpy.zeros((size, size), dtype=bool)
+    for (a, b, c), is_plain in zip(corners, plain):
         low = numpy.clip(numpy.floor(numpy.minimum(numpy.minimum(a, b), c)).astype(int), 0, size - 1)
         high = numpy.clip(numpy.ceil(numpy.maximum(numpy.maximum(a, b), c)).astype(int), 0, size - 1)
         y, x = numpy.mgrid[low[1]:high[1] + 1, low[0]:high[0] + 1] + 0.5
@@ -130,8 +134,11 @@ def skin_islands(size):
             continue
         u = ((b[0] - x) * (c[1] - y) - (b[1] - y) * (c[0] - x)) / area
         v = ((c[0] - x) * (a[1] - y) - (c[1] - y) * (a[0] - x)) / area
-        inside[low[1]:high[1] + 1, low[0]:high[0] + 1] |= (u >= -1e-3) & (v >= -1e-3) & (u + v <= 1.001)
-    return body.box_mean(inside.astype(numpy.float64), SEAM) > 0.999
+        covered = (u >= -1e-3) & (v >= -1e-3) & (u + v <= 1.001)
+        inside[low[1]:high[1] + 1, low[0]:high[0] + 1] |= covered
+        if is_plain:
+            plain_there[low[1]:high[1] + 1, low[0]:high[0] + 1] |= covered
+    return body.box_mean(inside.astype(numpy.float64), SEAM) > 0.999, plain_there
 
 
 def filled(values, inside):
@@ -169,8 +176,8 @@ def build(paths):
     skins = [body.load_rgba(body.asset_path(path), SKIN_SIZE)[..., :3] for path in SKIN_TEXTURES]
     skin = sum(skins) / len(skins)
     size = SKIN_SIZE
-    inside = skin_islands(size)
-    skin = filled(skin, inside)
+    inside, plain = skin_islands(size)
+    skin = filled(skin, inside & ~plain)
 
     # How dark a place is next to what is round it, without the large patches of colour.
     bright = luminance(skin)

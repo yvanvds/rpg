@@ -728,6 +728,9 @@ func _check_body(file: String, npc: Dictionary) -> void:
 		var item_id: Variant = worn[slot]
 		if not str(slot) in GearPiece.SLOTS:
 			errors.append("%s: %s: unknown slot \"%s\" (expected one of %s)" % [file, where, slot, ", ".join(GearPiece.SLOTS)])
+		elif slot in GearPiece.UNDER_SLOTS and (item_id == null or str(item_id) == ""):
+			errors.append("%s: %s is empty, but an NPC always wears underwear (leave the slot out for the plain set)"
+					% [file, where])
 		elif not item_id is String or not has_item(item_id):
 			errors.append("%s: %s names unknown item %s" % [file, where, JSON.stringify(item_id)])
 		else:
@@ -736,6 +739,10 @@ func _check_body(file: String, npc: Dictionary) -> void:
 				errors.append("%s: %s names \"%s\", which is not worn" % [file, where, item_id])
 			elif item_slot != slot:
 				errors.append("%s: %s names \"%s\", which is worn in the %s slot" % [file, where, item_id, item_slot])
+	for slot: String in Equipment.UNDERWEAR:
+		if not worn.has(slot) and not has_item(Equipment.UNDERWEAR[slot]):
+			errors.append("%s: \"body.equipment\" has no \"%s\", and there is no plain one (item \"%s\")"
+					% [file, slot, Equipment.UNDERWEAR[slot]])
 
 
 ## Checks [param data] against [param spec]; returns false when an error

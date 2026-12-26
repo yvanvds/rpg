@@ -33,6 +33,30 @@
 			"tint": "#7a5236",
 			"slot": "chest",
 			"gear": "leather_jerkin"
+		},
+		{
+			"id": "chest_band",
+			"name": "Chest band",
+			"description": "Underwear for the chest: a band of soft cloth, laced at the front.",
+			"usage": "body",
+			"stats": ["defense"],
+			"mesh": "res://assets/gear/linen_chest_band.glb",
+			"icon": "res://assets/gear/icons/linen_chest_band.png",
+			"tint": "#dfcba6",
+			"slot": "under_top",
+			"gear": "linen_chest_band"
+		},
+		{
+			"id": "drawers",
+			"name": "Drawers",
+			"description": "Underwear for the hips: short drawers of soft cloth, tied with a drawstring.",
+			"usage": "body",
+			"stats": ["defense"],
+			"mesh": "res://assets/gear/linen_drawers.glb",
+			"icon": "res://assets/gear/icons/linen_drawers.png",
+			"tint": "#dfcba6",
+			"slot": "under_bottom",
+			"gear": "linen_drawers"
 		}
 	]
 }

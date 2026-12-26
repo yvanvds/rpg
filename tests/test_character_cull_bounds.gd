@@ -55,7 +55,7 @@ func test_a_short_body_keeps_its_eyes_brows_and_lashes_in_their_cull_boxes() -> 
 
 func test_the_dwarf_preset_keeps_every_part_in_its_cull_box() -> void:
 	assert_true(CharacterAppearance.preset("dwarf").apply(_model))
-	for part in HEAD_PARTS + ["Body", "Underwear"]:
+	for part in HEAD_PARTS + ["Body"]:
 		assert_lt(_overshoot(part), TOLERANCE, part)
 
 

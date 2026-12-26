@@ -13,6 +13,7 @@ const SURFACES: Array[String] = [
 	"res://scenes/characters/painterly_cutout.gdshader",
 	"res://scenes/characters/painterly_eye.gdshader",
 	"res://scenes/characters/painterly_gear.gdshader",
+	"res://scenes/characters/painterly_woven_gear.gdshader",
 	"res://scenes/world/painterly_prop.gdshader",
 	"res://scenes/world/painterly_glass.gdshader",
 ]

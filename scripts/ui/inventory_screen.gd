@@ -2,8 +2,9 @@ class_name InventoryScreen
 extends CanvasLayer
 ## The inventory screen (scenes/ui/inventory_screen.tscn): what the player
 ## carries and wears (docs/design/items.md), as a Brass & Vellum window
-## (BvWindow "Inventory"): on the left the three worn slots (chest, head and
-## weapon, large BvSlots under a "Worn" heading, each named under it), on
+## (BvWindow "Inventory"): on the left the worn slots (chest, head and
+## weapon, large BvSlots under a "Worn" heading, each named under it, and
+## beside them the top and bottom under "Underwear"), on
 ## the right a BvGrid of the pack's BvSlots, 6 columns by 4 rows, empty
 ## slots included.
 ##
@@ -31,6 +32,8 @@ const COLUMNS := 6
 const TITLE := "Inventory"
 const EQUIP_TEXT := "Equip"
 const UNEQUIP_TEXT := "Unequip"
+## What the slots under "Underwear" are called there.
+const UNDER_LABELS := {"under_top": "Top", "under_bottom": "Bottom"}
 
 ## The world data item visuals come from; null uses the WorldData autoload.
 var world: Node
@@ -38,7 +41,7 @@ var world: Node
 var player: Player
 ## The selected (focused) pack slot, or -1.
 var selected := -1
-## The selected (focused) worn slot ("chest", "head" or "weapon"), or "".
+## The selected (focused) worn slot (one of Equipment.SLOTS), or "".
 var selected_worn := ""
 
 var _mouse_mode_before := Input.MOUSE_MODE_VISIBLE
@@ -64,7 +67,9 @@ func _ready() -> void:
 	var content := HBoxContainer.new()
 	content.name = "Content"
 	_window.body.add_child(content)
-	content.add_child(_build_worn())
+	content.add_child(_build_worn("Worn", Equipment.SLOTS.filter(
+			func(slot: String) -> bool: return not slot in Equipment.UNDER_SLOTS)))
+	content.add_child(_build_worn("Underwear", Equipment.UNDER_SLOTS))
 	var pack := VBoxContainer.new()
 	pack.name = "Pack"
 	pack.add_child(_heading("PackHeading", "Pack"))
@@ -173,7 +178,7 @@ func select(index: int) -> void:
 		slots[selected].grab_focus()
 
 
-## Selects the worn slot [param slot_name] ("chest", "head" or "weapon"):
+## Selects the worn slot [param slot_name] (one of Equipment.SLOTS):
 ## it takes the focus, so its tooltip shows when it holds something.
 func select_worn(slot_name: String) -> void:
 	if not _worn_slots.has(slot_name):
@@ -274,11 +279,12 @@ func _on_slot_input(event: InputEvent, slot: BvSlot) -> void:
 	get_viewport().set_input_as_handled()
 
 
-func _build_worn() -> Control:
+## A column of the worn slots [param slot_names], under the heading [param title].
+func _build_worn(title: String, slot_names: Array) -> Control:
 	var column := VBoxContainer.new()
-	column.name = "Worn"
-	column.add_child(_heading("WornHeading", "Worn"))
-	for slot_name in Equipment.SLOTS:
+	column.name = title
+	column.add_child(_heading(title + "Heading", title))
+	for slot_name: String in slot_names:
 		var cell := VBoxContainer.new()
 		cell.name = slot_name.capitalize()
 		cell.theme_type_variation = UiTokens.TYPE_FLUSH_COLUMN
@@ -286,7 +292,7 @@ func _build_worn() -> Control:
 		label.name = "Label"
 		label.theme_type_variation = UiTokens.TYPE_CAPTION
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		label.text = Equipment.SLOT_NAMES[slot_name]
+		label.text = UNDER_LABELS.get(slot_name, Equipment.SLOT_NAMES[slot_name])
 		cell.add_child(label)
 		column.add_child(cell)
 		_fill_worn_slot(slot_name, cell)

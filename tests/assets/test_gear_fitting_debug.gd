@@ -21,9 +21,10 @@ func test_there_is_one_toggle_per_piece() -> void:
 	assert_eq(_scene.toggles.size(), GearPiece.ids().size())
 	for id in GearPiece.ids():
 		assert_true(_scene.toggles.has(id), "a toggle for %s" % id)
-		assert_false(_scene.toggles[id].button_pressed, "nothing worn at first")
+		assert_eq(_scene.toggles[id].button_pressed, id in CharacterGear.UNDERWEAR.values(),
+				"only the plain underwear is worn at first")
 	assert_true(_scene.get_gear_window().is_open())
-	assert_eq(CharacterGear.worn(_scene.model), {})
+	assert_eq(CharacterGear.worn(_scene.model).keys(), CharacterGear.UNDERWEAR.keys())
 
 
 func test_toggles_put_pieces_on_and_take_them_off() -> void:
@@ -46,9 +47,9 @@ func test_toggles_put_pieces_on_and_take_them_off() -> void:
 	assert_false(CharacterGear.worn(_scene.model).has("head"))
 	assert_false(CharacterGear.hides(_scene.model, "face"), "the face shows again")
 	_scene.take_all_off()
-	assert_eq(CharacterGear.worn(_scene.model), {})
+	assert_eq(CharacterGear.worn(_scene.model).keys(), CharacterGear.UNDERWEAR.keys(), "down to the plain underwear")
 	for id: String in toggles:
-		assert_false(toggles[id].button_pressed)
+		assert_eq(toggles[id].button_pressed, id in CharacterGear.UNDERWEAR.values())
 
 
 func test_the_gear_follows_a_new_look() -> void:
@@ -74,4 +75,4 @@ func test_the_gear_follows_a_new_look() -> void:
 	assert_eq(_scene.appearance.race, "dwarf", "Random keeps the race")
 	assert_eq(piece.get_blend_shape_value(piece.find_blend_shape_by_name(shape)),
 			body.get_blend_shape_value(body.find_blend_shape_by_name(shape)))
-	assert_eq(CharacterGear.worn(_scene.model).size(), 2, "and the gear")
+	assert_eq(CharacterGear.worn(_scene.model).size(), 2 + CharacterGear.UNDERWEAR.size(), "and the gear")

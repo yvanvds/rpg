@@ -215,7 +215,7 @@ func test_a_jerkin_crafted_in_chosen_colours_is_worn_with_a_helmet_and_a_sword()
 	assert_false(_inventory.get_action_button().disabled, "a jerkin can be worn")
 	assert_string_contains(_inventory.get_tooltip().get_text(), "Tier 2 · Worn on the body")
 	var worn_slots := _inventory.get_worn_slots()
-	assert_eq(worn_slots.keys(), ["chest", "head", "weapon"], "three worn slots")
+	assert_eq(worn_slots.keys(), ["chest", "head", "weapon", "under_top", "under_bottom"], "five worn slots")
 	for slot_name: String in worn_slots:
 		assert_true(worn_slots[slot_name].is_empty(), "%s: nothing worn yet" % slot_name)
 		assert_true(worn_slots[slot_name].large, "%s: a large slot" % slot_name)
@@ -345,6 +345,54 @@ func test_a_save_from_before_equipment_still_loads() -> void:
 	assert_eq(_player.inventory.count_of("bread"), 2, "with the pack")
 	assert_true(_player.equipment.is_empty(), "and nothing worn")
 	assert_eq(_model_pieces(), {})
+
+
+func test_the_underwear_comes_off_and_goes_on_again_in_the_inventory() -> void:
+	_player.equipment.load_dict({})
+	assert_eq(_worn_ids(), Equipment.UNDERWEAR, "a new character starts with the plain set on")
+	assert_eq(_model_pieces(), CharacterGear.UNDERWEAR, "and shows it")
+	await _send_action(&"inventory")
+	assert_true(_inventory.is_open())
+	assert_eq(_inventory.get_worn_slots().under_top.accessibility_name, "Underwear, top: Linen chest band")
+	await _shot("underwear_slots")
+	for slot: String in Equipment.UNDERWEAR:
+		_inventory.select_worn(slot)
+		assert_string_contains(_inventory.get_tooltip().get_text(), Equipment.WORN_TEXT[slot])
+		assert_eq(_inventory.get_action_button().text, "UNEQUIP")
+		_inventory.get_action_button().pressed.emit()
+		assert_eq(_player.inventory.count_of(Equipment.UNDERWEAR[slot]), 1, "%s: off, in the pack" % slot)
+	assert_eq(_worn_ids(), {})
+	assert_eq(_model_pieces(), {}, "the model without it")
+	assert_eq(_saves.save_game(), OK)
+	_player.equipment.load_dict({})
+	assert_eq(_saves.load_game(), OK)
+	assert_eq(_worn_ids(), {}, "what was off is off after a load")
+
+	for slot: String in Equipment.UNDERWEAR:
+		_inventory.select(_pack_index(Equipment.UNDERWEAR[slot]))
+		assert_eq(_inventory.get_action_button().text, "EQUIP")
+		_inventory.get_action_button().pressed.emit()
+	assert_eq(_worn_ids(), Equipment.UNDERWEAR, "on again")
+	assert_eq(_model_pieces(), CharacterGear.UNDERWEAR)
+	assert_true(_player.inventory.is_empty())
+	_inventory.close()
+	assert_eq(_saves.save_game(), OK)
+	_player.equipment.clear()
+	assert_eq(_saves.load_game(), OK)
+	assert_eq(_worn_ids(), Equipment.UNDERWEAR, "what was on is on after a load")
+
+
+func test_a_save_from_before_there_was_underwear_opens_with_the_plain_set_on() -> void:
+	_add("leather_jerkin")
+	assert_true(_player.equip("leather_jerkin"))
+	var data: Dictionary = _saves.collect()
+	for slot: String in Equipment.UNDERWEAR:
+		data.world.equipment.slots.erase(slot)
+	assert_eq(_saves.write_slot(data), OK)
+	_player.equipment.clear()
+	assert_eq(_saves.load_game(), OK)
+	assert_eq(_worn_ids(), {"chest": "leather_jerkin"}.merged(Equipment.UNDERWEAR))
+	assert_eq(_model_pieces(), {"chest": "leather_jerkin"}.merged(CharacterGear.UNDERWEAR))
 
 
 ## A camera a few metres in front of the player, a little to the side.

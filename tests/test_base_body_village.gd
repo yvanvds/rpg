@@ -121,7 +121,7 @@ func test_the_player_is_the_base_body_and_npcs_without_a_body_stay_kaykit() -> v
 	assert_eq(_model().scene_file_path, CharacterAnimations.BASE_BODY_SCENE)
 	var meshes := _model().find_children("*", "MeshInstance3D", true, false)
 	var names := meshes.map(func(m: MeshInstance3D) -> String: return m.name)
-	for part in ["Body", "Underwear", "Eyes", "Eyebrows", "Eyelashes"]:
+	for part in ["Body", "Eyes", "Eyebrows", "Eyelashes"]:
 		assert_has(names, part, "the base body has its %s" % part)
 	for mesh: MeshInstance3D in meshes:
 		var material := mesh.mesh.surface_get_material(0)

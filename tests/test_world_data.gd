@@ -193,7 +193,8 @@ func test_broken_fixture_reports_specific_errors() -> void:
 		"items/items.json: item \"pick\": base type \"tool\" has no stat \"luck\" (it has damage, charm)",
 		"items/items.json: item \"pick\": stat \"damage\" must be a number",
 		"items/base_types.json: base type \"helm\": gear piece \"sword\" is worn on the weapon, not the head",
-		"items/base_types.json: base type \"cloak\": unknown slot \"back\" (expected one of chest, head, weapon)",
+		"items/base_types.json: base type \"cloak\": unknown slot \"back\" "
+				+ "(expected one of chest, head, weapon, under_top, under_bottom)",
 		"items/base_types.json: base type \"boots\": a worn base type needs both \"slot\" and \"gear\"",
 		"items/base_types.json: base type \"hat\": unknown gear piece \"nope\" (no res://assets/gear/nope.json)",
 		"items/items.json: item \"dyed_pick\": \"tints\" is only for gear, and base type \"tool\" is not worn",
@@ -205,6 +206,10 @@ func test_broken_fixture_reports_specific_errors() -> void:
 		"npcs/eve.json: \"body.sliders\": slider \"height\" is 3, outside -1..1",
 		"npcs/eve.json: \"body.equipment.head\" names unknown item \"crown\"",
 		"npcs/eve.json: \"body.equipment.chest\" names \"hood\", which is worn in the head slot",
+		"npcs/ada.json: \"body.equipment\" has no \"under_top\", and there is no plain one (item \"linen_chest_band\")",
+		"npcs/ada.json: \"body.equipment\" has no \"under_bottom\", and there is no plain one (item \"linen_drawers\")",
+		"npcs/eve.json: \"body.equipment\" has no \"under_top\", and there is no plain one (item \"linen_chest_band\")",
+		"npcs/eve.json: \"body.equipment\" has no \"under_bottom\", and there is no plain one (item \"linen_drawers\")",
 	])
 	for e in expected:
 		assert_has(world.errors, e)
@@ -303,10 +308,25 @@ func test_each_body_problem_is_one_line_naming_the_file() -> void:
 	body = _valid_body()
 	body.equipment = {"feet": "smock", "head": "loaf", "weapon": "flour"}
 	assert_eq(_body_errors(body), PackedStringArray([
-		"npcs/bo.json: \"body.equipment.feet\": unknown slot \"feet\" (expected one of chest, head, weapon)",
+		"npcs/bo.json: \"body.equipment.feet\": unknown slot \"feet\" (expected one of chest, head, weapon, under_top, under_bottom)",
 		"npcs/bo.json: \"body.equipment.head\" names \"loaf\", which is not worn",
 		"npcs/bo.json: \"body.equipment.weapon\" names \"flour\", which is not worn",
 	]))
+
+
+func test_an_npc_without_underwear_is_refused() -> void:
+	var body := _valid_body()
+	body.equipment = {"under_top": null, "under_bottom": ""}
+	assert_eq(_body_errors(body), PackedStringArray([
+		"npcs/bo.json: \"body.equipment.under_top\" is empty, but an NPC always wears underwear (leave the slot out for the plain set)",
+		"npcs/bo.json: \"body.equipment.under_bottom\" is empty, but an NPC always wears underwear (leave the slot out for the plain set)",
+	]))
+	body.equipment = {"under_top": "smock"}
+	assert_eq(_body_errors(body), PackedStringArray([
+		"npcs/bo.json: \"body.equipment.under_top\" names \"smock\", which is worn in the chest slot",
+	]))
+	body.equipment = {"under_top": "linen_chest_band"}
+	assert_eq(_body_errors(body), PackedStringArray(), "it may name a piece, and leave the other to the plain set")
 
 
 func test_missing_directory_is_reported() -> void:

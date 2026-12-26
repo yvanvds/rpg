@@ -126,6 +126,12 @@ TOOLS = {
         "tests": ["test_build_base_body.gd"],
         "paths": ["tools/blender/build_base_body.py", "tools/blender/glb_quantize.py", *BLENDER, *MANIFEST_PY],
     },
+    "build_underwear": {
+        "tests": ["test_build_underwear.gd"],
+        "paths": ["tools/blender/build_underwear.py", "tools/blender/fit_gear.py", "tools/blender/build_base_body.py",
+                  "tools/blender/build_placeholder_gear.py", "tools/blender/build_skin.py",
+                  "tools/blender/glb_quantize.py", *BLENDER, *MANIFEST_PY],
+    },
     "build_hair": {
         "tests": ["test_build_hair.gd"],
         "paths": ["tools/blender/build_hair.py", "tools/blender/hair_*.py", "tools/blender/glb_quantize.py",
@@ -224,10 +230,9 @@ WITHOUT_TESTS = [
     "tools/render_tree_review.gd",
     "tools/render_swim_look_test.gd",
     "tools/render_underwater.gd",
+    "tools/render_underwear.gd",
     "tools/render_walk_look_test.gd",
     "tools/blender/build_detailed_props.py",
-    "tools/blender/build_placeholder_gear.py",
-    "tools/blender/build_skin.py",
     "tools/trials",
     "tools/worldgen/experiments",
 ]
@@ -286,6 +291,7 @@ SECONDS = {
     "tests/assets/test_asset_triage.gd": 45,
     "tests/assets/test_build_base_body.gd": 3,
     "tests/assets/test_build_hair.gd": 23,
+    "tests/assets/test_build_underwear.gd": 4,
     "tests/assets/test_check_asset.gd": 12,
     "tests/assets/test_cleanup_garments.gd": 140,
     "tests/assets/test_cleanup_generated.gd": 3,

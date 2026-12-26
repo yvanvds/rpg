@@ -268,6 +268,23 @@ func test_the_hair_tab_picks_a_hairstyle_and_a_beard_or_none() -> void:
 	assert_true(CharacterHair.worn(_creator.model).is_empty(), "bald and beardless")
 
 
+func test_the_preview_wears_the_plain_underwear() -> void:
+	await _open()
+	var on := CharacterGear.worn(_creator.model)
+	assert_eq(on.size(), CharacterGear.UNDERWEAR.size(), "and nothing else")
+	for slot: String in CharacterGear.UNDERWEAR:
+		assert_eq(on.get(slot), GearPiece.find(CharacterGear.UNDERWEAR[slot]), slot)
+	_creator.slider_controls.weight.value = 0.6
+	var body: MeshInstance3D = _creator.model.find_child("Body", true, false)
+	var drawers := CharacterGear.piece_mesh(_creator.model, "under_bottom")
+	var followed := 0
+	for i in drawers.mesh.get_blend_shape_count():
+		var shape := String(drawers.mesh.get_blend_shape_name(i))
+		assert_eq(drawers.get_blend_shape_value(i), body.get_blend_shape_value(body.find_blend_shape_by_name(shape)), shape)
+		followed += int(drawers.get_blend_shape_value(i) > 0.0)
+	assert_gt(followed, 0, "it follows the sliders")
+
+
 func test_sliders_colours_and_swatches_change_the_preview_live() -> void:
 	await _open()
 	var control: HSlider = _creator.slider_controls.nose_width

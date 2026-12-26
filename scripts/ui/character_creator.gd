@@ -176,6 +176,7 @@ func _ready() -> void:
 	preview.gui_input.connect(_on_preview_input)
 	_build_view_bar()
 	_build_window()
+	CharacterGear.wear_underwear(model)
 	CharacterAnimations.play(CharacterAnimations.find_player(model), &"idle")
 	set_light(DEFAULT_LIGHT)
 	_sync_controls()

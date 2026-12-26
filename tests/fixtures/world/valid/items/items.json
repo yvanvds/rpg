@@ -17,6 +17,24 @@
 			"tints": {"primary": "#9c8466"},
 			"stats": {"defense": 1},
 			"description": "SMOCK_DESCRIPTION"
+		},
+		{
+			"id": "linen_chest_band",
+			"name": "Linen chest band",
+			"base_type": "chest_band",
+			"tier": 1,
+			"tints": {"primary": "#dfcba6", "secondary": "#cfb98f", "trim": "#a98d62"},
+			"stats": {},
+			"description": "BAND_DESCRIPTION"
+		},
+		{
+			"id": "linen_drawers",
+			"name": "Linen drawers",
+			"base_type": "drawers",
+			"tier": 1,
+			"tints": {"primary": "#dfcba6", "secondary": "#cfb98f", "trim": "#a98d62"},
+			"stats": {},
+			"description": "DRAWERS_DESCRIPTION"
 		}
 	]
 }

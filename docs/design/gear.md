@@ -8,7 +8,7 @@ pieces that follow the body sliders, with placeholder pieces and a debug
 scene. **Equipment slots** that tie gear to items are built too (#40): a
 worn base type names its gear piece, and the player wears gear items in the
 chest, head and weapon slots, in the item's colours (see
-[Items](items.md)).
+[Items](items.md)). [Underwear](#underwear) has two slots of its own (#299).
 
 - Crafted gear **shows on the character**. The first slots are **chest, head
   and weapon**.
@@ -51,7 +51,7 @@ makes a piece in two steps (#73):
 modelled elsewhere; without `--mesh` it fits again pieces already in
 `src/`. The slot decides the kind:
 
-- **Soft** (chest):
+- **Soft** (chest, underwear):
   - Skin weights come from the base body through a Data Transfer, cleaned,
     limited to 4 bones and normalised.
   - The piece gets one shape key per body shape that moves it, race shapes
@@ -124,7 +124,8 @@ models nine CC0 pieces by script, and prepares and fits each one through
 
 - `GearPiece` loads a piece from its sidecar, checks the sidecar, and
   gives the mesh with a copy of its finish's material: `gear_cloth.tres` or
-  `gear_metal.tres`, on `scenes/characters/painterly_gear.gdshader`.
+  `gear_metal.tres`, on `scenes/characters/painterly_gear.gdshader`, or `gear_linen.tres`,
+  on `painterly_woven_gear.gdshader`, which adds the piece's normal map and the weave.
 - `CharacterGear` puts pieces on a base-body model, one per slot:
   - **Soft**: a `MeshInstance3D` on the skeleton that uses the body's skin.
     Its blend shapes take the weights `CharacterAppearance.apply` gives the
@@ -198,7 +199,7 @@ models nine CC0 pieces by script, and prepares and fits each one through
       staff stands well above his head. The 30° keeps the staff clear of
       the run's swaying head and the dwarf's wide stance.
   - `apply` refits the head piece, the grip and the fist for a new look.
-- Wearing a piece sets the zones it hides on the body and underwear. Hiding
+- Wearing a piece sets the zones it hides on the body and the underwear. Hiding
   the face also hides the eyes, brows and lashes, and the beard. Hiding the
   hair hides any node on the skeleton named `Hair*` (the hairstyle). Taking
   the piece off shows them again. So the full helm hides the hairstyle and
@@ -207,9 +208,57 @@ models nine CC0 pieces by script, and prepares and fits each one through
 - The three tints are per-instance shader parameters (`tint_primary`,
   `tint_secondary`, `tint_trim`), mixed in through the tint mask.
 
+### Underwear
+
+Underwear is real clothing in slots of its own, `under_top` and `under_bottom` (#299, built 2026-12-26):
+put on, taken off, swapped and tinted like other gear. The base body has none, and its surface there is
+smooth and without anatomical detail. It is not modelled further.
+
+**Who wears it:**
+
+- **A new character and every NPC start with the plain set on**: a chest band and short drawers of undyed
+  linen (`Equipment.UNDERWEAR`; `CharacterGear.UNDERWEAR` for a model without equipment). The character
+  creator shows the character in it.
+- **The player can take it off**, for their own character. A save keeps an empty slot as `null`; a save from
+  before there was underwear has no such slot, and opens with the plain set on.
+- **An NPC always has it on.** Its sheet may name another piece in `body.equipment`; what it leaves out is the
+  plain set. The data check refuses a sheet that empties a slot, and `Equipment.keeps_underwear` refuses to take
+  it off. `NpcBody` dresses a model that has no equipment at all.
+- **A character that is not an adult always keeps it on**, whoever it is: `keeps_underwear` is the rule for that
+  too. The playable races are adults, and so is every character that the creator makes.
+- NPCs say nothing about it: `NpcPromptBuilder.gear_text` leaves it out.
+
+**Under other gear** it is hidden where that gear covers it, through the body zones: each of its vertices has
+the zone of the skin under it. The drawers' waistband, with the cord and its bow, counts as the torso, because every
+chest piece reaches lower than that.
+
+**The first set** is made by
+[`tools/blender/build_underwear.py`](../../tools/blender/build_underwear.py), all of it from code (CC0):
+
+1. A sheet of cloth is cut round the neutral body, with seams where it is sewn. Its panels are laid flat at one
+   scale, so the weave has its true size: threads 0.7 mm apart, from one small texture that repeats
+   (`linen_weave_normal.webp`).
+2. A finer copy, a little too large, falls round the body in Blender's cloth simulation, held where a band or a
+   cord holds it. The piece takes its shape, and a normal map (`<id>_normal.webp`) the finer folds.
+3. The edges are turned in, so the cloth has a thickness. The cords are cords, laid through their eyelets and
+   tied.
+4. Hems, seams, stitches, the gathers under the drawstring and the thicker threads of hand-spun linen are drawn in
+   the textures. The hems are the secondary tint, the cords the trim.
+
+| Piece | Slot | How it is cut |
+|---|---|---|
+| Linen chest band | under_top | A band round the chest, sewn at the sides, laced at the front over a strip of cloth. |
+| Linen drawers | under_bottom | Two halves, sewn up the middle and inside the legs, gathered on a drawstring at the waist. |
+
+There is one mesh for each piece. The body's shape keys make it a cut for each build: `fit_gear.py`
+follows each shape more closely than it does for other gear, and keeps the cloth off the skin in it
+(`keep_off()`). What is on the legs is also checked in the game's own strides, and moved out where a raised thigh
+would come through it (`keep_off_in_stride()`), and between the legs its weights are evened out, so that a stride
+doesn't tear the seam apart (`mend_weights()`).
+
 **Debug scene.** `scenes/debug/gear_fitting.tscn` has a race picker, Random,
 Reset, Walk and one toggle per piece. Turning a piece on takes off the other
-piece in its slot.
+piece in its slot. It starts in the plain underwear.
 
 **Clipping.** No body may show through a chest piece at the three race
 presets, standing and walking. [The check by hand](assets.md#the-check-by-hand)

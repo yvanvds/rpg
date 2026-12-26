@@ -55,6 +55,24 @@
 			"description": "A crusty loaf baked with flour from Mossbrook's windmill."
 		},
 		{
+			"id": "linen_chest_band",
+			"name": "Linen chest band",
+			"base_type": "chest_band",
+			"tier": 1,
+			"tints": {"primary": "#dfcba6", "secondary": "#cfb98f", "trim": "#a98d62"},
+			"stats": {},
+			"description": "A band of undyed linen, laced at the front and hemmed by hand. Everyone in Mossbrook wears one like it."
+		},
+		{
+			"id": "linen_drawers",
+			"name": "Linen drawers",
+			"base_type": "drawers",
+			"tier": 1,
+			"tints": {"primary": "#dfcba6", "secondary": "#cfb98f", "trim": "#a98d62"},
+			"stats": {},
+			"description": "Short drawers of undyed linen, gathered on a drawstring and washed soft."
+		},
+		{
 			"id": "leather_jerkin",
 			"name": "Leather jerkin",
 			"base_type": "jerkin",

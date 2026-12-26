@@ -63,6 +63,9 @@ cities and about 50 towns, so more than 10,000 residents.
     model its sheet's `model` names (Knight by default), with the model's
     weapons and shields hidden. Fizzwick, a gnome, is: gnome is not a
     decided race (see [Open questions](../DESIGN.md#open-questions)).
+  - Every NPC wears [underwear](gear.md#underwear) (#299): the plain set, or what
+    its sheet's `body.equipment` names in `under_top` and `under_bottom`. The
+    data check refuses a sheet that leaves one of them empty.
   - A sheet's `body.equipment` may fill the `weapon` slot like any other
     slot (#69); most villagers leave it empty for now. A worn weapon is held
     in the right hand and carried as the player carries one when not

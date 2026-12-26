@@ -137,14 +137,18 @@ cartoonish.
   - **Shaders**: `scenes/characters/painterly.gdshader` for the skin and the mouth,
     `painterly_cutout.gdshader` for the brows and lashes,
     `painterly_eye.gdshader` for the eyes and `painterly_gear.gdshader` for
-    gear and underwear, all sharing `painterly.gdshaderinc` (the albedo, the vertex-colour occlusion
+    gear (`painterly_woven_gear.gdshader` for linen, with a weave), all sharing `painterly.gdshaderinc` (the albedo, the vertex-colour occlusion
     and the body zones, which are the characters' alone). Hair has
     `painterly_hair_strands.gdshader` ([Hair](hair.md)).
   - **Materials**: one `ShaderMaterial` per surface in
-    `assets/characters/base_body/` (`body_skin`, `underwear`, `eyes`,
+    `assets/characters/base_body/` (`body_skin`, `eyes`,
     `eyebrows`, `eyelashes`, `mouth`), which the `.glb`'s import settings put on its
     surfaces. Tune the look there, in the editor, without rebuilding the
-    body; the underwear's colour is its `tint`.
+    body.
+  - **Underwear** (#299) is cloth that shows as cloth: undyed linen with folds, hems, seams, stitches and a
+    weave at its true size, held by cords. The pictures to judge it by are neutral, as in a clothing catalogue, and
+    of adults only ([`tools/render_underwear.gd`](../../tools/render_underwear.gd)). How it is made is in
+    [Gear](gear.md#underwear).
 
   The look test in the village, by day, walking, running, at night, a face
   close-up and next to Marta (then KayKit) for scale, rendered by

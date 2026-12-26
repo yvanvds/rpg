@@ -4,6 +4,7 @@
 		"hands": "worn on the hands",
 		"head": "worn on the head",
 		"body": "worn on the body, over the chest",
+		"under": "underwear: worn on the skin, under the other clothes",
 		"neck": "worn round the neck",
 		"pocket": "carried: a gadget or a charm that works from a pocket",
 		"consumable": "eaten or drunk, used up"
@@ -171,6 +172,30 @@
 			"tint": "#8d9196",
 			"slot": "chest",
 			"gear": "iron_breastplate"
+		},
+		{
+			"id": "chest_band",
+			"name": "Chest band",
+			"description": "Underwear for the chest: a band of soft cloth, laced at the front.",
+			"usage": "under",
+			"stats": ["luck", "warding"],
+			"mesh": "res://assets/gear/linen_chest_band.glb",
+			"icon": "res://assets/gear/icons/linen_chest_band.png",
+			"tint": "#dfcba6",
+			"slot": "under_top",
+			"gear": "linen_chest_band"
+		},
+		{
+			"id": "drawers",
+			"name": "Drawers",
+			"description": "Underwear for the hips: short drawers of soft cloth, tied with a drawstring.",
+			"usage": "under",
+			"stats": ["luck", "speed"],
+			"mesh": "res://assets/gear/linen_drawers.glb",
+			"icon": "res://assets/gear/icons/linen_drawers.png",
+			"tint": "#dfcba6",
+			"slot": "under_bottom",
+			"gear": "linen_drawers"
 		},
 		{
 			"id": "cap",
