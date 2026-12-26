@@ -1,7 +1,7 @@
 class_name BrookWater
 extends Node3D
-## The water of the brooks (#291, #367; docs/design/world-building.md, "The water"), and of the steep upper parts of
-## the rivers, which are like them (#370): a mesh for each square with any in it, as tools/worldgen/build_water.py makes them.
+## The water of the brooks (#291, #367; docs/design/world-building.md, "The water"), and of the steep parts of
+## the rivers, which are like them (#370, #372): a mesh for each square with any in it, as tools/worldgen/build_water.py makes them.
 ##
 ## All of them together are hundreds of megabytes, so a mesh is only read when the camera comes near, and
 ## forgotten when it is far away again. [WaterLevel] reads one by itself when it is asked for the water there.
@@ -9,7 +9,7 @@ extends Node3D
 const MATERIAL := "res://scenes/world/brook_material.tres"
 ## Metres up to which a brook is drawn: there one of 2 m is not a pixel wide any more.
 const END := 1400.0
-## The same for the steep part of a river, which is up to 7 m wide: farther on the haze has it.
+## The same for the steep part of a river, which is up to 9 m wide: farther on the haze has it.
 const END_OF_RIVER := 6000.0
 ## Metres that those of the rivers count as farther away when what is transparent is sorted: a brook that ends in one is
 ## drawn after it.

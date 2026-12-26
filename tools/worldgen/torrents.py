@@ -20,12 +20,15 @@ LOOKS_OVER = 9.0  # metres over which its look changes, more gradually than its 
 DEEP = (0.10, 0.04, 0.5)  # metres of water above the bottom: at least, more for each metre of width, and this part of its depth
 LIES_ON = 0.06  # metres above the bottom, everywhere
 LEAST = 0.12  # metres that it falls below a ledge, at least
-FALLS = 0.1  # tangent, over a metre or so: where it is less the water is one pool
+# Tangent, over a metre or so: where it is less the water is one pool. And the same farther down a river (#372), whose steep stretches are
+# less steep than a mountain's: half of one would have no ledge.
+FALLS, FALLS_FARTHER_DOWN = 0.1, 0.06
 LEDGE = (0.10, 0.07, 0.32)  # metres that a ledge holds up the water: at least, more for each metre of width, at most
 LONG = (0.9, 0.25, 5.0)  # metres from ledge to ledge: at least, more for each metre of width, at most
 UNLIKE = (0.6, 2.0)  # and so much shorter or longer than that
 DROPS = (0.15, 0.25, 0.45)  # metres that a fall is long: at least, more for each metre that it is high, at most
 CROOKED = (0.4, 0.3, 0.8)  # how far a ledge bends up and down the brook: of the pool, of its width, and in metres, at most
+CROOKED_MOST = 2.1  # metres in a stretch farther down a river, which is wider (#372): with more it lies along the river, as a slab of dark glass
 HANGS = 0.3  # and no farther than its gully falls so many metres, or its water would hang in the air
 # In water wider than so many metres ledges from bank to bank look like stairs (#370). So there one bends so many metres more for each metre
 # more, and goes down with its gully where it bends down the brook, wholly so where the water is ASKEW metres wide; it varies more in
@@ -47,6 +50,8 @@ STONE = 16  # numbers of each, as a MultiMesh has them: 12 of its transform, the
 # The steep upper part of a river (#370), which is a torrent too. Tangents: where it is no more than the first it is calm, and somewhere
 # it is more than the second; metres of calm water that end it, and in which it has to begin; and how wide it is at most, in metres.
 CALM, FALLS_FAST, ENDS_AFTER, WIDEST = 0.05, 0.1, 120.0, 10.0
+# And a steep stretch farther down (#372): it is more than this tangent over so many metres of it, or it stays a river with some white in it.
+FARTHER_DOWN = (0.08, 40.0)
 
 
 def _smooth(values, metres):
@@ -62,21 +67,35 @@ def on_line(column, at):
     return CubicSpline(np.arange(len(column)), column)(at / STEP)
 
 
-def head(level, width):
-    """How many metres of a river are steep from its source on, 0 if none; from its [level] and its [width] at each FINE metres."""
+def stretches(level, width):
+    """The steep parts of a river: [(the metres from its source where one begins, and where it ends)]; from its [level] and its [width]
+    at each FINE metres. One that begins at 0 is steep from its source on."""
     fall = _smooth(-np.gradient(level, FINE), OVER)
     fall[np.maximum.accumulate(width > WIDEST)] = 0.0
     steep = np.concatenate([[0], np.flatnonzero(fall > CALM)])
-    gap = np.flatnonzero(np.diff(steep) > ENDS_AFTER / FINE)
-    last = steep[gap[0]] if len(gap) else steep[-1]
-    return float(last * FINE) if (fall[:last + 1] > FALLS_FAST).any() else 0.0
+    found = []
+    for part in np.split(steep, np.flatnonzero(np.diff(steep) > ENDS_AFTER / FINE) + 1):
+        first, last = part[0], part[-1]
+        if not (fall[first:last + 1] > FALLS_FAST).any():
+            continue
+        if first > 0:
+            fast = first + np.flatnonzero(fall[first:last + 1] > FARTHER_DOWN[0])
+            if len(fast) * FINE < FARTHER_DOWN[1]:
+                continue
+            # Only from the calm water next to that: what falls a bit before it or after it stays a river.
+            calm = np.flatnonzero(fall <= CALM)
+            first, last = calm[calm < fast[0]][-1] + 1, np.append(calm[calm > fast[-1]], len(fall))[0] - 1
+        found.append((float(first * FINE), float(last * FINE)))
+    return found
 
 
 class Torrent:
     """A brook along [line], points of streams.py, on the ground of [heights](places, highest). It comes down to [end], the
-    level of the water that it ends in. [line] is changed: its levels become those of its water without the ledges."""
+    level of the water that it ends in. [line] is changed: its levels become those of its water without
+    the ledges. A stretch [farther_down] a river goes over into other water in so many metres at either end: there it has no ledges."""
 
-    def __init__(self, line, heights, end):
+    def __init__(self, line, heights, end, farther_down=0.0):
+        self.farther_down = farther_down
         self.heights, self.random = heights, np.random.default_rng([int(abs(v) * 100) for v in line[-1, :2]])
         at = self._at(line)
         level, width = self._along(line, at, LEVEL), self._along(line, at, WIDTH)
@@ -113,7 +132,8 @@ class Torrent:
         falls = np.maximum(_smooth(-np.gradient(self.level, FINE), 0.8), 0.0)
         looks = _smooth(self.is_steep, LOOKS_OVER)
         width = np.interp(np.arange(count) * FINE, knots, line[:, WIDTH])
-        last = (own - 1) * STEP - FROM_ENDS[1]
+        falls_from = FALLS_FARTHER_DOWN if self.farther_down else FALLS
+        begins, last = FROM_ENDS[0] + self.farther_down, (own - 1) * STEP - FROM_ENDS[1] - self.farther_down
         rows = []  # (metres along, how crooked, how wide, level, foam)
         self.ledges = []  # (metres along, level, metres that its fall is long)
         at, level, knot, foam = 0.0, self.level[0], 0, 0.0
@@ -126,13 +146,13 @@ class Torrent:
 
         while knot < len(line):
             here = min(int(at / FINE), count - 1)
-            is_pool = at < FROM_ENDS[0] or at >= last or falls[here] < FALLS or self.is_steep[here] < 0.1
+            is_pool = at < begins or at >= last or falls[here] < falls_from or self.is_steep[here] < 0.1
             if not is_pool:
                 wide = width[here]
                 holds = min(LEDGE[0] + LEDGE[1] * wide, LEDGE[2])
                 length = np.clip((1.2 * holds + 0.1) / falls[here] * 1.2, LONG[0] + LONG[1] * wide, LONG[2]) * random.uniform(UNLIKE[0], UNLIKE[1] + min(LONGER[0] * max(wide - BROAD, 0.0), LONGER[1]))
                 drop = level - value(self.level, at + length)
-                is_pool = drop < LEAST
+                is_pool = drop < LEAST or (self.farther_down > 0.0 and at + length > last)
             if is_pool:
                 level = min(level, float(line[knot, LEVEL]))
                 rows.append((knots[knot], straight, 1.0, level, 0.0))
@@ -145,11 +165,13 @@ class Torrent:
             crooked = random.uniform(-1.0, 1.0, across)
             if across > 4:
                 # In a curve: each by itself they are teeth, which one sees as glass from upstream.
-                crooked = np.clip(CURVED * np.convolve(np.pad(crooked, 1, mode="edge"), [0.25, 0.5, 0.25], "valid"), -1.0, 1.0)
+                # With more vertices farther along, or they would be teeth again.
+                for _ in range(across // 6):
+                    crooked = np.clip(CURVED * np.convolve(np.pad(crooked, 1, mode="edge"), [0.25, 0.5, 0.25], "valid"), -1.0, 1.0)
             if more > 0.0:
                 # Askew as a whole too, to either side.
                 crooked = 0.6 * crooked + 0.7 * random.uniform(-1.0, 1.0) * np.linspace(-1.0, 1.0, across)
-            crooked *= min(CROOKED[0] * (ledge - at), CROOKED[1] * wide, CROOKED[2] + BENDS_MORE * more, HANGS / (1.0 - 0.8 * self._askew(wide)) / falls[here])
+            crooked *= min(CROOKED[0] * (ledge - at), CROOKED[1] * wide, CROOKED[2] + BENDS_MORE * more, CROOKED_MOST if self.farther_down else np.inf, HANGS / (1.0 - 0.8 * self._askew(wide)) / falls[here])
             low = value(self.lowest, ledge)
             at_ledge = min(level - 0.01, max(min(level, value(self.level, ledge) + holds), low))
             slides = np.clip((level - at_ledge) / (ledge - at) / 0.6, 0.0, 1.0)

@@ -469,7 +469,7 @@ built. The ground itself is as it was.
   the last fall floating out into it, and a fall is strands of white with the rock between them. The higher the
   fall, the whiter. All of that follows the brook and not the map, at one speed, so nothing draws it out.
 - **From far away** a torrent is a thin, broken thread with the rock of its bed in it, and it changes
-  little by little into the darker brook at the foot of the slope.
+  little by little into the darker brook at the foot of the slope: the less steep it is, the fewer white threads it has (#372).
 - **Wide water has no stairs** (#370): where it is more than 3 m wide, a ledge straight from bank to bank looks built. There it
   runs askew, by up to some metres, and is lower where it lies farther down the gully. The pools differ more in length, and few ledges are
   without a stone.
@@ -480,7 +480,7 @@ A river of [the layout](#the-rivers) begins 2.4 m wide, as a large brook, and 25
 is a torrent too, 16.3 km in all (#370). Until then it was one sheet on the 2 m grid: from far away a dark blue band down the
 mountain, most clearly the upper Moss.
 
-- **How far**: from its source to where it falls by less than 5 m in 100 m for the next 120 m (`head()` in `torrents.py`). It is no
+- **How far**: from its source to where it falls by less than 5 m in 100 m for the next 120 m (`stretches()` in `torrents.py`). It is no
   part of a river that is more than 10 m wide, that comes out of a lake, or in which another river comes in. So the
   gorges and the confluences are as they were.
 - **It has the ribbon of a brook** there, with the same ledges, stones and look, in the bed that the river has already. Its course and its width are
@@ -488,12 +488,27 @@ mountain, most clearly the upper Moss.
   above a few falls of 1 to 2 m it is higher.
 - **It goes over into the calm river** along its way, over 26 m: it has got the river's bluer colour by then, the river's own surface comes up
   under it over 14 m, and then the ribbon fades away over that in 12 m. Below that every vertex of the river is where it was.
-- **One sees it from 6 km** and not 1.4 km, as it is up to 7 m wide.
+- **One sees it from 6 km** and not 1.4 km, as it is up to 9 m wide.
 - **It costs next to nothing**: at 1920 × 1080 on the owner's laptop, before → after, looking up the Moss 6.3 → 6.0 ms a frame, up
   Fell Beck 7.2 → 7.3, up the Slate River 8.3 → 8.4, and on the Moss from 200 m above 9.0 → 8.9 (2026-12-26, one
   run each, one after the other; a second run after it was the same for the first two and slower for the others, with other work on the machine).
-- **Not done** (#372): steep stretches farther down a river, after a calm one of more than 120 m: 100 m of the Rust Beck, and 50 to 60 m of the
-  Slate River, the Larch Beck and the Mirror River. They are still one sheet with flecks of white.
+
+###### A steep stretch farther down a river
+
+Three rivers fall fast once more after a calm stretch of more than 120 m, and are a torrent there too (#372): the Rust Beck over 115 m,
+where it comes down 28 m, the Slate River over 130 m and the Larch Beck over 70 m.
+
+- **Which**: a stretch that falls by more than 8 m in 100 m over 40 m of its length at least, and by more than 10 somewhere, in a river of at most 10 m wide
+  (`FARTHER_DOWN` in `torrents.py`). The Heron Beck and the Cinder Beck have one of less than that, and keep some flecks of white.
+- **It comes out of the calm river as it goes back into it**: over the same 26 m, the other way round. The ribbon fades in over the river's own
+  surface, which then goes down under it. There is no ledge in those metres, at either end, and both waters are within 1 cm of each other.
+- **It has ledges from a fall of 6 m in 100 m on**, where a brook has them from 10 on: else the upper half of the Slate River's had none.
+- **The Slate River is 9 m wide there**, twice as wide as most torrents. Its ribbon has twelve vertices across, and its ledges run askew
+  by about 2 m at most: with more, one lay along the river like a slab of dark glass.
+- **The Mirror River stays as it is**: 50 m of it fall by more than 8 m in 100 m, but it is 28 m wide. A ribbon with ledges from bank to bank would be a
+  row of weirs there. It would need rapids, with stones and waves of their own (#374).
+- **It costs next to nothing**: at 1920 × 1080 on the owner's laptop, before → after, looking up the Rust Beck 4.6 → 4.5 ms a frame, up the Slate
+  River 7.1 → 6.9, up the Larch Beck 4.1 → 4.3, and on the Slate River from 60 m above 8.7 → 8.8 (2026-12-26, with nothing else on the machine).
 
 ##### Drainage and wetness
 
@@ -1102,18 +1117,18 @@ tools/worldgen/build_water.py    # after build_ground.py: 45 s, and it checks it
 ```
 
 It makes the surfaces of the lakes, the rivers and the brooks, in `world_build/water/`
-(gitignored, 293 MB, of which 258 MB for the brooks, the steep rivers and their stones), from the heights and `water.json` of the
+(gitignored, 293 MB, of which 259 MB for the brooks, the steep rivers and their stones), from the heights and `water.json` of the
 [detailed ground](#the-detailed-ground), whose environment it needs. The sea is not
 in them: that is Terrain3D's ocean mesh, with [a look of our own](#the-sea).
 
 - **The water has its vertices where the ground has them**, and goes on to the first
   ones that are dry. So it always ends inside its banks. Only the middle of a lake and of a
   large river has larger triangles, where that is at most 4 mm off. The four lakes and 40 rivers are
-  214 meshes, one for each 512 × 512 m with water in it, of 868,000 triangles together, without [the steep upper parts of the
+  214 meshes, one for each 512 × 512 m with water in it, of 867,000 triangles together, without [the steep parts of the
   rivers](#the-steep-upper-part-of-a-river), which are ribbons. With the ten
   rivers before #303 they were 94, of 436,000 (16 MB).
-- **The brooks are ribbons** (#291; [The brooks](#the-brooks)): 1,695 meshes more with those of the steep rivers, one for each 256 × 256 m
-  with any in it, of 4.85 million triangles together. They have a material of their own,
+- **The brooks are ribbons** (#291; [The brooks](#the-brooks)): 1,699 meshes more with those of the steep rivers, one for each 256 × 256 m
+  with any in it, of 4.86 million triangles together. They have a material of their own,
   [`brook_material.tres`](../../scenes/world/brook_material.tres), with the same shader: a brook is
   so shallow that one sees its stones everywhere, and its ripples are smaller. Beyond 1.4 km they are
   not drawn: there one of 2 m is less than a pixel wide.

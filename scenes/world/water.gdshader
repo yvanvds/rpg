@@ -31,8 +31,8 @@
 //   halves of its width. They run on at one speed, so nothing draws them out. A pool is clear, foam floats out into
 //   it, and a fall is strands of white with the rock showing between them. Too far away to see a ledge it is a
 //   broken thread, with the rock of its bed in it.
-// - A river that is steep from its source on is a torrent there too (#370), with the mesh and the material of a brook. That fades
-//   away over the river's own surface where it is calm, which has come up under it before by the same CUSTOM1.
+// - A river that is steep, from its source on (#370) or farther down (#372), is a torrent there too, with the mesh and the material of
+//   a brook. That fades away over the river's own surface where it is calm, which has come up under it before by the same CUSTOM1.
 //
 // The meshes go on under the banks, so nothing has to fit to the centimetre. They are
 // drawn after the sea (render_priority in water_material.tres), which lies under the rivers near
@@ -209,7 +209,8 @@ void fragment() {
 		// Threads of some metres, for the falls and the pools that are too small to see: along it, and not bars across it.
 		vec2 thread_at = vec2(at.x + 2.5 * UV2.y, 0.0);
 		float threads = texture(ripples, thread_at / 70.0 + vec2(0.0, 0.3 + 0.13 * UV2.y)).x + texture(ripples, thread_at / 27.0 + vec2(0.0, 0.7 - 0.11 * UV2.y)).y - 1.0;
-		froth = mix(froth, torrent_far_white * smoothstep(-0.3, 0.35, threads), too_far);
+		// The fewer the less steep it is: there it is more pools than falls (#372).
+		froth = mix(froth, torrent_far_white * smoothstep(-0.3, 0.35, threads - 0.6 * (1.0 - torrent)), too_far);
 		white = mix(white, froth, smoothstep(0.0, 0.4, torrent));
 		// Its sides break up between the stones.
 		ragged_side = mix(1.0, smoothstep(1.3, 0.85, abs(UV2.y) + 0.7 * lace * (1.0 - too_far)), torrent);

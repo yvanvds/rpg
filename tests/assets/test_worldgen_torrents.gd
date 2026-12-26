@@ -2,7 +2,8 @@ extends GutTest
 ## The steep brooks (#367; docs/design/world-building.md, "The steep brooks"): tools/worldgen/ribbons.py and torrents.py
 ## make the water of a brook in a gully of a small made-up ground. It falls over ledges and between stones, and never up; no ledge
 ## runs straight across; it lies at the bottom of its gully; and the same input gives the same. A brook on level ground stays as it
-## is. The steep upper part of a river is one of these too (#370), up to where it is calm. It needs the virtual environment with Landlab; without it (CI has none) its tests are pending.
+## is. The steep upper part of a river is one of these too (#370), up to where it is calm, and so is a steep
+## stretch farther down (#372), between calm water above and below it. It needs the virtual environment with Landlab; without it (CI has none) its tests are pending.
 
 const MAKE := """
 import json, sys
@@ -47,24 +48,26 @@ for name, fall, wide in (('level', 0.004, 1.2), ('small', 0.8, 1.2), ('wide', 0.
 print(json.dumps(found))
 """
 
-## A river that falls fast for 200 m and is calm after that: how far it is steep, and its ribbon up to there.
+## A river that falls fast for 200 m and is calm after that: how far it is steep, and its ribbon up to there. Then a wide one, calm for 180 m,
+## that falls less fast for 100 m, and is calm again: its ribbon with 32 m of calm water at either end.
 const RIVER := """
 import json, sys
 sys.path.insert(0, sys.argv[1])
 import numpy as np, grids, ribbons, torrents
 fine = np.arange(0.0, 600.0, torrents.FINE)
-def head(*steep, wide=2.4):
+def parts(*steep, wide=2.4):
     fall = 0 * fine + 0.005 + sum(tangent * ((fine >= a) & (fine < b)) for a, b, tangent in steep)
-    return torrents.head(500 - np.cumsum(fall) * torrents.FINE, 0 * fine + wide)
-found = {'heads': {'steep': head((0, 200, 0.4)), 'calm': head(), 'slow': head((0, 200, 0.06)), 'later': head((200, 300, 0.4)), 'with_a_rest': head((0, 100, 0.4), (170, 250, 0.4)),
-                   'twice': head((0, 100, 0.4), (350, 450, 0.4)), 'wide': head((0, 200, 0.4), wide=20.0)}}
+    return torrents.stretches(500 - np.cumsum(fall) * torrents.FINE, 0 * fine + wide)
+found = {'parts': {'steep': parts((0, 200, 0.4)), 'calm': parts(), 'slow': parts((0, 200, 0.06)), 'later': parts((200, 300, 0.4)), 'with_a_rest': parts((0, 100, 0.4), (170, 250, 0.4)),
+                   'twice': parts((0, 100, 0.4), (350, 450, 0.4)), 'wide': parts((0, 200, 0.4), wide=20.0), 'short': parts((200, 220, 0.4)),
+                   'after_a_riffle': parts((200, 230, 0.06), (290, 390, 0.12))}}
 grid = grids.Grid(-256.0, -256.0, 2.0, 257)
 x, z = np.meshgrid(grid.x0 + 2.0 * np.arange(257), grid.z0 + 2.0 * np.arange(257))
 level = lambda z: 0.005 * (240 - z) - 0.4 * np.minimum(z, 0.0)
 south = np.arange(-200.0, 200.1, 4.0)
 line = np.column_stack([0 * south, south, level(south), 0 * south + 2.4, 0 * south + 0.3])
 ground = (level(z) - 0.3 + np.maximum(np.abs(x) - 1.4, 0.0) * 0.8).astype(np.float32)
-points, itself = ribbons.head_of(line, np.column_stack([0 * south, 0 * south + 0.5]), 240.0)
+points, itself = ribbons.part_of(line, np.column_stack([0 * south, 0 * south + 0.5]), 0.0, 240.0)
 ribbon = ribbons.Ribbon(ground, grid, lambda line: np.zeros(len(line), bool), ('beck', None, points), lambda fall, depth: 0 * fall + 0.5, 1000.0, itself)
 at, gone, colour = ribbon.line[:, 1] + 200.0, ribbon.gone[:, 1:-1].mean(axis=1), ribbon.joins[:, 1, 1]
 calm = at > 215.0
@@ -73,6 +76,19 @@ found.update({'open': len(ribbon.open), 'dry': len(ribbon.dry), 'falls': len(rib
               'off': float(np.abs(ribbon.line[calm, 2] - level(ribbon.line[calm, 1])).max()), 'up': int((np.diff(ribbon.line[:, 2]) > 1e-9).sum()),
               'below_line': float((level(ribbon.line[:, 1]) - ribbon.line[:, 2])[at > 3].max()), 'begins': float(np.ptp(ribbon.vertices[0, 1:-1, 0]) / np.ptp(ribbon.vertices[8, 1:-1, 0])),
               'own': [ribbons.COMES, ribbons.GOES]})
+level = lambda z: 0.005 * (240 - z) + 0.12 * (np.clip(80 - z, 0, 100))
+line = np.column_stack([0 * south, south, level(south), 0 * south + 8.5, 0 * south + 0.7])
+ground = (level(z) - 0.7 + np.maximum(np.abs(x) - 4.5, 0.0) * 0.8).astype(np.float32)
+points, itself = ribbons.part_of(line, np.column_stack([0 * south, 0 * south + 0.5]), 148.5, 312.0)
+ribbon = ribbons.Ribbon(ground, grid, lambda line: np.zeros(len(line), bool), ('beck', None, points), lambda fall, depth: 0 * fall + 0.5, 1000.0, itself)
+at, gone, colour = ribbon.line[:, 1] + 200.0, ribbon.gone[:, 1:-1].mean(axis=1), ribbon.joins[:, 1, 1]
+near_end = np.minimum(at - 148.5, 312.0 - at)
+off = np.abs(ribbon.vertices[:, 1:-1, 1] - level(ribbon.vertices[:, 1:-1, 2])).max(axis=1)
+found['farther_down'] = {
+    'open': len(ribbon.open), 'dry': len(ribbon.dry), 'across': ribbon.vertices.shape[1], 'falls': [float(ledge) for ledge, *_ in ribbon.torrent.ledges],
+    'ends': [float(gone[0]), float(gone[-1])], 'whole': [float(at[gone <= 0].min()), float(at[gone <= 0].max())], 'off_at_ends': float(off[near_end < 26].max()), 'off': float(off.max()),
+    'colours': [float(colour[near_end < 26].min()), float(colour[near_end > 70].max())], 'round': float(np.ptp(ribbon.vertices[0, 1:-1, 0])),
+}
 print(json.dumps(found))
 """
 
@@ -171,11 +187,45 @@ func test_the_steep_part_of_a_river_is_that_from_its_source_on() -> void:
 	var found := _river()
 	if found.is_empty():
 		return
-	var heads: Dictionary = found.heads
-	assert_between(float(heads.steep), 195.0, 225.0)
-	assert_between(float(heads.with_a_rest), 245.0, 275.0, "over a short rest it goes on")
-	assert_between(float(heads.twice), 95.0, 125.0, "but not over a long one")
-	assert_eq([float(heads.calm), float(heads.slow), float(heads.later), float(heads.wide)], [0.0, 0.0, 0.0, 0.0])
+	var parts: Dictionary = found.parts
+	assert_eq([parts.steep.size(), parts.with_a_rest.size(), parts.twice.size()], [1, 1, 2])
+	assert_eq([float(parts.steep[0][0]), float(parts.with_a_rest[0][0]), float(parts.twice[0][0])], [0.0, 0.0, 0.0])
+	assert_between(float(parts.steep[0][1]), 195.0, 225.0)
+	assert_between(float(parts.with_a_rest[0][1]), 245.0, 275.0, "over a short rest it goes on")
+	assert_between(float(parts.twice[0][1]), 95.0, 125.0, "but not over a long one")
+	assert_eq([parts.calm, parts.slow, parts.wide], [[], [], []])
+
+
+func test_a_steep_stretch_farther_down_is_one_too() -> void:
+	var found := _river()
+	if found.is_empty():
+		return
+	var parts: Dictionary = found.parts
+	for part: Array in [[parts.later[0], 200.0, 300.0], [parts.twice[1], 350.0, 450.0], [parts.after_a_riffle[0], 290.0, 390.0]]:
+		assert_between(float(part[0][0]), part[1] - 25.0, part[1] + 5.0)
+		assert_between(float(part[0][1]), part[2] - 5.0, part[2] + 25.0)
+	assert_eq([parts.later.size(), parts.after_a_riffle.size()], [1, 1])
+	assert_eq(parts.short, [], "not a fall of some metres")
+
+
+func test_a_steep_stretch_comes_out_of_calm_water_and_goes_back_into_it() -> void:
+	var found := _river()
+	if found.is_empty():
+		return
+	var part: Dictionary = found.farther_down
+	assert_eq([int(part.open), int(part.dry), int(part.across)], [0, 0, 12])
+	assert_gt(part.falls.size(), 6, "it has ledges, though it is less steep than a mountain's")
+	assert_between(float(part.falls.min()), 26.0, 60.0, "from its beginning on, but none where it goes over into the river")
+	assert_lt(float(part.falls.max()), 163.5 - 26.0)
+	assert_gt(float(part.ends[0]), 0.99, "nothing of it is there where it begins")
+	assert_gt(float(part.ends[1]), 0.99, "nor where it ends")
+	assert_almost_eq(float(part.whole[0]), 148.5 + float(found.own[1]), 1.6)
+	assert_almost_eq(float(part.whole[1]), 312.0 - float(found.own[1]), 1.6)
+	assert_lt(float(part.off_at_ends), 0.03, "at both ends it is as high as the river, or one sees two waters")
+	assert_between(float(part.off), 0.1, 0.8, "between them it falls from pool to pool")
+	assert_gt(float(part.colours[0]), 0.9, "it has a river's colour at both ends")
+	assert_lt(float(part.colours[1]), 0.01, "and that of a brook where it is steep")
+	assert_gt(float(part.round), 4.0, "it begins as wide as the river")
 
 
 func test_the_steep_part_of_a_river_becomes_the_calm_one() -> void:

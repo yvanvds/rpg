@@ -31,7 +31,7 @@ static func facts(world: String) -> Dictionary:
 
 
 ## The water of the built [param world]: a mesh for each 512 x 512 m with a lake or a river in it,
-## and the brooks and the steep upper parts of the rivers ([BrookWater]) with their stones ([BrookStones]), which are only there near the camera.
+## and the brooks and the steep parts of the rivers ([BrookWater]) with their stones ([BrookStones]), which are only there near the camera.
 ## Without any built it has no children. It has no collision; [param level], if given,
 ## gets to know where it is.
 static func open(world: String, level: WaterLevel = null) -> Node3D:
