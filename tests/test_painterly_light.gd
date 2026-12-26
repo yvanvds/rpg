@@ -23,7 +23,7 @@ const OWN_LIGHT: Array[String] = [
 	"res://scenes/world/painterly_foliage.gdshader",
 ]
 ## The uniforms of the shared light, and of the surfaces' light().
-const LIGHT_UNIFORMS: Array[String] = ["reach", "gi_fill_color", "gi_fill_strength", "gi_fill_night", "gi_fill_night_end"]
+const LIGHT_UNIFORMS: Array[String] = ["reach", "gi_fill_color", "gi_fill_strength", "gi_fill_night", "gi_fill_night_end", "gi_fill_dusk", "gi_fill_night_color"]
 const SURFACE_UNIFORMS: Array[String] = ["shadow_warmth", "sheen_color", "sheen_strength", "sheen_power", "down_strength"]
 
 

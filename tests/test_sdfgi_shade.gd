@@ -38,7 +38,7 @@ const MIN_BRIGHTNESS := 0.75
 ## The hours other materials are looked at, and how much brighter than
 ## without SDFGI their shade may get.
 const NIGHT := 23.0
-const HOURS: Array[float] = [10.0, 19.0, NIGHT]
+const HOURS: Array[float] = [10.0, 19.0, 20.3, NIGHT]
 const MAX_BRIGHTNESS := 1.35
 
 var _settings: Node
@@ -78,14 +78,14 @@ func test_the_night_fill_is_gone_by_dusk() -> void:
 			FileAccess.get_file_as_string("res://scenes/shaders/painterly_light.gdshaderinc"))
 	assert_not_null(default)
 	var end := default.get_string(1).to_float()
-	for hour: float in HOURS:
+	for hour: float in [10.0, 19.0, NIGHT]:
 		clock.set_time(hour)
 		cycle.update()
 		var brightness := sun.light_color.srgb_to_linear().get_luminance() * sun.light_energy
 		if hour == NIGHT:
-			assert_between(brightness, 0.001, end * 0.25, "moonlight gets nearly all of it")
+			assert_between(brightness, 0.001, end * 0.3, "moonlight gets most of it")
 		else:
-			assert_gt(brightness, end, "the sun at %d:00 gets none" % hour)
+			assert_gt(brightness, end, "the sun at %s gets none" % TimeOfDay.format(hour))
 
 
 func test_shaded_skin_and_bark_keep_their_colour() -> void:
@@ -180,15 +180,15 @@ func test_everything_stays_readable_in_shade_from_day_to_night() -> void:
 		for what: String in areas:
 			var was := _mean(without, areas[what])
 			var now := _mean(with, areas[what])
-			gut.p("%s at %d:00: %s without, %s with SDFGI" % [what, hour, was, now])
+			gut.p("%s at %s: %s without, %s with SDFGI" % [what, TimeOfDay.format(hour), was, now])
 			assert_between(now.get_luminance() / was.get_luminance(), MIN_BRIGHTNESS, MAX_BRIGHTNESS,
-					"%s at %d:00: its brightness" % [what, hour])
+					"%s at %s: its brightness" % [what, TimeOfDay.format(hour)])
 		get_tree().set_group(GraphicsApplier.FILL_LIGHT_GROUP, "visible", false)
 		var unfilled := await _frame(viewport, 3)
 		assert_gt(_mean(with, areas.prop).get_luminance(), _mean(unfilled, areas.prop).get_luminance() * 1.1,
-				"the lights fill the prop's shade at %d:00" % hour)
+				"the lights fill the prop's shade at %s" % TimeOfDay.format(hour))
 		assert_almost_eq(_mean(with, bark).get_luminance(), _mean(unfilled, bark).get_luminance(), 0.004,
-				"the painterly shaders ignore them at %d:00" % hour)
+				"the painterly shaders ignore them at %s" % TimeOfDay.format(hour))
 
 
 func _viewport() -> SubViewport:

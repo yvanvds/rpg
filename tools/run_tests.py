@@ -235,6 +235,7 @@ WITHOUT_TESTS = [
     "tools/render_gaze_look_test.gd",
     "tools/render_grounds.gd",
     "tools/render_light_review.gd",
+    "tools/render_night_look.gd",
     "tools/render_npc_portraits.gd",
     "tools/render_skin.gd",
     "tools/render_tree_review.gd",

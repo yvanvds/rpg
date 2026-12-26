@@ -1440,8 +1440,11 @@ group `sdfgi_only` of [`GraphicsApplier`](settings.md)), so without SDFGI nothin
 
 - **The water has a render layer of its own**, 20. The probe is only for that layer, and
   the lights that [fill the shade](settings.md) under SDFGI leave it out.
-- **The probe draws the sky once.** When the continent gets a day and a night, whatever
-  changes the sky has to have the probe drawn again.
+- **The probe draws the sky once.** Whatever changes the sky has to have the probe drawn
+  again; the game does, every 0.02 hours.
+- **At night the sky is too dark to light the water** (#379). So in the game the probe gives the
+  water the ambient light too, which `SunCycle.light_from_above()` works out, and the water is as light with SDFGI as
+  without, by day and at night.
 - It is nearly the look without SDFGI: the reflections are the same, and the water's own
   colour is slightly lighter, by about 4 of 255 in red and less in green and blue, because
   a probe has the light of the sky alone, without the environment's ambient colour.

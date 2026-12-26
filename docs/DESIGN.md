@@ -113,6 +113,15 @@ places on the map; each is built later, one at a time.
 
 More: [Peoples and settlements](design/peoples-and-settlements.md).
 
+### Day and night
+
+A day passes in 24 minutes, with dusk, dawn and a dark night with stars. Two
+moons in different colours cross it, each with phases of its own that follow from
+the clock's day, so the nights differ, and both are full together only seldom.
+They light the land, and later magic and vows can depend on them.
+
+More: [Day and night](design/day-and-night.md).
+
 ### Player character
 
 A blank slate, made by the player in a deep character creator without guard

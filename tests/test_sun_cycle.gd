@@ -1,9 +1,19 @@
 extends GutTest
 ## SunCycle: the sun follows the game clock across the sky, and the light
-## dims at night, without touching the shared environment resource.
+## dims at night, when the light comes from the moons, without touching the shared environment resource.
 
 const ENV_SCENE := preload("res://scenes/env/world_environment.tscn")
 const GameClockScript := preload("res://scripts/world/game_clock.gd")
+
+## A day in whose evening both moons are full, and one with no moon up.
+const BOTH_FULL := 38
+const NO_MOON := 20
+
+
+class HourOnly:
+	extends Node
+	var hour := 0.0
+
 
 var _env: WorldEnvironment
 var _sun: DirectionalLight3D
@@ -22,6 +32,21 @@ func before_each() -> void:
 	_cycle.clock = _clock
 	_cycle.world_environment = _env
 	add_child_autofree(_cycle)
+
+
+func _at(day: int, hour: float) -> void:
+	_clock.day = day
+	_clock.set_time(hour)
+	_cycle.update()
+
+
+func _sky(parameter: StringName) -> Variant:
+	return (_env.environment.sky.sky_material as ShaderMaterial).get_shader_parameter(parameter)
+
+
+## How light the environment's own ambient colour is, in linear light.
+func _ambient() -> float:
+	return _env.environment.ambient_light_color.srgb_to_linear().get_luminance() * _env.environment.ambient_light_energy
 
 
 ## The direction the light comes from, at [param hour].
@@ -57,31 +82,102 @@ func test_the_light_changes_smoothly() -> void:
 
 
 func test_night_is_darker_than_day() -> void:
-	_to_light(12.0)
+	_at(38, 12.0)
 	var day_energy := _sun.light_energy
-	var day_ambient := _env.environment.ambient_light_energy
-	_to_light(1.0)
-	assert_almost_eq(_sun.light_energy, _cycle.night_energy, 0.001, "moonlight at night")
-	assert_lt(_sun.light_energy, day_energy * 0.5)
-	assert_lt(_env.environment.ambient_light_energy, day_ambient * 0.5, "the ambient light dims")
+	var day_ambient := _ambient()
+	assert_almost_eq(day_energy, _cycle.day_energy, 0.001)
+	for night in [BOTH_FULL, NO_MOON]:
+		_at(night, 23.0)
+		assert_lt(_sun.light_energy, day_energy * 0.5)
+		assert_lt(_ambient(), day_ambient * 0.5, "the ambient light dims")
+		assert_almost_eq(_env.environment.ambient_light_energy, 0.9, 0.001, "in its colour: its energy dims what mirrors the sky too")
 	assert_eq(_cycle.daylight(12.0), 1.0)
 	assert_eq(_cycle.daylight(1.0), 0.0)
 	assert_between(_cycle.daylight(_cycle.sunrise_hour + 0.25), 0.01, 0.99, "dawn is in between")
 	assert_between(_cycle.daylight(_cycle.sunset_hour - 0.25), 0.01, 0.99, "dusk is in between")
+	assert_eq(_cycle.darkness(12.0), 0.0)
+	assert_eq(_cycle.darkness(23.0), 1.0)
+	assert_between(_cycle.darkness(20.7), 0.3, 0.95, "it still gets darker after sunset")
+
+
+func test_the_sky_at_night_is_darker_than_at_dusk_and_has_the_moons() -> void:
+	_at(BOTH_FULL, 20.0)
+	var dusk := _cycle.light_from_above().get_luminance()
+	assert_gt(_sky(&"dusk"), 0.5)
+	_at(BOTH_FULL, 23.0)
+	assert_lt(_cycle.light_from_above().get_luminance(), dusk * 0.7)
+	assert_eq(_sky(&"night"), 1.0)
+	assert_lt(_sky(&"dusk"), 0.01)
+	for moon: int in Moons.ALL:
+		assert_almost_eq(_sky(&"to_moon")[moon], Moons.direction(moon, BOTH_FULL, 23.0), Vector3.ONE * 0.001)
+		assert_eq(_sky(&"moon_color")[moon], Moons.color(moon))
+		assert_almost_eq(_sky(&"moon_lit")[moon], Moons.lit(moon, BOTH_FULL, 23.0), 0.001)
+		assert_lt(_sky(&"moon_to_sun")[moon].dot(_sky(&"to_moon")[moon]), -0.9, "a full moon is lit from this side")
+	var moonlit: float = _sky(&"night_horizon_color").get_luminance()
+	_at(NO_MOON, 23.0)
+	assert_lt(_sky(&"night_horizon_color").get_luminance(), moonlit, "and it is darker without a moon")
+
+
+func test_the_light_comes_from_the_moon_that_gives_the_most() -> void:
+	_at(BOTH_FULL + 1, 1.0)
+	var both := _sun.light_energy
+	assert_almost_eq(_sun.global_basis.z, Moons.direction(Moons.LARGE, BOTH_FULL + 1, 1.0), Vector3.ONE * 0.01)
+	var small_full := 13
+	assert_gt(_cycle.moon_energy(Moons.SMALL, small_full + 1, 2.0), 0.1)
+	_at(small_full, 23.5)
+	assert_lt(_cycle.moon_energy(Moons.SMALL, small_full, 23.5), _cycle.moon_energy(Moons.LARGE, small_full, 23.5))
+	assert_gt(_sun.global_basis.z.dot(Moons.direction(Moons.LARGE, small_full, 23.5)), 0.99, "the large one, nearly full")
+	# The large one is new, and the small one is full.
+	small_full = 33
+	_at(small_full, 23.5)
+	assert_gt(_sun.global_basis.z.dot(Moons.direction(Moons.SMALL, small_full, 23.5)), 0.99, "now the small one")
+	assert_lt(_sun.light_energy, both)
+	var amber: Color = Moons.color(Moons.SMALL)
+	assert_gt(_sun.light_color.r / _sun.light_color.b, _cycle.night_color.r / _cycle.night_color.b if amber.r > amber.b else 0.0,
+			"and its light has some of its colour")
+
+
+## Nobody sees the one light turn from the sun to a moon, or from one moon to the other: it is out then.
+func test_the_light_goes_over_without_a_jump() -> void:
+	var step := 1.0 / 240.0
+	for day: int in [1, 2, 6, 9, 13, 20, 33, 38]:
+		_at(day, 12.0)
+		var energy := _sun.light_energy
+		var from := _sun.global_basis.z
+		var ambient := _ambient()
+		for i in int(24.0 / step):
+			var hour := 12.0 + i * step
+			_at(day + int(hour / 24.0), fmod(hour, 24.0))
+			var turned := _sun.global_basis.z.angle_to(from) * minf(_sun.light_energy, energy)
+			if turned > 0.02 or absf(_sun.light_energy - energy) > 0.05 or absf(_ambient() - ambient) > 0.02:
+				fail_test("a jump on day %d at %.3f: turned %.3f, %.3f to %.3f" % [day, fmod(hour, 24.0), turned, energy, _sun.light_energy])
+				return
+			energy = _sun.light_energy
+			from = _sun.global_basis.z
+			ambient = _ambient()
+	pass_test("eight nights without a jump")
+
+
+## A clock that has no days is always on the first.
+func test_a_clock_without_days_is_enough() -> void:
+	var hours: Node = autofree(HourOnly.new())
+	_cycle.clock = hours
+	hours.hour = 23.0
+	_cycle.update()
+	assert_almost_eq(_sky(&"to_moon")[0], Moons.direction(Moons.LARGE, 1, 23.0), Vector3.ONE * 0.001)
 
 
 ## The lights that fill the shade under global illumination (#252) stand in
 ## for the ambient light, so they dim as it does.
 func test_the_fill_lights_dim_with_the_ambient_light() -> void:
 	var fill: DirectionalLight3D = _env.get_node("GiFill1")
-	_to_light(12.0)
+	_at(NO_MOON, 12.0)
 	var day_fill := fill.light_energy
-	var day_ambient := _env.environment.ambient_light_energy
 	assert_gt(day_fill, 0.0)
-	_to_light(1.0)
-	assert_almost_eq(fill.light_energy / day_fill, _env.environment.ambient_light_energy / day_ambient, 0.001)
-	assert_lt(fill.light_energy, day_fill * 0.5)
-	_to_light(12.0)
+	_at(NO_MOON, 23.0)
+	assert_almost_eq(fill.light_energy, day_fill * _cycle.night_ambient * _cycle.night_fill, 0.001)
+	assert_eq(fill.light_color, _cycle.night_ambient_color)
+	_at(NO_MOON, 12.0)
 	assert_almost_eq(fill.light_energy, day_fill, 0.001, "and come back by day")
 
 
@@ -89,7 +185,8 @@ func test_the_shared_environment_is_not_changed() -> void:
 	var probe: WorldEnvironment = ENV_SCENE.instantiate()
 	var shared := probe.environment
 	probe.free()
-	var ambient := shared.ambient_light_energy
+	var ambient := shared.ambient_light_color
 	assert_ne(_env.environment, shared, "the cycle works on a copy")
 	_to_light(1.0)
-	assert_eq(shared.ambient_light_energy, ambient, "the scene's own environment keeps its light")
+	assert_eq(shared.ambient_light_color, ambient, "the scene's own environment keeps its light")
+	assert_ne(shared.sky.sky_material.get_shader_parameter(&"night"), 1.0, "and its sky")
