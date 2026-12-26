@@ -61,7 +61,7 @@
 			"tier": 1,
 			"tints": {"primary": "#dfcba6", "secondary": "#cfb98f", "trim": "#a98d62"},
 			"stats": {},
-			"description": "A band of undyed linen, laced at the front and hemmed by hand. Everyone in Mossbrook wears one like it."
+			"description": "A band of undyed linen, laced at the front and hemmed by hand. Mossbrook makes them all alike."
 		},
 		{
 			"id": "linen_drawers",

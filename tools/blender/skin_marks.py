@@ -4,7 +4,7 @@ shows as much of each as the character's sliders say (CharacterSkin).
 
 A freckle, a hair and a mole each have a rank, 0 to 1, and one comes after the other as its slider goes up:
 nothing moves. For freckles and hairs the rank is in how bright they are drawn, for moles in a map of its own.
-What underwear covers has no hair, freckles or moles (Covered).
+What the drawers cover has no hair, freckles or moles (Covered). The chest has: not everybody wears a top (#373).
 """
 
 import numpy
@@ -24,7 +24,7 @@ CHEST, ARMS, LEGS, FACE = 1, 2, 3, 4
 FRECKLES_FACE = 1500
 FRECKLES_BODY = 8000
 MOLES = 90
-HAIRS = {CHEST: 8000, ARMS: 10000, LEGS: 19000}
+HAIRS = {CHEST: 17000, ARMS: 10000, LEGS: 19000}
 # A hair is drawn as dots this far apart, each as wide as this (metres): a real one is finer than a pixel.
 HAIR_STEP = 0.0006
 HAIR_WIDE = 0.00050
@@ -109,19 +109,17 @@ def spots(pixels, near, middles, radii, heights, uneven):
 
 
 class Covered:
-    """How much of the skin is bare in linen underwear, 0 to 1 at each pixel: nothing grows or is painted under it."""
+    """How much of the skin is bare in linen drawers, 0 to 1 at each pixel: nothing grows or is painted under them."""
 
-    # The band's and the drawers' lowest and highest edge, on the body of build_skin.py's textures, in metres.
-    BAND = (1.212, 1.378)
+    # Their lowest and highest edge, on the body of build_skin.py's textures, in metres.
     DRAWERS = (0.766, 1.057)
 
     def __init__(self, form):
         height = form.points[:, 1]
         trunk = form.zone("torso", "hips", "thighs", "shoulders", steps=0) > 0.5
-        self.bare = numpy.ones(len(height))
-        for low, high in (self.BAND, self.DRAWERS):
-            within = ramp(height, low - 0.022, low - 0.004) * (1.0 - ramp(height, high + 0.004, high + 0.022))
-            self.bare = numpy.where(trunk, numpy.minimum(self.bare, 1.0 - within), self.bare)
+        low, high = self.DRAWERS
+        within = ramp(height, low - 0.022, low - 0.004) * (1.0 - ramp(height, high + 0.004, high + 0.022))
+        self.bare = numpy.where(trunk, 1.0 - within, 1.0)
 
 
 class Marks:
@@ -300,12 +298,14 @@ class Marks:
         front = ramp(normals[:, 2], -0.1, 0.5)
         x, y = form.flat.T
         # Thickest on the breastbone, and lost towards the shoulder and the collarbone.
-        chest = numpy.exp(-(x / 0.075) ** 2 - (numpy.clip(y - 1.385, 0.0, None) / 0.042) ** 2) * (y > 1.30)
-        belly = (numpy.exp(-(x / 0.020) ** 2) + 0.38 * numpy.exp(-(((x - 0.02) / 0.065) ** 2 + ((y - 1.105) / 0.070) ** 2))) * (y < 1.25)
-        # Thinning out to the clothes above and below, or it would end at a line without them.
-        belly *= ramp(y, 1.058, 1.120) * (1.0 - ramp(y, 1.160, 1.212))
+        # Under the breast it narrows to a line down the middle, which goes on over the belly.
+        chest = numpy.exp(-(x / (0.024 + 0.051 * ramp(y, 1.215, 1.335))) ** 2 - (numpy.clip(y - 1.385, 0.0, None) / 0.042) ** 2)
+        chest *= ramp(y, 1.150, 1.290)
+        belly = (numpy.exp(-(x / 0.020) ** 2) + 0.38 * numpy.exp(-(((x - 0.02) / 0.065) ** 2 + ((y - 1.105) / 0.070) ** 2)))
+        # Thinning out to the drawers, or it would end at a line without them.
+        belly *= ramp(y, 1.058, 1.120) * (1.0 - ramp(y, 1.200, 1.290))
         density = {
-            CHEST: (chest + 0.8 * belly) * front,
+            CHEST: numpy.maximum(chest, 0.8 * belly) * front,
             ARMS: (form.zone("forearms", steps=5) * (0.10 + 0.90 * outer) * (0.16 + 0.84 * ramp(arm, -0.05, 0.50)) * (1.0 - 0.55 * ramp(arm, 0.65, 1.0))
                    + 0.14 * form.zone("upper_arms", steps=5) * (0.2 + 0.8 * outer) + 0.16 * form.zone("hands", steps=2) * back_of_hand),
             LEGS: (form.zone("shins", steps=6) * (0.42 + 0.58 * front) * ramp(y, 0.075, 0.13)
@@ -317,11 +317,13 @@ class Marks:
         away = numpy.stack([numpy.clip(x / 0.05, 0.0, 1.0), 0.75 - 6.0 * numpy.clip(numpy.abs(x), 0.0, 0.2), 0.0 * x], axis=-1)
         inward = numpy.stack([-numpy.clip(x / 0.04, 0.0, 1.0), -0.9 + 0.0 * x, 0.0 * x], axis=-1)
         flow = {
-            CHEST: numpy.where((y > 1.30)[:, None], away, inward),
+            CHEST: inward + (away - inward) * ramp(y, 1.25, 1.36)[:, None],
             ARMS: fore.way + 0.55 * numpy.cross(fore.way, normals),
             LEGS: fall + 0.30 * numpy.stack([ramp(x, 0.10, 0.22) - 0.3, 0.0 * x, -0.4 + 0.0 * x], axis=-1),
         }
         length = {CHEST: 0.0150, ARMS: 0.0145, LEGS: 0.0165}
+        # Where the breast's hair, which lies up, meets the belly's, which lies down, it lies every way, or there is a parting.
+        whorl = 1.8 * numpy.exp(-((y - 1.305) / 0.028) ** 2) * (self.region == CHEST)
         sides = numpy.where(pixels.points[:, 0] < 0.0, -1.0, 1.0)
         turned = noise(pixels.points, 0.012, 90) * 0.45
         patchy = numpy.clip(0.75 + 0.35 * noise(pixels.points, 0.018, 91), 0.2, None)
@@ -333,6 +335,7 @@ class Marks:
             ranks = 0.12 + 0.88 * rng.random(len(roots))
             lengths = length[region] * (0.45 + 0.75 * rng.random(len(roots)))
             own = rng.normal(0.0, 0.36, len(roots)) + rng.normal(0.0, 0.7, len(roots)) * numpy.exp(-(x[roots] / 0.02) ** 2)
+            own += rng.normal(0.0, 1.0, len(roots)) * whorl[roots]
             bend = rng.normal(0.0, 45.0, len(roots))
             at = roots.copy()
             place = pixels.points[roots].copy()

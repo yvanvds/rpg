@@ -2,6 +2,7 @@ extends SceneTree
 ## Pictures of underwear as the game wears it (docs/design/gear.md, "Underwear"; #299), for
 ## the owner to judge a set, as in a clothing catalogue: a light and a heavy build of each
 ## race, all of them adults, standing in the idle pose, in the sun and in the shade.
+## Both pieces are on, whatever the build: it shows the clothes.
 ##
 ##     xvfb-run -a godot --path . -s tools/render_underwear.gd -- --out DIR
 ##     ... -- --out DIR --sheet near --time sun --who human_light       # each repeatable
@@ -13,6 +14,9 @@ extends SceneTree
 ## - cloth: the front, the hem and the back of the cloth, very close.
 ## - moving: a step, a stride and a stroke of swimming.
 ## - gear: under each chest piece of GEAR.
+## - bust (only when asked for): one picture for each race, bust_<race>_<time>.png, for the owner to pick the
+##   limit in data/characters/bust.json from which a body has a bust (#373): the chest from flat to full in numbered steps, from
+##   the front and the side, without and with the top. A line marks the limit.
 ##
 ## It writes <sheet>_<time>.png. It needs a real renderer, not --headless.
 
@@ -63,6 +67,14 @@ const MOVING := [
 	{"name": "swimming", "pose": &"swim", "share": 0.3, "turn": -60.0, "look": 0.0, "sees": 0.9, "distance": 3.0},
 	{"name": "treading water", "pose": &"swim_idle", "share": 0.4, "turn": -35.0, "look": -0.2, "sees": 0.9, "distance": 3.0},
 ]
+## The rows of the bust sheet: how far the character is turned, and whether the top is on.
+const BUST_ROWS := [{"turn": -20.0, "top": false}, {"turn": -20.0, "top": true},
+	{"turn": -80.0, "top": false}, {"turn": -80.0, "top": true}]
+## The chest's depths in its columns, in millimetres (CharacterBust.depth).
+const BUST_STEPS: Array[float] = [10.0, 12.0, 14.0, 16.0, 17.0, 18.0, 19.0, 20.0, 21.0, 22.0, 24.0, 27.0, 31.0, 35.0]
+const BUST_TILE := Vector2i(270, 270)
+## How many metres each of its pictures shows from top to bottom.
+const BUST_SEES := 0.52
 const SHEETS := {"near": NEAR, "play": PLAY, "cloth": CLOTH, "moving": MOVING, "gear": NEAR}
 const GEAR: Array[String] = ["leather_jerkin", "iron_breastplate"]
 ## The hour, and whether something keeps the sun off.
@@ -97,6 +109,16 @@ func _run(args: PackedStringArray) -> void:
 		return
 	var out: String = chosen["--out"][0]
 	DirAccess.make_dir_recursive_absolute(out)
+	if "bust" in chosen["--sheet"]:
+		chosen["--sheet"].erase("bust")
+		for time: String in chosen["--time"] if not chosen["--time"].is_empty() else TIMES.keys():
+			for race in CharacterRaces.get_default().ids():
+				var file := out.path_join("bust_%s_%s.png" % [race, time])
+				(await _bust(race, time)).save_png(file)
+				print("render_underwear.gd: wrote ", file)
+		if chosen["--sheet"].is_empty():
+			quit()
+			return
 	for sheet: String in chosen["--sheet"] if not chosen["--sheet"].is_empty() else SHEETS.keys():
 		for time: String in chosen["--time"] if not chosen["--time"].is_empty() else TIMES.keys():
 			var rows := []
@@ -111,37 +133,8 @@ func _run(args: PackedStringArray) -> void:
 
 ## The pictures of one of [constant WHO] in [param sheet]'s views, side by side.
 func _row(who: String, gear: String, sheet: String, time: String, only: Array) -> Array[Image]:
-	var viewport := SubViewport.new()
-	viewport.size = PLAY_TILE if sheet == "play" else TILE
-	viewport.own_world_3d = true
-	viewport.msaa_3d = Viewport.MSAA_4X
-	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	root.add_child(viewport)
-	var environment := ENVIRONMENT.instantiate()
-	viewport.add_child(environment)
-	var clock := Hour.new()
-	clock.hour = TIMES[time].hour
-	viewport.add_child(clock)
-	var cycle := SunCycle.new()
-	cycle.clock = clock
-	cycle.world_environment = environment
-	viewport.add_child(cycle)
-	var ground := MeshInstance3D.new()
-	ground.mesh = PlaneMesh.new()
-	ground.mesh.size = Vector2(60, 60)
-	var earth := StandardMaterial3D.new()
-	earth.albedo_color = GROUND
-	earth.roughness = 1.0
-	ground.material_override = earth
-	viewport.add_child(ground)
-	if TIMES[time].shade:
-		var roof := MeshInstance3D.new()
-		roof.mesh = BoxMesh.new()
-		roof.mesh.size = Vector3(8, 8, 0.1)
-		roof.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-		viewport.add_child(roof)
-		roof.look_at_from_position(Vector3.UP + cycle.sun_direction(clock.hour) * 9.0, Vector3.UP)
-
+	var viewport := _stage(PLAY_TILE if sheet == "play" else TILE, time)
+	var ground: Node3D = viewport.get_node("Ground")
 	var person: Dictionary = WHO[who]
 	var looks := CharacterAppearance.preset(person.race)
 	for slider: String in person.sliders:
@@ -178,6 +171,105 @@ func _row(who: String, gear: String, sheet: String, time: String, only: Array) -
 	viewport.queue_free()
 	await process_frame
 	return tiles
+
+
+## A viewport of [param size] with the ground, the sky and the sun of [param time], one of [constant TIMES].
+func _stage(size: Vector2i, time: String) -> SubViewport:
+	var viewport := SubViewport.new()
+	viewport.size = size
+	viewport.own_world_3d = true
+	viewport.msaa_3d = Viewport.MSAA_4X
+	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(viewport)
+	var environment := ENVIRONMENT.instantiate()
+	viewport.add_child(environment)
+	var clock := Hour.new()
+	clock.hour = TIMES[time].hour
+	viewport.add_child(clock)
+	var cycle := SunCycle.new()
+	cycle.clock = clock
+	cycle.world_environment = environment
+	viewport.add_child(cycle)
+	var ground := MeshInstance3D.new()
+	ground.name = "Ground"
+	ground.mesh = PlaneMesh.new()
+	ground.mesh.size = Vector2(60, 60)
+	var earth := StandardMaterial3D.new()
+	earth.albedo_color = GROUND
+	earth.roughness = 1.0
+	ground.material_override = earth
+	viewport.add_child(ground)
+	if TIMES[time].shade:
+		var roof := MeshInstance3D.new()
+		roof.mesh = BoxMesh.new()
+		roof.mesh.size = Vector3(8, 8, 0.1)
+		roof.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		viewport.add_child(roof)
+		roof.look_at_from_position(Vector3.UP + cycle.sun_direction(clock.hour) * 9.0, Vector3.UP)
+	return viewport
+
+
+## The chest of [param race] in [constant BUST_STEPS], a column for each, in [constant BUST_ROWS].
+func _bust(race: String, time: String) -> Image:
+	var rows := []
+	for row in BUST_ROWS:
+		rows.append([] as Array[Image])
+	var limit := CharacterBust.limit() * 1000.0
+	for step in BUST_STEPS.size():
+		var viewport := _stage(BUST_TILE, time)
+		var looks := bust_of(race, BUST_STEPS[step] / 1000.0)
+		looks.set_color("skin", Color.html("#ecd6c8"))
+		var model: Node3D = BASE_BODY.instantiate()
+		viewport.add_child(model)
+		CharacterGear.wear_underwear(model)
+		looks.bake(model)
+		RenderHair.pose_at(model, &"idle", 0.0)
+		var height := NpcBody.top(model)
+		var camera := Camera3D.new()
+		viewport.add_child(camera)
+		camera.current = true
+		camera.fov = rad_to_deg(2.0 * atan(BUST_SEES / 2.0 / 3.0))
+		var target := Vector3(0.0, height * 0.71 - 0.06, 0.0)
+		camera.look_at_from_position(target + Vector3(0.0, 0.1, 3.0), target)
+		var label := Label.new()
+		label.text = "%d: %d mm, %s" % [step + 1, BUST_STEPS[step], "on" if CharacterBust.has_bust(looks) else "off"]
+		label.add_theme_color_override(&"font_color", Color.BLACK)
+		label.position = Vector2(12, BUST_TILE.y - 26)
+		viewport.add_child(label)
+		if BUST_STEPS[step] >= limit and (step == 0 or BUST_STEPS[step - 1] < limit):
+			var line := ColorRect.new()
+			line.color = Color.RED
+			line.size = Vector2(6, BUST_TILE.y)
+			viewport.add_child(line)
+		for i in BUST_ROWS.size():
+			model.rotation_degrees.y = BUST_ROWS[i].turn
+			CharacterGear.piece_node(model, "under_top").visible = BUST_ROWS[i].top
+			for frame in 4:
+				await process_frame
+			await RenderingServer.frame_post_draw
+			rows[i].append(viewport.get_texture().get_image())
+		viewport.queue_free()
+		await process_frame
+	return _sheet(rows)
+
+
+## A body of [param race] whose chest stands out [param depth] metres: its preset, somewhere between the most
+## masculine with the least chest and the most feminine with the most.
+static func bust_of(race: String, depth: float) -> CharacterAppearance:
+	var looks := CharacterAppearance.preset(race)
+	var low := -1.0
+	var high := 1.0
+	for halving in 24:
+		var middle := (low + high) / 2.0
+		looks.set_value("chest", middle)
+		looks.set_value("masculinity", -middle)
+		if CharacterBust.depth(looks.shape_weights()) < depth:
+			low = middle
+		else:
+			high = middle
+	looks.set_value("chest", high)
+	looks.set_value("masculinity", -high)
+	return looks
 
 
 static func _sheet(rows: Array) -> Image:

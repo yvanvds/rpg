@@ -63,7 +63,8 @@ an NPC of another race (Fizzwick, a gnome) is still a KayKit character (see
     pieces ([Hair and beards](hair.md)). The look is in
     [Art direction](art-direction.md).
   - **Underwear** is clothing, not part of the body (#299): two pieces of
-    [gear](gear.md#underwear) that every character starts with. Where they
+    [gear](gear.md#underwear). Every character starts with the drawers on, and with
+    the top when the body has a bust or the player chose it (#373). Where they
     lie, the body's surface is smooth and without anatomical detail
     (`make_plain()`, and the same places of the skin's textures in
     `build_skin.py`), in every shape. It is not modelled further.
@@ -303,14 +304,20 @@ an NPC of another race (Fizzwick, a gnome) is still a KayKit character (see
     hairstyle and the beard; Reset all leaves no hair).
     Only the sliders the race has show, each over the race's range, with
     its value beside it.
+  - **The underwear's top** (#373, decided by the owner on 2026-12-26) has a setting at the top of the Body tab,
+    the same for everybody: **Automatic**, the default, **On** and **Off**. Under Automatic the top
+    [follows the body](gear.md#underwear), live: on with a bust, off with a flat chest. While a slider is held it
+    waits until the chest is a little past the limit, so that it doesn't flicker. On and Off stay as chosen,
+    whatever the sliders, Randomise and Reset do. The words speak of the clothes and the body, and never of men and
+    women: there is no choice between those anywhere in the game.
   - **Picking a race** keeps as much of the look as the new race allows
     (`set_race`), except when the look is still the old race's preset:
     then it becomes the new race's preset, so picking a race first shows
     that race. The colours, the hairstyle and the beard are kept either way.
   - **Back** (or the close knob, or Esc) returns to the main menu and
     creates nothing; the save on disk is left alone. **Confirm**, once
-    there is a name, starts a new game in a game session with the name and
-    the look (`SaveSystem.new_game(start)`) and opens the village. There
+    there is a name, starts a new game in a game session with the name,
+    the look and the underwear (`SaveSystem.new_game(start)`) and opens the village. There
     the player's `set_appearance` puts a fresh base body baked to the look
     in place of the model, and the village saves it in the `appearance`
     section; a load bakes it again.
@@ -423,7 +430,9 @@ says nothing, has the unmarked skin of a young adult**, as before.
   `scar_shin`).
 - **Body hair** on chest and belly, arms and legs (`body_hair_chest`, `body_hair_arms`, `body_hair_legs`), for anyone. Its colour is
   that of the hair, whatever that becomes, unless `body_hair_color` gives it its own (`""` is as the hair).
-- **What linen underwear covers has none of the hair, freckles or moles**, also when it is taken off.
+- **What the drawers cover has none of the hair, freckles or moles**, also when they are taken off. The chest has
+  them, as not everybody wears a top (#373): its hair goes on from the breast down to the belly, without a gap where
+  a chest band would be.
 - **Random is not even here**: a slider with `odds` is above 0 only that often, and then more often a little than much,
   so most people have a mole or two, some have freckles, and few have a scar.
 

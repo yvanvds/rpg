@@ -1,7 +1,7 @@
 extends SceneTree
 ## Pictures of the skin and the form of the body (docs/design/art-direction.md, "Painterly character
 ## materials"; #301), for the owner to judge a change to them: people of each race, thin, strong and
-## heavy, light and dark, all of them adults, in linen underwear and in the idle pose, with freckles,
+## heavy, light and dark, all of them adults, in linen underwear (the top on who has a bust) and in the idle pose, with freckles,
 ## scars, body hair or age (#360).
 ##
 ##     xvfb-run -a godot --path . -s tools/render_skin.gd -- --out DIR
@@ -199,9 +199,9 @@ func _row(who: String, sheet: String, time: String, only: Array) -> Array[Image]
 
 	var model: Node3D = BASE_BODY.instantiate()
 	viewport.add_child(model)
-	for id: String in CharacterGear.UNDERWEAR.values():
-		CharacterGear.wear(model, GearPiece.find(id))
-	looks_of(who, _marks).bake(model)
+	var looks := looks_of(who, _marks)
+	CharacterGear.wear_underwear(model, CharacterBust.has_bust(looks))
+	looks.bake(model)
 	if _wet > 0.0:
 		var wetness := CharacterWetness.new()
 		wetness.step(1.0, CharacterWetness.ALL_OVER)

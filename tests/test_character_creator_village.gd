@@ -12,6 +12,8 @@ extends GutTest
 ##   hairstyle and the beard in the hair colour; the save holds the race,
 ##   every slider value, the colours, the hairstyle, the beard and the name;
 ##   loading it gives back exactly the same CharacterAppearance, baked.
+## - The underwear's top (#373): under Automatic a flat-chested bearded dwarf starts in the drawers alone and one
+##   with a bust in both pieces; On and Off are kept, after saving and loading too.
 ## - Back from the creator returns to the menu, and the save is as it was.
 ##
 ## Run with a display (xvfb-run at 1920×1080, not --headless) to also save
@@ -95,6 +97,10 @@ func _make_menu() -> void:
 
 func _open_creator() -> void:
 	_menu.queue_free()
+	_open_creator_alone()
+
+
+func _open_creator_alone() -> void:
 	_creator = CREATOR_SCENE.instantiate()
 	_creator.game_starter = _start_village
 	_creator.back_handler = func() -> void:
@@ -247,6 +253,53 @@ func test_new_game_confirm_starts_the_village_with_the_character_and_the_save_gi
 	_assert_baked(player, player.appearance)
 	assert_eq(player.appearance.to_dict(), CharacterAppearance.from_dict(world.appearance).to_dict(),
 			"exactly the appearance the save holds")
+
+
+## What the village's player has on: slot -> item id, once the model shows the same.
+func _worn() -> Dictionary:
+	var items := {}
+	for slot: String in _village.player.equipment.worn():
+		items[slot] = _village.player.equipment.get_item(slot).id
+	assert_eq(CharacterGear.worn(_village.player.get_model()).keys().size(), items.size(), "the model shows it")
+	return items
+
+
+func test_the_top_follows_the_body_or_the_choice_into_the_game_and_a_save() -> void:
+	var drawers := {"under_bottom": "linen_drawers"}
+	for case: Dictionary in [
+		{"name": "flat", "masculinity": 0.8, "top": CharacterCreator.TOP_AUTOMATIC, "worn": drawers},
+		{"name": "bust", "masculinity": -0.6, "top": CharacterCreator.TOP_AUTOMATIC, "worn": Equipment.UNDERWEAR},
+		{"name": "flat_on", "masculinity": 0.8, "top": CharacterCreator.TOP_ON, "worn": Equipment.UNDERWEAR},
+		{"name": "bust_off", "masculinity": -0.6, "top": CharacterCreator.TOP_OFF, "worn": drawers},
+	]:
+		_saves.new_game()
+		_open_creator_alone()
+		_creator.set_race("dwarf")
+		_creator.set_hair("beard", "beard_full")
+		_creator.top_buttons[case.top].pressed.emit()
+		_creator.slider_controls.masculinity.value = case.masculinity
+		_creator.tabs.select(CharacterCreator.BODY)
+		await _shot("creator_top_%s" % case.name)
+		_creator.name_edit.text = NAME
+		_creator.name_edit.text_changed.emit(NAME)
+		_creator.confirm_button.pressed.emit()
+		assert_eq(_worn(), case.worn, "%s: starts so" % case.name)
+		assert_eq(_village.player.inventory.count_of("linen_chest_band"), 0 if case.worn.has("under_top") else 1,
+				"%s: a top that is not on is in the pack" % case.name)
+		await _wait_navigation()
+		if case.top != CharacterCreator.TOP_AUTOMATIC:
+			assert_eq(_saves.save_game(), OK)
+			_village.free()
+			_saves.new_game()
+			assert_eq(_saves.load_game(), OK)
+			_start_village()
+			assert_eq(_worn(), case.worn, "%s: and after loading" % case.name)
+			await _wait_navigation()
+		if case.name == "bust_off":
+			assert_true(_village.player.equip("linen_chest_band"), "the player can put it on")
+			assert_eq(_worn(), Equipment.UNDERWEAR)
+		_village.free()
+		_saves.end_session()
 
 
 func test_back_from_the_creator_returns_to_the_menu_and_leaves_the_save() -> void:

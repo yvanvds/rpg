@@ -19,7 +19,8 @@ extends RefCounted
 ## [/codeblock]
 ##
 ## Everyone starts with plain underwear on ([constant UNDERWEAR],
-## [method wear_underwear]; docs/design/gear.md, "Underwear"). The player may take
+## [method wear_underwear]; docs/design/gear.md, "Underwear"), the top only on a body with a bust
+## (CharacterBust) or by choice (#373). The player may take
 ## it off; whoever [member keeps_underwear] may only change it for another.
 ##
 ## [method to_dict] and [method load_dict] save and load it (SaveSystem,
@@ -32,6 +33,8 @@ const SLOTS := GearPiece.SLOTS
 const UNDER_SLOTS := GearPiece.UNDER_SLOTS
 ## The underwear everyone starts with: slot -> item id (data/items/items.json).
 const UNDERWEAR := {"under_top": "linen_chest_band", "under_bottom": "linen_drawers"}
+## The slot that a body without a bust leaves empty.
+const TOP_SLOT := "under_top"
 ## How a refusal for a full pack begins.
 const PACK_FULL_PREFIX := "Your pack is full"
 ## The slots' names, as the player reads them.
@@ -58,12 +61,15 @@ func _init(world_data: Object = null) -> void:
 ## Equipment wearing [param slots] ([code]{slot: item id}[/code], as an NPC
 ## sheet's "body.equipment"), with the items from [param world]. The items
 ## come from no pack: an NPC's worn gear is not in its inventory. The
-## underwear the sheet leaves out is the plain set. A slot
+## underwear the sheet leaves out is the plain set, without its top if [param top] is false
+## (NpcBody.wears_top). A sheet may also say that there is no top: null. A slot
 ## that is not a gear slot, an unknown item, or an item that is not worn in
 ## that slot is left out, with an error (WorldData reports them in the data).
-static func from_entries(world: Object, slots: Dictionary) -> Equipment:
+static func from_entries(world: Object, slots: Dictionary, top := true) -> Equipment:
 	var equipment := Equipment.new(world)
 	for slot: Variant in slots:
+		if slot == TOP_SLOT and is_none(slots[slot]):
+			continue
 		var item := Item.from_data(world, str(slots[slot]))
 		if item == null:
 			push_error("Equipment: unknown item %s" % JSON.stringify(slots[slot]))
@@ -72,14 +78,21 @@ static func from_entries(world: Object, slots: Dictionary) -> Equipment:
 		else:
 			equipment._worn[slot] = item
 	equipment.keeps_underwear = true
-	equipment.wear_underwear()
+	equipment.wear_underwear(top)
 	return equipment
 
 
-## Puts the plain underwear in the slots for it that are empty (from no pack).
-func wear_underwear() -> void:
+## Whether [param entry], of a sheet's "body.equipment", says that the slot is empty.
+static func is_none(entry: Variant) -> bool:
+	return entry == null or (entry is String and entry == "")
+
+
+## Puts the plain underwear in the slots for it that are empty (from no pack); the top only if [param top].
+func wear_underwear(top := true) -> void:
 	var put_on := false
 	for slot: String in UNDERWEAR:
+		if slot == TOP_SLOT and not top:
+			continue
 		if world != null and not _worn.has(slot) and world.has_item(UNDERWEAR[slot]):
 			_worn[slot] = Item.from_data(world, UNDERWEAR[slot])
 			put_on = true

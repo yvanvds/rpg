@@ -1,0 +1,5 @@
+{
+	"_comment": "When a body has a bust (scripts/characters/character_bust.gd; docs/design/gear.md, Underwear): from limit_mm on, the millimetres that the chest stands out at its fullest. While a slider is dragged, the top waits until the chest is margin_mm past the limit.",
+	"limit_mm": 20,
+	"margin_mm": 0.5
+}

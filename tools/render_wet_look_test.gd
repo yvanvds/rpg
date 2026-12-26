@@ -155,6 +155,7 @@ func _tell(who: String, story: String, time: String) -> void:
 	_cycle.update()
 	player._wetness.dry()
 	player.set_appearance(looks_of(who))
+	CharacterGear.show_top(player.get_model(), CharacterBust.has_bust(player.appearance))
 	for piece: String in WHO[who].gear:
 		CharacterGear.wear(player.get_model(), GearPiece.find(piece))
 	_walk.go_to(AT, LOOK)
@@ -262,7 +263,7 @@ func _measure() -> void:
 		var who: String = WHO.keys()[i % WHO.size()]
 		var model: Node3D = BODY.instantiate()
 		_walk.add_child(model)
-		CharacterGear.wear_underwear(model)
+		CharacterGear.wear_underwear(model, CharacterBust.has_bust(looks_of(who)))
 		for piece: String in WHO[who].gear:
 			CharacterGear.wear(model, GearPiece.find(piece))
 		looks_of(who).bake(model)

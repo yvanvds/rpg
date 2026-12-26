@@ -117,7 +117,7 @@ func test_the_face_tab_has_a_section_per_face_group() -> void:
 	assert_eq(names, ["face_brows", "face_eyes", "face_nose", "face_cheeks", "face_jaw", "face_chin",
 			"face_mouth", "face_ears"])
 	var body: Control = _creator.tabs.get_panel(CharacterCreator.BODY)
-	assert_eq(body.get_node("Groups").get_children().map(func(node: Node) -> String: return node.name), ["body"])
+	assert_eq(body.get_node("Groups").get_children().map(func(node: Node) -> String: return node.name), ["Underwear", "body"])
 
 
 func test_the_skin_tab_marks_the_preview_and_resets_a_group() -> void:
@@ -324,6 +324,72 @@ func test_the_preview_wears_the_plain_underwear() -> void:
 		assert_eq(drawers.get_blend_shape_value(i), body.get_blend_shape_value(body.find_blend_shape_by_name(shape)), shape)
 		followed += int(drawers.get_blend_shape_value(i) > 0.0)
 	assert_gt(followed, 0, "it follows the sliders")
+
+
+func _top_is_on() -> bool:
+	return CharacterGear.worn(_creator.model).has(CharacterGear.TOP_SLOT)
+
+
+func test_the_top_follows_the_body_under_automatic_and_stays_as_chosen() -> void:
+	await _open()
+	assert_eq(_creator.top_choice, CharacterCreator.TOP_AUTOMATIC, "the default")
+	assert_true(_creator.top_buttons[CharacterCreator.TOP_AUTOMATIC].button_pressed)
+	var masculinity: HSlider = _creator.slider_controls.masculinity
+	masculinity.value = 0.9
+	assert_false(_top_is_on(), "a flat chest: off")
+	assert_true(CharacterGear.worn(_creator.model).has("under_bottom"), "the drawers stay on")
+	masculinity.value = -0.6
+	assert_true(_top_is_on(), "a bust: on")
+	var band := CharacterGear.piece_mesh(_creator.model, "under_top")
+	assert_almost_eq(band.get_blend_shape_value(band.find_blend_shape_by_name("masculinity_neg")), 0.6, 0.0001, "in the body's shape")
+	assert_eq(_creator.set_hair("beard", "beard_full"), "")
+	assert_true(_top_is_on(), "a beard plays no part")
+
+	_creator.top_buttons[CharacterCreator.TOP_OFF].pressed.emit()
+	assert_false(_top_is_on())
+	masculinity.value = -0.9
+	assert_false(_top_is_on(), "Off stays off")
+	_creator.top_buttons[CharacterCreator.TOP_ON].pressed.emit()
+	assert_true(_top_is_on())
+	masculinity.value = 1.0
+	assert_true(_top_is_on(), "On stays on")
+	_creator.randomize_group()
+	_creator.reset_group()
+	_creator.set_race("dwarf")
+	assert_eq(_creator.top_choice, CharacterCreator.TOP_ON, "Randomise, Reset and a race leave the choice")
+	assert_true(_top_is_on())
+
+	_creator.set_top(CharacterCreator.TOP_AUTOMATIC)
+	var seen := {}
+	for i in 30:
+		_creator.randomize_group()
+		assert_eq(_top_is_on(), CharacterBust.has_bust(_creator.appearance), "Randomise follows the body")
+		seen[_top_is_on()] = true
+	assert_eq(seen.size(), 2, "with and without")
+	_creator.reset_group()
+	assert_eq(_top_is_on(), CharacterBust.has_bust(_creator.appearance), "so does Reset")
+
+
+func test_the_top_does_not_flicker_while_a_slider_is_dragged() -> void:
+	await _open()
+	var masculinity: HSlider = _creator.slider_controls.masculinity
+	masculinity.value = -1.0
+	while _top_is_on():
+		masculinity.value += masculinity.step
+	var off := masculinity.value
+	masculinity.value = off - masculinity.step
+	assert_true(_top_is_on(), "a step apart")
+	masculinity.drag_started.emit()
+	var changes := 0
+	for i in 20:
+		var before := _top_is_on()
+		masculinity.value = off if i % 2 == 0 else off - masculinity.step
+		changes += int(_top_is_on() != before)
+	assert_eq(changes, 0, "a hand that trembles")
+	masculinity.value = off
+	masculinity.drag_ended.emit(true)
+	assert_false(_top_is_on(), "let go, only the shape counts")
+	assert_eq(_creator.start_state().equipment.slots.under_top, null, "and the game gets what shows")
 
 
 func test_sliders_colours_and_swatches_change_the_preview_live() -> void:
@@ -537,6 +603,7 @@ func test_confirm_needs_a_name_then_starts_a_session_with_the_character() -> voi
 	var start := _creator.start_state()
 	assert_eq(start.player, {"name": "Wren Ashdown"}, "the name, trimmed")
 	assert_eq(start.appearance, _creator.appearance.to_dict())
+	assert_eq(start.equipment.slots.under_bottom.id, "linen_drawers", "the drawers")
 	# A system that registers now (the village's player) gets the start.
 	var got := {}
 	_saves.register_section("appearance", func() -> Dictionary: return {}, func(data: Dictionary) -> void: got.merge(data))

@@ -91,7 +91,7 @@ village saves the pack as the `inventory` section of `world.json`.
 **Equipment** (`Equipment`, `scripts/items/equipment.gd`; the player's
 `equipment`): three slots, chest, head and weapon, and two for
 [underwear](gear.md#underwear), top and bottom, each holding one item of
-a worn base type. Everyone starts with the plain underwear on; an NPC cannot take it off. Equipping takes one of the item out of the pack and puts
+a worn base type. Everyone starts with the plain underwear on, the top only [with a bust or by choice](gear.md#underwear); an NPC cannot take it off. Equipping takes one of the item out of the pack and puts
 it in its base type's slot; unequipping puts it back. Both are all or
 nothing:
 
