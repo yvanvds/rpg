@@ -123,6 +123,29 @@ func test_walks_up_the_ramp() -> void:
 	assert_true(_player.is_on_floor())
 
 
+## A winding gully with sides too steep to stand on, as those of the steep brooks, and as far from the middle of the
+## world as some of them are. With Godot Physics, and not Jolt, its sides held the player, who could not even jump (#371).
+func test_a_narrow_gully_does_not_hold_the_player() -> void:
+	var gully := HeightMapShape3D.new()
+	gully.map_width = 9
+	gully.map_depth = 9
+	var heights := PackedFloat32Array()
+	for z in 9:
+		for x in 9:
+			heights.append(1.1 * absf(x - 4 + 0.5 * sin(z * 2.0)) + 0.6 * z)
+	gully.map_data = heights
+	var body := StaticBody3D.new()
+	body.position = Vector3(3980, 270, -5560)
+	body.shape_owner_add_shape(body.create_shape_owner(body), gully)
+	add_child_autofree(body)
+	await _teleport(body.position + Vector3(0.3, 4.5, 0))
+	await wait_physics_frames(60)
+	var start := _player.global_position
+	Input.action_press(&"move_forward")
+	await wait_physics_frames(60)
+	assert_gt(start.z - _player.global_position.z, 1.0, "down along it")
+
+
 func test_the_wall_stops_the_player() -> void:
 	await _teleport(Vector3(0, 0, 4), Vector3.BACK)
 	Input.action_press(&"move_back")

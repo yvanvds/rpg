@@ -32,6 +32,10 @@ const RIVER_LEVEL := 12.0
 const STEEP_AT := 3000.0
 ## The stones of the brook, from the corners of their squares.
 const STONES := [Vector3(3, 20, 4), Vector3(20, 20, 9), Vector3(5, 20, 6)]
+## The corner of the square with those that one can bump against (#371), and those: from that corner, how high their middle
+## is above the ground, and half as wide and as high as they are. A large one, a small one, and two next to each other.
+const LARGE_AT := Vector2(0, 7 * 32)
+const LARGE := [[Vector2(16, 16), 0.2, 0.7, 0.6], [Vector2(7, 16), 0.0, 0.4, 0.2], [Vector2(24, 8), 0.2, 0.7, 0.6], [Vector2(25.6, 8), 0.2, 0.7, 0.6]]
 ## The river's water runs east, in m/s.
 const RIVER_SPEED := 1.2
 ## For each corner of its water: metres to the sea, wide and deep.
@@ -127,12 +131,16 @@ func _build(world: String) -> void:
 		meshes[i].of = ["brook", "river"][i - 2]
 	# Its stones: two of the first shape in the square round the origin, and one of the second far away.
 	var stones := FileAccess.open(_scratch(world.path_join("water/stones.bin")), FileAccess.WRITE)
-	stones.store_buffer(PackedInt32Array([0, 0, 0, 2, 0, 14, 0, 2, 0, 1]).to_byte_array())
+	stones.store_buffer(PackedInt32Array([0, 0, 0, 2, 0, 14, 0, 2, 0, 1, 0, 7, 3, LARGE.size(), 0]).to_byte_array())
 	for at: Vector3 in STONES:
 		stones.store_buffer(PackedFloat32Array([0.3, 0, 0, at.x, 0, 0.2, 0, at.y, 0, 0, 0.3, at.z, 15.0, 0.5, 0.0, 0.0]).to_byte_array())
+	for stone: Array in LARGE:
+		var place: Vector2 = LARGE_AT + stone[0]
+		stones.store_buffer(PackedFloat32Array([stone[2], 0, 0, stone[0].x, 0, stone[3], 0, _ground(place.x, place.y) + stone[1], 0, 0, stone[2], stone[0].y,
+				0.0, 0.5, 0.0, 0.0]).to_byte_array())
 	stones.close()
 	_write(world.path_join("water/water.json"), {"ground": "small", "vertex": ["place", "normal", "flow", "to_sea", "width", "depth", "gone", "river", "torrent", "foam"], "of_brooks": ["along", "aside"], "meshes": meshes.slice(0, 2), "brooks": meshes.slice(2),
-			"stones": {"cell": 32.0, "squares": 2, "shapes": 2, "count": 3}})
+			"stones": {"cell": 32.0, "squares": 3, "shapes": 2, "count": 3 + LARGE.size()}})
 
 
 func _zeros(count: int) -> PackedByteArray:
@@ -1172,6 +1180,80 @@ func test_brooks_and_their_stones_are_there_when_one_comes_near() -> void:
 	assert_eq(stones.count(), 1, "and the other one there")
 	stones.show_near(Vector3(3000, 0, 0))
 	assert_eq(stones.count(), 0)
+
+
+## Puts the player [param from] metres south of a place among the large stones, and lets them run north so many [param ticks].
+## Returns how far north of that place they come, and the highest they get above the ground on the way.
+func _run_north_to(place: Vector2, from: float, ticks: int) -> Vector2:
+	var at := LARGE_AT + place
+	_walk.go_to("%f,%f" % [at.x, at.y + from], 0.0)
+	Input.action_press(&"move_forward")
+	Input.action_press(&"sprint")
+	var highest := 0.0
+	for tick in ticks:
+		await get_tree().physics_frame
+		var here: Vector3 = _walk.player.global_position
+		highest = maxf(highest, here.y - GroundHeight.at(_walk.terrain, here))
+	Input.action_release(&"move_forward")
+	Input.action_release(&"sprint")
+	return Vector2(at.y - _walk.player.global_position.z, highest)
+
+
+## #371.
+func test_one_walks_into_a_large_stone_and_over_a_small_one() -> void:
+	_open()
+	# From where none of it is solid yet, and faster than the player is.
+	_walk.player.sprint_speed = 20.0
+	var came := await _run_north_to(LARGE[0][0], 20.0, 120)
+	assert_between(came.x, -1.2, -0.7, "up to the stone, and not into it")
+	assert_lt(came.y, 0.25, "nor onto it")
+	came = await _run_north_to(LARGE[1][0], 4.0, 60)
+	assert_gt(came.x, 3.0, "over the small one")
+	assert_lt(came.y, 0.25, "as if it were not there")
+	var middle: Vector2 = (LARGE[2][0] + LARGE[3][0]) / 2
+	came = await _run_north_to(middle, 4.0, 60)
+	assert_between(came.x, -1.0, 0.0, "not through the narrow gap between two")
+	_walk.player.camera_yaw = PI
+	Input.action_press(&"move_forward")
+	await wait_physics_frames(60)
+	assert_lt(LARGE_AT.y + middle.y - _walk.player.global_position.z, came.x - 1.0, "and back out of it")
+
+
+func test_who_is_put_down_on_a_large_stone_stands_on_it() -> void:
+	_open()
+	var at: Vector2 = LARGE_AT + LARGE[0][0]
+	_walk.go_to("%f,%f" % [at.x, at.y])
+	await wait_physics_frames(30)
+	var player: Player = _walk.player
+	assert_true(player.is_on_floor())
+	assert_almost_eq(Vector2(player.global_position.x, player.global_position.z), at, Vector2.ONE * 0.2)
+	assert_between(player.global_position.y - _ground(at.x, at.y), 0.45, 0.9, "on top of it")
+	player._jump_requested = true
+	await wait_physics_frames(10)
+	assert_false(player.is_on_floor(), "and gets off")
+
+
+func test_the_stones_are_solid_only_round_the_player() -> void:
+	_open()
+	var stones: BrookStones = _walk.stones
+	_walk.player.set_physics_process(false)
+	_walk.set_physics_process(false)
+	var solid := func() -> int: return stones.find_children("*", "StaticBody3D", true, false).filter(func(body: Node) -> bool: return not body.is_queued_for_deletion()).size()
+	await wait_physics_frames(3)
+	assert_eq(solid.call(), 0, "none near the village")
+	var at: Vector2 = LARGE_AT + LARGE[0][0]
+	# A bit farther off than what has to be there at once: a block of 8 m in each step.
+	_walk.player.global_position = Vector3(at.x + 0.1, 20, at.y - 12)
+	await wait_physics_frames(1)
+	var first: int = solid.call()
+	await wait_physics_frames(20)
+	assert_lt(first, solid.call(), "one after the other")
+	assert_eq(solid.call(), 2, "the blocks with a large stone")
+	_walk.player.global_position = Vector3(LAKE.x, 20, LAKE.y)
+	await wait_physics_frames(2)
+	assert_eq(solid.call(), 0, "gone again")
+	stones.solidify_near(Vector3(at.x, 0, at.y), 0)
+	assert_eq(solid.call(), 1, "the one that one stands in is there at once")
 
 
 func test_the_stones_are_round_about_and_closed() -> void:

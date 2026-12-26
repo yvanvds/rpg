@@ -464,7 +464,17 @@ built. The ground itself is as it was.
 - **Stones** lie on most ledges and beside the water, from 20 cm to 1.2 m wide: 402,000 in all with those of the steep rivers, in
   `stones.bin` ([`brook_stones.gd`](../../scripts/world/brook_stones.gd)). They have three shapes, made
   when the game starts, in the rock texture of the ground. They are dark where they are wet, and mossy in the
-  woods and on grass (`MOSS` in `build_water.py`). One walks through them: they have no collision.
+  woods and on grass (`MOSS` in `build_water.py`).
+- **One can't walk through the large stones** (#371): those that stand 30 cm or more out of the ground, 44 % of them. One walks round
+  them, or jumps, and can stand on them. The smaller ones one walks over as if they were not there.
+  - Each has a convex shape, of its own corners, but only round the player: in blocks of 8 × 8 m, up to 14 m away. One block is made in each
+    physics step, the nearest first, and what lies within 3 m at once, before the player's own step. So they are there for
+    one who runs, and for one who is put somewhere else.
+  - **It costs next to nothing.** Running about in three of the stoniest places (up to 123 solid stones), without → with them: a physics step's scripts take
+    0.14 → 0.15 ms, at most 2.4 → 2.0, and the memory grows by 0.9 MB. (Before, with Godot Physics, it was 0.35 ms, at most 1.5.) A block takes 0.5 to 1 ms, the largest, of 26 stones, 1.5 ms (2026-12-26, one
+    run or two, on the owner's laptop).
+  - **Nobody gets stuck**: in 200 random walks of 30 s and 500 places in the five stoniest squares, there was always a way out, in 9 cases by a jump only.
+    With Godot Physics one in five walks ended between two stones or in a bare gully ([Jolt](tech.md)).
 - **Its look** is in [`water.gdshader`](../../scenes/world/water.gdshader): a pool is clear and dark, with the foam of
   the last fall floating out into it, and a fall is strands of white with the rock between them. The higher the
   fall, the whiter. All of that follows the brook and not the map, at one speed, so nothing draws it out.

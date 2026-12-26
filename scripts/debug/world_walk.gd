@@ -31,6 +31,8 @@ const SEE := 30000.0
 const ABOVE := 0.5
 ## A body this far under the ground has fallen through it.
 const FALLEN := 2.0
+## Who is put down comes from so many metres above the ground: higher than any stone.
+const PUT_FROM := 2.5
 ## Deeper than this under the sea one does not start on foot.
 const WADE := 1.2
 const LIST_SIZE := Vector2(380, 460)
@@ -52,6 +54,8 @@ const LIST_SIZE := Vector2(380, 460)
 var read_arguments := true
 var terrain: Terrain3D
 var water: Node3D
+## The stones of the brooks, or null.
+var stones: BrookStones
 ## The grass, or null.
 var grass: GrassField
 var flying := false
@@ -226,6 +230,15 @@ func get_places_list() -> BvList:
 func _put_down(at: Vector3) -> void:
 	flying = false
 	player.global_position = GroundHeight.on_ground(terrain, at)
+	# The collision is round the player: it has to be there before their next step.
+	terrain.collision.update()
+	if stones != null:
+		stones.solidify_near(at)
+	# From above, or they would be in a stone, or halfway in the ground of a steep slope, and not get out (#371).
+	var above := player.global_transform.translated(Vector3.UP * PUT_FROM)
+	var landing := KinematicCollision3D.new()
+	if player.test_move(above, Vector3.DOWN * PUT_FROM, landing):
+		player.global_position = above.origin + landing.get_travel()
 	var there := player.water.at(at)
 	if there != null:
 		# In deep water they float, and do not start on the bed.
@@ -233,8 +246,6 @@ func _put_down(at: Vector3) -> void:
 	player.leave_water()
 	player.velocity = Vector3.ZERO
 	player.reset_physics_interpolation()
-	# The collision is round the player: it has to be there before their next step.
-	terrain.collision.update()
 	player.set_physics_process(true)
 	# Forgets a jump asked for in the air.
 	player.set_controls_enabled(player.controls_enabled)
@@ -292,6 +303,9 @@ func _open_world(facts: Dictionary) -> void:
 	player.water = BuiltWater.add_sea(terrain, _sea_level, light.get_node(^"Sun"))
 	water = BuiltWater.open(world, player.water)
 	add_child(water)
+	stones = water.get_node_or_null(^"Stones")
+	if stones != null:
+		stones.make_solid(terrain, player)
 	var water_facts := BuiltWater.facts(world)
 	if water_facts.get("ground") != facts.ground:
 		player.show_message("Lakes and rivers", "Not built" if water_facts.is_empty() else "Of an earlier ground",

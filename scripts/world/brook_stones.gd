@@ -5,8 +5,11 @@ extends Node3D
 ## is and how it lies is worked out by tools/worldgen/torrents.py, with the water.
 ##
 ## There are hundreds of thousands, so none are read before the camera is near. Each square of them
-## is a MultiMesh for each shape, with fewer triangles farther away. One walks through them: they
-## have no collision.
+## is a MultiMesh for each shape, with fewer triangles farther away.
+##
+## The larger ones have collision round the [member walker] (#371), whom [method make_solid] names: in blocks
+## smaller than the squares, each made a second or more before one can be there, and what is near at
+## once, before the walker's own step. So they are also there for someone who is put somewhere else.
 
 const MATERIAL := "res://scenes/world/brook_stone_material.tres"
 ## Metres from the camera up to where they are drawn, and up to where they have all their triangles.
@@ -18,6 +21,18 @@ const NUMBERS := 16
 const DIVIDED := [3, 1]
 ## How many squares are read in a frame, so that none takes long.
 const A_FRAME := 2
+## Metres that a stone stands out of the ground, from which on one can't walk through it: about as much as the player
+## steps up ([member Player.max_step_height]). Over a smaller one one walks as if it were not there.
+const SOLID_FROM := 0.3
+## The part of a square's side that a block of solid stones has.
+const BLOCKS := 4
+## Metres from the walker to the edge of a block up to which it is solid, one more in each step, and up to
+## which it always is.
+const SOLID_WITHIN := 14.0
+const SOLID_AT_ONCE := 3.0
+
+## Who can bump against the stones, or null.
+var walker: Node3D
 
 var _path := ""
 ## The square (column, row) -> where it is in the file: its first stone, and how many it has of each shape.
@@ -27,6 +42,13 @@ var _cell := 32.0
 var _start := 0
 ## For each shape: its mesh near and far.
 var _meshes: Array[Array] = []
+var _terrain: Terrain3D
+## For each shape: its corners, for the collision.
+var _corners: Array[PackedVector3Array] = []
+## The block (column, row) -> its solid stones, or null where it has none.
+var _solid: Dictionary[Vector2i, StaticBody3D] = {}
+## The numbers of the squares that have solid blocks: each has several.
+var _numbers: Dictionary[Vector2i, Array] = {}
 
 
 ## The stones of the file at [param path], as water.json describes them in [param facts]; null if there are none.
@@ -47,6 +69,99 @@ static func open(path: String, facts: Dictionary) -> BrookStones:
 	for shape in shapes:
 		stones._meshes.append(DIVIDED.map(func(times: int) -> ArrayMesh: return rock(shape, times)))
 	return stones
+
+
+## Gives the larger stones on [param terrain] collision round [param who].
+func make_solid(terrain: Terrain3D, who: Node3D) -> void:
+	_terrain = terrain
+	walker = who
+	# Before the walker's own step.
+	process_physics_priority = who.process_physics_priority - 1
+	for of_shape in _meshes:
+		_corners.append(of_shape[-1].surface_get_arrays(0)[Mesh.ARRAY_VERTEX])
+
+
+func _physics_process(_delta: float) -> void:
+	if walker != null:
+		solidify_near(walker.global_position, 1)
+
+
+## Has the larger stones round [param place] solid: at once those that one could soon reach, and of the others
+## at most [param most] blocks more. Forgets those far from it.
+func solidify_near(place: Vector3, most := 1 << 30) -> void:
+	var size := _cell / BLOCKS
+	var here := Vector2(place.x, place.z)
+	for block: Vector2i in _solid.keys():
+		if _to_block(block, here) > SOLID_WITHIN + size:
+			if _solid[block] != null:
+				_solid[block].queue_free()
+			_solid.erase(block)
+	var first := Vector2i(((here - Vector2.ONE * SOLID_WITHIN) / size).floor())
+	var last := Vector2i(((here + Vector2.ONE * SOLID_WITHIN) / size).floor())
+	var missing := []
+	for row in range(first.y, last.y + 1):
+		for column in range(first.x, last.x + 1):
+			var block := Vector2i(column, row)
+			var away := _to_block(block, here)
+			if away < SOLID_WITHIN and block not in _solid and Vector2i((Vector2(block) / BLOCKS).floor()) in _squares:
+				missing.append([away, block])
+	missing.sort()
+	for found: Array in missing:
+		if found[0] > SOLID_AT_ONCE:
+			most -= 1
+			if most < 0:
+				break
+		_solid[found[1]] = _solid_block(found[1])
+	for square: Vector2i in _numbers.keys():
+		if _away(square, here) > SOLID_WITHIN + 2 * _cell:
+			_numbers.erase(square)
+
+
+## Metres from [param place] to the edge of a block.
+func _to_block(block: Vector2i, place: Vector2) -> float:
+	var corner := Vector2(block) * _cell / BLOCKS
+	return place.distance_to(place.clamp(corner, corner + Vector2.ONE * _cell / BLOCKS))
+
+
+## A body with the larger stones whose middle is in that block, or null if there are none.
+func _solid_block(block: Vector2i) -> StaticBody3D:
+	var square := Vector2i((Vector2(block) / BLOCKS).floor())
+	if square not in _numbers:
+		_numbers[square] = numbers_of(square)
+	var corner := Vector3(square.x, 0, square.y) * _cell
+	var inside := Rect2(Vector2(block - square * BLOCKS) * _cell / BLOCKS, Vector2.ONE * _cell / BLOCKS)
+	var body: StaticBody3D
+	for shape in _corners.size():
+		var numbers: PackedFloat32Array = _numbers[square][shape]
+		for i in range(0, numbers.size(), NUMBERS):
+			if not inside.has_point(Vector2(numbers[i + 3], numbers[i + 11])):
+				continue
+			var stone := transform_of(numbers, i)
+			var ground := GroundHeight.at(_terrain, corner + stone.origin, INF)
+			# How high it reaches at most, which spares most of the small ones the rest.
+			if stone.origin.y + Vector3(numbers[i + 4], numbers[i + 5], numbers[i + 6]).length() < ground + SOLID_FROM:
+				continue
+			var corners := stone * _corners[shape]
+			var top := -INF
+			for place in corners:
+				top = maxf(top, place.y)
+			if top < ground + SOLID_FROM:
+				continue
+			if body == null:
+				body = StaticBody3D.new()
+				body.position = corner
+			var solid := ConvexPolygonShape3D.new()
+			solid.points = corners
+			body.shape_owner_add_shape(body.create_shape_owner(body), solid)
+	if body != null:
+		add_child(body)
+	return body
+
+
+## Where the stone lies whose numbers begin at [param i], from the corner of its square.
+static func transform_of(numbers: PackedFloat32Array, i: int) -> Transform3D:
+	return Transform3D(Vector3(numbers[i], numbers[i + 4], numbers[i + 8]), Vector3(numbers[i + 1], numbers[i + 5], numbers[i + 9]),
+			Vector3(numbers[i + 2], numbers[i + 6], numbers[i + 10]), Vector3(numbers[i + 3], numbers[i + 7], numbers[i + 11]))
 
 
 func _process(_delta: float) -> void:

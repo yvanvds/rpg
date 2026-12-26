@@ -55,6 +55,9 @@ const CAMERA_DIVE_SEC := 0.6
 ## On its way through it skips this much on either side of the surface, in metres. Nearer, the
 ## surface would cut through the near plane, and one would see half of each side (#296).
 const CAMERA_CUT := 0.07
+## Metres that the player goes onto a step at once, at least: the rim of their shape is a bit round for Jolt, and
+## on less of it the step's edge would seem too steep to stand on.
+const STEP_ONTO := 0.06
 ## How fast the player turns to whom they talk with, next to turn_speed.
 const TALK_TURN := 0.5
 ## How far the point it turns round is above the surface at a swimmer's place.
@@ -951,6 +954,7 @@ func _step_up(delta: float) -> void:
 	var motion := Vector3(velocity.x, 0.0, velocity.z) * delta
 	if motion.length_squared() < 1e-8:
 		return
+	motion = motion.normalized() * maxf(motion.length(), STEP_ONTO)
 	var hit := KinematicCollision3D.new()
 	if not test_move(global_transform, motion, hit):
 		return
