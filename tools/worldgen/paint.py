@@ -21,7 +21,10 @@ from scipy import ndimage
 
 import courses
 import grids
+import ribbons
 import runoff
+import streams
+import tiles
 import waters
 from noise import fractal, smoothstep
 
@@ -75,7 +78,23 @@ NARROWEST = 3.4  # metres: what the 2 m grid makes of a smaller stream (waters.p
 # A large river has bars (#304): sand, and mud in a marsh, from so many metres below its water to so many
 # above it, where the ground is no steeper than from the third to the fourth number, in degrees.
 BARS = (1.7, 0.45, 5.0, 9.0)
+# A brook (#291): how much of its bed is stones on level ground, and the tangent from which on it is all stones; how
+# many metres of earth lie beside it, on average; and how much darker and smoother the ground is that it wets.
+BROOK_STONES, BROOK_BANK, WETS = (0.72, 0.05), 1.3, (0.24, 0.16)
+RILL_STONES, RILL_EARTH = 0.85, 0.75  # and of a rill, where it is nearly a brook
 MOUTH = (0.1, 2.0)  # metres above the sea: a river as low as the first has a bed of sand, and only above the second of stones
+
+
+class Drained(tiles.Tiles):
+    """How much water runs through each place, in files as those of the heights."""
+
+    def height_path(self, name):
+        return os.path.join(self.folder, f"drained_{name}.npy")
+
+
+def _brook_fall(line):
+    """The tangent by which a brook falls about each of its points."""
+    return ndimage.gaussian_filter1d(-np.gradient(line[:, streams.LEVEL], streams.STEP), 4.0 / streams.STEP)
 
 
 class Painter:
@@ -99,6 +118,11 @@ class Painter:
             stones = STONES[0] + (STONES[1] - STONES[0]) * stony
             self.rivers.append(np.column_stack([line[:, [courses.X, courses.Z, courses.WIDTH, courses.LEVEL]], stones,
                                                 waters.how_large(line, river["id"] in arms)]))
+        self.brooks = [np.column_stack([line[:, [streams.X, streams.Z, streams.WIDTH]], _brook_fall(line), line[:, streams.LEVEL]])
+                       for _, _, line in ribbons.read(os.path.join(folder, "ground"), water)]
+        settings = streams.read_settings()
+        self.rill, self.brook = settings["rill"], settings["stream"]
+        self.drained = Drained.built(os.path.join(folder, "ground"))[0]
         # The level of the lake near each pixel, or far below everything.
         numbers = {name: int(number) for number, name in facts["features"].items()}
         features = np.load(os.path.join(folder, "feature.npy"))
@@ -128,9 +152,26 @@ class Painter:
                 found = np.minimum(found, away)
         return found, bank, level, stones, large
 
+    def _brooks_at(self, grid):
+        """(Metres to the edge of the bed of the nearest brook, below 0 in it and infinity when it is far; and its fall),
+        and how much each place is a rill, 0 to 1."""
+        found, fall = np.full(grid.shape, np.inf), np.zeros(grid.shape)
+        for line in self.brooks:
+            reach = float(line[:, 2].max() / 2 + 8.0)
+            if runoff.is_near(line, grid.x0, grid.z0, grid.pixel, grid.count, reach):
+                away, values = runoff.along_line(line, float(grid.x0), float(grid.z0), float(grid.pixel), grid.count, reach)
+                away = away - np.maximum(values[..., 0] / 2, waters.NARROW * grid.pixel)
+                fall = np.where(away < found, values[..., 1], fall)
+                found = np.minimum(found, away)
+        # With what lies round it, for a rill is wider than the one line of pixels in which it runs.
+        drained = np.nan_to_num(self.drained.read(grids.Grid(grid.x0 - grid.pixel, grid.z0 - grid.pixel, grid.pixel, grid.count + 2)))
+        rill = np.where(drained > self.rill, 0.55 + 0.45 * smoothstep((drained - self.rill) / (self.brook - self.rill)), 0.0)
+        rill = np.maximum(rill, 0.55 * ndimage.maximum_filter(rill, 3))[1:-1, 1:-1]
+        return found, fall, np.where(found > 0, rill, 0.0)
+
     def weights(self, grid, height, slope):
-        """The weight of each of GROUNDS at each place of [grid], where the
-        ground has this [height] and [slope], in degrees."""
+        """(The weight of each of GROUNDS at each place of [grid], where the
+        ground has this [height] and [slope], in degrees; and how much a brook or a rill wets it, 0 to 1)."""
         x, z = grid.places()
 
         def noise(channel, wavelength, octaves):
@@ -175,6 +216,17 @@ class Painter:
         lay("rock", smoothstep((ragged + 2.0 * np.clip(slope - 25.0, -25.0, 25.0) - self.rock_above) / LINE_EDGE + 0.5))
         lay("rock", _between(slope + rough, STEEP))
         lay("snow", smoothstep((ragged - self.snow_above) / LINE_EDGE + 0.5) * (1.0 - _between(slope + rough, SNOW_SLIDES)))
+        # The brooks and the rills. Snow lies over the smallest.
+        to_brook, falls, rills = self._brooks_at(grid)
+        dry = np.float32(1.0) - found[NUMBER["snow"]] * 0.6
+        rills = rills * dry * smoothstep(0.9 + 0.9 * spots["bare"])
+        lay("earth", RILL_EARTH * rills * (1.0 - sandy))
+        lay("river_stones", RILL_STONES * rills * (0.65 + 0.35 * _between(slope, (4.0, 16.0))))
+        ragged_bank = np.maximum(BROOK_BANK * (1.0 + 1.6 * noise("brook_bank", 9.0, 3)), 0.2)
+        lay("earth", 0.85 * smoothstep((ragged_bank - to_brook) / ragged_bank + 0.2) * (1.0 - 0.7 * sandy) * (to_brook < 7.0))
+        stones = BROOK_STONES[0] + (1.0 - BROOK_STONES[0]) * smoothstep(falls / BROOK_STONES[1])
+        lay("river_stones", stones * smoothstep((0.7 + 0.5 * ragged_bank * _between(falls, (0.03, 0.2)) - to_brook) / 0.7))
+        wets = np.maximum(smoothstep((1.6 - to_brook) / 1.6), 0.7 * rills)
         # The sea bed has no river in it, and the stones end in the sand of the mouth.
         away, bank, level, stones, large = self._to_river(grid)
         away = away + 0.06 * bank * rough
@@ -187,13 +239,13 @@ class Painter:
             bars *= smoothstep((3.0 * bank - away) / bank) * (level > self.sea_level + MOUTH[0])
             lay("beach", bars * (1.0 - marsh))
             lay("earth", bars * marsh)
-        return found
+        return found, wets
 
     def paint(self, grid, height):
         """(the control map, in Terrain3D's 32 bits; the colour map, RGBA of 8
         bits) of [grid]; [height] has a place more on every side."""
         slope = np.degrees(np.arctan(np.hypot(height[1:-1, 2:] - height[1:-1, :-2], height[2:, 1:-1] - height[:-2, 1:-1]) / (2 * grid.pixel)))
-        weights = self.weights(grid, height[1:-1, 1:-1], slope)
+        weights, wets = self.weights(grid, height[1:-1, 1:-1], slope)
         order = np.argsort(-weights, axis=0, kind="stable")[:2]
         first, second = np.take_along_axis(weights, order, axis=0)
         blend = np.rint(255.0 * second / (first + second)).astype(np.uint32)
@@ -202,9 +254,10 @@ class Painter:
         control = base << 27 | overlay << 22 | blend << 14
         x, z = grid.places()
         shade = 0.88 + 0.12 * fractal(x, z, self.seed, "shade", 260.0, 5)
+        shade = shade * (1.0 - WETS[0] * wets)
         warmth = 0.07 * fractal(x, z, self.seed, "warmth", 600.0, 3)
         # The alpha is how much rougher or smoother the ground is: a half is as it is.
-        colour = np.stack([shade + warmth, shade, shade - warmth, np.full_like(shade, 0.5)], axis=-1)
+        colour = np.stack([shade + warmth, shade, shade - warmth, 0.5 - WETS[1] * wets], axis=-1)
         return control, np.rint(np.clip(colour, 0.0, 1.0) * 255.0).astype(np.uint8)
 
 

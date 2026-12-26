@@ -311,7 +311,10 @@ func test_a_river_carries_the_swimmer_along() -> void:
 	_hold([&"move_forward"])
 	await wait_physics_frames(60)
 	assert_almost_eq(_player.velocity.z, 1.0 - _player.swim_speed, 0.05, "against it one hardly gets on")
-	_water._meshes[1].flow.fill(Vector2(0, 4.0))
+	for meshes: Array in _water._meshes.values():
+		for mesh: WaterLevel._Mesh in meshes:
+			if not mesh.flow[0].is_zero_approx():
+				mesh.flow.fill(Vector2(0, 4.0))
 	await wait_physics_frames(80)
 	assert_gt(_player.velocity.z, 2.0, "and a torrent is too strong")
 	_hold([&"move_forward", &"sprint"])

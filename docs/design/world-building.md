@@ -171,14 +171,14 @@ pending where numpy is missing, as it may be in CI.
 ### The detailed ground
 
 ```sh
-tools/worldgen/build_ground.py                # the whole continent: about 8 minutes
-tools/worldgen/check_ground.py                # is it right? 5 s
+tools/worldgen/build_ground.py                # the whole continent: 12 to 14 minutes, or 3 when only the brooks changed
+tools/worldgen/check_ground.py                # is it right? 20 s
 tools/worldgen/build_ground.py --only x3z3    # one tile, to look at a change (repeatable)
 ```
 
 It turns the layout into the ground of the whole continent, with a height every
 **2 m** (#265). It builds the coarse map too, so the two always belong together,
-and writes into `world_build/ground/` (gitignored, 0.6 GB):
+and writes into `world_build/ground/` (gitignored, 1 GB):
 
 - **`height_x<column>z<row>.npy`**: 8 × 8 tiles of 2048 m, x0z0 in the
   north-west (`relief.jpg` has their names). Each has 1025 × 1025 heights in
@@ -189,7 +189,10 @@ and writes into `world_build/ground/` (gitignored, 0.6 GB):
 - **`water.json`**: each river as a line of points 4 m apart, the same as in `map.json`,
   and the level of each lake. Each point has its place, the level of the water, and how wide
   and how deep the river is there (`river_columns` names them); the last number, `bank`,
-  is how many metres from the line the ground is above the water on both sides.
+  is how many metres from the line the ground is above the water on both sides. It also has
+  [the brooks](#the-brooks), whose points are in **`streams.npy`**.
+- **`drained_<tile>.npy`** and **`wetness_<tile>.npy`**, as large as the heights: how much water
+  runs through each place, and how wet it is. See [Drainage and wetness](#drainage-and-wetness).
 - **The previews**: `relief.jpg` and `slope.jpg` of the continent at 8 m a
   pixel, and `tile_<name>.jpg` with both for one tile at 2 m. In the slopes
   green is under 25°, yellow to orange up to 45°, and red is too steep to walk.
@@ -221,16 +224,20 @@ How it works (`erode.py`, `waters.py`, `courses.py`, `tiles.py` and `runoff.py` 
   islands. All land is above the sea and all sea bed below
   it, so the coast is where the coarse map has it. A large river gets a
   [valley of its own](#large-rivers).
-- **Level plots for towns and roads** will go between the two, in
-  `finish_tile()`: a tile's eroded ground is kept in `eroded/`, so such a step
+- **The brooks come last** (#291), over the whole continent at once: see [below](#the-brooks).
+- **Level plots for towns and roads** will go between the erosion and the water, in
+  `shape_tile()`: a tile's eroded ground is kept in `eroded/`, so such a step
   doesn't have to erode it again.
 - **The same input gives the same bytes**, whatever the number of tiles at
   once. What was eroded from the same layout and tool is used again, so a build
-  that was stopped goes on where it was (`--force` erodes it anew). With
-  `--only`, the other tiles stay as they were; the tool and the check say
-  which are of an earlier layout or tool.
+  that was stopped goes on where it was (`--force` erodes it anew), and a change to the brooks
+  erodes nothing. `--only` erodes only those tiles. The brooks run over all of the ground, so they are
+  laid anew over whatever is there, and a tile that was never eroded is as coarse as the continent:
+  they are only right when all tiles are built. The tool and the check say
+  which tiles are of an earlier layout or tool.
 - **Time and memory**, on the owner's machine: 8 min 15 s with five tiles at
-  once and 16 GB, measured before #304. With that and three tiles at once it took 12 min 7 s. The
+  once and 16 GB, measured before #304. With that and three tiles at once it took 12 min 7 s, and the
+  brooks add about 1 minute: with everything eroded, a build takes 2 min 5 s and 4.5 GB. The
   pass over the continent takes 2 minutes of it and 6.3 GB, and each tile 3.1 GB.
   `--memory` (16 GB if not given) and `--jobs` set how many tiles it erodes at once.
 - **`check_ground.py`** checks what no gate does: every tile, the
@@ -239,12 +246,15 @@ How it works (`erode.py`, `waters.py`, `courses.py`, `tiles.py` and `runoff.py` 
   wide at its source as at its end, turns sharply or crosses itself, that ships have a channel
   4 m deep and 30 m wide, in one piece, all the way from where they can begin to the open sea,
   that each arm is under water from bank to bank down to the sea, that rivers have one level
-  where they meet and part, without dry ground in it, that the fixed points are dry, that lakes
+  where they meet and part, without dry ground in it, that every [brook](#the-brooks) runs down
+  between its banks to the water that it flows into and crosses no other, that every tile has its
+  drainage and wetness, that the fixed points are dry, that lakes
   hold their water and have no shoals (nothing under less than 0.6 m
   of water 56 m from the shore), the coast, that the highest peak is
   within 5 % of the coarse map's, that no place on the line of a pass is as steep as
   45°, and that at least 70 % of the mountains is under 45°: of the 2 × 2 km of the
   Frostspine that #246 compared, or of another square (`--crop`). It also prints
+  how many brooks each biome has and how far it is to running water there,
   the height of each range, how much of the land can be walked, and whether steep
   ground faces the grid's eight directions more than others.
 
@@ -341,7 +351,7 @@ every arm of a delta, has a cross-section and a valley of its own (#304; "Large 
 
 Decided with the owner on 2026-12-24 (#303): the rivers of #290 are good, but there were only
 middling ones, ten of them. So there are large rivers for ships now, river systems and a delta.
-The brooks and rills are #291.
+The smaller ones are [the brooks](#the-brooks).
 
 - **The Moss** is as it was from its source to below Mossbrook. Ships can sail its last
   3.9 km, from where it leaves the gorge of the Gear Hills, 8 m above the sea. There it is
@@ -388,6 +398,62 @@ The others are 2.4 m wide at their source and 3 to 13 m at their end.
 The River Moss is 12 m wide at Mossbrook. The numbers are at the top of `courses.py`:
 `WIDE` for wider rivers, `MOUTH` for their mouths, `BENDS` and `VALLEY_BENDS` for how
 they wind.
+
+#### The brooks
+
+Decided with the owner on 2026-12-26 (#291): between the rivers there are brooks of about 1 m wide,
+with real water in them, too small for a map of the world. Nobody draws them. They are worked out
+from the finished ground, in [`streams.py`](../../tools/worldgen/streams.py), so a new layout has
+brooks of its own. The settings are in [`data/world/streams.json`](../../data/world/streams.json).
+
+- **Rain** falls on every place, as much as `rain` says for its biome, and runs down over the ground,
+  2 m by 2 m. Hollows run over. Where the water of 6,000 m² of full rain has come together there is a
+  **rill**, and where that of 26,000 m² has, a **brook** begins (`rill`, `stream`). So `rain` sets how
+  dense they are: 1 in woods and on rock and snow, 0.8 on heath, 0.45 on grassland, 0.35 on the plains,
+  0.3 in the marsh, 0.04 in the desert. In a mountain range it is `mountains`, 1, on any ground.
+- **A brook runs down to the first water it comes to**: a river, a lake, the sea or a longer brook.
+  So nothing crosses. Within 12 m of a river it turns to that. It keeps 70 m from a fixed point.
+- **It grows** by the same rule as [the rivers](#the-rivers), but from 0.35 m at its spring to 1 m
+  after 30 m. The widest are 11 m at their end.
+- **It winds** without any regularity, more on level ground. On a slope it falls in pools and small
+  steps of up to 0.75 m. It has a bed, banks and a small valley of its own, 9 m to either side.
+- **A rill has no water**, which is a choice: it is a gully of 0.1 to 0.3 m deep with stones and bare
+  earth in it, that is darker and smoother because it is wet.
+- **Each has an id**, by where it ends (`brook_-762_-834`), and a place for its spring, its middle and
+  its end in `water.json`, with what it flows into, its length, width, depth and the land it drains.
+  The 31 largest have a name, by a place that they run through: `names` in the settings.
+
+What there is, of 841 brooks and 418 km in all, half of it at most 1.6 m wide. "Away" is how far it
+is to a brook or a river on average:
+
+| | Brooks | Length | For each km² | Away |
+|---|---|---|---|---|
+| Grassland | 551 | 276 km | 3.2 km | 104 m |
+| Woods | 160 | 74 km | 3.4 km | 86 m |
+| Heath | 62 | 22 km | 1.9 km | 138 m |
+| Rock | 28 | 18 km | 2.3 km | 102 m |
+| Plains | 28 | 19 km | 1.5 km | 138 m |
+| Desert | 6 | 3.6 km | 0.5 km | 357 m |
+| Marsh | 5 | 2.1 km | 0.6 km | 91 m |
+| Snow | 1 | 3.0 km | 0.9 km | 153 m |
+
+**The water is a ribbon** ([`ribbons.py`](../../tools/worldgen/ribbons.py)). The heights are 2 m
+apart, so water that begins and ends at those, as that of the rivers does, is about 3 m wide at least.
+The bed of a brook still is that wide. But its water is a mesh of its own along the line, 1.5 m a step,
+as wide as the brook is, with both edges down in the bed. It costs 1.67 million triangles for the
+whole continent, of which only those within 1.4 km are drawn: see [The water](#the-water).
+
+##### Drainage and wetness
+
+Two layers of the whole continent, for what comes after: the paint of the ground (#306), the beds and
+banks (#307) and plants. Each is a numpy file for each tile, with one number for each height.
+
+- **`drained_<tile>.npy`** (32-bit float): the m² of full rain whose water runs through that
+  place. On a slope it is spread out, and from a rill on it is a line of single places. In a river, a
+  lake or the sea it is only what comes in right there, not what the river carries.
+- **`wetness_<tile>.npy`** (one byte): 0 is dry and 255 is soaked, or under water. It goes by how
+  much water comes down to a place against how steep it is there, and by how far and how high it is
+  from water: up to 22 m away, and 1.2 m above it.
 
 #### The mountains
 
@@ -454,11 +520,11 @@ each over the ones before it, with frayed borders:
 | `leaf_wood`, `fir_wood` | Forest, with small meadows: firs where it is cold, from about 285 m of height, and lower the farther north (50 m for each km), else leaf trees |
 | `desert`, `desert_pan` | Desert, with patches of hard, cracked ground |
 | `beach` | The beds of the sea and of lakes, and about 3 m above their water, in a marsh only some 0.4 m; and the bars of [large rivers](#large-rivers) |
-| `earth` | Slopes from about 25°, river banks, and patches in most biomes; in a marsh the bars of its rivers, as mud |
+| `earth` | Slopes from about 25°, the banks of rivers and brooks, rills, and patches in most biomes; in a marsh the bars of its rivers, as mud |
 | `scree` | Instead of earth on such slopes in the mountains, from about 140 m below the layout's `rock_above` |
 | `rock` | Slopes from about 34° (all rock from 42°), and above `rock_above`, higher where it is level |
 | `snow` | Above `snow_above`, but for slopes steeper than about 44 to 54° |
-| `river_stones` | River beds and a strip beside brooks and those that fall fast, up to where the sand of the mouth begins |
+| `river_stones` | The beds of rivers, [brooks](#the-brooks) and rills, and a strip beside small rivers and those that fall fast, up to where the sand of the mouth begins |
 
 - **The names are those of `painted`** in
   [`data/world/ground_mix.json`](../../data/world/ground_mix.json), and a ground's number
@@ -843,11 +909,11 @@ keeps 3 m from the water.
 ### The water
 
 ```sh
-tools/worldgen/build_water.py    # after build_ground.py: 11 s, and it checks its own work
+tools/worldgen/build_water.py    # after build_ground.py: 25 s, and it checks its own work
 ```
 
-It makes the surfaces of the lakes and rivers (#268), in `world_build/water/`
-(gitignored, 34 MB), from the heights and `water.json` of the
+It makes the surfaces of the lakes, the rivers and the brooks, in `world_build/water/`
+(gitignored, 104 MB, of which 70 MB for the brooks), from the heights and `water.json` of the
 [detailed ground](#the-detailed-ground), whose environment it needs. The sea is not
 in them: that is Terrain3D's ocean mesh, with [a look of our own](#the-sea).
 
@@ -856,6 +922,14 @@ in them: that is Terrain3D's ocean mesh, with [a look of our own](#the-sea).
   large river has larger triangles, where that is at most 4 mm off. The four lakes and 40 rivers are
   248 meshes, one for each 512 × 512 m with water in it, of 919,000 triangles together. With the ten
   rivers before #303 they were 94, of 436,000 (16 MB).
+- **The brooks are ribbons** (#291; [The brooks](#the-brooks)): 565 meshes more, one for each such square
+  with brooks in it, of 1.67 million triangles together. They have a material of their own,
+  [`brook_material.tres`](../../scenes/world/brook_material.tres), with the same shader: a brook is
+  so shallow that one sees its stones everywhere, and its ripples are smaller. Beyond 1.4 km they are
+  not drawn (`BROOKS_END` in `built_water.gd`): there one of 2 m is less than a pixel wide. All of it is
+  read at the start: 93 ms and 191 MB of memory for all the water, against 46 ms and 63 MB without the
+  brooks. In the valleys with the most brooks a frame takes as long as before at eye level, or up
+  to 0.7 ms longer, and 0.9 to 1.1 ms longer from 200 m up (5.5 to 9.7 ms in all).
 - **Where rivers meet and part there is one surface** (#304). Its level, its current, its metres to
   the sea and its width go over from one river to the other, by how far a place lies in each.
 - **The build checks itself**, and writes nothing if something is wrong: no water
@@ -962,8 +1036,10 @@ water there (sea, lake or river), its surface, its bed, its depth, its current
 and, for a river, its width, or null on dry land. Something is under water when
 it is lower than that surface.
 
-- **Lakes and rivers are looked up in the meshes that are drawn**, so it holds
-  for any width and depth. The width is a number of each vertex. A mesh is made
+- **Lakes, rivers and brooks are looked up in the meshes that are drawn**, so it holds
+  for any width and depth. The meshes are kept by squares of 512 m, so that a question looks at a
+  few of them and not at all 813. Where two lie over each other, as at the end of a brook, the
+  higher one counts. The width is a number of each vertex. A mesh is made
   ready when it is first asked something, which takes 2 to 4 ms; after that a
   question takes some microseconds.
 - **The sea has the waves that one sees.** The node keeps their time and gives it to
@@ -976,7 +1052,7 @@ it is lower than that surface.
   the sea's mesh would fill it.
 
 `add_sea()` in [`built_water.gd`](../../tools/worldgen/built_water.gd) makes it, and `open()`
-adds the lakes and rivers.
+adds the lakes, the rivers and the brooks.
 
 ### Under water
 
@@ -1081,7 +1157,7 @@ and the game's own player and controls. Only [grass](#the-grass) grows on it yet
 
 - **Every fixed point and feature of the layout is a place**, by its id: the highest
   peak of a range, the shore of a lake or a coast, the bank of a river halfway, and of
-  the others the middle. **P** opens the list of them. The places to
+  the others the middle. So is every [brook](#the-brooks) with a name, halfway. **P** opens the list of them. The places to
   [look at the grounds](#pictures-of-the-grounds) are at its end.
 - **G takes the grass away** and brings it back; with `--no-grass` there is none.
 - **F flies**, at 60 m/s where the camera looks, and 300 m/s with sprint; jump rises.

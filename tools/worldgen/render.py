@@ -19,6 +19,9 @@ LAND_COLOURS = [(0, (126, 154, 98)), (60, (147, 170, 108)), (140, (186, 184, 126
                 (430, (150, 125, 100)), (620, (156, 148, 142)), (800, (240, 240, 240))]
 SEA_COLOURS = [(-120, (38, 74, 104)), (-60, (58, 104, 134)), (0, (120, 168, 182))]
 WATER_COLOUR = (52, 108, 150)
+BROOK_COLOUR = (44, 92, 140)
+# On the map of the world a brook shows from where it is so many metres wide: the smaller ones would only fill it.
+BROOKS_FROM = 1.5
 # Where ships can sail a river, and the dashes along its middle: so many metres, and as many between.
 SHIPS_COLOUR, SHIPS_LINE, SHIPS_DASH = (24, 62, 116), (236, 226, 190), 110.0
 BIOME_COLOURS = {
@@ -52,15 +55,23 @@ def _image(colours):
 
 
 class Canvas:
-    def __init__(self, world, colours):
+    def __init__(self, world, colours, brooks=()):
         self.world, self.image = world, _image(colours)
         self.draw = ImageDraw.Draw(self.image)
         self.scale = WIDTH / world.layout["size"]
+        self._brooks(brooks)
         self._rivers()
 
     def at(self, x, z):
         half = self.world.layout["size"] / 2
         return (x + half) * self.scale, (z + half) * self.scale
+
+    def _brooks(self, brooks):
+        # Thinner than any river. Each gets wider on its way, so what shows is one piece.
+        for line in brooks:
+            shown = line[line[:, courses.WIDTH] >= BROOKS_FROM]
+            if len(shown) > 1:
+                self.draw.line([self.at(x, z) for x, z in shown[:, :2]], fill=BROOK_COLOUR, width=1)
 
     def _rivers(self):
         # As wide as they are, and a pixel more on each side, or the small ones would not show.
@@ -223,12 +234,13 @@ def _names(canvas):
         canvas.text((cx, cy + 18), feature["id"], 22, colour)
 
 
-def write_previews(world, out, docs_image=None):
-    relief = Canvas(world, _relief(world))
+def write_previews(world, out, brooks=(), docs_image=None):
+    """[brooks] are the lines of those of the detailed ground, if that is built."""
+    relief = Canvas(world, _relief(world), brooks)
     relief.scale_bar()
     relief.ships_key()
     relief.image.save(os.path.join(out, "relief.png"))
-    biomes = Canvas(world, _biomes(world))
+    biomes = Canvas(world, _biomes(world), brooks)
     _legend(biomes)
     biomes.scale_bar()
     biomes.ships_key()
@@ -236,7 +248,7 @@ def write_previews(world, out, docs_image=None):
         biomes.point_mark(point)
     biomes.image.save(os.path.join(out, "biomes.png"))
     # Between the two: the ground's shape, with the biomes' colours in it.
-    overview = Canvas(world, 0.45 * _relief(world) + 0.55 * _biomes(world))
+    overview = Canvas(world, 0.45 * _relief(world) + 0.55 * _biomes(world), brooks)
     _grid(overview)
     _names(overview)
     overview.scale_bar()

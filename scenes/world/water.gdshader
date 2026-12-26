@@ -39,6 +39,8 @@ uniform vec3 foam_color : source_color = vec3(0.8, 0.86, 0.86);
 // Metres of water that one sees through: to where it is nearly opaque.
 uniform float clear_depth : hint_range(0.1, 20.0) = 0.75;
 uniform float opacity : hint_range(0.0, 1.0) = 0.985;
+// How opaque it is where it is not deep at all: less for a brook, whose bed one sees all over (#291).
+uniform float clear_opacity : hint_range(0.0, 1.0) = 0.45;
 // Metres of depth over which the edge fades in.
 uniform float edge : hint_range(0.01, 1.0) = 0.12;
 uniform sampler2D ripples : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -161,7 +163,7 @@ void fragment() {
 	float fade = max(mouth_fade, mouth_fade_wide * (wide - 40.0));
 	// The bed of a large river is lower than the sea far inland: then the sea lies in it, under the river.
 	float over_sea = smoothstep(1.0, 0.0, world_place.y - deep - sea_level);
-	ALPHA = max(mix(1.0, mix(0.45, mix(opacity, 1.0, over_sea), murk), river), white) * smoothstep(0.0, edge, below) * smoothstep(0.0, fade, to_sea * (1.0 + 1.5 * patches));
+	ALPHA = max(mix(1.0, mix(clear_opacity, mix(opacity, 1.0, over_sea), murk), river), white) * smoothstep(0.0, edge, below) * smoothstep(0.0, fade, to_sea * (1.0 + 1.5 * patches));
 	// Its own edge, from where the ground no longer gives it one.
 	float blur = max(fwidth(deep), 0.01);
 	ALPHA *= mix(1.0, smoothstep(-blur, blur, deep), smoothstep(0.5 * far_from, far_from, length(VERTEX)));

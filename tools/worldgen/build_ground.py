@@ -10,15 +10,18 @@ layout spec (#265; docs/design/world-building.md, "The detailed ground").
 It needs the virtual environment whose setup is in that chapter, and goes on in
 it by itself. It builds the coarse map too (build_world.py), in world_build/.
 Then it erodes the whole continent at 8 m a pixel, and each tile of 2 x 2 km on
-its own at 2 m (erode.py); joins the tiles; and cuts the coast, the lakes and
-the rivers in them (waters.py). What was eroded from the same input is used
+its own at 2 m (erode.py); joins the tiles; cuts the coast, the lakes and
+the rivers in them (waters.py); and lets the rain run over the whole of it, for the
+brooks, which it cuts too (streams.py). What was eroded from the same input is used
 again, so a build that was stopped goes on where it was. It writes, in
 world_build/ground/:
 
 - height_x<column>z<row>.npy: the tiles, 1025 x 1025 heights in metres, both
   edges included; x0z0 is the north-west one;
 - water.json: the rivers as lines, with the level, the width and the depth at each point,
-  and the lakes;
+  and the lakes; and what is known of each brook. streams.npy has the points of the brooks;
+- drained_<tile>.npy and wetness_<tile>.npy: how much water runs through each place, and how wet
+  it is, as large as the heights;
 - ground.json: the size, the pixel, and which input each tile was built from;
 - relief.jpg and slope.jpg, and tile_<name>.jpg with both for one tile;
 - eroded/ and continent.npy, for the next run.
@@ -38,6 +41,7 @@ import json
 import multiprocessing
 import os
 import sys
+import tempfile
 import time
 from concurrent.futures import ProcessPoolExecutor, as_completed
 
@@ -51,9 +55,11 @@ import numpy as np  # noqa: E402
 
 import build_world  # noqa: E402
 import erode  # noqa: E402
+import grids  # noqa: E402
 import ground_views  # noqa: E402
 import layout as layouts  # noqa: E402
 import render  # noqa: E402
+import streams  # noqa: E402
 import terrain  # noqa: E402
 import tiles as tile_files  # noqa: E402
 
@@ -61,10 +67,14 @@ START = time.perf_counter()
 HERE = os.path.dirname(os.path.abspath(__file__))
 # What the eroded ground depends on, beside the layout.
 SOURCES = ["layout.py", "noise.py", "terrain.py", "rivers.py", "courses.py", "grids.py", "runoff.py", "waters.py", "erode.py", "tiles.py"]
+# And what the brooks do, which are laid on that: a change to those erodes nothing again.
+STREAM_SOURCES = [os.path.join(HERE, "streams.py"), streams.SETTINGS]
 PACKAGES = ["numpy", "scipy", "numba", "landlab"]
 # Gigabytes of memory, as measured: what this process keeps, and what each
 # process that erodes a tile of 2 km takes.
 BASE_GB, TILE_GB = 1.1, 2.7
+
+SHAPED = ["height", "level", "wet", "way"]  # what shape_tile() writes
 
 # What each worker process gets from this one.
 _erosion, _tiles = None, None
@@ -77,7 +87,20 @@ def input_of(layout, side):
     for source in SOURCES:
         with open(os.path.join(HERE, source), encoding="utf-8") as f:
             parts.append(f.read())
-    return hashlib.sha256("\n".join(parts).encode()).hexdigest()[:16]
+    return _short("\n".join(parts))
+
+
+def with_streams(source):
+    """The same for the finished ground, with its brooks."""
+    parts = [source]
+    for path in STREAM_SOURCES:
+        with open(path, encoding="utf-8") as f:
+            parts.append(f.read())
+    return _short("\n".join(parts))
+
+
+def _short(text):
+    return hashlib.sha256(text.encode()).hexdigest()[:16]
 
 
 def peak_gb():
@@ -93,17 +116,41 @@ def erode_tile(name):
     return name, peak_gb()
 
 
-def finish_tile(name, there):
-    """The eroded ground of a tile, joined to those of its neighbours that are
-    in [there], and what is built into it. A step that changes the ground
+def shape_tile(name, there, folder):
+    """Writes the eroded ground of a tile, joined to those of its neighbours that are
+    in [there], with what is built into it, for the brooks to run over; and what they have to know of
+    the water in it. A tile that is not there is as coarse as the continent. A step that changes the ground
     afterwards, such as roads and level plots for towns, goes here, before the
     water."""
     grid = _tiles.grid(name)
-    height = _tiles.join(name, there)
+    height = _tiles.join(name, there) if name in there else _erosion._continent.at(grid)
     height = _erosion.waters.shape(grid, height)
-    tile_files.save(_tiles.height_path(name), height)
-    ground_views.write_tile(os.path.join(_tiles.folder, f"tile_{name}.jpg"), height, grid, _erosion.waters)
+    for kind, values in zip(SHAPED, (height, *streams.water_near(_erosion.waters, grid, height))):
+        np.save(os.path.join(folder, f"{kind}_{name}.npy"), values)
     return name, peak_gb()
+
+
+def draw_tile(name, lines):
+    height = np.load(_tiles.height_path(name))
+    ground_views.write_tile(os.path.join(_tiles.folder, f"tile_{name}.jpg"), height, _tiles.grid(name), _erosion.waters, lines)
+    return name, peak_gb()
+
+
+def part_of(tiles, name):
+    """Where a tile lies in the ground of the whole world, with both its edges."""
+    column, row = tiles.place(name)
+    step = round(tiles.side / tiles.pixel)
+    return np.s_[row * step:(row + 1) * step + 1, column * step:(column + 1) * step + 1]
+
+
+def lay_streams(world, erosion, tiles, folder):
+    """The brooks of the whole world, on the ground that shape_tile() wrote into [folder]."""
+    grid = grids.Grid(-tiles.size / 2, -tiles.size / 2, tiles.pixel, round(tiles.size / tiles.pixel) + 1)
+    whole = [np.empty(grid.shape, dtype) for dtype in (np.float32, np.float32, bool, np.float32)]
+    for name in tiles.names():
+        for kind, into in zip(SHAPED, whole):
+            into[part_of(tiles, name)] = np.load(os.path.join(folder, f"{kind}_{name}.npy"))
+    return streams.Streams(world, erosion.waters, streams.read_settings(), grid, *whole)
 
 
 def start_worker(*shared):
@@ -137,14 +184,6 @@ def read_json(path):
         return {}
 
 
-def write_coarse_map(world, layout, out):
-    """The coarse map, so that it is always of the same layout as the ground."""
-    before = read_json(os.path.join(out, "map.json"))
-    build_world.write(world, layout, out)
-    if read_json(os.path.join(out, "map.json")) != before or not os.path.exists(os.path.join(out, "overview.png")):
-        render.write_previews(world, out)
-
-
 def build(args, layout, world, parser):
     folder = os.path.join(args.out, "ground")
     tiles = tile_files.Tiles(folder, layout["size"], args.tile, erode.PIXEL)
@@ -159,18 +198,20 @@ def build(args, layout, world, parser):
         print(f"{time.perf_counter() - START:6.0f} s  {text}", flush=True)
 
     os.makedirs(os.path.join(folder, "eroded"), exist_ok=True)
-    write_coarse_map(world, layout, args.out)
+    # So that it is always of the same layout as the ground.
+    build_world.write(world, layout, args.out)
     say("the coarse map is built")
     source = input_of(layout, args.tile)
+    finished = with_streams(source)
     facts_path = os.path.join(folder, "ground.json")
     same = {"size": layout["size"], "tile": args.tile, "pixel": erode.PIXEL}
     facts = read_json(facts_path)
     if any(facts.get(key) != value for key, value in same.items()):
         # Tiles of another size have the same names: none of them can stay.
         facts = {}
-        for path in glob.glob(tiles.height_path("*")) + glob.glob(tiles.eroded_path("*")) + glob.glob(os.path.join(folder, "tile_*.jpg")):
+        for path in glob.glob(tiles.height_path("*")) + glob.glob(tiles.eroded_path("*")) + glob.glob(os.path.join(folder, "drained_*.npy")) + glob.glob(os.path.join(folder, "wetness_*.npy")) + glob.glob(os.path.join(folder, "tile_*.jpg")):
             os.remove(path)
-    facts = {"continent": "", "eroded": {}, "tiles": {}} | facts | same | {"input": source, "sea_level": world.sea_level}
+    facts = {"continent": "", "eroded": {}, "tiles": {}} | facts | same | {"input": finished, "sea_level": world.sea_level}
     if args.force:
         facts["continent"], facts["eroded"] = "", {n: s for n, s in facts["eroded"].items() if n not in asked}
     continent_path = os.path.join(folder, "continent.npy")
@@ -205,15 +246,32 @@ def build(args, layout, world, parser):
     with ProcessPoolExecutor(jobs, multiprocessing.get_context("spawn"), start_worker, (erosion, tiles)) as pool:
         peak = run_all(pool, erode_tile, todo, eroded)
         there = {name for name in names if fresh(name)}
-        # An edge belongs to the tiles on both sides of it.
-        touched = {other for name in asked for other in tiles.round_about(name)} & there
-        finished = run_all(pool, finish_tile, [name for name in names if name in touched],
-                           lambda name: facts["tiles"].update({name: source}), there)
-    write_json(os.path.join(folder, "water.json"), erosion.waters.describe())
+        with tempfile.TemporaryDirectory(prefix="shaped", dir=folder) as shaped:
+            peak = max(peak, run_all(pool, shape_tile, names, lambda name: None, there, shaped))
+            say("the tiles are joined, and have their coast, lakes and rivers")
+            laid = lay_streams(world, erosion, tiles, shaped)
+        say(f"{len(laid.streams)} brooks are laid")
+        # All that are there: a brook of one goes on in the others.
+        finish = [name for name in names if name in there]
+        wetness, drained = laid.wetness(), laid.drained
+        for name in finish:
+            tile_files.save(tiles.height_path(name), laid.ground[part_of(tiles, name)])
+            for kind, values in (("drained", drained), ("wetness", wetness)):
+                tile_files.save(os.path.join(folder, f"{kind}_{name}.npy"), values[part_of(tiles, name)])
+            facts["tiles"][name] = finished
+        lines = [stream.line for stream in laid.streams]
+        points, known = laid.points(), laid.describe()
+        for problem in laid.lost:
+            print(f"careful: no brook is near the place of \"{problem}\" in {os.path.basename(streams.SETTINGS)}")
+        del laid, wetness, drained
+        run_all(pool, draw_tile, finish, lambda name: None, lines)
+    tile_files.save(os.path.join(folder, "streams.npy"), points)
+    write_json(os.path.join(folder, "water.json"), erosion.waters.describe() | {"stream_columns": streams.COLUMNS, "streams": known})
     write_json(facts_path, facts)
-    ground_views.write_whole(tiles, erosion.waters)
-    say(f"done, with {jobs} at once; at most {peak_gb():.1f} GB of memory for the continent, and {max(peak, finished):.1f} GB for each tile")
-    old = [name for name in names if facts["tiles"].get(name, source) != source]
+    ground_views.write_whole(tiles, erosion.waters, lines)
+    render.write_previews(world, args.out, lines)
+    say(f"done, with {jobs} at once; at most {peak_gb():.1f} GB of memory for the whole continent, and {peak:.1f} GB for each tile")
+    old = [name for name in names if facts["tiles"].get(name, finished) != finished]
     if old:
         print(f"{len(old)} other tiles are of an earlier layout or tool, and don't fit these: build them again too")
     print(f"Written to {folder}: {', '.join(asked) if args.only else f'{len(names)} tiles'}")
@@ -237,6 +295,12 @@ def main():
     except layouts.LayoutError as error:
         for problem in error.problems:
             print(f"{PROG}: {args.spec}: {problem}", file=sys.stderr)
+        return 1
+    try:
+        # Now, and not when all is eroded.
+        streams.read_settings()
+    except (OSError, ValueError, streams.SettingsError) as error:
+        print(f"{PROG}: {streams.SETTINGS}: {error}", file=sys.stderr)
         return 1
     if args.tile < 256 or args.tile % erode.COARSE or layout["size"] % args.tile:
         parser.error(f"--tile must be at least 256 and a multiple of {erode.COARSE:g}, and divide the world's {layout['size']:g} m")

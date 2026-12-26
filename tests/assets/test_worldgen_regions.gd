@@ -28,6 +28,8 @@ const COARSE_PIXEL := 16.0
 const HALF := 2048.0
 ## A plateau in the grassland of the south, with sides of 60 degrees.
 const PLATEAU := Vector2(-380, 1130)
+## Along this line, over all of the island, runs a rill (#291).
+const RILL_Z := 960.0
 
 static var _built := []
 
@@ -90,7 +92,12 @@ func _island() -> bool:
 			"    x, z = grid.places()",
 			"    rise = 40 * np.clip((100 - np.hypot(x - %f, z - %f)) / 23, 0, 1)" % [PLATEAU.x, PLATEAU.y],
 			"    tiles.save(island.height_path(name), (water.shape(grid, coarse.at(grid)) + rise).astype(np.float32))",
-			"json.dump(water.describe(), open(os.path.join(out, 'ground', 'water.json'), 'w'))",
+			# No brooks (test_worldgen_delta.gd has those), but a rill along the row at RILL_Z.
+			"json.dump(water.describe() | {'streams': []}, open(os.path.join(out, 'ground', 'water.json'), 'w'))",
+			"np.save(os.path.join(out, 'ground', 'streams.npy'), np.zeros((0, 5), np.float32))",
+			"for name in island.names():",
+			"    drained = np.where(island.grid(name).places()[1] == %f, np.float32(20000), np.float32(0))" % RILL_Z,
+			"    tiles.save(os.path.join(out, 'ground', f'drained_{name}.npy'), drained)",
 			"json.dump({'size': spec['size'], 'tile': %d, 'pixel': %f, 'sea_level': 0.0, 'input': 'made_up'," % [TILE, PIXEL],
 			"           'tiles': {name: 'made_up' for name in island.names()}}, open(os.path.join(out, 'ground', 'ground.json'), 'w'))",
 		])), ProjectSettings.globalize_path("res://tools/worldgen"), ProjectSettings.globalize_path(SMALL), _scratch("island")])
@@ -228,6 +235,22 @@ func test_steep_ground_is_rock_and_water_has_its_shores() -> void:
 				sand += int(grounds[data.get_control_base_id(_place(x, z))] == "beach")
 	assert_gt(beach, 100.0)
 	assert_gt(sand, 0.9 * beach, "sand on the beach")
+
+
+## It has no water, but one sees where it runs.
+func test_a_rill_is_a_line_of_stones_and_earth_in_the_grass() -> void:
+	if not _island():
+		return
+	var data := _terrain().data
+	var grounds: Array = BuiltRegions.facts(_scratch("island")).grounds
+	var bare := {}
+	for off: float in [0.0, -20.0, 20.0]:
+		for x in range(-600, 100, 2):
+			var texture := data.get_texture_id(Vector3(x, 0, RILL_Z + off))
+			var over := texture.z > 0.5
+			bare[off] = bare.get(off, 0) + int(grounds[int(texture.y if over else texture.x)] in ["earth", "river_stones"])
+	assert_gt(bare[0.0], 250, "of 350: %s" % bare)
+	assert_lt(maxi(bare[-20.0], bare[20.0]), 150, "beside it: %s" % bare)
 
 
 func test_bare_slopes_in_the_mountains_are_scree() -> void:

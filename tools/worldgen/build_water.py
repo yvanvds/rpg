@@ -22,11 +22,14 @@ its water runs, in m/s: nothing in a lake. And it has how many metres the water 
 go before it is down at the sea, where water.gdshader lets it fade away over that,
 how wide its river is there, and how deep it is, below 0 where the ground is higher.
 
+The brooks (#291) are narrower than that grid: each is a ribbon along its line (ribbons.py). Their
+meshes come after the others, in "brooks".
+
 Where rivers meet, and where an arm leaves one (#304), there is one surface: its level, its
 current and the rest go over from one river to the other, by how far a place lies in each.
 
 Then it checks its own work: that no water ends in the open, that there is no step in a wide
-river, and that each river has water at its level all along. The same input gives the same bytes. It needs the
+river, that each river has water at its level all along, and that no brook runs dry. The same input gives the same bytes. It needs the
 environment of build_ground.py.
 
 Exit codes: 0 done, 1 the water does not fit the ground (nothing is written), 2 bad
@@ -49,6 +52,7 @@ import numpy as np  # noqa: E402
 from scipy import ndimage  # noqa: E402
 
 import grids  # noqa: E402
+import ribbons  # noqa: E402
 import runoff  # noqa: E402
 import tiles as tile_files  # noqa: E402
 
@@ -85,6 +89,7 @@ class Water:
             raise ValueError("its water.json is of an earlier tool")
         self.rivers = [(river["id"], _course(np.array(river["points"]), self.sea_level)) for river in facts["rivers"]]
         self._read_lakes(world, facts["lakes"])
+        self.streams = ribbons.read(os.path.join(world, "ground"), facts)
 
     def _read_lakes(self, world, lakes):
         """Where each lake is, to the vertex: (its level, the grid round it, its water, and
@@ -173,13 +178,35 @@ def _course(points, sea_level):
     way = np.gradient(points[:, :2], along, axis=0)
     way /= np.maximum(np.hypot(*way.T), 1e-6)[:, None]
     # Shallow water is held back by its bed.
-    speed = np.clip(SPEED * np.sqrt(fall) * np.cbrt(points[:, DEPTH] / SPEED_DEPTH), SLOWEST, FASTEST)
+    speed = _speed(fall, points[:, DEPTH])
     # To its last point above that, so that it is 0 wherever the river may end.
     above = np.flatnonzero(points[:, LEVEL] > sea_level + ENDS)
     to_sea = np.full(len(points), FAR)
     if len(above) < len(points):
         to_sea = np.clip(along[above[-1] if len(above) else 0] - along, 0.0, FAR)
     return np.column_stack([points, to_sea, way * speed[:, None], fall])
+
+
+def _speed(fall, depth):
+    """How fast water runs, in m/s, that falls by this tangent and is so deep."""
+    return np.clip(SPEED * np.sqrt(fall) * np.cbrt(depth / SPEED_DEPTH), SLOWEST, FASTEST)
+
+
+def make_brooks(water):
+    """The ribbons of all brooks."""
+    size = water.tiles.size
+    grid = grids.Grid(-size / 2, -size / 2, water.pixel, round(size / water.pixel) + 1)
+    ground = water.tiles.read(grid)
+
+    def in_other(line):
+        """Which of the last points of a stream lie in the river, the lake or the sea that it ends in, or in another stream."""
+        rows, columns = (np.rint((line[:, i] + size / 2) / water.pixel).astype(int) for i in (1, 0))
+        # Its own bed is never lower than this below its water.
+        level_there = line[:, 2] <= line[-1, 2] + 0.02
+        ended = np.logical_and.accumulate(level_there[::-1])[::-1] & (np.hypot(*(line[:, :2] - line[-1, :2]).T) < 6.0)
+        return ended & (ground[rows, columns] < line[:, 2])
+
+    return [ribbons.Ribbon(ground, grid, in_other, stream, _speed, FAR) for stream in water.streams]
 
 
 def _overlap(grid, other):
@@ -350,6 +377,13 @@ def build(world):
             meshes.append({"at": corner, "vertices": len(vertices), "triangles": len(triangles)})
             parts += [vertices.astype("<f4"), normals.astype("<f4"), flow.astype("<f4"), course.astype("<f4"), triangles.astype("<i4")]
     dry = dry_places(water)
+    brooks, facts_of_brooks = make_brooks(water), []
+    for corner, vertices, normals, flow, course, triangles in ribbons.make(brooks, side, water.tiles.size):
+        facts_of_brooks.append({"at": corner, "vertices": len(vertices), "triangles": len(triangles)})
+        parts += [vertices.astype("<f4"), normals.astype("<f4"), flow.astype("<f4"), course.astype("<f4"), triangles.astype("<i4")]
+    for (name, *_), brook in zip(water.streams, brooks):
+        problems += [tuple(place) for place in brook.open]
+        dry += [(name, *place) for place in brook.dry]
     for x, z in problems[:10]:
         print(f"{PROG}: the water ends in the open at ({x:g}, {z:g})", file=sys.stderr)
     for x, z in steps[:10]:
@@ -367,7 +401,7 @@ def build(world):
     with open(os.path.join(out, "water.bin"), "wb") as f:
         for part in parts:
             f.write(part.tobytes())
-    facts = {"ground": water.ground["input"], "sea_level": water.sea_level, "vertex": ["place", "normal", "flow", "to_sea", "width", "depth"], "meshes": meshes}
+    facts = {"ground": water.ground["input"], "sea_level": water.sea_level, "vertex": ["place", "normal", "flow", "to_sea", "width", "depth"], "meshes": meshes, "brooks": facts_of_brooks}
     with open(os.path.join(out, "water.json.part"), "w", encoding="utf-8") as f:
         json.dump(facts, f, indent=1)
         f.write("\n")
@@ -375,6 +409,8 @@ def build(world):
     size = os.path.getsize(os.path.join(out, "water.bin")) / 1e6
     print(f"{len(water.lakes)} lakes and {len(water.rivers)} rivers, in {len(meshes)} meshes of "
           f"{sum(mesh['triangles'] for mesh in meshes)} triangles, {size:.0f} MB: written to {out}")
+    if brooks:
+        print(f"{len(brooks)} brooks, in {len(facts_of_brooks)} of those meshes more, of {sum(mesh['triangles'] for mesh in facts_of_brooks)} triangles.")
     print("No water ends in the open, there is no step where rivers meet, and each river has water at its level all along.")
     return 0
 

@@ -5,6 +5,7 @@ extends GutTest
 ## beck that joins it: the ground, the water and the regions. Then: the ground is the same
 ## whatever the number of tiles built at once; the river lies in a flat valley, deepest in the
 ## outside of its bends; its water is one surface where it splits and where the beck comes in;
+## brooks run into all of it (#291), each to its end and never up, and who stands in one has wet feet;
 ## check_ground.py and build_water.py find a river that ships cannot sail, an arm that is cut
 ## off and a step where rivers meet; and the player swims in the river and in each arm of it. It needs the virtual environment with Landlab; without it (CI has none)
 ## its tests are pending.
@@ -156,8 +157,9 @@ func test_the_same_ground_whatever_the_number_at_once() -> void:
 			only += ["--only", "x%dz%d" % [x, z]]
 	var result := _build_ground("again", only + ["--jobs", "2"])
 	assert_eq(result[0], 0, result[1])
-	for file: String in ["ground/continent.npy", "ground/height_x1z3.npy", "ground/water.json"]:
+	for file: String in ["ground/continent.npy", "ground/eroded/x1z3.npy"]:
 		assert_eq(FileAccess.get_sha256(_scratch("again/" + file)), FileAccess.get_sha256(_scratch("island/" + file)), file)
+	assert_eq(_rivers("again"), _rivers(), "the brooks differ, as other tiles of these are missing")
 
 
 func test_the_river_lies_in_a_flat_valley_and_is_deepest_outside_its_bends() -> void:
@@ -239,6 +241,136 @@ func test_the_check_finds_nothing_wrong_and_then_what_is() -> void:
 	assert_false(result[1].contains("Traceback"), result[1])
 
 
+## The points of streams.npy: five numbers each, as a river has them without its bank.
+func _brooks(world := "island") -> Array:
+	var numbers := _heights(world + "/ground/streams.npy")
+	return _json(world + "/ground/water.json").streams.map(func(brook: Dictionary) -> Dictionary:
+		return brook.merged({"points": range(brook.first, brook.first + brook.count).map(func(i: int) -> Array:
+			return Array(numbers.slice(5 * i, 5 * i + 5)))}))
+
+
+## Every brook grows and falls all the way, and ends at the water it says.
+func test_brooks_run_down_into_other_water() -> void:
+	if not _island():
+		return
+	var brooks := _brooks()
+	assert_gt(brooks.size(), 10)
+	var rivers := _rivers()
+	var ends := {}
+	for brook: Dictionary in brooks:
+		var points: Array = brook.points
+		ends[brook.id] = points
+		var wrong := 0
+		for i in range(1, points.size()):
+			wrong += int(points[i][LEVEL] > points[i - 1][LEVEL] or points[i][WIDTH] < points[i - 1][WIDTH] - 0.001)
+		assert_eq(wrong, 0, "%s: neither up nor narrower" % brook.id)
+		assert_between(float(brook.width[0]), 0.3, 0.6, "%s springs small" % brook.id)
+		assert_gt(float(brook.length), 60.0, brook.id)
+	var into := {}
+	for brook: Dictionary in brooks:
+		var kind := "sea" if brook.flows_into == "sea" else ("river" if brook.flows_into in rivers else "brook")
+		into[kind] = into.get(kind, 0) + 1
+		if kind == "sea":
+			assert_lt(float(brook.end[2]), 0.1, brook.id)
+			continue
+		var other: Array = rivers[brook.flows_into] if kind == "river" else ends[brook.flows_into]
+		var end := Vector2(brook.end[0], brook.end[1])
+		var nearest: Array = other[0]
+		for point: Array in other:
+			if end.distance_to(_place(point)) < end.distance_to(_place(nearest)):
+				nearest = point
+		assert_lt(end.distance_to(_place(nearest)), nearest[WIDTH] / 2.0 + 3.0, "%s comes to %s" % [brook.id, brook.flows_into])
+		assert_almost_eq(float(brook.end[2]), nearest[LEVEL], 0.35, "%s is as high as %s there" % [brook.id, brook.flows_into])
+	assert_gt(into.get("river", 0), 0, str(into))
+	assert_gt(into.get("brook", 0), 0, str(into))
+	var ids := brooks.map(func(brook: Dictionary) -> String: return brook.id)
+	assert_eq(ids.size(), ends.size(), "each has an id of its own")
+
+
+## The water of a brook is where its line is, and as wide as it says: narrower than the 2 m of the
+## ground's grid. Beside it the ground is dry, and wetter than far away.
+func test_a_brook_has_water_of_its_own_width_and_wet_banks() -> void:
+	if not _island():
+		return
+	var world := Node3D.new()
+	add_child_autofree(world)
+	var terrain := BuiltRegions.open(_scratch("island"))
+	world.add_child(terrain)
+	var player: Player = PLAYER.instantiate()
+	player.capture_mouse = false
+	world.add_child(player)
+	terrain.set_camera(player.get_node(^"%Camera3D"))
+	terrain.set_collision_target(player)
+	player.water = BuiltWater.add_sea(terrain, 0.0)
+	world.add_child(BuiltWater.open(_scratch("island"), player.water))
+	var middles := 0
+	var wet := 0
+	var at_width := 0
+	var small := []
+	for brook: Dictionary in _brooks():
+		var points: Array = brook.points
+		for i in range(10, points.size() - 15, 6):
+			var at := _place(points[i])
+			var side := _way(points, i).orthogonal()
+			var here := player.water.at(Vector3(at.x, 0, at.y))
+			middles += 1
+			if here == null:
+				continue
+			wet += int(absf(here.level - points[i][LEVEL]) < 0.2 and here.current.length() > 0.05)
+			var far: float = points[i][WIDTH] / 2.0 * 1.5 + 0.1
+			for sign: float in [-1.0, 1.0]:
+				var beside := at + side * far * sign
+				at_width += int(player.water.at(Vector3(beside.x, 0, beside.y)) == null)
+			if absf(points[i][WIDTH] - 1.0) < 0.15 and points[i - 5][LEVEL] - points[i + 5][LEVEL] < 0.6:
+				small.append(points[i])
+	assert_gt(middles, 100)
+	assert_gt(wet, 0.98 * middles, "water in the middle of the brooks")
+	assert_gt(at_width, 0.93 * 2 * middles, "and none beside them")
+
+	# One stands in a brook of 1 m, and does not swim.
+	assert_gt(small.size(), 0)
+	var spot: Array = small[small.size() / 2]
+	player.global_position = Vector3(spot[X], spot[LEVEL] + 0.3, spot[Z])
+	player.reset_physics_interpolation()
+	terrain.collision.update()
+	await wait_physics_frames(40)
+	assert_false(player.swimming)
+	assert_true(player.is_on_floor())
+	assert_between(player.water.at(Vector3(spot[X], 0, spot[Z])).depth(), 0.02, 0.4)
+
+
+func test_the_check_finds_brooks_that_run_wrong() -> void:
+	if not _island():
+		return
+	OS.execute("cp", PackedStringArray(["-r", _scratch("island"), _scratch("brooks")]))
+	var water := _json("brooks/ground/water.json")
+	var path := _scratch("brooks/ground/streams.npy")
+	var bytes := FileAccess.get_file_as_bytes(path)
+	var header := bytes.slice(0, 10 + bytes.decode_u16(8))
+	var numbers := bytes.slice(header.size()).to_float32_array()
+	water.streams.sort_custom(func(one: Dictionary, other: Dictionary) -> bool: return one.count > other.count)
+	# The longest runs up at one place; the second stands above its banks; the third ends where no water is.
+	var up: Dictionary = water.streams[0]
+	numbers[5 * int(up.first + up.count / 2) + LEVEL] += 0.5
+	var high: Dictionary = water.streams[1]
+	for i in range(high.first, high.first + high.count):
+		numbers[5 * i + LEVEL] += 4.0
+	var lost: Dictionary = water.streams[2]
+	lost.flows_into = "main" if lost.flows_into != "main" else "beck"
+	water.streams.sort_custom(func(one: Dictionary, other: Dictionary) -> bool: return one.first < other.first)
+	_write("brooks/ground/water.json", water)
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_buffer(header + numbers.to_byte_array())
+	file.close()
+	DirAccess.remove_absolute(_scratch("brooks/ground/wetness_x2z1.npy"))
+	var result := _run("check_ground.py", ["--world", _scratch("brooks")])
+	assert_eq(result[0], 1, result[1])
+	for problem: String in ["brook \"%s\": it runs uphill at 1 points" % up.id, "brook \"%s\": it has ground lower than its water beside it at " % high.id,
+			"brook \"%s\": it does not end in %s" % [lost.id, lost.flows_into], "tile x2z1: it has no wetness"]:
+		assert_string_contains(result[1], problem)
+	assert_false(result[1].contains("Traceback"), result[1])
+
+
 func test_water_with_a_step_in_it_is_not_built() -> void:
 	if not _island():
 		return
@@ -293,10 +425,12 @@ func test_the_water_is_one_where_rivers_meet_and_part() -> void:
 		assert_eq(backwards, 0, "%s runs on" % id)
 		assert_eq(back, 0, "%s comes nearer to the sea" % id)
 
-	# No place has two surfaces: a side belongs to two triangles at most.
+	# No place has two surfaces, but where a brook comes in: a side belongs to two triangles at most.
 	var sides := {}
 	for part: MeshInstance3D in BuiltWater.open(_scratch("island")).get_children():
 		autofree(part.get_parent())
+		if part.visibility_range_end > 0.0:
+			continue
 		var arrays := part.mesh.surface_get_arrays(0)
 		var places: Array = Array(arrays[Mesh.ARRAY_VERTEX]).map(func(v: Vector3) -> Vector2i: return Vector2i(roundi((v.x + part.position.x) * 2), roundi((v.z + part.position.z) * 2)))
 		var triangles: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]

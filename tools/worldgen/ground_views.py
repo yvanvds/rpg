@@ -8,6 +8,7 @@ from PIL import Image, ImageDraw
 
 import grids
 import render
+import streams
 
 # Degrees: green can be walked easily, yellow to orange up to 45 just so, and
 # red not at all.
@@ -44,12 +45,28 @@ def _image(colours):
     return Image.fromarray(np.clip(colours, 0, 255).astype(np.uint8), "RGB")
 
 
-def write_tile(path, height, grid, waters):
-    """The relief of a tile and its slope, side by side, a pixel for each height."""
-    _image(np.hstack([relief(height, waters.level_at(grid), waters.sea_level, grid.pixel), slope(height, grid.pixel)])).save(path, quality=88)
+def _draw_streams(draw, lines, grid, least=0.0):
+    """The brooks that are [least] metres wide or more, as wide as they are, but a pixel at least."""
+    last = grid.count * grid.pixel
+    for line in lines:
+        x, z, width = line[:, streams.X] - grid.x0, line[:, streams.Z] - grid.z0, line[:, streams.WIDTH]
+        if x.max() < 0 or z.max() < 0 or x.min() > last or z.min() > last:
+            continue
+        for wide in range(1, round(width.max() / grid.pixel) + 2):
+            here = np.flatnonzero((np.maximum(np.rint(width / grid.pixel), 1) == wide) & (width >= least))
+            if len(here):
+                part = np.s_[here[0]:here[-1] + 2]
+                draw.line(list(zip(x[part] / grid.pixel, z[part] / grid.pixel)), fill=render.BROOK_COLOUR, width=wide)
 
 
-def write_whole(tiles, waters):
+def write_tile(path, height, grid, waters, lines):
+    """The relief of a tile and its slope, side by side, a pixel for each height. [lines] are those of the brooks."""
+    ground = _image(relief(height, waters.level_at(grid), waters.sea_level, grid.pixel))
+    _draw_streams(ImageDraw.Draw(ground), lines, grid)
+    _image(np.hstack([np.asarray(ground, float), slope(height, grid.pixel)])).save(path, quality=88)
+
+
+def write_whole(tiles, waters, lines):
     """relief.jpg and slope.jpg of all the tiles there are, with their names."""
     grid = grids.Grid(-tiles.size / 2, -tiles.size / 2, WHOLE_PIXEL, round(tiles.size / WHOLE_PIXEL) + 1)
     height = tiles.read(grid)
@@ -60,6 +77,8 @@ def write_whole(tiles, waters):
         colours[missing] = NOT_BUILT
         image = _image(colours)
         draw = ImageDraw.Draw(image, "RGBA")
+        if name == "relief":
+            _draw_streams(draw, lines, grid)
         step = round(tiles.side / WHOLE_PIXEL)
         for tile in tiles.names():
             column, row = tiles.place(tile)

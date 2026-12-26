@@ -15,7 +15,8 @@ writes, by default at 16 m a pixel:
 - map.json: what the numbers in the layers mean, and the rivers, lakes, fixed
   points and highest point as data;
 - summary.txt, the same for people, which it also prints;
-- relief.png, biomes.png and overview.png.
+- relief.png, biomes.png and overview.png, with the brooks if build_ground.py has made them for
+  this map.
 
 Exit codes: 0 done, 1 the layout is wrong (one line for each problem, naming
 the feature), 2 bad usage, or numpy or Pillow is missing.
@@ -146,6 +147,20 @@ def summary(facts, layout):
     return "\n".join(lines) + "\n"
 
 
+def brooks_of(world, out):
+    """The lines of the brooks (#291), if the detailed ground of this same map is built in [out]; else none."""
+    try:
+        with open(os.path.join(out, "ground", "water.json"), encoding="utf-8") as f:
+            water = json.load(f)
+        points = np.load(os.path.join(out, "ground", "streams.npy")).astype(float)
+        rivers = {river["id"]: [point[:len(courses.COLUMNS)] for point in river["points"]] for river in water["rivers"]}
+        if rivers != {river.feature["id"]: courses.points_of(river.line) for river in world.rivers}:
+            return []
+        return [points[stream["first"]:stream["first"] + stream["count"]] for stream in water["streams"]]
+    except (OSError, ValueError, KeyError):
+        return []
+
+
 def write(world, layout, out):
     """Writes everything but the pictures into the directory [out]; returns the
     summary."""
@@ -190,7 +205,7 @@ def main():
 
     text = write(world, layout, args.out)
     if not args.layers_only:
-        render.write_previews(world, args.out, DOCS_IMAGE if args.docs else None)
+        render.write_previews(world, args.out, brooks_of(world, args.out), DOCS_IMAGE if args.docs else None)
     print(text + f"\nWritten to {args.out}")
     return 0
 

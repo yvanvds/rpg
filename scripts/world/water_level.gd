@@ -30,6 +30,8 @@ const WAVES: Array[Vector4] = [
 const SWELL_REACH := 0.35
 ## The numbers in ARRAY_CUSTOM0 for each vertex.
 const COURSE := 3
+## Metres along a square of [member _meshes]: as those of build_water.py.
+const SQUARE := 512.0
 ## Higher than any water.
 const _ABOVE := 10000.0
 ## Metres to the side where to look again when a ray slips between two triangles.
@@ -82,13 +84,14 @@ var terrain: Terrain3D
 var sea_level := NAN
 ## The sea's look, whose waves this moves; null for a sea without waves.
 var sea_material: ShaderMaterial
-## The look of the lakes and rivers, whose mouths have the same waves; or null.
-var river_material: ShaderMaterial
+## The looks of the lakes, the rivers and the brooks, whose mouths have the same waves.
+var river_materials: Array[ShaderMaterial] = []
 ## Seconds that the waves have run. They go on by the physics, as those who swim in them do, and
 ## outside a physics step this is the time that the frame shows: between the last two steps (#354).
 var time := 0.0
 
-var _meshes: Array[_Mesh] = []
+# The meshes by the squares of SQUARE metres that they lie in: with the brooks there are some thousand.
+var _meshes: Dictionary[Vector2i, Array] = {}
 ## The time of the last physics step, and how long that was.
 var _stepped := 0.0
 var _step := 0.0
@@ -110,9 +113,10 @@ func _process(_delta: float) -> void:
 	time = _stepped
 	if is_inside_tree() and get_tree().physics_interpolation:
 		time -= _step * (1.0 - Engine.get_physics_interpolation_fraction())
-	for material: ShaderMaterial in [sea_material, river_material]:
-		if material != null:
-			material.set_shader_parameter("swell_time", time)
+	if sea_material != null:
+		sea_material.set_shader_parameter("swell_time", time)
+	for material in river_materials:
+		material.set_shader_parameter("swell_time", time)
 
 
 ## Adds a mesh of a lake or a river: its place, its bounds, and the arrays of a surface,
@@ -130,7 +134,10 @@ func add_mesh(at: Vector3, bounds: AABB, arrays: Array) -> void:
 		mesh.normals = arrays[Mesh.ARRAY_NORMAL]
 	if arrays[Mesh.ARRAY_CUSTOM0] != null:
 		mesh.course = arrays[Mesh.ARRAY_CUSTOM0]
-	_meshes.append(mesh)
+	for square in _squares(mesh.box):
+		if square not in _meshes:
+			_meshes[square] = []
+		_meshes[square].append(mesh)
 
 
 ## The water at the x and z of [param place], whatever its y is, or null where the ground
@@ -156,7 +163,8 @@ func at(place: Vector3) -> Water:
 ## where at() finds none anywhere in it. [param lowest] is that of the ground there.
 func may_be_in(area: Rect2, lowest: float) -> bool:
 	return (not is_nan(sea_level) and lowest < sea_level + 1.0) \
-			or _meshes.any(func(mesh: _Mesh) -> bool: return mesh.box.intersects(area, true))
+			or _squares(area).any(func(square: Vector2i) -> bool:
+				return _meshes.get(square, []).any(func(mesh: _Mesh) -> bool: return mesh.box.intersects(area, true)))
 
 
 ## The height of the ground at the x and z of [param place]: -INF outside the world's
@@ -209,9 +217,22 @@ func _sea(place: Vector3, ground: float) -> Water:
 	return water
 
 
-## The lake or river whose mesh is over [param place], also where that is in the bank.
+## The squares of [member _meshes] that [param area] lies in.
+static func _squares(area: Rect2) -> Array[Vector2i]:
+	var found: Array[Vector2i] = []
+	var first := Vector2i((area.position / SQUARE).floor())
+	var last := Vector2i((area.end / SQUARE).floor())
+	for z in range(first.y, last.y + 1):
+		for x in range(first.x, last.x + 1):
+			found.append(Vector2i(x, z))
+	return found
+
+
+## The lake, river or brook whose mesh is over [param place], also where that is in the bank: the
+## highest of them, for where a brook comes to a river, that one's mesh goes on under its bed.
 func _fresh(place: Vector3) -> Water:
-	for mesh in _meshes:
+	var highest: Water = null
+	for mesh: _Mesh in _meshes.get(Vector2i((Vector2(place.x, place.z) / SQUARE).floor()), []):
 		if not mesh.box.has_point(Vector2(place.x, place.z)):
 			continue
 		if mesh.triangles == null:
@@ -221,6 +242,8 @@ func _fresh(place: Vector3) -> Water:
 		if hit.is_empty():
 			hit = mesh.triangles.intersect_ray(from + Vector3(_ASIDE, 0, _ASIDE / 2.0), Vector3.DOWN)
 		if hit.is_empty():
+			continue
+		if highest != null and mesh.at.y + hit.position.y <= highest.level:
 			continue
 		var water := Water.new()
 		water.level = mesh.at.y + hit.position.y
@@ -239,8 +262,8 @@ func _fresh(place: Vector3) -> Water:
 			water.width = mesh.course[COURSE * a + 1] * share.x + mesh.course[COURSE * b + 1] * share.y \
 					+ mesh.course[COURSE * c + 1] * share.z
 		water.kind = LAKE if flow.is_zero_approx() else RIVER
-		return water
-	return null
+		highest = water
+	return highest
 
 
 static func _index(mesh: _Mesh) -> void:
