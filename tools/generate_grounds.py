@@ -50,7 +50,7 @@ SIDE = 1024
 QUALITY = 92
 AGENT = "ground-texture-fetch/1.0"
 
-# Scans, all CC0, as their pages say (read on 2026-12-23 to 25): of Poly Haven
+# Scans, all CC0, as their pages say (read on 2026-12-23 to 26): of Poly Haven
 # (polyhaven.com/a/<scan>), with a SHA-256 for each of FILES, and of ambientCG
 # (ambientcg.com/a/<scan>), with one for its zip. The width is the real one, in metres,
 # that the page gives, but for those in JUDGED.
@@ -181,6 +181,30 @@ SCANS = {
         "3c46bfab5849e86d9ecb018e9b3ec6ec1a0010f7636c34e94dc27a4d7de76301",
         "ab3da6a803ed31b3016674694ca37ec381284c939d4727c4bba085332bdfcbff",
     ]),
+    "dry_river_pebbles": (2, "Amal Kumar", [
+        "f3d3b581bffc78be28b1eb4b73101bff574841944fb6867be901b3bc03d1bda7",
+        "d92c80789c6bfc07a5139832a1c4c26014bbb4754b579a1559b3e04efdfd8ad2",
+        "6a8bda9f85511b20427d86eab51cf27ccf5f3c28613668f21bc3bf3c518d8872",
+        "335c190a4cea4192de8a16d6b73cb5e8f6ee25f861d4f204d158c252602218bf",
+    ]),
+    "floor_pebbles_01": (3, "Rob Tuytel", [
+        "2ae79eca983e17255455af66fe35f64fe408bebe32a1e60f6a84dcaf4eb3596c",
+        "b2f6ecc9e8e252006b0763c83331b3733417b1df6aff9b4873d4b6c9161d4ca3",
+        "ec2eb50085b37e6cd918e8dc091d5d486f21f06e8da6f4e25a12ca1ed6571a0f",
+        "5bfd07aa2ad43f7a5850e205833ca0def1a853f9be4259994cf09d92527ea5b4",
+    ]),
+    "damp_beach_sand_02": (1.87, "Dimitrios Savva", [
+        "9c502efd588ac0d89d4b983a3287e88a7d627d85407729a6a08f9e259cef19e7",
+        "5ccb06ef5c6b3695d91c250fb4393aac414f25a428e5445a217240bde5397cfe",
+        "43c608b8bd48e95045c3cab22ba421397a65ac889288fdf3fb95dd72f18a1505",
+        "2a175a3990ff68acb869fc87e407130c1bffc9c8fd712c988078b0c9fc743dc3",
+    ]),
+    "low_tide_rocks": (2.17, "Dimitrios Savva", [
+        "69c2f628ac3802a55df5c39776bdb9ba0c7d1d8e98c91ef904133c5f203e73fc",
+        "608935ab834ee2d51d6489ed21ce6bf1ed87183f7a5c801b25b09246e026a663",
+        "cfcf5e2a2b3a03063a8b5d1bbaf6295a020008f023fde87f7df4969f7c1f0d85",
+        "6475e8661acdb834c4c2f762338b2505471b0ceae78ad73080f18591094c3049",
+    ]),
     "Ground055L": (3, "Lennart Demes", ["de1bd38a9dcc7f1fa5275a457a163e505ac13592d58fe37829033341ddee6686"]),
     "ScatteredLeaves009": (1.7, "Lennart Demes", ["20e163a34c3d263d60329ee21f58c746dfff315afe26c94d57e31e536a1cb0dd"]),
     "Ground037": (2.1, "Lennart Demes", ["defa9f880ec692eb3ef5435fd7bc7b8721c0d577f7824ea18ac68537f01ab65b"]),
@@ -258,6 +282,14 @@ LOOKS = {
                       own=0.0, fine=0.4, shapes=0.12, size=0.08, stains=0.25, hollows=0.1, normal=1.3, rough=(0.9, 0.7)),
     "snow_crust": dict(scan="snow_03", colours=[(200, 212, 230), (219, 228, 240), (230, 237, 245), (243, 246, 249)],
                        own=0.0, fine=0.35, shapes=0.12, size=0.06, stains=0.2, hollows=0.15, normal=0.8, rough=(0.9, 0.65)),
+    "river_cobbles": dict(scan="dry_river_pebbles", colours=[(44, 41, 38), (98, 93, 85), (138, 130, 118), (196, 188, 172)],
+                          own=0.35, fine=0.35, shapes=0.14, size=0.12, stains=0.35, even=0.2, normal=1.2, rough=(0.9, 0.55)),
+    "shingle": dict(scan="floor_pebbles_01", colours=[(74, 66, 56), (134, 124, 108), (170, 160, 142), (216, 208, 192)],
+                    own=0.6, fine=0.4, shapes=0.14, size=0.04, stains=0.15, even=0.15, normal=1.3, rough=(0.9, 0.6)),
+    "mud": dict(scan="damp_beach_sand_02", colours=[(50, 42, 32), (84, 72, 55), (100, 87, 67), (122, 108, 85)],
+                own=0.15, fine=0.7, shapes=0.08, size=0.06, stains=0.2, even=0.2, hollows=0.3, normal=2.2, rough=(0.55, 0.75)),
+    "sand_coarse": dict(scan="low_tide_rocks", colours=[(92, 74, 52), (146, 124, 92), (168, 146, 112), (208, 190, 158)],
+                        own=0.35, fine=0.8, shapes=0.10, size=0.03, stains=0.12, even=0.12, hollows=0.3, normal=1.2, rough=(0.95, 0.75)),
 }
 
 

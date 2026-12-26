@@ -257,6 +257,40 @@ func test_the_same_seed_gives_the_same_grass() -> void:
 		assert_eq(walked.growth.slice(at, at + 4), _map.growth.slice(at, at + 4), str(vertex))
 
 
+## A brook of a metre wide between two lines of vertices (#307). Its place comes from the blue of the colour
+## map, as tools/worldgen/paint.py puts it there.
+func test_grass_stands_up_to_the_edge_of_a_narrow_brook() -> void:
+	const BROOK_X := 101.0
+	var region := _terrain.data.get_region(Vector2i.ZERO)
+	var control := region.control_map
+	var colour := region.color_map
+	var ids := GroundMix.grounds()
+	region.control_map = control.duplicate()
+	region.color_map = Image.create_empty(SIDE, SIDE, false, Image.FORMAT_RGBA8)
+	for z in SIDE:
+		for x in SIDE:
+			var across := clampf((x * SPACING - BROOK_X) / 0.5, -GrassMap.NO_WATER, GrassMap.NO_WATER)
+			region.color_map.set_pixel(x, z, Color(0.5, 0.5, 0.5 + 0.5 * across / GrassMap.NO_WATER, 0.5))
+			if absf(across) < GrassMap.NO_WATER:
+				var both := Terrain3DUtil.enc_base(ids.find("grassland")) | Terrain3DUtil.enc_overlay(ids.find("river_sand")) | Terrain3DUtil.enc_blend(128)
+				region.control_map.set_pixel(x, z, Color(Terrain3DUtil.as_float(both), 0, 0))
+	_terrain.data.update_maps()
+	var map := _grown()
+	for z in range(100, 180, 7):
+		for off: float in [0.0, 0.5, 1.0]:
+			var at := GrassMap.texel(Vector2i(50, z / 2)) / 4
+			var there := absf(lerpf(map.across[at], map.across[at + 1], 0.5 + off / SPACING))
+			assert_almost_eq(there, off / 0.5, 0.06, "%.1f m from its middle" % off)
+		for side: float in [-1.0, 1.0]:
+			var beside := Vector2(BROOK_X + side, z)
+			assert_eq(_at(map, map.growth, beside, 0), 255.0, "and all the grass of the land right beside it")
+			assert_eq(_at(map, map.land, beside, 3), _allowed(beside))
+	assert_eq(_map.across[0], GrassMap.NO_WATER, "a ground without that says there is none")
+	region.control_map = control
+	region.color_map = colour
+	_terrain.data.update_maps()
+
+
 ## A little of it in each frame, by the pond too, as when the player walks.
 func test_it_is_the_same_when_it_is_worked_out_bit_by_bit() -> void:
 	var map := GrassMap.new(_terrain, _water)

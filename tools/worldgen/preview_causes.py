@@ -40,7 +40,9 @@ EVERY = 4  # vertices from pixel to pixel in the pictures of the continent
 COLOURS = {"grassland": (118, 158, 72), "plains": (204, 188, 104), "heath": (140, 98, 92), "leaf_wood": (164, 96, 44),
            "fir_wood": (92, 70, 40), "beach": (236, 220, 164), "desert": (232, 168, 92), "desert_pan": (196, 120, 76),
            "earth": (110, 84, 60), "river_stones": (70, 110, 160), "scree": (168, 168, 160), "rock": (110, 112, 120),
-           "snow": (250, 250, 255), "marsh": (60, 116, 100)}
+           "snow": (250, 250, 255), "marsh": (60, 116, 100),
+           "boulders": (40, 70, 110), "river_sand": (190, 200, 150), "mud_bed": (92, 74, 84), "leaf_mud": (70, 44, 36), "wadi": (250, 214, 170),
+           "gravel_bar": (130, 160, 190), "sand_bar": (222, 214, 150), "mud": (120, 100, 100), "shingle": (170, 180, 200), "sea_rock": (90, 90, 130)}
 UNKNOWN = (255, 0, 255)
 
 _painter = None  # What the workers get from this process.

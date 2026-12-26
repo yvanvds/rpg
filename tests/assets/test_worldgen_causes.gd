@@ -88,7 +88,7 @@ found['parts'] = [whole_and_parts(cliff), whole_and_parts(wood)]
 
 import causes
 settings = json.load(open(causes.SETTINGS))
-settings['causes']['wet']['favours']['mud'] = 1.0
+settings['causes']['wet']['favours']['tar'] = 1.0
 json.dump(settings, open(os.path.join(sys.argv[2], 'wrong.json'), 'w'))
 try:
     causes.read_settings(paint.GROUNDS, os.path.join(sys.argv[2], 'wrong.json'))
@@ -220,7 +220,7 @@ func test_what_is_painted_depends_on_the_place_only() -> void:
 func test_a_setting_for_a_ground_that_is_not_there_is_refused() -> void:
 	if not _is_painted():
 		return
-	assert_string_contains(_found.wrong, "the cause wet has an unknown mud")
+	assert_string_contains(_found.wrong, "the cause wet has an unknown tar")
 
 
 func test_the_preview_draws_every_cause() -> void:

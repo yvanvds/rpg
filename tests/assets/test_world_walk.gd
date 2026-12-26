@@ -632,9 +632,9 @@ func test_wrong_settings_of_a_ground_are_named() -> void:
 	assert_eq(GroundMix.problems({}, assets).size(), 2, "there is no family, and nothing is painted")
 	var problems := GroundMix.problems({
 		"painted": {"bog": {"family": "swamp"}},
-		"families": {"soil": {"damp": 0.1, "colour": 1, "layers": [{"texture": "mud", "sizes": [1, 1]}, {"texture": "snow_soft", "times": 0}]}, "rock": {}},
+		"families": {"soil": {"damp": 0.1, "colour": 1, "layers": [{"texture": "tar", "sizes": [1, 1]}, {"texture": "snow_soft", "times": 0}]}, "rock": {}},
 	}, assets)
-	for part: String in ["unknown setting: colour", "no known texture: \"mud\"", "needs 5 numbers for sizes", "layer 1 of family soil has no size",
+	for part: String in ["unknown setting: colour", "no known texture: \"tar\"", "needs 5 numbers for sizes", "layer 1 of family soil has no size",
 			"family rock has 0 layers", "no known family: \"swamp\""]:
 		assert_true(Array(problems).any(func(problem: String) -> bool: return problem.contains(part)), part)
 	assert_eq(problems.size(), 6)

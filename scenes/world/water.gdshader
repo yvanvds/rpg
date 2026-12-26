@@ -43,6 +43,9 @@ uniform float opacity : hint_range(0.0, 1.0) = 0.985;
 uniform float clear_opacity : hint_range(0.0, 1.0) = 0.45;
 // Metres of depth over which the edge fades in.
 uniform float edge : hint_range(0.01, 1.0) = 0.12;
+// How much less deep it counts there at most, in metres: a ragged edge, as round stones and tufts. A brook is
+// only some centimetres deep in its middle too, so it ends within that depth.
+uniform float ragged : hint_range(0.0, 0.3) = 0.05;
 uniform sampler2D ripples : filter_linear_mipmap_anisotropic, repeat_enable;
 // Metres that a copy of the noise covers.
 uniform float ripple_size : hint_range(1.0, 64.0) = 7.0;
@@ -125,6 +128,8 @@ void fragment() {
 	// From either side of the surface.
 	float path = distance(behind.xyz / behind.w, VERTEX);
 	float below = path * max(abs(dot(to_eye, normalize(world_normal))), grazing);
+	float rough_edge = clamp(texture(ripples, world_place.xz / 1.9).x + texture(ripples, world_place.zx / 0.63).y - 0.6, 0.0, 1.0);
+	below -= ragged * rough_edge * exp(-max(below, 0.0) / 0.025);
 	below += 10.0 * smoothstep(far_from, far_at, length(VERTEX));
 
 	// Far away the ripples are smaller than a pixel.

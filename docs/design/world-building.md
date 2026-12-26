@@ -415,38 +415,40 @@ brooks of its own. The settings are in [`data/world/streams.json`](../../data/wo
   So nothing crosses. Within 12 m of a river it turns to that. It keeps 70 m from a fixed point.
 - **It grows** by the same rule as [the rivers](#the-rivers), but from 0.35 m at its spring to 1 m
   after 30 m. The widest are 11 m at their end.
-- **It winds** without any regularity, more on level ground. On a slope it falls in pools and small
-  steps of up to 0.75 m. It has a bed, banks and a small valley of its own, 9 m to either side.
+- **It winds** without any regularity, more on level ground, but in no bend so tight that its bed would cut into
+  its own bank. On a slope it falls in pools and small steps of up to 0.75 m. It has a bed, banks that rise gently
+  at first and then steeper, and a small valley of its own, 9 m to either side.
+- **It comes up in a small pool**, 1.7 m wide and 4.5 m long, that lies in stones and mud (#307).
 - **A rill has no water**, which is a choice: it is a gully of 0.1 to 0.3 m deep with stones and bare
   earth in it, that is darker and smoother because it is wet.
 - **Each has an id**, by where it ends (`brook_-762_-834`), and a place for its spring, its middle and
   its end in `water.json`, with what it flows into, its length, width, depth and the land it drains.
   The 31 largest have a name, by a place that they run through: `names` in the settings.
 
-What there is, of 841 brooks and 418 km in all, half of it at most 1.6 m wide. "Away" is how far it
+What there is, of 847 brooks and 426 km in all, half of it at most 1.6 m wide. "Away" is how far it
 is to a brook or a river on average:
 
 | | Brooks | Length | For each km² | Away |
 |---|---|---|---|---|
-| Grassland | 551 | 276 km | 3.2 km | 104 m |
-| Woods | 160 | 74 km | 3.4 km | 86 m |
-| Heath | 62 | 22 km | 1.9 km | 138 m |
+| Grassland | 549 | 280 km | 3.2 km | 103 m |
+| Woods | 161 | 76 km | 3.4 km | 86 m |
+| Heath | 68 | 24 km | 2.1 km | 121 m |
 | Rock | 28 | 18 km | 2.3 km | 102 m |
 | Plains | 28 | 19 km | 1.5 km | 138 m |
-| Desert | 6 | 3.6 km | 0.5 km | 357 m |
+| Desert | 7 | 3.7 km | 0.5 km | 357 m |
 | Marsh | 5 | 2.1 km | 0.6 km | 91 m |
 | Snow | 1 | 3.0 km | 0.9 km | 153 m |
 
 **The water is a ribbon** ([`ribbons.py`](../../tools/worldgen/ribbons.py)). The heights are 2 m
 apart, so water that begins and ends at those, as that of the rivers does, is about 3 m wide at least.
-The bed of a brook still is that wide. But its water is a mesh of its own along the line, 1.5 m a step,
-as wide as the brook is, with both edges down in the bed. It costs 1.67 million triangles for the
+The hollow of a brook still is that wide, but not what one sees of [its bed](#beds-banks-and-coasts). But its water is a mesh of its own along the line, 1.5 m a step,
+as wide as the brook is, with both edges down in the bed. It costs 1.70 million triangles for the
 whole continent, of which only those within 1.4 km are drawn: see [The water](#the-water).
 
 ##### Drainage and wetness
 
 Two layers of the whole continent, for what comes after: the paint of the ground, which reads both
-([The land decides](#the-land-decides)), the beds and banks (#307) and plants. Each is a numpy file for each tile, with one number for each height.
+([The land decides](#the-land-decides)), [the beds and banks](#beds-banks-and-coasts) and plants. Each is a numpy file for each tile, with one number for each height.
 
 - **`drained_<tile>.npy`** (32-bit float): the m² of full rain whose water runs through that
   place. On a slope it is spread out, and from a rill on it is a line of single places. In a river, a
@@ -499,8 +501,9 @@ but the environment of the detailed ground, and Godot with the project imported:
 
 - **`terrain3d_<x>_<z>.res`**: a region of 256 × 256 vertices, 2 m apart, for
   each 512 × 512 m that is not all deeper than 40 m under the sea: 774 of the
-  1024. It holds the heights, which grounds lie where, a tint, and three numbers for the shader:
-  how damp a place is, how much loose soil and leaves gathered there, and how many stones.
+  1024. It holds the heights, which grounds lie where, a tint, and four numbers for the shader:
+  how damp a place is, how much loose soil and leaves gathered there, how many stones, and [how far the water
+  is](#beds-banks-and-coasts).
 - **`terrain.json`**: the spacing, the size of a region, the names of the
   grounds by number, and which ground it was made from. It is written last: a
   folder without it is not whole.
@@ -522,12 +525,13 @@ lies over them, each over the ones before it:
 | `leaf_wood`, `fir_wood` | Forest, with small meadows: firs where it is cold, from about 285 m of height, and lower the farther north (50 m for each km), in hollows and on slopes to the north, else leaf trees |
 | `marsh` | Marsh, with patches of grassland |
 | `desert`, `desert_pan` | Desert, with hard, cracked ground in its hollows |
-| `earth` | Patches in most biomes, mostly on knolls; slopes from about 25°, the banks of rivers and brooks; in a marsh the bars of its rivers, as mud |
-| `beach` | The beds of the sea and of lakes, and about 3 m above their water, in a marsh only some 0.4 m; and the bars of [large rivers](#large-rivers) |
+| `earth` | Patches in most biomes, mostly on knolls; slopes from about 25°; the outer banks of bends |
+| `beach`, `shingle`, `sea_rock` | The [coasts](#beds-banks-and-coasts), up to some 3 m above the sea; the first two also on the shores of lakes |
 | `scree` | At the foot of cliffs; instead of earth on slopes in the mountains, from about 190 to 90 m below `rock_above`; and in hollows above that line |
 | `rock` | Slopes from about 34° (all rock from 42°), and above `rock_above`, higher where it is level |
 | `snow` | Above `snow_above`, but for slopes steeper than about 44 to 54° |
-| `river_stones` | The beds of rivers, [brooks](#the-brooks) and rills, as stony gullies, and a strip beside small rivers and those that fall fast, up to where the sand of the mouth begins |
+| `boulders`, `river_stones`, `river_sand`, `mud_bed`, `leaf_mud`, `wadi` | The [beds](#beds-banks-and-coasts) of rivers, brooks and lakes, only under water; that of the sea is `beach` |
+| `gravel_bar`, `sand_bar`, `mud` | Banks: gravel, sand and mud beside [such beds](#beds-banks-and-coasts); mud on the coast of a marsh; and gravel in the rills |
 
 - **The names are those of `painted`** in
   [`data/world/ground_mix.json`](../../data/world/ground_mix.json), and a ground's number
@@ -536,9 +540,9 @@ lies over them, each over the ones before it:
   build. After a change to the list itself, build the regions again (a minute): until
   then the walk says so and doesn't start.
 - Terrain3D blends two grounds at each vertex. The two that weigh most there are used.
-- Of the land, 35 % is grassland, 12 % rock, 10 % the floor of woods (2 % of firs), 9 %
-  plains, 8 % scree, 5 % heath, 5 % bare earth, 4 % beach, 4 % desert, 3 % river stones, 2 % snow and
-  1 % marsh. Before #306 it was 42 % grassland and 1 % scree.
+- Of the land, 36 % is grassland, 12 % rock, 10 % the floor of woods (2 % of firs), 9 %
+  plains, 8 % scree, 5 % bare earth, 5 % heath, 4 % desert, 2 % snow, 1 % marsh, 2 % beds, 2 % beach, and 1.6 % other
+  coasts and banks. Before #307 the beaches were 4 % and the stones of rivers 3 %.
 - **`check_regions.gd`** loads the regions as the game does, and compares
   `get_surface_height()` with the detailed ground at 2 million vertices (it may be
   1 cm off, and is the same), and which regions are there. It also prints what
@@ -604,12 +608,69 @@ the fewer) and how `damp` it is.
 **Not solved yet**: the 3D grass goes by a damp of its own, not by the causes, so where a dry place still is
 grassland it can be as lush as a wet one (#365).
 
+#### Beds, banks and coasts
+
+Since #307 the water and the land round it decide what lies in it and beside it.
+[`beds.py`](../../tools/worldgen/beds.py) works it out, and
+**[`data/world/beds_and_banks.json`](../../data/world/beds_and_banks.json) is the one place for the settings**.
+In it every ground has a score at each place, from numbers for how fast the water falls, how wide it is, and how much
+of each biome is round it. The highest lies there; where two are nearly as high they lie mixed, in tongues along the
+water. So a river goes over from one bed to the next over some hundred metres, and nobody draws where.
+
+| Bed | Where |
+|---|---|
+| `boulders` | Steep water, from a fall of about 1 in 10: boulders, coarse stones between them |
+| `river_stones` | The foothills, and where a river falls faster for a while, as in a gorge: round cobbles and gravel |
+| `river_sand` | Slow water, most of all on the plains; and beaches of lakes |
+| `mud_bed` | The slowest water, in the marsh and the delta; the deep part of a lake |
+| `leaf_mud` | Slow and narrow water in a wood: dark mud and brown leaves |
+| `wadi` | Any water in the desert: pale sand with ripples and some stones |
+
+- **Banks** (`banks`) go with the bed `beside` them, the `inside` and the `outside` of a bend, and how high `above`
+  the water they reach. Gravel and sand lie as bars on the inside, and bare earth on the outside. Mud lies beside mud.
+  Between them the turf goes down to the water. How wide a bank is changes all the time, from nothing to a few metres,
+  so there is no strip. In a gorge rock comes down to the water.
+- **A lake** (`lakes`) has the shore of the land there, sand, shingle, mud or the pale sand of the desert, and goes over to
+  mud deeper down.
+- **The coast** (`coasts`) goes by the land behind it: a wide beach before level land, shingle before hills, rock where
+  they are steep, and mud where a marsh comes down to the sea, all along [the delta](#large-rivers). Offshore it is sand.
+- **A rill** has bare earth, and gravel where it is steep, with gaps where grass grows over it.
+- **The edge of the bed is sharper than the grid.** The heights and the paint have a value every 2 m, and a brook is
+  1 m wide. So near water each vertex has both what lies in the water and what lies beside it, and in the blue of the
+  colour map **the place across the water**: 0 in the middle of a brook, 1 at the edge, up to 6. That is
+  right between the vertices too. The ground's shader shows the one below 1 and the other above it, with a
+  ragged edge, and makes the first centimetres outside it wet. The grass stands up to the same edge.
+- **Not here**: loose boulders, reeds and water plants, as models. What lies there is only paint.
+- [`tests/assets/test_worldgen_beds.gd`](../../tests/assets/test_worldgen_beds.gd) has small made-up rivers, brooks, coasts
+  and a lake, and is pending without the environment.
+
+**What it costs**: whole frames in the walk, in ms, before → after, at 1920 × 1080 with the default settings on the
+owner's laptop (2026-12-26). It is about 0.5 ms more on average, and 1.2 ms at most. That is a rough figure: one run before,
+against the quietest of four after, which was just before the last small changes to the rills and the water's edge. In the
+other three another render ran on the same GPU, and they were 1.1 to 1.8 ms above the run before on average:
+
+| | Before | After |
+| - | - | - |
+| Spring | 6.2 | 6.5 |
+| Brook in the mountains | 6.2 | 6.3 |
+| Brook in a wood | 6.9 | 7.8 |
+| Brook in grassland | 7.1 | 6.8 |
+| The wadi | 5.2 | 5.2 |
+| The Moss: foothills, wood, vale | 6.5 · 7.0 · 5.8 | 7.0 · 6.9 · 6.2 |
+| The Moss: gorge, lowland, delta | 7.3 · 5.6 · 6.2 | 7.3 · 6.8 · 6.3 |
+| Under water: the Moss, Mirrormere | 6.0 · 4.4 | 6.0 · 5.6 |
+| Coasts at eye level | 3.8 to 5.7 | 4.6 to 6.4 |
+| From 100 to 200 m up | 7.1 to 8.6 | 7.7 to 9.8 |
+
+**Not solved yet**: on steep ground a small brook still looks like a sheet of white laid over the rock (#367), for the ground under it
+has a height only every 2 m. The line of the coast itself is smooth, also where it is rock.
+
 #### The ground's textures
 
-Twenty-six textures, in `assets/ground/`, made by
-[`tools/generate_grounds.py`](../../tools/generate_grounds.py) from CC0 scans (#277, #282, #305).
+Thirty textures, in `assets/ground/`, made by
+[`tools/generate_grounds.py`](../../tools/generate_grounds.py) from CC0 scans (#277, #282, #305, #307).
 Each is two tiles of 1024 × 1024: colour with height, and normal with roughness.
-Terrain3D can have 32, so there is room for six more, for beds and banks (#307).
+Terrain3D can have 32, so there is room for two more.
 
 | For | Textures |
 | --- | -------- |
@@ -619,10 +680,11 @@ Terrain3D can have 32, so there is room for six more, for beds and banks (#307).
 | Desert | small ripples; cracked mud; reddish gravel |
 | Plains and heath | straw and dry litter |
 | Woods | small leaves; large brown leaves; needles; moss; roots with needles |
-| Rivers | gravel; round pebbles |
+| Rivers and coasts | gravel; round pebbles; large round cobbles; shingle of small pebbles; smooth wet mud; coarse wet sand with stones |
 | Snow | soft snow; lumpy snow |
 
-**All are `approved`**, by the owner on 2026-12-25, as only the owner approves them. The eight
+**The first 26 are `approved`**, by the owner on 2026-12-25, as only the owner approves them; the last four, for beds,
+banks and coasts (#307), are still `draft`. The eight
 textures before these, painted by a script in dabs of paint (#267), were not approved, and are gone:
 their blades of grass were longer than an arm, and their tiles showed as squares.
 
@@ -652,8 +714,8 @@ tools/generate_grounds.py --only ground_textures --sheet FILE    # the list, and
 
 The owner's direction of 2026-12-23 (#276). The grounds themselves follow it since #305:
 each kind is [a mix of several textures](#how-a-ground-is-mixed), and since #306
-[the land decides](#the-land-decides) what lies where. What is **not built yet**: beds and coasts are the same
-everywhere (#307). What a single
+[the land decides](#the-land-decides) what lies where; since #307 also [by the water](#beds-banks-and-coasts).
+What a single
 material should look like is in [Painterly, for a material](art-direction.md#painterly-for-a-material).
 
 - **Variation is what matters most**, on every kind of terrain. A kind of ground is
@@ -707,7 +769,8 @@ and its textures**.
 `painted` lists the grounds that the regions are painted with, and says for each which
 `family` it is, how `bare` that is (0 to 1), and its colour `afar`, for what grows there, with
 an `afar_strength`: grassland and the plains have the colour of grass from afar. `grass` (0 to 1) says how much
-grass stands on it, and `tufts` that it stands in [tufts](#tufts-on-the-other-grounds) and of which kind. The settings of a family:
+grass stands on it, and `tufts` that it stands in [tufts](#tufts-on-the-other-grounds) and of which kind. `bed` above 0 says
+that it lies only [in the water](#beds-banks-and-coasts). The settings of a family:
 
 | Setting | What it does |
 | ------- | ------------ |
@@ -735,7 +798,7 @@ And those of a layer:
 | `tint` | its colour, times that of the texture |
 | `from` | from how many metres away it shows |
 
-At most 12 layers in a family and 96 in all. A pixel only pays for the layers that show in it.
+At most 12 layers in a family, 24 families and 128 layers in all. A pixel only pays for the layers that show in it.
 
 **What the causes cost** (#306): whole frames in the walk, with the grass, before → after, in ms, at 1920 × 1080 with
 the default settings on the owner's laptop (2026-12-26, one run each, with other work on the machine). At eye level
@@ -849,7 +912,7 @@ direction: mostly short, with patches to the knee here and there, and "fine grai
 asset file is part of it: the meshes are made by a script, and the rest is numbers.
 
 - **The land says where it stands** ([`GrassMap`](../../scripts/world/grass_map.gd)): on the grounds whose
-  `grass` in [the mix](#how-a-ground-is-mixed) says so, not in water nor within 3 m of it, thinner on slopes from 26°
+  `grass` in [the mix](#how-a-ground-is-mixed) says so, not in water nor within 3 m of the sea, and up to the edge of [any other](#beds-banks-and-coasts), thinner on slopes from 26°
   and none from 42°. It is thin where the ground's own noises lay bare soil instead of turf. It is worked
   out for each vertex of the ground, in a window of 384 m that moves with the camera, for at most 1.5 ms a
   frame, row by row, because by a river one block takes longer than that.
@@ -931,7 +994,7 @@ one on every 56 × 56 cm, that has a tuft where the ground is green, and `tufts`
 | Heath | many, 12 to 42 cm, stiff and brownish | rough land |
 | Marsh | many, 14 to 62 cm, upright and dark, as rushes | wet land |
 | Floor of leaf wood, of fir wood | few, 10 to 30 cm, dark | little light; the trees are still to come |
-| Bare earth, also the banks of rivers from 3 m off the water | few, 8 to 26 cm | poor soil |
+| Bare earth, also the banks of rivers up to the water | few, 8 to 26 cm | poor soil |
 | Scree and rock | few, 7 to 22 cm, on the turf in the cracks, none from 42° | hardly any soil |
 | Beach, desert, desert pan, river stones, snow | none | they show no green |
 
@@ -977,8 +1040,7 @@ laptop; the settings are those of [the grass](#the-grass)):
 the scree, and at most 0.1 % on the others. Where grassland meets heath it is 1.1 %, as on the grassland; the wider
 the sward's thinning out, the more it is.
 
-**Not solved yet**: tufts throw no shadows, and right beside a river, where the moss is greenest, nothing grows, for grass
-keeps 3 m from the water.
+**Not solved yet**: tufts throw no shadows.
 
 ### The water
 
@@ -996,8 +1058,8 @@ in them: that is Terrain3D's ocean mesh, with [a look of our own](#the-sea).
   large river has larger triangles, where that is at most 4 mm off. The four lakes and 40 rivers are
   248 meshes, one for each 512 × 512 m with water in it, of 919,000 triangles together. With the ten
   rivers before #303 they were 94, of 436,000 (16 MB).
-- **The brooks are ribbons** (#291; [The brooks](#the-brooks)): 565 meshes more, one for each such square
-  with brooks in it, of 1.67 million triangles together. They have a material of their own,
+- **The brooks are ribbons** (#291; [The brooks](#the-brooks)): 567 meshes more, one for each such square
+  with brooks in it, of 1.70 million triangles together. They have a material of their own,
   [`brook_material.tres`](../../scenes/world/brook_material.tres), with the same shader: a brook is
   so shallow that one sees its stones everywhere, and its ripples are smaller. Beyond 1.4 km they are
   not drawn (`BROOKS_END` in `built_water.gd`): there one of 2 m is less than a pixel wide. All of it is

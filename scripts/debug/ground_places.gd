@@ -8,7 +8,7 @@ extends RefCounted
 const PREFIX := "ground_"
 ## Where one starts (x, z) and which way one looks, in degrees from north over east.
 const PLACES := {
-	"beach": {"name": "Beach", "at": [-1770, 5310], "look": 320.0},
+	"beach": {"name": "Beach", "at": [-6631, -575], "look": 191.0},
 	"grassland": {"name": "Grassland", "at": [334, 256], "look": 0.0},
 	"meadow": {"name": "Tall Grass over a Valley", "at": [424, 172], "look": 20.0},
 	"plains": {"name": "Dry Plains", "at": [2062, 1606], "look": 60.0},
@@ -23,7 +23,16 @@ const PLACES := {
 	"scree": {"name": "Scree", "at": [5114, -1398], "look": 270.0},
 	"mountain": {"name": "Mountain Rock", "at": [5220, 1202], "look": 0.0},
 	"snow": {"name": "Snow", "at": [878, -4938], "look": 90.0},
-	"beach_grassland": {"name": "Beach and Grassland", "at": [-1736, 5306], "look": 322.0},
+	"boulders": {"name": "Boulders of a Mountain Brook", "at": [2602, -4052], "look": 32.0},
+	"leaf_mud": {"name": "Leaves and Mud of a Brook in a Wood", "at": [-2609, -2331], "look": 223.0},
+	"river_sand": {"name": "Sand of a Brook on the Plains", "at": [2206, -103], "look": 44.0},
+	"brook": {"name": "Brook in Grassland", "at": [32, -642], "look": 80.0},
+	"spring": {"name": "Spring of a Brook", "at": [2086, 2456], "look": 28.0},
+	"wadi": {"name": "The Wadi", "at": [4060, 3243], "look": 125.0},
+	"mud": {"name": "Mud of the Delta", "at": [-597, 6536], "look": 111.0},
+	"shingle": {"name": "Shingle Coast", "at": [-5389, -5352], "look": 233.0},
+	"sea_rock": {"name": "Rock Coast", "at": [-5745, -4744], "look": 235.0},
+	"beach_grassland": {"name": "Beach and Grassland", "at": [-6600, -560], "look": 100.0},
 	"beach_wood": {"name": "Beach and Leaf Wood", "at": [-5954, -2746], "look": 21.0},
 	"rock_grassland": {"name": "Rock and Grassland", "at": [5752, 1404], "look": 243.0},
 	"grassland_plains": {"name": "Grassland and Dry Plains", "at": [3318, 1386], "look": 332.0},

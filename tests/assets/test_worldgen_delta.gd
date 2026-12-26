@@ -262,8 +262,10 @@ func test_brooks_run_down_into_other_water() -> void:
 		ends[brook.id] = points
 		var wrong := 0
 		for i in range(1, points.size()):
-			wrong += int(points[i][LEVEL] > points[i - 1][LEVEL] or points[i][WIDTH] < points[i - 1][WIDTH] - 0.001)
+			# It comes up in a pool, some 4.5 m long (3 steps), and is narrower only below that.
+			wrong += int(points[i][LEVEL] > points[i - 1][LEVEL] or i > 4 and points[i][WIDTH] < points[i - 1][WIDTH] - 0.001)
 		assert_eq(wrong, 0, "%s: neither up nor narrower" % brook.id)
+		assert_between(points.slice(0, 5).map(func(point: Array) -> float: return point[WIDTH]).max(), 1.5, 2.0, "%s has a pool at its spring" % brook.id)
 		assert_between(float(brook.width[0]), 0.3, 0.6, "%s springs small" % brook.id)
 		assert_gt(float(brook.length), 60.0, brook.id)
 	var into := {}

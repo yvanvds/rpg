@@ -26,6 +26,9 @@ const BY_WATER := 5
 ## a hollow is that is damp all over, in metres.
 const ROUND := 7
 const HOLLOW := 1.1
+## The place across the water where there is none near, as tools/worldgen/beds.py puts it in the blue of
+## the colour map: 0 in the middle of a brook, and 1 at the edge of a river, a brook or a lake.
+const NO_WATER := 6.0
 
 ## Four floats for each vertex: the height of the ground, how much it rises to the east and to the
 ## south in a metre, and how much of the grass is allowed there: not in water nor on steep slopes.
@@ -36,6 +39,9 @@ var growth := PackedByteArray()
 ## Four bytes for each: the numbers of the two grounds that are painted there, how much there is of the
 ## second, and 1 where either has grass in tufts.
 var grounds := PackedByteArray()
+## The place across the water for each (NO_WATER). It is right between vertices too: grass stands up to the edge
+## of a brook that is narrower than they are apart.
+var across := PackedFloat32Array()
 ## Metres from vertex to vertex.
 var spacing := 2.0
 ## Which blocks are to be worked out still.
@@ -46,6 +52,8 @@ var _water: WaterLevel
 ## A ground's number -> its share of grass, if that covers it, and 1 if it has tufts instead.
 var _grass := PackedFloat32Array()
 var _tufts := PackedByteArray()
+## Whether a ground lies only in the water (GroundMix, "bed").
+var _beds := PackedByteArray()
 var _patches := FastNoiseLite.new()
 var _regions := FastNoiseLite.new()
 var _flowers := FastNoiseLite.new()
@@ -71,8 +79,10 @@ func _init(terrain: Terrain3D, water: WaterLevel, random_seed := 1, mix := Groun
 		var covers := GroundMix.is_sward(mix.painted[id])
 		_grass.append(amount if covers else 0.0)
 		_tufts.append(int(amount > 0.0 and not covers))
+		_beds.append(int(mix.painted[id].get("bed", 0.0) > 0.0))
 	_grass.resize(GroundMix.MAX_PAINTED)
 	_tufts.resize(GroundMix.MAX_PAINTED)
+	_beds.resize(GroundMix.MAX_PAINTED)
 	for noise: Array in [[_patches, 21.0, 3], [_regions, 140.0, 2], [_flowers, 26.0, 3]]:
 		noise[0].seed = random_seed * 3 + noise[2]
 		noise[0].noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
@@ -81,6 +91,8 @@ func _init(terrain: Terrain3D, water: WaterLevel, random_seed := 1, mix := Groun
 	land.resize(SIZE * SIZE * 4)
 	growth.resize(SIZE * SIZE * 4)
 	grounds.resize(SIZE * SIZE * 4)
+	across.resize(SIZE * SIZE)
+	across.fill(NO_WATER)
 	_blocks.resize(BLOCKS * BLOCKS)
 	_blocks.fill(NOWHERE)
 	for z in range(-BLOCKS / 2, BLOCKS / 2):
@@ -258,6 +270,13 @@ func _grow(begun: _Begun, z: int) -> void:
 		var base := data.get_control_base_id(place) & 31
 		var upper := data.get_control_overlay_id(place) & 31
 		var blend := data.get_control_blend(place) if base != upper else 0.0
+		if _beds[base] != _beds[upper]:
+			# The bed ends at the water's edge, and what lies beside it begins there.
+			base = upper if _beds[base] == 1 else base
+			upper = base
+			blend = 0.0
+		var to_edge := 2.0 * NO_WATER * (data.get_color(place).b - 0.5)
+		across[at / 4] = to_edge
 		var grown := lerpf(_grass[base], _grass[upper], blend)
 		var in_tufts := _tufts[base] == 1 or _tufts[upper] == 1 and blend > 0.0
 		growth[at] = roundi(255.0 * grown)
@@ -268,9 +287,9 @@ func _grow(begun: _Begun, z: int) -> void:
 		var slope := rad_to_deg(atan(sqrt(east * east + south * south)))
 		var allowed := 1.0 - smoothstep(SLOPE.x, SLOPE.y, slope)
 		var to_water := _to_water(wet, side, here)
-		# One vertex from the water still none: between vertices the map is a slope, which must
-		# not reach into it.
-		if to_water <= 1.5:
+		# Where the map does not say how far the water is (by the sea), one vertex from it still none: between
+		# vertices this is a slope, which must not reach into it.
+		if to_water <= 1.5 and to_edge > 0.98 * NO_WATER:
 			allowed = 0.0
 		land[at + 3] = allowed
 		if grown <= 0.0 and not in_tufts or allowed <= 0.0:

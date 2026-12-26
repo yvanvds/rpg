@@ -193,10 +193,10 @@ TOOLS = {
     },
     "worldgen": {
         "tests": ["test_worldgen.gd", "test_worldgen_delta.gd", "test_worldgen_ground.gd", "test_worldgen_regions.gd",
-                  "test_worldgen_causes.gd"],
+                  "test_worldgen_causes.gd", "test_worldgen_beds.gd"],
         "paths": ["tools/worldgen/*.py", "tools/worldgen/*.gd", "tools/worldgen/requirements.txt", "tests/fixtures/worldgen",
                   "scripts/world/ground_mix.gd", "data/world/ground_mix.json", "data/world/ground_causes.json",
-                  "data/world/streams.json"],
+                  "data/world/streams.json", "data/world/beds_and_banks.json"],
     },
     "world_walk": {
         "tests": ["test_world_walk.gd"],
@@ -309,6 +309,7 @@ SECONDS = {
     "tests/assets/test_vast_session.gd": 15,
     "tests/assets/test_worldgen.gd": 9,
     "tests/assets/test_worldgen_causes.gd": 16,
+    "tests/assets/test_worldgen_beds.gd": 18,
     "tests/assets/test_worldgen_delta.gd": 161,
     "tests/assets/test_worldgen_ground.gd": 187,
     "tests/assets/test_worldgen_regions.gd": 80,

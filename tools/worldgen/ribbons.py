@@ -13,7 +13,7 @@ import noise
 import streams
 from streams import LEVEL, STEP, WIDTH, X, Z
 
-INNER, OUTER = 0.62, 1.12  # its four vertices across, in halves of its width
+INNER, OUTER = 0.62, 1.32  # its four vertices across, in halves of its width
 UNEVEN = (0.3, 4.5)  # how much wider and narrower it gets, each side by itself, in waves of so many metres
 IN_BED = 0.05  # metres that its edges lie under the ground, at least
 OVER = (0.02, 0.12)  # metres that it stands above the ground at its inner vertices: at least, and at most above its level

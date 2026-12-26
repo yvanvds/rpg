@@ -173,7 +173,7 @@ func test_each_biome_has_its_ground() -> void:
 	var biomes := _npy("island/biome.npy")
 	var names: Array = JSON.parse_string(FileAccess.get_file_as_string(_scratch("island/map.json"))).biomes
 	var grounds: Array = BuiltRegions.facts(_scratch("island")).grounds
-	var expected := {"sea": ["beach"], "lake": ["beach"], "grassland": ["grassland"], "plains": ["plains"], "heath": ["heath"],
+	var expected := {"sea": ["beach"], "lake": ["mud_bed", "river_sand", "river_stones"], "grassland": ["grassland"], "plains": ["plains"], "heath": ["heath"],
 			"forest": ["leaf_wood"], "desert": ["desert", "desert_pan"]}
 	var found := {}
 	for row in range(4, COARSE - 4):
@@ -226,18 +226,21 @@ func test_steep_ground_is_rock_and_water_has_its_shores() -> void:
 	assert_eq(sides, {"rock": 72}, "a slope of 60 degrees")
 	assert_ne(grounds[data.get_control_base_id(Vector3(PLATEAU.x, 0, PLATEAU.y))], "rock", "level ground on top of it")
 
-	var stones := 0.0
+	var mix: Dictionary = GroundMix.read().painted
+	var beds := 0.0
 	var points := 0.0
+	const COAST := ["beach", "shingle", "sea_rock", "mud"]
 	for river: Dictionary in JSON.parse_string(FileAccess.get_file_as_string(_scratch("island/ground/water.json"))).rivers:
 		for point: Array in river.points:
 			var at := Vector3(point[0], 0, point[1])
 			if point[2] > 3.0:
 				points += 1
-				stones += int(grounds[data.get_control_base_id(at)] == "river_stones")
+				var lie := [data.get_control_base_id(at), data.get_control_overlay_id(at)]
+				beds += int(lie.any(func(id: int) -> bool: return mix[grounds[id]].get("bed", 0.0) > 0.0))
 			elif point[2] == 0.0 and data.has_regionp(at):
-				assert_eq(grounds[data.get_control_base_id(at)], "beach", "the mouth of a river, at %s" % at)
+				assert_has(COAST, grounds[data.get_control_base_id(at)], "the mouth of a river, at %s" % at)
 	assert_gt(points, 100.0)
-	assert_gt(stones, 0.95 * points, "stones in the beds of the rivers")
+	assert_gt(beds, 0.95 * points, "a bed in each river")
 
 	var beach := 0.0
 	var sand := 0.0
@@ -246,9 +249,9 @@ func test_steep_ground_is_rock_and_water_has_its_shores() -> void:
 			var height := _ground(x, z)
 			if height > -2.0 and height < 0.6 and _slope(x, z) < 20.0:
 				beach += 1
-				sand += int(grounds[data.get_control_base_id(_place(x, z))] == "beach")
+				sand += int(grounds[data.get_control_base_id(_place(x, z))] in COAST)
 	assert_gt(beach, 100.0)
-	assert_gt(sand, 0.9 * beach, "sand on the beach")
+	assert_gt(sand, 0.9 * beach, "all round the island is a coast")
 
 
 ## It has no water, but one sees where it runs.
@@ -262,8 +265,8 @@ func test_a_rill_is_a_line_of_stones_and_earth_in_the_grass() -> void:
 		for x in range(-600, 100, 2):
 			var texture := data.get_texture_id(Vector3(x, 0, RILL_Z + off))
 			var over := texture.z > 0.5
-			bare[off] = bare.get(off, 0) + int(grounds[int(texture.y if over else texture.x)] in ["earth", "river_stones"])
-	assert_gt(bare[0.0], 250, "of 350: %s" % bare)
+			bare[off] = bare.get(off, 0) + int(grounds[int(texture.y if over else texture.x)] in ["earth", "gravel_bar"])
+	assert_between(bare[0.0], 180, 330, "of 350, for in places the grass grows over it: %s" % bare)
 	assert_lt(maxi(bare[-20.0], bare[20.0]), 150, "beside it: %s" % bare)
 
 
