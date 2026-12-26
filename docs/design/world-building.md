@@ -1125,8 +1125,9 @@ XDG_DATA_HOME=$HOME/.cache/rpg-worldgen/render xvfb-run -a -s "-screen 0 1920x10
 
 It compares each frame with one of four times the pixels, and gives two percentages of the pixels
 ([`ground_flicker.gd`](../../tools/ground_flicker.gd)). The first also counts where the ground
-gets more detail as one comes nearer; the second only what really flickers. After a change to the
-shader or the mix, both should stay near those of the table [above](#how-a-ground-is-mixed).
+gets more detail as one comes nearer; the second only what really flickers. Measure it
+when a film of a change to the shader or the mix shows flicker (#393): both should stay near those of the
+table [above](#how-a-ground-is-mixed).
 
 ### The grass
 

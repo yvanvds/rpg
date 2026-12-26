@@ -36,7 +36,8 @@ doesn't exist.
   labelled `feature`, `enhancement`, `bug`, `chore`, `docs` or `blocked`.
 - Issues are then worked with `/work-issues`.
 - The issues and PRs are the project's record of what was done, when and why.
-  Keep changes scoped to their issue; anything else you find becomes a new issue.
+  Keep changes scoped to their issue; anything else you find becomes a new issue,
+  except a visual fault that no player would notice (see below).
 
 ### Look and feel before done
 
@@ -47,12 +48,31 @@ measurable criteria pass (#280).
 - **The worker looks at it in the running game**: at eye level, with the player
   in view, and for movement over a series of frames. Then it compares that with
   what was asked, adjusts, and looks again.
+- **Judge as a player would** (#393): at normal distance and speed, in motion. A
+  fault that only a measurement or a zoomed-in still shows is not fixed, not
+  rendered again and not filed.
+- **At most three rounds of adjusting** after the first working version. Then
+  finish, with what is still wrong in the PR. A correction the owner asks for
+  doesn't count as a round.
 - **While adjusting, render only two or three views** that show the problem.
   Render the full set (every race, time of day and preset the issue asks for)
-  once before the change and once at the end; if that shows a new fault, fix it
-  and render the full set again. No check is dropped, only repeats (#344).
-- **It reports what is still wrong**, in the PR.
-- **The owner judges new looks.**
+  once before the change and once at the end; if that shows a new fault that a
+  player would see, and a round is left, fix it and render the full set again.
+  No check is dropped, only repeats (#344).
+- **Try things on one tile** (`build_ground.py --only x3z3`, or the tile that shows
+  it). Build the whole continent once, at the end, when the change needs it.
+- **Measure the cost once, at the end**, on Medium at 1920 x 1080 and with the
+  owner's effects (Medium with SDFGI, SSAO, SSIL, SSR, contact shadows, fog and
+  FXAA) at 2560 x 1440, while `heavy-run --status` shows no other render. Measure
+  flicker only when a film shows it. An issue can ask for more when the result
+  would change a decision.
+- **It reports what is still visibly wrong in play**, in the PR.
+- **The owner judges new looks**, and gets an early look: once the first version
+  works, make a short film, send its path to the orchestrator (`SendMessage` to
+  `main`), and carry on without waiting. Do the tests and docs before the
+  polishing, so that the owner's answer can still steer it.
+
+These rules limit polishing and measuring only: every test, check and gate stays.
 
 The bar is in
 [Ambition and hardware](docs/design/art-direction.md#ambition-and-hardware) and
