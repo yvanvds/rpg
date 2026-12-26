@@ -85,6 +85,9 @@ func test_the_sea_goes_up_and_down() -> void:
 
 	var material: ShaderMaterial = load(SEA).duplicate()
 	_water.sea_material = material
+	var river := ShaderMaterial.new()
+	river.shader = load("res://scenes/world/water.gdshader")
+	_water.river_material = river
 	var highest := 0.0
 	var lowest := 0.0
 	var at_shore := 0.0
@@ -108,6 +111,7 @@ func test_the_sea_goes_up_and_down() -> void:
 	_water._process(0.05)
 	assert_between(_water.time, 59.949, 60.001, "a frame shows it between the last two steps")
 	assert_almost_eq(float(material.get_shader_parameter("swell_time")), _water.time, 0.001, "the shader has the same time")
+	assert_eq(river.get_shader_parameter("swell_time"), material.get_shader_parameter("swell_time"), "and the mouths of the rivers")
 	assert_eq(_water.at(Vector3(-2000, 0, 0)).depth(), INF, "no bottom out there")
 
 

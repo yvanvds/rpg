@@ -181,7 +181,7 @@ TOOLS = {
                   "tools/render_cleanup_review.gd", "tests/assets/detailed_prop_sample.gd", *QUEUE, *CLEANUP],
     },
     "worldgen": {
-        "tests": ["test_worldgen.gd", "test_worldgen_ground.gd", "test_worldgen_regions.gd"],
+        "tests": ["test_worldgen.gd", "test_worldgen_delta.gd", "test_worldgen_ground.gd", "test_worldgen_regions.gd"],
         "paths": ["tools/worldgen/*.py", "tools/worldgen/*.gd", "tools/worldgen/requirements.txt", "tests/fixtures/worldgen",
                   "scripts/world/ground_mix.gd", "data/world/ground_mix.json"],
     },
@@ -190,7 +190,8 @@ TOOLS = {
         "paths": ["scenes/debug/world_walk.tscn", "scripts/debug/world_walk.gd", "tools/measure_world_walk.gd",
                   "scripts/world/ground_height.gd", "scripts/world/water_level.gd", "scenes/world/water.gdshader", "scenes/world/water_material.tres",
                   "scenes/world/sea.gdshader", "scenes/world/sea_colour.gdshaderinc", "scenes/world/sea_material.tres",
-                  "scenes/world/ground_depth.gdshaderinc", "scenes/world/sea_swell.gdshaderinc", "scenes/world/light_on_bed.gdshaderinc",
+                  "scenes/world/ground_depth.gdshaderinc", "scenes/world/sea_swell.gdshaderinc", "scenes/world/sea_ripples.gdshaderinc",
+                  "scenes/world/light_on_bed.gdshaderinc",
                   "scripts/world/underwater_view.gd", "scenes/world/underwater_view.tscn", "scenes/world/underwater.gdshader",
                   "scenes/world/motes.gdshader", "scenes/world/mote.tres",
                   "tools/worldgen/built_regions.gd", "tools/worldgen/built_water.gd",
@@ -292,10 +293,11 @@ SECONDS = {
     "tests/assets/test_cleanup_shadows.gd": 120,
     "tests/assets/test_cleanup_shapes.gd": 195,
     "tests/assets/test_vast_session.gd": 15,
-    "tests/assets/test_worldgen.gd": 5,
-    "tests/assets/test_worldgen_ground.gd": 122,
-    "tests/assets/test_worldgen_regions.gd": 50,
-    "tests/assets/test_world_walk.gd": 80,
+    "tests/assets/test_worldgen.gd": 9,
+    "tests/assets/test_worldgen_delta.gd": 161,
+    "tests/assets/test_worldgen_ground.gd": 187,
+    "tests/assets/test_worldgen_regions.gd": 80,
+    "tests/assets/test_world_walk.gd": 109,
 }
 
 # The same rule as tools/run_llm_tests.sh --list and tests/llm_test.gd.

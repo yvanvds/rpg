@@ -339,7 +339,8 @@ func test_the_waves_are_those_of_the_shader() -> void:
 	# The rest of the sum, line for line: change scripts/world/water_level.gd with these.
 	for line: String in ["at += 3.0 * sin(at.yx * 0.031 + vec2(0.0, 1.7)) + 1.3 * sin(at.yx * 0.083 + vec2(2.1, 0.4));",
 			"float phase = dot(at, WAVE[i].xy) * k - swell_time * sqrt(9.8 * k);", "return sum * swell;",
-			"calm = mix(swell_at_shore, 1.0, smoothstep(0.0, swell_whole_at, sea_level - ground_at(place.xz)));"]:
+			"return mix(swell_at_shore, 1.0, smoothstep(0.0, swell_whole_at, depth));",
+			"calm = swell_over(sea_level - ground_at(place.xz));"]:
 		assert_string_contains(code, line)
 	for id: String in ["swell", "swell_at_shore", "swell_whole_at"]:
 		assert_not_null(sea.get_shader_parameter(id), "%s is in the material, where the helper reads it" % id)

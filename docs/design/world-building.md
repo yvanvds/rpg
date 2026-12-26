@@ -176,10 +176,6 @@ tools/worldgen/check_ground.py                # is it right? 5 s
 tools/worldgen/build_ground.py --only x3z3    # one tile, to look at a change (repeatable)
 ```
 
-**It cannot build the layout of #303 yet**: it does not know rivers for ships and arms, and
-stops with a line for each before it writes anything. That is #304. Until then
-`world_build/ground/` is of the layout before that.
-
 It turns the layout into the ground of the whole continent, with a height every
 **2 m** (#265). It builds the coarse map too, so the two always belong together,
 and writes into `world_build/ground/` (gitignored, 0.6 GB):
@@ -223,7 +219,8 @@ How it works (`erode.py`, `waters.py`, `courses.py`, `tiles.py` and `runoff.py` 
   its own, which slopes from the edge to about a third of the layout's `depth`
   some 150 m out, and rolls. Deeper ground stays as it is, and there are no
   islands. All land is above the sea and all sea bed below
-  it, so the coast is where the coarse map has it.
+  it, so the coast is where the coarse map has it. A large river gets a
+  [valley of its own](#large-rivers).
 - **Level plots for towns and roads** will go between the two, in
   `finish_tile()`: a tile's eroded ground is kept in `eroded/`, so such a step
   doesn't have to erode it again.
@@ -233,13 +230,16 @@ How it works (`erode.py`, `waters.py`, `courses.py`, `tiles.py` and `runoff.py` 
   `--only`, the other tiles stay as they were; the tool and the check say
   which are of an earlier layout or tool.
 - **Time and memory**, on the owner's machine: 8 min 15 s with five tiles at
-  once and 16 GB. The pass over the continent takes 2 minutes of that and 6.1 GB,
-  and each tile 3.0 GB.
+  once and 16 GB, measured before #304. With that and three tiles at once it took 12 min 7 s. The
+  pass over the continent takes 2 minutes of it and 6.3 GB, and each tile 3.1 GB.
   `--memory` (16 GB if not given) and `--jobs` set how many tiles it erodes at once.
 - **`check_ground.py`** checks what no gate does: every tile, the
   common edges, that each river lies in its bed and between its banks down to
-  its end, that none gets narrower or shallower on its way, is as wide at its source as at
-  its end, turns sharply or crosses itself, that the fixed points are dry, that lakes
+  its end, that none gets narrower or shallower on its way (but where an arm leaves it), is as
+  wide at its source as at its end, turns sharply or crosses itself, that ships have a channel
+  4 m deep and 30 m wide, in one piece, all the way from where they can begin to the open sea,
+  that each arm is under water from bank to bank down to the sea, that rivers have one level
+  where they meet and part, without dry ground in it, that the fixed points are dry, that lakes
   hold their water and have no shoals (nothing under less than 0.6 m
   of water 56 m from the shore), the coast, that the highest peak is
   within 5 % of the coarse map's, that no place on the line of a pass is as steep as
@@ -262,7 +262,10 @@ $D/uv/bin/uv pip install --python $D/ground/bin/python -r tools/worldgen/require
 
 Its tests,
 [`tests/assets/test_worldgen_ground.gd`](../../tests/assets/test_worldgen_ground.gd),
-build a small island, and are pending without that environment, as in CI.
+build a small island, and are pending without that environment, as in CI. Another small island,
+with a river for ships, its delta and a brook that joins it, is that of
+[`tests/assets/test_worldgen_delta.gd`](../../tests/assets/test_worldgen_delta.gd), which goes
+on to its water and to a swim in it.
 
 #### The rivers
 
@@ -273,7 +276,7 @@ erosion needs the beds before it begins.
 
 - **How much water**: a flood rises over the coarse map from the sea, the lakes and the
   rivers, and each pixel drains to what reaches it first. A river has all the land beside it
-  so far, takes a clear step where another joins it, and starts with all that ran into the
+  so far, gets clearly wider where another joins it, and starts with all that ran into the
   lake when it leaves one.
 - **How wide and deep**: `width_of()` and `depth_of()` make the size of that land alone, so
   they hold for any smaller stream too. The width goes by its root, about 6 m for 1 km², and
@@ -282,22 +285,30 @@ erosion needs the beds before it begins.
   where an arm leaves it.
 - **A river for ships** (#303) is wider than its land makes it, because on so small a
   continent that never gives one. The layout says how wide it is where ships can begin and at
-  the coast. Between those it grows with the water it gets, so with a step where a tributary
+  the coast. Between those it grows with the water it gets, so most where a tributary
   joins it. Before that place it widens over 14 m for each metre that it gains. Its depth goes
   by its width, as everywhere: 4.1 m at 100 m, 5.5 m at 150 m. It falls ever more gently on
-  its way to the sea, so it has no rapids.
+  its way to the sea, by at most 5.5 m in a kilometre, so it has no rapids. Going up from there
+  it may fall more with each metre, and ever faster so: the gorge goes over into it without a step, and a
+  source far up in the mountains stays where it is (#304).
 - **Arms**: water is counted as width times depth. An arm takes its share of that, and the
   river goes on with the rest: one of 150 m that gives away 48 % is 102 m wide after that.
-- **Where a river joins another** it comes down to the level of that one over its last 150 m.
-- **The mouth** gets wider over the last stretch, and once more right before the coast.
-  The bed goes on under the sea.
+- **Where a river joins another** it comes down to the level of that one over its last 150 m, or
+  1.8 times the width of that. It comes in at a slant, down the river, and an arm leaves at one
+  (#304). As long as any of its water lies in that of the other, it has the level of that. The
+  river gets wider, or narrower for an arm, over 1.5 times its width, without a notch in its bank.
+- **The mouth** gets wider over the last stretch, and once more right before the coast, but no
+  deeper. The bed goes on under the sea until the sea itself is deeper, at most 900 m, and turns
+  away from the coast.
 - **The course** is the traced one without the steps of its pixels, in bends whose length
-  goes by the width (13 times), and in longer ones through the valley. Where a river falls
+  goes by the width (about 13 times), and in longer ones through the valley. **No two bends are the
+  same** (#304): each is up to twice as long or as short as that, and larger or smaller, and leans to
+  one side; with bends all of one length a small brook went in a zigzag. Where a river falls
   fast it is straighter. It keeps to its valley, off ground that is much higher or lower than
   its water, and 110 m from a fixed point, and never turns more sharply than about its own
   width.
 - **The banks**: steep (40°, which can just be walked) along a small stream and one that falls
-  fast, and low (13°) along a big slow river.
+  fast, and low (13°) along a middling slow one. Those of a [large river](#large-rivers) differ.
 - **A brook on the 2 m grid**: a bed narrower than the grid would have gaps. So it is at least
   1.4 m to either side of the line, a little more than half the diagonal of a cell: then the
   height nearest to the line lies in it everywhere, and so does one beside each diagonal step.
@@ -306,6 +317,26 @@ erosion needs the beds before it begins.
 - **Asking for it**: `Waters.rivers_at()` when the world is built, and in the game
   [`WaterLevel`](#the-water-level).
 
+##### Large rivers
+
+With the banks of a small river, one of 100 m wide lay in a trench. So a river of 90 m or more, and
+every arm of a delta, has a cross-section and a valley of its own (#304; "Large rivers" in
+[`waters.py`](../../tools/worldgen/waters.py)). Between 40 and 90 m the one goes over into the other.
+
+- **The bed** is deepest in the channel, which runs along the outside of a bend, and shallow along
+  the sides. It has holes and shoals. On the inside of a bend it comes up so gently (4°) that
+  there is a bar; on the outside it goes down steeply (27°).
+- **The banks** are low: 11° on a straight stretch, 3° behind a bar, and 35° outside a sharp
+  bend. The edge of the water is no even line, and a straight stretch has bars and steeper banks too.
+- **The flood plain** is flat ground just above the water, half to 1.7 times as wide as the river on
+  either side, 1.2 m above it and up to 0.45 m higher right beside it, as floods leave it. It has
+  long low swells. In a marsh it lies only 0.6 m above the water, and at the coast it goes down to
+  the beach. Streams come through it to the river.
+- **The valley** opens out before the erosion begins, with sides of about 32° and spurs
+  in them. The erosion then works on those as on any slope, so they are no planed walls.
+- **The sea off a marsh** is shallow (`FLATS` in `terrain.py`): 0.3 m at the shore and 1 m deeper for each
+  220 m, for some 400 m. That is the mud that the river brings, in which its channels go on.
+
 ##### The river systems
 
 Decided with the owner on 2026-12-24 (#303): the rivers of #290 are good, but there were only
@@ -313,7 +344,7 @@ middling ones, ten of them. So there are large rivers for ships now, river syste
 The brooks and rills are #291.
 
 - **The Moss** is as it was from its source to below Mossbrook. Ships can sail its last
-  3.8 km, from where it leaves the gorge of the Gear Hills, 8 m above the sea. There it is
+  3.9 km, from where it leaves the gorge of the Gear Hills, 8 m above the sea. There it is
   110 m wide, and just above its delta 150 m. The gorge is where they must stop: the place for
   a harbour town, later.
 - **Its delta** has four arms, in the **Moss Fens**, low islands and marsh barely above the
@@ -321,7 +352,7 @@ The brooks and rills are #291.
   Heron Arm in the east take 20 % of the water each, and the small Eel Arm 8 %. Ships take
   the river itself, which is still 101 m wide and 4.2 m deep.
 - **The Verdigris** is new, in the south-east: from the Ironback round the Ochre Waste, of
-  which it only passes the edge, to the sea behind the cape. Ships can sail its last 4.9 km,
+  which it only passes the edge, to the sea behind the cape. Ships can sail its last 5.2 km,
   from 9 m above the sea; it is 105 to 125 m wide there, before its mouth opens. It has no
   delta: one is enough.
 - **Middle rivers**, on every coast and in every plain: the Rime, the Skerry Water and the
@@ -333,24 +364,24 @@ The brooks and rills are #291.
 
 | | At its source | At its end, or the coast | Drains | Its tributaries |
 |---|---|---|---|---|
-| The River Moss, what its arms leave | 2.4 m wide, 0.3 m deep | 154 m wide, 5.6 m deep | 28.2 km² | from the west Fallow Beck and the Withy Brook, from the east the Mirror River, the Barley Water and the Cog Burn |
-| The Verdigris | 2.4 m wide, 0.3 m deep | 187 m wide, 6.5 m deep | 11.3 km² | from the west Cinder Beck and the Southing, from the east Rust Beck and Gannet Brook |
+| The River Moss, what its arms leave | 2.4 m wide, 0.3 m deep | 154 m wide, 4.2 m deep | 28.2 km² | from the west Fallow Beck and the Withy Brook, from the east the Mirror River, the Barley Water and the Cog Burn |
+| The Verdigris | 2.4 m wide, 0.3 m deep | 187 m wide, 4.8 m deep | 11.3 km² | from the west Cinder Beck and the Southing, from the east Rust Beck and Gannet Brook |
 | The Mirror River, out of Mirrormere | 22 m wide, 1.4 m deep | 28 m wide, 1.6 m deep | 22.1 km² | Elder Beck |
 | The Frostwater, into Mirrormere | 2.4 m wide, 0.3 m deep | 14 m wide, 1.0 m deep | 5.7 km² | Downs Beck |
-| The Gloam, out of Frosttarn | 15 m wide, 1.1 m deep | 31 m wide, 1.8 m deep | 12.4 km² | from the north Fell Beck, from the south Heron Beck |
-| The Hazel | 2.4 m wide, 0.3 m deep | 27 m wide, 1.6 m deep | 9.0 km² | from the north Crag Beck, from the south Linnet Brook |
+| The Gloam, out of Frosttarn | 15 m wide, 1.1 m deep | 31 m wide, 1.3 m deep | 12.4 km² | from the north Fell Beck, from the south Heron Beck |
+| The Hazel | 2.4 m wide, 0.3 m deep | 27 m wide, 1.2 m deep | 9.0 km² | from the north Crag Beck, from the south Linnet Brook |
 | The Cog Burn | 2.4 m wide, 0.3 m deep | 16 m wide, 1.1 m deep | 7.1 km² |  |
-| The Barley Water | 2.4 m wide, 0.3 m deep | 13 m wide, 0.9 m deep | 4.6 km² |  |
+| The Barley Water | 2.4 m wide, 0.3 m deep | 13 m wide, 0.9 m deep | 4.7 km² |  |
 | Fallow Beck | 2.4 m wide, 0.3 m deep | 13 m wide, 0.9 m deep | 4.7 km² |  |
 | The Withy Brook | 2.4 m wide, 0.3 m deep | 13 m wide, 0.9 m deep | 4.7 km² |  |
-| The Reed River, out of Reedwater | 11 m wide, 0.8 m deep | 20 m wide, 1.3 m deep | 4.7 km² |  |
-| The Slate River | 2.4 m wide, 0.3 m deep | 16 m wide, 1.1 m deep | 3.2 km² | from the north Tansy Beck, from the south Anvil Beck |
-| The Rime | 2.4 m wide, 0.3 m deep | 15 m wide, 1.1 m deep | 2.7 km² | Larch Beck |
-| The Sedge | 2.4 m wide, 0.3 m deep | 14 m wide, 1.0 m deep | 2.3 km² | from the west Rush Brook, from the east Lapwing Brook |
-| The Hoarwash | 2.4 m wide, 0.3 m deep | 8.8 m wide, 0.7 m deep | 0.8 km² |  |
-| The Skerry Water | 2.4 m wide, 0.3 m deep | 8.1 m wide, 0.7 m deep | 0.7 km² |  |
-| The Ironwash | 2.4 m wide, 0.3 m deep | 10 m wide, 0.8 m deep | 1.2 km² |  |
-| The Fir Burn | 2.4 m wide, 0.3 m deep | 8.9 m wide, 0.7 m deep | 0.9 km² |  |
+| The Reed River, out of Reedwater | 11 m wide, 0.8 m deep | 20 m wide, 0.9 m deep | 4.7 km² |  |
+| The Slate River | 2.4 m wide, 0.3 m deep | 16 m wide, 0.8 m deep | 3.2 km² | from the north Tansy Beck, from the south Anvil Beck |
+| The Rime | 2.4 m wide, 0.3 m deep | 15 m wide, 0.8 m deep | 2.7 km² | Larch Beck |
+| The Sedge | 2.4 m wide, 0.3 m deep | 14 m wide, 0.8 m deep | 2.3 km² | from the west Rush Brook, from the east Lapwing Brook |
+| The Hoarwash | 2.4 m wide, 0.3 m deep | 8.8 m wide, 0.5 m deep | 0.8 km² |  |
+| The Skerry Water | 2.4 m wide, 0.3 m deep | 8.1 m wide, 0.5 m deep | 0.7 km² |  |
+| The Ironwash | 2.4 m wide, 0.3 m deep | 10 m wide, 0.6 m deep | 1.2 km² |  |
+| The Fir Burn | 2.4 m wide, 0.3 m deep | 8.9 m wide, 0.5 m deep | 0.9 km² |  |
 
 The others are 2.4 m wide at their source and 3 to 13 m at their end.
 
@@ -397,11 +428,11 @@ godot --headless -s tools/worldgen/check_regions.gd   # is it right? 5 s
 ```
 
 It turns the detailed ground into the files Terrain3D reads, painted (#267), in
-`world_build/terrain/` (gitignored, **252 MB**). It needs no display and no GPU,
+`world_build/terrain/` (gitignored, **258 MB**). It needs no display and no GPU,
 but the environment of the detailed ground, and Godot with the project imported:
 
 - **`terrain3d_<x>_<z>.res`**: a region of 256 × 256 vertices, 2 m apart, for
-  each 512 × 512 m that is not all deeper than 40 m under the sea: 764 of the
+  each 512 × 512 m that is not all deeper than 40 m under the sea: 774 of the
   1024. It holds the heights, which grounds lie where, and a tint.
 - **`terrain.json`**: the spacing, the size of a region, the names of the
   grounds by number, and which ground it was made from. It is written last: a
@@ -422,8 +453,8 @@ each over the ones before it, with frayed borders:
 | `heath` | Heath, and high ground below the rock |
 | `leaf_wood`, `fir_wood` | Forest, with small meadows: firs where it is cold, from about 285 m of height, and lower the farther north (50 m for each km), else leaf trees |
 | `desert`, `desert_pan` | Desert, with patches of hard, cracked ground |
-| `beach` | The beds of the sea and of lakes, and about 3 m above their water |
-| `earth` | Slopes from about 25°, river banks, and patches in most biomes |
+| `beach` | The beds of the sea and of lakes, and about 3 m above their water, in a marsh only some 0.4 m; and the bars of [large rivers](#large-rivers) |
+| `earth` | Slopes from about 25°, river banks, and patches in most biomes; in a marsh the bars of its rivers, as mud |
 | `scree` | Instead of earth on such slopes in the mountains, from about 140 m below the layout's `rock_above` |
 | `rock` | Slopes from about 34° (all rock from 42°), and above `rock_above`, higher where it is level |
 | `snow` | Above `snow_above`, but for slopes steeper than about 44 to 54° |
@@ -436,8 +467,8 @@ each over the ones before it, with frayed borders:
   build. After a change to the list itself, build the regions again (half a minute): until
   then the walk says so and doesn't start.
 - Terrain3D blends two grounds at each vertex. The two that weigh most there are used.
-- Of the land, 42 % is grassland, 14 % rock, 13 % the floor of woods (2 % of firs), 8 %
-  plains, 6 % heath, 4 % beach, 4 % desert, 4 % bare earth, 2 % snow, 1 % scree and 0.3 %
+- Of the land, 42 % is grassland, 14 % rock, 12 % the floor of woods (2 % of firs), 8 %
+  plains, 6 % heath, 4 % beach, 4 % desert, 5 % bare earth, 2 % snow, 1 % scree and 0.8 %
   river stones.
 - **`check_regions.gd`** loads the regions as the game does, and compares
   `get_surface_height()` with the detailed ground at 2 million vertices (it may be
@@ -812,20 +843,24 @@ keeps 3 m from the water.
 ### The water
 
 ```sh
-tools/worldgen/build_water.py    # after build_ground.py: 4 s, and it checks its own work
+tools/worldgen/build_water.py    # after build_ground.py: 11 s, and it checks its own work
 ```
 
 It makes the surfaces of the lakes and rivers (#268), in `world_build/water/`
-(gitignored, 16 MB), from the heights and `water.json` of the
+(gitignored, 34 MB), from the heights and `water.json` of the
 [detailed ground](#the-detailed-ground), whose environment it needs. The sea is not
 in them: that is Terrain3D's ocean mesh, with [a look of our own](#the-sea).
 
 - **The water has its vertices where the ground has them**, and goes on to the first
-  ones that are dry. So it always ends inside its banks. Only the middle of a lake has
-  larger triangles. The four lakes and ten rivers are 94 meshes, one for each
-  512 × 512 m with water in it, of 436,000 triangles together.
+  ones that are dry. So it always ends inside its banks. Only the middle of a lake and of a
+  large river has larger triangles, where that is at most 4 mm off. The four lakes and 40 rivers are
+  248 meshes, one for each 512 × 512 m with water in it, of 919,000 triangles together. With the ten
+  rivers before #303 they were 94, of 436,000 (16 MB).
+- **Where rivers meet and part there is one surface** (#304). Its level, its current, its metres to
+  the sea and its width go over from one river to the other, by how far a place lies in each.
 - **The build checks itself**, and writes nothing if something is wrong: no water
-  ends in the open, and every river has water at its level all along. After a new
+  ends in the open, there is no step in the water of a river of 40 m or more, and every river has
+  water at its level all along. After a new
   ground, build it again; the walk below says so when it is of another ground.
 - **To load it**, see [`built_water.gd`](../../tools/worldgen/built_water.gd): a
   `MeshInstance3D` for each mesh, and the settings of the sea. The water has no
@@ -845,16 +880,25 @@ in them: that is Terrain3D's ocean mesh, with [a look of our own](#the-sea).
   surface, square to it, to what one sees through it (#293). Measured in height it was
   nothing where a river climbs: there the bed that one sees through the water is higher
   than the water in front of it. It holds from under water too.
-- **A river becomes the sea** (#288). Over its last 55 m its white dies out and its
-  water takes the colour and the clearness of the sea's
+- **A river becomes the sea** (#288). Over its last 55 m, or 1.2 times its width if that is more, its
+  white dies out and its water takes the colour and the clearness of the sea's
   ([`sea_colour.gdshaderinc`](../../scenes/world/sea_colour.gdshaderinc), which both
   shaders use, with the depth right below it), and over the last 4 m it fades away over
-  the sea that lies under it.
+  the sea that lies under it. A river of more than 40 m fades over 0.6 m for each metre that it is
+  wider than that, in patches, so 36 m at 100 m (#304): over 4 m that was a line from bank to bank.
   Each vertex has the metres that its water still has to go, along the river, until it
-  is as low as the waves reach. That works for a steep river and for a flat one, where
+  is 3 cm above the sea. That works for a steep river and for a flat one, where
   the height above the sea would not. It is 0 wherever the water ends in the sea, so no
   edge of a mesh shows. The river keeps the sea covered until then, because the sea has
   a line of foam where the river's bed comes up out of it.
+- **The swell of the sea runs up into the river** (#304), whole where that is as low as the sea and
+  no more where it is 0.35 m higher. A large river has only centimetres to fall over its last
+  hundreds of metres. With a flat surface the waves of the sea came up through it there, or it
+  ended in a step. Now it is never lower than the sea, and the two become one surface. Its ripples
+  become those of the sea too ([`sea_ripples.gdshaderinc`](../../scenes/world/sea_ripples.gdshaderinc),
+  which both shaders use): seen from the side, the ripples decide how bright the water is.
+- **Nothing shows through deep water whose bed is lower than the sea** (#304): there the sea
+  lies in the bed, under the river, and its foam was a thin line through the middle of the river.
 
 ### The sea
 
@@ -925,7 +969,8 @@ it is lower than that surface.
 - **The sea has the waves that one sees.** The node keeps their time and gives it to
   `sea.gdshader`, because no script can read a shader's own `TIME`. The six waves are here and in
   [`sea_swell.gdshaderinc`](../../scenes/world/sea_swell.gdshaderinc); a test compares them.
-- **Where a river meets the sea** the higher of the two counts, as on the screen.
+- **Where a river meets the sea** the higher of the two counts, as on the screen, and the river
+  has a part of the sea's waves, as `water.gdshader` draws them.
 - **No water** in a hole in the ground. Past the last region the sea has no bottom. A dry
   hollow below the level of the sea does not exist: the build keeps all land above it, and
   the sea's mesh would fill it.
@@ -951,7 +996,7 @@ the camera is under, in what water, and how deep.
   also where it gets [colder](#the-sea): the script reads them from `sea_colour.gdshaderinc`. A
   lake is clearer the higher it lies, from greenish at the coast to blue-green in the
   mountains, and a river is muddy; those are the constants `TARN`, `POND` and `RIVER`. A river
-  becomes the sea over the same 55 m as on the surface.
+  becomes the sea over the same metres as on the surface.
 - **Darker with depth**, and so also when one looks down.
 - **The surface** shows the sky and the sun where one looks up steeply, and mirrors the water at
   a flat angle. Real water shows the sky only from 41° up, which the player's camera hardly

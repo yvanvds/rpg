@@ -18,6 +18,9 @@
 //   sooner: the sea has foam where the bed of the river comes up out of it. CUSTOM0 is how
 //   many metres it still has to go, which is 0 wherever the mesh ends in the sea; how wide the
 //   river is; and how deep the water is, below 0 where the ground is higher.
+// - The sea's swell runs up into it, the less the higher the river lies above the sea (#304).
+//   So the two become one surface: a large river is so flat that it has centimetres to fall
+//   over its last hundreds of metres, and the waves would come through it there.
 //
 // The meshes go on under the banks, so nothing has to fit to the centimetre. They are
 // drawn after the sea (render_priority in water_material.tres), which lies under the rivers near
@@ -27,6 +30,8 @@ render_mode cull_disabled, shadows_disabled, specular_schlick_ggx;
 
 #include "res://scenes/world/sea_colour.gdshaderinc"
 #include "res://scenes/world/ground_depth.gdshaderinc"
+#include "res://scenes/world/sea_swell.gdshaderinc"
+#include "res://scenes/world/sea_ripples.gdshaderinc"
 
 uniform vec3 deep_color : source_color = vec3(0.075, 0.16, 0.19);
 uniform vec3 shallow_color : source_color = vec3(0.2, 0.33, 0.32);
@@ -59,10 +64,17 @@ uniform float far_from : hint_range(0.0, 5000.0) = 200.0;
 uniform float far_at : hint_range(0.0, 5000.0) = 900.0;
 uniform float far_nearer : hint_range(0.0, 0.1) = 0.012;
 
-// Metres before the sea where a river begins to change, and where it begins to fade.
-// The fade is short, or the sea's line of foam on the bed shows from out at sea.
+// Metres before the sea where a river begins to change, or so many times its width for a wide
+// one, and where it begins to fade.
+// The fade of a small river is short, or the sea's line of foam on the bed shows from out at sea. That
+// of a wide one is long, or it is a line across the water.
 uniform float mouth_from : hint_range(1.0, 200.0) = 55.0;
+uniform float mouth_wide : hint_range(0.0, 5.0) = 1.2;
 uniform float mouth_fade : hint_range(1.0, 100.0) = 4.0;
+uniform float mouth_fade_wide : hint_range(0.0, 2.0) = 0.6;
+// The level of the sea, and how far above it its waves still move a river: more than they are high.
+uniform float sea_level = -10000.0;
+uniform float swell_reach : hint_range(0.05, 2.0) = 0.35;
 
 uniform sampler2D depth_texture : hint_depth_texture, repeat_disable, filter_nearest;
 uniform sampler2D screen_texture : hint_screen_texture, repeat_disable, filter_nearest;
@@ -70,13 +82,22 @@ uniform sampler2D screen_texture : hint_screen_texture, repeat_disable, filter_n
 varying vec3 world_place;
 varying vec3 world_normal;
 varying float to_sea;
+varying float wide;
 varying float deep;
 
 void vertex() {
 	world_place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_normal = NORMAL;
 	to_sea = CUSTOM0.x;
+	wide = CUSTOM0.y;
 	deep = CUSTOM0.z;
+	float above = (world_place.y - sea_level) / swell_reach;
+	if (above < 1.0) {
+		// It stays above the sea, whose waves are lower than swell_reach.
+		vec3 waves = swell_at(world_place.xz, 2.0) * swell_over(sea_level - ground_at(world_place.xz)) * min(1.0 - above, 1.0);
+		world_place.y += waves.z;
+		world_normal = normalize(world_normal - vec3(waves.x, 0.0, waves.y));
+	}
 	// Nearer along the line of sight: at the same place on the screen.
 	vec3 seen = (VIEW_MATRIX * vec4(world_place, 1.0)).xyz;
 	POSITION = PROJECTION_MATRIX * vec4(seen * (1.0 - far_nearer * smoothstep(far_from, far_at, length(seen))), 1.0);
@@ -107,28 +128,43 @@ void fragment() {
 	// Far away the ripples are smaller than a pixel.
 	float far = smoothstep(60.0, 900.0, -VERTEX.z);
 	vec2 bend = (noise.xy * 2.0 - 1.0) * ripple_strength * (1.0 + 0.4 * speed) * (1.0 - 0.8 * far);
-	NORMAL = normalize(mat3(VIEW_MATRIX) * normalize(world_normal + vec3(bend.x, 0.0, bend.y)));
 
 	float fast = clamp((speed - white_from) / (white_at - white_from), 0.0, 1.0);
 	// Over broad patches that stay where they are, as over boulders.
 	float patches = texture(ripples, world_place.xz / ripple_size * 0.23).x - 0.5;
 	// Not along a straight line across the river.
-	float river = smoothstep(0.0, mouth_from, to_sea * (1.0 + 1.5 * patches));
+	float river = smoothstep(0.0, max(mouth_from, mouth_wide * wide), to_sea * (1.0 + 1.5 * patches));
 	fast *= river;
+	vec3 normal = normalize(world_normal + vec3(bend.x, 0.0, bend.y));
+	float rough = mix(0.12, 0.35, far);
+	float gusts = 0.5;
+	float grain = max(length(dFdx(world_place.xz)), length(dFdy(world_place.xz)));
+	if (river < 1.0) {
+		// And its ripples become those of the sea.
+		gusts = sea_gusts(ripples, world_place.xz);
+		float strength = sea_strength(gusts);
+		vec2 slope = sea_ripples_at(ripples, world_place.xz, strength) - world_normal.xz / world_normal.y;
+		normal = normalize(mix(sea_normal(slope, strength, to_eye), normal, river));
+		rough = mix(sea_roughness(strength, grain), rough, river);
+	}
+	NORMAL = normalize(mat3(VIEW_MATRIX) * normal);
 	float white = 0.85 * smoothstep(0.3, 0.9, fast * 0.8 + (noise.x + noise.y - 1.0 + patches) * flecks * smoothstep(0.0, 0.1, fast));
 	float murk = 1.0 - exp(-3.0 * below / clear_depth);
 	// As the sea counts it, where it becomes the sea.
 	float sea = river < 1.0 ? sea_below(sea_depth(world_place.y - ground_at(world_place.xz), path, to_eye), path, to_eye) : below;
 	float cold = sea_cold(world_place.xz);
 	vec3 through = sea_through(sea, to_eye, cold);
-	vec3 water = mix(sea_water(sea, cold) * (1.0 - through), mix(shallow_color, deep_color, murk), river);
+	vec3 water = mix(sea_water(sea, cold) * mix(0.85, 1.15, gusts) * (1.0 - through), mix(shallow_color, deep_color, murk), river);
 	ALBEDO = mix(water, foam_color, white);
 	// The bed, as the sea shows its bottom.
 	EMISSION = textureLod(screen_texture, SCREEN_UV, 0.0).rgb * through * (1.0 - river) * (1.0 - white);
-	ALPHA = max(mix(1.0, mix(0.45, opacity, murk), river), white) * smoothstep(0.0, edge, below) * smoothstep(0.0, mouth_fade, to_sea);
+	float fade = max(mouth_fade, mouth_fade_wide * (wide - 40.0));
+	// The bed of a large river is lower than the sea far inland: then the sea lies in it, under the river.
+	float over_sea = smoothstep(1.0, 0.0, world_place.y - deep - sea_level);
+	ALPHA = max(mix(1.0, mix(0.45, mix(opacity, 1.0, over_sea), murk), river), white) * smoothstep(0.0, edge, below) * smoothstep(0.0, fade, to_sea * (1.0 + 1.5 * patches));
 	// Its own edge, from where the ground no longer gives it one.
 	float blur = max(fwidth(deep), 0.01);
 	ALPHA *= mix(1.0, smoothstep(-blur, blur, deep), smoothstep(0.5 * far_from, far_from, length(VERTEX)));
-	ROUGHNESS = mix(mix(0.12, 0.35, far), 0.9, white);
-	SPECULAR = mix(0.5, 0.1, white);
+	ROUGHNESS = mix(rough, 0.9, white);
+	SPECULAR = mix(mix(0.35, 0.5, river), 0.1, white);
 }

@@ -85,6 +85,11 @@ static func add_sea(terrain: Terrain3D, level: float, sun: DirectionalLight3D = 
 	water.terrain = terrain
 	water.sea_level = level
 	water.sea_material = terrain.ocean_material
+	# Where the rivers come to the sea they have its waves.
+	water.river_material = materials[1]
+	materials[1].set_shader_parameter("sea_level", level)
+	for number: String in ["swell", "swell_at_shore", "swell_whole_at"]:
+		materials[1].set_shader_parameter(number, terrain.ocean_material.get_shader_parameter(number))
 	terrain.add_child(water)
 	if sun != null:
 		terrain.add_child(UnderwaterView.create(water, sun))

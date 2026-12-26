@@ -38,18 +38,32 @@ SPRING, WIDE = 2.4, 0.0059
 DEEP, DEEPER = 0.15, 0.72
 # A river gets as wide as ships need over so many metres for each metre of width that it gains.
 SHIP_RUN = 14.0
+SHIP_FALL = 0.0055  # tangent: the most that it falls there
+GRADED = 100.0  # metres above the place where ships must stop from where on a river falls ever more gently
+# And going up from there it may fall more: how much this tangent grows by a metre, and from about how
+# many metres on that grows too, so that a source in the mountains, far up, stays where it is.
+STEEPENS, STEEPER = 0.0002, 200.0
+# Over how many times its width a river gets wider where another joins it, and narrower where an
+# arm leaves it: no notch in its bank.
+MEETS = 1.5
 # Metres along the river over which the water from the land beside it arrives, so that
 # the river does not widen all at once where there is no other river to see.
 SEEP = 300.0
 # On its way to the coast a river gets wider: (from so many times its width before the coast,
 # and so many times as wide there). The first is its last stretch, the second its mouth.
 MOUTH = ((5.0, 1.2), (2.4, 1.25))
+# Under the sea its bed goes on until the sea is deeper, but at most so many metres, and gets wider by so
+# much a metre: by the first over as many metres as it is wide, and by the second after that.
+UNDER_SEA, FAN = 900.0, (0.4, 0.1)
 
 SMOOTH = 45.0  # metres: how far the steps of the pixels are smoothed out
 # Bends, in metres: (how long, and how far they lead at most to the side). The first are
 # those of a river's valley. The second go by its width, within limits.
 VALLEY_BENDS = (750.0, 75.0)
-BENDS, BEND_LIMITS = (13.0, 0.17), (60.0, 1500.0)
+BENDS, BEND_LIMITS = (13.0, 0.22), (60.0, 1500.0)
+# How uneven they are: the longest are so many times as long as the middle ones, and the
+# smallest are this part as wide as the widest.
+UNEVEN = (2.0, 0.15)
 LEAST_ROOM = 480.0  # metres: a river has room for the bends of this length at least, however small it is
 # Tangents: a river that falls less than the first winds freely, and one that falls more than
 # the second only by the last number as much.
@@ -58,9 +72,18 @@ CALM = (0.012, 0.09, 0.4)
 LOWER, HIGHER = 1.0, 8.0
 CLEAR = 110.0  # metres from a fixed point that a river keeps
 SHORE = 70.0  # and from a lake and the coast, but where it begins or ends there
-COME_DOWN = 150.0  # metres over which a river comes down to the level of the sea or the river that it ends in
+# Where a river joins another it comes in at a slant, and an arm leaves so: over so many times the
+# other's width and its own, by this many degrees, and so much farther along the other, as a part of that.
+MEET_ROOM, INTO, SLANT = (0.9, 2.0), 28.0, 0.8
+COME_DOWN = 150.0  # metres, or as many times the width of the other as the next number, over which a river comes down to the level of the sea or the river that it ends in
+COME_DOWN_BESIDE = 1.8
 ROOM = 1.2  # how many times its width a wide river keeps from both
-TIGHTEST = (1.2, 9.0)  # the radius of its sharpest bend: by its width, and in metres
+SHARP = (0.3, 70.0)  # a bend is sharp when its radius is the width by this; over so many metres
+# The radius of its sharpest bend: by its width, and in metres; and by the width of a large river, between
+# which two widths it goes over into that.
+TIGHTEST, TIGHTEST_LARGE = (1.7, 9.0), (0.95, 30.0, 90.0)
+UNKINK = 14.0  # metres over which a large river is smoothed after that
+WIDE_BEND = 30.0  # metres: a river so many times as wide has bends that are made wider in steps of so many points
 
 
 def width_of(drained):
@@ -167,11 +190,14 @@ class _Water:
         """What a river has at each of its points, [places] metres from its source and at
         [cells] of its traced course, when each of the rivers in [joined] joins it that many
         metres from its source, and before any arm leaves it."""
+
         beside = np.interp(cells, np.arange(len(self.beside[river])), self.beside[river])
         # The mean over the last SEEP metres; before the source there is nothing.
         total = np.concatenate([[0.0], np.cumsum((beside[1:] + beside[:-1]) / 2 * np.diff(places))])
         seeped = (total - np.interp(places - SEEP, places, total, left=0.0)) / SEEP
-        return self.start(river) + seeped + sum(self.end(other) * (places >= at) for other, at in joined.items())
+        own = self.start(river) + seeped
+        return own + sum(self.end(other) * smoothstep((places - at) / (MEETS * width_of(np.interp(at, places, own) + self.end(other))))
+                         for other, at in joined.items())
 
     def sizes(self, river, cells, places, joined, leaving, first_width):
         """(What a river has at each of its points, its width there, and the share that its arms
@@ -182,7 +208,8 @@ class _Water:
         width = np.hypot(first_width, WIDE * np.sqrt(np.maximum(drained - drained[0], 0.0))) if river.arm_of else width_of(drained)
         if river.ships_at is not None:
             width = _for_ships(river, width, drained, places, _place(cells, river.ships_at))
-        return drained, width, 1.0 - sum(arm.feature["share"] * (places >= at) for arm, at in leaving.items())
+        gone = (arm.feature["share"] * smoothstep((places - at) / (MEETS * np.interp(at, places, width))) for arm, at in leaving.items())
+        return drained, width, 1.0 - sum(gone)
 
 
 def _place(cells, cell):
@@ -217,6 +244,15 @@ def _smoothed(values, metres):
 def fall_of(line):
     """The slope of the water at each point, as a tangent."""
     return np.maximum(_smoothed(-np.gradient(line[:, LEVEL], STEP), 50.0), 0.0)
+
+
+def bend_of(line):
+    """How much a river bends at each point, for its width: 1 in a sharp bend to the right, looking
+    along it, and -1 in one to the left. A bend counts a little farther on, where its bar lies."""
+    way = np.diff(line[:, :2], axis=0)
+    turn = np.unwrap(np.arctan2(way[:, 1], way[:, 0]))
+    curve = np.gradient(np.interp(np.arange(len(line)) - 0.5, np.arange(len(turn)), turn), STEP)
+    return np.clip(_smoothed(curve, SHARP[1]) * line[:, WIDTH] / SHARP[0], -1.0, 1.0)
 
 
 def _sideways(line):
@@ -302,11 +338,13 @@ def _wind(world, river, line, width, share):
     line = _bent(world, river, line, far * calm(line) * _noise(world, river, "valley", along / length) * _ends(line, length / 3),
                  np.full(len(line), far), wide(line))
     long = np.clip(BENDS[0] * wide(line), *BEND_LIMITS)
-    # No two bends are alike: neither as long nor as wide.
+    # No two bends are alike, or a brook is a zigzag: one is up to four times as long as another,
+    # some stretches hardly wind and others do so in wide loops, and small bends lie on large ones.
     waves = np.cumsum(STEP / long)
-    waves = np.cumsum(STEP / long * (1.0 + 0.45 * _noise(world, river, "length", waves / 1.7)))
-    size = 0.7 + 0.3 * _noise(world, river, "size", waves / 1.3)
-    offsets = BENDS[1] * long * calm(line) * size * np.sin(2 * np.pi * waves) * _ends(line, 40.0)
+    waves = np.cumsum(STEP / long * UNEVEN[0] ** _noise(world, river, "length", waves / 2.3))
+    size = UNEVEN[1] + (1.0 - UNEVEN[1]) * smoothstep(0.5 + 0.9 * _noise(world, river, "size", waves / 3.1))
+    shape = 0.8 * np.sin(2 * np.pi * waves + 1.5 * _noise(world, river, "skew", waves / 1.3)) + 0.7 * _noise(world, river, "small", waves / 0.55)
+    offsets = BENDS[1] * long * calm(line) * size * shape * _ends(line, 40.0)
     return _bent(world, river, line, offsets, BENDS[1] * np.maximum(long, LEAST_ROOM), wide(line))
 
 
@@ -319,14 +357,28 @@ def turns(line):
 def _without_corners(line, width):
     """[line] with every bend at least as wide as TIGHTEST has it."""
     for _ in range(400):
-        least = np.maximum(TIGHTEST[0] * width(line)[1:-1], TIGHTEST[1])
-        sharp = turns(line) * least > STEP
+        wide = width(line)[1:-1]
+        by_width = np.interp(wide, TIGHTEST_LARGE[1:], (TIGHTEST[0], TIGHTEST_LARGE[0]))
+        sharp = turns(line) * np.maximum(by_width * wide, TIGHTEST[1]) > STEP
         if not sharp.any():
             break
-        soft = np.convolve(np.pad(sharp, 1), np.ones(5), "same") > 0
-        soft[[0, -1]] = False
-        middle = (np.roll(line, 1, axis=0) + np.roll(line, -1, axis=0)) / 2
-        line = _resampled(np.where(soft[:, None], (line + middle) / 2, line))
+        # The bend of a wide river is so long that it has to give way as a whole.
+        far = np.unique([1, max(int(wide[sharp].max() / WIDE_BEND), 1)])
+        for apart in far[::-1]:
+            soft = np.convolve(np.pad(sharp, 1), np.ones(4 * apart + 1), "same") > 0
+            soft = np.convolve(soft, np.ones(apart) / apart, "same") if apart > 1 else soft.astype(float)
+            soft[[0, -1]] = 0.0
+            at = np.arange(len(line))
+            reach = np.minimum(np.minimum(at, at[::-1]), apart)
+            middle = (line[at - reach] + line[at + reach]) / 2
+            line = line + (middle - line) * soft[:, None] / 2
+        line = _resampled(line)
+    # What is left of a corner in a large river is a kink of one point.
+    large = smoothstep((width(line) - TIGHTEST_LARGE[1]) / (TIGHTEST_LARGE[2] - TIGHTEST_LARGE[1]))
+    if large.any():
+        for column in (0, 1):
+            line[:, column] += large * (_smoothed(line[:, column], UNKINK) - line[:, column])
+        line = _resampled(line)
     return line
 
 
@@ -359,17 +411,56 @@ def _traced(river, world):
     return np.array([[*world.place_of(cell), level, max(first + i, 0)] for i, (cell, level) in enumerate(zip(cells, levels))])
 
 
-def _cut_to(main, line, end):
-    """[line] from or to where it meets the river [main], and which point of that this is: at
-    its last point, or its first when [end] is 0."""
+def _cut_to(main, width, line, end):
+    """[line] from or to where it meets the river [main], which has this [width] at its points,
+    and which point of that this is: at its last point, or its first when [end] is 0."""
     if end == 0:
-        found, at = _cut_to(main, line[::-1], -1)
+        found, at = _cut_to(main, width, line[::-1], -1)
         return found[::-1], at
-    # It may meet the other river sooner than where it was going.
-    away = np.array([np.hypot(*(main[:, :2] - point[:2]).T).min() for point in line])
-    last = max(int(np.argmax(away < STEP)), 2)
+    # It ends as soon as it is in the water of the other river, which may be sooner than where it was going.
+    away = np.hypot(line[:, X, None] - main[:, X], line[:, Z, None] - main[:, Z])
+    inside = away.min(axis=1) < np.maximum(width[away.argmin(axis=1)] / 2, STEP)
+    last = max(int(np.argmax(inside)), 2)
     at = int(np.argmin(np.hypot(*(main[:, :2] - line[last, :2]).T)))
     return _resampled(np.concatenate([line[:last], [[*main[at, :2], *line[last, 2:]]]])), at
+
+
+def _slanting(main, line, at, room):
+    """[line], a river that ends at the point [at] of the river [main], coming in at a slant and
+    not square to it, over its last [room] metres: (that line, and the point where it ends now)."""
+    back = min(int(room / STEP), len(line) // 2)
+    if back < 2:
+        return line, at
+    first = len(line) - 1 - back
+    start, way = line[first, :2], line[first, :2] - line[max(first - 2, 0), :2]
+    way = way / max(np.hypot(*way), 1e-9)
+    t = np.linspace(0.0, 1.0, 2 * back + 1)[:, None]
+    side = np.sign(_side_of(main, line[first:first + 1])[0]) or 1.0
+    for slant in (SLANT, 0.75 * SLANT, 0.5 * SLANT, 0.25 * SLANT):
+        last = min(at + int(slant * back), len(main) - 3)
+        if last <= at:
+            break
+        end, with_it = main[last, :2], main[last + 2, :2] - main[last - 2, :2]
+        with_it = with_it / max(np.hypot(*with_it), 1e-9)
+        in_ = -side * np.array([-with_it[1], with_it[0]])
+        arrives = with_it * np.cos(np.radians(INTO)) + in_ * np.sin(np.radians(INTO))
+        reach = 0.4 * np.hypot(*(end - start))
+        curve = ((1 - t) ** 3 * start + 3 * (1 - t) ** 2 * t * (start + reach * way)
+                 + 3 * (1 - t) * t ** 2 * (end - reach * arrives) + t ** 3 * end)
+        # Never over to the other side and back.
+        if (side * _side_of(main, curve[:-2]) > 0).all():
+            rest = line[first, 2:] + (line[-1, 2:] - line[first, 2:]) * t
+            return _resampled(np.concatenate([line[:first], np.column_stack([curve, rest])])), last
+    return line, at
+
+
+def _side_of(main, places):
+    """How far each of [places] lies to the right of the river [main], in metres, below 0 to its left."""
+    to = places[:, None, :2] - main[None, :, :2]
+    nearest = np.hypot(to[..., 0], to[..., 1]).argmin(axis=1)
+    way = np.gradient(main[:, :2], axis=0)[nearest]
+    to = to[np.arange(len(places)), nearest]
+    return (way[:, 0] * to[:, 1] - way[:, 1] * to[:, 0]) / np.maximum(np.hypot(*way.T), 1e-9)
 
 
 def _lay(river, world, water, done):
@@ -403,7 +494,15 @@ def _lay(river, world, water, done):
         found, at = _without_corners(_wind(world, river, line, width, share), wide), 0.0
         for other, end in ((main, -1), (trunk, 0)):
             if other is not None:
-                found, at = _cut_to(other, found, end)
+                about = (river.joins or river.arm_of).about
+                across = np.interp(other[:, 3], np.arange(len(about)), about)
+                found, at = _cut_to(other, across, found, end)
+                room = MEET_ROOM[0] * across[at] + MEET_ROOM[1] * wide(found)[end]
+                if end == 0:  # An arm leaves as a river comes in, but the other way round.
+                    turned, at = _slanting(other[::-1], found[::-1], len(other) - 1 - at, room)
+                    found, at = turned[::-1], len(other) - 1 - at
+                else:
+                    found, at = _slanting(other, found, at, room)
                 found, at = _without_corners(found, wide), at * STEP
         if not crossings(found):
             break
@@ -434,9 +533,11 @@ def _level_out(world, found, lines, joins, widths, ships):
     """Brings the levels down to the ground on the new courses, and each river to that of
     what it ends in, so that none ever runs up. [joins] is the point of a river where another
     joins it, or leaves it as an arm; from the point [ships] on it falls gently."""
+    def end_of(river):
+        return world.sea_level if river.end == rivers.SEA else world.lake_levels[river.end]
+
     for river in found:
-        line = lines[river]
-        end = world.sea_level if river.end == rivers.SEA else world.lake_levels[river.end]
+        line, end = lines[river], end_of(river)
         on_land = _nearest(world, world.water, line[:, X], line[:, Z]) == 0
         ground = np.where(on_land, sample(world, world.height, line[:, X], line[:, Z]), np.inf)
         level = np.maximum(np.minimum.accumulate(np.minimum(line[:, LEVEL], ground)), end)
@@ -453,31 +554,59 @@ def _level_out(world, found, lines, joins, widths, ships):
         if river.joins:
             lower(river.joins, joins[river], line[-1, LEVEL])
 
+    # Which points of a river lie in the water of the one that it joins or leaves, and beside which of its points.
+    beside = {river: _in_water(lines[river], widths[river], lines[other], widths[other], joins[river], bool(river.arm_of))
+              for river in found for other in [river.joins or river.arm_of] if other}
     for river in found:
         if river.joins:
-            lower(river.joins, joins[river], lines[river][-1, LEVEL])
+            first, at = beside[river]
+            for point, level in zip(at, lines[river][first:, LEVEL].copy()):
+                lower(river.joins, point, level)
     for river, first in ships.items():
-        lines[river][first:, LEVEL] = _graded(lines[river][first:, LEVEL])
+        first = max(first - int(GRADED / STEP), 0)  # What is left of a rapid ends before the ships do.
+        level = lines[river][:, LEVEL]
+        level[first:] = _graded(level[first:])
+        # The most that it may have fallen by each point: so it goes over into what is steeper without a step.
+        up = STEP * np.maximum(first - np.arange(len(level)), 0)
+        fallen = np.cumsum(SHIP_FALL + STEEPENS * up * (1 + up / STEEPER)) * STEP
+        level[:] = np.minimum.accumulate((level + fallen)[::-1])[::-1] - fallen
     for river in found:
         if river.arm_of:
-            line, level = lines[river], lines[river.arm_of][joins[river], LEVEL]
-            line[:, LEVEL] = _graded(np.concatenate([[level], np.minimum(line[1:, LEVEL], level)]))
+            # It has the level of the river that it leaves, until it is out of the water of that.
+            line, (last, at) = lines[river], beside[river]
+            line[:last + 1, LEVEL] = lines[river.arm_of][at, LEVEL]
+            down = np.maximum(line[last, LEVEL] - SHIP_FALL * STEP * np.arange(len(line) - last), end_of(river))
+            line[last:, LEVEL] = np.maximum(_graded(np.minimum(line[last:, LEVEL], line[last, LEVEL])), down)
     for river in lines:  # A river that joins another comes after it.
         if river.joins:
             # In the water of the other river it is at the level of that, and it is down there before.
-            line, main, at = lines[river], lines[river.joins], joins[river]
-            away = np.hypot(line[:, X] - main[at, X], line[:, Z] - main[at, Z])
-            inside = away < widths[river.joins][at] / 2 + STEP
-            first = len(line) - int(np.argmin(inside[::-1])) if not inside.all() else 0
-            line[first:, LEVEL] = main[at, LEVEL]
-            _come_down(line, first, main[at, LEVEL], first)
+            line, (first, at) = lines[river], beside[river]
+            line[first:, LEVEL] = lines[river.joins][at, LEVEL]
+            _come_down(line, first, line[first, LEVEL], first, max(COME_DOWN, COME_DOWN_BESIDE * widths[river.joins][at[0]]))
 
 
-def _come_down(line, point, end, there):
+def _in_water(line, own, main, width, at, leaves):
+    """Of a river that joins the river [main] at its point [at], or [leaves] it there: (from
+    which of its points on some of its water lies in that, or up to which; and for each of
+    those points the one of [main] beside it). [own] and [width] are how wide the two are."""
+    reach = int((2 * width[at] + own.max()) / STEP) + 8
+    near = slice(max(at - reach, 0), at + reach + 1)
+    away = np.hypot(line[:, X, None] - main[near, X], line[:, Z, None] - main[near, Z])
+    beside = near.start + away.argmin(axis=1)
+    inside = away.min(axis=1) < (width[beside] + own) / 2 + STEP
+    if leaves:
+        last = int(np.argmin(inside)) - 1 if not inside.all() else len(line) - 1
+        return max(last, 0), np.maximum.accumulate(beside[:max(last, 0) + 1])
+    first = len(line) - int(np.argmin(inside[::-1])) if not inside.all() else 0
+    first = min(first, len(line) - 1)
+    return first, np.minimum(np.maximum.accumulate(beside[first:]), at)
+
+
+def _come_down(line, point, end, there, over=COME_DOWN):
     """Brings a river down to the level [end] over the last metres before its point [point], so
     that it is as low as that at the point [there]."""
-    back = max(point - int(COME_DOWN / STEP), 0)
-    slope = max(1.3 * (line[back, LEVEL] - end) / COME_DOWN, 0.01)
+    back = max(point - int(over / STEP), 0)
+    slope = max(1.3 * (line[back, LEVEL] - end) / over, 0.01)
     line[back:, LEVEL] = np.minimum(line[back:, LEVEL], end + slope * np.maximum((there - np.arange(back, len(line))) * STEP, 0.0))
 
 
@@ -504,7 +633,7 @@ def lay_all(world, found):
         if river.joins or river.arm_of:
             joins[river] = int(round(at / STEP))
         left.remove(river)
-    widths, full, ships = {}, {}, {}
+    widths, depths, full, ships = {}, {}, {}, {}
     for river, line in lines.items():
         places = _along(line)
         joined = {other: places[joins[other]] for other in found if other.joins is river}
@@ -515,14 +644,14 @@ def lay_all(world, found):
         if river.ships_at is not None:
             ships[river] = _place(line[:, 3], river.ships_at)
         if river.end == rivers.SEA and not river.joins:
-            line, width, river.drained = _opened(world, line, width, river.drained)
+            # Its mouth gets wider, and no deeper.
+            line, width, river.drained, depths[river] = _opened(world, line, width, river.drained)
             lines[river] = line
         widths[river] = width
     _level_out(world, found, lines, joins, widths, ships)
     for river in found:
         river.ships_from = ships.get(river)
-        width = widths[river]
-        river.line = np.column_stack([lines[river][:, :3], width, depth_of(width)])
+        river.line = np.column_stack([lines[river][:, :3], widths[river], depths.get(river, depth_of(widths[river]))])
 
 
 def points_of(line):
@@ -531,15 +660,32 @@ def points_of(line):
 
 
 def _opened(world, line, width, drained):
-    """The end of a river in the sea: it widens on its way to the coast, and goes on under
-    the sea for about its own width."""
-    more = max(int(np.ceil(width[-1] / STEP)), 2)
+    """(The points of a river that ends in the sea, its width there, what drains into it, and
+    its depth): it widens on its way to the coast, and its bed goes on under the sea, for its
+    own width at least, until the sea is as deep."""
     way = line[-1, :2] - line[-4, :2]
     way *= STEP / np.hypot(*way)
-    out = np.column_stack([line[-1, :2] + way * np.arange(1, more + 1)[:, None], np.tile(line[-1, 2:], (more, 1))])
+    # It turns away from the coast.
+    off, out = [_smoothed_shore(world, axis) for axis in (1, 0)], [line[-1, :2]]
+    for _ in range(int(UNDER_SEA / STEP)):
+        away = np.array([float(_nearest(world, layer, *out[-1][:, None])[0]) for layer in off])
+        way = 0.97 * way + 0.03 * STEP * away / max(np.hypot(*away), 1e-9)
+        way *= STEP / np.hypot(*way)
+        out.append(out[-1] + way)
+    out = np.array(out[1:])
+    deep = sample(world, world.height, out[:, 0], out[:, 1]) < world.sea_level - depth_of(width[-1]) - 0.3
+    more = max(int(np.argmax(deep)) if deep.any() else len(out), int(np.ceil(width[-1] / STEP)), 2)
+    out = np.column_stack([out[:more], np.tile(line[-1, 2:], (more, 1))])
     line = np.concatenate([line, out])
     width, drained = (np.concatenate([v, np.full(more, v[-1])]) for v in (width, drained))
     coast = _last(_nearest(world, world.water, line[:, X], line[:, Z]) == 0)
     left = (coast - np.arange(len(line))) * STEP / width[-1]
     more = np.prod([1.0 + (times - 1.0) * smoothstep(1.0 - left / long) for long, times in MOUTH], axis=0)
-    return line, width * (more + 0.4 * np.maximum(-left, 0.0)), drained
+    fan = FAN[0] * np.clip(-left, 0.0, 1.0) + FAN[1] * np.maximum(-left - 1.0, 0.0)
+    return line, width * (more + fan), drained, depth_of(width)
+
+
+def _smoothed_shore(world, axis):
+    """How fast the coast gets farther away along an [axis] of the map, about each pixel of the sea."""
+    out = -np.clip(world.shore, -4000.0, 4000.0)
+    return (np.roll(out, -8, axis) - np.roll(out, 8, axis)) / 16.0

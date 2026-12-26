@@ -25,6 +25,7 @@ render_mode cull_back, depth_draw_always, diffuse_burley, specular_schlick_ggx, 
 #include "res://scenes/world/sea_colour.gdshaderinc"
 #include "res://scenes/world/ground_depth.gdshaderinc"
 #include "res://scenes/world/sea_swell.gdshaderinc"
+#include "res://scenes/world/sea_ripples.gdshaderinc"
 #include "res://scenes/world/light_on_bed.gdshaderinc"
 
 uniform float sea_level = 0.0;
@@ -42,12 +43,7 @@ uniform float beyond_at : hint_range(1.0, 1000.0) = 160.0;
 group_uniforms;
 
 group_uniforms waves;
-// The part of it that is left at the beach, and the metres of depth where it is whole.
-uniform float swell_at_shore : hint_range(0.0, 1.0) = 0.5;
-uniform float swell_whole_at : hint_range(0.1, 20.0) = 4.0;
 uniform sampler2D ripples : filter_linear_mipmap_anisotropic, repeat_enable;
-uniform float ripple_strength : hint_range(0.0, 2.0) = 0.3;
-uniform float smoothest : hint_range(0.0, 1.0) = 0.21;
 group_uniforms;
 
 group_uniforms foam;
@@ -92,14 +88,9 @@ void vertex() {
 		vertex_fract * round((fract(place.xz * 0.25 * inv_scale) - 0.5) * 4.0);
 	place.xz -= shift * scale * vertex_lerp;
 
-	calm = mix(swell_at_shore, 1.0, smoothstep(0.0, swell_whole_at, sea_level - ground_at(place.xz)));
+	calm = swell_over(sea_level - ground_at(place.xz));
 	place.y = sea_level + calm * swell_at(place.xz, scale * (1.0 + vertex_lerp)).z;
 	VERTEX = (VIEW_MATRIX * vec4(place, 1.0)).xyz;
-}
-
-// The slope of a copy of the ripples that covers [size] metres and drifts by [drift] m/s.
-vec2 ripple(vec2 at, float size, vec2 drift) {
-	return texture(ripples, (at - drift * TIME) / size).xy * 2.0 - 1.0;
 }
 
 // Where what is behind the water at [uv] on the screen is, from the eye.
@@ -117,24 +108,11 @@ void fragment() {
 	float away = length(VERTEX);
 	vec3 to_eye = mat3(INV_VIEW_MATRIX) * VIEW;
 
-	// The wind is not the same everywhere: broad patches with more and with fewer ripples.
-	float gusts = clamp(0.5 + 1.2 * (texture(ripples, at / 410.0 + TIME * 0.002).x + texture(ripples, at.yx / 173.0 - TIME * 0.003).y - 1.0), 0.0, 1.0);
-	float strength = ripple_strength * mix(0.6, 1.25, gusts);
-	vec2 slope = 0.8 * (ripple(at, 23.0, vec2(1.1, 0.5)) + ripple(at.yx + 5.0, 17.0, vec2(-0.5, 0.9)).yx);
-	slope += 0.7 * (ripple(at + 3.0, 6.1, vec2(0.7, 0.1)) + ripple(at.yx, 4.7, vec2(0.45, -0.4)).yx);
-	slope += 0.5 * ripple(at, 1.7, vec2(0.3, 0.25));
-	slope = slope * strength + calm * swell_at(at, grain).xy;
-
-	// What a pixel cannot show of the ripples makes the water rougher.
-	float lost = smoothstep(0.02, 1.2, grain);
-	ROUGHNESS = sqrt(sqrt(pow(smoothest, 4.0) + 0.25 * strength * strength * lost));
-	// Of waves seen from the side, one sees mostly the slopes that face the eye.
-	vec3 normal = normalize(vec3(-slope.x, 1.0, -slope.y) + vec3(to_eye.x, 0.0, to_eye.z) * strength * 0.3 * smoothstep(0.3, 0.0, to_eye.y));
-	// What it mirrors is the sky, never what is under the water.
-	vec3 mirror = reflect(-to_eye, normal);
-	mirror.y = max(mirror.y, 0.03);
-	normal = normalize(normalize(mirror) + to_eye);
-	NORMAL = normalize(mat3(VIEW_MATRIX) * normal);
+	float gusts = sea_gusts(ripples, at);
+	float strength = sea_strength(gusts);
+	vec2 slope = sea_ripples_at(ripples, at, strength) + calm * swell_at(at, grain).xy;
+	ROUGHNESS = sea_roughness(strength, grain);
+	NORMAL = normalize(mat3(VIEW_MATRIX) * sea_normal(slope, strength, to_eye));
 	float mirrored = 0.02 + 0.98 * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 5.0);
 
 	// The bottom, straight behind the water and where the ripples bend the view to.

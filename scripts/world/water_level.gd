@@ -25,6 +25,9 @@ const WAVES: Array[Vector4] = [
 	Vector4(0.80, 0.60, 47.0, 0.085), Vector4(0.98, -0.20, 31.0, 0.07), Vector4(0.28, 0.96, 23.0, 0.055),
 	Vector4(0.60, -0.80, 17.0, 0.04), Vector4(-0.45, 0.89, 12.5, 0.03), Vector4(0.91, 0.42, 9.3, 0.02),
 ]
+## Metres above the sea up to where its waves run up a river, as in water.gdshader (swell_reach):
+## the less, the higher the river lies.
+const SWELL_REACH := 0.35
 ## The numbers in ARRAY_CUSTOM0 for each vertex.
 const COURSE := 3
 ## Higher than any water.
@@ -47,7 +50,7 @@ class Water:
 	var current := Vector3.ZERO
 	## Which way its surface faces, without waves: straight up but for a river that falls.
 	var normal := Vector3.UP
-	## The part of the sea's swell that it has here: none but in the sea.
+	## The part of the sea's swell that it has here: none but in the sea and where a river comes to it.
 	var waves := 0.0
 	## The metres that a river still has to go to the sea; 0 in the sea.
 	var to_sea := INF
@@ -79,6 +82,8 @@ var terrain: Terrain3D
 var sea_level := NAN
 ## The sea's look, whose waves this moves; null for a sea without waves.
 var sea_material: ShaderMaterial
+## The look of the lakes and rivers, whose mouths have the same waves; or null.
+var river_material: ShaderMaterial
 ## Seconds that the waves have run. They go on by the physics, as those who swim in them do, and
 ## outside a physics step this is the time that the frame shows: between the last two steps (#354).
 var time := 0.0
@@ -105,8 +110,9 @@ func _process(_delta: float) -> void:
 	time = _stepped
 	if is_inside_tree() and get_tree().physics_interpolation:
 		time -= _step * (1.0 - Engine.get_physics_interpolation_fraction())
-	if sea_material != null:
-		sea_material.set_shader_parameter("swell_time", time)
+	for material: ShaderMaterial in [sea_material, river_material]:
+		if material != null:
+			material.set_shader_parameter("swell_time", time)
 
 
 ## Adds a mesh of a lake or a river: its place, its bounds, and the arrays of a surface,
@@ -132,6 +138,10 @@ func add_mesh(at: Vector3, bounds: AABB, arrays: Array) -> void:
 func at(place: Vector3) -> Water:
 	var ground := ground_at(place)
 	var found := _fresh(place)
+	if found != null and found.level < sea_level + SWELL_REACH:
+		var share := minf(1.0 - (found.level - sea_level) / SWELL_REACH, 1.0)
+		found.surface += share * swell_at(place, ground)
+		found.waves = share * calm_at(ground)
 	var sea := _sea(place, ground)
 	# Where a river comes to the sea the higher one is seen.
 	if found == null or (sea != null and sea.surface > found.surface):
@@ -160,7 +170,7 @@ func ground_at(place: Vector3) -> float:
 	return height
 
 
-## The part of the swell that the sea has over a bed at [param ground]: calm of sea.gdshader.
+## The part of the swell that the sea has over a bed at [param ground]: swell_over() of sea_swell.gdshaderinc.
 func calm_at(ground: float) -> float:
 	if sea_material == null:
 		return 0.0
@@ -170,8 +180,7 @@ func calm_at(ground: float) -> float:
 
 
 ## How much higher than its level the sea is at [param place], over a bed at
-## [param ground]: calm of sea.gdshader and swell_at() of sea_swell.gdshaderinc, near the
-## camera.
+## [param ground]: swell_over() and swell_at() of sea_swell.gdshaderinc, near the camera.
 func swell_at(place: Vector3, ground: float) -> float:
 	if sea_material == null:
 		return 0.0

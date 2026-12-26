@@ -9,8 +9,8 @@ The built world is output: no gate and no CI run builds or measures it. Run this
 after a change to data/world/layout.json, before committing it. It needs numpy,
 and reads the layers and map.json in world_build/ (or --world). It checks that
 
-- every river runs down, on the ground, without a gap, to the river it joins, a
-  lake or the sea;
+- every river runs down, on the ground and not deep in it, without a gap, to the river it
+  joins, a lake or the sea;
 - no river crosses itself or another, or runs through a fixed point;
 - a river for ships is wide and deep enough for them from where they can sail it to the sea,
   without a narrow place, and falls gently;
@@ -39,7 +39,9 @@ LAYERS = ("height", "land", "biome", "water", "feature")
 SHIPS, SHIPS_FALL = (100.0, 4.0), 0.006
 ROUND_MEETING = 3.0  # how many times the width of the wider river two rivers run side by side where they meet
 DELTA_ARMS = 3  # with the river itself
-CARRIED = 0.04  # how far width times depth may be off where an arm leaves
+NARROWS = 2.2  # how many times its width a river goes on where an arm leaves it until it is as narrow as it gets
+CARRIED = 0.04  # how far width times depth may be off there
+DEEPEST_CUT = 30.0  # metres that a river may lie below the ground of the coarse map
 FIXED_CLEAR = 40.0  # metres of dry ground between a river and a fixed point, at least
 
 try:
@@ -84,11 +86,19 @@ def check_rivers(world):
         steps = list(zip(points, points[1:]))
         uphill = sum(b[2] > a[2] for a, b in steps)
         gaps = sum(math.dist(a[:2], b[:2]) > world.facts["pixel"] * 1.5 for a, b in steps)
-        # A lake's height is its bed. Between two pixels the ground is that of neither.
-        above = sum(level > world.highest_near(x, z) + 0.01 for x, z, level, *_ in points if world.water(x, z) == "river")
+        # A lake's height is its bed. Between two pixels the ground is that of neither. And an arm that is still in
+        # the water of its river has the level of that, which is checked itself.
+        own = points
+        if river["arm_of"] in rivers:
+            main = np.array(rivers[river["arm_of"]]["points"])
+            away = [np.hypot(*(main[:, :2] - point[:2]).T) - main[:, 3] / 2 for point in points]
+            own = [point for point, to_main in zip(points, away) if to_main.min() > 0]
+        above = sum(level > world.highest_near(x, z) + 0.01 for x, z, level, *_ in own if world.water(x, z) == "river")
         for count, what in ((uphill, "runs uphill"), (gaps, "has a gap"), (above, "runs above the ground")):
             if count:
                 yield f"river \"{name}\": it {what} at {count} points"
+        if river["deepest_cut"] > DEEPEST_CUT:
+            yield f"river \"{name}\": it lies in a cut of {river['deepest_cut']:.0f} m"
         x, z = points[-1][:2]
         end = world.water(x, z)
         if river["joins"]:
@@ -187,31 +197,45 @@ def check_ships(world):
             yield f"{where} do not get to the sea"
 
 
+def arms_of(river, rivers):
+    """The arms of a river of map.json, in their order: (the point of the river where the arm
+    leaves it, the one by which it has got narrower for that, the arm)."""
+    points, arms = np.array(river["points"]), []
+    for arm in rivers:
+        if arm["arm_of"] == river["id"]:
+            at = int(np.hypot(*(points[:, :2] - arm["points"][0][:2]).T).argmin())
+            along = np.cumsum(np.hypot(*np.diff(points[at:, :2], axis=0).T))
+            arms.append((at, at + int(np.searchsorted(along, NARROWS * points[at, 3])) + 1, arm))
+    return sorted(arms, key=lambda entry: entry[0])
+
+
 def check_sizes(world):
     """No river gets narrower on its way, but where an arm leaves it, and there none of its water is lost."""
     for river in world.facts["rivers"]:
         points = np.array(river["points"])
-        arms = {}
-        for arm in world.facts["rivers"]:
-            if arm["arm_of"] == river["id"]:
-                away = np.hypot(*(points[:, :2] - arm["points"][0][:2]).T)
-                if away.min() > 1.0:
-                    yield f"river \"{arm['id']}\": it does not begin in {river['id']}, which it is an arm of"
-                else:
-                    arms.setdefault(int(away.argmin()), []).append(arm)
+        water = points[:, 3] * points[:, 4]
+        arms = arms_of(river, world.facts["rivers"])
+        for at, _, arm in arms:
+            if math.dist(points[at, :2], arm["points"][0][:2]) > 1.0:
+                yield f"river \"{arm['id']}\": it does not begin in {river['id']}, which it is an arm of"
         for i in np.flatnonzero(np.diff(points[:, 3]) < 0):
-            if i + 1 not in arms:
+            if not any(first <= i + 1 <= last for first, last, _ in arms):
                 yield f"river \"{river['id']}\": it gets narrower at ({points[i, 0]:.0f}, {points[i, 1]:.0f})"
-        for i, there in arms.items():
-            had = points[max(i - 1, 0), 3] * points[max(i - 1, 0), 4]
-            carried = points[i, 3] * points[i, 4] + sum(arm["points"][0][3] * arm["points"][0][4] for arm in there)
-            if abs(carried / had - 1.0) > CARRIED:
-                yield (f"river \"{river['id']}\": where {' and '.join(arm['id'] for arm in there)} leaves it, "
-                       f"they carry {100 * carried / had:.0f}% of what it had")
-        if arms and river["ends_in"] == "sea":
-            reach = [arm["id"] for there in arms.values() for arm in there if arm["ends_in"] == "sea" and not arm["joins"]]
-            if len(reach) + 1 < DELTA_ARMS:
-                yield f"river \"{river['id']}\": its delta has {len(reach) + 1} arms that reach the sea, not {DELTA_ARMS} or more"
+                break
+        while arms:
+            # Those that leave it before it has narrowed for the one before count together.
+            there = [arms.pop(0)]
+            while arms and arms[0][0] <= max(last for _, last, _ in there):
+                there.append(arms.pop(0))
+            first, last = there[0][0], min(max(last for _, last, _ in there), len(points) - 1)
+            carried = water[last] + sum(arm["points"][0][3] * arm["points"][0][4] for *_, arm in there)
+            if abs(carried / water[max(first - 1, 0)] - 1.0) > CARRIED:
+                verb = "leaves" if len(there) == 1 else "leave"
+                yield (f"river \"{river['id']}\": where {' and '.join(arm['id'] for *_, arm in there)} {verb} it, "
+                       f"they carry {100 * carried / water[max(first - 1, 0)]:.0f}% of what it had")
+        reach = [arm["id"] for arm in world.facts["rivers"] if arm["arm_of"] == river["id"] and arm["ends_in"] == "sea" and not arm["joins"]]
+        if reach and river["ends_in"] == "sea" and len(reach) + 1 < DELTA_ARMS:
+            yield f"river \"{river['id']}\": its delta has {len(reach) + 1} arms that reach the sea, not {DELTA_ARMS} or more"
 
 
 def check_places(world):

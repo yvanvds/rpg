@@ -148,9 +148,10 @@ def is_near(points, x0, z0, pixel, count, reach):
 def along_line(points, x0, z0, pixel, count, reach):
     """For the pixels of a grid: (metres to the nearest place on the line
     through [points], infinity beyond [reach]; and, as a last axis, all the values that the
-    points have there after their x and z)."""
+    points have there after their x and z, and last how far to the right of the line the pixel
+    lies, looking along it: 1 straight to the right, and -1 to the left)."""
     more = points.shape[1] - 2
-    distance, values = np.full((count, count), np.inf), np.zeros((count, count, more))
+    distance, values = np.full((count, count), np.inf), np.zeros((count, count, more + 1))
     for i in range(len(points) - 1):
         a, b = points[i], points[i + 1]
         c0 = max(int(np.floor((min(a[0], b[0]) - reach - x0) / pixel)), 0)
@@ -170,6 +171,7 @@ def along_line(points, x0, z0, pixel, count, reach):
                     distance[r, c] = d
                     for k in range(more):
                         values[r, c, k] = a[2 + k] + t * (b[2 + k] - a[2 + k])
+                    values[r, c, more] = (dx * oz - dz * ox) / max(np.sqrt(length) * d, 1e-9)
     return distance, values
 
 

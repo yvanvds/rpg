@@ -21,6 +21,8 @@ const UNDER_BED := 0.5
 const TURN_SEC := 0.6
 ## Metres before the sea where a river begins to become it: mouth_from of water.gdshader.
 const MOUTH := 55.0
+## Or over so many times its width, for a wide one (mouth_wide there).
+const MOUTH_WIDE := 1.2
 const MOTES := 500
 
 ## The colour that each water scatters, and what a metre of it takes of the light: red, green,
@@ -174,7 +176,7 @@ func look_of(of: WaterLevel.Water, south: float) -> Dictionary:
 	if of.kind == WaterLevel.LAKE:
 		var clear := smoothstep(0.0, CLEAR_FROM, of.level - (water.sea_level if is_finite(water.sea_level) else 0.0))
 		return _between(POND, TARN, clear)
-	var salt := 1.0 if of.kind == WaterLevel.SEA else 1.0 - smoothstep(0.0, MOUTH, of.to_sea)
+	var salt := 1.0 if of.kind == WaterLevel.SEA else 1.0 - smoothstep(0.0, maxf(MOUTH, MOUTH_WIDE * of.width), of.to_sea)
 	return _between(RIVER, _look_of_sea(of.depth(), south), salt) if salt > 0.0 else RIVER.duplicate()
 
 

@@ -45,6 +45,9 @@ ROLLING = 75.0  # metres: the relief of open land
 DUNES = 16.0  # metres: the relief of a desert
 # Metres inside the edge of a marsh over which the ground comes down to it, and its own relief.
 MARSH_FADE, MARSH_ROLL = 350.0, 1.2
+# The sea off a marsh is shallow, for the mud that its river brings: so deep at its shore, and so much
+# deeper a metre out; its shoals and hollows are so high, in metres; and it ends this far from the marsh.
+FLATS, FLATS_END = (0.3, 0.0045, 0.8), 380.0
 
 NO_WATER, SEA, LAKE, RIVER = 0, 1, 2, 3
 WATER = ["none", "sea", "lake", "river"]
@@ -198,12 +201,22 @@ class World:
         peaks *= swell * (0.3 + 0.7 * ridged(x, z, seed, "mountains", 1500.0, 7))
         fade = smoothstep(shore / SHORE)
         marshes = self._marshes()
+        self.marsh = np.max([np.zeros_like(x), *(share for share, _ in marshes)], axis=0)  # how much each pixel is in one
         height = self._cut(base + (rolling + dunes + hills + peaks) * fade + self.sea_level, marshes)
         # Metres that the ranges add, after the cuts: the erosion lifts them (erode.py).
         self.ranges = np.where(self.land, height - self._cut(base + (rolling + dunes + hills) * fade + self.sea_level, marshes), 0.0)
-        lowest_land, highest_sea = self.sea_level + 0.5, self.sea_level - 0.5
-        self.height = np.where(self.land, np.maximum(height, lowest_land),
-                               np.minimum(self.sea_level - SEA_DEPTH * _rise(-shore / SEA_FALL), highest_sea))
+        lowest_land = self.sea_level + 0.5
+        depth = np.maximum(SEA_DEPTH * _rise(-shore / SEA_FALL), 0.5)
+        self.height = np.where(self.land, np.maximum(height, lowest_land), self.sea_level - self._flats(depth))
+
+    def _flats(self, depth):
+        """The [depth] of the sea, less of it off a marsh: mud flats and shoals."""
+        for feature in of_type(self.layout, "marsh"):
+            share = smoothstep(1.0 + self._inside(feature, FLATS_END) / FLATS_END)
+            shoals = 0.5 + 0.9 * fractal(self.x, self.z, self.seed, "shoals", 210.0, 3)
+            flat = FLATS[0] + FLATS[1] * np.maximum(-self.shore, 0.0) + FLATS[2] * np.clip(shoals, 0.0, 1.0)
+            depth = depth + (np.minimum(flat, depth) - depth) * share
+        return depth
 
     def _marshes(self):
         """Of each marsh: (how much each pixel is in it, 0 to 1; how high the ground is there)."""

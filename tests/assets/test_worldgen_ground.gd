@@ -100,18 +100,6 @@ func _height_at(tiles: Dictionary, x: float, z: float) -> float:
 	return tiles[tile][(row - at.y * (SIDE - 1)) * SIDE + column - at.x * (SIDE - 1)]
 
 
-## It says so when it cannot build the rivers of a layout, and builds nothing.
-func test_it_refuses_a_river_for_ships_and_its_arms() -> void:
-	if not _has_environment():
-		return
-	var result := _build("ships", [], ProjectSettings.globalize_path("res://tests/fixtures/worldgen/ship_river.json"))
-	assert_eq(result[0], 1, result[1])
-	for problem: String in ["river \"main\": the detailed ground cannot have a river for ships yet",
-			"river \"west_arm\": the detailed ground cannot have an arm of a river yet"]:
-		assert_string_contains(result[1], problem)
-	assert_false(DirAccess.dir_exists_absolute(_scratch("ships")), "it writes nothing")
-
-
 func test_neighbours_have_the_same_heights_on_their_common_edge() -> void:
 	if not _has_environment() or not _island():
 		return
