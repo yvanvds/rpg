@@ -14,7 +14,7 @@ sys.path.insert(0, sys.argv[1])
 import numpy as np, build_regions, grids, paint, streams, tiles
 SIZE, BIOMES = 1024.0, ['sea', 'lake', 'grassland', 'plains', 'heath', 'forest', 'desert', 'rock', 'snow', 'marsh']
 
-def world(name, height, wet=lambda x, z: 0.0 * x, biome=lambda x, z: 0 * x + 2, rock_above=2000.0, snow_above=3000.0):
+def world(name, height, wet=lambda x, z: 0.0 * x, biome=lambda x, z: 0 * x + 2, rock_above=2000.0, snow_above=3000.0, roads=()):
     folder = os.path.join(sys.argv[2], name)
     os.makedirs(os.path.join(folder, 'ground'))
     coarse = np.meshgrid(*[np.arange(64) * 16.0 - 504.0] * 2)
@@ -25,8 +25,10 @@ def world(name, height, wet=lambda x, z: 0.0 * x, biome=lambda x, z: 0 * x + 2, 
     import courses
     json.dump({'river_columns': courses.COLUMNS, 'rivers': [], 'lakes': [], 'streams': []}, open(os.path.join(folder, 'ground', 'water.json'), 'w'))
     np.save(os.path.join(folder, 'ground', 'streams.npy'), np.zeros((0, len(streams.COLUMNS)), np.float32))
-    np.save(os.path.join(folder, 'ground', 'roads.npy'), np.zeros((0, 4), np.float32))
-    json.dump({'roads': []}, open(os.path.join(folder, 'ground', 'roads.json'), 'w'))
+    # Each (its surface, its width, z), straight from the west to the east.
+    lines = [np.column_stack([np.arange(-500.0, 501.0, 2.0), np.full(501, z), np.full(501, 100.0), np.full(501, wide)]) for _, wide, z in roads]
+    np.save(os.path.join(folder, 'ground', 'roads.npy'), np.concatenate([*lines, np.zeros((0, 4))]).astype(np.float32))
+    json.dump({'roads': [{'surface': surface, 'first': 501 * i, 'count': 501} for i, (surface, _, _) in enumerate(roads)]}, open(os.path.join(folder, 'ground', 'roads.json'), 'w'))
     ground = tiles.Tiles(os.path.join(folder, 'ground'), SIZE, 512.0, 2.0)
     for tile in ground.names():
         x, z = ground.grid(tile).places()
@@ -41,7 +43,7 @@ def world(name, height, wet=lambda x, z: 0.0 * x, biome=lambda x, z: 0 * x + 2, 
 def painted(painter, grid=grids.Grid(-512.0, -512.0, 2.0, 512)):
     return painter.paint(grid, build_regions.ground_at(grid.grown(painter.margin)))
 
-def at(painter, **places):
+def at(painter, few=1000, **places):
     '''Name -> {ground: its share, damp, loose, stones: -1 to 1} of the places for which it says so.'''
     control, colour = painted(painter)
     x, z = grids.Grid(-512.0, -512.0, 2.0, 512).places()
@@ -49,7 +51,7 @@ def at(painter, **places):
     found = {}
     for name, where in places.items():
         here = where(x, z)
-        assert here.sum() > 1000, name
+        assert here.sum() > few, name
         found[name] = {ground: float((((control >> np.uint32(27)) == i) * (1 - over) + ((control >> np.uint32(22) & np.uint32(31)) == i) * over)[here].mean())
                        for i, ground in enumerate(paint.GROUNDS)}
         found[name]['damp'] = float(colour[..., 3][here].mean() / 127.5 - 1)
@@ -75,6 +77,10 @@ bands = {str(h): (lambda x, z, h=h: np.abs(300 + 0.4 * x - h) < 10) for h in ran
 found['rises'] = at(rises, **bands)
 wood = world('wood', level, biome=lambda x, z: np.where(x < 0, 5, 2))
 found['wood'] = at(wood, deep=lambda x, z: x < -300, edge=lambda x, z: np.abs(x + 20) < 40, open=lambda x, z: x > 300)
+dry_roads = world('dry_roads', level, biome=lambda x, z: np.where(x < 0, 2, 6), roads=[('earth', 3.8, -200.0), ('track', 2.3, 0.0), ('trail', 2.0, 200.0)])
+on = {name: (lambda x, z, at=at, side=side: (np.abs(z - at) < 3) & (side * x > 200) & (np.abs(x) < 490))
+      for name, at, side in [('earth_grass', -200, -1), ('earth_desert', -200, 1), ('track_grass', 0, -1), ('track_desert', 0, 1), ('trail_desert', 200, 1)]}
+found['dry_roads'] = at(dry_roads, few=100, **on)
 
 # A place is painted the same whatever part of the ground it is asked for with.
 def whole_and_parts(painter):
@@ -86,7 +92,7 @@ def whole_and_parts(painter):
             if not np.array_equal(one[row:row + count, column:column + count], other):
                 return f'the part at {left}, {top} is different'
     return 'same'
-found['parts'] = [whole_and_parts(cliff), whole_and_parts(wood)]
+found['parts'] = [whole_and_parts(cliff), whole_and_parts(wood), whole_and_parts(dry_roads)]
 
 import causes
 settings = json.load(open(causes.SETTINGS))
@@ -213,10 +219,25 @@ func test_leaves_lie_deep_in_a_wood_and_thin_at_its_edge() -> void:
 	_more("grassland", "edge", "deep", here, 0.1)
 
 
+## A road and a goblin track from a meadow into the desert (#397). A trail has no ground of its own there.
+func test_a_road_is_of_dry_sand_in_the_desert_and_as_ever_elsewhere() -> void:
+	if not _is_painted():
+		return
+	var here: Dictionary = _found.dry_roads
+	for one: Array in [["earth", "road", "desert_road"], ["track", "track", "desert_track"]]:
+		var grass: Dictionary = here[one[0] + "_grass"]
+		var desert: Dictionary = here[one[0] + "_desert"]
+		assert_almost_eq(grass[one[1]], 0.5, 0.01, "%s in a meadow, half of what is painted there" % one[1])
+		assert_eq(grass[one[2]], 0.0)
+		assert_almost_eq(desert[one[2]], 0.5, 0.01, "%s in the desert" % one[2])
+		assert_eq(desert[one[1]], 0.0)
+	assert_almost_eq(here.trail_desert.trail, 0.5, 0.01)
+
+
 func test_what_is_painted_depends_on_the_place_only() -> void:
 	if not _is_painted():
 		return
-	assert_eq(_found.parts, ["same", "same"])
+	assert_eq(_found.parts, ["same", "same", "same"])
 
 
 func test_a_setting_for_a_ground_that_is_not_there_is_refused() -> void:

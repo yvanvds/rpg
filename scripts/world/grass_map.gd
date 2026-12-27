@@ -3,7 +3,7 @@ extends RefCounted
 ## Where the grass of the open world stands, how high it is, how damp its ground is, and where
 ## flowers grow (#283, #330; docs/design/world-building.md, "The grass"): the rules, worked out for
 ## each vertex of the ground, 2 m apart, in a square window that moves along with the camera.
-## [GrassField] draws the grass from it, and needs no other maps.
+## [GrassField] draws the grass from it, and [StrewnField] what lies on the ground; they need no other maps.
 ##
 ## The land decides: grass stands on the grounds whose "grass" in data/world/ground_mix.json says
 ## so, not on steep slopes and not in or right beside water. How damp a place is it does not work out: that, and
@@ -42,10 +42,16 @@ var growth := PackedByteArray()
 ## Four bytes for each: the numbers of the two grounds that are painted there, how much there is of the
 ## second, and 1 where either has grass in tufts, or there may be some by the water.
 var grounds := PackedByteArray()
-## Two floats for each: the place across the water (NO_WATER), and how much more turf the causes lay there than there is
-## without them, as the ground's shader counts it. The first is right between vertices too: grass stands up to the edge
+## Four floats for each: the place across the water (NO_WATER), how much more turf the causes lay there than there is
+## without them, as the ground's shader counts it, the place across a road (NO_ROAD), and metres from the middle of the road
+## that is painted there to its edge, or 0. The first is right between vertices too: grass stands up to the edge
 ## of a brook that is narrower than they are apart.
 var lies := PackedFloat32Array()
+## Four bytes for each, for what lies on the ground ([StrewnField]): 255 where something may, which is not in nor by water nor at
+## a hole; how many stones the ground has there, halfway where no cause says anything; and twice nothing.
+var gathers := PackedByteArray()
+## The level of the sea, or far below everything.
+var sea_level := -1e6
 ## Metres from vertex to vertex.
 var spacing := 2.0
 ## Which blocks are to be worked out still.
@@ -61,6 +67,8 @@ var _by_water := PackedByteArray()
 var _turf := PackedVector3Array()
 ## Whether a ground lies only in the water (GroundMix, "bed").
 var _beds := PackedByteArray()
+## Metres above the sea from which on the tufts of a ground stand, and where there are all of them.
+var _above := PackedVector2Array()
 ## Metres from the middle of a road to its edge, of each ground; 0 for what is none.
 var _roads := PackedFloat32Array()
 var _patches := FastNoiseLite.new()
@@ -82,6 +90,8 @@ const NOWHERE := Vector2i(1 << 30, 1 << 30)
 func _init(terrain: Terrain3D, water: WaterLevel, random_seed := 1, mix := GroundMix.read()) -> void:
 	_terrain = terrain
 	_water = water
+	if water != null and is_finite(water.sea_level):
+		sea_level = water.sea_level
 	spacing = terrain.vertex_spacing
 	for id: String in GroundMix.grounds(mix):
 		var amount: float = mix.painted[id].get("grass", 0.0)
@@ -90,11 +100,14 @@ func _init(terrain: Terrain3D, water: WaterLevel, random_seed := 1, mix := Groun
 		_tufts.append(int(amount > 0.0 and not covers))
 		_by_water.append(int(covers and not mix.painted[id].get("by_water", "").is_empty()))
 		_beds.append(int(mix.painted[id].get("bed", 0.0) > 0.0))
+		var above: Array = mix.get("tufts", {}).get(mix.painted[id].get("tufts", ""), {}).get("above", GroundMix.TUFTS.above)
+		_above.append(Vector2(above[0], above[1]))
 	_grass.resize(GroundMix.MAX_PAINTED)
 	_tufts.resize(GroundMix.MAX_PAINTED)
 	_by_water.resize(GroundMix.MAX_PAINTED)
 	_turf = GroundMix.turf_by_causes(mix)
 	_beds.resize(GroundMix.MAX_PAINTED)
+	_above.resize(GroundMix.MAX_PAINTED)
 	_roads = GroundMix.roads(mix)
 	for noise: Array in [[_patches, 21.0, 3], [_regions, 140.0, 2], [_flowers, 26.0, 3]]:
 		noise[0].seed = random_seed * 3 + noise[2]
@@ -104,9 +117,11 @@ func _init(terrain: Terrain3D, water: WaterLevel, random_seed := 1, mix := Groun
 	land.resize(SIZE * SIZE * 4)
 	growth.resize(SIZE * SIZE * 4)
 	grounds.resize(SIZE * SIZE * 4)
-	lies.resize(SIZE * SIZE * 2)
+	lies.resize(SIZE * SIZE * 4)
+	gathers.resize(SIZE * SIZE * 4)
 	for i in SIZE * SIZE:
-		lies[2 * i] = NO_WATER
+		lies[4 * i] = NO_WATER
+		lies[4 * i + 2] = NO_ROAD
 	_blocks.resize(BLOCKS * BLOCKS)
 	_blocks.fill(NOWHERE)
 	for z in range(-BLOCKS / 2, BLOCKS / 2):
@@ -193,6 +208,7 @@ func _clear(block: Vector2i) -> void:
 		var at := texel(block * BLOCK + Vector2i(0, z))
 		for x in BLOCK:
 			land[at + 4 * x + 3] = 0.0
+			gathers[at + 4 * x] = 0
 
 
 ## A block that is being worked out: a row of its water at a time, and then a row of its grass, for by a
@@ -278,6 +294,7 @@ func _grow(begun: _Begun, z: int) -> void:
 		land[at + 3] = 0.0
 		growth.encode_u32(at, 0)
 		grounds.encode_u32(at, 0)
+		gathers.encode_u32(at, 0)
 		if not is_finite(height):
 			continue
 		land[at] = height
@@ -307,8 +324,8 @@ func _grow(begun: _Begun, z: int) -> void:
 			blend = 0.0
 		var colour := data.get_color(place)
 		var to_edge := 2.0 * NO_WATER * (colour.b - 0.5)
-		lies[at / 2] = to_edge
-		lies[at / 2 + 1] = causes.dot(_turf[base].lerp(_turf[upper], blend))
+		lies[at] = to_edge
+		lies[at + 1] = causes.dot(_turf[base].lerp(_turf[upper], blend))
 		var grown := lerpf(_grass[base], _grass[upper], blend)
 		var in_tufts := _tufts[base] == 1 or _tufts[upper] == 1 and blend > 0.0
 		growth[at] = roundi(255.0 * grown)
@@ -323,7 +340,16 @@ func _grow(begun: _Begun, z: int) -> void:
 		# vertices this is a slope, which must not reach into it.
 		if not by_water and _is_by_water(wet, side, here) or begun.open and _is_by_hole(heights, side, here):
 			allowed = 0.0
-		var from_road := absf(2.0 * NO_ROAD * (colour.r - 0.5)) * road if road > 0.0 else INF
+		else:
+			gathers[at] = 255
+		gathers[at + 1] = roundi(127.5 + 127.5 * causes.z)
+		var above: Vector2 = _above[base if blend < 0.5 else upper]
+		if above.y > above.x:
+			allowed *= smoothstep(above.x, above.y, height - sea_level)
+		var across := 2.0 * NO_ROAD * (colour.r - 0.5)
+		lies[at + 2] = across
+		lies[at + 3] = road
+		var from_road := absf(across) * road if road > 0.0 else INF
 		if road > 0.0:
 			allowed *= smoothstep(0.85 * road, road + BESIDE_ROAD, from_road)
 		land[at + 3] = allowed

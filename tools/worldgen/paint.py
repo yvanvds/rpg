@@ -81,6 +81,8 @@ EDGE_SHOWS, UNDER_WATER = 5.9, -0.85
 MOUTH = (0.1, 2.0)  # metres above the sea: a river as low as the first has the bed of the sea, and only above the second its own
 # What each surface of roads.py is painted as.
 ROADS = {"cobbles": "cobbles", "earth": "road", "trail": "trail", "track": "track", "deer_path": "deer_path"}
+# And what those are where the land is desert (#397): on how much of the ground, and by how much noise of 9 m moves that.
+IN_DESERT, DESERT_FROM, DESERT_RAGGED = {"road": "desert_road", "track": "desert_track"}, 0.5, 0.35
 # How far across a road a place is, in halves of its width: at most, and where there is none near. The shader and
 # the grass have it too. And metres beside a road that it is painted, for the shader reads what lies there a bit aside.
 NO_ROAD, BESIDE_ROAD = 4.0, 3.3
@@ -247,13 +249,15 @@ class Painter:
     def weights(self, grid, height, slope, there):
         """(The weight of each of GROUNDS at each place of [grid], where the ground has this [height] and [slope],
         in degrees, and [there] is what causes.py says of it: those of the land, and those of the beds; how much a brook
-        or a rill wets it, 0 to 1; the place across the water, as beds.py has it; and which places lie by a brook)."""
+        or a rill wets it, 0 to 1; the place across the water, as beds.py has it; which places lie by a brook;
+        and how much of the land is desert, under rock, scree and banks too)."""
         x, z = grid.places()
 
         def noise(channel, wavelength, octaves):
             return fractal(x, z, self.seed, channel, wavelength, octaves)
 
         found = self._compete(x, z, there, noise, height)
+        desert = found[NUMBER["desert"]] + found[NUMBER["desert_pan"]]
 
         def lay(what, share):
             """[what] over what is there, on this share of the ground: a ground, or a part for each of more of them, together 1."""
@@ -302,7 +306,7 @@ class Painter:
             parts = parts * (1.0 - at_spring) + stony[:, None, None] * at_spring
             lies = lies * (1.0 - in_river) + parts * in_river
             self._lay_banks(lay, noise, grid, height, there, shares, np.where(near, edge, 1e3), width, level, bend, bare * near, spring, parts)
-        return found, lies, wets, across, by_brook
+        return found, lies, wets, across, by_brook, desert
 
     def _lay_coast(self, lay, noise, height, shares, grid):
         """The coasts of the sea, by the land behind them. Returns how much of each place is one."""
@@ -375,7 +379,7 @@ class Painter:
         height = height[more:-more, more:-more]
         slope = np.degrees(np.arctan(np.hypot(height[1:-1, 2:] - height[1:-1, :-2], height[2:, 1:-1] - height[:-2, 1:-1]) / (2 * grid.pixel)))
         height = height[1:-1, 1:-1]
-        land, lies, wets, across, by_brook = self.weights(grid, height, slope, there)
+        land, lies, wets, across, by_brook, desert = self.weights(grid, height, slope, there)
         land[[NUMBER[name] for name in self.beds]] = 0.0
         order, shares = _two_heaviest(land)
         # Where its edge comes by, one bed and one ground of the land, as much of each: the shader finds the edge
@@ -389,6 +393,8 @@ class Painter:
         first, second = np.where(under, beds_shares, np.where(by_edge, 0.5, shares))
         # So it is with a road, too. At the water it ends where the bed begins.
         by_road, road = self._road_at(grid)
+        x, z = grid.places()
+        road = _dry_road(road, desert + DESERT_RAGGED * fractal(x, z, self.seed, "desert_road", 9.0, 2))
         on = (road >= 0) & ~under
         order = np.where(on, np.stack([np.where(by_edge & (np.abs(by_road) < 1.2), order[1], order[0]), road]), order)
         first, second = np.where(on, 0.5, first), np.where(on, 0.5, second)
@@ -400,7 +406,6 @@ class Painter:
         # doesn't use: two numbers from -15 to 15, so that 0 is a place without any cause.
         loose, stones = (np.rint(15.0 * look[name]).astype(np.int32).astype(np.uint32) & np.uint32(31) for name in ("loose", "stones"))
         control = base << 27 | overlay << 22 | blend << 14 | loose << 9 | stones << 4
-        x, z = grid.places()
         shade = 0.88 + 0.12 * fractal(x, z, self.seed, "shade", 260.0, 5)
         # Only the green is a colour. The red says how far a road is, and the blue how far the water is.
         # The alpha is how damp the ground is, in as many steps: a half is as it is.
@@ -409,6 +414,13 @@ class Painter:
 
 
 _between = causes.between
+
+
+def _dry_road(road, desert):
+    """[road], the number of the ground of the road at each place, or -1; of dry sand where there is so much [desert]."""
+    for name, dry in IN_DESERT.items():
+        road = np.where((road == NUMBER[name]) & (desert > DESERT_FROM), NUMBER[dry], road)
+    return road
 
 
 def _two_heaviest(weights):

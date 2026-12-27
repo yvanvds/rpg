@@ -56,4 +56,6 @@ const PLACES := {
 	"road_trail": {"name": "Elven Trail by Fellgate", "at": [-5291, -2660], "look": 257.0},
 	"road_track": {"name": "Goblin Track to Crow Steps", "at": [-3588, -814], "look": 251.0},
 	"road_deer_path": {"name": "Deer Path to the Old Grove", "at": [-1166, -841], "look": 191.0},
+	"road_desert": {"name": "Road through the Desert", "at": [4015, 4216], "look": 90.0},
+	"track_desert": {"name": "Goblin Track through the Desert", "at": [4829, 4447], "look": 116.0},
 }

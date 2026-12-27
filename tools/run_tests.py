@@ -216,6 +216,8 @@ TOOLS = {
                   "assets/ground/ground_material.tres", "assets/ground/ground_textures.tres",
                   "scenes/world/ground_variation.gdshaderinc", "scenes/world/grass.gdshader", "scenes/world/grass_tufts.glsl",
                   "scripts/world/grass_field.gd", "scripts/world/grass_map.gd", "scripts/world/grass_meshes.gd",
+                  "scripts/world/gpu_lists.gd", "scripts/world/strewn_field.gd", "scripts/world/strewn_meshes.gd", "scenes/world/strewn.gdshader",
+                  "data/world/strewn.json",
                   "scripts/world/ground_tracks.gd", "scripts/world/footfalls.gd", "scripts/world/foot_puffs.gd",
                   "scenes/world/ground_tracks.gdshaderinc", "scenes/world/tracks.glsl", "scenes/world/tracks_smaller.glsl",
                   "scenes/world/foot_puff.gdshader",

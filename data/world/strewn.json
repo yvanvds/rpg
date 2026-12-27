@@ -1,0 +1,22 @@
+{
+	"grounds": {
+		"beach": ["shells", "whelks", "beach_pebbles", "seaweed", "sticks", "driftwood"],
+		"shingle": ["shingle_stones", "seaweed", "sticks", "driftwood"]
+	},
+	"things": {
+		"shells": {"shape": "fan_shell", "each": 18, "cover": 0.45, "strays": 0.05, "field": 0, "size": [0.03, 0.095], "sink": [0.1, 0.5], "tilt": 0.45, "flips": 0.35,
+			"colours": [[0.98, 0.92, 0.82], [0.88, 0.66, 0.52]], "dusty": 0.25, "line": [0.95, 0.32, 0.9], "up_to": 3.0},
+		"whelks": {"shape": "spiral_shell", "each": 1.6, "cover": 0.4, "strays": 0.08, "field": 0, "size": [0.04, 0.11], "sink": [0.15, 0.5], "tilt": 0.3,
+			"colours": [[0.93, 0.82, 0.66], [0.7, 0.5, 0.36]], "dusty": 0.25, "line": [0.95, 0.35, 0.85], "up_to": 3.0},
+		"beach_pebbles": {"shape": "pebble", "each": 6, "cover": 0.16, "strays": 0.02, "field": 1, "size": [0.02, 0.085], "sink": [0.2, 0.6],
+			"colours": [[0.6, 0.53, 0.44], [0.82, 0.71, 0.55]], "dusty": 0.3, "stones": 0.6},
+		"seaweed": {"shape": "seaweed", "each": 3.4, "cover": 0.62, "strays": 0.04, "field": 2, "size": [0.22, 0.85], "flat": [0.6, 1.1], "sink": [0.05, 0.25], "along": 0.7,
+			"colours": [[0.2, 0.13, 0.07], [0.4, 0.27, 0.13]], "dusty": 0.25, "line": [0.9, 0.16, 0.99], "up_to": 3.0},
+		"sticks": {"shape": "twig", "each": 1.1, "cover": 0.45, "strays": 0.05, "field": 2, "size": [0.12, 0.5], "sink": [0.1, 0.35], "along": 0.55,
+			"colours": [[0.72, 0.63, 0.51], [0.48, 0.37, 0.27]], "dusty": 0.2, "line": [0.98, 0.25, 0.94], "up_to": 3.0},
+		"driftwood": {"shape": "driftwood", "each": 0.14, "cover": 0.5, "strays": 0.15, "field": 2, "size": [0.45, 1.7], "sink": [0.15, 0.45], "tilt": 0.06, "along": 0.72,
+			"colours": [[0.76, 0.69, 0.59], [0.56, 0.47, 0.37]], "dusty": 0.3, "line": [1.12, 0.4, 0.95], "up_to": 3.5},
+		"shingle_stones": {"shape": "pebble", "each": 5, "cover": 0.45, "strays": 0.1, "field": 1, "size": [0.05, 0.2], "sink": [0.2, 0.5], "tilt": 0.25,
+			"colours": [[0.5, 0.48, 0.44], [0.74, 0.66, 0.56]], "stones": 0.5}
+	}
+}

@@ -34,7 +34,7 @@ const LAYER := {"texture": "", "times": 1.0, "hexagon": 0.8, "turn": 1.0, "cover
 const PAINTED := {"family": "", "bare": 0.0, "afar": [1.0, 1.0, 1.0], "afar_dry": [1.0, 1.0, 1.0], "afar_strength": 0.0, "grass": 0.0, "tufts": "",
 	"by_water": "", "bed": 0.0, "tracks": "", "tracks_wet": "", "loose": "", "road": 0.0, "worn": [0.0, 1.0, 0.0]}
 const TUFTS := {"on": "", "strays": 0.0, "high": [0.15, 0.35], "wide": [0.05, 0.18], "full": 0.5, "blade": 1.0, "lean": 0.4,
-	"sways": 1.0, "fresh": [0.42, 0.46, 0.23], "old": [0.66, 0.58, 0.34], "dry": 0.2, "heads": 0.0}
+	"sways": 1.0, "fresh": [0.42, 0.46, 0.23], "old": [0.66, 0.58, 0.34], "dry": 0.2, "heads": 0.0, "above": [0.0, 0.0]}
 ## What a foot does to a ground (GroundTracks). The lengths are in metres, and "lasts" is in seconds.
 const TRACKS := {"deep": 0.03, "rim": 0.01, "wall": 0.03, "ragged": 0.01, "sole": 0.0, "drag": 0.0, "sinks": 0.0, "lasts": 120.0,
 	"puff": 0.0, "puff_colour": [1.0, 1.0, 1.0], "puff_hangs": 1.0}
