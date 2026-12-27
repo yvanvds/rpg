@@ -70,9 +70,9 @@ eye, on the oak; the other forests' are a first guess, for the issue that makes 
 
 | Tree | Where | State |
 |---|---|---|
-| Oak: a sapling, young, broad, old and hollow | Elderwood, Southwood, Brookwood | **made** (#92, #407) and **placed** in the Elderwood (#408, below), with `tools/generate_trees.gd` from `oak_young`, `oak`, `oak_tall`, `oak_broad` and `oak_hollow` in `data/trees/`; leaves from the scan LeafSet016. All approved, the hollow one last (2026-12-27). `oak_sapling`, to walk through, is **made** and **placed** too (#409, draft) |
-| Beech | Elderwood, Brookwood, Southwood | **made** (#407, approved) and **placed** there too, in the same way: `beech_young`, `beech_tall`, `beech_old`; leaves and bark from scans. `beech_sapling` as the oak's (#409, draft) |
-| Birch | wood edges, the north coast (Skerry Lights), high ground; among the trees of the Elderwood, the Brookwood and the Northfirs | **made** (#407, approved) and **placed** there too, mostly at the edges and in the light, in the same way: `birch_young`, `birch`, `birch_old`; leaves and bark from scans. `birch_sapling` as the oak's (#409, draft) |
+| Oak: a sapling, young, broad, old and hollow | Elderwood, Southwood, Brookwood | **made** (#92, #407) and **placed** in the Elderwood (#408, below), with `tools/generate_trees.gd` from `oak_young`, `oak`, `oak_tall`, `oak_broad` and `oak_hollow` in `data/trees/`; leaves from the scan LeafSet016. All approved, the hollow one last (2026-12-27). `oak_sapling`, to walk through, is **made** and **placed** too (#409, approved) |
+| Beech | Elderwood, Brookwood, Southwood | **made** (#407, approved) and **placed** there too, in the same way: `beech_young`, `beech_tall`, `beech_old`; leaves and bark from scans. `beech_sapling` as the oak's (#409, approved) |
+| Birch | wood edges, the north coast (Skerry Lights), high ground; among the trees of the Elderwood, the Brookwood and the Northfirs | **made** (#407, approved) and **placed** there too, mostly at the edges and in the light, in the same way: `birch_young`, `birch`, `birch_old`; leaves and bark from scans. `birch_sapling` as the oak's (#409, approved) |
 | Hazel | Hazelwick; under other trees in the Elderwood and the Brookwood | **made** (#407, approved) and **placed** there too, in groups, in the same way: `hazel_young`, `hazel`, `hazel_old`; leaves and bark from scans |
 | Willow, alder | rivers, the Moss Fens, the Gloamwood; osiers at Withybridge | planned (#412, #414) |
 | Fir, larch, pine | Northfirs, mountains; pine also on the coast and in the Southwood | planned (#411) |
@@ -103,7 +103,7 @@ eye, on the oak; the other forests' are a first guess, for the issue that makes 
 
 | Bush | State |
 |---|---|
-| Bramble | **made** (#409, draft) and **placed** in the Elderwood, more where it is light, with `tools/generate_trees.gd` from `bramble` and `bramble_large`; blackberries among leaves from the scan LeafSet001. In the open land planned (#416) |
+| Bramble | **made** (#409, approved) and **placed** in the Elderwood, more where it is light, with `tools/generate_trees.gd` from `bramble` and `bramble_large`; blackberries among leaves from the scan LeafSet001. In the open land planned (#416) |
 | Hawthorn | the same: `hawthorn`, with red haws; leaves from LeafSet016 |
 | Elder | the same: `elder`, with black umbels, mostly where it is damp; leaves from LeafSet001 |
 | Berry bushes | a sample, `berry_bush`, is a draft (#92), made with `tools/generate_trees.gd`; the one to gather from is #333. The bramble, the elder and the hawthorn have berries to look at (#409) |
@@ -134,7 +134,7 @@ All in the Ochre Waste.
 | Flower | Places already decided | State |
 |---|---|---|
 | Poppies | Poppy Ring | planned (#416) |
-| Bluebells | | **made** (#409, draft) and **placed** in the Elderwood, in drifts: `bluebell` of `tools/generate_plants.gd` |
+| Bluebells | | **made** (#409, approved) and **placed** in the Elderwood, in drifts: `bluebell` of `tools/generate_plants.gd` |
 | Primroses | | the same, in glades: `primrose`; leaves from the scan LeafSet020 |
 | Foxgloves | as high as a man in Thimble Dell | the same, where it is light: `foxglove`, up to 1.6 m; leaves from LeafSet003. Those of Thimble Dell planned (#410) |
 | Irises | banks | planned (#416, #418) |
@@ -150,7 +150,7 @@ None of them is special.
 |---|---|---|---|
 | Bluewick | upright blue spikes | meadows | planned (#416) |
 | Pennybright | small copper discs | along roads | planned (#416) |
-| Lady's lantern | hanging orange bells | wood edges | **made** (#409, draft) and **placed** in the Elderwood: `ladys_lantern` of `tools/generate_plants.gd` |
+| Lady's lantern | hanging orange bells | wood edges | **made** (#409, approved) and **placed** in the Elderwood: `ladys_lantern` of `tools/generate_plants.gd` |
 | Starmallow | large, pale pink stars | damp ground | planned (#416, #418) |
 | Duskbell | dark purple | deep shade | the same: `duskbell` |
 | Foamcup | white and turquoise | coast | planned (#416) |
@@ -160,9 +160,9 @@ None of them is special.
 
 | Plant | Where | State |
 |---|---|---|
-| Ferns | woods, more where it is damp | **made** (#409, draft) and **placed** in the Elderwood: `fern` and `fern_young` of `tools/generate_plants.gd`, from the scan fern_02 |
+| Ferns | woods, more where it is damp | **made** (#409, approved) and **placed** in the Elderwood: `fern` and `fern_young` of `tools/generate_plants.gd`, from the scan fern_02 |
 | Nettles | woods, where it is light and damp | the same: `nettle`, from the scan nettle_plant |
-| Ivy | on trunks in the woods, in patches | **made** (#409, draft) and **placed** in the Elderwood: `oak_tall_ivy`, `oak_broad_ivy`, `beech_tall_ivy` and `beech_old_ivy` in `data/trees/`; leaves from LeafSet017 |
+| Ivy | on trunks in the woods, in patches | **made** (#409, approved) and **placed** in the Elderwood: `oak_tall_ivy`, `oak_broad_ivy`, `beech_tall_ivy` and `beech_old_ivy` in `data/trees/`; leaves from LeafSet017 |
 | Reeds, bulrushes | the shallows of Reedwater, the Moss Fens and other slow water | planned (#418) |
 | Water lilies | still water | planned (#418) |
 | **Giant fern**, invented | Gloamwood | planned (#412) |

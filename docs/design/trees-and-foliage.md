@@ -159,7 +159,7 @@ An old oak, a tall beech, an old birch and a hazel, in the Elderwood's colours
 
 ## The undergrowth
 
-Made in #409; everything in it is a draft that the owner has not judged. Where it stands is in [The undergrowth](world-building.md#the-undergrowth).
+Made in #409; the owner approved how it all looks on 2026-12-27 ("the plants look real enough"). Where it stands is in [The undergrowth](world-building.md#the-undergrowth).
 
 **Bushes and saplings** are species like the trees (`data/trees/`), and stand among them:
 
