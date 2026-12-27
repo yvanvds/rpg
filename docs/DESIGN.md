@@ -131,6 +131,14 @@ They light the land, and later magic and vows can depend on them.
 
 More: [Day and night](design/day-and-night.md).
 
+### Sky and weather
+
+Clouds drift over the open world and lay their shade on it. Now and then the sky does something of its own: a copper sun when Gearhaven's boilers run hot,
+a pale green one after a fall of magic dust, clouds in the shape of a forest that was cleared, and valleys full of cloud in the morning. It
+follows from the save and the clock. Rain, storms and the magical weather come later.
+
+More: [Sky and weather](design/sky-and-weather.md).
+
 ### The wind
 
 One wind blows over the open world. It rises and falls at random, over hours and

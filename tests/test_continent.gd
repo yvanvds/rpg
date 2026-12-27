@@ -8,6 +8,7 @@ extends GutTest
 ##   same character at the same place, at the same hour; but the tracks in the snow are gone (#335).
 ## - A save made in the village opens at the start with its character, clothes, pack and clock, and
 ##   what it knows of NPCs, quests, events and law is still there after saving again.
+## - The sky goes on as it was too, and its keys set the clouds, the sun and what it seldom does (#386).
 ## - One goes on in flight, and is put on the ground when the save has them under it.
 ## - Without a built world it says how to build one and leads back to the menu, and the save stays
 ##   as it was.
@@ -92,7 +93,8 @@ func _build_world() -> void:
 			region.save(_world.path_join("terrain").path_join(Terrain3DUtil.location_to_filename(region.location)))
 	_write(_world.path_join("terrain/terrain.json"), {"spacing": SPACING, "region_size": SIZE, "regions": 4, "sea_level": 0.0,
 			"ground": "small", "grounds": GroundMix.grounds()})
-	_write(SCRATCH.path_join("layout.json"), {"fixed_points": [{"id": "home", "name": "Home", "at": [START.x, START.y]}]})
+	_write(SCRATCH.path_join("layout.json"), {"fixed_points": [{"id": "home", "name": "Home", "at": [START.x, START.y]}],
+			"settlements": [{"id": SkyWeather.read().smog.at, "name": "Smoke", "at": [60, -40]}]})
 
 
 func _write(path: String, data: Dictionary) -> void:
@@ -286,6 +288,59 @@ func test_a_new_game_goes_on_where_it_was_left() -> void:
 	assert_eq(player.appearance.to_dict(), looks, "looking the same")
 	assert_eq(player.equipment.to_dict(), worn, "in the same clothes")
 	assert_eq(_continent.falls, 0)
+
+
+func test_the_sky_goes_on_as_it_was_and_can_be_set() -> void:
+	var data := _village_save()
+	data.world.clock = {"day": 6, "hour": 9.5}
+	assert_eq(_saves.write_slot(data), OK)
+	await _continue()
+	var sky := _continent.sky
+	var chance := sky.random_seed
+	assert_eq(sky.wind, _continent.wind, "the one wind takes the clouds along")
+	assert_eq(_continent.sun_cycle.weather, sky)
+	assert_almost_eq(sky.cover, SkyWeather.cover_at(chance, 6, _clock.hour), 0.02)
+	var before := [sky.cover, sky.sun, sky.sun_strength, sky.remembers, sky.valleys, sky.drifted]
+	var painted: ShaderMaterial = _continent.light.environment.sky.sky_material
+	assert_not_null(painted.get_shader_parameter(&"billows"), "the sky has clouds")
+	assert_eq(_continent.low_clouds.get_child_count(), 2, "and there are low clouds and smog")
+	_clock.set_time(9.5)
+	_close_window()
+	_restart()
+	await _continue()
+	sky = _continent.sky
+	assert_eq(sky.random_seed, chance)
+	var after := [sky.cover, sky.sun, sky.sun_strength, sky.remembers, sky.valleys, sky.drifted]
+	assert_eq(after[1], before[1])
+	for i: int in [0, 2, 3, 4]:
+		assert_almost_eq(after[i], before[i], 0.05, "the same sky")
+	assert_lt(after[5].distance_to(before[5]), 0.2 * SkyWeather.DRIFT, "with the clouds where they were")
+
+	_clock.paused = true
+	for i in 5:
+		_press(KEY_K)
+	assert_eq(sky.fixed_cover, SkyWeather.LEVELS.overcast)
+	_press(KEY_L)
+	_press(KEY_L)
+	assert_eq(sky.fixed_sun, "copper")
+	_press(KEY_O)
+	assert_eq(sky.fixed_event, SkyWeather.REMEMBERS)
+	await wait_until(func() -> bool: return sky.cover == 1.0 and sky.sun == "copper" and sky.sun_strength == 1.0, TIMEOUT)
+	await wait_process_frames(2)
+	assert_eq([sky.cover, sky.sun, sky.sun_strength], [1.0, "copper", 1.0])
+	assert_lt(_continent.sun_cycle._sun.light_energy, _continent.sun_cycle.day_energy * 0.7, "it is darker under the clouds")
+	_press(KEY_K)
+	_press(KEY_L)
+	_press(KEY_L)
+	assert_true(is_nan(sky.fixed_cover), "and by the clock again")
+	assert_eq(sky.fixed_sun, "")
+
+
+func _press(key: Key) -> void:
+	var event := InputEventKey.new()
+	event.physical_keycode = key
+	event.pressed = true
+	_continent._unhandled_input(event)
 
 
 func test_a_save_from_the_village_opens_at_the_start_and_keeps_what_it_knows() -> void:

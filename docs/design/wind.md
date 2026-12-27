@@ -1,7 +1,7 @@
 # The wind
 
-The one wind of the open world: how strong it is and when, what goes by it, and how to look at it. The weather, the clouds
-and the sound of the wind come later, and are to ask it.
+The one wind of the open world: how strong it is and when, what goes by it, and how to look at it. The [clouds](sky-and-weather.md)
+drift with it. The weather and the sound of the wind come later, and are to ask it.
 
 **Decided by the owner on 2026-12-27 (#396)**: the wind changes at random, in minutes but also in hours. Only a strong wind drives
 snow and sand along, and the stronger it is the more; "on a nice summer day you don't see it at all". **The owner approved** the look of
@@ -65,6 +65,6 @@ godot --path . scenes/debug/world_walk.tscn -- --at ground_desert_grassland --wi
 xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . --fixed-fps 30 -s tools/render_loose_ground.gd -- --out DIR --at snow --wind calm --wind rises
 ```
 
-On the walk and in the game **V** goes from the wind by the clock to a calm, a breeze and so on to a storm, and back. In flight, and always on the walk, the
+In the game `--wind=storm` sets it from the command line too ([Sky and weather](sky-and-weather.md#to-look-at-it)). On the walk and in the game **V** goes from the wind by the clock to a calm, a breeze and so on to a storm, and back. In flight, and always on the walk, the
 panel says how strong it is. The second command films it. The tools that take pictures of the continent, or measure it, set a fair wind, so that
 each run is the same.

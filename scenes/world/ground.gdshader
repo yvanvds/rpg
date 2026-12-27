@@ -41,6 +41,7 @@ group_uniforms;
 #include "res://scenes/world/ground_variation.gdshaderinc"
 #include "res://scenes/world/ground_tracks.gdshaderinc"
 #include "res://scenes/world/ground_loose.gdshaderinc"
+#include "res://scenes/shaders/cloud_cover.gdshaderinc"
 uniform float sea_level = 0.0;
 
 // From scripts/world/ground_mix.gd, where the sizes of these arrays are too.
@@ -119,6 +120,8 @@ const float GLINT = 0.4;
 varying vec3 v_vertex;
 // How much of a glint there is, for light().
 varying float v_glint;
+// How much more or less of the sun the clouds leave here than where the camera is.
+varying float v_sun_here;
 
 // -- Terrain3D's maps and mesh ---------------------------------------------------
 
@@ -782,6 +785,7 @@ void fragment() {
 	SPECULAR = SHINE;
 	AO = open * mix(0.6, 1.0, smoothstep(0.0, 0.45, sum.height));
 	AO_LIGHT_AFFECT = 0.35;
+	v_sun_here = cloud_light_from_here(v_vertex);
 	v_glint = 0.0;
 	if (loose.x * glints > 0.01 && away < glints_end) {
 		vec3 to_eye = normalize(INV_VIEW_MATRIX[3].xyz - v_vertex);
@@ -805,7 +809,9 @@ void light() {
 	float light_half = clamp(dot(LIGHT, half_way), 0.0, 1.0);
 	float normal_half = clamp(dot(NORMAL, half_way), 0.0, 1.0);
 	float grazing = 2.0 * light_half * light_half * ROUGHNESS - 0.5;
-	DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION / PI * to_sun * (1.0 + grazing * schlick(to_eye)) * (1.0 + grazing * schlick(to_sun));
+	// The lights that fill the shade have no SPECULAR_AMOUNT, and come from no sun.
+	vec3 light = LIGHT_COLOR * ATTENUATION * (LIGHT_IS_DIRECTIONAL && SPECULAR_AMOUNT > 0.0 ? v_sun_here : 1.0);
+	DIFFUSE_LIGHT += light / PI * to_sun * (1.0 + grazing * schlick(to_eye)) * (1.0 + grazing * schlick(to_sun));
 	float alpha = ROUGHNESS * ROUGHNESS;
 	float a = normal_half * alpha;
 	float k = alpha / (1.0 - normal_half * normal_half + a * a);
@@ -814,9 +820,8 @@ void light() {
 	const float STRAIGHT = 0.16 * SHINE * SHINE;
 	const float FLAT = min(50.0 * STRAIGHT, 1.0);
 	float mirrored = to_sun * spread * seen * mix(STRAIGHT, FLAT, schlick(light_half));
-	// The lights that fill the shade have no SPECULAR_AMOUNT.
 	if (LIGHT_IS_DIRECTIONAL && v_glint > 0.0) {
 		mirrored += GLINT * glints * v_glint * v_glint * v_glint * smoothstep(0.4, 0.9, ATTENUATION);
 	}
-	SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * SPECULAR_AMOUNT * mirrored;
+	SPECULAR_LIGHT += light * SPECULAR_AMOUNT * mirrored;
 }

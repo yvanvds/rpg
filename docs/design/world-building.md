@@ -1777,7 +1777,7 @@ starting the game; towns and NPCs come back later.
   water or in flight. NPCs, quests, the law and the crafting bench are only in
   [the village](#the-map).
 - **The tools of the walk stay at hand** for now: **F** flies and lands, **P** opens the list of
-  places, **G** hides the grass, **V** sets [the wind](wind.md). In flight a panel says so; on foot nothing of it shows.
+  places, **G** hides the grass, **V** sets [the wind](wind.md), and **K**, **L** and **O** set [the clouds, the sun and the rest of the sky](sky-and-weather.md#to-look-at-it). In flight a panel says so; on foot nothing of it shows.
 - **It is the walk below** with a game round it: `Continent`
   ([`continent.gd`](../../scripts/world/continent.gd)) extends its script, so what is
   built for the one is there in the other.

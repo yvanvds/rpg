@@ -6,6 +6,8 @@
 shader_type spatial;
 render_mode cull_disabled, skip_vertex_transform, diffuse_burley, specular_schlick_ggx;
 
+#include "res://scenes/shaders/cloud_cover.gdshaderinc"
+
 // Seconds that a fair wind takes for as far as it has blown (Wind.blown).
 uniform float wind_time = 0.0;
 // The way the wind goes.
@@ -116,6 +118,10 @@ void vertex() {
 	vec3 own = mix(COLOR.rgb * mix(0.82, 1.18, blade), straw, 0.65 * dry);
 	own *= mix(foot, tip, t) * (1.0 + 0.3 * gust * t);
 	v_colour = mix(plain.rgb * (1.0 + 0.15 * gust), own, mix(0.35, 1.0, near));
+
+	// The shade of the clouds, as on the ground, on the part of its light that is the sun's.
+	float sun_part = 1.0 / (1.0 + 0.6 * cloud_state.w);
+	v_colour *= mix(1.0, cloud_light_from_here(foot_at), sun_part);
 
 	if (stem && CUSTOM1 != vec4(0.0)) {
 		// A head of petals, or of seeds, on the stem's end: on CUSTOM1.x out and .y aside of it, turned

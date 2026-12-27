@@ -30,6 +30,8 @@ const SETTLE_FRAMES_MAX := 240
 ## Metres that a saved place may be under the ground, or above water, before the player is put down
 ## there anew: the ground is another one, from a later build.
 const OFF_GROUND := 0.3
+## What the walk's keys do, and these: how much cloud there is, the sun's colour, and what the sky seldom does.
+const SKY_KEYS := {&"continent_clouds": KEY_K, &"continent_sun": KEY_L, &"continent_sky": KEY_O}
 ## Hours in the game after which the sky that the water mirrors is drawn again.
 const SKY_AGE := 0.02
 ## With so much of the light from above the water is as light with SDFGI as without, by day and at night.
@@ -39,6 +41,9 @@ const LIGHT_ON_WATER := 0.75
 ## replace it.
 var menu_opener := Callable()
 var sun_cycle: SunCycle
+## What the sky does, and its clouds that lie low.
+var sky: SkyWeather
+var low_clouds: LowClouds
 
 ## Whether the save says where on this map the player is, and that they fly there.
 var _has_place := false
@@ -58,6 +63,12 @@ var _sky_hour := -INF
 func _ready() -> void:
 	# Its command line is the clock's (--hour), not that of the walk.
 	read_arguments = false
+	for action: StringName in SKY_KEYS:
+		if not InputMap.has_action(action):
+			var key := InputEventKey.new()
+			key.physical_keycode = SKY_KEYS[action]
+			InputMap.add_action(action)
+			InputMap.action_add_event(action, key)
 	player.map = MAP
 	_loading = true
 	_clock_was_paused = _clock.paused
@@ -80,6 +91,9 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	super()
+	for action: StringName in SKY_KEYS:
+		if InputMap.has_action(action):
+			InputMap.erase_action(action)
 	PlayerSave.unregister(self)
 	_let_time_go()
 
@@ -87,6 +101,9 @@ func _exit_tree() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"save_game") and player != null and not _loading:
 		save_game()
+		get_viewport().set_input_as_handled()
+	elif sky != null and player != null and player.controls_enabled and SKY_KEYS.keys().any(event.is_action_pressed):
+		_change_sky(event)
 		get_viewport().set_input_as_handled()
 	else:
 		super(event)
@@ -130,11 +147,56 @@ func _arrive() -> void:
 	else:
 		go_to(start, look)
 	# After the clock is as it was saved.
+	sky = SkyWeather.new()
+	sky.wind = wind
+	var wrong := sky.apply_command_line(OS.get_cmdline_user_args())
+	if not wrong.is_empty():
+		printerr("continent.gd: " + wrong)
+	add_child(sky)
 	sun_cycle = SunCycle.new()
 	sun_cycle.name = "SunCycle"
 	sun_cycle.world_environment = light
+	sun_cycle.weather = sky
 	add_child(sun_cycle)
 	caves.sun_cycle = sun_cycle
+	low_clouds = LowClouds.new()
+	low_clouds.weather = sky
+	low_clouds.environment = light
+	low_clouds.sun = light.get_node(^"Sun")
+	add_child(low_clouds)
+	low_clouds.begin(terrain, _sea_level, _settlement(SkyWeather.read().smog.at))
+
+
+## The middle of a settlement of the layout, as x and z, or Vector2.INF.
+func _settlement(id: String) -> Vector2:
+	for place: Dictionary in BuiltRegions.read_json(layout).get("settlements", []):
+		if place.id == id:
+			return _point(place.at)
+	return Vector2.INF
+
+
+## Has the clouds, the sun or what the sky seldom does go on to the next that they can be, and after the last to what the clock says.
+func _change_sky(event: InputEvent) -> void:
+	if event.is_action_pressed(&"continent_clouds"):
+		var next := SkyWeather.LEVELS.values().find(sky.fixed_cover) + 1
+		var level: String = SkyWeather.LEVELS.keys()[next] if next < SkyWeather.LEVELS.size() else ""
+		sky.fixed_cover = SkyWeather.LEVELS.get(level, NAN)
+		_say_sky("Clouds", level)
+	elif event.is_action_pressed(&"continent_sun"):
+		sky.fixed_sun = _next_of([SkyWeather.PLAIN] + SkyWeather.SUN_COLORS.keys(), sky.fixed_sun)
+		_say_sky("Sun", sky.fixed_sun)
+	else:
+		sky.fixed_event = _next_of(SkyWeather.EVENTS, sky.fixed_event)
+		_say_sky("Sky", sky.fixed_event)
+
+
+func _next_of(all: Array, now: String) -> String:
+	var next := all.find(now) + 1
+	return all[next] if next < all.size() else ""
+
+
+func _say_sky(what: String, how: String) -> void:
+	player.show_message(what, how.capitalize() if not how.is_empty() else "By the clock")
 
 
 func _save_player() -> Dictionary:

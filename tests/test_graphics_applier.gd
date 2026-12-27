@@ -145,6 +145,22 @@ func test_glints_and_blowing_snow_follow_the_settings() -> void:
 	assert_eq([later.glints, later.quality, later.still], [false, "off", true], "one that comes later too")
 
 
+func test_the_clouds_follow_the_presets() -> void:
+	var cycle := SunCycle.new()
+	add_child_autofree(cycle)
+	var low_clouds := LowClouds.new()
+	add_child_autofree(low_clouds)
+	assert_eq([cycle.clouds, low_clouds.quality], ["medium", "medium"])
+	for preset: String in SettingsCatalog.PRESETS:
+		_settings.set_values(SettingsCatalog.PRESETS[preset])
+		assert_eq([cycle.clouds, low_clouds.quality], [preset, preset])
+		assert_true(SunCycle.CLOUDS.has(preset) and LowClouds.SMOG_STEPS.has(preset), preset)
+	_settings.set_value("clouds", "low")
+	var later := SunCycle.new()
+	add_child_autofree(later)
+	assert_eq(later.clouds, "low", "one that comes later too")
+
+
 func test_render_scale_upscaler_and_model_detail_reach_the_viewport() -> void:
 	_settings.set_values({"render_scale": 0.5, "lod": "low"})
 	assert_eq(_root.scaling_3d_scale, 0.5)

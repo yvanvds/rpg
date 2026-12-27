@@ -100,7 +100,13 @@ func _wanted() -> float:
 
 ## How strong the wind is, 0 to 1, in the game with [param random_seed_], at [param hour] of [param day].
 static func strength_at(random_seed_: int, day: int, hour: float, climate := read()) -> float:
-	var hours := day * 24.0 + hour
+	return chance_at(random_seed_, day * 24.0 + hour, climate)
+
+
+## A number of chance, 0 to 1, that goes up and down over the hours and is within each level of [param climate] for the
+## share of all time that this gives it; it has what data/world/wind.json has. For the wind, and for how much cloud there is
+## ([SkyWeather]).
+static func chance_at(random_seed_: int, hours: float, climate: Dictionary) -> float:
 	var quick: float = climate.quick
 	var wave := sqrt(1.0 - quick) * _wave(hash([random_seed_, 0]), hours / climate.slow_hours) \
 			+ sqrt(quick) * _wave(hash([random_seed_, 1]), hours / climate.quick_hours)

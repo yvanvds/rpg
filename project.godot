@@ -168,6 +168,18 @@ ui/reduce_motion=false
 
 [shader_globals]
 
+cloud_map={
+"type": "sampler2D",
+"value": ""
+}
+cloud_state={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 1)
+}
+cloud_way={
+"type": "vec3",
+"value": Vector3(0, 1, 0)
+}
 gi_fill={
 "type": "float",
 "value": 0.0

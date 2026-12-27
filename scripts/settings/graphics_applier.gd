@@ -154,6 +154,11 @@ func apply(ids: Array[String]) -> void:
 	if _any(ids, LOOSE_IDS):
 		for node in get_tree().get_nodes_in_group(LooseGround.GROUP):
 			_apply_loose(node)
+	if "clouds" in ids:
+		for node in get_tree().get_nodes_in_group(SunCycle.GROUP):
+			node.clouds = settings.get_value("clouds")
+		for node in get_tree().get_nodes_in_group(LowClouds.GROUP):
+			node.quality = settings.get_value("clouds")
 	if _any(ids, VIEWPORT_IDS):
 		apply_viewport(root)
 		for node in get_tree().get_nodes_in_group(VIEWPORT_GROUP):
@@ -243,6 +248,10 @@ func _on_node_added(node: Node) -> void:
 		_apply_tracks(node)
 	elif node is LooseGround:
 		_apply_loose(node)
+	elif node is SunCycle:
+		node.clouds = settings.get_value("clouds")
+	elif node is LowClouds:
+		node.quality = settings.get_value("clouds")
 	elif node is VoxelGI:
 		node.visible = settings.get_value("gi") == SettingsCatalog.VOXEL_GI
 	elif node is MeshInstance3D:

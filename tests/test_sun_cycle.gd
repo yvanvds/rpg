@@ -199,3 +199,88 @@ func test_the_shared_environment_is_not_changed() -> void:
 	_to_light(1.0)
 	assert_eq(shared.ambient_light_color, ambient, "the scene's own environment keeps its light")
 	assert_ne(shared.sky.sky_material.get_shader_parameter(&"night"), 1.0, "and its sky")
+
+
+## A cycle with a sky of its own, which the test sets.
+func _with_weather() -> SkyWeather:
+	var weather := SkyWeather.new()
+	weather.clock = _clock
+	add_child_autofree(weather)
+	weather.set_process(false)
+	weather.cover = 0.0
+	weather.sun_strength = 0.0
+	weather.remembers = 0.0
+	var env: WorldEnvironment = ENV_SCENE.instantiate()
+	add_child_autofree(env)
+	_cycle = SunCycle.new()
+	_cycle.clock = _clock
+	_cycle.world_environment = env
+	_cycle.weather = weather
+	add_child_autofree(_cycle)
+	_env = env
+	_sun = env.get_node("Sun")
+	return weather
+
+
+func test_under_a_clear_sky_the_light_is_as_without_a_weather() -> void:
+	var before := {}
+	for hour: float in [7.0, 12.0, 19.0, 23.0]:
+		_at(BOTH_FULL, hour)
+		before[hour] = [_sun.light_energy, _sun.light_color, _env.environment.fog_light_color]
+	_with_weather()
+	for hour: float in before:
+		_at(BOTH_FULL, hour)
+		assert_almost_eq(_sun.light_energy, before[hour][0], 0.001, "at %s" % hour)
+		assert_true(_sun.light_color.is_equal_approx(before[hour][1]))
+		assert_true(_env.environment.fog_light_color.is_equal_approx(before[hour][2]))
+
+
+func test_a_cloud_dims_the_sun_and_the_moon() -> void:
+	var weather := _with_weather()
+	for hour: float in [12.0, 23.0]:
+		weather.cover = 0.0
+		_at(BOTH_FULL, hour)
+		var clear := _sun.light_energy
+		weather.cover = 1.0
+		_at(BOTH_FULL, hour)
+		assert_between(_sun.light_energy, clear * CloudCover.LIGHT_LEFT * 0.99, clear * 0.7, "at %s" % hour)
+	# As the clouds go over, it changes with them, over some seconds.
+	weather.cover = 0.5
+	_at(BOTH_FULL, 12.0)
+	var last := _sun.light_energy
+	var least := last
+	var most := last
+	for i in 600:
+		# 900 m in an hour on the clock: half a second of play in a fair wind.
+		weather.drifted += Wind.WAY * 7.5
+		_cycle.update()
+		if absf(_sun.light_energy - last) > 0.2 * _cycle.day_energy:
+			fail_test("a jump from %s to %s" % [last, _sun.light_energy])
+			return
+		last = _sun.light_energy
+		least = minf(least, last)
+		most = maxf(most, last)
+	assert_almost_eq(most, _cycle.day_energy, 0.01, "at times one is in the sun")
+	assert_lt(least, most * 0.5, "and at times in the shade")
+
+
+func test_a_coloured_sun_colours_the_light_the_clouds_and_the_haze() -> void:
+	var weather := _with_weather()
+	_at(NO_MOON, 12.0)
+	var plain := [_sun.light_color, _sky(&"cloud_light"), _env.environment.fog_light_color]
+	for kind: String in SkyWeather.SUN_COLORS:
+		weather.sun = kind
+		weather.sun_strength = 1.0
+		_at(NO_MOON, 12.0)
+		var color: Color = SkyWeather.SUN_COLORS[kind]
+		assert_gt(_likeness(_sun.light_color, color), 0.98, kind)
+		assert_gt(_likeness(_sun.light_color, color), _likeness(plain[0], color))
+		var light: Vector3 = _sky(&"cloud_light")
+		var linear := color.srgb_to_linear()
+		assert_gt(light.normalized().dot(Vector3(linear.r, linear.g, linear.b).normalized()), 0.95, "the clouds have it too")
+		assert_ne(_env.environment.fog_light_color, plain[2], "and the haze")
+		assert_eq(_sky(&"strange"), 1.0)
+	weather.sun_strength = 0.0
+	_at(NO_MOON, 12.0)
+	assert_eq(_sun.light_color, plain[0], "and all is as it was")
+	assert_eq(_sky(&"cloud_light"), plain[1])
