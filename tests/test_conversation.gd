@@ -554,9 +554,9 @@ func test_closing_while_the_npc_thinks_drops_the_reply() -> void:
 	_reply("You'll never hear this.", "neutral", [], 0.3)
 	await _say("Hello?")
 	_conversation.close()
-	await wait_seconds(0.6)
+	assert_true(await wait_until(func() -> bool: return _fake.pending_count() == 0, TIMEOUT), "the request finished")
+	await wait_process_frames(2)  # Its result is handed over deferred.
 	assert_false(_conversation.is_open())
-	assert_eq(_fake.pending_count(), 0, "the request finished")
 	await _open_with(_marta)
 	assert_false(_conversation.get_transcript_text().contains("never hear"))
 	assert_false(_conversation.busy)
