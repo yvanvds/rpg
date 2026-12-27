@@ -395,7 +395,7 @@ func _ask(player_message: String, on_speech: Callable, on_mood: Callable, stall 
 
 
 ## What the NPC sees of the player's means and standing, for the prompt: what
-## they wear and carry, who else is within earshot, how they keep treating the
+## they wear and carry, the weather they are both out in, who else is within earshot, how they keep treating the
 ## NPC, what they are known for in its village, and how it deals with them for
 ## what it suspects them of and for what the law decided (not while they threaten it: then its personality
 ## decides). At a hearing the brief says what they are known for, and what was decided.
@@ -403,6 +403,7 @@ func situation_text() -> String:
 	var parts := PackedStringArray()
 	if player_equipment != null:
 		parts.append(NpcPromptBuilder.gear_text(player_equipment))
+	parts.append(NpcPromptBuilder.weather_text(registry.hooks.weather_words(npc)))
 	if events != null:
 		parts.append(NpcPromptBuilder.earshot_text(npc, registry.hooks.bystanders(npc), world))
 		parts.append(NpcConduct.pattern_text(events, npc_id))

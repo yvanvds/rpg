@@ -31,6 +31,8 @@ const SMOG_STEPS := {"low": 8, "medium": 14, "high": 20, "ultra": 28}
 var weather: SkyWeather
 var environment: WorldEnvironment
 var sun: DirectionalLight3D
+## The weather, whose haze this lays over the land; without one there is the usual.
+var now: Weather
 ## A key of [constant SMOG_STEPS].
 var quality := "medium"
 ## How far into a cloud the camera is, 0 to 1.
@@ -42,6 +44,7 @@ var _land := Rect2()
 var _valleys: MeshInstance3D
 var _smog: MeshInstance3D
 var _fog := 0.0
+var _terrain: Terrain3D
 
 
 func _init() -> void:
@@ -55,6 +58,7 @@ func _init() -> void:
 ## or Vector2.INF.
 func begin(terrain: Terrain3D, sea_level: float, smog_at: Vector2) -> void:
 	_fog = environment.environment.fog_density
+	_terrain = terrain
 	var size := terrain.region_size * terrain.vertex_spacing
 	var box := Rect2(Vector2(terrain.data.region_locations[0]) * size, Vector2.ZERO) if not terrain.data.region_locations.is_empty() else Rect2()
 	for region in terrain.data.region_locations:
@@ -111,8 +115,16 @@ func _process(_delta: float) -> void:
 		_tell(_valleys, "drifted", weather.drifted)
 		if inside > 0.0:
 			look.fog_light_color = Color(look.fog_light_color.srgb_to_linear().lerp(light, inside), 1.0).linear_to_srgb()
-	look.fog_density = lerpf(_fog, MIST, inside * inside)
-	look.fog_sky_affect = 0.9 * inside
+	var haze := _fog
+	var hides := 0.0
+	if is_instance_valid(now) and camera != null:
+		var high := camera.global_position.y - GroundHeight.at(_terrain, camera.global_position, 0.0)
+		# In a cave there is hardly any.
+		var open := 1.0 if high > 0.0 or not GroundHeight.is_under(_terrain, camera.global_position) else 0.25
+		haze = lerpf(_fog, now.haze(_fog, high), open)
+		hides = now.hides_sky(high) * open
+	look.fog_density = maxf(haze, lerpf(_fog, MIST, inside * inside))
+	look.fog_sky_affect = maxf(hides, 0.9 * inside)
 	if _smog != null:
 		var light := ambient * 0.8 + shine * 0.7
 		_tell(_smog, "light", Vector3(light.r, light.g, light.b))

@@ -80,6 +80,8 @@ var clock: Node
 
 ## What the sky does; without one there are no clouds.
 var weather: SkyWeather
+## What the weather takes of the light; without one nothing.
+var now: Weather
 ## A key of [constant CLOUDS].
 var clouds := "medium"
 
@@ -168,11 +170,12 @@ func update() -> void:
 		lights.append([energy, _lift(Moons.direction(moon, day, hour), 10.0), night_color.lerp(Moons.color(moon), moon_tint)])
 	moonlight = clampf(moonlight, 0.0, 1.0)
 	var strongest := _strongest(lights)
+	var through := now.light_left() if is_instance_valid(now) else Vector3.ONE
 	var left := _light_through_clouds(strongest)
-	_shine(strongest, left)
+	_shine(strongest, left * through.x)
 	RenderingServer.global_shader_parameter_set(&"twilight", 1.0 - dark)
 
-	var ambient := lerpf(1.0, lerpf(night_ambient, moonlit_ambient, moonlight), dark)
+	var ambient := lerpf(1.0, lerpf(night_ambient, moonlit_ambient, moonlight), dark) * through.y
 	for fill in _fill_lights:
 		fill.light_energy = _fill_lights[fill].energy * ambient * lerpf(1.0, night_fill, pow(dark, 3.0)) * fill_share
 		fill.light_color = _fill_lights[fill].color.lerp(night_ambient_color, dark)
@@ -189,7 +192,7 @@ func update() -> void:
 	if _sky != null:
 		_paint_sky(day, hour, to_sun, sun_color, dark, _dimmed(night_top_color, moonlit), horizon)
 		if weather != null:
-			_paint_clouds(to_sun, sun_color, lights, horizon, dark)
+			_paint_clouds(to_sun, sun_color, lights, horizon, dark, through.z)
 
 
 func _put_up_clouds() -> void:
@@ -240,19 +243,20 @@ func _light_through_clouds(light: Array) -> float:
 	return share
 
 
-## The clouds have the light of the sun longer than the land, from below the horizon too, and then that of the moons.
-func _paint_clouds(to_sun: Vector3, sun_color: Color, lights: Array, horizon: Color, dark: float) -> void:
+## The clouds have the light of the sun longer than the land, from below the horizon too, and then that of the moons. In bad weather
+## only this [param share] of the light is left in them.
+func _paint_clouds(to_sun: Vector3, sun_color: Color, lights: Array, horizon: Color, dark: float, share: float) -> void:
 	var red := Color(1.0, 0.36, 0.2)
 	var late := sun_color.lerp(red, 1.0 - smoothstep(-0.1, 0.12, to_sun.y))
 	var high := lights.duplicate()
 	high[0] = [day_energy * smoothstep(-0.16, 0.05, to_sun.y), to_sun, late]
 	var light := _strongest(high)
-	var shine: Color = light[2].srgb_to_linear() * light[0]
+	var shine: Color = light[2].srgb_to_linear() * light[0] * share
 	_sky.set_shader_parameter(&"cloud_from", light[1])
 	_sky.set_shader_parameter(&"cloud_light", Vector3(shine.r, shine.g, shine.b))
 	var by_day := _linear(&"sky_top_color").lerp(_linear(&"sky_horizon_color"), 0.55) * 0.62
 	var by_night := horizon.srgb_to_linear() * 0.7
-	var round_them := by_day.lerp(by_night, dark)
+	var round_them := by_day.lerp(by_night, dark) * share
 	_sky.set_shader_parameter(&"cloud_sky", Vector3(round_them.r, round_them.g, round_them.b))
 	var quality: Dictionary = CLOUDS[clouds]
 	_sky.set_shader_parameter(&"cloud_steps", quality.steps)
@@ -264,7 +268,7 @@ func _paint_clouds(to_sun: Vector3, sun_color: Color, lights: Array, horizon: Co
 	var closed := smoothstep(0.55, 1.0, weather.cover)
 	var fog := _environment.fog_light_color.srgb_to_linear()
 	_environment.fog_light_color = _dimmed(Color(fog.lerp(Color.WHITE * fog.get_luminance() * 0.8, 0.7 * closed), 1.0).linear_to_srgb()
-			* Color.WHITE.lerp(sun_color, 0.35 * weather.sun_strength * (1.0 - dark)), 1.0)
+			* Color.WHITE.lerp(sun_color, 0.35 * weather.sun_strength * (1.0 - dark)), share)
 
 
 func _paint_sky(day: int, hour: float, to_sun: Vector3, sun_color: Color, dark: float, top: Color, horizon: Color) -> void:
@@ -334,6 +338,11 @@ func light_from_above() -> Color:
 	var top := _linear(&"sky_top_color").lerp(_linear(&"night_top_color"), _sky.get_shader_parameter(&"night"))
 	var light := _environment.ambient_light_color.srgb_to_linear().lerp(top, _environment.ambient_light_sky_contribution)
 	return _dimmed(light.linear_to_srgb(), _environment.ambient_light_energy)
+
+
+## The light that is in the air, which the haze has and what falls through it, in linear light.
+func light_in_air() -> Color:
+	return _environment.fog_light_color.srgb_to_linear() * _environment.fog_light_energy if _environment != null else Color.BLACK
 
 
 func _linear(color: StringName) -> Color:

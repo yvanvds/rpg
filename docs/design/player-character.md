@@ -458,6 +458,8 @@ Decided in #361. [`CharacterWetness`](../../scripts/characters/character_wetness
 
 - **Who swims gets wet all over**, also with the head above water. **Who wades gets wet up to the water**, on
   skin and clothes alike, with a ragged edge. In cloth the wet creeps some centimetres higher.
+- **Rain wets who is out in it** bit by bit (#387): hard rain wets them through in 40 seconds, a drizzle never does, and they dry by themselves
+  afterwards, or under a roof.
 - **The line stays where it is on the body**: it goes by how high each place is on someone who stands with the arms
   down, whatever they do now. Each baked mesh knows that of its vertices (`CharacterWetness.places()`), at 12
   bytes a vertex. What is worn on the head or carried goes by how it is held.

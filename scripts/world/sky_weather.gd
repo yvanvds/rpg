@@ -71,6 +71,8 @@ var fixed_event := ""
 var dust_fell := Callable()
 ## The wind that takes the clouds along; without one they go by [method Wind.strength_at].
 var wind: Wind
+## The weather where the player is, which closes the clouds for rain and snow; without one there is only what the clock says.
+var weather: Weather
 ## The GameClock, or a stand-in with "day" and "hour".
 var clock: Node
 ## Its chance: another for each game.
@@ -123,7 +125,13 @@ func update(delta := 0.0) -> void:
 	var day: int = clock.day
 	var hour: float = clock.hour
 
-	cover = move_toward(cover, cover_at(random_seed, day, hour), most) if is_nan(fixed_cover) else move_toward(cover, fixed_cover, most_fixed)
+	var closed := cover_at(random_seed, day, hour)
+	var by_weather := false
+	if is_instance_valid(weather):
+		closed = weather.cover_in(closed)
+		by_weather = not weather.fixed.is_empty()
+	cover = move_toward(cover, closed, maxf(most, Weather.CHANGES_TO_FIXED * delta) if by_weather else most) if is_nan(fixed_cover) \
+			else move_toward(cover, fixed_cover, most_fixed)
 	var wanted := sun_at(random_seed, day, hour, dust_fell)
 	if not fixed_sun.is_empty():
 		wanted = ["" if fixed_sun == PLAIN else fixed_sun, 0.0 if fixed_sun == PLAIN else 1.0]

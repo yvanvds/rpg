@@ -11,6 +11,9 @@ extends NpcWorldHooks
 ## Emitted when [param npc] gave the player [param count] of [param item].
 signal item_given(npc: Npc, item: Item, count: int)
 
+## Metres above its feet from where an NPC looks up at the sky.
+const HEAD := 1.9
+
 var _spawner: NpcSpawner
 
 
@@ -62,6 +65,14 @@ func bystanders(npc: Dictionary) -> Array[String]:
 			if other != body:
 				ids.append(other.npc_id)
 	return ids
+
+
+func weather_words(npc: Dictionary) -> String:
+	var body := _body(npc)
+	if body == null or not body.is_inside_tree():
+		return ""
+	var weather: Weather = body.get_tree().get_first_node_in_group(Weather.GROUP)
+	return weather.words(body.global_position + Vector3.UP * HEAD) if weather != null else ""
 
 
 func whereabouts(npc: Dictionary) -> String:

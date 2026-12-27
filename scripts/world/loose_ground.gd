@@ -84,6 +84,8 @@ var veils: BlownVeils
 var streaks := true
 ## The wind; without one a strong one blows.
 var wind: Wind
+## The rain, which keeps down what it wets; without one it is always dry.
+var weather: Weather
 ## As [member Wind.blown].
 var wind_time := 0.0
 ## How strong the wind is, 0 to 1.
@@ -177,7 +179,7 @@ func _process(delta: float) -> void:
 	wind_time = wind.blown if is_instance_valid(wind) else wind_time + delta
 	veils.time = wind_time
 	open = move_toward(open, _opens, delta / FOLLOWS)
-	_tell("drift_open", open * Wind.on(Wind.DRIVES, strength) if _blows() and streaks else 0.0)
+	_tell("drift_open", open * _drives() if _blows() and streaks else 0.0)
 	_tell("drift_from", Wind.on(Wind.DRIVES_FROM, strength))
 	_tell("drift_end", QUALITY[quality].streaks)
 	_tell("drift_wind", Vector4(Wind.WAY.x, Wind.WAY.y, Wind.SPEED, wind_time))
@@ -196,10 +198,10 @@ func _physics_process(delta: float) -> void:
 	if _looked >= LOOKS:
 		_looked = 0.0
 		_opens = 0.0 if GroundHeight.is_under(_terrain, here) or _has_roof(here + Vector3.UP) else open_at(here)
-	if Wind.on(Wind.DRIVES, strength) == 0.0:
+	if _drives() == 0.0:
 		return
 	# In a storm more, for they are gone sooner.
-	_due += QUALITY[quality].veils * delta * maxf(Wind.on(Wind.DRIVES, strength), 1.0) * Wind.on(Wind.PACE, strength)
+	_due += QUALITY[quality].veils * delta * maxf(_drives(), 1.0) * Wind.on(Wind.PACE, strength)
 	while _due >= 1.0:
 		_due -= 1.0
 		var aside: Vector2 = Vector2.from_angle(randf() * TAU) * sqrt(randf()) * float(QUALITY[quality].reach)
@@ -282,10 +284,15 @@ func _calm() -> void:
 	_ridges.clear()
 
 
+## How much snow and sand the wind drives along, as [constant Wind.DRIVES]: nothing that is wet.
+func _drives() -> float:
+	return Wind.on(Wind.DRIVES, strength) * (1.0 - smoothstep(0.1, 0.5, weather.wet) if is_instance_valid(weather) else 1.0)
+
+
 ## How much is driven along at [param place], 0 to 1, and more in a storm.
 func _driven_at(place: Vector3) -> float:
 	var from := Wind.on(Wind.DRIVES_FROM, strength)
-	return Wind.on(Wind.DRIVES, strength) * smoothstep(from, from + DRIVES_ALL, gust_at(Vector2(place.x, place.z)))
+	return _drives() * smoothstep(from, from + DRIVES_ALL, gust_at(Vector2(place.x, place.z)))
 
 
 ## [param heights] of a path that is only the first [param share] of what it was.

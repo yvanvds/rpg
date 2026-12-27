@@ -47,6 +47,7 @@ render_mode cull_disabled, shadows_disabled, specular_schlick_ggx;
 #include "res://scenes/world/ground_depth.gdshaderinc"
 #include "res://scenes/world/sea_swell.gdshaderinc"
 #include "res://scenes/world/sea_ripples.gdshaderinc"
+#include "res://scenes/shaders/rain.gdshaderinc"
 
 uniform vec3 deep_color : source_color = vec3(0.075, 0.16, 0.19);
 uniform vec3 shallow_color : source_color = vec3(0.2, 0.33, 0.32);
@@ -229,6 +230,10 @@ void fragment() {
 		rough = mix(sea_roughness(strength, grain), rough, river);
 	}
 	rough = max(rough, 0.26 * rapids);
+	// Rain: rings near by, and farther away the water is only rougher (#387).
+	vec2 rings = rain_rings(world_place.xz, grain);
+	normal = normalize(normal - vec3(rings.x, 0.0, rings.y));
+	rough = max(rough, 0.3 * rain_state.y * smoothstep(0.01, 0.06, grain));
 	NORMAL = normalize(mat3(VIEW_MATRIX) * normal);
 	float white = 0.85 * smoothstep(0.3, 0.9, fast * 0.8 + (noise.x + noise.y - 1.0 + patches) * flecks * smoothstep(0.0, 0.1, fast));
 	float ragged_side = 1.0;

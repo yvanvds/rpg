@@ -1,0 +1,18 @@
+{
+	"about": "The ordinary weather of the open world (docs/design/sky-and-weather.md, \"The weather\"). A \"climate\" lies where its features of the layout are (\"where\": types or ids; a later one lies over an earlier one, and the first is everywhere else), or from some height on (\"height\": metres above the sea where it begins and where there is nothing else). \"shares\" says how much of all time it has each kind of weather, from fair to foul; they add up to 1. In that order they come and go: a storm out of rain, and rain out of wind. What falls, which is rain, snow and storm together, is about 0.3 times what \"rain\" in streams.json has for \"biome\". \"together\" is how much of the weather is the same all over the continent, 0 to 1: that part is what the clouds of sky.json go by, and the rest is a climate's own. \"edge\" is metres on both sides of the edge of a feature over which one climate goes over into the next. \"mist_hours\" are the hours of the clock at which mist begins, is there most, gets less and is gone. \"soaks\" and \"dries\" are the hours in which hard rain wets the ground, and in which that dries.",
+	"climates": [
+		{"id": "meadows", "biome": "grassland", "shares": {"mist": 0.06, "clear": 0.705, "wind": 0.1, "rain": 0.115, "storm": 0.02}},
+		{"id": "fields", "biome": "plains", "where": ["flatland"], "shares": {"mist": 0.05, "clear": 0.725, "wind": 0.12, "rain": 0.09, "storm": 0.015}},
+		{"id": "heath", "biome": "heath", "where": ["hills"], "shares": {"mist": 0.07, "clear": 0.51, "wind": 0.18, "rain": 0.2, "storm": 0.04}},
+		{"id": "woods", "biome": "forest", "where": ["forest"], "shares": {"mist": 0.1, "clear": 0.55, "wind": 0.05, "rain": 0.265, "storm": 0.035}},
+		{"id": "fens", "biome": "marsh", "where": ["marsh"], "shares": {"mist": 0.22, "clear": 0.63, "wind": 0.06, "rain": 0.08, "storm": 0.01}},
+		{"id": "waste", "biome": "desert", "where": ["desert"], "shares": {"clear": 0.838, "wind": 0.15, "rain": 0.012}},
+		{"id": "slopes", "biome": "mountains", "height": [330, 450], "shares": {"mist": 0.08, "clear": 0.42, "wind": 0.2, "rain": 0.25, "storm": 0.05}},
+		{"id": "peaks", "biome": "snow", "height": [540, 640], "shares": {"mist": 0.06, "clear": 0.4, "wind": 0.24, "snow": 0.25, "storm": 0.05}}
+	],
+	"together": 0.75,
+	"edge": 300.0,
+	"mist_hours": [21.0, 4.0, 7.0, 11.0],
+	"soaks": 0.6,
+	"dries": 2.5
+}

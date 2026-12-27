@@ -74,6 +74,12 @@ func bystanders(_npc: Dictionary) -> Array[String]:
 	return []
 
 
+## The weather where [param npc] is, in a few words ([method Weather.words]); "" where there is none, or when it is under a roof and
+## can't tell.
+func weather_words(_npc: Dictionary) -> String:
+	return ""
+
+
 ## The id of the place [param npc] is at; "" when that is not known.
 func whereabouts(_npc: Dictionary) -> String:
 	return ""

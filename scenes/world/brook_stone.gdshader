@@ -6,6 +6,8 @@
 shader_type spatial;
 render_mode specular_schlick_ggx;
 
+#include "res://scenes/shaders/rain.gdshaderinc"
+
 uniform sampler2D rock : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D rock_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D moss : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -42,6 +44,7 @@ void fragment() {
 	colour = mix(colour, texture(moss, place.xz / moss_size).rgb * 0.8, grown);
 
 	float wet = 1.0 - smoothstep(0.2, 1.0, (place.y - own.x) / (wet_up_to + own.w) + 0.8 * (stone.a - 0.5));
+	wet = max(wet, rain_state.x * smoothstep(-0.3, 0.3, normal.y));
 	ALBEDO = colour * mix(1.0, 0.58, wet);
 	ROUGHNESS = mix(0.92, 0.42, wet * (1.0 - 0.6 * grown));
 	SPECULAR = 0.4;

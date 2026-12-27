@@ -67,6 +67,8 @@ const SWIM_PIVOT := 0.45
 ## On foot that point is where the scene has it, for every body with its neck higher than this much (metres) below
 ## it. A smaller one has it this much above its neck: a little over its head, to see past it and over the grass.
 const PIVOT_OVER_NECK := 0.45
+## Seconds between looks at whether it rains on the player.
+const LOOK_AT_RAIN := 0.25
 
 @export_group("Movement")
 ## The base body's walking speed, in m/s: a brisk walk for its walk clip.
@@ -180,6 +182,9 @@ var _stroke := 0.0
 var _dive_angle := 0.0
 ## How wet skin, hair and gear are (#361).
 var _wetness := CharacterWetness.new()
+## How hard it rains on them, 0 to 1, and the seconds until it looks again.
+var _rained_on := 0.0
+var _look_at_rain := 0.0
 ## The water's surface and level at the last step, NAN when there was none.
 var _last_surface := NAN
 var _last_level := NAN
@@ -474,10 +479,15 @@ func _pose_in_water(here: WaterLevel.Water, delta: float) -> void:
 	_visual.rotation.x = lies.y * _afloat
 
 
-## A swimmer gets wet all over, and who wades up to where the water of [param here] comes; it dries on land.
+## A swimmer gets wet all over, and who wades up to where the water of [param here] comes, and rain wets who is out in it; it dries on land.
 func _soak_or_dry(here: WaterLevel.Water, delta: float) -> void:
 	var depth := CharacterWetness.ALL_OVER if swimming else here.surface - global_position.y if here != null else 0.0
-	_wetness.step(delta, depth)
+	_look_at_rain -= delta
+	if _look_at_rain <= 0.0:
+		_look_at_rain = LOOK_AT_RAIN
+		var weather: Weather = get_tree().get_first_node_in_group(Weather.GROUP)
+		_rained_on = weather.rain_on(global_position + Vector3.UP * _body_size) if weather != null else 0.0
+	_wetness.step(delta, depth, _rained_on)
 	_wetness.show_on(get_model())
 
 

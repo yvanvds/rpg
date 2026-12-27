@@ -1,7 +1,7 @@
 # The wind
 
 The one wind of the open world: how strong it is and when, what goes by it, and how to look at it. The [clouds](sky-and-weather.md)
-drift with it. The weather and the sound of the wind come later, and are to ask it.
+drift with it, and [the weather](sky-and-weather.md#the-weather) changes it. The sound of the wind comes later, and is to ask it.
 
 **Decided by the owner on 2026-12-27 (#396)**: the wind changes at random, in minutes but also in hours. Only a strong wind drives
 snow and sand along, and the stronger it is the more; "on a nice summer day you don't see it at all". **The owner approved** the look of
@@ -32,7 +32,9 @@ Its strength is a number from 0 (nothing moves) to 1 (the worst storm), in five 
 - **It never jumps.** When the clock does, the wind goes to its new strength within half a minute.
 - **How it is made**: two smooth waves of chance, added up so that their sum is normally distributed. The share of
   such a distribution that lies below the sum says in which level the wind is. So the shares are those of the data, whatever the speeds.
-- **It always blows the same way yet**, to the east-south-east (`Wind.WAY`), and everywhere as hard. The weather (#387) is to make it differ by region.
+- **It always blows the same way yet**, to the east-south-east (`Wind.WAY`), everywhere.
+- **On the continent the weather has the last word** (#387; `Weather.wind_of()`): a strong wind blows only in the weather for it, wind, rain or storm, so how
+  often it does differs by region; in mist there is hardly any. The clouds go on with the wind of the clock.
 
 ## What goes by it
 

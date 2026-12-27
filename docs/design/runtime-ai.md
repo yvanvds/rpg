@@ -129,7 +129,8 @@ relationships to the other NPCs and factions, what it carries now (its
 [inventory](items.md), as item ids, the ids `give_item` takes, with the name
 where the id does not say it), who the player appears to be (their race and build, and their
 name only once the NPC has learnt it; see
-[Player character](player-character.md)), what they wear and carry, who else is
+[Player character](player-character.md)), what they wear and carry, [the weather](sky-and-weather.md#the-weather) where
+they are out in it, who else is
 within earshot and what they are known for ([Conduct](law.md#conduct)), how far it
 suspects them of something ([Suspicion](law.md#suspicion)), what it
 remembers of the player ([NPC memory](npcs.md#npc-memory)),

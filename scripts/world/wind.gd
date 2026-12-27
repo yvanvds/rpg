@@ -53,6 +53,8 @@ var fixed := NAN
 var blown := 0.0
 ## Whether it goes on. When not, the gusts stand still, for a picture.
 var blows := true
+## What the weather makes of it where the player is; without one it is the same everywhere.
+var weather: Weather
 ## The GameClock, or a stand-in with "day" and "hour".
 var clock: Node
 ## Its chance: another for each game.
@@ -95,7 +97,8 @@ func _process(delta: float) -> void:
 func _wanted() -> float:
 	if not is_nan(fixed):
 		return fixed
-	return strength_at(random_seed, clock.day, clock.hour) if clock != null else FAIR
+	var by_clock := strength_at(random_seed, clock.day, clock.hour) if clock != null else FAIR
+	return weather.wind_in(by_clock) if is_instance_valid(weather) else by_clock
 
 
 ## How strong the wind is, 0 to 1, in the game with [param random_seed_], at [param hour] of [param day].
@@ -107,11 +110,8 @@ static func strength_at(random_seed_: int, day: int, hour: float, climate := rea
 ## share of all time that this gives it; it has what data/world/wind.json has. For the wind, and for how much cloud there is
 ## ([SkyWeather]).
 static func chance_at(random_seed_: int, hours: float, climate: Dictionary) -> float:
-	var quick: float = climate.quick
-	var wave := sqrt(1.0 - quick) * _wave(hash([random_seed_, 0]), hours / climate.slow_hours) \
-			+ sqrt(quick) * _wave(hash([random_seed_, 1]), hours / climate.quick_hours)
 	# What share of all time it is weaker than now: so each level has the share that the data give it.
-	var share := _share_below(wave)
+	var share := share_below(wave_at(random_seed_, hours, climate))
 	var from := 0.0
 	for level: Dictionary in climate.levels:
 		if share < level.share:
@@ -119,6 +119,13 @@ static func chance_at(random_seed_: int, hours: float, climate: Dictionary) -> f
 		share -= level.share
 		from = level.to
 	return 1.0
+
+
+## The wave that [method chance_at] goes by, normally distributed: a slow one and a quick one together.
+static func wave_at(random_seed_: int, hours: float, climate: Dictionary) -> float:
+	var quick: float = climate.quick
+	return sqrt(1.0 - quick) * _wave(hash([random_seed_, 0]), hours / climate.slow_hours) \
+			+ sqrt(quick) * _wave(hash([random_seed_, 1]), hours / climate.quick_hours)
 
 
 ## The name of a strength, as the data have it.
@@ -158,7 +165,7 @@ static func _chance(random_seed_: int, number: int) -> float:
 
 
 ## The share of a normal distribution that is below [param wave], within 0.0005 (Abramowitz and Stegun, 26.2.18).
-static func _share_below(wave: float) -> float:
+static func share_below(wave: float) -> float:
 	var x := absf(wave)
 	var above := 0.5 * pow(1.0 + x * (0.196854 + x * (0.115194 + x * (0.000344 + x * 0.019527))), -4.0)
 	return above if wave < 0.0 else 1.0 - above

@@ -42,6 +42,7 @@ group_uniforms;
 #include "res://scenes/world/ground_tracks.gdshaderinc"
 #include "res://scenes/world/ground_loose.gdshaderinc"
 #include "res://scenes/shaders/cloud_cover.gdshaderinc"
+#include "res://scenes/shaders/rain.gdshaderinc"
 uniform float sea_level = 0.0;
 
 // From scripts/world/ground_mix.gd, where the sizes of these arrays are too.
@@ -644,6 +645,8 @@ void fragment() {
 
 	Layer sum = Layer(vec3(0.0), 0.5, vec3(0.0), 1.0, 0.0);
 	float total = 0.0;
+	// How much of the rain it soaks up: snow none.
+	float soaks = 0.0;
 	for (int k = 0; k < 4; k++) {
 		vec4 here = k == 0 ? FIRST : k == 1 ? SECOND : k == 2 ? THIRD : FOURTH;
 		float much = dot(painted, here);
@@ -652,6 +655,7 @@ void fragment() {
 		}
 		int f = int(dot(vec4(family), here));
 		float bareness = dot(bare, here) / (much * all_painted);
+		soaks += much * min(1.6 * family_warm[f].w, 1.0);
 		// Tongues of each ground reach into the other. The total is of these shares too: which
 		// family comes first changes from one square of the grid to the next, and must not show.
 		float share = much * exp(0.32 * strength_finest * one_of(finest, f + 3) + 0.39 * strength.x * one_of(noise0, f) + 0.39 * one_of(noise1, f + 1) + 0.25 * one_of(noise2, f + 2));
@@ -753,6 +757,18 @@ void fragment() {
 	// The sides of a rut lean to it, and it is a bit darker, for it is trodden and holds the water.
 	sum.bump.xz += rut.y * from_road;
 	sum.albedo *= 1.0 - clamp(2.4 * rut.x, 0.0, 0.4);
+	// Rain darkens it and makes it smoother, and stands in the low places where nothing grows (#387).
+	float puddle = 0.0;
+	if (rain_state.x > 0.0) {
+		float wetted = rain_state.x * soaks;
+		sum.albedo *= mix(vec3(1.0), vec3(0.66, 0.64, 0.62), wetted);
+		sum.rough = mix(sum.rough, 0.5, 0.75 * wetted);
+		if (away < 90.0) {
+			float open_ground = clamp((bare.x + bare.y + bare.z + bare.w) / all_painted + 0.6 * dot(of_road, vec4(1.0)) / all_painted, 0.0, 1.0);
+			float low = 0.5 + 0.17 * noise2.w + 0.13 * noise1.z + 0.05 * noise0.x + 0.35 * (0.5 - sum.height) + 3.0 * rut.x;
+			puddle = rain_puddle(low, up.y) * wetted * smoothstep(0.25, 0.7, open_ground) * (1.0 - smoothstep(60.0, 90.0, away));
+		}
+	}
 	// Where feet have been: trodden firm, so less light comes in, and wet sand gets darker and smoother.
 	float open = 1.0;
 	float holds = sum.holds * track.near;
@@ -778,11 +794,17 @@ void fragment() {
 		sum.albedo = mix(sum.albedo, light_one, max(blown, 0.0)) * mix(vec3(1.0), shade_one, max(-blown, 0.0));
 		sum.bump *= 1.0 - 0.85 * max(blown, 0.0);
 	}
+	if (puddle > 0.0) {
+		vec2 rings = rain_rings(place, pixel);
+		sum.bump = mix(sum.bump, -vec3(rings.x, 0.0, rings.y), puddle);
+		sum.albedo *= mix(1.0, 0.5, puddle);
+		sum.rough = mix(sum.rough, 0.06, puddle);
+	}
 	vec3 bump = sum.bump - up * dot(sum.bump, up);
 	NORMAL = normalize(mat3(VIEW_MATRIX) * normalize(up + bump));
 	ALBEDO = sum.albedo * tint.rgb;
 	ROUGHNESS = sum.rough;
-	SPECULAR = SHINE;
+	SPECULAR = mix(SHINE, 0.5, puddle);
 	AO = open * mix(0.6, 1.0, smoothstep(0.0, 0.45, sum.height));
 	AO_LIGHT_AFFECT = 0.35;
 	v_sun_here = cloud_light_from_here(v_vertex);

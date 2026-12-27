@@ -161,6 +161,20 @@ func test_the_clouds_follow_the_presets() -> void:
 	assert_eq(later.clouds, "low", "one that comes later too")
 
 
+func test_the_rain_and_snow_follow_the_presets() -> void:
+	var falling := FallingWeather.new()
+	add_child_autofree(falling)
+	assert_eq(falling.quality, "medium")
+	for preset: String in SettingsCatalog.PRESETS:
+		_settings.set_values(SettingsCatalog.PRESETS[preset])
+		assert_eq(falling.quality, preset)
+		assert_true(FallingWeather.QUALITY.has(preset), preset)
+	_settings.set_value("weather", "low")
+	var later := FallingWeather.new()
+	add_child_autofree(later)
+	assert_eq(later.quality, "low", "one that comes later too")
+
+
 func test_render_scale_upscaler_and_model_detail_reach_the_viewport() -> void:
 	_settings.set_values({"render_scale": 0.5, "lod": "low"})
 	assert_eq(_root.scaling_3d_scale, 0.5)

@@ -290,6 +290,11 @@ static func gear_text(equipment: Equipment) -> String:
 	return text + (". They look dangerous." if menace >= DANGEROUS_FROM else ".")
 
 
+## The weather where the NPC and the player are, of which [param words] are those of [method Weather.words]; "" when there are none.
+static func weather_text(words: String) -> String:
+	return "" if words == "" else "The weather here now: %s." % words
+
+
 ## All an NPC sees of someone: [method looks_text] (nothing when [param looks] is
 ## null) and [method gear_text].
 static func seen_text(looks: CharacterAppearance, equipment: Equipment) -> String:

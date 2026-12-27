@@ -30,8 +30,8 @@ const SETTLE_FRAMES_MAX := 240
 ## Metres that a saved place may be under the ground, or above water, before the player is put down
 ## there anew: the ground is another one, from a later build.
 const OFF_GROUND := 0.3
-## What the walk's keys do, and these: how much cloud there is, the sun's colour, and what the sky seldom does.
-const SKY_KEYS := {&"continent_clouds": KEY_K, &"continent_sun": KEY_L, &"continent_sky": KEY_O}
+## What the walk's keys do, and these: how much cloud there is, the sun's colour, what the sky seldom does, and the weather.
+const SKY_KEYS := {&"continent_clouds": KEY_K, &"continent_sun": KEY_L, &"continent_sky": KEY_O, &"continent_weather": KEY_U}
 ## Hours in the game after which the sky that the water mirrors is drawn again.
 const SKY_AGE := 0.02
 ## With so much of the light from above the water is as light with SDFGI as without, by day and at night.
@@ -41,6 +41,9 @@ const LIGHT_ON_WATER := 0.75
 ## replace it.
 var menu_opener := Callable()
 var sun_cycle: SunCycle
+## The weather where the player is, and what falls of it.
+var weather: Weather
+var falling: FallingWeather
 ## What the sky does, and its clouds that lie low.
 var sky: SkyWeather
 var low_clouds: LowClouds
@@ -147,24 +150,41 @@ func _arrive() -> void:
 	else:
 		go_to(start, look)
 	# After the clock is as it was saved.
+	weather = Weather.new()
+	weather.who = player
+	weather.terrain = terrain
 	sky = SkyWeather.new()
 	sky.wind = wind
-	var wrong := sky.apply_command_line(OS.get_cmdline_user_args())
-	if not wrong.is_empty():
-		printerr("continent.gd: " + wrong)
+	sky.weather = weather
+	for wrong: String in [weather.apply_command_line(OS.get_cmdline_user_args()), sky.apply_command_line(OS.get_cmdline_user_args())]:
+		if not wrong.is_empty():
+			printerr("continent.gd: " + wrong)
+	add_child(weather)
+	wind.weather = weather
+	wind.strength = weather.wind_in(wind.strength)
 	add_child(sky)
+	weather.sky = sky
 	sun_cycle = SunCycle.new()
 	sun_cycle.name = "SunCycle"
 	sun_cycle.world_environment = light
 	sun_cycle.weather = sky
+	sun_cycle.now = weather
 	add_child(sun_cycle)
 	caves.sun_cycle = sun_cycle
 	low_clouds = LowClouds.new()
 	low_clouds.weather = sky
+	low_clouds.now = weather
 	low_clouds.environment = light
 	low_clouds.sun = light.get_node(^"Sun")
 	add_child(low_clouds)
 	low_clouds.begin(terrain, _sea_level, _settlement(SkyWeather.read().smog.at))
+	falling = FallingWeather.new()
+	falling.weather = weather
+	falling.wind = wind
+	falling.sun_cycle = sun_cycle
+	add_child(falling)
+	falling.begin(terrain, player.water, player)
+	loose.weather = weather
 
 
 ## The middle of a settlement of the layout, as x and z, or Vector2.INF.
@@ -175,7 +195,7 @@ func _settlement(id: String) -> Vector2:
 	return Vector2.INF
 
 
-## Has the clouds, the sun or what the sky seldom does go on to the next that they can be, and after the last to what the clock says.
+## Has the clouds, the sun, what the sky seldom does or the weather go on to the next that they can be, and after the last to what the clock says.
 func _change_sky(event: InputEvent) -> void:
 	if event.is_action_pressed(&"continent_clouds"):
 		var next := SkyWeather.LEVELS.values().find(sky.fixed_cover) + 1
@@ -185,6 +205,9 @@ func _change_sky(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"continent_sun"):
 		sky.fixed_sun = _next_of([SkyWeather.PLAIN] + SkyWeather.SUN_COLORS.keys(), sky.fixed_sun)
 		_say_sky("Sun", sky.fixed_sun)
+	elif event.is_action_pressed(&"continent_weather"):
+		weather.fixed = _next_of(Weather.KINDS.keys(), weather.fixed)
+		_say_sky("Weather", weather.fixed)
 	else:
 		sky.fixed_event = _next_of(SkyWeather.EVENTS, sky.fixed_event)
 		_say_sky("Sky", sky.fixed_event)

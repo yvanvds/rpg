@@ -56,7 +56,7 @@ link to its file here. Decided with the owner on 2026-12-22 (#248), because
 | [`world-building.md`](world-building.md) | The world: its data files, its size and layout, and the map. |
 | [`peoples-and-settlements.md`](peoples-and-settlements.md) | The peoples and how they live, the sizes of their houses, and where the cities, towns, camps and groves are. |
 | [`day-and-night.md`](day-and-night.md) | The sky over a day: the sun, dusk, the stars and the two moons with their phases, and the light they give. |
-| [`sky-and-weather.md`](sky-and-weather.md) | The clouds, the days with a copper or a green sun, clouds that remember a forest, low cloud in the valleys and smog; what the weather to come sets. |
+| [`sky-and-weather.md`](sky-and-weather.md) | The weather by region: rain, mist, wind, storms and snow; the clouds, the days with a copper or a green sun, clouds that remember a forest, low cloud in the valleys and smog; what another weather can set. |
 | [`wind.md`](wind.md) | The wind: how strong it is and when, and what goes by it. |
 | [`tech.md`](tech.md) | The engine, the tools and their versions. |
 

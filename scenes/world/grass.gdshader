@@ -7,6 +7,7 @@ shader_type spatial;
 render_mode cull_disabled, skip_vertex_transform, diffuse_burley, specular_schlick_ggx;
 
 #include "res://scenes/shaders/cloud_cover.gdshaderinc"
+#include "res://scenes/shaders/rain.gdshaderinc"
 
 // Seconds that a fair wind takes for as far as it has blown (Wind.blown).
 uniform float wind_time = 0.0;
@@ -37,8 +38,8 @@ varying vec2 v_up_near;
 
 void fragment() {
 	ALBEDO = v_colour;
-	ROUGHNESS = 0.75;
-	SPECULAR = shine * v_up_near.x * v_up_near.y;
+	ROUGHNESS = mix(0.75, 0.62, rain_state.x);
+	SPECULAR = shine * v_up_near.x * v_up_near.y * (1.0 - 0.5 * rain_state.x);
 	BACKLIGHT = v_colour * shines_through * v_up_near.x;
 	AO = mix(1.0, smoothstep(-0.35, 0.6, v_up_near.x), v_up_near.y);
 	AO_LIGHT_AFFECT = 0.7;
@@ -122,6 +123,8 @@ void vertex() {
 	// The shade of the clouds, as on the ground, on the part of its light that is the sun's.
 	float sun_part = 1.0 / (1.0 + 0.6 * cloud_state.w);
 	v_colour *= mix(1.0, cloud_light_from_here(foot_at), sun_part);
+	// Darker when it is wet, as the ground.
+	v_colour *= 1.0 - 0.3 * rain_state.x;
 
 	if (stem && CUSTOM1 != vec4(0.0)) {
 		// A head of petals, or of seeds, on the stem's end: on CUSTOM1.x out and .y aside of it, turned

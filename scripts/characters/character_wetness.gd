@@ -24,6 +24,8 @@ const RISE := 4.0
 const LAPS := 0.03
 ## Lines that the water left within so many seconds of each other are one.
 const TOGETHER := 6.0
+## Seconds in which hard rain wets somebody through who was dry.
+const RAINED_THROUGH := 40.0
 ## The shaders know this many lines.
 const MOST_LINES := 4
 
@@ -69,9 +71,12 @@ var _shown_on: Node = null
 
 ## One physics step of [param delta] seconds in water that comes to [param depth] metres above the soles: 0 on land,
 ## [constant ALL_OVER] for a swimmer.
-func step(delta: float, depth: float) -> void:
+## [param rain] is how hard it rains on them, 0 to 1.
+func step(delta: float, depth: float, rain := 0.0) -> void:
 	for i in _lines.size():
 		_lines[i].y += delta
+	if rain > 0.0:
+		_get_rained_on(delta, rain)
 	if depth > 0.0:
 		var before := _lines[0].x if not _lines.is_empty() and _lines[0].y <= TOGETHER else 0.0
 		var up_to := minf(depth, before + RISE * delta)
@@ -85,6 +90,20 @@ func step(delta: float, depth: float) -> void:
 		_lines.pop_back()
 	while _lines.size() > MOST_LINES:
 		_join_nearest()
+
+
+## Rain comes down on all of them. It takes back the time since they were wet through, so what dries slowest, the wool and the hair,
+## shows it first, and the skin and iron last.
+func _get_rained_on(delta: float, rain: float) -> void:
+	# A drizzle gets nobody wet through.
+	var least := _longest() * (1.0 - smoothstep(0.0, 0.5, rain))
+	if _lines.is_empty() or _lines[-1].x < ALL_OVER:
+		_lines.append(Vector2(ALL_OVER, _longest()))
+	var since := _lines[-1].y
+	_lines[-1].y = maxf(minf(since, least), since - delta * (1.0 + rain * _longest() / RAINED_THROUGH))
+	# What stood in water longer ago is as wet as the rest now.
+	while _lines.size() > 1 and _lines[-2].y >= _lines[-1].y:
+		_lines.remove_at(_lines.size() - 2)
 
 
 ## Dry at once.

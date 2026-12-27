@@ -1,11 +1,12 @@
 # Sky and weather
 
 What the sky of the open world does over the days: its clouds, the days on which the sun has another colour, the clouds that
-remember a forest, the low cloud in the valleys, and the smog over Gearhaven. The sun, the stars and the moons are in
-[Day and night](day-and-night.md), and the wind has [its own file](wind.md). Rain, storms and snow (#387) and the magical weather (#388) are to
-be built on this; **neither is built yet**.
+remember a forest, the low cloud in the valleys, and the smog over Gearhaven; and [the ordinary weather](#the-weather): rain, mist, wind, storms
+and snow. The sun, the stars and the moons are in [Day and night](day-and-night.md), and the wind has [its own file](wind.md). The magical
+weather (#388) is to be built on this; **it isn't built yet**.
 
-**Built on 2026-12-27 (#386).** The look has yet to be approved by the owner.
+**Built on 2026-12-27**: the sky in #386, whose look has yet to be approved by the owner, and the weather in #387. Of an early film of the weather the owner said the
+same day that it "looks good".
 
 [`SkyWeather`](../../scripts/world/sky_weather.gd) is a node of [the game on the continent](world-building.md#the-game-on-the-continent) and says what the sky does.
 [`SunCycle`](../../scripts/world/sun_cycle.gd) paints it and lights the land, and [`LowClouds`](../../scripts/world/low_clouds.gd) draws what lies low. The village, the character
@@ -58,6 +59,69 @@ round the moon at night. Whoever flies high has them above all the same (at leas
   alike; a test compares their numbers.
 - **How finely they are drawn** is a [setting](settings.md#clouds), which also has what they cost.
 
+## The weather
+
+[`Weather`](../../scripts/world/weather.gd) is a node of the game on the continent, and says what the weather is where the player is. Everything else asks this one node.
+
+- **It differs by region.** There are eight climates, in [`data/world/weather.json`](../../data/world/weather.json): six by the features of
+  [the layout](world-building.md#the-layout-spec), and two by the height of the ground. Over 300 m on both sides of an edge one goes over into the next.
+  The shares of all time:
+
+  | Climate | Where | Mist | Clear | Wind | Rain | Snow | Storm |
+  |---|---|---|---|---|---|---|---|
+  | meadows | wherever no other is | 6 % | 70.5 % | 10 % | 11.5 % | | 2 % |
+  | fields | the flat farmland | 5 % | 72.5 % | 12 % | 9 % | | 1.5 % |
+  | heath | the hills | 7 % | 51 % | 18 % | 20 % | | 4 % |
+  | woods | the forests | 10 % | 55 % | 5 % | 26.5 % | | 3.5 % |
+  | fens | the marshes | 22 % | 63 % | 6 % | 8 % | | 1 % |
+  | waste | the desert | | 83.8 % | 15 % | 1.2 % | | |
+  | slopes | from 330 to 450 m on | 8 % | 42 % | 20 % | 25 % | | 5 % |
+  | peaks | from 540 to 640 m on | 6 % | 40 % | 24 % | | 25 % | 5 %, with snow |
+
+- **Where more falls there are more brooks**: rain, snow and storm together take about 0.3 times what [`streams.json`](../../data/world/streams.json) has as the rain of that land. A test compares them.
+- **It follows from the save, the clock and the place**, as the wind and the clouds do. Nothing of it is saved, and a loaded game has the same weather, on ground that is as wet.
+- **It goes from fair to foul in one order**: mist, clear, wind, rain, storm. So a storm grows out of rain, and rain out of wind. Three quarters of what decides it is
+  the same all over the continent, and is also what the cover of the clouds goes by; the rest is each climate's own.
+- **One sees and feels it coming**: the clouds close and the wind rises before the first drop falls, and nothing falls from an open sky. It ends the other way round. A change takes from
+  half a minute to some minutes, also for who walks into another climate.
+- **Mist is there mostly at dawn**: it begins at 21:00, is thickest from 4:00 to 7:00 and is gone at 11:00. It lies low, so that who flies up comes out of it, and it keeps the wind away.
+
+What it does:
+
+| | |
+|---|---|
+| The clouds | at least so many as it needs |
+| The one [wind](wind.md) | harder in wind and storms, and hardly any in mist |
+| The light | less sun, and a darker sky in a storm |
+| The haze | nearer in rain and snow, and near in mist |
+| The ground, the grass, stones and what is strewn | wet: darker and smoother, with puddles on level ground where nothing grows. Hard rain wets it in 0.6 hours on the clock, and it dries in 2.5. Snow and dry sand don't blow about when they are wet |
+| Lakes, rivers, the sea and puddles | rings where the drops fall |
+| The player | gets [wet](player-character.md#wet-and-dry) in the rain, and dries afterwards |
+| NPCs | their [prompt](runtime-ai.md) says what the weather is where they are, in a few words. Under a roof or below the ground they can't tell, and it says nothing |
+
+**NPCs live only in the village so far, which has no weather**, so none of them speaks of it yet. The rule is there and tested, and works as soon as a `Weather` is where they are.
+
+**Not there yet**: the sound of it, lightning, snow that stays lying, NPCs who look for shelter, and weather that harms. Snow doesn't wet the ground or the player. Ground under a roof gets as wet as that outside; there are
+no roofs on the continent yet.
+
+### What falls
+
+[`FallingWeather`](../../scripts/world/falling_weather.gd) draws it. Within some 9 m of the camera there is each drop and flake, and up to 50 m away there are sheets of them. The
+shaders move them, with the wind, and rain splashes where it lands.
+
+- **Nothing falls under a roof, in a cave or below water.** [`OpenSky`](../../scripts/world/open_sky.gd) looks down on 64 × 64 m round the camera, with rays, for the highest solid thing or water at each metre,
+  and the shaders leave out what is lower.
+- **How many there are** is a [setting](settings.md#rain-and-snow), which also has what they cost.
+
+### Another kind
+
+A new kind of weather, such as those of #388, takes:
+
+1. a part in `Weather.FAIR`, and an entry in `Weather.KINDS` with how it looks when it is set by hand;
+2. when it falls, a name in `Weather.FALLS` and a look in `FallingWeather.LOOKS`: how fast it falls and drifts, its size and how thick it is;
+3. when it comes: a share in the data, which `Weather.in_climate()` turns into its part;
+4. words for NPCs, in `Weather.words_for()`.
+
 ## A sun of another colour
 
 - **Copper**, when Gearhaven's boilers run hot: the light on the land, the clouds, the haze and the water turn copper for a day, and the smog over the city is at its thickest.
@@ -81,9 +145,9 @@ loads: low land, some way from the sea, with hills of 75 to 150 m round it that 
 A brass-coloured haze, always there: thinner on most days (0.55), and whole under a copper sun. It reaches 1.5 km round the middle of the settlement
 that the data name, and stands 750 m high. One sees it from afar before one sees the city, which isn't built yet.
 
-## For the weather to come
+## What another weather can set
 
-`SkyWeather` is what a weather sets, and nothing else needs to know of it:
+The [weather](#the-weather) changes the cover and the wind through `Weather.cover_in()` and `Weather.wind_in()`. By hand, or for something that isn't by the clock, there are:
 
 | | |
 |---|---|
@@ -91,16 +155,19 @@ that the data name, and stands 750 m high. One sees it from afar before one sees
 | `fixed_sun` | `copper`, `green` or `plain`; `""` for that of the clock |
 | `fixed_event` | `forest`, `valleys` or `nothing`; `""` for the clock's |
 | `wind.fixed` | the one [wind](wind.md), 0 to 1, or `NAN` |
+| `Weather.fixed` | the weather, a key of `Weather.KINDS`; `""` for that of the clock |
 | `dust_fell` | whether magic dust fell on a day |
 
-They go to a new value within seconds. A weather that follows from the save and the clock should rather change what `cover_at()` and `Wind.strength_at()` give, so that the clouds are where they were
-after loading.
+They go to a new value within seconds, the weather in half a minute. The clouds drift by the wind of the clock alone, whatever the weather makes of it, so that they are where they were after loading.
 
 ## To look at it
 
 ```sh
 godot -- --clouds=half --sun=copper --sky=forest --wind=fair --hour=19
+godot -- --weather=storm
 ```
+
+`--weather` is `clear`, `wind`, `mist`, `rain`, `storm` or `snow`, anywhere and at any hour, and **U** goes through them in the game, and after the last back to the clock.
 
 `--clouds` is `clear`, `few`, `half`, `much`, `overcast` or 0 to 1, `--sun` is `copper`, `green` or `plain`, and `--sky` is `forest`, `valleys` or `nothing`. In the game **K** goes through the clouds, **L** through
 the suns and **O** through the rest, and after the last back to the clock; **V** does so for the wind. (`--hour` is for a new game.)
@@ -109,8 +176,10 @@ the suns and **O** through the rest, and after the last back to the clock; **V**
 
 ```sh
 XDG_DATA_HOME=DIR/xdg xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . --fixed-fps 30 -s tools/render_sky_look.gd -- --out DIR \
-    --shot name=dusk,at=mossbrook,look=110,hour=19,clouds=few,sky=forest --shot name=film,hour=8,seconds=6,hours=9
+    --shot name=dusk,at=mossbrook,look=110,hour=19,clouds=few,sky=forest --shot name=film,hour=8,seconds=6,hours=9 \
+    --shot name=storm,clouds=clock,wind=clock,weather=clear,then=storm,after=clear,seconds=90
 ```
 
-The rules are tested in [`test_sky_weather.gd`](../../tests/test_sky_weather.gd), the light in
+The rules are tested in [`test_sky_weather.gd`](../../tests/test_sky_weather.gd) and [`test_weather.gd`](../../tests/test_weather.gd), with a simulated year of each climate, what falls
+in [`test_falling_weather.gd`](../../tests/test_falling_weather.gd), what NPCs know in [`test_weather_village.gd`](../../tests/test_weather_village.gd), the light in
 [`test_sun_cycle.gd`](../../tests/test_sun_cycle.gd) and the game in [`test_continent.gd`](../../tests/test_continent.gd), without rendering.

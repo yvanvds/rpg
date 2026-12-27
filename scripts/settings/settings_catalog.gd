@@ -99,6 +99,8 @@ const SETTINGS: Array[Dictionary] = [
 		"choices": OFF_AND_LEVELS, "default": MEDIUM, "hint": "Veils that gusts drive over the ground and off ridges."},
 	{"id": "clouds", "tab": GRAPHICS, "section": "Quality", "label": "Clouds", "kind": CHOICE,
 		"choices": LEVELS, "default": MEDIUM, "hint": "How finely the clouds are drawn."},
+	{"id": "weather", "tab": GRAPHICS, "section": "Quality", "label": "Rain and snow", "kind": CHOICE,
+		"choices": LEVELS, "default": MEDIUM, "hint": "How many drops and flakes are drawn, and how they splash."},
 	{"id": "skin_detail", "tab": GRAPHICS, "section": "Quality", "label": "Skin detail", "kind": TOGGLE, "default": true,
 		"hint": "Pores from near, and light through ears and fingers."},
 	{"id": "window_mode", "tab": GRAPHICS, "section": "Display", "label": "Window mode", "kind": CHOICE,
@@ -135,22 +137,22 @@ const PRESETS := {
 	LOW: {
 		"gi": OFF, "gi_quality": MEDIUM, "ssao": OFF, "ssil": OFF, "ssr": OFF, "contact_shadows": OFF,
 		"volumetric_fog": OFF, "glow": false, "skin_light": OFF, "shadows": LOW, "render_scale": 0.75, "upscaler": FSR1,
-		"msaa": OFF, "screen_aa": SMAA, "lod": LOW, "tracks": LOW, "glints": false, "drift": OFF, "clouds": LOW, "skin_detail": false,
+		"msaa": OFF, "screen_aa": SMAA, "lod": LOW, "tracks": LOW, "glints": false, "drift": OFF, "clouds": LOW, "weather": LOW, "skin_detail": false,
 	},
 	MEDIUM: {
 		"gi": OFF, "gi_quality": MEDIUM, "ssao": OFF, "ssil": OFF, "ssr": OFF, "contact_shadows": OFF,
 		"volumetric_fog": OFF, "glow": false, "skin_light": LOW, "shadows": MEDIUM, "render_scale": 1.0, "upscaler": FSR1,
-		"msaa": "4x", "screen_aa": OFF, "lod": MEDIUM, "tracks": MEDIUM, "glints": true, "drift": MEDIUM, "clouds": MEDIUM, "skin_detail": true,
+		"msaa": "4x", "screen_aa": OFF, "lod": MEDIUM, "tracks": MEDIUM, "glints": true, "drift": MEDIUM, "clouds": MEDIUM, "weather": MEDIUM, "skin_detail": true,
 	},
 	HIGH: {
 		"gi": OFF, "gi_quality": MEDIUM, "ssao": MEDIUM, "ssil": MEDIUM, "ssr": OFF, "contact_shadows": MEDIUM,
 		"volumetric_fog": OFF, "glow": true, "skin_light": MEDIUM, "shadows": HIGH, "render_scale": 1.0, "upscaler": FSR1,
-		"msaa": "4x", "screen_aa": SMAA, "lod": HIGH, "tracks": HIGH, "glints": true, "drift": HIGH, "clouds": HIGH, "skin_detail": true,
+		"msaa": "4x", "screen_aa": SMAA, "lod": HIGH, "tracks": HIGH, "glints": true, "drift": HIGH, "clouds": HIGH, "weather": HIGH, "skin_detail": true,
 	},
 	ULTRA: {
 		"gi": SDFGI, "gi_quality": HIGH, "ssao": HIGH, "ssil": HIGH, "ssr": HIGH, "contact_shadows": HIGH,
 		"volumetric_fog": HIGH, "glow": true, "skin_light": HIGH, "shadows": ULTRA, "render_scale": 1.0, "upscaler": FSR1,
-		"msaa": "8x", "screen_aa": SMAA, "lod": ULTRA, "tracks": ULTRA, "glints": true, "drift": ULTRA, "clouds": ULTRA, "skin_detail": true,
+		"msaa": "8x", "screen_aa": SMAA, "lod": ULTRA, "tracks": ULTRA, "glints": true, "drift": ULTRA, "clouds": ULTRA, "weather": ULTRA, "skin_detail": true,
 	},
 }
 

@@ -7,9 +7,10 @@ extends SceneTree
 ##         -s tools/render_sky_look.gd -- --out DIR --shot name=noon,hour=13,clouds=half --shot name=dusk,hour=19.5
 ##
 ## A shot is what differs from the one before, each as key=value: "name"; "at", a place of the layout or x:z; "look", degrees from north over
-## east; "pitch", degrees up; "up", metres over the ground, in flight, or 0 to stand; "day", "hour"; "clouds", "wind" and "sky" as
-## the game's command line has them, or "clock"; "sun", the same; "set", one of [constant SETTINGS]; "quality", of the clouds, or "none"; "seconds" for
-## a film of so long at 30 frames a second, over so many "hours", in which the player walks on if "walk" is 1. With --time it
+## east; "pitch", degrees up; "up", metres over the ground, in flight, or 0 to stand; "day", "hour"; "clouds", "wind", "sky" and "weather" as
+## the game's command line has them, or "clock"; "sun", the same; "set", one of [constant SETTINGS]; "quality", of the clouds, or "none"; "falls", the quality of rain and snow, or "none"; "seconds" for
+## a film of so long at 30 frames a second, over so many "hours", in which the player walks on if "walk" is 1; "then", the weather that
+## it goes over to from the start of the film on, and "after", the one from halfway on. With --time it
 ## says how long the GPU takes for a frame, and with --size WIDTHxHEIGHT the pictures are of another size.
 ##
 ## It writes <name>.png, or a film's frames to <name>/.
@@ -25,7 +26,8 @@ const FPS := 30
 const TIMED := 200
 
 var _shot := {"name": "sky", "at": "mossbrook", "look": "150", "pitch": "10", "up": "0", "day": "2", "hour": "13", "clouds": "half", "wind": "fair",
-		"sky": "nothing", "sun": "plain", "set": "medium", "quality": "", "seconds": "0", "hours": "0", "walk": "0"}
+		"sky": "nothing", "sun": "plain", "set": "medium", "quality": "", "seconds": "0", "hours": "0", "walk": "0",
+		"weather": "clear", "then": "", "after": "", "falls": ""}
 var _was := {}
 var _continent: Continent
 var _clock: Node
@@ -98,19 +100,22 @@ func _run() -> void:
 			await RenderingServer.frame_post_draw
 			root.get_texture().get_image().save_png(out.path_join(_shot.name + ".png"))
 		var sky := _continent.sky
-		print("%s: cover %.2f, light %.2f%s" % [_shot.name, sky.cover, _continent.sun_cycle._sun.light_energy, ", gpu %.2f ms" % _time() if time else ""])
+		print("%s: %s, cover %.2f, light %.2f%s" % [_shot.name, _continent.weather.kind(), sky.cover, _continent.sun_cycle._sun.light_energy, ", gpu %.2f ms" % _time() if time else ""])
 	quit()
 
 
 func _set_up() -> bool:
 	var player := _continent.player
 	var sky := _continent.sky
-	if _shot.set != _was.get("set") or _shot.quality != _was.get("quality"):
+	if _shot.set != _was.get("set") or _shot.quality != _was.get("quality") or _shot.falls != _was.get("falls"):
 		var settings := root.get_node(^"GameSettings")
 		settings.reset()
 		settings.set_values(SETTINGS[_shot.set])
 		if not _shot.quality.is_empty() and _shot.quality != "none":
 			settings.set_values({"clouds": _shot.quality})
+		if not _shot.falls.is_empty() and _shot.falls != "none":
+			settings.set_values({"weather": _shot.falls})
+		_continent.falling.visible = _shot.falls != "none"
 		# What a frame takes without any clouds.
 		_continent.sun_cycle.weather = null if _shot.quality == "none" else sky
 		_continent.low_clouds.visible = _shot.quality != "none"
@@ -122,17 +127,25 @@ func _set_up() -> bool:
 	sky.fixed_sun = ""
 	sky.fixed_event = ""
 	_continent.wind.fixed = NAN
+	_continent.weather.fixed = ""
 	for key: String in ["clouds", "sun", "sky", "wind"]:
 		if _shot[key] != "clock":
 			var wrong := sky.apply_command_line(["--%s=%s" % [key, _shot[key]]])
 			if not wrong.is_empty():
 				_fail(wrong)
 				return false
+	if _shot.weather != "clock":
+		var wrong := _continent.weather.apply_command_line(["--weather=" + _shot.weather])
+		if not wrong.is_empty():
+			_fail(wrong)
+			return false
 	_clock.day = _shot.day.to_int()
 	_clock.set_time(_shot.hour.to_float())
 	# There at once.
 	sky._hours = NAN
 	sky.sun_strength = 0.0
+	_continent.weather.begin()
+	_continent.wind._started = false
 	if [_shot.at, _shot.look, _shot.up] != [_was.get("at"), _was.get("look"), _was.get("up")]:
 		if not _continent.go_to(_shot.at.replace(":", ","), _shot.look.to_float()):
 			_fail("there is no place \"%s\"" % _shot.at)
@@ -157,6 +170,10 @@ func _film(folder: String) -> void:
 	if _shot.walk == "1":
 		Input.action_press(&"move_forward")
 	for frame in frames:
+		if frame == 0 and not _shot.then.is_empty():
+			_continent.weather.fixed = _shot.then
+		elif frame == frames / 2 and not _shot.after.is_empty():
+			_continent.weather.fixed = _shot.after
 		var hours: float = from + _shot.hours.to_float() * frame / frames
 		_clock.day = _shot.day.to_int() + int(hours / 24.0)
 		_clock.set_time(fposmod(hours, 24.0))

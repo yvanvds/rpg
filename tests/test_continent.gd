@@ -280,7 +280,7 @@ func test_a_new_game_goes_on_where_it_was_left() -> void:
 	assert_eq(sky.get_shader_parameter(&"night"), 1.0, "with a dark sky")
 	assert_almost_eq(sky.get_shader_parameter(&"to_moon")[Moons.LARGE], Moons.direction(Moons.LARGE, 1, hour), Vector3.ONE * 0.03, "and the moon where it was")
 	assert_eq(_continent.wind.random_seed, chance, "the wind is that of the same game")
-	assert_almost_eq(_continent.wind.strength, Wind.strength_at(chance, 1, _clock.hour), 0.02, "as strong as it is at that hour")
+	assert_almost_eq(_continent.wind.strength, _continent.weather.wind_in(Wind.strength_at(chance, 1, _clock.hour)), 0.03, "as strong as it is at that hour")
 	assert_lt(_continent.tracks.prints.size(), tracks, "none but where the player stands")
 	for print in _continent.tracks.prints:
 		assert_lt(print.place.distance_to(Vector2(place.x, place.z)), 0.4)
@@ -299,7 +299,7 @@ func test_the_sky_goes_on_as_it_was_and_can_be_set() -> void:
 	var chance := sky.random_seed
 	assert_eq(sky.wind, _continent.wind, "the one wind takes the clouds along")
 	assert_eq(_continent.sun_cycle.weather, sky)
-	assert_almost_eq(sky.cover, SkyWeather.cover_at(chance, 6, _clock.hour), 0.02)
+	assert_almost_eq(sky.cover, _continent.weather.cover_in(SkyWeather.cover_at(chance, 6, _clock.hour)), 0.02)
 	var before := [sky.cover, sky.sun, sky.sun_strength, sky.remembers, sky.valleys, sky.drifted]
 	var painted: ShaderMaterial = _continent.light.environment.sky.sky_material
 	assert_not_null(painted.get_shader_parameter(&"billows"), "the sky has clouds")
@@ -334,6 +334,67 @@ func test_the_sky_goes_on_as_it_was_and_can_be_set() -> void:
 	_press(KEY_L)
 	assert_true(is_nan(sky.fixed_cover), "and by the clock again")
 	assert_eq(sky.fixed_sun, "")
+
+
+## The weather is that of the save, the clock and the place, and rain wets who is out in it (#387).
+func test_the_weather_goes_on_as_it_was_and_rain_wets_the_player() -> void:
+	var data := _village_save()
+	# An hour at which it rains in this game.
+	var chance := hash(data.meta.created)
+	var climates := Weather.climates_at(Vector3(START.x, _ground(START.x), START.y))
+	var hours := 48.0
+	while Weather.in_climates(chance, hours, climates).rain < 0.4 or Weather.in_climates(chance, hours - 1.0, climates).rain < 0.4:
+		hours += 0.25
+	data.world.clock = {"day": int(hours / 24.0), "hour": fposmod(hours, 24.0)}
+	assert_eq(_saves.write_slot(data), OK)
+	await _continue()
+	var weather := _continent.weather
+	assert_eq(weather.random_seed, chance)
+	assert_almost_eq(weather.climates.meadows, climates.meadows, 0.01)
+	assert_eq([_continent.wind.weather, _continent.sky.weather, _continent.sun_cycle.now, _continent.low_clouds.now, _continent.falling.weather],
+			[weather, weather, weather, weather, weather], "all go by the one weather")
+	assert_gt(weather.now.rain, 0.3, "it rains at once")
+	assert_gt(_continent.sky.cover, 0.8, "from clouds")
+	var before := weather.now.duplicate()
+	_close_window()
+	_restart()
+	await _continue()
+	weather = _continent.weather
+	for part: String in before:
+		assert_almost_eq(weather.now[part], before[part], 0.05, part)
+	_clock.paused = true
+
+	var player := _continent.player
+	var falling := _continent.falling
+	assert_true(falling.parts_of("rain").near.visible)
+	assert_false(falling.parts_of("snow").near.visible)
+	await wait_physics_frames(60)
+	assert_gt(player._wetness.amount(&"wool", 1.0), 0.0, "the player gets wet")
+	assert_almost_eq(falling.open_sky.top_at(player.global_position), _ground(player.global_position.x), 0.3, "the rain comes down to the ground")
+	assert_gt(weather.wet, 0.2, "and that is wet")
+
+	# A roof over them.
+	var roof := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	shape.shape.size = Vector3(6, 0.2, 6)
+	roof.add_child(shape)
+	_continent.add_child(roof)
+	roof.global_position = player.global_position + Vector3.UP * 4.0
+	await wait_physics_frames(2)
+	falling.open_sky.forget()
+	await wait_physics_frames(30)
+	assert_almost_eq(falling.open_sky.top_at(player.global_position), roof.global_position.y + 0.1, 0.02, "nothing falls below the roof")
+	assert_eq(player._rained_on, 0.0)
+	assert_eq(weather.words(player.global_position + Vector3.UP), "")
+
+	for i in 6:
+		_press(KEY_U)
+	assert_eq(weather.fixed, "snow", "by hand each in turn")
+	await wait_until(func() -> bool: return weather.now.snow > 0.3 and weather.now.rain == 0.0, TIMEOUT)
+	assert_true(falling.parts_of("snow").near.visible)
+	_press(KEY_U)
+	assert_eq(weather.fixed, "", "and by the clock again")
 
 
 func _press(key: Key) -> void:

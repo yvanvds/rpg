@@ -134,8 +134,8 @@ More: [Day and night](design/day-and-night.md).
 ### Sky and weather
 
 Clouds drift over the open world and lay their shade on it. Now and then the sky does something of its own: a copper sun when Gearhaven's boilers run hot,
-a pale green one after a fall of magic dust, clouds in the shape of a forest that was cleared, and valleys full of cloud in the morning. It
-follows from the save and the clock. Rain, storms and the magical weather come later.
+a pale green one after a fall of magic dust, clouds in the shape of a forest that was cleared, and valleys full of cloud in the morning. There is rain, mist, wind, storm
+and snow, each as often as suits the region, and one sees it coming. All of it follows from the save and the clock. The magical weather comes later.
 
 More: [Sky and weather](design/sky-and-weather.md).
 
