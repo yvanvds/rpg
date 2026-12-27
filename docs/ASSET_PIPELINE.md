@@ -1354,7 +1354,8 @@ batch needs no Pixal3D, but the setup is the same). Steps 1 to 8 of
    godot --headless --import
    ```
 
-4. **Point the oak at them.** In `assets/trees/oak_bark.tres` and
+4. **Point the oak at them.** (Its leaves come from a scan since #407, so this is only for its bark now:
+   [Leaves and bark from scans](design/trees-and-foliage.md#leaves-and-bark-from-scans).) In `assets/trees/oak_bark.tres` and
    `assets/trees/oak_leaves.tres` (for another species, copies of these two
    under its own name), set `albedo_texture` to the kept bark and
    leaf cluster (`res://assets/generated/trees_01/oak_bark_painted_<n>.png`,

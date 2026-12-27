@@ -1,0 +1,473 @@
+class_name TreeField
+extends Node3D
+## The trees of the forests on the continent (#408; docs/design/world-building.md, "The trees"): those that
+## tools/worldgen/build_trees.py placed, by data/world/forests.json.
+##
+## All of them are on the GPU, which works out each frame which the camera sees and with how much detail ([TreeLists],
+## scenes/world/trees.glsl): near by the meshes of its kind (assets/trees/), and farther away a picture of it
+## (scenes/world/tree_far.gdshader). Those throw shadows, also when they are behind the camera.
+##
+## The trunks near the [member walker] are solid: each is made a second or more before one can be there, and what is
+## near at once, before the walker's own step. One walks through a kind without a collider, such as a sapling.
+##
+## [method open], then add it, then [method begin]. GraphicsApplier sets [member quality]. Without a display (--headless)
+## there are only the trunks.
+
+## The group of these nodes, for GraphicsApplier.
+const GROUP := &"trees"
+const TREES := "res://assets/trees/%s.scn"
+const SPECIES := "res://data/trees/%s.json"
+## The pictures of a kind from afar, which tools/render_tree_pictures.gd takes: what it looks like, and the way it faces.
+const LOOKS := "res://assets/trees/far/%s_looks.webp"
+const FACES := "res://assets/trees/far/%s_faces.webp"
+const FAR_SHADER := preload("res://scenes/world/tree_far.gdshader")
+const COMPUTE := preload("res://scenes/world/trees.glsl")
+## In the file: the numbers of a square of trees of one kind (its column and row, the kind, the forest, its first tree and how
+## many there are), and those of a tree (x, y, z, turn; width, height, bark, a chance; the colour of its leaves, 0).
+const ROW := 6
+const NUMBERS := 12
+## The player's graphics setting "lod" -> how far away, in metres, a tree of 22 m goes over from one level of detail to
+## the next, and into a picture; smaller ones do so nearer by. And how far away its shadow becomes a picture's; and from
+## where on there are fewer trees, wider ones, down to which share.
+const QUALITY := {
+	"low": {"ends": Vector4(18.0, 40.0, 75.0, 40.0), "thin": Vector2(350.0, 0.2)},
+	"medium": {"ends": Vector4(28.0, 62.0, 115.0, 70.0), "thin": Vector2(700.0, 0.3)},
+	"high": {"ends": Vector4(42.0, 90.0, 160.0, 110.0), "thin": Vector2(1100.0, 0.4)},
+	"ultra": {"ends": Vector4(60.0, 120.0, 220.0, 160.0), "thin": Vector2(1800.0, 0.5)},
+}
+## A kind that is lower than this, in metres, is gone from so many times its height away on, on Medium: it would be a speck.
+const LOW := 2.5
+const GONE := 75.0
+## How large the Field in trees.glsl is: 8 times four numbers.
+const FIELD_BYTES := 8 * 16
+## Room for the shadows that pictures throw, as in trees.glsl.
+const MOST_FAR_SHADOWS := 8192
+## Metres from the walker up to which a trunk is solid: at most so many more in each step, and near by always.
+const SOLID_WITHIN := 24.0
+const SOLID_AT_ONCE := 5.0
+const SOLID_A_STEP := 2
+## At these heights of a trunk its solid shape has corners, up to the last.
+const SLICES: Array[float] = [0.05, 0.6, 1.2, 2.0]
+
+## A key of [constant QUALITY].
+var quality := "medium":
+	set(value):
+		if value != quality:
+			quality = value
+			_set_quality()
+## Who can bump against the trunks, or null.
+var walker: Node3D
+## The ground that they were placed on.
+var ground := ""
+## Where the crowns cover the sky, as scenes/shaders/canopy.gdshaderinc has it, and where that map lies: x, z, and 1 / metres across.
+var canopy: ImageTexture
+var canopy_lies := Vector4.ZERO
+## Which part of a forest is where (#424): "beech_halls" and so on, from [method ForestParts.at]; and the glades (#423).
+var parts: ForestParts
+
+var _camera: Camera3D
+var _sun: DirectionalLight3D
+var _cell := 32.0
+## The ids of the kinds that there are, and for each: [its first tree, how many there are].
+var _kinds: Array[String] = []
+var _ranges: Array[Vector2i] = []
+## Of each kind, the square (column, row) -> how many of it there are.
+var _crowds: Array[Dictionary] = []
+## The square (column, row) -> [the kind, the first tree and how many] of each of its kinds, one after another.
+var _squares: Dictionary[Vector2i, PackedInt32Array] = {}
+var _trees := PackedFloat32Array()
+var _lists := TreeLists.new()
+var _constants: Array[PackedByteArray] = []
+var _far_material: ShaderMaterial
+## Of each kind: its meshes, from the most to the least detail; and as [method picture_of] and [method own_leaves] have it.
+var _levels: Array[Array] = []
+var _pictures := PackedVector2Array()
+## Of each kind, the one whose pictures it has: a tree with ivy has those of the tree.
+var _pictured: Array[String] = []
+var _own_leaves := PackedVector3Array()
+## Of each kind: the corners of its trunk; or, of one that one can go into, its faces.
+var _trunks: Array[PackedVector3Array] = []
+var _hollow: Array[bool] = []
+## The number of a tree -> its solid trunk.
+var _solid: Dictionary[int, StaticBody3D] = {}
+var _was_at := Vector2.INF
+var _all_solid := false
+
+
+func _init() -> void:
+	name = "Trees"
+	add_to_group(GROUP)
+	# After whatever moves the camera.
+	process_priority = 1000
+	visibility_changed.connect(_set_quality)
+
+
+## The trees that are built in the folder [param world], or null if there are none.
+static func open(world: String) -> TreeField:
+	var folder := world.path_join("trees")
+	var facts: Variant = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join("trees.json"))) \
+			if FileAccess.file_exists(folder.path_join("trees.json")) else null
+	if not facts is Dictionary:
+		return null
+	var bytes := FileAccess.get_file_as_bytes(folder.path_join("trees.bin"))
+	var table_bytes := 4 * int(facts.squares) * ROW
+	if int(facts.count) == 0 or bytes.size() != table_bytes + 4 * int(facts.count) * NUMBERS:
+		return null
+	var field := TreeField.new()
+	field.ground = facts.ground
+	field._cell = facts.cell
+	var lies: Dictionary = facts.canopy
+	var roof := FileAccess.get_file_as_bytes(folder.path_join("canopy.bin"))
+	if roof.size() != 4 * int(lies.columns) * int(lies.rows):
+		return null
+	field.canopy = ImageTexture.create_from_image(Image.create_from_data(int(lies.columns), int(lies.rows), false, Image.FORMAT_RGH, roof))
+	field.canopy_lies = Vector4(lies.x, lies.z, 1.0 / (lies.cell * lies.columns), 1.0 / (lies.cell * lies.rows))
+	field.parts = ForestParts.of(facts, FileAccess.get_file_as_bytes(folder.path_join("parts.bin")) if facts.has("parts") else PackedByteArray(),
+			FileAccess.get_file_as_bytes(folder.path_join("glades.bin")) if facts.has("glade_kinds") else PackedByteArray())
+	if field.parts == null:
+		return null
+	field._read(facts.kinds, bytes.slice(0, table_bytes).to_int32_array(), bytes.slice(table_bytes).to_float32_array())
+	return field
+
+
+func _read(kinds: Array, table: PackedInt32Array, trees: PackedFloat32Array) -> void:
+	_trees = trees
+	# The kind in the file -> here, where there are only those that stand somewhere. The file goes kind by kind.
+	var numbers := {}
+	for i in range(0, table.size(), ROW):
+		var square := Vector2i(table[i], table[i + 1])
+		if table[i + 2] not in numbers:
+			numbers[table[i + 2]] = _kinds.size()
+			_kinds.append(kinds[table[i + 2]])
+			_ranges.append(Vector2i(table[i + 4], 0))
+			_crowds.append({})
+		var kind: int = numbers[table[i + 2]]
+		_ranges[kind].y += table[i + 5]
+		_crowds[kind][square] = _crowds[kind].get(square, 0) + table[i + 5]
+		if square not in _squares:
+			_squares[square] = PackedInt32Array()
+		_squares[square].append_array([kind, table[i + 4], table[i + 5]])
+
+
+## How many trees there are.
+func count() -> int:
+	return _trees.size() / NUMBERS
+
+
+## The numbers of the trees of [param kind], or of all, within [param reach] metres of [param place].
+func near(place: Vector3, reach: float, kind := "") -> PackedInt32Array:
+	var here := Vector2(place.x, place.z)
+	var found := PackedInt32Array()
+	var first := Vector2i(((here - Vector2.ONE * reach) / _cell).floor())
+	var last := Vector2i(((here + Vector2.ONE * reach) / _cell).floor())
+	for row in range(first.y, last.y + 1):
+		for column in range(first.x, last.x + 1):
+			var some: PackedInt32Array = _squares.get(Vector2i(column, row), PackedInt32Array())
+			for i in range(0, some.size(), 3):
+				if not kind.is_empty() and _kinds[some[i]] != kind:
+					continue
+				for tree in range(some[i + 1], some[i + 1] + some[i + 2]):
+					if here.distance_to(Vector2(_trees[tree * NUMBERS], _trees[tree * NUMBERS + 2])) < reach:
+						found.append(tree)
+	return found
+
+
+## Where the tree of that number stands, how it is turned and how large it is.
+func transform_of(tree: int) -> Transform3D:
+	var at := tree * NUMBERS
+	return Transform3D(Basis(Vector3.UP, _trees[at + 3]).scaled_local(Vector3(_trees[at + 4], _trees[at + 5], _trees[at + 4])),
+			Vector3(_trees[at], _trees[at + 1], _trees[at + 2]))
+
+
+## The id of the kind that the tree of that number is.
+func kind_of(tree: int) -> String:
+	return _kinds[_number_of_kind(tree)]
+
+
+## Whether one can bump against the tree of that number, once [method begin] has been: not against a sapling.
+func is_solid(tree: int) -> bool:
+	return not _trunks[_number_of_kind(tree)].is_empty()
+
+
+func _number_of_kind(tree: int) -> int:
+	for kind in _ranges.size():
+		if tree < _ranges[kind].x + _ranges[kind].y:
+			return kind
+	return -1
+
+
+## Draws them for [param camera], with shadows from [param sun], and has them solid round [param who].
+func begin(camera: Camera3D, sun: DirectionalLight3D, who: Node3D) -> void:
+	_camera = camera
+	_sun = sun
+	walker = who
+	if who != null:
+		# Before the walker's own step.
+		process_physics_priority = who.process_physics_priority - 1
+	for id in _kinds:
+		var species: Variant = JSON.parse_string(FileAccess.get_file_as_string(SPECIES % id))
+		_hollow.append(species is Dictionary and species.has("hollow"))
+		_pictured.append(pictured(id))
+		var tree: ProceduralTree = (load(TREES % id) as PackedScene).instantiate()
+		_levels.append(meshes_of(tree))
+		_pictures.append(picture_of(_levels[-1][0]))
+		_own_leaves.append(Vector3.ZERO if tree.takes_leaf_palette else own_leaves(_levels[-1][0]))
+		var faces := PackedVector3Array()
+		for shape: CollisionShape3D in tree.find_children("*", "CollisionShape3D", true, false):
+			faces.append_array((shape.shape as ConcavePolygonShape3D).get_faces())
+		tree.free()
+		_trunks.append(faces if _hollow[-1] or faces.is_empty() else trunk(faces))
+	_set_quality()
+
+
+## The kind whose pictures the kind [param id] has: its own, or those of the one that it is like.
+static func pictured(id: String) -> String:
+	var species: Variant = JSON.parse_string(FileAccess.get_file_as_string(SPECIES % id))
+	return species.get("like", id) if species is Dictionary else id
+
+
+## The camera that sees them.
+func set_camera(camera: Camera3D) -> void:
+	_camera = camera
+
+
+## The corners of a solid trunk round those [param faces]: without the branches that leave it lower than it goes.
+static func trunk(faces: PackedVector3Array) -> PackedVector3Array:
+	var corners := PackedVector3Array()
+	var widest := INF
+	var before := PackedVector3Array()
+	for height in SLICES:
+		var slice := PackedVector3Array()
+		for i in range(0, faces.size(), 3):
+			for k in 3:
+				var one := faces[i + k]
+				var other := faces[i + (k + 1) % 3]
+				if (one.y < height) != (other.y < height):
+					var at := one.lerp(other, (height - one.y) / (other.y - one.y))
+					if Vector2(at.x, at.z).length() <= widest:
+						slice.append(at)
+		if slice.size() < 3:
+			for at in before:
+				slice.append(Vector3(at.x, height, at.z))
+		corners.append_array(slice)
+		before = slice
+		if height > SLICES[0]:
+			widest = 0.0
+			for at in slice:
+				widest = maxf(widest, Vector2(at.x, at.z).length())
+	return corners
+
+
+func _exit_tree() -> void:
+	_lists.free_all()
+	_cover_sky(false)
+
+
+func _enter_tree() -> void:
+	_set_quality.call_deferred()
+
+
+func _process(_delta: float) -> void:
+	if not _lists.is_empty() and is_instance_valid(_camera) and _camera.is_inside_tree():
+		RenderingServer.global_shader_parameter_set(&"canopy_shades_from", _shadows_reach())
+		_lists.fill(_numbers(), _constants, PackedInt32Array(_ranges.map(func(some: Vector2i) -> int: return some.y)))
+
+
+## How many were drawn in the last frame: [with each level of detail, shadows, pictures, shadows of pictures]. It waits
+## for the GPU: for tools and tests.
+func drawn() -> PackedInt32Array:
+	var found := PackedInt32Array([0, 0, 0, 0, 0, 0])
+	var counts := _lists.count()
+	for i in counts.size():
+		found[i % TreeLists.OF_KIND if i < counts.size() - 2 else TreeLists.OF_KIND + i - counts.size() + 2] += counts[i]
+	return found
+
+
+## Has everything under the crowns get less of the sky's light, or no longer.
+func _cover_sky(covers: bool) -> void:
+	if covers and canopy != null:
+		RenderingServer.global_shader_parameter_set(&"canopy", canopy)
+	RenderingServer.global_shader_parameter_set(&"canopy_lies", canopy_lies if covers else Vector4.ZERO)
+
+
+func _set_quality() -> void:
+	_lists.free_all()
+	_cover_sky(_camera != null and is_inside_tree() and is_visible_in_tree())
+	if _camera != null and is_inside_tree() and is_visible_in_tree() and RenderingServer.get_rendering_device() != null:
+		_make_lists()
+
+
+func _make_lists() -> void:
+	if _far_material == null:
+		_far_material = _pictures_material()
+	var scenario := get_world_3d().scenario
+	_constants.clear()
+	for kind in _kinds.size():
+		var box: AABB = _levels[kind][0].get_aabb()
+		var room := mini(_room(kind), 0xffff)
+		var surfaces := 0
+		for level in 3:
+			_lists.add(_levels[kind][level], room, scenario, false)
+			surfaces |= _levels[kind][level].get_surface_count() << (4 * level)
+		_lists.add(_levels[kind][-1], room, scenario, true)
+		_constants.append(PackedInt32Array([_ranges[kind].x, _ranges[kind].y]).to_byte_array()
+				+ PackedFloat32Array([box.end.y, _pictures[kind].x / 2.0]).to_byte_array()
+				+ PackedInt32Array([kind, surfaces, room | room << 16, count()]).to_byte_array()
+				+ PackedFloat32Array([GONE * box.end.y * QUALITY[quality].ends.z / QUALITY.medium.ends.z if box.end.y < LOW else 0.0, 0.0, 0.0, 0.0]).to_byte_array())
+	var shadow := _far_material.duplicate()
+	shadow.set_shader_parameter(&"for_shadow", true)
+	_lists.add(_quad(_far_material), count(), scenario, false)
+	_lists.add(_quad(shadow), mini(count(), MOST_FAR_SHADOWS), scenario, true)
+	_lists.start(_trees.to_byte_array(), FIELD_BYTES, COMPUTE.get_spirv())
+
+
+## The most trees of a kind that can be near enough to be more than a picture: those of three by three squares as large as that is far.
+func _room(kind: int) -> int:
+	var reach: float = QUALITY[quality].ends.z * 1.1
+	var side := ceilf(reach / _cell) * _cell
+	var crowds := {}
+	for square: Vector2i in _crowds[kind]:
+		var large := Vector2i((Vector2(square) * _cell / side).floor())
+		crowds[large] = crowds.get(large, 0) + _crowds[kind][square]
+	var most := 0
+	for large: Vector2i in crowds:
+		var all := 0
+		for row in range(-1, 2):
+			for column in range(-1, 2):
+				all += crowds.get(large + Vector2i(column, row), 0)
+		most = maxi(most, all)
+	return most
+
+
+static func _quad(material: Material) -> Mesh:
+	var quad := QuadMesh.new()
+	quad.material = material
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, quad.get_mesh_arrays())
+	mesh.surface_set_material(0, material)
+	return mesh
+
+
+## The meshes of a tree, from the most to the least detail.
+static func meshes_of(tree: Node) -> Array[Mesh]:
+	var found: Array[Mesh] = []
+	for level in 3:
+		found.append((tree.find_children("*_LOD%d" % level, "MeshInstance3D", false, false)[0] as MeshInstance3D).mesh)
+	return found
+
+
+## The pictures of a tree with that [param mesh], in metres: how wide and high each is, so that it is all on it from any side, and
+## how high above the foot of the tree its middle is.
+static func picture_of(mesh: Mesh) -> Vector2:
+	var box := mesh.get_aabb()
+	var wide := maxf(maxf(box.end.x, -box.position.x), maxf(box.end.z, -box.position.z))
+	return Vector2(2.0 * Vector2(wide, box.end.y / 2.0).length(), box.end.y / 2.0)
+
+
+## The colour, linear, that the leaves on [param mesh] have on their own, without a forest's: the mean of their texture.
+static func own_leaves(mesh: Mesh) -> Vector3:
+	for surface in mesh.get_surface_count():
+		var material := mesh.surface_get_material(surface) as ShaderMaterial
+		if material == null or not material.get_shader_parameter(&"leaf_light") is float:
+			continue
+		var image := (material.get_shader_parameter(&"albedo_texture") as Texture2D).get_image()
+		if image.is_compressed():
+			image.decompress()
+		image.clear_mipmaps()
+		image.resize(64, 64, Image.INTERPOLATE_LANCZOS)
+		var sum := Color(0, 0, 0, 0)
+		for at in 64 * 64:
+			var color := image.get_pixel(at % 64, at / 64)
+			sum += Color(color.srgb_to_linear(), 1.0) * color.a
+		var tint: Variant = material.get_shader_parameter(&"tint")
+		sum *= (tint as Color).srgb_to_linear() if tint is Color else Color.WHITE
+		return Vector3(sum.r, sum.g, sum.b) / maxf(sum.a, 0.001)
+	return Vector3.ONE * 0.1
+
+
+## What the pictures are drawn with.
+func _pictures_material() -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = FAR_SHADER
+	for given: Array in [[&"looks", LOOKS], [&"faces", FACES]]:
+		var layers: Array[Image] = []
+		for id in _pictured:
+			layers.append((load(given[1] % id) as Texture2D).get_image())
+		var all := Texture2DArray.new()
+		all.create_from_images(layers)
+		material.set_shader_parameter(given[0], all)
+	material.set_shader_parameter(&"sizes", _pictures)
+	material.set_shader_parameter(&"own_leaves", _own_leaves)
+	return material
+
+
+## How far away the sun throws shadows, or 0 where it throws none.
+func _shadows_reach() -> float:
+	return _sun.directional_shadow_max_distance if is_instance_valid(_sun) and _sun.is_visible_in_tree() and _sun.shadow_enabled else 0.0
+
+
+## The numbers of the Field in trees.glsl.
+func _numbers() -> PackedByteArray:
+	var numbers := PackedVector4Array()
+	# Left, top, right and bottom.
+	for plane: Plane in _camera.get_frustum().slice(2, 6):
+		numbers.append(Vector4(plane.normal.x, plane.normal.y, plane.normal.z, plane.d))
+	var eye := _camera.global_position
+	var shadows := _shadows_reach()
+	var to_sun := _sun.global_basis.z.normalized() if shadows > 0.0 else Vector3.UP
+	var how: Dictionary = QUALITY[quality]
+	numbers.append_array([Vector4(eye.x, eye.y, eye.z, 0.0), Vector4(to_sun.x, to_sun.y, to_sun.z, shadows), how.ends, Vector4(how.thin.x, how.thin.y, 0.0, 0.0)])
+	return numbers.to_byte_array()
+
+
+# -- The trunks --------------------------------------------------------------------
+
+func _physics_process(_delta: float) -> void:
+	if is_instance_valid(walker):
+		solidify_near(walker.global_position, SOLID_A_STEP)
+
+
+## Has the trunks round [param place] solid: at once those that one could soon reach, and of the others at most
+## [param most] more. Forgets those far from it.
+func solidify_near(place: Vector3, most := 1 << 30) -> void:
+	var here := Vector2(place.x, place.z)
+	if _trunks.is_empty() or _all_solid and here.distance_to(_was_at) < 1.0:
+		return
+	_was_at = here
+	for tree: int in _solid.keys():
+		var stands := _solid[tree].position
+		if here.distance_to(Vector2(stands.x, stands.z)) > SOLID_WITHIN + 4.0:
+			_solid[tree].queue_free()
+			_solid.erase(tree)
+	var missing := []
+	for tree in near(place, SOLID_WITHIN):
+		if tree not in _solid and is_solid(tree):
+			missing.append([here.distance_to(Vector2(_trees[tree * NUMBERS], _trees[tree * NUMBERS + 2])), tree])
+	missing.sort()
+	_all_solid = true
+	for found: Array in missing:
+		if found[0] > SOLID_AT_ONCE:
+			most -= 1
+			if most < 0:
+				_all_solid = false
+				break
+		_solid[found[1]] = _solid_trunk(found[1])
+
+
+func _solid_trunk(tree: int) -> StaticBody3D:
+	var stands := transform_of(tree)
+	var kind := _number_of_kind(tree)
+	var corners := Transform3D(stands.basis, Vector3.ZERO) * _trunks[kind]
+	var shape: Shape3D
+	if _hollow[kind]:
+		shape = ConcavePolygonShape3D.new()
+		shape.backface_collision = true
+		shape.set_faces(corners)
+	else:
+		shape = ConvexPolygonShape3D.new()
+		shape.points = corners
+	var body := StaticBody3D.new()
+	body.position = stands.origin
+	body.shape_owner_add_shape(body.create_shape_owner(body), shape)
+	add_child(body)
+	return body

@@ -33,6 +33,7 @@ varying float zone_hidden;
 
 void vertex() {
 	painted_ao = COLOR.r;
+	sky_open = canopy_open((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz);
 	int zone = int(floor(COLOR.a * ZONE_LEVELS));
 	zone_hidden = zone < int(ZONE_LEVELS) && ((hidden_zones >> zone) & 1) != 0 ? 1.0 : 0.0;
 #ifdef GETS_WET

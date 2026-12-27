@@ -26,6 +26,7 @@ void fragment() {
 	// A crease mirrors less of the sky.
 	mirrored = mirror * mix(0.4, 1.0, painted_ao);
 	SPECULAR = mirrored;
+	AO = sky_open;
 	SSS_STRENGTH = under_skin;
 	sky_tint = vec3(1.0);
 }

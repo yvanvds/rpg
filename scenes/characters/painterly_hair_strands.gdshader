@@ -173,7 +173,7 @@ void fragment() {
 	// sky, which it does not face.
 	NORMAL = FRONT_FACING ? NORMAL : -NORMAL;
 	inner = FRONT_FACING ? 0.0 : 1.0;
-	AO = mix(1.0, inner_ambient, inner);
+	AO = mix(1.0, inner_ambient, inner) * sky_open;
 	float edge = 0.3;
 	float scissor = 0.5;
 	vec2 coordinate = UV * vec2(textureSize(albedo_texture, 0));
@@ -231,7 +231,7 @@ void fragment() {
 void light() {
 	float n_dot_l = dot(NORMAL, LIGHT);
 	vec3 light = painterly_light(LIGHT_COLOR, LIGHT_IS_DIRECTIONAL, SPECULAR_AMOUNT);
-	DIFFUSE_LIGHT += light * ATTENUATION * painterly_lit(n_dot_l, reach);
+	DIFFUSE_LIGHT += light * painterly_shadow(ATTENUATION, LIGHT_IS_DIRECTIONAL, FRAGCOORD) * painterly_lit(n_dot_l, reach);
 	DIFFUSE_LIGHT += painterly_gi_fill(light, LIGHT_IS_DIRECTIONAL) * mix(1.0, inner_ambient, inner);
 	// The strand's way is one for each triangle. A wet band is clear enough to show that, so it follows the
 	// surface, which is smooth.

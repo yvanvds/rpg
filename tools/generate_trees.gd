@@ -18,6 +18,10 @@ extends SceneTree
 ##   the bark differs from tree to tree, times its texture's colour; each
 ##   placed tree gets its own value between them
 ##   (scripts/world/procedural_tree.gd). Without it every tree is alike.
+## - [code]takes_leaf_palette[/code] (default false): true for a tree whose
+##   leaves take the colours of the forest it stands in
+##   (scripts/world/leaf_palette.gd). Its leaf material's [code]leaf_light[/code]
+##   must then say how light the leaves of its texture are.
 ## - [code]create_trunk[/code] (default true): false for a bush of leaves
 ##   only.
 ## - [code]lod_trunk_share[/code] (optional): the trunk's share of each
@@ -27,11 +31,29 @@ extends SceneTree
 ## - [code]branch_levels[/code]: CosmoBranchLevel each, from the trunk out.
 ## - [code]foliage[/code]: CosmoFoliageParams; [code]type[/code] is
 ##   "none", "icospheres" or "leaves".
+## - A curve of the generator ([code]length_curve[/code],
+##   [code]leaf_size_curve[/code]) is a list of points, [[0, 1], [1, 0.3]],
+##   with straight lines between them.
+## - [code]leaves_lie[/code] (optional): 0 to 1, how far every leaf card is
+##   turned about its own stem to lie flat, for a tree whose branches spread
+##   their leaves in layers. Not with [code]leaf_double[/code]: both cards
+##   would come to lie in one plane.
+## - [code]hollow[/code] (optional): a hollow trunk that is open at the foot,
+##   in metres: [code]height[/code] and [code]width[/code] of the opening,
+##   [code]wall[/code], how thick the wood is, and [code]facing[/code], the
+##   way it looks, in degrees round the trunk; its inside has the bark material's
+##   neighbour [code]material[/code]. The collider is then open too: one can go in.
+## - [code]like[/code] (optional): the id of another species, whose settings it has where it has none of its own. With the same
+##   seed it is the same tree.
+## - [code]ivy[/code] (optional): ivy up its trunk, as a surface of its own, "ivy": its leaf [code]material[/code], up to which
+##   [code]height[/code] it climbs, in how many [code]strands[/code], and the [code]size[/code] of a clump of leaves, in metres.
 ## - [code]collision_max_height[/code] (optional): a trimesh collider on
 ##   the trunk and roots up to this height, in metres; none without it.
 ##
 ## After the generator, the tool maps the bark round each trunk and branch in
-## whole repeats, and tapers each branch's underside into its parent.
+## whole repeats, and tapers each branch's underside into its parent. Twigs get
+## half the sides of a branch, and the bark gets tangents when its material has a
+## normal map.
 ##
 ## The tree has three LODs (<Part>_LOD0 to _LOD2, from the addon's LOD
 ## ratios), whose visibility ranges swap them at 50 and 100 m. The addon's
@@ -64,12 +86,35 @@ const LOD_COUNT := 3
 const HEEL_DROP := 2.0
 const HEEL_DEPTH := 0.9
 
+## A branch that is thinner than this at its foot, in metres (its radius), gets half the sides, when it has more than
+## six of them.
+const TWIG := 0.06
+## Branches that are thinner than this, their radius in metres, are not in a LOD: less than a pixel wide from there.
+const UNSEEN: Array[float] = [0.0, 0.03, 0.06]
+## The sides and rows of a hollow trunk in each LOD, and in the collider.
+const HOLLOW_SIDES: Array[int] = [26, 16, 8]
+const HOLLOW_ROWS: Array[int] = [14, 8, 4]
+const HOLLOW_KEYS: Array[String] = ["height", "width", "wall", "facing", "material"]
+
+## Metres along a strand of ivy from one clump of leaves to the next; and for each LOD, of how many clumps one is there, and how much larger.
+const IVY_STEP := 0.3
+const IVY_LODS: Array[Vector2] = [Vector2(1, 1.0), Vector2(2, 1.4), Vector2(4, 1.9)]
+const IVY_KEYS: Array[String] = ["material", "height", "strands", "size"]
+
+## A LOD whose cards are more than so many times as large as LOD0's shows all clumps of its leaf texture on each.
+const ALL_CLUMPS_FROM := 1.4
+
+## How far a leaf material's leaf_light may be off, as a share of what its texture has.
+const LEAF_LIGHT_OFF := 0.05
+
 const FOLIAGE_TYPES := {"none": 0, "icospheres": 1, "leaves": 2}
 ## The top-level keys of a species file, and whether each is required.
 const KEYS := {
 	"_comment": false, "name": true, "seed": true, "bark_material": true, "leaf_material": true,
-	"texel_density": true, "bark_brightness": false, "create_trunk": false, "lod_trunk_share": false, "trunk": true,
-	"branch_levels": true, "foliage": true, "collision_max_height": false,
+	"texel_density": true, "bark_brightness": false, "takes_leaf_palette": false,
+	"create_trunk": false, "lod_trunk_share": false, "trunk": true,
+	"branch_levels": true, "foliage": true, "leaves_lie": false, "hollow": false, "collision_max_height": false,
+	"like": false, "ivy": false,
 }
 
 
@@ -120,8 +165,8 @@ static func species() -> Dictionary:
 
 
 ## The species file at [param path] as {"species": a CosmoTreePreset with
-## the file's "name", "seed", "bark_brightness" and "collision_max_height" as
-## metadata,
+## the file's "name", "seed", "bark_brightness", "takes_leaf_palette" and
+## "collision_max_height" as metadata,
 ## "errors": what is wrong with the file}.
 static func read_species(path: String) -> Dictionary:
 	var errors: Array[String] = []
@@ -129,6 +174,12 @@ static func read_species(path: String) -> Dictionary:
 	if not parsed is Dictionary:
 		return {"species": null, "errors": ["%s is not a JSON object" % path] as Array[String]}
 	var data: Dictionary = parsed
+	if data.has("like"):
+		var like := path.get_base_dir().path_join("%s.json" % data.like)
+		var other: Variant = JSON.parse_string(FileAccess.get_file_as_string(like)) if FileAccess.file_exists(like) else null
+		if not other is Dictionary:
+			return {"species": null, "errors": ["like: there is no species %s" % data.like] as Array[String]}
+		data = data.merged(other)
 	for key: String in KEYS:
 		if KEYS[key] and not data.has(key):
 			errors.append("missing \"%s\"" % key)
@@ -143,6 +194,10 @@ static func read_species(path: String) -> Dictionary:
 	preset.set_meta(&"seed", int(data.seed))
 	preset.set_meta(&"collision_max_height", float(data.get("collision_max_height", 0.0)))
 	preset.set_meta(&"bark_brightness", _brightness_range(data.get("bark_brightness", [1.0, 1.0]), errors))
+	preset.set_meta(&"takes_leaf_palette", data.get("takes_leaf_palette", false) == true)
+	preset.set_meta(&"leaves_lie", float(data.get("leaves_lie", 0.0)))
+	preset.set_meta(&"hollow", _with_material("hollow", data.get("hollow"), HOLLOW_KEYS, errors))
+	preset.set_meta(&"ivy", _with_material("ivy", data.get("ivy"), IVY_KEYS, errors))
 	preset.texel_density = float(data.texel_density)
 	preset.create_trunk = bool(data.get("create_trunk", true))
 	if data.has("lod_trunk_share"):
@@ -156,6 +211,8 @@ static func read_species(path: String) -> Dictionary:
 			preset.trunk_material = material
 		else:
 			preset.foliage_material = material
+			if preset.get_meta(&"takes_leaf_palette"):
+				_check_leaf_light(material, errors)
 
 	var trunk_data: Dictionary = data.trunk if data.trunk is Dictionary else {}
 	preset.trunk_params = CosmoTrunkParams.new()
@@ -187,6 +244,49 @@ static func _brightness_range(value: Variant, errors: Array[String]) -> Vector2:
 		return Vector2(value[0], value[1])
 	errors.append("bark_brightness: %s is not [darkest, brightest], two numbers above 0" % JSON.stringify(value))
 	return Vector2.ONE
+
+
+## [param value], what a species has as [param named] ("hollow", "ivy"), with all [param keys] and its material loaded; empty without one.
+static func _with_material(named: String, value: Variant, keys: Array[String], errors: Array[String]) -> Dictionary:
+	if value == null:
+		return {}
+	var given: Dictionary = value if value is Dictionary else {}
+	for key in keys:
+		if not given.has(key) or (key != "material" and not given[key] is float):
+			errors.append("%s: it needs a \"%s\"" % [named, key])
+			return {}
+	var material: Variant = load(given.material) if ResourceLoader.exists(given.material) else null
+	if not material is Material:
+		errors.append("%s.material: %s is not a material" % [named, given.material])
+		return {}
+	return given.merged({"material": material}, true)
+
+
+## Reports a leaf [param material] whose [code]leaf_light[/code] is not that of its texture.
+static func _check_leaf_light(material: ShaderMaterial, errors: Array[String]) -> void:
+	var is_light := leaf_light(material)
+	var says: Variant = material.get_shader_parameter(&"leaf_light")
+	if not says is float or absf(says - is_light) > LEAF_LIGHT_OFF * is_light:
+		errors.append("leaf_material: %s needs leaf_light %.3f, not %s, for takes_leaf_palette" % [
+			material.resource_path, is_light, says])
+
+
+## The mean luminance, linear, of the leaves in the texture of [param material] times its tint.
+static func leaf_light(material: ShaderMaterial) -> float:
+	var image := (material.get_shader_parameter(&"albedo_texture") as Texture2D).get_image()
+	if image.is_compressed():
+		image.decompress()
+	var tint_of: Variant = material.get_shader_parameter(&"tint")
+	var tint: Color = (tint_of as Color).srgb_to_linear() if tint_of is Color else Color.WHITE
+	var sum := 0.0
+	var count := 0
+	for y in range(0, image.get_height(), 4):
+		for x in range(0, image.get_width(), 4):
+			var pixel := image.get_pixel(x, y)
+			if pixel.a > 0.5:
+				sum += (pixel.srgb_to_linear() * tint).get_luminance()
+				count += 1
+	return sum / maxi(count, 1)
 
 
 static func _branch_level(value: Variant, where: String, errors: Array[String]) -> CosmoBranchLevel:
@@ -225,8 +325,23 @@ static func _set_properties(resource: Resource, values: Dictionary, where: Strin
 				resource.set(key, value)
 			TYPE_VECTOR3 when value is Array and value.size() == 3:
 				resource.set(key, Vector3(value[0], value[1], value[2]))
+			TYPE_OBJECT when _is_curve(value):
+				resource.set(key, _curve(value))
 			_:
 				errors.append("%s.%s: %s is not a %s" % [where, key, JSON.stringify(value), type_string(types[key])])
+
+
+static func _is_curve(value: Variant) -> bool:
+	return value is Array and value.size() > 1 and value.all(func(point: Variant) -> bool:
+		return point is Array and point.size() == 2 and point[0] is float and point[1] is float)
+
+
+static func _curve(points: Array) -> Curve:
+	var curve := Curve.new()
+	curve.max_value = maxf(1.0, points.map(func(point: Array) -> float: return point[1]).max())
+	for point: Array in points:
+		curve.add_point(Vector2(point[0], point[1]), 0.0, 0.0, Curve.TANGENT_LINEAR, Curve.TANGENT_LINEAR)
+	return curve
 
 
 ## The tree of [param species] (from [method read_species]): a
@@ -248,6 +363,7 @@ static func build(species: CosmoTreePreset) -> ProceduralTree:
 	var root := ProceduralTree.new()
 	root.name = species.get_meta(&"name")
 	root.bark_brightness = species.get_meta(&"bark_brightness")
+	root.takes_leaf_palette = species.get_meta(&"takes_leaf_palette")
 	for child in generator.get_children():
 		generator.remove_child(child)
 		root.add_child(child)
@@ -256,42 +372,409 @@ static func build(species: CosmoTreePreset) -> ProceduralTree:
 			grandchild.owner = root
 	generator.free()
 	_finish_bark(root, species)
+	if not (species.get_meta(&"hollow") as Dictionary).is_empty():
+		_hollow_out(root, species)
+	if (species.trunk_material as ShaderMaterial).get_shader_parameter(&"normal_texture") != null:
+		_add_tangents(root)
+	_lay_cards(root, species.get_meta(&"leaves_lie"))
+	_tell_cards_apart(root, species.get_meta(&"seed"))
+	if not (species.get_meta(&"ivy") as Dictionary).is_empty():
+		_grow_ivy(root, species.get_meta(&"ivy"), species.get_meta(&"seed"))
 	return root
 
 
-## Finishes the bark the generator made, in every LOD of [param tree]: whole
-## texture repeats round each tube ([method wrapped_bark_uvs]) and branches
-## that run out into their parents ([method _taper_joins]).
-static func _finish_bark(tree: Node3D, species: CosmoTreePreset) -> void:
-	# Each LOD keeps some of LOD0's vertices, as they are: what becomes of one
-	# is looked up by its place and texture coordinates.
-	var finished := {}
+## Calls [param change] with the arrays of the surface called [param named] in LOD [param lod] of [param tree], and puts
+## the arrays that it returns there instead.
+static func _change_surface(tree: Node3D, lod: int, named: String, change: Callable) -> void:
+	for node: MeshInstance3D in tree.find_children("*_LOD%d" % lod, "MeshInstance3D", false, false):
+		var mesh := node.mesh as ArrayMesh
+		var surface := mesh.surface_find_by_name(named)
+		if surface != -1:
+			node.mesh = _with_surface_arrays(mesh, surface, change.call(mesh.surface_get_arrays(surface)))
+
+
+## Turns every leaf card about the line from its stem to its tip until it lies as flat as that line lets it, or
+## [param share] of the way there.
+static func _lay_cards(tree: Node3D, share: float) -> void:
+	if share <= 0.0:
+		return
+	for lod in LOD_COUNT:
+		_change_surface(tree, lod, "foliage", func(arrays: Array) -> Array:
+			var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			for first in range(0, vertices.size(), 4):
+				var foot := (vertices[first] + vertices[first + 1]) * 0.5
+				var up := foot.direction_to((vertices[first + 2] + vertices[first + 3]) * 0.5)
+				var flat := Vector3.UP.slide(up)
+				if flat.length() < 0.05:
+					continue  # It stands or hangs straight.
+				var faces := up.cross(vertices[first + 1] - vertices[first]).normalized()
+				if faces.dot(flat) < 0.0:
+					faces = -faces
+				var turn := Basis(up, faces.signed_angle_to(flat, up) * share)
+				for i in range(first, first + 4):
+					vertices[i] = foot + turn * (vertices[i] - foot)
+			arrays[Mesh.ARRAY_VERTEX] = vertices
+			return arrays)
+
+
+## The bark of LOD0, [param arrays], as [param lod] has it: with fewer sides and, further off, without the branches that
+## are too thin to be seen there. The generator gives every branch as many sides, down to the thinnest twig, and its own
+## further LODs, made for any mesh, lose whole pieces of a thin trunk. The first [param trunks] tubes are always there.
+static func _thinned_bark(arrays: Array, lod: int, trunks: int) -> Array:
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var kept := PackedInt32Array()  # Of the vertices, in their order.
+	var indices := PackedInt32Array()
+	var tubes := bark_tubes(arrays)
+	for t in tubes.size():
+		var first: int = tubes[t].first
+		var columns: int = tubes[t].columns
+		var rings: int = tubes[t].rings
+		var radius := _tube_axis(tubes[t], vertices)[1].distance_to(vertices[first + columns + 1])
+		if t >= trunks and radius < UNSEEN[lod]:
+			continue
+		var sides := columns
+		if lod > 0 or (columns > 6 and radius < TWIG):
+			sides = maxi(columns / 2 if lod < 2 and (lod == 0 or radius > TWIG) else columns / 3, 3)
+		var each: int = 2 if lod == 2 and rings > 3 else 1
+		var rows: Array = range(0, rings - 1, each) + [rings - 1]
+		var start := kept.size()
+		for row: int in rows:
+			for side in sides + 1:
+				kept.append(first + row * (columns + 1) + roundi(float(side) * columns / sides))
+		kept.append(first + rings * (columns + 1))
+		var tip := kept.size() - 1
+		for row in rows.size():
+			for side in sides:
+				var a: int = start + row * (sides + 1) + side
+				if row == rows.size() - 1:
+					indices.append_array([tip, a, a + 1])
+				else:
+					var above := a + sides + 1
+					indices.append_array([above + 1, above, a, above + 1, a, a + 1])
+	var out := []
+	out.resize(Mesh.ARRAY_MAX)
+	out[Mesh.ARRAY_INDEX] = indices
+	for attribute: int in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TEX_UV]:
+		var values: Variant = arrays[attribute].duplicate()
+		values.resize(kept.size())
+		for i in kept.size():
+			values[i] = arrays[attribute][kept[i]]
+		out[attribute] = values
+	return out
+
+
+## Gives the bark of [param tree] the tangents that a normal map needs.
+static func _add_tangents(tree: Node3D) -> void:
+	for lod in LOD_COUNT:
+		for named: String in ["bark", "hollow"]:
+			_change_surface(tree, lod, named, func(arrays: Array) -> Array:
+				var tool := SurfaceTool.new()
+				tool.create_from_arrays(arrays)
+				tool.generate_tangents()
+				return tool.commit_to_arrays())
+
+
+## Has [param ivy] climb the trunk of [param tree], in every LOD: strands that wander up the bark, some of them only a little way, with
+## clumps of leaves that lie on it, smaller towards their ends.
+static func _grow_ivy(tree: Node3D, ivy: Dictionary, chance_seed: int) -> void:
+	var first := (tree.find_children("*_LOD0", "MeshInstance3D", false, false)[0] as MeshInstance3D).mesh as ArrayMesh
+	var bark := first.surface_get_arrays(first.surface_find_by_name("bark"))
+	var vertices: PackedVector3Array = bark[Mesh.ARRAY_VERTEX]
+	var tube := bark_tubes(bark)[0]
+	var axis := _tube_axis(tube, vertices)
+	var chance := RandomNumberGenerator.new()
+	chance.seed = chance_seed + 409
+	# Of each clump: where it holds on, the way out of the bark, the way to its tip, its size and its chance.
+	var clumps: Array[Array] = []
+	var strands := int(ivy.strands)
+	for strand in 2 * strands:
+		var turn := (strand + chance.randf_range(-0.3, 0.3)) / strands
+		var top: float = ivy.height * (chance.randf_range(0.55, 1.0) if strand < strands else chance.randf_range(0.12, 0.35))
+		var height := chance.randf_range(0.0, IVY_STEP)
+		var side := 1.0
+		while height < top:
+			var ring := 0
+			while ring < axis.size() - 2 and axis[ring + 1].y < height:
+				ring += 1
+			var up := clampf((height - axis[ring].y) / (axis[ring + 1].y - axis[ring].y), 0.0, 1.0)
+			var middle := axis[ring].lerp(axis[ring + 1], up)
+			var column: float = fposmod(turn, 1.0) * tube.columns
+			var at: int = tube.first + ring * (tube.columns + 1) + int(column)
+			var above: int = at + tube.columns + 1
+			var place := vertices[at].lerp(vertices[at + 1], fmod(column, 1.0)).lerp(vertices[above].lerp(vertices[above + 1], fmod(column, 1.0)), up)
+			var out := (place - middle).normalized()
+			var tip := (Vector3.UP * chance.randf_range(0.1, 0.9) + out.cross(Vector3.UP) * side * chance.randf_range(0.4, 1.0) + out * chance.randf_range(0.15, 0.5)).normalized()
+			var size: float = ivy.size * lerpf(1.1, 0.55, height / top) * chance.randf_range(0.8, 1.2)
+			clumps.append([place - out * 0.03, out, tip, size, chance.randf()])
+			side = -side
+			height += IVY_STEP * chance.randf_range(0.8, 1.2)
+			turn += chance.randf_range(-0.045, 0.045)
+	for lod in LOD_COUNT:
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		var places := PackedVector3Array()
+		var normals := PackedVector3Array()
+		var uvs := PackedVector2Array()
+		var colors := PackedColorArray()
+		var indices := PackedInt32Array()
+		for i in range(0, clumps.size(), int(IVY_LODS[lod].x)):
+			var clump := clumps[i]
+			var size: float = clump[3] * IVY_LODS[lod].y
+			var across := (clump[2] as Vector3).cross(clump[1]).normalized() * size / 2.0
+			var corner := places.size()
+			for k in 4:
+				var side := -1.0 if k in [0, 3] else 1.0
+				places.append(clump[0] + across * side + (clump[2] * size if k > 1 else Vector3.ZERO))
+				normals.append((clump[1] + Vector3.UP * 0.35 + across.normalized() * 0.3 * side).normalized())
+				uvs.append(Vector2(0.5 + 0.5 * side, 0.0 if k > 1 else 1.0))
+				colors.append(Color(1.0, clump[4], 1.0 if IVY_LODS[lod].y > ALL_CLUMPS_FROM else 0.0))
+			indices.append_array([corner, corner + 1, corner + 2, corner, corner + 2, corner + 3])
+		arrays[Mesh.ARRAY_VERTEX] = places
+		arrays[Mesh.ARRAY_NORMAL] = normals
+		arrays[Mesh.ARRAY_TEX_UV] = uvs
+		arrays[Mesh.ARRAY_COLOR] = colors
+		arrays[Mesh.ARRAY_INDEX] = indices
+		for node: MeshInstance3D in tree.find_children("*_LOD%d" % lod, "MeshInstance3D", false, false):
+			var mesh := node.mesh as ArrayMesh
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+			mesh.surface_set_name(mesh.get_surface_count() - 1, "ivy")
+			mesh.surface_set_material(mesh.get_surface_count() - 1, ivy.material)
+
+
+## Opens the trunk of [param tree] at its foot, by the species' "hollow": its bark ends in a rolled lip round the opening,
+## behind which is a chamber of its own surface, "hollow". The generator's trunk is a closed tube, so it is replaced, in
+## every LOD and in the collider, by one in the same place with the same bark.
+static func _hollow_out(tree: Node3D, species: CosmoTreePreset) -> void:
+	var hollow: Dictionary = species.get_meta(&"hollow")
+	var whole := (tree.find_children("*_LOD0", "MeshInstance3D", false, false)[0] as MeshInstance3D).mesh as ArrayMesh
+	var bark := whole.surface_get_arrays(whole.surface_find_by_name("bark"))
+	var tube := bark_tubes(bark)[0]
+	var of_trunk := {}
+	for i in range(tube.first, tube.first + tube.rings * (tube.columns + 1) + 1):
+		of_trunk[[bark[Mesh.ARRAY_VERTEX][i], bark[Mesh.ARRAY_TEX_UV][i]]] = true
+	for lod in LOD_COUNT:
+		var trunk := _hollow_trunk(bark, tube, hollow, HOLLOW_SIDES[lod], HOLLOW_ROWS[lod])
+		for node: MeshInstance3D in tree.find_children("*_LOD%d" % lod, "MeshInstance3D", false, false):
+			var mesh := node.mesh as ArrayMesh
+			var surface := mesh.surface_find_by_name("bark")
+			var arrays := mesh.surface_get_arrays(surface)
+			var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+			var branches := PackedInt32Array()
+			for t in range(0, arrays[Mesh.ARRAY_INDEX].size(), 3):
+				var corners: PackedInt32Array = arrays[Mesh.ARRAY_INDEX].slice(t, t + 3)
+				if not of_trunk.has([vertices[corners[0]], uvs[corners[0]]]):
+					branches.append_array(corners)
+			arrays[Mesh.ARRAY_INDEX] = branches
+			var others := MeshUtils._remove_unused_vertices(arrays)
+			var first: int = trunk.bark[Mesh.ARRAY_VERTEX].size()
+			var joined := []
+			joined.resize(Mesh.ARRAY_MAX)
+			for attribute: int in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TEX_UV]:
+				joined[attribute] = trunk.bark[attribute] + others[attribute]
+			joined[Mesh.ARRAY_INDEX] = trunk.bark[Mesh.ARRAY_INDEX] \
+				+ PackedInt32Array(Array(others[Mesh.ARRAY_INDEX]).map(func(i: int) -> int: return i + first))
+			var opened := _with_surface_arrays(mesh, surface, joined)
+			opened.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, trunk.inside)
+			opened.surface_set_name(opened.get_surface_count() - 1, "hollow")
+			opened.surface_set_material(opened.get_surface_count() - 1, hollow.material)
+			node.mesh = opened
+	var reach: float = species.get_meta(&"collision_max_height")
+	for shape: CollisionShape3D in tree.find_children("*", "CollisionShape3D", true, false):
+		var faces := PackedVector3Array()
+		var trunk := _hollow_trunk(bark, tube, hollow, HOLLOW_SIDES[1], HOLLOW_ROWS[1])
+		for part: Array in [trunk.bark, trunk.inside]:
+			for t in range(0, part[Mesh.ARRAY_INDEX].size(), 3):
+				var corners: Array = [0, 1, 2].map(func(k: int) -> Vector3: return part[Mesh.ARRAY_VERTEX][part[Mesh.ARRAY_INDEX][t + k]])
+				if corners.any(func(corner: Vector3) -> bool: return corner.y < reach):
+					faces.append_array(PackedVector3Array(corners))
+		(shape.shape as ConcavePolygonShape3D).set_faces(faces)
+
+
+## A trunk like the [param tube] of [param arrays], open as [param hollow] says, with [param sides] round it and
+## [param rows] up to the top of the opening: {"bark", "inside"}, the arrays of its two surfaces.
+static func _hollow_trunk(arrays: Array, tube: Dictionary, hollow: Dictionary, sides: int, rows: int) -> Dictionary:
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var axis := _tube_axis(tube, vertices)
+	var columns: int = tube.columns
+	# A place on the trunk: [param ring] and [param turn] (0 to 1, round it) need not be whole.
+	var bark_at := func(ring: float, turn: float) -> Array:
+		var low := mini(int(ring), tube.rings - 2)
+		var left := posmod(int(floorf(turn * columns)), columns)
+		var here: float = turn * columns - floorf(turn * columns)
+		var first: int = tube.first + low * (columns + 1) + left
+		var above: int = first + columns + 1
+		var place := vertices[first].lerp(vertices[first + 1], here).lerp(vertices[above].lerp(vertices[above + 1], here), ring - low)
+		var uv := uvs[first].lerp(uvs[first + 1], here).lerp(uvs[above].lerp(uvs[above + 1], here), ring - low)
+		# Past the seam the bark goes on where it would have.
+		uv.x += floorf(turn) * (uvs[tube.first + columns].x - uvs[tube.first].x)
+		return [place, uv, axis[low].lerp(axis[low + 1], ring - low)]
+	var ring_at := func(y: float) -> float:
+		for ring in axis.size() - 1:
+			if y < axis[ring + 1].y:
+				return ring + clampf((y - axis[ring].y) / (axis[ring + 1].y - axis[ring].y), 0.0, 1.0)
+		return axis.size() - 1.0
+	var foot: Vector3 = axis[0]
+	# Which way round the columns go, and which one looks where the opening does.
+	var looks := Vector3.BACK.rotated(Vector3.UP, deg_to_rad(hollow.facing))
+	var middle := 0.0
+	var best := -INF
+	for step in 360:
+		var place: Array = bark_at.call(ring_at.call(1.0), step / 360.0)
+		var towards := (place[0] - place[2] as Vector3).normalized().dot(looks)
+		if towards > best:
+			best = towards
+			middle = step / 360.0
+	var uneven := FastNoiseLite.new()
+	uneven.frequency = 0.9
+	uneven.seed = tube.columns
+
+	# Row by row from the foot. In the opening a row goes round as a C: the bark, the lip, the inside and the other lip.
+	var heights := PackedFloat32Array([foot.y])
+	for row in rows + 1:
+		heights.append(hollow.height * (1.0 - pow(1.0 - float(row) / rows, 1.5)))
+	var last_open := heights.size() - 1
+	var over: float = hollow.height
+	for ring in range(1, axis.size()):
+		if axis[ring].y > over + 0.3:
+			heights.append(axis[ring].y)
+	var outer := {"place": PackedVector3Array(), "uv": PackedVector2Array(), "index": PackedInt32Array()}
+	var inner := {"place": PackedVector3Array(), "uv": PackedVector2Array(), "index": PackedInt32Array()}
+	const LIP := 3
+	for row in heights.size():
+		var ring: float = ring_at.call(heights[row])
+		var up := clampf(heights[row] / hollow.height, 0.0, 1.0)
+		var sample: Array = bark_at.call(ring, middle)
+		var radius: float = (sample[0] - sample[2] as Vector3).length()
+		# A pointed arch that is widest near the ground.
+		var open: float = hollow.width * 0.5 * pow(1.0 - up * up, 0.7) * (1.0 + 0.35 * uneven.get_noise_1d(heights[row] * 1.5))
+		var side_shift: float = 0.12 * hollow.width * uneven.get_noise_2d(heights[row], 50.0) * (1.0 - up)
+		var gap: float = open / radius / TAU
+		var from: float = middle + side_shift / radius / TAU + gap
+		var span: float = 1.0 - 2.0 * gap
+		var on_row := func(turn: float, deep: float) -> Array:
+			var place: Array = bark_at.call(ring, turn)
+			var wall: float = hollow.wall * deep
+			var out: Vector3 = place[0] - place[2]
+			# The wood has grown thicker round the opening, all the way over it.
+			var near := minf(absf(turn - from), absf(turn - from - span)) * TAU * radius
+			var lip := exp(-pow(near / 0.16, 2.0)) * smoothstep(1.35, 0.95, heights[row] / hollow.height)
+			out *= 1.0 + (0.07 * lip if deep < 0.5 else 0.0) - wall * (1.0 + 0.3 * uneven.get_noise_2d(turn * 9.0, heights[row] * 2.0)) / out.length()
+			return [place[2] + out, place[1]]
+		var is_open := minf(open / 0.04, 1.0)
+		for part: Dictionary in [outer, inner] if row <= last_open else [outer]:
+			var side := 0.0 if part == outer else 1.0
+			for column in sides + 1 + 2 * LIP:
+				var turn := from + span * clampf(float(column - LIP) / sides, 0.0, 1.0)
+				var deep := side
+				if column < LIP or column > sides + LIP:
+					# The lip is rolled: a quarter of a circle from the bark, and one from the inside.
+					var round_it := PI * 0.5 * (LIP - column if column < LIP else column - sides - LIP) / LIP
+					deep = lerpf(side, 0.5, (1.0 - cos(round_it)) * is_open)
+					var bulge: float = 0.45 * hollow.wall * sin(round_it) / radius / TAU * is_open
+					turn += -bulge if column < LIP else bulge
+				var place: Array = on_row.call(turn, deep)
+				if open == 0.0 and column >= sides + LIP:
+					place[0] = part.place[part.place.size() - column + LIP]  # Exactly, or the light shows a seam.
+				part.place.append(place[0])
+				part.uv.append(place[1])
+	var across := sides + 1 + 2 * LIP
+	for part: Dictionary in [outer, inner]:
+		for row in part.place.size() / across - 1:
+			for column in across - 1:
+				var a: int = row * across + column
+				var quad: Array = [a + across + 1, a + across, a, a + across + 1, a, a + 1]
+				if part == inner:
+					quad.reverse()
+				part.index.append_array(PackedInt32Array(quad))
+		# Its top: the trunk's tip, and the chamber's roof.
+		var top: int = part.place.size() - across
+		var end := Vector3.ZERO
+		for column in across:
+			end += part.place[top + column] / across
+		var size: float = end.distance_to(part.place[top])
+		part.place.append(end + Vector3.UP * size)
+		part.uv.append(part.uv[top + across / 2] + Vector2(0.0, -0.3))
+		for column in across - 1:
+			var cap: Array = [top + across, top + column, top + column + 1]
+			if part == inner:
+				cap.reverse()
+			part.index.append_array(PackedInt32Array(cap))
+	var out := {}
+	for named: String in ["bark", "inside"]:
+		var part := outer if named == "bark" else inner
+		var made := []
+		made.resize(Mesh.ARRAY_MAX)
+		made[Mesh.ARRAY_VERTEX] = part.place
+		made[Mesh.ARRAY_NORMAL] = MeshUtils._smooth_normals(part.place, part.index)
+		made[Mesh.ARRAY_TEX_UV] = part.uv
+		made[Mesh.ARRAY_INDEX] = part.index
+		out[named] = made
+	return out
+
+
+## Gives every leaf card of [param tree] a chance of its own, 0 to 1, in the green of its vertices' colour, the same in
+## every LOD: with it the foliage shader colours a card, and the leaves on it, unlike the others, and picks its clump of
+## leaves. The blue says whether it shows one clump of the texture (0) or all of them (1): the further LODs have fewer
+## and larger cards, and one clump on those would have giant leaves.
+static func _tell_cards_apart(tree: Node3D, chance_seed: int) -> void:
+	var chance := RandomNumberGenerator.new()
+	chance.seed = chance_seed
+	var middles := PackedVector3Array()  # Of LOD0's cards: a further LOD has some of them, larger, at the same places.
+	var chances := PackedFloat32Array()
 	for lod in LOD_COUNT:
 		for node: MeshInstance3D in tree.find_children("*_LOD%d" % lod, "MeshInstance3D", false, false):
 			var mesh := node.mesh as ArrayMesh
-			var bark := mesh.surface_find_by_name("bark")
-			if bark == -1:
+			var foliage := mesh.surface_find_by_name("foliage")
+			if foliage == -1:
 				continue
-			var arrays := mesh.surface_get_arrays(bark)
+			var arrays := mesh.surface_get_arrays(foliage)
 			var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-			var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
-			var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
-			if lod == 0:
-				var width := (species.trunk_material as ShaderMaterial).get_shader_parameter(&"albedo_texture").get_width() as float
-				var new_uvs := wrapped_bark_uvs(arrays, species.texel_density / width)
-				var new_vertices := _taper_joins(arrays, new_uvs)
-				var new_normals := MeshUtils._smooth_normals(new_vertices, arrays[Mesh.ARRAY_INDEX])
-				for i in vertices.size():
-					finished[[vertices[i], uvs[i]]] = [new_vertices[i], new_normals[i], new_uvs[i]]
-			for i in vertices.size():
-				var vertex: Array = finished[[vertices[i], uvs[i]]]
-				vertices[i] = vertex[0]
-				normals[i] = vertex[1]
-				uvs[i] = vertex[2]
-			arrays[Mesh.ARRAY_VERTEX] = vertices
-			arrays[Mesh.ARRAY_NORMAL] = normals
-			arrays[Mesh.ARRAY_TEX_UV] = uvs
-			node.mesh = _with_surface_arrays(mesh, bark, arrays)
+			var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+			if colors.is_empty():
+				continue  # Balls of leaves, not cards.
+			var one_or_all := float(lod > 0 and sqrt(middles.size() / (vertices.size() / 4.0)) > ALL_CLUMPS_FROM)
+			var before := -1
+			for first in range(0, vertices.size(), 4):
+				var middle := (vertices[first] + vertices[first + 2]) * 0.5
+				var card := chances.size()
+				if lod == 0:
+					middles.append(middle)
+					chances.append(chance.randf())
+				else:
+					for other in middles.size():
+						if middles[other].distance_to(middle) < 0.0005:
+							card = other
+							break
+					if card == before:
+						card += 1  # Two cards can cross at one place.
+					before = card
+				for i in 4:
+					colors[first + i].g = chances[card]
+					colors[first + i].b = one_or_all
+			arrays[Mesh.ARRAY_COLOR] = colors
+			node.mesh = _with_surface_arrays(mesh, foliage, arrays)
+
+
+## Finishes the bark the generator made: whole texture repeats round each tube ([method wrapped_bark_uvs]), branches
+## that run out into their parents ([method _taper_joins]), and fewer sides and branches in the further LODs of
+## [param tree] ([method _thinned_bark]).
+static func _finish_bark(tree: Node3D, species: CosmoTreePreset) -> void:
+	var node := tree.find_children("*_LOD0", "MeshInstance3D", false, false)[0] as MeshInstance3D
+	var mesh := node.mesh as ArrayMesh
+	var bark := mesh.surface_find_by_name("bark")
+	if bark == -1:
+		return
+	var whole := mesh.surface_get_arrays(bark)
+	var width := (species.trunk_material as ShaderMaterial).get_shader_parameter(&"albedo_texture").get_width() as float
+	var uvs := wrapped_bark_uvs(whole, species.texel_density / width)
+	whole[Mesh.ARRAY_VERTEX] = _taper_joins(whole, uvs)
+	whole[Mesh.ARRAY_NORMAL] = MeshUtils._smooth_normals(whole[Mesh.ARRAY_VERTEX], whole[Mesh.ARRAY_INDEX])
+	whole[Mesh.ARRAY_TEX_UV] = uvs
+	for lod in LOD_COUNT:
+		_change_surface(tree, lod, "bark", func(_arrays: Array) -> Array:
+			return _thinned_bark(whole, lod, species.trunk_params.amount))
 
 
 ## The vertices of a LOD0 bark surface's [param arrays], with the underside

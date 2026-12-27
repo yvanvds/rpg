@@ -148,6 +148,8 @@ func apply(ids: Array[String]) -> void:
 	if "lod" in ids:
 		for node in get_tree().get_nodes_in_group(GrassField.GROUP):
 			_apply_grass(node)
+		for node in get_tree().get_nodes_in_group(TreeField.GROUP):
+			_apply_trees(node)
 	if "tracks" in ids:
 		for node in get_tree().get_nodes_in_group(GroundTracks.GROUP):
 			_apply_tracks(node)
@@ -221,6 +223,11 @@ func _apply_grass(field: GrassField) -> void:
 	field.quality = settings.get_value("lod")
 
 
+## How far away the trees of the forests have all their detail, and how many there are far away.
+func _apply_trees(field: TreeField) -> void:
+	field.quality = settings.get_value("lod")
+
+
 ## Whether feet leave prints, how fine those are and how far away they end.
 func _apply_tracks(tracks: GroundTracks) -> void:
 	tracks.quality = settings.get_value("tracks")
@@ -247,6 +254,8 @@ func _on_node_added(node: Node) -> void:
 		_apply_underwater(node)
 	elif node is GrassField:
 		_apply_grass(node)
+	elif node is TreeField:
+		_apply_trees(node)
 	elif node is GroundTracks:
 		_apply_tracks(node)
 	elif node is LooseGround:

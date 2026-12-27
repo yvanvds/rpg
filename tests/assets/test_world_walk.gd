@@ -184,13 +184,14 @@ func _write(path: String, data: Dictionary) -> void:
 	file.store_string(JSON.stringify(data))
 
 
-func _open(at := "", world := "world", with_grass := false) -> void:
+func _open(at := "", world := "world", with_grass := false, with_trees := false) -> void:
 	_walk = SCENE.instantiate()
 	_walk.read_arguments = false
 	_walk.world = _scratch(world)
 	_walk.layout = _scratch("layout.json")
 	_walk.start = at
 	_walk.with_grass = with_grass
+	_walk.with_trees = with_trees
 	add_child_autofree(_walk)
 
 
@@ -735,6 +736,46 @@ func test_there_is_grass_unless_one_wants_none() -> void:
 	_walk._read_arguments(PackedStringArray(["--at", "village"]))
 	assert_true(_walk.with_grass)
 	assert_true((autofree(SCENE.instantiate()) as Node3D).with_grass, "by itself")
+
+
+func test_there_are_trees_unless_one_wants_none() -> void:
+	var stands := Vector3(-60, _ground(-60, 34), 34)
+	SmallForest.write(_scratch("world"), {"oak_tall": [stands]}, "small")
+	_open("-60,40", "world", false, true)
+	assert_eq(_walk.problem, "")
+	assert_eq(_walk.player.hud.toasts.get_child_count(), 0)
+	assert_eq(_walk.trees.near(_walk.player.global_position, 8.0).size(), 1)
+	assert_eq(_walk.trees.find_children("*", "StaticBody3D", true, false).size(), 1, "its trunk is solid from the start")
+	assert_eq(_walk.trees.walker, _walk.player)
+	_walk.free()
+
+	SmallForest.write(_scratch("world"), {"oak_tall": [stands]}, "an earlier one")
+	_open("-60,40", "world", false, true)
+	assert_eq(_walk.player.hud.toasts.get_child_count(), 1, "a message that they are of another ground")
+	_walk.free()
+	OS.execute("rm", PackedStringArray(["-r", _scratch("world/trees")]))
+	_open("-60,40", "world", false, true)
+	assert_eq(_walk.problem, "")
+	assert_null(_walk.trees)
+	assert_eq(_walk.player.hud.toasts.get_child_count(), 1, "a message that there are none")
+
+	_walk._read_arguments(PackedStringArray(["--at", "village", "--no-trees"]))
+	assert_false(_walk.with_trees)
+	assert_eq(_walk.problem, "")
+	_walk._read_arguments(PackedStringArray(["--at", "village"]))
+	assert_true(_walk.with_trees)
+
+
+## The undergrowth (#409) goes by the roof of the trees that stand there; what it does with it is in tests/test_undergrowth.gd.
+func test_plants_grow_where_there_are_trees() -> void:
+	_open("-60,40", "world", true, false)
+	assert_false(_walk.grass.plants.is_covered(), "none without trees")
+	_walk.free()
+	SmallForest.write(_scratch("world"), {"oak_tall": [Vector3(-60, _ground(-60, 34), 34)]}, "small")
+	_open("-60,40", "world", true, true)
+	assert_true(_walk.grass.plants.is_covered())
+	assert_eq(_walk.grass.map.kept_free_round.size(), Caves.read(_walk.caves_file).size(), "but not before the caves")
+	OS.execute("rm", PackedStringArray(["-r", _scratch("world/trees")]))
 
 
 ## Worked out on the GPU, so only with a display (xvfb-run, not --headless): the tufts that are drawn.

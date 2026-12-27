@@ -155,7 +155,8 @@ TOOLS = {
     },
     "generate_trees": {
         "tests": ["test_trees.gd"],
-        "paths": ["tools/generate_trees.gd", "addons/cosmo_tree_gen", "tests/fixtures/trees", *MANIFEST_GD],
+        "paths": ["tools/generate_trees.gd", "tools/generate_tree_textures.gd", "addons/cosmo_tree_gen",
+                  "tests/fixtures/trees", *MANIFEST_GD],
     },
     "gpu_rental": {
         "tests": ["test_vast_session.gd"],
@@ -199,10 +200,12 @@ TOOLS = {
     },
     "worldgen": {
         "tests": ["test_worldgen.gd", "test_worldgen_delta.gd", "test_worldgen_ground.gd", "test_worldgen_regions.gd",
-                  "test_worldgen_causes.gd", "test_worldgen_beds.gd", "test_worldgen_torrents.gd", "test_worldgen_rapids.gd", "test_worldgen_roads.gd"],
+                  "test_worldgen_causes.gd", "test_worldgen_beds.gd", "test_worldgen_torrents.gd", "test_worldgen_rapids.gd", "test_worldgen_roads.gd", "test_worldgen_trees.gd"],
         "paths": ["tools/worldgen/*.py", "tools/worldgen/*.gd", "tools/worldgen/requirements.txt", "tests/fixtures/worldgen",
                   "scripts/world/ground_mix.gd", "data/world/ground_mix.json", "data/world/ground_causes.json",
-                  "data/world/streams.json", "data/world/beds_and_banks.json", "data/world/roads.json", "data/world/caves.json"],
+                  "data/world/streams.json", "data/world/beds_and_banks.json", "data/world/roads.json", "data/world/caves.json",
+                  # What finish_trees.gd writes for, and by.
+                  "scripts/world/tree_field.gd", "scripts/world/forest_parts.gd", "scripts/world/leaf_palette.gd", "scripts/world/procedural_tree.gd"],
     },
     "world_walk": {
         "tests": ["test_world_walk.gd"],
@@ -223,6 +226,9 @@ TOOLS = {
                   "scripts/world/grass_field.gd", "scripts/world/grass_map.gd", "scripts/world/grass_meshes.gd",
                   "scripts/world/gpu_lists.gd", "scripts/world/strewn_field.gd", "scripts/world/strewn_meshes.gd", "scenes/world/strewn.gdshader",
                   "data/world/strewn.json",
+                  "scripts/world/plant_field.gd", "scenes/world/plant.gdshader", "assets/plants/plants.tres", "data/world/undergrowth.json",
+                  "scripts/world/tree_field.gd", "scripts/world/forest_parts.gd", "scripts/world/tree_lists.gd", "scenes/world/trees.glsl", "scenes/world/tree_far.gdshader",
+                  "scenes/shaders/canopy.gdshaderinc", "tests/small_forest.gd",
                   "scripts/world/ground_tracks.gd", "scripts/world/footfalls.gd", "scripts/world/foot_puffs.gd",
                   "scenes/world/ground_tracks.gdshaderinc", "scenes/world/tracks.glsl", "scenes/world/tracks_smaller.glsl",
                   "scenes/world/foot_puff.gdshader",
@@ -243,12 +249,16 @@ TOOLS = {
 WITHOUT_TESTS = [
     "tools/build_base_body_idle.gd",
     "tools/generate_grounds.py",
-    "tools/generate_tree_textures.gd",
+    "tools/generate_plant_textures.py",
+    "tools/generate_plants.gd",
+    "tools/generate_tree_scans.py",
     "tools/render_cave_look.gd",
     "tools/render_dryads.gd",
     "tools/render_face_look_test.gd",
+    "tools/render_forest.gd",
     "tools/render_gaze_look_test.gd",
     "tools/render_grounds.gd",
+    "tools/render_leaf_colours.gd",
     "tools/render_light_review.gd",
     "tools/render_loose_ground.gd",
     "tools/render_night_look.gd",
@@ -256,6 +266,7 @@ WITHOUT_TESTS = [
     "tools/render_skin.gd",
     "tools/render_sky_look.gd",
     "tools/render_tracks.gd",
+    "tools/render_tree_pictures.gd",
     "tools/render_tree_review.gd",
     "tools/render_swim_look_test.gd",
     "tools/render_underwater.gd",
@@ -313,6 +324,7 @@ SECONDS = {
     "tests/test_talk_step.gd": 18,
     "tests/test_talk_step_village.gd": 22,
     "tests/test_theft_village.gd": 6,
+    "tests/test_tree_field.gd": 11,
     "tests/test_village.gd": 5,
     "tests/test_village_npc_day.gd": 24,
     "tests/test_village_npcs.gd": 21,
@@ -345,6 +357,7 @@ SECONDS = {
     "tests/assets/test_worldgen_rapids.gd": 8,
     "tests/assets/test_worldgen_roads.gd": 110,
     "tests/assets/test_worldgen_torrents.gd": 10,
+    "tests/assets/test_worldgen_trees.gd": 84,
     "tests/assets/test_world_walk.gd": 161,
 }
 

@@ -1,0 +1,264 @@
+# The nature of the continent
+
+What grows and lies on [the continent](world-building.md#the-continent), and where: the trees, bushes, flowers and other plants, the
+rocks, and what else one finds. How a tree is made is in [Trees and foliage](trees-and-foliage.md); the ground itself, its grass and what lies
+on the beaches are in [World building](world-building.md#the-grounds-regions).
+
+**Decided with the owner on 2026-12-27 (#405)**, the rules and the lists. Where another issue adds something, it is named.
+Nearly all of it is still to be made.
+
+## The rules
+
+- **Autumn is the season of the game, and it is only a colour palette for the trees**, because it gives a logical variety of colours. Less
+  natural colours are mixed in. It is not a theme: no NPC talks about it because of this, and fields, dryads and other plants don't follow it.
+- **Colour doesn't mark magic.** Leaves of any colour are normal here, so the special trees stand out by glow, shape and size.
+- **Within a forest colours change in drifts**: neighbours are often alike, with the odd tree out. About one tree in ten has an unnatural
+  colour, in the Gloamwood many more. How it is done is in [Leaf colours](trees-and-foliage.md#leaf-colours) (#406).
+- **Flowers and other plants are chosen for colour and variety**, real or invented, whatever the season. Most invented ones are not special.
+- **Each region has its own handful** of flowers and plants, not all of them everywhere. Which ones is chosen in #416, except where the lists
+  below give a place.
+- **A forest has parts, each with a character of its own** (#424). When the first plants followed one rule in the whole Elderwood, the owner found on
+  2026-12-27 that "it looks totally random, making the entire forest look the same". What is missing in a part matters as much as what grows there.
+  The parts of the Elderwood are [below](#the-parts-of-the-elderwood).
+- **Every other forest and region gets parts too**, each with a character of its own (the owner, 2026-12-27, after a walk through those of the Elderwood). What is
+  proposed for each is in the comments on its issue: [#410](https://github.com/yvanvds/rpg/issues/410#issuecomment-8131916311), [#411](https://github.com/yvanvds/rpg/issues/411#issuecomment-8131916608), [#412](https://github.com/yvanvds/rpg/issues/412#issuecomment-8131916973), [#413](https://github.com/yvanvds/rpg/issues/413#issuecomment-8131917291), [#414](https://github.com/yvanvds/rpg/issues/414#issuecomment-8131917661), [#415](https://github.com/yvanvds/rpg/issues/415#issuecomment-8131917971), [#416](https://github.com/yvanvds/rpg/issues/416#issuecomment-8131918292).
+- **Each forest has its own density.** The Elderwood is among the dense ones, and is approved as it is; others are more open.
+- **A forest has [glades](world-building.md#the-glades)** (#423): open places with grass and flowers, not very many, and different from each other, so that each is a
+  place one remembers. Which kinds there are goes by the part.
+
+## The state of a kind
+
+Every kind in the lists has a state:
+
+- **planned**, with the issue that makes it;
+- **made**, with how: the tool and the data, or the source of the scan. The issue that makes a kind changes its state here, in the same change.
+  "Made" says that the asset exists, not that it stands on the continent: the issue that places it adds that.
+
+The issues, roughly in the order in which they are done:
+
+| Issue | What it brings |
+|---|---|
+| #406 | leaf colours that vary, in drifts |
+| #407 | the trees of the Elderwood |
+| #408 | the placing of trees, first in one piece of the Elderwood |
+| #409 | its living undergrowth |
+| #400 | dead wood, stumps and boulders on the ground |
+| #410 | the rare trees of the Elderwood, and the Brookwood |
+| #411 | the Northfirs |
+| #412 | the Gloamwood |
+| #413 | the Southwood |
+| #414 | trees outside the forests |
+| #415 | the plants of the Ochre Waste |
+| #416 | flowers and bushes of the open land |
+| #417 | rocks |
+| #418 | water plants |
+| #419 | mushrooms, crystals, ice and hollow trees |
+
+The issues #410 to #414 wait until the owner has approved the first piece of the Elderwood (#408, #409, #400).
+
+## The forests
+
+Which trees each has, and in which colours. The colours are data, in [`leaf_palettes.json`](../../data/world/leaf_palettes.json): the Elderwood's are tuned by
+eye, on the oak; the other forests' are a first guess, for the issue that makes the forest. The forests are those of [the layout](world-building.md#the-layout-spec).
+
+| Forest | Mostly | Among them | Rare | Main colours | Less natural ones | State |
+|---|---|---|---|---|---|---|
+| Elderwood | oak, beech | birch, hazel, rowan | emberroot, palewood | gold, copper, some green | crimson, plum | **made** (#408): oak, beech, birch and hazel, with young ones, bushes and flowers below them (#409), in [parts](#the-parts-of-the-elderwood) (#424); rowan, emberroot and palewood planned (#410) |
+| Brookwood | beech, hazel | oak, birch | | yellow, orange | rose | planned (#410) |
+| Gloamwood | giants, alder | duskleaf, willow | bellwillow | deep green, teal | blue, violet | planned (#412) |
+| Northfirs | fir, larch | pine, birch | wintermother | dark fir green, golden larches | ice-blue firs | planned (#411) |
+| Southwood | oak | pine, beech | lantern oak | russet, olive | wine red, magenta | planned (#413) |
+
+### The parts of the Elderwood
+
+**Decided with the owner on 2026-12-27, and made in #424.** One walks through several of them in ten minutes. How they work, and the map, is in
+[The parts of a forest](world-building.md#the-parts-of-a-forest); their settings are in [`forests.json`](../../data/world/forests.json).
+
+| Part | Trees | Below them | Where | Share |
+|---|---|---|---|---|
+| Beech halls | tall beeches, wide apart, dark | almost bare: fallen leaves, some duskbell | north slopes | 23 % |
+| Fern oakwood | old oaks with ivy | ferns up to the waist, hardly any flowers | gentle, somewhat damp ground | 21 % |
+| Bluebell wood | lighter: oak and birch | one blue carpet, little else | level, drier ground | 14 % |
+| Hazel thicket | hazel, few large trees | dense and narrow, with primroses | towards the edges, and round Hazelwick | 13 % |
+| Birch heights | birches | grass and foxgloves, very light | ridges and knolls | 12 % |
+| Wet hollows | sparse: broad oaks and birches | nettles, large ferns, elder, moss | along brooks, in damp hollows | 8 % |
+| Bramble wilderness | young trees | bramble with nettles between it: one has to find a way through | here and there, away from the roads | 5 % |
+| The ancient heart | huge old broad oaks | moss and ferns, quiet | by hand: round Hollowheart and the Old Grove | 3 % |
+
+**Its glades** (#423) follow the parts. The beech halls have small gaps where an old tree fell; the oakwood and the bluebell wood lawns, some with one broad old oak in the
+middle; the birch heights dry, grassy knolls with foxgloves; the wet hollows damp glades and those along a brook; and the ancient heart a few still ones, each with a hollow
+oak. Here and there lies a meadow of some 100 m. How they work is in [The glades](world-building.md#the-glades).
+
+Dead wood and boulders come in #400, and can go by the part and the glade that a place is in.
+
+## Trees
+
+### Ordinary trees
+
+| Tree | Where | State |
+|---|---|---|
+| Oak: a sapling, young, broad, old and hollow | Elderwood, Southwood, Brookwood | **made** (#92, #407) and **placed** in the Elderwood (#408, below), with `tools/generate_trees.gd` from `oak_young`, `oak`, `oak_tall`, `oak_broad` and `oak_hollow` in `data/trees/`; leaves from the scan LeafSet016. All approved, the hollow one last (2026-12-27). `oak_sapling`, to walk through, is **made** and **placed** too (#409, approved) |
+| Beech | Elderwood, Brookwood, Southwood | **made** (#407, approved) and **placed** there too, in the same way: `beech_young`, `beech_tall`, `beech_old`; leaves and bark from scans. `beech_sapling` as the oak's (#409, approved) |
+| Birch | wood edges, the north coast (Skerry Lights), high ground; among the trees of the Elderwood, the Brookwood and the Northfirs | **made** (#407, approved) and **placed** there too, mostly on the heights and in the light parts, in the same way: `birch_young`, `birch`, `birch_old`; leaves and bark from scans. `birch_sapling` as the oak's (#409, approved) |
+| Hazel | Hazelwick; under other trees in the Elderwood and the Brookwood | **made** (#407, approved) and **placed** there too, in groups, in the same way: `hazel_young`, `hazel`, `hazel_old`; leaves and bark from scans |
+| Willow, alder | rivers, the Moss Fens, the Gloamwood; osiers at Withybridge | planned (#412, #414) |
+| Fir, larch, pine | Northfirs, mountains; pine also on the coast and in the Southwood | planned (#411) |
+| Rowan, with red berries | hills, crags, Elderwood | planned (#410) |
+| Poplar | rows along roads and fields | planned (#414) |
+| Apple, cherry | the orchards of Withyend, villages | planned (#414) |
+| Thorn tree, date palm | Ochre Waste, the Glasswater | planned (#415) |
+
+**Placed** means that [`tools/worldgen/build_trees.py`](../../tools/worldgen/build_trees.py) puts them on the continent, by
+[`data/world/forests.json`](../../data/world/forests.json); how, is in [The trees](world-building.md#the-trees).
+
+### Invented trees
+
+| Tree | What it is | Where | State |
+|---|---|---|---|
+| Gloamwood giant | 40 to 60 m, buttress roots one can walk between, deep blue-green leaves, silver below | Gloamwood, Evenbough | planned (#412) |
+| Duskleaf | smaller, below the giants; blue leaves that turn violet | Gloamwood | planned (#412) |
+| Lantern oak | an old oak with glowing moss in its bark | Lantern Oaks, Southwood | planned (#413) |
+| Emberroot | black, cracked bark with a dull orange glow deep in it, copper-red leaves; grows above ember-crystal | Elderwood, rare | planned (#410) |
+| Palewood | bone-white, broken and leafless: what remains where the spirits have left | Elderwood, rare | planned (#410) |
+| Wintermother | a huge, blue-white fir with branches down to the ground | the Winter Mothers, Northfirs | planned (#411) |
+| Bellwillow | hanging seed pods that chime in the wind | Moss Fens, fairy groves, Gloamwood (rare) | planned (#412, #414) |
+| Glassthorn | a desert tree with translucent, amber thorns | Ochre Waste | planned (#415) |
+| Verdigris tree | copper-green bark and leaves | along the Verdigris | planned (#414) |
+| Parasol tree | flat, stacked layers of rose-coloured leaves | the lee side of the Ironback | planned (#414) |
+
+## Bushes
+
+| Bush | State |
+|---|---|
+| Bramble | **made** (#409, approved) and **placed** in the Elderwood, nearly all in the bramble wilderness, with `tools/generate_trees.gd` from `bramble` and `bramble_large`; blackberries among leaves from the scan LeafSet001. In the open land planned (#416) |
+| Hawthorn | the same: `hawthorn`, with red haws; leaves from LeafSet016 |
+| Elder | the same: `elder`, with black umbels, mostly where it is damp; leaves from LeafSet001 |
+| Berry bushes | a sample, `berry_bush`, is a draft (#92), made with `tools/generate_trees.gd`; the one to gather from is #333. The bramble, the elder and the hawthorn have berries to look at (#409) |
+| Gorse, heather, wild roses | planned (#416) |
+| Juniper | planned (#411, #416) |
+| Desert scrub | planned (#415) |
+| **Moonberry**, invented: pale berries that glow at night | planned (#416) |
+
+## Cacti
+
+All in the Ochre Waste.
+
+| Cactus | State |
+|---|---|
+| Tall columns with arms | planned (#415) |
+| Barrels | planned (#415) |
+| Paddle cacti with red fruit | planned (#415) |
+| Low cushions covered in flowers | planned (#415) |
+| **Coil cactus**, invented: grows in a spiral | planned (#415) |
+| **Organ cactus**, invented: blue-grey clusters of pipes | planned (#415) |
+
+## Flowers
+
+[The grass](world-building.md#the-grass) already has small flowers in four colours, the same everywhere. They are none of the kinds below.
+
+### Real flowers
+
+| Flower | Places already decided | State |
+|---|---|---|
+| Poppies | Poppy Ring | planned (#416) |
+| Bluebells | | **made** (#409, approved) and **placed** in the Elderwood, as the carpet of the bluebell wood: `bluebell` of `tools/generate_plants.gd` |
+| Primroses | | the same, in glades: `primrose`; leaves from the scan LeafSet020 |
+| Foxgloves | as high as a man in Thimble Dell | the same, where it is light: `foxglove`, up to 1.6 m; leaves from LeafSet003. Those of Thimble Dell planned (#410) |
+| Irises | banks | planned (#416, #418) |
+| Tansy | Tansyfield | planned (#416) |
+| Thrift | the Foam Garden | planned (#416) |
+| Cornflowers, daisies, buttercups, lupins, lavender, thistles, asters, crocuses, yarrow, scabious | | planned (#416) |
+
+### Invented flowers
+
+None of them is special.
+
+| Flower | What it is | Where | State |
+|---|---|---|---|
+| Bluewick | upright blue spikes | meadows | planned (#416) |
+| Pennybright | small copper discs | along roads | planned (#416) |
+| Lady's lantern | hanging orange bells | wood edges | **made** (#409, approved) and **placed** in the Elderwood: `ladys_lantern` of `tools/generate_plants.gd` |
+| Starmallow | large, pale pink stars | damp ground | planned (#416, #418) |
+| Duskbell | dark purple | deep shade | the same: `duskbell` |
+| Foamcup | white and turquoise | coast | planned (#416) |
+| Sunthread | thin yellow tufts | dry plains, desert | planned (#415, #416) |
+
+## Other plants
+
+| Plant | Where | State |
+|---|---|---|
+| Ferns | woods, more where it is damp | **made** (#409, approved) and **placed** in the Elderwood: `fern` and `fern_young` of `tools/generate_plants.gd`, from the scan fern_02 |
+| Nettles | woods, where it is light and damp | the same: `nettle`, from the scan nettle_plant |
+| Ivy | on trunks in the woods, in patches | **made** (#409, approved) and **placed** in the Elderwood: `oak_tall_ivy`, `oak_broad_ivy`, `beech_tall_ivy` and `beech_old_ivy` in `data/trees/`; leaves from LeafSet017 |
+| Reeds, bulrushes | the shallows of Reedwater, the Moss Fens and other slow water | planned (#418) |
+| Water lilies | still water | planned (#418) |
+| **Giant fern**, invented | Gloamwood | planned (#412) |
+| **Snowbell**, invented: flowers through the snow | Frostspine, Snow Cup | planned (#416) |
+| **Emberwort**, invented | near ember-crystal | planned (#410) |
+
+## Rocks
+
+In families by region, each from a pebble to the size of a house.
+
+| Family | Where | State |
+|---|---|---|
+| Grey granite | Frostspine; also the Western Crags (#417) | planned (#417) |
+| Dark slate | Tarnhold, the Slate River | planned (#417) |
+| Rusty ironstone | Ironback | planned (#417) |
+| Mossy boulders | woods | one rock **made** (approved), `rock_mossy` of the asset pipeline's batch `test3d_02`; the others planned (#400, #417) |
+| Wind-carved sandstone | Ochre Waste | planned (#417) |
+| Sea stacks | coast | planned (#417) |
+
+The Slate River comes out of the Ironback, so two families meet there: slate along the river, ironstone round it.
+
+## Other things of nature
+
+| Thing | Where | State |
+|---|---|---|
+| Fallen trunks and branches, stumps | woods; dead wood also in the desert | planned (#400, #415) |
+| Exposed roots | woods | planned; no issue names them yet, #400 is the nearest |
+| Mushrooms, from small to the size of a tree | woods | one small cluster **made** (approved), `mushroom_cluster` of the batch `test3d_02`; the others planned (#412, #419) |
+| Hanging moss and vines | Gloamwood | planned (#412) |
+| Crystals | caves, mountains, under old woods | planned (#419) |
+| Termite mounds and bones | desert | planned (#415) |
+| Ice formations | the high Frostspine | planned (#419) |
+| Landmarks: stone arches | places chosen by hand | planned (#417) |
+| Landmarks: hollow trees | places chosen by hand | planned (#419) |
+
+## The places on the map
+
+Every place named above was looked up in [`data/world/layout.json`](../../data/world/layout.json) on 2026-12-27, and all of them exist. What the
+one who places things should know:
+
+- **Hazelwick lies by the Elderwood**, some 220 m outside its south-west edge, and not by the Brookwood, which is over a kilometre away. Its hazel
+  coppice stands round the springs of the Hazel, in the open.
+- **The Winter Mothers stand just outside the outline of the Northfirs**, by some 10 m, and Larchwick by some 30 m. The forest has to reach
+  round the grove.
+- **The lee side of the Ironback is the south**, where the Ochre Waste begins: the layout says that the range keeps the rain from it. The parasol
+  tree belongs on those slopes.
+- **The layout promises some things of its own**, in the `why` of a place. Those that touch the lists:
+  - the thrift of the Foam Garden glows after a storm;
+  - the Lantern Oaks glow where the moss is thick;
+  - the Winter Mothers are nine;
+  - the Wadi Garden flowers all year;
+  - the birches of Skerry Lights are bent by the wind;
+  - Tinkle Copse has the only trees in the middle of the Long Acres;
+  - there is heather on the Brook Hills and thorn scrub at Spoon Bend;
+  - there is clover in the Goldmead, by Honeywell, which is not in the lists above.
+
+## Sources
+
+New trees, plants and rocks start from CC0 or CC-BY scans where a library has them, and are made by a script where none has
+([Trees and foliage](trees-and-foliage.md), [Art direction](art-direction.md)). What [Poly Haven](https://polyhaven.com/models) (CC0) had on
+2026-12-27:
+
+| For | Models |
+|---|---|
+| Trees | `fir_tree_01`, `pine_tree_01`, fir and pine saplings, `jacaranda_tree`, `island_tree_01` to `03`, `quiver_tree_01` and `02` |
+| Plants | `fern_02`, `shrub_01` to `04`, `nettle_plant`, `periwinkle_plant`, `celandine_01`, `dandelion_01`, several succulents and desert flowers of the Namaqualand collection |
+| Dead wood | `dead_tree_trunk` (two), `tree_stump_01` and `02`, `root_cluster_01` and `02` |
+| Rocks | `rock_moss_set_01` and `02`, `boulder_01`, the series `namaqualand_boulder`, `coast_rocks` and `coastal_cliff` |
+| Bark | some 25 textures |
+
+It had no oak, beech, birch, hazel, willow or cactus of the usual kinds. The leaves of the first four are scans of [ambientCG](https://ambientcg.com) (CC0)
+([Leaves and bark from scans](trees-and-foliage.md#leaves-and-bark-from-scans)).

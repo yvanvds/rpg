@@ -1,0 +1,330 @@
+"""The parts of a forest (#424; docs/design/world-building.md, "The parts of a forest"): pieces of some hundreds of metres, each with a
+character of its own, which data/world/forests.json gives it. It needs scipy.
+
+Where they lie is decided by what the land is like there (causes.py), looked at from afar: each part likes some causes more than others,
+has a noise of its own, and the strongest lies there. How strong each is besides is worked out, so that it gets the share of the
+forest that the settings ask for. Those that lie at a place chosen by hand come first. What is too small to be a place goes to what lies round it.
+
+build_trees.py makes them, by the ground of build_ground.py, and writes them in world_build/parts/, for all that goes by them: which trees grow
+where (stands.py), what is painted there (paint.py, when build_regions.py runs), and the game, which gets them with the trees:
+
+- <forest>.npy: which part lies at each place, CELL metres apart: a number from 1 on, for all forests together, and 0 where there is none;
+- <forest>.jpg: the map of them, with the glades (glades.py), to look at;
+- parts.json: of each number the forest and the part, and what it does to the ground; and where the maps lie. It is written last.
+"""
+
+import json
+import os
+import shutil
+
+import numpy as np
+from PIL import Image, ImageDraw
+from scipy import ndimage
+
+import causes
+import glades
+import grids
+import ground_views
+import render
+import roads
+import settlements
+import tiles
+from noise import fractal, smoothstep
+
+ROUND = 160.0  # metres round the wood of the coarse map in which trees can stand: borders are ragged
+OUTSIDE = 700.0  # metres past the outline of a forest up to which the wood there is still its own
+SQUARE = 512.0  # metres: the land of a forest is squares of these
+CELL = 4.0  # metres from place to place of the maps
+WIDE = 8.0  # and where the land is looked at
+AFAR = 42.0  # metres over which it is
+LEVEL = (13.0, 4.0)  # degrees: from where on, on average, land is a little level, and where it is wholly so
+BY_WATER, BY_ROAD = (85.0, 20.0), (90.0, 45.0)  # metres from a river or a brook, and from a road, at which that begins to count and does so wholly
+# What the land can be like, beside the causes of the ground.
+OF_LAND = ("level", "by_water", "by_road")
+NOISE = (480.0, 2, 4.4)  # metres long, octaves and how strong: the noise of each part
+RAGGED = (46.0, 3, 0.9)  # and what makes their borders ragged
+BY_HAND = 0.45  # how much that moves the border of one that is placed by hand, against how far it reaches
+SLOPE_OVER = 14.0  # metres over which it is looked how steep the land is, for a glade
+SMALLEST = 2.4e4  # square metres: a piece that is smaller goes to its neighbours
+MOST = 32  # numbers there can be, with that of no part: as many as PlantField.MAX_PARTS
+GROUND = {"favours", *causes.EFFECTS, *causes.LINES}  # what a part can do to the ground: the same as a cause
+SOFT = 7.0  # metres over which it begins to
+GLADE_COLOUR = (244, 250, 150)
+COLOURS = ((122, 74, 48), (74, 128, 58), (78, 96, 200), (206, 170, 70), (222, 224, 206), (52, 150, 150), (150, 44, 96), (24, 62, 34), (230, 130, 60), (140, 140, 140))
+
+
+class Woods:
+    """Which land belongs to which forest: that of the world in [folder], of [size] metres, whose [layout] says how the forests lie."""
+
+    def __init__(self, folder, layout, size):
+        with open(os.path.join(folder, "map.json"), encoding="utf-8") as f:
+            facts = json.load(f)
+        self.outlines = {feature["id"]: feature["outline"] for feature in layout["features"] if feature["type"] == "forest"}
+        self.size, self.pixel = size, facts["pixel"]
+        self.wood = np.load(os.path.join(folder, "biome.npy")) == facts["biomes"].index("forest")
+        self.near, self.whose = self._shared_out()
+
+    def _shared_out(self):
+        """Where on the coarse map trees can stand, and the number of the outline that each place belongs to, or -1: hills can lie in a
+        forest, so the map itself does not say whose it is."""
+        middles = (np.arange(len(self.wood)) + 0.5) * self.pixel - self.size / 2
+        x, z = np.meshgrid(middles, middles)
+        whose = np.full(self.wood.shape, -1)
+        for number, outline in enumerate(self.outlines.values()):
+            whose[self.wood & settlements.inside((x, z), outline)] = number
+        if (whose < 0).all():
+            return np.zeros(self.wood.shape, bool), whose
+        away, nearest = ndimage.distance_transform_edt(whose < 0, return_indices=True)
+        whose = np.where(away * self.pixel <= OUTSIDE, whose[tuple(nearest)], -1)
+        return ndimage.distance_transform_edt(~self.wood) * self.pixel <= ROUND, whose
+
+    def land_of(self, name, pixel):
+        """(the coarse map's pixels where trees of that forest can stand, the grid of [pixel] metres round them), or None if there are none."""
+        mine = self.near & (self.whose == list(self.outlines).index(name))
+        if not mine.any():
+            return None
+        rows, columns = (np.flatnonzero(mine.any(axis=axis))[[0, -1]] for axis in (1, 0))
+        half = self.size / 2
+        first = [np.floor((cells[0] * self.pixel - half) / SQUARE) * SQUARE for cells in (columns, rows)]
+        across = max((cells[1] + 1) * self.pixel - half - start for cells, start in zip((columns, rows), first))
+        return mine, grids.Grid(float(first[0]), float(first[1]), pixel, int(np.ceil(across / SQUARE)) * round(SQUARE / pixel) + 1)
+
+    def on(self, layer, grid):
+        """[layer], of the coarse map, at the places of [grid]."""
+        rows, columns = (np.clip(((v + self.size / 2) // self.pixel).astype(int), 0, len(layer) - 1) for v in grid.axes()[::-1])
+        return layer[np.ix_(rows, columns)]
+
+
+class Parts:
+    """The parts of all forests: [names], of each number from 1 on its (forest, part), and forest -> (the grid, the numbers on it)."""
+
+    def __init__(self, names, maps, grounds):
+        self.names, self.maps, self.grounds = names, maps, grounds
+        self._soft = None
+
+    def number(self, forest, part):
+        return self.names.index((forest, part)) + 1
+
+    def at(self, forest, x, z):
+        """The numbers at places of that forest."""
+        grid, numbers = self.maps[forest]
+        rows, columns = (np.clip(np.rint((v - start) / grid.pixel).astype(int), 0, grid.count - 1) for v, start in ((z, grid.z0), (x, grid.x0)))
+        return numbers[rows, columns]
+
+    def cause(self, number):
+        """What the part of that number is called among the causes of the ground."""
+        return f"part_{number}"
+
+    def as_causes(self):
+        """What each part does to the ground, as the settings of a cause in ground_causes.json."""
+        return {self.cause(number): ground for number, ground in enumerate(self.grounds, 1)}
+
+    def on(self, grid):
+        """How much of each of as_causes() there is at the places of [grid], 0 to 1; only of those that are there."""
+        if self._soft is None:
+            self._soft = []
+            for map_grid, numbers in self.maps.values():
+                for number in np.unique(numbers[numbers > 0]):
+                    here = numbers == number
+                    rows, columns = (np.flatnonzero(here.any(axis=axis))[[0, -1]] for axis in (1, 0))
+                    soft = ndimage.gaussian_filter(here.astype(np.float32), SOFT / map_grid.pixel)
+                    self._soft.append((self.cause(number), grids.Layer(map_grid, soft), map_grid.axes()[0][columns], map_grid.axes()[1][rows]))
+        found = {}
+        x, z = (axis[[0, -1]] for axis in grid.axes())
+        for name, layer, columns, rows in self._soft:
+            if x[1] >= columns[0] - 4 * SOFT and x[0] <= columns[1] + 4 * SOFT and z[1] >= rows[0] - 4 * SOFT and z[0] <= rows[1] + 4 * SOFT:
+                much = layer.at(grid, 1)
+                if much.max() > 0.0:
+                    found[name] = np.maximum(found.get(name, 0.0), much)
+        return found
+
+
+def land_seen(painter, ground, folder, grid):
+    """(What the land is like at each place of [grid], looked at from afar: name -> 0 to 1, the causes and OF_LAND; its height)."""
+    height = np.nan_to_num(ground.read(grid.grown(painter.margin)))
+    there = painter.causes.at(grid, height)
+    more = round(painter.margin / grid.pixel)
+    height = height[more:-more, more:-more]
+    slope = np.degrees(np.arctan(np.hypot(*np.gradient(ndimage.gaussian_filter(height, 1.0), grid.pixel))))
+    there["level"] = causes.between(ndimage.gaussian_filter(slope, AFAR / grid.pixel), LEVEL)
+    there = {name: values if name == "level" else ndimage.gaussian_filter(np.asarray(values, np.float32), AFAR / grid.pixel) for name, values in there.items()}
+    there["by_water"] = causes.between(_away(painter.rivers + painter.brooks, grid), BY_WATER)
+    there["by_road"] = causes.between(_away([line[:, [roads.X, roads.Z]] for _, line in roads.read(os.path.join(folder, "ground"))], grid), BY_ROAD)
+    return there, height
+
+
+def _away(lines, grid):
+    """Metres from each place of [grid] to the nearest of the points of [lines]."""
+    there = np.ones(grid.shape, bool)
+    for line in lines:
+        columns, rows = (np.rint((line[:, i] - start) / grid.pixel).astype(int) for i, start in enumerate((grid.x0, grid.z0)))
+        inside = (rows >= 0) & (columns >= 0) & (rows < grid.count) & (columns < grid.count)
+        there[rows[inside], columns[inside]] = False
+    return np.full(grid.shape, 1e6) if there.all() else ndimage.distance_transform_edt(there) * grid.pixel
+
+
+def lay_out(parts, seed, grid, there, land, wood):
+    """Which of [parts] (part -> its settings) lies at each place of [grid]: its place in them from 1 on, and 0 outside [land]. [there](name) is
+    what the land is like at those places, and [wood] says which of them count for the shares."""
+    x, z = grid.places()
+    rough = fractal(x, z, seed, "parts_ragged", *RAGGED[:2])
+    lies = np.zeros(grid.shape, np.uint8)
+    for number, part in enumerate(parts.values(), 1):
+        for place in part["at"]:
+            # Without the islands that its ragged border leaves round it, but with itself, however small it is.
+            pieces, _ = ndimage.label(np.hypot(x - place[0], z - place[1]) < place[2] * np.maximum(1.0 + BY_HAND * rough, 0.3))
+            row, column = (int(np.clip(round((v - start) / grid.pixel), 0, grid.count - 1)) for v, start in ((place[1], grid.z0), (place[0], grid.x0)))
+            if pieces[row, column]:
+                lies[pieces == pieces[row, column]] = number
+    by_hand = lies > 0
+    shared = [(number, name, part) for number, (name, part) in enumerate(parts.items(), 1) if part["share"]]
+    if shared:
+        strength = np.stack([NOISE[2] * fractal(x, z, seed, f"part_{name}", *NOISE[:2]) + RAGGED[2] * fractal(x, z, seed, f"part_edge_{name}", *RAGGED[:2])
+                             + sum(much * there(cause) for cause, much in part["likes"].items()) for _, name, part in shared]).astype(np.float32)
+        free = land & ~by_hand
+        strength += _to_share(strength[:, wood & free], np.array([part["share"] for *_, part in shared]))[:, None, None]
+        numbers = np.array([number for number, *_ in shared], np.uint8)
+        lies = np.where(by_hand, lies, numbers[strength.argmax(axis=0)])
+        lies = _without_crumbs(np.where(land, lies, 0), by_hand, grid.pixel)
+    return np.where(land, lies, 0).astype(np.uint8)
+
+
+def _to_share(strength, share):
+    """What has to be added to the [strength] of each part at some places, so that each is the strongest on its [share] of them."""
+    share = share / share.sum()
+    more = np.zeros(len(share))
+    if strength.shape[1]:
+        strength = strength[:, ::max(strength.shape[1] // 60000, 1)]
+        for step in range(120):
+            found = np.bincount((strength + more[:, None]).argmax(axis=0), minlength=len(share)) / strength.shape[1]
+            more += (0.7 if step < 60 else 0.25) * np.log((share + 0.002) / (found + 0.002))
+    return more - more.mean()
+
+
+def _is_crumb(lies, pixel):
+    """Which places of [lies] are of a piece that is smaller than SMALLEST."""
+    crumbs = np.zeros(lies.shape, bool)
+    for number in np.unique(lies[lies > 0]):
+        pieces, count = ndimage.label(lies == number)
+        small = np.bincount(pieces.ravel(), minlength=count + 1) * pixel * pixel < SMALLEST
+        small[0] = False
+        crumbs |= small[pieces]
+    return crumbs
+
+
+def _without_crumbs(lies, by_hand, pixel):
+    """[lies] with each crumb given to what lies round it."""
+    for _ in range(3):
+        crumbs = _is_crumb(lies, pixel) & ~by_hand
+        if not crumbs.any() or not (lies[~crumbs] > 0).any():
+            break
+        nearest = ndimage.distance_transform_edt(crumbs | (lies == 0), return_distances=False, return_indices=True)
+        lies = np.where(crumbs, lies[tuple(nearest)], lies)
+    return lies
+
+
+def build(folder, forests, layout, painter, ground, woods):
+    """Lays the parts of all [forests] of the settings out in the world in [folder], and the glades in them, writes them there and returns the Parts,
+    forest -> part -> its share, and the Glades."""
+    names, grounds, maps, shares = [], [], {}, {}
+    kinds = [(forest, kind) for forest, settings in forests.items() if settings["glades"] for kind in settings["glades"]["kinds"]]
+    opened = glades.Glades(kinds, [{**forests[forest]["ground"], **forests[forest]["glades"]["kinds"][kind]["ground"]} for forest, kind in kinds], [])
+    out = os.path.join(folder, "parts")
+    shutil.rmtree(out, ignore_errors=True)
+    os.makedirs(out)
+    for forest, settings in forests.items():
+        found = woods.land_of(forest, CELL) if settings["parts"] else None
+        if found is None:
+            continue
+        mine, grid = found
+        first = len(names)
+        names += [(forest, part) for part in settings["parts"]]
+        grounds += [{**settings["ground"], **part["ground"]} for part in settings["parts"].values()]
+        seen_from = grids.Grid(grid.x0, grid.z0, WIDE, (grid.count - 1) // round(WIDE / CELL) + 1)
+        there, height = land_seen(painter, ground, folder, seen_from)
+        land, wood = woods.on(mine, grid), woods.on(mine & woods.wood, grid)
+        lies = lay_out(settings["parts"], settings["seed"], grid, lambda name: grids.Layer(seen_from, there[name]).at(grid, 1), land, wood)
+        shares[forest] = dict(zip(settings["parts"], np.bincount(lies[wood], minlength=len(names) - first + 1)[1:] / max(wood.sum(), 1)))
+        if settings["glades"]:
+            slope = np.degrees(np.arctan(np.hypot(*np.gradient(ndimage.gaussian_filter(height, SLOPE_OVER / WIDE), WIDE))))
+            closed = wood & _is_free(grid, grids.Layer(seen_from, height).at(grid, 1), painter, layout)
+            opened.list += glades.lay(forest, settings["glades"], settings["parts"], settings["seed"], grid, lies, ndimage.distance_transform_edt(closed) * grid.pixel,
+                                      grids.Layer(seen_from, slope).at(grid, 1), lambda name: grids.Layer(seen_from, there[name]).at(grid, 1), [line[:, :2] for line in painter.brooks])
+        lies = np.where(lies > 0, lies + first, 0).astype(np.uint8)
+        maps[forest] = (grid, lies)
+        tiles.save(os.path.join(out, f"{forest}.npy"), lies)
+        picture(os.path.join(out, f"{forest}.jpg"), grid, lies, first, list(settings["parts"]), shares[forest], grids.Layer(seen_from, height), painter, folder, layout,
+                opened.over(grid, forest)[0] < 0.0, sum(glade["forest"] == forest for glade in opened.list))
+    if len(names) + len(kinds) >= MOST:
+        raise ValueError(f"forests.json has {len(names)} parts in this world and {len(kinds)} kinds of glades, and there can be {MOST - 1} together")
+    facts = {"parts": [{"forest": forest, "id": part, "ground": ground} for (forest, part), ground in zip(names, grounds)],
+             "maps": [{"forest": forest, "x": grid.x0, "z": grid.z0, "cell": grid.pixel, "count": grid.count} for forest, (grid, _) in maps.items()]}
+    glades.write(folder, opened)
+    with open(os.path.join(out, "parts.json"), "w", encoding="utf-8") as f:
+        json.dump(facts, f, indent=1)
+        f.write("\n")
+    return Parts(names, maps, grounds), shares, opened
+
+
+def _is_free(grid, height, painter, layout):
+    """Where on [grid] there is no lake, river or settlement; the ground has this [height]."""
+    x, z = grid.places()
+    free = height > np.maximum(painter._coarse_at(painter.lake_level, x, z, 0), painter.sea_level)
+    if painter.rivers:
+        free &= _away(painter.rivers, grid) > max(line[:, 2].max() for line in painter.rivers) / 2.0
+    for place in layout.get("settlements", []):
+        if not place.get("underground"):
+            x0, z0, x1, z1 = settlements.bounds(place)
+            free &= (x < x0) | (x > x1) | (z < z0) | (z > z1)
+    return free
+
+
+def read(folder):
+    """The Parts in the world in [folder], or None when none are built there."""
+    path = os.path.join(folder, "parts", "parts.json")
+    if not os.path.exists(path):
+        return None
+    with open(path, encoding="utf-8") as f:
+        facts = json.load(f)
+    maps = {one["forest"]: (grids.Grid(one["x"], one["z"], one["cell"], one["count"]), np.load(os.path.join(folder, "parts", f"{one['forest']}.npy")))
+            for one in facts["maps"]}
+    return Parts([(part["forest"], part["id"]) for part in facts["parts"]], maps, [part["ground"] for part in facts["parts"]])
+
+
+def picture(path, grid, lies, first, names, shares, height, painter, folder, layout, is_glade, count):
+    """The map of a forest's parts, a pixel for each place: with the shade of the land, the water, the roads, what has a name, the names of the parts, and
+    the glades, [count] of them, which are where [is_glade] is true."""
+    colours = np.array([(238, 232, 214)] + [COLOURS[i % len(COLOURS)] for i in range(len(names))], np.float64)
+    here = np.where(lies > first, lies - first, 0)
+    shown = np.where(is_glade[..., None], np.array(GLADE_COLOUR, np.float64), colours[here])
+    shown[is_glade ^ ndimage.binary_dilation(is_glade, iterations=2)] = render.INK
+    image = Image.fromarray(np.clip(shown * ground_views._light(height.at(grid, 1), grid.pixel), 0, 255).astype(np.uint8), "RGB")
+    rows, columns = (np.flatnonzero((here > 0).any(axis=axis))[[0, -1]] for axis in (1, 0))
+    draw = ImageDraw.Draw(image)
+
+    def at(places):
+        return [((x - grid.x0) / grid.pixel, (z - grid.z0) / grid.pixel) for x, z in places]
+
+    for line in painter.brooks:
+        draw.line(at(line[:, :2]), fill=render.BROOK_COLOUR, width=1)
+    for line in painter.rivers:
+        draw.line(at(line[:, :2]), fill=render.WATER_COLOUR, width=3)
+    for _, line in roads.read(os.path.join(folder, "ground")):
+        draw.line(at(line[:, [roads.X, roads.Z]]), fill=(250, 214, 60), width=2)
+    for place in layout.get("settlements", []):
+        if not place.get("underground") and "at" in place:
+            (x, z), = at([place["at"]])
+            draw.ellipse([x - 5, z - 5, x + 5, z + 5], fill=(255, 255, 255), outline=render.INK)
+            draw.text((x + 8, z - 8), place["id"], font=render._font(17), fill=(255, 255, 255), stroke_width=2, stroke_fill=render.INK)
+    image = image.crop((columns[0], rows[0], columns[1] + 1, rows[1] + 1))
+    line = 24
+    legend = [(name.replace("_", " ") + f", {100 * shares[name]:.0f} %", colours[i + 1]) for i, name in enumerate(names)]
+    legend += [(f"{count} glades", GLADE_COLOUR)] if count else []
+    sheet = Image.new("RGB", (image.width, image.height + line * (-(-len(legend) // 4)) + 12), render.PAPER)
+    sheet.paste(image, (0, 0))
+    draw = ImageDraw.Draw(sheet)
+    for i, (text, colour) in enumerate(legend):
+        x, y = 8 + i % 4 * image.width // 4, image.height + 6 + i // 4 * line
+        draw.rectangle([x, y, x + 26, y + 17], fill=tuple(int(v) for v in colour), outline=render.INK)
+        draw.text((x + 34, y), text, font=render._font(16), fill=render.INK)
+    sheet.save(path, quality=90)

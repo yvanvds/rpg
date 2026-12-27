@@ -1,0 +1,36 @@
+{
+	"_comment": "An old hazel, some 5.5 m: a crowd of stems, the oldest as thick as an arm, with a wide, round crown.",
+	"name": "HazelOld",
+	"seed": 57,
+	"bark_material": "res://assets/trees/hazel_bark.tres",
+	"leaf_material": "res://assets/trees/hazel_leaves.tres",
+	"texel_density": 800,
+	"bark_brightness": [0.65, 1.0],
+	"takes_leaf_palette": true,
+	"collision_max_height": 2.0,
+	"trunk": {
+		"amount": 12,
+		"spread": 3.2,
+		"height": 4.1,
+		"radius_bottom": 0.065,
+		"radius_top": 0.016,
+		"lean": 1.9,
+		"wobble": 0.35,
+		"sink_depth": 0.15
+	},
+	"branch_levels": [
+		{"count": 6, "terminal": true, "start": 0.4, "end": 0.96, "angle": 50.0, "length": 0.36, "length_curve": [[0, 1], [1, 0.6]], "radius": 0.5, "segments": 3, "gnarl": 0.5, "up_force": 0.3},
+		{"count": 2, "terminal": true, "start": 0.3, "end": 0.8, "angle": 45.0, "length": 0.5, "segments": 1, "gnarl": 0.3}
+	],
+	"foliage": {
+		"type": "leaves",
+		"leaf_tip": true,
+		"leaf_size_variance": 0.25,
+		"leaf_canopy_normals": 0.9,
+		"leaf_inner_ao": 0.45,
+		"leaf_count": 3,
+		"leaf_size": 0.95,
+		"leaf_start": 0.15,
+		"leaf_angle": 52.0
+	}
+}

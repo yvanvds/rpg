@@ -1,0 +1,11 @@
+{
+	"_comment": "The oak_tall with ivy up its trunk: all but that is the same tree.",
+	"name": "OakTallIvy",
+	"like": "oak_tall",
+	"ivy": {
+		"material": "res://assets/trees/ivy_leaves.tres",
+		"height": 9.5,
+		"strands": 7,
+		"size": 0.62
+	}
+}

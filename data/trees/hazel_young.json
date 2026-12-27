@@ -1,0 +1,35 @@
+{
+	"_comment": "A young hazel, some 3 m: a handful of straight rods from the ground.",
+	"name": "HazelYoung",
+	"seed": 51,
+	"bark_material": "res://assets/trees/hazel_bark.tres",
+	"leaf_material": "res://assets/trees/hazel_leaves.tres",
+	"texel_density": 900,
+	"bark_brightness": [0.7, 1.05],
+	"takes_leaf_palette": true,
+	"collision_max_height": 2.0,
+	"trunk": {
+		"amount": 5,
+		"spread": 2.0,
+		"height": 2.3,
+		"radius_bottom": 0.024,
+		"radius_top": 0.008,
+		"lean": 0.55,
+		"wobble": 0.12,
+		"sink_depth": 0.12
+	},
+	"branch_levels": [
+		{"count": 5, "terminal": true, "start": 0.3, "end": 0.95, "angle": 45.0, "length": 0.36, "length_curve": [[0, 1], [1, 0.6]], "radius": 0.5, "segments": 2, "gnarl": 0.3, "up_force": 0.2}
+	],
+	"foliage": {
+		"type": "leaves",
+		"leaf_tip": true,
+		"leaf_size_variance": 0.25,
+		"leaf_canopy_normals": 0.9,
+		"leaf_inner_ao": 0.45,
+		"leaf_count": 3,
+		"leaf_size": 0.7,
+		"leaf_start": 0.15,
+		"leaf_angle": 52.0
+	}
+}

@@ -9,6 +9,7 @@ render_mode cull_disabled, skip_vertex_transform, diffuse_burley, specular_schli
 #include "res://scenes/shaders/cloud_cover.gdshaderinc"
 #include "res://scenes/shaders/rain.gdshaderinc"
 #include "res://scenes/shaders/dust.gdshaderinc"
+#include "res://scenes/shaders/canopy.gdshaderinc"
 
 // Seconds that a fair wind takes for as far as it has blown (Wind.blown).
 uniform float wind_time = 0.0;
@@ -36,6 +37,8 @@ uniform float shines_through : hint_range(0.0, 1.0) = 0.35;
 varying vec3 v_colour;
 // How far up it is (0 to 1), and how near by.
 varying vec2 v_up_near;
+// How much of the sky's light comes to it through the crowns of a forest.
+varying float v_sky_open;
 // The magic dust on it.
 varying vec3 v_dust;
 
@@ -44,8 +47,10 @@ void fragment() {
 	ROUGHNESS = mix(0.75, 0.62, rain_state.x);
 	SPECULAR = shine * v_up_near.x * v_up_near.y * (1.0 - 0.5 * rain_state.x);
 	BACKLIGHT = v_colour * shines_through * v_up_near.x;
-	AO = mix(1.0, smoothstep(-0.35, 0.6, v_up_near.x), v_up_near.y);
-	AO_LIGHT_AFFECT = 0.7;
+	float between = mix(1.0, smoothstep(-0.35, 0.6, v_up_near.x), v_up_near.y);
+	AO = between * v_sky_open;
+	// It is dark between the blades in the sun too, and not under the crowns.
+	AO_LIGHT_AFFECT = 0.7 * (1.0 - between) / max(1.0 - AO, 0.001);
 	EMISSION = v_dust;
 	// Both sides of a blade have the light of the side that is up.
 	NORMAL = FRONT_FACING ? NORMAL : -NORMAL;
@@ -165,4 +170,5 @@ void vertex() {
 	NORMAL = normalize(mat3(VIEW_MATRIX) * mix(up, face, 0.45 * near));
 	VERTEX = (VIEW_MATRIX * vec4(at, 1.0)).xyz;
 	v_up_near = vec2(t, near);
+	v_sky_open = canopy_open(foot_at);
 }

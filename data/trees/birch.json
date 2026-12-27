@@ -1,0 +1,39 @@
+{
+	"_comment": "A birch, some 15 m: a slender, white stem, a narrow crown and hanging twigs.",
+	"name": "Birch",
+	"seed": 43,
+	"bark_material": "res://assets/trees/birch_bark.tres",
+	"leaf_material": "res://assets/trees/birch_leaves.tres",
+	"texel_density": 800,
+	"bark_brightness": [0.85, 1.05],
+	"takes_leaf_palette": true,
+	"collision_max_height": 2.0,
+	"trunk": {
+		"height": 12.0,
+		"radius_bottom": 0.15,
+		"radius_top": 0.03,
+		"lean": 1.0,
+		"wobble": 0.5,
+		"quality": 2,
+		"flare": 0.5,
+		"flare_height": 0.05,
+		"flare_lobes": 0.8,
+		"sink_depth": 0.25
+	},
+	"branch_levels": [
+		{"count": 15, "terminal": true, "start": 0.28, "end": 0.97, "angle": 42.0, "length": 0.24, "length_curve": [[0, 0.9], [0.3, 1], [1, 0.5]], "radius": 0.45, "segments": 4, "gnarl": 0.3, "up_force": 0.0},
+		{"count": 5, "terminal": true, "start": 0.25, "end": 1.0, "angle": 42.0, "length": 0.5, "radius": 0.5, "segments": 3, "gnarl": 0.3, "up_force": -1.1}
+	],
+	"foliage": {
+		"type": "leaves",
+		"leaf_tip": true,
+		"leaf_size_variance": 0.25,
+		"leaf_canopy_normals": 0.9,
+		"leaf_inner_ao": 0.45,
+		"leaf_count": 5,
+		"leaf_size": 1.05,
+		"leaf_start": 0.05,
+		"leaf_angle": 34.0,
+		"leaf_gravity": 0.45
+	}
+}

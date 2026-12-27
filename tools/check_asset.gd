@@ -90,6 +90,8 @@ static func kind_of(path: String, entry: Dictionary) -> String:
 			if parent == "mossbrook_portraits":
 				return "portrait"
 		"webp":
+			if folder.ends_with("/assets/trees/textures"):
+				return "tree_texture"
 			if folder.contains("/assets/ground") and path.ends_with("_albedo.webp"):
 				return "ground_texture"
 	return ""
@@ -172,7 +174,7 @@ static func check(path: String, kind: String, entry: Dictionary, stage: Node, re
 			var import := ConfigFile.new()
 			if report.expect(import.load(path + ".import") == OK, "it is not imported"):
 				Checks.tree_texture(import, Checks.batch_asset(entry).get("finish") == "cut_out" if entry.has("batch") \
-						else id != "bark", report)
+						else id.ends_with("_leaves"), report)
 		"ground_texture":
 			var normal := _image(path.replace("_albedo.", "_normal."))
 			var albedo := _image(path)

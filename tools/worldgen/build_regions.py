@@ -93,7 +93,7 @@ def build(world, jobs, godot):
     old = [name for name in _tiles.names() if ground["tiles"].get(name) != ground["input"]]
     if old:
         print(f"{PROG}: careful: {len(old)} tiles are of an earlier layout or tool, and don't fit the others", flush=True)
-    _painter = paint.Painter(world)
+    _painter = paint.Painter(world, with_parts=True)
     across = _tiles.size / (SIZE * _tiles.pixel)
     if across % 2 or across > MOST:
         raise ValueError(f"a world of {_tiles.size:g} m is not an even number of regions of {SIZE * _tiles.pixel:g} m, at most {MOST}")

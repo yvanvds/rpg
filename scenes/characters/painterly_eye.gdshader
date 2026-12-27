@@ -26,7 +26,7 @@ void fragment() {
 	// The lids and lashes keep most of the sky off them, but not a lamp's or the sun's spark.
 	SPECULAR = 0.22;
 	sky_tint = vec3(1.0);
-	AO = 0.6;
+	AO = 0.6 * sky_open;
 }
 
 #include "res://scenes/shaders/painterly_surface_light.gdshaderinc"

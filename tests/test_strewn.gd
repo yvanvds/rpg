@@ -149,7 +149,7 @@ func test_every_shape_is_a_metre_long_and_stands_on_the_ground() -> void:
 
 func test_the_shader_takes_the_things_as_they_are_given() -> void:
 	var file: RDShaderFile = load("res://scenes/world/grass_tufts.glsl")
-	assert_eq(file.get_version_list().size(), 2)
+	assert_eq(file.get_version_list().size(), 3)
 	for version in file.get_version_list():
 		assert_eq(file.get_spirv(version).compile_error_compute, "", version)
 	var code := FileAccess.get_file_as_string("res://scenes/world/grass_tufts.glsl")

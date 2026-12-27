@@ -48,12 +48,19 @@ var grounds := PackedByteArray()
 ## of a brook that is narrower than they are apart.
 var lies := PackedFloat32Array()
 ## Four bytes for each, for what lies on the ground ([StrewnField]): 255 where something may, which is not in nor by water nor at
-## a hole; how many stones the ground has there, halfway where no cause says anything; and twice nothing.
+## a hole; how many stones the ground has there, halfway where no cause says anything; 255 where the undergrowth of the woods may
+## stand ([PlantField]), which is not in a settlement nor at the mouth of a cave; and the number of the part of a forest,
+## or of the kind of glade in it ([method ForestParts.grows_by]), or 0.
 var gathers := PackedByteArray()
 ## The level of the sea, or far below everything.
 var sea_level := -1e6
 ## Metres from vertex to vertex.
 var spacing := 2.0
+## Where no undergrowth stands: outlines, and circles as (x, z, radius).
+var kept_free: Array[PackedVector2Array] = []
+var kept_free_round: Array[Vector3] = []
+## The parts of the forests (#424), or null.
+var parts: ForestParts
 ## Which blocks are to be worked out still.
 var waiting := 0
 
@@ -223,6 +230,9 @@ class _Begun:
 	var wet := PackedByteArray()
 	## Whether the ground has a hole here (Caves): there and right beside it nothing grows.
 	var open := false
+	## What of [member GrassMap.kept_free] and [member GrassMap.kept_free_round] reaches in here.
+	var outlines: Array[PackedVector2Array] = []
+	var circles: Array[Vector3] = []
 	## The rows that are done.
 	var wet_rows := 0
 	var rows := 0
@@ -252,6 +262,16 @@ func _begin(block: Vector2i) -> _Begun:
 			if Rect2i(0, 0, begun.side, begun.side).has_point(there):
 				begun.heights[there.y * begun.side + there.x] = NAN
 				begun.open = true
+	var area := Rect2(Vector2(block * BLOCK) * spacing, Vector2.ONE * BLOCK * spacing)
+	for outline in kept_free:
+		var round_ := Rect2(outline[0], Vector2.ZERO)
+		for corner in outline:
+			round_ = round_.expand(corner)
+		if round_.intersects(area, true):
+			begun.outlines.append(outline)
+	for circle in kept_free_round:
+		if area.grow(circle.z).has_point(Vector2(circle.x, circle.y)):
+			begun.circles.append(circle)
 	if lowest == INF:
 		_clear(block)
 		begun.rows = BLOCK
@@ -343,6 +363,11 @@ func _grow(begun: _Begun, z: int) -> void:
 		else:
 			gathers[at] = 255
 		gathers[at + 1] = roundi(127.5 + 127.5 * causes.z)
+		var here_ := Vector2(place.x, place.z)
+		gathers[at + 2] = 0 if begun.outlines.any(func(outline: PackedVector2Array) -> bool: return Geometry2D.is_point_in_polygon(here_, outline)) \
+				or begun.circles.any(func(circle: Vector3) -> bool: return here_.distance_to(Vector2(circle.x, circle.y)) < circle.z) else 255
+		if parts != null:
+			gathers[at + 3] = parts.grows_by(place.x, place.z)
 		var above: Vector2 = _above[base if blend < 0.5 else upper]
 		if above.y > above.x:
 			allowed *= smoothstep(above.x, above.y, height - sea_level)

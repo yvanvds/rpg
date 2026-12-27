@@ -41,6 +41,8 @@ const STRAW := Color(0.66, 0.58, 0.34)
 const FEET := 0.55
 ## How far the gusts of a fair wind bend the grass.
 const GUSTS := 0.62
+## Metres round the mouth of a cave without undergrowth.
+const BEFORE_CAVE := 9.0
 ## Milliseconds a frame for the map, while the camera moves.
 const BUDGET := 1.5
 ## For how many tufts of each list there is room, as a share of the cells that are gone through: four
@@ -61,6 +63,8 @@ var walker: Node3D
 var wind: Wind
 ## What lies loose on the beaches (#337): it goes by the same map and is there when this is.
 var strewn: StrewnField
+## The undergrowth of the woods (#409), when there is a roof of trees ([method PlantField.cover]).
+var plants: PlantField
 
 var _terrain: Terrain3D
 var _camera: Camera3D
@@ -102,6 +106,8 @@ func _init() -> void:
 	_lists = GpuLists.new(meshes)
 	strewn = StrewnField.new()
 	add_child(strewn)
+	plants = PlantField.new()
+	add_child(plants)
 
 
 func _exit_tree() -> void:
@@ -127,6 +133,20 @@ func begin(terrain: Terrain3D, water: WaterLevel, camera: Camera3D, random_seed 
 	_grounds = ImageTexture.create_from_image(_bytes_image(map.grounds))
 	_lies = ImageTexture.create_from_image(_lies_image())
 	_gathers = ImageTexture.create_from_image(_bytes_image(map.gathers))
+	_set_quality()
+
+
+## Has undergrowth in the woods of [param trees], but not in the settlements of [param layout] nor before the mouths of [param caves].
+func grow_under(trees: TreeField, layout := {}, caves: Array = []) -> void:
+	for place: Dictionary in layout.get("settlements", []):
+		if place.has("outline"):
+			map.kept_free.append(PackedVector2Array(place.outline.map(func(at: Array) -> Vector2: return Vector2(at[0], at[1]))))
+		elif not place.get("underground", false):
+			map.kept_free_round.append(Vector3(place.at[0], place.at[1], place.radius))
+	for cave: Dictionary in caves:
+		map.kept_free_round.append(Vector3(cave.mouth[0], cave.mouth[1], BEFORE_CAVE))
+	map.parts = trees.parts
+	plants.cover(trees.canopy, trees.canopy_lies, trees.parts)
 	_set_quality()
 
 
@@ -159,6 +179,7 @@ func _process(delta: float) -> void:
 		var numbers := _numbers()
 		_lists.fill(numbers, _grids(), _seed)
 		strewn.fill(numbers, _camera.global_position, _seed)
+		plants.fill(numbers, _camera.global_position, _feet(), _seed)
 
 
 ## How many tufts and stems were drawn in the last frame, as [tufts near by, farther away, far away,
@@ -187,6 +208,7 @@ func _set_quality() -> void:
 		return
 	_lists.free_all()
 	strewn.stop()
+	plants.stop()
 	if not is_visible_in_tree():
 		_colour_ground(GroundMix.AFAR, 0.0)
 		return
@@ -214,6 +236,7 @@ func _make_lists() -> void:
 	_lists.make(_room, get_world_3d().scenario, [], maps, _tufts, FIELD_BYTES, COMPUTE.get_spirv(&"grass"))
 	maps[7] = _gathers.get_rid()
 	strewn.start(_terrain, map.sea_level, quality, maps, FIELD_BYTES, COMPUTE.get_spirv(&"strewn"))
+	plants.start(_terrain, quality, maps, FIELD_BYTES, COMPUTE.get_spirv(&"plants"))
 
 
 ## The grids to go through: for each [the first cell's x and z, cells on a side, pitch, level].
@@ -230,6 +253,10 @@ func _grids() -> Array[PackedFloat32Array]:
 	return grids
 
 
+func _feet() -> Vector3:
+	return walker.get_global_transform_interpolated().origin if is_instance_valid(walker) else Vector3(0, -10000, 0)
+
+
 ## The numbers of the Field in grass_tufts.glsl.
 func _numbers() -> PackedByteArray:
 	var numbers := PackedVector4Array()
@@ -239,7 +266,7 @@ func _numbers() -> PackedByteArray:
 	var eye := _camera.global_position
 	var green: Color = _look.green.srgb_to_linear()
 	var dry: Color = _look.dry.srgb_to_linear()
-	var feet := walker.get_global_transform_interpolated().origin if is_instance_valid(walker) else Vector3(0, -10000, 0)
+	var feet := _feet()
 	var viewport := _camera.get_viewport()
 	var rows := viewport.get_visible_rect().size.y * viewport.scaling_3d_scale if not viewport is Window else (viewport as Window).size.y * viewport.scaling_3d_scale
 	var pixel := 2.0 * tan(deg_to_rad(_camera.fov) / 2.0) / rows

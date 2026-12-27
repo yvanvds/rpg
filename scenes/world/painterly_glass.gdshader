@@ -55,6 +55,7 @@ float seen_flame(vec3 ray) {
 
 void vertex() {
 	at = VERTEX;
+	sky_open = canopy_open((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz);
 	eye = (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz;
 }
 
@@ -76,6 +77,7 @@ void fragment() {
 	ROUGHNESS = mix(roughness, 0.8, dirt);
 	mirrored = mirror * (1.0 - dirt);
 	SPECULAR = mirrored;
+	AO = sky_open;
 	sky_tint = vec3(1.0);
 }
 

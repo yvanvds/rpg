@@ -14,8 +14,14 @@
 // own, of the same parts:
 //
 //     vec3 light = painterly_light(LIGHT_COLOR, LIGHT_IS_DIRECTIONAL, SPECULAR_AMOUNT);
-//     DIFFUSE_LIGHT += light * ATTENUATION * painterly_lit(dot(NORMAL, LIGHT), reach);
+//     DIFFUSE_LIGHT += light * painterly_shadow(ATTENUATION, LIGHT_IS_DIRECTIONAL, FRAGCOORD) * painterly_lit(dot(NORMAL, LIGHT), reach);
 //     DIFFUSE_LIGHT += painterly_gi_fill(light, LIGHT_IS_DIRECTIONAL);
+
+#include "res://scenes/shaders/canopy.gdshaderinc"
+// How much of the sky's light comes to it through the crowns of a forest. Every shader that includes this sets it, in vertex():
+//     sky_open = canopy_open((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz);
+// and makes its AO that much less.
+varying float sky_open;
 
 // How far past the terminator the light reaches, for red, green and blue (0 not at all).
 uniform vec3 reach = vec3(0.12, 0.08, 0.06);
@@ -45,6 +51,11 @@ uniform vec4 gi_fill_night_color : source_color = vec4(0.44, 0.6, 1.0, 1.0);
 // specular light, so a sun must have some.
 vec3 painterly_light(vec3 color, bool directional, float specular) {
 	return directional && specular <= 0.0 ? vec3(0.0) : color / PI;
+}
+
+// How much of a light is left in its shadow, and in that of a forest, at FRAGCOORD [at].
+float painterly_shadow(float attenuation, bool is_sun, vec4 at) {
+	return is_sun ? canopy_shadow(attenuation, sky_open, at) : attenuation;
 }
 
 // How lit a surface is, for the cosine n_dot_l between its normal and the light, when the light
@@ -109,5 +120,5 @@ vec3 painterly_gi_fill(vec3 light, bool directional) {
 	}
 	float by_night = 1.0 - smoothstep(0.0, gi_fill_night_end, luminance);
 	luminance += mix(gi_fill_night, gi_fill_dusk, twilight) * by_night;
-	return gi_fill * gi_fill_strength * luminance * mix(gi_fill_color.rgb, gi_fill_night_color.rgb, by_night * (1.0 - twilight));
+	return sky_open * gi_fill * gi_fill_strength * luminance * mix(gi_fill_color.rgb, gi_fill_night_color.rgb, by_night * (1.0 - twilight));
 }

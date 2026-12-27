@@ -1,6 +1,7 @@
 # Trees and foliage
 
 The procedural trees and bushes: the tool, the data and the look.
+Which kinds the continent has, and where, is in [The nature of the continent](nature.md).
 
 Decided on 2026-12-15 (#92): **trees and bushes are procedural.** The AI
 pipeline can't reconstruct them (#88): a scanned oak came out in 797
@@ -11,8 +12,8 @@ leaves) along the last branches.
 
 Since 2026-12-23 (#280), **new** trees, bushes and ground plants start from good CC0 or
 CC-BY scans and models where a library has them, restyled to fit the rest
-([Art direction](art-direction.md)). The method below is for what no library has, and
-the approved species stay.
+([Art direction](art-direction.md)). The method below is for what no library has. The
+trees of the Elderwood (#407) are such ones, with [leaves and bark from scans](#leaves-and-bark-from-scans).
 
 - **The tool**: [Cosmo Tree Gen](https://github.com/FrogCosmonaut/cosmo_tree_gen)
   (MIT), vendored in `addons/cosmo_tree_gen/` at **v1.1.1** (commit
@@ -39,16 +40,16 @@ the approved species stay.
   the tree's root (a `ProceduralTree`) sets on its LOD meshes. The tool
   stores the range in the tree's scene, so rebuild the species after
   changing it. The leaves don't vary.
-- **The AI pipeline makes only the textures** for trees: a tiling bark and
+- **The AI pipeline can make the textures** for trees, but no longer makes new ones: since #407 leaves and bark
+  come [from scans](#leaves-and-bark-from-scans), and only the oak's bark is still the pipeline's. It makes a tiling bark and
   RGBA leaf-cluster images (the stem at the bottom centre), which image
   models do well (#99). Two asset kinds make a texture instead of a model:
   `bark` (made seamless by blending the image with itself turned half a
   tile round) and `leaf_cluster` (its background removed with BiRefNet,
   then trimmed with the stem on the bottom edge). They go into
   `assets/generated/<batch>/` like the pipeline's models; see
-  [`ASSET_PIPELINE.md`](../ASSET_PIPELINE.md#tree-textures). The oak has
-  pipeline-made textures since 2026-12-20 (`trees_01`). The berry bush's
-  leaves don't yet: they use a stand-in painted in code by
+  [`ASSET_PIPELINE.md`](../ASSET_PIPELINE.md#tree-textures). The berry bush's
+  leaves use a stand-in painted in code by
   [`tools/generate_tree_textures.gd`](../../tools/generate_tree_textures.gd)
   (`assets/trees/textures/`), and its recipe names the oak's bark.
 - **The look**: the bark is in the [prop shader](art-direction.md)
@@ -61,8 +62,8 @@ the approved species stay.
   (`leaf_inner_ao`, painted in by `inner_shade`), the light that comes through them from behind (`backlight_*`), and
   Cosmo Tree Gen's **wind sway** (the card's tip sways more than its stem,
   in a phase from its world position), as strongly as [the wind](wind.md) blows. The materials are hand-made,
-  in `assets/trees/`: `oak_bark.tres` and `oak_leaves.tres` with the
-  pipeline's textures, and `berry_leaves.tres` with the stand-in.
+  in `assets/trees/`: `<kind>_bark.tres` and `<kind>_leaves.tres` for each kind,
+  `oak_hollow.tres` for the inside of the hollow oak, and `berry_leaves.tres` with the stand-in.
 - **Bushes** are the same tool: a species without a trunk
   (`create_trunk: false`), one level of short stems from the ground, densely
   covered in cards. The sample `berry_bush` is #88's berry bush, with
@@ -71,6 +72,176 @@ the approved species stay.
   oak, a dead tree in a story) can still be a **separate, hand-directed
   asset** outside the procedural tool. The tool is for the many trees of
   the world, not for every tree.
+
+## Leaf colours
+
+Since 2026-12-27 (#406) the trees of a forest have the colours of its **palette**, from one leaf texture for each species. Which colours, and
+the rules behind them, are in [The nature of the continent](nature.md#the-forests).
+
+- **The palettes** are in [`data/world/leaf_palettes.json`](../../data/world/leaf_palettes.json), one for each forest, by its id in the layout, and
+  `northfirs.larch` for a kind with colours of its own in that forest. A palette has its main colours with their weights, its less natural ones and
+  the share of trees that have those, and how wide its drifts are. Only the Elderwood's has been looked at; the others are a first guess, for the
+  issues that make those forests.
+- **A tree's colour follows from its place** (x and z) and the palette's `seed`, worked out by `LeafPalette`
+  ([`scripts/world/leaf_palette.gd`](../../scripts/world/leaf_palette.gd)), so it is the same after every load and in every LOD:
+  - the forest is divided into **drifts** of uneven outline, in the Elderwood about 30 m across, and each has one of the main colours. They mix a little
+    where they meet;
+  - an **odd** tree, there 12 in 100, takes any of the main colours instead;
+  - the **less natural** colours come in small groups, of one to three trees, over the drifts: 10 in 100 trees;
+  - trees of one colour still differ a little in hue and brightness (`differs`).
+- **No two leaves of a tree are quite alike** (asked for by the owner on 2026-12-27): each is less ripe or riper than the tree's own colour. A less ripe leaf
+  is a little further towards yellow and green, a riper one goes towards red and is darker, but warm colours never go past red, and plum, blue and violet
+  turn only half as far, or their leaves would not go together. So a gold tree has yellow
+  and copper leaves, and a copper one gold and red ones. How ripe a leaf is adds up from:
+  - its **branch**, in clouds of about 2 m (`ripe_by_branch`);
+  - its **card**, by a chance of its own that the tool puts in the green of the card's vertex colour, the same in every LOD (`ripe_by_card`);
+  - the **leaf** itself (`ripe_by_leaf`), by a **leaf map**: a small grey picture with another grey for each leaf in the leaf texture.
+    `tools/generate_tree_scans.py` makes it together with that texture;
+  - how light or dark its place on the leaf is painted (`ripe_by_shade`).
+
+  These, and how far round the colour circle the ripest and the least ripe leaves are, are set per species, in its leaf material. Without a leaf map the leaves of one card are alike.
+- **The shader** (`painterly_foliage.gdshader`) takes from the texture only how light or dark a place on a leaf is, compared with the mean of the
+  whole texture (`leaf_light`), and gives it the tree's colour. So green leaves can become gold, crimson or blue, and keep their painted light and dark. The light that
+  comes through them from behind has their own colour too.
+- **Who takes a palette**: a species whose data has `"takes_leaf_palette": true`, as every tree of the Elderwood. Its leaf material must then have the right `leaf_light`; the tool
+  refuses to build it otherwise, and says the number. It should have a leaf map too. The tree or the `Scatter` is told which forest it is in with `leaf_palette`. Without either, the leaves are
+  as the texture has them: that is so for the bushes, and for the oaks beside the dryads in their review pictures.
+- **What a leaf texture needs** for this, whatever its leaves look like:
+  - a **leaf map** beside it, of the same shape (it may be smaller): one flat grey for each leaf, over all of the leaf that shows, up to where another leaf covers it.
+    The greys are spread evenly from black to white, `(n + 0.5) / leaves`, and leaves that touch have greys far apart. What is outside the leaves doesn't matter. A script that
+    draws or renders the cluster writes each leaf's grey itself, as `tools/generate_tree_scans.py` does. The map is imported with mipmaps, without compression;
+  - the **light and dark** of the leaves: veins, folds, spots, holes and worn edges, and one leaf lighter than the next, all stay visible in the tree's colour. Its **hues do not**: a brown
+    spot shows only as a darker one. So a blemish has to be painted darker or lighter, or cut out of the alpha;
+  - not too much of that light and dark: what is painted black or white stays so in every colour. The oak's goes from about 0.2 to 2.5 times its mean;
+  - the material's **`leaf_light`**, that mean.
+- **How it gets there**: `Scatter` puts it in the green, blue and alpha of the MultiMesh custom data, whose red is the bark's brightness, and a tree
+  placed by itself sets the instance uniform `leaf_color` on its LODs. It is linear, and black means none.
+
+A group of the middle oak in the Elderwood's palette; below, the same group with the oak's own leaves
+(`tools/render_tree_review.gd --group --palette elderwood`):
+
+![Oaks in the colours of the Elderwood](../images/trees_oak_elderwood.jpg)
+
+The owner saw films on 2026-12-27. The strength of the colours was mostly good, the green a bit intense (it is olive since), and the leaves of one tree
+had to differ from each other. Then they approved **the size of the drifts and the share of crimson and plum (one in ten)**, and asked for still more variation
+within one tree. That was raised, most of all between branches, so that it shows from where one walks, and approved in the film of #407.
+
+On the continent, with the player in view, by day and at dusk (it needs [a built world](world-building.md#a-walk-on-the-continent)):
+
+```sh
+XDG_DATA_HOME=DIR/xdg xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . --fixed-fps 30 \
+    -s tools/render_leaf_colours.gd -- --out DIR --palette elderwood
+```
+
+## The trees of the Elderwood
+
+Made in #407: 14 species, from young to old. The heights are of the tree as it is built; the one who places them scales each a little.
+
+| Kind | Species (`data/trees/`) | What tells it from the others |
+|---|---|---|
+| Oak | `oak_young` 5 m, `oak` 11 m, `oak_tall` 23 m, `oak_broad` 17 m high and 19 m wide, `oak_hollow` 14 m | dark, furrowed bark, a crooked trunk and thick, winding branches |
+| Beech | `beech_young` 7 m, `beech_tall` 26 m, `beech_old` 22 m | a smooth, pale grey trunk; branches in layers, with the leaves spread flat |
+| Birch | `birch_young` 6 m, `birch` 15 m, `birch_old` 19 m | slender, white bark with dark marks; thin twigs that hang, and a light crown |
+| Hazel | `hazel_young` 4 m, `hazel` 5 m, `hazel_old` 7 m | many thin stems from the ground, and no trunk |
+
+- **The trunk stops the player**, up to 2 m above the ground (`collision_max_height`). The **hollow oak** is open at its foot, and one can walk into it
+  (`"hollow"` in its data): the tool replaces the lower trunk with a wall that has an opening, and an inside in a material of its own.
+- **Small leaves on few triangles**: a card shows a whole cluster of dozens of leaves. In LOD1 and LOD2 the generator has fewer and larger cards, whose leaves would
+  be giants. So the large cards show all four clusters of the texture at once, and the leaves stay about as small.
+- **The bark of the further LODs** is LOD0's with fewer sides, without the thinnest branches. The generator's own way to make it lighter ate holes in slender trunks.
+- **Cards seen from their edge** no longer show as streaks: the shader leaves their leaves out, one after another (`edge_on` in the leaf material).
+- Several kinds at once, beside a person: `tools/render_tree_review.gd --row`.
+
+An old oak, a tall beech, an old birch and a hazel, in the Elderwood's colours
+(`tools/render_tree_review.gd --row --palette elderwood --only oak_broad --only beech_tall --only birch_old --only hazel`):
+
+![The four kinds of the Elderwood beside a person](../images/trees_kinds.jpg)
+
+## The undergrowth
+
+Made in #409; the owner approved how it all looks on 2026-12-27 ("the plants look real enough"). Where it stands is in [The undergrowth](world-building.md#the-undergrowth).
+
+**Bushes and saplings** are species like the trees (`data/trees/`), and stand among them:
+
+| Species | What it is |
+|---|---|
+| `bramble`, `bramble_large` | arching canes to the hip, 2.5 m wide, and to the shoulders, 4.5 m wide; with blackberries. Solid in the middle |
+| `elder` | 4.5 m, a few crooked stems, black umbels |
+| `hawthorn` | 4.5 m, a short trunk and a dense crown with red haws |
+| `oak_sapling`, `beech_sapling`, `birch_sapling` | 1.6 to 2.5 m, in the forest's colours. Without `collision_max_height`, so one walks through |
+
+**Ivy** is on a trunk that is otherwise the same tree: `oak_tall_ivy` has `"like": "oak_tall"`, which gives it all settings that it has not itself, and `"ivy"`, how high it climbs and in how many
+strands. The tool lays clumps of leaves along those strands, in every LOD. Its material has `keeps_own_colour`, so it stays green on a red tree. From afar it has the pictures of the tree without
+ivy: beyond 115 m on Medium the ivy is gone.
+
+**The small plants** are meshes of their own, near by and lighter for farther away, that [`tools/generate_plants.gd`](../../tools/generate_plants.gd) builds in code into
+`assets/plants/`: `fern`, `fern_young`, `nettle`, `bluebell`, `primrose`, `foxglove`, `ladys_lantern` and `duskbell`.
+
+- **One texture for all** (`plants.webp`), so one material: the leaves of the fern, the nettle, the foxglove and the primrose come from scans, and the bells, petals, stalks and long leaves are
+  drawn, by [`tools/generate_plant_textures.py`](../../tools/generate_plant_textures.py). The colour of a flower is in its vertices.
+- **No two are alike**: each has its own size, turn, lean and tint, and only some of its fronds or stalks.
+- **They move** ([`plant.gdshader`](../../scenes/world/plant.gdshader)): each frond sways in its own time, as strongly as [the wind](wind.md) blows, and the player's feet push it aside.
+- They have the light and the shade [under the trees](#under-the-trees), as everything has.
+
+```sh
+tools/generate_plant_textures.py --only plants && godot --headless --import
+godot --headless -s tools/generate_plants.gd -- --only fern
+```
+
+A new plant needs a function there, and a list in the shader (`SHAPES` in `grass_tufts.glsl`), which has room for eight.
+
+## From afar
+
+Decided and made in #408, for the [trees on the continent](world-building.md#the-trees), where thousands are in view.
+
+- **A level of detail goes over into the next one a little at a time**: over 7% of the distance both are there, while the leaf cards of the one come and
+  those of the other go, one after another. So nothing jumps while one walks. `Scatter`, in the village, still swaps them at 50 and 100 m.
+- **Farther away a tree is a picture** of itself ([`tree_far.gdshader`](../../scenes/world/tree_far.gdshader)), two triangles that turn to the camera.
+  [`tools/render_tree_pictures.gd`](../../tools/render_tree_pictures.gd) takes 32 of each kind, from eight sides and four heights, into `assets/trees/far/`.
+- **The pictures have no light and no leaf colour**: only how light a place is, how ripe the leaf there, whether it is bark, and which way it faces. So each tree keeps its own
+  colour of the palette, and the sun, dusk and the shade light it as they do the near ones.
+- Pictures throw shadows too, from where the meshes no longer do.
+
+**Take the pictures anew when a tree changes**, or when a new kind is in `data/world/forests.json`:
+
+```sh
+xvfb-run -a godot --path . -s tools/render_tree_pictures.gd -- --only beech_old
+godot --headless --import
+```
+
+They are 10 MB for the kinds of the Elderwood.
+
+## Under the trees
+
+The owner saw a first film on 2026-12-27 and approved how dense the forest is, its mix, its groups and how it looks from a hill; it had to be darker under the crowns, by light and shade and not by more trees.
+
+The engine's light from the sky is as strong under a roof of leaves as in the open. So the floor, the trunks and the undersides of the crowns were too light, and at dusk they stayed
+bright against the dark ground. Since #408 **the crowns take the light of the sky** from what is below them ([`canopy.gdshaderinc`](../../scenes/shaders/canopy.gdshaderinc)):
+
+- `build_trees.py` makes a **map of the roof**: for each 4 m how much of the sky the crowns cover, and how high they reach;
+- the ground, the grass, trees, props and characters read it. Right under the top of the crowns nothing is taken, and 13 m further down up to 60% of the light of the sky (`CANOPY_TAKES`);
+- **the sun is still the shadows' own**, with its light patches on the floor. Only beyond the distance to which it throws shadows the same map takes the sun too, or the leaves at the far end of the wood glow when it is low.
+
+Anything new that stands in a forest needs this in its shader: `painterly_light.gdshaderinc` says how.
+
+## Leaves and bark from scans
+
+The owner found the oak's first leaves, a generated picture of six large leaves, too perfect and too big (2026-12-27). So leaves are now **scanned ones**, with
+their holes, tears and brown edges, and [`tools/generate_tree_scans.py`](../../tools/generate_tree_scans.py) makes the textures from CC0 scans (#407):
+
+- **Four different clusters for each kind**, two by two in `<kind>_leaves.webp`. The tool puts the single leaves of a scan on a twig with side shoots, and bends, folds,
+  turns and lights each of them in its own way, so some show their edge or their back, and some hide behind others. A card shows one of the four or its mirror image (`clumps = 2` in the
+  leaf material).
+- **The leaves are as long as real ones** on a card of the size that the tool has for the kind (`metres`): an oak's 8.5 to 14.5 cm with the stalk, a birch's 5.5 to 9.5 cm. A
+  species' `leaf_size` makes them larger or smaller.
+- **The leaf map** comes out of the same drawing.
+- **Compound leaves and berries** (#409): the bramble's and the elder's leaves are put together from single ones, and berries lie over them.
+- **Barks**, as an albedo and a normal map: beech, birch (from a cherry's bark, which has the same bands) and hazel. The tool changes their colours to those of the kind.
+- **Only how light a leaf is comes from the scan.** Its colour is that of the kind (`color`), which shows when a tree has no palette.
+
+Its scans are in `SCANS` and in [`CREDITS.md`](../../CREDITS.md). After a change to a leaf texture, put the new `leaf_light`, which the tool prints, in the leaf material, and build the species again.
+
+## The spike
 
 What the spike found, on Godot 4.8 (the addon was made on 4.6.2):
 
@@ -109,8 +280,8 @@ What the spike found, on Godot 4.8 (the addon was made on 4.6.2):
    thin out.
 3. **The painterly look: acceptable.** The crown reads as one soft mass,
    lighter on the sun's side, with the inner crown
-   darker. Seen edge-on, some cards show as thin streaks, most in the
-   bush. **Wind works when scattered**: `Scatter` draws trees as
+   darker. Seen edge-on, some cards showed as thin streaks, most in the
+   bush, which still has them (the trees not since #407). **Wind works when scattered**: `Scatter` draws trees as
    `MultiMeshInstance3D`s, and a MultiMesh instance's transform is part of
    `MODEL_MATRIX`, so each copy sways in its own phase
    (`tests/test_painterly_foliage.gd` renders scattered oaks twice, 0.3 s apart: the
@@ -137,11 +308,13 @@ The sample berry bush, the same way as the single oak:
 Build, import, and render for review (`--only` names the species):
 
 ```sh
-godot --headless -s tools/generate_tree_textures.gd -- --only berry_leaves   # the stand-in texture
+godot --headless -s tools/generate_tree_textures.gd -- --only berry_leaves   # the bush's stand-in texture
+tools/generate_tree_scans.py --only oak_leaves   # the leaves or the bark of a kind of tree
 godot --headless --import
 godot --headless -s tools/generate_trees.gd -- --only oak
 xvfb-run -a godot --path . -s tools/render_tree_review.gd -- --only oak --lods
 xvfb-run -a godot --path . -s tools/render_tree_review.gd -- --only oak --group
+xvfb-run -a godot --path . -s tools/render_tree_review.gd -- --row --only oak --only beech_tall --palette elderwood
 ```
 
 The village's trees and bushes (KayKit, Kenney and the Mossbrook bushes)

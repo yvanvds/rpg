@@ -21,6 +21,10 @@ instance uniform vec4 bark_dark : source_color, instance_index(1) = vec4(0.33, 0
 varying float mirrored;
 varying vec3 sky_tint;
 
+void vertex() {
+	sky_open = canopy_open((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz);
+}
+
 void fragment() {
 	float grey = texture(albedo_texture, UV).r;
 	vec3 color = mix(bark_dark.rgb, bark_light.rgb, COLOR.g) * grey;
@@ -30,7 +34,7 @@ void fragment() {
 	float moss = smoothstep(0.35, 0.65, COLOR.b + (0.75 - grey) * 0.6) * (1.0 - fungus);
 	color = mix(color, mix(moss_dark.rgb, moss_light.rgb, COLOR.g), moss);
 	ALBEDO = color * COLOR.r * COLOR.r * (FRONT_FACING ? 1.0 : 0.25);
-	AO = COLOR.r;
+	AO = COLOR.r * sky_open;
 	NORMAL_MAP = texture(normal_texture, UV).rgb;
 	NORMAL_MAP_DEPTH = normal_depth * (1.0 - 0.8 * moss);
 	ROUGHNESS = mix(roughness, 1.0, moss);

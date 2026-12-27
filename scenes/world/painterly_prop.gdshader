@@ -117,6 +117,7 @@ void weather(inout vec3 color, inout float rough, inout float metallic, vec4 mas
 
 void vertex() {
 	copy_brightness = INSTANCE_CUSTOM.r > 0.0 ? INSTANCE_CUSTOM.r : brightness;
+	sky_open = canopy_open((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz);
 }
 
 void fragment() {
@@ -138,7 +139,7 @@ void fragment() {
 	ROUGHNESS = rough;
 	NORMAL_MAP = texture(normal_texture, UV).rgb;
 	NORMAL_MAP_DEPTH = normal_strength;
-	AO = open;
+	AO = open * sky_open;
 	// The pits of a rough place shade each other: else dark bark in the shade is as blue as the sky.
 	mirrored = mirror * (1.0 - 0.4 * rough);
 	SPECULAR = mirrored;

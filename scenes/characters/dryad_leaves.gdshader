@@ -32,6 +32,7 @@ void vertex() {
 		VERTEX += way * (sway * (0.35 + 0.65 * wind_bends) * COLOR.a);
 	}
 	UV.x = (UV.x + leaf_growth.x) / kinds;
+	sky_open = canopy_open((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz);
 }
 
 void fragment() {
@@ -48,13 +49,14 @@ void fragment() {
 	ROUGHNESS = roughness;
 	mirrored = 0.3 * COLOR.r;
 	SPECULAR = mirrored;
+	AO = sky_open;
 }
 
 void light() {
 	float n_dot_l = dot(NORMAL, LIGHT);
 	vec3 light = painterly_light(LIGHT_COLOR, LIGHT_IS_DIRECTIONAL, SPECULAR_AMOUNT);
-	DIFFUSE_LIGHT += light * ATTENUATION * painterly_lit(n_dot_l, reach);
-	DIFFUSE_LIGHT += light * ATTENUATION * backlight_color.rgb * backlight_strength * clamp(-n_dot_l, 0.0, 1.0);
+	DIFFUSE_LIGHT += light * painterly_shadow(ATTENUATION, LIGHT_IS_DIRECTIONAL, FRAGCOORD) * painterly_lit(n_dot_l, reach);
+	DIFFUSE_LIGHT += light * painterly_shadow(ATTENUATION, LIGHT_IS_DIRECTIONAL, FRAGCOORD) * backlight_color.rgb * backlight_strength * clamp(-n_dot_l, 0.0, 1.0);
 	DIFFUSE_LIGHT += painterly_gi_fill(light, LIGHT_IS_DIRECTIONAL);
 	SPECULAR_LIGHT += light * painterly_glint(ATTENUATION, LIGHT_IS_DIRECTIONAL)
 			* painterly_highlight(NORMAL, LIGHT, VIEW, ROUGHNESS, vec3(0.16 * mirrored * mirrored));

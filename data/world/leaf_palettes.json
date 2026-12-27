@@ -1,0 +1,64 @@
+{
+	"about": "The leaf colours of the forests (docs/design/trees-and-foliage.md, \"Leaf colours\"; which colours: docs/design/nature.md, \"The forests\"). A palette has the id of its forest in the layout; one more after a dot is for a kind of tree with colours of its own there. \"seed\" is the chance of its drifts. A colour is that of a lit leaf, neither its lightest nor its darkest part. \"main\": its ordinary colours, each with a \"weight\"; a drift is about \"drift_m\" metres across and has one of them, and \"odd\" is the share of its trees that take any other instead. \"uncommon\": the less natural colours, which the share \"share\" of all trees have, in groups about \"drift_m\" metres across. \"differs\", 0 to 1, is how much the trees of one colour differ from each other.",
+	"palettes": {
+		"elderwood": {
+			"seed": 1, "drift_m": 30, "odd": 0.12, "differs": 0.5,
+			"main": [
+				{"name": "gold", "color": "#b87a2a", "weight": 4},
+				{"name": "copper", "color": "#a05a2c", "weight": 3.5},
+				{"name": "green", "color": "#706d38", "weight": 2.5}
+			],
+			"uncommon": {"share": 0.1, "drift_m": 9, "colors": [
+				{"name": "crimson", "color": "#8c2c28", "weight": 3},
+				{"name": "plum", "color": "#5e2a38", "weight": 2}
+			]}
+		},
+		"brookwood": {
+			"seed": 2, "drift_m": 30, "odd": 0.12, "differs": 0.5,
+			"main": [
+				{"name": "yellow", "color": "#c2a038", "weight": 1},
+				{"name": "orange", "color": "#b36a2a", "weight": 1}
+			],
+			"uncommon": {"share": 0.1, "drift_m": 9, "colors": [
+				{"name": "rose", "color": "#bf5f6e", "weight": 1}
+			]}
+		},
+		"gloamwood": {
+			"seed": 3, "drift_m": 40, "odd": 0.12, "differs": 0.5,
+			"main": [
+				{"name": "deep green", "color": "#2f6338", "weight": 1},
+				{"name": "teal", "color": "#2b6c66", "weight": 1}
+			],
+			"uncommon": {"share": 0.4, "drift_m": 16, "colors": [
+				{"name": "blue", "color": "#36578f", "weight": 1},
+				{"name": "violet", "color": "#66468f", "weight": 1}
+			]}
+		},
+		"northfirs": {
+			"seed": 4, "drift_m": 40, "odd": 0.1, "differs": 0.4,
+			"main": [
+				{"name": "dark fir green", "color": "#2f5233", "weight": 1}
+			],
+			"uncommon": {"share": 0.1, "drift_m": 12, "colors": [
+				{"name": "ice blue", "color": "#7fa3b5", "weight": 1}
+			]}
+		},
+		"northfirs.larch": {
+			"seed": 5, "drift_m": 40, "odd": 0.1, "differs": 0.5,
+			"main": [
+				{"name": "gold", "color": "#bd8f30", "weight": 1}
+			]
+		},
+		"southwood": {
+			"seed": 6, "drift_m": 30, "odd": 0.12, "differs": 0.5,
+			"main": [
+				{"name": "russet", "color": "#96492a", "weight": 1},
+				{"name": "olive", "color": "#7a7a30", "weight": 1}
+			],
+			"uncommon": {"share": 0.1, "drift_m": 9, "colors": [
+				{"name": "wine red", "color": "#7a2034", "weight": 1},
+				{"name": "magenta", "color": "#a53a78", "weight": 1}
+			]}
+		}
+	}
+}
