@@ -66,14 +66,14 @@ uniform float leaf_contrast : hint_range(0.0, 1.5) = 0.9;
 uniform sampler2D leaf_map : filter_linear_mipmap, repeat_disable, hint_default_black;
 // How much riper or less ripe a leaf is by its branch, by its card and by itself, and how dark or light its place on the
 // leaf makes it. Together 1 is as ripe as they get.
-uniform float ripe_by_branch : hint_range(0.0, 1.0) = 0.25;
-uniform float ripe_by_card : hint_range(0.0, 1.0) = 0.35;
+uniform float ripe_by_branch : hint_range(0.0, 1.0) = 0.55;
+uniform float ripe_by_card : hint_range(0.0, 1.0) = 0.5;
 uniform float ripe_by_leaf : hint_range(0.0, 1.0) = 0.6;
 uniform float ripe_by_shade : hint_range(0.0, 1.0) = 0.2;
 // How far round the colour circle, in degrees, the least ripe and the ripest leaves are, and how much darker the ripest.
-uniform float unripe_turn : hint_range(0.0, 90.0) = 14.0;
-uniform float ripe_turn : hint_range(0.0, 90.0) = 22.0;
-uniform float ripe_darker : hint_range(0.0, 1.0) = 0.3;
+uniform float unripe_turn : hint_range(0.0, 90.0) = 20.0;
+uniform float ripe_turn : hint_range(0.0, 90.0) = 30.0;
+uniform float ripe_darker : hint_range(0.0, 1.0) = 0.36;
 // The bark is on the same meshes, with painterly_prop.gdshader, which has the first two places.
 instance uniform vec3 leaf_color : instance_index(2) = vec3(0.0);
 varying flat vec3 own_color;
@@ -145,7 +145,9 @@ void fragment() {
 		float ripe = ripe_by_branch * branch_ripe + ripe_by_card * (card_chance * 2.0 - 1.0)
 				+ ripe_by_leaf * (leaf_chance * 2.0 - 1.0) + ripe_by_shade * (1.0 - light);
 		ripe = clamp(ripe, -1.0, 1.0);
-		vec3 turned = max(around(own_color, -ripe * radians(ripe > 0.0 ? ripe_turn : unripe_turn)), vec3(0.0));
+		// Plum, blue and violet turn half as far: else such a tree has leaves of colours that don't go together.
+		float turn = (ripe > 0.0 ? ripe_turn : unripe_turn) * (own_color.b < own_color.g ? 1.0 : 0.5);
+		vec3 turned = max(around(own_color, -ripe * radians(turn)), vec3(0.0));
 		if (own_color.b < own_color.g) {
 			// Yellow, orange and copper stay as warm as they are, and go no further than red.
 			turned.b = min(turned.b, own_color.b);

@@ -91,7 +91,8 @@ the rules behind them, are in [The nature of the continent](nature.md#the-forest
   - the **less natural** colours come in small groups, of one to three trees, over the drifts: 10 in 100 trees;
   - trees of one colour still differ a little in hue and brightness (`differs`).
 - **No two leaves of a tree are quite alike** (asked for by the owner on 2026-12-27): each is less ripe or riper than the tree's own colour. A less ripe leaf
-  is a little further towards yellow and green, a riper one goes towards red and is darker, but warm colours never go past red. So a gold tree has yellow
+  is a little further towards yellow and green, a riper one goes towards red and is darker, but warm colours never go past red, and plum, blue and violet
+  turn only half as far, or their leaves would not go together. So a gold tree has yellow
   and copper leaves, and a copper one gold and red ones. How ripe a leaf is adds up from:
   - its **branch**, in clouds of about 2 m (`ripe_by_branch`);
   - its **card**, by a chance of its own that the tool puts in the green of the card's vertex colour, the same in every LOD (`ripe_by_card`);
@@ -123,8 +124,9 @@ A group of oaks in the Elderwood's palette; below, the same group with the oak's
 
 ![Oaks in the colours of the Elderwood](../images/trees_oak_elderwood.jpg)
 
-The owner saw a first film on 2026-12-27: the strength of the colours was mostly good, the green a bit intense (it is olive since), and the leaves of one tree
-had to differ from each other. The size of the drifts is not judged yet, and the share of crimson and plum (one in ten) is still to be confirmed.
+The owner saw films on 2026-12-27. The strength of the colours was mostly good, the green a bit intense (it is olive since), and the leaves of one tree
+had to differ from each other. Then they approved **the size of the drifts and the share of crimson and plum (one in ten)**, and asked for still more variation
+within one tree. That was raised, most of all between branches, so that it shows from where one walks, and approved in the film of #407.
 
 On the continent, with the player in view, by day and at dusk (it needs [a built world](world-building.md#a-walk-on-the-continent)):
 
