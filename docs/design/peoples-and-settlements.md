@@ -15,8 +15,8 @@ house or a street. Those are planned when a town is built, one at a time.
 | People | Live in | Playable |
 |---|---|---|
 | Human, elf, dwarf | cities and towns | yes |
-| Gnome | cities and towns | decided, not built (#384) |
-| Goblin | camps, as tribes; now and then in a city | decided, not built (#384) |
+| Gnome | cities and towns | yes (#384) |
+| Goblin | camps, as tribes; now and then in a city | yes (#384) |
 | Dryad | groves; some at the edge of a town, none in a city | decided, not built; first as NPCs (#385) |
 | Fairy | groves; now and then in a city | no, NPCs only for now |
 
@@ -35,11 +35,12 @@ cities are common knowledge, and the dryads' part in the Elder Pact is the warde
 
 ## Sizes, and who can go in
 
-- **A gnome is about 1 m tall, and gnome houses are gnome-sized**, so tall people
+- **A gnome is about 0.9 m tall, and gnome houses are gnome-sized**, so tall people
   can't get in. Planned with: doors of about **1.25 m** and ceilings of about
   **1.6 m** (starting numbers).
 - **Who can go in depends on the height of the body, not on the race**: a small
-  human may fit where a tall one doesn't.
+  human may fit where a tall one doesn't. The player and the NPCs take as much room as they are
+  tall ([Gnomes and goblins](player-character.md#gnomes-and-goblins)).
 - **Tall people get another way to take part**: they talk through a window, shops
   have their counter on the street, and there is an inn for tall folk.
 

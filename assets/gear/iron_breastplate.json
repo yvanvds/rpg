@@ -17,5 +17,5 @@
 	"mesh": "iron_breastplate.glb",
 	"albedo": "iron_breastplate_albedo.png",
 	"mask": "iron_breastplate_mask.png",
-	"shapes": 30
+	"shapes": 32
 }

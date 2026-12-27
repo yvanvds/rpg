@@ -1,13 +1,13 @@
 {
 	"id": "ada",
 	"name": "Ada",
-	"race": "gnome",
+	"race": "dryad",
 	"age": 40,
 	"role": "miller",
 	"faction": "guild",
 	"appearance": "Small.",
 	"body": {
-		"race": "gnome",
+		"race": "dryad",
 		"sliders": {},
 		"skin_color": "#ffffff",
 		"eye_color": "#6b4a2b"

@@ -177,6 +177,8 @@ func test_apply_puts_one_on_the_skeleton_active_on_every_body() -> void:
 		"long legs": _appearance({"leg_length": 1.0}),
 		"big feet": _appearance({"foot_size": 1.0}),
 		"dwarf": CharacterAppearance.preset("dwarf"),
+		"gnome": CharacterAppearance.preset("gnome"),
+		"goblin": CharacterAppearance.preset("goblin"),
 		"short legs": _appearance({"leg_length": -1.0}),
 	}
 	for body: String in bodies:

@@ -20,7 +20,7 @@ const PIT := 0.11
 ## it: how far each part's vertices go down, least and most, how many triangles the teeth
 ## had and have, how far forward the teeth came, at the bite and at the roots, and the lining.
 const SAMPLE := """
-import json, sys
+import json, sys, types
 import bpy, numpy
 sys.path.insert(0, %s)
 import build_base_body as tool
@@ -102,7 +102,18 @@ depth = skin[near.argmin(axis=1)][:, 1] + 0.02
 teeth = numpy.array([(0.0, 0.0, 0.001), (0.0, 0.0, 0.012), (0.0, 0.0, -0.012), (0.0, 0.0, 0.03), (0.0, 0.0, -0.03)])
 face_to_face = numpy.array([(0.0, 0.0, 0.0), (0.0, 0.05, 0.0)])
 down_by = lambda metres: numpy.array([(0.0, 0.0, -metres), (0.0, 0.0, 1.0)])
+# A flat ear on the right of the head, three centimetres from front to back, that joins the head in front (#384).
+flat = numpy.array([(0.07, y * 0.005, z * 0.01) for y in range(7) for z in range(7)])
+ear = {"points": flat, "side": 1.0, "indices": numpy.arange(len(flat)), "distance": flat[:, 1], "root_middle": numpy.array([0.07, 0.0, 0.03])}
+turned = numpy.zeros_like(flat)
+tool.turned_ears(types.SimpleNamespace(ears=[ear]), turned, tool.EAR_WING)
+lifted = numpy.zeros_like(flat)
+tool.sculpt_ear_lift(types.SimpleNamespace(ears=[ear]), lifted)
 print("SAMPLE " + json.dumps({
+    "ear_root": float(numpy.abs(turned[flat[:, 1] == 0.0]).max()),
+    "ear_out": [float(row) for row in turned.reshape(7, 7, 3)[:, :, 0].min(axis=1)],
+    "ear_height": float(numpy.ptp((flat + turned)[-7:, 2])),
+    "ear_lift": [float(lifted[:7, 2].max()), float(lifted[-7:, 2].min())],
     "parts": [[drops[parts == part].min(), drops[parts == part].max()] for part in sorted(set(parts[~lining].tolist()))],
     "forward": (teeth - tool.bring_forward(teeth, 0.0))[:, 1].tolist(),
     "follow": tool.follow_lips(face_to_face, down_by(0.008), face_to_face, down_by(0.005), 0.0).tolist(),
@@ -203,3 +214,17 @@ func test_the_mouth_has_a_dark_lining_that_moves_as_the_skin_does() -> void:
 	assert_almost_eq(float(made.lining_moves), 0.0, 1e-7, "each point moves as its point of the skin")
 	assert_almost_eq(float(made.lining_light[0]), 1.0, 0.01, "at the edge of the lips it is as light as the gums")
 	assert_lt(float(made.lining_light[1]), 0.3, "and dark behind them")
+
+
+## A goblin's ear (#384): it stays where it joins the head, and its back edge goes out to the side and comes to a point.
+func test_a_turned_out_ear_keeps_its_root_and_ends_in_a_point() -> void:
+	var made := _made()
+	if made.is_empty():
+		return
+	assert_almost_eq(float(made.ear_root), 0.0, 1e-9)
+	for i in range(1, made.ear_out.size()):
+		assert_gt(float(made.ear_out[i]), float(made.ear_out[i - 1]), "further out, the further back it was")
+	assert_gt(float(made.ear_out[-1]), 0.1)
+	assert_lt(float(made.ear_height), 0.02, "a point, of an ear 6 cm high")
+	assert_almost_eq(float(made.ear_lift[0]), 0.0, 1e-9)
+	assert_gt(float(made.ear_lift[1]), 0.05, "the tips go up")

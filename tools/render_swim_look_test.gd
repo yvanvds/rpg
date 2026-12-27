@@ -22,7 +22,7 @@ extends SceneTree
 ## With --effects it has SDFGI and the other effects on, and not the default settings.
 
 const SCENE := "res://scenes/debug/world_walk.tscn"
-const BODIES: Array[String] = ["human", "elf", "dwarf"]
+const BODIES: Array[String] = ["human", "elf", "dwarf", "gnome", "goblin"]
 const VIEWS: Array[String] = ["game", "side", "cut"]
 const ACTIONS: Array[StringName] = [&"move_forward", &"move_back", &"move_left", &"move_right", &"sprint", &"jump", &"dive"]
 const EFFECTS := {"gi": "sdfgi", "ssao": "medium", "ssil": "high", "ssr": "medium", "contact_shadows": "medium",

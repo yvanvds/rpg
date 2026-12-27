@@ -2285,7 +2285,7 @@ as one line naming the file.
     `{"by": "go_between", "npc", "place"}`, an NPC who is no member and whose
     schedule goes to that place, or `{"by": "letter", "place"}`; not at the seat.
 - `data/npcs/<id>.json`: `id`, `name`, `race` (a plain string; the playable
-  races are human, elf and dwarf, and the rest of the race list is an
+  races are human, elf, dwarf, gnome and goblin, and the rest of the race list is an
   [open question](../DESIGN.md#open-questions)), `age`, `role`, `faction` (an id, or
   `""` for none), `appearance`, `personality`, `speech_style`, `backstory`,
   `secrets`, `goals` and `knows` (lists of strings; `knows` is for personal

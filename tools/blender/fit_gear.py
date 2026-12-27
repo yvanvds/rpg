@@ -176,7 +176,7 @@ STRIDES = (
     ((-16, -31, -1), (-16, 32, 1)), ((9, 7, 0), (9, -7, 0)), ((-47, -39, -2), (-47, 36, 2)),  # swim
 )
 # The body shapes that it is checked in, beside the neutral body: a race's whole build.
-STRIDE_SHAPES = ("dwarf_build",)
+STRIDE_SHAPES = ("dwarf_build", "gnome_build", "goblin_build")
 # By how much it keeps off it (metres), and how far under it the skin's own vertices stay. Skin that is deeper than
 # STRIDE_DEEPEST lies in the fold of the hip, and not under the cloth.
 STRIDE_GAP = 0.004

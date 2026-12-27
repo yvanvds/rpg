@@ -147,7 +147,7 @@ static func places(mesh: MeshInstance3D, source: Mesh, arrays: Array) -> Variant
 	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	if mesh.get_meta(CharacterAppearance.META_RIDES_JOINTS, false):
 		# Hair: the head carries it to where it is.
-		return (Transform3D(Basis.IDENTITY, CharacterAppearance.joint_move(skeleton, &"Head")) * points).to_byte_array().to_float32_array()
+		return (CharacterAppearance.on_head(skeleton, true) * points).to_byte_array().to_float32_array()
 	points = points.duplicate()
 	var arms := _arms_of(source, mesh.skin, skeleton, arrays)
 	for side: float in ARMS:
@@ -163,7 +163,8 @@ static func places(mesh: MeshInstance3D, source: Mesh, arrays: Array) -> Variant
 		for i in vertices.size():
 			var vertex := vertices[i]
 			points[vertex] = points[vertex].lerp(lowered * points[vertex], shares[i])
-	return points.to_byte_array().to_float32_array()
+	var size := Transform3D(Basis.from_scale(Vector3.ONE * CharacterAppearance.size_of(skeleton)), Vector3.ZERO)
+	return (size * points).to_byte_array().to_float32_array()
 
 
 static func _arms_of(source: Mesh, skin: Skin, skeleton: Skeleton3D, arrays: Array) -> Dictionary:

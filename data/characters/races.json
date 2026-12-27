@@ -84,6 +84,74 @@
 				"dwarf_build": [0.3, 1]
 			},
 			"extras": ["dwarf_build", "dwarf_brow"]
+		},
+		{
+			"id": "gnome",
+			"name": "Gnome",
+			"size": 0.555,
+			"head": 1.5,
+			"preset": {
+				"weight": 0.55,
+				"muscle": -0.3,
+				"gnome_build": 1,
+				"eye_size": 0.4,
+				"brow_height": 0.3,
+				"cheek_fullness": 0.5,
+				"cheekbones": 0.3,
+				"jaw_width": -0.2,
+				"chin_length": -0.2,
+				"mouth_width": 0.4,
+				"mouth_corners": 0.5,
+				"age": 0.35,
+				"gnome_nose": 0.75,
+				"gnome_ears": 0.75
+			},
+			"ranges": {
+				"height": [-0.6, 0.05],
+				"torso_length": [-1, 0.3],
+				"leg_length": [-1, 0.1],
+				"neck_length": [-1, 0.3],
+				"head_size": [0.9, 1.1],
+				"gnome_build": [0.8, 1],
+				"gnome_nose": [0.4, 1],
+				"gnome_ears": [0.4, 1]
+			},
+			"extras": ["gnome_build", "gnome_nose", "gnome_ears"]
+		},
+		{
+			"id": "goblin",
+			"name": "Goblin",
+			"size": 0.68,
+			"head": 1.3,
+			"skins": ["#86b57c", "#6a9c5a", "#9cc886", "#557d58", "#7cb093", "#7aa85a", "#426a44", "#a6d0a0"],
+			"skin_limits": {"hue": [85, 165], "saturation": [0.2, 0.6], "value": [0.25, 0.95]},
+			"preset": {
+				"weight": -0.6,
+				"muscle": 0.3,
+				"goblin_build": 1,
+				"eye_size": 0.6,
+				"eye_tilt": 0.6,
+				"brow_angle": 0.3,
+				"cheekbones": 0.8,
+				"cheek_fullness": -0.6,
+				"jaw_width": -0.6,
+				"chin_length": 0.35,
+				"chin_width": -0.8,
+				"chin_projection": 0.3,
+				"mouth_width": 0.7,
+				"mouth_corners": 0.8,
+				"goblin_nose": 0.7,
+				"goblin_ears": 0.8,
+				"goblin_ear_lift": 0.15
+			},
+			"ranges": {
+				"height": [-0.6, 0.3],
+				"leg_length": [-1, 0.4],
+				"goblin_build": [0.7, 1],
+				"goblin_nose": [0.2, 1],
+				"goblin_ears": [0.4, 1]
+			},
+			"extras": ["goblin_build", "goblin_nose", "goblin_ears", "goblin_ear_lift"]
 		}
 	]
 }

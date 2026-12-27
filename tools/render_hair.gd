@@ -1,7 +1,7 @@
 extends SceneTree
 ## Renders the game's hairstyles as the game wears them (docs/design/hair.md;
-## #203), for the owner to judge: for each style, one grid of the human, elf and
-## dwarf presets, each bare-chested and in each chest piece of GEAR (a row
+## #203), for the owner to judge: for each style, one grid of the presets of the five
+## races, each bare-chested and in each chest piece of GEAR (a row
 ## each), standing, with the head turned, walking, and from the player camera's
 ## distance (a column each), under the game's environment and its MSAA. Each
 ## style goes on through CharacterAppearance.apply, as the character creator
@@ -18,7 +18,7 @@ extends SceneTree
 ## unless given) and in the iron breastplate, as hair and beard are worn
 ## together. With --sheet overview it renders the styles (#204) into one
 ## image, <out>/hair_overview.png: a row per style, bare-chested, on the
-## human, elf and dwarf presets in turn, from the front, three-quarter, the
+## presets of the five races in turn, from the front, three-quarter, the
 ## side and the back (OVERVIEW_VIEWS). It needs a real renderer, not
 ## --headless. From the repo root:
 ##
@@ -32,10 +32,10 @@ extends SceneTree
 
 const BASE_BODY := preload("res://scenes/characters/base_body.tscn")
 const ENVIRONMENT := preload("res://scenes/env/world_environment.tscn")
-const RACES: Array[String] = ["human", "elf", "dwarf"]
+const RACES: Array[String] = ["human", "elf", "dwarf", "gnome", "goblin"]
 ## A hair colour for each race's rows: dark
-## brown, flaxen and grey.
-const COLOURS: Array[String] = ["#3b2a1c", "#d8c08e", "#8c8782"]
+## brown, flaxen, grey, copper and black.
+const COLOURS: Array[String] = ["#3b2a1c", "#d8c08e", "#8c8782", "#a8542c", "#1e1915"]
 ## The chest pieces each preset is shown in after bare-chested, and their
 ## tints.
 const GEAR: Array[String] = ["leather_jerkin", "iron_breastplate"]

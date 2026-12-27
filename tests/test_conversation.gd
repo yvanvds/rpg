@@ -400,19 +400,25 @@ func test_the_npc_falls_silent_when_no_more_speech_comes_in() -> void:
 
 
 func test_a_stand_in_gestures_once() -> void:
-	var fizzwick := _spawner.get_npc("fizzwick")
-	fizzwick.start_talk(_player, INF)
+	# Nobody in the village is one any more (#384), so this is an NPC whose sheet has no body.
+	var sheet: Dictionary = _spawner.get_npc("fizzwick").sheet.duplicate(true)
+	sheet.erase("body")
+	var stand_in: Npc = load("res://scenes/npc/npc.tscn").instantiate()
+	stand_in.setup("stand_in", sheet, null, null, null)
+	add_child_autofree(stand_in)
+	stand_in.global_position = _player.global_position + Vector3(2.0, 0.0, 0.0)
+	stand_in.start_talk(_player, INF)
 	await wait_physics_frames(30)
-	fizzwick.speak()
-	assert_eq(fizzwick.current_animation, &"talk")
+	stand_in.speak()
+	assert_eq(stand_in.current_animation, &"talk")
 	var speaks_on := func() -> bool:
-		fizzwick.speak()
-		return fizzwick.current_animation == &"idle"
-	assert_true(await wait_until(speaks_on, 4.0), "his clip doesn't loop")
-	assert_true(fizzwick.is_speaking())
+		stand_in.speak()
+		return stand_in.current_animation == &"idle"
+	assert_true(await wait_until(speaks_on, 4.0), "its clip doesn't loop")
+	assert_true(stand_in.is_speaking())
 	await wait_physics_frames(5)
-	assert_eq(fizzwick.current_animation, &"idle", "nor start again while he speaks on")
-	fizzwick.end_talk()
+	assert_eq(stand_in.current_animation, &"idle", "nor start again while it speaks on")
+	stand_in.end_talk()
 
 
 func test_the_conversation_keeps_its_context_and_remembers_it_next_time() -> void:

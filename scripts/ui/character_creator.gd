@@ -10,7 +10,7 @@ extends Control
 ## evening, through a SunCycle on a clock of its own) and jumps to the body
 ## or the face. The character stands in the middle of the screen's left
 ## part; on the right a BvWindow, "Create Character", with tabs:
-## - Origin: the name and the race (human, elf, dwarf);
+## - Origin: the name and the race (human, elf, dwarf, gnome, goblin);
 ## - Body and Face: one slider per entry in data/characters/sliders.json, in
 ##   their groups (the face in sub-groups: brows, eyes, nose…), each group
 ##   with Random and Reset. Only the sliders the race has show, each over
@@ -23,7 +23,8 @@ extends Control
 ## - Hair: a hairstyle and a beard (HairStyle), each picked from a list
 ##   with "None" first, with Random and Reset; any race may have any;
 ## - Colours: skin, eyes, hair (the hairstyle's and the beard's) and body
-##   hair, each a colour picker and a row of swatches, with Random and Reset.
+##   hair, each a colour picker and a row of swatches, with Random and Reset. The
+##   skin's swatches are the race's (#384).
 ##   The body hair is as the hair until it gets a colour of its own.
 ## Under the tabs, Randomise all and Reset all. Reset goes back to the
 ## race's preset (and the default colours, and no hair or beard). Every change shapes the live,
@@ -62,6 +63,7 @@ const TAB_TITLES: Array[String] = ["Origin", "Body", "Face", "Skin", "Hair", "Co
 const SLIDER_TABS := {BODY: "body", FACE: "face", SKIN: "skin"}
 ## The colours, as CharacterAppearance.get_color and set_color name them.
 const COLOR_KINDS: Array[String] = ["skin", "eye", "hair", "body_hair"]
+const ANY_COLOR := "Any colour"
 const COLOR_LABELS := {"skin": "Skin", "eye": "Eyes", "hair": "Hair", "body_hair": "Body hair"}
 const AS_HAIR := "As the hair"
 ## The hair pickers: HairStyle's kinds, their headings, and the row for
@@ -146,6 +148,9 @@ var slider_controls := {}
 var _value_labels := {}
 ## Race id -> its button.
 var race_buttons := {}
+## The row with the skin's swatches, and the colours in it.
+var _skin_swatches: Container
+var _skins_offered := PackedColorArray()
 ## Colour kind -> its ColorPickerButton.
 var color_pickers := {}
 ## In the Colours tab: pressed while the body hair is as the hair.
@@ -252,8 +257,9 @@ func set_race(race_id: String) -> String:
 	if race_id != appearance.race:
 		if appearance.is_preset():
 			var looks := CharacterAppearance.preset(race_id)
+			var skins_differ := appearance.races.skins_of(race_id) != appearance.races.skins_of(appearance.race)
 			for kind in COLOR_KINDS:
-				if kind != "body_hair" or appearance.own_body_hair_color:
+				if (kind != "body_hair" or appearance.own_body_hair_color) and (kind != "skin" or not skins_differ):
 					looks.set_color(kind, appearance.get_color(kind))
 			looks.hair = appearance.hair
 			looks.beard = appearance.beard
@@ -774,11 +780,27 @@ func _colours_panel() -> Control:
 			as_hair_button.toggle_mode = true
 			as_hair_button.pressed.connect(reset_body_hair_color)
 			swatches.add_child(as_hair_button)
-		for color in CharacterAppearance.swatches(kind):
-			swatches.add_child(_swatch(COLOR_LABELS[kind], color, func(picked: Color) -> void: set_color(kind, picked)))
+		if kind == "skin":
+			_skin_swatches = swatches
+		else:
+			for color in CharacterAppearance.swatches(kind):
+				swatches.add_child(_swatch(COLOR_LABELS[kind], color, func(picked: Color) -> void: set_color(kind, picked)))
 		row.add_child(swatches)
 		panel.add_child(row)
 	return panel
+
+
+## Offers the skin colours of the race, when they aren't the ones that are there.
+func _offer_skins() -> void:
+	var colors := appearance.skin_colors()
+	if colors == _skins_offered:
+		return
+	_skins_offered = colors
+	for old in _skin_swatches.get_children():
+		_skin_swatches.remove_child(old)
+		old.queue_free()
+	for color in colors:
+		_skin_swatches.add_child(_swatch(COLOR_LABELS["skin"], color, func(picked: Color) -> void: set_color("skin", picked)))
 
 
 ## A button that lets the player pick any colour for [param text], and calls [param on_picked] with it.
@@ -789,7 +811,7 @@ func _color_picker(text: String, on_picked: Callable) -> ColorPickerButton:
 	picker.custom_minimum_size = PICKER_SIZE
 	picker.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	picker.accessibility_name = text
-	picker.tooltip_text = "Any colour"
+	picker.tooltip_text = ANY_COLOR
 	picker.color_changed.connect(func(color: Color) -> void:
 		if not _updating:
 			on_picked.call(color))
@@ -913,8 +935,12 @@ func _sync_controls() -> void:
 	for kind: String in hair_lists:
 		var chosen: String = appearance.hair if kind == "hair" else appearance.beard
 		hair_lists[kind].select(maxi(hair_choices[kind].find(chosen), 0))
+	_offer_skins()
 	for kind: String in color_pickers:
 		color_pickers[kind].color = appearance.get_color(kind)
+	var race := races.get_race(appearance.race)
+	color_pickers["skin"].tooltip_text = ANY_COLOR if race.get("skin_limits", {}).is_empty() \
+			else "Any skin colour of a %s" % String(race.name).to_lower()
 	as_hair_button.set_pressed_no_signal(not appearance.own_body_hair_color)
 	var sets := UnderwearSets.all()
 	var chosen := UnderwearSets.find(get_underwear())
@@ -936,7 +962,7 @@ func _update_confirm() -> void:
 # ---------------------------------------------------------------- the camera
 
 ## Works out where the camera looks for the body and the face, from the
-## posed skeleton: the head bone and the head size. The face target follows
+## posed skeleton: the head bone and how large the head is. The face target follows
 ## the posed head on every frame, with no lag, so the face doesn't bob with
 ## the idle in the close-up. The full-body framing eases to the idle's sway,
 ## or jumps with [param instant] (a new shape, a jump in zoom).
@@ -945,7 +971,7 @@ func _frame(delta := 0.0, instant := false) -> void:
 	var head := skeleton.find_bone(&"Head")
 	if head < 0:
 		return
-	var head_scale := appearance.get_value("head_size")
+	var head_scale := CharacterAppearance.head_size_of(model)
 	var stage := turntable.get_parent() as Node3D
 	var head_at := stage.to_local(skeleton.global_transform * skeleton.get_bone_global_pose(head).origin)
 	var top := head_at.y + HEAD_TOP_ABOVE_BONE * head_scale

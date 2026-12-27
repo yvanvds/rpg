@@ -10,11 +10,11 @@
 	"shade": 0.2049,
 	"strands": true,
 	"lods": [
-		13266,
-		3835,
+		13210,
+		3817,
 		1052
 	],
-	"shapes": 34,
+	"shapes": 37,
 	"clumps": 60,
 	"replaces": [
 		"hair_half_up_knot_3"

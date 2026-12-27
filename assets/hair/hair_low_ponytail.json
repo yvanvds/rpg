@@ -10,11 +10,11 @@
 	"shade": 0.2049,
 	"strands": true,
 	"lods": [
-		7572,
-		2211,
+		7580,
+		2207,
 		706
 	],
-	"shapes": 24,
+	"shapes": 27,
 	"clumps": 50,
 	"replaces": [
 		"hair_low_ponytail_3"

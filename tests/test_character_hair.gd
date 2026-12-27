@@ -197,6 +197,47 @@ func test_hair_and_beard_are_worn_in_their_levels_of_detail_and_baked() -> void:
 		assert_eq(level.mesh.get_blend_shape_count(), 0, "is baked at once")
 
 
+## A gnome's head is larger for its body (#384), and its beard goes with it all the way down, though the lower part
+## hangs on other bones: it is as much larger as the head.
+func test_a_beard_grows_with_a_gnomes_head() -> void:
+	var tips: Array[float] = []
+	for race: String in ["human", "gnome"]:
+		var model: Node3D = BASE_BODY.instantiate()
+		add_child_autofree(model)
+		var looks := CharacterAppearance.preset(race)
+		looks.beard = "beard_wild_long"
+		assert_true(looks.apply(model))
+		var large: float = CharacterAppearance.applied_weights(model).get(CharacterAppearance.LARGE_HEAD_SHAPE, 0.0)
+		assert_almost_eq(large, 1.0 if race == "gnome" else 0.0, 0.0001)
+		for level in CharacterHair.style_meshes(model, "beard"):
+			var shape := level.find_blend_shape_by_name(CharacterAppearance.LARGE_HEAD_SHAPE)
+			assert_eq(level.get_blend_shape_value(shape), large, "%s's %s" % [race, level.name])
+		assert_true(looks.bake(model))
+		var skeleton: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
+		var head := skeleton.get_bone_global_rest(skeleton.find_bone(&"Head")).origin.y
+		tips.append((head - _lowest(CharacterHair.style_meshes(model, "beard")[0], skeleton)) / CharacterAppearance.head_size_of(model))
+	assert_almost_eq(tips[1], tips[0], 0.06, "as long for the head")
+
+
+## How high the lowest vertex of [param mesh] is, as [param skeleton] poses it.
+func _lowest(mesh: MeshInstance3D, skeleton: Skeleton3D) -> float:
+	var arrays := mesh.mesh.surface_get_arrays(0)
+	var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+	var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+	var carried: Array[Transform3D] = []
+	for bind in mesh.skin.get_bind_count():
+		var bone := skeleton.find_bone(mesh.skin.get_bind_name(bind))
+		carried.append(skeleton.get_bone_global_pose(bone if bone >= 0 else mesh.skin.get_bind_bone(bind)) * mesh.skin.get_bind_pose(bind))
+	var each := bones.size() / (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+	var lowest := INF
+	for i in arrays[Mesh.ARRAY_VERTEX].size():
+		var y := 0.0
+		for k in each:
+			y += (carried[bones[i * each + k]] * arrays[Mesh.ARRAY_VERTEX][i]).y * weights[i * each + k]
+		lowest = minf(lowest, y)
+	return lowest
+
+
 func test_apply_puts_on_swaps_and_takes_off_the_hair_in_its_colour() -> void:
 	var looks := CharacterAppearance.preset("dwarf")
 	looks.hair = "hair_top_bun"

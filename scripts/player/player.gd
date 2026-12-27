@@ -64,6 +64,9 @@ const STEP_ONTO := 0.06
 const TALK_TURN := 0.5
 ## How far the point it turns round is above the surface at a swimmer's place.
 const SWIM_PIVOT := 0.45
+## On foot that point is where the scene has it, for every body with its neck higher than this much (metres) below
+## it. A smaller one has it this much above its neck: a little over its head, to see past it and over the grass.
+const PIVOT_OVER_NECK := 0.45
 
 @export_group("Movement")
 ## The base body's walking speed, in m/s: a brisk walk for its walk clip.
@@ -183,6 +186,7 @@ var _last_level := NAN
 ## The camera distance the player asked for.
 var _zoom := 0.0
 var _pivot_height := 0.0
+var _highest_pivot := 0.0
 ## 0 for a camera above the water to 1 for one below, how far that keeps it from looking
 ## down, and the height that it is held above, which sinks slowly where the water ends.
 var _camera_under := 0.0
@@ -224,7 +228,8 @@ func _ready() -> void:
 	_spring_arm.add_excluded_object(get_rid())
 	_zoom = clampf(_spring_arm.spring_length, min_zoom, max_zoom)
 	_spring_arm.spring_length = _zoom
-	_pivot_height = _camera_pivot.position.y
+	_highest_pivot = _camera_pivot.position.y
+	_pivot_height = _highest_pivot
 	_eye_shape.radius = CAMERA_EYE
 	_measure_body()
 	_animation_player = CharacterAnimations.find_player(_visual)
@@ -463,7 +468,7 @@ func _pose_in_water(here: WaterLevel.Water, delta: float) -> void:
 	var lies := PlayerSwimming.pose(here.surface - at.y, at.y - here.ground, get_float_depth(), _body_size, _stroke,
 			_dive_angle, water.ground_at(at + ahead * PlayerSwimming.HANDS_AHEAD) - at.y,
 			water.ground_at(at - ahead * PlayerSwimming.FEET_BEHIND) - at.y,
-			water.ground_at(at - ahead * PlayerSwimming.TREAD_BEHIND) - at.y)
+			water.ground_at(at - ahead * PlayerSwimming.TREAD_BEHIND) - at.y, CharacterAppearance.size_of(_skeleton))
 	# Evenly, as the AnimationPlayer goes from one clip to the next.
 	_visual.position.y = lies.x * _afloat
 	_visual.rotation.x = lies.y * _afloat
@@ -958,6 +963,10 @@ func _measure_body() -> void:
 		return
 	_neck_height = _skeleton.get_bone_global_rest(_skeleton.find_bone(&"Neck")).origin.y
 	_body_size = _skeleton.motion_scale / BASE_MOTION_SCALE
+	_pivot_height = minf(_highest_pivot, _neck_height + PIVOT_OVER_NECK)
+	if _afloat == 0.0:
+		_camera_pivot.position.y = _pivot_height
+	CharacterAppearance.fit_collision($CollisionShape3D, model)
 
 
 ## Whether swimming on while looking down dives: the player's setting.

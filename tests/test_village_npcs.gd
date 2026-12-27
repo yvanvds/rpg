@@ -1,8 +1,8 @@
 extends GutTest
 ## The NPCs in the village (scenes/world/village.tscn), loaded once with
 ## physics running: every NPC in the world data spawns at its spawn with its
-## own body: an NPC whose sheet has a "body" on the base body, baked, with
-## its gear on; Fizzwick, who has none, on his KayKit model (#41). Brannoc
+## own body: the base body, baked, with its gear on (#41, #384). An NPC whose
+## sheet has no "body" is on a KayKit model. Brannoc
 ## holds his smith's hammer in his right hand, in its colours, carried down
 ## along the leg (#69); Elowen her leaf-carved staff, held upright (#70);
 ## Marta carries no weapon. The schedule moves them as the clock
@@ -114,13 +114,13 @@ func test_every_npc_spawns_at_its_spawn_with_its_own_body() -> void:
 	assert_eq(models.size(), ids.size(), "each NPC looks different")
 
 
-func test_marta_elowen_and_brannoc_are_on_the_base_body_and_fizzwick_on_kaykit() -> void:
+func test_everyone_is_on_the_base_body_and_who_has_none_on_kaykit() -> void:
 	var races := {}
-	for id in ["marta", "elowen", "brannoc"]:
+	for id in ["marta", "elowen", "brannoc", "fizzwick"]:
 		var npc := _spawner.get_npc(id)
 		assert_true(NpcBody.is_base_body(npc.get_node("Visual/Model")), "%s is on the base body" % id)
 		races[id] = npc.appearance.race if npc.appearance != null else ""
-	assert_eq(races, {"marta": "human", "elowen": "elf", "brannoc": "dwarf"})
+	assert_eq(races, {"marta": "human", "elowen": "elf", "brannoc": "dwarf", "fizzwick": "gnome"})
 	assert_not_null(_spawner.get_npc("marta").equipment.get_item("under_top"), "Marta wears a top")
 	assert_null(_spawner.get_npc("brannoc").equipment.get_item("under_top"), "Brannoc, flat-chested, does not (#373)")
 	assert_false(CharacterGear.worn(_spawner.get_npc("brannoc").get_node("Visual/Model")).has("under_top"))
@@ -129,10 +129,17 @@ func test_marta_elowen_and_brannoc_are_on_the_base_body_and_fizzwick_on_kaykit()
 	var on := NpcBody.equipment(young, _world_data()).worn()
 	for slot: String in Equipment.UNDER_SLOTS:
 		assert_has(on, slot, "who is not an adult always does")
-	var fizzwick := _spawner.get_npc("fizzwick")
-	assert_false(NpcBody.has_body(fizzwick.sheet), "Fizzwick is a gnome: no body yet")
-	assert_eq(fizzwick.get_node("Visual/Model").scene_file_path, "%s/Rogue.glb" % NpcBody.MODEL_DIR)
-	assert_eq(fizzwick.equipment.worn().keys(), Equipment.UNDER_SLOTS, "no gear")
+	var sheet: Dictionary = _spawner.get_npc("fizzwick").sheet.duplicate(true)
+	sheet.erase("body")
+	var stand_in: Npc = load("res://scenes/npc/npc.tscn").instantiate()
+	stand_in.setup("stand_in", sheet, null, null, null)
+	add_child_autofree(stand_in)
+	assert_eq(stand_in.get_node("Visual/Model").scene_file_path, "%s/Rogue.glb" % NpcBody.MODEL_DIR)
+	assert_eq([stand_in.appearance, stand_in.gaze, stand_in.attention, stand_in.face_life], [null, null, null, null],
+			"with no face or gaze of its own")
+	assert_eq([stand_in.body_speed_scale(), stand_in.animation_speed_scale(&"walk", stand_in.walk_speed)], [1.0, 1.0],
+			"at its own pace")
+	assert_eq(NpcBody.equipment(sheet, _world_data()).worn().keys(), Equipment.UNDER_SLOTS, "no gear")
 	var marta := _spawner.get_npc("marta")
 	assert_eq(CharacterGear.worn(marta.get_node("Visual/Model")).get("head"), GearPiece.find("headscarf"),
 			"Marta wears her red headscarf")

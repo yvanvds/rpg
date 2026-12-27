@@ -240,7 +240,7 @@ stew on the shelf by the tavern.
   while secretly buying the crystal whose mining would destroy her grove.
 - **Small debts.** Fizzwick owes Marta a bar tab and a fixed kettle.
 
-Marta (human), Elowen (elf) and Brannoc (dwarf) are on the player's base
+Marta (human), Elowen (elf), Brannoc (dwarf) and Fizzwick (gnome) are on the player's base
 body (`body` in each sheet: their race, slider values, colours and worn
 gear, written together with their `appearance`): Marta is sturdy, in a
 homespun tunic and her red headscarf; Elowen tall and slender, in a
@@ -249,5 +249,5 @@ hand (`weapon` slot, #70); Brannoc short and broad, in a scorched smith's
 jerkin, with his smith's hammer in his hand. Marta carries no weapon. What
 their `appearance` names that the base body cannot show yet stays in the
 text only: hair (and Brannoc's braided grey beard), Brannoc's apron, and
-Elowen's long hooded cloak. Fizzwick is a gnome, a race that has no body yet, so he
-stays on his KayKit Adventurers stand-in (`model`: Rogue).
+Elowen's long hooded cloak. Fizzwick is small even for a gnome, and round, with wild
+white hair, a smith's jerkin for his leather apron, and no goggles yet.

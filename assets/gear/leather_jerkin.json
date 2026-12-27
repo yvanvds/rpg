@@ -18,5 +18,5 @@
 	"mesh": "leather_jerkin.glb",
 	"albedo": "leather_jerkin_albedo.png",
 	"mask": "leather_jerkin_mask.png",
-	"shapes": 30
+	"shapes": 32
 }

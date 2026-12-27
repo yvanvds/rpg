@@ -44,7 +44,7 @@ extends Node
 ## load.
 ##
 ## An NPC's "race" is a plain string, so an NPC of a race the body system
-## does not know yet (a gnome, #384: docs/design/peoples-and-settlements.md)
+## does not know yet (a dryad, #385: docs/design/peoples-and-settlements.md)
 ## can still be in the world, on its KayKit "model". An NPC
 ## on the base body has a "body": a CharacterAppearance dict
 ## (CharacterAppearance.to_dict: race, sliders, colours, hairstyle and
@@ -712,6 +712,10 @@ func _check_body(file: String, npc: Dictionary) -> void:
 		var problem := _kind_problem(body.get(field), "color")
 		if problem != "":
 			errors.append("%s: \"body.%s\" %s" % [file, field, problem])
+		elif field == "skin_color" and race != null:
+			problem = races.skin_problem(race, Color.html(body.skin_color))
+			if problem != "":
+				errors.append("%s: \"body.skin_color\" %s" % [file, problem])
 	for kind in HairStyle.KINDS:
 		var style: Variant = body.get(kind, "")
 		if not style is String:

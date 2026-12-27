@@ -176,7 +176,7 @@ func test_new_game_confirm_starts_the_village_with_the_character_and_the_save_gi
 	assert_true(is_instance_valid(_creator) and _creator.is_inside_tree(), "New game opens the creator")
 	assert_false(_saves.session_active)
 
-	for race: String in ["human", "elf", "dwarf"]:
+	for race: String in ["human", "elf", "dwarf", "gnome", "goblin"]:
 		assert_eq(_creator.set_race(race), "")
 		assert_eq(_creator.appearance.to_dict().sliders, CharacterAppearance.preset(race).to_dict().sliders,
 				"an untouched look becomes the %s preset" % race)

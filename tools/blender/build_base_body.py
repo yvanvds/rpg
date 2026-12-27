@@ -374,6 +374,79 @@ RACE_SHAPES = {
     # pushed further, MPFB's brow target makes a sharp shelf, and its
     # forehead targets move the cranium).
     "dwarf_brow": ("face", sculpt("brow")),
+    # The gnome's build (#384): a pear on short, stubby legs, with narrow, sloping shoulders over a
+    # round belly, plump arms, and large hands and feet. The dwarf's is a wedge, broad at the top.
+    # How small a gnome is, and how large its head, is not here: races.json scales the whole body and the head.
+    "gnome_build": ("body", {"targets": {
+        "measure-shoulder-dist-decr": 0.7,
+        "torso-scale-depth-incr": 0.5,
+        "torso-scale-horiz-incr": 0.6,
+        "torso-vshape-decr": 0.8,
+        "measure-waist-circ-incr": 1.7,
+        "measure-hips-circ-incr": 0.6,
+        "stomach-pregnant-incr": 0.7,
+        "l-upperarm-fat-incr": 0.9, "r-upperarm-fat-incr": 0.9,
+        "l-lowerarm-fat-incr": 0.9, "r-lowerarm-fat-incr": 0.9,
+        "l-upperleg-fat-incr": 0.9, "r-upperleg-fat-incr": 0.9,
+        "l-lowerleg-fat-incr": 1.0, "r-lowerleg-fat-incr": 1.0,
+        "l-lowerleg-scale-horiz-incr": 0.8, "r-lowerleg-scale-horiz-incr": 0.8,
+        "l-lowerleg-scale-depth-incr": 0.6, "r-lowerleg-scale-depth-incr": 0.6,
+        "upperlegs-height-decr": 1.9,
+        "lowerlegs-height-decr": 1.8,
+        "l-hand-scale-incr": 1.2, "r-hand-scale-incr": 1.2,
+        "l-hand-fingers-diameter-incr": 0.8, "r-hand-fingers-diameter-incr": 0.8,
+        "l-foot-scale-incr": 1.0, "r-foot-scale-incr": 1.0,
+        "l-foot-scale-horiz-incr": 0.5, "r-foot-scale-horiz-incr": 0.5,
+        # A grown-up's face, and not a child's.
+        "head-age-incr": 0.8,
+        "head-round": 0.4,
+        "l-cheek-bones-incr": 0.6, "r-cheek-bones-incr": 0.6,
+        "chin-prominent-incr": 0.7,
+        "chin-width-incr": 0.4,
+    }}),
+    "gnome_nose": ("face", {"targets": {
+        "nose-volume-incr": 1.4,
+        "nose-point-width-incr": 1.4,
+        "nose-scale-horiz-incr": 1.2,
+        "nose-scale-depth-incr": 1.6,
+        "nose-scale-vert-incr": 0.7,
+        "nose-hump-incr": 0.6,
+    }, "sculpt": "nose_bulb"}),
+    "gnome_ears": ("face", sculpt("ear_round")),
+    # The goblin's (#384): wiry, with long arms and long fingers, the head held forward.
+    "goblin_build": ("body", {"targets": {
+        "measure-shoulder-dist-decr": 0.35,
+        "torso-scale-horiz-decr": 0.4,
+        "torso-scale-depth-decr": 0.2,
+        "measure-waist-circ-decr": 0.5,
+        "measure-upperarm-length-incr": 1.0, "measure-lowerarm-length-incr": 1.4,
+        "l-upperarm-scale-vert-decr": 0.5, "r-upperarm-scale-vert-decr": 0.5,
+        "l-upperarm-scale-depth-decr": 0.5, "r-upperarm-scale-depth-decr": 0.5,
+        "l-upperleg-scale-horiz-decr": 0.6, "r-upperleg-scale-horiz-decr": 0.6,
+        "l-upperleg-scale-depth-decr": 0.5, "r-upperleg-scale-depth-decr": 0.5,
+        "l-lowerleg-scale-horiz-decr": 0.5, "r-lowerleg-scale-horiz-decr": 0.5,
+        "upperlegs-height-decr": 0.5,
+        "lowerlegs-height-decr": 0.2,
+        "l-hand-scale-incr": 0.6, "r-hand-scale-incr": 0.6,
+        "l-hand-fingers-length-incr": 0.8, "r-hand-fingers-length-incr": 0.8,
+        "l-foot-scale-depth-incr": 0.7, "r-foot-scale-depth-incr": 0.7,
+        "neck-scale-horiz-decr": 0.3,
+        "neck-trans-forward": 0.6,
+        "head-invertedtriangular": 0.8,
+        "l-eye-scale-incr": 0.8, "r-eye-scale-incr": 0.8,
+        "mouth-scale-horiz-incr": 0.8,
+        "chin-prominent-incr": 0.6,
+        "chin-height-incr": 0.2,
+    }}),
+    "goblin_nose": ("face", {"targets": {
+        "nose-scale-depth-incr": 2.2,
+        "nose-scale-vert-incr": 1.4,
+        "nose-hump-incr": 1.4,
+        "nose-point-down": 1.5,
+        "nose-point-width-decr": 0.8,
+    }}),
+    "goblin_ears": ("face", sculpt("ear_wing")),
+    "goblin_ear_lift": ("face", sculpt("ear_lift")),
 }
 
 # The elf-ear sculpts work on the body vertices of MPFB's "ears" vertex group,
@@ -391,6 +464,25 @@ EAR_POINT_RISE = 0.012
 EAR_ANGLE_DEGREES = 25.0
 EAR_ANGLE_SWEEP = 0.025
 EAR_ANGLE_FLARE = 0.006
+
+# The gnome's and the goblin's ears turn out from the head, about the upright through the middle
+# of where they join it, by so many degrees, and then grow. An ear vertex's share goes from 0
+# there to 1 WING_ROOT_FALLOFF away. "out" is how far (metres) the back edge, which is now the
+# outer one, goes further out than the front; "up" and "back" what it goes up and back as it
+# does; "grows" is the scale of the whole ear, and "point" how much of its height the
+# outer edge loses to a point at WING_TIP of the ear's height.
+WING_ROOT_FALLOFF = 0.012
+WING_TIP = 0.7
+EAR_ROUND = {"degrees": 38.0, "grows": 1.55, "out": 0.012, "up": 0.0, "back": 0.0, "point": 0.0}
+EAR_WING = {"degrees": 62.0, "grows": 1.75, "out": 0.115, "up": -0.085, "back": 0.035, "point": 0.95}
+# How far (metres) the tips of the goblin's go up with "goblin_ear_lift".
+EAR_LIFT = 0.07
+
+# The ball at the end of the gnome's nose: the skin within about BULB_RADIUS of a point BULB_IN behind the tip goes out from
+# that point by up to BULB_OUT (metres).
+BULB_RADIUS = 0.014
+BULB_IN = 0.011
+BULB_OUT = 0.010
 
 # The brow sculpt pushes the body's face forward and down around the brow
 # line (the eyebrows' vertices), falling off with the distance d from it as
@@ -679,7 +771,8 @@ def ear_regions(basemesh, base, body):
     right), its vertices on the full mesh and, per vertex, its height share
     (0 at EAR_PIVOT, 1 at the ear's top) and root share (0 where the ear
     joins the head, 1 from EAR_ROOT_FALLOFF away), and the ear's pivot and
-    top."""
+    top; how far (metres) each vertex is from where the ear joins the head, and the middle of
+    that."""
     mesh = basemesh.data
     ear = in_group(basemesh, "ears") & body
     edges = numpy.empty(len(mesh.edges) * 2, dtype=numpy.int64)
@@ -705,6 +798,8 @@ def ear_regions(basemesh, base, body):
             "root": smoothstep(numpy.clip(distance / EAR_ROOT_FALLOFF, 0.0, 1.0)),
             "pivot": numpy.array([points[:, 0].mean(), points[:, 1].mean(), pivot]),
             "tip": points[numpy.argmax(points[:, 2])],
+            "distance": distance,
+            "root_middle": roots.mean(axis=0),
         })
     return regions
 
@@ -744,6 +839,54 @@ def sculpt_ear_angle(subject, offsets):
         offsets[ear["indices"], 2] += (turned_z - relative[:, 2]) * share
         offsets[ear["indices"], 1] += EAR_ANGLE_SWEEP * ear["height"] ** 1.5 * ear["root"]
         offsets[ear["indices"], 0] += ear["side"] * EAR_ANGLE_FLARE * ear["height"] ** 2 * ear["root"]
+
+
+def outer_share(ear):
+    """How far out each vertex of the [ear] is once it is turned out: 0 at the front, 1 at the back edge."""
+    y = ear["points"][:, 1]
+    return numpy.clip((y - y.min()) / (y.max() - y.min()), 0.0, 1.0)
+
+
+def turned_ears(subject, offsets, shape):
+    """The ears turned out from the head and grown (WING_ROOT_FALLOFF)."""
+    angle = math.radians(shape["degrees"])
+    for ear in subject.ears:
+        points, side = ear["points"], ear["side"]
+        share = smoothstep(numpy.clip(ear["distance"] / WING_ROOT_FALLOFF, 0.0, 1.0))
+        relative = (points - ear["root_middle"]) * shape["grows"]
+        across = relative[:, 0] * side
+        out = across * math.cos(angle) + relative[:, 1] * math.sin(angle)
+        back = relative[:, 1] * math.cos(angle) - across * math.sin(angle)
+        far = outer_share(ear)
+        low, high = relative[:, 2].min(), relative[:, 2].max()
+        tip = low + WING_TIP * (high - low)
+        height = tip + (relative[:, 2] - tip) * (1.0 - shape["point"] * far ** 2.2)
+        moved = numpy.stack([side * (out + shape["out"] * far ** 1.3), back + shape["back"] * far ** 1.5,
+                             height + shape["up"] * far ** 1.5], axis=1)
+        offsets[ear["indices"]] += (ear["root_middle"] + moved - points) * share[:, None]
+
+
+def sculpt_ear_lift(subject, offsets):
+    """The tips of the turned-out ears go up."""
+    for ear in subject.ears:
+        share = smoothstep(numpy.clip(ear["distance"] / WING_ROOT_FALLOFF, 0.0, 1.0))
+        offsets[ear["indices"], 2] += EAR_LIFT * outer_share(ear) ** 1.5 * share
+
+
+def sculpt_nose_bulb(subject, offsets):
+    """A ball at the end of the nose."""
+    base = subject.base
+    middle = numpy.abs(base[:, 0]) < 0.004
+    eyes = subject.proxies["Eyes"][:, 2].mean()
+    face = numpy.nonzero(subject.body & middle & (base[:, 2] < eyes) & (base[:, 2] > eyes - 0.07))[0]
+    tip = base[face[numpy.argmin(base[face, 1])]]
+    centre = numpy.array([0.0, tip[1] + BULB_IN, tip[2]])
+    away = base - centre
+    distance = numpy.linalg.norm(away, axis=1)
+    share = numpy.exp(-(numpy.clip(distance - BULB_IN, 0.0, None) / BULB_RADIUS) ** 2) * subject.body
+    # Not the lip under it.
+    share *= numpy.clip((base[:, 2] - (tip[2] - 0.016)) / 0.008, 0.0, 1.0)
+    offsets += away / numpy.maximum(distance, 1e-6)[:, None] * (share * BULB_OUT)[:, None]
 
 
 def sculpt_brow(subject, offsets):
@@ -798,6 +941,10 @@ SCULPTS = {
     "ear_length": sculpt_ear_length,
     "ear_point": sculpt_ear_point,
     "ear_angle": sculpt_ear_angle,
+    "ear_round": lambda subject, offsets: turned_ears(subject, offsets, EAR_ROUND),
+    "ear_wing": lambda subject, offsets: turned_ears(subject, offsets, EAR_WING),
+    "ear_lift": sculpt_ear_lift,
+    "nose_bulb": sculpt_nose_bulb,
     "brow": sculpt_brow,
 }
 

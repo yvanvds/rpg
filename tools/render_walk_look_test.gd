@@ -41,11 +41,13 @@ const VILLAGE := preload("res://scenes/world/village.tscn")
 const SAVE_ROOT := "user://walk_look_test_saves"
 
 ## The bodies: id -> {"race": race id, "sliders": slider id -> value on top
-## of the race's preset}. The base body; the dwarf preset; the shortest legs
+## of the race's preset}. The base body; the presets of the small races; the shortest legs
 ## the sliders make (a human with leg length and height both at -1).
 const BODIES := {
 	"base": {"race": "human", "sliders": {}},
 	"dwarf": {"race": "dwarf", "sliders": {}},
+	"gnome": {"race": "gnome", "sliders": {}},
+	"goblin": {"race": "goblin", "sliders": {}},
 	"short_human": {"race": "human", "sliders": {"leg_length": -1.0, "height": -1.0}},
 }
 const VIEWS: Array[String] = ["side", "game"]

@@ -199,6 +199,7 @@ func _ready() -> void:
 	var model := NpcBody.build(sheet, equipment, _visual)
 	if NpcBody.is_base_body(model):
 		appearance = NpcBody.appearance(sheet)
+		CharacterAppearance.fit_collision($CollisionShape3D, model)
 		# Bodies differ in height, from a dwarf's to a tall elf's.
 		nameplate.position.y = NpcBody.top(model) + nameplate_above_head
 		gaze = Gaze.of(model)

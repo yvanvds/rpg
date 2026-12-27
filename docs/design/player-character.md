@@ -6,10 +6,11 @@ What the body wears is in [Gear](gear.md), its hair in
 [Hair and beards](hair.md).
 
 - A **blank slate**, created by the player.
-- **Races**: the first playable races are **human, elf and dwarf**. Human is
+- **Races**: the playable races are **human, elf, dwarf, gnome and goblin**. Human is
   the base body as it is; an elf is taller and slimmer, with pointed ears; a
   dwarf is short and broad, with short legs, and is the stress test for
-  everything that has to fit any body. Gnomes, goblins and dryads
+  everything that has to fit any body; a gnome is under a metre tall, plump, on stubby
+  legs and with a large head; a goblin is small, green and wiry, with long arms and drooping ears (#384). Dryads
   become playable later (decided on 2026-12-26, #381, not built; see
   [The peoples](peoples-and-settlements.md#the-peoples)). A clockwork/automaton
   race as the steampunk entry point is an [open question](../DESIGN.md#open-questions).
@@ -41,8 +42,8 @@ Decided on 2026-12-12. The base body is built and is the player's model
 baked appearance are built (#36), and so are the races (#37), the eye
 colour (#46), the character creator (#38) and gear fitting (#39).
 The player is the base body baked to the look made in the creator, and so
-are the NPCs of the playable races, each to the look its sheet gives (#41);
-an NPC of another race (Fizzwick, a gnome) is still a KayKit character (see
+are the NPCs of the playable races, each to the look its sheet gives (#41, #384);
+an NPC of another race would still be a KayKit character (see
 [Art direction](art-direction.md)).
 
 - **One parametric base body** for every humanoid: an MPFB (MakeHuman's
@@ -205,7 +206,8 @@ an NPC of another race (Fizzwick, a gnome) is still a KayKit character (see
   [`data/characters/races.json`](../../data/characters/races.json) gives each
   race an id, a name, a `preset` (slider values; a slider left out is at its
   default), `ranges` (`[min, max]` per slider, where the race's range is
-  narrower than the slider's own) and `extras` (its race-only sliders).
+  narrower than the slider's own) and `extras` (its race-only sliders). A race
+  may also have a `size`, a `head` and `skins` ([below](#gnomes-and-goblins)).
   `CharacterRaces` loads and validates it against the sliders, and
   `WorldData` reports its problems at startup: every range must lie within
   the slider's own, every preset value within the race's range, and no race
@@ -246,6 +248,7 @@ an NPC of another race (Fizzwick, a gnome) is still a KayKit character (see
       165° against 171° and the free one 152° against 158°. The owner
       reviewed it and approved it (#49); it is part of the dwarf's look, not
       a fault to fix.
+  - **Gnome** and **goblin**: [below](#gnomes-and-goblins).
   - **The extras' shapes** are built by `build_base_body.py` (`RACE_SHAPES`):
     the dwarven build from MPFB targets; the elf ears and the heavy brow are
     sculpted by the script, because MPFB's pointed-ear targets move the tip
@@ -257,7 +260,8 @@ an NPC of another race (Fizzwick, a gnome) is still a KayKit character (see
   - **Changing race** (`CharacterAppearance.set_race`) keeps as much of the
     look as the new race allows: each slider moves to the nearest value in
     the new race's range, and the race-only sliders the new race does not
-    have go back to their defaults. `CharacterAppearance.preset(race)`
+    have go back to their defaults. The skin takes the new race's first colour
+    when either race has `skins` of its own: a goblin's green isn't an elf's. `CharacterAppearance.preset(race)`
     starts from a race's preset; the creator (#38) offers it on Reset,
     and when a race is picked while the look is still the old race's preset.
     Within a race's range there are still no guard rails.
@@ -289,7 +293,7 @@ an NPC of another race (Fizzwick, a gnome) is still a KayKit character (see
     bar under it picks the light (**Day**, the sun at 12:30, or
     **Evening**, at 18:36) and jumps to **Body** or **Face**.
   - **The window** ("Create Character", a `BvWindow`) has tabs: **Origin**
-    (the name, at most 32 characters, and the race: human, elf or dwarf),
+    (the name, at most 32 characters, and the race),
     **Body** and **Face** (one brass range slider per entry in
     `sliders.json`, under its group's heading, the face in its
     sub-groups; each group has Random and Reset), **Skin** (#360: sliders
@@ -632,6 +636,48 @@ eye. All its chances come from one seed, so everyone has moments of their own.
   (`Player.show_message(eyebrow, title, body, kind)`).
 - The controller is `scenes/player/player.tscn`; `scenes/debug/player_test.tscn`
   is a test ground with a ramp, steps, a wall and a test workbench.
+
+### Gnomes and goblins
+
+Two small races on the same body, rig, clips, gear and hair (#384).
+
+![A human, a dwarf, two gnomes and two goblins, standing, and their faces](../images/races_small.jpg)
+
+- **Gnome**: 0.9 m tall; the tallest that the sliders allow is about 1.0 m, so each
+  fits through a gnome's [door of 1.25 m](peoples-and-settlements.md#sizes-and-who-can-go-in).
+  Not a small dwarf: a dwarf is a wedge, broad at the shoulders, and a gnome a pear, with narrow
+  shoulders over a round belly, on short, stubby legs, with large hands and
+  feet, and a head that is half as large again for its body. The owner saw a slimmer one of 1.0 m first
+  and found it too large and too skinny (2026-12-27). The face is a grown-up's, with a big
+  round nose and ears that stick out. Extras: `gnome_build`, `gnome_nose` and `gnome_ears`.
+- **Goblin**: 1.2 m tall and wiry, with long arms and fingers, the head held forward, a sharp face with
+  a pointed chin, a long hooked nose and long ears that stand out to the sides and droop. The mouth goes up at the
+  corners: lively, and not a monster. Its skin is always a green, light or dark, yellower or bluer: the owner
+  didn't take an ochre one for a goblin. Extras: `goblin_build`,
+  `goblin_nose`, `goblin_ears` (how long) and `goblin_ear_lift` (how high the tips are).
+- **They are smaller as a whole**, by the race's `size` (0.555 and 0.68), and not by a blend shape. A shape
+  that made a body this small would also have to shrink every expression, wrinkle and hem on
+  it. `CharacterAppearance.apply` puts the joints of the skeleton nearer together, in true metres,
+  and the skin's bind poses make everything on them as much smaller; no bone is scaled. The meshes, the
+  sliders, the faces and the clothes stay those of the base body. What the game measures on
+  the skeleton is right by itself; a constant in metres that belongs to the body goes times
+  `CharacterAppearance.size_of(model)`.
+- **`head`** (1.5 and 1.3) is how much larger the head is than that, before the head size slider. It
+  scales the Head bone, so the face, the hair and what is worn on the head go with it.
+  What of a beard or of long hair hangs on the neck's and the chest's bones follows by the shape `head_large`
+  ([Hair and beards](hair.md)).
+- **`skins`** are the race's own skin colours. The first is what it starts with, and the creator
+  offers them in place of the usual row.
+- **A goblin's skin is always greenish** (the owner, 2026-12-27), by the race's `skin_limits`: a range of
+  hue, saturation and value. Whatever is picked with the free colour picker becomes the
+  nearest green in it, and so does the skin of another race that is switched to goblin or of a save. A goblin
+  NPC's sheet with another colour is an error. Races without `skin_limits` take any colour.
+- **Weapons** are made smaller by three quarters of what the body is
+  (`CharacterGear.WEAPON_SIZE_SHARE`): a gnome's staff is short, but not thin as a twig.
+- **The camera** turns round a point 45 cm above the neck, or at its usual 1.5 m where that is lower
+  (`Player.PIVOT_OVER_NECK`): for a gnome at about 1.16 m, a little over the head.
+- **The room a body takes** follows its height: the collision shape of the player and of an NPC is never
+  higher than 5 cm over the crown (`CharacterAppearance.fit_collision`), for every race.
 
 ### Swimming
 

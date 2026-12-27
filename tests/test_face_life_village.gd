@@ -136,7 +136,6 @@ func test_a_face_far_from_the_camera_is_at_rest() -> void:
 	await wait_process_frames(2)
 	assert_false(_marta.face_life.is_awake())
 	assert_eq(_shown(&"cheeks_up"), 0.0)
-	assert_null(_spawner.get_npc("fizzwick").face_life, "a KayKit stand-in has none")
 
 
 func test_what_an_npc_makes_of_the_player_shows_at_rest() -> void:

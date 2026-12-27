@@ -221,6 +221,13 @@ no hairstyle is cut from a bust any more, and #206 retired the bust cut
   A clump gets at most 44 rings at LOD0 (48 until #213, when the cap's finer
   hairline took the mane's last triangles).
 
+- **It grows with a larger head** (#384). A gnome's head is half as large again for its body, by the scale
+  of the Head bone, and what hangs from it on the neck's and the chest's bones would stay small: the chin came
+  through the beard. So each style has one shape that isn't a slider's, `head_large`, which puts every
+  vertex as much further from the head joint as the head is larger: a beard's all the way down, a hairstyle's
+  down to the chin, easing out to the shoulders. `CharacterAppearance.shape_weights` gives
+  it the race's part.
+
 - **The files are quantized** (#211). Most of a style's `.glb` is its body
   shapes (33 to 65 of the body's 95, each level of detail its own), and the
   shapes that move the whole body (height, weight, the legs' and the

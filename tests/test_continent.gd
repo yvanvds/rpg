@@ -201,6 +201,35 @@ func test_the_main_menu_starts_the_continent() -> void:
 	assert_eq(MainMenu.GAME_SCENE, SCENE.resource_path)
 
 
+## #384: the smallest race and the greenest one, played on the continent, saved and loaded.
+func test_a_gnome_and_a_goblin_are_played_saved_and_loaded() -> void:
+	for race: String in ["gnome", "goblin"]:
+		_restart()
+		_open_menu()
+		_menu.new_game_button.pressed.emit()
+		(_creator.race_buttons[race] as Button).pressed.emit()
+		assert_eq(_creator.appearance.race, race)
+		_creator.name_edit.text = "Pip"
+		assert_true(_creator.confirm())
+		var looks := _creator.appearance.to_dict()
+		await _wait_for_start()
+		var player := _continent.player
+		var from := player.global_position
+		Input.action_press(&"move_forward")
+		await wait_seconds(1.0)
+		Input.action_release(&"move_forward")
+		await wait_seconds(0.5)
+		assert_gt(player.global_position.distance_to(from), 0.5, "a %s walks" % race)
+		assert_true(player.is_on_floor())
+		assert_eq(_continent.falls, 0)
+		_close_window()
+		_restart()
+		await _continue()
+		player = _continent.player
+		assert_eq(player.appearance.to_dict(), looks, "the same %s" % race)
+		assert_almost_eq(CharacterAppearance.crown_of(player.get_model()), 0.9 if race == "gnome" else 1.2, 0.03, race)
+
+
 func test_a_new_game_goes_on_where_it_was_left() -> void:
 	_open_menu()
 	_menu.new_game_button.pressed.emit()

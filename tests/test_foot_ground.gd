@@ -3,6 +3,8 @@ extends GutTest
 ## ground"): the real player with the real controls, and NPCs on both rigs, on a floor that this test makes. The feet are
 ## looked at as they are drawn, after all that is laid over the clip.
 
+## An NPC without a body, on a KayKit model.
+const STAND_IN := "stand_in"
 const PLAYER := preload("res://scenes/player/player.tscn")
 const NPC := preload("res://scenes/npc/npc.tscn")
 ## Metres that a foot that stands may be off the ground.
@@ -59,7 +61,10 @@ func _a_player(facing: Vector3) -> Player:
 
 func _an_npc(id: String) -> Npc:
 	var npc: Npc = NPC.instantiate()
-	npc.setup(id, get_node(^"/root/WorldData").npcs[id], null, null, null)
+	var sheet: Dictionary = get_node(^"/root/WorldData").npcs["marta" if id == STAND_IN else id].duplicate(true)
+	if id == STAND_IN:
+		sheet.erase("body")
+	npc.setup(id, sheet, null, null, null)
 	npc.position.y = 0.3
 	add_child_autofree(npc)
 	return npc
@@ -98,7 +103,7 @@ func test_who_stands_on_a_slope_has_both_feet_on_it() -> void:
 
 
 func test_npcs_on_both_rigs_too() -> void:
-	for id: String in ["marta", "brannoc", "fizzwick"]:
+	for id: String in ["marta", "brannoc", "fizzwick", STAND_IN]:
 		var ground := _slope(20.0)
 		var npc := _an_npc(id)
 		_watch(npc, ground)

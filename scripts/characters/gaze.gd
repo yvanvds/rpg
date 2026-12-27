@@ -32,7 +32,8 @@ const NODE := "Gaze"
 const CHEST := &"UpperChest"
 const NECK := &"Neck"
 const HEAD := &"Head"
-## The middle between the eyes, in the head bone's space, in metres.
+## The middle between the eyes, in the head bone's space, in metres, on a body of the base body's size
+## (CharacterAppearance.size_of).
 const EYES := Vector3(0.0, 0.07, 0.075)
 ## How far above a KayKit model's head joint its eyes are.
 const KAYKIT_EYES := 0.35
@@ -125,7 +126,7 @@ static func eyes_on(skeleton: Skeleton3D) -> Vector3:
 		return Vector3.INF
 	var bone := skeleton.find_bone(HEAD)
 	if bone >= 0:
-		return skeleton.global_transform * (skeleton.get_bone_global_pose(bone) * EYES)
+		return skeleton.global_transform * (skeleton.get_bone_global_pose(bone) * (EYES * CharacterAppearance.size_of(skeleton)))
 	bone = skeleton.find_bone(&"head")
 	if bone < 0:
 		return Vector3.INF
@@ -142,7 +143,8 @@ static func head_radius_of(model: Node) -> float:
 		return KAYKIT_HEAD
 	if not CharacterAppearance.is_baked(model):
 		return BASE_HEAD  # The box round its mesh has room for every shape.
-	return body.get_aabb().end.y - eyes.get_aabb().get_center().y
+	return (body.get_aabb().end.y - eyes.get_aabb().get_center().y) \
+			* CharacterAppearance.size_of(model) * CharacterAppearance.race_head_of(model)
 
 
 ## The skeleton of [param model], or null.
@@ -193,7 +195,9 @@ func _process_modification_with_delta(delta: float) -> void:
 	var clip := angles_of(head.basis * _face_axis())
 	_clip = clip if _at_rest else _clip + (clip - _clip) * (1.0 - exp(-delta / CLIP_SETTLE_SEC))
 
-	var to_target := skeleton.global_transform.affine_inverse() * _target - head.origin - Vector3.UP * EYES.y
+	var eyes := EYES * CharacterAppearance.size_of(skeleton)
+	var above := Vector3.UP * eyes.y * head.basis.get_scale().y
+	var to_target := skeleton.global_transform.affine_inverse() * _target - head.origin - above
 	var aim := angles_of(to_target)
 	_out_of_reach = absf(aim.x) > (TAKE_UP_YAW if _out_of_reach else LET_GO_YAW)
 	var wanted := Vector2.ZERO
@@ -225,7 +229,7 @@ func _process_modification_with_delta(delta: float) -> void:
 	_head_pitch = angles_of(turned.z).y
 	left_for_eyes = Vector2.ZERO
 	if is_looking():
-		var from_eyes := to_target + Vector3.UP * EYES.y - turned.orthonormalized() * EYES
+		var from_eyes := to_target + above - turned * eyes
 		left_for_eyes = angles_of(turned.inverse() * from_eyes)
 
 

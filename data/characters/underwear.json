@@ -3,9 +3,9 @@
 	"sets": [
 		{"id": "linen", "name": "Linen band and drawers", "top": "linen_chest_band", "bottom": "linen_drawers", "usual_for": ["human"]},
 		{"id": "laced", "name": "Laced bodice and knee-length drawers", "top": "laced_bodice", "bottom": "knee_drawers", "usual_for": ["dwarf"]},
-		{"id": "cotton", "name": "Sleeveless undershirt and shorts", "top": "undershirt", "bottom": "shorts", "usual_for": []},
+		{"id": "cotton", "name": "Sleeveless undershirt and shorts", "top": "undershirt", "bottom": "shorts", "usual_for": ["gnome"]},
 		{"id": "wool", "name": "Woollen long johns", "top": "wool_shirt", "bottom": "long_johns", "usual_for": []},
-		{"id": "wrap", "name": "Desert wrap", "top": "chest_wrap", "bottom": "hip_wrap", "usual_for": []},
+		{"id": "wrap", "name": "Desert wrap", "top": "chest_wrap", "bottom": "hip_wrap", "usual_for": ["goblin"]},
 		{"id": "silk", "name": "Dyed silk with brass clasps", "top": "silk_camisole", "bottom": "silk_drawers", "usual_for": ["elf"]}
 	],
 	"colours": [

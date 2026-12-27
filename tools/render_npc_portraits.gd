@@ -177,7 +177,7 @@ func _frame(camera: Camera3D, model: Node3D) -> void:
 			if instance.is_visible_in_tree():
 				var skinned := not instance.skeleton.is_empty()
 				top = maxf(top, (instance.global_transform * instance.get_aabb()).end.y + (lift if skinned else 0.0))
-	var bottom := head.y - (BASE_BODY_BUST_BELOW_HEAD if NpcBody.is_base_body(model) else BUST_BELOW_HEAD)
+	var bottom := head.y - (BASE_BODY_BUST_BELOW_HEAD * CharacterAppearance.size_of(model) if NpcBody.is_base_body(model) else BUST_BELOW_HEAD)
 	var height := (top - bottom) * (1.0 + 2.0 * MARGIN)
 	var centre := Vector3(head.x, (top + bottom) / 2.0, head.z)
 	var distance := height / 2.0 / tan(deg_to_rad(FOV_DEG) / 2.0)

@@ -142,7 +142,7 @@ func test_skin_hair_and_clothes_get_wet_together() -> void:
 
 ## The heights that the shaders go by are those of someone who stands with the arms down, whatever the race.
 func test_each_vertex_knows_how_high_it_is_on_someone_who_stands() -> void:
-	for race: String in ["human", "elf", "dwarf"]:
+	for race: String in ["human", "elf", "dwarf", "gnome"]:
 		var model := _dressed(race, ["leather_jerkin"])
 		var top := NpcBody.top(model)
 		var skeleton: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
@@ -170,7 +170,7 @@ func test_each_vertex_knows_how_high_it_is_on_someone_who_stands() -> void:
 			highest = maxf(highest, place.y)
 		assert_almost_eq(highest, top, 0.08, "%s: the hair is on the head" % race)
 		for place in _places(_mesh(model, "Face")):
-			if place.y < 0.7 * top:
+			if place.y < (0.65 if race == "gnome" else 0.7) * top:  # A gnome's head is larger for its body.
 				fail_test("%s: the face is on the head" % race)
 				break
 		var jerkin := _places(_mesh(model, "Gear_chest"))

@@ -10,11 +10,11 @@
 	"shade": 0.2049,
 	"strands": true,
 	"lods": [
-		7844,
-		2514,
+		7856,
+		2520,
 		702
 	],
-	"shapes": 59,
+	"shapes": 64,
 	"clumps": 54,
 	"replaces": [
 		"beard_boxed_short_3"

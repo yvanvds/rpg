@@ -133,7 +133,7 @@ More: [The wind](design/wind.md).
 ### Player character
 
 A blank slate, made by the player in a deep character creator without guard
-rails. The first races are human, elf and dwarf. Every humanoid shares one
+rails. The races are human, elf, dwarf, gnome and goblin. Every humanoid shares one
 parametric base body, one rig and one set of animations, and NPCs use the same
 system. The game is third-person, over the shoulder. Characters are meant to move
 in a lively way: gaze, hands and lean on top of the clips, and small habits of
@@ -300,9 +300,9 @@ settled, move the decision into its concept's file
 - **Character progression**: which fields of learning get in, whether respect is
   one value, and more, listed in
   [its own file](design/progression.md#open-questions).
-- **Race list**: the first races are decided (human, elf and dwarf; see
-  [Player character](design/player-character.md)), and so is that gnomes, goblins
-  and dryads follow, and that fairies are NPCs only for now
+- **Race list**: human, elf, dwarf, gnome and goblin are playable (see
+  [Player character](design/player-character.md)). It is decided that dryads
+  follow, and that fairies are NPCs only for now
   ([The peoples](design/peoples-and-settlements.md#the-peoples)). Still open: the
   clockwork/automaton race.
 - **Gear and NPCs**: can an NPC `give_item` gear it is wearing, and is a gear
