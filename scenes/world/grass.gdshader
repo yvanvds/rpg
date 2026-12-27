@@ -6,7 +6,7 @@
 shader_type spatial;
 render_mode cull_disabled, skip_vertex_transform, diffuse_burley, specular_schlick_ggx;
 
-// Seconds that the wind has blown.
+// Seconds that a fair wind takes for as far as it has blown (Wind.blown).
 uniform float wind_time = 0.0;
 // The way the wind goes.
 uniform vec2 wind_way = vec2(0.86, 0.5);

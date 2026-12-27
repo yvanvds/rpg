@@ -24,7 +24,7 @@ the game does not use them yet, and is still played in Mossbrook's own scene
   judges pictures of it** and says what to change, by the names of its
   features. There is no GUI map tool in the loop.
 - **The order of work**: the terrain first, then the places of cities and
-  towns ([planned](peoples-and-settlements.md#the-settlements), #381), then roads. A building generator and the world manager come after the
+  towns ([planned](peoples-and-settlements.md#the-settlements), #381), then [the roads](#the-roads) (#382). A building generator and the world manager come after the
   terrain. Of the terrain, the coarse map and the
   [detailed ground](#the-detailed-ground) below are built (#265, #266, #273), and
   so are the painted [regions](#the-grounds-regions) for
@@ -123,6 +123,19 @@ and why, is in [Peoples and settlements](peoples-and-settlements.md). The code i
   sea, a lake or a river, more than half of its footprint is under water, two
   footprints overlap, or a kind or a people is unknown.
 
+`roads` in the layout says only what the land can't tell of [the roads](#the-roads); the code is
+[`road_plan.py`](../../tools/worldgen/road_plan.py). Each entry has:
+
+| Field | What it is |
+|---|---|
+| `between` | The ids of two settlements: there is a road from the one to the other. |
+| `through` | Optional: points `[x, z]` that it passes, in that order. |
+| `never` | Optional, `true`: no road goes straight from the one to the other. With a single settlement in `between`, none goes there at all. |
+| `about` | Optional: why. |
+
+There are two: Mossbrook's road over the South Pass, and no path to Hollowheart. As the settlements,
+they erode nothing again.
+
 ### The coarse map
 
 ```sh
@@ -146,7 +159,8 @@ at 16 m a pixel (1024 × 1024; `--pixel` changes it):
   are), lake, pass (with the points of its line), fixed
   point and settlement as data.
 - **The previews**: `relief.png`, `biomes.png` with a legend, `overview.png`
-  with the settlements, a mark for each kind, `features.png` with every feature's name
+  with the settlements, a mark for each kind, and the roads by their importance (once the detailed ground is
+  built with these settlements), `features.png` with every feature's name
   and id, both with a kilometre grid, and `summary.txt`.
 
 How it works, and what later steps can count on:
@@ -199,7 +213,7 @@ pending where numpy is missing, as it may be in CI.
 ### The detailed ground
 
 ```sh
-tools/worldgen/build_ground.py                # the whole continent: 12 to 14 minutes, or 3 when only the brooks changed
+tools/worldgen/build_ground.py                # the whole continent: 13 to 14 minutes, or 3 to 4 when only the brooks, the settlements or the roads changed
 tools/worldgen/check_ground.py                # is it right? 20 s
 tools/worldgen/build_ground.py --only x3z3    # one tile, to look at a change (repeatable)
 ```
@@ -219,6 +233,7 @@ and writes into `world_build/ground/` (gitignored, 1 GB):
   and how deep the river is there (`river_columns` names them); the last number, `bank`,
   is how many metres from the line the ground is above the water on both sides. It also has
   [the brooks](#the-brooks), whose points are in **`streams.npy`**.
+- **`roads.json`** and **`roads.npy`**: [the roads](#the-roads), and a point of each every 2 m.
 - **`drained_<tile>.npy`** and **`wetness_<tile>.npy`**, as large as the heights: how much water
   runs through each place, and how wet it is. See [Drainage and wetness](#drainage-and-wetness).
 - **The previews**: `relief.jpg` and `slope.jpg` of the continent at 8 m a
@@ -253,19 +268,22 @@ How it works (`erode.py`, `waters.py`, `courses.py`, `tiles.py` and `runoff.py` 
   it, so the coast is where the coarse map has it. A large river gets a
   [valley of its own](#large-rivers).
 - **The brooks come last** (#291), over the whole continent at once: see [below](#the-brooks).
-- **Level plots for towns and roads** will go between the erosion and the water, in
+- **[The roads](#the-roads) are laid after the brooks** (#382), on the finished ground.
+- **Level plots for towns** can go between the erosion and the water, in
   `shape_tile()`: a tile's eroded ground is kept in `eroded/`, so such a step
   doesn't have to erode it again.
 - **The same input gives the same bytes**, whatever the number of tiles at
   once. What was eroded from the same layout and tool is used again, so a build
-  that was stopped goes on where it was (`--force` erodes it anew), and a change to the brooks
+  that was stopped goes on where it was (`--force` erodes it anew), and a change to the brooks or the roads
   erodes nothing. `--only` erodes only those tiles. The brooks run over all of the ground, so they are
   laid anew over whatever is there, and a tile that was never eroded is as coarse as the continent:
   they are only right when all tiles are built. The tool and the check say
   which tiles are of an earlier layout or tool.
 - **Time and memory**, on the owner's machine: 8 min 15 s with five tiles at
   once and 16 GB, measured before #304. With that and three tiles at once it took 12 min 7 s, and the
-  brooks add about 1 minute: with everything eroded, a build takes 2 min 5 s and 4.5 GB. The
+  brooks add about 1 minute. The roads (#382) take 40 to 75 s more, nearly all of it to find the ways. With everything eroded, a
+  build takes 2 min 48 s to 3 min 39 s and 4.6 GB (2026-12-26, three at once, with other work on the machine; 2 min 5 s before
+  the roads). The
   pass over the continent takes 2 minutes of it and 6.3 GB, and each tile 3.1 GB.
   `--memory` (16 GB if not given) and `--jobs` set how many tiles it erodes at once.
 - **`check_ground.py`** checks what no gate does: every tile, the
@@ -276,7 +294,7 @@ How it works (`erode.py`, `waters.py`, `courses.py`, `tiles.py` and `runoff.py` 
   that each arm is under water from bank to bank down to the sea, that rivers have one level
   where they meet and part, without dry ground in it, that every [brook](#the-brooks) runs down
   between its banks to the water that it flows into and crosses no other, that every tile has its
-  drainage and wetness, that the fixed points are dry, that lakes
+  drainage and wetness, that [the roads](#the-roads) are right, that the fixed points are dry, that lakes
   hold their water and have no shoals (nothing under less than 0.6 m
   of water 56 m from the shore), the coast, that the highest peak is
   within 5 % of the coarse map's, that no place on the line of a pass is as steep as
@@ -586,6 +604,71 @@ Two layers of the whole continent, for what comes after: the paint of the ground
   much water comes down to a place against how steep it is there, and by how far and how high it is
   from water: up to 22 m away, and 1.2 m above it.
 
+#### The roads
+
+[`roads.py`](../../tools/worldgen/roads.py) lays a road network over the finished ground (#382), by the settings in
+[`data/world/roads.json`](../../data/world/roads.json). Nobody draws it: the land decides, and
+[the layout](#the-settlements) says only what the land can't.
+
+- **Which there are**: a city or town is joined to its nearest neighbours, unless one comes there already over
+  other roads in less than 1.45 times (`detour`) what the direct way costs. So every city and town on the same land can be
+  reached from every other. Gull Isle has no road: Gullwick is reached by ship (`by_ship`). A camp of
+  goblins gets a track from the nearest road, a grove of dryads a deer path, and a grove of fairies nothing:
+  no road comes within 45 m of one, or goes through any grove.
+- **Where they run**: the cheapest way over a grid of 8 m, in 16 directions. A metre costs more on a slope (twice as much
+  at 5.5 % along the road), in a wood, a marsh or snow, beside a river, and across water; there is a bit of noise in it, so
+  that they wind on a plain. **Where a road lies already it costs a third**, so roads run together and fork. The ways between
+  the cities are laid first. They keep 20 m from lakes and the sea, and away from the mouths of [caves](#a-cave).
+- **What they are**:
+
+  | Importance | Between | Steepest |
+  |---|---|---|
+  | `main` | cities, and the towns on the way from one to another | 12 % |
+  | `lesser` | the other towns | 15 % |
+  | `track` | a road and a camp | 22 % |
+  | `path` | a road and a grove of dryads | not levelled |
+
+  | Surface | Where | Width |
+  |---|---|---|
+  | `cobbles` | between a city of humans and a town at most 2.2 km from it | 5.4 or 4.4 m |
+  | `earth` | elsewhere, with two ruts | 5 or 3.8 m |
+  | `trail` | to a town or city of elves, unless it comes from a city with humans | 2.4 or 2 m |
+  | `track` | to a camp: mud, stones and ruts | 2.3 m |
+  | `deer_path` | to a grove of dryads | 1.6 m of trodden grass, with a bare line of half a metre in it |
+
+  The roads of gnomes are 0.78 times as wide. None can be narrower than 1.45 m, or the vertices couldn't say where it is.
+- **Across water**: every crossing is in `roads.json`, a `ford` or a `bridge` with its place (`at`), the `width` and `depth` of
+  the water, its level, how high the road is there, how long it is (`span`), and its `direction` in degrees from north over
+  east. A road turns square to the water: at least 45°, most of them over 80°. What can be waded is a ford (up to 3 m
+  wide and 0.4 m deep on a main road, 9 m and 0.75 m on a lesser one), the rest a bridge. **The bridges are not
+  built yet**, only marked: the road ends at the water's edge at the height of the deck. One of them, over the
+  Verdigris at Copperquay, crosses a river that ships sail (`ships`), so it has to open.
+- **How they lie in the land**: along its line a road follows the ground, smoothed, and never steeper than its limit; on
+  a slope that cuts or raises the ground by up to about 6 m (7.7 m at most, in a bank). Across, the road and 1.5 m
+  beside it are level, and banks go over into the land, at most 32° up and 24° down where they begin. Within a few
+  metres of water the ground stays as it is, so no bed is filled.
+- **They come after the brooks**, and not between the erosion and the water as the issue proposed: rain runs along a
+  levelled road, so the brooks would have flowed in the roads. Now a road knows every brook and crosses it squarely,
+  and all 847 brooks stay where they were.
+- **A road ends at the edge of a settlement's footprint**, or just past the river that lies there, as at Copperquay. Streets are for later.
+- **`roads.json`** has each stretch between two forks or settlements: `from`, `to`, `importance`, `surface`, `width`, `length` and
+  `crossings`. Its points are `count` rows of `roads.npy` from `first` on: x, z, height, width.
+- **How they are painted**: a [ground](#how-a-ground-is-mixed) for each surface, on every vertex up to 3.3 m beside it. The
+  vertices are 2 m apart, wider than a path, so the colour map's **red** says how far the middle of the road
+  is, in halves of its width up to 4, and the shader draws the edge between them, as with [the beds](#beds-banks-and-coasts).
+  Noise wears it away: grass grows into the road here, and there people walk beside it. Whatever else reads the grounds
+  near a road asks `GroundMix.across_road()` which of the two a place is, as the prints and what the wind blows do. Red was the warm tint of the land
+  until then; the shader makes that itself now. The [grass](#the-grass) stops at the road and is trodden short beside it.
+- **`check_ground.py`** checks that every town is reached, how steep each road and its ground are, that the ground lies at its height,
+  that none runs through a lake, a bed, a settlement or a grove, and that each place where it meets water is a ford or a bridge.
+- **As built** (2026-12-26): 124 km in 156 stretches, 38 km of them main roads, 75 km lesser ones, 9 km tracks and 2 km paths;
+  10 km are cobbles, 98 km earth and 6 km trail. They cross water at 146 fords and 28 bridges; 10 of the fords
+  and 16 of the bridges are over rivers. No main road is steeper than 12 %, no lesser one than 15 % and no track than 21 %.
+- **To look at them**: `--at ground_road_cobbles`, `ground_road_earth`, `ground_road_trail`, `ground_road_track` and `ground_road_deer_path` in
+  [the walk](#a-walk-on-the-continent). **The owner approved how they look**, and the cobbles, on 2026-12-26.
+
+Their tests, [`tests/assets/test_worldgen_roads.gd`](../../tests/assets/test_worldgen_roads.gd), settle the small island.
+
 #### The mountains
 
 Erosion alone took 130 m off the highest peak, and left smooth faces with
@@ -630,9 +713,9 @@ but the environment of the detailed ground, and Godot with the project imported:
 
 - **`terrain3d_<x>_<z>.res`**: a region of 256 × 256 vertices, 2 m apart, for
   each 512 × 512 m that is not all deeper than 40 m under the sea: 774 of the
-  1024. It holds the heights, which grounds lie where, a tint, and four numbers for the shader:
-  how damp a place is, how much loose soil and leaves gathered there, how many stones, and [how far the water
-  is](#beds-banks-and-coasts).
+  1024. It holds the heights, which grounds lie where, a shade, and five numbers for the shader:
+  how damp a place is, how much loose soil and leaves gathered there, how many stones, [how far the water
+  is](#beds-banks-and-coasts), and [how far the middle of a road](#the-roads).
 - **`terrain.json`**: the spacing, the size of a region, the names of the
   grounds by number, and which ground it was made from. It is written last: a
   folder without it is not whole.
@@ -661,12 +744,13 @@ lies over them, each over the ones before it:
 | `snow` | Above `snow_above`, but for slopes steeper than about 44 to 54° |
 | `boulders`, `river_stones`, `river_sand`, `mud_bed`, `leaf_mud`, `wadi` | The [beds](#beds-banks-and-coasts) of rivers, brooks and lakes, only under water; that of the sea is `beach` |
 | `gravel_bar`, `sand_bar`, `mud` | Banks: gravel, sand and mud beside [such beds](#beds-banks-and-coasts); mud on the coast of a marsh; and gravel in the rills |
+| `cobbles`, `road`, `trail`, `track`, `deer_path` | The [roads](#the-roads), each on both sides of its middle |
 
 - **The names are those of `painted`** in
   [`data/world/ground_mix.json`](../../data/world/ground_mix.json), and a ground's number
   is its place in that list (at most 32). They are kinds of ground, not textures: how one
   looks is [mixed](#how-a-ground-is-mixed) from several, and can change without a new
-  build. After a change to the list itself, build the regions again (a minute): until
+  build. After a change to the list itself, build the regions again (two minutes): until
   then the walk says so and doesn't start.
 - Terrain3D blends two grounds at each vertex. The two that weigh most there are used.
 - Of the land, 36 % is grassland, 12 % rock, 10 % the floor of woods (2 % of firs), 9 %
@@ -796,10 +880,10 @@ has a height only every 2 m. The line of the coast itself is smooth, also where 
 
 #### The ground's textures
 
-Thirty textures, in `assets/ground/`, made by
-[`tools/generate_grounds.py`](../../tools/generate_grounds.py) from CC0 scans (#277, #282, #305, #307).
+Thirty-one textures, in `assets/ground/`, made by
+[`tools/generate_grounds.py`](../../tools/generate_grounds.py) from CC0 scans (#277, #282, #305, #307, #382).
 Each is two tiles of 1024 × 1024: colour with height, and normal with roughness.
-Terrain3D can have 32, so there is room for two more.
+Terrain3D can have 32, so there is room for one more.
 
 | For | Textures |
 | --- | -------- |
@@ -811,9 +895,10 @@ Terrain3D can have 32, so there is room for two more.
 | Woods | small leaves; large brown leaves; needles; moss; roots with needles |
 | Rivers and coasts | gravel; round pebbles; large round cobbles; shingle of small pebbles; smooth wet mud; coarse wet sand with stones |
 | Snow | soft snow; lumpy snow |
+| Roads | cobbles |
 
-**The first 26 are `approved`**, by the owner on 2026-12-25, as only the owner approves them; the last four, for beds,
-banks and coasts (#307), are still `draft`. The eight
+**The first 26 are `approved`**, by the owner on 2026-12-25, as only the owner approves them, and so are the cobbles of
+the paved roads (#382), on 2026-12-26; the four for beds, banks and coasts (#307) are still `draft`. The eight
 textures before these, painted by a script in dabs of paint (#267), were not approved, and are gone:
 their blades of grass were longer than an arm, and their tiles showed as squares.
 
@@ -901,7 +986,12 @@ an `afar_strength`: grassland and the plains have the colour of grass from afar.
 land is dry, if it is another one there. `grass` (0 to 1) says how much
 grass stands on it, and `tufts` that it stands in [tufts](#tufts-on-the-other-grounds) and of which kind; `by_water`
 is the kind that stands in a closed cover of grass on wet banks. `bed` above 0 says
-that it lies only [in the water](#beds-banks-and-coasts). The settings of a family:
+that it lies only [in the water](#beds-banks-and-coasts). `tracks` is the kind of [print](#tracks-in-snow-and-sand) that
+feet leave in it, and `tracks_wet` that where the sea keeps it wet; without them they leave none.
+`loose` is what [lies loose](#glints-and-what-the-wind-blows) on it, glints and blows; without it nothing does.
+`road` is the usual width in metres of [a road](#the-roads), and `worn` where
+that is worn to the bare ground: how far from its middle and how wide, as parts of half its width, and how
+many metres deep. There, and only there, the ground is as `bare` as it says. The settings of a family:
 
 | Setting | What it does |
 | ------- | ------------ |
@@ -928,6 +1018,7 @@ And those of a layer:
 | `line` | a line along the sea: its height, its width and its strength |
 | `tint` | its colour, times that of the texture |
 | `from` | from how many metres away it shows |
+| `holds` | how much of a [print](#tracks-in-snow-and-sand) it takes, and how much of it [glints and blows](#glints-and-what-the-wind-blows) where the ground has that: 1 unless it says otherwise, 0 for stones |
 
 At most 12 layers in a family, 24 families and 128 layers in all. A pixel only pays for the layers that show in it.
 
@@ -1034,8 +1125,9 @@ XDG_DATA_HOME=$HOME/.cache/rpg-worldgen/render xvfb-run -a -s "-screen 0 1920x10
 
 It compares each frame with one of four times the pixels, and gives two percentages of the pixels
 ([`ground_flicker.gd`](../../tools/ground_flicker.gd)). The first also counts where the ground
-gets more detail as one comes nearer; the second only what really flickers. After a change to the
-shader or the mix, both should stay near those of the table [above](#how-a-ground-is-mixed).
+gets more detail as one comes nearer; the second only what really flickers. Measure it
+when a film of a change to the shader or the mix shows flicker (#393): both should stay near those of the
+table [above](#how-a-ground-is-mixed).
 
 ### The grass
 
@@ -1073,7 +1165,7 @@ asset file is part of it: the meshes are made by a script, and the rest is numbe
 - **It has no edge**: every tuft has a distance of its own at which it shrinks away, and before that the ground
   between the blades takes on their colour (`afar_with_grass` in the ground's shader). Without grass
   the ground is as it was.
-- **Gusts cross the field**, and bend it and make it lighter as they pass; each blade trembles in its own time. Within
+- **Gusts cross the field**, and bend it and make it lighter as they pass, more or less as [the wind](wind.md) is strong; each blade trembles in its own time. Within
   half a metre of the player's feet it bends aside.
 - **Its light is the engine's own** ([`grass.gdshader`](../../scenes/world/grass.gdshader)), as the ground's, because
   the one goes over into the other. Leaves, props and people in [the painterly
@@ -1207,6 +1299,139 @@ the scree, and at most 0.1 % on the others. Where grassland meets heath it is 1.
 the sward's thinning out, the more it is.
 
 **Not solved yet**: tufts throw no shadows.
+
+### Tracks in snow and sand
+
+Feet leave prints in snow and sand, and kick up what is loose (#335). `GroundTracks`
+([`ground_tracks.gd`](../../scripts/world/ground_tracks.gd)) does it, for the player and for every NPC near by, on the
+walk and in the game.
+
+| Ground | A print | It lasts | At the feet |
+| - | - | - | - |
+| Snow | 7 cm deep, with a raised, crumbly edge and dragged toes; blue inside, as shade in snow is | 10 minutes | white puffs, that hang for a second |
+| Dry sand: the beach, the desert | a dimple of 3 cm whose walls slid in, without a clear shape | 100 seconds | a little sand, that falls soon |
+| Wet sand: the beach by the sea, sand banks in rivers | 1.3 cm, sharp, with heel, ball and toes; darker and smoother | 4 minutes, or until a wave comes | nothing |
+
+Rock, soil, grassland and the hard ground in the desert take none. Where two grounds meet a print gets as much shallower as
+there is less of the soft one, and on a stone or a crust in the sand there is hardly any of it. [A road](#the-roads) is trodden firm: it
+takes none, and right beside it the snow or the sand takes all.
+
+- **Where a foot comes down is read from the bones**, not from the clip: `Footfalls`
+  ([`footfalls.gd`](../../scripts/world/footfalls.gd)) sees the ball of a foot come to the ground and stay behind as the body goes on, and lift again. So a
+  print has the foot's place and direction in every gait and on both kinds of rig. Who runs presses deeper, and who lands
+  deepest. A foot that turns or slides where it stands leaves another print. Whatever stands above the ground, as a stone or a floor, and
+  whoever swims or flies, leaves none.
+- **The body sinks in as deep as the foot does**, or it would stand on top of its own print. It moves only what is
+  seen, not the player's collision. That the feet are on a slope at all is
+  [for every ground](player-character.md#feet-on-the-ground).
+- **The prints are in a map of heights on the GPU**, round the player: 1024² to 4096² of 1 to 2 cm, so 9 to 25 m far
+  ([`tracks.glsl`](../../scenes/world/tracks.glsl) presses them in and fills them up). The map moves as
+  [the grass's](#the-grass) does: a place always has the same texel, so nothing swims. The prints fade out before its edge. Those
+  just outside it are remembered, and pressed in again when the player comes back.
+- **The ground's shader draws them** ([`ground_tracks.gdshaderinc`](../../scenes/world/ground_tracks.gdshaderinc)): slope,
+  colour and how light gets in, and within 9 m of the eye it looks into a print, whose near wall hides its floor. The ground's
+  mesh is 2 m wide, so the outline of a slope has no dents in it. Ripples and crumbs are gone where a foot has been.
+- **A puff** ([`foot_puffs.gd`](../../scripts/world/foot_puffs.gd)) is a few soft clouds and some grains, which a shader moves by itself.
+- **Nothing is saved**: after loading, the ground is untouched. The prints would have filled up by themselves anyway.
+- **The setting "Footprints"** ([Settings](settings.md)) is off, low, medium, high or ultra. Off takes the prints, the puffs and the sinking away.
+
+What a foot does is in data, so another soft ground (mud, ash) needs only an entry under `tracks` in
+[`ground_mix.json`](../../data/world/ground_mix.json), and its name at the ground:
+
+| Setting | What it does |
+| ------- | ------------ |
+| `deep`, `rim` | how deep a walking foot presses, and how high the edge is raised round it, in metres |
+| `wall`, `ragged` | how wide its walls are, and how uneven its edge is, in metres |
+| `sole` | how clearly it has the shape of a foot with its toes, from 0 (a long hole) to 1 |
+| `drag` | how far the toes drag, in metres |
+| `sinks` | how deep the body stands in it, in metres |
+| `lasts` | the seconds in which a print fills up |
+| `puff`, `puff_colour`, `puff_hangs` | how much flies up (0 for nothing), its colour, and for how many seconds, more or less |
+
+**What it costs**, of the GPU, in ms a frame, without → with the prints → with five puffs of snow in the air too, from eye level behind the
+player, by turns, the mean of 3 (2026-12-26, the owner's laptop, with other work on the machine):
+
+| | Low | Medium | High | Ultra | The owner's, 2560 × 1440 |
+| - | - | - | - | - | - |
+| Snow | 3.62 → 3.29 → 3.42 | 6.26 → 6.47 → 6.62 | 15.36 → 15.67 → 15.90 | 20.29 → 20.54 → 21.71 | 26.97 → 26.71 → 26.95 |
+| Desert | 2.64 → 2.58 → 2.70 | 4.87 → 4.86 → 5.10 | 10.31 → 10.17 → 10.53 | 15.40 → 15.85 → 16.08 | 18.68 → 18.77 → 18.92 |
+| Beach by the sea | 2.87 → 2.91 → 3.01 | 5.49 → 5.49 → 5.80 | 10.58 → 10.69 → 11.10 | 18.38 → 18.25 → 18.57 | 22.94 → 20.94 → 21.19 |
+
+On Medium that is at most 0.2 ms for the prints and 0.3 ms for the puffs of a run. The prints are within the noise: some
+of their differences are below 0, on the beach with the owner's settings by 2 ms. Where no print is near the ground's
+shader draws as before. The jobs that press prints in and fill them up come on top and were not timed: a print is some
+50 × 50 texels, and each frame a 64th of the map is filled.
+
+**How calm they are**, [measured](#pictures-of-the-grounds) as the ground is, on Medium, behind the player: 0.0 % of the pixels flicker in the desert, with the prints and without.
+
+The look test, with pictures or a film of a walk, and the measurements:
+
+```sh
+xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . --fixed-fps 30 -s tools/render_tracks.gd -- --out DIR --at snow --hour 18.3 --film
+```
+
+**Not solved yet**: at noon the tracks in snow and on a dry beach are faint, and a puff of snow hardly shows against snow in the sun;
+with a low sun both are clear. The owner looked at the prints and the puffs on 2026-12-26 and approved them as they are.
+Everyone leaves the print of a bare foot, for there is no footwear yet. The grass doesn't use the map: it bends only for
+the player.
+
+### Glints, and what the wind blows
+
+Snow and dry sand glint in the sun, and gusts drive them over the ground (#336). `LooseGround`
+([`loose_ground.gd`](../../scripts/world/loose_ground.gd)) does it, on the walk and in the game. **The owner approved the look** on
+2026-12-27, from films of the snow and the desert at noon, in low sun and by moonlight: the glints as they are, which are the same in
+any wind, and what blows as that of a strong wind.
+
+- **A glint** is a grain that mirrors the light to the eye. The ground's shader
+  ([`ground_loose.gdshaderinc`](../../scenes/world/ground_loose.gdshaderinc)) divides the ground in squares of 2 cm, each with a
+  grain that leans its own way, and lights the few that lean halfway between the eye and the sun or the moon. So they go out and
+  others light up as one moves, and by moonlight they are faint. There are none in the shade: that is why the ground's shader has a
+  `light()` of its own, for a shadow lets a quarter of the sun through, in which they would still show. It repeats the light of the
+  engine: with the glints off, 12 views of snow, desert, grassland and mountain, at noon, in low sun and by moonlight, were within 1 of 255 of
+  those with the engine's own. An upgrade of Godot that changes its light has to be followed there.
+- **They are no noise**: a glint is a dot of about two pixels, never less, the squares get larger with the distance, so that there are
+  about as many everywhere on the screen, and they fade out before 14 m from the eye.
+- **The wind is that of [the grass](#the-grass)**: the same gusts. In a strong wind they cross the land at 5.5 m/s, and only a strong gust drives snow and
+  sand along. Standing in one place one sees something blow within 10 m for about 5 s (mostly 3 to 10), and then nothing
+  for 8 to 9 s (mostly 3 to 15, at times 40).
+- **It goes by [how strong the wind is](wind.md)** (#396): in a calm and in a breeze, which is 70 % of the time, nothing blows. From a fair wind on it is
+  more, and more often; in a storm half as much again as in a strong wind, and most of the time.
+- **Streaks run over the ground** in it, up to 90 m away, drawn by the ground's shader: lighter where it is thick, with some shade between,
+  for snow can hardly be lighter than snow.
+- **Low veils go along** ([`blown_veils.gd`](../../scripts/world/blown_veils.gd)): rows of soft clouds, 40 to 110 cm high, which start within
+  40 m of the player and follow the ground for 2 to 3 seconds. They fade out at the ground, so there is no edge.
+- **Off a ridge** a plume goes on into the air: where the ground falls away behind the wind, up to 350 m away.
+- **More where it is open**: a hollow has less than a height.
+- **Not indoors**: a veil doesn't set out under a roof, and is gone before it comes to a wall, for it looks for both when it sets out; and there
+  are no streaks round who is under a roof or in a cave. The continent has no buildings yet; the tests set a wall and a roof.
+- **Settings** ([Settings](settings.md)): "Glints", on or off, and "Blowing snow and sand", off to ultra. Low has neither. With "Reduce motion"
+  nothing blows; the glints stay, for they move only as one does oneself.
+
+What lies loose on a ground is in data, under `loose` in [`ground_mix.json`](../../data/world/ground_mix.json), with its name at the
+ground: snow, dry sand on the beach and in the desert, and sand that blows over the hard ground there. The wet edge of a beach has none.
+
+| Setting | What it does |
+| ------- | ------------ |
+| `glints` | how strong its glints are, from 0 to 1 |
+| `blows` | how much of it the wind takes along, from 0 to 1 |
+| `colour` | its colour in the air |
+
+**What it costs**, of the GPU, in ms a frame while it blows (2026-12-27, on the owner's laptop, one run, without another render). Differences
+below about 0.2 are noise:
+
+| | Without | Glints | Blowing | Both |
+| - | - | - | - | - |
+| Medium, 1920 × 1080: snow on a ridge · desert | 6.1 · 5.4 | 0.0 · 0.0 | +0.3 · +0.4 | +0.1 · +0.2 |
+| The owner's settings, 2560 × 1440: the same | 25.7 · 18.0 | 0.0 · +0.1 | +0.3 · +1.2 | +0.5 · +1.2 |
+
+The look test, a film of a walk while a gust comes by, and with `--time` the measurement:
+
+```sh
+xvfb-run -a -s "-screen 0 2560x1440x24" godot --path . --fixed-fps 30 -s tools/render_loose_ground.gd -- --out DIR --at snow --hour 17.5
+```
+
+**Not solved yet**: the plumes off ridges are faint, and easily missed. On sunlit snow the veils stand out little; they are clearer against
+dark ground and in low sun. Who looks along the wind down a steep slope sees them as short bars across it.
 
 ### The water
 
@@ -1474,7 +1699,7 @@ starting the game; towns and NPCs come back later.
   water or in flight. NPCs, quests, the law and the crafting bench are only in
   [the village](#the-map).
 - **The tools of the walk stay at hand** for now: **F** flies and lands, **P** opens the list of
-  places, **G** hides the grass. In flight a panel says so; on foot nothing of it shows.
+  places, **G** hides the grass, **V** sets [the wind](wind.md). In flight a panel says so; on foot nothing of it shows.
 - **It is the walk below** with a game round it: `Continent`
   ([`continent.gd`](../../scripts/world/continent.gd)) extends its script, so what is
   built for the one is there in the other.
@@ -1500,16 +1725,19 @@ godot --path . scenes/debug/world_walk.tscn -- --at mirrormere           # at a 
 godot --path . scenes/debug/world_walk.tscn -- --at 1200,-300 --look 90  # at x,z, looking east
 godot --path . scenes/debug/world_walk.tscn -- --at ground_desert        # at one of the grounds, or where two meet
 godot --path . scenes/debug/world_walk.tscn -- --no-grass                # the bare ground
+godot --path . scenes/debug/world_walk.tscn -- --wind storm              # calm, breeze, fair, strong, storm, or 0 to 1
 ```
 
 A development scene (#268), without saves, clothes or a clock: the built ground with its water,
-and the game's own player and controls. [The game](#the-game-on-the-continent) is made of it. Only [grass](#the-grass) grows on it yet. Without a built world it says which commands build one.
+and the game's own player and controls. [The game](#the-game-on-the-continent) is made of it. Only [grass](#the-grass) grows on it yet, and feet leave
+[tracks](#tracks-in-snow-and-sand) in snow and sand, which [glint and blow](#glints-and-what-the-wind-blows). Without a built world it says which commands build one.
 
 - **Every fixed point and feature of the layout is a place**, by its id: the highest
   peak of a range, the shore of a lake or a coast, the bank of a river halfway, and of
   the others the middle. So is every [brook](#the-brooks) with a name, halfway. **P** opens the list of them. The places to
   [look at the grounds](#pictures-of-the-grounds) are at its end.
 - **G takes the grass away** and brings it back; with `--no-grass` there is none.
+- **V changes [the wind](wind.md#to-look-at-it)**, from calm to a storm; without it, it goes by the clock.
 - **F flies**, at 60 m/s where the camera looks, and 300 m/s with sprint; jump rises.
   F again lands, or floats where the water is deep. Past the last region there is no ground, so there one flies by itself.
 - **[`GroundHeight`](../../scripts/world/ground_height.gd)** gives the height of the

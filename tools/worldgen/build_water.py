@@ -64,6 +64,7 @@ from scipy import ndimage  # noqa: E402
 import grids  # noqa: E402
 import rapids  # noqa: E402
 import ribbons  # noqa: E402
+import roads  # noqa: E402
 import runoff  # noqa: E402
 import tiles as tile_files  # noqa: E402
 import torrents  # noqa: E402
@@ -542,7 +543,8 @@ def build(world):
         for part in parts:
             f.write(part.tobytes())
     of_stones = {}
-    for name, cell, found in (("stones", STONES_CELL, [ribbon.torrent.stones(ribbon.own, water.moss_at) for ribbon in steeps + brooks]),
+    # None in a ford, nor in the way under a bridge (#382).
+    for name, cell, found in (("stones", STONES_CELL, [roads.stones_beside(ribbon.torrent.stones(ribbon.own, water.moss_at), os.path.join(world, "ground")) for ribbon in steeps + brooks]),
                               ("boulders", BOULDERS_CELL, [one.boulders(water.moss_at) for one in falling])):
         squares, stones = ribbons.stones(found, cell)
         with open(os.path.join(out, f"{name}.bin"), "wb") as f:

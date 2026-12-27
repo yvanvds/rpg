@@ -60,6 +60,8 @@
 [ext_resource type="Texture2D" path="res://assets/ground/mud_normal.webp" id="mud_normal"]
 [ext_resource type="Texture2D" path="res://assets/ground/sand_coarse_albedo.webp" id="sand_coarse_albedo"]
 [ext_resource type="Texture2D" path="res://assets/ground/sand_coarse_normal.webp" id="sand_coarse_normal"]
+[ext_resource type="Texture2D" path="res://assets/ground/cobbles_albedo.webp" id="cobbles_albedo"]
+[ext_resource type="Texture2D" path="res://assets/ground/cobbles_normal.webp" id="cobbles_normal"]
 
 [sub_resource type="Terrain3DTextureAsset" id="sand_firm"]
 name = "sand_firm"
@@ -271,5 +273,12 @@ albedo_texture = ExtResource("sand_coarse_albedo")
 normal_texture = ExtResource("sand_coarse_normal")
 uv_scale = 0.460829
 
+[sub_resource type="Terrain3DTextureAsset" id="cobbles"]
+name = "cobbles"
+id = 30
+albedo_texture = ExtResource("cobbles_albedo")
+normal_texture = ExtResource("cobbles_normal")
+uv_scale = 0.416667
+
 [resource]
-texture_list = Array[Terrain3DTextureAsset]([SubResource("sand_firm"), SubResource("sand_ripples"), SubResource("sand_shells"), SubResource("soil_crumbs"), SubResource("soil_firm"), SubResource("soil_turf"), SubResource("rock_face"), SubResource("rock_cliff"), SubResource("rock_scree"), SubResource("sand_grit"), SubResource("soil_cracked"), SubResource("rock_rubble"), SubResource("desert_ripples"), SubResource("desert_crust"), SubResource("desert_gravel"), SubResource("straw"), SubResource("leaves_small"), SubResource("leaves_large"), SubResource("needles"), SubResource("moss"), SubResource("roots"), SubResource("scree_blocks"), SubResource("gravel"), SubResource("river_pebbles"), SubResource("snow_soft"), SubResource("snow_crust"), SubResource("river_cobbles"), SubResource("shingle"), SubResource("mud"), SubResource("sand_coarse")])
+texture_list = Array[Terrain3DTextureAsset]([SubResource("sand_firm"), SubResource("sand_ripples"), SubResource("sand_shells"), SubResource("soil_crumbs"), SubResource("soil_firm"), SubResource("soil_turf"), SubResource("rock_face"), SubResource("rock_cliff"), SubResource("rock_scree"), SubResource("sand_grit"), SubResource("soil_cracked"), SubResource("rock_rubble"), SubResource("desert_ripples"), SubResource("desert_crust"), SubResource("desert_gravel"), SubResource("straw"), SubResource("leaves_small"), SubResource("leaves_large"), SubResource("needles"), SubResource("moss"), SubResource("roots"), SubResource("scree_blocks"), SubResource("gravel"), SubResource("river_pebbles"), SubResource("snow_soft"), SubResource("snow_crust"), SubResource("river_cobbles"), SubResource("shingle"), SubResource("mud"), SubResource("sand_coarse"), SubResource("cobbles")])

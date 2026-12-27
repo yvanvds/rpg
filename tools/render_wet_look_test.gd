@@ -109,6 +109,8 @@ func _run() -> void:
 func _open() -> bool:
 	_walk = load(SCENE).instantiate()
 	_walk.read_arguments = false
+	# The same in every run.
+	_walk.wind_strength = Wind.FAIR
 	if _world != "":
 		_walk.world = _world
 	_walk.start = AT

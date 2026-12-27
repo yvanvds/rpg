@@ -15,7 +15,7 @@ writes, by default at 16 m a pixel:
 - map.json: what the numbers in the layers mean, and the rivers, lakes, fixed
   points, settlements and highest point as data;
 - summary.txt, the same for people, which it also prints;
-- relief.png, biomes.png, overview.png (the settlements) and features.png (every feature's name and
+- relief.png, biomes.png, overview.png (the settlements, and the roads between them if the detailed ground is built) and features.png (every feature's name and
   id), with the brooks if build_ground.py has made them for
   this map.
 
@@ -173,6 +173,20 @@ def brooks_of(world, out):
         return []
 
 
+def roads_of(world, out):
+    """The roads (#382), if the detailed ground of this same map, with these settlements, is built in [out]; else none:
+    [(what it is, its points)]."""
+    try:
+        with open(os.path.join(out, "ground", "roads.json"), encoding="utf-8") as f:
+            facts = json.load(f)
+        points = np.load(os.path.join(out, "ground", "roads.npy")).astype(float)
+        if facts["settlements"] != [[s["id"], *s["at"]] for s in world.layout.get("settlements", [])]:
+            return []
+        return [(road, points[road["first"]:road["first"] + road["count"]]) for road in facts["roads"]]
+    except (OSError, ValueError, KeyError):
+        return []
+
+
 def write(world, layout, out):
     """Writes everything but the pictures into the directory [out]; returns the
     summary."""
@@ -217,7 +231,7 @@ def main():
 
     text = write(world, layout, args.out)
     if not args.layers_only:
-        render.write_previews(world, args.out, brooks_of(world, args.out), DOCS_IMAGES if args.docs else None)
+        render.write_previews(world, args.out, brooks_of(world, args.out), roads_of(world, args.out), DOCS_IMAGES if args.docs else None)
     print(text + f"\nWritten to {args.out}")
     return 0
 

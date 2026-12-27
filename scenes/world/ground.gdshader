@@ -39,6 +39,8 @@ uniform highp sampler2DArray _texture_array_normal : hint_normal, filter_linear_
 group_uniforms;
 
 #include "res://scenes/world/ground_variation.gdshaderinc"
+#include "res://scenes/world/ground_tracks.gdshaderinc"
+#include "res://scenes/world/ground_loose.gdshaderinc"
 uniform float sea_level = 0.0;
 
 // From scripts/world/ground_mix.gd, where the sizes of these arrays are too.
@@ -52,8 +54,11 @@ const int MAX_LAYERS_EACH = 12;
 // lies only in the water of a river or a lake (tools/worldgen/beds.py).
 uniform vec4 painted_as[MAX_PAINTED];
 uniform vec4 painted_afar[MAX_PAINTED];
-// Its colour from afar where the land is dry.
+// Its colour from afar where the land is dry. Of a road, half of its width in w, more than 0, and before that where it is
+// worn: how far from its middle, as a part of that half, how wide, and how many metres deep.
 uniform vec4 painted_dry[MAX_PAINTED];
+// What lies loose on it: how much of it glints, and how much the wind takes along.
+uniform vec4 painted_loose[MAX_PAINTED];
 // Of each family: its first layer, how many it has, how much its colours lie in bands (as
 // in rock) and how many metres thick those are.
 uniform vec4 family_layers[MAX_FAMILIES];
@@ -78,7 +83,7 @@ uniform vec4 layer_finest[MAX_LAYERS];
 // how much more of it there is on bare ground, and where the sea wets it.
 uniform vec4 layer_place[MAX_LAYERS];
 // How much more of it there is where the land is damp, where loose soil and leaves gathered, and
-// where stones lie (tools/worldgen/causes.py).
+// where stones lie (tools/worldgen/causes.py). In w: how much of a footprint it takes.
 uniform vec4 layer_land[MAX_LAYERS];
 // Its line above the sea: how high, how wide and how strong; and how strong its bumps are.
 uniform vec4 layer_line[MAX_LAYERS];
@@ -100,10 +105,20 @@ group_uniforms;
 // patch is about half as wide.
 const vec4 NOISE_SIZE = vec4(0.5, 1.6, 6.5, 22.0);
 const float FINEST = 0.3;
-// How sharp the edge of a bed is, across the water as water_across() has it.
+// How sharp the edge of a bed is, across the water as across_at() has it.
 const float BED_EDGE = 3.2;
+// The same of a road, and where there is none near, as across_at() has it.
+const float ROAD_EDGE = 3.4;
+const float NO_ROAD = 4.0;
+
+// How much of the light it mirrors straight on, as the engine's SPECULAR has it.
+const float SHINE = 0.3;
+// How bright a glint is, as a share of the sun's light.
+const float GLINT = 0.4;
 
 varying vec3 v_vertex;
+// How much of a glint there is, for light().
+varying float v_glint;
 
 // -- Terrain3D's maps and mesh ---------------------------------------------------
 
@@ -201,12 +216,17 @@ vec2 slope_at(vec2 place) {
 }
 
 // The blue of the colour map as the place across the water: 0 in the middle of a brook and 1 at the
-// edge of any water, below 0 to one side of a brook, and 6 where there is none near (beds.py). The rest of
-// that map is a colour, so the blue comes as light, and back it goes.
-float water_across(ivec3 index) {
-	float blue = texelFetch(_color_maps, index, 0).b;
-	blue = blue <= 0.0031308 ? 12.92 * blue : 1.055 * pow(blue, 1.0 / 2.4) - 0.055;
-	return 12.0 * blue - 6.0;
+// edge of any water, below 0 to one side of a brook, and 6 where there is none near (beds.py). In the same way its red
+// is the place across a road (paint.py), up to 4. The rest of that map is a colour, so they come as light, and back they go:
+// those of four vertices at once.
+vec4 across_at(vec4 light, float most) {
+	return 2.0 * most * mix(1.055 * pow(light, vec4(1.0 / 2.4)) - 0.055, 12.92 * light, lessThanEqual(light, vec4(0.0031308))) - most;
+}
+
+// Half the width of the road that is painted at a vertex, or 0.
+float road_at(ivec3 index) {
+	uint control = floatBitsToUint(texelFetch(_control_maps, index, 0).r);
+	return max(painted_dry[control >> 27u & 0x1Fu].w, painted_dry[control >> 22u & 0x1Fu].w);
 }
 
 // -- Textures --------------------------------------------------------------------
@@ -217,6 +237,8 @@ struct Layer {
 	float height;
 	vec3 bump;
 	float rough;
+	// How much of a footprint it takes.
+	float holds;
 };
 
 vec3 random(vec2 cell) {
@@ -285,11 +307,11 @@ void lay(int id, vec2 uv, vec2 ddx, vec2 ddy, float size, float turn, out vec4 c
 // as much of each as the ground faces that way.
 Layer from_all_sides(int id, vec3 place, vec3 ddx, vec3 ddy, vec3 faces, float size, float turn) {
 	float scale = _texture_uv_scale_array[id];
-	Layer found = Layer(vec3(0.0), 0.0, vec3(0.0), 0.0);
+	Layer found = Layer(vec3(0.0), 0.0, vec3(0.0), 0.0, 0.0);
 	vec4 colour, normal;
 	if (faces.y > 0.0) {
 		lay(id, place.xz * scale, ddx.xz * scale, ddy.xz * scale, size, turn, colour, normal);
-		found = Layer(colour.rgb * faces.y, colour.a * faces.y, vec3(normal.x, 0.0, -normal.y) * faces.y, normal.a * faces.y);
+		found = Layer(colour.rgb * faces.y, colour.a * faces.y, vec3(normal.x, 0.0, -normal.y) * faces.y, normal.a * faces.y, 0.0);
 	}
 	if (faces.x > 0.0) {
 		const vec2 down = vec2(1.0, -1.0);
@@ -310,9 +332,13 @@ Layer from_all_sides(int id, vec3 place, vec3 ddx, vec3 ddy, vec3 faces, float s
 	return found;
 }
 
-// A layer over the ground, from above or from all sides, with a relief of its own.
-Layer texture_of(int i, vec3 place, vec3 ddx, vec3 ddy, vec3 faces) {
+// A layer over the ground, from above or from all sides, with a relief of its own. It is [blurred] so many times where
+// a foot has been, if it is one that takes a footprint.
+Layer texture_of(int i, vec3 place, vec3 ddx, vec3 ddy, vec3 faces, float blurred) {
 	vec4 how = layer_texture[i];
+	blurred = mix(1.0, blurred, layer_land[i].w);
+	ddx *= blurred;
+	ddy *= blurred;
 	place *= how.y;
 	ddx *= how.y;
 	ddy *= how.y;
@@ -323,6 +349,7 @@ Layer texture_of(int i, vec3 place, vec3 ddx, vec3 ddy, vec3 faces) {
 	found.albedo *= layer_tint[i].rgb;
 	found.height = mix(0.5, found.height, layer_cover[i].z);
 	found.bump *= layer_line[i].w;
+	found.holds = layer_land[i].w;
 	return found;
 }
 
@@ -362,7 +389,7 @@ Layer over(Layer base, Layer top, float share, float blur) {
 	float edge = edge_of(stands, blur);
 	float t = smoothstep(-edge, edge, at);
 	return Layer(mix(base.albedo, top.albedo, t), mix(base.height, top.height, t), mix(base.bump, top.bump, t),
-			mix(base.rough, top.rough, t));
+			mix(base.rough, top.rough, t), mix(base.holds, top.holds, t));
 }
 
 // How much lighter or darker than its mean a texture is, to lay it over another.
@@ -464,26 +491,68 @@ void fragment() {
 	faces = max(faces / (faces.x + faces.y + faces.z) - 0.08, 0.0);
 	faces /= faces.x + faces.y + faces.z;
 
+	// Where feet have been, and how much of the grain of the ground is gone there.
+	Track track = track_on(v_vertex, INV_VIEW_MATRIX[3].xyz, up, away, pixel, ddx.xz, ddy.xz);
+	float blurred = max(1.0, TRACK_BLUR * track.trodden / pixel);
+
 	// How far the water is. It is right between the vertices too, so a brook can be narrower than they
 	// are apart.
-	vec4 to_water = vec4(6.0);
+	vec4 to_water = vec4(1.0);
+	vec4 to_road = vec4(1.0);
 	for (int i = 0; i < 4; i++) {
 		ivec3 index = get_index_coord(corner + vec2(float(i & 1), float(i >> 1)));
 		if (index.z >= 0) {
-			to_water[i] = water_across(index);
+			vec2 found = texelFetch(_color_maps, index, 0).rb;
+			to_road[i] = found.x;
+			to_water[i] = found.y;
 		}
 	}
+	to_water = across_at(to_water, 6.0);
 	float across = abs(mix(mix(to_water.x, to_water.y, part.x), mix(to_water.z, to_water.w, part.x), part.y));
 
+	// The same for a road: how far its middle is, 1 being its edge, and which way that gets more.
+	float road = NO_ROAD;
+	vec2 from_road = vec2(0.0);
+	vec2 on_road = vec2(1.0, 0.0);
+	bool by_road = min(min(to_road.x, to_road.y), min(to_road.z, to_road.w)) < 0.95;
+	if (by_road) {
+		to_road = across_at(to_road, NO_ROAD);
+		float most = max(max(to_road.x, to_road.y), max(to_road.z, to_road.w));
+		float least = min(min(to_road.x, to_road.y), min(to_road.z, to_road.w));
+		if (most > 0.0 && least < 0.0) {
+			float half_wide = 0.1;
+			for (int i = 0; i < 4; i++) {
+				ivec3 index = get_index_coord(corner + vec2(float(i & 1), float(i >> 1)));
+				half_wide = index.z < 0 ? half_wide : max(half_wide, road_at(index));
+			}
+			// Two sides of one road are no farther apart than that: these are of two roads, with land between them.
+			if (most - least > 3.2 / (_vertex_density * 2.0 * half_wide)) {
+				to_road = abs(to_road);
+			}
+		}
+		road = mix(mix(to_road.x, to_road.y, part.x), mix(to_road.z, to_road.w, part.x), part.y);
+		from_road = vec2(mix(to_road.y - to_road.x, to_road.w - to_road.z, part.y),
+				mix(to_road.z - to_road.x, to_road.w - to_road.y, part.x)) * _vertex_density * sign(road);
+		road = abs(road);
+		// Of a road there is all within its sides, and of the others all beside it. Its sides are worn: grass grows into it here, and
+		// there people walk beside it. Farther away than a pixel shows of that, its edge is as wide as the pixel.
+		float worn_to = road + 0.1 * finest.y + 0.13 * noise0.w + 0.13 * noise1.y + 0.08 * noise2.z;
+		float road_edge = (1.0 - worn_to) / sqrt(1.0 / (ROAD_EDGE * ROAD_EDGE) + pixel * pixel * dot(from_road, from_road));
+		on_road = min(exp(vec2(-2.0, 2.0) * clamp(road_edge, -2.6, 2.6)), 1.0);
+	}
+
 	// What is painted there; read a little beside it, so that the edges don't follow the
-	// grid of the vertices. Not by the water, whose bed has to lie below it.
-	float beside_much = mix(0.12, 1.0, smoothstep(1.2, 5.0, across));
+	// grid of the vertices. Not by the water, whose bed has to lie below it, nor by a road.
+	float beside_much = mix(0.12, 1.0, smoothstep(1.2, 5.0, across) * smoothstep(1.3, 3.2, road));
 	vec2 beside = UV + beside_much * (1.3 * noise3.xy + 0.75 * noise2.zw + 0.45 * noise1.xy + 0.25 * noise0.xy + 0.12 * finest.xy) * _vertex_density * 2.0;
 	// Of a bed there is all in the water and nothing beside it, and of the others the other way round:
 	// both are painted there. Its edge is ragged.
 	float bed = BED_EDGE * (1.0 - across + 0.16 * finest.w + 0.2 * noise0.y + 0.18 * noise1.z);
 	bed = clamp(bed, -2.6, 2.6);
 	vec2 in_water = min(exp(vec2(-2.0, 2.0) * bed), 1.0);
+	// What there is of a road, and where that is worn.
+	vec4 of_road = vec4(0.0);
+	vec4 worn = vec4(0.0);
 	corner = floor(beside);
 	part = min(fract(beside), 1.0 - 1e-7);
 	vec4 shares = vec4((1.0 - part.x) * (1.0 - part.y), part.x * (1.0 - part.y), (1.0 - part.x) * part.y, part.x * part.y);
@@ -495,6 +564,8 @@ void fragment() {
 	vec4 bare = vec4(0.0);
 	// How much loose soil and leaves gathered here, and how many stones: -1 to 1, and 0 where nothing says so.
 	vec2 land = vec2(0.0);
+	// How much of it glints, and how much the wind takes along.
+	vec2 loose = vec2(0.0);
 	mat4 far_colour = mat4(0.0);
 	vec2 seen_afar = vec2(smoothstep(afar.x, afar.y, away), smoothstep(afar_with_grass.x, afar_with_grass.y, away));
 	for (int i = 0; i < 4; i++) {
@@ -526,19 +597,35 @@ void fragment() {
 				family = ivec4(mix(vec4(family), vec4(as.x), here));
 			}
 			here *= parts[j] * (painted_afar[ids[j]].w > 0.0 ? in_water.y : in_water.x);
+			vec4 far_or_road = painted_dry[ids[j]];
+			if (by_road) {
+				here *= far_or_road.w > 0.0 ? on_road.y : on_road.x;
+				of_road += far_or_road.w > 0.0 ? here : vec4(0.0);
+				worn = far_or_road.w > 0.0 ? far_or_road : worn;
+			}
 			painted += here;
+			loose += dot(here, vec4(1.0)) * painted_loose[ids[j]].xy;
 			bare += here * as.y;
 			float strength = as.z * (as.w > 0.0 ? between_blades : seen_afar.x);
-			vec3 colour = mix(painted_afar[ids[j]].rgb, painted_dry[ids[j]].rgb, dry) * strength;
+			vec3 colour = mix(painted_afar[ids[j]].rgb, far_or_road.rgb, dry) * strength;
 			far_colour += mat4(here * colour.r, here * colour.g, here * colour.b, here * strength);
 		}
 		// Two numbers of five bits with a sign.
 		land += vec2(ivec2(int(control << 18u) >> 27, int(control << 23u) >> 27)) * shares[i] / 15.0;
 	}
-	// The blue is not a colour: that has as much less of it as it has more red.
-	tint.b = tint.g * tint.g / max(tint.r, 0.01);
+	// Only the green is a colour: the shade. Some parts are a little warmer than others.
+	tint.rgb = tint.g * vec3(1.0 + 0.02 * widest.w, 1.0, 1.0 - 0.02 * widest.w);
 	float all_painted = max(painted.x + painted.y + painted.z + painted.w, 0.0001);
 	painted /= all_painted;
+	loose /= all_painted;
+	// Its ruts, or its middle, where nothing grows: how deep, and how that changes away from the middle.
+	vec2 rut = vec2(0.0);
+	if (worn.w > 0.0) {
+		float aside = (road + 0.05 * noise1.x + 0.04 * noise0.x - worn.x) / worn.y;
+		float deep = exp(-aside * aside);
+		bare -= of_road * (1.0 - deep);
+		rut = vec2(1.0, -2.0 * aside / worn.y) * deep * worn.z * dot(of_road, vec4(1.0)) / all_painted;
+	}
 	// From dry, -1, to soaked, 1.
 	float moist = 2.0 * tint.a - 1.0;
 
@@ -552,7 +639,7 @@ void fragment() {
 	// The noises as the layers take them: a column for each size, a row for each layer in turn.
 	mat4 fields = mat4(noise0, noise1.yzwx, noise2.wxyz, noise3.zwxy);
 
-	Layer sum = Layer(vec3(0.0), 0.5, vec3(0.0), 1.0);
+	Layer sum = Layer(vec3(0.0), 0.5, vec3(0.0), 1.0, 0.0);
 	float total = 0.0;
 	for (int k = 0; k < 4; k++) {
 		vec4 here = k == 0 ? FIRST : k == 1 ? SECOND : k == 2 ? THIRD : FOURTH;
@@ -608,7 +695,7 @@ void fragment() {
 				lowest = i;
 			}
 		}
-		Layer ground = texture_of(lowest, v_vertex, ddx, ddy, faces);
+		Layer ground = texture_of(lowest, v_vertex, ddx, ddy, faces, blurred);
 		for (int i = lowest + 1; i < end; i++) {
 			int field = i - int(layers.x);
 			float amount = one_of(field < 4 ? amounts0 : field < 8 ? amounts1 : amounts2, field);
@@ -617,7 +704,7 @@ void fragment() {
 			if (amount < (shades ? 0.05 : 0.0001)) {
 				continue;
 			}
-			Layer top = texture_of(i, v_vertex, ddx, ddy, faces);
+			Layer top = texture_of(i, v_vertex, ddx, ddy, faces, blurred);
 			if (!shades) {
 				ground = over(ground, top, amount, blur_of(cover.y * cover.y, inside, uneven));
 				continue;
@@ -625,7 +712,7 @@ void fragment() {
 			// It only shades what is below it, and less where one is so close that it is blurred.
 			int id = int(layer_texture[i].x);
 			float texel = 1.0 / (1024.0 * _texture_uv_scale_array[id] * layer_texture[i].y);
-			amount *= mix(0.3, 1.0, smoothstep(0.1, 0.6, pixel / texel));
+			amount *= mix(0.3, 1.0, smoothstep(0.1, 0.6, pixel / texel)) * (1.0 - track.trodden);
 			ground.albedo *= pow(relief(id, top.albedo), vec3(amount * cover.z));
 			ground.height += (top.height - 0.5) * amount;
 			ground.bump = ground.bump * (1.0 - 0.4 * amount) + top.bump * amount;
@@ -660,11 +747,76 @@ void fragment() {
 		sum = over(sum, ground, share, blur_between);
 	}
 
+	// The sides of a rut lean to it, and it is a bit darker, for it is trodden and holds the water.
+	sum.bump.xz += rut.y * from_road;
+	sum.albedo *= 1.0 - clamp(2.4 * rut.x, 0.0, 0.4);
+	// Where feet have been: trodden firm, so less light comes in, and wet sand gets darker and smoother.
+	float open = 1.0;
+	float holds = sum.holds * track.near;
+	if (holds > 0.0) {
+		float firm = holds * clamp(-track.high / TRACK_DEEP, 0.0, 1.0);
+		float pressed_wet = shore * smoothstep(0.05, 0.35, firm);
+		sum.bump -= holds * vec3(track.rises.x, 0.0, track.rises.y);
+		sum.albedo *= 1.0 - 0.14 * firm - 0.26 * pressed_wet;
+		// In snow the light goes round in it, and what comes out is blue.
+		sum.albedo = pow(sum.albedo, vec3(1.0 + 0.8 * firm * smoothstep(0.45, 0.7, sum.albedo.b)));
+		sum.rough = mix(sum.rough, 0.45, 0.6 * pressed_wet);
+		open = 1.0 - 0.5 * firm;
+	}
+	// What the wind takes along is dry, and so is what glints.
+	loose *= sum.holds * (1.0 - shore) * (1.0 - water_edge);
+	float blown = 0.0;
+	if (loose.y * drift_open > 0.01) {
+		blown = loose.y * streaks_at(place, ddx.xz, ddy.xz, away);
+		// It hides the grain of the ground, and is lighter; between the streaks it throws a little shade.
+		vec3 light_one = min(1.12 * sum.albedo + 0.05, vec3(0.95));
+		// On snow, which can hardly be lighter, that shade is what one sees, and it is blue.
+		vec3 shade_one = mix(vec3(0.8), vec3(0.42, 0.55, 0.77), smoothstep(0.45, 0.7, sum.albedo.b));
+		sum.albedo = mix(sum.albedo, light_one, max(blown, 0.0)) * mix(vec3(1.0), shade_one, max(-blown, 0.0));
+		sum.bump *= 1.0 - 0.85 * max(blown, 0.0);
+	}
 	vec3 bump = sum.bump - up * dot(sum.bump, up);
 	NORMAL = normalize(mat3(VIEW_MATRIX) * normalize(up + bump));
 	ALBEDO = sum.albedo * tint.rgb;
 	ROUGHNESS = sum.rough;
-	SPECULAR = 0.3;
-	AO = mix(0.6, 1.0, smoothstep(0.0, 0.45, sum.height));
+	SPECULAR = SHINE;
+	AO = open * mix(0.6, 1.0, smoothstep(0.0, 0.45, sum.height));
 	AO_LIGHT_AFFECT = 0.35;
+	v_glint = 0.0;
+	if (loose.x * glints > 0.01 && away < glints_end) {
+		vec3 to_eye = normalize(INV_VIEW_MATRIX[3].xyz - v_vertex);
+		v_glint = loose.x * glint_at(place, normalize(to_eye + to_light), ddx.xz, ddy.xz)
+				* (1.0 - smoothstep(0.55, 1.0, away / glints_end)) * (1.0 - track.trodden);
+	}
+}
+
+float schlick(float cosine) {
+	float left = 1.0 - cosine;
+	return left * left * left * left * left;
+}
+
+// The engine's own light (diffuse_burley and specular_schlick_ggx), and the glints on top. They are here, and not a
+// smoothness in fragment(), because only here one knows what is in the shade: a shadow lets through a quarter of the
+// sun, in which a glint would still be the brightest there is.
+void light() {
+	vec3 half_way = normalize(VIEW + LIGHT);
+	float to_sun = clamp(dot(NORMAL, LIGHT), 0.0, 1.0);
+	float to_eye = max(dot(NORMAL, VIEW), 1e-4);
+	float light_half = clamp(dot(LIGHT, half_way), 0.0, 1.0);
+	float normal_half = clamp(dot(NORMAL, half_way), 0.0, 1.0);
+	float grazing = 2.0 * light_half * light_half * ROUGHNESS - 0.5;
+	DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION / PI * to_sun * (1.0 + grazing * schlick(to_eye)) * (1.0 + grazing * schlick(to_sun));
+	float alpha = ROUGHNESS * ROUGHNESS;
+	float a = normal_half * alpha;
+	float k = alpha / (1.0 - normal_half * normal_half + a * a);
+	float spread = k * k / PI;
+	float seen = 0.5 / mix(2.0 * to_sun * to_eye, to_sun + to_eye, alpha);
+	const float STRAIGHT = 0.16 * SHINE * SHINE;
+	const float FLAT = min(50.0 * STRAIGHT, 1.0);
+	float mirrored = to_sun * spread * seen * mix(STRAIGHT, FLAT, schlick(light_half));
+	// The lights that fill the shade have no SPECULAR_AMOUNT.
+	if (LIGHT_IS_DIRECTIONAL && v_glint > 0.0) {
+		mirrored += GLINT * glints * v_glint * v_glint * v_glint * smoothstep(0.4, 0.9, ATTENUATION);
+	}
+	SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * SPECULAR_AMOUNT * mirrored;
 }

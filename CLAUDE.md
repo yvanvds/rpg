@@ -36,7 +36,8 @@ doesn't exist.
   labelled `feature`, `enhancement`, `bug`, `chore`, `docs` or `blocked`.
 - Issues are then worked with `/work-issues`.
 - The issues and PRs are the project's record of what was done, when and why.
-  Keep changes scoped to their issue; anything else you find becomes a new issue.
+  Keep changes scoped to their issue; anything else you find becomes a new issue,
+  except a visual fault that no player would notice (see below).
 
 ### Look and feel before done
 
@@ -47,12 +48,31 @@ measurable criteria pass (#280).
 - **The worker looks at it in the running game**: at eye level, with the player
   in view, and for movement over a series of frames. Then it compares that with
   what was asked, adjusts, and looks again.
+- **Judge as a player would** (#393): at normal distance and speed, in motion. A
+  fault that only a measurement or a zoomed-in still shows is not fixed, not
+  rendered again and not filed.
+- **At most three rounds of adjusting** after the first working version. Then
+  finish, with what is still wrong in the PR. A correction the owner asks for
+  doesn't count as a round.
 - **While adjusting, render only two or three views** that show the problem.
   Render the full set (every race, time of day and preset the issue asks for)
-  once before the change and once at the end; if that shows a new fault, fix it
-  and render the full set again. No check is dropped, only repeats (#344).
-- **It reports what is still wrong**, in the PR.
-- **The owner judges new looks.**
+  once before the change and once at the end; if that shows a new fault that a
+  player would see, and a round is left, fix it and render the full set again.
+  No check is dropped, only repeats (#344).
+- **Try things on one tile** (`build_ground.py --only x3z3`, or the tile that shows
+  it). Build the whole continent once, at the end, when the change needs it.
+- **Measure the cost once, at the end**, on Medium at 1920 x 1080 and with the
+  owner's effects (Medium with SDFGI, SSAO, SSIL, SSR, contact shadows, fog and
+  FXAA) at 2560 x 1440, while `heavy-run --status` shows no other render. Measure
+  flicker only when a film shows it. An issue can ask for more when the result
+  would change a decision.
+- **It reports what is still visibly wrong in play**, in the PR.
+- **The owner judges new looks**, and gets an early look: once the first version
+  works, make a short film, send its path to the orchestrator (`SendMessage` to
+  `main`), and carry on without waiting. Do the tests and docs before the
+  polishing, so that the owner's answer can still steer it.
+
+These rules limit polishing and measuring only: every test, check and gate stays.
 
 The bar is in
 [Ambition and hardware](docs/design/art-direction.md#ambition-and-hardware) and
@@ -410,28 +430,31 @@ status (`draft` or `approved`), in
 
   After a change to the layout, look at the previews, run
   `tools/worldgen/check_world.py` on the result, build it with `--docs`,
-  and commit those images with the layout. The built world is output: no gate
+  and commit those images with the layout. The overview shows the roads only when the detailed
+  ground (below) is built with the same settlements, so build that first. The built world is output: no gate
   builds or measures it
   ([Terrain and other built worlds](docs/design/assets.md#terrain-and-other-built-worlds)). The spec's format is in
   [`docs/design/world-building.md`](docs/design/world-building.md#the-layout-spec).
 - **The detailed ground** (#265): `tools/worldgen/build_ground.py` erodes that
   map into the ground of the whole continent, a height every 2 m, with its brooks
-  (#291, set in [`data/world/streams.json`](data/world/streams.json)), in 9 to 14
+  (#291, set in [`data/world/streams.json`](data/world/streams.json)) and its roads (#382, set in
+  [`data/world/roads.json`](data/world/roads.json)), in 9 to 14
   minutes and up to 16 GB of memory (measured before #304; with `--jobs 3`, on
-  2026-12-26, 12 minutes and 10.2 GB; `--only x3z3` for one tile). Run
+  2026-12-26, 13 minutes and 10.2 GB, or 3 to 4 when only the settlements, the brooks or the roads changed;
+  `--only x3z3` for one tile). Run
   `tools/worldgen/check_ground.py` on the result, and look at
   `world_build/ground/relief.jpg`. It needs Landlab, in a virtual environment
   outside the repo; the setup is in
   [`docs/design/world-building.md`](docs/design/world-building.md#the-detailed-ground).
 - **The ground's regions** (#267): `tools/worldgen/build_regions.py` then turns
   that ground into Terrain3D's painted files, in `world_build/terrain/`, in 95 to
-  105 s (2026-12-26, with other work on 6 to 9 cores); check them with `godot --headless -s tools/worldgen/check_regions.gd`. What lies
+  125 s (2026-12-26, with other work going on); check them with `godot --headless -s tools/worldgen/check_regions.gd`. What lies
   where is set in [`data/world/ground_causes.json`](data/world/ground_causes.json);
   `tools/worldgen/preview_causes.py` draws the causes (#306). The
   textures are generated assets, which **the owner approves**; see
   [The ground's regions](docs/design/world-building.md#the-grounds-regions).
 - **The water and the walk** (#268): `tools/worldgen/build_water.py` makes the lakes,
-  rivers and brooks for that ground, in 60 to 70 s (2026-12-26, with other work on
+  rivers and brooks for that ground, in 60 to 85 s (2026-12-26, with other work on
   3 to 8 cores), and checks that they fit. Then
   `godot --path . scenes/debug/world_walk.tscn -- --at mirrormere` walks on the
   continent, from any place of the layout or `x,z`; see

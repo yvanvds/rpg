@@ -27,6 +27,10 @@ const ROUND := 1
 ## The place across the water where there is none near, as tools/worldgen/beds.py puts it in the blue of
 ## the colour map: 0 in the middle of a brook, and 1 at the edge of a river, a brook or a lake.
 const NO_WATER := 6.0
+## The same across a road, in the red, as tools/worldgen/paint.py puts it: 0 in its middle and 1 at its edge.
+const NO_ROAD := GroundMix.NO_ROAD
+## Metres beside a road within which the grass gets as thick as it is.
+const BESIDE_ROAD := 1.4
 
 ## Four floats for each vertex: the height of the ground, how much it rises to the east and to the
 ## south in a metre, and how much of the grass is allowed there: not in water nor on steep slopes.
@@ -57,6 +61,8 @@ var _by_water := PackedByteArray()
 var _turf := PackedVector3Array()
 ## Whether a ground lies only in the water (GroundMix, "bed").
 var _beds := PackedByteArray()
+## Metres from the middle of a road to its edge, of each ground; 0 for what is none.
+var _roads := PackedFloat32Array()
 var _patches := FastNoiseLite.new()
 var _regions := FastNoiseLite.new()
 var _flowers := FastNoiseLite.new()
@@ -89,6 +95,7 @@ func _init(terrain: Terrain3D, water: WaterLevel, random_seed := 1, mix := Groun
 	_by_water.resize(GroundMix.MAX_PAINTED)
 	_turf = GroundMix.turf_by_causes(mix)
 	_beds.resize(GroundMix.MAX_PAINTED)
+	_roads = GroundMix.roads(mix)
 	for noise: Array in [[_patches, 21.0, 3], [_regions, 140.0, 2], [_flowers, 26.0, 3]]:
 		noise[0].seed = random_seed * 3 + noise[2]
 		noise[0].noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
@@ -287,12 +294,19 @@ func _grow(begun: _Begun, z: int) -> void:
 		var blend := (control >> 14 & 255) / 255.0 if base != upper else 0.0
 		var damp := data.get_roughness(place)
 		var causes := Vector3(2.0 * damp - 1.0, _signed(control >> 9) / 15.0, _signed(control >> 4) / 15.0)
-		if _beds[base] != _beds[upper]:
+		var road := maxf(_roads[base], _roads[upper])
+		if road > 0.0:
+			# So it is by a road: grass grows on the ground beside it, up to its edge.
+			base = upper if _roads[base] > 0.0 else base
+			upper = base
+			blend = 0.0
+		elif _beds[base] != _beds[upper]:
 			# The bed ends at the water's edge, and what lies beside it begins there.
 			base = upper if _beds[base] == 1 else base
 			upper = base
 			blend = 0.0
-		var to_edge := 2.0 * NO_WATER * (data.get_color(place).b - 0.5)
+		var colour := data.get_color(place)
+		var to_edge := 2.0 * NO_WATER * (colour.b - 0.5)
 		lies[at / 2] = to_edge
 		lies[at / 2 + 1] = causes.dot(_turf[base].lerp(_turf[upper], blend))
 		var grown := lerpf(_grass[base], _grass[upper], blend)
@@ -309,6 +323,9 @@ func _grow(begun: _Begun, z: int) -> void:
 		# vertices this is a slope, which must not reach into it.
 		if not by_water and _is_by_water(wet, side, here) or begun.open and _is_by_hole(heights, side, here):
 			allowed = 0.0
+		var from_road := absf(2.0 * NO_ROAD * (colour.r - 0.5)) * road if road > 0.0 else INF
+		if road > 0.0:
+			allowed *= smoothstep(0.85 * road, road + BESIDE_ROAD, from_road)
 		land[at + 3] = allowed
 		growth[at + 2] = roundi(255.0 * damp)
 		if grown <= 0.0 or allowed <= 0.0:
@@ -316,7 +333,8 @@ func _grow(begun: _Begun, z: int) -> void:
 		var patch := _patches.get_noise_2d(place.x, place.z)
 		var region := _regions.get_noise_2d(place.x, place.z)
 		var tall := smoothstep(0.4, 0.62, 0.8 * patch + 0.45 * region + (0.3 if causes.x > 0.0 else 0.9) * causes.x + 0.08)
-		growth[at + 1] = roundi(255.0 * tall)
+		# Beside a road it is trodden short.
+		growth[at + 1] = roundi(255.0 * tall * (smoothstep(road, road + 3.0, from_road) if road > 0.0 else 1.0))
 		var flowers := smoothstep(0.12, 0.5, _flowers.get_noise_2d(place.x, place.z) + 0.3 * region)
 		growth[at + 3] = roundi(255.0 * flowers)
 

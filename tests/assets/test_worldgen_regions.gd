@@ -95,6 +95,8 @@ func _island() -> bool:
 			# No brooks (test_worldgen_delta.gd has those), but a rill along the row at RILL_Z.
 			"json.dump(water.describe() | {'streams': []}, open(os.path.join(out, 'ground', 'water.json'), 'w'))",
 			"np.save(os.path.join(out, 'ground', 'streams.npy'), np.zeros((0, 5), np.float32))",
+			"json.dump({'roads': []}, open(os.path.join(out, 'ground', 'roads.json'), 'w'))",
+			"np.save(os.path.join(out, 'ground', 'roads.npy'), np.zeros((0, 4), np.float32))",
 			"for name in island.names():",
 			"    drained = np.where(island.grid(name).places()[1] == %f, np.float32(20000), np.float32(0))" % RILL_Z,
 			"    tiles.save(os.path.join(out, 'ground', f'drained_{name}.npy'), drained)",

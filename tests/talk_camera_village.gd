@@ -151,15 +151,27 @@ func _assert_both_faces(name: String) -> void:
 
 ## Watches the camera on the screen until [param done], and returns the most it moved in a
 ## frame, in metres a second, and turned, in degrees a second.
+##
+## On a busy machine some frames take long, and the one after such a frame is short (#395). So a
+## movement goes by the time of its own frame, and the game goes on by one physics step in a frame
+## at most: it gets slower then, and no jump is lost in a long frame.
 func _watch(done: Callable) -> Vector2:
 	var most := Vector2.ZERO
-	var before := get_viewport().get_camera_3d().get_camera_transform()
-	var until := Time.get_ticks_msec() + TIMEOUT * 1000.0
-	while not done.call() and Time.get_ticks_msec() < until:
-		await get_tree().process_frame
-		var now := get_viewport().get_camera_3d().get_camera_transform()
-		var delta := maxf(get_process_delta_time(), 1.0 / 240.0)
+	var steps := Engine.max_physics_steps_per_frame
+	Engine.max_physics_steps_per_frame = 1
+	var before := DrawnFrames.drawn(get_viewport().get_camera_3d())
+	var film := DrawnFrames.of([])
+	add_child(film)
+	film.start()
+	var gone := 0.0
+	while not done.call() and gone < TIMEOUT:
+		await film.noted
+		var now := DrawnFrames.drawn(get_viewport().get_camera_3d())
 		most = most.max(Vector2(before.origin.distance_to(now.origin),
-				rad_to_deg(before.basis.get_rotation_quaternion().angle_to(now.basis.get_rotation_quaternion()))) / delta)
+				rad_to_deg(before.basis.get_rotation_quaternion().angle_to(now.basis.get_rotation_quaternion())))
+				/ maxf(film.seconds[-1], 1.0 / 240.0))
 		before = now
+		gone += film.seconds[-1]
+	film.queue_free()
+	Engine.max_physics_steps_per_frame = steps
 	return most

@@ -26,6 +26,9 @@ that
 - every lake has its bed below its level, no shoals away from its shore (#274), and
   ground above its level all round;
 - the coast is where the coarse map has it;
+- every city and town can be reached by road from every other on its island, or has only a harbour; no road (#382)
+  is steeper along its line than data/world/roads.json allows, or higher or lower than the ground; none runs through
+  a lake, the sea, a settlement or a grove, or in the bed of a river or brook, but where roads.json has a ford or a bridge;
 - the highest peak is within 5% of the coarse map's (#266);
 - every pass of the layout can be walked: no place on its line is as steep as 45
   degrees;
@@ -60,6 +63,7 @@ import check_world  # noqa: E402
 import courses  # noqa: E402
 import grids  # noqa: E402
 import ribbons  # noqa: E402
+import roads  # noqa: E402
 import runoff  # noqa: E402
 import streams  # noqa: E402
 import tiles as tile_files  # noqa: E402
@@ -85,6 +89,12 @@ BANK_LOW = (0.05, 1.5)
 BANK_GAPS, OF_LONG = 7, 0.01  # or this part of them, for a long one
 BY_BROOK = 11.0  # metres from the middle of a brook up to which it shapes the ground
 MEET = 0.03  # metres: how far the levels of two rivers may be off where they meet
+# Metres that the ground may be off from a road in its middle; not by a ford or a bridge, where
+# the ground stays as it is. Its slope is that over so many metres, and may be so much more than the road's own.
+ROAD_OFF, ROAD_SLOPE, ROAD_STEEPER = 0.35, 16.0, 0.05
+BRIDGE_CLEAR, SQUARE = 0.45, 45.0  # metres above the water that a bridge is, at least; and degrees between a road and the water that it crosses
+ROAD_ENDS = 12.0  # metres from the edge of a settlement within which a road to it ends
+GROVE_CLEAR = 25.0  # metres that a road stays away from a grove of fairies
 STEEP = 22.0  # degrees: ground that shows which way it faces
 REPO = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 
@@ -99,6 +109,9 @@ class Ground:
         with open(os.path.join(folder, "ground", "water.json"), encoding="utf-8") as f:
             self.water = json.load(f)
         self.brooks = ribbons.read(os.path.join(folder, "ground"), self.water)
+        self.roads = roads.read(os.path.join(folder, "ground"))
+        with open(os.path.join(folder, "ground", "roads.json"), encoding="utf-8") as f:
+            self.road_facts = json.load(f)
         self.pixel, self.half = self.tiles.pixel, self.tiles.size / 2
         self.grid = grids.Grid(-self.half, -self.half, self.pixel, round(self.tiles.size / self.pixel) + 1)
         self.sea_level = self.facts["sea_level"]
@@ -464,6 +477,122 @@ def check_coast(ground):
         yield f"the coast: {moved} pixels of the coarse map are land and not sea, or sea and not land"
 
 
+def check_roads(ground):
+    yield from check_reach(ground)
+    settlements = {place["id"]: place for place in ground.map["settlements"]}
+    if ground.road_facts["settlements"] != [[place["id"], *place["at"]] for place in ground.map["settlements"]]:
+        yield "the roads: they are of an earlier layout"
+        return
+    # Every metre of running water: x, z, half its width.
+    water = [next(_across(river, 0.0))[:, [X, Z, WIDTH]] for river in ground.water["rivers"]] + [line[:, [streams.X, streams.Z, streams.WIDTH]] for *_, line in ground.brooks]
+    water = np.concatenate(water or [np.zeros((0, 3))])
+    of_water = cKDTree(water[:, :2]) if len(water) else None
+    every_crossing = [cross for road, _ in ground.roads for cross in road["crossings"]]
+    for road, line in ground.roads:
+        name, at = f"road \"{road['from']} - {road['to']}\" ({road['id']})", line[:, :2]
+        step = np.maximum(np.hypot(*np.diff(at, axis=0).T), 1e-6)
+        limit = ground.road_facts["steepest"][road["importance"]]
+        grade = np.abs(np.diff(line[:, roads.HEIGHT])) / step
+        if (grade > limit + 0.002).any():
+            yield f"{name}: it is too steep, {grade.max():.3f}, at {_place(at[grade.argmax()])}: at most {limit:g}"
+        kind = ground.coarse_at(ground.coarse_water, *at.T)
+        built = roads.heights_at(ground.height, ground.grid, *at.T)
+        crossings = road["crossings"]
+        # Those of the roads that it forks into, too.
+        by_water = np.zeros(len(at), bool)
+        for cross in every_crossing:
+            by_water |= np.hypot(*(at - cross["at"]).T) <= cross["span"] / 2 + 8.0
+        if (kind == 2).any() or ((kind == 1) & (built < ground.sea_level) & ~by_water).any():
+            yield f"{name}: it runs through a lake or the sea at {_place(at[(kind == 1) | (kind == 2)][0])}"
+        if road["surface"] != "deer_path":
+            off = np.where(by_water, 0.0, np.abs(built - line[:, roads.HEIGHT]))
+            if (off > ROAD_OFF).any():
+                yield f"{name}: the ground is {off.max():.2f} m off from it at {_place(at[off.argmax()])}, and too far at {int((off > ROAD_OFF).sum())} points"
+            every = max(round(ROAD_SLOPE / roads.STEP), 1)
+            if len(at) > every:
+                slope = np.abs(built[every:] - built[:-every]) / (every * roads.STEP)
+                slope[by_water[every:] | by_water[:-every]] = 0.0
+                if slope.max() > limit + ROAD_STEEPER:
+                    yield f"{name}: its ground is too steep, {slope.max():.2f}, at {_place(at[slope.argmax()])}"
+        if of_water is not None:
+            away, nearest = of_water.query(at)
+            wet = away < water[nearest, 2] / 2
+            for cross in crossings:
+                wet &= np.hypot(*(at - cross["at"]).T) > cross["span"] / 2 + 2.0
+            if wet.any():
+                yield f"{name}: it runs in a river or a brook at {_place(at[wet][0])}, where it has no ford or bridge ({int(wet.sum())} points)"
+        for cross in crossings:
+            where = f"{name}: the {cross['kind']} at {_place(cross['at'])}"
+            if cross["kind"] not in ("ford", "bridge") or cross["width"] <= 0 or not 0 <= cross["direction"] <= 180:
+                yield f"{where} is not known well: {cross}"
+            if cross["kind"] == "bridge" and cross["height"] < cross["level"] + BRIDGE_CLEAR:
+                yield f"{where} is only {cross['height'] - cross['level']:.2f} m above the water"
+            if cross["square"] < SQUARE:
+                yield f"{where} goes over the water at {cross['square']:.0f} degrees"
+            if np.hypot(*(at - cross["at"]).T).min() > roads.STEP or of_water is None or of_water.query(cross["at"])[0] > 2.0:
+                yield f"{where} is not where the road crosses water"
+        for end, point in ((road["from"], at[:1]), (road["to"], at[-1:])):
+            if end in settlements and not roads.is_in(settlements[end], point, ROAD_ENDS)[0]:
+                yield f"{name}: it does not come to {settlements[end]['name']}, but ends at {_place(point[0])}"
+        # But where it comes to one over the river at its edge.
+        over = np.zeros(len(at), bool)
+        for cross in crossings:
+            over |= np.hypot(*(at - cross["at"]).T) <= cross["span"] / 2 + roads.TO_RIVER + 2.0
+        for place in settlements.values():
+            fairies = place["kind"] == "grove" and "fairy" in place["people"]
+            if roads.is_in(place, at, GROVE_CLEAR if fairies else -1.0 if "radius" in place else 0.0)[1:-1][~over[1:-1]].any():
+                yield f"{name}: it runs through {place['name']}"
+
+
+def _place(at):
+    return f"({at[0]:.0f}, {at[1]:.0f})"
+
+
+def check_reach(ground):
+    """Whether every city and town can be reached by road from the others on its land mass."""
+    masses, _ = ndimage.label(ground.coarse_water != 1)
+    joined = {}
+
+    def first_of(name):
+        while joined.setdefault(name, name) != name:
+            name = joined[name]
+        return name
+
+    for road, _ in ground.roads:
+        joined[first_of(road["from"])] = first_of(road["to"])
+    towns = [place for place in ground.map["settlements"] if place["kind"] in ("city", "town")]
+    of_mass = {}
+    for place in towns:
+        x, z = (np.array([v], float) for v in place["at"])
+        of_mass.setdefault(int(ground.coarse_at(masses, x, z)[0]), []).append(place["id"])
+    main = max(of_mass.values(), key=len, default=[])
+    for ids in of_mass.values():
+        groups = {}
+        for name in ids:
+            groups.setdefault(first_of(name), []).append(name)
+        for group in sorted(groups.values(), key=len)[:-1]:
+            yield f"the roads: none goes from {', '.join(group)} to the other towns of the same land"
+        for name in ids:
+            if (ids is not main) != (name in ground.road_facts["by_ship"]):
+                yield f"the roads: {name} is {'not ' if ids is not main else ''}reached only by ship"
+
+
+def describe_roads(ground):
+    """What is worth knowing of the roads."""
+    for importance in roads.IMPORTANCE:
+        found = [(road, line) for road, line in ground.roads if road["importance"] == importance]
+        if not found:
+            continue
+        surfaces = {surface: sum(road["length"] for road, _ in found if road["surface"] == surface) / 1000 for surface in roads.SURFACES}
+        steepest = max(float((np.abs(np.diff(line[:, roads.HEIGHT])) / np.maximum(np.hypot(*np.diff(line[:, :2], axis=0).T), 1e-6)).max()) for _, line in found)
+        crossings = [cross for road, _ in found for cross in road["crossings"]]
+        kinds = ", ".join(f"{sum(1 for cross in crossings if (cross['kind'], cross['over']) == (kind, over))} {kind}s over {over}s" for kind in ("ford", "bridge") for over in ("river", "brook"))
+        yield (f"Roads, {importance}: {sum(surfaces.values()):.1f} km ({', '.join(f'{km:.1f} km {surface}' for surface, km in surfaces.items() if km)}), "
+               f"at most {100 * steepest:.0f}% steep; {kinds}.")
+    if ground.road_facts["by_ship"]:
+        yield f"Reached only by ship: {', '.join(ground.road_facts['by_ship'])}."
+
+
 def check_peak(ground):
     peak, coarse = float(ground.height.max()), float(ground.coarse_height.max())
     if abs(peak / coarse - 1) > PEAK_OFF:
@@ -513,6 +642,7 @@ def describe(ground, crop, share):
                f"{points[-1, WIDTH]:.1f} m and {points[-1, DEPTH]:.1f} m at its end; {river['length'] / straight:.2f} times as long as a straight line.")
     if ground.brooks:
         yield from describe_streams(ground)
+    yield from describe_roads(ground)
     for name, points, wide, _ in ship_channels(ground):
         along = np.hypot(*np.diff(points[:, :2], axis=0).T).sum()
         yield f"River \"{name}\": ships have a channel {SHIP_DEPTH:g} m deep and at least {wide.min():.0f} m wide, over {along / 1000:.1f} km."
@@ -539,14 +669,14 @@ def main():
     if np.isnan(ground.height).any():
         problems.append("the rest is checked only when every tile is built")
     else:
-        problems += [problem for check in (check_rivers, check_ships, check_meetings, check_streams, check_fixed_points, check_lakes, check_coast, check_peak, check_passes) for problem in check(ground)]
+        problems += [problem for check in (check_rivers, check_ships, check_meetings, check_streams, check_fixed_points, check_lakes, check_coast, check_roads, check_peak, check_passes) for problem in check(ground)]
         share = crop_walkable(ground, args.crop)
         if share is not None and share < CROP_WALKABLE:
             problems.append(f"the mountains: {100 * share:.1f}% of the square can be walked, not {100 * CROP_WALKABLE:.0f}%")
         print("\n".join(describe(ground, args.crop, share)))
     for problem in problems:
         print(f"{PROG}: {problem}", file=sys.stderr)
-    print(f"{PROG}: {'FAILED' if problems else 'PASSED'}: {len(ground.tiles.names())} tiles, {len(ground.map['rivers'])} rivers, {len(ground.brooks)} brooks, "
+    print(f"{PROG}: {'FAILED' if problems else 'PASSED'}: {len(ground.tiles.names())} tiles, {len(ground.map['rivers'])} rivers, {len(ground.brooks)} brooks, {len(ground.roads)} roads, "
           f"{len(ground.map['lakes'])} lakes, {len(problems)} problems")
     return 1 if problems else 0
 

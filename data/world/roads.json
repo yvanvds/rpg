@@ -1,0 +1,20 @@
+{
+	"_comment": "The roads (tools/worldgen/roads.py; docs/design/world-building.md, \"The roads\"). Which roads must or must not be there is in layout.json, under \"roads\". detour: how many times longer than the direct way one may have to go between two neighbours before a road is laid there. through: what a metre costs in each biome, against grassland. slope: the tangent at which a metre costs twice as much, along the road and across it. steepest: the most that a road rises along its line, as a tangent. width: metres, of each surface. cobbled: how far a road is paved from a city of humans, in metres, if it goes to the next town. ford: up to how wide and how deep a river can be waded through.",
+	"detour": 1.45,
+	"through": {
+		"grassland": 1.0, "plains": 0.95, "heath": 1.1, "forest": 1.35, "desert": 1.25,
+		"rock": 1.8, "snow": 2.6, "marsh": 2.2
+	},
+	"slope": {"along": 0.055, "across": 0.28},
+	"steepest": {"main": 0.12, "lesser": 0.15, "track": 0.22, "path": 0.35},
+	"width": {
+		"cobbles": {"main": 5.4, "lesser": 4.4},
+		"earth": {"main": 5.0, "lesser": 3.8},
+		"trail": {"main": 2.4, "lesser": 2.0},
+		"track": {"track": 2.3},
+		"deer_path": {"path": 1.6}
+	},
+	"gnome_width": 0.78,
+	"cobbled": 2200.0,
+	"ford": {"main": [3.0, 0.4], "lesser": [9.0, 0.75], "track": [12.0, 0.8], "path": [6.0, 0.6]}
+}

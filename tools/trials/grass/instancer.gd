@@ -40,6 +40,8 @@ func _run() -> void:
 	var out: String = OS.get_cmdline_user_args()[0]
 	var walk: Node3D = load("res://scenes/debug/world_walk.tscn").instantiate()
 	walk.read_arguments = false
+	# The same in every run.
+	walk.wind_strength = Wind.FAIR
 	walk.with_grass = true
 	root.add_child(walk)
 	root.size = Vector2i(1920, 1080)

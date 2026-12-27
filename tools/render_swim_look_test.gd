@@ -97,6 +97,8 @@ func _render(body: String, view: String) -> void:
 	DirAccess.make_dir_recursive_absolute(folder)
 	var walk: Node3D = load(SCENE).instantiate()
 	walk.read_arguments = false
+	# The same in every run.
+	walk.wind_strength = Wind.FAIR
 	(walk.get_node(^"%Player") as Player).capture_mouse = false
 	root.add_child(walk)
 	if not walk.problem.is_empty():

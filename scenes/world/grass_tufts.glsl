@@ -31,6 +31,7 @@ layout(set = 0, binding = 0, std140) uniform Field {
 	vec4 green;
 	// The same where the land is dry.
 	vec4 dry;
+	// In .w how hard the wind blows on between its gusts, 0 for as in a fair and a strong one.
 	vec4 cool;
 	vec4 warm;
 	// Where the ground has turf: how much of each noise, and which of its fields; from where on is
@@ -259,8 +260,9 @@ vec2 bent(vec2 place, float height, float gives) {
 	vec2 way = field.wind.xy;
 	vec2 blown = place - way * field.wind.z * field.eye.w;
 	float gust = noise_at(turned_by(blown, 0.5) * vec2(1.0, 0.6) / 130.0).z + 0.45 * noise_at(turned_by(blown, 1.1) / 47.0).x;
-	gust = smoothstep(-0.6, 2.0, gust);
-	vec2 bend = way * (0.1 + field.wind.w * gust) * gives;
+	// In a storm it hardly drops between the gusts.
+	gust = smoothstep(-0.6, 2.0, gust + field.cool.w);
+	vec2 bend = way * field.wind.w * (0.16 + gust) * gives;
 	vec2 aside = place - field.feet.xz;
 	float pressed = 1.0 - smoothstep(0.15, 1.0, length(aside) / field.feet.w);
 	pressed *= 1.0 - smoothstep(0.3, 0.6, abs(height - field.feet.y));

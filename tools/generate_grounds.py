@@ -205,6 +205,12 @@ SCANS = {
         "cfcf5e2a2b3a03063a8b5d1bbaf6295a020008f023fde87f7df4969f7c1f0d85",
         "6475e8661acdb834c4c2f762338b2505471b0ceae78ad73080f18591094c3049",
     ]),
+    "cobblestone_floor_001": (2.4, "Rob Tuytel", [
+        "cb290db525b86cb9ce398fc42b5547ee79943b68fa2e35c9cf2c4ad3abd3f3bc",
+        "f4a33714608a5ebf0895084a3821d64619f3e565f8840716177cd5be9655f50b",
+        "933b01765a5eb4851ce00eec7d657e005a89a0e5d45ab562cac999f36b16875a",
+        "e4b821435c92f50438c6aeb82b580abf6ce05f3e07e3d02820d94baeb0bb70c2",
+    ]),
     "Ground055L": (3, "Lennart Demes", ["de1bd38a9dcc7f1fa5275a457a163e505ac13592d58fe37829033341ddee6686"]),
     "ScatteredLeaves009": (1.7, "Lennart Demes", ["20e163a34c3d263d60329ee21f58c746dfff315afe26c94d57e31e536a1cb0dd"]),
     "Ground037": (2.1, "Lennart Demes", ["defa9f880ec692eb3ef5435fd7bc7b8721c0d577f7824ea18ac68537f01ab65b"]),
@@ -290,6 +296,8 @@ LOOKS = {
                 own=0.15, fine=0.7, shapes=0.08, size=0.06, stains=0.2, even=0.2, hollows=0.3, normal=2.2, rough=(0.55, 0.75)),
     "sand_coarse": dict(scan="low_tide_rocks", colours=[(92, 74, 52), (146, 124, 92), (168, 146, 112), (208, 190, 158)],
                         own=0.35, fine=0.8, shapes=0.10, size=0.03, stains=0.12, even=0.12, hollows=0.3, normal=1.2, rough=(0.95, 0.75)),
+    "cobbles": dict(scan="cobblestone_floor_001", colours=[(58, 52, 44), (112, 104, 92), (146, 137, 122), (186, 176, 158)],
+                    own=0.6, fine=0.4, shapes=0.14, size=0.09, stains=0.4, normal=1.2, rough=(0.95, 0.65)),
 }
 
 

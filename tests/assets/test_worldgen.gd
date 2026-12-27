@@ -72,6 +72,7 @@ func _settle(layout: Dictionary) -> void:
 		_settlement("dell", [-450, -100], {"kind": "grove", "people": ["fairy"], "others": []}),
 	]
 	layout.settlements[0].erase("radius")
+	layout.roads = [{"between": ["bigton", "village"], "through": [[100, 0]]}, {"between": ["ring"], "never": true}]
 
 
 ## Writes [param layout] and builds it into the directory [param out];
@@ -556,11 +557,32 @@ func test_a_bad_layout_fails_and_names_the_feature() -> void:
 				"settlement \"village\": it needs either a \"radius\" or an \"outline\""],
 		"a city beside its outline": [func(l: Dictionary) -> void: l.settlements[0].at = [200, -100],
 				"settlement \"bigton\": its \"at\" must lie inside its \"outline\""],
+		"roads that are no list": [func(l: Dictionary) -> void: l.roads = {}, "world: \"roads\" must be a list"],
+		"a road to nowhere": [func(l: Dictionary) -> void: l.roads[0].between[1] = "atlantis",
+				"road \"bigton - atlantis\": there is no settlement \"atlantis\""],
+		"a road with one end": [func(l: Dictionary) -> void: l.roads[0].between = ["bigton"],
+				"road \"bigton\": \"between\" must be the ids of two settlements, or of one that \"never\" has a road"],
+		"a road from a town to itself": [func(l: Dictionary) -> void: l.roads[0].between = ["bigton", "bigton"],
+				"road \"bigton - bigton\": \"between\" must be the ids of two settlements"],
+		"a road twice": [func(l: Dictionary) -> void: l.roads.append({"between": ["village", "bigton"]}),
+				"road \"village - bigton\": it is there twice"],
+		"a road to the fairies": [func(l: Dictionary) -> void: l.roads[0].between[1] = "dell",
+				"road \"bigton - dell\": no road goes to a grove of fairies"],
+		"a road to where none goes": [func(l: Dictionary) -> void: l.roads[0].between[1] = "ring",
+				"road \"bigton - ring\": no road goes to one of them, by another entry"],
+		"a road that is not there, through a point": [func(l: Dictionary) -> void: l.roads[0].never = true,
+				"road \"bigton - village\": a road that is \"never\" there goes \"through\" nothing"],
+		"a road through the sky": [func(l: Dictionary) -> void: l.roads[0].through = [[1, 2, 3]],
+				"road \"bigton - village\": \"through\" must be a list of points [x, z]"],
+		"a road outside the world": [func(l: Dictionary) -> void: l.roads[0].through = [[5000, 0]],
+				"road \"bigton - village\": (5000, 0) is outside the world"],
 	}
 	for case: String in cases:
 		var layout := _small(cases[case][2] if cases[case].size() > 2 else SMALL)
-		if "settlement" in cases[case][1]:
+		if "settlement" in cases[case][1] or cases[case][1].begins_with("road "):
 			_settle(layout)
+		if not cases[case][1].begins_with("road "):
+			layout.erase("roads")
 		cases[case][0].call(layout)
 		var result := _build_layout(layout, "bad")
 		assert_eq(result[0], 1, "%s fails: %s" % [case, result[1]])

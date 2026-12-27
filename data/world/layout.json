@@ -782,5 +782,15 @@
 			"people": ["fairy"], "others": [],
 			"why": "A clearing in the eastern Elderwood, near the spring of Elder Beck."
 		}
+	],
+	"roads": [
+		{
+			"between": ["mossbrook", "passfoot"], "through": [[-900, 600], [-1000, 1300]],
+			"about": "Mossbrook's road over the South Pass, by which the village trades with the Goldmead and Gearhaven."
+		},
+		{
+			"between": ["hollowheart"], "never": true,
+			"about": "No road ever went to the middle of the Elderwood."
+		}
 	]
 }

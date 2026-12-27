@@ -107,6 +107,7 @@ const SUN_IDS: Array[String] = ["shadows"]
 const VIEWPORT_IDS: Array[String] = ["render_scale", "upscaler", "msaa", "screen_aa", "lod", "shadows"]
 const RENDERER_IDS: Array[String] = ["gi", "gi_quality", "ssao", "ssil", "ssr", "contact_shadows",
 	"volumetric_fog", "skin_light", "skin_detail", "msaa", "shadows"]
+const LOOSE_IDS: Array[String] = ["glints", "drift", "reduce_motion"]
 
 ## Where a light or viewport keeps the values its scene gave it.
 const AUTHORED := &"graphics_authored"
@@ -147,6 +148,12 @@ func apply(ids: Array[String]) -> void:
 	if "lod" in ids:
 		for node in get_tree().get_nodes_in_group(GrassField.GROUP):
 			_apply_grass(node)
+	if "tracks" in ids:
+		for node in get_tree().get_nodes_in_group(GroundTracks.GROUP):
+			_apply_tracks(node)
+	if _any(ids, LOOSE_IDS):
+		for node in get_tree().get_nodes_in_group(LooseGround.GROUP):
+			_apply_loose(node)
 	if _any(ids, VIEWPORT_IDS):
 		apply_viewport(root)
 		for node in get_tree().get_nodes_in_group(VIEWPORT_GROUP):
@@ -206,6 +213,18 @@ func _apply_grass(field: GrassField) -> void:
 	field.quality = settings.get_value("lod")
 
 
+## Whether feet leave prints, how fine those are and how far away they end.
+func _apply_tracks(tracks: GroundTracks) -> void:
+	tracks.quality = settings.get_value("tracks")
+
+
+## Whether snow and sand glint, and how much of them the wind blows: none for who wants less motion.
+func _apply_loose(loose: LooseGround) -> void:
+	loose.glints = settings.get_value("glints")
+	loose.quality = settings.get_value("drift")
+	loose.still = settings.get_value("reduce_motion")
+
+
 func _on_node_added(node: Node) -> void:
 	if node is WorldEnvironment or node is Camera3D:
 		apply_environment(node.environment)
@@ -220,6 +239,10 @@ func _on_node_added(node: Node) -> void:
 		_apply_underwater(node)
 	elif node is GrassField:
 		_apply_grass(node)
+	elif node is GroundTracks:
+		_apply_tracks(node)
+	elif node is LooseGround:
+		_apply_loose(node)
 	elif node is VoxelGI:
 		node.visible = settings.get_value("gi") == SettingsCatalog.VOXEL_GI
 	elif node is MeshInstance3D:

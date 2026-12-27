@@ -142,6 +142,7 @@ func _ready() -> void:
 	if clock != null:
 		clock.hour_changed.connect(_on_hour_changed)
 	PlayerSave.register(player)
+	add_child(Wind.new())  # In the leaves of the trees.
 	var save_system := _save_system()
 	if save_system != null:
 		save_system.register_section("pickups", save_pickups, load_pickups)

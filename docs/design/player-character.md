@@ -484,7 +484,7 @@ not built yet**: what is, is named below.
 
 - **Poses are layered.** A clip is the base, and code puts the gaze, the hands and the
   lean on top of it, so a character can look at someone while it walks or works. Today
-  code lays the [gaze](#the-gaze), the grip on a held weapon
+  code lays the [gaze](#the-gaze), [the feet on the ground](#feet-on-the-ground), the grip on a held weapon
   ([`weapon_hold.gd`](../../scripts/characters/weapon_hold.gd)) and the fit of the
   feet to the ground ([`toe_ground.gd`](../../scripts/characters/toe_ground.gd)) over
   the clips, and tips the body of a [swimmer](#swimming).
@@ -492,12 +492,29 @@ not built yet**: what is, is named below.
   moments, so that no two do the same thing at once. No habit needs an LLM call
   ([Idle behaviour needs no LLM](npcs.md#idle-behaviour-needs-no-llm)).
 - **Hands and feet meet what they touch**: a hand lies on the wall or the tool, and a
-  foot stands on the step or the slope. Today the feet only keep pace with flat ground
-  and stay out of it (see "Animation" above).
+  foot stands on the step or the slope. The feet do
+  ([Feet on the ground](#feet-on-the-ground)); the hands don't yet.
 - **Sources of clips**: besides the CC0 clip library, others may be used when their
   licence allows redistribution, such as MIT (Microsoft Rocketbox, for example) or
   CC-BY with a credit. Check each one's licence on its own page first, and follow
   [the licensing rules](../../CLAUDE.md#asset-licensing).
+
+### Feet on the ground
+
+The feet of the player and of every NPC, on both rigs, stand on the ground that is under them, on slopes and
+steps too (#392; [`foot_ground.gd`](../../scripts/characters/foot_ground.gd)). The clips are made for a flat floor at the
+bottom of the collision shape, and that touches a slope at its side, so the body used to hover up to 20 cm above it. **The owner approved
+the look** on 2026-12-27, from films.
+
+- **The body comes down** to the ground under its middle.
+- **Each foot is as high above the ground under it as the clip has it above a flat floor**, and lies along the slope;
+  the thigh and the shin turn for that. Seen from above the foot stays where the clip has it, so strides and
+  [prints](world-building.md#tracks-in-snow-and-sand) are as they were.
+- **The hips come down a little more** where a leg that stands is too short for its foot, as in a wide step downhill.
+- **A step in the ground is followed in about a tenth of a second**, a slope at once. What is more than 45 cm higher or lower
+  is not ground to put a foot on, but a table or the floor below an edge.
+- **Only what is seen moves**, not the collision. In the air and in the water it does nothing.
+- **Not there yet**: the upper body does not lean into a slope.
 
 ### The gaze
 

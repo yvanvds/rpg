@@ -246,6 +246,8 @@ func _take(view: String, settings: String) -> void:
 func _open_land() -> bool:
 	_walk = load(WALK).instantiate()
 	_walk.read_arguments = false
+	# The same in every run.
+	_walk.wind_strength = Wind.FAIR
 	_walk.start = PLACE
 	_walk.look = 0.0
 	_walk.with_grass = true
@@ -314,7 +316,7 @@ func _open_land() -> bool:
 		await physics_frame
 	for player: AnimationPlayer in _walk.find_children("*", "AnimationPlayer", true, false):
 		player.pause()
-	_walk.grass.wind_blows = false
+	_walk.wind.blows = false
 	return true
 
 

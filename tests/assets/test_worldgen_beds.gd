@@ -34,6 +34,8 @@ def world(name, height, biome=lambda x, z: 0 * x + 2, river=None, brooks=(), lak
     json.dump({'river_columns': courses.COLUMNS, 'rivers': [known | {'points': river.tolist()}] if river is not None else [],
                'lakes': [{'id': 'lake', 'level': lake}] if lake is not None else [], 'streams': lines}, open(os.path.join(folder, 'ground', 'water.json'), 'w'))
     np.save(os.path.join(folder, 'ground', 'streams.npy'), np.concatenate([*brooks, np.zeros((0, len(streams.COLUMNS)))]).astype(np.float32))
+    np.save(os.path.join(folder, 'ground', 'roads.npy'), np.zeros((0, 4), np.float32))
+    json.dump({'roads': []}, open(os.path.join(folder, 'ground', 'roads.json'), 'w'))
     ground = tiles.Tiles(os.path.join(folder, 'ground'), SIZE, 512.0, 2.0)
     for tile in ground.names():
         x, z = ground.grid(tile).places()

@@ -17,7 +17,9 @@
 // - Wind: each card sways along wind_direction, its tip more than its stem
 //   (1 - UV.y), with a phase from its world position. MODEL_MATRIX includes
 //   a MultiMesh instance's transform, so every copy Scatter draws
-//   (scripts/world/scatter.gd) sways in its own phase.
+//   (scripts/world/scatter.gd) sways in its own phase. wind_strength is
+//   that of a fair wind; wind_bends, from scripts/world/wind.gd, makes it
+//   more or less.
 //
 // The wind wave, the two-faced normal and the mip clamp that keeps distant
 // cards from thinning out are from Cosmo Tree Gen's leaves.gdshader
@@ -47,6 +49,8 @@ uniform float wind_strength : hint_range(0.0, 1.0, 0.01) = 0.1;
 uniform float wind_speed : hint_range(0.0, 10.0, 0.01) = 1.0;
 uniform float wind_phase_scale : hint_range(0.0, 10.0, 0.01) = 2.0;
 
+global uniform float wind_bends;
+
 float wind_wave(float t, float phase) {
 	return 0.5 * sin(t + phase) + 0.3 * sin(2.0 * t + 1.3 * phase) + 0.2 * sin(5.0 * t + 1.5 * phase);
 }
@@ -54,7 +58,7 @@ float wind_wave(float t, float phase) {
 void vertex() {
 	vec3 world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float phase = dot(world_position, vec3(1.0, 0.7, 1.3)) * wind_phase_scale;
-	float sway = (1.0 - UV.y) * wind_strength * wind_wave(TIME * wind_speed, phase);
+	float sway = (1.0 - UV.y) * wind_strength * wind_bends * wind_wave(TIME * wind_speed, phase);
 	VERTEX += normalize(wind_direction * mat3(MODEL_MATRIX)) * sway;
 }
 

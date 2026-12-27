@@ -3,7 +3,7 @@ format is described in docs/design/world-building.md ("The layout spec").
 
 It is standard library only. Every problem is one line that names the feature
 or fixed point it is in; load() raises them all at once, as a LayoutError.
-What the settlements must be is in settlements.py.
+What the settlements must be is in settlements.py, and the roads in road_plan.py.
 """
 
 import json
@@ -29,7 +29,7 @@ OPTIONAL = {"river": {"course": "course", "valley": "positive", "ships_from": "p
 AREAS = ("coast", "hills", "flatland", "desert", "forest", "marsh", "lake")
 WORLD_FIELDS = {"size": "positive", "sea_level": "number", "seed": "integer", "rock_above": "number",
                 "snow_above": "number", "fixed_points": "list", "features": "list"}
-WORLD_OPTIONAL = {"settlements": "list"}
+WORLD_OPTIONAL = {"settlements": "list", "roads": "list"}
 ID = re.compile(r"[a-z][a-z0-9_]*")
 # The points a line, an outline and a course have at least.
 LEAST = {"line": 2, "outline": 3, "course": 2}
@@ -177,6 +177,9 @@ def check(layout):
     if not problems:
         import settlements  # here, because it uses the checks of this module
         settlements.check(layout, problems)
+    if not problems:
+        import road_plan
+        road_plan.check(layout, problems)
     return problems
 
 

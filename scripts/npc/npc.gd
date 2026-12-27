@@ -207,12 +207,14 @@ func _ready() -> void:
 		face_life = FaceLife.new(CharacterFace.of(model), hash(npc_id + " face"))
 		# Not everyone at the same moment.
 		_look_round_in = fposmod(hash(npc_id) * 0.001, LOOK_ROUND_SEC)
+	FootGround.put_on(model, self)
 	_skeleton = Gaze.skeleton_of(model)
 	_animation_player = CharacterAnimations.find_player(model)
 	_body_speed_scale = CharacterAppearance.speed_scale(model)
 	nameplate.setup(display_name(), str(sheet.get("role", "")))
 	agent.max_speed = body_walk_speed()
 	agent.velocity_computed.connect(func(v: Vector3) -> void: _safe_velocity = v)
+	add_to_group(Footfalls.GROUP)
 	_play(&"idle")
 
 
