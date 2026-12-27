@@ -15,7 +15,8 @@ one is a bed and the other what lies on the bank, and the colour's blue says how
 edge, so that the shader can draw a brook that is narrower than a pixel here. So it is with a road
 (#382; roads.py): the red says how far its middle is. The ground's shader
 is told how damp a place is, how much loose soil and leaves gathered there, and how many stones, so
-that it mixes by the same causes. The parts of the forests (#424; forest_parts.py) do as the causes do, each where it lies.
+that it mixes by the same causes. The parts of the forests (#424; forest_parts.py) do as the causes do, each where it lies,
+and so do the glades in them (#423; glades.py).
 
 What is painted at a place depends on that place only, never on the region.
 """
@@ -30,6 +31,7 @@ import beds
 import causes
 import courses
 import forest_parts
+import glades
 import grids
 import ribbons
 import roads
@@ -98,7 +100,7 @@ class Drained(tiles.Tiles):
 
 class Painter:
     def __init__(self, folder, with_parts=False):
-        """Of the world that is built in [folder]; [with_parts] of its forests, if build_trees.py has laid them out."""
+        """Of the world that is built in [folder]; [with_parts] of its forests and their glades, if build_trees.py has laid them out."""
         with open(os.path.join(folder, "map.json"), encoding="utf-8") as f:
             facts = json.load(f)
         with open(os.path.join(folder, "ground", "water.json"), encoding="utf-8") as f:
@@ -108,9 +110,9 @@ class Painter:
         biome = np.load(os.path.join(folder, "biome.npy"))
         self.biomes = facts["biomes"]
         self.settings = causes.read_settings(GROUNDS)
-        self.parts = None
+        self.parts, self.glades = None, None
         if with_parts:
-            self.go_by(forest_parts.read(folder))
+            self.go_by(forest_parts.read(folder), glades.read(folder))
         # The share of each biome in the land round a place, as if the sea and the lakes were land too.
         shares = {name: biome == number for number, name in enumerate(self.biomes) if name in self.settings["biomes"]}
         missing = set(self.biomes) - set(shares) - {"sea", "lake"}
@@ -149,18 +151,23 @@ class Painter:
             here = (biome == self.biomes.index("lake")) & (features == numbers[lake["id"]])
             self.lake_level[ndimage.binary_dilation(here, iterations=LAKE_NEAR)] = lake["level"]
 
-    def go_by(self, parts):
-        """Has the [parts] of the forests decide too on what lies there; None for none."""
-        self.parts = parts
-        if parts is not None:
-            self.settings["causes"].update(parts.as_causes())
+    def go_by(self, parts, opened=None):
+        """Has the [parts] of the forests decide too on what lies there, and the glades [opened] in them; None for none."""
+        self.parts, self.glades = parts, opened
+        for some in (parts, opened):
+            if some is not None:
+                self.settings["causes"].update(some.as_causes())
 
     def causes_at(self, grid, height):
         """What decides at each place of [grid]: name -> how much, 0 to 1; the causes, and the parts of the forests up to the edge of the
         wood. [height] goes on [margin] metres on every side."""
         there = self.causes.at(grid, height)
         if self.parts is not None:
-            there.update({name: much * self._wood(grid) for name, much in self.parts.on(grid).items()})
+            in_glades = self.glades.on(grid) if self.glades is not None else {}
+            # In a glade it is that which decides, and no longer the part.
+            closed = 1.0 - sum(in_glades.values()) if in_glades else 1.0
+            there.update({name: much * closed * self._wood(grid) for name, much in self.parts.on(grid).items()})
+            there.update(in_glades)
         return there
 
     def _coarse_at(self, layer, x, z, order=1):

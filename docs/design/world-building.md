@@ -1382,13 +1382,13 @@ under `xvfb-run`, without `--headless`. `tools/render_grounds.gd` [takes the pic
 
 ### The trees
 
-Since #408 trees stand on the continent, placed by data: **214,000 in the Elderwood**, and 101,000 bushes and saplings below them. They were made in one piece first, some 500 × 500 m round the path from
+Since #408 trees stand on the continent, placed by data: **212,000 in the Elderwood**, and 103,000 bushes and saplings below them. They were made in one piece first, some 500 × 500 m round the path from
 Mossbrook to the Old Grove, and the owner approved that on 2026-12-27 (dense enough, the mix and the groups right, good from afar, and then the shade by day and at dusk) and
 asked for the rest in the same way. Since #424 they go by [the parts of the forest](#the-parts-of-a-forest). For such a first piece of the next forest, give it `"only"` in the data: the outline of the piece.
 
 ```sh
 tools/worldgen/build_trees.py    # after build_ground.py: 65 to 100 s for the Elderwood (2026-12-27, with other work going on)
-tools/worldgen/build_regions.py  # and then this, when its parts are new: the ground is painted by them
+tools/worldgen/build_regions.py  # and then this, when its parts or its glades are new: the ground is painted by them
 ```
 
 It writes `world_build/trees/` and [`world_build/parts/`](#the-parts-of-a-forest), which are output, as the ground is. After another ground, run it again: the walk says so when the trees are of an earlier one.
@@ -1407,12 +1407,13 @@ outline there says which land is its own.
   - `kinds`, with how common each is. The hollow oak is a find: 47 in the whole forest;
   - `apart`: how near two of the layer may stand, as a share of their crowns;
   - `stands`: how wide the noise is by which one family (oak, beech, birch) is strongest, and how strongly: that makes the groups of one kind, with the odd one out;
-  - `glades`: how wide the clearings are, and on which share of the land; `groups`: how wide the groups in which this layer stands are, on which share of the land, and how many stand outside them;
+  - `thin`: how wide the places are where this layer is missing, and on which share of the land (what grows below it fills them; the open places are [the glades](#the-glades)); `groups`: how wide the groups in which this layer stands are, on which share of the land, and how many stand outside them;
   - `more`: by which causes there are more, and `kin`: how strongly the young ones are of the family of the old tree beside them.
 - **`grounds`**: how many trees each painted [ground](#the-grounds-regions) bears, and **`steep`**: from how many degrees on there are fewer, and from where on none.
 
 - **`ivy`**: which kinds become the kind with ivy (`on`), on which share of them, and in patches as `groups` has it. It moves no tree.
 - **`parts`**: where the forest is otherwise, and how: [the parts of a forest](#the-parts-of-a-forest). What they don't say is as the layers above have it.
+- **`glades`**: its open places: [the glades](#the-glades).
 
 **None stands** in or right by a river, a brook or a lake, on a road, in a settlement, within 16 m of the mouth of a cave, or on a steep wall. Two trunks always leave room to walk through.
 
@@ -1451,7 +1452,7 @@ An RTX 4050 Laptop, estimated as 1.8 times slower and not measured, would need 1
 
 #### To look at it and to test it
 
-Walk there with `godot --path . scenes/debug/world_walk.tscn -- --at -1163,-858 --look 10`: on the path into the wood. From the hill at `-1150,-1420` (`--look 180`) one looks out over it, and
+Walk there with `godot --path . scenes/debug/world_walk.tscn -- --at -1163,-858 --look 10`: on the path into the wood. From the hill at `-1150,-1420` (`--look 180`) one looks out over it, out of a glade that was put there for that (#423), and
 `old_grove`, `hollowheart`, `elder_cradle` and `kilncote` lie in it.
 
 [`tools/render_forest.gd`](../../tools/render_forest.gd) takes pictures and films in it, with the player who walks, and measures what the trees cost (`--time 1`). A view is one of its own, or `x,z,degrees`:
@@ -1478,11 +1479,12 @@ part of the Elderwood is like is in [The nature of the continent](nature.md#the-
 | `share` | its share of the forest, against that of the others |
 | `likes` | what land it likes, and how much: any of [the causes](#the-land-decides), and `level`, `by_water` and `by_road`. Below 0 it keeps away from it |
 | `at` | places where it lies whatever the land is like, each `[x, z, metres]` |
-| `layers` | what is other in each of the forest's [layers](#what-grows-where): times its `share` and its `apart`, its `kinds`, `groups` (the share of the land with groups, and how many stand outside them), `glades`, and how much `larger` its trees are |
+| `layers` | what is other in each of the forest's [layers](#what-grows-where): times its `share` and its `apart`, its `kinds`, `groups` (the share of the land with groups, and how many stand outside them), `thin` (the share where it is missing), and how much `larger` its trees are |
 | `ivy` | times how many trees have it, and its `groups` |
 | `plants` | the small plants, each with what is other than in [`undergrowth.json`](../../data/world/undergrowth.json): `each`, `cover`, `strays`, `over`, `wood`, and how much `larger` they are |
 | `ground` | what it does to the ground: the same as [a cause](#the-land-decides), so `favours`, `damp`, `loose`, `stones`. The grass follows |
 | `bears` | how many trees a ground bears there, where that is other than `grounds` says |
+| `glades` | which kinds of [glades](#the-glades) it has, and how many of each in a square kilometre |
 
 **What a part does not name doesn't grow in it**: a layer with `kinds` has only those, and of the small plants only those that it lists. A layer that all parts but one leave at nothing, as `briars`, is that part's own.
 
@@ -1499,7 +1501,7 @@ places the trees, and writes `world_build/parts/`:
 
 - in the game, `trees.parts` ([`ForestParts`](../../scripts/world/forest_parts.gd)): `at(place)` is the id of the part there, such as `"beech_halls"`, or `""` outside the forests, and `forest_of(number_at(x, z))` the forest;
 - in Python, `forest_parts.read(folder)`: `at(forest, x, z)` gives numbers, and `number(forest, part)` which is which;
-- in a shader that has `GrassMap.gathers`, its fourth byte is the number, each 2 m; `ForestParts.settings_of(number)` is what the data says of it.
+- in a shader that has `GrassMap.gathers`, its fourth byte is the number, each 2 m, or in a glade that of its kind, which are higher; `ForestParts.settings_of(number)` is what the data says of it.
 
 **One gets through all of them.** Brambles are the only ones in one's way: they stand at least so far apart that the player fits between any two, so one winds one's way through. None is on [a road](#the-roads), and their part keeps away from roads.
 
@@ -1528,6 +1530,52 @@ wet hollows `-460,-2188` (0), bramble wilderness `-1816,-1624` (0) and the ancie
 [`tests/test_undergrowth.gd`](../../tests/test_undergrowth.gd) does the same for the small plants, [`tests/test_tree_field.gd`](../../tests/test_tree_field.gd) walks between brambles, and
 [`tests/test_forest_parts.gd`](../../tests/test_forest_parts.gd) asks which part is where.
 
+### The glades
+
+A forest has open places (#423): **grass and flowers under the sky, and no tree of any layer but one that is meant to stand there**. The Elderwood has 228 of eight kinds, on 2 % of its land,
+from a gap where one old tree fell to a meadow of some 100 m. They are the pale spots on [the map of the parts](#the-parts-of-a-forest). They were taken out of the closed wood: between them it is as dense as before
+(crowns cover 59 % of it). On a straight walk one comes within 40 m of one after 100 m half of the time, and within 560 m nine times in ten.
+
+**They are data**: `glades` of a forest in [`forests.json`](../../data/world/forests.json). `apart` is how many metres there are between two at least, `rim` how wide the edge round them is, `ways_in` how
+many ways into each there are and how many metres they go on, and `kinds` has the kinds. How many there are of each kind is up to [the part](#the-parts-of-a-forest). Of each kind:
+
+| Setting | What it says |
+| - | - |
+| `size` | the smallest and the largest: metres from the middle to the edge. Most are nearer the smallest |
+| `likes` | what land it likes, as a part has it |
+| `long`, `by_brook` | how many times longer than wide it is, and whether it lies along a brook |
+| `at` | those placed by hand, whatever the land is like, each `[x, z, size]` |
+| `middle`, `larger` | the kinds of which one tree stands in it, and how much larger that is |
+| `rim` | what is other in the forest's layers round it, as a part has it: there birch, hazel and young trees crowd to the light |
+| `plants` | the small plants, as a part has them, but in the open they need no trees round them |
+| `ground` | what it does to the ground, as a part has it, and instead of what the part does |
+
+- **Where they lie** ([`glades.py`](../../tools/worldgen/glades.py), which [`forest_parts.py`](../../tools/worldgen/forest_parts.py) runs): the largest are placed first, each where the land suits it best and the others are far, so that no wide stretch
+  has none. Only in closed wood, at least 26 m from its edge, a river, a lake or a settlement, and not on slopes above 19°. The same seed gives the same.
+- **Each has a ragged outline** with bays. Crowns reach over it, for at most half of their width.
+- **The ways in**: from some sides one sees the glade between the trunks. There, for 22 m, only the old trees stand, without young ones or bushes below them.
+- **The ground and the grass follow**, since `build_regions.py` paints by them. A glade is grass up to its edge, and there it goes over into the fallen leaves within 4 m.
+- **What was built**: `world_build/parts/glades.json` has them all, and the game has them with the trees: `trees.parts.glades` is the list (kind, place and size), and `trees.parts.glade_at(place)` the kind of the one there,
+  or `""`. In Python: `glades.read(folder)`, whose `over(grid)` says how far each place lies outside the nearest.
+
+**To look at them**, each some 60 m before the glade, with `godot --path . scenes/debug/world_walk.tscn -- --at X,Z --look DEGREES`, and then straight on: a hollow oak in the ancient heart `-1149,-1139` (`--look 280`), a meadow
+`-1444,-2478` (80), one big oak among bluebells `-1110,-3004` (110), along a brook `-78,-2552` (310), a dry knoll `-2096,-1939` (140), a small lawn `104,-2415` (240), and a gap in the oakwood `-2366,-3048` (270).
+
+**What they cost**: GPU time of a frame before #423 → with the glades, all trees and plants drawn, two runs one after another on the owner's laptop (RTX 5070 Laptop, 2026-12-28, no other render going on, but
+another project's tests on the CPU):
+
+| At | Medium, 1920 × 1080 | The owner's settings (as for [the grass](#the-grass)), 2560 × 1440 |
+| - | - | - |
+| in a meadow (`-1364,-2464`) | 6.8 → 6.4 ms | 19.2 → 19.5 ms |
+| at the look-out (`-1150,-1420`) | 7.0 → 6.3 ms | 19.8 → 17.3 ms |
+| in the wood near a lawn (`48,-2447`) | 7.0 → 7.0 ms | 17.0 → 17.4 ms |
+| where the most trees stood (`-1200,-3000`) | 6.9 → 6.8 ms | 19.1 → 19.7 ms |
+
+So it is no dearer than before, within what two runs differ, and cheaper at the look-out.
+
+[`tests/assets/test_worldgen_trees.gd`](../../tests/assets/test_worldgen_trees.gd) makes glades on its small ground: no tree of any layer stands in them, the same seed gives the same, the ground in them is grass, and the wood far from them is
+as it is without them. [`tests/test_undergrowth.gd`](../../tests/test_undergrowth.gd) looks for flowers in the middle of one, and [`tests/test_forest_parts.gd`](../../tests/test_forest_parts.gd) asks which one is where.
+
 ### The undergrowth
 
 Ferns, nettles and flowers on the floor of the woods (#409), and between them [the bushes, the saplings and the ivy](trees-and-foliage.md#the-undergrowth), which are placed with
@@ -1540,7 +1588,7 @@ Ferns, nettles and flowers on the floor of the woods (#409), and between them [t
 - **They have no edge**: a plant shrinks away with its distance, about 72 times its size away; and before that there are fewer and larger ones, so that a carpet stays closed.
 - **"Model detail"** sets how far one sees them (0.55 times on Low, 1.4 times on Ultra) and where they get their lighter mesh. On Low there are fewer, without shadows.
 
-**After a change to the trees**, also when some are taken out for a glade, run `tools/worldgen/build_trees.py`. That is all: it places the bushes and saplings by the new light, and makes
+**After a change to the trees**, run `tools/worldgen/build_trees.py` (and `build_regions.py` when [the parts or the glades](#the-glades) are others). That is all: it places the bushes and saplings by the new light, and makes
 the new map of the roof, by which the small plants and the grass's shade follow when the game starts.
 
 What grows where is [`undergrowth.json`](../../data/world/undergrowth.json). `grounds` says how much of it all each painted ground has, and `plants` has of each kind:

@@ -19,7 +19,12 @@ Nearly all of it is still to be made.
   below give a place.
 - **A forest has parts, each with a character of its own** (#424). When the first plants followed one rule in the whole Elderwood, the owner found on
   2026-12-27 that "it looks totally random, making the entire forest look the same". What is missing in a part matters as much as what grows there.
-  The parts of the Elderwood are [below](#the-parts-of-the-elderwood); the other forests get theirs with their trees (#410 to #413).
+  The parts of the Elderwood are [below](#the-parts-of-the-elderwood).
+- **Every other forest and region gets parts too**, each with a character of its own (the owner, 2026-12-27, after a walk through those of the Elderwood). What is
+  proposed for each is in the comments on its issue: [#410](https://github.com/yvanvds/rpg/issues/410#issuecomment-8131916311), [#411](https://github.com/yvanvds/rpg/issues/411#issuecomment-8131916608), [#412](https://github.com/yvanvds/rpg/issues/412#issuecomment-8131916973), [#413](https://github.com/yvanvds/rpg/issues/413#issuecomment-8131917291), [#414](https://github.com/yvanvds/rpg/issues/414#issuecomment-8131917661), [#415](https://github.com/yvanvds/rpg/issues/415#issuecomment-8131917971), [#416](https://github.com/yvanvds/rpg/issues/416#issuecomment-8131918292).
+- **Each forest has its own density.** The Elderwood is among the dense ones, and is approved as it is; others are more open.
+- **A forest has [glades](world-building.md#the-glades)** (#423): open places with grass and flowers, not very many, and different from each other, so that each is a
+  place one remembers. Which kinds there are goes by the part.
 
 ## The state of a kind
 
@@ -80,7 +85,11 @@ eye, on the oak; the other forests' are a first guess, for the issue that makes 
 | Bramble wilderness | young trees | bramble with nettles between it: one has to find a way through | here and there, away from the roads | 5 % |
 | The ancient heart | huge old broad oaks | moss and ferns, quiet | by hand: round Hollowheart and the Old Grove | 3 % |
 
-Glades come in #423, and dead wood and boulders in #400: both can go by the part a place is in.
+**Its glades** (#423) follow the parts. The beech halls have small gaps where an old tree fell; the oakwood and the bluebell wood lawns, some with one broad old oak in the
+middle; the birch heights dry, grassy knolls with foxgloves; the wet hollows damp glades and those along a brook; and the ancient heart a few still ones, each with a hollow
+oak. Here and there lies a meadow of some 100 m. How they work is in [The glades](world-building.md#the-glades).
+
+Dead wood and boulders come in #400, and can go by the part and the glade that a place is in.
 
 ## Trees
 

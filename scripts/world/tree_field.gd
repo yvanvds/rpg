@@ -62,7 +62,7 @@ var ground := ""
 ## Where the crowns cover the sky, as scenes/shaders/canopy.gdshaderinc has it, and where that map lies: x, z, and 1 / metres across.
 var canopy: ImageTexture
 var canopy_lies := Vector4.ZERO
-## Which part of a forest is where (#424): "beech_halls" and so on, from [method ForestParts.at].
+## Which part of a forest is where (#424): "beech_halls" and so on, from [method ForestParts.at]; and the glades (#423).
 var parts: ForestParts
 
 var _camera: Camera3D
@@ -122,7 +122,8 @@ static func open(world: String) -> TreeField:
 		return null
 	field.canopy = ImageTexture.create_from_image(Image.create_from_data(int(lies.columns), int(lies.rows), false, Image.FORMAT_RGH, roof))
 	field.canopy_lies = Vector4(lies.x, lies.z, 1.0 / (lies.cell * lies.columns), 1.0 / (lies.cell * lies.rows))
-	field.parts = ForestParts.of(facts, FileAccess.get_file_as_bytes(folder.path_join("parts.bin")) if facts.has("parts") else PackedByteArray())
+	field.parts = ForestParts.of(facts, FileAccess.get_file_as_bytes(folder.path_join("parts.bin")) if facts.has("parts") else PackedByteArray(),
+			FileAccess.get_file_as_bytes(folder.path_join("glades.bin")) if facts.has("glade_kinds") else PackedByteArray())
 	if field.parts == null:
 		return null
 	field._read(facts.kinds, bytes.slice(0, table_bytes).to_int32_array(), bytes.slice(table_bytes).to_float32_array())

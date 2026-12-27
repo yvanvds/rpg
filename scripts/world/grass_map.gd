@@ -49,8 +49,8 @@ var grounds := PackedByteArray()
 var lies := PackedFloat32Array()
 ## Four bytes for each, for what lies on the ground ([StrewnField]): 255 where something may, which is not in nor by water nor at
 ## a hole; how many stones the ground has there, halfway where no cause says anything; 255 where the undergrowth of the woods may
-## stand ([PlantField]), which is not in a settlement nor at the mouth of a cave; and the number of the part of a forest
-## ([ForestParts]), or 0.
+## stand ([PlantField]), which is not in a settlement nor at the mouth of a cave; and the number of the part of a forest,
+## or of the kind of glade in it ([method ForestParts.grows_by]), or 0.
 var gathers := PackedByteArray()
 ## The level of the sea, or far below everything.
 var sea_level := -1e6
@@ -367,7 +367,7 @@ func _grow(begun: _Begun, z: int) -> void:
 		gathers[at + 2] = 0 if begun.outlines.any(func(outline: PackedVector2Array) -> bool: return Geometry2D.is_point_in_polygon(here_, outline)) \
 				or begun.circles.any(func(circle: Vector3) -> bool: return here_.distance_to(Vector2(circle.x, circle.y)) < circle.z) else 255
 		if parts != null:
-			gathers[at + 3] = parts.number_at(place.x, place.z)
+			gathers[at + 3] = parts.grows_by(place.x, place.z)
 		var above: Vector2 = _above[base if blend < 0.5 else upper]
 		if above.y > above.x:
 			allowed *= smoothstep(above.x, above.y, height - sea_level)

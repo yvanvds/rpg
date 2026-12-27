@@ -135,7 +135,7 @@ struct Plant {
 	vec4 one;     // What its colour is times, and which field of noise its patches go by.
 	vec4 other;   // What that colour goes over into.
 };
-// The same plant in one part of a forest, or where there is none.
+// The same plant in one part of a forest or one kind of glade, or where there is none.
 struct Here {
 	vec4 amount;  // How many stand on a square metre of a patch, the share of them elsewhere, above which noise those patches are, and how many times larger they are.
 	vec4 roof;    // The least and the most of the sky that the crowns over it cover, and those of the wood round it.
@@ -143,7 +143,7 @@ struct Here {
 const int PLANTS = 8;
 const int SHAPES = 16;
 layout(set = 0, binding = 5, std140) uniform Undergrowth {
-	// How many times its size away a plant is gone, and has the lighter mesh; how many there are.
+	// How many times its size away a plant is gone, and has the lighter mesh; how many there are; and the number of the first kind of glade.
 	vec4 about;
 	// How far away the last of each grid stand; and how many kinds there are.
 	vec4 reaches;
@@ -153,7 +153,7 @@ layout(set = 0, binding = 5, std140) uniform Undergrowth {
 	vec4 shapes[SHAPES];
 	// Of each ground how much of all this grows on it.
 	vec4 on_ground[32];
-	// Of each part all plants, and first of no part.
+	// Of each part all plants, and first of no part; and then of each kind of glade.
 	Here in_part[32 * PLANTS];
 	Plant plants[PLANTS];
 } undergrowth;
@@ -163,7 +163,7 @@ layout(set = 0, binding = 8) uniform sampler2D roof;
 #endif
 #ifndef OF_GRASS
 // Where something may lie, how many stones the ground has there, where something may grow in the woods, and the number of the
-// part of a forest, which is not to be mixed (GrassMap.gathers).
+// part of a forest or the kind of glade, which is not to be mixed (GrassMap.gathers).
 layout(set = 0, binding = 7) uniform sampler2D gathers;
 #endif
 
@@ -827,6 +827,11 @@ float roof_at(vec2 place) {
 	return any(lessThan(at, vec2(0.0))) || any(greaterThan(at, vec2(1.0))) ? 0.0 : textureLod(roof, at, 0.0).r;
 }
 
+// The number of the part of the forest or of the kind of glade there.
+int part_at(vec2 place) {
+	return int(255.0 * texelFetch(gathers, texel(ivec2(floor(place / field.more.z + 0.5))), 0).w + 0.5);
+}
+
 // Whether that much is between the first and the second, with soft borders. From 0 or up to 1 there is no border.
 float between(float much, vec2 ends, float soft) {
 	return (ends.x <= 0.0 ? 1.0 : smoothstep(ends.x - soft, ends.x + soft, much)) * (ends.y >= 1.0 ? 1.0 : 1.0 - smoothstep(ends.y - soft, ends.y + soft, much));
@@ -853,7 +858,16 @@ void main() {
 		float turn = TAU * float(i) / 8.0;
 		wood += 0.1 * roof_at(place + vec2(cos(turn), sin(turn)) * ((i & 1) == 0 ? 9.0 : 17.0));
 	}
-	if (wood < 0.02) {
+	// The part of the forest that it goes by, some metres away by chance: so they go over into each other. A glade has a sharper edge.
+	vec4 chance5 = random(cell, 304 + 10 * grid.level);
+	vec2 aside_by = BORDER * sqrt(chance5.x) * vec2(cos(TAU * chance5.y), sin(TAU * chance5.y));
+	int part = part_at(place + aside_by);
+	int right_here = part_at(place + 0.25 * aside_by);
+	if (max(part, right_here) >= int(undergrowth.about.w)) {
+		part = right_here;
+	}
+	// Nothing grows far from any tree, but in the middle of a large glade.
+	if (wood < 0.02 && part < int(undergrowth.about.w)) {
 		return;
 	}
 
@@ -870,10 +884,6 @@ void main() {
 	vec2 rises = lies_on.xy;
 	float steep = length(rises);
 	mat4 fields = fields_of(n);
-	// The part of the forest that it goes by, some metres away by chance: so they go over into each other.
-	vec4 chance5 = random(cell, 304 + 10 * grid.level);
-	vec2 near_by = place + BORDER * sqrt(chance5.x) * vec2(cos(TAU * chance5.y), sin(TAU * chance5.y));
-	int part = int(255.0 * texelFetch(gathers, texel(ivec2(floor(near_by / field.more.z + 0.5))), 0).w + 0.5);
 
 	// Which of the plants of that grid stands here, if any.
 	float left = chance.z;

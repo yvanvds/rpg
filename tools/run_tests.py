@@ -357,7 +357,7 @@ SECONDS = {
     "tests/assets/test_worldgen_rapids.gd": 8,
     "tests/assets/test_worldgen_roads.gd": 110,
     "tests/assets/test_worldgen_torrents.gd": 10,
-    "tests/assets/test_worldgen_trees.gd": 60,
+    "tests/assets/test_worldgen_trees.gd": 84,
     "tests/assets/test_world_walk.gd": 161,
 }
 

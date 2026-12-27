@@ -2,7 +2,7 @@ class_name PlantField
 extends Node
 ## The undergrowth of the woods, round the camera (#409; docs/design/world-building.md, "The undergrowth"): ferns, nettles and
 ## the flowers of the forest floor. Which plant grows where is data: [constant PATH], and for the parts of a forest (#424)
-## [constant ForestParts.PATH]: in a part only those grow that it names. Bushes and young trees are not in it: those are
+## [constant ForestParts.PATH]: in a part, and in a glade (#423), only those grow that it names. Bushes and young trees are not in it: those are
 ## placed with the trees ([TreeField]).
 ##
 ## It is drawn as the grass is, and [GrassField], whose child it is, starts it, gives it its maps and has it filled: the GPU
@@ -41,7 +41,7 @@ const FINE := 8.0
 const SMALLEST := 0.6
 ## As in the shader.
 const MAX_PLANTS := 8
-## The parts of all forests, with that of none.
+## The parts of all forests and their kinds of glades, with that of none.
 const MAX_PARTS := 32
 const MAX_GROUNDS := 32
 ## For how many of each mesh there is room, near by and farther away. What is over is left out.
@@ -90,9 +90,10 @@ static func problems(given: Dictionary, mix := GroundMix.read(), of_forests := {
 	_check_room(plants, {}, "", found)
 	for forest: String in of_forests.get("forests", {}):
 		var parts: Dictionary = of_forests.forests[forest].get("parts", {})
-		for part: String in parts:
+		var glades: Dictionary = of_forests.forests[forest].get("glades", {}).get("kinds", {})
+		for part: String in parts.keys() + glades.keys():
 			var what := " in %s of %s" % [part, forest]
-			var named: Dictionary = parts[part].get("plants", {})
+			var named: Dictionary = (parts[part] if parts.has(part) else glades[part]).get("plants", {})
 			for id: String in named:
 				GroundMix._check(named[id], IN_PART, "plant %s%s" % [id, what], found)
 				if not plants.has(id):
@@ -126,10 +127,10 @@ static func grid_of(each: float) -> int:
 
 
 ## The plants, as the Undergrowth in grass_tufts.glsl. [param sizes] is how large each mesh is, and [param in_parts] has for each number of a part
-## what that says of the plants: the first where there is no part.
-static func numbers(quality: String, sizes: PackedFloat32Array, canopy_lies: Vector4, given := read(), mix := GroundMix.read(), in_parts: Array[Dictionary] = []) -> PackedByteArray:
+## or a kind of glade what that says of the plants: the first where there is no part. The glades begin at [param glades_from]; in those a plant needs no trees round it.
+static func numbers(quality: String, sizes: PackedFloat32Array, canopy_lies: Vector4, given := read(), mix := GroundMix.read(), in_parts: Array[Dictionary] = [], glades_from := MAX_PARTS) -> PackedByteArray:
 	var how: Dictionary = QUALITY[quality]
-	var values := PackedVector4Array([Vector4(FAR * how.reach, FINE * how.finer, how.amount, 0.0),
+	var values := PackedVector4Array([Vector4(FAR * how.reach, FINE * how.finer, how.amount, glades_from),
 			Vector4(GRIDS[0][1] * how.reach, GRIDS[1][1] * how.reach, GRIDS[2][1] * how.reach, given.plants.size()), canopy_lies])
 	for i in 2 * MAX_PLANTS:
 		values.append(Vector4(sizes[i], ROOM[i % 2], given.plants.values()[i / 2].get("seen", PLANT.seen), 0))
@@ -146,6 +147,10 @@ static func numbers(quality: String, sizes: PackedFloat32Array, canopy_lies: Vec
 			if number > 0 and number < in_parts.size():
 				if not in_parts[number].has(id):
 					plant.each = 0.0
+				if number >= glades_from:
+					# Under the open sky, unless the glade says otherwise.
+					plant.over = PLANT.over
+					plant.wood = PLANT.wood
 				plant.merge(in_parts[number].get(id, {}), true)
 			values.append(Vector4(plant.each, plant.strays, GroundMix.normal_above(plant.cover), plant.get("larger", 1.0)))
 			values.append(Vector4(plant.over[0], plant.over[1], plant.wood[0], plant.wood[1]))
@@ -200,11 +205,12 @@ func start(terrain: Terrain3D, quality: String, maps: Dictionary[int, RID], fiel
 	for grid: Array in GRIDS:
 		_grids.append(PackedFloat32Array([grid[0], grid[1] * how.reach]))
 	var in_parts: Array[Dictionary] = [{}]
-	for number in range(1, _parts.count() + 1 if _parts != null else 1):
+	for number in range(1, _parts.count_all() + 1 if _parts != null else 1):
 		in_parts.append(_parts.settings_of(number, forests).get("plants", {}))
 	maps = maps.duplicate()
 	maps[8] = _canopy.get_rid()
-	_lists.make(room, terrain.get_world_3d().scenario, shadows, maps, numbers(quality, sizes, _canopy_lies, data, GroundMix.read(), in_parts), field_bytes, code)
+	_lists.make(room, terrain.get_world_3d().scenario, shadows, maps, numbers(quality, sizes, _canopy_lies, data, GroundMix.read(), in_parts,
+			_parts.count() + 1 if _parts != null else MAX_PARTS), field_bytes, code)
 
 
 func stop() -> void:

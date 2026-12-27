@@ -33,6 +33,24 @@ func test_it_finds_what_the_data_says_of_a_part() -> void:
 	assert_eq(parts.settings_of(0), {})
 
 
+## The glades (#423) lie in the parts, and plants go by them.
+func test_it_knows_which_glade_is_at_a_place() -> void:
+	var facts := _facts()
+	facts["glade_kinds"] = [{"forest": "elderwood", "id": "meadow"}, {"forest": "southwood", "id": "dell"}]
+	facts["glades"] = [{"forest": "elderwood", "kind": "meadow", "x": 104.0, "z": -50.0, "size": 3.0}]
+	assert_null(ForestParts.of(facts, _numbers()), "without the map of them it is not whole")
+	var parts := ForestParts.of(facts, _numbers(), PackedByteArray([0, 4, 0, 0, 0, 0, 0, 0, 0] + [0, 0, 0, 5]))
+	assert_eq(parts.count(), 3, "a kind of glade is no part")
+	assert_eq(parts.count_all(), 5)
+	assert_eq(parts.glades[0].kind, "meadow")
+	var glade := Vector3(104, 0, -50)
+	assert_eq([parts.at(glade), parts.glade_at(glade), parts.grows_by(104, -50)], ["beech_halls", "meadow", 4])
+	assert_eq([parts.at(Vector3(100, 0, -50)), parts.glade_at(Vector3(100, 0, -50)), parts.grows_by(100, -50)], ["beech_halls", "", 1])
+	assert_eq(parts.glade_at(Vector3(112, 0, -46)), "dell", "of the other forest")
+	assert_eq(parts.forest_of(5), "southwood")
+	assert_false(parts.settings_of(4).get("plants", {}).is_empty(), "the meadows of the Elderwood")
+
+
 func test_a_map_that_is_not_whole_is_refused() -> void:
 	assert_null(ForestParts.of(_facts(), PackedByteArray([1, 1])))
 	var none := ForestParts.of({}, PackedByteArray())

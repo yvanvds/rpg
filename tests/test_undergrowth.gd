@@ -292,6 +292,34 @@ func test_in_a_part_only_that_grows_which_it_names() -> void:
 	assert_gt(sizes[true].max(), 1.6 * sizes[false].max(), "and larger")
 
 
+## In a glade (#423) those of its kind grow, also out of reach of any tree.
+func test_in_the_middle_of_a_glade_its_own_flowers_grow() -> void:
+	var numbers := PackedByteArray()
+	var glades := PackedByteArray()
+	# West of the wood, where there is no roof.
+	var middle := Vector2(44, 130)
+	for z in 65:
+		for x in 65:
+			numbers.append(1)
+			glades.append(2 if Vector2(x, z).distance_to(middle / 4.0) < 7.0 else 0)
+	var parts := ForestParts.of({"parts": [{"forest": "wood", "id": "ferny"}], "part_maps": [{"x": 0, "z": 0, "cell": 4, "count": 65}],
+			"glade_kinds": [{"forest": "wood", "id": "meadow"}], "glades": []}, numbers, glades)
+	var field := _field(middle, 1, parts)
+	field.plants.forests = {"forests": {"wood": {"parts": {"ferny": {"plants": {"fern": {"over": [0.0, 1.0]}}}},
+			"glades": {"kinds": {"meadow": {"plants": {"primrose": {"each": 0.4}}}}}}}}
+	field.plants.data.plants.primrose["wood"] = [0.3, 1.0]
+	field._set_quality()
+	field.snap()
+	assert_eq(field.map.gathers[GrassMap.texel(Vector2i(middle / SPACING)) + 3], 2)
+	if _has_no_gpu():
+		return
+	await wait_process_frames(4)
+	var places := _places(field)
+	var inside := func(at: Vector3) -> bool: return Vector2(at.x, at.z).distance_to(middle) < 16.0
+	assert_gt(places.primrose.filter(inside).size(), 30)
+	assert_eq(places.fern.size(), 0, "and round it, without a roof, nothing")
+
+
 func test_the_same_plants_stand_there_whenever_one_comes_back() -> void:
 	if _has_no_gpu():
 		return

@@ -5,10 +5,10 @@
     tools/worldgen/build_trees.py        # then this: world_build/trees/ and world_build/parts/
     tools/worldgen/build_regions.py      # and then this, when the parts are new: it paints by them
     tools/worldgen/build_trees.py --world DIR --jobs 4 --forests FILE
-    tools/worldgen/build_trees.py --only-parts   # the parts and the map of them, without trees
+    tools/worldgen/build_trees.py --only-parts   # the parts, the glades and the map of them, without trees
 
 data/world/forests.json says which forests have trees, of which kinds, how many and where. First forest_parts.py lays out the parts of
-each forest (#424), with a map to look at, world_build/parts/<forest>.jpg; stands.py then places the trees, by those and by the
+each forest (#424) and the glades in them (#423; glades.py), with a map to look at, world_build/parts/<forest>.jpg; stands.py then places the trees, by those and by the
 ground that paint.py paints there and by the causes that decide on it (causes.py). None stands in or right by water, on
 a road, in a settlement, at the mouth of a cave or on a steep wall. Godot, without a display or a GPU, then works out
 how deep each has to stand and the colour of its leaves and its bark (finish_trees.gd), and writes them in world_build/trees/:
@@ -16,6 +16,7 @@ how deep each has to stand and the colour of its leaves and its bark (finish_tre
 - trees.bin: where which trees stand, square by square, and the numbers of each;
 - canopy.bin: where their crowns cover the sky;
 - parts.bin: which part of a forest lies where, a byte for each place of its map;
+- glades.bin: in the same way which kind of glade lies where, by numbers that go on after those of the parts;
 - trees.json: what is in those files, and which ground it was made for. It is written last.
 
 The same input gives the same trees. It needs the environment of build_ground.py, and Godot with the project imported.
@@ -77,7 +78,8 @@ class Builder:
             self.caves = json.load(f)["caves"]
         self.woods = forest_parts.Woods(world, self.layout, self.tiles.size)
         self.settings = stands.read_settings(paint.GROUNDS, self.woods.outlines, forests)
-        self.parts, shares = forest_parts.build(world, self.settings["forests"], self.layout, self.painter, self.tiles, self.woods)
+        self.parts, shares, self.glades = forest_parts.build(world, self.settings["forests"], self.layout, self.painter, self.tiles, self.woods)
+        # Not by the glades: how many trees stand round one is not up to its grass.
         self.painter.go_by(self.parts)
         self.shares = {forest: ", ".join(f"{100 * share:.0f} % {part}" for part, share in some.items()) for forest, some in shares.items()}
         with open(os.path.join(world, "ground", "water.json"), encoding="utf-8") as f:
@@ -157,7 +159,7 @@ class Builder:
                 return np.zeros(len(x), int)
             return np.maximum(self.parts.at(name, x, z).astype(int) + 1 - self.parts.number(name, next(iter(forest["parts"]))), 0)
 
-        land = stands.Land(whole, np.nan_to_num(self.tiles.read(whole), nan=-1000.0), bears, there, self.settings["steep"], part)
+        land = stands.Land(whole, np.nan_to_num(self.tiles.read(whole), nan=-1000.0), bears, there, self.settings["steep"], part, self.glades, name, forest["glades"].get("ways_in", (0, 0.0)))
         trees = stands.grow(forest, self.settings["kinds"], land, lambda x, z, free: self.may_stand(land, x, z, free))
         if forest["only"] is not None:
             trees = trees.only(settlements.inside((trees.x, trees.z), forest["only"]))
@@ -189,6 +191,9 @@ def build(world, layout, caves, forests, jobs, godot, only_parts=False):
     _builder = Builder(world, layout, caves, forests)
     for name, shares in _builder.shares.items():
         say(f"the parts of {name}: {shares}")
+    kinds = [(glade["forest"], glade["kind"]) for glade in _builder.glades.list]
+    for forest, kind in _builder.glades.kinds:
+        say(f"{kinds.count((forest, kind))} glades of the kind {kind} in {forest}")
     if only_parts:
         return 0
     out = os.path.join(world, "trees")
@@ -225,12 +230,18 @@ def build(world, layout, caves, forests, jobs, godot, only_parts=False):
     facts = {"ground": _builder.ground["input"], "cell": CELL, "count": len(keys), "squares": len(table), "kinds": names,
              "forests": [{"id": name, "palette": palette} for name, palette, *_ in sets],
              "parts": [{"forest": forest, "id": part} for forest, part in _builder.parts.names],
+             "glade_kinds": [{"forest": forest, "id": kind} for forest, kind in _builder.glades.kinds],
+             "glades": [{key: glade[key] for key in ("forest", "kind", "x", "z", "size")} for glade in _builder.glades.list],
              "part_maps": [{"x": grid.x0, "z": grid.z0, "cell": grid.pixel, "count": grid.count} for grid, _ in _builder.parts.maps.values()]}
     with open(os.path.join(raw, "trees.json"), "w", encoding="utf-8") as f:
         json.dump(facts, f, indent=1)
         f.write("\n")
     with open(os.path.join(out, "parts.bin"), "wb") as f:
         f.write(b"".join(numbers.tobytes() for _, numbers in _builder.parts.maps.values()))
+    with open(os.path.join(out, "glades.bin"), "wb") as f:
+        for forest, (grid, _) in _builder.parts.maps.items():
+            outside, kind = _builder.glades.over(grid, forest)
+            f.write(np.where(outside < 0.0, kind + len(_builder.parts.names), 0).astype(np.uint8).tobytes())
     done = subprocess.run([godot, "--headless", "--path", REPO, "-s", "res://tools/worldgen/finish_trees.gd", "--", raw, out],
                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
     if done.returncode or "FINISHED" not in done.stdout or not os.path.exists(os.path.join(out, "trees.json")):
@@ -248,7 +259,7 @@ def main():
     parser.add_argument("--caves", default=os.path.join(WORLD_DATA, "caves.json"))
     parser.add_argument("--forests", default=stands.SETTINGS, help="what grows where")
     parser.add_argument("--jobs", type=int, default=min(8, os.cpu_count()), help="how many pieces of a forest at once (default 8)")
-    parser.add_argument("--only-parts", action="store_true", help="only lay out the parts of the forests, and draw them")
+    parser.add_argument("--only-parts", action="store_true", help="only lay out the parts of the forests and the glades, and draw them")
     parser.add_argument("--godot", default="godot", help="the Godot to run (default: the one on PATH)")
     args = parser.parse_args()
     if args.jobs < 1:

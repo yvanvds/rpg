@@ -1,7 +1,7 @@
 extends GutTest
 ## The trees of the forests (#408; docs/design/world-building.md, "The trees"): tools/worldgen/build_trees.py gives the same
 ## trees each time, places none on a road, in water, in a settlement, at the mouth of a cave or on a steep wall, lays out the parts of a
-## forest (#424) and goes by them, and says what is wrong with its settings. On a wood of a kilometre that this test makes, never on the continent. It needs the virtual
+## forest (#424) and goes by them, leaves its glades open (#423), and says what is wrong with its settings. On a wood of a kilometre that this test makes, never on the continent. It needs the virtual
 ## environment of "The detailed ground"; without it (CI has none) its tests are pending.
 
 const BUILD := "res://tools/worldgen/build_trees.py"
@@ -23,6 +23,8 @@ const TOWN: Array[Vector2] = [Vector2(20, 120), Vector2(120, 140), Vector2(90, 2
 const MOUTH := Vector2(-300, 330)
 ## The part of the wood that is placed by hand: x, z and how far it reaches. It is smaller than a piece of the others may be.
 const HEART := Vector3(-60, 20, 75)
+## The glade that is placed by hand: x, z and its size.
+const HAND := Vector3(-420, -140, 15)
 ## Makes the world in the folder argv[2], by the places in the file argv[3]: a lake, a river, a brook and a road through a wood, and a steep wall in it.
 const MAKE := """
 import json, os, sys
@@ -402,6 +404,138 @@ func _check_the_ground_goes_by_them() -> void:
 		assert_lt(grass["thicket False"], 0.5, "and without the parts it is as ever")
 
 
+## The wood with glades: some with nothing in them, some with an oak in the middle, one by the brook and one placed by hand, and a layer that would
+## stand everywhere.
+func _with_glades() -> Dictionary:
+	var forests := _forests()
+	forests.kinds["bramble"] = {"crown": 1.1, "free": 1.25, "size": [0.75, 1.2]}
+	forests.forests.wood.layers.append({"id": "briars", "pitch": 2.0, "share": 0.95, "apart": 0.8, "kinds": {"bramble": 1.0}})
+	var grass := {"loose": -1.0, "favours": {"grassland": 9.0, "leaf_wood": -3.0, "earth": -3.0}}
+	forests.forests.wood["glades"] = {"apart": 50, "rim": 12, "ways_in": [2, 20], "kinds": {
+		"lawn": {"size": [12, 16], "at": [[HAND.x, HAND.y, HAND.z]], "ground": grass, "rim": {"young": {"share": 2.0, "kinds": {"birch": 1.0}}}},
+		"oak_lawn": {"size": [18, 22], "middle": {"oak_tall": 1.0}, "larger": 1.3, "ground": grass},
+		"brookside": {"size": [12, 14], "long": 1.8, "by_brook": true, "ground": grass},
+	}}
+	forests.forests.wood["parts"] = {"wood": {"share": 1.0, "layers": {"old": {}, "young": {}, "briars": {}}, "glades": {"lawn": 9, "oak_lawn": 7, "brookside": 4}}}
+	return forests
+
+
+func test_in_a_glade_no_tree_stands_but_one_that_is_meant_to() -> void:
+	if not _has_world():
+		return
+	var built := _build(_with_glades())
+	assert_eq(built[0], 0, built[1])
+	if built[0] != 0:
+		return
+	var read := func(file: String) -> PackedByteArray: return FileAccess.get_file_as_bytes(_scratch("world").path_join(file))
+	var once := [read.call("trees/trees.bin"), read.call("trees/glades.bin"), read.call("parts/glades.json")]
+	var field := _trees()
+	var glades := field.parts.glades
+	var counts := {}
+	var meant := {}
+	for glade in glades:
+		counts[glade.kind] = counts.get(glade.kind, 0) + 1
+		var at := Vector3(glade.x, 0, glade.z)
+		assert_eq(field.parts.at(at), "wood", "it lies in a part")
+		assert_eq(field.parts.glade_at(at), glade.kind)
+		assert_gt(field.near(at, 2.0 * glade.size + 8.0).size(), 20, "with the wood round it")
+		if glade.kind == "oak_lawn":
+			for tree in field.near(at, 0.5 * glade.size, "oak_tall"):
+				meant[tree] = true
+				assert_gt(field.transform_of(tree).basis.get_scale().x, 1.3, "a large one")
+		if glade.kind == "brookside":
+			assert_lt(absf(glade.z - BROOK_Z), 10.0)
+		_check_a_glade_lies_in_closed_wood(glade)
+		for other in glades:
+			if other != glade:
+				assert_gt(at.distance_to(Vector3(other.x, 0, other.z)), 50.0 + glade.size, "far from the next")
+	assert_gt(counts.get("lawn", 0), 2, "%s" % counts)
+	assert_gt(counts.get("oak_lawn", 0), 1, "%s" % counts)
+	assert_gt(counts.get("brookside", 0), 0, "%s" % counts)
+	assert_eq(meant.size(), counts.get("oak_lawn", 0), "one oak in each of those")
+	assert_eq(field.parts.glade_at(Vector3(HAND.x, 0, HAND.y)), "lawn", "the one that was placed by hand")
+	var strays := PackedStringArray()
+	for tree in field.count():
+		var stands := field.transform_of(tree).origin
+		if not meant.has(tree) and not _glade_round(field.parts, stands).is_empty():
+			strays.append("%s at %s" % [field.kind_of(tree), stands])
+	assert_eq(strays.slice(0, 4), PackedStringArray(), "none of any layer in a glade")
+
+	assert_eq(_build(_with_glades(), 1)[0], 0)
+	assert_true([read.call("trees/trees.bin"), read.call("trees/glades.bin"), read.call("parts/glades.json")] == once, "the same seed gives the same glades and trees")
+	_check_there_is_grass_in_them()
+	_check_the_rest_of_the_wood_is_as_without_them(field)
+	var other := _with_glades()
+	other.forests.wood.seed = 6
+	assert_eq(_build(other)[0], 0)
+	assert_true(read.call("trees/glades.bin") != once[1], "another seed gives others")
+	# For the other tests there are none.
+	assert_eq(_build(_forests())[0], 0)
+	assert_eq(_trees().parts.glades.size(), 0)
+
+
+## The kind of the glade at [param place], if it is also 3 m all round it, for the map is no finer; or "".
+func _glade_round(parts: ForestParts, place: Vector3) -> String:
+	for i in 8:
+		if parts.glade_at(place + 3.0 * Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 8.0)).is_empty():
+			return ""
+	return parts.glade_at(place)
+
+
+func _check_a_glade_lies_in_closed_wood(glade: Dictionary) -> void:
+	var at := Vector2(glade.x, glade.z)
+	assert_gt(at.distance_to(Vector2(LAKE.x, LAKE.y)), LAKE.z + glade.size, "not by the lake")
+	assert_gt(absf(at.y - RIVER_Z), RIVER_BANKS + glade.size, "nor by the river")
+	assert_gt(at.distance_to(Vector2(HAMLET.x, HAMLET.y)), HAMLET.z + glade.size, "nor by a hamlet")
+	assert_lt(at.x, WOOD_X - glade.size, "nor at the edge of the wood")
+	assert_false(at.x > WALL.x and at.x < WALL.y, "nor on the wall")
+
+
+func _check_there_is_grass_in_them() -> void:
+	var output := []
+	OS.execute(_python(), PackedStringArray(["-B", "-c", "\n".join(PackedStringArray([
+		"import json, sys; sys.path.insert(0, sys.argv[1])",
+		"import numpy as np, build_regions, glades, grids, paint, tiles",
+		"build_regions._tiles = tiles.Tiles.built(sys.argv[2] + '/ground')[0]",
+		"painter = paint.Painter(sys.argv[2], with_parts=True)",
+		"grid = grids.Grid(-448.0, -448.0, 2.0, 390)",
+		"control = painter.paint(grid, build_regions.ground_at(grid.grown(painter.margin)))[0]",
+		"grass = control >> np.uint32(27) == paint.NUMBER['grassland']",
+		"outside = glades.read(sys.argv[2]).over(grid)[0]",
+		"print(json.dumps([float(grass[outside < -4.0].mean()), float(grass[outside > 4.0].mean())]))"])),
+		ProjectSettings.globalize_path("res://tools/worldgen"), _scratch("world")]), output, true)
+	var grass: Variant = JSON.parse_string("".join(output).strip_edges())
+	assert_true(grass is Array, "".join(output))
+	if grass is Array:
+		# The brook has banks.
+		assert_gt(grass[0], 0.85, "%s" % [grass])
+		assert_lt(grass[1], 0.6, "%s" % [grass])
+
+
+## Which trees stand well away from any glade does not go by those.
+func _check_the_rest_of_the_wood_is_as_without_them(field: TreeField) -> void:
+	var glades := field.parts.glades
+	var far := func(at: Vector3) -> bool:
+		return glades.all(func(glade: Dictionary) -> bool: return Vector2(at.x - glade.x, at.z - glade.z).length() > 2.0 * glade.size + 40.0)
+	var forests := _with_glades()
+	forests.forests.wood.erase("glades")
+	forests.forests.wood.parts.wood.erase("glades")
+	assert_eq(_build(forests)[0], 0)
+	var without := {}
+	for place in _places(_trees()).filter(far):
+		without[place] = true
+	var places := _places(field).filter(far)
+	var same := places.filter(func(at: Vector3) -> bool: return without.has(at)).size()
+	assert_gt(without.size(), 1000)
+	assert_gt(same, 0.995 * maxi(without.size(), places.size()), "%d of %d and %d" % [same, places.size(), without.size()])
+
+
+## Puts the wood with glades in [param forests], and returns it.
+func _add_glades(forests: Dictionary) -> Dictionary:
+	forests.merge(_with_glades(), true)
+	return forests.forests.wood
+
+
 func test_what_is_wrong_with_the_settings_is_said() -> void:
 	if not _has_world():
 		return
@@ -417,6 +551,11 @@ func test_what_is_wrong_with_the_settings_is_said() -> void:
 		"the part halls of wood has an unknown layer middle": func(forests: Dictionary) -> void: forests.forests.wood["parts"] = {"halls": {"share": 1.0, "layers": {"middle": {}}}},
 		"the part halls of wood has an unknown lava": func(forests: Dictionary) -> void: forests.forests.wood["parts"] = {"halls": {"share": 1.0, "ground": {"favours": {"lava": 1.0}}}},
 		"the part halls of wood needs a share, or a place": func(forests: Dictionary) -> void: forests.forests.wood["parts"] = {"halls": {}},
+		"the part wood of wood has an unknown glade moor": func(forests: Dictionary) -> void: _add_glades(forests).parts.wood.glades["moor"] = 1,
+		"the glade lawn of wood has an unknown kind beech": func(forests: Dictionary) -> void: _add_glades(forests).glades.kinds.lawn["middle"] = {"beech": 1.0},
+		"the glade lawn of wood has an unknown layer middle": func(forests: Dictionary) -> void: _add_glades(forests).glades.kinds.lawn.rim["middle"] = {},
+		"the glade lawn of wood goes by an unknown moon": func(forests: Dictionary) -> void: _add_glades(forests).glades.kinds.lawn["likes"] = {"moon": 1.0},
+		"the glade lawn of wood needs size": func(forests: Dictionary) -> void: _add_glades(forests).glades.kinds.lawn.erase("size"),
 		"needs pitch": func(forests: Dictionary) -> void: forests.forests.wood.layers[0].erase("pitch"),
 	}
 	for part: String in wrong:
