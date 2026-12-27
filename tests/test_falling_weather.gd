@@ -1,5 +1,5 @@
 extends GutTest
-## What falls out of the sky (FallingWeather, OpenSky; #387): rain and snow as the weather has them, and none of it under a roof or
+## What falls out of the sky (FallingWeather, OpenSky; #387, #388): rain, snow and the magical kinds as the weather has them, and none of it under a roof or
 ## below the water. How it looks is judged by eye, with tools/render_sky_look.gd.
 
 var _camera: Camera3D
@@ -107,6 +107,68 @@ func test_it_comes_down_on_the_highest_that_there_is() -> void:
 	assert_eq(_weather.words(_player.global_position), "rain")
 
 
+func test_dust_falls_alone_and_lights_things_at_night() -> void:
+	_weather.now.dust = 1.0
+	await wait_physics_frames(60)
+	assert_true(_is_shown("dust"))
+	for other: String in Weather.FALLS:
+		if other != "dust":
+			assert_false(_falling.parts_of(other).near.visible, other)
+	var lights := _falling.find_children("*", "OmniLight3D", true, false)
+	assert_eq(lights.size(), FallingWeather.QUALITY.medium.lights)
+	assert_false(lights.any(func(light: OmniLight3D) -> bool: return light.visible), "by day one wouldn't see them")
+	# A stand-in for the night, which is not in the tree and so has no light.
+	_falling.sun_cycle = autofree(SunCycle.new())
+	await wait_process_frames(3)
+	assert_true(lights.all(func(light: OmniLight3D) -> bool: return light.visible))
+	for light: OmniLight3D in lights:
+		assert_between(light.global_position.y, 0.0, 4.0, "on the way down to the ground")
+	_weather.now.dust = 0.0
+	await wait_process_frames(2)
+	assert_false(lights.any(func(light: OmniLight3D) -> bool: return light.visible))
+
+
+func _told(what: String, part: String, name_: StringName) -> Variant:
+	return ((_falling.parts_of(what)[part] as MeshInstance3D).material_override as ShaderMaterial).get_shader_parameter(name_)
+
+
+func test_ember_rain_is_a_fine_warm_drizzle_with_sparks_that_also_go_up() -> void:
+	_weather.now.rain = 0.25
+	await wait_process_frames(2)
+	var rain: Vector2 = _told("rain", "near", &"size")
+	var speed: float = _told("rain", "near", &"way").y
+	_weather.now.merge(Weather.KINDS.embers, true)
+	await wait_process_frames(2)
+	assert_true(_is_shown("embers"))
+	assert_true(_is_shown("rain"))
+	assert_lt(_told("rain", "near", &"size").y, rain.y, "finer than rain")
+	assert_gt(_told("rain", "near", &"way").y, speed, "and slower")
+	var light: Vector3 = _told("rain", "near", &"light")
+	assert_gt(light.x, 1.5 * light.z, "in a warm light")
+	assert_gt(_told("embers", "near", &"rises"), 0.0)
+	assert_lt(_told("embers", "near", &"way").y, 0.0)
+	assert_gt(_told("embers", "near", &"way_up").y, 0.0)
+
+
+func test_quiet_snow_hangs_evenly_in_the_air() -> void:
+	_weather.now.quiet = 1.0
+	_weather.now.snow = 0.5
+	await wait_process_frames(3)
+	var way: Vector3 = _told("quiet", "near", &"way")
+	assert_eq(Vector2(way.x, way.z), Vector2.ZERO, "straight down")
+	assert_gt(way.y, 0.2 * _told("snow", "near", &"way").y, "far slower than snow")
+	assert_eq(_told("quiet", "near", &"fallen"), _told("quiet", "near", &"fallen_fast"), "all together")
+	# Of the first 1,000, which are there in a thinner fall too, each eighth of the box has as many.
+	var places: PackedVector3Array = _falling.parts_of("quiet").near.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var eighths := PackedInt32Array()
+	eighths.resize(8)
+	for i in 1000:
+		var place := places[4 * i]
+		eighths[int(place.x >= 0.5) + 2 * int(place.y >= 0.5) + 4 * int(place.z >= 0.5)] += 1
+	for count in eighths:
+		assert_between(count, 115, 135)
+
+
 func test_a_better_quality_has_more_of_it() -> void:
 	var before := 0
 	for quality: String in FallingWeather.QUALITY:
@@ -116,5 +178,9 @@ func test_a_better_quality_has_more_of_it() -> void:
 		assert_eq(count, FallingWeather.QUALITY[quality].near)
 		assert_gt(count, before)
 		before = count
+		for what: String in FallingWeather.LOOKS:
+			var many: float = FallingWeather.LOOKS[what].get("many", 1.0)
+			assert_eq((_falling.parts_of(what).near.mesh as Mesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX].size() / 4,
+					int(many * FallingWeather.QUALITY[quality].near), "%s goes by the setting too" % what)
 		assert_eq(_falling.parts_of("rain").has("splashes"), quality != "low")
 		assert_false(_falling.parts_of("snow").has("splashes"), "snow doesn't splash")

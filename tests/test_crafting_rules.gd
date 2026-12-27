@@ -21,6 +21,7 @@ const BUDGET_TABLE := [
 	[{"ember_shard": 1}, 25],
 	[{"ember_shard": 1, "iron_ingot": 2}, 45],
 	[{"ember_shard": 1, "brass_cog": 1, "flint": 1}, 39],
+	[{"glimmerdust": 1, "glowmoss": 1}, 35],
 	[{"ember_shard": 5}, 120],  # 125, capped at tier 3's 120
 	[{"glowmoss": 0, "flint": 2}, 8],  # a zero count adds nothing, nor its tier
 ]

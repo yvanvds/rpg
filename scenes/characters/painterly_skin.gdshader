@@ -251,6 +251,7 @@ void fragment() {
 	SPECULAR = mirrored;
 	SSS_STRENGTH = under_skin;
 	sky_tint = vec3(1.0);
+	EMISSION = dust_on_them(NORMAL, VERTEX, INV_VIEW_MATRIX);
 }
 
 #include "res://scenes/shaders/painterly_surface_light.gdshaderinc"

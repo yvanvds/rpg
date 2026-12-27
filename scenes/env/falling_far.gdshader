@@ -14,6 +14,8 @@ uniform vec3 way = vec3(0.0, -8.0, 0.0);
 uniform float amount : hint_range(0.0, 1.0) = 0.0;
 uniform vec3 light = vec3(1.0);
 uniform float thick : hint_range(0.0, 1.0) = 0.2;
+// How much the wind gathers it in curtains.
+uniform float curtains : hint_range(0.0, 1.0) = 1.0;
 // Metres wide and high of a sheet, and of the squares in it that have a drop each.
 uniform float sheet = 8.0;
 uniform vec2 cell = vec2(0.12, 0.9);
@@ -47,7 +49,7 @@ void vertex() {
 	vec3 aside = normalize(cross(axis, from_eye) + vec3(1e-5, 0.0, 0.0));
 	vec3 edge = abs(from_eye) / box;
 	float curtain = smoothstep(0.25, 0.75, lumps((at.xz - blown) / 19.0));
-	v_much = thick * mix(0.35, 1.0, curtain) * (1.0 - smoothstep(0.34, 0.5, max(edge.x, max(edge.y, edge.z)))) * smoothstep(8.0, 16.0, away) * step(UV2.x, amount);
+	v_much = thick * mix(1.0, mix(0.35, 1.0, curtain), curtains) * (1.0 - smoothstep(0.34, 0.5, max(edge.x, max(edge.y, edge.z)))) * smoothstep(8.0, 16.0, away) * step(UV2.x, amount);
 	v_lot = UV2.y;
 	at += (aside * UV.x - axis * UV.y) * 0.5 * sheet * step(1e-4, v_much);
 	v_at = at;

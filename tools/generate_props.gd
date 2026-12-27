@@ -71,7 +71,7 @@ const PROPS: Array[String] = ["gear_small", "gear_medium", "gear_large", "pipe_s
 const ITEMS: Array[String] = ["spear", "gauntlet", "goggles", "amulet", "potion", "gadget",
 	"trinket", "food",
 	"lump", "stone", "ingot", "cog", "pipe", "crystal", "branch", "mushroom", "moss", "herbs", "reeds",
-	"spool", "feather"]
+	"spool", "feather", "dust"]
 
 
 func _init() -> void:
@@ -456,6 +456,62 @@ func _item_feather() -> void:
 			Vector2(0.1, -0.025), Vector2(0.16, 0.0), Vector2(0.08, 0.03), Vector2(-0.06, 0.03)]),
 			PackedVector2Array(), 0.0, 0.008)
 	_cylinder(STEM, Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(0, 0.012, 0)), 0.012, -0.15, 0.17, 6)
+
+
+## A heap of tinted dust in the hollow of a curled leaf, with grains of it on the leaf and beside it.
+func _item_dust() -> void:
+	var rng := _rng(28)
+	# The leaf: across it goes up to both sides, and along it to its tip. Both of its sides are there, so it has some thickness.
+	var rows: Array[Array] = []
+	const LONG := 14
+	var leaf_high := func(t: float, side: float) -> float:
+		return 0.012 + 0.035 * side * side * sin(PI * t) + 0.05 * pow(absf(t - 0.42) / 0.58, 2.5)
+	var leaf_wide := func(t: float) -> float: return 0.112 * pow(sin(PI * pow(t, 0.85)), 0.7) + 0.002
+	for i in LONG + 1:
+		var t := float(i) / LONG
+		var wide: float = leaf_wide.call(t)
+		var row: Array[Vector3] = []
+		for j in 7:
+			var side := (j - 3) / 3.0
+			var high: float = leaf_high.call(t, side) - (0.003 if j == 3 else 0.0)
+			row.append(Vector3(lerpf(-0.13, 0.145, t), high, side * wide * (1.0 + 0.08 * sin(9.0 * t + side))))
+		rows.append(row)
+	for i in LONG:
+		for j in 6:
+			var color := Color(0.52, 0.55, 0.24) if j in [2, 3] else Color(0.42, 0.47, 0.19)
+			var a: Vector3 = rows[i][j]
+			var b: Vector3 = rows[i][j + 1]
+			var c: Vector3 = rows[i + 1][j + 1]
+			var d: Vector3 = rows[i + 1][j]
+			_quad(color, a, b, c, d)
+			var under := Vector3.DOWN * 0.004
+			_quad(color, d + under, c + under, b + under, a + under)
+	_cylinder(WOOD, Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(0, 0.033, 0)), 0.005, -0.18, -0.12, 5)
+	# The heap: high in the middle, uneven, and flat at its edge.
+	var rings: Array[Array] = []
+	const ROUND := 18
+	for i in 6:
+		var far := i / 5.0
+		var ring: Array[Vector3] = []
+		for j in ROUND:
+			var way := TAU * j / ROUND
+			var out := far * (1.0 + 0.1 * sin(3.0 * way + 1.0) + rng.randf_range(-0.03, 0.03))
+			var at := Vector2(cos(way) * out * 0.085 - 0.01, sin(way) * out * 0.066)
+			var t := (at.x + 0.13) / 0.275
+			var high := 0.066 * pow(cos(0.5 * PI * far), 1.3) * (1.0 + 0.07 * sin(2.0 * way)) + (rng.randf_range(-0.0015, 0.0015) if i in [1, 2, 3, 4] else 0.0)
+			# At its edge it lies on the leaf.
+			ring.append(Vector3(at.x, lerpf(0.016, leaf_high.call(t, at.y / leaf_wide.call(t)) + 0.0005, far * far) + high, at.y))
+		rings.append(ring)
+	for i in 5:
+		for j in ROUND:
+			var next := (j + 1) % ROUND
+			_quad(TINT, rings[i][j], rings[i][next], rings[i + 1][next], rings[i + 1][j])
+	for i in 26:
+		var way := rng.randf() * TAU
+		var out := rng.randf_range(0.7, 1.35)
+		var x := cos(way) * out * 0.085 - 0.01
+		var z := sin(way) * out * 0.066
+		_lump(rng, TINT, Vector3(x, 0.018 + 0.035 * pow(absf(z) / 0.112, 2.0) + 0.05 * pow(absf(x + 0.02) / 0.18, 2.5), z), Vector3.ONE * rng.randf_range(0.003, 0.0065), 0)
 
 
 # --- Primitives ---------------------------------------------------------------

@@ -192,6 +192,10 @@ rain_state={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
+dust_lies={
+"type": "float",
+"value": 0.0
+}
 skin_detail={
 "type": "float",
 "value": 1.0

@@ -8,6 +8,7 @@ render_mode cull_disabled, skip_vertex_transform, diffuse_burley, specular_schli
 
 #include "res://scenes/shaders/cloud_cover.gdshaderinc"
 #include "res://scenes/shaders/rain.gdshaderinc"
+#include "res://scenes/shaders/dust.gdshaderinc"
 
 // Seconds that a fair wind takes for as far as it has blown (Wind.blown).
 uniform float wind_time = 0.0;
@@ -35,6 +36,8 @@ uniform float shines_through : hint_range(0.0, 1.0) = 0.35;
 varying vec3 v_colour;
 // How far up it is (0 to 1), and how near by.
 varying vec2 v_up_near;
+// The magic dust on it.
+varying vec3 v_dust;
 
 void fragment() {
 	ALBEDO = v_colour;
@@ -43,6 +46,7 @@ void fragment() {
 	BACKLIGHT = v_colour * shines_through * v_up_near.x;
 	AO = mix(1.0, smoothstep(-0.35, 0.6, v_up_near.x), v_up_near.y);
 	AO_LIGHT_AFFECT = 0.7;
+	EMISSION = v_dust;
 	// Both sides of a blade have the light of the side that is up.
 	NORMAL = FRONT_FACING ? NORMAL : -NORMAL;
 }
@@ -125,6 +129,9 @@ void vertex() {
 	v_colour *= mix(1.0, cloud_light_from_here(foot_at), sun_part);
 	// Darker when it is wet, as the ground.
 	v_colour *= 1.0 - 0.3 * rain_state.x;
+	// Dust lies on the tips of some blades.
+	float dusted = fract(blade * 13.7 + 5.0 * chance);
+	v_dust = dust_lies > 0.0 ? dust_shine(fract(dusted * 31.0)) * step(dusted, 0.3 * dust_lies) * smoothstep(0.65, 1.0, t) * 0.45 * near : vec3(0.0);
 
 	if (stem && CUSTOM1 != vec4(0.0)) {
 		// A head of petals, or of seeds, on the stem's end: on CUSTOM1.x out and .y aside of it, turned

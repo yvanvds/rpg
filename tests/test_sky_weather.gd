@@ -113,13 +113,13 @@ func test_the_same_save_and_day_give_the_same_sky() -> void:
 	assert_almost_eq(SkyWeather.cover_at(5, 1, 23.9999), SkyWeather.cover_at(5, 2, 0.0), 0.001, "midnight is no moment of its own")
 
 
-## With a fall of dust one night in ten, which is what the magical weather may have (#388).
+## Without dust, and with the dust falls of the magical weather (#388).
 func test_a_coloured_sun_comes_on_at_most_one_day_in_ten() -> void:
-	var dust := func(day: int) -> bool: return hash([day, "dust"]) % 10 == 0
-	for fell: Callable in [Callable(), dust]:
+	for with_dust: bool in [false, true]:
 		var coloured := {}
 		var days := 0
 		for random_seed in 10:
+			var fell := func(day: int) -> bool: return with_dust and Weather.magic_on(random_seed, day).get("id", "") == "dust"
 			for day in range(1, 401):
 				days += 1
 				var sun: String = SkyWeather.sun_at(random_seed, day, 12.0, fell)[0]
@@ -127,9 +127,9 @@ func test_a_coloured_sun_comes_on_at_most_one_day_in_ten() -> void:
 					coloured[sun] = coloured.get(sun, 0) + 1
 		var share: float = (coloured.get("copper", 0) + coloured.get("green", 0)) / float(days)
 		gut.p("%s of %d days: %.3f" % [coloured, days, share])
-		assert_between(share, 0.02, 0.115)
+		assert_between(share, 0.02, 0.115, "about one day in ten at most")
 		assert_gt(coloured.get("copper", 0), 0)
-		assert_eq(coloured.get("green", 0) > 0, fell.is_valid(), "green only after dust fell")
+		assert_eq(coloured.get("green", 0) > 0, with_dust, "green only after dust fell")
 
 
 func test_a_coloured_sun_comes_and_goes_slowly() -> void:

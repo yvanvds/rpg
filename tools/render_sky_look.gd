@@ -10,7 +10,8 @@ extends SceneTree
 ## east; "pitch", degrees up; "up", metres over the ground, in flight, or 0 to stand; "day", "hour"; "clouds", "wind", "sky" and "weather" as
 ## the game's command line has them, or "clock"; "sun", the same; "set", one of [constant SETTINGS]; "quality", of the clouds, or "none"; "falls", the quality of rain and snow, or "none"; "seconds" for
 ## a film of so long at 30 frames a second, over so many "hours", in which the player walks on if "walk" is 1; "then", the weather that
-## it goes over to from the start of the film on, and "after", the one from halfway on. With --time it
+## it goes over to from the start of the film on, and "after", the one from halfway on; with "gather=1" the player stands by the
+## nearest heap of magic dust, takes it a third of the way on, and opens the pack in the last third. With --time it
 ## says how long the GPU takes for a frame, and with --size WIDTHxHEIGHT the pictures are of another size.
 ##
 ## It writes <name>.png, or a film's frames to <name>/.
@@ -27,7 +28,7 @@ const TIMED := 200
 
 var _shot := {"name": "sky", "at": "mossbrook", "look": "150", "pitch": "10", "up": "0", "day": "2", "hour": "13", "clouds": "half", "wind": "fair",
 		"sky": "nothing", "sun": "plain", "set": "medium", "quality": "", "seconds": "0", "hours": "0", "walk": "0",
-		"weather": "clear", "then": "", "after": "", "falls": ""}
+		"weather": "clear", "then": "", "after": "", "falls": "", "gather": "0"}
 var _was := {}
 var _continent: Continent
 var _clock: Node
@@ -156,6 +157,7 @@ func _set_up() -> bool:
 			_continent._show_round_player()
 		for frame in 40:
 			await physics_frame
+	_continent.dust.look()
 	player.camera_pitch = deg_to_rad(_shot.pitch.to_float())
 	for frame in 120 if _shot.set == "owner" else 25:
 		await process_frame
@@ -167,6 +169,22 @@ func _film(folder: String) -> void:
 	DirAccess.make_dir_recursive_absolute(folder)
 	var frames := int(_shot.seconds.to_float() * FPS)
 	var from: float = _shot.hour.to_float()
+	var heap: MaterialPickup = null
+	var player := _continent.player
+	var gathers: bool = _shot.gather == "1" and not _continent.dust.heaps().is_empty()
+	if gathers:
+		var near := func(a: Node3D, b: Node3D) -> bool:
+			return a.global_position.distance_to(player.global_position) < b.global_position.distance_to(player.global_position)
+		var heaps := _continent.dust.heaps()
+		heaps.sort_custom(near)
+		heap = heaps[0]
+		var way := (heap.global_position - player.global_position) * Vector3(1, 0, 1)
+		# A little beside it, so that one sees it past them.
+		var stand := heap.global_position - way.normalized().rotated(Vector3.UP, 0.75) * 0.95
+		_continent.go_to("%f,%f" % [stand.x, stand.z], rad_to_deg(Vector2(way.x, way.z).angle()) + 90.0)
+		player.camera_pitch = deg_to_rad(_shot.pitch.to_float())
+		for frame in 30:
+			await physics_frame
 	if _shot.walk == "1":
 		Input.action_press(&"move_forward")
 	for frame in frames:
@@ -174,12 +192,19 @@ func _film(folder: String) -> void:
 			_continent.weather.fixed = _shot.then
 		elif frame == frames / 2 and not _shot.after.is_empty():
 			_continent.weather.fixed = _shot.after
+		if gathers and frame == frames / 3:
+			heap.interact(player)
+		elif gathers and frame == 2 * frames / 3:
+			(_continent.get_node(^"Ui") as CanvasLayer).show()
+			print("the pack %s" % ("opens" if _continent.inventory_screen.open() else "does not open"))
 		var hours: float = from + _shot.hours.to_float() * frame / frames
 		_clock.day = _shot.day.to_int() + int(hours / 24.0)
 		_clock.set_time(fposmod(hours, 24.0))
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_jpg(folder.path_join("%04d.jpg" % frame), 0.93)
 	Input.action_release(&"move_forward")
+	_continent.inventory_screen.close()
+	(_continent.get_node(^"Ui") as CanvasLayer).hide()
 
 
 func _time() -> float:

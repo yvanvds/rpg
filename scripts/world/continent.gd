@@ -44,6 +44,8 @@ var sun_cycle: SunCycle
 ## The weather where the player is, and what falls of it.
 var weather: Weather
 var falling: FallingWeather
+## The magic dust that one can gather, after a dust fall.
+var dust: SettledDust
 ## What the sky does, and its clouds that lie low.
 var sky: SkyWeather
 var low_clouds: LowClouds
@@ -51,6 +53,8 @@ var low_clouds: LowClouds
 ## Whether the save says where on this map the player is, and that they fly there.
 var _has_place := false
 var _was_flying := false
+## What the save has of the dust that was gathered.
+var _saved_dust: Variant = null
 var _clock_was_paused := false
 var _loading := false
 ## The hour of the sky that the water mirrors, counted from the first day on: far from any before the first.
@@ -164,6 +168,7 @@ func _arrive() -> void:
 	wind.strength = weather.wind_in(wind.strength)
 	add_child(sky)
 	weather.sky = sky
+	sky.dust_fell = weather.dust_fell
 	sun_cycle = SunCycle.new()
 	sun_cycle.name = "SunCycle"
 	sun_cycle.world_environment = light
@@ -185,6 +190,13 @@ func _arrive() -> void:
 	add_child(falling)
 	falling.begin(terrain, player.water, player)
 	loose.weather = weather
+	dust = SettledDust.new()
+	dust.weather = weather
+	dust.terrain = terrain
+	dust.water = player.water
+	dust.player = player
+	dust.load_state(_saved_dust)
+	add_child(dust)
 
 
 ## The middle of a settlement of the layout, as x and z, or Vector2.INF.
@@ -226,11 +238,15 @@ func _save_player() -> Dictionary:
 	var state := player.save_state()
 	if flying:
 		state.flying = true
+	var gathered := dust.save_state()
+	if not gathered.is_empty():
+		state.dust = gathered
 	return state
 
 
 func _load_player(data: Dictionary) -> void:
 	_has_place = player.load_state(data)
+	_saved_dust = data.get("dust") if _has_place else null
 	_was_flying = _has_place and data.get("flying", false) == true
 
 

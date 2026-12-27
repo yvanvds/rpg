@@ -7,6 +7,7 @@ shader_type spatial;
 render_mode specular_schlick_ggx;
 
 #include "res://scenes/shaders/rain.gdshaderinc"
+#include "res://scenes/shaders/dust.gdshaderinc"
 
 uniform sampler2D rock : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D rock_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -48,5 +49,8 @@ void fragment() {
 	ALBEDO = colour * mix(1.0, 0.58, wet);
 	ROUGHNESS = mix(0.92, 0.42, wet * (1.0 - 0.6 * grown));
 	SPECULAR = 0.4;
+	if (dust_lies > 0.0) {
+		EMISSION = dust_glow(place.xz, length(fwidth(place.xz)), normal.y) * smoothstep(0.0, 0.1, place.y - own.x);
+	}
 	NORMAL = normalize(mat3(VIEW_MATRIX) * normal);
 }

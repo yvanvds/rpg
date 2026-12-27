@@ -393,8 +393,77 @@ func test_the_weather_goes_on_as_it_was_and_rain_wets_the_player() -> void:
 	assert_eq(weather.fixed, "snow", "by hand each in turn")
 	await wait_until(func() -> bool: return weather.now.snow > 0.3 and weather.now.rain == 0.0, TIMEOUT)
 	assert_true(falling.parts_of("snow").near.visible)
+	for kind: String in Weather.MAGIC:
+		_press(KEY_U)
+		assert_eq(weather.fixed, kind)
 	_press(KEY_U)
 	assert_eq(weather.fixed, "", "and by the clock again")
+
+
+## During a dust fall the player gathers dust with the interact key; it goes into the pack as a material, what was gathered stays gone after
+## loading, and with the dust the rest goes too (#388).
+func test_dust_is_gathered_while_it_lies() -> void:
+	var data := _village_save()
+	var chance := hash(data.meta.created)
+	var day := 2
+	while Weather.magic_on(chance, day).get("id", "") != "dust":
+		day += 1
+	var magic := Weather.magic_on(chance, day)
+	var hour: float = magic.from + magic.comes + 0.8 * magic.lasts
+	data.world.clock = {"day": day, "hour": hour}
+	assert_eq(_saves.write_slot(data), OK)
+	await _continue()
+	_clock.paused = true
+	_clock.set_time(hour)
+	var weather := _continent.weather
+	assert_eq(weather.settled, 0.0, "there is no forest here")
+	assert_eq(_continent.dust.heaps(), [])
+	assert_true(_continent.sky.dust_fell.call(day), "the sun knows of it")
+	# As if there were one.
+	weather.magic_here = {"dust": 1.0}
+	weather.begin()
+	assert_gt(weather.settled, 0.9)
+	var player := _continent.player
+	await wait_until(func() -> bool: return not _continent.dust.heaps().is_empty(), TIMEOUT)
+	var count := _continent.dust.heaps().size()
+	assert_gt(count, 3)
+	var heap := _continent.dust.heaps()[0]
+	var at := heap.global_position
+	assert_almost_eq(at.y, _ground(at.x), 0.05, "it lies on the ground")
+	_beside(player, heap)
+	await wait_until(func() -> bool: return player.current_interactable == heap, TIMEOUT)
+	assert_eq([player.get_prompt().verb, player.get_prompt().name], ["Gather", "Glimmerdust"])
+	assert_true(player.interact())
+	assert_eq(player.inventory.count_of("glimmerdust"), 1)
+	var dust := _world_item("glimmerdust")
+	assert_eq([dust.kind, dust.tier, dust.properties], [Item.KIND_MATERIAL, 3, ["arcane", "luminous", "light"]])
+	assert_false(_continent.dust.heaps().has(heap))
+
+	_close_window()
+	_restart()
+	await _continue()
+	_clock.paused = true
+	_clock.set_time(hour)
+	assert_eq(_continent.player.inventory.count_of("glimmerdust"), 1, "it is saved")
+	weather = _continent.weather
+	weather.magic_here = {"dust": 1.0}
+	weather.begin()
+	_continent.dust.look()
+	assert_false(_continent.dust.heaps().is_empty())
+	for other in _continent.dust.heaps():
+		assert_gt(other.global_position.distance_to(at), 1.0, "what was gathered does not come back")
+
+	weather.fixed = "clear"
+	await wait_until(func() -> bool: return weather.settled == 0.0, TIMEOUT)
+	_continent.dust.look()
+	assert_eq(_continent.dust.heaps(), [], "when the dust is gone there is nothing to gather")
+
+
+## Puts [param player] in front of [param heap], and has them face it.
+func _beside(player: Player, heap: Node3D) -> void:
+	player.global_position = heap.global_position + Vector3(0.0, 0.1, 0.4)
+	player.velocity = Vector3.ZERO
+	player.look_toward(Vector3.FORWARD)
 
 
 func _press(key: Key) -> void:

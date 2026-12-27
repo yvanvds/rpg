@@ -208,6 +208,25 @@ one run, without another render; other work kept some of the processor busy):
 A frame in the dry took 6.0 to 10.3 ms on Medium, and 17.7 to 29.5 with the owner's effects. Of what rain adds there, about 0.4 ms is the wet ground, which has no setting. What the clouds cost that come
 with the rain is [above](#clouds), and what blows in a hard wind is in [The wind](wind.md#what-goes-by-it).
 
+The [magical weather](sky-and-weather.md#magical-weather) goes by the same setting (#388):
+
+| | Motes of dust | Sparks in ember rain | Flakes of quiet snow near by | Lights that motes and sparks give |
+|---|---|---|---|---|
+| Low | 1,720 | 2,140 | 1,800 | none |
+| Medium (default) | 4,600 | 5,860 | 5,400 | 4 |
+| High | 7,900 | 10,000 | 9,000 | 6 |
+| Ultra | 12,500 | 15,860 | 14,400 | 8 |
+
+Ember rain has the drops of rain too, and quiet snow the sheets farther away. What it adds to a frame, measured in the same way on the same day, with the dust that lies on everything:
+
+| | Medium at 1920 × 1080: low, medium, high, ultra | The owner's effects at 2560 × 1440: low, medium, high, ultra |
+|---|---|---|
+| A dust fall at night | 0.2, 0.5, 0.6, 0.9 | 0.7, 1.3, 1.6, 1.5 |
+| Ember rain on a hillside at night | 0.2, 1.0, 1.3, 1.9 | 0.5, 1.8, 2.0, 3.2 |
+| Quiet snow on a pass | 0.2, 0.4, 0.7, 1.2 | 0.4, 0.8, 1.5, 2.3 |
+
+A frame without it took 7.2 to 10.5 ms on Medium, and 20.9 to 31.8 with the owner's effects.
+
 ## Anti-aliasing
 
 Two settings (#212), because they smooth different edges:

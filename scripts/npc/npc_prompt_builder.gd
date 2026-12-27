@@ -153,13 +153,13 @@ static func build_system_prompt(npc_id: String, world: WorldDataScript, action_l
 	parts.append("""How to answer: reply with one JSON object and nothing else:
 {"mood": "...", "speech": "...", "attitude_delta": 0, "actions": [...]}
 - "mood": your mood after this exchange, one of: %s.
-- "speech": what you say aloud to the player, in character, in one to four sentences. No stage directions.
+- "speech": what you say aloud to the player, in one to four sentences. No stage directions.
 - "attitude_delta": how much it changed how you feel about the player, a whole number from -%d to %d, \
 mostly 0.
 - "conduct": only if the player clearly treated you so, not in jest: {"kind": "%s", "severity": 1-%d}; \
 extortion is a demand backed by a threat.
 - "will_tell": after a threat or extortion, whom you will tell once they have left: "%s".
-%s- "actions": things you decide to do, as objects; use [] if you only talk. The game checks each one and may not \
+%s- "actions": things you decide to do; [] if you only talk. The game checks each one and may not \
 allow it, so never say in "speech" that it has happened.
 
 You know only what is written here and what comes with your own trade. Asked about anything else \

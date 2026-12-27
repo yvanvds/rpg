@@ -100,7 +100,7 @@ const SETTINGS: Array[Dictionary] = [
 	{"id": "clouds", "tab": GRAPHICS, "section": "Quality", "label": "Clouds", "kind": CHOICE,
 		"choices": LEVELS, "default": MEDIUM, "hint": "How finely the clouds are drawn."},
 	{"id": "weather", "tab": GRAPHICS, "section": "Quality", "label": "Rain and snow", "kind": CHOICE,
-		"choices": LEVELS, "default": MEDIUM, "hint": "How many drops and flakes are drawn, and how they splash."},
+		"choices": LEVELS, "default": MEDIUM, "hint": "How many drops, flakes and glowing motes are drawn."},
 	{"id": "skin_detail", "tab": GRAPHICS, "section": "Quality", "label": "Skin detail", "kind": TOGGLE, "default": true,
 		"hint": "Pores from near, and light through ears and fingers."},
 	{"id": "window_mode", "tab": GRAPHICS, "section": "Display", "label": "Window mode", "kind": CHOICE,

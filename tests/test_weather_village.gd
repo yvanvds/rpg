@@ -61,6 +61,14 @@ func test_an_npc_knows_the_weather_unless_it_is_indoors() -> void:
 	weather.fixed = "snow"
 	weather.begin()
 	assert_string_contains(await _situation(), SAYS + "snow.")
+	# The magical weather too (#388), and what people believe about it is known to all.
+	for kind: Array in [["dust", "a dust fall"], ["embers", "ember rain"], ["quiet", "quiet snow"]]:
+		weather.fixed = kind[0]
+		weather.begin()
+		assert_string_contains(await _situation(), SAYS + kind[1])
+	var world := get_tree().root.get_node("WorldData")
+	for id: String in ["marta", "brannoc", "elowen", "fizzwick"]:
+		assert_eq(NpcKnowledge.depth_of(world.get_npc(id), world.get_lore_entry("strange_weather")), "common", id)
 
 	var roof := StaticBody3D.new()
 	var shape := CollisionShape3D.new()

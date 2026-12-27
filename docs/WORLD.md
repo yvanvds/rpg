@@ -135,7 +135,7 @@ Each NPC knows only the lore in its own scopes
 | Scope | Kind | Entries | Held by |
 |---|---|---|---|
 | `mossbrook` | place | the village and its places above, the Elderwood (`elderwood`) | all four: common |
-| `aerendel` | place | the six cities, with their peoples and places (`cities`); how the peoples live, goblins, dryads and fairies among them (`peoples`) | all four: common |
+| `aerendel` | place | the six cities, with their peoples and places (`cities`); how the peoples live, goblins, dryads and fairies among them (`peoples`); dust falls, ember rain and quiet snow, and why people think they come (`strange_weather`) | all four: common |
 | `elderwood` | place | `elderwood`, the Elder Pact (`elder_pact`), the forest spirits, who are the dryads (`forest_spirits`), the old grove (`old_grove`) | Elowen: common |
 | `gearhaven` | place | Gearhaven (`gearhaven`), the gnome city of steam, two days' walk down the river | Fizzwick: common; the others: rumour |
 | `smithing` | trade | `tempering`, `iron_and_steel` | Brannoc: deep |
@@ -210,7 +210,7 @@ get theirs from **Elowen**, at the forest edge. How it works is in
 
 ## Materials and goods
 
-Fourteen materials ([`data/items/materials.json`](../data/items/materials.json)),
+Fifteen materials ([`data/items/materials.json`](../data/items/materials.json)),
 tiers 1 (common) to 3 (rare). Most can be gathered round the village; they grow
 back every day.
 
@@ -221,6 +221,7 @@ back every day.
 | Ember shard | 3 | One splinter of ember-crystal, behind Brannoc's survey stakes. |
 | Dried herbs, Copper pipe | 1 | Not gathered: Elowen and Fizzwick carry them. |
 | Iron ingot, Brass cog | 2 | Not gathered: Brannoc's and Fizzwick's stock. |
+| Glimmerdust | 3 | In the forests of the continent, for a while during and after a [dust fall](design/sky-and-weather.md#magical-weather). |
 | Spirit amber | 3 | Not to be found yet: the wardens never sell it. |
 
 The villagers' goods ([`data/items/items.json`](../data/items/items.json)):

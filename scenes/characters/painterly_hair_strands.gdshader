@@ -218,7 +218,7 @@ void fragment() {
 	// To the renderer the strands are see-through, so the view under water leaves them out (#296).
 	vec3 through = in_water(VERTEX);
 	ALBEDO = min(hair_color.rgb * clamp(light, 0.0, lightest), vec3(1.0)) * through;
-	EMISSION = water_light * (1.0 - through);
+	EMISSION = water_light * (1.0 - through) + dust_on_them(NORMAL, VERTEX, INV_VIEW_MATRIX);
 	ALPHA_SCISSOR_THRESHOLD = scissor;
 	ALPHA_ANTIALIASING_EDGE = edge;
 	ALPHA_TEXTURE_COORDINATE = coordinate;

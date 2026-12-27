@@ -229,6 +229,119 @@ func test_there_is_one_wind_that_the_weather_changes() -> void:
 	assert_almost_eq(Weather.wind_of(Weather.FAIR, 0.3), 0.3, 0.0001)
 
 
+## Each day of a year, by when it begins and what falls: the rest have only ordinary weather everywhere (#388).
+func test_about_one_day_in_five_has_magical_weather() -> void:
+	var data := Weather.read()
+	for random_seed in 6:
+		var count := {"": 0}
+		for day in range(1, 366):
+			var magic := Weather.magic_on(random_seed, day)
+			var kind: String = magic.get("id", "")
+			count[kind] = count.get(kind, 0) + 1
+			# What the clock gives, looked at every quarter of an hour, agrees with it.
+			var fell := {}
+			for i in 96:
+				var now := Weather.magic_at(random_seed, day * 24.0 + i / 4.0)
+				if now[1] > 0.0:
+					fell[now[0]] = maxf(fell.get(now[0], 0.0), now[1])
+			assert_eq(fell.keys(), [kind] if kind != "" else [], "day %d" % day)
+			if kind != "":
+				assert_gt(fell[kind], 0.95, "it is whole for a while")
+				assert_eq(Weather.magic_at(random_seed, day * 24.0)[1], 0.0, "and begins and ends on that day")
+		assert_between(count[""] / 365.0, 0.75, 0.85, "days without any: %s" % count)
+		for kind: Dictionary in data.magic.kinds:
+			assert_gt(count.get(kind.id, 0), 0, kind.id)
+			assert_true(Weather.MAGIC.has(kind.id) and Weather.KINDS.has(kind.id))
+	assert_ne(range(1, 60).map(func(day: int) -> String: return Weather.magic_on(1, day).get("id", "")),
+			range(1, 60).map(func(day: int) -> String: return Weather.magic_on(2, day).get("id", "")), "another game has it on other days")
+
+
+func test_each_magical_kind_falls_only_where_its_data_allow() -> void:
+	var places := {
+		"woods": [Vector3(-1500, 200, -2300), ["dust", "embers"]],  # The Elderwood, on the Elder Hills.
+		"far_wood": [Vector3(500, 20, 5400), ["dust"]],  # The Southwood.
+		"pass": [Vector3(-3512, 810, -4744), ["quiet"]],  # Between two summits of the Frostspine.
+		"foot": [Vector3(-3512, 300, -4744), []],  # As high as its valleys.
+		"other_mountains": [Vector3(4600, 800, -1000), []],  # The Ironback.
+		"fields": [Vector3(2000, 70, 1200), []],
+		"waste": [Vector3(4000, 70, 3700), []],
+	}
+	for place: String in places:
+		var weather := _weather(3, places[place][0])
+		assert_eq(weather.magic_here.keys(), places[place][1], place)
+		var seen := {}
+		for hour in HOURS_IN_YEAR:
+			var kind := Weather.kind_of(weather._by_clock(hour))
+			if Weather.MAGIC.has(kind):
+				seen[kind] = true
+		for kind: String in Weather.MAGIC:
+			assert_eq(seen.has(kind), kind in places[place][1], "%s in %s over a year" % [kind, place])
+
+
+## The first day after the first, in the game of [method _weather], with [param kind].
+func _day_with_magic(kind: String) -> int:
+	var day := 2
+	while Weather.magic_on(7, day).get("id", "") != kind:
+		day += 1
+	return day
+
+
+func test_dust_falls_lies_a_while_and_is_gone() -> void:
+	var day := _day_with_magic("dust")
+	var magic := Weather.magic_on(7, day)
+	_set_clock(day * 24.0 + magic.from - 0.5)
+	var weather := _weather(7, Vector3(500, 20, 5400))
+	assert_eq([weather.now.dust, weather.settled, weather.dust_day()], [0.0, 0.0, -1])
+	var most := 0.0
+	var jump := 0.0
+	var lay_after := false
+	var ends: float = magic.from + 2.0 * magic.comes + magic.lasts
+	for i in int(60.0 * (ends + magic.lies + 1.5 - magic.from)):
+		var before := [weather.now.dust, weather.settled]
+		_go_on(weather, 1.0 / 60.0)
+		most = maxf(most, weather.settled)
+		jump = maxf(jump, maxf(absf(weather.now.dust - before[0]), absf(weather.settled - before[1])))
+		if weather.now.dust == 0.0 and weather.settled > 0.3:
+			lay_after = true
+		if i == 90:
+			var loaded := _weather(7, Vector3(500, 20, 5400))
+			assert_almost_eq(loaded.settled, weather.settled, 0.15, "a loaded game has as much of it")
+			assert_eq(loaded.dust_day(), day)
+	assert_gt(most, 0.95)
+	assert_true(lay_after, "it lies on after it fell")
+	assert_lt(jump, 0.06, "nothing jumps")
+	assert_eq([weather.now.dust, weather.settled, weather.dust_day()], [0.0, 0.0, -1], "and then it is gone")
+	assert_true(weather.dust_fell(day), "which the sun of the next morning asks")
+	_set_clock(day * 24.0 + magic.from + magic.comes + 0.5 * magic.lasts)
+	assert_eq(_weather(7, Vector3(4000, 70, 3700)).settled, 0.0, "in the desert there is none")
+
+
+func test_magical_weather_can_be_set_anywhere() -> void:
+	var weather := _weather(7, Vector3(4000, 70, 3700))
+	for kind: String in Weather.MAGIC:
+		assert_eq(weather.apply_command_line(["--weather=" + kind]), "")
+		for i in 60:
+			weather.update(1.0)
+		assert_eq(weather.kind(), kind)
+		assert_eq(weather.now[kind], 1.0)
+		assert_eq(weather.settled, float(kind == "dust"), "only dust stays lying")
+	assert_eq(weather.wind_in(0.5), 0.0, "in quiet snow nothing moves")
+	var quiet := [weather.haze(0.0), weather.light_left().z]
+	weather.fixed = "snow"
+	weather.begin()
+	assert_gt(quiet[0], 2.0 * weather.haze(0.0), "the distance is closed off")
+	assert_gt(quiet[1], weather.light_left().z, "in a paler light than in ordinary snow")
+	weather.fixed = "dust"
+	weather.begin()
+	assert_eq(weather.settled, 1.0, "there at once")
+	assert_between(weather.wind_in(0.5), 0.01, 0.15, "calm")
+	assert_eq(weather.now.rain, 0.0)
+	weather.fixed = "embers"
+	weather.begin()
+	assert_between(weather.now.rain, 0.1, 0.3, "with a drizzle")
+	assert_gt(weather.cover_in(0.0), 0.8, "out of clouds")
+
+
 func test_the_words_for_it() -> void:
 	var words := func(kind: String, cover: float) -> String: return Weather.words_for(Weather.FAIR.merged(Weather.KINDS[kind], true), cover)
 	assert_eq(words.call("rain", 1.0), "rain")
@@ -237,6 +350,9 @@ func test_the_words_for_it() -> void:
 	assert_eq(words.call("mist", 0.2), "thick mist")
 	assert_eq(words.call("wind", 0.2), "a hard wind")
 	assert_eq(words.call("clear", 0.1), "dry, with a clear sky")
+	assert_string_contains(words.call("dust", 0.1), "dust fall")
+	assert_string_contains(words.call("embers", 1.0), "ember rain")
+	assert_string_contains(words.call("quiet", 1.0), "swallows every sound")
 	assert_eq(Weather.words_for(Weather.FAIR.merged({"snow": 1.0, "storm": 1.0}, true), 1.0), "a snowstorm")
 	assert_eq(Weather.words_for(Weather.FAIR.merged({"snow": 0.4, "rain": 0.3}, true), 1.0), "sleet")
 	assert_eq(Weather.words_for(Weather.FAIR.merged({"rain": 0.2}, true), 1.0), "a drizzle")

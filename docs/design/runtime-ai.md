@@ -317,6 +317,12 @@ now has a last resort: a prompt that would be over the budget gives up old talks
 then summary until it fits. With everything at its longest at once, the summary
 keeps at least 100 of its 1,000 characters.
 
+**Strange weather (#388)** is one more line of lore for everybody (54 characters) and one more
+[material](items.md) to fetch (12). [What falls](sky-and-weather.md#magical-weather) adds at most about 100 to the
+situation, only out in it. It was paid for by cutting words that said the same twice in the reply format and in the `refuse`,
+`remember`, `lookup`, `give_item` and `offer_quest` lines. The budget did not move. With the news and the situation, Elowen's fullest prompt
+is at the budget, and keeps about 400 characters of the summary, the least that the test allows: **the next thing has to be paid for as well**.
+
 **Response schema** (passed to the provider as JSON Schema):
 
 ```json

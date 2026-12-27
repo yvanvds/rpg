@@ -43,6 +43,7 @@ group_uniforms;
 #include "res://scenes/world/ground_loose.gdshaderinc"
 #include "res://scenes/shaders/cloud_cover.gdshaderinc"
 #include "res://scenes/shaders/rain.gdshaderinc"
+#include "res://scenes/shaders/dust.gdshaderinc"
 uniform float sea_level = 0.0;
 
 // From scripts/world/ground_mix.gd, where the sizes of these arrays are too.
@@ -807,6 +808,9 @@ void fragment() {
 	SPECULAR = mix(SHINE, 0.5, puddle);
 	AO = open * mix(0.6, 1.0, smoothstep(0.0, 0.45, sum.height));
 	AO_LIGHT_AFFECT = 0.35;
+	if (dust_lies > 0.0 && away < 140.0) {
+		EMISSION = dust_glow(place, pixel, up.y) * (1.0 - puddle) * (1.0 - smoothstep(60.0, 140.0, away));
+	}
 	v_sun_here = cloud_light_from_here(v_vertex);
 	v_glint = 0.0;
 	if (loose.x * glints > 0.01 && away < glints_end) {

@@ -33,6 +33,12 @@ const DARK_AT := -0.35
 const DAY_AT := 0.15
 ## Where the light of the stars comes from.
 const STARS_FROM := Vector3(0.25, 0.94, 0.23)
+## The colour of the light that magical weather has of its own, in linear light, and how much of it there is from all round and in the haze, by day
+## and at night.
+const MAGIC_LIGHT := {
+	"dust": {"color": Color(1.0, 0.8, 0.35), "round": Vector2(0.02, 0.055), "haze": Vector2(0.03, 0.012)},
+	"embers": {"color": Color(1.0, 0.34, 0.1), "round": Vector2(0.06, 0.06), "haze": Vector2(0.1, 0.02)},
+}
 ## So little light of the "Sun" is always left: the painterly shaders fill the shade while SDFGI is on
 ## only where there is some (painterly_gi_fill()).
 const LEAST_ENERGY := 0.004
@@ -193,6 +199,23 @@ func update() -> void:
 		_paint_sky(day, hour, to_sun, sun_color, dark, _dimmed(night_top_color, moonlit), horizon)
 		if weather != null:
 			_paint_clouds(to_sun, sun_color, lights, horizon, dark, through.z)
+	if is_instance_valid(now):
+		_tint_by_magic(dark)
+
+
+## Magic dust and sparks in the air give a little light of their own, which one sees at night, and colour the haze.
+func _tint_by_magic(dark: float) -> void:
+	for kind: String in MAGIC_LIGHT:
+		var much: float = now.now[kind]
+		if much > 0.0:
+			var magic: Dictionary = MAGIC_LIGHT[kind]
+			var glow: Color = magic.color * much
+			_environment.ambient_light_color = _with_light(_environment.ambient_light_color, glow * lerpf(magic.round.x, magic.round.y, dark))
+			_environment.fog_light_color = _with_light(_environment.fog_light_color, glow * lerpf(magic.haze.x, magic.haze.y, dark))
+			if kind == "embers" and weather != null and _sky != null:
+				# The clouds that they come from glow a little beneath.
+				var round_them: Vector3 = _sky.get_shader_parameter(&"cloud_sky")
+				_sky.set_shader_parameter(&"cloud_sky", round_them + Vector3(glow.r, glow.g, glow.b) * lerpf(0.2, 0.05, dark))
 
 
 func _put_up_clouds() -> void:
@@ -365,6 +388,13 @@ static func _from_moon_to_sun(way: Vector3, to_sun: Vector3, phase: float) -> Ve
 ## [param color] with [param share] of its light.
 static func _dimmed(color: Color, share: float) -> Color:
 	var linear := color.srgb_to_linear() * share
+	linear.a = 1.0
+	return linear.linear_to_srgb()
+
+
+## [param color] with [param light], in linear light, added.
+static func _with_light(color: Color, light: Color) -> Color:
+	var linear := color.srgb_to_linear() + light
 	linear.a = 1.0
 	return linear.linear_to_srgb()
 

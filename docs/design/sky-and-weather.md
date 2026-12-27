@@ -2,10 +2,10 @@
 
 What the sky of the open world does over the days: its clouds, the days on which the sun has another colour, the clouds that
 remember a forest, the low cloud in the valleys, and the smog over Gearhaven; and [the ordinary weather](#the-weather): rain, mist, wind, storms
-and snow. The sun, the stars and the moons are in [Day and night](day-and-night.md), and the wind has [its own file](wind.md). The magical
-weather (#388) is to be built on this; **it isn't built yet**.
+and snow, and [the magical weather](#magical-weather). The sun, the stars and the moons are in [Day and night](day-and-night.md), and the wind has [its own file](wind.md).
 
-**Built on 2026-12-27**: the sky in #386, and the weather in #387. The owner called the clouds "mostly good" the same day, but for two things,
+**Built on 2026-12-27**: the sky in #386, the weather in #387 and the magical weather in #388, whose look the owner approved the same day, after ember rain and quiet snow were
+made to differ more from dust in rain and from ordinary snow. The owner called the clouds "mostly good" the same day, but for two things,
 which were then corrected: their undersides were cut off at one height, and the clouds of a forest stood on a rectangular platform. Of the film with that corrected
 the owner said that it "looks good": the look is approved. Of an early film of the weather the owner said the
 same day that it "looks good".
@@ -35,8 +35,8 @@ It is all data, in [`data/world/sky.json`](../../data/world/sky.json):
 - **The cover changes as the wind does**, by the same two waves of chance: in about 20 hours on the clock, and by a quarter in about 4. An hour
   on the clock is a minute of play.
 - **Nothing jumps**, also not when the clock does: a change goes on by 1.5 in an hour on the clock at most, and one colour of the sun goes before another comes.
-- **A coloured sun comes on at most about one day in ten**, both colours together. Copper takes half of that. So the magical weather may let dust fall
-  one night in ten.
+- **A coloured sun comes on at most about one day in ten**, both colours together. Copper takes half of that. So [magic dust](#magical-weather) may fall on
+  one day in ten.
 - **The clouds drift with the wind**: 15 m/s in a fair one, and with its pace in others. How far they have gone is
   added up from the wind of every hour since the game began, so it too follows from the save and the clock. A wind that is set by hand is not
   in that: after loading, the clouds are where the clock's wind has them.
@@ -119,18 +119,45 @@ shaders move them, with the wind, and rain splashes where it lands.
 
 ### Another kind
 
-A new kind of weather, such as those of #388, takes:
+A new kind of weather takes:
 
 1. a part in `Weather.FAIR`, and an entry in `Weather.KINDS` with how it looks when it is set by hand;
-2. when it falls, a name in `Weather.FALLS` and a look in `FallingWeather.LOOKS`: how fast it falls and drifts, its size and how thick it is;
-3. when it comes: a share in the data, which `Weather.in_climate()` turns into its part;
+2. when it falls, a name in `Weather.FALLS`, and in `FROM_CLOUDS` if it needs them, and a look in `FallingWeather.LOOKS`: how fast it falls and drifts,
+   its size, and how thick it is or, for what gives light of its own, its colours;
+3. when it comes: a share in the data, which `Weather.in_climate()` turns into its part, or for a magical kind an entry in `Weather.MAGIC` and one in `magic` of the data;
 4. words for NPCs, in `Weather.words_for()`.
+
+## Magical weather
+
+The old wild magic is slipping away, and this is that magic coming loose. On some days it falls somewhere, over the ordinary weather, for some hours (#388):
+
+| | Days | Where | How long | What it is |
+|---|---|---|---|---|
+| **Dust fall** (`dust`) | 2 in 20 | all the forests | an hour, half an hour to come and to go; the dust lies an hour longer | slow motes, gold and pale green, that hang, turn and sink, and settle on the ground, the grass, stones, and people's heads and shoulders. It is calm, and at night they light things a little |
+| **Ember rain** (`embers`) | 1 in 20 | the Elderwood, the Elder Hills and the Gloamwood, where the veins of ember-crystal are | 3 hours | a fine, slow drizzle in a warm light, with sparks: they flash up yellow, cool to red and go out within a second or two, and a third of them is carried up by warm air. The clouds glow a little. It harms nobody |
+| **Quiet snow** (`quiet`) | 1 in 20 | the Frostspine, from 450 to 540 m on | 5 hours | large flakes, evenly spread, that nearly hang in the air and sink all together. There is no wind at all, nothing else moves, and beyond some hundred metres all is closed off in a pale light |
+
+- **It is all data**, in `magic` of [`weather.json`](../../data/world/weather.json). The hours are those of the clock, of which one is a minute of play.
+- **Of each 20 days 16 have only ordinary weather everywhere**, and which those are is chance. So each year has 80 % of them, and no kind stays away for more than
+  40 days. As all else in the sky it follows from the save and the clock.
+- **It takes the place of the ordinary weather** where it falls: a dust fall ends the rain. The clouds stay as they are, or close for ember rain and snow.
+- **It falls in all its places at once**, over the same 300 m at an edge as [a climate](#the-weather).
+- **After a dust fall the next morning's sun may be [pale green](#a-sun-of-another-colour)**.
+- **Dust can be gathered** while it lies thick enough. [`SettledDust`](../../scripts/world/settled_dust.gd) lays small heaps of it round the player, about one on each 25 × 25 m, each in a fallen leaf:
+  **glimmerdust**, a [material](items.md) of tier 3, arcane, luminous and light. What was gathered of a fall is in the save; when the dust is gone, so are the heaps.
+- **People argue about it.** NPCs' [prompts](runtime-ai.md) name it when they are out in it, and [a lore entry](../../data/lore/entries/strange_weather.json) that all of them know has what is believed: dryads and
+  elves say that it is the old magic, coming loose because the Pact is forgotten; the Guild of Tinkerers that it is vapour of ember-crystal, and no magic; and the Ironvein Company that it shows where to dig.
+- **Each has a look of its own.** The sparks and the motes share a shader, but motes are round, float and glow softly, and sparks are quick and drawn out (`FallingWeather.LOOKS`). `DRIZZLE` is what
+  ember rain makes of the rain. Quiet snow is told from snow by its speed (0.17 m/s, against 1.25 to 2.6) and by its haze.
+- **How much of it is drawn** goes by the same [setting](settings.md#rain-and-snow) as rain and snow, with what it costs.
+
+**Not there yet**: the sound that quiet snow swallows, as the game has little sound; fairies who come out for a dust fall (there are none yet); and trees for the dust to lie on. NPCs live only in the
+village, which has no weather.
 
 ## A sun of another colour
 
 - **Copper**, when Gearhaven's boilers run hot: the light on the land, the clouds, the haze and the water turn copper for a day, and the smog over the city is at its thickest.
-- **Pale green**, on a morning after magic dust fell. Dust comes with #388. That sets `SkyWeather.dust_fell`, which says whether it fell on a day; until then a green sun comes
-  only when it is set by hand.
+- **Pale green**, on a morning after [magic dust](#magical-weather) fell. `SkyWeather.dust_fell`, which the game sets to `Weather.dust_fell()`, says whether it fell on a day.
 
 ## Clouds that remember
 
@@ -161,7 +188,7 @@ The [weather](#the-weather) changes the cover and the wind through `Weather.cove
 | `fixed_event` | `forest`, `valleys` or `nothing`; `""` for the clock's |
 | `wind.fixed` | the one [wind](wind.md), 0 to 1, or `NAN` |
 | `Weather.fixed` | the weather, a key of `Weather.KINDS`; `""` for that of the clock |
-| `dust_fell` | whether magic dust fell on a day |
+| `dust_fell` | whether magic dust fell on a day; `Weather` answers it |
 
 They go to a new value within seconds, the weather in half a minute. The clouds drift by the wind of the clock alone, whatever the weather makes of it, so that they are where they were after loading.
 
@@ -170,9 +197,10 @@ They go to a new value within seconds, the weather in half a minute. The clouds 
 ```sh
 godot -- --clouds=half --sun=copper --sky=forest --wind=fair --hour=19
 godot -- --weather=storm
+godot -- --weather=dust --hour=22
 ```
 
-`--weather` is `clear`, `wind`, `mist`, `rain`, `storm` or `snow`, anywhere and at any hour, and **U** goes through them in the game, and after the last back to the clock.
+`--weather` is `clear`, `wind`, `mist`, `rain`, `storm`, `snow`, `dust`, `embers` or `quiet`, anywhere and at any hour, and **U** goes through them in the game, and after the last back to the clock.
 
 `--clouds` is `clear`, `few`, `half`, `much`, `overcast` or 0 to 1, `--sun` is `copper`, `green` or `plain`, and `--sky` is `forest`, `valleys` or `nothing`. In the game **K** goes through the clouds, **L** through
 the suns and **O** through the rest, and after the last back to the clock; **V** does so for the wind. (`--hour` is for a new game.)
@@ -185,6 +213,6 @@ XDG_DATA_HOME=DIR/xdg xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . --f
     --shot name=storm,clouds=clock,wind=clock,weather=clear,then=storm,after=clear,seconds=90
 ```
 
-The rules are tested in [`test_sky_weather.gd`](../../tests/test_sky_weather.gd) and [`test_weather.gd`](../../tests/test_weather.gd), with a simulated year of each climate, what falls
+The rules are tested in [`test_sky_weather.gd`](../../tests/test_sky_weather.gd) and [`test_weather.gd`](../../tests/test_weather.gd), with a simulated year of each climate and of the magical weather, what falls
 in [`test_falling_weather.gd`](../../tests/test_falling_weather.gd), what NPCs know in [`test_weather_village.gd`](../../tests/test_weather_village.gd), the light in
 [`test_sun_cycle.gd`](../../tests/test_sun_cycle.gd) and the game in [`test_continent.gd`](../../tests/test_continent.gd), without rendering.
