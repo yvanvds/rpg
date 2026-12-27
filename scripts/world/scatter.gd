@@ -15,7 +15,9 @@ extends Node3D
 ## all the meshes of a tile share its bounds, so they swap together.
 ##
 ## Copies of a [ProceduralTree] whose species varies its bark each get their
-## own brightness, by their place, the same in every LOD.
+## own brightness, by their place, the same in every LOD. With a
+## [member leaf_palette], those of a species that takes one get the colour of
+## their leaves in the same way.
 ##
 ## Placement is deterministic: the same [member random_seed] gives the same layout.
 ## Copies keep off paths, painted pads and river banks (see
@@ -59,6 +61,11 @@ extends Node3D
 ## Zero: always drawn.
 @export var visibility_range := 0.0
 
+## The leaf colours of the forest that this is (data/world/leaf_palettes.json;
+## [LeafPalette]), for the species that take them. None: every tree has its
+## species' own leaves.
+@export var leaf_palette := &""
+
 @export_tool_button("Rebuild") var _rebuild_button := build
 
 ## The world-space transforms of the copies, after [method build].
@@ -66,6 +73,9 @@ var transforms: Array[Transform3D] = []
 ## Each copy's bark brightness, in the order of [member transforms]: 1 for a
 ## model that doesn't vary it.
 var bark_brightness := PackedFloat32Array()
+## The colour of each copy's leaves, in the order of [member transforms], as
+## the foliage shader takes it: zero for one with its species' own.
+var leaf_colors := PackedVector3Array()
 
 
 func _ready() -> void:
@@ -83,14 +93,20 @@ func build() -> void:
 			child.free()
 	transforms.clear()
 	bark_brightness.clear()
+	leaf_colors.clear()
 	if terrain == null or models.is_empty():
 		return
 
 	var meshes := []  # Per model: [[mesh, local transform], ...]
 	var brightness_ranges: Array[Vector2] = []  # Per model.
+	var palettes: Array[StringName] = []  # Per model.
 	for model in models:
 		meshes.append(_model_meshes(model))
-		brightness_ranges.append(_bark_brightness_range(model))
+		var root := model.instantiate()
+		var tree := root as ProceduralTree
+		brightness_ranges.append(tree.bark_brightness if tree != null else Vector2.ONE)
+		palettes.append(leaf_palette if tree != null and tree.takes_leaf_palette else &"")
+		root.free()
 
 	var rng := RandomNumberGenerator.new()
 	rng.seed = random_seed
@@ -122,6 +138,7 @@ func build() -> void:
 		var origin := Vector3(point.x, terrain.get_height(point.x, point.y) - sink, point.y)
 		transforms.append(Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * scale_factor), origin))
 		bark_brightness.append(ProceduralTree.brightness_at(origin, brightness_ranges[pick]))
+		leaf_colors.append(ProceduralTree.leaf_color_at(origin, palettes[pick]))
 
 	# Group the copies, by their index, by model and tile.
 	var groups := {}
@@ -142,14 +159,16 @@ func build() -> void:
 				continue  # This LOD starts beyond the scatter's own range.
 			var multimesh := MultiMesh.new()
 			multimesh.transform_format = MultiMesh.TRANSFORM_3D
-			multimesh.use_custom_data = brightness_ranges[key[0]] != Vector2.ONE
+			multimesh.use_custom_data = brightness_ranges[key[0]] != Vector2.ONE \
+					or not palettes[key[0]].is_empty()
 			multimesh.mesh = entry[0]
 			multimesh.instance_count = groups[key].size()
 			for i in groups[key].size():
 				var copy: int = groups[key][i]
 				multimesh.set_instance_transform(i, transforms[copy] * entry[1])
 				if multimesh.use_custom_data:
-					multimesh.set_instance_custom_data(i, Color(bark_brightness[copy], 0.0, 0.0, 0.0))
+					var leaves := leaf_colors[copy]
+					multimesh.set_instance_custom_data(i, Color(bark_brightness[copy], leaves.x, leaves.y, leaves.z))
 			var instance := MultiMeshInstance3D.new()
 			# They never move, and with it the renderer keeps their places three times (#354).
 			instance.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -224,16 +243,6 @@ static func _combined_range(span: Vector2, limit: float) -> Vector2:
 	if limit > 0.0 and (span.y <= 0.0 or limit < span.y):
 		return Vector2(span.x, limit)
 	return span
-
-
-## The range of bark brightness of [param model]'s species; one that isn't a
-## tree, or doesn't vary, has [constant Vector2.ONE].
-static func _bark_brightness_range(model: PackedScene) -> Vector2:
-	var root := model.instantiate()
-	var tree := root as ProceduralTree
-	var brightness_range := tree.bark_brightness if tree != null else Vector2.ONE
-	root.free()
-	return brightness_range
 
 
 ## The meshes of [param model], each as [mesh, transform relative to the

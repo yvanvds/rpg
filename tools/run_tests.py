@@ -155,7 +155,8 @@ TOOLS = {
     },
     "generate_trees": {
         "tests": ["test_trees.gd"],
-        "paths": ["tools/generate_trees.gd", "addons/cosmo_tree_gen", "tests/fixtures/trees", *MANIFEST_GD],
+        "paths": ["tools/generate_trees.gd", "tools/generate_tree_textures.gd", "addons/cosmo_tree_gen",
+                  "tests/fixtures/trees", *MANIFEST_GD],
     },
     "gpu_rental": {
         "tests": ["test_vast_session.gd"],
@@ -243,12 +244,12 @@ TOOLS = {
 WITHOUT_TESTS = [
     "tools/build_base_body_idle.gd",
     "tools/generate_grounds.py",
-    "tools/generate_tree_textures.gd",
     "tools/render_cave_look.gd",
     "tools/render_dryads.gd",
     "tools/render_face_look_test.gd",
     "tools/render_gaze_look_test.gd",
     "tools/render_grounds.gd",
+    "tools/render_leaf_colours.gd",
     "tools/render_light_review.gd",
     "tools/render_loose_ground.gd",
     "tools/render_night_look.gd",

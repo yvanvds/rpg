@@ -18,6 +18,10 @@ extends SceneTree
 ##   the bark differs from tree to tree, times its texture's colour; each
 ##   placed tree gets its own value between them
 ##   (scripts/world/procedural_tree.gd). Without it every tree is alike.
+## - [code]takes_leaf_palette[/code] (default false): true for a tree whose
+##   leaves take the colours of the forest it stands in
+##   (scripts/world/leaf_palette.gd). Its leaf material's [code]leaf_light[/code]
+##   must then say how light the leaves of its texture are.
 ## - [code]create_trunk[/code] (default true): false for a bush of leaves
 ##   only.
 ## - [code]lod_trunk_share[/code] (optional): the trunk's share of each
@@ -64,11 +68,15 @@ const LOD_COUNT := 3
 const HEEL_DROP := 2.0
 const HEEL_DEPTH := 0.9
 
+## How far a leaf material's leaf_light may be off, as a share of what its texture has.
+const LEAF_LIGHT_OFF := 0.05
+
 const FOLIAGE_TYPES := {"none": 0, "icospheres": 1, "leaves": 2}
 ## The top-level keys of a species file, and whether each is required.
 const KEYS := {
 	"_comment": false, "name": true, "seed": true, "bark_material": true, "leaf_material": true,
-	"texel_density": true, "bark_brightness": false, "create_trunk": false, "lod_trunk_share": false, "trunk": true,
+	"texel_density": true, "bark_brightness": false, "takes_leaf_palette": false,
+	"create_trunk": false, "lod_trunk_share": false, "trunk": true,
 	"branch_levels": true, "foliage": true, "collision_max_height": false,
 }
 
@@ -120,8 +128,8 @@ static func species() -> Dictionary:
 
 
 ## The species file at [param path] as {"species": a CosmoTreePreset with
-## the file's "name", "seed", "bark_brightness" and "collision_max_height" as
-## metadata,
+## the file's "name", "seed", "bark_brightness", "takes_leaf_palette" and
+## "collision_max_height" as metadata,
 ## "errors": what is wrong with the file}.
 static func read_species(path: String) -> Dictionary:
 	var errors: Array[String] = []
@@ -143,6 +151,7 @@ static func read_species(path: String) -> Dictionary:
 	preset.set_meta(&"seed", int(data.seed))
 	preset.set_meta(&"collision_max_height", float(data.get("collision_max_height", 0.0)))
 	preset.set_meta(&"bark_brightness", _brightness_range(data.get("bark_brightness", [1.0, 1.0]), errors))
+	preset.set_meta(&"takes_leaf_palette", data.get("takes_leaf_palette", false) == true)
 	preset.texel_density = float(data.texel_density)
 	preset.create_trunk = bool(data.get("create_trunk", true))
 	if data.has("lod_trunk_share"):
@@ -156,6 +165,8 @@ static func read_species(path: String) -> Dictionary:
 			preset.trunk_material = material
 		else:
 			preset.foliage_material = material
+			if preset.get_meta(&"takes_leaf_palette"):
+				_check_leaf_light(material, errors)
 
 	var trunk_data: Dictionary = data.trunk if data.trunk is Dictionary else {}
 	preset.trunk_params = CosmoTrunkParams.new()
@@ -187,6 +198,33 @@ static func _brightness_range(value: Variant, errors: Array[String]) -> Vector2:
 		return Vector2(value[0], value[1])
 	errors.append("bark_brightness: %s is not [darkest, brightest], two numbers above 0" % JSON.stringify(value))
 	return Vector2.ONE
+
+
+## Reports a leaf [param material] whose [code]leaf_light[/code] is not that of its texture.
+static func _check_leaf_light(material: ShaderMaterial, errors: Array[String]) -> void:
+	var is_light := leaf_light(material)
+	var says: Variant = material.get_shader_parameter(&"leaf_light")
+	if not says is float or absf(says - is_light) > LEAF_LIGHT_OFF * is_light:
+		errors.append("leaf_material: %s needs leaf_light %.3f, not %s, for takes_leaf_palette" % [
+			material.resource_path, is_light, says])
+
+
+## The mean luminance, linear, of the leaves in the texture of [param material] times its tint.
+static func leaf_light(material: ShaderMaterial) -> float:
+	var image := (material.get_shader_parameter(&"albedo_texture") as Texture2D).get_image()
+	if image.is_compressed():
+		image.decompress()
+	var tint_of: Variant = material.get_shader_parameter(&"tint")
+	var tint: Color = (tint_of as Color).srgb_to_linear() if tint_of is Color else Color.WHITE
+	var sum := 0.0
+	var count := 0
+	for y in range(0, image.get_height(), 4):
+		for x in range(0, image.get_width(), 4):
+			var pixel := image.get_pixel(x, y)
+			if pixel.a > 0.5:
+				sum += (pixel.srgb_to_linear() * tint).get_luminance()
+				count += 1
+	return sum / maxi(count, 1)
 
 
 static func _branch_level(value: Variant, where: String, errors: Array[String]) -> CosmoBranchLevel:
@@ -248,6 +286,7 @@ static func build(species: CosmoTreePreset) -> ProceduralTree:
 	var root := ProceduralTree.new()
 	root.name = species.get_meta(&"name")
 	root.bark_brightness = species.get_meta(&"bark_brightness")
+	root.takes_leaf_palette = species.get_meta(&"takes_leaf_palette")
 	for child in generator.get_children():
 		generator.remove_child(child)
 		root.add_child(child)
@@ -256,7 +295,47 @@ static func build(species: CosmoTreePreset) -> ProceduralTree:
 			grandchild.owner = root
 	generator.free()
 	_finish_bark(root, species)
+	_tell_cards_apart(root, species.get_meta(&"seed"))
 	return root
+
+
+## Gives every leaf card of [param tree] a chance of its own, 0 to 1, in the green of its vertices' colour, the same in
+## every LOD: with it the foliage shader colours a card, and the leaves on it, unlike the others.
+static func _tell_cards_apart(tree: Node3D, chance_seed: int) -> void:
+	var chance := RandomNumberGenerator.new()
+	chance.seed = chance_seed
+	var middles := PackedVector3Array()  # Of LOD0's cards: a further LOD has some of them, larger, at the same places.
+	var chances := PackedFloat32Array()
+	for lod in LOD_COUNT:
+		for node: MeshInstance3D in tree.find_children("*_LOD%d" % lod, "MeshInstance3D", false, false):
+			var mesh := node.mesh as ArrayMesh
+			var foliage := mesh.surface_find_by_name("foliage")
+			if foliage == -1:
+				continue
+			var arrays := mesh.surface_get_arrays(foliage)
+			var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+			if colors.is_empty():
+				continue  # Balls of leaves, not cards.
+			var before := -1
+			for first in range(0, vertices.size(), 4):
+				var middle := (vertices[first] + vertices[first + 2]) * 0.5
+				var card := chances.size()
+				if lod == 0:
+					middles.append(middle)
+					chances.append(chance.randf())
+				else:
+					for other in middles.size():
+						if middles[other].distance_to(middle) < 0.0005:
+							card = other
+							break
+					if card == before:
+						card += 1  # Two cards can cross at one place.
+					before = card
+				for i in 4:
+					colors[first + i].g = chances[card]
+			arrays[Mesh.ARRAY_COLOR] = colors
+			node.mesh = _with_surface_arrays(mesh, foliage, arrays)
 
 
 ## Finishes the bark the generator made, in every LOD of [param tree]: whole

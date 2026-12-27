@@ -14,11 +14,13 @@ extends SceneTree
 ## world scatters trees (scripts/world/scatter.gd) under the game's own sun,
 ## seen from eye height: above, each with its own bark brightness (the
 ## species' bark_brightness); below, the same group without that variation.
+## With --palette as well, the group above has the leaf colours of that forest
+## (data/world/leaf_palettes.json), and the one below the species' own.
 ##
 ## It writes <out>/<id>_review.png (<out>/<id>_group.png with --group) and
 ## nothing else. It needs a real renderer, not --headless. From the repo root:
 ##
-##     xvfb-run -a godot --path . -s tools/render_tree_review.gd -- [--out DIR] [--only ID]... [--lods | --group]
+##     xvfb-run -a godot --path . -s tools/render_tree_review.gd -- [--out DIR] [--only ID]... [--lods | --group [--palette ID]]
 ##
 ## --out defaults to user://tree_review; --only (repeatable) names the
 ## species (tools/generate_trees.gd's ids) to render, all by default.
@@ -40,6 +42,10 @@ const MARGIN := 0.15
 
 const GROUP_VIEW_SIZE := Vector2i(1600, 640)
 const GROUP_COUNT := 16
+## With a palette, enough trees and room to see its drifts.
+const DRIFTS_COUNT := 60
+const DRIFTS_AREA := Rect2(-45.0, -62.0, 90.0, 62.0)
+const DRIFTS_CAMERA := Vector3(0.0, 9.0, 24.0)
 ## Where the group stands (x, z), in metres, the camera in front of it.
 const GROUP_AREA := Rect2(-15.0, -22.0, 30.0, 22.0)
 const GROUP_CAMERA := Vector3(0.0, 2.2, 12.0)
@@ -53,6 +59,7 @@ func _init() -> void:
 	var only: Array[String] = []
 	var lods := false
 	var group := false
+	var palette := &""
 	var i := 0
 	while i < args.size():
 		if args[i] == "--out" and i + 1 < args.size():
@@ -61,6 +68,9 @@ func _init() -> void:
 		elif args[i] == "--only" and i + 1 < args.size():
 			i += 1
 			only.append(args[i])
+		elif args[i] == "--palette" and i + 1 < args.size():
+			i += 1
+			palette = args[i]
 		elif args[i] == "--lods":
 			lods = true
 		elif args[i] == "--group":
@@ -77,10 +87,10 @@ func _init() -> void:
 			quit(2)
 			return
 	DirAccess.make_dir_recursive_absolute(out)
-	_render_all.call_deferred(out, owned, only if not only.is_empty() else owned.keys(), lods, group)
+	_render_all.call_deferred(out, owned, only if not only.is_empty() else owned.keys(), lods, group, palette)
 
 
-func _render_all(out: String, owned: Dictionary, ids: Array, lods: bool, group: bool) -> void:
+func _render_all(out: String, owned: Dictionary, ids: Array, lods: bool, group: bool, palette: StringName) -> void:
 	var failed := 0
 	for id: String in ids:
 		var path: String = owned[id][0]
@@ -88,7 +98,7 @@ func _render_all(out: String, owned: Dictionary, ids: Array, lods: bool, group: 
 			push_error("render_tree_review.gd: %s is not built (tools/generate_trees.gd)" % path)
 			failed += 1
 			continue
-		var image := await _render_group(load(path)) if group else await _render(load(path), lods)
+		var image := await _render_group(load(path), palette) if group else await _render(load(path), lods)
 		var file := out.path_join(id + ("_group.png" if group else "_review.png"))
 		image.save_png(file)
 		print("render_tree_review.gd: wrote %s" % ProjectSettings.globalize_path(file))
@@ -157,10 +167,11 @@ func _render(scene: PackedScene, lods: bool) -> Image:
 
 
 ## The group of [param scene]'s species, with its bark variation above the same
-## group without.
-func _render_group(scene: PackedScene) -> Image:
+## group without, or with the leaves of [param palette] above the same without.
+func _render_group(scene: PackedScene, palette: StringName) -> Image:
+	var drifts := not palette.is_empty()
 	var plain_tree := scene.instantiate()
-	if plain_tree is ProceduralTree:
+	if plain_tree is ProceduralTree and not drifts:
 		plain_tree.bark_brightness = Vector2.ONE
 	var plain := PackedScene.new()
 	plain.pack(plain_tree)
@@ -183,15 +194,17 @@ func _render_group(scene: PackedScene) -> Image:
 		var scatter := Scatter.new()
 		scatter.models = [scene if row == 0 else plain]
 		scatter.terrain = terrain
-		scatter.area = GROUP_AREA
-		scatter.count = GROUP_COUNT
+		scatter.area = DRIFTS_AREA if drifts else GROUP_AREA
+		scatter.count = DRIFTS_COUNT if drifts else GROUP_COUNT
+		scatter.leaf_palette = palette if row == 0 else &""
 		scatter.min_distance = 4.5
 		viewport.add_child(scatter)
 		var camera := Camera3D.new()
 		camera.fov = 36.0
 		viewport.add_child(camera)
-		camera.position = GROUP_CAMERA + Vector3.UP * terrain.get_height(GROUP_CAMERA.x, GROUP_CAMERA.z)
-		camera.look_at(camera.position + Vector3(0.0, 0.03, -1.0))
+		var from := DRIFTS_CAMERA if drifts else GROUP_CAMERA
+		camera.position = from + Vector3.UP * terrain.get_height(from.x, from.z)
+		camera.look_at(camera.position + Vector3(0.0, -0.05 if drifts else 0.03, -1.0))
 		camera.current = true
 		for frame in 8:
 			await process_frame

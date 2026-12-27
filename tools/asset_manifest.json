@@ -572,7 +572,8 @@
 		"res://assets/mossbrook_props/pipe_valve.glb": {"tool": "res://tools/generate_props.gd", "status": "approved"},
 		"res://assets/trees/berry_bush.scn": {"tool": "res://tools/generate_trees.gd", "status": "draft"},
 		"res://assets/trees/oak.scn": {"tool": "res://tools/generate_trees.gd", "status": "approved"},
-		"res://assets/trees/textures/berry_leaves.png": {"tool": "res://tools/generate_tree_textures.gd", "status": "draft"}
+		"res://assets/trees/textures/berry_leaves.png": {"tool": "res://tools/generate_tree_textures.gd", "status": "draft"},
+		"res://assets/trees/textures/oak_leaf_map.png": {"tool": "res://tools/generate_tree_textures.gd", "status": "draft"}
 	},
 	"hand_made": [
 		"res://assets/characters/base_body/body_skin.tres",

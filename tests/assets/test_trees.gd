@@ -4,7 +4,8 @@ extends GutTest
 ## species' data file, builds it with Cosmo Tree Gen (addons/cosmo_tree_gen/)
 ## in our own materials, the bark in the prop shader and the leaf cards in the
 ## foliage shader, wraps the bark, runs the branches into their parents, and
-## gives the tree its species' bark brightness range (#201).
+## gives the tree its species' bark brightness range (#201) and whether it takes
+## a forest's leaf colours (#406).
 ##
 ## It builds a species of its own, tests/fixtures/trees/sample_tree.json, never
 ## the trees in assets/trees/: to check one of those by hand,
@@ -14,6 +15,7 @@ extends GutTest
 ## tree's bark brightness in tests/test_tree_bark_brightness.gd.
 
 const GenerateTrees := preload("res://tools/generate_trees.gd")
+const GenerateTreeTextures := preload("res://tools/generate_tree_textures.gd")
 const FOLIAGE_SHADER := preload("res://scenes/world/painterly_foliage.gdshader")
 const PROP_SHADER := preload("res://scenes/world/painterly_prop.gdshader")
 const SAMPLE := "res://tests/fixtures/trees/sample_tree.json"
@@ -248,3 +250,71 @@ func test_a_species_sets_the_range_and_mistakes_are_reported() -> void:
 	var tree := GenerateTrees.build(plain.species)
 	assert_eq(tree.bark_brightness, Vector2.ONE, "without it every tree is alike")
 	tree.free()
+
+
+# --- The leaves' colour (#406) --------------------------------------------------------
+
+
+func test_a_species_takes_a_leaf_palette_only_when_its_file_says_so() -> void:
+	var data := _sample_data()
+	var plain := GenerateTrees.build(_species(data).species)
+	assert_false(plain.takes_leaf_palette, "not by itself")
+	plain.free()
+	data.takes_leaf_palette = true
+	var read := _species(data)
+	assert_eq(read.errors, [] as Array[String])
+	var tree := GenerateTrees.build(read.species)
+	assert_true(tree.takes_leaf_palette)
+	tree.free()
+
+
+func test_a_leaf_material_that_is_wrong_about_its_textures_light_is_reported() -> void:
+	const MATERIAL := "user://test_trees_leaves.tres"
+	var leaves := (load(_sample_data().leaf_material) as ShaderMaterial).duplicate() as ShaderMaterial
+	leaves.set_shader_parameter(&"leaf_light", GenerateTrees.leaf_light(leaves) * 1.5)
+	ResourceSaver.save(leaves, MATERIAL)
+	var data := _sample_data()
+	data.leaf_material = MATERIAL
+	assert_eq(_species(data).errors, [] as Array[String], "of no matter without a palette")
+	data.takes_leaf_palette = true
+	assert_string_contains("\n".join(_species(data).errors), "needs leaf_light")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(MATERIAL))
+
+
+func test_every_card_has_a_chance_of_its_own_in_all_lods() -> void:
+	var tree := GenerateTrees.build(GenerateTrees.read_species(SAMPLE).species)
+	var chance_of := {}
+	for lod in GenerateTrees.LOD_COUNT:
+		var mesh := (tree.get_node("CosmoTree_LOD%d" % lod) as MeshInstance3D).mesh as ArrayMesh
+		var arrays := mesh.surface_get_arrays(mesh.surface_find_by_name("foliage"))
+		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+		var wrong := 0
+		for first in range(0, vertices.size(), 4):
+			var middle := ((vertices[first] + vertices[first + 2]) * 0.5).snappedf(0.01)
+			for i in 4:
+				wrong += int(not is_equal_approx(colors[first + i].g, colors[first].g))
+			# Two cards can cross at one place.
+			if lod == 0:
+				chance_of[middle] = chance_of.get(middle, []) + [colors[first].g]
+			elif chance_of.has(middle):
+				wrong += int(not chance_of[middle].has(colors[first].g))
+		assert_eq(wrong, 0, "LOD%d: one for the whole card, the same as in LOD0" % lod)
+	var chances: Array = chance_of.values().map(func(cards: Array) -> float: return cards[-1])
+	assert_lt(chances.min(), 0.05)
+	assert_gt(chances.max(), 0.95)
+	tree.free()
+
+
+func test_a_leaf_map_gives_each_leaf_a_grey_of_its_own_up_to_its_edge() -> void:
+	# A dark leaf over the right part of a light one.
+	var clump := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	clump.fill_rect(Rect2i(4, 4, 56, 56), Color.LIGHT_GREEN)
+	clump.fill_rect(Rect2i(24, 4, 36, 56), Color.DARK_GREEN)
+	var map := GenerateTreeTextures.leaf_map(clump, [
+		[Vector2(0.15, 0.8), Vector2(0.15, 0.2)], [Vector2(0.8, 0.8), Vector2(0.8, 0.2)]])
+	assert_eq(map.get_size(), Vector2i(32, 32), "half the size")
+	for y in range(3, 29):
+		assert_eq(map.get_pixel(10, y), map.get_pixel(3, y), "the light leaf, up to its edge")
+		assert_eq(map.get_pixel(14, y), map.get_pixel(28, y), "the dark one from there, though the other midrib is nearer")
+	assert_ne(map.get_pixel(3, 16), map.get_pixel(28, 16))

@@ -20,6 +20,19 @@
 //   (scripts/world/scatter.gd) sways in its own phase. wind_strength is
 //   that of a fair wind; wind_bends, from scripts/world/wind.gd, makes it
 //   more or less.
+// - Leaf colour (#406): a tree can have leaves of another colour than its
+//   texture's, the one that its forest's palette has for its place
+//   (scripts/world/leaf_palette.gd). The texture then only says how light or
+//   dark a place on the leaf is, by leaf_light. It
+//   comes per instance (`leaf_color`) or per MultiMesh copy
+//   (INSTANCE_CUSTOM.gba), linear; black, which is none, leaves the leaves as
+//   they are.
+// - No two leaves of a tree are quite alike in that colour: each is a little
+//   less ripe, which is further round the colour circle from red to yellow and
+//   green, or riper, back towards red and darker. That goes by branch, by card
+//   (vertex colour green, a chance that tools/generate_trees.gd gives each) and
+//   by leaf (leaf_map, a grey for each leaf in albedo_texture). A species'
+//   material sets how much.
 //
 // The wind wave, the two-faced normal and the mip clamp that keeps distant
 // cards from thinning out are from Cosmo Tree Gen's leaves.gdshader
@@ -44,6 +57,30 @@ uniform float roughness : hint_range(0.0, 1.0) = 0.6;
 uniform float mirror : hint_range(0.0, 1.0) = 0.25;
 varying float mirrored;
 
+// The mean luminance, linear, of the leaves in albedo_texture times tint: a place that is as light as this gets
+// just the tree's own leaf colour. tools/generate_trees.gd checks it.
+uniform float leaf_light : hint_range(0.01, 1.0) = 0.2;
+// How much of the texture's light and dark a coloured leaf keeps.
+uniform float leaf_contrast : hint_range(0.0, 1.5) = 0.9;
+// Which leaf of albedo_texture a place is on; without one a card's leaves are alike.
+uniform sampler2D leaf_map : filter_linear_mipmap, repeat_disable, hint_default_black;
+// How much riper or less ripe a leaf is by its branch, by its card and by itself, and how dark or light its place on the
+// leaf makes it. Together 1 is as ripe as they get.
+uniform float ripe_by_branch : hint_range(0.0, 1.0) = 0.25;
+uniform float ripe_by_card : hint_range(0.0, 1.0) = 0.35;
+uniform float ripe_by_leaf : hint_range(0.0, 1.0) = 0.6;
+uniform float ripe_by_shade : hint_range(0.0, 1.0) = 0.2;
+// How far round the colour circle, in degrees, the least ripe and the ripest leaves are, and how much darker the ripest.
+uniform float unripe_turn : hint_range(0.0, 90.0) = 14.0;
+uniform float ripe_turn : hint_range(0.0, 90.0) = 22.0;
+uniform float ripe_darker : hint_range(0.0, 1.0) = 0.3;
+// The bark is on the same meshes, with painterly_prop.gdshader, which has the first two places.
+instance uniform vec3 leaf_color : instance_index(2) = vec3(0.0);
+varying flat vec3 own_color;
+varying float branch_ripe;
+varying flat float card_chance;
+varying vec3 through;
+
 uniform vec3 wind_direction = vec3(1.0, 0.0, 0.3);
 uniform float wind_strength : hint_range(0.0, 1.0, 0.01) = 0.1;
 uniform float wind_speed : hint_range(0.0, 10.0, 0.01) = 1.0;
@@ -55,11 +92,42 @@ float wind_wave(float t, float phase) {
 	return 0.5 * sin(t + phase) + 0.3 * sin(2.0 * t + 1.3 * phase) + 0.2 * sin(5.0 * t + 1.5 * phase);
 }
 
+float chance(vec3 at) {
+	at = fract(at * vec3(0.1031, 0.1030, 0.0973));
+	at += dot(at, at.yxz + 33.33);
+	return fract((at.x + at.y) * at.z);
+}
+
+// Clouds of chance, 0 to 1, about 1 across.
+float cloud(vec3 at) {
+	vec3 corner = floor(at);
+	vec3 way = smoothstep(0.0, 1.0, at - corner);
+	vec4 low = vec4(chance(corner), chance(corner + vec3(1, 0, 0)), chance(corner + vec3(0, 0, 1)), chance(corner + vec3(1, 0, 1)));
+	corner.y += 1.0;
+	vec4 high = vec4(chance(corner), chance(corner + vec3(1, 0, 0)), chance(corner + vec3(0, 0, 1)), chance(corner + vec3(1, 0, 1)));
+	vec4 layer = mix(low, high, way.y);
+	return mix(mix(layer.x, layer.y, way.x), mix(layer.z, layer.w, way.x), way.z);
+}
+
+// A colour, turned round the grey axis: from red to yellow, green and blue.
+vec3 around(vec3 color, float angle) {
+	const vec3 grey = vec3(0.57735);
+	return color * cos(angle) + cross(grey, color) * sin(angle) + grey * dot(grey, color) * (1.0 - cos(angle));
+}
+
 void vertex() {
 	vec3 world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float phase = dot(world_position, vec3(1.0, 0.7, 1.3)) * wind_phase_scale;
 	float sway = (1.0 - UV.y) * wind_strength * wind_bends * wind_wave(TIME * wind_speed, phase);
 	VERTEX += normalize(wind_direction * mat3(MODEL_MATRIX)) * sway;
+	own_color = dot(INSTANCE_CUSTOM.gba, vec3(1.0)) > 0.0 ? INSTANCE_CUSTOM.gba : leaf_color;
+	branch_ripe = 0.0;
+	card_chance = 0.0;
+	if (dot(own_color, vec3(1.0)) > 0.0) {
+		branch_ripe = cloud(world_position / 1.8) * 2.0 - 1.0;
+		// Trees of one kind have the same cards: their colours, which differ, tell them apart.
+		card_chance = fract(COLOR.g + dot(own_color, vec3(17.3, 31.7, 53.1)));
+	}
 }
 
 void fragment() {
@@ -69,6 +137,24 @@ void fragment() {
 	vec2 texel = UV * size;
 	float mip = 0.5 * log2(max(dot(dFdx(texel), dFdx(texel)), dot(dFdy(texel), dFdy(texel))));
 	vec4 albedo = textureLod(albedo_texture, UV, clamp(mip, 0.0, log2(min(size.x, size.y)) - 3.0)) * tint;
+	through = backlight_color.rgb;
+	float strongest = max(own_color.r, max(own_color.g, own_color.b));
+	if (strongest > 0.0) {
+		float light = dot(albedo.rgb, vec3(0.2126, 0.7152, 0.0722)) / leaf_light;
+		float leaf_chance = fract(texture(leaf_map, UV).r + card_chance * 7.0);
+		float ripe = ripe_by_branch * branch_ripe + ripe_by_card * (card_chance * 2.0 - 1.0)
+				+ ripe_by_leaf * (leaf_chance * 2.0 - 1.0) + ripe_by_shade * (1.0 - light);
+		ripe = clamp(ripe, -1.0, 1.0);
+		vec3 turned = max(around(own_color, -ripe * radians(ripe > 0.0 ? ripe_turn : unripe_turn)), vec3(0.0));
+		if (own_color.b < own_color.g) {
+			// Yellow, orange and copper stay as warm as they are, and go no further than red.
+			turned.b = min(turned.b, own_color.b);
+			turned.g = max(turned.g, own_color.b);
+		}
+		albedo.rgb = min(turned * (1.0 - ripe_darker * ripe) * pow(light, leaf_contrast), vec3(0.95));
+		// The light that comes through them has their own colour, and not a green one's.
+		through = mix(vec3(1.0), own_color / strongest, 0.5);
+	}
 	ALBEDO = albedo.rgb * mix(1.0, COLOR.r, inner_shade);
 	ALPHA = albedo.a;
 	ALPHA_SCISSOR_THRESHOLD = alpha_cutoff;
@@ -82,7 +168,7 @@ void light() {
 	float n_dot_l = dot(NORMAL, LIGHT);
 	vec3 light = painterly_light(LIGHT_COLOR, LIGHT_IS_DIRECTIONAL, SPECULAR_AMOUNT);
 	DIFFUSE_LIGHT += light * ATTENUATION * painterly_lit(n_dot_l, reach);
-	DIFFUSE_LIGHT += light * ATTENUATION * backlight_color.rgb * backlight_strength
+	DIFFUSE_LIGHT += light * ATTENUATION * through * backlight_strength
 			* clamp(-n_dot_l, 0.0, 1.0);
 	DIFFUSE_LIGHT += painterly_gi_fill(light, LIGHT_IS_DIRECTIONAL);
 	SPECULAR_LIGHT += light * painterly_glint(ATTENUATION, LIGHT_IS_DIRECTIONAL)

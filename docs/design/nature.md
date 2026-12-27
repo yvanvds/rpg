@@ -13,7 +13,7 @@ Nearly all of it is still to be made.
   natural colours are mixed in. It is not a theme: no NPC talks about it because of this, and fields, dryads and other plants don't follow it.
 - **Colour doesn't mark magic.** Leaves of any colour are normal here, so the special trees stand out by glow, shape and size.
 - **Within a forest colours change in drifts**: neighbours are often alike, with the odd tree out. About one tree in ten has an unnatural
-  colour, in the Gloamwood many more. This is a starting point, to be tuned by eye (#406).
+  colour, in the Gloamwood many more. How it is done is in [Leaf colours](trees-and-foliage.md#leaf-colours) (#406).
 - **Flowers and other plants are chosen for colour and variety**, real or invented, whatever the season. Most invented ones are not special.
 - **Each region has its own handful** of flowers and plants, not all of them everywhere. Which ones is chosen in #416, except where the lists
   below give a place.
@@ -50,7 +50,8 @@ The issues #410 to #414 wait until the owner has approved the first piece of the
 
 ## The forests
 
-Which trees each has, and in which colours. The forests are those of [the layout](world-building.md#the-layout-spec).
+Which trees each has, and in which colours. The colours are data, in [`leaf_palettes.json`](../../data/world/leaf_palettes.json): the Elderwood's are tuned by
+eye, on the oak; the other forests' are a first guess, for the issue that makes the forest. The forests are those of [the layout](world-building.md#the-layout-spec).
 
 | Forest | Mostly | Among them | Rare | Main colours | Less natural ones | State |
 |---|---|---|---|---|---|---|
