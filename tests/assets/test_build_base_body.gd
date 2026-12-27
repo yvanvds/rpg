@@ -109,7 +109,13 @@ turned = numpy.zeros_like(flat)
 tool.turned_ears(types.SimpleNamespace(ears=[ear]), turned, tool.EAR_WING)
 lifted = numpy.zeros_like(flat)
 tool.sculpt_ear_lift(types.SimpleNamespace(ears=[ear]), lifted)
+# A head from the side: the chin, the throat behind it, the back of the jaw, the nape, a cheek and an ear, and a chest
+# in front of it all that isn't the head's (#402).
+profile = numpy.array([(0, -0.15, 1.55), (0, -0.08, 1.54), (0, -0.06, 1.59), (0, 0.04, 1.60), (0, -0.15, 1.60),
+                       (0, 0.04, 1.65), (0.07, -0.06, 1.62), (0, -0.30, 1.30)])
+of_head = numpy.array([True] * 7 + [False])
 print("SAMPLE " + json.dumps({
+    "under_jaw": tool.under_jaw(profile, of_head, numpy.arange(8) == 6)[:7].tolist(),
     "ear_root": float(numpy.abs(turned[flat[:, 1] == 0.0]).max()),
     "ear_out": [float(row) for row in turned.reshape(7, 7, 3)[:, :, 0].min(axis=1)],
     "ear_height": float(numpy.ptp((flat + turned)[-7:, 2])),
@@ -228,3 +234,12 @@ func test_a_turned_out_ear_keeps_its_root_and_ends_in_a_point() -> void:
 	assert_lt(float(made.ear_height), 0.02, "a point, of an ear 6 cm high")
 	assert_almost_eq(float(made.ear_lift[0]), 0.0, 1e-9)
 	assert_gt(float(made.ear_lift[1]), 0.05, "the tips go up")
+
+
+## The throat hangs on the head bone, but a helm that hides the head leaves it (#402).
+func test_what_lies_under_the_jaw_is_the_neck() -> void:
+	var made := _made()
+	if made.is_empty():
+		return
+	assert_eq(made.under_jaw, [true, true, true, true, false, false, false],
+			"the chin's underside, the throat, under the jaw and the nape; not the cheek, the back of the head or the ear")

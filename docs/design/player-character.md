@@ -161,7 +161,10 @@ an NPC of another race would still be a KayKit character (see
     no zone (alpha 1). A vertex takes the zone of its strongest bone, with
     some exceptions:
     - The head's vertices split into ears (MPFB's ear group), face (in front
-      of the ears and below the brows' top + 2 cm) and head.
+      of the ears and below the brows' top + 2 cm) and head. What lies under
+      the jaw line, from the chin to the bottom of the ears, is neck: the head
+      bone carries the throat almost down to the collar, and it must show
+      under a helm that hides the head (#402).
     - The hips (root and pelvis) stay apart from the torso, so a chest piece
       that stops at the hip hides only the torso.
     - The upper arm's first 36% from the shoulder is "shoulders", so a short

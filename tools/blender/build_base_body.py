@@ -168,7 +168,10 @@ IRIS_BRIGHTNESS = 0.8
 # whose bones carry most of its weight. The head bone's vertices are split three
 # ways: MPFB's "ears" group is "ears"; in front of the ears and below
 # FACE_ABOVE_BROWS over the top of the eyebrows is "face"; the rest (the
-# cranium, the back of the head and the jaw behind the ears) is "head". The hips
+# cranium, the back of the head and the jaw behind the ears) is "head". The head
+# bone also carries the underside of the jaw and the throat, almost down to the
+# collar: what lies under the jaw line (under_jaw()) is "neck", so a helm that
+# hides the head leaves the throat (#402). The hips
 # stay apart from the torso, so a chest piece that stops at the hip can hide the
 # torso alone. The upper arm's vertices within SHOULDER_SHARE of the way from
 # the shoulder joint to the elbow are "shoulders", the rest "upper_arms": a
@@ -192,6 +195,12 @@ ZONES = {
     "feet": {"foot_l", "foot_r", "ball_l", "ball_r"},
 }
 FACE_ABOVE_BROWS = 0.02
+# The jaw line runs from this far above the chin's lowest point to this far under
+# the ears' bottom at their front edge, and level behind it (metres). The chin is
+# within CHIN_DEPTH of the foremost point of the lower face.
+JAW_ABOVE_CHIN = 0.012
+JAW_BELOW_EARS = 0.003
+CHIN_DEPTH = 0.03
 SHOULDER_SHARE = 0.36
 
 # Material (surface) names; the Godot import maps each to a .tres material.
@@ -1483,6 +1492,18 @@ def make_plain(body):
     return plain
 
 
+def under_jaw(base, head, ears):
+    """Which vertices lie under the jaw line. [head] and [ears] mark the head
+    bone's vertices and the ears'."""
+    ear_front, ear_bottom = base[ears, 1].min(), base[ears, 2].min()
+    lower_face = base[head & (base[:, 2] < ear_bottom)]
+    chin = lower_face[lower_face[:, 1] < lower_face[:, 1].min() + CHIN_DEPTH]
+    front, back = chin[:, 1].min(), ear_front
+    share = numpy.clip((base[:, 1] - front) / (back - front), 0.0, 1.0)
+    low, high = chin[:, 2].min() + JAW_ABOVE_CHIN, ear_bottom - JAW_BELOW_EARS
+    return base[:, 2] < low + (high - low) * share
+
+
 def body_zones(body, rig, brows):
     """Each vertex's zone index (ZONES) on the finished body mesh. [brows] is
     the eyebrows' vertices."""
@@ -1509,6 +1530,7 @@ def body_zones(body, rig, brows):
     head = zones == names.index("head")
     zones[head & (base[:, 1] < ear_front) & (base[:, 2] < face_top)] = names.index("face")
     zones[head & ears] = names.index("ears")
+    zones[head & under_jaw(base, head, ears)] = names.index("neck")
     for side, sign in (("l", 1.0), ("r", -1.0)):
         shoulder = numpy.array(rig.data.bones[f"upperarm_{side}"].head_local)
         elbow = numpy.array(rig.data.bones[f"lowerarm_{side}"].head_local)

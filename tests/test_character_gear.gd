@@ -246,6 +246,22 @@ func test_the_full_helm_hides_hair_ears_and_face_and_the_cap_only_hair() -> void
 	assert_true(hair.visible, "bare-headed: the hair shows again")
 
 
+## The throat hangs on the head bone too, but it shows under the helm (#402).
+func test_no_skin_is_missing_under_the_full_helm() -> void:
+	CharacterGear.wear(_model, GearPiece.find("full_helm"))
+	var hidden: int = _mesh("Body").get_instance_shader_parameter(&"hidden_zones")
+	var skin := _mesh("Body").mesh.surface_get_arrays(0)
+	var lowest_hidden := INF
+	for i in skin[Mesh.ARRAY_COLOR].size():
+		if hidden >> int(floor(skin[Mesh.ARRAY_COLOR][i].a * 16.0)) & 1:
+			lowest_hidden = minf(lowest_hidden, skin[Mesh.ARRAY_VERTEX][i].y)
+	# A rigid piece's mesh is in the unshaped body's space.
+	var rim := INF
+	for point: Vector3 in CharacterGear.piece_mesh(_model, "head").mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+		rim = minf(rim, point.y)
+	assert_gt(lowest_hidden, rim, "all the skin it hides is above its rim")
+
+
 func test_a_weapon_sits_in_the_right_hand_with_its_grip_at_the_grip_point() -> void:
 	CharacterAppearance.preset("human").bake(_model)
 	var skeleton := _skeleton()

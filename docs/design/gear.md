@@ -112,7 +112,7 @@ models nine CC0 pieces by script, and prepares and fits each one through
 | Cap | head | hair | — |
 | Headscarf | head | hair | Covers the tops of the ears; a hem band, and a knot with two tails at the nape (#41, for Marta). |
 | Open helmet | head | hair, ears | Has a nasal. |
-| Full helm | head | hair, ears, face | Has a painted eye slit. |
+| Full helm | head | head, hair, ears, face | Has a painted eye slit. The neck shows under it. |
 | Sword | weapon | — | Modelled from primitives. |
 | Hammer | weapon | — | Modelled from primitives. |
 | Staff | weapon | — | About 1.6 m: a tapered wooden haft (primary) with a cloth wrap where the hand holds it, a knotted head with four leaves (secondary) round a crystal (trim). Carried upright (#70, for Elowen). |
@@ -128,7 +128,11 @@ models nine CC0 pieces by script, and prepares and fits each one through
   shell's edge, so the edge is a smooth line across the faces rather than a
   staircase of whole faces. The helmets' rims are measured from the edge
   where the wrap onto the head put it, not from the plane the sphere was cut
-  along: the wrap lifts the lower edge above that plane.
+  along: the wrap lifts the lower edge above that plane. The full helm is
+  wrapped further down than it reaches and cut at its rim after that, so the rim
+  is where it should be: just under the chin, and under the ears at the nape. It
+  is wrapped onto a head whose ears are smoothed flat, or they would show as lumps
+  in the metal (#402).
 
 **At run time** (`scripts/characters/`):
 
@@ -354,7 +358,7 @@ most of the centimetre rays went through the body's 5 mm faces unseen.
 
 Known gaps:
 
-- On extreme bodies, the full helm shows the jaw below its rim.
+- On extreme bodies, the full helm shows the underside of the jaw below its rim.
 
 ![The three outfits, front and back, on the human, elf and dwarf presets (rows)](../images/gear_presets.jpg)
 ![The player in the village wearing a crafted jerkin, an open helmet and a sword](../images/equipment_village.jpg)

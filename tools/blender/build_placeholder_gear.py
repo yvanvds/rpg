@@ -116,9 +116,17 @@ OPEN_HELMET_BELOW_EARS = 0.012
 OPEN_HELMET_ABOVE_BROWS = 0.012
 NASAL = {"width": 0.018, "length": 0.055, "depth": 0.005, "gap": 0.008}
 FULL_HELM = {"gap": 0.014, "thickness": 0.006, "smooth": 30}
-# Down to the chin, with a dark eye slit (untinted) this high around the
+# Down to the chin at the front (this far below its lowest point) and to this
+# far under the ears' bottom at the nape, with a dark eye slit (untinted) this high around the
 # eyes' height (EYES_BELOW_BROWS under the brows' top) and this wide, edged
 # with trim, and a trim crest.
+FULL_HELM_BELOW_CHIN = 0.002
+FULL_HELM_BELOW_EARS = 0.01
+# It is wrapped this far further down (metres) and cut at its rim after that: the
+# wrap lifts a lower edge.
+FULL_HELM_SPARE = 0.08
+# How often the ears are smoothed to lie flat in the head (without_ears()).
+EAR_TURNS = 400
 EYES_BELOW_BROWS = 0.03
 EYE_SLIT = {"height": 0.018, "width": 0.12, "edge": 0.008}
 CREST = 0.008
@@ -280,7 +288,10 @@ class Body:
         self.ear_top = ears[:, 2].max()
         self.ear_bottom = ears[:, 2].min()
         self.ear_front = ears[:, 1].min()
-        self.chin = face[:, 2].min()
+        # The chin's underside is in the zone "neck" (under_jaw() in build_base_body.py).
+        throat = self.points[(self.zones == self.zone("neck")) | (self.zones == self.zone("face"))]
+        self.chin_front = throat[throat[:, 2] < self.ear_bottom, 1].min()
+        self.chin = throat[throat[:, 1] < self.chin_front + fit_gear.body_build.CHIN_DEPTH, 2].min()
         self.front = face[face[:, 2] > self.brow_top - 0.01, 1].min()
         self.back = head[:, 1].max()
         self.head_centre = Vector((0.0, ears[:, 1].mean(), self.ear_top))
@@ -527,6 +538,27 @@ def dome(body, name, materials, keep, settings, planes=(), painter=None):
     return to_object(work, name, materials)
 
 
+def without_ears(body):
+    """[body] for a dome that hides the ears: they are smoothed until they
+    lie flat in the side of the head, so that the metal does not follow their
+    folds (#402)."""
+    mesh = body.obj.data
+    co = body.points.copy()
+    edges = numpy.array([edge.vertices[:] for edge in mesh.edges])
+    edges = numpy.concatenate([edges, edges[:, ::-1]])
+    ears = body.zones == body.zone("ears")
+    # And the skin round them, two vertices far.
+    for _ in range(2):
+        ears[edges[ears[edges[:, 0]], 1]] = True
+    edges = edges[ears[edges[:, 0]]]
+    number = numpy.bincount(edges[:, 0], minlength=len(co))[ears, None]
+    for _ in range(EAR_TURNS):
+        total = numpy.stack([numpy.bincount(edges[:, 0], co[edges[:, 1], i], len(co)) for i in range(3)], axis=1)
+        co[ears] = total[ears] / number
+    return SimpleNamespace(head_centre=body.head_centre,
+                           bvh=BVHTree.FromPolygons(co.tolist(), [tuple(face.vertices) for face in mesh.polygons]))
+
+
 def thicken(obj, thickness):
     """Gives the shell its thickness outwards, with a rim at its edges."""
     solidify = obj.modifiers.new("thickness", "SOLIDIFY")
@@ -703,7 +735,9 @@ def make_open_helmet(body):
 
 
 def make_full_helm(body):
-    bottom = body.chin - 0.005
+    rim_plane = tilted_plane((body.chin_front, body.chin - FULL_HELM_BELOW_CHIN),
+                             (body.back, body.ear_bottom - FULL_HELM_BELOW_EARS))
+    spare = (rim_plane[0] - rim_plane[1] * FULL_HELM_SPARE, rim_plane[1])
     slit = EYE_SLIT
     half = slit["height"] / 2.0
     crest_from = body.joint["head"][2] + 0.1
@@ -714,8 +748,8 @@ def make_full_helm(body):
              plane_x(CREST / 2.0), plane_x(-CREST / 2.0), plane_z(crest_from)]
 
     def painter(work):
-        # The chin rim is measured from the edge where the wrap put it: the
-        # wrap lifts it well above [bottom].
+        cut(work, [rim_plane])
+        drop_faces(work, lambda face: not above(rim_plane, face.calc_center_median()))
         rim = distance_to_edge(work, lambda _midpoint: True)
 
         def channel(c):
@@ -732,7 +766,7 @@ def make_full_helm(body):
         paint(work, bands + [lambda co: rim(co) - RIM], channel)
 
     materials = [metal("primary"), metal("secondary"), metal("trim"), painted_material("slit", 0.06, 0.03, 20.0)]
-    obj = dome(body, "full_helm", materials, lambda c: c[2] > bottom, FULL_HELM, [plane_z(bottom)], painter)
+    obj = dome(without_ears(body), "full_helm", materials, lambda c: above(spare, c), FULL_HELM, [spare], painter)
     thicken(obj, FULL_HELM["thickness"])
     return obj
 
