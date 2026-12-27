@@ -257,7 +257,7 @@ func test_how_large_a_head_is() -> void:
 		var model: Node3D = load(CharacterAnimations.BASE_BODY_SCENE).instantiate()
 		add_child_autofree(model)
 		CharacterAppearance.preset(race).bake(model)
-		assert_between(Gaze.head_radius_of(model), 0.1, 0.14, race)
+		assert_between(Gaze.head_radius_of(model), 0.09, 0.14, race)
 
 
 func test_a_model_has_one_gaze() -> void:

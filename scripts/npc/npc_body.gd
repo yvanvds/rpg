@@ -13,6 +13,7 @@ extends RefCounted
 ## (CharacterGear, in each item's colours), shaped to the body's
 ## CharacterAppearance and baked with its gear (CharacterAppearance.bake). It always
 ## has underwear on: the plain set where its equipment has none, the top only if it has a bust ([method wears_top]).
+## A dryad (a "grown" race, DryadBody) wears nothing: no gear and no underwear (#385).
 ## An NPC without one (or whose body cannot be read) gets the KayKit
 ## Adventurers stand-in its "model" names, with the weapons and shields the
 ## model comes holding hidden. A base-body NPC carries a weapon only when
@@ -49,10 +50,13 @@ static func wears_top(sheet: Dictionary, looks: CharacterAppearance) -> bool:
 
 
 ## The equipment of [param sheet]'s body, its items from [param world]: only
-## underwear when it has none.
+## underwear when it has none. Nothing at all for a dryad.
 static func equipment(sheet: Dictionary, world: Object) -> Equipment:
+	var looks := appearance(sheet)
+	if looks != null and looks.is_grown():
+		return Equipment.new(world)
 	var slots: Variant = sheet.body.get("equipment", {}) if has_body(sheet) else {}
-	return Equipment.from_entries(world, slots if slots is Dictionary else {}, wears_top(sheet, appearance(sheet)))
+	return Equipment.from_entries(world, slots if slots is Dictionary else {}, wears_top(sheet, looks))
 
 
 ## The KayKit model file of [param sheet]'s "model" (or the default).
@@ -74,9 +78,10 @@ static func build(sheet: Dictionary, worn: Equipment, parent: Node) -> Node3D:
 		var model: Node3D = load(CharacterAnimations.BASE_BODY_SCENE).instantiate()
 		model.name = MODEL_NAME
 		parent.add_child(model)
-		if worn != null:
-			_wear(model, worn)
-		CharacterGear.wear_underwear(model, wears_top(sheet, looks))
+		if not looks.is_grown():
+			if worn != null:
+				_wear(model, worn)
+			CharacterGear.wear_underwear(model, wears_top(sheet, looks))
 		if looks.bake(model):
 			return model
 		model.free()
@@ -100,9 +105,8 @@ static func is_base_body(model: Node) -> bool:
 ## above its feet: the top of its body mesh, or of its head piece or
 ## hairstyle (CharacterHair). A held weapon does not count: it is measured
 ## in the rest pose, where the hand may hold it high, but it is carried
-## pointing down. Nor does what is hidden (hair under a cap). Long hair,
-## which rides the joints (CharacterAppearance.META_RIDES_JOINTS), is
-## measured where the head joint carries it. The pieces on
+## pointing down. Nor does what is hidden (hair under a cap). The body and the hair are
+## measured where the head joint carries them (CharacterAppearance.on_head). The pieces on
 ## a bone are moved to it first: a BoneAttachment3D only follows its bone
 ## once the skeleton updates, a frame after the model is built.
 static func top(model: Node3D) -> float:
@@ -114,11 +118,10 @@ static func top(model: Node3D) -> float:
 		if (weapon != null and weapon.is_ancestor_of(mesh)) or not mesh.is_visible_in_tree():
 			continue
 		var to_model := model.global_transform.affine_inverse() * mesh.global_transform
+		if mesh.skin != null:
+			# What is highest is on the head, which carries it (and is larger on some, #384).
+			to_model *= CharacterAppearance.on_head(model, mesh.get_meta(CharacterAppearance.META_RIDES_JOINTS, false))
 		var box := to_model * mesh.get_aabb()
-		if mesh.get_meta(CharacterAppearance.META_RIDES_JOINTS, false):
-			# Its shapes leave the joints' moves to the skeleton (#215), and
-			# its top is on the head: the head joint carries it.
-			box.position += to_model.basis * CharacterAppearance.joint_move(model, CharacterGear.HEAD_BONE)
 		height = maxf(height, box.end.y)
 	return height
 

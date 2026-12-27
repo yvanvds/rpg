@@ -27,6 +27,7 @@ render_mode cull_back, depth_draw_always, diffuse_burley, specular_schlick_ggx, 
 #include "res://scenes/world/sea_swell.gdshaderinc"
 #include "res://scenes/world/sea_ripples.gdshaderinc"
 #include "res://scenes/world/light_on_bed.gdshaderinc"
+#include "res://scenes/shaders/rain.gdshaderinc"
 
 uniform float sea_level = 0.0;
 
@@ -110,8 +111,8 @@ void fragment() {
 
 	float gusts = sea_gusts(ripples, at);
 	float strength = sea_strength(gusts);
-	vec2 slope = sea_ripples_at(ripples, at, strength) + calm * swell_at(at, grain).xy;
-	ROUGHNESS = sea_roughness(strength, grain);
+	vec2 slope = sea_ripples_at(ripples, at, strength) + calm * swell_at(at, grain).xy + rain_rings(at, grain);
+	ROUGHNESS = max(sea_roughness(strength, grain), 0.32 * rain_state.y * smoothstep(0.01, 0.06, grain));
 	NORMAL = normalize(mat3(VIEW_MATRIX) * sea_normal(slope, strength, to_eye));
 	float mirrored = 0.02 + 0.98 * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 5.0);
 

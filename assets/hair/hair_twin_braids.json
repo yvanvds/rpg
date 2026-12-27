@@ -10,11 +10,11 @@
 	"shade": 0.2049,
 	"strands": true,
 	"lods": [
-		18940,
-		5653,
-		2192
+		18980,
+		5671,
+		2196
 	],
-	"shapes": 46,
+	"shapes": 49,
 	"clumps": 54,
 	"replaces": [
 		"hair_twin_braids_1"

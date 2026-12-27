@@ -316,7 +316,7 @@ What is there now:
   [`CREDITS.md`](../../CREDITS.md). The NPCs share the KayKit rig: one
   skeleton with separate head, body, arm and leg meshes. The
   [base body](player-character.md) has replaced them for the player and for
-  the NPCs of the playable races (#41); Fizzwick, a gnome, still uses one.
+  the NPCs of the playable races (#41, #384); nobody in the village uses one any more.
   Game code names
   animations through `CharacterAnimations` (`scripts/characters/`), never by
   clip name.

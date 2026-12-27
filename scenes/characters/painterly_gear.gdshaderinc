@@ -86,4 +86,5 @@ void fragment() {
 	NORMAL_MAP = vec3((folds * normal_strength + weave) * 0.5 + 0.5, 1.0);
 #endif
 	SPECULAR = mirrored;
+	EMISSION = dust_on_them(NORMAL, VERTEX, INV_VIEW_MATRIX);
 }

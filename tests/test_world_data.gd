@@ -202,7 +202,7 @@ func test_broken_fixture_reports_specific_errors() -> void:
 		"items/items.json: item \"visor\": \"tints\" has unknown channel \"glow\" (expected primary, secondary, trim)",
 		"items/items.json: item \"hood\": \"tints\" needs a \"primary\" colour",
 		"items/items.json: item \"plain\": give either \"tint\" or \"tints\"",
-		"npcs/ada.json: \"body.race\" names unknown race \"gnome\" (expected one of human, elf, dwarf)",
+		"npcs/ada.json: \"body.race\" names unknown race \"troll\" (expected one of human, elf, dwarf, gnome, goblin, dryad)",
 		"npcs/eve.json: \"body.sliders\": slider \"height\" is 3, outside -1..1",
 		"npcs/eve.json: \"body.equipment.head\" names unknown item \"crown\"",
 		"npcs/eve.json: \"body.equipment.chest\" names \"hood\", which is worn in the head slot",
@@ -291,7 +291,7 @@ func test_each_body_problem_is_one_line_naming_the_file() -> void:
 	body.hair_color = "grey"
 	body.cape = true
 	assert_eq(_body_errors(body), PackedStringArray([
-		"npcs/bo.json: \"body\" has unknown field \"cape\" (expected race, sliders, skin_color, eye_color, hair, beard, hair_color, equipment)",
+		"npcs/bo.json: \"body\" has unknown field \"cape\" (expected race, sliders, skin_color, eye_color, hair, beard, hair_color, equipment, tree)",
 		"npcs/bo.json: \"body.eye_color\" must be a colour such as \"#a8603e\"",
 		"npcs/bo.json: \"body.hair_color\" must be a colour such as \"#a8603e\"",
 	]))
@@ -313,6 +313,19 @@ func test_each_body_problem_is_one_line_naming_the_file() -> void:
 		"npcs/bo.json: \"body.equipment.head\" names \"loaf\", which is not worn",
 		"npcs/bo.json: \"body.equipment.weapon\" names \"flour\", which is not worn",
 	]))
+
+
+func test_a_goblins_sheet_gives_it_a_green_skin() -> void:
+	var body := _valid_body()
+	body.race = "goblin"
+	body.sliders = {}
+	body.skin_color = "#a8603e"
+	var other_race := "npcs/bo.json: \"body.race\" is \"goblin\", but the NPC's \"race\" is \"human\""
+	assert_eq(_body_errors(body), PackedStringArray([other_race,
+		"npcs/bo.json: \"body.skin_color\" #a8603e is outside hue 85..165, saturation 0.2..0.6, value 0.25..0.95 for race \"goblin\"",
+	]))
+	body.skin_color = "#5f9040"
+	assert_eq(_body_errors(body), PackedStringArray([other_race]))
 
 
 func test_only_an_adult_with_a_flat_chest_may_have_no_top() -> void:

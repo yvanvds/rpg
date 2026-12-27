@@ -158,6 +158,7 @@ func _assert_rides_joints(path: String, sidecar: Dictionary, id: String) -> void
 		assert_gt(names.size(), 0, "%s names its shapes" % mesh.name)
 		for shape in JOINTS_ONLY:
 			assert_false(shape in names, "%s leaves %s to the joints" % [mesh.name, shape])
+		assert_has(names, CharacterAppearance.LARGE_HEAD_SHAPE, "%s goes with a gnome's head (#384)" % mesh.name)
 
 
 ## The glTF JSON of the .glb at [param path].

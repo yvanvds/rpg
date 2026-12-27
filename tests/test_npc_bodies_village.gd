@@ -2,10 +2,10 @@ extends GutTest
 ## End-to-end: the NPCs on the base-body system in the village (#41;
 ## scenes/world/village.tscn; docs/design/npcs.md, "NPCs in the village").
 ##
-## - Marta, Elowen and Brannoc stand in the village on their own baked base
-##   bodies, in their gear; Fizzwick, a gnome, on his KayKit model. Their
-##   heights follow their sheets: Elowen, a tall elf, is the tallest of the
-##   three, and Brannoc, a dwarf, the shortest.
+## - Marta, Elowen, Brannoc and Fizzwick stand in the village on their own baked
+##   base bodies, in their gear. Their heights follow their sheets: Elowen, a
+##   tall elf, is the tallest, then come Marta and Brannoc, a dwarf, and
+##   Fizzwick, a gnome (#384), is the shortest.
 ## - Brannoc holds his smith's hammer in his right hand (#69), carried
 ##   pointing down along the leg, clear of his body, standing in the line-up
 ##   and walking through the village: the hammer's head stays below his hand
@@ -20,8 +20,8 @@ extends GutTest
 ## - A base-body NPC moves at its sheet's speeds times the square root of
 ##   its leg length next to the base body's (#103), the player's rule
 ##   (#51): Brannoc walks slower than Marta, Elowen faster, and Fizzwick
-##   at his own speed; walking through the village, Brannoc keeps to his.
-## - The feet of an NPC on either rig can leave tracks (Footfalls, #335):
+##   slowest of all; walking through the village, Brannoc keeps to his.
+## - The feet of an NPC can leave tracks (Footfalls, #335):
 ##   left and right in turns, pointing where it goes.
 ## - Talking to each opens the conversation with the NPC's own portrait,
 ##   rendered from its new body (tools/render_npc_portraits.gd).
@@ -33,7 +33,7 @@ extends GutTest
 
 const SCENE := preload("res://scenes/world/village.tscn")
 const TIMEOUT := 30.0
-const BASE_BODY_NPCS: Array[String] = ["marta", "elowen", "brannoc"]
+const BASE_BODY_NPCS: Array[String] = ["marta", "elowen", "brannoc", "fizzwick"]
 ## Where each stands in the line-up, in metres to the side of the square's
 ## centre: shortest to tallest, Fizzwick at the end.
 const LINE_UP := {"brannoc": -1.8, "marta": -0.6, "elowen": 0.6, "fizzwick": 1.8}
@@ -127,7 +127,7 @@ func _line_up() -> Vector3:
 	return centre
 
 
-func test_three_npcs_stand_on_their_base_bodies_and_fizzwick_on_kaykit() -> void:
+func test_the_four_stand_on_their_base_bodies() -> void:
 	var centre := await _line_up()
 	for id in BASE_BODY_NPCS:
 		var npc := _spawner.get_npc(id)
@@ -162,8 +162,11 @@ func test_three_npcs_stand_on_their_base_bodies_and_fizzwick_on_kaykit() -> void
 	assert_between(GearClipping.last_weapon_low, 0.0, CharacterGear.UPRIGHT_CLEARANCE + 0.01,
 			"its foot just off the ground")
 	var fizzwick := _spawner.get_npc("fizzwick")
-	assert_true(fizzwick.get_node("Visual/Model").scene_file_path in CharacterAnimations.CHARACTER_SCENES,
-			"Fizzwick stays KayKit")
+	assert_eq([fizzwick.appearance.race, fizzwick.appearance.hair], ["gnome", "hair_wild_mane"], "Fizzwick is a gnome, with wild hair")
+	assert_almost_eq(CharacterAppearance.crown_of(fizzwick.get_node("Visual/Model")), 0.9, 0.06, "and of a gnome's height")
+	var room: CapsuleShape3D = (fizzwick.get_node("CollisionShape3D") as CollisionShape3D).shape
+	assert_lt(room.height, 1.1, "he takes no more room than that")
+	assert_eq(((_spawner.get_npc("elowen").get_node("CollisionShape3D") as CollisionShape3D).shape as CapsuleShape3D).height, 2.0)
 
 	var heights := {}
 	for id in BASE_BODY_NPCS:
@@ -171,6 +174,7 @@ func test_three_npcs_stand_on_their_base_bodies_and_fizzwick_on_kaykit() -> void
 	gut.p("head heights: %s" % heights)
 	assert_gt(heights.elowen, heights.marta, "Elowen, a tall elf, stands taller than Marta")
 	assert_lt(heights.brannoc, heights.marta - 0.2, "Brannoc, a dwarf, is much shorter than Marta")
+	assert_lt(heights.fizzwick, heights.brannoc - 0.2, "Fizzwick, a gnome, is much shorter still")
 	for id in BASE_BODY_NPCS:
 		var npc := _spawner.get_npc(id)
 		var over: float = npc.nameplate.global_position.y - npc.global_position.y - heights[id]
@@ -196,11 +200,9 @@ func test_three_npcs_stand_on_their_base_bodies_and_fizzwick_on_kaykit() -> void
 func test_a_base_body_npc_walks_at_the_pace_of_its_legs() -> void:
 	var brannoc := _spawner.get_npc("brannoc")
 	var elowen := _spawner.get_npc("elowen")
-	var fizzwick := _spawner.get_npc("fizzwick")
 	var speed := brannoc.walk_speed
 	assert_gt(brannoc.animation_speed_scale(&"walk", speed), elowen.animation_speed_scale(&"walk", speed),
 			"the dwarf's short legs step faster")
-	assert_eq(fizzwick.animation_speed_scale(&"walk", speed), 1.0, "a KayKit walk keeps its own pace")
 	assert_eq(brannoc.animation_speed_scale(&"idle", 0.0), 1.0)
 	assert_gt(brannoc.animation_speed_scale(&"walk", brannoc.body_walk_speed()),
 			elowen.animation_speed_scale(&"walk", elowen.body_walk_speed()),
@@ -222,7 +224,7 @@ func test_a_base_body_npc_moves_at_the_speed_of_its_legs() -> void:
 	assert_lt(scales.brannoc, 0.95, "Brannoc, a dwarf, walks slower than the base body")
 	assert_lt(scales.brannoc, scales.marta, "Brannoc walks slower than Marta")
 	assert_gt(scales.elowen, scales.marta, "Elowen, a tall elf, walks faster than Marta")
-	assert_eq(_spawner.get_npc("fizzwick").body_speed_scale(), 1.0, "a KayKit NPC keeps its sheet's speed")
+	assert_lt(scales.fizzwick, scales.brannoc, "and Fizzwick, on a gnome's legs, slowest of all")
 
 
 func test_a_conversation_with_each_shows_its_own_portrait() -> void:
@@ -231,7 +233,7 @@ func test_a_conversation_with_each_shows_its_own_portrait() -> void:
 		npc.set_physics_process(false)
 		npc.global_position = _village.get_npc_spawn(npc.npc_id).global_position
 		npc.velocity = Vector3.ZERO
-	for id: String in BASE_BODY_NPCS + ["fizzwick"]:
+	for id: String in BASE_BODY_NPCS:
 		var npc := _spawner.get_npc(id)
 		var facing := _sun_facing()
 		var at := npc.global_position

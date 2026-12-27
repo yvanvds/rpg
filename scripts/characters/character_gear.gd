@@ -80,6 +80,9 @@ const GRIP_INTO_PALM := 0.025
 ## across the palm towards the fingers (degrees): a closed hand holds a
 ## handle diagonally, from the heel of the hand to the index finger's root.
 const HANDLE_SLANT := 40.0
+## How much of a race's size (CharacterRaces.size_of) a weapon has: a gnome's staff is a
+## short one, but not as thin as a gnome's would be if all of it were made smaller.
+const WEAPON_SIZE_SHARE := 0.75
 ## The WeaponHold that closes the hand on a worn weapon, on the skeleton.
 const HOLD_NODE := "WeaponHold"
 ## A weapon carried upright (#70): how far its lowest point stays above the
@@ -322,18 +325,25 @@ static func grip_transform(skeleton: Skeleton3D) -> Transform3D:
 	# The fingers curl towards the palm.
 	if palm.dot(tip - middle) < 0.0:
 		palm = -palm
-	var point := wrist.origin.lerp(middle, GRIP_ALONG_HAND) + palm * GRIP_INTO_PALM
+	var point := wrist.origin.lerp(middle, GRIP_ALONG_HAND) + palm * GRIP_INTO_PALM * CharacterAppearance.size_of(skeleton)
 	var basis := Basis(across.cross(along), across, along)
 	return wrist.affine_inverse() * Transform3D(basis, point)
 
 
 ## Where a weapon lies in the hand bone's space: at the grip point
 ## ([method grip_transform]), its long axis slanted by
-## [constant HANDLE_SLANT] from across the palm towards the fingers.
+## [constant HANDLE_SLANT] from across the palm towards the fingers, as large as
+## [method weapon_size] has it.
 static func held_transform(skeleton: Skeleton3D) -> Transform3D:
 	# The grip's X is out of the back of the hand, Y across the palm (from
 	# the little finger to the index), Z along the hand to the fingers.
-	return grip_transform(skeleton) * Transform3D(Basis(Vector3.RIGHT, deg_to_rad(HANDLE_SLANT)), Vector3.ZERO)
+	var slanted := Basis(Vector3.RIGHT, deg_to_rad(HANDLE_SLANT)).scaled(Vector3.ONE * weapon_size(skeleton))
+	return grip_transform(skeleton) * Transform3D(slanted, Vector3.ZERO)
+
+
+## How large a weapon is in the hand of [param skeleton]'s character, next to its model.
+static func weapon_size(skeleton: Skeleton3D) -> float:
+	return lerpf(1.0, CharacterAppearance.size_of(skeleton), WEAPON_SIZE_SHARE)
 
 
 ## Where [param piece] points when carried, in the skeleton's space (the
@@ -355,7 +365,7 @@ static func carry_direction(piece: GearPiece) -> Vector3:
 ## [constant UPRIGHT_CLEARANCE] above the soles; and how far the hold must
 ## lower the wrist for that when the fist would slide past the handle
 ## ([constant UPRIGHT_FIST_ROOM] short of its end). Returns
-## {"slide": metres, "drop": metres}. [param grip] is the Grip node's
+## {"slide": metres of the model, "drop": metres}. [param grip] is the Grip node's
 ## transform in the hand bone's space.
 static func upright_slide(piece: GearPiece, skeleton: Skeleton3D, hold: WeaponHold, grip: Transform3D) -> Dictionary:
 	var placed := hold.upright_hand(skeleton) * grip
@@ -390,7 +400,7 @@ static func weapon_extent(piece: GearPiece, placed: Transform3D) -> PackedVector
 ## Where a rigid head piece goes in the head bone's space: the unshaped
 ## body's bind pose for the head (so the piece follows the head joint as the
 ## shapes move it), scaled and moved by the head fit of [param weights]
-## (CharacterAppearance.head_fit) about the neutral head joint.
+## (CharacterAppearance.head_fit) about the neutral head joint, at the race's size.
 static func head_transform(model: Node, weights: Dictionary) -> Transform3D:
 	var skin := CharacterAppearance.original_skin(model)
 	var bind := Transform3D.IDENTITY
@@ -402,7 +412,7 @@ static func head_transform(model: Node, weights: Dictionary) -> Transform3D:
 	var fit := CharacterAppearance.head_fit(weights)
 	var shaped := Transform3D(Basis.from_scale(Vector3.ONE * fit.scale), joint + fit.offset) \
 			* Transform3D(Basis.IDENTITY, -joint)
-	return bind * shaped
+	return (bind * shaped).scaled(Vector3.ONE * CharacterAppearance.size_of(model))
 
 
 static func _place(skeleton: Skeleton3D, node: Node, piece: GearPiece) -> void:
@@ -415,11 +425,12 @@ static func _place(skeleton: Skeleton3D, node: Node, piece: GearPiece) -> void:
 			grip.transform = held_transform(skeleton)
 			var hold := skeleton.get_node_or_null(HOLD_NODE) as WeaponHold
 			if hold != null:
+				var size := weapon_size(skeleton)
 				hold.handle_point = grip.transform.origin
 				hold.handle_axis = grip.transform.basis.y.normalized()
-				hold.handle_radius = piece.handle_radius()
+				hold.handle_radius = piece.handle_radius() * size
 				hold.carry_direction = carry_direction(piece)
-				hold.reach = piece.length - piece.grip_from_end
+				hold.reach = (piece.length - piece.grip_from_end) * size
 				hold.upright = piece.carry_upright
 				hold.upright_drop = 0.0
 				hold.fit()
@@ -427,8 +438,8 @@ static func _place(skeleton: Skeleton3D, node: Node, piece: GearPiece) -> void:
 					var slide := upright_slide(piece, skeleton, hold, grip.transform)
 					grip.get_node("Piece").position = Vector3(0.0, -slide.slide, 0.0)
 					hold.upright_drop = slide.drop
-					hold.handle_radius = piece.handle_radius_at(slide.slide)
-					hold.reach = piece.length - piece.grip_from_end - slide.slide
+					hold.handle_radius = piece.handle_radius_at(slide.slide) * size
+					hold.reach = (piece.length - piece.grip_from_end - slide.slide) * size
 					hold.fit()
 				var mesh_instance: MeshInstance3D = grip.get_node("Piece")
 				hold.extent = weapon_extent(piece, grip.transform * mesh_instance.transform)

@@ -113,6 +113,15 @@ places on the map; each is built later, one at a time.
 
 More: [Peoples and settlements](design/peoples-and-settlements.md).
 
+### Dryads
+
+The forest spirits: persons with a body of living wood, moss and leaves, on the
+skeleton and the animations that everybody shares. They wear nothing and imitate
+neither hair nor clothes. For now they are NPCs; one that is played, later, grows its
+gear instead of making it.
+
+More: [Dryads](design/dryads.md).
+
 ### Day and night
 
 A day passes in 24 minutes, with dusk, dawn and a dark night with stars. Two
@@ -121,6 +130,15 @@ the clock's day, so the nights differ, and both are full together only seldom.
 They light the land, and later magic and vows can depend on them.
 
 More: [Day and night](design/day-and-night.md).
+
+### Sky and weather
+
+Clouds drift over the open world and lay their shade on it. Now and then the sky does something of its own: a copper sun when Gearhaven's boilers run hot,
+a pale green one after a fall of magic dust, clouds in the shape of a forest that was cleared, and valleys full of cloud in the morning. There is rain, mist, wind, storm
+and snow, each as often as suits the region, and one sees it coming. All of it follows from the save and the clock. On one day in five magic comes loose somewhere: a fall of glowing
+dust that one can gather, rain with sparks in it, or a snow that swallows sound.
+
+More: [Sky and weather](design/sky-and-weather.md).
 
 ### The wind
 
@@ -133,7 +151,7 @@ More: [The wind](design/wind.md).
 ### Player character
 
 A blank slate, made by the player in a deep character creator without guard
-rails. The first races are human, elf and dwarf. Every humanoid shares one
+rails. The races are human, elf, dwarf, gnome and goblin. Every humanoid shares one
 parametric base body, one rig and one set of animations, and NPCs use the same
 system. The game is third-person, over the shoulder. Characters are meant to move
 in a lively way: gaze, hands and lean on top of the clips, and small habits of
@@ -300,9 +318,9 @@ settled, move the decision into its concept's file
 - **Character progression**: which fields of learning get in, whether respect is
   one value, and more, listed in
   [its own file](design/progression.md#open-questions).
-- **Race list**: the first races are decided (human, elf and dwarf; see
-  [Player character](design/player-character.md)), and so is that gnomes, goblins
-  and dryads follow, and that fairies are NPCs only for now
+- **Race list**: human, elf, dwarf, gnome and goblin are playable (see
+  [Player character](design/player-character.md)). It is decided that dryads
+  follow, and that fairies are NPCs only for now
   ([The peoples](design/peoples-and-settlements.md#the-peoples)). Still open: the
   clockwork/automaton race.
 - **Gear and NPCs**: can an NPC `give_item` gear it is wearing, and is a gear

@@ -113,7 +113,7 @@ func test_bad_sliders_are_rejected_with_a_reason() -> void:
 		"unknown group": _with(good, "group", "tail"),
 		"\"min\" must be below \"max\"": _with(good, "min", 2),
 		"\"default\" must be within": _with(good, "default", 3),
-		"either \"shapes\", \"bone\" or \"skin\"": _with(good, "bone", "Head"),
+		"either \"shapes\", \"bone\", \"skin\" or \"growth\"": _with(good, "bone", "Head"),
 		"a skin slider cannot": _with(_without(good, "shapes"), "skin", true),
 		"\"skin\" must be true": _with(_with(_without(good, "shapes"), "skin", "yes"), "min", 0),
 		"\"odds\" must be": _with(good, "odds", 2),

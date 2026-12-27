@@ -12,7 +12,8 @@
 		{"id": "skin/age", "label": "Age"},
 		{"id": "skin/marks", "label": "Freckles and moles"},
 		{"id": "skin/scars", "label": "Scars"},
-		{"id": "skin/hair", "label": "Body hair"}
+		{"id": "skin/hair", "label": "Body hair"},
+		{"id": "growth", "label": "Growth"}
 	],
 	"sliders": [
 		{"id": "height", "group": "body", "label": "Height", "shapes": ["height_neg", "height_pos"], "min": -1, "max": 1, "default": 0},
@@ -32,6 +33,8 @@
 		{"id": "neck_length", "group": "body", "label": "Neck length", "shapes": ["neck_length_neg", "neck_length_pos"], "min": -1, "max": 1, "default": 0},
 		{"id": "head_size", "group": "body", "label": "Head size", "bone": "Head", "min": 0.85, "max": 1.2, "default": 1},
 		{"id": "dwarf_build", "group": "body", "label": "Dwarven build", "shapes": ["dwarf_build"], "min": 0, "max": 1, "default": 0},
+		{"id": "gnome_build", "group": "body", "label": "Gnomish build", "shapes": ["gnome_build"], "min": 0, "max": 1, "default": 0},
+		{"id": "goblin_build", "group": "body", "label": "Goblin build", "shapes": ["goblin_build"], "min": 0, "max": 1, "default": 0},
 		{"id": "brow_height", "group": "face/brows", "label": "Brow height", "shapes": ["brow_height_neg", "brow_height_pos"], "min": -1, "max": 1, "default": 0},
 		{"id": "brow_angle", "group": "face/brows", "label": "Brow angle", "shapes": ["brow_angle_neg", "brow_angle_pos"], "min": -1, "max": 1, "default": 0},
 		{"id": "brow_ridge", "group": "face/brows", "label": "Brow ridge", "shapes": ["brow_ridge_neg", "brow_ridge_pos"], "min": -1, "max": 1, "default": 0},
@@ -46,6 +49,8 @@
 		{"id": "nose_tip", "group": "face/nose", "label": "Tip angle", "shapes": ["nose_tip_neg", "nose_tip_pos"], "min": -1, "max": 1, "default": 0},
 		{"id": "nostrils", "group": "face/nose", "label": "Nostrils", "shapes": ["nostrils_neg", "nostrils_pos"], "min": -1, "max": 1, "default": 0},
 		{"id": "nose_depth", "group": "face/nose", "label": "Nose depth", "shapes": ["nose_depth_neg", "nose_depth_pos"], "min": -1, "max": 1, "default": 0},
+		{"id": "gnome_nose", "group": "face/nose", "label": "Round nose", "shapes": ["gnome_nose"], "min": 0, "max": 1, "default": 0},
+		{"id": "goblin_nose", "group": "face/nose", "label": "Hooked nose", "shapes": ["goblin_nose"], "min": 0, "max": 1, "default": 0},
 		{"id": "cheekbones", "group": "face/cheeks", "label": "Cheekbones", "shapes": ["cheekbones_neg", "cheekbones_pos"], "min": -1, "max": 1, "default": 0},
 		{"id": "cheek_fullness", "group": "face/cheeks", "label": "Cheek fullness", "shapes": ["cheek_fullness_neg", "cheek_fullness_pos"], "min": -1, "max": 1, "default": 0},
 		{"id": "jaw_width", "group": "face/jaw", "label": "Jaw width", "shapes": ["jaw_width_neg", "jaw_width_pos"], "min": -1, "max": 1, "default": 0},
@@ -66,6 +71,9 @@
 		{"id": "elf_ear_length", "group": "face/ears", "label": "Ear length", "shapes": ["elf_ear_length"], "min": 0, "max": 1, "default": 0},
 		{"id": "elf_ear_point", "group": "face/ears", "label": "Ear point", "shapes": ["elf_ear_point"], "min": 0, "max": 1, "default": 0},
 		{"id": "elf_ear_angle", "group": "face/ears", "label": "Ear tip angle", "shapes": ["elf_ear_angle"], "min": 0, "max": 1, "default": 0},
+		{"id": "gnome_ears", "group": "face/ears", "label": "Large ears", "shapes": ["gnome_ears"], "min": 0, "max": 1, "default": 0},
+		{"id": "goblin_ears", "group": "face/ears", "label": "Ear length", "shapes": ["goblin_ears"], "min": 0, "max": 1, "default": 0},
+		{"id": "goblin_ear_lift", "group": "face/ears", "label": "Ear tips", "shapes": ["goblin_ear_lift"], "min": 0, "max": 1, "default": 0},
 		{"id": "age", "group": "skin/age", "label": "Age", "skin": true, "min": 0, "max": 1, "default": 0, "odds": 0.6},
 		{"id": "freckles_face", "group": "skin/marks", "label": "Freckles, face", "skin": true, "min": 0, "max": 1, "default": 0, "odds": 0.35},
 		{"id": "freckles_body", "group": "skin/marks", "label": "Freckles, body", "skin": true, "min": 0, "max": 1, "default": 0, "odds": 0.35},
@@ -84,6 +92,10 @@
 		{"id": "scar_shin", "group": "skin/scars", "label": "Shin, right", "skin": true, "min": 0, "max": 1, "default": 0, "odds": 0.08},
 		{"id": "body_hair_chest", "group": "skin/hair", "label": "Chest and belly", "skin": true, "min": 0, "max": 1, "default": 0, "odds": 0.4},
 		{"id": "body_hair_arms", "group": "skin/hair", "label": "Arms", "skin": true, "min": 0, "max": 1, "default": 0, "odds": 0.5},
-		{"id": "body_hair_legs", "group": "skin/hair", "label": "Legs", "skin": true, "min": 0, "max": 1, "default": 0, "odds": 0.5}
+		{"id": "body_hair_legs", "group": "skin/hair", "label": "Legs", "skin": true, "min": 0, "max": 1, "default": 0, "odds": 0.5},
+		{"id": "dryad_gnarl", "group": "growth", "label": "Slender – gnarled", "growth": true, "min": 0, "max": 1, "default": 0},
+		{"id": "dryad_leaves", "group": "growth", "label": "Bare – leafy", "growth": true, "min": 0, "max": 1, "default": 0},
+		{"id": "dryad_season", "group": "growth", "label": "Spring – autumn", "growth": true, "min": 0, "max": 1, "default": 0},
+		{"id": "dryad_branches", "group": "growth", "label": "Branches on the head", "growth": true, "min": 0, "max": 1, "default": 0}
 	]
 }

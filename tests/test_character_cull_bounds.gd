@@ -64,6 +64,8 @@ func test_extreme_looks_keep_the_head_parts_in_their_cull_boxes() -> void:
 		["human", {"height": 1.0}],
 		["human", {"height": -1.0}],
 		["human", {"height": -1.0, "head_size": 1.2, "neck_length": 1.0}],
+		["gnome", {"head_size": 1.1, "gnome_ears": 1.0, "gnome_nose": 1.0}],
+		["goblin", {"goblin_ears": 1.0, "goblin_ear_lift": 1.0}],
 		["dwarf", {"height": -1.0, "head_size": 1.2, "dwarf_build": 1.0, "neck_length": -1.0}],
 		["elf", {"height": 1.0, "leg_length": 1.0}],
 	]

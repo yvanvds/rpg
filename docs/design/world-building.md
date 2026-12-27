@@ -1777,7 +1777,7 @@ starting the game; towns and NPCs come back later.
   water or in flight. NPCs, quests, the law and the crafting bench are only in
   [the village](#the-map).
 - **The tools of the walk stay at hand** for now: **F** flies and lands, **P** opens the list of
-  places, **G** hides the grass, **V** sets [the wind](wind.md). In flight a panel says so; on foot nothing of it shows.
+  places, **G** hides the grass, **V** sets [the wind](wind.md), and **K**, **L** and **O** set [the clouds, the sun and the rest of the sky](sky-and-weather.md#to-look-at-it), and **U** the weather. In flight a panel says so; on foot nothing of it shows.
 - **It is the walk below** with a game round it: `Continent`
   ([`continent.gd`](../../scripts/world/continent.gd)) extends its script, so what is
   built for the one is there in the other.
@@ -2285,7 +2285,7 @@ as one line naming the file.
     `{"by": "go_between", "npc", "place"}`, an NPC who is no member and whose
     schedule goes to that place, or `{"by": "letter", "place"}`; not at the seat.
 - `data/npcs/<id>.json`: `id`, `name`, `race` (a plain string; the playable
-  races are human, elf and dwarf, and the rest of the race list is an
+  races are human, elf, dwarf, gnome and goblin, and the rest of the race list is an
   [open question](../DESIGN.md#open-questions)), `age`, `role`, `faction` (an id, or
   `""` for none), `appearance`, `personality`, `speech_style`, `backstory`,
   `secrets`, `goals` and `knows` (lists of strings; `knows` is for personal
@@ -2318,7 +2318,8 @@ as one line naming the file.
     their race); the colours are colours; the hairstyle and the beard are
     `""` or styles of their kind in `assets/hair/`; only known fields; and each
     equipment item is a ready-made item of a worn base type, in a known slot
-    that is its base type's.
+    that is its base type's. A [dryad](dryads.md#in-the-game) has a `tree` instead of a skin
+    colour, hair and equipment.
   - **Every sheet says how the NPC takes pressure**, in a sentence in its
     `personality`: does a threat frighten it, harden it, leave it cold, and does
     it talk afterwards? Nothing enforces it, but it is all that decides who

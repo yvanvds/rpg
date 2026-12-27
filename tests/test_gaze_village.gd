@@ -203,8 +203,3 @@ func test_npcs_together_look_at_each_other() -> void:
 	assert_true(await wait_until(func() -> bool:
 		return (marta.attention.subject == elowen and rad_to_deg(marta.gaze.get_turn().x) > 25.0) \
 				or (elowen.attention.subject == marta and rad_to_deg(elowen.gaze.get_turn().x) < -25.0), 15.0))
-
-
-func test_the_kaykit_stand_in_is_left_as_it_is() -> void:
-	assert_null(_npc("fizzwick").gaze)
-	assert_null(_npc("fizzwick").attention)

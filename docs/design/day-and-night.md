@@ -77,6 +77,8 @@ The moons are balls, lit from where the sun is, with darker plains on them. The
 sky that things mirror has the moons, but no stars: they are smaller
 than its pixels.
 
+On the continent there are [clouds](sky-and-weather.md) before all this, which also dim the light of the sun and the moons, and on some days the sun has another colour.
+
 **What it costs**: 0.2 to 0.4 ms a frame at 1920 × 1080 with the default
 settings and about 0.15 ms with SDFGI, measured with the clock standing still
 (RTX 5070 Laptop, 2026-12-26). It was not compared on Low.

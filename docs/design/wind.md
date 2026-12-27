@@ -1,7 +1,7 @@
 # The wind
 
-The one wind of the open world: how strong it is and when, what goes by it, and how to look at it. The weather, the clouds
-and the sound of the wind come later, and are to ask it.
+The one wind of the open world: how strong it is and when, what goes by it, and how to look at it. The [clouds](sky-and-weather.md)
+drift with it, and [the weather](sky-and-weather.md#the-weather) changes it. The sound of the wind comes later, and is to ask it.
 
 **Decided by the owner on 2026-12-27 (#396)**: the wind changes at random, in minutes but also in hours. Only a strong wind drives
 snow and sand along, and the stronger it is the more; "on a nice summer day you don't see it at all". **The owner approved** the look of
@@ -32,7 +32,9 @@ Its strength is a number from 0 (nothing moves) to 1 (the worst storm), in five 
 - **It never jumps.** When the clock does, the wind goes to its new strength within half a minute.
 - **How it is made**: two smooth waves of chance, added up so that their sum is normally distributed. The share of
   such a distribution that lies below the sum says in which level the wind is. So the shares are those of the data, whatever the speeds.
-- **It always blows the same way yet**, to the east-south-east (`Wind.WAY`), and everywhere as hard. The weather (#387) is to make it differ by region.
+- **It always blows the same way yet**, to the east-south-east (`Wind.WAY`), everywhere.
+- **On the continent the weather has the last word** (#387; `Weather.wind_of()`): a strong wind blows only in the weather for it, wind, rain or storm, so how
+  often it does differs by region; in mist there is hardly any. The clouds go on with the wind of the clock.
 
 ## What goes by it
 
@@ -65,6 +67,6 @@ godot --path . scenes/debug/world_walk.tscn -- --at ground_desert_grassland --wi
 xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . --fixed-fps 30 -s tools/render_loose_ground.gd -- --out DIR --at snow --wind calm --wind rises
 ```
 
-On the walk and in the game **V** goes from the wind by the clock to a calm, a breeze and so on to a storm, and back. In flight, and always on the walk, the
+In the game `--wind=storm` sets it from the command line too ([Sky and weather](sky-and-weather.md#to-look-at-it)). On the walk and in the game **V** goes from the wind by the clock to a calm, a breeze and so on to a storm, and back. In flight, and always on the walk, the
 panel says how strong it is. The second command films it. The tools that take pictures of the continent, or measure it, set a fair wind, so that
 each run is the same.

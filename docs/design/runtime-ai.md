@@ -129,7 +129,8 @@ relationships to the other NPCs and factions, what it carries now (its
 [inventory](items.md), as item ids, the ids `give_item` takes, with the name
 where the id does not say it), who the player appears to be (their race and build, and their
 name only once the NPC has learnt it; see
-[Player character](player-character.md)), what they wear and carry, who else is
+[Player character](player-character.md)), what they wear and carry, [the weather](sky-and-weather.md#the-weather) where
+they are out in it, who else is
 within earshot and what they are known for ([Conduct](law.md#conduct)), how far it
 suspects them of something ([Suspicion](law.md#suspicion)), what it
 remembers of the player ([NPC memory](npcs.md#npc-memory)),
@@ -315,6 +316,12 @@ same NPC's, or still to be offered beside one, adds more than that. So the build
 now has a last resort: a prompt that would be over the budget gives up old talks and
 then summary until it fits. With everything at its longest at once, the summary
 keeps at least 100 of its 1,000 characters.
+
+**Strange weather (#388)** is one more line of lore for everybody (54 characters) and one more
+[material](items.md) to fetch (12). [What falls](sky-and-weather.md#magical-weather) adds at most about 100 to the
+situation, only out in it. It was paid for by cutting words that said the same twice in the reply format and in the `refuse`,
+`remember`, `lookup`, `give_item` and `offer_quest` lines. The budget did not move. With the news and the situation, Elowen's fullest prompt
+is at the budget, and keeps about 400 characters of the summary, the least that the test allows: **the next thing has to be paid for as well**.
 
 **Response schema** (passed to the provider as JSON Schema):
 

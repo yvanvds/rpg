@@ -14,6 +14,8 @@ const SCRATCH := "user://test_check_asset/"
 const PROP := "res://assets/mossbrook_props/boiler.glb"
 const ITEM := "res://assets/mossbrook_items/cog.glb"
 const PIECE := "leather_jerkin"
+## One that has nothing to report on any race.
+const CLEAN_PIECE := "silk_camisole"
 const STYLE := "hair_topknot"
 
 
@@ -123,12 +125,12 @@ func test_an_item_passes_and_a_bad_one_fails() -> void:
 
 
 func test_a_gear_piece_passes_and_a_broken_one_fails() -> void:
-	var path := GearPiece.GEAR_DIR + PIECE + ".glb"
+	var path := GearPiece.GEAR_DIR + CLEAN_PIECE + ".glb"
 	var report := _report()
 	await CheckAsset.check(path, "gear", {}, self, report)
-	assert_eq(report.problems, [] as Array[String], PIECE)
+	assert_eq(report.problems, [] as Array[String], CLEAN_PIECE)
 
-	var sidecar := Checks.read_json(GearPiece.GEAR_DIR + PIECE + ".json")
+	var sidecar := Checks.read_json(GearPiece.GEAR_DIR + CLEAN_PIECE + ".json")
 	var tight := GearPiece.from_dict(sidecar)
 	tight._mesh = _moved(tight.get_mesh(), func(v: Vector3, n: Vector3) -> Vector3: return v - n * 0.03)
 	report = _report()

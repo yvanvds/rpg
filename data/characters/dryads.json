@@ -1,0 +1,21 @@
+{
+	"_comment": "The kinds of tree that a dryad can be of (scripts/characters/dryad_body.gd; docs/design/dryads.md): the body it has (wood), its bark and that bark's light and dark tones, the shape of its leaves, and their colour in each season.",
+	"trees": {
+		"oak": {
+			"wood": "oldwood", "bark": "bark_furrowed", "bark_light": "#8f7a60", "bark_dark": "#54432f",
+			"leaf": "oak", "spring": "#9fae3c", "summer": "#4d7428", "autumn": "#a8612a"
+		},
+		"beech": {
+			"wood": "oldwood", "bark": "bark_smooth", "bark_light": "#8b8a7e", "bark_dark": "#5c5a50",
+			"leaf": "beech", "spring": "#a9c24a", "summer": "#55802d", "autumn": "#bd7a2c"
+		},
+		"birch": {
+			"wood": "withy", "bark": "bark_smooth", "bark_light": "#cfc6b4", "bark_dark": "#86715c",
+			"leaf": "birch", "spring": "#a8bf48", "summer": "#6c9236", "autumn": "#d3a532"
+		},
+		"willow": {
+			"wood": "withy", "bark": "bark_furrowed", "bark_light": "#8d8a58", "bark_dark": "#565a34",
+			"leaf": "willow", "spring": "#aebd52", "summer": "#718f49", "autumn": "#c0a63e"
+		}
+	}
+}

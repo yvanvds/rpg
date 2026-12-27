@@ -109,6 +109,23 @@ func test_the_collider_and_camera_fit_the_height() -> void:
 	assert_lt(_player.hide_model_within, 1.0)
 
 
+## #384: a gnome fits through a gnome's door, and the camera is just over its head.
+func test_the_collider_and_camera_come_down_to_a_gnome() -> void:
+	var was: float = _player.get_node("%CameraPivot").position.y
+	var shape := func() -> CylinderShape3D: return _player.get_node("CollisionShape3D").shape
+	for race: String in ["gnome", "goblin", "human"]:
+		assert_true(_player.set_appearance(CharacterAppearance.preset(race)))
+		var crown := CharacterAppearance.crown_of(_player.get_model())
+		assert_almost_eq(shape.call().height, minf(1.8, crown + 0.05), 0.001, race)
+		assert_almost_eq(_player.get_node("CollisionShape3D").position.y, shape.call().height / 2.0, 0.001, "it stands on the ground")
+		var pivot: float = _player.get_node("%CameraPivot").position.y
+		if race == "human":
+			assert_eq(pivot, was)
+		else:
+			assert_lt(shape.call().height, 1.2 if race == "gnome" else 1.35)
+			assert_between(pivot - crown, 0.1, 0.35, "%s: over the head" % race)
+
+
 ## The feet keep pace with the ground: while a foot is planted (at its lowest),
 ## it moves backwards, relative to the body, at the clip's ground speed.
 func test_walk_and_run_feet_move_at_the_clips_ground_speed() -> void:
@@ -160,6 +177,8 @@ func test_shaped_legs_scale_the_ground_speed_to_their_stride() -> void:
 		"short thighs, long shins": _appearance({"leg_length": 0.5, "height": -0.5}),
 		"tall, short-legged": _appearance({"leg_length": -1.0, "height": 1.0}),
 		"the dwarf preset": CharacterAppearance.preset("dwarf"),
+		"the gnome preset": CharacterAppearance.preset("gnome"),
+		"the goblin preset": CharacterAppearance.preset("goblin"),
 	}
 	for body: String in bodies:
 		var looks: CharacterAppearance = bodies[body]
@@ -200,11 +219,11 @@ func test_shaped_legs_scale_the_ground_speed_to_their_stride() -> void:
 					"%s, %s: planted feet move at %.3fx the base body's, ground_speed_on scales by %.3fx (%.2f m/s)"
 					% [body, clip, measured, scaled, expected])
 		CharacterAnimations.play(animation_player, &"walk")
-		assert_almost_eq(_player.animation_speed_scale(&"walk", _player.walk_speed),
-				_player.walk_speed / CharacterAnimations.ground_speed_on(animation_player, &"Walk"), 0.001,
+		assert_almost_eq(_player.animation_speed_scale(&"walk", _player.body_walk_speed()),
+				_player.body_walk_speed() / CharacterAnimations.ground_speed_on(animation_player, &"Walk"), 0.001,
 				"%s: the player walks at the scaled ground speed" % body)
-		assert_almost_eq(_player.animation_speed_scale(&"run", _player.sprint_speed),
-				_player.sprint_speed / CharacterAnimations.ground_speed_on(animation_player, &"Jog_Fwd"), 0.001,
+		assert_almost_eq(_player.animation_speed_scale(&"run", _player.body_sprint_speed()),
+				_player.body_sprint_speed() / CharacterAnimations.ground_speed_on(animation_player, &"Jog_Fwd"), 0.001,
 				"%s: the player runs at the scaled ground speed" % body)
 	animation_player.speed_scale = 1.0
 
@@ -256,6 +275,8 @@ func test_every_body_stands_and_walks_on_the_ground() -> void:
 		"human": CharacterAppearance.preset("human"),
 		"elf": CharacterAppearance.preset("elf"),
 		"dwarf": CharacterAppearance.preset("dwarf"),
+		"gnome": CharacterAppearance.preset("gnome"),
+		"goblin": CharacterAppearance.preset("goblin"),
 		"short legs": _appearance({"leg_length": -1.0}),
 		"big feet": _appearance({"foot_size": 1.0}),
 		"small feet": _appearance({"foot_size": -1.0}),

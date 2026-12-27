@@ -27,9 +27,9 @@ the [world data](world-building.md#world-data)):
     [underwear](gear.md#underwear), #299), one for each piece of the other sets of underwear (#300), cap, headscarf (#41), helmet (the
     open helmet) and great helm (the full helm). Its `mesh` is the piece's model, its icon is rendered from
     the piece, and its `tint` is the piece's primary colour.
-- `materials.json`: 14 **materials** fitting the lore (oak branch, river reed,
+- `materials.json`: 15 **materials** fitting the lore (oak branch, river reed,
   river clay, flint, dried herbs, copper pipe, iron ingot, brass cog, spider
-  silk, glowcap, glowmoss, owl feather, ember shard, spirit amber), each with a
+  silk, glowcap, glowmoss, owl feather, ember shard, spirit amber, and glimmerdust, #388), each with a
   **tier** (1 to 3; `WorldData.MAX_TIER`), **properties** from the file's
   `properties` list (sturdy, flexible, light, sharp, malleable, conductive,
   mechanical, flammable, fiery, alchemical, luminous, arcane), a description,
@@ -146,6 +146,10 @@ and on what day, is the `pickups` section of `world.json`. Where they lie is
 in [`WORLD.md`](../WORLD.md#materials-and-goods): glowcaps in the ring of
 standing stones, reeds and clay on the riverbank, flint at the rockslide, an
 ember shard behind the survey stakes, and so on.
+
+On the continent there is one thing to gather so far: **glimmerdust**, in heaps that lie
+round the player during and after a [dust fall](sky-and-weather.md#magical-weather)
+(`SettledDust`, #388). They are `MaterialPickup`s too, but don't grow back.
 
 **Owned goods** (`OwnedGoods`, `scenes/items/owned_goods.tscn`, #119): things in
 the world that belong to an NPC. They offer "Take", with the name and whose it

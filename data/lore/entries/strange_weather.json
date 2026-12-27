@@ -1,0 +1,16 @@
+{
+	"id": "strange_weather",
+	"name": "strange weather",
+	"aliases": [
+		"magical weather",
+		"dust fall",
+		"glimmerdust",
+		"ember rain",
+		"quiet snow"
+	],
+	"scopes": [
+		"aerendel"
+	],
+	"summary": "Dust falls, ember rain, quiet snow.",
+	"text": "Now and then glowing dust drifts down over the forests, a warm drizzle with sparks falls near the veins of ember-crystal, or high in the Frostspine a snow that swallows every sound. Nobody agrees why. Dryads and elves say it is the old wild magic, coming loose because the Pact is forgotten. The Guild of Tinkerers says it is vapour of ember-crystal that cools: a thing to measure and bottle, and no magic. The Ironvein Company says it falls where a rich vein lies, so that is where to dig."
+}

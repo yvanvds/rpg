@@ -7,6 +7,9 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 
+#include "res://scenes/shaders/rain.gdshaderinc"
+#include "res://scenes/shaders/dust.gdshaderinc"
+
 uniform highp sampler2DArray ground_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D variation : filter_linear_mipmap_anisotropic, repeat_enable;
 
@@ -43,11 +46,14 @@ void fragment() {
 	colour = max(colour, vec3(0.005));
 	vec3 ground = textureLod(ground_albedo, vec3(0.5, 0.5, v_own.x), 16.0).rgb;
 	float dusty = 1.0 - smoothstep(0.35 * v_colour.a, v_colour.a + 0.01, about.w + 0.25 * grain);
-	ALBEDO = mix(colour, ground, 0.65 * dusty);
+	ALBEDO = mix(colour, ground, 0.65 * dusty) * mix(1.0, 0.66, rain_state.x);
 	// In the corner between it and the ground there is less light.
 	AO = about.y * mix(0.5, 1.0, smoothstep(0.0, 0.35, about.w));
 	AO_LIGHT_AFFECT = 0.6;
-	ROUGHNESS = 0.85;
+	ROUGHNESS = mix(0.85, 0.5, rain_state.x);
 	SPECULAR = 0.3;
+	if (dust_lies > 0.0) {
+		EMISSION = dust_glow(v_place.xz, length(fwidth(v_place.xz)), facing.y);
+	}
 	NORMAL = normalize(mat3(VIEW_MATRIX) * facing);
 }

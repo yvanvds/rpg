@@ -153,6 +153,16 @@
 			"mesh": "res://assets/mossbrook_items/crystal.glb",
 			"icon": "res://assets/mossbrook_items/icons/crystal.png",
 			"tint": "#e8a838"
+		},
+		{
+			"id": "glimmerdust",
+			"name": "Glimmerdust",
+			"tier": 3,
+			"properties": ["arcane", "luminous", "light"],
+			"description": "Dust that glows gold and pale green, gathered while it lay after a dust fall. It weighs nothing, and is a little warm. Nobody agrees on what it is.",
+			"mesh": "res://assets/mossbrook_items/dust.glb",
+			"icon": "res://assets/mossbrook_items/icons/dust.png",
+			"tint": "#f2d27a"
 		}
 	]
 }

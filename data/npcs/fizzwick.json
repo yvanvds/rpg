@@ -47,5 +47,15 @@
 		{"item_id": "brass_cog", "count": 6},
 		{"item_id": "copper_pipe", "count": 2},
 		{"item_id": "ember_shard", "count": 1}
-	]
+	],
+	"body": {
+		"race": "gnome",
+		"sliders": {"height": -0.1, "weight": 0.75, "muscle": -0.4, "masculinity": 0.6, "age": 0.9, "waist": 0.5, "gnome_build": 1, "eye_size": 0.4, "brow_height": 0.6, "cheekbones": 0.4, "cheek_fullness": 0.8, "jaw_width": -0.1, "chin_length": -0.2, "mouth_width": 0.5, "mouth_corners": 0.6, "gnome_nose": 1, "gnome_ears": 0.9},
+		"skin_color": "#f0cdb8",
+		"eye_color": "#4f7a9a",
+		"hair": "hair_wild_mane",
+		"beard": "",
+		"hair_color": "#f2efe8",
+		"equipment": {"chest": "smiths_jerkin", "under_bottom": "shorts"}
+	}
 }

@@ -1,12 +1,13 @@
 extends GutTest
 ## The races (data/characters/races.json, CharacterRaces;
-## docs/design/player-character.md): human, elf and dwarf are a preset, slider
-## ranges and race extras on the one base body. Every preset lies within its
+## docs/design/player-character.md): human, elf, dwarf, gnome and goblin are a preset, slider
+## ranges and race extras on the one base body. (test_dryads.gd tests what a dryad has instead of its skin.) Every preset lies within its
 ## race's ranges and every range within the slider's own; an appearance is
 ## checked against its race's ranges, and changing race moves the sliders into
 ## the new race's ranges and resets the extras it does not have. The dwarf
 ## preset stands 1.30-1.45 m tall, the elf preset taller than the human's.
-## The dwarf's arms reach as far down its legs as the human's (#49).
+## The dwarf's arms reach as far down its legs as the human's (#49). The gnome stands
+## about 0.9 m and the goblin 1.2 m, and no gnome is too tall for a gnome's door (#384).
 
 const BASE_BODY := preload("res://scenes/characters/base_body.tscn")
 const ELF_EARS: Array[String] = ["elf_ear_length", "elf_ear_point", "elf_ear_angle"]
@@ -22,7 +23,8 @@ func before_each() -> void:
 
 func test_the_races_file_is_valid() -> void:
 	assert_eq(_races.errors, PackedStringArray(), "no validation errors")
-	assert_eq(_races.ids(), PackedStringArray(["human", "elf", "dwarf"]))
+	assert_eq(_races.ids(), PackedStringArray(["human", "elf", "dwarf", "gnome", "goblin", "dryad"]))
+	assert_eq(_races.playable_ids(), PackedStringArray(["human", "elf", "dwarf", "gnome", "goblin"]), "a dryad is an NPC only (#385)")
 	assert_eq(_races.get_race("human").preset, {}, "the human is the base body as it is")
 	assert_eq(_races.get_race("human").ranges, {}, "with the full default ranges")
 	assert_eq(_races.get_race("elf").extras, ELF_EARS)
@@ -48,8 +50,8 @@ func test_every_preset_lies_within_its_ranges_and_every_range_within_the_sliders
 
 func test_race_extras_are_one_shape_sliders_only_their_race_has() -> void:
 	for slider in _sliders.sliders:
-		var one_shape: bool = slider.get("shapes", []).size() == 1
-		assert_eq(_races.is_race_only(slider.id), one_shape, "%s is race-only iff it has one shape" % slider.id)
+		var one_shape: bool = slider.get("shapes", []).size() == 1 or slider.has("growth")
+		assert_eq(_races.is_race_only(slider.id), one_shape, "%s is race-only iff it has one shape or grows" % slider.id)
 	for id in ELF_EARS:
 		assert_true(_races.applies("elf", id))
 		assert_false(_races.applies("human", id))
@@ -69,6 +71,14 @@ func test_bad_races_are_rejected_with_a_reason() -> void:
 		"extra \"wings\" is not a slider": _with_race({"extras": ["wings"]}),
 		"missing \"ranges\"": {"races": [_human(), {"id": "orc", "name": "Orc", "preset": {}, "extras": []}]},
 		"duplicate id": {"races": [_human(), _human()]},
+		"\"size\" must be a number from 0.3 to 2": _with_race({"size": 0}),
+		"\"head\" must be a number from 0.3 to 2": _with_race({"head": "large"}),
+		"\"skins\" must be a list of colours": _with_race({"skins": "green"}),
+		"skin \"greenish\" is not a colour": _with_race({"skins": ["#93b06a", "greenish"]}),
+		"\"skin_limits\" must be an object with hue, saturation, value": _with_race({"skins": ["#93b06a"], "skin_limits": {"hue": [85, 165]}}),
+		"\"skin_limits.hue\" must be [min, max] within 0..360": _with_race({"skins": ["#93b06a"], "skin_limits": {"hue": [165, 85], "saturation": [0, 1], "value": [0, 1]}}),
+		"\"skin_limits\" needs \"skins\"": _with_race({"skin_limits": {"hue": [80, 165], "saturation": [0, 1], "value": [0, 1]}}),
+		"skin \"#a8603e\" is outside its \"skin_limits\"": _with_race({"skins": ["#93b06a", "#a8603e"], "skin_limits": {"hue": [80, 165], "saturation": [0, 1], "value": [0, 1]}}),
 		"the default race \"human\" is missing": {"races": []},
 	}
 	for reason: String in cases:
@@ -97,8 +107,8 @@ func test_an_appearance_is_checked_against_its_races_ranges() -> void:
 	assert_eq(CharacterAppearance.dict_problem(saved), "")
 	saved.race = "human"
 	assert_string_contains(CharacterAppearance.dict_problem(saved), "\"dwarf_build\" is not one of race \"human\"'s sliders")
-	saved.race = "gnome"
-	assert_string_contains(CharacterAppearance.dict_problem(saved), "unknown race \"gnome\" (expected one of human, elf, dwarf)")
+	saved.race = "troll"
+	assert_string_contains(CharacterAppearance.dict_problem(saved), "unknown race \"troll\" (expected one of human, elf, dwarf, gnome, goblin, dryad)")
 
 
 func test_a_missing_slider_starts_at_its_default_moved_into_the_race() -> void:
@@ -163,6 +173,95 @@ func test_the_dwarf_is_short_and_the_elf_tall() -> void:
 		tall_dwarf.set_value(id, _races.slider_range("dwarf", id)[1])
 	var tallest := _standing_height(tall_dwarf)
 	assert_lt(tallest, 1.6, "the tallest dwarf (%.2f m) is still short" % tallest)
+
+
+## #384: a gnome's door is 1.25 m high.
+func test_the_gnome_is_smallest_and_the_goblin_a_little_more() -> void:
+	assert_almost_eq(_standing_height(CharacterAppearance.preset("gnome")), 0.9, 0.03)
+	assert_almost_eq(_standing_height(CharacterAppearance.preset("goblin")), 1.2, 0.03)
+	var sizes := {}
+	for id in ["height", "leg_length", "torso_length", "neck_length", "head_size", "masculinity", "gnome_build", "weight", "muscle"]:
+		var looks := CharacterAppearance.preset("gnome")
+		var span := _races.slider_range("gnome", id)
+		var heights: Array[float] = []
+		for end: float in span:
+			looks.set_value(id, end)
+			heights.append(_standing_height(looks))
+		sizes[id] = span[heights.find(heights.max())]
+	var tallest := CharacterAppearance.preset("gnome")
+	for id: String in sizes:
+		tallest.set_value(id, sizes[id])
+	var height := _standing_height(tallest)
+	assert_lt(height, 1.15, "the tallest gnome the sliders allow, %s" % sizes)
+
+
+## The owner's (#384): whoever isn't green doesn't look like a goblin.
+func test_every_skin_of_a_goblin_is_a_green() -> void:
+	var skins := _races.skins_of("goblin")
+	assert_gt(skins.size(), 5, "and no two need be the same")
+	for hex in skins:
+		assert_between(Color.html(hex).h * 360.0, 85.0, 165.0, hex)
+		assert_gt(Color.html(hex).s, 0.2, hex)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 384
+	for i in 20:
+		var skin := CharacterAppearance.random(rng, "goblin").skin_color
+		assert_between(skin.h * 360.0, 82.0, 168.0, "a random goblin")
+
+
+## And that goes for every way to a colour, not only for what is offered.
+func test_a_goblin_is_green_whatever_is_picked_and_the_others_are_any_colour() -> void:
+	for hex: String in ["#a8603e", "#ffffff", "#000000", "#808080", "#ff0000", "#0000ff", "#b8a878", "#ff00ff", "#00ff00"]:
+		var picked := Color.html(hex)
+		var goblin := CharacterAppearance.preset("goblin")
+		goblin.set_color("skin", picked)
+		_assert_green(goblin.skin_color, "%s picked" % hex)
+		assert_eq(_races.skin_problem("goblin", goblin.skin_color), "", "what comes of it is a goblin's")
+		assert_ne(_races.skin_problem("goblin", picked), "", hex)
+		var saved := goblin.to_dict()
+		assert_eq(CharacterAppearance.from_dict(saved).skin_color, goblin.skin_color, "a save gives the same one back")
+		saved.skin_color = hex
+		_assert_green(CharacterAppearance.from_dict(saved).skin_color, "%s saved" % hex)
+		for race: String in ["human", "elf", "dwarf", "gnome"]:
+			var other := CharacterAppearance.preset(race)
+			other.set_color("skin", picked)
+			assert_eq(other.skin_color, picked, "%s: any colour" % race)
+			assert_eq(other.set_race("goblin"), "")
+			_assert_green(other.skin_color, "a %s of %s that becomes a goblin" % [race, hex])
+	var own := CharacterAppearance.preset("goblin")
+	own.set_color("skin", Color.html("#5f9040"))
+	assert_eq(own.skin_color, Color.html("#5f9040"), "a green that isn't offered is kept as picked")
+
+
+func _assert_green(color: Color, what: String) -> void:
+	assert_true(color.g > color.r and color.g > color.b, "%s: %s is green" % [what, color.to_html(false)])
+	assert_gt(color.s, 0.18, "%s: %s is no grey" % [what, color.to_html(false)])
+	assert_gt(color.v, 0.23, "%s: %s is no black" % [what, color.to_html(false)])
+
+
+## A race's size makes the whole body smaller, with its skeleton in true metres, and its head is as large as "head" says.
+func test_a_races_size_scales_the_body_and_its_joints() -> void:
+	var small := CharacterRaces.new()
+	small.read(_with_race({"size": 0.5, "head": 1.5}), "races.json")
+	assert_eq([small.errors, small.size_of("test"), small.head_of("test")], [PackedStringArray(), 0.5, 1.5])
+	assert_eq([small.size_of("human"), small.head_of("human"), small.skins_of("human")], [1.0, 1.0, [] as Array[String]])
+	var looks := CharacterAppearance.new()
+	looks.races = small
+	var full := _standing_height(looks)
+	looks.race = "test"
+	var model: Node3D = BASE_BODY.instantiate()
+	add_child_autofree(model)
+	assert_true(looks.bake(model))
+	var skeleton: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
+	var plain: Skeleton3D = autofree(BASE_BODY.instantiate()).find_children("*", "Skeleton3D", true, false)[0]
+	for bone in skeleton.get_bone_count():
+		var at := skeleton.get_bone_global_rest(bone)
+		assert_almost_eq(at.origin, plain.get_bone_global_rest(bone).origin * 0.5, Vector3.ONE * 0.0005, skeleton.get_bone_name(bone))
+		assert_almost_eq(at.basis.get_scale(), Vector3.ONE, Vector3.ONE * 0.001, "no bone is scaled at rest")
+	assert_eq([CharacterAppearance.size_of(model), CharacterAppearance.head_size_of(model)], [0.5, 0.75])
+	var crown := CharacterAppearance.crown_of(model)
+	assert_almost_eq(crown, _standing_height(looks), 0.01, "but for the soles")
+	assert_between(crown, full * 0.5 + 0.02, full * 0.5 + 0.09, "half as tall, but for its head")
 
 
 ## #49: the dwarf's arms are as long for its legs as the human's: in the

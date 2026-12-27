@@ -11,7 +11,7 @@ extends RefCounted
 const RenderHair := preload("res://tools/render_hair.gd")
 
 const BASE_BODY_SCENE := "res://scenes/characters/base_body.tscn"
-const RACES: Array[String] = ["human", "elf", "dwarf"]
+const RACES: Array[String] = ["human", "elf", "dwarf", "gnome", "goblin"]
 ## How far a model may stand above or below the ground (metres), and how far a
 ## bush may sink into it.
 const GROUND := 0.01

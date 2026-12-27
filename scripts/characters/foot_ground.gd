@@ -34,7 +34,8 @@ const EASES := 0.12
 ## The hips come down so that a leg that stands is no longer than this share of its length, but no further than so many metres.
 const STRETCH := 0.99
 const LOWERS := 0.25
-## Metres that the ball of a foot is above where it is at rest, where it still stands, and where it doesn't any more.
+## Metres that the ball of a foot is above where it is at rest, where it still stands, and where it doesn't any more: for a
+## body of the base body's size (CharacterAppearance.size_of).
 const STANDS := 0.03
 const SWINGS := 0.12
 ## Metres in a frame that are no walk: the character was put somewhere else.
@@ -73,6 +74,7 @@ class _Leg:
 
 var character: CharacterBody3D
 
+var _size := 1.0
 var _hips := -1
 var _legs: Array[_Leg] = []
 var _middle := _Ground.new()
@@ -96,6 +98,7 @@ static func put_on(model: Node, who: CharacterBody3D) -> FootGround:
 		# After the ToeGround, which fits the feet to a flat floor.
 		skeleton.add_child(found)
 	found.character = who
+	found._size = CharacterAppearance.size_of(skeleton)
 	return found
 
 
@@ -157,7 +160,7 @@ func _process_modification_with_delta(delta: float) -> void:
 		var sole := Transform3D(tilt * foot.basis, lifted + tilt * (foot.origin - ball))
 		soles.append(sole)
 		var hip := skeleton.get_bone_global_pose(leg.thigh).origin + Vector3.UP * down / size
-		var planted := 1.0 - smoothstep(STANDS, SWINGS, ball.y - leg.rests_at)
+		var planted := 1.0 - smoothstep(STANDS * _size, SWINGS * _size, ball.y - leg.rests_at)
 		wanted = maxf(wanted, planted * _too_far(hip, sole.origin, STRETCH * _length(skeleton, leg)) * size)
 	_lowered = lerpf(_lowered, minf(wanted, LOWERS), 1.0 - exp(-QUICKNESS * delta))
 	var hips := skeleton.get_bone_global_pose(_hips)

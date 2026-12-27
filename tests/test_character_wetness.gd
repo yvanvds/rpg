@@ -113,6 +113,32 @@ func test_any_way_through_water_leaves_few_lines_in_order() -> void:
 			assert_gte(_wetness._lines[i].y, _wetness._lines[i - 1].y, "and longer out of the water")
 
 
+## Rain wets all of them bit by bit, and it dries as after a swim (#387).
+func test_rain_wets_who_is_out_in_it_and_that_dries() -> void:
+	for i in 60 * 10:
+		_wetness.step(STEP, 0.0, 1.0)
+	assert_between(_wetness.amount(&"wool", 1.0), 0.05, 0.6, "a little after ten seconds")
+	for i in 60 * 40:
+		_wetness.step(STEP, 0.0, 1.0)
+	for material: StringName in CharacterWetness.MATERIALS:
+		assert_gt(_wetness.amount(material, 2.0), 0.95, "%s is wet through" % material)
+		assert_gt(_wetness.amount(material, 0.1), 0.95, material)
+	_stay(30.0, 0.0)
+	assert_almost_eq(_skin_at(1.0), 0.5, 0.05, "the skin dries in a minute")
+	_stay(1200.0, 0.0)
+	assert_true(_wetness.is_dry())
+	for i in 60 * 120:
+		_wetness.step(STEP, 0.0, 0.1)
+	assert_eq(_skin_at(1.0), 0.0, "a drizzle wets nobody through")
+	# Someone who climbs out of the water while it rains.
+	_stay(1.5, 0.8)
+	for i in 60 * 60:
+		_wetness.step(STEP, 0.0, 1.0)
+	assert_lte(_wetness._lines.size(), CharacterWetness.MOST_LINES)
+	assert_gt(_skin_at(0.5), 0.95)
+	assert_gt(_skin_at(1.7), 0.95)
+
+
 func test_skin_hair_and_clothes_get_wet_together() -> void:
 	var model := _dressed("dwarf", ["leather_jerkin", "cap"], "hair_receding_long", "beard_full")
 	CharacterGear.take_off(model, "head")
@@ -142,7 +168,7 @@ func test_skin_hair_and_clothes_get_wet_together() -> void:
 
 ## The heights that the shaders go by are those of someone who stands with the arms down, whatever the race.
 func test_each_vertex_knows_how_high_it_is_on_someone_who_stands() -> void:
-	for race: String in ["human", "elf", "dwarf"]:
+	for race: String in ["human", "elf", "dwarf", "gnome"]:
 		var model := _dressed(race, ["leather_jerkin"])
 		var top := NpcBody.top(model)
 		var skeleton: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
@@ -170,7 +196,7 @@ func test_each_vertex_knows_how_high_it_is_on_someone_who_stands() -> void:
 			highest = maxf(highest, place.y)
 		assert_almost_eq(highest, top, 0.08, "%s: the hair is on the head" % race)
 		for place in _places(_mesh(model, "Face")):
-			if place.y < 0.7 * top:
+			if place.y < (0.65 if race == "gnome" else 0.7) * top:  # A gnome's head is larger for its body.
 				fail_test("%s: the face is on the head" % race)
 				break
 		var jerkin := _places(_mesh(model, "Gear_chest"))

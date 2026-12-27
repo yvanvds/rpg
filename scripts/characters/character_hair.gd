@@ -67,7 +67,7 @@ static func wear(model: Node, style: HairStyle) -> bool:
 		push_error("CharacterHair: %s's skin does not follow %s's" % [style.id, model.name])
 		return false
 	var weights := CharacterAppearance.applied_weights(model)
-	var skin := CharacterAppearance.original_skin(model)
+	var skin := CharacterAppearance.riding_skin(model)
 	var holder: Node3D
 	var meshes: Array[MeshInstance3D] = []
 	if style.lod_count() == 1:

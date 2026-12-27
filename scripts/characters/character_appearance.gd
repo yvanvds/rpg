@@ -80,6 +80,21 @@ const META_WEIGHTS := &"character_appearance_weights"
 ## and its blend shapes hold only what is left of each shape's move once
 ## that is taken out (the procedural hair, #215).
 const META_RIDES_JOINTS := &"character_appearance_rides_joints"
+## Meta on a CollisionShape3D ([method fit_collision]): how high it was made.
+const META_SHAPE_HEIGHT := &"shape_height"
+## How far it reaches over the crown, in metres.
+const OVER_CROWN := 0.05
+## Meta on the skeleton: the race's size ([method size_of]), how much larger its head is
+## ([method race_head_of]) and the skin of what
+## rides the joints ([method riding_skin]), set by [method apply].
+const META_SIZE := &"character_appearance_size"
+const META_HEAD := &"character_appearance_head"
+const META_RIDING_SKIN := &"character_appearance_riding_skin"
+const HEAD := &"Head"
+## The hair's own shape (tools/blender/build_hair.py) for a head this many times as large for its body: what
+## hangs from the head on other bones goes with a gnome's.
+const LARGE_HEAD_SHAPE := "head_large"
+const LARGE_HEAD := 1.5
 
 static var _manifest := {}
 ## Mesh -> {blend shape name: how far that shape moves the mesh's furthest
@@ -103,6 +118,8 @@ var hair_color := Color.html(DEFAULT_HAIR_COLOR)
 ## If not, it is as the hair ([method get_color]).
 var own_body_hair_color := false
 var body_hair_color := Color.html(DEFAULT_HAIR_COLOR)
+## The kind of tree a dryad is of (DryadBody.kinds); it means nothing for another race.
+var tree := DryadBody.DEFAULT_TREE
 ## The slider definitions this appearance is checked against.
 var definitions: CharacterSliders
 ## The races this appearance is checked against.
@@ -125,6 +142,7 @@ static func preset(race_id: String, slider_definitions: CharacterSliders = null,
 	looks.race = race_id
 	for id: String in looks.races.get_race(race_id).preset:
 		looks.sliders[id] = looks.races.preset_value(race_id, id)
+	looks.skin_color = looks.default_skin_color()
 	return looks
 
 
@@ -145,14 +163,41 @@ func set_value(id: String, value: float) -> String:
 	return problem
 
 
+## Whether it has a body of vines and leaves instead of skin (CharacterRaces.is_grown).
+func is_grown() -> bool:
+	return races.is_grown(race)
+
+
+## How large the whole body is next to the one that the sliders make (CharacterRaces.size_of).
+func size() -> float:
+	return races.size_of(race)
+
+
+## The Head bone's scale: the head size slider's, on the race's own.
+func head_scale() -> float:
+	return get_value("head_size") * races.head_of(race)
+
+
+## The skin colour that the race starts with.
+func default_skin_color() -> Color:
+	var skins := races.skins_of(race)
+	return Color.html(skins[0] if not skins.is_empty() else DEFAULT_SKIN_COLOR)
+
+
 ## Changes the race to [param race_id], keeping as much of the look as the
 ## new race allows: each slider moves to the nearest value in the new
 ## race's range, and the race-only sliders the new race does not have go
-## back to their defaults. Returns why it cannot (an unknown race), or "".
+## back to their defaults. The skin goes to the new race's default when either
+## race has skin colours of its own: a goblin's green isn't an elf's. It is always one that
+## the new race can have (CharacterRaces.skin_within). Returns why it cannot (an unknown race), or "".
 func set_race(race_id: String) -> String:
 	if not races.has_race(race_id):
 		return "unknown race \"%s\" (expected one of %s)" % [race_id, ", ".join(races.ids())]
+	var skins_differ := races.skins_of(race) != races.skins_of(race_id)
 	race = race_id
+	if skins_differ:
+		skin_color = default_skin_color()
+	set_color("skin", skin_color)
 	for id: String in sliders.keys():
 		if not races.applies(race, id):
 			sliders.erase(id)
@@ -167,7 +212,7 @@ func to_dict() -> Dictionary:
 	for slider in definitions.sliders:
 		if sliders.has(slider.id):
 			values[slider.id] = sliders[slider.id]
-	return {
+	var data := {
 		"race": race,
 		"sliders": values,
 		"skin_color": "#" + skin_color.to_html(false),
@@ -177,6 +222,9 @@ func to_dict() -> Dictionary:
 		"hair_color": "#" + hair_color.to_html(false),
 		"body_hair_color": "#" + body_hair_color.to_html(false) if own_body_hair_color else "",
 	}
+	if is_grown():
+		data["tree"] = tree
+	return data
 
 
 ## The appearance [param data] describes ([method to_dict]'s form), or null
@@ -191,7 +239,8 @@ static func from_dict(data: Variant, slider_definitions: CharacterSliders = null
 	looks.race = data.race
 	for id: String in data.sliders:
 		looks.sliders[id] = float(data.sliders[id])
-	looks.skin_color = Color.html(data.skin_color)
+	looks.set_color("skin", Color.html(data.get("skin_color", DEFAULT_SKIN_COLOR)))
+	looks.tree = data.get("tree", DryadBody.DEFAULT_TREE)
 	looks.eye_color = Color.html(data.eye_color)
 	# A save or a character may name an old style that a newer one replaces
 	# (HairStyle.canonical_id): it gets the new one, and saves it so.
@@ -221,13 +270,23 @@ static func dict_problem(data: Variant, slider_definitions: CharacterSliders = n
 		var problem := value_problem(definitions, str(id), value, races, data.race)
 		if problem != "":
 			return problem
+	var grown := races.is_grown(data.race)
 	for field in ["skin_color", "eye_color"]:
+		if grown and field == "skin_color" and not data.has(field):
+			continue
 		if not data.get(field) is String or not Color.html_is_valid(data[field]):
 			return "\"%s\" must be a colour such as \"#a8603e\"" % field
 	for kind in HairStyle.KINDS:
 		var style: Variant = data.get(kind, "")
 		if not style is String or (style != "" and not HairStyle.exists(style, kind)):
 			return "\"%s\" must be \"\" or one of %s" % [kind, ", ".join(HairStyle.ids(kind))]
+		if grown and style != "":
+			return "race \"%s\" grows leaves, and has no \"%s\"" % [data.race, kind]
+	if data.has("tree"):
+		if not grown:
+			return "race \"%s\" has no \"tree\"" % data.race
+		if not data.tree is String or not DryadBody.kinds().has(data.tree):
+			return "\"tree\" must be one of %s" % ", ".join(DryadBody.kinds().keys())
 	if data.has("hair_color") and (not data.hair_color is String or not Color.html_is_valid(data.hair_color)):
 		return "\"hair_color\" must be a colour such as \"#4a3324\""
 	var body_hair: Variant = data.get("body_hair_color", "")
@@ -311,13 +370,14 @@ func is_preset() -> bool:
 	return true
 
 
-## A random skin colour (between the [constant SKIN_RANGE] shades), eye
+## A random skin colour (between two shades next to each other in [method skin_colors]), eye
 ## colour ([constant EYE_COLORS]) and hair colour ([constant HAIR_COLORS]).
 ## The body hair is as the hair.
 func randomize_colors(rng: RandomNumberGenerator) -> void:
-	var shade := rng.randf() * (SKIN_RANGE.size() - 1)
-	var step := mini(int(shade), SKIN_RANGE.size() - 2)
-	set_color("skin", Color.html(SKIN_RANGE[step]).lerp(Color.html(SKIN_RANGE[step + 1]), shade - step))
+	var skins := skin_colors()
+	var shade := rng.randf() * (skins.size() - 1)
+	var step := mini(int(shade), skins.size() - 2)
+	set_color("skin", skins[step].lerp(skins[step + 1], shade - step))
 	eye_color = Color.html(EYE_COLORS[rng.randi_range(0, EYE_COLORS.size() - 1)])
 	hair_color = Color.html(HAIR_COLORS[rng.randi_range(0, HAIR_COLORS.size() - 1)])
 	reset_body_hair_color()
@@ -341,8 +401,11 @@ func get_color(kind: String) -> Color:
 
 ## Sets colour [param kind] ("skin", "eye", "hair" or "body_hair") to [param color], at
 ## the precision a save keeps (8 bits a channel, no alpha), so the look a
-## save gives back is this one exactly.
+## save gives back is this one exactly. A skin becomes the nearest colour that the race can
+## have (CharacterRaces.skin_within): a goblin's is a green.
 func set_color(kind: String, color: Color) -> void:
+	if kind == "skin":
+		color = races.skin_within(race, color)
 	var kept := Color.html(color.to_html(false))
 	match kind:
 		"skin":
@@ -379,12 +442,20 @@ func reset_hair() -> void:
 	beard = ""
 
 
-## The default skin, eye and hair colours, and body hair as the hair.
+## The race's default skin colour, the default eye and hair colours, and body hair as the hair.
 func reset_colors() -> void:
-	skin_color = Color.html(DEFAULT_SKIN_COLOR)
+	skin_color = default_skin_color()
 	eye_color = Color.html(DEFAULT_EYE_COLOR)
 	hair_color = Color.html(DEFAULT_HAIR_COLOR)
 	reset_body_hair_color()
+
+
+## The skin colours the creator offers for this race: its own, or the shades from light to dark.
+func skin_colors() -> PackedColorArray:
+	var colors := PackedColorArray()
+	for hex in races.skins_of(race):
+		colors.append(Color.html(hex))
+	return colors if colors.size() > 1 else swatches("skin")
 
 
 ## The colours the creator offers for [param which] ("skin", "eye",
@@ -411,6 +482,11 @@ func shape_weights() -> Dictionary:
 		var driven := CharacterSliders.shape_weights(slider, get_value(slider.id))
 		for shape: String in driven:
 			weights[shape] = weights.get(shape, 0.0) + driven[shape]
+	var larger := races.head_of(race) - 1.0
+	if larger > 0.0:
+		weights[LARGE_HEAD_SHAPE] = larger / (LARGE_HEAD - 1.0)
+	if is_grown():
+		weights.merge(DryadBody.shape_weights(self))
 	return weights
 
 
@@ -435,7 +511,10 @@ func apply(model: Node) -> bool:
 		push_error("CharacterAppearance: %s is baked; shape a fresh instance instead" % model.name)
 		return false
 	var weights := shape_weights()
+	skeleton.set_meta(META_SIZE, size())
+	skeleton.set_meta(META_HEAD, races.head_of(race))
 	CharacterHair.dress(model, hair, beard, hair_color)
+	DryadBody.dress(model, self)
 	var meshes := _meshes(skeleton)
 	for mesh in meshes:
 		for shape: String in weights:
@@ -455,8 +534,9 @@ func apply(model: Node) -> bool:
 		if slider.has("bone"):
 			var bone := skeleton.find_bone(slider.bone)
 			if bone >= 0:
-				skeleton.set_bone_pose_scale(bone, Vector3.ONE * get_value(slider.id))
-				bone_scale = maxf(bone_scale, get_value(slider.id))
+				var value := get_value(slider.id) * (races.head_of(race) if slider.bone == HEAD else 1.0)
+				skeleton.set_bone_pose_scale(bone, Vector3.ONE * value)
+				bone_scale = maxf(bone_scale, value)
 	for mesh in meshes:
 		mesh.extra_cull_margin = cull_margin(mesh.mesh, weights) * bone_scale
 	skeleton.set_meta(META_WEIGHTS, weights)
@@ -473,8 +553,10 @@ func bake(model: Node) -> bool:
 	if not apply(model):
 		return false
 	var skeleton := _skeleton(model)
+	DryadBody.shed(skeleton)
 	for mesh_instance in _meshes(skeleton):
 		bake_mesh(mesh_instance)
+	DryadBody.settle(skeleton, self)
 	skeleton.set_meta(META_BAKED, true)
 	CharacterFace.refresh(skeleton)
 	return true
@@ -604,7 +686,10 @@ static func _lods(mesh: ArrayMesh, surface: int) -> Dictionary:
 ## skeleton's space. The rests' rotations stay, so the animations still fit;
 ## the bind poses are redone so the shaped mesh sits on the moved joints
 ## (but a mesh that rides the joints, [constant META_RIDES_JOINTS], keeps
-## the unshaped body's, so the joints' moves carry it); the motion scale
+## the unshaped body's, so the joints' moves carry it). A race's size ([method size_of])
+## goes into the joints' places and into the bind poses, so the skeleton is in metres
+## as it is seen and no bone has a scale of its own, while every mesh and blend shape
+## stays as large as the base body's; the motion scale
 ## follows the hips' height above their parent, so the feet stay on the
 ## ground; and the legs' scales ([method leg_scales] and
 ## [method leg_length_scale]) are kept for the clips' ground speeds and the
@@ -659,10 +744,11 @@ static func _fit_skeleton(skeleton: Skeleton3D, meshes: Array[MeshInstance3D], w
 		else:
 			origins[bone] = origins[parent] + (global_rests[bone].origin - global_rests[parent].origin) \
 					+ mappings[parent].basis * (offsets[bone] - offsets[parent])
+	var size := size_of(skeleton)
 	var fitted: Array[Transform3D] = []
 	fitted.resize(count)
 	for bone in count:
-		fitted[bone] = Transform3D(global_rests[bone].basis, origins[bone])
+		fitted[bone] = Transform3D(global_rests[bone].basis, origins[bone] * size)
 
 	var fitted_skins := {}
 	for each in skins:
@@ -675,10 +761,18 @@ static func _fit_skeleton(skeleton: Skeleton3D, meshes: Array[MeshInstance3D], w
 			# mapping takes the moved joint to the moved origin.
 			var joint := mappings[bone].affine_inverse() * global_rests[bone].origin + offsets[bone]
 			var mapping := Transform3D(mappings[bone].basis, origins[bone] - mappings[bone].basis * joint)
-			fitted_skin.set_bind_pose(bind, fitted[bone].affine_inverse() * mapping)
+			fitted_skin.set_bind_pose(bind, fitted[bone].affine_inverse() * mapping.scaled(Vector3.ONE * size))
 		fitted_skins[each] = fitted_skin
+	var riding := skin
+	if size != 1.0:
+		riding = skin.duplicate()
+		for bind in skin.get_bind_count():
+			riding.set_bind_pose(bind, skin.get_bind_pose(bind).scaled(Vector3.ONE * size))
+	skeleton.set_meta(META_RIDING_SKIN, riding)
 	for mesh in meshes:
-		if mesh.skin != null and not mesh.get_meta(META_RIDES_JOINTS, false):
+		if mesh.get_meta(META_RIDES_JOINTS, false):
+			mesh.skin = riding
+		elif mesh.skin != null:
 			mesh.skin = fitted_skins[eye_skin if mesh.name == EYE_MESH else skin]
 
 	for bone in order:
@@ -687,7 +781,7 @@ static func _fit_skeleton(skeleton: Skeleton3D, meshes: Array[MeshInstance3D], w
 		skeleton.set_bone_rest(bone, rest)
 		skeleton.set_bone_pose_position(bone, rest.origin)
 	var lengths := _leg_lengths(skeleton, global_rests, origins)
-	var now: Vector2 = lengths[0]
+	var now: Vector2 = lengths[0] * size
 	var before: Vector2 = lengths[1]
 	var valid := before.x > 0.0 and before.y > 0.0
 	skeleton.set_meta(META_LEG_SCALES, now / before if valid else Vector2.ONE)
@@ -724,8 +818,45 @@ static func _fit_toe_ground(skeleton: Skeleton3D, meshes: Array[MeshInstance3D],
 		toes = ToeGround.new()
 		toes.name = ToeGround.NODE
 		skeleton.add_child(toes)
-	toes.fit(skeleton, ToeGround.sole_points(skeleton, body, skin, weights))
+	toes.fit(skeleton, ToeGround.sole_points(skeleton, body, skin, weights, size_of(skeleton)))
 	toes.active = true
+
+
+## How large [param model]'s whole body is next to its meshes and blend shapes
+## (CharacterRaces.size_of), as [method apply] left it; 1.0 for a model no
+## appearance was applied to. The skeleton's own places are in metres already.
+static func size_of(model: Node) -> float:
+	var skeleton := _skeleton(model)
+	return skeleton.get_meta(META_SIZE, 1.0) if skeleton != null else 1.0
+
+
+## How much larger than its body [param model]'s head is by its race (CharacterRaces.head_of), without
+## the head size slider.
+static func race_head_of(model: Node) -> float:
+	var skeleton := _skeleton(model)
+	return skeleton.get_meta(META_HEAD, 1.0) if skeleton != null else 1.0
+
+
+## How large [param model]'s head is next to its meshes: [method size_of] times the
+## Head bone's scale.
+static func head_size_of(model: Node) -> float:
+	var skeleton := _skeleton(model)
+	var head := skeleton.find_bone(HEAD) if skeleton != null else -1
+	return size_of(model) * skeleton.get_bone_pose_scale(head).x if head >= 0 else 1.0
+
+
+## Where the Head bone carries a point of a mesh that hangs on it alone, at rest: from the mesh's
+## space into the skeleton's. [param rides_joints] as [constant META_RIDES_JOINTS] says: the mesh
+## is where the unshaped body has its head.
+static func on_head(model: Node, rides_joints := false) -> Transform3D:
+	var skeleton := _skeleton(model)
+	var head := skeleton.find_bone(HEAD) if skeleton != null else -1
+	if head < 0:
+		return Transform3D.IDENTITY
+	var joint := skeleton.get_bone_global_rest(head).origin
+	var modelled := joint - joint_move(model, HEAD) if rides_joints else joint / size_of(model)
+	var scale := head_size_of(model)
+	return Transform3D(Basis.from_scale(Vector3.ONE * scale), joint - modelled * scale)
 
 
 ## How long [param model]'s thighs (x) and shins (y) are next to the base
@@ -821,6 +952,35 @@ static func original_skin(model: Node) -> Skin:
 		return skeleton.get_meta(META_ORIGINAL).skin
 	var body := skeleton.find_child(SKIN_MESH, true, false) as MeshInstance3D
 	return body.skin if body != null else null
+
+
+## How high the crown of [param model]'s bare head is, in metres above its feet: a baked model's, as the
+## box of one with live blend shapes holds all that they could do.
+static func crown_of(model: Node) -> float:
+	var body := model.find_child("Body", true, false) as MeshInstance3D if model != null else null
+	return (on_head(model) * body.get_aabb()).end.y if body != null else 0.0
+
+
+## Makes the cylinder or capsule of [param collision], which stands on the ground, as low as [param model] when
+## that is lower, so that a gnome fits through a gnome's door (#384). Its width stays.
+static func fit_collision(collision: CollisionShape3D, model: Node) -> void:
+	var shape := collision.shape
+	if not collision.has_meta(META_SHAPE_HEIGHT):
+		collision.set_meta(META_SHAPE_HEIGHT, shape.height)
+		# Each body has its own.
+		shape = shape.duplicate()
+		collision.shape = shape
+	var highest: float = collision.get_meta(META_SHAPE_HEIGHT)
+	var crown := crown_of(model)
+	shape.height = minf(highest, crown + OVER_CROWN) if crown > 0.0 else highest
+	collision.position.y = shape.height / 2.0
+
+
+## The skin of a mesh that rides [param model]'s joints ([constant META_RIDES_JOINTS]): the
+## unshaped body's, at the race's size.
+static func riding_skin(model: Node) -> Skin:
+	var skeleton := _skeleton(model)
+	return skeleton.get_meta(META_RIDING_SKIN) if skeleton != null and skeleton.has_meta(META_RIDING_SKIN) else original_skin(model)
 
 
 ## How far the joints [method apply] fitted have moved [param bone]'s joint

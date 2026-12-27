@@ -16,6 +16,8 @@ const SHAPE_PREFIX := "ex_"
 ## The mesh that is split, and the part of it that moves.
 const BODY_MESH := "Body"
 const FACE_MESH := "Face"
+## The other mesh that is split so: a dryad's head.
+const SPLIT: Array[StringName] = [BODY_MESH, DryadBody.FACE_MESH]
 ## A shape moves a vertex when it moves it further than this, in metres, or turns
 ## its normal by more than this.
 const LEAST_MOVE := 0.00002
@@ -60,7 +62,7 @@ static func is_expression(shape: String) -> bool:
 ## [constant FACE_MESH] beside it.
 static func bake(part: MeshInstance3D) -> void:
 	var source := part.mesh as ArrayMesh
-	var shapes := _source(source, part.name == BODY_MESH)
+	var shapes := _source(source, part.name in SPLIT)
 	for index in source.get_blend_shape_count():
 		if is_expression(source.get_blend_shape_name(index)):
 			part.set_blend_shape_value(index, 0.0)

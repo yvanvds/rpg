@@ -9,16 +9,20 @@ func test_it_shows_both_faces_whoever_they_are() -> void:
 	smallest.set_value("leg_length", -1.0)
 	var tallest := CharacterAppearance.preset("elf")
 	tallest.set_value("height", 1.0)
-	for looks: Array in [["a human", CharacterAppearance.preset("human")], ["the smallest dwarf", smallest], ["the tallest elf", tallest]]:
+	for looks: Array in [["a human", CharacterAppearance.preset("human"), ["marta", "brannoc", "elowen"]],
+			["the smallest dwarf", smallest, ["marta", "brannoc", "elowen"]], ["the tallest elf", tallest, ["marta", "brannoc", "elowen"]],
+			["a gnome", CharacterAppearance.preset("gnome"), ["elowen", "fizzwick"]], ["a human", CharacterAppearance.preset("human"), ["fizzwick"]]]:
 		_player.set_appearance(looks[1])
-		for id: String in ["marta", "brannoc", "elowen"]:
+		for id: String in looks[2]:
 			await _place(id, Vector3(0.0, 0.0, -2.0), Vector3(0.0, 0.0, -0.6))
 			await _talk(id)
 			var name := "%s with %s" % [looks[0], id]
 			_assert_both_faces(name)
 			assert_true(_view.current)
 			assert_false(_npc(id).nameplate.visible, "the panel has the name")
-			if looks[0] == "a human":
+			if looks[0] == "a human" and id == "fizzwick":
+				assert_gt(_head_size(_npc(id)), 0.12, "%s: a small head, and far below the player's" % name)
+			elif looks[0] == "a human":
 				assert_between(_head_size(_npc(id)), 0.19, 0.27, "%s: about a quarter of the height" % name)
 			_conversation.close()
 	_player.set_appearance(CharacterAppearance.preset("human"))

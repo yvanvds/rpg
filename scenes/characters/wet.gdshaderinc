@@ -13,6 +13,9 @@ instance uniform vec4 wet_amounts = vec4(0.0);
 // CharacterWetness.places() makes): the height of VERTEX is its product with the first three, plus the fourth.
 instance uniform vec4 wet_height = vec4(0.0);
 
+#define KNOWS_TWILIGHT
+#include "res://scenes/shaders/dust.gdshaderinc"
+
 group_uniforms wet;
 // How far the edge of what was under water goes up and down, and how soft it is, in metres.
 uniform float wet_ragged : hint_range(0.0, 0.2) = 0.018;
@@ -58,6 +61,12 @@ float wetness() {
 	float most = max(max(up_to.x, up_to.y), max(up_to.z, up_to.w));
 	// It dries in patches.
 	return smoothstep(patches * 0.45, patches * 0.45 + 0.55, most);
+}
+
+// The magic dust on the head, the shoulders and whatever else faces up (#388): [normal] is NORMAL and [vertex] VERTEX.
+vec3 dust_on_them(vec3 normal, vec3 vertex, mat4 inv_view) {
+	// Its grain goes by the distance: between two strands of hair the place jumps.
+	return dust_lies > 0.0 ? 1.4 * dust_glow(wet_place.xz * 1.4 + 0.7 * wet_place.y, -0.0011 * vertex.z, (mat3(inv_view) * normal).y + 0.25) : vec3(0.0);
 }
 
 // The drops on something that takes no water: small ones, and larger ones that run down. The wetter it is, the

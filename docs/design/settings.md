@@ -43,7 +43,7 @@ settings come later.
 |---|---|
 | Lighting | global illumination (off, SDFGI, or VoxelGI, offered only where the scene has one) and its quality; ambient occlusion (SSAO); indirect light (SSIL); reflections (SSR); contact shadows of the sun; volumetric fog, which also says how finely the beams of light [under water](world-building.md#under-water) are drawn: each off, low, medium, high or ultra; glow, on or off; and light under the skin, off or up to high |
 | Shadows | shadow quality: the sun's atlas (2048, 4096, 8192, 8192 px), the filter, and how far the sun's shadows reach (0.6, 1, 1.5 and 2 times the scene's 80 m). The near splits stay where they are in metres, so near shadows stay as sharp |
-| Quality | render scale (50 to 100%) and what upscales it (bilinear, FSR 1, FSR 2); anti-aliasing (MSAA off, 2×, 4× or 8×) and edge smoothing (off, FXAA or SMAA), see [Anti-aliasing](#anti-aliasing); model detail (the mesh LOD threshold: 2, 1, 0.5 or 0.25 px, and how dense [the grass](world-building.md#the-grass) is and how far it reaches); footprints: off, or how fine [the tracks in snow and sand](world-building.md#tracks-in-snow-and-sand) are and how far they reach; [glints on snow and sand](world-building.md#glints-and-what-the-wind-blows), on or off, and how much of them the wind blows and how far away: off, low, medium, high or ultra; skin detail, on or off |
+| Quality | render scale (50 to 100%) and what upscales it (bilinear, FSR 1, FSR 2); anti-aliasing (MSAA off, 2×, 4× or 8×) and edge smoothing (off, FXAA or SMAA), see [Anti-aliasing](#anti-aliasing); model detail (the mesh LOD threshold: 2, 1, 0.5 or 0.25 px, and how dense [the grass](world-building.md#the-grass) is and how far it reaches); footprints: off, or how fine [the tracks in snow and sand](world-building.md#tracks-in-snow-and-sand) are and how far they reach; [glints on snow and sand](world-building.md#glints-and-what-the-wind-blows), on or off, and how much of them the wind blows and how far away: off, low, medium, high or ultra; [how finely the clouds are drawn](#clouds): low, medium, high or ultra; [how much rain and snow is drawn](#rain-and-snow): low, medium, high or ultra; skin detail, on or off |
 | Display | window mode (windowed, borderless, fullscreen), window size, V-Sync, frame rate cap |
 | Controls tab | look down to dive ([Swimming](player-character.md#swimming)), and which key dives |
 | Interface tab | interface scale, reduce motion (also: no [snow or sand blows](world-building.md#glints-and-what-the-wind-blows)), [the close view in a talk](conversation.md#the-camera) |
@@ -155,6 +155,77 @@ The fill lights, by day, at dusk and at night:
 The painterly shaders' fill at dusk, at sunset and at night:
 
 ![A character, bark and a barrel at 19:00, 20:00 and 23:00: the defaults, and SDFGI and ultra before and after #254](../images/settings_sdfgi_night_fill.jpg)
+
+## Clouds
+
+The [clouds](sky-and-weather.md#the-clouds) are looked at in steps along each line of sight, and from each step towards the light (#386). They are always there: they change the light, so a
+setting that leaves them out would change the weather.
+
+| | Steps | Towards the light | Resolution |
+|---|---|---|---|
+| Low, the cheap one, as in the Low preset | 36 | 2 | a quarter |
+| Medium (default) | 32 | 3 | half |
+| High | 48 | 4 | half |
+| Ultra | 72 | 5 | half |
+
+Low has flatter clouds with softer edges; High and Ultra have more shade in them. It also says how finely the smog over Gearhaven is drawn.
+
+What they add to a frame on the GPU, in milliseconds, with the low clouds and their shade on the ground, on the continent
+(RTX 5070 Laptop, 2026-12-27, one run, after their undersides were made uneven; another render ran for some seconds of the one for High, overcast, with the owner's effects):
+
+| | Medium at 1920 × 1080: low, medium, high, ultra | The owner's effects at 2560 × 1440: low, medium, high, ultra |
+|---|---|---|
+| Half clouded | 0.7, 2.1, 3.5, 5.1 | 1.0, 3.3, 5.2, 8.0 |
+| Overcast | 0.8, 2.2, 4.0, 6.1 | 1.0, 3.7, 6.1, 9.6 |
+| Low cloud in the valleys, from above | 0.6, 1.1, 1.6, 2.3 | 1.0, 1.9, 2.9, 3.9 |
+| The remembered forest | 0.8, 2.2, 3.4, 5.1 | 1.2, 3.3, 5.2, 8.0 |
+
+A frame without them took 5.2 to 8.3 ms on Medium, and 16.4 to 22.7 with the owner's effects (Medium with SDFGI, SSAO, SSIL, SSR, contact shadows, fog and FXAA). So on a slower machine Low
+is the first thing to try. Without them here means the same shader with no steps, so what its empty passes take is not in these numbers.
+
+## Rain and snow
+
+How many drops and flakes [fall round the camera](sky-and-weather.md#what-falls) (#387). As with the clouds, no setting leaves them out: it rains or it doesn't.
+
+| | Drops or flakes near by | Sheets farther away | Splashes |
+|---|---|---|---|
+| Low | 3,000 | 160 | none |
+| Medium (default) | 9,000 | 400 | 300 |
+| High | 15,000 | 700 | 600 |
+| Ultra | 24,000 | 1,100 | 1,000 |
+
+What they add to a frame on the GPU, in milliseconds, over the same place in the dry under the same closed clouds, with the wet ground and the rings on the water (RTX 5070 Laptop, 2026-12-27,
+one run, without another render; other work kept some of the processor busy):
+
+| | Medium at 1920 × 1080: low, medium, high, ultra | The owner's effects at 2560 × 1440: low, medium, high, ultra |
+|---|---|---|
+| Rain on a meadow | 0.1, 0.3, 0.5, 0.9 | 0.7, 1.0, 1.6, 2.4 |
+| Rain on a lake | 0.1, 0.4, 0.6, 1.2 | 0.8, 1.2, 1.6, 2.1 |
+| A storm, on a meadow and on a lake | medium: 0.3 and 0.5 | medium: 1.4 and 1.2 |
+| Snow in the mountains | 0.1, 0.4, 0.6, 0.9 | 0.3, 0.5, 1.3, 1.5 |
+| Mist in the fens | nothing | nothing |
+
+A frame in the dry took 6.0 to 10.3 ms on Medium, and 17.7 to 29.5 with the owner's effects. Of what rain adds there, about 0.4 ms is the wet ground, which has no setting. What the clouds cost that come
+with the rain is [above](#clouds), and what blows in a hard wind is in [The wind](wind.md#what-goes-by-it).
+
+The [magical weather](sky-and-weather.md#magical-weather) goes by the same setting (#388):
+
+| | Motes of dust | Sparks in ember rain | Flakes of quiet snow near by | Lights that motes and sparks give |
+|---|---|---|---|---|
+| Low | 1,720 | 2,140 | 1,800 | none |
+| Medium (default) | 4,600 | 5,860 | 5,400 | 4 |
+| High | 7,900 | 10,000 | 9,000 | 6 |
+| Ultra | 12,500 | 15,860 | 14,400 | 8 |
+
+Ember rain has the drops of rain too, and quiet snow the sheets farther away. What it adds to a frame, measured in the same way on the same day, with the dust that lies on everything:
+
+| | Medium at 1920 × 1080: low, medium, high, ultra | The owner's effects at 2560 × 1440: low, medium, high, ultra |
+|---|---|---|
+| A dust fall at night | 0.2, 0.5, 0.6, 0.9 | 0.7, 1.3, 1.6, 1.5 |
+| Ember rain on a hillside at night | 0.2, 1.0, 1.3, 1.9 | 0.5, 1.8, 2.0, 3.2 |
+| Quiet snow on a pass | 0.2, 0.4, 0.7, 1.2 | 0.4, 0.8, 1.5, 2.3 |
+
+A frame without it took 7.2 to 10.5 ms on Medium, and 20.9 to 31.8 with the owner's effects.
 
 ## Anti-aliasing
 

@@ -23,7 +23,8 @@ const LOOK_TO_DIVE := deg_to_rad(-40.0)
 const STEEPEST := deg_to_rad(65.0)
 
 ## How much deeper the clips lie in the water than they are made, treading water and
-## swimming, in metres: the same for every body, as a small one is about as thick.
+## swimming, in metres: the same for every body with the base body's thickness, however short
+## its legs are. One that is smaller altogether (CharacterAppearance.size_of) lies as much less deep.
 const SINK_IDLE := 0.15
 const SINK_STROKE := 0.14
 ## The rest is for the base body, in metres, and scaled with another.
@@ -72,14 +73,15 @@ static func direction(input: Vector2, rise: float, yaw: float, pitch: float) -> 
 ## size next to the base body's, [param stroke] 0 for treading water and 1 for swimming,
 ## [param dive] how far down it swims, in radians. [param bed_ahead], [param bed_behind] and
 ## [param bed_near] are how much higher than the origin the bed is at the hands and the feet
-## of a swimming body, and at the feet of one that treads water.
+## of a swimming body, and at the feet of one that treads water. [param thickness] is how thick
+## the body is next to the base body.
 static func pose(to_surface: float, to_bed: float, float_depth: float, size: float, stroke: float,
-		dive: float, bed_ahead: float, bed_behind: float, bed_near: float) -> Vector2:
+		dive: float, bed_ahead: float, bed_behind: float, bed_near: float, thickness := 1.0) -> Vector2:
 	var under := smoothstep(0.0, 1.0, (to_surface - float_depth) / (UNDER_AT * size))
-	var tread := lerpf(to_surface - SINK_IDLE, TREAD_LIFT * size, under)
+	var tread := lerpf(to_surface - SINK_IDLE * thickness, TREAD_LIFT * size, under)
 	tread = maxf(tread, TREAD_REACH * size + maxf(bed_near, -to_bed))
 	var clear := smoothstep(0.0, 1.0, to_bed / (CLEAR_OF_BED * size))
-	var swim := lerpf(to_surface - SINK_STROKE, lerpf(OVER_BED, STROKE_LIFT, clear) * size, under)
+	var swim := lerpf(to_surface - SINK_STROKE * thickness, lerpf(OVER_BED, STROKE_LIFT, clear) * size, under)
 	# Nose down as it dives, but neither the hands nor the feet in the bed.
 	var down := dive * under
 	var hands := maxf(swim - sin(down) * HANDS_AHEAD * size, bed_ahead + HANDS_OVER_BED * size)

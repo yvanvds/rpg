@@ -55,12 +55,12 @@ cities and about 50 towns, so more than 10,000 residents.
     the ground for its legs, as the player's does, and its nameplate floats
     0.35 m over its head, its head piece or its hair, whatever its height
     (a held weapon and hidden hair do not count). Marta (human), Elowen
-    (elf) and Brannoc (dwarf) are.
+    (elf), Brannoc (dwarf) and Fizzwick (gnome, #384) are.
   - An NPC without one (or whose `body` cannot be read) gets the KayKit
     model its sheet's `model` names (Knight by default), with the model's
-    weapons and shields hidden. Fizzwick, a gnome, is: gnomes have no
-    body yet ([The peoples](peoples-and-settlements.md#the-peoples), #384).
-  - Every NPC wears [underwear](gear.md#underwear) (#299): the plain set, or what
+    weapons and shields hidden. Nobody in the village is.
+  - A [dryad](dryads.md) has a body of vines and leaves on the same skeleton, and wears nothing (#385).
+  - Every other NPC wears [underwear](gear.md#underwear) (#299): the plain set, or what
     its sheet's `body.equipment` names in `under_top` and `under_bottom`. The
     top is there only when the body has a bust, because the clothes follow the
     body and never a gender (#373): Marta and Elowen wear one, Brannoc does

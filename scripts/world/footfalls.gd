@@ -14,6 +14,7 @@ const RIGS: Array[Array] = [
 	[&"LeftFoot", &"LeftToes", &"RightFoot", &"RightToes"],
 	[&"foot.l", &"toes.l", &"foot.r", &"toes.r"],
 ]
+## These lengths are the base body's: a smaller race's go by its size (CharacterAppearance.size_of).
 ## Metres that the ball of a foot is above where it is at rest: from the first down it is on the ground, from the second
 ## up it is lifted.
 const DOWN := 0.03
@@ -29,6 +30,9 @@ const SLID := 0.13
 ## And while the character walks: the feet of a gait that doesn't fit its speed glide, those of the KayKit walk by 0.46 m.
 const SLID_WALKING := 0.55
 const TURNED := 0.5
+## A foot that is down and points this far down (the y of its direction) stands on its toes, about to be lifted: it leaves
+## no other print, though it seems to turn round where it tips over.
+const ON_TOES := -0.8
 ## The length of a foot against that from the ankle to the ball, and how far the ball is before its middle, against its length.
 const LENGTH := 2.0
 const BALL := 0.2
@@ -104,16 +108,17 @@ func step(delta: float) -> Array[Fall]:
 	var speed := Vector2(character.velocity.x, character.velocity.z).length()
 	var body := _skeleton.global_transform if _skeleton != null else Transform3D.IDENTITY
 	_see_which_go_along(delta, body, drawn)
+	var size := CharacterAppearance.size_of(_skeleton)
 	for foot in _feet:
 		var ankle := _skeleton.get_bone_global_pose(foot.ankle).origin
 		var ball := _skeleton.get_bone_global_pose(foot.ball).origin
 		var above := ball.y - foot.rests_at
-		if foot.goes_along or above > (LIFTED if foot.down else DOWN):
+		if foot.goes_along or above > (LIFTED if foot.down else DOWN) * size:
 			foot.down = false
 			continue
 		var toward := body.basis * (ball - ankle)
 		var way := Vector2(toward.x, toward.z)
-		if way.length() < 0.02:
+		if way.length() < 0.02 or (foot.down and toward.normalized().y < ON_TOES):
 			continue
 		way = way.normalized()
 		var at := body * ball
@@ -121,7 +126,7 @@ func step(delta: float) -> Array[Fall]:
 		var slides := foot.down
 		foot.down = true
 		# One that touches the ground twice in a step stands in its own print; but who jumps on the spot lands in it.
-		if (slides or _since_landing >= LANDS) and foot.place.distance_to(place) < (SLID_WALKING if speed > STANDS else SLID) \
+		if (slides or _since_landing >= LANDS) and foot.place.distance_to(place) < (SLID_WALKING if speed > STANDS else SLID) * size \
 				and absf(foot.way.angle_to(way)) < TURNED:
 			continue
 		foot.place = place

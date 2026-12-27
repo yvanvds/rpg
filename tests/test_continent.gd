@@ -8,6 +8,7 @@ extends GutTest
 ##   same character at the same place, at the same hour; but the tracks in the snow are gone (#335).
 ## - A save made in the village opens at the start with its character, clothes, pack and clock, and
 ##   what it knows of NPCs, quests, events and law is still there after saving again.
+## - The sky goes on as it was too, and its keys set the clouds, the sun and what it seldom does (#386).
 ## - One goes on in flight, and is put on the ground when the save has them under it.
 ## - Without a built world it says how to build one and leads back to the menu, and the save stays
 ##   as it was.
@@ -92,7 +93,8 @@ func _build_world() -> void:
 			region.save(_world.path_join("terrain").path_join(Terrain3DUtil.location_to_filename(region.location)))
 	_write(_world.path_join("terrain/terrain.json"), {"spacing": SPACING, "region_size": SIZE, "regions": 4, "sea_level": 0.0,
 			"ground": "small", "grounds": GroundMix.grounds()})
-	_write(SCRATCH.path_join("layout.json"), {"fixed_points": [{"id": "home", "name": "Home", "at": [START.x, START.y]}]})
+	_write(SCRATCH.path_join("layout.json"), {"fixed_points": [{"id": "home", "name": "Home", "at": [START.x, START.y]}],
+			"settlements": [{"id": SkyWeather.read().smog.at, "name": "Smoke", "at": [60, -40]}]})
 
 
 func _write(path: String, data: Dictionary) -> void:
@@ -201,6 +203,35 @@ func test_the_main_menu_starts_the_continent() -> void:
 	assert_eq(MainMenu.GAME_SCENE, SCENE.resource_path)
 
 
+## #384: the smallest race and the greenest one, played on the continent, saved and loaded.
+func test_a_gnome_and_a_goblin_are_played_saved_and_loaded() -> void:
+	for race: String in ["gnome", "goblin"]:
+		_restart()
+		_open_menu()
+		_menu.new_game_button.pressed.emit()
+		(_creator.race_buttons[race] as Button).pressed.emit()
+		assert_eq(_creator.appearance.race, race)
+		_creator.name_edit.text = "Pip"
+		assert_true(_creator.confirm())
+		var looks := _creator.appearance.to_dict()
+		await _wait_for_start()
+		var player := _continent.player
+		var from := player.global_position
+		Input.action_press(&"move_forward")
+		await wait_seconds(1.0)
+		Input.action_release(&"move_forward")
+		await wait_seconds(0.5)
+		assert_gt(player.global_position.distance_to(from), 0.5, "a %s walks" % race)
+		assert_true(player.is_on_floor())
+		assert_eq(_continent.falls, 0)
+		_close_window()
+		_restart()
+		await _continue()
+		player = _continent.player
+		assert_eq(player.appearance.to_dict(), looks, "the same %s" % race)
+		assert_almost_eq(CharacterAppearance.crown_of(player.get_model()), 0.9 if race == "gnome" else 1.2, 0.03, race)
+
+
 func test_a_new_game_goes_on_where_it_was_left() -> void:
 	_open_menu()
 	_menu.new_game_button.pressed.emit()
@@ -249,7 +280,7 @@ func test_a_new_game_goes_on_where_it_was_left() -> void:
 	assert_eq(sky.get_shader_parameter(&"night"), 1.0, "with a dark sky")
 	assert_almost_eq(sky.get_shader_parameter(&"to_moon")[Moons.LARGE], Moons.direction(Moons.LARGE, 1, hour), Vector3.ONE * 0.03, "and the moon where it was")
 	assert_eq(_continent.wind.random_seed, chance, "the wind is that of the same game")
-	assert_almost_eq(_continent.wind.strength, Wind.strength_at(chance, 1, _clock.hour), 0.02, "as strong as it is at that hour")
+	assert_almost_eq(_continent.wind.strength, _continent.weather.wind_in(Wind.strength_at(chance, 1, _clock.hour)), 0.03, "as strong as it is at that hour")
 	assert_lt(_continent.tracks.prints.size(), tracks, "none but where the player stands")
 	for print in _continent.tracks.prints:
 		assert_lt(print.place.distance_to(Vector2(place.x, place.z)), 0.4)
@@ -257,6 +288,189 @@ func test_a_new_game_goes_on_where_it_was_left() -> void:
 	assert_eq(player.appearance.to_dict(), looks, "looking the same")
 	assert_eq(player.equipment.to_dict(), worn, "in the same clothes")
 	assert_eq(_continent.falls, 0)
+
+
+func test_the_sky_goes_on_as_it_was_and_can_be_set() -> void:
+	var data := _village_save()
+	data.world.clock = {"day": 6, "hour": 9.5}
+	assert_eq(_saves.write_slot(data), OK)
+	await _continue()
+	var sky := _continent.sky
+	var chance := sky.random_seed
+	assert_eq(sky.wind, _continent.wind, "the one wind takes the clouds along")
+	assert_eq(_continent.sun_cycle.weather, sky)
+	assert_almost_eq(sky.cover, _continent.weather.cover_in(SkyWeather.cover_at(chance, 6, _clock.hour)), 0.02)
+	var before := [sky.cover, sky.sun, sky.sun_strength, sky.remembers, sky.valleys, sky.drifted]
+	var painted: ShaderMaterial = _continent.light.environment.sky.sky_material
+	assert_not_null(painted.get_shader_parameter(&"billows"), "the sky has clouds")
+	assert_eq(_continent.low_clouds.get_child_count(), 2, "and there are low clouds and smog")
+	_clock.set_time(9.5)
+	_close_window()
+	_restart()
+	await _continue()
+	sky = _continent.sky
+	assert_eq(sky.random_seed, chance)
+	var after := [sky.cover, sky.sun, sky.sun_strength, sky.remembers, sky.valleys, sky.drifted]
+	assert_eq(after[1], before[1])
+	for i: int in [0, 2, 3, 4]:
+		assert_almost_eq(after[i], before[i], 0.05, "the same sky")
+	assert_lt(after[5].distance_to(before[5]), 0.2 * SkyWeather.DRIFT, "with the clouds where they were")
+
+	_clock.paused = true
+	for i in 5:
+		_press(KEY_K)
+	assert_eq(sky.fixed_cover, SkyWeather.LEVELS.overcast)
+	_press(KEY_L)
+	_press(KEY_L)
+	assert_eq(sky.fixed_sun, "copper")
+	_press(KEY_O)
+	assert_eq(sky.fixed_event, SkyWeather.REMEMBERS)
+	await wait_until(func() -> bool: return sky.cover == 1.0 and sky.sun == "copper" and sky.sun_strength == 1.0, TIMEOUT)
+	await wait_process_frames(2)
+	assert_eq([sky.cover, sky.sun, sky.sun_strength], [1.0, "copper", 1.0])
+	assert_lt(_continent.sun_cycle._sun.light_energy, _continent.sun_cycle.day_energy * 0.7, "it is darker under the clouds")
+	_press(KEY_K)
+	_press(KEY_L)
+	_press(KEY_L)
+	assert_true(is_nan(sky.fixed_cover), "and by the clock again")
+	assert_eq(sky.fixed_sun, "")
+
+
+## The weather is that of the save, the clock and the place, and rain wets who is out in it (#387).
+func test_the_weather_goes_on_as_it_was_and_rain_wets_the_player() -> void:
+	var data := _village_save()
+	# An hour at which it rains in this game.
+	var chance := hash(data.meta.created)
+	var climates := Weather.climates_at(Vector3(START.x, _ground(START.x), START.y))
+	var hours := 48.0
+	while Weather.in_climates(chance, hours, climates).rain < 0.4 or Weather.in_climates(chance, hours - 1.0, climates).rain < 0.4:
+		hours += 0.25
+	data.world.clock = {"day": int(hours / 24.0), "hour": fposmod(hours, 24.0)}
+	assert_eq(_saves.write_slot(data), OK)
+	await _continue()
+	var weather := _continent.weather
+	assert_eq(weather.random_seed, chance)
+	assert_almost_eq(weather.climates.meadows, climates.meadows, 0.01)
+	assert_eq([_continent.wind.weather, _continent.sky.weather, _continent.sun_cycle.now, _continent.low_clouds.now, _continent.falling.weather],
+			[weather, weather, weather, weather, weather], "all go by the one weather")
+	assert_gt(weather.now.rain, 0.3, "it rains at once")
+	assert_gt(_continent.sky.cover, 0.8, "from clouds")
+	var before := weather.now.duplicate()
+	_close_window()
+	_restart()
+	await _continue()
+	weather = _continent.weather
+	for part: String in before:
+		assert_almost_eq(weather.now[part], before[part], 0.05, part)
+	_clock.paused = true
+
+	var player := _continent.player
+	var falling := _continent.falling
+	assert_true(falling.parts_of("rain").near.visible)
+	assert_false(falling.parts_of("snow").near.visible)
+	await wait_physics_frames(60)
+	assert_gt(player._wetness.amount(&"wool", 1.0), 0.0, "the player gets wet")
+	assert_almost_eq(falling.open_sky.top_at(player.global_position), _ground(player.global_position.x), 0.3, "the rain comes down to the ground")
+	assert_gt(weather.wet, 0.2, "and that is wet")
+
+	# A roof over them.
+	var roof := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	shape.shape.size = Vector3(6, 0.2, 6)
+	roof.add_child(shape)
+	_continent.add_child(roof)
+	roof.global_position = player.global_position + Vector3.UP * 4.0
+	await wait_physics_frames(2)
+	falling.open_sky.forget()
+	await wait_physics_frames(30)
+	assert_almost_eq(falling.open_sky.top_at(player.global_position), roof.global_position.y + 0.1, 0.02, "nothing falls below the roof")
+	assert_eq(player._rained_on, 0.0)
+	assert_eq(weather.words(player.global_position + Vector3.UP), "")
+
+	for i in 6:
+		_press(KEY_U)
+	assert_eq(weather.fixed, "snow", "by hand each in turn")
+	await wait_until(func() -> bool: return weather.now.snow > 0.3 and weather.now.rain == 0.0, TIMEOUT)
+	assert_true(falling.parts_of("snow").near.visible)
+	for kind: String in Weather.MAGIC:
+		_press(KEY_U)
+		assert_eq(weather.fixed, kind)
+	_press(KEY_U)
+	assert_eq(weather.fixed, "", "and by the clock again")
+
+
+## During a dust fall the player gathers dust with the interact key; it goes into the pack as a material, what was gathered stays gone after
+## loading, and with the dust the rest goes too (#388).
+func test_dust_is_gathered_while_it_lies() -> void:
+	var data := _village_save()
+	var chance := hash(data.meta.created)
+	var day := 2
+	while Weather.magic_on(chance, day).get("id", "") != "dust":
+		day += 1
+	var magic := Weather.magic_on(chance, day)
+	var hour: float = magic.from + magic.comes + 0.8 * magic.lasts
+	data.world.clock = {"day": day, "hour": hour}
+	assert_eq(_saves.write_slot(data), OK)
+	await _continue()
+	_clock.paused = true
+	_clock.set_time(hour)
+	var weather := _continent.weather
+	assert_eq(weather.settled, 0.0, "there is no forest here")
+	assert_eq(_continent.dust.heaps(), [])
+	assert_true(_continent.sky.dust_fell.call(day), "the sun knows of it")
+	# As if there were one.
+	weather.magic_here = {"dust": 1.0}
+	weather.begin()
+	assert_gt(weather.settled, 0.9)
+	var player := _continent.player
+	await wait_until(func() -> bool: return not _continent.dust.heaps().is_empty(), TIMEOUT)
+	var count := _continent.dust.heaps().size()
+	assert_gt(count, 3)
+	var heap := _continent.dust.heaps()[0]
+	var at := heap.global_position
+	assert_almost_eq(at.y, _ground(at.x), 0.05, "it lies on the ground")
+	_beside(player, heap)
+	await wait_until(func() -> bool: return player.current_interactable == heap, TIMEOUT)
+	assert_eq([player.get_prompt().verb, player.get_prompt().name], ["Gather", "Glimmerdust"])
+	assert_true(player.interact())
+	assert_eq(player.inventory.count_of("glimmerdust"), 1)
+	var dust := _world_item("glimmerdust")
+	assert_eq([dust.kind, dust.tier, dust.properties], [Item.KIND_MATERIAL, 3, ["arcane", "luminous", "light"]])
+	assert_false(_continent.dust.heaps().has(heap))
+
+	_close_window()
+	_restart()
+	await _continue()
+	_clock.paused = true
+	_clock.set_time(hour)
+	assert_eq(_continent.player.inventory.count_of("glimmerdust"), 1, "it is saved")
+	weather = _continent.weather
+	weather.magic_here = {"dust": 1.0}
+	weather.begin()
+	_continent.dust.look()
+	assert_false(_continent.dust.heaps().is_empty())
+	for other in _continent.dust.heaps():
+		assert_gt(other.global_position.distance_to(at), 1.0, "what was gathered does not come back")
+
+	weather.fixed = "clear"
+	await wait_until(func() -> bool: return weather.settled == 0.0, TIMEOUT)
+	_continent.dust.look()
+	assert_eq(_continent.dust.heaps(), [], "when the dust is gone there is nothing to gather")
+
+
+## Puts [param player] in front of [param heap], and has them face it.
+func _beside(player: Player, heap: Node3D) -> void:
+	player.global_position = heap.global_position + Vector3(0.0, 0.1, 0.4)
+	player.velocity = Vector3.ZERO
+	player.look_toward(Vector3.FORWARD)
+
+
+func _press(key: Key) -> void:
+	var event := InputEventKey.new()
+	event.physical_keycode = key
+	event.pressed = true
+	_continent._unhandled_input(event)
 
 
 func test_a_save_from_the_village_opens_at_the_start_and_keeps_what_it_knows() -> void:

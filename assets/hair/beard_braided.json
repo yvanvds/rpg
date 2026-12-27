@@ -10,11 +10,11 @@
 	"shade": 0.2049,
 	"strands": true,
 	"lods": [
-		14247,
+		14253,
 		4558,
 		1706
 	],
-	"shapes": 64,
+	"shapes": 69,
 	"clumps": 54,
 	"replaces": [
 		"beard_twin_braided_2"

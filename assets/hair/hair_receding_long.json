@@ -10,11 +10,11 @@
 	"shade": 0.2049,
 	"strands": true,
 	"lods": [
-		16674,
-		4673,
-		1348
+		16582,
+		4663,
+		1344
 	],
-	"shapes": 30,
+	"shapes": 33,
 	"clumps": 80,
 	"replaces": [
 		"hair_receding_long_3"

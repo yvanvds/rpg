@@ -11,10 +11,10 @@
 	"strands": true,
 	"lods": [
 		10090,
-		2877,
-		866
+		2859,
+		874
 	],
-	"shapes": 34,
+	"shapes": 37,
 	"clumps": 62,
 	"replaces": [
 		"hair_chin_bob_1"

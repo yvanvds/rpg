@@ -62,7 +62,8 @@ const STEP := deg_to_rad(2.0)
 const MAX_ULNAR := deg_to_rad(40.0)
 const MAX_RADIAL := deg_to_rad(20.0)
 ## How far above the soles (the skeleton's y = 0) the weapon's lowest
-## point keeps (metres): the wrist bends no further than that.
+## point keeps (metres, on a body of the base body's size: a smaller race's goes by
+## CharacterAppearance.size_of): the wrist bends no further than that.
 const GROUND_CLEARANCE := 0.05
 ## The arm's carry (#58): how far from straight down the upper arm and the
 ## forearm may swing (radians). Up to the knee the clip's swing is kept;
@@ -410,7 +411,8 @@ func wrist_turn(skeleton: Skeleton3D, pose: Quaternion) -> Quaternion:
 	# the feet.
 	var hand := skeleton.get_bone_global_pose(_hand)
 	var points := extent if not extent.is_empty() else PackedVector3Array([handle_point + handle_axis * reach])
-	while bend > -MAX_RADIAL and lowest(hand * Transform3D(Basis(Quaternion(_palm, bend * _ulnar))), points) < GROUND_CLEARANCE:
+	var clearance := GROUND_CLEARANCE * CharacterAppearance.size_of(skeleton)
+	while bend > -MAX_RADIAL and lowest(hand * Transform3D(Basis(Quaternion(_palm, bend * _ulnar))), points) < clearance:
 		bend = maxf(bend - STEP, -MAX_RADIAL)
 	return Quaternion(_palm, bend * _ulnar)
 
@@ -447,7 +449,7 @@ func _fit_finger(skeleton: Skeleton3D, finger: String, across: Vector3, palm: Ve
 	if absf(meet) > 0.001:
 		centre3 = handle_point + handle_axis * (knuckle - handle_point).dot(across) / meet
 	var centre := Vector2((centre3 - knuckle).dot(u), (centre3 - knuckle).dot(v))
-	var reach := handle_radius + FINGER_HALF_THICKNESS
+	var reach := handle_radius + FINGER_HALF_THICKNESS * CharacterAppearance.size_of(skeleton)
 	# The finger closes all its joints together, the knuckle's most, until
 	# a phalanx meets the handle; that joint and those before it stop, and
 	# the rest close on.

@@ -33,7 +33,7 @@ func test_every_set_is_a_top_and_a_bottom_that_exist() -> void:
 
 
 func test_each_race_begins_with_one_set_and_no_set_is_kept_from_anybody() -> void:
-	var races := CharacterRaces.get_default().ids()
+	var races := CharacterRaces.get_default().playable_ids()
 	for race: String in races:
 		var usual := UnderwearSets.all().filter(func(entry: Dictionary) -> bool: return race in entry.usual_for)
 		assert_eq(usual.size(), 1, race)
@@ -42,7 +42,7 @@ func test_each_race_begins_with_one_set_and_no_set_is_kept_from_anybody() -> voi
 		for race: String in entry.usual_for:
 			assert_has(races, race, entry.id)
 		assert_eq(entry.keys(), ["id", "name", "top", "bottom", "usual_for"], "nothing says who may wear it")
-	assert_eq(UnderwearSets.usual("gnome"), UnderwearSets.all()[0].id, "an unknown race begins with the plain set")
+	assert_eq(UnderwearSets.usual("dryad"), UnderwearSets.all()[0].id, "an unknown race begins with the plain set")
 
 
 func test_a_dye_colours_the_cloth_and_not_the_cords_or_clasps() -> void:

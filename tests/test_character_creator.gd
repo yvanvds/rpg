@@ -91,13 +91,14 @@ func test_the_window_tabs_and_controls_use_the_components_and_theme() -> void:
 			["ORIGIN", "BODY", "FACE", "SKIN", "HAIR", "COLOURS"])
 	assert_eq(_creator.window.get_actions().map(func(b: Button) -> String: return b.text), ["BACK", "CONFIRM"])
 	assert_eq(_creator.window.get_actions()[1], _creator.confirm_button, "Confirm is the primary action, last")
-	assert_eq(_creator.race_buttons.keys(), ["human", "elf", "dwarf"])
+	assert_eq(_creator.race_buttons.keys(), ["human", "elf", "dwarf", "gnome", "goblin"])
 	for id: String in _creator.race_buttons:
 		assert_eq(_creator.race_buttons[id].theme_type_variation, UiTokens.TYPE_IRON_BUTTON)
 	assert_true(_creator.race_buttons.human.button_pressed, "human is picked to start")
 	assert_eq(_creator.appearance.to_dict(), CharacterAppearance.preset("human").to_dict(), "it starts at the preset")
-	assert_eq(_creator.slider_controls.size(), CharacterSliders.get_default().sliders.size(),
-			"one slider for every entry in sliders.json")
+	var grows := CharacterSliders.get_default().in_group("growth").size()
+	assert_eq(_creator.slider_controls.size(), CharacterSliders.get_default().sliders.size() - grows,
+			"one slider for every entry in sliders.json, but not for how a dryad grows (#385)")
 	assert_eq(_creator.color_pickers.keys(), ["skin", "eye", "hair", "body_hair"])
 	assert_eq(_creator.hair_lists.keys(), ["hair", "beard"])
 	for kind: String in _creator.hair_lists:
@@ -163,7 +164,7 @@ func test_the_body_hair_follows_the_hair_until_it_has_a_colour() -> void:
 
 func test_randomise_stays_within_the_races_ranges() -> void:
 	await _open(7)
-	for race: String in ["human", "elf", "dwarf"]:
+	for race: String in ["human", "elf", "dwarf", "gnome", "goblin"]:
 		assert_eq(_creator.set_race(race), "")
 		for i in 5:
 			_creator.randomize_group()
@@ -182,6 +183,8 @@ func test_randomising_one_group_changes_only_its_sliders() -> void:
 	_creator.randomize_group("face/nose")
 	var after := _creator.appearance.to_dict()
 	for slider in _creator.appearance.definitions.sliders:
+		if not _creator.appearance.races.applies("elf", slider.id):
+			continue
 		var was: float = before.sliders.get(slider.id, _creator.appearance.races.default_value("elf", slider.id))
 		if slider.group == "face/nose":
 			assert_ne(_creator.appearance.get_value(slider.id), was, "%s moved" % slider.id)
@@ -227,6 +230,35 @@ func test_picking_a_race_from_an_untouched_preset_gives_its_preset() -> void:
 	assert_eq(_creator.appearance.to_dict().eye_color, "#" + Color(UiTokens.AETHER_400).to_html(false),
 			"the colours are kept")
 	assert_almost_eq(_model_shape("height_neg"), 0.6, 0.0001, "the preview is the dwarf")
+
+
+## #384: a race with skins of its own begins with its first, offers them, and takes them along when it goes.
+func test_a_goblin_is_offered_a_goblins_skins() -> void:
+	await _open()
+	var row: Container = _creator.find_child("ColoursPanel", true, false).get_node("Skin/Swatches")
+	assert_eq(row.get_child_count(), CharacterAppearance.swatches("skin").size())
+	var races := _creator.appearance.races
+	for untouched: bool in [true, false]:
+		if not untouched:
+			_creator.set_slider("height", 0.1)
+			_creator.set_color("skin", Color.html("#a8603e"))
+		_creator.set_race("goblin")
+		assert_eq(_creator.appearance.skin_color, Color.html(races.skins_of("goblin")[0]), "green")
+		assert_eq(row.get_child_count(), races.skins_of("goblin").size())
+		(row.get_child(3) as Button).pressed.emit()
+		assert_eq(_creator.appearance.skin_color, Color.html(races.skins_of("goblin")[3]))
+		var picker: ColorPickerButton = _creator.color_pickers.skin
+		assert_eq(picker.tooltip_text, "Any skin colour of a goblin")
+		picker.color_changed.emit(Color.html("#a8603e"))
+		var kept := _creator.appearance.skin_color
+		assert_true(kept.g > kept.r and kept.g > kept.b, "the free picker gives a goblin greens only: %s" % kept.to_html(false))
+		assert_eq(picker.color, kept, "and shows the one it gave")
+		_creator.set_race("human")
+		assert_eq(_creator.appearance.skin_color, Color.html(CharacterAppearance.DEFAULT_SKIN_COLOR), "and not green any more")
+		assert_eq(row.get_child_count(), CharacterAppearance.swatches("skin").size())
+	_creator.set_color("skin", Color.html("#a8603e"))
+	_creator.set_race("gnome")
+	assert_eq(_creator.appearance.skin_color, Color.html("#a8603e"), "a gnome's skins are the human's: the pick is kept")
 
 
 func test_reset_goes_back_to_the_race_preset() -> void:
@@ -545,7 +577,7 @@ func _on_screen(point: Vector3) -> Vector2:
 func test_the_preview_plays_the_relaxed_idle() -> void:
 	await _open()
 	var player := CharacterAnimations.find_player(_creator.model)
-	for race in ["human", "elf", "dwarf"]:
+	for race in ["human", "elf", "dwarf", "gnome", "goblin"]:
 		_creator.set_race(race)
 		await wait_process_frames(2)
 		assert_eq(player.current_animation, "base_body/Idle", "%s: the relaxed idle" % race)
@@ -607,6 +639,8 @@ func test_the_face_close_up_keeps_the_whole_head_in_view_when_the_body_changes()
 		func() -> void: _creator.set_slider("head_size", 1.2),
 		func() -> void: _creator.race_buttons.dwarf.pressed.emit(),
 		func() -> void: _creator.race_buttons.elf.pressed.emit(),
+		func() -> void: _creator.race_buttons.gnome.pressed.emit(),
+		func() -> void: _creator.race_buttons.goblin.pressed.emit(),
 		func() -> void: _creator.race_buttons.human.pressed.emit(),
 		func() -> void: _creator.randomize_all_button.pressed.emit(),
 	]
@@ -616,7 +650,7 @@ func test_the_face_close_up_keeps_the_whole_head_in_view_when_the_body_changes()
 			if frame > 0:
 				await wait_process_frames(1)
 			var head := _head_world()
-			var head_size := _creator.appearance.get_value("head_size")
+			var head_size := CharacterAppearance.head_size_of(_creator.model)
 			var top := head + Vector3.UP * CharacterCreator.HEAD_TOP_ABOVE_BONE * head_size
 			var chin := head - Vector3.UP * CharacterCreator.HEAD_TOP_ABOVE_BONE * 0.5 * head_size
 			for point: Vector3 in [top, chin]:

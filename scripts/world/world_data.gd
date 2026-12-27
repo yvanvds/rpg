@@ -44,7 +44,7 @@ extends Node
 ## load.
 ##
 ## An NPC's "race" is a plain string, so an NPC of a race the body system
-## does not know yet (a gnome, #384: docs/design/peoples-and-settlements.md)
+## does not know yet (a dryad, #385: docs/design/peoples-and-settlements.md)
 ## can still be in the world, on its KayKit "model". An NPC
 ## on the base body has a "body": a CharacterAppearance dict
 ## (CharacterAppearance.to_dict: race, sliders, colours, hairstyle and
@@ -129,7 +129,9 @@ const NPC_FIELDS := {
 ## "equipment". "hair", "beard", "hair_color" and "equipment" may be left
 ## out.
 const BODY_FIELDS: Array[String] = ["race", "sliders", "skin_color", "eye_color", "hair", "beard", "hair_color",
-	"equipment"]
+	"equipment", "tree"]
+## Those that a race with a body of vines and leaves can't have (CharacterRaces.is_grown).
+const NOT_GROWN_FIELDS: Array[String] = ["skin_color", "hair", "beard", "hair_color"]
 const BASE_TYPES_FILE_FIELDS := {"usages": "dict", "stats": "dict", "base_types": "list"}
 const BASE_TYPE_FIELDS := {
 	"id": "text", "name": "text", "description": "text", "usage": "text", "stats": "texts",
@@ -193,7 +195,7 @@ func _ready() -> void:
 	# The character sliders and races are loaded on their own
 	# (CharacterSliders, CharacterRaces), and checked here at startup like the
 	# rest of the data.
-	for e in CharacterSliders.get_default().errors + CharacterRaces.get_default().errors:
+	for e in CharacterSliders.get_default().errors + CharacterRaces.get_default().errors + DryadBody.problems():
 		push_error("World data: characters/" + e)
 
 
@@ -706,12 +708,25 @@ func _check_body(file: String, npc: Dictionary) -> void:
 				if problem != "":
 					errors.append("%s: \"body.sliders\": %s" % [file, problem])
 
+	var grown: bool = race != null and races.is_grown(race)
+	if grown:
+		for field in NOT_GROWN_FIELDS:
+			if body.has(field):
+				errors.append("%s: \"body.%s\": race \"%s\" has bark and leaves, and no hair or skin colour" % [file, field, race])
+		if not body.get("tree") is String or not DryadBody.kinds().has(body.tree):
+			errors.append("%s: \"body.tree\" must be one of %s" % [file, ", ".join(DryadBody.kinds().keys())])
+	elif body.has("tree"):
+		errors.append("%s: \"body.tree\" is only for a race that grows (a dryad)" % file)
 	for field in ["skin_color", "eye_color", "hair_color"]:
-		if field == "hair_color" and not body.has(field):
+		if (field == "hair_color" or grown) and field != "eye_color" and not body.has(field):
 			continue
 		var problem := _kind_problem(body.get(field), "color")
 		if problem != "":
 			errors.append("%s: \"body.%s\" %s" % [file, field, problem])
+		elif field == "skin_color" and race != null:
+			problem = races.skin_problem(race, Color.html(body.skin_color))
+			if problem != "":
+				errors.append("%s: \"body.skin_color\" %s" % [file, problem])
 	for kind in HairStyle.KINDS:
 		var style: Variant = body.get(kind, "")
 		if not style is String:
@@ -723,6 +738,10 @@ func _check_body(file: String, npc: Dictionary) -> void:
 	var worn: Variant = body.get("equipment", {})
 	if not worn is Dictionary:
 		errors.append("%s: \"body.equipment\" must be an object of slot -> item id" % file)
+		return
+	if grown:
+		for slot: Variant in worn:
+			errors.append("%s: \"body.equipment.%s\": race \"%s\" wears no clothes, underwear or gear" % [file, slot, race])
 		return
 	for slot: Variant in worn:
 		var where := "\"body.equipment.%s\"" % slot

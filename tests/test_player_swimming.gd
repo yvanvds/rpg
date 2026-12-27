@@ -345,7 +345,7 @@ func test_looking_down_dives_unless_the_setting_is_off() -> void:
 
 
 func test_every_body_stays_out_of_the_bed() -> void:
-	for race: String in ["human", "elf", "dwarf"]:
+	for race: String in ["human", "elf", "dwarf", "gnome"]:
 		_hold([])
 		assert_true(_player.set_appearance(CharacterAppearance.preset(race)))
 		# So that the body is measured once for each step of the player.

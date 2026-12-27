@@ -9,16 +9,36 @@ extends Node
 ## There is one light with shadows, the scene's "Sun". Where another one becomes the strongest it goes
 ## out and comes back from there, and nobody sees it turn.
 ##
+## With a [member weather] it paints the clouds too (#386; docs/design/sky-and-weather.md), and gives the sun the colour of the
+## day. The light then is what the clouds over the camera leave of it; the ground and the grass work out from that what comes to
+## them (scenes/shaders/cloud_cover.gdshaderinc).
+##
 ## Works on a WorldEnvironment like scenes/env/world_environment.tscn (with
 ## its "Sun" DirectionalLight3D). Its Environment and its sky are copied first, so the
 ## shared resources are never changed.
 
+## The group of these nodes, for GraphicsApplier.
+const GROUP := &"sun_cycle"
+## The player's graphics setting "clouds" -> the places along a line of sight, and from each towards the light, at which the clouds
+## are looked at, and whether at half the resolution and not at a quarter.
+const CLOUDS := {
+	"low": {"steps": 36, "light": 2, "fine": false},
+	"medium": {"steps": 32, "light": 3, "fine": true},
+	"high": {"steps": 48, "light": 4, "fine": true},
+	"ultra": {"steps": 72, "light": 5, "fine": true},
+}
 const SKY_SHADER := preload("res://scenes/env/sky.gdshader")
 ## The sine of the sun's height at which it is as dark as it gets, and at which it is day.
 const DARK_AT := -0.35
 const DAY_AT := 0.15
 ## Where the light of the stars comes from.
 const STARS_FROM := Vector3(0.25, 0.94, 0.23)
+## The colour of the light that magical weather has of its own, in linear light, and how much of it there is from all round and in the haze, by day
+## and at night.
+const MAGIC_LIGHT := {
+	"dust": {"color": Color(1.0, 0.8, 0.35), "round": Vector2(0.02, 0.055), "haze": Vector2(0.03, 0.012)},
+	"embers": {"color": Color(1.0, 0.34, 0.1), "round": Vector2(0.06, 0.06), "haze": Vector2(0.1, 0.02)},
+}
 ## So little light of the "Sun" is always left: the painterly shaders fill the shade while SDFGI is on
 ## only where there is some (painterly_gi_fill()).
 const LEAST_ENERGY := 0.004
@@ -64,6 +84,13 @@ const POLE := Vector3(0.0, 0.574, -0.819)
 ## The GameClock (or a stand-in with an "hour" property, and a "day" if it is not always the first).
 var clock: Node
 
+## What the sky does; without one there are no clouds.
+var weather: SkyWeather
+## What the weather takes of the light; without one nothing.
+var now: Weather
+## A key of [constant CLOUDS].
+var clouds := "medium"
+
 ## How much of the fill lights is left: they shine through a roof, so less for who is under one ([Caves]).
 var fill_share := 1.0
 
@@ -73,11 +100,16 @@ var _sky: ShaderMaterial
 ## The lights that fill the shade under global illumination -> their energy and
 ## colour by day.
 var _fill_lights: Dictionary[DirectionalLight3D, Dictionary] = {}
+var _cloud_map: ImageTexture
 var _day_ambient_color := Color.WHITE
 var _day_contribution := 1.0
 var _day_saturation := 1.0
 var _day_fog := 1.0
 var _day_fog_color := Color.WHITE
+
+
+func _init() -> void:
+	add_to_group(GROUP)
 
 
 func _ready() -> void:
@@ -106,11 +138,14 @@ func _ready() -> void:
 		_day_saturation = _environment.adjustment_saturation
 		_day_fog = _environment.fog_light_energy
 		_day_fog_color = _environment.fog_light_color
+	if weather != null and _sky != null:
+		_put_up_clouds()
 	update()
 
 
 func _exit_tree() -> void:
 	RenderingServer.global_shader_parameter_set(&"twilight", 0.0)
+	RenderingServer.global_shader_parameter_set(&"cloud_state", Vector4(0.0, 0.0, 0.0, 1.0))
 
 
 func _process(_delta: float) -> void:
@@ -126,6 +161,9 @@ func update() -> void:
 	var to_sun := sun_direction(hour)
 	var dark := darkness(hour)
 	var sun_color := day_color.lerp(dusk_color, clampf(1.0 - to_sun.y / 0.5, 0.0, 1.0))
+	var strange := weather.sun_strength if weather != null else 0.0
+	if strange > 0.0:
+		sun_color = sun_color.lerp(weather.sun_color(), 0.85 * strange)
 
 	# All that gives light now: [energy, where it comes from, colour]. Light from below the horizon would
 	# light the ground from beneath: near sunrise and sunset it stays a little above it.
@@ -137,17 +175,20 @@ func update() -> void:
 		moonlight += energy / large_moon_energy
 		lights.append([energy, _lift(Moons.direction(moon, day, hour), 10.0), night_color.lerp(Moons.color(moon), moon_tint)])
 	moonlight = clampf(moonlight, 0.0, 1.0)
-	_shine(lights)
+	var strongest := _strongest(lights)
+	var through := now.light_left() if is_instance_valid(now) else Vector3.ONE
+	var left := _light_through_clouds(strongest)
+	_shine(strongest, left * through.x)
 	RenderingServer.global_shader_parameter_set(&"twilight", 1.0 - dark)
 
-	var ambient := lerpf(1.0, lerpf(night_ambient, moonlit_ambient, moonlight), dark)
+	var ambient := lerpf(1.0, lerpf(night_ambient, moonlit_ambient, moonlight), dark) * through.y
 	for fill in _fill_lights:
 		fill.light_energy = _fill_lights[fill].energy * ambient * lerpf(1.0, night_fill, pow(dark, 3.0)) * fill_share
 		fill.light_color = _fill_lights[fill].color.lerp(night_ambient_color, dark)
 	if _environment == null:
 		return
-	var left := lerpf(moonless_sky, 1.0, moonlight)
-	var horizon := _dimmed(night_horizon_color, left)
+	var moonlit := lerpf(moonless_sky, 1.0, moonlight)
+	var horizon := _dimmed(night_horizon_color, moonlit)
 	# In its colour, and not in its energy: what mirrors the sky is dimmed by that too, and the sky is dark already.
 	_environment.ambient_light_color = _dimmed(_day_ambient_color.lerp(night_ambient_color, dark), ambient)
 	_environment.ambient_light_sky_contribution = lerpf(_day_contribution, night_sky_contribution, dark)
@@ -155,12 +196,40 @@ func update() -> void:
 	_environment.fog_light_color = _dimmed(_day_fog_color, _day_fog).lerp(horizon, dark)
 	_environment.fog_light_energy = 1.0
 	if _sky != null:
-		_paint_sky(day, hour, to_sun, sun_color, dark, _dimmed(night_top_color, left), horizon)
+		_paint_sky(day, hour, to_sun, sun_color, dark, _dimmed(night_top_color, moonlit), horizon)
+		if weather != null:
+			_paint_clouds(to_sun, sun_color, lights, horizon, dark, through.z)
+	if is_instance_valid(now):
+		_tint_by_magic(dark)
 
 
-## Has the one light come from the strongest of [param lights], in the colour of all of them. It is the weaker
-## the less that one leads, so that it is out when another one takes over.
-func _shine(lights: Array) -> void:
+## Magic dust and sparks in the air give a little light of their own, which one sees at night, and colour the haze.
+func _tint_by_magic(dark: float) -> void:
+	for kind: String in MAGIC_LIGHT:
+		var much: float = now.now[kind]
+		if much > 0.0:
+			var magic: Dictionary = MAGIC_LIGHT[kind]
+			var glow: Color = magic.color * much
+			_environment.ambient_light_color = _with_light(_environment.ambient_light_color, glow * lerpf(magic.round.x, magic.round.y, dark))
+			_environment.fog_light_color = _with_light(_environment.fog_light_color, glow * lerpf(magic.haze.x, magic.haze.y, dark))
+			if kind == "embers" and weather != null and _sky != null:
+				# The clouds that they come from glow a little beneath.
+				var round_them: Vector3 = _sky.get_shader_parameter(&"cloud_sky")
+				_sky.set_shader_parameter(&"cloud_sky", round_them + Vector3(glow.r, glow.g, glow.b) * lerpf(0.2, 0.05, dark))
+
+
+func _put_up_clouds() -> void:
+	_cloud_map = ImageTexture.create_from_image(CloudCover.map())
+	RenderingServer.global_shader_parameter_set(&"cloud_map", _cloud_map)
+	_sky.set_shader_parameter(&"billows", load(CloudCover.BILLOWS))
+	var land := weather.cleared_land()
+	_sky.set_shader_parameter(&"cleared", ImageTexture.create_from_image(land[0]))
+	_sky.set_shader_parameter(&"cleared_at", Vector4(land[1].position.x, land[1].position.y, land[1].size.x, land[1].size.y))
+
+
+## The strongest of [param lights], with its energy, where it comes from, and the colour of all of them. It is the weaker the less
+## that one leads, so that it is out when another one takes over.
+func _strongest(lights: Array) -> Array:
 	var first: Array = lights[0]
 	var second := 0.0
 	var all := 0.0
@@ -174,10 +243,55 @@ func _shine(lights: Array) -> void:
 		elif light != first:
 			second = maxf(second, light[0])
 	var lead := smoothstep(0.0, 1.0, (first[0] - second) / (0.5 * first[0])) if first[0] > 0.0 else 0.0
-	var from: Vector3 = first[1]
+	return [first[0] * lead, first[1], Color(color / all, 1.0) if all > 0.0 else night_color]
+
+
+## Has the one light be [param light], of which the clouds leave this [param share].
+func _shine(light: Array, share: float) -> void:
+	var from: Vector3 = light[1]
 	_sun.global_basis = Basis.looking_at(-from, Vector3.UP if absf(from.y) < 0.999 else Vector3.FORWARD)
-	_sun.light_color = Color(color / all, 1.0) if all > 0.0 else night_color
-	_sun.light_energy = maxf(first[0] * lead, LEAST_ENERGY)
+	_sun.light_color = light[2]
+	_sun.light_energy = maxf(light[0] * share, LEAST_ENERGY)
+
+
+## The share of [param light] that comes through the clouds to the camera. It tells the shaders of what is far away.
+func _light_through_clouds(light: Array) -> float:
+	if weather == null:
+		return 1.0
+	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
+	var at := camera.global_position if camera != null else Vector3.ZERO
+	var share := CloudCover.light_at(at, light[1], weather.cover, weather.drifted)
+	RenderingServer.global_shader_parameter_set(&"cloud_state", Vector4(weather.drifted.x, weather.drifted.y, weather.cover, 1.0 / share))
+	RenderingServer.global_shader_parameter_set(&"cloud_way", light[1])
+	return share
+
+
+## The clouds have the light of the sun longer than the land, from below the horizon too, and then that of the moons. In bad weather
+## only this [param share] of the light is left in them.
+func _paint_clouds(to_sun: Vector3, sun_color: Color, lights: Array, horizon: Color, dark: float, share: float) -> void:
+	var red := Color(1.0, 0.36, 0.2)
+	var late := sun_color.lerp(red, 1.0 - smoothstep(-0.1, 0.12, to_sun.y))
+	var high := lights.duplicate()
+	high[0] = [day_energy * smoothstep(-0.16, 0.05, to_sun.y), to_sun, late]
+	var light := _strongest(high)
+	var shine: Color = light[2].srgb_to_linear() * light[0] * share
+	_sky.set_shader_parameter(&"cloud_from", light[1])
+	_sky.set_shader_parameter(&"cloud_light", Vector3(shine.r, shine.g, shine.b))
+	var by_day := _linear(&"sky_top_color").lerp(_linear(&"sky_horizon_color"), 0.55) * 0.62
+	var by_night := horizon.srgb_to_linear() * 0.7
+	var round_them := by_day.lerp(by_night, dark) * share
+	_sky.set_shader_parameter(&"cloud_sky", Vector3(round_them.r, round_them.g, round_them.b))
+	var quality: Dictionary = CLOUDS[clouds]
+	_sky.set_shader_parameter(&"cloud_steps", quality.steps)
+	_sky.set_shader_parameter(&"cloud_light_steps", quality.light)
+	_sky.set_shader_parameter(&"cloud_fine", quality.fine)
+	_sky.set_shader_parameter(&"remembers", weather.remembers)
+	_sky.set_shader_parameter(&"strange", weather.sun_strength)
+	# In the haze under a closed sky there is no colour.
+	var closed := smoothstep(0.55, 1.0, weather.cover)
+	var fog := _environment.fog_light_color.srgb_to_linear()
+	_environment.fog_light_color = _dimmed(Color(fog.lerp(Color.WHITE * fog.get_luminance() * 0.8, 0.7 * closed), 1.0).linear_to_srgb()
+			* Color.WHITE.lerp(sun_color, 0.35 * weather.sun_strength * (1.0 - dark)), share)
 
 
 func _paint_sky(day: int, hour: float, to_sun: Vector3, sun_color: Color, dark: float, top: Color, horizon: Color) -> void:
@@ -249,6 +363,11 @@ func light_from_above() -> Color:
 	return _dimmed(light.linear_to_srgb(), _environment.ambient_light_energy)
 
 
+## The light that is in the air, which the haze has and what falls through it, in linear light.
+func light_in_air() -> Color:
+	return _environment.fog_light_color.srgb_to_linear() * _environment.fog_light_energy if _environment != null else Color.BLACK
+
+
 func _linear(color: StringName) -> Color:
 	return (_sky.get_shader_parameter(color) as Color).srgb_to_linear()
 
@@ -269,6 +388,13 @@ static func _from_moon_to_sun(way: Vector3, to_sun: Vector3, phase: float) -> Ve
 ## [param color] with [param share] of its light.
 static func _dimmed(color: Color, share: float) -> Color:
 	var linear := color.srgb_to_linear() * share
+	linear.a = 1.0
+	return linear.linear_to_srgb()
+
+
+## [param color] with [param light], in linear light, added.
+static func _with_light(color: Color, light: Color) -> Color:
+	var linear := color.srgb_to_linear() + light
 	linear.a = 1.0
 	return linear.linear_to_srgb()
 

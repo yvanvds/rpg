@@ -53,7 +53,7 @@ var _types := {}
 
 ## Registers (or replaces) an action type.
 ## [param description] tells the model how to use it, e.g.
-## [code]{"type": "refuse", "reason": "<why>"}: refuse what the player asked[/code].
+## [code]{"type": "refuse", "reason": "<why>"}: refuse what they asked[/code].
 ## [param validate] is [code]func(action: Dictionary, npc: Dictionary) -> String[/code]
 ## returning "" to accept or the reason to reject.
 ## [param apply] is [code]func(action: Dictionary, npc: Dictionary) -> void[/code].
@@ -141,7 +141,7 @@ static func create_default(hooks: NpcWorldHooks = null, memory: NpcMemory = null
 			noop,
 			func(_npc: Dictionary) -> bool: return false)
 
-	r.register("refuse", "{\"type\": \"refuse\", \"reason\": \"<why>\"}: refuse what the player asked",
+	r.register("refuse", "{\"type\": \"refuse\", \"reason\": \"<why>\"}: refuse what they asked",
 			func(action: Dictionary, _npc: Dictionary) -> String:
 				return string_param_error(action, "reason"),
 			noop)
@@ -152,15 +152,15 @@ static func create_default(hooks: NpcWorldHooks = null, memory: NpcMemory = null
 			noop)
 
 	r.register(REMEMBER, "{\"type\": \"%s\", \"fact\": \"<one fact about the player>\"}: " % REMEMBER
-			+ "keep it for good, when it is worth it (their name, a promise, a deed, a wrong); at most %d characters" % NpcMemory.MAX_FACT_CHARS,
+			+ "keep for good what is worth it (their name, a promise, a deed, a wrong); at most %d characters" % NpcMemory.MAX_FACT_CHARS,
 			func(action: Dictionary, _npc: Dictionary) -> String:
 				return remember_error(action, memory),
 			func(action: Dictionary, _npc: Dictionary) -> void:
 				memory.add_fact(action.fact))
 
 	r.register(LOOKUP, "{\"type\": \"%s\", \"topic\": \"<topic to look up>\"}: " % LOOKUP
-			+ "recall a topic you know in depth, when the player asks how it is done (the details are not "
-			+ "written here). \"speech\" is then one short line in your own way that names what was asked, said while "
+			+ "recall a topic you know in depth, when asked how it is done (the details are not "
+			+ "here). \"speech\" is then one short line in your own way that names what was asked, while "
 			+ "you think; you answer right after",
 			func(action: Dictionary, npc: Dictionary) -> String:
 				var err := string_param_error(action, "topic")
@@ -180,7 +180,7 @@ static func create_default(hooks: NpcWorldHooks = null, memory: NpcMemory = null
 
 	r.register(GIVE_ITEM,
 			"{\"type\": \"%s\", \"item_id\": \"<item id>\", \"count\": <n, default 1>}: " % GIVE_ITEM
-			+ "give the player some of what you own",
+			+ "give them some of what you own",
 			func(action: Dictionary, npc: Dictionary) -> String:
 				var err := string_param_error(action, "item_id")
 				if err == "":
@@ -212,7 +212,7 @@ static func create_default(hooks: NpcWorldHooks = null, memory: NpcMemory = null
 			quest_available.call(OFFER_QUEST),
 			"{\"type\": \"%s\",\"title\",\"description\",\"objectives\":[{\"type\":\"fetch|deliver|visit|talk\"," % OFFER_QUEST
 			+ "\"item_id\",\"count\",\"npc_id\",\"place_id\",\"topic\" (what it needs)}],\"reward\":"
-			+ "{\"item_id\",\"count\"}}: change the quest you offered, whole, when you both want it changed"
+			+ "{\"item_id\",\"count\"}}: change the quest you offered, whole, when you both want it"
 			+ ("" if fetchable.is_empty() else ". Fetch only: " + "|".join(fetchable)),
 			func(npc: Dictionary) -> bool: return hooks.quest_action_available(npc, ACCEPT_QUEST))
 

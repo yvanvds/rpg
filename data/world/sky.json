@@ -1,0 +1,28 @@
+{
+	"about": "What the sky of the open world does (docs/design/sky-and-weather.md). \"cover\" is how much cloud there is and how often, as \"levels\" of data/world/wind.json are for the wind: 0 is a clear sky and 1 a closed one, and the shares add up to 1. An event has a \"share\", of the days that it comes on, and \"hours\" of the clock: when it begins, is whole, begins to go and is gone. \"suns\" are the colours that the sun can have for a day: copper by chance, green on that share of the mornings after a fall of magic dust. \"remembers\" are the evenings on which the clouds over land that was cleared look like the treetops that stood there: \"cleared\" is that land, as outlines of [x, z]. \"valleys\" are the mornings with low cloud in the valleys, when there is hardly any wind. \"smog\" hangs over a settlement of the layout: how far it reaches and how high, in metres, and how thick it is on most days, of 0 to 1; under a copper sun it is 1.",
+	"cover": {
+		"levels": [
+			{"name": "clear", "to": 0.12, "share": 0.22},
+			{"name": "few", "to": 0.35, "share": 0.28},
+			{"name": "half", "to": 0.62, "share": 0.26},
+			{"name": "much", "to": 0.85, "share": 0.14},
+			{"name": "overcast", "to": 1.0, "share": 0.1}
+		],
+		"slow_hours": 20.0,
+		"quick_hours": 4.0,
+		"quick": 0.25
+	},
+	"suns": {
+		"copper": {"share": 0.05, "hours": [6.0, 9.5, 18.0, 21.0]},
+		"green": {"share": 0.5, "hours": [4.0, 6.5, 9.0, 13.0]}
+	},
+	"remembers": {
+		"share": 0.2,
+		"hours": [16.5, 18.5, 20.5, 22.0],
+		"cleared": [
+			{"name": "The Long Acres", "outline": [[800, 100], [2100, -300], [3200, 300], [3200, 1700], [2100, 2500], [1000, 2100]]}
+		]
+	},
+	"valleys": {"share": 0.6, "hours": [2.5, 5.0, 8.0, 10.5]},
+	"smog": {"at": "gearhaven", "reach": 1500.0, "high": 750.0, "most_days": 0.55}
+}

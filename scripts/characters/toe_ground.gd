@@ -372,6 +372,8 @@ static func lift(pose: Transform3D, toe_points: PackedVector3Array) -> float:
 ##   [param original]'s binds; "reference_offset": how much higher the
 ##   foot's ankle stands above its underside (reach and heel) at rest than
 ##   the base body's does (a PackedFloat32Array).
+## [br][param size] is the body's size (CharacterAppearance.size_of), which the skin
+## has too: a small body is compared with a base body as small.
 ## [br]The vertices that follow each bone are picked by [param original],
 ## the skin the body had before any shape moved its joints (the vertices'
 ## binds are the same in both). The points are the furthest out in
@@ -381,7 +383,7 @@ static func lift(pose: Transform3D, toe_points: PackedVector3Array) -> float:
 ## of their underside is near one of them; and the underside of the ball,
 ## which the toes bend.
 static func sole_points(skeleton: Skeleton3D, body: MeshInstance3D, original: Skin,
-		weights := {}) -> Dictionary:
+		weights := {}, size := 1.0) -> Dictionary:
 	var soles := {}
 	for part in ["toes", "forefoot", "forefoot_toes", "heel"]:
 		soles[part] = [] as Array[PackedVector3Array]
@@ -430,7 +432,7 @@ static func sole_points(skeleton: Skeleton3D, body: MeshInstance3D, original: Sk
 				for i in _furthest(shaped, found.toes[side]):
 					reach.append(to_foot * shaped[i])
 				# The base body's, unshaped, on its own joints.
-				var base_to_foot := original.get_bind_pose(foot_bind)
+				var base_to_foot := original.get_bind_pose(foot_bind).scaled(Vector3.ONE * size)
 				var base_picked := _furthest(found.base, found.front[side])
 				for i in found.ball[side]:
 					if not base_picked.has(i):
