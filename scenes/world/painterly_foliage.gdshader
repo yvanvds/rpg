@@ -34,6 +34,7 @@
 //   comes per instance (`leaf_color`) or per MultiMesh copy
 //   (INSTANCE_CUSTOM.gba), linear; black, which is none, leaves the leaves as
 //   they are.
+//   Ivy keeps its own colour on any tree (keeps_own_colour).
 // - No two leaves of a tree are quite alike in that colour: each is a little
 //   less ripe, which is further round the colour circle from red to yellow and
 //   green, or riper, back towards red and darker. That goes by branch, by card
@@ -90,6 +91,9 @@ varying float branch_ripe;
 varying flat float card_chance;
 varying vec3 through;
 
+// Leaves that no palette colours: what grows on a tree but is not of it (#409).
+uniform bool keeps_own_colour = false;
+
 uniform vec3 wind_direction = vec3(1.0, 0.0, 0.3);
 uniform float wind_strength : hint_range(0.0, 1.0, 0.01) = 0.1;
 uniform float wind_speed : hint_range(0.0, 10.0, 0.01) = 1.0;
@@ -133,6 +137,9 @@ void vertex() {
 		UV = (clump + vec2(fract(pick * 5.0) < 0.5 ? UV.x : 1.0 - UV.x, UV.y)) / float(clumps);
 	}
 	own_color = dot(INSTANCE_CUSTOM.gba, vec3(1.0)) > 0.0 ? INSTANCE_CUSTOM.gba : leaf_color;
+	if (keeps_own_colour) {
+		own_color = vec3(0.0);
+	}
 	branch_ripe = 0.0;
 	card_chance = 0.0;
 	if (dot(own_color, vec3(1.0)) > 0.0) {

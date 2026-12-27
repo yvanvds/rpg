@@ -15,6 +15,8 @@ const CANOPY_MOST := 2048
 ## How much of the sky a crown covers over its middle, and how high a tree is of which it is that much.
 const COVERS := 0.85
 const COVERS_FROM := 12.0
+## Metres: what is lower is no roof.
+const COVERS_NOT_BELOW := 2.5
 ## How much of what stands in the ground on level land still does so on the lower side of a slope.
 const STAYS := 0.3
 
@@ -119,6 +121,8 @@ static func _canopy(table: PackedInt32Array, trees: PackedFloat32Array, crowns: 
 	tops.resize(size.x * size.y)
 	for square in range(0, table.size(), TreeField.ROW):
 		var crown := crowns[table[square + 2]]
+		if crown.y < COVERS_NOT_BELOW:
+			continue
 		for tree in range(table[square + 4], table[square + 4] + table[square + 5]):
 			var i := tree * TreeField.NUMBERS
 			var at := (Vector2(trees[i], trees[i + 2]) - first) / cell - Vector2.ONE * 0.5

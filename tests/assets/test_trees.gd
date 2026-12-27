@@ -406,6 +406,52 @@ func test_a_hollow_without_all_it_needs_is_reported() -> void:
 	assert_string_contains("\n".join(_species(data).errors), "hollow.material")
 
 
+## Ivy (#409): the species of the sample with ivy, which has all else from it.
+func test_ivy_climbs_the_trunk_of_a_tree_that_is_otherwise_the_same() -> void:
+	var folder := "user://test_trees_like"
+	DirAccess.make_dir_recursive_absolute(folder)
+	FileAccess.open(folder.path_join("sample.json"), FileAccess.WRITE).store_string(FileAccess.get_file_as_string(SAMPLE))
+	FileAccess.open(folder.path_join("ivied.json"), FileAccess.WRITE).store_string(JSON.stringify({"like": "sample",
+			"ivy": {"material": _sample_data().leaf_material, "height": 2.5, "strands": 4.0, "size": 0.4}}))
+	var found := GenerateTrees.read_species(folder.path_join("ivied.json"))
+	assert_eq(found.errors, [] as Array[String])
+	if found.species == null:
+		return
+	var plain := GenerateTrees.build(GenerateTrees.read_species(SAMPLE).species)
+	var ivied := GenerateTrees.build(found.species)
+	var cards := []
+	for lod in 3:
+		var mesh := (ivied.get_node("CosmoTree_LOD%d" % lod) as MeshInstance3D).mesh as ArrayMesh
+		var same := (plain.get_node("CosmoTree_LOD%d" % lod) as MeshInstance3D).mesh as ArrayMesh
+		assert_eq(mesh.get_surface_count(), same.get_surface_count() + 1)
+		for surface in same.get_surface_count():
+			assert_eq(mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX], same.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX], "the tree is the same")
+		var places: PackedVector3Array = mesh.surface_get_arrays(mesh.surface_find_by_name("ivy"))[Mesh.ARRAY_VERTEX]
+		cards.append(places.size() / 4)
+		if lod == 0:
+			var axis := GenerateTrees._tube_axis(GenerateTrees.bark_tubes(_bark_arrays(ivied, 0))[0], _bark_arrays(ivied, 0)[Mesh.ARRAY_VERTEX])
+			for i in range(0, places.size(), 4):
+				var foot := (places[i] + places[i + 1]) / 2.0
+				var away := INF
+				for ring in axis.size() - 1:
+					away = minf(away, foot.distance_to(Geometry3D.get_closest_point_to_segment(foot, axis[ring], axis[ring + 1])))
+				if away > 0.8 or foot.y > 2.6:
+					fail_test("a clump that does not hold on to the trunk: %s" % foot)
+					break
+	assert_true(cards[0] > cards[1] and cards[1] > cards[2] and cards[2] > 0, "%s" % [cards])
+	plain.free()
+	ivied.free()
+	for file in DirAccess.get_files_at(folder):
+		DirAccess.remove_absolute(folder.path_join(file))
+	DirAccess.remove_absolute(folder)
+	var data := _sample_data()
+	data["like"] = "no_such_tree"
+	assert_string_contains("\n".join(_species(data).errors), "there is no species no_such_tree")
+	data.erase("like")
+	data["ivy"] = {"height": 2.0}
+	assert_string_contains("\n".join(_species(data).errors), "ivy: it needs a")
+
+
 func test_bark_with_a_normal_map_gets_tangents() -> void:
 	const MATERIAL := "user://test_trees_bark.tres"
 	var data := _sample_data()

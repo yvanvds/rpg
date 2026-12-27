@@ -1385,7 +1385,7 @@ Mossbrook to the Old Grove, and the owner approved that on 2026-12-27 (dense eno
 asked for the rest in the same way. For such a first piece of the next forest, give it `"only"` in the data: the outline of the piece.
 
 ```sh
-tools/worldgen/build_trees.py    # after build_ground.py: about 20 s for the Elderwood, with 1.5 GB of memory
+tools/worldgen/build_trees.py    # after build_ground.py: about 50 s for the Elderwood (2026-12-27, with other work going on)
 ```
 
 It writes `world_build/trees/`, which is output, as the ground is. After another ground, run it again: the walk says so when the trees are of an earlier one.
@@ -1399,7 +1399,7 @@ outline there says which land is its own.
   sizes against the species as it is built, and what it `likes`: any of [the causes](#the-land-decides) that also decide on the ground (`wet`, `high`, `north`, `ridge`, `hollow`…), and
   `edge` (of the wood), `light` (out from under older crowns) and `by_old` (right beside an older tree). So birches stand at the edge and high up, and beeches on the north side.
 - **`forests`**: the palette of its [leaf colours](trees-and-foliage.md#leaf-colours), its seed, and its **layers**, one after another: in the Elderwood the old
-  trees, the young ones and the hazels. Of each layer:
+  trees, the young ones, the hazels, and since #409 the bushes (34,000) and the saplings (151,000). A layer goes by the ones before it, so a new one at the end leaves those as they are. Of each layer:
   - `pitch`: there can be a tree in each square of so many metres, and `share` is how many of those become one;
   - `kinds`, with how common each is. The hollow oak is a find: 57 in the whole forest;
   - `apart`: how near two of the layer may stand, as a share of their crowns;
@@ -1407,6 +1407,8 @@ outline there says which land is its own.
   - `glades`: how wide the clearings are, and on which share of the land; `groups`: how wide the groups in which this layer stands are, on which share of the land, and how many stand outside them;
   - `more`: by which causes there are more, and `kin`: how strongly the young ones are of the family of the old tree beside them.
 - **`grounds`**: how many trees each painted [ground](#the-grounds-regions) bears, and **`steep`**: from how many degrees on there are fewer, and from where on none.
+
+- **`ivy`**: which kinds become the kind with ivy (`on`), on which share of them, and in patches as `groups` has it. It moves no tree.
 
 **None stands** in or right by a river, a brook or a lake, on a road, in a settlement, within 16 m of the mouth of a cave, or on a steep wall. Two trunks always leave room to walk through.
 
@@ -1423,7 +1425,8 @@ So it costs the CPU next to nothing, and more of them mostly cost where they are
 - **Distance and density follow the setting "Model detail"** (`QUALITY` in `tree_field.gd`). On Medium a tall tree goes over to the next level at 28 and 62 m, and into a picture at 115 m, and from 700 m
   on there are fewer and wider trees. The forest itself is seen as far as the land is.
 - **Trunks are solid** within 24 m of the player, up to 2 m high, a few in each step; those within 5 m are there at once, and all of them where one is put down.
-- **[Undergrowth](nature.md)** and other things that grow by the trees can ask `near()` for the trees round a place, `kind_of()` and `transform_of()`.
+- **What is low is not drawn far away**: saplings and brambles, below 2.5 m, are gone 90 to 180 m away on Medium, by their height.
+- Things that grow by the trees can ask `near()` for the trees round a place, `kind_of()` and `transform_of()`.
 
 #### What the trees cost
 
@@ -1456,6 +1459,60 @@ XDG_DATA_HOME=DIR/xdg xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . --f
 
 [`tests/assets/test_worldgen_trees.gd`](../../tests/assets/test_worldgen_trees.gd) places trees on a small ground of its own, with a road, water, settlements, a cave and a wall in it.
 [`tests/test_tree_field.gd`](../../tests/test_tree_field.gd) walks into trunks and between them; which trees are drawn it sees only with a display (`xvfb-run`, without `--headless`).
+
+### The undergrowth
+
+Ferns, nettles and flowers on the floor of the woods (#409), and between them [the bushes, the saplings and the ivy](trees-and-foliage.md#the-undergrowth), which are placed with
+[the trees](#the-trees). **How they are spread is provisional**: every kind follows the same rules in the whole wood, so that every hundred metres look much like the others, as the owner
+saw on 2026-12-27. #424 gives the forest parts with a character of their own.
+
+- **The GPU lists the small plants each frame**, as it does what lies on the ground: [`PlantField`](../../scripts/world/plant_field.gd), and the version `plants` of
+  [`grass_tufts.glsl`](../../scenes/world/grass_tufts.glsl). It goes through three grids: a cell each metre up to 110 m away, each 50 cm up to 60 m and each 30 cm up to 64 m. One walks through all of them.
+- **They grow by the trees that stand there**: the map of [the roof](trees-and-foliage.md#under-the-trees) says how light a place is, and how much wood is round it. Where there is no roof round about, there are none.
+- **None grows** in water, on [a road](#the-roads), in a settlement, within 9 m of the mouth of a cave or on a steep wall. `GrassMap.gathers` has that for each 2 m.
+- **They have no edge**: a plant shrinks away with its distance, about 72 times its size away; and before that there are fewer and larger ones, so that a carpet stays closed.
+- **"Model detail"** sets how far one sees them (0.55 times on Low, 1.4 times on Ultra) and where they get their lighter mesh. On Low there are fewer, without shadows.
+
+**After a change to the trees**, also when some are taken out for a glade, run `tools/worldgen/build_trees.py`. That is all: it places the bushes and saplings by the new light, and makes
+the new map of the roof, by which the small plants and the grass's shade follow when the game starts.
+
+What grows where is [`undergrowth.json`](../../data/world/undergrowth.json). `grounds` says how much of it all each painted ground has, and `plants` has of each kind:
+
+| Setting | What it does |
+| - | - |
+| `each` | how many stand on a square metre in the middle of a patch |
+| `cover`, `strays` | the share of the land that has patches, and how many stand elsewhere, against those in a patch |
+| `field`, `patch` | which of four fields of noise the patches go by, and how large they are, 0 (a few metres) to 1 (some tens) |
+| `over`, `wood` | between how much roof right over it it grows, 0 to 1, and between how much of it within some 17 m |
+| `damp`, `slope` | how much more there is where it is damp, and from how many degrees on there is none |
+| `size`, `colours` | the smallest and largest, against its mesh, and what its colours are times |
+| `varies`, `seen`, `shadow` | how much its flowers differ, how many times farther than others it is seen, and whether it throws shadows |
+
+`each` decides in which grid a kind goes, and all kinds of a grid together have to fit in it; the test says when they don't.
+
+**For the parts of a forest (#424)** each kind must be steered by place, down to none:
+
+- **The small plants**: `GrassMap.gathers` has a fourth byte that nothing uses. It can hold the number of the part, for each vertex of 2 m, and the shader can take that of one of the four vertices round a plant by chance, as it does
+  for the painted ground: borders are then ragged by themselves. A table in `Undergrowth`, parts by kinds, says how much of each there is. `main()` of `plants` has a comment where it comes in.
+- **The bushes, the saplings and the trees**: `grow()` in [`stands.py`](../../tools/worldgen/stands.py) has for every candidate the `share` of its layer and the strength of each kind. Both can be times what the part says; a comment shows where.
+- **The plants can carry the extremes**, tried on 2026-12-27 with settings for the test only: a closed carpet of bluebells (`cover` 1 and `strays` 1), and ferns up to the waist (the same, `each` 0.7 and `size` 1 to 1.6; that needs the
+  room that the young ferns have now). Brambles stand at least so far apart that one gets through between any two: their leaves close the view, not the way. In a part of brambles, raise `share` in the layer.
+
+#### What the undergrowth costs
+
+GPU time of a frame before #409 → with all of it (small plants, bushes, saplings and ivy), two runs one after another on the owner's laptop (RTX 5070 Laptop, 2026-12-27, no other render going on):
+
+| At | Medium, 1920 × 1080 | The owner's settings (as for [the grass](#the-grass)), 2560 × 1440 |
+| - | - | - |
+| the most trees within 115 m (`-1200,-3000`) | 7.4 → 7.4 ms | 20.9 → 20.9 ms |
+| the most trees within 60 m (`-125,-1650`) | 7.0 → 6.8 ms | 20.0 → 20.6 ms |
+| the path from Mossbrook (`path`) | 6.7 → 6.7 ms | 19.2 → 18.5 ms |
+| deep in the wood (`deep`) | 6.9 → 7.1 ms | 19.7 → 19.5 ms |
+
+So it is within what two runs differ, up to 0.7 ms: the GPU's clock was not fixed (see [the trees](#what-the-trees-cost)). The small plants by themselves, by turns in one run, took 0 to 0.3 ms on Medium and nothing that could be
+measured with the owner's settings. **The extremes** at `deep`, by turns in one run: a closed carpet of bluebells (9,100 drawn) 6.8 → 8.4 ms and 18.9 → 21.0 ms; ferns up to the waist everywhere took no more time than none.
+
+[`tests/test_undergrowth.gd`](../../tests/test_undergrowth.gd) has a small wood of its own, with a glade, a road, settlements and the sea; where plants stand it sees only with a display (`xvfb-run`, without `--headless`).
 
 ### Tracks in snow and sand
 

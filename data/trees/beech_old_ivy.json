@@ -1,0 +1,11 @@
+{
+	"_comment": "The beech_old with ivy up its trunk: all but that is the same tree.",
+	"name": "BeechOldIvy",
+	"like": "beech_old",
+	"ivy": {
+		"material": "res://assets/trees/ivy_leaves.tres",
+		"height": 5.5,
+		"strands": 8,
+		"size": 0.62
+	}
+}

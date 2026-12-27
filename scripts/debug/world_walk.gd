@@ -413,6 +413,8 @@ func _open_trees(facts: Dictionary) -> void:
 	if trees != null:
 		add_child(trees)
 		trees.begin(player.get_node(^"%Camera3D"), light.get_node(^"Sun"), player)
+		if grass != null:
+			grass.grow_under(trees, BuiltRegions.read_json(layout), Caves.read(caves_file))
 
 
 func _read_places() -> void:

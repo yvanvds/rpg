@@ -96,6 +96,7 @@ func _forests() -> Dictionary:
 			"oak_young": {"crown": 1.8, "free": 0.9, "size": [0.75, 1.2]},
 			"birch": {"crown": 3.8, "free": 1.0, "size": [0.8, 1.1], "likes": {"edge": 3.0}},
 			"hazel": {"crown": 3.0, "free": 2.0, "size": [0.8, 1.1]},
+			"oak_tall_ivy": {"crown": 6.0, "free": 1.6, "size": [0.9, 1.1]},
 		},
 		"forests": {"wood": {"palette": "elderwood", "seed": 5, "layers": [
 			{"id": "old", "pitch": 4.0, "share": 0.9, "apart": 0.7, "kinds": {"oak_tall": 3.0, "birch": 0.3}, "stands": [60, 0.5]},
@@ -251,6 +252,29 @@ func _check_they_look_grown(field: TreeField, places: Array[Vector3]) -> void:
 	assert_eq(tight, 0, "one can walk between any two")
 
 
+## Ivy (#409) makes another kind of a tree, and moves none.
+func test_some_trees_have_ivy_where_they_stood_without() -> void:
+	if not _has_world():
+		return
+	assert_eq(_build(_forests())[0], 0)
+	var without := _trees()
+	var before := _places(without)
+	var forests := _forests()
+	forests.forests.wood["ivy"] = {"on": {"oak_tall": "oak_tall_ivy"}, "share": 0.8, "groups": [60, 0.4, 0.05]}
+	var built := _build(forests)
+	assert_eq(built[0], 0, built[1])
+	var field := _trees()
+	var after := _places(field)
+	var counts := {}
+	for tree in field.count():
+		counts[field.kind_of(tree)] = counts.get(field.kind_of(tree), 0) + 1
+	before.sort()
+	after.sort()
+	assert_true(before == after, "all stand where they did")
+	assert_gt(counts.get("oak_tall_ivy", 0), 50, "%s" % counts)
+	assert_gt(counts.get("oak_tall", 0), 50, "but not all oaks have it")
+
+
 func test_what_is_wrong_with_the_settings_is_said() -> void:
 	if not _has_world():
 		return
@@ -260,6 +284,8 @@ func test_what_is_wrong_with_the_settings_is_said() -> void:
 		"there is no forest jungle": func(forests: Dictionary) -> void: forests.forests["jungle"] = forests.forests.wood,
 		"unknown kind beech": func(forests: Dictionary) -> void: forests.forests.wood.layers[0].kinds["beech"] = 1.0,
 		"goes by an unknown moon": func(forests: Dictionary) -> void: forests.kinds.birch.likes["moon"] = 1.0,
+		"the ivy of wood has an unknown kind vine": func(forests: Dictionary) -> void:
+			forests.forests.wood["ivy"] = {"on": {"oak_tall": "vine"}, "share": 0.5, "groups": [60, 0.4, 0.05]},
 		"needs pitch": func(forests: Dictionary) -> void: forests.forests.wood.layers[0].erase("pitch"),
 	}
 	for part: String in wrong:

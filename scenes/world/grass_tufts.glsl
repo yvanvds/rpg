@@ -2,6 +2,7 @@
 
 grass = "#define OF_GRASS";
 strewn = "#define OF_STREWN";
+plants = "#define OF_PLANTS";
 
 #[compute]
 #version 450
@@ -11,7 +12,8 @@ strewn = "#define OF_STREWN";
 // Which tufts of grass there are round the camera (#283, #330; docs/design/world-building.md, "The
 // grass"): for scripts/world/grass_field.gd, each frame. grass.gdshader draws them. And in the version "strewn" what lies
 // on the ground (#337; "What lies on the ground"): for scripts/world/strewn_field.gd, in the same way and from the same maps;
-// strewn.gdshader draws that.
+// strewn.gdshader draws that. In the version "plants" it is the undergrowth of the woods (#409; "The undergrowth"): for
+// scripts/world/plant_field.gd, and plant.gdshader draws it.
 //
 // Every invocation is a cell of a grid that lies still in the world. All the rest follows from the
 // number of its cell: where in it the tuft stands, how high it is, its kind and its colour. So the
@@ -124,7 +126,37 @@ layout(set = 0, binding = 5, std140) uniform Strewn {
 	Thing things[48];
 } strewn;
 
-// Where something may lie, and how many stones the ground has there (GrassMap.gathers).
+#endif
+#ifdef OF_PLANTS
+// A kind of plant, as PlantField.numbers() fills them. The colours are linear.
+struct Plant {
+	vec4 amount;  // How many stand on a square metre of a patch, the share of them elsewhere, above which noise those patches are, and which field of that.
+	vec4 size;    // The smallest and the largest, against its mesh; how large its patches are, 0 to 1; and its grid.
+	vec4 roof;    // The least and the most of the sky that the crowns over it cover, and those of the wood round it.
+	vec4 causes;  // How much more there is where it is damp, and how steep it can be; how much its flowers differ; its first mesh.
+	vec4 one;     // What its colour is times, and
+	vec4 other;   // what it goes over into.
+};
+const int SHAPES = 16;
+layout(set = 0, binding = 5, std140) uniform Undergrowth {
+	// How many times its size away a plant is gone, and has the lighter mesh; how many there are.
+	vec4 about;
+	// How far away the last of each grid stand; and how many kinds there are.
+	vec4 reaches;
+	// Where the map of the roof lies: x, z, and 1 / metres across.
+	vec4 roof_lies;
+	// Of each mesh how large it is, for how many there is room, and how many times farther than others it is seen.
+	vec4 shapes[SHAPES];
+	// Of each ground how much of all this grows on it.
+	vec4 on_ground[32];
+	Plant plants[8];
+} undergrowth;
+
+// How much of the sky the crowns of the trees cover (TreeField.canopy).
+layout(set = 0, binding = 8) uniform sampler2D roof;
+#endif
+#ifndef OF_GRASS
+// Where something may lie, how many stones the ground has there, and where something may grow in the woods (GrassMap.gathers).
 layout(set = 0, binding = 7) uniform sampler2D gathers;
 #endif
 
@@ -136,8 +168,8 @@ struct Draw {
 	int vertex_offset;
 	uint first_instance;
 };
-#ifdef OF_STREWN
-// An instance of a MultiMesh: three rows of a matrix, a colour and four numbers, as strewn.gdshader takes them.
+#ifndef OF_GRASS
+// An instance of a MultiMesh: three rows of a matrix, a colour and four numbers, as strewn.gdshader and plant.gdshader take them.
 struct Lying {
 	vec4 rows[3];
 	vec4 colour;
@@ -145,6 +177,8 @@ struct Lying {
 };
 #define LIST(N, M) layout(set = 1, binding = N, std430) restrict buffer Draws##N { Draw draws##N; }; \
 		layout(set = 1, binding = M, std430) restrict writeonly buffer Lies##N { Lying lies##N[]; };
+#endif
+#ifdef OF_STREWN
 LIST(0, 7)
 LIST(1, 8)
 LIST(2, 9)
@@ -152,6 +186,24 @@ LIST(3, 10)
 LIST(4, 11)
 LIST(5, 12)
 LIST(6, 13)
+#endif
+#ifdef OF_PLANTS
+LIST(0, 16)
+LIST(1, 17)
+LIST(2, 18)
+LIST(3, 19)
+LIST(4, 20)
+LIST(5, 21)
+LIST(6, 22)
+LIST(7, 23)
+LIST(8, 24)
+LIST(9, 25)
+LIST(10, 26)
+LIST(11, 27)
+LIST(12, 28)
+LIST(13, 29)
+LIST(14, 30)
+LIST(15, 31)
 #endif
 
 #ifdef OF_GRASS
@@ -573,23 +625,7 @@ void main() {
 }
 #endif
 
-#ifdef OF_STREWN
-void lay(int shape, Lying it) {
-	uint most = uint(strewn.shapes[shape].y);
-	uint at;
-	// Past the room there is, it takes its count back.
-#define PUT(N) case N: at = atomicAdd(draws##N.instances, 1u); if (at < most) { lies##N[at] = it; } else { atomicAdd(draws##N.instances, 0xffffffffu); } break;
-	switch (shape) {
-		PUT(0)
-		PUT(1)
-		PUT(2)
-		PUT(3)
-		PUT(4)
-		PUT(5)
-		PUT(6)
-	}
-}
-
+#ifndef OF_GRASS
 // The texel of a map with what is at a vertex. Never the remainder of a number below 0, which a GPU may take as it likes.
 ivec2 texel(ivec2 vertex) {
 	int side = textureSize(grounds, 0).x;
@@ -616,6 +652,37 @@ float beside_road(ivec2 corner, vec2 part) {
 	return (abs(mix(mix(across.x, across.y, part.x), mix(across.z, across.w, part.x), part.y)) - 1.0) * half_wide;
 }
 
+// The triangle of the ground's mesh at a place, and not the mean of the vertices: small things would float. How much it rises to the
+// east and to the south in a metre, and how high it is.
+vec3 triangle_at(vec2 place) {
+	vec2 at = place / field.more.z;
+	ivec2 corner = ivec2(floor(at));
+	vec2 part = fract(at);
+	float low = texelFetch(land, texel(corner), 0).x;
+	float high = texelFetch(land, texel(corner + ivec2(1, 1)), 0).x;
+	float other = texelFetch(land, texel(corner + (part.x > part.y ? ivec2(1, 0) : ivec2(0, 1))), 0).x;
+	vec2 rises = part.x > part.y ? vec2(other - low, high - other) : vec2(high - other, other - low);
+	return vec3(rises / field.more.z, low + dot(rises, part));
+}
+#endif
+
+#ifdef OF_STREWN
+void lay(int shape, Lying it) {
+	uint most = uint(strewn.shapes[shape].y);
+	uint at;
+	// Past the room there is, it takes its count back.
+#define PUT(N) case N: at = atomicAdd(draws##N.instances, 1u); if (at < most) { lies##N[at] = it; } else { atomicAdd(draws##N.instances, 0xffffffffu); } break;
+	switch (shape) {
+		PUT(0)
+		PUT(1)
+		PUT(2)
+		PUT(3)
+		PUT(4)
+		PUT(5)
+		PUT(6)
+	}
+}
+
 void main() {
 	ivec2 cell = grid.first + ivec2(gl_GlobalInvocationID.xy);
 	vec4 chance = random(cell, 200 + 10 * grid.level);
@@ -640,16 +707,9 @@ void main() {
 	vec4 painted = texelFetch(grounds, texel(ivec2(floor(on)) + ivec2(greaterThan(fract(on), chance4.xy))), 0);
 	vec4 ground = strewn.on_ground[int(255.0 * (chance4.z < painted.z ? painted.y : painted.x) + 0.5)];
 
-	// The triangle of the ground's mesh there, and not the mean of the vertices: small things would float.
-	vec2 at = place / field.more.z;
-	ivec2 corner = ivec2(floor(at));
-	vec2 part = fract(at);
-	float low = texelFetch(land, texel(corner), 0).x;
-	float high = texelFetch(land, texel(corner + ivec2(1, 1)), 0).x;
-	float other = texelFetch(land, texel(corner + (part.x > part.y ? ivec2(1, 0) : ivec2(0, 1))), 0).x;
-	vec2 rises = part.x > part.y ? vec2(other - low, high - other) : vec2(high - other, other - low);
-	vec3 root = vec3(place.x, low + dot(rises, part), place.y);
-	rises /= field.more.z;
+	vec3 lies_on = triangle_at(place);
+	vec2 rises = lies_on.xy;
+	vec3 root = vec3(place.x, lies_on.z, place.y);
 	float steep = length(rises);
 	float above = root.y - strewn.about.x;
 	mat4 fields = fields_of(n);
@@ -687,7 +747,7 @@ void main() {
 	float gone = min(size * strewn.about.y, reach * mix(0.6, 1.0, chance2.y));
 	float stays = 1.0 - smoothstep(0.7 * gone, gone, away);
 	// All of it lies beside the road.
-	if (stays < 0.05 || beside_road(corner, part) < 0.1 + 0.5 * size) {
+	if (stays < 0.05 || beside_road(ivec2(floor(place / field.more.z)), fract(place / field.more.z)) < 0.1 + 0.5 * size) {
 		return;
 	}
 	int shape = int(thing.one.w) + min(int(chance2.z * thing.other.w), int(thing.other.w) - 1);
@@ -719,5 +779,151 @@ void main() {
 	it.colour = vec4(colour, thing.look.z);
 	it.custom = vec4(ground.z, chance3.w, 0.0, 0.0);
 	lay(shape, it);
+}
+#endif
+
+#ifdef OF_PLANTS
+void plant(int shape, Lying it) {
+	uint most = uint(undergrowth.shapes[shape].y);
+	uint at;
+	// Past the room there is, it takes its count back.
+#define PUT(N) case N: at = atomicAdd(draws##N.instances, 1u); if (at < most) { lies##N[at] = it; } else { atomicAdd(draws##N.instances, 0xffffffffu); } break;
+	switch (shape) {
+		PUT(0)
+		PUT(1)
+		PUT(2)
+		PUT(3)
+		PUT(4)
+		PUT(5)
+		PUT(6)
+		PUT(7)
+		PUT(8)
+		PUT(9)
+		PUT(10)
+		PUT(11)
+		PUT(12)
+		PUT(13)
+		PUT(14)
+		PUT(15)
+	}
+}
+
+// So many times its size away a plant begins to have fewer beside it, down to this share.
+const float THINS = 30.0;
+const float FEWEST = 0.4;
+
+// How much of the sky the crowns cover over a place; none outside the forests.
+float roof_at(vec2 place) {
+	vec2 at = (place - undergrowth.roof_lies.xy) * undergrowth.roof_lies.zw;
+	return any(lessThan(at, vec2(0.0))) || any(greaterThan(at, vec2(1.0))) ? 0.0 : textureLod(roof, at, 0.0).r;
+}
+
+// Whether that much is between the first and the second, with soft borders. From 0 or up to 1 there is no border.
+float between(float much, vec2 ends, float soft) {
+	return (ends.x <= 0.0 ? 1.0 : smoothstep(ends.x - soft, ends.x + soft, much)) * (ends.y >= 1.0 ? 1.0 : 1.0 - smoothstep(ends.y - soft, ends.y + soft, much));
+}
+
+void main() {
+	ivec2 cell = grid.first + ivec2(gl_GlobalInvocationID.xy);
+	vec4 chance = random(cell, 300 + 10 * grid.level);
+	vec2 place = (vec2(cell) + chance.xy) * grid.pitch;
+	float far = undergrowth.reaches[grid.level];
+	vec4 around = textureLod(land, map_at(place), 0.0);
+	if (distance(vec3(place.x, around.x, place.y), field.eye.xyz) > far || is_hidden(vec3(place.x, around.x + 0.5, place.y), 1.6)) {
+		return;
+	}
+	vec4 gathered = textureLod(gathers, map_at(place), 0.0);
+	float open = smoothstep(0.55, 0.95, min(gathered.x, gathered.z)) * smoothstep(1.15, 1.6, across_water(place));
+	if (open <= 0.0) {
+		return;
+	}
+	// How much wood there is round it, some 15 m each way.
+	float over = roof_at(place);
+	float wood = 0.2 * over;
+	for (int i = 0; i < 8; i++) {
+		float turn = TAU * float(i) / 8.0;
+		wood += 0.1 * roof_at(place + vec2(cos(turn), sin(turn)) * ((i & 1) == 0 ? 9.0 : 17.0));
+	}
+	if (wood < 0.02) {
+		return;
+	}
+
+	Noises n = noises_at(place);
+	vec4 chance2 = random(cell, 301 + 10 * grid.level);
+	vec4 chance3 = random(cell, 302 + 10 * grid.level);
+	vec4 chance4 = random(cell, 303 + 10 * grid.level);
+	// The ground it is on: that of one of the four vertices round it, by chance, as near as each is.
+	vec2 on = (place + beside(n, place)) / field.more.z;
+	vec4 painted = texelFetch(grounds, texel(ivec2(floor(on)) + ivec2(greaterThan(fract(on), chance4.xy))), 0);
+	open *= undergrowth.on_ground[int(255.0 * (chance4.z < painted.z ? painted.y : painted.x) + 0.5)].x;
+	float moist = 2.0 * textureLod(growth, map_at(place), 0.0).z - 1.0;
+	vec3 lies_on = triangle_at(place);
+	vec2 rises = lies_on.xy;
+	float steep = length(rises);
+	mat4 fields = fields_of(n);
+
+	// Which of the plants of that grid stands here, if any.
+	float left = chance.z;
+	Plant kind;
+	bool found = false;
+	for (int i = 0; i < int(undergrowth.reaches.w); i++) {
+		kind = undergrowth.plants[i];
+		if (int(kind.size.w) != grid.level || steep > kind.causes.y) {
+			continue;
+		}
+		// In groups of a few metres, or in drifts of tens of metres.
+		vec4 mine = vec4(equal(ivec4(int(kind.amount.w)), ivec4(0, 1, 2, 3)));
+		vec4 sizes = mix(vec4(0.45, 0.72, 0.45, 0.28), vec4(0.2, 0.42, 0.75, 0.48), kind.size.z);
+		float there = dot(mine, fields * sizes) + kind.causes.x * moist - kind.amount.z;
+		float much = mix(kind.amount.y, 1.0, smoothstep(-0.2, 0.35, there));
+		much *= between(over, kind.roof.xy, 0.12) * between(wood, kind.roof.zw, 0.08);
+		// The parts of a forest (#424) come in here: times how much of this kind there is in the part, down to none.
+		left -= kind.amount.x * undergrowth.about.z * grid.pitch * grid.pitch * much * open * (1.0 - smoothstep(0.75 * kind.causes.y, kind.causes.y, steep));
+		if (left < 0.0) {
+			found = true;
+			// Those in the middle of a group are the largest.
+			chance2.x = mix(chance2.x, smoothstep(-0.4, 1.2, there), 0.4);
+			break;
+		}
+	}
+	if (!found) {
+		return;
+	}
+
+	int shape = int(kind.causes.w);
+	float size = mix(kind.size.x, kind.size.y, pow(chance2.x, 1.3));
+	float large = size * undergrowth.shapes[shape].x;
+	vec3 root = vec3(place.x, lies_on.z, place.y);
+	float away = distance(root, field.eye.xyz);
+	float gone = min(large * undergrowth.about.x * undergrowth.shapes[shape].z, far * mix(0.65, 1.0, chance2.y));
+	float stays = 1.0 - smoothstep(0.72 * gone, gone, away);
+	// Farther away there are fewer, and those are larger, so that a carpet stays one.
+	float share = clamp(THINS * large / away, FEWEST, 1.0);
+	stays *= clamp((share - chance4.z) / 0.1 + 1.0, 0.0, 1.0) * inversesqrt(share);
+	if (stays < 0.05 || beside_road(ivec2(floor(place / field.more.z)), fract(place / field.more.z)) < 0.15 + 0.3 * large) {
+		return;
+	}
+	size *= stays;
+	if (away > large * undergrowth.about.y * mix(0.85, 1.15, chance3.w)) {
+		shape += 1;
+	}
+
+	// It grows up, and a little away from the slope.
+	float lean = TAU * chance4.w;
+	vec3 up = normalize(vec3(-0.35 * rises.x, 1.0, -0.35 * rises.y) + 0.09 * vec3(cos(lean), 0.0, sin(lean)));
+	float turned = TAU * chance3.x;
+	vec3 aside = normalize(cross(vec3(cos(turned), 0.0, sin(turned)), up));
+	vec3 ahead = cross(up, aside);
+	mat3 turn = mat3(ahead * size, up * size * mix(0.88, 1.14, chance2.w), aside * size);
+	root += up * -0.03 * size;
+
+	vec3 colour = mix(kind.one.rgb, kind.other.rgb, clamp(chance3.y * 0.6 + 0.2 + 0.25 * n.noise1.x - 0.2 * moist, 0.0, 1.0)) * mix(0.85, 1.15, chance3.z);
+	Lying it;
+	for (int i = 0; i < 3; i++) {
+		it.rows[i] = vec4(turn[0][i], turn[1][i], turn[2][i], root[i]);
+	}
+	it.colour = vec4(colour, 1.0);
+	it.custom = vec4(clamp((chance4.x * 2.0 - 1.0 + 0.4 * n.noise2.y) * kind.causes.z, -1.0, 1.0), mix(0.6, 1.0, chance2.z), chance3.w, 0.0);
+	plant(shape, it);
 }
 #endif

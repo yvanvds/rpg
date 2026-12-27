@@ -8,7 +8,7 @@ extends Node3D
 ## (scenes/world/tree_far.gdshader). Those throw shadows, also when they are behind the camera.
 ##
 ## The trunks near the [member walker] are solid: each is made a second or more before one can be there, and what is
-## near at once, before the walker's own step.
+## near at once, before the walker's own step. One walks through a kind without a collider, such as a sapling.
 ##
 ## [method open], then add it, then [method begin]. GraphicsApplier sets [member quality]. Without a display (--headless)
 ## there are only the trunks.
@@ -35,6 +35,9 @@ const QUALITY := {
 	"high": {"ends": Vector4(42.0, 90.0, 160.0, 110.0), "thin": Vector2(1100.0, 0.4)},
 	"ultra": {"ends": Vector4(60.0, 120.0, 220.0, 160.0), "thin": Vector2(1800.0, 0.5)},
 }
+## A kind that is lower than this, in metres, is gone from so many times its height away on, on Medium: it would be a speck.
+const LOW := 2.5
+const GONE := 75.0
 ## How large the Field in trees.glsl is: 8 times four numbers.
 const FIELD_BYTES := 8 * 16
 ## Room for the shadows that pictures throw, as in trees.glsl.
@@ -77,6 +80,8 @@ var _far_material: ShaderMaterial
 ## Of each kind: its meshes, from the most to the least detail; and as [method picture_of] and [method own_leaves] have it.
 var _levels: Array[Array] = []
 var _pictures := PackedVector2Array()
+## Of each kind, the one whose pictures it has: a tree with ivy has those of the tree.
+var _pictured: Array[String] = []
 var _own_leaves := PackedVector3Array()
 ## Of each kind: the corners of its trunk; or, of one that one can go into, its faces.
 var _trunks: Array[PackedVector3Array] = []
@@ -173,6 +178,11 @@ func kind_of(tree: int) -> String:
 	return _kinds[_number_of_kind(tree)]
 
 
+## Whether one can bump against the tree of that number, once [method begin] has been: not against a sapling.
+func is_solid(tree: int) -> bool:
+	return not _trunks[_number_of_kind(tree)].is_empty()
+
+
 func _number_of_kind(tree: int) -> int:
 	for kind in _ranges.size():
 		if tree < _ranges[kind].x + _ranges[kind].y:
@@ -191,6 +201,7 @@ func begin(camera: Camera3D, sun: DirectionalLight3D, who: Node3D) -> void:
 	for id in _kinds:
 		var species: Variant = JSON.parse_string(FileAccess.get_file_as_string(SPECIES % id))
 		_hollow.append(species is Dictionary and species.has("hollow"))
+		_pictured.append(pictured(id))
 		var tree: ProceduralTree = (load(TREES % id) as PackedScene).instantiate()
 		_levels.append(meshes_of(tree))
 		_pictures.append(picture_of(_levels[-1][0]))
@@ -199,8 +210,14 @@ func begin(camera: Camera3D, sun: DirectionalLight3D, who: Node3D) -> void:
 		for shape: CollisionShape3D in tree.find_children("*", "CollisionShape3D", true, false):
 			faces.append_array((shape.shape as ConcavePolygonShape3D).get_faces())
 		tree.free()
-		_trunks.append(faces if _hollow[-1] else trunk(faces))
+		_trunks.append(faces if _hollow[-1] or faces.is_empty() else trunk(faces))
 	_set_quality()
+
+
+## The kind whose pictures the kind [param id] has: its own, or those of the one that it is like.
+static func pictured(id: String) -> String:
+	var species: Variant = JSON.parse_string(FileAccess.get_file_as_string(SPECIES % id))
+	return species.get("like", id) if species is Dictionary else id
 
 
 ## The camera that sees them.
@@ -289,7 +306,8 @@ func _make_lists() -> void:
 		_lists.add(_levels[kind][-1], room, scenario, true)
 		_constants.append(PackedInt32Array([_ranges[kind].x, _ranges[kind].y]).to_byte_array()
 				+ PackedFloat32Array([box.end.y, _pictures[kind].x / 2.0]).to_byte_array()
-				+ PackedInt32Array([kind, surfaces, room | room << 16, count()]).to_byte_array())
+				+ PackedInt32Array([kind, surfaces, room | room << 16, count()]).to_byte_array()
+				+ PackedFloat32Array([GONE * box.end.y * QUALITY[quality].ends.z / QUALITY.medium.ends.z if box.end.y < LOW else 0.0, 0.0, 0.0, 0.0]).to_byte_array())
 	var shadow := _far_material.duplicate()
 	shadow.set_shader_parameter(&"for_shadow", true)
 	_lists.add(_quad(_far_material), count(), scenario, false)
@@ -367,7 +385,7 @@ func _pictures_material() -> ShaderMaterial:
 	material.shader = FAR_SHADER
 	for given: Array in [[&"looks", LOOKS], [&"faces", FACES]]:
 		var layers: Array[Image] = []
-		for id in _kinds:
+		for id in _pictured:
 			layers.append((load(given[1] % id) as Texture2D).get_image())
 		var all := Texture2DArray.new()
 		all.create_from_images(layers)
@@ -417,7 +435,7 @@ func solidify_near(place: Vector3, most := 1 << 30) -> void:
 			_solid.erase(tree)
 	var missing := []
 	for tree in near(place, SOLID_WITHIN):
-		if tree not in _solid:
+		if tree not in _solid and is_solid(tree):
 			missing.append([here.distance_to(Vector2(_trees[tree * NUMBERS], _trees[tree * NUMBERS + 2])), tree])
 	missing.sort()
 	_all_solid = true

@@ -157,6 +157,39 @@ An old oak, a tall beech, an old birch and a hazel, in the Elderwood's colours
 
 ![The four kinds of the Elderwood beside a person](../images/trees_kinds.jpg)
 
+## The undergrowth
+
+Made in #409; everything in it is a draft that the owner has not judged. Where it stands is in [The undergrowth](world-building.md#the-undergrowth).
+
+**Bushes and saplings** are species like the trees (`data/trees/`), and stand among them:
+
+| Species | What it is |
+|---|---|
+| `bramble`, `bramble_large` | arching canes to the hip, 2.5 m wide, and to the shoulders, 4.5 m wide; with blackberries. Solid in the middle |
+| `elder` | 4.5 m, a few crooked stems, black umbels |
+| `hawthorn` | 4.5 m, a short trunk and a dense crown with red haws |
+| `oak_sapling`, `beech_sapling`, `birch_sapling` | 1.6 to 2.5 m, in the forest's colours. Without `collision_max_height`, so one walks through |
+
+**Ivy** is on a trunk that is otherwise the same tree: `oak_tall_ivy` has `"like": "oak_tall"`, which gives it all settings that it has not itself, and `"ivy"`, how high it climbs and in how many
+strands. The tool lays clumps of leaves along those strands, in every LOD. Its material has `keeps_own_colour`, so it stays green on a red tree. From afar it has the pictures of the tree without
+ivy: beyond 115 m on Medium the ivy is gone.
+
+**The small plants** are meshes of their own, near by and lighter for farther away, that [`tools/generate_plants.gd`](../../tools/generate_plants.gd) builds in code into
+`assets/plants/`: `fern`, `fern_young`, `nettle`, `bluebell`, `primrose`, `foxglove`, `ladys_lantern` and `duskbell`.
+
+- **One texture for all** (`plants.webp`), so one material: the leaves of the fern, the nettle, the foxglove and the primrose come from scans, and the bells, petals, stalks and long leaves are
+  drawn, by [`tools/generate_plant_textures.py`](../../tools/generate_plant_textures.py). The colour of a flower is in its vertices.
+- **No two are alike**: each has its own size, turn, lean and tint, and only some of its fronds or stalks.
+- **They move** ([`plant.gdshader`](../../scenes/world/plant.gdshader)): each frond sways in its own time, as strongly as [the wind](wind.md) blows, and the player's feet push it aside.
+- They have the light and the shade [under the trees](#under-the-trees), as everything has.
+
+```sh
+tools/generate_plant_textures.py --only plants && godot --headless --import
+godot --headless -s tools/generate_plants.gd -- --only fern
+```
+
+A new plant needs a function there, and a list in the shader (`SHAPES` in `grass_tufts.glsl`), which has room for eight.
+
 ## From afar
 
 Decided and made in #408, for the [trees on the continent](world-building.md#the-trees), where thousands are in view.
@@ -176,7 +209,7 @@ xvfb-run -a godot --path . -s tools/render_tree_pictures.gd -- --only beech_old
 godot --headless --import
 ```
 
-They are 6 MB for the 14 kinds of the Elderwood.
+They are 10 MB for the kinds of the Elderwood.
 
 ## Under the trees
 
@@ -202,6 +235,7 @@ their holes, tears and brown edges, and [`tools/generate_tree_scans.py`](../../t
 - **The leaves are as long as real ones** on a card of the size that the tool has for the kind (`metres`): an oak's 8.5 to 14.5 cm with the stalk, a birch's 5.5 to 9.5 cm. A
   species' `leaf_size` makes them larger or smaller.
 - **The leaf map** comes out of the same drawing.
+- **Compound leaves and berries** (#409): the bramble's and the elder's leaves are put together from single ones, and berries lie over them.
 - **Barks**, as an albedo and a normal map: beech, birch (from a cherry's bark, which has the same bands) and hazel. The tool changes their colours to those of the kind.
 - **Only how light a leaf is comes from the scan.** Its colour is that of the kind (`color`), which shows when a tree has no palette.
 

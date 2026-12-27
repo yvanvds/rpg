@@ -1,0 +1,32 @@
+{
+	"_comment": "An oak of a few years, chest high: a thin stem with a tuft of leaves.",
+	"name": "OakSapling",
+	"seed": 95,
+	"bark_material": "res://assets/trees/oak_bark.tres",
+	"leaf_material": "res://assets/trees/oak_leaves.tres",
+	"texel_density": 700,
+	"bark_brightness": [0.6, 1.0],
+	"takes_leaf_palette": true,
+	"trunk": {
+		"height": 1.0,
+		"radius_bottom": 0.016,
+		"radius_top": 0.005,
+		"lean": 0.12,
+		"wobble": 0.12,
+		"sink_depth": 0.08
+	},
+	"branch_levels": [
+		{"count": 8, "terminal": true, "start": 0.22, "end": 0.96, "angle": 50.0, "length": 0.42, "length_curve": [[0, 1], [1, 0.45]], "radius": 0.5, "segments": 2, "gnarl": 0.3, "up_force": 0.15}
+	],
+	"foliage": {
+		"type": "leaves",
+		"leaf_tip": true,
+		"leaf_size_variance": 0.25,
+		"leaf_canopy_normals": 0.9,
+		"leaf_inner_ao": 0.45,
+		"leaf_count": 3,
+		"leaf_size": 0.42,
+		"leaf_start": 0.1,
+		"leaf_angle": 52.0
+	}
+}

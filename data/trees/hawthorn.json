@@ -1,0 +1,38 @@
+{
+	"_comment": "A hawthorn, some 4.5 m: a short crooked trunk that forks low, and a dense, thorny crown full of red haws.",
+	"name": "Hawthorn",
+	"seed": 94,
+	"bark_material": "res://assets/trees/oak_bark.tres",
+	"leaf_material": "res://assets/trees/hawthorn_leaves.tres",
+	"texel_density": 700,
+	"bark_brightness": [0.55, 0.9],
+	"collision_max_height": 2.0,
+	"trunk": {
+		"amount": 2,
+		"spread": 0.8,
+		"height": 3.1,
+		"radius_bottom": 0.095,
+		"radius_top": 0.025,
+		"lean": 0.7,
+		"wobble": 0.4,
+		"quality": 2,
+		"flare": 0.4,
+		"flare_height": 0.06,
+		"sink_depth": 0.15
+	},
+	"branch_levels": [
+		{"count": 10, "terminal": true, "start": 0.26, "end": 0.97, "angle": 62.0, "length": 0.46, "length_curve": [[0, 1], [0.5, 0.9], [1, 0.45]], "radius": 0.5, "segments": 3, "gnarl": 0.9, "up_force": 0.1},
+		{"count": 4, "terminal": true, "start": 0.2, "end": 0.95, "angle": 52.0, "length": 0.46, "segments": 2, "gnarl": 0.6}
+	],
+	"foliage": {
+		"type": "leaves",
+		"leaf_tip": true,
+		"leaf_size_variance": 0.25,
+		"leaf_canopy_normals": 0.9,
+		"leaf_inner_ao": 0.45,
+		"leaf_count": 3,
+		"leaf_size": 0.7,
+		"leaf_start": 0.1,
+		"leaf_angle": 52.0
+	}
+}

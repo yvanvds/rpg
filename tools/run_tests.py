@@ -226,6 +226,7 @@ TOOLS = {
                   "scripts/world/grass_field.gd", "scripts/world/grass_map.gd", "scripts/world/grass_meshes.gd",
                   "scripts/world/gpu_lists.gd", "scripts/world/strewn_field.gd", "scripts/world/strewn_meshes.gd", "scenes/world/strewn.gdshader",
                   "data/world/strewn.json",
+                  "scripts/world/plant_field.gd", "scenes/world/plant.gdshader", "assets/plants/plants.tres", "data/world/undergrowth.json",
                   "scripts/world/tree_field.gd", "scripts/world/tree_lists.gd", "scenes/world/trees.glsl", "scenes/world/tree_far.gdshader",
                   "scenes/shaders/canopy.gdshaderinc", "tests/small_forest.gd",
                   "scripts/world/ground_tracks.gd", "scripts/world/footfalls.gd", "scripts/world/foot_puffs.gd",
@@ -248,6 +249,8 @@ TOOLS = {
 WITHOUT_TESTS = [
     "tools/build_base_body_idle.gd",
     "tools/generate_grounds.py",
+    "tools/generate_plant_textures.py",
+    "tools/generate_plants.gd",
     "tools/generate_tree_scans.py",
     "tools/render_cave_look.gd",
     "tools/render_dryads.gd",

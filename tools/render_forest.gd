@@ -134,6 +134,8 @@ func _steer(way: Array[Vector2]) -> void:
 	var to := (way[0] - at).normalized()
 	# Round the trunks, as anyone would.
 	for tree: int in _walk.trees.near(player.global_position, 6.0):
+		if not _walk.trees.is_solid(tree):
+			continue
 		var stands: Vector3 = _walk.trees.transform_of(tree).origin
 		var off := Vector2(stands.x, stands.z) - at
 		var ahead := off.dot(to)

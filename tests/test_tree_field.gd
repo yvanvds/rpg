@@ -169,3 +169,41 @@ func test_near_ones_are_drawn_whole_and_far_ones_as_pictures() -> void:
 	camera.rotate_y(PI)
 	await wait_process_frames(3)
 	assert_eq(_field.drawn()[0], 1, "and there again")
+
+
+## Bushes and saplings (#409).
+func test_one_walks_through_a_sapling_but_not_through_a_bush() -> void:
+	var world := "user://test_tree_field_bushes"
+	SmallForest.write(world, {"bramble_large": [Vector3(60, 0, -8)], "beech_sapling": [Vector3(70, 0, -8)]})
+	var field := TreeField.open(world)
+	add_child_autofree(field)
+	field.begin(_player.get_node(^"%Camera3D"), null, _player)
+	var came := await _run_north(Vector3(60, 0.1, 0), 120)
+	assert_gt(came.z, -7.0, "up to the bramble")
+	assert_lt(came.y, 0.3, "and not onto it")
+	came = await _run_north(Vector3(70, 0.1, 0), 120)
+	assert_lt(came.z, -9.0, "right through the sapling")
+
+
+func test_a_tree_with_ivy_has_the_pictures_of_the_tree() -> void:
+	assert_eq(TreeField.pictured("oak_tall"), "oak_tall")
+	assert_eq(TreeField.pictured("oak_tall_ivy"), "oak_tall")
+
+
+## Worked out on the GPU, so only with a display.
+func test_what_is_low_is_gone_far_away_and_a_hazel_is_not() -> void:
+	if RenderingServer.get_rendering_device() == null:
+		pass_test("headless: trees are listed only with a display")
+		return
+	var world := "user://test_tree_field_low"
+	SmallForest.write(world, {"beech_sapling": [Vector3(400, 0, -10), Vector3(400, 0, -60), Vector3(400, 0, -250)], "hazel_young": [Vector3(400, 0, -251)]})
+	var field := TreeField.open(world)
+	add_child_autofree(field)
+	var camera := Camera3D.new()
+	add_child_autofree(camera)
+	camera.look_at_from_position(Vector3(400, 1.5, 0), Vector3(400, 1.5, -10))
+	field.begin(camera, null, null)
+	await wait_process_frames(3)
+	var drawn := field.drawn()
+	assert_eq(drawn[0], 1, "near by whole: %s" % drawn)
+	assert_eq(drawn[4], 2, "farther away the picture of the second and the hazel, but not of the last sapling")

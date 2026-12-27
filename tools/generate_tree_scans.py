@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Makes the leaves and the barks of the trees (#407; docs/design/trees-and-foliage.md,
-"Leaves and bark from scans") in assets/trees/textures/ out of CC0 scans.
+"Leaves and bark from scans"), and the leaves of bushes and ivy (#409), in assets/trees/textures/ out of CC0 scans.
 
     tools/generate_tree_scans.py                    # those that are missing or draft
     tools/generate_tree_scans.py --only oak_leaves  # one of them (repeatable)
@@ -10,7 +10,7 @@
   grow from: <kind>_leaves.webp, which the foliage shader cuts out, and
   <kind>_leaf_map.png, with a grey for each leaf. Every leaf is one of the scanned ones,
   eaten and torn as they are, that this bends, folds, turns and lights: no two are alike.
-  A card of the generator shows one of the clusters.
+  A card of the generator shows one of the clusters. Those of a bush have its berries on them.
 - <kind>_bark: <kind>_bark_albedo.webp and <kind>_bark_normal.webp, a tile.
 
 The scans (SCANS) are downloaded once, to the cache of tools/generate_grounds.py, and
@@ -50,6 +50,8 @@ SCANS = {
     "LeafSet015": "389ddb0f290d2d747f1f0a244f651631a37c5294b405816148fa76ed2bf9efb8",
     "LeafSet014": "8065d616032cc3a2dfa7ff40ba716e483b7fc854ae8c8f03fa95ada2cb7fccc6",
     "LeafSet004": "cb121b1e6d26022226a5d9c3c618f6d0322d487e43ba79eb13a106af9aadfb44",
+    "LeafSet001": "26b43318e64ae442241f396309e78ee772dac53577bd92edc450d294b46ae9ba",
+    "LeafSet017": "33a80b2ea270fa14db3b423c59cb339eb1d52b76e889d707d5f1bfa887650f4b",
     "Bark005": "8d48cc49ed3f1a655455ae2e746a8a1cfdd6447562d8127fd89f82acff527a96",
     "Bark003": "8a46c556a103194f314bd3e6414746fba7b65a7964cb99e47f8cc65360a9318d",
     "sakura_bark_diff_2k.jpg": "b01a0d6ffaca341e5e8806cac2b1594e5d28177be06767d31aa04c1536b8fffe",
@@ -64,6 +66,8 @@ SHEETS = {
     "LeafSet015": ([0.34, 0.628], [0.47]),
     "LeafSet014": ([0.33, 0.67], [0.512]),
     "LeafSet004": ([0.36, 0.63], [0.51]),
+    "LeafSet001": ([0.32, 0.62], [0.5]),
+    "LeafSet017": ([0.5], [0.345, 0.683]),
 }
 SKIP = {"LeafSet015": [3, 4, 5]}  # Several leaves in one.
 
@@ -72,7 +76,11 @@ SKIP = {"LeafSet015": [3, 4, 5]}  # Several leaves in one.
 # how many side shoots the twig has, and "angle", how far they stand off. "apart": from
 # leaf to leaf along a shoot; "bunch": how many are at its end. "droop", in degrees: how
 # far a leaf bends to its tip, "fold": how far its halves are folded up. "color": of a
-# leaf that takes no palette, from its darkest to its lightest.
+# leaf that takes no palette, from its darkest to its lightest. "leaflets": a leaf is so many
+# of the scanned ones on one stalk, "in" so many pairs and one at the end; "leaflet": how long each is against
+# the whole. "berries": how many bunches hang on a card, how many "each" has, how large one is ("radius", metres),
+# and its colours. "whole": no leaf is cut off at the edge of the card. "tilt": how much the leaves are turned out of the
+# picture, against those of the trees.
 LEAVES = {
     "oak": dict(scans=["LeafSet016"], seed=11, metres=1.2, long=(0.085, 0.145), wide=1.0, shoots=11, angle=(30, 62),
                 apart=0.034, bunch=6, droop=(-15, 75), fold=(0, 40), color=["#33451c", "#5f7a2e", "#93a34c"]),
@@ -82,6 +90,17 @@ LEAVES = {
                   apart=0.026, bunch=2, droop=(-10, 60), fold=(0, 40), color=["#3c5220", "#6b8636", "#a3b05a"]),
     "hazel": dict(scans=["LeafSet014"], seed=14, metres=1.1, long=(0.09, 0.155), wide=1.4, shoots=9, angle=(35, 65),
                   apart=0.045, bunch=2, droop=(-10, 60), fold=(0, 35), color=["#34491e", "#617c34", "#96a855"]),
+    "bramble": dict(scans=["LeafSet001"], seed=15, whole=True, metres=1.0, long=(0.13, 0.19), wide=1.25, shoots=6, angle=(35, 70),
+                    apart=0.052, bunch=2, droop=(-10, 40), fold=(0, 30), color=["#2f4a1e", "#54752f", "#8aa04a"], twig=[0.30, 0.13, 0.12],
+                    leaflets=(1, 2), leaflet=0.55, berries=dict(bunches=9, each=(3, 6), radius=0.0095, spread=0.035, colors=["#17101c", "#1d1222", "#8c1626"])),
+    "elder": dict(scans=["LeafSet001"], seed=16, whole=True, metres=1.15, long=(0.2, 0.29), wide=0.95, shoots=5, angle=(35, 65),
+                  apart=0.07, bunch=2, droop=(0, 45), fold=(0, 25), color=["#35511f", "#5f8434", "#9ab356"],
+                  leaflets=(2, 3), leaflet=0.42, berries=dict(bunches=6, each=(45, 70), radius=0.0048, spread=0.068, colors=["#120d1a", "#1c1428", "#3a1530"], stalk=[0.42, 0.08, 0.12])),
+    "hawthorn": dict(scans=["LeafSet016"], seed=17, whole=True, metres=0.9, long=(0.04, 0.066), wide=1.15, shoots=14, angle=(35, 70),
+                     apart=0.02, bunch=4, droop=(-10, 50), fold=(0, 40), color=["#2c451d", "#4d6e2b", "#83994a"],
+                     berries=dict(bunches=26, each=(2, 5), radius=0.0068, spread=0.02, colors=["#a5130f", "#c4221a", "#7d0d10"])),
+    "ivy": dict(scans=["LeafSet017"], seed=18, whole=True, metres=0.9, long=(0.055, 0.1), wide=1.0, shoots=10, angle=(25, 60),
+                apart=0.034, bunch=2, droop=(0, 45), fold=(0, 14), color=["#1f3a1c", "#35592a", "#5f7f3c"]),
 }
 TWIG = np.array([0.20, 0.155, 0.115])
 LIGHT = np.array([-0.35, 0.72, 0.6]) / np.linalg.norm([-0.35, 0.72, 0.6])
@@ -146,6 +165,7 @@ class Cluster:
         self.rgb = np.zeros((self.side * self.side, 3), np.float32)
         self.number = np.full(self.side * self.side, -1, np.int32)
         self.count = 0
+        self.twig = np.array(look.get("twig", TWIG))
 
     def draw(self, points, colors):
         """Puts [points] in the picture, where nothing is before them."""
@@ -174,7 +194,7 @@ class Cluster:
             normal = side * across + np.array([0, 0, 1.0]) * np.sqrt(max(1 - across ** 2, 0))
             points = middle + side * (r * across)[:, None] + np.array([0, 0, 1.0]) * (r * np.sqrt(max(1 - across ** 2, 0)))[:, None]
             light = 0.45 + 0.6 * np.clip(normal @ LIGHT, 0, 1)
-            self.draw(points, (TWIG ** 1.4 * 1.5)[None] * light[:, None])
+            self.draw(points, (self.twig ** 1.4 * 1.5)[None] * light[:, None])
 
     def leaf(self, base, way, long):
         """One of the scanned leaves, from [base] towards [way]."""
@@ -202,7 +222,7 @@ class Cluster:
         ahead, under = ahead - b * np.sin(bend) * 0.0, under + b * np.cos(bend)
         # Most show their upper side, turned to the light; some have turned over.
         way = unit(way)
-        normal = np.array([0.0, 0.25, 1.0]) + rng.normal(0, [0.55, 0.5, 0.25])
+        normal = np.array([0.0, 0.25, 1.0]) + rng.normal(0, [0.55, 0.5, 0.25]) * look.get("tilt", 1.0)
         if rng.random() < 0.12:
             normal = -normal
         normal = unit(normal - way * (normal @ way))
@@ -229,6 +249,51 @@ class Cluster:
         color = np.where(under_side, color * 0.75 + 0.25 * (color @ GREY)[..., None] + 0.02, color)
         solid = cloth[..., 1] > 0.5
         self.draw(points[solid], color[solid])
+
+    def compound(self, base, way, long):
+        """A leaf of several leaflets: one at the end of the stalk, and pairs along it."""
+        rng, look = self.rng, self.look
+        way = unit(way + np.array([0, -0.15, 0]))
+        side = unit(np.array([way[1], -way[0], rng.normal(0, 0.25)]))
+        pairs = rng.integers(look["leaflets"][0], look["leaflets"][1] + 1)
+        each = long * look["leaflet"]
+        end = base + way * long * (1 - look["leaflet"])
+        self.stem(np.array([base, (base + end) / 2 + rng.normal(0, 0.03, 3) * long, end]), 0.0016, 0.001)
+        for pair in range(pairs):
+            at = base + (end - base) * (1 - 0.42 * pair / max(pairs - 1, 1) - (0.22 if pairs > 1 else 0.12))
+            for sided in (-1, 1):
+                angle = np.radians(rng.normal(62, 8))
+                self.leaf(at, way * np.cos(angle) + sided * side * np.sin(angle), each * rng.uniform(0.75, 1.0))
+        self.leaf(end, way, each * rng.uniform(1.05, 1.25))
+
+    def berries(self):
+        """Its bunches of berries, before the leaves."""
+        rng, look = self.rng, self.look["berries"]
+        colors = [np.array([int(c[i:i + 2], 16) / 255 for i in (1, 3, 5)]) ** 2.2 for c in look["colors"]]
+        theta, phi = np.meshgrid(np.linspace(0.02, np.pi / 2, 22), np.linspace(0, 2 * np.pi, 60))
+        normal = np.stack([np.sin(theta) * np.cos(phi), np.sin(theta) * np.sin(phi), np.cos(theta)], axis=-1).reshape(-1, 3)
+        light = 0.35 + 0.95 * np.clip(normal @ LIGHT, 0, 1)
+        shine = np.clip(normal @ unit(LIGHT + [0, 0, 1.0]), 0, 1) ** 40 * 0.5
+        twig = self.twig
+        for place in rng.permutation(len(self.buds))[:look["bunches"]]:
+            foot = self.buds[place][0]
+            if abs(foot[0]) > 0.4 * self.look["metres"] or not 0.12 < foot[1] / self.look["metres"] < 0.9:
+                continue
+            self.twig = np.array(look.get("stalk", twig))
+            middle = foot + np.array([rng.normal(0, 0.4), -0.9, 0.6]) * look["spread"]
+            for _ in range(rng.integers(*look["each"])):
+                away = rng.normal(0, 1, 3)
+                away = away / np.linalg.norm(away) * rng.random() ** 0.4 * look["spread"] * [1.0, 0.6, 0.6]
+                at = middle + away + [0, 0, 0.03]
+                self.count += 1
+                self.stem(np.array([foot + [0, 0, 0.012], (foot + at) / 2 + [0, 0.1 * look["spread"], 0.01], at]), 0.0011, 0.0008)
+                self.count += 1
+                own = colors[min(int(rng.random() ** 2 * len(colors)), len(colors) - 1)] * rng.uniform(0.8, 1.25)
+                r = look["radius"] * rng.uniform(0.8, 1.15)
+                # A blackberry is many small drops.
+                bumps = 1 + (0.13 * np.sin(phi.ravel() * 6) * np.sin(theta.ravel() * 9) if r > 0.008 else 0)
+                self.draw(at + normal * (r * np.reshape(bumps, (-1, 1))), own * np.reshape(light * bumps ** 3, (-1, 1)) + shine[:, None])
+        self.twig = twig
 
     def shoot(self, base, way, long, thick, depth):
         """A shoot with leaves on both sides by turns, and [depth] orders of side shoots."""
@@ -280,7 +345,12 @@ class Cluster:
             # In the picture, with its edges free.
             if rng.random() < 0.06 or abs(place[0]) > 0.43 * look["metres"] or place[1] > 0.93 * look["metres"]:
                 continue
-            self.leaf(place, way, rng.uniform(*look["long"]) * (0.7 if rng.random() < 0.18 else 1.0))
+            tip = place + way * look["long"][1]
+            if look.get("whole") and (abs(tip[0]) > 0.48 * look["metres"] or not 0.03 < tip[1] / look["metres"] < 0.98):
+                continue
+            (self.compound if "leaflets" in look else self.leaf)(place, way, rng.uniform(*look["long"]) * (0.7 if rng.random() < 0.18 else 1.0))
+        if "berries" in look:
+            self.berries()
         return self.picture()
 
     def picture(self):

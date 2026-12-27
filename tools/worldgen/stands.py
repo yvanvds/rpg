@@ -11,6 +11,8 @@ trees, whose crowns are the roof, then what grows between and below them. For ea
   stand together, with the odd one out;
 - where two stand too near each other, by the width of their crowns, only one stays, by a chance of their own.
 
+At the end some trees have ivy: they become another kind, which is the same tree with ivy up its trunk, and stay where they are.
+
 Everything is worked out from the place and the seed, for a whole forest at once: the same input gives the same trees,
 also when only a part of them is kept.
 """
@@ -33,7 +35,8 @@ SPECIES = os.path.join(HERE, "..", "..", "data", "trees")
 OF_TREES = ("edge", "light", "by_old")
 KIND = {"crown": None, "free": None, "size": None, "likes": {}}
 LAYER = {"id": None, "pitch": None, "share": None, "apart": None, "kinds": None, "stands": [60, 1.0], "glades": None, "groups": None, "kin": 0.0, "more": {}}
-FOREST = {"palette": None, "seed": None, "layers": None, "only": None}
+FOREST = {"palette": None, "seed": None, "layers": None, "only": None, "ivy": {}}
+IVY = {"on": None, "share": None, "groups": None, "more": {}}
 EDGE_OVER = 13.0  # metres round a place within which one looks for the edge of the wood
 EDGE = (0.93, 0.5)  # the share of it that is wood: where the edge begins, and where a place is wholly at the edge
 RAGGED = 0.16  # how much noise moves the borders of glades and groups, over so many metres each
@@ -81,6 +84,14 @@ def read_settings(grounds, forests, path=SETTINGS, species=SPECIES):
             unknown = set(layer["kinds"]) - set(settings["kinds"])
             if unknown:
                 raise SettingsError(f"forests.json: {name} has an unknown kind {', '.join(sorted(unknown))}")
+        if forest["ivy"]:
+            ivy = forest["ivy"] = filled(f"the ivy of {name}", forest["ivy"], IVY)
+            check_causes(f"the ivy of {name}", ivy["more"])
+            if ivy["groups"] is None or set(ivy["more"]) & set(OF_TREES[1:]):
+                raise SettingsError(f"forests.json: the ivy of {name} needs groups, and can't go by {' or '.join(OF_TREES[1:])}")
+            unknown = {*ivy["on"], *ivy["on"].values()} - set(settings["kinds"])
+            if unknown:
+                raise SettingsError(f"forests.json: the ivy of {name} has an unknown kind {', '.join(sorted(unknown))}")
     return settings
 
 
@@ -166,6 +177,7 @@ def grow(forest, kinds, land, may_stand):
             metres, part, strays = layer["groups"]
             share = share * np.maximum(smoothstep((noise("groups", metres) + ragged + _below(part)) / 0.12), strays)
 
+        # The parts of a forest (#424) come in here: times [share], and for each kind times its number in the layer's "kinds", by place.
         mine = [names.index(name) for name in layer["kinds"]]
         strength = np.empty((len(mine), len(x)))
         metres, strong = layer["stands"]
@@ -190,7 +202,21 @@ def grow(forest, kinds, land, may_stand):
             first, found = first[clear], found.only(clear)
         found = found.only(_apart(found, layer["apart"] * crown[found.kind] * found.size, free[found.kind] * found.size, first))
         standing = standing.and_also(found)
+    if forest.get("ivy") and len(standing):
+        _with_ivy(standing, forest["ivy"], names, land, forest["seed"])
     return standing
+
+
+def _with_ivy(trees, ivy, names, land, seed):
+    """Has some of [trees] become the kind with ivy, by where they stand."""
+    metres, part, strays = ivy["groups"]
+    share = ivy["share"] * np.maximum(smoothstep((fractal(trees.x, trees.z, seed, "ivy", metres, 2) + _below(part)) / 0.12), strays)
+    share = share * np.exp(sum(much * land.at(land.causes[name], trees.x, trees.z) for name, much in ivy["more"].items()))
+    has = chances(np.rint(trees.x * 100.0), np.rint(trees.z * 100.0), seed, 50) < share
+    becomes = np.arange(len(names))
+    for name, other in ivy["on"].items():
+        becomes[names.index(name)] = names.index(other)
+    trees.kind = np.where(has, becomes[trees.kind], trees.kind)
 
 
 def _below(part):

@@ -39,6 +39,11 @@ layout(push_constant, std430) uniform Kind {
 	// How many the lists have room for: those of a level of detail in 16 bits each, the shadows, all pictures, and theirs.
 	uint room;
 	uint room_far;
+	// Metres from the camera from which on it is gone, or 0 for one that is always there; and nothing.
+	float gone;
+	float none_0;
+	float none_1;
+	float none_2;
 } kind;
 
 struct Tree {
@@ -109,6 +114,15 @@ void main() {
 	vec4 stands = trees[i];
 	vec4 looks = trees[i + 1u];
 	vec4 leaves = trees[i + 2u];
+	if (kind.gone > 0.0) {
+		// What is small shrinks away before it is a speck, each at a distance of its own.
+		float gone = kind.gone * mix(0.7, 1.0, looks.w);
+		float stays = 1.0 - smoothstep(0.75 * gone, gone, distance(stands.xyz, field.eye.xyz));
+		if (stays <= 0.05) {
+			return;
+		}
+		looks.xy *= stays;
+	}
 	float high = kind.high * looks.y;
 	float reach = kind.reach * max(looks.x, looks.y);
 	vec3 middle = stands.xyz + vec3(0.0, 0.5 * high, 0.0);
