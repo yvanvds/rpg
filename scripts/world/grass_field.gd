@@ -145,7 +145,8 @@ func grow_under(trees: TreeField, layout := {}, caves: Array = []) -> void:
 			map.kept_free_round.append(Vector3(place.at[0], place.at[1], place.radius))
 	for cave: Dictionary in caves:
 		map.kept_free_round.append(Vector3(cave.mouth[0], cave.mouth[1], BEFORE_CAVE))
-	plants.cover(trees.canopy, trees.canopy_lies)
+	map.parts = trees.parts
+	plants.cover(trees.canopy, trees.canopy_lies, trees.parts)
 	_set_quality()
 
 

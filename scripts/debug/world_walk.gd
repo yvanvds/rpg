@@ -29,7 +29,7 @@ const GRASS := &"world_walk_grass"
 const WIND := &"world_walk_wind"
 ## The scene's own actions, which it adds to the Input Map while it runs.
 const KEYS := {FLY: KEY_F, PLACES: KEY_P, GRASS: KEY_G, WIND: KEY_V}
-const BUILD_COMMANDS := "tools/worldgen/build_ground.py\ntools/worldgen/build_regions.py\ntools/worldgen/build_water.py\ntools/worldgen/build_trees.py"
+const BUILD_COMMANDS := "tools/worldgen/build_ground.py\ntools/worldgen/build_trees.py\ntools/worldgen/build_regions.py\ntools/worldgen/build_water.py"
 ## The rings of the ground's mesh, enough to see across the whole continent.
 const GROUND_LODS := 7
 const SEE := 30000.0
@@ -122,7 +122,7 @@ func _ready() -> void:
 				% [ProjectSettings.globalize_path(world), BUILD_COMMANDS]
 	elif problem.is_empty() and not BuiltRegions.problem_of(facts).is_empty():
 		problem = "The regions of the continent in %s are of another version: %s. Paint them again from the project's folder, which takes half a minute, and start again:\n\n%s" \
-				% [ProjectSettings.globalize_path(world), BuiltRegions.problem_of(facts), BUILD_COMMANDS.split("\n")[1]]
+				% [ProjectSettings.globalize_path(world), BuiltRegions.problem_of(facts), BUILD_COMMANDS.split("\n")[2]]
 	if problem.is_empty():
 		_read_places()
 		if start.is_empty():

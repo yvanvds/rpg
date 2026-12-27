@@ -130,13 +130,17 @@ layout(set = 0, binding = 5, std140) uniform Strewn {
 #ifdef OF_PLANTS
 // A kind of plant, as PlantField.numbers() fills them. The colours are linear.
 struct Plant {
-	vec4 amount;  // How many stand on a square metre of a patch, the share of them elsewhere, above which noise those patches are, and which field of that.
 	vec4 size;    // The smallest and the largest, against its mesh; how large its patches are, 0 to 1; and its grid.
-	vec4 roof;    // The least and the most of the sky that the crowns over it cover, and those of the wood round it.
 	vec4 causes;  // How much more there is where it is damp, and how steep it can be; how much its flowers differ; its first mesh.
-	vec4 one;     // What its colour is times, and
-	vec4 other;   // what it goes over into.
+	vec4 one;     // What its colour is times, and which field of noise its patches go by.
+	vec4 other;   // What that colour goes over into.
 };
+// The same plant in one part of a forest, or where there is none.
+struct Here {
+	vec4 amount;  // How many stand on a square metre of a patch, the share of them elsewhere, above which noise those patches are, and how many times larger they are.
+	vec4 roof;    // The least and the most of the sky that the crowns over it cover, and those of the wood round it.
+};
+const int PLANTS = 8;
 const int SHAPES = 16;
 layout(set = 0, binding = 5, std140) uniform Undergrowth {
 	// How many times its size away a plant is gone, and has the lighter mesh; how many there are.
@@ -149,14 +153,17 @@ layout(set = 0, binding = 5, std140) uniform Undergrowth {
 	vec4 shapes[SHAPES];
 	// Of each ground how much of all this grows on it.
 	vec4 on_ground[32];
-	Plant plants[8];
+	// Of each part all plants, and first of no part.
+	Here in_part[32 * PLANTS];
+	Plant plants[PLANTS];
 } undergrowth;
 
 // How much of the sky the crowns of the trees cover (TreeField.canopy).
 layout(set = 0, binding = 8) uniform sampler2D roof;
 #endif
 #ifndef OF_GRASS
-// Where something may lie, how many stones the ground has there, and where something may grow in the woods (GrassMap.gathers).
+// Where something may lie, how many stones the ground has there, where something may grow in the woods, and the number of the
+// part of a forest, which is not to be mixed (GrassMap.gathers).
 layout(set = 0, binding = 7) uniform sampler2D gathers;
 #endif
 
@@ -808,6 +815,8 @@ void plant(int shape, Lying it) {
 	}
 }
 
+// Metres from a plant up to which the place lies whose part of the forest it goes by.
+const float BORDER = 11.0;
 // So many times its size away a plant begins to have fewer beside it, down to this share.
 const float THINS = 30.0;
 const float FEWEST = 0.4;
@@ -861,24 +870,29 @@ void main() {
 	vec2 rises = lies_on.xy;
 	float steep = length(rises);
 	mat4 fields = fields_of(n);
+	// The part of the forest that it goes by, some metres away by chance: so they go over into each other.
+	vec4 chance5 = random(cell, 304 + 10 * grid.level);
+	vec2 near_by = place + BORDER * sqrt(chance5.x) * vec2(cos(TAU * chance5.y), sin(TAU * chance5.y));
+	int part = int(255.0 * texelFetch(gathers, texel(ivec2(floor(near_by / field.more.z + 0.5))), 0).w + 0.5);
 
 	// Which of the plants of that grid stands here, if any.
 	float left = chance.z;
 	Plant kind;
+	Here here;
 	bool found = false;
 	for (int i = 0; i < int(undergrowth.reaches.w); i++) {
 		kind = undergrowth.plants[i];
-		if (int(kind.size.w) != grid.level || steep > kind.causes.y) {
+		here = undergrowth.in_part[part * PLANTS + i];
+		if (int(kind.size.w) != grid.level || here.amount.x <= 0.0 || steep > kind.causes.y) {
 			continue;
 		}
 		// In groups of a few metres, or in drifts of tens of metres.
-		vec4 mine = vec4(equal(ivec4(int(kind.amount.w)), ivec4(0, 1, 2, 3)));
+		vec4 mine = vec4(equal(ivec4(int(kind.one.w)), ivec4(0, 1, 2, 3)));
 		vec4 sizes = mix(vec4(0.45, 0.72, 0.45, 0.28), vec4(0.2, 0.42, 0.75, 0.48), kind.size.z);
-		float there = dot(mine, fields * sizes) + kind.causes.x * moist - kind.amount.z;
-		float much = mix(kind.amount.y, 1.0, smoothstep(-0.2, 0.35, there));
-		much *= between(over, kind.roof.xy, 0.12) * between(wood, kind.roof.zw, 0.08);
-		// The parts of a forest (#424) come in here: times how much of this kind there is in the part, down to none.
-		left -= kind.amount.x * undergrowth.about.z * grid.pitch * grid.pitch * much * open * (1.0 - smoothstep(0.75 * kind.causes.y, kind.causes.y, steep));
+		float there = dot(mine, fields * sizes) + kind.causes.x * moist - here.amount.z;
+		float much = mix(here.amount.y, 1.0, smoothstep(-0.2, 0.35, there));
+		much *= between(over, here.roof.xy, 0.12) * between(wood, here.roof.zw, 0.08);
+		left -= here.amount.x * undergrowth.about.z * grid.pitch * grid.pitch * much * open * (1.0 - smoothstep(0.75 * kind.causes.y, kind.causes.y, steep));
 		if (left < 0.0) {
 			found = true;
 			// Those in the middle of a group are the largest.
@@ -891,7 +905,7 @@ void main() {
 	}
 
 	int shape = int(kind.causes.w);
-	float size = mix(kind.size.x, kind.size.y, pow(chance2.x, 1.3));
+	float size = mix(kind.size.x, kind.size.y, pow(chance2.x, 1.3)) * here.amount.w;
 	float large = size * undergrowth.shapes[shape].x;
 	vec3 root = vec3(place.x, lies_on.z, place.y);
 	float away = distance(root, field.eye.xyz);

@@ -17,9 +17,9 @@ Nearly all of it is still to be made.
 - **Flowers and other plants are chosen for colour and variety**, real or invented, whatever the season. Most invented ones are not special.
 - **Each region has its own handful** of flowers and plants, not all of them everywhere. Which ones is chosen in #416, except where the lists
   below give a place.
-
-**How the Elderwood's plants are spread is provisional.** The owner saw the first of them on 2026-12-27: "it looks totally random, making the
-entire forest look the same". #424 divides the forest into parts with a character of their own.
+- **A forest has parts, each with a character of its own** (#424). When the first plants followed one rule in the whole Elderwood, the owner found on
+  2026-12-27 that "it looks totally random, making the entire forest look the same". What is missing in a part matters as much as what grows there.
+  The parts of the Elderwood are [below](#the-parts-of-the-elderwood); the other forests get theirs with their trees (#410 to #413).
 
 ## The state of a kind
 
@@ -58,11 +58,29 @@ eye, on the oak; the other forests' are a first guess, for the issue that makes 
 
 | Forest | Mostly | Among them | Rare | Main colours | Less natural ones | State |
 |---|---|---|---|---|---|---|
-| Elderwood | oak, beech | birch, hazel, rowan | emberroot, palewood | gold, copper, some green | crimson, plum | **made** (#408): oak, beech, birch and hazel stand all over it, with young ones, bushes and flowers below them (#409); rowan, emberroot and palewood planned (#410) |
+| Elderwood | oak, beech | birch, hazel, rowan | emberroot, palewood | gold, copper, some green | crimson, plum | **made** (#408): oak, beech, birch and hazel, with young ones, bushes and flowers below them (#409), in [parts](#the-parts-of-the-elderwood) (#424); rowan, emberroot and palewood planned (#410) |
 | Brookwood | beech, hazel | oak, birch | | yellow, orange | rose | planned (#410) |
 | Gloamwood | giants, alder | duskleaf, willow | bellwillow | deep green, teal | blue, violet | planned (#412) |
 | Northfirs | fir, larch | pine, birch | wintermother | dark fir green, golden larches | ice-blue firs | planned (#411) |
 | Southwood | oak | pine, beech | lantern oak | russet, olive | wine red, magenta | planned (#413) |
+
+### The parts of the Elderwood
+
+**Decided with the owner on 2026-12-27, and made in #424.** One walks through several of them in ten minutes. How they work, and the map, is in
+[The parts of a forest](world-building.md#the-parts-of-a-forest); their settings are in [`forests.json`](../../data/world/forests.json).
+
+| Part | Trees | Below them | Where | Share |
+|---|---|---|---|---|
+| Beech halls | tall beeches, wide apart, dark | almost bare: fallen leaves, some duskbell | north slopes | 23 % |
+| Fern oakwood | old oaks with ivy | ferns up to the waist, hardly any flowers | gentle, somewhat damp ground | 21 % |
+| Bluebell wood | lighter: oak and birch | one blue carpet, little else | level, drier ground | 14 % |
+| Hazel thicket | hazel, few large trees | dense and narrow, with primroses | towards the edges, and round Hazelwick | 13 % |
+| Birch heights | birches | grass and foxgloves, very light | ridges and knolls | 12 % |
+| Wet hollows | sparse: broad oaks and birches | nettles, large ferns, elder, moss | along brooks, in damp hollows | 8 % |
+| Bramble wilderness | young trees | bramble with nettles between it: one has to find a way through | here and there, away from the roads | 5 % |
+| The ancient heart | huge old broad oaks | moss and ferns, quiet | by hand: round Hollowheart and the Old Grove | 3 % |
+
+Glades come in #423, and dead wood and boulders in #400: both can go by the part a place is in.
 
 ## Trees
 
@@ -72,7 +90,7 @@ eye, on the oak; the other forests' are a first guess, for the issue that makes 
 |---|---|---|
 | Oak: a sapling, young, broad, old and hollow | Elderwood, Southwood, Brookwood | **made** (#92, #407) and **placed** in the Elderwood (#408, below), with `tools/generate_trees.gd` from `oak_young`, `oak`, `oak_tall`, `oak_broad` and `oak_hollow` in `data/trees/`; leaves from the scan LeafSet016. All approved, the hollow one last (2026-12-27). `oak_sapling`, to walk through, is **made** and **placed** too (#409, approved) |
 | Beech | Elderwood, Brookwood, Southwood | **made** (#407, approved) and **placed** there too, in the same way: `beech_young`, `beech_tall`, `beech_old`; leaves and bark from scans. `beech_sapling` as the oak's (#409, approved) |
-| Birch | wood edges, the north coast (Skerry Lights), high ground; among the trees of the Elderwood, the Brookwood and the Northfirs | **made** (#407, approved) and **placed** there too, mostly at the edges and in the light, in the same way: `birch_young`, `birch`, `birch_old`; leaves and bark from scans. `birch_sapling` as the oak's (#409, approved) |
+| Birch | wood edges, the north coast (Skerry Lights), high ground; among the trees of the Elderwood, the Brookwood and the Northfirs | **made** (#407, approved) and **placed** there too, mostly on the heights and in the light parts, in the same way: `birch_young`, `birch`, `birch_old`; leaves and bark from scans. `birch_sapling` as the oak's (#409, approved) |
 | Hazel | Hazelwick; under other trees in the Elderwood and the Brookwood | **made** (#407, approved) and **placed** there too, in groups, in the same way: `hazel_young`, `hazel`, `hazel_old`; leaves and bark from scans |
 | Willow, alder | rivers, the Moss Fens, the Gloamwood; osiers at Withybridge | planned (#412, #414) |
 | Fir, larch, pine | Northfirs, mountains; pine also on the coast and in the Southwood | planned (#411) |
@@ -103,7 +121,7 @@ eye, on the oak; the other forests' are a first guess, for the issue that makes 
 
 | Bush | State |
 |---|---|
-| Bramble | **made** (#409, approved) and **placed** in the Elderwood, more where it is light, with `tools/generate_trees.gd` from `bramble` and `bramble_large`; blackberries among leaves from the scan LeafSet001. In the open land planned (#416) |
+| Bramble | **made** (#409, approved) and **placed** in the Elderwood, nearly all in the bramble wilderness, with `tools/generate_trees.gd` from `bramble` and `bramble_large`; blackberries among leaves from the scan LeafSet001. In the open land planned (#416) |
 | Hawthorn | the same: `hawthorn`, with red haws; leaves from LeafSet016 |
 | Elder | the same: `elder`, with black umbels, mostly where it is damp; leaves from LeafSet001 |
 | Berry bushes | a sample, `berry_bush`, is a draft (#92), made with `tools/generate_trees.gd`; the one to gather from is #333. The bramble, the elder and the hawthorn have berries to look at (#409) |
@@ -134,7 +152,7 @@ All in the Ochre Waste.
 | Flower | Places already decided | State |
 |---|---|---|
 | Poppies | Poppy Ring | planned (#416) |
-| Bluebells | | **made** (#409, approved) and **placed** in the Elderwood, in drifts: `bluebell` of `tools/generate_plants.gd` |
+| Bluebells | | **made** (#409, approved) and **placed** in the Elderwood, as the carpet of the bluebell wood: `bluebell` of `tools/generate_plants.gd` |
 | Primroses | | the same, in glades: `primrose`; leaves from the scan LeafSet020 |
 | Foxgloves | as high as a man in Thimble Dell | the same, where it is light: `foxglove`, up to 1.6 m; leaves from LeafSet003. Those of Thimble Dell planned (#410) |
 | Irises | banks | planned (#416, #418) |

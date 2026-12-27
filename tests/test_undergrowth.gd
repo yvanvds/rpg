@@ -16,6 +16,7 @@ const WALL := Vector2(228.0, 240.0)
 const HAMLET := Vector3(200.0, 200.0, 18.0)
 const TOWN: Array[Vector2] = [Vector2(110, 215), Vector2(140, 215), Vector2(140, 245), Vector2(110, 245)]
 const GLADE := Vector3(130.0, 130.0, 24.0)
+const PART_Z := 90.0
 
 var _terrain: Terrain3D
 var _water: WaterLevel
@@ -87,8 +88,18 @@ func _data() -> Dictionary:
 	return {"plants": plants, "grounds": {"leaf_wood": 1.0}}
 
 
+## A forest of two parts on this ground: ferns north of [constant PART_Z], and south of it primroses, large ones.
+func _parts() -> ForestParts:
+	var numbers := PackedByteArray()
+	for z in 65:
+		for x in 65:
+			numbers.append(1 if z * 4.0 < PART_Z else 2)
+	return ForestParts.of({"parts": [{"forest": "wood", "id": "ferny"}, {"forest": "wood", "id": "flowery"}],
+			"part_maps": [{"x": 0, "z": 0, "cell": 4, "count": 65}]}, numbers)
+
+
 ## A field whose camera looks down on [param place].
-func _field(place: Vector2, random_seed := 1) -> GrassField:
+func _field(place: Vector2, random_seed := 1, parts: ForestParts = null) -> GrassField:
 	var camera := Camera3D.new()
 	camera.fov = 90.0
 	add_child_autofree(camera)
@@ -98,10 +109,13 @@ func _field(place: Vector2, random_seed := 1) -> GrassField:
 	var field := GrassField.new()
 	add_child_autofree(field)
 	field.plants.data = _data()
+	field.plants.forests = {"forests": {"wood": {"parts": {"ferny": {"plants": {"fern": {"over": [0.0, 1.0]}}},
+			"flowery": {"plants": {"primrose": {"each": 0.4, "over": [0.0, 1.0], "larger": 2.0}}}}}}}
 	field.begin(_terrain, _water, camera, random_seed)
 	var trees := TreeField.new()
 	trees.canopy = _roof
 	trees.canopy_lies = Vector4(0, 0, 1.0 / 256.0, 1.0 / 256.0)
+	trees.parts = parts
 	field.grow_under(trees, {"settlements": [{"id": "hamlet", "at": [HAMLET.x, HAMLET.y], "radius": HAMLET.z},
 			{"id": "town", "outline": TOWN.map(func(corner: Vector2) -> Array: return [corner.x, corner.y])},
 			{"id": "halls", "at": [130, 90], "radius": 60, "underground": true}]})
@@ -131,6 +145,15 @@ func test_the_data_is_all_right() -> void:
 	assert_eq(PlantField.problems(_data()), PackedStringArray())
 
 
+## Those of the parts of the forests, which tools/worldgen/build_trees.py does not look at.
+func test_the_plants_of_the_parts_are_all_right() -> void:
+	assert_eq(PlantField.problems(PlantField.read(), GroundMix.read(), ForestParts.read()), PackedStringArray())
+	var wrong := {"forests": {"wood": {"parts": {"halls": {"plants": {"triffid": {}, "fern": {"each": 1.2}, "bluebell": {"colour": 1}}}}}}}
+	var problems := PlantField.problems(PlantField.read(), GroundMix.read(), wrong)
+	for part: String in ["there is no plant triffid in halls of wood", "one every 1.00 m in halls of wood", "unknown setting: colour"]:
+		assert_true(Array(problems).any(func(problem: String) -> bool: return problem.contains(part)), "%s: %s" % [part, problems])
+
+
 func test_what_is_wrong_with_the_data_is_said() -> void:
 	var problems := PlantField.problems({"grounds": {"moor": 1.0}, "plants": {"triffid": {"each": 40, "size": [1], "colour": 1}}})
 	for part: String in ["no such ground: moor", "plant triffid has no mesh", "unknown setting: colour", "needs 2 numbers for size",
@@ -143,13 +166,16 @@ func test_the_shader_takes_the_plants_as_they_are_given() -> void:
 	assert_eq(file.get_spirv(&"plants").compile_error_compute, "")
 	var code := FileAccess.get_file_as_string("res://scenes/world/grass_tufts.glsl")
 	var each := code.get_slice("struct Plant {", 1).get_slice("};", 0).count("\tvec4 ")
-	assert_string_contains(code, "Plant plants[%d];" % PlantField.MAX_PLANTS)
+	assert_string_contains(code, "const int PLANTS = %d;" % PlantField.MAX_PLANTS)
+	assert_string_contains(code, "Here in_part[%d * PLANTS];" % PlantField.MAX_PARTS)
+	var each_part := code.get_slice("struct Here {", 1).get_slice("};", 0).count("\tvec4 ")
 	assert_string_contains(code, "const int SHAPES = %d;" % (2 * PlantField.MAX_PLANTS))
 	assert_string_contains(code, "vec4 on_ground[%d];" % PlantField.MAX_GROUNDS)
 	assert_gte(PlantField.MAX_GROUNDS, GroundMix.read().painted.size())
 	var sizes := PackedFloat32Array()
 	sizes.resize(2 * PlantField.MAX_PLANTS)
-	assert_eq(PlantField.numbers("medium", sizes, Vector4.ZERO).size(), 16 * (3 + 2 * PlantField.MAX_PLANTS + PlantField.MAX_GROUNDS + each * PlantField.MAX_PLANTS))
+	assert_eq(PlantField.numbers("medium", sizes, Vector4.ZERO).size(), 16 * (3 + 2 * PlantField.MAX_PLANTS + PlantField.MAX_GROUNDS
+			+ (each + each_part * PlantField.MAX_PARTS) * PlantField.MAX_PLANTS))
 
 
 ## As the map has it, which the GPU goes by.
@@ -233,6 +259,37 @@ func test_an_opening_in_the_roof_has_what_likes_the_light() -> void:
 	assert_gt(counts.primrose, 20)
 	assert_gt(counts["fern in the wood"], 20)
 	assert_eq(counts["primrose in the wood"], 0)
+
+
+## As data/world/forests.json has it (#424): only what the part names, and it can say how many, how large and how much light.
+func test_in_a_part_only_that_grows_which_it_names() -> void:
+	var map := _field(Vector2(128, 90), 1, _parts()).map
+	assert_eq(map.gathers[GrassMap.texel(Vector2i(60, 30)) + 3], 1)
+	assert_eq(map.gathers[GrassMap.texel(Vector2i(60, 60)) + 3], 2)
+	if _has_no_gpu():
+		return
+	var sizes := {}
+	var found := {}
+	for side: String in ["north", "south", "without parts"]:
+		var has_parts := side != "without parts"
+		# They go over into each other over some 11 m.
+		var field := _field(Vector2(140, PART_Z + (-28.0 if side == "north" else 28.0)), 1, _parts() if has_parts else null)
+		await wait_process_frames(4)
+		var drawn := field.plants.drawn()
+		for mesh in drawn.size():
+			var id: String = field.plants.ids()[mesh / 2]
+			for stands: Transform3D in drawn[mesh]:
+				if absf(stands.origin.z - PART_Z) < 12.0:
+					continue
+				found.get_or_add(side, {})[id] = found[side].get(id, 0) + 1
+				if id == "primrose":
+					sizes.get_or_add(has_parts, []).append(stands.basis.get_scale().y)
+		field.free()
+	assert_eq(found.get("north", {}).keys(), ["fern"], "%s" % found)
+	assert_eq(found.get("south", {}).keys(), ["primrose"], "%s" % found)
+	assert_gt(found.south.primrose, 50, "under the trees too, as the part says")
+	assert_eq(found.get("without parts", {}).size(), PlantField.MAX_PLANTS, "%s" % found)
+	assert_gt(sizes[true].max(), 1.6 * sizes[false].max(), "and larger")
 
 
 func test_the_same_plants_stand_there_whenever_one_comes_back() -> void:

@@ -1,7 +1,7 @@
 extends GutTest
 ## The trees of the forests (#408; docs/design/world-building.md, "The trees"): tools/worldgen/build_trees.py gives the same
-## trees each time, places none on a road, in water, in a settlement, at the mouth of a cave or on a steep wall, and says what is
-## wrong with its settings. On a wood of a kilometre that this test makes, never on the continent. It needs the virtual
+## trees each time, places none on a road, in water, in a settlement, at the mouth of a cave or on a steep wall, lays out the parts of a
+## forest (#424) and goes by them, and says what is wrong with its settings. On a wood of a kilometre that this test makes, never on the continent. It needs the virtual
 ## environment of "The detailed ground"; without it (CI has none) its tests are pending.
 
 const BUILD := "res://tools/worldgen/build_trees.py"
@@ -21,6 +21,8 @@ const WALL := Vector2(180, 205)
 const HAMLET := Vector3(-120, 220, 55)
 const TOWN: Array[Vector2] = [Vector2(20, 120), Vector2(120, 140), Vector2(90, 260), Vector2(10, 230)]
 const MOUTH := Vector2(-300, 330)
+## The part of the wood that is placed by hand: x, z and how far it reaches. It is smaller than a piece of the others may be.
+const HEART := Vector3(-60, 20, 75)
 ## Makes the world in the folder argv[2], by the places in the file argv[3]: a lake, a river, a brook and a road through a wood, and a steep wall in it.
 const MAKE := """
 import json, os, sys
@@ -129,11 +131,11 @@ func _has_world() -> bool:
 
 
 ## Places the trees by [param forests]: [exit code, what it printed].
-func _build(forests: Dictionary, jobs := 2) -> Array:
+func _build(forests: Dictionary, jobs := 2, more: Array[String] = []) -> Array:
 	_write("forests.json", forests)
 	var output := []
 	var code := OS.execute("python3", PackedStringArray(["-B", ProjectSettings.globalize_path(BUILD), "--world", _scratch("world"), "--layout", _scratch("layout.json"),
-			"--caves", _scratch("caves.json"), "--forests", _scratch("forests.json"), "--jobs", str(jobs), "--godot", OS.get_executable_path()]), output, true)
+			"--caves", _scratch("caves.json"), "--forests", _scratch("forests.json"), "--jobs", str(jobs), "--godot", OS.get_executable_path()] + more), output, true)
 	return [code, "".join(output)]
 
 
@@ -275,6 +277,131 @@ func test_some_trees_have_ivy_where_they_stood_without() -> void:
 	assert_gt(counts.get("oak_tall", 0), 50, "but not all oaks have it")
 
 
+## The wood in two parts that share it, and one placed by hand (#424).
+func _in_parts() -> Dictionary:
+	var forests := _forests()
+	forests.forests.wood.layers.append({"id": "briars", "pitch": 1.5, "share": 0.95, "apart": 0.8, "kinds": {"bramble": 1.0}, "groups": [20, 0.0, 0.0]})
+	forests.kinds["bramble"] = {"crown": 1.1, "free": 1.25, "size": [0.75, 1.2]}
+	forests.forests.wood["parts"] = {
+		"halls": {"share": 0.6, "likes": {"by_road": -2.0}, "layers": {"old": {"kinds": {"oak_tall": 1.0}}},
+			"ground": {"favours": {"leaf_wood": 2.0, "grassland": -4.0}}},
+		"thicket": {"share": 0.4, "layers": {"young": {"kinds": {"hazel": 1.0}}, "briars": {"groups": [1.0, 1.0]}},
+			"ground": {"favours": {"grassland": 9.0}}, "bears": {"grassland": 1.0}},
+		"heart": {"at": [[HEART.x, HEART.y, HEART.z]], "layers": {"old": {"larger": 1.4, "kinds": {"oak_tall": 1.0}}}},
+	}
+	return forests
+
+
+func test_a_forest_has_parts_and_what_one_leaves_out_does_not_grow_in_it() -> void:
+	if not _has_world():
+		return
+	var built := _build(_in_parts())
+	assert_eq(built[0], 0, built[1])
+	if built[0] != 0:
+		return
+	var read := func(file: String) -> PackedByteArray: return FileAccess.get_file_as_bytes(_scratch("world").path_join(file))
+	var parts: PackedByteArray = read.call("trees/parts.bin")
+	var trees: PackedByteArray = read.call("trees/trees.bin")
+	assert_true(FileAccess.file_exists(_scratch("world/parts/wood.jpg")), "a map to look at")
+	var field := _trees()
+	assert_eq(field.parts.at(Vector3(HEART.x, 0, HEART.y)), "heart", "the one that was placed by hand")
+	assert_eq(field.parts.at(Vector3(508, 0, 0)), "", "none far outside the wood")
+	assert_eq(field.parts.forest_of(1), "wood")
+	_check_the_parts_are_places(field)
+
+	var of_part := {"halls": ["oak_tall"], "thicket": ["hazel", "bramble"], "heart": ["oak_tall"]}
+	var found := {}
+	var nearest := INF
+	for tree in field.count():
+		var stands := field.transform_of(tree)
+		var part := _middle_of(field.parts, stands.origin)
+		if part.is_empty():
+			continue
+		var kind := field.kind_of(tree)
+		found.get_or_add(part, {})[kind] = found[part].get(kind, 0) + 1
+		if part == "heart":
+			assert_gt(stands.basis.get_scale().x, 1.2, "larger ones than elsewhere")
+		elif kind == "bramble":
+			for other in field.near(stands.origin, 2.6, "bramble"):
+				if other != tree:
+					var sizes := stands.basis.get_scale().x + field.transform_of(other).basis.get_scale().x
+					nearest = minf(nearest, field.transform_of(other).origin.distance_to(stands.origin) - 1.25 * sizes)
+	for part: String in of_part:
+		var kinds: Array = found.get(part, {}).keys()
+		kinds.sort()
+		of_part[part].sort()
+		assert_eq(kinds, of_part[part], "only what the %s names: %s" % [part, found.get(part)])
+	assert_gt(found.thicket.bramble, 1000, "thick with brambles")
+	assert_between(nearest, -0.1, 0.5, "but between any two one gets through")
+
+	assert_eq(_build(_in_parts(), 1)[0], 0)
+	assert_true(read.call("trees/parts.bin") == parts and read.call("trees/trees.bin") == trees, "the same seed gives the same parts and trees")
+	_check_the_ground_goes_by_them()
+	var other := _in_parts()
+	other.forests.wood.seed = 6
+	assert_eq(_build(other)[0], 0)
+	assert_true(read.call("trees/parts.bin") != parts, "another seed gives others")
+	OS.execute("rm", PackedStringArray(["-r", _scratch("world/trees")]))
+	built = _build(_in_parts(), 2, ["--only-parts"])
+	assert_eq(built[0], 0, built[1])
+	assert_true(FileAccess.file_exists(_scratch("world/parts/parts.json")), "the parts alone")
+	assert_false(DirAccess.dir_exists_absolute(_scratch("world/trees")))
+	# For the other tests there are none.
+	assert_eq(_build(_forests())[0], 0)
+	assert_eq(_trees().parts.count(), 0)
+
+
+## The id of the part at [param place], if it is the same all round it; or "".
+func _middle_of(parts: ForestParts, place: Vector3) -> String:
+	var part := parts.number_at(place.x, place.z)
+	for i in 16:
+		var at := place + Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 16.0) * 15.0
+		var nearer := place.lerp(at, 0.5)
+		if parts.number_at(at.x, at.z) != part or parts.number_at(nearer.x, nearer.z) != part:
+			return ""
+	return parts.id_of(part)
+
+
+## No confetti: each has about the share of the wood that it was given, in pieces that are places.
+func _check_the_parts_are_places(field: TreeField) -> void:
+	var counts := {}
+	var changes := 0
+	for z in range(-440, 441, 8):
+		var last := -1
+		for x in range(-440, 321, 8):
+			var number := field.parts.number_at(x, z)
+			var id := field.parts.id_of(number)
+			counts[id] = counts.get(id, 0) + 1
+			changes += int(number != last)
+			last = number
+	assert_between(counts.halls / float(counts.halls + counts.thicket), 0.5, 0.7, "%s" % counts)
+	assert_lt(changes / 111.0, 6.0, "on a line of 760 m")
+
+
+## What build_regions.py paints with the parts, and without them.
+func _check_the_ground_goes_by_them() -> void:
+	var output := []
+	OS.execute(_python(), PackedStringArray(["-B", "-c", "\n".join(PackedStringArray([
+		"import json, sys; sys.path.insert(0, sys.argv[1])",
+		"import numpy as np, build_regions, grids, paint, tiles",
+		"build_regions._tiles = tiles.Tiles.built(sys.argv[2] + '/ground')[0]",
+		"found = {}",
+		"for with_parts in (True, False):",
+		"    painter = paint.Painter(sys.argv[2], with_parts=with_parts); parts = painter.parts or parts",
+		"    grid = grids.Grid(-448.0, -448.0, 2.0, 300); x, z = grid.places()",
+		"    control = painter.paint(grid, build_regions.ground_at(grid.grown(painter.margin)))[0]",
+		"    for name in ('halls', 'thicket'):",
+		"        here = parts.at('wood', x, z) == parts.number('wood', name)",
+		"        found[f'{name} {with_parts}'] = float((control[here] >> np.uint32(27) == paint.NUMBER['grassland']).mean())",
+		"print(json.dumps(found))"])), ProjectSettings.globalize_path("res://tools/worldgen"), _scratch("world")]), output, true)
+	var grass: Variant = JSON.parse_string("".join(output).strip_edges())
+	assert_true(grass is Dictionary, "".join(output))
+	if grass is Dictionary:
+		assert_gt(grass["thicket True"], 0.6, "%s" % grass)
+		assert_lt(grass["halls True"], 0.02)
+		assert_lt(grass["thicket False"], 0.5, "and without the parts it is as ever")
+
+
 func test_what_is_wrong_with_the_settings_is_said() -> void:
 	if not _has_world():
 		return
@@ -286,6 +413,10 @@ func test_what_is_wrong_with_the_settings_is_said() -> void:
 		"goes by an unknown moon": func(forests: Dictionary) -> void: forests.kinds.birch.likes["moon"] = 1.0,
 		"the ivy of wood has an unknown kind vine": func(forests: Dictionary) -> void:
 			forests.forests.wood["ivy"] = {"on": {"oak_tall": "vine"}, "share": 0.5, "groups": [60, 0.4, 0.05]},
+		"the part halls of wood goes by an unknown moon": func(forests: Dictionary) -> void: forests.forests.wood["parts"] = {"halls": {"share": 1.0, "likes": {"moon": 1.0}}},
+		"the part halls of wood has an unknown layer middle": func(forests: Dictionary) -> void: forests.forests.wood["parts"] = {"halls": {"share": 1.0, "layers": {"middle": {}}}},
+		"the part halls of wood has an unknown lava": func(forests: Dictionary) -> void: forests.forests.wood["parts"] = {"halls": {"share": 1.0, "ground": {"favours": {"lava": 1.0}}}},
+		"the part halls of wood needs a share, or a place": func(forests: Dictionary) -> void: forests.forests.wood["parts"] = {"halls": {}},
 		"needs pitch": func(forests: Dictionary) -> void: forests.forests.wood.layers[0].erase("pitch"),
 	}
 	for part: String in wrong:

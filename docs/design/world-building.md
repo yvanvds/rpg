@@ -709,7 +709,7 @@ Frostspine, 4.0 and 2.0 (with steeper short slopes, `SHORT`) left 36 % of it und
 ### The ground's regions
 
 ```sh
-tools/worldgen/build_regions.py                       # after build_ground.py: about 100 s, with other work on 6 to 9 cores
+tools/worldgen/build_regions.py                       # after build_ground.py and build_trees.py: about 100 s, with other work on 6 to 9 cores
 godot --headless -s tools/worldgen/check_regions.gd   # is it right? 5 s
 ```
 
@@ -805,6 +805,8 @@ What a cause can do, with a number that may be below 0:
   (`wet`, `loose` and `stones` of [a layer](#how-a-ground-is-mixed)).
 - **`rock`, `snow`, `firs`**: metres by which it lowers the line above which those begin; **`steep`**: by how many
   degrees a slope has to be steeper to be rock.
+
+[The parts of a forest](#the-parts-of-a-forest) do the same as a cause, each where it lies (#424).
 
 `biomes` in the same file gives each biome its `cover`, the `patches` of other grounds in it (the lower the number,
 the fewer) and how `damp` it is.
@@ -1380,15 +1382,16 @@ under `xvfb-run`, without `--headless`. `tools/render_grounds.gd` [takes the pic
 
 ### The trees
 
-Since #408 trees stand on the continent, placed by data: **231,000 in the Elderwood**. They were made in one piece first, some 500 × 500 m round the path from
+Since #408 trees stand on the continent, placed by data: **214,000 in the Elderwood**, and 101,000 bushes and saplings below them. They were made in one piece first, some 500 × 500 m round the path from
 Mossbrook to the Old Grove, and the owner approved that on 2026-12-27 (dense enough, the mix and the groups right, good from afar, and then the shade by day and at dusk) and
-asked for the rest in the same way. For such a first piece of the next forest, give it `"only"` in the data: the outline of the piece.
+asked for the rest in the same way. Since #424 they go by [the parts of the forest](#the-parts-of-a-forest). For such a first piece of the next forest, give it `"only"` in the data: the outline of the piece.
 
 ```sh
-tools/worldgen/build_trees.py    # after build_ground.py: about 50 s for the Elderwood (2026-12-27, with other work going on)
+tools/worldgen/build_trees.py    # after build_ground.py: 65 to 100 s for the Elderwood (2026-12-27, with other work going on)
+tools/worldgen/build_regions.py  # and then this, when its parts are new: the ground is painted by them
 ```
 
-It writes `world_build/trees/`, which is output, as the ground is. After another ground, run it again: the walk says so when the trees are of an earlier one.
+It writes `world_build/trees/` and [`world_build/parts/`](#the-parts-of-a-forest), which are output, as the ground is. After another ground, run it again: the walk says so when the trees are of an earlier one.
 
 #### What grows where
 
@@ -1399,9 +1402,9 @@ outline there says which land is its own.
   sizes against the species as it is built, and what it `likes`: any of [the causes](#the-land-decides) that also decide on the ground (`wet`, `high`, `north`, `ridge`, `hollow`…), and
   `edge` (of the wood), `light` (out from under older crowns) and `by_old` (right beside an older tree). So birches stand at the edge and high up, and beeches on the north side.
 - **`forests`**: the palette of its [leaf colours](trees-and-foliage.md#leaf-colours), its seed, and its **layers**, one after another: in the Elderwood the old
-  trees, the young ones, the hazels, and since #409 the bushes (34,000) and the saplings (151,000). A layer goes by the ones before it, so a new one at the end leaves those as they are. Of each layer:
+  trees, the young ones, the hazels, the bushes and the saplings (#409), and at the end more hazels and brambles for the parts that are full of them (#424). A layer goes by the ones before it, so a new one at the end leaves those as they are. Of each layer:
   - `pitch`: there can be a tree in each square of so many metres, and `share` is how many of those become one;
-  - `kinds`, with how common each is. The hollow oak is a find: 57 in the whole forest;
+  - `kinds`, with how common each is. The hollow oak is a find: 47 in the whole forest;
   - `apart`: how near two of the layer may stand, as a share of their crowns;
   - `stands`: how wide the noise is by which one family (oak, beech, birch) is strongest, and how strongly: that makes the groups of one kind, with the odd one out;
   - `glades`: how wide the clearings are, and on which share of the land; `groups`: how wide the groups in which this layer stands are, on which share of the land, and how many stand outside them;
@@ -1409,6 +1412,7 @@ outline there says which land is its own.
 - **`grounds`**: how many trees each painted [ground](#the-grounds-regions) bears, and **`steep`**: from how many degrees on there are fewer, and from where on none.
 
 - **`ivy`**: which kinds become the kind with ivy (`on`), on which share of them, and in patches as `groups` has it. It moves no tree.
+- **`parts`**: where the forest is otherwise, and how: [the parts of a forest](#the-parts-of-a-forest). What they don't say is as the layers above have it.
 
 **None stands** in or right by a river, a brook or a lake, on a road, in a settlement, within 16 m of the mouth of a cave, or on a steep wall. Two trunks always leave room to walk through.
 
@@ -1430,7 +1434,7 @@ So it costs the CPU next to nothing, and more of them mostly cost where they are
 
 #### What the trees cost
 
-GPU time of a frame without → with the trees, by turns in one run, on the owner's laptop (RTX 5070 Laptop, 2026-12-27, no other render going on):
+GPU time of a frame without → with the trees, by turns in one run, on the owner's laptop (RTX 5070 Laptop, 2026-12-27, no other render going on), before the forest had [parts](#what-the-parts-cost):
 
 | At | Pictures drawn | Medium, 1920 × 1080 | The owner's settings (as for [the grass](#the-grass)), 2560 × 1440 |
 | - | - | - | - |
@@ -1460,11 +1464,74 @@ XDG_DATA_HOME=DIR/xdg xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . --f
 [`tests/assets/test_worldgen_trees.gd`](../../tests/assets/test_worldgen_trees.gd) places trees on a small ground of its own, with a road, water, settlements, a cave and a wall in it.
 [`tests/test_tree_field.gd`](../../tests/test_tree_field.gd) walks into trunks and between them; which trees are drawn it sees only with a display (`xvfb-run`, without `--headless`).
 
+### The parts of a forest
+
+A forest is not the same all over (#424): it has **parts** of some hundreds of metres, each with a character of its own, by which trees stand there, what grows below them, the ground and the light. What each
+part of the Elderwood is like is in [The nature of the continent](nature.md#the-parts-of-the-elderwood). What is missing in a part tells it from the others as much as what grows there.
+
+![The parts of the Elderwood](../images/elderwood_parts.jpg)
+
+**They are data**: `parts` of a forest in [`forests.json`](../../data/world/forests.json), so the next forest (#410 to #413) needs only that. Of each part:
+
+| Setting | What it says |
+| - | - |
+| `share` | its share of the forest, against that of the others |
+| `likes` | what land it likes, and how much: any of [the causes](#the-land-decides), and `level`, `by_water` and `by_road`. Below 0 it keeps away from it |
+| `at` | places where it lies whatever the land is like, each `[x, z, metres]` |
+| `layers` | what is other in each of the forest's [layers](#what-grows-where): times its `share` and its `apart`, its `kinds`, `groups` (the share of the land with groups, and how many stand outside them), `glades`, and how much `larger` its trees are |
+| `ivy` | times how many trees have it, and its `groups` |
+| `plants` | the small plants, each with what is other than in [`undergrowth.json`](../../data/world/undergrowth.json): `each`, `cover`, `strays`, `over`, `wood`, and how much `larger` they are |
+| `ground` | what it does to the ground: the same as [a cause](#the-land-decides), so `favours`, `damp`, `loose`, `stones`. The grass follows |
+| `bears` | how many trees a ground bears there, where that is other than `grounds` says |
+
+**What a part does not name doesn't grow in it**: a layer with `kinds` has only those, and of the small plants only those that it lists. A layer that all parts but one leave at nothing, as `briars`, is that part's own.
+
+**Where they lie**: the land decides. [`forest_parts.py`](../../tools/worldgen/forest_parts.py) looks at what it is like over some 40 m, adds a noise of some 500 m for each part, and the strongest lies there. How strong each
+is besides is worked out, so that each gets its `share` of the forest; those with `at` come first. A piece below 2.4 ha goes to what lies round it. The same seed gives the same parts. `build_trees.py` does this before it
+places the trees, and writes `world_build/parts/`:
+
+- **`<forest>.jpg`**, the map above: look at it after a change, before anything else (`build_trees.py --only-parts` makes only the parts, in 10 s);
+- `<forest>.npy` and `parts.json`: the number of the part each 4 m, and what the numbers are.
+
+**The borders are soft and ragged**: a tree or a plant goes by the part of a place up to 11 m from it, by chance, and the paint goes over in some 15 m. Where the land changes, at a ridge or a brook, they are sharper.
+
+**Other steps go by them too:**
+
+- in the game, `trees.parts` ([`ForestParts`](../../scripts/world/forest_parts.gd)): `at(place)` is the id of the part there, such as `"beech_halls"`, or `""` outside the forests, and `forest_of(number_at(x, z))` the forest;
+- in Python, `forest_parts.read(folder)`: `at(forest, x, z)` gives numbers, and `number(forest, part)` which is which;
+- in a shader that has `GrassMap.gathers`, its fourth byte is the number, each 2 m; `ForestParts.settings_of(number)` is what the data says of it.
+
+**One gets through all of them.** Brambles are the only ones in one's way: they stand at least so far apart that the player fits between any two, so one winds one's way through. None is on [a road](#the-roads), and their part keeps away from roads.
+
+#### What the parts cost
+
+GPU time of a frame before #424 → with the parts, all trees and plants drawn, two runs one after another on the owner's laptop (RTX 5070 Laptop, 2026-12-27, no other render going on):
+
+| At | Medium, 1920 × 1080 | The owner's settings (as for [the grass](#the-grass)), 2560 × 1440 |
+| - | - | - |
+| the bramble wilderness with the most trees and bushes within 115 m (`-28,-1604`) | 6.9 → 5.5 ms | 19.9 → 18.3 ms |
+| the densest hazel thicket (`-2120,-1716`) | 6.4 → 5.4 ms | 19.3 → 16.5 ms |
+| the densest bluebell wood, by a thicket (`-2504,-1672`) | 7.2 → 5.6 ms | 20.0 → 17.5 ms |
+| ferns up to the waist (`-2868,-3072`) | 6.6 → 5.6 ms | 18.3 → 15.6 ms |
+| where the most trees stood before (`-1200,-3000`) | 6.9 → 6.6 ms | 20.1 → 19.6 ms |
+
+So it is no dearer than before, and measured 0.2 to 2.8 ms less, of which part may be the GPU's clock, which was not fixed (see [the trees](#what-the-trees-cost)). There are fewer saplings in all (61,000, and 151,000 before), and in most
+parts fewer young trees. Over the whole forest the crowns cover 59 % of the ground, and 65 % before: the halls are nearly as dark as that land was, and the brambles, the wet hollows and the ancient heart became lighter.
+
+#### To look at the parts and to test them
+
+`godot --path . scenes/debug/world_walk.tscn -- --at -1380,-1720 --look 315`, and then straight on for 980 m, goes through six parts in under eleven minutes: beech halls, a wet hollow, a hazel thicket, a bluebell wood,
+fern oakwood and birch heights. Each at its best: beech halls `-2600,-2328` (`--look 90`), fern oakwood `-2868,-3072` (60), bluebell wood `548,-3036` (200), hazel thicket `-3120,-2792` (45), birch heights `-1324,-1428` (30),
+wet hollows `-460,-2188` (0), bramble wilderness `-1816,-1624` (0) and the ancient heart `-2304,-1900` (200).
+
+[`tests/assets/test_worldgen_trees.gd`](../../tests/assets/test_worldgen_trees.gd) lays out three parts on its small ground: the same seed gives the same, each has its share, and what one leaves out does not grow in it.
+[`tests/test_undergrowth.gd`](../../tests/test_undergrowth.gd) does the same for the small plants, [`tests/test_tree_field.gd`](../../tests/test_tree_field.gd) walks between brambles, and
+[`tests/test_forest_parts.gd`](../../tests/test_forest_parts.gd) asks which part is where.
+
 ### The undergrowth
 
 Ferns, nettles and flowers on the floor of the woods (#409), and between them [the bushes, the saplings and the ivy](trees-and-foliage.md#the-undergrowth), which are placed with
-[the trees](#the-trees). **How they are spread is provisional**: every kind follows the same rules in the whole wood, so that every hundred metres look much like the others, as the owner
-saw on 2026-12-27. #424 gives the forest parts with a character of their own.
+[the trees](#the-trees). Which of them grow at a place is up to [the part of the forest](#the-parts-of-a-forest) (#424); where a forest has no parts, they all follow the settings below.
 
 - **The GPU lists the small plants each frame**, as it does what lies on the ground: [`PlantField`](../../scripts/world/plant_field.gd), and the version `plants` of
   [`grass_tufts.glsl`](../../scenes/world/grass_tufts.glsl). It goes through three grids: a cell each metre up to 110 m away, each 50 cm up to 60 m and each 30 cm up to 64 m. One walks through all of them.
@@ -1490,13 +1557,8 @@ What grows where is [`undergrowth.json`](../../data/world/undergrowth.json). `gr
 
 `each` decides in which grid a kind goes, and all kinds of a grid together have to fit in it; the test says when they don't.
 
-**For the parts of a forest (#424)** each kind must be steered by place, down to none:
-
-- **The small plants**: `GrassMap.gathers` has a fourth byte that nothing uses. It can hold the number of the part, for each vertex of 2 m, and the shader can take that of one of the four vertices round a plant by chance, as it does
-  for the painted ground: borders are then ragged by themselves. A table in `Undergrowth`, parts by kinds, says how much of each there is. `main()` of `plants` has a comment where it comes in.
-- **The bushes, the saplings and the trees**: `grow()` in [`stands.py`](../../tools/worldgen/stands.py) has for every candidate the `share` of its layer and the strength of each kind. Both can be times what the part says; a comment shows where.
-- **The plants can carry the extremes**, tried on 2026-12-27 with settings for the test only: a closed carpet of bluebells (`cover` 1 and `strays` 1), and ferns up to the waist (the same, `each` 0.7 and `size` 1 to 1.6; that needs the
-  room that the young ferns have now). Brambles stand at least so far apart that one gets through between any two: their leaves close the view, not the way. In a part of brambles, raise `share` in the layer.
+How far they can go, a closed carpet or ferns up to the waist, was tried in #409; [the parts of a forest](#the-parts-of-a-forest) use it. Waist-high ferns need the room of the young ferns, so not
+both are dense in one place.
 
 #### What the undergrowth costs
 

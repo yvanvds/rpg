@@ -123,7 +123,7 @@ def main():
     out = args.out or os.path.join(args.world, "causes")
     try:
         build_regions._tiles = tile_files.Tiles.built(os.path.join(args.world, "ground"))[0]
-        _painter = paint.Painter(args.world)
+        _painter = paint.Painter(args.world, with_parts=True)
         os.makedirs(out, exist_ok=True)
         if place is not None:
             print(f"{PROG}: {write_place(out, *place, args.metres)}")

@@ -11,6 +11,9 @@ trees, whose crowns are the roof, then what grows between and below them. For ea
   stand together, with the odd one out;
 - where two stand too near each other, by the width of their crowns, only one stays, by a chance of their own.
 
+In the parts of a forest (#424; forest_parts.py) the layers differ: a part says for each what is other than in the forest, and a layer
+that it leaves out is not there. A tree goes by the part some metres from it, by chance, so that one goes over into the other.
+
 At the end some trees have ivy: they become another kind, which is the same tree with ivy up its trunk, and stay where they are.
 
 Everything is worked out from the place and the seed, for a whole forest at once: the same input gives the same trees,
@@ -25,6 +28,7 @@ from scipy import ndimage
 from scipy.spatial import cKDTree
 
 import causes
+import forest_parts
 from noise import _hash as hashed
 from noise import fractal, smoothstep
 
@@ -35,8 +39,14 @@ SPECIES = os.path.join(HERE, "..", "..", "data", "trees")
 OF_TREES = ("edge", "light", "by_old")
 KIND = {"crown": None, "free": None, "size": None, "likes": {}}
 LAYER = {"id": None, "pitch": None, "share": None, "apart": None, "kinds": None, "stands": [60, 1.0], "glades": None, "groups": None, "kin": 0.0, "more": {}}
-FOREST = {"palette": None, "seed": None, "layers": None, "only": None, "ivy": {}}
+FOREST = {"palette": None, "seed": None, "layers": None, "only": None, "ivy": {}, "parts": {}, "ground": {}}
 IVY = {"on": None, "share": None, "groups": None, "more": {}}
+PART = {"share": 0.0, "at": [], "likes": {}, "layers": {}, "ivy": {}, "plants": {}, "ground": {}, "bears": {}}
+# What a part can say of a layer: times its "share" and its "apart"; its kinds; the share of the land that has groups, and how many stand outside
+# them; the share that is a glade; and how much larger its trees are.
+IN_PART = {"share": 1.0, "apart": 1.0, "kinds": {}, "groups": [], "glades": -1.0, "larger": 1.0}
+IVY_IN_PART = {"share": 1.0, "groups": []}
+BORDER = 11.0  # metres from a tree up to which the place lies whose part it goes by
 EDGE_OVER = 13.0  # metres round a place within which one looks for the edge of the wood
 EDGE = (0.93, 0.5)  # the share of it that is wood: where the edge begins, and where a place is wholly at the edge
 RAGGED = 0.16  # how much noise moves the borders of glades and groups, over so many metres each
@@ -69,6 +79,11 @@ def read_settings(grounds, forests, path=SETTINGS, species=SPECIES):
         if set(found) - known:
             raise SettingsError(f"forests.json: {what} goes by an unknown {', '.join(sorted(set(found) - known))}")
 
+    def check_ground(what, found):
+        unknown = set(found) - forest_parts.GROUND | set(found.get("favours", {})) - set(grounds)
+        if unknown:
+            raise SettingsError(f"forests.json: {what} has an unknown {', '.join(sorted(unknown))}")
+
     for name, kind in settings["kinds"].items():
         settings["kinds"][name] = filled(f"the kind {name}", kind, KIND)
         check_causes(f"the kind {name}", kind.get("likes", {}))
@@ -92,14 +107,36 @@ def read_settings(grounds, forests, path=SETTINGS, species=SPECIES):
             unknown = {*ivy["on"], *ivy["on"].values()} - set(settings["kinds"])
             if unknown:
                 raise SettingsError(f"forests.json: the ivy of {name} has an unknown kind {', '.join(sorted(unknown))}")
+        check_ground(f"the ground of {name}", forest["ground"])
+        layers = {layer["id"]: layer for layer in forest["layers"]}
+        for id, part in forest["parts"].items():
+            what = f"the part {id} of {name}"
+            part = forest["parts"][id] = filled(what, part, PART)
+            check_ground(what, part["ground"])
+            check_ground(what, {"favours": part["bears"]})
+            if set(part["likes"]) - {*causes.NAMES, *forest_parts.OF_LAND}:
+                raise SettingsError(f"forests.json: {what} goes by an unknown {', '.join(sorted(set(part['likes']) - {*causes.NAMES, *forest_parts.OF_LAND}))}")
+            if not part["share"] and not part["at"]:
+                raise SettingsError(f"forests.json: {what} needs a share, or a place that it is at")
+            if set(part["layers"]) - set(layers):
+                raise SettingsError(f"forests.json: {what} has an unknown layer {', '.join(sorted(set(part['layers']) - set(layers)))}")
+            for one, layer in part["layers"].items():
+                layer = part["layers"][one] = filled(f"{one} in {what}", layer, IN_PART)
+                unknown = set(layer["kinds"]) - set(settings["kinds"])
+                if unknown:
+                    raise SettingsError(f"forests.json: {one} in {what} has an unknown kind {', '.join(sorted(unknown))}")
+            if part["ivy"]:
+                part["ivy"] = filled(f"the ivy in {what}", part["ivy"], IVY_IN_PART)
     return settings
 
 
 class Land:
     """What the land is like all over a forest, on a [grid] of its ground: [height], the share of it that can bear a tree
-    by what is painted there ([bears]), and the [causes], by name."""
+    by what is painted there ([bears]), and the [causes], by name. [part](x, z) is the number of its part in the forest's "parts", from 1 on,
+    and 0 where there is none."""
 
-    def __init__(self, grid, height, bears, there, steep):
+    def __init__(self, grid, height, bears, there, steep, part=lambda x, z: np.zeros(len(x), int)):
+        self.part = part
         slope = np.degrees(np.arctan(np.hypot(*np.gradient(height.astype(np.float64), grid.pixel))))
         self.grid, self.height, self.slope = grid, height, slope
         self.bears = bears * (1.0 - smoothstep((slope - steep[0]) / (steep[1] - steep[0])))
@@ -135,6 +172,23 @@ def chances(columns, rows, seed, which):
     return hashed(columns.astype(np.int64).astype(np.uint32), rows.astype(np.int64).astype(np.uint32), (seed * 7919 + which * 104729) & 0xFFFFFFFF) / 4294967296.0
 
 
+def _part_near(land, x, z, seed):
+    """The number of the part that a tree goes by: that of a place near it."""
+    columns, rows = np.rint(x * 100.0), np.rint(z * 100.0)
+    away, turn = BORDER * np.sqrt(chances(columns, rows, seed, 60)), 2.0 * np.pi * chances(columns, rows, seed, 61)
+    return land.part(x + away * np.cos(turn), z + away * np.sin(turn))
+
+
+def _in_parts(layer, parts):
+    """What [layer] is where there is no part, and in each of the [parts], as IN_PART has it; a share of 0 where it is not there."""
+    whole = {**IN_PART, "kinds": layer["kinds"], "groups": (layer["groups"] or [0, 1.0, 1.0])[1:], "glades": (layer["glades"] or [0, 0.0])[1]}
+    found = [whole]
+    for part in parts.values():
+        here = part["layers"].get(layer["id"], {"share": 0.0})
+        found.append({**whole, **{key: value for key, value in here.items() if value != IN_PART[key]}})
+    return found
+
+
 def grow(forest, kinds, land, may_stand):
     """The Trees of a [forest] of the settings, on that [land]. [kinds] are those of the settings, and
     [may_stand](x, z, free) says where a tree can that needs so many metres free round its middle."""
@@ -155,6 +209,11 @@ def grow(forest, kinds, land, may_stand):
         def noise(channel, metres, octaves=2):
             return fractal(x, z, seed, channel, metres, octaves)
 
+        in_parts, part = _in_parts(layer, forest["parts"]), _part_near(land, x, z, seed)
+
+        def by_part(key, which=None):
+            return np.array([one[key] if which is None else one[key][which] for one in in_parts], np.float64)[part]
+
         there = {name: land.at(values, x, z) for name, values in land.causes.items()}
         family = np.full(len(x), -1)
         there["light"], there["by_old"] = np.ones(len(x)), np.zeros(len(x))
@@ -168,17 +227,18 @@ def grow(forest, kinds, land, may_stand):
             closest = standing.kind[nearest[:, 0]]
             family = np.where(under < 1.8, np.array([families.index(name) for name in families])[closest], -1)
 
-        share = layer["share"] * bears * np.exp(sum(much * there[name] for name, much in layer["more"].items()))
+        share = by_part("share") * layer["share"] * bears * np.exp(sum(much * there[name] for name, much in layer["more"].items()))
         ragged = RAGGED * noise("ragged", 9.0)
         if layer["glades"]:
-            metres, part = layer["glades"]
-            share = share * smoothstep((noise("glades", metres) + ragged - _below(part)) / 0.1)
+            share = share * smoothstep((noise("glades", layer["glades"][0]) + ragged - _below(by_part("glades"))) / 0.1)
         if layer["groups"]:
-            metres, part, strays = layer["groups"]
-            share = share * np.maximum(smoothstep((noise("groups", metres) + ragged + _below(part)) / 0.12), strays)
+            share = share * np.maximum(smoothstep((noise("groups", layer["groups"][0]) + ragged + _below(by_part("groups", 0))) / 0.12), by_part("groups", 1))
 
-        # The parts of a forest (#424) come in here: times [share], and for each kind times its number in the layer's "kinds", by place.
-        mine = [names.index(name) for name in layer["kinds"]]
+        # How common each kind is in each part.
+        mine = sorted({names.index(name) for one in in_parts for name in one["kinds"]})
+        common = np.array([[one["kinds"].get(names[kind], 0.0) for one in in_parts] for kind in mine])
+        with np.errstate(divide="ignore"):
+            common = np.log(common)
         strength = np.empty((len(mine), len(x)))
         metres, strong = layer["stands"]
         of_family = {}
@@ -188,29 +248,31 @@ def grow(forest, kinds, land, may_stand):
                 of_family[name] = 3.0 * strong * noise(f"stands_{name}", metres) + layer["kin"] * (family == families.index(name))
             by_chance = -np.log(-np.log(np.clip(chances(columns, rows, seed, 10 + kind), 1e-9, 1.0 - 1e-9)))
             likes = sum(much * there[cause] for cause, much in kinds[names[kind]]["likes"].items())
-            strength[i] = np.log(layer["kinds"][names[kind]]) + of_family[name] + likes + by_chance
+            strength[i] = common[i, part] + of_family[name] + likes + by_chance
         kind = np.array(mine)[strength.argmax(axis=0)]
         least, most = (np.array([kinds[name]["size"][end] for name in names])[kind] for end in (0, 1))
-        found = Trees(x, z, kind, least + (most - least) * chances(columns, rows, seed, 3))
+        found = Trees(x, z, kind, (least + (most - least) * chances(columns, rows, seed, 3)) * by_part("larger"))
 
-        stays = np.flatnonzero(chances(columns, rows, seed, 4) < share)
+        stays = np.flatnonzero((chances(columns, rows, seed, 4) < share) & np.isfinite(strength.max(axis=0)))
         stays = stays[may_stand(x[stays], z[stays], free[kind[stays]] * found.size[stays])]
-        first, found = chances(columns, rows, seed, 5)[stays], found.only(stays)
+        first, apart, found = chances(columns, rows, seed, 5)[stays], layer["apart"] * by_part("apart")[stays], found.only(stays)
         if len(standing) and len(found):
             # Room between their trunks to walk through.
             clear = _nearest_room(standing, found, free)
-            first, found = first[clear], found.only(clear)
-        found = found.only(_apart(found, layer["apart"] * crown[found.kind] * found.size, free[found.kind] * found.size, first))
+            first, apart, found = first[clear], apart[clear], found.only(clear)
+        found = found.only(_apart(found, apart * crown[found.kind] * found.size, free[found.kind] * found.size, first))
         standing = standing.and_also(found)
     if forest.get("ivy") and len(standing):
-        _with_ivy(standing, forest["ivy"], names, land, forest["seed"])
+        _with_ivy(standing, forest["ivy"], forest["parts"], names, land, forest["seed"])
     return standing
 
 
-def _with_ivy(trees, ivy, names, land, seed):
+def _with_ivy(trees, ivy, parts, names, land, seed):
     """Has some of [trees] become the kind with ivy, by where they stand."""
-    metres, part, strays = ivy["groups"]
-    share = ivy["share"] * np.maximum(smoothstep((fractal(trees.x, trees.z, seed, "ivy", metres, 2) + _below(part)) / 0.12), strays)
+    part = _part_near(land, trees.x, trees.z, seed)
+    has = [(1.0, ivy["groups"][1:])] + [(one["ivy"]["share"], one["ivy"]["groups"] or ivy["groups"][1:]) if one["ivy"] else (0.0, [1.0, 1.0]) for one in parts.values()]
+    share, covers, strays = (np.array(values, np.float64)[part] for values in ([one for one, _ in has], [some[0] for _, some in has], [some[1] for _, some in has]))
+    share = share * ivy["share"] * np.maximum(smoothstep((fractal(trees.x, trees.z, seed, "ivy", ivy["groups"][0], 2) + _below(covers)) / 0.12), strays)
     share = share * np.exp(sum(much * land.at(land.causes[name], trees.x, trees.z) for name, much in ivy["more"].items()))
     has = chances(np.rint(trees.x * 100.0), np.rint(trees.z * 100.0), seed, 50) < share
     becomes = np.arange(len(names))
@@ -219,10 +281,10 @@ def _with_ivy(trees, ivy, names, land, seed):
     trees.kind = np.where(has, becomes[trees.kind], trees.kind)
 
 
-def _below(part):
-    """What a fractal noise of two octaves is below on this [part] of the land: it is as good as normal, and 0.24 wide."""
+def _below(share):
+    """What a fractal noise of two octaves is below on this [share] of the land: it is as good as normal, and 0.24 wide."""
     from scipy.special import ndtri
-    return 0.24 * float(ndtri(part))
+    return 0.24 * ndtri(np.clip(share, 1e-6, 1.0 - 1e-6))
 
 
 def _nearest_room(standing, found, free):

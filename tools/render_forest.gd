@@ -5,11 +5,11 @@ extends SceneTree
 ## It needs the built world, with its trees, a real renderer, a user:// of its own, and --fixed-fps, so that every frame is as long:
 ##
 ##     XDG_DATA_HOME=DIR/xdg xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . --fixed-fps 30 \
-##         -s tools/render_forest.gd -- --out DIR [--view NAME]... [--hour HOUR]... [--settings SET] [--seconds N] [--from SECONDS] [--trees 0]
+##         -s tools/render_forest.gd -- --out DIR [--view NAME]... [--hour HOUR]... [--settings SET] [--seconds N] [--from SECONDS] [--trees 0] [--world FOLDER]
 ##
 ## It writes one picture for each view and hour, <out>/<view>_<hour>.jpg, and with --seconds instead a film of so many, as frames,
 ## 30 a second, in <out>/<view>_<hour>/, of the player who walks its way. A view is one of [constant VIEWS], or x,z,degrees: a place, and the way
-## that one looks and walks from there, from north over east. --from is where on that way it begins, and --trees 0 hides them. SET is a preset of the graphics settings, or "owner":
+## that one looks and walks from there, from north over east. --from is where on that way it begins, and --trees 0 hides them. --world is where the world is built, instead of world_build/. SET is a preset of the graphics settings, or "owner":
 ## Medium with the effects that the owner plays with. After it can come others of the settings: low,msaa=4x. With --time 1 it writes nothing, and measures instead how long the GPU takes at each view with and without the trees, by turns.
 
 const SCENE := "res://scenes/debug/world_walk.tscn"
@@ -38,7 +38,7 @@ func _init() -> void:
 
 func _run() -> void:
 	seed(1)
-	var given := {"--out": "", "--settings": "medium", "--seconds": "0", "--time": "0", "--from": "0", "--trees": "1"}
+	var given := {"--out": "", "--settings": "medium", "--seconds": "0", "--time": "0", "--from": "0", "--trees": "1", "--world": ""}
 	var picked := {"--hour": [], "--view": []}
 	var args := OS.get_cmdline_user_args()
 	for i in range(0, args.size(), 2):
@@ -64,6 +64,8 @@ func _run() -> void:
 	_walk = load(SCENE).instantiate()
 	_walk.read_arguments = false
 	_walk.start = "-1163,-858"
+	if not given["--world"].is_empty():
+		_walk.world = given["--world"]
 	(_walk.get_node(^"%Player") as Player).capture_mouse = false
 	root.add_child(_walk)
 	if not _walk.problem.is_empty() or _walk.trees == null:

@@ -205,7 +205,7 @@ TOOLS = {
                   "scripts/world/ground_mix.gd", "data/world/ground_mix.json", "data/world/ground_causes.json",
                   "data/world/streams.json", "data/world/beds_and_banks.json", "data/world/roads.json", "data/world/caves.json",
                   # What finish_trees.gd writes for, and by.
-                  "scripts/world/tree_field.gd", "scripts/world/leaf_palette.gd", "scripts/world/procedural_tree.gd"],
+                  "scripts/world/tree_field.gd", "scripts/world/forest_parts.gd", "scripts/world/leaf_palette.gd", "scripts/world/procedural_tree.gd"],
     },
     "world_walk": {
         "tests": ["test_world_walk.gd"],
@@ -227,7 +227,7 @@ TOOLS = {
                   "scripts/world/gpu_lists.gd", "scripts/world/strewn_field.gd", "scripts/world/strewn_meshes.gd", "scenes/world/strewn.gdshader",
                   "data/world/strewn.json",
                   "scripts/world/plant_field.gd", "scenes/world/plant.gdshader", "assets/plants/plants.tres", "data/world/undergrowth.json",
-                  "scripts/world/tree_field.gd", "scripts/world/tree_lists.gd", "scenes/world/trees.glsl", "scenes/world/tree_far.gdshader",
+                  "scripts/world/tree_field.gd", "scripts/world/forest_parts.gd", "scripts/world/tree_lists.gd", "scenes/world/trees.glsl", "scenes/world/tree_far.gdshader",
                   "scenes/shaders/canopy.gdshaderinc", "tests/small_forest.gd",
                   "scripts/world/ground_tracks.gd", "scripts/world/footfalls.gd", "scripts/world/foot_puffs.gd",
                   "scenes/world/ground_tracks.gdshaderinc", "scenes/world/tracks.glsl", "scenes/world/tracks_smaller.glsl",
@@ -357,7 +357,7 @@ SECONDS = {
     "tests/assets/test_worldgen_rapids.gd": 8,
     "tests/assets/test_worldgen_roads.gd": 110,
     "tests/assets/test_worldgen_torrents.gd": 10,
-    "tests/assets/test_worldgen_trees.gd": 24,
+    "tests/assets/test_worldgen_trees.gd": 60,
     "tests/assets/test_world_walk.gd": 161,
 }
 

@@ -13,6 +13,9 @@ const WORLD := "user://test_tree_field"
 const AHEAD := Vector3(0, 0, -8)
 const PAIR: Array[Vector3] = [Vector3(18, 0, -8), Vector3(21.2, 0, -8)]
 const NARROW: Array[Vector3] = [Vector3(-20, 0, -8), Vector3(-18.7, 0, -8.3)]
+## Two brambles as near each other as they may stand, and one with a large one: their canes touch.
+const BRIARS: Array[Vector3] = [Vector3(60, 0, -8), Vector3(62.5, 0, -8)]
+const LARGE_BRIARS: Array[Vector3] = [Vector3(80, 0, -8), Vector3(83.5, 0, -8)]
 const HOLLOW := Vector3(-40, 0, -8)
 const FAR_OFF := Vector3(0, 0, -150)
 ## How wide the player is, from its middle.
@@ -23,7 +26,8 @@ var _player: Player
 
 
 func before_all() -> void:
-	SmallForest.write(WORLD, {"oak_tall": [AHEAD, FAR_OFF, NARROW[0], NARROW[1]], "hazel": PAIR, "oak_hollow": [HOLLOW]})
+	SmallForest.write(WORLD, {"oak_tall": [AHEAD, FAR_OFF, NARROW[0], NARROW[1]], "hazel": PAIR, "oak_hollow": [HOLLOW],
+			"bramble": BRIARS + [LARGE_BRIARS[0]], "bramble_large": [LARGE_BRIARS[1]]})
 
 
 func before_each() -> void:
@@ -85,6 +89,17 @@ func test_one_does_not_get_stuck_between_trunks() -> void:
 	assert_gt(back.z, came.z + 2.0, "and back out of it")
 
 
+func test_one_gets_through_the_brambles() -> void:
+	for pair: Array[Vector3] in [BRIARS, LARGE_BRIARS]:
+		# Off its middle, as one would come: one slides along it.
+		for aside: float in [-0.3, 0.0, 0.3]:
+			var came := await _run_north((pair[0] + pair[1]) / 2.0 + Vector3(aside, 0.1, 5), 150)
+			assert_lt(came.z, pair[0].z - 1.5, "through between %s, %.1f aside" % [pair, aside])
+			assert_lt(came.y, 0.3, "and not over them")
+	var against := await _run_north(BRIARS[0] + Vector3(0, 0.1, 5), 90)
+	assert_gt(against.z, BRIARS[0].z + 0.5, "but not right through one")
+
+
 func test_only_the_trunks_round_about_are_solid() -> void:
 	_player.set_physics_process(false)
 	_player.global_position = Vector3(0, 0, 500)
@@ -103,7 +118,7 @@ func test_only_the_trunks_round_about_are_solid() -> void:
 
 
 func test_it_knows_which_trees_are_near() -> void:
-	assert_eq(_field.count(), 7)
+	assert_eq(_field.count(), 11)
 	assert_eq(_field.ground, "small")
 	var found := _field.near(AHEAD, 3.0)
 	assert_eq(found.size(), 1)
