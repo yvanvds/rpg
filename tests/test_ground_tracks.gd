@@ -147,12 +147,36 @@ func test_a_print_is_where_the_foot_is() -> void:
 	var skeleton: Skeleton3D = _player.find_children("*", "Skeleton3D", true, false)[0]
 	# The feet stand still now, each in its print.
 	await wait_physics_frames(30)
-	for bone: StringName in [&"LeftToes", &"RightToes"]:
-		var at := skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone(bone)).origin
-		var nearest := INF
-		for print in _tracks.prints:
-			nearest = minf(nearest, print.place.distance_to(Vector2(at.x, at.z)))
-		assert_lt(nearest, 0.16, "%s is on a print, whose middle is a little behind the toes" % bone)
+	for side: String in ["Left", "Right"]:
+		var ankle := skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone(side + "Foot")).origin
+		var ball := skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone(side + "Toes")).origin
+		var way := Vector2(ball.x - ankle.x, ball.z - ankle.z).normalized()
+		var its := _tracks.prints.filter(func(print: GroundTracks.Print) -> bool: return print.left == (side == "Left"))
+		var print: GroundTracks.Print = its.back()
+		var off := Vector2(ball.x, ball.z) - way * Footfalls.BALL * print.length - print.place
+		# As the player stops, a foot slides on a little, by how far they were in their step (#398).
+		assert_lt(absf(off.dot(way)), Footfalls.SLID + 0.005, "%s: no farther along than a foot slides in its print" % side)
+		assert_lt(absf(off.dot(way.orthogonal())), 0.03, "%s: and not beside it" % side)
+		assert_gt(way.dot(print.way), 0.99, "%s: the same way" % side)
+
+
+## They last as long as their ground has it, however far the player goes, who may come back along their own track (#398).
+func test_who_goes_far_and_comes_back_finds_their_prints() -> void:
+	await _start("snow")
+	await _walk(1.5)
+	var prints := _tracks.prints.duplicate()
+	assert_gt(prints.size(), 2)
+	var here := _player.global_position
+	_player.set_physics_process(false)
+	_player.global_position.x += 4.0 * _tracks.reach()
+	_player.reset_physics_interpolation()
+	await wait_seconds(3.0 * GroundTracks.LOOKS)
+	_player.global_position = here
+	_player.reset_physics_interpolation()
+	await wait_seconds(GroundTracks.LOOKS)
+	for print: GroundTracks.Print in prints:
+		assert_true(print in _tracks.prints)
+		assert_gt(_tracks.depth_at(print.place), 0.9 * print.deep, "and as deep as they were")
 
 
 func test_other_grounds_take_none() -> void:

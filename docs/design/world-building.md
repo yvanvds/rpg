@@ -1405,7 +1405,7 @@ takes none, and right beside it the snow or the sand takes all.
 - **The prints are in a map of heights on the GPU**, round the player: 1024² to 4096² of 1 to 2 cm, so 9 to 25 m far
   ([`tracks.glsl`](../../scenes/world/tracks.glsl) presses them in and fills them up). The map moves as
   [the grass's](#the-grass) does: a place always has the same texel, so nothing swims. The prints fade out before its edge. Those
-  just outside it are remembered, and pressed in again when the player comes back.
+  outside it are remembered until they have filled up, the last 1500 of them, and pressed in again when the player comes back.
 - **The ground's shader draws them** ([`ground_tracks.gdshaderinc`](../../scenes/world/ground_tracks.gdshaderinc)): slope,
   colour and how light gets in, and within 9 m of the eye it looks into a print, whose near wall hides its floor. The ground's
   mesh is 2 m wide, so the outline of a slope has no dents in it. Ripples and crumbs are gone where a foot has been.

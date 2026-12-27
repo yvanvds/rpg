@@ -352,9 +352,9 @@ func _forget() -> void:
 		prints.pop_front()
 	if _looked > 0.0:
 		return
-	# Now and then those far away: a little farther than the map, for the player may come back.
+	# Now and then the others. Those far away stay, for the player may come back along their own track (#398).
 	var here := Vector2(_player.global_position.x, _player.global_position.z)
-	prints = prints.filter(func(print: Print) -> bool: return print.ends > time and print.place.distance_to(here) < 1.5 * reach())
+	prints = prints.filter(func(print: Print) -> bool: return print.ends > time)
 	_shows = prints.any(func(print: Print) -> bool: return print.place.distance_to(here) < reach() + 1.0)
 
 
