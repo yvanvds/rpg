@@ -659,13 +659,19 @@ Two layers of the whole continent, for what comes after: the paint of the ground
   Noise wears it away: grass grows into the road here, and there people walk beside it. Whatever else reads the grounds
   near a road asks `GroundMix.across_road()` which of the two a place is, as the prints and what the wind blows do. Red was the warm tint of the land
   until then; the shader makes that itself now. The [grass](#the-grass) stops at the road and is trodden short beside it.
+- **Through the desert** (#397) the earth roads and the goblin tracks have grounds of their own, `desert_road` and `desert_track`,
+  both of the family `desert_road`: dry, pale ruts of pressed sand and gravel, no turf, and the rippled sand of the desert
+  blown over the middle and the sides. `paint.py` paints them where more than about half of the land is `desert` or
+  `desert_pan`, before rock, scree and banks lie over it; noise of 9 m makes the border ragged. No road of another surface
+  comes there. All their textures are those of the desert and the coast.
 - **`check_ground.py`** checks that every town is reached, how steep each road and its ground are, that the ground lies at its height,
   that none runs through a lake, a bed, a settlement or a grove, and that each place where it meets water is a ford or a bridge.
 - **As built** (2026-12-26): 124 km in 156 stretches, 38 km of them main roads, 75 km lesser ones, 9 km tracks and 2 km paths;
   10 km are cobbles, 98 km earth and 6 km trail. They cross water at 146 fords and 28 bridges; 10 of the fords
   and 16 of the bridges are over rivers. No main road is steeper than 12 %, no lesser one than 15 % and no track than 21 %.
-- **To look at them**: `--at ground_road_cobbles`, `ground_road_earth`, `ground_road_trail`, `ground_road_track` and `ground_road_deer_path` in
-  [the walk](#a-walk-on-the-continent). **The owner approved how they look**, and the cobbles, on 2026-12-26.
+- **To look at them**: `--at ground_road_cobbles`, `ground_road_earth`, `ground_road_trail`, `ground_road_track` and `ground_road_deer_path`, and
+  `ground_road_desert` and `ground_track_desert` for those through the desert, in [the walk](#a-walk-on-the-continent). **The owner approved how they look**, and the cobbles, on 2026-12-26;
+  and those through the desert (#397) on 2026-12-27.
 
 Their tests, [`tests/assets/test_worldgen_roads.gd`](../../tests/assets/test_worldgen_roads.gd), settle the small island.
 
@@ -744,7 +750,7 @@ lies over them, each over the ones before it:
 | `snow` | Above `snow_above`, but for slopes steeper than about 44 to 54° |
 | `boulders`, `river_stones`, `river_sand`, `mud_bed`, `leaf_mud`, `wadi` | The [beds](#beds-banks-and-coasts) of rivers, brooks and lakes, only under water; that of the sea is `beach` |
 | `gravel_bar`, `sand_bar`, `mud` | Banks: gravel, sand and mud beside [such beds](#beds-banks-and-coasts); mud on the coast of a marsh; and gravel in the rills |
-| `cobbles`, `road`, `trail`, `track`, `deer_path` | The [roads](#the-roads), each on both sides of its middle |
+| `cobbles`, `road`, `trail`, `track`, `deer_path`, `desert_road`, `desert_track` | The [roads](#the-roads), each on both sides of its middle; the last two in the desert |
 
 - **The names are those of `painted`** in
   [`data/world/ground_mix.json`](../../data/world/ground_mix.json), and a ground's number
@@ -1020,7 +1026,7 @@ And those of a layer:
 | `from` | from how many metres away it shows |
 | `holds` | how much of a [print](#tracks-in-snow-and-sand) it takes, and how much of it [glints and blows](#glints-and-what-the-wind-blows) where the ground has that: 1 unless it says otherwise, 0 for stones |
 
-At most 12 layers in a family, 24 families and 128 layers in all. A pixel only pays for the layers that show in it.
+At most 12 layers in a family, 24 families and 128 layers in all; since #397 all 24 families are taken (`MAX_FAMILIES`). A pixel only pays for the layers that show in it.
 
 **What the causes cost** (#306): whole frames in the walk, with the grass, before → after, in ms, at 1920 × 1080 with
 the default settings on the owner's laptop (2026-12-26, one run each, with other work on the machine). At eye level
