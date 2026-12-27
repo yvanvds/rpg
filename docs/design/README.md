@@ -50,6 +50,7 @@ link to its file here. Decided with the owner on 2026-12-22 (#248), because
 | [`progression.md`](progression.md) | How the character grows, by learning. |
 | [`art-direction.md`](art-direction.md) | The look of the 3D world: the ambition and the hardware it must run on, style, materials, palette and lighting; the AI asset pipeline's place in it, the review of its output and its licences. |
 | [`assets.md`](assets.md) | An asset's life from draft to approved, and the rules for rebuilding one. |
+| [`nature.md`](nature.md) | What grows and lies on the continent, and where: trees, bushes, flowers, other plants and rocks, each with its state. |
 | [`trees-and-foliage.md`](trees-and-foliage.md) | The procedural trees and bushes. |
 | [`ui.md`](ui.md) | The interface: the design system in Godot, the components and the screens. |
 | [`settings.md`](settings.md) | The player's settings, and the graphics techniques they switch. |

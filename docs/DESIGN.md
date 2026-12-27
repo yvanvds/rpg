@@ -231,6 +231,15 @@ More: [Art direction](design/art-direction.md), with the review of the
 pipeline's output and its licences. The runbook is
 [`ASSET_PIPELINE.md`](ASSET_PIPELINE.md).
 
+### Nature
+
+Each forest and region of the continent has its own trees, flowers and rocks, real
+and invented. The trees have autumn colours with some less natural ones among them,
+but that is only a palette, not a theme. What is special stands out by glow, shape
+and size, not by colour.
+
+More: [The nature of the continent](design/nature.md).
+
 ### Trees and foliage
 
 Trees and bushes are procedural: a trunk and branches built from a data file

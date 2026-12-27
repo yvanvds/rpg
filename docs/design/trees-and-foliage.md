@@ -1,6 +1,7 @@
 # Trees and foliage
 
 The procedural trees and bushes: the tool, the data and the look.
+Which kinds the continent has, and where, is in [The nature of the continent](nature.md).
 
 Decided on 2026-12-15 (#92): **trees and bushes are procedural.** The AI
 pipeline can't reconstruct them (#88): a scanned oak came out in 797
