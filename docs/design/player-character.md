@@ -503,7 +503,8 @@ not built yet**: what is, is named below.
 
 The feet of the player and of every NPC, on both rigs, stand on the ground that is under them, on slopes and
 steps too (#392; [`foot_ground.gd`](../../scripts/characters/foot_ground.gd)). The clips are made for a flat floor at the
-bottom of the collision shape, and that touches a slope at its side, so the body used to hover up to 20 cm above it.
+bottom of the collision shape, and that touches a slope at its side, so the body used to hover up to 20 cm above it. **The owner approved
+the look** on 2026-12-27, from films.
 
 - **The body comes down** to the ground under its middle.
 - **Each foot is as high above the ground under it as the clip has it above a flat floor**, and lies along the slope;

@@ -1,12 +1,13 @@
 class_name LooseGround
 extends Node3D
 ## What lies loose on snow and dry sand (#336; docs/design/world-building.md, "Glints, and what the wind blows"): it
-## glints in the sun, and the gusts that bend the grass ([GrassField]) drive it along: in streaks over the ground and in
+## glints in the sun, and the gusts of the [Wind], those that bend the grass, drive it along: in streaks over the ground and in
 ## low veils ([BlownVeils]), and off the ridges. Which ground has it is under "loose" in data/world/ground_mix.json.
 ##
 ## The glints and the streaks are drawn by the ground's shader (scenes/world/ground_loose.gdshaderinc); this node tells it
 ## where the light comes from and how the wind blows, and sends out the veils. Each is sent where a gust is strong enough,
-## and goes along with it; not under a roof, and no farther than a wall.
+## and goes along with it; not under a roof, and no farther than a wall. In a calm and in a breeze nothing blows; from a
+## fair wind on it is more, and more often, the stronger the wind is.
 ##
 ## [method begin] once the terrain is in the tree. GraphicsApplier sets [member glints], [member quality] and
 ## [member still].
@@ -25,8 +26,9 @@ const QUALITY := {
 }
 ## Metres from the eye where the last glints are.
 const GLINTS_END := 14.0
-## From which gust on it drives something along, and from which all that it can: drives() in ground_loose.gdshaderinc.
-const DRIVES := Vector2(0.5, 0.85)
+## How much stronger than one that drives something along ([constant Wind.DRIVES_FROM]) is a gust that drives all it can:
+## drives() in ground_loose.gdshaderinc.
+const DRIVES_ALL := 0.35
 ## Seconds that a veil goes, and metres that it is long, wide and high.
 const LIVES := Vector2(2.0, 3.2)
 const LONG := Vector2(4.0, 7.0)
@@ -80,12 +82,14 @@ var still := false:
 var veils: BlownVeils
 ## Whether there are streaks over the ground where it blows: false only to measure what they cost.
 var streaks := true
-## The grass whose wind this is, if there is any; else it blows by itself.
-var grass: GrassField
-## Seconds that the wind has blown.
+## The wind; without one a strong one blows.
+var wind: Wind
+## As [member Wind.blown].
 var wind_time := 0.0
-## How strong the wind is, from 0, when nothing blows, to 1: all that blows here goes by it. It is always strong yet.
-var strength := 1.0
+## How strong the wind is, 0 to 1.
+var strength := Wind.STRONG:
+	get:
+		return wind.strength if is_instance_valid(wind) else strength
 ## How much of what lies loose the wind can take along where the player is, 0 to 1: 0 under a roof.
 var open := 0.0
 
@@ -105,7 +109,7 @@ var _ridges: Array[_Ridge] = []
 func _init() -> void:
 	name = "LooseGround"
 	add_to_group(GROUP)
-	# After the grass, whose wind it takes.
+	# After the wind, and whatever moves the camera.
 	process_priority = 1001
 	veils = BlownVeils.new()
 	add_child(veils)
@@ -135,7 +139,7 @@ func begin(terrain: Terrain3D, water: WaterLevel, player: CollisionObject3D, sun
 
 ## How strongly the wind blows at [param place] (x, z), 0 to 1: gust_at() in ground_loose.gdshaderinc.
 func gust_at(place: Vector2) -> float:
-	var blown := place - GrassField.WIND_WAY * GrassField.WIND_SPEED * wind_time
+	var blown := place - Wind.WAY * Wind.SPEED * wind_time
 	return smoothstep(-0.6, 2.0, _noise_at(blown.rotated(0.5) * Vector2(1.0, 0.6) / 130.0).b + 0.45 * _noise_at(blown.rotated(1.1) / 47.0).r)
 
 
@@ -161,18 +165,13 @@ func open_at(place: Vector3) -> float:
 func _process(delta: float) -> void:
 	if _terrain == null or not is_instance_valid(_terrain) or not is_instance_valid(_player):
 		return
-	if is_instance_valid(grass) and grass.is_visible_in_tree():
-		# Its wind stood still while it was hidden.
-		if absf(grass.wind_time - wind_time) > 1.0:
-			_calm()
-		wind_time = grass.wind_time
-	else:
-		wind_time += delta
+	wind_time = wind.blown if is_instance_valid(wind) else wind_time + delta
 	veils.time = wind_time
 	open = move_toward(open, _opens, delta / FOLLOWS)
-	_tell("drift_open", open * strength if _blows() and streaks else 0.0)
+	_tell("drift_open", open * Wind.on(Wind.DRIVES, strength) if _blows() and streaks else 0.0)
+	_tell("drift_from", Wind.on(Wind.DRIVES_FROM, strength))
 	_tell("drift_end", QUALITY[quality].streaks)
-	_tell("drift_wind", Vector4(GrassField.WIND_WAY.x, GrassField.WIND_WAY.y, GrassField.WIND_SPEED, wind_time))
+	_tell("drift_wind", Vector4(Wind.WAY.x, Wind.WAY.y, Wind.SPEED, wind_time))
 	var shines := glints and is_instance_valid(_sun) and _sun.is_visible_in_tree()
 	_tell("glints", 1.0 if shines else 0.0)
 	_tell("glints_end", GLINTS_END)
@@ -188,7 +187,10 @@ func _physics_process(delta: float) -> void:
 	if _looked >= LOOKS:
 		_looked = 0.0
 		_opens = 0.0 if GroundHeight.is_under(_terrain, here) or _has_roof(here + Vector3.UP) else open_at(here)
-	_due += QUALITY[quality].veils * delta
+	if Wind.on(Wind.DRIVES, strength) == 0.0:
+		return
+	# In a storm more, for they are gone sooner.
+	_due += QUALITY[quality].veils * delta * maxf(Wind.on(Wind.DRIVES, strength), 1.0) * Wind.on(Wind.PACE, strength)
 	while _due >= 1.0:
 		_due -= 1.0
 		var aside: Vector2 = Vector2.from_angle(randf() * TAU) * sqrt(randf()) * float(QUALITY[quality].reach)
@@ -213,9 +215,9 @@ func send(place: Vector3) -> bool:
 ## and "lives" as [method BlownVeils.add] has them, how "much" the wind takes along and the "kind" of what it takes
 ## ([constant GroundMix.LOOSE]). Empty when nothing sets out there now.
 func path_at(place: Vector3) -> Dictionary:
-	var way := Vector3(GrassField.WIND_WAY.x, 0.0, GrassField.WIND_WAY.y)
+	var way := Vector3(Wind.WAY.x, 0.0, Wind.WAY.y)
 	var lives := randf_range(LIVES.x, LIVES.y)
-	var length := GrassField.WIND_SPEED * lives + randf_range(LONG.x, LONG.y)
+	var length := Wind.SPEED * lives + randf_range(LONG.x, LONG.y)
 	var from := place - way * length * 0.5
 	from.y = GroundHeight.at(_terrain, from)
 	if is_nan(from.y):
@@ -246,7 +248,7 @@ func path_at(place: Vector3) -> Dictionary:
 		last = at
 	# It is gone before it comes to a wall, or to a ground where nothing lies loose.
 	if free < length:
-		lives -= (length - free) / GrassField.WIND_SPEED
+		lives -= (length - free) / Wind.SPEED
 		if lives < SHORTEST:
 			return {}
 		heights = _again(heights, free / length)
@@ -271,9 +273,10 @@ func _calm() -> void:
 	_ridges.clear()
 
 
-## How much is driven along at [param place], 0 to 1.
+## How much is driven along at [param place], 0 to 1, and more in a storm.
 func _driven_at(place: Vector3) -> float:
-	return strength * smoothstep(DRIVES.x, DRIVES.y, gust_at(Vector2(place.x, place.z)))
+	var from := Wind.on(Wind.DRIVES_FROM, strength)
+	return Wind.on(Wind.DRIVES, strength) * smoothstep(from, from + DRIVES_ALL, gust_at(Vector2(place.x, place.z)))
 
 
 ## [param heights] of a path that is only the first [param share] of what it was.
@@ -289,7 +292,7 @@ static func _again(heights: PackedFloat32Array, share: float) -> PackedFloat32Ar
 func _look_for_a_ridge(here: Vector3) -> void:
 	if _ridges.size() >= MOST_RIDGES:
 		return
-	var way := Vector3(GrassField.WIND_WAY.x, 0.0, GrassField.WIND_WAY.y)
+	var way := Vector3(Wind.WAY.x, 0.0, Wind.WAY.y)
 	var aside: Vector2 = Vector2.from_angle(randf() * TAU) * randf_range(0.05, 1.0) * float(QUALITY[quality].ridges)
 	var place := here + Vector3(aside.x, 0.0, aside.y)
 	# The highest along the wind near there.
@@ -314,7 +317,7 @@ func _look_for_a_ridge(here: Vector3) -> void:
 
 
 func _blow_off_ridges(here: Vector3) -> void:
-	var way := Vector3(GrassField.WIND_WAY.x, 0.0, GrassField.WIND_WAY.y)
+	var way := Vector3(Wind.WAY.x, 0.0, Wind.WAY.y)
 	_ridges = _ridges.filter(func(ridge: _Ridge) -> bool: return ridge.place.distance_to(here) < 1.1 * float(QUALITY[quality].ridges))
 	for ridge in _ridges:
 		if ridge.next > wind_time:
@@ -325,7 +328,7 @@ func _blow_off_ridges(here: Vector3) -> void:
 			continue
 		var large := clampf(ridge.high / 8.0, 0.4, 1.6)
 		var lives := 4.5 * sqrt(large)
-		var length := GrassField.WIND_SPEED * lives + 9.0 * large
+		var length := Wind.SPEED * lives + 9.0 * large
 		var heights := PackedFloat32Array()
 		for i in BlownVeils.HEIGHTS:
 			var along := float(i) / (BlownVeils.HEIGHTS - 1)

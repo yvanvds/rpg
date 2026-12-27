@@ -39,9 +39,7 @@ const BETWEEN := 0.6
 const STRAW := Color(0.66, 0.58, 0.34)
 ## Metres round a pair of feet that bends.
 const FEET := 0.55
-## The way the wind goes (x, z), in metres a second, and how far the gusts bend the grass.
-const WIND_WAY := Vector2(0.864, 0.503)
-const WIND_SPEED := 5.5
+## How far the gusts of a fair wind bend the grass.
 const GUSTS := 0.62
 ## Milliseconds a frame for the map, while the camera moves.
 const BUDGET := 1.5
@@ -63,9 +61,8 @@ var quality := "medium":
 		_set_quality()
 ## Whose feet push the grass aside, if anyone's.
 var walker: Node3D
-## Seconds that the wind has blown, and whether it goes on by itself.
-var wind_time := 0.0
-var wind_blows := true
+## The wind in it; without one a fair wind blows.
+var wind: Wind
 
 var _terrain: Terrain3D
 var _camera: Camera3D
@@ -78,6 +75,11 @@ var _lies: ImageTexture
 var _look := {}
 var _tufts := PackedByteArray()
 var _finer := 1.0
+## As [member Wind.blown], and how far the wind bends the grass, as a share of what a fair one does.
+var _blown := 0.0
+var _bends := 1.0
+## As [constant Wind.BLOWS_ON].
+var _blows_on := 0.0
 ## The tufts near by, farther away and far away, and the stems: a mesh, a MultiMesh and an instance
 ## of each, and for how many there is room.
 var _meshes: Array[ArrayMesh] = []
@@ -101,7 +103,7 @@ func _init() -> void:
 	visibility_changed.connect(_set_quality)
 	_material.shader = SHADER
 	_material.set_shader_parameter("straw", STRAW)
-	_material.set_shader_parameter("wind_way", WIND_WAY)
+	_material.set_shader_parameter("wind_way", Wind.WAY)
 	for detail in 3:
 		_meshes.append(GrassMeshes.tuft(detail))
 	_meshes.append(GrassMeshes.stems())
@@ -149,9 +151,13 @@ func snap() -> void:
 func _process(delta: float) -> void:
 	if map == null or not is_visible_in_tree() or not is_instance_valid(_camera):
 		return
-	if wind_blows:
-		wind_time += delta
-	_material.set_shader_parameter("wind_time", wind_time)
+	if is_instance_valid(wind):
+		_blown = wind.blown
+		_bends = Wind.on(Wind.BENDS, wind.strength)
+		_blows_on = Wind.on(Wind.BLOWS_ON, wind.strength)
+	else:
+		_blown += delta
+	_material.set_shader_parameter("wind_time", _blown)
 	var moved := map.move_to(_camera.global_position)
 	if map.work(BUDGET) or moved:
 		_show_map()
@@ -265,16 +271,16 @@ func _numbers() -> PackedByteArray:
 	var rows := viewport.get_visible_rect().size.y * viewport.scaling_3d_scale if not viewport is Window else (viewport as Window).size.y * viewport.scaling_3d_scale
 	var pixel := 2.0 * tan(deg_to_rad(_camera.fov) / 2.0) / rows
 	numbers.append_array([
-		Vector4(eye.x, eye.y, eye.z, wind_time),
+		Vector4(eye.x, eye.y, eye.z, _blown),
 		QUALITY[quality].ends,
 		Vector4(green.r, green.g, green.b, 0),
 		Vector4(dry.r, dry.g, dry.b, 0),
-		Vector4(_look.cool.x, _look.cool.y, _look.cool.z, 0),
+		Vector4(_look.cool.x, _look.cool.y, _look.cool.z, _blows_on),
 		Vector4(_look.warm.x, _look.warm.y, _look.warm.z, 0),
 		_look.get("turf_sizes", Vector4.ZERO),
 		_look.get("turf_field", Vector4.ZERO),
 		Vector4(feet.x, feet.y, feet.z, FEET),
-		Vector4(WIND_WAY.x, WIND_WAY.y, WIND_SPEED, GUSTS),
+		Vector4(Wind.WAY.x, Wind.WAY.y, Wind.SPEED, GUSTS * _bends),
 		HEIGHTS,
 		Vector4(BLADE * QUALITY[quality].wider, TUFT, pixel * _finer, GrassMap.SIZE * map.spacing),
 		Vector4(GroundMix.VARY.x, GroundMix.VARY.y, map.spacing, _look.get("turf_from", -9.0)),

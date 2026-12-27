@@ -219,7 +219,7 @@ TOOLS = {
                   "scripts/world/ground_tracks.gd", "scripts/world/footfalls.gd", "scripts/world/foot_puffs.gd",
                   "scenes/world/ground_tracks.gdshaderinc", "scenes/world/tracks.glsl", "scenes/world/tracks_smaller.glsl",
                   "scenes/world/foot_puff.gdshader",
-                  "scripts/world/loose_ground.gd", "scripts/world/blown_veils.gd",
+                  "scripts/world/wind.gd", "data/world/wind.json", "scripts/world/loose_ground.gd", "scripts/world/blown_veils.gd",
                   "scenes/world/ground_loose.gdshaderinc", "scenes/world/blown_veil.gdshader"],
     },
     "asset_showcase": {

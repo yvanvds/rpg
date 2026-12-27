@@ -88,6 +88,8 @@ func _run() -> void:
 
 	var walk: Node3D = load(SCENE).instantiate()
 	walk.read_arguments = false
+	# The same in every run.
+	walk.wind_strength = Wind.FAIR
 	walk.with_grass = grass
 	root.add_child(walk)
 	if not walk.problem.is_empty():
@@ -147,14 +149,14 @@ func _run() -> void:
 
 func _film(grass: GrassField, folder: String) -> void:
 	DirAccess.make_dir_recursive_absolute(folder)
-	grass.wind_blows = false
+	grass.wind.blows = false
 	for i in WIND_FRAMES:
-		grass.wind_time = i / 30.0
+		grass.wind.blown = i / 30.0
 		for frame in 2:
 			await process_frame
 		RenderingServer.force_draw(false, 0.0001)
 		root.get_texture().get_image().save_png(folder.path_join("%03d.png" % i))
-	grass.wind_blows = true
+	grass.wind.blows = true
 	print("%s: %d frames, 30 a second" % [folder, WIND_FRAMES])
 
 

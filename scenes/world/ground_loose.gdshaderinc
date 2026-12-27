@@ -9,9 +9,12 @@ uniform float glints : hint_range(0.0, 1.0) = 0.0;
 uniform float glints_end = 14.0;
 // The way to the sun, or to the moon.
 uniform vec3 to_light = vec3(0.0, 1.0, 0.0);
-// How much the wind drives over the ground here, 0 for nothing: more where it is open and high.
-uniform float drift_open : hint_range(0.0, 1.0) = 0.0;
-// The way the wind goes, how fast, and for how many seconds: that of the grass.
+// How much the wind drives over the ground here, 0 for nothing, 1 for a strong wind where it is open and high, and more
+// in a storm.
+uniform float drift_open : hint_range(0.0, 2.0) = 0.0;
+// From which gust on it does, 0 to 1.
+uniform float drift_from = 0.5;
+// The way the wind goes, how fast, and for how many seconds: that of the grass (scripts/world/wind.gd).
 uniform vec4 drift_wind = vec4(0.864, 0.503, 5.5, 0.0);
 // Metres from the eye where the last streaks are.
 uniform float drift_end = 90.0;
@@ -80,13 +83,13 @@ float gust_at(vec2 place, vec4 wind) {
 	return smoothstep(-0.6, 2.0, gust);
 }
 
-// How much a gust drives along: nothing in most of them.
+// How much a gust drives along: nothing in most of them, but for a storm.
 float drives(float gust) {
-	return smoothstep(0.5, 0.85, gust);
+	return smoothstep(drift_from, drift_from + 0.35, gust);
 }
 
 // The streaks in which the wind drives snow and sand over the ground, at [place]: up to 1 in them, and a little below 0
-// between them.
+// between them; in a storm more of them are at 1.
 float streaks_at(vec2 place, vec2 ddx, vec2 ddy, float away) {
 	float much = drift_open * drives(gust_at(place, drift_wind)) * (1.0 - smoothstep(0.4, 1.0, away / drift_end));
 	if (much < 0.01) {
@@ -104,5 +107,5 @@ float streaks_at(vec2 place, vec2 ddx, vec2 ddy, float away) {
 	float broad = textureGrad(variation, vec2(at.x - 1.25 * gone, at.y + sways) / LONG, dx / LONG, dy / LONG).x;
 	float fine = textureGrad(variation, vec2(at.x - 1.6 * gone, at.y + 0.7 * sways) / SHORT, dx / SHORT, dy / SHORT).y;
 	float there = (broad - 0.5) * 5.0 + 0.6 * (fine - 0.5) * 5.0;
-	return much * (smoothstep(0.0, 1.0, there) - smoothstep(0.1, 1.2, -there));
+	return clamp(much * (smoothstep(0.0, 1.0, there) - smoothstep(0.1, 1.2, -there)), -1.0, 1.0);
 }

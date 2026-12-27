@@ -4,7 +4,7 @@ extends GutTest
 ## 256 m in strips from north to south: snow, desert, beach, and then grounds on which nothing lies loose. It is flat but
 ## for a ridge across all of them in the east.
 ##
-## A veil sets out where a gust is strong, on snow and dry sand alone; it goes with the wind that bends the grass, not
+## A veil sets out where a gust is strong, on snow and dry sand alone; it goes with the wind that bends the grass, and none in a calm or a breeze; not
 ## under a roof and no farther than a wall; and the settings turn it all off.
 
 const SPACING := 2.0
@@ -14,7 +14,7 @@ const WIDE := 40.0
 const DRY := -100.0
 const RIDGE_AT := 210.0
 const RIDGE_HIGH := 10.0
-const WAY := Vector3(GrassField.WIND_WAY.x, 0, GrassField.WIND_WAY.y)
+const WAY := Vector3(Wind.WAY.x, 0, Wind.WAY.y)
 
 var _terrain: Terrain3D
 var _sun: DirectionalLight3D
@@ -92,7 +92,7 @@ func _blow(place: Vector3, strong := true) -> void:
 		_loose.wind_time = 0.1 * tenth
 		var gusts := []
 		for along: float in [0.0] if strong else [-6.0, -3.0, 0.0, 3.0, 6.0]:
-			gusts.append(_loose.gust_at(Vector2(place.x, place.z) + GrassField.WIND_WAY * along))
+			gusts.append(_loose.gust_at(Vector2(place.x, place.z) + Wind.WAY * along))
 		if gusts[0] > 0.95 if strong else gusts.max() < 0.25:
 			_loose.veils.time = _loose.wind_time
 			return
@@ -126,8 +126,40 @@ func test_a_gust_drives_snow_and_dry_sand_along() -> void:
 	for ground: String in ["snow", "desert", "beach"]:
 		assert_gt(_sent(_on(ground)), 12, "in a gust: " + ground)
 		assert_eq(_sent(_on(ground), false), 0, "calm: " + ground)
-	_loose.strength = 0.0
-	assert_eq(_sent(_on("snow")), 0, "nor in a gust of a wind without strength")
+
+
+## The seconds of play in which something is driven along at a place, of so many, and how much of it on average.
+func _driven(strength: float) -> Array:
+	_loose.strength = strength
+	var seconds := 0
+	var much := 0.0
+	for second in 2000:
+		_loose.wind_time = 5.0 * second
+		var driven := _loose._driven_at(_on("snow"))
+		seconds += int(driven > 0.05)
+		much += driven
+	return [seconds / 2000.0, much / 2000.0]
+
+
+func test_the_stronger_the_wind_the_more_it_drives_and_a_breeze_nothing() -> void:
+	await _start(_on("snow"))
+	for level: String in ["calm", "breeze"]:
+		_loose.strength = Wind.LEVELS[level]
+		assert_eq(_sent(_on("snow")), 0, "no veils in a " + level)
+		assert_eq(_driven(_loose.strength), [0.0, 0.0], "nor anything else")
+	_loose.strength = Wind.LEVELS.breeze
+	_blow(_on("snow"))
+	_loose._look_for_a_ridge(Vector3(RIDGE_AT, 1, 20))
+	for i in 60:
+		_loose._physics_process(0.1)
+	assert_eq(_loose.veils.count(), 0)
+	var last := [0.0, 0.0]
+	for strength: float in [Wind.FAIR, 0.57, Wind.STRONG, 0.85, 1.0]:
+		var driven := _driven(strength)
+		gut.p("strength %.2f: %.2f of the time, %.3f on average" % [strength, driven[0], driven[1]])
+		assert_gt(driven[0], last[0], "more often at %.2f" % strength)
+		assert_gt(driven[1], last[1], "and more at %.2f" % strength)
+		last = driven
 
 
 func test_nothing_blows_on_other_grounds() -> void:
@@ -143,11 +175,7 @@ func test_a_wet_beach_lies_still() -> void:
 
 func test_it_is_calm_most_of_the_time() -> void:
 	await _start(_on("snow"))
-	var driven := 0
-	for second in 2000:
-		_loose.wind_time = 5.0 * second
-		driven += int(_loose.gust_at(Vector2(90, 20)) > LooseGround.DRIVES.x)
-	assert_between(driven / 2000.0, 0.05, 0.4)
+	assert_between(_driven(Wind.STRONG)[0], 0.05, 0.4, "also in a strong wind")
 
 
 func test_the_wind_is_that_of_the_grass() -> void:
@@ -156,31 +184,23 @@ func test_the_wind_is_that_of_the_grass() -> void:
 	var here := Vector2(40, 60)
 	var gust := _loose.gust_at(here)
 	_loose.wind_time += 7.0
-	assert_almost_eq(_loose.gust_at(here + GrassField.WIND_WAY * GrassField.WIND_SPEED * 7.0), gust, 0.01, "a gust goes on with the wind")
+	assert_almost_eq(_loose.gust_at(here + Wind.WAY * Wind.SPEED * 7.0), gust, 0.01, "a gust goes on with the wind")
 	# The grass reckons its gusts in a compute shader, which cannot include the other: the numbers are in both.
 	var grass := FileAccess.get_file_as_string("res://scenes/world/grass_tufts.glsl")
 	var ground := FileAccess.get_file_as_string("res://scenes/world/ground_loose.gdshaderinc")
-	for part: String in ["turned_by(blown, 0.5) * vec2(1.0, 0.6) / 130.0", "turned_by(blown, 1.1) / 47.0", "smoothstep(-0.6, 2.0, gust)", "0.45 *"]:
+	for part: String in ["turned_by(blown, 0.5) * vec2(1.0, 0.6) / 130.0", "turned_by(blown, 1.1) / 47.0", "smoothstep(-0.6, 2.0, gust", "0.45 *"]:
 		assert_true(grass.contains(part), "the grass: " + part)
 		assert_true(ground.contains(part), "the ground: " + part)
-	assert_eq(LooseGround.DRIVES, Vector2(0.5, 0.85))
-	assert_true(ground.contains("smoothstep(0.5, 0.85, gust)"))
-	var field := GrassField.new()
-	add_child_autofree(field)
-	field.wind_time = 321.0
-	_loose.grass = field
+	assert_eq(LooseGround.DRIVES_ALL, 0.35)
+	assert_true(ground.contains("smoothstep(drift_from, drift_from + 0.35, gust)"))
+	var wind := Wind.new()
+	add_child_autofree(wind)
+	wind.set_process(false)
+	wind.blown = 321.0
+	wind.strength = 0.6
+	_loose.wind = wind
 	_loose._process(0.1)
-	assert_eq(_loose.wind_time, 321.0)
-	field.visible = false
-	_loose._process(0.1)
-	assert_almost_eq(_loose.wind_time, 321.1, 0.001, "it goes on when the grass is hidden")
-	_loose.wind_time = 400.0
-	_loose.veils.time = 400.0
-	_loose.veils.add(_on("snow"), PackedFloat32Array([0, 0, 0, 0, 0]), 20.0, 0.0, 3.0, Vector2.ONE, Color.WHITE, 1.0)
-	field.visible = true
-	_loose._process(0.1)
-	assert_eq(_loose.wind_time, 321.0, "and is that of the grass again when it is back")
-	assert_eq(_loose.veils.count(), 0, "with no veil left of a time still to come")
+	assert_eq([_loose.wind_time, _loose.veils.time, _loose.strength], [321.0, 321.0, 0.6])
 
 
 func test_a_veil_ends_before_a_wall_and_none_sets_out_under_a_roof() -> void:
@@ -194,7 +214,7 @@ func test_a_veil_ends_before_a_wall_and_none_sets_out_under_a_roof() -> void:
 	for i in 10:
 		var path := _loose.path_at(middle)
 		assert_between(_ends_at(path, middle), 1.0, 3.6, "it does not come through")
-		assert_gt(path.length - path.lives * GrassField.WIND_SPEED, LooseGround.LONG.x - 0.01, "and is as long as ever")
+		assert_gt(path.length - path.lives * Wind.SPEED, LooseGround.LONG.x - 0.01, "and is as long as ever")
 	_wall(middle + Vector3.UP * 5.0, Vector3(80, 0.5, 80))
 	await wait_physics_frames(2)
 	assert_eq(_sent(middle), 0, "under a roof")

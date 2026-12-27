@@ -33,7 +33,7 @@ func _init() -> void:
 	_ends.resize(MOST)
 	_ends.fill(-INF)
 	_material.shader = SHADER
-	_material.set_shader_parameter("wind", Vector3(GrassField.WIND_WAY.x, GrassField.WIND_WAY.y, GrassField.WIND_SPEED))
+	_material.set_shader_parameter("wind", Vector3(Wind.WAY.x, Wind.WAY.y, Wind.SPEED))
 	multimesh = MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.use_colors = true

@@ -94,6 +94,8 @@ func _run() -> void:
 	_settings = root.get_node(^"GameSettings")
 	_walk = load(SCENE).instantiate()
 	_walk.read_arguments = false
+	# The same in every run.
+	_walk.wind_strength = Wind.FAIR
 	(_walk.get_node(^"%Player") as Player).capture_mouse = false
 	root.add_child(_walk)
 	if not _walk.problem.is_empty():

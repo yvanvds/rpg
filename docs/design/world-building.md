@@ -1076,7 +1076,7 @@ asset file is part of it: the meshes are made by a script, and the rest is numbe
 - **It has no edge**: every tuft has a distance of its own at which it shrinks away, and before that the ground
   between the blades takes on their colour (`afar_with_grass` in the ground's shader). Without grass
   the ground is as it was.
-- **Gusts cross the field**, and bend it and make it lighter as they pass; each blade trembles in its own time. Within
+- **Gusts cross the field**, and bend it and make it lighter as they pass, more or less as [the wind](wind.md) is strong; each blade trembles in its own time. Within
   half a metre of the player's feet it bends aside.
 - **Its light is the engine's own** ([`grass.gdshader`](../../scenes/world/grass.gdshader)), as the ground's, because
   the one goes over into the other. Leaves, props and people in [the painterly
@@ -1288,9 +1288,9 @@ the player.
 ### Glints, and what the wind blows
 
 Snow and dry sand glint in the sun, and gusts drive them over the ground (#336). `LooseGround`
-([`loose_ground.gd`](../../scripts/world/loose_ground.gd)) does it, on the walk and in the game. The owner approved the look on
-2026-12-27, from films of the snow and the desert at noon and in low sun, as that of a strong wind. The glints were taken out of the
-shade after that, which made them slightly different, and more to see by moonlight.
+([`loose_ground.gd`](../../scripts/world/loose_ground.gd)) does it, on the walk and in the game. **The owner approved the look** on
+2026-12-27, from films of the snow and the desert at noon, in low sun and by moonlight: the glints as they are, which are the same in
+any wind, and what blows as that of a strong wind.
 
 - **A glint** is a grain that mirrors the light to the eye. The ground's shader
   ([`ground_loose.gdshaderinc`](../../scenes/world/ground_loose.gdshaderinc)) divides the ground in squares of 2 cm, each with a
@@ -1301,11 +1301,11 @@ shade after that, which made them slightly different, and more to see by moonlig
   those with the engine's own. An upgrade of Godot that changes its light has to be followed there.
 - **They are no noise**: a glint is a dot of about two pixels, never less, the squares get larger with the distance, so that there are
   about as many everywhere on the screen, and they fade out before 14 m from the eye.
-- **The wind is that of [the grass](#the-grass)**: the same gusts, which cross the land at 5.5 m/s. Only a strong one drives snow and
-  sand along (`DRIVES`). Standing in one place one sees something blow within 10 m for about 5 s (mostly 3 to 10), and then nothing
+- **The wind is that of [the grass](#the-grass)**: the same gusts. In a strong wind they cross the land at 5.5 m/s, and only a strong gust drives snow and
+  sand along. Standing in one place one sees something blow within 10 m for about 5 s (mostly 3 to 10), and then nothing
   for 8 to 9 s (mostly 3 to 15, at times 40).
-- **The wind is always strong yet.** The owner wants it to rise and fall at random, over minutes and hours: more of this the stronger it is, and
-  none on a calm summer day. All that blows here already goes by one number, `LooseGround.strength`, from 0 to 1.
+- **It goes by [how strong the wind is](wind.md)** (#396): in a calm and in a breeze, which is 70 % of the time, nothing blows. From a fair wind on it is
+  more, and more often; in a storm half as much again as in a strong wind, and most of the time.
 - **Streaks run over the ground** in it, up to 90 m away, drawn by the ground's shader: lighter where it is thick, with some shade between,
   for snow can hardly be lighter than snow.
 - **Low veils go along** ([`blown_veils.gd`](../../scripts/world/blown_veils.gd)): rows of soft clouds, 40 to 110 cm high, which start within
@@ -1609,7 +1609,7 @@ starting the game; towns and NPCs come back later.
   water or in flight. NPCs, quests, the law and the crafting bench are only in
   [the village](#the-map).
 - **The tools of the walk stay at hand** for now: **F** flies and lands, **P** opens the list of
-  places, **G** hides the grass. In flight a panel says so; on foot nothing of it shows.
+  places, **G** hides the grass, **V** sets [the wind](wind.md). In flight a panel says so; on foot nothing of it shows.
 - **It is the walk below** with a game round it: `Continent`
   ([`continent.gd`](../../scripts/world/continent.gd)) extends its script, so what is
   built for the one is there in the other.
@@ -1635,6 +1635,7 @@ godot --path . scenes/debug/world_walk.tscn -- --at mirrormere           # at a 
 godot --path . scenes/debug/world_walk.tscn -- --at 1200,-300 --look 90  # at x,z, looking east
 godot --path . scenes/debug/world_walk.tscn -- --at ground_desert        # at one of the grounds, or where two meet
 godot --path . scenes/debug/world_walk.tscn -- --no-grass                # the bare ground
+godot --path . scenes/debug/world_walk.tscn -- --wind storm              # calm, breeze, fair, strong, storm, or 0 to 1
 ```
 
 A development scene (#268), without saves, clothes or a clock: the built ground with its water,
@@ -1646,6 +1647,7 @@ and the game's own player and controls. [The game](#the-game-on-the-continent) i
   the others the middle. So is every [brook](#the-brooks) with a name, halfway. **P** opens the list of them. The places to
   [look at the grounds](#pictures-of-the-grounds) are at its end.
 - **G takes the grass away** and brings it back; with `--no-grass` there is none.
+- **V changes [the wind](wind.md#to-look-at-it)**, from calm to a storm; without it, it goes by the clock.
 - **F flies**, at 60 m/s where the camera looks, and 300 m/s with sprint; jump rises.
   F again lands, or floats where the water is deep. Past the last region there is no ground, so there one flies by itself.
 - **[`GroundHeight`](../../scripts/world/ground_height.gd)** gives the height of the

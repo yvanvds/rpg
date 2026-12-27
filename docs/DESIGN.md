@@ -122,6 +122,14 @@ They light the land, and later magic and vows can depend on them.
 
 More: [Day and night](design/day-and-night.md).
 
+### The wind
+
+One wind blows over the open world. It rises and falls at random, over hours and
+within minutes, mostly between a calm and a breeze and seldom to a storm, and the
+grass, the leaves, the snow and the sand go by it.
+
+More: [The wind](design/wind.md).
+
 ### Player character
 
 A blank slate, made by the player in a deep character creator without guard

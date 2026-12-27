@@ -224,8 +224,9 @@ func test_a_new_game_goes_on_where_it_was_left() -> void:
 	assert_gt(player.global_position.distance_to(Vector3(START.x, _ground(START.x), START.y)), 0.8, "one walks")
 	var tracks := _continent.tracks.prints.size()
 	assert_gt(tracks, 2, "and leaves tracks")
-	assert_gt(_continent.loose.wind_time, 1.0, "the wind blows")
-	assert_eq(_continent.loose.grass, _continent.grass, "the same as in the grass")
+	assert_gt(_continent.loose.wind_time, 0.2, "the wind blows")
+	assert_eq(_continent.loose.wind, _continent.wind, "and takes the snow along")
+	assert_true(is_nan(_continent.wind.fixed), "by the clock")
 	assert_eq(_continent.loose._sun, _continent.sun_cycle._sun, "and what glints with the sun")
 	player.inventory.add(_world_item("leather_jerkin"))
 	assert_true(player.equip("leather_jerkin"))
@@ -233,6 +234,7 @@ func test_a_new_game_goes_on_where_it_was_left() -> void:
 	_continent.inventory_screen.close()
 
 	_clock.set_time(21.5)
+	var chance := _continent.wind.random_seed
 	_close_window()
 	var place := player.global_position
 	var hour: float = _clock.hour
@@ -246,6 +248,8 @@ func test_a_new_game_goes_on_where_it_was_left() -> void:
 	var sky: ShaderMaterial = _continent.light.environment.sky.sky_material
 	assert_eq(sky.get_shader_parameter(&"night"), 1.0, "with a dark sky")
 	assert_almost_eq(sky.get_shader_parameter(&"to_moon")[Moons.LARGE], Moons.direction(Moons.LARGE, 1, hour), Vector3.ONE * 0.03, "and the moon where it was")
+	assert_eq(_continent.wind.random_seed, chance, "the wind is that of the same game")
+	assert_almost_eq(_continent.wind.strength, Wind.strength_at(chance, 1, _clock.hour), 0.02, "as strong as it is at that hour")
 	assert_lt(_continent.tracks.prints.size(), tracks, "none but where the player stands")
 	for print in _continent.tracks.prints:
 		assert_lt(print.place.distance_to(Vector2(place.x, place.z)), 0.4)

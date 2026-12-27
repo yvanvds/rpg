@@ -1,0 +1,13 @@
+{
+	"about": "How often the wind of the open world is how strong, and how fast it changes (docs/design/wind.md). \"levels\" are in order, from no wind at all: each goes on to the strength \"to\" and has the share \"share\" of all time; the shares add up to 1. The wind is made of two waves of chance: \"slow_hours\" is about how long a windy or a still time lasts, and \"quick_hours\" how long it rises or drops within that, both on the game's clock (an hour is a minute of play). \"quick\" is how much of the wind is in the quick one, 0 to 1.",
+	"levels": [
+		{"name": "calm", "to": 0.12, "share": 0.3},
+		{"name": "breeze", "to": 0.38, "share": 0.4},
+		{"name": "fair", "to": 0.58, "share": 0.17},
+		{"name": "strong", "to": 0.82, "share": 0.1},
+		{"name": "storm", "to": 1.0, "share": 0.03}
+	],
+	"slow_hours": 16.0,
+	"quick_hours": 1.5,
+	"quick": 0.35
+}

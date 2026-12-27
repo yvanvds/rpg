@@ -1,15 +1,16 @@
 extends SceneTree
 ## Films the look test of the glints on snow and dry sand and of what the wind blows (#336;
-## docs/design/world-building.md, "Glints, and what the wind blows"): the real player on the continent, who walks on while
-## a gust comes by, as their own camera sees it.
+## docs/design/world-building.md, "Glints, and what the wind blows"), and of how strong the wind is (#396;
+## docs/design/wind.md): the real player on the continent, who walks on while a gust comes by, as their own camera sees it.
 ##
 ## It needs a built world, a real renderer, a user:// of its own, and --fixed-fps, so that every frame is as long:
 ##
 ##     XDG_DATA_HOME=DIR/xdg xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . --fixed-fps 30 \
-##         -s tools/render_loose_ground.gd -- --out DIR [--at PLACE]... [--hour HOUR]... [--settings SET]... [--seconds N]
+##         -s tools/render_loose_ground.gd -- --out DIR [--at PLACE]... [--hour HOUR]... [--settings SET]... [--wind LEVEL]... [--seconds N]
 ##
-## It writes the frames, 30 a second, to <out>/<place>_<hour>_<settings>/. PLACE is one of [constant PLACES], or
-## x,z,degrees. With --time it measures instead what the glints cost, and what blows, in a gust.
+## It writes the frames, 30 a second, to <out>/<place>_<hour>_<settings>_<wind>/. PLACE is one of [constant PLACES], or
+## x,z,degrees. LEVEL is one of Wind.LEVELS (by itself "strong"), or "rises", from a breeze to a storm. With --time it
+## measures instead what the glints cost, and what blows, in a gust.
 
 const SCENE := "res://scenes/debug/world_walk.tscn"
 const SIZE := Vector2i(1920, 1080)
@@ -20,6 +21,8 @@ const PLACES := {
 	"desert": ["ground_desert", 220.0],
 	"beach": ["ground_beach", 191.0],
 	"grassland": ["ground_grassland", 0.0],
+	"desert_grass": ["ground_desert_grassland", 331.0],
+	"meadow": ["ground_meadow", 20.0],
 }
 const SETTINGS := {
 	"low": "low", "medium": "medium", "high": "high", "ultra": "ultra",
@@ -45,7 +48,7 @@ func _run() -> void:
 	var out := ""
 	var time := false
 	var seconds := 9.0
-	var picked := {"--at": [], "--hour": [], "--settings": []}
+	var picked := {"--at": [], "--hour": [], "--settings": [], "--wind": []}
 	var args := OS.get_cmdline_user_args()
 	while not args.is_empty():
 		if args[0] == "--time":
@@ -89,14 +92,17 @@ func _run() -> void:
 				_choose(set_name)
 				var parts := place.split(",")
 				var there: Array = PLACES[place] if PLACES.has(place) else [parts[0] + "," + parts[1], parts[2].to_float()]
-				_walk.go_to(there[0], there[1])
-				for frame in 30:
-					await process_frame
-				_bring_a_gust(BEFORE)
-				if time:
-					await _measure("%s, %s, %s" % [place, set_name, root.size])
-				else:
-					await _film(out.path_join("_".join([place.replace(",", "_"), hour, set_name])), seconds)
+				for level: String in picked["--wind"] if not picked["--wind"].is_empty() else ["strong"]:
+					_walk.go_to(there[0], there[1])
+					_walk.wind.fixed = Wind.LEVELS["breeze" if level == "rises" else level]
+					_walk.wind.strength = _walk.wind.fixed
+					for frame in 30:
+						await process_frame
+					_bring_a_gust(BEFORE * Wind.on(Wind.PACE, _walk.wind.strength))
+					if time:
+						await _measure("%s, %s, %s, %s" % [place, set_name, level, root.size])
+					else:
+						await _film(out.path_join("_".join([place.replace(",", "_"), hour, set_name, level])), seconds, level == "rises")
 	quit()
 
 
@@ -106,7 +112,7 @@ func _choose(which: String) -> void:
 	Engine.max_fps = 0
 
 
-## Has the wind blown so long that a strong gust is at the player in [param after] seconds.
+## Has the wind blown so long that a strong gust is at the player when it has gone on for [param after] seconds.
 func _bring_a_gust(after: float) -> void:
 	var loose: LooseGround = _walk.loose
 	var at := Vector2(_walk.player.global_position.x, _walk.player.global_position.z)
@@ -118,15 +124,17 @@ func _bring_a_gust(after: float) -> void:
 		if gust > strongest:
 			strongest = gust
 			best = loose.wind_time
-	_walk.grass.wind_time = best - after
+	_walk.wind.blown = best - after
 	loose.veils.clear()
 	loose.wind_time = best - after
 
 
-func _film(folder: String, seconds: float) -> void:
+func _film(folder: String, seconds: float, rises: bool) -> void:
 	DirAccess.make_dir_recursive_absolute(folder)
 	var most := 0
 	for frame in int(seconds * 30.0):
+		if rises:
+			_walk.wind.fixed = lerpf(Wind.LEVELS.breeze, Wind.LEVELS.storm, frame / (seconds * 30.0))
 		if frame == 15:
 			Input.action_press(&"move_forward")
 		elif frame == int(seconds * 24.0):

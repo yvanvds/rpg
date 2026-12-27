@@ -1352,11 +1352,45 @@ func test_water_of_before_the_mouths_has_to_be_built_again() -> void:
 	assert_eq(water.get_child_count(), 0)
 
 
+func test_the_wind_is_one_and_can_be_set() -> void:
+	_open("-60,40", "world", true)
+	assert_eq([_walk.grass.wind, _walk.loose.wind, get_tree().get_first_node_in_group(Wind.GROUP)], [_walk.wind, _walk.wind, _walk.wind])
+	assert_true(is_nan(_walk.wind.fixed), "by the clock")
+	for level: String in Wind.LEVELS:
+		_press(KEY_V)
+		assert_eq(_walk.wind.fixed, Wind.LEVELS[level], level)
+	_press(KEY_V)
+	assert_true(is_nan(_walk.wind.fixed), "by the clock again")
+	_walk.wind.set_process(false)
+	_walk.wind.blown = 50.0
+	_walk.wind.strength = 0.0
+	await wait_process_frames(2)
+	assert_almost_eq(_walk.grass._bends, 0.06, 0.001, "in a calm the grass hardly moves")
+	assert_eq([_walk.grass._blown, _walk.loose.wind_time], [50.0, 50.0], "the gusts of the one are those of the other")
+	_walk.wind.strength = 1.0
+	await wait_process_frames(2)
+	assert_gt(_walk.grass._bends, 1.5, "and in a storm it bends far")
+	_walk._read_arguments(PackedStringArray(["--wind", "storm"]))
+	assert_eq([_walk.wind_strength, _walk.problem], [Wind.LEVELS.storm, ""])
+	_walk._read_arguments(PackedStringArray(["--wind", "0.3"]))
+	assert_eq([_walk.wind_strength, _walk.problem], [0.3, ""])
+	_walk.free()
+
+	_walk = SCENE.instantiate()
+	_walk.read_arguments = false
+	_walk.world = _scratch("world")
+	_walk.layout = _scratch("layout.json")
+	_walk.with_grass = false
+	_walk.wind_strength = 0.3
+	add_child_autofree(_walk)
+	assert_eq(_walk.wind.strength, 0.3, "from the start")
+
+
 func test_the_command_line() -> void:
 	var walk: Node3D = autofree(SCENE.instantiate())
 	walk._read_arguments(PackedStringArray(["--at", "-900,-300", "--look", "-45", "--world", "/somewhere"]))
 	assert_eq([walk.start, walk.look, walk.world, walk.problem], ["-900,-300", -45.0, "/somewhere", ""])
-	for wrong: Array in [["--at"], ["--look", "north"], ["mirrormere"], ["--trial", "light"]]:
+	for wrong: Array in [["--at"], ["--look", "north"], ["mirrormere"], ["--trial", "light"], ["--wind", "gale"], ["--wind", "1.5"]]:
 		walk.problem = ""
 		walk._read_arguments(PackedStringArray(wrong))
 		assert_string_contains(walk.problem, "--at PLACE|X,Z", str(wrong))

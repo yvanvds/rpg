@@ -45,6 +45,8 @@ func _run() -> void:
 	# The scene reads its own arguments from the command line, so it is given these here.
 	var walk: Node3D = load(SCENE).instantiate()
 	walk.read_arguments = false
+	# The same in every run.
+	walk.wind_strength = Wind.FAIR
 	root.add_child(walk)
 	if not walk.problem.is_empty():
 		_fail(walk.problem)

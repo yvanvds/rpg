@@ -20,8 +20,8 @@ const WIDTH_OF_A_PIXEL := ["dFdxCoarse(v_vertex)", "dFdyCoarse(v_vertex)"]
 ## down. [code]x[/code] is against frames with four times the pixels, as in #282: that also counts
 ## where the ground gets more detail as one comes nearer. [code]y[/code] is against frames in
 ## which the ground has the same detail: only what really flickers. The walk goes along
-## [param forward]; its frames are saved in [param folder], if there is one. With [param grass] the
-## wind blows in it, the same in each walk.
+## [param forward]; its frames are saved in [param folder], if there is one. With [param grass] its
+## wind blows, the same in each walk.
 static func measure(viewport: Viewport, terrain: Terrain3D, camera: Camera3D, forward: Vector3, top := 0.35, folder := "",
 		grass: GrassField = null) -> Vector2:
 	var shader: Shader = terrain.material.shader_override
@@ -42,7 +42,7 @@ static func measure(viewport: Viewport, terrain: Terrain3D, camera: Camera3D, fo
 	var finer_same := await _walk(viewport, camera, forward, "", grass)
 	if grass != null:
 		grass.set_finer(1.0)
-		grass.wind_blows = true
+		grass.wind.blows = true
 	terrain.material.shader_override = shader
 	viewport.scaling_3d_scale = 1.0
 	camera.global_position = start
@@ -60,8 +60,8 @@ static func _walk(viewport: Viewport, camera: Camera3D, forward: Vector3, folder
 	for i in STEPS:
 		camera.global_position = start + forward * STEP * i
 		if grass != null:
-			grass.wind_blows = false
-			grass.wind_time = 100.0 + i / 60.0
+			grass.wind.blows = false
+			grass.wind.blown = 100.0 + i / 60.0
 		for frame in 2:
 			await tree.process_frame
 		RenderingServer.force_draw(false, 0.0001)

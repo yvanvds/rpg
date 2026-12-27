@@ -60,7 +60,7 @@ the approved species stay.
   light runs across the crown, not card by card), its inner-crown darkening
   (`leaf_inner_ao`, painted in by `inner_shade`), the light that comes through them from behind (`backlight_*`), and
   Cosmo Tree Gen's **wind sway** (the card's tip sways more than its stem,
-  in a phase from its world position). The materials are hand-made,
+  in a phase from its world position), as strongly as [the wind](wind.md) blows. The materials are hand-made,
   in `assets/trees/`: `oak_bark.tres` and `oak_leaves.tres` with the
   pipeline's textures, and `berry_leaves.tres` with the stand-in.
 - **Bushes** are the same tool: a species without a trunk

@@ -11,20 +11,23 @@ extends Node3D
 ##     godot scenes/debug/world_walk.tscn -- --at ground_desert          # each ground, and where two meet (ground_places.gd)
 ##     godot scenes/debug/world_walk.tscn -- --world DIR
 ##     godot scenes/debug/world_walk.tscn -- --no-grass                  # the bare ground
+##     godot scenes/debug/world_walk.tscn -- --wind storm                # calm, breeze, fair, strong, storm, or 0 to 1
 ##
 ## F flies (sprint is faster, jump rises) and lands again; P opens the list of places.
-## G takes the grass away and brings it back.
+## G takes the grass away and brings it back. V goes from the wind that the clock gives to a calm, a breeze and so on to
+## a storm, and back.
 ## Without a built world it says how to build one.
 
 const BuiltRegions := preload("res://tools/worldgen/built_regions.gd")
 const BuiltWater := preload("res://tools/worldgen/built_water.gd")
 const GroundPlaces := preload("res://scripts/debug/ground_places.gd")
-const USAGE := "-- [--at PLACE|X,Z] [--look DEGREES] [--world DIR] [--no-grass]"
+const USAGE := "-- [--at PLACE|X,Z] [--look DEGREES] [--world DIR] [--no-grass] [--wind LEVEL|0..1]"
 const FLY := &"world_walk_fly"
 const PLACES := &"world_walk_places"
 const GRASS := &"world_walk_grass"
+const WIND := &"world_walk_wind"
 ## The scene's own actions, which it adds to the Input Map while it runs.
-const KEYS := {FLY: KEY_F, PLACES: KEY_P, GRASS: KEY_G}
+const KEYS := {FLY: KEY_F, PLACES: KEY_P, GRASS: KEY_G, WIND: KEY_V}
 const BUILD_COMMANDS := "tools/worldgen/build_ground.py\ntools/worldgen/build_regions.py\ntools/worldgen/build_water.py"
 ## The rings of the ground's mesh, enough to see across the whole continent.
 const GROUND_LODS := 7
@@ -55,6 +58,8 @@ const LIST_SIZE := Vector2(380, 460)
 @export var look := NAN
 ## With grass on the ground.
 @export var with_grass := true
+## How strong the wind is, 0 to 1; it goes by the clock if not a number.
+@export var wind_strength := NAN
 ## How fast flying is, in m/s, and how many times that with sprint.
 @export var fly_speed := 60.0
 @export var fly_sprint := 5.0
@@ -69,6 +74,8 @@ var water: Node3D
 ## The stones of the brooks, or null, and the boulders of the rapids.
 var stones: BrookStones
 var boulders: BrookStones
+## The wind that all on it goes by.
+var wind: Wind
 ## The grass, or null.
 var grass: GrassField
 ## The tracks in snow and sand.
@@ -121,13 +128,16 @@ func _ready() -> void:
 		_show_problem()
 		return
 	_open_world(facts)
+	wind = Wind.new()
+	wind.fixed = wind_strength
+	add_child(wind)
 	if with_grass:
 		_open_grass()
 	tracks = GroundTracks.new()
 	add_child(tracks)
 	tracks.begin(terrain, player.water, player)
 	loose = LooseGround.new()
-	loose.grass = grass
+	loose.wind = wind
 	add_child(loose)
 	loose.begin(terrain, player.water, player, light.get_node(^"Sun"))
 	_arrive()
@@ -157,6 +167,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		open_places()
 	elif grass != null and event.is_action_pressed(GRASS):
 		grass.visible = not grass.visible
+	elif event.is_action_pressed(WIND):
+		change_wind()
 	else:
 		return
 	get_viewport().set_input_as_handled()
@@ -167,8 +179,8 @@ func _process(_delta: float) -> void:
 		return
 	var at := player.global_position
 	var how := "Flying" if flying else "Diving" if player.diving else "Swimming" if player.swimming else "On foot"
-	_status.text = "%s   x %.0f   z %.0f   %.0f m up   %d fps" % [how, at.x, at.z, at.y - _sea_level,
-			Engine.get_frames_per_second()]
+	_status.text = "%s   x %.0f   z %.0f   %.0f m up   wind %.2f, %s   %d fps" % [how, at.x, at.z, at.y - _sea_level,
+			wind.strength, Wind.level_of(wind.strength), Engine.get_frames_per_second()]
 
 
 func _physics_process(delta: float) -> void:
@@ -239,6 +251,17 @@ func land() -> void:
 		_put_down(player.global_position)
 	else:
 		player.show_message("Cannot land", "Deep sea", "There is no ground here.", BvToasts.KIND_WARNING)
+
+
+## Sets the wind to the next of its levels, and after the last to what the clock gives.
+func change_wind() -> void:
+	var next := Wind.LEVELS.values().find(wind.fixed) + 1
+	if next < Wind.LEVELS.size():
+		wind.fixed = Wind.LEVELS.values()[next]
+		player.show_message("Wind", str(Wind.LEVELS.keys()[next]).capitalize())
+	else:
+		wind.fixed = NAN
+		player.show_message("Wind", "By the clock")
 
 
 ## Opens the list of places; it takes the player's controls.
@@ -319,6 +342,10 @@ func _read_arguments(args: PackedStringArray) -> void:
 			look = value.to_float()
 		elif args[i] == "--world" and not value.is_empty():
 			world = value
+		elif args[i] == "--wind" and Wind.LEVELS.has(value):
+			wind_strength = Wind.LEVELS[value]
+		elif args[i] == "--wind" and value.is_valid_float() and value.to_float() >= 0.0 and value.to_float() <= 1.0:
+			wind_strength = value.to_float()
 		else:
 			problem = "It does not know \"%s\". Start it with:\n\n%s" % [" ".join([args[i], value]).strip_edges(), USAGE]
 			return
@@ -364,6 +391,7 @@ func _open_world(facts: Dictionary) -> void:
 
 func _open_grass() -> void:
 	grass = GrassField.new()
+	grass.wind = wind
 	add_child(grass)
 	grass.begin(terrain, player.water, player.get_node(^"%Camera3D"))
 	grass.walker = player
@@ -512,6 +540,7 @@ func _build_ui() -> void:
 	hints.add_child(BvKeyhint.create(Player.action_key_label(&"dive"), "Dive"))
 	if grass != null:
 		hints.add_child(BvKeyhint.create(Player.action_key_label(GRASS), "Grass"))
+	hints.add_child(BvKeyhint.create(Player.action_key_label(WIND), "Wind"))
 
 	_list_window = BvWindow.create("Places")
 	_list_window.name = "Places"
