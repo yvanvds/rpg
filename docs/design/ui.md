@@ -129,7 +129,7 @@ fantasy" look for the UI, which the 3D world's move to
     the focus, so one item is active. Up and down go round the items that
     can be chosen; a disabled one can't take the focus.
   - `BvField` (#214): a form control with its label above it (`UiLabel`) and
-    an optional hint below it (`Caption`): `create_select`, `create_range`
+    an optional hint below it (`Caption`): `create_text` (#422), `create_select`, `create_range`
     (with its value beside the slider) or `create_toggle` (which holds its
     label itself). `value` is what it holds; `changed` tells when the player
     changes it, not when a script does.

@@ -97,7 +97,7 @@ func _build_world() -> void:
 	_write(_world.path_join("terrain/terrain.json"), {"spacing": SPACING, "region_size": SIZE, "regions": 4, "sea_level": 0.0,
 			"ground": "small", "grounds": GroundMix.grounds()})
 	_write(SCRATCH.path_join("layout.json"), {"fixed_points": [{"id": "home", "name": "Home", "at": [START.x, START.y]}],
-			"settlements": [{"id": SkyWeather.read().smog.at, "name": "Smoke", "at": [60, -40]}]})
+			"settlements": [{"id": SkyWeather.read().smog.at, "name": "Smoke", "kind": "city", "at": [60, -40]}]})
 
 
 func _write(path: String, data: Dictionary) -> void:

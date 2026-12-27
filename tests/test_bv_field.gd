@@ -1,5 +1,5 @@
 extends GutTest
-## BvField (scripts/ui/components/bv_field.gd): the select, the range and the
+## BvField (scripts/ui/components/bv_field.gd): the text input, the select, the range and the
 ## toggle show their label, value and hint, tell when the player changes
 ## them and stay silent when a script does.
 
@@ -11,6 +11,23 @@ func _add(field: BvField) -> BvField:
 	add_child_autofree(field)
 	watch_signals(field)
 	return field
+
+
+func test_a_text_shows_its_example_and_tells_each_letter() -> void:
+	var field := _add(BvField.create_text("Search", "Name or kind"))
+	var input: LineEdit = field.control
+	assert_eq([input.placeholder_text, field.value], ["Name or kind", ""])
+	field.value = "elm"
+	assert_eq(input.text, "elm")
+	assert_signal_not_emitted(field, "changed", "a script's change is silent")
+	input.grab_focus()
+	input.edit()
+	input.caret_column = 3
+	Keys.press(get_viewport(), KEY_BACKSPACE)
+	assert_eq(field.value, "el")
+	assert_signal_emitted_with_parameters(field, "changed", ["el"])
+	field.disabled = true
+	assert_false(input.editable)
 
 
 func test_a_select_shows_its_value_and_tells_a_choice() -> void:
@@ -67,7 +84,7 @@ func test_a_toggle_holds_its_label_and_tells_a_press() -> void:
 
 
 func test_a_disabled_field_takes_no_focus() -> void:
-	for field: BvField in [_add(BvField.create_select("A", CHOICES)), _add(BvField.create_toggle("B")),
+	for field: BvField in [_add(BvField.create_text("T")), _add(BvField.create_select("A", CHOICES)), _add(BvField.create_toggle("B")),
 			_add(BvField.create_range("C", 0.0, 1.0, 0.1, str))]:
 		field.disabled = true
 		assert_eq(field.control.focus_mode, Control.FOCUS_NONE)

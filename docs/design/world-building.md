@@ -2158,6 +2158,7 @@ menus on a small world that it makes itself.
 ```sh
 godot --path . scenes/debug/world_walk.tscn                              # at Mossbrook
 godot --path . scenes/debug/world_walk.tscn -- --at mirrormere           # at a place of the layout
+godot --path . scenes/debug/world_walk.tscn -- --at old_grove            # at the edge of a settlement
 godot --path . scenes/debug/world_walk.tscn -- --at 1200,-300 --look 90  # at x,z, looking east
 godot --path . scenes/debug/world_walk.tscn -- --at ground_desert        # at one of the grounds, or where two meet
 godot --path . scenes/debug/world_walk.tscn -- --no-grass                # the bare ground
@@ -2169,9 +2170,15 @@ A development scene (#268), without saves, clothes or a clock: the built ground 
 and the game's own player and controls. [The game](#the-game-on-the-continent) is made of it. [Grass](#the-grass) and the first [trees](#the-trees) grow on it, and feet leave
 [tracks](#tracks-in-snow-and-sand) in snow and sand, which [glint and blow](#glints-and-what-the-wind-blows). Without a built world it says which commands build one.
 
-- **Every fixed point and feature of the layout is a place**, by its id: the highest
+- **Every fixed point, feature and settlement of the layout is a place**, by its id: the highest
   peak of a range, the shore of a lake or a coast, the bank of a river halfway, and of
-  the others the middle. So is every [brook](#the-brooks) with a name, halfway. **P** opens the list of them. The places to
+  the others the middle. So is every [brook](#the-brooks) with a name, halfway, and every cave, before its mouth.
+- **At a city, town, camp or grove one arrives at its edge** (#422), looking at its middle: in the south, or else at the
+  nearest side, and if need be farther in, where the ground is dry, not steep and free of trees. Mossbrook is a
+  fixed point too, where the game starts, so there one arrives in the middle.
+- **P opens the list of the places, with a search bar** (#422) that has the focus. Each letter leaves the places with that text in their name, id
+  or kind (city, grove, lake, cave), whatever the case, and an empty bar shows them all. Up and down choose, Enter goes
+  there, Escape closes. When nothing matches, it says so. The places to
   [look at the grounds](#pictures-of-the-grounds) are at its end.
 - **G takes the grass away** and brings it back; with `--no-grass` there is none.
 - **V changes [the wind](wind.md#to-look-at-it)**, from calm to a storm; without it, it goes by the clock.
