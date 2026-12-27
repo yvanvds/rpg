@@ -15,8 +15,9 @@ extends RefCounted
 ## - [code]id[/code], [code]group[/code] (one of the groups), [code]label[/code];
 ## - one of [code]shapes[/code], the blend shapes it drives,
 ##   [code]bone[/code], a skeleton bone whose scale it sets (the head size:
-##   helmets follow one number), or [code]skin[/code], true for what shows on
-##   the skin (CharacterSkin knows it by its id);
+##   helmets follow one number), [code]skin[/code], true for what shows on
+##   the skin (CharacterSkin knows it by its id), or [code]growth[/code], true for how a
+##   dryad has grown (DryadBody knows it by its id);
 ## - [code]min[/code], [code]max[/code] and [code]default[/code];
 ## - perhaps [code]odds[/code], how often Random gives a character any of it,
 ##   0 to 1, and then more often a little than much. Without it Random picks
@@ -124,7 +125,7 @@ func shape_names() -> PackedStringArray:
 
 
 ## Each blend shape [param slider] drives at [param value], as
-## {shape name: weight}. Empty for a bone or a skin slider.
+## {shape name: weight}. Empty for a bone, a skin or a growth slider.
 static func shape_weights(slider: Dictionary, value: float) -> Dictionary:
 	var shapes: Array = slider.get("shapes", [])
 	if shapes.size() == 1:
@@ -153,14 +154,16 @@ static func slider_problem(slider: Variant, group_ids: Dictionary) -> String:
 		return "\"min\" must be below \"max\""
 	if slider.default < slider.min or slider.default > slider.max:
 		return "\"default\" must be within min..max"
-	if int(slider.has("shapes")) + int(slider.has("bone")) + int(slider.has("skin")) != 1:
-		return "needs either \"shapes\", \"bone\" or \"skin\""
+	if int(slider.has("shapes")) + int(slider.has("bone")) + int(slider.has("skin")) \
+			+ int(slider.has("growth")) != 1:
+		return "needs either \"shapes\", \"bone\", \"skin\" or \"growth\""
 	if slider.has("odds") and (not (slider.odds is int or slider.odds is float) or slider.odds < 0.0 or slider.odds > 1.0):
 		return "\"odds\" must be a number from 0 to 1"
-	if slider.has("skin"):
-		if not slider.skin is bool or not slider.skin:
-			return "\"skin\" must be true"
-		return "a skin slider cannot go below 0 or above 1" if slider.min < 0.0 or slider.max > 1.0 else ""
+	for kind in ["skin", "growth"]:
+		if slider.has(kind):
+			if not slider[kind] is bool or not slider[kind]:
+				return "\"%s\" must be true" % kind
+			return "a %s slider cannot go below 0 or above 1" % kind if slider.min < 0.0 or slider.max > 1.0 else ""
 	if slider.has("bone"):
 		if not _is_text(slider.bone):
 			return "\"bone\" must be a non-empty string"

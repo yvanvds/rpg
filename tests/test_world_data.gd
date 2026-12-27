@@ -202,7 +202,7 @@ func test_broken_fixture_reports_specific_errors() -> void:
 		"items/items.json: item \"visor\": \"tints\" has unknown channel \"glow\" (expected primary, secondary, trim)",
 		"items/items.json: item \"hood\": \"tints\" needs a \"primary\" colour",
 		"items/items.json: item \"plain\": give either \"tint\" or \"tints\"",
-		"npcs/ada.json: \"body.race\" names unknown race \"dryad\" (expected one of human, elf, dwarf, gnome, goblin)",
+		"npcs/ada.json: \"body.race\" names unknown race \"troll\" (expected one of human, elf, dwarf, gnome, goblin, dryad)",
 		"npcs/eve.json: \"body.sliders\": slider \"height\" is 3, outside -1..1",
 		"npcs/eve.json: \"body.equipment.head\" names unknown item \"crown\"",
 		"npcs/eve.json: \"body.equipment.chest\" names \"hood\", which is worn in the head slot",
@@ -291,7 +291,7 @@ func test_each_body_problem_is_one_line_naming_the_file() -> void:
 	body.hair_color = "grey"
 	body.cape = true
 	assert_eq(_body_errors(body), PackedStringArray([
-		"npcs/bo.json: \"body\" has unknown field \"cape\" (expected race, sliders, skin_color, eye_color, hair, beard, hair_color, equipment)",
+		"npcs/bo.json: \"body\" has unknown field \"cape\" (expected race, sliders, skin_color, eye_color, hair, beard, hair_color, equipment, tree)",
 		"npcs/bo.json: \"body.eye_color\" must be a colour such as \"#a8603e\"",
 		"npcs/bo.json: \"body.hair_color\" must be a colour such as \"#a8603e\"",
 	]))

@@ -12,7 +12,8 @@
 		{"id": "skin/age", "label": "Age"},
 		{"id": "skin/marks", "label": "Freckles and moles"},
 		{"id": "skin/scars", "label": "Scars"},
-		{"id": "skin/hair", "label": "Body hair"}
+		{"id": "skin/hair", "label": "Body hair"},
+		{"id": "growth", "label": "Growth"}
 	],
 	"sliders": [
 		{"id": "height", "group": "body", "label": "Height", "shapes": ["height_neg", "height_pos"], "min": -1, "max": 1, "default": 0},
@@ -91,6 +92,10 @@
 		{"id": "scar_shin", "group": "skin/scars", "label": "Shin, right", "skin": true, "min": 0, "max": 1, "default": 0, "odds": 0.08},
 		{"id": "body_hair_chest", "group": "skin/hair", "label": "Chest and belly", "skin": true, "min": 0, "max": 1, "default": 0, "odds": 0.4},
 		{"id": "body_hair_arms", "group": "skin/hair", "label": "Arms", "skin": true, "min": 0, "max": 1, "default": 0, "odds": 0.5},
-		{"id": "body_hair_legs", "group": "skin/hair", "label": "Legs", "skin": true, "min": 0, "max": 1, "default": 0, "odds": 0.5}
+		{"id": "body_hair_legs", "group": "skin/hair", "label": "Legs", "skin": true, "min": 0, "max": 1, "default": 0, "odds": 0.5},
+		{"id": "dryad_gnarl", "group": "growth", "label": "Slender – gnarled", "growth": true, "min": 0, "max": 1, "default": 0},
+		{"id": "dryad_leaves", "group": "growth", "label": "Bare – leafy", "growth": true, "min": 0, "max": 1, "default": 0},
+		{"id": "dryad_season", "group": "growth", "label": "Spring – autumn", "growth": true, "min": 0, "max": 1, "default": 0},
+		{"id": "dryad_branches", "group": "growth", "label": "Branches on the head", "growth": true, "min": 0, "max": 1, "default": 0}
 	]
 }

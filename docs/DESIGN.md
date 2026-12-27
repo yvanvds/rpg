@@ -113,6 +113,15 @@ places on the map; each is built later, one at a time.
 
 More: [Peoples and settlements](design/peoples-and-settlements.md).
 
+### Dryads
+
+The forest spirits: persons with a body of living wood, moss and leaves, on the
+skeleton and the animations that everybody shares. They wear nothing and imitate
+neither hair nor clothes. For now they are NPCs; one that is played, later, grows its
+gear instead of making it.
+
+More: [Dryads](design/dryads.md).
+
 ### Day and night
 
 A day passes in 24 minutes, with dusk, dawn and a dark night with stars. Two

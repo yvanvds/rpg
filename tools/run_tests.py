@@ -131,6 +131,11 @@ TOOLS = {
         "paths": ["tools/blender/build_skin.py", "tools/blender/skin_*.py", "tools/blender/build_base_body.py",
                   "tools/blender/glb_quantize.py", *BLENDER, *MANIFEST_PY],
     },
+    "build_dryad": {
+        "tests": ["test_build_dryad.gd"],
+        "paths": ["tools/blender/build_dryad.py", "tools/blender/build_skin.py", "tools/blender/skin_*.py",
+                  "tools/blender/build_base_body.py", "tools/blender/glb_quantize.py", *BLENDER, *MANIFEST_PY],
+    },
     "build_underwear": {
         "tests": ["test_build_underwear.gd", "test_build_underwear_sets.gd"],
         "paths": ["tools/blender/build_underwear.py", "tools/blender/build_underwear_sets.py", "tools/blender/fit_gear.py",
@@ -240,6 +245,7 @@ WITHOUT_TESTS = [
     "tools/generate_grounds.py",
     "tools/generate_tree_textures.gd",
     "tools/render_cave_look.gd",
+    "tools/render_dryads.gd",
     "tools/render_face_look_test.gd",
     "tools/render_gaze_look_test.gd",
     "tools/render_grounds.gd",
@@ -282,6 +288,7 @@ SECONDS = {
     "tests/test_conversation.gd": 28,
     "tests/test_conversation_dialogue.gd": 8,
     "tests/test_crafting_village.gd": 4,
+    "tests/test_dryads.gd": 7,
     "tests/test_even_motion.gd": 13,
     "tests/test_face_life_village.gd": 14,
     "tests/test_gaze_village.gd": 20,

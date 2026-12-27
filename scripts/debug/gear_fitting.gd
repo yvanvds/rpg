@@ -112,7 +112,7 @@ func _build_window() -> void:
 	column.name = "Column"
 	race_picker = OptionButton.new()
 	race_picker.name = "Race"
-	for id in appearance.races.ids():
+	for id in appearance.races.playable_ids():
 		race_picker.add_item(appearance.races.get_race(id).name)
 		race_picker.set_item_metadata(race_picker.item_count - 1, id)
 	race_picker.item_selected.connect(func(index: int) -> void:

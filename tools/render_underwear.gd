@@ -136,7 +136,7 @@ func _run(args: PackedStringArray) -> void:
 	if "bust" in chosen["--sheet"]:
 		chosen["--sheet"].erase("bust")
 		for time: String in chosen["--time"] if not chosen["--time"].is_empty() else TIMES.keys():
-			for race in CharacterRaces.get_default().ids():
+			for race in CharacterRaces.get_default().playable_ids():
 				var file := out.path_join("bust_%s_%s.png" % [race, time])
 				(await _bust(race, time)).save_png(file)
 				print("render_underwear.gd: wrote ", file)

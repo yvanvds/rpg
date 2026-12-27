@@ -1,6 +1,6 @@
 class_name CharacterRaces
 extends RefCounted
-## The playable races (docs/design/player-character.md), loaded and
+## The races (docs/design/player-character.md), loaded and
 ## validated from [code]data/characters/races.json[/code].
 ##
 ## [codeblock]
@@ -32,13 +32,18 @@ extends RefCounted
 ##   They are what is offered, beside the free picker;
 ## - [code]skin_limits[/code]: what the skin can be at all, any colour if left out: the
 ##   [code][min, max][/code] of its [code]hue[/code] (degrees), [code]saturation[/code] and
-##   [code]value[/code] (0 to 1). A goblin is always green.
+##   [code]value[/code] (0 to 1). A goblin is always green;
+## - [code]playable[/code]: false for a race that the character creator doesn't offer (#385);
+## - [code]grown[/code]: true for one that has a body of vines and leaves instead of skin
+##   (DryadBody), and so no hair, skin colour, clothes or gear;
+## - [code]sliders[/code]: the shared sliders that it has, all of them if left out.
 
 const DEFAULT_PATH := "res://data/characters/races.json"
 const DEFAULT_RACE := "human"
 const RACE_FIELDS := ["id", "name", "preset", "ranges", "extras"]
 ## The fields a race may have beside those, and the smallest and largest value of a number.
 const SCALES := ["size", "head"]
+const FLAGS := ["playable", "grown"]
 const SCALE_RANGE := [0.3, 2.0]
 ## What [code]skin_limits[/code] limits, and the largest value of each.
 const SKIN_LIMITS := {"hue": 360.0, "saturation": 1.0, "value": 1.0}
@@ -49,7 +54,8 @@ static var _default: CharacterRaces
 
 ## The races, in file order: each {"id", "name", "preset": {slider id:
 ## value}, "ranges": {slider id: [min, max]}, "extras": [slider id], "size":
-## float, "head": float, "skins": ["#rrggbb"], "skin_limits": {"hue": [min, max]...} or {}}.
+## float, "head": float, "skins": ["#rrggbb"], "skin_limits": {"hue": [min, max]...} or {},
+## "playable": bool, "grown": bool, "sliders": [slider id], or null for all}.
 var races: Array[Dictionary] = []
 ## Every validation problem, prefixed with the file. Empty when valid.
 var errors: PackedStringArray = []
@@ -121,7 +127,9 @@ func read(data: Variant, where: String) -> void:
 				"extras": Array(race.extras, TYPE_STRING, &"", null),
 				"size": float(race.get("size", 1.0)), "head": float(race.get("head", 1.0)),
 				"skins": Array(race.get("skins", []), TYPE_STRING, &"", null),
-				"skin_limits": race.get("skin_limits", {})}
+				"skin_limits": race.get("skin_limits", {}),
+				"playable": race.get("playable", true), "grown": race.get("grown", false),
+				"sliders": race.get("sliders")}
 		races.append(entry)
 		_by_id[race.id] = entry
 	if not _by_id.has(DEFAULT_RACE):
@@ -143,6 +151,20 @@ func ids() -> PackedStringArray:
 	for race in races:
 		result.append(race.id)
 	return result
+
+
+## The ids of the races that a player can choose, in file order.
+func playable_ids() -> PackedStringArray:
+	var result := PackedStringArray()
+	for race in races:
+		if race.playable:
+			result.append(race.id)
+	return result
+
+
+## Whether race [param race_id] has a body of vines and leaves instead of skin.
+func is_grown(race_id: String) -> bool:
+	return get_race(race_id).get("grown", false)
 
 
 ## How large the whole body of race [param race_id] is next to the one the sliders make.
@@ -184,12 +206,14 @@ func is_race_only(slider_id: String) -> bool:
 
 
 ## Whether race [param race_id] has slider [param slider_id]: a shared
-## slider, or one of its own extras.
+## slider (one it lists, if it lists them), or one of its own extras.
 func applies(race_id: String, slider_id: String) -> bool:
 	var race := get_race(race_id)
 	if race.is_empty() or not sliders.has_slider(slider_id):
 		return false
-	return not is_race_only(slider_id) or slider_id in race.extras
+	if is_race_only(slider_id):
+		return slider_id in race.extras
+	return race.sliders == null or slider_id in race.sliders
 
 
 ## The range of slider [param slider_id] for race [param race_id], as
@@ -242,6 +266,12 @@ func _race_problem(race: Variant) -> String:
 			return "extra %s is not a slider" % JSON.stringify(id)
 		if race.extras.count(id) > 1:
 			return "extra \"%s\" is listed twice" % id
+	if race.has("sliders"):
+		if not race.sliders is Array:
+			return "\"sliders\" must be a list of slider ids"
+		for id: Variant in race.sliders:
+			if not id is String or not sliders.has_slider(id) or is_race_only(id):
+				return "%s, in \"sliders\", is not a shared slider" % JSON.stringify(id)
 	if not race.ranges is Dictionary:
 		return "\"ranges\" must be an object"
 	for id: String in race.ranges:
@@ -275,6 +305,9 @@ func _race_problem(race: Variant) -> String:
 		var value: Variant = race.get(field, 1.0)
 		if not _is_number(value) or value < SCALE_RANGE[0] or value > SCALE_RANGE[1]:
 			return "\"%s\" must be a number from %s to %s" % [field, _number(SCALE_RANGE[0]), _number(SCALE_RANGE[1])]
+	for field: String in FLAGS:
+		if not race.get(field, false) is bool:
+			return "\"%s\" must be true or false" % field
 	if not race.get("skins", []) is Array:
 		return "\"skins\" must be a list of colours"
 	for skin: Variant in race.get("skins", []):
@@ -326,6 +359,8 @@ func _slider_problem(race: Dictionary, id: String) -> String:
 		return "unknown slider \"%s\"" % id
 	if is_race_only(id) and not id in race.extras:
 		return "\"%s\", which is another race's extra" % id
+	if not is_race_only(id) and race.has("sliders") and not id in race.sliders:
+		return "\"%s\", which is not in its \"sliders\"" % id
 	return ""
 
 

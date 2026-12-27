@@ -152,6 +152,28 @@
 				"goblin_ears": [0.4, 1]
 			},
 			"extras": ["goblin_build", "goblin_nose", "goblin_ears", "goblin_ear_lift"]
+		},
+		{
+			"id": "dryad",
+			"name": "Dryad",
+			"playable": false,
+			"grown": true,
+			"sliders": ["height", "weight", "muscle", "shoulders", "torso_length", "leg_length", "arm_length", "head_size",
+				"eye_spacing", "jaw_width", "chin_length"],
+			"preset": {
+				"height": 0.1,
+				"arm_length": 0.3,
+				"dryad_gnarl": 0.6,
+				"dryad_leaves": 0.5,
+				"dryad_season": 0.4
+			},
+			"ranges": {
+				"height": [-0.6, 0.6],
+				"weight": [-0.8, 0.5],
+				"muscle": [-0.8, 0.8],
+				"head_size": [0.9, 1.1]
+			},
+			"extras": ["dryad_gnarl", "dryad_leaves", "dryad_season", "dryad_branches"]
 		}
 	]
 }

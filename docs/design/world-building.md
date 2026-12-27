@@ -2318,7 +2318,8 @@ as one line naming the file.
     their race); the colours are colours; the hairstyle and the beard are
     `""` or styles of their kind in `assets/hair/`; only known fields; and each
     equipment item is a ready-made item of a worn base type, in a known slot
-    that is its base type's.
+    that is its base type's. A [dryad](dryads.md#in-the-game) has a `tree` instead of a skin
+    colour, hair and equipment.
   - **Every sheet says how the NPC takes pressure**, in a sentence in its
     `personality`: does a threat frighten it, harden it, leave it cold, and does
     it talk afterwards? Nothing enforces it, but it is all that decides who

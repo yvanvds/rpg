@@ -43,6 +43,7 @@ link to its file here. Decided with the owner on 2026-12-22 (#248), because
 | [`crafting.md`](crafting.md) | AI-judged crafting at the bench, its rules and the recipe book. |
 | [`quests.md`](quests.md) | Quests that come out of a conversation, and the journal. |
 | [`player-character.md`](player-character.md) | The player's body, races, the character creator and the animations; the direction for movement; the camera and the controls. |
+| [`dryads.md`](dryads.md) | The dryads: how they must look, the body of vines and leaves, what makes two of them differ, and how playing one will work. |
 | [`gear.md`](gear.md) | Gear on a body: fitting a piece, its colours, and holding a weapon. |
 | [`hair.md`](hair.md) | How hair and beards are made and worn: the method, the tool, the shader and the format. |
 | [`hairstyles.md`](hairstyles.md) | The hairstyles and beards themselves, group by group, and what was fixed in their look. |

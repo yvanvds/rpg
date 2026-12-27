@@ -240,7 +240,7 @@ static func _looks(race_id: String, values := {}) -> CharacterAppearance:
 
 func test_the_prompt_names_the_race_the_npc_sees_for_every_race() -> void:
 	var expected := {"human": "a human", "elf": "an elf", "dwarf": "a dwarf", "gnome": "a gnome", "goblin": "a goblin"}
-	assert_eq(Array(CharacterRaces.get_default().ids()), expected.keys(), "every playable race is covered")
+	assert_eq(Array(CharacterRaces.get_default().playable_ids()), expected.keys(), "every playable race is covered")
 	for race_id: String in expected:
 		var prompt := NpcPromptBuilder.build_system_prompt("ada", _world, _actions, null, [], null, "", "",
 				_looks(race_id))

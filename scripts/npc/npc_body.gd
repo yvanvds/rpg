@@ -13,6 +13,7 @@ extends RefCounted
 ## (CharacterGear, in each item's colours), shaped to the body's
 ## CharacterAppearance and baked with its gear (CharacterAppearance.bake). It always
 ## has underwear on: the plain set where its equipment has none, the top only if it has a bust ([method wears_top]).
+## A dryad (a "grown" race, DryadBody) wears nothing: no gear and no underwear (#385).
 ## An NPC without one (or whose body cannot be read) gets the KayKit
 ## Adventurers stand-in its "model" names, with the weapons and shields the
 ## model comes holding hidden. A base-body NPC carries a weapon only when
@@ -49,10 +50,13 @@ static func wears_top(sheet: Dictionary, looks: CharacterAppearance) -> bool:
 
 
 ## The equipment of [param sheet]'s body, its items from [param world]: only
-## underwear when it has none.
+## underwear when it has none. Nothing at all for a dryad.
 static func equipment(sheet: Dictionary, world: Object) -> Equipment:
+	var looks := appearance(sheet)
+	if looks != null and looks.is_grown():
+		return Equipment.new(world)
 	var slots: Variant = sheet.body.get("equipment", {}) if has_body(sheet) else {}
-	return Equipment.from_entries(world, slots if slots is Dictionary else {}, wears_top(sheet, appearance(sheet)))
+	return Equipment.from_entries(world, slots if slots is Dictionary else {}, wears_top(sheet, looks))
 
 
 ## The KayKit model file of [param sheet]'s "model" (or the default).
@@ -74,9 +78,10 @@ static func build(sheet: Dictionary, worn: Equipment, parent: Node) -> Node3D:
 		var model: Node3D = load(CharacterAnimations.BASE_BODY_SCENE).instantiate()
 		model.name = MODEL_NAME
 		parent.add_child(model)
-		if worn != null:
-			_wear(model, worn)
-		CharacterGear.wear_underwear(model, wears_top(sheet, looks))
+		if not looks.is_grown():
+			if worn != null:
+				_wear(model, worn)
+			CharacterGear.wear_underwear(model, wears_top(sheet, looks))
 		if looks.bake(model):
 			return model
 		model.free()

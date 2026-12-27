@@ -118,6 +118,8 @@ var hair_color := Color.html(DEFAULT_HAIR_COLOR)
 ## If not, it is as the hair ([method get_color]).
 var own_body_hair_color := false
 var body_hair_color := Color.html(DEFAULT_HAIR_COLOR)
+## The kind of tree a dryad is of (DryadBody.kinds); it means nothing for another race.
+var tree := DryadBody.DEFAULT_TREE
 ## The slider definitions this appearance is checked against.
 var definitions: CharacterSliders
 ## The races this appearance is checked against.
@@ -159,6 +161,11 @@ func set_value(id: String, value: float) -> String:
 	if problem == "":
 		sliders[id] = value
 	return problem
+
+
+## Whether it has a body of vines and leaves instead of skin (CharacterRaces.is_grown).
+func is_grown() -> bool:
+	return races.is_grown(race)
 
 
 ## How large the whole body is next to the one that the sliders make (CharacterRaces.size_of).
@@ -205,7 +212,7 @@ func to_dict() -> Dictionary:
 	for slider in definitions.sliders:
 		if sliders.has(slider.id):
 			values[slider.id] = sliders[slider.id]
-	return {
+	var data := {
 		"race": race,
 		"sliders": values,
 		"skin_color": "#" + skin_color.to_html(false),
@@ -215,6 +222,9 @@ func to_dict() -> Dictionary:
 		"hair_color": "#" + hair_color.to_html(false),
 		"body_hair_color": "#" + body_hair_color.to_html(false) if own_body_hair_color else "",
 	}
+	if is_grown():
+		data["tree"] = tree
+	return data
 
 
 ## The appearance [param data] describes ([method to_dict]'s form), or null
@@ -229,7 +239,8 @@ static func from_dict(data: Variant, slider_definitions: CharacterSliders = null
 	looks.race = data.race
 	for id: String in data.sliders:
 		looks.sliders[id] = float(data.sliders[id])
-	looks.set_color("skin", Color.html(data.skin_color))
+	looks.set_color("skin", Color.html(data.get("skin_color", DEFAULT_SKIN_COLOR)))
+	looks.tree = data.get("tree", DryadBody.DEFAULT_TREE)
 	looks.eye_color = Color.html(data.eye_color)
 	# A save or a character may name an old style that a newer one replaces
 	# (HairStyle.canonical_id): it gets the new one, and saves it so.
@@ -259,13 +270,23 @@ static func dict_problem(data: Variant, slider_definitions: CharacterSliders = n
 		var problem := value_problem(definitions, str(id), value, races, data.race)
 		if problem != "":
 			return problem
+	var grown := races.is_grown(data.race)
 	for field in ["skin_color", "eye_color"]:
+		if grown and field == "skin_color" and not data.has(field):
+			continue
 		if not data.get(field) is String or not Color.html_is_valid(data[field]):
 			return "\"%s\" must be a colour such as \"#a8603e\"" % field
 	for kind in HairStyle.KINDS:
 		var style: Variant = data.get(kind, "")
 		if not style is String or (style != "" and not HairStyle.exists(style, kind)):
 			return "\"%s\" must be \"\" or one of %s" % [kind, ", ".join(HairStyle.ids(kind))]
+		if grown and style != "":
+			return "race \"%s\" grows leaves, and has no \"%s\"" % [data.race, kind]
+	if data.has("tree"):
+		if not grown:
+			return "race \"%s\" has no \"tree\"" % data.race
+		if not data.tree is String or not DryadBody.kinds().has(data.tree):
+			return "\"tree\" must be one of %s" % ", ".join(DryadBody.kinds().keys())
 	if data.has("hair_color") and (not data.hair_color is String or not Color.html_is_valid(data.hair_color)):
 		return "\"hair_color\" must be a colour such as \"#4a3324\""
 	var body_hair: Variant = data.get("body_hair_color", "")
@@ -464,6 +485,8 @@ func shape_weights() -> Dictionary:
 	var larger := races.head_of(race) - 1.0
 	if larger > 0.0:
 		weights[LARGE_HEAD_SHAPE] = larger / (LARGE_HEAD - 1.0)
+	if is_grown():
+		weights.merge(DryadBody.shape_weights(self))
 	return weights
 
 
@@ -491,6 +514,7 @@ func apply(model: Node) -> bool:
 	skeleton.set_meta(META_SIZE, size())
 	skeleton.set_meta(META_HEAD, races.head_of(race))
 	CharacterHair.dress(model, hair, beard, hair_color)
+	DryadBody.dress(model, self)
 	var meshes := _meshes(skeleton)
 	for mesh in meshes:
 		for shape: String in weights:
@@ -529,8 +553,10 @@ func bake(model: Node) -> bool:
 	if not apply(model):
 		return false
 	var skeleton := _skeleton(model)
+	DryadBody.shed(skeleton)
 	for mesh_instance in _meshes(skeleton):
 		bake_mesh(mesh_instance)
+	DryadBody.settle(skeleton, self)
 	skeleton.set_meta(META_BAKED, true)
 	CharacterFace.refresh(skeleton)
 	return true

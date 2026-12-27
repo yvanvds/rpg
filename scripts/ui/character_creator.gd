@@ -604,7 +604,7 @@ func _origin_panel() -> Control:
 	row.name = "Races"
 	panel.add_child(row)
 	var group := ButtonGroup.new()
-	for id in appearance.races.ids():
+	for id in appearance.races.playable_ids():
 		var button := Button.new()
 		button.name = id.to_pascal_case()
 		button.text = String(appearance.races.get_race(id).name).to_upper()

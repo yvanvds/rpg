@@ -17,7 +17,7 @@ house or a street. Those are planned when a town is built, one at a time.
 | Human, elf, dwarf | cities and towns | yes |
 | Gnome | cities and towns | yes (#384) |
 | Goblin | camps, as tribes; now and then in a city | yes (#384) |
-| Dryad | groves; some at the edge of a town, none in a city | decided, not built; first as NPCs (#385) |
+| Dryad | groves; some at the edge of a town, none in a city | later; [NPCs](dryads.md) for now (#385) |
 | Fairy | groves; now and then in a city | no, NPCs only for now |
 
 - **Races are not strictly separated.** A few of another race live in every city,

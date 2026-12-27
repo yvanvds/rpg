@@ -1,7 +1,7 @@
 extends GutTest
 ## The races (data/characters/races.json, CharacterRaces;
 ## docs/design/player-character.md): human, elf, dwarf, gnome and goblin are a preset, slider
-## ranges and race extras on the one base body. Every preset lies within its
+## ranges and race extras on the one base body. (test_dryads.gd tests what a dryad has instead of its skin.) Every preset lies within its
 ## race's ranges and every range within the slider's own; an appearance is
 ## checked against its race's ranges, and changing race moves the sliders into
 ## the new race's ranges and resets the extras it does not have. The dwarf
@@ -23,7 +23,8 @@ func before_each() -> void:
 
 func test_the_races_file_is_valid() -> void:
 	assert_eq(_races.errors, PackedStringArray(), "no validation errors")
-	assert_eq(_races.ids(), PackedStringArray(["human", "elf", "dwarf", "gnome", "goblin"]))
+	assert_eq(_races.ids(), PackedStringArray(["human", "elf", "dwarf", "gnome", "goblin", "dryad"]))
+	assert_eq(_races.playable_ids(), PackedStringArray(["human", "elf", "dwarf", "gnome", "goblin"]), "a dryad is an NPC only (#385)")
 	assert_eq(_races.get_race("human").preset, {}, "the human is the base body as it is")
 	assert_eq(_races.get_race("human").ranges, {}, "with the full default ranges")
 	assert_eq(_races.get_race("elf").extras, ELF_EARS)
@@ -49,8 +50,8 @@ func test_every_preset_lies_within_its_ranges_and_every_range_within_the_sliders
 
 func test_race_extras_are_one_shape_sliders_only_their_race_has() -> void:
 	for slider in _sliders.sliders:
-		var one_shape: bool = slider.get("shapes", []).size() == 1
-		assert_eq(_races.is_race_only(slider.id), one_shape, "%s is race-only iff it has one shape" % slider.id)
+		var one_shape: bool = slider.get("shapes", []).size() == 1 or slider.has("growth")
+		assert_eq(_races.is_race_only(slider.id), one_shape, "%s is race-only iff it has one shape or grows" % slider.id)
 	for id in ELF_EARS:
 		assert_true(_races.applies("elf", id))
 		assert_false(_races.applies("human", id))
@@ -107,7 +108,7 @@ func test_an_appearance_is_checked_against_its_races_ranges() -> void:
 	saved.race = "human"
 	assert_string_contains(CharacterAppearance.dict_problem(saved), "\"dwarf_build\" is not one of race \"human\"'s sliders")
 	saved.race = "troll"
-	assert_string_contains(CharacterAppearance.dict_problem(saved), "unknown race \"troll\" (expected one of human, elf, dwarf, gnome, goblin)")
+	assert_string_contains(CharacterAppearance.dict_problem(saved), "unknown race \"troll\" (expected one of human, elf, dwarf, gnome, goblin, dryad)")
 
 
 func test_a_missing_slider_starts_at_its_default_moved_into_the_race() -> void:

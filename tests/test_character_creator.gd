@@ -96,8 +96,9 @@ func test_the_window_tabs_and_controls_use_the_components_and_theme() -> void:
 		assert_eq(_creator.race_buttons[id].theme_type_variation, UiTokens.TYPE_IRON_BUTTON)
 	assert_true(_creator.race_buttons.human.button_pressed, "human is picked to start")
 	assert_eq(_creator.appearance.to_dict(), CharacterAppearance.preset("human").to_dict(), "it starts at the preset")
-	assert_eq(_creator.slider_controls.size(), CharacterSliders.get_default().sliders.size(),
-			"one slider for every entry in sliders.json")
+	var grows := CharacterSliders.get_default().in_group("growth").size()
+	assert_eq(_creator.slider_controls.size(), CharacterSliders.get_default().sliders.size() - grows,
+			"one slider for every entry in sliders.json, but not for how a dryad grows (#385)")
 	assert_eq(_creator.color_pickers.keys(), ["skin", "eye", "hair", "body_hair"])
 	assert_eq(_creator.hair_lists.keys(), ["hair", "beard"])
 	for kind: String in _creator.hair_lists:

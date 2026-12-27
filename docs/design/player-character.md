@@ -11,8 +11,8 @@ What the body wears is in [Gear](gear.md), its hair in
   dwarf is short and broad, with short legs, and is the stress test for
   everything that has to fit any body; a gnome is under a metre tall, plump, on stubby
   legs and with a large head; a goblin is small, green and wiry, with long arms and drooping ears (#384). Dryads
-  become playable later (decided on 2026-12-26, #381, not built; see
-  [The peoples](peoples-and-settlements.md#the-peoples)). A clockwork/automaton
+  are NPCs only for now, with [a body of their own](dryads.md) (#385), and
+  become playable later (decided on 2026-12-26, #381, not built). A clockwork/automaton
   race as the steampunk entry point is an [open question](../DESIGN.md#open-questions).
 - NPCs may react differently to the player's race. This emerges from the runtime
   prompts; it is not scripted. The NPC's system prompt (#55) has a short
@@ -207,7 +207,8 @@ an NPC of another race would still be a KayKit character (see
   race an id, a name, a `preset` (slider values; a slider left out is at its
   default), `ranges` (`[min, max]` per slider, where the race's range is
   narrower than the slider's own) and `extras` (its race-only sliders). A race
-  may also have a `size`, a `head` and `skins` ([below](#gnomes-and-goblins)).
+  may also have a `size`, a `head` and `skins` ([below](#gnomes-and-goblins)),
+  and `playable`, `grown` and `sliders` ([Dryads](dryads.md#in-the-game)).
   `CharacterRaces` loads and validates it against the sliders, and
   `WorldData` reports its problems at startup: every range must lie within
   the slider's own, every preset value within the race's range, and no race
