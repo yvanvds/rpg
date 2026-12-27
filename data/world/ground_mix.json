@@ -5,7 +5,7 @@
 		"heath": {"family": "heath", "afar": [0.42, 0.38, 0.26], "afar_strength": 0.55, "grass": 0.75, "tufts": "wiry"},
 		"leaf_wood": {"family": "leaf_wood", "grass": 0.3, "tufts": "soft"},
 		"fir_wood": {"family": "fir_wood", "grass": 0.25, "tufts": "shade"},
-		"beach": {"family": "sand", "tracks": "dry_sand", "tracks_wet": "wet_sand", "loose": "dry_sand"},
+		"beach": {"family": "sand", "grass": 0.4, "tufts": "dune", "tracks": "dry_sand", "tracks_wet": "wet_sand", "loose": "dry_sand"},
 		"desert": {"family": "desert", "tracks": "dry_sand", "loose": "dry_sand"},
 		"desert_pan": {"family": "desert", "bare": 1.0, "loose": "blown_sand"},
 		"earth": {"family": "soil", "bare": 1.0, "grass": 0.3, "tufts": "poor"},
@@ -50,7 +50,8 @@
 		"soft": {"on": "moss", "strays": 0.08, "high": [0.12, 0.3], "wide": [0.05, 0.16], "full": 0.5, "blade": 1.15, "lean": 0.9, "sways": 0.7, "fresh": [0.25, 0.33, 0.14], "old": [0.36, 0.36, 0.19], "dry": 0.06},
 		"shade": {"on": "moss", "strays": 0.05, "high": [0.1, 0.26], "wide": [0.05, 0.15], "full": 0.5, "blade": 0.8, "lean": 0.8, "sways": 0.6, "fresh": [0.19, 0.29, 0.15], "old": [0.31, 0.34, 0.2], "dry": 0.08},
 		"poor": {"on": "soil_turf", "strays": 0.25, "high": [0.08, 0.26], "wide": [0.04, 0.13], "full": 0.5, "lean": 0.7, "sways": 0.8, "fresh": [0.36, 0.41, 0.19], "old": [0.58, 0.51, 0.29], "dry": 0.3, "heads": 0.08},
-		"cracks": {"on": "soil_turf", "strays": 0.03, "high": [0.07, 0.22], "wide": [0.05, 0.15], "full": 0.8, "blade": 0.8, "lean": 0.7, "sways": 0.5, "fresh": [0.37, 0.42, 0.19], "old": [0.53, 0.49, 0.28], "dry": 0.2}
+		"cracks": {"on": "soil_turf", "strays": 0.03, "high": [0.07, 0.22], "wide": [0.05, 0.15], "full": 0.8, "blade": 0.8, "lean": 0.7, "sways": 0.5, "fresh": [0.37, 0.42, 0.19], "old": [0.53, 0.49, 0.28], "dry": 0.2},
+		"dune": {"on": "sand_grit", "strays": 0.12, "high": [0.25, 0.8], "wide": [0.05, 0.24], "full": 1.0, "blade": 0.7, "lean": 0.6, "sways": 1.1, "fresh": [0.46, 0.49, 0.29], "old": [0.68, 0.61, 0.38], "dry": 0.35, "heads": 0.12, "above": [1.7, 2.3]}
 	},
 	"families": {
 		"sand": {

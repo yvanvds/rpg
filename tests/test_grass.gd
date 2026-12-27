@@ -269,7 +269,7 @@ func test_it_goes_by_the_causes_that_the_ground_is_painted_with() -> void:
 	for about: Array in [[20, 0.1, Vector3(-0.8, -0.6, 0.8)], [60, 0.5, Vector3.ZERO], [100, 0.9, Vector3(0.8, 0.4, -0.2)]]:
 		var at := GrassMap.texel(Vector2i(about[0], 85))
 		assert_almost_eq(map.growth[at + 2] / 255.0, about[1], 0.005, "as damp as it is painted")
-		assert_almost_eq(map.lies[at / 2 + 1], turf.dot(about[2]), 0.02, "and as much turf as the shader lays there")
+		assert_almost_eq(map.lies[at + 1], turf.dot(about[2]), 0.02, "and as much turf as the shader lays there")
 	var middle := _tall(map, DRY, DAMP)
 	assert_lt(_tall(map, 0, DRY), 0.01, "none is tall where it is dry")
 	assert_gt(_tall(map, DAMP, SIDE), 0.2, "and much where it is damp")
@@ -319,8 +319,8 @@ func test_grass_stands_up_to_the_edge_of_a_narrow_brook() -> void:
 	var map := _grown()
 	for z in range(100, 180, 7):
 		for off: float in [0.0, 0.5, 1.0]:
-			var at := GrassMap.texel(Vector2i(50, z / 2)) / 2
-			var there := absf(lerpf(map.lies[at], map.lies[at + 2], 0.5 + off / SPACING))
+			var at := GrassMap.texel(Vector2i(50, z / 2))
+			var there := absf(lerpf(map.lies[at], map.lies[at + 4], 0.5 + off / SPACING))
 			assert_almost_eq(there, off / 0.5, 0.06, "%.1f m from its middle" % off)
 		for side: float in [-1.0, 1.0]:
 			var beside := Vector2(BROOK_X + side, z)

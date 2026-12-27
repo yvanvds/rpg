@@ -1254,7 +1254,8 @@ one on every 56 × 56 cm, that has a tuft where the ground is green, and `tufts`
 | Floor of leaf wood, of fir wood | few, 10 to 30 cm, dark | little light; the trees are still to come |
 | Bare earth, also the banks of rivers up to the water | few, 8 to 26 cm | poor soil |
 | Scree and rock | few, 7 to 22 cm, on the turf in the cracks, none from 42° | hardly any soil |
-| Beach, desert, desert pan, river stones, snow | none | they show no green |
+| Beach | some, 25 to 80 cm, pale dune grass, from 1.7 m above the sea on (#337) | behind the beach the sand holds |
+| Desert, desert pan, river stones, snow | none | they show no green |
 
 - **A tuft stands where the ground shows green**: on the patches of the layer that its kind names (`on`),
   which the GPU works out as the ground's shader does; elsewhere only a few do (`strays`).
@@ -1282,6 +1283,7 @@ The settings of a kind, under `tufts` in the file:
 | `lean`, `sways` | how far the blades lean out, and how much they give to the wind |
 | `fresh`, `old` | the colours between which each tuft has its own |
 | `dry`, `heads` | the share of its blades that is straw, and of the tufts that has seed heads |
+| `above` | from how many metres above the sea on it stands, and from where on all of it; everywhere unless it says otherwise |
 
 **What they cost**, of the GPU, without → with, in ms a frame, median of 3 runs by turns (2026-12-25, the owner's
 laptop; the settings are those of [the grass](#the-grass)):
@@ -1305,6 +1307,76 @@ the scree, and at most 0.1 % on the others. Where grassland meets heath it is 1.
 the sward's thinning out, the more it is.
 
 **Not solved yet**: tufts throw no shadows.
+
+### What lies on the ground
+
+Shells, driftwood, weed and pebbles lie loose on the beaches of the open world (#337), so that they don't look swept clean.
+**The owner approved the beach**, with its dune grass, on 2026-12-27 ("looks good on the beach"); the look of the shingle coast is not approved
+yet. No asset file is part of it: a script makes the shapes
+([`StrewnMeshes`](../../scripts/world/strewn_meshes.gd)), and what lies where is data, in
+[`strewn.json`](../../data/world/strewn.json).
+
+| Ground | What lies there | Where |
+| - | - | - |
+| Beach | shells, whelks, dried seaweed, sticks, driftwood; pebbles | along the high-water line, about 1 m above the sea; pebbles in patches |
+| Shingle coast | round pebbles, seaweed, sticks, driftwood | the same |
+
+The dune grass behind the beach is one of the [tufts](#tufts-on-the-other-grounds).
+
+**Tried and left out**: stones, twigs, leaves, cones and lumps of snow on snow, in the woods, in the desert and on scree and rock. The owner
+hardly noticed them there (2026-12-27).
+
+- **The land says where it lies**, by the same map as [the grass](#the-grass) and the same causes as the ground: there are more
+  pebbles where the ground is stony. The high-water line is that of the ground's own layer of shells, so both lie together. Nothing
+  lies in water or within a few metres of the sea, on [a road](#the-roads), at a cave's mouth or on a steep wall.
+- **In groups and in many sizes**: each kind lies in patches of half a metre to ten metres, with a few strays between, and many are small and few
+  large.
+- **It belongs to the ground**: each thing sinks in a little and has the ground's colour at its foot. Wood lies mostly
+  along the shore, as the water left it.
+- **It lies on the triangles of the ground's mesh**, not on the mean of its vertices, which is up to some centimetres off:
+  a shell would float.
+- **Nothing of it is solid**: they are things one walks over, and [the feet](player-character.md#feet-on-the-ground) go through it.
+- **The GPU lists it each frame**, as the grass ([`StrewnField`](../../scripts/world/strewn_field.gd), and the version `strewn` of
+  [`grass_tufts.glsl`](../../scenes/world/grass_tufts.glsl)): it goes through the cells of three grids, one every 16 cm up to 18 m away, every
+  40 cm up to 50 m and every 1.6 m up to 125 m. A kind goes in the widest grid that has room for as many as lie there. The same seed gives the same
+  things in the same places.
+- **It has no edge**: a thing shrinks away when it is about 3 pixels large, 330 times its size away.
+- **Density and distance follow "Model detail"**, as the grass does: half as many and 0.6 times as far on Low, up to 1.35 times as many and 1.4
+  times as far on Ultra. On Low they throw no shadows; on the others only driftwood does.
+
+The settings of a kind, under `things` in the file; `grounds` says which kinds lie on which ground:
+
+| Setting | What it does |
+| ------- | ------------ |
+| `shape` | one of the shapes of `StrewnMeshes`: `pebble`, `fan_shell`, `spiral_shell`, `driftwood`, `seaweed`, `twig` |
+| `each` | how many lie on a square metre in the middle of a patch |
+| `cover`, `strays`, `field` | the share of the ground that has patches; how many lie elsewhere, against those in a patch; and which of four fields of noise the patches go by: kinds with the same one lie together |
+| `size`, `flat` | the smallest and largest, in metres; and how flat it is, times its shape's own height |
+| `sink`, `tilt`, `flips` | how deep it lies in the ground, as a part of its height; how far it leans; and the share that lies upside down |
+| `along` | how much it lies along the slope, 0 to 1 |
+| `colours` | the two between which each has its own |
+| `dusty` | up to which part of its height the ground's colour goes |
+| `stones` | how much more of it there is where [the causes](#the-land-decides) put stones |
+| `slope` | from how many degrees on there is none |
+| `line`, `up_to` | a line along the sea: its height, its width and how much of it lies only there, 0 to 1; and from how many metres above the sea on there is none |
+
+A kind with new settings needs no code; a new shape needs a mesh, and its number in the shader. On all grounds together there is room for 48.
+The test asks that the grids have room for all kinds of a ground on Medium. High and Ultra have more of each, so where all lie
+thickest, the last ones in a ground's list come a little short there.
+
+**What it costs on the beach**, of the GPU, without → with (2026-12-27, the owner's RTX 5070 Laptop, mean of 3 turns of 60 frames each):
+
+| ms a frame | eye level | feet |
+| - | - | - |
+| Medium, 1920 × 1080 | 4.6 → 4.8 | 5.2 → 5.3 |
+| The owner's settings (as for [the grass](#the-grass)), 2560 × 1440 | 17.7 → 18.1 | 19.8 → 20.2 |
+
+The dune grass is in both; with it, the beach takes 0.2 to 0.3 ms more than before #337 on Medium, one run each.
+
+[`tests/test_strewn.gd`](../../tests/test_strewn.gd) has a small ground of its own. Where things lie is worked out only with a display, so for that run it
+under `xvfb-run`, without `--headless`. `tools/render_grounds.gd` [takes the pictures](#pictures-of-the-grounds).
+
+**Not solved yet**: the wind moves none of it.
 
 ### Tracks in snow and sand
 

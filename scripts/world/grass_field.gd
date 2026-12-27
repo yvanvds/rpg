@@ -43,15 +43,11 @@ const FEET := 0.55
 const GUSTS := 0.62
 ## Milliseconds a frame for the map, while the camera moves.
 const BUDGET := 1.5
-## How many numbers an instance has: the matrix, the colour and the custom data.
-const NUMBERS := 20
 ## For how many tufts of each list there is room, as a share of the cells that are gone through: four
 ## times what a camera in the highest grass has seen. What is over is left out.
 const ROOM: Array[float] = [0.09, 0.11, 0.15, 0.02]
 ## How large the Field in grass_tufts.glsl is: 18 times four numbers.
 const FIELD_BYTES := 18 * 16
-## The side of a group of cells in grass_tufts.glsl.
-const GROUP_SIZE := 8
 
 var map: GrassMap
 ## A key of [constant QUALITY].
@@ -63,6 +59,8 @@ var quality := "medium":
 var walker: Node3D
 ## The wind in it; without one a fair wind blows.
 var wind: Wind
+## What lies loose on the beaches (#337): it goes by the same map and is there when this is.
+var strewn: StrewnField
 
 var _terrain: Terrain3D
 var _camera: Camera3D
@@ -72,6 +70,7 @@ var _land: ImageTexture
 var _growth: ImageTexture
 var _grounds: ImageTexture
 var _lies: ImageTexture
+var _gathers: ImageTexture
 var _look := {}
 var _tufts := PackedByteArray()
 var _finer := 1.0
@@ -80,19 +79,9 @@ var _blown := 0.0
 var _bends := 1.0
 ## As [constant Wind.BLOWS_ON].
 var _blows_on := 0.0
-## The tufts near by, farther away and far away, and the stems: a mesh, a MultiMesh and an instance
-## of each, and for how many there is room.
-var _meshes: Array[ArrayMesh] = []
-var _lists: Array[RID] = []
-var _instances: Array[RID] = []
+## The tufts near by, farther away and far away, and the stems, and for how many of each there is room.
+var _lists: GpuLists
 var _room := PackedInt32Array([0, 0, 0, 0])
-## The renderer's; only used on its thread.
-var _shader := RID()
-var _pipeline := RID()
-var _sampler := RID()
-var _field := RID()
-var _kinds := RID()
-var _sets: Array[RID] = []
 
 
 func _init() -> void:
@@ -104,16 +93,20 @@ func _init() -> void:
 	_material.shader = SHADER
 	_material.set_shader_parameter("straw", STRAW)
 	_material.set_shader_parameter("wind_way", Wind.WAY)
+	var meshes: Array[ArrayMesh] = []
 	for detail in 3:
-		_meshes.append(GrassMeshes.tuft(detail))
-	_meshes.append(GrassMeshes.stems())
-	for mesh in _meshes:
+		meshes.append(GrassMeshes.tuft(detail))
+	meshes.append(GrassMeshes.stems())
+	for mesh in meshes:
 		mesh.surface_set_material(0, _material)
+	_lists = GpuLists.new(meshes)
+	strewn = StrewnField.new()
+	add_child(strewn)
 
 
 func _exit_tree() -> void:
 	_colour_ground(GroundMix.AFAR, 0.0)
-	_free_lists()
+	_lists.free_all()
 
 
 func _enter_tree() -> void:
@@ -133,6 +126,7 @@ func begin(terrain: Terrain3D, water: WaterLevel, camera: Camera3D, random_seed 
 	_growth = ImageTexture.create_from_image(_bytes_image(map.growth))
 	_grounds = ImageTexture.create_from_image(_bytes_image(map.grounds))
 	_lies = ImageTexture.create_from_image(_lies_image())
+	_gathers = ImageTexture.create_from_image(_bytes_image(map.gathers))
 	_set_quality()
 
 
@@ -162,27 +156,23 @@ func _process(delta: float) -> void:
 	if map.work(BUDGET) or moved:
 		_show_map()
 	if not _lists.is_empty() and _camera.is_inside_tree():
-		RenderingServer.call_on_render_thread(_list_tufts.bind(_numbers(), _grids()))
+		var numbers := _numbers()
+		_lists.fill(numbers, _grids(), _seed)
+		strewn.fill(numbers, _camera.global_position, _seed)
 
 
 ## How many tufts and stems were drawn in the last frame, as [tufts near by, farther away, far away,
 ## stems]. It waits for the GPU: for tools and tests.
 func count() -> PackedInt32Array:
-	var counts := PackedInt32Array()
-	for list in _lists:
-		counts.append(RenderingServer.get_rendering_device().buffer_get_data(RenderingServer.multimesh_get_command_buffer_rd_rid(list), 4, 4).to_int32_array()[0])
-	return counts
+	return _lists.count()
 
 
 ## Where the tufts of the last frame stand (x, y, z) and how high they are: for tests.
 func drawn() -> PackedVector4Array:
 	var found := PackedVector4Array()
-	var counts := count()
-	for i in _lists.size():
-		if counts[i] > 0:
-			var numbers := RenderingServer.get_rendering_device().buffer_get_data(RenderingServer.multimesh_get_buffer_rd_rid(_lists[i]), 0, counts[i] * NUMBERS * 4).to_float32_array()
-			for at in range(0, numbers.size(), NUMBERS):
-				found.append(Vector4(numbers[at], numbers[at + 1], numbers[at + 2], numbers[at + 3]))
+	for numbers in _lists.drawn():
+		for at in range(0, numbers.size(), GpuLists.NUMBERS):
+			found.append(Vector4(numbers[at], numbers[at + 1], numbers[at + 2], numbers[at + 3]))
 	return found
 
 
@@ -195,7 +185,8 @@ func set_finer(times: float) -> void:
 func _set_quality() -> void:
 	if map == null or not is_inside_tree():
 		return
-	_free_lists()
+	_lists.free_all()
+	strewn.stop()
 	if not is_visible_in_tree():
 		_colour_ground(GroundMix.AFAR, 0.0)
 		return
@@ -216,30 +207,13 @@ func _make_lists() -> void:
 	var cells := 0.0
 	for grid: PackedFloat32Array in _grids():
 		cells += grid[2] * grid[2]
-	for i in _meshes.size():
+	for i in _room.size():
 		_room[i] = int(ROOM[i] * cells)
-	for i in _meshes.size():
-		var list := RenderingServer.multimesh_create()
-		RenderingServer.multimesh_allocate_data(list, _room[i], RenderingServer.MULTIMESH_TRANSFORM_3D, true, true, true)
-		RenderingServer.multimesh_set_mesh(list, _meshes[i].get_rid())
-		var instance := RenderingServer.instance_create2(list, get_world_3d().scenario)
-		# Always looked at: what the camera does not see is not in the list.
-		RenderingServer.instance_set_custom_aabb(instance, AABB(Vector3.ONE * -1e5, Vector3.ONE * 2e5))
-		RenderingServer.instance_geometry_set_cast_shadows_setting(instance, RenderingServer.SHADOW_CASTING_SETTING_OFF)
-		_lists.append(list)
-		_instances.append(instance)
-	RenderingServer.call_on_render_thread(_set_up.bind(_lists.duplicate(), _land.get_rid(), _growth.get_rid(), _grounds.get_rid(), _lies.get_rid(),
-			(_terrain.material.get(&"_shader_parameters").variation as Texture2D).get_rid(), _tufts, COMPUTE.get_spirv()))
-
-
-func _free_lists() -> void:
-	if _lists.is_empty():
-		return
-	for rid in _instances + _lists:
-		RenderingServer.free_rid(rid)
-	_instances.clear()
-	_lists.clear()
-	RenderingServer.call_on_render_thread(_take_down)
+	var maps := {1: _land.get_rid(), 2: _growth.get_rid(), 4: _grounds.get_rid(), 6: _lies.get_rid(),
+			3: (_terrain.material.get(&"_shader_parameters").variation as Texture2D).get_rid()} as Dictionary[int, RID]
+	_lists.make(_room, get_world_3d().scenario, [], maps, _tufts, FIELD_BYTES, COMPUTE.get_spirv(&"grass"))
+	maps[7] = _gathers.get_rid()
+	strewn.start(_terrain, map.sea_level, quality, maps, FIELD_BYTES, COMPUTE.get_spirv(&"strewn"))
 
 
 ## The grids to go through: for each [the first cell's x and z, cells on a side, pitch, level].
@@ -252,8 +226,7 @@ func _grids() -> Array[PackedFloat32Array]:
 		var reach := ends.z if level == STEMS else ends[level]
 		if reach <= 0.0:
 			continue
-		var side := ceilf((2.0 * reach / pitch + 2.0) / GROUP_SIZE) * GROUP_SIZE
-		grids.append(PackedFloat32Array([floorf(eye.x / pitch - side / 2.0), floorf(eye.z / pitch - side / 2.0), side, pitch, level]))
+		grids.append(GpuLists.grid(eye, pitch, reach, level))
 	return grids
 
 
@@ -288,80 +261,12 @@ func _numbers() -> PackedByteArray:
 	return numbers.to_byte_array() + _room.to_byte_array()
 
 
-# -- On the renderer's thread ----------------------------------------------------
-
-func _set_up(lists: Array[RID], land: RID, growth: RID, grounds: RID, lies: RID, variation: RID, kinds: PackedByteArray, code: RDShaderSPIRV) -> void:
-	var device := RenderingServer.get_rendering_device()
-	_shader = device.shader_create_from_spirv(code)
-	_pipeline = device.compute_pipeline_create(_shader)
-	var state := RDSamplerState.new()
-	state.mag_filter = RenderingDevice.SAMPLER_FILTER_LINEAR
-	state.min_filter = RenderingDevice.SAMPLER_FILTER_LINEAR
-	state.repeat_u = RenderingDevice.SAMPLER_REPEAT_MODE_REPEAT
-	state.repeat_v = RenderingDevice.SAMPLER_REPEAT_MODE_REPEAT
-	_sampler = device.sampler_create(state)
-	_field = device.uniform_buffer_create(FIELD_BYTES)
-	_kinds = device.uniform_buffer_create(kinds.size(), kinds)
-	var given: Array[RDUniform] = [_uniform(RenderingDevice.UNIFORM_TYPE_UNIFORM_BUFFER, 0, [_field])]
-	for texture: RID in [land, growth, variation, grounds]:
-		given.append(_uniform(RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, given.size(), [_sampler, RenderingServer.texture_get_rd_texture(texture)]))
-	given.append(_uniform(RenderingDevice.UNIFORM_TYPE_UNIFORM_BUFFER, given.size(), [_kinds]))
-	given.append(_uniform(RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, given.size(), [_sampler, RenderingServer.texture_get_rd_texture(lies)]))
-	var made: Array[RDUniform] = []
-	for list in lists:
-		made.append(_uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, made.size(), [RenderingServer.multimesh_get_command_buffer_rd_rid(list)]))
-	for list in lists:
-		made.append(_uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, made.size(), [RenderingServer.multimesh_get_buffer_rd_rid(list)]))
-	_sets = [device.uniform_set_create(given, _shader, 0), device.uniform_set_create(made, _shader, 1)]
-	for list in lists:
-		device.buffer_clear(RenderingServer.multimesh_get_command_buffer_rd_rid(list), 4, 4)
-
-
-static func _uniform(type: RenderingDevice.UniformType, binding: int, ids: Array) -> RDUniform:
-	var uniform := RDUniform.new()
-	uniform.uniform_type = type
-	uniform.binding = binding
-	for id: RID in ids:
-		uniform.add_id(id)
-	return uniform
-
-
-func _take_down() -> void:
-	var device := RenderingServer.get_rendering_device()
-	# The set of the lists went with them.
-	for rid: RID in _sets + [_field, _kinds, _sampler, _pipeline, _shader]:
-		if rid.is_valid() and (not rid in _sets or device.uniform_set_is_valid(rid)):
-			device.free_rid(rid)
-	_sets.clear()
-
-
-func _list_tufts(numbers: PackedByteArray, grids: Array[PackedFloat32Array]) -> void:
-	if _sets.is_empty() or _lists.is_empty():
-		return
-	var device := RenderingServer.get_rendering_device()
-	device.buffer_update(_field, 0, numbers.size(), numbers)
-	for list in _lists:
-		device.buffer_clear(RenderingServer.multimesh_get_command_buffer_rd_rid(list), 4, 4)
-	var compute := device.compute_list_begin()
-	device.compute_list_bind_compute_pipeline(compute, _pipeline)
-	device.compute_list_bind_uniform_set(compute, _sets[0], 0)
-	device.compute_list_bind_uniform_set(compute, _sets[1], 1)
-	for grid in grids:
-		var about := PackedInt32Array([int(grid[0]), int(grid[1])]).to_byte_array() + PackedFloat32Array([grid[3]]).to_byte_array() \
-				+ PackedInt32Array([int(grid[4]), _seed]).to_byte_array()
-		device.compute_list_set_push_constant(compute, about, about.size())
-		var groups := int(grid[2]) / GROUP_SIZE
-		device.compute_list_dispatch(compute, groups, groups, 1)
-	device.compute_list_end()
-
-
-# --------------------------------------------------------------------------------
-
 func _show_map() -> void:
 	_land.update(_land_image())
 	_growth.update(_bytes_image(map.growth))
 	_grounds.update(_bytes_image(map.grounds))
 	_lies.update(_lies_image())
+	_gathers.update(_bytes_image(map.gathers))
 
 
 func _land_image() -> Image:
@@ -369,7 +274,7 @@ func _land_image() -> Image:
 
 
 func _lies_image() -> Image:
-	return Image.create_from_data(GrassMap.SIZE, GrassMap.SIZE, false, Image.FORMAT_RGF, map.lies.to_byte_array())
+	return Image.create_from_data(GrassMap.SIZE, GrassMap.SIZE, false, Image.FORMAT_RGBAF, map.lies.to_byte_array())
 
 
 static func _bytes_image(bytes: PackedByteArray) -> Image:

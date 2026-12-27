@@ -27,6 +27,8 @@ const PEAK := Vector2(150, -300)
 const RIVER_Z := -100.0
 ## South of this line the ground is painted as rock, and else as grassland.
 const ROCK_Z := 340.0
+## And east of this one, down to the sea, as beach.
+const BEACH_X := 320.0
 const RIVER_LEVEL := 12.0
 ## Metres east of the lake where the steep part of a river is: farther than a brook is drawn.
 const STEEP_AT := 3000.0
@@ -165,7 +167,7 @@ func _region(place: Vector2i) -> Terrain3DRegion:
 			var at := Vector2(place * SIZE + Vector2i(x, z)) * SPACING
 			heights.append(_ground(at.x, at.y))
 			control.append(Terrain3DUtil.enc_hole(at.distance_to(HOLE) < 7.0) \
-					| Terrain3DUtil.enc_base(GroundMix.grounds().find("rock" if at.y > ROCK_Z else "grassland")))
+					| Terrain3DUtil.enc_base(GroundMix.grounds().find("rock" if at.y > ROCK_Z else "beach" if at.x > BEACH_X else "grassland")))
 	var region := Terrain3DRegion.new()
 	region.location = place
 	region.region_size = SIZE
@@ -772,6 +774,38 @@ func test_the_grass_stands_on_the_ground() -> void:
 		assert_eq(_sorted(again), _sorted(tufts), "the same field")
 		_walk.free()
 	assert_eq(kinds.size(), 2, "short grass, and tall")
+
+
+## As the grass: only with a display. What lies on the ground (#337), in the walk itself.
+func test_shells_and_wood_lie_on_the_beach_and_go_with_the_grass() -> void:
+	if RenderingServer.get_rendering_device() == null:
+		pass_test("headless: things are listed only with a display")
+		return
+	get_node("/root/GameSettings").reset()
+	_open("345,0", "world", true)
+	var camera := Camera3D.new()
+	_walk.add_child(camera)
+	var feet: Vector3 = _walk.player.global_position
+	camera.look_at_from_position(feet + Vector3(0, 6, 9), feet)
+	camera.make_current()
+	_walk.grass.set_camera(camera)
+	_walk.grass.snap()
+	await wait_process_frames(4)
+	var found := 0
+	for of_mesh in _walk.grass.strewn.drawn():
+		for lies: Transform3D in of_mesh:
+			found += 1
+			# The grounds go over into each other within some metres.
+			if lies.origin.x < BEACH_X - 6.0:
+				fail_test("in the grass at %s" % lies.origin)
+	assert_gt(found, 20, "things on the beach")
+	_press(KEY_G)
+	await wait_process_frames(4)
+	assert_eq(_walk.grass.strewn.count(), PackedInt32Array(), "without the grass there is nothing")
+	_press(KEY_G)
+	await wait_process_frames(4)
+	assert_eq(_walk.grass.strewn.drawn().map(func(of_mesh: Array) -> int: return of_mesh.size()).reduce(func(sum: int, more: int) -> int: return sum + more),
+			found, "and with it they are there again")
 
 
 ## Metres: how wide each of the three strips of [method _strips] is.

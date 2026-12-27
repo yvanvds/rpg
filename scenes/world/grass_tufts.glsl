@@ -1,7 +1,17 @@
+#[versions]
+
+grass = "#define OF_GRASS";
+strewn = "#define OF_STREWN";
+
 #[compute]
 #version 450
+
+#VERSION_DEFINES
+
 // Which tufts of grass there are round the camera (#283, #330; docs/design/world-building.md, "The
-// grass"): for scripts/world/grass_field.gd, each frame. grass.gdshader draws them.
+// grass"): for scripts/world/grass_field.gd, each frame. grass.gdshader draws them. And in the version "strewn" what lies
+// on the ground (#337; "What lies on the ground"): for scripts/world/strewn_field.gd, in the same way and from the same maps;
+// strewn.gdshader draws that.
 //
 // Every invocation is a cell of a grid that lies still in the world. All the rest follows from the
 // number of its cell: where in it the tuft stands, how high it is, its kind and its colour. So the
@@ -69,6 +79,11 @@ layout(set = 0, binding = 3) uniform sampler2D variation;
 // has clumps: bytes, not to be mixed.
 layout(set = 0, binding = 4) uniform sampler2D grounds;
 
+// The place across the water, 1 at its edge, how much more turf the causes lay there, the place across a road and metres from
+// its middle to its edge, or 0 (GrassMap.lies).
+layout(set = 0, binding = 6) uniform sampler2D lies;
+
+#ifdef OF_GRASS
 // Of each ground that has grass in clumps, as GroundMix.tufts() fills them. The colours are linear.
 struct Ground {
 	vec4 amount;  // The share of the squares that has a clump, below 0 for those in a sward by the water, that where the ground is not green, and as Field.more.w and the finest noise.
@@ -83,9 +98,35 @@ struct Ground {
 layout(set = 0, binding = 5, std140) uniform Grounds {
 	Ground kinds[32];
 };
+#endif
+#ifdef OF_STREWN
+// A kind of thing that lies on a ground, as StrewnField.numbers() fills them. The colours are linear.
+struct Thing {
+	vec4 amount;  // How many lie on a square metre of a patch, the share of them elsewhere, above which noise those patches are, and which field of that.
+	vec4 size;    // Metres: the smallest and largest; how flat, from and to.
+	vec4 lies;    // How deep it sinks in, as a part of its height, from and to; how far it leans, and how much it lies along the slope.
+	vec4 one;     // A colour, and the first of its meshes.
+	vec4 other;   // The colour it goes over into, and how many meshes it has.
+	vec4 causes;  // How much more there is where stones lie, and how steep it can be.
+	vec4 line;    // Its line along the sea: how high, how wide and how strong; and metres above the sea from which on there are none, or 0.
+	vec4 look;    // Its grid; how many lie upside down; up to where it is dusty.
+};
+const int SHAPES = 7;
+layout(set = 0, binding = 5, std140) uniform Strewn {
+	// The level of the sea, how many times its size away a thing is gone, and how many there are.
+	vec4 about;
+	// How far away the last of each grid lie.
+	vec4 reaches;
+	// Of each mesh how high it is, and for how many there is room.
+	vec4 shapes[SHAPES];
+	// Of each ground its first thing, how many it has, and its texture.
+	vec4 on_ground[32];
+	Thing things[48];
+} strewn;
 
-// The place across the water, 1 at its edge, and how much more turf the causes lay there (GrassMap.lies).
-layout(set = 0, binding = 6) uniform sampler2D lies;
+// Where something may lie, and how many stones the ground has there (GrassMap.gathers).
+layout(set = 0, binding = 7) uniform sampler2D gathers;
+#endif
 
 // What one draws with: indices, instances, and where they begin.
 struct Draw {
@@ -95,6 +136,25 @@ struct Draw {
 	int vertex_offset;
 	uint first_instance;
 };
+#ifdef OF_STREWN
+// An instance of a MultiMesh: three rows of a matrix, a colour and four numbers, as strewn.gdshader takes them.
+struct Lying {
+	vec4 rows[3];
+	vec4 colour;
+	vec4 custom;
+};
+#define LIST(N, M) layout(set = 1, binding = N, std430) restrict buffer Draws##N { Draw draws##N; }; \
+		layout(set = 1, binding = M, std430) restrict writeonly buffer Lies##N { Lying lies##N[]; };
+LIST(0, 7)
+LIST(1, 8)
+LIST(2, 9)
+LIST(3, 10)
+LIST(4, 11)
+LIST(5, 12)
+LIST(6, 13)
+#endif
+
+#ifdef OF_GRASS
 // An instance of a MultiMesh: three rows of a matrix, a colour and four numbers. Here they mean
 // what grass.gdshader takes them for.
 struct Tuft {
@@ -112,6 +172,7 @@ layout(set = 1, binding = 4, std430) restrict writeonly buffer Tufts0 { Tuft tuf
 layout(set = 1, binding = 5, std430) restrict writeonly buffer Tufts1 { Tuft tufts1[]; };
 layout(set = 1, binding = 6, std430) restrict writeonly buffer Tufts2 { Tuft tufts2[]; };
 layout(set = 1, binding = 7, std430) restrict writeonly buffer Tufts3 { Tuft tufts3[]; };
+#endif
 
 const float TAU = 6.283185307;
 // Its kind: a tuft of grass, a weed, a flower (plus 0 to 1 for which), or a seed head.
@@ -241,9 +302,12 @@ float hue_of(Noises n, float moist) {
 	return 0.45 * n.wide.y + 0.6 * n.widest.y + 0.35 * n.noise3.y + 0.3 * n.noise2.y + 0.2 * n.noise1.y + 0.15 * n.noise0.y - 0.7 * moist;
 }
 
+#ifdef OF_GRASS
 float seasoned_of(Noises n) {
 	return 0.5 + 0.5 * clamp(0.45 * n.noise1.z + 0.35 * n.noise2.x + 0.35 * n.noise0.y, -1.0, 1.0);
 }
+
+#endif
 
 // Whether the camera can't see it there, to within [margin] metres.
 bool is_hidden(vec3 root, float margin) {
@@ -255,6 +319,7 @@ bool is_hidden(vec3 root, float margin) {
 	return false;
 }
 
+#ifdef OF_GRASS
 // How far a tuft bends: gusts cross the field, and feet that stand there push it aside, and down.
 vec2 bent(vec2 place, float height, float gives) {
 	vec2 way = field.wind.xy;
@@ -506,3 +571,153 @@ void main() {
 	}
 	clump(cell, chance, chance2, gone, false);
 }
+#endif
+
+#ifdef OF_STREWN
+void lay(int shape, Lying it) {
+	uint most = uint(strewn.shapes[shape].y);
+	uint at;
+	// Past the room there is, it takes its count back.
+#define PUT(N) case N: at = atomicAdd(draws##N.instances, 1u); if (at < most) { lies##N[at] = it; } else { atomicAdd(draws##N.instances, 0xffffffffu); } break;
+	switch (shape) {
+		PUT(0)
+		PUT(1)
+		PUT(2)
+		PUT(3)
+		PUT(4)
+		PUT(5)
+		PUT(6)
+	}
+}
+
+// The texel of a map with what is at a vertex. Never the remainder of a number below 0, which a GPU may take as it likes.
+ivec2 texel(ivec2 vertex) {
+	int side = textureSize(grounds, 0).x;
+	return (vertex + 65536 * side) % side;
+}
+
+// Metres to the edge of the nearest road, below 0 on it, as GroundMix.across_road() has it.
+float beside_road(ivec2 corner, vec2 part) {
+	vec4 across;
+	float half_wide = 0.0;
+	for (int i = 0; i < 4; i++) {
+		vec4 found = texelFetch(lies, texel(corner + ivec2(i & 1, i >> 1)), 0);
+		across[i] = found.z;
+		half_wide = max(half_wide, found.w);
+	}
+	if (half_wide <= 0.0) {
+		return 100.0;
+	}
+	float most = max(max(across.x, across.y), max(across.z, across.w));
+	float least = min(min(across.x, across.y), min(across.z, across.w));
+	if (most > 0.0 && least < 0.0 && most - least > 1.6 * field.more.z / half_wide) {
+		across = abs(across);
+	}
+	return (abs(mix(mix(across.x, across.y, part.x), mix(across.z, across.w, part.x), part.y)) - 1.0) * half_wide;
+}
+
+void main() {
+	ivec2 cell = grid.first + ivec2(gl_GlobalInvocationID.xy);
+	vec4 chance = random(cell, 200 + 10 * grid.level);
+	vec2 place = (vec2(cell) + chance.xy) * grid.pitch;
+	float reach = strewn.reaches[grid.level];
+	vec4 around = textureLod(land, map_at(place), 0.0);
+	if (distance(vec3(place.x, around.x, place.y), field.eye.xyz) > reach || is_hidden(vec3(place.x, around.x, place.y), 1.0)) {
+		return;
+	}
+	vec4 gathered = textureLod(gathers, map_at(place), 0.0);
+	float open = smoothstep(0.55, 0.95, gathered.x) * smoothstep(1.1, 1.6, across_water(place));
+	if (open <= 0.0) {
+		return;
+	}
+
+	// The ground it is on: that of one of the four vertices round it, by chance, as near as each is.
+	Noises n = noises_at(place);
+	vec4 chance2 = random(cell, 201 + 10 * grid.level);
+	vec4 chance3 = random(cell, 202 + 10 * grid.level);
+	vec4 chance4 = random(cell, 203 + 10 * grid.level);
+	vec2 on = (place + beside(n, place)) / field.more.z;
+	vec4 painted = texelFetch(grounds, texel(ivec2(floor(on)) + ivec2(greaterThan(fract(on), chance4.xy))), 0);
+	vec4 ground = strewn.on_ground[int(255.0 * (chance4.z < painted.z ? painted.y : painted.x) + 0.5)];
+
+	// The triangle of the ground's mesh there, and not the mean of the vertices: small things would float.
+	vec2 at = place / field.more.z;
+	ivec2 corner = ivec2(floor(at));
+	vec2 part = fract(at);
+	float low = texelFetch(land, texel(corner), 0).x;
+	float high = texelFetch(land, texel(corner + ivec2(1, 1)), 0).x;
+	float other = texelFetch(land, texel(corner + (part.x > part.y ? ivec2(1, 0) : ivec2(0, 1))), 0).x;
+	vec2 rises = part.x > part.y ? vec2(other - low, high - other) : vec2(high - other, other - low);
+	vec3 root = vec3(place.x, low + dot(rises, part), place.y);
+	rises /= field.more.z;
+	float steep = length(rises);
+	float above = root.y - strewn.about.x;
+	mat4 fields = fields_of(n);
+
+	// Which of the things of that ground lies here, if any.
+	float left = chance.z;
+	Thing thing;
+	bool found = false;
+	for (int i = int(ground.x); i < int(ground.x + ground.y); i++) {
+		thing = strewn.things[i];
+		if (int(thing.look.x) != grid.level || steep > thing.causes.y) {
+			continue;
+		}
+		// In groups, in patches of half a metre to ten metres, more where the causes put it.
+		vec4 mine = vec4(equal(ivec4(int(thing.amount.w)), ivec4(0, 1, 2, 3)));
+		float there = dot(mine, fields * vec4(0.62, 0.62, 0.42, 0.24)) + thing.causes.x * (2.0 * gathered.y - 1.0) - thing.amount.z;
+		float much = mix(thing.amount.y, 1.0, smoothstep(-0.35, 0.45, there));
+		// The line that the ground's shader has too: where the sea left it.
+		float from_line = (above - thing.line.x - 0.25 * n.wide.z - 0.2 * n.noise3.z - 0.1 * n.noise2.z) / thing.line.y;
+		much *= mix(1.0, exp(-from_line * from_line), thing.line.z);
+		much *= thing.line.w > 0.0 ? 1.0 - smoothstep(0.75 * thing.line.w, thing.line.w, above) : 1.0;
+		left -= thing.amount.x * strewn.about.z * grid.pitch * grid.pitch * much * open * (1.0 - smoothstep(0.8 * thing.causes.y, thing.causes.y, steep));
+		if (left < 0.0) {
+			found = true;
+			break;
+		}
+	}
+	if (!found) {
+		return;
+	}
+
+	// Many are small and few are large.
+	float size = thing.size.x * pow(thing.size.y / thing.size.x, pow(chance2.x, 2.2));
+	float away = distance(root, field.eye.xyz);
+	float gone = min(size * strewn.about.y, reach * mix(0.6, 1.0, chance2.y));
+	float stays = 1.0 - smoothstep(0.7 * gone, gone, away);
+	// All of it lies beside the road.
+	if (stays < 0.05 || beside_road(corner, part) < 0.1 + 0.5 * size) {
+		return;
+	}
+	int shape = int(thing.one.w) + min(int(chance2.z * thing.other.w), int(thing.other.w) - 1);
+	size *= stays;
+	vec3 scale = size * vec3(1.0, mix(thing.size.z, thing.size.w, chance2.w), mix(0.8, 1.2, chance3.w));
+
+	// It lies on the slope and leans a little, and what was washed up lies along it.
+	float lean = TAU * chance4.w;
+	vec3 up = normalize(vec3(-rises.x, 1.0, -rises.y) + thing.lies.z * chance3.y * vec3(cos(lean), 0.0, sin(lean)));
+	float turned = TAU * chance3.x;
+	if (thing.lies.w > 0.0 && steep > 0.005) {
+		turned = atan(rises.x, -rises.y) + (chance3.x - 0.5) * (0.5 * TAU) * (1.0 - thing.lies.w) + (chance2.y < 0.5 ? 0.0 : 0.5 * TAU);
+	}
+	vec3 ahead = normalize(cross(vec3(-sin(turned), 0.0, cos(turned)), up)) * -1.0;
+	float tall = strewn.shapes[shape].x * scale.y;
+	root += up * -mix(thing.lies.x, thing.lies.y, chance3.z) * tall;
+	if (chance4.x < thing.look.y) {
+		root += up * tall;
+		up = -up;
+	}
+	vec3 aside = cross(ahead, up);
+	mat3 turn = mat3(ahead * scale.x, up * scale.y, aside * scale.z);
+
+	vec3 colour = mix(thing.one.rgb, thing.other.rgb, chance4.y) * mix(0.8, 1.2, chance4.z) * shade_of(n.wide, n.widest);
+	Lying it;
+	for (int i = 0; i < 3; i++) {
+		it.rows[i] = vec4(turn[0][i], turn[1][i], turn[2][i], root[i]);
+	}
+	it.colour = vec4(colour, thing.look.z);
+	it.custom = vec4(ground.z, chance3.w, 0.0, 0.0);
+	lay(shape, it);
+}
+#endif
