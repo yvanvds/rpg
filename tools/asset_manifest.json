@@ -582,7 +582,7 @@
 		"res://assets/trees/hazel_young.scn": {"tool": "res://tools/generate_trees.gd", "status": "approved"},
 		"res://assets/trees/oak.scn": {"tool": "res://tools/generate_trees.gd", "status": "approved"},
 		"res://assets/trees/oak_broad.scn": {"tool": "res://tools/generate_trees.gd", "status": "approved"},
-		"res://assets/trees/oak_hollow.scn": {"tool": "res://tools/generate_trees.gd", "status": "draft"},
+		"res://assets/trees/oak_hollow.scn": {"tool": "res://tools/generate_trees.gd", "status": "approved"},
 		"res://assets/trees/oak_tall.scn": {"tool": "res://tools/generate_trees.gd", "status": "approved"},
 		"res://assets/trees/oak_young.scn": {"tool": "res://tools/generate_trees.gd", "status": "approved"},
 		"res://assets/trees/textures/beech_bark_albedo.webp": {"tool": "res://tools/generate_tree_scans.py", "status": "approved", "licence": "CC0", "source": "https://ambientcg.com/a/Bark005"},

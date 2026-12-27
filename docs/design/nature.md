@@ -67,7 +67,7 @@ eye, on the oak; the other forests' are a first guess, for the issue that makes 
 
 | Tree | Where | State |
 |---|---|---|
-| Oak: young, broad, old and hollow | Elderwood, Southwood, Brookwood | **made** (#92, #407), with `tools/generate_trees.gd` from `oak_young`, `oak`, `oak_tall`, `oak_broad` and `oak_hollow` in `data/trees/`; leaves from the scan LeafSet016. All approved but the hollow one, whose larger opening the owner has not seen |
+| Oak: young, broad, old and hollow | Elderwood, Southwood, Brookwood | **made** (#92, #407), with `tools/generate_trees.gd` from `oak_young`, `oak`, `oak_tall`, `oak_broad` and `oak_hollow` in `data/trees/`; leaves from the scan LeafSet016. All approved, the hollow one last (2026-12-27) |
 | Beech | Elderwood, Brookwood, Southwood | **made** (#407, approved), in the same way: `beech_young`, `beech_tall`, `beech_old`; leaves and bark from scans |
 | Birch | wood edges, the north coast (Skerry Lights), high ground; among the trees of the Elderwood, the Brookwood and the Northfirs | **made** (#407, approved), in the same way: `birch_young`, `birch`, `birch_old`; leaves and bark from scans |
 | Hazel | Hazelwick; under other trees in the Elderwood and the Brookwood | **made** (#407, approved), in the same way: `hazel_young`, `hazel`, `hazel_old`; leaves and bark from scans |
