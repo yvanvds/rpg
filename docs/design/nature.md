@@ -67,10 +67,10 @@ eye, on the oak; the other forests' are a first guess, for the issue that makes 
 
 | Tree | Where | State |
 |---|---|---|
-| Oak: young, broad, old and hollow | Elderwood, Southwood, Brookwood | one of about 7 m **made** (#92, approved), with `tools/generate_trees.gd` from `data/trees/oak.json`; the others planned (#407) |
-| Beech | Elderwood, Brookwood, Southwood | planned (#407) |
-| Birch | wood edges, the north coast (Skerry Lights), high ground; among the trees of the Elderwood, the Brookwood and the Northfirs | planned (#407) |
-| Hazel | Hazelwick; under other trees in the Elderwood and the Brookwood | planned (#407) |
+| Oak: young, broad, old and hollow | Elderwood, Southwood, Brookwood | **made** (#92, #407), with `tools/generate_trees.gd` from `oak_young`, `oak`, `oak_tall`, `oak_broad` and `oak_hollow` in `data/trees/`; leaves from the scan LeafSet016. All approved but the hollow one, whose larger opening the owner has not seen |
+| Beech | Elderwood, Brookwood, Southwood | **made** (#407, approved), in the same way: `beech_young`, `beech_tall`, `beech_old`; leaves and bark from scans |
+| Birch | wood edges, the north coast (Skerry Lights), high ground; among the trees of the Elderwood, the Brookwood and the Northfirs | **made** (#407, approved), in the same way: `birch_young`, `birch`, `birch_old`; leaves and bark from scans |
+| Hazel | Hazelwick; under other trees in the Elderwood and the Brookwood | **made** (#407, approved), in the same way: `hazel_young`, `hazel`, `hazel_old`; leaves and bark from scans |
 | Willow, alder | rivers, the Moss Fens, the Gloamwood; osiers at Withybridge | planned (#412, #414) |
 | Fir, larch, pine | Northfirs, mountains; pine also on the coast and in the Southwood | planned (#411) |
 | Rowan, with red berries | hills, crags, Elderwood | planned (#410) |
@@ -224,4 +224,5 @@ New trees, plants and rocks start from CC0 or CC-BY scans where a library has th
 | Rocks | `rock_moss_set_01` and `02`, `boulder_01`, the series `namaqualand_boulder`, `coast_rocks` and `coastal_cliff` |
 | Bark | some 25 textures |
 
-It had no oak, beech, birch, hazel, willow or cactus of the usual kinds.
+It had no oak, beech, birch, hazel, willow or cactus of the usual kinds. The leaves of the first four are scans of [ambientCG](https://ambientcg.com) (CC0)
+([Leaves and bark from scans](trees-and-foliage.md#leaves-and-bark-from-scans)).

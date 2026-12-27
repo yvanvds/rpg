@@ -1,0 +1,40 @@
+{
+	"_comment": "An old oak that had room, some 16 m high and wider than that: a short, thick trunk with heavy, winding limbs.",
+	"name": "OakBroad",
+	"seed": 3,
+	"bark_material": "res://assets/trees/oak_bark.tres",
+	"leaf_material": "res://assets/trees/oak_leaves.tres",
+	"texel_density": 600,
+	"bark_brightness": [0.45, 0.9],
+	"takes_leaf_palette": true,
+	"collision_max_height": 2.0,
+	"trunk": {
+		"height": 6.5,
+		"radius_bottom": 0.75,
+		"radius_top": 0.3,
+		"lean": 0.5,
+		"wobble": 0.5,
+		"quality": 2,
+		"flare": 0.7,
+		"flare_height": 0.25,
+		"flare_lobes": 1.0,
+		"sink_depth": 0.35,
+		"roots": {"count": 8, "start": 0.0, "end": 0.03, "angle": 90.0, "length": 0.22, "segments": 5, "gnarl": 1.0, "up_force": -0.84}
+	},
+	"branch_levels": [
+		{"count": 8, "terminal": true, "start": 0.36, "end": 0.98, "angle": 66.0, "length": 1.0, "length_curve": [[0, 1], [1, 0.8]], "radius": 0.55, "segments": 6, "gnarl": 0.95, "up_force": 0.45},
+		{"count": 6, "terminal": true, "start": 0.25, "end": 1.0, "angle": 52.0, "length": 0.42, "radius": 0.6, "segments": 4, "gnarl": 0.8, "up_force": 0.3},
+		{"count": 4, "terminal": true, "start": 0.1, "end": 0.95, "angle": 50.0, "length": 0.5, "segments": 2, "gnarl": 0.5, "up_force": 0.3}
+	],
+	"foliage": {
+		"type": "leaves",
+		"leaf_tip": true,
+		"leaf_size_variance": 0.25,
+		"leaf_canopy_normals": 0.9,
+		"leaf_inner_ao": 0.45,
+		"leaf_count": 4,
+		"leaf_size": 1.4,
+		"leaf_start": 0.15,
+		"leaf_angle": 55.0
+	}
+}

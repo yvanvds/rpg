@@ -1,0 +1,482 @@
+#!/usr/bin/env python3
+"""Makes the leaves and the barks of the trees (#407; docs/design/trees-and-foliage.md,
+"Leaves and bark from scans") in assets/trees/textures/ out of CC0 scans.
+
+    tools/generate_tree_scans.py                    # those that are missing or draft
+    tools/generate_tree_scans.py --only oak_leaves  # one of them (repeatable)
+    godot --headless --import
+
+- <kind>_leaves: four different clusters of leaves, two by two, on the twig that they
+  grow from: <kind>_leaves.webp, which the foliage shader cuts out, and
+  <kind>_leaf_map.png, with a grey for each leaf. Every leaf is one of the scanned ones,
+  eaten and torn as they are, that this bends, folds, turns and lights: no two are alike.
+  A card of the generator shows one of the clusters.
+- <kind>_bark: <kind>_bark_albedo.webp and <kind>_bark_normal.webp, a tile.
+
+The scans (SCANS) are downloaded once, to the cache of tools/generate_grounds.py, and
+checked against their SHA-256. How each kind is made is in LEAVES and BARKS.
+
+It needs numpy and Pillow. Rules for --only, --all, --force and the manifest:
+tools/blender/asset_manifest.py.
+"""
+
+import argparse
+import io
+import os
+import sys
+import zipfile
+
+import numpy as np
+from PIL import Image
+
+REPO = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+sys.path.insert(0, os.path.join(REPO, "tools"))
+sys.path.insert(0, os.path.join(REPO, "tools", "blender"))
+
+import asset_manifest  # noqa: E402
+import generate_grounds as grounds  # noqa: E402
+
+PROG = "generate_tree_scans.py"
+OUT = "res://assets/trees/textures/"
+CELL = 1024  # Pixels of one cluster, and
+FINE = 2     # how many times finer it is drawn.
+GREY = np.array([0.2126, 0.7152, 0.0722])
+
+# The SHA-256 of each scan's zip (ambientcg.com/a/<scan>, by Lennart Demes) or files
+# (polyhaven.com/a/<scan>). All are CC0, as their pages say (read on 2026-12-27).
+SCANS = {
+    "LeafSet016": "70993c9ff7a002ec78cab759fe153d37f2918463c3c320c3b963e524cee877b3",
+    "LeafSet024": "5e750c97b02717b94284128704039563acdd40e3b01a2b4a852c08eff61f5621",
+    "LeafSet015": "389ddb0f290d2d747f1f0a244f651631a37c5294b405816148fa76ed2bf9efb8",
+    "LeafSet014": "8065d616032cc3a2dfa7ff40ba716e483b7fc854ae8c8f03fa95ada2cb7fccc6",
+    "LeafSet004": "cb121b1e6d26022226a5d9c3c618f6d0322d487e43ba79eb13a106af9aadfb44",
+    "Bark005": "8d48cc49ed3f1a655455ae2e746a8a1cfdd6447562d8127fd89f82acff527a96",
+    "Bark003": "8a46c556a103194f314bd3e6414746fba7b65a7964cb99e47f8cc65360a9318d",
+    "sakura_bark_diff_2k.jpg": "b01a0d6ffaca341e5e8806cac2b1594e5d28177be06767d31aa04c1536b8fffe",
+    "sakura_bark_disp_2k.png": "1b7f4f49de7a8a4aec1e7cff4412214dd2e814b5d6876ca58acec735f91ae866",
+    "sakura_bark_nor_gl_2k.jpg": "d14fb8263319f92a03749cd6e8c12696717c7745077a0f61f58357372f7fbfd8",
+}
+
+# Where the single leaves are in a scan, stems down: the lines between them, down and across.
+SHEETS = {
+    "LeafSet016": ([0.32, 0.63], [0.5]),
+    "LeafSet024": ([0.337, 0.663], [0.333, 0.662]),
+    "LeafSet015": ([0.34, 0.628], [0.47]),
+    "LeafSet014": ([0.33, 0.67], [0.512]),
+    "LeafSet004": ([0.36, 0.63], [0.51]),
+}
+SKIP = {"LeafSet015": [3, 4, 5]}  # Several leaves in one.
+
+# "wide" is a leaf's width times that of its scan. "metres": how much a card shows, and
+# "long": the length of a leaf with its stalk, both as on a card of that size. "shoots":
+# how many side shoots the twig has, and "angle", how far they stand off. "apart": from
+# leaf to leaf along a shoot; "bunch": how many are at its end. "droop", in degrees: how
+# far a leaf bends to its tip, "fold": how far its halves are folded up. "color": of a
+# leaf that takes no palette, from its darkest to its lightest.
+LEAVES = {
+    "oak": dict(scans=["LeafSet016"], seed=11, metres=1.2, long=(0.085, 0.145), wide=1.0, shoots=11, angle=(30, 62),
+                apart=0.034, bunch=6, droop=(-15, 75), fold=(0, 40), color=["#33451c", "#5f7a2e", "#93a34c"]),
+    "beech": dict(scans=["LeafSet024", "LeafSet015"], seed=12, metres=1.2, long=(0.065, 0.11), wide=0.92, shoots=13, angle=(38, 60),
+                  apart=0.028, bunch=2, droop=(-10, 45), fold=(0, 28), color=["#2f4a20", "#577c33", "#8ba653"]),
+    "birch": dict(scans=["LeafSet004"], seed=13, metres=1.0, long=(0.055, 0.095), wide=1.05, shoots=14, angle=(28, 54),
+                  apart=0.026, bunch=2, droop=(-10, 60), fold=(0, 40), color=["#3c5220", "#6b8636", "#a3b05a"]),
+    "hazel": dict(scans=["LeafSet014"], seed=14, metres=1.1, long=(0.09, 0.155), wide=1.4, shoots=9, angle=(35, 65),
+                  apart=0.045, bunch=2, droop=(-10, 60), fold=(0, 35), color=["#34491e", "#617c34", "#96a855"]),
+}
+TWIG = np.array([0.20, 0.155, 0.115])
+LIGHT = np.array([-0.35, 0.72, 0.6]) / np.linalg.norm([-0.35, 0.72, 0.6])
+
+BARKS = ["beech", "birch", "hazel"]
+
+
+# -- Scans ---------------------------------------------------------------------
+
+def scan_file(scan, kind):
+    """The picture of [kind] ("Color", ...) of an ambientCG scan, or the file [scan] of Poly Haven."""
+    if "." in scan:
+        name = scan.split("_bark_")[0] + "_bark"
+        url = f"https://dl.polyhaven.org/file/ph-assets/Textures/{scan.rsplit('.')[-1]}/2k/{name}/{scan}"
+        return grounds.download(url, scan, SCANS[scan])
+    packed = grounds.download(f"{grounds.ZIP_URL}{scan}_2K-JPG.zip", f"{scan}_2K-JPG.zip", SCANS[scan])
+    with zipfile.ZipFile(packed) as files:
+        return io.BytesIO(files.read(f"{scan}_2K-JPG_{kind}.jpg"))
+
+
+def picture(scan, kind=None):
+    with Image.open(scan_file(scan, kind)) as image:
+        values = np.asarray(image)
+    values = values.astype(np.float32) / (65535.0 if values.dtype != np.uint8 else 255.0)
+    return values if values.ndim == 3 else values[..., None]
+
+
+def scanned_leaves(scan):
+    """Every single leaf of a scan, upright: how light it is against its own mean, with its alpha."""
+    color, alpha = picture(scan, "Color") ** 2.2, picture(scan, "Opacity")[..., :1]
+    side = alpha.shape[0]
+    downs, acrosses = SHEETS[scan]
+    out = []
+    for y0, y1 in zip([0, *acrosses], [*acrosses, 1]):
+        for x0, x1 in zip([0, *downs], [*downs, 1]):
+            box = np.s_[int(y0 * side):int(y1 * side), int(x0 * side):int(x1 * side)]
+            solid = alpha[box][..., 0] > 0.5
+            # A speck of dust is no leaf: only rows and columns with more than that count.
+            rows, columns = (np.flatnonzero(solid.sum(axis=k) > 3) for k in (1, 0))
+            cut = np.s_[rows[0]:rows[-1] + 1, columns[0]:columns[-1] + 1]
+            light = (color[box][cut] @ GREY.astype(np.float32))
+            solid = solid[cut]
+            light = np.where(solid, light / light[solid].mean(), 1.0)
+            out.append(np.dstack([light, solid.astype(np.float32)]))
+    return [leaf for i, leaf in enumerate(out) if i not in SKIP.get(scan, [])]
+
+
+# -- Leaves --------------------------------------------------------------------
+
+def unit(v):
+    return v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
+
+
+class Cluster:
+    """One card's picture, seen from straight before it: x to the right, y up from the foot of the twig, z towards us."""
+
+    def __init__(self, look, leaves, rng):
+        self.look, self.leaves, self.rng = look, leaves, rng
+        self.side = CELL * FINE
+        self.scale = self.side / look["metres"]
+        self.z = np.full(self.side * self.side, -9.0, np.float32)
+        self.rgb = np.zeros((self.side * self.side, 3), np.float32)
+        self.number = np.full(self.side * self.side, -1, np.int32)
+        self.count = 0
+
+    def draw(self, points, colors):
+        """Puts [points] in the picture, where nothing is before them."""
+        x = np.floor((points[:, 0] / self.look["metres"] + 0.5) * self.side).astype(np.int64)
+        y = np.floor((1.0 - points[:, 1] / self.look["metres"]) * self.side).astype(np.int64)
+        seen = (x >= 8) & (x < self.side - 8) & (y >= 8) & (y < self.side)
+        at, z, colors = (y * self.side + x)[seen], points[seen, 2].astype(np.float32), colors[seen]
+        order = np.argsort(z, kind="stable")  # Of two at one place the last counts.
+        at, z, colors = at[order], z[order], colors[order]
+        before = z > self.z[at]
+        self.z[at[before]] = z[before]
+        self.rgb[at[before]] = colors[before]
+        self.number[at[before]] = self.count
+
+    def stem(self, path, thick, thin):
+        """A twig along [path]."""
+        steps = np.linalg.norm(np.diff(path, axis=0), axis=1)
+        along = np.concatenate([[0], np.cumsum(steps)])
+        t = np.linspace(0, along[-1], max(int(along[-1] * self.scale * 1.5), 2))
+        middle = np.stack([np.interp(t, along, path[:, k]) for k in range(3)], axis=1)
+        way = unit(np.gradient(middle, axis=0))
+        side = unit(np.stack([-way[:, 1], way[:, 0], np.zeros(len(way))], axis=1))
+        r = np.interp(t, [0, along[-1]], [thick, thin])
+        r *= 1 + 0.18 * np.interp(t, np.arange(0, along[-1] + 0.02, 0.01), self.rng.normal(0, 1, len(np.arange(0, along[-1] + 0.02, 0.01))))
+        for across in np.linspace(-1, 1, max(int(thick * 2 * self.scale * 1.6), 4)):
+            normal = side * across + np.array([0, 0, 1.0]) * np.sqrt(max(1 - across ** 2, 0))
+            points = middle + side * (r * across)[:, None] + np.array([0, 0, 1.0]) * (r * np.sqrt(max(1 - across ** 2, 0)))[:, None]
+            light = 0.45 + 0.6 * np.clip(normal @ LIGHT, 0, 1)
+            self.draw(points, (TWIG ** 1.4 * 1.5)[None] * light[:, None])
+
+    def leaf(self, base, way, long):
+        """One of the scanned leaves, from [base] towards [way]."""
+        rng, look = self.rng, self.look
+        self.count += 1
+        scan = self.leaves[rng.integers(len(self.leaves))]
+        if rng.random() < 0.5:
+            scan = scan[:, ::-1]
+        high, wide = scan.shape[:2]
+        rows = int(long * self.scale * 1.7)
+        columns = max(int(rows * wide / high * look["wide"]), 8)
+        v, u = np.mgrid[0:rows, 0:columns]
+        v, u = (v + 0.5) / rows, (u + 0.5) / columns * 2 - 1
+        half = long * wide / high * look["wide"] * 0.5
+        # It bends to its tip, its halves fold up along the midrib, its edge waves, and it winds a little.
+        bend = np.radians(rng.uniform(*look["droop"])) * v ** 1.2
+        fold = np.radians(rng.uniform(*look["fold"])) * (0.7 + 0.5 * v)
+        wave = 0.10 * np.sin(v * rng.uniform(7, 14) + np.sign(u) * rng.uniform(0, 3) + rng.uniform(0, 6)) * np.abs(u) ** 2
+        curl = rng.normal(0, 0.22) * u ** 2
+        wind = rng.normal(0, 0.55) * v
+        step = long / rows
+        ahead, under = np.cumsum(np.cos(bend), axis=0) * step, -np.cumsum(np.sin(bend), axis=0) * step
+        a, b = u * half * np.cos(fold), np.abs(u) * half * np.sin(fold) + (wave + curl) * half
+        a, b = a * np.cos(wind) - b * np.sin(wind), a * np.sin(wind) + b * np.cos(wind)
+        ahead, under = ahead - b * np.sin(bend) * 0.0, under + b * np.cos(bend)
+        # Most show their upper side, turned to the light; some have turned over.
+        way = unit(way)
+        normal = np.array([0.0, 0.25, 1.0]) + rng.normal(0, [0.55, 0.5, 0.25])
+        if rng.random() < 0.12:
+            normal = -normal
+        normal = unit(normal - way * (normal @ way))
+        side = np.cross(way, normal)
+        points = base + ahead[..., None] * way + a[..., None] * side + under[..., None] * normal
+
+        across, along = np.gradient(points, axis=1), np.gradient(points, axis=0)
+        faces = unit(np.cross(across, along))
+        upper = np.sign((faces * np.array([0, 0, 1.0])).sum(-1))
+        faces = faces * upper[..., None]
+        light = 0.80 + 0.72 * np.clip(faces @ LIGHT, 0, 1)
+        # Its upper or its under side: the under side is paler and duller.
+        under_side = (upper * np.sign((unit(np.cross(side, way)) @ normal)) < 0)[..., None]
+        row = np.minimum(((1 - v) * high).astype(int), high - 1)
+        column = np.minimum(((u + 1) / 2 * wide).astype(int), wide - 1)
+        cloth = scan[row, column]
+        veins = np.clip(cloth[..., 0], 0.25, 2.2) ** 1.35
+        own = np.exp(rng.normal(0, 0.2))
+        # Which of the kind's greens: a light one is yellower.
+        dark, middle, pale = (np.array([int(c[i:i + 2], 16) / 255 for i in (1, 3, 5)]) ** 2.2 for c in look["color"])
+        t = np.clip(0.5 + rng.normal(0, 0.28), 0, 1)
+        green = middle + (pale - middle) * max(2 * t - 1, 0) * 0.8 + (dark - middle) * max(1 - 2 * t, 0) * 0.6
+        color = green * (own * veins * light)[..., None]
+        color = np.where(under_side, color * 0.75 + 0.25 * (color @ GREY)[..., None] + 0.02, color)
+        solid = cloth[..., 1] > 0.5
+        self.draw(points[solid], color[solid])
+
+    def shoot(self, base, way, long, thick, depth):
+        """A shoot with leaves on both sides by turns, and [depth] orders of side shoots."""
+        rng, look = self.rng, self.look
+        steps = 14
+        path = [np.asarray(base, float)]
+        way = unit(np.asarray(way, float))
+        for _ in range(steps):
+            way = unit(way + rng.normal(0, 0.075, 3) + np.array([0, 0.012, 0]))
+            path.append(path[-1] + way * long / steps)
+        path = np.array(path)
+        self.stems.append((path, thick, thick * 0.4))
+        sided = 1 if rng.random() < 0.5 else -1
+
+        def at(t):
+            k = min(int(t * steps), steps - 1)
+            return path[k] + (path[k + 1] - path[k]) * (t * steps - k), unit(path[k + 1] - path[k])
+
+        def off(way, side, angle):
+            """[way], turned to the [side] by [angle], and a little out of the picture."""
+            turned = np.array([way[0] * np.cos(angle) + side * way[1] * np.sin(angle), way[1] * np.cos(angle) - side * way[0] * np.sin(angle), way[2]])
+            return unit(turned + np.array([0, 0, rng.normal(0, 0.35)]))
+
+        if depth > 0:
+            number = look["shoots"] if depth == 2 else max(int(round(look["shoots"] * 0.45 * long / (look["metres"] * 0.45))), 1)
+            for i in range(number):
+                t = (0.03 if depth == 2 else 0.1) + 0.9 * (i + rng.uniform(0.1, 0.9)) / number
+                place, along = at(t)
+                # Shorter towards the end, so that the whole gets an uneven, rounded outline.
+                reach = long * (0.66 if depth == 2 else 0.5) * (1.0 - 0.62 * t) * rng.uniform(0.65, 1.2)
+                sided = -sided
+                self.shoot(place, off(along, sided, np.radians(rng.uniform(*look["angle"]))), reach, thick * 0.55, depth - 1)
+        start = 0.55 if depth == 2 else 0.2
+        for i in range(int(long * (1 - start) / look["apart"])):
+            place, along = at(min(start + (i + rng.uniform(0.2, 0.8)) * look["apart"] / long, 0.999))
+            sided = -sided
+            self.buds.append((place, off(along, sided, np.radians(rng.normal(52, 16)))))
+        for i in range(look["bunch"]):
+            place, along = at(0.985)
+            self.buds.append((place, off(along, 1 if i % 2 else -1, np.radians(abs(rng.normal(12 + 24 * (i // 2), 10))))))
+
+    def grow(self):
+        rng, look = self.rng, self.look
+        self.stems, self.buds = [], []
+        self.shoot([0, 0, 0], [rng.normal(0, 0.12), 1, 0], look["metres"] * rng.uniform(0.74, 0.82), look["metres"] * 0.0065, 2)
+        for stem in self.stems:
+            self.stem(*stem)
+        for place, way in self.buds:
+            # In the picture, with its edges free.
+            if rng.random() < 0.06 or abs(place[0]) > 0.43 * look["metres"] or place[1] > 0.93 * look["metres"]:
+                continue
+            self.leaf(place, way, rng.uniform(*look["long"]) * (0.7 if rng.random() < 0.18 else 1.0))
+        return self.picture()
+
+    def picture(self):
+        """(the colours, the alpha, which leaf each place is on), half as large."""
+        side, scale = self.side, self.scale
+        z = self.z.reshape(side, side)
+        there = z > -8
+        shade = np.ones((side, side), np.float32)
+        # What lies before a place in the way of the light shades it, softer from further off.
+        for k in range(1, 13):
+            far = 0.006 * k
+            dx, dy = int(round(LIGHT[0] * far * scale)), int(round(-LIGHT[1] * far * scale))
+            before = np.roll(z, (-dy, -dx), (0, 1))
+            shade -= 0.052 * np.clip((before - z - LIGHT[2] * far) / 0.008, 0, 1) * there
+        # And so does what lies before it all round.
+        step = 8
+        low = np.where(there, z, -0.12).reshape(side // step, step, side // step, step).mean(axis=(1, 3))
+        for sigma in (3, 9):
+            low_soft = soft(low, sigma)
+            around = np.asarray(Image.fromarray(low_soft).resize((side, side), Image.BILINEAR))
+            shade *= 1 - 0.55 * np.clip((around - z) / 0.09, 0, 0.8)
+        rgb = self.rgb.reshape(side, side, 3) * shade[..., None]
+
+        def smaller(values):
+            return values.reshape(CELL, FINE, CELL, FINE, -1).mean(axis=(1, 3))
+
+        alpha = smaller(there[..., None].astype(np.float32))
+        rgb = smaller(rgb * there[..., None]) / np.maximum(alpha, 1e-6)
+        return rgb, alpha[..., 0], self.number.reshape(side, side)[::FINE * 2, ::FINE * 2]
+
+
+def soft(values, sigma):
+    """[values] blurred, their edges going on."""
+    reach = int(3 * sigma)
+    kernel = np.exp(-0.5 * (np.arange(-reach, reach + 1) / sigma) ** 2)
+    kernel /= kernel.sum()
+    for axis in (0, 1):
+        wide = np.pad(values, [(reach, reach) if k == axis else (0, 0) for k in (0, 1)], mode="edge")
+        values = np.apply_along_axis(lambda line: np.convolve(line, kernel, "valid"), axis, wide)
+    return values.astype(np.float32)
+
+
+def filled(values, known):
+    """[values] with what is not [known] taken from the nearest that is."""
+    values, known = values.copy(), known.copy()
+    while not known.all():
+        for shift, axis in ((1, 0), (-1, 0), (1, 1), (-1, 1)):
+            from_there = np.roll(known, shift, axis) & ~known
+            values[from_there] = np.roll(values, shift, axis)[from_there]
+            known |= from_there
+    return values
+
+
+def make_leaves(kind):
+    look = LEAVES[kind]
+    leaves = [leaf for scan in look["scans"] for leaf in scanned_leaves(scan)]
+    sheet = np.zeros((2 * CELL, 2 * CELL, 4), np.float32)
+    leaf_map = np.zeros((CELL, CELL), np.float32)
+    for cell in range(4):
+        cluster = Cluster(look, leaves, np.random.default_rng([look["seed"], cell]))
+        rgb, alpha, number = cluster.grow()
+        solid = alpha > 0.5
+        print(f"{PROG}: {kind}, cluster {cell}: {cluster.count} leaves over {solid.mean():.0%} of the card", flush=True)
+        rgb = np.where(solid[..., None], rgb, (rgb[solid].mean(axis=0)))
+        here = np.s_[cell // 2 * CELL:(cell // 2 + 1) * CELL, cell % 2 * CELL:(cell % 2 + 1) * CELL]
+        sheet[here] = np.dstack([np.clip(rgb, 0, 1) ** (1 / 2.2), alpha])
+        # Leaves that touch have greys far apart: they grew one after the other.
+        greys = (np.arange(cluster.count + 1) * 0.6180339887) % 1.0
+        half = np.s_[cell // 2 * CELL // 2:(cell // 2 + 1) * CELL // 2, cell % 2 * CELL // 2:(cell % 2 + 1) * CELL // 2]
+        leaf_map[half] = greys[filled(number, number >= 0)]
+    picture_file, map_file = files(f"{kind}_leaves")
+    save(sheet, picture_file, quality=90, alpha_quality=100)
+    Image.fromarray(np.rint(leaf_map * 255).astype(np.uint8), "L").save(asset_manifest.abs_path(map_file), optimize=True)
+    write_import(picture_file, {"compress/mode": 2, "mipmaps/preserve_alpha_test_coverage": True, "mipmaps/alpha_test_threshold": 0.5})
+    write_import(map_file, {})
+    lit = sheet[sheet[..., 3] > 0.5][:, :3]
+    lit = np.where(lit <= 0.04045, lit / 12.92, ((lit + 0.055) / 1.055) ** 2.4) @ GREY
+    print(f"{PROG}: {kind}_leaves: leaf_light {lit.mean():.3f}; its light goes from {np.percentile(lit, 2) / lit.mean():.2f} "
+          f"to {np.percentile(lit, 98) / lit.mean():.2f} times that", flush=True)
+
+
+# -- Bark ----------------------------------------------------------------------
+
+def square(values):
+    """A tile of SIDE by SIDE pixels, of one that may be twice as wide as high."""
+    if values.shape[1] == 2 * values.shape[0]:
+        # Twice over each other; the second time moved aside, so that the marks don't stand in a line.
+        aside = np.roll(values, values.shape[1] * 2 // 5, axis=1)
+        values, aside = np.concatenate([values, values]), np.concatenate([aside, aside])
+        share = np.clip(0.5 - 1.6 * np.cos(np.arange(len(values)) / len(values) * 2 * np.pi), 0, 1)
+        values = values + (aside - values) * share[:, None, None]
+    every = values.shape[0] // grounds.SIDE
+    return values.reshape(grounds.SIDE, every, grounds.SIDE, every, -1).mean(axis=(1, 3))
+
+
+def make_bark(kind):
+    blurred, spread_out, ramp = grounds.blurred, grounds.spread_out, grounds.ramp
+    hexes = lambda *colors: [[int(c[i:i + 2], 16) for i in (1, 3, 5)] for c in colors]
+    scan = {"beech": "Bark005", "hazel": "Bark003"}.get(kind)
+    if scan:
+        color, height, normal = (square(picture(scan, k)) for k in ("Color", "Displacement", "NormalGL"))
+    else:
+        color, height, normal = (square(picture(f"sakura_bark_{k}_2k.{e}")) for k, e in (("diff", "jpg"), ("disp", "png"), ("nor_gl", "jpg")))
+    light, height = color[..., :3].mean(axis=-1), height[..., 0]
+    normal = normal[..., :3] * 2 - 1
+    strength = 1.0
+    if kind == "beech":
+        # Smooth and silver grey, with paler and greener clouds, and the scars of old branches dark.
+        fine = light - blurred(light, 24)
+        cloud = blurred(light, 24)
+        cloud = spread_out(cloud - blurred(cloud, 260))
+        t = np.clip(0.5 + 0.30 * (cloud - 0.5) + 3.2 * fine, 0, 1)
+        painted = ramp(hexes("#443f37", "#7f776a", "#a89f8e", "#c6bda9"), t)
+        green = spread_out(blurred(color[..., 1] - color[..., 2], 30))
+        painted *= 1 - 0.06 * green[..., None] * np.array([0.8, 0.2, 1.4])
+        strength = 0.8
+    elif kind == "birch":
+        # White, in thin peeling layers with short dark lines across; rough black patches where it has burst.
+        rough = np.abs(height - blurred(height, 7))
+        burst = blurred(rough, 5)
+        burst = spread_out(burst, 60, 99.4)
+        fine = light - blurred(light, 10)
+        # With a torn edge.
+        burst = np.clip((burst + 3.0 * fine + 9.0 * (height - blurred(height, 4)) - 0.42) / 0.16, 0, 1) * np.clip(burst * 3, 0, 1)
+        lines = spread_out(blurred(np.maximum(fine, 0), 1.0), 86, 99.5) * (1 - np.clip(burst * 3, 0, 1))
+        paper = spread_out(blurred(light, 60) - blurred(light, 250))
+        rng = np.random.default_rng(3)
+        y, x = np.mgrid[0:grounds.SIDE, 0:grounds.SIDE] / grounds.SIDE
+        marks = np.zeros_like(light)
+        for _ in range(26):
+            cx, cy, wide, tall = rng.random(), rng.random(), rng.uniform(0.03, 0.13), rng.uniform(0.002, 0.007)
+            dx, dy = (x - cx + 0.5) % 1 - 0.5, (y - cy + 0.5 + 0.012 * np.sin(x * 2 * np.pi * 2 + cx * 9)) % 1 - 0.5
+            marks = np.maximum(marks, np.clip(1.3 - (dx / wide) ** 2 - (dy / tall) ** 2 + 3 * fine, 0, 1))
+        t = np.clip(0.80 + 0.22 * (paper - 0.5) + 1.2 * np.minimum(fine, 0.02), 0, 1)
+        painted = ramp(hexes("#8d8578", "#b9b1a3", "#dcd6ca", "#eeeae0"), t)
+        dark = np.clip(np.maximum(np.maximum(burst, 0.62 * lines), 0.85 * marks), 0, 1)[..., None]
+        painted = painted * (1 - dark) + np.array([0.115, 0.10, 0.092]) * (0.75 + 2.5 * np.clip(fine, -0.1, 0.2))[..., None] * dark
+        strength = 1.0
+    else:
+        fine = light - blurred(light, 30)
+        cloud = spread_out(blurred(light, 30) - blurred(light, 220))
+        painted = ramp(hexes("#3a2f26", "#6b5a49", "#8d7a64", "#aa9a84"), np.clip(0.5 + 0.35 * (cloud - 0.5) + 2.4 * fine, 0, 1))
+        strength = 0.8
+    flat = normal[..., :2] - blurred(normal[..., :2], grounds.SIDE / 6)
+    normal = np.dstack([flat * strength, np.ones(flat.shape[:2])])
+    normal /= np.linalg.norm(normal, axis=-1, keepdims=True)
+    colors, relief = files(f"{kind}_bark")
+    save(painted, colors, quality=90)
+    save(normal * 0.5 + 0.5, relief, quality=92)
+    write_import(colors, {"compress/mode": 2})
+    write_import(relief, {"compress/mode": 2, "compress/normal_map": 1})
+
+
+# -- Files ---------------------------------------------------------------------
+
+def files(name):
+    kind, what = name.rsplit("_", 1)
+    if what == "leaves":
+        return [f"{OUT}{kind}_leaves.webp", f"{OUT}{kind}_leaf_map.png"]
+    return [f"{OUT}{kind}_bark_albedo.webp", f"{OUT}{kind}_bark_normal.webp"]
+
+
+def save(values, res, **options):
+    mode = "RGBA" if values.shape[-1] == 4 else "RGB"
+    image = Image.fromarray(np.rint(np.clip(values, 0.0, 1.0) * 255.0).astype(np.uint8), mode)
+    image.save(asset_manifest.abs_path(res), exact=True, method=6, **options)
+
+
+def write_import(res, params):
+    """How Godot imports [res], if it has no .import file yet; it adds the rest itself."""
+    path = asset_manifest.abs_path(res) + ".import"
+    if os.path.exists(path):
+        return
+    params = {"mipmaps/generate": True, "detect_3d/compress_to": 0} | params
+    with open(path, "w", encoding="utf-8") as f:
+        f.write('[remap]\n\nimporter="texture"\ntype="CompressedTexture2D"\n\n[params]\n\n')
+        for key, value in params.items():
+            f.write(f"{key}={str(value).lower()}\n")
+
+
+def main():
+    parser = argparse.ArgumentParser(prog=PROG, description="Makes the leaves and the barks of the trees from CC0 scans.")
+    asset_manifest.add_arguments(parser)
+    args = parser.parse_args()
+    manifest = asset_manifest.Manifest()
+    owned = {name: files(name) for name in [*(f"{kind}_leaves" for kind in LEAVES), *(f"{kind}_bark" for kind in BARKS)]}
+    os.makedirs(asset_manifest.abs_path(OUT), exist_ok=True)
+    for name in manifest.select(PROG, owned, args):
+        kind, what = name.rsplit("_", 1)
+        make_leaves(kind) if what == "leaves" else make_bark(kind)
+        scans = LEAVES[kind]["scans"] if what == "leaves" else [{"beech": "Bark005", "hazel": "Bark003"}.get(kind, "sakura_bark")]
+        site = {True: "https://ambientcg.com/a/", False: "https://polyhaven.com/a/"}
+        details = {"source": ", ".join(site[scan[0].isupper()] + scan for scan in scans), "licence": "CC0"}
+        manifest.record(owned[name], asset_manifest.tool_path(__file__), details)
+        print(f"{PROG}: made {name}", flush=True)
+
+
+if __name__ == "__main__":
+    main()

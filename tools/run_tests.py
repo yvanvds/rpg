@@ -244,6 +244,7 @@ TOOLS = {
 WITHOUT_TESTS = [
     "tools/build_base_body_idle.gd",
     "tools/generate_grounds.py",
+    "tools/generate_tree_scans.py",
     "tools/render_cave_look.gd",
     "tools/render_dryads.gd",
     "tools/render_face_look_test.gd",

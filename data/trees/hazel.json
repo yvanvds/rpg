@@ -1,0 +1,36 @@
+{
+	"_comment": "A hazel, some 4 m: many stems from one foot, arching outwards.",
+	"name": "Hazel",
+	"seed": 54,
+	"bark_material": "res://assets/trees/hazel_bark.tres",
+	"leaf_material": "res://assets/trees/hazel_leaves.tres",
+	"texel_density": 900,
+	"bark_brightness": [0.7, 1.05],
+	"takes_leaf_palette": true,
+	"collision_max_height": 2.0,
+	"trunk": {
+		"amount": 9,
+		"spread": 2.6,
+		"height": 3.1,
+		"radius_bottom": 0.042,
+		"radius_top": 0.012,
+		"lean": 1.25,
+		"wobble": 0.2,
+		"sink_depth": 0.15
+	},
+	"branch_levels": [
+		{"count": 6, "terminal": true, "start": 0.35, "end": 0.96, "angle": 48.0, "length": 0.36, "length_curve": [[0, 1], [1, 0.6]], "radius": 0.5, "segments": 3, "gnarl": 0.4, "up_force": 0.25},
+		{"count": 1, "terminal": true, "start": 0.3, "end": 0.8, "angle": 45.0, "length": 0.5, "segments": 1, "gnarl": 0.3}
+	],
+	"foliage": {
+		"type": "leaves",
+		"leaf_tip": true,
+		"leaf_size_variance": 0.25,
+		"leaf_canopy_normals": 0.9,
+		"leaf_inner_ao": 0.45,
+		"leaf_count": 3,
+		"leaf_size": 0.85,
+		"leaf_start": 0.15,
+		"leaf_angle": 52.0
+	}
+}

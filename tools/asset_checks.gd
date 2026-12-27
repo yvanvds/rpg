@@ -743,7 +743,7 @@ static func tree(tree_root: Node, data: Dictionary, report: Report) -> void:
 		report.expect(lod == 0 or counts[lod] < counts[lod - 1], "LOD%d is not lighter than the one before" % lod)
 		for surface in mesh.get_surface_count():
 			var path := mesh.surface_get_material(surface).resource_path
-			report.expect(path in [data.get("bark_material"), data.get("leaf_material")],
+			report.expect(path in [data.get("bark_material"), data.get("leaf_material"), data.get("hollow", {}).get("material")],
 					"LOD%d does not link its species' materials (\"%s\")" % [lod, path])
 	report.note("triangles per level of detail: %s" % [counts])
 	report.expect((tree_root.get_node_or_null("Collision") != null) == data.has("collision_max_height"),

@@ -6,6 +6,13 @@
 // - Cut-out cards: the albedo is an RGBA image of a leaf clump, the stem at
 //   the bottom; texels under alpha_cutoff are dropped (no blending, so the
 //   cards sort and cast shadows like solid geometry).
+// - A texture can hold several clumps, `clumps` across and as many down: a card
+//   shows one of them, or its mirror image, by the chance that is its own
+//   (vertex colour green, from tools/generate_trees.gd). The large cards of a
+//   further LOD (vertex colour blue 1) show all of them, so that the leaves
+//   stay as small.
+// - A card that is seen nearly from its edge squeezes its leaves into streaks:
+//   they are left out there, leaf after leaf (leaf_map), up to edge_on.
 // - Canopy normals: Cosmo Tree Gen bends each card's normals towards a
 //   rounded shape round the whole crown (leaf_canopy_normals), so the light
 //   falls off across the crown, not card by card. Both faces of a card keep that
@@ -44,6 +51,9 @@ render_mode cull_disabled;
 
 uniform sampler2D albedo_texture : source_color, filter_linear_mipmap, repeat_disable, hint_default_white;
 uniform vec4 tint : source_color = vec4(1.0);
+uniform int clumps : hint_range(1, 8) = 1;
+// From which angle to a card its last leaves show, as a share of a right angle's sine; 0 always shows them.
+uniform float edge_on : hint_range(0.0, 1.0) = 0.0;
 uniform float alpha_cutoff : hint_range(0.0, 1.0) = 0.5;
 // How much of the generator's inner-crown darkening (vertex colour red) is
 // painted into the albedo: 0 none, 1 all of it.
@@ -120,6 +130,11 @@ void vertex() {
 	float phase = dot(world_position, vec3(1.0, 0.7, 1.3)) * wind_phase_scale;
 	float sway = (1.0 - UV.y) * wind_strength * wind_bends * wind_wave(TIME * wind_speed, phase);
 	VERTEX += normalize(wind_direction * mat3(MODEL_MATRIX)) * sway;
+	if (clumps > 1 && COLOR.b < 1.0) {
+		float pick = fract(COLOR.g * 7.0) * float(clumps * clumps);
+		vec2 clump = vec2(mod(floor(pick), float(clumps)), floor(pick / float(clumps)));
+		UV = (clump + vec2(fract(pick * 5.0) < 0.5 ? UV.x : 1.0 - UV.x, UV.y)) / float(clumps);
+	}
 	own_color = dot(INSTANCE_CUSTOM.gba, vec3(1.0)) > 0.0 ? INSTANCE_CUSTOM.gba : leaf_color;
 	branch_ripe = 0.0;
 	card_chance = 0.0;
@@ -131,17 +146,21 @@ void vertex() {
 }
 
 void fragment() {
-	// Mipmapped, but never past an eighth of the texture: further down, the
+	// Mipmapped, but never past eight texels for a clump: further down, the
 	// alpha averages away and distant cards vanish.
 	vec2 size = vec2(textureSize(albedo_texture, 0));
 	vec2 texel = UV * size;
 	float mip = 0.5 * log2(max(dot(dFdx(texel), dFdx(texel)), dot(dFdy(texel), dFdy(texel))));
-	vec4 albedo = textureLod(albedo_texture, UV, clamp(mip, 0.0, log2(min(size.x, size.y)) - 3.0)) * tint;
+	vec4 albedo = textureLod(albedo_texture, UV, clamp(mip, 0.0, log2(min(size.x, size.y) / float(clumps)) - 3.0)) * tint;
+	float of_leaf = texture(leaf_map, UV).r;
+	vec3 card = cross(dFdx(VERTEX), dFdy(VERTEX));
+	float faces_us = abs(dot(card, VIEW)) / max(length(card), 1e-9);
+	albedo.a *= step(edge_on * (0.3 + 0.7 * of_leaf), faces_us);
 	through = backlight_color.rgb;
 	float strongest = max(own_color.r, max(own_color.g, own_color.b));
 	if (strongest > 0.0) {
 		float light = dot(albedo.rgb, vec3(0.2126, 0.7152, 0.0722)) / leaf_light;
-		float leaf_chance = fract(texture(leaf_map, UV).r + card_chance * 7.0);
+		float leaf_chance = fract(of_leaf + card_chance * 7.0);
 		float ripe = ripe_by_branch * branch_ripe + ripe_by_card * (card_chance * 2.0 - 1.0)
 				+ ripe_by_leaf * (leaf_chance * 2.0 - 1.0) + ripe_by_shade * (1.0 - light);
 		ripe = clamp(ripe, -1.0, 1.0);

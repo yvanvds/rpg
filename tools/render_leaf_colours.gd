@@ -6,12 +6,14 @@ extends SceneTree
 ## It needs a built world, a real renderer, a user:// of its own, and --fixed-fps, so that every frame is as long:
 ##
 ##     XDG_DATA_HOME=DIR/xdg xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . --fixed-fps 30 \
-##         -s tools/render_leaf_colours.gd -- --out DIR [--tree ID] [--palette ID] [--count N] [--hour HOUR]... \
+##         -s tools/render_leaf_colours.gd -- --out DIR [--tree ID]... [--palette ID] [--count N] [--hour HOUR]... \
 ##         [--view inside|hill|near]... [--settings SET] [--seconds N]
+##
+## With several --tree they stand mixed (#407).
 ##
 ## It writes one picture for each hour and view, <out>/<view>_<hour>.jpg, and with --seconds instead a film of so many,
 ## as frames, 30 a second, in <out>/<view>_<hour>/. Without --palette the trees have their own leaves. With --time 1 it
-## writes nothing, and measures instead what drawing takes with the palette and without it, by turns.
+## writes nothing, and measures instead what drawing takes without the trees, with them, and with the palette too, by turns.
 
 const SCENE := "res://scenes/debug/world_walk.tscn"
 const SIZE := Vector2i(1920, 1080)
@@ -40,9 +42,9 @@ func _init() -> void:
 
 func _run() -> void:
 	seed(1)
-	var given := {"--out": "", "--tree": "oak", "--palette": "", "--count": "30", "--settings": "medium", "--seconds": "0",
+	var given := {"--out": "", "--palette": "", "--count": "30", "--settings": "medium", "--seconds": "0",
 		"--time": "0"}
-	var picked := {"--hour": [], "--view": []}
+	var picked := {"--tree": [], "--hour": [], "--view": []}
 	var args := OS.get_cmdline_user_args()
 	for i in range(0, args.size(), 2):
 		if i + 1 < args.size() and given.has(args[i]):
@@ -77,7 +79,7 @@ func _run() -> void:
 	var cycle := SunCycle.new()
 	cycle.world_environment = _walk.light
 	_walk.add_child(cycle)
-	var radius := _plant(load("res://assets/trees/%s.scn" % given["--tree"]), given["--palette"], int(given["--count"]))
+	var radius := _plant(picked["--tree"] if not picked["--tree"].is_empty() else ["oak"], given["--palette"], int(given["--count"]))
 
 	for hour: String in picked["--hour"] if not picked["--hour"].is_empty() else ["14", "19"]:
 		clock.hour = hour.to_float()
@@ -120,8 +122,8 @@ func _nearest_tree() -> Vector2:
 	return nearest
 
 
-## Puts [param count] trees round the middle of the group; returns how far they reach.
-func _plant(model: PackedScene, palette: StringName, count: int) -> float:
+## Puts [param count] trees, of the species [param ids] by turns, round the middle of the group; returns how far they reach.
+func _plant(ids: Array, palette: StringName, count: int) -> float:
 	var radius := sqrt(count) * ROOM
 	var chance := RandomNumberGenerator.new()
 	chance.seed = 4
@@ -135,7 +137,7 @@ func _plant(model: PackedScene, palette: StringName, count: int) -> float:
 				or placed.any(func(other: Vector2) -> bool: return other.distance_to(at) < APART):
 			continue
 		placed.append(at)
-		var tree := model.instantiate() as ProceduralTree
+		var tree := (load("res://assets/trees/%s.scn" % ids[placed.size() % ids.size()]) as PackedScene).instantiate() as ProceduralTree
 		tree.leaf_palette = palette
 		tree.rotation.y = chance.randf() * TAU
 		tree.scale = Vector3.ONE * chance.randf_range(SCALES.x, SCALES.y)
@@ -154,15 +156,16 @@ func _measure(named: String, palette: StringName) -> void:
 	const TIMED := 60
 	var viewport := root.get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(viewport, true)
-	var sums := [0.0, 0.0]
-	for turn in TURNS * 2:
+	var sums := [0.0, 0.0, 0.0]  # Without the trees, with them, and in the colours of the palette.
+	for turn in TURNS * 3:
 		for tree: ProceduralTree in _walk.find_children("*", "ProceduralTree", false, false):
-			tree.leaf_palette = palette if turn % 2 == 1 else &""
+			tree.visible = turn % 3 > 0
+			tree.leaf_palette = palette if turn % 3 == 2 else &""
 		for frame in SETTLE + TIMED:
 			await process_frame
 			if frame >= SETTLE:
-				sums[turn % 2] += RenderingServer.viewport_get_measured_render_time_gpu(viewport) / TIMED / TURNS
-	print("%s: gpu %.2f ms, with the palette %+.2f" % [named, sums[0], sums[1] - sums[0]])
+				sums[turn % 3] += RenderingServer.viewport_get_measured_render_time_gpu(viewport) / TIMED / TURNS
+	print("%s: gpu %.2f ms without the trees, %.2f with them, %.2f with the palette" % ([named] + sums))
 
 
 func _picture(file: String) -> void:

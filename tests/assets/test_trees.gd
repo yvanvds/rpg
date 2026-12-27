@@ -15,7 +15,6 @@ extends GutTest
 ## tree's bark brightness in tests/test_tree_bark_brightness.gd.
 
 const GenerateTrees := preload("res://tools/generate_trees.gd")
-const GenerateTreeTextures := preload("res://tools/generate_tree_textures.gd")
 const FOLIAGE_SHADER := preload("res://scenes/world/painterly_foliage.gdshader")
 const PROP_SHADER := preload("res://scenes/world/painterly_prop.gdshader")
 const SAMPLE := "res://tests/fixtures/trees/sample_tree.json"
@@ -306,15 +305,121 @@ func test_every_card_has_a_chance_of_its_own_in_all_lods() -> void:
 	tree.free()
 
 
-func test_a_leaf_map_gives_each_leaf_a_grey_of_its_own_up_to_its_edge() -> void:
-	# A dark leaf over the right part of a light one.
-	var clump := Image.create(64, 64, false, Image.FORMAT_RGBA8)
-	clump.fill_rect(Rect2i(4, 4, 56, 56), Color.LIGHT_GREEN)
-	clump.fill_rect(Rect2i(24, 4, 36, 56), Color.DARK_GREEN)
-	var map := GenerateTreeTextures.leaf_map(clump, [
-		[Vector2(0.15, 0.8), Vector2(0.15, 0.2)], [Vector2(0.8, 0.8), Vector2(0.8, 0.2)]])
-	assert_eq(map.get_size(), Vector2i(32, 32), "half the size")
-	for y in range(3, 29):
-		assert_eq(map.get_pixel(10, y), map.get_pixel(3, y), "the light leaf, up to its edge")
-		assert_eq(map.get_pixel(14, y), map.get_pixel(28, y), "the dark one from there, though the other midrib is nearer")
-	assert_ne(map.get_pixel(3, 16), map.get_pixel(28, 16))
+# --- The kinds of the Elderwood (#407) --------------------------------------------------
+
+
+func _foliage(tree: Node, lod: int) -> Array:
+	var mesh := (tree.get_node("CosmoTree_LOD%d" % lod) as MeshInstance3D).mesh as ArrayMesh
+	return mesh.surface_get_arrays(mesh.surface_find_by_name("foliage"))
+
+
+func test_a_curve_is_a_list_of_points() -> void:
+	var data := _sample_data()
+	data.branch_levels[0].length_curve = [[0.0, 1.0], [1.0, 0.5]]
+	var read := _species(data)
+	assert_eq(read.errors, [] as Array[String])
+	assert_almost_eq((read.species as CosmoTreePreset).branch_levels[0].length_curve.sample(0.5), 0.75, 0.01)
+	data.branch_levels[0].length_curve = [[0.0, 1.0], [1.0]]
+	assert_string_contains("\n".join(_species(data).errors), "length_curve")
+
+
+func test_leaves_that_lie_are_turned_flat_about_their_own_stem() -> void:
+	var data := _sample_data()
+	data.foliage.leaf_double = false
+	var stands := GenerateTrees.build(_species(data).species)
+	data.leaves_lie = 1.0
+	var lies := GenerateTrees.build(_species(data).species)
+	for lod in GenerateTrees.LOD_COUNT:
+		var before: PackedVector3Array = _foliage(stands, lod)[Mesh.ARRAY_VERTEX]
+		var after: PackedVector3Array = _foliage(lies, lod)[Mesh.ARRAY_VERTEX]
+		var steep := 0
+		var moved := 0
+		for first in range(0, after.size(), 4):
+			var up := after[first].direction_to(after[first + 3])
+			var across := after[first].direction_to(after[first + 1])
+			steep += int(absf(across.y) > 0.01 and absf(up.y) < 0.95)
+			moved += int(not ((after[first] + after[first + 1]) * 0.5).is_equal_approx((before[first] + before[first + 1]) * 0.5))
+		assert_eq(steep, 0, "LOD%d: no card leans to a side" % lod)
+		assert_eq(moved, 0, "LOD%d: each stays on its branch" % lod)
+	stands.free()
+	lies.free()
+
+
+func test_only_the_large_cards_of_a_further_lod_show_all_clumps() -> void:
+	var tree := GenerateTrees.build(GenerateTrees.read_species(SAMPLE).species)
+	for lod in [0, 2]:
+		var blues := {}
+		for color: Color in _foliage(tree, lod)[Mesh.ARRAY_COLOR]:
+			blues[color.b] = true
+		assert_eq(blues.keys(), [0.0 if lod == 0 else 1.0], "LOD%d" % lod)
+	tree.free()
+
+
+func test_a_thin_trunk_is_whole_in_every_lod() -> void:
+	var data := _sample_data()
+	data.trunk.radius_bottom = 0.05
+	data.trunk.radius_top = 0.02
+	data.trunk.quality = 2
+	var tree := GenerateTrees.build(_species(data).species)
+	var top := GenerateTrees._tube_axis(GenerateTrees.bark_tubes(_bark_arrays(tree, 0))[0], _bark_arrays(tree, 0)[Mesh.ARRAY_VERTEX])[-1]
+	for lod in GenerateTrees.LOD_COUNT:
+		var arrays := _bark_arrays(tree, lod)
+		var trunk := GenerateTrees.bark_tubes(arrays)[0]
+		assert_gt(trunk.columns, 2, "LOD%d: it has a girth" % lod)
+		assert_almost_eq(GenerateTrees._tube_axis(trunk, arrays[Mesh.ARRAY_VERTEX])[-1], top, Vector3.ONE * 0.02,
+			"LOD%d: it goes on to its top" % lod)
+	tree.free()
+
+
+func _hollow_sample() -> Dictionary:
+	var data := _sample_data()
+	data.trunk.erase("roots")
+	data.trunk.merge({"radius_bottom": 1.1, "radius_top": 0.6, "height": 6.0, "quality": 2, "lean": 0.0, "wobble": 0.0}, true)
+	data.hollow = {"height": 2.2, "width": 1.0, "wall": 0.2, "facing": 90.0, "material": data.bark_material}
+	return data
+
+
+func test_a_hollow_trunk_is_open_on_the_side_that_it_faces() -> void:
+	var tree := GenerateTrees.build(_species(_hollow_sample()).species)
+	var faces := (tree.get_node("Collision").find_children("*", "CollisionShape3D", true, false)[0] if not tree.get_node("Collision") is CollisionShape3D \
+		else tree.get_node("Collision")).shape.get_faces() as PackedVector3Array
+	var blocked := func(way: Vector3) -> bool:
+		for t in range(0, faces.size(), 3):
+			if Geometry3D.segment_intersects_triangle(Vector3.UP, Vector3.UP + way * 5.0, faces[t], faces[t + 1], faces[t + 2]) != null:
+				return true
+		return false
+	assert_false(blocked.call(Vector3.RIGHT), "from inside, straight out through the opening")
+	for way: Vector3 in [Vector3.LEFT, Vector3.BACK, Vector3.FORWARD]:
+		assert_true(blocked.call(way), "the wood is closed towards %s" % way)
+	for lod in GenerateTrees.LOD_COUNT:
+		var mesh := (tree.get_node("CosmoTree_LOD%d" % lod) as MeshInstance3D).mesh as ArrayMesh
+		assert_ne(mesh.surface_find_by_name("hollow"), -1, "LOD%d has the inside" % lod)
+	tree.free()
+
+
+func test_a_hollow_without_all_it_needs_is_reported() -> void:
+	var data := _hollow_sample()
+	data.hollow.erase("wall")
+	assert_string_contains("\n".join(_species(data).errors), "hollow: it needs a \"wall\"")
+	data = _hollow_sample()
+	data.hollow.material = "res://assets/trees/missing.tres"
+	assert_string_contains("\n".join(_species(data).errors), "hollow.material")
+
+
+func test_bark_with_a_normal_map_gets_tangents() -> void:
+	const MATERIAL := "user://test_trees_bark.tres"
+	var data := _sample_data()
+	var bark := (load(data.bark_material) as ShaderMaterial).duplicate() as ShaderMaterial
+	bark.set_shader_parameter(&"normal_texture", bark.get_shader_parameter(&"albedo_texture"))
+	ResourceSaver.save(bark, MATERIAL)
+	data.bark_material = MATERIAL
+	var tree := GenerateTrees.build(_species(data).species)
+	for lod in GenerateTrees.LOD_COUNT:
+		var arrays := _bark_arrays(tree, lod)
+		var first := GenerateTrees.bark_tubes(arrays)[0].columns as int + 1  # The trunk's second ring.
+		var place: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var tangent := Vector3(arrays[Mesh.ARRAY_TANGENT][first * 4 + 4], arrays[Mesh.ARRAY_TANGENT][first * 4 + 5],
+			arrays[Mesh.ARRAY_TANGENT][first * 4 + 6])
+		assert_lt(tangent.dot(place[first].direction_to(place[first + 2])), -0.7, "LOD%d: round the trunk, as the texture runs" % lod)
+	tree.free()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(MATERIAL))

@@ -1,0 +1,40 @@
+{
+	"_comment": "A very old oak, some 12 m: a huge, hollow trunk that one can go into, with a thinning crown and dead stubs.",
+	"name": "OakHollow",
+	"seed": 8,
+	"bark_material": "res://assets/trees/oak_bark.tres",
+	"leaf_material": "res://assets/trees/oak_leaves.tres",
+	"texel_density": 560,
+	"bark_brightness": [0.45, 0.85],
+	"takes_leaf_palette": true,
+	"collision_max_height": 3.8,
+	"hollow": {"height": 3.0, "width": 1.45, "wall": 0.24, "facing": 0.0, "material": "res://assets/trees/oak_hollow.tres"},
+	"trunk": {
+		"height": 6.0,
+		"radius_bottom": 1.15,
+		"radius_top": 0.5,
+		"lean": 0.4,
+		"wobble": 0.5,
+		"quality": 2,
+		"flare": 0.6,
+		"flare_height": 0.3,
+		"flare_lobes": 1.0,
+		"sink_depth": 0.4
+	},
+	"branch_levels": [
+		{"count": 8, "terminal": true, "start": 0.55, "end": 1.0, "angle": 62.0, "length": 0.75, "length_curve": [[0, 1], [1, 0.8]], "radius": 0.42, "segments": 5, "gnarl": 1.2, "up_force": 0.5, "broken_chance": 0.25},
+		{"count": 5, "terminal": true, "start": 0.3, "end": 1.0, "angle": 52.0, "length": 0.45, "radius": 0.6, "segments": 4, "gnarl": 0.9, "up_force": 0.3, "broken_chance": 0.12},
+		{"count": 4, "terminal": true, "start": 0.1, "end": 0.95, "angle": 50.0, "length": 0.55, "segments": 2, "gnarl": 0.5, "up_force": 0.3}
+	],
+	"foliage": {
+		"type": "leaves",
+		"leaf_tip": true,
+		"leaf_size_variance": 0.25,
+		"leaf_canopy_normals": 0.9,
+		"leaf_inner_ao": 0.45,
+		"leaf_count": 4,
+		"leaf_size": 1.25,
+		"leaf_start": 0.15,
+		"leaf_angle": 55.0
+	}
+}
