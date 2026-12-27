@@ -5,7 +5,9 @@ remember a forest, the low cloud in the valleys, and the smog over Gearhaven; an
 and snow. The sun, the stars and the moons are in [Day and night](day-and-night.md), and the wind has [its own file](wind.md). The magical
 weather (#388) is to be built on this; **it isn't built yet**.
 
-**Built on 2026-12-27**: the sky in #386, whose look has yet to be approved by the owner, and the weather in #387. Of an early film of the weather the owner said the
+**Built on 2026-12-27**: the sky in #386, and the weather in #387. The owner called the clouds "mostly good" the same day, but for two things,
+which were then corrected: their undersides were cut off at one height, and the clouds of a forest stood on a rectangular platform. Of the film with that corrected
+the owner said that it "looks good": the look is approved. Of an early film of the weather the owner said the
 same day that it "looks good".
 
 [`SkyWeather`](../../scripts/world/sky_weather.gd) is a node of [the game on the continent](world-building.md#the-game-on-the-continent) and says what the sky does.
@@ -48,6 +50,8 @@ round the moon at night. Whoever flies high has them above all the same (at leas
 
 - **Where they are** says a map of 12 × 12 km that repeats, evenly spread, so that the cover is about the share of the sky with clouds. What gives them their billows is a noise
   in three dimensions ([`cloud_billows.tres`](../../scenes/env/cloud_billows.tres)).
+- **Below they end at no even height**: up to some 280 m apart from cloud to cloud and within one, higher towards a cloud's edge, and in rags. A closed sky hangs in broad, soft
+  lumps without holes.
 - **Their shade crosses the land.** Godot has no picture that a sun shines through, so the light of the sun is what the clouds over the
   camera leave of it (24 % under a thick one), and [the ground and the grass](../../scenes/shaders/cloud_cover.gdshaderinc) work out for each place how much more or less comes there.
   Near the camera it is the same for a character, a stone and the ground they stand on. Far away only the ground and the grass have the shade of where they are;
@@ -130,7 +134,8 @@ A new kind of weather, such as those of #388, takes:
 
 ## Clouds that remember
 
-On some evenings the clouds over land that was cleared take the shape of what stood there: a bank with the tops of firs and oaks rising from it, 900 m up. It is meant to be a
+On some evenings the clouds over land that was cleared take the shape of what stood there: the tops of firs and oaks, some 900 to 1,500 m up, which fade out below into thin mist, each
+at another height. It is meant to be a
 suggestion, seen after a moment. Beneath it one sees only clouds; the trees show from the side, from some kilometres away, such as from Mossbrook.
 
 Which land was cleared is an outline in the data (`remembers.cleared`): for now The Long Acres, the fields of the middle.

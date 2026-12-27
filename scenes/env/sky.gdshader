@@ -88,6 +88,8 @@ const float CLOUD_LONG = 7000.0;
 const float CLOUD_HAZE = 17000.0;
 // How much of the light a metre of thick cloud takes.
 const float CLOUD_TAKES = 0.011;
+// Metres after which the heights at which they end below are the same again: a third of CLOUD_TILE.
+const float HANGS_TILE = 4000.0;
 // The clouds of a forest: lower, over open land, and of trees so many metres apart.
 const float TREES_BASE = 760.0;
 const float TREES_HIGH = 760.0;
@@ -133,13 +135,14 @@ vec3 stars(vec3 along, float cells, float share, float pixel) {
 }
 
 // 1 between the billows and 0 in the middle of one. CLOUD_TILE is a multiple of all their sizes.
-float billows_at(vec3 place) {
+// [near] is whether one sees the finest of them, and not only their shade.
+float billows_at(vec3 place, bool near) {
 	place.xz -= cloud_state.xy;
 	// They rise a little, so that a cloud does not keep its shape.
 	vec3 rise = vec3(0.0, 0.35 * (cloud_state.x + cloud_state.y), 0.0);
 	float broad = textureLod(billows, (place - rise) / 2000.0, 0.0).r;
 	float small = textureLod(billows, (place - 2.0 * rise) / 750.0, 0.0).r;
-	float fine = textureLod(billows, (place - 3.0 * rise) / 240.0, 0.0).r;
+	float fine = near ? textureLod(billows, (place - 3.0 * rise) / 240.0, 0.0).r : 0.5;
 	return clamp((0.5 * broad + 0.32 * small + 0.18 * fine - 0.3) / 0.38, 0.0, 1.0);
 }
 
@@ -148,9 +151,10 @@ float cleared_here(vec2 place) {
 	return any(lessThan(at, vec2(0.0))) || any(greaterThan(at, vec2(1.0))) ? 0.0 : textureLod(cleared, at, 0.0).r;
 }
 
-// How dense the clouds are, 0 to 1, at a place whose height in the layer is [high] (0 to 1). They are flat below, and the higher
-// the thicker they are over that place.
-float cloud_at(vec3 place, float high) {
+// How dense the clouds are, 0 to 1, at a place whose height in the layer is [high] (0 to 1). The thicker they are
+// over that place, the higher they reach, and the lower they hang. Below they end at another height from cloud to cloud and within one,
+// and in rags.
+float cloud_at(vec3 place, float high, bool near) {
 	float over = cloud_over(place.xz);
 	if (over <= 0.0) {
 		return 0.0;
@@ -158,18 +162,23 @@ float cloud_at(vec3 place, float high) {
 	if (remembers > 0.0) {
 		over *= 1.0 - remembers * cleared_here(place.xz);
 	}
+	float hangs = textureLod(cloud_map, (place.xz - cloud_state.xy) / HANGS_TILE + 0.61, 0.0).r;
+	float from = 0.3 * hangs + 0.13 * (1.0 - over);
 	float top = mix(0.22, 1.0, over);
-	float body = over * smoothstep(0.0, 0.1, high) * (1.0 - smoothstep(0.35 * top, top, high));
-	if (body <= 0.0) {
-		return 0.0;
+	float body = over * smoothstep(from - 0.06, from + 0.24, high) * (1.0 - smoothstep(from + 0.35 * top * (1.0 - from), from + top * (1.0 - from), high));
+	// Where nothing of it is left or taken by the billows, they need no look.
+	if (body <= 0.0 || body >= 0.99) {
+		return max(body, 0.0);
 	}
-	float between = billows_at(place) * mix(0.72, 0.95, smoothstep(0.0, 0.3, high));
+	// A closed sky has no holes that the sun shines into.
+	float closed = mix(1.0, 0.62, smoothstep(0.8, 1.0, cloud_state.z));
+	float between = billows_at(place, near) * mix(mix(0.95, 0.74, over), 0.87, smoothstep(from, from + 0.3, high)) * closed;
 	return clamp((body - between) / (1.0 - between), 0.0, 1.0);
 }
 
-// The same of the clouds that look like the treetops of a forest: one bank, out of whose top rise the points of firs and the round
-// heads of oaks, as uneven as any cloud. Here and there one is missing.
-float tree_at(vec3 place, float high) {
+// The same of the clouds that look like the treetops of a forest: the points of firs and the round heads of oaks, as uneven as
+// any cloud, over rags of mist in which they end below. Here and there one is missing.
+float tree_at(vec3 place, float high, bool near) {
 	if (high <= 0.0 || high >= 1.0) {
 		return 0.0;
 	}
@@ -179,12 +188,14 @@ float tree_at(vec3 place, float high) {
 	if (here <= 0.0) {
 		return 0.0;
 	}
-	float uneven = billows_at(place * 1.3);
+	float uneven = billows_at(place * 1.3, near);
 	// Not in rows that one sees along.
 	vec2 at = mat2(vec2(0.86, 0.51), vec2(-0.51, 0.86)) * place.xz / TREES_APART + 0.25 * (uneven - 0.5);
 	vec2 first = floor(at - 0.5);
-	// The bank that they stand in, which is all that one sees from below.
-	float body = (1.0 - smoothstep(0.2, 0.42, high + 0.16 * (textureLod(cloud_map, place.xz / 5000.0, 0.0).r - 0.5))) * smoothstep(0.0, 0.08, high);
+	// The mist that they stand in, thin and at another height from place to place.
+	float mist = textureLod(cloud_map, place.xz / 2600.0, 0.0).r;
+	float middle = 0.16 + 0.2 * mist;
+	float body = 0.0;
 	for (int i = 0; i < 4; i++) {
 		vec2 cell = first + vec2(float(i & 1), float(i >> 1));
 		vec3 chance = vec3(hash(vec3(cell * 3.17, 31.7)), hash(vec3(cell * 4.31, 57.3)), hash(vec3(cell * 5.77, 83.9)));
@@ -200,7 +211,8 @@ float tree_at(vec3 place, float high) {
 		body = max(body, (1.0 - smoothstep(0.55 * wide, wide + 15.0, off)) * step(up, 1.0));
 	}
 	float between = mix(0.85 * uneven, 1.0, 0.75 * (1.0 - here));
-	return clamp((body - between) / max(1.0 - between, 0.2), 0.0, 1.0);
+	float dense = clamp((body - between) / max(1.0 - between, 0.2), 0.0, 1.0) * smoothstep(middle - 0.12, middle + 0.24, high);
+	return max(dense, 0.16 * here * smoothstep(0.3, 0.9, mist) * (1.0 - smoothstep(0.02, 0.16, abs(high - middle))) * (1.0 - 0.6 * uneven));
 }
 
 // What one sees of the clouds between [low] and [low] + [tall] metres: their light, and in a the share of what is behind them that
@@ -247,7 +259,7 @@ vec4 clouds_along(vec3 eye, vec3 way, float low, float tall, bool trees, int ste
 		}
 		vec3 place = eye + way * t;
 		float high = (place.y - low) / tall;
-		float dense = trees ? tree_at(place, high) : cloud_at(place, high);
+		float dense = trees ? tree_at(place, high, true) : cloud_at(place, high, true);
 		if (dense > 0.0) {
 			float before = 0.0;
 			float reach = 45.0;
@@ -255,9 +267,13 @@ vec4 clouds_along(vec3 eye, vec3 way, float low, float tall, bool trees, int ste
 			for (int j = 0; j < cloud_light_steps; j++) {
 				vec3 there = place + cloud_from * (gone + 0.5 * reach);
 				float up = (there.y - low) / tall;
-				before += (trees ? tree_at(there, up) : cloud_at(there, up)) * reach;
+				before += (trees ? tree_at(there, up, j == 0) : cloud_at(there, up, j == 0)) * reach;
 				gone += reach;
 				reach *= 2.3;
+				if (before * CLOUD_TAKES > 9.0) {
+					// Hardly any light comes from there, whatever lies farther.
+					break;
+				}
 			}
 			before *= CLOUD_TAKES;
 			// Light that went round in it many times comes farther than what comes straight.

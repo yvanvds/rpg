@@ -171,16 +171,16 @@ setting that leaves them out would change the weather.
 Low has flatter clouds with softer edges; High and Ultra have more shade in them. It also says how finely the smog over Gearhaven is drawn.
 
 What they add to a frame on the GPU, in milliseconds, with the low clouds and their shade on the ground, on the continent
-(RTX 5070 Laptop, 2026-12-27, one run, without another render, while other work kept some of the processor busy):
+(RTX 5070 Laptop, 2026-12-27, one run, after their undersides were made uneven; another render ran for some seconds of the one for High, overcast, with the owner's effects):
 
 | | Medium at 1920 × 1080: low, medium, high, ultra | The owner's effects at 2560 × 1440: low, medium, high, ultra |
 |---|---|---|
-| Half clouded | 0.6, 1.8, 3.1, 4.5 | 0.8, 2.9, 4.6, 7.0 |
-| Overcast | 0.5, 1.6, 3.1, 4.5 | 0.2, 2.2, 4.2, 8.0 |
-| Low cloud in the valleys, from above | 0.6, 1.2, 1.7, 2.4 | 0.9, 2.0, 2.8, 4.0 |
-| The remembered forest | 0.7, 1.9, 3.2, 4.7 | 1.1, 3.1, 4.9, 7.4 |
+| Half clouded | 0.7, 2.1, 3.5, 5.1 | 1.0, 3.3, 5.2, 8.0 |
+| Overcast | 0.8, 2.2, 4.0, 6.1 | 1.0, 3.7, 6.1, 9.6 |
+| Low cloud in the valleys, from above | 0.6, 1.1, 1.6, 2.3 | 1.0, 1.9, 2.9, 3.9 |
+| The remembered forest | 0.8, 2.2, 3.4, 5.1 | 1.2, 3.3, 5.2, 8.0 |
 
-A frame without them took 5.2 to 8.2 ms on Medium, and 16.8 to 23.7 with the owner's effects (Medium with SDFGI, SSAO, SSIL, SSR, contact shadows, fog and FXAA). So on a slower machine Low
+A frame without them took 5.2 to 8.3 ms on Medium, and 16.4 to 22.7 with the owner's effects (Medium with SDFGI, SSAO, SSIL, SSR, contact shadows, fog and FXAA). So on a slower machine Low
 is the first thing to try. Without them here means the same shader with no steps, so what its empty passes take is not in these numbers.
 
 ## Rain and snow
