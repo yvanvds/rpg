@@ -90,7 +90,7 @@ const SETTINGS: Array[Dictionary] = [
 		"choices": [[OFF, "Off"], [FXAA, "FXAA"], [SMAA, "SMAA"]], "default": OFF,
 		"hint": "Smooths what MSAA can't: the edges of leaves, eyebrows and lashes."},
 	{"id": "lod", "tab": GRAPHICS, "section": "Quality", "label": "Model detail", "kind": CHOICE,
-		"choices": LEVELS, "default": MEDIUM, "hint": "How far away models keep their full detail, and how much grass there is."},
+		"choices": LEVELS, "default": MEDIUM, "hint": "How far away models and trees keep their full detail, and how much grass there is."},
 	{"id": "tracks", "tab": GRAPHICS, "section": "Quality", "label": "Footprints", "kind": CHOICE,
 		"choices": OFF_AND_LEVELS, "default": MEDIUM, "hint": "Prints in snow and sand, and what feet kick up."},
 	{"id": "glints", "tab": GRAPHICS, "section": "Quality", "label": "Glints", "kind": TOGGLE, "default": true,

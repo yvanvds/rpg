@@ -168,6 +168,18 @@ ui/reduce_motion=false
 
 [shader_globals]
 
+canopy={
+"type": "sampler2D",
+"value": ""
+}
+canopy_lies={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+canopy_shades_from={
+"type": "float",
+"value": 0.0
+}
 cloud_map={
 "type": "sampler2D",
 "value": ""

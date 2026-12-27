@@ -55,7 +55,7 @@ eye, on the oak; the other forests' are a first guess, for the issue that makes 
 
 | Forest | Mostly | Among them | Rare | Main colours | Less natural ones | State |
 |---|---|---|---|---|---|---|
-| Elderwood | oak, beech | birch, hazel, rowan | emberroot, palewood | gold, copper, some green | crimson, plum | planned (#408, #410) |
+| Elderwood | oak, beech | birch, hazel, rowan | emberroot, palewood | gold, copper, some green | crimson, plum | **made** (#408): oak, beech, birch and hazel stand all over it; rowan, emberroot and palewood planned (#410) |
 | Brookwood | beech, hazel | oak, birch | | yellow, orange | rose | planned (#410) |
 | Gloamwood | giants, alder | duskleaf, willow | bellwillow | deep green, teal | blue, violet | planned (#412) |
 | Northfirs | fir, larch | pine, birch | wintermother | dark fir green, golden larches | ice-blue firs | planned (#411) |
@@ -67,16 +67,19 @@ eye, on the oak; the other forests' are a first guess, for the issue that makes 
 
 | Tree | Where | State |
 |---|---|---|
-| Oak: young, broad, old and hollow | Elderwood, Southwood, Brookwood | **made** (#92, #407), with `tools/generate_trees.gd` from `oak_young`, `oak`, `oak_tall`, `oak_broad` and `oak_hollow` in `data/trees/`; leaves from the scan LeafSet016. All approved, the hollow one last (2026-12-27) |
-| Beech | Elderwood, Brookwood, Southwood | **made** (#407, approved), in the same way: `beech_young`, `beech_tall`, `beech_old`; leaves and bark from scans |
-| Birch | wood edges, the north coast (Skerry Lights), high ground; among the trees of the Elderwood, the Brookwood and the Northfirs | **made** (#407, approved), in the same way: `birch_young`, `birch`, `birch_old`; leaves and bark from scans |
-| Hazel | Hazelwick; under other trees in the Elderwood and the Brookwood | **made** (#407, approved), in the same way: `hazel_young`, `hazel`, `hazel_old`; leaves and bark from scans |
+| Oak: young, broad, old and hollow | Elderwood, Southwood, Brookwood | **made** (#92, #407) and **placed** in the Elderwood (#408, below), with `tools/generate_trees.gd` from `oak_young`, `oak`, `oak_tall`, `oak_broad` and `oak_hollow` in `data/trees/`; leaves from the scan LeafSet016. All approved, the hollow one last (2026-12-27) |
+| Beech | Elderwood, Brookwood, Southwood | **made** (#407, approved) and **placed** there too, in the same way: `beech_young`, `beech_tall`, `beech_old`; leaves and bark from scans |
+| Birch | wood edges, the north coast (Skerry Lights), high ground; among the trees of the Elderwood, the Brookwood and the Northfirs | **made** (#407, approved) and **placed** there too, mostly at the edges and in the light, in the same way: `birch_young`, `birch`, `birch_old`; leaves and bark from scans |
+| Hazel | Hazelwick; under other trees in the Elderwood and the Brookwood | **made** (#407, approved) and **placed** there too, in groups, in the same way: `hazel_young`, `hazel`, `hazel_old`; leaves and bark from scans |
 | Willow, alder | rivers, the Moss Fens, the Gloamwood; osiers at Withybridge | planned (#412, #414) |
 | Fir, larch, pine | Northfirs, mountains; pine also on the coast and in the Southwood | planned (#411) |
 | Rowan, with red berries | hills, crags, Elderwood | planned (#410) |
 | Poplar | rows along roads and fields | planned (#414) |
 | Apple, cherry | the orchards of Withyend, villages | planned (#414) |
 | Thorn tree, date palm | Ochre Waste, the Glasswater | planned (#415) |
+
+**Placed** means that [`tools/worldgen/build_trees.py`](../../tools/worldgen/build_trees.py) puts them on the continent, by
+[`data/world/forests.json`](../../data/world/forests.json); how, is in [The trees](world-building.md#the-trees).
 
 ### Invented trees
 

@@ -21,6 +21,7 @@ void fragment() {
 	ROUGHNESS = 0.8;
 	mirrored = 0.2;
 	SPECULAR = mirrored;
+	AO = sky_open;
 	sky_tint = vec3(1.0);
 }
 

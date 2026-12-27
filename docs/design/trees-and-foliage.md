@@ -157,6 +157,40 @@ An old oak, a tall beech, an old birch and a hazel, in the Elderwood's colours
 
 ![The four kinds of the Elderwood beside a person](../images/trees_kinds.jpg)
 
+## From afar
+
+Decided and made in #408, for the [trees on the continent](world-building.md#the-trees), where thousands are in view.
+
+- **A level of detail goes over into the next one a little at a time**: over 7% of the distance both are there, while the leaf cards of the one come and
+  those of the other go, one after another. So nothing jumps while one walks. `Scatter`, in the village, still swaps them at 50 and 100 m.
+- **Farther away a tree is a picture** of itself ([`tree_far.gdshader`](../../scenes/world/tree_far.gdshader)), two triangles that turn to the camera.
+  [`tools/render_tree_pictures.gd`](../../tools/render_tree_pictures.gd) takes 32 of each kind, from eight sides and four heights, into `assets/trees/far/`.
+- **The pictures have no light and no leaf colour**: only how light a place is, how ripe the leaf there, whether it is bark, and which way it faces. So each tree keeps its own
+  colour of the palette, and the sun, dusk and the shade light it as they do the near ones.
+- Pictures throw shadows too, from where the meshes no longer do.
+
+**Take the pictures anew when a tree changes**, or when a new kind is in `data/world/forests.json`:
+
+```sh
+xvfb-run -a godot --path . -s tools/render_tree_pictures.gd -- --only beech_old
+godot --headless --import
+```
+
+They are 6 MB for the 14 kinds of the Elderwood.
+
+## Under the trees
+
+The owner saw a first film on 2026-12-27 and approved how dense the forest is, its mix, its groups and how it looks from a hill; it had to be darker under the crowns, by light and shade and not by more trees.
+
+The engine's light from the sky is as strong under a roof of leaves as in the open. So the floor, the trunks and the undersides of the crowns were too light, and at dusk they stayed
+bright against the dark ground. Since #408 **the crowns take the light of the sky** from what is below them ([`canopy.gdshaderinc`](../../scenes/shaders/canopy.gdshaderinc)):
+
+- `build_trees.py` makes a **map of the roof**: for each 4 m how much of the sky the crowns cover, and how high they reach;
+- the ground, the grass, trees, props and characters read it. Right under the top of the crowns nothing is taken, and 13 m further down up to 60% of the light of the sky (`CANOPY_TAKES`);
+- **the sun is still the shadows' own**, with its light patches on the floor. Only beyond the distance to which it throws shadows the same map takes the sun too, or the leaves at the far end of the wood glow when it is low.
+
+Anything new that stands in a forest needs this in its shader: `painterly_light.gdshaderinc` says how.
+
 ## Leaves and bark from scans
 
 The owner found the oak's first leaves, a generated picture of six large leaves, too perfect and too big (2026-12-27). So leaves are now **scanned ones**, with

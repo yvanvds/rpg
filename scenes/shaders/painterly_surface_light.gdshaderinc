@@ -30,7 +30,7 @@ void light() {
 	// The fill lights of the other materials are black here.
 	if (light.g > 0.0) {
 		float n_dot_l = dot(NORMAL, LIGHT);
-		vec3 shadow = vec3(ATTENUATION);
+		vec3 shadow = vec3(painterly_shadow(ATTENUATION, LIGHT_IS_DIRECTIONAL, FRAGCOORD));
 		if (LIGHT_IS_DIRECTIONAL) {
 			// The sun's attenuation is its shadow alone: the edge of that is as warm as the terminator.
 			float edge = smoothstep(0.25, 0.6, ATTENUATION) * (1.0 - smoothstep(0.6, 1.0, ATTENUATION));

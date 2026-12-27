@@ -141,6 +141,7 @@ func _start_continent() -> void:
 	_continent.world = _world
 	_continent.layout = SCRATCH.path_join("layout.json")
 	_continent.with_grass = false
+	_continent.with_trees = false
 	_continent.started.connect(func() -> void: _has_started = true)
 	add_child(_continent)
 

@@ -461,6 +461,10 @@ status (`draft` or `approved`), in
   [A walk on the continent](docs/design/world-building.md#a-walk-on-the-continent).
   [The game itself](docs/design/world-building.md#the-game-on-the-continent) is played on that
   world too (#378); the village is started by hand, with `godot scenes/world/village.tscn`.
+- **The trees** (#408): `tools/worldgen/build_trees.py` places those of the forests on that ground, by
+  [`data/world/forests.json`](data/world/forests.json), in about 20 s and 1.5 GB of memory (2026-12-27);
+  run it again after another ground. A new kind also needs its pictures from afar
+  (`tools/render_tree_pictures.gd`). See [The trees](docs/design/world-building.md#the-trees).
 - **The AI asset pipeline** (`tools/asset_pipeline/`, prompt batches in
   `asset_batches/`) runs on a rented GPU, following the runbook
   [`docs/ASSET_PIPELINE.md`](docs/ASSET_PIPELINE.md). **Rent a GPU or spend

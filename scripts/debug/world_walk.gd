@@ -1,7 +1,7 @@
 extends Node3D
 ## A walk on the built continent (#268; docs/design/world-building.md, "A walk on the
 ## continent"): its ground, its lakes, rivers and sea, and the game's own player.
-## Only grass grows on it yet (#283, #330). The game is played on the same world, by a script that
+## Grass grows on it (#283, #330), and trees where data/world/forests.json has a forest (#408). The game is played on the same world, by a script that
 ## extends this one, without its arguments and with the player's clothes, clock and saves:
 ## scripts/world/continent.gd (#378).
 ##
@@ -11,6 +11,7 @@ extends Node3D
 ##     godot scenes/debug/world_walk.tscn -- --at ground_desert          # each ground, and where two meet (ground_places.gd)
 ##     godot scenes/debug/world_walk.tscn -- --world DIR
 ##     godot scenes/debug/world_walk.tscn -- --no-grass                  # the bare ground
+##     godot scenes/debug/world_walk.tscn -- --no-trees                  # without the trees
 ##     godot scenes/debug/world_walk.tscn -- --wind storm                # calm, breeze, fair, strong, storm, or 0 to 1
 ##
 ## F flies (sprint is faster, jump rises) and lands again; P opens the list of places.
@@ -21,14 +22,14 @@ extends Node3D
 const BuiltRegions := preload("res://tools/worldgen/built_regions.gd")
 const BuiltWater := preload("res://tools/worldgen/built_water.gd")
 const GroundPlaces := preload("res://scripts/debug/ground_places.gd")
-const USAGE := "-- [--at PLACE|X,Z] [--look DEGREES] [--world DIR] [--no-grass] [--wind LEVEL|0..1]"
+const USAGE := "-- [--at PLACE|X,Z] [--look DEGREES] [--world DIR] [--no-grass] [--no-trees] [--wind LEVEL|0..1]"
 const FLY := &"world_walk_fly"
 const PLACES := &"world_walk_places"
 const GRASS := &"world_walk_grass"
 const WIND := &"world_walk_wind"
 ## The scene's own actions, which it adds to the Input Map while it runs.
 const KEYS := {FLY: KEY_F, PLACES: KEY_P, GRASS: KEY_G, WIND: KEY_V}
-const BUILD_COMMANDS := "tools/worldgen/build_ground.py\ntools/worldgen/build_regions.py\ntools/worldgen/build_water.py"
+const BUILD_COMMANDS := "tools/worldgen/build_ground.py\ntools/worldgen/build_regions.py\ntools/worldgen/build_water.py\ntools/worldgen/build_trees.py"
 ## The rings of the ground's mesh, enough to see across the whole continent.
 const GROUND_LODS := 7
 const SEE := 30000.0
@@ -58,6 +59,8 @@ const LIST_SIZE := Vector2(380, 460)
 @export var look := NAN
 ## With grass on the ground.
 @export var with_grass := true
+## With the trees of the forests.
+@export var with_trees := true
 ## How strong the wind is, 0 to 1; it goes by the clock if not a number.
 @export var wind_strength := NAN
 ## How fast flying is, in m/s, and how many times that with sprint.
@@ -78,6 +81,8 @@ var boulders: BrookStones
 var wind: Wind
 ## The grass, or null.
 var grass: GrassField
+## The trees of the forests, or null.
+var trees: TreeField
 ## The tracks in snow and sand.
 var tracks: GroundTracks
 ## The glints on snow and sand, and what the wind blows of them.
@@ -133,6 +138,8 @@ func _ready() -> void:
 	add_child(wind)
 	if with_grass:
 		_open_grass()
+	if with_trees:
+		_open_trees(facts)
 	tracks = GroundTracks.new()
 	add_child(tracks)
 	tracks.begin(terrain, player.water, player)
@@ -312,6 +319,8 @@ func _make_ground_solid() -> void:
 	for solid: BrookStones in [stones, boulders]:
 		if solid != null:
 			solid.solidify_near(player.global_position)
+	if trees != null:
+		trees.solidify_near(player.global_position)
 
 
 func _move_in_flight(delta: float) -> void:
@@ -332,8 +341,8 @@ func _move_in_flight(delta: float) -> void:
 
 func _read_arguments(args: PackedStringArray) -> void:
 	with_grass = not "--no-grass" in args
-	if not with_grass:
-		args.remove_at(args.find("--no-grass"))
+	with_trees = not "--no-trees" in args
+	args = PackedStringArray(Array(args).filter(func(arg: String) -> bool: return not arg in ["--no-grass", "--no-trees"]))
 	for i in range(0, args.size(), 2):
 		var value := args[i + 1] if i + 1 < args.size() else ""
 		if args[i] == "--at" and not value.is_empty():
@@ -395,6 +404,15 @@ func _open_grass() -> void:
 	add_child(grass)
 	grass.begin(terrain, player.water, player.get_node(^"%Camera3D"))
 	grass.walker = player
+
+
+func _open_trees(facts: Dictionary) -> void:
+	trees = TreeField.open(world)
+	if trees == null or trees.ground != facts.ground:
+		player.show_message("Trees", "Not built" if trees == null else "Of an earlier ground", "Run tools/worldgen/build_trees.py.", BvToasts.KIND_WARNING)
+	if trees != null:
+		add_child(trees)
+		trees.begin(player.get_node(^"%Camera3D"), light.get_node(^"Sun"), player)
 
 
 func _read_places() -> void:

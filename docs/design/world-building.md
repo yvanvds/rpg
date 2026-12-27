@@ -1378,6 +1378,85 @@ under `xvfb-run`, without `--headless`. `tools/render_grounds.gd` [takes the pic
 
 **Not solved yet**: the wind moves none of it.
 
+### The trees
+
+Since #408 trees stand on the continent, placed by data: **231,000 in the Elderwood**. They were made in one piece first, some 500 × 500 m round the path from
+Mossbrook to the Old Grove, and the owner approved that on 2026-12-27 (dense enough, the mix and the groups right, good from afar, and then the shade by day and at dusk) and
+asked for the rest in the same way. For such a first piece of the next forest, give it `"only"` in the data: the outline of the piece.
+
+```sh
+tools/worldgen/build_trees.py    # after build_ground.py: about 20 s for the Elderwood, with 1.5 GB of memory
+```
+
+It writes `world_build/trees/`, which is output, as the ground is. After another ground, run it again: the walk says so when the trees are of an earlier one.
+
+#### What grows where
+
+[`data/world/forests.json`](../../data/world/forests.json) says it, and a new kind or forest needs only data there. A forest has the id that it has in the layout, and its
+outline there says which land is its own.
+
+- **`kinds`**: a species of `data/trees/` each, with how wide its crown is (`crown`, metres from the middle), how much ground it keeps free round its trunk (`free`), its
+  sizes against the species as it is built, and what it `likes`: any of [the causes](#the-land-decides) that also decide on the ground (`wet`, `high`, `north`, `ridge`, `hollow`…), and
+  `edge` (of the wood), `light` (out from under older crowns) and `by_old` (right beside an older tree). So birches stand at the edge and high up, and beeches on the north side.
+- **`forests`**: the palette of its [leaf colours](trees-and-foliage.md#leaf-colours), its seed, and its **layers**, one after another: in the Elderwood the old
+  trees, the young ones and the hazels. Of each layer:
+  - `pitch`: there can be a tree in each square of so many metres, and `share` is how many of those become one;
+  - `kinds`, with how common each is. The hollow oak is a find: 57 in the whole forest;
+  - `apart`: how near two of the layer may stand, as a share of their crowns;
+  - `stands`: how wide the noise is by which one family (oak, beech, birch) is strongest, and how strongly: that makes the groups of one kind, with the odd one out;
+  - `glades`: how wide the clearings are, and on which share of the land; `groups`: how wide the groups in which this layer stands are, on which share of the land, and how many stand outside them;
+  - `more`: by which causes there are more, and `kin`: how strongly the young ones are of the family of the old tree beside them.
+- **`grounds`**: how many trees each painted [ground](#the-grounds-regions) bears, and **`steep`**: from how many degrees on there are fewer, and from where on none.
+
+**None stands** in or right by a river, a brook or a lake, on a road, in a settlement, within 16 m of the mouth of a cave, or on a steep wall. Two trunks always leave room to walk through.
+
+Everything follows from the place and the seed, for the whole forest at once: the same data gives the same trees, and a piece has the trees that the whole forest has there. `build_trees.py`
+places them ([`stands.py`](../../tools/worldgen/stands.py)), and [`finish_trees.gd`](../../tools/worldgen/finish_trees.gd), which it runs in Godot, sinks each trunk into its slope, works out the colours,
+and makes the map of [the roof](trees-and-foliage.md#under-the-trees).
+
+#### In the game
+
+[`TreeField`](../../scripts/world/tree_field.gd) draws them, in the walk and in the game. All trees are in one buffer on the GPU, which lists in each frame
+([`trees.glsl`](../../scenes/world/trees.glsl)) what the camera sees, in three levels of detail and as [pictures from afar](trees-and-foliage.md#from-afar), and what throws a shadow.
+So it costs the CPU next to nothing, and more of them mostly cost where they are seen.
+
+- **Distance and density follow the setting "Model detail"** (`QUALITY` in `tree_field.gd`). On Medium a tall tree goes over to the next level at 28 and 62 m, and into a picture at 115 m, and from 700 m
+  on there are fewer and wider trees. The forest itself is seen as far as the land is.
+- **Trunks are solid** within 24 m of the player, up to 2 m high, a few in each step; those within 5 m are there at once, and all of them where one is put down.
+- **[Undergrowth](nature.md)** and other things that grow by the trees can ask `near()` for the trees round a place, `kind_of()` and `transform_of()`.
+
+#### What the trees cost
+
+GPU time of a frame without → with the trees, by turns in one run, on the owner's laptop (RTX 5070 Laptop, 2026-12-27, no other render going on):
+
+| At | Pictures drawn | Medium, 1920 × 1080 | The owner's settings (as for [the grass](#the-grass)), 2560 × 1440 |
+| - | - | - | - |
+| the most trees within 115 m (`-1200,-3000`) | 40,700 | 7.2 → 6.7 ms | 19.9 → 19.7 ms |
+| the most trees within 60 m (`-125,-1650`) | 47,100 | 6.1 → 6.8 ms | 19.4 → 20.7 ms |
+| a brook in the wood (`-1863,-3730`) | 88,600 | 5.5 → 7.3 ms | 14.7 → 19.0 ms |
+| the edge, from Mossbrook's side (`-900,-470`) | 91,200 | 6.2 → 5.6 ms | 17.0 → 15.9 ms |
+
+With the trees a frame took between 0.6 ms less and 1.8 ms more on Medium, and between 1.1 ms less and 4.3 ms more with the owner's settings. The trees hide ground and grass, which may be why some places come out
+cheaper, but the GPU's clock was not fixed. In this tool the GPU is idle most of the time (on Low and Medium it mostly ran at 510 to 910 of its 3090 MHz), and a clock that follows the load blurs small differences.
+An RTX 4050 Laptop, estimated as 1.8 times slower and not measured, would need 10 to 13 ms on Medium, within the 16.7 ms of [the floor](art-direction.md#ambition-and-hardware). The CPU takes 0.7 to 1.6 ms for the whole frame.
+
+**Not solved yet**: the preset Low takes more of the GPU than Medium, with and without the trees (#421).
+
+#### To look at it and to test it
+
+Walk there with `godot --path . scenes/debug/world_walk.tscn -- --at -1163,-858 --look 10`: on the path into the wood. From the hill at `-1150,-1420` (`--look 180`) one looks out over it, and
+`old_grove`, `hollowheart`, `elder_cradle` and `kilncote` lie in it.
+
+[`tools/render_forest.gd`](../../tools/render_forest.gd) takes pictures and films in it, with the player who walks, and measures what the trees cost (`--time 1`). A view is one of its own, or `x,z,degrees`:
+
+```sh
+XDG_DATA_HOME=DIR/xdg xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . --fixed-fps 30 \
+    -s tools/render_forest.gd -- --out DIR --view deep --hour 14 --hour 20 --settings owner --seconds 10
+```
+
+[`tests/assets/test_worldgen_trees.gd`](../../tests/assets/test_worldgen_trees.gd) places trees on a small ground of its own, with a road, water, settlements, a cave and a wall in it.
+[`tests/test_tree_field.gd`](../../tests/test_tree_field.gd) walks into trunks and between them; which trees are drawn it sees only with a display (`xvfb-run`, without `--headless`).
+
 ### Tracks in snow and sand
 
 Feet leave prints in snow and sand, and kick up what is loose (#335). `GroundTracks`
@@ -1803,11 +1882,12 @@ godot --path . scenes/debug/world_walk.tscn -- --at mirrormere           # at a 
 godot --path . scenes/debug/world_walk.tscn -- --at 1200,-300 --look 90  # at x,z, looking east
 godot --path . scenes/debug/world_walk.tscn -- --at ground_desert        # at one of the grounds, or where two meet
 godot --path . scenes/debug/world_walk.tscn -- --no-grass                # the bare ground
+godot --path . scenes/debug/world_walk.tscn -- --no-trees                # without the trees
 godot --path . scenes/debug/world_walk.tscn -- --wind storm              # calm, breeze, fair, strong, storm, or 0 to 1
 ```
 
 A development scene (#268), without saves, clothes or a clock: the built ground with its water,
-and the game's own player and controls. [The game](#the-game-on-the-continent) is made of it. Only [grass](#the-grass) grows on it yet, and feet leave
+and the game's own player and controls. [The game](#the-game-on-the-continent) is made of it. [Grass](#the-grass) and the first [trees](#the-trees) grow on it, and feet leave
 [tracks](#tracks-in-snow-and-sand) in snow and sand, which [glint and blow](#glints-and-what-the-wind-blows). Without a built world it says which commands build one.
 
 - **Every fixed point and feature of the layout is a place**, by its id: the highest

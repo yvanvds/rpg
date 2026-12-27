@@ -1,0 +1,103 @@
+// The trees of a forest from afar (#408; docs/design/world-building.md, "The trees"): a picture of each, turned to who looks at it.
+//
+// tools/render_tree_pictures.gd takes them, of every kind from eight sides and four heights, straight on, without
+// any light: how light a place is, how ripe the leaf there (leaf_colour.gdshaderinc), whether it is bark, and which way
+// it faces. So a tree has its own colours and the light of the hour, as the one that it takes over from. trees.glsl
+// lists them: the matrix has only the place and the size, and the colour which picture, how the tree is turned, and how
+// much there is of it while it comes.
+//
+// With for_shadow it is what throws the shadow: turned to the sun, and behind the middle of the tree, so that a tree does not
+// lie in the shadow of its own picture.
+shader_type spatial;
+render_mode cull_disabled, world_vertex_coords;
+
+#include "res://scenes/shaders/painterly_light.gdshaderinc"
+#include "res://scenes/world/leaf_colour.gdshaderinc"
+
+const float TURNS = 8.0;
+const float TILTS = 4.0;
+// Degrees from one height to the next.
+const float TILT = 25.0;
+
+// R how light, G how ripe or how warm, B whether it is bark, A whether there is anything.
+uniform sampler2DArray looks : filter_linear_mipmap, repeat_disable;
+uniform sampler2DArray faces : filter_linear_mipmap, repeat_disable, hint_normal;
+// Of each kind, in metres: how wide a picture is, and how high its middle (TreeField.picture_of()).
+uniform vec2 sizes[64];
+// The colour of the leaves of each kind, for a tree without one of a palette.
+uniform vec3 own_leaves[64];
+uniform bool for_shadow = false;
+uniform vec4 backlight_color : source_color = vec4(0.95, 1.0, 0.6, 1.0);
+uniform float backlight_strength : hint_range(0.0, 1.0) = 0.35;
+// How much of the sun is left on a crown that lies in its own shade in places, as the leaves of the near ones do.
+uniform float sun_share : hint_range(0.0, 1.0) = 0.8;
+
+varying flat vec3 own_color;
+varying flat float bark_light;
+varying flat vec3 right;
+varying flat vec3 up;
+varying flat vec3 toward;
+// The first column, how much there is of the next one, the row and the layer; and how much of the tree there is.
+varying flat vec4 which;
+varying flat float shown;
+varying float bark;
+
+void vertex() {
+	int kind = int(COLOR.r + 0.5);
+	vec3 size = vec3(MODEL_MATRIX[0].x, MODEL_MATRIX[1].y, 0.0);
+	vec3 middle = MODEL_MATRIX[3].xyz + vec3(0.0, sizes[kind].y * size.y, 0.0);
+	toward = for_shadow ? normalize(INV_VIEW_MATRIX[2].xyz) : normalize(CAMERA_POSITION_WORLD - middle);
+	right = normalize(vec3(toward.z, 0.0, -toward.x) + vec3(1e-5, 0.0, 0.0));
+	up = cross(toward, right);
+	// No two trees change their picture at the same place.
+	float own = fract(COLOR.g * 5.3);
+	float column = fract((atan(toward.x, toward.z) - COLOR.g) / TAU + 1.0) * TURNS;
+	float row = clamp(floor(degrees(asin(clamp(toward.y, -1.0, 1.0))) / TILT + 0.3 + 0.4 * own), 0.0, TILTS - 1.0);
+	which = vec4(floor(column), smoothstep(0.25, 0.75, fract(column)), row, float(kind));
+	shown = COLOR.b;
+	own_color = dot(INSTANCE_CUSTOM.gba, vec3(1.0)) > 0.0 ? INSTANCE_CUSTOM.gba : own_leaves[kind];
+	bark_light = INSTANCE_CUSTOM.r;
+	vec2 at = vec2(UV.x - 0.5, 0.5 - UV.y) * sizes[kind].x;
+	VERTEX = middle + right * at.x * size.x + up * at.y * size.y - (for_shadow ? 0.4 * sizes[kind].y * toward : vec3(0.0));
+	NORMAL = toward;
+	sky_open = canopy_open(VERTEX);
+}
+
+float chance(vec2 at) {
+	return fract(sin(dot(at, vec2(12.9898, 78.233))) * 43758.5453);
+}
+
+void fragment() {
+	vec2 frame = vec2(1.0 / TURNS, 1.0 / TILTS);
+	vec2 texel = UV * frame * vec2(textureSize(looks, 0).xy);
+	float mip = clamp(0.5 * log2(max(dot(dFdx(texel), dFdx(texel)), dot(dFdy(texel), dFdy(texel)))), 0.0, 5.0);
+	vec3 one = vec3((vec2(mod(which.x, TURNS), which.z) + UV) * frame, which.w);
+	vec3 other = vec3((vec2(mod(which.x + 1.0, TURNS), which.z) + UV) * frame, which.w);
+	vec4 look = mix(textureLod(looks, one, mip), textureLod(looks, other, mip), which.y);
+	vec2 aside = mix(textureLod(faces, one, max(mip - 1.0, 0.0)), textureLod(faces, other, max(mip - 1.0, 0.0)), which.y).xy * 2.0 - 1.0;
+	vec3 face = vec3(aside, sqrt(max(1.0 - dot(aside, aside), 0.0)));
+	if (shown < 1.0) {
+		look.a *= step(chance(floor(UV * 48.0) + which.w), shown);
+	}
+	ALPHA = look.a;
+	ALPHA_SCISSOR_THRESHOLD = 0.5;
+	bark = look.b;
+	float light = 3.0 * look.r * look.r;
+	vec3 leaves = leaf_colour(own_color, light, look.g * 2.0 - 1.0);
+	vec3 wood = min(look.r * look.r * bark_light * (1.0 + 1.1 * (look.g - 0.5) * vec3(1.0, 0.0, -1.0)), vec3(1.0));
+	ALBEDO = mix(leaves, wood, bark);
+	NORMAL = normalize((VIEW_MATRIX * vec4(right * face.x + up * face.y + toward * face.z, 0.0)).xyz);
+	ROUGHNESS = 0.8;
+	SPECULAR = 0.1;
+	AO = sky_open;
+}
+
+void light() {
+	float n_dot_l = dot(NORMAL, LIGHT);
+	vec3 light = painterly_light(LIGHT_COLOR, LIGHT_IS_DIRECTIONAL, SPECULAR_AMOUNT);
+	float strongest = max(max(own_color.r, own_color.g), max(own_color.b, 1e-3));
+	vec3 through = mix(vec3(1.0), own_color / strongest, 0.5) * (1.0 - bark);
+	DIFFUSE_LIGHT += light * painterly_shadow(ATTENUATION, LIGHT_IS_DIRECTIONAL, FRAGCOORD) * sun_share * painterly_lit(n_dot_l, reach);
+	DIFFUSE_LIGHT += light * painterly_shadow(ATTENUATION, LIGHT_IS_DIRECTIONAL, FRAGCOORD) * sun_share * through * backlight_strength * clamp(-n_dot_l, 0.0, 1.0);
+	DIFFUSE_LIGHT += painterly_gi_fill(light, LIGHT_IS_DIRECTIONAL);
+}

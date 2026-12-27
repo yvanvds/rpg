@@ -43,6 +43,7 @@ group_uniforms;
 #include "res://scenes/world/ground_loose.gdshaderinc"
 #include "res://scenes/shaders/cloud_cover.gdshaderinc"
 #include "res://scenes/shaders/rain.gdshaderinc"
+#include "res://scenes/shaders/canopy.gdshaderinc"
 #include "res://scenes/shaders/dust.gdshaderinc"
 uniform float sea_level = 0.0;
 
@@ -124,6 +125,8 @@ varying vec3 v_vertex;
 varying float v_glint;
 // How much more or less of the sun the clouds leave here than where the camera is.
 varying float v_sun_here;
+// How much of the sky's light comes to it through the crowns of a forest.
+varying float v_sky_open;
 
 // -- Terrain3D's maps and mesh ---------------------------------------------------
 
@@ -211,6 +214,7 @@ void vertex() {
 	}
 	VERTEX = (VIEW_MATRIX * vec4(v_vertex, 1.0)).xyz;
 	NORMAL = normalize((MODELVIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	v_sky_open = canopy_open(v_vertex);
 }
 
 // The slope of the ground at a vertex, as Terrain3D counts it: (-dh/dx, -dh/dz).
@@ -806,8 +810,10 @@ void fragment() {
 	ALBEDO = sum.albedo * tint.rgb;
 	ROUGHNESS = sum.rough;
 	SPECULAR = mix(SHINE, 0.5, puddle);
-	AO = open * mix(0.6, 1.0, smoothstep(0.0, 0.45, sum.height));
-	AO_LIGHT_AFFECT = 0.35;
+	float pits = open * mix(0.6, 1.0, smoothstep(0.0, 0.45, sum.height));
+	AO = pits * v_sky_open;
+	// The pits take some of the sun too, and the crowns do not.
+	AO_LIGHT_AFFECT = 0.35 * (1.0 - pits) / max(1.0 - AO, 0.001);
 	if (dust_lies > 0.0 && away < 140.0) {
 		EMISSION = dust_glow(place, pixel, up.y) * (1.0 - puddle) * (1.0 - smoothstep(60.0, 140.0, away));
 	}
@@ -836,7 +842,7 @@ void light() {
 	float normal_half = clamp(dot(NORMAL, half_way), 0.0, 1.0);
 	float grazing = 2.0 * light_half * light_half * ROUGHNESS - 0.5;
 	// The lights that fill the shade have no SPECULAR_AMOUNT, and come from no sun.
-	vec3 light = LIGHT_COLOR * ATTENUATION * (LIGHT_IS_DIRECTIONAL && SPECULAR_AMOUNT > 0.0 ? v_sun_here : 1.0);
+	vec3 light = LIGHT_COLOR * canopy_shadow(ATTENUATION, LIGHT_IS_DIRECTIONAL ? v_sky_open : 1.0, FRAGCOORD) * (LIGHT_IS_DIRECTIONAL && SPECULAR_AMOUNT > 0.0 ? v_sun_here : 1.0);
 	DIFFUSE_LIGHT += light / PI * to_sun * (1.0 + grazing * schlick(to_eye)) * (1.0 + grazing * schlick(to_sun));
 	float alpha = ROUGHNESS * ROUGHNESS;
 	float a = normal_half * alpha;

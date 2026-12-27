@@ -1,0 +1,171 @@
+extends GutTest
+## The trees of the forests in the game (TreeField, #408; docs/design/world-building.md, "The trees"), on a flat floor with a few
+## trees on it: one can't walk through a trunk and doesn't get stuck between two, only those round about are solid, the graphics settings
+## set how far away they have their detail, and without built trees there are none.
+##
+## Which are drawn, and how, is worked out on the GPU by scenes/world/trees.glsl: that test needs a display (xvfb-run, and not
+## --headless).
+
+const PLAYER := preload("res://scenes/player/player.tscn")
+const WORLD := "user://test_tree_field"
+## One right ahead, a pair as near each other as two hazels may stand, a pair too near to get through, one with a hollow, and
+## one far off.
+const AHEAD := Vector3(0, 0, -8)
+const PAIR: Array[Vector3] = [Vector3(18, 0, -8), Vector3(21.2, 0, -8)]
+const NARROW: Array[Vector3] = [Vector3(-20, 0, -8), Vector3(-18.7, 0, -8.3)]
+const HOLLOW := Vector3(-40, 0, -8)
+const FAR_OFF := Vector3(0, 0, -150)
+## How wide the player is, from its middle.
+const BODY := 0.3
+
+var _field: TreeField
+var _player: Player
+
+
+func before_all() -> void:
+	SmallForest.write(WORLD, {"oak_tall": [AHEAD, FAR_OFF, NARROW[0], NARROW[1]], "hazel": PAIR, "oak_hollow": [HOLLOW]})
+
+
+func before_each() -> void:
+	get_node(^"/root/GameSettings").reset()
+	var body := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	shape.shape = WorldBoundaryShape3D.new()
+	body.add_child(shape)
+	add_child_autofree(body)
+	_player = PLAYER.instantiate()
+	_player.capture_mouse = false
+	add_child_autofree(_player)
+	_field = TreeField.open(WORLD)
+	add_child_autofree(_field)
+	_field.begin(_player.get_node(^"%Camera3D"), null, _player)
+
+
+func after_each() -> void:
+	for action: StringName in [&"move_forward", &"sprint"]:
+		Input.action_release(action)
+	get_node(^"/root/GameSettings").reset()
+
+
+## Runs north for so many steps, from [param from]. Returns where the player is then.
+func _run_north(from: Vector3, ticks: int, yaw := 0.0) -> Vector3:
+	_player.global_position = from
+	_player.velocity = Vector3.ZERO
+	_player.camera_yaw = yaw
+	Input.action_press(&"move_forward")
+	Input.action_press(&"sprint")
+	await wait_physics_frames(ticks)
+	Input.action_release(&"move_forward")
+	Input.action_release(&"sprint")
+	return _player.global_position
+
+
+func _solid() -> Array[Node]:
+	return _field.find_children("*", "StaticBody3D", true, false).filter(func(body: Node) -> bool: return not body.is_queued_for_deletion())
+
+
+func test_one_cannot_walk_through_a_trunk() -> void:
+	# From where it is not solid yet, faster than a player is, and right at its middle.
+	_player.sprint_speed = 20.0
+	var came := await _run_north(Vector3(0, 0.1, 30), 150)
+	assert_between(came.z - AHEAD.z, BODY + 0.2, BODY + 1.5, "up to the trunk")
+	assert_lt(came.y, 0.3, "and not onto it")
+	_player.sprint_speed = 6.0
+	came = await _run_north(Vector3(2.2, 0.1, 0), 120)
+	assert_lt(came.z, AHEAD.z - 1.0, "but right past it")
+
+
+func test_one_does_not_get_stuck_between_trunks() -> void:
+	var came := await _run_north((PAIR[0] + PAIR[1]) / 2.0 + Vector3(0, 0.1, 5), 120)
+	assert_lt(came.z, PAIR[0].z - 1.5, "through between two that stand as near each other as they may")
+	came = await _run_north((NARROW[0] + NARROW[1]) / 2.0 + Vector3(0, 0.1, 5), 120)
+	assert_gt(came.z, NARROW[0].z, "not through a gap that is too narrow")
+	assert_lt(came.y, 0.3)
+	var back := await _run_north(came, 60, PI)
+	assert_gt(back.z, came.z + 2.0, "and back out of it")
+
+
+func test_only_the_trunks_round_about_are_solid() -> void:
+	_player.set_physics_process(false)
+	_player.global_position = Vector3(0, 0, 500)
+	await wait_physics_frames(3)
+	assert_eq(_solid().size(), 0)
+	_player.global_position = AHEAD + Vector3(0, 0, 4)
+	await wait_physics_frames(1)
+	assert_gte(_solid().size(), 1, "one that is near is there at once")
+	await wait_physics_frames(20)
+	assert_eq(_solid().size(), 5, "and the others soon")
+	_field.solidify_near(FAR_OFF)
+	assert_eq(_solid().size(), 1, "where one is put down it is all there")
+	_field.solidify_near(HOLLOW)
+	var hollow: StaticBody3D = _solid().filter(func(body: StaticBody3D) -> bool: return body.position.is_equal_approx(HOLLOW))[0]
+	assert_is(hollow.shape_owner_get_shape(hollow.get_shape_owners()[0], 0), ConcavePolygonShape3D, "one can go into this one")
+
+
+func test_it_knows_which_trees_are_near() -> void:
+	assert_eq(_field.count(), 7)
+	assert_eq(_field.ground, "small")
+	var found := _field.near(AHEAD, 3.0)
+	assert_eq(found.size(), 1)
+	assert_eq(_field.kind_of(found[0]), "oak_tall")
+	assert_eq(_field.transform_of(found[0]).origin, AHEAD)
+	assert_eq(_field.near(AHEAD, 25.0).size(), 5, "over the edges of the squares of the file")
+	assert_eq(_field.near(AHEAD, 25.0, "hazel").size(), 2)
+	assert_eq(_field.near(AHEAD, 25.0, "beech").size(), 0)
+
+
+func test_the_settings_set_how_far_away_they_have_their_detail() -> void:
+	var settings := get_node(^"/root/GameSettings")
+	var last := Vector4.ZERO
+	for choice: String in SettingsCatalog.PRESETS:
+		settings.set_values(SettingsCatalog.PRESETS[choice])
+		var level: String = SettingsCatalog.PRESETS[choice].lod
+		assert_eq(_field.quality, level)
+		var ends: Vector4 = TreeField.QUALITY[level].ends
+		assert_true(ends.x > last.x and ends.y > last.y and ends.z > last.z and ends.w > last.w, "farther with %s than with the one before" % choice)
+		assert_true(ends.x < ends.y and ends.y < ends.z)
+		last = ends
+	settings.set_values({"lod": "low"})
+	var later := TreeField.open(WORLD)
+	add_child_autofree(later)
+	assert_eq(later.quality, "low", "also of one that comes later")
+
+
+func test_without_whole_built_trees_there_are_none() -> void:
+	assert_null(TreeField.open("user://test_tree_field_none"))
+	var broken := "user://test_tree_field_broken"
+	SmallForest.write(broken, {"hazel": PAIR})
+	assert_not_null(autofree(TreeField.open(broken)))
+	var file := FileAccess.open(broken.path_join("trees/trees.bin"), FileAccess.READ_WRITE)
+	file.resize(file.get_length() - 4)
+	file.close()
+	assert_null(TreeField.open(broken), "a file that is not whole")
+
+
+## Worked out on the GPU, so only with a display.
+func test_near_ones_are_drawn_whole_and_far_ones_as_pictures() -> void:
+	if RenderingServer.get_rendering_device() == null:
+		pass_test("headless: trees are listed only with a display")
+		return
+	var camera := Camera3D.new()
+	add_child_autofree(camera)
+	camera.look_at_from_position(AHEAD + Vector3(0, 2, 12), AHEAD + Vector3(0, 2, 0))
+	_field.set_camera(camera)
+	# One right ahead, and the one far off; the others stand beside or behind.
+	camera.fov = 20.0
+	await wait_process_frames(3)
+	var drawn := _field.drawn()
+	assert_eq([drawn[0], drawn[1], drawn[2], drawn[4]], [1, 0, 0, 1], "%s" % drawn)
+	# Away from it, or its crown would reach over the camera.
+	camera.position.z += 25.0
+	camera.rotate_y(PI)
+	await wait_process_frames(3)
+	drawn = _field.drawn()
+	assert_eq([drawn[0], drawn[1], drawn[2], drawn[4]], [0, 0, 0, 0], "none behind the camera")
+	_field.hide()
+	await wait_process_frames(2)
+	_field.show()
+	camera.position.z -= 25.0
+	camera.rotate_y(PI)
+	await wait_process_frames(3)
+	assert_eq(_field.drawn()[0], 1, "and there again")

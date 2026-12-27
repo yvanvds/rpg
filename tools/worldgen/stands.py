@@ -1,0 +1,271 @@
+"""Where the trees of a forest stand (#408; docs/design/world-building.md, "The trees"), for build_trees.py. It needs scipy.
+
+data/world/forests.json says which kinds a forest has, how many and where. They are placed layer by layer: first the old
+trees, whose crowns are the roof, then what grows between and below them. For each layer:
+
+- there is one candidate in each square of [pitch] metres, somewhere in it. How many of them become a tree depends on the
+  ground that is painted there, on how steep it is, on the causes that decide on the ground too (causes.py) and on
+  three more: "edge", how near the edge of the wood is; "light", how far it is out from under the crowns of the
+  layers before; and "by_old", right beside one of their trees;
+- its kind is the one that is strongest there. Trees of one family (oak, beech) have a noise of their own, so they
+  stand together, with the odd one out;
+- where two stand too near each other, by the width of their crowns, only one stays, by a chance of their own.
+
+Everything is worked out from the place and the seed, for a whole forest at once: the same input gives the same trees,
+also when only a part of them is kept.
+"""
+
+import json
+import os
+
+import numpy as np
+from scipy import ndimage
+from scipy.spatial import cKDTree
+
+import causes
+from noise import _hash as hashed
+from noise import fractal, smoothstep
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SETTINGS = os.path.join(HERE, "..", "..", "data", "world", "forests.json")
+SPECIES = os.path.join(HERE, "..", "..", "data", "trees")
+# What a tree can go by, beside the causes of the ground.
+OF_TREES = ("edge", "light", "by_old")
+KIND = {"crown": None, "free": None, "size": None, "likes": {}}
+LAYER = {"id": None, "pitch": None, "share": None, "apart": None, "kinds": None, "stands": [60, 1.0], "glades": None, "groups": None, "kin": 0.0, "more": {}}
+FOREST = {"palette": None, "seed": None, "layers": None, "only": None}
+EDGE_OVER = 13.0  # metres round a place within which one looks for the edge of the wood
+EDGE = (0.93, 0.5)  # the share of it that is wood: where the edge begins, and where a place is wholly at the edge
+RAGGED = 0.16  # how much noise moves the borders of glades and groups, over so many metres each
+HIGHER = 0.09  # how much higher or lower than it is wide a tree can be, against its kind
+ROUNDS = 24  # in so many it is settled which of the trees that are too near each other stay
+
+
+class SettingsError(ValueError):
+    pass
+
+
+def read_settings(grounds, forests, path=SETTINGS, species=SPECIES):
+    """The settings, with every key filled in; [grounds] can be painted, and [forests] are in the layout."""
+    with open(path, encoding="utf-8") as f:
+        settings = json.load(f)
+    if set(settings) - {"_comment"} != {"grounds", "steep", "kinds", "forests"}:
+        raise SettingsError("forests.json must have \"grounds\", \"steep\", \"kinds\" and \"forests\"")
+    unknown = set(settings["grounds"]) - set(grounds)
+    if unknown:
+        raise SettingsError(f"forests.json: there is no ground {', '.join(sorted(unknown))}")
+    known = {*causes.NAMES, *OF_TREES}
+
+    def filled(what, found, keys):
+        missing = {key for key, value in keys.items() if value is None and key not in ("only", "glades", "groups")} - set(found)
+        if missing or set(found) - set(keys):
+            raise SettingsError(f"forests.json: {what} needs {', '.join(sorted(missing)) or 'nothing more'}, and can't have {', '.join(sorted(set(found) - set(keys))) or 'nothing it has'}")
+        return {**keys, **found}
+
+    def check_causes(what, found):
+        if set(found) - known:
+            raise SettingsError(f"forests.json: {what} goes by an unknown {', '.join(sorted(set(found) - known))}")
+
+    for name, kind in settings["kinds"].items():
+        settings["kinds"][name] = filled(f"the kind {name}", kind, KIND)
+        check_causes(f"the kind {name}", kind.get("likes", {}))
+        if not os.path.exists(os.path.join(species, f"{name}.json")):
+            raise SettingsError(f"forests.json: there is no species {name} in data/trees")
+    for name, forest in settings["forests"].items():
+        if name not in forests:
+            raise SettingsError(f"forests.json: there is no forest {name} in the layout")
+        forest = settings["forests"][name] = filled(f"the forest {name}", forest, FOREST)
+        for i, layer in enumerate(forest["layers"]):
+            layer = forest["layers"][i] = filled(f"a layer of {name}", layer, LAYER)
+            check_causes(f"the layer {layer['id']} of {name}", layer["more"])
+            unknown = set(layer["kinds"]) - set(settings["kinds"])
+            if unknown:
+                raise SettingsError(f"forests.json: {name} has an unknown kind {', '.join(sorted(unknown))}")
+    return settings
+
+
+class Land:
+    """What the land is like all over a forest, on a [grid] of its ground: [height], the share of it that can bear a tree
+    by what is painted there ([bears]), and the [causes], by name."""
+
+    def __init__(self, grid, height, bears, there, steep):
+        slope = np.degrees(np.arctan(np.hypot(*np.gradient(height.astype(np.float64), grid.pixel))))
+        self.grid, self.height, self.slope = grid, height, slope
+        self.bears = bears * (1.0 - smoothstep((slope - steep[0]) / (steep[1] - steep[0])))
+        near = ndimage.gaussian_filter(bears.astype(np.float64), EDGE_OVER / grid.pixel, mode="nearest")
+        self.causes = {**there, "edge": causes.between(near, EDGE)}
+
+    def at(self, layer, x, z):
+        rows, columns = (z - self.grid.z0) / self.grid.pixel, (x - self.grid.x0) / self.grid.pixel
+        return ndimage.map_coordinates(layer, [rows, columns], output=np.float64, order=1, mode="nearest")
+
+
+class Trees:
+    """Trees that stand: x and z, the number of the kind of each, and how large it is against its kind."""
+
+    def __init__(self, x, z, kind, size):
+        self.x, self.z, self.kind, self.size = x, z, kind, size
+
+    def __len__(self):
+        return len(self.x)
+
+    def places(self):
+        return np.column_stack([self.x, self.z])
+
+    def only(self, which):
+        return Trees(*(values[which] for values in (self.x, self.z, self.kind, self.size)))
+
+    def and_also(self, others):
+        return Trees(*(np.concatenate(both) for both in zip((self.x, self.z, self.kind, self.size), (others.x, others.z, others.kind, others.size))))
+
+
+def chances(columns, rows, seed, which):
+    """For each square a chance from 0 to 1, another for each [which]."""
+    return hashed(columns.astype(np.int64).astype(np.uint32), rows.astype(np.int64).astype(np.uint32), (seed * 7919 + which * 104729) & 0xFFFFFFFF) / 4294967296.0
+
+
+def grow(forest, kinds, land, may_stand):
+    """The Trees of a [forest] of the settings, on that [land]. [kinds] are those of the settings, and
+    [may_stand](x, z, free) says where a tree can that needs so many metres free round its middle."""
+    names = list(kinds)
+    crown, free = (np.array([kinds[name][key] for name in names], np.float64) for key in ("crown", "free"))
+    families = [name.split("_")[0] for name in names]
+    standing = Trees(*(np.zeros(0, kind) for kind in (np.float64, np.float64, np.int64, np.float64)))
+    for number, layer in enumerate(forest["layers"]):
+        seed = forest["seed"] + 101 * number
+        pitch, size = layer["pitch"], (land.grid.count - 1) * land.grid.pixel
+        columns, rows = (np.arange(np.ceil(start / pitch), np.floor((start + size) / pitch) - 1) for start in (land.grid.x0, land.grid.z0))
+        columns, rows = (values.ravel() for values in np.meshgrid(columns, rows))
+        x, z = (columns + chances(columns, rows, seed, 1)) * pitch, (rows + chances(columns, rows, seed, 2)) * pitch
+        bears = land.at(land.bears, x, z)
+        here = bears > 0.0
+        columns, rows, x, z, bears = (values[here] for values in (columns, rows, x, z, bears))
+
+        def noise(channel, metres, octaves=2):
+            return fractal(x, z, seed, channel, metres, octaves)
+
+        there = {name: land.at(values, x, z) for name, values in land.causes.items()}
+        family = np.full(len(x), -1)
+        there["light"], there["by_old"] = np.ones(len(x)), np.zeros(len(x))
+        if len(standing):
+            old_crown = crown[standing.kind] * standing.size
+            away, nearest = cKDTree(standing.places()).query(np.column_stack([x, z]), k=min(4, len(standing)))
+            away, nearest = (values.reshape(len(x), -1) for values in (away, nearest))
+            under = (away / old_crown[nearest]).min(axis=1)
+            there["light"] = smoothstep((under - 0.55) / 0.7)
+            there["by_old"] = smoothstep((under - 0.5) / 0.3) * (1.0 - smoothstep((under - 1.2) / 0.5))
+            closest = standing.kind[nearest[:, 0]]
+            family = np.where(under < 1.8, np.array([families.index(name) for name in families])[closest], -1)
+
+        share = layer["share"] * bears * np.exp(sum(much * there[name] for name, much in layer["more"].items()))
+        ragged = RAGGED * noise("ragged", 9.0)
+        if layer["glades"]:
+            metres, part = layer["glades"]
+            share = share * smoothstep((noise("glades", metres) + ragged - _below(part)) / 0.1)
+        if layer["groups"]:
+            metres, part, strays = layer["groups"]
+            share = share * np.maximum(smoothstep((noise("groups", metres) + ragged + _below(part)) / 0.12), strays)
+
+        mine = [names.index(name) for name in layer["kinds"]]
+        strength = np.empty((len(mine), len(x)))
+        metres, strong = layer["stands"]
+        of_family = {}
+        for i, kind in enumerate(mine):
+            name = families[kind]
+            if name not in of_family:
+                of_family[name] = 3.0 * strong * noise(f"stands_{name}", metres) + layer["kin"] * (family == families.index(name))
+            by_chance = -np.log(-np.log(np.clip(chances(columns, rows, seed, 10 + kind), 1e-9, 1.0 - 1e-9)))
+            likes = sum(much * there[cause] for cause, much in kinds[names[kind]]["likes"].items())
+            strength[i] = np.log(layer["kinds"][names[kind]]) + of_family[name] + likes + by_chance
+        kind = np.array(mine)[strength.argmax(axis=0)]
+        least, most = (np.array([kinds[name]["size"][end] for name in names])[kind] for end in (0, 1))
+        found = Trees(x, z, kind, least + (most - least) * chances(columns, rows, seed, 3))
+
+        stays = np.flatnonzero(chances(columns, rows, seed, 4) < share)
+        stays = stays[may_stand(x[stays], z[stays], free[kind[stays]] * found.size[stays])]
+        first, found = chances(columns, rows, seed, 5)[stays], found.only(stays)
+        if len(standing) and len(found):
+            # Room between their trunks to walk through.
+            clear = _nearest_room(standing, found, free)
+            first, found = first[clear], found.only(clear)
+        found = found.only(_apart(found, layer["apart"] * crown[found.kind] * found.size, free[found.kind] * found.size, first))
+        standing = standing.and_also(found)
+    return standing
+
+
+def _below(part):
+    """What a fractal noise of two octaves is below on this [part] of the land: it is as good as normal, and 0.24 wide."""
+    from scipy.special import ndtri
+    return 0.24 * float(ndtri(part))
+
+
+def _nearest_room(standing, found, free):
+    """Which of [found] have room beside all that is [standing]."""
+    tree = cKDTree(standing.places())
+    room = free[standing.kind] * standing.size
+    clear = np.ones(len(found), bool)
+    away, nearest = tree.query(found.places(), k=min(6, len(standing)))
+    away, nearest = (values.reshape(len(found), -1) for values in (away, nearest))
+    clear &= (away >= room[nearest] + (free[found.kind] * found.size)[:, None]).all(axis=1)
+    return clear
+
+
+def _apart(trees, crown, free, first):
+    """Which of [trees] stay so that none is nearer to another than their crowns, or their free ground, allow; the one whose
+    [first] is highest stays."""
+    count = len(trees)
+    if not count:
+        return np.zeros(0, bool)
+    pairs = cKDTree(trees.places()).query_pairs(2.0 * float(np.maximum(crown, free).max()), output_type="ndarray")
+    one, other = pairs[:, 0], pairs[:, 1]
+    away = np.hypot(trees.x[one] - trees.x[other], trees.z[one] - trees.z[other])
+    near = away < np.maximum(crown[one] + crown[other], free[one] + free[other])
+    one, other = one[near], other[near]
+    swap = first[one] < first[other]
+    better, worse = np.where(swap, other, one), np.where(swap, one, other)
+    stays, open_still = np.zeros(count, bool), np.ones(count, bool)
+    for _ in range(ROUNDS):
+        waits = np.zeros(count, bool)
+        waits[worse[open_still[better] & open_still[worse]]] = True
+        now = open_still & ~waits
+        stays |= now
+        open_still &= ~now
+        gone = worse[now[better]]
+        open_still[gone] = False
+        if not open_still.any():
+            break
+    return stays
+
+
+class Lines:
+    """The rivers, brooks or roads: how far a place is from the edge of the nearest."""
+
+    def __init__(self, lines):
+        """[lines], each an array with x, z and how wide it is."""
+        parts = [(line[:-1, :3], line[1:, :3]) for line in lines if len(line) > 1]
+        self.sizes = []
+        if not parts:
+            return
+        start, end = (np.concatenate(some) for some in zip(*parts))
+        reaches = np.hypot(*(end - start)[:, :2].T) / 2 + np.maximum(start[:, 2], end[:, 2]) / 2
+        # Those of about one size together, or a wide river would have every place look through all the brooks a long way round.
+        size = np.ceil(np.log2(np.maximum(reaches, 2.0))).astype(int)
+        for one in np.unique(size):
+            some = size == one
+            self.sizes.append((cKDTree((start[some, :2] + end[some, :2]) / 2), float(reaches[some].max()), start[some], end[some]))
+
+    def beside(self, x, z, reach):
+        """Metres from the edge, below 0 on it; infinity when it is farther than [reach]."""
+        found = np.full(len(x), np.inf)
+        places = np.column_stack([x, z])
+        for tree, longest, start, end in self.sizes:
+            near = tree.sparse_distance_matrix(cKDTree(places), reach + longest, output_type="ndarray") if len(places) else []
+            if not len(near):
+                continue
+            a, b, which = start[near["i"]], end[near["i"]], near["j"]
+            way = b[:, :2] - a[:, :2]
+            off = places[which] - a[:, :2]
+            along = np.clip((off * way).sum(axis=1) / np.maximum((way * way).sum(axis=1), 1e-9), 0.0, 1.0)
+            away = np.hypot(*(off - along[:, None] * way).T) - (a[:, 2] + along * (b[:, 2] - a[:, 2])) / 2
+            np.minimum.at(found, which, away)
+        return np.where(found <= reach, found, np.inf)
