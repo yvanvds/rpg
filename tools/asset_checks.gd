@@ -735,8 +735,9 @@ static func _kept(entry: Dictionary, report: Report) -> void:
 ## only when the species asks for one.
 static func tree(tree_root: Node, data: Dictionary, report: Report) -> void:
 	var materials: Array[String] = []
+	var hanging: Array = data.get("hangs", []).map(func(hang: Dictionary) -> Variant: return hang.get("material"))
 	for wanted: Variant in [data.get("bark_material"), data.get("leaf_material"),
-			data.get("hollow", {}).get("material"), data.get("ivy", {}).get("material")]:
+			data.get("hollow", {}).get("material"), data.get("ivy", {}).get("material")] + hanging:
 		if wanted != null:
 			materials.append(wanted)
 	var missing := materials.duplicate()
