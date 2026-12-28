@@ -13,7 +13,7 @@
   A card of the generator shows one of the clusters. Those of a bush have its berries on them.
   A conifer has scanned sprays of needles instead of leaves, or, as the larch, tufts of needles that this draws (#411): a grey for each spray.
   The leaf map of a kind with glowing buds (#410) has three channels: the grey, and in the green how much a place glows.
-- <kind>_bark: <kind>_bark_albedo.webp and <kind>_bark_normal.webp, a tile. In the alpha of the ember's: where it glows.
+- <kind>_bark: <kind>_bark_albedo.webp and <kind>_bark_normal.webp, a tile. In the alpha of the ember's: where it glows; and of the lantern oak's (#413): how deep a furrow is, in which its moss grows.
 
 The scans (SCANS) are downloaded once, to the cache of tools/generate_grounds.py, and
 checked against their SHA-256. How each kind is made is in LEAVES and BARKS.
@@ -195,7 +195,7 @@ LIGHT = np.array([-0.35, 0.72, 0.6]) / np.linalg.norm([-0.35, 0.72, 0.6])
 
 # Each bark, and the scan that it is made of.
 BARKS = {"beech": "Bark005", "birch": "sakura_bark", "hazel": "Bark003", "ember": "Bark001", "pale": "rough_wood", "fir": "Bark014", "pine": "pine_bark",
-         "giant": "jolcham_oak_bark_01", "willow": "bark_willow_02", "duskleaf": "Bark005"}
+         "giant": "jolcham_oak_bark_01", "willow": "bark_willow_02", "duskleaf": "Bark005", "lantern": "jolcham_oak_bark_01"}
 
 
 # -- Scans ---------------------------------------------------------------------
@@ -801,6 +801,17 @@ def make_bark(kind):
         painted = ramp(ramped, np.clip(0.42 + 0.35 * (cloud - 0.5) + 1.9 * fine, 0, 1)) + own * (0.6 if kind == "giant" else 0.3)
         painted *= 1 - 0.4 * np.clip((0.4 - spread_out(height)) / 0.4, 0, 1)[..., None]
         strength = 1.3
+    elif kind == "lantern":
+        # Old oak: warm grey ridges, and between them furrows that go nearly black, for the moss in them to stand out.
+        own = color[..., :3] - light[..., None]
+        fine = light - blurred(light, 24)
+        cloud = spread_out(blurred(light, 24) - blurred(light, 260))
+        painted = ramp(hexes("#231c15", "#57493a", "#877560", "#b09d84"), np.clip(0.46 + 0.3 * (cloud - 0.5) + 2.0 * fine, 0, 1)) + own * 0.25
+        # A ridge is one against what lies round it, or the moss would lie in pools instead of in lines.
+        deep = np.clip((0.56 - spread_out(height - 0.7 * blurred(height, 90))) / 0.4, 0, 1)
+        painted *= 1 - 0.45 * deep[..., None]
+        glow = np.clip(blurred(deep, 1.2), 0, 1)
+        strength = 1.4
     elif kind == "duskleaf":
         # Smooth, and the grey of slate, with paler clouds.
         fine = light - blurred(light, 24)

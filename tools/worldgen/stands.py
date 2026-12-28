@@ -50,7 +50,7 @@ KIND = {"crown": None, "free": None, "size": None, "likes": {}, "family": ""}
 LAYER = {"id": None, "pitch": None, "share": None, "apart": None, "kinds": None, "stands": [60, 1.0], "thin": None, "groups": None, "kin": 0.0, "more": {}, "rows": None}
 FOREST = {"palette": None, "seed": None, "layers": None, "only": None, "ivy": {}, "parts": {}, "glades": {}, "ground": {}, "fallen": {}, "hollow": {}, "rare": {}, "named": [], "area": [], "heights": None, "grows_in": []}
 IVY = {"on": None, "share": None, "groups": None, "more": {}}
-PART = {"share": 0.0, "at": [], "likes": {}, "layers": {}, "ivy": {}, "plants": {}, "ground": {}, "bears": {}, "glades": {}, "fallen": {}, "hollow": {}}
+PART = {"palette": "", "share": 0.0, "at": [], "likes": {}, "layers": {}, "ivy": {}, "plants": {}, "ground": {}, "bears": {}, "glades": {}, "fallen": {}, "hollow": {}}
 # What a part can say of a layer: times its "share" and its "apart"; its kinds; the share of the land that has groups, and how many stand outside
 # them; the share where it is thin; and how much larger its trees are.
 IN_PART = {"share": 1.0, "apart": 1.0, "kinds": {}, "groups": [], "thin": -1.0, "larger": 1.0}
@@ -85,7 +85,7 @@ def read_settings(grounds, forests, path=SETTINGS, species=SPECIES):
     known = {*causes.NAMES, *OF_TREES}
 
     def filled(what, found, keys):
-        missing = {key for key, value in keys.items() if value is None and key not in ("only", "thin", "groups", "rows", "heights")} - set(found)
+        missing = {key for key, value in keys.items() if value is None and key not in ("only", "thin", "groups", "rows", "heights", *(("palette",) if found.get("layers") == [] else ()))} - set(found)
         if missing or set(found) - set(keys):
             raise SettingsError(f"forests.json: {what} needs {', '.join(sorted(missing)) or 'nothing more'}, and can't have {', '.join(sorted(set(found) - set(keys))) or 'nothing it has'}")
         return {**keys, **found}

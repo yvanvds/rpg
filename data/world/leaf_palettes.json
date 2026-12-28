@@ -111,15 +111,40 @@
 			]
 		},
 		"southwood": {
-			"seed": 6, "drift_m": 30, "odd": 0.12, "differs": 0.5,
+			"seed": 6, "drift_m": 34, "odd": 0.14, "differs": 0.5,
 			"main": [
-				{"name": "russet", "color": "#96492a", "weight": 1},
-				{"name": "olive", "color": "#7a7a30", "weight": 1}
+				{"name": "olive", "color": "#7f7c33", "weight": 4},
+				{"name": "russet", "color": "#96502c", "weight": 3.4},
+				{"name": "straw", "color": "#a98c3c", "weight": 1.6}
 			],
-			"uncommon": {"share": 0.1, "drift_m": 9, "colors": [
-				{"name": "wine red", "color": "#7a2034", "weight": 1},
-				{"name": "magenta", "color": "#a53a78", "weight": 1}
+			"uncommon": {"share": 0.07, "drift_m": 9, "colors": [
+				{"name": "wine red", "color": "#7a2034", "weight": 3},
+				{"name": "magenta", "color": "#97386a", "weight": 1}
 			]}
+		},
+		"southwood.pine": {
+			"seed": 10, "drift_m": 30, "odd": 0.4, "differs": 0.5,
+			"main": [
+				{"name": "grey green", "color": "#66703e", "weight": 2},
+				{"name": "dry green", "color": "#7f7d3e", "weight": 1.4}
+			]
+		},
+		"southwood.lantern": {
+			"seed": 11, "drift_m": 26, "odd": 0.3, "differs": 0.4,
+			"main": [
+				{"name": "olive", "color": "#74762f", "weight": 2},
+				{"name": "old gold", "color": "#a37d32", "weight": 1.4},
+				{"name": "russet", "color": "#8d4a2a", "weight": 1}
+			]
+		},
+		"southwood.wine_wood": {
+			"seed": 12, "drift_m": 28, "odd": 0.16, "differs": 0.6,
+			"main": [
+				{"name": "wine red", "color": "#7c2236", "weight": 4},
+				{"name": "magenta", "color": "#97386a", "weight": 2.2},
+				{"name": "plum", "color": "#552a4c", "weight": 1.2},
+				{"name": "russet", "color": "#96482a", "weight": 1.2}
+			]
 		}
 	}
 }

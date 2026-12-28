@@ -1,9 +1,9 @@
 class_name WonderField
 extends RockField
-## The mushrooms, the crystals and the ice of the continent (#419; docs/design/world-building.md, "Mushrooms, crystals and ice"), which tools/worldgen/build_wonders.py placed
-## by data/world/wonders.json.
+## The mushrooms, the crystals and the ice of the continent (#419; docs/design/world-building.md, "Mushrooms, crystals and ice"), and what grows and stands in the desert (#415,
+## "The Ochre Waste"), which tools/worldgen/build_wonders.py placed by data/world/wonders.json.
 ##
-## They are listed, drawn and solid as the rocks are; the small mushrooms are not solid, and one walks through them. What glows is seen from farther away than its size would have it,
+## They are listed, drawn and solid as the rocks are; the small mushrooms, the flowers and the bushes are not solid, and one walks through them. What glows is seen from farther away than its size would have it,
 ## and those nearest to the camera light the ground round them at night, a few at a time ([constant LIGHTS]).
 
 const WONDERS := "res://assets/wonders/%s.scn"
@@ -12,6 +12,8 @@ const HALO := preload("res://scenes/world/halo.gdshader")
 ## How many times farther away what glows is gone than something else of its size, and never nearer than this, in metres.
 const GLOWS_FARTHER := 3.0
 const GLOWS_LEAST := 110.0
+## How many times farther away than a stone of its size the tall ones of the desert are gone, by how their names begin: they are what one walks towards there (#415).
+const SEEN_FARTHER := {"column": 1.7, "organ": 1.6, "coil": 1.6, "date_palm": 1.5, "thorn_tree": 1.7, "glassthorn": 1.7, "dead_tree": 1.7, "mound": 1.7, "bone_ribs": 1.4}
 ## The mushrooms of a hand are gone not nearer than this, in metres, on Medium.
 const SMALL_GONE := 55.0
 ## The player's graphics setting "lod" -> how many lights there are at the most.
@@ -126,7 +128,11 @@ func _add_to_site(at: Vector3, colour: Color) -> void:
 
 
 func _gone(kind: int) -> float:
-	var gone := maxf(super(kind), SMALL_GONE)
+	var gone := super(kind)
+	for begins: String in SEEN_FARTHER:
+		if _kinds[kind].begins_with(begins):
+			gone *= SEEN_FARTHER[begins]
+	gone = maxf(gone, SMALL_GONE)
 	return maxf(gone * GLOWS_FARTHER, GLOWS_LEAST) if not glow_of(_levels[kind][0]).is_empty() else gone
 
 

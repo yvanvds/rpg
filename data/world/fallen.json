@@ -218,6 +218,13 @@
 		"alder_logs": {
 			"moss": [0.45, 1.0],
 			"pieces": [{"kinds": {"alder_log": 1.0}, "count": [1, 2], "at": [0.0, 2.5], "size": [0.8, 1.5]}]
+		},
+		"bleached": {
+			"lies": "across", "patches": [60, 0.5, 0.3], "moss": [0.0, 0.04],
+			"pieces": [
+				{"kinds": {"old_limb": 1.4, "old_log": 0.8}, "size": [0.9, 1.6]},
+				{"kinds": {"old_log": 1.0}, "count": [0, 1], "at": [1.5, 4.0], "size": [0.6, 1.0]}
+			]
 		}
 	}
 }

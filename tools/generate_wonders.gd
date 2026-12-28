@@ -1,6 +1,6 @@
 extends SceneTree
-## Builds the mushrooms, the crystals and the ice (#419; docs/design/trees-and-foliage.md, "Mushrooms, crystals and ice"), which WonderField draws: of each of
-## [constant KINDS] a scene, res://assets/wonders/<id>.scn, with three meshes from the most to the least detail (*_LOD0 to *_LOD2), and, but for the small mushrooms, the
+## Builds the mushrooms, the crystals and the ice (#419; docs/design/trees-and-foliage.md, "Mushrooms, crystals and ice"), and what grows and stands in the desert (#415, by
+## tools/desert_shapes.gd), which WonderField draws: of each of [constant KINDS] and [constant Desert.KINDS] a scene, res://assets/wonders/<id>.scn, with three meshes from the most to the least detail (*_LOD0 to *_LOD2), and, but for the small mushrooms, the
 ## first of them as the shape in which it is solid.
 ##
 ## A mushroom is a stem that bends, a cap that is turned round it, uneven, and gills: every level of detail is made anew, with fewer sides. The crystals grow out of a
@@ -18,6 +18,7 @@ extends SceneTree
 const AssetManifest := preload("res://tools/asset_manifest.gd")
 const Rocks := preload("res://tools/generate_rocks.gd")
 const Fallen := preload("res://tools/generate_fallen.gd")
+const Desert := preload("res://tools/desert_shapes.gd")
 const OUT := "res://assets/wonders/%s.scn"
 const MATERIAL := "res://assets/wonders/%s.tres"
 const SIZES := "res://assets/wonders/sizes.json"
@@ -75,7 +76,8 @@ const STEPS := {false: [4, 2, 1], true: [18, 9, 4]}
 
 func _init() -> void:
 	var owned := {}
-	for id: String in KINDS:
+	var kinds := _kinds()
+	for id: String in kinds:
 		owned[id] = [OUT % id]
 	var manifest: RefCounted = AssetManifest.open()
 	var build: Variant = manifest.select("generate_wonders.gd", owned, OS.get_cmdline_user_args())
@@ -100,7 +102,7 @@ func _init() -> void:
 		print("generate_wonders.gd: wrote %s, %s triangles, from %.2v to %.2v" % [id, triangles, box.position, box.end])
 		made.free()
 	var sizes := {}
-	for id: String in KINDS:
+	for id: String in kinds:
 		if ResourceLoader.exists(OUT % id):
 			var made: Node3D = (ResourceLoader.load(OUT % id, "", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene).instantiate()
 			sizes[id] = Rocks.measured(TreeField.meshes_of(made)[0])
@@ -112,15 +114,26 @@ func _init() -> void:
 	quit()
 
 
+## All that this makes, and that has a size in [constant SIZES].
+static func _kinds() -> Array:
+	return KINDS.keys() + Desert.KINDS.keys()
+
+
 ## The scene of the kind [param id], or null when it can't be made.
 static func make(id: String) -> Node3D:
-	var how: Dictionary = KINDS[id]
+	var how: Dictionary = KINDS.get(id, {})
 	var root := Node3D.new()
 	root.name = id.to_pascal_case()
 	var solid := PackedVector3Array()
 	for level in 3:
 		var mesh := ArrayMesh.new()
-		if how.has("troop"):
+		if how.is_empty():
+			var found: Variant = Desert.build(mesh, id, level)
+			if found == null:
+				return null
+			if level == 0:
+				solid = found
+		elif how.has("troop"):
 			_mushrooms(mesh, how, level, id)
 		elif how.has("shelves"):
 			_brackets(mesh, how, level, id)
@@ -129,7 +142,7 @@ static func make(id: String) -> Node3D:
 		elif not _ice(mesh, how, level):
 			return null
 		# One walks through the small mushrooms and the brackets.
-		if level == 0 and (how.get("large", false) or not (how.has("troop") or how.has("shelves"))):
+		if level == 0 and not how.is_empty() and (how.get("large", false) or not (how.has("troop") or how.has("shelves"))):
 			solid = mesh.get_faces()
 		if how.has("halo"):
 			_halo(mesh, how)

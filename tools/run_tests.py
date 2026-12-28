@@ -258,6 +258,8 @@ TOOLS = {
 # trial. What one makes is checked by hand (tools/check_asset.gd, its renders).
 WITHOUT_TESTS = [
     "tools/build_base_body_idle.gd",
+    "tools/desert_shapes.gd",
+    "tools/generate_desert_textures.py",
     "tools/generate_fallen.gd",
     "tools/generate_fallen_scans.py",
     "tools/generate_rocks.gd",
@@ -337,6 +339,7 @@ SECONDS = {
     "tests/test_hollow_trees.gd": 36,
     "tests/test_items_village.gd": 14,
     "tests/test_journal_village.gd": 3,
+    "tests/test_lantern_oaks.gd": 15,
     "tests/test_law_village.gd": 5,
     "tests/test_npc_bodies_village.gd": 11,
     "tests/test_penance_village.gd": 4,

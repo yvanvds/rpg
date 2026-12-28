@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Makes the shapes of the rocks for which there is no scan (#417; docs/design/trees-and-foliage.md, "Rocks"): plates of slate, towers and
-arches of sandstone, tors, ledges and sea stacks; and of the ice of the Frostspine (#419). tools/generate_rocks.gd and tools/generate_wonders.gd make the assets of them, and run this first where one is missing.
+arches of sandstone, tors, ledges and sea stacks; of the ice of the Frostspine (#419); and of the termite mounds and the bones of the Ochre Waste (#415). tools/generate_rocks.gd and tools/generate_wonders.gd make the assets of them, and run this first where one is missing.
 
     tools/generate_rock_shapes.py                  # those that are not in the cache
     tools/generate_rock_shapes.py --only sand_arch # one of them, anew (repeatable)
@@ -631,6 +631,99 @@ def ice_block_b(p):
 
 
 # Of each shape: what it is; from where to where it reaches, in metres; and how fine it is looked at. Its faces are up to generate_rocks.gd.
+# -- The Ochre Waste (#415) --------------------------------------------------------
+
+def _spires(p, columns, seed):
+    """Towers of earth that termites heaped up, grown together: of each where it stands, x and z, how high it is, how wide at its foot, and how far its top leans."""
+    x, y, z = p
+    d = None
+    for i, (cx, cz, high, wide, lean_x, lean_z) in enumerate(columns):
+        t = np.clip(y / high, -0.3, 1.2)
+        # Flutes that run down it, and lumps where they built last.
+        dx, dz = x - cx - lean_x * t * t, z - cz - lean_z * t * t
+        turn = np.arctan2(dz, dx)
+        reach = wide * (0.16 + 0.84 * np.clip(1.0 - t, 0.0, 1.4) ** 0.72)
+        reach = reach * (1.0 + 0.13 * np.sin(5.0 * turn + 1.7 * i + 1.2 * np.sin(2.3 * y)) + 0.06 * np.sin(9.0 * turn + 3.1 * i))
+        one = np.maximum((np.hypot(dx, dz) - reach) * 0.8, y - high + 0.5 * np.hypot(dx, dz))
+        d = one if d is None else both(d, one, 0.28)
+    d = d + 0.10 * noise(p, (0.75, 0.55, 0.75), seed, 3) + 0.035 * noise(p, 0.17, seed + 9, 2)
+    # The slope of what the rain washed down from it, which goes on into the ground, so that it has no edge.
+    apron = max(1.9 * max(column[3] for column in columns), 1.0)
+    out = np.hypot(x, z) / apron
+    top = np.where(out < 1.0, 0.34 * np.clip(1.0 - out, 0.0, 1.0) ** 1.4, -1.1 * apron * (out - 1.0)) - 0.05 + 0.05 * noise(p, 0.6, seed + 5, 2)
+    return both(d, np.maximum((y - top) * 0.65, -0.55 * apron - y), 0.22)
+
+
+def mound_a(p):
+    return _spires(p, ((0, 0, 3.7, 0.95, 0.35, -0.1), (0.75, 0.35, 2.4, 0.7, 0.35, 0.2), (-0.7, 0.3, 1.9, 0.62, -0.3, 0.15), (0.1, -0.75, 1.5, 0.6, 0.0, -0.25)), 71)
+
+
+def mound_b(p):
+    return _spires(p, ((0, 0, 1.45, 0.62, -0.12, 0.1), (0.5, -0.15, 0.85, 0.42, 0.1, -0.1)), 72)
+
+
+def mound_c(p):
+    """A wall of spires, as high as a house."""
+    return _spires(p, ((0.2, 0, 6.3, 1.25, 0.3, 0.2), (1.4, 0.2, 5.0, 1.0, 0.5, -0.1), (-1.15, -0.1, 5.3, 1.1, -0.35, 0.1), (-2.2, 0.15, 3.4, 0.85, -0.5, 0.1), (2.4, 0.0, 3.0, 0.8, 0.45, 0.1),
+                       (0.4, 0.95, 2.6, 0.8, 0.1, 0.4), (-0.6, -0.95, 2.9, 0.85, 0.0, -0.35)), 73)
+
+
+def _limb(p, points):
+    """A bone or a horn along [points], of each x, y, z and how thick it is there."""
+    d = None
+    for (ax, ay, az, a), (bx, by, bz, b) in zip(points, points[1:]):
+        wx, wy, wz = bx - ax, by - ay, bz - az
+        along = np.clip(((p[0] - ax) * wx + (p[1] - ay) * wy + (p[2] - az) * wz) / (wx * wx + wy * wy + wz * wz), 0.0, 1.0)
+        one = np.sqrt((p[0] - ax - along * wx) ** 2 + (p[1] - ay - along * wy) ** 2 + (p[2] - az - along * wz) ** 2) - (a + along * (b - a))
+        d = one if d is None else np.minimum(d, one)
+    return d
+
+
+def bone_skull(p):
+    """The skull of something with horns, its jaw in the sand."""
+    x, y, z = p
+    side = (x, y, np.abs(z))
+    d = ball(moved(side, -0.05, 0.33, 0.0), (0.36, 0.27, 0.27))
+    wide = np.interp(x, (0.0, 0.35, 0.75, 1.0), (0.24, 0.17, 0.12, 0.13))
+    high = np.interp(x, (0.0, 0.35, 0.75, 1.0), (0.52, 0.42, 0.28, 0.22))
+    snout = within(np.maximum(np.abs(z) - wide, np.abs(y - 0.5 * high + 0.03) - 0.5 * high - 0.03), np.maximum(x - 1.02, -x), 0.1)
+    d = both(d, snout, 0.09)
+    d = both(d, _limb(side, ((-0.02, 0.38, 0.22, 0.075), (0.28, 0.34, 0.24, 0.05), (0.5, 0.2, 0.15, 0.05))), 0.05)
+    d = np.maximum(d, -ball(moved(side, 0.24, 0.41, 0.235), (0.115, 0.095, 0.12)))
+    d = np.maximum(d, -ball(moved(side, 0.92, 0.23, 0.05), (0.15, 0.07, 0.045)))
+    d = np.maximum(d, -ball(moved(side, -0.22, 0.2, 0.27), (0.13, 0.12, 0.1)))
+    # A line of teeth, and the seams of the bone.
+    d = d + 0.012 * np.clip(1.0 - np.abs(y - 0.03) / 0.06, 0, 1) * np.sin(x * 62.0) * (x > 0.3) + 0.012 * noise(p, 0.16, 81, 3)
+    horn = _limb(side, ((-0.12, 0.47, 0.15, 0.085), (-0.24, 0.62, 0.36, 0.075), (-0.27, 0.83, 0.56, 0.06), (-0.16, 1.08, 0.66, 0.042), (0.03, 1.27, 0.64, 0.022), (0.17, 1.35, 0.58, 0.008)))
+    return both(d, horn + 0.006 * np.sin(38.0 * (y + 0.6 * np.abs(z))), 0.035)
+
+
+def bone_ribs(p):
+    """The back and the ribs of something as long as a barn, under which one walks through."""
+    x, y, z = p
+    back = _limb(p, tuple((at, high, 0.12 * np.sin(at * 0.5), thick) for at, high, thick in
+                          ((-7.4, -0.5, 0.05), (-6.2, 0.55, 0.09), (-4.8, 1.65, 0.13), (-3.2, 2.7, 0.17), (-1.4, 3.35, 0.2), (0.6, 3.5, 0.21), (2.4, 3.2, 0.2), (4.0, 2.45, 0.18), (5.2, 1.4, 0.15), (6.0, 0.1, 0.12))))
+    along = np.interp(x, (-7.4, -4.8, -1.4, 2.4, 5.2, 6.0), (0.0, 2.9, 6.6, 10.4, 13.6, 15.0))
+    # Each bone of it has a thicker end, and a spur above.
+    d = back - 0.07 * np.clip(np.cos(2.0 * np.pi * along / 0.62), -0.4, 1.0)
+    level = np.interp(x, (-7.4, -6.2, -4.8, -3.2, -1.4, 0.6, 2.4, 4.0, 5.2, 6.0), (-0.5, 0.55, 1.65, 2.7, 3.35, 3.5, 3.2, 2.45, 1.4, 0.1))
+    spur = np.maximum(np.maximum(np.abs(z - 0.12 * np.sin(x * 0.5)) - 0.045, np.abs((along + 0.31) % 0.62 - 0.31) - 0.10), np.maximum(level - y, y - level - 0.16 - 0.4 * np.clip(level / 3.5, 0, 1)))
+    d = both(d, spur, 0.09)
+    # Rib by rib: where it is along x, half how wide it stands, how much of it is left on each side, and how it leans.
+    for at, wide, left, right, lean in ((-4.4, 1.15, 1.0, 0.6, -0.4), (-3.5, 1.5, 1.0, 1.0, -0.3), (-2.6, 1.75, 1.0, 1.0, -0.2), (-1.65, 1.95, 0.45, 1.0, -0.1), (-0.7, 2.05, 1.0, 1.0, 0.0), (0.25, 2.1, 1.0, 1.0, 0.1),
+                                        (1.2, 2.0, 1.0, 0.35, 0.15), (2.1, 1.85, 1.0, 1.0, 0.25), (3.0, 1.6, 0.7, 1.0, 0.35), (3.85, 1.3, 1.0, 1.0, 0.45)):
+        top = float(np.interp(at, (-4.8, -3.2, -1.4, 0.6, 2.4, 4.0), (1.65, 2.7, 3.35, 3.5, 3.2, 2.45)))
+        for sided, share in ((-1.0, left), (1.0, right)):
+            points = []
+            for t in np.linspace(0.0, 1.0, 11):
+                # Out from the back, round, and in again where it goes into the sand.
+                turn = np.pi * (0.5 - 0.72 * t * share)
+                points.append((at + lean * t * share, top - 0.05 + (np.sin(turn) - 1.0) * (0.72 * top), sided * wide * np.cos(turn), 0.115 - 0.045 * t))
+            points = [(px, py, pz + 0.12 * np.sin(at * 0.5), r) for px, py, pz, r in points]
+            d = both(d, _limb(p, points), 0.07)
+    return d + 0.018 * noise(p, 0.4, 82, 3)
+
+
 SHAPES = {
     "granite_tor": (granite_tor, ((-3.6, -1.3, -3.0), (4.4, 6.4, 3.0)), 0.06),
     "granite_split": (granite_split, ((-3.6, -1.1, -2.6), (4.2, 3.9, 2.6)), 0.05),
@@ -670,6 +763,11 @@ SHAPES = {
     "ice_spires": (ice_spires, ((-3.8, -1.0, -2.6), (3.8, 5.6, 2.9)), 0.05),
     "ice_block_a": (ice_block_a, ((-2.8, -1.2, -2.4), (3.8, 3.7, 2.4)), 0.045),
     "ice_block_b": (ice_block_b, ((-2.4, -0.7, -2.2), (2.4, 1.6, 2.2)), 0.034),
+    "mound_a": (mound_a, ((-3.0, -0.8, -3.0), (3.0, 4.0, 3.0)), 0.045),
+    "mound_b": (mound_b, ((-1.9, -0.6, -1.9), (1.9, 1.8, 1.9)), 0.028),
+    "mound_c": (mound_c, ((-4.4, -1.2, -3.9), (4.4, 6.8, 3.9)), 0.075),
+    "bone_skull": (bone_skull, ((-0.7, -0.25, -0.85), (1.2, 1.5, 0.85)), 0.0125),
+    "bone_ribs": (bone_ribs, ((-7.6, -1.0, -2.7), (6.4, 4.6, 2.7)), 0.04),
 }
 
 # Those that hang from the rock of another shape.

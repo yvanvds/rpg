@@ -27,6 +27,7 @@ const TILT := 25.0
 const SIZE := 256
 const LARGER := 4
 const QUALITY := 0.9
+const LANTERN_BARK := preload("res://scenes/world/lantern_bark.gdshader")
 const BARK := """shader_type spatial;
 render_mode unshaded;
 uniform sampler2D albedo_texture : source_color, filter_linear_mipmap_anisotropic, hint_default_white;
@@ -191,6 +192,8 @@ static func _for_picture(material: ShaderMaterial, pass_number: int) -> ShaderMa
 	var define := "#define FOR_PICTURE %d\n" % pass_number
 	if material.shader == FOLIAGE:
 		shader.code = FOLIAGE.code.replace("render_mode cull_disabled;", "render_mode cull_disabled, unshaded;\n" + define)
+	elif material.shader == LANTERN_BARK:
+		shader.code = LANTERN_BARK.code.replace("shader_type spatial;\n", "shader_type spatial;\nrender_mode unshaded;\n" + define)
 	else:
 		shader.code = BARK.replace("render_mode unshaded;\n", "render_mode unshaded;\n" + define)
 	var found := ShaderMaterial.new()

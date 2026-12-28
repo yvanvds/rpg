@@ -39,8 +39,8 @@ const FAR := 72.0
 const FINE := 8.0
 ## In metres: one that is smaller goes as this one does.
 const SMALLEST := 0.6
-## As in the shader.
-const MAX_PLANTS := 8
+## For how many the shader has lists. There can be fewer: the lists of the others stay empty.
+const MAX_PLANTS := 16
 ## The parts of all forests and their kinds of glades, with that of none.
 const MAX_PARTS := 96
 const MAX_GROUNDS := 32
@@ -64,6 +64,8 @@ func _init() -> void:
 	for id: String in ids():
 		_meshes.append(load(MESH % id))
 		_meshes.append(load(FAR_MESH % id))
+	while not _meshes.is_empty() and _meshes.size() < 2 * MAX_PLANTS:
+		_meshes.append(_meshes[0])
 	_lists = GpuLists.new(_meshes)
 
 
@@ -85,7 +87,7 @@ static func problems(given: Dictionary, mix := GroundMix.read(), of_forests := {
 		for path: String in [MESH % id, FAR_MESH % id]:
 			if not ResourceLoader.exists(path):
 				found.append("plant %s has no mesh: %s" % [id, path])
-	if plants.size() != MAX_PLANTS:
+	if plants.size() > MAX_PLANTS:
 		found.append("there are %d plants, and the shader has lists for %d" % [plants.size(), MAX_PLANTS])
 	_check_room(plants, {}, "", found)
 	for forest: String in of_forests.get("forests", {}):
@@ -109,7 +111,8 @@ static func problems(given: Dictionary, mix := GroundMix.read(), of_forests := {
 static func _check_room(plants: Dictionary, named: Dictionary, what: String, found: PackedStringArray) -> void:
 	var full := PackedFloat32Array([0.0, 0.0, 0.0])
 	for id: String in plants:
-		if named.has(id) or what.is_empty():
+		var nowhere: bool = plants[id].get("cover", PLANT.cover) <= 0.0 and plants[id].get("strays", PLANT.strays) <= 0.0
+		if named.has(id) or what.is_empty() and not nowhere:
 			var each: float = plants[id].get("each", PLANT.each)
 			var grid := grid_of(each)
 			full[grid] += named.get(id, {}).get("each", each) * GRIDS[grid][0] * GRIDS[grid][0]
@@ -133,7 +136,7 @@ static func numbers(quality: String, sizes: PackedFloat32Array, canopy_lies: Vec
 	var values := PackedVector4Array([Vector4(FAR * how.reach, FINE * how.finer, how.amount, glades_from),
 			Vector4(GRIDS[0][1] * how.reach, GRIDS[1][1] * how.reach, GRIDS[2][1] * how.reach, given.plants.size()), canopy_lies])
 	for i in 2 * MAX_PLANTS:
-		values.append(Vector4(sizes[i], ROOM[i % 2], given.plants.values()[i / 2].get("seen", PLANT.seen), 0))
+		values.append(Vector4(sizes[i], ROOM[i % 2], given.plants.values()[i / 2].get("seen", PLANT.seen), 0) if i / 2 < given.plants.size() else Vector4.ZERO)
 	var on_grounds := PackedVector4Array()
 	on_grounds.resize(MAX_GROUNDS)
 	var ids: Array = mix.painted.keys()
@@ -142,6 +145,9 @@ static func numbers(quality: String, sizes: PackedFloat32Array, canopy_lies: Vec
 	values.append_array(on_grounds)
 	for number in MAX_PARTS:
 		for i in MAX_PLANTS:
+			if i >= given.plants.size():
+				values.append_array([Vector4.ZERO, Vector4.ZERO])
+				continue
 			var id: String = given.plants.keys()[i]
 			var plant := PLANT.merged(given.plants[id], true)
 			if number > 0 and number < in_parts.size():
@@ -152,6 +158,9 @@ static func numbers(quality: String, sizes: PackedFloat32Array, canopy_lies: Vec
 					plant.over = PLANT.over
 					plant.wood = PLANT.wood
 				plant.merge(in_parts[number].get(id, {}), true)
+			# One that stands nowhere takes no cells from the others.
+			if plant.cover <= 0.0 and plant.strays <= 0.0:
+				plant.each = 0.0
 			values.append(Vector4(plant.each, plant.strays, GroundMix.normal_above(plant.cover), plant.get("larger", 1.0)))
 			values.append(Vector4(plant.over[0], plant.over[1], plant.wood[0], plant.wood[1]))
 	var shape := 0
@@ -165,6 +174,8 @@ static func numbers(quality: String, sizes: PackedFloat32Array, canopy_lies: Vec
 			Vector4(one.x, one.y, one.z, plant.field), other,
 		])
 		shape += 2
+	for i in MAX_PLANTS - given.plants.size():
+		values.append_array([Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO])
 	return values.to_byte_array()
 
 
@@ -196,6 +207,10 @@ func start(terrain: Terrain3D, quality: String, maps: Dictionary[int, RID], fiel
 	var room := PackedInt32Array()
 	var shadows: Array[int] = []
 	for i in _meshes.size():
+		if i >= 2 * data.plants.size():
+			sizes.append(0.0)
+			room.append(1)
+			continue
 		# Of both its meshes the same, or it would change its place among them.
 		sizes.append(maxf(_meshes[i - i % 2].get_aabb().get_longest_axis_size(), SMALLEST))
 		room.append(ROOM[i % 2])
@@ -236,13 +251,13 @@ func ids() -> Array:
 ## How many were drawn in the last frame, of each mesh: of each plant the one near by and the one farther away. It waits for the
 ## GPU: for tools and tests.
 func count() -> PackedInt32Array:
-	return _lists.count()
+	return _lists.count().slice(0, 2 * ids().size())
 
 
 ## Where each stands that was drawn in the last frame, for each mesh: for tests.
 func drawn() -> Array[Array]:
 	var found: Array[Array] = []
-	for of_mesh in _lists.drawn():
+	for of_mesh: PackedFloat32Array in _lists.drawn().slice(0, 2 * ids().size()):
 		var places := []
 		for i in range(0, of_mesh.size(), GpuLists.NUMBERS):
 			places.append(BrookStones.transform_of(of_mesh, i))

@@ -142,8 +142,8 @@ struct Here {
 	vec4 amount;  // How many stand on a square metre of a patch, the share of them elsewhere, above which noise those patches are, and how many times larger they are.
 	vec4 roof;    // The least and the most of the sky that the crowns over it cover, and those of the wood round it.
 };
-const int PLANTS = 8;
-const int SHAPES = 16;
+const int PLANTS = 16;
+const int SHAPES = 32;
 layout(set = 0, binding = 5, std140) uniform Undergrowth {
 	// How many times its size away a plant is gone, and has the lighter mesh; how many there are; and the number of the first kind of glade.
 	vec4 about;
@@ -231,7 +231,41 @@ LIST(4, 11)
 LIST(5, 12)
 LIST(6, 13)
 #endif
-#if defined(OF_PLANTS) || defined(OF_WATER)
+#ifdef OF_PLANTS
+LIST(0, 32)
+LIST(1, 33)
+LIST(2, 34)
+LIST(3, 35)
+LIST(4, 36)
+LIST(5, 37)
+LIST(6, 38)
+LIST(7, 39)
+LIST(8, 40)
+LIST(9, 41)
+LIST(10, 42)
+LIST(11, 43)
+LIST(12, 44)
+LIST(13, 45)
+LIST(14, 46)
+LIST(15, 47)
+LIST(16, 48)
+LIST(17, 49)
+LIST(18, 50)
+LIST(19, 51)
+LIST(20, 52)
+LIST(21, 53)
+LIST(22, 54)
+LIST(23, 55)
+LIST(24, 56)
+LIST(25, 57)
+LIST(26, 58)
+LIST(27, 59)
+LIST(28, 60)
+LIST(29, 61)
+LIST(30, 62)
+LIST(31, 63)
+#endif
+#ifdef OF_WATER
 LIST(0, 16)
 LIST(1, 17)
 LIST(2, 18)
@@ -849,6 +883,24 @@ void plant(int shape, Lying it) {
 		PUT(13)
 		PUT(14)
 		PUT(15)
+#ifdef OF_PLANTS
+		PUT(16)
+		PUT(17)
+		PUT(18)
+		PUT(19)
+		PUT(20)
+		PUT(21)
+		PUT(22)
+		PUT(23)
+		PUT(24)
+		PUT(25)
+		PUT(26)
+		PUT(27)
+		PUT(28)
+		PUT(29)
+		PUT(30)
+		PUT(31)
+#endif
 	}
 }
 

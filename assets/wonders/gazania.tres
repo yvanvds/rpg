@@ -1,0 +1,15 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://scenes/world/desert_leaf.gdshader" id="1_shader"]
+[ext_resource type="Texture2D" path="res://assets/wonders/textures/gazania_albedo.webp" id="2_albedo_texture"]
+
+[resource]
+shader = ExtResource("1_shader")
+shader_parameter/albedo_texture = ExtResource("2_albedo_texture")
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/tint_other = Color(0.957, 0.918, 0.816, 1)
+shader_parameter/backlight_strength = 0.4
+shader_parameter/roughness = 0.75
+shader_parameter/mirror = 0.15
+shader_parameter/last_mip = 3.0
+shader_parameter/alpha_cutoff = 0.4

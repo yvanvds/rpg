@@ -62,8 +62,7 @@ The issues #410 to #414 waited for the first piece of the Elderwood (#408, #409,
 
 ## The forests
 
-Which trees each has, and in which colours. The colours are data, in [`leaf_palettes.json`](../../data/world/leaf_palettes.json): the Elderwood's, the Brookwood's, the Northfirs' and the Gloamwood's are tuned by
-eye; the Southwood's is a first guess, for the issue that makes that forest. The forests are those of [the layout](world-building.md#the-layout-spec).
+Which trees each has, and in which colours. The colours are data, in [`leaf_palettes.json`](../../data/world/leaf_palettes.json): each forest's are tuned by eye. The forests are those of [the layout](world-building.md#the-layout-spec).
 
 | Forest | Mostly | Among them | Rare | Main colours | Less natural ones | State |
 |---|---|---|---|---|---|---|
@@ -71,7 +70,7 @@ eye; the Southwood's is a first guess, for the issue that makes that forest. The
 | Brookwood | beech, hazel | oak, birch | huge old trees with a name | yellow, orange | rose | **made** (#410), in [parts](#the-parts-of-the-brookwood); its colours are tuned by eye too |
 | Gloamwood | giants, alder | duskleaf, willow | bellwillow | deep green, teal | blue, violet | **made** (#412), in [parts](#the-parts-of-the-gloamwood); its colours are tuned by eye too |
 | Northfirs | fir, larch | pine, birch, rowan | wintermother | dark fir green, golden larches | ice-blue firs | **made** (#411), in [parts](#the-parts-of-the-northfirs); its colours are tuned by eye too |
-| Southwood | oak | pine, beech | lantern oak | russet, olive | wine red, magenta | planned (#413) |
+| Southwood | oak | pine, beech | lantern oak | russet, olive | wine red, magenta | **made** (#413), in [parts](#the-parts-of-the-southwood); its colours are tuned by eye too |
 
 ### The parts of the Elderwood
 
@@ -169,6 +168,49 @@ Few trunks, but a closed roof high up. Fellgate, Gloammouth and Evenbough lie in
 
 **The large and the glowing mushrooms** (#419) stand at the foot of the giants, on the fallen giants, by the black pools and round the Rainmother's glade. Nowhere else does one meet so much that glows ([where and how many](world-building.md#mushrooms-crystals-and-ice)).
 
+### The parts of the Ochre Waste
+
+**Made in #415**, as a proposal that the owner still has to walk through. A desert is no forest, but it has [parts](world-building.md#the-ochre-waste) in the same way, and most of them are nearly empty: what is absent tells them apart. One sees far, so
+what stands there is a shape against the sky long before one can say what it is.
+
+![The parts of the Ochre Waste](../images/ochre_waste_parts.jpg)
+
+| Part | What stands there | Below it | Where | Share |
+|---|---|---|---|---|
+| Open dunes | nothing: hardly a bush or a skull | sand | the rises, and between all the others | 34 % |
+| Cactus gardens | tall columns, clusters of organ cactus, paddles and barrels | dry bushes and grass | level sand | 15 % |
+| Stony flats | nothing above the knee, but for a coil cactus now and then | barrels, cushions in flower, sunthread, stones | level, stony ground | 14 % |
+| Green banks | date palms | grass and orange flowers | round the Glasswater and along the Wadi, by hand | 11 % |
+| Bone plain | termite mounds, now and then as high as a house, ribs, skulls, and dead trees | cracked ground, and hardly anything that lives | the levellest ground, in hollows | 10 % |
+| Thorn scrub | thorn trees with flat crowns, far apart | thorn bushes and much dry grass, on brown earth | the east, and pieces elsewhere | 9 % |
+| Glassthorn groves | glassthorns in groups, dark with amber edges, and bright when the sun is behind them | dry grass, sunthread | level sand | 7 % |
+
+**Its glades** are small oases: the Wadi Garden, full of flowers all year, with palms among its tents, and four seeps, a ring of palms and grass in the middle of nothing.
+
+### The parts of the Southwood
+
+**Made in #413**, as a proposal that the owner still has to walk through. It is warm and sunny, the most open of the forests, almost a park: one sees far, and walks from tree to tree over grass. Autumn is only in the colours of its trees.
+Acornby lies at its east edge.
+
+![The parts of the Southwood](../images/southwood_parts.jpg)
+
+| Part | Trees | Below them | Where | Share |
+|---|---|---|---|---|
+| Oak park | broad oaks, far apart, with hawthorns | short grass, which the pigs of Acornby keep so, and daisies | level land, round Acornby | 33 % |
+| Flower meadows | a few oaks and young trees | grass, bluewick, daisies and yarrow | level land and slopes to the south, away from the deep wood | 24 % |
+| Beech hollow | beeches, close together | shade, leaves, ferns and primroses | along the brooks, slopes to the north | 19 % |
+| Wine wood | oaks and beeches in wine red, plum and magenta, close together | dark, reddish ground, a few foxgloves | deep in the wood | 14 % |
+| Pine shore | pines, some like umbrellas, some bent by the wind; gorse and juniper | sand, dry grass and lavender | by the sea | 9 % |
+| The Lantern Oaks | the oldest oaks, with moss that glows, and much room round them | grass, duskbells, a few ferns | the grove, by hand | 2 % |
+
+**Its [glades](world-building.md#the-glades)**: fields of flowers, hollows of sand by the sea, lawns by the brooks and in the wine wood, and rings of oaks that grew from the acorns of one; and the lawn in the middle of the grove.
+
+**The Lantern Oaks** glow at night, most where the moss is thick: their boughs hang full of it, their crowns are lit from within, and the grass at their feet is green in that light. One sees it from some 300 m, so one finds the grove by it. By day it is only green moss.
+
+**Mushrooms and crystals** are few, but for the beech hollow, and each part has [its own](world-building.md#mushrooms-crystals-and-ice): sun crystal by the sea, violet caps in the wine wood, glowcaps at the feet of the lantern oaks. The lawn in the middle of the grove stays empty.
+
+**Its trees with a name**: the First Lamp (`--at first_lamp`), hollow, in the middle of the grove, and by it the Lamplighter and the Kneeling Oak; the Swineherd, the widest oak near Acornby; the Vintner, in the wine wood; and the Old Pilot, a pine on the shore.
+
 ### How common the special trees are
 
 The owner found on 2026-12-28 that special trees should be more common than one in a forest. This table holds for every forest (#411 to #414 too):
@@ -176,7 +218,7 @@ The owner found on 2026-12-28 that special trees should be more common than one 
 | How common | Which | How often one meets one |
 |---|---|---|
 | Uncommon | hollow trees, a huge old oak or fir, a rowan full of berries, a duskleaf as wide as an oak | one every few minutes |
-| Rare | emberroot, palewood, bellwillow | in small groups, a few in half an hour of walking, near where they belong |
+| Rare | emberroot, palewood, bellwillow, lantern oak | in small groups, a few in half an hour of walking, near where they belong |
 | Unique | a tree with a name or a story | a handful in a whole forest, put there by hand |
 
 Each kind has two or three shapes, so that one doesn't meet the same tree again. How they get their places is in [Rare trees](world-building.md#rare-trees).
@@ -187,19 +229,19 @@ Each kind has two or three shapes, so that one doesn't meet the same tree again.
 
 | Tree | Where | State |
 |---|---|---|
-| Oak: a sapling, young, broad, old and hollow | Elderwood, Southwood, Brookwood | **made** (#92, #407) and **placed** in the Elderwood (#408, below), with `tools/generate_trees.gd` from `oak_young`, `oak`, `oak_tall`, `oak_broad` and `oak_hollow` in `data/trees/`; leaves from the scan LeafSet016. All approved, the hollow one last (2026-12-27). `oak_hollow_low`, `oak_hollow_split` and `oak_hollow_broken` are more [hollow ones](world-building.md#hollow-trees) (#426, draft). `oak_sapling`, to walk through, is **made** and **placed** too (#409, approved) |
-| Beech | Elderwood, Brookwood, Southwood | **made** (#407, approved) and **placed** there too, in the same way: `beech_young`, `beech_tall`, `beech_old`; leaves and bark from scans. `beech_hollow` is a hollow one (#426, draft). `beech_sapling` as the oak's (#409, approved) |
+| Oak: a sapling, young, broad, old and hollow | Elderwood, Southwood, Brookwood | **made** (#92, #407) and **placed** in the Elderwood (#408, below), with `tools/generate_trees.gd` from `oak_young`, `oak`, `oak_tall`, `oak_broad` and `oak_hollow` in `data/trees/`; leaves from the scan LeafSet016. All approved, the hollow one last (2026-12-27). `oak_hollow_low`, `oak_hollow_split` and `oak_hollow_broken` are more [hollow ones](world-building.md#hollow-trees) (#426, draft). `oak_sapling`, to walk through, is **made** and **placed** too (#409, approved). `oak_spreading`, wide and low, for the open land of the Southwood (#413, draft) |
+| Beech | Elderwood, Brookwood, Southwood | **made** (#407, approved) and **placed** there too, in the same way: `beech_young`, `beech_tall`, `beech_old`; leaves and bark from scans. `beech_hollow` is a hollow one (#426, draft). `beech_sapling` as the oak's (#409, approved). In the Southwood since #413 |
 | Birch | wood edges, the north coast (Skerry Lights), high ground; among the trees of the Elderwood, the Brookwood and the Northfirs | **made** (#407, approved) and **placed** in the three forests, in the Northfirs small ones in the bog, mostly on the heights and in the light parts, in the same way: `birch_young`, `birch`, `birch_old`; leaves and bark from scans. `birch_sapling` as the oak's (#409, approved) |
 | Hazel | Hazelwick; under other trees in the Elderwood and the Brookwood | **made** (#407, approved) and **placed** there too, in groups, in the same way: `hazel_young`, `hazel`, `hazel_old`; leaves and bark from scans. **Cut as coppice**, in rows round Hazelwick and in the Brookwood (#410, draft): `stool_cut`, `stool_young` and `stool_grown`, one, three and seven years after the axe |
 | Alder | the Gloamwood; rivers and the Moss Fens planned (#414) | **made** and **placed** in the swamp of the Gloamwood (#412, draft), with `tools/generate_trees.gd` from `alder_young`, `alder` and `alder_stems`, with several trunks; leaves from the scan LeafSet014, in the willow's bark, darker |
 | Willow | the same; osiers at Withybridge planned (#414) | the same (#412, draft): `willow` and `willow_old`, whose twigs hang down; leaves from LeafSet013, bark from bark_willow_02 |
 | Fir | Northfirs, mountains | **made** and **placed** there (#411, draft), with `tools/generate_trees.gd` from `fir_sapling`, `fir_young`, `fir` (branches down to the ground), `fir_tall` (a bare trunk, for the closed wood), `fir_old` and `fir_leaning`, which the wind half pushed over; `fir_hollow` and `fir_hollow_broken` are [hollow ones](trees-and-foliage.md#hollow-trees). [Sprays of needles](trees-and-foliage.md#needles) from the twigs of the scan fir_tree_01, bark from Bark014 |
 | Larch, golden | Northfirs, on slopes to the south; a few in the mountains | the same: `larch_young`, `larch`, `larch_old`; the tufts of needles are drawn in code |
-| Pine | Northfirs, on dry ground; in the mountains a few. On the coast and in the Southwood planned (#413, #414) | the same: `pine_young`, `pine`, `pine_old`, and `pine_dead` and `pine_dead_low`, bare and grey, for the bog; needles from the twigs of the scan pine_tree_01, bark from pine_bark |
+| Pine | Northfirs, on dry ground; in the mountains a few; on the coast of the Southwood. On other coasts planned (#414) | the same: `pine_young`, `pine`, `pine_old`, and `pine_dead` and `pine_dead_low`, bare and grey, for the bog; needles from the twigs of the scan pine_tree_01, bark from pine_bark. For the coast `pine_umbrella` and `pine_windbent`, of the same (#413, draft) |
 | Rowan, with red berries | hills, crags, Elderwood, Brookwood, Northfirs | **made** and **placed** in the three forests (#410, #411, draft), at their edges, by glades and boulders and on the heights, with `tools/generate_trees.gd` from `rowan` (one trunk), `rowan_stems` (several) and `rowan_old`; compound leaves and berries from the scan LeafSet013. In the open land planned (#414) |
 | Poplar | rows along roads and fields | planned (#414) |
 | Apple, cherry | the orchards of Withyend, villages | planned (#414) |
-| Thorn tree, date palm | Ochre Waste, the Glasswater | planned (#415) |
+| Thorn tree, date palm | Ochre Waste, the Glasswater | **made** and **placed** there (#415, draft), with `tools/generate_wonders.gd` from the shapes of `tools/desert_shapes.gd`: `thorn_tree_a`, `thorn_tree_b` and `thorn_bush_a`, with leaflets of the scan LeafSet013; `date_palm_a`, `date_palm_b` (leaning) and `date_palm_c` (a young clump), with drawn fronds and the bark of the scan Palm Tree Bark. They are placed by [`wonders.json`](../../data/world/wonders.json), not with the trees |
 
 **Placed** means that [`tools/worldgen/build_trees.py`](../../tools/worldgen/build_trees.py) puts them on the continent, by
 [`data/world/forests.json`](../../data/world/forests.json); how, is in [The trees](world-building.md#the-trees).
@@ -210,12 +252,12 @@ Each kind has two or three shapes, so that one doesn't meet the same tree again.
 |---|---|---|---|
 | Gloamwood giant | 40 to 60 m, buttress roots one can walk between, deep blue-green leaves, silver below | Gloamwood; in Evenbough planned | **made** and **placed** (#412, draft), with `tools/generate_trees.gd` from `giant_sapling`, `giant_young`, `giant` (52 m), `giant_broad` (44 m) and `giant_old` (62 m), and `giant_vines` with vines; `giant_hollow` and `giant_hollow_broken` are [hollow ones](trees-and-foliage.md#hollow-trees). [How](trees-and-foliage.md#the-trees-of-the-gloamwood) |
 | Duskleaf | smaller, below the giants; blue leaves that turn violet | Gloamwood | **made** and **placed** (#412, draft), in the same way: `duskleaf_sapling`, `duskleaf_young`, `duskleaf`, `duskleaf_forked` and `duskleaf_old`; leaves from the scan LeafSet004, bark from Bark005 |
-| Lantern oak | an old oak with glowing moss in its bark | Lantern Oaks, Southwood | planned (#413) |
+| Lantern oak | an old oak with glowing moss in its bark | Lantern Oaks; in the rest of the Southwood rare | **made** and **placed** (#413, draft), 63 in the grove and in nine small groups elsewhere, with `tools/generate_trees.gd` from `lantern_oak`, `lantern_oak_low` and `lantern_oak_hollow`, a [hollow one](world-building.md#hollow-trees): leaves of the oak, bark from the scan jolcham_oak_bark_01, in whose furrows [the moss](trees-and-foliage.md#the-trees-of-the-southwood) glows |
 | Emberroot | black, cracked bark with a dull orange glow deep in it, copper-red leaves; grows above ember-crystal | Elderwood, rare | **made** and **placed** along the veins below the wood (#410, draft), with `tools/generate_trees.gd` from `emberroot`, `emberroot_twin` and `emberroot_low`: bark from the scan Bark001, whose cracks [glow](trees-and-foliage.md#the-rare-trees), and leaves from LeafSet030 |
 | Palewood | bone-white, broken and leafless: what remains where the spirits have left | Elderwood, rare | **made** and **placed** in small groups near the diggings (#410, draft), in the same way: `palewood`, `palewood_split` and `palewood_low`; bare wood from the scan Rough Wood |
 | Wintermother | a huge, blue-white fir with branches down to the ground | the Winter Mothers, Northfirs | **made** and **placed** in the grove (#411, draft), nine of them, with `tools/generate_trees.gd` from `wintermother` (47 m), `wintermother_broad` and `wintermother_twin`, with two tops: the needles and the bark of the fir, larger and in colours of their own |
 | Bellwillow | hanging seed pods that chime in the wind | Moss Fens, fairy groves, Gloamwood (rare) | **made** and **placed** in the Gloamwood (#412, draft), some 40 groups of two to four, by pools and damp ground: `bellwillow`, `bellwillow_broad` and `bellwillow_low`; the willow's twigs in silver, with pale blue pods that glow a little. They make no sound yet. Elsewhere planned (#414) |
-| Glassthorn | a desert tree with translucent, amber thorns | Ochre Waste | planned (#415) |
+| Glassthorn | a desert tree with translucent, amber thorns that light up against the sun | Ochre Waste | **made** and **placed** in groves of its own (#415, draft), in code, in the same way: `glassthorn_a`, `glassthorn_b` and `glassthorn_c`; bark of the fir |
 | Verdigris tree | copper-green bark and leaves | along the Verdigris | planned (#414) |
 | Parasol tree | flat, stacked layers of rose-coloured leaves | the lee side of the Ironback | planned (#414) |
 
@@ -230,7 +272,7 @@ Each kind has two or three shapes, so that one doesn't meet the same tree again.
 | Gorse, heather | **made** and **placed** on the heather edge of the Brookwood (#410, draft), the heather on the pine heath of the Northfirs too (#411), with `tools/generate_trees.gd` from `gorse`, `gorse_low` and `heather`; leaves from the scans LeafSet019 and LeafSet002, with yellow and purple flowers. In the open land planned (#416) |
 | Wild roses | planned (#416) |
 | Juniper | **made** and **placed** in the Northfirs, most on the pine heath and high up, and in the mountains (#411, draft), with `tools/generate_trees.gd` from `juniper`, upright, and `juniper_low`; needles from the scan fir_tree_01, with blue berries. In the open land planned (#416) |
-| Desert scrub | planned (#415) |
+| Desert scrub | **made** and **placed** in the Ochre Waste (#415, draft): `scrub_a` and `scrub_b`, from the scan Wild Rooibos Bush, and tufts of dry grass, `dry_grass_a`, drawn |
 | **Moonberry**, invented: pale berries that glow at night | planned (#416) |
 
 ## Cacti
@@ -239,12 +281,12 @@ All in the Ochre Waste.
 
 | Cactus | State |
 |---|---|
-| Tall columns with arms | planned (#415) |
-| Barrels | planned (#415) |
-| Paddle cacti with red fruit | planned (#415) |
-| Low cushions covered in flowers | planned (#415) |
-| **Coil cactus**, invented: grows in a spiral | planned (#415) |
-| **Organ cactus**, invented: blue-grey clusters of pipes | planned (#415) |
+| Tall columns with arms | **made** and **placed** (#415, draft), in code, as [all of them](trees-and-foliage.md#cacti-and-other-plants-of-the-desert): `column_a`, `column_b` and `column_c`, most in the cactus gardens |
+| Barrels | the same: `barrel_a` and `barrel_b`, most on the stony flats |
+| Paddle cacti with red fruit | the same: `paddle_a` and `paddle_b`, in the cactus gardens |
+| Low cushions covered in flowers | the same: `cushion_a` and `cushion_b`, on the stony flats |
+| **Coil cactus**, invented: grows in a spiral | the same: `coil_a` winds up round nothing, `coil_b` rolls itself up as a young fern; on the stony flats, not often |
+| **Organ cactus**, invented: blue-grey clusters of pipes | the same: `organ_a` and `organ_b`, in the cactus gardens |
 
 ## Flowers
 
@@ -259,9 +301,11 @@ All in the Ochre Waste.
 | Primroses | | the same, in glades: `primrose`; leaves from the scan LeafSet020 |
 | Foxgloves | as high as a man in Thimble Dell | the same, where it is light: `foxglove`, up to 1.6 m; leaves from LeafSet003. In Thimble Dell they are half as large again, so that many are as high as a man (#410) |
 | Irises | banks | **made** (#418, draft) and **placed** by slow water and in the Moss Fens: `yellow_iris` and `blue_iris` of `tools/generate_water_plants.gd`. Elsewhere planned (#416) |
+| Gazanias | the Wadi Garden, the Glasswater | **made** and **placed** there (#415, draft): `gazania_a` of `tools/generate_wonders.gd`, from the scan Flower Gazania |
 | Tansy | Tansyfield | planned (#416) |
 | Thrift | the Foam Garden | planned (#416) |
-| Cornflowers, daisies, buttercups, lupins, lavender, thistles, asters, crocuses, yarrow, scabious | | planned (#416) |
+| Daisies, yarrow, lavender | the Southwood: daisies on short grass, yarrow in the meadows, lavender on the shore | **made** and **placed** there (#413, draft): `daisy`, `yarrow` and `lavender` of `tools/generate_plants.gd`, drawn in code. In the open land planned (#416) |
+| Cornflowers, buttercups, lupins, thistles, asters, crocuses, scabious | | planned (#416) |
 
 ### Invented flowers
 
@@ -269,13 +313,13 @@ None of them is special.
 
 | Flower | What it is | Where | State |
 |---|---|---|---|
-| Bluewick | upright blue spikes | meadows | planned (#416) |
+| Bluewick | upright blue spikes | meadows | **made** and **placed** in the flower meadows of the Southwood (#413, draft): `bluewick` of `tools/generate_plants.gd`. In the open land planned (#416) |
 | Pennybright | small copper discs | along roads | planned (#416) |
 | Lady's lantern | hanging orange bells | wood edges | **made** (#409, approved) and **placed** in the Elderwood: `ladys_lantern` of `tools/generate_plants.gd` |
 | Starmallow | large, pale pink stars | damp ground | **made** (#418, draft) and **placed** by slow water and in the Moss Fens: `starmallow` of `tools/generate_water_plants.gd`; leaves from the scan LeafSet017. Elsewhere planned (#416) |
 | Duskbell | dark purple | deep shade | **made** (#409, approved) and **placed** in the Elderwood: `duskbell` of `tools/generate_plants.gd` |
 | Foamcup | white and turquoise | coast | planned (#416) |
-| Sunthread | thin yellow tufts | dry plains, desert | planned (#415, #416) |
+| Sunthread | thin yellow tufts | dry plains, desert | **made** and **placed** in the Ochre Waste (#415, draft): `sunthread_a` of `tools/generate_wonders.gd`, drawn. On the plains planned (#416) |
 
 ## Other plants
 
@@ -301,7 +345,7 @@ by `build_rocks.py`.
 | Grey granite | Frostspine; also the Western Crags | **made** (#417): five boulders (scans); tors, a split block, a block as large as a house, spires, a balancing rock and an arch (code) |
 | Dark slate, in plates | Tarnhold, the Slate River | **made** (#417, code): lying plates, a flat stone, standing plates, ribs that come out of the ground, a needle |
 | Rusty ironstone, in beds | Ironback | **made** (#417): four boulders (scans); blocks, ledges, buttes and an arch (code) |
-| Mossy boulders | woods | one rock **made** (approved), `rock_mossy` of the asset pipeline's batch `test3d_02`; eight **made** for the Elderwood (#400), from small stones to over head height, and three as large as a small house; those of #400 also lie below the beech slopes of the Brookwood and in the dark firs of the Northfirs, and in the Gloamwood and the Southwood (#417), until those have trees and name their own |
+| Mossy boulders | woods | one rock **made** (approved), `rock_mossy` of the asset pipeline's batch `test3d_02`; eight **made** for the Elderwood (#400), from small stones to over head height, and three as large as a small house; those of #400 also lie below the beech slopes of the Brookwood and in the dark firs of the Northfirs, and in the Gloamwood (#412) and the Southwood (#413) |
 | Wind-carved sandstone | Ochre Waste | **made** (#417): a boulder (scan); plates, two hoodoos, a mushroom rock, yardangs, domes, a balancing rock and an arch (code) |
 | Sea stacks and coast rocks | the rocky coasts, which are mostly in the north-west | **made** (#417): a boulder (scan); round boulders, tilted ledges, two stacks and an arch (code) |
 
@@ -311,12 +355,12 @@ The Slate River comes out of the Ironback, so two families meet there: slate alo
 
 | Thing | Where | State |
 |---|---|---|
-| Fallen trunks and branches, stumps | woods; dead wood also in the desert | **made** for the Elderwood (#400): oak, beech and birch, and for the Northfirs (#411, draft): fir trunks, uprooted or still hanging on their stump, snags, sawn stumps, poles and stacks of trunks, by `tools/generate_fallen.gd`; for the Gloamwood (#412, draft) a giant to walk on, logs and boughs of giants, and fallen duskleaves and alders; the desert's planned (#415) |
+| Fallen trunks and branches, stumps | woods; dead wood also in the desert | **made** for the Elderwood (#400): oak, beech and birch, and for the Northfirs (#411, draft): fir trunks, uprooted or still hanging on their stump, snags, sawn stumps, poles and stacks of trunks, by `tools/generate_fallen.gd`; for the Gloamwood (#412, draft) a giant to walk on, logs and boughs of giants, and fallen duskleaves and alders; for the desert (#415, draft) a bare grey tree, in code, and a trunk from the scan Dead Quiver Trunk |
 | Exposed roots | woods | **made** for old oaks and beeches (#400) |
-| Mushrooms, from small to the size of a tree | woods, the Moss Fens | **made** (#419), in code: eight troops of small ones (redcap, bolete, chanterelle, bonnet, violet cap, and the glowcap, which glows), some in rings in the glades; three brackets on trunks, of which one glows; and three as large as a tree, of 7 to 10 m, with young ones: a russet, a bell that glows, and one in tiers. In the Elderwood, the Brookwood, the Gloamwood, the Northfirs and the Fens; ready for the Southwood (#413). The cluster `mushroom_cluster` of the batch `test3d_02` (approved) is another |
+| Mushrooms, from small to the size of a tree | woods, the Moss Fens | **made** (#419), in code: eight troops of small ones (redcap, bolete, chanterelle, bonnet, violet cap, and the glowcap, which glows), some in rings in the glades; three brackets on trunks, of which one glows; and three as large as a tree, of 7 to 10 m, with young ones: a russet, a bell that glows, and one in tiers. In the Elderwood, the Brookwood, the Gloamwood, the Northfirs and the Fens, and in the Southwood (#413). The cluster `mushroom_cluster` of the batch `test3d_02` (approved) is another |
 | Hanging moss and vines | Gloamwood | **made** (#412, draft): they hang from the giants, the old duskleaves, the alders and the old willows, as a part of the tree ([how](trees-and-foliage.md#the-trees-of-the-gloamwood)) |
-| Crystals | caves, mountains, under old woods | **made** (#419), in code, growing out of boulders (scans): ember-crystal in the old woods, the Ironback and the Trial Cave, sun crystal in the Ironback, amethyst in the Western Crags and frost crystal in the Frostspine and now and then in the Northfirs; mere crystal in the Gloamwood. Only to look at: ember shards do not come from them |
-| Termite mounds and bones | desert | planned (#415) |
+| Crystals | caves, mountains, under old woods | **made** (#419), in code, growing out of boulders (scans): ember-crystal in the old woods, the Ironback and the Trial Cave, sun crystal in the Ironback and a little on the shore of the Southwood (#413), amethyst in the Western Crags and frost crystal in the Frostspine and now and then in the Northfirs; mere crystal in the Gloamwood. Only to look at: ember shards do not come from them |
+| Termite mounds and bones | desert | **made** and **placed** (#415, draft), in code (`tools/generate_rock_shapes.py`): three mounds, up to 6 m, a skull with horns, and the back and the ribs of something long |
 | Ice formations | the high Frostspine | **made** (#419), in code, with the cracks of a scan: frozen falls on a rock of their own, ledges with hanging ice under which one can walk, spires and blue blocks |
 | Landmarks: stone arches, balancing rocks, a needle, a tor, sea stacks | eleven [places chosen by hand](world-building.md#the-landmarks) | **made** and **placed** (#417), and wait for the owner (draft) |
 | Hollow trees, to hide in | woods | **made** for the Elderwood (#426), in five shapes, and **placed** there by `build_trees.py`; the four new ones wait for the owner (draft) |

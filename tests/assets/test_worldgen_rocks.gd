@@ -11,6 +11,9 @@ const SCRATCH := "user://test_worldgen_rocks/"
 const GATE := Vector2(-440, 430)
 const MEET := 0.0
 
+## Open land that has parts, and no trees.
+const WASTE := [[-450, -480], [-250, -480], [-250, -300], [-450, -300]]
+
 static var _is_made := false
 
 
@@ -69,13 +72,15 @@ func _has_world() -> bool:
 	var code := OS.execute(_python(), PackedStringArray(["-B", "-c", World.MAKE, ProjectSettings.globalize_path("res://tools/worldgen"), _scratch("world"), _scratch("places.json")]), output, true)
 	assert_eq(code, 0, "".join(output))
 	_write("layout.json", {
-		"features": [{"id": "wood", "type": "forest", "outline": [[250, -500], [400, -500], [400, 500], [250, 500]]}],
+		"features": [{"id": "wood", "type": "forest", "outline": [[250, -500], [400, -500], [400, 500], [250, 500]]},
+				{"id": "waste", "type": "desert", "outline": WASTE}],
 		"settlements": [{"id": "hamlet", "at": [World.HAMLET.x, World.HAMLET.y], "radius": World.HAMLET.z},
 				{"id": "town", "at": [60, 190], "outline": World.TOWN.map(func(corner: Vector2) -> Array: return [corner.x, corner.y])}],
 	})
 	_write("caves.json", {"caves": [{"id": "cave", "mouth": [World.MOUTH.x, World.MOUTH.y]}]})
 	_write("forests.json", {"grounds": {"earth": 1.0}, "steep": [30, 41], "kinds": {"oak_tall": {"crown": 6.0, "free": 1.6, "size": [0.9, 1.1]}},
-			"forests": {"wood": {"palette": "elderwood", "seed": 5, "layers": [{"id": "old", "pitch": 4.0, "share": 0.9, "apart": 0.7, "kinds": {"oak_tall": 1.0}}]}}})
+			"forests": {"wood": {"palette": "elderwood", "seed": 5, "layers": [{"id": "old", "pitch": 4.0, "share": 0.9, "apart": 0.7, "kinds": {"oak_tall": 1.0}}]},
+				"waste": {"seed": 6, "area": WASTE, "layers": [], "parts": {"dunes": {"share": 1.0}}}}})
 	_is_made = code == 0
 	return _is_made
 
@@ -124,6 +129,11 @@ func test_the_same_seed_lays_the_same_and_none_lies_in_the_way() -> void:
 	assert_eq(in_way, [] as Array[String], "none on a road, in water, in a settlement, in a cave or in a wood")
 	assert_eq(strays, 0, "each region has its own")
 	assert_lt(highest, 0.02, "none hangs above the ground")
+	var waste := PackedVector2Array(WASTE.map(func(corner: Array) -> Vector2: return Vector2(corner[0], corner[1])))
+	var there := range(field.count()).filter(func(rock: int) -> bool:
+		var at := field.transform_of(rock).origin
+		return Geometry2D.is_point_in_polygon(Vector2(at.x, at.z), waste))
+	assert_gt(there.size(), 20, "open land that only has parts keeps its rocks (#415)")
 	_check_one_gets_past(field)
 	assert_eq(field.landmarks.map(func(one: Dictionary) -> String: return one.name), ["The Gate"])
 	var red := field.tones.get_image().get_pixelv(((Vector2(200, -400) - Vector2(field.tones_lie.x, field.tones_lie.y)) * field.tones_lie.z * field.tones.get_width()))

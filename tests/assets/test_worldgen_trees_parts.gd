@@ -12,7 +12,7 @@ func _in_parts() -> Dictionary:
 	forests.forests.wood.layers.append({"id": "briars", "pitch": 1.5, "share": 0.95, "apart": 0.8, "kinds": {"bramble": 1.0}, "groups": [20, 0.0, 0.0]})
 	forests.kinds["bramble"] = {"crown": 1.1, "free": 1.25, "size": [0.75, 1.2]}
 	forests.forests.wood["parts"] = {
-		"halls": {"share": 0.6, "likes": {"by_road": -2.0}, "layers": {"old": {"kinds": {"oak_tall": 1.0}}},
+		"halls": {"share": 0.6, "palette": "northfirs.wintermother", "likes": {"by_road": -2.0, "by_sea": 1.0}, "layers": {"old": {"kinds": {"oak_tall": 1.0}}},
 			"ground": {"favours": {"leaf_wood": 2.0, "grassland": -4.0}}},
 		"thicket": {"share": 0.4, "layers": {"young": {"kinds": {"hazel": 1.0}}, "briars": {"groups": [1.0, 1.0]}},
 			"ground": {"favours": {"grassland": 9.0}}, "bears": {"grassland": 1.0}},
@@ -61,6 +61,7 @@ func test_a_forest_has_parts_and_what_one_leaves_out_does_not_grow_in_it() -> vo
 		of_part[part].sort()
 		assert_eq(kinds, of_part[part], "only what the %s names: %s" % [part, found.get(part)])
 	assert_gt(found.thicket.bramble, 1000, "thick with brambles")
+	_check_a_part_has_its_own_colours(field)
 	assert_between(nearest, -0.1, 0.5, "but between any two one gets through")
 
 	assert_eq(_build(_in_parts(), 1)[0], 0)
@@ -78,6 +79,45 @@ func test_a_forest_has_parts_and_what_one_leaves_out_does_not_grow_in_it() -> vo
 	# For the other tests there are none.
 	assert_eq(_build(_forests())[0], 0)
 	assert_eq(_trees().parts.count(), 0)
+
+
+## The halls have a palette of their own (#413), ice blue, and the heart has that of the forest.
+func _check_a_part_has_its_own_colours(field: TreeField) -> void:
+	var blue := {"halls": 0, "heart": 0}
+	var all := {"halls": 0, "heart": 0}
+	for tree in field.count():
+		var part := _middle_of(field.parts, field.transform_of(tree).origin)
+		if blue.has(part):
+			all[part] += 1
+			blue[part] += int(field.leaves_of(tree).z > field.leaves_of(tree).x)
+	assert_gt(all.heart, 5)
+	assert_eq(blue, {"halls": all.halls, "heart": 0})
+
+
+## What lies by the sea is worked out from the coarse map: all of it near the coast, and none far inland (#413).
+func test_the_land_by_the_sea() -> void:
+	if not _has_world():
+		return
+	var output := []
+	OS.execute(_python(), PackedStringArray(["-B", "-c", "\n".join(PackedStringArray([
+		"import json, sys, types; sys.path.insert(0, sys.argv[1])",
+		"import numpy as np, forest_parts, grids, paint",
+		"sea = np.zeros((128, 128), bool); sea[:, :20] = True",
+		"painter = types.SimpleNamespace(sea=sea, pixel=16.0, size=2048.0)",
+		"painter._coarse_at = types.MethodType(paint.Painter._coarse_at, painter)",
+		"grid = grids.Grid(-1000.0, 0.0, 100.0, 20)",
+		"found = [forest_parts.by_sea(painter, grid)[0].tolist()]",
+		"painter.sea = np.zeros_like(sea)",
+		"print(json.dumps(found + [forest_parts.by_sea(painter, grid).max()]))"])), ProjectSettings.globalize_path("res://tools/worldgen")]), output, true)
+	var found: Variant = JSON.parse_string("".join(output).strip_edges())
+	assert_true(found is Array, "".join(output))
+	if found is Array:
+		# The coast is at x = -704, and the places are 100 m apart.
+		assert_eq(found[0][3], 1.0, "on the beach")
+		assert_eq(found[0][5], 1.0, "and 200 m from it")
+		assert_between(found[0][7], 0.05, 0.95, "less at 400 m")
+		assert_eq(found[0][10], 0.0, "and nothing at 700 m")
+		assert_eq(found[1], 0.0, "nor in a world without a sea")
 
 
 ## No confetti: each has about the share of the wood that it was given, in pieces that are places.
