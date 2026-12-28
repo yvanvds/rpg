@@ -102,8 +102,8 @@ func _features() -> Dictionary:
 			"tarn": {"id": "tarn", "type": "lake", "center": [128, 60], "radius": 60}}
 
 
-## A field whose camera looks down on [param place].
-func _field(place: Vector2, random_seed := 1, water: WaterLevel = null, high := 14.0) -> GrassField:
+## A field whose camera looks down on [param place]. The hamlet has [param more] than its place.
+func _field(place: Vector2, random_seed := 1, water: WaterLevel = null, high := 14.0, more := {}) -> GrassField:
 	var camera := Camera3D.new()
 	camera.fov = 90.0
 	add_child_autofree(camera)
@@ -113,7 +113,7 @@ func _field(place: Vector2, random_seed := 1, water: WaterLevel = null, high := 
 	add_child_autofree(field)
 	field.water_plants.data = _data()
 	field.begin(_terrain, water if water != null else _water(), camera, random_seed)
-	field.grow_by_water(Shores.new(_data(), _features()), {"settlements": [{"id": "hamlet", "at": [HAMLET.x, HAMLET.y], "radius": HAMLET.z}]})
+	field.grow_by_water(Shores.new(_data(), _features()), {"settlements": [{"id": "hamlet", "at": [HAMLET.x, HAMLET.y], "radius": HAMLET.z}.merged(more)]})
 	field.snap()
 	return field
 
@@ -210,6 +210,36 @@ func test_each_water_has_its_own_shores() -> void:
 	assert_eq(shores.number_on_land(220, 200, 0.1, NAN), 1, "without a sea")
 	assert_true(shores.may_be_on_land(Rect2(200, 200, 10, 10)))
 	assert_false(shores.may_be_on_land(Rect2(20, 20, 10, 10)))
+
+
+## By their kinds, before all else; and the entries for those are for no other water.
+func test_a_small_lake_has_the_shores_of_its_kind() -> void:
+	var given := {"length": 40, "shores": {"reeds": {}, "lilies": {}}, "waters": [
+			{"small_lakes": ["pool"], "shores": {"lilies": 1}}, {"small_lakes": ["cup"], "shores": {}}, {"in": ["tarn"], "shores": {"reeds": 1}}, {"shores": {"reeds": 1}}]}
+	assert_eq(Shores.problems(given, _features()), PackedStringArray())
+	var small := [{"kind": "pool", "level": 12.0, "box": [100, 40, 30, 30]}, {"kind": "cup", "level": 30.0, "box": [200, 40, 30, 30]}, {"kind": "puddle", "level": 5.0, "box": [20, 200, 30, 30]}]
+	var shores := Shores.new(given, _features(), 1, small)
+	var water := WaterLevel.Water.new()
+	water.kind = WaterLevel.LAKE
+	water.level = 12.0
+	assert_eq(shores.number_at(110, 50, water), 2, "lilies in the pool, though that is in the tarn's place")
+	assert_eq(shores.number_at(140, 60, water), 1, "beside it is the tarn")
+	water.level = 10.0
+	assert_eq(shores.number_at(110, 50, water), 1, "and so is water of another level")
+	water.level = 30.0
+	assert_eq(shores.number_at(210, 50, water), 0, "in the cup nothing grows")
+	water.level = 5.0
+	assert_eq(shores.number_at(30, 210, water), 1, "a kind without an entry has what is everywhere")
+
+
+## Round the water of a settlement (#443) plants grow, though none do elsewhere in it.
+func test_the_water_of_a_settlement_has_its_plants() -> void:
+	var grows := func(more: Dictionary, x: float) -> int:
+		return _field(Vector2(128, 128), 1, null, 14.0, more).map.gathers[GrassMap.texel(Vector2i(Vector2(x, HAMLET.y) / SPACING)) + 2]
+	var water := {"water": [HAMLET.x + 8.0, HAMLET.y, 7.0]}
+	assert_eq(grows.call({}, HAMLET.x + 6.0), 0, "without any none grow")
+	assert_gt(grows.call(water, HAMLET.x + 6.0), 0, "by its water they do")
+	assert_eq(grows.call(water, HAMLET.x - 8.0), 0, "but not on the other side of it")
 
 
 ## What the GPU goes by.

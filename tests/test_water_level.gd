@@ -48,6 +48,23 @@ func test_a_lake() -> void:
 	assert_null(_water.at(Vector3(60, 0, 70)))
 
 
+## A small one (#443) says how black its water is, or how clear, where a river has how wide it is, as water.gdshader takes it.
+func test_a_small_lake_says_how_its_water_looks() -> void:
+	for look: Array in [[0.0, 0.0, 0.0], [-0.6, 0.6, 0.0], [-1.0, 1.0, 0.0], [-2.4, 0.0, 0.4], [-3.0, 0.0, 1.0]]:
+		_water = autofree(Slope.new())
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(0, 8, 0), Vector3(20, 8, 0), Vector3(20, 8, 20), Vector3(0, 8, 20)])
+		arrays[Mesh.ARRAY_TEX_UV] = PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
+		arrays[Mesh.ARRAY_CUSTOM0] = PackedFloat32Array([9000, look[0], 0, 9000, look[0], 0, 9000, look[0], 0, 9000, look[0], 0])
+		arrays[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 0, 2, 3])
+		_water.add_mesh(Vector3(50, 0, 20), AABB(Vector3(0, 8, 0), Vector3(20, 0.1, 20)), arrays)
+		var here := _water.at(Vector3(60, 0, 30))
+		assert_eq([here.kind, here.width], [WaterLevel.LAKE, 0.0], "it is a lake, whatever it says: %s" % look[0])
+		assert_almost_eq(here.dark, float(look[1]), 0.001)
+		assert_almost_eq(here.clear, float(look[2]), 0.001)
+
+
 func test_a_river_falls_and_runs() -> void:
 	# As wide and as deep as its mesh says at that place.
 	_add(Vector3(20, 1, 0), Vector2(40, 6), 5.0, 9.0, Vector2(-1.0, 0.5), Vector2(-3.0, 0.5))

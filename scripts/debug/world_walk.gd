@@ -516,7 +516,7 @@ func _open_grass() -> void:
 	add_child(grass)
 	grass.begin(terrain, player.water, player.get_node(^"%Camera3D"))
 	grass.walker = player
-	grass.grow_by_water(Shores.new(Shores.read(), Shores.read_features(layout)), BuiltRegions.read_json(layout), Caves.read(caves_file))
+	grass.grow_by_water(Shores.new(Shores.read(), Shores.read_features(layout), 1, BuiltWater.facts(world).get("small_lakes", [])), BuiltRegions.read_json(layout), Caves.read(caves_file))
 
 
 func _open_trees(facts: Dictionary) -> void:
@@ -586,6 +586,11 @@ func _read_places() -> void:
 	var climbs := layout.get_base_dir().path_join("climbs.json")
 	for place: Dictionary in BuiltRegions.read_json(climbs).get("places", []) if FileAccess.file_exists(climbs) else []:
 		_layout[place.id] = {"id": place.id, "name": place.name, "type": place.kind, "at": place.at, "look": place.look}
+	# The small lakes with a name (#443), in the same way.
+	var ponds := layout.get_base_dir().path_join("small_lakes.json")
+	for lake: Dictionary in BuiltRegions.read_json(ponds).get("by_hand", []) if FileAccess.file_exists(ponds) else []:
+		if lake.has("from"):
+			_layout[lake.id] = {"id": lake.id, "name": lake.name, "type": "small_lake", "at": lake.from, "look": lake.look}
 	if _layout.is_empty():
 		_layout["middle"] = {"id": "middle", "name": "The Middle", "at": [0, 0]}
 	for place: String in GroundPlaces.PLACES:

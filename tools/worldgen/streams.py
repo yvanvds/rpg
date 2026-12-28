@@ -425,11 +425,12 @@ def width_of(water):
 
 class Stream:
     """One stream: its [line], an array of COLUMNS; its [water], the rain that runs through it at each point;
-    [into], what it ends in: the id of a river or a lake, "sea", or another Stream, whose point [at] it joins."""
+    [into], what it ends in: the id of a river or a lake, "sea", or another Stream, whose point [at] it joins. It can come out of a small lake (small_lakes.py): that
+    is what it [begins_in]."""
 
     def __init__(self, line, water, into, at):
         self.line, self.water, self.into, self.at = line, water, into, at
-        self.id = self.name = ""
+        self.id = self.name = self.begins_in = ""
 
 
 class Streams:
@@ -718,7 +719,7 @@ class Streams:
                 "km2": round(float(stream.water[-1]) / 1e6, 4),
                 "spring": [round(float(v), 1) for v in spring[:3]], "half": [round(float(v), 1) for v in half[:3]],
                 "end": [round(float(v), 1) for v in line[-1, :3]],
-            })
+            } | ({"begins_in": stream.begins_in} if stream.begins_in else {}))
             first += len(line)
         return found
 

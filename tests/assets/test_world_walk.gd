@@ -868,6 +868,19 @@ func test_the_ways_up_beside_the_layout_are_places() -> void:
 	assert_almost_eq(angle_difference(_walk.player.camera_yaw, deg_to_rad(-90.0)), 0.0, 0.01, "looking east")
 
 
+## The small lakes with a name (#443), of the file beside the layout too, where one stands to see them.
+func test_the_small_lakes_beside_the_layout_are_places() -> void:
+	_write("small_lakes.json", {"kinds": {}, "by_hand": [{"id": "wink", "name": "The Wink", "kind": "pond", "line": [[-40, 50, 5]], "from": [-60, 50], "look": 90},
+			{"id": "blink", "name": "The Blink", "kind": "pond", "line": [[40, 50, 5]]}]})
+	_open("wink")
+	DirAccess.remove_absolute(_scratch("small_lakes.json"))
+	assert_eq(_walk.problem, "")
+	assert_eq(_walk.find_places("small lake"), ["wink"], "without a place to stand it is none")
+	var feet: Vector3 = _walk.player.global_position
+	assert_lt(Vector2(feet.x, feet.z).distance_to(Vector2(-60, 50)), 1.0)
+	assert_almost_eq(angle_difference(_walk.player.camera_yaw, deg_to_rad(-90.0)), 0.0, 0.01, "looking east")
+
+
 ## Those by the water (#418) go by the shores of the world, with trees and without; what they do with them is in tests/test_water_plants.gd.
 func test_plants_grow_by_the_water_without_trees_too() -> void:
 	_open("-60,40", "world", true, false)

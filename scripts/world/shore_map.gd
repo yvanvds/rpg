@@ -27,6 +27,7 @@ var waiting := 0
 ## Where none stands: those of the GrassMap.
 var _outlines: Array[PackedVector2Array] = []
 var _circles: Array[Vector3] = []
+var _open: Array[Vector3] = []
 ## Half the width of a road, for each ground.
 var _roads := PackedFloat32Array()
 var _terrain: Terrain3D
@@ -39,11 +40,13 @@ var _outward: Array[Vector2i] = []
 var _next := 0
 
 
-## None stands in [param outlines] and in [param circles], which are as in [member GrassMap.kept_free] and [member GrassMap.kept_free_round].
-func _init(terrain: Terrain3D, water: WaterLevel, shores: Shores, outlines: Array[PackedVector2Array] = [], circles: Array[Vector3] = []) -> void:
+## None stands in [param outlines] and in [param circles], but for what of those is in [param open], as in [member GrassMap.kept_free],
+## [member GrassMap.kept_free_round] and [member GrassMap.kept_open].
+func _init(terrain: Terrain3D, water: WaterLevel, shores: Shores, outlines: Array[PackedVector2Array] = [], circles: Array[Vector3] = [], open: Array[Vector3] = []) -> void:
 	_terrain = terrain
 	_outlines = outlines
 	_circles = circles
+	_open = open
 	_roads = GroundMix.roads()
 	_water = water
 	_shores = shores
@@ -143,5 +146,7 @@ func _is_free(place: Vector3) -> bool:
 	if GroundMix.across_road(_terrain, place, _roads) < BESIDE_ROAD:
 		return false
 	var at := Vector2(place.x, place.z)
+	if _open.any(func(circle: Vector3) -> bool: return at.distance_to(Vector2(circle.x, circle.y)) < circle.z):
+		return true
 	return not _outlines.any(func(outline: PackedVector2Array) -> bool: return Geometry2D.is_point_in_polygon(at, outline)) \
 			and not _circles.any(func(circle: Vector3) -> bool: return at.distance_to(Vector2(circle.x, circle.y)) < circle.z + BESIDE)

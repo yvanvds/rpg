@@ -107,32 +107,37 @@ def shaping(settings):
 
 
 class Uncut:
-    """The ground, what [drained] over it and its roads as they are before the ways are cut into it. By that build_trees.py grows the forests, for one
-    tree fewer at the edge of a wood would put all its rare ones elsewhere (rarities.py)."""
+    """The ground, what [drained] over it, its [wetness], its roads and its [water] (what streams.npy and water.json have of it) as they are before the ways are cut into it and
+    the small lakes (small_lakes.py) are pressed into it. By that build_trees.py grows the forests, for one tree fewer at the edge of a wood would put all its rare ones elsewhere (rarities.py)."""
 
-    def __init__(self, ground, drained, network):
-        self.ground, self.drained, self.points, self.known = ground.copy(), drained.copy(), network.points(), network.describe()
+    def __init__(self, ground, drained, wetness, network, water):
+        self.ground, self.drained, self.wetness = ground.copy(), drained.copy(), wetness.copy()
+        self.points, self.known, self.water = network.points(), network.describe(), water
 
 
-def write_uncut(folder, uncut, parts, ground, drained):
+def write_uncut(folder, uncut, parts, ground, drained, wetness):
     """Writes what of the [uncut] ground is another than what lies in the [folder] of the built ground: files as those there, in uncut/, of the tiles in
-    [parts], name -> which part of the [ground] and of [drained] it is."""
+    [parts], name -> which part of the [ground], of [drained] and of [wetness] it is."""
     folder = os.path.join(folder, UNCUT)
     shutil.rmtree(folder, ignore_errors=True)
     if uncut is None:
         return
     os.makedirs(folder)
     for name, part in parts.items():
-        for kind, before, now in (("height", uncut.ground, ground), ("drained", uncut.drained, drained)):
+        for kind, before, now in (("height", uncut.ground, ground), ("drained", uncut.drained, drained), ("wetness", uncut.wetness, wetness)):
             if not np.array_equal(before[part], now[part]):
                 tiles.save(os.path.join(folder, f"{kind}_{name}.npy"), before[part])
     tiles.save(os.path.join(folder, "roads.npy"), uncut.points)
     with open(os.path.join(folder, "roads.json"), "w", encoding="utf-8") as f:
         json.dump(uncut.known, f, indent=1, sort_keys=True)
+    points, known = uncut.water
+    tiles.save(os.path.join(folder, "streams.npy"), points)
+    with open(os.path.join(folder, "water.json"), "w", encoding="utf-8") as f:
+        json.dump(known, f, indent=1, sort_keys=True)
 
 
 def as_it_was(world, folder):
-    """The built [world] as it was before the ways were cut into it, to be read only: made in the empty [folder], out of links. The [world] itself if there are none."""
+    """The built [world] as it was before the ways and the small lakes were cut into it, to be read only: made in the empty [folder], out of links. The [world] itself if there are none."""
     ground = os.path.join(world, "ground")
     before = os.path.join(ground, UNCUT)
     if not os.path.isdir(before):

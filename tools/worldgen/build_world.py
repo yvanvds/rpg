@@ -16,7 +16,7 @@ writes, by default at 16 m a pixel:
   points, settlements and highest point as data;
 - summary.txt, the same for people, which it also prints;
 - relief.png, biomes.png, overview.png (the settlements, and the roads between them if the detailed ground is built) and features.png (every feature's name and
-  id), with the brooks if build_ground.py has made them for
+  id), with the brooks and the small lakes if build_ground.py has made them for
   this map.
 
 Exit codes: 0 done, 1 the layout is wrong (one line for each problem, naming
@@ -46,6 +46,8 @@ from settlements import KINDS  # noqa: E402
 
 # Metres between the points of a pass in map.json: less would show its pixels.
 PASS_STEP = 64.0
+# And between the places of small_lakes.npy, which are those of the detailed ground.
+POND_PIXEL = 2.0
 
 
 def pass_points(world, line):
@@ -173,6 +175,22 @@ def brooks_of(world, out):
         return []
 
 
+def ponds_of(world, out):
+    """The small lakes (#443), if the detailed ground of this same map is built in [out]; else none: the places in the water of each, x and z, and how far apart those are."""
+    if not brooks_of(world, out):
+        return []
+    try:
+        with open(os.path.join(out, "ground", "water.json"), encoding="utf-8") as f:
+            lakes = json.load(f)["small_lakes"]
+        inside, found = np.load(os.path.join(out, "ground", "small_lakes.npy")), []
+        for lake in lakes:
+            rows, columns = np.nonzero(inside[lake["first"]:lake["first"] + lake["count"] ** 2].reshape(lake["count"], lake["count"]) > 0.0)
+            found.append((np.column_stack([lake["x0"] + columns * POND_PIXEL, lake["z0"] + rows * POND_PIXEL]), POND_PIXEL))
+        return found
+    except (OSError, ValueError, KeyError):
+        return []
+
+
 def roads_of(world, out):
     """The roads (#382), if the detailed ground of this same map, with these settlements, is built in [out]; else none:
     [(what it is, its points)]."""
@@ -231,7 +249,7 @@ def main():
 
     text = write(world, layout, args.out)
     if not args.layers_only:
-        render.write_previews(world, args.out, brooks_of(world, args.out), roads_of(world, args.out), DOCS_IMAGES if args.docs else None)
+        render.write_previews(world, args.out, brooks_of(world, args.out), roads_of(world, args.out), DOCS_IMAGES if args.docs else None, ponds_of(world, args.out))
     print(text + f"\nWritten to {args.out}")
     return 0
 

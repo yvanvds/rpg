@@ -167,7 +167,7 @@ func start(terrain: Terrain3D, near: GrassMap, waters: Texture2D, quality: Strin
 	if near.shores == null or _meshes.size() != SHAPES:
 		return
 	if map == null:
-		map = ShoreMap.new(terrain, near.get_water(), near.shores, near.kept_free, near.kept_free_round)
+		map = ShoreMap.new(terrain, near.get_water(), near.shores, near.kept_free, near.kept_free_round, near.kept_open)
 		_wide = ImageTexture.create_from_image(_wide_image())
 	var how: Dictionary = QUALITY[quality]
 	var sizes := PackedVector2Array()

@@ -63,6 +63,8 @@ var spacing := 2.0
 ## Where no undergrowth stands: outlines, and circles as (x, z, radius).
 var kept_free: Array[PackedVector2Array] = []
 var kept_free_round: Array[Vector3] = []
+## And circles in those in which it does: round the water of a settlement (#443).
+var kept_open: Array[Vector3] = []
 ## The parts of the forests (#424), or null.
 var parts: ForestParts
 ## The dead wood and the boulders there (#400), or null.
@@ -257,6 +259,7 @@ class _Begun:
 	## What of [member GrassMap.kept_free] and [member GrassMap.kept_free_round] reaches in here.
 	var outlines: Array[PackedVector2Array] = []
 	var circles: Array[Vector3] = []
+	var open_circles: Array[Vector3] = []
 	## And what of [member GrassMap.fallen], [member GrassMap.rocks] and [member GrassMap.wonders] lies there, as [method FallenField.lying_in] has it.
 	var lying: Array[PackedVector2Array] = []
 	## The rows that are done.
@@ -298,6 +301,9 @@ func _begin(block: Vector2i) -> _Begun:
 	for circle in kept_free_round:
 		if area.grow(circle.z).has_point(Vector2(circle.x, circle.y)):
 			begun.circles.append(circle)
+	for circle in kept_open:
+		if area.grow(circle.z).has_point(Vector2(circle.x, circle.y)):
+			begun.open_circles.append(circle)
 	if fallen != null:
 		begun.lying = fallen.lying_in(area)
 	if rocks != null:
@@ -406,8 +412,9 @@ func _grow(begun: _Begun, z: int) -> void:
 		if begun.marsh and waters.decode_u32(at) == 0:
 			waters[at + 3] = shores.number_on_land(place.x, place.z, height, sea_level)
 		var here_ := Vector2(place.x, place.z)
-		gathers[at + 2] = 0 if begun.outlines.any(func(outline: PackedVector2Array) -> bool: return Geometry2D.is_point_in_polygon(here_, outline)) \
-				or begun.circles.any(func(circle: Vector3) -> bool: return here_.distance_to(Vector2(circle.x, circle.y)) < circle.z) \
+		var in_circle := func(circle: Vector3) -> bool: return here_.distance_to(Vector2(circle.x, circle.y)) < circle.z
+		gathers[at + 2] = 0 if (begun.outlines.any(func(outline: PackedVector2Array) -> bool: return Geometry2D.is_point_in_polygon(here_, outline)) \
+				or begun.circles.any(in_circle)) and not begun.open_circles.any(in_circle) \
 				or begun.lying.any(func(piece: PackedVector2Array) -> bool:
 					return here_.distance_to(Geometry2D.get_closest_point_to_segment(here_, piece[0], piece[1])) < piece[2].x) else 255
 		if parts != null:

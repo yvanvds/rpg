@@ -128,6 +128,7 @@ class Regions:
 
     def __init__(self, settings, layout, off_coast):
         self.regions, self.off_coast = settings["regions"], off_coast
+        self.small_lakes = None  # small_lakes.Built, for the regions that are those round some
         self.features = {feature["id"]: feature for feature in layout["features"]}
 
     def _depth(self, area, x, z):
@@ -136,6 +137,8 @@ class Regions:
             return np.max([self._depth(one, x, z) for one in area], axis=0)
         if "coast" in area:
             return area["coast"] - np.abs(self.off_coast(x, z))
+        if "lakes" in area:
+            return self._round_lakes(area, x, z)
         if "line" in area:
             return area["within"] - off_line(x, z, area["line"])
         feature = self.features.get(area["feature"])
@@ -146,6 +149,14 @@ class Regions:
         line = [point[:2] for point in feature.get("course") or feature["line"]]
         return area.get("within", feature.get("width", 0.0) / 2) - off_line(x, z, line)
 
+    def _round_lakes(self, area, x, z):
+        """How many metres each place is inside the ring round the small lakes of the kinds in an "area", which goes on "within" metres from their shores."""
+        found = np.full(np.shape(x), -np.inf)
+        for number, here, inside in self.small_lakes.near(x, z, area["within"]) if self.small_lakes is not None else ():
+            if self.small_lakes.lakes[number]["kind"] in area["lakes"]:
+                found[here] = np.maximum(found[here], np.where(inside > 0.0, -np.inf, inside + area["within"]))
+        return found
+
     def at(self, x, z, over=False):
         """The number of the region of each place, or -1: of those that lie [over] the others, or of the others."""
         found = np.full(np.shape(x), -1)
@@ -153,7 +164,7 @@ class Regions:
             free = found < 0
             if free.any() and region["over"] == over:
                 ragged = RAGGED * fractal(x[free], z[free], region["seed"], "rocks_edge", 260.0, 3)
-                found[free] = np.where(self._depth(region["area"], x[free], z[free]) + (ragged if not _is_coast(region) else 0.0) > 0.0, number, -1)
+                found[free] = np.where(self._depth(region["area"], x[free], z[free]) + (ragged if not _is_by_water(region) else 0.0) > 0.0, number, -1)
         return found
 
     def parts(self, number, land, x, z):
@@ -166,8 +177,8 @@ class Regions:
         return np.argmax(scores, axis=0)
 
 
-def _is_coast(region):
-    return isinstance(region["area"], dict) and "coast" in region["area"]
+def _is_by_water(region):
+    return isinstance(region["area"], dict) and ("coast" in region["area"] or "lakes" in region["area"])
 
 
 # -- Where the sets lie --------------------------------------------------------------

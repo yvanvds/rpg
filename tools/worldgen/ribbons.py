@@ -52,6 +52,7 @@ SMOOTH = 3.0  # metres over which its slope and its speed are smoothed
 # then fades away over it; and those before all that over which the ribbon gets a river's colour. Where it was calm before that (#372),
 # the same the other way round.
 COMES, GOES, COLOURS = 14.0, 12.0, 40.0
+OUT_OF_LAKE = (3.0, 9.0)  # metres over which a brook comes up out of a small lake, and over which it then loses the colour of that
 ROUND = 0.3  # how wide its ribbon is where it begins, of the width of the river
 
 
@@ -194,9 +195,9 @@ class Ribbon:
     build_water.make_mesh(), how far it is gone into the water that it ends in, how much it has of a river's colour, how much
     of a torrent it is and its foam ([joins]), how many metres along it and aside it is, in halves of its width ([along]),
     which of its edges end in the [open], and its [line] as Other takes it. [other] is the water that it ends in,
-    if that is not the sea; [begins_in_river] if it comes out of that too. Its [torrent] knows its stones, along its [own] points."""
+    if that is not the sea; [begins_in_river] if it comes out of that too, and [from_lake] if it begins in a small lake, of which it comes up. Its [torrent] knows its stones, along its [own] points."""
 
-    def __init__(self, ground, grid, water, stream, speed_of, far, other=None):
+    def __init__(self, ground, grid, water, stream, speed_of, far, other=None, from_lake=False):
         self.name, into, line = stream
 
         def heights(ground, places):
@@ -270,6 +271,11 @@ class Ribbon:
             most = TURNS * other.over / np.maximum(np.hypot(turn[..., 0], turn[..., 1]), 1e-6)
             self.flow += (share * np.minimum(most, 1.0))[..., None] * turn
         river = np.zeros(level.shape) if other is None else other.colour(self.gone, np.repeat(left_of_it[:, None], len(acrosses), axis=1))
+        if from_lake:
+            begun = np.repeat(1.0 - along[:, None] / OUT_OF_LAKE[0], len(acrosses), axis=1)
+            self.gone = np.maximum(self.gone, np.maximum(begun, ALL_THERE))
+            level -= np.clip(begun, 0.0, 1.0) * UNDER_OTHER
+            river = np.maximum(river, np.clip(1.0 - (along[:, None] - OUT_OF_LAKE[0]) / OUT_OF_LAKE[1], 0.0, 1.0))
         # And for the brooks that end in this one: its own level goes down to its bed from its inner vertices to the outer ones.
         ends = [np.abs(off[:, inner] + share * (off[:, outer] - off[:, inner])) for inner, outer in ((1, 0), (-2, -1)) for share in IN_BROOK]
         self.line = np.column_stack([on_line[:, len(acrosses) // 2], levels, self.flow[:, 1], *ends])

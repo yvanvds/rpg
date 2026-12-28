@@ -119,7 +119,11 @@
 		"dead_trees": {"seed": 41520, "pieces": [{"kinds": {"dead_tree_a": 1}, "count": [1, 1], "at": [0, 0], "size": [0.8, 1.25], "small": 1.2, "touches": 0.0}, {"kinds": {"dead_trunk_a": 2, "dead_tree_a": 1}, "count": [0, 2], "at": [3, 11], "size": [0.7, 1.1], "small": 1.2, "touches": 0.0}]},
 		"dead_trunks": {"seed": 41521, "needs": {"sandy": [0.3, 0.6]}, "pieces": [{"kinds": {"dead_trunk_a": 1}, "count": [1, 1], "at": [0, 0], "size": [0.7, 1.3], "small": 1.2, "touches": 0.0}]},
 		"garden_palms": {"seed": 41522, "pieces": [{"kinds": {"date_palm_a": 3, "date_palm_b": 2}, "count": [1, 1], "at": [0, 0], "size": [0.85, 1.1], "small": 1.2, "touches": 0.0}, {"kinds": {"date_palm_c": 1, "date_palm_a": 1}, "count": [0, 2], "at": [3, 8], "size": [0.7, 1.0], "small": 1.2, "touches": 0.0}]},
-		"garden_flowers": {"seed": 41523, "pieces": [{"kinds": {"gazania_a": 3, "sunthread_a": 2, "cushion_a": 1}, "count": [1, 1], "at": [0, 0], "size": [1.0, 1.4], "small": 1.2, "touches": 0.0}, {"kinds": {"gazania_a": 5, "sunthread_a": 2, "cushion_b": 1}, "count": [30, 44], "at": [0.8, 9], "size": [0.85, 1.35], "small": 1.2, "touches": 0.0}]}
+		"garden_flowers": {"seed": 41523, "pieces": [{"kinds": {"gazania_a": 3, "sunthread_a": 2, "cushion_a": 1}, "count": [1, 1], "at": [0, 0], "size": [1.0, 1.4], "small": 1.2, "touches": 0.0}, {"kinds": {"gazania_a": 5, "sunthread_a": 2, "cushion_b": 1}, "count": [30, 44], "at": [0.8, 9], "size": [0.85, 1.35], "small": 1.2, "touches": 0.0}]},
+		"oasis_palms": {"seed": 44301, "patches": [34, 0.6, 0.1], "pieces": [{"kinds": {"date_palm_a": 3, "date_palm_b": 3}, "count": [1, 1], "at": [0, 0], "size": [0.9, 1.2], "small": 1.2, "touches": 0.0}, {"kinds": {"date_palm_a": 2, "date_palm_b": 2, "date_palm_c": 2}, "count": [1, 4], "at": [2.2, 8], "size": [0.7, 1.1], "small": 1.2, "touches": 0.0}]},
+		"oasis_flowers": {"seed": 44302, "patches": [22, 0.45, 0.05], "pieces": [{"kinds": {"gazania_a": 3, "sunthread_a": 2}, "count": [1, 1], "at": [0, 0], "size": [0.9, 1.4], "small": 1.2, "touches": 0.0}, {"kinds": {"gazania_a": 5, "sunthread_a": 2}, "count": [10, 22], "at": [0.8, 6], "size": [0.8, 1.35], "small": 1.2, "touches": 0.0}]},
+		"oasis_edge": {"seed": 44303, "pieces": [{"kinds": {"thorn_bush_a": 1, "scrub_a": 1}, "count": [1, 1], "at": [0, 0], "size": [0.8, 1.3], "small": 1.2, "touches": 0.0}, {"kinds": {"scrub_a": 2, "dry_grass_a": 4}, "count": [3, 7], "at": [1.2, 7], "size": [0.7, 1.3], "small": 1.2, "touches": 0.0}]},
+		"shore_ice": {"seed": 44304, "pieces": [{"kinds": {"ice_block_b": 1}, "count": [1, 1], "at": [0, 0], "size": [0.55, 1.15], "small": 1.4, "touches": 0.0}, {"kinds": {"ice_block_b": 1}, "count": [2, 6], "at": [1.0, 4.5], "size": [0.22, 0.75], "small": 1.4, "touches": 0.4}]}
 	},
 	"regions": {
 		"ironback": {"seed": 41902, "area": {"feature": "ironback", "within": 1420}, "way": [96, 10], "cover": "snowy", "parts_metres": 460, "parts": {
@@ -191,6 +195,12 @@
 		"moss_fens": {"seed": 41909, "area": {"feature": "moss_fens"}, "way": [0, 180], "parts_metres": 320, "parts": {
 			"glowing": {"likes": {"wet": 0.5}, "moss": [0.3, 0.8], "sets": {"glowcaps": 0.7, "glow_rings": 0.09, "young_bells": 0.1}},
 			"quiet": {"strength": 0.2, "moss": [0.3, 0.8], "sets": {"bonnets": 0.3, "glowcaps": 0.06}}
+		}},
+		"tarns": {"seed": 44310, "area": {"lakes": ["tarn"], "within": 3.4}, "needs": {"snowy": [0.2, 0.5]}, "way": [0, 180], "cover": "snowy", "over": true, "parts": {
+			"ice": {"moss": [0, 0], "sets": {"shore_ice": 260}}
+		}},
+		"oases": {"seed": 44300, "area": {"lakes": ["oasis"], "within": 27}, "way": [0, 180], "cover": "sandy", "over": true, "parts": {
+			"green": {"moss": [0, 0], "sets": {"oasis_palms": 30, "oasis_flowers": 34, "oasis_edge": 12}}
 		}},
 		"ochre_waste": {"seed": 41510, "area": {"feature": "ochre_waste"}, "way": [0, 180], "cover": "sandy", "forest": "ochre_waste", "over": true, "grows_in": ["wadi_garden"], "parts": {
 			"open_dunes": {"moss": [0, 0], "sets": {"scrubs": 0.06, "skulls": 0.012, "dead_trunks": 0.008}},

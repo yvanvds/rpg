@@ -30,6 +30,8 @@ const MOTES := 500
 ## lies high above the sea: [constant TARN] from [constant CLEAR_FROM] metres up, and
 ## [constant POND] at the sea.
 const TARN := {"colour": Vector3(0.035, 0.155, 0.19), "takes": Vector3(0.26, 0.10, 0.11)}
+## And [constant BLACK] in the blackest of the small ones.
+const BLACK := {"colour": Vector3(0.030, 0.026, 0.016), "takes": Vector3(0.85, 1.05, 1.5)}
 const POND := {"colour": Vector3(0.09, 0.16, 0.10), "takes": Vector3(0.50, 0.28, 0.40)}
 const RIVER := {"colour": Vector3(0.085, 0.115, 0.07), "takes": Vector3(0.62, 0.42, 0.58)}
 const CLEAR_FROM := 65.0
@@ -175,7 +177,7 @@ func _show_water(eye: Vector3, share: float) -> void:
 func look_of(of: WaterLevel.Water, south: float) -> Dictionary:
 	if of.kind == WaterLevel.LAKE:
 		var clear := smoothstep(0.0, CLEAR_FROM, of.level - (water.sea_level if is_finite(water.sea_level) else 0.0))
-		return _between(POND, TARN, clear)
+		return _between(_between(POND, TARN, maxf(clear * (1.0 - of.dark), of.clear)), BLACK, of.dark)
 	var salt := 1.0 if of.kind == WaterLevel.SEA else 1.0 - smoothstep(0.0, maxf(MOUTH, MOUTH_WIDE * of.width), of.to_sea)
 	return _between(RIVER, _look_of_sea(of.depth(), south), salt) if salt > 0.0 else RIVER.duplicate()
 

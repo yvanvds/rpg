@@ -11,6 +11,8 @@ const TARN_AT := Vector3(200, 0, 0)
 const RIVER_AT := Vector3(300, 0, 0)
 const SEA_AT := Vector3(-100, 0, 0)
 const HOLLOW_AT := Vector3(400, 0, 0)
+const BLACK_AT := Vector3(500, 0, 0)
+const CLEAR_AT := Vector3(600, 0, 0)
 
 
 ## Land at 2 m, with a bed 10 m below the sea west of x = 0, beds 4 m below each water, and a
@@ -23,7 +25,7 @@ class Land:
 			return -10.0
 		if place.distance_to(HOLLOW_AT) < 20.0 or absf(place.x - HOLLOW_AT.x) < 10.0:
 			return INF
-		for found: Array in [[LAKE_AT, 3.0], [TARN_AT, 80.0], [RIVER_AT, 6.0]]:
+		for found: Array in [[LAKE_AT, 3.0], [TARN_AT, 80.0], [RIVER_AT, 6.0], [BLACK_AT, 3.0], [CLEAR_AT, 3.0]]:
 			if absf(place.x - found[0].x) < 20.0:
 				return found[1] - 4.0
 		return 2.0
@@ -43,6 +45,9 @@ func before_each() -> void:
 	_add(LAKE_AT, 3.0, Vector2.ZERO, 1000.0)
 	_add(TARN_AT, 80.0, Vector2.ZERO, 1000.0)
 	_add(RIVER_AT, 6.0, Vector2(2.0, 0.0), 1000.0)
+	# Two small ones, which say how their water looks where a river says how wide it is.
+	_add(BLACK_AT, 3.0, Vector2.ZERO, 1000.0, -1.0)
+	_add(CLEAR_AT, 3.0, Vector2.ZERO, 1000.0, -3.0)
 	_sun = DirectionalLight3D.new()
 	_sun.rotation.x = -1.0
 	add_child_autofree(_sun)
@@ -62,14 +67,14 @@ func after_each() -> void:
 	get_node("/root/GameSettings").reset()
 
 
-func _add(middle: Vector3, level: float, flow: Vector2, to_sea: float) -> void:
+func _add(middle: Vector3, level: float, flow: Vector2, to_sea: float, wide := 40.0) -> void:
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(0, level, 0), Vector3(40, level, 0), Vector3(40, level, 40), Vector3(0, level, 40)])
 	arrays[Mesh.ARRAY_TEX_UV] = PackedVector2Array([flow, flow, flow, flow])
 	var after := 0.0 if to_sea < 100.0 else to_sea
 	# To the sea, wide and deep.
-	arrays[Mesh.ARRAY_CUSTOM0] = PackedFloat32Array([to_sea, 40.0, 2.0, to_sea, 40.0, 2.0, after, 40.0, 2.0, after, 40.0, 2.0])
+	arrays[Mesh.ARRAY_CUSTOM0] = PackedFloat32Array([to_sea, wide, 2.0, to_sea, wide, 2.0, after, wide, 2.0, after, wide, 2.0])
 	arrays[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 0, 2, 3])
 	_water.add_mesh(middle - Vector3(20, 0, 20), AABB(Vector3(0, level, 0), Vector3(40, 0, 40)), arrays)
 
@@ -128,12 +133,14 @@ func test_it_stays_off_where_it_is_dry() -> void:
 
 func test_each_water_has_its_own_look() -> void:
 	var takes := {}
-	for water: Array in [["lake", LAKE_AT, 3.0], ["tarn", TARN_AT, 80.0], ["river", RIVER_AT, 6.0]]:
+	for water: Array in [["lake", LAKE_AT, 3.0], ["tarn", TARN_AT, 80.0], ["river", RIVER_AT, 6.0], ["black", BLACK_AT, 3.0], ["clear", CLEAR_AT, 3.0]]:
 		_look_from(water[1] + Vector3.UP * 50.0)
 		assert_true(_look_from(water[1] + Vector3.UP * (water[2] - 1.0)))
 		takes[water[0]] = _shows("takes")
 	assert_lt(takes.tarn.y, takes.lake.y * 0.6, "a mountain lake is clear")
 	assert_gt(takes.river.y, takes.lake.y * 1.2, "a river is muddy")
+	assert_gt(takes.black.y, takes.lake.y * 2.0, "in a black pool one sees next to nothing")
+	assert_almost_eq(takes.clear, takes.tarn, Vector3.ONE * 0.001, "a small lake can be as clear as a tarn, however low it lies")
 	var south := SEA_AT + Vector3(0, -1, 6000)
 	_look_from(south + Vector3.UP * 5.0)
 	assert_true(_look_from(south))

@@ -59,14 +59,25 @@ def _draw_streams(draw, lines, grid, least=0.0):
                 draw.line(list(zip(x[part] / grid.pixel, z[part] / grid.pixel)), fill=render.BROOK_COLOUR, width=wide)
 
 
-def write_tile(path, height, grid, waters, lines):
-    """The relief of a tile and its slope, side by side, a pixel for each height. [lines] are those of the brooks."""
+def _draw_ponds(draw, ponds, grid):
+    """The small lakes: [ponds] as render.write_previews() has them."""
+    last = grid.count * grid.pixel
+    for places, pixel in ponds:
+        at = places - [grid.x0, grid.z0]
+        if (at.max(axis=0) > 0).all() and (at.min(axis=0) < last).all():
+            for x, z in at:
+                draw.rectangle([(x - pixel / 2) / grid.pixel, (z - pixel / 2) / grid.pixel, (x + pixel / 2) / grid.pixel, (z + pixel / 2) / grid.pixel], fill=render.BROOK_COLOUR)
+
+
+def write_tile(path, height, grid, waters, lines, ponds=()):
+    """The relief of a tile and its slope, side by side, a pixel for each height. [lines] are those of the brooks, and [ponds] the small lakes."""
     ground = _image(relief(height, waters.level_at(grid), waters.sea_level, grid.pixel))
     _draw_streams(ImageDraw.Draw(ground), lines, grid)
+    _draw_ponds(ImageDraw.Draw(ground), ponds, grid)
     _image(np.hstack([np.asarray(ground, float), slope(height, grid.pixel)])).save(path, quality=88)
 
 
-def write_whole(tiles, waters, lines):
+def write_whole(tiles, waters, lines, ponds=()):
     """relief.jpg and slope.jpg of all the tiles there are, with their names."""
     grid = grids.Grid(-tiles.size / 2, -tiles.size / 2, WHOLE_PIXEL, round(tiles.size / WHOLE_PIXEL) + 1)
     height = tiles.read(grid)
@@ -79,6 +90,7 @@ def write_whole(tiles, waters, lines):
         draw = ImageDraw.Draw(image, "RGBA")
         if name == "relief":
             _draw_streams(draw, lines, grid)
+            _draw_ponds(draw, ponds, grid)
         step = round(tiles.side / WHOLE_PIXEL)
         for tile in tiles.names():
             column, row = tiles.place(tile)

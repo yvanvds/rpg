@@ -18,6 +18,9 @@
 //   sooner: the sea has foam where the bed of the river comes up out of it. CUSTOM0 is how
 //   many metres it still has to go, which is 0 wherever the mesh ends in the sea; how wide the
 //   river is; and how deep the water is, below 0 where the ground is higher.
+// - A lake has 0 for how wide it is. A small one (#443) says there how its water looks instead: down to -1 for
+//   how black it is, as that of a pool in a swamp, and from -2 down to -3 for how clear, as that of a tarn.
+//   The wind hardly gets to it.
 // - The sea's swell runs up into it, the less the higher the river lies above the sea (#304).
 //   So the two become one surface: a large river is so flat that it has centimetres to fall
 //   over its last hundreds of metres, and the waves would come through it there.
@@ -58,6 +61,14 @@ uniform vec3 foam_color : source_color = vec3(0.8, 0.86, 0.86);
 // Metres of water that one sees through: to where it is nearly opaque.
 uniform float clear_depth : hint_range(0.1, 20.0) = 0.75;
 uniform float opacity : hint_range(0.0, 1.0) = 0.985;
+// The same for the blackest and for the clearest small lake, with their colours, and how much of the ripples one has.
+uniform vec3 dark_deep_color : source_color = vec3(0.022, 0.024, 0.02);
+uniform vec3 dark_shallow_color : source_color = vec3(0.075, 0.06, 0.035);
+uniform float dark_clear_depth : hint_range(0.1, 20.0) = 0.36;
+uniform vec3 tarn_deep_color : source_color = vec3(0.03, 0.15, 0.2);
+uniform vec3 tarn_shallow_color : source_color = vec3(0.13, 0.32, 0.33);
+uniform float tarn_clear_depth : hint_range(0.1, 20.0) = 4.5;
+uniform float small_lake_ripples : hint_range(0.0, 1.0) = 0.5;
 // How opaque it is where it is not deep at all: less for a brook, whose bed one sees all over (#291).
 uniform float clear_opacity : hint_range(0.0, 1.0) = 0.45;
 // Metres of depth over which the edge fades in.
@@ -186,9 +197,14 @@ void fragment() {
 	below -= ragged * rough_edge * exp(-max(below, 0.0) / 0.025);
 	below += 10.0 * smoothstep(far_from, far_at, length(VERTEX));
 
+	// A small lake: how black it is, or how clear.
+	float black = wide > -1.5 ? clamp(-wide, 0.0, 1.0) : 0.0;
+	float tarn = wide > -1.5 ? 0.0 : clamp(-wide - 2.0, 0.0, 1.0);
+
 	// Far away the ripples are smaller than a pixel.
 	float far = smoothstep(60.0, 900.0, -VERTEX.z);
 	vec2 bend = (noise.xy * 2.0 - 1.0) * ripple_strength * (1.0 + 0.4 * speed) * (1.0 - 0.8 * far);
+	bend *= wide < -0.001 ? small_lake_ripples : 1.0;
 
 	float fast = clamp((speed - white_from) / (white_at - white_from), 0.0, 1.0);
 	// Over broad patches that stay where they are, as over boulders.
@@ -268,12 +284,14 @@ void fragment() {
 		air = rapids * 0.6 * smoothstep(0.05, 0.9, joins.w) * smoothstep(0.02, 0.2, abs(dot(to_eye, normalize(world_normal))));
 	}
 	// With air in it one hardly sees through it: else each stone under it is a sheet of glass.
-	float murk = max(1.0 - exp(-3.0 * below / clear_depth), rapids_murk * rapids);
+	float murk = max(1.0 - exp(-3.0 * below / mix(mix(clear_depth, dark_clear_depth, black), tarn_clear_depth, tarn)), rapids_murk * rapids);
 	// As the sea counts it, where it becomes the sea.
 	float sea = river < 1.0 ? sea_below(sea_depth(world_place.y - ground_at(world_place.xz), path, to_eye), path, to_eye) : below;
 	float cold = sea_cold(world_place.xz);
 	vec3 through = sea_through(sea, to_eye, cold);
-	vec3 water = mix(sea_water(sea, cold) * mix(0.85, 1.15, gusts) * (1.0 - through), mix(mix(shallow_color, river_shallow_color, joins.y), mix(deep_color, river_deep_color, joins.y), murk), river);
+	vec3 shallow = mix(mix(mix(shallow_color, river_shallow_color, joins.y), dark_shallow_color, black), tarn_shallow_color, tarn);
+	vec3 deepest = mix(mix(mix(deep_color, river_deep_color, joins.y), dark_deep_color, black), tarn_deep_color, tarn);
+	vec3 water = mix(sea_water(sea, cold) * mix(0.85, 1.15, gusts) * (1.0 - through), mix(shallow, deepest, murk), river);
 	water = mix(water, aerated_color, air);
 	ALBEDO = mix(water, foam, white);
 	// The bed, as the sea shows its bottom.
@@ -281,7 +299,7 @@ void fragment() {
 	float fade = max(mouth_fade, mouth_fade_wide * (wide - 40.0));
 	// The bed of a large river is lower than the sea far inland: then the sea lies in it, under the river.
 	float over_sea = smoothstep(1.0, 0.0, world_place.y - deep - sea_level);
-	ALPHA = max(mix(1.0, mix(mix(clear_opacity, torrent_opacity, torrent), mix(opacity, 1.0, over_sea), murk), river), white) * smoothstep(0.0, mix(edge, 0.03, rapids), below) * smoothstep(0.0, fade, to_sea * (1.0 + 1.5 * patches));
+	ALPHA = max(mix(1.0, mix(mix(mix(clear_opacity, torrent_opacity, torrent), mix(0.75, 0.2, tarn), max(black, tarn)), mix(opacity, 1.0, over_sea), murk), river), white) * smoothstep(0.0, mix(edge, 0.03, rapids), below) * smoothstep(0.0, fade, to_sea * (1.0 + 1.5 * patches));
 	ALPHA *= ragged_side * mix(1.0, mix(torrent_far_opacity, 1.0, white), torrent * too_far);
 	// Where it becomes the water that it ends in: not along a straight line.
 	float left = 1.0 - clamp(joins.x, 0.0, 1.0);

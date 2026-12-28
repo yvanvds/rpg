@@ -11,12 +11,15 @@ the settlement.
 import json
 import math
 
+import numpy as np
+
 import layout as layouts
 
 KINDS = ["city", "town", "camp", "grove"]
 PEOPLES = ["human", "elf", "dwarf", "gnome", "goblin", "dryad", "fairy"]
 FIELDS = {"id": "text", "name": "text", "kind": "text", "at": "point", "people": "list", "others": "list", "why": "text"}
-OPTIONAL = {"underground": "yes or no"}
+# "water": where its water is, and so many metres round that; its houses keep off, and what grows by the water does stand there (#443).
+OPTIONAL = {"underground": "yes or no", "water": "place"}
 # A tribe has several camps, of which it lives in one.
 CAMP_FIELDS = {"tribe": "text", "in_use": "yes or no"}
 # How much of a footprint may be under water: a harbour has some, but its middle is dry.
@@ -76,6 +79,8 @@ def _check_one(settlement, half, problems):
         problems.append(f"{where}: \"people\" must name one people or more")
     if "outline" in settlement and not inside(settlement["at"], settlement["outline"]):
         problems.append(f"{where}: its \"at\" must lie inside its \"outline\"")
+    if "water" in settlement and not reaches(settlement, settlement["water"]):
+        problems.append(f"{where}: its \"water\" must reach into its footprint")
     x0, z0, x1, z1 = bounds(settlement)
     layouts._check_inside(where, [(x0, z0), (x1, z1)], half, problems)
 
@@ -90,6 +95,23 @@ def bounds(settlement):
         return min(xs), min(zs), max(xs), max(zs)
     (x, z), r = settlement["at"], settlement["radius"]
     return x - r, z - r, x + r, z + r
+
+
+def reaches(settlement, circle):
+    """Whether a [circle], x, z and how far round that, has ground in common with its footprint."""
+    if "outline" not in settlement:
+        return math.dist(settlement["at"], circle[:2]) < settlement["radius"] + circle[2]
+    return inside(circle[:2], settlement["outline"]) or any(_to_side(circle[:2], a, b) < circle[2] for a, b in sides(settlement["outline"]))
+
+
+def by_water(layout, x, z):
+    """Which places are round the "water" of one of the settlements, where no house comes and plants stand."""
+    found = np.zeros(np.shape(x), bool)
+    for settlement in layout.get("settlements", []):
+        if "water" in settlement:
+            at_x, at_z, reach = settlement["water"]
+            found |= np.hypot(x - at_x, z - at_z) < reach
+    return found
 
 
 def sides(outline):

@@ -65,6 +65,7 @@ class Builder(build_rocks.Builder):
         super().__init__(world, layout, caves, forests, settings)
         self.parts, self.glades = forest_parts.read(world) or forest_parts.Parts([], {}, []), glades.read(world) or glades.Glades([], [], [])
         self.regions = wonders.Regions(settings, self.layout, self.off_coast, self.parts, self.glades)
+        self.regions.small_lakes = self.painter.small_lakes
         # The groves that count as settlements in the layout.
         self.grows_in = {place for region in settings["regions"].values() for place in region["grows_in"]}
         unknown = self.grows_in - {place["id"] for place in self.layout.get("settlements", [])}

@@ -52,9 +52,28 @@
 		"open": {
 			"bulrush": {"each": 0.8, "cover": 0.05, "strays": 0.0, "depth": [-0.1, 0.5]},
 			"yellow_iris": {"each": 0.7, "cover": 0.07, "strays": 0.0, "depth": [-0.5, 0.1]}
+		},
+		"pool": {
+			"water_lily": {"each": 0.6, "cover": 0.24, "strays": 0.02, "depth": [0.3, 1.9]},
+			"bulrush": {"each": 1.2, "cover": 0.16, "strays": 0.03, "depth": [-0.25, 0.6], "land": 0.6, "land_cover": 0.1}
+		},
+		"spring": {
+			"reed": {"each": 0.85, "cover": 0.2, "strays": 0.02, "depth": [-0.25, 0.65], "land": 0.7, "land_cover": 0.15},
+			"bulrush": {"each": 1.2, "cover": 0.12, "strays": 0.03, "depth": [-0.25, 0.6], "land": 0.5, "land_cover": 0.08}
 		}
 	},
 	"waters": [
+		{"small_lakes": ["black_pool", "bog_pool"], "shores": {"pool": 1}},
+		{"small_lakes": ["forest_lake", "gloam_lake"], "shores": {"open": 3, "lily_bay": 2.5, "pool": 2, "bulrushes": 1}},
+		{"small_lakes": ["forest_pond", "forest_pool", "mill_pond"], "shores": {"open": 2, "lily_bay": 2, "pool": 2, "iris_bank": 1.6, "bulrushes": 1}},
+		{"small_lakes": ["clear_lake"], "shores": {"open": 4, "bulrushes": 1, "pool": 1}},
+		{"small_lakes": ["tarn"], "shores": {}},
+		{"small_lakes": ["lagoon"], "shores": {"open": 3, "spring": 1}},
+		{"small_lakes": ["oasis"], "shores": {"spring": 1.6, "open": 1}},
+		{"small_lakes": ["oxbow"], "shores": {"reed_wall": 2, "reed_islands": 2, "lily_bay": 3, "bulrushes": 1.5, "iris_bank": 1}},
+		{"small_lakes": ["village_pond", "meadow_pool"], "shores": {"iris_bank": 2, "bulrushes": 1.6, "lily_bay": 1.4, "mallow_bank": 1.6, "open": 2}},
+		{"small_lakes": ["heath_lake"], "shores": {"open": 3, "reed_islands": 2, "bulrushes": 2, "lily_bay": 1.4, "iris_bank": 1}},
+		{"small_lakes": ["fen_pool"], "shores": {"reed_wall": 2, "reed_islands": 2, "lily_bay": 2.4, "bulrushes": 1.6, "mallow_bank": 1.4}},
 		{"in": ["elderwood", "brookwood", "gloamwood", "northfirs", "southwood"], "shores": {}},
 		{"in": ["reedwater"], "shores": {"reed_wall": 6, "reed_islands": 3, "lily_bay": 3, "bulrushes": 2, "iris_bank": 1.5, "open": 2}},
 		{"in": ["moss_fens"], "on_land": true, "shores": {"reed_wall": 4, "reed_islands": 3, "bulrushes": 3, "iris_bank": 2, "mallow_bank": 2.5, "lily_bay": 2, "open": 1.5}},

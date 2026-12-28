@@ -446,6 +446,10 @@ status (`draft` or `approved`), in
   `world_build/ground/relief.jpg`. It needs Landlab, in a virtual environment
   outside the repo; the setup is in
   [`docs/design/world-building.md`](docs/design/world-building.md#the-detailed-ground).
+- **The small lakes** (#443): `build_ground.py` presses them into that ground last, from
+  [`data/world/small_lakes.json`](data/world/small_lakes.json), so after a change to them build the ground and everything below again, in the order of
+  this list. `tools/worldgen/find_small_lakes.py` finds places for them, and `tools/worldgen/walk_lakes.gd` sends the real player through them. See
+  [The small lakes](docs/design/world-building.md#the-small-lakes).
 - **The trees** (#408): `tools/worldgen/build_trees.py` places those of the forests on that ground, by
   [`data/world/forests.json`](data/world/forests.json), in 3.5 to 5 minutes for all forests (2026-12-28, with other
   work going on). Run it after `build_ground.py` and before `build_regions.py`, because the ground is painted

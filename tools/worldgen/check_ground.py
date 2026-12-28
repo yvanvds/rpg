@@ -25,6 +25,8 @@ that
 - the fixed points are dry, and no brook is near one;
 - every lake has its bed below its level, no shoals away from its shore (#274), and
   ground above its level all round;
+- every small lake (#443) is one water with its bed below its level and its shore above it, no circle, and lies on no road and away from the fixed points, the mouths of the caves
+  and the settlements, but for one that is the water of a settlement, which lies in the place that the layout has for that;
 - the coast is where the coarse map has it;
 - every city and town can be reached by road from every other on its island, or has only a harbour; no road (#382)
   is steeper along its line than data/world/roads.json allows, or higher or lower than the ground; none runs through
@@ -68,6 +70,8 @@ import grids  # noqa: E402
 import ribbons  # noqa: E402
 import roads  # noqa: E402
 import runoff  # noqa: E402
+import settlements as places  # noqa: E402
+import small_lakes  # noqa: E402
 import streams  # noqa: E402
 import tiles as tile_files  # noqa: E402
 from courses import DEPTH, LEVEL, WIDTH, X, Z  # noqa: E402
@@ -103,6 +107,9 @@ ROAD_ENDS = 12.0  # metres from the edge of a settlement within which a road to 
 CLIMB, LEVEL_IS, FLAT_NEAR, FLAT_WIDE, SNOWFIELD = 30.0, 15.0, 160.0, 0.45, (640.0, 38.0)
 GROVE_CLEAR = 25.0  # metres that a road stays away from a grove of fairies
 STEEP = 22.0  # degrees: ground that shows which way it faces
+CAVE_CLEAR, POINT_CLEAR = 16.0, 10.0  # metres that a small lake stays away from the mouth of a cave, and from a fixed point
+WALKS = 4.0  # m/s: how fast the player runs, by which describe_water() counts
+BY_LAKE = 4.0  # metres round a small lake in which the banks of a brook are those of the lake
 REPO = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 
 
@@ -116,6 +123,7 @@ class Ground:
         with open(os.path.join(folder, "ground", "water.json"), encoding="utf-8") as f:
             self.water = json.load(f)
         self.brooks = ribbons.read(os.path.join(folder, "ground"), self.water)
+        self.small_lakes = small_lakes.Built(os.path.join(folder, "ground"), self.water)
         self.roads = roads.read(os.path.join(folder, "ground"))
         with open(os.path.join(folder, "ground", "roads.json"), encoding="utf-8") as f:
             self.road_facts = json.load(f)
@@ -332,7 +340,7 @@ def check_streams(ground):
     by_name = {name: line for name, _, line in ground.brooks}
     rivers = {river["id"]: next(_across(river, 0.0)) for river in ground.water["rivers"]}
     trees = {name: cKDTree(line[:, :2]) for name, line in rivers.items()}
-    lakes = {lake["id"]: lake["level"] for lake in ground.water["lakes"]}
+    lakes = {lake["id"]: lake["level"] for lake in ground.water["lakes"] + ground.small_lakes.lakes}
     fixed = np.array([point["at"] for point in ground.map["fixed_points"]], float).reshape(-1, 2)
 
     def height_at(places, highest):
@@ -343,7 +351,8 @@ def check_streams(ground):
         count = len(line)
         left = np.arange(count)[::-1] * streams.STEP
         left_of.append(left)
-        on_way = left > BROOK_END + line[-1, WIDTH]
+        # In a small lake, and where it leaves that, its water is that of the lake.
+        on_way = (left > BROOK_END + line[-1, WIDTH]) & (ground.small_lakes.at(line[:, X], line[:, Z], BY_LAKE)[0] < -BY_LAKE)
         way = np.gradient(line[:, :2], axis=0)
         side = np.stack([-way[:, 1], way[:, 0]], axis=1) / np.maximum(np.hypot(*way.T), 1e-9)[:, None]
         uphill = int((np.diff(line[:, LEVEL]) > 0.0005).sum())
@@ -466,6 +475,62 @@ def check_lakes(ground):
             yield f"lake \"{name}\": {100 * shoals:.1f}% of its bed {SHOAL[0]:.0f} m from the shore or more is under less than {SHOAL[1]} m of water"
         if spilt > 1.5 * ground.map["pixel"]:
             yield f"lake \"{name}\": its water runs out over its shore, {spilt:.0f} m or more"
+
+
+def check_small_lakes(ground, caves):
+    every_brook = np.concatenate([line for *_, line in ground.brooks] or [np.zeros((0, 5))])
+    footprints = {place["id"]: place for place in ground.map["settlements"] if not place.get("underground")}
+    for lake in ground.small_lakes.lakes:
+        name, grid, inside = f"the small lake \"{lake['id']}\"", lake["grid"], lake["inside"]
+        row, column = ground.cell([[grid.x0, grid.z0]])
+        height = ground.height[row[0]:row[0] + grid.count, column[0]:column[0] + grid.count]
+        reach = (grid.count - 1) * grid.pixel
+
+        def near(points):
+            return points[(points[:, 0] > grid.x0) & (points[:, 0] < grid.x0 + reach) & (points[:, 1] > grid.z0) & (points[:, 1] < grid.z0 + reach)]
+
+        brooks = near(every_brook)
+        for what in small_lakes.faults(inside, lake["level"], height, grid, [brooks] if len(brooks) else []):
+            yield f"{name}: {what}"
+        if height[inside > 0.0].min() < ground.sea_level:
+            yield f"{name}: its bed lies below the sea, which is drawn there too"
+        x, z = grid.places()
+        x, z = x[inside > 0.0], z[inside > 0.0]
+        for road, line in ground.roads:
+            line = near(line)
+            if len(line) and (cKDTree(line[:, :2]).query(np.column_stack([x, z]))[0] < line[:, roads.WIDTH].max() / 2).any():
+                yield f"{name}: it lies on the road \"{road['id']}\""
+        for what, at, clear in [(f"the fixed point \"{point['id']}\"", point["at"], POINT_CLEAR) for point in ground.map["fixed_points"]] + [(f"the cave \"{cave['id']}\"", cave["mouth"], CAVE_CLEAR) for cave in caves]:
+            if np.hypot(x - at[0], z - at[1]).min() < clear:
+                yield f"{name}: it lies at {what}"
+        for place in footprints.values():
+            x0, z0, x1, z1 = places.bounds(place)
+            if x.max() < x0 or x.min() > x1 or z.max() < z0 or z.min() > z1:
+                continue
+            within = places.inside([x, z], place["outline"]) if "outline" in place else np.hypot(x - place["at"][0], z - place["at"][1]) < place["radius"]
+            if within.any() and place["id"] != lake["in"]:
+                yield f"{name}: it lies in {place['name']}"
+        if lake["in"]:
+            water = footprints.get(lake["in"], {}).get("water")
+            if water is None or np.hypot(x - water[0], z - water[1]).max() > water[2]:
+                yield f"{name}: it is the water of \"{lake['in']}\", and does not lie in the \"water\" of that in the layout"
+    for place in footprints.values():
+        if "water" in place and not any(lake["in"] == place["id"] for lake in ground.small_lakes.lakes):
+            yield f"the settlement \"{place['id']}\": it has \"water\" in the layout, and no small lake there"
+
+
+def describe_water(ground):
+    """How far it is in each biome to a brook, a river, a lake or the sea, large or small, for one who runs there."""
+    wet = (ground.coarse_water > 0).copy()
+    points = np.concatenate([line[:, [X, Z]] for *_, line in ground.brooks] + [np.column_stack([axis[lake["inside"] > 0.0] for axis in lake["grid"].places()]) for lake in ground.small_lakes.lakes])
+    pixel = ground.map["pixel"]
+    rows, columns = (((points[:, i] + ground.half) // pixel).astype(int) for i in (1, 0))
+    wet[rows, columns] = True
+    minutes = ndimage.distance_transform_edt(~wet) * pixel / WALKS / 60.0
+    for number, name in enumerate(ground.map["biomes"]):
+        here = ground.coarse_biome == number
+        if here.any() and name not in ("sea", "lake"):
+            yield f"  {name}: from {100 * float((minutes[here] < 1.0).mean()):.0f}% of it one runs to water in a minute, from {100 * float((minutes[here] < 3.0).mean()):.0f}% in three; from the farthest place in {minutes[here].max():.0f}"
 
 
 def check_coast(ground):
@@ -711,6 +776,8 @@ def describe(ground, crop, share):
         steep = ground.steep[ground.cell(next(_across(pass_, 0.0)))]
         yield f"Pass \"{pass_['id']}\": at most {steep.max():.0f} degrees along its line."
     yield from describe_climbs(ground)
+    yield f"{len(ground.small_lakes.lakes)} small lakes, of {sum(lake['area'] for lake in ground.small_lakes.lakes) / 10000:.1f} ha together."
+    yield from describe_water(ground)
     facing = ground.facing[land & (ground.steep > STEEP)]
     off = np.abs((facing + 22.5) % 45.0 - 22.5)
     yield (f"Of the steep ground, {100 * float((off < 2).mean()) if len(off) else 0:.1f}% faces within 2 degrees of one of the grid's "
@@ -720,6 +787,7 @@ def describe(ground, crop, share):
 def main():
     parser = argparse.ArgumentParser(prog=PROG, description="Checks the ground build_ground.py built.")
     parser.add_argument("--world", default=os.path.join(REPO, "world_build"), help="where it was built")
+    parser.add_argument("--caves", default=os.path.join(REPO, "data", "world", "caves.json"), help="the caves, by which no small lake lies")
     parser.add_argument("--crop", nargs=3, type=float, default=CROP, metavar=("X", "Z", "SIDE"), help="the mountains to walk in")
     args = parser.parse_args()
     try:
@@ -732,6 +800,8 @@ def main():
         problems.append("the rest is checked only when every tile is built")
     else:
         problems += [problem for check in (check_rivers, check_ships, check_meetings, check_streams, check_fixed_points, check_lakes, check_coast, check_roads, check_peak, check_passes, check_climbs) for problem in check(ground)]
+        with open(args.caves, encoding="utf-8") as f:
+            problems += check_small_lakes(ground, json.load(f)["caves"])
         share = crop_walkable(ground, args.crop)
         if share is not None and share < CROP_WALKABLE:
             problems.append(f"the mountains: {100 * share:.1f}% of the square can be walked, not {100 * CROP_WALKABLE:.0f}%")
@@ -739,7 +809,7 @@ def main():
     for problem in problems:
         print(f"{PROG}: {problem}", file=sys.stderr)
     print(f"{PROG}: {'FAILED' if problems else 'PASSED'}: {len(ground.tiles.names())} tiles, {len(ground.map['rivers'])} rivers, {len(ground.brooks)} brooks, {len(ground.roads)} roads, "
-          f"{len(ground.map['lakes'])} lakes, {len(problems)} problems")
+          f"{len(ground.map['lakes'])} lakes and {len(ground.small_lakes.lakes)} small ones, {len(problems)} problems")
     return 1 if problems else 0
 
 

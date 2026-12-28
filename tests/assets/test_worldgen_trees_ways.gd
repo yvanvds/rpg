@@ -26,10 +26,12 @@ for tile in ground.names():
     row, column = round((grid.z0 + 512) / 2), round((grid.x0 + 512) / 2)
     parts[tile] = np.s_[row:row + grid.count, column:column + grid.count]
     before[parts[tile]] = np.load(ground.height_path(tile))
-uncut = climbs.Uncut(before, np.zeros(x.shape, np.float32), Network())
+wet = np.zeros(x.shape, np.uint8)
+water = np.load(os.path.join(folder, 'streams.npy')), json.load(open(os.path.join(folder, 'water.json')))
+uncut = climbs.Uncut(before, np.zeros(x.shape, np.float32), wet, Network(), water)
 over = (z >= at['from']) & (z <= at['to'])
 now = before - np.where(over, np.clip(at['floor'] + at['deep'] - np.abs(x - at['x']), 0, at['deep']), 0).astype(np.float32)
-climbs.write_uncut(folder, uncut, parts, now, uncut.drained)
+climbs.write_uncut(folder, uncut, parts, now, uncut.drained, wet)
 for tile, part in parts.items():
     tiles.save(ground.height_path(tile), now[part])
 along = np.arange(at['from'], at['to'] + 1, 2.0)

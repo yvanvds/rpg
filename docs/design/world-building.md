@@ -114,6 +114,7 @@ and why, is in [Peoples and settlements](peoples-and-settlements.md). The code i
 | `why` | One sentence: why it is there. |
 | `tribe`, `in_use` | Only of a camp, which needs them: whose it is, and whether that tribe lives in it now. |
 | `underground` | Optional: `true` when it lies under the ground above it. |
+| `water` | Optional: the place of its water, `[x, z, metres round it]`, partly in the footprint or against it: [a small lake](#the-small-lakes) lies there, with palms and gardens. No building goes there. |
 
 - **They change nothing of the map**: no height, river or biome. So a new one makes
   `build_ground.py` erode nothing again.
@@ -236,7 +237,7 @@ and writes into `world_build/ground/` (gitignored, 1 GB):
 - **`roads.json`** and **`roads.npy`**: [the roads](#the-roads), and a point of each every 2 m.
 - **`drained_<tile>.npy`** and **`wetness_<tile>.npy`**, as large as the heights: how much water
   runs through each place, and how wet it is. See [Drainage and wetness](#drainage-and-wetness).
-- **`uncut/`**: what [the ways up](#the-passes-and-the-summits) changed, as it was before, for the trees.
+- **`uncut/`**: what [the ways up](#the-passes-and-the-summits) and [the small lakes](#the-small-lakes) changed, as it was before, for the trees.
 - **The previews**: `relief.jpg` and `slope.jpg` of the continent at 8 m a
   pixel, and `tile_<name>.jpg` with both for one tile at 2 m. In the slopes
   green is under 25°, yellow to orange up to 45°, and red is too steep to walk.
@@ -473,7 +474,7 @@ brooks of its own. The settings are in [`data/world/streams.json`](../../data/wo
   its end in `water.json`, with what it flows into, its length, width, depth and the land it drains.
   The 31 largest have a name, by a place that they run through: `names` in the settings.
 
-What there is, of 847 brooks and 426 km in all, half of it at most 1.6 m wide. "Away" is how far it
+What there is, of 847 brooks (883 since [the small lakes](#the-small-lakes) divide some) and 426 km in all, half of it at most 1.6 m wide. "Away" is how far it
 is to a brook or a river on average:
 
 | | Brooks | Length | For each km² | Away |
@@ -754,6 +755,71 @@ over 35° to 548 m. Since #441 paths go over the ranges and up to two summits, p
 - **The `places`** of the settings are in the list of [the walk](#a-walk-on-the-continent), as a pass, a summit or a field: `--at snow_cup_pass`, `--at frosthorn`.
 
 Their tests, [`tests/assets/test_worldgen_climbs.gd`](../../tests/assets/test_worldgen_climbs.gd), cut a pass and a summit into the small island.
+
+#### The small lakes
+
+A hundred small lakes and ponds, 17 to 250 m long and half of them shorter than 40 m, a good part of them in the forests (#443), so that one meets water that is no river, and no two alike. They are in
+[`data/world/small_lakes.json`](../../data/world/small_lakes.json), beside the layout that they fit; [`small_lakes.py`](../../tools/worldgen/small_lakes.py) presses them into the finished ground at the end of
+`build_ground.py`, after [the ways up](#the-passes-and-the-summits):
+
+| Where | Kinds |
+|---|---|
+| Elderwood, Southwood | dark lakes with an islet and ponds, leaning oaks and birches over them and trunks in them; chains of pools down a brook |
+| Brookwood | two mill ponds, and pools in its brooks |
+| Gloamwood | the black pools of the swamp (#436) and two lakes nearly as black, with bellwillows |
+| Northfirs | bog pools among young birches, and two clear lakes |
+| The mountains | tarns, clear and deep, three of them by the passes; ice lies on the shore of those in the snow |
+| The lowlands | oxbows by the slow rivers, ponds by villages, wide and shallow lakes on the heath, pools in the brooks of the meadows |
+| Marsh and coast | pools with many arms in the Moss Fens, lagoons behind a beach |
+| Ochre Waste | an oasis in each town and camp and in the Wadi Garden, and five between the dunes, of which some are hard to find |
+
+- **`kinds`** say how such a lake looks: how deep, how steep its bed and its banks are, how black or how clear its water is, which shores of [beds and banks](#beds-banks-and-coasts) it favours, what it does to the ground
+  round it (`round`, as [the parts of a forest](#the-parts-of-a-forest) do: the green of an oasis ends 8 to 25 m from the shore), how far the wood opens, and which trees stand by it and lie in it.
+- **`by_hand`** has 33 with a name and a line on why one goes there. `line` is the middle of the lake, `x`, `z` and half how wide it is there; noise makes bays and points of that, so none is a circle. `from` and `look` are where one stands to see it.
+- **`found`** are the others. [`find_small_lakes.py`](../../tools/worldgen/find_small_lakes.py) looks for them by the `rules`, on the ground as it was before: in hollows, on level and damp ground, along the brooks, in the glades of a kind. It writes them down, and from then on they are
+  fixed; a new rule moves none of the others. After a change of the ground, look at them again, or find a rule's anew with `--anew`:
+
+  ```sh
+  tools/worldgen/find_small_lakes.py --verbose                # what it would find, in 15 s to 2 minutes
+  tools/worldgen/find_small_lakes.py --write --anew tarn
+  ```
+
+- No bed is lower than the sea. **One without a brook** lies a hand lower than the lowest ground beside it, and that shapes its shore up to 46 m away. **One on a brook** has the level at which that leaves it: the brook ends in it, another begins in it (`begins_in` in `water.json`), and the beds of both are cut to its level.
+  Rivers, roads and other lakes stay as they are, and so does the ground 46 m from a lake.
+- **The water is that of [the large lakes](#the-water)**, made by `build_water.py`: one wades, swims and splashes in it, and its shore has its grounds, its [plants](#the-water-plants) and its look [under water](#under-water) by the same code. Only the colour differs: where a vertex of a river says how wide that is, one of a small lake says how
+  black it is, or how clear.
+- **The water of a settlement** is in the layout: [`water`](#the-settlements), a place that later buildings leave free. The lake lies in that, and names the settlement (`in`). Plants and palms grow there, though nowhere else in a settlement.
+- **The forests grow as if there were no lake**, on the ground in `uncut/`, as for the ways up, so nothing else moves. Then [`lake_shores.py`](../../tools/worldgen/lake_shores.py) takes away what stands in the water or within some metres of the shore, plants what likes the water, in groups with open shore between them,
+  and lays trunks in it with their foot on the bank. Each lake draws by its own id. By a lake in open land the trees are a set of their own, `lakesides`.
+- **Round the lakes of a kind** [rocks](#the-rocks) and [wonders](#mushrooms-crystals-and-ice) can have a region: `"area": {"lakes": ["oasis"], "within": 27}`. So the palms and the flowers of the oases are there, and the ice by the tarns.
+- **`check_ground.py`** looks at all of them: each is one water, no circle, with its bed below its level and its shore above it, on no road, and away from fixed points, caves and settlements, but in the one that it is the water of. It also says how far it is to water. The maps of `build_world.py` and `relief.jpg` show them. **`walk_lakes.gd`** has the real player
+  go through them, in at one side and out at the other:
+
+  ```sh
+  XDG_DATA_HOME=DIR/xdg godot --headless --path . --fixed-fps 60 -s tools/worldgen/walk_lakes.gd -- --ways 2                  # all, from the south and from the north; about 2.5 minutes
+  XDG_DATA_HOME=DIR/xdg godot --headless --path . --fixed-fps 60 -s tools/worldgen/walk_lakes.gd -- --only mill_pond --ways 4   # from each side
+  ```
+
+**How far it is to water**: with the brooks and the rivers, one runs there (at 4 m/s) in a minute from 96 % of the grassland and the forests, and in three from anywhere on the continent; that was so before too. To a lake or a pond it is now much nearer,
+from half of each kind of land at most:
+
+| | Forest | Grassland | Marsh | Plains | Heath | Desert | Mountains |
+|---|---|---|---|---|---|---|---|
+| Before | 2.1 km | 2.2 km | 4.4 km | 900 m | 2.6 km | 780 m | 2.2 km |
+| Now | 400 m | 650 m | 370 m | 590 m | 840 m | 270 m | 720 m |
+
+**To look at them**, by their ids in [the walk](#a-walk-on-the-continent), such as `--at burners_mere`: `burners_mere`, `listening_water` (Elderwood), `lantern_pond` (Southwood), `nightwater`, `rains_mirror` (Gloamwood), `larch_water`, `cold_mirror` (Northfirs), `mill_pond`, `upper_pond` (Brookwood),
+`snow_cup_tarn`, `white_eye`, `wind_basin` (by the passes), `sedge_mere`, `barley_mere`, `lost_bend`, `many_arms`, `gull_mere`, `rime_lagoon`, `sandpiper_lagoon`; in the settlements of the desert `hare_well`, `shadow_water`, `drum_crescent`, `spoon_pond`, `green_eye`, `long_pool`, `glass_basin`, `gate_basin` and
+`garden_pool`; and the wild oases `mirage`, `fennecs_cup`, `queens_tear`, `sentinels_pool` and `last_shade`.
+
+**What they cost**, at the start places of ten of them on Medium: 5.1 to 8.7 ms of the GPU for a whole frame. At the two dearest, against the world without them (2026-12-28, with the owner's settings by turns, on the owner's laptop, which didn't let its GPU run at full speed):
+
+| At | Medium, 1920 × 1080 | The owner's settings (as for [the grass](#the-grass)), 2560 × 1440 |
+| - | - | - |
+| `cold_mirror` | 7.9 → 8.7 ms | 21.0 → 23.7 ms |
+| `nightwater` | 8.4 → 8.5 ms | 28.1 → 30.6 ms |
+
+Their tests: [`test_worldgen_lakes.gd`](../../tests/assets/test_worldgen_lakes.gd) presses three into the small island, and [`test_worldgen_trees_lakes.gd`](../../tests/assets/test_worldgen_trees_lakes.gd) two into a wood.
 
 ### The ground's regions
 
@@ -1596,8 +1662,8 @@ places the trees, and writes `world_build/parts/`:
 - in Python, `forest_parts.read(folder)`: `at(forest, x, z)` gives numbers, and `number(forest, part)` which is which;
 - in a shader that has `GrassMap.gathers`, its fourth byte is the number, each 2 m, or in a glade that of its kind, which are higher; `ForestParts.settings_of(number)` is what the data says of it.
 
-**Black water** (#412): the pools of the Gloamwood's swamp are glades with `"stones": -1.6`. [`ground.gdshader`](../../scenes/world/ground.gdshader) draws dark, level water there, a finger deep, as it draws the puddles of the rain, and only where the ground is nearly level;
-tufts and ferns stand in it. To the game it is ground: one doesn't wade or swim, and the [water plants](#the-water-plants) don't know it. Real water with a bed is planned (#436). [`tests/test_standing_water.gd`](../../tests/test_standing_water.gd) sees that it is dark.
+**The pools of the Gloamwood's swamp and the dark pools of the Northfirs** (#436) are glades with [a small lake](#the-small-lakes) in them, of real water: 17 of the 20 and 9 of the 11. The others lie on a road or a brook, and are wet hollows. **Black water without a bed** (#412) is still there for a ground that wants it, but nothing on the continent
+uses it: where a glade or a part has `"stones"` below -0.3, [`ground.gdshader`](../../scenes/world/ground.gdshader) draws dark, level water, a finger deep, where the ground is nearly level. To the game that is ground. [`tests/test_standing_water.gd`](../../tests/test_standing_water.gd) sees that it is dark.
 
 **A ground that isn't a biome's own needs a place in it**: the `patches` in [`ground_causes.json`](../../data/world/ground_causes.json). A forest has clearings that the coarse map calls grassland, so what a part favours to lie there has to be named for `forest` and for `grassland`.
 
@@ -1892,7 +1958,7 @@ water, settlements and caves. What is different:
   `build_trees.py`. The walk says so when they are of other trees.
 - **A forest reaches past its outline**, the Southwood by up to 500 m on its shore, so the `"area"` of that region has lines along its edges beside the outline, and its part `"*"` is empty: nothing of it stands in the open land.
 - **At the foot of giants** (`"foot"`), and of the lantern oaks: up to 3.4 m from the roots of the trees that the region names under `"feet"`. Their roots reach 2 to 11 m, each way another distance, so Godot measures them on the mesh; the same for the trunk of a fallen giant, which is not straight.
-- **Nothing stands in a black pool**: those are drawn on the ground, so for all else they are ground.
+- **Nothing stands in black water that is [drawn on the ground](#the-parts-of-a-forest)**: for all else that is ground.
 - **A grove that counts as a settlement** keeps them out, unless the region names it under `"grows_in"`, as the Gloamwood does the Rainmother and the Southwood the Lantern Oaks.
 - **A set can lie in a `"ring"`**, with nothing in the middle, or be one that `"faces"` down the slope, as a frozen fall does.
 - **`"brackets"`** says in each part of a forest on which share of the old trees there are some, on 1.6 times as many of the fallen trunks and stumps, and how many of them glow. Only the mesh of a tree says where its bark is, so Godot looks for that (`place_on_wood.gd`). A forest can have several of these, and
@@ -2220,12 +2286,12 @@ An RTX 4050 Laptop, estimated as 1.8 times slower and not measured, would need a
 Reeds and bulrushes in the shallows, lilies on the water, and irises and starmallow on the banks (#418). How they are made is in [Trees and foliage](trees-and-foliage.md#the-water-plants).
 
 - **Each stretch of a shore has one character**, of some 85 m (`length`), and near its ends they mix. [`Shores`](../../scripts/world/shores.gd) picks it by chance, by the shares that each water has.
-- **The first of `waters` that a place is in counts.** So the Moss Fens have their own, also on the wet land between their arms, and the forests and the mountains none. Neither the sea has any, nor a river within
+- **The first of `waters` that a place is in counts.** So [the small lakes](#the-small-lakes) have their own, by their kinds, and the Moss Fens, also on the wet land between their arms; and the brooks and rivers of the forests and the mountains have none. Neither the sea has any, nor a river within
   60 m of it, nor one so low that the waves of the sea run up it.
   The outline of the Moss Fens reaches out into the sea: only what lies above those waves counts for wet land.
 - **The GPU lists them each frame**, as [the undergrowth](#the-undergrowth): [`WaterPlantField`](../../scripts/world/water_plant_field.gd), and the version `water` of
   [`grass_tufts.glsl`](../../scenes/world/grass_tufts.glsl). For each vertex `GrassMap.waters` has how deep the water is, how fast it runs, and the number of the shore.
-- **None grows** in fast or deep water, on [a road](#the-roads), in a settlement, within 9 m of the mouth of a cave or on a steep bank. Ships need 4 m of water, and no plant stands in more than about 2.2 m.
+- **None grows** in fast or deep water, on [a road](#the-roads), in a settlement but round its [`water`](#the-settlements), within 9 m of the mouth of a cave or on a steep bank. Ships need 4 m of water, and no plant stands in more than about 2.2 m.
 - **One sees them across a lake**: beyond some 100 to 170 m whole stands of 4 m take over, up to 470 m away. Those go by a map of their own ([`ShoreMap`](../../scripts/world/shore_map.gd)), with a place every 4 m.
 - **One wades and swims through them.** Stalks and leaves go aside, and so do the reeds between the camera and the player, or one would not see the player in a belt.
 - **"Model detail"** works as it does for the undergrowth.
@@ -2243,8 +2309,9 @@ It is all in [`water_plants.json`](../../data/world/water_plants.json):
 | `depth` | the least and the most water it stands in; below 0 is how high above the water |
 | `land`, `land_cover` | in a marsh, where there is no water: how many, against `each`, and the share of the land |
 | `waters`: `in`, `width`, `on_land`, `shores` | areas of the layout (without any it is everywhere), the width of the river, whether it counts for dry land, and the share of each kind of shore |
+| `waters`: `small_lakes` | instead of those: the kinds of [the small lakes](#the-small-lakes) that it is for, wherever they lie; these come first |
 
-Where several plants want the same place, the first in `plants` has it: so there are few lilies among dense reeds. The shader has room for exactly these seven plants, two stands and 15 kinds of shore.
+Where several plants want the same place, the first in `plants` has it: so there are few lilies among dense reeds. The shader has room for exactly these seven plants, two stands and 15 kinds of shore, of which 9 are used.
 
 [`tests/test_water_plants.gd`](../../tests/test_water_plants.gd) checks it on a small lake of its own; where they stand is only tested with a display. To look at them:
 
@@ -2709,12 +2776,12 @@ and the game's own player and controls. [The game](#the-game-on-the-continent) i
 - **Every fixed point, feature and settlement of the layout is a place**, by its id: the highest
   peak of a range, the shore of a lake or a coast, the bank of a river halfway, and of
   the others the middle. So is every [brook](#the-brooks) with a name, halfway, and every cave, before its mouth; and the passes, the summits and the
-  fields in the snow of [`climbs.json`](#the-passes-and-the-summits).
+  fields in the snow of [`climbs.json`](#the-passes-and-the-summits), and [the small lakes](#the-small-lakes) with a name, from their shore.
 - **At a city, town, camp or grove one arrives at its edge** (#422), looking at its middle: in the south, or else at the
   nearest side, and if need be farther in, where the ground is dry, not steep and free of trees. Mossbrook is a
   fixed point too, where the game starts, so there one arrives in the middle.
 - **P opens the list of the places, with a search bar** (#422) that has the focus. Each letter leaves the places with that text in their name, id
-  or kind (city, grove, lake, cave), whatever the case, and an empty bar shows them all. Up and down choose, Enter goes
+  or kind (city, grove, lake, small lake, cave), whatever the case, and an empty bar shows them all. Up and down choose, Enter goes
   there, Escape closes. When nothing matches, it says so. The places to
   [look at the grounds](#pictures-of-the-grounds) are at its end.
 - **G takes the grass away** and brings it back; with `--no-grass` there is none.

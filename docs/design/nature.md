@@ -166,7 +166,7 @@ Few trunks, but a closed roof high up. Fellgate, Gloammouth and Evenbough lie in
 | The Rainmother | the oldest giants, with much room round them | grass, duskbells, lady's lanterns | the grove, by hand | 2 % |
 | Fallen giants | a giant that fell, on which one can walk | light, foxgloves, young giants and duskleaves that come up | six places, by hand; they are [glades](world-building.md#the-glades) | under 1 % |
 
-**Its other glades**: wells of light in the halls, blue lawns among the duskleaves, and black pools in the swamp.
+**Its other glades**: wells of light in the halls, blue lawns among the duskleaves, and black pools in the swamp, 17 of the 20 with [real water](world-building.md#the-small-lakes) (#436).
 
 **Its trees with a name**: the Rainmother herself (`--at rainmother_eldest`), and round her the Rain's Daughter, the Grey Widow and the Listener; the Chime Mother, the widest bellwillow, by a pool near Evenbough; and the Old Blue Man, a duskleaf.
 
@@ -192,6 +192,9 @@ what stands there is a shape against the sky long before one can say what it is.
 | Glassthorn groves | glassthorns in groups, dark with amber edges, and bright when the sun is behind them | dry grass, sunthread | level sand | 7 % |
 
 **Its glades** are small oases: the Wadi Garden, full of flowers all year, with palms among its tents, and four seeps, a ring of palms and grass in the middle of nothing.
+
+**Its water** (#443): each town and camp of the desert lies by an [oasis](world-building.md#the-small-lakes), which is why it is there: a pool with reeds, date palms and flowers, and green ground that ends within 25 m. Five more lie wild between the dunes.
+One sees the palms of some from afar; others lie in a dip, and one has to find them.
 
 ### The parts of the Southwood
 

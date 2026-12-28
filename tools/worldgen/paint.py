@@ -36,6 +36,7 @@ import grids
 import ribbons
 import roads
 import runoff
+import small_lakes
 import streams
 import tiles
 from noise import fractal, smoothstep
@@ -71,6 +72,7 @@ WET_AT = 2.5  # metres above the sea up to which a coast reaches, for which the 
 UNDER_SEA = (-4.5, -2.0)  # metres above the sea: deeper than the last its bed goes over into sand
 LAKE_NEAR = 5  # pixels of the coarse map round a lake that can be its shore
 LAKE_SHORE = 0.55  # metres above a lake that its shore goes on, on average: in places not at all
+SMALL_SHORE, SMALL_RISES = 14.0, 0.12  # metres round a small lake that can be its shore, and how much higher its ground counts there for each of them
 SILT = (1.0, 3.6)  # metres deep: from there on there is silt in a lake, and only that
 # How far a bank goes on beside the water, in metres, and so many more for each metre that it is wide, up to the last.
 BANK = (1.2, 0.2, 7.0)
@@ -153,6 +155,10 @@ class Painter:
         for lake in water["lakes"]:
             here = (biome == self.biomes.index("lake")) & (features == numbers[lake["id"]])
             self.lake_level[ndimage.binary_dilation(here, iterations=LAKE_NEAR)] = lake["level"]
+        # And the small ones, to the metre.
+        self.small_lakes = small_lakes.Built(os.path.join(folder, "ground"), water)
+        self.small_kinds = [lake["ground"] for lake in self.small_lakes.lakes]
+        self.settings["causes"].update(self.small_lakes.as_causes())
 
     def go_by(self, parts, opened=None):
         """Has the [parts] of the forests decide too on what lies there, and the glades [opened] in them; None for none."""
@@ -172,11 +178,16 @@ class Painter:
             wood, anywhere = self._wood(grid), self.parts.in_the_open()
             there.update({name: much * closed * (1.0 if name in anywhere else wood) for name, much in self.parts.on(grid).items()})
             there.update(in_glades)
+        there.update(self.small_lakes.on(grid, self.seed))
         return there
 
     def _coarse_at(self, layer, x, z, order=1):
         at = [(v + self.size / 2) / self.pixel - 0.5 for v in (z, x)]
         return ndimage.map_coordinates(layer, at, output=np.float32, order=order, mode="nearest")
+
+    def lake_level_at(self, x, z):
+        """The level of the lake that each place is in or near, large or small, or far below everything."""
+        return np.maximum(self._coarse_at(self.lake_level, x, z, 0), self.small_lakes.level_at(x, z))
 
     def _wood(self, grid):
         return self._coarse_at(self.shares["forest"], *grid.places()) if "forest" in self.shares else np.zeros(grid.shape, np.float32)
@@ -358,11 +369,21 @@ class Painter:
     def _lay_shores(self, lay, noise, height, shares, grid, lies):
         """The shores of the lakes, and into [lies] their beds. Returns the place across them, as beds.py has it."""
         level = self._coarse_at(self.lake_level, *grid.places(), 0)
-        if level.max() < -1e5:
+        inside, which = self.small_lakes.at(*grid.places(), SMALL_SHORE)
+        small = which >= 0
+        if level.max() < -1e5 and not small.any():
             return np.full(grid.shape, beds.FARTHEST)
         kinds = self.water["lakes"]
-        parts = beds.share_out(beds.scores(kinds, shares, steep=self.behind.at(grid, 1)), [f"lake_{name}" for name in kinds], noise, beds.ROUND)
+        fits = beds.scores(kinds, shares, steep=self.behind.at(grid, 1))
         above = height - level
+        if small.any():
+            # By how far it is from its shore too: behind the low rim of a pond the land can lie lower than its water.
+            level = np.where(small, np.array([lake["level"] for lake in self.small_lakes.lakes])[which], level)
+            above = np.where(small, height - level, above)
+            above = np.where(small & (inside <= 0.0), np.maximum(above, 0.0) + SMALL_RISES * np.maximum(-inside, 0.0), above)
+            liked = np.array([[lake.get(name, 0.0) for lake in self.small_kinds] for name in kinds])
+            fits = [fit + np.where(small, some[which], 0.0) for fit, some in zip(fits, liked)]
+        parts = beds.share_out(fits, [f"lake_{name}" for name in kinds], noise, beds.ROUND)
         up_to = LAKE_SHORE * (0.8 + 2.4 * noise("lake_shore", 34.0, 2) + 1.2 * noise("lake_edge", 6.0, 2))
         lay(dict(zip(kinds, parts)), smoothstep((up_to - above) / 0.25 + 0.5))
         silt = _between(-above + 1.3 * noise("silt", 19.0, 3), SILT)
@@ -370,7 +391,7 @@ class Painter:
             lies[self.beds.index(kind["bed"])] += part * (1.0 - silt)
         lies[self.beds.index("mud_bed")] += silt
         lies *= above < beds.HIGHER * beds.FARTHEST
-        return beds.across_level(height, level)
+        return beds.across_level(above, 0.0)
 
     def _lay_banks(self, lay, noise, grid, height, there, shares, edge, width, level, bend, much, spring, parts):
         """What lies beside a river or a brook: bars at the inner side of its bends, bare earth at the outer side,

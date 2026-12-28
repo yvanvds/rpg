@@ -159,16 +159,19 @@ func grow_by_water(shores: Shores, layout := {}, caves: Array = []) -> void:
 	_set_quality()
 
 
-## Has none of the plants in the settlements of [param layout], nor before the mouths of [param caves].
+## Has none of the plants in the settlements of [param layout], but for those round its water, nor before the mouths of [param caves].
 ## A place that is itself a glade of its forest, as Thimble Dell is, has what grows in that glade.
 func keep_free(layout: Dictionary, caves: Array) -> void:
 	map.kept_free.clear()
 	map.kept_free_round.clear()
+	map.kept_open.clear()
 	for place: Dictionary in layout.get("settlements", []):
 		if place.has("outline"):
 			map.kept_free.append(PackedVector2Array(place.outline.map(func(at: Array) -> Vector2: return Vector2(at[0], at[1]))))
 		elif not place.get("underground", false) and (map.parts == null or map.parts.glade_at(Vector3(place.at[0], 0.0, place.at[1])).is_empty()):
 			map.kept_free_round.append(Vector3(place.at[0], place.at[1], place.radius))
+		if place.has("water"):
+			map.kept_open.append(Vector3(place.water[0], place.water[1], place.water[2]))
 	for cave: Dictionary in caves:
 		map.kept_free_round.append(Vector3(cave.mouth[0], cave.mouth[1], BEFORE_CAVE))
 

@@ -107,6 +107,8 @@ def _fault(value, kind):
         return "" if isinstance(value, str) and value else "a text"
     if kind == "point":
         return "" if _is_point(value) else "a point [x, z]"
+    if kind == "place":
+        return "" if _is_point(value, 3) and value[2] > 0 else "a place [x, z, metres round it]"
     if kind == "share":
         return "" if _is_number(value) and 0 < value < 1 else "a number between 0 and 1"
     if kind == "widths":
